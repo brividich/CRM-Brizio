@@ -6,7 +6,16 @@ from datetime import time
 from django.template.loader import render_to_string
 from django.test import SimpleTestCase
 
-from assenze.views.richieste import _errori_orari_presenza, _presenza_preset
+from assenze.views.richieste import _errori_orari_presenza, _presenza_preset, _testo_orari_presenza
+
+
+class TestoOrariPresenzaTests(SimpleTestCase):
+    def test_con_e_senza_pausa(self):
+        self.assertEqual(
+            _testo_orari_presenza(time(14), time(19), time(19, 30), time(22)),
+            "Orario 14:00-19:00 e 19:30-22:00 (pausa pranzo 19:00-19:30)",
+        )
+        self.assertEqual(_testo_orari_presenza(time(8), time(17)), "Orario 08:00-17:00")
 
 
 class PresenzaPresetTests(SimpleTestCase):

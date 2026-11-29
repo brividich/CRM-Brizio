@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Assenze: mail di Certifica presenza con la pausa pranzo
+- Mail «Certificazione presenza approvata» (pagina admin): righe «Prima della pausa pranzo», «Pausa pranzo», «Dopo la pausa pranzo» e «Ore lavorate» (es. «7 h 30 min»); senza pausa una sola riga «Orario» (`assenze/mail_certificazione_presenza.py`).
+- Certificazione chiesta dalla nuova richiesta: gli orari prima/dopo la pausa (prima arrivavano al server e venivano ignorati) finiscono nella motivazione, es. «Orario 06:00-12:00 e 12:30-14:00 (pausa pranzo 12:00-12:30)», dopo l'eventuale motivazione scelta: le mail delle automazioni (capo, dipendente, assenza@), la gestione e SharePoint mostrano così la pausa. Controllati anche sul server (`assenze/views/richieste.py` `_testo_orari_presenza`, `_ora_hhmm`).
+- Pagina admin: l'assenza registrata finisce all'uscita dopo la pausa pranzo (prima all'uscita per la pausa) e la motivazione riporta gli orari (`assenze/views/richieste.py`).
+- Test: `assenze/tests_mail_certificazione_presenza.py`, `assenze/tests.py`, `assenze/tests_presenza_orari.py`. Guida: `core/guide_moduli/contenuti/assenze.py`. Scheda: `docs/moduli/assenze.md`.
+
 ## 1.10.0 - 2026-11-29
 
 ### Release: versione 1.10.0

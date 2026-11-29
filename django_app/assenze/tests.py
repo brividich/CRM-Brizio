@@ -822,7 +822,43 @@ class AssenzeLegacyTipoSubmitMappingTests(TestCase):
         self.assertEqual(response.status_code, 302)  # redirect alla conferma
         payload = mock_insert.call_args.args[0]
         self.assertEqual(payload["tipo_assenza"], "Certifica presenza")
-        self.assertEqual(payload["motivazione_richiesta"], "Turno mattina")
+        self.assertEqual(payload["motivazione_richiesta"], "Turno mattina · Orario 06:00-14:00")
+
+    @patch("assenze.views.richieste._render_richiesta", return_value=HttpResponse("ok"))
+    @patch("assenze.views._helpers._graph_configured", return_value=False)
+    @patch("assenze.views.richieste._insert_assenza", return_value=1)
+    @patch("assenze.views.richieste._resolve_capo_local_id", return_value=None)
+    @patch("assenze.views.richieste._resolve_capo_lookup_id", return_value=None)
+    @patch("assenze.views.richieste._resolve_nome_lookup_id", return_value=77)
+    @patch("assenze.views._helpers._validate_business_rules", return_value=(None, ""))
+    @patch("assenze.views._helpers._table_exists", return_value=True)
+    @patch("assenze.views._helpers._legacy_identity", return_value=("Mario Rossi", "mario@example.com", 77))
+    @patch("assenze.views.richieste._resolve_request_display_name", return_value="Mario Rossi")
+    @patch("assenze.views._helpers._assenze_permissions", return_value={"can_insert": True, "can_skip_approval": False})
+    def test_invio_certifica_presenza_con_pausa_pranzo_in_motivazione(self, *mocks):
+        # Le mail (dipendente, capo, assenza@) mostrano {motivazione_richiesta}: la pausa deve esserci.
+        mock_insert = mocks[8]
+        session = self.client.session
+        request = type("Req", (), {"user": self.user, "session": session})()
+        self.client.post(
+            reverse("assenze_invio"),
+            {
+                "submit_token": _build_submit_token(request, "assenze_invio"),
+                "tipoassenza": "Certifica presenza",
+                "date_start": "2026-03-12", "date_end": "2026-03-12",
+                "time_start": "06:00", "time_end": "14:00",
+                "pres_entrata_mattina": "06:00", "pres_uscita_mattina": "12:00",
+                "pres_turno_pomeriggio": "1",
+                "pres_entrata_pomeriggio": "12:30", "pres_uscita_pomeriggio": "14:00",
+                "caporeparto": "",
+            },
+        )
+        payload = mock_insert.call_args.args[0]
+        self.assertEqual(
+            payload["motivazione_richiesta"],
+            "Orario 06:00-12:00 e 12:30-14:00 (pausa pranzo 12:00-12:30)",
+        )
+        self.assertEqual(payload["data_fine"].strftime("%H:%M"), "14:00")
 
     @patch("assenze.views.richieste._render_richiesta", return_value=HttpResponse("errore"))
     @patch("assenze.views.richieste._insert_assenza", return_value=1)
