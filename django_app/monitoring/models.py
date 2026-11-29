@@ -269,12 +269,18 @@ class BackupRun(models.Model):
         RETENTION = "retention", "Retention"
         VERIFY = "verify", "Verifica"
         AUDIT_ARCHIVE = "audit_archive", "Archivio audit"
+        OFFSITE = "offsite", "Copia fuori sede"
+        CHECKDB = "checkdb", "Controllo integrità"
+        MAINTENANCE = "maintenance", "Manutenzione DB"
 
     class Status(models.TextChoices):
         RUNNING = "running", "In corso"
         OK = "ok", "OK"
         WARNING = "warning", "Con avvisi"
         FAILED = "failed", "Fallito"
+        # Lavoro non eseguito perché non applicabile (es. LOG con recovery SIMPLE,
+        # copia fuori sede non configurata): non è un successo né un errore.
+        SKIPPED = "skipped", "Saltato"
 
     env = models.CharField(max_length=20, db_index=True)
     kind = models.CharField(max_length=20, choices=Kind.choices, db_index=True)
@@ -328,3 +334,40 @@ class RestoreDrill(models.Model):
 
     def __str__(self) -> str:
         return f"drill {self.status} {self.started_at:%Y-%m-%d %H:%M}"
+
+
+class DbIntegrityCheck(models.Model):
+    """Esito di un controllo di integrità del database (DBCC CHECKDB): sulla copia
+    ripristinata dalla prova di ripristino (``source=drill``) o sul database vivo
+    (``source=live``). È la prova che i backup contengono un database sano."""
+
+    class Source(models.TextChoices):
+        DRILL = "drill", "Copia della prova di ripristino"
+        LIVE = "live", "Database vivo"
+
+    class Mode(models.TextChoices):
+        PHYSICAL = "physical", "Fisico (PHYSICAL_ONLY)"
+        LOGICAL = "logical", "Logico completo"
+
+    class Status(models.TextChoices):
+        OK = "ok", "OK"
+        FAILED = "failed", "Fallito"
+
+    env = models.CharField(max_length=20)
+    database = models.CharField(max_length=128)
+    checked_at = models.DateTimeField(default=timezone.now, db_index=True)
+    source = models.CharField(max_length=10, choices=Source.choices)
+    mode = models.CharField(max_length=10, choices=Mode.choices)
+    status = models.CharField(max_length=10, choices=Status.choices, db_index=True)
+    duration_s = models.PositiveIntegerField(null=True, blank=True)
+    full_set_id = models.CharField(max_length=64, blank=True, default="")
+    error = models.TextField(blank=True, default="")
+
+    class Meta:
+        ordering = ["-checked_at", "-id"]
+        indexes = [models.Index(fields=["env", "database", "-checked_at"], name="mon_dbcheck_env_db_recenti")]
+        verbose_name = "controllo di integrità del database"
+        verbose_name_plural = "controlli di integrità del database"
+
+    def __str__(self) -> str:
+        return f"{self.env} {self.database} {self.mode} {self.status} {self.checked_at:%Y-%m-%d %H:%M}"

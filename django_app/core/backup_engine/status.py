@@ -56,6 +56,7 @@ def record(cfg: BackupConfig, run: dict, recorded_in_db: bool) -> list[str]:
         data["last"][run["kind"]]["last_ok_at"] = run.get("finished_at")
         data["last"][run["kind"]]["last_ok_set_id"] = run.get("set_id")
     else:
+        # fallito o saltato («skipped»): resta valido l'ultimo esito buono precedente
         prev = read(cfg).get("last", {}).get(run["kind"], {})
         for k in ("last_ok_at", "last_ok_set_id"):
             if prev.get(k):

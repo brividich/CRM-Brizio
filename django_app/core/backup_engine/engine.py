@@ -31,7 +31,7 @@ from .transfer import TransferError, copy_verified, sha256_file, write_bytes_ver
 
 logger = logging.getLogger(__name__)
 
-EXIT = {"ok": 0, "warning": 1, "failed": 2}
+EXIT = {"ok": 0, "skipped": 0, "warning": 1, "failed": 2}
 DEFAULT_KEY_TABLES = ["utenti", "anagrafica_dipendenti", "assets_asset", "tickets_ticket", "anagrafica_visitamedica"]
 
 

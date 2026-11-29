@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Backup v2 – B0 Fondazione: tipi ed esiti nuovi, controlli di integrità del database
+- `BackupRun`: tipi nuovi «Copia fuori sede» (`offsite`), «Controllo integrità» (`checkdb`), «Manutenzione DB» (`maintenance`) ed esito «Saltato» (`skipped`) per i lavori non applicabili; la manutenzione DB non ha un modello suo, i dettagli stanno nel `manifest` (`django_app/monitoring/models.py`).
+- Nuovo modello `DbIntegrityCheck` (ambiente, database, data, origine prova di ripristino/database vivo, modo fisico/logico, esito, durata, set FULL, errore) con indice `(env, database, -checked_at)`; migrazione unica `django_app/monitoring/migrations/0005_backup_v2.py`.
+- Esito «Saltato»: non è un errore per il motore (codice di uscita 0, `django_app/core/backup_engine/engine.py`, `tasks.py`), nello stato su file conserva l'ultimo esito buono (`django_app/core/backup_engine/status.py`), nella pagina «Backup e ripristino» ha il suo badge grigio e compare nei filtri Tipo/Esito (`django_app/monitoring/templates/monitoring/pages/backup.html`); nel report sicurezza IT i backup saltati non entrano nel totale né nella percentuale di riusciti (`django_app/report_conformita/reports/it.py`).
+- Admin Django in sola lettura (niente aggiunta, modifica né cancellazione: gli esiti sono evidenze) per `BackupRun`, `RestoreDrill`, `DbIntegrityCheck` (`django_app/monitoring/admin.py`); Hub → Database aggiornato (`django_app/hub_tools/schema_db.py`); scheda `docs/moduli/monitoring.md`.
+- Test: `django_app/monitoring/test_backup_v2_fondazione.py`.
+
 ### Contatori: la lettura mensile si salva anche con un contatore in calo
 - La raccolta mensile del giorno 1 non scarta più la lettura di una MFC quando un contatore è più basso dell'ultima lettura salvata: la salva e il calo compare nei «Cali di lettura» della Centrale, da correggere o segnare come spiegato (`django_app/contatori/services.py` `leggi_mensile_macchina`). Restano i controlli su matricola, pagine totali e valori non validi; «Leggi MFC ora» continua a non salvare valori più bassi. Guide e scheda aggiornate (`contatori/guida.py`, `core/guide_moduli/contenuti/contatori.py`, `docs/moduli/contatori.md`), test in `contatori/tests_integrita.py`.
 
