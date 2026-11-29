@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+## 1.10.0 - 2026-11-29
+
+### Release: versione 1.10.0
+- Bump di versione 1.9.1 → 1.10.0: la sezione `1.10.0` raccoglie le voci dal 09/11 al 29/11/2026 (app, permessi e migrazioni nuove: versione minore). File della checklist: `VERSION`, `django_app/VERSION`, `django_app/config/app_version.py`, `deployment/setup_wizard.py`, `django_app/.env.example`, `CLAUDE.md`, `README.md`, `doc/*`, `deployment/README_DEPLOY_IIS_WINDOWS.md`, `tools/MANUALE_ADMIN_NAVIGAZIONE_PERMESSI.md`. Il tag `prod-v1.10.0` va messo al deploy.
+
 ### Backup v2: specifica di lavoro (solo documentazione)
 - Nuovo `docs/dr/BUILD_SPEC_BACKUP_V2_20261129.md`: stato misurato in produzione il 29/11 (backup raddoppiato dall'audit automatico, 2 copie sole, nessun CHECKDB, nessuna manutenzione indici) e piano a blocchi B0-B9 per terza copia fuori sede immutabile, compressione, integrità, manutenzione DB, indici, notifiche e report «Backup e integrità». Nessuna modifica al codice.
 ### Assenze: Certifica presenza con gli orari dei turni e la pausa pranzo
