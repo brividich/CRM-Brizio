@@ -262,8 +262,20 @@ GUIDA = {
                       "competenza parte da una richiesta approvata: resta scritto chi ha chiesto, perché e chi ha "
                       "approvato."),
                 ("ul", [
-                    "«Nuova richiesta» (anche da «Il mio team» e dalla mansione in «Esplora la struttura»): scegli il "
-                    "tipo, la persona, la mansione o la competenza, il livello da raggiungere e il motivo.",
+                    "«Nuova richiesta» (anche da «Il mio team», dalla mansione in «Esplora la struttura» e dalla scheda "
+                    "della persona, «Nuova richiesta per questa persona»): scegli il tipo, la persona, la mansione o la "
+                    "competenza, il livello da raggiungere e il motivo. Da Esplora la struttura, con una sola persona sulla "
+                    "mansione, la persona è già scelta; con più persone ogni riga ha il suo «Nuova richiesta».",
+                    "«Situazione di …», accanto al modulo: le mansioni della persona con livello e stato (un clic ne sceglie "
+                    "una), il livello di oggi sulla mansione scelta, le competenze da colmare e gli avvisi prima di inviare: "
+                    "«ha già questa mansione», «al livello massimo», «mansione sospesa», «c'è già una richiesta aperta». "
+                    "Dall'avviso: «Chiedi la sospensione», «Chiedi la rimozione» e, per l'amministrazione dell'anagrafica, "
+                    "«Cambia il livello registrato»: apre «Ruoli e mansioni in blocco» → Mansioni già compilato con mansione, "
+                    "persona e livello di oggi; scegli il livello giusto, guarda l'anteprima e conferma. Per più persone insieme "
+                    "(es. allineamento nuovo gestionale) usa «Cambia il livello in blocco» nella scheda Persone della mansione. "
+                    "Il livello da raggiungere parte da quello appena sopra l'attuale.",
+                    "Dopo l'invio la richiesta mostra «← Torna a Esplora la struttura» (o «alla scheda della persona») "
+                    "se eri partito da lì.",
                     "Tipi: «Assegnazione di mansione», «Sospensione di mansione», «Rimozione di mansione», "
                     "«Acquisizione di competenza». Per sospendere o rimuovere il motivo è obbligatorio.",
                     "Chi può chiedere: il responsabile per le persone del suo team; HR e Direzione per assegnazioni e "

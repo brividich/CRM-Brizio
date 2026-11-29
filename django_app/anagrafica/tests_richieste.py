@@ -207,6 +207,70 @@ class PagineTests(_Scenario):
         with self._come(self.hr):
             self.assertContains(self.client.get(reverse("anagrafica:richieste"), {"stato": "approvata"}), richiesta.codice)
 
+    def test_situazione_della_persona_e_avvisi(self):
+        # rossi ha «Fresa F1» a livello U: avviso, livello proposto O, mansione tra le sue.
+        sit = svc.situazione(self.capo, self.rossi, self.fresa.pk)
+        self.assertIn(self.fresa.pk, [m["id"] for m in sit["mansioni"]])
+        self.assertEqual(sit["scelta"]["livello"], "U")
+        self.assertEqual(sit["scelta"]["livello_proposto"], "O")
+        self.assertEqual([x["chiave"] for x in sit["scelta"]["avvisi"]], ["ha_gia"])
+        # Mansione che non ha: nessun avviso, competenze tutte da colmare.
+        nuova = svc.situazione(self.capo, self.rossi, self.torno.pk)
+        self.assertFalse(nuova["scelta"]["ha"])
+        self.assertEqual(nuova["scelta"]["avvisi"], [])
+        # Richiesta già aperta sulla stessa mansione: avviso col codice.
+        aperta = self._ram()
+        self.assertIn(aperta.codice, svc.situazione(self.capo, self.rossi, self.torno.pk)["scelta"]["avvisi"][0]["testo"])
+        # Chi non può chiedere per la persona non vede niente.
+        self.assertIsNone(svc.situazione(self.estraneo, self.rossi, self.fresa.pk))
+        self.assertEqual(svc.livello_successivo(""), "I")
+        self.assertEqual(svc.livello_successivo("O"), "")
+
+    def test_pannello_parziale_livello_proposto_e_ritorno(self):
+        da = reverse("anagrafica:esplora_struttura") + f"?mansione={self.fresa.pk}"
+        with self._come(self.capo):
+            pannello = self.client.get(reverse("anagrafica:richiesta_nuova"),
+                                       {"parziale": "stato", "persona": self.rossi, "mansione": self.fresa.pk})
+            self.assertContains(pannello, "ha già questa mansione a livello U")
+            self.assertContains(pannello, 'data-livello-proposto="O"')
+            self.assertContains(pannello, 'data-rq-metti-tipo="sospensione"')
+            self.assertNotContains(pannello, "{#")
+            pagina = self.client.get(reverse("anagrafica:richiesta_nuova"),
+                                     {"persona": self.rossi, "mansione": self.fresa.pk, "da": da})
+            self.assertContains(pagina, 'name="livello" value="O" checked')
+            self.assertContains(pagina, f'name="da" value="{da}"'.replace("&", "&amp;"))
+            # Indirizzi esterni non valgono come pagina di partenza.
+            esterna = self.client.get(reverse("anagrafica:richiesta_nuova"), {"persona": self.rossi, "da": "https://esempio.test/x"})
+            self.assertNotContains(esterna, 'name="da"')
+            r = self.client.post(reverse("anagrafica:richiesta_nuova"), {
+                "tipo": R.TIPO_AGGIUNTA, "persona": self.rossi, "mansione": self.torno.pk, "livello": "U", "da": da})
+            richiesta = R.objects.get()
+            self.assertTrue(r["Location"].startswith(reverse("anagrafica:richiesta", args=[richiesta.pk]) + "?da="))
+            self.assertContains(self.client.get(r["Location"]), "Torna a Esplora la struttura")
+        with self._come(self.estraneo):
+            # Chi non può chiedere non arriva neppure al pannello.
+            self.assertEqual(self.client.get(reverse("anagrafica:richiesta_nuova"),
+                                             {"parziale": "stato", "persona": self.rossi}).status_code, 302)
+
+    def test_cambia_livello_porta_a_mansioni_in_blocco_gia_compilato(self):
+        url = reverse("anagrafica:ruoli_in_blocco")
+        with self._come(self.capo), mock.patch("anagrafica.views_mansionario._puo_gestire", return_value=True):
+            pannello = self.client.get(reverse("anagrafica:richiesta_nuova"),
+                                       {"parziale": "stato", "persona": self.rossi, "mansione": self.fresa.pk})
+        self.assertContains(pannello, "Cambia il livello registrato")
+        self.assertContains(pannello, f"{url}?cosa=mansione&amp;mansione={self.fresa.pk}")
+        self.assertContains(pannello, f"persone={self.rossi}")
+        # Senza i permessi di amministrazione il collegamento non compare.
+        with self._come(self.capo), mock.patch("anagrafica.views_mansionario._puo_gestire", return_value=False):
+            pannello = self.client.get(reverse("anagrafica:richiesta_nuova"),
+                                       {"parziale": "stato", "persona": self.rossi, "mansione": self.fresa.pk})
+        self.assertNotContains(pannello, "Cambia il livello registrato")
+        # «Ruoli e mansioni in blocco» spunta da indirizzo le persone indicate.
+        with mock.patch("anagrafica.views_struttura._is_admin", return_value=True):
+            self.client.force_login(self.capo.user)
+            pagina = self.client.get(url, {"cosa": "mansione", "mansione": self.fresa.pk, "persone": self.rossi})
+        self.assertIn(self.rossi, pagina.context["scelta"]["persone"])
+        self.assertEqual(pagina.context["scelta"]["cosa"], "mansione")
     def test_errore_di_compilazione_torna_sul_modulo(self):
         with self._come(self.capo):
             r = self.client.post(reverse("anagrafica:richiesta_nuova"), {
