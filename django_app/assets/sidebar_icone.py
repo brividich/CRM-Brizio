@@ -52,6 +52,7 @@ INGRANAGGIO = (
     'l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09'
     'a1.65 1.65 0 0 0-1.51 1z"/>'
 )
+_SCOPA = '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'
 GUIDA = '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/>'
 
 ICONE: dict[str, str] = {
@@ -61,6 +62,7 @@ ICONE: dict[str, str] = {
     "hardware": _MONITOR,
     "componenti": _COMPONENTE,
     "asset_components": _COMPONENTE,
+    "da_sistemare": _SCOPA,
     "il_mio_turno": _CALENDARIO,
     "maintenance_hub": _CHIAVE_INGLESE,
     "manutenzione_hub": _CHIAVE_INGLESE,

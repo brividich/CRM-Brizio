@@ -146,7 +146,7 @@ body.theme-dark .wod-cl-skip-details summary{color:#fcd34d}
         <header class="ux-card-head"><div><h3>Panoramica</h3><p>Le informazioni essenziali dell'intervento, senza perdere il collegamento a asset, piano e contratto.</p></div><a class="btn btn-primary btn-sm" href="{% url 'assets:wo_edit' workorder.id %}">&#9998; Modifica</a></header>
         <div class="ux-card-body">
           <div class="ux-info-grid">
-            <div class="ux-info-block"><label>Asset</label><strong><a class="ux-link" href="{{ workorder_asset_url }}">{{ workorder.asset.asset_tag }}</a></strong><span>{{ workorder.asset.name }}</span></div>
+            <div class="ux-info-block"><label>Asset</label><strong><a class="ux-link" href="{{ workorder_asset_url }}">{{ workorder.asset.asset_tag }}</a></strong><span>{% if workorder.asset.acronimo %}<strong>{{ workorder.asset.acronimo }}</strong> · {% endif %}{{ workorder.asset.name }}</span></div>
             <div class="ux-info-block"><label>Assegnato a</label><strong>{% if workorder.assigned_to %}{% firstof workorder.assigned_to.get_full_name workorder.assigned_to.username %}{% else %}—{% endif %}</strong></div>
             <div class="ux-info-block"><label>Eseguito da</label><strong>{% if workorder.executed_by %}{% firstof workorder.executed_by.get_full_name workorder.executed_by.username %}{% else %}—{% endif %}</strong></div>
             <div class="ux-info-block"><label>Data apertura</label><strong>{{ workorder.opened_at|date:"d/m/Y H:i" }}</strong></div>

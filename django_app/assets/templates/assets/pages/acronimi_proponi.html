@@ -27,7 +27,8 @@
       <a class="acr-tab{% if vista == 'proposte' %} on{% endif %}" href="{{ url_proposte }}">Con proposta ({{ n_proposte }})</a>
       <a class="acr-tab{% if vista == 'senza' %} on{% endif %}" href="{{ url_senza }}">Senza proposta ({{ n_senza }})</a>
     </div>
-    <a class="rk-btn acr-dx" href="{% url 'assets:asset_list' %}">Inventario</a>
+    <a class="rk-btn acr-dx" href="{% url 'assets:da_sistemare' %}">Da sistemare</a>
+    <a class="rk-btn" href="{% url 'assets:asset_list' %}">Inventario</a>
     {% if guida_url %}<a class="rk-btn" href="{{ guida_url }}">? Guida</a>{% endif %}
   </div>
 
