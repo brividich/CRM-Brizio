@@ -203,7 +203,9 @@ GUIDA = {
                      "Il rientro dalla pausa pranzo deve essere dopo l'uscita per la pausa."),
                 ]),
                 ("p", "La certificazione salvata da questa pagina è già approvata: parte subito la mail "
-                      "«Certificazione presenza approvata» al dipendente e a chi l'ha inserita, con assenza@ in copia. "
+                      "«Certificazione presenza approvata» al dipendente e a chi l'ha inserita, con assenza@ in copia, con gli orari "
+                      "prima e dopo la pausa pranzo e le ore lavorate. Dalla nuova richiesta gli orari (es. «Orario 06:00-12:00 e "
+                      "12:30-14:00 (pausa pranzo 12:00-12:30)») finiscono nella motivazione, che il capo vede nella mail. "
                       "Se il nome corrisponde a più persone con indirizzi diversi, al dipendente non scrive."),
             ],
         },

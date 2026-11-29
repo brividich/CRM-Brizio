@@ -32,6 +32,27 @@ class CertificazioneConfermataTests(TestCase):  # le mail passano dal flusso ges
         self.assertIn("8 h", msg.body)
         registra.assert_called_once()
 
+    def test_righe_prima_e_dopo_la_pausa_pranzo(self, _mb, _registra):
+        cert = _cert(entrata_mattina=time(6, 0), uscita_mattina=time(12, 0),
+                     entrata_pomeriggio=time(12, 30), uscita_pomeriggio=time(14, 0))
+        with mock.patch.object(svc, "email_dipendente_per_nome", return_value="mario.rossi@example.com"):
+            svc.send_certificazione_confermata(cert, inserito_da_email="capo@example.com")
+        body = mail.outbox[0].body
+        self.assertIn("Prima della pausa pranzo: 06:00 - 12:00", body)
+        self.assertIn("Pausa pranzo: 12:00 - 12:30", body)
+        self.assertIn("Dopo la pausa pranzo: 12:30 - 14:00", body)
+        self.assertIn("Ore lavorate: 7 h 30 min", body)
+        self.assertIn("Dopo la pausa pranzo", mail.outbox[0].alternatives[0][0])
+
+    def test_senza_pausa_una_riga_orario(self, _mb, _registra):
+        cert = _cert(entrata_mattina=time(8, 0), uscita_mattina=time(17, 0), turno_pomeriggio=False,
+                     entrata_pomeriggio=None, uscita_pomeriggio=None)
+        with mock.patch.object(svc, "email_dipendente_per_nome", return_value="mario.rossi@example.com"):
+            svc.send_certificazione_confermata(cert, inserito_da_email="capo@example.com")
+        body = mail.outbox[0].body
+        self.assertIn("Orario: 08:00 - 17:00", body)
+        self.assertNotIn("pausa pranzo", body.lower())
+
     def test_senza_indirizzi_personali_va_almeno_all_ufficio(self, _mb, _registra):
         with mock.patch.object(svc, "email_dipendente_per_nome", return_value=""):
             self.assertTrue(svc.send_certificazione_confermata(_cert(), inserito_da_email=""))
