@@ -290,7 +290,7 @@
           <div class="mns-corso-row">
             <select name="corso" class="fm-input fm-select js-searchable" data-placeholder="Cerca il corso per titolo o codice…" required>
               <option value="">— Cerca il corso —</option>
-              {% for c in corsi_opzioni %}<option value="{{ c.pk }}">[{{ c.codice }}] {{ c.titolo }}</option>{% endfor %}
+              {% regroup corsi_opzioni by tipo as gruppi_corsi %}{% for g in gruppi_corsi %}<optgroup label="{{ g.grouper|default:'Senza tipo' }}">{% for c in g.list %}<option value="{{ c.pk }}">[{{ c.codice }}] {{ c.titolo }}</option>{% endfor %}</optgroup>{% endfor %}
             </select>
             <span class="mns-corso-tipo">
               <label><input type="radio" name="tipo" value="obbligatorio" checked> Obbligatorio</label>
@@ -300,7 +300,7 @@
           </div>
         </form>
         <style>
-          .mns-corso-row{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;margin-top:8px;}
+          .mns-corso-row{flex:1 1 100%;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;margin-top:8px;}
           .mns-corso-tipo{display:inline-flex;gap:14px;font-size:12.5px;white-space:nowrap;}
           .mns-corso-tipo label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;}
           @media(max-width:700px){.mns-corso-row{grid-template-columns:1fr;}}
