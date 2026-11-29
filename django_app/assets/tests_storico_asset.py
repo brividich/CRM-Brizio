@@ -43,7 +43,7 @@ class ServizioTests(TestCase):
     def test_nessuna_voce_se_il_valore_non_cambia(self):
         with traccia([self.asset.pk], fonte=AssetFieldHistory.FONTE_FORM):
             self.asset.reparto = "CED"
-            self.asset.name = "Cambia solo il nome (non tracciato)"
+            self.asset.notes = "Cambiano solo le note (non tracciate)"
             self.asset.save()
         self.assertEqual(_campi(self.asset), [])
 

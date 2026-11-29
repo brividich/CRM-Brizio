@@ -1,0 +1,66 @@
+{% extends "assets/base_shell.html" %}
+
+{% block title %}Uniforma nomi{% endblock %}
+
+{% block assets_shell_head %}{% include "assets/partials/rete_rack_stile.html" %}{% endblock %}
+
+{% block assets_shell_title %}Uniforma nomi{% endblock %}
+
+{% block assets_shell_content %}
+<div class="rk-page">
+  {% include "assets/partials/anagrafica_cura_nav.html" with cura="nomi" %}
+
+  <section class="rk-card">
+    {% if righe %}
+    <form method="post" id="nomi-form">
+      {% csrf_token %}
+      <div class="rk-table-wrap"><table class="rk-table">
+        <thead><tr>
+          <th class="cura-stretto"><input type="checkbox" id="nomi-tutti" aria-label="Seleziona tutte le righe" title="Seleziona o deseleziona tutte"></th>
+          <th>Nome attuale</th><th>Nome proposto</th><th>Produttore</th><th>Modello</th>
+        </tr></thead>
+        <tbody>{% for r in righe %}<tr>
+          <td class="cura-stretto"><input type="checkbox" name="sel" value="{{ r.asset.id }}" aria-label="Salva il nome di {{ r.asset.name }}"{% if r.spuntata %} checked{% endif %}></td>
+          <td><a href="{% url 'assets:asset_view' r.asset.id %}">{{ r.asset.name }}</a><span class="cura-sub">#{{ r.asset.asset_tag }}{% if r.asset.acronimo %} · {{ r.asset.acronimo }}{% endif %}</span></td>
+          <td><input class="cura-in" type="text" name="nome_{{ r.asset.id }}" value="{{ r.proposta }}" maxlength="255" autocomplete="off" aria-label="Nuovo nome di {{ r.asset.name }}"></td>
+          <td>{% if r.asset.manufacturer %}{{ r.asset.manufacturer }}{% elif r.produttore %}<span class="cura-dopo" title="Ricavato dal nome: viene compilato al salvataggio">{{ r.produttore }}</span>{% else %}—{% endif %}</td>
+          <td>{% if r.asset.model %}{{ r.asset.model }}{% elif r.modello %}<span class="cura-dopo" title="Ricavato dal nome: viene compilato al salvataggio">{{ r.modello }}</span>{% else %}—{% endif %}</td>
+        </tr>{% endfor %}</tbody>
+      </table></div>
+      <div class="cura-barra">
+        <button class="rk-btn rk-btn-primary" type="submit">Salva i nomi spuntati (<span id="nomi-n">0</span>)</button>
+        <span class="rk-note">In verde i valori ricavati dal nome: si compilano insieme al nome.{% if oltre %} Prime {{ righe|length }} righe di {{ totale }}.{% endif %}</span>
+      </div>
+    </form>
+    {% else %}
+    <p class="rk-ok">Nessun nome da uniformare.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+
+{% block assets_shell_scripts %}
+<script>
+(function () {
+  var form = document.getElementById("nomi-form");
+  if (!form) return;
+  var tutti = document.getElementById("nomi-tutti"), n = document.getElementById("nomi-n");
+  function caselle() { return Array.prototype.slice.call(form.querySelectorAll('input[name="sel"]')); }
+  function conta() {
+    var c = caselle(), su = c.filter(function (x) { return x.checked; }).length;
+    n.textContent = su;
+    tutti.checked = su > 0 && su === c.length;
+    tutti.indeterminate = su > 0 && su < c.length;
+  }
+  tutti.addEventListener("change", function () { caselle().forEach(function (x) { x.checked = tutti.checked; }); conta(); });
+  form.addEventListener("change", function (ev) { if (ev.target.name === "sel") conta(); });
+  // Correggere a mano un nome spunta la riga.
+  form.addEventListener("input", function (ev) {
+    if (!ev.target.classList.contains("cura-in")) return;
+    ev.target.closest("tr").querySelector('input[name="sel"]').checked = ev.target.value.trim() !== "";
+    conta();
+  });
+  conta();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,25 @@
+{# Avviso (non blocco) quando l'acronimo scritto è già di un altro asset attivo. Parametro: asset_id (vuoto in creazione). #}
+<script>
+(function () {
+  var campo = document.querySelector('input[name="acronimo"]');
+  if (!campo) return;
+  var avviso = document.createElement("div");
+  avviso.setAttribute("role", "status");
+  avviso.style.cssText = "margin-top:4px;font-size:var(--fs-sm,13px);font-weight:600;color:var(--warning,#b45309)";
+  campo.insertAdjacentElement("afterend", avviso);
+  var timer = null, url = "{% url 'assets:acronimo_controlla' %}", id = "{{ asset_id|default:'' }}";
+  function controlla() {
+    var sigla = campo.value.trim();
+    if (!sigla) { avviso.textContent = ""; return; }
+    fetch(url + "?q=" + encodeURIComponent(sigla) + "&id=" + encodeURIComponent(id), { headers: { "X-Requested-With": "XMLHttpRequest" } })
+      .then(function (r) { return r.ok ? r.json() : { usato_da: [] }; })
+      .then(function (d) {
+        if (campo.value.trim() !== sigla) return;
+        avviso.textContent = d.usato_da.length ? "Acronimo già usato da: " + d.usato_da.join(", ") + ". Puoi salvare lo stesso." : "";
+      })
+      .catch(function () { avviso.textContent = ""; });
+  }
+  campo.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(controlla, 300); });
+  controlla();
+})();
+</script>
