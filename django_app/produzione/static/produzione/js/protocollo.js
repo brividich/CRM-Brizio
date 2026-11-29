@@ -70,8 +70,8 @@
       "<text x='" + (w - dx) + "' y='" + (h - 3) + "' text-anchor='end'>ultimi " + s.length + " pezzi →</text></svg>";
   }
 
-  function indice(etichetta, valore, classe) {
-    return "<div class='" + (classe || "") + "'>" + etichetta + "<b>" + valore + "</b></div>";
+  function indice(etichetta, valore, classe, sotto) {
+    return "<div class='" + (classe || "") + "'>" + etichetta + "<b>" + valore + "</b>" + (sotto ? "<small>" + sotto + "</small>" : "") + "</div>";
   }
 
   function mostra(i, scorri) {
@@ -99,7 +99,8 @@
       indice("Rischio", q.rischio === null || q.rischio === undefined ? "—" : Math.round(q.rischio * 100) + "%", q.rischio >= 0.1 ? "is-ko" : (q.rischio >= 0.01 ? "is-wa" : "")) +
       indice("Deriva", q.deriva ? "sì" : "no", q.deriva ? "is-wa" : "") +
       indice("Fuori", q.n ? q.n_fuori + " / " + q.n : "—", q.n_fuori ? "is-ko" : "") +
-      indice("Verdetto", (q.verdetto || "—") + (q.cpk_basso !== null && q.cpk_basso !== undefined && q.cpk_alto !== null && q.cpk_alto !== undefined ? " · " + num(q.cpk_basso, 2) + "–" + num(q.cpk_alto, 2) : ""), q.verdetto === "non capace" ? "is-ko" : (q.verdetto === "al limite" ? "is-wa" : (q.verdetto === "capace" ? "is-ok" : ""))) +
+      indice("Verdetto", q.verdetto || "—", q.verdetto === "non capace" ? "is-ko" : (q.verdetto === "al limite" ? "is-wa" : (q.verdetto === "capace" ? "is-ok" : "")),
+        q.cpk_basso !== null && q.cpk_basso !== undefined && q.cpk_alto !== null && q.cpk_alto !== undefined ? num(q.cpk_basso, 2) + "–" + num(q.cpk_alto, 2) + " (95%)" : "") +
       "</div>" +
       "<div class='prot-det-azioni'>" + (q.pk && sez.getAttribute("data-quota") ? "<a class='prod-btn prod-btn-piccolo' href='" + esc(sez.getAttribute("data-quota").replace(/0\/?$/, q.pk + "/")) + "'>Pagina della quota</a>" : "") +
       "<a class='prod-btn prod-btn-piccolo' href='" + esc(andamento) + "'>Analisi quote</a>" +
