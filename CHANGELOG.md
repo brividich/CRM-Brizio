@@ -9,6 +9,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Contatori: la lettura mensile si salva anche con un contatore in calo
+- La raccolta mensile del giorno 1 non scarta più la lettura di una MFC quando un contatore è più basso dell'ultima lettura salvata: la salva e il calo compare nei «Cali di lettura» della Centrale, da correggere o segnare come spiegato (`django_app/contatori/services.py` `leggi_mensile_macchina`). Restano i controlli su matricola, pagine totali e valori non validi; «Leggi MFC ora» continua a non salvare valori più bassi. Guide e scheda aggiornate (`contatori/guida.py`, `core/guide_moduli/contenuti/contatori.py`, `docs/moduli/contatori.md`), test in `contatori/tests_integrita.py`.
+
 ### Assenze: mail di Certifica presenza con la pausa pranzo
 - Mail «Certificazione presenza approvata» (pagina admin): righe «Prima della pausa pranzo», «Pausa pranzo», «Dopo la pausa pranzo» e «Ore lavorate» (es. «7 h 30 min»); senza pausa una sola riga «Orario» (`assenze/mail_certificazione_presenza.py`).
 - Certificazione chiesta dalla nuova richiesta: gli orari prima/dopo la pausa (prima arrivavano al server e venivano ignorati) finiscono nella motivazione, es. «Orario 06:00-12:00 e 12:30-14:00 (pausa pranzo 12:00-12:30)», dopo l'eventuale motivazione scelta: le mail delle automazioni (capo, dipendente, assenza@), la gestione e SharePoint mostrano così la pausa. Controllati anche sul server (`assenze/views/richieste.py` `_testo_orari_presenza`, `_ora_hhmm`).
