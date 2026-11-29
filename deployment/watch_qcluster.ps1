@@ -69,7 +69,10 @@ try {
     }
     # A stopped launcher may leave a live cluster behind. Probe BEFORE starting it.
     $python = Join-Path $envRoot 'venv\Scripts\python.exe'
-    $app = Join-Path $envRoot 'current\django_app'
+    # The launcher may run the cluster from the named interpreter copy (config/nomi_processi.py).
+    $clusterExes = @($python, (Join-Path $envRoot 'venv\Scripts\hub-qcluster.exe'))
+    $clusterFilter = "Name = 'python.exe' OR Name = 'hub-qcluster.exe'"
+    $app =Join-Path $envRoot 'current\django_app'
     $info = Get-ScheduledTaskInfo -TaskName $taskName -TaskPath $taskPath
     $grace = $worker.State -eq 'Running' -and $info.LastRunTime -gt (Get-Date).AddMinutes(-3)
     $env:PORTAL_SKIP_RUNTIME_BOOTSTRAP = '1'
@@ -154,16 +157,16 @@ try {
                 Stop-ScheduledTask -TaskName $taskName -TaskPath $taskPath
                 for ($i = 0; $i -lt 20 -and (Get-ScheduledTask -TaskName $taskName -TaskPath $taskPath).State -eq 'Running'; $i++) { Start-Sleep -Seconds 1 }
                 # A launcher without job object leaves its python children alive.
-                foreach ($old in @(Get-CimInstance -ClassName Win32_Process -Filter "Name = 'python.exe'" -OperationTimeoutSec 10 |
-                        Where-Object { $_.ExecutablePath -eq $python -and $_.CommandLine -match '\bqcluster\b' })) {
+                foreach ($old in @(Get-CimInstance -ClassName Win32_Process -Filter $clusterFilter -OperationTimeoutSec 10 |
+                        Where-Object { $_.ExecutablePath -in $clusterExes -and $_.CommandLine -match '\bqcluster\b' })) {
                     & "$env:SystemRoot\System32\taskkill.exe" /PID $old.ProcessId /T /F 2>&1 | Out-Null
                 }
                 Start-Sleep -Seconds 2
                 Remove-Item -LiteralPath $hungFile -ErrorAction SilentlyContinue
             }
-            $processes = @(Get-CimInstance -ClassName Win32_Process -Filter "Name = 'python.exe'" -OperationTimeoutSec 10)
+            $processes = @(Get-CimInstance -ClassName Win32_Process -Filter $clusterFilter -OperationTimeoutSec 10)
             $uncertain = @($processes | Where-Object { -not $_.ExecutablePath -or -not $_.CommandLine })
-            $orphans = @($processes | Where-Object { $_.ExecutablePath -eq $python -and $_.CommandLine -match '\bqcluster\b' })
+            $orphans = @($processes | Where-Object { $_.ExecutablePath -in $clusterExes -and $_.CommandLine -match '\bqcluster\b' })
             if ($uncertain.Count -or $orphans.Count) {
                 Write-WatchEvent 'Riavvio sospeso: processi Python non verificabili o qcluster residuo presente.' 4104 Error
                 exit 3

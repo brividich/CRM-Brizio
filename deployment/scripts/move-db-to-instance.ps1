@@ -155,8 +155,9 @@ FROM sys.synonyms WHERE PARSENAME(base_object_name, 3) IS NOT NULL AND PARSENAME
                 # residui qcluster del venv dell'ambiente (i figli possono sopravvivere al launcher)
                 $venvPython = Join-Path $paths.Venv "Scripts\python.exe"
                 Start-Sleep -Seconds 3
-                Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" -ErrorAction SilentlyContinue |
-                    Where-Object { $_.ExecutablePath -eq $venvPython -and $_.CommandLine -match '\bqcluster\b' } |
+                $venvNamed = Join-Path $paths.Venv "Scripts\hub-qcluster.exe"
+                Get-CimInstance Win32_Process -Filter "Name = 'python.exe' OR Name = 'hub-qcluster.exe'" -ErrorAction SilentlyContinue |
+                    Where-Object { $_.ExecutablePath -in @($venvPython, $venvNamed) -and $_.CommandLine -match '\bqcluster\b' } |
                     ForEach-Object { & "$env:SystemRoot\System32\taskkill.exe" /PID $_.ProcessId /T /F 2>&1 | Out-Null; Write-Log "Chiuso qcluster residuo PID $($_.ProcessId)" "WARN" }
             }
         }

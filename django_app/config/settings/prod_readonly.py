@@ -87,6 +87,7 @@ if _ro("PRODRO_DB_ENCRYPT"):
     _extra_params += f"Encrypt={'yes' if _ro('PRODRO_DB_ENCRYPT') in {'1', 'true', 'yes', 'on'} else 'no'};"
 if not _DB_USER:
     _extra_params += "Trusted_Connection=yes;"
+_extra_params += "APP=HUB-diagnosi-readonly;"
 
 DATABASES = {
     "default": {
