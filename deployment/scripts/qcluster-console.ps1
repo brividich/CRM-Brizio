@@ -67,12 +67,14 @@ function Assert-QCPreflight {
 function Get-QCWorkerProcesses {
     $python = Get-QCPath 'venv\Scripts\python.exe'
     $environmentPath = Get-QCPath ''
-    $processes = @(Get-CimInstance Win32_Process -Filter "Name = 'python.exe' OR Name = 'pythonw.exe'" -OperationTimeoutSec 10)
+    # hub-qcluster.exe: copia con nome dell'interprete usata dal launcher (config/nomi_processi.py).
+    $named = Get-QCPath 'venv\Scripts\hub-qcluster.exe'
+    $processes = @(Get-CimInstance Win32_Process -Filter "Name = 'python.exe' OR Name = 'pythonw.exe' OR Name = 'hub-qcluster.exe'" -OperationTimeoutSec 10)
     if (@($processes | Where-Object { -not $_.ExecutablePath -or -not $_.CommandLine }).Count) {
         throw 'Impossibile verificare tutti i processi Python. Controllare i privilegi; nessuna terminazione automatica.'
     }
     @($processes | Where-Object {
-        ($_.ExecutablePath -eq $python -or $_.CommandLine.IndexOf($environmentPath, [StringComparison]::OrdinalIgnoreCase) -ge 0) -and
+        ($_.ExecutablePath -in @($python, $named) -or $_.CommandLine.IndexOf($environmentPath, [StringComparison]::OrdinalIgnoreCase) -ge 0) -and
         $_.CommandLine -match '(?i)\b(qcluster|process_automation_queue|process_approval_mailbox)\b|--multiprocessing-fork'
     })
 }

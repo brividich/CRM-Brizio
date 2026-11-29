@@ -427,6 +427,17 @@ else {
 }
 
 # ---------------------------------------------------------------------------
+# 5a. Copie con nome dell'interprete (hub-web.exe, hub-qcluster.exe...)
+# ---------------------------------------------------------------------------
+# Non bloccante: senza la copia i servizi partono comunque come python.exe.
+try {
+    Invoke-Venv -VenvPath $paths.Venv -WorkDir $djangoApp -PyArgs @("-m", "config.nomi_processi", "tutti") -EnvVars $djangoEnv
+}
+catch {
+    Write-Log "Copie con nome dell'interprete non aggiornate (non bloccante): $_" "WARN"
+}
+
+# ---------------------------------------------------------------------------
 # 5b. Riallineo ACL su static\ e media\ per IIS_IUSRS
 # ---------------------------------------------------------------------------
 # collectstatic --clear svuota e ricrea STATIC_ROOT: i file creati da Python
