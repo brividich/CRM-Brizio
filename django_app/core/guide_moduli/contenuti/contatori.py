@@ -143,7 +143,7 @@ GUIDA = {
         },
         {
             "sintomo": "Un calo di lettura resta sempre in «Da fare»",
-            "perche": "un contatore più basso della lettura prima può essere un refuso o un azzeramento vero.",
+            "perche": "un contatore più basso della lettura prima può essere un refuso o un azzeramento vero. La lettura mensile automatica del giorno 1 viene salvata anche se un contatore è sceso, e compare qui.",
             "fare": [
                 "Clicca la MFC nei «Cali di lettura» della Centrale: si apre «Gestisci letture» filtrato sulla stampante; se è un refuso correggi la lettura.",
                 "Se il contatore è stato davvero azzerato o la macchina sostituita: «Azzeramento o sostituzione? Segna come spiegato», scrivi il motivo e premi «Segna come spiegato» (serve «Contatori - Gestione»).",

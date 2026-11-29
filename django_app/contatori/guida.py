@@ -322,14 +322,19 @@ SEZIONI: list[dict] = [
                 "riassegnato). Correggi l'IP nella scheda MFC.",
                 "Somma dei quattro contatori oltre le pagine totali dichiarate dalla stampante: il profilo "
                 "SNMP conta due volte le stesse pagine. Verifica il profilo.",
-                "Contatore più basso dell'ultima lettura salvata (trimestrale o mensile): o la lettura salvata "
-                "è sbagliata, e va corretta, o la macchina è stata azzerata/sostituita. In quel caso inserisci "
-                "la lettura a mano con «Confermo i valori» e segna il calo come spiegato dalla Centrale.",
+                "Solo «Leggi MFC ora»: contatore più basso dell'ultima lettura salvata (trimestrale o mensile). "
+                "O la lettura salvata è sbagliata, e va corretta, o la macchina è stata azzerata/sostituita. "
+                "In quel caso inserisci la lettura a mano con «Confermo i valori» e segna il calo come "
+                "spiegato dalla Centrale.",
                 "Contatore negativo o oltre 2.147.483.647: l'OID del profilo non è un contatore di pagine. "
                 "Verifica il profilo.",
             ]),
             ("p", "Il «Test» mostra comunque i valori letti e avvisa con «Non verrebbe salvata» se sono più "
-                  "bassi dell'ultima lettura. «Leggi MFC ora» e la raccolta mensile applicano gli stessi controlli."),
+                  "bassi dell'ultima lettura: vale per «Leggi MFC ora»."),
+            ("p", "La raccolta mensile del giorno 1 applica i controlli su matricola, pagine totali e valori "
+                  "non validi, ma salva la lettura anche se un contatore è più basso dell'ultima salvata: è "
+                  "la fotografia del giorno 1 e non si può rifare dopo. Il calo compare nei «Cali di lettura» "
+                  "della Centrale finché non correggi la lettura sbagliata o lo segni come spiegato."),
             ("p", "«Leggi MFC ora» nei primi 7 giorni di gennaio, aprile, luglio e ottobre salva la lettura di "
                   "chiusura del trimestre appena finito; dal giorno 8 salva quella del trimestre in corso. Una "
                   "lettura manuale salvata mentre la lettura SNMP è in corso non viene sovrascritta."),

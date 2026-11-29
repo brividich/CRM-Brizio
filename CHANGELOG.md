@@ -9,6 +9,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Contatori: la lettura mensile si salva anche con un contatore in calo
+- La raccolta mensile del giorno 1 non scarta più la lettura di una MFC quando un contatore è più basso dell'ultima lettura salvata: la salva e il calo compare nei «Cali di lettura» della Centrale, da correggere o segnare come spiegato (`django_app/contatori/services.py` `leggi_mensile_macchina`). Restano i controlli su matricola, pagine totali e valori non validi; «Leggi MFC ora» continua a non salvare valori più bassi. Guide e scheda aggiornate (`contatori/guida.py`, `core/guide_moduli/contenuti/contatori.py`, `docs/moduli/contatori.md`), test in `contatori/tests_integrita.py`.
+
 ### Servizi Python riconoscibili in Gestione attività e in SQL Server
 - Ogni servizio può girare da una copia con nome dell'interprete nel venv (`hub-web.exe`, `hub-qcluster.exe`, `hub-registro-log.exe`, `hub-collector-cnc.exe`) invece che come `python.exe`: la copia si crea e si aggiorna da sola (`config/nomi_processi.py`, `python -m config.nomi_processi <ruolo>|tutti`) e se non supera la prova il servizio parte comunque come `python.exe`. I launcher la usano (`deployment/start_qcluster.ps1`, `start_registro_log.ps1`, `start_collector_cnc.ps1`), il deploy la aggiorna (`deployment/scripts/deploy-release.ps1`), watchdog e console riconoscono anche il nome nuovo (`watch_qcluster.ps1`, `scripts/qcluster-console.ps1`, `scripts/move-db-to-instance.ps1`). Per il sito va cambiato a mano `processPath` nel `web.config` (vedi `docs/moduli/automazioni.md`).
 - Le connessioni a SQL Server dichiarano chi sono (`APP=HUB-web`, `HUB-qcluster`, `HUB-<comando>`; `DB_APP_NAME` per fissarlo): in `sys.dm_exec_sessions.program_name` non risultano più tutte «Python» (`config/settings/base.py` `nome_applicazione_db`, `prod_readonly.py`). Test in `config/test_nomi_processi.py`.
