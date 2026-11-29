@@ -203,7 +203,7 @@ class AnalisiTests(QuoteBase):
         oggi = date.today().isoformat()
         sett = self.client.get(reverse("produzione:pn", args=["PN-ALFA-1"]), {"sez": "report", "da": oggi, "a": oggi})
         self.assertEqual([x.seriale for x in sett.context["report_cmm"]["ultimi"]], ["SN2"])
-        self.assertContains(sett, "nella settimana")
+        self.assertContains(sett, "nel periodo")
 
     def test_pdf_di_capacita(self):
         for i in range(6):

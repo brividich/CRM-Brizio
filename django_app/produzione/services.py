@@ -232,12 +232,16 @@ def conteggi_manca_pn(righe: list[dict], vede_kickoff: bool) -> list[dict]:
     ]
 
 
+MAX_KICKOFF = 10       # KICK-OFF del P/N in pagina (i più recenti)
+MAX_ALTRI_OP = 10      # altri OP dello stesso P/N nella scheda OP
+
+
 def _kickoff_del_pn(request, pn_norm: str) -> tuple[list, list]:
     from tasks.access import scoped_projects_queryset
     from tasks.models import ProjectTechRef, TechRefKind
 
     visibili = scoped_projects_queryset(request).filter(part_number__iexact=pn_norm)
-    progetti = list(visibili.order_by("-id")[:10])
+    progetti = list(visibili.order_by("-id")[:MAX_KICKOFF + 1])     # uno in più: per dire che ce ne sono altri
     programmi = list(
         ProjectTechRef.objects.filter(kind__in=[TechRefKind.CAM, TechRefKind.CMM], project__in=visibili)
         .select_related("project", "assigned_to").order_by("kind", "-id")
@@ -250,10 +254,11 @@ def scheda(request, op: dict) -> dict:
     pn_norm = normalize_part_number(pn)
     kickoff = _vede_kickoff(request)
 
-    fai_pn, situazione, programmi, progetti = [], None, [], []
+    fai_pn, situazione, programmi, progetti, progetti_altri = [], None, [], [], False
     if kickoff and pn_norm:
         fai_pn, situazione, _ = _fai_del_pn(request, pn_norm)
         progetti, programmi = _kickoff_del_pn(request, pn_norm)
+        progetti_altri, progetti = len(progetti) > MAX_KICKOFF, progetti[:MAX_KICKOFF]
 
     dati = {
         "op": op,
@@ -268,9 +273,13 @@ def scheda(request, op: dict) -> dict:
         "url_nuovo_fai": url_nuovo_fai(pn_norm, titolo),
         "url_pn": url_pn(pn_norm) if pn_norm else "",
         "report_cmm": report_cmm_indice.report_dell_op(titolo),
+        "report_cmm_tot": report_cmm_indice.ReportCMM.objects.filter(op=titolo, righe__gt=0).count() if titolo else 0,
         "url_quote": f"{reverse('produzione:pn_quote')}?{urlencode({'pn': pn_norm})}" if pn_norm else "",
-        "altri_op": [o for o in (op_db.elenco(pn) if pn else []) if o["id"] != op["id"] and normalize_part_number(o["pn"]) == pn_norm][:10],
+        "altri_op": [o for o in (op_db.elenco(pn) if pn else []) if o["id"] != op["id"] and normalize_part_number(o["pn"]) == pn_norm],
     }
+    dati["altri_op_tot"] = len(dati["altri_op"])
+    dati["altri_op"] = dati["altri_op"][:MAX_ALTRI_OP]
+    dati["progetti_altri"] = progetti_altri
     dati["passi"] = percorso(request, dati)
     dati["prossimo"] = prossimo_passo(dati["passi"])
     return dati
@@ -291,7 +300,7 @@ def fai_cmm(op: str, pn: str = "") -> dict | None:
     rep = report_cmm_indice.report_primo_articolo(op)
     if rep is None:
         return None
-    return {"report": rep, "righe": report_cmm_indice.capacita_dopo(rep),
+    return {"report": rep, "righe": report_cmm_indice.capacita_dopo(rep), "finestra": report_cmm_indice.finestra(),
             "url_analisi": f"{reverse('produzione:pn_quote')}?{urlencode({'pn': rep.pn, 'prog': rep.programma_base, 'r': rep.pk})}"}
 
 
@@ -325,10 +334,11 @@ def scheda_pn(request, pn: str) -> dict | None:
         o["n_documenti"] = documenti.get(o["op"].lower(), 0)
         o["n_anomalie_aperte"] = anomalie.get(o["op"].lower(), 0)
     kickoff = _vede_kickoff(request)
-    fai, situazione, progetti, programmi, articoli = [], None, [], [], []
+    fai, situazione, progetti, programmi, articoli, progetti_altri = [], None, [], [], [], False
     if kickoff:
         fai, situazione, articoli = _fai_del_pn(request, pn_norm)
         progetti, programmi = _kickoff_del_pn(request, pn_norm)
+        progetti_altri, progetti = len(progetti) > MAX_KICKOFF, progetti[:MAX_KICKOFF]
     dati = {
         "pn": pn_norm,
         "articolo": articolo,
@@ -339,12 +349,14 @@ def scheda_pn(request, pn: str) -> dict | None:
         "situazione_fai": situazione,
         "articoli": articoli,
         "progetti": progetti,
+        "progetti_altri": progetti_altri,
         "programmi": programmi,
         "url_nuovo_fai": url_nuovo_fai(pn_norm),
         "n_anomalie_aperte": sum(o["n_anomalie_aperte"] for o in ops),
         "senza_documenti": sum(1 for o in ops if not o["n_documenti"]),
         "report_cmm": report_cmm_indice.riepilogo_pn(pn_norm),
         "quote_critiche": report_cmm_indice.quote_critiche(pn_norm),
+        "quote_critiche_tot": report_cmm_indice.quote_da_guardare_conta(pn_norm),
         "fai_cmm": next((x for x in (fai_cmm(f.op) for f in fai[:5] if f.op) if x), None) if fai else None,
     }
     collega_programmi_cmm(pn_norm, programmi)

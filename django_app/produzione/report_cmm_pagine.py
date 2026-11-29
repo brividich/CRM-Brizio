@@ -13,6 +13,9 @@ from .models import AliasQuotaCMM, ReportCMM
 from .report_cmm_indice import analisi_salvata, id_quota, report_primo_articolo, stato_analisi, unilaterale, usata
 
 MAX_CONFRONTO = 6
+MAX_STESSO_OP = 12     # pezzi dello stesso OP nella pagina del pezzo
+MAX_ALTRI_SN = 20      # altri report dello stesso S/N nella pagina del report
+MAX_CRONOLOGIA = 12    # eventi dell'OP nella scheda OP
 SOGLIA_CAMBIO = 0.20  # «cambia»: differenza fra primo e ultimo oltre il 20% della tolleranza
 AL_LIMITE = spc.TOLLERANZA_AL_LIMITE   # tolleranza usata oltre l'80%
 
@@ -593,7 +596,7 @@ def matrice_op(titolo: str, anomalie_sn: dict[str, int] | None = None) -> dict:
     }
 
 
-def cronologia_op(titolo: str, documenti, quanti: int = 12) -> list[dict]:
+def cronologia_op(titolo: str, documenti, quanti: int = MAX_CRONOLOGIA) -> list[dict]:
     """Cosa è successo sull'OP, dal più recente: report CMM (con le quote fuori) e documenti registrati."""
     eventi = []
     for r in ReportCMM.objects.filter(op=titolo, righe__gt=0).order_by("-data", "-modificato", "-id")[:quanti]:
@@ -684,13 +687,13 @@ def pezzo(pn: str, sn: str, solo: str = "") -> dict | None:
             k = chiave_seriale(r.seriale)
             if k and k != chiave_seriale(ultimo.seriale):
                 visti_sn[k] = {"sn": r.seriale, "fuori": r.fuori, "data": r.data}
-        stesso_op = sorted(visti_sn.values(), key=lambda p: p["sn"])[:12]
+        stesso_op = sorted(visti_sn.values(), key=lambda p: p["sn"])
     return {
         "pn": pn, "sn": ultimo.seriale or sn, "reports": reports, "colonne": colonne, "righe": righe, "totale": dati["totale"],
         "cambiate": dati["cambiate"], "n_fuori": sum(1 for r in dati["righe"] if r["fuori"]), "solo": solo, "ops": ops,
         "primo_articolo": primo_articolo, "anomalie": anomalie, "anomalie_aperte": sum(a["aperta"] for a in anomalie),
         "storia": storia, "stato": stato, "ultimo": ultimo, "esclusi": len(reports) - len(validi),
         "fasi": len(ultimo_per_fase), "fasi_ko": fasi_ko, "intestazioni_fasi": intestazioni,
-        "gruppi": list(gruppi_righe.values()), "stesso_op": stesso_op,
+        "gruppi": list(gruppi_righe.values()), "stesso_op": stesso_op[:MAX_STESSO_OP], "stesso_op_tot": len(stesso_op),
         "nascosti": max(0, len(validi or reports) - MAX_FASI_PEZZO),
     }

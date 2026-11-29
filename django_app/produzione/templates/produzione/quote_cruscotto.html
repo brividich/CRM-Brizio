@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}Quote CMM · Controllo dimensionale{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261129b">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261129c">{% endblock %}
 
 {% block content %}
 <div class="prod prod-largo">
@@ -15,17 +15,18 @@
   {% if not attivo %}<p class="prod-avviso">La cartella dei report CMM non è impostata (PRODUZIONE_REPORT_CMM_ROOT).</p>{% endif %}
 
   <div class="prot-esito prot-esito-dati">
-    <div class="prot-campo"><small>P/N attivi (report negli ultimi {{ giorni_attivo }} giorni)</small><b>{{ tot.pn }}</b></div>
-    <div class="prot-campo{% if tot.fuori %} is-allerta{% endif %}"><small>Con fuori negli ultimi 30 giorni</small><b>{{ tot.fuori }} P/N</b></div>
-    <div class="prot-campo{% if tot.cpk %} is-allerta{% endif %}"><small>Quote sotto obiettivo (Cpk o Ppk &lt; 1,33)</small><b>{{ tot.cpk }}</b></div>
-    <div class="prot-campo"><small>Quote in deriva</small><b>{{ tot.deriva }}</b></div>
-    <div class="prot-campo{% if anomalie_aprire %} is-allerta{% endif %}"><small>Anomalie da aprire</small><b>{{ anomalie_aprire|length }}</b></div>
+    <div class="prot-campo"><small title="Report negli ultimi {{ giorni_attivo }} giorni">P/N attivi ({{ giorni_attivo }} giorni)</small><b>{{ tot.pn }}</b></div>
+    <div class="prot-campo{% if tot.fuori %} is-allerta{% endif %}"><small>Fuori in 30 giorni (attivi)</small><b>{{ tot.fuori }} P/N</b></div>
+    <div class="prot-campo{% if tot.cpk %} is-allerta{% endif %}"><small title="Cpk o Ppk sotto 1,33, nei P/N attivi">Sotto obiettivo (attivi)</small><b>{{ tot.cpk }}</b></div>
+    <div class="prot-campo"><small>In deriva (attivi)</small><b>{{ tot.deriva }}</b></div>
+    <div class="prot-campo{% if anomalie_aprire %} is-allerta{% endif %}"><small>Anomalie da aprire</small><b>{{ anomalie_aprire|length }}{% if anomalie_candidati > anomalie_aprire|length %}+{% endif %}</b></div>
     <div class="prot-campo"><small>Report letti oggi</small><b>{{ oggi }}</b></div>
   </div>
 
   {% if anomalie_aprire %}
   <section class="prot">
     <div class="prot-barra"><span class="prot-titolo">Anomalie da aprire</span><span class="prot-spazio"></span><span class="prot-conta">Report degli ultimi 30 giorni con quote fuori e nessuna segnalazione aperta per lo stesso S/N</span></div>
+    {% if anomalie_candidati > anomalie_aprire|length %}<p class="prot-limite">Le {{ anomalie_aprire|length }} più recenti: in tutto {{ anomalie_candidati }} report degli ultimi 30 giorni hanno quote fuori (quelli con una segnalazione già aperta non sono qui). Le altre compaiono man mano che apri queste.</p>{% endif %}
     <div class="prot-tabella">
       <table class="prot-tab" data-fm-table-skip="1">
         <thead><tr><th class="l">Report</th><th class="l">P/N</th><th class="l">OP</th><th class="l">Data</th><th class="l">Quote fuori</th><th class="l"></th></tr></thead>
@@ -57,6 +58,7 @@
       <span class="prot-spazio"></span>
       <span class="prot-conta">Report con quote fuori / report misurati, settimana per settimana (ultime 12){% if da_calcolare %} · analisi di {{ da_calcolare }} P/N attivi in calcolo{% endif %}</span>
     </div>
+    <p class="prot-limite">{% if filtro == 'guardare' %}Solo P/N attivi (report negli ultimi {{ giorni_attivo }} giorni) con quote fuori, in deriva o sotto obiettivo nei programmi in uso: {{ conta.guardare }} di {{ conta.tutti }}. «Tutti» per gli altri.{% elif filtro == 'attivi' %}Solo P/N attivi: {{ conta.fermi }} fermi esclusi («Fermi» o «Tutti» per vederli).{% elif filtro == 'fermi' %}Solo P/N senza report negli ultimi {{ giorni_attivo }} giorni: non sono mai «da guardare».{% else %}Tutti i {{ conta.tutti }} P/N con report.{% endif %}{% if cerca %} Con «{{ cerca }}» nel P/N.{% endif %}{% if tagliate %} In pagina i primi {{ righe|length }}: altri {{ tagliate }}, cerca il P/N per trovarli.{% endif %}</p>
     {% if righe %}
     <div class="prot-tabella">
       <table class="prot-tab prot-mappa" data-fm-table-skip="1">
@@ -79,7 +81,6 @@
         </tbody>
       </table>
     </div>
-    {% if tagliate %}<p class="prot-tagliate">Altri {{ tagliate }} P/N: cerca il P/N per trovarlo.</p>{% endif %}
     <div class="prot-legenda"><span><i class="mp-zero"></i>nessun fuori</span><span><i class="mp-basso"></i>fino al 12%</span><span><i class="mp-medio"></i>12-25%</span><span><i class="mp-alto"></i>oltre il 25%</span><span class="prot-spazio"></span><span>Attivi prima, dalla salute più bassa · clic su una cella: i report di quella settimana</span></div>
     {% else %}
     <p class="prod-vuoto">{% if cerca %}Nessun P/N con «{{ cerca }}».{% elif filtro == 'guardare' %}Nessun P/N attivo da guardare: niente fuori, derive o quote sotto obiettivo nei programmi in uso.{% else %}Nessun P/N.{% endif %}</p>
@@ -89,6 +90,7 @@
   {% if quote_guardare %}
   <section class="prot">
     <div class="prot-barra"><span class="prot-titolo">Quote da guardare</span><span class="prot-spazio"></span><span class="prot-conta">P/N attivi, programmi in uso · fuori nell'ultimo report, poi dal rischio più alto · ultimi {{ prod_finestra }} pezzi validi</span></div>
+    {% if quote_guardare_tot.n > quote_guardare|length %}<p class="prot-limite">Le {{ quote_guardare|length }} più gravi su {{ quote_guardare_tot.n }} quote da guardare: le altre nella Qualità CMM di ogni P/N.</p>{% endif %}
     <div class="prot-tabella">
       <table class="prot-tab" data-fm-table-skip="1">
         <thead><tr><th class="l">Quota</th><th class="l">P/N</th><th class="l">Programma</th><th>Cpk</th><th>Ppk</th><th title="Probabilità che il prossimo pezzo esca">Rischio</th><th class="l">Verdetto</th></tr></thead>
@@ -139,6 +141,7 @@
         </tbody>
       </table>
     </div>
+    {% if caratteristiche|length >= max_caratteristiche %}<p class="prot-limite">Le prime {{ caratteristiche|length }} in ordine di caratteristica: scrivi un nome più preciso per vedere le altre.</p>{% endif %}
     {% else %}<p class="prod-vuoto">Nessuna quota con «{{ car }}» nei P/N analizzati.</p>{% endif %}
     {% endif %}
   </section>
