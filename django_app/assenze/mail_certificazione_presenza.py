@@ -57,6 +57,13 @@ def _ora(t) -> str:
     return t.strftime("%H:%M") if t else ""
 
 
+def _durata(ore) -> str:
+    """7.5 → «7 h 30 min», 8 → «8 h» (come la pagina)."""
+    minuti = round(float(ore or 0) * 60)
+    h, m = divmod(minuti, 60)
+    return f"{h} h {m} min" if m else f"{h} h"
+
+
 @event_flow("assenze_certificazione_presenza", skipped_result=False)
 def send_certificazione_confermata(cert, *, inserito_da_email: str = "", inserito_da_nome: str = "") -> bool:
     """Ritorna True se la mail è partita. Non solleva mai."""
@@ -72,14 +79,18 @@ def send_certificazione_confermata(cert, *, inserito_da_email: str = "", inserit
 
     dipendente = str(cert.nome_dipendente or "").strip().upper() or "Dipendente"
     data_txt = cert.data.strftime("%d/%m/%Y") if cert.data else "n/d"
-    turni = f"{_ora(cert.entrata_mattina)} - {_ora(cert.uscita_mattina)}"
+    facts = [("Dipendente", dipendente), ("Giorno", data_txt)]
+    prima = f"{_ora(cert.entrata_mattina)} - {_ora(cert.uscita_mattina)}"
     if cert.turno_pomeriggio and cert.entrata_pomeriggio and cert.uscita_pomeriggio:
-        turni += f" · {_ora(cert.entrata_pomeriggio)} - {_ora(cert.uscita_pomeriggio)}"
-    facts = [
-        ("Dipendente", dipendente),
-        ("Giorno", data_txt),
-        ("Orari", turni),
-        ("Ore totali", f"{cert.ore_totali:g} h"),
+        facts += [
+            ("Prima della pausa pranzo", prima),
+            ("Pausa pranzo", f"{_ora(cert.uscita_mattina)} - {_ora(cert.entrata_pomeriggio)}"),
+            ("Dopo la pausa pranzo", f"{_ora(cert.entrata_pomeriggio)} - {_ora(cert.uscita_pomeriggio)}"),
+        ]
+    else:
+        facts.append(("Orario", prima))
+    facts += [
+        ("Ore lavorate", _durata(cert.ore_totali)),
         ("Inserita da", inserito_da_nome or "n/d"),
     ]
     if cert.note:
