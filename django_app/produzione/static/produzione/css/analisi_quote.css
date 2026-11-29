@@ -226,3 +226,7 @@ body.theme-dark .aq select,body.theme-dark .aq input[type=search],body.theme-dar
 .aq-solo .aq-card-head h2:empty{display:none}
 .aq-solo .aq-layout{margin-bottom:14px}
 .aq-solo .aq-filtri{margin-bottom:14px}
+
+/* 29/11 · da dove vengono i limiti di controllo */
+.aq-base{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;font-size:12.5px;color:var(--text-mid)}
+.aq-base .aq-badge.is-warn{border-color:var(--aq-warn);color:var(--aq-warn)}

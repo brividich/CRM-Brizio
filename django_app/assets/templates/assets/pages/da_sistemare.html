@@ -1,0 +1,65 @@
+{% extends "assets/base_shell.html" %}
+
+{% block title %}Da sistemare{% endblock %}
+
+{% block assets_shell_head %}{% include "assets/partials/rete_rack_stile.html" %}{% endblock %}
+
+{% block assets_shell_title %}Da sistemare{% endblock %}
+
+{% block assets_shell_content %}
+<div class="rk-page">
+  {% include "assets/partials/anagrafica_cura_nav.html" with cura="da_sistemare" %}
+
+  <div class="rk-kpi">
+    {% for d in difetti %}<a class="{% if d.quanti %}rk-kpi-warn{% else %}rk-kpi-ok{% endif %}{% if d.codice == scelto.codice %} rk-kpi-on{% endif %}" href="?d={{ d.codice }}" title="{{ d.aiuto }}">
+      <span class="rk-kpi-n">{{ d.quanti }}</span><span class="rk-kpi-l">{{ d.etichetta }}</span>
+    </a>{% endfor %}
+  </div>
+
+  <section class="rk-card">
+    <div class="rk-toolbar">
+      <strong class="rk-title">{{ scelto.etichetta }}</strong>
+      <span class="rk-note">{{ scelto.aiuto }}</span>
+      {% if scelto.quanti %}
+        {% if scelto.codice == codici.acronimo %}<a class="rk-btn rk-btn-primary cura-dx" href="{% url 'assets:acronimi_proponi' %}">Proponi acronimi</a>{% endif %}
+        {% if scelto.codice == codici.tipo %}<form method="post" class="cura-dx">{% csrf_token %}<input type="hidden" name="azione" value="tipo">
+          <button class="rk-btn rk-btn-primary" type="submit" data-conferma="{{ scelto.quanti }} asset prendono il tipo della loro categoria.">Allinea {{ scelto.quanti }} asset alla categoria</button></form>{% endif %}
+      {% endif %}
+    </div>
+
+    {% if fuori_elenco %}
+    <div class="rk-table-wrap rk-gap"><table class="rk-table">
+      <thead><tr><th>Reparto scritto</th><th>Asset</th><th>Diventa</th></tr></thead>
+      <tbody>{% for valore, quanti in fuori_elenco %}<tr>
+        <td>{{ valore }}</td><td>{{ quanti }}</td>
+        <td><form method="post" class="cura-riga">{% csrf_token %}
+          <input type="hidden" name="azione" value="reparto"><input type="hidden" name="da" value="{{ valore }}">
+          <select class="cura-sel" name="a" aria-label="Reparto dell'elenco per «{{ valore }}»" required>
+            <option value="">— scegli —</option>{% for r in reparti %}<option value="{{ r }}">{{ r }}</option>{% endfor %}
+          </select>
+          <button class="rk-btn" type="submit">Correggi {{ quanti }} asset</button>
+        </form></td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+
+    {% if righe %}
+    <div class="rk-table-wrap rk-gap"><table class="rk-table">
+      <thead><tr><th>Acronimo</th><th>Asset</th><th>Categoria</th><th>Tipo</th><th>Reparto</th>{% if scelto.note %}<th>Dettaglio</th>{% endif %}<th></th></tr></thead>
+      <tbody>{% for a in righe %}<tr>
+        <td><strong>{{ a.acronimo|default:"—" }}</strong></td>
+        <td><a href="{% url 'assets:asset_view' a.id %}">{{ a.name }}</a><span class="cura-sub">#{{ a.asset_tag }}{% if a.internal_number %} · N.{{ a.internal_number }}{% endif %}</span></td>
+        <td>{% if a.asset_category_id %}{{ a.asset_category.label }}{% else %}—{% endif %}</td>
+        <td>{{ a.get_asset_type_display }}</td>
+        <td>{{ a.reparto|default:"—" }}</td>
+        {% if scelto.note %}<td class="rk-motivo">{{ a.nota_difetto }}</td>{% endif %}
+        <td class="cura-stretto">{% if scelto.codice == codici.scheda %}<a class="rk-btn" href="{% url 'assets:work_machine_edit' a.id %}">Compila la scheda</a>{% else %}<a class="rk-btn" href="{% url 'assets:asset_edit' a.id %}">Modifica</a>{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% if oltre %}<p class="rk-note rk-gap">Prime {{ righe|length }} righe di {{ scelto.quanti }}.</p>{% endif %}
+    {% else %}
+    <p class="rk-ok rk-gap">Niente da sistemare qui.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

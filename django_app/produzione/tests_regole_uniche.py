@@ -50,14 +50,18 @@ class FinestraEOrdineTests(TestCase):
         cache.clear()
 
     def test_finestra_impostabile(self):
-        self.assertEqual(cmm.finestra(), 30)
-        ArticoloPN.objects.create(pn="PN-0001", analisi_il="2026-11-01T10:00:00Z")
+        self.assertEqual(cmm.finestra(), 50)                         # predefinita
+        ArticoloPN.objects.create(pn="PN-0001", analisi_il="2026-11-01T10:00:00Z", analisi_finestra=50)
         self.assertFalse(cmm.imposta_finestra(40))                   # non è fra le scelte
-        self.assertTrue(cmm.imposta_finestra(50))
-        self.assertEqual(cmm.finestra(), 50)
-        self.assertEqual(ImpostazioniQuoteCMM.attuali().finestra, 50)
-        self.assertIsNone(ArticoloPN.objects.get(pn="PN-0001").analisi_il)   # da ricalcolare al prossimo giro
-        self.assertFalse(cmm.imposta_finestra(50))
+        self.assertTrue(cmm.imposta_finestra(30))
+        self.assertEqual(cmm.finestra(), 30)
+        self.assertEqual(ImpostazioniQuoteCMM.attuali().finestra, 30)
+        a = ArticoloPN.objects.get(pn="PN-0001")
+        self.assertIsNotNone(a.analisi_il)                           # l'analisi di prima resta visibile…
+        self.assertTrue(a.da_rifare)                                 # …e il giro la rifà
+        self.assertFalse(cmm.imposta_finestra(30))
+        self.assertTrue(cmm.imposta_calcolo(giorni=180))
+        self.assertEqual(cmm.giorni_attivo(), 180)
 
     def test_stesso_giorno_vale_l_ora_del_file(self):
         cartella = CartellaReportCMM.objects.create(pn="PN-0001", percorso=r"X:\sintetico\PN-0001")

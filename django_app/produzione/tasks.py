@@ -37,7 +37,15 @@ def run_manutenzione_db():
         return {"saltata": "giro dei report in corso"}
     from . import manutenzione_db
 
-    return manutenzione_db.manutenzione()
+    from .models import QuotaCapacita
+
+    compresse = indice.comprimi_vecchie(20 * 60)      # vecchio JSON in chiaro → compresso
+    esito = manutenzione_db.manutenzione()
+    esito = dict(esito) if isinstance(esito, dict) else {"esito": esito}
+    esito["analisi_compresse"] = compresse
+    if compresse and not QuotaCapacita.objects.exclude(dati="").exists():      # finito: lo spazio torna libero
+        esito["quote_ricostruite"] = manutenzione_db.ricostruisci_quote()
+    return esito
 
 
 def run_leggi_pn(pn: str):
@@ -52,6 +60,34 @@ def run_leggi_pn(pn: str):
         return indice.leggi_cartella(pn, percorso, time.monotonic() + _MINUTI_PN * 60)
     finally:
         cache.delete(chiave)
+
+
+_CODA_ANALISI = "produzione_analisi_coda:{}"
+
+
+def run_analizza_pn(pn: str):
+    """Rifà subito l'analisi di un P/N (pagina aperta su un'analisi non aggiornata, quote unite, base dei limiti)."""
+    from .articoli import analizza_con_blocco
+    from .models import ArticoloPN
+
+    try:
+        a = ArticoloPN.objects.filter(pn=pn).first()
+        return {"fatto": bool(a and analizza_con_blocco(a))}
+    finally:
+        cache.delete(_CODA_ANALISI.format(pn))
+
+
+def accoda_analisi(pn: str, subito: bool = False) -> bool:
+    """Accoda l'analisi del P/N una volta sola (anche con più pagine aperte); ``False`` se è già in coda. Con
+    ``subito`` (un'azione dell'utente) si accoda anche se una richiesta precedente è ancora in coda."""
+    from django_q.tasks import async_task
+
+    chiave = _CODA_ANALISI.format(pn)
+    if not cache.add(chiave, 1, 900) and not subito:
+        return False
+    cache.set(chiave, 1, 900)
+    async_task("produzione.tasks.run_analizza_pn", pn, q_options={"timeout": TIMEOUT})
+    return True
 
 
 def accoda_lettura_pn(pn: str) -> bool:

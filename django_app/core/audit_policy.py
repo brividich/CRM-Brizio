@@ -58,6 +58,13 @@ TECHNICAL_EXCLUDED_MODELS: frozenset[str] = frozenset({
     "registro_log.statoraccoglitore",     # battito del raccoglitore (10.000 righe a settimana)
     "contatori.valoresnmp",               # letture SNMP, cancellate a ogni giro (7.700 a settimana)
     "security.securityalertactionlog",    # è già il registro delle azioni sugli alert
+    # v5 (29/11/2026): lettura dei report CMM, misurati in produzione negli ultimi 3 giorni: 510.000 «Modifica» e
+    # 80.000 «Eliminazione» (circa 120 MB al giorno) dal giro orario, nessuna persona dietro. Le azioni delle persone
+    # (escludere un report, unire quote, base dei limiti) restano nell'audit con log_action.
+    "produzione.cartellareportcmm",       # stato della lettura di ogni cartella, riscritto a ogni giro
+    "produzione.reportcmm",               # riletto dalla share (l'esclusione a mano ha la sua voce)
+    "produzione.misuracmm",               # misure del report, ricreate a ogni rilettura
+    "produzione.quotacapacita",           # analisi calcolata dal giro
 })
 
 EXCLUDED_MODELS: frozenset[str] = _LEGACY_EXCLUDED_MODELS | TECHNICAL_EXCLUDED_MODELS

@@ -1,0 +1,44 @@
+<style>
+.cura-tabs{display:flex;flex-wrap:wrap;gap:6px}
+.cura-tab{padding:6px 12px;border-radius:999px;border:1px solid var(--border,#dbe3ef);font-weight:700;font-size:var(--fs-sm,13px);text-decoration:none;color:var(--text-mid,#475569)}
+.cura-tab.on{background:#2563eb;border-color:#2563eb;color:#fff}
+.cura-dx{margin-left:auto}
+.cura-in,.cura-file{box-sizing:border-box;border:1px solid var(--border,#cbd5e1);border-radius:10px;padding:7px 10px;font:inherit;background:var(--surface,#fff);color:var(--text,#0f172a);max-width:100%}
+.cura-in{width:100%;min-width:16em}
+.cura-sel{min-width:15em;max-width:100%}
+.cura-stretto{width:1%;white-space:nowrap}
+.cura-sub{display:block;color:var(--text-mid,#64748b);font-size:var(--fs-xs,12px)}
+.cura-barra{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 0 2px;background:var(--surface,#fff)}
+.cura-barra button,.cura-riga button{cursor:pointer}
+.cura-riga{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.cura-prima{color:var(--danger,#b91c1c);text-decoration:line-through}
+.cura-dopo{color:var(--success,#15803d);font-weight:700}
+a.rk-kpi-on{border-color:#2563eb;box-shadow:inset 0 0 0 1px #2563eb}
+</style>
+<div class="rk-toolbar">
+  <div class="cura-tabs">
+    <a class="cura-tab{% if cura == 'da_sistemare' %} on{% endif %}" href="{% url 'assets:da_sistemare' %}">Da sistemare</a>
+    <a class="cura-tab" href="{% url 'assets:acronimi_proponi' %}">Proponi acronimi</a>
+    <a class="cura-tab{% if cura == 'nomi' %} on{% endif %}" href="{% url 'assets:nomi_uniforma' %}">Uniforma nomi</a>
+    <a class="cura-tab{% if cura == 'excel' %} on{% endif %}" href="{% url 'assets:excel_aggiorna' %}">Aggiorna da Excel</a>
+    {% if puo_categorie %}<a class="cura-tab{% if cura == 'categorie' %} on{% endif %}" href="{% url 'assets:categorie_riordina' %}">Riordina categorie</a>{% endif %}
+  </div>
+  <a class="rk-btn cura-dx" href="{% url 'assets:asset_list' %}">Inventario</a>
+  {% if guida_url %}<a class="rk-btn" href="{{ guida_url }}">? Guida</a>{% endif %}
+</div>
+<script>
+// Conferma in due passi, nella pagina: il primo clic mostra cosa succede, il secondo esegue.
+document.addEventListener("click", function (ev) {
+  var b = ev.target.closest("[data-conferma]");
+  if (!b || b.hasAttribute("data-confermato")) return;
+  ev.preventDefault();
+  b.setAttribute("data-confermato", "1");
+  b.classList.add("rk-btn-primary");
+  b.textContent = "Conferma";
+  var nota = document.createElement("span");
+  nota.className = "rk-alert";
+  nota.setAttribute("role", "status");
+  nota.textContent = b.getAttribute("data-conferma");
+  b.parentNode.insertBefore(nota, b.nextSibling);
+});
+</script>

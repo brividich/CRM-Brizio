@@ -13,7 +13,8 @@ from django.db import connection
 
 logger = logging.getLogger(__name__)
 
-TABELLE = ("produzione_reportcmm", "produzione_misuracmm", "produzione_articolopn", "produzione_cartellareportcmm")
+TABELLE = ("produzione_reportcmm", "produzione_misuracmm", "produzione_articolopn", "produzione_cartellareportcmm",
+           "produzione_quotacapacita")
 SOGLIA_STATISTICHE = 0.10
 MIN_MODIFICHE = 5000
 PAGINE_MIN = 1000
@@ -52,3 +53,13 @@ def manutenzione() -> dict:
     esito["secondi"] = round(time.monotonic() - inizio, 1)
     logger.info("manutenzione db produzione: %s", esito)
     return esito
+
+
+def ricostruisci_quote() -> bool:
+    """Dopo aver compresso tutte le analisi salvate: ricostruisce la tabella delle quote per restituire lo spazio del
+    vecchio JSON in chiaro (le pagine svuotate restano allocate finché l'indice non si ricostruisce)."""
+    if connection.vendor != "microsoft":
+        return False
+    with connection.cursor() as cur:
+        cur.execute("ALTER INDEX ALL ON [produzione_quotacapacita] REBUILD WITH (SORT_IN_TEMPDB = ON)")
+    return True

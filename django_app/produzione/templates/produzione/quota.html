@@ -3,8 +3,8 @@
 
 {% block title %}{{ a.quota.nome }} · {{ pn }}{% endblock %}
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261127d">
-<link rel="stylesheet" href="{% static 'produzione/css/analisi_quote.css' %}?v=20261127d">
+<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261129b">
+<link rel="stylesheet" href="{% static 'produzione/css/analisi_quote.css' %}?v=20261129b">
 {% endblock %}
 
 {% block content %}
@@ -22,6 +22,7 @@
       <a class="prod-btn" href="{% url 'produzione:guida' %}">? Guida</a>
     </div>
   </div>
+  {% include "produzione/_stato_analisi.html" %}
   <section class="prot">
 {% include "produzione/_quota.html" with parte="testa" %}
   </section>
@@ -30,6 +31,6 @@
 {% include "produzione/_quota.html" with parte="resto" %}
   </section>
 </div>
-<script src="{% static 'produzione/js/spc.js' %}?v=20261127d" defer></script>
-<script src="{% static 'produzione/js/analisi_quote.js' %}?v=20261127d" defer></script>
+<script src="{% static 'produzione/js/spc.js' %}?v=20261129b" defer></script>
+<script src="{% static 'produzione/js/analisi_quote.js' %}?v=20261129b" defer></script>
 {% endblock %}

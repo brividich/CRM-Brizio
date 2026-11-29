@@ -1,0 +1,52 @@
+{% extends "assets/base_shell.html" %}
+
+{% block title %}Aggiorna da Excel{% endblock %}
+
+{% block assets_shell_head %}{% include "assets/partials/rete_rack_stile.html" %}{% endblock %}
+
+{% block assets_shell_title %}Aggiorna da Excel{% endblock %}
+
+{% block assets_shell_content %}
+<div class="rk-page">
+  {% include "assets/partials/anagrafica_cura_nav.html" with cura="excel" %}
+
+  <section class="rk-card">
+    <div class="rk-toolbar">
+      <a class="rk-btn rk-btn-primary" href="?scarica=1">Scarica l'anagrafica (.xlsx)</a>
+      <form method="post" enctype="multipart/form-data" class="cura-riga">{% csrf_token %}
+        <input class="cura-file" type="file" name="file" accept=".xlsx" aria-label="File Excel corretto" required>
+        <button class="rk-btn" type="submit">Carica e confronta</button>
+      </form>
+    </div>
+    <p class="rk-note rk-gap">Colonne: {{ colonne|join:", " }}. «Id» riconosce l'asset e non va toccato; «Tag» è solo di aiuto. Si aggiornano asset esistenti: non se ne creano e non se ne cancellano.</p>
+  </section>
+
+  {% if anteprima %}
+  <section class="rk-card">
+    <div class="rk-toolbar">
+      <strong class="rk-title">{{ anteprima.nome_file }}</strong>
+      <span class="rk-chip">{{ anteprima.n_buone }} da aggiornare</span>
+      <span class="rk-chip">{{ anteprima.n_invariate }} invariate</span>
+      {% if anteprima.n_errori %}<span class="rk-chip rk-chip-warn">{{ anteprima.n_errori }} con errore</span>{% endif %}
+      {% if anteprima.n_buone %}<form method="post" class="cura-dx">{% csrf_token %}<input type="hidden" name="azione" value="salva">
+        <button class="rk-btn rk-btn-primary" type="submit">Salva {{ anteprima.n_buone }} asset</button></form>{% endif %}
+    </div>
+    {% if anteprima.righe %}
+    <div class="rk-table-wrap rk-gap"><table class="rk-table">
+      <thead><tr><th>Riga</th><th>Asset</th><th>Modifiche</th><th>Esito</th></tr></thead>
+      <tbody>{% for r in anteprima.righe %}<tr>
+        <td>{{ r.numero }}</td>
+        <td>{% if r.asset_id %}<a href="{% url 'assets:asset_view' r.asset_id %}">{{ r.nome }}</a><span class="cura-sub">Id {{ r.asset_id }}</span>{% else %}—{% endif %}</td>
+        <td>{% for c in r.cambi %}<div><strong>{{ c.colonna }}</strong>: <span class="cura-prima">{{ c.prima|default:"(vuoto)" }}</span> → <span class="cura-dopo">{{ c.dopo|default:"(vuoto)" }}</span></div>{% endfor %}</td>
+        <td>{% if r.errore %}<span class="rk-chip rk-chip-warn">{{ r.errore }}</span>{% else %}<span class="rk-ok">Aggiorna</span>{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% if anteprima.oltre %}<p class="rk-note rk-gap">Mostrate le prime {{ anteprima.righe|length }} righe: il salvataggio le comprende tutte.</p>{% endif %}
+    {% if anteprima.n_errori %}<p class="rk-note rk-gap">Le righe con errore vengono saltate, le altre si salvano.</p>{% endif %}
+    {% else %}
+    <p class="rk-ok rk-gap">Il file è uguale all'anagrafica: niente da aggiornare.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

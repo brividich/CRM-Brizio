@@ -156,6 +156,11 @@ body.theme-dark .dot.snmp-dot.mai { background:#94a3b8; }
 .bulk-field-row { display: grid; grid-template-columns: 20px 130px 1fr; gap: 8px; align-items: center; font-size: var(--fs-base); }
 .bulk-field-row label { font-weight: 600; color: #334e77; }
 .bulk-modal-foot { padding: 10px 14px; border-top: 1px solid #dbe3f0; display: flex; justify-content: flex-end; gap: 8px; }
+.bulk-preview { border: 1px solid var(--border, #dbe3f0); border-radius: 10px; padding: 8px 10px; max-height: 34vh; overflow: auto; font-size: var(--fs-sm, 13px); }
+.bulk-preview table { width: 100%; border-collapse: collapse; }
+.bulk-preview td { padding: 4px 6px; border-top: 1px solid var(--border, #e5e7eb); vertical-align: top; }
+.bulk-preview del { color: var(--danger, #b91c1c); }
+.bulk-preview ins { color: var(--success, #15803d); font-weight: 700; text-decoration: none; }
 .wm-custom-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px; align-items: center; padding: 4px 0; border-top: 1px solid #f0f4fa; margin-top: 2px; }
 .wm-remove-btn { border: none; background: #fee2e2; color: #b91c1c; border-radius: 6px; padding: 2px 8px; cursor: pointer; font-size: var(--fs-xs); font-weight: 700; flex-shrink: 0; }
 .wm-remove-btn:hover { background: #fecaca; }
@@ -373,7 +378,7 @@ body.theme-dark .al-new-menu a:hover{background:rgba(59,130,246,.18);color:#93c5
     <section class="grid">
       <article class="card">
         <div class="ch">
-          <div><h3 class="t">Elenco</h3><div class="c"><span class="chip a">{% if selected_asset_category %}{{ selected_asset_category.label }}{% else %}{{ asset_list_context_label }}{% endif %} ({{ visible_count }})</span><a class="chip" href="{% url 'assets:work_machine_list' %}" style="text-decoration:none;">Macchine di lavoro ({{ work_machine_total }})</a><a class="chip kpi-link" href="{{ kpi_links.in_repair }}" style="text-decoration:none;" title="Apri l'elenco filtrato: asset in riparazione">Critici ({{ in_repair_count }})</a><span class="chip">In assegnazione ({{ assigned_count }})</span>{% if assegnatario %}<a class="chip a" href="{% url 'assets:asset_list' %}" style="text-decoration:none;" title="Elenco filtrato sugli asset assegnati a una persona: clic per togliere il filtro" data-filtro-assegnatario>Assegnati a una persona ({{ visible_count }}) ✕</a>{% endif %}{% if senza_reparto_count or senza_reparto %}<a class="chip{% if senza_reparto %} a{% endif %}" href="{% if senza_reparto %}{% url 'assets:asset_list' %}{% else %}{% url 'assets:asset_list' %}?senza_reparto=1{% endif %}" style="text-decoration:none;" title="Asset non IT senza reparto di installazione: non rispondono a nessun caporeparto. Aprili e indica il reparto.">Senza reparto ({{ senza_reparto_count }})</a>{% endif %}{% if reparti_da_collegare %}<a class="chip" href="{% url 'assets:gestione_admin' %}?tab=reparti" style="text-decoration:none;" title="Reparti scritti sugli asset che non sono il nome di un reparto o di un'area con un capo: le macchine non rispondono a nessun caporeparto. Collegali in Impostazioni › Reparti e capi.">Reparti da collegare ({{ reparti_da_collegare }})</a>{% endif %}{% if senza_acronimo_count %}<a class="chip" href="{% url 'assets:acronimi_proponi' %}" style="text-decoration:none;" title="Asset senza acronimo (la sigla di riconoscimento, es. DM11): apri «Proponi acronimi» per compilarli in blocco dalle sigle già scritte in nome e tag.">Senza acronimo ({{ senza_acronimo_count }})</a>{% endif %}</div></div>
+          <div><h3 class="t">Elenco</h3><div class="c"><span class="chip a">{% if selected_asset_category %}{{ selected_asset_category.label }}{% else %}{{ asset_list_context_label }}{% endif %} ({{ visible_count }})</span><a class="chip" href="{% url 'assets:work_machine_list' %}" style="text-decoration:none;">Macchine di lavoro ({{ work_machine_total }})</a><a class="chip kpi-link" href="{{ kpi_links.in_repair }}" style="text-decoration:none;" title="Apri l'elenco filtrato: asset in riparazione">Critici ({{ in_repair_count }})</a><span class="chip">In assegnazione ({{ assigned_count }})</span>{% if assegnatario %}<a class="chip a" href="{% url 'assets:asset_list' %}" style="text-decoration:none;" title="Elenco filtrato sugli asset assegnati a una persona: clic per togliere il filtro" data-filtro-assegnatario>Assegnati a una persona ({{ visible_count }}) ✕</a>{% endif %}{% if senza_reparto_count or senza_reparto %}<a class="chip{% if senza_reparto %} a{% endif %}" href="{% if senza_reparto %}{% url 'assets:asset_list' %}{% else %}{% url 'assets:asset_list' %}?senza_reparto=1{% endif %}" style="text-decoration:none;" title="Asset non IT senza reparto di installazione: non rispondono a nessun caporeparto. Aprili e indica il reparto.">Senza reparto ({{ senza_reparto_count }})</a>{% endif %}{% if reparti_da_collegare %}<a class="chip" href="{% url 'assets:gestione_admin' %}?tab=reparti" style="text-decoration:none;" title="Reparti scritti sugli asset che non sono il nome di un reparto o di un'area con un capo: le macchine non rispondono a nessun caporeparto. Collegali in Impostazioni › Reparti e capi.">Reparti da collegare ({{ reparti_da_collegare }})</a>{% endif %}{% if senza_acronimo_count %}<a class="chip" href="{% url 'assets:acronimi_proponi' %}" style="text-decoration:none;" title="Asset senza acronimo (la sigla di riconoscimento, es. DM11): apri «Proponi acronimi» per compilarli in blocco dalle sigle già scritte in nome e tag.">Senza acronimo ({{ senza_acronimo_count }})</a>{% endif %}{% if cura_anagrafica %}<a class="chip" href="{% url 'assets:da_sistemare' %}" style="text-decoration:none;" title="Difetti dell'anagrafica: asset senza acronimo, reparto o categoria, tipo diverso dalla categoria, doppioni.">Da sistemare</a>{% endif %}</div></div>
           <div class="tools">
             <a class="tool" href="{% url 'assets:report_catalog' %}" title="Report">
               <svg viewBox="0 0 20 20" fill="currentColor"><path d="M2 11a1 1 0 011-1h2a1 1 0 011 1v5a1 1 0 01-1 1H3a1 1 0 01-1-1v-5zm6-4a1 1 0 011-1h2a1 1 0 011 1v9a1 1 0 01-1 1H9a1 1 0 01-1-1V7zm6-3a1 1 0 011-1h2a1 1 0 011 1v12a1 1 0 01-1 1h-2a1 1 0 01-1-1V4z"/></svg>
@@ -420,8 +425,10 @@ body.theme-dark .al-new-menu a:hover{background:rgba(59,130,246,.18);color:#93c5
           <span class="bulk-count"><span id="bulkCountNum">0</span> asset selezionati</span>
           <button type="button" class="btn text-sm" id="bulkEditBtn" style="padding:4px 12px;">✏ Modifica in blocco</button>
           <button type="button" class="btn text-sm" id="bulkQrLabelsBtn" style="padding:4px 12px;" data-url="{% url 'assets:asset_qr_labels_bulk' %}" title="Un PDF con un'etichetta QR per ogni asset selezionato (max 200)">Stampa etichette QR</button>
+          {% if bulk_tutti_ids %}<button type="button" class="admin-close" id="bulkTuttiBtn" title="Estende la selezione a tutte le pagine del filtro attuale">Seleziona tutti i {{ bulk_tutti_ids|length }} risultati</button>{% endif %}
           <button type="button" class="admin-close" id="bulkDeselectBtn">Deseleziona tutti</button>
         </div>
+        {% if bulk_tutti_ids %}{{ bulk_tutti_ids|json_script:"bulk-tutti-ids" }}{% endif %}
 
         <details id="advancedFiltersCard" class="f" {% if request.GET.asset_type or request.GET.asset_category or request.GET.reparto or request.GET.status or request.GET.cnc_only or request.GET.five_axes_only or request.GET.tcr_only %}open{% endif %}>
           <summary class="text-base font-semibold" style="cursor:pointer;color:#4d6890;">Filtri avanzati</summary>
@@ -555,15 +562,7 @@ body.theme-dark .al-new-menu a:hover{background:rgba(59,130,246,.18);color:#93c5
         </select>
       </div>
       <div class="bulk-field-row">
-        <input type="checkbox" id="bf-asset-type" title="Abilita modifica tipo asset">
-        <label for="bf-asset-type">Tipo asset</label>
-        <select class="input" id="bv-asset-type">
-          <option value="">— Seleziona tipo —</option>
-          {% for val, label in asset_category_type_choices %}<option value="{{ val }}">{{ label }}</option>{% endfor %}
-        </select>
-      </div>
-      <div class="bulk-field-row">
-        <input type="checkbox" id="bf-category" title="Abilita modifica categoria">
+        <input type="checkbox" id="bf-category" title="Abilita modifica categoria: il tipo segue la famiglia tecnica della categoria">
         <label for="bf-category">Categoria</label>
         <select class="input" id="bv-category">
           <option value="">— Nessuna categoria —</option>
@@ -607,10 +606,11 @@ body.theme-dark .al-new-menu a:hover{background:rgba(59,130,246,.18);color:#93c5
         <label for="bf-notes">Note (sostituisce il testo esistente)</label>
       </div>
       <textarea class="input" id="bv-notes" rows="3" style="resize:vertical;width:100%;"></textarea>
+      <div id="bulkPreview" class="bulk-preview" hidden></div>
     </div>
     <div class="bulk-modal-foot">
       <button type="button" class="admin-close" id="cancelBulkModal">Annulla</button>
-      <button type="button" class="btn" id="applyBulkBtn">Applica a tutti</button>
+      <button type="button" class="btn" id="applyBulkBtn">Anteprima</button>
     </div>
   </div>
 </div>
@@ -1433,9 +1433,24 @@ body.theme-dark .al-new-menu a:hover{background:rgba(59,130,246,.18);color:#93c5
 
   const BULK_UPDATE_URL = "{% url 'assets:asset_bulk_update' %}";
 
+  // «Seleziona tutti i N risultati»: la selezione vale per tutte le pagine del filtro.
+  let bulkTutti = null;
   function getSelectedIds() {
+    if (bulkTutti) return bulkTutti;
     return Array.from(document.querySelectorAll(".row-select-cb:checked")).map(function (cb) { return cb.value; });
   }
+  (function () {
+    var btn = document.getElementById("bulkTuttiBtn"), dati = document.getElementById("bulk-tutti-ids");
+    if (!btn || !dati) return;
+    btn.addEventListener("click", function () {
+      bulkTutti = JSON.parse(dati.textContent).map(String);
+      document.querySelectorAll(".row-select-cb").forEach(function (cb) { cb.checked = true; });
+      updateBulkToolbar();
+    });
+    document.addEventListener("change", function (ev) {
+      if (ev.target.classList && (ev.target.classList.contains("row-select-cb") || ev.target.id === "select-all-cb")) bulkTutti = null;
+    }, true);
+  })();
 
   (function () {
     var btn = document.getElementById("bulkQrLabelsBtn");
@@ -1491,6 +1506,7 @@ body.theme-dark .al-new-menu a:hover{background:rgba(59,130,246,.18);color:#93c5
   const bulkDeselectBtn = document.getElementById("bulkDeselectBtn");
   if (bulkDeselectBtn) {
     bulkDeselectBtn.addEventListener("click", function () {
+      bulkTutti = null;
       document.querySelectorAll(".row-select-cb").forEach(function (cb) {
         cb.checked = false;
         const row = cb.closest("tr");
@@ -1509,6 +1525,7 @@ body.theme-dark .al-new-menu a:hover{background:rgba(59,130,246,.18);color:#93c5
     const ids = getSelectedIds();
     if (!ids.length) return;
     if (bulkModalCount) bulkModalCount.textContent = ids.length;
+    resetBulkPreview();
     if (bulkModal) { bulkModal.style.display = "flex"; document.body.style.overflow = "hidden"; }
   }
   function closeBulkModal() {
@@ -1518,8 +1535,16 @@ body.theme-dark .al-new-menu a:hover{background:rgba(59,130,246,.18);color:#93c5
   if (bulkEditBtn) bulkEditBtn.addEventListener("click", openBulkModal);
   document.getElementById("closeBulkModal") && document.getElementById("closeBulkModal").addEventListener("click", closeBulkModal);
   document.getElementById("cancelBulkModal") && document.getElementById("cancelBulkModal").addEventListener("click", closeBulkModal);
+  function resetBulkPreview() {
+    const b = document.getElementById("applyBulkBtn"), p = document.getElementById("bulkPreview");
+    if (b) { delete b.dataset.firma; b.textContent = "Anteprima"; }
+    if (p) { p.hidden = true; p.innerHTML = ""; }
+  }
   if (bulkModal) {
     bulkModal.addEventListener("click", function (ev) { if (ev.target === bulkModal) closeBulkModal(); });
+    // Cambiare un campo dopo l'anteprima la invalida: va rifatta prima di applicare.
+    bulkModal.addEventListener("change", resetBulkPreview);
+    bulkModal.addEventListener("input", function (ev) { if (ev.target.id === "bv-notes") resetBulkPreview(); });
   }
 
   // Applica bulk edit
@@ -1527,8 +1552,8 @@ body.theme-dark .al-new-menu a:hover{background:rgba(59,130,246,.18);color:#93c5
     const ids = getSelectedIds();
     if (!ids.length) return;
     const fields = {};
+    const applyBtn = this, preview = document.getElementById("bulkPreview");
     [["status","bf-status","bv-status"],
-     ["asset_type","bf-asset-type","bv-asset-type"],
      ["asset_category_id","bf-category","bv-category"],
      ["reparto","bf-reparto","bv-reparto"],
      ["manufacturer","bf-manufacturer","bv-manufacturer"],
@@ -1542,14 +1567,32 @@ body.theme-dark .al-new-menu a:hover{background:rgba(59,130,246,.18);color:#93c5
     if (!Object.keys(fields).length) { alert("Seleziona almeno un campo da modificare."); return; }
     const csrfEl = document.querySelector("[name=csrfmiddlewaretoken]");
     const csrf = csrfEl ? csrfEl.value : "";
+    // Primo clic: anteprima «prima → dopo». Secondo clic, a campi invariati: applica.
+    const firma = JSON.stringify({ ids: ids, fields: fields });
+    const conferma = applyBtn.dataset.firma === firma;
     fetch(BULK_UPDATE_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
-      body: JSON.stringify({ ids: ids, fields: fields })
+      body: JSON.stringify({ ids: ids, fields: fields, anteprima: !conferma })
     })
     .then(function (r) { return r.json(); })
     .then(function (data) {
-      if (data.ok) {
+      if (data.ok && !conferma) {
+        const esc = function (s) { const d = document.createElement("div"); d.textContent = s == null ? "" : s; return d.innerHTML; };
+        let html = "<strong>" + data.modificati + " asset su " + data.selezionati + " verranno modificati</strong>";
+        if (data.righe.length) {
+          html += "<table>" + data.righe.map(function (r) {
+            return "<tr><td>" + esc(r.nome) + "</td><td>" + r.cambi.map(function (c) {
+              return esc(c.campo) + ": <del>" + esc(c.prima || "(vuoto)") + "</del> → <ins>" + esc(c.dopo || "(vuoto)") + "</ins>";
+            }).join("<br>") + "</td></tr>";
+          }).join("") + "</table>";
+          if (data.modificati > data.righe.length) html += "<div>…e altri " + (data.modificati - data.righe.length) + ".</div>";
+        }
+        preview.innerHTML = html;
+        preview.hidden = false;
+        if (data.modificati) { applyBtn.dataset.firma = firma; applyBtn.textContent = "Applica a " + data.modificati + " asset"; }
+        else { delete applyBtn.dataset.firma; applyBtn.textContent = "Anteprima"; }
+      } else if (data.ok) {
         closeBulkModal();
         window.location.reload();
       } else {
