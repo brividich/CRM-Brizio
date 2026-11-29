@@ -90,11 +90,13 @@
     if (!s || !e || e < s) return null;
     return Math.floor((e - s) / 86400000) + 1;
   }
-  function presenceTime(prefix) {
-    var h = ($(prefix + "_h") || {}).value || "00";
-    var m = ($(prefix + "_m") || {}).value || "00";
-    return h + ":" + m;
+  // Orari di «Certifica presenza»: campi ora (partials/_presenza_orari.html).
+  // pres_e1/pres_u1 = prima della pausa pranzo, pres_e2/pres_u2 = dopo (facoltativa).
+  function presenceTime(id) {
+    var el = $(id);
+    return (el && el.value) || "";
   }
+  function presenzaDopoPausa() { return !!(presenceTime("pres_e2") && presenceTime("pres_u2")); }
   function changed(el) { if (el) el.dispatchEvent(new Event("change", { bubbles: true })); }
 
   // Tom Select (tendine con più di 10 voci, tomselect-init.js): impostare solo il
@@ -260,14 +262,6 @@
   });
 
   // ── Certifica presenza ─────────────────────────────────────────────────
-  var togglePm = $("pres_toggle_pm");
-  if (togglePm) {
-    togglePm.addEventListener("change", function () {
-      var pm = $("presenza-pm-section");
-      if (pm) pm.classList.toggle("visible", togglePm.checked);
-    });
-  }
-
   function switchForm() {
     var standard = $("standard-section"), presenza = $("presenza-section");
     if (standard) standard.classList.toggle("hidden", isPresenza());
@@ -302,9 +296,9 @@
     if (isPresenza()) {
       var data = ($("presenza_data") || {}).value || "";
       if (!data) return { label: "--", minutes: null, period: "Data non impostata", ready: false };
-      var minutes = Math.max(0, minutesOf(presenceTime("pres_um")) - minutesOf(presenceTime("pres_em")));
-      if (togglePm && togglePm.checked) {
-        minutes += Math.max(0, minutesOf(presenceTime("pres_up")) - minutesOf(presenceTime("pres_ep")));
+      var minutes = Math.max(0, (minutesOf(presenceTime("pres_u1")) || 0) - (minutesOf(presenceTime("pres_e1")) || 0));
+      if (presenzaDopoPausa()) {
+        minutes += Math.max(0, minutesOf(presenceTime("pres_u2")) - minutesOf(presenceTime("pres_e2")));
       }
       return { label: formatMinutes(minutes), minutes: minutes, period: dateLabel(data) + " (presenza certificata)", ready: minutes > 0 };
     }
@@ -440,18 +434,21 @@
     if (t === "certifica presenza") {
       var data = ($("presenza_data") || {}).value || "";
       if (!data) return segnalaErrore($("presenza_data"), "Inserisci la data della certificazione presenza."), false;
-      var pm = togglePm && togglePm.checked;
-      var em = presenceTime("pres_em"), um = presenceTime("pres_um");
+      var em = presenceTime("pres_e1"), um = presenceTime("pres_u1");
+      var ep = presenceTime("pres_e2"), up = presenceTime("pres_u2");
+      var errOrario = window.presenzaOrariErrore ? window.presenzaOrariErrore(em, um, ep, up) : "";
+      if (errOrario) return segnalaErrore($("pres_u1"), errOrario), false;
+      var pm = presenzaDopoPausa();
       setHidden("date_start", data);
       setHidden("time_start", em);
       setHidden("date_end", data);
-      setHidden("time_end", pm ? presenceTime("pres_up") : um);
+      setHidden("time_end", pm ? up : um);
       setHidden("pres_entrata_mattina", em);
       setHidden("pres_uscita_mattina", um);
       setHidden("pres_turno_pomeriggio", pm ? "1" : "0");
       if (pm) {
-        setHidden("pres_entrata_pomeriggio", presenceTime("pres_ep"));
-        setHidden("pres_uscita_pomeriggio", presenceTime("pres_up"));
+        setHidden("pres_entrata_pomeriggio", ep);
+        setHidden("pres_uscita_pomeriggio", up);
       }
       return true;
     }
@@ -515,6 +512,7 @@
     if (erroreInvio && !erroreInvio.hidden) pulisciErrori();
   });
   form.addEventListener("input", updatePreview);
+  form.addEventListener("presenza:orario", updatePreview);
   // Il campo capo arriva dal server dopo il cambio dipendente.
   document.addEventListener("htmx:afterSettle", updatePreview);
 

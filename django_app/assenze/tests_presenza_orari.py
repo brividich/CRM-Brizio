@@ -1,0 +1,70 @@
+"""Certifica presenza: quattro orari con le pause pranzo e controlli sugli orari."""
+from __future__ import annotations
+
+from datetime import time
+
+from django.template.loader import render_to_string
+from django.test import SimpleTestCase
+
+from assenze.views.richieste import _errori_orari_presenza, _presenza_preset
+
+
+class PresenzaPresetTests(SimpleTestCase):
+    def test_quattro_orari_con_le_pause_pranzo(self):
+        righe = [
+            (p["nome"], [(v["e1"], v["u1"], v["e2"], v["u2"], v["durata"]) for v in p["varianti"]])
+            for p in _presenza_preset()
+        ]
+        self.assertEqual(righe, [
+            ("Turno 8h mattina", [("06:00", "12:00", "12:30", "14:00", "7 h 30 min"),
+                                  ("06:00", "12:30", "13:00", "14:00", "7 h 30 min")]),
+            ("Turno 8h pomeriggio", [("14:00", "19:00", "19:30", "22:00", "7 h 30 min"),
+                                     ("14:00", "19:30", "20:00", "22:00", "7 h 30 min")]),
+            ("Turno normale", [("08:00", "12:00", "13:00", "17:00", "8 h"),
+                               ("08:00", "13:00", "14:00", "17:00", "8 h")]),
+            ("Turno normale 2", [("09:00", "13:00", "14:00", "18:00", "8 h")]),
+        ])
+
+    def test_partial_admin_invia_le_due_righe(self):
+        html = render_to_string(
+            "assenze/partials/_presenza_orari.html",
+            {"presenza_preset": _presenza_preset(), "pfx": "cp", "con_nomi": True,
+             "e1": "08:00", "u1": "12:00", "e2": "13:00", "u2": "17:00"},
+        )
+        self.assertEqual(html.count("data-preset="), 4)
+        self.assertEqual(html.count("data-pausa-di="), 7)
+        self.assertIn("Prima della pausa pranzo", html)
+        self.assertIn("Dopo la pausa pranzo", html)
+        for nome, valore in (("entrata_mattina", "08:00"), ("uscita_mattina", "12:00"),
+                             ("entrata_pomeriggio", "13:00"), ("uscita_pomeriggio", "17:00")):
+            self.assertIn(f'name="{nome}" value="{valore}"', html)
+        self.assertNotIn("rientri dopo una pausa", html)
+        self.assertNotIn("{#", html)
+
+    def test_partial_richiesta_non_invia_i_campi(self):
+        # Nella nuova richiesta i valori li copia richiesta.js nei campi nascosti.
+        html = render_to_string(
+            "assenze/partials/_presenza_orari.html",
+            {"presenza_preset": _presenza_preset(), "pfx": "pres"},
+        )
+        self.assertNotIn("name=", html)
+        for i in ("pres_e1", "pres_u1", "pres_e2", "pres_u2"):
+            self.assertIn(f'id="{i}"', html)
+
+
+class ErroriOrariPresenzaTests(SimpleTestCase):
+    def test_orario_valido(self):
+        self.assertEqual(_errori_orari_presenza(time(6), time(14)), {})
+        self.assertEqual(_errori_orari_presenza(time(6), time(12), time(12, 30), time(14), True), {})
+
+    def test_uscita_prima_o_uguale_entrata(self):
+        self.assertIn("uscita_mattina", _errori_orari_presenza(time(14), time(6)))
+        self.assertIn("uscita_mattina", _errori_orari_presenza(time(8), time(8)))
+
+    def test_dopo_la_pausa(self):
+        self.assertIn("entrata_pomeriggio", _errori_orari_presenza(time(8), time(12), time(11), time(17), True))
+        self.assertIn("uscita_pomeriggio", _errori_orari_presenza(time(8), time(12), time(13), time(13), True))
+        self.assertEqual(_errori_orari_presenza(time(8), time(12), None, None, False), {})
+
+    def test_orario_illeggibile(self):
+        self.assertIn("entrata_mattina", _errori_orari_presenza(None, time(14)))
