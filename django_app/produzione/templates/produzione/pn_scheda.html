@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}{{ pn }} · Controllo dimensionale{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261129b">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261129c">{% endblock %}
 
 {% block content %}
 <div class="prod{% if sezione == 'qualita' %} prod-largo{% endif %}">
@@ -75,6 +75,7 @@
           {% endfor %}
         </tbody>
       </table>
+      {% if quote_critiche_tot > quote_critiche|length %}<p class="prot-limite">Le {{ quote_critiche|length }} più a rischio su {{ quote_critiche_tot }} quote da guardare nei programmi in uso: tutte in <a href="?sez=qualita&amp;vista=tabella">Qualità CMM</a>.</p>{% endif %}
     </div>
     <p class="prod-nota prod-nota-sotto">Sugli ultimi {{ prod_finestra }} pezzi di ogni programma: quote fuori nell'ultimo report, in deriva o sotto obiettivo.</p>
     {% else %}<p class="prod-vuoto">Nessuna quota fuori nell'ultimo report, in deriva o sotto obiettivo.</p>{% endif %}
@@ -136,7 +137,7 @@
   </section>
   {% endif %}
   <section class="prod-card">
-    <div class="prod-card-head"><h2>Report{% if periodo %} dal {{ periodo.0|date:"d/m/Y" }} al {{ periodo.1|date:"d/m/Y" }}{% endif %}</h2><span class="prod-nota">{% if periodo %}{{ report_cmm.ultimi|length }} nella settimana · <a href="?sez=report">tutti</a>{% else %}{{ report_cmm.n }} letti{% if report_cmm.con_fuori %}, {{ report_cmm.con_fuori }} con quote fuori{% endif %}; qui gli ultimi 60{% endif %}. Spunta 2-6 righe per confrontarle.</span></div>
+    <div class="prod-card-head"><h2>Report{% if periodo %} dal {{ periodo.0|date:"d/m/Y" }} al {{ periodo.1|date:"d/m/Y" }}{% endif %}</h2><span class="prod-nota">{% if periodo %}{{ report_cmm.nel_periodo }} nel periodo{% if report_cmm.nel_periodo > report_cmm.ultimi|length %}, qui gli ultimi {{ report_cmm.ultimi|length }}{% endif %} · <a href="?sez=report">tutti</a>{% else %}{{ report_cmm.n }} letti{% if report_cmm.con_fuori %}, {{ report_cmm.con_fuori }} con quote fuori{% endif %}; qui gli ultimi 60{% endif %}. Spunta 2-6 righe per confrontarle.</span></div>
     {% if report_cmm.ultimi %}
     {% include "produzione/_report_cmm_tabella.html" with elenco_report=report_cmm.ultimi %}
     {% elif periodo %}
@@ -182,7 +183,7 @@
         </tbody>
       </table>
     </div>
-    {% if Q.tabella_tagliate %}<p class="prot-tagliate">Le {{ Q.tabella|length }} quote più a rischio dei programmi in uso; altre {{ Q.tabella_tagliate }} nell'albero della carta di controllo.</p>{% endif %}
+    <p class="prot-limite">Quote dei programmi in uso{% if Q.conta.programmi_fermi %} ({{ Q.conta.programmi_fermi }} programm{{ Q.conta.programmi_fermi|pluralize:"a,i" }} non più usat{{ Q.conta.programmi_fermi|pluralize:"o,i" }}: nell'albero della carta di controllo){% endif %}, dal rischio più alto{% if Q.tabella_tagliate %}: in pagina le prime {{ Q.tabella|length }}, altre {{ Q.tabella_tagliate }} nell'albero{% endif %}.</p>
     {% else %}
     <div class="prot-corpo prot-corpo-2">
       <nav class="prot-albero" aria-label="Programmi e quote">
@@ -289,5 +290,5 @@
 <script src="{% static 'produzione/js/dialoghi.js' %}?v=20261125a" defer></script>
 {% endif %}
 <script src="{% static 'produzione/js/confronta.js' %}?v=20261126a" defer></script>
-{% if sezione == "qualita" %}<script src="{% static 'produzione/js/protocollo.js' %}?v=20261129b" defer></script>{% endif %}
+{% if sezione == "qualita" %}<script src="{% static 'produzione/js/protocollo.js' %}?v=20261129c" defer></script>{% endif %}
 {% endblock %}

@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}{{ sn }} · {{ pn }} · Pezzo{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261129b">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261129c">{% endblock %}
 
 {% block content %}
 <div class="prod prod-largo">
@@ -55,6 +55,7 @@
         {% if stesso_op %}
         <h3>Stesso OP</h3>
         {% for p in stesso_op %}<a class="prot-foglia prot-foglia-1" href="?pn={{ pn|urlencode }}&amp;sn={{ p.sn|urlencode }}"><span class="prot-ic is-{% if p.fuori %}fuori{% else %}ok{% endif %}" aria-hidden="true"></span>{{ p.sn }}<span class="prot-n">{{ p.data|date:"d/m"|default:"" }}</span></a>{% endfor %}
+        {% if stesso_op_tot > stesso_op|length %}<p class="prot-albero-nota">I primi {{ stesso_op|length }} di {{ stesso_op_tot }} (per S/N): tutti nella scheda dell'OP.</p>{% endif %}
         {% endif %}
       </nav>
       <div class="prot-tabella">
@@ -82,5 +83,5 @@
     <div class="prot-legenda"><span><i class="lv-basso"></i>fino al 50%</span><span><i class="lv-medio"></i>50-80%</span><span><i class="lv-limite"></i>oltre l'80% (al limite)</span><span><i class="lv-fuori"></i>fuori</span><span class="prot-spazio"></span><span>Una colonna per report, dal più vecchio (R = rimisura) · clic su una cella: il report alla quota</span></div>
   </section>
 </div>
-<script src="{% static 'produzione/js/protocollo.js' %}?v=20261129b" defer></script>
+<script src="{% static 'produzione/js/protocollo.js' %}?v=20261129c" defer></script>
 {% endblock %}

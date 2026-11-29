@@ -521,3 +521,5 @@ a.prod-dato:hover{background:var(--tbody-hover)}
 .prot-ramo-quote .prod-nota{margin:2px 12px 6px 26px}
 .prot-carta .base{fill:var(--accent);opacity:.07}
 .prot-det-indici small,.prot-indici>div small{display:block;font-size:10.5px;font-weight:600;color:var(--text-mid)}
+.prot-limite{margin:6px 12px;font-size:12px;color:var(--text-mid);caption-side:bottom;text-align:left}
+.prot-limite a{color:inherit;text-decoration:underline}

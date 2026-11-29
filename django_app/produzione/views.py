@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import os
+from datetime import timedelta
 from urllib.parse import urlencode
 
 from django import forms
@@ -180,6 +181,7 @@ def pn_scheda(request, pn: str | None = None):
             qs = qs.filter(data__gte=periodo[0], data__lte=periodo[1])
             dati["periodo"] = periodo
         dati["report_cmm"]["ultimi"] = list(qs.order_by("-data", "-modificato", "-id")[:60])
+        dati["report_cmm"]["nel_periodo"] = qs.count() if periodo else None
         dati["programmi_cmm"] = cmm.programmi_del_pn(dati["pn"])
     if sezione == "qualita":
         dati["vista_qualita"] = "tabella" if request.GET.get("vista") == "tabella" else "carta"
@@ -409,6 +411,8 @@ FILTRI_MAPPA = {
     "tutti": lambda r: True,
 }
 RIGHE_MAPPA = 200      # righe della mappa in pagina: oltre, la ricerca per P/N
+QUANTE_ANOMALIE = 15   # anomalie da aprire in pagina (le più recenti)
+MAX_CARATTERISTICHE = 200
 
 
 @login_required
@@ -425,16 +429,23 @@ def quote_cruscotto(request):
     cerca = (request.GET.get("q") or "").strip().upper()[:60]
     car = (request.GET.get("car") or "").strip()[:80]
     caratteristiche = (list(QuotaCapacita.objects.filter(caratteristica__icontains=car.upper())
-                            .order_by("caratteristica", "-indice")[:200]) if car else [])
+                            .order_by("caratteristica", "-indice")[:MAX_CARATTERISTICHE]) if car else [])
     attivi = [r for r in righe if r["attivo"]]
     conta = {"guardare": sum(1 for r in righe if r["da_guardare"]), "attivi": len(attivi), "fermi": len(righe) - len(attivi),
              "tutti": len(righe)}
     visibili = [r for r in righe if FILTRI_MAPPA[filtro](r) and (not cerca or cerca in r["pn"].upper())]
+    tot_quote: dict = {}
+    anomalie = pagine_cmm.anomalie_da_aprire(QUANTE_ANOMALIE)
+    candidati = (ReportCMM.objects.filter(righe__gt=0, fuori__gt=0, escluso=False,
+                                          data__gte=timezone.localdate() - timedelta(days=pagine_cmm.GIORNI_NUOVI)).count()
+                 if len(anomalie) >= QUANTE_ANOMALIE else len(anomalie))
     return render(request, "produzione/quote_cruscotto.html", _ctx(
         request, "quote", righe=visibili[:RIGHE_MAPPA], tagliate=max(0, len(visibili) - RIGHE_MAPPA), filtro=filtro, cerca=cerca,
         conta=conta, giorni_attivo=cmm.giorni_attivo(), settimane=cmm.settimane_mappa(),
-        quote_guardare=cmm.quote_da_guardare_tutte([r["pn"] for r in righe if r["da_guardare"] and r["analisi_pronta"]]),
-        anomalie_aprire=pagine_cmm.anomalie_da_aprire(), car=car, caratteristiche=caratteristiche,
+        quote_guardare=cmm.quote_da_guardare_tutte([r["pn"] for r in righe if r["da_guardare"] and r["analisi_pronta"]],
+                                                   totale=tot_quote),
+        quote_guardare_tot=tot_quote, anomalie_aprire=anomalie, anomalie_candidati=candidati,
+        anomalie_max=QUANTE_ANOMALIE, car=car, caratteristiche=caratteristiche, max_caratteristiche=MAX_CARATTERISTICHE,
         da_calcolare=sum(1 for r in attivi if not r["analisi_pronta"]),
         tot={"pn": len(attivi), "fuori": sum(1 for r in attivi if r["fuori_rec"]), "cpk": sum(r["cpk_bassi"] for r in attivi),
              "deriva": sum(r["deriva"] for r in attivi)},
@@ -566,6 +577,7 @@ def report_cmm(request, pk: int):
     confronti pronti e link all'anomalia."""
     report = get_object_or_404(ReportCMM, pk=pk)
     st = cmm.stato_analisi(report.pn)
+    altri = [r for r in pagine_cmm.report_del_pezzo(report.pn, report.seriale) if r.pk != report.pk] if report.seriale else []
     dati = pagine_cmm.righe_report(report, stato=st)
     filtro = request.GET.get("f", "")
     righe = dati["righe"]
@@ -598,7 +610,7 @@ def report_cmm(request, pk: int):
         pannello=pagine_cmm.pannello(righe, report), conta=conta, filtro=filtro, prima=dati["prima"],
         dopo=dati["dopo"], proposte=pagine_cmm.proposte(report), op=op, motivi=MOTIVI_ESCLUSIONE,
         url_anomalia=url_anomalia, st=st,
-        altri=[r for r in pagine_cmm.report_del_pezzo(report.pn, report.seriale) if r.pk != report.pk][:20] if report.seriale else [],
+        altri=altri[:pagine_cmm.MAX_ALTRI_SN], altri_tot=len(altri),
     ))
 
 

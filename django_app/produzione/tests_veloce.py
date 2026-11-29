@@ -260,3 +260,26 @@ class SpazioTests(VeloceBase):
                          "produzione.quotacapacita"} <= EXCLUDED_MODELS)
         dopo = AuditLog.objects.filter(modulo="produzione", azione__startswith="auto_").exclude(dettaglio__model="ArticoloPN").count()
         self.assertEqual(dopo - prima, 0)          # niente righe d'audit per quote e misure calcolate dal giro
+
+
+class LimitiVisibiliTests(VeloceBase):
+    def test_restrizioni_scritte_in_pagina(self):
+        self.giorno = date.today() - timedelta(days=400)
+        self.report("SN1", [("D10", 10.05, 10.0, 0.02, -0.02)])
+        articoli.analizza(ArticoloPN.objects.create(pn="PN-ALFA-1"))
+        pagina = self.client.get(reverse("produzione:quote_cruscotto"))
+        self.assertContains(pagina, "Solo P/N attivi")
+        self.assertContains(pagina, "di 1. «Tutti» per gli altri")
+        self.assertContains(self.client.get(reverse("produzione:quote_cruscotto"), {"f": "attivi"}), "1 fermi esclusi")
+        self.assertContains(self.client.get(reverse("produzione:quote_cruscotto"), {"f": "tutti", "q": "ALFA"}), "Con «ALFA» nel P/N")
+
+    def test_quote_da_guardare_dice_il_totale(self):
+        self.serie(30, media=10.018, seme=8)             # quota vicina al limite: sotto obiettivo
+        for k in range(3):
+            self.serie(30, media=10.018, prog=f"PRG_{k}", seme=9 + k)
+        articoli.analizza(ArticoloPN.objects.create(pn="PN-ALFA-1"))
+        tot = {}
+        out = cmm.quote_da_guardare_tutte(["PN-ALFA-1"], quante=2, totale=tot)
+        self.assertEqual(len(out), 2)
+        self.assertEqual(tot["n"], 4)
+        self.assertEqual(cmm.quote_da_guardare_conta("PN-ALFA-1"), 4)

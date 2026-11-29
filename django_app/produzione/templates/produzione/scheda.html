@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}{{ op.op }} · Controllo dimensionale{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261129b">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261129c">{% endblock %}
 
 {% block content %}
 <div class="prod">
@@ -28,7 +28,7 @@
     <div class="prod-dato{% if matrice.conta.con_fuori %} is-allerta{% endif %}"><span>Con quote fuori</span><b>{{ matrice.conta.con_fuori }}</b></div>
     {% endif %}
     <div class="prod-dato{% if anomalie.aperte %} is-allerta{% endif %}"><span>Anomalie aperte</span><b>{{ anomalie.aperte }}{% if anomalie.totale %} <small>su {{ anomalie.totale }}</small>{% endif %}</b></div>
-    <div class="prod-dato"><span>Report CMM</span><b>{{ report_cmm|length }}</b></div>
+    <div class="prod-dato"><span>Report CMM</span><b>{{ report_cmm_tot }}</b></div>
   </div>
 
   <ol class="prod-percorso-pn" aria-label="Percorso dell'OP">
@@ -62,6 +62,7 @@
         </table>
       </div>
       <p class="prod-legenda prod-legenda-celle"><span class="prod-cella is-ok">OK</span><span class="prod-cella is-limite">al limite</span> oltre l'80% della tolleranza <span class="prod-cella is-fuori">fuori</span><span class="prod-cella is-vuota">—</span> non misurato · ↻ rimisurato (conta l'ultima misura){% if matrice.esclusi %} · {{ matrice.esclusi }} report esclusi dall'analisi non contano{% endif %}</p>
+      {% if matrice.troncato %}<p class="prot-limite">La matrice conta i primi 1.500 report dell'OP: i più recenti oltre questo numero non ci sono.</p>{% endif %}
       {% else %}
       <p class="prod-vuoto">Nessun report CMM letto per questo OP.</p>
       {% endif %}
@@ -72,12 +73,14 @@
       <ol class="prod-cronologia">
         {% for e in cronologia %}<li class="is-{{ e.tipo }}"><time>{{ e.quando|date:"d/m/Y"|default:"—" }}</time>{% if e.id %}<a href="{% url 'produzione:report_cmm' e.id %}">{{ e.testo }}</a>{% else %}{{ e.testo }}{% endif %}<small>{{ e.esito }}</small></li>{% endfor %}
       </ol>
+      {% if cronologia|length >= 12 %}<p class="prot-limite">Gli ultimi {{ cronologia|length }} eventi: i report sono tutti nella matrice, i documenti nella loro sezione.</p>{% endif %}
       {% else %}
       <p class="prod-vuoto">Ancora niente.</p>
       {% endif %}
       {% if altri_op %}
       <h3 class="prod-sottotitolo">Altri OP dello stesso P/N</h3>
       <div class="prod-chips">{% for o in altri_op %}<a class="prod-chip" href="{% url 'produzione:scheda' o.id %}">{{ o.op }}{% if o.stato %} · {{ o.stato }}{% endif %}</a>{% endfor %}</div>
+      {% if altri_op_tot > altri_op|length %}<p class="prot-limite">I primi {{ altri_op|length }} di {{ altri_op_tot }}: tutti nella <a href="{{ url_pn }}?sez=op">scheda del P/N</a>.</p>{% endif %}
       {% endif %}
     </section>
   </div>
@@ -87,6 +90,7 @@
     <div class="prod-card-head"><h2>Report CMM dell'OP</h2><span class="prod-nota">Spunta 2-6 righe per confrontarle</span></div>
     {% if report_cmm %}
     {% include "produzione/_report_cmm_tabella.html" with elenco_report=report_cmm %}
+    {% if report_cmm_tot > report_cmm|length %}<p class="prot-limite">Gli ultimi {{ report_cmm|length }} di {{ report_cmm_tot }}: tutti nella matrice pezzi × fasi qui sopra e nella scheda del P/N.</p>{% endif %}
     {% else %}
     <p class="prod-vuoto">Nessun report CMM letto per questo OP.</p>
     {% endif %}
