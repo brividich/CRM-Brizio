@@ -280,6 +280,8 @@ _APERTE = ("new", "open", "acknowledged", "in_progress")
 
 def _esito_backup(status: str) -> str:
     s = (status or "").strip().lower()
+    if any(k in s for k in ("skip", "saltat")):
+        return "saltato"
     if any(k in s for k in ("fail", "error", "errore", "fallit")):
         return "ko"
     if "warn" in s:
@@ -298,7 +300,8 @@ def _sicurezza_it(params: ReportParams) -> ReportResult:
         started_at__date__range=(params.date_from, params.date_to)
     ).values_list("status", flat=True):
         backup[_esito_backup(status)] += 1
-    tot_backup = sum(backup.values())
+    # i lavori saltati (non applicabili) non entrano nel totale né nella percentuale di riusciti
+    tot_backup = sum(n for esito, n in backup.items() if esito != "saltato")
 
     vuln_aperte = SecurityVulnerabilityFinding.objects.filter(status__in=_APERTE)
     per_sev = dict(vuln_aperte.order_by().values("severity").annotate(n=Count("id")).values_list("severity", "n"))

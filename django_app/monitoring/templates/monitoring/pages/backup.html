@@ -155,7 +155,7 @@
           <tr>
             <td>{{ r.started_at|date:"d/m/Y H:i" }}</td>
             <td>{{ r.get_kind_display }}</td>
-            <td><span class="bk-badge {% if r.status == 'ok' %}ok{% elif r.status == 'warning' %}warn{% elif r.status == 'failed' %}fail{% else %}running{% endif %}">{{ r.get_status_display }}</span></td>
+            <td><span class="bk-badge {% if r.status == 'ok' %}ok{% elif r.status == 'warning' %}warn{% elif r.status == 'failed' %}fail{% elif r.status == 'skipped' %}skip{% else %}running{% endif %}">{{ r.get_status_display }}</span></td>
             <td>{% if r.set_id %}<a href="{% url 'monitoring_admin:backup_set_detail' r.set_id %}">{{ r.set_id }}</a>{% else %}—{% endif %}</td>
             <td class="hide-sm">{{ r.database|default:"—" }}</td>
             <td class="num">{% widthratio r.bytes 1048576 1 %}</td>
