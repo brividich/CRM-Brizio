@@ -58,7 +58,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ("core", "0034_permissiondefinition_rolepermissiongrant_and_more"),
-        ("anagrafica", "0267_abilitazioni_serve_a"),
+        ("anagrafica", "0274_abilitazioni_serve_a"),
     ]
 
     operations = [migrations.RunPython(avanti, indietro)]

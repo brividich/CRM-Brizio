@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('anagrafica', '0266_org_ufficiale_firma_binding'),
+        ('anagrafica', '0273_skm_voce_organizzazione'),
         ('assets', '0176_asset_acronimo'),
     ]
 
