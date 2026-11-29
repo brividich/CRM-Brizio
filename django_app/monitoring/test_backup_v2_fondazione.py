@@ -47,6 +47,9 @@ class BackupRunSceltaTests(SimpleTestCase):
     def test_admin_e_schema(self):
         for modello in (BackupRun, RestoreDrill, DbIntegrityCheck):
             self.assertTrue(admin.site.is_registered(modello), modello.__name__)
+            sola_lettura = admin.site._registry[modello]
+            for permesso in ("add", "change", "delete"):
+                self.assertFalse(getattr(sola_lettura, f"has_{permesso}_permission")(None), permesso)
         self.assertIn("controlli di integrità", APP_INFO["monitoring"][2])
 
 

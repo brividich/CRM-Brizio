@@ -12,6 +12,9 @@ class _SolaLetturaAdmin(admin.ModelAdmin):
     def has_change_permission(self, request, obj=None):
         return False
 
+    def has_delete_permission(self, request, obj=None):
+        return False
+
 
 @admin.register(BackupRun)
 class BackupRunAdmin(_SolaLetturaAdmin):
