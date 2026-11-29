@@ -824,6 +824,32 @@ class AssenzeLegacyTipoSubmitMappingTests(TestCase):
         self.assertEqual(payload["tipo_assenza"], "Certifica presenza")
         self.assertEqual(payload["motivazione_richiesta"], "Turno mattina")
 
+    @patch("assenze.views.richieste._render_richiesta", return_value=HttpResponse("errore"))
+    @patch("assenze.views.richieste._insert_assenza", return_value=1)
+    @patch("assenze.views._helpers._table_exists", return_value=True)
+    @patch("assenze.views._helpers._assenze_permissions", return_value={"can_insert": True, "can_skip_approval": False})
+    def test_invio_certifica_presenza_uscita_prima_entrata_non_viene_corretta(
+        self, _mock_perms, _mock_table_exists, mock_insert, mock_render,
+    ):
+        # Prima l'uscita prima dell'entrata diventava entrata + 30 minuti: presenza falsa.
+        session = self.client.session
+        request = type("Req", (), {"user": self.user, "session": session})()
+        submit_token = _build_submit_token(request, "assenze_invio")
+        self.client.post(
+            reverse("assenze_invio"),
+            {
+                "submit_token": submit_token,
+                "tipoassenza": "Certifica presenza",
+                "date_start": "2026-03-12",
+                "date_end": "2026-03-12",
+                "time_start": "14:00",
+                "time_end": "06:00",
+                "caporeparto": "",
+            },
+        )
+        mock_insert.assert_not_called()
+        self.assertIn("l'uscita deve essere dopo l'entrata", mock_render.call_args.kwargs["error"])
+
 
 @override_settings(LEGACY_AUTH_ENABLED=False, SECURE_SSL_REDIRECT=False)
 class AssenzeCaporepartoLocalSourceTests(TestCase):

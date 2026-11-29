@@ -1075,9 +1075,7 @@ def _render_richiesta(
             "flessibilita_uscite": fless_conf.uscite,
             "flessibilita_abilitati_ids": sorted(fless_abilitati),
             "flessibilita_abilitato_io": mio_anagrafica_id in fless_abilitati,
-            "ore_mattina_list": [f"{h:02d}" for h in range(6, 23)],
-            "ore_pom_list":     [f"{h:02d}" for h in range(12, 24)],
-            "minuti_list":      [f"{m:02d}" for m in range(0, 60, 5)],
+            "presenza_preset": _presenza_preset(),
             **_helpers._template_perm_context(request),
         },
     )
@@ -1644,6 +1642,13 @@ def invio_placeholder(request):
         return _render_richiesta(request, error="Formato data/ora non valido.", form_data=request.POST.dict())
 
     dt_start = start_local
+    if tipo_ui == "Certifica presenza" and end_local <= start_local:
+        # Qui la correzione automatica (entrata + 30 minuti) darebbe una presenza falsa.
+        return _render_richiesta(
+            request,
+            error="Certifica presenza: l'uscita deve essere dopo l'entrata.",
+            form_data=request.POST.dict(),
+        )
     dt_end, auto_fine_msg = _helpers._autocorreggi_fine(start_local, end_local)
 
     if tipo_ui == "Permesso" and dt_start.date() != dt_end.date():
@@ -2057,6 +2062,45 @@ def export_assenze_car_csv(request):
 # Certificazione Presenza
 # ---------------------------------------------------------------------------
 
+def _presenza_preset() -> list[dict]:
+    """Orari proposti di «Certifica presenza» con la durata da mostrare (es. «8 h»)."""
+    from ..constants import PRESENZA_PRESET
+
+    out = []
+    for p in PRESENZA_PRESET:
+        eh, em = (int(x) for x in p["entrata"].split(":"))
+        uh, um = (int(x) for x in p["uscita"].split(":"))
+        minuti = (uh * 60 + um) - (eh * 60 + em)
+        ore, resto = divmod(minuti, 60)
+        out.append({**p, "durata": f"{ore} h {resto} min" if resto else f"{ore} h"})
+    return out
+
+
+def _errori_orari_presenza(entrata, uscita, entrata_2=None, uscita_2=None, secondo_blocco=False) -> dict:
+    """Controlli sugli orari: l'uscita dopo l'entrata, il secondo blocco dopo il primo.
+
+    Senza questo controllo un'uscita prima dell'entrata finiva in un record da 0 ore
+    (pagina admin) o veniva «corretta» a entrata + 30 minuti (nuova richiesta).
+    """
+    errori: dict[str, str] = {}
+    if entrata is None:
+        errori["entrata_mattina"] = "Orario non valido."
+    if uscita is None:
+        errori["uscita_mattina"] = "Orario non valido."
+    if entrata is not None and uscita is not None and uscita <= entrata:
+        errori["uscita_mattina"] = "L'uscita deve essere dopo l'entrata."
+    if secondo_blocco:
+        if entrata_2 is None:
+            errori["entrata_pomeriggio"] = "Orario non valido."
+        if uscita_2 is None:
+            errori["uscita_pomeriggio"] = "Orario non valido."
+        if entrata_2 is not None and uscita_2 is not None and uscita_2 <= entrata_2:
+            errori["uscita_pomeriggio"] = "L'uscita deve essere dopo l'entrata."
+        if entrata_2 is not None and uscita is not None and entrata_2 < uscita:
+            errori["entrata_pomeriggio"] = "Il secondo blocco deve iniziare dopo l'uscita del primo."
+    return errori
+
+
 @login_required
 def certificazione_presenza(request):
     from ..models import CertificazionePresenza
@@ -2169,8 +2213,11 @@ def certificazione_presenza(request):
                 ep_v = _parse_time(ep) if tp and ep else None
                 up_v = _parse_time(up) if tp and up else None
                 inserito_da = getattr(request.user, "get_full_name", lambda: "")() or str(request.user)
+                errori_orario = _errori_orari_presenza(em_v, um_v, ep_v, up_v, tp)
 
-                if action == "update" and pk_raw.isdigit():
+                if errori_orario:
+                    form_errors.update(errori_orario)
+                elif action == "update" and pk_raw.isdigit():
                     try:
                         obj = CertificazionePresenza.objects.get(pk=int(pk_raw))
                         obj.nome_dipendente    = nome
@@ -2255,10 +2302,6 @@ def certificazione_presenza(request):
                 if q_nome:   qs2 = qs2.filter(nome_dipendente__icontains=q_nome)
                 records = list(qs2[:200])
 
-    ore_mattina_list   = [f"{h:02d}" for h in range(6, 23)]
-    ore_pom_list       = [f"{h:02d}" for h in range(12, 24)]
-    minuti_list        = [f"{m:02d}" for m in range(0, 60, 5)]
-
     return _helpers.render(request, "assenze/pages/certificazione_presenza.html", {
         "records": records,
         "dipendenti_nomi": dipendenti_nomi,
@@ -2268,8 +2311,6 @@ def certificazione_presenza(request):
         "q_nome": q_nome,
         "q_data_da": q_data_da,
         "q_data_a": q_data_a,
-        "ore_mattina_list": ore_mattina_list,
-        "ore_pom_list": ore_pom_list,
-        "minuti_list": minuti_list,
+        "presenza_preset": _presenza_preset(),
         **perm_ctx,
     })

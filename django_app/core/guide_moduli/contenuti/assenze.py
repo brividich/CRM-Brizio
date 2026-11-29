@@ -189,8 +189,17 @@ GUIDA = {
                 ("p", "Serve quando eri al lavoro ma la timbratura manca (per esempio una trasferta)."),
                 ("passi", [
                     "Clicca «Certifica presenza».",
-                    "Compila data e orari e clicca «Salva certificazione».",
+                    "In «Orario di lavoro» clicca uno dei quattro orari: «06:00 – 14:00» (Primo turno), "
+                    "«14:00 – 22:00» (Secondo turno), «08:00 – 17:00» o «09:00 – 18:00» (Giornata). "
+                    "Entrata e uscita si compilano da sole; se il tuo orario è diverso correggi «Entrata» e/o «Uscita» a mano: "
+                    "la card si spegne e sotto compare «Orario personalizzato». Accanto vedi le ore (es. «8 h»).",
+                    "Se rientri dopo una pausa (es. 08:00–12:00 e 13:00–17:00) attiva «Secondo blocco dopo una pausa» e scrivine entrata e uscita.",
+                    "Compila la data e clicca «Salva certificazione» (dalla nuova richiesta: «Conferma invio»).",
                     "Per correggerla usa «Modifica» nella tabella «Certificazioni registrate».",
+                ]),
+                ("def", [
+                    ("Uscita prima dell'entrata", "non si salva: compare «L'uscita deve essere dopo l'entrata». "
+                     "Il secondo blocco deve iniziare dopo l'uscita del primo."),
                 ]),
                 ("p", "La certificazione salvata da questa pagina è già approvata: parte subito la mail "
                       "«Certificazione presenza approvata» al dipendente e a chi l'ha inserita, con assenza@ in copia. "

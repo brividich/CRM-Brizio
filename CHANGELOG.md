@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Assenze: Certifica presenza con gli orari dei turni
+- «Orario di lavoro» con quattro orari proposti a card: 06:00–14:00 (Primo turno), 14:00–22:00 (Secondo turno), 08:00–17:00 e 09:00–18:00 (Giornata). Un clic compila entrata e uscita, che restano modificabili a mano (la card si spegne e compare «Orario personalizzato»); accanto le ore calcolate. Campi ora al posto delle tendine ore/minuti, «Turno mattina/pomeriggio» diventa «Orario di lavoro» + «Secondo blocco dopo una pausa». Vale nella nuova richiesta e nella pagina admin «Certificazione presenza» (`assenze/constants.py` `PRESENZA_PRESET`, `templates/assenze/partials/_presenza_orari.html`, `static/assenze/js/presenza_orari.js`, `static/assenze/js/richiesta.js`, `static/assenze/css/assenze_shell.css`, `templates/assenze/pages/richiesta_assenze.html`, `templates/assenze/pages/certificazione_presenza.html`).
+- Uscita prima dell'entrata: non si salva più. Prima la nuova richiesta la «correggeva» a entrata + 30 minuti e la pagina admin salvava un record da 0 ore; ora «L'uscita deve essere dopo l'entrata» (a video e sul server), e il secondo blocco deve iniziare dopo l'uscita del primo (`assenze/views/richieste.py` `_errori_orari_presenza`, `_presenza_preset`).
+- Test: `assenze/tests_presenza_orari.py`, `assenze/tests.py`. Guida: `core/guide_moduli/contenuti/assenze.py`. Scheda: `docs/moduli/assenze.md`.
+
 ### Formazione: la propria scadenza apre la pagina del corso
 - Scadenzario generale: sulla propria scadenza di formazione la riga apre la pagina del corso in «Corsi e dispense» (stato, corso online o lezione, dispense); lo stato della pagina usa la stessa scadenza («Scaduto il … · da rifare entro il …»); quelle degli altri restano sulla scheda della persona (`dashboard/scadenze_providers.collect_hr`).
 - Le mie attività: nuova sezione «Formazione in scadenza» con i corsi obbligatori della persona scaduti o entro 90 giorni (stessa fonte dello scadenzario, esclusi quelli già fra i corsi online), link alla pagina del corso (`dashboard/views_mie_attivita.py`).

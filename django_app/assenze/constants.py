@@ -30,6 +30,15 @@ SHORTCUT_PRESETS = {
 }
 SHORTCUT_CUSTOM = "custom"
 
+# Orari proposti in «Certifica presenza» (nuova richiesta e pagina admin): un
+# clic compila entrata e uscita, che restano modificabili a mano.
+PRESENZA_PRESET = (
+    {"entrata": "06:00", "uscita": "14:00", "nome": "Primo turno", "icona": "alba"},
+    {"entrata": "14:00", "uscita": "22:00", "nome": "Secondo turno", "icona": "sera"},
+    {"entrata": "08:00", "uscita": "17:00", "nome": "Giornata", "icona": "giorno"},
+    {"entrata": "09:00", "uscita": "18:00", "nome": "Giornata", "icona": "giorno"},
+)
+
 # Limite Permesso (stesso giorno). "0.30h" = 30 minuti (vedi spec). Nessun tetto
 # di ore: c'è chi ha turni lunghi o pause ampie (es. 8-18), basta il giorno.
 PERMESSO_MIN_MINUTES = 30

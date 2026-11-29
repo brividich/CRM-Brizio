@@ -661,3 +661,49 @@ body.theme-dark .abs-hero-action:hover{background:rgba(255,255,255,.06)}
 body.theme-dark .abs-kpi.red .abs-kpi-value{color:#fca5a5}
 body.theme-dark .abs-panel-title svg{color:#86efac}
 body.theme-dark .abs-field-error{color:#fca5a5}
+
+/* ── Certifica presenza: orari proposti + entrata/uscita (partials/_presenza_orari.html) ── */
+.pt-orari { display: grid; gap: 14px; }
+.pt-preset-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.pt-preset {
+  position: relative; display: grid; justify-items: start; gap: 6px;
+  padding: 14px 14px 12px; border: 1.5px solid var(--border, #e2e8f0); border-radius: 14px;
+  background: var(--surface, #fff); color: var(--text, #0f172a); cursor: pointer; text-align: left;
+  font-family: inherit; transition: border-color .15s, box-shadow .15s, transform .15s, background .15s;
+}
+.pt-preset:hover { border-color: #5eead4; transform: translateY(-1px); box-shadow: 0 6px 16px rgba(15,23,42,.08); }
+.pt-preset:focus-visible { outline: 3px solid rgba(20,184,166,.35); outline-offset: 2px; }
+.pt-preset-ico {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; border-radius: 10px;
+}
+.pt-preset-ico svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pt-preset-alba .pt-preset-ico { background: #fef3c7; color: #b45309; }
+.pt-preset-sera .pt-preset-ico { background: #e0e7ff; color: #4338ca; }
+.pt-preset-giorno .pt-preset-ico { background: #e0f2fe; color: #0369a1; }
+.pt-preset-ore { font-size: 18px; font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.pt-preset-nome { font-size: 12px; font-weight: 600; color: var(--text-light, #64748b); }
+.pt-preset.is-active { border-color: #14b8a6; background: #f0fdfa; box-shadow: 0 0 0 3px rgba(20,184,166,.15); }
+.pt-preset.is-active::after {
+  content: "✓"; position: absolute; top: 10px; right: 10px; width: 20px; height: 20px; border-radius: 50%;
+  background: #0d9488; color: #fff; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+}
+.pt-orari-campi { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.pt-orari-campi .abs-field { flex: 0 1 160px; margin: 0; }
+.pt-time { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pt-orari-freccia { padding-bottom: 11px; color: var(--text-light, #94a3b8); font-weight: 800; }
+.pt-orari-durata {
+  margin-bottom: 6px; padding: 6px 12px; border-radius: 999px; background: #ccfbf1; color: #115e59;
+  font-size: 13px; font-weight: 800; white-space: nowrap;
+}
+.pt-orari-durata:empty { display: none; }
+.pt-orari-durata.is-error { background: #fee2e2; color: #b91c1c; }
+.pt-orari-nota { margin: 0; font-size: 12px; color: var(--text-mid, #475569); }
+@media (max-width: 760px) { .pt-preset-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+body.theme-dark .pt-preset:hover { border-color: #2dd4bf; box-shadow: none; }
+body.theme-dark .pt-preset.is-active { background: rgba(20,184,166,.14); border-color: #2dd4bf; }
+body.theme-dark .pt-preset-alba .pt-preset-ico { background: rgba(180,83,9,.22); color: #fcd34d; }
+body.theme-dark .pt-preset-sera .pt-preset-ico { background: rgba(67,56,202,.25); color: #a5b4fc; }
+body.theme-dark .pt-preset-giorno .pt-preset-ico { background: rgba(3,105,161,.25); color: #7dd3fc; }
+body.theme-dark .pt-orari-durata { background: rgba(20,184,166,.18); color: #5eead4; }
+body.theme-dark .pt-orari-durata.is-error { background: rgba(185,28,28,.22); color: #fca5a5; }
