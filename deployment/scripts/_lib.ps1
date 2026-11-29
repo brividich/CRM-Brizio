@@ -270,3 +270,90 @@ function Invoke-Venv {
         }
     }
 }
+# ---------------------------------------------------------------------------
+# Pacchetti di release in shared\packages
+# Il pacchetto nasce sul PC di sviluppo: il deploy ne tiene una copia verificata
+# accanto alle release, cosi' il backup HOST (hub_backup --type host) la ritrova.
+# ---------------------------------------------------------------------------
+$KEEP_PACKAGES = 5   # quanti zip di release tenere in shared\packages (oltre a quelli attivi)
+
+function Get-ReleaseInfoValue {
+    <# Valore di una chiave (es. PACKAGE) nel file .release_info di una release; "" se manca. #>
+    param([string]$ReleaseDir, [Parameter(Mandatory)][string]$Key)
+    if (-not $ReleaseDir) { return "" }
+    $infoPath = Join-Path $ReleaseDir ".release_info"
+    if (-not (Test-Path -LiteralPath $infoPath)) { return "" }
+    foreach ($line in Get-Content -LiteralPath $infoPath) {
+        if ($line -match "^\s*$([regex]::Escape($Key))\s*=\s*(.*)$") { return $Matches[1].Trim() }
+    }
+    return ""
+}
+
+function Copy-ReleasePackageToShared {
+    <#
+    Copia il pacchetto in $PackagesDir con verifica SHA-256 (copia su file .part, poi rinomina).
+    Restituisce @{ Path; Sha256; Copied }. Se il pacchetto e' gia' li' (stesso percorso o stesso
+    contenuto) non copia. Lancia un'eccezione se l'hash della copia non coincide.
+    #>
+    param([Parameter(Mandatory)][string]$PackagePath, [Parameter(Mandatory)][string]$PackagesDir)
+    $source = (Resolve-Path -LiteralPath $PackagePath).Path
+    $sha = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash.ToLowerInvariant()
+    if (-not (Test-Path -LiteralPath $PackagesDir)) {
+        New-Item -ItemType Directory -Path $PackagesDir -Force | Out-Null
+    }
+    $dest = [System.IO.Path]::GetFullPath((Join-Path $PackagesDir (Split-Path $source -Leaf)))
+    if ($dest -ieq [System.IO.Path]::GetFullPath($source)) {
+        return @{ Path = $source; Sha256 = $sha; Copied = $false }
+    }
+    if (Test-Path -LiteralPath $dest) {
+        $existing = (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($existing -eq $sha) { return @{ Path = $dest; Sha256 = $sha; Copied = $false } }
+    }
+    $part = "$dest.part"
+    Copy-Item -LiteralPath $source -Destination $part -Force
+    $copied = (Get-FileHash -LiteralPath $part -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($copied -ne $sha) {
+        Remove-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue
+        throw "Copia del pacchetto non verificata: SHA-256 $copied diverso dall'originale $sha."
+    }
+    Move-Item -LiteralPath $part -Destination $dest -Force
+    return @{ Path = $dest; Sha256 = $sha; Copied = $true }
+}
+
+function Remove-OldReleasePackages {
+    <#
+    Retention di shared\packages: tiene gli ultimi $Keep zip di release (portale-novicrom-v*.zip,
+    ordinati per data nel nome) piu' quelli in $AlwaysKeep (pacchetto attivo e appena installato).
+    I pacchetti hotfix (hotfix-*.zip) e gli altri file non vengono mai toccati.
+    Restituisce i nomi eliminati.
+    #>
+    param([Parameter(Mandatory)][string]$PackagesDir, [int]$Keep = $KEEP_PACKAGES, [string[]]$AlwaysKeep = @())
+    $removed = @()
+    if (-not (Test-Path -LiteralPath $PackagesDir)) { return $removed }
+    $protected = @($AlwaysKeep | Where-Object { $_ } | ForEach-Object { (Split-Path $_ -Leaf).ToLowerInvariant() })
+    $zips = @(Get-ChildItem -LiteralPath $PackagesDir -File -Filter "portale-novicrom-v*.zip" | Sort-Object `
+        @{ Expression = { if ($_.Name -match '-(\d{8}_\d{6})\.zip$') { $Matches[1] } else { $_.LastWriteTime.ToString('yyyyMMdd_HHmmss') } }; Descending = $true }, `
+        @{ Expression = { $_.Name }; Descending = $true })
+    foreach ($zip in ($zips | Select-Object -Skip $Keep)) {
+        if ($protected -contains $zip.Name.ToLowerInvariant()) { continue }
+        Remove-Item -LiteralPath $zip.FullName -Force
+        $removed += $zip.Name
+    }
+    return $removed
+}
+
+function Get-LogTaskRecoveryWarning {
+    <#
+    Avviso per chi registra il task LOG: con recovery SIMPLE il backup del log non e' possibile.
+    $RecoveryModels: hashtable database -> recovery model. Restituisce "" se almeno un DB non e' SIMPLE
+    o se non si conosce nessun recovery model.
+    #>
+    param([hashtable]$RecoveryModels)
+    if (-not $RecoveryModels -or $RecoveryModels.Count -eq 0) { return "" }
+    $simple = @($RecoveryModels.Keys | Where-Object { "$($RecoveryModels[$_])".ToUpperInvariant() -eq "SIMPLE" } | Sort-Object)
+    if ($simple.Count -eq 0) { return "" }
+    if ($simple.Count -lt $RecoveryModels.Count) {
+        return "Recovery SIMPLE su $($simple -join ', '): per questi database il task LOG non salvera' nulla (solo un avviso)."
+    }
+    return "Recovery SIMPLE su $($simple -join ', '): il task LOG viene registrato ma non salvera' nulla (un solo esito 'saltato' al giorno). Per il ripristino puntuale: manage.py hub_backup_set_recovery --full --confirm, poi un FULL."
+}

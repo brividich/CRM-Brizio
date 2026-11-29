@@ -35,7 +35,10 @@
           "size": {"type": "integer"},
           "kind": {"type": "string"},
           "database": {"type": "string"},
-          "verify_status": {"type": "string", "enum": ["ok", "failed", "not_applicable", "skipped"]}
+          "verify_status": {"type": "string", "enum": ["ok", "failed", "not_applicable", "skipped"]},
+          "compressed": {"type": "boolean"},
+          "backup_size": {"type": ["integer", "null"]},
+          "compressed_backup_size": {"type": ["integer", "null"]}
         }
       }
     },
@@ -52,6 +55,9 @@
     "row_counts": {"type": "object"},
     "host_manifest_ref": {"type": ["string", "null"]},
     "release_ref": {"type": ["string", "null"]},
+    "release_source": {"type": ["string", "null"], "enum": ["release_info", "packages", "rebuilt", null]},
+    "release_hotfixes": {"type": "array", "items": {"type": "string"}},
+    "release_note": {"type": ["string", "null"]},
     "duration_s": {"type": "number"},
     "warnings": {"type": "array", "items": {"type": "string"}}
   }
