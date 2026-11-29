@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}{{ report.seriale|default:report.file }} · Report CMM{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261129b">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261129c">{% endblock %}
 
 {% block content %}
 <div class="prod prod-largo">
@@ -97,6 +97,7 @@
   <section class="prod-card">
     <div class="prod-card-head"><h2>Altri report dello stesso S/N</h2><a class="prod-btn prod-btn-piccolo" href="{% url 'produzione:pezzo' %}?pn={{ report.pn|urlencode }}&amp;sn={{ report.seriale|urlencode }}">Pagina del pezzo</a>{% if proposte.fasi %}<a class="prod-btn prod-btn-piccolo" href="{% url 'produzione:report_confronta' %}?{% for i in proposte.fasi %}r={{ i }}&amp;{% endfor %}">Confronta le fasi</a>{% endif %}</div>
     {% include "produzione/_report_cmm_tabella.html" with elenco_report=altri %}
+    {% if altri_tot > altri|length %}<p class="prot-limite">I primi {{ altri|length }} di {{ altri_tot }}: tutti nella <a href="{% url 'produzione:pezzo' %}?pn={{ report.pn|urlencode }}&amp;sn={{ report.seriale|urlencode }}">pagina del pezzo</a>.</p>{% endif %}
   </section>
   {% endif %}
 </div>
@@ -115,5 +116,5 @@
 <script src="{% static 'produzione/js/dialoghi.js' %}?v=20261125a" defer></script>
 {% endif %}
 <script src="{% static 'produzione/js/confronta.js' %}?v=20261126a" defer></script>
-<script src="{% static 'produzione/js/protocollo.js' %}?v=20261129b" defer></script>
+<script src="{% static 'produzione/js/protocollo.js' %}?v=20261129c" defer></script>
 {% endblock %}
