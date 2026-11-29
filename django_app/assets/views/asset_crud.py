@@ -1107,7 +1107,8 @@ def asset_list(request: HttpRequest) -> HttpResponse:
     senza_acronimo_count = 0
     from ..views_rete import _acl_consente
 
-    if _acl_consente(request, reverse("assets:acronimi_proponi")):
+    cura_anagrafica = _acl_consente(request, reverse("assets:acronimi_proponi"))
+    if cura_anagrafica:
         senza_acronimo_count = assets.filter(acronimo="").exclude(status=Asset.STATUS_RETIRED).count()
     if senza_reparto:
         assets = senza_reparto_qs
@@ -1204,7 +1205,11 @@ def asset_list(request: HttpRequest) -> HttpResponse:
     # Macchine di produzione senza persona assegnata: responsabile = caporeparto.
     applica_responsabile(assets)
     visible_count = assets_filtered.count()
-    page_start = ((page_obj.number - 1) * rows + 1) if visible_count else 0
+    # «Seleziona tutti i risultati»: gli id oltre la pagina, solo a chi può modificare in blocco.
+    bulk_tutti_ids: list[int] = []
+    if len(assets) < visible_count <= BULK_TUTTI_MAX and _is_assets_admin(request):
+        bulk_tutti_ids = list(assets_filtered.values_list("id", flat=True))
+    page_start =((page_obj.number - 1) * rows + 1) if visible_count else 0
     page_end = (page_start + len(assets) - 1) if visible_count else 0
 
     rows_options = [
@@ -1430,6 +1435,8 @@ def asset_list(request: HttpRequest) -> HttpResponse:
             "assegnatario": assegnatario,
             "reparti_da_collegare": reparti_da_collegare,
             "senza_acronimo_count": senza_acronimo_count,
+            "bulk_tutti_ids": bulk_tutti_ids,
+            "cura_anagrafica": cura_anagrafica,
             "rows": rows,
             "rows_options": rows_options,
             "page_obj": page_obj,
@@ -2095,6 +2102,47 @@ def assignment_set(request: HttpRequest, id: int | None = None) -> HttpResponse:
     )
 
 
+_BULK_ETICHETTE = {
+    "status": "Stato", "asset_category_id": "Categoria", "reparto": "Reparto", "manufacturer": "Produttore",
+    "model": "Modello", "assignment_to": "Assegnato a", "assignment_reparto": "Reparto assegnazione",
+    "assignment_location": "Collocazione", "notes": "Note",
+}
+_BULK_ANTEPRIMA_RIGHE = 30
+BULK_TUTTI_MAX = 5000  # oltre, «tutti i risultati» non si offre: prima si restringe il filtro
+
+
+def _bulk_anteprima(asset_ids: list[int], update_kwargs: dict) -> dict:
+    """Cosa cambierebbe: quanti asset e, per i primi, il «prima → dopo» campo per campo."""
+    stati, tipi = dict(Asset.STATUS_CHOICES), dict(Asset.TYPE_CHOICES)
+    nuova_cat = AssetCategory.objects.filter(pk=update_kwargs.get("asset_category_id") or 0).first()
+    modificati, righe = 0, []
+    for start in range(0, len(asset_ids), storico_asset.CHUNK):
+        blocco = Asset.objects.filter(pk__in=asset_ids[start:start + storico_asset.CHUNK])
+        for asset in blocco.select_related("asset_category").order_by("name", "asset_tag"):
+            cambi = []
+            for campo, nuovo in update_kwargs.items():
+                prima = getattr(asset, campo)
+                if str(prima if prima is not None else "") == str(nuovo if nuovo is not None else ""):
+                    continue
+                if campo == "status":
+                    prima, nuovo = stati.get(prima, prima), stati.get(nuovo, nuovo)
+                elif campo == "asset_category_id":
+                    prima = asset.asset_category.label if asset.asset_category_id else ""
+                    nuovo = nuova_cat.label if nuova_cat else ""
+                elif campo == "notes":
+                    prima, nuovo = (prima or "")[:60], (nuovo or "")[:60]
+                cambi.append({"campo": _BULK_ETICHETTE.get(campo, campo), "prima": prima or "", "dopo": nuovo or ""})
+            if (nuova_cat and asset.asset_type != nuova_cat.base_asset_type
+                    and Asset.TYPE_CHEMICAL not in (asset.asset_type, nuova_cat.base_asset_type)):
+                cambi.append({"campo": "Tipo", "prima": tipi.get(asset.asset_type, asset.asset_type),
+                              "dopo": tipi.get(nuova_cat.base_asset_type, nuova_cat.base_asset_type)})
+            if cambi:
+                modificati += 1
+                if len(righe) < _BULK_ANTEPRIMA_RIGHE:
+                    righe.append({"nome": asset.name, "tag": asset.asset_tag, "cambi": cambi})
+    return {"selezionati": len(asset_ids), "modificati": modificati, "righe": righe}
+
+
 @login_required
 def asset_bulk_update(request: HttpRequest) -> JsonResponse:
     if request.method != "POST":
@@ -2122,14 +2170,14 @@ def asset_bulk_update(request: HttpRequest) -> JsonResponse:
     if not fields:
         return JsonResponse({"ok": False, "error": "Nessun campo da aggiornare"}, status=400)
 
+    # Il tipo non si cambia a mano: segue la famiglia tecnica della categoria.
     _ALLOWED_BULK_FIELDS = {
-        "status", "asset_type", "asset_category_id",
+        "status", "asset_category_id",
         "reparto", "manufacturer", "model",
         "assignment_to", "assignment_reparto", "assignment_location",
         "notes",
     }
     _valid_statuses = {k for k, _ in Asset.STATUS_CHOICES}
-    _valid_asset_types = {k for k, _ in Asset.TYPE_CHOICES}
 
     update_kwargs: dict = {}
     for field, value in fields.items():
@@ -2138,10 +2186,6 @@ def asset_bulk_update(request: HttpRequest) -> JsonResponse:
         if field == "status":
             if value not in _valid_statuses:
                 return JsonResponse({"ok": False, "error": f"Stato non valido: {value}"}, status=400)
-            update_kwargs[field] = str(value)
-        elif field == "asset_type":
-            if value not in _valid_asset_types:
-                return JsonResponse({"ok": False, "error": f"Tipo asset non valido: {value}"}, status=400)
             update_kwargs[field] = str(value)
         elif field == "asset_category_id":
             str_value = str(value).strip()
@@ -2166,13 +2210,21 @@ def asset_bulk_update(request: HttpRequest) -> JsonResponse:
     except (ValueError, TypeError):
         return JsonResponse({"ok": False, "error": "ID asset non validi"}, status=400)
 
+    if data.get("anteprima"):
+        return JsonResponse({"ok": True, **_bulk_anteprima(clean_ids, update_kwargs)})
+
     # queryset.update() salta save(): lo storico lo fotografa il servizio, prima e dopo.
     # A blocchi: SQL Server non accetta piu' di 2.100 parametri per query.
     updated = 0
     with storico_asset.traccia(clean_ids, fonte=AssetFieldHistory.FONTE_BULK, utente=request.user,
                                dettaglio="Modifica in blocco"):
         for start in range(0, len(clean_ids), storico_asset.CHUNK):
-            updated += Asset.objects.filter(pk__in=clean_ids[start:start + storico_asset.CHUNK]).update(**update_kwargs)
+            blocco = clean_ids[start:start + storico_asset.CHUNK]
+            updated += Asset.objects.filter(pk__in=blocco).update(**update_kwargs)
+            if update_kwargs.get("asset_category_id"):
+                from ..services import categoria_tipo
+
+                categoria_tipo.allinea_al_tipo_della_categoria(blocco)
     log_action(
         request,
         "asset_bulk_update",

@@ -1896,6 +1896,7 @@ def api_global_search(request):
         from assets.models import Asset as AssetModel
         assets_qs = AssetModel.objects.filter(
             Q(name__icontains=q)
+            | Q(acronimo__icontains=q)
             | Q(asset_tag__icontains=q)
             | Q(serial_number__icontains=q)
             | Q(manufacturer__icontains=q)
@@ -1908,8 +1909,8 @@ def api_global_search(request):
                 url = "/assets/lista/"
             results.append({
                 "tipo": "asset",
-                "label": a.name or a.asset_tag,
-                "sub": f"{a.asset_tag} · {a.get_asset_type_display() if hasattr(a, 'get_asset_type_display') else ''}".strip(" ·"),
+                "label": (f"{a.acronimo} · {a.name}" if a.acronimo else a.name) or a.asset_tag,
+                "sub": f"{a.asset_tag} ·{a.get_asset_type_display() if hasattr(a, 'get_asset_type_display') else ''}".strip(" ·"),
                 "url": url,
             })
     except Exception:

@@ -242,6 +242,7 @@
 {% endblock %}
 
 {% block assets_shell_scripts %}
+{% include "assets/partials/acronimo_avviso.html" with asset_id=asset.id %}
 {{ assignment_employee_details|json_script:"asset-assignment-employees" }}
 <script>
 (function () {
