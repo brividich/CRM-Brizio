@@ -13,12 +13,15 @@ from collections import defaultdict
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation, Overflow
 import json
+import logging
 import re
 from time import perf_counter
 
 from django.db import transaction
 from django.db.models import Count
 from django.utils import timezone
+
+logger = logging.getLogger(__name__)
 
 from . import errori_snmp, soc
 from .models import (
@@ -1144,7 +1147,12 @@ def interroga_dispositivo(dispositivo):
 
 
 def leggi_mensile_macchina(macchina, *, mese=None):
-    """Conserva la prima lettura riuscita del mese; i retry non sovrascrivono dati."""
+    """Conserva la prima lettura riuscita del mese; i retry non sovrascrivono dati.
+
+    Un contatore più basso dell'ultima lettura salvata non blocca il salvataggio: la
+    mensile è la fotografia del giorno 1 e non si può rifare dopo. Il calo resta nei
+    «Cali di lettura» (``controllo_monotonia``) finché non viene corretto o spiegato.
+    """
     mese_corrente = timezone.localdate().replace(day=1)
     mese = mese or mese_corrente
     precedente = LetturaMensileContatori.objects.filter(macchina=macchina, mese=mese).first()
@@ -1153,7 +1161,10 @@ def leggi_mensile_macchina(macchina, *, mese=None):
     if mese != mese_corrente:
         raise ValueError("Non è possibile ricostruire via SNMP una lettura di un mese passato o futuro.")
     valori = interroga_macchina(macchina)
-    verifica_progressione(macchina, valori)
+    incoerenze = incoerenze_lettura(macchina, valori)
+    if incoerenze:
+        logger.warning("contatori: lettura mensile MFC %s salvata con contatori in calo (%s)",
+                       macchina.pk, "; ".join(incoerenze))
     rilevata_il = timezone.now()
     if timezone.localdate(rilevata_il).replace(day=1) != mese:
         raise ValueError("Il mese è cambiato durante la lettura: ripetere nel mese corrente.")

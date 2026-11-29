@@ -2,7 +2,7 @@
 
 Dati sintetici.
 """
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta
 from unittest import mock
 
 from django.test import SimpleTestCase, TestCase
@@ -63,15 +63,20 @@ class ProgressioneTests(TestCase):
         self.assertIn("lettura mensile del 01/07/2026", testi[0])
 
     @mock.patch("contatori.services.interroga_macchina")
-    def test_mensile_piu_bassa_non_salvata_e_segnalata(self, interroga):
-        LetturaContatori.objects.create(macchina=self.m, trimestre="2026-Q2", data=date(2026, 6, 30), **VALORI)
+    def test_mensile_piu_bassa_salvata_lo_stesso_e_tra_i_cali(self, interroga):
+        mese = timezone.localdate().replace(day=1)
+        mese_prima = (mese - timedelta(days=1)).replace(day=1)
+        LetturaMensileContatori.objects.create(
+            macchina=self.m, mese=mese_prima,
+            rilevata_il=timezone.make_aware(datetime.combine(mese_prima, time(0, 5))), **VALORI)
         interroga.return_value = {**VALORI, "a4_col": 400}
-        with self.assertRaisesMessage(SNMPError, "più bassi dell'ultima lettura"):
-            services.leggi_mensile_macchina(self.m)
-        self.assertFalse(LetturaMensileContatori.objects.exists())
+        lettura, creata = services.leggi_mensile_macchina(self.m)
+        self.assertTrue(creata)
+        self.assertEqual(lettura.a4_col, 400)
         self.m.refresh_from_db()
-        self.assertEqual(self.m.snmp_stato, StatoSNMP.ERROR)
-        self.assertIn("A4 COL 400", self.m.snmp_ultimo_errore)
+        self.assertNotEqual(self.m.snmp_stato, StatoSNMP.ERROR)
+        cali = [c for c in services.controllo_monotonia("mensile") if c["lettura_id"] == lettura.pk]
+        self.assertEqual([c["contatore"] for c in cali], ["A4 COL"])
 
     @mock.patch("contatori.services.interroga_macchina")
     def test_leggi_mfc_ora_non_salva_valori_piu_bassi(self, interroga):
