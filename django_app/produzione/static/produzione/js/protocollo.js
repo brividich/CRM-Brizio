@@ -99,7 +99,7 @@
       indice("Rischio", q.rischio === null || q.rischio === undefined ? "—" : Math.round(q.rischio * 100) + "%", q.rischio >= 0.1 ? "is-ko" : (q.rischio >= 0.01 ? "is-wa" : "")) +
       indice("Deriva", q.deriva ? "sì" : "no", q.deriva ? "is-wa" : "") +
       indice("Fuori", q.n ? q.n_fuori + " / " + q.n : "—", q.n_fuori ? "is-ko" : "") +
-      indice("Verdetto", q.verdetto || "—", q.verdetto === "non capace" ? "is-ko" : (q.verdetto === "al limite" ? "is-wa" : (q.verdetto === "capace" ? "is-ok" : ""))) +
+      indice("Verdetto", (q.verdetto || "—") + (q.cpk_basso !== null && q.cpk_basso !== undefined && q.cpk_alto !== null && q.cpk_alto !== undefined ? " · " + num(q.cpk_basso, 2) + "–" + num(q.cpk_alto, 2) : ""), q.verdetto === "non capace" ? "is-ko" : (q.verdetto === "al limite" ? "is-wa" : (q.verdetto === "capace" ? "is-ok" : ""))) +
       "</div>" +
       "<div class='prot-det-azioni'>" + (q.pk && sez.getAttribute("data-quota") ? "<a class='prod-btn prod-btn-piccolo' href='" + esc(sez.getAttribute("data-quota").replace(/0\/?$/, q.pk + "/")) + "'>Pagina della quota</a>" : "") +
       "<a class='prod-btn prod-btn-piccolo' href='" + esc(andamento) + "'>Analisi quote</a>" +
@@ -165,12 +165,17 @@
     return "<line class='" + cls + "' x1='" + sx + "' x2='" + (w - dx) + "' y1='" + y(v).toFixed(1) + "' y2='" + y(v).toFixed(1) + "'/>" +
       "<text x='" + (sx - 4) + "' y='" + (y(v) + 3).toFixed(1) + "' text-anchor='end'>" + et + "</text>";
   }
-  /* limiti di controllo (media ± 3σ di breve periodo), dentro il riquadro del grafico */
+  /* limiti di controllo: fissi dalla base di 25 pezzi (fascia «base» sotto i punti), altrimenti provvisori */
   function controllo() {
     var c = q.controllo; if (!c) return "";
-    var out = "";
-    var diBase = c.base && c.base < s.length - (q.tol_cambio ? q.tol_cambio.indice : 0) ? " base" : "";
-    [[c.lcs, "LCS" + diBase], [c.lci, "LCI" + diBase]].forEach(function (l) {
+    var out = "", b = q.base;
+    if (c.fissi && b && b.indice !== null && b.indice !== undefined) {
+      var x0 = x(b.indice) - 4, x1 = x(Math.min(s.length - 1, b.indice + (b.n || 25) - 1)) + 4;
+      out += "<rect class='base' x='" + x0.toFixed(1) + "' y='" + top + "' width='" + Math.max(2, x1 - x0).toFixed(1) + "' height='" + (h - top - bot) + "'>" +
+        "<title>Base dei limiti: " + (b.n || 25) + " pezzi" + (b.manuale ? " scelti a mano" : "") + "</title></rect>";
+    }
+    var et = c.fissi ? "" : " provv.";
+    [[c.lcs, "LCS" + et], [c.lci, "LCI" + et]].forEach(function (l) {
       if (l[0] < lo || l[0] > hi) return;
       out += "<line class='ctl' x1='" + sx + "' x2='" + (w - dx) + "' y1='" + y(l[0]).toFixed(1) + "' y2='" + y(l[0]).toFixed(1) + "'/>" +
         "<text x='" + (w - dx - 2) + "' y='" + (y(l[0]) - 3).toFixed(1) + "' text-anchor='end'>" + l[1] + "</text>";
@@ -227,4 +232,31 @@
     "<line class='lim' x1='" + hx(q.lsl).toFixed(1) + "' x2='" + hx(q.lsl).toFixed(1) + "' y1='4' y2='" + base + "'/>" +
     "<line class='lim' x1='" + hx(q.usl).toFixed(1) + "' x2='" + hx(q.usl).toFixed(1) + "' y1='4' y2='" + base + "'/>" +
     "<text x='" + hx(q.lsl).toFixed(1) + "' y='" + (H - 4) + "' text-anchor='middle'>LI</text><text x='" + hx(q.usl).toFixed(1) + "' y='" + (H - 4) + "' text-anchor='middle'>LS</text></svg>";
+})();
+
+/* Albero della Qualità CMM: i programmi chiusi caricano le loro quote quando li apri; filtro sulle quote aperte. */
+(function () {
+  "use strict";
+  var rami = document.querySelectorAll("[data-ramo]");
+  if (!rami.length) return;
+  Array.prototype.forEach.call(rami, function (r) {
+    r.addEventListener("toggle", function () {
+      var box = r.querySelector(".prot-ramo-quote");
+      if (!r.open || !box || box.getAttribute("data-caricato")) return;
+      box.setAttribute("data-caricato", "1");
+      box.innerHTML = "<p class='prod-nota'>Carico le quote…</p>";
+      fetch(r.getAttribute("data-url"), { credentials: "same-origin", headers: { "X-Requested-With": "fetch" } })
+        .then(function (x) { if (!x.ok) throw new Error(x.status); return x.text(); })
+        .then(function (html) { box.innerHTML = html; filtra(); })
+        .catch(function () { box.removeAttribute("data-caricato"); box.innerHTML = "<p class='prod-nota'>Quote non caricate: riprova.</p>"; });
+    });
+  });
+  var cerca = document.querySelector("[data-albero-cerca]");
+  function filtra() {
+    var t = cerca ? cerca.value.trim().toLowerCase() : "";
+    Array.prototype.forEach.call(document.querySelectorAll(".prot-albero .prot-foglia"), function (f) {
+      f.hidden = !!t && f.textContent.toLowerCase().indexOf(t) < 0;
+    });
+  }
+  if (cerca) cerca.addEventListener("input", filtra);
 })();

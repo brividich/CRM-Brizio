@@ -81,7 +81,14 @@
      Le altre: dal centro della zona di tolleranza. */
   const unilaterale = SPC.unilaterale, usata = SPC.usata;   // formule in spc.js
   /* Statistiche della quota: le formule sono in spc.js (le stesse di produzione/spc.py). */
-  function statistiche(tutti) {
+  /* Base dei limiti di controllo: quella salvata della quota (fissa, con la tolleranza di oggi), altrimenti i primi
+     25 pezzi del tratto; con meno pezzi nessuna base (limiti provvisori su tutti). Come l'analisi del portale. */
+  function rifBase(q, pts) {
+    const b = q && q.base, ult = pts[pts.length - 1];
+    if (b && b.completa && b.sigma && ult && Math.abs(b.lsl - ult.lsl) <= 1e-6 && Math.abs(b.usl - ult.usl) <= 1e-6) return b;
+    return SPC.base_riferimento(pts.map(p => p.x));
+  }
+  function statistiche(tutti, q) {
     // indici solo sul tratto con la tolleranza di oggi (come l'analisi del portale): i0 = primo punto del tratto
     const i0 = tutti.length ? SPC.tratto_tolleranza(tutti.map(p => [p.lsl, p.usl])) : 0;
     const pts = i0 ? tutti.slice(i0) : tutti;
@@ -93,7 +100,7 @@
     const c = SPC.capacita(xs, ult.lsl, ult.usl, nom);
     return Object.assign(c, { i0, min: Math.min(...xs), max: Math.max(...xs), ultimo: ult,
       nFuori: pts.filter(p => p.f).length, nVer: pts.filter(p => p.dv).length,
-      rischio: SPC.rischio_prossimo(xs, ult.lsl, ult.usl, nom), controllo: SPC.limiti_controllo(xs, SPC.base_controllo(xs.length)) });
+      rischio: SPC.rischio_prossimo(xs, ult.lsl, ult.usl, nom), controllo: SPC.limiti_controllo(xs, null, rifBase(q, pts)) });
   }
   /* Stato dal verdetto (SPC.verdetto: il peggiore fra Cpk e Ppk contro 1,33 e 1,00; «pochi dati» sotto 25 pezzi). */
   const statoCpk = s => !s || s.indice === null || s.indice === undefined ? null
@@ -193,17 +200,17 @@
         pts.push({ ri: v[0], x: v[1], ts: v[2], ti: v[3], f: !!v[4], fd: v[5], dv: !!v[6], lsl, usl,
           uni: unilaterale(q.nominale, lsl, usl), u: usata(v[1], q.nominale, lsl, usl) });
       }
-      const s = statistiche(pts);
+      const s = statistiche(pts, q);
       const oggi = s.i0 ? pts.slice(s.i0) : pts;
       return { q, qi, pts, s, deriva: deriva(oggi.map(p => p.u)),
-        segnali: segnali(oggi.map(p => p.x)).map(g => Object.assign({}, g, { da: g.da + s.i0, a: g.a + s.i0 })) };
+        segnali: segnali(oggi.map(p => p.x), rifBase(q, oggi)).map(g => Object.assign({}, g, { da: g.da + s.i0, a: g.a + s.i0 })) };
     });
   }
 
   /* Tendenza degli ultimi 20: la formula è in spc.js (la stessa di produzione/spc.py). */
   const deriva = us => SPC.deriva(us);
   /* Regole di controllo: Nelson 1-8 ed EWMA, da spc.js. */
-  const segnali = xs => SPC.segnali(xs, SPC.base_controllo(xs.length));
+  const segnali = (xs, rif) => SPC.segnali(xs, null, rif);
   const testoSegnale = g => (SPC.testi[String(g.regola)] || [String(g.regola)])[0];
   const spiegaSegnale = g => (SPC.testi[String(g.regola)] || ['', ''])[1];
 
@@ -427,7 +434,7 @@
     const W = Math.max(420, box.clientWidth || 800), H = 340, L = 66, R = 18, T = 14, B = 46;
     const pc = S.scala === 'pct';
     const val = p => pc ? p.u * 100 : p.x;
-    const s = statistiche(pts);
+    const s = statistiche(pts, x.q);
     let lo = Infinity, hi = -Infinity;
     const infPc = p => p.uni ? 0 : -100;
     pts.forEach(p => {
@@ -667,6 +674,27 @@
     box.replaceChildren(svg);
   }
 
+  /* Da dove vengono i limiti di controllo, e (pagina della quota, permesso quote) rifarli da un pezzo scelto. */
+  function rigaBase(x) {
+    const b = x.q.base, c = x.s.controllo;
+    const riga = el('div', { class: 'aq-base' });
+    if (!c) return riga;
+    let testo;
+    if (c.fissi && b && b.completa) testo = `Limiti di controllo fissi dalla base di ${b.n} pezzi${b.sn ? ` da ${b.sn}` : ''}${b.manuale ? ', scelta a mano' : ''}: uno spostamento recente non li allarga.`;
+    else if (c.fissi) testo = `Limiti di controllo dai primi ${c.base} pezzi di questi filtri.`;
+    else if (b && b.manuale) testo = `Base scelta a mano in costruzione: ${b.n} pezzi su ${SPC.BASE_N}; intanto limiti provvisori.`;
+    else testo = `Limiti provvisori su tutti i pezzi: la base fissa arriva con ${SPC.BASE_N} pezzi con la tolleranza di oggi.`;
+    riga.append(el('span', { class: 'aq-badge' + (c.fissi ? '' : ' is-warn'), text: c.fissi ? 'Limiti fissi' : 'Limiti provvisori' }), el('span', { text: testo }));
+    if (solo && puoQuote && root.dataset.apiBase) {
+      const rep = S.sn ? D.report.find(r => r[0] === S.sn) : null;
+      const invia = async corpo => { try { await posta(root.dataset.apiBase, corpo); riga.replaceChildren(el('span', { class: 'aq-badge', text: 'Salvato' }), el('span', { text: 'Ricalcolo in corso: ricarica tra qualche secondo.' })); } catch (e) { errore(e.message); } };
+      riga.append(el('button', { type: 'button', class: 'aq-toggle', disabled: !rep, title: rep ? `Base dei limiti dai ${SPC.BASE_N} pezzi da ${rep[1]} in poi` : 'Clic su un punto del grafico per scegliere il pezzo',
+        onclick: () => invia({ report: rep[0] }) }, rep ? `Limiti da ${rep[1]}` : 'Limiti da un pezzo…'));
+      if (b && b.manuale) riga.append(el('button', { type: 'button', class: 'aq-toggle', onclick: () => invia({ report: 'auto' }) }, 'Torna alla base automatica'));
+    }
+    return riga;
+  }
+
   function vistaQuota(pane) {
     const x = info.find(i => i.q.id === S.q) || (solo ? null : quoteFiltrate()[0]);
     if (!x) { pane.replaceChildren(el('div', { class: 'aq-card' }, el('p', { class: 'aq-vuoto', text: 'Nessuna quota con questi filtri.' }))); return; }
@@ -681,7 +709,7 @@
         el('button', { type: 'button', class: 'aq-toggle', 'aria-pressed': S.scala === 'pct' ? 'true' : 'false', title: 'Mostra quanta tolleranza usa ogni misura: 0 = centro, ±100% = limite',
           onclick: () => { S.scala = S.scala === 'pct' ? 'valore' : 'pct'; disegnaVista(); } }, '% tolleranza'),
         toggle('Media', 'media', 'Linea della media'),
-        toggle('Limiti di controllo', 'sigma', 'LCS e LCI: media ± 3σ di breve periodo (carta I-MR)'),
+        toggle('Limiti di controllo', 'sigma', 'LCS e LCI fissi: centro ± 3σ di breve periodo della base di 25 pezzi (carta I-MR)'),
         toggle('Colori per OP', 'perOp', 'Colora i punti dei 3 OP più recenti'),
         toggle('Segnali', 'segnali', 'Evidenzia i segnali di controllo statistico'),
         S.zoom ? el('button', { type: 'button', class: 'aq-toggle', onclick: () => { S.zoom = null; disegnaVista(); } }, 'Reimposta zoom') : null,
@@ -699,6 +727,7 @@
           el('b', { text: d.pezzi ? `al ritmo attuale ci arriva tra circa ${d.pezzi} pezzi` : 'la tendenza è già al limite' }),
           ` (retta sugli ultimi ${d.n} pezzi, ${pct(Math.abs(d.pendenza) * d.n)} della tolleranza in quei pezzi). Controllare usura utensile o correzioni.`)));
     }
+    if (S.sigma && S.scala !== 'pct') card.append(rigaBase(x));
     if (x.q.unite && x.q.unite.length) {
       card.append(el('div', { class: 'aq-unite' }, 'Unite qui: ', ...x.q.unite.map(u => el('span', { class: 'aq-chip-unita' }, `${u.nome} · ${u.prog}`,
         puoQuote ? el('button', { type: 'button', title: 'Separa', 'aria-label': `Separa ${u.nome}`, onclick: async () => {

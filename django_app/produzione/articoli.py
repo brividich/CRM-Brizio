@@ -181,35 +181,40 @@ def da_analizzare(pn: list[str] | None = None) -> list[ArticoloPN]:
     letti = {}
     for pn_, l, e in ReportCMM.objects.filter(righe__gt=0).values("pn").annotate(l=Max("letto_il"), e=Max("escluso_il")).values_list("pn", "l", "e"):
         letti[pn_] = max(x for x in (l, e) if x) if (l or e) else None
-    qs = ArticoloPN.objects.filter(pn__in=pn) if pn else ArticoloPN.objects.filter(pn__in=list(letti))
-    out = [a for a in qs if a.pn in letti and (a.analisi_il is None or (letti[a.pn] and letti[a.pn] > a.analisi_il))]
-    out.sort(key=lambda a: (a.analisi_il is not None, a.analisi_il or timezone.now()))
+    finestra = cmm.finestra()
+    qs = ArticoloPN.objects.filter(pn__in=pn) if pn else ArticoloPN.objects.all()
+    out = [a for a in qs if a.pn in letti and (a.analisi_il is None or a.da_rifare or (letti[a.pn] and letti[a.pn] > a.analisi_il)
+                                                or (a.analisi_finestra and a.analisi_finestra != finestra))]
+    # prima i mai analizzati, poi i P/N attivi (dal report più recente), poi gli altri dai più vecchi
+    out.sort(key=lambda a: (a.analisi_il is not None, not cmm.pn_attivo(a.ultimo_report), -(a.ultimo_report or date.min).toordinal(),
+                            a.analisi_il or timezone.now()))
     return out
 
 
 def analizza(a: ArticoloPN) -> None:
-    """Cpk peggiore, quote non capaci (Cpk < 1,33), quote in deriva e quote fuori nell'ultimo report del P/N, con le
-    stesse regole di ``analisi_pn`` (Quote CMM, scheda P/N e catalogo leggono questi numeri)."""
-    righe = cmm.analisi_pn(a.pn)
-    valori = [r["indice"] for r in righe if r["indice"] is not None]      # il peggiore fra Cpk e Ppk
+    """Cpk peggiore, quote sotto obiettivo, in deriva e fuori nell'ultimo report dei programmi in uso del P/N, con le
+    stesse regole di ``analisi_pn`` (Quote CMM, scheda P/N e catalogo leggono questi numeri), e l'analisi completa di
+    ogni quota salvata compressa in ``QuotaCapacita`` (le pagine la leggono senza ricalcolare)."""
+    inizio = timezone.now()
+    finestra = cmm.finestra()
+    righe = cmm.analisi_pn(a.pn, finestra)
+    # i numeri del P/N contano solo i programmi in uso (``attiva``): un programma vecchio non tiene il P/N «da guardare»
+    in_uso = [r for r in righe if r.get("attiva", True)]
+    valori = [r["indice"] for r in in_uso if r["indice"] is not None]      # il peggiore fra Cpk e Ppk
     a.cpk_peggiore = min(valori) if valori else None
-    a.quote_non_capaci = sum(1 for r in righe if r.get("verdetto") in spc.SOTTO_OBIETTIVO)
-    a.quote_deriva = sum(1 for r in righe if r["deriva"])
-    a.quote_fuori_ultimo = sum(1 for r in righe if r["fuori_ultimo"])
-    rischi = [r["rischio"] for r in righe if r.get("rischio") is not None]
+    a.quote_non_capaci = sum(1 for r in in_uso if r.get("verdetto") in spc.SOTTO_OBIETTIVO)
+    a.quote_deriva = sum(1 for r in in_uso if r["deriva"])
+    a.quote_fuori_ultimo = sum(1 for r in in_uso if r["fuori_ultimo"])
+    rischi = [r["rischio"] for r in in_uso if r.get("rischio") is not None]
     a.rischio_max = max(rischi) if rischi else None
-    a.salute = salute(righe) if righe else None
-    a.analisi_il = timezone.now()
-    a.save(update_fields=["cpk_peggiore", "quote_non_capaci", "quote_deriva", "quote_fuori_ultimo", "rischio_max",
-                          "salute", "analisi_il"])
-    # una riga per quota (Quote CMM, confronto della stessa caratteristica fra P/N)
-    import json
-
+    a.salute = salute(in_uso) if in_uso else None
+    # una riga per quota (Quote CMM, pagina della quota, confronto della stessa caratteristica fra P/N)
     from django.db import transaction
 
     # aggiornate in posto: l'id della quota resta lo stesso da un giro all'altro (pagina della quota, link)
     campi = ["nome", "caratteristica", "nominale", "lsl", "usl", "n", "cpk", "ppk", "indice", "cpk_basso", "verdetto", "metodo",
-             "rischio", "deriva", "fuori_ultimo", "famiglia", "dati", "aggiornato_il"]
+             "rischio", "deriva", "fuori_ultimo", "famiglia", "dati", "dati_z", "ordine", "n_fuori", "ultima_data", "attiva", "media", "sigma_breve", "cpk_alto", "deriva_verso",
+             "base_report", "base_centro", "base_sigma", "base_n", "base_lsl", "base_usl", "base_manuale", "aggiornato_il"]
     esistenti = {(q.prog, q.quota_id): q for q in QuotaCapacita.objects.filter(pn=a.pn)}
     nuove, cambiate, viste = [], [], set()
     for r in righe:
@@ -222,21 +227,52 @@ def analizza(a: ArticoloPN) -> None:
             nominale=r["quota"]["nominale"], lsl=r.get("lsl"), usl=r.get("usl"), n=r["n"], cpk=r.get("cpk"), ppk=r.get("ppk"),
             indice=r.get("indice"), cpk_basso=r.get("cpk_basso"), verdetto=r.get("verdetto") or "", metodo=r.get("metodo") or "",
             rischio=r.get("rischio"), deriva=bool(r["deriva"]), fuori_ultimo=r["fuori_ultimo"], famiglia=r.get("famiglia"),
-            dati=json.dumps(r, ensure_ascii=False, separators=(",", ":")))
+            dati="", dati_z=cmm.comprimi(r), ordine=r["quota"].get("ordine") or 0, n_fuori=r.get("n_fuori") or 0,
+            ultima_data=r.get("ultima_data") or None, attiva=r.get("attiva", True), media=r.get("media"),
+            sigma_breve=r.get("sigma_breve"), cpk_alto=r.get("cpk_alto"), deriva_verso=(r.get("deriva") or {}).get("verso") or "",
+            **_campi_base(r.get("base") or {}))
         q = esistenti.get(chiave)
         if q is None:
             nuove.append(QuotaCapacita(pn=a.pn, prog=chiave[0], quota_id=chiave[1], **valori))
         else:
             for k, v in valori.items():
                 setattr(q, k, v)
-            q.aggiornato_il = a.analisi_il
+            q.aggiornato_il = inizio
             cambiate.append(q)
     sparite = [q.pk for k, q in esistenti.items() if k not in viste]
     with transaction.atomic():      # mai un istante senza le quote del P/N
         for i in range(0, len(sparite), 500):
             QuotaCapacita.objects.filter(pk__in=sparite[i:i + 500]).delete()
-        QuotaCapacita.objects.bulk_create(nuove, batch_size=200)
-        QuotaCapacita.objects.bulk_update(cambiate, campi, batch_size=50)
+        QuotaCapacita.objects.bulk_create(nuove, batch_size=100)
+        QuotaCapacita.objects.bulk_update(cambiate, campi, batch_size=25)
+        a.analisi_il = inizio
+        a.analisi_finestra = finestra
+        a.save(update_fields=["cpk_peggiore", "quote_non_capaci", "quote_deriva", "quote_fuori_ultimo", "rischio_max",
+                              "salute", "analisi_il", "analisi_finestra"])
+        # «da rifare» solo se nessuno l'ha chiesto di nuovo mentre si calcolava (quote unite, limiti)
+        ArticoloPN.objects.filter(pk=a.pk, da_rifare=True, modificato_il__lte=inizio).update(da_rifare=False)
+
+
+def _campi_base(b: dict) -> dict:
+    """I campi della base dei limiti di controllo da salvare (``report_cmm_indice._base_quota``): completa, si fissa;
+    scelta a mano e ancora incompleta, si tiene il report di partenza; altrimenti nessuna base."""
+    if b.get("completa"):
+        return {"base_report": b.get("report"), "base_centro": b.get("centro"), "base_sigma": b.get("sigma"),
+                "base_n": b.get("n") or 0, "base_lsl": b.get("lsl"), "base_usl": b.get("usl"), "base_manuale": bool(b.get("manuale"))}
+    if b.get("manuale"):
+        return {"base_report": b.get("report"), "base_centro": None, "base_sigma": None, "base_n": b.get("n") or 0,
+                "base_lsl": b.get("lsl"), "base_usl": b.get("usl"), "base_manuale": True}
+    return {"base_report": None, "base_centro": None, "base_sigma": None, "base_n": 0, "base_lsl": None, "base_usl": None,
+            "base_manuale": False}
+
+
+def richiedi_analisi(pn: str) -> None:
+    """L'analisi del P/N va rifatta (quote unite o separate, base dei limiti cambiata): le pagine mostrano quella
+    salvata con «In aggiornamento» e il P/N si rifà subito in background."""
+    ArticoloPN.objects.filter(pn=pn).update(da_rifare=True, modificato_il=timezone.now())
+    from .tasks import accoda_analisi
+
+    accoda_analisi(pn, subito=True)
 
 
 def caratteristica(nome: str) -> str:
@@ -270,16 +306,29 @@ def aggiorna_cpk(secondi: float, pn: list[str] | None = None) -> int:
         if time.monotonic() > scadenza:
             break
         try:
-            analizza(a)
+            if analizza_con_blocco(a):
+                fatti += 1
         except Exception:  # pragma: no cover - un P/N difettoso non ferma gli altri
             logger.exception("analisi quote %s", a.pn)
-            continue
-        fatti += 1
     return fatti
+
+
+def analizza_con_blocco(a: ArticoloPN) -> bool:
+    """``analizza`` con un blocco per P/N: il giro e l'analisi in background non lavorano insieme sullo stesso P/N."""
+    from django.core.cache import cache
+
+    chiave = f"prod_analizza:{a.pn}"
+    if not cache.add(chiave, 1, 900):
+        return False
+    try:
+        analizza(a)
+        return True
+    finally:
+        cache.delete(chiave)
 
 
 def da_guardare(a: ArticoloPN, anomalie: int = 0, fai_codice: str = "") -> bool:
     """Un P/N «da guardare»: quote non capaci, report con quote fuori nell'ultimo mese, anomalie aperte,
     FAI da ripetere o da verificare."""
-    return (cmm.pn_da_guardare(a.quote_non_capaci, a.quote_deriva, a.quote_fuori_ultimo, a.fuori_30g)
+    return (cmm.pn_da_guardare(a.quote_non_capaci, a.quote_deriva, a.quote_fuori_ultimo, a.fuori_30g, cmm.pn_attivo(a.ultimo_report))
             or bool(anomalie or fai_codice in ("da_ripetere", "da_verificare")))

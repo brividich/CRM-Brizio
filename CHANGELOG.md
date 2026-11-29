@@ -9,6 +9,15 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Controllo dimensionale: veloce e ordinato (analisi letta a pezzi, base fissa dei limiti, P/N attivi)
+- Pagina della quota, report e scheda P/N «Qualità CMM» leggono solo la parte d'analisi che mostrano: la quota, il programma, o i conteggi per l'albero più il programma aperto e la quota scelta; gli altri programmi si caricano all'apertura (`report_cmm_indice.analisi_salvata(prog=, pk=)`, `report_cmm_pagine.qualita_pn`/`_riassunto_programmi`/`quote_del_programma`, `?frammento=programma`, `_albero_programma.html`, `protocollo.js`). P/N sintetico da 9.360 quote su SQL Server locale: pagina della quota 0,85 → 0,004 s, report 0,010 s, scheda P/N 0,022 s.
+- Analisi non aggiornata mostrata subito con «In aggiornamento» e ricalcolo del P/N in background (`stato_analisi`, `tasks.accoda_analisi`/`run_analizza_pn`, `articoli.analizza_con_blocco`/`richiedi_analisi`, `_stato_analisi.html`); unire o separare quote, escludere un report e cambiare la base dei limiti rimettono il P/N in coda (prima unire quote non aggiornava le pagine).
+- Analisi salvata compressa (`QuotaCapacita.dati_z`), le righe vecchie si comprimono nel giro e di notte (`comprimi_vecchie`); colonne di riepilogo nuove su `QuotaCapacita`.
+- Limiti di controllo fissi dalla base di 25 pezzi salvata per quota (fase I), rifatta solo se cambia la tolleranza o a mano dalla pagina della quota («Limiti da …», «Torna alla base automatica», `POST api/quota/<id>/base/`, permesso «Gestire le quote CMM»); fascia della base nel grafico, «Limiti provvisori» sotto 25 pezzi (`spc.base_riferimento`, `limiti_controllo(rif=)`, `segnali(rif=)`, `spc.js`, `analisi_quote.js`).
+- P/N attivi (report negli ultimi 90 giorni, Impostazioni) e programmi in uso: i P/N fermi e i programmi vecchi non sono più «da guardare»; Quote CMM con filtri Da guardare / Attivi / Fermi / Tutti, ricerca P/N e al massimo 200 righe; albero della Qualità CMM con i programmi non più usati in fondo (`ImpostazioniQuoteCMM.giorni_attivo`, `QuotaCapacita.attiva`, `pn_da_guardare`, `pn_attivo`, `quote_cruscotto.html`, `pn_scheda.html`).
+- Finestra predefinita 50 pezzi e intervallo al 95% accanto al verdetto (`_verdetto.html`, `protocollo.js`); cambiare finestra o giorni non svuota più le pagine.
+- Migrazione `produzione 0014`; guida in-app, Centro guide, `docs/moduli/produzione.md`; test in `tests_veloce.py` (14) e test esistenti aggiornati.
+
 ### Formazione: la propria scadenza apre la pagina del corso
 - Scadenzario generale: sulla propria scadenza di formazione la riga apre la pagina del corso in «Corsi e dispense» (stato, corso online o lezione, dispense); lo stato della pagina usa la stessa scadenza («Scaduto il … · da rifare entro il …»); quelle degli altri restano sulla scheda della persona (`dashboard/scadenze_providers.collect_hr`).
 - Le mie attività: nuova sezione «Formazione in scadenza» con i corsi obbligatori della persona scaduti o entro 90 giorni (stessa fonte dello scadenzario, esclusi quelli già fra i corsi online), link alla pagina del corso (`dashboard/views_mie_attivita.py`).

@@ -204,15 +204,20 @@ SEZIONI: list[dict] = [
             ("p", "«Esporta CSV» scarica le misure con i filtri attivi (la quota scelta nella vista Quota, altrimenti le "
                   "quote dell'elenco). L'indirizzo della pagina conserva filtri e vista: si può copiare e mandare. "
                   "«Leggi i report» rilegge subito la cartella del P/N (in background: ricarica dopo qualche minuto)."),
-            ("p", "«Quote CMM» (scheda della sezione): in alto P/N con report, P/N con fuori negli ultimi 30 giorni, quote con "
-                  "sotto obiettivo, quote in deriva e report letti oggi. La «Mappa qualità» ha una riga per P/N e una colonna per "
+            ("p", "«Quote CMM» (scheda della sezione): in alto P/N attivi (report negli ultimi 90 giorni, si cambia in "
+                  "Impostazioni), P/N con fuori negli ultimi 30 giorni, quote sotto obiettivo, quote in deriva e report letti oggi."
+                  " I filtri della mappa: «Da guardare», «Attivi», «Fermi» (nessun report da 90 giorni: mai «da guardare», "
+                  "segnati «fermo»), «Tutti», più «Cerca P/N»; la mappa mostra al massimo 200 righe, gli altri si trovano cercando." La «Mappa qualità» ha una riga per P/N e una colonna per "
                   "settimana (ultime 12, «S» e numero della settimana): in ogni casella i report con quote fuori su quelli "
                   "misurati, verde senza fuori, giallo fino al 12%, rosa fino al 25%, rosso oltre; «·» nessun report. Clic su una "
                   "casella: i report di quel P/N in quella settimana; clic sul P/N: la sua Qualità CMM. Poi «Fuori ora», «Cpk < "
                   "1,33», «Deriva» e «Ultimo report»: questi tre li calcola il giro orario dei report (dopo un report nuovo o escluso), "
-                  "finché non tocca a un P/N la riga dice «in calcolo». «Da guardare» mostra solo i P/N con fuori recenti, quote sotto obiettivo o quote "
-                  "in deriva. Sotto, "
+                  "finché non tocca a un P/N la riga dice «in calcolo». «Da guardare» mostra solo i P/N attivi con fuori recenti, quote sotto obiettivo o quote "
+                  "in deriva nei programmi in uso: un programma senza report vicini all'ultimo del P/N (oltre 90 giorni) non conta. Sotto, "
                   "«Quote da guardare» di tutti questi P/N: fuori nell'ultimo report, in deriva o sotto obiettivo, dal rischio più alto."),
+            ("p", "«In aggiornamento»: dopo un report nuovo o escluso, quote unite, limiti rifatti o impostazioni cambiate le "
+                  "pagine mostrano subito i numeri dell'ultima analisi con la riga «In aggiornamento» e il ricalcolo del P/N parte "
+                  "da solo in background: ricarica dopo qualche secondo."),
             ("p", "Escludere un report (prova, rilavorazione, doppione): nella pagina del report «Escludi dall'analisi», con motivo "
                   "e nota. Resta scritto chi e quando; «Riammetti» lo rimette. Il PDF non si tocca. Serve il permesso «Gestire le "
                   "quote CMM» (di default solo admin)."),
@@ -252,9 +257,12 @@ SEZIONI: list[dict] = [
                   "processo è cambiato, le quote che si muovono insieme, il confronto fra OP e la lettura. «Tutte le quote "
                   "del programma» apre Analisi quote con mappa, confronto e pezzo."),
             ("def", [
-                ("Limiti di controllo (LCS, LCI)", "si calcolano sui primi pezzi della finestra (la base: prima metà, almeno 15; "
-                 "sotto 25 pezzi tutti) e restano fermi: uno spostamento recente non li allarga e quindi si vede. «LCS base» "
-                 "nel grafico."),
+                ("Limiti di controllo (LCS, LCI)", "fissi dalla «base»: i primi 25 pezzi con la tolleranza di oggi (tolti quelli "
+                 "oltre 3σ). La base si salva e resta finché la tolleranza non cambia: uno spostamento recente non allarga i "
+                 "limiti e quindi si vede. Nel grafico la base è la fascia chiara; «LCS provv.» finché non ci sono 25 pezzi. "
+                 "Nella pagina della quota, con il permesso «Gestire le quote CMM»: clic su un punto e «Limiti da …» rifà la "
+                 "base dai 25 pezzi da lì in poi (dopo una correzione voluta del processo); «Torna alla base automatica» la "
+                 "annulla. Resta scritto chi e quando."),
                 ("Tolleranza cambiata", "se il programma cambia la tolleranza di una quota, Cpk, Ppk, segnali e limiti contano "
                  "solo i pezzi misurati con la tolleranza di oggi; il grafico mostra anche quelli prima, con la riga «tolleranza "
                  "cambiata»."),
@@ -269,13 +277,16 @@ SEZIONI: list[dict] = [
                  "più basso del Cpk la macchina è capace ma il processo si sposta (utensile, lotti, temperatura). Classifiche, "
                  "conteggi «non capaci» e «da guardare» usano il peggiore dei due."),
                 ("Verdetto", "capace (almeno 1,33), al limite (da 1 a 1,33), non capace (sotto 1): si guarda il peggiore fra Cpk e Ppk. "
-                 "L'intervallo di confidenza al 95% è scritto accanto (es. «0,65–1,18») come informazione. Sotto 25 pezzi «pochi dati»."),
+                 "L'intervallo di confidenza al 95% è scritto accanto al verdetto in tutte le tabelle (es. «0,65–1,18»): con "
+                 "pochi pezzi è largo e il verdetto va letto con prudenza. Sotto 25 pezzi «pochi dati». Finestra predefinita: "
+                 "ultimi 50 pezzi."),
                 ("Forma e posizione", "planarità, rotondità, posizione, concentricità (nominale 0, solo limite superiore) non "
                  "hanno una distribuzione normale: indice col metodo dei percentili (ISO 22514-2), segnato «percentili»."),
                 ("Rischio", "probabilità che il prossimo pezzo esca, dal livello attuale della quota (media mobile EWMA, più la "
                  "deriva) e dalla sua dispersione. Rosso dal 10%, giallo dall'1%."),
-                ("Limiti di controllo", "LCS e LCI = media ± 3σ di breve periodo: dove il processo resta se nulla cambia; sono "
-                 "diversi dai limiti di tolleranza LS e LI del disegno. In Analisi quote l'interruttore «Limiti di controllo»."),
+                ("Limiti di controllo", "LCS e LCI = centro ± 3σ di breve periodo della base: dove il processo resta se nulla "
+                 "cambia; sono diversi dai limiti di tolleranza LS e LI del disegno. In Analisi quote l'interruttore «Limiti di "
+                 "controllo» e la riga «Limiti fissi» / «Limiti provvisori» che dice da dove vengono."),
                 ("Segnali", "regole di Nelson: oltre 3σ; 9 punti dallo stesso lato; 6 in salita o discesa; 14 a zig-zag; 2 su 3 "
                  "oltre 2σ; 4 su 5 oltre 1σ; 15 vicini alla media; 8 lontani dalla media; e «Spostamento (EWMA)» per gli "
                  "spostamenti piccoli. Ognuno dice cosa vuol dire."),

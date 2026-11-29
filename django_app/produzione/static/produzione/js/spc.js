@@ -143,10 +143,24 @@ var SPC = (function () {
     while (i > 0 && Math.abs(limiti[i - 1][0] - l0) <= 1e-6 && Math.abs(limiti[i - 1][1] - u0) <= 1e-6) i--;
     return i;
   }
-  function limitiControllo(xs, base) {
+  /* Base dei limiti di controllo (fase I) dai primi 25 pezzi, tolti quelli oltre 3 sigma: come spc.base_riferimento. */
+  var BASE_N = 25;
+  function baseRiferimento(xs) {
+    if (xs.length < BASE_N) return null;
+    var b = xs.slice(0, BASE_N), m = media(b), s = sigmaBreve(b);
+    if (s <= 0) return null;
+    var puliti = b.filter(function (x) { return Math.abs(x - m) <= 3 * s; });
+    if (puliti.length >= 2 && puliti.length < b.length && sigmaBreve(puliti) > 0) { m = media(puliti); s = sigmaBreve(puliti); }
+    return { centro: m, sigma: s, n: BASE_N };
+  }
+  function limitiControllo(xs, base, rif) {
     if (xs.length < 2) return null;
+    if (rif && rif.sigma) {
+      var c = rif.centro, sg = rif.sigma;
+      return { centro: c, lcs: c + 3 * sg, lci: c - 3 * sg, sigma: sg, mr_lcs: 3.267 * sg * D2, base: rif.n || 0, fissi: true };
+    }
     var b = pezziBase(xs, base), m = media(b), sb = sigmaBreve(b);
-    return { centro: m, lcs: m + 3 * sb, lci: m - 3 * sb, sigma: sb, mr_lcs: 3.267 * sb * D2, base: b.length };
+    return { centro: m, lcs: m + 3 * sb, lci: m - 3 * sb, sigma: sb, mr_lcs: 3.267 * sb * D2, base: b.length, fissi: false };
   }
   function finestre(fine, lung) {
     var tratti = [];
@@ -177,9 +191,10 @@ var SPC = (function () {
     "8": ["8 punti lontani dalla media", "due popolazioni mescolate: due macchine o due lotti"],
     "ewma": ["Spostamento (EWMA)", "piccolo spostamento persistente, visto prima che diventi deriva"]
   };
-  function segnali(xs, base) {
+  function segnali(xs, base, rif) {
     var n = xs.length; if (n < 9) return [];
-    var bb = pezziBase(xs, base), m = media(bb), s = sigmaBreve(bb); if (s <= 0) return [];
+    var fissi = !!(rif && rif.sigma), bb = fissi ? null : pezziBase(xs, base);
+    var m = fissi ? rif.centro : media(bb), s = fissi ? rif.sigma : sigmaBreve(bb); if (s <= 0) return [];
     var z = xs.map(function (x) { return (x - m) / s; }), out = [], i, j, k;
     for (i = 0; i < n; i++) if (Math.abs(z[i]) > 3) out.push({ regola: 1, da: i, a: i, sopra: z[i] > 0 });
     function corse(lato, lung, regola) {
@@ -219,8 +234,8 @@ var SPC = (function () {
     });
     corse(function (i) { return Math.abs(z[i]) < 1 ? true : null; }, 15, 7);
     corse(function (i) { return Math.abs(z[i]) > 1 ? true : null; }, 8, 8);
-    var base = xs.slice(0, Math.max(9, Math.floor(n / 2)));
-    var e = ewma(xs, media(base), sigmaBreve(base) || s);
+    var prima = xs.slice(0, Math.max(9, Math.floor(n / 2)));
+    var e = fissi ? ewma(xs, m, s) : ewma(xs, media(prima), sigmaBreve(prima) || s);
     [true, false].forEach(function (lato) {
       var idx = e.allarmi.filter(function (a) { return a[1] === lato; }).map(function (a) { return a[0]; });
       finestre(idx, 1).forEach(function (f) { if (f[1] - f[0] + 1 >= 3) out.push({ regola: "ewma", da: f[0], a: f[1], sopra: lato }); });
@@ -276,6 +291,6 @@ var SPC = (function () {
   return { media: media, dev_std: devStd, sigma_breve: sigmaBreve, unilaterale: unilaterale, phi: phi, weibull: weibull,
     capacita: capacita, intervallo_cpk: intervalloCpk, verdetto: verdetto, limiti_controllo: limitiControllo, ewma: ewma,
     segnali: segnali, testi: TESTI, rischio_prossimo: rischioProssimo, punti_cambio: puntiCambio, CAPACE: CAPACE,
-    usata: usata, deriva: deriva, base_controllo: baseControllo, tratto_tolleranza: trattoTolleranza, sotto_obiettivo: sottoObiettivo, da_guardare: daGuardare, TOLLERANZA_AL_LIMITE: 0.8 };
+    usata: usata, deriva: deriva, base_controllo: baseControllo, base_riferimento: baseRiferimento, BASE_N: BASE_N, tratto_tolleranza: trattoTolleranza, sotto_obiettivo: sottoObiettivo, da_guardare: daGuardare, TOLLERANZA_AL_LIMITE: 0.8 };
 })();
 if (typeof window !== "undefined") window.SPC = SPC;

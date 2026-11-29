@@ -90,12 +90,14 @@ GUIDA = {
                       "di tutti i P/N; Impostazioni › «Avvisi delle quote CMM» sceglie chi riceve gli avvisi."),
                 ("p", "Pagina della quota (da Qualità CMM, da «Quote da guardare» e dal dettaglio di un report): indirizzo "
                       "stabile, l'analisi interattiva di Analisi quote su quella sola quota (filtri, zoom, note, unioni, PDF), "
-                      "limiti di controllo fermi sui primi pezzi, stato del processo (stabile, media "
+                      "limiti di controllo fissi dalla base di 25 pezzi (rifatta da un pezzo scelto con «Limiti da …»), "
+                      "stato del processo (stabile, media "
                       "spostata, in deriva), barre per OP; se la tolleranza è cambiata gli indici contano solo i pezzi con "
                       "quella di oggi."),
                 ("p", "Statistica di processo, uguale in tutte le pagine: Cpk (macchina, σ di breve periodo) e Ppk (processo, σ "
                       "totale), verdetto sul peggiore dei due contro 1,33 e 1,00 (sotto 25 pezzi «pochi dati»), finestra a scelta "
-                      "(ultimi 30, 50 o 100 pezzi), pezzi in ordine di giorno e ora del file, metodo dei "
+                      "(ultimi 30, 50 o 100 pezzi, predefinita 50), intervallo al 95% accanto al verdetto, pezzi in ordine di giorno "
+                      "e ora del file, metodo dei "
                       "percentili per forma e posizione, rischio che il prossimo pezzo esca, limiti di controllo, regole di Nelson "
                       "ed EWMA, punto in cui il processo è cambiato, quote che si muovono insieme, confronto fra OP, quanta "
                       "tolleranza consuma la misura (dalle rimisure). Quote CMM: «Salute» 0-100, «Anomalie da aprire» (solo report "
@@ -131,7 +133,10 @@ GUIDA = {
                      "permessi del KICK-OFF."),
                     ("Tipi di documento", "Controllo dimensionale › Impostazioni: nome, descrizione, ordine, attivo."),
                     ("Quote CMM", "permesso «Gestire le quote CMM» (escludere report, unire quote; di default solo admin); "
-                     "avvisi in Impostazioni (destinatari, fuori tolleranza, deriva); finestra degli indici in Impostazioni › «Analisi delle quote CMM»."),
+                     "avvisi in Impostazioni (destinatari, fuori tolleranza, deriva); finestra degli indici e giorni per dire "
+                     "«attivo» un P/N (90) in Impostazioni › «Analisi delle quote CMM». Solo i P/N attivi e i programmi in uso "
+                     "sono «da guardare». Con un'analisi non aggiornata le pagine mostrano «In aggiornamento» e il P/N si "
+                     "ricalcola da solo in background (serve qcluster attivo)."),
                     ("Anagrafica P/N", "permesso «Controllo dimensionale - Anagrafica P/N» (di default solo admin) per "
                      "cambiare l'anagrafica e usare «Aggiorna il catalogo». Il catalogo si aggiorna da solo alla fine di ogni "
                      "giro dei report CMM; al primo uso, se è vuoto, si crea all'apertura della pagina."),

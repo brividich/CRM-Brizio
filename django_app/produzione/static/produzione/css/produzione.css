@@ -496,3 +496,27 @@ a.prod-dato:hover{background:var(--tbody-hover)}
 .prot-opbarra i{position:absolute;top:4px;height:2px;background:var(--text)}
 .prot-opbarra b{position:absolute;top:0;width:3px;height:10px;margin-left:-1px;background:var(--text)}
 .prot-carta .cambio.is-tol{stroke-dasharray:1 3}
+
+/* 29/11 · analisi salvata in aggiornamento, P/N fermi, albero a rami, intervallo, base dei limiti */
+.prot-aggiorna{display:flex;align-items:center;gap:8px;margin:8px 0 10px;padding:7px 12px;border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:8px;background:var(--surface);font-size:12.5px;color:var(--text-mid)}
+.prot-aggiorna-ic{flex:none;width:10px;height:10px;border-radius:50%;border:2px solid var(--accent);border-right-color:transparent;animation:prot-gira 1s linear infinite}
+@keyframes prot-gira{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.prot-aggiorna-ic{animation:none}}
+.prot-fermo{display:inline-block;padding:0 6px;border-radius:999px;border:1px solid var(--border);color:var(--text-mid);font-size:10.5px;font-weight:700;vertical-align:1px}
+.prot-tagliate{margin:6px 12px;font-size:12px;color:var(--text-mid)}
+.prot-ic95{font-size:11px;font-weight:600;color:var(--text-mid);font-variant-numeric:tabular-nums}
+.prot-albero-cerca{display:block;width:calc(100% - 24px);margin:0 12px 6px;min-height:26px;padding:0 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);font:inherit;font-size:12px}
+.prot-albero-sep{margin-top:12px!important}
+.prot-ramo>summary{list-style:none;cursor:pointer;border-radius:6px}
+.prot-ramo>summary::-webkit-details-marker{display:none}
+.prot-ramo>summary::before{content:"";flex:none;width:0;height:0;border-left:5px solid var(--text-mid);border-top:4px solid transparent;border-bottom:4px solid transparent;transition:transform .12s}
+.prot-ramo[open]>summary::before{transform:rotate(90deg)}
+.prot-ramo>summary:hover{background:var(--surface-alt,rgba(127,127,127,.08))}
+.prot-ramo>summary b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prot-ramo.is-fermo>summary{opacity:.72}
+.prot-ramo>summary b{flex:1}
+.prot-ramo>summary .prot-n{margin-left:6px}
+.prot-nodo .prot-n.is-ko{color:var(--danger-text,#b42318);font-weight:800}
+.prot-nodo .prot-n.is-wa{color:var(--warning-text,#a16207);font-weight:800}
+.prot-ramo-quote .prod-nota{margin:2px 12px 6px 26px}
+.prot-carta .base{fill:var(--accent);opacity:.07}

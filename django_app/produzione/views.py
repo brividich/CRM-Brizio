@@ -23,6 +23,7 @@ from core.audit import log_action
 from core.paginazione import pagina_elenco
 from tasks.tech_paths import normalizza_percorso
 
+from . import articoli
 from . import guida as guida_mod
 from . import nuovo_op, services
 from . import report_cmm_indice as cmm
@@ -158,6 +159,9 @@ def pn_scheda(request, pn: str | None = None):
         if not vecchio:
             raise Http404
         return redirect(services.url_pn(normalize_part_number(vecchio), request.GET.get("sez", "")), permanent=True)
+    if request.GET.get("frammento") == "programma":     # albero della Qualità CMM: le quote di un programma aperto
+        return render(request, "produzione/_albero_programma.html", {
+            "quote": pagine_cmm.quote_del_programma(normalize_part_number(pn), request.GET.get("p", "")), "scelta": request.GET.get("q", "")})
     if not op_db.disponibile():
         raise Http404
     dati = services.scheda_pn(request, pn)
@@ -178,8 +182,8 @@ def pn_scheda(request, pn: str | None = None):
         dati["report_cmm"]["ultimi"] = list(qs.order_by("-data", "-modificato", "-id")[:60])
         dati["programmi_cmm"] = cmm.programmi_del_pn(dati["pn"])
     if sezione == "qualita":
-        dati["qualita"] = pagine_cmm.qualita_pn(dati["pn"], request.GET.get("q", ""))
         dati["vista_qualita"] = "tabella" if request.GET.get("vista") == "tabella" else "carta"
+        dati["qualita"] = pagine_cmm.qualita_pn(dati["pn"], request.GET.get("q", ""), tabella=dati["vista_qualita"] == "tabella")
     tab = [{"chiave": k, "nome": v, "n": conta.get(k), "url": services.url_pn(dati["pn"], k)}
            for k, v in services.SEZIONI_PN
            if k in ("", "op", "report") or (k == "qualita" and dati["report_cmm"]["n"]) or (k in ("programmi", "fai") and dati["vede_kickoff"])]
@@ -235,9 +239,17 @@ def api_quote(request):
     dati = cmm.dati_programma(pn, prog, _data_get(request, "da"), _data_get(request, "a"))
     from .models import QuotaCapacita
 
-    pagine = dict(QuotaCapacita.objects.filter(pn=pn, prog=prog[:200]).values_list("quota_id", "pk"))
+    pagine = {r["quota_id"]: r for r in QuotaCapacita.objects.filter(pn=pn, prog=prog[:200]).values(
+        "quota_id", "pk", "base_report", "base_centro", "base_sigma", "base_n", "base_lsl", "base_usl", "base_manuale")}
+    sn_base = dict(ReportCMM.objects.filter(pk__in=[r["base_report"] for r in pagine.values() if r["base_report"]][:500])
+                   .values_list("pk", "seriale"))
     for q in dati["quote"]:
-        q["pk"] = pagine.get(q["id"][:260])       # id stabile: link alla pagina della quota
+        r = pagine.get(q["id"][:260]) or {}
+        q["pk"] = r.get("pk")                     # id stabile: link alla pagina della quota
+        if r.get("base_report") or r.get("base_manuale"):     # base dei limiti di controllo salvata
+            q["base"] = {"report": r["base_report"], "sn": sn_base.get(r["base_report"], ""), "centro": r["base_centro"],
+                         "sigma": r["base_sigma"], "n": r["base_n"], "lsl": r["base_lsl"], "usl": r["base_usl"],
+                         "manuale": r["base_manuale"], "completa": bool(r["base_sigma"] and r["base_n"] >= 25)}
     return JsonResponse({"ok": True, **dati})
 
 
@@ -334,6 +346,7 @@ def api_quote_alias(request):
         defaults={"prog_destinazione": campi["prog_destinazione"], "quota_destinazione": campi["quota_destinazione"],
                   "creato_da": request.user})
     log_action(request, "produzione_quota_unisci", "produzione", {"pn": pn, **campi})
+    articoli.richiedi_analisi(pn)
     return JsonResponse({"ok": True, "id": al.pk})
 
 
@@ -349,6 +362,7 @@ def api_quote_alias_elimina(request, pk: int):
     log_action(request, "produzione_quota_separa", "produzione", {"pn": al.pn, "origine": al.quota_origine,
                                                                    "destinazione": al.quota_destinazione})
     al.delete()
+    articoli.richiedi_analisi(al.pn)
     return JsonResponse({"ok": True})
 
 
@@ -379,17 +393,22 @@ def report_escludi(request, pk: int):
         report.escluso_da, report.escluso_il = request.user, timezone.now()
         messages.success(request, f"{report.seriale or report.file} escluso dall'analisi.")
     report.save(update_fields=["escluso", "escluso_motivo", "escluso_nota", "escluso_da", "escluso_il"])
-    from . import articoli
-
-    try:   # i numeri di Quote CMM e del catalogo tengono conto subito del report escluso o riammesso
-        a = articoli.ArticoloPN.objects.filter(pn=report.pn).first()
-        if a:
-            articoli.analizza(a)
+    try:   # i numeri di Quote CMM e del catalogo si rifanno subito in background (la pagina non aspetta)
+        articoli.richiedi_analisi(report.pn)
     except Exception:  # pragma: no cover - il ricalcolo non deve impedire l'esclusione
         logger.exception("analisi quote %s dopo esclusione", report.pn)
     log_action(request, "produzione_report_cmm_escludi", "produzione",
                {"id": report.pk, "file": report.file, "escluso": report.escluso, "motivo": report.escluso_motivo})
     return redirect("produzione:report_cmm", report.pk)
+
+
+FILTRI_MAPPA = {
+    "guardare": lambda r: r["da_guardare"],
+    "attivi": lambda r: r["attivo"],
+    "fermi": lambda r: not r["attivo"],
+    "tutti": lambda r: True,
+}
+RIGHE_MAPPA = 200      # righe della mappa in pagina: oltre, la ricerca per P/N
 
 
 @login_required
@@ -401,18 +420,24 @@ def quote_cruscotto(request):
 
     righe = cmm.cruscotto()
     filtro = request.GET.get("f") or "guardare"
+    if filtro not in FILTRI_MAPPA:
+        filtro = "guardare"
+    cerca = (request.GET.get("q") or "").strip().upper()[:60]
     car = (request.GET.get("car") or "").strip()[:80]
     caratteristiche = (list(QuotaCapacita.objects.filter(caratteristica__icontains=car.upper())
                             .order_by("caratteristica", "-indice")[:200]) if car else [])
-    visibili = [r for r in righe if r["da_guardare"]] if filtro == "guardare" else righe
+    attivi = [r for r in righe if r["attivo"]]
+    conta = {"guardare": sum(1 for r in righe if r["da_guardare"]), "attivi": len(attivi), "fermi": len(righe) - len(attivi),
+             "tutti": len(righe)}
+    visibili = [r for r in righe if FILTRI_MAPPA[filtro](r) and (not cerca or cerca in r["pn"].upper())]
     return render(request, "produzione/quote_cruscotto.html", _ctx(
-        request, "quote", righe=visibili, filtro=filtro, n_guardare=sum(1 for r in righe if r["da_guardare"]), n_tutti=len(righe),
-        settimane=cmm.settimane_mappa(),
+        request, "quote", righe=visibili[:RIGHE_MAPPA], tagliate=max(0, len(visibili) - RIGHE_MAPPA), filtro=filtro, cerca=cerca,
+        conta=conta, giorni_attivo=cmm.giorni_attivo(), settimane=cmm.settimane_mappa(),
         quote_guardare=cmm.quote_da_guardare_tutte([r["pn"] for r in righe if r["da_guardare"] and r["analisi_pronta"]]),
         anomalie_aprire=pagine_cmm.anomalie_da_aprire(), car=car, caratteristiche=caratteristiche,
-        da_calcolare=sum(1 for r in righe if not r["analisi_pronta"]),
-        tot={"pn": len(righe), "fuori": sum(1 for r in righe if r["fuori_rec"]), "cpk": sum(r["cpk_bassi"] for r in righe),
-             "deriva": sum(r["deriva"] for r in righe)},
+        da_calcolare=sum(1 for r in attivi if not r["analisi_pronta"]),
+        tot={"pn": len(attivi), "fuori": sum(1 for r in attivi if r["fuori_rec"]), "cpk": sum(r["cpk_bassi"] for r in attivi),
+             "deriva": sum(r["deriva"] for r in attivi)},
         oggi=ReportCMM.objects.filter(letto_il__date=timezone.localdate(), righe__gt=0).count(), attivo=cmm.attivo(),
     ))
 
@@ -425,15 +450,44 @@ def quota(request, pk: int):
     sola quota (filtri, zoom, note, unioni), con lo stato dei filtri nell'indirizzo."""
     from .models import QuotaCapacita
 
-    q = get_object_or_404(QuotaCapacita, pk=pk)
+    q = get_object_or_404(QuotaCapacita.objects.select_related("base_da"), pk=pk)
+    st = cmm.stato_analisi(q.pn)
     dati = pagine_cmm.quota_pagina(q)
     if dati is None:
         raise Http404("Quota senza analisi.")
+    dati["st"] = st
     stato = {k: (request.GET.get(k) or "").strip()[:2000] for k in ("r", "per", "da", "a", "op", "rs", "tutte", "esclusi")}
     stato.update(prog=q.prog, q=q.quota_id, fin=cmm.finestra())
     return render(request, "produzione/quota.html", _ctx(
         request, "pn", pn=q.pn, quota=q, pagina_quota=True, stato=stato, prog=q.prog, programmi=cmm.programmi_del_pn(q.pn),
         cartella=CartellaReportCMM.objects.filter(pn=q.pn).order_by("-letta_il").first(), attivo=cmm.attivo(), **dati))
+
+
+@require_POST
+def api_quota_base(request, pk: int):
+    """Base dei limiti di controllo della quota: dai 25 pezzi da un report scelto (``{"report": id}``) o di nuovo
+    automatica (``{"report": "auto"}``). L'analisi del P/N si rifà subito in background."""
+    from .models import QuotaCapacita
+
+    if not request.user.is_authenticated:
+        return _json_err("Autenticazione richiesta.", 401)
+    if not request_has_permission_code(request, PERM_QUOTE):
+        return _json_err("Serve il permesso «Gestire le quote CMM».", 403)
+    q = QuotaCapacita.objects.filter(pk=pk).first()
+    if q is None:
+        return _json_err("Quota non trovata.", 404)
+    scelta = str(_json_corpo(request).get("report") or "")
+    vuota = {"base_centro": None, "base_sigma": None, "base_n": 0, "base_lsl": None, "base_usl": None}
+    if scelta == "auto":
+        valori = dict(vuota, base_report=None, base_manuale=False)
+    elif scelta.isdigit() and ReportCMM.objects.filter(pk=int(scelta), pn=q.pn, programma_base=q.prog).exists():
+        valori = dict(vuota, base_report=int(scelta), base_manuale=True)
+    else:
+        return _json_err("Scegli un report di questa quota.")
+    QuotaCapacita.objects.filter(pk=q.pk).update(base_da=request.user, base_il=timezone.now(), **valori)
+    log_action(request, "produzione_quota_base", "produzione", {"pn": q.pn, "quota": q.pk, "report": scelta})
+    articoli.richiedi_analisi(q.pn)
+    return JsonResponse({"ok": True})
 
 
 @login_required
@@ -511,7 +565,8 @@ def report_cmm(request, pk: int):
     pannello di dettaglio della quota scelta (andamento sugli ultimi 30 pezzi, Cpk, deriva); pezzo prima / dopo,
     confronti pronti e link all'anomalia."""
     report = get_object_or_404(ReportCMM, pk=pk)
-    dati = pagine_cmm.righe_report(report)
+    st = cmm.stato_analisi(report.pn)
+    dati = pagine_cmm.righe_report(report, stato=st)
     filtro = request.GET.get("f", "")
     righe = dati["righe"]
     if filtro == "fuori":
@@ -542,7 +597,7 @@ def report_cmm(request, pk: int):
         request, "pn", report=report, righe=righe, gruppi=pagine_cmm.gruppi(righe), esito=esito,
         pannello=pagine_cmm.pannello(righe, report), conta=conta, filtro=filtro, prima=dati["prima"],
         dopo=dati["dopo"], proposte=pagine_cmm.proposte(report), op=op, motivi=MOTIVI_ESCLUSIONE,
-        url_anomalia=url_anomalia,
+        url_anomalia=url_anomalia, st=st,
         altri=[r for r in pagine_cmm.report_del_pezzo(report.pn, report.seriale) if r.pk != report.pk][:20] if report.seriale else [],
     ))
 
@@ -719,9 +774,10 @@ def impostazioni(request):
                 TipoDocumento.objects.create(etichetta=etichetta, descrizione=descrizione, ordine=ordine)
                 messages.success(request, f"Tipo «{etichetta}» aggiunto.")
         elif azione == "finestra":
-            n = int(request.POST["finestra"]) if (request.POST.get("finestra") or "").isdigit() else 0
-            if cmm.imposta_finestra(n):
-                messages.success(request, f"Indici calcolati sugli ultimi {n} pezzi: i numeri si aggiornano al prossimo giro dei report.")
+            leggi = lambda k: int(request.POST[k]) if (request.POST.get(k) or "").isdigit() else None  # noqa: E731
+            if cmm.imposta_calcolo(leggi("finestra"), leggi("giorni_attivo")):
+                messages.success(request, "Impostazioni salvate: le pagine mostrano i numeri di prima con «In aggiornamento» "
+                                          "finché il giro dei report non li ricalcola.")
         elif azione == "avvisi":
             imp = ImpostazioniQuoteCMM.attuali()
             imp.avvisa_fuori = request.POST.get("avvisa_fuori") == "1"
@@ -750,6 +806,7 @@ def impostazioni(request):
                for u in ordina_persone(utenti_in_forza(), etichetta_utente)]
     return render(request, "produzione/impostazioni.html", _ctx(
         request, "impostazioni", tipi=TipoDocumento.objects.all(), avvisi=imp, persone=persone, finestre=imp._meta.get_field("finestra").choices,
+        scelte_attivo=imp._meta.get_field("giorni_attivo").choices,
     ))
 
 
