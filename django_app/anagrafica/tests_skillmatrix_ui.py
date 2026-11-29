@@ -131,7 +131,7 @@ class SkillMatrixNavTests(TestCase):
     def test_voci_menu_create_dalla_migration(self):
         # La data migration 0072 semina le 2 voci sotto "Competenze" / "Skill Matrix".
         for url_value in ("anagrafica:skill_matrix_macchina", "anagrafica:skm_match_validazione"):
-            link = SubnavLinkAnagrafica.objects.filter(url_value=url_value).first()
+            link = SubnavLinkAnagrafica.objects.filter(url_value=url_value, gruppo="Abilitazioni").first()
             self.assertIsNotNone(link, f"voce subnav mancante: {url_value}")
             self.assertTrue(link.is_active)
             self.assertEqual(link.gruppo, "Abilitazioni")

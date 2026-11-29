@@ -207,3 +207,20 @@ class EmissioneFirmaTests(TestCase):
         self.assertFalse(em.stato_reparti(vista.costruisci())["TORNI"]["modificata"])
         r = self.client.get(reverse("anagrafica:skm_emissione_pdf", args=[e.pk]))
         self.assertTrue(r.content.startswith(b"%PDF"))
+
+
+class VoceOrganizzazioneTests(TestCase):
+    def test_skill_matrix_anche_in_organizzazione(self):
+        from .models import SubnavLinkAnagrafica
+
+        mansionario = SubnavLinkAnagrafica.objects.filter(url_value="anagrafica:mansionario").first()
+        if mansionario is None:
+            self.skipTest("database senza menu")
+        voce = SubnavLinkAnagrafica.objects.get(url_value="anagrafica:skill_matrix_macchina",
+                                                categoria=mansionario.categoria)
+        self.assertEqual(voce.etichetta, "Skill Matrix")
+        self.assertEqual(voce.gruppo, mansionario.gruppo)
+        self.assertTrue(voce.is_active)
+        # la voce di Competenze resta
+        self.assertTrue(SubnavLinkAnagrafica.objects.filter(url_value="anagrafica:skill_matrix_macchina")
+                        .exclude(categoria=mansionario.categoria).exists())

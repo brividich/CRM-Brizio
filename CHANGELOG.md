@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Skill Matrix: pagina compatta
+- `skill_matrix_macchina.html`: testata su una riga (tolti i pulsanti già nel sottomenu, Copertura minima e Validazione match), tessere e fascia «da emettere» diventano una riga di numeri cliccabili con «Emetti MOD.187», legenda in un menu, tabella larga quanto serve e alta fino in fondo allo schermo, intestazioni di reparto ritagliate, scheda della cella in un pannello laterale a scomparsa (✕ o Esc) invece della colonna fissa da 340 px. A 1366×768 la matrice parte a metà schermo invece che sotto la piega.
+
+### Skill Matrix: voce anche in Organizzazione
+- Menu Anagrafica: voce «Skill Matrix» anche in Organizzazione → Struttura, dopo il Mansionario (migrazione `anagrafica/0273_skm_voce_organizzazione.py`); resta anche in Competenze → Abilitazioni. File: migrazione, `anagrafica/tests_skillmatrix_scadenze.py`.
+
 ### Skill Matrix: collegamenti con lo scadenzario secondo le MT dell'SGI
 - Requisiti formali della cella (`anagrafica/services/skillmatrix_requisiti.py`): corso qualificante della colonna e corso, qualifica, MOD.128 delle competenze della mansione, con stato e data di scadenza (stesse regole del Mansionario). Cella attiva da L in su con un requisito scaduto o mancante = «Da sospendere» (MT CN 06 §10.2-10.3, MT CN 65 §3.7): cella rossa, tessera e filtro `solo=sospendere`, scheda con «Requisiti formali». Il portale segnala, la sospensione resta un clic della Qualità.
 - Emissioni del MOD.187 (MT CN 06 §8.4-8.5): nuovo modello `EmissioneSkm` (migrazione `anagrafica/0272_skm_emissioni.py`) con matrice congelata e impronta per reparto; firma su portale con il Registro timbri come l'organigramma (`timbri.firme`, tipo `skill_matrix_mod187`: Redazione di chi emette, Approvazione RDD). Pagine `skill-matrix/emissioni/` (elenco e stato per reparto), `skill-matrix/emissioni/<pk>/` (cosa cambia, firme, Firma/Respingi/Ritira), PDF dell'emissione con la firma nella casella «Firma CEO». Nella matrice: stato di verifica semestrale ed emissione per reparto, fascia «Matrice cambiata dopo l'ultima emissione», pulsanti «Emetti MOD.187», «Emissioni MOD.187», «Scadenzario». Il PDF MOD.187 dell'Esporta dichiara di essere una copia di lavoro.

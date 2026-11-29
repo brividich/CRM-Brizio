@@ -14,25 +14,26 @@
 .sm-tabs{display:flex;gap:6px;margin:0 0 12px;border-bottom:2px solid #e2e8f0}
 .sm-tab{padding:8px 16px;font-size:13px;font-weight:700;color:#64748b;text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-2px}
 .sm-tab.active{color:#0c2545;border-bottom-color:#1f87cd}
-.sm-tool{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:8px 10px;margin:10px 0}
+.sm-tool{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:6px 10px;margin:0 0 8px}
 .sm-chip{border:1px solid #d7e0ea;border-radius:999px;padding:3px 11px;font-size:12px;color:#334155;text-decoration:none;background:#fff;white-space:nowrap}
 .sm-chip.on{background:#0c2545;color:#fff;border-color:#0c2545}
-.sm-cerca{border:1px solid #cbd5e1;border-radius:8px;padding:5px 9px;font-size:12.5px;min-width:200px}
-.sm-tool input[type=date]{border:1px solid #cbd5e1;border-radius:8px;padding:4px 8px;font-size:12.5px}
+.sm-cerca{border:1px solid #cbd5e1;border-radius:8px;padding:4px 9px;font-size:12.5px;min-width:170px}
+.sm-tool input[type=date]{border:1px solid #cbd5e1;border-radius:8px;padding:3px 6px;font-size:12px}
+.sm-k.btn{background:#0c2545;border-color:#0c2545;color:#fff;cursor:pointer;font-family:inherit;font-weight:700;min-height:0;height:auto;line-height:1.35;align-self:center}
 .sm-info{font-size:12px;color:#64748b}
 .sm-leg{display:flex;flex-wrap:wrap;gap:10px;font-size:11.5px;color:#475569;margin-left:auto;align-items:center}
 .sm-leg .sm-c{cursor:default;width:18px;height:16px;line-height:16px;font-size:10.5px}
-.sm-main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px;align-items:start}
-@media (max-width:1100px){.sm-main{grid-template-columns:1fr}}
-.sm-wrap{overflow:auto;border:1px solid #e2e8f0;border-radius:12px;background:#fff;max-height:calc(74 * var(--vh, 1vh))}
-.sm-t{border-collapse:separate;border-spacing:0;font-size:12px}
+.sm-main{display:block}
+.sm-wrap{overflow:auto;border:1px solid #e2e8f0;border-radius:12px;background:#fff;max-height:calc(80 * var(--vh, 1vh));min-height:320px}
+.sm-t{border-collapse:separate;border-spacing:0;font-size:12px;width:max-content!important;min-width:0!important}
 .sm-t th,.sm-t td{border-bottom:1px solid #eef2f7;padding:2px 3px!important;text-align:center;white-space:nowrap;height:auto!important;line-height:1.2}
 .sm-t thead{position:sticky;top:0;z-index:3}
 .sm-t thead th{background:#f8fafc;color:#475569;text-transform:none!important;letter-spacing:0!important}
-.sm-t thead tr.g th{height:24px;font-size:11px;color:#0c2545;border-left:2px solid #fff}
+.sm-t thead tr.g th{height:22px;font-size:11px;color:#0c2545;border-left:2px solid #fff;text-align:left}
+.sm-t thead tr.g th .gh{width:0;min-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sm-t thead tr.g th small{font-weight:400;color:#64748b}
-.sm-t thead tr.v th{height:150px;vertical-align:bottom;font-size:10.5px;font-weight:600}
-.sm-t thead tr.v th>div{writing-mode:vertical-rl;transform:rotate(180deg);margin:0 auto;max-height:144px;overflow:hidden;text-overflow:ellipsis}
+.sm-t thead tr.v th{height:112px;vertical-align:bottom;font-size:10.5px;font-weight:600}
+.sm-t thead tr.v th>div{writing-mode:vertical-rl;transform:rotate(180deg);margin:0 auto;max-height:108px;overflow:hidden;text-overflow:ellipsis}
 .sm-t thead tr.o th{font-size:10.5px;color:#16a34a;font-weight:700}
 .sm-t thead tr.o th.zero{color:#dc2626}
 .sm-t .nm{text-align:left;position:sticky;left:0;background:#fff;z-index:2;min-width:230px}
@@ -54,7 +55,19 @@
 .sm-c.on{box-shadow:0 0 0 3px #ff6b00}
 .sm-disp{display:inline-block;font-size:9.5px;font-weight:800;text-transform:uppercase;border-radius:4px;padding:0 4px}
 .sm-disp.ass{background:#fee2e2;color:#991b1b}.sm-disp.dub{background:#fef9c3;color:#854d0e}
-.sm-pan{position:sticky;top:76px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px;font-size:12.5px;min-height:160px}
+.sm-pan{position:fixed;top:0;right:0;bottom:0;width:min(400px,94vw);background:#fff;border-left:1px solid #e2e8f0;box-shadow:-12px 0 30px rgba(15,23,42,.16);padding:14px 16px;font-size:12.5px;overflow:auto;z-index:1000;transform:translateX(105%);transition:transform .18s ease}
+.sm-pan.on{transform:none}
+.sm-pan-x{position:sticky;top:0;float:right;border:0;background:#f1f5f9;border-radius:8px;width:28px;height:28px;cursor:pointer;font-size:14px;z-index:1}
+.sm-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
+.sm-head h2{font-size:18px;margin:0;color:#0c2545}
+.sm-head .sm-acts{display:flex;gap:6px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.sm-head .hr-btn{padding:5px 11px;font-size:12.5px;min-height:0}
+.sm-kpi{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 8px}
+.sm-k{display:inline-flex;gap:5px;align-items:baseline;border:1px solid #e2e8f0;background:#fff;border-radius:999px;padding:3px 11px;font-size:12px;color:#475569;text-decoration:none;white-space:nowrap}
+.sm-k b{font-size:14px;color:#0c2545}.sm-k.wa{border-color:#fed7aa;background:#fff7ed}.sm-k.wa b{color:#c2410c}.sm-k.ko{border-color:#fecaca;background:#fef2f2}.sm-k.ko b{color:#b91c1c}
+.sm-k:hover{border-color:#1f87cd}
+.sm-legd{position:relative;margin-left:auto}.sm-legd>summary{list-style:none;cursor:pointer;font-size:12px;color:#1f5f99;font-weight:600}.sm-legd>summary::-webkit-details-marker{display:none}
+.sm-legd .sm-leg{position:absolute;right:0;top:24px;z-index:20;background:#fff;border:1px solid #d7e0ea;border-radius:12px;box-shadow:0 12px 30px rgba(15,23,42,.15);padding:10px 12px;width:260px;flex-direction:column;align-items:flex-start;gap:6px;margin:0}
 .sm-pan .vuoto{color:#64748b}
 .sm-bar{display:none;background:#0c2545;color:#fff;border-radius:12px;padding:8px 12px;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
 .sm-bar.on{display:flex}
@@ -70,13 +83,14 @@
 .sm-c.ds{background:#fecaca!important;color:#7f1d1d!important;box-shadow:inset 0 0 0 2px #dc2626}
 .sm-c.ds::before{content:"!";position:absolute;top:-5px;left:-4px;background:#dc2626;color:#fff;border-radius:50%;width:11px;height:11px;line-height:11px;font-size:8.5px}
 .sm-c.rq::before{content:"";position:absolute;bottom:-2px;left:-2px;width:7px;height:7px;border-radius:50%;background:#f59e0b;border:1px solid #fff}
-.sm-rs{display:inline-block;font-size:9.5px;font-weight:700;border-radius:999px;padding:0 6px;margin-left:4px;text-decoration:none;vertical-align:middle}
+.sm-rs{display:inline-block;font-size:10.5px;font-weight:700;border-radius:999px;padding:0 7px;margin-right:4px;text-decoration:none;vertical-align:middle}
 .sm-rs.ok{background:#dcfce7;color:#166534}.sm-rs.ko{background:#fee2e2;color:#991b1b}.sm-rs.wa{background:#fef3c7;color:#92400e}.sm-rs.in{background:#e0e7ff;color:#3730a3}
-.sm-emi{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:12px;padding:8px 12px;margin:8px 0;font-size:12.5px}
+.sm-emi{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:10px;padding:4px 10px;margin:0 0 6px;font-size:12px}
 .sm-emi.in{background:#eef2ff;border-color:#c7d2fe;color:#3730a3}
 .sm-emi a{color:inherit;font-weight:700}
 body.theme-dark .sm-emi{background:rgba(255,107,0,.1);border-color:#9a3412;color:#fdba74}
 body.theme-dark .sm-emi.in{background:rgba(99,102,241,.12);border-color:#4338ca;color:#c7d2fe}
+body.theme-dark .sm-k,body.theme-dark .sm-legd .sm-leg{background:var(--surface);border-color:var(--border);color:var(--text-mid)}body.theme-dark .sm-k b,body.theme-dark .sm-head h2{color:var(--text)}
 body.theme-dark .sm-tool,body.theme-dark .sm-wrap,body.theme-dark .sm-pan,body.theme-dark .sm-exp-m{background:var(--surface);border-color:var(--border)}
 body.theme-dark .sm-chip{background:var(--surface);border-color:var(--border);color:var(--text-mid)}
 body.theme-dark .sm-chip.on{background:#1f87cd;border-color:#1f87cd;color:#fff}
@@ -98,20 +112,16 @@ body.theme-dark .sm-c.vu{border-color:#334155}
 {% block content %}
 <div class="hr-shell sm-full">
 
-  <div class="hr-pagehead">
-    <div>
-      <template data-hub-percorso-gerarchia>
-        <a href="{% url 'anagrafica:index' %}" class="fm-crumb">Anagrafica</a>
-        <span class="fm-crumb-sep">›</span> Skill Matrix MOD.187
-      </template>
-      <h2 class="hr-pagehead-title">Skill Matrix — abilitazioni</h2>
-      <p class="hr-pagehead-desc">Persone × macchine e processi, livelli I/L/U/O {% info_hint "livelli_ilou" %}. Soglia operativa: <b>≥ {{ config.soglia_operativa }}</b> ({{ config.get_soglia_operativa_display }}). Clic su una cella per la scheda.</p>
-    </div>
-    <div style="display:flex;gap:8px;align-items:center;">
+  <template data-hub-percorso-gerarchia>
+    <a href="{% url 'anagrafica:index' %}" class="fm-crumb">Anagrafica</a>
+    <span class="fm-crumb-sep">›</span> Skill Matrix MOD.187
+  </template>
+  <div class="sm-head">
+    <h2>Skill Matrix</h2>
+    <span class="sm-info">livelli I/L/U/O {% info_hint "livelli_ilou" %} · operativo da <b>{{ config.soglia_operativa }}</b> ({{ config.get_soglia_operativa_display }})</span>
+    <div class="sm-acts">
       <a href="{% url 'guida_modulo' 'anagrafica' %}#skill-matrix" class="hr-btn hr-btn-outline" title="Come funziona questa pagina">? Guida</a>
       {% if can_impostazioni %}<a href="{% url 'anagrafica:skm_impostazioni' %}" class="hr-btn hr-btn-outline" title="Soglia operativa, CAR, uomo-solo, etichette">⚙ Impostazioni</a>{% endif %}
-      <a href="{% url 'anagrafica:skm_copertura' %}" class="hr-btn hr-btn-outline" title="Verifica copertura minima (AS/EN 9100)">Copertura minima</a>
-      <a href="{% url 'anagrafica:skm_match_validazione' %}" class="hr-btn hr-btn-outline" title="Abbinamento competenza → macchina">Validazione match</a>
       <a href="{% url 'scadenze_globali' %}?sorgente=qualifiche" class="hr-btn hr-btn-outline" title="Verifiche semestrali, emissioni da approvare, abilitazioni da sospendere">Scadenzario</a>
       <a href="{% url 'anagrafica:skm_emissioni' %}" class="hr-btn hr-btn-outline" title="Emissioni del MOD.187 approvate e firmate (MT CN 06 §8.5)">Emissioni MOD.187</a>
       <details class="sm-exp">
@@ -126,42 +136,17 @@ body.theme-dark .sm-c.vu{border-color:#334155}
     </div>
   </div>
 
-  {% for e in in_firma %}
-  <div class="sm-emi in">MOD.187 n.{{ e.numero }} ({{ e.ambito }}) in firma dal {{ e.creata_il|date:"d/m/Y" }}: vale come emissione dopo l'approvazione di Direzione/RDD. <a href="{% url 'anagrafica:skm_emissione' e.pk %}">Apri</a></div>
-  {% endfor %}
-  {% if da_emettere %}
-  <div class="sm-emi"><span>Matrice cambiata dopo l'ultima emissione approvata in <b>{{ da_emettere|join:", " }}</b>: va emessa e firmata (MT CN 06 §8.4-8.5).</span>
-    {% if can_manage %}<button type="button" class="hr-btn hr-btn-primary hr-btn-sm" data-apri="skmEmetti">✍ Emetti MOD.187</button>{% endif %}
-    <a href="{% url 'anagrafica:skm_emissioni' %}">Emissioni</a></div>
-  {% endif %}
-  <div class="sm-tabs">
-    <span class="sm-tab active">Abilitazioni</span>
-    <a class="sm-tab" href="{% url 'anagrafica:matrice_competenze' %}">Matrice qualifiche</a>
-  </div>
-
-  <section class="fmd fmd-kpi fmd-kpi-auto" aria-label="Skill Matrix in sintesi">
-    <a class="fmd-mtr fmd-t-cyan kpi-link" href="{% url 'anagrafica:skill_matrix_macchina' %}{% if kpi_qs_reparto %}?{{ kpi_qs_reparto }}{% endif %}#sm-matrice" title="Abilitazioni in lista e loro livello"><span class="fmd-ribbon"></span>
-      <div class="fmd-mtr-top"><span class="fmd-mtr-ic"><svg class="fmd-ico"><use href="#i-users"/></svg></span><span class="fmd-mtr-val">{{ kpi.prontezza.percentuale }}%</span></div>
-      <div class="fmd-mtr-lbl">Prontezza squadra</div><div class="fmd-mtr-sub">{{ kpi.prontezza.operativi }} operative su {{ kpi.prontezza.totale_in_lista }} in lista</div>
-    </a>
-    <a class="fmd-mtr fmd-t-{{ kpi.scoperte|yesno:'orange,green' }} kpi-link" href="{% url 'anagrafica:skill_matrix_macchina' %}?macchine=scoperte{% if kpi_qs_reparto %}&amp;{{ kpi_qs_reparto }}{% endif %}#sm-matrice" title="Macchine senza abilitati in lista"><span class="fmd-ribbon"></span>
-      <div class="fmd-mtr-top"><span class="fmd-mtr-ic"><svg class="fmd-ico"><use href="#i-alert-tri"/></svg></span><span class="fmd-mtr-val">{{ kpi.scoperte }}</span></div>
-      <div class="fmd-mtr-lbl">Macchine scoperte</div><div class="fmd-mtr-sub">nessun abilitato in lista</div>
-    </a>
-    <a class="fmd-mtr fmd-t-{{ kpi.uomo_solo|yesno:'amber,green' }} kpi-link" href="{% url 'anagrafica:skill_matrix_macchina' %}?macchine=uomo_solo{% if kpi_qs_reparto %}&amp;{{ kpi_qs_reparto }}{% endif %}#sm-matrice" title="Macchine con meno di {{ config.soglia_uomo_solo }} abilitati operativi"><span class="fmd-ribbon"></span>
-      <div class="fmd-mtr-top"><span class="fmd-mtr-ic"><svg class="fmd-ico"><use href="#i-alert-cir"/></svg></span><span class="fmd-mtr-val">{{ kpi.uomo_solo }}</span></div>
-      <div class="fmd-mtr-lbl">Rischio uomo-solo</div><div class="fmd-mtr-sub">meno di {{ config.soglia_uomo_solo }} abilitati</div>
-    </a>
-    <a class="fmd-mtr fmd-t-{{ kpi.rivalutare|yesno:'orange,green' }} kpi-link" href="{% url 'anagrafica:skill_matrix_macchina' %}?solo=rivalutare{% if kpi_qs_reparto %}&amp;{{ kpi_qs_reparto }}{% endif %}#sm-matrice" title="Abilitazioni con la rivalutazione passata"><span class="fmd-ribbon"></span>
-      <div class="fmd-mtr-top"><span class="fmd-mtr-ic"><svg class="fmd-ico"><use href="#i-refresh"/></svg></span><span class="fmd-mtr-val">{{ kpi.rivalutare }}</span></div>
-      <div class="fmd-mtr-lbl">Da rivalutare</div><div class="fmd-mtr-sub">rivalutazione scaduta, non bloccante</div>
-    </a>
-    <a class="fmd-mtr fmd-t-{{ kpi.sospendere|yesno:'orange,green' }} kpi-link" href="{% url 'anagrafica:skill_matrix_macchina' %}?solo=sospendere{% if kpi_qs_reparto %}&amp;{{ kpi_qs_reparto }}{% endif %}#sm-matrice" title="Abilitazioni attive da L in su con un requisito formale scaduto o mancante (corso qualificante, qualifica, MOD.128/CND)">
-      <div class="fmd-mtr-top"><span class="fmd-mtr-ic"><svg class="fmd-ico"><use href="#i-alert-tri"/></svg></span><span class="fmd-mtr-val">{{ kpi.sospendere }}</span></div>
-      <div class="fmd-mtr-lbl">Da sospendere</div><div class="fmd-mtr-sub">requisito scaduto o mancante</div>
-    </a>
-    {% include "anagrafica/components/_kpi_tile.html" with tono=kpi.continuita_persa|yesno:"orange,green" icona="i-refresh" valore=kpi.continuita_persa label="Continuità persa" %}
-  </section>
+  <nav class="sm-kpi" aria-label="Skill Matrix in sintesi">
+    <a class="sm-k" href="{% url 'anagrafica:skill_matrix_macchina' %}{% if kpi_qs_reparto %}?{{ kpi_qs_reparto }}{% endif %}#sm-matrice" title="{{ kpi.prontezza.operativi }} operative su {{ kpi.prontezza.totale_in_lista }} in lista"><b>{{ kpi.prontezza.percentuale }}%</b> prontezza</a>
+    <a class="sm-k{% if kpi.scoperte %} ko{% endif %}" href="?macchine=scoperte{% if kpi_qs_reparto %}&amp;{{ kpi_qs_reparto }}{% endif %}#sm-matrice" title="Macchine senza abilitati in lista"><b>{{ kpi.scoperte }}</b> macchine scoperte</a>
+    <a class="sm-k{% if kpi.uomo_solo %} wa{% endif %}" href="?macchine=uomo_solo{% if kpi_qs_reparto %}&amp;{{ kpi_qs_reparto }}{% endif %}#sm-matrice" title="Macchine con meno di {{ config.soglia_uomo_solo }} abilitati operativi"><b>{{ kpi.uomo_solo }}</b> uomo-solo</a>
+    <a class="sm-k{% if kpi.rivalutare %} wa{% endif %}" href="?solo=rivalutare{% if kpi_qs_reparto %}&amp;{{ kpi_qs_reparto }}{% endif %}#sm-matrice" title="Rivalutazione scaduta, non bloccante"><b>{{ kpi.rivalutare }}</b> da rivalutare</a>
+    <a class="sm-k{% if kpi.sospendere %} ko{% endif %}" href="?solo=sospendere{% if kpi_qs_reparto %}&amp;{{ kpi_qs_reparto }}{% endif %}#sm-matrice" title="Abilitazioni attive da L in su con un requisito formale scaduto o mancante (corso qualificante, qualifica, MOD.128/CND)"><b>{{ kpi.sospendere }}</b> da sospendere</a>
+    <span class="sm-k{% if kpi.continuita_persa %} wa{% endif %}" title="Continuità persa"><b>{{ kpi.continuita_persa }}</b> continuità persa</span>
+    {% for e in in_firma %}<a class="sm-k" style="border-color:#c7d2fe;background:#eef2ff" href="{% url 'anagrafica:skm_emissione' e.pk %}" title="Vale come emissione dopo l'approvazione di Direzione/RDD">MOD.187 n.{{ e.numero }} ({{ e.ambito }}) <b style="font-size:12px;color:#3730a3">in firma</b></a>{% endfor %}
+    {% if da_emettere %}<a class="sm-k ko" href="{% url 'anagrafica:skm_emissioni' %}" title="Matrice cambiata dopo l'ultima emissione approvata: va emessa e firmata (MT CN 06 §8.4-8.5)">da emettere: <b style="font-size:12px">{{ da_emettere|join:", " }}</b></a>{% if can_manage %}<button type="button" class="sm-k btn" data-apri="skmEmetti">✍ Emetti MOD.187</button>{% endif %}{% endif %}
+    <a class="sm-k" href="{% url 'anagrafica:matrice_competenze' %}" style="margin-left:auto" title="Qualifiche richieste e possedute per persona">Matrice qualifiche →</a>
+  </nav>
 
   <form method="get" class="sm-tool" id="sm-matrice">
     {% if filtro_macchine %}<input type="hidden" name="macchine" value="{{ filtro_macchine }}"><span class="sm-chip on">Solo macchine {% if filtro_macchine == "scoperte" %}scoperte{% else %}a rischio uomo-solo{% endif %}</span><a class="sm-info" href="{% url 'anagrafica:skill_matrix_macchina' %}#sm-matrice">mostra tutte</a>{% endif %}
@@ -175,13 +160,13 @@ body.theme-dark .sm-c.vu{border-color:#334155}
     <a class="sm-chip{% if solo == 'sospese' %} on{% endif %}" href="?{% if filtro_reparto %}reparto={{ filtro_reparto|urlencode }}&amp;{% endif %}{% if solo != 'sospese' %}solo=sospese&amp;{% endif %}{% if solo_macchine %}tipo=macchine&amp;{% endif %}data={{ data_sel|date:'Y-m-d' }}#sm-matrice">Solo sospese</a>
     <a class="sm-chip{% if solo == 'sospendere' %} on{% endif %}" href="?{% if filtro_reparto %}reparto={{ filtro_reparto|urlencode }}&amp;{% endif %}{% if solo != 'sospendere' %}solo=sospendere&amp;{% endif %}{% if solo_macchine %}tipo=macchine&amp;{% endif %}data={{ data_sel|date:'Y-m-d' }}#sm-matrice">Da sospendere</a>
     <a class="sm-chip{% if solo_macchine %} on{% endif %}" href="?{% if filtro_reparto %}reparto={{ filtro_reparto|urlencode }}&amp;{% endif %}{% if solo %}solo={{ solo }}&amp;{% endif %}{% if not solo_macchine %}tipo=macchine&amp;{% endif %}data={{ data_sel|date:'Y-m-d' }}#sm-matrice">Solo macchine</a>
-    <label class="sm-info" for="sm-data">Disponibili il</label>
+    <label class="sm-info" for="sm-data" title="Assenze e disponibilità a questa data">al</label>
     <input type="date" id="sm-data" name="data" value="{{ data_sel|date:'Y-m-d' }}" onchange="this.form.submit()">
-    <span class="sm-info">{{ totale_persone }} persone · {{ n_macchine }} colonne{% if n_assenti %} · <b style="color:#991b1b;">{{ n_assenti }} assenti</b>{% endif %}{% if n_da_confermare %} · <b style="color:#854d0e;">{{ n_da_confermare }} da confermare</b>{% endif %}</span>
-    <div class="sm-leg">
+    <span class="sm-info" title="Clic su una cella per la scheda; spunta più persone per esportare solo loro{% if can_manage %} o spostarne la rivalutazione{% endif %}">{{ totale_persone }} persone · {{ n_macchine }} colonne{% if n_assenti %} · <b style="color:#991b1b;">{{ n_assenti }} assenti</b>{% endif %}{% if n_da_confermare %} · <b style="color:#854d0e;">{{ n_da_confermare }} da confermare</b>{% endif %}</span>
+    <details class="sm-legd"><summary>Legenda ▾</summary><div class="sm-leg">
       {% for k, etichetta, testo in legenda %}<span><span class="sm-c {{ k }}">{{ k }}</span> {{ etichetta }}</span>{% endfor %}
       <span><span class="sm-c U ar"></span> da rivalutare</span><span><span class="sm-c U st"></span> sotto il richiesto</span><span><span class="sm-c U ds"></span> da sospendere</span><span><span class="sm-c U rq"></span> requisito in scadenza</span>
-    </div>
+    </div></details>
   </form>
 
   {% if matrice_vuota %}
@@ -209,7 +194,7 @@ body.theme-dark .sm-c.vu{border-color:#334155}
           <thead>
             <tr class="g">
               <th class="nm" rowspan="1"></th>
-              {% for g in dati.gruppi_colonne %}<th colspan="{{ g.colonne|length }}" title="{{ g.reparto }}{% if g.car %} · CAR {{ g.car }}{% endif %}">{{ g.reparto }}{% if g.car %} <small>· {{ g.car }}</small>{% endif %}{% with st=g.stato %}{% if st %}{% if st.verifica %}{% if st.verifica.stato == "scaduto" %}<a class="sm-rs ko" href="{% url 'anagrafica:skm_scadenzario' %}" title="Verifica semestrale (refresh del CAR) scaduta: {{ st.verifica.n_scadute }} rivalutazioni arretrate">verifica scaduta</a>{% else %}<a class="sm-rs {% if st.verifica.stato == 'in_arrivo' %}wa{% else %}ok{% endif %}" href="{% url 'anagrafica:skm_scadenzario' %}" title="Verifica semestrale (refresh del CAR)">verifica entro {{ st.verifica.prossima_revisione|date:"d/m" }}</a>{% endif %}{% endif %}{% if st.in_firma %}<a class="sm-rs in" href="{% url 'anagrafica:skm_emissione' st.in_firma.pk %}">in firma</a>{% elif st.modificata %}<a class="sm-rs ko" href="{% url 'anagrafica:skm_emissioni' %}" title="{% if st.ultima %}Cambiata dopo l'emissione n.{{ st.ultima.numero }} del {{ st.ultima.data_emissione|date:'d/m/Y' }}{% else %}Mai emessa{% endif %}">da emettere</a>{% else %}<a class="sm-rs ok" href="{% url 'anagrafica:skm_emissione' st.ultima.pk %}" title="Come l'emissione n.{{ st.ultima.numero }}">emessa {{ st.ultima.data_emissione|date:"d/m/y" }}</a>{% endif %}{% endif %}{% endwith %}</th>{% endfor %}
+              {% for g in dati.gruppi_colonne %}<th colspan="{{ g.colonne|length }}" title="{{ g.reparto }}{% if g.car %} · CAR {{ g.car }}{% endif %}"><div class="gh">{{ g.reparto }}{% if g.car %} <small>· {{ g.car }}</small>{% endif %}</div></th>{% endfor %}
             </tr>
             <tr class="v">
               <th class="nm" style="vertical-align:bottom;">Persona</th>
@@ -222,7 +207,7 @@ body.theme-dark .sm-c.vu{border-color:#334155}
           </thead>
           <tbody>
             {% for g in dati.gruppi_righe %}
-            <tr class="rep"><td class="nm" colspan="1">{{ g.reparto }} · {{ g.righe|length }}</td><td colspan="{{ macchine|length }}" style="position:static;"></td></tr>
+            <tr class="rep"><td class="nm" colspan="1">{{ g.reparto }} · {{ g.righe|length }}</td><td colspan="{{ macchine|length }}" style="position:static;text-align:left;">{% with st=g.stato %}{% if st %}{% if st.verifica %}{% if st.verifica.stato == "scaduto" %}<a class="sm-rs ko" href="{% url 'anagrafica:skm_scadenzario' %}" title="Verifica semestrale (refresh del CAR) scaduta: {{ st.verifica.n_scadute }} rivalutazioni arretrate">verifica scaduta</a>{% else %}<a class="sm-rs {% if st.verifica.stato == 'in_arrivo' %}wa{% else %}ok{% endif %}" href="{% url 'anagrafica:skm_scadenzario' %}" title="Verifica semestrale (refresh del CAR)">verifica entro {{ st.verifica.prossima_revisione|date:"d/m" }}</a>{% endif %}{% endif %}{% if st.in_firma %}<a class="sm-rs in" href="{% url 'anagrafica:skm_emissione' st.in_firma.pk %}">in firma</a>{% elif st.modificata %}<a class="sm-rs ko" href="{% url 'anagrafica:skm_emissioni' %}" title="{% if st.ultima %}Cambiata dopo l'emissione n.{{ st.ultima.numero }} del {{ st.ultima.data_emissione|date:'d/m/Y' }}{% else %}Mai emessa{% endif %}">da emettere</a>{% else %}<a class="sm-rs ok" href="{% url 'anagrafica:skm_emissione' st.ultima.pk %}" title="Come l'emissione n.{{ st.ultima.numero }}">emessa {{ st.ultima.data_emissione|date:"d/m/y" }}</a>{% endif %}{% endif %}{% endwith %}</td></tr>
             {% for r in g.righe %}
             <tr data-lid="{{ r.lid }}" data-nome="{{ r.nome|lower }}">
               <td class="nm"><label><input type="checkbox" class="sm-sel" value="{{ r.lid }}" aria-label="Seleziona {{ r.nome }}">
@@ -238,9 +223,7 @@ body.theme-dark .sm-c.vu{border-color:#334155}
           </tbody>
         </table>
       </div>
-      <aside class="sm-pan" id="sm-pannello" aria-live="polite">
-        <div class="vuoto">Clic su una cella: livello, livello richiesto, prossima rivalutazione e storico.{% if can_manage %} Da qui cambi livello, sospendi, togli o abiliti (su una cella vuota), sempre con il motivo.{% endif %}<br><br>Spunta più persone per esportare solo loro{% if can_manage %} o spostarne la rivalutazione{% endif %}.</div>
-      </aside>
+      <aside class="sm-pan" id="sm-pannello" aria-live="polite"><button type="button" class="sm-pan-x" id="sm-pan-x" title="Chiudi (Esc)">✕</button><div id="sm-pan-c"></div></aside>
     </div>
   {% endif %}
 
@@ -251,14 +234,21 @@ document.querySelectorAll("[data-apri]").forEach(function(b){b.addEventListener(
 document.querySelectorAll("dialog [data-chiudi]").forEach(function(b){b.addEventListener("click",function(){b.closest("dialog").close();});});
 (function(){
   var t=document.getElementById("sm-t"); if(!t) return;
-  var pan=document.getElementById("sm-pannello");
+  var pan=document.getElementById("sm-pannello"), panC=document.getElementById("sm-pan-c");
+  function chiudi(){pan.classList.remove("on"); t.querySelectorAll(".sm-c.on").forEach(function(b){b.classList.remove("on");});}
+  document.getElementById("sm-pan-x").addEventListener("click",chiudi);
+  document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!document.querySelector("dialog[open]")) chiudi();});
+  var wrap=t.closest(".sm-wrap");
+  function alto(){var barre=0; document.querySelectorAll("header,.topbar,nav").forEach(function(el){var st=getComputedStyle(el); if((st.position==="sticky"||st.position==="fixed")&&el.getBoundingClientRect().top<=0+1){barre=Math.max(barre,el.getBoundingClientRect().bottom);}});
+    wrap.style.maxHeight=Math.max(320,window.innerHeight-barre-16)+"px"; wrap.style.scrollMarginTop=(barre+8)+"px";}
+  alto(); window.addEventListener("resize",alto);
   var url="{% url 'anagrafica:skm_scheda' %}", qui=window.location.pathname+window.location.search;
   qui=qui.replace(/([?&])apri=[^&]*&?/,"$1").replace(/[?&]$/,"");
   function apri(k){
     var p=k.split("-"); t.querySelectorAll(".sm-c.on").forEach(function(b){b.classList.remove("on");});
     var b=t.querySelector('.sm-c[data-k="'+k+'"]'); if(b) b.classList.add("on");
     fetch(url+"?lid="+p[0]+"&comp="+p[1]+"&next="+encodeURIComponent(qui),{credentials:"same-origin"})
-      .then(function(r){return r.text();}).then(function(h){pan.innerHTML=h;});
+      .then(function(r){return r.text();}).then(function(h){panC.innerHTML=h; pan.classList.add("on");});
   }
   t.addEventListener("click",function(e){var b=e.target.closest(".sm-c[data-k]"); if(b) apri(b.dataset.k);});
   {% if apri %}apri("{{ apri|escapejs }}");{% endif %}

@@ -1644,7 +1644,7 @@ def skill_matrix_macchina(request):
     from ..views_skm import contesto_invio
     filtrata = bool(filtro_reparto or solo or solo_macchine or persone_sel or macchine_ids is not None)
     stato_reparti = em.stato_reparti(vista.costruisci(oggi=oggi) if filtrata else dati, oggi=oggi)
-    for g in dati["gruppi_colonne"]:
+    for g in list(dati["gruppi_colonne"]) + list(dati.get("gruppi_righe") or []):
         g["stato"] = stato_reparti.get(g["reparto"])
     da_emettere = [rep for rep, st in stato_reparti.items()
                    if st["modificata"] and not st["in_firma"]
