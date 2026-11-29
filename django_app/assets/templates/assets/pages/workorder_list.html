@@ -511,7 +511,7 @@ body.theme-dark .wo-empty-row{color:var(--text-light)}
       </div>
       <div class="wo-asset-list" data-wo-asset-list>
         {% for asset in workorder_create_asset_options %}
-          <label class="wo-asset-option" data-wo-asset-option data-search="{{ asset.asset_tag }} {{ asset.name }} {{ asset.reparto }}">
+          <label class="wo-asset-option" data-wo-asset-option data-search="{{ asset.asset_tag }} {{ asset.acronimo }} {{ asset.name }} {{ asset.reparto }}">
             <input type="radio" name="asset" value="{{ asset.id }}" required>
             <span>
               <strong>{{ asset.asset_tag }} - {{ asset.name }}</strong>
@@ -715,7 +715,7 @@ body.theme-dark .wo-empty-row{color:var(--text-light)}
               </td>
               <td>
                 <strong>{{ wo.asset.asset_tag }}</strong>
-                <div class="wo-muted">{{ wo.asset.name }}</div>
+                <div class="wo-muted">{% if wo.asset.acronimo %}<strong>{{ wo.asset.acronimo }}</strong> · {% endif %}{{ wo.asset.name }}</div>
                 <div class="wo-muted">{% if wo.asset.reparto %}{{ wo.asset.reparto }}{% else %}Reparto non indicato{% endif %}{% if wo.asset.asset_category %} · {{ wo.asset.asset_category.label }}{% endif %}</div>
               </td>
               <td>

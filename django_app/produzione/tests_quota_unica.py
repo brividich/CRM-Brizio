@@ -83,6 +83,7 @@ class RegistroQuoteTests(QuoteBase):
             self.report(f"SN{i:03d}", [("D10", round(10 + rnd.gauss(0, 0.003), 4), 10.0, tol, -tol)], giorni=i,
                         op="OP/2026/100" if i < 25 else "OP/2026/101")
         self.articolo = ArticoloPN.objects.create(pn="PN-ALFA-1")
+        cmm.imposta_calcolo(finestra_=30)            # questi test ragionano sugli ultimi 30 pezzi
 
     def test_indici_solo_sul_tratto_con_la_tolleranza_di_oggi(self):
         a = cmm.analisi_pn("PN-ALFA-1")[0]
@@ -96,7 +97,10 @@ class RegistroQuoteTests(QuoteBase):
         self.assertAlmostEqual(larga["tol_cambio"]["usl"], 10.05)
         self.assertAlmostEqual(larga["cpk"], a["cpk"], places=9)
         self.assertTrue(all(g["da"] >= 10 for g in larga["segnali"]))
-        self.assertEqual(a["controllo"]["base"], 15)
+        self.assertEqual(a["controllo"]["base"], 25)          # limiti fissi dalla base dei primi 25 pezzi
+        self.assertTrue(a["controllo"]["fissi"])
+        self.assertTrue(a["base"]["completa"])
+        self.assertEqual(a["base"]["sn"], "SN010")
         self.assertIn(a["processo"], {"stabile", "segnali", "spostato", "deriva"})
         self.assertEqual({o["op"] for o in a["op_confronto"]["op"]}, {"OP/2026/100", "OP/2026/101"})
         self.assertIn("min", a["op_confronto"]["op"][0])
@@ -104,20 +108,28 @@ class RegistroQuoteTests(QuoteBase):
     def test_id_stabile_e_analisi_salvata(self):
         articoli.analizza(self.articolo)
         q = QuotaCapacita.objects.get(pn="PN-ALFA-1")
-        self.assertTrue(q.dati)
+        self.assertEqual(q.dati, "")
+        self.assertTrue(q.dati_z)                      # analisi salvata compressa
         primo_id = q.pk
         with mock.patch.object(cmm, "analisi_pn", side_effect=AssertionError("non deve ricalcolare")):
             salvata = cmm.analisi_salvata("PN-ALFA-1")
         self.assertEqual(salvata[0]["pk"], primo_id)
         self.assertEqual(len(salvata[0]["serie"]), 30)
-        # un report nuovo: l'analisi salvata è vecchia, la pagina ricalcola; dopo il giro l'id è lo stesso
+        # un report nuovo: l'analisi salvata è vecchia, la pagina la mostra e accoda il ricalcolo; dopo l'id è lo stesso
         self.report("SN040", [("D10", 10.001, 10.0, 0.02, -0.02)], giorni=40, op="OP/2026/101")
-        with mock.patch.object(cmm, "analisi_pn", return_value=[]) as calcolo:
-            cmm.analisi_salvata("PN-ALFA-1")
-        calcolo.assert_called_once()
+        self.assertFalse(cmm.stato_analisi("PN-ALFA-1")["aggiornata"])
+        with mock.patch.object(cmm, "analisi_pn", side_effect=AssertionError("non deve ricalcolare")), \
+                mock.patch("produzione.tasks.accoda_analisi") as coda:
+            self.assertEqual(len(cmm.analisi_salvata("PN-ALFA-1")), 1)
+        coda.assert_called_once_with("PN-ALFA-1")
         articoli.analizza(ArticoloPN.objects.get(pn="PN-ALFA-1"))
+        self.assertTrue(cmm.stato_analisi("PN-ALFA-1")["aggiornata"])
         self.assertEqual(list(QuotaCapacita.objects.filter(pn="PN-ALFA-1").values_list("pk", flat=True)), [primo_id])
-        self.assertEqual(json.loads(QuotaCapacita.objects.get(pk=primo_id).dati)["serie"][-1][0], 10.001)
+        q = QuotaCapacita.objects.get(pk=primo_id)
+        self.assertEqual(cmm.decomprimi(q.dati_z)["serie"][-1][0], 10.001)
+        # solo la quota chiesta: la pagina della quota non decomprime il resto del P/N
+        self.assertEqual([r["pk"] for r in cmm.analisi_salvata("PN-ALFA-1", pk=primo_id)], [primo_id])
+        self.assertEqual(cmm.analisi_salvata("PN-ALFA-1", prog="ALTRO"), [])
 
     def test_quota_sparita_si_toglie(self):
         articoli.analizza(self.articolo)

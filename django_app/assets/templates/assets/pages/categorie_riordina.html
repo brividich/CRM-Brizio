@@ -1,0 +1,53 @@
+{% extends "assets/base_shell.html" %}
+
+{% block title %}Riordina categorie{% endblock %}
+
+{% block assets_shell_head %}{% include "assets/partials/rete_rack_stile.html" %}{% endblock %}
+
+{% block assets_shell_title %}Riordina categorie{% endblock %}
+
+{% block assets_shell_content %}
+<div class="rk-page">
+  {% include "assets/partials/anagrafica_cura_nav.html" with cura="categorie" %}
+
+  <section class="rk-card">
+    <div class="rk-toolbar">
+      {% if n_da_sistemare %}<span class="rk-chip rk-chip-warn">{{ n_da_sistemare }} categori{{ n_da_sistemare|pluralize:"a,e" }} da sistemare</span>
+      {% else %}<span class="rk-ok">Tutte le categorie sono in linea.</span>{% endif %}
+      <a class="rk-btn cura-dx" href="{% url 'assets:gestione_admin' %}?tab=categorie">Tutte le impostazioni delle categorie</a>
+    </div>
+    <div class="rk-table-wrap rk-gap"><table class="rk-table">
+      <thead><tr><th>Categoria</th><th>Famiglia tecnica</th><th>Asset</th><th>Controllo</th><th>Unisci in</th></tr></thead>
+      <tbody>{% for r in righe %}<tr>
+        <td><strong>{{ r.cat.label }}</strong>{% if r.cat.parent_id %}<span class="cura-sub">sotto «{{ r.cat.parent.label }}»</span>{% endif %}</td>
+        <td><form method="post" class="cura-riga">{% csrf_token %}
+          <input type="hidden" name="azione" value="famiglia"><input type="hidden" name="categoria" value="{{ r.cat.id }}">
+          <select class="cura-sel" name="famiglia" aria-label="Famiglia tecnica di {{ r.cat.label }}">
+            {% for val, label in famiglie %}<option value="{{ val }}"{% if val == r.cat.base_asset_type %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+          <button class="rk-btn" type="submit" data-conferma="I {{ r.cat.n_asset }} asset prendono il nuovo tipo.">Cambia</button>
+        </form></td>
+        <td>{% if r.cat.n_asset %}<a href="{% url 'assets:asset_list' %}?asset_category={{ r.cat.id }}&sottocategorie=0">{{ r.cat.n_asset }}</a>{% else %}0{% endif %}</td>
+        <td>
+          {% if r.fuori %}<form method="post" class="cura-riga">{% csrf_token %}
+            <input type="hidden" name="azione" value="allinea"><input type="hidden" name="categoria" value="{{ r.cat.id }}">
+            <span class="rk-chip rk-chip-warn">{{ r.fuori }} asset con un altro tipo</span>
+            <button class="rk-btn rk-btn-primary" type="submit">Allinea</button>
+          </form>{% endif %}
+          {% for o in r.simili %}<span class="rk-chip rk-chip-warn">Simile a «{{ o.label }}»</span> {% endfor %}
+          {% if not r.da_sistemare %}<span class="rk-ok">In linea</span>{% endif %}
+        </td>
+        <td><form method="post" class="cura-riga">{% csrf_token %}
+          <input type="hidden" name="azione" value="unisci"><input type="hidden" name="categoria" value="{{ r.cat.id }}">
+          <select class="cura-sel" name="destinazione" aria-label="Categoria in cui unire {{ r.cat.label }}" required>
+            <option value="">— scegli —</option>
+            {% for o in r.simili %}<option value="{{ o.id }}">{{ o.label }} (simile)</option>{% endfor %}
+            {% for c in categorie %}{% if c.id != r.cat.id %}<option value="{{ c.id }}">{{ c.label }}</option>{% endif %}{% endfor %}
+          </select>
+          <button class="rk-btn" type="submit" data-conferma="I {{ r.cat.n_asset }} asset e le sottocategorie vengono spostati e «{{ r.cat.label }}» viene disattivata.">Unisci</button>
+        </form></td>
+      </tr>{% empty %}<tr><td colspan="5" class="rk-note">Nessuna categoria attiva.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+</div>
+{% endblock %}

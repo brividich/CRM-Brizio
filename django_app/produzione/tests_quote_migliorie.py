@@ -322,9 +322,13 @@ class QuoteDaGuardareTests(QuoteBase):
         self.assertEqual(pagina.status_code, 200)
         self.assertEqual({q.pn for q in pagina.context["quote_guardare"]}, {"PN-ALFA-1"})
         self.assertTrue(pagina.context["quote_guardare"][0].fuori_ultimo)
-        # escludere il report fuori ricalcola subito il P/N e le sue quote salvate
-        self.client.post(reverse("produzione:report_escludi", args=[fuori.pk]),
-                         {"azione": "escludi", "motivo": "Doppione dello stesso report"})
+        # escludere il report fuori accoda subito il ricalcolo del P/N (qui eseguito subito, come farebbe la coda)
+        from . import tasks
+
+        with mock.patch("produzione.tasks.accoda_analisi", side_effect=lambda pn, subito=False: tasks.run_analizza_pn(pn)) as coda:
+            self.client.post(reverse("produzione:report_escludi", args=[fuori.pk]),
+                             {"azione": "escludi", "motivo": "Doppione dello stesso report"})
+        coda.assert_called_once()
         self.assertFalse(QuotaCapacita.objects.filter(pn="PN-ALFA-1", fuori_ultimo=True).exists())
         with mock.patch.object(cmm, "analisi_pn") as analisi:
             self.client.get(reverse("produzione:quote_cruscotto"))

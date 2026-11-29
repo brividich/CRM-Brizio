@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}{{ pn }} · Controllo dimensionale{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261127d">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261129b">{% endblock %}
 
 {% block content %}
 <div class="prod{% if sezione == 'qualita' %} prod-largo{% endif %}">
@@ -154,9 +154,10 @@
       <a class="prot-filtro{% if vista_qualita == 'carta' %} is-on{% endif %}" href="?sez=qualita{% if Q.scelta %}&amp;q={{ Q.scelta.chiave|urlencode }}{% endif %}">Carta di controllo</a>
       <a class="prot-filtro{% if vista_qualita == 'tabella' %} is-on{% endif %}" href="?sez=qualita&amp;vista=tabella">Tabella Cpk <b>{{ Q.conta.quote }}</b></a>
       <span class="prot-spazio"></span>
-      <span class="prot-conta">{% if Q.conta.fuori %}<span class="prot-rosso">{{ Q.conta.fuori }} fuori nell'ultimo report</span> · {% endif %}{{ Q.conta.da_guardare }} da guardare</span>
+      <span class="prot-conta">{% if Q.conta.fuori %}<span class="prot-rosso">{{ Q.conta.fuori }} fuori nell'ultimo report</span> · {% endif %}{{ Q.conta.da_guardare }} da guardare{% if Q.conta.programmi_fermi %} · programmi in uso{% endif %}</span>
       <a class="prot-filtro" href="{% url 'produzione:pn_quote' %}?pn={{ pn|urlencode }}">Analisi quote</a>
     </div>
+    {% include "produzione/_stato_analisi.html" with st=Q.stato_analisi %}
     {% if not Q.programmi %}
     <p class="prod-vuoto">Servono report CMM validi per calcolare la capacità delle quote.</p>
     {% elif vista_qualita == "tabella" %}
@@ -174,25 +175,30 @@
             <td>{% if a.media is not None %}{{ a.media|floatformat:4 }}{% else %}—{% endif %}</td>
             <td>{% if a.sigma_breve is not None %}{{ a.sigma_breve|floatformat:4 }}{% else %}—{% endif %}</td>
             <td>{{ a.n_fuori }} / {{ a.n }}</td>
-            <td class="l">{{ a.verdetto|default:"—" }}{% if a.metodo == "percentili" %} <span class="prot-tenue" title="Forma o posizione: metodo dei percentili (ISO 22514-2)">· percentili</span>{% endif %}</td>
+            <td class="l">{% include "produzione/_verdetto.html" with v=a %}</td>
             <td class="l">{% if a.deriva_info %}<span class="prot-deriva">deriva verso il limite {% if a.deriva_info.verso == "sup" %}superiore{% else %}inferiore{% endif %}</span>{% elif a.fuori_ultimo %}fuori nell'ultimo{% else %}—{% endif %}</td>
           </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
+    {% if Q.tabella_tagliate %}<p class="prot-tagliate">Le {{ Q.tabella|length }} quote più a rischio dei programmi in uso; altre {{ Q.tabella_tagliate }} nell'albero della carta di controllo.</p>{% endif %}
     {% else %}
     <div class="prot-corpo prot-corpo-2">
       <nav class="prot-albero" aria-label="Programmi e quote">
         <h3>Programmi</h3>
+        <input type="search" class="prot-albero-cerca" placeholder="Filtra le quote aperte" aria-label="Filtra le quote" data-albero-cerca>
         {% for p in Q.programmi %}
-        <div class="prot-nodo"><span class="prot-ic is-{{ p.stato }}" aria-hidden="true"></span><b title="{{ p.nome }}">{{ p.nome }}</b><span class="prot-n">{{ p.quote|length }}</span></div>
-        {% for a in p.quote %}<a class="prot-foglia{% if Q.scelta.chiave == a.chiave %} is-sel{% endif %}" href="?sez=qualita&amp;q={{ a.chiave|urlencode }}"><span class="prot-ic is-{{ a.stato }}" aria-hidden="true"></span><span class="prot-tx">{{ a.quota.nome }}</span><span class="prot-n" title="Il peggiore fra Cpk e Ppk">{% if a.indice is not None %}{{ a.indice|floatformat:2 }}{% else %}—{% endif %}</span></a>{% endfor %}
+        {% ifchanged p.in_uso %}{% if not p.in_uso %}<h3 class="prot-albero-sep" title="Nessun report vicino all'ultimo del P/N: non contano per «da guardare»">Programmi non più usati</h3>{% endif %}{% endifchanged %}
+        <details class="prot-ramo{% if not p.in_uso %} is-fermo{% endif %}"{% if p.aperto %} open{% endif %} data-ramo data-url="?frammento=programma&amp;p={{ p.nome|urlencode }}&amp;q={{ Q.scelta.chiave|urlencode }}">
+          <summary class="prot-nodo"><span class="prot-ic is-{{ p.stato }}" aria-hidden="true"></span><b title="{{ p.nome }}">{{ p.nome }}</b>{% if p.fuori %}<span class="prot-n is-ko" title="Quote fuori nell'ultimo report">{{ p.fuori }}</span>{% endif %}{% if p.limite %}<span class="prot-n is-wa" title="Quote da guardare">{{ p.limite }}</span>{% endif %}<span class="prot-n">{{ p.n }}</span></summary>
+          <div class="prot-ramo-quote"{% if p.aperto %} data-caricato="1"{% endif %}>{% if p.aperto %}{% include "produzione/_albero_programma.html" with quote=p.quote scelta=Q.scelta.chiave %}{% endif %}</div>
+        </details>
         {% endfor %}
       </nav>
       {% include "produzione/_quota.html" with a=Q.scelta lettura=Q.lettura %}
     </div>
-    <div class="prot-legenda"><span><span class="prot-ic is-fuori"></span> fuori nell'ultimo report</span><span><span class="prot-ic is-limite"></span> al limite, non capace o in deriva</span><span><span class="prot-ic is-ok"></span> capace</span><span><span class="prot-ic is-nd"></span> pochi pezzi per il Cpk</span><span class="prot-spazio"></span><span>Ultimi 30 pezzi validi di ogni programma (esclusi e rimisure non contano) · carta: LCS/LCI = limiti di controllo (media ± 3σ di breve periodo), LS/LI = tolleranza, cerchiato l'ultimo pezzo</span></div>
+    <div class="prot-legenda"><span><span class="prot-ic is-fuori"></span> fuori nell'ultimo report</span><span><span class="prot-ic is-limite"></span> al limite, non capace o in deriva</span><span><span class="prot-ic is-ok"></span> capace</span><span><span class="prot-ic is-nd"></span> pochi pezzi per il Cpk</span><span class="prot-spazio"></span><span>Ultimi {{ prod_finestra }} pezzi validi di ogni programma (esclusi e rimisure non contano) · carta: LCS/LCI = limiti di controllo fissi dalla base di 25 pezzi («provvisori» finché non ci sono), LS/LI = tolleranza, cerchiato l'ultimo pezzo</span></div>
     {{ Q.grafico|json_script:"qualita-dati" }}
     {% endif %}
   </section>
@@ -283,5 +289,5 @@
 <script src="{% static 'produzione/js/dialoghi.js' %}?v=20261125a" defer></script>
 {% endif %}
 <script src="{% static 'produzione/js/confronta.js' %}?v=20261126a" defer></script>
-{% if sezione == "qualita" %}<script src="{% static 'produzione/js/protocollo.js' %}?v=20261127d" defer></script>{% endif %}
+{% if sezione == "qualita" %}<script src="{% static 'produzione/js/protocollo.js' %}?v=20261129b" defer></script>{% endif %}
 {% endblock %}

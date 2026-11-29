@@ -29,6 +29,11 @@ body.theme-dark .ag-perm.si{color:#86efac;background:rgba(22,163,74,.18)}body.th
     <a href="#menu">Il menu a sinistra</a>
     <a href="#acronimo">Acronimo dell'asset</a>
     <a href="#famiglia-categoria">Famiglia tecnica della categoria</a>
+    <a href="#da-sistemare">Da sistemare</a>
+    <a href="#riordina-categorie">Riordina categorie</a>
+    <a href="#uniforma-nomi">Uniforma nomi</a>
+    <a href="#aggiorna-da-excel">Aggiorna da Excel</a>
+    <a href="#modifica-in-blocco">Modifica in blocco</a>
     <a href="#rinvio">Rinvio di una manutenzione</a>
     <a href="#scadenze-amministrative">Scadenze amministrative</a>
     <a href="#sposta-nei-piani">Spostare le scadenze nei piani</a>
@@ -92,12 +97,61 @@ body.theme-dark .ag-perm.si{color:#86efac;background:rgba(22,163,74,.18)}body.th
         <li><strong>Senza proposta</strong>: gli asset in cui non c'è una sigla riconoscibile. Scrivi l'acronimo nel campo: la riga si spunta da sola.</li>
         <li><span class="ag-btn">Salva gli acronimi spuntati</span> scrive solo le righe spuntate e solo dove l'acronimo è ancora vuoto: non sovrascrive mai un acronimo già inserito. La pagina mostra 200 righe alla volta: dopo il salvataggio compaiono le successive.</li>
       </ul>
+      <p>Mentre scrivi l'acronimo, se la sigla è già di un altro asset attivo compare l'avviso «Acronimo già usato da…»: puoi salvare lo stesso. La sigla compare accanto al nome negli ordini di lavoro e la ricerca globale (Ctrl+K) la trova.</p>
     </section>
 
     <section class="ag-sec" id="famiglia-categoria">
       <h2>Famiglia tecnica della categoria</h2>
       <p>Il tipo di un asset (PC, Macchina di lavoro, Carroponte, Altro…) non si sceglie sulla scheda: lo dà la <strong>Famiglia tecnica</strong> della sua categoria. Solo gli asset di tipo «Macchina di lavoro» compaiono in <strong>Macchine di lavoro</strong> e si modificano con il form macchina.</p>
       <p>Per cambiarla (amministratori): <strong>Impostazioni</strong> › categorie › apri la categoria › <strong>Famiglia tecnica</strong> › salva. Cambiano tipo anche gli asset già in quella categoria e il messaggio dice quanti («N asset passati a «Macchina di lavoro»»). Non cambiano gli asset delle sottocategorie, che hanno la loro famiglia, né i prodotti chimici.</p>
+    </section>
+
+    <section class="ag-sec" id="da-sistemare">
+      <h2>Da sistemare</h2>
+      <p>Menu <strong>Da sistemare</strong> (o l'etichetta <span class="ag-btn">Da sistemare</span> nell'Inventario; la vede chi può modificare gli asset). Ogni riquadro conta gli asset con un difetto; un clic li elenca. Gli asset dismessi non contano.</p>
+      <ul>
+        <li><strong>Senza acronimo</strong>: da qui <span class="ag-btn">Proponi acronimi</span>.</li>
+        <li><strong>Senza reparto</strong>: asset non IT senza reparto di installazione.</li>
+        <li><strong>Reparto fuori elenco</strong>: il reparto scritto non è tra quelli dell'elenco. Per ogni valore scegli il reparto giusto e premi <span class="ag-btn">Correggi N asset</span>.</li>
+        <li><strong>Senza categoria</strong> e <strong>Tipo diverso dalla categoria</strong>: per il secondo, <span class="ag-btn">Allinea N asset alla categoria</span> (il primo clic mostra cosa succede, il secondo conferma). I prodotti chimici non si toccano.</li>
+        <li><strong>Macchina senza scheda macchina</strong>: <span class="ag-btn">Compila la scheda</span> apre il form macchina.</li>
+        <li><strong>Possibili doppioni</strong>: stesso nome (senza badare a maiuscole e spazi), stesso seriale o stesso acronimo. È un sospetto: decidi tu aprendo le schede.</li>
+      </ul>
+      <p>La tabella mostra le prime 200 righe.</p>
+    </section>
+
+    <section class="ag-sec" id="riordina-categorie">
+      <h2>Riordina categorie</h2>
+      <p>Da <strong>Da sistemare</strong> › <span class="ag-btn">Riordina categorie</span> (solo amministratori del modulo). Per ogni categoria attiva: famiglia tecnica, numero di asset, quanti hanno un altro tipo e le categorie dal nome simile (es. «CNC» e «Macchine CNC»). Quelle da sistemare stanno in cima.</p>
+      <ul>
+        <li><span class="ag-btn">Cambia</span>: imposta la famiglia tecnica; gli asset della categoria prendono il nuovo tipo.</li>
+        <li><span class="ag-btn">Allinea</span>: porta al tipo della categoria gli asset che ne hanno un altro.</li>
+        <li><span class="ag-btn">Unisci</span>: sposta asset e sottocategorie nella categoria scelta e disattiva quella rimasta vuota (non la cancella). Non si può unire una categoria in una sua sottocategoria.</li>
+      </ul>
+      <p>Ogni pulsante chiede conferma: il primo clic mostra cosa succede, il secondo esegue.</p>
+    </section>
+
+    <section class="ag-sec" id="uniforma-nomi">
+      <h2>Uniforma nomi</h2>
+      <p>Propone il nome nella forma <strong>Tipo Marca Modello</strong> (es. «ALFA 300 tornio» → «Tornio Alfa 300») per gli asset non IT di cui si riconosce il tipo di macchina dal nome o dalla categoria. Sono spuntate in partenza solo le righe che hanno già Produttore e Modello compilati; le altre le spunti tu, dopo aver corretto il nome se serve.</p>
+      <p><span class="ag-btn">Salva i nomi spuntati</span> cambia solo le righe spuntate. I valori in verde (Produttore, Modello ricavati dal nome) vengono compilati insieme al nome, solo dove il campo è vuoto. Il nome precedente resta nello storico dei campi.</p>
+    </section>
+
+    <section class="ag-sec" id="aggiorna-da-excel">
+      <h2>Aggiorna da Excel</h2>
+      <ol>
+        <li><span class="ag-btn">Scarica l'anagrafica (.xlsx)</span>: Id, Tag, Acronimo, Nome, Reparto, Categoria, Produttore, Modello degli asset non dismessi.</li>
+        <li>Correggi in Excel. Non toccare la colonna <strong>Id</strong>: è quella che riconosce l'asset. «Tag» è solo di aiuto.</li>
+        <li><span class="ag-btn">Carica e confronta</span>: la pagina mostra riga per riga cosa cambia, senza salvare.</li>
+        <li><span class="ag-btn">Salva N asset</span>.</li>
+      </ol>
+      <p>Si aggiornano solo asset esistenti: non se ne creano e non se ne cancellano. Una riga con errore (Id non trovato, reparto non in elenco, categoria non trovata, nome vuoto) viene saltata; le altre si salvano. Cambiando la categoria cambia anche il tipo. La categoria si scrive come nel file scaricato («Madre › Figlia» per le sottocategorie). Massimo 5.000 righe per volta.</p>
+    </section>
+
+    <section class="ag-sec" id="modifica-in-blocco">
+      <h2>Modifica in blocco</h2>
+      <p>Nell'Inventario (amministratori): spunta gli asset e premi <span class="ag-btn">Modifica in blocco</span>. Se il filtro ha più pagine, <span class="ag-btn">Seleziona tutti i N risultati</span> estende la selezione a tutte (fino a 5.000 asset).</p>
+      <p>Attiva i campi da cambiare e premi <span class="ag-btn">Anteprima</span>: vedi quanti asset cambiano e il «prima → dopo». Il pulsante diventa <span class="ag-btn">Applica a N asset</span>. Il tipo non si cambia a mano: cambiando la categoria, gli asset prendono il tipo della sua famiglia tecnica.</p>
     </section>
 
     <section class="ag-sec" id="rinvio">

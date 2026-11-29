@@ -191,9 +191,13 @@ class ImpostazioniQuoteCMM(models.Model):
     avvisa_deriva = models.BooleanField(default=True, verbose_name="Avvisa quando una quota va in deriva")
     destinatari = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="+", verbose_name="Chi riceve gli avvisi")
     finestra = models.PositiveSmallIntegerField(
-        default=30, choices=[(30, "Ultimi 30 pezzi"), (50, "Ultimi 50 pezzi"), (100, "Ultimi 100 pezzi")],
+        default=50, choices=[(30, "Ultimi 30 pezzi"), (50, "Ultimi 50 pezzi"), (100, "Ultimi 100 pezzi")],
         verbose_name="Pezzi su cui si calcolano Cpk e Ppk",
         help_text="La stessa finestra in catalogo, scheda P/N, report, Quote CMM, Analisi quote e PDF di capacità.")
+    giorni_attivo = models.PositiveSmallIntegerField(
+        default=90, choices=[(30, "30 giorni"), (60, "60 giorni"), (90, "90 giorni"), (180, "180 giorni"), (365, "1 anno")],
+        verbose_name="Un P/N è attivo se ha report negli ultimi",
+        help_text="Solo i P/N attivi (e i loro programmi in uso) possono essere «da guardare»; gli altri sono «fermi».")
 
     class Meta:
         verbose_name = "Impostazioni avvisi quote CMM"
@@ -240,6 +244,9 @@ class ArticoloPN(models.Model):
     quote_deriva = models.PositiveIntegerField(default=0, help_text="Quote in deriva verso un limite.")
     quote_fuori_ultimo = models.PositiveIntegerField(default=0, help_text="Quote fuori nell'ultimo report di ogni programma.")
     analisi_il = models.DateTimeField(null=True, blank=True, help_text="Quando Cpk, deriva e fuori sono stati calcolati.")
+    analisi_finestra = models.PositiveSmallIntegerField(null=True, blank=True, help_text="Su quanti pezzi è stata fatta l'analisi.")
+    da_rifare = models.BooleanField(default=False, help_text="Analisi da rifare (quote unite, limiti, finestra): le pagine "
+                                                             "mostrano quella salvata finché il giro non la rifà.")
     rischio_max = models.FloatField(null=True, blank=True, help_text="Rischio più alto che il prossimo pezzo esca (0-1).")
     salute = models.PositiveSmallIntegerField(null=True, blank=True, help_text="Salute CMM 0-100 (articoli.salute).")
     andamento = models.CharField(max_length=200, blank=True, default="",
@@ -288,8 +295,28 @@ class QuotaCapacita(models.Model):
     deriva = models.BooleanField(default=False)
     fuori_ultimo = models.BooleanField(default=False)
     famiglia = models.PositiveSmallIntegerField(null=True, blank=True)
-    dati = models.TextField(blank=True, default="", help_text="L'analisi completa della quota in JSON (serie, limiti, "
-                                                             "segnali, confronto fra OP): la leggono le pagine.")
+    dati = models.TextField(blank=True, default="", help_text="Vecchio formato dell'analisi (JSON in chiaro): la manutenzione "
+                                                             "lo comprime in ``dati_z`` e lo svuota.")
+    dati_z = models.BinaryField(null=True, blank=True, editable=False,
+                                help_text="L'analisi completa della quota (serie, limiti, segnali, confronto fra OP), JSON compresso.")
+    ordine = models.PositiveIntegerField(default=0, help_text="Posizione della quota nel programma.")
+    n_fuori = models.PositiveIntegerField(default=0)
+    media = models.FloatField(null=True, blank=True)
+    sigma_breve = models.FloatField(null=True, blank=True)
+    cpk_alto = models.FloatField(null=True, blank=True)
+    deriva_verso = models.CharField(max_length=3, blank=True, default="", help_text="«sup» o «inf» se in deriva.")
+    ultima_data = models.DateField(null=True, blank=True, help_text="Data dell'ultimo report del programma.")
+    attiva = models.BooleanField(default=True, help_text="Il programma è in uso: ha report vicini all'ultimo del P/N.")
+    # Base dei limiti di controllo (fase I): fissata una volta e tenuta finché la tolleranza non cambia o la si rifà a mano.
+    base_report = models.PositiveIntegerField(null=True, blank=True, help_text="Report da cui parte la base.")
+    base_centro = models.FloatField(null=True, blank=True)
+    base_sigma = models.FloatField(null=True, blank=True)
+    base_n = models.PositiveSmallIntegerField(default=0, help_text="Pezzi della base (completa a spc.BASE_N).")
+    base_lsl = models.FloatField(null=True, blank=True)
+    base_usl = models.FloatField(null=True, blank=True)
+    base_manuale = models.BooleanField(default=False)
+    base_da = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    base_il = models.DateTimeField(null=True, blank=True)
     aggiornato_il = models.DateTimeField(auto_now=True)
 
     class Meta:

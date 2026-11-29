@@ -28,6 +28,14 @@ GUIDA = {
                       "sono spuntate solo le proposte sicure, le altre hanno un avviso («Più sigle possibili», «Stessa sigla su N asset», "
                       "«Già usato da un altro asset», «Dispositivo IT: controlla»). In «Senza proposta» scrivi la sigla a mano. "
                       "«Salva gli acronimi spuntati» scrive solo le righe spuntate e non sovrascrive mai un acronimo già inserito."),
+                ("p", "Se l'acronimo che scrivi è già di un altro asset attivo compare l'avviso «Acronimo già usato da…»: puoi "
+                      "salvare lo stesso. La sigla compare accanto al nome negli ordini di lavoro e Ctrl+K la trova."),
+                ("p", "«Da sistemare» (menu a sinistra, per chi può modificare gli asset) conta gli asset con un difetto: senza "
+                      "acronimo, senza reparto, reparto fuori elenco, senza categoria, tipo diverso dalla categoria, macchina senza "
+                      "scheda macchina, possibili doppioni. Un clic sul riquadro li elenca. Da lì: «Correggi N asset» per i reparti "
+                      "fuori elenco, «Allinea N asset alla categoria» per il tipo, «Proponi acronimi», «Uniforma nomi» (propone "
+                      "«Tipo Marca Modello», salva solo le righe spuntate) e «Aggiorna da Excel» (scarica l'anagrafica, correggi, "
+                      "«Carica e confronta», poi «Salva N asset»: aggiorna solo asset esistenti riconosciuti dalla colonna Id)."),
                 ("p", "Dal telefono basta inquadrare il QR sulla macchina: si apre la scheda con manutenzioni e documenti."),
                 ("nota", "Con il link pubblico attivo, chi non ha login vede solo le cartelle scelte nel pannello QR («Cosa si vede senza login», "
                          "di base solo «Manuali») e carica file sui ticket solo se lì è spuntato."),
@@ -430,6 +438,13 @@ GUIDA = {
                     "lavoro» per farli comparire tra le Macchine di lavoro). Cambiandola e salvando, cambiano tipo anche gli asset "
                     "già nella categoria (il messaggio dice quanti); non quelli delle sottocategorie, che hanno la loro famiglia, "
                     "né i prodotti chimici.",
+                    "Da sistemare → «Riordina categorie» (solo amministratori): per ogni categoria famiglia tecnica, asset con un "
+                    "altro tipo e categorie dal nome simile. «Cambia» imposta la famiglia, «Allinea» porta gli asset al tipo della "
+                    "categoria, «Unisci» sposta asset e sottocategorie in un'altra categoria e disattiva quella vuota. Il primo "
+                    "clic mostra cosa succede, il secondo conferma.",
+                    "Inventario → «Modifica in blocco»: «Seleziona tutti i N risultati» estende la selezione a tutto il filtro "
+                    "(fino a 5.000 asset); «Anteprima» mostra il «prima → dopo», poi «Applica a N asset». Il tipo non si cambia a "
+                    "mano: segue la categoria.",
                     "Dopo aver cambiato le categorie, rigenera il menu laterale con il comando sync_sidebar_categories.",
                     "Il numero interno si assegna solo a mano («Assegna progressivo»).",
                     "Le scadenze amministrative (revisioni, verifiche di legge, certificati, garanzie) sono separate dai "

@@ -10,7 +10,7 @@ from django.db.models import Q
 
 from . import spc
 from .models import AliasQuotaCMM, ReportCMM
-from .report_cmm_indice import analisi_salvata, id_quota, report_primo_articolo, unilaterale, usata
+from .report_cmm_indice import analisi_salvata, id_quota, report_primo_articolo, stato_analisi, unilaterale, usata
 
 MAX_CONFRONTO = 6
 SOGLIA_CAMBIO = 0.20  # «cambia»: differenza fra primo e ultimo oltre il 20% della tolleranza
@@ -75,7 +75,7 @@ def grafico(nominale: float, lsl: float, usl: float, x: float) -> dict | None:
     }
 
 
-def righe_report(report: ReportCMM) -> dict:
+def righe_report(report: ReportCMM, stato=False) -> dict:
     """Tutte le quote del report con tolleranza usata, grafico di deviazione, stato (``fuori``, ``verifica``,
     ``limite``, ``ok``), differenza dal pezzo prima, Cpk e serie degli ultimi 30 pezzi del programma.
     Prima le fuori, poi quelle da verificare, poi l'ordine del report (``gruppi`` le ridà nell'ordine del report)."""
@@ -83,7 +83,7 @@ def righe_report(report: ReportCMM) -> dict:
     prec = {}
     if prima:
         prec = {id_quota(m.chiave, m.nominale): m.misurato for m in prima.misure.all()}
-    analisi = {a["quota"]["id"]: a for a in analisi_salvata(report.pn) if a["prog"] == report.programma_base}
+    analisi = {a["quota"]["id"]: a for a in analisi_salvata(report.pn, prog=report.programma_base, stato=stato)}
     righe = []
     for m in report.misure.all():
         qid = id_quota(m.chiave, m.nominale)
@@ -104,7 +104,7 @@ def righe_report(report: ReportCMM) -> dict:
             "prima": prec.get(qid),
             "cpk": a["cpk"] if a else None, "cp": a.get("cp") if a else None, "deriva": bool(a and a["deriva"]),
             "ppk": a.get("ppk") if a else None, "indice": a.get("indice") if a else None,
-            "cpk_basso": a.get("cpk_basso") if a else None, "verdetto": a.get("verdetto") if a else None,
+            "cpk_basso": a.get("cpk_basso") if a else None, "cpk_alto": a.get("cpk_alto") if a else None, "verdetto": a.get("verdetto") if a else None,
             "rischio": a.get("rischio") if a else None, "controllo": a.get("controllo") if a else None,
             "media": a.get("media") if a else None, "sd": a.get("sd") if a else None,
             "n_fuori": a["n_fuori"] if a else None, "n": a["n"] if a else None,
@@ -146,7 +146,7 @@ def pannello(righe: list[dict], report: ReportCMM) -> list[dict]:
             "i": m.indice, "nome": m.nome, "tipo": m.tipo, "stato": r["stato"], "nom": m.nominale, "sup": m.tol_sup,
             "inf": m.tol_inf, "x": m.misurato, "dev": r["dev"], "ecc": r["ecc"], "u": r["u_pct"], "prima": r["prima"],
             "cpk": r["cpk"], "cp": r["cp"], "deriva": r["deriva"], "media": r["media"], "sd": r["sd"],
-            "ppk": r["ppk"], "indice": r["indice"], "cpk_basso": r["cpk_basso"], "verdetto": r["verdetto"],
+            "ppk": r["ppk"], "indice": r["indice"], "cpk_basso": r["cpk_basso"], "cpk_alto": r["cpk_alto"], "verdetto": r["verdetto"],
             "rischio": r["rischio"], "controllo": r["controllo"],
             "n_fuori": r["n_fuori"], "n": r["n"], "lsl": r["lsl"], "usl": r["usl"], "chiave": m.chiave,
             "serie": r["serie"], "corrente": report.pk, "pk": r["pk"],
@@ -277,7 +277,7 @@ def dettaglio_quota(a: dict) -> tuple[dict, dict]:
     a.setdefault("q_chiave", a["quota"]["id"].rsplit("|", 1)[0])
     grafico = {"nome": a["quota"]["nome"], "lsl": a["lsl"], "usl": a["usl"], "serie": a.get("serie") or [],
                "media": a.get("media"), "controllo": a.get("controllo"), "cambi": a.get("cambi") or [],
-               "tol_cambio": a.get("tol_cambio"),
+               "tol_cambio": a.get("tol_cambio"), "base": a.get("base"),
                "segnali": [{"regola": str(g["regola"]), "da": g["da"], "a": g["a"]} for g in a.get("segnali") or []]}
     gruppi: dict = {}
     for g in a.get("segnali") or []:
@@ -309,8 +309,9 @@ def dettaglio_quota(a: dict) -> tuple[dict, dict]:
 
 def quota_pagina(q) -> dict | None:
     """La pagina della quota (``QuotaCapacita``, id stabile): la sua riga d'analisi con il riquadro e la carta."""
-    a = next((r for r in analisi_salvata(q.pn)
-              if (r["prog"] or "")[:200] == q.prog and r["quota"]["id"][:260] == q.quota_id), None)
+    a = next(iter(analisi_salvata(q.pn, pk=q.pk)), None)
+    if a is None:          # P/N mai analizzato: dal calcolo (in cache)
+        a = next((r for r in analisi_salvata(q.pn, prog=q.prog) if r["quota"]["id"][:260] == q.quota_id), None)
     if a is None:
         return None
     a, grafico = dettaglio_quota(dict(a, pk=q.pk))
@@ -318,30 +319,130 @@ def quota_pagina(q) -> dict | None:
     return {"a": a, "grafico": grafico, "lettura": lettura_quota(a), "ultimo_report": serie[-1][2] if serie else None}
 
 
-def qualita_pn(pn: str, scelta: str = "") -> dict:
-    """La sezione «Qualità CMM» della scheda P/N: albero programmi → quote (dalla peggiore per Cpk), la quota scelta
-    (``prog::id``, altrimenti la peggiore) con i dati della carta di controllo, e la tabella di tutte le quote."""
-    analisi = analisi_salvata(pn)
-    gravita = {"fuori": 0, "limite": 1, "ok": 2, "nd": 3}
+GRAVITA = {"fuori": 0, "limite": 1, "ok": 2, "nd": 3}
+MAX_TABELLA = 300
+
+
+def riepilogo_quote(pn: str, prog: str | None = None, qs=None) -> list[dict]:
+    """Le quote del P/N (o del programma ``prog``) dalle colonne di ``QuotaCapacita``, senza analisi da decomprimere:
+    quanto serve ad albero, tabella e stato, nella stessa forma dell'analisi."""
+    from .models import QuotaCapacita
+
+    if qs is None:
+        qs = QuotaCapacita.objects.filter(pn=pn)
+        if prog is not None:
+            qs = qs.filter(prog=prog)
+    out = []
+    for q in qs.values(
+            "pk", "prog", "quota_id", "nome", "nominale", "ordine", "n", "n_fuori", "cpk", "ppk", "indice", "cpk_basso",
+            "cpk_alto", "verdetto", "metodo", "rischio", "deriva", "deriva_verso", "fuori_ultimo", "media", "sigma_breve",
+            "attiva", "lsl", "usl"):
+        der = {"verso": q["deriva_verso"] or "sup"} if q["deriva"] else None
+        out.append({
+            "pk": q["pk"], "prog": q["prog"], "quota": {"id": q["quota_id"], "nome": q["nome"], "nominale": q["nominale"],
+                                                        "ordine": q["ordine"]},
+            "n": q["n"], "n_fuori": q["n_fuori"], "cpk": q["cpk"], "ppk": q["ppk"], "indice": q["indice"],
+            "cpk_basso": q["cpk_basso"], "cpk_alto": q["cpk_alto"], "verdetto": q["verdetto"] or None, "metodo": q["metodo"],
+            "rischio": q["rischio"], "deriva": der, "deriva_info": der, "fuori_ultimo": q["fuori_ultimo"],
+            "media": q["media"], "sigma_breve": q["sigma_breve"], "attiva": q["attiva"], "lsl": q["lsl"], "usl": q["usl"],
+        })
+    return out
+
+
+def _con_stato(a: dict) -> dict:
+    return dict(a, stato=_stato_quota(a), chiave=chiave_quota(a), q_chiave=a["quota"]["id"].rsplit("|", 1)[0])
+
+
+def _programmi(quote: list[dict]) -> list[dict]:
+    """Programmi con le loro quote (dalla peggiore), i programmi in uso prima e dal più grave."""
     programmi: dict[str, dict] = {}
-    for a in analisi:
-        a = dict(a, stato=_stato_quota(a), chiave=chiave_quota(a), q_chiave=a["quota"]["id"].rsplit("|", 1)[0])
-        p = programmi.setdefault(a["prog"], {"nome": a["prog"] or "—", "quote": [], "stato": "nd"})
+    for a in quote:
+        p = programmi.setdefault(a["prog"], {"nome": a["prog"] or "—", "quote": [], "stato": "nd", "in_uso": False})
         p["quote"].append(a)
+        p["in_uso"] = p["in_uso"] or a.get("attiva", True)
     for p in programmi.values():
-        p["quote"].sort(key=lambda a: (gravita[a["stato"]], a["indice"] if a["indice"] is not None else 99, a["quota"]["nome"]))
-        p["stato"] = min((a["stato"] for a in p["quote"]), key=lambda s: gravita[s], default="nd")
-    elenco = sorted(programmi.values(), key=lambda p: (gravita[p["stato"]], p["nome"]))
-    tutte = [a for p in elenco for a in p["quote"]]
-    scelta_a = next((a for a in tutte if a["chiave"] == scelta), None) or (tutte[0] if tutte else None)
+        p["quote"].sort(key=lambda a: (GRAVITA[a["stato"]], a["indice"] if a["indice"] is not None else 99, a["quota"]["nome"]))
+        p["stato"] = min((a["stato"] for a in p["quote"]), key=lambda s: GRAVITA[s], default="nd")
+        p["fuori"] = sum(a["stato"] == "fuori" for a in p["quote"])
+        p["limite"] = sum(a["stato"] == "limite" for a in p["quote"])
+    return sorted(programmi.values(), key=lambda p: (not p["in_uso"], GRAVITA[p["stato"]], p["nome"]))
+
+
+def _riassunto_programmi(pn: str) -> list[dict]:
+    """Un nodo per programma contato dal database (quote, fuori, da guardare, con indice, in uso): l'albero senza
+    leggere le quote. Stesso ordine di ``_programmi``."""
+    from django.db.models import Count, Q
+
+    from .models import QuotaCapacita
+
+    sotto = Q(deriva=True) | Q(verdetto__in=spc.SOTTO_OBIETTIVO)
+    out = []
+    for r in QuotaCapacita.objects.filter(pn=pn).values("prog").annotate(
+            n=Count("id"), fuori=Count("id", filter=Q(fuori_ultimo=True)), limite=Count("id", filter=sotto & Q(fuori_ultimo=False)),
+            con_indice=Count("id", filter=Q(indice__isnull=False)), in_uso=Count("id", filter=Q(attiva=True))):
+        stato = "fuori" if r["fuori"] else ("limite" if r["limite"] else ("ok" if r["con_indice"] else "nd"))
+        out.append({"nome": r["prog"] or "—", "prog": r["prog"], "n": r["n"], "fuori": r["fuori"], "limite": r["limite"],
+                    "stato": stato, "in_uso": bool(r["in_uso"]), "quote": []})
+    out.sort(key=lambda p: (not p["in_uso"], GRAVITA[p["stato"]], p["nome"]))
+    return out
+
+
+def qualita_pn(pn: str, scelta: str = "", stato=False, tabella: bool = False) -> dict:
+    """La sezione «Qualità CMM» della scheda P/N: albero programmi → quote (dalla peggiore), la quota scelta
+    (``prog::id``, altrimenti la peggiore dei programmi in uso) con la carta di controllo e, con ``tabella``, la
+    tabella delle quote dei programmi in uso dal rischio più alto.
+
+    Tutto dalle colonne di ``QuotaCapacita`` e dai conteggi del database: si leggono solo le quote del programma
+    aperto e si decomprime solo la quota scelta. Gli altri programmi si caricano quando li apri."""
+    from django.db.models import F
+
+    from .models import QuotaCapacita
+
+    st = stato_analisi(pn) if stato is False else stato
+    elenco = _riassunto_programmi(pn) if st else []
+    if not elenco:            # mai analizzato: dal calcolo (in cache), e intanto il P/N va in coda
+        quote = [_con_stato(a) for a in analisi_salvata(pn, stato=st)]
+        elenco = _programmi(quote)
+        for p in elenco:
+            p["n"] = len(p["quote"])
+        tutte = [a for p in elenco for a in p["quote"]]
+        scelta_a = next((a for a in tutte if a["chiave"] == scelta), None) or (tutte[0] if tutte else None)
+        righe_tab = sorted(tutte, key=lambda a: (-(a["rischio"] or 0), a["indice"] if a["indice"] is not None else 99))
+        n_tab = len(righe_tab)
+    else:
+        prog_scelto, _, qid = scelta.partition("::")
+        scelta_a = None
+        if qid:
+            scelta_a = next(iter(riepilogo_quote(pn, qs=QuotaCapacita.objects.filter(pn=pn, prog=prog_scelto, quota_id=qid))), None)
+        primo = next((p for p in elenco if p["in_uso"]), elenco[0])
+        aperto = next((p for p in elenco if scelta_a and p["prog"] == scelta_a["prog"]), primo)
+        aperto["quote"] = _programmi([_con_stato(a) for a in riepilogo_quote(pn, prog=aperto["prog"])])[0]["quote"]
+        scelta_a = _con_stato(scelta_a) if scelta_a else (aperto["quote"][0] if aperto["quote"] else None)
+        righe_tab, n_tab = [], 0
+        if tabella:
+            qs = QuotaCapacita.objects.filter(pn=pn, attiva=True)
+            n_tab = qs.count()
+            righe_tab = [_con_stato(a) for a in riepilogo_quote(pn, qs=qs.order_by(
+                F("rischio").desc(nulls_last=True), F("indice").asc(nulls_last=True), "prog", "nome")[:MAX_TABELLA])]
     grafico = None
     if scelta_a:
-        scelta_a, grafico = dettaglio_quota(scelta_a)
-    tabella = sorted(tutte, key=lambda a: (-(a["rischio"] or 0), a["indice"] if a["indice"] is not None else 99, a["prog"], a["quota"]["nome"]))
-    return {"programmi": elenco, "scelta": scelta_a, "grafico": grafico, "tabella": tabella,
+        completa = next(iter(analisi_salvata(pn, pk=scelta_a["pk"], stato=st)), None) if scelta_a.get("pk") and st else None
+        scelta_a, grafico = dettaglio_quota(_con_stato(completa) if completa else scelta_a)
+        for p in elenco:
+            p["aperto"] = p["nome"] == (scelta_a["prog"] or "—")
+    in_uso = [p for p in elenco if p["in_uso"]] or elenco
+    return {"programmi": elenco, "scelta": scelta_a, "grafico": grafico, "tabella": righe_tab[:MAX_TABELLA],
+            "tabella_tagliate": max(0, n_tab - MAX_TABELLA), "stato_analisi": st if st is not False else None,
             "lettura": lettura_quota(scelta_a) if scelta_a else "",
-            "conta": {"quote": len(tutte), "fuori": sum(a["stato"] == "fuori" for a in tutte),
-                      "da_guardare": sum(a["stato"] == "limite" for a in tutte)}}
+            "conta": {"quote": sum(p["n"] for p in in_uso), "fuori": sum(p["fuori"] for p in in_uso),
+                      "da_guardare": sum(p["limite"] for p in in_uso),
+                      "programmi_fermi": sum(1 for p in elenco if not p["in_uso"])}}
+
+
+def quote_del_programma(pn: str, prog: str) -> list[dict]:
+    """Le quote di un programma per l'albero (caricate quando lo si apre), dalla peggiore."""
+    quote = [_con_stato(a) for a in riepilogo_quote(pn, prog=prog)]
+    return _programmi(quote)[0]["quote"] if quote else []
 
 
 # --- Confronto -------------------------------------------------------------------------------------------

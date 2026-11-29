@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}{{ report.seriale|default:report.file }} · Report CMM{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261127d">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261129b">{% endblock %}
 
 {% block content %}
 <div class="prod prod-largo">
@@ -20,6 +20,7 @@
       {% if url_anomalia %}<a class="prod-btn prod-btn-primary" href="{{ url_anomalia }}">Apri segnalazione anomalia</a>{% endif %}
     </div>
   </div>
+  {% include "produzione/_stato_analisi.html" %}
 
   <div class="prot-esito">
     <div class="prot-timbro is-{{ esito.0 }}"><small>Esito</small><b>{{ esito.1 }}</b></div>
@@ -114,5 +115,5 @@
 <script src="{% static 'produzione/js/dialoghi.js' %}?v=20261125a" defer></script>
 {% endif %}
 <script src="{% static 'produzione/js/confronta.js' %}?v=20261126a" defer></script>
-<script src="{% static 'produzione/js/protocollo.js' %}?v=20261127d" defer></script>
+<script src="{% static 'produzione/js/protocollo.js' %}?v=20261129b" defer></script>
 {% endblock %}

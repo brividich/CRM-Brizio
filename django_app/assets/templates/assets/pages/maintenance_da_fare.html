@@ -106,7 +106,7 @@
                 </td>
                 <td>
                   <a class="md-op-title" href="{% url 'assets:asset_view' wo.asset_id %}">{% firstof wo.asset.asset_tag wo.asset.name %}</a>
-                  <span class="md-sub">{{ wo.asset.name }}{% if wo.asset.reparto %} · {{ wo.asset.reparto }}{% endif %}</span>
+                  <span class="md-sub">{% if wo.asset.acronimo %}<strong>{{ wo.asset.acronimo }}</strong> · {% endif %}{{ wo.asset.name }}{% if wo.asset.reparto %} · {{ wo.asset.reparto }}{% endif %}</span>
                 </td>
                 <td>
                   <div class="md-op-meta">
