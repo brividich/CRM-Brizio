@@ -20,6 +20,6 @@
       {% endfor %}
     </tbody>
   </table>
-  <p class="prod-nota prod-nota-sotto">Le quote fuori nel primo articolo e quelle con Cpk più basso sugli ultimi 60 pezzi dello stesso programma.</p>
+  <p class="prod-nota prod-nota-sotto prot-limite">Le {{ fai_cmm.righe|length }} quote più critiche su {{ fai_cmm.report.righe }}: fuori nel primo articolo, poi Cpk più basso sugli ultimi {{ fai_cmm.finestra }} pezzi dello stesso programma. Tutte in <a href="{{ fai_cmm.url_analisi }}">Analisi quote</a>.</p>
   {% endif %}
 </div>

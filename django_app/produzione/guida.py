@@ -215,6 +215,8 @@ SEZIONI: list[dict] = [
                   "finché non tocca a un P/N la riga dice «in calcolo». «Da guardare» mostra solo i P/N attivi con fuori recenti, quote sotto obiettivo o quote "
                   "in deriva nei programmi in uso: un programma senza report vicini all'ultimo del P/N (oltre 90 giorni) non conta. Sotto, "
                   "«Quote da guardare» di tutti questi P/N: fuori nell'ultimo report, in deriva o sotto obiettivo, dal rischio più alto."),
+            ("p", "Elenchi limitati: quando una pagina mostra solo una parte (le più recenti, le più gravi, i P/N attivi, i "
+                  "programmi in uso) sotto l'elenco c'è scritto quante sono in tutto e dove vedere le altre."),
             ("p", "«In aggiornamento»: dopo un report nuovo o escluso, quote unite, limiti rifatti o impostazioni cambiate le "
                   "pagine mostrano subito i numeri dell'ultima analisi con la riga «In aggiornamento» e il ricalcolo del P/N parte "
                   "da solo in background: ricarica dopo qualche secondo."),

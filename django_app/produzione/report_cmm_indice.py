@@ -981,6 +981,16 @@ def _accoda(pn: str) -> None:
         logger.warning("analisi del P/N non accodata", exc_info=True)
 
 
+def quote_da_guardare_conta(pn: str) -> int:
+    """Quante quote da guardare (``spc.da_guardare``) ha il P/N nei programmi in uso, dalle colonne salvate."""
+    from django.db.models import Q
+
+    from .models import QuotaCapacita
+
+    return QuotaCapacita.objects.filter(Q(fuori_ultimo=True) | Q(deriva=True) | Q(verdetto__in=spc.SOTTO_OBIETTIVO),
+                                        pn=pn, attiva=True).count()
+
+
 def quote_critiche(pn: str, ultimi: int | None = None, quante: int = 6) -> list[dict]:
     """Le quote da guardare del P/N (``spc.da_guardare``): fuori nell'ultimo report, poi dal rischio più alto."""
     righe = [r for r in (analisi_pn(pn, ultimi) if ultimi else analisi_salvata(pn)) if spc.da_guardare(r["fuori_ultimo"], r["deriva"], r.get("verdetto"))]
@@ -1011,7 +1021,7 @@ def settimane_mappa(settimane: int = 12) -> list[dict]:
     return [{"da": inizio + timedelta(days=7 * k), "n": (inizio + timedelta(days=7 * k)).isocalendar()[1]} for k in range(settimane)]
 
 
-def quote_da_guardare_tutte(pns: list[str], quante: int = 15) -> list:
+def quote_da_guardare_tutte(pns: list[str], quante: int = 15, totale: dict | None = None) -> list:
     """Le quote da guardare di questi P/N, dalla tabella precalcolata ``QuotaCapacita``: fuori nell'ultimo report,
     in deriva o sotto obiettivo (stessa regola di ``spc.da_guardare``), dal rischio più alto."""
     from django.db.models import Q
@@ -1027,6 +1037,8 @@ def quote_da_guardare_tutte(pns: list[str], quante: int = 15) -> list:
             out.append(q)
             if len(out) >= quante:
                 break
+    if totale is not None:          # quante sono in tutto, per scriverlo in pagina
+        totale["n"] = len(out) if len(out) < quante else sum(1 for pn in qs.values_list("pn", flat=True) if pn in scelti)
     return out
 
 

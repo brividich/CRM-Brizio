@@ -1649,6 +1649,23 @@ def invio_placeholder(request):
             error="Certifica presenza: l'uscita deve essere dopo l'entrata.",
             form_data=request.POST.dict(),
         )
+    if tipo_ui == "Certifica presenza":
+        # Le righe prima/dopo la pausa pranzo arrivano dai campi nascosti di richiesta.js:
+        # finiscono nella motivazione, così mail, gestione e SharePoint mostrano la pausa.
+        e1 = _ora_hhmm(request.POST.get("pres_entrata_mattina")) or start_local.time()
+        u1 = _ora_hhmm(request.POST.get("pres_uscita_mattina")) or end_local.time()
+        dopo = str(request.POST.get("pres_turno_pomeriggio") or "") == "1"
+        e2 = _ora_hhmm(request.POST.get("pres_entrata_pomeriggio")) if dopo else None
+        u2 = _ora_hhmm(request.POST.get("pres_uscita_pomeriggio")) if dopo else None
+        errori_orario = _errori_orari_presenza(e1, u1, e2, u2, dopo)
+        if errori_orario:
+            return _render_richiesta(
+                request,
+                error="Certifica presenza: " + next(iter(errori_orario.values())),
+                form_data=request.POST.dict(),
+            )
+        orari = _testo_orari_presenza(e1, u1, e2, u2)
+        motivazione = f"{motivazione} · {orari}" if motivazione else orari
     dt_end, auto_fine_msg = _helpers._autocorreggi_fine(start_local, end_local)
 
     if tipo_ui == "Permesso" and dt_start.date() != dt_end.date():
@@ -2095,6 +2112,34 @@ def _presenza_preset() -> list[dict]:
     return out
 
 
+def _ora_hhmm(valore):
+    """«HH:MM» → ``time``; None se vuoto o non valido."""
+    from datetime import time as time_type
+
+    try:
+        ore, minuti = str(valore or "").strip().split(":")[:2]
+        return time_type(int(ore), int(minuti))
+    except (ValueError, TypeError):
+        return None
+
+
+def _testo_orari_presenza(entrata, uscita, entrata_2=None, uscita_2=None) -> str:
+    """Orari di una certificazione in una riga, per mail, gestione e SharePoint.
+
+    Con la pausa pranzo: «Orario 06:00-12:00 e 12:30-14:00 (pausa pranzo 12:00-12:30)»;
+    senza: «Orario 06:00-14:00».
+    """
+    def hm(t) -> str:
+        return t.strftime("%H:%M") if t else "--:--"
+
+    if entrata_2 and uscita_2:
+        return (
+            f"Orario {hm(entrata)}-{hm(uscita)} e {hm(entrata_2)}-{hm(uscita_2)} "
+            f"(pausa pranzo {hm(uscita)}-{hm(entrata_2)})"
+        )
+    return f"Orario {hm(entrata)}-{hm(uscita)}"
+
+
 def _errori_orari_presenza(entrata, uscita, entrata_2=None, uscita_2=None, secondo_blocco=False) -> dict:
     """Controlli sugli orari: l'uscita dopo l'entrata, il rientro dalla pausa pranzo dopo l'uscita.
 
@@ -2274,7 +2319,9 @@ def certificazione_presenza(request):
                         try:
                             now = timezone.now()
                             dt_start = datetime.combine(data_v, em_v)
-                            dt_end   = datetime.combine(data_v, um_v)
+                            # Fine della presenza: l'uscita dopo la pausa pranzo, se c'è.
+                            dt_end   = datetime.combine(data_v, up_v if (tp and up_v) else um_v)
+                            orari    = _testo_orari_presenza(em_v, um_v, ep_v if tp else None, up_v if tp else None)
                             assenza_payload = {
                                 "sharepoint_item_id": None,
                                 "nome_lookup_id":     None,
@@ -2286,7 +2333,7 @@ def certificazione_presenza(request):
                                 "data_fine":          dt_end,
                                 "motivazione_richiesta": _helpers._motivazione_for_storage(
                                     "Certifica presenza",
-                                    note or "Certifica presenza — inserimento diretto",
+                                    f"{note} · {orari}" if note else f"Inserimento diretto · {orari}",
                                 ),
                                 "salta_approvazione": True,
                                 "consenso":           "Approvato",

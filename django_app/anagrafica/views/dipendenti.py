@@ -1853,6 +1853,12 @@ def _posizione_struttura_ctx(request, legacy_id: int, is_admin: bool) -> dict:
         from ..services.struttura_persona import posizione
 
         ctx = {"posizione": posizione(legacy_id), "puo_assegnare_mansioni": puo_valutare}
+        # «Nuova richiesta per questa persona»: solo a chi può chiedere per lei (decide poi la pagina della richiesta).
+        from ..services import richieste as svc_richieste
+
+        attore = svc_richieste.attore(request)
+        ctx["puo_chiedere_richiesta"] = bool(svc_richieste.tipi_ammessi(attore, legacy_id)) and any(
+            p["id"] == legacy_id for p in svc_richieste.persone_ammesse(attore))
         from ..views_centri_costo import carico_oggi
 
         carico = carico_oggi()
@@ -2065,6 +2071,18 @@ def dipendente_detail(request, legacy_id: int):
     # restano richiudibili sotto la corrente (``q.precedenti``).
     qualifiche_dip = _qualifiche_correnti_per_tipo(qualifiche_dip)
     tipi_qualifica = list(TipoQualifica.objects.filter(is_active=True).order_by("categoria", "nome"))
+    # Abilitazioni: perché servono quelle che ha e quali le mancano (stesso calcolo di «Il mio team»).
+    abilitazioni_mancanti: list = []
+    try:
+        from ..services import abilitazioni as _abilitazioni
+
+        _voci = _abilitazioni.quadro([legacy_id]).get(legacy_id, [])
+        _motivi = {v["tipo"].pk: v["motivi"] for v in _voci}
+        for q in qualifiche_dip:
+            q.serve_per = _motivi.get(q.tipo_id, [])
+        abilitazioni_mancanti = [v for v in _voci if v["stato"] == _abilitazioni.MANCANTE]
+    except Exception:
+        logger.warning("Scheda dipendente: abilitazioni non calcolabili", exc_info=True)
     # Processi qualificati MOD.128 della persona, con la sua scadenza (non quella del processo).
     try:
         from ..services.mpq_persone import processi_della_persona
@@ -2693,6 +2711,7 @@ def dipendente_detail(request, legacy_id: int):
         "ruoli_aziendali_catalogo": ruoli_aziendali_catalogo,
         "ruoli_aziendali_per_ambito": ruoli_aziendali_per_ambito,
         "qualifiche_dip": qualifiche_dip,
+        "abilitazioni_mancanti": abilitazioni_mancanti,
         "processi_mpq": processi_mpq,
         "tipi_qualifica": tipi_qualifica,
         "oggi": oggi,
