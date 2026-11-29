@@ -1,0 +1,2 @@
+{# Analisi salvata non aggiornata: si mostra lo stesso e il P/N si rifà in background (st = stato_analisi). #}
+{% if st and not st.aggiornata %}<p class="prot-aggiorna" role="status"><span class="prot-aggiorna-ic" aria-hidden="true"></span>In aggiornamento: numeri dell'analisi del {{ st.il|date:"d/m H:i" }}{% if st.finestra != prod_finestra %} sugli ultimi {{ st.finestra }} pezzi (ora {{ prod_finestra }}){% endif %}. Il ricalcolo è già partito: ricarica tra poco.</p>{% endif %}

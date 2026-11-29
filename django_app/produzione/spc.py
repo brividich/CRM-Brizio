@@ -181,14 +181,36 @@ def _base(xs, base):
     return xs
 
 
-def limiti_controllo(xs, base=None):
-    """Carta dei singoli: centro, LCS e LCI (media ± 3σ di breve periodo), e LCS delle escursioni mobili. Con ``base``
-    i limiti vengono dai primi ``base`` pezzi (base congelata) e valgono per tutta la serie."""
+BASE_N = 25                # pezzi della base dei limiti di controllo (fase I)
+
+
+def base_riferimento(xs):
+    """La base dei limiti di controllo (fase I) dai primi ``BASE_N`` pezzi: centro e σ di breve periodo, tolti i
+    pezzi oltre 3σ (una passata). ``None`` con meno di ``BASE_N`` pezzi o senza dispersione: limiti «provvisori»."""
+    if len(xs) < BASE_N:
+        return None
+    b = list(xs[:BASE_N])
+    m, s = media(b), sigma_breve(b)
+    if s <= 0:
+        return None
+    puliti = [x for x in b if abs(x - m) <= 3 * s]
+    if 2 <= len(puliti) < len(b) and sigma_breve(puliti) > 0:
+        m, s = media(puliti), sigma_breve(puliti)
+    return {"centro": m, "sigma": s, "n": BASE_N}
+
+
+def limiti_controllo(xs, base=None, rif=None):
+    """Carta dei singoli: centro, LCS e LCI (media ± 3σ di breve periodo), e LCS delle escursioni mobili.
+    Con ``rif`` (``{"centro", "sigma", "n"}``, la base salvata della quota) i limiti sono fissi: valgono per tutta la
+    serie e uno spostamento recente non li allarga. Con ``base`` i primi ``base`` pezzi; altrimenti tutti."""
     if len(xs) < 2:
         return None
+    if rif and rif.get("sigma"):
+        m, sb, n = rif["centro"], rif["sigma"], rif.get("n") or 0
+        return {"centro": m, "lcs": m + 3 * sb, "lci": m - 3 * sb, "sigma": sb, "mr_lcs": 3.267 * sb * D2, "base": n, "fissi": True}
     b = _base(xs, base)
     m, sb = media(b), sigma_breve(b)
-    return {"centro": m, "lcs": m + 3 * sb, "lci": m - 3 * sb, "sigma": sb, "mr_lcs": 3.267 * sb * D2, "base": len(b)}
+    return {"centro": m, "lcs": m + 3 * sb, "lci": m - 3 * sb, "sigma": sb, "mr_lcs": 3.267 * sb * D2, "base": len(b), "fissi": False}
 
 
 def tratto_tolleranza(limiti, eps=1e-6):
@@ -252,15 +274,18 @@ TESTI_REGOLE = {
 }
 
 
-def segnali(xs, base=None):
-    """Regole di Nelson 1-8 sulla carta dei singoli (centro = media, σ di breve periodo; con ``base`` quelle dei primi
-    ``base`` pezzi, come ``limiti_controllo``) ed EWMA rispetto alla prima metà della serie.
-    ``[{"regola", "da", "a", "sopra"?}]`` con gli indici della serie."""
+def segnali(xs, base=None, rif=None):
+    """Regole di Nelson 1-8 sulla carta dei singoli ed EWMA. Centro e σ: con ``rif`` quelli della base salvata (come
+    ``limiti_controllo``), con ``base`` dei primi ``base`` pezzi, altrimenti di tutti; l'EWMA parte dalla base
+    (o dalla prima metà della serie). ``[{"regola", "da", "a", "sopra"?}]`` con gli indici della serie."""
     n = len(xs)
     if n < 9:
         return []
-    b = _base(xs, base)
-    m, s = media(b), sigma_breve(b)
+    if rif and rif.get("sigma"):
+        m, s = rif["centro"], rif["sigma"]
+    else:
+        b = _base(xs, base)
+        m, s = media(b), sigma_breve(b)
     if s <= 0:
         return []
     z = [(x - m) / s for x in xs]
@@ -318,8 +343,11 @@ def segnali(xs, base=None):
         if s_["regola"] in (7, 8):
             s_.pop("sopra", None)
     # EWMA rispetto alla prima metà (il «prima»): tratti di allarme
-    base = xs[: max(9, n // 2)]
-    _v, allarmi = ewma(xs, media(base), sigma_breve(base) or s)
+    if rif and rif.get("sigma"):
+        _v, allarmi = ewma(xs, m, s)
+    else:
+        prima = xs[: max(9, n // 2)]
+        _v, allarmi = ewma(xs, media(prima), sigma_breve(prima) or s)
     for lato in (True, False):
         idx = [i for i, l in allarmi if l == lato]
         for a, b in _finestre(idx, 1):
