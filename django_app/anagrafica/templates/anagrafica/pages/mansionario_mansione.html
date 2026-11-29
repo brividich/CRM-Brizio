@@ -91,6 +91,7 @@
 
         {% if filtro_stato %}<p class="mns-filtro">Filtro: <strong>{{ filtro_stato_label }}</strong> · {{ persone|length }} su {{ n_persone }} · <a href="{{ u_mns }}#persone">Mostra tutte</a></p>{% endif %}
         {% if persone %}
+        {% if is_admin %}<p style="margin:0 0 8px;text-align:right;"><a class="fmd-btn fmd-btn-ghost fmd-btn-mini" href="{% url 'anagrafica:ruoli_in_blocco' %}?cosa=mansione&amp;mansione={{ mansione.pk }}&amp;modo_mansione=assegna&amp;filtro_mansione={{ mansione.pk }}" title="Più persone insieme (es. allineamento nuovo gestionale): «Mansioni in blocco» già aperto su questa mansione, con anteprima e conferma">Cambia il livello in blocco</a></p>{% endif %}
         <div class="fmd-tablewrap">
           <table class="fmd-table">
             <thead><tr><th>Persona</th><th>Livello</th><th>Esito</th><th>Cosa manca</th><th class="fmd-nowrap">In lista dal</th>{% if puo_valutare %}<th class="fmd-r">Azioni</th>{% endif %}</tr></thead>
@@ -289,7 +290,7 @@
           <div class="mns-corso-row">
             <select name="corso" class="fm-input fm-select js-searchable" data-placeholder="Cerca il corso per titolo o codice…" required>
               <option value="">— Cerca il corso —</option>
-              {% for c in corsi_opzioni %}<option value="{{ c.pk }}">[{{ c.codice }}] {{ c.titolo }}</option>{% endfor %}
+              {% regroup corsi_opzioni by tipo as gruppi_corsi %}{% for g in gruppi_corsi %}<optgroup label="{{ g.grouper|default:'Senza tipo' }}">{% for c in g.list %}<option value="{{ c.pk }}">[{{ c.codice }}] {{ c.titolo }}</option>{% endfor %}</optgroup>{% endfor %}
             </select>
             <span class="mns-corso-tipo">
               <label><input type="radio" name="tipo" value="obbligatorio" checked> Obbligatorio</label>
@@ -299,7 +300,7 @@
           </div>
         </form>
         <style>
-          .mns-corso-row{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;margin-top:8px;}
+          .mns-corso-row{flex:1 1 100%;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;margin-top:8px;}
           .mns-corso-tipo{display:inline-flex;gap:14px;font-size:12.5px;white-space:nowrap;}
           .mns-corso-tipo label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;}
           @media(max-width:700px){.mns-corso-row{grid-template-columns:1fr;}}

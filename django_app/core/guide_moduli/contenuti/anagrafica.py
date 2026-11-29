@@ -262,8 +262,20 @@ GUIDA = {
                       "competenza parte da una richiesta approvata: resta scritto chi ha chiesto, perché e chi ha "
                       "approvato."),
                 ("ul", [
-                    "«Nuova richiesta» (anche da «Il mio team» e dalla mansione in «Esplora la struttura»): scegli il "
-                    "tipo, la persona, la mansione o la competenza, il livello da raggiungere e il motivo.",
+                    "«Nuova richiesta» (anche da «Il mio team», dalla mansione in «Esplora la struttura» e dalla scheda "
+                    "della persona, «Nuova richiesta per questa persona»): scegli il tipo, la persona, la mansione o la "
+                    "competenza, il livello da raggiungere e il motivo. Da Esplora la struttura, con una sola persona sulla "
+                    "mansione, la persona è già scelta; con più persone ogni riga ha il suo «Nuova richiesta».",
+                    "«Situazione di …», accanto al modulo: le mansioni della persona con livello e stato (un clic ne sceglie "
+                    "una), il livello di oggi sulla mansione scelta, le competenze da colmare e gli avvisi prima di inviare: "
+                    "«ha già questa mansione», «al livello massimo», «mansione sospesa», «c'è già una richiesta aperta». "
+                    "Dall'avviso: «Chiedi la sospensione», «Chiedi la rimozione» e, per l'amministrazione dell'anagrafica, "
+                    "«Cambia il livello registrato»: apre «Ruoli e mansioni in blocco» → Mansioni già compilato con mansione, "
+                    "persona e livello di oggi; scegli il livello giusto, guarda l'anteprima e conferma. Per più persone insieme "
+                    "(es. allineamento nuovo gestionale) usa «Cambia il livello in blocco» nella scheda Persone della mansione. "
+                    "Il livello da raggiungere parte da quello appena sopra l'attuale.",
+                    "Dopo l'invio la richiesta mostra «← Torna a Esplora la struttura» (o «alla scheda della persona») "
+                    "se eri partito da lì.",
                     "Tipi: «Assegnazione di mansione», «Sospensione di mansione», «Rimozione di mansione», "
                     "«Acquisizione di competenza». Per sospendere o rimuovere il motivo è obbligatorio.",
                     "Chi può chiedere: il responsabile per le persone del suo team; HR e Direzione per assegnazioni e "
@@ -495,6 +507,34 @@ GUIDA = {
                     "Onboarding: le voci automatiche (visita, corso, DPI, account) hanno il pulsante per farle; quando "
                     "non resta niente da spuntare compare «✓ Chiudi la pratica».",
                     "Registro presenze: in alto «Lezione N →» per la successiva; all'ultima, «Esiti e completamenti →».",
+                ]),
+            ],
+        },
+        {
+            "id": "conformita-abilitazioni",
+            "titolo": "Abilitazioni: carrellista, PLE, BLS-D, primo soccorso, antincendio",
+            "blocchi": [
+                ("p", "Un'abilitazione è una voce del catalogo Qualifiche. Il corso la rilascia o la rinnova, la "
+                      "persona la possiede con la sua scadenza e l'attestato, e la pagina dell'abilitazione dice a chi serve."),
+                ("ul", [
+                    "Pagina dell'abilitazione, riquadro «Serve a»: si scelgono il «Ruolo» (es. Squadra Antincendio), la "
+                    "«Mansione di rischio» (es. CARRELLISTA) e il «Mezzo (categoria)» (es. Carrelli elevatori), poi «Salva». "
+                    "Con «Presenti in azienda» spuntato chi ce l'ha valida porta il bollino nella lista dei presenti.",
+                    "I quattro numeri in alto sono «Valide», «In scadenza» (entro 90 giorni), «Scadute» e «Mancanti»: "
+                    "gli stessi delle tabelle «Dipendenti che la possiedono» e «Richiesta a, ma mancante».",
+                    "Corsi collegati: ogni corso è «Corso base» o «Aggiornamento» (campo «Tipo di corso per "
+                    "l'abilitazione» nella scheda del corso). A chi manca l'abilitazione si propone il corso base, a "
+                    "chi scade l'aggiornamento.",
+                    "«Abilitazioni per reparto» (menu Competenze › Qualifiche): una riga per persona con le abilitazioni "
+                    "che ha e quelle che le servono; filtri «Reparto», «Abilitazione», «Stato»; «Stampa» fa un foglio "
+                    "per reparto, «Esporta» scarica Excel o PDF.",
+                    "Scheda dipendente, riquadro «Abilitazioni e qualifiche»: in alto «Le servono e non le ha», con il "
+                    "motivo e il corso da fare; accanto a quelle possedute «Serve per».",
+                    "«Il mio team»: riquadro «Abilitazioni» della persona scelta, con scadenza e stato.",
+                    "Scheda del mezzo (Asset): riquadro «Chi può usarlo» con le persone abilitate e la scadenza; chi ha "
+                    "l'abilitazione scaduta è segnato.",
+                    "Presenti in azienda: l'incarico (Primo Soccorso, Antincendio…) diventa grigio con «scaduta» se il "
+                    "ruolo chiede un'abilitazione che la persona non ha valida.",
                 ]),
             ],
         },
