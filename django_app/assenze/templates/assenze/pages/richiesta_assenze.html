@@ -287,33 +287,7 @@
                 </div>
 
                 <div class="abs-section-kicker">Orario di lavoro</div>
-                {% include "assenze/partials/_presenza_orari.html" with id_entrata="pres_entrata" id_uscita="pres_uscita" %}
-
-                <div class="abs-toggle-row">
-                  <label class="abs-toggle" style="margin:0;">
-                    <input type="checkbox" id="pres_toggle_pm" aria-controls="presenza-pm-section">
-                    <span class="abs-toggle-slider"></span>
-                  </label>
-                  <span class="abs-toggle-copy">
-                    <span class="abs-toggle-title">Secondo blocco dopo una pausa</span>
-                    <span class="abs-toggle-sub">Se rientri dopo una pausa (es. 08:00–12:00 e 13:00–17:00).</span>
-                  </span>
-                </div>
-
-                <div id="presenza-pm-section" class="abs-stack">
-                  <div class="abs-section-kicker">Secondo blocco</div>
-                  <div class="pt-orari-campi">
-                    <div class="abs-field">
-                      <label class="abs-field-label" for="pres_entrata_pm">Entrata</label>
-                      <input type="time" step="300" id="pres_entrata_pm" class="abs-input pt-time" value="14:00">
-                    </div>
-                    <span class="pt-orari-freccia" aria-hidden="true">→</span>
-                    <div class="abs-field">
-                      <label class="abs-field-label" for="pres_uscita_pm">Uscita</label>
-                      <input type="time" step="300" id="pres_uscita_pm" class="abs-input pt-time" value="18:00">
-                    </div>
-                  </div>
-                </div>
+                {% include "assenze/partials/_presenza_orari.html" with pfx="pres" %}
               </div>
             </div>
           </section>

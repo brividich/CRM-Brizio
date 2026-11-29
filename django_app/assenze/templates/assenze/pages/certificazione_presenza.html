@@ -120,7 +120,7 @@ body.theme-dark .cp-toggle-slider::before{background:var(--surface)}
             {% if edit_obj %}
               Aggiorna il record di {{ edit_obj.nome_dipendente }} del {{ edit_obj.data|date:"d-m-Y" }}.
             {% else %}
-              Scegli l'orario e, se serve, aggiungi il secondo blocco dopo la pausa.
+              Scegli l'orario e la pausa pranzo, oppure scrivi gli orari a mano.
             {% endif %}
           </p>
         </div>
@@ -151,50 +151,15 @@ body.theme-dark .cp-toggle-slider::before{background:var(--surface)}
             <div class="abs-panel-head">
               <div class="abs-panel-title-wrap">
                 <h3 class="abs-panel-title" style="font-size:18px;"><svg aria-hidden="true"><use href="#abs-i-clock"></use></svg>Orario di lavoro</h3>
-                <p class="abs-panel-subtitle">Scegli un orario o scrivi entrata e uscita a mano.</p>
+                <p class="abs-panel-subtitle">Scegli l'orario e la pausa pranzo, oppure scrivi gli orari a mano.</p>
               </div>
             </div>
             <div class="abs-panel-body">
               {% if edit_obj %}
-                {% include "assenze/partials/_presenza_orari.html" with id_entrata="cp_entrata" id_uscita="cp_uscita" nome_entrata="entrata_mattina" nome_uscita="uscita_mattina" val_entrata=edit_obj.entrata_mattina|time:"H:i" val_uscita=edit_obj.uscita_mattina|time:"H:i" err_entrata=form_errors.entrata_mattina err_uscita=form_errors.uscita_mattina %}
+                {% include "assenze/partials/_presenza_orari.html" with pfx="cp" con_nomi=True e1=edit_obj.entrata_mattina|time:"H:i" u1=edit_obj.uscita_mattina|time:"H:i" e2=edit_obj.entrata_pomeriggio|time:"H:i" u2=edit_obj.uscita_pomeriggio|time:"H:i" err_e1=form_errors.entrata_mattina err_u1=form_errors.uscita_mattina err_e2=form_errors.entrata_pomeriggio err_u2=form_errors.uscita_pomeriggio %}
               {% else %}
-                {% include "assenze/partials/_presenza_orari.html" with id_entrata="cp_entrata" id_uscita="cp_uscita" nome_entrata="entrata_mattina" nome_uscita="uscita_mattina" err_entrata=form_errors.entrata_mattina err_uscita=form_errors.uscita_mattina %}
+                {% include "assenze/partials/_presenza_orari.html" with pfx="cp" con_nomi=True err_e1=form_errors.entrata_mattina err_u1=form_errors.uscita_mattina err_e2=form_errors.entrata_pomeriggio err_u2=form_errors.uscita_pomeriggio %}
               {% endif %}
-            </div>
-          </div>
-
-          <label class="cp-toggle-row">
-            <span class="cp-toggle">
-              <input type="checkbox" name="turno_pomeriggio" id="cp-toggle-pm" {% if edit_obj and edit_obj.turno_pomeriggio %}checked{% endif %} onchange="document.getElementById('cp-pomeriggio-section').classList.toggle('visible',this.checked)">
-              <span class="cp-toggle-slider"></span>
-            </span>
-            <span>
-              <strong style="display:block;color:#166534;font-size:13px;">Secondo blocco dopo una pausa</strong>
-              <span style="display:block;color:#15803d;font-size:12px;">Attivalo se il dipendente rientra dopo una pausa (es. 08:00–12:00 e 13:00–17:00).</span>
-            </span>
-          </label>
-
-          <div id="cp-pomeriggio-section" class="abs-panel{% if edit_obj and edit_obj.turno_pomeriggio %} visible{% endif %}">
-            <div class="abs-panel-head">
-              <div class="abs-panel-title-wrap">
-                <h3 class="abs-panel-title" style="font-size:18px;"><svg aria-hidden="true"><use href="#abs-i-clock"></use></svg>Secondo blocco</h3>
-                <p class="abs-panel-subtitle">Entrata e uscita del rientro.</p>
-              </div>
-            </div>
-            <div class="abs-panel-body">
-              <div class="pt-orari-campi">
-                <div class="abs-field">
-                  <label class="abs-field-label" for="cp_entrata_pm">Entrata</label>
-                  <input type="time" step="300" id="cp_entrata_pm" name="entrata_pomeriggio" class="abs-input pt-time{% if form_errors.entrata_pomeriggio %} error{% endif %}" value="{% if edit_obj and edit_obj.entrata_pomeriggio %}{{ edit_obj.entrata_pomeriggio|time:'H:i' }}{% else %}14:00{% endif %}">
-                  {% if form_errors.entrata_pomeriggio %}<div class="abs-field-error">{{ form_errors.entrata_pomeriggio }}</div>{% endif %}
-                </div>
-                <span class="pt-orari-freccia" aria-hidden="true">→</span>
-                <div class="abs-field">
-                  <label class="abs-field-label" for="cp_uscita_pm">Uscita</label>
-                  <input type="time" step="300" id="cp_uscita_pm" name="uscita_pomeriggio" class="abs-input pt-time{% if form_errors.uscita_pomeriggio %} error{% endif %}" value="{% if edit_obj and edit_obj.uscita_pomeriggio %}{{ edit_obj.uscita_pomeriggio|time:'H:i' }}{% else %}18:00{% endif %}">
-                  {% if form_errors.uscita_pomeriggio %}<div class="abs-field-error">{{ form_errors.uscita_pomeriggio }}</div>{% endif %}
-                </div>
-              </div>
             </div>
           </div>
 
@@ -240,7 +205,7 @@ body.theme-dark .cp-toggle-slider::before{background:var(--surface)}
             <table class="abs-table">
               <thead>
                 <tr>
-                  <th>Dipendente</th><th>Data</th><th>Entrata</th><th>Uscita</th><th>Ore</th><th>Secondo blocco</th><th>Ore tot.</th><th>Note</th><th>Inserito da</th><th></th>
+                  <th>Dipendente</th><th>Data</th><th>Entrata</th><th>Uscita per pausa</th><th>Ore</th><th>Dopo la pausa</th><th>Ore tot.</th><th>Note</th><th>Inserito da</th><th></th>
                 </tr>
               </thead>
               <tbody>
@@ -249,9 +214,9 @@ body.theme-dark .cp-toggle-slider::before{background:var(--surface)}
                     <td data-label="Dipendente"><strong>{{ r.nome_dipendente }}</strong></td>
                     <td data-label="Data">{{ r.data|date:"d-m-Y" }}</td>
                     <td data-label="Entrata">{{ r.entrata_mattina|time:"H:i" }}</td>
-                    <td data-label="Uscita">{{ r.uscita_mattina|time:"H:i" }}</td>
+                    <td data-label="Uscita per pausa">{{ r.uscita_mattina|time:"H:i" }}</td>
                     <td data-label="Ore"><span class="abs-chip soft">{{ r.ore_mattina }}h</span></td>
-                    <td data-label="Secondo blocco">
+                    <td data-label="Dopo la pausa">
                       {% if r.turno_pomeriggio %}
                         <span class="abs-chip">{{ r.entrata_pomeriggio|time:"H:i" }} - {{ r.uscita_pomeriggio|time:"H:i" }}</span>
                       {% else %}-{% endif %}
@@ -288,11 +253,4 @@ body.theme-dark .cp-toggle-slider::before{background:var(--surface)}
 
 {% block assenze_shell_scripts %}
 <script src="{% static 'assenze/js/presenza_orari.js' %}?v=20261129" defer></script>
-<script>
-(function() {
-  var tog = document.getElementById('cp-toggle-pm');
-  var sec = document.getElementById('cp-pomeriggio-section');
-  if (tog && sec) sec.classList.toggle('visible', tog.checked);
-})();
-</script>
 {% endblock %}

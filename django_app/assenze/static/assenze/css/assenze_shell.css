@@ -707,3 +707,22 @@ body.theme-dark .pt-preset-sera .pt-preset-ico { background: rgba(67,56,202,.25)
 body.theme-dark .pt-preset-giorno .pt-preset-ico { background: rgba(3,105,161,.25); color: #7dd3fc; }
 body.theme-dark .pt-orari-durata { background: rgba(20,184,166,.18); color: #5eead4; }
 body.theme-dark .pt-orari-durata.is-error { background: rgba(185,28,28,.22); color: #fca5a5; }
+.pt-pause { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px; background: var(--surface-alt, #f8fafc); border: 1px dashed var(--border, #e2e8f0); }
+.pt-pause[hidden] { display: none; }
+.pt-pause-label { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--text-mid, #475569); margin-right: 4px; }
+.pt-pausa {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 14px; border-radius: 999px;
+  border: 1.5px solid var(--border, #e2e8f0); background: var(--surface, #fff); color: var(--text, #0f172a);
+  font-family: inherit; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.pt-pausa[hidden] { display: none; }
+.pt-pausa small { font-weight: 600; color: var(--text-light, #64748b); }
+.pt-pausa:hover { border-color: #5eead4; }
+.pt-pausa.is-active { border-color: #14b8a6; background: #f0fdfa; box-shadow: 0 0 0 3px rgba(20,184,166,.15); }
+.pt-righe { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pt-riga { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--border, #e2e8f0); border-radius: 12px; }
+.pt-riga-titolo { font-size: 13px; font-weight: 800; color: var(--text, #0f172a); }
+.pt-orari-esito { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-height: 30px; }
+@media (max-width: 760px) { .pt-righe { grid-template-columns: 1fr; } }
+body.theme-dark .pt-pausa.is-active { background: rgba(20,184,166,.14); border-color: #2dd4bf; }
+body.theme-dark .pt-pausa:hover { border-color: #2dd4bf; }

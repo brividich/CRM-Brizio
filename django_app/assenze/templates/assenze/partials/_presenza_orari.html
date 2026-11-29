@@ -1,12 +1,15 @@
 {% comment %}
-Orario di «Certifica presenza»: quattro orari proposti + entrata/uscita modificabili.
-Parametri: id_entrata, id_uscita, nome_entrata, nome_uscita (vuoti = compilati da JS),
-val_entrata, val_uscita, err_entrata, err_uscita. Comportamento in assenze/js/presenza_orari.js.
+Orario di «Certifica presenza»: quattro orari proposti con le loro pause pranzo, poi
+due righe modificabili «Prima della pausa pranzo» / «Dopo la pausa pranzo».
+Parametri: pfx (prefisso degli id), con_nomi (True = i campi hanno name e si inviano),
+e1 u1 e2 u2 (valori iniziali), err_e1 err_u1 err_e2 err_u2.
+Campi inviati: entrata_mattina, uscita_mattina, entrata_pomeriggio, uscita_pomeriggio.
+Comportamento in assenze/js/presenza_orari.js.
 {% endcomment %}
 <div class="pt-orari" data-pres-orari>
   <div class="pt-preset-grid" role="group" aria-label="Orari proposti">
     {% for p in presenza_preset %}
-      <button type="button" class="pt-preset pt-preset-{{ p.icona }}" data-preset-entrata="{{ p.entrata }}" data-preset-uscita="{{ p.uscita }}" aria-pressed="false">
+      <button type="button" class="pt-preset pt-preset-{{ p.icona }}" data-preset="{{ forloop.counter0 }}" aria-pressed="false">
         <span class="pt-preset-ico" aria-hidden="true">
           {% if p.icona == "alba" %}
             <svg viewBox="0 0 24 24"><path d="M12 3v3M4.9 7.9l1.4 1.4M19.1 7.9l-1.4 1.4M2 17h20M7 17a5 5 0 0 1 10 0M5 21h14"/></svg>
@@ -17,24 +20,59 @@ val_entrata, val_uscita, err_entrata, err_uscita. Comportamento in assenze/js/pr
           {% endif %}
         </span>
         <span class="pt-preset-ore">{{ p.entrata }} – {{ p.uscita }}</span>
-        <span class="pt-preset-nome">{{ p.nome }} · {{ p.durata }}</span>
+        <span class="pt-preset-nome">{{ p.nome }}</span>
       </button>
     {% endfor %}
   </div>
 
-  <div class="pt-orari-campi">
-    <div class="abs-field">
-      <label class="abs-field-label" for="{{ id_entrata }}">Entrata</label>
-      <input type="time" step="300" class="abs-input pt-time{% if err_entrata %} error{% endif %}" id="{{ id_entrata }}"{% if nome_entrata %} name="{{ nome_entrata }}"{% endif %} value="{{ val_entrata|default:'06:00' }}" data-pres-entrata>
-      {% if err_entrata %}<div class="abs-field-error">{{ err_entrata }}</div>{% endif %}
-    </div>
-    <span class="pt-orari-freccia" aria-hidden="true">→</span>
-    <div class="abs-field">
-      <label class="abs-field-label" for="{{ id_uscita }}">Uscita</label>
-      <input type="time" step="300" class="abs-input pt-time{% if err_uscita %} error{% endif %}" id="{{ id_uscita }}"{% if nome_uscita %} name="{{ nome_uscita }}"{% endif %} value="{{ val_uscita|default:'14:00' }}" data-pres-uscita>
-      {% if err_uscita %}<div class="abs-field-error">{{ err_uscita }}</div>{% endif %}
-    </div>
-    <div class="pt-orari-durata" data-pres-durata aria-live="polite"></div>
+  <div class="pt-pause" data-pres-pause hidden>
+    <span class="pt-pause-label">Pausa pranzo</span>
+    {% for p in presenza_preset %}
+      {% for v in p.varianti %}
+        <button type="button" class="pt-pausa" data-pausa-di="{{ forloop.parentloop.counter0 }}" data-e1="{{ v.e1 }}" data-u1="{{ v.u1 }}" data-e2="{{ v.e2 }}" data-u2="{{ v.u2 }}" aria-pressed="false" hidden>
+          {{ v.pausa }} <small>· {{ v.durata }}</small>
+        </button>
+      {% endfor %}
+    {% endfor %}
   </div>
-  <p class="pt-orari-nota" data-pres-nota hidden></p>
+
+  <div class="pt-righe">
+    <div class="pt-riga">
+      <span class="pt-riga-titolo">Prima della pausa pranzo</span>
+      <div class="pt-orari-campi">
+        <div class="abs-field">
+          <label class="abs-field-label" for="{{ pfx }}_e1">Entrata</label>
+          <input type="time" step="300" class="abs-input pt-time{% if err_e1 %} error{% endif %}" id="{{ pfx }}_e1"{% if con_nomi %} name="entrata_mattina"{% endif %} value="{{ e1|default:'' }}" data-pres-e1>
+        </div>
+        <span class="pt-orari-freccia" aria-hidden="true">→</span>
+        <div class="abs-field">
+          <label class="abs-field-label" for="{{ pfx }}_u1">Uscita</label>
+          <input type="time" step="300" class="abs-input pt-time{% if err_u1 %} error{% endif %}" id="{{ pfx }}_u1"{% if con_nomi %} name="uscita_mattina"{% endif %} value="{{ u1|default:'' }}" data-pres-u1>
+        </div>
+      </div>
+      {% if err_e1 %}<div class="abs-field-error">{{ err_e1 }}</div>{% endif %}
+      {% if err_u1 %}<div class="abs-field-error">{{ err_u1 }}</div>{% endif %}
+    </div>
+    <div class="pt-riga">
+      <span class="pt-riga-titolo">Dopo la pausa pranzo</span>
+      <div class="pt-orari-campi">
+        <div class="abs-field">
+          <label class="abs-field-label" for="{{ pfx }}_e2">Entrata</label>
+          <input type="time" step="300" class="abs-input pt-time{% if err_e2 %} error{% endif %}" id="{{ pfx }}_e2"{% if con_nomi %} name="entrata_pomeriggio"{% endif %} value="{{ e2|default:'' }}" data-pres-e2>
+        </div>
+        <span class="pt-orari-freccia" aria-hidden="true">→</span>
+        <div class="abs-field">
+          <label class="abs-field-label" for="{{ pfx }}_u2">Uscita</label>
+          <input type="time" step="300" class="abs-input pt-time{% if err_u2 %} error{% endif %}" id="{{ pfx }}_u2"{% if con_nomi %} name="uscita_pomeriggio"{% endif %} value="{{ u2|default:'' }}" data-pres-u2>
+        </div>
+      </div>
+      {% if err_e2 %}<div class="abs-field-error">{{ err_e2 }}</div>{% endif %}
+      {% if err_u2 %}<div class="abs-field-error">{{ err_u2 }}</div>{% endif %}
+    </div>
+  </div>
+
+  <div class="pt-orari-esito">
+    <span class="pt-orari-durata" data-pres-durata aria-live="polite"></span>
+    <span class="pt-orari-nota" data-pres-nota hidden></span>
+  </div>
 </div>

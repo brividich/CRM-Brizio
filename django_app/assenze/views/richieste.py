@@ -2063,21 +2063,40 @@ def export_assenze_car_csv(request):
 # ---------------------------------------------------------------------------
 
 def _presenza_preset() -> list[dict]:
-    """Orari proposti di «Certifica presenza» con la durata da mostrare (es. «8 h»)."""
+    """Orari proposti di «Certifica presenza» con le varianti di pausa pranzo.
+
+    Ogni variante dà le due righe: prima della pausa (entrata → inizio pausa) e
+    dopo la pausa (fine pausa → uscita), con le ore lavorate (es. «7 h 30 min»).
+    """
     from ..constants import PRESENZA_PRESET
+
+    def _min(hhmm: str) -> int:
+        h, m = (int(x) for x in hhmm.split(":"))
+        return h * 60 + m
+
+    def _durata(minuti: int) -> str:
+        ore, resto = divmod(minuti, 60)
+        return f"{ore} h {resto} min" if resto else f"{ore} h"
 
     out = []
     for p in PRESENZA_PRESET:
-        eh, em = (int(x) for x in p["entrata"].split(":"))
-        uh, um = (int(x) for x in p["uscita"].split(":"))
-        minuti = (uh * 60 + um) - (eh * 60 + em)
-        ore, resto = divmod(minuti, 60)
-        out.append({**p, "durata": f"{ore} h {resto} min" if resto else f"{ore} h"})
+        varianti = []
+        for inizio, fine in p["pause"]:
+            lavorato = (_min(inizio) - _min(p["entrata"])) + (_min(p["uscita"]) - _min(fine))
+            varianti.append({
+                "pausa": f"{inizio}–{fine}",
+                "e1": p["entrata"], "u1": inizio, "e2": fine, "u2": p["uscita"],
+                "durata": _durata(lavorato),
+            })
+        out.append({
+            "nome": p["nome"], "icona": p["icona"], "entrata": p["entrata"], "uscita": p["uscita"],
+            "varianti": varianti,
+        })
     return out
 
 
 def _errori_orari_presenza(entrata, uscita, entrata_2=None, uscita_2=None, secondo_blocco=False) -> dict:
-    """Controlli sugli orari: l'uscita dopo l'entrata, il secondo blocco dopo il primo.
+    """Controlli sugli orari: l'uscita dopo l'entrata, il rientro dalla pausa pranzo dopo l'uscita.
 
     Senza questo controllo un'uscita prima dell'entrata finiva in un record da 0 ore
     (pagina admin) o veniva «corretta» a entrata + 30 minuti (nuova richiesta).
@@ -2097,7 +2116,7 @@ def _errori_orari_presenza(entrata, uscita, entrata_2=None, uscita_2=None, secon
         if entrata_2 is not None and uscita_2 is not None and uscita_2 <= entrata_2:
             errori["uscita_pomeriggio"] = "L'uscita deve essere dopo l'entrata."
         if entrata_2 is not None and uscita is not None and entrata_2 < uscita:
-            errori["entrata_pomeriggio"] = "Il secondo blocco deve iniziare dopo l'uscita del primo."
+            errori["entrata_pomeriggio"] = "Il rientro deve essere dopo l'uscita per la pausa."
     return errori
 
 
@@ -2174,9 +2193,10 @@ def certificazione_presenza(request):
         data  = (request.POST.get("data") or "").strip()
         em    = (request.POST.get("entrata_mattina") or "").strip()
         um    = (request.POST.get("uscita_mattina")  or "").strip()
-        tp    = bool(request.POST.get("turno_pomeriggio"))
         ep    = (request.POST.get("entrata_pomeriggio") or "").strip()
         up    = (request.POST.get("uscita_pomeriggio")  or "").strip()
+        # «Dopo la pausa pranzo»: conta se compilata (niente più interruttore).
+        tp    = bool(ep or up)
         note  = (request.POST.get("note") or "").strip()
 
         if not nome:
@@ -2189,9 +2209,9 @@ def certificazione_presenza(request):
             form_errors["uscita_mattina"] = "Campo obbligatorio."
         if tp:
             if not ep:
-                form_errors["entrata_pomeriggio"] = "Obbligatorio se turno pomeriggio attivo."
+                form_errors["entrata_pomeriggio"] = "Dopo la pausa pranzo servono entrata e uscita."
             if not up:
-                form_errors["uscita_pomeriggio"] = "Obbligatorio se turno pomeriggio attivo."
+                form_errors["uscita_pomeriggio"] = "Dopo la pausa pranzo servono entrata e uscita."
 
         if not form_errors:
             from datetime import date as date_type, time as time_type
