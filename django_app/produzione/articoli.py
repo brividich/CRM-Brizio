@@ -197,7 +197,7 @@ def analizza(a: ArticoloPN) -> None:
     ogni quota salvata compressa in ``QuotaCapacita`` (le pagine la leggono senza ricalcolare)."""
     inizio = timezone.now()
     finestra = cmm.finestra()
-    righe = cmm.analisi_pn(a.pn, finestra)
+    righe = cmm.analisi_pn(a.pn, finestra, in_cache=False)
     # i numeri del P/N contano solo i programmi in uso (``attiva``): un programma vecchio non tiene il P/N «da guardare»
     in_uso = [r for r in righe if r.get("attiva", True)]
     valori = [r["indice"] for r in in_uso if r["indice"] is not None]      # il peggiore fra Cpk e Ppk

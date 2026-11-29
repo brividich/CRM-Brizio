@@ -26,6 +26,19 @@ def prepara(apps, schema_editor):
         analizzati.filter(pn__in=Quota.objects.filter(dati="").values("pn")).update(da_rifare=True)
 
 
+def svuota_cache_analisi(apps, schema_editor):
+    """Le analisi dei P/N tenute nella cache su database (chiavi «prod_cmm_analisi…», più di 1 GB in prod il 29/11):
+    ora l'analisi si salva in QuotaCapacita e la cache non serve più. È solo cache: si ricalcola se serve."""
+    from django.conf import settings
+
+    conf = settings.CACHES.get("default", {})
+    tabella = conf.get("LOCATION") if "cache_db" in conf.get("BACKEND", "") or "db.DatabaseCache" in conf.get("BACKEND", "") else None
+    if not tabella or tabella not in schema_editor.connection.introspection.table_names():
+        return
+    with schema_editor.connection.cursor() as cur:
+        cur.execute(f"DELETE FROM {schema_editor.connection.ops.quote_name(tabella)} WHERE cache_key LIKE %s", ["%prod_cmm_analisi%"])
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -150,4 +163,5 @@ class Migration(migrations.Migration):
             field=models.TextField(blank=True, default='', help_text="Vecchio formato dell'analisi (JSON in chiaro): la manutenzione lo comprime in ``dati_z`` e lo svuota."),
         ),
         migrations.RunPython(prepara, migrations.RunPython.noop),
+        migrations.RunPython(svuota_cache_analisi, migrations.RunPython.noop),
     ]

@@ -207,7 +207,7 @@ SEZIONI: list[dict] = [
             ("p", "«Quote CMM» (scheda della sezione): in alto P/N attivi (report negli ultimi 90 giorni, si cambia in "
                   "Impostazioni), P/N con fuori negli ultimi 30 giorni, quote sotto obiettivo, quote in deriva e report letti oggi."
                   " I filtri della mappa: «Da guardare», «Attivi», «Fermi» (nessun report da 90 giorni: mai «da guardare», "
-                  "segnati «fermo»), «Tutti», più «Cerca P/N»; la mappa mostra al massimo 200 righe, gli altri si trovano cercando." La «Mappa qualità» ha una riga per P/N e una colonna per "
+                  "segnati «fermo»), «Tutti», più «Cerca P/N»; la mappa mostra al massimo 200 righe, gli altri si trovano cercando. La «Mappa qualità» ha una riga per P/N e una colonna per "
                   "settimana (ultime 12, «S» e numero della settimana): in ogni casella i report con quote fuori su quelli "
                   "misurati, verde senza fuori, giallo fino al 12%, rosa fino al 25%, rosso oltre; «·» nessun report. Clic su una "
                   "casella: i report di quel P/N in quella settimana; clic sul P/N: la sua Qualità CMM. Poi «Fuori ora», «Cpk < "

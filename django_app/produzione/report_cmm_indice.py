@@ -780,7 +780,7 @@ def _ripetibilita(tutti, rep, banda) -> dict | None:
     return spc.ripetibilita(diff, banda)
 
 
-def analisi_pn(pn: str, ultimi: int | None = None) -> list[dict]:
+def analisi_pn(pn: str, ultimi: int | None = None, in_cache: bool = True) -> list[dict]:
     """Ogni quota di ogni programma del P/N sugli ultimi ``ultimi`` report validi (esclusi fuori, rimisure fuori):
     fuori nell'ultimo report, volte fuori, capacità (``spc.capacita``: Cpk, Ppk, ``indice`` = il peggiore dei due,
     intervallo e verdetto), deriva con forchetta, rischio del prossimo pezzo, limiti di controllo, segnali, punti di
@@ -795,7 +795,7 @@ def analisi_pn(pn: str, ultimi: int | None = None) -> list[dict]:
     firma_basi = max((b["base_il"] for b in basi.values() if b["base_il"]), default=None)
     chiave = (f"prod_cmm_analisi6:{pn}:{ultimi}:{giorni_attivo()}:{firma['m']}:{firma['e']}:{firma_basi}:"
               f"{AliasQuotaCMM.objects.filter(pn=pn).count()}")
-    trovato = cache.get(chiave)
+    trovato = cache.get(chiave) if in_cache else None
     if trovato is not None:
         return trovato
     out = []
@@ -875,7 +875,10 @@ def analisi_pn(pn: str, ultimi: int | None = None) -> list[dict]:
     soglia = max(date_prog) - timedelta(days=giorni_attivo()) if date_prog else None
     for r in out:
         r["attiva"] = soglia is None or (bool(r.get("ultima_data")) and date.fromisoformat(r["ultima_data"]) >= soglia)
-    cache.set(chiave, out, 6 * 3600)
+    if in_cache:
+        # solo per un P/N mai analizzato, mentre la coda lo calcola: l'analisi vera si salva in QuotaCapacita.
+        # La cache è sul database: tenerci le analisi di tutti i P/N per ore occupava più di 1 GB (27-29/11).
+        cache.set(chiave, out, 15 * 60)
     return out
 
 

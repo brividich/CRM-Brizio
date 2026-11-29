@@ -240,3 +240,23 @@ class UniteECompresseTests(VeloceBase):
         self.assertEqual(q.dati, "")
         self.assertEqual(cmm.decomprimi(q.dati_z)["serie"], [[1.0, 0, 1]])
         self.assertEqual(cmm.comprimi_vecchie(5), 0)
+
+
+class SpazioTests(VeloceBase):
+    def test_il_giro_non_riempie_la_cache_ne_l_audit(self):
+        from django.core.cache import cache
+
+        from core.audit_policy import EXCLUDED_MODELS
+        from core.models import AuditLog
+
+        self.serie(6)
+        cache.clear()
+        a = ArticoloPN.objects.create(pn="PN-ALFA-1")
+        prima = AuditLog.objects.filter(modulo="produzione", azione__startswith="auto_").exclude(dettaglio__model="ArticoloPN").count()
+        with mock.patch.object(cache, "set", wraps=cache.set) as scrivi:
+            articoli.analizza(a)
+        self.assertFalse([c for c in scrivi.call_args_list if "prod_cmm_analisi" in str(c.args[0])])
+        self.assertTrue({"produzione.cartellareportcmm", "produzione.misuracmm", "produzione.reportcmm",
+                         "produzione.quotacapacita"} <= EXCLUDED_MODELS)
+        dopo = AuditLog.objects.filter(modulo="produzione", azione__startswith="auto_").exclude(dettaglio__model="ArticoloPN").count()
+        self.assertEqual(dopo - prima, 0)          # niente righe d'audit per quote e misure calcolate dal giro

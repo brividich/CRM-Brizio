@@ -37,9 +37,14 @@ def run_manutenzione_db():
         return {"saltata": "giro dei report in corso"}
     from . import manutenzione_db
 
+    from .models import QuotaCapacita
+
+    compresse = indice.comprimi_vecchie(20 * 60)      # vecchio JSON in chiaro → compresso
     esito = manutenzione_db.manutenzione()
     esito = dict(esito) if isinstance(esito, dict) else {"esito": esito}
-    esito["analisi_compresse"] = indice.comprimi_vecchie(20 * 60)      # vecchio JSON in chiaro → compresso
+    esito["analisi_compresse"] = compresse
+    if compresse and not QuotaCapacita.objects.exclude(dati="").exists():      # finito: lo spazio torna libero
+        esito["quote_ricostruite"] = manutenzione_db.ricostruisci_quote()
     return esito
 
 
