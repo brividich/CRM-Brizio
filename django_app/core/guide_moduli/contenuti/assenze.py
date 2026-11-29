@@ -189,8 +189,18 @@ GUIDA = {
                 ("p", "Serve quando eri al lavoro ma la timbratura manca (per esempio una trasferta)."),
                 ("passi", [
                     "Clicca «Certifica presenza».",
-                    "Compila data e orari e clicca «Salva certificazione».",
+                    "In «Orario di lavoro» clicca uno dei quattro orari: «06:00 – 14:00» (Turno 8h mattina), "
+                    "«14:00 – 22:00» (Turno 8h pomeriggio), «08:00 – 17:00» (Turno normale) o «09:00 – 18:00» (Turno normale 2).",
+                    "Sotto, in «Pausa pranzo», scegli la tua pausa (es. «12:00–12:30» o «12:30–13:00» per il turno di mattina): "
+                    "si compilano le due righe «Prima della pausa pranzo» e «Dopo la pausa pranzo». In fondo vedi le ore lavorate (es. «Lavorate 7 h 30 min»).",
+                    "Se il tuo orario è diverso correggi le ore a mano: la scelta si spegne e compare «Orario personalizzato». "
+                    "Senza pausa pranzo lascia vuota la riga «Dopo la pausa pranzo».",
+                    "Compila la data e clicca «Salva certificazione» (dalla nuova richiesta: «Conferma invio»).",
                     "Per correggerla usa «Modifica» nella tabella «Certificazioni registrate».",
+                ]),
+                ("def", [
+                    ("Uscita prima dell'entrata", "non si salva: compare «L'uscita deve essere dopo l'entrata». "
+                     "Il rientro dalla pausa pranzo deve essere dopo l'uscita per la pausa."),
                 ]),
                 ("p", "La certificazione salvata da questa pagina è già approvata: parte subito la mail "
                       "«Certificazione presenza approvata» al dipendente e a chi l'ha inserita, con assenza@ in copia. "

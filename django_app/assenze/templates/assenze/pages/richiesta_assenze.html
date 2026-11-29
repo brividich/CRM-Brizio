@@ -286,73 +286,8 @@
                   <input type="date" id="presenza_data" class="abs-input" value="{{ form_data.date_start|default:'' }}">
                 </div>
 
-                <div class="abs-section-kicker">Turno mattina</div>
-                <div class="abs-fields-2">
-                  <div class="abs-field">
-                    <label>Entrata mattina</label>
-                    <div class="abs-time-row">
-                      <select id="pres_em_h" class="abs-select">
-                        {% for h in ore_mattina_list %}<option value="{{ h }}">{{ h }}</option>{% endfor %}
-                      </select>
-                      <span class="abs-time-sep">:</span>
-                      <select id="pres_em_m" class="abs-select">
-                        {% for m in minuti_list %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
-                      </select>
-                    </div>
-                  </div>
-                  <div class="abs-field">
-                    <label>Uscita mattina</label>
-                    <div class="abs-time-row">
-                      <select id="pres_um_h" class="abs-select">
-                        {% for h in ore_mattina_list %}<option value="{{ h }}" {% if h == "13" %}selected{% endif %}>{{ h }}</option>{% endfor %}
-                      </select>
-                      <span class="abs-time-sep">:</span>
-                      <select id="pres_um_m" class="abs-select">
-                        {% for m in minuti_list %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="abs-toggle-row">
-                  <label class="abs-toggle" style="margin:0;">
-                    <input type="checkbox" id="pres_toggle_pm" aria-controls="presenza-pm-section">
-                    <span class="abs-toggle-slider"></span>
-                  </label>
-                  <span class="abs-toggle-copy">
-                    <span class="abs-toggle-title">Turno pomeriggio aggiuntivo</span>
-                  </span>
-                </div>
-
-                <div id="presenza-pm-section" class="abs-stack">
-                  <div class="abs-section-kicker">Turno pomeriggio</div>
-                  <div class="abs-fields-2">
-                    <div class="abs-field">
-                      <label>Entrata pomeriggio</label>
-                      <div class="abs-time-row">
-                        <select id="pres_ep_h" class="abs-select">
-                          {% for h in ore_pom_list %}<option value="{{ h }}" {% if h == "14" %}selected{% endif %}>{{ h }}</option>{% endfor %}
-                        </select>
-                        <span class="abs-time-sep">:</span>
-                        <select id="pres_ep_m" class="abs-select">
-                          {% for m in minuti_list %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
-                        </select>
-                      </div>
-                    </div>
-                    <div class="abs-field">
-                      <label>Uscita pomeriggio</label>
-                      <div class="abs-time-row">
-                        <select id="pres_up_h" class="abs-select">
-                          {% for h in ore_pom_list %}<option value="{{ h }}" {% if h == "18" %}selected{% endif %}>{{ h }}</option>{% endfor %}
-                        </select>
-                        <span class="abs-time-sep">:</span>
-                        <select id="pres_up_m" class="abs-select">
-                          {% for m in minuti_list %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                <div class="abs-section-kicker">Orario di lavoro</div>
+                {% include "assenze/partials/_presenza_orari.html" with pfx="pres" %}
               </div>
             </div>
           </section>
@@ -425,5 +360,6 @@
 
 {% block assenze_shell_scripts %}
   {% load static %}
-  <script src="{% static 'assenze/js/richiesta.js' %}" defer></script>
+  <script src="{% static 'assenze/js/presenza_orari.js' %}?v=20261129" defer></script>
+  <script src="{% static 'assenze/js/richiesta.js' %}?v=20261129" defer></script>
 {% endblock %}
