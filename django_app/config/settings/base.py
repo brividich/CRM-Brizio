@@ -13,6 +13,11 @@ from config.app_version import (
     load_app_version,
 )
 from config.env_config import iter_runtime_env_paths, load_dotenv_into_environ
+from config.nomi_processi import allinea_figli
+
+# Servizio avviato dalla copia con nome dell'interprete (hub-qcluster.exe...): anche i
+# processi figli devono partire da lì (config/nomi_processi.py).
+allinea_figli()
 
 # mssql-django 1.6 non riconosce ancora SQL Server major version 17.
 # Trattiamo v17 come compatibile con il profilo 2022 per evitare blocchi in startup.
@@ -694,6 +699,27 @@ def build_sqlite_database() -> dict:
     }
 
 
+def nome_applicazione_db() -> str:
+    """Nome con cui il processo si presenta a SQL Server (``program_name`` delle sessioni).
+
+    Senza, ogni connessione risulta «Python» e nelle diagnosi non si distingue il sito
+    dal qcluster. ``DB_APP_NAME`` lo fissa a mano; altrimenti ``HUB-web`` per il sito
+    (``HUB_PROCESS_ROLE``) e ``HUB-<comando>`` per i comandi di ``manage.py``.
+    """
+    import re
+
+    def pulito(testo: str) -> str:
+        return re.sub(r"[^A-Za-z0-9_.-]", "", testo)[:40]
+
+    esplicito = pulito(env("DB_APP_NAME", "").strip())
+    if esplicito:
+        return esplicito
+    ruolo = env("HUB_PROCESS_ROLE", "").strip()
+    if not ruolo and len(sys.argv) > 1 and Path(sys.argv[0]).name == "manage.py" and not sys.argv[1].startswith("-"):
+        ruolo = sys.argv[1]
+    return f"HUB-{pulito(ruolo) or 'python'}"
+
+
 def build_sqlserver_database() -> dict:
     driver = env("DB_DRIVER", "ODBC Driver 18 for SQL Server")
     db_user = env("DB_USER", "")
@@ -707,6 +733,7 @@ def build_sqlserver_database() -> dict:
         extra_params += f"Encrypt={'yes' if env_bool('DB_ENCRYPT', True) else 'no'};"
     if not db_user:
         extra_params += "Trusted_Connection=yes;"
+    extra_params += f"APP={nome_applicazione_db()};"
     # Timeout query in secondi (0 = illimitato, default pyodbc). Senza, una connessione
     # caduta o un lock appeso bloccano il processo per sempre: il launcher del qcluster
     # lo imposta, cosi' il cluster va in errore e riparte invece di restare appeso.

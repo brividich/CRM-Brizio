@@ -88,6 +88,22 @@ if (-not (Test-Path $CurrentDir)) {
     exit 1
 }
 
+# -- Eseguibile con nome ---------------------------------------------------
+# In Gestione attivita' il servizio compare come hub-qcluster.exe invece di python.exe:
+# config/nomi_processi.py prepara nel venv una copia dell'interprete con quel
+# nome. Se la copia non e' pronta o non supera la prova si resta su python.exe.
+$NamedExe   = Join-Path $EnvRoot "venv\Scripts\hub-qcluster.exe"
+$ServiceExe = $VenvPython
+try {
+    Push-Location $CurrentDir
+    try { $named = @(& $VenvPython -m config.nomi_processi qcluster 2>$null) } finally { Pop-Location }
+    $candidate = if ($named.Count) { ([string]$named[-1]).Trim() } else { "" }
+    if ($LASTEXITCODE -eq 0 -and $candidate -and (Test-Path -LiteralPath $candidate -PathType Leaf)) { $ServiceExe = $candidate }
+} catch {
+    Write-Log "Eseguibile con nome non disponibile, si usa python.exe: $_" "WARN"
+}
+Write-Log "Eseguibile del servizio: $ServiceExe"
+
 $rootBytes = [Text.Encoding]::UTF8.GetBytes($EnvRoot.ToLowerInvariant())
 $rootHash = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($rootBytes)).Replace("-", "").Substring(0, 16)
 $clusterMutex = [Threading.Mutex]::new($false, "Global\NovicromQCluster_$rootHash")
@@ -103,8 +119,8 @@ Write-Log "=== qcluster START (env=$Environment, pid=$PID) ==="
 # un secondo cluster sulla stessa coda. Qui teniamo il mutex, quindi ogni
 # qcluster di questo venv e' un residuo: si chiude con tutto l'albero.
 try {
-    $leftovers = @(Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" -OperationTimeoutSec 10 -ErrorAction Stop |
-        Where-Object { $_.ExecutablePath -eq $VenvPython -and $_.CommandLine -match '\bqcluster\b' })
+    $leftovers = @(Get-CimInstance Win32_Process -Filter "Name = 'python.exe' OR Name = 'hub-qcluster.exe'" -OperationTimeoutSec 10 -ErrorAction Stop |
+        Where-Object { $_.ExecutablePath -in @($VenvPython, $NamedExe) -and $_.CommandLine -match '\bqcluster\b' })
     foreach ($old in $leftovers) {
         & "$env:SystemRoot\System32\taskkill.exe" /PID $old.ProcessId /T /F 2>&1 | Out-Null
         Write-Log "Chiuso qcluster residuo di un launcher precedente (PID $($old.ProcessId))." "WARN"
@@ -176,7 +192,7 @@ while ($true) {
         # Query SQL con timeout: una connessione morta (riavvio SQL) diventa un errore
         # invece di appendere il cluster per sempre. Sovrascrivibile da ambiente.
         if (-not $env:DB_QUERY_TIMEOUT) { $env:DB_QUERY_TIMEOUT = "300" }
-        $proc = Start-Process -FilePath $VenvPython `
+        $proc = Start-Process -FilePath $ServiceExe `
             -ArgumentList @("manage.py", "qcluster", "--settings=$Settings") `
             -WorkingDirectory $CurrentDir -WindowStyle Hidden -PassThru `
             -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath -ErrorAction Stop
