@@ -84,12 +84,15 @@ def invito_del_giorno(ospite: Ospite) -> Preregistrazione | None:
 
 def dopo_ingresso(visita: Visita) -> None:
     """Gancio di ``registra_ingresso``: chi entra senza codice ma ha un invito di gruppo per oggi."""
-    if visita.creata_da in ("PREREG", "GRUPPO", "IMPORT"):
+    if visita.creata_da in ("PREREG", "GRUPPO", "IMPORT", "INVITO_GRUPPO"):
         return
     try:
         with transaction.atomic():
             pre = invito_del_giorno(visita.ospite)
             if pre is None:
+                from .invito_multiplo import aggancia
+
+                aggancia(visita)  # invito multiplo di oggi: il chiosco proporrà «Sei insieme a…?»
                 return
             pre = Preregistrazione.objects.select_for_update().get(pk=pre.pk)
             if pre.usata_il:

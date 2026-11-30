@@ -9,6 +9,15 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Reception: invito per più persone
+- Modulo «+ Invito» con «+ Aggiungi una persona» (fino a 20, email diverse): un invito e un codice a testa con lo stesso gruppo, sala ed evento Outlook sul primo, una sola mail al referente con tutti i nomi (`django_app/reception/views.py`, `mail.py`, `templates/reception/_form_invito.html`, `preregistrazioni.html`, `_stile.html`, nuovo `static/reception/invito_persone.js`).
+- Chiosco: chi del gruppo entra per primo (codice, QR o nome) vede «Sei insieme a…?» con gli altri spuntati; alla conferma entrano tutti con un cartellino a testa (finiti = senza, «passate dalla reception») e l'informativa è accettata da chi conferma per tutti (evento `INFORMATIVA_PER_CONTO`). All'uscita «Escono con te» con gli altri ancora dentro già spuntati; esito con l'elenco dei cartellini (`django_app/fornitori/templates/fornitori/chiosco/chiosco.html`, `django_app/fornitori/views_chiosco.py` azione `gruppo-entra`, `django_app/reception/api_chiosco.py` `group_checkin`).
+- Nuovo `django_app/reception/invito_multiplo.py`; campo `Preregistrazione.gruppo` (migrazione `reception/0014_preregistrazione_gruppo`); aggancio in `reception/gruppi.py` per chi entra con il nome; evento `USCITA_CON_GRUPPO` anche per l'invito multiplo (`servizi.py`).
+- Avviso di arrivo al referente: una mail con tutti i nomi e i cartellini, attesa massima 2 minuti per la conferma degli altri (`django_app/reception/tasks.py`).
+- Pannello Oggi/Inviti: «con …» per chi viene insieme, «Uscita di tutti (N)» in Oggi (`templates/reception/cruscotto.html`, `views.visita_uscita`).
+- Guide: `django_app/core/guide_moduli/contenuti/fornitori.py` («Invito per più persone»), `django_app/fornitori/guida.py`; scheda `docs/moduli/fornitori.md`; `django_app/hub_tools/schema_db.py`. Test `django_app/reception/test_invito_multiplo.py`.
+- Al deploy: migrazione `reception 0014`, `collectstatic`.
+
 ### Strumenti: bump di versione in un comando
 - Nuovo `tools/bump_version.py X.Y.Z` (`--dry-run`, `--data`, `--no-changelog`, `--doc-root`): applica tutta la checklist «Bump di versione» (VERSION, `django_app/VERSION`, `app_version.py`, `setup_wizard.py`, tutte le `APP_VERSION*` di `.env.example`, `CLAUDE.md`, badge del `README.md`, `doc/README.md`, `doc/STRUTTURA_ATTUALE_PORTALE.md`, guida di deploy IIS, manuale admin) e apre `## X.Y.Z - data` nel CHANGELOG con le voci di `[Unreleased]`. Allinea anche `doc/START_HERE.md`, `doc/TESTING.md` e `doc/ARCHITETTURA_TARGET_E_DISMISSIONE_LEGACY.md`, ignorati da git e presenti solo nel checkout principale, che restavano indietro e bloccavano il release guard. Se un segnaposto manca non scrive nulla; modifica a livello di byte (codifica e fine riga invariati). Rilanciato con la versione corrente allinea solo i file rimasti indietro senza toccare le date. Checklist aggiornata in `docs/ai/06_TESTING_AND_QUALITY_GATES.md`.
 

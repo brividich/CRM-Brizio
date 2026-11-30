@@ -171,6 +171,11 @@ def _esito_ingresso(stato: int, esito: dict, azienda: str = "", ditta_id: int | 
                     "guest_name": esito.get("guest_name"), "host_employee": esito.get("host_employee")}
         if _ditta_non_in_regola(azienda, ditta_id):
             risposta["passa_reception"] = True
+        if esito.get("companions") and esito.get("group_key"):
+            # Invito multiplo: «Sei insieme a…?». Solo nome e azienda degli altri, la chiave è firmata e a scadenza.
+            risposta["compagni"] = [{"id": c.get("id"), "nome": c.get("nome") or "", "azienda": c.get("azienda") or ""}
+                                    for c in esito["companions"]]
+            risposta["gruppo_chiave"] = esito["group_key"]
         return JsonResponse({**risposta, **(extra or {})})
     if esito.get("already_in"):
         return _errore("Sei già registrato come presente in azienda.", already_in=True)
@@ -341,7 +346,9 @@ def _cerca_uscita(dati: dict) -> JsonResponse:
     if not esito.get("success") or not visite:
         return _errore("Nessun check-in attivo trovato.")
     return JsonResponse({"success": True, "visits": [
-        {k: v.get(k) for k in ("visit_id", "badge_number", "guest_name", "checkin_time")} for v in visite
+        {**{k: v.get(k) for k in ("visit_id", "badge_number", "guest_name", "checkin_time")},
+         "compagni": [{k: c.get(k) for k in ("visit_id", "badge_number", "guest_name")} for c in v.get("companions") or []]}
+        for v in visite
     ]})
 
 
@@ -349,10 +356,16 @@ def _uscita(dati: dict) -> JsonResponse:
     visita, badge = _intero(dati, "visit_id"), _testo(dati, "badge")
     if not visita or not badge:
         return _errore("Dati mancanti.")
-    _stato, esito = chiosco.chiama("checkout_submit", {"visit_id": visita, "badge": badge})
+    richiesta = {"visit_id": visita, "badge": badge}
+    compagni = [int(i) for i in dati.get("compagni") or [] if str(i).isdigit()] if isinstance(dati.get("compagni"), list) else []
+    if compagni:
+        richiesta["companions"] = compagni[:20]
+    _stato, esito = chiosco.chiama("checkout_submit", richiesta)
     if not esito.get("success"):
         return _errore("Check-out non riuscito: la visita è già conclusa o il cartellino non corrisponde.")
-    return JsonResponse({"success": True, "duration": esito.get("duration") or ""})
+    return JsonResponse({"success": True, "duration": esito.get("duration") or "", "usciti": [
+        {"nome": u.get("guest_name") or "", "cartellino": u.get("badge_number") or ""} for u in esito.get("companions_out") or []
+    ]})
 
 
 def _prereg_cerca(dati: dict) -> JsonResponse:
@@ -381,6 +394,23 @@ def _prereg_entra(dati: dict, ip: str) -> JsonResponse:
     if not esito.get("success") and stato == 200:
         return _errore("Codice non valido, scaduto o già utilizzato.")
     return _esito_ingresso(stato, esito)
+
+
+def _gruppo_entra(dati: dict, ip: str) -> JsonResponse:
+    """Invito multiplo: chi è appena entrato conferma gli altri spuntati (e accetta l'informativa per loro)."""
+    if not chiosco.nativa():
+        return _errore("Rivolgiti alla reception.")
+    ids = [int(i) for i in dati.get("ids") or [] if str(i).isdigit()] if isinstance(dati.get("ids"), list) else []
+    if not ids:
+        return _errore("Spunta chi è con te.")
+    _stato, esito = chiosco.chiama("group_checkin", {"group_key": str(dati.get("chiave") or "")[:500], "ids": ids[:20]}, ip=ip)
+    if not esito.get("success"):
+        return _errore("Tempo scaduto: gli altri entrano con il loro codice o dalla reception.")
+    return JsonResponse({"success": True, "entrati": [
+        {"nome": e.get("guest_name") or "", "cartellino": e.get("badge_number") or "",
+         "senza_cartellino": bool(e.get("no_badge")), "gia_dentro": bool(e.get("already_in"))}
+        for e in esito.get("entered") or []
+    ]})
 
 
 def _aziende(_dati: dict) -> JsonResponse:
@@ -412,10 +442,11 @@ AZIONI = {
     "uscita": _uscita,
     "prereg-cerca": _prereg_cerca,
     "prereg-entra": _prereg_entra,
+    "gruppo-entra": _gruppo_entra,
 }
 
 
-CON_IP = {_ingresso, _ingresso_ospite, _ingresso_fornitore, _ingresso_registrato, _prereg_entra}
+CON_IP = {_ingresso, _ingresso_ospite, _ingresso_fornitore, _ingresso_registrato, _prereg_entra, _gruppo_entra}
 
 
 @require_POST
