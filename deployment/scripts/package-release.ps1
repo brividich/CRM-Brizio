@@ -495,6 +495,24 @@ else {
             Write-Log "Artefatto non versionato copiato nell'export: $relPath" "INFO"
         }
     }
+
+    # I doc ignorati da git riportano la versione: dalla versione automatica (anche
+    # quella fatta dalla GitHub Action al merge) la copia nell'export si allinea al
+    # VERSION del branch esportato, cosi' il release_guard non si ferma su di loro.
+    $exportVersionFile = Join-Path $SourcePath "VERSION"
+    if (Test-Path -LiteralPath $exportVersionFile) {
+        $exportVersion = (Get-Content -LiteralPath $exportVersionFile -Encoding UTF8 | Select-Object -First 1).Trim().TrimStart([char]0xFEFF)
+        foreach ($relPath in @("doc\START_HERE.md", "doc\TESTING.md", "doc\ARCHITETTURA_TARGET_E_DISMISSIONE_LEGACY.md")) {
+            $docPath = Join-Path $SourcePath $relPath
+            if (-not (Test-Path -LiteralPath $docPath)) { continue }
+            $docText = [System.IO.File]::ReadAllText($docPath)
+            $docNew = [regex]::Replace($docText, '(> Versione documentazione: \*\*)[^*]+(\*\*)', ('${1}' + $exportVersion + '${2}'))
+            if ($docNew -ne $docText) {
+                [System.IO.File]::WriteAllText($docPath, $docNew, (New-Object System.Text.UTF8Encoding($false)))
+                Write-Log "  $relPath allineato alla versione $exportVersion nell'export." "INFO"
+            }
+        }
+    }
 }
 Write-Log "Source path: $SourcePath" "INFO"
 
