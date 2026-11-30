@@ -31,6 +31,16 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Bozza automatica: con «Aggiorna la bozza da sola quando cambiano i ruoli» (di serie acceso) un ruolo creato, tolto, disattivato o con un «Riporta a» diverso riallinea la bozza a fine transazione; nell'elenco compare «aggiornata dai ruoli del portale». Non pubblica e non tocca gli organigrammi in firma (`django_app/anagrafica/segnali_organigramma.py`, `django_app/anagrafica/apps.py`).
 - Le regole stanno nel foglio del disegno (`foglio.origine`), anche nelle revisioni; «📄 Foglio» non le cancella più (`django_app/anagrafica/services/organigramma_ufficiale.py`). Riquadri con «tutti i titolari» senza persone mostrano «Posizione scoperta» (`partials/_org_uff_render.html`).
 - Guida: Centro guide Anagrafica, sezione «Organigramma ufficiale» (`django_app/core/guide_moduli/contenuti/anagrafica.py`); scheda `docs/moduli/anagrafica.md`. Test `django_app/anagrafica/tests_organigramma_genera.py`. Nessuna migrazione.
+### Salute e sicurezza: da 16 voci a 7 sezioni
+- `anagrafica/templatetags/anagrafica_extras.py`: menu in sette sezioni (Cruscotto, Scadenzario, Conformità, Sorveglianza sanitaria, Cambi mansione, Rischi e mansioni, DPI) con le schede della sezione accesa; nessuna riga di schede per le sezioni con una pagina sola; sulle pagine di sicurezza che stanno anche in un altro pilastro vince il menu di sicurezza.
+- `anagrafica/components/subnav.html`: la riga delle schede non compare se è vuota.
+- `anagrafica/views/visite.py`, `pages/sicurezza_hub.html`: cruscotto senza tessere-collegamento né tabella dei cambi mansione; nuovi numeri visite scadute e referti da rivedere; riquadro «Da configurare» al posto della pagina Guida (`sicurezza/guida/` rimanda lì).
+- Test: `tests_safety_subnav.py`, `tests.py` (SicurezzaHubTests); guida `core/guide_moduli/contenuti/anagrafica.py`, `docs/moduli/anagrafica.md`.
+
+### Matrice qualifiche nello stile della Skill Matrix
+- `anagrafica/templates/anagrafica/pages/matrice_competenze.html`, `anagrafica/views/visite.py` (`matrice_competenze`): persone per reparto, qualifiche per categoria, conformità e «persone da sistemare» / «con scadenze vicine» cliccabili, ricerca, scheda della cella con Rinnova, tutta pagina e stampa A3 su un foglio.
+- `anagrafica/templates/anagrafica/partials/_matrice_schermo_stampa.html` (nuovo): tutta pagina e stampa A3 in comune; `skill_matrix_macchina.html` lo usa al posto del codice proprio.
+- `core/guide_moduli/contenuti/anagrafica.py` (sezione «Matrice qualifiche»), `docs/moduli/anagrafica.md`, `anagrafica/tests_matrice_qualifiche_stile.py`.
 
 ### Backup v2 – B3 Integrità del database e prova di ripristino
 - Prova di ripristino: il `DBCC CHECKDB` sulla copia è per default il controllo logico completo (`BACKUP_DRILL_CHECKDB_MODE=full`, `ALL_ERRORMSGS` senza `PHYSICAL_ONLY`; `physical` resta disponibile) e lascia un `DbIntegrityCheck` per ogni database controllato (origine «Copia della prova di ripristino», tipo, durata, FULL di partenza, errore); un errore di CHECKDB porta la prova a «fallita» senza saltare gli altri controlli (`django_app/core/backup_engine/drill.py`, nuovo `django_app/core/backup_engine/integrity.py`, `django_app/config/settings/base.py`).

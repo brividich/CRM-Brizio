@@ -45,7 +45,11 @@ GUIDA = {
                                        "dei cambiamenti, mansionario) e Reparti e costi (reparti, centri di costo)."),
                     ("Competenze", "Formazione (corsi, sessioni, e-learning, copertura), Qualifiche e Abilitazioni "
                                    "(matrice competenze, abilitazioni macchina, refresh semestrale)."),
-                    ("Salute e sicurezza", "le parti Operatività, Sorveglianza sanitaria, Rischi e mansioni, Formazione e DPI. "
+                    ("Salute e sicurezza", "sette sezioni: Cruscotto (numeri che portano dove si lavora, conformità per mansione di "
+                                           "rischio, «Da configurare»), Scadenzario, Conformità (schede Per persona, Per obbligo, "
+                                           "Qualifiche), Sorveglianza sanitaria (Visite in scadenza, Sessioni, Referti), Cambi "
+                                           "mansione, Rischi e mansioni (Mansioni di rischio, Fattori ed esposizioni, Categorie, "
+                                           "Organigramma rischi), DPI. Le schede della sezione accesa stanno a destra delle sezioni. "
                                            "Il numero sulla sezione somma adempimenti aperti, scadenze scadute e referti "
                                            "da rivedere; le visite scadute sono già tra le scadenze."),
                     ("Numeri della dashboard", "dashboard HR, «In elenco» dei Dipendenti e cruscotto qualifiche contano solo "
@@ -711,6 +715,19 @@ GUIDA = {
                     "Pronta: cosa manca e, in aula, foglio firme, QR d'aula e locandina.",
                     "«Salta per ora» non perde niente; finché mancano giornate o iscritti la sessione mostra «Riprendi la preparazione».",
                     "Le sessioni «Online: slide + test» usano il loro percorso: slide, test, invio.",
+                ]),
+            ],
+        },
+        {
+            "id": "matrice-qualifiche",
+            "titolo": "Matrice qualifiche (Salute e sicurezza)",
+            "blocchi": [
+                ("ul", [
+                    "Salute e sicurezza → Matrice qualifiche (/anagrafica/sicurezza/matrice/): persone in forza raggruppate per reparto × qualifiche raggruppate per categoria. Colonne = qualifiche richieste da ruolo, mansione o processi MOD.128 più quelle possedute; il clic sul nome della colonna apre la qualifica.",
+                    "Celle: ✓ verde valida, ⚠ gialla in scadenza (entro 90 giorni), ✗ rossa scaduta, ! bordata mancante (richiesta e non posseduta), bordo tratteggiato = posseduta ma non richiesta, · non richiesta.",
+                    "In testa: conformità (qualifiche richieste valide su quelle richieste), «persone da sistemare» (almeno una scaduta o mancante) e «con scadenze vicine»: un clic mostra solo quelle persone. Sotto: reparti, categorie, «Cerca persona o qualifica», legenda.",
+                    "Clic su una cella: scheda a destra con stato, scadenza e chi la richiede; «Rinnova» o «Registra la qualifica» aprono la scheda della persona con il rinnovo già compilato.",
+                    "«⛶ Tutta pagina» (tasto F, Esc per uscire) e «🖨 Stampa A3» (un foglio A3 orizzontale, come a schermo) come nella Skill Matrix; «⬇ CSV» la matrice come a schermo, «Esporta» Excel/PDF una riga per persona.",
                 ]),
             ],
         },
