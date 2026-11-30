@@ -1,3 +1,8 @@
 # Il CHANGELOG si unisce in continuazione fra branch paralleli: sempre LF nel repository,
 # altrimenti un CRLF trasforma ogni merge in un conflitto sull'intero file.
 CHANGELOG.md text eol=lf
+
+# Script di terze parti versionati byte per byte (SHA-256 fissati in deployment/sql/ola/README.md):
+# nessuna conversione dei fine riga, altrimenti l'impronta del file estratto non coincide.
+deployment/sql/ola/*.sql -text
+deployment/sql/ola/LICENSE -text

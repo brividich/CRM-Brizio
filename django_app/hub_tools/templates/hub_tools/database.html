@@ -10,6 +10,7 @@
 .hub-subtitle{font-size:.84rem;color:#64748b;margin-top:2px}
 .tool-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:24px}
 .tool-card{background:#fff;border:1px solid #d1d9e6;border-radius:10px;padding:20px}
+.dbm-box dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0}.dbm-box dt{font-weight:600}.dbm-box dd{margin:0}.dbm-avviso{margin:0 0 8px}
 .tool-card-title{font-weight:700;font-size:.95rem;margin-bottom:6px;display:flex;align-items:center;gap:8px}
 .tool-card-desc{font-size:.8rem;color:#64748b;margin-bottom:14px;line-height:1.45}
 .btn{padding:8px 18px;border:none;border-radius:7px;font-size:.84rem;font-weight:600;cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:6px}
@@ -132,20 +133,23 @@ body.theme-dark .alert-danger{background:rgba(229,62,62,.16)}
       <div class="result-box" id="cleanupResult"></div>
     </div>
 
-    <!-- Ottimizzazione -->
+    <!-- Manutenzione di indici e statistiche -->
     <div class="tool-card">
-      <div class="tool-card-title">⚡ Ottimizzazione</div>
-      <div class="tool-card-desc">
-        {% if engine == 'sqlite' %}
+      <div class="tool-card-title">⚡ Manutenzione DB</div>
+      {% if engine == 'sqlite' %}
+        <div class="tool-card-desc">
           Esegue <code>VACUUM</code> + <code>ANALYZE</code> per compattare e aggiornare le statistiche.
-        {% else %}
-          <code>UPDATE STATISTICS</code> su tutte le tabelle + <code>ALTER INDEX REBUILD</code> per indici frammentati &gt; 30%.
-        {% endif %}
-      </div>
-      <div class="alert alert-warn" style="margin-bottom:10px;font-size:.78rem">
-        ⚠ Operazione bloccante. Eseguire in orari di basso traffico.
-      </div>
-      <button class="btn btn-success" onclick="doOptimize(this)">⚡ Ottimizza</button>
+        </div>
+        <button class="btn btn-success" onclick="doOptimize(this)">⚡ Ottimizza</button>
+      {% elif manutenzione %}
+        <div class="tool-card-desc dbm-box">
+          {% include "core/partials/_db_maintenance_stato.html" with m=manutenzione %}
+        </div>
+        <button class="btn btn-success" onclick="doOptimize(this)" {% if not manutenzione.motore.installata or manutenzione.in_corso or manutenzione.in_coda %}disabled{% endif %}>⚡ Accoda manutenzione</button>
+        <a class="btn" href="{% url 'monitoring_admin:backup_status' %}?kind=maintenance#esecuzioni">Esecuzioni</a>
+      {% else %}
+        <div class="tool-card-desc">Manutenzione non disponibile per questo database.</div>
+      {% endif %}
       <div class="result-box" id="optimizeResult"></div>
     </div>
 
@@ -257,7 +261,7 @@ async function doCleanup(btn) {
 }
 
 async function doOptimize(btn) {
-  if (!(await hubConfirm('Confermi l\'ottimizzazione? L\'operazione può richiedere alcuni minuti.'))) return;
+  if (!(await hubConfirm({% if engine == 'sqlite' %}'Confermi l\'ottimizzazione?'{% else %}'Accodare la manutenzione di indici e statistiche? Gira sul cluster dei lavori pianificati, al massimo 75 minuti: l\'esito compare tra le esecuzioni dei backup.'{% endif %}))) return;
   const orig = btn.innerHTML;
   setLoading(btn, true, orig);
   try {

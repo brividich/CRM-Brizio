@@ -1,0 +1,27 @@
+{% comment %}Stato della manutenzione di indici e statistiche (core.db_maintenance.pannello) per la pagina Backup e per Hub → Database. Variabile: m.{% endcomment %}
+{% if m.avviso %}
+  <p class="dbm-avviso" role="status"><strong>Ola Hallengren non installata.</strong> La manutenzione di indici e statistiche non viene eseguita: è disponibile solo l'anteprima (<code>manage.py hub_db_maintenance</code>). Gli script da installare nel database del portale sono in <code>deployment/sql/ola</code>{% if m.motore.mancanti %} (mancano: {{ m.motore.mancanti|join:", " }}){% endif %}.</p>
+{% elif m.motore.errore %}
+  <p class="dbm-avviso" role="status">Stato del motore di manutenzione non leggibile: riprovare tra poco.</p>
+{% endif %}
+<dl class="dbm-stato">
+  <dt>Motore</dt>
+  <dd>{% if m.motore.installata %}Ola Hallengren IndexOptimize{% if m.motore.versione %}, versione {{ m.motore.versione }}{% endif %}{% else %}non installato{% endif %}</dd>
+  <dt>Ultima manutenzione</dt>
+  <dd>
+    {% if m.in_corso %}<strong>In corso adesso.</strong> {% elif m.in_coda %}<strong>In coda.</strong> {% endif %}
+    {% if m.ultima %}
+      {{ m.ultima.quando|date:"d/m/Y H:i" }} · esito <strong>{{ m.ultima.stato_label }}</strong>{% if m.ultima.minuti is not None %} · durata {{ m.ultima.minuti }} min{% endif %}
+      {% if m.ultima.stato != "skipped" and m.ultima.stato != "running" %} · indici {{ m.ultima.indici }} ({{ m.ultima.indici_riorganizzati }} riorganizzati, {{ m.ultima.indici_ricostruiti }} ricostruiti) · statistiche {{ m.ultima.statistiche }}{% if m.ultima.errori %} · comandi con errore {{ m.ultima.errori }}{% endif %}{% endif %}
+      {% if m.ultima.nota %}<br><span class="dbm-nota">{{ m.ultima.nota|truncatechars:300 }}</span>{% endif %}
+    {% else %}
+      Mai eseguita.
+    {% endif %}
+  </dd>
+  {% if m.riuscita and m.riuscita.quando != m.ultima.quando %}
+    <dt>Ultima riuscita</dt>
+    <dd>{{ m.riuscita.quando|date:"d/m/Y H:i" }}{% if m.riuscita.minuti is not None %} · durata {{ m.riuscita.minuti }} min{% endif %} · indici {{ m.riuscita.indici }} · statistiche {{ m.riuscita.statistiche }}</dd>
+  {% endif %}
+  <dt>Regole</dt>
+  <dd>Indici con almeno {{ m.soglie.pagine }} pagine: riorganizzati dal {{ m.soglie.riorganizza }}% di frammentazione, ricostruiti dal {{ m.soglie.ricostruisci }}%. Statistiche: solo quelle modificate. Ogni notte alle 00:30, al massimo {{ m.soglie.minuti }} minuti.</dd>
+</dl>

@@ -90,6 +90,8 @@ def backup_status(request):
                 pass
     offsite = _offsite_tile(cfg, tiles.get("status_last") or {}, now)
     capacity = db_diagnostics.server_capacity()
+    from core import db_maintenance
+
     last_drill = RestoreDrill.objects.order_by("-started_at").first()
 
     qs = BackupRun.objects.all()
@@ -113,6 +115,7 @@ def backup_status(request):
         "tiles": tiles,
         "offsite": offsite,
         "capacity": capacity,
+        "manutenzione": db_maintenance.pannello(),
         "last_drill": last_drill,
         "drills": RestoreDrill.objects.order_by("-started_at")[:10],
         "integrity_checks": integrity.latest_checks(cfg.env if cfg else None, 10),
@@ -162,6 +165,25 @@ def backup_verify(request):
         messages.success(request, "Verifica accodata: l'esito compare nella tabella al termine (tipo «Verifica»).")
     except Exception as exc:
         messages.error(request, f"Verifica non accodata (cluster django-q attivo?): {exc}")
+    return redirect("monitoring_admin:backup_status")
+
+
+@legacy_admin_or_acl_required("monitoring", "backup_maintenance")
+@require_POST
+def backup_maintenance(request):
+    """Pulsante «Esegui ora la manutenzione»: accoda ``core.tasks.run_db_maintenance`` sul cluster django-q."""
+    from core import db_maintenance
+
+    try:
+        accodata, messaggio = db_maintenance.accoda(origine="pulsante")
+    except Exception as exc:
+        messages.error(request, f"Manutenzione non accodata (cluster django-q attivo?): {exc}")
+        return redirect("monitoring_admin:backup_status")
+    if accodata:
+        log_action(request, "db_maintenance_queued", "monitoring", {"origine": "pagina_backup"})
+        messages.success(request, messaggio)
+    else:
+        messages.warning(request, messaggio)
     return redirect("monitoring_admin:backup_status")
 
 

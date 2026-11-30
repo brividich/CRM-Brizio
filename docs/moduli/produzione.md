@@ -85,7 +85,7 @@ Un documento cita l'OP col suo titolo, come anomalie e FAI. FAI, programmi e KIC
 - `produzione 0008`: indici di copertura `prod_rcmm_pn_prog_cop` e `prod_rcmm_data` su `produzione_reportcmm`; tolti `pn` singolo, `programma_base`, `escluso`, `misuracmm.chiave`.
 - `produzione 0009` (solo SQL Server, `atomic = False`): `produzione_misuracmm` con indice cluster `prod_mcmm_report_cl` (report_id, id) PAGE e `PK_produzione_misuracmm` non cluster; `UPDATE STATISTICS … WITH FULLSCAN`. Durata stimata in produzione 30-60 s: fare `migrate` con qcluster fermo.
 - `produzione 0015`: indice di copertura `prod_rcmm_cart_cop` (`cartella` + `percorso, dimensione, modificato, righe, lettore`) al posto dell'indice automatico di `cartella`; `leggi_cartella` legge solo quelle colonne.
-- `produzione/manutenzione_db.py` + schedule `produzione_manutenzione_db` (03:10): statistiche (>10% modifiche, almeno 5.000), REORGANIZE 10-30%, REBUILD oltre 30% (indici con almeno 1.000 pagine).
+- Statistiche e indici: dalla manutenzione notturna di tutto il database (`core/db_maintenance.py`, schedule `db_maintenance` alle 00:30, vedi [core.md](core.md)); lo schedule `produzione_manutenzione_db` (03:10) è ritirato. Restano `produzione.tasks.prepara_manutenzione_db` (compressione delle analisi salvate nel vecchio formato, chiamata prima della manutenzione) e `produzione/manutenzione_db.py` `ricostruisci_quote`. Il giro dei report salta finché la manutenzione è in corso.
 
 ### Statistica di processo (27/11/2026)
 

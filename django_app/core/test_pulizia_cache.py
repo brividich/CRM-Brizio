@@ -46,11 +46,11 @@ class SenzaCacheSuTabellaTests(SimpleTestCase):
         self.assertEqual((esito["cancellate"], esito["lotti"]), (0, 0))
         self.assertIn("saltata", esito)
 
-    def test_schedule_alle_03_20(self):
+    def test_schedule_alle_01_05(self):
         from automazioni.schedules import SCHEDULES
 
         spec = next(s for s in SCHEDULES if s["name"] == "pulizia_cache")
-        self.assertEqual((spec["func"], spec["cron"]), ("core.tasks.run_pulizia_cache", "20 3 * * *"))
+        self.assertEqual((spec["func"], spec["cron"]), ("core.tasks.run_pulizia_cache", "5 1 * * *"))
         # fuori dal giro orario dei report CMM (ai 40)
         self.assertNotEqual(spec["cron"].split()[0], "40")
 
