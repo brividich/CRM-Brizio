@@ -35,7 +35,7 @@ partecipazione di un dipendente a un corso.
 | `Rapporto di Lavoro`         | (riferimento — non persistito in record formazione)                            | Es: "Dipendente". |
 | `Azienda`                    | (riferimento — non persistito in record formazione)                            | Es: "PONTEDERA". |
 | `Piano formativo`            | `TrainingEmployeeRecord.plan_name_snapshot` + lookup `TrainingPlan.nome`      | Lookup per nome esatto. Se non esiste → crea piano in stato BOZZA. |
-| `Codice corso`               | `TrainingEmployeeRecord.course_code_snapshot` + lookup `TrainingCourse.codice` | Codice = chiave primaria di lookup. |
+| `Codice corso`               | `TrainingEmployeeRecord.course_code_snapshot` + lookup `TrainingCourse.codice` | Il codice da solo non basta: vedi «Codice corso: gestionale e HUB» sotto. |
 | `Corso`                      | `TrainingEmployeeRecord.course_title_snapshot` + `TrainingCourse.titolo`      | Snapshot al momento dell'import. |
 | `Modalità di erogazione`     | `TrainingSession.modalita`                                                    | "DA REMOTO - LMS" → REMOTO. "AULA" → IN_SEDE. Mapping in `_map_modalita()`. |
 | `Luogo del corso`            | `TrainingSession.sede`                                                        | Stringa libera. |
@@ -48,6 +48,16 @@ partecipazione di un dipendente a un corso.
 | `Ha partecipato al corso ?`  | → mapping `TrainingEnrollment.stato`                                          | "Si" → ISCRITTO/IN_CORSO/COMPLETATO secondo `Ha superato`. "No" → ASSENTE. |
 | `Ha superato il corso ?`     | `TrainingEmployeeRecord.idoneo` (Boolean)                                     | "Si" → True. "No" → False (+ enrollment stato NON_IDONEO). |
 | `Livello di apprendimento`   | **GAP** — non esiste campo `learning_level_snapshot`                          | Valori osservati: "Completo". Future: aggiungere CharField opzionale. |
+
+**Codice corso: gestionale e HUB.** I due sistemi numerano in modo indipendente con lo stesso schema `YYNNN`, quindi lo stesso numero può indicare due corsi diversi. Per ogni riga (corsi e lezioni) il corso si risolve in quest'ordine:
+
+1. `--mappa-codici CODICE=CODICE` — abbinamento esplicito: `26054=26079` crea/usa un corso distinto, `26003=26003` conferma che è lo stesso corso anche se il titolo è cambiato;
+2. il codice esiste nell'HUB **e** il titolo coincide, oppure quel corso ha già un'edizione con la stessa data di inizio (titolo ritoccato nell'HUB);
+3. il titolo è a catalogo con un altro codice: nel gestionale il codice è per edizione, quindi è una nuova edizione dello stesso corso;
+4. il codice è occupato da un corso diverso e il titolo non è a catalogo: le righe **non si importano** e l'errore chiede la mappa;
+5. altrimenti il corso è nuovo; un titolo presente nel file con più codici nasce con il più basso.
+
+Il confronto dei titoli è esatto (spazi e maiuscole a parte), senza somiglianze. A fine import il contatore `TrainingCourseCodeCounter` dell'anno sale oltre l'ultimo codice del gestionale. Le righe senza `Inizio corso` (o, per le lezioni, senza `Data`) non hanno un'edizione/lezione a cui agganciarsi e restano fuori (`righe_senza_data`).
 
 **Strategia chiave per export PATCH-07** (`export_storico_dipendente.xlsx`):
 - Riprodurre **le stesse 21 colonne** nell'ordine sopra.
