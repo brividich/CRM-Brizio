@@ -24,8 +24,12 @@ def invia_avvisi_referenti() -> dict:
     from core.email_utils import send_hub_mail
 
     esito = {"inviate": 0, "fallite": 0}
+    from . import invito_multiplo
+
     # La riga si prende con un UPDATE condizionato: due giri insieme non mandano la mail due volte.
     for visita in Visita.objects.select_related("ospite").filter(mail_stato=Visita.MAIL_DA_INVIARE).order_by("ingresso")[:50]:
+        if invito_multiplo.avviso_da_rimandare(visita):
+            continue  # invito multiplo: il chiosco sta confermando gli altri, una mail sola con tutti
         if not Visita.objects.filter(pk=visita.pk, mail_stato=Visita.MAIL_DA_INVIARE).update(mail_stato=Visita.MAIL_IN_CORSO):
             continue
         if "@" not in visita.referente_email:
@@ -36,8 +40,14 @@ def invia_avvisi_referenti() -> dict:
         azienda = visita.ospite.azienda or "non indicata"
         testo = (f"{visita.ospite.nome_completo} è arrivato in reception alle {ora}.\n"
                  f"Azienda: {azienda}\nMotivo: {visita.motivo or 'non indicato'}\nCartellino: {visita.cartellino}")
+        oggetto = f"Visitatore in reception: {visita.ospite.nome_completo}"
+        insieme = invito_multiplo.compagni_entrati(visita)
+        if insieme:
+            righe = "\n".join(f"- {v.ospite.nome_completo}, cartellino {v.cartellino}" for v in insieme)
+            testo += f"\n\nInsieme a:\n{righe}"
+            oggetto = f"Visitatori in reception: {visita.ospite.nome_completo} e altri {len(insieme)}"
         try:
-            send_hub_mail(f"Visitatore in reception: {visita.ospite.nome_completo}", testo, [visita.referente_email],
+            send_hub_mail(oggetto, testo, [visita.referente_email],
                           title="Un visitatore ti aspetta in reception", email_type="Reception")
         except Exception:  # noqa: BLE001 - una mail che non parte non ferma le altre
             logger.exception("Avviso al referente non inviato (visita %s)", visita.pk)

@@ -24,7 +24,7 @@ from core.audit import log_action
 from core.models import SiteConfig
 from core.net import client_ip
 
-from . import gruppi, interventi, mail, sale, servizi
+from . import gruppi, interventi, invito_multiplo, mail, sale, servizi
 from .models import (
     Cartellino, CategoriaVisita, ContattoDitta, DittaAccreditata, EventoVisita, Preregistrazione, Referente,
     RichiestaAppuntamento, Visita,
@@ -102,9 +102,11 @@ def _data_ora(data: str, ora: str):
 def cruscotto(request):
     oggi = timezone.localdate()
     inizio = timezone.make_aware(datetime.combine(oggi, datetime.min.time()))
-    presenti = Visita.objects.select_related("ospite", "ditta").filter(stato=Visita.DENTRO).order_by("ingresso")
-    attesi = Preregistrazione.objects.filter(data_visita=oggi, usata_il__isnull=True, scade_il__gte=timezone.now()) \
-        .annotate(n_gruppo=Count("partecipanti")).order_by("ora_inizio", "ospite_nome")
+    presenti = invito_multiplo.segna_dentro_insieme(
+        Visita.objects.select_related("ospite", "ditta").filter(stato=Visita.DENTRO).order_by("ingresso"))
+    attesi = invito_multiplo.segna_insieme(
+        Preregistrazione.objects.filter(data_visita=oggi, usata_il__isnull=True, scade_il__gte=timezone.now())
+        .annotate(n_gruppo=Count("partecipanti")).order_by("ora_inizio", "ospite_nome"))
     liberi = servizi.cartellini_liberi()
     return render(request, "reception/cruscotto.html", _ctx(
         request, "cruscotto", presenti=presenti, attesi=attesi,
@@ -117,13 +119,19 @@ def cruscotto(request):
 @login_required
 @require_POST
 def visita_uscita(request, visita_id):
+    autore, ip = _autore(request), client_ip(request) or ""
     try:
-        servizi.registra_uscita(visita_id, autore=_autore(request), ip=client_ip(request) or "", origine="PANNELLO")
+        visita = servizi.registra_uscita(visita_id, autore=autore, ip=ip, origine="PANNELLO")
     except servizi.OperazioneNonValida as exc:
         messages.error(request, str(exc))
     else:
-        log_action(request, "reception_uscita", "reception", {"visita": visita_id})
-        messages.success(request, "Uscita registrata.")
+        usciti = []
+        if request.POST.get("insieme") == "1":
+            # «Uscita di tutti»: escono anche gli altri dello stesso invito multiplo ancora dentro.
+            altri = list(invito_multiplo.dentro_con(visita).values_list("pk", flat=True))
+            usciti = invito_multiplo.esci_insieme(visita, altri, autore=autore, ip=ip)
+        log_action(request, "reception_uscita", "reception", {"visita": visita_id, "insieme": [u.pk for u in usciti]})
+        messages.success(request, f"Uscita registrata per {len(usciti) + 1} persone." if usciti else "Uscita registrata.")
     return redirect("reception:cruscotto")
 
 
@@ -220,9 +228,15 @@ def preregistrazioni(request):
     if request.method == "POST":
         dati = request.POST
         referente = Referente.objects.filter(attivo=True, pk=dati.get("referente") or 0).first()
-        nome, email = dati.get("nome", "").strip()[:200], dati.get("email", "").strip().lower()[:255]
-        if not nome or "@" not in email or referente is None:
-            messages.error(request, "Nome, email dell'ospite e referente sono obbligatori.")
+        # Invito multiplo: una riga per persona (nome, email, azienda ripetuti), la prima è quella in alto.
+        persone = [{"nome": n.strip()[:200], "email": e.strip().lower()[:255], "azienda": a.strip()[:200]}
+                   for n, e, a in zip(dati.getlist("nome"), dati.getlist("email"), dati.getlist("azienda") or [""] * 99, strict=False)]
+        persone = [p for p in persone if p["nome"] or p["email"]][:invito_multiplo.MAX_PERSONE]
+        email_doppie = len({p["email"] for p in persone}) < len(persone)
+        if not persone or any(not p["nome"] or "@" not in p["email"] for p in persone) or referente is None:
+            messages.error(request, "Nome, email di ogni ospite e referente sono obbligatori.")
+        elif email_doppie:
+            messages.error(request, "Ogni persona deve avere la sua email: riceve il suo codice.")
         else:
             data_visita = _data_ora(dati.get("data_visita", ""), "00:00")
             giorno = data_visita.date() if data_visita else None
@@ -236,22 +250,30 @@ def preregistrazioni(request):
             if errore:
                 messages.error(request, errore)
                 return redirect(reverse("reception:preregistrazioni") + "?nuovo=1")
-            pre = servizi.crea_preregistrazione(
-                ospite_nome=nome, ospite_email=email, ospite_azienda=dati.get("azienda", ""), referente=referente,
-                motivo=dati.get("motivo", ""), creata_da=_autore(request), scade_il=scade,
+            inviti = invito_multiplo.crea_inviti(
+                persone, referente=referente, motivo=dati.get("motivo", ""), creata_da=_autore(request), scade_il=scade,
                 data_visita=giorno, ora_inizio=inizio, ora_fine=fine, sala=scelta,
             )
-            log_action(request, "reception_preregistrazione", "reception", {"preregistrazione": pre.pk, "sala": pre.sala_id})
+            pre = inviti[0]
+            log_action(request, "reception_preregistrazione", "reception",
+                       {"preregistrazione": pre.pk, "sala": pre.sala_id, "insieme": [p.pk for p in inviti[1:]]})
             prenota_sala(request, pre)
-            if _manda_invito(request, pre):
-                messages.success(request, f"Codice {pre.codice} creato e inviato a {pre.ospite_email}.")
+            if len(inviti) == 1:
+                if _manda_invito(request, pre):
+                    messages.success(request, f"Codice {pre.codice} creato e inviato a {pre.ospite_email}.")
+            else:
+                partiti = sum(_manda_invito(request, p, insieme=inviti if n == 0 else None, referente=n == 0)
+                              for n, p in enumerate(inviti))
+                messages.success(request, f"{len(inviti)} inviti creati, {partiti} mail partite. "
+                                          "Chi arriva per primo al chiosco conferma anche gli altri.")
             return redirect("reception:preregistrazioni")
     return render(request, "reception/preregistrazioni.html", _ctx(
         request, "preregistrazioni", referenti_json=_elenco_referenti(),
         categorie=CategoriaVisita.objects.filter(attiva=True), sale_riunioni=list(sale.sale_attive()),
-        righe=Preregistrazione.objects.select_related("sala").filter(Q(scade_il__gte=timezone.now()) | Q(usata_il__isnull=False))
-        .annotate(n_gruppo=Count("partecipanti"))[:100],
-        apri=request.GET.get("nuovo") == "1",
+        righe=invito_multiplo.segna_insieme(
+            Preregistrazione.objects.select_related("sala").filter(Q(scade_il__gte=timezone.now()) | Q(usata_il__isnull=False))
+            .annotate(n_gruppo=Count("partecipanti"))[:100]),
+        apri=request.GET.get("nuovo") == "1", max_persone=invito_multiplo.MAX_PERSONE,
     ))
 
 
@@ -280,9 +302,9 @@ def prenota_sala(request, pre) -> None:
         {"success": messages.success, "warning": messages.warning}.get(livello, messages.info)(request, testo)
 
 
-def _manda_invito(request, pre) -> bool:
+def _manda_invito(request, pre, **opzioni) -> bool:
     try:
-        mail.invia_invito(pre)
+        mail.invia_invito(pre, **opzioni)
     except Exception:  # noqa: BLE001 - il codice resta valido, si rimanda dall'elenco
         messages.warning(request, f"Codice {pre.codice} creato, ma la mail non è partita: riprova da «Invia».")
         return False

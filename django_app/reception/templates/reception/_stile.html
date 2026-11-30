@@ -151,6 +151,13 @@ body.theme-dark .rc-btn-d { background:rgba(229,62,62,.16); color:#fca5a5; }
 .rc-modello { align-items:end; }
 .rc-modello .rc-btn { justify-content:center; min-height:42px; }
 .rc-spunta { display:flex; gap:8px; align-items:center; font-size:14px; font-weight:600; color:var(--text,#0f172a); }
+.rc-persone { display:flex; flex-direction:column; gap:10px; }
+.rc-persone:empty { display:none; }
+.rc-persona { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,.9fr) auto; gap:8px; align-items:end; padding-top:10px; border-top:1px dashed var(--border,#e2e8f0); }
+.rc-persona .rc-chiudi { margin-bottom:4px; }
+.rc-persone-piede { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.rc-insieme { font-size:12px; color:var(--text-light,#64748b); }
+@media (max-width:640px) { .rc-persona { grid-template-columns:1fr; } }
 .rc-gruppo-n { font-size:12px; font-weight:700; color:var(--primary,#1d4ed8); white-space:nowrap; }
 .rc-chip { position:relative; }
 .rc-chip input { position:absolute; inset:0; width:1px; height:1px; opacity:0; pointer-events:none; }
