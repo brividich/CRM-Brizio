@@ -1,0 +1,26 @@
+<h3 class="qr-h">{{ nome }}</h3>
+<div class="qr-sub">{{ tipo.nome }}{% if tipo.durata_mesi %} · validità {{ tipo.durata_mesi }} mesi{% else %} · senza scadenza{% endif %}</div>
+<div class="qr-kv"><span>Stato</span><b class="qr-pl {{ stato }}">{{ etichetta_stato }}{% if corrente.data_scadenza %} · {% if stato == "scaduta" %}scaduta il{% else %}scade il{% endif %} {{ corrente.data_scadenza|date:"d/m/Y" }}{% endif %}</b></div>
+<div class="qr-kv"><span>Richiesta da</span><b>{% if perche %}{{ perche|join:" · " }}{% else %}nessuna regola: è in più{% endif %}</b></div>
+{% if corrente %}<div class="qr-kv"><span>Ultima registrazione</span><b>{{ corrente.data_conseguimento|date:"d/m/Y"|default:"—" }}{% if corrente.ente %} · {{ corrente.ente }}{% endif %}{% if corrente.documento %} · attestato presente{% endif %}</b></div>{% endif %}
+
+<form method="post" action="{% url 'anagrafica:dipendente_qualifica_add' lid %}" enctype="multipart/form-data" class="qr-form" data-durata="{{ tipo.durata_mesi|default:0 }}">
+  {% csrf_token %}
+  <input type="hidden" name="tipo_id" value="{{ tipo.pk }}">
+  <input type="hidden" name="back" value="{{ back }}">
+  <div class="qr-t">{% if corrente %}Rinnova{% else %}Registra{% endif %}</div>
+  <div class="qr-grid">
+    <label>Conseguita il<input type="date" name="data_conseguimento" value="{{ oggi|date:'Y-m-d' }}" required></label>
+    <label>Scade il<input type="date" name="data_scadenza" title="Calcolata dalla validità del catalogo; si può cambiare"></label>
+    <label class="qr-w">Ente o docente<input type="text" name="ente" maxlength="200" value="{{ corrente.ente|default:'' }}"></label>
+    <label>Numero<input type="text" name="numero" maxlength="100"></label>
+    <label>Livello<input type="text" name="livello" maxlength="80"></label>
+    <label class="qr-drop qr-w"><input type="file" name="documento" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.tif,.tiff">
+      <b>Trascina qui l'attestato</b><span class="qr-file">PDF o immagine · resta allegato alla qualifica</span></label>
+    <label class="qr-w">Note<input type="text" name="note" maxlength="255"></label>
+  </div>
+  <p class="qr-hint">Le celle «da sospendere» della Skill Matrix che dipendono da questa qualifica tornano a posto da sole appena è valida.</p>
+  <div class="qr-az"><button type="submit" class="qr-b p">Salva{% if back %} e resta qui{% endif %}</button>
+    <a class="qr-b" href="{% url 'anagrafica:dipendente_detail' lid %}#qualifiche">Scheda della persona</a>
+    <a class="qr-b" href="{% url 'anagrafica:tipo_qualifica_detail' tipo.pk %}">Qualifica</a></div>
+</form>

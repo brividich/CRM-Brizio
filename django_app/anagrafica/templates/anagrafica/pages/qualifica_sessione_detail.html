@@ -66,11 +66,15 @@ body.theme-dark .qs-btn-danger{background:rgba(229,62,62,.16);color:#fca5a5}
   </div>
 
   <div class="qs-card">
-    <div style="font-weight:700;margin-bottom:10px;">Partecipanti</div>
+    <div style="font-weight:700;margin-bottom:10px;">Partecipanti{% if n_senza_attestato %} <span style="font-weight:600;font-size:12px;color:#b45309;">· {{ n_senza_attestato }} senza attestato</span>{% endif %}</div>
     {% if rows %}
+    {% if is_admin %}<form method="post" action="{% url 'anagrafica:qualifica_sessione_attestati' sess.id %}" enctype="multipart/form-data" id="qs-attestati">{% csrf_token %}
+    <label class="qs-drop"><input type="file" name="tutti" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.tif,.tiff">
+      <b>Trascina qui gli attestati, anche tutti insieme</b><span>si abbinano alla persona dal cognome nel nome del file; quelli che non si abbinano li carichi sulla riga</span></label>
+    </form>{% endif %}
     <div style="overflow-x:auto;">
       <table class="qs-table">
-        <thead><tr><th>Dipendente</th><th>Conseguimento</th><th>Scadenza</th>{% if is_admin %}<th></th>{% endif %}</tr></thead>
+        <thead><tr><th>Dipendente</th><th>Conseguimento</th><th>Scadenza</th><th>Attestato</th>{% if is_admin %}<th></th>{% endif %}</tr></thead>
         <tbody>
           {% for r in rows %}
           <tr>
@@ -79,6 +83,7 @@ body.theme-dark .qs-btn-danger{background:rgba(229,62,62,.16);color:#fca5a5}
             </td>
             <td>{% if r.q.data_conseguimento %}{{ r.q.data_conseguimento|date:"d-m-Y" }}{% else %}—{% endif %}</td>
             <td>{% if r.q.data_scadenza %}{{ r.q.data_scadenza|date:"d-m-Y" }}{% else %}—{% endif %}</td>
+            <td>{% if r.q.documento %}<a href="{% url 'anagrafica:dipendente_qualifica_evidenza' r.q.legacy_anagrafica_id r.q.id %}" target="_blank" rel="noopener" style="color:#1f87cd;text-decoration:none;">📎 {{ r.q.documento_nome_originale|default:"attestato"|truncatechars:32 }}</a>{% if not r.q.verificata %} <span style="font-size:11px;color:#b45309;">da verificare</span>{% endif %}{% elif is_admin %}<label class="qs-btn qs-btn-ghost qs-btn-sm" style="cursor:pointer;">Carica<input type="file" name="doc_{{ r.q.id }}" form="qs-attestati" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.tif,.tiff" hidden></label>{% else %}<span style="color:#94a3b8;">—</span>{% endif %}</td>
             {% if is_admin %}
             <td style="text-align:right;">
               <form method="post" action="{% url 'anagrafica:qualifica_sessione_partecipante_remove' sess.id r.q.id %}" style="display:inline;">
@@ -108,4 +113,19 @@ body.theme-dark .qs-btn-danger{background:rgba(229,62,62,.16);color:#fca5a5}
     {% endif %}
   </div>
 </div>
+<style>
+.qs-drop{display:block;border:2px dashed #93c5fd;background:#eff6ff;border-radius:10px;padding:12px;text-align:center;color:#1f5f99;cursor:pointer;position:relative;margin:0 0 12px;font-size:12.5px}
+.qs-drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.qs-drop b{display:block;font-size:13px}
+body.theme-dark .qs-drop{background:rgba(59,130,246,.12);border-color:#3b82f6;color:#93c5fd}
+</style>
+<script>
+(function(){
+  var f=document.getElementById("qs-attestati"); if(!f) return;
+  // si salva appena si sceglie un file: sulla riga o tutti insieme
+  document.querySelectorAll('input[type=file][form="qs-attestati"], #qs-attestati input[type=file]').forEach(function(i){
+    i.addEventListener("change",function(){ if(i.files.length) f.submit(); });
+  });
+})();
+</script>
 {% endblock %}

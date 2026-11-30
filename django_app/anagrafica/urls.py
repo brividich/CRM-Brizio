@@ -311,6 +311,7 @@ urlpatterns = [
     path("qualifiche/nuovo", views.tipo_qualifica_create, name="tipo_qualifica_create"),
     # Abilitazioni: elenco per reparto (stampa) e «Serve a» della singola abilitazione
     path("qualifiche/persone/", views.abilitazioni_persone, name="abilitazioni_persone"),
+    path("qualifiche/rinnova/", views.qualifica_rinnova_pannello, name="qualifica_rinnova_pannello"),
     path("qualifiche/<int:tipo_id>/serve-a", views.tipo_qualifica_serve_a, name="tipo_qualifica_serve_a"),
     # Sessioni di rinnovo (rilascio/rinnovo collettivo "a sessioni")
     path("qualifiche/sessioni/", views.qualifica_sessioni_list, name="qualifica_sessioni_list"),
@@ -319,6 +320,7 @@ urlpatterns = [
     path("qualifiche/sessioni/<int:sessione_id>/", views.qualifica_sessione_detail, name="qualifica_sessione_detail"),
     path("qualifiche/sessioni/<int:sessione_id>/report.csv", views.qualifica_sessione_report_csv, name="qualifica_sessione_report_csv"),
     path("qualifiche/sessioni/<int:sessione_id>/elimina", views.qualifica_sessione_delete, name="qualifica_sessione_delete"),
+    path("qualifiche/sessioni/<int:sessione_id>/attestati", views.qualifica_sessione_attestati, name="qualifica_sessione_attestati"),
     path("qualifiche/sessioni/<int:sessione_id>/partecipante/aggiungi", views.qualifica_sessione_partecipante_add, name="qualifica_sessione_partecipante_add"),
     path("qualifiche/sessioni/<int:sessione_id>/partecipante/<int:q_id>/rimuovi", views.qualifica_sessione_partecipante_remove, name="qualifica_sessione_partecipante_remove"),
     path("qualifiche/<int:tipo_id>/", views.tipo_qualifica_detail, name="tipo_qualifica_detail"),
