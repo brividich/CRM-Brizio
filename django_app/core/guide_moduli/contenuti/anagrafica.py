@@ -618,7 +618,21 @@ GUIDA = {
                                       "di un piano, «Piani da rivedere» per accorpare i piani doppi (corsi, regole e assegnazioni "
                                       "passano al piano scelto, il vecchio si disattiva) o segnarli «Non sono doppi»."),
                     ("I miei corsi online", "per il dipendente: Da fare per scadenza, Altri corsi disponibili, Completati."),
+                    ("Corso solo online", "Formazione → E-learning → «Nuovo corso e-learning»: il corso nasce online, senza "
+                                          "edizioni d'aula, e dopo il salvataggio si apre subito la pagina di slide e test."),
                 ]),
+            ],
+        },
+        {
+            "id": "corsi-prova-archiviare",
+            "titolo": "Togliere un corso di prova o non più usato",
+            "blocchi": [
+                ("p", "Nella scheda del corso «Elimina». Se il corso ha edizioni, assegnazioni o iscrizioni si apre una finestra "
+                      "con quello che verrebbe cancellato (edizioni, iscritti, assegnazioni, iscrizioni e-learning, slide, "
+                      "domande) e il pulsante «Elimina corso di prova». Resta nel registro attività."),
+                ("p", "Con completamenti registrati (attestati), edizioni completate o uso come modulo di un altro corso "
+                      "non si elimina: Modifica corso › Stato «Archiviato». Archiviato spegne il corso (non più attivo): "
+                      "esce da dashboard, copertura e scadenzario, che si ricalcolano subito; lo storico resta."),
             ],
         },
         {

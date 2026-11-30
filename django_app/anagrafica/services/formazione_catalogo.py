@@ -301,6 +301,54 @@ def motivi_blocco_eliminazione(corso) -> list[str]:
     return [testo for presente, testo in controlli if presente]
 
 
+def anteprima_eliminazione_prova(corso) -> dict:
+    """Cosa cancella «Elimina corso di prova» e cosa lo impedisce.
+
+    Un corso di prova si porta dietro edizioni vuote, assegnazioni a tutti e iscrizioni
+    e-learning: si cancellano insieme al corso. Un completamento registrato (attestato,
+    anche da e-learning) o un'edizione completata sono storico vero: lì si archivia."""
+    from ..models_formazione import TrainingElearningEnrollment, TrainingEnrollment
+
+    sessioni = corso.sessioni.all()
+    da_cancellare = [
+        ("edizioni", sessioni.count()),
+        ("iscritti alle edizioni", TrainingEnrollment.objects.filter(sessione__corso=corso).count()),
+        ("assegnazioni", corso.assegnazioni.count()),
+        ("iscrizioni e-learning", TrainingElearningEnrollment.objects.filter(corso=corso).count()),
+        ("partecipazioni dal link aperto", corso.partecipazioni_aperte.count()),
+        ("slide", corso.slides.count()),
+        ("domande del test", corso.quiz_domande.count()),
+    ]
+    blocchi = [testo for presente, testo in [
+        (corso.record_completamenti.exists(), "ha completamenti registrati (attestati)"),
+        (sessioni.filter(stato="COMPLETATA").exists(), "ha edizioni completate"),
+        (corso.usato_come_modulo.exists(), "è usato come modulo di un altro corso"),
+    ] if presente]
+    return {"da_cancellare": [(t, n) for t, n in da_cancellare if n], "blocchi": blocchi}
+
+
+def elimina_corso_prova(corso) -> dict:
+    """Cancella il corso con edizioni, assegnazioni e iscrizioni (vedi l'anteprima) e
+    ricalcola le scadenze: il corso sparisce da dashboard, scadenzario e copertura."""
+    from django.db.models import ProtectedError
+
+    from .scadenze import ricalcola_dopo_commit
+
+    anteprima = anteprima_eliminazione_prova(corso)
+    if anteprima["blocchi"]:
+        raise CatalogoError(f"Il corso {', '.join(anteprima['blocchi'])}: non si può eliminare. Archivialo.")
+    try:
+        with transaction.atomic():
+            for sessione in corso.sessioni.all():
+                sessione.delete()
+            corso.assegnazioni.all().delete()
+            corso.delete()
+            ricalcola_dopo_commit(None)
+    except ProtectedError as exc:
+        raise CatalogoError("Il corso è collegato ad altri dati: non si può eliminare. Archivialo.") from exc
+    return anteprima
+
+
 def assegna_tipo(ids: list[int], tipo_id: str) -> tuple[int, str]:
     from ..models_formazione import TrainingCourse, TrainingCourseType
 
