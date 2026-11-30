@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Assenze: «da approvare» solo per il capo diretto
+- Con il sistema dei ruoli la coda «Richieste in attesa», il pulsante «N da approvare» e «Le mie attività» contavano le richieste di tutto il team d'organigramma, anche di chi ha un altro capo in mezzo: i responsabili in cima vedevano richieste che spettano al caporeparto. Ora coda, conteggi e pulsanti Approva/Rifiuta valgono solo per chi riporta direttamente; il resto del team resta visibile in calendario, storico ed elenchi (`django_app/core/permessi/team.py` `team_diretto_di`, `django_app/assenze/views/_helpers.py`).
+- Guida: `django_app/core/guide_moduli/contenuti/assenze.py`; scheda `docs/moduli/assenze.md`. Test: `django_app/core/tests_permessi.py`, `django_app/assenze/tests_team_senza_utente_id.py`, `django_app/assenze/tests.py`. Nessuna migrazione.
+
 ### Formazione – corsi di prova e corsi solo online
 - `django_app/anagrafica/services/formazione_catalogo.py`: `anteprima_eliminazione_prova` (cosa si cancella, cosa blocca) e `elimina_corso_prova` (edizioni, assegnazioni, iscrizioni e corso in una transazione, poi ricalcolo delle scadenze). Bloccano completamenti registrati, edizioni completate, uso come modulo.
 - `django_app/anagrafica/views/formazione.py`, `urls.py`, `views/__init__.py`: nuova `formazione_corso_delete_prova` (`/anagrafica/formazione/corsi/<id>/elimina-prova`, POST, permesso modifica formazione, audit `corso_prova_eliminato`); la modifica del corso con stato «Archiviato» spegne il corso (`is_active=False`) e un cambio di attivo/obbligatorio/stato ricalcola le scadenze (prima il corso archiviato restava obbligatorio per tutti in dashboard e copertura); un corso nuovo e-learning apre subito la pagina di slide e test.

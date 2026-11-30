@@ -677,6 +677,7 @@ def _combined_manager_assignment_where_clause(
         manager_email=manager_email,
         assenze_alias=assenze_alias,
         capi_alias=capi_alias,
+        solo_diretti=per_approvazione,
     )
     if not _has_assenze_column("id"):
         return where, params, use_legacy_join
@@ -693,13 +694,17 @@ def _manager_assignment_where_clause_base(
     manager_email: str = "",
     assenze_alias: str = "a",
     capi_alias: str = "cr",
+    solo_diretti: bool = False,
 ) -> tuple[str, list, bool]:
     if sistema_ruoli_attivo():
         # Ruoli del portale: il perimetro del capo e' il suo team d'organigramma
-        # (core.permessi.team), lo stesso per coda, conteggi, storico e calendario.
-        from core.permessi.team import team_di
+        # (core.permessi.team) per storico e calendario. Coda e conteggi «da
+        # approvare» (``solo_diretti``) contano solo chi gli riporta direttamente:
+        # chi sta sopra il capo diretto vede le richieste ma non le deve decidere.
+        from core.permessi.team import team_di, team_diretto_di
 
-        team = sorted(team_di(legacy_user_id)) if legacy_user_id else []
+        calcola = team_diretto_di if solo_diretti else team_di
+        team = sorted(calcola(legacy_user_id)) if legacy_user_id else []
         where, params = _where_utenti(team, assenze_alias)
         return where, params, False
 
@@ -869,6 +874,7 @@ def _assenze_permissions(request) -> dict:
     insert_for_others_scope = "all" if can_insert_for_others else "none"
 
     team_utenti_ids: frozenset[int] = frozenset()
+    team_diretti_ids: frozenset[int] = frozenset()
     if sistema_ruoli_attivo():
         # Ruoli del portale: i flag storici si ricavano dalla matrice. Il team e'
         # quello dell'organigramma (core.permessi.team), non piu' i capi_reparto.
@@ -890,9 +896,11 @@ def _assenze_permissions(request) -> dict:
         can_view_calendar = view_scope in {"all", "reparto"}
         group = "AMMINISTRAZIONE" if can_update_any else ("CAR" if can_update_owned else "UTENTI")
         if can_update_owned or view_scope == "reparto":
-            from core.permessi.team import team_di
+            from core.permessi.team import team_di, team_diretto_di
 
             team_utenti_ids = team_di(legacy_user_id)
+            if can_update_owned:
+                team_diretti_ids = team_diretto_di(legacy_user_id)
 
     perms = {
         "group": group,
@@ -915,6 +923,7 @@ def _assenze_permissions(request) -> dict:
         "owned_capo_local_ids": owned_local_ids,
         "owned_capo_lookup_ids": owned_lookup_ids,
         "team_utenti_ids": team_utenti_ids,
+        "team_diretti_ids": team_diretti_ids,
         "role_labels": sorted(role_labels),
     }
     setattr(request, "_assenze_perm_cache", perms)
@@ -971,9 +980,10 @@ def _can_manage_record(request, row: dict, *, require_delete: bool = False) -> b
         return capo_scelto_id == _as_int(perms.get("legacy_user_id"))
 
     if perms.get("view_scope_source") == "ruoli":
-        # Ruoli del portale: si approva chi sta nel proprio team d'organigramma.
+        # Ruoli del portale: si approva solo chi riporta direttamente; il resto
+        # del team d'organigramma resta in consultazione.
         utente_id = _utente_della_riga(row)
-        return utente_id is not None and utente_id in set(perms.get("team_utenti_ids") or ())
+        return utente_id is not None and utente_id in set(perms.get("team_diretti_ids") or ())
 
     lookup_id = _as_int(row.get("capo_reparto_lookup_id"))
     if lookup_id is not None and lookup_id in set(perms.get("owned_capo_lookup_ids") or set()):
