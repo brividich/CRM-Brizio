@@ -842,7 +842,6 @@
         const approvata = (item.extendedProps.consenso || "") === "Approvato";
         motivoState.richiesto = canEditEvents && approvata && !gestitaSp;
         motivoState.certIniziale = modalCertificatoInputEl.checked;
-        motivoState.iniziali = valoriModificabili();
         modalMotivoInputEl.value = "";
         syncMotivoModifica();
         loadStorico(hasRecordId && (canEditEvents || canDeleteEvents) ? item.id : null);
@@ -885,26 +884,15 @@
       }
 
       // Richiesta approvata: il motivo della modifica e' obbligatorio, tranne
-      // quando l'unico cambio e' la spunta «Certificato arrivato» appena messa
-      // (malattia): la spunta e' gia' il motivo, uno esclude l'altro.
-      const motivoState = { richiesto: false, certIniziale: false, iniziali: "" };
-
-      function valoriModificabili() {
-        return JSON.stringify([
-          modalTipoInputEl.value,
-          document.getElementById("modalStatoInput").value,
-          document.getElementById("modalStartInput").value,
-          document.getElementById("modalEndInput").value,
-          document.getElementById("modalMotivazioneInput").value
-        ]);
-      }
+      // quando si spunta «Certificato arrivato» (malattia): la spunta e' gia' il
+      // motivo, anche se cambiano pure le date (prolungamento col certificato).
+      const motivoState = { richiesto: false, certIniziale: false };
 
       function syncMotivoModifica() {
         if (!modalMotivoWrapEl) return;
         const certAppenaArrivato = modalTipoInputEl.value === "Malattia"
           && modalCertificatoInputEl.checked && !motivoState.certIniziale;
-        const altriCambi = valoriModificabili() !== motivoState.iniziali;
-        const bastaCertificato = certAppenaArrivato && !altriCambi;
+        const bastaCertificato = certAppenaArrivato;
         modalMotivoWrapEl.hidden = !motivoState.richiesto || bastaCertificato;
         modalCertificatoMotivoHintEl.hidden = !(motivoState.richiesto && bastaCertificato);
       }
@@ -1049,13 +1037,6 @@
       closeModalBtn.addEventListener("click", closeEventModal);
       modalTipoInputEl.addEventListener("change", syncCertificatoFields);
       modalCertificatoInputEl.addEventListener("change", syncCertificatoFields);
-      ["modalStatoInput", "modalStartInput", "modalEndInput", "modalMotivazioneInput"].forEach(function(id) {
-        const el = document.getElementById(id);
-        if (el) {
-          el.addEventListener("input", syncMotivoModifica);
-          el.addEventListener("change", syncMotivoModifica);
-        }
-      });
       modalBackdrop.addEventListener("click", function(evt) {
         if (evt.target === modalBackdrop) closeEventModal();
       });

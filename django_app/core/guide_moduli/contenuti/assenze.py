@@ -39,6 +39,8 @@ GUIDA = {
                     ("Ferie di più giorni", "contano a giornata intera."),
                     ("Malattia", "il pulsante «Malattia» lo vede chi è abilitato in Impostazioni (se l'elenco è vuoto lo vedono tutti); "
                      "chi è abilitato può scegliere qualunque dipendente in «Dipendente in malattia». "
+                     "La malattia è sempre a giornate intere: si scelgono solo «Data inizio» e «Data fine», "
+                     "gli orari non si chiedono (vale dalle 00:00 alle 24:00 di ogni giorno). "
                      "Spunta «Certificato arrivato» se il certificato medico è già arrivato. Il numero del certificato non si scrive. "
                      "Se arriva dopo, apri la richiesta con «Modifica» e spunta la casella. "
                      "Se la malattia è già approvata, in «Le mie richieste» c'è il pulsante «Certificato arrivato»: vale come modifica "
@@ -176,9 +178,10 @@ GUIDA = {
                     "Se la richiesta approvata è tua e ne cambi giorni o ore, torna «In attesa»: la deve riapprovare "
                     "un altro responsabile. Cambiare solo note o certificato la lascia approvata.",
                     "Nelle malattie la casella «Certificato arrivato» si spunta anche da qui. Su una malattia già "
-                    "approvata, se cambi solo quella spunta il «Motivo della modifica» sparisce: la spunta vale come motivo "
-                    "(nello storico e nella mail compare «Certificato medico arrivato»). Se cambi anche date, tipo o "
-                    "motivazione, oppure togli la spunta, il motivo torna obbligatorio.",
+                    "approvata, se spunti «Certificato arrivato» il «Motivo della modifica» sparisce: la spunta vale come motivo "
+                    "anche se insieme cambi le date, per esempio per prolungarla (nello storico e nella mail compare "
+                    "«Certificato medico arrivato»). Se il certificato era già spuntato, o se togli la spunta, "
+                    "il motivo resta obbligatorio.",
                 ]),
             ],
         },
