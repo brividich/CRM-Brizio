@@ -47,6 +47,7 @@ body.theme-dark .ana-input{border-color:var(--border)}
       <p class="hr-pagehead-desc">Parametri che governano <b>operativo</b>, rischio uomo-solo, cadenze di continuità/refresh ed etichette della scala. Nessun dato personale.</p>
     </div>
     <div style="display:flex;gap:8px;">
+      <a href="{% url 'anagrafica:skm_match_validazione' %}" class="hr-btn hr-btn-outline" title="Abbinamento delle colonne della matrice agli asset (attrezzo da amministratore, prima nel menu)">Abbinamento macchine</a>
       <a href="{% url 'anagrafica:skill_matrix_macchina' %}" class="hr-btn hr-btn-outline">← Torna alla matrice</a>
     </div>
   </div>

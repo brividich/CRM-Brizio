@@ -2,7 +2,7 @@
 {% load static %}
 {% load anagrafica_extras %}
 
-{% block title %}Scadenzario qualifiche | Anagrafica HR{% endblock %}
+{% block title %}Scadenzario qualifiche e certificati | Anagrafica HR{% endblock %}
 
 {% block extra_head %}
 {% include "anagrafica/components/_hr_restyle.html" %}
@@ -22,8 +22,8 @@
       <div class="fmd-hero-inner">
         <div>
           <div class="fmd-hero-eyebrow"><span class="fmd-dot"></span>Anagrafica HR · Qualifiche</div>
-          <h1><svg class="fmd-ico fmd-cap"><use href="#i-alarm"/></svg>Scadenzario qualifiche</h1>
-          <p class="fmd-sub">Tutte le qualifiche e certificazioni dei dipendenti con stato di validità. I promemoria email sono gestiti dal <a href="{% url 'automazioni:automazioni_settings' %}" class="fmd-data-link">report scadenze (automazioni)</a>.</p>
+          <h1><svg class="fmd-ico fmd-cap"><use href="#i-alarm"/></svg>Scadenzario qualifiche e certificati</h1>
+          <p class="fmd-sub">Qualifiche, certificazioni dei processi MOD.128 e rivalutazioni della Skill Matrix MOD.187, ognuna con il link dove si rinnova. I promemoria email sono gestiti dal <a href="{% url 'automazioni:automazioni_settings' %}" class="fmd-data-link">report scadenze (automazioni)</a>.</p>
           <div class="fmd-hero-actions">
             <a class="fmd-btn-template" href="{% url 'guida_modulo' 'anagrafica' %}#conformita-qualifiche" title="Come funziona questa pagina">? Guida</a>
             <a class="fmd-btn-template" href="{% url 'scadenze_globali' %}?sorgente=hr" title="Queste scadenze insieme a quelle di tutti gli altri moduli">Scadenzario generale</a>
@@ -38,6 +38,7 @@
     {# ── Filtri ─────────────────────────────────────────────────────────── #}
     <div class="fmd-panel" style="margin-bottom:16px;">
       <form method="get" class="fmd-toolbar" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
+        {% if filtro_fonte %}<input type="hidden" name="fonte" value="{{ filtro_fonte }}">{% endif %}
         <label style="display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:600;color:#64748b;">Stato
           <select name="stato" style="padding:7px 10px;border:1px solid #d8e1ec;border-radius:8px;">
             <option value="" {% if filtro_stato == "" %}selected{% endif %}>Da gestire (scadute + ≤90gg)</option>
@@ -93,19 +94,25 @@
     {# ── Tabella ────────────────────────────────────────────────────────── #}
     <section class="fmd-panel fmd-block">
       <div class="fmd-block-head">
-        <div class="fmd-block-title"><svg class="fmd-ico"><use href="#i-alarm"/></svg>Qualifiche <span class="fmd-count">{{ totale }}</span></div>
+        <div class="fmd-block-title"><svg class="fmd-ico"><use href="#i-alarm"/></svg>Scadenze <span class="fmd-count">{{ totale }}</span></div>
         <div class="fmd-block-aside">
           {{ counts.scaduta }} scadute · {{ counts.s30 }} ≤30gg · {{ counts.s60 }} ≤90gg · {{ counts.valida }} valide
         </div>
       </div>
 
+      <nav class="scad-fonti" aria-label="Filtra per tipo di scadenza" style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px;">
+        {% with base="?stato="|add:filtro_stato|add:"&categoria="|add:filtro_categoria|add:"&tipo="|add:filtro_tipo|add:"&reparto="|add:filtro_reparto %}
+        <a class="fmd-chip{% if not filtro_fonte %} fmd-on{% endif %}" href="{{ base }}">Tutto · {{ totale }}</a>
+        {% for k, et, n in fonti_scelte %}<a class="fmd-chip{% if filtro_fonte == k %} fmd-on{% endif %}" href="{{ base }}&amp;fonte={{ k }}">{{ et }} · {{ n }}</a>{% endfor %}
+        {% endwith %}
+      </nav>
       {% if voci %}
       {# Vista PRIMARIA raggruppata per tipo di qualifica, con espansione dei dipendenti. #}
       <div class="scad-groups" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
         {% for g in gruppi %}
         <details class="scad-group"{% if g.has_scadute %} open{% endif %} style="border:1px solid #e6ecf3;border-radius:10px;background:#fff;overflow:hidden;">
           <summary style="display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;font-weight:700;color:var(--fmd-navy);">
-            <span style="flex:1 1 auto;">{{ g.tipo_nome }}</span>
+            <span style="flex:1 1 auto;">{{ g.tipo_nome }}{% if g.voci.0.fonte != "qualifiche" %} <span class="fmd-badge fmd-b-violet" style="font-size:10.5px;">{{ g.voci.0.fonte_label }}</span>{% endif %}</span>
             {% if g.n_scadute %}<span class="fmd-badge fmd-b-red">{{ g.n_scadute }} scadut{{ g.n_scadute|pluralize:"a,e" }}</span>{% endif %}
             <span class="fmd-badge fmd-b-cyan">{{ g.n_totale }} dipendent{{ g.n_totale|pluralize:"e,i" }}</span>
             {% if g.voci.0.tipo_id %}<a class="fmd-act" href="{% url 'anagrafica:qualifica_sessione_create' %}?tipo={{ g.voci.0.tipo_id }}" title="Crea una sessione di rinnovo di «{{ g.tipo_nome }}» per più persone insieme" onclick="event.stopPropagation();">↻ Sessione di rinnovo</a>{% endif %}
@@ -125,7 +132,7 @@
                     {% elif v.stato == "permanente" %}<span class="fmd-badge fmd-b-cyan">Permanente</span>
                     {% else %}<span class="fmd-badge fmd-b-green">Valida</span>{% endif %}
                   </td>
-                  <td class="fmd-act-cell">{% if v.stato == "scaduta" or v.stato == "s30" or v.stato == "s60" %}<a class="fmd-act" href="{% url 'anagrafica:dipendente_detail' v.legacy_id %}?rinnova={{ v.tipo_id }}" title="Apri la scheda con il rinnovo di «{{ g.tipo_nome }}» precompilato">↻ Rinnova</a>{% endif %}</td>
+                  <td class="fmd-act-cell">{% if v.fonte != "qualifiche" %}<a class="fmd-act" href="{{ v.url }}">{{ v.azione }} →</a>{% elif v.stato == "scaduta" or v.stato == "s30" or v.stato == "s60" %}<a class="fmd-act" href="{% url 'anagrafica:dipendente_detail' v.legacy_id %}?rinnova={{ v.tipo_id }}" data-rinnova-lid="{{ v.legacy_id }}" data-rinnova-tipo="{{ v.tipo_id }}" title="Rinnova «{{ g.tipo_nome }}»: date e attestato, senza lasciare la pagina">↻ Rinnova</a>{% endif %}</td>
                 </tr>
                 {% endfor %}
               </tbody>
@@ -162,7 +169,7 @@
                 <a class="fmd-data-link" href="{% url 'anagrafica:dipendente_detail' v.legacy_id %}">{{ v.dipendente }}</a>
               </td>
               <td class="fmd-muted">{{ v.reparto|default:"—" }}</td>
-              <td>{{ v.tipo_nome }}{% if v.numero %} <span class="fmd-code">{{ v.numero }}</span>{% endif %}{% if v.livello %} <span class="fmd-muted">· {{ v.livello }}</span>{% endif %}</td>
+              <td>{{ v.tipo_nome }}{% if v.fonte != "qualifiche" %} <span class="fmd-badge fmd-b-violet" style="font-size:10.5px;">{{ v.fonte_label }}</span>{% endif %}{% if v.numero %} <span class="fmd-code">{{ v.numero }}</span>{% endif %}{% if v.livello %} <span class="fmd-muted">· {{ v.livello }}</span>{% endif %}</td>
               <td class="fmd-muted">{{ v.categoria }}</td>
               <td class="fmd-muted">{{ v.ente|default:"—" }}</td>
               <td class="fmd-nowrap fmd-muted">{% if v.data_conseguimento %}{{ v.data_conseguimento|date:"d-m-Y" }}{% else %}—{% endif %}</td>
@@ -191,7 +198,7 @@
                 {% else %}<span class="fmd-muted">—</span>{% endif %}
               </td>
               <td>
-                <a class="fmd-act" href="{% url 'anagrafica:dipendente_detail' v.legacy_id %}?rinnova={{ v.tipo_id }}" title="Apri la scheda con il rinnovo precompilato">↻ Rinnova</a>
+                {% if v.fonte != "qualifiche" %}<a class="fmd-act" href="{{ v.url }}">{{ v.azione }} →</a>{% else %}<a class="fmd-act" href="{% url 'anagrafica:dipendente_detail' v.legacy_id %}?rinnova={{ v.tipo_id }}" data-rinnova-lid="{{ v.legacy_id }}" data-rinnova-tipo="{{ v.tipo_id }}" title="Rinnova: date e attestato, senza lasciare la pagina">↻ Rinnova</a>{% endif %}
               </td>
             </tr>
             {% endfor %}
@@ -207,4 +214,5 @@
 
   </div>
 </div>
+{% include "anagrafica/partials/_qualifica_rinnova_js.html" %}
 {% endblock %}

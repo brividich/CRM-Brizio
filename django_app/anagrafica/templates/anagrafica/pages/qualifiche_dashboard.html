@@ -2,7 +2,7 @@
 {% load static %}
 {% load anagrafica_extras %}
 
-{% block title %}Qualifiche & Certificazioni | Anagrafica HR{% endblock %}
+{% block title %}Qualifiche e certificati | Anagrafica HR{% endblock %}
 
 {% block extra_head %}
 {% include "anagrafica/components/_hr_restyle.html" %}
@@ -23,7 +23,7 @@
       <div class="fmd-hero-inner">
         <div>
           <div class="fmd-hero-eyebrow"><span class="fmd-dot"></span>Anagrafica HR · Qualifiche</div>
-          <h1><svg class="fmd-ico fmd-cap"><use href="#i-cap"/></svg>Qualifiche &amp; Certificazioni</h1>
+          <h1><svg class="fmd-ico fmd-cap"><use href="#i-cap"/></svg>Qualifiche e certificati</h1>
           <p class="fmd-sub">Punto unico di raccolta, gestione e controllo delle qualifiche e certificazioni aziendali. Aggregazione live delle stesse fonti usate da Formazione e Salute&amp;Sicurezza. Aggiornato al {{ oggi|date:"d-m-Y" }}.</p>
           <div class="fmd-hero-actions">
             <a class="fmd-btn-template" href="{% url 'guida_modulo' 'anagrafica' %}#conformita-qualifiche" title="Come funziona questa pagina">? Guida</a>

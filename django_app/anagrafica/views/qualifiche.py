@@ -11,6 +11,7 @@ from django.contrib import messages
 from django.db.models import Count, Q
 from django.http import (
     HttpResponse,
+    HttpResponseForbidden,
 )
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -431,6 +432,74 @@ def _raggruppa_voci_per_tipo(voci, *, tipo_of, scaduta_of, giorni_of):
     return gruppi
 
 
+FONTI_SCADENZARIO = {"qualifiche": "Qualifica", "mod128": "Certificazione MOD.128", "mod187": "Rivalutazione MOD.187"}
+
+
+def _scadenze_certificati(request, *, oggi, soglia_30, soglia_60, filtro_stato, fonti, ammessa, dip_map, nomi):
+    """Voci dello scadenzario qualifiche che vengono da MOD.128 e MOD.187 (stesse chiavi delle qualifiche)."""
+    from core.middleware import acl_allows_path
+
+    def apre(nome_url):
+        try:
+            return bool(acl_allows_path(reverse(nome_url), django_user=request.user,
+                                        legacy_user=getattr(request, "legacy_user", None), request=None))
+        except Exception:  # noqa: BLE001 - nel dubbio la fonte resta fuori
+            return False
+
+    def nel_filtro(scadenza):
+        if filtro_stato == "tutte":
+            return True
+        if scadenza is None:
+            return filtro_stato == "valide"
+        if filtro_stato == "scaduta":
+            return scadenza < oggi
+        if filtro_stato == "30":
+            return oggi <= scadenza <= soglia_30
+        if filtro_stato == "60":
+            return oggi <= scadenza <= soglia_60
+        if filtro_stato == "valide":
+            return scadenza > soglia_60
+        return scadenza <= soglia_60
+
+    def voce(lid, fonte, gruppo, categoria, scadenza, url, azione, numero="", livello="", ente=""):
+        codice, etichetta = _classifica_scadenza_qualifica(scadenza, oggi, soglia_30, soglia_60)
+        return {"legacy_id": lid, "dipendente": nomi.get(lid, f"#{lid}"),
+                "reparto": str(dip_map.get(lid, {}).get("reparto") or "").strip(), "tipo_nome": gruppo,
+                "tipo_id": None, "categoria": categoria, "numero": numero, "livello": livello, "ente": ente,
+                "data_conseguimento": None, "data_scadenza": scadenza,
+                "giorni": (scadenza - oggi).days if scadenza else None, "stato": codice, "stato_label": etichetta,
+                "ha_evidenza": False, "verificata": False, "note": "", "fonte": fonte, "url": url, "azione": azione}
+
+    out = []
+    if "mod128" in fonti and apre("anagrafica:mpq_cruscotto"):
+        try:
+            from ..models_mpq import CertificazioneIndividuale
+            for c in (CertificazioneIndividuale.objects.filter(stato="ATTIVA", abilitazione__legacy_anagrafica_id__isnull=False)
+                      .select_related("abilitazione__processo", "ente_certificatore")):
+                lid = c.abilitazione.legacy_anagrafica_id
+                if not ammessa(lid) or not nel_filtro(c.data_scadenza):
+                    continue
+                out.append(voce(lid, "mod128", f"{c.abilitazione.processo.nome} · {c.schema}".strip(" ·"),
+                                "Certificazione MOD.128", c.data_scadenza,
+                                reverse("anagrafica:mpq_processo_detail", args=[c.abilitazione.processo_id]),
+                                "Apri il processo", numero=c.numero, livello=c.livello,
+                                ente=str(c.ente_certificatore or "")))
+        except Exception:  # noqa: BLE001 - modulo non migrato (dev)
+            logger.warning("Scadenzario qualifiche: certificazioni MOD.128 non lette", exc_info=True)
+    if "mod187" in fonti and apre("anagrafica:skill_matrix_macchina"):
+        from ..models import AbilitazioneMacchina
+        url_skm = reverse("anagrafica:skill_matrix_macchina")
+        for ab in (AbilitazioneMacchina.objects.filter(in_lista=True, prossima_revisione__isnull=False,
+                                                       competenza__isnull=False).select_related("competenza")):
+            lid = ab.legacy_anagrafica_id
+            if not ammessa(lid) or not nel_filtro(ab.prossima_revisione):
+                continue
+            out.append(voce(lid, "mod187", f"Skill Matrix · {ab.competenza.nome}", "Rivalutazione MOD.187",
+                            ab.prossima_revisione, f"{url_skm}?apri={lid}-{ab.competenza_id}#sm-matrice", "Rivaluta",
+                            livello=ab.livello or ""))
+    return out
+
+
 @login_required
 def qualifiche_scadenzario(request):
     """Scadenzario dedicato alle sole qualifiche/certificazioni.
@@ -438,6 +507,12 @@ def qualifiche_scadenzario(request):
     È lo ``scadenzario`` unificato ristretto alle qualifiche, ma più ricco:
     filtri per stato / categoria / reparto / tipo ed export CSV. Legge le stesse
     ``DipendenteQualifica`` di tutto il resto: nessun dato duplicato.
+
+    Dal 30/11/2026 è lo scadenzario di qualifiche **e certificati**: aggiunge le
+    certificazioni individuali dei processi MOD.128 e le rivalutazioni della Skill
+    Matrix MOD.187 (``?fonte=qualifiche|mod128|mod187``), ciascuna con il link dove si
+    rinnova; le due fonti in più compaiono solo a chi può aprire le loro pagine e
+    restano fuori quando si filtra per categoria o tipo di qualifica.
     """
     from datetime import timedelta
     from django.utils import timezone as _tz
@@ -456,6 +531,9 @@ def qualifiche_scadenzario(request):
     if filtro_verifica != "da_fare":
         filtro_verifica = ""
     export_csv = request.GET.get("format") == "csv"
+    filtro_fonte = (request.GET.get("fonte") or "").strip()
+    if filtro_fonte not in ("qualifiche", "mod128", "mod187"):
+        filtro_fonte = ""
     valid_cats = {c for c, _ in TipoQualifica.CATEGORIA_CHOICES}
     if filtro_cat not in valid_cats:
         filtro_cat = ""
@@ -492,7 +570,7 @@ def qualifiche_scadenzario(request):
     nomi = _helpers._build_nomi_map()
     voci: list[dict] = []
     counts = {"scaduta": 0, "s30": 0, "s60": 0, "valida": 0, "permanente": 0}
-    for q in qs:
+    for q in (qs if filtro_fonte in ("", "qualifiche") else ()):
         if not conta(q) or not filtro_centro.contiene(q.legacy_anagrafica_id):
             continue
         if filtro_verifica and not (q.documento and not q.verificata):
@@ -521,7 +599,24 @@ def qualifiche_scadenzario(request):
             "ha_evidenza": bool(q.documento),
             "verificata": q.verificata,
             "note": q.note,
+            "fonte": "qualifiche",
         })
+
+    altre = _scadenze_certificati(
+        request, oggi=oggi, soglia_30=soglia_30, soglia_60=soglia_60, filtro_stato=filtro_stato,
+        fonti=({filtro_fonte} if filtro_fonte else {"mod128", "mod187"}) - {"qualifiche"},
+        ammessa=lambda lid: (filtro_centro.contiene(lid) and (
+            not filtro_reparto
+            or str(dip_map.get(lid, {}).get("reparto") or "").strip().casefold() == filtro_reparto.casefold())),
+        dip_map=dip_map, nomi=nomi,
+    ) if not (filtro_cat or filtro_tipo or filtro_verifica) else []
+    for v in altre:
+        counts[v["stato"]] = counts.get(v["stato"], 0) + 1
+    voci.extend(altre)
+    voci.sort(key=lambda v: (v["data_scadenza"] is None, v["data_scadenza"] or oggi, v["tipo_nome"]))
+    for v in voci:
+        v["fonte_label"] = FONTI_SCADENZARIO[v["fonte"]]
+    fonti_scelte = [(k, et, sum(1 for v in voci if v["fonte"] == k)) for k, et in FONTI_SCADENZARIO.items()]
 
     if export_csv:
         resp = HttpResponse(content_type=CSV_CONTENT_TYPE)
@@ -529,12 +624,13 @@ def qualifiche_scadenzario(request):
         resp.write(BOM)  # una volta sola: Excel riconosce l'UTF-8
         writer = safe_csv_writer(resp, delimiter=";")
         centri = centro_filtro.centro_per_persona()
-        writer.writerow(["Dipendente", "Reparto", "Centro di costo", "Qualifica", "Categoria", "N°", "Livello",
+        writer.writerow(["Dipendente", "Reparto", "Centro di costo", "Fonte", "Qualifica", "Categoria", "N°", "Livello",
                          "Ente", "Conseguimento", "Scadenza", "Giorni", "Stato",
                          "Evidenza", "Verificata"])
         for v in voci:
             writer.writerow([
-                v["dipendente"], v["reparto"], centri.get(v["legacy_id"], ""), v["tipo_nome"], v["categoria"],
+                v["dipendente"], v["reparto"], centri.get(v["legacy_id"], ""), FONTI_SCADENZARIO[v["fonte"]],
+                v["tipo_nome"], v["categoria"],
                 v["numero"], v["livello"], v["ente"],
                 v["data_conseguimento"].strftime("%d/%m/%Y") if v["data_conseguimento"] else "",
                 v["data_scadenza"].strftime("%d/%m/%Y") if v["data_scadenza"] else "",
@@ -567,6 +663,8 @@ def qualifiche_scadenzario(request):
         "filtro_reparto": filtro_reparto,
         "filtro_tipo": filtro_tipo,
         "filtro_verifica": filtro_verifica,
+        "filtro_fonte": filtro_fonte,
+        "fonti_scelte": fonti_scelte,
         "reparti": reparti,
         "tipi_opts": tipi_opts,
         "CATEGORIA_CHOICES": TipoQualifica.CATEGORIA_CHOICES,
@@ -1077,11 +1175,13 @@ def qualifica_sessione_detail(request, sessione_id: int):
         {"q": q, "nome": nomi.get(q.legacy_anagrafica_id, f"#{q.legacy_anagrafica_id}")}
         for q in sess.qualifiche.all()
     ]
+    n_senza_attestato = sum(1 for r in rows if not r["q"].documento)
     rows.sort(key=lambda r: ordine.get(r["q"].legacy_anagrafica_id, r["nome"]).casefold())
     is_admin = _helpers._qualifiche_can_edit(request)
     return render(request, "anagrafica/pages/qualifica_sessione_detail.html", {
         "sess": sess,
         "rows": rows,
+        "n_senza_attestato": n_senza_attestato,
         "is_admin": is_admin,
         "dipendenti_picker": _helpers._dipendenti_picker_rows() if is_admin else [],
     })
@@ -2167,3 +2267,114 @@ def qualifiche_allinea(request):
     messages.success(request, f"{n} qualific{'a' if n == 1 else 'he'} riportat{'a' if n == 1 else 'e'} dai completamenti."
                      if n else "Niente da allineare: le schede riportano già le qualifiche dei corsi fatti.")
     return redirect("anagrafica:qualifiche_list")
+
+
+@login_required
+def qualifica_rinnova_pannello(request):
+    """Pannello «Rinnova» / «Registra» di una qualifica (30/11/2026), dalle pagine dove si lavora.
+
+    Scadenzario, Matrice qualifiche e «Per reparto» lo aprono a destra senza uscire dalla
+    pagina; il salvataggio è quello della scheda persona (``dipendente_qualifica_add``,
+    stesso permesso, stesso storico, attestato compreso) con il ritorno alla pagina di partenza.
+    """
+    if not _helpers._is_anagrafica_admin(request):
+        return HttpResponseForbidden("Permesso negato")
+    try:
+        lid = int(request.GET.get("lid") or 0)
+        tipo = get_object_or_404(TipoQualifica, pk=int(request.GET.get("tipo") or 0))
+    except ValueError:
+        return HttpResponseForbidden("Richiesta non valida")
+    from django.utils import timezone
+
+    from ..services import abilitazioni
+    from ..services.requisiti import qualifiche_richieste
+
+    oggi = timezone.localdate()
+    corrente = abilitazioni.correnti([tipo.pk], [lid]).get((lid, tipo.pk))
+    stato = abilitazioni.stato_di(corrente.data_scadenza, oggi) if corrente else abilitazioni.MANCANTE
+    nome = _helpers._build_nomi_map().get(lid) or f"#{lid}"
+    perche = qualifiche_richieste([lid], oggi).get(lid, {}).get(tipo.pk, [])
+    return render(request, "anagrafica/partials/_qualifica_rinnova.html", {
+        "lid": lid, "nome": nome, "tipo": tipo, "corrente": corrente, "stato": stato,
+        "etichetta_stato": abilitazioni.ETICHETTE.get(stato, stato), "perche": perche,
+        "oggi": oggi,
+        "back": _helpers.back_sicuro(request, request.GET.get("back")) or "",
+        "giorni_preavviso": GIORNI_PREAVVISO,
+    })
+
+def _abbina_attestati(files, righe):
+    """Abbina i file caricati insieme ai partecipanti dal nome del file (cognome, poi nome).
+
+    ``righe``: [(DipendenteQualifica, cognome, nome)]. Restituisce ({q.pk: file}, [file non abbinati]).
+    Un file si abbina solo se il cognome (e, a parità, anche il nome) indica una persona sola.
+    """
+    import re
+
+    def parole(testo):
+        return {p for p in re.split(r"[^a-z0-9]+", (testo or "").casefold()) if len(p) > 1}
+
+    abbinati, scartati = {}, []
+    for f in files:
+        nome_file = parole(f.name.rsplit(".", 1)[0])
+        candidati = [r for r in righe if parole(r[1]) and parole(r[1]) <= nome_file]
+        if len(candidati) > 1:
+            candidati = [r for r in candidati if parole(r[2]) and parole(r[2]) <= nome_file]
+        if len(candidati) == 1 and candidati[0][0].pk not in abbinati:
+            abbinati[candidati[0][0].pk] = f
+        else:
+            scartati.append(f)
+    return abbinati, scartati
+
+
+@login_required
+@require_POST
+def qualifica_sessione_attestati(request, sessione_id: int):
+    """Attestati della sessione di rinnovo (30/11/2026): uno per riga o tutti insieme.
+
+    I file caricati insieme si abbinano dal nome (``_abbina_attestati``); quelli che non
+    si abbinano restano fuori e si dicono. Ogni attestato passa da
+    ``_upsert_dipendente_qualifica``: stesso storico e stessa verifica HR della scheda persona.
+    """
+    from pathlib import Path
+
+    from core.upload_limits import DOCUMENT_MAX_BYTES, DOCUMENT_MAX_MB
+
+    if not _helpers._qualifiche_can_edit(request):
+        messages.error(request, "Permessi insufficienti.")
+        return redirect("anagrafica:qualifica_sessione_detail", sessione_id=sessione_id)
+    sess = get_object_or_404(QualificaSessione.objects.select_related("tipo"), pk=sessione_id)
+    qualifiche = list(sess.qualifiche.all())
+    anag = {int(r["id"]): r for r in fetch_anagrafica_rows(ids=[q.legacy_anagrafica_id for q in qualifiche])}
+    righe = [(q, str(anag.get(q.legacy_anagrafica_id, {}).get("cognome") or ""),
+              str(anag.get(q.legacy_anagrafica_id, {}).get("nome") or "")) for q in qualifiche]
+    ammessi = {".pdf", ".jpg", ".jpeg", ".png", ".webp", ".heic", ".tif", ".tiff"}
+
+    def valido(f):
+        return Path(f.name or "").suffix.lower() in ammessi and f.size <= DOCUMENT_MAX_BYTES
+
+    per_riga = {q.pk: request.FILES.get(f"doc_{q.pk}") for q in qualifiche if request.FILES.get(f"doc_{q.pk}")}
+    insieme, scartati = _abbina_attestati([f for f in request.FILES.getlist("tutti") if valido(f)], righe)
+    non_validi = [f.name for f in [*request.FILES.getlist("tutti"), *per_riga.values()] if not valido(f)]
+    per_riga = {k: f for k, f in per_riga.items() if valido(f)}
+    for k, f in insieme.items():
+        per_riga.setdefault(k, f)
+    salvati = 0
+    for q in qualifiche:
+        f = per_riga.get(q.pk)
+        if f is None:
+            continue
+        _helpers._upsert_dipendente_qualifica(
+            q.legacy_anagrafica_id, sess.tipo, q.data_conseguimento, q.data_scadenza,
+            user=request.user, sessione=sess, documento=f, documento_nome=f.name,
+        )
+        salvati += 1
+    if salvati:
+        messages.success(request, f"Attestati salvati: {salvati}. Restano da verificare dall'HR come quelli della scheda persona.")
+    if scartati:
+        messages.warning(request, "Non abbinati (nome del file senza un cognome della sessione): "
+                         + ", ".join(f.name for f in scartati[:8]) + ". Caricali sulla riga della persona.")
+    if non_validi:
+        messages.error(request, f"Scartati (usa PDF o immagine fino a {DOCUMENT_MAX_MB} MB): " + ", ".join(non_validi[:8]))
+    if not (salvati or scartati or non_validi):
+        messages.info(request, "Nessun attestato scelto.")
+    return redirect("anagrafica:qualifica_sessione_detail", sessione_id=sessione_id)
