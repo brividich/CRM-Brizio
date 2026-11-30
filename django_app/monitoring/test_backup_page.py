@@ -124,7 +124,9 @@ class HealthBackupTests(_Base):
                 mock.patch.object(health, "check_recovery_kit",
                                   return_value=health.CheckResult("recovery_kit", health.STATUS_WARN, 0)):
             payload = health.run_backup_health_alert()
-        emit.assert_not_called()
+        # nessun nuovo allarme: parte solo il rientro del FULL, per cui era stata mandata la mail
+        self.assertEqual([c.kwargs["subject"][:11] for c in emit.call_args_list], ["[BACKUP OK]"])
+        self.assertEqual(payload["recovered"], ["backup_full"])
 
     def test_alert_ai_non_include_i_check_di_backup(self):
         with mock.patch.object(health, "run_ai_checks", return_value=[]), \
