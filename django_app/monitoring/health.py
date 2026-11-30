@@ -511,7 +511,8 @@ def check_audit_growth() -> CheckResult:
 # pubblico finiscono solo nome e stato (to_public_payload).
 # ──────────────────────────────────────────────────────────────────────────────
 
-BACKUP_CHECK_NAMES = frozenset({"backup_full", "backup_log", "backup_offsite", "restore_drill", "recovery_kit",
+BACKUP_CHECK_NAMES = frozenset({"backup_full", "backup_log", "backup_offsite", "restore_drill",
+                                "db_integrity", "recovery_kit",
                                 "db_capacity", "audit_growth"})
 _LEVEL_TO_STATUS = {"ok": STATUS_OK, "info": STATUS_SKIPPED, "warning": STATUS_WARN, "critical": STATUS_FAIL}
 
@@ -553,6 +554,13 @@ def check_restore_drill() -> CheckResult:
     return _backup_check("restore_drill", lambda cfg: doctor.drill_check())
 
 
+def check_db_integrity() -> CheckResult:
+    """CHECKDB sulla copia della prova di ripristino o sul DB vivo (soglie in ``doctor.integrity_check``)."""
+    from core.backup_engine import doctor
+
+    return _backup_check("db_integrity", doctor.integrity_check)
+
+
 def check_recovery_kit() -> CheckResult:
     from core.backup_engine import doctor
 
@@ -575,7 +583,8 @@ def check_db_capacity() -> CheckResult:
 
 
 def run_backup_checks() -> list[CheckResult]:
-    return [_timed(f) for f in (check_backup_full, check_backup_log, check_backup_offsite, check_restore_drill,
+    return [_timed(f) for f in (check_backup_full, check_backup_log, check_backup_offsite,
+                                check_restore_drill, check_db_integrity,
                                 check_recovery_kit, check_db_capacity, check_audit_growth)]
 
 
@@ -700,6 +709,7 @@ _CHECK_REGISTRY: dict[str, str] = {
     "backup_log": "check_backup_log",
     "backup_offsite": "check_backup_offsite",
     "restore_drill": "check_restore_drill",
+    "db_integrity": "check_db_integrity",
     "recovery_kit": "check_recovery_kit",
     "db_capacity": "check_db_capacity",
     "qcluster": "check_qcluster",

@@ -4,8 +4,9 @@
 2. spazio: se ``spazio del DB × 1,1`` supera il libero in staging, non parte (WARNING);
 3. ``RESTORE DATABASE <db>_drill … WITH MOVE, NORECOVERY, CHECKSUM``, log in sequenza,
    ``RECOVERY`` finale (con ``STOPAT``);
-4. controlli sulla copia, con connessione separata (mai la ``default``): ``DBCC CHECKDB``,
-   migrazioni uguali al manifest, conteggi delle tabelle chiave entro tolleranza;
+4. controlli sulla copia, con connessione separata (mai la ``default``): ``DBCC CHECKDB``
+   (logico completo per default, un ``DbIntegrityCheck`` per database), migrazioni uguali
+   al manifest, conteggi delle tabelle chiave entro tolleranza;
 5. dal backup dei file: N campioni per radice privata decifrati in memoria con la chiave
    corrente (nessuna scrittura in chiaro);
 6. ``DROP DATABASE <db>_drill`` sempre, in ``finally``; staging ripulito;
@@ -31,8 +32,9 @@ from django.db import connection
 from django.utils import timezone
 
 from . import files as files_mod
+from . import integrity
 from .config import BackupConfig
-from .restore_plan import PlanError, build_plan
+from .restore_plan import PlanError, blocking_warnings, build_plan, plan_notes
 from .sqlserver import SqlError, SqlServer, quote_literal, quote_name
 from .transfer import TransferError, copy_verified
 
@@ -120,6 +122,8 @@ def run_drill(cfg: BackupConfig, *, stopat: datetime | None = None, sql: SqlServ
                     "rto_seconds": None, "point_in_time": stopat.isoformat() if stopat else None}
     staging = cfg.staging / cfg.env / "drill"
     created_dbs: list[str] = []
+    integrity_rows: list[dict] = []
+    blocking: list[str] = []
     sql_client = None
     if origin:
         result["checks"]["origine"] = dict(origin)
@@ -127,7 +131,11 @@ def run_drill(cfg: BackupConfig, *, stopat: datetime | None = None, sql: SqlServ
         plan = build_plan(cfg.env_root, stopat)
         result["full_set_id"] = plan["full_set_id"]
         result["last_log_set_id"] = plan["last_log_set_id"] or ""
-        result["checks"]["plan"] = {"status": "ok", "restore_point": plan["restore_point"], "warnings": plan["warnings"]}
+        # Avvisi del piano: i bloccanti portano la prova a «con avvisi», gli altri sono note.
+        blocking, notes = blocking_warnings(plan), plan_notes(plan)
+        result["notes"] = notes
+        result["checks"]["plan"] = {"status": "ok", "restore_point": plan["restore_point"],
+                                    "warnings": blocking, "notes": notes}
         hub_db = str(connection.settings_dict.get("NAME") or "")
         staging.mkdir(parents=True, exist_ok=True)
 
@@ -173,27 +181,52 @@ def run_drill(cfg: BackupConfig, *, stopat: datetime | None = None, sql: SqlServ
                 sql_client.run(f"RESTORE DATABASE {quote_name(name)} WITH RECOVERY")
             result["rto_seconds"] = int(time.monotonic() - t_db)
             hub_name = drill_name(hub_db)
-            mode = "PHYSICAL_ONLY" if str(getattr(settings, "BACKUP_DRILL_CHECKDB_MODE", "physical")) != "full" else "ALL_ERRORMSGS"
-            for name in created_dbs:
-                sql_client.run(f"DBCC CHECKDB ({quote_name(name)}) WITH NO_INFOMSGS, {mode}")
-            result["checks"]["checkdb"] = {"status": "ok", "mode": mode, "databases": created_dbs}
+            # CHECKDB sulla copia: un DbIntegrityCheck per database; un errore non ferma gli altri
+            # controlli (la copia viene comunque eliminata in finally).
+            mode = integrity.drill_mode()
+            errors: dict[str, str] = {}
+            for db in plan["databases"]:
+                name = drill_name(db)
+                t_chk = time.monotonic()
+                err = ""
+                try:
+                    sql_client.run(integrity.checkdb_sql(name, mode))
+                except SqlError as exc:
+                    err = str(exc)
+                    errors[name] = err
+                integrity_rows.append({"database": db, "mode": mode, "status": "failed" if err else "ok",
+                                       "duration_s": int(time.monotonic() - t_chk), "error": err})
+            result["checks"]["checkdb"] = {"status": "failed" if errors else "ok", "mode": mode,
+                                           "label": integrity.MODE_LABELS[mode], "databases": created_dbs}
+            if errors:
+                result["checks"]["checkdb"]["errors"] = errors
+                result["error"] = "CHECKDB con errori: " + "; ".join(f"{n}: {e}" for n, e in errors.items())
             if hub_db in plan["databases"]:
                 migr = sql_client.applied_migrations(hub_name)
                 counts = sql_client.row_counts(hub_name, list(plan["row_counts"]))
             else:
                 migr, counts = {}, {}
         else:
-            entry = next(iter(plan["databases"].values()))
+            db_key, entry = next(iter(plan["databases"].items()))
             local = staging / Path(entry["full"]["path"]).name
             copy_verified(cfg.env_root / entry["full"]["path"], local, expected_sha256=entry["full"]["sha256"])
+            t_chk = time.monotonic()
             with closing(sqlite3.connect(str(local))) as c:
-                integrity = c.execute("PRAGMA integrity_check").fetchone()[0]
+                outcome = c.execute("PRAGMA integrity_check").fetchone()[0]
+                chk_seconds = int(time.monotonic() - t_chk)
                 migr = {a: n for a, n in c.execute("SELECT app, MAX(name) FROM django_migrations GROUP BY app")}
                 names = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
                 counts = {t: c.execute(f'SELECT COUNT(*) FROM "{t}"').fetchone()[0] for t in plan["row_counts"] if t in names}
             local.unlink(missing_ok=True)
             result["rto_seconds"] = int(time.monotonic() - t_db)
-            result["checks"]["checkdb"] = {"status": "ok" if integrity == "ok" else "failed", "mode": "sqlite integrity_check"}
+            sane = outcome == "ok"
+            integrity_rows.append({"database": Path(str(db_key)).name, "mode": integrity.LOGICAL,
+                                   "status": "ok" if sane else "failed", "duration_s": chk_seconds,
+                                   "error": "" if sane else f"integrity_check: {outcome}"})
+            result["checks"]["checkdb"] = {"status": "ok" if sane else "failed", "mode": integrity.LOGICAL,
+                                           "label": "SQLite integrity_check"}
+            if not sane:
+                result["error"] = f"Controllo di integrità con errori: {outcome}"[:400]
 
         expected_migr = plan.get("migrations") or {}
         diff = {app: {"backup": expected_migr.get(app), "ripristino": migr.get(app)}
@@ -206,10 +239,10 @@ def run_drill(cfg: BackupConfig, *, stopat: datetime | None = None, sql: SqlServ
         result["checks"]["decrypt"] = _decrypt_samples(cfg, plan, n, random.Random(seed), object_fetcher)
 
         states = [c.get("status") for c in result["checks"].values()]
-        result["status"] = "failed" if "failed" in states else ("warning" if "warning" in states or plan["warnings"] else "ok")
+        result["status"] = "failed" if "failed" in states else ("warning" if "warning" in states or blocking else "ok")
     except (PlanError, DrillRefused, SqlError, TransferError, OSError, ValueError) as exc:
         result["status"] = "failed"
-        result["error"] = f"{exc.__class__.__name__}: {exc}"
+        result["error"] = " · ".join(x for x in (result["error"], f"{exc.__class__.__name__}: {exc}") if x)
     finally:
         if keep and created_dbs:
             result["kept_databases"] = list(created_dbs)
@@ -229,6 +262,9 @@ def run_drill(cfg: BackupConfig, *, stopat: datetime | None = None, sql: SqlServ
         result["finished_at"] = timezone.now().isoformat()
         if record:
             _record(cfg, result, started)
+            for row in integrity_rows:
+                integrity.record_check(env=cfg.env, source=integrity.SOURCE_DRILL,
+                                       full_set_id=result.get("full_set_id", ""), **row)
     return result
 
 
