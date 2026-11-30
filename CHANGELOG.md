@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Salute e sicurezza: da 16 voci a 7 sezioni
+- `anagrafica/templatetags/anagrafica_extras.py`: menu in sette sezioni (Cruscotto, Scadenzario, Conformità, Sorveglianza sanitaria, Cambi mansione, Rischi e mansioni, DPI) con le schede della sezione accesa; nessuna riga di schede per le sezioni con una pagina sola; sulle pagine di sicurezza che stanno anche in un altro pilastro vince il menu di sicurezza.
+- `anagrafica/components/subnav.html`: la riga delle schede non compare se è vuota.
+- `anagrafica/views/visite.py`, `pages/sicurezza_hub.html`: cruscotto senza tessere-collegamento né tabella dei cambi mansione; nuovi numeri visite scadute e referti da rivedere; riquadro «Da configurare» al posto della pagina Guida (`sicurezza/guida/` rimanda lì).
+- Test: `tests_safety_subnav.py`, `tests.py` (SicurezzaHubTests); guida `core/guide_moduli/contenuti/anagrafica.py`, `docs/moduli/anagrafica.md`.
+
 ### Matrice qualifiche nello stile della Skill Matrix
 - `anagrafica/templates/anagrafica/pages/matrice_competenze.html`, `anagrafica/views/visite.py` (`matrice_competenze`): persone per reparto, qualifiche per categoria, conformità e «persone da sistemare» / «con scadenze vicine» cliccabili, ricerca, scheda della cella con Rinnova, tutta pagina e stampa A3 su un foglio.
 - `anagrafica/templates/anagrafica/partials/_matrice_schermo_stampa.html` (nuovo): tutta pagina e stampa A3 in comune; `skill_matrix_macchina.html` lo usa al posto del codice proprio.

@@ -1926,10 +1926,13 @@ def _perimetro_conformita(request) -> dict[int, dict]:
 
 @login_required
 def sicurezza_hub(request):
-    """Cruscotto "Sicurezza & Idoneità": numeri chiave e collegamenti a tutte le
-    sezioni correlate (fattori, esposizioni, mansioni di rischio, conformità,
-    catalogo DPI), così le pagine non risultano isolate. Le metriche di idoneità
+    """Cruscotto "Sicurezza & Idoneità": numeri chiave che portano dove si lavora,
+    conformità per mansione di rischio e «Da configurare». Le metriche di idoneità
     (aggregate, non nominative) sono mostrate solo con permesso HR.
+
+    Riordino del 30/11/2026: tolte le tessere che erano solo collegamenti (le sezioni
+    sono nella seconda riga del menu) e la tabella dei cambi mansione, che ripeteva la
+    pagina Cambi mansione (qui ne resta il numero).
     """
     if not _helpers._can_view_formazione(request):
         messages.error(request, "Non hai i permessi per il cruscotto sicurezza.")
@@ -1998,42 +2001,20 @@ def sicurezza_hub(request):
         vuoto_testo="Si definiscono in Mansioni di rischio, dai gruppi omogenei del DVR.",
     )
 
-    cambi_aperti = []
+    cambi = None
     if can_hr or _helpers._is_anagrafica_admin(request):
-        from ..models import AdempimentoCambioMansione
-        aperti = list(
-            AdempimentoCambioMansione.objects.filter(stato=AdempimentoCambioMansione.STATO_APERTO, attivo=True)
-            .order_by("entro_il", "legacy_anagrafica_id")
-        )
-        per_persona: dict[int, dict] = {}
-        oggi = django_timezone.localdate()
-        for a in aperti:
-            v = per_persona.setdefault(a.legacy_anagrafica_id, {"legacy_id": a.legacy_anagrafica_id, "aperti": 0,
-                                                                "ritardo": 0, "entro": a.entro_il, "tipi": []})
-            v["aperti"] += 1
-            v["ritardo"] += 1 if (a.entro_il and a.entro_il < oggi) else 0
-            if a.get_tipo_display() not in v["tipi"]:
-                v["tipi"].append(a.get_tipo_display())
-        if per_persona:
-            nomi = _helpers._build_nomi_map()
-            for v in per_persona.values():
-                v["nome"] = nomi.get(v["legacy_id"], f"#{v['legacy_id']}")
-        cambi_aperti = sorted(per_persona.values(), key=lambda v: (-v["ritardo"], v["entro"] or oggi, v["nome"]))
+        from ..models import AdempimentoCambioMansione as A
+        aperti = A.objects.filter(stato=A.STATO_APERTO, attivo=True)
+        cambi = {
+            "persone": aperti.values("legacy_anagrafica_id").distinct().count(),
+            "adempimenti": aperti.count(),
+            "ritardo": aperti.filter(entro_il__lt=django_timezone.localdate()).count(),
+        }
 
-    aree = sezioni_c.aree_visibili(request, [
-        sezioni_c.Area("anagrafica:mansioni_list", "Mansioni di rischio", "Gruppi omogenei del DVR e requisiti", icona="i-alert-tri"),
-        sezioni_c.Area("anagrafica:organigramma_mansioni_rischio", "Organigramma rischi", "Chi è esposto, per gruppo", icona="i-users"),
-        sezioni_c.Area("anagrafica:conformita_report", "Conformità / Idoneità", "Semaforo e idoneità per dipendente", icona="i-check"),
-        sezioni_c.Area("anagrafica:cambi_mansione", "Cambi mansione", "Adempimenti del piano di adeguamento", icona="i-refresh"),
-        sezioni_c.Area("anagrafica:scadenzario", "Scadenzario HR", "Qualifiche, visite, formazione, contratti", icona="i-calendar"),
-        sezioni_c.Area("anagrafica:visite_mediche_dashboard", "Visite mediche", "Sorveglianza sanitaria", icona="i-pill"),
-        sezioni_c.Area("anagrafica:fattori_rischio_list", "Fattori di rischio", "Catalogo", icona="i-clipboard"),
-        sezioni_c.Area("anagrafica:esposizioni_rischio_list", "Esposizioni", "Chi è esposto a cosa", icona="i-clipboard"),
-        sezioni_c.Area("anagrafica:matrice_competenze", "Matrice qualifiche", "Dipendenti × abilitazioni per audit ISO", icona="i-grid"),
-        sezioni_c.Area("anagrafica:qualifiche_list", "Qualifiche di sicurezza", "Carrellisti, antincendio, BLSD…", "categoria=SICUREZZA", icona="i-cap"),
-        sezioni_c.Area("dpi:impostazioni", "Catalogo DPI", "Categorie, tipi, modelli, taglie", icona="i-shield"),
-        sezioni_c.Area("anagrafica:formazione_dashboard", "Formazione", "Piani, corsi, sessioni, scadenze", icona="i-book"),
-    ])
+    # Stessi numeri del menu (visite scadute dallo scadenzario, referti da rivedere).
+    from ..templatetags.anagrafica_extras import _safety_conteggi
+    numeri = _safety_conteggi({"visite_scadute", "referti"}, request)
+    puo_visite = _helpers._can_view_visite_mediche(request)
 
     return render(request, "anagrafica/pages/sicurezza_hub.html", {
         "can_hr": can_hr,
@@ -2042,9 +2023,10 @@ def sicurezza_hub(request):
         "idoneita_kpi": idoneita_kpi,
         "conformita_kpi": conformita_kpi,
         "copertura_mansioni": copertura_mansioni,
-        "cambi_aperti": cambi_aperti,
-        "n_cambi_aperti": sum(v["aperti"] for v in cambi_aperti),
-        "aree": aree,
+        "cambi": cambi,
+        "visite_scadute": numeri.get("visite_scadute", 0) if puo_visite else None,
+        "referti_da_rivedere": numeri.get("referti", 0) if puo_visite else None,
+        "passi": _passi_configurazione(),
     })
 
 
@@ -2117,19 +2099,17 @@ def sicurezza_ricerca(request):
     })
 
 
-@login_required
-def sicurezza_wizard(request):
-    """Configurazione guidata della "mansione di rischio": passi in ordine, con
-    stato (fatto/da fare) calcolato dai dati reali e CTA verso ogni sezione.
-    Rende esplicito il flusso e collega le sezioni tra loro."""
-    if not _helpers._can_view_formazione(request):
-        messages.error(request, "Non hai i permessi per la guida sicurezza.")
-        return redirect("anagrafica:index")
-
+def _passi_configurazione() -> list[dict]:
+    """Passi della configurazione della sicurezza, con lo stato dai dati reali
+    (ex pagina «Guida», dal 30/11/2026 riquadro «Da configurare» del cruscotto)."""
     n_mansioni_rischio = (
         Mansione.objects.filter(is_active=True)
         .filter(Q(dpi_richiesti__isnull=False) | Q(visite_richieste__isnull=False)
                 | ~Q(livello_rischio=""))
+        .distinct().count()
+    )
+    n_senza_profilo = (
+        Mansione.objects.filter(is_active=True, dpi_richiesti__isnull=True, visite_richieste__isnull=True)
         .distinct().count()
     )
     try:
@@ -2138,32 +2118,28 @@ def sicurezza_wizard(request):
     except Exception:
         n_dpi = 0
     n_visite = TipoVisitaMedica.objects.filter(is_active=True).count()
-
-    steps = [
+    return [
         {
-            "n": 1, "titolo": "Cataloghi di base",
-            "desc": "Verifica che esistano le categorie DPI e le tipologie di visita medica da assegnare alle mansioni.",
-            "stato": "ok" if (n_dpi or n_visite) else "todo",
-            "info": f"{n_dpi} categorie DPI · {n_visite} tipi visita",
+            "titolo": "Cataloghi di base",
+            "stato": "ok" if (n_dpi and n_visite) else "todo",
+            "info": f"{n_dpi} categorie DPI · {n_visite} tipi di visita",
             "url": reverse("dpi:impostazioni"), "cta": "Catalogo DPI",
-            "url2": reverse("anagrafica:impostazioni") + "?tab=visite", "cta2": "Tipi visita",
+            "url2": reverse("anagrafica:impostazioni") + "?tab=visite", "cta2": "Tipi di visita",
         },
         {
-            "n": 2, "titolo": "Requisiti delle mansioni",
-            "desc": "Su ogni mansione imposta il livello di rischio e i requisiti (DPI, visite, formazione). Il rischio è dedotto dalla mansione e dai DPI associati.",
-            "stato": "ok" if n_mansioni_rischio else "todo",
-            "info": f"{n_mansioni_rischio} mansioni di rischio configurate",
+            "titolo": "Requisiti delle mansioni di rischio",
+            "stato": "todo" if n_senza_profilo or not n_mansioni_rischio else "ok",
+            "info": (f"{n_senza_profilo} mansioni di rischio senza DPI né visite" if n_senza_profilo
+                     else f"{n_mansioni_rischio} mansioni di rischio con i requisiti"),
             "url": reverse("anagrafica:mansioni_list"), "cta": "Mansioni di rischio",
         },
-        {
-            "n": 3, "titolo": "Verifica idoneità",
-            "desc": "Controlla il semaforo di idoneità di ogni dipendente: requisiti mancanti (avviso) o scaduti (non idoneo). Vedi anche la matrice competenze.",
-            "stato": "info",
-            "info": "Report trasversale su tutto il personale",
-            "url": reverse("anagrafica:conformita_report"), "cta": "Apri conformità",
-        },
     ]
-    return render(request, "anagrafica/pages/sicurezza_wizard.html", {"steps": steps})
+
+
+@login_required
+def sicurezza_wizard(request):
+    """Vecchia «Configurazione guidata»: dal 30/11/2026 è il riquadro «Da configurare» del cruscotto."""
+    return redirect(reverse("anagrafica:sicurezza_hub") + "#da-configurare")
 
 
 @login_required

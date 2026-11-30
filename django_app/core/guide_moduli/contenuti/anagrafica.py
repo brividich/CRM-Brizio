@@ -45,7 +45,11 @@ GUIDA = {
                                        "dei cambiamenti, mansionario) e Reparti e costi (reparti, centri di costo)."),
                     ("Competenze", "Formazione (corsi, sessioni, e-learning, copertura), Qualifiche e Abilitazioni "
                                    "(matrice competenze, abilitazioni macchina, refresh semestrale)."),
-                    ("Salute e sicurezza", "le parti Operatività, Sorveglianza sanitaria, Rischi e mansioni, Formazione e DPI. "
+                    ("Salute e sicurezza", "sette sezioni: Cruscotto (numeri che portano dove si lavora, conformità per mansione di "
+                                           "rischio, «Da configurare»), Scadenzario, Conformità (schede Per persona, Per obbligo, "
+                                           "Qualifiche), Sorveglianza sanitaria (Visite in scadenza, Sessioni, Referti), Cambi "
+                                           "mansione, Rischi e mansioni (Mansioni di rischio, Fattori ed esposizioni, Categorie, "
+                                           "Organigramma rischi), DPI. Le schede della sezione accesa stanno a destra delle sezioni. "
                                            "Il numero sulla sezione somma adempimenti aperti, scadenze scadute e referti "
                                            "da rivedere; le visite scadute sono già tra le scadenze."),
                     ("Numeri della dashboard", "dashboard HR, «In elenco» dei Dipendenti e cruscotto qualifiche contano solo "

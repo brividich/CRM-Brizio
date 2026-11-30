@@ -3338,12 +3338,13 @@ class SicurezzaHubTests(TestCase):
         # la mansione con requisiti conta come "di rischio"
         self.assertEqual(resp.context["n_mansioni_rischio"], 1)
 
-    def test_wizard_render_ok(self):
+    def test_guida_e_diventata_da_configurare_nel_cruscotto(self):
         self.client.force_login(self.admin)
         resp = self.client.get(reverse("anagrafica:sicurezza_wizard"))
-        self.assertEqual(resp.status_code, 200)
-        self.assertIn("Configurazione guidata", resp.content.decode())
-        self.assertEqual(len(resp.context["steps"]), 3)
+        self.assertRedirects(resp, reverse("anagrafica:sicurezza_hub") + "#da-configurare", fetch_redirect_response=False)
+        resp = self.client.get(reverse("anagrafica:sicurezza_hub"))
+        self.assertContains(resp, 'id="da-configurare"')
+        self.assertEqual(len(resp.context["passi"]), 2)
 
     def test_mansioni_list_mostra_requisiti_e_contatori_dpi_visite(self):
         """La lista mansioni espone il pulsante Requisiti e i contatori DPI/visite,
