@@ -343,15 +343,15 @@ Rischi: REBUILD OFFLINE prende un lock Sch-M (secondi/minuti su `core_audit_ogge
 
 ## 8. Checklist di esecuzione
 
-- [ ] B0 Fondazione — commit: · test:
-- [ ] B1 Audit policy v5 + cache — commit: · test:
-- [ ] B2 Compressione, LOG, zip — commit: · test:
-- [ ] B7 Indici mancanti — commit: · test:
-- [ ] B3 Integrità + drill — commit: · test:
-- [ ] B4 Terza copia offsite — commit: · test:
-- [ ] B8 Manutenzione DB — commit: · test:
-- [ ] B5 Notifiche + digest — commit: · test:
-- [ ] B6 Report — commit: · test: · screenshot:
-- [ ] B9 Documentazione, guide, versione — commit:
-- [ ] Merge main → release/prod (solo blocchi verdi) — commit:
-- [ ] Memoria di progetto aggiornata
+- [x] B0 Fondazione — commit: c5968c6ac · test: 269 OK (monitoring, motore backup, report_conformita, hub_tools)
+- [x] B1 Audit policy v6 + cache — commit: d6b0bd76c · test: 91, 1 rosso preesistente su main (core.test_sql_census)
+- [x] B2 Compressione, LOG, zip — commit: 732ffa89b · test: 135 OK
+- [x] B7 Indici mancanti — commit: 2a96d7e17 · test: 58 OK (sqlmigrate su SQL Server non eseguito)
+- [x] B3 Integrità + drill — commit: 8ce85b8df · test: 54 OK
+- [x] B4 Terza copia offsite — commit: c325963d1 · test: 309 OK (Azure simulato, mai provato su Azure reale)
+- [x] B8 Manutenzione DB — commit: 7b5314b45 · test: 350 OK + 71 OK (Ola Hallengren simulato)
+- [x] B5 Notifiche + digest — commit: 21b2c1bb5 · test: 194 OK + 32 OK
+- [x] B6 Report — commit: 6995a2c1e · test: 330, 1 rosso preesistente (core.tests_report_centro, NERI ANNA) · screenshot: fatti su portale locale con dati sintetici (pagina Backup, report a video, PDF 3 pagine)
+- [x] B9 Documentazione, guide, versione — commit: ca994bf63 · test: 45 OK; versione già 1.10.0
+- [x] Merge main → release/prod (solo blocchi verdi) — commit: f35f42ae3 (B0-B8, B5, B6 già portati da un merge di main del 30/11, d9c9968c0). Non deployato.
+- [x] Memoria di progetto aggiornata
