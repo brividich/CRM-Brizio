@@ -9,6 +9,7 @@ app_name = "report_conformita"
 urlpatterns = [
     path("", views.index, name="index"),
     path("riesame/", views.riesame, name="riesame"),
+    path("backup-integrita/export/", views.backup_integrita_export, name="backup_integrita"),
     path("<slug:slug>/dati/", views.dati, name="dati"),
     path("<slug:slug>/", views.report, name="report"),
 ]

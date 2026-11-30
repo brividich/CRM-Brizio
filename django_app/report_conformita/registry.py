@@ -43,6 +43,10 @@ TONE_OK = "ok"
 TONE_WARN = "warn"
 TONE_DANGER = "danger"
 
+# Permesso canonico aggiuntivo del report «Backup e integrità»: oltre all'area IT serve
+# questo, concesso di default al solo ruolo admin (stessa platea della pagina Backup).
+PERM_BACKUP_INTEGRITA = "report_conformita.backup.view"
+
 
 @dataclass(frozen=True)
 class Clausola:
@@ -70,10 +74,10 @@ class ReportParams:
     extra: dict[str, str] = field(default_factory=dict)
 
     @classmethod
-    def from_querydict(cls, data, *, filtri: tuple[Filtro, ...] = ()) -> "ReportParams":
+    def from_querydict(cls, data, *, filtri: tuple[Filtro, ...] = (), giorni_default: int | None = None) -> "ReportParams":
         today = timezone.localdate()
         date_to = _parse_date(data.get("a")) or today
-        date_from = _parse_date(data.get("da")) or (date_to - timedelta(days=365))
+        date_from = _parse_date(data.get("da")) or (date_to - timedelta(days=giorni_default or 365))
         if date_from > date_to:
             date_from, date_to = date_to, date_from
         extra: dict[str, str] = {}
@@ -104,6 +108,25 @@ class Kpi:
 
 
 @dataclass
+class Tabella:
+    """Tabella aggiuntiva di un report (oltre al «Dettaglio»): stessa resa a video, PDF ed Excel."""
+
+    title: str
+    columns: list[str]
+    rows: list[list] = field(default_factory=list)
+    row_tones: list[str] = field(default_factory=list)
+    empty: str = "Nessuna riga da segnalare."
+
+    def add_row(self, values: list, tone: str = "") -> None:
+        self.rows.append(values)
+        self.row_tones.append(tone)
+
+    @property
+    def righe_con_tono(self) -> list[tuple[list, str]]:
+        return list(zip(self.rows, self.row_tones))
+
+
+@dataclass
 class ReportResult:
     kpis: list[Kpi] = field(default_factory=list)
     columns: list[str] = field(default_factory=list)
@@ -116,6 +139,9 @@ class ReportResult:
     links: list[tuple[str, str]] = field(default_factory=list)
     row_keys: list[str] = field(default_factory=list)
     row_sources: list[list[tuple[str, str]]] = field(default_factory=list)
+    # Titolo della tabella principale (vuoto = «Dettaglio») e tabelle che la seguono.
+    detail_title: str = ""
+    tabelle: list[Tabella] = field(default_factory=list)
 
     def add_row(self, values: list, tone: str = "", *, source=None, key: str = "") -> None:
         from .sources import record_links
@@ -137,6 +163,10 @@ class ReportDef:
     usa_periodo: bool = True
     filtri: tuple[Filtro, ...] = ()
     fonte: str = ""
+    # Permesso canonico richiesto in aggiunta a quello dell'area (vuoto = basta l'area).
+    permesso: str = ""
+    # Periodo proposto all'apertura, in giorni (None = un anno, come gli altri report).
+    giorni_default: int | None = None
 
     @property
     def norme(self) -> list[str]:
