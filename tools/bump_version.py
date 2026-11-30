@@ -144,6 +144,11 @@ def main(argv=None) -> int:
     errori, modifiche = [], []
     for rel, p, fn in piano:
         if not p.exists():
+            if rel in DOC_IGNORATI:
+                # fuori da git: in CI o su un PC senza checkout principale non ci sono;
+                # package-release.ps1 li allinea a VERSION quando li copia nel pacchetto
+                print(f"saltato    {rel} (file ignorato da git, non presente)")
+                continue
             errori.append(f"MANCA      {p}")
             continue
         b = p.read_bytes()
