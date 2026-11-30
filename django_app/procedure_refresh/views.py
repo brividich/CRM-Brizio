@@ -443,6 +443,10 @@ def assignment_detail(request, pk: int):
 
 @login_required
 def admin_dashboard(request):
+    """Impostazioni di CN-SGI (archivio): sincronizzazione con la cartella, branding, numeri dell'archivio.
+
+    Solleciti e numeri delle letture stanno nelle Impostazioni del Refresh (``refresh_impostazioni``).
+    """
     if not _can_manage(request):
         messages.error(request, "Accesso non autorizzato.")
         return redirect("procedure_refresh:my_assignments")
@@ -464,57 +468,23 @@ def admin_dashboard(request):
             return redirect("procedure_refresh:admin_dashboard")
 
         if request.POST.get("save_reminder_config"):
-            from .reminder_config import save_reminder_config
-
-            save_reminder_config(
-                attivo=bool(request.POST.get("reminder_attivo")),
-                pre_giorni=request.POST.get("reminder_pre_giorni", ""),
-                post_cadenza_giorni=request.POST.get("reminder_post_cadenza", ""),
-                digest_giorno=request.POST.get("reminder_digest_giorno", ""),
-                digest_destinatari=request.POST.get("reminder_digest_destinatari", ""),
-            )
-            log_action(
-                request,
-                "modifica",
-                "procedure_refresh",
-                _audit_detail("Configurazione solleciti presa visione aggiornata"),
-            )
-            messages.success(request, "Impostazioni solleciti salvate.")
-            return redirect("procedure_refresh:admin_dashboard")
+            # Vecchi moduli ancora aperti: i solleciti ora si salvano nelle Impostazioni del Refresh.
+            return refresh_impostazioni(request)
 
         branding_response = handle_module_branding_post(
             request,
             module_key="procedure_refresh",
             redirect_to="procedure_refresh:admin_dashboard",
             audit_module="procedure_refresh",
-            fallback_label="Procedure Refresh",
+            fallback_label="CN-SGI",
         )
         if branding_response is not None:
             return branding_response
 
-    n_documents = ProcedureDocument.objects.filter(is_active=True).count()
-    n_campaigns = ProcedureCampaign.objects.count()
-    n_published = ProcedureCampaign.objects.filter(status=CampaignStatus.PUBLISHED).count()
-    # Scadute dal vivo: lo stato OVERDUE lo scrive il job delle 06:45, ma una
-    # scadenza passata ieri sera è già scaduta adesso. Stessa funzione del report
-    # di sessione «Tutte le sessioni», dove portano le tessere.
-    oggi = timezone.localdate()
-    conteggi = conteggi_assegnazioni(ProcedureAssignment.objects.all(), oggi)
-    n_assignments = conteggi["total"]
-    n_confirmed = conteggi["confirmed"]
-    n_pending = conteggi["pending"]
-    n_overdue = conteggi["overdue"]
-    n_change_requests_open = ProcedureChangeRequest.objects.filter(
-        status__in=[ChangeRequestStatus.APERTA, ChangeRequestStatus.IN_CARICO]
-    ).count()
-
-    recent_campaigns = (
-        ProcedureCampaign.objects.select_related("created_by").order_by("-created_at")[:5]
-    )
-
-    from .reminder_config import GIORNI_VALIDI, get_reminder_config
-
     from core.models import SiteConfig
+
+    from . import libreria as lib
+    from .views_libreria import _contesto_base
 
     sgi_auto_on = str(SiteConfig.get("pr_sgi_auto_sync_attivo", "") or "").strip().lower() in {"1", "true", "on", "yes"}
     sgi_last_sync = None
@@ -526,24 +496,65 @@ def admin_dashboard(request):
             sgi_last_sync = _json.loads(raw_last)
         except (ValueError, TypeError):
             sgi_last_sync = None
-
-    return render(request, "procedure_refresh/pages/admin_dashboard.html", {
-        "reminder_cfg": get_reminder_config(),
-        "reminder_giorni_validi": GIORNI_VALIDI,
+    stato_sync = _stato_sync()
+    vis = lib.Visibilita(request)
+    return render(request, "procedure_refresh/libreria/impostazioni.html", {
+        **_contesto_base(request, vis, []),
         "sgi_auto_on": sgi_auto_on,
         "sgi_last_sync": sgi_last_sync,
-        "stato_sync": _stato_sync(),
-        "n_change_requests_open": n_change_requests_open,
-        "n_documents": n_documents,
-        "n_campaigns": n_campaigns,
-        "n_published": n_published,
-        "n_assignments": n_assignments,
-        "n_confirmed": n_confirmed,
-        "n_pending": n_pending,
-        "n_overdue": n_overdue,
-        "recent_campaigns": recent_campaigns,
-        "CampaignStatus": CampaignStatus,
-        **get_module_branding_context("procedure_refresh", fallback_label="Procedure Refresh"),
+        "stato_sync": stato_sync,
+        "n_esclusi": len(stato_sync.get("esclusi") or []),
+        "n_documents": ProcedureDocument.objects.filter(is_active=True).count(),
+        "n_change_requests_open": ProcedureChangeRequest.objects.filter(
+            status__in=[ChangeRequestStatus.APERTA, ChangeRequestStatus.IN_CARICO]
+        ).count(),
+        **get_module_branding_context("procedure_refresh", fallback_label="CN-SGI"),
+    })
+
+
+@login_required
+@con_guida_refresh
+def refresh_impostazioni(request):
+    """Impostazioni del Refresh: numeri delle letture (stesse regole del report) e solleciti automatici."""
+    from . import refresh
+
+    if not refresh.puo_gestire(request):
+        messages.error(request, "Accesso non autorizzato.")
+        return redirect("procedure_refresh:my_assignments")
+
+    if request.method == "POST" and request.POST.get("save_reminder_config"):
+        from .reminder_config import save_reminder_config
+
+        save_reminder_config(
+            attivo=bool(request.POST.get("reminder_attivo")),
+            pre_giorni=request.POST.get("reminder_pre_giorni", ""),
+            post_cadenza_giorni=request.POST.get("reminder_post_cadenza", ""),
+            digest_giorno=request.POST.get("reminder_digest_giorno", ""),
+            digest_destinatari=request.POST.get("reminder_digest_destinatari", ""),
+        )
+        log_action(
+            request, "modifica", "procedure_refresh",
+            _audit_detail("Configurazione solleciti presa visione aggiornata"),
+        )
+        messages.success(request, "Impostazioni dei solleciti salvate.")
+        return redirect("procedure_refresh:refresh_impostazioni")
+
+    from .reminder_config import GIORNI_VALIDI, get_reminder_config
+
+    # Stessa funzione del report «Tutti i refresh», dove portano le tessere.
+    oggi = timezone.localdate()
+    tutte = ProcedureAssignment.objects.all()
+    conteggi = conteggi_assegnazioni(tutte, oggi)
+    return render(request, "procedure_refresh/refresh/impostazioni.html", {
+        **refresh.contesto(request),
+        "reminder_cfg": get_reminder_config(),
+        "reminder_giorni_validi": GIORNI_VALIDI,
+        "n_published": ProcedureCampaign.objects.filter(status=CampaignStatus.PUBLISHED).count(),
+        "n_assignments": conteggi["total"],
+        "n_confirmed": conteggi["confirmed"],
+        "n_pending": conteggi["pending"],
+        "n_overdue": conteggi["overdue"],
+        "n_note": tutte.exclude(status=AssignmentStatus.CANCELLED).exclude(user_note="").count(),
     })
 
 

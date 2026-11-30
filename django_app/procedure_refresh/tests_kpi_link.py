@@ -65,7 +65,8 @@ class KpiLinkTests(TestCase):
         return self.client.get(reverse("procedure_refresh:report_campaign") + query).context
 
     def test_impostazioni_portano_al_report_di_tutte_le_sessioni(self):
-        r = self.client.get(reverse("procedure_refresh:admin_dashboard"))
+        # I numeri delle letture stanno nelle Impostazioni del Refresh, non più in quelle di CN-SGI.
+        r = self.client.get(reverse("procedure_refresh:refresh_impostazioni"))
         report = reverse("procedure_refresh:report_campaign")
         self.assertContains(r, f'href="{report}?camp_id=tutte&amp;stato=scadute"')
         tutte = self._report("?camp_id=tutte")
@@ -80,7 +81,8 @@ class KpiLinkTests(TestCase):
         docs = self.client.get(reverse("procedure_refresh:document_list") + "?filtro=attivi").context["documents"]
         self.assertEqual(len(docs), r.context["n_documents"])
         pubblicate = self.client.get(reverse("procedure_refresh:campaign_list") + "?stato=published").context["righe"]
-        self.assertEqual(len(pubblicate), r.context["n_published"])
+        rf = self.client.get(reverse("procedure_refresh:refresh_impostazioni"))
+        self.assertEqual(len(pubblicate), rf.context["n_published"])
         aperte = self.client.get(reverse("procedure_refresh:change_request_list") + "?stato=aperte").context
         self.assertEqual(len(aperte["change_requests"]), r.context["n_change_requests_open"])
         self.assertEqual(aperte["n_open"], 2)

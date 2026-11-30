@@ -82,13 +82,15 @@ ADMIN: list[dict] = [
             ("ul", [
                 "«I refresh» elenca In corso, Bozze e Chiusi con avanzamento, persone, documenti e scadenza.",
                 "Nel dettaglio la griglia «Chi ha letto cosa» mostra persona per persona lo stato di ogni documento; «Chi manca» lascia solo chi non ha finito.",
-                "«Sollecita chi manca» manda a chi non ha finito una notifica nel portale e una mail con l'elenco dei documenti; «Ultimo sollecito» dice quando è stato fatto. Ogni mattina alle 06:45 partono anche i solleciti automatici, se accesi in Impostazioni di CN-SGI.",
+                "«Sollecita chi manca» manda a chi non ha finito una notifica nel portale e una mail con l'elenco dei documenti; «Ultimo sollecito» dice quando è stato fatto. Ogni mattina alle 06:45 partono anche i solleciti automatici, se accesi in «Impostazioni» del Refresh.",
                 "«+ Aggiungi persone» e «+ Aggiungi documenti»: un documento aggiunto va a tutte le persone già nel refresh.",
                 "«Togli» annulla le letture non ancora fatte di una persona; quelle confermate restano.",
                 "«Note delle persone» raccoglie le note lasciate confermando; nella griglia ✎ segna le letture con una nota (passaci sopra per leggerla).",
                 "«Altre azioni»: «Chiudi il refresh» (le letture restano), «Report ed esportazione», «Elimina» solo per i refresh di prova.",
             ]),
             ("p", "«Avanzamento» apre i report per persona, per documento, per refresh e la matrice per reparto, con l'esportazione CSV per gli audit."),
+            ("p", "«Impostazioni» (del Refresh) ha i numeri di tutte le letture (chieste, lette, da leggere, scadute, con una nota: ogni numero apre il report) "
+                  "e i solleciti automatici: promemoria prima della scadenza (es. 7,2 giorni), sollecito a chi è in ritardo ogni N giorni, riepilogo settimanale per chi gestisce."),
         ],
     },
 ]

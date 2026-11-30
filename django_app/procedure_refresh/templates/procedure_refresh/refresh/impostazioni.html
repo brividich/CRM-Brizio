@@ -1,0 +1,41 @@
+{% extends "procedure_refresh/refresh/_base.html" %}
+{% block rf_title %}Impostazioni · Refresh procedure{% endblock %}
+{% block rf_body %}
+{% url 'procedure_refresh:report_campaign' as rep %}
+<div class="rf-kpi rf-kpi-6">
+  <a class="rf-kpi-c kpi-link" href="{% url 'procedure_refresh:campaign_list' %}" title="Apri i refresh in corso"><span>Refresh in corso</span><b>{{ n_published }}</b></a>
+  <a class="rf-kpi-c kpi-link" href="{{ rep }}?camp_id=tutte" title="Apri il report di tutti i refresh: tutte le letture"><span>Letture chieste</span><b>{{ n_assignments }}</b></a>
+  <a class="rf-kpi-c kpi-link" href="{{ rep }}?camp_id=tutte&amp;stato=confermate" title="Apri il report filtrato: letture confermate"><span>Lette</span><b>{{ n_confirmed }}</b></a>
+  <a class="rf-kpi-c kpi-link" href="{{ rep }}?camp_id=tutte&amp;stato=in_attesa" title="Apri il report filtrato: da leggere non ancora scadute"><span>Da leggere</span><b>{{ n_pending }}</b></a>
+  <a class="rf-kpi-c kpi-link{% if n_overdue %} bad{% endif %}" href="{{ rep }}?camp_id=tutte&amp;stato=scadute" title="Apri il report filtrato: letture scadute"><span>Scadute</span><b>{{ n_overdue }}</b></a>
+  <div class="rf-kpi-c"><span>Con una nota</span><b>{{ n_note }}</b></div>
+</div>
+
+<section class="cn-panel rf-set">
+  <h3 class="cn-set-h">Solleciti automatici</h3>
+  <p class="cn-note">Ogni mattina alle 06:45 le letture oltre la scadenza diventano «Scadute» (sempre, è l'evidenza ISO 9001/EN 9100). Qui accendi le mail automatiche: promemoria prima della scadenza, sollecito periodico a chi è in ritardo e riepilogo per chi gestisce. Le mail usano l'indirizzo di notifica dell'anagrafica. Il sollecito a mano è nel dettaglio di ogni refresh («Sollecita chi manca»).</p>
+  <form method="post" class="rf-set-f">
+    {% csrf_token %}
+    <input type="hidden" name="save_reminder_config" value="1">
+    <label class="cn-set-sw"><input type="checkbox" name="reminder_attivo" value="1" {% if reminder_cfg.attivo %}checked{% endif %}> Solleciti email attivi</label>
+    <div class="cn-form">
+      <label class="cn-fld">Promemoria prima della scadenza (giorni, separati da virgola)
+        <input type="text" name="reminder_pre_giorni" value="{{ reminder_cfg.pre_giorni|join:',' }}" placeholder="7,2">
+      </label>
+      <label class="cn-fld">Sollecito a chi è in ritardo ogni (giorni)
+        <input type="number" name="reminder_post_cadenza" min="1" max="60" value="{{ reminder_cfg.post_cadenza_giorni }}">
+      </label>
+      <label class="cn-fld">Riepilogo per chi gestisce (giorno)
+        <select name="reminder_digest_giorno">
+          <option value="" {% if not reminder_cfg.digest_giorno %}selected{% endif %}>Spento</option>
+          {% for g in reminder_giorni_validi %}<option value="{{ g }}" {% if reminder_cfg.digest_giorno == g %}selected{% endif %}>{{ g|capfirst }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="cn-fld">Destinatari del riepilogo (email, separate da virgola)
+        <input type="text" name="reminder_digest_destinatari" value="{{ reminder_cfg.digest_destinatari|join:', ' }}" placeholder="qualita@example.com">
+      </label>
+    </div>
+    <button type="submit" class="cn-btn pri">Salva i solleciti</button>
+  </form>
+</section>
+{% endblock %}

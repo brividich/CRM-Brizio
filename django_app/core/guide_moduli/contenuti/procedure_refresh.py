@@ -151,13 +151,5 @@ GUIDA = {
                 "Il server legge la cartella con l'utente del servizio: se quell'utente non vede il file, il portale non lo trova.",
             ],
         },
-        {
-            "sintomo": "Non partono i solleciti",
-            "fare": [
-                "Controlla in Impostazioni che i promemoria siano attivi.",
-                "Amministrazione → Monitoring → «Salute degli schedule»: controlla il lavoro delle scadenze delle procedure.",
-                "Controlla che i destinatari abbiano l'email di notifica in Anagrafica.",
-            ],
-        },
     ],
 }

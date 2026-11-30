@@ -197,3 +197,8 @@
 .rf-nota-r b { margin-right: 6px; }
 .rf-nota-r p { margin: 4px 0 0; color: var(--text); white-space: pre-line; }
 .rf-con-nota { font-size: 11px; color: var(--accent); margin-left: 3px; vertical-align: top; cursor: help; }
+.rf-kpi.rf-kpi-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-bottom: 14px; }
+.rf-set { max-width: 1000px; }
+.rf-set-f { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.rf-set-f .cn-form { width: 100%; }
+@media (max-width: 980px) { .rf-kpi.rf-kpi-6 { grid-template-columns: 1fr 1fr; } .cn-set-kpi { grid-template-columns: minmax(0, 1fr); } }

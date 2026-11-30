@@ -199,7 +199,8 @@ class ViewTests(TestCase):
         self.client.force_login(self.user)
         urls_and_markers = [
             (reverse("procedure_refresh:assignment_detail", kwargs={"pk": self.assignment.pk}), "rf-page"),
-            (reverse("procedure_refresh:admin_dashboard"), "pr-admin-dashboard-page"),
+            (reverse("procedure_refresh:admin_dashboard"), "cn-page"),
+            (reverse("procedure_refresh:refresh_impostazioni"), "rf-page"),
             (reverse("procedure_refresh:document_list"), "pr-document-list-page"),
             (reverse("procedure_refresh:document_create"), "pr-document-form-page"),
             (reverse("procedure_refresh:revision_create", kwargs={"doc_pk": self.doc.pk}), "pr-revision-form-page"),
@@ -216,7 +217,7 @@ class ViewTests(TestCase):
             with self.subTest(url=url):
                 resp = self.client.get(url)
                 self.assertEqual(resp.status_code, 200)
-                if marker != "rf-page":
+                if marker not in ("rf-page", "cn-page"):
                     self.assertContains(resp, "pr-workspace-page")
                 self.assertContains(resp, marker)
 
@@ -852,15 +853,17 @@ class AdminDashboardReminderCardTests(TestCase):
         self.client.force_login(self.manager)
 
     def test_get_mostra_card(self):
-        resp = self.client.get(reverse("procedure_refresh:admin_dashboard"))
+        # I solleciti sono del Refresh: Impostazioni del Refresh, non di CN-SGI.
+        resp = self.client.get(reverse("procedure_refresh:refresh_impostazioni"))
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, "Solleciti presa visione")
+        self.assertContains(resp, "Solleciti automatici")
         self.assertContains(resp, "reminder_pre_giorni")
+        self.assertNotContains(self.client.get(reverse("procedure_refresh:admin_dashboard")), "reminder_pre_giorni")
 
     def test_post_salva_config(self):
         from procedure_refresh.reminder_config import get_reminder_config
 
-        resp = self.client.post(reverse("procedure_refresh:admin_dashboard"), {
+        resp = self.client.post(reverse("procedure_refresh:refresh_impostazioni"), {
             "save_reminder_config": "1",
             "reminder_attivo": "1",
             "reminder_pre_giorni": "10,3",
@@ -1581,12 +1584,15 @@ class AdminDashboardSettingsTests(TestCase):
     def setUp(self):
         self.manager = User.objects.create_user(username="pr-set-mgr", password="pw", is_superuser=True)
 
-    def test_admin_dashboard_removes_quick_access_and_uses_compact_hero(self):
+    def test_impostazioni_cnsgi_solo_archivio(self):
+        """Impostazioni di CN-SGI nella veste della libreria: archivio e sync, niente refresh."""
         self.client.force_login(self.manager)
         resp = self.client.get(reverse("procedure_refresh:admin_dashboard"))
         self.assertEqual(resp.status_code, 200)
-        self.assertNotContains(resp, "Accesso rapido")
-        self.assertContains(resp, "ms-hero--compact")
+        self.assertContains(resp, "cn-page")
+        self.assertContains(resp, "Sincronizzazione con la cartella SGI")
+        self.assertNotContains(resp, "Ultime sessioni")
+        self.assertNotContains(resp, "Assegnazioni totali")
 
 
 class CampaignDeleteTests(TestCase):

@@ -20,7 +20,8 @@ Due voci di menu, una sola app: **CN-SGI** è l'archivio (Libreria · Ricerca ·
 - **Notifiche**: chi è in una bozza viene avvisato alla pubblicazione (prima l'avviso partiva all'assegnazione anche in bozza).
 - **Permessi**: `refresh.puo_gestire` = chi gestisce CN-SGI **oppure** chi ha l'ACL sulla pagina `/procedure-refresh/admin/campagne/` (si può dare la gestione dei refresh senza quella della libreria). Vale per refresh, assegnazioni, report ed export.
 - **Scheda persona**: tab Formazione, riquadro «Procedure rilette» (`refresh.storico_persona`, ultime 12 conferme + da leggere/scadute).
-- **Menu**: mig 0019 crea la voce «Refresh procedure» accanto a «CN-SGI» e porta «Campagne presa visione» (Persone) a «I refresh»; `riorganizza_topbar` allineato.
+- **Impostazioni divise**: `impostazioni/` (CN-SGI, veste della libreria, `libreria/impostazioni.html`) tiene sincronizzazione, branding, documenti attivi, segnalazioni aperte e file non sincronizzati; `admin/campagne/impostazioni/` (`refresh_impostazioni`, permesso del Refresh) tiene i numeri delle letture (stessa `conteggi_assegnazioni` del report, tessere cliccabili) e i solleciti automatici (`reminder_config`). Un vecchio POST dei solleciti su `impostazioni/` viene passato alla pagina del Refresh. Tolto `pages/admin_dashboard.html`.
+- **Menu**: mig 0017 crea la voce «Refresh procedure» accanto a «CN-SGI» e porta «Campagne presa visione» (Persone) a «I refresh»; `riorganizza_topbar` allineato.
 - **Guide**: `guida_refresh.py` (in-app `?guida=1`/`pdf` sulle pagine del Refresh) e Centro guide `refresh_procedure`.
 
 ## CN-SGI: la libreria (11/11/2026)
