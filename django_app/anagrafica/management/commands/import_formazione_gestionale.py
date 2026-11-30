@@ -195,7 +195,7 @@ class Command(BaseCommand):
             "iscrizioni_created", "iscrizioni_updated", "iscrizioni_invariate",
             "presenze_created", "presenze_updated", "presenze_invariate",
             "qualifiche_created", "qualifiche_updated",
-            "record_created", "created", "updated",
+            "record_created", "completamenti_altra_data", "created", "updated",
             "righe_senza_data", "righe_collisione_codice", "righe_edizione_mancante",
             "skipped", "righe_in_errore", "contatore_codici",
         ]

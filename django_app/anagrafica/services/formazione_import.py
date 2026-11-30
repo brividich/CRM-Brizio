@@ -533,6 +533,7 @@ def import_courses_person(
         "iscrizioni_updated": 0,
         "iscrizioni_invariate": 0,
         "record_created": 0,
+        "completamenti_altra_data": 0,
         "righe_senza_data": 0,
         "righe_collisione_codice": 0,
         "contatore_codici": "",
@@ -571,6 +572,8 @@ def import_courses_person(
     oggi = timezone.localdate()
     # Codici con cui un corso è nato in questa run da una riga che ne portava un altro.
     creati_in_questa_run: set[str] = set()
+    # Corsi già segnalati per completamento con data diversa (un avviso per corso).
+    corsi_altra_data: set[str] = set()
 
     # Un titolo nuovo che nel file compare con più codici (un codice per edizione)
     # nasce con il codice più basso, qualunque sia l'ordine delle righe.
@@ -775,13 +778,33 @@ def import_courses_person(
             }
             record_dovuto = ha_superato is True and d_fine is not None and d_fine <= oggi
 
+            esistente = None
+            if sessione is not None:
+                esistente = TrainingEnrollment.objects.filter(
+                    sessione=sessione, legacy_anagrafica_id=legacy_id
+                ).first()
+            # Un'iscrizione ha al più un completamento (OneToOne). Se l'HUB ne ha già
+            # uno con un'altra data, vince l'HUB: è un'evidenza già registrata (scadenze,
+            # attestati). Non se ne crea un secondo e la data dell'iscrizione resta la sua.
+            rec_iscrizione = (
+                TrainingEmployeeRecord.objects.filter(enrollment=esistente).first()
+                if esistente is not None else None
+            )
+            if rec_iscrizione is not None and rec_iscrizione.data_completamento != valori["data_completamento"]:
+                if record_dovuto:
+                    report["completamenti_altra_data"] += 1
+                    if corso is not None and corso.codice not in corsi_altra_data:
+                        corsi_altra_data.add(corso.codice)
+                        report["warnings"].append(
+                            f"corso {corso.codice}: completamento già registrato nell'HUB il "
+                            f"{rec_iscrizione.data_completamento:%d/%m/%Y}, nel gestionale "
+                            f"{d_fine:%d/%m/%Y}: tenuta la data dell'HUB"
+                        )
+                valori["data_completamento"] = rec_iscrizione.data_completamento
+                record_dovuto = False
+
             if not commit:
                 # Dry-run: confronto in sola lettura con ciò che esiste.
-                esistente = None
-                if sessione is not None:
-                    esistente = TrainingEnrollment.objects.filter(
-                        sessione=sessione, legacy_anagrafica_id=legacy_id
-                    ).first()
                 if esistente is None:
                     report["iscrizioni_created"] += 1
                 elif any(getattr(esistente, k) != v for k, v in valori.items()):
@@ -806,12 +829,11 @@ def import_courses_person(
                 )
                 return
 
-            enroll, created = TrainingEnrollment.objects.get_or_create(
-                sessione=sessione,
-                legacy_anagrafica_id=legacy_id,
-                defaults=valori,
-            )
-            if created:
+            enroll = esistente
+            if enroll is None:
+                enroll = TrainingEnrollment.objects.create(
+                    sessione=sessione, legacy_anagrafica_id=legacy_id, **valori
+                )
                 report["iscrizioni_created"] += 1
             elif any(getattr(enroll, k) != v for k, v in valori.items()):
                 for k, v in valori.items():
@@ -824,10 +846,19 @@ def import_courses_person(
             if ha_superato is True and d_fine is not None and d_fine > oggi:
                 report["errors"].append(f"riga {i}: completamento del {d_fine:%d-%m-%Y} nel futuro: non registrato")
             elif record_dovuto:
-                rec, rec_created = TrainingEmployeeRecord.objects.get_or_create(
-                    corso=corso, legacy_anagrafica_id=legacy_id,
-                    data_completamento=d_fine,
-                    defaults={
+                # filter().first() e non get_or_create: in archivio ci sono doppioni storici
+                # (stessa persona, corso e data) e get() fallirebbe con MultipleObjectsReturned.
+                rec = (
+                    TrainingEmployeeRecord.objects
+                    .filter(corso=corso, legacy_anagrafica_id=legacy_id, data_completamento=d_fine)
+                    .order_by("pk").first()
+                )
+                rec_created = rec is None
+                if rec_created:
+                    rec = TrainingEmployeeRecord.objects.create(
+                        corso=corso, legacy_anagrafica_id=legacy_id,
+                        data_completamento=d_fine,
+                        **{
                         "sessione": sessione,
                         "enrollment": enroll,
                         "ore_frequentate": ore_freq or Decimal("0"),
@@ -842,8 +873,8 @@ def import_courses_person(
                         "session_code_snapshot": sessione.codice_sessione[:40],
                         "data_scadenza": (_add_months_import(d_fine, corso.validita_mesi)
                                           if corso.validita_mesi else None),
-                    },
-                )
+                        },
+                    )
                 if rec_created:
                     report["record_created"] += 1
                     from .formazione_completamento import dopo_completamento
