@@ -120,6 +120,13 @@ Il monitoring ha il nuovo check `audit_growth` (warning oltre 500 MB/mese, fail 
 
 Package `core/backup_engine/` e comandi `hub_backup` (`full`, `log`, `files`, `host`, `retention`, `all`; exit 0/1/2), `hub_backup_verify`, `hub_backup_set_recovery`, `hub_backup_doctor`; `backup_portale` è un wrapper compatibile. Ogni set ha un manifest con SHA-256, viene verificato (`RESTORE VERIFYONLY`) e copiato con hash controllato su `BACKUP_TARGET` (share del NAS); stato in `status.json` anche a DB spento; retention GFS. Task con `deployment\scripts\register-backup-tasks.ps1`. Dettaglio, impostazioni e ordine di attivazione: [docs/dr/BACKUP_MOTORE.md](../dr/BACKUP_MOTORE.md).
 
+Backup v2 (30/11/2026, versione 1.10.0):
+
+- **Compressione** `BACKUP_COMPRESSION=auto|on|off` (auto = attiva se l'istanza non è Express); **LOG con recovery SIMPLE** = un solo esito «Saltato» al giorno; **zip della release** copiato da `deploy-release.ps1` in `shared\packages`, altrimenti ricostruito dalla release attiva con la allowlist del packager (`host_manifest.py`).
+- **Integrità**: CHECKDB logico completo sulla copia della prova di ripristino (`BACKUP_DRILL_CHECKDB_MODE=full`), `hub_db_checkdb [--physical] [--database X] [--first-sunday-only]` sul database vivo (task `-IncludeCheckdb`, prima domenica 01:00), esiti in `monitoring.DbIntegrityCheck`, check `db_integrity` (OK ≤ 8 giorni logico, WARN solo fisico o 8-35 giorni, FAIL errori o oltre 35). Avvisi del piano di ripristino `{"code", "message", "blocking"}`: zip ricostruito e release con hotfix sono note non bloccanti.
+- **Copia fuori sede immutabile** (`core/backup_engine/offsite.py`): `hub_backup --type offsite`, `hub_offsite_fetch`, `hub_restore_drill --from-offsite`; backend Azure Blob (immutabilità per versione, cifratura AES-256-GCM lato client) o cartella `unc` non immutabile; check `backup_offsite` e controlli del doctor sul provider (credenziali, immutabilità, cancellazione negata). Impostazioni `BACKUP_OFFSITE_*`, tutte spente di default.
+- **Manutenzione DB** con Ola Hallengren (sopra) e **notifiche** dei backup a tre livelli (`monitoring/backup_alerts.py`); report «Backup e integrità» in Report conformità.
+
 ## Recovery Kit e reinstallazione (ottobre 2026)
 
 `hub_recovery_kit export|verify|import` gestisce il kit cifrato con `.env` e certificato HTTPS (passphrase di almeno 5 parole, scrypt + AES-256-GCM, impronte delle chiavi nell'intestazione). `hub_recovery_selfcheck` verifica un ambiente appena ripristinato. La reinstallazione di una macchina nuova si fa con `deployment\scripts\restore-host.ps1` (12 fasi, `-WhatIf`, `-Resume`, report con RTO). Dettaglio: [docs/dr/RECOVERY_KIT.md](../dr/RECOVERY_KIT.md), [docs/dr/RIPRISTINO_HOST.md](../dr/RIPRISTINO_HOST.md).

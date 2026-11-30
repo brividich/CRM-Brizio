@@ -1,6 +1,6 @@
 # Runbook di ripristino — NOVICROM HUB
 
-Versione 1 · 17/10/2026 · da tenere **stampato** in Direzione e in PDF sul NAS (`deployment\RUNBOOK_RIPRISTINO.pdf`). Il server del portale potrebbe essere proprio quello che non c'è più.
+Versione 2 · 30/11/2026 (copia fuori sede immutabile; versione 1 del 17/10/2026) · da tenere **stampato** in Direzione e in PDF sul NAS (`deployment\RUNBOOK_RIPRISTINO.pdf`). Il server del portale potrebbe essere proprio quello che non c'è più.
 
 Obiettivi concordati:
 
@@ -11,12 +11,13 @@ Obiettivi concordati:
 
 | Cosa | Dove |
 |---|---|
-| Backup verificati (database, file, fotografia della macchina, zip della release) | share del NAS `BACKUP_TARGET` (es. `\\nas\hub-backup\prod`). Copie fuori sede: Synology C2 (cifrato) e secondo NAS in altra sede, tramite Hyper Backup |
+| Backup verificati (database, file, fotografia della macchina, zip della release) | share del NAS `BACKUP_TARGET` (es. `\\nas\hub-backup\prod`). **Copia fuori sede immutabile** su Azure Blob (`BACKUP_OFFSITE_URL` nel `.env`): FULL settimanali (8) e mensili (12), ultimo FILES, ultimo HOST, zip della release; cifrata lato client con la chiave che sta nel Recovery Kit |
 | Recovery Kit (`.hubkit`: `.env` + certificato HTTPS) | share dei segreti, Vaultwarden, C2 cifrato. Vedi [RECOVERY_KIT.md](RECOVERY_KIT.md) |
 | **Passphrase** del Recovery Kit | busta sigillata in Direzione (cassaforte). La conosce anche Brizio |
 | Installer dei prerequisiti (verificati) | `\\nas\hub-backup\_prereqs`, preparati con `restore-host.ps1 -CachePrereqsOnly` |
 | Tool di ripristino | `SetupWizard.exe` → «♻ Ripristina da backup», oppure `deployment\scripts\restore-host.ps1` da una release qualsiasi |
 | Ultimo esito dei backup | `\\nas\hub-backup\prod\status.json` (leggibile anche con il portale spento) |
+| Accesso alla copia fuori sede | app Entra con certificato (`BACKUP_OFFSITE_CREDENTIAL_REF`, `_TENANT_ID`, `_CLIENT_ID` nel `.env` del kit); il certificato va reimportato in `Cert:\LocalMachine\My` della macchina che scarica |
 
 ## 2. Contatti
 
@@ -48,7 +49,7 @@ Tempo atteso: 2–4 ore. Il database dopo la pulizia dell'audit richiede pochi m
 1. **Isolare**: scollegare il server dalla rete, non spegnerlo se servono analisi; avvisare Direzione e fornitore.
 2. Non ripristinare sulla macchina compromessa: usare una macchina nuova o una VM pulita.
 3. Scegliere un punto **precedente all'infezione**: pagina 1 del wizard con data e ora. Il piano mostra quale backup completo e quali log usa.
-4. Verificare che i backup non siano stati toccati: i set hanno un manifest con le impronte, e la verifica lo controlla in fase di ripristino. In caso di dubbio usare la copia fuori sede (C2 / secondo NAS).
+4. Verificare che i backup non siano stati toccati: i set hanno un manifest con le impronte, e la verifica lo controlla in fase di ripristino. In caso di dubbio (NAS raggiunto dall'attacco) usare la **copia fuori sede immutabile**, che il portale e chi ne ha preso le credenziali non possono cancellare né sovrascrivere: scenario E.
 5. Procedere come nello scenario A. Prima di riaprire il portale, cambiare le password di servizio (DB, Graph, LDAP, SMTP) e rigenerare il Recovery Kit.
 
 ### C. Dati cancellati o modificati per errore (il server funziona)
@@ -63,9 +64,21 @@ Non si ripristina tutto il portale: si recuperano solo i dati.
 ### D. Il NAS dei backup è perso
 
 1. Il portale continua a funzionare: non è un'emergenza immediata, ma da quel momento **non ci sono backup**.
-2. Ripristinare il NAS (o un sostituto) dalla copia fuori sede di Hyper Backup (C2 o secondo NAS).
-3. Se serve subito un backup: puntare `BACKUP_TARGET` a una share temporanea e lanciare `hub_backup --type all`.
-4. Verificare con `hub_backup_doctor` e dalla pagina «Backup e ripristino».
+2. Puntare subito `BACKUP_TARGET` a una share temporanea (o al NAS sostituito), riavviare pool e qcluster e lanciare `hub_backup --type all`, poi `hub_backup_verify --latest`.
+3. La storia dei backup si recupera dalla copia fuori sede quando serve (scenario E): non va ricaricata sul NAS nuovo.
+4. Verificare con `hub_backup_doctor` e dalla pagina «Backup e ripristino». La copia fuori sede riparte da sola la domenica successiva con i nuovi FULL verificati.
+
+### E. Ripristino dalla copia fuori sede (NAS e server persi, o NAS compromesso)
+
+Serve una macchina con il portale installato (SetupWizard o una release qualsiasi con il suo venv), il Recovery Kit con la passphrase e internet.
+
+1. Importare il Recovery Kit (`hub_recovery_kit import`) per avere il `.env` con `BACKUP_OFFSITE_*` e la chiave di cifratura; reimportare il certificato dell'app Entra in `Cert:\LocalMachine\My`.
+2. `python manage.py hub_offsite_fetch --list`: set completi sul provider con la scadenza del blocco. Scegliere il FULL precedente all'incidente.
+3. `python manage.py hub_offsite_fetch --set <id> --to D:\ripristino` (oppure `--latest --to D:\ripristino`): scarica FULL, FILES, HOST e zip della release collegati, decifra e verifica ogni SHA-256; se un'impronta non torna si ferma. Spazio: almeno due volte il database più i file.
+4. `D:\ripristino` è ora una cartella dei backup come il NAS: `python manage.py hub_restore_plan --target D:\ripristino` per il piano, poi wizard «♻ Ripristina da backup» (cartella `D:\ripristino`) o `restore-host.ps1 -BackupTarget D:\ripristino`, prima in simulazione, e si prosegue come nello scenario A.
+5. Punto di ripristino: l'ultimo FULL caricato (i log non salgono fuori sede, RPO fino a 7 giorni). Avvisare chi deve reinserire i dati dei giorni persi.
+
+In emergenza, senza portale né SDK, i blob si scaricano anche con AzCopy, ma restano cifrati: senza la chiave del kit non si aprono.
 
 ## 4. Sequenza e tempi attesi (scenario A)
 
@@ -76,7 +89,7 @@ Non si ripristina tutto il portale: si recuperano solo i dati.
 | 2 | SQL Server (installazione se manca) e restore dei DB | 20–40 min |
 | 3 | Recovery Kit | 2 min |
 | 4 | File (media e documenti privati) | 10–60 min (dipende dai GB) |
-| 5 | Release esatta | 10–20 min |
+| 5 | Release esatta (zip salvato dal backup HOST, anche ricostruito dalla release attiva) | 10–20 min |
 | 6 | IIS, certificato, binding | 5 min |
 | 7 | Task pianificati, qcluster | 5 min |
 | 8 | Connector Entra | 10–20 min (accesso interattivo) |
@@ -114,10 +127,11 @@ Sul PC attuale l'identità del pool resta invariata. Sulla VM Windows Server si 
 
 | Prova | Quando | Come | Evidenza |
 |---|---|---|---|
-| Prova di ripristino automatica | ogni domenica alle 04:00 | task DRILL (`hub_restore_drill`): ripristina su `_drill`, controlla integrità, migrazioni, righe, documenti cifrati | Monitoring → «Backup e ripristino», tabella «Prove di ripristino» (RTO del DB) |
+| Prova di ripristino automatica | ogni domenica alle 04:00 | task DRILL (`hub_restore_drill`): ripristina su `_drill`, CHECKDB logico completo, migrazioni, righe, documenti cifrati | Monitoring → «Backup e ripristino», tabella «Prove di ripristino» (RTO del DB) |
 | Verifica del Recovery Kit | ogni mese e dopo ogni modifica del `.env` | `hub_recovery_kit verify <file>` con la passphrase della busta | annotazione nel registro IT |
 | **Ripristino completo su VM isolata** | **ogni trimestre** | VM senza accesso alla rete di produzione; wizard «Ripristina da backup» con il kit e la passphrase **custoditi** (non una copia nuova) | `recovery-report-*.html` archiviato con data e RTO misurato |
-| Verifica della copia fuori sede | ogni trimestre | ripristino di prova di una cartella da Hyper Backup (C2 e secondo NAS) | annotazione nel registro IT |
+| Prova di ripristino dalla copia fuori sede | prima domenica del mese alle 05:00 | task DRILL-OFFSITE (`hub_restore_drill --from-offsite`): scarica l'ultimo FULL remoto e fa la prova completa | tabella «Prove di ripristino» (origine fuori sede) |
+| Controllo della copia fuori sede | ogni trimestre | `hub_backup_doctor`: credenziali, immutabilità attiva e cancellazione negata sul provider; `hub_offsite_fetch --list` | annotazione nel registro IT |
 
 ## 8. Riferimenti
 

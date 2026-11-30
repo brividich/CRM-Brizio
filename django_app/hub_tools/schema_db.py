@@ -140,6 +140,20 @@ CONNESSIONI_ESTERNE: list[dict] = [
         "controllo": "manage.py hub_backup_doctor; <BACKUP_TARGET>\\<env>\\status.json e logs\\backup-status.json; tabella monitoring_backuprun.",
     },
     {
+        "nome": "Copia fuori sede dei backup (Azure Blob immutabile)",
+        "cosa": "Terza copia dei backup su un archivio a oggetti fuori sede con blocco di immutabilità per versione: salgono i FULL già verificati (8 settimanali, 12 mensili), l'ultimo FILES con gli oggetti, l'ultimo HOST e lo zip della release, cifrati lato client (AES-256-GCM). L'identità del portale scrive ma non può cancellare; la pulizia degli scaduti la fa la lifecycle policy del provider. Ripiego facoltativo su cartella (unc), non immutabile.",
+        "chi": "Comandi hub_backup --type offsite, hub_offsite_fetch e hub_restore_drill --from-offsite lanciati dai task PortaleNovicrom-Backup-<ENV>-OFFSITE e -DRILL-OFFSITE (non dal qcluster); tessera «Copia fuori sede» della pagina Backup e ripristino.",
+        "config": "BACKUP_OFFSITE_BACKEND (vuota = spenta), BACKUP_OFFSITE_URL, BACKUP_OFFSITE_CREDENTIAL_REF (riferimento al certificato o al segreto, mai il valore), BACKUP_OFFSITE_TENANT_ID, BACKUP_OFFSITE_CLIENT_ID, BACKUP_OFFSITE_LOCK_MODE, BACKUP_OFFSITE_KEEP_*, BACKUP_OFFSITE_ENCRYPTION_KEY, BACKUP_OFFSITE_MAX_HOURS, BACKUP_OFFSITE_SIZE_ALERT_PCT; register-backup-tasks.ps1 -IncludeOffsite.",
+        "controllo": "manage.py hub_backup_doctor (offsite_credentials, offsite_immutability, offsite_delete_denied, offsite_encryption); check backup_offsite; manage.py hub_offsite_fetch --list; esecuzioni «Copia fuori sede» in monitoring_backuprun.",
+    },
+    {
+        "nome": "Manutenzione DB (Ola Hallengren nel database del portale)",
+        "cosa": "Procedure dbo.IndexOptimize, dbo.CommandExecute e tabella dbo.CommandLog della SQL Server Maintenance Solution, installate dall'amministratore nel database del portale con gli script versionati in deployment/sql/ola/. Il portale le chiama per indici e statistiche e legge l'esito da CommandLog.",
+        "chi": "Lavoro pianificato db_maintenance (00:30), comando hub_db_maintenance, pulsanti «Accoda manutenzione» (Hub → Database) e «Esegui ora la manutenzione» (Backup e ripristino).",
+        "config": "Nessuna chiave nel .env: installazione con sqlcmd degli script di deployment/sql/ola/ (comandi nel README accanto).",
+        "controllo": "check db_maintenance; manage.py hub_db_maintenance (anteprima); esecuzioni «Manutenzione DB» in monitoring_backuprun.",
+    },
+    {
         "nome": "Trigger SQL e coda eventi",
         "cosa": "Trigger sul database che scrivono gli eventi in automation_event_queue: da lì partono le regole delle Automazioni.",
         "chi": "Automazioni (assenze, ticket, anomalie e altre sorgenti).",

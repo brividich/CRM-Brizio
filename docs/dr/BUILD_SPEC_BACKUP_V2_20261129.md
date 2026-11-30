@@ -284,16 +284,32 @@ Rischi: REBUILD OFFLINE prende un lock Sch-M (secondi/minuti su `core_audit_ogge
 
 ## 5. Azioni dopo il deploy [B] (in ordine)
 
-1. Deploy della release; `migrate`; `setup_q_schedules` (nuovi schedule: pulizia cache, manutenzione se via django-q); riavvio qcluster (memoria `deploy_qcluster_va_riavviato`); `collectstatic` se cambiano statici.
-2. `hub_backup_doctor` → correggere quanto segnalato.
-3. `audit_archive --plan --modulo produzione,registro_log,security --before <data deploy>` → revisione → `--run ... --checkpoint` (ripetere finché il plan è a zero).
-4. `hub_backup --type full` manuale: deve uscire compresso e sotto 2-3 GB; `hub_backup_verify --latest`.
-5. Copiare lo zip della release attiva in `C:\PortaleNovicrom\shared\packages` del server (una tantum; dal deploy successivo lo fa `deploy-release.ps1`).
-6. Terza copia: creare storage e identità secondo §7, impostare `BACKUP_OFFSITE_*` nel `.env`, `hub_backup --type offsite` manuale, `hub_offsite_fetch` di prova, poi `register-backup-tasks.ps1 -Environment prod -Credential … -IncludeDrill -IncludeOffsite [-IncludeCheckdb]`.
-7. Rigenerare il Recovery Kit (cambia il `.env`): `hub_recovery_kit export` + `verify`, sostituirlo nelle collocazioni.
-8. Manutenzione DB: prima esecuzione manuale dal pulsante, controllo durata; poi pianificazione.
-9. Valutare con l'utente il passaggio a recovery FULL (`hub_backup_set_recovery --full --confirm`) **dopo** il punto 3 (con 270k righe/giorno di audit il log sarebbe enorme).
-10. Account dei task: passare da Administrator a gMSA o account di servizio dedicato; share dei backup dedicata con ACL ristrette al posto di `\\10.0.0.222\it`; snapshot immutabili sul NAS (DSM 7.2+) sulla cartella dei backup.
+> **Aggiornata il 30/11/2026 (B9)** con i comandi reali creati dai blocchi B0-B8. Le esegue Brizio dopo il deploy; nessuna è stata eseguita dalla sessione. Segnaposto tra `<…>`; percorsi del server da `C:\PortaleNovicrom\prod\current\django_app`, `manage.py` con `--settings=config.settings.prod` se non è già nel `.env`.
+
+1. **Deploy** della release da `release/prod` (`package-release.ps1` → `deploy-release.ps1`): installa la dipendenza nuova `azure-storage-blob` (`pip install -r requirements.txt`) e, da questo deploy, copia il pacchetto in `C:\PortaleNovicrom\shared\packages` con SHA-256 in `.release_info`.
+2. **Migrazioni con il qcluster fermo**: `python manage.py migrate` (`monitoring 0005_backup_v2`, `produzione 0015_indici_copertura`, `security 0046_indici_copertura`, `core 0118_indici_copertura`; se non ancora in prod anche `produzione 0014`). Gli indici di B7 sono su tabelle piccole: pochi secondi.
+3. **Schedule e qcluster**: `python manage.py setup_q_schedules` (nuovi `db_maintenance` 00:30 e `pulizia_cache` 01:05, pulizie spostate tra 00:10 e 01:30, `produzione_manutenzione_db` ritirato), poi riavvio del task `QCluster_PROD` (memoria `deploy_qcluster_va_riavviato`). Il permesso `report_conformita.backup.view` e il binding della route nascono al primo avvio (o `python manage.py bootstrap_acl_v2`).
+4. **Installazione di Ola Hallengren** nel database del portale (una tantum, script versionati e verificati con SHA-256 in `deployment/sql/ola/README.md`), da PowerShell con un account `db_owner`:
+   ```powershell
+   sqlcmd -S "NOVISQL\CNHUB" -d "PortaleNovicrom_PROD" -E -b -I -i deployment\sql\ola\CommandLog.sql
+   sqlcmd -S "NOVISQL\CNHUB" -d "PortaleNovicrom_PROD" -E -b -I -i deployment\sql\ola\CommandExecute.sql
+   sqlcmd -S "NOVISQL\CNHUB" -d "PortaleNovicrom_PROD" -E -b -I -i deployment\sql\ola\IndexOptimize.sql
+   ```
+   Controllo: `python manage.py hub_db_maintenance` (anteprima, non modifica nulla) non deve più dire «Ola Hallengren non installata».
+5. **Doctor**: `python manage.py hub_backup_doctor` → correggere quanto segnalato (compreso il task `…-AUDIT` assente).
+6. **Pulizia dell'audit** dei moduli tecnici: `python manage.py audit_archive --plan --modulo produzione,registro_log,security --before <AAAA-MM-GG del deploy>` → revisione → `python manage.py audit_archive --run --modulo produzione,registro_log,security --before <AAAA-MM-GG> --archive-dir \\<nas>\hub-archivi --max-minutes 60 --checkpoint` (ripetere finché il plan è a zero). Mai SHRINK del file dati.
+7. **FULL compresso di prova**: `python manage.py hub_backup --type full` (manifest con `compressed: true`, dimensione attesa sotto 2-3 GB dopo il punto 6), poi `python manage.py hub_backup_verify --latest`.
+8. **Zip della release attiva** (una tantum, dal deploy successivo lo fa `deploy-release.ps1`): copiare lo zip della 1.10.0 in `C:\PortaleNovicrom\shared\packages` del server, poi `python manage.py hub_backup --type host`: l'avviso «zip della release attiva non salvato» deve sparire.
+9. **CHECKDB e prova di ripristino**: ri-registrare i task con la prova di ripristino e (D6) il CHECKDB mensile sul DB vivo, senza ancora la copia fuori sede: `.\deployment\scripts\register-backup-tasks.ps1 -Environment prod -Credential $cred -AuditArchiveDir \\<nas>\hub-archivi -IncludeDrill -IncludeCheckdb -WhatIf`, poi senza `-WhatIf`. Facoltativo subito: `python manage.py hub_db_checkdb --physical` (registra `LastGoodCheckDbTime`, oggi 1900-01-01).
+10. **Terza copia fuori sede** (D1-D4): account di storage Azure dedicato in un'altra regione, contenitore con versioning e immutabilità per versione, lifecycle policy di pulizia, app Entra con certificato in `Cert:\LocalMachine\My` (chiave leggibile solo dall'account dei task) e ruolo personalizzato senza delete sul solo contenitore. Nel `config\.env`: `BACKUP_OFFSITE_BACKEND=azure`, `BACKUP_OFFSITE_URL`, `BACKUP_OFFSITE_CREDENTIAL_REF=thumbprint:<impronta>`, `BACKUP_OFFSITE_TENANT_ID`, `BACKUP_OFFSITE_CLIENT_ID`, `BACKUP_OFFSITE_LOCK_MODE=unlocked`, `BACKUP_OFFSITE_ENCRYPTION_KEY` (generata con `python -c "import os,base64;print(base64.b64encode(os.urandom(32)).decode())"`). Poi: riavvio pool e qcluster → `python manage.py hub_backup_doctor` (credenziali, immutabilità, cancellazione negata) → `python manage.py hub_backup --type offsite --dry-run` → `python manage.py hub_backup --type offsite --verify-remote` → `python manage.py hub_offsite_fetch --latest --to <cartella di prova>` → `.\deployment\scripts\register-backup-tasks.ps1 -Environment prod -Credential $cred -AuditArchiveDir \\<nas>\hub-archivi -IncludeDrill -IncludeCheckdb -IncludeOffsite`.
+11. **Recovery Kit** (cambiano `.env` e chiave di cifratura): `python manage.py hub_recovery_kit export --out <file.hubkit>` + `python manage.py hub_recovery_kit verify <file.hubkit>`, sostituirlo nelle collocazioni; il check `recovery_kit` torna verde.
+12. **Manutenzione DB**: prima esecuzione dal pulsante «Esegui ora la manutenzione» (Monitoring → «Backup e ripristino») o con `python manage.py hub_db_maintenance --apply`; controllare durata ed esito nelle esecuzioni «Manutenzione DB» e la dimensione del LOG successivo. Poi resta il lavoro pianificato delle 00:30.
+13. **Report «Backup e integrità»**: in Centro report → «Pianificati» creare le due pianificazioni (contenuto «Ultimi 7 giorni» il lunedì alle 08:00, «Mese precedente» il giorno 1) con destinatari admin di portale + indirizzi scelti (D8).
+14. **Storico SNMP** (D10, impostazione e non codice): portare `snmp_retention_giorni` da 0 a 180 nelle impostazioni dei contatori, se confermato.
+15. **Recovery FULL** da valutare con l'utente **dopo** il punto 6: `python manage.py hub_backup_set_recovery --full --confirm` (con 270k righe/giorno di audit il log sarebbe stato enorme); da quel momento il task LOG salva i log invece di registrare «Saltato».
+16. **Immutabilità**: dopo il primo mese senza sorprese sui costi `BACKUP_OFFSITE_LOCK_MODE=locked` (D2) e policy del contenitore bloccata sul portale Azure.
+17. **Snapshot immutabili sul NAS** (DSM 7.2+, Snapshot Replication con «snapshot immutabili») sulla cartella condivisa dei backup, conservazione almeno 14 giorni: protegge la seconda copia anche da un amministratore di dominio compromesso.
+18. **Account e share**: task dei backup da `CNOVICROM\Administrator` a gMSA o account di servizio dedicato (`register-backup-tasks.ps1 -GmsaAccount <account>$` o `-Credential`); share dei backup dedicata con ACL ristrette al posto della share IT generica, poi `BACKUP_TARGET` nel `.env` e `hub_backup_doctor`.
 
 ---
 
