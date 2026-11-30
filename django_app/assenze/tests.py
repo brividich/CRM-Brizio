@@ -2653,7 +2653,7 @@ class CapoSceltoTests(TestCase):
 
         AssenzaCapoScelto.objects.create(assenza_id=900, capo_legacy_user_id=42)
         row = {"id": 900, "utente_id": 10, "capo_reparto_id": 7}
-        base = {"can_update_owned": True, "view_scope_source": "ruoli", "team_utenti_ids": {10}}
+        base = {"can_update_owned": True, "view_scope_source": "ruoli", "team_utenti_ids": {10}, "team_diretti_ids": {10}}
         with mock.patch.object(views._helpers, "_assenze_permissions", return_value={**base, "legacy_user_id": 7}):
             self.assertFalse(views._can_manage_record(object(), row))
         with mock.patch.object(views._helpers, "_assenze_permissions", return_value={**base, "legacy_user_id": 42}):

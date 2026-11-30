@@ -110,6 +110,9 @@ GUIDA = {
                     "In alto nella barra compare il numero «da approvare»: cliccalo. In alternativa apri «Assenze del reparto».",
                     "In «Richieste in attesa» trovi le richieste da decidere. Puoi filtrare per tipo e per periodo "
                     "(«Inizia oggi», «Entro 7 giorni», «Gia iniziate»).",
+                    "Il numero «da approvare» e le «Richieste in attesa» contano solo le persone che ti riportano "
+                    "direttamente. Le richieste di chi ha un altro capo sotto di te le decide quel capo: le vedi "
+                    "nel calendario e negli elenchi del team, ma non nella coda.",
                     "Clicca «Approva» per approvare.",
                     "Per rifiutare clicca «Rifiuta», scrivi il motivo e clicca «Conferma rifiuto».",
                     "Se in alto compare l'avviso che «Il mio team» non si è potuto calcolare, l'elenco mostra solo le richieste assegnate a te come capo: avvisa l'amministratore.",
@@ -396,7 +399,7 @@ GUIDA = {
             "perche": "nella matrice dei permessi il suo ruolo ha «Vedere» o «Approvare» di Assenze con ambito «tutti».",
             "fare": [
                 "Apri Amministrazione → Ruoli e permessi, ruolo «Caporeparto», modulo Assenze.",
-                "Metti «Vedere», «Approvare», «Modificare» ed «Esportare» su «team»: il capo vede e approva solo il suo team.",
+                "Metti «Vedere», «Approvare», «Modificare» ed «Esportare» su «team»: il capo vede tutto il suo team e approva chi gli riporta direttamente.",
                 "«Creare» può restare su «tutti»: inserire una richiesta per un altro non vuol dire approvarla.",
             ],
         },
