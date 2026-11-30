@@ -215,6 +215,8 @@
     // (li nasconde applyFlessibilita, qui solo la nota).
     var malattiaHint = $("abs-malattia-giornate-hint");
     if (malattiaHint) malattiaHint.hidden = !isMalattia() || isMalattiaOre();
+    var malattiaDurata = $("abs-malattia-durata-wrap");
+    if (malattiaDurata) malattiaDurata.hidden = !isMalattia();
     if (isMalattiaOre()) {
       // Si parte dagli orari bloccati delle giornate intere: proposta modificabile.
       if (startInput && startInput.value === "00:00" && endInput && endInput.value === "23:59") {

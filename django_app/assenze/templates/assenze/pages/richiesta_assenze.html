@@ -158,11 +158,6 @@
                 </div>
 
                 <div class="abs-field" id="certificato-wrap">
-                  {# Malattia: di norma giornate intere; «Solo alcune ore» per chi esce prima (es. lavora 8-15 e il certificato copre 15-17). #}
-                  <div class="abs-shortcut-group" role="radiogroup" aria-label="Durata della malattia" style="margin-bottom:10px;">
-                    <label class="abs-shortcut-item"><input type="radio" name="malattia_durata" value="giornate"{% if form_data.malattia_durata != "ore" %} checked{% endif %}> Giornate intere</label>
-                    <label class="abs-shortcut-item"><input type="radio" name="malattia_durata" value="ore"{% if form_data.malattia_durata == "ore" %} checked{% endif %}> Solo alcune ore</label>
-                  </div>
                   <label class="abs-toggle-row" style="cursor:pointer;">
                     <span class="abs-toggle">
                       <input type="checkbox" id="certificato_medico" name="certificato_medico" value="Arrivato"{% if form_data.certificato_medico %} checked{% endif %}>
@@ -222,6 +217,15 @@
                   </div>
                 </div>
                 <div class="abs-field-hint" id="abs-tipo-date-hint" hidden></div>
+
+                {# Malattia: di norma giornate intere; «Solo alcune ore» per chi esce prima (es. lavora 8-15 e il certificato copre 15-17). Stesso stile di «Durata rapida». #}
+                <div class="abs-field" id="abs-malattia-durata-wrap" hidden>
+                  <label>Durata malattia</label>
+                  <div class="abs-shortcut-group">
+                    <label class="abs-shortcut-item"><input type="radio" name="malattia_durata" value="giornate"{% if form_data.malattia_durata != "ore" %} checked{% endif %}> Giornate intere</label>
+                    <label class="abs-shortcut-item"><input type="radio" name="malattia_durata" value="ore"{% if form_data.malattia_durata == "ore" %} checked{% endif %}> Solo alcune ore</label>
+                  </div>
+                </div>
 
                 <div class="abs-field" id="abs-shortcut-wrap">
                   <label>Durata rapida</label>
