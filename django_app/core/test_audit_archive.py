@@ -240,3 +240,91 @@ class AuditArchiveTests(TestCase):
     def test_comando_run_richiede_archive_dir(self):
         with self.assertRaises(CommandError):
             call_command("audit_archive", "--run", stdout=io.StringIO())
+
+
+class AuditArchiveModuloTests(TestCase):
+    """``--modulo``: plan e run solo sulle righe dei moduli indicati (v6)."""
+
+    def setUp(self):
+        AuditLog.objects.all().delete()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        self.produzione = [
+            _mk("auto_update", "produzione", {"model": "CartellaReportCMM", "pk": str(i),
+                                              "modifiche": {"letta_il": {"old": "a", "new": "b"}}}).id
+            for i in range(4)
+        ]
+        # riepilogo del P/N ricalcolato dal giro (classe D dalla v6): update nullo
+        self.riepilogo = _mk("auto_update", "produzione", {
+            "model": "ArticoloPN", "pk": "7", "modifiche": {"cpk_peggiore": {"old": 1.1, "new": 1.2},
+                                                           "analisi_il": {"old": "a", "new": "b"}}}).id
+        # anagrafica del P/N compilata a mano: resta
+        self.anagrafica = _mk("auto_update", "produzione", {
+            "model": "ArticoloPN", "pk": "7", "modifiche": {"descrizione": {"old": "", "new": "Staffa"}}}).id
+        self.registro = [
+            _mk("auto_insert", "registro_log", {"model": "AttivitaRaccolta", "pk": str(i), "valori": {"tipo": "lettura"}}).id
+            for i in range(3)
+        ]
+        self.security = [
+            _mk("auto_delete", "security", {"model": "WatchGuardAggiornamento", "pk": str(i), "valori": {"nome": "KB"}}).id
+            for i in range(2)
+        ]
+        self.automazioni = [
+            _mk("auto_insert", "automazioni", {"model": "AutomationRunLog", "pk": str(i), "valori": {"x": i}}).id
+            for i in range(5)
+        ]
+
+    def test_normalizza_moduli(self):
+        self.assertEqual(svc.normalizza_moduli(" Security, produzione ,,produzione"), ("produzione", "security"))
+        self.assertEqual(svc.normalizza_moduli(["registro_log"]), ("registro_log",))
+        self.assertEqual(svc.normalizza_moduli(None), ())
+        self.assertEqual(svc.normalizza_moduli(" , "), ())
+
+    def test_classi_v6_delle_righe(self):
+        cat = {r.id: svc.classify_row({"azione": r.azione, "modulo": r.modulo, "dettaglio": r.dettaglio})
+               for r in AuditLog.objects.all()}
+        for i in self.produzione + self.registro + self.security + self.automazioni:
+            self.assertEqual(cat[i], "tecnico")
+        self.assertEqual(cat[self.riepilogo], "update_nullo")
+        self.assertEqual(cat[self.anagrafica], "keep")
+
+    def test_plan_solo_i_moduli_chiesti(self):
+        out = io.StringIO()
+        call_command("audit_archive", "--plan", "--json", "--modulo", "produzione,registro_log,security", stdout=out)
+        payload = json.loads(out.getvalue())
+        self.assertEqual(payload["moduli"], ["produzione", "registro_log", "security"])
+        self.assertEqual(payload["policy_version"], 6)
+        self.assertEqual(payload["righe_lette"], 4 + 2 + 3 + 2)          # le 5 di automazioni non si leggono nemmeno
+        self.assertEqual(payload["righe_interessate"], 4 + 1 + 3 + 2)
+        self.assertEqual({g["modulo"] for g in payload["gruppi"]}, {"produzione", "registro_log", "security"})
+        tutto = io.StringIO()
+        call_command("audit_archive", "--plan", "--json", stdout=tutto)
+        self.assertEqual(json.loads(tutto.getvalue())["righe_interessate"], 4 + 1 + 3 + 2 + 5)
+        testo = io.StringIO()
+        call_command("audit_archive", "--plan", "--modulo", "produzione", stdout=testo)
+        self.assertIn("moduli: produzione", testo.getvalue())
+
+    def test_modulo_vuoto_rifiutato(self):
+        with self.assertRaises(CommandError):
+            call_command("audit_archive", "--plan", "--modulo", " , ", stdout=io.StringIO())
+
+    def test_run_tocca_solo_i_moduli_chiesti(self):
+        out = io.StringIO()
+        call_command("audit_archive", "--run", "--json", "--archive-dir", str(self.dir), "--modulo", "produzione", stdout=out)
+        payload = json.loads(out.getvalue())
+        self.assertTrue(payload["completato"])
+        self.assertEqual((payload["cancellate"], payload["moduli"]), (5, ["produzione"]))
+        rimaste = set(AuditLog.objects.values_list("id", flat=True))
+        self.assertEqual(rimaste, {self.anagrafica, *self.registro, *self.security, *self.automazioni})
+
+    def test_ripresa_separata_per_scelta_di_moduli(self):
+        svc.run(self.dir, moduli="produzione")
+        stato = json.loads((self.dir / svc.STATE_FILE).read_text(encoding="utf-8"))["runs"]
+        self.assertEqual(list(stato), ["policy:-:moduli=produzione"])
+        # il giro senza filtro riparte dall'inizio: non eredita l'ultimo id del giro su produzione
+        res = svc.run(self.dir)
+        self.assertEqual(res.cancellate, 3 + 2 + 5)
+        stato = json.loads((self.dir / svc.STATE_FILE).read_text(encoding="utf-8"))["runs"]
+        self.assertEqual(set(stato), {"policy:-:moduli=produzione", "policy:-"})
+        self.assertEqual(set(AuditLog.objects.values_list("id", flat=True)), {self.anagrafica})

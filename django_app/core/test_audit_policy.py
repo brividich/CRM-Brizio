@@ -96,7 +96,8 @@ class SystemCheckTests(SimpleTestCase):
         self.assertEqual(checks.check_audit_policy_keys(None), [])
 
     def test_chiave_errata_warning(self):
-        with mock.patch.object(audit_policy, "METADATA_ONLY_MODELS", frozenset({"security.refuso"})):
+        with mock.patch.object(audit_policy, "METADATA_ONLY_MODELS",
+                               audit_policy.METADATA_ONLY_MODELS | {"security.refuso"}):
             warns = checks.check_audit_policy_keys(None)
         self.assertEqual([w.id for w in warns], ["core.W002"])
         self.assertIn("security.refuso", warns[0].msg)
@@ -271,3 +272,106 @@ class InvariantiTests(TestCase):
         self.assertEqual(riga.modulo, "core")
         self.assertEqual(riga.dettaglio["username"], "mario")
         self.assertEqual(riga.dettaglio["origine"], "locale")
+
+
+class CoperturaPoliticaTests(SimpleTestCase):
+    """v6: nelle app con gli scrittori automatici più pesanti ogni modello ha una classe dichiarata."""
+
+    APPS = ("produzione", "registro_log", "security", "automazioni", "contatori", "assets", "anagrafica")
+
+    def test_ogni_modello_delle_app_pesanti_ha_una_classe(self):
+        from django.apps import apps
+
+        dichiarati = audit_policy.configured_keys() | audit_policy.BUSINESS_FULL_MODELS
+        mancanti = sorted(
+            m._meta.label_lower
+            for app in self.APPS
+            for m in apps.get_app_config(app).get_models()
+            if m._meta.label_lower not in dichiarati
+        )
+        self.assertEqual(
+            mancanti, [],
+            "Modelli senza classe di audit: aggiungili a BUSINESS_FULL_MODELS (core/audit_policy_classe_a.py) se sono "
+            "dati di business, alla classe B o D di core/audit_policy.py se li scrive un task.",
+        )
+        self.assertEqual(audit_policy.non_classificati(), [])
+        self.assertEqual(set(audit_policy.APPS_DA_CLASSIFICARE), set(self.APPS))
+
+    def test_classe_a_dichiarata_senza_sovrapposizioni(self):
+        altre = (audit_policy.EXCLUDED_MODELS | audit_policy.METADATA_ONLY_MODELS
+                 | frozenset(audit_policy.IGNORED_FIELDS) | frozenset(audit_policy.IGNORED_CONFIG_KEYS))
+        self.assertEqual(sorted(audit_policy.BUSINESS_FULL_MODELS & altre), [])
+        self.assertTrue(audit_policy.BUSINESS_FULL_MODELS <= audit_policy.configured_keys())
+        for chiave in ("produzione.documentoop", "produzione.tipodocumento", "produzione.notaquotacmm",
+                       "produzione.aliasquotacmm", "produzione.impostazioniquotecmm", "registro_log.eventoregistro"):
+            self.assertIn(chiave, audit_policy.BUSINESS_FULL_MODELS, chiave)
+            self.assertEqual(audit_policy.classify_key(chiave), "full", chiave)
+
+    def test_modello_nuovo_non_classificato_warning_w004(self):
+        ridotto = audit_policy.BUSINESS_FULL_MODELS - {"produzione.documentoop"}
+        with mock.patch.object(audit_policy, "BUSINESS_FULL_MODELS", ridotto):
+            self.assertEqual(audit_policy.non_classificati(), ["produzione.documentoop"])
+            warns = checks.check_audit_policy_keys(None)
+        self.assertEqual([w.id for w in warns], ["core.W004"])
+        self.assertIn("produzione.documentoop", warns[0].msg)
+
+    def test_classe_a_dichiarata_con_refuso_warning_w002(self):
+        with mock.patch.object(audit_policy, "BUSINESS_FULL_MODELS",
+                               audit_policy.BUSINESS_FULL_MODELS | {"produzione.refuso"}):
+            warns = checks.check_audit_policy_keys(None)
+        self.assertEqual([w.id for w in warns], ["core.W002"])
+
+
+class PoliticaV6Tests(SimpleTestCase):
+    def test_versione(self):
+        self.assertEqual(audit_policy.AUDIT_POLICY_VERSION, 6)
+        self.assertEqual(audit_policy.summary()["version"], 6)
+
+    def test_scrittori_automatici_esclusi_senza_listener(self):
+        from django.apps import apps
+
+        for chiave in ("registro_log.attivitaraccolta", "security.watchguardaggiornamento", "security.defendervulnerabilita",
+                       "security.posturagiorno", "security.securityexternalfeedcache",
+                       "produzione.cartellareportcmm", "produzione.reportcmm", "produzione.misuracmm",
+                       "produzione.quotacapacita"):
+            modello = apps.get_model(chiave)
+            self.assertEqual(audit_policy.classify(modello), "excluded", chiave)
+            self.assertFalse(audit_signals.is_audited(modello), chiave)
+            # nessun listener di nessun altro modulo: QuerySet.delete() resta una DELETE sola
+            self.assertFalse(post_delete.has_listeners(modello), chiave)
+            self.assertFalse(post_save.has_listeners(modello), chiave)
+
+    def test_registro_accessi_resta_in_audit_completo(self):
+        # decisione D5: le cancellazioni dal registro accessi restano tracciate
+        from registro_log.models import EventoRegistro
+
+        self.assertEqual(audit_policy.classify(EventoRegistro), "full")
+        self.assertTrue(audit_signals.is_audited(EventoRegistro))
+
+    def test_riepilogo_del_pn_in_classe_d(self):
+        from produzione.models import ArticoloPN
+
+        self.assertEqual(audit_policy.classify(ArticoloPN), "full")
+        campi = audit_policy.ignored_fields(ArticoloPN)
+        self.assertTrue({"cpk_peggiore", "quote_non_capaci", "quote_deriva", "quote_fuori_ultimo", "rischio_max", "salute",
+                         "analisi_il", "n_report", "riepilogo_il"} <= campi)
+        self.assertFalse({"descrizione", "cliente", "stato", "note"} & campi)
+
+
+class PoliticaV6RigheTests(TestCase):
+    def test_modelli_v6_nessuna_riga(self):
+        from datetime import timedelta
+
+        from security.models import PosturaGiorno, SecurityExternalFeedCache, WatchGuardAggiornamento
+
+        prima = AuditLog.objects.filter(azione__startswith="auto_").count()
+        feed = SecurityExternalFeedCache.objects.create(feed="kev", key="catalogo", payload={"n": 1},
+                                                        expires_at=timezone.now() + timedelta(hours=1))
+        feed.payload = {"n": 2}
+        feed.save()
+        feed.delete()
+        WatchGuardAggiornamento.objects.create(host="pc-sintetico-01", nome="KB0000001")
+        WatchGuardAggiornamento.objects.filter(host="pc-sintetico-01").delete()
+        PosturaGiorno.objects.create(giorno=timezone.localdate(), pc="pc-sintetico-01", punteggio=80)
+        PosturaGiorno.objects.filter(pc="pc-sintetico-01").delete()
+        self.assertEqual(AuditLog.objects.filter(azione__startswith="auto_").count(), prima)

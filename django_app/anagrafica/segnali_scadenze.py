@@ -248,8 +248,24 @@ def collega() -> None:
 
     # Badge delle scadenze (subnav): qualunque scrittura su un modello di
     # anagrafica (qualifiche, contratti, documenti... non solo i dati del motore).
-    post_save.connect(_invalida_badge, dispatch_uid=f"{_UID}badge_save")
-    post_delete.connect(_invalida_badge, dispatch_uid=f"{_UID}badge_del")
+    # Collegato modello per modello: un receiver senza ``sender`` vale per tutti i modelli del portale e
+    # toglie la cancellazione veloce (una SELECT e un segnale per riga) anche alle tabelle tecniche.
+    post_save.disconnect(dispatch_uid=f"{_UID}badge_save")
+    post_delete.disconnect(dispatch_uid=f"{_UID}badge_del")
+    for m in modelli_del_badge():
+        post_save.connect(_invalida_badge, sender=m, dispatch_uid=f"{_UID}badge_save_{m._meta.label_lower}")
+        post_delete.connect(_invalida_badge, sender=m, dispatch_uid=f"{_UID}badge_del_{m._meta.label_lower}")
+
+
+def modelli_del_badge() -> list:
+    """I modelli le cui scritture invalidano il badge delle scadenze: tutti quelli di anagrafica (tabelle
+    molti-a-molti comprese) e l'anagrafica legacy."""
+    modelli = list(apps.get_app_config("anagrafica").get_models(include_auto_created=True))
+    try:
+        modelli.append(apps.get_model(*LEGACY))
+    except LookupError:
+        pass
+    return modelli
 
 
 def _invalida_badge(sender, **kwargs) -> None:

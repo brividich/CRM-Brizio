@@ -265,10 +265,11 @@ def leggi_cartella(pn: str, percorso: str, scadenza: float | None = None) -> dic
     ``scadenza`` (``time.monotonic()``): oltre, si ferma e la cartella resta da finire."""
     pn = normalize_part_number(pn)
     cartella, _ = CartellaReportCMM.objects.get_or_create(percorso=percorso[:500], defaults={"pn": pn})
-    if cartella.pn != pn:
-        cartella.pn = pn
-    cartella.in_lettura_dal = timezone.now()
-    cartella.save(update_fields=["pn", "in_lettura_dal"])
+    # Una sola scrittura per cartella, a fine lettura e solo dei campi cambiati (prima: due salvataggi a ogni
+    # giro anche senza novità). «In lettura dal» si scrive solo quando c'è davvero un report da leggere.
+    prima = {"pn": cartella.pn, "errore": cartella.errore, "in_lettura_dal": cartella.in_lettura_dal}
+    cartella.pn = pn
+    in_lettura = False
     noti = {r.percorso: r for r in ReportCMM.objects.filter(cartella=cartella)}
     visti, stat = set(), {"letti": 0, "invariati": 0, "tolti": 0, "completa": True}
     try:
@@ -282,6 +283,9 @@ def leggi_cartella(pn: str, percorso: str, scadenza: float | None = None) -> dic
             if scadenza and time.monotonic() > scadenza:
                 stat["completa"] = False
                 break
+            if not in_lettura:
+                in_lettura = True
+                CartellaReportCMM.objects.filter(pk=cartella.pk).update(in_lettura_dal=timezone.now())
             _leggi_report(cartella, p, f, dim, mtime, base, vecchio)
             stat["letti"] += 1
         cartella.errore = ""
@@ -294,9 +298,17 @@ def leggi_cartella(pn: str, percorso: str, scadenza: float | None = None) -> dic
         spariti = [r.pk for k, r in noti.items() if k not in visti]
         if spariti:
             stat["tolti"] = ReportCMM.objects.filter(pk__in=spariti).delete()[1].get("produzione.ReportCMM", 0)
-        cartella.letta_il = timezone.now()
-    cartella.in_lettura_dal = None
-    cartella.save(update_fields=["letta_il", "errore", "in_lettura_dal"])
+    cambi = {}
+    if stat["completa"]:
+        cambi["letta_il"] = timezone.now()      # serve all'ordine del giro: dalla cartella letta da più tempo
+    if cartella.pn != prima["pn"]:
+        cambi["pn"] = cartella.pn
+    if cartella.errore != prima["errore"]:
+        cambi["errore"] = cartella.errore
+    if in_lettura or prima["in_lettura_dal"] is not None:
+        cambi["in_lettura_dal"] = None
+    if cambi:
+        CartellaReportCMM.objects.filter(pk=cartella.pk).update(**cambi)
     if stat["letti"]:
         from .avvisi_cmm import invia_avvisi
 

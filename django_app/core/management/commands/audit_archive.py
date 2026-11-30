@@ -5,6 +5,7 @@ Uso:
   manage.py audit_archive --plan [--json]
   manage.py audit_archive --run --archive-dir \\\\nas\\audit [--before 2026-10-01]
                           [--batch 20000] [--max-minutes 60] [--checkpoint]
+  manage.py audit_archive --plan --modulo produzione,registro_log,security   # solo quei moduli
   manage.py audit_archive --category business --older-than-months 60 [--run --archive-dir ...]
   manage.py audit_archive --restore <manifest.json|part-*.jsonl.gz> [--into-table core_auditlog_restored]
   manage.py audit_archive --prune-archives --archive-dir ... [--run]
@@ -40,6 +41,8 @@ class Command(BaseCommand):
         parser.add_argument("--older-than-months", type=int, default=svc.BUSINESS_MIN_MONTHS,
                             help=f"Solo --category business (minimo {svc.BUSINESS_MIN_MONTHS}).")
         parser.add_argument("--before", help="Solo righe create prima di questa data (YYYY-MM-DD).")
+        parser.add_argument("--modulo", metavar="M[,M]",
+                            help="Solo le righe di questi moduli (es. produzione,registro_log,security).")
         parser.add_argument("--batch", type=int, default=20000)
         parser.add_argument("--max-minutes", type=float, default=None)
         parser.add_argument("--checkpoint", action="store_true",
@@ -56,6 +59,9 @@ class Command(BaseCommand):
             if opts["prune_archives"]:
                 return self._prune(opts)
             before = self._before(opts)
+            opts["moduli"] = svc.normalizza_moduli(opts.get("modulo"))
+            if opts.get("modulo") and not opts["moduli"]:
+                raise CommandError("--modulo non valido: atteso un elenco di moduli separati da virgola.")
             if opts["run"]:
                 return self._run(opts, before)
             return self._plan(opts, before)
@@ -95,12 +101,13 @@ class Command(BaseCommand):
     # ── modalità ─────────────────────────────────────────────────────────────
 
     def _plan(self, opts, before):
-        stats = svc.plan(opts["category"], before, opts["batch"])
+        stats = svc.plan(opts["category"], before, opts["batch"], moduli=opts["moduli"])
         rows = stats.as_rows()
         payload = {
             "mode": "plan",
             "category": opts["category"],
             "before": before.isoformat() if before else None,
+            "moduli": list(opts["moduli"]),
             "policy_version": audit_policy.AUDIT_POLICY_VERSION,
             "righe_lette": stats.righe_lette,
             "righe_interessate": sum(r["righe"] for r in rows),
@@ -110,7 +117,8 @@ class Command(BaseCommand):
         lines = [
             f"audit_archive --plan (dry-run, nessuna modifica) · categoria={opts['category']} · "
             f"politica v{audit_policy.AUDIT_POLICY_VERSION}"
-            + (f" · prima di {before.date()}" if before else ""),
+            + (f" · prima di {before.date()}" if before else "")
+            + (f" · moduli: {', '.join(opts['moduli'])}" if opts["moduli"] else ""),
             f"Righe lette: {stats.righe_lette} · interessate: {payload['righe_interessate']} · "
             f"MB stimati: {payload['mb_stimati']}",
             "",
@@ -137,8 +145,9 @@ class Command(BaseCommand):
             max_minutes=opts["max_minutes"],
             checkpoint=opts["checkpoint"],
             resume=not opts["no_resume"],
+            moduli=opts["moduli"],
         )
-        payload = {"mode": "run", "category": opts["category"], **res.__dict__}
+        payload = {"mode": "run", "category": opts["category"], "moduli": list(opts["moduli"]), **res.__dict__}
         stato = "completato" if res.completato else "interrotto per tempo (rilanciare per riprendere)"
         self._emit(opts, payload, [
             f"audit_archive --run: {stato}",
