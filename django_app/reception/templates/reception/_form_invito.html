@@ -9,7 +9,9 @@
     <div class="rc-field"><label for="p-email">Email <span class="rc-opz">riceve codice e QR</span></label><input class="rc-input" id="p-email" type="email" name="email" maxlength="255" required></div>
     <div class="rc-field"><label for="p-azienda">Azienda <span class="rc-opz">facoltativa</span></label><input class="rc-input" id="p-azienda" name="azienda" maxlength="200"></div>
   </div>
-  <div class="rc-persone" id="p-altri" data-max="{{ max_persone|default:20 }}"></div>
+  <div class="rc-persone" id="p-altri" data-persone data-max="{{ max_persone|default:20 }}" data-modello="#p-altro-modello"
+       data-aggiungi="#p-aggiungi" data-nota="#p-altri-nota" data-invia="#p-invia" data-azienda="#p-azienda"
+       data-testo-piu="Crea e invia i {n} codici"></div>
   <template id="p-altro-modello">
     <div class="rc-persona">
       <div class="rc-field"><label>Nome e cognome</label><input class="rc-input" name="nome" maxlength="200" required></div>

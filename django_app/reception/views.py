@@ -228,15 +228,11 @@ def preregistrazioni(request):
     if request.method == "POST":
         dati = request.POST
         referente = Referente.objects.filter(attivo=True, pk=dati.get("referente") or 0).first()
-        # Invito multiplo: una riga per persona (nome, email, azienda ripetuti), la prima è quella in alto.
-        persone = [{"nome": n.strip()[:200], "email": e.strip().lower()[:255], "azienda": a.strip()[:200]}
-                   for n, e, a in zip(dati.getlist("nome"), dati.getlist("email"), dati.getlist("azienda") or [""] * 99, strict=False)]
-        persone = [p for p in persone if p["nome"] or p["email"]][:invito_multiplo.MAX_PERSONE]
-        email_doppie = len({p["email"] for p in persone}) < len(persone)
-        if not persone or any(not p["nome"] or "@" not in p["email"] for p in persone) or referente is None:
-            messages.error(request, "Nome, email di ogni ospite e referente sono obbligatori.")
-        elif email_doppie:
-            messages.error(request, "Ogni persona deve avere la sua email: riceve il suo codice.")
+        persone, errore_persone = invito_multiplo.persone_dal_post(dati)
+        if referente is None:
+            messages.error(request, "Scegli chi li aspetta.")
+        elif errore_persone:
+            messages.error(request, errore_persone)
         else:
             data_visita = _data_ora(dati.get("data_visita", ""), "00:00")
             giorno = data_visita.date() if data_visita else None

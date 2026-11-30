@@ -57,6 +57,19 @@ def crea_inviti(persone: list[dict], **comuni) -> list[Preregistrazione]:
     return inviti
 
 
+def persone_dal_post(dati) -> tuple[list[dict], str]:
+    """Le persone del modulo (``nome``, ``email``, ``azienda`` ripetuti, la prima è quella in alto) e l'errore
+    da mostrare, vuoto se vanno bene."""
+    righe = zip(dati.getlist("nome"), dati.getlist("email"), dati.getlist("azienda") or [""] * MAX_PERSONE, strict=False)
+    persone = [{"nome": n.strip()[:200], "email": e.strip().lower()[:255], "azienda": a.strip()[:200]} for n, e, a in righe]
+    persone = [p for p in persone if p["nome"] or p["email"]][:MAX_PERSONE]
+    if not persone or any(not p["nome"] or "@" not in p["email"] for p in persone):
+        return persone, "Nome ed email di ogni ospite sono obbligatori."
+    if len({p["email"] for p in persone}) < len(persone):
+        return persone, "Ogni persona deve avere la sua email: riceve il suo codice."
+    return persone, ""
+
+
 def _validi():
     return Preregistrazione.objects.filter(usata_il__isnull=True, scade_il__gte=timezone.now())
 

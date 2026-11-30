@@ -160,3 +160,29 @@ class PannelloInvitoMultiploTests(Base):
         self.assertIn("Uscita di tutti (2)", pagina)
         self.client.post(reverse("reception:visita_uscita", args=[v.pk]), {"insieme": "1"})
         self.assertFalse(Visita.objects.filter(stato=Visita.DENTRO).exists())
+
+
+@override_settings(RECEPTION_NATIVA=True)
+class AnnunciaInvitoMultiploTests(Base):
+    def setUp(self):
+        super().setUp()
+        user = get_user_model().objects.create_superuser("dip_annuncia", "dip.annuncia@example.local", "x")
+        UserOnboarding.objects.get_or_create(user=user, defaults={"completed": True})
+        self.client.force_login(user)
+
+    @patch("reception.mail.invia_invito")
+    def test_annuncia_con_piu_persone(self, invia):
+        r = self.client.post(reverse("reception:annuncia"), {
+            "nome": ["Anna Uno", "Bruno Due", "Carla Tre"],
+            "email": ["anna@example.local", "bruno@example.local", "carla@example.local"],
+            "azienda": ["Alfa", "Alfa", ""], "data_visita": OGGI().isoformat(), "motivo": "Altro",
+        })
+        self.assertEqual(r.status_code, 302)
+        inviti = list(Preregistrazione.objects.order_by("pk"))
+        self.assertEqual(len(inviti), 3)
+        self.assertEqual(len({p.gruppo for p in inviti}), 1)
+        self.assertEqual({p.referente_email for p in inviti}, {"dip.annuncia@example.local"})
+        self.assertEqual([c.kwargs.get("referente") for c in invia.call_args_list], [True, False, False])
+        pagina = self.client.get(reverse("reception:annuncia")).content.decode()
+        self.assertIn("+ Aggiungi una persona", pagina)
+        self.assertIn("con Bruno Due, Carla Tre", pagina)

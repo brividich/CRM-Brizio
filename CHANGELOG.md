@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Reception: più persone anche in «Annuncia una visita»
+- «+ Aggiungi una persona» anche nella pagina dei dipendenti: un invito e un codice a testa, un solo invito in calendario al dipendente, ticket o OdL scelto su tutti, «con …» in «Le tue visite» (`django_app/reception/views_richieste.py`, `templates/reception/annuncia.html`).
+- Lettura e controlli delle persone in un punto solo (`invito_multiplo.persone_dal_post`, usato anche da «+ Invito» in `views.py`); `static/reception/invito_persone.js` ora configurabile con attributi `data-*` (`_form_invito.html`).
+- Guide: `django_app/core/guide_moduli/contenuti/fornitori.py`, `django_app/fornitori/guida.py`; scheda `docs/moduli/fornitori.md`. Test in `django_app/reception/test_invito_multiplo.py`.
+- Al deploy: `collectstatic`; nessuna migrazione.
+
 ### Formazione – corsi di prova e corsi solo online
 - `django_app/anagrafica/services/formazione_catalogo.py`: `anteprima_eliminazione_prova` (cosa si cancella, cosa blocca) e `elimina_corso_prova` (edizioni, assegnazioni, iscrizioni e corso in una transazione, poi ricalcolo delle scadenze). Bloccano completamenti registrati, edizioni completate, uso come modulo.
 - `django_app/anagrafica/views/formazione.py`, `urls.py`, `views/__init__.py`: nuova `formazione_corso_delete_prova` (`/anagrafica/formazione/corsi/<id>/elimina-prova`, POST, permesso modifica formazione, audit `corso_prova_eliminato`); la modifica del corso con stato «Archiviato» spegne il corso (`is_active=False`) e un cambio di attivo/obbligatorio/stato ricalcola le scadenze (prima il corso archiviato restava obbligatorio per tutti in dashboard e copertura); un corso nuovo e-learning apre subito la pagina di slide e test.
