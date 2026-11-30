@@ -48,4 +48,7 @@ class Command(BaseCommand):
         else:
             self.stdout.write(text)
         for w in plan["warnings"]:
-            self.stderr.write(self.style.WARNING(f"avviso: {w}"))
+            if w["blocking"]:
+                self.stderr.write(self.style.WARNING(f"avviso: {w['message']}"))
+            else:
+                self.stderr.write(f"nota: {w['message']}")

@@ -357,3 +357,22 @@ function Get-LogTaskRecoveryWarning {
     }
     return "Recovery SIMPLE su $($simple -join ', '): il task LOG viene registrato ma non salvera' nulla (un solo esito 'saltato' al giorno). Per il ripristino puntuale: manage.py hub_backup_set_recovery --full --confirm, poi un FULL."
 }
+
+function Get-OffsiteTaskWarning {
+    <#
+    Avviso per chi registra il task OFFSITE: senza BACKUP_OFFSITE_BACKEND nel .env il task fallisce,
+    e il backend "unc" non e' una copia immutabile. Restituisce "" se non c'e' nulla da segnalare.
+    #>
+    param([string]$Backend)
+    $b = "$Backend".Trim().Trim('"').Trim("'").ToLowerInvariant()
+    if (-not $b) {
+        return "BACKUP_OFFSITE_BACKEND non impostato nel .env: il task OFFSITE fallira' finche' la copia fuori sede non e' configurata (BACKUP_OFFSITE_*)."
+    }
+    if ($b -eq "unc") {
+        return "BACKUP_OFFSITE_BACKEND=unc: la copia su cartella non e' immutabile (chi ha accesso alla share puo' cancellarla). Per la terza copia vera usare azure."
+    }
+    if ($b -ne "azure") {
+        return "BACKUP_OFFSITE_BACKEND=$b non e' un backend previsto (azure, unc): il task OFFSITE fallira'."
+    }
+    return ""
+}

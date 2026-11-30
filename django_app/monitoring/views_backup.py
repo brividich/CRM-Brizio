@@ -36,10 +36,30 @@ def _config():
         return None, str(exc)
 
 
+def _offsite_tile(cfg, last: dict, now) -> dict:
+    """Tessera «Copia fuori sede»: ultimo caricamento, set sotto blocco, prossima scadenza di
+    immutabilità. Solo stato su file: nessuna chiamata al provider all'apertura della pagina."""
+    if not cfg or not cfg.offsite.backend:
+        return {"configured": False}
+    from core.backup_engine import offsite as offsite_mod
+
+    info = offsite_mod.summary(cfg, now)
+    when = (last.get("offsite") or {}).get("last_ok_at")
+    try:
+        dt = datetime.fromisoformat(when) if when else None
+    except ValueError:
+        dt = None
+    if dt and timezone.is_naive(dt):
+        dt = timezone.make_aware(dt)
+    return {**info, "last_upload": dt,
+            "backend_label": {"azure": "Azure Blob", "unc": "Cartella di rete"}.get(info["backend"], info["backend"]),
+            "lock_label": "blocco definitivo" if info["lock_mode"] == "locked" else "blocco di prova"}
+
+
 @legacy_admin_or_acl_required("monitoring", "backup_status")
 def backup_status(request):
     from core import db_diagnostics
-    from core.backup_engine import status
+    from core.backup_engine import integrity, status
     from core.backup_engine.restore_plan import latest_restore_point
 
     from .health import run_backup_checks
@@ -68,6 +88,7 @@ def backup_status(request):
                 tiles["full_when"] = timezone.make_aware(dt) if timezone.is_naive(dt) else dt
             except ValueError:
                 pass
+    offsite = _offsite_tile(cfg, tiles.get("status_last") or {}, now)
     capacity = db_diagnostics.server_capacity()
     from core import db_maintenance
 
@@ -92,10 +113,12 @@ def backup_status(request):
                    for c in checks],
         "by_name": by_name,
         "tiles": tiles,
+        "offsite": offsite,
         "capacity": capacity,
         "manutenzione": db_maintenance.pannello(),
         "last_drill": last_drill,
         "drills": RestoreDrill.objects.order_by("-started_at")[:10],
+        "integrity_checks": integrity.latest_checks(cfg.env if cfg else None, 10),
         "page": page,
         "kinds": BackupRun.Kind.choices,
         "statuses": BackupRun.Status.choices,

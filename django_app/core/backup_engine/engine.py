@@ -98,7 +98,7 @@ def _summary(manifest: dict) -> dict:
         return {}
     keep = ("schema_version", "set_id", "type", "env", "status", "created_at", "app", "sql", "artifacts", "chain",
             "files", "duration_s", "warnings", "row_counts", "release_ref", "release_source", "release_hotfixes",
-            "release_note", "host_manifest_ref")
+            "release_note", "host_manifest_ref", "offsite")
     out = {k: manifest.get(k) for k in keep if k in manifest}
     if isinstance(out.get("app"), dict):
         out["app"] = {k: v for k, v in out["app"].items() if k != "migrations"}
@@ -670,6 +670,16 @@ def run_retention(cfg: BackupConfig, *, dry_run: bool = True, now: datetime | No
     if dry_run:
         return res
     return finish(cfg, res)
+
+
+# ── OFFSITE (terza copia fuori sede, immutabile) ─────────────────────────────
+
+def run_offsite(cfg: BackupConfig, backend=None, *, dry_run: bool = False, force: bool = False,
+                verify_remote: bool = False, now: datetime | None = None) -> RunResult:
+    """Carica sullo storage fuori sede i set già verificati (vedi ``offsite.py``)."""
+    from . import offsite
+
+    return offsite.run(cfg, backend, dry_run=dry_run, force=force, verify_remote_after=verify_remote, now=now)
 
 
 # ── VERIFICA ─────────────────────────────────────────────────────────────────
