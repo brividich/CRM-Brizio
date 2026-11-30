@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Assenze: malattia a giornate intere e certificato al posto del motivo
+- Nuova richiesta «Malattia»: niente «Durata rapida» né «Ora inizio/fine», solo le date; la malattia vale dalle 00:00 alle 23:59 di ogni giorno anche se il form manda altri orari (`django_app/assenze/views/richieste.py`, `django_app/assenze/static/assenze/js/richiesta.js`, `django_app/assenze/templates/assenze/pages/richiesta_assenze.html`).
+- Calendario, modifica di una malattia approvata: spuntare «Certificato arrivato» vale come motivo anche se cambiano pure le date (prolungamento col certificato); il motivo resta obbligatorio se il certificato era già spuntato o si toglie la spunta (`django_app/assenze/views/eventi.py`, `django_app/assenze/views/_helpers.py` `_certificato_appena_arrivato`, `django_app/assenze/templates/assenze/pages/calendario.html`).
+- Guida: `django_app/core/guide_moduli/contenuti/assenze.py`. Test: `django_app/assenze/tests.py`, `django_app/assenze/tests_hr.py`. Nessuna migrazione; al deploy `collectstatic`.
+
 ### Strumenti: bump di versione in un comando
 - Nuovo `tools/bump_version.py X.Y.Z` (`--dry-run`, `--data`, `--no-changelog`, `--doc-root`): applica tutta la checklist «Bump di versione» (VERSION, `django_app/VERSION`, `app_version.py`, `setup_wizard.py`, tutte le `APP_VERSION*` di `.env.example`, `CLAUDE.md`, badge del `README.md`, `doc/README.md`, `doc/STRUTTURA_ATTUALE_PORTALE.md`, guida di deploy IIS, manuale admin) e apre `## X.Y.Z - data` nel CHANGELOG con le voci di `[Unreleased]`. Allinea anche `doc/START_HERE.md`, `doc/TESTING.md` e `doc/ARCHITETTURA_TARGET_E_DISMISSIONE_LEGACY.md`, ignorati da git e presenti solo nel checkout principale, che restavano indietro e bloccavano il release guard. Se un segnaposto manca non scrive nulla; modifica a livello di byte (codifica e fine riga invariati). Rilanciato con la versione corrente allinea solo i file rimasti indietro senza toccare le date. Checklist aggiornata in `docs/ai/06_TESTING_AND_QUALITY_GATES.md`.
 
