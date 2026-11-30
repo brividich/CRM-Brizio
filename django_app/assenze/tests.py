@@ -561,6 +561,9 @@ class AssenzeSubmitTokenTests(TestCase):
         payload = mock_insert.call_args.args[0]
         self.assertEqual(payload["tipo_assenza"], "Malattia")
         self.assertEqual(payload["certificato_medico"], "Arrivato")
+        # Malattia sempre a giornata intera: gli orari del form non contano.
+        self.assertEqual(payload["data_inizio"], datetime(2026, 3, 12, 0, 0))
+        self.assertEqual(payload["data_fine"], datetime(2026, 3, 12, 23, 59))
 
     def _post_invio_con_capo(self, perms, capo_value, capo_effettivo="capo1@example.com"):
         capi = [

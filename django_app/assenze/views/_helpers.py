@@ -398,16 +398,15 @@ def _certificato_medico_for_tipo(tipo: str, value, current=None) -> str:
 CERTIFICATO_ARRIVATO_MOTIVO = "Certificato medico arrivato"
 
 
-def _solo_certificato_arrivato(current: dict, modifiche: list[dict]) -> bool:
-    """True se l'unico cambio e' la spunta «Certificato arrivato» appena messa.
+def _certificato_appena_arrivato(current: dict, modifiche: list[dict]) -> bool:
+    """True se fra i cambi c'e' la spunta «Certificato arrivato» appena messa.
 
     In quel caso la modifica di una richiesta approvata non chiede il motivo:
-    l'arrivo del certificato e' il motivo.
+    l'arrivo del certificato e' il motivo, anche se cambiano pure le date.
     """
     if str((current or {}).get("certificato_medico") or "").strip():
         return False
-    campi = {m.get("campo") for m in modifiche or []}
-    return campi == {"Certificato arrivato"}
+    return any(m.get("campo") == "Certificato arrivato" for m in modifiche or [])
 
 
 def _status_from_moderation(value, *, default_pending: bool = False) -> tuple[int | None, str]:
