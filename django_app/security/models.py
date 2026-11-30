@@ -355,7 +355,8 @@ class SecurityEventRecord(models.Model):
     fingerprint = models.CharField(max_length=64, db_index=True)
     dedup_hash = models.CharField(max_length=64, db_index=True)
     payload = models.JSONField(default=dict, blank=True)
-    suppressed = models.BooleanField(default=False, db_index=True)
+    # Senza indice singolo: sec_event_supp_quando ha «suppressed» in testa.
+    suppressed = models.BooleanField(default=False)
     decision_trace = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
@@ -366,6 +367,9 @@ class SecurityEventRecord(models.Model):
             models.Index(fields=["asset", "occurred_at"]),
             models.Index(fields=["dedup_hash", "event_type"]),
             models.Index(fields=["event_type", "occurred_at"], name="sec_event_tipo_quando_idx"),
+            # Eventi non soppressi per giorno (postura): al posto dell'indice singolo su «suppressed».
+            # Mai payload o decision_trace negli INCLUDE: le query leggono solo le colonne che servono.
+            models.Index(fields=["suppressed", "occurred_at"], name="sec_event_supp_quando"),
         ]
 
     def __str__(self):
@@ -1394,7 +1398,8 @@ class SoftwareInstallation(models.Model):
     host = models.CharField(max_length=255, db_index=True)
     host_display = models.CharField(max_length=255, blank=True)
     security_asset = models.ForeignKey(SecurityAsset, on_delete=models.SET_NULL, null=True, blank=True, related_name="software")
-    hub_asset = models.ForeignKey("assets.Asset", on_delete=models.SET_NULL, null=True, blank=True, related_name="security_software")
+    # Senza indice automatico: sec_sw_asset_det_cop ha «hub_asset» in testa.
+    hub_asset = models.ForeignKey("assets.Asset", on_delete=models.SET_NULL, null=True, blank=True, related_name="security_software", db_index=False)
     vendor_raw = models.CharField(max_length=255, blank=True)
     product_raw = models.CharField(max_length=255)
     vendor = models.CharField(max_length=120, blank=True, db_index=True)
@@ -1414,7 +1419,10 @@ class SoftwareInstallation(models.Model):
 
     class Meta:
         indexes = [
-            models.Index(fields=["vendor", "product", "still_detected"], name="sec_sw_product_idx"),
+            # Indici di copertura (SQL Server; altrove «include» è ignorato): le letture per prodotto e per asset
+            # prendono host e versione dall'indice. Mai «fonti» (JSON) negli INCLUDE.
+            models.Index(fields=["vendor", "product", "still_detected"], include=["host", "version_raw"], name="sec_sw_prod_ver_cop"),
+            models.Index(fields=["hub_asset", "still_detected"], include=["host", "vendor", "product", "version_raw"], name="sec_sw_asset_det_cop"),
             models.Index(fields=["source_kind", "host"], name="sec_sw_source_host_idx"),
             # Ultimo inventario dei PC rilevati (cve_chiusura.analisi, migliaia di volte al giorno):
             # indice chiesto da SQL Server in produzione (sys.dm_db_missing_index_*, 13.930 usi).
@@ -1954,7 +1962,9 @@ class WatchGuardTaskEsito(models.Model):
     class Meta:
         ordering = ["host", "patch_nome"]
         constraints = [models.UniqueConstraint(fields=["task", "job_id", "host", "patch_nome"], name="sec_wg_task_esito_uniq")]
-        indexes = [models.Index(fields=["host", "patch_nome", "esito"], name="sec_wg_esito_pc_patch_idx")]
+        # Di copertura per cve_chiusura._task_delle_patch (decine di migliaia di letture a settimana): data
+        # dell'esito e task stanno nell'indice (SQL Server; altrove «include» è ignorato).
+        indexes = [models.Index(fields=["host", "patch_nome", "esito"], include=["esito_il", "task"], name="sec_wg_esito_pc_patch_cop")]
 
     def __str__(self):
         return f"{self.host}: {self.patch_nome} ({self.esito_label or 'in attesa'})"

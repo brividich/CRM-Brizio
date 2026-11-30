@@ -71,7 +71,8 @@ class CartellaReportCMM(models.Model):
 class ReportCMM(models.Model):
     """Un report CMM in PDF della share, letto con il lettore di Gestione anomalie."""
 
-    cartella = models.ForeignKey(CartellaReportCMM, on_delete=models.CASCADE, related_name="report")
+    # Senza indice automatico: prod_rcmm_cart_cop ha «cartella» in testa e copre anche le colonne lette dal giro.
+    cartella = models.ForeignKey(CartellaReportCMM, on_delete=models.CASCADE, related_name="report", db_index=False)
     pn = models.CharField(max_length=100, verbose_name="P/N")  # indice: prod_rcmm_pn_prog_cop (pn in testa)
     op = models.CharField(max_length=100, db_index=True, blank=True, default="", verbose_name="OP")
     percorso = models.CharField(max_length=500, unique=True)
@@ -108,6 +109,9 @@ class ReportCMM(models.Model):
         indexes = [
             models.Index(fields=["pn", "programma_base"], include=["righe", "escluso", "data", "fuori", "seriale", "op", "letto_il", "escluso_il"], name="prod_rcmm_pn_prog_cop"),
             models.Index(fields=["data"], include=["pn", "righe", "escluso", "fuori"], name="prod_rcmm_data"),
+            # Giro dei report (leggi_cartella, una lettura per cartella a ogni giro): indice più usato della tabella
+            # in produzione; con le colonne del confronto col disco la lettura non torna alla tabella.
+            models.Index(fields=["cartella"], include=["percorso", "dimensione", "modificato", "righe", "lettore"], name="prod_rcmm_cart_cop"),
         ]
         verbose_name = "Report CMM"
         verbose_name_plural = "Report CMM"

@@ -257,7 +257,9 @@ def _simulate_backup(since):
     from security.models import SecurityEventRecord
 
     found = {}
-    for event in SecurityEventRecord.objects.filter(event_type="backup_job", occurred_at__gte=since).order_by("occurred_at"):
+    # decision_trace non serve alla simulazione: è la colonna più pesante dell'evento dopo il payload.
+    for event in (SecurityEventRecord.objects.filter(event_type="backup_job", occurred_at__gte=since)
+                  .defer("decision_trace").order_by("occurred_at")):
         if _norm((event.payload or {}).get("status")) != "completed":
             continue
         for candidate in _backup_candidates(event, _alerts_open_at(event.source, "backup_job", event.occurred_at)):
@@ -301,7 +303,8 @@ def _simulate_vulnerability(since):
     from security.models import SecurityEventRecord
 
     found = {}
-    for event in SecurityEventRecord.objects.filter(event_type="vulnerability_finding", occurred_at__gte=since).order_by("occurred_at"):
+    for event in (SecurityEventRecord.objects.filter(event_type="vulnerability_finding", occurred_at__gte=since)
+                  .defer("decision_trace").order_by("occurred_at")):
         for candidate in _vulnerability_candidates(event, _alerts_open_at(event.source, "vulnerability_finding", event.occurred_at)):
             found.setdefault(candidate.alert.pk, candidate)
     return list(found.values())

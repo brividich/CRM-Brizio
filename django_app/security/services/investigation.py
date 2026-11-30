@@ -347,13 +347,17 @@ def _discarded_events(alert, since):
     if not alert.event_id:
         return 0, 0
     kind_type = _payload(alert).get("type")
-    rows = SecurityEventRecord.objects.filter(event_type=alert.event.event_type, occurred_at__gte=since).only("payload", "suppressed", "decision_trace")[:3000]
+    # Solo le colonne che servono, senza costruire gli oggetti (fino a 3000 righe a chiamata); il payload,
+    # la colonna più pesante, si legge solo se c'è un tipo del parser da confrontare.
+    campi = ("suppressed", "decision_trace", "payload") if kind_type else ("suppressed", "decision_trace")
+    rows = (SecurityEventRecord.objects.filter(event_type=alert.event.event_type, occurred_at__gte=since)
+            .values_list(*campi)[:3000])
     suppressed = kpi_only = 0
-    for event in rows:
-        if kind_type and (event.payload or {}).get("type") != kind_type:
+    for soppresso, traccia, *resto in rows:
+        if kind_type and ((resto[0] if resto else None) or {}).get("type") != kind_type:
             continue
-        decision = (event.decision_trace or {}).get("decision", "")
-        if event.suppressed or decision == "suppressed_kpi_only":
+        decision = (traccia or {}).get("decision", "")
+        if soppresso or decision == "suppressed_kpi_only":
             suppressed += 1
         elif decision == "kpi_only":
             kpi_only += 1
