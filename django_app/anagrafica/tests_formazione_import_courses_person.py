@@ -267,6 +267,49 @@ class ImportCodiceOccupatoDaAltroCorsoTests(TestCase):
         self.assertEqual(bis["lezioni_created"], 0)
         self.assertEqual(bis["presenze_invariate"], 1)
 
+    def test_edizione_con_fine_prima_dell_inizio_nasce_di_un_giorno(self):
+        report = self._run([_row("999", "Corso Nuovo", inizio=date(2018, 11, 12), fine=date(2018, 2, 28))])
+
+        self.assertEqual(report["righe_in_errore"], 0)
+        corso = TrainingCourse.objects.get(codice="999")
+        sessione = corso.sessioni.get()
+        self.assertEqual(sessione.data_fine, date(2018, 11, 12))
+        self.assertTrue(any("prima dell'inizio" in w for w in report["warnings"]))
+
+    def test_errore_su_una_riga_non_rompe_le_altre_e_annulla_tutto(self):
+        from anagrafica.models_formazione import TrainingEnrollment, TrainingSession
+
+        rows = [
+            _row("901", "Corso Uno"),
+            _row("902", "Corso Due", inizio=date(2026, 4, 1), fine=date(2026, 4, 1)),
+            _row("903", "Corso Tre", inizio=date(2026, 5, 1), fine=date(2026, 5, 1)),
+        ]
+        originale = svc._lookup_legacy_id
+        chiamate = {"n": 0}
+
+        def _lookup_che_rompe(*args, **kwargs):
+            chiamate["n"] += 1
+            if chiamate["n"] == 2:
+                # Errore vero del database, come l'edizione rifiutata dal vincolo.
+                TrainingSession.objects.create(
+                    corso=self.corso_hub, codice_sessione="ROTTA", modalita="IN_SEDE",
+                    data_inizio=date(2026, 2, 2), data_fine=date(2026, 1, 1),
+                )
+            return originale(*args, **kwargs)
+
+        with patch.object(svc, "_lookup_legacy_id", side_effect=_lookup_che_rompe):
+            report = self._run(rows)
+
+        self.assertEqual(report["righe_in_errore"], 1)
+        self.assertIn("IntegrityError", report["errors"][1])
+        self.assertTrue(report["annullato"])
+        self.assertIn("IMPORT ANNULLATO", report["errors"][0])
+        # La terza riga è stata elaborata (niente errori a catena)...
+        self.assertEqual(report["iscrizioni_created"], 2)
+        # ...ma con una riga in errore non resta scritto nulla.
+        self.assertFalse(TrainingCourse.objects.filter(codice__in=["901", "903"]).exists())
+        self.assertEqual(TrainingEnrollment.objects.count(), 0)
+
     def test_lezioni_su_codice_occupato_da_altro_corso_si_fermano(self):
         report = self._run_lezioni([_riga_lezione(), _riga_lezione()])
 
