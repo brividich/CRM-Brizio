@@ -72,3 +72,25 @@ class QualificheCertificatiTests(TestCase):
         self.assertEqual({v["fonte"] for v in r.context["voci"]}, {"qualifiche"})
         csv = self.client.get(url, {"format": "csv"}).content.decode("utf-8-sig")
         self.assertIn("Rivalutazione MOD.187", csv)
+
+    def test_attestati_della_sessione_abbinati_dal_nome_del_file(self):
+        from .models import QualificaSessione
+        from .views import _helpers
+
+        altro = AnagraficaDipendente.objects.create(cognome="EPSILON", nome="CINQUE", aliasusername="qcert.eps")
+        sess = QualificaSessione.objects.create(tipo=self.tipo, data_conseguimento=self.oggi)
+        for lid in (self.p.pk, altro.pk):
+            _helpers._upsert_dipendente_qualifica(lid, self.tipo, self.oggi, sess.scadenza_effettiva, sessione=sess)
+        url = reverse("anagrafica:qualifica_sessione_attestati", args=[sess.pk])
+        r = self.client.post(url, {"tutti": [
+            SimpleUploadedFile("Attestato_Delta.pdf", b"%PDF-1.4 a", content_type="application/pdf"),
+            SimpleUploadedFile("scansione_001.pdf", b"%PDF-1.4 b", content_type="application/pdf"),
+        ]})
+        self.assertRedirects(r, reverse("anagrafica:qualifica_sessione_detail", args=[sess.pk]), fetch_redirect_response=False)
+        delta = DipendenteQualifica.objects.get(legacy_anagrafica_id=self.p.pk, tipo=self.tipo, sessione=sess)
+        eps = DipendenteQualifica.objects.get(legacy_anagrafica_id=altro.pk, tipo=self.tipo, sessione=sess)
+        self.assertTrue(delta.documento)
+        self.assertFalse(eps.documento)
+        r = self.client.get(reverse("anagrafica:qualifica_sessione_detail", args=[sess.pk]))
+        self.assertContains(r, "1 senza attestato")
+        self.assertContains(r, f'name="doc_{eps.pk}"')

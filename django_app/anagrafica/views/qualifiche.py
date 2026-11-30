@@ -1175,11 +1175,13 @@ def qualifica_sessione_detail(request, sessione_id: int):
         {"q": q, "nome": nomi.get(q.legacy_anagrafica_id, f"#{q.legacy_anagrafica_id}")}
         for q in sess.qualifiche.all()
     ]
+    n_senza_attestato = sum(1 for r in rows if not r["q"].documento)
     rows.sort(key=lambda r: ordine.get(r["q"].legacy_anagrafica_id, r["nome"]).casefold())
     is_admin = _helpers._qualifiche_can_edit(request)
     return render(request, "anagrafica/pages/qualifica_sessione_detail.html", {
         "sess": sess,
         "rows": rows,
+        "n_senza_attestato": n_senza_attestato,
         "is_admin": is_admin,
         "dipendenti_picker": _helpers._dipendenti_picker_rows() if is_admin else [],
     })
@@ -2300,3 +2302,79 @@ def qualifica_rinnova_pannello(request):
         "giorni_preavviso": GIORNI_PREAVVISO,
     })
 
+def _abbina_attestati(files, righe):
+    """Abbina i file caricati insieme ai partecipanti dal nome del file (cognome, poi nome).
+
+    ``righe``: [(DipendenteQualifica, cognome, nome)]. Restituisce ({q.pk: file}, [file non abbinati]).
+    Un file si abbina solo se il cognome (e, a parità, anche il nome) indica una persona sola.
+    """
+    import re
+
+    def parole(testo):
+        return {p for p in re.split(r"[^a-z0-9]+", (testo or "").casefold()) if len(p) > 1}
+
+    abbinati, scartati = {}, []
+    for f in files:
+        nome_file = parole(f.name.rsplit(".", 1)[0])
+        candidati = [r for r in righe if parole(r[1]) and parole(r[1]) <= nome_file]
+        if len(candidati) > 1:
+            candidati = [r for r in candidati if parole(r[2]) and parole(r[2]) <= nome_file]
+        if len(candidati) == 1 and candidati[0][0].pk not in abbinati:
+            abbinati[candidati[0][0].pk] = f
+        else:
+            scartati.append(f)
+    return abbinati, scartati
+
+
+@login_required
+@require_POST
+def qualifica_sessione_attestati(request, sessione_id: int):
+    """Attestati della sessione di rinnovo (30/11/2026): uno per riga o tutti insieme.
+
+    I file caricati insieme si abbinano dal nome (``_abbina_attestati``); quelli che non
+    si abbinano restano fuori e si dicono. Ogni attestato passa da
+    ``_upsert_dipendente_qualifica``: stesso storico e stessa verifica HR della scheda persona.
+    """
+    from pathlib import Path
+
+    from core.upload_limits import DOCUMENT_MAX_BYTES, DOCUMENT_MAX_MB
+
+    if not _helpers._qualifiche_can_edit(request):
+        messages.error(request, "Permessi insufficienti.")
+        return redirect("anagrafica:qualifica_sessione_detail", sessione_id=sessione_id)
+    sess = get_object_or_404(QualificaSessione.objects.select_related("tipo"), pk=sessione_id)
+    qualifiche = list(sess.qualifiche.all())
+    anag = {int(r["id"]): r for r in fetch_anagrafica_rows(ids=[q.legacy_anagrafica_id for q in qualifiche])}
+    righe = [(q, str(anag.get(q.legacy_anagrafica_id, {}).get("cognome") or ""),
+              str(anag.get(q.legacy_anagrafica_id, {}).get("nome") or "")) for q in qualifiche]
+    ammessi = {".pdf", ".jpg", ".jpeg", ".png", ".webp", ".heic", ".tif", ".tiff"}
+
+    def valido(f):
+        return Path(f.name or "").suffix.lower() in ammessi and f.size <= DOCUMENT_MAX_BYTES
+
+    per_riga = {q.pk: request.FILES.get(f"doc_{q.pk}") for q in qualifiche if request.FILES.get(f"doc_{q.pk}")}
+    insieme, scartati = _abbina_attestati([f for f in request.FILES.getlist("tutti") if valido(f)], righe)
+    non_validi = [f.name for f in [*request.FILES.getlist("tutti"), *per_riga.values()] if not valido(f)]
+    per_riga = {k: f for k, f in per_riga.items() if valido(f)}
+    for k, f in insieme.items():
+        per_riga.setdefault(k, f)
+    salvati = 0
+    for q in qualifiche:
+        f = per_riga.get(q.pk)
+        if f is None:
+            continue
+        _helpers._upsert_dipendente_qualifica(
+            q.legacy_anagrafica_id, sess.tipo, q.data_conseguimento, q.data_scadenza,
+            user=request.user, sessione=sess, documento=f, documento_nome=f.name,
+        )
+        salvati += 1
+    if salvati:
+        messages.success(request, f"Attestati salvati: {salvati}. Restano da verificare dall'HR come quelli della scheda persona.")
+    if scartati:
+        messages.warning(request, "Non abbinati (nome del file senza un cognome della sessione): "
+                         + ", ".join(f.name for f in scartati[:8]) + ". Caricali sulla riga della persona.")
+    if non_validi:
+        messages.error(request, f"Scartati (usa PDF o immagine fino a {DOCUMENT_MAX_MB} MB): " + ", ".join(non_validi[:8]))
+    if not (salvati or scartati or non_validi):
+        messages.info(request, "Nessun attestato scelto.")
+    return redirect("anagrafica:qualifica_sessione_detail", sessione_id=sessione_id)
