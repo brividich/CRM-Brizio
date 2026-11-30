@@ -174,3 +174,68 @@ def team_di(legacy_user_id: int | None) -> frozenset[int]:
     except Exception:
         logger.debug("permessi.team: cache non scrivibile", exc_info=True)
     return team
+
+
+def _calcola_team_diretto(legacy_user_id: int) -> frozenset[int]:
+    from anagrafica.models import RuoloOperativo
+    from core.legacy_models import AnagraficaDipendente, UtenteLegacy
+
+    try:
+        from anagrafica.services import capo_team
+
+        regola_unica = capo_team.regola_unica_attiva()
+    except Exception:
+        regola_unica = False
+    if regola_unica:
+        anagrafica_ids: set[int] = set()
+        for anagrafica_id in _anagrafica_ids_di(legacy_user_id):
+            anagrafica_ids |= capo_team.team_anagrafica(anagrafica_id, solo_diretti=True)
+    else:
+        miei = set(ruoli_organigramma_di(legacy_user_id))
+        if not miei:
+            return frozenset()
+        figli = set(
+            RuoloOperativo.objects.filter(is_active=True, riporta_a_id__in=miei).values_list("id", flat=True)
+        ) - miei
+        if not figli:
+            return frozenset()
+        anagrafica_ids = set(
+            _assegnazioni_attive().filter(ruolo_id__in=figli).values_list("legacy_anagrafica_id", flat=True)
+        )
+    if not anagrafica_ids:
+        return frozenset()
+    utenti = set(
+        AnagraficaDipendente.objects.filter(id__in=anagrafica_ids, utente_id__isnull=False).values_list(
+            "utente_id", flat=True
+        )
+    )
+    attivi = set(UtenteLegacy.objects.filter(id__in=utenti, attivo=True).values_list("id", flat=True))
+    attivi.discard(int(legacy_user_id))
+    return frozenset(int(u) for u in attivi)
+
+
+def team_diretto_di(legacy_user_id: int | None) -> frozenset[int]:
+    """``utenti.id`` di chi riporta DIRETTAMENTE alla persona (nessun capo in mezzo).
+
+    Serve alle approvazioni: la richiesta la decide il capo diretto, non tutta la
+    catena sopra di lui (che continua a vederla in consultazione con ``team_di``).
+    """
+    if not legacy_user_id:
+        return frozenset()
+    chiave = f"permessi:team_diretto:v{_versione()}:{int(legacy_user_id)}"
+    try:
+        cached = cache.get(chiave)
+    except Exception:
+        cached = None
+    if cached is not None:
+        return frozenset(cached)
+    try:
+        team = _calcola_team_diretto(int(legacy_user_id))
+    except DatabaseError:
+        logger.warning("permessi.team: calcolo team diretto fallito per utente %s", legacy_user_id, exc_info=True)
+        return frozenset()
+    try:
+        cache.set(chiave, sorted(team), _CACHE_TTL)
+    except Exception:
+        logger.debug("permessi.team: cache non scrivibile", exc_info=True)
+    return team

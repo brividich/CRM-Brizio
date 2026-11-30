@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Assenze: «da approvare» solo per il capo diretto
+- Con il sistema dei ruoli la coda «Richieste in attesa», il pulsante «N da approvare» e «Le mie attività» contavano le richieste di tutto il team d'organigramma, anche di chi ha un altro capo in mezzo: i responsabili in cima vedevano richieste che spettano al caporeparto. Ora coda, conteggi e pulsanti Approva/Rifiuta valgono solo per chi riporta direttamente; il resto del team resta visibile in calendario, storico ed elenchi (`django_app/core/permessi/team.py` `team_diretto_di`, `django_app/assenze/views/_helpers.py`).
+- Guida: `django_app/core/guide_moduli/contenuti/assenze.py`; scheda `docs/moduli/assenze.md`. Test: `django_app/core/tests_permessi.py`, `django_app/assenze/tests_team_senza_utente_id.py`, `django_app/assenze/tests.py`. Nessuna migrazione.
+
 ### Reception: più persone anche in «Annuncia una visita»
 - «+ Aggiungi una persona» anche nella pagina dei dipendenti: un invito e un codice a testa, un solo invito in calendario al dipendente, ticket o OdL scelto su tutti, «con …» in «Le tue visite» (`django_app/reception/views_richieste.py`, `templates/reception/annuncia.html`).
 - Lettura e controlli delle persone in un punto solo (`invito_multiplo.persone_dal_post`, usato anche da «+ Invito» in `views.py`); `static/reception/invito_persone.js` ora configurabile con attributi `data-*` (`_form_invito.html`).

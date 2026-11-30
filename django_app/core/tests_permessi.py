@@ -314,6 +314,14 @@ class TeamOrganigrammaTests(PersoneMixin, TestCase):
         self.assertEqual(team_di(self.capo_l.id), {self.op_l.id})
         self.assertEqual(team_di(self.op_l.id), frozenset())
 
+    def test_team_diretto_solo_un_livello(self):
+        from core.permessi.team import team_diretto_di
+
+        # Il responsabile ha come diretti i capi, non gli operatori dei capi.
+        self.assertEqual(team_diretto_di(self.resp_l.id), {self.capo_l.id, self.collega_l.id})
+        self.assertEqual(team_diretto_di(self.capo_l.id), {self.op_l.id})
+        self.assertEqual(team_diretto_di(self.op_l.id), frozenset())
+
     def test_assegnazione_conclusa_non_conta(self):
         from anagrafica.models import DipendenteRuoloOperativo
         from core.permessi.team import invalida_cache_team, team_di

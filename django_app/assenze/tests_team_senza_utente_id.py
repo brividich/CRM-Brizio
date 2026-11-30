@@ -49,6 +49,7 @@ class TeamSenzaColonnaUtenteTests(TestCase):
         patch("assenze.views._helpers._mark_sharepoint_managed").start()
         patch("assenze.views._helpers.sistema_ruoli_attivo", return_value=True).start()
         patch("core.permessi.team.team_di", return_value=frozenset({17, 18})).start()
+        patch("core.permessi.team.team_diretto_di", return_value=frozenset({17, 18})).start()
         self.oggi = timezone.localtime().replace(tzinfo=None, hour=8, minute=0, second=0, microsecond=0)
 
     def insert(self, id, *, nome="", email="", status=2, inizio=None):
@@ -81,7 +82,7 @@ class TeamSenzaColonnaUtenteTests(TestCase):
 
     def test_team_vuoto_non_vede_niente(self):
         self.insert(1, nome="ROSSI MARIO")
-        with patch("core.permessi.team.team_di", return_value=frozenset()):
+        with patch("core.permessi.team.team_diretto_di", return_value=frozenset()):
             self.assertEqual(_helpers._load_pending_for_manager(7), [])
         self.assertEqual(_helpers._where_utenti([], "a"), ("", []))
 
@@ -93,12 +94,34 @@ class TeamSenzaColonnaUtenteTests(TestCase):
             "can_update_owned": True,
             "view_scope_source": "ruoli",
             "team_utenti_ids": frozenset({17, 18}),
+            "team_diretti_ids": frozenset({17, 18}),
             "legacy_user_id": 7,
         }
         request = SimpleNamespace(_assenze_perm_cache=perms)
         with patch("assenze.views._helpers._capo_scelto_legacy_user_id", return_value=None):
             self.assertTrue(_helpers._can_manage_record(request, _helpers._get_assenza(1)))
             self.assertFalse(_helpers._can_manage_record(request, _helpers._get_assenza(2)))
+
+    def test_responsabile_sopra_il_capo_vede_ma_non_deve_approvare(self):
+        # Persona 18 riporta a un capo intermedio: è nel team (consultazione)
+        # ma non fra i diretti, quindi fuori da coda, conteggio e pulsanti.
+        self.insert(1, nome="ROSSI MARIO")
+        self.insert(2, email="anna.b@example.test")
+        with patch("core.permessi.team.team_diretto_di", return_value=frozenset({17})):
+            self.assertEqual([r["id"] for r in _helpers._load_pending_for_manager(7)], [1])
+            self.assertEqual(_helpers.count_pending_for_manager(7), 1)
+        perms = {
+            "can_update_any": False, "can_update_owned": True, "view_scope_source": "ruoli",
+            "team_utenti_ids": frozenset({17, 18}), "team_diretti_ids": frozenset({17}), "legacy_user_id": 7,
+        }
+        request = SimpleNamespace(_assenze_perm_cache=perms)
+        with patch("assenze.views._helpers._capo_scelto_legacy_user_id", return_value=None):
+            self.assertTrue(_helpers._can_manage_record(request, _helpers._get_assenza(1)))
+            self.assertFalse(_helpers._can_manage_record(request, _helpers._get_assenza(2)))
+        storico = richieste._load_assenze_car_periodo(
+            7, self.oggi, self.oggi + timedelta(days=7), utenti_ids=[17, 18]
+        )
+        self.assertEqual(sorted(r["id"] for r in storico), [1, 2])
 
     def test_coda_esclude_le_richieste_finite_da_oltre_trenta_giorni(self):
         self.insert(1, nome="ROSSI MARIO", inizio=self.oggi - timedelta(days=_helpers.CODA_GIORNI_DOPO_FINE + 5))
