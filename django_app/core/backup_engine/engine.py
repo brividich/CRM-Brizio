@@ -26,7 +26,7 @@ from . import host_manifest
 from . import manifest as mf
 from . import retention, status
 from .config import BackupConfig
-from .sqlserver import LogBackupNotPossible, SqlError, SqlServer
+from .sqlserver import LogBackupNotPossible, SqlError, SqlServer, compression_enabled
 from .transfer import TransferError, copy_verified, sha256_file, write_bytes_verified
 
 logger = logging.getLogger(__name__)
@@ -96,8 +96,9 @@ def _summary(manifest: dict) -> dict:
     """Manifest ridotto per il DB: niente elenco variabili né indici, solo percorsi relativi."""
     if not manifest:
         return {}
-    keep = ("schema_version", "set_id", "type", "env", "status", "created_at", "app", "artifacts", "chain",
-            "files", "duration_s", "warnings", "row_counts", "release_ref", "host_manifest_ref")
+    keep = ("schema_version", "set_id", "type", "env", "status", "created_at", "app", "sql", "artifacts", "chain",
+            "files", "duration_s", "warnings", "row_counts", "release_ref", "release_source", "release_hotfixes",
+            "release_note", "host_manifest_ref")
     out = {k: manifest.get(k) for k in keep if k in manifest}
     if isinstance(out.get("app"), dict):
         out["app"] = {k: v for k, v in out["app"].items() if k != "migrations"}
@@ -204,6 +205,15 @@ def _base_manifest(cfg: BackupConfig, set_id: str, kind: str) -> dict:
     return data
 
 
+def _compression_fields(art: dict, head: dict, requested: bool) -> None:
+    """``compressed`` dall'intestazione del backup (quello che SQL Server ha scritto davvero)."""
+    art["compressed"] = bool(head["compressed"]) if "compressed" in head else bool(requested)
+    if head.get("backup_size") is not None:
+        art["backup_size"] = head["backup_size"]            # dimensione logica, prima della compressione
+    if head.get("compressed_backup_size") is not None:
+        art["compressed_backup_size"] = head["compressed_backup_size"]
+
+
 # ── FULL ─────────────────────────────────────────────────────────────────────
 
 def _sqlite_backup(dst: Path) -> None:
@@ -255,15 +265,18 @@ def run_full(cfg: BackupConfig, *, sql: SqlServer | None = None, dry_run: bool =
         if is_mssql():
             sql = sql or SqlServer.from_settings(cfg.sql_timeout_s)
             data["sql"] = sql.server_info()
+            compress = compression_enabled(cfg.compression, data["sql"].get("engine_edition"))
+            data["sql"]["backup_compression"] = compress
             for db in targets:
                 safe = "".join(c if c.isalnum() or c in "-_" else "_" for c in db)
                 bak = staging / f"{safe}_FULL_{set_id[:15]}.bak"
                 try:
                     info = sql.database_info(db)
-                    sql.backup_full(db, bak)
+                    sql.backup_full(db, bak, compression=compress)
                     sql.verify(bak)
                     head = sql.header(bak)
                     art = _place(cfg, res, bak, set_dir, f"db/{bak.name}", "full", db, "ok")
+                    _compression_fields(art, head, compress)
                     art["lsn"] = {"first": head["first_lsn"], "last": head["last_lsn"],
                                   "checkpoint": head["checkpoint_lsn"]}
                     data["artifacts"].append(art)
@@ -343,6 +356,31 @@ def run_log(cfg: BackupConfig, *, sql: SqlServer | None = None, dry_run: bool = 
     hub_db = hub_database()
     targets = [hub_db] + [d for d in cfg.extra_databases if d != hub_db]
     res.database = ",".join(targets)
+    try:
+        recovery = {db: sql.recovery_model(db) for db in targets}
+    except SqlError as exc:
+        if dry_run:
+            res.warnings.append(f"recovery model non letto: {exc}")
+            res.manifest = data
+            return res
+        res.set_id = ""
+        res.status = "failed"
+        res.error = str(exc)
+        return finish(cfg, res)
+    if recovery and all(r == "SIMPLE" for r in recovery.values()):
+        # Con recovery SIMPLE il log non si può salvare: è la configurazione scelta, non un guasto.
+        # Un solo esito «saltato» al giorno invece di un avviso a ogni ora.
+        res.set_id = ""
+        res.status = "skipped"
+        # la data dell'esito è quella del giro (``now``): su quella si decide «uno al giorno»
+        res.started_at = (timezone.make_aware(now) if timezone.is_naive(now) else now).isoformat()
+        res.warnings.append(
+            "recovery model SIMPLE su " + ", ".join(targets) + ": backup del log non previsto "
+            "(passaggio a FULL: manage.py hub_backup_set_recovery --full --confirm)."
+        )
+        if dry_run or _log_skip_already_recorded(cfg, now):
+            return res
+        return finish(cfg, res)
     if dry_run:
         res.manifest = data
         return res
@@ -350,6 +388,15 @@ def run_log(cfg: BackupConfig, *, sql: SqlServer | None = None, dry_run: bool = 
     staging.mkdir(parents=True, exist_ok=True)
     data["chain"] = {"databases": {}}
     done = 0
+    try:
+        data["sql"] = sql.server_info()
+        compress = compression_enabled(cfg.compression, data["sql"].get("engine_edition"))
+        data["sql"]["backup_compression"] = compress
+    except SqlError as exc:
+        res.set_id = ""
+        res.status = "failed"
+        res.error = str(exc)
+        return finish(cfg, res)
     for db in targets:
         base = latest_set(cfg, "full", database=db)
         if base is None:
@@ -358,10 +405,11 @@ def run_log(cfg: BackupConfig, *, sql: SqlServer | None = None, dry_run: bool = 
         safe = "".join(c if c.isalnum() or c in "-_" else "_" for c in db)
         trn = staging / f"{safe}_LOG_{set_id[:15]}.trn"
         try:
-            sql.backup_log(db, trn)
+            sql.backup_log(db, trn, compression=compress)
             sql.verify(trn)
             head = sql.header(trn)
             art = _place(cfg, res, trn, set_dir, f"db/{trn.name}", "log", db, "ok")
+            _compression_fields(art, head, compress)
             art["lsn"] = {"first": head["first_lsn"], "last": head["last_lsn"]}
             data["artifacts"].append(art)
             prev_last = _previous_log_last_lsn(cfg, db, base.set_id)
@@ -392,6 +440,27 @@ def run_log(cfg: BackupConfig, *, sql: SqlServer | None = None, dry_run: bool = 
             res.status = "warning"
         return finish(cfg, res)
     return _close_set(cfg, res, data, set_dir, t0)
+
+
+def _log_skip_already_recorded(cfg: BackupConfig, now: datetime) -> bool:
+    """True se oggi c'è già un esito «saltato» del log (stato su file, poi database)."""
+    today = now.date()
+    last = (status.read(cfg).get("last") or {}).get("log") or {}
+    if last.get("status") == "skipped":
+        try:
+            if datetime.fromisoformat(str(last.get("started_at"))).date() == today:
+                return True
+        except ValueError:
+            pass
+    try:
+        from monitoring.models import BackupRun
+
+        start = datetime.combine(today, datetime.min.time())
+        if settings.USE_TZ:
+            start = timezone.make_aware(start)
+        return BackupRun.objects.filter(env=cfg.env, kind="log", status="skipped", started_at__gte=start).exists()
+    except Exception:
+        return False
 
 
 def _log_sets_for(cfg: BackupConfig, full_set_id: str) -> list[retention.SetInfo]:
@@ -479,6 +548,48 @@ def _copy_env_separately(cfg: BackupConfig, set_id: str, res: RunResult) -> None
             return
 
 
+def _save_release(cfg: BackupConfig, res: RunResult, data: dict, build_info: dict, staging: Path) -> None:
+    """Zip della release attiva in ``_releases/``: pacchetto del deploy, altrimenti ricostruito da ``current``."""
+    releases = cfg.env_root / "_releases"
+    loc = host_manifest.locate_release(build_info)
+    if loc.zip:
+        dst = releases / loc.zip.name
+        if not dst.exists():
+            copy_verified(loc.zip, dst)
+        data["release_ref"] = f"_releases/{loc.zip.name}"
+        data["release_source"] = loc.source
+        hotfixes = []
+        for hz in loc.hotfix_packages:
+            hdst = releases / hz.name
+            if not hdst.exists():
+                copy_verified(hz, hdst)
+            hotfixes.append(f"_releases/{hz.name}")
+        if hotfixes:
+            data["release_hotfixes"] = hotfixes
+        for name in loc.missing_hotfixes:
+            res.warn(f"pacchetto hotfix {name} non trovato: lo zip salvato è quello di base, senza questo hotfix")
+        return
+    if not loc.can_rebuild:
+        res.warn(f"zip della release attiva non salvato: {loc.reason}")
+        return
+    name = host_manifest.rebuilt_zip_name(build_info)
+    dst = releases / name
+    try:
+        if not dst.exists():
+            tmp = staging / name
+            try:
+                host_manifest.rebuild_release_zip(tmp)
+                copy_verified(tmp, dst)
+            finally:
+                tmp.unlink(missing_ok=True)
+    except (OSError, TransferError, ValueError) as exc:
+        res.warn(f"zip della release attiva non salvato: {loc.reason}; ricostruzione da current non riuscita ({exc})")
+        return
+    data["release_ref"] = f"_releases/{name}"
+    data["release_source"] = "rebuilt"
+    data["release_note"] = f"{loc.reason}: zip ricostruito dalla release attiva"
+
+
 def run_host(cfg: BackupConfig, *, dry_run: bool = False) -> RunResult:
     res = RunResult(kind="host", started_at=timezone.localtime().isoformat())
     t0 = time.monotonic()
@@ -499,14 +610,7 @@ def run_host(cfg: BackupConfig, *, dry_run: bool = False) -> RunResult:
             data["artifacts"].append(_place(cfg, res, path, set_dir, rel, "host"))
         from core.build_info import read_build_info
 
-        zp = host_manifest.find_release_zip(read_build_info() or {})
-        if zp:
-            dst = cfg.env_root / "_releases" / zp.name
-            if not dst.exists():
-                copy_verified(zp, dst)
-            data["release_ref"] = f"_releases/{zp.name}"
-        else:
-            res.warn("zip della release attiva non trovato in shared\\packages (sviluppo o pacchetto rimosso)")
+        _save_release(cfg, res, data, read_build_info() or {}, work.parent)
         _copy_env_separately(cfg, set_id, res)
         for h in host_data.get("public_hostnames", []):
             if not h.get("points_here"):

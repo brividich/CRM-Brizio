@@ -127,9 +127,18 @@ class SqlServer:
             "SELECT CAST(SERVERPROPERTY('ProductVersion') AS NVARCHAR(64)), "
             "CAST(SERVERPROPERTY('Edition') AS NVARCHAR(128)), "
             "CAST(SERVERPROPERTY('Collation') AS NVARCHAR(128)), "
-            "CAST(SERVERPROPERTY('ServerName') AS NVARCHAR(256))"
+            "CAST(SERVERPROPERTY('ServerName') AS NVARCHAR(256)), "
+            "CAST(SERVERPROPERTY('EngineEdition') AS INT)"
         )[0]
-        return {"product_version": r[0], "edition": r[1], "collation": r[2], "server_name": r[3]}
+        return {"product_version": r[0], "edition": r[1], "collation": r[2], "server_name": r[3],
+                "engine_edition": _int_or_none(r[4] if len(r) > 4 else None)}
+
+    def recovery_model(self, db: str) -> str:
+        """Recovery model in maiuscolo (SIMPLE, FULL, BULK_LOGGED)."""
+        info = self.run(f"SELECT recovery_model_desc FROM sys.databases WHERE name = {quote_literal(db)}")
+        if not info:
+            raise SqlError(f"Database {db!r} non trovato.")
+        return info[0][0].upper()
 
     def database_info(self, db: str) -> dict:
         rows = self.run(
@@ -180,21 +189,18 @@ class SqlServer:
 
     # ── backup e verifica ────────────────────────────────────────────────────
 
-    def backup_full(self, db: str, path: Path) -> None:
-        # Express non supporta COMPRESSION.
+    def backup_full(self, db: str, path: Path, compression: bool = False) -> None:
         self.run(f"BACKUP DATABASE {quote_name(db)} TO DISK = {quote_literal(str(path))} "
-                 "WITH CHECKSUM, INIT, FORMAT, STATS = 10")
+                 f"WITH CHECKSUM, INIT, FORMAT{', COMPRESSION' if compression else ''}, STATS = 10")
 
-    def backup_log(self, db: str, path: Path) -> None:
-        info = self.run(f"SELECT recovery_model_desc FROM sys.databases WHERE name = {quote_literal(db)}")
-        if not info:
-            raise SqlError(f"Database {db!r} non trovato.")
-        if info[0][0].upper() == "SIMPLE":
+    def backup_log(self, db: str, path: Path, compression: bool = False) -> None:
+        if self.recovery_model(db) == "SIMPLE":
             raise LogBackupNotPossible(
                 f"{db}: recovery model SIMPLE, backup del log impossibile "
                 "(passaggio a FULL: manage.py hub_backup_set_recovery --full --confirm)."
             )
-        self.run(f"BACKUP LOG {quote_name(db)} TO DISK = {quote_literal(str(path))} WITH CHECKSUM, INIT, FORMAT")
+        self.run(f"BACKUP LOG {quote_name(db)} TO DISK = {quote_literal(str(path))} "
+                 f"WITH CHECKSUM, INIT, FORMAT{', COMPRESSION' if compression else ''}")
 
     def verify(self, path: Path) -> None:
         self.run(f"RESTORE VERIFYONLY FROM DISK = {quote_literal(str(path))} WITH CHECKSUM")
@@ -217,12 +223,42 @@ class SqlServer:
             "collation": h.get("Collation", ""),
             "software_version_major": h.get("SoftwareVersionMajor", ""),
             "recovery_model": h.get("RecoveryModel", ""),
+            "compressed": h.get("Compressed", "") in ("1", "True"),
+            "backup_size": _int_or_none(h.get("BackupSize")),
+            "compressed_backup_size": _int_or_none(h.get("CompressedBackupSize")),
         }
 
     def filelist(self, path: Path) -> list[dict]:
         rows = self.run_dicts(f"RESTORE FILELISTONLY FROM DISK = {quote_literal(str(path))}")
         return [{"logical": r.get("LogicalName", ""), "physical": r.get("PhysicalName", ""),
                  "type": r.get("Type", ""), "size": r.get("Size", "")} for r in rows]
+
+
+EXPRESS_ENGINE_EDITION = 4
+
+
+def compression_enabled(mode: str, engine_edition: int | None) -> bool:
+    """``BACKUP_COMPRESSION``: auto = attiva se l'istanza non è Express; on su Express è un errore."""
+    mode = (mode or "auto").strip().lower()
+    if mode == "off":
+        return False
+    express = engine_edition == EXPRESS_ENGINE_EDITION
+    if mode == "on":
+        if express:
+            raise SqlError(
+                "BACKUP_COMPRESSION=on ma l'istanza è SQL Server Express, che non supporta la compressione "
+                "dei backup: impostare BACKUP_COMPRESSION=auto oppure off."
+            )
+        return True
+    # auto: edizione non letta (None) = non si rischia un backup fallito
+    return engine_edition is not None and not express
+
+
+def _int_or_none(value) -> int | None:
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError):
+        return None
 
 
 def _first_error(text: str) -> str:

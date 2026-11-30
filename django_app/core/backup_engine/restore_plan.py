@@ -120,7 +120,8 @@ def build_plan(env_root: Path, target_time: datetime | None = None) -> dict:
     if not host:
         warnings.append("Nessuna fotografia della macchina nel target.")
     app = full.data.get("app") or {}
-    release_ref = (host.data.get("release_ref") if host else None) or full.data.get("release_ref")
+    release_set = host.data if host and host.data.get("release_ref") else full.data
+    release_ref = release_set.get("release_ref")
     if not release_ref:
         warnings.append("Zip della release non presente nel target: va recuperato da shared\\packages o rigenerato dal commit.")
     restore_point = stopat or (chosen[-1].created if chosen else full.created)
@@ -139,7 +140,8 @@ def build_plan(env_root: Path, target_time: datetime | None = None) -> dict:
         "host_set_id": host.set_id if host else None,
         "host_manifest": f"{host.set_id}/host/host-manifest.json" if host else None,
         "release": {"version": app.get("version"), "commit": app.get("commit"), "branch": app.get("branch"),
-                    "zip": release_ref},
+                    "zip": release_ref, "source": release_set.get("release_source") if release_ref else None,
+                    "hotfixes": (release_set.get("release_hotfixes") or []) if release_ref else []},
         "migrations": app.get("migrations") or {},
         "expected_keys": {k: (full.data.get("keys") or {}).get(k)
                           for k in ("document_encryption_key_sha256", "secret_key_sha256")},
