@@ -33,6 +33,8 @@ Questo aggiornamento è parte integrante di ogni task, non un'attività opzional
 
 Ad ogni bump di versione (es. `0.7.3 -> 0.7.4`) aggiornare TUTTI questi file, senza eccezioni. Il release guard (`tools/release_guard.ps1`) verifica ognuno di essi e blocca il packaging se uno solo e fuori allineamento.
 
+**Automatico:** `python tools/bump_version.py X.Y.Z` (da un worktree o dal repo; `--dry-run` per vedere, `--data AAAA-MM-GG`, `--no-changelog`) aggiorna tutti i file elencati qui sotto, apre `## X.Y.Z - data` nel CHANGELOG spostandoci le voci di `[Unreleased]` e allinea anche i tre file di `doc/` ignorati da git (`START_HERE`, `TESTING`, `ARCHITETTURA_...`), che esistono solo nel checkout principale e che lo script trova da solo. Rilanciato con la versione corrente non cambia date: allinea solo i file rimasti indietro. Restano a mano `config\test\.env`/`config\prod\.env` sul server e il tag `prod-vX.Y.Z`.
+
 ### File codice (hardcode da aggiornare)
 
 1. `VERSION` (root repo) — single source of truth (`X.Y.Z`)
