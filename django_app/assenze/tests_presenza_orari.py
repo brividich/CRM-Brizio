@@ -1,4 +1,4 @@
-"""Certifica presenza: quattro orari con le pause pranzo e controlli sugli orari."""
+"""Certifica presenza: cinque orari con le pause pranzo e controlli sugli orari."""
 from __future__ import annotations
 
 from datetime import time
@@ -19,7 +19,7 @@ class TestoOrariPresenzaTests(SimpleTestCase):
 
 
 class PresenzaPresetTests(SimpleTestCase):
-    def test_quattro_orari_con_le_pause_pranzo(self):
+    def test_cinque_orari_con_le_pause_pranzo(self):
         righe = [
             (p["nome"], [(v["e1"], v["u1"], v["e2"], v["u2"], v["durata"]) for v in p["varianti"]])
             for p in _presenza_preset()
@@ -32,6 +32,7 @@ class PresenzaPresetTests(SimpleTestCase):
             ("Turno normale", [("08:00", "12:00", "13:00", "17:00", "8 h"),
                                ("08:00", "13:00", "14:00", "17:00", "8 h")]),
             ("Turno normale 2", [("09:00", "13:00", "14:00", "18:00", "8 h")]),
+            ("Giornata lunga", [("08:00", "12:00", "14:00", "18:00", "8 h")]),
         ])
 
     def test_partial_admin_invia_le_due_righe(self):

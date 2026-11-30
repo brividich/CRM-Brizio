@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Assenze: malattia anche a ore, Giornata lunga 08-18, Certifica presenza al minuto
+- Nuova richiesta «Malattia»: scelta «Giornate intere» (predefinita, 00:00-23:59) o «Solo alcune ore» con ora inizio e fine nello stesso giorno, per chi esce prima e ha il certificato per le ore mancanti (`django_app/assenze/views/richieste.py`, `django_app/assenze/static/assenze/js/richiesta.js`, `django_app/assenze/templates/assenze/pages/richiesta_assenze.html`).
+- Certifica presenza: nuovo orario «Giornata lunga» 08:00-18:00 con pausa pranzo 12:00-14:00 (`django_app/assenze/constants.py`); orari modificabili al minuto invece che a passi di 5 minuti e nota sulla certificazione di una parte della giornata, es. fino al recupero del badge (`django_app/assenze/templates/assenze/partials/_presenza_orari.html`).
+- Guida: `django_app/core/guide_moduli/contenuti/assenze.py`; scheda `docs/moduli/assenze.md`. Test: `django_app/assenze/tests.py`, `django_app/assenze/tests_presenza_orari.py`. Nessuna migrazione; al deploy `collectstatic`.
+
 ### Reception: più persone anche in «Annuncia una visita»
 - «+ Aggiungi una persona» anche nella pagina dei dipendenti: un invito e un codice a testa, un solo invito in calendario al dipendente, ticket o OdL scelto su tutti, «con …» in «Le tue visite» (`django_app/reception/views_richieste.py`, `templates/reception/annuncia.html`).
 - Lettura e controlli delle persone in un punto solo (`invito_multiplo.persone_dal_post`, usato anche da «+ Invito» in `views.py`); `static/reception/invito_persone.js` ora configurabile con attributi `data-*` (`_form_invito.html`).
