@@ -162,7 +162,8 @@ function Load-Plan {
     if ($TargetTime) { $planArgs += @("--target-time", $TargetTime) }
     $r = Invoke-PyScript (Join-Path $engineDir "restore_plan.py") $planArgs
     if ($r.ExitCode -ne 0) { throw "Piano di ripristino non costruibile: $($r.Err.Trim())" }
-    if ($r.Err) { $r.Err.Trim().Split("`n") | ForEach-Object { Write-Log $_ "WARN" } }
+    # Il piano scrive «AVVISO: …» per gli avvisi e «NOTA: …» per le note non bloccanti.
+    if ($r.Err) { $r.Err.Trim().Split("`n") | ForEach-Object { Write-Log $_.Trim() $(if ($_ -match '^\s*NOTA:') { "INFO" } else { "WARN" }) } }
     $script:plan = Get-Content $planPath -Raw -Encoding UTF8 | ConvertFrom-Json
 }
 

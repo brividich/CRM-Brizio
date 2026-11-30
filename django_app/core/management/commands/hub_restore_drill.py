@@ -54,6 +54,8 @@ class Command(BaseCommand):
                                     f" · ultimo log {res['last_log_set_id'] or '-'} · RTO DB {res['rto_seconds']} s"))
             for name, check in res["checks"].items():
                 self.stdout.write(f"  {name}: {str(check.get('status', '')).upper()}")
+            for note in res.get("notes", []):
+                self.stdout.write(f"  nota: {note}")
             if res["error"]:
                 self.stdout.write(self.style.ERROR(f"  errore: {res['error']}"))
             for err in res.get("cleanup_errors", []):

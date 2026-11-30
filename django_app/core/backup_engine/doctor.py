@@ -129,6 +129,7 @@ def run_checks(cfg: BackupConfig, *, with_tasks: bool = True, with_network: bool
         checks.append(_check("recovery_model", WARN, f"Lettura recovery model non riuscita: {exc.__class__.__name__}"))
     checks += freshness(cfg)
     checks.append(drill_check())
+    checks.append(integrity_check(cfg))
     checks.append(recovery_kit_check(cfg))
     if with_tasks:
         tasks = scheduled_tasks(cfg.env)
@@ -232,6 +233,16 @@ def drill_check(now: datetime | None = None) -> dict:
         level = WARN if level == OK else level
         msg += f" L'ultima prova ({timezone.localtime(last.started_at):%d/%m %H:%M}) è FALLITA: {last.error[:120]}"
     return _check("restore_drill", level, msg, days=round(days, 1), rto_seconds=last_ok.rto_seconds)
+
+
+def integrity_check(cfg: BackupConfig | None = None, now: datetime | None = None) -> dict:
+    """Integrità del database (``db_integrity``): OK controllo logico completo riuscito da non più di
+    8 giorni; avviso se c'è solo il controllo fisico o l'ultimo riuscito ha tra 8 e 35 giorni; critico
+    con CHECKDB con errori o nessun controllo riuscito da oltre 35 giorni. Nei dettagli anche
+    ``LastGoodCheckDbTime`` di SQL Server."""
+    from . import integrity
+
+    return integrity.evaluate(cfg.env if cfg else None, now)
 
 
 def log_check(cfg: BackupConfig, now: datetime | None = None) -> dict:

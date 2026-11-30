@@ -7,6 +7,10 @@ Il piano contiene: il FULL di partenza, i LOG in ordine (con ``STOPAT`` sull'ult
 se il punto cade dentro un log), lo snapshot dei file e la fotografia della macchina
 più recenti non oltre il punto, la release esatta e le impronte attese delle chiavi.
 Fallisce se la catena dei log ha buchi.
+
+Gli avvisi del piano sono oggetti ``{"code", "message", "blocking"}``: quelli non
+bloccanti (``NON_BLOCKING_CODES``) sono note che non tolgono nulla alla possibilità di
+ripristinare, e la prova di ripristino resta «ok».
 """
 from __future__ import annotations
 
@@ -17,7 +21,42 @@ from datetime import datetime
 from pathlib import Path
 
 SET_RE = re.compile(r"^(\d{8}_\d{6})_(full|log|files|host)$")
-PLAN_VERSION = 1
+PLAN_VERSION = 2          # 2: «warnings» è una lista di oggetti {"code", "message", "blocking"}
+
+# Avvisi che non impediscono né degradano il ripristino: la prova di ripristino li riporta
+# come note. Tutti gli altri codici sono bloccanti (prova «con avvisi»).
+NON_BLOCKING_CODES = frozenset({
+    "release_zip_rebuilt",     # zip ricostruito dalla release attiva: stesso contenuto del pacchetto
+    "release_from_hotfix",     # release con hotfix: zip di base + pacchetti hotfix salvati
+})
+
+
+class PlanWarning(dict):
+    """Avviso del piano: un dizionario ``{"code", "message", "blocking"}`` (così va nel JSON)
+    che come testo vale il solo messaggio, per chi lo stampa com'era prima (wizard di
+    ripristino, log)."""
+
+    def __str__(self) -> str:
+        return str(self.get("message", ""))
+
+
+def _warning(code: str, message: str) -> PlanWarning:
+    return PlanWarning(code=code, message=message, blocking=code not in NON_BLOCKING_CODES)
+
+
+def warning_message(w) -> str:
+    """Testo di un avviso del piano (accetta anche le stringhe dei piani versione 1)."""
+    return str(w.get("message", "")) if isinstance(w, dict) else str(w)
+
+
+def blocking_warnings(plan: dict) -> list[str]:
+    return [warning_message(w) for w in plan.get("warnings") or []
+            if not isinstance(w, dict) or w.get("blocking", True)]
+
+
+def plan_notes(plan: dict) -> list[str]:
+    return [warning_message(w) for w in plan.get("warnings") or []
+            if isinstance(w, dict) and not w.get("blocking", True)]
 
 
 class PlanError(ValueError):
@@ -70,7 +109,7 @@ def build_plan(env_root: Path, target_time: datetime | None = None) -> dict:
     full = _latest(sets, "full", target_time)
     if full is None:
         raise PlanError("Nessun backup FULL riuscito " + (f"prima di {target_time:%Y-%m-%d %H:%M}" if target_time else "nel target"))
-    warnings: list[str] = []
+    warnings: list[dict] = []
 
     logs = [s for s in sets if s.kind == "log" and (s.data.get("chain") or {}).get("full_set_id") == full.set_id]
     chosen: list[_Set] = []
@@ -82,10 +121,14 @@ def build_plan(env_root: Path, target_time: datetime | None = None) -> dict:
             break
     if target_time is not None and stopat is None:
         if chosen:
-            warnings.append(f"Punto richiesto oltre l'ultimo log ({chosen[-1].created:%Y-%m-%d %H:%M}): "
-                            "si ripristina all'ultimo log disponibile.")
+            warnings.append(_warning(
+                "target_after_last_log",
+                f"Punto richiesto oltre l'ultimo log ({chosen[-1].created:%Y-%m-%d %H:%M}): "
+                "si ripristina all'ultimo log disponibile."))
         elif target_time > full.created:
-            warnings.append(f"Nessun log dopo il FULL {full.set_id}: si ripristina al FULL ({full.created:%Y-%m-%d %H:%M}).")
+            warnings.append(_warning(
+                "no_log_after_full",
+                f"Nessun log dopo il FULL {full.set_id}: si ripristina al FULL ({full.created:%Y-%m-%d %H:%M})."))
 
     databases: dict[str, dict] = {}
     for art in full.data.get("artifacts", []):
@@ -113,17 +156,32 @@ def build_plan(env_root: Path, target_time: datetime | None = None) -> dict:
 
     files = _latest(sets, "files", target_time) or _latest(sets, "files", None)
     if files and target_time and files.created > target_time:
-        warnings.append("Nessuno snapshot dei file prima del punto richiesto: si usa il più vecchio disponibile.")
+        warnings.append(_warning(
+            "files_after_target",
+            "Nessuno snapshot dei file prima del punto richiesto: si usa il più vecchio disponibile."))
     host = _latest(sets, "host", target_time) or _latest(sets, "host", None)
     if not files:
-        warnings.append("Nessun backup dei file nel target.")
+        warnings.append(_warning("files_missing", "Nessun backup dei file nel target."))
     if not host:
-        warnings.append("Nessuna fotografia della macchina nel target.")
+        warnings.append(_warning("host_missing", "Nessuna fotografia della macchina nel target."))
     app = full.data.get("app") or {}
     release_set = host.data if host and host.data.get("release_ref") else full.data
     release_ref = release_set.get("release_ref")
     if not release_ref:
-        warnings.append("Zip della release non presente nel target: va recuperato da shared\\packages o rigenerato dal commit.")
+        warnings.append(_warning(
+            "release_zip_missing",
+            "Zip della release non presente nel target: va recuperato da shared\\packages o rigenerato dal commit."))
+    else:
+        if release_set.get("release_source") == "rebuilt":
+            warnings.append(_warning(
+                "release_zip_rebuilt",
+                "Zip della release ricostruito dalla release attiva (il pacchetto del deploy non era disponibile)."))
+        hotfix_zips = release_set.get("release_hotfixes") or []
+        if hotfix_zips:
+            warnings.append(_warning(
+                "release_from_hotfix",
+                f"Release con hotfix: zip di base più {len(hotfix_zips)} "
+                f"{'pacchetto' if len(hotfix_zips) == 1 else 'pacchetti'} hotfix, da applicare in ordine."))
     restore_point = stopat or (chosen[-1].created if chosen else full.created)
     return {
         "plan_version": PLAN_VERSION,
@@ -181,7 +239,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print(text)
     for w in plan["warnings"]:
-        print(f"AVVISO: {w}", file=sys.stderr)
+        print(f"{'AVVISO' if w['blocking'] else 'NOTA'}: {w['message']}", file=sys.stderr)
     return 0
 
 
