@@ -197,5 +197,36 @@ GUIDA = {
                 ]),
             ],
         },
+        {
+            "id": "backup-fuori-sede",
+            "titolo": "Il NAS dei backup non c'è più (ripristino dalla copia fuori sede)",
+            "blocchi": [
+                ("passi", [
+                    "Serve il Recovery Kit (file .hubkit e passphrase in busta in Direzione): la copia fuori sede è cifrata con una chiave che sta nel .env.",
+                    "Su una macchina con il portale installato (anche quella nuova, dopo il Setup Wizard) prepara una cartella vuota con spazio per almeno due volte il database.",
+                    "Dal terminale: manage.py hub_offsite_fetch --list mostra i set disponibili con la scadenza del blocco.",
+                    "manage.py hub_offsite_fetch --latest --to D:\\ripristino (oppure --set <id> --to D:\\ripristino): scarica l'ultimo backup completo "
+                    "con file, fotografia della macchina e zip della release, li decifra e controlla ogni impronta. Se un'impronta non torna si ferma.",
+                    "Sulla cartella scaricata si usano gli strumenti di sempre: manage.py hub_restore_plan --target D:\\ripristino per vedere il piano, "
+                    "poi SetupWizard.exe → «♻ Ripristina da backup» o restore-host.ps1 -BackupTarget D:\\ripristino, prima in simulazione.",
+                ]),
+                ("nota", "La copia fuori sede non ha i backup orari del log: si torna all'ultimo backup completo caricato (al massimo una settimana prima). "
+                         "Il ripristino sovrascrive i dati: si fa solo dopo aver parlato con la Direzione."),
+            ],
+        },
+        {
+            "id": "zip-release",
+            "titolo": "Avviso «zip della release attiva non salvato»",
+            "blocchi": [
+                ("p", "Il backup della macchina (task HOST, 03:00) salva anche lo zip della versione installata, per poterla reinstallare uguale. "
+                      "Lo cerca in C:\\PortaleNovicrom\\shared\\packages, dove deploy-release.ps1 copia ogni pacchetto installato; se non lo trova, "
+                      "lo ricostruisce dalla versione attiva senza .env, chiavi né dati. Lo zip ricostruito o la release con hotfix sono solo note: "
+                      "la prova di ripristino resta «OK»."),
+                ("passi", [
+                    "Se l'avviso resta, copia lo zip della versione attiva (stesso commit di BUILD_INFO.json in current) in C:\\PortaleNovicrom\\shared\\packages.",
+                    "Lancia manage.py hub_backup --type host e controlla in Monitoring → «Backup e ripristino» che l'avviso sia sparito.",
+                ]),
+            ],
+        },
     ],
 }

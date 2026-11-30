@@ -4,7 +4,7 @@
 > Fonte unica: `django_app/automazioni/schedules.py`. **Non modificare a mano**:
 > si rigenera identico a ogni aggiunta di un'automazione (e a ogni deploy via `setup_q_schedules`).
 
-**Totale automazioni disponibili:** 120
+**Totale automazioni disponibili:** 121
 
 Ogni automazione è un task periodico gestito da django-q2 e può essere **disattivata** dalla Centrale di comando (Monitoring → ScheduleControl) senza toccare il codice.
 
@@ -32,7 +32,7 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 
 ### `archivia_attestati_mancanti`
 
-- **Quando gira:** ogni giorno, alle 02:15
+- **Quando gira:** ogni giorno, alle 01:15
 - **Task eseguito:** `anagrafica.tasks.run_archivia_attestati_mancanti`
 - **Cosa fa:** Archiviazione notturna degli attestati mancanti nel box documenti del dipendente. No-op se il salvataggio automatico è disattivato (opt-in da Impostazioni → Template attestato), quindi sicuro da tenere sempre attivo.
 
@@ -160,9 +160,9 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 
 ### `assets_storico_retention`
 
-- **Quando gira:** ogni giorno, alle 03:15
+- **Quando gira:** ogni giorno, alle 00:45
 - **Task eseguito:** `assets.services.storico_asset.applica_retention`
-- **Cosa fa:** ASSETS — retention dello storico campi (stato, assegnazione, rete) alle 03:15. Con ASSETS_STORICO_RETENTION_GIORNI=0 (default) non elimina nulla; l'ultima voce di ogni campo resta sempre, per la vista "com'era alla data".
+- **Cosa fa:** ASSETS — retention dello storico campi (stato, assegnazione, rete) alle 00:45. Con ASSETS_STORICO_RETENTION_GIORNI=0 (default) non elimina nulla; l'ultima voce di ogni campo resta sempre, per la vista "com'era alla data".
 
 ### `intake_verifiche_periodiche`
 
@@ -258,7 +258,7 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 
 ### `anomalie_cleanup_allegati`
 
-- **Quando gira:** ogni giorno, alle 03:45
+- **Quando gira:** ogni giorno, alle 01:20
 - **Task eseguito:** `anomalie.tasks.run_anomalie_cleanup_allegati`
 - **Cosa fa:** Pulizia notturna delle cartelle allegati anomalie orfane (id non più in tabella anomalie). Conservativo: elimina solo cartelle ferme da oltre 30 giorni, max 500 per run. Idempotente.
 
@@ -374,7 +374,7 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 
 ### `ai_pulisci_conversazioni`
 
-- **Quando gira:** ogni giorno, alle 02:15
+- **Quando gira:** ogni giorno, alle 01:10
 - **Task eseguito:** `ai_assistant.tasks.run_pulisci_conversazioni`
 - **Cosa fa:** Storico chat dell'assistente AI: cancella le conversazioni ferme da più di AI_CHAT_HISTORY_RETENTION_DAYS (default 90). Fail-safe.
 
@@ -408,7 +408,7 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 
 ### `audit_sigilli`
 
-- **Quando gira:** il giorno 1,2 del mese, alle 03:40
+- **Quando gira:** il giorno 1,2 del mese, alle 01:30
 - **Task eseguito:** `core.tasks.run_audit_sigilli`
 - **Cosa fa:** CORE — sigillo mensile dell'audit: sigilla i mesi conclusi (catena di hash), verifica tutta la catena (mail agli ADMINS se rotta) ed esporta su SharePoint se la cartella è configurata (SiteConfig audit_export_sp_*). Il giorno 1 e il 2 (riprova dell'export se il primo giro non è riuscito).
 
@@ -418,21 +418,33 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Task eseguito:** `core.tasks.run_caporeparto_morning_digest`
 - **Cosa fa:** CORE — digest mattutino caporeparto: DPI in attesa + incidenti aperti del reparto (fonte capi = Reparto.caporeparto_legacy_id; email = email_notifica). Fail-safe: no-op senza capi/voci; assenze (SharePoint dismesso) e ticket (nessun legame reparto) esclusi per design.
 
+### `db_maintenance`
+
+- **Quando gira:** ogni giorno, alle 00:30
+- **Task eseguito:** `core.tasks.run_db_maintenance`
+- **Cosa fa:** CORE — manutenzione notturna di indici e statistiche di tutto il database (core/db_maintenance.py, solo SQL Server) con dbo.IndexOptimize di Ola Hallengren: al massimo 75 minuti, quindi chiusa entro l'01:45, prima del backup completo delle 02:00. Senza le procedure installate non modifica nulla e registra l'esecuzione come «Saltato». L'esito è nella pagina Backup e ripristino (tipo «Manutenzione DB»). Il timeout (95 minuti) lascia finire il comando già partito allo scadere del tempo.
+
 ### `gdpr_retention`
 
-- **Quando gira:** ogni giorno, alle 03:15
+- **Quando gira:** ogni giorno, alle 00:10
 - **Task eseguito:** `core.tasks.run_gdpr_retention`
 - **Cosa fa:** CORE — GDPR: conservazione degli archivi tecnici (monitoring, feedback chat, link e posta di approvazione, posta e AI del SOC, axes, sessioni). Termini in SiteConfig gdpr_ret_<regola>_giorni (core/gdpr_retention.py).
 
 ### `notifiche_archivio`
 
-- **Quando gira:** ogni giorno, alle 02:30
+- **Quando gira:** ogni giorno, alle 00:55
 - **Task eseguito:** `core.tasks.run_notifiche_archivio`
 - **Cosa fa:** CORE — archivio automatico notifiche in-app: archivia le non lette e le lette oltre soglia, elimina le archiviate oltre la conservazione. Soglie in SiteConfig (Admin portale → Gestione notifiche); 0 = mai.
 
+### `pulizia_cache`
+
+- **Quando gira:** ogni giorno, alle 01:05
+- **Task eseguito:** `core.tasks.run_pulizia_cache`
+- **Cosa fa:** CORE — cache su tabella (django_cache): cancella a lotti di 5.000 le righe scadute, per al massimo 10 minuti (core/cache_db.py). Django le toglie solo oltre MAX_ENTRIES, tenuto largo per gli embedding dell'assistente: in produzione il 95% delle righe era scaduto (1,3 GB). Senza cache su tabella (sviluppo) non fa nulla.
+
 ### `report_emissioni_pulizia`
 
-- **Quando gira:** ogni giorno, alle 02:45
+- **Quando gira:** ogni giorno, alle 01:00
 - **Task eseguito:** `core.tasks.run_report_emissioni_pulizia`
 - **Cosa fa:** CORE — Centro report: elimina dal registro emissioni le righe oltre la conservazione (SiteConfig, Admin portale → Centro report; 0 = mai).
 
@@ -468,7 +480,7 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 
 ### `cleanup_run_logs`
 
-- **Quando gira:** ogni giorno, alle 03:30
+- **Quando gira:** ogni giorno, alle 00:25
 - **Task eseguito:** `automazioni.tasks.run_cleanup_run_logs`
 - **Cosa fa:** Retention RunLog automazioni (GDPR): elimina i log oltre la finestra configurata (SiteConfig automazioni_runlog_retention_days, default 90gg).
 
@@ -536,9 +548,9 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 
 ### `contatori_pulizia_tvcc`
 
-- **Quando gira:** ogni giorno, alle 03:40
+- **Quando gira:** ogni giorno, alle 00:35
 - **Task eseguito:** `contatori.tasks.pulisci_rilevazioni_tvcc`
-- **Cosa fa:** CONTATORI — retention delle rilevazioni SNMP di NVR e telecamere (TVCC) alle 03:40. Giorni da Impostazioni SNMP (default 14); gli altri dispositivi non vengono toccati.
+- **Cosa fa:** CONTATORI — retention delle rilevazioni SNMP di NVR e telecamere (TVCC) alle 00:35. Giorni da Impostazioni SNMP (default 14); gli altri dispositivi non vengono toccati.
 
 ### `contatori_tabella_mac`
 
@@ -588,12 +600,6 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Task eseguito:** `presenti.tasks.run_pubblica_pdf_presenti`
 - **Cosa fa:** PRESENTI IN AZIENDA — PDF dei presenti su SharePoint (CN-PRESENZE.pdf), al posto dello script ReportPresenze del diskstation. No-op se disattivato nelle Impostazioni del modulo.
 
-### `produzione_manutenzione_db`
-
-- **Quando gira:** ogni giorno, alle 03:10
-- **Task eseguito:** `produzione.tasks.run_manutenzione_db`
-- **Cosa fa:** ORDINI DI PRODUZIONE — manutenzione notturna di statistiche e indici delle tabelle del modulo (produzione/manutenzione_db.py, solo SQL Server): sull'istanza non c'è un piano di manutenzione.
-
 ### `produzione_report_cmm_giro`
 
 - **Quando gira:** ogni giorno, ogni ora al minuto 40
@@ -608,7 +614,7 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 
 ### `reception_pulizia`
 
-- **Quando gira:** ogni giorno, alle 03:40
+- **Quando gira:** ogni giorno, alle 01:25
 - **Task eseguito:** `reception.tasks.run_pulizia`
 - **Cosa fa:** RECEPTION — ogni notte: pre-registrazioni passate e dati oltre i 12 mesi dell'informativa.
 
@@ -710,7 +716,7 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 
 ### `security_manutenzione`
 
-- **Quando gira:** ogni giorno, alle 02:30
+- **Quando gira:** ogni giorno, alle 00:15
 - **Task eseguito:** `security.tasks.manutenzione_task`
 - **Cosa fa:** SECURITY CENTER — manutenzione notturna: pulizia dei registri tecnici, fotografia dell'indice di postura dei PC, avviso per chi scende sotto soglia. Lettura «manutenzione».
 

@@ -112,7 +112,7 @@ Dopo il deploy della v6 (lo esegue Brizio): `manage.py audit_archive --plan --mo
 
 La cache condivisa dei worker sta nella tabella `django_cache`. Django toglie le righe scadute solo quando la tabella supera `MAX_ENTRIES` (50.000, tenuto largo per gli embedding dell'assistente): sotto quel limite una riga scaduta resta finché qualcuno non rilegge la stessa chiave. Il 29/11/2026 erano scadute 15.932 righe su 16.726, per 1,3 GB.
 
-Il lavoro pianificato `pulizia_cache` (ogni notte alle 03:20, `core.tasks.run_pulizia_cache` → `core/cache_db.py` `pulisci_scadute`) cancella le righe scadute a lotti di 5.000 (`DELETE TOP (5000) … WHERE expires < adesso`), un lotto per transazione, per al massimo 10 minuti; se il tempo finisce riprende la notte dopo. Non tocca le righe valide né `MAX_ENTRIES`. Senza cache su tabella (sviluppo) non fa nulla. Dopo il deploy va registrato con `setup_q_schedules`.
+Il lavoro pianificato `pulizia_cache` (ogni notte alle 01:05, fuori dalla finestra 02:00-05:00 dei backup; `core.tasks.run_pulizia_cache` → `core/cache_db.py` `pulisci_scadute`) cancella le righe scadute a lotti di 5.000 (`DELETE TOP (5000) … WHERE expires < adesso`), un lotto per transazione, per al massimo 10 minuti; se il tempo finisce riprende la notte dopo. Non tocca le righe valide né `MAX_ENTRIES`. Senza cache su tabella (sviluppo) non fa nulla. Dopo il deploy va registrato con `setup_q_schedules`.
 
 ## Conservazione
 

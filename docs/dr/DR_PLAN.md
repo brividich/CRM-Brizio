@@ -1,6 +1,6 @@
 # Piano di disaster recovery — NOVICROM HUB
 
-Versione 1 · 17/10/2026. Procedure operative: [RUNBOOK_RIPRISTINO.md](RUNBOOK_RIPRISTINO.md).
+Versione 2 · 30/11/2026 (Backup v2; versione 1 del 17/10/2026). Procedure operative: [RUNBOOK_RIPRISTINO.md](RUNBOOK_RIPRISTINO.md).
 
 ## Obiettivi
 
@@ -8,13 +8,14 @@ Versione 1 · 17/10/2026. Procedure operative: [RUNBOOK_RIPRISTINO.md](RUNBOOK_R
 |---|---|---|
 | RPO (dati persi al massimo) | **1 ora** dalle 07 alle 21; 24 ore fuori orario o prima del recovery FULL | backup FULL ogni notte, backup del log ogni ora nella finestra (recovery model FULL dopo la migrazione a SQL Server 2025) |
 | RTO (tempo per tornare operativi) | **mezza giornata** (tollerati 1–2 giorni) | `restore-host.ps1` / SetupWizard «Ripristina da backup», misurato a ogni prova trimestrale |
-| Verifica dei backup | continua | `RESTORE VERIFYONLY` a ogni backup, impronte SHA-256, prova di ripristino automatica settimanale |
+| Verifica dei backup | continua | `RESTORE VERIFYONLY` a ogni backup, impronte SHA-256, prova di ripristino automatica settimanale con CHECKDB logico completo sulla copia, prova mensile dalla copia fuori sede |
+| Regola 3-2-1-1-0 | 3 copie, 2 supporti, 1 fuori sede, 1 immutabile, 0 errori | database, NAS, Azure Blob immutabile; check `backup_offsite` e `db_integrity` verdi |
 
 ## Inventario dei componenti
 
 | Componente | Dove vive | Come si protegge | Come si ripristina |
 |---|---|---|---|
-| Database `PortaleNovicrom_PROD` (e `_TEST`) | SQL Server Express sul PC (istanza attuale; poi `HUB2025` su SQL 2025) | `hub_backup --type full` + `--type log`, verificati | fase 2 di `restore-host.ps1` (FULL + LOG con STOPAT) |
+| Database `PortaleNovicrom_PROD` (e `_TEST`) | SQL Server 2025 Standard, istanza `CNHUB` sul server SQL (backup compressi) | `hub_backup --type full` + `--type log`, verificati | fase 2 di `restore-host.ps1` (FULL + LOG con STOPAT) |
 | Database `DLM`, `CNGAUGE` | stessa istanza (non dell'HUB) | inclusi con `BACKUP_EXTRA_DATABASES` quando saranno sulla nuova istanza; recovery model mai cambiato | stessa fase, solo se presenti nel piano |
 | Media e documenti privati (cifrati) | `C:\PortaleNovicrom\<env>\media`, `media_private` | `hub_backup --type files` (incrementale, store con impronte) | fase 4 (hash verificato, campioni decifrati) |
 | Codice | release a cartelle + junction `current` | zip esatto della release copiato nel target (`_releases`) | fase 5 (`deploy-release.ps1`) |
@@ -52,6 +53,23 @@ Versione 1 · 17/10/2026. Procedure operative: [RUNBOOK_RIPRISTINO.md](RUNBOOK_R
 | Copia fuori sede | Synology C2 cifrato lato client + secondo NAS in altra sede (16/10/2026, mai attivata: C2 non ha il blocco di immutabilità). Dal 30/11/2026: **Azure Blob con immutabilità per versione**, caricata dal portale con l'SDK; dettagli in [BACKUP_MOTORE.md](BACKUP_MOTORE.md#copia-fuori-sede-immutabile-terza-copia) |
 | Recovery Kit | passphrase a Brizio + busta in Direzione; kit su share segreti, Vaultwarden, C2 |
 
+## Decisioni Backup v2 (30/11/2026)
+
+Default della specifica [BUILD_SPEC_BACKUP_V2_20261129.md](BUILD_SPEC_BACKUP_V2_20261129.md) §7, applicati dove non c'è stata una decisione diversa.
+
+| # | Tema | Decisione |
+|---|---|---|
+| D1 | Provider della copia fuori sede | Azure Blob (codice multi-backend: `azure`, `unc`; S3 aggiungibile) |
+| D2 | Modalità di blocco | primo mese `unlocked` (prova), poi `locked` |
+| D3 | Autenticazione | app Entra con certificato in `LocalMachine\My`, chiave privata leggibile solo dall'account dei task, ruolo senza delete |
+| D4 | Cifratura lato client | sì, AES-256-GCM con chiave nel `.env` (quindi nel Recovery Kit) |
+| D5 | `registro_log.eventoregistro` | resta in audit completo (classe A) |
+| D6 | CHECKDB sul database vivo | mensile, `PHYSICAL_ONLY`, prima domenica alle 01:00 (`-IncludeCheckdb`) |
+| D7 | Manutenzione indici e statistiche | dal portale (`hub_db_maintenance` con Ola Hallengren `IndexOptimize`, 00:30); all'SQL Agent, quando verrà acceso, solo pulizia di msdb e allarmi di severità 17-25 / errori 823-825 |
+| D8 | Destinatari del report «Backup e integrità» | admin di portale e indirizzi impostati nella pianificazione del Centro report |
+| D9 | Versione | 1.10.0 |
+| D10 | Storico SNMP non TVCC | proposta di impostazione: 180 giorni (`snmp_retention_giorni`, oggi 0 = conserva tutto) |
+
 ## Copia fuori sede: alternative valutate
 
 | Alternativa | Esito |
@@ -64,8 +82,10 @@ Versione 1 · 17/10/2026. Procedure operative: [RUNBOOK_RIPRISTINO.md](RUNBOOK_R
 
 ## Decisioni aperte
 
-- Data della migrazione di produzione a SQL Server 2025 e dell'attivazione del recovery model FULL.
+- Attivazione del recovery model FULL (`hub_backup_set_recovery --full --confirm`) dopo la pulizia dell'audit con `audit_archive --modulo`: con recovery SIMPLE il task LOG registra un solo «Saltato» al giorno.
 - Data della prima prova di ripristino completo su VM isolata (si propone entro il trimestre).
-- Copia fuori sede: passaggio da `BACKUP_OFFSITE_LOCK_MODE=unlocked` a `locked` dopo il primo mese di prova; snapshot immutabili sul NAS (DSM 7.2+) come protezione in più della seconda copia.
+- Copia fuori sede: creazione dello storage e dell'app Entra, poi passaggio da `BACKUP_OFFSITE_LOCK_MODE=unlocked` a `locked` dopo il primo mese di prova; snapshot immutabili sul NAS (DSM 7.2+) sulla cartella dei backup come protezione in più della seconda copia.
+- Account dei task: da `Administrator` a gMSA o account di servizio dedicato; share dei backup dedicata con ACL ristrette al posto della share IT generica.
+- Conservazione dello storico SNMP (D10) e CHECKDB mensile sul database vivo (D6): da confermare all'attivazione.
 - Registrazione automatica del connector Entra (modulo MSAL.PS e client id) oppure procedura interattiva.
 - Tempi della migrazione a VM su ESXi e configurazione di Active Backup for Business.
