@@ -162,6 +162,12 @@ body.theme-dark .mq-c.mancante{background:transparent}
 </div>
 <script>
 (function(){
+  // Aperta da Salute e sicurezza: i filtri restano nel menu di sicurezza.
+  if(/[?&]da=sicurezza(&|$)/.test(location.search)){
+    document.querySelectorAll('.hr-shell a[href^="?"]').forEach(function(a){ a.setAttribute("href", a.getAttribute("href")+"&da=sicurezza"); });
+  }
+})();
+(function(){
   var t=document.getElementById("mq-t"); if(!t) return;
   var pan=document.getElementById("mq-pan"), panC=document.getElementById("mq-pan-c");
   var scheda="{% url 'anagrafica:dipendente_detail' 0 %}", qual="{% url 'anagrafica:tipo_qualifica_detail' 0 %}";

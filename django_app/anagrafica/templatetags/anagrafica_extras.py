@@ -555,9 +555,9 @@ def _completa_barra(context, request, items: list[dict]) -> dict | None:
 
     attiva = next((i for i in items if i["type"] == "category" and i["active"]), None)
     if (attiva is not None and attiva is not sicurezza and sicurezza is not None and request is not None
-            and _pagina_di_sicurezza(request)):
-        # Pagina che sta anche in un altro pilastro (es. Matrice qualifiche, anche in Competenze):
-        # dentro Salute e sicurezza è una scheda di una sezione, quindi vince il menu di sicurezza.
+            and request.GET.get("da") == "sicurezza" and _pagina_di_sicurezza(request)):
+        # Pagina che sta anche in un altro pilastro (la Matrice qualifiche è a casa in Competenze):
+        # aperta dalla scheda di Salute e sicurezza (?da=sicurezza) mostra il menu di sicurezza.
         for i in items:
             i["active"] = False
         sicurezza["active"] = True
@@ -657,7 +657,7 @@ _SAFETY_GRUPPI = (
     )),
 )
 # Voci che aprono la pagina già su una vista (la stessa pagina ha anche altre viste).
-_SAFETY_QUERY = {"libretto": "?vista=requisiti"}
+_SAFETY_QUERY = {"libretto": "?vista=requisiti", "matrice": "?da=sicurezza"}
 
 
 _SAFETY_CACHE_TTL = 300

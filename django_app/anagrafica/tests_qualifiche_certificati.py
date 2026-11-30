@@ -94,3 +94,19 @@ class QualificheCertificatiTests(TestCase):
         r = self.client.get(reverse("anagrafica:qualifica_sessione_detail", args=[sess.pk]))
         self.assertContains(r, "1 senza attestato")
         self.assertContains(r, f'name="doc_{eps.pk}"')
+
+    def test_menu_competenze_con_nomi_chiari_e_matrice_a_casa_in_competenze(self):
+        from .models import SubnavLinkAnagrafica as L
+
+        voce = L.objects.filter(url_value="anagrafica:skm_scadenzario").first()
+        if voce is None:
+            self.skipTest("menu non presente nel database di prova")
+        self.assertEqual((voce.gruppo, voce.etichetta), ("Abilitazioni macchina", "Verifiche semestrali"))
+        self.assertEqual(L.objects.get(url_value="anagrafica:mpq_cruscotto").gruppo, "Processi MOD.128")
+        self.assertFalse(L.objects.filter(url_value="anagrafica:skm_match_validazione", is_active=True).exists())
+        url = reverse("anagrafica:matrice_competenze")
+        r = self.client.get(url)
+        self.assertContains(r, ">Qualifiche e certificati<")
+        r = self.client.get(url, {"da": "sicurezza"})
+        self.assertContains(r, ">Conformità<")
+        self.assertContains(self.client.get(reverse("anagrafica:skm_impostazioni")), reverse("anagrafica:skm_match_validazione"))
