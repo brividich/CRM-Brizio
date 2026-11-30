@@ -599,12 +599,25 @@ def run_backup_checks() -> list[CheckResult]:
 
 
 _BACKUP_ALERT_STATE_KEY = "monitoring:backup-alert:fingerprint"
+_BACKUP_RECOVERY_STATE_KEY = "monitoring:backup-alert:rientro"
 
 
 def run_backup_health_alert(*, force_email: bool = False) -> dict[str, Any]:
-    """Check di backup/ripristino → Issue nella centrale (WARN = media, FAIL = alta) ed
-    email agli admin solo per i FAIL, con dedup e quiet hours di ``emit_monitoring_alert``."""
+    """Check di backup/ripristino → Issue nella centrale (WARN = media, FAIL = alta,
+    stato critico = critica) e avvisi (regole in ``monitoring.backup_alerts``):
+
+    - **stato critico** (FULL oltre 50 ore, CHECKDB con errori, copia fuori sede fallita
+      o fermata dall'allarme dimensione): mail agli amministratori anche nelle ore di
+      silenzio, con promemoria ogni 24 ore, e Teams del Security Center se configurato;
+    - altri FAIL: mail con dedup e ore di silenzio di ``emit_monitoring_alert``;
+    - WARN aperto da oltre 24 ore: una notifica in-app (con push) al giorno;
+    - rientro: «tornato regolare» solo per i controlli per cui era partito un avviso."""
+    from monitoring import backup_alerts
+
     checks = run_backup_checks()
+    critici = {c.name: motivo for c in checks if (motivo := backup_alerts.motivo_critico(c))}
+    issues: dict[str, Any] = {}
+    rientrati: dict[str, str] = {}
     try:
         from monitoring.models import Issue
         from monitoring.services import open_or_update_issue_from_health_check, resolve_health_check_issue
@@ -612,30 +625,60 @@ def run_backup_health_alert(*, force_email: bool = False) -> dict[str, Any]:
         for c in checks:
             key = f"backup_{c.name}" if not c.name.startswith("backup_") else c.name
             if c.status in (STATUS_WARN, STATUS_FAIL):
-                open_or_update_issue_from_health_check(
+                severity = (Issue.Severity.CRITICAL if c.name in critici
+                            else Issue.Severity.HIGH if c.status == STATUS_FAIL else Issue.Severity.MEDIUM)
+                issues[c.name] = open_or_update_issue_from_health_check(
                     check_name=key, title=f"Backup · {c.name}: {c.status.upper()}" + (f" — {c.message}" if c.message else ""),
-                    message=c.message or "", severity=Issue.Severity.HIGH if c.status == STATUS_FAIL else Issue.Severity.MEDIUM,
+                    message=c.message or "", severity=severity,
                     category=Issue.Category.SYSTEM, module_name="monitoring",
-                    extra_json={"check": c.name, "status": c.status, "details": c.details}, notify=False,
+                    extra_json={"check": c.name, "status": c.status, "details": c.details,
+                                "critico": critici.get(c.name, "")}, notify=False,
                 )
             elif c.status == STATUS_OK:
                 resolve_health_check_issue(check_name=key, category=Issue.Category.SYSTEM, summary=f"{c.name} tornato OK.")
+                canale = backup_alerts.avviso_partito(c.name, azzera=True)
+                if canale:
+                    rientrati[c.name] = canale
     except Exception:
         logger.exception("Sync Issue backup fallito")
-    failed = [c for c in checks if c.status == STATUS_FAIL]
-    payload = {"status": _aggregate_status(checks), "emailed": False, "checks": [asdict(c) for c in checks]}
+    failed = [c for c in checks if c.status == STATUS_FAIL or c.name in critici]
+    payload = {"status": _aggregate_status(checks), "emailed": False, "checks": [asdict(c) for c in checks],
+               "critical": sorted(critici), "teams": 0, "notified": 0, "recovered": sorted(rientrati)}
+    env_label = getattr(settings, "MONITORING_ENVIRONMENT", "") or ""
+    if rientrati:
+        try:
+            backup_alerts.avvisa_rientro(rientrati, env_label=env_label, emit=emit_monitoring_alert,
+                                         state_key=_BACKUP_RECOVERY_STATE_KEY)
+        except Exception:
+            logger.exception("Avviso di rientro dei backup fallito")
+    try:
+        payload["notified"] = backup_alerts.notifica_avvisi_persistenti(
+            [c for c in checks if c.status == STATUS_WARN and c.name not in critici], issues)
+    except Exception:
+        logger.exception("Notifica degli avvisi di backup persistenti fallita")
     if not failed:
         cache.delete(_BACKUP_ALERT_STATE_KEY)
         return payload
-    env_label = getattr(settings, "MONITORING_ENVIRONMENT", "") or ""
     lines = ["Controlli di backup e ripristino in stato critico:", ""]
-    lines += [f"- {c.name}: {c.message}" for c in failed]
+    lines += [f"- {c.name}: {c.message}" + (f" [{critici[c.name]}]" if c.name in critici else "") for c in failed]
     lines += ["", "Dettaglio: Monitoring → «Backup e ripristino» oppure manage.py hub_backup_doctor."]
+    subject = "[BACKUP CRITICO] " + ", ".join(c.name for c in failed) + (f" — {env_label}" if env_label else "")
+    body = "\n".join(lines)
     payload["emailed"] = emit_monitoring_alert(
-        subject="[BACKUP CRITICO] " + ", ".join(c.name for c in failed) + (f" — {env_label}" if env_label else ""),
-        body="\n".join(lines), fingerprint=";".join(f"{c.name}:{c.status}" for c in failed),
+        subject=subject, body=body, fingerprint=";".join(f"{c.name}:{c.status}" for c in failed),
         state_key=_BACKUP_ALERT_STATE_KEY, force=force_email,
+        **({"ignore_quiet_hours": True, "rate_limit_seconds": backup_alerts.promemoria_critico_secondi()}
+           if critici else {}),
     )
+    if critici:
+        try:
+            payload["teams"] = backup_alerts.avvisa_teams(critici, issues, subject=subject, body=body)
+        except Exception:
+            logger.exception("Avviso Teams dei backup critici fallito")
+    if payload["emailed"]:
+        backup_alerts.segna_avviso([c.name for c in failed], backup_alerts.CANALE_MAIL)
+    if payload["emailed"] or payload["teams"]:
+        backup_alerts.segna_avviso(sorted(critici), backup_alerts.CANALE_CRITICO)
     return payload
 
 
@@ -879,7 +922,8 @@ def _within_alert_quiet_hours(now=None) -> bool:
 
 
 def emit_monitoring_alert(*, subject: str, body: str, fingerprint: str,
-                          state_key: str, force: bool = False) -> bool:
+                          state_key: str, force: bool = False,
+                          ignore_quiet_hours: bool = False, rate_limit_seconds: int | None = None) -> bool:
     """Invia un'email agli admin del monitoring, riusando destinatari e rate-limit
     (``MONITORING_ADMIN_EMAILS`` / ``MONITORING_EMAIL_RATE_LIMIT_SECONDS``).
 
@@ -891,9 +935,12 @@ def emit_monitoring_alert(*, subject: str, body: str, fingerprint: str,
 
     Quiet-hours: nella finestra notturna (default 18→8) l'email è soppressa senza
     consumare lo stato anti-spam, così al ritorno in orario attivo il degrado ancora
-    presente riallarma. ``force=True`` (es. ``--force-email``) ignora la finestra.
+    presente riallarma. ``force=True`` (es. ``--force-email``) ignora la finestra e la
+    deduplica. ``ignore_quiet_hours=True`` ignora solo la finestra (stati critici: la
+    mail parte anche di notte, ma una volta sola per lo stesso quadro);
+    ``rate_limit_seconds`` allunga il promemoria rispetto al rate limit generale.
     """
-    if not force and _within_alert_quiet_hours():
+    if not force and not ignore_quiet_hours and _within_alert_quiet_hours():
         return False
     last = cache.get(state_key)
     if not force and last == fingerprint:
@@ -923,7 +970,7 @@ def emit_monitoring_alert(*, subject: str, body: str, fingerprint: str,
                 sent = True
         except Exception:
             logger.exception("Invio alert monitoring fallito")
-    rate_limit = int(getattr(settings, "MONITORING_EMAIL_RATE_LIMIT_SECONDS", 1800) or 1800)
+    rate_limit = int(rate_limit_seconds or getattr(settings, "MONITORING_EMAIL_RATE_LIMIT_SECONDS", 1800) or 1800)
     cache.set(state_key, fingerprint, timeout=rate_limit)
     return sent
 
