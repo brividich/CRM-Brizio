@@ -28,6 +28,8 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
+from contextlib import nullcontext
+
 from django.db import transaction
 from django.utils import timezone
 
@@ -443,6 +445,24 @@ def _messaggio_collisione(codice: str, titolo: str, corso_hub) -> str:
     )
 
 
+def _annulla_se_righe_in_errore(report: dict, commit: bool) -> None:
+    """Tutto o niente: se una riga è andata in errore, annulla l'intero import.
+
+    Ogni riga ha il suo savepoint, quindi un errore non blocca le successive e
+    il report elenca **tutte** le righe da sistemare in un solo giro; ma si
+    scrive solo se nessuna è fallita. Va chiamata dentro la transazione esterna.
+    """
+    n = report.get("righe_in_errore") or 0
+    if not (commit and n):
+        return
+    transaction.set_rollback(True)
+    report["annullato"] = True
+    report["errors"].insert(
+        0, f"IMPORT ANNULLATO, nessuna scrittura: {n} righe in errore (elenco sotto). "
+           "Sistemare e rilanciare."
+    )
+
+
 def _allinea_contatore_codici(codici: set[str], commit: bool) -> str:
     """Porta il contatore ``YYNNN`` dell'anno oltre l'ultimo codice del gestionale.
 
@@ -516,6 +536,7 @@ def import_courses_person(
         "righe_senza_data": 0,
         "righe_collisione_codice": 0,
         "contatore_codici": "",
+        "righe_in_errore": 0,
         "skipped": 0,
         "errors": [],
         "warnings": [],
@@ -661,6 +682,14 @@ def import_courses_person(
         while TrainingSession.objects.filter(codice_sessione=codice_sessione).exists():
             n += 1
             codice_sessione = f"{base[:36]}-{n}"
+        if data_fine is not None and data_fine < data_inizio:
+            # Il gestionale ha edizioni con la fine prima dell'inizio (anno sbagliato):
+            # il vincolo del DB le rifiuta. Si crea l'edizione di un giorno e si segnala.
+            report["warnings"].append(
+                f"corso {codice_corso}: fine {data_fine:%d/%m/%Y} prima dell'inizio "
+                f"{data_inizio:%d/%m/%Y}: edizione creata con fine = inizio, da correggere"
+            )
+            data_fine = data_inizio
         if commit:
             obj = TrainingSession.objects.create(
                 corso=corso, codice_sessione=codice_sessione,
@@ -676,156 +705,165 @@ def import_courses_person(
         return None
 
     def _do_import():
-        for i, row in enumerate(rows, start=2):
-            try:
-                nome_dip = _norm(row.get("Iscritto"))
-                cf = _norm(row.get("Codice fiscale"))
-                legacy_id = _lookup_legacy_id(nome_dip, cf, by_nome, by_cf)
-                if legacy_id is None:
-                    report["dipendenti_non_trovati"] += 1
-                    report["skipped"] += 1
-                    if len(report["warnings"]) < 50:
-                        report["warnings"].append(
-                            f"riga {i}: dipendente non trovato '{nome_dip}' (CF '{cf}')"
-                        )
-                    continue
-
-                piano_nome = _norm(row.get("Piano formativo"))
-                cod_corso = _norm(row.get("Codice corso"))
-                tit_corso = _norm(row.get("Corso"))
-                if not cod_corso:
-                    report["skipped"] += 1
-                    report["warnings"].append(f"riga {i}: Codice corso vuoto")
-                    continue
-
-                durata = _parse_decimal(row.get("Durata (ore)"))
-                modalita = _map_modalita_sessione(row.get("Modalità di erogazione"))
-                sede = _norm(row.get("Luogo del corso") or row.get("Sede"))
-                d_inizio = _parse_date(row.get("Inizio corso"))
-                d_fine = _parse_date(row.get("Fine corso"))
-
-                piano = _get_piano(piano_nome)
-                corso, bloccato = _get_corso(cod_corso, tit_corso, piano, durata, d_inizio)
-                if bloccato:
-                    report["righe_collisione_codice"] += 1
-                    report["skipped"] += 1
-                    continue
-                if d_inizio is None:
-                    # Senza data di inizio non esiste un'edizione a cui iscrivere.
-                    report["righe_senza_data"] += 1
-                    report["skipped"] += 1
-                    continue
-                sessione = _get_sessione(
-                    corso, d_inizio, d_fine, modalita, sede,
-                    chiave_dry=_chiave_titolo(tit_corso) or cod_corso,
-                )
-
-                ha_partecipato = _parse_si_no(row.get("Ha partecipato al corso ?"))
-                ha_superato = _parse_si_no(row.get("Ha superato il corso ?"))
-                ore_freq = _parse_decimal(row.get("Frequenza"))
-                perc = _parse_decimal(row.get("Ore partecipate (%)"))
-
-                if ha_superato is True:
-                    stato_isc = "COMPLETATO"
-                    idoneo = True
-                elif ha_superato is False and ha_partecipato is True:
-                    stato_isc = "NON_IDONEO"
-                    idoneo = False
-                elif ha_partecipato is False:
-                    stato_isc = "ASSENTE"
-                    idoneo = None
-                else:
-                    stato_isc = "ISCRITTO"
-                    idoneo = None
-
-                valori = {
-                    "stato": stato_isc,
-                    "ore_frequentate": ore_freq or Decimal("0"),
-                    "percentuale_presenza": perc,
-                    "idoneo": idoneo,
-                    "data_completamento": d_fine if ha_superato else None,
-                }
-                record_dovuto = ha_superato is True and d_fine is not None and d_fine <= oggi
-
-                if not commit:
-                    # Dry-run: confronto in sola lettura con ciò che esiste.
-                    esistente = None
-                    if sessione is not None:
-                        esistente = TrainingEnrollment.objects.filter(
-                            sessione=sessione, legacy_anagrafica_id=legacy_id
-                        ).first()
-                    if esistente is None:
-                        report["iscrizioni_created"] += 1
-                    elif any(getattr(esistente, k) != v for k, v in valori.items()):
-                        report["iscrizioni_updated"] += 1
-                    else:
-                        report["iscrizioni_invariate"] += 1
-                    if record_dovuto and (
-                        corso is None
-                        or not TrainingEmployeeRecord.objects.filter(
-                            corso=corso, legacy_anagrafica_id=legacy_id, data_completamento=d_fine
-                        ).exists()
-                    ):
-                        report["record_created"] += 1
-                    continue
-
-                # Necessari: corso e sessione reali per creare l'enrollment
-                if corso is None or sessione is None:
-                    report["skipped"] += 1
+        def _riga(i, row):
+            nome_dip = _norm(row.get("Iscritto"))
+            cf = _norm(row.get("Codice fiscale"))
+            legacy_id = _lookup_legacy_id(nome_dip, cf, by_nome, by_cf)
+            if legacy_id is None:
+                report["dipendenti_non_trovati"] += 1
+                report["skipped"] += 1
+                if len(report["warnings"]) < 50:
                     report["warnings"].append(
-                        f"riga {i}: corso/sessione non creabili (piano={piano_nome}, "
-                        f"corso={cod_corso}, data={d_inizio})"
+                        f"riga {i}: dipendente non trovato '{nome_dip}' (CF '{cf}')"
                     )
-                    continue
+                return
 
-                enroll, created = TrainingEnrollment.objects.get_or_create(
-                    sessione=sessione,
-                    legacy_anagrafica_id=legacy_id,
-                    defaults=valori,
-                )
-                if created:
+            piano_nome = _norm(row.get("Piano formativo"))
+            cod_corso = _norm(row.get("Codice corso"))
+            tit_corso = _norm(row.get("Corso"))
+            if not cod_corso:
+                report["skipped"] += 1
+                report["warnings"].append(f"riga {i}: Codice corso vuoto")
+                return
+
+            durata = _parse_decimal(row.get("Durata (ore)"))
+            modalita = _map_modalita_sessione(row.get("Modalità di erogazione"))
+            sede = _norm(row.get("Luogo del corso") or row.get("Sede"))
+            d_inizio = _parse_date(row.get("Inizio corso"))
+            d_fine = _parse_date(row.get("Fine corso"))
+
+            piano = _get_piano(piano_nome)
+            corso, bloccato = _get_corso(cod_corso, tit_corso, piano, durata, d_inizio)
+            if bloccato:
+                report["righe_collisione_codice"] += 1
+                report["skipped"] += 1
+                return
+            if d_inizio is None:
+                # Senza data di inizio non esiste un'edizione a cui iscrivere.
+                report["righe_senza_data"] += 1
+                report["skipped"] += 1
+                return
+            sessione = _get_sessione(
+                corso, d_inizio, d_fine, modalita, sede,
+                chiave_dry=_chiave_titolo(tit_corso) or cod_corso,
+            )
+
+            ha_partecipato = _parse_si_no(row.get("Ha partecipato al corso ?"))
+            ha_superato = _parse_si_no(row.get("Ha superato il corso ?"))
+            ore_freq = _parse_decimal(row.get("Frequenza"))
+            perc = _parse_decimal(row.get("Ore partecipate (%)"))
+
+            if ha_superato is True:
+                stato_isc = "COMPLETATO"
+                idoneo = True
+            elif ha_superato is False and ha_partecipato is True:
+                stato_isc = "NON_IDONEO"
+                idoneo = False
+            elif ha_partecipato is False:
+                stato_isc = "ASSENTE"
+                idoneo = None
+            else:
+                stato_isc = "ISCRITTO"
+                idoneo = None
+
+            valori = {
+                "stato": stato_isc,
+                "ore_frequentate": ore_freq or Decimal("0"),
+                "percentuale_presenza": perc,
+                "idoneo": idoneo,
+                "data_completamento": d_fine if ha_superato else None,
+            }
+            record_dovuto = ha_superato is True and d_fine is not None and d_fine <= oggi
+
+            if not commit:
+                # Dry-run: confronto in sola lettura con ciò che esiste.
+                esistente = None
+                if sessione is not None:
+                    esistente = TrainingEnrollment.objects.filter(
+                        sessione=sessione, legacy_anagrafica_id=legacy_id
+                    ).first()
+                if esistente is None:
                     report["iscrizioni_created"] += 1
-                elif any(getattr(enroll, k) != v for k, v in valori.items()):
-                    for k, v in valori.items():
-                        setattr(enroll, k, v)
-                    enroll.save()
+                elif any(getattr(esistente, k) != v for k, v in valori.items()):
                     report["iscrizioni_updated"] += 1
                 else:
                     report["iscrizioni_invariate"] += 1
+                if record_dovuto and (
+                    corso is None
+                    or not TrainingEmployeeRecord.objects.filter(
+                        corso=corso, legacy_anagrafica_id=legacy_id, data_completamento=d_fine
+                    ).exists()
+                ):
+                    report["record_created"] += 1
+                return
 
-                if ha_superato is True and d_fine is not None and d_fine > oggi:
-                    report["errors"].append(f"riga {i}: completamento del {d_fine:%d-%m-%Y} nel futuro: non registrato")
-                elif record_dovuto:
-                    rec, rec_created = TrainingEmployeeRecord.objects.get_or_create(
-                        corso=corso, legacy_anagrafica_id=legacy_id,
-                        data_completamento=d_fine,
-                        defaults={
-                            "sessione": sessione,
-                            "enrollment": enroll,
-                            "ore_frequentate": ore_freq or Decimal("0"),
-                            "percentuale_presenza": perc,
-                            "idoneo": True,
-                            "course_code_snapshot": corso.codice[:30],
-                            "course_title_snapshot": corso.titolo[:300],
-                            "plan_code_snapshot": (piano.codice if piano else "")[:20],
-                            "plan_name_snapshot": (piano.nome if piano else "")[:200],
-                            "duration_hours_snapshot": durata,
-                            "validity_months_snapshot": corso.validita_mesi,
-                            "session_code_snapshot": sessione.codice_sessione[:40],
-                            "data_scadenza": (_add_months_import(d_fine, corso.validita_mesi)
-                                              if corso.validita_mesi else None),
-                        },
-                    )
-                    if rec_created:
-                        report["record_created"] += 1
-                        from .formazione_completamento import dopo_completamento
-                        dopo_completamento(rec, None, storico=True)
+            # Necessari: corso e sessione reali per creare l'enrollment
+            if corso is None or sessione is None:
+                report["skipped"] += 1
+                report["warnings"].append(
+                    f"riga {i}: corso/sessione non creabili (piano={piano_nome}, "
+                    f"corso={cod_corso}, data={d_inizio})"
+                )
+                return
 
+            enroll, created = TrainingEnrollment.objects.get_or_create(
+                sessione=sessione,
+                legacy_anagrafica_id=legacy_id,
+                defaults=valori,
+            )
+            if created:
+                report["iscrizioni_created"] += 1
+            elif any(getattr(enroll, k) != v for k, v in valori.items()):
+                for k, v in valori.items():
+                    setattr(enroll, k, v)
+                enroll.save()
+                report["iscrizioni_updated"] += 1
+            else:
+                report["iscrizioni_invariate"] += 1
+
+            if ha_superato is True and d_fine is not None and d_fine > oggi:
+                report["errors"].append(f"riga {i}: completamento del {d_fine:%d-%m-%Y} nel futuro: non registrato")
+            elif record_dovuto:
+                rec, rec_created = TrainingEmployeeRecord.objects.get_or_create(
+                    corso=corso, legacy_anagrafica_id=legacy_id,
+                    data_completamento=d_fine,
+                    defaults={
+                        "sessione": sessione,
+                        "enrollment": enroll,
+                        "ore_frequentate": ore_freq or Decimal("0"),
+                        "percentuale_presenza": perc,
+                        "idoneo": True,
+                        "course_code_snapshot": corso.codice[:30],
+                        "course_title_snapshot": corso.titolo[:300],
+                        "plan_code_snapshot": (piano.codice if piano else "")[:20],
+                        "plan_name_snapshot": (piano.nome if piano else "")[:200],
+                        "duration_hours_snapshot": durata,
+                        "validity_months_snapshot": corso.validita_mesi,
+                        "session_code_snapshot": sessione.codice_sessione[:40],
+                        "data_scadenza": (_add_months_import(d_fine, corso.validita_mesi)
+                                          if corso.validita_mesi else None),
+                    },
+                )
+                if rec_created:
+                    report["record_created"] += 1
+                    from .formazione_completamento import dopo_completamento
+                    dopo_completamento(rec, None, storico=True)
+
+
+        for i, row in enumerate(rows, start=2):
+            try:
+                # Una riga = un savepoint: un errore annulla solo quella riga invece di
+                # lasciare la transazione rotta e far fallire tutte le successive.
+                with transaction.atomic() if commit else nullcontext():
+                    _riga(i, row)
             except Exception as e:
+                report["righe_in_errore"] += 1
                 report["errors"].append(f"riga {i}: {type(e).__name__}: {e}")
-                logger.exception("Errore import riga %s", i)
+                if report["righe_in_errore"] <= 20:
+                    logger.warning("Errore import riga %s: %s: %s", i, type(e).__name__, e)
 
         report["contatore_codici"] = _allinea_contatore_codici(codici_gestionale, commit)
+        _annulla_se_righe_in_errore(report, commit)
 
     if commit:
         with transaction.atomic():
@@ -875,6 +913,7 @@ def import_lezioni_presenze(
         "righe_senza_data": 0,
         "righe_collisione_codice": 0,
         "righe_edizione_mancante": 0,
+        "righe_in_errore": 0,
         "skipped": 0,
         "errors": [],
         "warnings": [],
@@ -919,131 +958,141 @@ def import_lezioni_presenze(
         return None
 
     def _do_import():
+        def _riga(i, row):
+            nome_dip = _norm(row.get("Iscritto"))
+            cf = _norm(row.get("Codice fiscale"))
+            legacy_id = _lookup_legacy_id(nome_dip, cf, by_nome, by_cf)
+            if legacy_id is None:
+                report["dipendenti_non_trovati"] += 1
+                report["skipped"] += 1
+                if len(report["warnings"]) < 50:
+                    report["warnings"].append(
+                        f"riga {i}: dipendente non trovato '{nome_dip}'"
+                    )
+                return
+
+            cod_corso = _norm(row.get("Codice corso"))
+            tit_corso = _norm(row.get("Corso"))
+            d_corso_inizio = _parse_date(row.get("Inizio corso"))
+            d_lezione = _parse_date(row.get("Data"))
+            nome_lez = _norm(row.get("Nome lezione"))[:500] or "Lezione"
+
+            if not cod_corso or d_corso_inizio is None or d_lezione is None:
+                report["righe_senza_data"] += 1
+                report["skipped"] += 1
+                return
+
+            # Corso: stessa risoluzione di courses-person (deve essere già a catalogo)
+            chiave_corso = (cod_corso, d_corso_inizio)
+            if chiave_corso not in cors_cache:
+                corso, esito, _cod = risolutore.risolvi(cod_corso, tit_corso, d_corso_inizio)
+                cors_cache[chiave_corso] = (corso, esito)
+            corso, esito = cors_cache[chiave_corso]
+            if esito == "collisione":
+                report["righe_collisione_codice"] += 1
+                report["skipped"] += 1
+                if cod_corso not in collisioni_segnalate:
+                    collisioni_segnalate.add(cod_corso)
+                    report["errors"].append(
+                        _messaggio_collisione(cod_corso, tit_corso, risolutore.corso_con_codice(cod_corso))
+                    )
+                return
+            if corso is None:
+                report["righe_edizione_mancante"] += 1
+                report["skipped"] += 1
+                if len(report["warnings"]) < 50:
+                    report["warnings"].append(
+                        f"riga {i}: corso {cod_corso} non in catalogo — importare prima courses-person.xlsx"
+                    )
+                return
+
+            chiave_sess = (corso.pk, d_corso_inizio)
+            if chiave_sess not in sess_cache:
+                sess_cache[chiave_sess] = TrainingSession.objects.filter(
+                    corso=corso, data_inizio=d_corso_inizio
+                ).first()
+            sessione = sess_cache[chiave_sess]
+            if not sessione:
+                report["righe_edizione_mancante"] += 1
+                report["skipped"] += 1
+                if len(report["warnings"]) < 50:
+                    report["warnings"].append(
+                        f"riga {i}: sessione non trovata corso={cod_corso} data={d_corso_inizio}"
+                    )
+                return
+
+            # Get/create lezione (in dry-run una lezione nuova resta None in cache)
+            lez_key = (sessione.pk, d_lezione, nome_lez)
+            if lez_key not in lez_cache:
+                lezione = (
+                    TrainingLesson.objects
+                    .filter(sessione=sessione, data=d_lezione, argomento=nome_lez)
+                    .first()
+                )
+                if lezione is None:
+                    report["lezioni_created"] += 1
+                    if commit:
+                        lezione = TrainingLesson.objects.create(
+                            sessione=sessione,
+                            numero=prossimo_numero_lezione(sessione),
+                            data=d_lezione,
+                            ora_inizio=_parse_time(row.get("Ora di inizio")) or time(9, 0),
+                            ora_fine=_parse_time(row.get("Ora di fine")) or time(13, 0),
+                            argomento=nome_lez,
+                        )
+                lez_cache[lez_key] = lezione
+            lezione = lez_cache[lez_key]
+
+            stato_partecipazione = _parse_si_no(row.get("Ha partecipato alla lezione?"))
+            # Vuoto/sconosciuto = presente (default ottimistico, comportamento storico)
+            stato_p = "ASSENTE_INGIUST" if stato_partecipazione is False else "PRESENTE"
+            ore_eff = _parse_decimal(row.get("Ore frequentate"))
+
+            if lezione is None:  # dry-run, lezione che verrebbe creata
+                report["presenze_created"] += 1
+                return
+
+            pres = TrainingLessonAttendance.objects.filter(
+                lezione=lezione, legacy_anagrafica_id=legacy_id
+            ).first()
+            if pres is None:
+                report["presenze_created"] += 1
+                if commit:
+                    TrainingLessonAttendance.objects.create(
+                        lezione=lezione, legacy_anagrafica_id=legacy_id,
+                        enrollment=TrainingEnrollment.objects.filter(
+                            sessione=sessione, legacy_anagrafica_id=legacy_id
+                        ).first(),
+                        stato_presenza=stato_p,
+                        ore_effettive=ore_eff,
+                    )
+            elif pres.stato_presenza != stato_p or pres.ore_effettive != ore_eff:
+                report["presenze_updated"] += 1
+                if commit:
+                    pres.stato_presenza = stato_p
+                    pres.ore_effettive = ore_eff
+                    if not pres.enrollment_id:
+                        pres.enrollment = TrainingEnrollment.objects.filter(
+                            sessione=sessione, legacy_anagrafica_id=legacy_id
+                        ).first()
+                    pres.save()
+            else:
+                report["presenze_invariate"] += 1
+
+
         for i, row in enumerate(rows, start=2):
             try:
-                nome_dip = _norm(row.get("Iscritto"))
-                cf = _norm(row.get("Codice fiscale"))
-                legacy_id = _lookup_legacy_id(nome_dip, cf, by_nome, by_cf)
-                if legacy_id is None:
-                    report["dipendenti_non_trovati"] += 1
-                    report["skipped"] += 1
-                    if len(report["warnings"]) < 50:
-                        report["warnings"].append(
-                            f"riga {i}: dipendente non trovato '{nome_dip}'"
-                        )
-                    continue
-
-                cod_corso = _norm(row.get("Codice corso"))
-                tit_corso = _norm(row.get("Corso"))
-                d_corso_inizio = _parse_date(row.get("Inizio corso"))
-                d_lezione = _parse_date(row.get("Data"))
-                nome_lez = _norm(row.get("Nome lezione"))[:500] or "Lezione"
-
-                if not cod_corso or d_corso_inizio is None or d_lezione is None:
-                    report["righe_senza_data"] += 1
-                    report["skipped"] += 1
-                    continue
-
-                # Corso: stessa risoluzione di courses-person (deve essere già a catalogo)
-                chiave_corso = (cod_corso, d_corso_inizio)
-                if chiave_corso not in cors_cache:
-                    corso, esito, _cod = risolutore.risolvi(cod_corso, tit_corso, d_corso_inizio)
-                    cors_cache[chiave_corso] = (corso, esito)
-                corso, esito = cors_cache[chiave_corso]
-                if esito == "collisione":
-                    report["righe_collisione_codice"] += 1
-                    report["skipped"] += 1
-                    if cod_corso not in collisioni_segnalate:
-                        collisioni_segnalate.add(cod_corso)
-                        report["errors"].append(
-                            _messaggio_collisione(cod_corso, tit_corso, risolutore.corso_con_codice(cod_corso))
-                        )
-                    continue
-                if corso is None:
-                    report["righe_edizione_mancante"] += 1
-                    report["skipped"] += 1
-                    if len(report["warnings"]) < 50:
-                        report["warnings"].append(
-                            f"riga {i}: corso {cod_corso} non in catalogo — importare prima courses-person.xlsx"
-                        )
-                    continue
-
-                chiave_sess = (corso.pk, d_corso_inizio)
-                if chiave_sess not in sess_cache:
-                    sess_cache[chiave_sess] = TrainingSession.objects.filter(
-                        corso=corso, data_inizio=d_corso_inizio
-                    ).first()
-                sessione = sess_cache[chiave_sess]
-                if not sessione:
-                    report["righe_edizione_mancante"] += 1
-                    report["skipped"] += 1
-                    if len(report["warnings"]) < 50:
-                        report["warnings"].append(
-                            f"riga {i}: sessione non trovata corso={cod_corso} data={d_corso_inizio}"
-                        )
-                    continue
-
-                # Get/create lezione (in dry-run una lezione nuova resta None in cache)
-                lez_key = (sessione.pk, d_lezione, nome_lez)
-                if lez_key not in lez_cache:
-                    lezione = (
-                        TrainingLesson.objects
-                        .filter(sessione=sessione, data=d_lezione, argomento=nome_lez)
-                        .first()
-                    )
-                    if lezione is None:
-                        report["lezioni_created"] += 1
-                        if commit:
-                            lezione = TrainingLesson.objects.create(
-                                sessione=sessione,
-                                numero=prossimo_numero_lezione(sessione),
-                                data=d_lezione,
-                                ora_inizio=_parse_time(row.get("Ora di inizio")) or time(9, 0),
-                                ora_fine=_parse_time(row.get("Ora di fine")) or time(13, 0),
-                                argomento=nome_lez,
-                            )
-                    lez_cache[lez_key] = lezione
-                lezione = lez_cache[lez_key]
-
-                stato_partecipazione = _parse_si_no(row.get("Ha partecipato alla lezione?"))
-                # Vuoto/sconosciuto = presente (default ottimistico, comportamento storico)
-                stato_p = "ASSENTE_INGIUST" if stato_partecipazione is False else "PRESENTE"
-                ore_eff = _parse_decimal(row.get("Ore frequentate"))
-
-                if lezione is None:  # dry-run, lezione che verrebbe creata
-                    report["presenze_created"] += 1
-                    continue
-
-                pres = TrainingLessonAttendance.objects.filter(
-                    lezione=lezione, legacy_anagrafica_id=legacy_id
-                ).first()
-                if pres is None:
-                    report["presenze_created"] += 1
-                    if commit:
-                        TrainingLessonAttendance.objects.create(
-                            lezione=lezione, legacy_anagrafica_id=legacy_id,
-                            enrollment=TrainingEnrollment.objects.filter(
-                                sessione=sessione, legacy_anagrafica_id=legacy_id
-                            ).first(),
-                            stato_presenza=stato_p,
-                            ore_effettive=ore_eff,
-                        )
-                elif pres.stato_presenza != stato_p or pres.ore_effettive != ore_eff:
-                    report["presenze_updated"] += 1
-                    if commit:
-                        pres.stato_presenza = stato_p
-                        pres.ore_effettive = ore_eff
-                        if not pres.enrollment_id:
-                            pres.enrollment = TrainingEnrollment.objects.filter(
-                                sessione=sessione, legacy_anagrafica_id=legacy_id
-                            ).first()
-                        pres.save()
-                else:
-                    report["presenze_invariate"] += 1
-
+                # Una riga = un savepoint: un errore annulla solo quella riga invece di
+                # lasciare la transazione rotta e far fallire tutte le successive.
+                with transaction.atomic() if commit else nullcontext():
+                    _riga(i, row)
             except Exception as e:
+                report["righe_in_errore"] += 1
                 report["errors"].append(f"riga {i}: {type(e).__name__}: {e}")
-                logger.exception("Errore import lezione riga %s", i)
+                if report["righe_in_errore"] <= 20:
+                    logger.warning("Errore import lezione riga %s: %s: %s", i, type(e).__name__, e)
+
+        _annulla_se_righe_in_errore(report, commit)
 
     if commit:
         with transaction.atomic():

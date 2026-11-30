@@ -197,7 +197,7 @@ class Command(BaseCommand):
             "qualifiche_created", "qualifiche_updated",
             "record_created", "created", "updated",
             "righe_senza_data", "righe_collisione_codice", "righe_edizione_mancante",
-            "skipped", "contatore_codici",
+            "skipped", "righe_in_errore", "contatore_codici",
         ]
         for chiave in ordine_chiavi:
             if chiave in report and report[chiave]:
