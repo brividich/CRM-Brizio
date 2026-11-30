@@ -40,6 +40,8 @@ class PdfSection:
     rows: list[list] = field(default_factory=list)
     row_tones: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    detail_title: str = ""
+    tabelle: list = field(default_factory=list)  # registry.Tabella, dopo la tabella principale
 
 
 def _txt(value) -> str:
@@ -100,7 +102,8 @@ def _col_widths(columns: list[str], rows: list[list], width: float) -> list[floa
     return [w * scala for w in widths]
 
 
-def _data_table(section: PdfSection, theme: PdfTheme, styles, width: float):
+def _data_table(section, theme: PdfTheme, styles, width: float):
+    """``section``: una PdfSection o una registry.Tabella (stessi campi columns/rows/row_tones)."""
     rows = [[Paragraph(escape(_txt(h)), styles["table_header"]) for h in section.columns]]
     extra = [("FONTSIZE", (0, 0), (-1, -1), 7), ("VALIGN", (0, 0), (-1, -1), "TOP")]
     for index, values in enumerate(section.rows, start=1):
@@ -137,10 +140,21 @@ def render_pdf(*, title: str, subtitle: str, sections: list[PdfSection], intro: 
             block.append(Spacer(1, 4 * mm))
         elements.append(KeepTogether(block))
         if section.columns:
+            if section.detail_title:
+                elements.append(Paragraph(f"<b>{escape(section.detail_title)}</b>", styles["body"]))
+                elements.append(Spacer(1, 1.5 * mm))
             if section.rows:
                 elements.append(_data_table(section, theme, styles, width))
             else:
                 elements.append(Paragraph("Nessuna riga da segnalare.", styles["body"]))
+            elements.append(Spacer(1, 3 * mm))
+        for tabella in section.tabelle:
+            titolo = [Paragraph(f"<b>{escape(tabella.title)}</b>", styles["body"]), Spacer(1, 1.5 * mm)]
+            if tabella.rows:
+                elements.append(KeepTogether(titolo))
+                elements.append(_data_table(tabella, theme, styles, width))
+            else:
+                elements.append(KeepTogether([*titolo, Paragraph(escape(tabella.empty), styles["body"])]))
             elements.append(Spacer(1, 3 * mm))
         for note in section.notes:
             elements.append(Paragraph(f"<font size=7 color='#64748b'>• {escape(note)}</font>", styles["body"]))
@@ -160,6 +174,8 @@ def section_for(report: ReportDef, result: ReportResult) -> PdfSection:
         rows=result.rows,
         row_tones=result.row_tones,
         notes=result.notes,
+        detail_title=result.detail_title,
+        tabelle=result.tabelle,
     )
 
 
@@ -183,6 +199,17 @@ def report_pdf(report: ReportDef, params: ReportParams, result: ReportResult, fi
     )
 
 
+def _sheet_name(title: str, usati: list[str]) -> str:
+    """Nome di foglio Excel valido (31 caratteri, senza i caratteri vietati) e non ripetuto."""
+    vietati = set("\\/?*[]:")
+    nome = "".join(ch for ch in title if ch not in vietati)[:31] or "Tabella"
+    base, n = nome, 2
+    while nome in usati:
+        nome = f"{base[:28]} {n}"
+        n += 1
+    return nome
+
+
 def report_xlsx(report: ReportDef, params: ReportParams, result: ReportResult, filtri_label: str = "") -> bytes:
     from openpyxl import load_workbook
     from openpyxl.styles import Font
@@ -192,7 +219,7 @@ def report_xlsx(report: ReportDef, params: ReportParams, result: ReportResult, f
     raw = build_xlsx_bytes(
         columns=result.columns or ["Nessun dato"],
         rows=result.rows,
-        sheet_title="Dati",
+        sheet_title=(result.detail_title or "Dati")[:31],
         title=report.title,
         subtitle=subtitle_for(report, params, filtri_label),
         filters_label=f"Generato il {timezone.localtime():%d/%m/%Y %H:%M}",
@@ -223,6 +250,17 @@ def report_xlsx(report: ReportDef, params: ReportParams, result: ReportResult, f
     ws.column_dimensions["A"].width = 48
     ws.column_dimensions["B"].width = 18
     ws.column_dimensions["C"].width = 30
+    for tabella in result.tabelle:
+        foglio = wb.create_sheet(_sheet_name(tabella.title, wb.sheetnames))
+        foglio.append(list(tabella.columns))
+        for cell in foglio[1]:
+            cell.font = Font(bold=True)
+        for values in tabella.rows:
+            append_row(foglio, [v if isinstance(v, (int, float)) else _txt(v) for v in values])
+        if not tabella.rows:
+            append_row(foglio, [tabella.empty])
+        for i, col in enumerate(tabella.columns, start=1):
+            foglio.column_dimensions[foglio.cell(row=1, column=i).column_letter].width = max(14, min(60, len(col) + 10))
     wb.active = 0
     out = io.BytesIO()
     wb.save(out)

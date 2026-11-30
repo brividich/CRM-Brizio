@@ -13,6 +13,7 @@ from ..registry import (
     AREA_IT,
     ISO_27001,
     ISO_9001,
+    PERM_BACKUP_INTEGRITA,
     TONE_DANGER,
     TONE_OK,
     TONE_WARN,
@@ -20,6 +21,7 @@ from ..registry import (
     ReportDef,
     ReportParams,
     ReportResult,
+    Tabella,
     c,
     register,
 )
@@ -345,6 +347,309 @@ register(ReportDef(
     clausole=(c(ISO_27001, "A.8.13"), c(ISO_27001, "A.8.8"), c(ISO_27001, "A.5.26"), c(ISO_27001, "9.1")),
     builder=_sicurezza_it,
     fonte="Security Center",
+))
+
+
+# ---------------------------------------------------------------------------
+# Backup e integrità del portale (motore hub_backup: non i backup dei PC del SOC)
+# ---------------------------------------------------------------------------
+
+_BK_MAX_RIGHE = 1000
+_BK_RPO_OK_H, _BK_RPO_WARN_H = 26, 50
+
+
+def _bk_durata(secondi) -> str:
+    if secondi is None:
+        return ""
+    secondi = int(round(float(secondi)))
+    if secondi < 60:
+        return f"{secondi} s"
+    if secondi < 3600:
+        return f"{secondi // 60} min {secondi % 60:02d} s"
+    return f"{secondi // 3600} h {secondi % 3600 // 60:02d} min"
+
+
+def _bk_dimensione(n) -> str:
+    n = int(n or 0)
+    if n <= 0:
+        return ""
+    if n >= 1024 ** 3:
+        return f"{n / 1024 ** 3:.2f} GB".replace(".", ",")
+    return f"{n / 1024 ** 2:.1f} MB".replace(".", ",")
+
+
+def _bk_quando(value) -> str:
+    return timezone.localtime(value).strftime("%d/%m/%Y %H:%M") if value else ""
+
+
+def _bk_secondi(inizio, fine):
+    return (fine - inizio).total_seconds() if inizio and fine else None
+
+
+def _bk_intervallo(params: ReportParams):
+    from datetime import datetime, time
+
+    tz = timezone.get_current_timezone()
+    da = timezone.make_aware(datetime.combine(params.date_from, time.min), tz)
+    a = timezone.make_aware(datetime.combine(params.date_to + timedelta(days=1), time.min), tz)
+    return da, a
+
+
+def rpo_effettivo_ore(punti: list, da, a) -> float | None:
+    """Intervallo massimo, in ore, senza una copia riuscita del database nel periodo.
+
+    ``punti`` sono gli istanti di fine delle copie riuscite (FULL e LOG). Contano anche
+    l'attesa dall'inizio del periodo alla prima copia e dall'ultima alla fine (o ad adesso,
+    se il periodo non è ancora chiuso). ``None`` se nel periodo non c'è nessuna copia.
+    """
+    punti = sorted(p for p in punti if p is not None)
+    if not punti:
+        return None
+    fine = min(a, timezone.now())
+    estremi = [da, *punti, max(fine, punti[-1])]
+    return max((b - x).total_seconds() for x, b in zip(estremi, estremi[1:])) / 3600
+
+
+def _backup_integrita(params: ReportParams) -> ReportResult:
+    from django.conf import settings
+
+    from core import db_diagnostics
+    from monitoring.models import BackupRun, DbIntegrityCheck, Issue, RestoreDrill
+
+    result = ReportResult(detail_title="Esecuzioni")
+    da, a = _bk_intervallo(params)
+    K, S = BackupRun.Kind, BackupRun.Status
+    riuscite = (S.OK, S.WARNING)
+    runs = list(BackupRun.objects.filter(started_at__gte=da, started_at__lt=a).order_by("-started_at", "-id"))
+
+    # -- copie: RPO effettivo e successo per tipo ---------------------------------
+    punti = [r.finished_at or r.started_at for r in runs if r.kind in (K.FULL, K.LOG) and r.status in riuscite]
+    rpo = rpo_effettivo_ore(punti, da, a)
+    if rpo is None:
+        result.kpis.append(Kpi("RPO effettivo nel periodo", "n/d", TONE_DANGER,
+                               "nessuna copia riuscita del database nel periodo"))
+    else:
+        tone = TONE_OK if rpo <= _BK_RPO_OK_H else TONE_WARN if rpo <= _BK_RPO_WARN_H else TONE_DANGER
+        result.kpis.append(Kpi("RPO effettivo nel periodo", f"{rpo:.1f} h".replace(".", ","), tone,
+                               "intervallo massimo senza una copia riuscita del database"))
+    for kind in (K.FULL, K.FILES, K.HOST, K.OFFSITE):
+        del_tipo = [r for r in runs if r.kind == kind and r.status not in (S.SKIPPED, S.RUNNING)]
+        ok = sum(1 for r in del_tipo if r.status in riuscite)
+        avvisi = sum(1 for r in del_tipo if r.status == S.WARNING)
+        ultimo = next((r for r in runs if r.kind == kind and r.status != S.RUNNING), None)
+        if not del_tipo:
+            tone = TONE_DANGER if kind == K.FULL else TONE_WARN
+            hint = (f"ultimo: {ultimo.get_status_display()} {_bk_quando(ultimo.started_at)}" if ultimo
+                    else "nessuna esecuzione nel periodo")
+        else:
+            falliti = len(del_tipo) - ok
+            tone = TONE_DANGER if del_tipo[0].status == S.FAILED else TONE_WARN if falliti or avvisi else TONE_OK
+            hint = (f"{ok} su {len(del_tipo)}" + (f", {avvisi} con avvisi" if avvisi else "")
+                    + f" · ultimo: {del_tipo[0].get_status_display()} {_bk_quando(del_tipo[0].started_at)}")
+        result.kpis.append(Kpi(f"{kind.label}: riusciti", pct(ok, len(del_tipo)), tone, hint))
+
+    # -- prove di ripristino ---------------------------------------------------
+    drills = list(RestoreDrill.objects.filter(started_at__gte=da, started_at__lt=a).order_by("-started_at", "-id"))
+    chiusi = [x for x in drills if x.status != RestoreDrill.Status.RUNNING]
+    falliti = sum(1 for x in chiusi if x.status == RestoreDrill.Status.FAILED)
+    con_avvisi = sum(1 for x in chiusi if x.status == RestoreDrill.Status.WARNING)
+    result.kpis.append(Kpi(
+        "Prove di ripristino", len(chiusi),
+        TONE_DANGER if falliti else TONE_WARN if con_avvisi or not chiusi else TONE_OK,
+        f"{len(chiusi) - falliti - con_avvisi} OK, {con_avvisi} con avvisi, {falliti} fallite" if chiusi
+        else "nessuna prova nel periodo",
+    ))
+    rto = [x.rto_seconds for x in chiusi if x.rto_seconds]
+    result.kpis.append(Kpi(
+        "RTO database min / medio / max",
+        " / ".join(_bk_durata(v) for v in (min(rto), sum(rto) / len(rto), max(rto))) if rto else "n/d",
+        hint="tempo di ripristino misurato dalle prove" if rto else "nessuna prova con tempo misurato",
+    ))
+    tab_drill = Tabella("Prove di ripristino", ["Data", "Esito", "Set FULL", "Punto ripristinato", "RTO database", "Nota"],
+                        empty="Nessuna prova di ripristino nel periodo.")
+    for x in drills:
+        tab_drill.add_row(
+            [_bk_quando(x.started_at), x.get_status_display(), x.full_set_id, _bk_quando(x.point_in_time),
+             _bk_durata(x.rto_seconds), (x.error or "")[:300]],
+            TONE_DANGER if x.status == RestoreDrill.Status.FAILED
+            else TONE_WARN if x.status == RestoreDrill.Status.WARNING else "",
+        )
+
+    # -- integrità (DBCC CHECKDB) ------------------------------------------------
+    ultimo_check = DbIntegrityCheck.objects.filter(checked_at__lt=a).order_by("-checked_at", "-id").first()
+    if ultimo_check is None:
+        result.kpis.append(Kpi("Ultimo controllo di integrità", "mai", TONE_DANGER, "nessun CHECKDB registrato"))
+    else:
+        result.kpis.append(Kpi(
+            "Ultimo controllo di integrità", d(ultimo_check.checked_at),
+            TONE_DANGER if ultimo_check.status == DbIntegrityCheck.Status.FAILED else TONE_OK,
+            f"{ultimo_check.get_mode_display()} · {ultimo_check.get_source_display()} · "
+            f"{ultimo_check.get_status_display()}",
+        ))
+    tab_check = Tabella("Controlli di integrità", ["Data", "Database", "Eseguito su", "Modalità", "Esito", "Durata", "Errore"],
+                        empty="Nessun controllo di integrità nel periodo.")
+    for ck in DbIntegrityCheck.objects.filter(checked_at__gte=da, checked_at__lt=a).order_by("-checked_at", "-id"):
+        tab_check.add_row(
+            [_bk_quando(ck.checked_at), ck.database, ck.get_source_display(), ck.get_mode_display(),
+             ck.get_status_display(), _bk_durata(ck.duration_s), (ck.error or "")[:300]],
+            TONE_DANGER if ck.status == DbIntegrityCheck.Status.FAILED else "",
+        )
+
+    # -- crescita, capacità, tabelle più grandi ---------------------------------
+    full_ok = [r for r in reversed(runs) if r.kind == K.FULL and r.status in riuscite and r.bytes]
+    if len(full_ok) >= 2:
+        delta = full_ok[-1].bytes - full_ok[0].bytes
+        result.kpis.append(Kpi(
+            "Crescita del backup completo", ("+" if delta >= 0 else "−") + (_bk_dimensione(abs(delta)) or "0 MB"),
+            TONE_WARN if delta > full_ok[0].bytes * 0.25 else "",
+            f"da {_bk_dimensione(full_ok[0].bytes)} a {_bk_dimensione(full_ok[-1].bytes)}",
+        ))
+    else:
+        result.kpis.append(Kpi("Crescita del backup completo", "n/d", hint="servono due backup completi nel periodo"))
+    capacity, growth, tabelle_db = {"supported": False}, {}, []
+    try:
+        capacity = db_diagnostics.server_capacity()
+        growth = db_diagnostics.audit_growth(days=7, months=1, top=0)
+        tabelle_db = db_diagnostics.top_tables(10)
+    except Exception:
+        logger.warning("report backup: diagnostica del database non leggibile", exc_info=True)
+    if capacity.get("supported"):
+        limite = capacity.get("limit_mb")
+        result.kpis.append(Kpi(
+            "Dati nel database", f"{capacity['data_used_mb'] / 1024:.1f} GB".replace(".", ","),
+            {"critical": TONE_DANGER, "warning": TONE_WARN}.get(capacity.get("level"), ""),
+            f"{capacity['used_pct']}% del limite di {limite} MB" if limite and capacity.get("used_pct") is not None
+            else "nessun limite di edizione",
+        ))
+        giorni = db_diagnostics.saturation_forecast(capacity, growth).get("days_to_limit")
+        result.kpis.append(Kpi(
+            "Previsione di saturazione", f"{giorni} gg" if giorni is not None else "nessuna",
+            TONE_DANGER if giorni is not None and giorni < 60 else TONE_WARN if giorni is not None and giorni < 180 else "",
+            "al ritmo di crescita degli ultimi 7 giorni" if giorni is not None
+            else ("l'edizione non ha un limite di dimensione" if not limite else "crescita non misurabile"),
+        ))
+    else:
+        result.kpis.append(Kpi("Dati nel database", "n/d", hint="misura disponibile solo su SQL Server"))
+    if growth.get("daily_mb") is not None:
+        result.kpis.append(Kpi("Registro di audit: crescita", f"{growth['daily_mb']} MB/giorno".replace(".", ","),
+                               hint="media degli ultimi 7 giorni"))
+    tab_tabelle = Tabella("Le 10 tabelle più grandi", ["Tabella", "Righe", "MB"],
+                          empty="Dimensioni delle tabelle disponibili solo su SQL Server.")
+    for t in tabelle_db:
+        tab_tabelle.add_row([t["tabella"], t["righe"], t["mb"]])
+
+    # -- manutenzione DB -------------------------------------------------------
+    tab_manut = Tabella("Manutenzione del database",
+                        ["Data", "Esito", "Durata", "Indici riorganizzati", "Indici ricostruiti", "Statistiche", "Errori"],
+                        empty="Nessuna manutenzione nel periodo.")
+    n_manut, indici, durate = 0, 0, []
+    for r in runs:
+        if r.kind != K.MAINTENANCE:
+            continue
+        m = r.manifest if isinstance(r.manifest, dict) else {}
+        secondi = m.get("secondi") if m.get("secondi") is not None else _bk_secondi(r.started_at, r.finished_at)
+        if r.status in riuscite:
+            n_manut += 1
+            indici += (m.get("indici_riorganizzati") or 0) + (m.get("indici_ricostruiti") or 0)
+            if secondi is not None:
+                durate.append(float(secondi))
+        tab_manut.add_row(
+            [_bk_quando(r.started_at), r.get_status_display(), _bk_durata(secondi), m.get("indici_riorganizzati", 0),
+             m.get("indici_ricostruiti", 0), m.get("statistiche", 0), len(m.get("errori") or [])],
+            TONE_DANGER if r.status == S.FAILED else TONE_WARN if r.status == S.WARNING else "",
+        )
+    if n_manut:
+        hint = f"{n_manut} esecuzion{'e' if n_manut == 1 else 'i'}"
+        if durate:
+            hint += f", durata media {_bk_durata(sum(durate) / len(durate))}"
+        result.kpis.append(Kpi("Manutenzione DB: indici trattati", indici, hint=hint))
+    else:
+        result.kpis.append(Kpi("Manutenzione DB: indici trattati", "n/d", TONE_WARN,
+                               "nessuna manutenzione riuscita nel periodo"))
+
+    # -- anomalie del periodo (issue aperte dai controlli di backup) -----------
+    aperte_stati = (Issue.Status.NEW, Issue.Status.TRIAGE, Issue.Status.IN_PROGRESS)
+    anomalie = list(Issue.objects.filter(current_url__startswith="check:backup_", first_seen_at__lt=a,
+                                         last_seen_at__gte=da).order_by("-last_seen_at", "-id"))
+    ancora_aperte = sum(1 for i in anomalie if i.status in aperte_stati)
+    result.kpis.append(Kpi("Anomalie nel periodo", len(anomalie),
+                           TONE_DANGER if ancora_aperte else TONE_OK,
+                           f"{ancora_aperte} ancora aperte" if anomalie else "nessuna segnalazione dai controlli"))
+    tab_anomalie = Tabella("Anomalie del periodo",
+                           ["Codice", "Anomalia", "Gravità", "Stato", "Prima rilevazione", "Ultima rilevazione", "Volte"],
+                           empty="Nessuna anomalia segnalata dai controlli di backup nel periodo.")
+    for i in anomalie:
+        tab_anomalie.add_row(
+            [i.code, i.title, i.get_severity_display(), i.get_status_display(), _bk_quando(i.first_seen_at),
+             _bk_quando(i.last_seen_at), i.occurrences_count],
+            (TONE_DANGER if i.severity in (Issue.Severity.HIGH, Issue.Severity.CRITICAL) else TONE_WARN)
+            if i.status in aperte_stati else "",
+        )
+
+    # -- conservazione ---------------------------------------------------------
+    result.kpis.append(Kpi(
+        "Conservazione delle copie",
+        f"{getattr(settings, 'BACKUP_KEEP_DAILY', 14)} g / {getattr(settings, 'BACKUP_KEEP_WEEKLY', 8)} sett / "
+        f"{getattr(settings, 'BACKUP_KEEP_MONTHLY', 12)} mesi",
+        hint=f"giornaliere / settimanali / mensili · log {getattr(settings, 'BACKUP_KEEP_LOG_DAYS', 14)} giorni",
+    ))
+
+    # -- controlli al momento del report (stato su file, nessuna chiamata al provider) --
+    tab_stato = Tabella("Controlli al momento del report", ["Controllo", "Livello", "Messaggio"],
+                        empty="Stato dei controlli non leggibile: destinazione dei backup non configurata.")
+    try:
+        from core.backup_engine import doctor
+        from core.backup_engine.config import load_config
+
+        livelli = {"ok": "OK", "info": "Informazione", "warning": "Avviso", "critical": "Critico"}
+        for ck in doctor.freshness(load_config()):
+            tab_stato.add_row([ck["check"], livelli.get(ck["level"], ck["level"]), ck["message"]],
+                              {"critical": TONE_DANGER, "warning": TONE_WARN}.get(ck["level"], ""))
+    except Exception:
+        logger.info("report backup: stato dei controlli non leggibile", exc_info=True)
+
+    # -- tabella principale: una riga per esecuzione ---------------------------
+    result.columns = ["Inizio", "Tipo", "Database", "Esito", "Durata", "Dimensione", "Verifica", "Set", "Nota"]
+    saltate = sum(1 for r in runs if r.status == S.SKIPPED)
+    elencate = [r for r in runs if r.status != S.SKIPPED]
+    for r in elencate[:_BK_MAX_RIGHE]:
+        result.add_row(
+            [_bk_quando(r.started_at), r.get_kind_display(), r.database, r.get_status_display(),
+             _bk_durata(_bk_secondi(r.started_at, r.finished_at)), _bk_dimensione(r.bytes), r.verify_status,
+             r.set_id, (r.error or "")[:300]],
+            TONE_DANGER if r.status == S.FAILED else TONE_WARN if r.status == S.WARNING else "",
+            key=f"monitoring.backuprun:{r.pk}",
+        )
+    result.tabelle = [tab_drill, tab_check, tab_manut, tab_anomalie, tab_tabelle, tab_stato]
+
+    result.notes = [
+        "Backup del portale NOVICROM HUB (database, file, fotografia della macchina, copia fuori sede): "
+        "i backup dei PC stanno nel report «Backup, vulnerabilità e rimedi».",
+        "RPO effettivo: intervallo più lungo, nel periodo, senza una copia riuscita del database (completa o del log). "
+        f"Verde fino a {_BK_RPO_OK_H} ore, giallo fino a {_BK_RPO_WARN_H}.",
+        "Percentuali di successo: esecuzioni riuscite (anche con avvisi) sul totale; le esecuzioni saltate perché "
+        "non applicabili e quelle ancora in corso non entrano nel conto.",
+    ]
+    if saltate:
+        result.notes.append(f"Esecuzioni: non sono elencate le {saltate} saltate perché non applicabili.")
+    if len(elencate) > _BK_MAX_RIGHE:
+        result.notes.append(
+            f"Esecuzioni: elencate le {_BK_MAX_RIGHE} più recenti su {len(elencate)}; restringi il periodo per vederle tutte."
+        )
+    result.links = links(("Backup e ripristino", "monitoring_admin:backup_status"))
+    return result
+
+
+register(ReportDef(
+    slug="backup-integrita",
+    title="Backup e integrità",
+    area=AREA_IT,
+    description="Copie del portale, prove di ripristino, integrità e manutenzione del database, anomalie.",
+    clausole=(c(ISO_27001, "A.8.13"), c(ISO_27001, "A.8.14"), c(ISO_27001, "A.5.30"), c(ISO_27001, "9.1")),
+    builder=_backup_integrita,
+    fonte="Centrale di comando › Backup e ripristino",
+    permesso=PERM_BACKUP_INTEGRITA,
+    giorni_default=30,
 ))
 
 

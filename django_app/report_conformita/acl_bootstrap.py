@@ -17,12 +17,12 @@ from django.db import transaction
 
 from core.acl_bootstrap_base import run_bootstrap
 
-from .registry import AREA_IT, AREA_PERSONE, AREA_QUALITA, AREA_SICUREZZA
+from .registry import AREA_IT, AREA_PERSONE, AREA_QUALITA, AREA_SICUREZZA, PERM_BACKUP_INTEGRITA
 
 logger = logging.getLogger(__name__)
 
 MODULE = "report_conformita"
-_BOOTSTRAP_CACHE_KEY = "report_conformita_acl_bootstrap_v2"
+_BOOTSTRAP_CACHE_KEY = "report_conformita_acl_bootstrap_v3"
 
 PERM_EDIT = "report_conformita.rettifiche.edit"
 PERM_VIEW = "report_conformita.modulo.view"
@@ -57,6 +57,11 @@ _CANONICAL = {
         "label": "Report conformità - Sicurezza delle informazioni",
         "description": "Inventario IT, licenze, revisione accessi, backup e vulnerabilità.",
     },
+    PERM_BACKUP_INTEGRITA: {
+        "label": "Report conformità - Backup e integrità del portale",
+        "description": "Report «Backup e integrità» (copie, prove di ripristino, integrità e manutenzione del database). "
+                       "Solo amministratori del portale: richiede anche l'area Sicurezza delle informazioni.",
+    },
 }
 
 _ROUTE_BINDINGS = {
@@ -64,12 +69,15 @@ _ROUTE_BINDINGS = {
     "report_conformita:report": PERM_VIEW,
     "report_conformita:dati": PERM_VIEW,
     "report_conformita:riesame": PERM_VIEW,
+    # Route dei report pianificati: chi la può aprire riceve il file per mail, quindi porta
+    # il permesso dedicato e non il solo accesso al modulo.
+    "report_conformita:backup_integrita": PERM_BACKUP_INTEGRITA,
 }
 
 # Ruoli legacy reali: admin, amministrazione, caporeparto, HR, qualita, utente.
 # L'area IT resta al solo admin: nessun ruolo legacy IT dedicato, si assegna a mano.
 _ROLE_GRANTS = {
-    "admin": {PERM_VIEW, PERM_EDIT, *PERM_AREA.values()},
+    "admin": {PERM_VIEW, PERM_EDIT, PERM_BACKUP_INTEGRITA, *PERM_AREA.values()},
     "qualita": {PERM_VIEW, PERM_AREA[AREA_QUALITA], PERM_AREA[AREA_PERSONE], PERM_AREA[AREA_SICUREZZA]},
     "amministrazione": {PERM_VIEW, PERM_AREA[AREA_QUALITA]},
     "hr": {PERM_VIEW, PERM_AREA[AREA_PERSONE]},
