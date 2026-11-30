@@ -51,3 +51,23 @@ class MatriceQualificheStileTests(TestCase):
         r = self.client.get(self.url, {"solo": "problemi"})
         self.assertEqual([x["legacy_id"] for x in r.context["righe"]], [self.ko.pk])
         self.assertEqual(r.context["n_problemi"], 1)
+
+    def test_mansione_di_rischio_conta_come_richiesta_come_negli_altri_elenchi(self):
+        from .models import Mansione
+        from .services import abilitazioni
+        from .services.requisiti import qualifiche_richieste
+
+        m = Mansione.objects.create(nome="Carrellista MQS", is_active=True)
+        q2 = TipoQualifica.objects.create(nome="Patentino muletto MQS", categoria="SICUREZZA")
+        q2.mansioni_rischio.add(m)
+        p = AnagraficaDipendente.objects.create(cognome="GAMMA", nome="TRE", aliasusername="mqs.gamma",
+                                                reparto="LOG", mansione="Carrellista MQS")
+        richieste = qualifiche_richieste([p.pk])
+        self.assertIn(q2.pk, richieste.get(p.pk, {}))
+        self.assertIn("Mansione di rischio «Carrellista MQS»", richieste[p.pk][q2.pk])
+        r = self.client.get(self.url)
+        riga = next(x for x in r.context["righe"] if x["legacy_id"] == p.pk)
+        cella = next(c for c in riga["celle"] if c["tipo_id"] == q2.pk)
+        self.assertEqual(cella["stato"], "mancante")
+        self.assertIn(q2.pk, abilitazioni.richieste([q2]).get(p.pk, {}))  # stessa risposta dell'altro calcolo
+

@@ -190,7 +190,11 @@ def qualifiche_richieste(legacy_ids, oggi: date | None = None) -> dict[int, dict
     - mansione del Mansionario su cui la persona è in lista → requisito formale
       «qualifica» di una competenza (``VoceMacchinaCatalogo.qualifica``);
     - processi qualificati MOD.128 con abilitazione attiva → requisiti persona di tipo
-      qualifica bloccanti (stessa regola di ``mpq_persone.obblighi_richiesti``).
+      qualifica bloccanti (stessa regola di ``mpq_persone.obblighi_richiesti``);
+    - mansione di rischio della persona → qualifiche che la richiedono
+      (``TipoQualifica.mansioni_rischio``, regola del Mansionario). Dal 30/11/2026: prima
+      la contavano solo «Abilitazioni per reparto» e la scheda della qualifica, e
+      «mancante» poteva cambiare da una pagina all'altra.
 
     Le chiavi sono gli id legacy passati (nessuna fusione delle anagrafiche doppie):
     il chiamante confronta con le ``DipendenteQualifica`` per lo stesso id.
@@ -268,6 +272,29 @@ def qualifiche_richieste(legacy_ids, oggi: date | None = None) -> dict[int, dict
     except Exception:
         # Modulo processi non migrato (dev): restano le altre fonti.
         logger.warning("qualifiche richieste: processi qualificati non risolvibili", exc_info=True)
+
+    # 4) Mansione di rischio (stessa regola di ``services.abilitazioni.richieste``).
+    from anagrafica.models import TipoQualifica
+
+    chiavi_tipo: dict[int, list[tuple[str, set[str]]]] = {}
+    for t in TipoQualifica.objects.filter(is_active=True, mansioni_rischio__isnull=False).prefetch_related(
+            "mansioni_rischio").distinct():
+        for m in t.mansioni_rischio.all():
+            if not m.is_active:
+                continue
+            chiavi = {m.nome.strip().casefold(),
+                      *(n.strip().casefold() for n in (m.nomi_precedenti or "").splitlines() if n.strip())}
+            chiavi_tipo.setdefault(t.pk, []).append((m.nome, chiavi))
+    if chiavi_tipo:
+        from anagrafica.services.abilitazioni import persone_per_mansione_rischio
+
+        per_mansione = persone_per_mansione_rischio(ids)
+        for tipo_id, mansioni in chiavi_tipo.items():
+            for nome, chiavi in mansioni:
+                for chiave in chiavi:
+                    for lid in per_mansione.get(chiave, ()):
+                        if lid in ids:
+                            _aggiungi(out.setdefault(lid, {}), tipo_id, f"Mansione di rischio «{nome}»")
     return out
 
 
