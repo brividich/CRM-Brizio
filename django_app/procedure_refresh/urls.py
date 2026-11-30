@@ -58,7 +58,6 @@ urlpatterns = [
     # ── Admin — revisioni ───────────────────────────────────────────────────
     path("admin/documenti/<int:doc_pk>/revisioni/nuova/", views.revision_form, name="revision_create"),
     path("admin/documenti/<int:doc_pk>/revisioni/<int:pk>/", views.revision_form, name="revision_edit"),
-    path("admin/revisioni/<int:rev_pk>/quiz/", views.revision_quiz, name="revision_quiz"),
 
     # ── Admin — campagne ────────────────────────────────────────────────────
     path("admin/campagne/", views.campaign_list, name="campaign_list"),

@@ -22,12 +22,12 @@ USO: list[dict] = [
         "titolo": "Refresh procedure in breve",
         "blocchi": [
             ("p", "Un refresh chiede a un gruppo di persone di rileggere una o più procedure del sistema di gestione entro una data. "
-                  "Funziona come un piccolo corso: per ogni documento vedi cosa è cambiato, lo leggi, rispondi a qualche domanda e confermi. "
-                  "Data, ora e revisione della conferma restano come evidenza."),
+                  "Per ogni documento vedi cosa è cambiato, lo leggi e confermi, lasciando se vuoi una nota per chi ha organizzato il refresh. "
+                  "Non ci sono test. Data, ora, revisione e nota della conferma restano come evidenza."),
             ("def", [
                 ("Refresh", "il percorso di rilettura: documenti, persone e scadenza."),
                 ("CN-SGI", "l'archivio di tutti i documenti in vigore. Il Refresh usa i suoi documenti; dalla scheda di ogni documento si apre CN-SGI."),
-                ("Verifica", "le domande dopo la lettura. Il refresh dice se sono facoltative o se serve una percentuale di risposte giuste per confermare."),
+                ("Nota", "quello che vuoi far sapere su un documento: un dubbio, un passaggio poco chiaro, come lo applichi. La legge chi organizza il refresh."),
             ]),
         ],
     },
@@ -52,8 +52,8 @@ USO: list[dict] = [
             ("passi", [
                 "«Cosa cambia»: i paragrafi nuovi, cambiati o tolti rispetto alla revisione precedente. «leggi il paragrafo →» porta dritto al testo. Se è una prima lettura il passo lo dice.",
                 "«Leggi»: il testo del documento con l'indice a sinistra; i paragrafi cambiati sono evidenziati. Tabelle e figure sono nell'originale: «Apri l'originale ↗».",
-                "«Verifica» (solo se il documento ha le domande): rispondi e clicca «Invia le risposte». Se il refresh chiede una soglia e non la raggiungi, rileggi e riprova: ogni tentativo resta registrato.",
-                "«Conferma»: spunta la dichiarazione e clicca «Confermo la lettura». La nota è facoltativa. Il portale passa da solo al documento successivo del refresh.",
+                "«Conferma»: scrivi le note (facoltative), spunta la dichiarazione e clicca «Confermo la lettura». Il portale passa da solo al documento successivo del refresh.",
+                "Dopo la conferma la nota si può ancora cambiare: riapri il documento e «Salva la nota».",
             ]),
             ("p", "In fondo a ogni passo, «Hai notato un errore o un passaggio poco chiaro?» manda una proposta di correzione a chi gestisce le procedure."),
         ],
@@ -67,9 +67,9 @@ ADMIN: list[dict] = [
         "blocchi": [
             ("passi", [
                 "Apri «I refresh» → «+ Nuovo refresh».",
-                "1 Cosa rileggere: cerca per codice o titolo e clicca «+ Aggiungi». L'ordine è quello in cui le persone li leggeranno; la pillola «verifica» dice che il documento ha le domande.",
+                "1 Cosa rileggere: cerca per codice o titolo e clicca «+ Aggiungi». L'ordine è quello in cui le persone li leggeranno.",
                 "2 A chi: aggiungi persone per reparto, per mansione, per ruolo del portale, «Chi aveva letto la revisione precedente» dei documenti scelti, oppure «Una per una». Un gruppo già scelto si toglie cliccandolo di nuovo.",
-                "3 Entro quando: nome, data (7, 15 o 30 giorni con un clic), se la verifica blocca la conferma (60, 70, 80% o tutte giuste) e il perché, che le persone leggono.",
+                "3 Entro quando: nome, data (7, 15 o 30 giorni con un clic) e il perché, che le persone leggono.",
                 "«Pubblica e avvisa» manda la notifica a tutti; «Salva come bozza» non avvisa nessuno e si pubblica dopo dal dettaglio.",
             ]),
             ("p", "Dalla scheda di un documento in CN-SGI, «Chiedi la rilettura» crea e pubblica subito un refresh per chi aveva letto le revisioni precedenti."),
@@ -85,7 +85,7 @@ ADMIN: list[dict] = [
                 "«Sollecita chi manca» manda a chi non ha finito una notifica nel portale e una mail con l'elenco dei documenti; «Ultimo sollecito» dice quando è stato fatto. Ogni mattina alle 06:45 partono anche i solleciti automatici, se accesi in Impostazioni di CN-SGI.",
                 "«+ Aggiungi persone» e «+ Aggiungi documenti»: un documento aggiunto va a tutte le persone già nel refresh.",
                 "«Togli» annulla le letture non ancora fatte di una persona; quelle confermate restano.",
-                "«domande» sotto ogni documento apre le domande della verifica; «✨ Proponi con l'AI» le fa proporre dal testo (prima i paragrafi cambiati): controllale e salva.",
+                "«Note delle persone» raccoglie le note lasciate confermando; nella griglia ✎ segna le letture con una nota (passaci sopra per leggerla).",
                 "«Altre azioni»: «Chiudi il refresh» (le letture restano), «Report ed esportazione», «Elimina» solo per i refresh di prova.",
             ]),
             ("p", "«Avanzamento» apre i report per persona, per documento, per refresh e la matrice per reparto, con l'esportazione CSV per gli audit."),

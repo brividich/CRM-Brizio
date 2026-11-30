@@ -16,7 +16,7 @@
       {% for r in righe %}
         {% url 'procedure_refresh:campaign_detail' pk=r.c.pk as det %}
         <tr class="click" onclick="location.href='{{ det }}'">
-          <td><a href="{{ det }}"><b>{{ r.c.name }}</b></a><div class="rf-muted">{% if r.c.created_by %}{{ r.c.created_by.get_full_name|default:r.c.created_by.username }} · {% endif %}{{ r.c.created_at|date:"d/m/Y" }}{% if r.c.soglia_quiz %} · verifica almeno {{ r.c.soglia_quiz }}%{% endif %}</div></td>
+          <td><a href="{{ det }}"><b>{{ r.c.name }}</b></a><div class="rf-muted">{% if r.c.created_by %}{{ r.c.created_by.get_full_name|default:r.c.created_by.username }} · {% endif %}{{ r.c.created_at|date:"d/m/Y" }}</div></td>
           <td>
             {% if r.c.n_letture %}
               <div class="rf-avanz"><span><b>{{ r.c.n_lette }}</b>/{{ r.c.n_letture }}</span><div class="cn-bar"><i style="width:{{ r.pct }}%"></i></div></div>

@@ -44,7 +44,7 @@ def indietro(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("procedure_refresh", "0018_quiz_piu_tentativi"),
+        ("procedure_refresh", "0016_sgiscaffale_icona_sgiscaffale_logo"),
         ("core", "0118_indici_copertura"),
     ]
 

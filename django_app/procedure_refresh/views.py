@@ -35,8 +35,6 @@ from .models import (
     ProcedureCampaignDocument,
     ProcedureChangeRequest,
     ProcedureDocument,
-    ProcedureQuiz,
-    ProcedureQuizAttempt,
     ProcedureReadEvent,
     ProcedureRevision,
     ReadEventType,
@@ -276,73 +274,6 @@ def conteggi_assegnazioni(qs, oggi) -> dict:
     )
 
 
-def _parse_quiz_questions(post) -> tuple[list[dict], list[str]]:
-    questions: list[dict] = []
-    errors: list[str] = []
-    for idx in range(1, 4):
-        text = (post.get(f"question_{idx}") or "").strip()
-        options = [
-            (post.get(f"question_{idx}_option_{opt_idx}") or "").strip()
-            for opt_idx in range(1, 5)
-        ]
-        options = [opt for opt in options if opt]
-        correct_raw = (post.get(f"question_{idx}_correct") or "").strip()
-        if not text and not options:
-            continue
-        if not text:
-            errors.append(f"Domanda {idx}: testo obbligatorio.")
-            continue
-        if len(options) < 2:
-            errors.append(f"Domanda {idx}: inserire almeno due opzioni.")
-            continue
-        try:
-            correct_index = int(correct_raw) - 1
-        except (TypeError, ValueError):
-            correct_index = -1
-        if correct_index < 0 or correct_index >= len(options):
-            errors.append(f"Domanda {idx}: risposta corretta non valida.")
-            continue
-        questions.append({
-            "text": text,
-            "options": options,
-            "correct_index": correct_index,
-        })
-    if not questions:
-        errors.append("Inserire almeno una domanda.")
-    return questions, errors
-
-
-def _ai_disponibile() -> bool:
-    """Il pulsante «Proponi con l'AI» compare solo se l'assistente è configurato."""
-    from django.conf import settings
-
-    return bool(getattr(settings, "OLLAMA_BASE_URL", "") or getattr(settings, "AI_ASSISTANT_ENABLED", False))
-
-
-def _quiz_form_slots(quiz: ProcedureQuiz | None = None, domande: list | None = None) -> list[dict]:
-    existing = list(domande if domande is not None else ((quiz.questions if quiz else []) or []))
-    slots = []
-    for idx in range(3):
-        question = existing[idx] if idx < len(existing) and isinstance(existing[idx], dict) else {}
-        options = list(question.get("options") or [])
-        options = (options + ["", "", "", ""])[:4]
-        slots.append({
-            "number": idx + 1,
-            "text": question.get("text", ""),
-            "options": options,
-            "correct_number": int(question.get("correct_index", 0)) + 1,
-        })
-    return slots
-
-
-def _active_quiz_for_revision(revision: ProcedureRevision) -> ProcedureQuiz | None:
-    return revision.quizzes.filter(is_active=True).order_by("-updated_at", "-id").first()
-
-
-# ---------------------------------------------------------------------------
-# User views
-# ---------------------------------------------------------------------------
-
 @login_required
 @con_guida_refresh
 def my_assignments(request):
@@ -362,10 +293,9 @@ def my_assignments(request):
 @login_required
 @con_guida_refresh
 def assignment_detail(request, pk: int):
-    """Lettore a passi di un documento del refresh: Cosa cambia → Leggi → Verifica → Conferma.
+    """Lettore a passi di un documento del refresh: Cosa cambia → Leggi → Conferma (con la nota).
 
-    La verifica (quiz della revisione) viene prima della conferma; se il refresh ha una soglia
-    (``soglia_quiz``) la conferma si sblocca solo superandola, con tentativi ripetibili e tutti tracciati.
+    Il refresh non ha test: il riscontro della persona è la nota che lascia confermando.
     """
     from . import refresh
 
@@ -378,8 +308,6 @@ def assignment_detail(request, pk: int):
     )
     revision = assignment.revision
     document = revision.document
-    active_quiz = _active_quiz_for_revision(revision)
-    soglia = assignment.campaign.soglia_quiz or 0
 
     def _torna(passo=None):
         url = reverse("procedure_refresh:assignment_detail", args=[pk])
@@ -414,73 +342,8 @@ def assignment_detail(request, pk: int):
             messages.success(request, "Proposta inviata a chi gestisce le procedure: la segui in «Le mie letture».")
             return _torna(request.POST.get("passo"))
 
-        if request.POST.get("submit_quiz"):
-            if not active_quiz:
-                messages.error(request, "Per questo documento non c'è una verifica.")
-                return _torna()
-            tentativi = list(active_quiz.attempts.filter(assignment=assignment, user=request.user))
-            if tentativi and refresh.verifica_superata(tentativi, soglia):
-                messages.info(request, "Verifica già fatta.")
-                return _torna(4)
-
-            answers = []
-            score = 0
-            questions = list(active_quiz.questions or [])
-            for idx, question in enumerate(questions):
-                options = list(question.get("options") or [])
-                selected_raw = request.POST.get(f"quiz_q_{idx}", "")
-                try:
-                    selected_index = int(selected_raw)
-                except (TypeError, ValueError):
-                    selected_index = -1
-                correct_index = int(question.get("correct_index", -1))
-                is_correct = selected_index == correct_index
-                if is_correct:
-                    score += 1
-                answers.append({
-                    "question": question.get("text", ""),
-                    "selected_index": selected_index,
-                    "selected_label": options[selected_index] if 0 <= selected_index < len(options) else "",
-                    "correct_index": correct_index,
-                    "is_correct": is_correct,
-                })
-            ProcedureQuizAttempt.objects.create(
-                quiz=active_quiz,
-                assignment=assignment,
-                user=request.user,
-                answers=answers,
-                score=score,
-                total_questions=len(questions),
-                ip_address=_client_ip(request) or None,
-                user_agent=request.META.get("HTTP_USER_AGENT", "")[:2000],
-            )
-            log_action(
-                request,
-                "quiz_submit",
-                "procedure_refresh",
-                _audit_detail(
-                    "Quiz completato",
-                    quiz_id=active_quiz.pk,
-                    assignment_id=assignment.pk,
-                    score=score,
-                    total=len(questions),
-                ),
-            )
-            pct = round(100 * score / len(questions)) if questions else 100
-            if soglia and pct < soglia:
-                # L'esito (e cosa fare) lo mostra il passo «Verifica»: niente avviso doppio.
-                return _torna(3)
-            messages.success(request, f"Verifica fatta: {score} su {len(questions)} giuste.")
-            return _torna(4)
-
         user_note = request.POST.get("user_note", "").strip()
         confirm = bool(request.POST.get("confirm_read"))
-
-        if confirm and not assignment.read_confirmed_flag and active_quiz and soglia:
-            tentativi = list(active_quiz.attempts.filter(assignment=assignment, user=request.user))
-            if not refresh.verifica_superata(tentativi, soglia):
-                messages.error(request, f"Prima della conferma serve la verifica con almeno il {soglia}% di risposte giuste.")
-                return _torna(3)
 
         updates = []
         if user_note != assignment.user_note:
@@ -513,7 +376,7 @@ def assignment_detail(request, pk: int):
             )
         elif not assignment.read_confirmed_flag and not updates:
             messages.error(request, "Spunta la dichiarazione per confermare la lettura.")
-            return _torna(4)
+            return _torna(3)
 
         if updates:
             updates.append("updated_at")
@@ -528,7 +391,7 @@ def assignment_detail(request, pk: int):
             return redirect("procedure_refresh:my_assignments")
         if updates:
             messages.success(request, "Nota salvata.")
-        return _torna(4)
+        return _torna(3)
 
     # Track open
     now = timezone.now()
@@ -563,15 +426,13 @@ def assignment_detail(request, pk: int):
         document=document, created_by=request.user
     ).select_related("recepita_in_revisione").order_by("-created_at")
 
-    lettore = refresh.lettore(assignment, active_quiz, request.GET.get("passo", ""))
+    lettore = refresh.lettore(assignment, request.GET.get("passo", ""))
     return render(request, "procedure_refresh/refresh/lettore.html", {
         **refresh.contesto(request),
         **lettore,
         "assignment": assignment,
         "revision": revision,
         "document": document,
-        "active_quiz": active_quiz,
-        "soglia": soglia,
         "my_change_requests": my_change_requests,
     })
 
@@ -1052,75 +913,6 @@ def revision_form(request, doc_pk: int, pk: int | None = None):
 
 
 @login_required
-def revision_quiz(request, rev_pk: int):
-    if not (_can_manage(request) or _puo_gestire_refresh(request)):
-        messages.error(request, "Accesso non autorizzato.")
-        return redirect("procedure_refresh:my_assignments")
-
-    revision = get_object_or_404(
-        ProcedureRevision.objects.select_related("document"),
-        pk=rev_pk,
-    )
-    quiz = revision.quizzes.order_by("-is_active", "-updated_at", "-id").first()
-    # Da dove si arriva (dettaglio di un refresh): dopo il salvataggio si torna lì.
-    from django.utils.http import url_has_allowed_host_and_scheme
-
-    torna = request.POST.get("next") or request.GET.get("next") or ""
-    if not url_has_allowed_host_and_scheme(torna, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
-        torna = ""
-    slots = None
-
-    if request.method == "POST" and request.POST.get("proponi_ai"):
-        from . import quiz_ai
-
-        try:
-            proposte = quiz_ai.proponi(revision)
-        except quiz_ai.ProposteNonDisponibili as exc:
-            messages.error(request, str(exc))
-        else:
-            slots = _quiz_form_slots(None, proposte)
-            log_action(request, "quiz_ai", "procedure_refresh",
-                       _audit_detail("Domande proposte dall'AI", revision_id=revision.pk, n=len(proposte)))
-            messages.info(request, "Domande proposte dall'AI: controllale una per una, correggile e salva. Finché non salvi non vale niente.")
-    elif request.method == "POST":
-        title = (request.POST.get("title") or "").strip() or "Quiz post-lettura"
-        is_active = bool(request.POST.get("is_active"))
-        questions, errors = _parse_quiz_questions(request.POST)
-        if errors:
-            for error in errors:
-                messages.error(request, error)
-        else:
-            if quiz is None:
-                quiz = ProcedureQuiz(revision=revision, created_by=request.user)
-            quiz.title = title
-            quiz.questions = questions
-            quiz.is_active = is_active
-            quiz.save()
-            log_action(
-                request,
-                "quiz_save",
-                "procedure_refresh",
-                _audit_detail(
-                    "Quiz salvato",
-                    quiz_id=quiz.pk,
-                    revision_id=revision.pk,
-                    document_id=revision.document_id,
-                ),
-            )
-            messages.success(request, "Domande della verifica salvate.")
-            return redirect(torna or "procedure_refresh:document_list")
-
-    return render(request, "procedure_refresh/pages/quiz_form.html", {
-        "revision": revision,
-        "document": revision.document,
-        "quiz": quiz,
-        "question_slots": slots or _quiz_form_slots(quiz),
-        "torna": torna,
-        "ai_disponibile": _ai_disponibile(),
-    })
-
-
-@login_required
 @con_guida_refresh
 def campaign_list(request):
     """I refresh: in corso, bozze e chiusi, con avanzamento di ciascuno."""
@@ -1210,10 +1002,6 @@ def campaign_form(request, pk: int | None = None):
         except ValueError:
             due_date = None
             errors.append("Scegli entro quando va completato.")
-        try:
-            soglia = max(0, min(100, int(request.POST.get("soglia_quiz") or 0)))
-        except ValueError:
-            soglia = 0
         if not name:
             errors.append("Dai un nome al refresh.")
         scelte = [per_pk[int(x)] for x in request.POST.getlist("revision_ids") if x.isdigit() and int(x) in per_pk]
@@ -1233,7 +1021,6 @@ def campaign_form(request, pk: int | None = None):
             campaign.name = name
             campaign.description = description
             campaign.due_date = due_date
-            campaign.soglia_quiz = soglia
             if not campaign.start_date:
                 campaign.start_date = timezone.localdate()
             campaign.save()
@@ -1272,13 +1059,10 @@ def campaign_form(request, pk: int | None = None):
     if campaign is None and doc_param.isdigit():
         scelti_doc = [r.pk for r in revisioni_vigore if r.document_id == int(doc_param)][:1]
 
-    from .models import ProcedureQuiz
-
-    con_quiz = set(ProcedureQuiz.objects.filter(is_active=True, revision__is_current=True).values_list("revision_id", flat=True))
     dati = {
         "documenti": [
             {"id": r.pk, "codice": r.document.code, "titolo": r.document.title, "rev": r.revision_code,
-             "tipo": r.document.document_type, "quiz": r.pk in con_quiz}
+             "tipo": r.document.document_type}
             for r in revisioni_vigore
         ],
         "persone": pubblico.persone() if not solo_dati else [],
@@ -1297,7 +1081,6 @@ def campaign_form(request, pk: int | None = None):
         "val_name": request.POST.get("name") if request.method == "POST" else (campaign.name if campaign else ""),
         "val_description": request.POST.get("description") if request.method == "POST" else (campaign.description if campaign else ""),
         "val_due": request.POST.get("due_date") if request.method == "POST" else (campaign.due_date.isoformat() if campaign and campaign.due_date else (oggi + timedelta(days=15)).isoformat()),
-        "val_soglia": request.POST.get("soglia_quiz") if request.method == "POST" else (campaign.soglia_quiz if campaign else 0),
     })
 
 
@@ -1540,7 +1323,7 @@ def campaign_close(request, pk: int):
 @require_POST
 def campaign_delete(request, pk: int):
     """Elimina definitivamente una sessione (es. di prova) con assegnazioni, letture e
-    quiz collegati: spariscono anche dallo scadenzario e da «Le mie attività».
+    note collegate: spariscono anche dallo scadenzario e da «Le mie attività».
     I documenti e le revisioni SGI restano."""
     if not _puo_gestire_refresh(request):
         messages.error(request, "Accesso non autorizzato.")

@@ -201,17 +201,6 @@ def contesto(request) -> dict:
 # Lettore a passi
 # ---------------------------------------------------------------------------
 
-def verifica_superata(tentativi, soglia: int) -> bool:
-    """Senza soglia basta averla fatta; con la soglia serve almeno un tentativo sopra la percentuale."""
-    if not soglia:
-        return bool(tentativi)
-    for t in tentativi:
-        tot = t.total_questions or 0
-        if tot and round(100 * t.score / tot) >= soglia:
-            return True
-    return False
-
-
 def prossima_nel_refresh(assignment):
     """Il prossimo documento ancora da leggere dello stesso refresh, nell'ordine del refresh."""
     from .models import ProcedureCampaignDocument
@@ -251,8 +240,8 @@ class Sezione:
         return "p-" + (self.numero.replace(".", "") or "inizio")
 
 
-def lettore(assignment, quiz, passo_richiesto: str = "") -> dict:
-    """Tutto quello che serve al lettore: passi, differenze, testo a paragrafi, verifica e posizione nel refresh."""
+def lettore(assignment, passo_richiesto: str = "") -> dict:
+    """Tutto quello che serve al lettore: passi, differenze, testo a paragrafi e posizione nel refresh."""
     from . import esperienza as esp
 
     rev = assignment.revision
@@ -279,9 +268,6 @@ def lettore(assignment, quiz, passo_richiesto: str = "") -> dict:
         corpo = righe[1] if (p.numero and len(righe) > 1) else (p.testo if not p.numero else "")
         sezioni.append(Sezione(p.numero, p.titolo, esp.con_glossario(corpo.strip()), cambiati.get(p.numero or p.titolo, "")))
 
-    tentativi = list(quiz.attempts.filter(assignment=assignment).order_by("-submitted_at")) if quiz else []
-    soglia = assignment.campaign.soglia_quiz or 0
-    superata = verifica_superata(tentativi, soglia)
     confermata = assignment.read_confirmed_flag
 
     n_cambi = len(cambiamenti or [])
@@ -290,10 +276,7 @@ def lettore(assignment, quiz, passo_richiesto: str = "") -> dict:
               ("nessuna differenza nel testo" if cambiamenti is not None else "prima lettura")),
         Passo(2, "Leggi", f"{len(sezioni)} paragrafi" if sezioni else "documento originale"),
     ]
-    if quiz:
-        nq = len(quiz.questions or [])
-        passi.append(Passo(3, "Verifica", f"{nq} domand{'a' if nq == 1 else 'e'}" + (f" · almeno {soglia}%" if soglia else "")))
-    passi.append(Passo(4, "Conferma", "letto il " + assignment.read_confirmed_at.strftime("%d/%m") if confermata and assignment.read_confirmed_at else "dichiarazione"))
+    passi.append(Passo(3, "Conferma", "letto il " + assignment.read_confirmed_at.strftime("%d/%m") if confermata and assignment.read_confirmed_at else "con la tua nota"))
 
     numeri = [p.n for p in passi]
     try:
@@ -302,7 +285,7 @@ def lettore(assignment, quiz, passo_richiesto: str = "") -> dict:
         corrente = 0
     if corrente not in numeri:
         if confermata:
-            corrente = 4
+            corrente = 3
         elif cambiamenti:
             corrente = 1
         else:
@@ -310,8 +293,6 @@ def lettore(assignment, quiz, passo_richiesto: str = "") -> dict:
     for p in passi:
         p.ora = p.n == corrente
         if p.n == 3:
-            p.fatto = bool(tentativi) and superata
-        elif p.n == 4:
             p.fatto = confermata
         else:
             p.fatto = confermata or p.n < corrente
@@ -334,10 +315,6 @@ def lettore(assignment, quiz, passo_richiesto: str = "") -> dict:
         "cambiamenti": cambiamenti,
         "sezioni": sezioni,
         "ha_testo": bool(testo.strip()),
-        "tentativi": tentativi,
-        "ultimo_tentativo": tentativi[0] if tentativi else None,
-        "verifica_superata": superata,
-        "puo_confermare": not quiz or not soglia or superata,
         "nel_refresh": {"totale": len(stessi), "fatti": fatti},
     }
 
@@ -475,6 +452,14 @@ def griglia(campagna, oggi=None) -> dict:
         r["pendenti"] = [c["a"] for c in r["celle"].values() if c["stato"] in ("da_leggere", "iniziato", "scaduto")]
         elenco.append(r)
     elenco.sort(key=lambda r: (r["completo"], (r["user"].last_name or r["user"].username).lower(), (r["user"].first_name or "").lower()))
+    note = sorted(
+        (
+            {"user": r["user"], "doc": c["a"].revision.document, "testo": c["a"].user_note,
+             "quando": c["a"].read_confirmed_at or c["a"].updated_at}
+            for r in elenco for c in r["celle"].values() if (c["a"].user_note or "").strip()
+        ),
+        key=lambda n: n["quando"] or timezone.now(), reverse=True,
+    )
     tot = sum(r["totale"] for r in elenco)
     fatti = sum(r["fatti"] for r in elenco)
     return {
@@ -483,6 +468,7 @@ def griglia(campagna, oggi=None) -> dict:
         "persone": len(elenco),
         "persone_complete": sum(1 for r in elenco if r["completo"]),
         "persone_mancanti": sum(1 for r in elenco if not r["completo"]),
+        "note": note,
         "letture": tot,
         "letture_fatte": fatti,
         "pct": round(100 * fatti / tot) if tot else 0,

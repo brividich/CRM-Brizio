@@ -41,16 +41,6 @@
           <input type="date" name="due_date" required value="{{ val_due }}" data-scadenza>
           <span class="rf-rapide">{% for et, d in scadenze_rapide %}<button type="button" class="cn-chip" data-data="{{ d }}">{{ et }}</button>{% endfor %}</span>
         </label>
-        <label class="cn-fld" data-soglia-box>Verifica (domande dopo la lettura)
-          <select name="soglia_quiz">
-            <option value="0"{% if val_soglia|stringformat:'s' == '0' %} selected{% endif %}>Facoltativa: non blocca la conferma</option>
-            <option value="60"{% if val_soglia|stringformat:'s' == '60' %} selected{% endif %}>Serve almeno il 60% di risposte giuste</option>
-            <option value="70"{% if val_soglia|stringformat:'s' == '70' %} selected{% endif %}>Serve almeno il 70% di risposte giuste</option>
-            <option value="80"{% if val_soglia|stringformat:'s' == '80' %} selected{% endif %}>Serve almeno l'80% di risposte giuste</option>
-            <option value="100"{% if val_soglia|stringformat:'s' == '100' %} selected{% endif %}>Servono tutte giuste</option>
-          </select>
-          <span class="rf-muted" data-quiz-nota></span>
-        </label>
         <label class="cn-fld rf-largo">Perché (lo leggono le persone nella loro scheda)
           <textarea name="description" rows="2" maxlength="2000" placeholder="Es. nuove regole per il materiale non conforme">{{ val_description|default:'' }}</textarea>
         </label>

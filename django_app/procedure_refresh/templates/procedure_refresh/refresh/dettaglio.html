@@ -11,7 +11,7 @@
       {% else %}<span class="cn-pill">Chiuso{% if campaign.closed_at %} il {{ campaign.closed_at|date:"d/m/Y" }}{% endif %}</span>{% endif %}
     </div>
     <h1>{{ campaign.name }}</h1>
-    <p>Entro il {{ campaign.due_date|date:"d/m/Y" }}{% if campaign.status == 'published' and giorni is not None %} · {% if giorni < 0 %}scaduto da {{ giorni|stringformat:"d"|cut:"-" }} giorni{% elif giorni == 0 %}scade oggi{% else %}fra {{ giorni }} giorni{% endif %}{% endif %}{% if campaign.soglia_quiz %} · verifica almeno {{ campaign.soglia_quiz }}%{% else %} · verifica facoltativa{% endif %}{% if campaign.created_by %} · creato da {{ campaign.created_by.get_full_name|default:campaign.created_by.username }}{% endif %}</p>
+    <p>Entro il {{ campaign.due_date|date:"d/m/Y" }}{% if campaign.status == 'published' and giorni is not None %} · {% if giorni < 0 %}scaduto da {{ giorni|stringformat:"d"|cut:"-" }} giorni{% elif giorni == 0 %}scade oggi{% else %}fra {{ giorni }} giorni{% endif %}{% endif %}{% if campaign.created_by %} · creato da {{ campaign.created_by.get_full_name|default:campaign.created_by.username }}{% endif %}</p>
     {% if campaign.description %}<p class="rf-desc">{{ campaign.description }}</p>{% endif %}
   </div>
   <div class="rf-lt-act">
@@ -31,6 +31,7 @@
   </a>
   <div class="rf-kpi-c"><span>Hanno finito</span><b>{{ g.persone_complete }} <small>di {{ g.persone }}</small></b></div>
   <a class="rf-kpi-c kpi-link{% if g.scadute %} bad{% endif %}" href="{% url 'procedure_refresh:report_campaign' %}?camp_id={{ campaign.pk }}&amp;stato=scadute#pr-report-elenco" title="Apri il report del refresh: letture scadute"><span>Letture scadute</span><b>{{ g.scadute }}</b></a>
+  <a class="rf-kpi-c kpi-link" href="#note" title="Vai alle note delle persone"><span>Note</span><b>{{ g.note|length }}</b></a>
   <div class="rf-kpi-c"><span>Ultimo sollecito</span><b class="rf-kpi-s">{% if ultimo_sollecito %}{{ ultimo_sollecito|date:"d/m H:i" }}{% else %}mai{% endif %}</b></div>
 </div>
 
@@ -45,7 +46,7 @@
   <table>
     <thead><tr>
       <th>Persona</th>
-      {% for d in g.docs %}<th class="rf-col-doc" title="{{ d.document.title }}"><a href="{% url 'procedure_refresh:libreria_documento' d.document_id %}">{{ d.document.code }}</a><small>Rev.{{ d.revision_code }} · <a class="rf-dom-link" href="{% url 'procedure_refresh:revision_quiz' rev_pk=d.pk %}?next={{ qui|urlencode }}" title="Domande della verifica di questo documento">domande</a></small></th>{% endfor %}
+      {% for d in g.docs %}<th class="rf-col-doc" title="{{ d.document.title }}"><a href="{% url 'procedure_refresh:libreria_documento' d.document_id %}">{{ d.document.code }}</a><small>Rev.{{ d.revision_code }}</small></th>{% endfor %}
       <th>Fatto</th>{% if campaign.status != 'closed' %}<th></th>{% endif %}
     </tr></thead>
     <tbody>
@@ -53,7 +54,7 @@
         <tr{% if r.completo %} class="rf-riga-ok"{% endif %}>
           <td><b>{{ r.user.last_name }} {{ r.user.first_name }}</b>{% if not r.user.last_name %}<b>{{ r.user.username }}</b>{% endif %}<div class="rf-muted">{{ r.reparto }}</div></td>
           {% for c in r.celle_ord %}
-            <td class="rf-cella">{% if c %}<span class="rf-doc {{ c.stato }}" title="{{ c.etichetta }}{% if c.a.read_confirmed_at %} il {{ c.a.read_confirmed_at|date:'d/m/Y H:i' }}{% elif c.a.first_opened_at %} · aperto il {{ c.a.first_opened_at|date:'d/m' }}{% endif %}"><span class="rf-ico"></span></span>{% else %}<span class="rf-muted">—</span>{% endif %}</td>
+            <td class="rf-cella">{% if c %}<span class="rf-doc {{ c.stato }}" title="{{ c.etichetta }}{% if c.a.read_confirmed_at %} il {{ c.a.read_confirmed_at|date:'d/m/Y H:i' }}{% elif c.a.first_opened_at %} · aperto il {{ c.a.first_opened_at|date:'d/m' }}{% endif %}"><span class="rf-ico"></span></span>{% if c.a.user_note %}<span class="rf-con-nota" title="Nota: {{ c.a.user_note|truncatechars:160 }}">✎</span>{% endif %}{% else %}<span class="rf-muted">—</span>{% endif %}</td>
           {% endfor %}
           <td class="num">{{ r.fatti }}/{{ r.totale }}</td>
           {% if campaign.status != 'closed' %}
@@ -65,6 +66,14 @@
   </table>
 </div>
 <p class="rf-legenda"><span class="rf-doc letto"><span class="rf-ico"></span></span> letto <span class="rf-doc iniziato"><span class="rf-ico"></span></span> iniziato <span class="rf-doc da_leggere"><span class="rf-ico"></span></span> da leggere <span class="rf-doc scaduto"><span class="rf-ico"></span></span> scaduto <span class="rf-doc annullato"><span class="rf-ico"></span></span> annullato</p>
+{% if g.note %}
+<div class="cn-sec" id="note"><h2>Note delle persone</h2><span>{{ g.note|length }}</span></div>
+<div class="rf-note-elenco">
+  {% for n in g.note %}
+    <div class="rf-nota-r"><b>{{ n.user.last_name }} {{ n.user.first_name }}{% if not n.user.last_name %}{{ n.user.username }}{% endif %}</b><span class="mono rf-muted">{{ n.doc.code }}</span> <span class="rf-muted">· {{ n.quando|date:"d/m/Y" }}</span><p>{{ n.testo }}</p></div>
+  {% endfor %}
+</div>
+{% endif %}
 {% else %}
   <div class="cn-empty">{% if solo_mancanti %}Hanno letto tutti.{% else %}Nessuna persona nel refresh: aggiungile qui sotto.{% endif %}</div>
 {% endif %}

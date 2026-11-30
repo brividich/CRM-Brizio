@@ -26,7 +26,6 @@
       var d = perDoc[id];
       return '<div class="rf-scelto"><span class="rf-ord">' + (i + 1) + '</span><span class="mono">' + esc(d.codice) +
         '</span><span class="rf-scelto-t">' + esc(d.titolo) + '</span><span class="cn-pill">Rev.' + esc(d.rev) + '</span>' +
-        (d.quiz ? '<span class="cn-pill ok" title="Ha le domande di verifica">verifica</span>' : '') +
         '<button type="button" class="rf-x" data-togli-doc="' + id + '" aria-label="Togli">✕</button></div>';
     }).join("") : '<p class="rf-muted">Nessun documento scelto: cercalo qui sotto.</p>';
     cercaDoc();
@@ -39,7 +38,7 @@
     var trovati = docs.filter(function (d) { return sceltiDoc.indexOf(d.id) < 0 && (norm(d.codice).indexOf(q) >= 0 || norm(d.titolo).indexOf(q) >= 0); });
     out.innerHTML = trovati.slice(0, 12).map(function (d) {
       return '<button type="button" class="rf-ris" data-aggiungi-doc="' + d.id + '"><span class="mono">' + esc(d.codice) + '</span> ' + esc(d.titolo) +
-        ' <span class="rf-muted">Rev.' + esc(d.rev) + '</span>' + (d.quiz ? ' <span class="cn-pill ok">verifica</span>' : '') + '<b>+ Aggiungi</b></button>';
+        ' <span class="rf-muted">Rev.' + esc(d.rev) + '</span>' + '<b>+ Aggiungi</b></button>';
     }).join("") + (trovati.length > 12 ? '<p class="rf-muted">Primi 12 di ' + trovati.length + ': scrivi di più per restringere.</p>' : '') +
       (!trovati.length ? '<p class="rf-muted">Nessun documento trovato.</p>' : '');
   }
@@ -124,9 +123,6 @@
     set("[data-r-doc]", nd); set("[data-r-per]", np); set("[data-r-let]", nd * np);
     var d = $("[data-scadenza]").value;
     set("[data-r-scad]", d ? d.split("-").reverse().join("/") : "—");
-    var conQuiz = sceltiDoc.filter(function (id) { return perDoc[id].quiz; }).length;
-    var nota = $("[data-quiz-nota]");
-    if (nota && haWizard) nota.textContent = !nd ? "" : conQuiz ? (nd === 1 ? "Il documento scelto ha le domande di verifica." : conQuiz + " dei " + nd + " documenti scelti hanno le domande di verifica.") : "Nessun documento scelto ha domande di verifica: si prepara dalla scheda del documento.";
     var pub = $("[data-pubblica]");
     if (pub) pub.disabled = !(nd && np);
   }

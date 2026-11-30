@@ -203,7 +203,6 @@ class ViewTests(TestCase):
             (reverse("procedure_refresh:document_list"), "pr-document-list-page"),
             (reverse("procedure_refresh:document_create"), "pr-document-form-page"),
             (reverse("procedure_refresh:revision_create", kwargs={"doc_pk": self.doc.pk}), "pr-revision-form-page"),
-            (reverse("procedure_refresh:revision_quiz", kwargs={"rev_pk": self.rev.pk}), "pr-quiz-form-page"),
             (reverse("procedure_refresh:campaign_list"), "rf-page"),
             (reverse("procedure_refresh:campaign_create"), "rf-page"),
             (reverse("procedure_refresh:campaign_detail", kwargs={"pk": self.campaign.pk}), "rf-page"),
@@ -300,52 +299,25 @@ class ViewTests(TestCase):
         self.assertIn("Produzione", body)
         self.assertIn("MT-VIEW-001", body)
 
-    def test_revision_quiz_manager_creates_quiz(self):
-        self.client.force_login(self.user)
-        url = reverse("procedure_refresh:revision_quiz", kwargs={"rev_pk": self.rev.pk})
-        resp = self.client.post(url, {
-            "title": "Verifica lettura",
-            "is_active": "1",
-            "question_1": "Quale documento hai letto?",
-            "question_1_option_1": "MT-VIEW-001",
-            "question_1_option_2": "Altro",
-            "question_1_correct": "1",
-        })
-        self.assertEqual(resp.status_code, 302)
-        quiz = ProcedureQuiz.objects.get(revision=self.rev)
-        self.assertEqual(quiz.title, "Verifica lettura")
-        self.assertTrue(quiz.is_active)
-        self.assertEqual(quiz.question_count, 1)
-
-    def test_quiz_prima_della_conferma_tracciato_e_non_bloccante_senza_soglia(self):
-        quiz = ProcedureQuiz.objects.create(
-            revision=self.rev,
-            title="Quiz rapido",
-            questions=[{
-                "text": "Risposta corretta?",
-                "options": ["No", "Si"],
-                "correct_index": 1,
-            }],
-            is_active=True,
-            created_by=self.user,
+    def test_niente_quiz_nel_refresh(self):
+        """Il refresh non prevede test: anche con un vecchio quiz nel database si legge e si conferma con la nota."""
+        ProcedureQuiz.objects.create(
+            revision=self.rev, title="Quiz storico",
+            questions=[{"text": "Domanda storica?", "options": ["No", "Si"], "correct_index": 1}],
+            is_active=True, created_by=self.user,
         )
         self.client.force_login(self.user)
         detail_url = reverse("procedure_refresh:assignment_detail", kwargs={"pk": self.assignment.pk})
-
-        get_resp = self.client.get(detail_url + "?passo=3")
-        self.assertContains(get_resp, "Risposta corretta?")
-
-        quiz_resp = self.client.post(detail_url, {"submit_quiz": "1", "quiz_q_0": "1"})
-        self.assertEqual(quiz_resp.status_code, 302)
-        attempt = ProcedureQuizAttempt.objects.get(quiz=quiz, assignment=self.assignment, user=self.user)
-        self.assertEqual(attempt.score, 1)
-        self.assertEqual(attempt.total_questions, 1)
-        self.assignment.refresh_from_db()
-        self.assertFalse(self.assignment.read_confirmed_flag)  # la verifica non conferma da sola
-        self.client.post(detail_url, {"user_note": "Letto", "confirm_read": "1"})
+        for passo in (1, 2, 3):
+            resp = self.client.get(f"{detail_url}?passo={passo}")
+            self.assertNotContains(resp, "Domanda storica?")
+            self.assertNotContains(resp, "Verifica")
+        self.client.post(detail_url, {"submit_quiz": "1", "quiz_q_0": "1"})
+        self.assertFalse(ProcedureQuizAttempt.objects.exists())
+        self.client.post(detail_url, {"user_note": "Letto e chiaro", "confirm_read": "1"})
         self.assignment.refresh_from_db()
         self.assertEqual(self.assignment.status, AssignmentStatus.READ_CONFIRMED)
-
+        self.assertEqual(self.assignment.user_note, "Letto e chiaro")
 
 class ImportSgiDaShareTests(TestCase):
     """Importer del corpus SGI da share: parser dei nomi + comando end-to-end."""

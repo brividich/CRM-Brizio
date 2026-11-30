@@ -72,13 +72,6 @@
 .rf-esito.ok { background: var(--cn-ok-bg); color: var(--cn-ok); }
 .rf-esito.bad { background: var(--cn-bad-bg); color: var(--cn-bad); }
 .rf-esito span { color: var(--text-mid); }
-.rf-quiz { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
-.rf-dom { width: 100%; box-sizing: border-box; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); padding: 12px 16px 14px; margin: 0; display: flex; flex-direction: column; gap: 4px; }
-.rf-dom legend { font-weight: 800; font-size: 14.5px; padding: 0 6px; margin-left: -6px; }
-.rf-dom legend .mono { color: var(--text-light); margin-right: 4px; }
-.rf-dom label { margin: 0; flex-direction: row; font-weight: 500; color: var(--text); display: flex; gap: 10px; align-items: flex-start; padding: 7px 10px; border-radius: 8px; cursor: pointer; font-size: 14px; }
-.rf-dom label:hover { background: var(--bg); }
-.rf-dom input[type=radio] { width: 16px; height: 16px; min-height: 0; flex: none; display: inline-block; margin: 3px 0 0; padding: 0; accent-color: var(--primary); }
 .rf-dichiara { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
 .rf-check { margin: 0; flex-direction: row; font-weight: 500; color: var(--text); display: flex; gap: 12px; align-items: flex-start; font-size: 15px; line-height: 1.5; cursor: pointer; }
 .rf-check input { min-height: 0; padding: 0; display: inline-block; width: 20px; height: 20px; margin-top: 2px; accent-color: var(--primary); flex: none; }
@@ -93,7 +86,7 @@
 /* Gestione: dettaglio del refresh */
 .rf-desc { margin-top: 6px !important; color: var(--text-mid) !important; font-size: 13px !important; max-width: 760px; }
 .rf-lt-act form { margin: 0; }
-.rf-kpi { display: grid; grid-template-columns: 2fr repeat(3, 1fr); gap: 10px; margin-bottom: 4px; }
+.rf-kpi { display: grid; grid-template-columns: 2fr repeat(4, 1fr); gap: 10px; margin-bottom: 4px; }
 .rf-kpi-c { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
 .rf-kpi-c > span { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-light); font-weight: 800; }
 .rf-kpi-c > b { font-size: 24px; font-weight: 800; color: var(--primary); font-variant-numeric: tabular-nums; line-height: 1.1; }
@@ -192,8 +185,15 @@
   .rf-kpi-big { grid-column: 1 / -1; }
   .rf-aggiungi { grid-template-columns: minmax(0, 1fr); }
 }
-.rf-griglia th.rf-col-doc a.rf-dom-link { font-family: inherit; color: var(--accent); font-size: 10px; text-decoration: none; }
 .rf-kpi a.rf-kpi-c { text-decoration: none; color: inherit; }
 .rf-kpi a.rf-kpi-c:hover { border-color: var(--primary-mid); }
 .rf-copia { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; width: 100%; max-width: 760px; }
 .rf-copia textarea { width: 100%; font: inherit; font-size: 12px; border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; background: var(--bg); color: var(--text-mid); }
+.rf-nota-campo { width: 100%; }
+.rf-nota-campo textarea { width: 100%; box-sizing: border-box; font-size: 14px; }
+.rf-azioni-nota { display: flex; gap: 8px; }
+.rf-note-elenco { display: flex; flex-direction: column; gap: 6px; }
+.rf-nota-r { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+.rf-nota-r b { margin-right: 6px; }
+.rf-nota-r p { margin: 4px 0 0; color: var(--text); white-space: pre-line; }
+.rf-con-nota { font-size: 11px; color: var(--accent); margin-left: 3px; vertical-align: top; cursor: help; }

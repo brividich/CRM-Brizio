@@ -17,8 +17,6 @@ from .models import (
     ProcedureCampaign,
     ProcedureCampaignDocument,
     ProcedureDocument,
-    ProcedureQuiz,
-    ProcedureQuizAttempt,
     ProcedureReadEvent,
     ProcedureRevision,
     ReadEventType,
@@ -53,10 +51,10 @@ class Base(TestCase):
             SgiTestoEstratto.objects.create(revision=r, file_hash="h1" + code, formato="pdf", metodo="t", testo=testo)
         return r
 
-    def refresh(self, revs, persone, *, stato=CampaignStatus.PUBLISHED, soglia=0, giorni=10):
+    def refresh(self, revs, persone, *, stato=CampaignStatus.PUBLISHED, giorni=10):
         c = ProcedureCampaign.objects.create(
             name="Refresh di prova", status=stato, start_date=self.oggi, due_date=self.oggi + timedelta(days=giorni),
-            created_by=self.gestore, soglia_quiz=soglia,
+            created_by=self.gestore,
         )
         for i, r in enumerate(revs):
             ProcedureCampaignDocument.objects.create(campaign=c, revision=r, display_order=i)
@@ -101,13 +99,9 @@ class LettoreTests(Base):
         super().setUp()
         self.r1 = self.doc("RF-L1", T_VECCHIO, T_NUOVO)
         self.r2 = self.doc("RF-L2")
-        self.c = self.refresh([self.r1, self.r2], [self.gestore], soglia=70)
+        self.c = self.refresh([self.r1, self.r2], [self.gestore])
         self.a1 = ProcedureAssignment.objects.get(campaign=self.c, revision=self.r1)
         self.a2 = ProcedureAssignment.objects.get(campaign=self.c, revision=self.r2)
-        ProcedureQuiz.objects.create(revision=self.r1, created_by=self.gestore, questions=[
-            {"text": "Dove si registra il verbale?", "options": ["Faldone", "HUB"], "correct_index": 1},
-            {"text": "Area del non conforme?", "options": ["Rossa", "Verde"], "correct_index": 0},
-        ])
         self.url = reverse("procedure_refresh:assignment_detail", args=[self.a1.pk])
         self.client.force_login(self.gestore)
 
@@ -121,26 +115,30 @@ class LettoreTests(Base):
         self.a1.refresh_from_db()
         self.assertEqual(self.a1.status, AssignmentStatus.OPENED)
 
-    def test_soglia_blocca_la_conferma_e_si_riprova(self):
-        resp = self.client.post(self.url, {"confirm_read": "1"})
-        self.assertRedirects(resp, self.url + "?passo=3", fetch_redirect_response=False)
-        self.a1.refresh_from_db()
-        self.assertFalse(self.a1.read_confirmed_flag)
-        self.client.post(self.url, {"submit_quiz": "1", "quiz_q_0": "0", "quiz_q_1": "1"})
-        self.client.post(self.url, {"submit_quiz": "1", "quiz_q_0": "1", "quiz_q_1": "0"})
-        self.assertEqual(ProcedureQuizAttempt.objects.filter(assignment=self.a1).count(), 2)
-        resp = self.client.post(self.url, {"confirm_read": "1"})
+    def test_tre_passi_senza_test(self):
+        resp = self.client.get(self.url + "?passo=3")
+        self.assertContains(resp, 'name="user_note"')
+        self.assertContains(resp, "Confermo la lettura")
+        self.assertEqual([p.titolo for p in resp.context["passi"]], ["Cosa cambia", "Leggi", "Conferma"])
+
+    def test_conferma_con_nota_e_passa_al_successivo(self):
+        resp = self.client.post(self.url, {"confirm_read": "1", "user_note": "Il §3 non dice chi apre l'anomalia"})
         self.a1.refresh_from_db()
         self.assertTrue(self.a1.read_confirmed_flag)
-        # passa da solo al documento successivo del refresh
+        self.assertEqual(self.a1.user_note, "Il §3 non dice chi apre l'anomalia")
         self.assertRedirects(resp, reverse("procedure_refresh:assignment_detail", args=[self.a2.pk]), fetch_redirect_response=False)
         self.assertTrue(ProcedureReadEvent.objects.filter(assignment=self.a1, event_type=ReadEventType.CONFIRMED).exists())
 
-    def test_senza_soglia_la_verifica_non_blocca(self):
-        self.c.soglia_quiz = 0
-        self.c.save()
-        self.client.post(self.url, {"confirm_read": "1"})
+    def test_senza_spunta_non_conferma(self):
+        self.client.post(self.url, {})
         self.a1.refresh_from_db()
+        self.assertFalse(self.a1.read_confirmed_flag)
+
+    def test_nota_modificabile_dopo_la_conferma(self):
+        self.client.post(self.url, {"confirm_read": "1", "user_note": "prima"})
+        self.client.post(self.url, {"user_note": "dopo"})
+        self.a1.refresh_from_db()
+        self.assertEqual(self.a1.user_note, "dopo")
         self.assertTrue(self.a1.read_confirmed_flag)
 
     def test_ultimo_documento_torna_alle_letture(self):
@@ -149,6 +147,12 @@ class LettoreTests(Base):
         self.a1.save()
         resp = self.client.post(reverse("procedure_refresh:assignment_detail", args=[self.a2.pk]), {"confirm_read": "1"})
         self.assertRedirects(resp, reverse("procedure_refresh:my_assignments"), fetch_redirect_response=False)
+
+    def test_le_note_si_leggono_nel_dettaglio(self):
+        self.client.post(self.url, {"confirm_read": "1", "user_note": "Nota sintetica di prova"})
+        resp = self.client.get(reverse("procedure_refresh:campaign_detail", args=[self.c.pk]))
+        self.assertContains(resp, "Note delle persone")
+        self.assertContains(resp, "Nota sintetica di prova")
 
 
 class GestioneTests(Base):
@@ -163,13 +167,12 @@ class GestioneTests(Base):
         due = (self.oggi + timedelta(days=15)).isoformat()
         with mock.patch("core.notifiche.invia_notifica") as notifica:
             resp = self.client.post(reverse("procedure_refresh:campaign_create"), {
-                "name": "Refresh nuovo", "due_date": due, "soglia_quiz": "70",
+                "name": "Refresh nuovo", "due_date": due,
                 "revision_ids": [r.pk], "user_ids": [self.p1.pk, self.p2.pk], "azione": "bozza",
             })
             c = ProcedureCampaign.objects.get(name="Refresh nuovo")
             self.assertRedirects(resp, reverse("procedure_refresh:campaign_detail", args=[c.pk]), fetch_redirect_response=False)
             self.assertEqual(c.status, CampaignStatus.DRAFT)
-            self.assertEqual(c.soglia_quiz, 70)
             self.assertEqual(c.assignments.count(), 2)
             notifica.assert_not_called()
             self.client.post(reverse("procedure_refresh:campaign_publish", args=[c.pk]))
@@ -227,21 +230,3 @@ class GestioneTests(Base):
         self.client.force_login(self.p1)
         resp = self.client.get(reverse("procedure_refresh:campaign_list"))
         self.assertIn(resp.status_code, (302, 403))
-
-
-class QuizAiTests(TestCase):
-    def test_legge_il_json_e_scarta_le_domande_rotte(self):
-        from .quiz_ai import leggi_risposta
-
-        testo = 'Ecco: [{"domanda": "Dove?", "risposte": ["Qui", "Là"], "giusta": 1}, {"domanda": "", "risposte": ["a"], "giusta": 0}, {"domanda": "Chi?", "risposte": ["A", "B"], "giusta": 5}]'
-        self.assertEqual(leggi_risposta(testo), [{"text": "Dove?", "options": ["Qui", "Là"], "correct_index": 1}])
-        self.assertEqual(leggi_risposta("niente json"), [])
-
-    def test_senza_testo_spiega_il_motivo(self):
-        from .quiz_ai import ProposteNonDisponibili, contesto
-
-        d = ProcedureDocument.objects.create(code="RF-Q1", title="Q", document_type="MT")
-        r = ProcedureRevision.objects.create(document=d, revision_code="01", revision_date=date(2026, 1, 1), effective_date=date(2026, 1, 1),
-                                             source_type=SourceType.SHAREPOINT, source_url="https://example.test/q.pdf", file_name="q.pdf", is_current=True)
-        with self.assertRaises(ProposteNonDisponibili):
-            contesto(r)
