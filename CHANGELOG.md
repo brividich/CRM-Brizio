@@ -9,6 +9,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Regole Claude: procedura di pacchetto e deploy
+- `CLAUDE.md`: pacchetto sempre da worktree aggiornato con `-Branch origin/release/prod -Force`, cosa fare al deploy (collectstatic, migrazioni, SetupWizard, `.env` invariato) e dopo (verifica `BUILD_INFO.json`, tag `prod-vX.Y.Z`).
+
 ### Checklist chiusura: allineata a «Le mie attività», avanzamento e solleciti per chi gestisce
 - «Le mie attività»: le voci della checklist di chiusura hanno una sezione propria «Chiusura aziendale» (prima erano mescolate in «Altre voci assegnate a te») con il pulsante «Confermo» sulla riga e «Annulla» nell'avviso; le voci da vice portano «Vice» e il titolare (`django_app/checklist_operativa/services.py` `voci_per_mie_attivita`, `django_app/dashboard/mie_attivita_fonti.py` `chiusura_aziendale`, `django_app/dashboard/views_mie_attivita.py`).
 - Pagina dei compiti ridisegnata con i componenti di «Le mie attività»: giorni che mancano, barra di avanzamento, riquadri «Da confermare / Confermate / Mie voci», colonne «Da confermare» e «Confermate», conferma in linea senza ricaricare (HTMX), proposta di una voce in popup centrale, «? Guida». La stessa vista di conferma risponde JSON a «Le mie attività» (`action` = `done`/`reopen`) e 403/409 JSON invece di HTML (`django_app/checklist_operativa/views.py`, `templates/checklist_operativa/pages/gestione.html`, `partials/_mia_voce.html`, nuovo `static/checklist_operativa/css/checklist.css`).
