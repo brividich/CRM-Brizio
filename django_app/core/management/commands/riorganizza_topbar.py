@@ -183,9 +183,13 @@ class Command(BaseCommand):
         for spec in VOCI:
             item = NavigationItem.objects.filter(section="topbar", code=spec.code).first()
             if item is None and spec.route:
+                # Il ripiego sulla route non prende la voce di un'altra Voce con lo stesso indirizzo
+                # (es. «Letture da fare» e «Refresh procedure» aprono entrambe Le mie letture).
                 item = (
                     NavigationItem.objects.filter(section="topbar", route_name=spec.route)
-                    .exclude(pk__in=touched).order_by("order", "id").first()
+                    .exclude(pk__in=touched)
+                    .exclude(code__in=[v.code for v in VOCI if v.code != spec.code])
+                    .order_by("order", "id").first()
                 )
             if item is None:
                 if not spec.create:

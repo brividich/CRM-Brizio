@@ -415,6 +415,7 @@ def _my_procedure(request_user) -> list[dict]:
         da_leggere = (AssignmentStatus.ASSIGNED, AssignmentStatus.OPENED, AssignmentStatus.OVERDUE)
         qs = (
             ProcedureAssignment.objects.filter(user=request_user, status__in=da_leggere)
+            .exclude(campaign__status="draft")
             .select_related("campaign", "revision")
             .order_by("due_date", "-assigned_at")[:MAX_PROCEDURE]
         )

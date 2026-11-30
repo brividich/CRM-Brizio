@@ -79,18 +79,23 @@ class KpiLinkTests(TestCase):
         r = self.client.get(reverse("procedure_refresh:admin_dashboard"))
         docs = self.client.get(reverse("procedure_refresh:document_list") + "?filtro=attivi").context["documents"]
         self.assertEqual(len(docs), r.context["n_documents"])
-        pubblicate = self.client.get(reverse("procedure_refresh:campaign_list") + "?stato=published").context["campaigns"]
+        pubblicate = self.client.get(reverse("procedure_refresh:campaign_list") + "?stato=published").context["righe"]
         self.assertEqual(len(pubblicate), r.context["n_published"])
         aperte = self.client.get(reverse("procedure_refresh:change_request_list") + "?stato=aperte").context
         self.assertEqual(len(aperte["change_requests"]), r.context["n_change_requests_open"])
         self.assertEqual(aperte["n_open"], 2)
 
-    def test_sessione_in_attesa_esclude_le_scadute_come_il_report(self):
+    def test_dettaglio_refresh_stessi_numeri_del_report(self):
         r = self.client.get(reverse("procedure_refresh:campaign_detail", args=[self.camp.pk]))
-        self.assertEqual(r.context["n_pending"], 1)
-        self.assertContains(r, f'?camp_id={self.camp.pk}&amp;stato=in_attesa')
+        g = r.context["g"]
         stats = self._report(f"?camp_id={self.camp.pk}")["report_stats"]
-        self.assertEqual(stats["pending"], r.context["n_pending"])
+        self.assertEqual(g["letture_fatte"], stats["confirmed"])
+        self.assertEqual(g["scadute"], stats["overdue"])
+        self.assertContains(r, f"?camp_id={self.camp.pk}&amp;stato=confermate")
+        self.assertContains(r, f"?camp_id={self.camp.pk}&amp;stato=scadute")
+        confermate = self._report(f"?camp_id={self.camp.pk}&stato=confermate")["assignments"]
+        scadute = self._report(f"?camp_id={self.camp.pk}&stato=scadute")["assignments"]
+        self.assertEqual((len(confermate), len(scadute)), (g["letture_fatte"], g["scadute"]))
 
     def test_matrice_porta_al_report_con_lo_stesso_numero(self):
         m = self.client.get(reverse("procedure_refresh:report_matrix") + f"?camp_id={self.camp.pk}").context["matrix"]
@@ -100,15 +105,14 @@ class KpiLinkTests(TestCase):
         self.assertEqual((len(richieste), len(confermate), len(da_confermare)), (m["total"], m["confirmed"], m["pending"]))
         self.assertEqual(m["total"], 4)
 
-    def test_le_mie_letture_filtri_delle_tessere(self):
+    def test_le_mie_letture_contatore_uguale_alle_schede(self):
+        """Il numero accanto a «Le mie letture» = i documenti non letti delle schede-corso."""
         for u in get_user_model().objects.filter(username__startswith="kpi-u"):
-            self.client.force_login(u)
-            r = self.client.get(reverse("procedure_refresh:my_assignments"))
-            for stato, chiave in (("pending", "pending"), ("due_soon", "due_soon"), ("overdue", "overdue"),
-                                  ("read_confirmed", "confirmed")):
-                with self.subTest(utente=u.username, stato=stato):
-                    filtrato = self.client.get(reverse("procedure_refresh:my_assignments") + f"?status={stato}")
-                    self.assertEqual(filtrato.context["pr_stats"]["filtered"], r.context["pr_stats"][chiave])
+            with self.subTest(utente=u.username):
+                self.client.force_login(u)
+                r = self.client.get(reverse("procedure_refresh:my_assignments"))
+                non_letti = sum(1 for p in r.context["in_corso"] for riga in p.righe if riga.stato != "letto")
+                self.assertEqual(r.context["n_da_leggere"], non_letti)
 
     def test_report_mostra_scaduta_anche_se_non_ancora_marcata(self):
         righe = self._report(f"?camp_id={self.camp.pk}&stato=scadute")["assignments"]

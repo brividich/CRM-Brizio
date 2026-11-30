@@ -3850,6 +3850,7 @@ def _procedure_context(request, prompt: str) -> RuntimeContext:
     qs = (
         ProcedureAssignment.objects.filter(user=request.user)
         .exclude(status=AssignmentStatus.CANCELLED)
+        .exclude(campaign__status="draft")  # i refresh in bozza non sono ancora stati chiesti
         .select_related("campaign", "revision__document")
         .only(
             "id",

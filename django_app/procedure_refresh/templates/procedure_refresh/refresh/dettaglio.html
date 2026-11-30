@@ -25,12 +25,12 @@
 </section>
 
 <div class="rf-kpi">
-  <div class="rf-kpi-c rf-kpi-big">
+  <a class="rf-kpi-c rf-kpi-big kpi-link" href="{% url 'procedure_refresh:report_campaign' %}?camp_id={{ campaign.pk }}&amp;stato=confermate#pr-report-elenco" title="Apri il report del refresh: letture confermate">
     <span>Letture fatte</span>
     <div class="rf-avanz"><span><b>{{ g.letture_fatte }}</b> di {{ g.letture }} · {{ g.pct }}%</span><div class="cn-bar"><i style="width:{{ g.pct }}%"></i></div></div>
-  </div>
+  </a>
   <div class="rf-kpi-c"><span>Hanno finito</span><b>{{ g.persone_complete }} <small>di {{ g.persone }}</small></b></div>
-  <div class="rf-kpi-c{% if g.scadute %} bad{% endif %}"><span>Letture scadute</span><b>{{ g.scadute }}</b></div>
+  <a class="rf-kpi-c kpi-link{% if g.scadute %} bad{% endif %}" href="{% url 'procedure_refresh:report_campaign' %}?camp_id={{ campaign.pk }}&amp;stato=scadute#pr-report-elenco" title="Apri il report del refresh: letture scadute"><span>Letture scadute</span><b>{{ g.scadute }}</b></a>
   <div class="rf-kpi-c"><span>Ultimo sollecito</span><b class="rf-kpi-s">{% if ultimo_sollecito %}{{ ultimo_sollecito|date:"d/m H:i" }}{% else %}mai{% endif %}</b></div>
 </div>
 
@@ -104,6 +104,13 @@
       <form method="post" action="{% url 'procedure_refresh:campaign_close' pk=campaign.pk %}">{% csrf_token %}<button class="cn-btn">Chiudi il refresh</button> <span class="rf-muted">Le letture restano registrate; chi non ha letto non riceve più solleciti.</span></form>
     {% endif %}
     <a class="cn-btn" href="{% url 'procedure_refresh:report_campaign' %}?camp_id={{ campaign.pk }}">Report ed esportazione</a>
+    {% if recipients_count or recipients_senza_email %}
+    <div class="rf-copia">
+      <button type="button" class="cn-btn" onclick="navigator.clipboard && navigator.clipboard.writeText(document.getElementById('rf-dest').value); this.textContent='✓ Copiato'">Copia elenco destinatari</button>
+      <span class="rf-muted">{{ recipients_count }} indirizz{{ recipients_count|pluralize:"o,i" }} di chi non ha finito, per una mail scritta a mano{% if recipients_senza_email %}; senza email di notifica: {{ recipients_senza_email|join:", " }}{% endif %}.</span>
+      <textarea id="rf-dest" readonly rows="2">{{ recipients_clipboard }}</textarea>
+    </div>
+    {% endif %}
     <form method="post" action="{% url 'procedure_refresh:campaign_delete' pk=campaign.pk %}" class="rf-elimina">{% csrf_token %}
       <label><input type="checkbox" required> Elimina definitivamente il refresh con tutte le sue letture (per i refresh di prova)</label>
       <button class="cn-btn rf-btn-bad">Elimina</button>

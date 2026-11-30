@@ -1333,6 +1333,18 @@ def campaign_detail(request, pk: int):
         ProcedureReadEvent.objects.filter(assignment__campaign=campaign, event_type=ReadEventType.REMINDER_SENT)
         .order_by("-event_at").values_list("event_at", flat=True).first()
     )
+    # «Copia elenco destinatari» (mail scritta a mano dal supporto IT): «Nome <email_notifica>» di chi manca.
+    from .tasks import _notification_email_map
+
+    mancano = [r["user"] for r in g["righe"] if r["pendenti"]]
+    email_map = _notification_email_map([u.pk for u in mancano])
+    recipients_lines, recipients_senza_email = [], []
+    for u in mancano:
+        nome = u.get_full_name() or u.username
+        if email_map.get(u.pk):
+            recipients_lines.append(f"{nome} <{email_map[u.pk]}>")
+        else:
+            recipients_senza_email.append(nome)
     return render(request, "procedure_refresh/refresh/dettaglio.html", {
         **refresh.contesto(request),
         "campaign": campaign,
@@ -1343,6 +1355,9 @@ def campaign_detail(request, pk: int):
         "available_revisions": available_revisions,
         "users": users,
         "ultimo_sollecito": ultimo_sollecito,
+        "recipients_clipboard": "; ".join(recipients_lines),
+        "recipients_count": len(recipients_lines),
+        "recipients_senza_email": recipients_senza_email,
         "CampaignStatus": CampaignStatus,
     })
 

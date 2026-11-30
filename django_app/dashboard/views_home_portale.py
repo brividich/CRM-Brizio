@@ -455,7 +455,7 @@ def _tile_kpi_counts(legacy_user, is_admin: bool, request_user=None, request=Non
         from procedure_refresh.models import CampaignStatus, ProcedureAssignment, ProcedureCampaign
         from procedure_refresh.views import conteggi_assegnazioni
 
-        qs_proc = ProcedureAssignment.objects.all()
+        qs_proc = ProcedureAssignment.objects.exclude(campaign__status=CampaignStatus.DRAFT)
         ambito = _ambito_kpi(request_user, is_admin, "procedure")
         if ambito is not _TUTTI:
             qs_proc = qs_proc.filter(user_id__in=_user_ids_da_legacy(ambito))

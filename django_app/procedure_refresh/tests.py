@@ -187,28 +187,26 @@ class ViewTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "MT-VIEW-001")
 
-    def test_my_assignments_renderizza_workspace_fullpage(self):
+    def test_my_assignments_schede_corso(self):
         self.client.force_login(self.user)
         resp = self.client.get(reverse("procedure_refresh:my_assignments"))
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, "pr-workspace-page")
-        self.assertContains(resp, "pr-shell")
-        self.assertContains(resp, "pr-workspace")
-        self.assertContains(resp, "Da completare")
-        self.assertContains(resp, "1 risultati")
+        self.assertContains(resp, "rf-page")
+        self.assertContains(resp, "View Campaign")
+        self.assertContains(resp, "Inizia")
 
     def test_subpages_renderizzano_workspace_fullpage(self):
         self.client.force_login(self.user)
         urls_and_markers = [
-            (reverse("procedure_refresh:assignment_detail", kwargs={"pk": self.assignment.pk}), "pr-reading-page"),
+            (reverse("procedure_refresh:assignment_detail", kwargs={"pk": self.assignment.pk}), "rf-page"),
             (reverse("procedure_refresh:admin_dashboard"), "pr-admin-dashboard-page"),
             (reverse("procedure_refresh:document_list"), "pr-document-list-page"),
             (reverse("procedure_refresh:document_create"), "pr-document-form-page"),
             (reverse("procedure_refresh:revision_create", kwargs={"doc_pk": self.doc.pk}), "pr-revision-form-page"),
             (reverse("procedure_refresh:revision_quiz", kwargs={"rev_pk": self.rev.pk}), "pr-quiz-form-page"),
-            (reverse("procedure_refresh:campaign_list"), "pr-campaign-list-page"),
-            (reverse("procedure_refresh:campaign_create"), "pr-campaign-form-page"),
-            (reverse("procedure_refresh:campaign_detail", kwargs={"pk": self.campaign.pk}), "pr-campaign-detail-page"),
+            (reverse("procedure_refresh:campaign_list"), "rf-page"),
+            (reverse("procedure_refresh:campaign_create"), "rf-page"),
+            (reverse("procedure_refresh:campaign_detail", kwargs={"pk": self.campaign.pk}), "rf-page"),
             (reverse("procedure_refresh:report_user"), "pr-report-user-page"),
             (reverse("procedure_refresh:report_document"), "pr-report-document-page"),
             (reverse("procedure_refresh:report_campaign") + f"?camp_id={self.campaign.pk}", "pr-report-campaign-page"),
@@ -219,7 +217,8 @@ class ViewTests(TestCase):
             with self.subTest(url=url):
                 resp = self.client.get(url)
                 self.assertEqual(resp.status_code, 200)
-                self.assertContains(resp, "pr-workspace-page")
+                if marker != "rf-page":
+                    self.assertContains(resp, "pr-workspace-page")
                 self.assertContains(resp, marker)
 
     def test_assignment_detail_get_tracks_open(self):
@@ -318,7 +317,7 @@ class ViewTests(TestCase):
         self.assertTrue(quiz.is_active)
         self.assertEqual(quiz.question_count, 1)
 
-    def test_quiz_after_read_confirmation_is_tracked_and_non_blocking(self):
+    def test_quiz_prima_della_conferma_tracciato_e_non_bloccante_senza_soglia(self):
         quiz = ProcedureQuiz.objects.create(
             revision=self.rev,
             title="Quiz rapido",
@@ -333,19 +332,17 @@ class ViewTests(TestCase):
         self.client.force_login(self.user)
         detail_url = reverse("procedure_refresh:assignment_detail", kwargs={"pk": self.assignment.pk})
 
-        confirm_resp = self.client.post(detail_url, {"user_note": "Letto", "confirm_read": "1"})
-        self.assertEqual(confirm_resp.status_code, 302)
-        self.assignment.refresh_from_db()
-        self.assertEqual(self.assignment.status, AssignmentStatus.READ_CONFIRMED)
-
-        get_resp = self.client.get(detail_url)
-        self.assertContains(get_resp, "Quiz rapido")
+        get_resp = self.client.get(detail_url + "?passo=3")
+        self.assertContains(get_resp, "Risposta corretta?")
 
         quiz_resp = self.client.post(detail_url, {"submit_quiz": "1", "quiz_q_0": "1"})
         self.assertEqual(quiz_resp.status_code, 302)
         attempt = ProcedureQuizAttempt.objects.get(quiz=quiz, assignment=self.assignment, user=self.user)
         self.assertEqual(attempt.score, 1)
         self.assertEqual(attempt.total_questions, 1)
+        self.assignment.refresh_from_db()
+        self.assertFalse(self.assignment.read_confirmed_flag)  # la verifica non conferma da sola
+        self.client.post(detail_url, {"user_note": "Letto", "confirm_read": "1"})
         self.assignment.refresh_from_db()
         self.assertEqual(self.assignment.status, AssignmentStatus.READ_CONFIRMED)
 
@@ -1662,9 +1659,9 @@ class CampaignDeleteTests(TestCase):
         self.client.post(reverse("procedure_refresh:campaign_delete", args=[self.camp.pk]))
         self.assertTrue(ProcedureCampaign.objects.filter(pk=self.camp.pk).exists())
 
-    def test_pulsante_in_elenco(self):
+    def test_pulsante_nel_dettaglio(self):
         self.client.force_login(self.admin)
-        resp = self.client.get(reverse("procedure_refresh:campaign_list"))
+        resp = self.client.get(reverse("procedure_refresh:campaign_detail", args=[self.camp.pk]))
         self.assertContains(resp, reverse("procedure_refresh:campaign_delete", args=[self.camp.pk]))
 
 

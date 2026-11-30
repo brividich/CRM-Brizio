@@ -193,3 +193,7 @@
   .rf-aggiungi { grid-template-columns: minmax(0, 1fr); }
 }
 .rf-griglia th.rf-col-doc a.rf-dom-link { font-family: inherit; color: var(--accent); font-size: 10px; text-decoration: none; }
+.rf-kpi a.rf-kpi-c { text-decoration: none; color: inherit; }
+.rf-kpi a.rf-kpi-c:hover { border-color: var(--primary-mid); }
+.rf-copia { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; width: 100%; max-width: 760px; }
+.rf-copia textarea { width: 100%; font: inherit; font-size: 12px; border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; background: var(--bg); color: var(--text-mid); }
