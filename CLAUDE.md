@@ -1,6 +1,6 @@
 # CLAUDE.md - NOVICROM HUB
 
-Versione app corrente: **1.29.0** (2026-11-29)
+Versione app corrente: **1.23.0** (2026-11-29)
 
 Portale Django interno (SSR + HTMX) per flussi di lavoro, operatività, sicurezza/compliance, automazioni e permessi granulari. Marchio canonico **NOVICROM HUB**; «Portale Novicrom» resta solo in percorsi di deploy e riferimenti storici.
 
@@ -65,6 +65,6 @@ Appena avvii un processo, un subagente o un lavoro in background (`run_in_backgr
   - guida in-app del modulo (pulsante «? Guida», es. `anomalie/guida.py`, `timbri/guida.py`, `security/guide/`) con le etichette e le soglie reali del codice; link «? Guida» sulle pagine nuove; se il modulo non ha una guida, va creata;
   - Centro guide `core/guide_moduli/contenuti/<modulo>.py` (parti `uso`, `admin`, `problemi`; un modulo nuovo va registrato in `core/guide_moduli/__init__.py`);
   - per tabelle, app o integrazioni nuove: `hub_tools/schema_db.py` (`APP_INFO`, `CONNESSIONI_ESTERNE`).
-- Versione: la alza da sola `package-release.ps1` a ogni pacchetto (`tools/versione_automatica.py`), niente bump a mano nei branch; dettagli e bump manuale (`tools/bump_version.py`) in [06_TESTING_AND_QUALITY_GATES.md](docs/ai/06_TESTING_AND_QUALITY_GATES.md).
+- Versione: la alza da sola la GitHub Action «Versione automatica» al merge in `release/prod`, solo per i grossi aggiornamenti (`tools/versione_automatica.py`); niente bump a mano nei branch e, dopo un merge in release, `git fetch` prima del successivo. Dettagli e bump manuale (`tools/bump_version.py`) in [06_TESTING_AND_QUALITY_GATES.md](docs/ai/06_TESTING_AND_QUALITY_GATES.md).
 - Cambia `deployment/setup_wizard.py`: rigenera `deployment/dist/SetupWizard.exe` rispettando le esclusioni del bundle.
 - Questo file resta corto: qui solo regole operative, i dettagli nel file giusto di `docs/ai/`.
