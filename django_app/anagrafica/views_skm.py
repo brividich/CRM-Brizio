@@ -2,9 +2,11 @@
 
 - ``skm_scheda`` (GET, parziale HTMX): persona × mansione con livello, richiesto,
   revisione, stato e storico; per chi gestisce i comandi di modifica.
-- ``skm_azione`` (POST, permesso «Skill Matrix - Gestisci»): cambia livello, abilita,
+- ``skm_azione`` (POST, permesso «Skill Matrix - Gestisci»): cambia livello,
   sospendi / riattiva, togli, prossima revisione, orario della persona, revisione in
-  blocco. Ogni modifica a un'abilitazione scrive uno scatto nello storico con il
+  blocco. Un'abilitazione nuova non si scrive da qui (30/11/2026): la scheda apre la
+  richiesta RAM già compilata, che segue approvazione RDD, sessione formativa e
+  valutazione come ogni altra assegnazione. Ogni modifica a un'abilitazione scrive uno scatto nello storico con il
   motivo; le regole sono quelle del Mansionario (``services.mansionario_struttura``),
   così chi ha le competenze definite cambia livello solo da «Valuta».
 """
@@ -71,6 +73,11 @@ def skm_scheda(request):
                             reqs, req.stati([lid], {comp.pk: reqs}, oggi=oggi))
     for r in esito["requisiti"]:
         r["url"] = req.url_requisito(r, lid)
+    from .models import RichiestaCompetenze as R
+    from .services import richieste as rsvc
+    aperta = (R.objects.filter(legacy_anagrafica_id=lid, mansione=comp, tipo=R.TIPO_AGGIUNTA,
+                               stato__in=R.STATI_APERTI).order_by("-pk").first())
+    puo_chiedere = R.TIPO_AGGIUNTA in rsvc.tipi_ammessi(rsvc.attore(request), lid)
     return render(request, "anagrafica/partials/_skm_scheda.html", {
         "requisiti": esito["requisiti"], "da_sospendere": esito["da_sospendere"],
         "lid": lid, "nome": _nome(lid), "comp": comp, "reparto": comp.reparto_effettivo or vista.SENZA_REPARTO,
@@ -83,6 +90,7 @@ def skm_scheda(request):
         "orario": profilo.orario if profilo else "", "orari": ORARIO_CHOICES,
         "can_manage": _check_skm_permission(request, PERM_SKM_MANAGE),
         "next": request.GET.get("next") or reverse("anagrafica:skill_matrix_macchina"),
+        "richiesta_aperta": aperta, "puo_chiedere": puo_chiedere,
     })
 
 
@@ -145,22 +153,18 @@ def skm_azione(request):
             messages.success(request, f"Orario di {_nome(lid)}: {valore or 'non indicato'}.")
         return _torna(request, lid, comp.pk)
 
-    if azione in ("livello", "abilita", "togli") and not motivo:
+    if azione == "abilita":
+        messages.error(request, "Un'abilitazione nuova parte dalla richiesta (RAM): «Chiedi l'abilitazione» nella scheda.")
+        return _torna(request, lid, comp.pk)
+
+    if azione in ("livello", "togli") and not motivo:
         messages.error(request, "Scrivi il motivo: finisce nello storico dell'abilitazione.")
         return _torna(request, lid, comp.pk)
 
     ab = _abilitazione(lid, comp)
     try:
         with transaction.atomic():
-            if azione == "abilita":
-                livello = (request.POST.get("livello") or "").upper()
-                ab = ms.assegna(comp, legacy_anagrafica_id=lid, livello=livello, user=request.user)
-                ultimo = AbilitazioneMacchinaStorico.objects.filter(legacy_anagrafica_id=lid).order_by("-id").first()
-                if ultimo is not None:
-                    AbilitazioneMacchinaStorico.objects.filter(pk=ultimo.pk).update(
-                        note=(f"{ultimo.note} · {motivo}")[:255])
-                messages.success(request, f"{_nome(lid)} abilitato su {comp.nome} ({ab.livello}).")
-            elif ab is None or not ab.in_lista:
+            if ab is None or not ab.in_lista:
                 messages.error(request, "La persona non è in lista su questa mansione.")
             elif azione == "livello":
                 prima = ms.cambia_livello(ab, request.POST.get("livello") or "", user=request.user)

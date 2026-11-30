@@ -1,8 +1,9 @@
 """PDF della Skill Matrix (28/11/2026): «Report HUB» e modulo «MOD.187».
 
 Entrambi partono da ``skillmatrix_vista.costruisci`` (stessi numeri della pagina) e
-sono A3 orizzontali. Se le colonne non stanno in larghezza si va su più fogli,
-spezzando fra i reparti; le righe vanno a capo pagina ripetendo le intestazioni.
+stanno su un solo foglio A3 orizzontale (30/11/2026): colonne e righe si allargano
+quando sono poche e, quando sono tante, tutto il disegno si rimpicciolisce in
+proporzione fino a entrare nel foglio.
 
 - MOD.187: ricalca il modulo SGI «MOD.187 - SKM Skill Matrix Rev.0» (9100_Qualità/
   _Modelli): fascia SKILL MATRIX, Data e Firma CEO, CAR e reparto sopra le colonne,
@@ -55,24 +56,16 @@ def _taglia(testo: str, font: str, size: float, larghezza: float) -> str:
     return testo + "…"
 
 
-def _fogli_colonne(dati: dict, max_colonne: int) -> list[list[int]]:
-    """Indici delle colonne per foglio: si spezza fra i reparti, un reparto troppo
-    largo si spezza a sua volta."""
-    fogli: list[list[int]] = [[]]
-    i = 0
-    for g in dati["gruppi_colonne"]:
-        idx = list(range(i, i + len(g["colonne"])))
-        i += len(g["colonne"])
-        if fogli[-1] and len(fogli[-1]) + len(idx) > max_colonne:
-            fogli.append([])
-        while len(idx) > max_colonne:
-            if fogli[-1]:
-                fogli.append([])
-            fogli[-1].extend(idx[:max_colonne])
-            idx = idx[max_colonne:]
-            fogli.append([])
-        fogli[-1].extend(idx)
-    return [f for f in fogli if f] or [[]]
+def _pagina_unica(w_nat: float, h_nat: float) -> tuple[float, float, float]:
+    """Foglio «virtuale» con le proporzioni dell'A3 che contiene il disegno a grandezza
+    naturale: (larghezza, altezza, scala per riportarlo sull'A3)."""
+    a3w, a3h = PAGINA
+    w, h = max(a3w, w_nat), max(a3h, h_nat)
+    if w / h > a3w / a3h:
+        h = w * a3h / a3w
+    else:
+        w = h * a3w / a3h
+    return w, h, a3w / w
 
 
 def _gruppi_di(dati: dict, indici: list[int]) -> list[tuple[dict, list[int]]]:
@@ -105,18 +98,20 @@ def _immagine(c, dati_img: bytes | None, x: float, y: float, w: float, h: float)
 def pdf_mod187(dati: dict, *, data_documento, reparto: str = "", firma: dict | None = None, piede: str = "") -> bytes:
     """``firma``: {"firma": bytes, "timbro": bytes} dell'Approvazione, nella casella «Firma CEO»;
     ``piede``: riga in fondo a ogni pagina (emissione, firme, codice di verifica o «non emessa»)."""
-    W, H = PAGINA
     mx, top, bottom = 34, 34, 30
     w_ruolo, w_orario, w_nome = 92, 15, 128
     sinistra = w_ruolo + w_orario + w_nome
-    disponibile = W - 2 * mx - sinistra
-    fogli = _fogli_colonne(dati, max(1, int(disponibile // 8.5)))
-    h_tit, h_car, h_rep, h_cnt, h_vert, h_riga = 26, 17, 20, 9.5, 118, 11
+    h_tit, h_car, h_rep, h_cnt, h_vert = 26, 17, 20, 9.5, 118
     h_testa = h_tit + h_car + h_rep + 5 * h_cnt + h_vert
-    per_pagina = max(1, int((H - top - bottom - h_testa) // h_riga))
     righe = dati["righe"]
-    pagine_righe = [righe[i:i + per_pagina] for i in range(0, len(righe), per_pagina)] or [[]]
-    totale_pagine = len(fogli) * len(pagine_righe)
+    n_col, n_righe = len(dati["colonne"]), max(1, len(righe))
+    # Un foglio solo: a grandezza naturale colonne da 10 e righe da 11, poi si scala.
+    W, H, scala = _pagina_unica(2 * mx + sinistra + 10 * max(1, n_col), top + bottom + h_testa + 11 * n_righe)
+    disponibile = W - 2 * mx - sinistra
+    h_riga = min(16.0, (H - top - bottom - h_testa) / n_righe)
+    fogli = [list(range(n_col))]
+    pagine_righe = [righe]
+    totale_pagine = 1
 
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=PAGINA)
@@ -127,6 +122,8 @@ def pdf_mod187(dati: dict, *, data_documento, reparto: str = "", firma: dict | N
         larghezza = sinistra + cw * len(foglio)
         for blocco in pagine_righe:
             n_pag += 1
+            c.saveState()
+            c.scale(scala, scala)
             c.setLineWidth(0.4)
             x0, y = mx, H - top
             # fascia del titolo
@@ -244,6 +241,7 @@ def pdf_mod187(dati: dict, *, data_documento, reparto: str = "", firma: dict | N
                 c.setFillColor(GRIGIO)
                 c.drawCentredString(W / 2, bottom - 14, _taglia(piede, "Helvetica", 6.5, W - 2 * mx - 200))
                 c.setFillColor(black)
+            c.restoreState()
             c.showPage()
     c.save()
     return buf.getvalue()
@@ -252,29 +250,25 @@ def pdf_mod187(dati: dict, *, data_documento, reparto: str = "", firma: dict | N
 # ── Report HUB ──────────────────────────────────────────────────────────
 
 def pdf_hub(dati: dict, *, kpi: list[tuple[str, str, str]], filtri: str, generato_da: str, quando) -> bytes:
-    W, H = PAGINA
     mx = 30
     w_nome, w_tot = 150, 40
-    disponibile = W - 2 * mx - w_nome - w_tot
-    fogli = _fogli_colonne(dati, max(1, int(disponibile // 15)))
     h_banda, h_kpi, h_grp, h_vert, h_riga, h_rep = 50, 46, 16, 104, 13, 12
-    corpo_alto = H - h_banda - 16 - h_kpi - 12 - h_grp - h_vert - 60
+    fisso = h_banda + 16 + h_kpi + 12 + h_grp + h_vert + 60
 
-    # righe con intestazione di reparto: impaginazione
     voci = []
     for g in dati["gruppi_righe"]:
         voci.append(("rep", g["reparto"]))
         voci.extend(("riga", r) for r in g["righe"])
-    pagine, corrente, alto = [], [], 0.0
-    for v in voci:
-        h = h_rep if v[0] == "rep" else h_riga
-        if corrente and alto + h > corpo_alto:
-            pagine.append(corrente)
-            corrente, alto = [], 0.0
-        corrente.append(v)
-        alto += h
-    pagine.append(corrente)
-    totale_pagine = len(fogli) * len(pagine)
+    n_col = len(dati["colonne"])
+    corpo = sum(h_rep if v[0] == "rep" else h_riga for v in voci) or h_riga
+    # Un foglio solo: a grandezza naturale colonne da 15, poi si scala; righe più alte se c'è spazio.
+    W, H, scala = _pagina_unica(2 * mx + w_nome + w_tot + 15 * max(1, n_col), fisso + corpo)
+    disponibile = W - 2 * mx - w_nome - w_tot
+    allarga = min(16 / 13, max(1.0, (H - fisso) / corpo))
+    h_riga, h_rep = h_riga * allarga, h_rep * allarga
+    fogli = [list(range(n_col))]
+    pagine = [voci]
+    totale_pagine = 1
 
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=PAGINA)
@@ -284,6 +278,8 @@ def pdf_hub(dati: dict, *, kpi: list[tuple[str, str, str]], filtri: str, generat
         cw = min(34.0, disponibile / max(1, len(foglio)))
         for blocco in pagine:
             n_pag += 1
+            c.saveState()
+            c.scale(scala, scala)
             # banda
             c.setFillColor(NAVY)
             c.rect(0, H - h_banda, W, h_banda, fill=1, stroke=0)
@@ -427,6 +423,7 @@ def pdf_hub(dati: dict, *, kpi: list[tuple[str, str, str]], filtri: str, generat
             c.setFont("Helvetica", 7.5)
             c.drawString(mx, 16, "NOVICROM HUB · Anagrafica › Competenze › Skill Matrix · documento interno: il modulo firmato è il MOD.187")
             c.drawRightString(W - mx, 16, f"Pagina {n_pag} di {totale_pagine}")
+            c.restoreState()
             c.showPage()
     c.save()
     return buf.getvalue()

@@ -45,6 +45,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Documentazione: `docs/dr/BACKUP_MOTORE.md` («Copia fuori sede immutabile», confronto SDK / AzCopy), `docs/dr/DR_PLAN.md` (copia fuori sede reale, `BACKUP TO URL` fra le alternative valutate).
 - Test: `django_app/core/test_backup_offsite.py`, `django_app/monitoring/test_backup_offsite_page.py`, `deployment/tests/test-deploy-package.ps1`.
 - Al deploy: `pip install -r requirements.txt` (nuova dipendenza); nessuna migrazione. La copia resta spenta finché non si impostano `BACKUP_OFFSITE_*` nel `.env`.
+### Skill Matrix: tutta pagina, stampa A3 su un foglio, abilitazione dalla richiesta
+- `anagrafica/templates/anagrafica/pages/skill_matrix_macchina.html`: «⛶ Tutta pagina» (tasto F, Esc per uscire, scelta ricordata) e «🖨 Stampa A3»: stampa su un foglio A3 orizzontale della matrice come a schermo, colonne allargate fino al bordo.
+- `anagrafica/services/skillmatrix_pdf.py`: PDF Report HUB e MOD.187 su un solo foglio A3 (colonne e righe si adattano, il disegno si scala); tolto lo spezzamento su più fogli.
+- `anagrafica/views_skm.py`, `partials/_skm_scheda.html`, `views_richieste.py`: dalla cella vuota «Chiedi l'abilitazione» apre la richiesta RAM già compilata (approvazione RDD, sessione formativa, valutazione) invece di abilitare subito; «Chiedi il livello più alto» per chi è sotto O; la richiesta aperta si vede nella scheda; ritorno «Torna alla Skill Matrix».
+- `core/guide_moduli/contenuti/anagrafica.py`, `docs/moduli/anagrafica.md`, `anagrafica/tests_skillmatrix_gestione.py`.
 
 ### Backup v2 – B7 Indici mancanti e query più leggere
 - Nessun indice in più: ogni indice di copertura nuovo sostituisce nella stessa migrazione un indice esistente con le stesse colonne in testa (prima si crea il nuovo, poi si toglie il vecchio), dopo la lettura in sola lettura di cataloghi e DMV di produzione del 29/11/2026.
