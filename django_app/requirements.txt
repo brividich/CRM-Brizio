@@ -9,15 +9,16 @@ annotated-types==0.7.0    # via pydantic
 anyio==4.14.2             # via asyncua
 asgiref==3.11.1           # via django, django-axes, django-htmx
 asyncua==2.0              # via -r requirements.in (collector OPC UA delle CNC)
-azure-core==1.41.0          # via azure-identity
+azure-core==1.41.0          # via azure-identity, azure-storage-blob
 azure-identity==1.26.0      # via mssql-python
+azure-storage-blob==12.31.1  # via -r requirements.in (terza copia fuori sede dei backup)
 cachetools==7.0.6         # via -r requirements.in
 certifi==2026.10.19        # via requests
 cffi==2.0.0               # via cryptography
 charset-normalizer==3.4.7  # via reportlab, requests
 colorama==0.4.6           # via qrcode
 croniter==6.2.4           # via -r requirements.in
-cryptography==50.0.2      # via asyncua, msal, pyjwt, pyopenssl, pyspnego
+cryptography==50.0.2      # via asyncua, azure-storage-blob, msal, pyjwt, pyopenssl, pyspnego
 defusedxml==0.7.1         # via -r requirements.in (fattura elettronica contatori)
 django==5.2.17            # via -r requirements.in, django-axes, django-extensions, django-htmx, django-picklefield, django-q2, mssql-django
 django-axes==7.1.0        # via -r requirements.in
@@ -31,6 +32,7 @@ django-q2==1.9.0          # via -r requirements.in
 djangorestframework==3.18.3  # via -r requirements.in (app security / SC-AI)
 et-xmlfile==2.0.0         # via openpyxl
 idna==3.15                # via requests
+isodate==0.7.2            # via azure-storage-blob
 ldap3==2.9.1              # via -r requirements.in
 lxml==6.1.3                 # via python-docx
 markupsafe==3.0.3         # via werkzeug
@@ -76,7 +78,7 @@ sortedcontainers==2.4.0   # via asyncua
 sqlparse==0.6.0           # via django
 sspilib==0.5.0            # via pyspnego
 tzdata==2026.2            # via django
-typing-extensions==4.16.0  # via asyncua, pydantic, pyopenssl, python-docx
+typing-extensions==4.16.0  # via asyncua, azure-storage-blob, pydantic, pyopenssl, python-docx
 typing-inspection==0.4.2  # via pydantic
 urllib3==2.8.0            # via requests
 waitress==3.0.2           # via -r requirements.in

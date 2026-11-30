@@ -15,6 +15,12 @@ from .config import BackupConfig
 
 OK, WARN, CRIT, INFO = "ok", "warning", "critical", "info"
 EXPECTED_TASKS = ("FULL", "LOG", "FILES", "HOST", "RETENTION")
+OFFSITE_OK_DAYS, OFFSITE_WARN_DAYS = 8, 14
+
+
+def expected_tasks(cfg: BackupConfig) -> tuple[str, ...]:
+    """Task attesi: ``OFFSITE`` solo se la copia fuori sede è configurata."""
+    return EXPECTED_TASKS + (("OFFSITE",) if cfg.offsite.backend else ())
 
 
 def _check(name: str, level: str, message: str, **details) -> dict:
@@ -70,13 +76,51 @@ def freshness(cfg: BackupConfig, now: datetime | None = None) -> list[dict]:
             out.append(_check("backup_log", WARN, f"Nessun backup del log riuscito nelle ultime 2 ore ({age or 0:.1f} h)."))
         else:
             out.append(_check("backup_log", OK, "Backup del log regolare." if age is not None else "Log non ancora attivo."))
+    if cfg.offsite.backend:
+        out.append(offsite_check(cfg, now))
     return out
 
 
-def scheduled_tasks(env: str) -> dict[str, bool]:
+def offsite_check(cfg: BackupConfig, now: datetime | None = None) -> dict:
+    """Copia fuori sede, dal solo stato su file (nessuna chiamata al provider): OK se l'ultimo
+    caricamento riuscito ha al massimo 8 giorni, avviso fino a 14, critico oltre o se l'ultimo
+    è fallito. Un set fermato dall'allarme dimensione o un backend non immutabile sono avvisi."""
+    from . import offsite
+
+    now = now or timezone.now()
+    if not cfg.offsite.backend:
+        return _check("backup_offsite", INFO, "Copia fuori sede non configurata (BACKUP_OFFSITE_BACKEND vuoto).")
+    last = (status.read(cfg).get("last") or {}).get("offsite") or {}
+    info = offsite.summary(cfg, now)
+    details = {"backend": cfg.offsite.backend, "remote_sets": info["remote_sets"], "remote_full": info["remote_full"],
+               "next_expiry": info["next_expiry"].isoformat() if info["next_expiry"] else None,
+               "blocked": sorted(info["blocked"])}
+    if last.get("status") == "failed":
+        return _check("backup_offsite", CRIT,
+                      f"Ultimo caricamento fuori sede FALLITO: {str(last.get('error') or '')[:200]}", **details)
+    age = _age_hours(last.get("last_ok_at"), now)
+    if age is None:
+        return _check("backup_offsite", WARN, "Nessun caricamento fuori sede riuscito registrato "
+                                              "(manage.py hub_backup --type offsite).", **details)
+    days = age / 24
+    details["age_days"] = round(days, 1)
+    level = OK if days <= OFFSITE_OK_DAYS else WARN if days <= OFFSITE_WARN_DAYS else CRIT
+    msg = (f"Ultimo caricamento fuori sede riuscito {days:.1f} giorni fa, {info['remote_full']} FULL "
+           f"sotto blocco di immutabilità.")
+    if info["blocked"]:
+        level = WARN if level == OK else level
+        msg += (f" {len(info['blocked'])} set fermati dall'allarme dimensione ({', '.join(sorted(info['blocked']))}): "
+                "controllarli e rilanciare con --force.")
+    if cfg.offsite.backend == "unc":
+        level = WARN if level == OK else level
+        msg += " Backend su cartella: la copia non è immutabile."
+    return _check("backup_offsite", level, msg, **details)
+
+
+def scheduled_tasks(env: str, kinds: tuple[str, ...] = EXPECTED_TASKS) -> dict[str, bool]:
     if platform.system() != "Windows":
         return {}
-    names = [f"PortaleNovicrom-Backup-{env.upper()}-{k}" for k in EXPECTED_TASKS]
+    names = [f"PortaleNovicrom-Backup-{env.upper()}-{k}" for k in kinds]
     script = "; ".join(
         f"if (Get-ScheduledTask -TaskName '{n}' -ErrorAction SilentlyContinue) {{ '{n}=1' }} else {{ '{n}=0' }}"
         for n in names
@@ -107,7 +151,8 @@ def run_checks(cfg: BackupConfig, *, with_tasks: bool = True, with_network: bool
         checks.append(_check("target_secondary", OK if ok else WARN,
                              "Destinazione secondaria scrivibile." if ok else f"Destinazione secondaria: {err}"))
     else:
-        checks.append(_check("target_secondary", INFO, "Nessuna destinazione secondaria (copia fuori sede via Hyper Backup)."))
+        checks.append(_check("target_secondary", INFO, "Nessuna destinazione secondaria su cartella (la copia fuori sede "
+                                                       "immutabile si configura con BACKUP_OFFSITE_*)."))
     if not cfg.env_dir:
         checks.append(_check("env_dir", WARN, "BACKUP_ENV_DIR non configurata: il .env completo va custodito nel Recovery Kit."))
     else:
@@ -128,11 +173,17 @@ def run_checks(cfg: BackupConfig, *, with_tasks: bool = True, with_network: bool
     except Exception as exc:
         checks.append(_check("recovery_model", WARN, f"Lettura recovery model non riuscita: {exc.__class__.__name__}"))
     checks += freshness(cfg)
+    if not cfg.offsite.backend:
+        checks.append(offsite_check(cfg))
+    elif with_network:
+        from . import offsite
+
+        checks += offsite.provider_checks(cfg)
     checks.append(drill_check())
     checks.append(integrity_check(cfg))
     checks.append(recovery_kit_check(cfg))
     if with_tasks:
-        tasks = scheduled_tasks(cfg.env)
+        tasks = scheduled_tasks(cfg.env, expected_tasks(cfg))
         if tasks:
             missing = [k for k, v in tasks.items() if not v]
             checks.append(_check("scheduled_tasks", OK if not missing else WARN,

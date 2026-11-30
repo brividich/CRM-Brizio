@@ -20,7 +20,7 @@ Versione 1 · 17/10/2026. Procedure operative: [RUNBOOK_RIPRISTINO.md](RUNBOOK_R
 | Codice | release a cartelle + junction `current` | zip esatto della release copiato nel target (`_releases`) | fase 5 (`deploy-release.ps1`) |
 | Segreti (`.env`, `DOCUMENT_ENCRYPTION_KEY`, certificato HTTPS) | `config\.env`, archivio certificati | Recovery Kit cifrato in 3 collocazioni + passphrase in busta | fase 3 (impronte verificate col backup) |
 | Configurazione della macchina (IIS, task, SPN, versioni) | Windows | `hub_backup --type host` (fotografia + export XML) | fasi 1, 6, 7, 9; differenze nel report |
-| Backup stessi | NAS Synology | Hyper Backup verso Synology C2 (cifrato) e secondo NAS in altra sede | Hyper Backup |
+| Backup stessi | NAS Synology | terza copia fuori sede immutabile su Azure Blob (`hub_backup --type offsite`, cifrata lato client, il portale non può cancellarla): FULL settimanali e mensili verificati, ultimo FILES, ultimo HOST | `hub_offsite_fetch` ricrea il target, poi gli strumenti di sempre; prova mensile `hub_restore_drill --from-offsite` |
 | Macchina intera (futura VM) | ESXi | Synology Active Backup for Business (agentless, application-aware) | ABB; il tool di ripristino resta il piano B e la via per cambiare macchina |
 
 ## Dipendenze esterne
@@ -49,13 +49,23 @@ Versione 1 · 17/10/2026. Procedure operative: [RUNBOOK_RIPRISTINO.md](RUNBOOK_R
 | Ripristino dall'applicazione | disattivato (`HUB_TOOLS_DB_RESTORE_ENABLED=False`) |
 | Identità del pool | invariata sul PC; gMSA sulla futura VM |
 | Nomi del portale | `hub.costruzioninovicrom.it` (canonico, pubblico e interno) e `hub.cnovicrom.local` (alternativo) |
-| Copia fuori sede | Synology C2 cifrato lato client + secondo NAS in altra sede |
+| Copia fuori sede | Synology C2 cifrato lato client + secondo NAS in altra sede (16/10/2026, mai attivata: C2 non ha il blocco di immutabilità). Dal 30/11/2026: **Azure Blob con immutabilità per versione**, caricata dal portale con l'SDK; dettagli in [BACKUP_MOTORE.md](BACKUP_MOTORE.md#copia-fuori-sede-immutabile-terza-copia) |
 | Recovery Kit | passphrase a Brizio + busta in Direzione; kit su share segreti, Vaultwarden, C2 |
+
+## Copia fuori sede: alternative valutate
+
+| Alternativa | Esito |
+|---|---|
+| SDK `azure-storage-blob` dal portale | **scelta**: immutabilità impostata nello stesso commit del caricamento, verifica con gli SHA-256 dei manifest, manifest per ultimo, cifratura lato client, ripresa a blocchi |
+| AzCopy | non adottato per il giro automatico: niente scadenza per blob all'upload, solo MD5, nessuna cifratura; resta utile a mano (confronto in [BACKUP_MOTORE.md](BACKUP_MOTORE.md#sdk-o-azcopy)) |
+| `BACKUP DATABASE … TO URL` nativo di SQL Server | non adottato: scrive il `.bak` direttamente su Azure Blob dal servizio SQL (credenziale SAS o identità gestita dentro l'istanza), ma copre **solo il database**, salta la regola «sale solo ciò che è già verificato sul NAS», non porta manifest, file, fotografia della macchina e zip della release, e mette nel motore SQL una credenziale che può scrivere fuori sede. Resta un'opzione d'emergenza se il portale non parte e serve un FULL fuori sede subito |
+| S3 compatibile con Object Lock (Wasabi, Backblaze) | possibile senza riscrivere: il codice è multi-backend, manca solo l'implementazione |
+| Synology C2 / Hyper Backup | scartato: nessun blocco di immutabilità gestibile dal portale |
 
 ## Decisioni aperte
 
 - Data della migrazione di produzione a SQL Server 2025 e dell'attivazione del recovery model FULL.
 - Data della prima prova di ripristino completo su VM isolata (si propone entro il trimestre).
-- Monitoraggio dei job Hyper Backup: file di stato esportato dal NAS oppure controllo manuale periodico.
+- Copia fuori sede: passaggio da `BACKUP_OFFSITE_LOCK_MODE=unlocked` a `locked` dopo il primo mese di prova; snapshot immutabili sul NAS (DSM 7.2+) come protezione in più della seconda copia.
 - Registrazione automatica del connector Entra (modulo MSAL.PS e client id) oppure procedura interattiva.
 - Tempi della migrazione a VM su ESXi e configurazione di Active Backup for Business.

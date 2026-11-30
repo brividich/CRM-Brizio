@@ -6,6 +6,7 @@
 #   .\register-backup-tasks.ps1 -Environment prod -Credential (Get-Credential 'CNOVICROM\svc-hub') -WhatIf
 #   .\register-backup-tasks.ps1 -Environment prod -Credential $cred -AuditArchiveDir \\nas\hub-archivi
 #   .\register-backup-tasks.ps1 -Environment prod -GmsaAccount 'CNOVICROM\gmsa-hub$'     # futura VM
+#   .\register-backup-tasks.ps1 -Environment prod -Credential $cred -IncludeDrill -IncludeOffsite
 #
 # Task (cartella \PortaleNovicrom\):
 #   PortaleNovicrom-Backup-<ENV>-FULL       ogni giorno 02:00   hub_backup --type full
@@ -15,6 +16,10 @@
 #   PortaleNovicrom-Backup-<ENV>-HOST       ogni giorno 03:00   hub_backup --type host
 #   PortaleNovicrom-Backup-<ENV>-RETENTION  ogni giorno 05:00   hub_backup --type retention --apply
 #   PortaleNovicrom-Backup-<ENV>-DRILL      domenica 04:00      hub_restore_drill (con -IncludeDrill, blocco R2)
+#   PortaleNovicrom-Backup-<ENV>-OFFSITE    domenica 06:30      hub_backup --type offsite (con -IncludeOffsite): terza copia
+#                                           fuori sede immutabile, dopo drill 04:00 e retention 05:00; limite 6 ore
+#   PortaleNovicrom-Backup-<ENV>-DRILL-OFFSITE  domenica 05:00, lavora solo la prima del mese:
+#                                           hub_restore_drill --from-offsite --first-sunday (con -IncludeOffsite e -IncludeDrill)
 #   PortaleNovicrom-Backup-<ENV>-CHECKDB    prima domenica del mese 01:00  hub_db_checkdb --physical sul DB vivo
 #                                           (con -IncludeCheckdb; facoltativo: il controllo ordinario è quello del DRILL, sulla copia)
 #   PortaleNovicrom-Backup-<ENV>-AUDIT      domenica 05:30     audit_archive --run (con -AuditArchiveDir)
@@ -36,6 +41,7 @@ param(
     [string]$AuditArchiveDir = "",
     [string]$SqlServiceAccount = "",
     [switch]$IncludeDrill,
+    [switch]$IncludeOffsite,
     [switch]$IncludeCheckdb,
     [switch]$IncludeBusinessArchive,
     [switch]$IncludeInfraAlert,
@@ -67,6 +73,14 @@ function Get-TaskDefinitions {
     )
     if ($IncludeDrill) {
         $defs += @{ Kind = "DRILL"; Args = "hub_restore_drill --env $Environment"; At = "04:00"; Schedule = "Weekly" }
+    }
+    if ($IncludeOffsite) {
+        # Dopo il drill (04:00) e la retention (05:00): sale solo ciò che è già verificato sul NAS.
+        $defs += @{ Kind = "OFFSITE"; Args = "hub_backup --type offsite --env $Environment"; At = "06:30"; Schedule = "Weekly" }
+        if ($IncludeDrill) {
+            # Task settimanale: il comando lavora solo nei primi 7 giorni del mese (= prima domenica).
+            $defs += @{ Kind = "DRILL-OFFSITE"; Args = "hub_restore_drill --from-offsite --first-sunday --env $Environment"; At = "05:00"; Schedule = "Weekly" }
+        }
     }
     if ($IncludeCheckdb) {
         # Fuori dal FULL delle 02:00 e dalla prova delle 04:00. Il trigger è settimanale (domenica):
@@ -174,6 +188,20 @@ if (-not $SkipRecoveryCheck) {
     } catch {
         Write-Log "Recovery model non letto (controllo saltato, non bloccante): $_" "INFO"
     }
+}
+
+# ── copia fuori sede: il task serve solo se è configurata ────────────────────
+if ($IncludeOffsite) {
+    $offsiteBackend = ""
+    $offsiteEnvFile = Join-Path $paths.Config ".env"
+    if (Test-Path -LiteralPath $offsiteEnvFile) {
+        foreach ($line in Get-Content -LiteralPath $offsiteEnvFile) {
+            if ($line -match '^\s*BACKUP_OFFSITE_BACKEND\s*=\s*(.*)$') { $offsiteBackend = $Matches[1].Trim() }
+        }
+    }
+    $offsiteWarning = Get-OffsiteTaskWarning -Backend $offsiteBackend
+    if ($offsiteWarning) { Write-Log $offsiteWarning "WARN" }
+    else { Write-Log "Copia fuori sede: backend $offsiteBackend. L'account dei task deve poter leggere la credenziale (certificato in LocalMachine\My) e raggiungere lo storage." "INFO" }
 }
 
 # ── task ──────────────────────────────────────────────────────────────────────
