@@ -79,6 +79,13 @@
       <div class="note">{% if last_drill %}{{ last_drill.started_at|date:"d/m/Y H:i" }} · RTO DB {{ last_drill.rto_seconds|default:"?" }} s{% else %}{{ c.message }}{% endif %}</div>
     </a>
     {% endwith %}
+    {% with c=by_name.db_integrity %}
+    <a class="bk-tile {% if c.status == 'ok' %}ok{% elif c.status == 'fail' %}fail{% elif c.status == 'warn' %}warn{% else %}skip{% endif %} kpi-link" href="#integrita" title="Vai ai controlli di integrità del database">
+      <h3>Integrità DB</h3>
+      <div class="val">{% if c.status == 'ok' %}Integro{% elif c.status == 'fail' %}Da intervenire{% elif integrity_checks %}Da completare{% else %}Mai controllato{% endif %}</div>
+      <div class="note">{{ c.message }}{% if c.details.last_good_checkdb_time %} · ultimo CHECKDB riuscito sul DB vivo: {{ c.details.last_good_checkdb_time }}{% endif %}</div>
+    </a>
+    {% endwith %}
     {% with c=by_name.db_capacity %}
     <a class="bk-tile {% if c.status == 'ok' %}ok{% elif c.status == 'fail' %}fail{% elif c.status == 'warn' %}warn{% else %}skip{% endif %} kpi-link" href="#controlli" title="Vai ai controlli (capacità database)">
       <h3>Capacità database</h3>
@@ -188,12 +195,37 @@
             <td>{{ d.full_set_id|default:"—" }}</td>
             <td class="hide-sm">{{ d.last_log_set_id|default:"—" }}</td>
             <td class="num">{{ d.rto_seconds|default:"—" }} s</td>
-            <td>{% for name, c in d.checks.items %}<span class="bk-badge {% if c.status == 'ok' %}ok{% elif c.status == 'warning' %}warn{% else %}fail{% endif %}" title="{{ name }}">{{ name }}</span> {% endfor %}{% if d.error %}<div class="err">{{ d.error|truncatechars:160 }}</div>{% endif %}</td>
+            <td>{% for name, c in d.checks.items %}<span class="bk-badge {% if c.status == 'ok' %}ok{% elif c.status == 'warning' %}warn{% else %}fail{% endif %}" title="{{ name }}">{{ name }}</span> {% endfor %}{% if d.error %}<div class="err">{{ d.error|truncatechars:160 }}</div>{% endif %}{% for w in d.checks.plan.warnings %}<div class="bk-note">Avviso: {{ w }}</div>{% endfor %}{% for n in d.checks.plan.notes %}<div class="bk-note">Nota: {{ n }}</div>{% endfor %}</td>
           </tr>
         {% empty %}
           <tr><td colspan="6">Nessuna prova ancora. Si attiva con il task DRILL (domenica 04:00) o con <code>manage.py hub_restore_drill</code>.</td></tr>
         {% endfor %}
       </tbody>
     </table></div>
+    <p class="bk-note">Ultime 10 prove. Le note non cambiano l'esito: la prova resta «OK».</p>
+  </div>
+
+  <div class="bk-card">
+    <h2 id="integrita">Controlli di integrità (ultimi 10)</h2>
+    <div class="bk-scroll"><table class="bk-table" data-fm-hide-controls="1">
+      <thead><tr><th>Data</th><th>Database</th><th>Dove</th><th>Tipo</th><th>Esito</th><th class="num">Durata</th><th class="hide-sm">FULL</th><th>Errore</th></tr></thead>
+      <tbody>
+        {% for k in integrity_checks %}
+          <tr>
+            <td>{{ k.checked_at|date:"d/m/Y H:i" }}</td>
+            <td>{{ k.database }}</td>
+            <td>{{ k.get_source_display }}</td>
+            <td>{{ k.get_mode_display }}</td>
+            <td><span class="bk-badge {% if k.status == 'ok' %}ok{% else %}fail{% endif %}">{{ k.get_status_display }}</span></td>
+            <td class="num">{% if k.duration_s is not None %}{{ k.duration_s }} s{% else %}—{% endif %}</td>
+            <td class="hide-sm">{{ k.full_set_id|default:"—" }}</td>
+            <td class="err">{{ k.error|truncatechars:160 }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="8">Nessun controllo ancora. Il primo arriva con la prova di ripristino (task DRILL, domenica 04:00) o con <code>manage.py hub_db_checkdb</code>.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+    <p class="bk-note">Verde con un controllo logico completo riuscito da non più di 8 giorni; avviso se c'è solo il controllo fisico o l'ultimo riuscito ha tra 8 e 35 giorni; critico con errori o oltre 35 giorni.</p>
   </div>
 {% endblock %}

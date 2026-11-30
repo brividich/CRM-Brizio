@@ -39,7 +39,7 @@ def _config():
 @legacy_admin_or_acl_required("monitoring", "backup_status")
 def backup_status(request):
     from core import db_diagnostics
-    from core.backup_engine import status
+    from core.backup_engine import integrity, status
     from core.backup_engine.restore_plan import latest_restore_point
 
     from .health import run_backup_checks
@@ -93,6 +93,7 @@ def backup_status(request):
         "capacity": capacity,
         "last_drill": last_drill,
         "drills": RestoreDrill.objects.order_by("-started_at")[:10],
+        "integrity_checks": integrity.latest_checks(cfg.env if cfg else None, 10),
         "page": page,
         "kinds": BackupRun.Kind.choices,
         "statuses": BackupRun.Status.choices,

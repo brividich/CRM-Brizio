@@ -15,7 +15,9 @@
 #   PortaleNovicrom-Backup-<ENV>-HOST       ogni giorno 03:00   hub_backup --type host
 #   PortaleNovicrom-Backup-<ENV>-RETENTION  ogni giorno 05:00   hub_backup --type retention --apply
 #   PortaleNovicrom-Backup-<ENV>-DRILL      domenica 04:00      hub_restore_drill (con -IncludeDrill, blocco R2)
-#   PortaleNovicrom-Backup-<ENV>-AUDIT      domenica 05:30      audit_archive --run (con -AuditArchiveDir)
+#   PortaleNovicrom-Backup-<ENV>-CHECKDB    prima domenica del mese 01:00  hub_db_checkdb --physical sul DB vivo
+#                                           (con -IncludeCheckdb; facoltativo: il controllo ordinario è quello del DRILL, sulla copia)
+#   PortaleNovicrom-Backup-<ENV>-AUDIT      domenica 05:30     audit_archive --run (con -AuditArchiveDir)
 #   PortaleNovicrom-Backup-<ENV>-AUDIT-BUSINESS  ogni 4 settimane, domenica 06:00, audit_archive --category business (con -IncludeBusinessArchive, solo dopo S1)
 #   PortaleNovicrom-Backup-<ENV>-INFRA      ogni 30 minuti      infra_health_alert (con -IncludeInfraAlert): avvisa anche quando il qcluster è fermo
 #
@@ -34,6 +36,7 @@ param(
     [string]$AuditArchiveDir = "",
     [string]$SqlServiceAccount = "",
     [switch]$IncludeDrill,
+    [switch]$IncludeCheckdb,
     [switch]$IncludeBusinessArchive,
     [switch]$IncludeInfraAlert,
     [switch]$KeepLegacyTask,
@@ -64,6 +67,11 @@ function Get-TaskDefinitions {
     )
     if ($IncludeDrill) {
         $defs += @{ Kind = "DRILL"; Args = "hub_restore_drill --env $Environment"; At = "04:00"; Schedule = "Weekly" }
+    }
+    if ($IncludeCheckdb) {
+        # Fuori dal FULL delle 02:00 e dalla prova delle 04:00. Il trigger è settimanale (domenica):
+        # --first-sunday-only fa lavorare il comando solo la prima domenica del mese.
+        $defs += @{ Kind = "CHECKDB"; Args = "hub_db_checkdb --physical --first-sunday-only --env $Environment"; At = "01:00"; Schedule = "Weekly" }
     }
     if ($AuditArchiveDir) {
         $defs += @{ Kind = "AUDIT"; Args = "audit_archive --run --archive-dir `"$AuditArchiveDir`" --max-minutes 60 --checkpoint"; At = "05:30"; Schedule = "Weekly" }
