@@ -45,7 +45,11 @@ GUIDA = {
                                        "dei cambiamenti, mansionario) e Reparti e costi (reparti, centri di costo)."),
                     ("Competenze", "Formazione (corsi, sessioni, e-learning, copertura), Qualifiche e Abilitazioni "
                                    "(matrice competenze, abilitazioni macchina, refresh semestrale)."),
-                    ("Salute e sicurezza", "le parti Operatività, Sorveglianza sanitaria, Rischi e mansioni, Formazione e DPI. "
+                    ("Salute e sicurezza", "sette sezioni: Cruscotto (numeri che portano dove si lavora, conformità per mansione di "
+                                           "rischio, «Da configurare»), Scadenzario, Conformità (schede Per persona, Per obbligo, "
+                                           "Qualifiche), Sorveglianza sanitaria (Visite in scadenza, Sessioni, Referti), Cambi "
+                                           "mansione, Rischi e mansioni (Mansioni di rischio, Fattori ed esposizioni, Categorie, "
+                                           "Organigramma rischi), DPI. Le schede della sezione accesa stanno a destra delle sezioni. "
                                            "Il numero sulla sezione somma adempimenti aperti, scadenze scadute e referti "
                                            "da rivedere; le visite scadute sono già tra le scadenze."),
                     ("Numeri della dashboard", "dashboard HR, «In elenco» dei Dipendenti e cruscotto qualifiche contano solo "
@@ -359,8 +363,9 @@ GUIDA = {
             "titolo": "Organigramma ufficiale: disegnarlo, pubblicarlo, stamparlo",
             "blocchi": [
                 ("p", "Il «Diagramma» è calcolato dai dati; l'organigramma «Ufficiale» invece lo disegni tu, come in Word, "
-                      "e lo pubblichi con numero di revisione. Il disegno non cambia ruoli, «Riporta a», assegnazioni, capi "
-                      "né permessi: li legge soltanto per nomi, foto e avvisi."),
+                      "oppure lo fai costruire dai ruoli con «⚙ Dai dati», e lo pubblichi con numero di revisione. Il "
+                      "disegno non cambia ruoli, «Riporta a», assegnazioni, capi né permessi: li legge soltanto per "
+                      "nomi, foto e avvisi."),
                 ("ul", [
                     "«＋ Nuovo organigramma»: nome, descrizione e, se vuoi, l'ambito dei ruoli (Produttivo, ISO 45001…). "
                     "Puoi averne più di uno.",
@@ -374,6 +379,23 @@ GUIDA = {
                     "Gruppi («team»): «⬚ Nuovo gruppo» e trascinaci dentro i riquadri; spostando il gruppo si sposta tutto.",
                     "Ogni modifica si salva da sola in bozza («Salvato in bozza alle …»). Ctrl+Z annulla, Ctrl+Y ripete, "
                     "Canc toglie il riquadro scelto, le frecce lo spostano di 10 px, Ctrl+rotella fa lo zoom.",
+                ]),
+                ("p", "«⚙ Dai dati» (nella barra della tela, o «Parti da: Dai ruoli del portale» in «＋ Nuovo "
+                      "organigramma») costruisce il disegno dall'albero dei ruoli («Riporta a»): scegli il ruolo di "
+                      "partenza (di serie quello con più ruoli sotto, di solito il CEO) e «Fino al livello» (di serie "
+                      "tutti). Ogni riquadro è «ruolo + tutti i titolari», quindi quando una persona cambia ruolo il nome "
+                      "si sposta da solo. Con «Chi sta sotto l'ultimo livello va nell'elenco» i ruoli più in basso "
+                      "finiscono nell'elenco collaboratori dell'ultimo riquadro (come l'Allegato C a tre livelli). I ruoli "
+                      "senza superiore e senza sottoposti restano fuori: la finestra li elenca, si collegano con «Riporta "
+                      "a» in Ruoli."),
+                ("ul", [
+                    "«Aggiorna dai dati»: tiene posizioni, colori, testi, linee spostate e riquadri a testo libero, e "
+                    "cambia solo quali ruoli ci sono e sotto chi stanno. I ruoli nuovi entrano in colonna sotto il "
+                    "loro superiore. «Genera di nuovo» rifà il disegno da capo; Ctrl+Z annulla entrambi.",
+                    "«Aggiorna la bozza da sola quando cambiano i ruoli» (di serie acceso): se un ruolo nasce, viene "
+                    "tolto o disattivato, cambia ambito o «Riporta a», la bozza si riallinea da sola e nell'elenco "
+                    "compare «aggiornata dai ruoli del portale». Non pubblica niente: la nuova revisione la pubblichi "
+                    "o la mandi in firma tu. Un organigramma in firma non viene toccato.",
                 ]),
                 ("p", "«☰ Riepilogo modifiche» elenca cosa cambia rispetto alla revisione in vigore: aggiunto, spostato, "
                       "rinominato, modificato, tolto e «solo grafica». Con la firma su portale accesa (di serie) il "
@@ -693,6 +715,19 @@ GUIDA = {
                     "Pronta: cosa manca e, in aula, foglio firme, QR d'aula e locandina.",
                     "«Salta per ora» non perde niente; finché mancano giornate o iscritti la sessione mostra «Riprendi la preparazione».",
                     "Le sessioni «Online: slide + test» usano il loro percorso: slide, test, invio.",
+                ]),
+            ],
+        },
+        {
+            "id": "matrice-qualifiche",
+            "titolo": "Matrice qualifiche (Salute e sicurezza)",
+            "blocchi": [
+                ("ul", [
+                    "Salute e sicurezza → Matrice qualifiche (/anagrafica/sicurezza/matrice/): persone in forza raggruppate per reparto × qualifiche raggruppate per categoria. Colonne = qualifiche richieste da ruolo, mansione o processi MOD.128 più quelle possedute; il clic sul nome della colonna apre la qualifica.",
+                    "Celle: ✓ verde valida, ⚠ gialla in scadenza (entro 90 giorni), ✗ rossa scaduta, ! bordata mancante (richiesta e non posseduta), bordo tratteggiato = posseduta ma non richiesta, · non richiesta.",
+                    "In testa: conformità (qualifiche richieste valide su quelle richieste), «persone da sistemare» (almeno una scaduta o mancante) e «con scadenze vicine»: un clic mostra solo quelle persone. Sotto: reparti, categorie, «Cerca persona o qualifica», legenda.",
+                    "Clic su una cella: scheda a destra con stato, scadenza e chi la richiede; «Rinnova» o «Registra la qualifica» aprono la scheda della persona con il rinnovo già compilato.",
+                    "«⛶ Tutta pagina» (tasto F, Esc per uscire) e «🖨 Stampa A3» (un foglio A3 orizzontale, come a schermo) come nella Skill Matrix; «⬇ CSV» la matrice come a schermo, «Esporta» Excel/PDF una riga per persona.",
                 ]),
             ],
         },

@@ -47,9 +47,23 @@ class SafetySubnavTests(TestCase):
 
     def test_voce_accesa_anche_nelle_sottopagine(self):
         with patch("anagrafica.views._helpers._build_scadenzario_voci", return_value=[]):
-            voci = self._voci(self._gruppi(reverse("anagrafica:visite_mediche_sessioni")))
-        self.assertTrue(voci["visite"]["active"])
+            voci = self._voci(self._gruppi(reverse("anagrafica:esposizioni_rischio_list")))
+        self.assertTrue(voci["fattori"]["active"])
         self.assertFalse(voci["scadenzario"]["active"])
+
+    def test_sette_sezioni_e_schede_solo_dove_servono(self):
+        from .templatetags.anagrafica_extras import _seconda_riga_sicurezza
+        with patch("anagrafica.views._helpers._build_scadenzario_voci", return_value=[]):
+            gruppi = self._gruppi(reverse("anagrafica:matrice_competenze"))
+        self.assertEqual([g["titolo"] for g in gruppi],
+                         ["Cruscotto", "Scadenzario", "Conformità", "Sorveglianza sanitaria", "Cambi mansione",
+                          "Rischi e mansioni", "DPI"])
+        riga = _seconda_riga_sicurezza(gruppi)
+        self.assertEqual([v["label"] for v in riga["voci"]], ["Per persona", "Per obbligo", "Qualifiche"])
+        self.assertTrue(riga["voci"][1]["url"].endswith("?vista=requisiti"))
+        for g in gruppi:
+            g["active"] = g["titolo"] == "Cambi mansione"
+        self.assertEqual(_seconda_riga_sicurezza(gruppi)["voci"], [])
 
     def test_due_livelli_sezione_accesa_e_totale(self):
         with patch("anagrafica.views._helpers._build_scadenzario_voci", return_value=VOCI_SCADUTE):
@@ -68,7 +82,7 @@ class SafetySubnavTests(TestCase):
 
     def test_voci_negate_dall_acl_non_compaiono_e_gruppo_vuoto_sparisce(self):
         sanitarie = {reverse(n) for n in ("anagrafica:visite_mediche_dashboard", "anagrafica:referti_coda",
-                                          "anagrafica:libretto_sanitario_generale")}
+                                          "anagrafica:visite_mediche_sessioni")}
         with patch("anagrafica.views._helpers._build_scadenzario_voci", return_value=[]), \
                 patch("core.middleware.acl_allows_path", side_effect=lambda path, **kw: path not in sanitarie):
             gruppi = self._gruppi(reverse("anagrafica:scadenzario"))
