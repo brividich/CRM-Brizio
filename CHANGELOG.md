@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Matrice qualifiche nello stile della Skill Matrix
+- `anagrafica/templates/anagrafica/pages/matrice_competenze.html`, `anagrafica/views/visite.py` (`matrice_competenze`): persone per reparto, qualifiche per categoria, conformità e «persone da sistemare» / «con scadenze vicine» cliccabili, ricerca, scheda della cella con Rinnova, tutta pagina e stampa A3 su un foglio.
+- `anagrafica/templates/anagrafica/partials/_matrice_schermo_stampa.html` (nuovo): tutta pagina e stampa A3 in comune; `skill_matrix_macchina.html` lo usa al posto del codice proprio.
+- `core/guide_moduli/contenuti/anagrafica.py` (sezione «Matrice qualifiche»), `docs/moduli/anagrafica.md`, `anagrafica/tests_matrice_qualifiche_stile.py`.
+
 ### Backup v2 – B3 Integrità del database e prova di ripristino
 - Prova di ripristino: il `DBCC CHECKDB` sulla copia è per default il controllo logico completo (`BACKUP_DRILL_CHECKDB_MODE=full`, `ALL_ERRORMSGS` senza `PHYSICAL_ONLY`; `physical` resta disponibile) e lascia un `DbIntegrityCheck` per ogni database controllato (origine «Copia della prova di ripristino», tipo, durata, FULL di partenza, errore); un errore di CHECKDB porta la prova a «fallita» senza saltare gli altri controlli (`django_app/core/backup_engine/drill.py`, nuovo `django_app/core/backup_engine/integrity.py`, `django_app/config/settings/base.py`).
 - Avvisi del piano di ripristino: ogni avviso è un oggetto `{"code", "message", "blocking"}` (`plan_version` 2); zip della release ricostruito e release con hotfix sono note non bloccanti, tutti gli altri restano avvisi. La prova di ripristino considera solo i bloccanti: con sole note l'esito è «OK» e le note si leggono nella prova (`django_app/core/backup_engine/restore_plan.py`, `django_app/core/management/commands/hub_restore_plan.py`, `hub_restore_drill.py`, `deployment/scripts/restore-host.ps1` scrive le note come informazioni).

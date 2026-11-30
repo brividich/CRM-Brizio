@@ -2177,6 +2177,10 @@ def matrice_competenze(request):
     Persone: in forza (senza ex dipendenti), nell'ambito del ruolo come il
     cruscotto qualifiche. Filtro reparto + export CSV.
     Accesso: ``_check_hr_permission`` (vista trasversale sul personale).
+
+    Grafica della Skill Matrix (30/11/2026): persone per reparto, colonne per
+    categoria, numeri in testa (``solo=problemi`` / ``solo=scadenza`` filtrano le
+    righe), scheda della cella a destra, tutta pagina e stampa A3 su un foglio.
     """
     if not _helpers._check_hr_permission(request):
         messages.error(request, "Non hai i permessi per la matrice qualifiche.")
@@ -2195,6 +2199,9 @@ def matrice_competenze(request):
     cat_filter = (request.GET.get("categoria") or "").strip().upper()
     if cat_filter not in valid_cats:
         cat_filter = ""
+    solo = (request.GET.get("solo") or "").strip()
+    if solo not in ("problemi", "scadenza"):
+        solo = ""
     oggi = timezone.localdate()
     soglia = oggi + timedelta(days=GIORNI_PREAVVISO)
 
@@ -2246,6 +2253,9 @@ def matrice_competenze(request):
         return "valido"
 
     righe: list[dict] = []
+    conta = {"valido": 0, "in_scadenza": 0, "scaduto": 0, "mancante": 0}
+    richieste_tot = richieste_ok = 0
+    n_problemi = n_scadenza = 0
     for lid, dip in dip_map.items():
         reparto = str(dip.get("reparto") or "").strip()
         if filtro_reparto and reparto.casefold() != filtro_reparto.casefold():
@@ -2256,7 +2266,20 @@ def matrice_competenze(request):
             q = q_map.get((lid, t.id))
             origini = richieste_persona.get(t.id) or []
             celle.append({"stato": _stato(q, bool(origini)), "data": q.data_scadenza if q else None,
-                          "tipo_id": t.id, "richiesta": bool(origini), "perche": ", ".join(origini[:3])})
+                          "tipo_id": t.id, "qualifica": t.nome, "richiesta": bool(origini), "perche": ", ".join(origini[:3])})
+        stati_riga = {c["stato"] for c in celle}
+        problemi = bool(stati_riga & {"scaduto", "mancante"})
+        in_scad = "in_scadenza" in stati_riga
+        n_problemi += problemi
+        n_scadenza += in_scad
+        for c in celle:
+            if c["stato"] in conta:
+                conta[c["stato"]] += 1
+            if c["richiesta"]:
+                richieste_tot += 1
+                richieste_ok += c["stato"] in ("valido", "in_scadenza")
+        if (solo == "problemi" and not problemi) or (solo == "scadenza" and not in_scad):
+            continue
         righe.append({
             "legacy_id": lid,
             "cognome": str(dip.get("cognome") or f"ID {lid}").strip(),
@@ -2264,7 +2287,18 @@ def matrice_competenze(request):
             "reparto": reparto,
             "celle": celle,
         })
-    righe.sort(key=lambda r: (r["cognome"].casefold(), r["nome"].casefold()))
+    righe.sort(key=lambda r: (not r["reparto"], r["reparto"].casefold(), r["cognome"].casefold(), r["nome"].casefold()))
+    gruppi_righe: list[dict] = []
+    for r in righe:
+        nome_rep = r["reparto"] or "Senza reparto"
+        if not gruppi_righe or gruppi_righe[-1]["reparto"] != nome_rep:
+            gruppi_righe.append({"reparto": nome_rep, "righe": []})
+        gruppi_righe[-1]["righe"].append(r)
+    gruppi_colonne: list[dict] = []
+    for t in tipi:
+        if not gruppi_colonne or gruppi_colonne[-1]["categoria"] != t.categoria:
+            gruppi_colonne.append({"categoria": t.categoria, "nome": cat_labels.get(t.categoria, t.categoria), "n": 0})
+        gruppi_colonne[-1]["n"] += 1
     reparti = sorted({str(d.get("reparto") or "").strip() for d in dip_map.values() if str(d.get("reparto") or "").strip()})
 
     if export_csv:
@@ -2288,6 +2322,14 @@ def matrice_competenze(request):
     return render(request, "anagrafica/pages/matrice_competenze.html", {
         "tipi": tipi,
         "righe": righe,
+        "gruppi_righe": gruppi_righe,
+        "gruppi_colonne": gruppi_colonne,
+        "conta": conta,
+        "conformita": round(100 * richieste_ok / richieste_tot) if richieste_tot else None,
+        "richieste_tot": richieste_tot,
+        "n_problemi": n_problemi,
+        "n_scadenza": n_scadenza,
+        "solo": solo,
         "reparti": reparti,
         "filtro_reparto": filtro_reparto,
         "totale": len(righe),
