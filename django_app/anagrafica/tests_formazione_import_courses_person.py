@@ -310,6 +310,46 @@ class ImportCodiceOccupatoDaAltroCorsoTests(TestCase):
         self.assertFalse(TrainingCourse.objects.filter(codice__in=["901", "903"]).exists())
         self.assertEqual(TrainingEnrollment.objects.count(), 0)
 
+    def test_completamento_gia_registrato_con_altra_data_resta_quello_dell_hub(self):
+        from anagrafica.models_formazione import TrainingEmployeeRecord, TrainingEnrollment
+
+        # Primo giro: completamento al 7 agosto.
+        self._run([_row("999", "Corso Nuovo", inizio=date(2026, 6, 3), fine=date(2026, 8, 7))])
+        self.assertEqual(TrainingEmployeeRecord.objects.count(), 1)
+        # Nel gestionale la fine è poi slittata al 4 settembre.
+        rows = [_row("999", "Corso Nuovo", inizio=date(2026, 6, 3), fine=date(2026, 9, 4))]
+
+        dry = self._run(rows, commit=False)
+        self.assertEqual(dry["record_created"], 0)
+        self.assertEqual(dry["completamenti_altra_data"], 1)
+
+        report = self._run(rows)
+
+        self.assertEqual(report["righe_in_errore"], 0)
+        self.assertNotIn("annullato", report)
+        self.assertEqual(report["completamenti_altra_data"], 1)
+        self.assertEqual(report["iscrizioni_invariate"], 1)
+        rec = TrainingEmployeeRecord.objects.get()
+        self.assertEqual(rec.data_completamento, date(2026, 8, 7))
+        self.assertEqual(TrainingEnrollment.objects.get().data_completamento, date(2026, 8, 7))
+        self.assertTrue(any("tenuta la data dell'HUB" in w for w in report["warnings"]))
+
+    def test_completamenti_doppi_storici_non_fanno_fallire_la_riga(self):
+        from anagrafica.models_formazione import TrainingEmployeeRecord
+
+        corso = self._corso("998", "Corso Storico")
+        for _ in range(2):
+            TrainingEmployeeRecord.objects.create(
+                corso=corso, legacy_anagrafica_id=LEGACY_ID_ROSSI,
+                data_completamento=date(2026, 3, 1), idoneo=True,
+            )
+
+        report = self._run([_row("998", "Corso Storico")])
+
+        self.assertEqual(report["righe_in_errore"], 0)
+        self.assertEqual(report["record_created"], 0)
+        self.assertEqual(TrainingEmployeeRecord.objects.filter(corso=corso).count(), 2)
+
     def test_lezioni_su_codice_occupato_da_altro_corso_si_fermano(self):
         report = self._run_lezioni([_riga_lezione(), _riga_lezione()])
 
