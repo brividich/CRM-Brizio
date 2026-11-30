@@ -1,20 +1,62 @@
 {# Sotto-menu di CN-SGI (archivio documentale): libreria per tutti, gestione per chi gestisce. #}
-{# Le letture e i refresh hanno il loro sotto-menu: components/subnav_refresh.html. #}
-{% with un=request.resolver_match.url_name %}
+{# Le voci di gestione stanno in un pannello laterale («Gestione»); letture e refresh hanno components/subnav_refresh.html. #}
+{% with un=request.resolver_match.url_name p=request.path %}
 <nav class="pr-subnav" aria-label="CN-SGI">
   <a href="{% url 'procedure_refresh:libreria' %}" class="pr-subnav-link{% if un == 'libreria' or un == 'libreria_scaffale' or un == 'libreria_documento' %} active{% endif %}">Libreria</a>
   <a href="{% url 'procedure_refresh:libreria_cerca' %}" class="pr-subnav-link{% if un == 'libreria_cerca' %} active{% endif %}">Ricerca</a>
-  {% if is_manager or n_modifiche_mie %}<a href="{% url 'procedure_refresh:modifiche' %}" class="pr-subnav-link{% if 'modifiche' in request.path %} active{% endif %}">Modifiche{% if n_modifiche_mie %} <span class="pr-subnav-badge">{{ n_modifiche_mie }}</span>{% endif %}</a>{% endif %}
+  {% if is_manager or n_modifiche_mie %}<a href="{% url 'procedure_refresh:modifiche' %}" class="pr-subnav-link{% if 'modifiche' in p %} active{% endif %}">Modifiche{% if n_modifiche_mie %} <span class="pr-subnav-badge">{{ n_modifiche_mie }}</span>{% endif %}</a>{% endif %}
   {% if is_manager %}
     <span class="pr-subnav-sep" aria-hidden="true"></span>
-    <a href="{% url 'procedure_refresh:libreria_visibilita' %}" class="pr-subnav-link{% if un == 'libreria_visibilita' %} active{% endif %}">Chi vede cosa</a>
-    <a href="{% url 'procedure_refresh:libreria_scaffali' %}" class="pr-subnav-link{% if un == 'libreria_scaffali' %} active{% endif %}">Scaffali</a>
-    <a href="{% url 'procedure_refresh:libreria_collegamenti' %}" class="pr-subnav-link{% if un == 'libreria_collegamenti' %} active{% endif %}">Collegamenti ai moduli</a>
-    <a href="{% url 'procedure_refresh:libreria_da_rivedere' %}" class="pr-subnav-link{% if un == 'libreria_da_rivedere' %} active{% endif %}">Da rivedere</a>
-    <a href="{% url 'procedure_refresh:document_list' %}" class="pr-subnav-link{% if 'documenti' in request.path %} active{% endif %}">Documenti</a>
-    <a href="{% url 'procedure_refresh:change_request_list' %}" class="pr-subnav-link{% if 'segnalazioni' in request.path %} active{% endif %}">Segnalazioni{% if n_segnalazioni_aperte %} <span class="pr-subnav-badge">{{ n_segnalazioni_aperte }}</span>{% endif %}</a>
-    <a href="{% url 'procedure_refresh:sync_log_list' %}" class="pr-subnav-link{% if 'sync-log' in request.path %} active{% endif %}">Log sync</a>
-    <a href="{% url 'procedure_refresh:admin_dashboard' %}" class="pr-subnav-link{% if un == 'admin_dashboard' %} active{% endif %}">Impostazioni</a>
+    {% if un == 'libreria_visibilita' %}{% firstof "Chi vede cosa" as qui %}{% elif un == 'libreria_scaffali' %}{% firstof "Scaffali" as qui %}{% elif un == 'libreria_collegamenti' %}{% firstof "Collegamenti ai moduli" as qui %}{% elif un == 'libreria_da_rivedere' %}{% firstof "Da rivedere" as qui %}{% elif 'documenti' in p or 'revisioni' in p %}{% firstof "Documenti" as qui %}{% elif 'segnalazioni' in p %}{% firstof "Segnalazioni" as qui %}{% elif 'sync-log' in p %}{% firstof "Log sync" as qui %}{% elif un == 'admin_dashboard' %}{% firstof "Impostazioni" as qui %}{% else %}{% firstof "" as qui %}{% endif %}
+    <button type="button" class="pr-subnav-link cn-gest-apri{% if qui %} active{% endif %}" data-cn-gest-apri aria-haspopup="dialog" aria-controls="cn-gest">
+      Gestione{% if qui %} · {{ qui }}{% endif %}{% if n_segnalazioni_aperte %} <span class="pr-subnav-badge" title="Segnalazioni aperte">{{ n_segnalazioni_aperte }}</span>{% endif %} <span aria-hidden="true">☰</span>
+    </button>
   {% endif %}
 </nav>
+{% if is_manager %}
+<div class="cn-gest-velo" data-cn-gest-chiudi hidden></div>
+<aside class="cn-gest" id="cn-gest" role="dialog" aria-modal="true" aria-label="Gestione di CN-SGI" hidden>
+  <div class="cn-gest-h"><b>Gestione di CN-SGI</b><button type="button" class="cn-gest-x" data-cn-gest-chiudi aria-label="Chiudi">✕</button></div>
+  <nav class="cn-gest-b">
+    <h4>Documenti</h4>
+    <a href="{% url 'procedure_refresh:document_list' %}"{% if qui == 'Documenti' %} class="on"{% endif %}><b>Documenti</b><small>Elenco, revisioni, presa visione richiesta</small></a>
+    <a href="{% url 'procedure_refresh:change_request_list' %}"{% if qui == 'Segnalazioni' %} class="on"{% endif %}><b>Segnalazioni{% if n_segnalazioni_aperte %} <span class="pr-subnav-badge">{{ n_segnalazioni_aperte }}</span>{% endif %}</b><small>Correzioni proposte da chi legge</small></a>
+    <a href="{% url 'procedure_refresh:libreria_da_rivedere' %}"{% if qui == 'Da rivedere' %} class="on"{% endif %}><b>Da rivedere</b><small>Documenti vecchi, citati che mancano, senza testo</small></a>
+    <h4>Libreria</h4>
+    <a href="{% url 'procedure_refresh:libreria_visibilita' %}"{% if qui == 'Chi vede cosa' %} class="on"{% endif %}><b>Chi vede cosa</b><small>Scaffali, sezioni o documenti riservati ad alcuni ruoli</small></a>
+    <a href="{% url 'procedure_refresh:libreria_scaffali' %}"{% if qui == 'Scaffali' %} class="on"{% endif %}><b>Scaffali</b><small>Nome, colore, copertina e certificazione</small></a>
+    <a href="{% url 'procedure_refresh:libreria_collegamenti' %}"{% if qui == 'Collegamenti ai moduli' %} class="on"{% endif %}><b>Collegamenti ai moduli</b><small>Quali documenti compaiono nelle pagine dell'HUB</small></a>
+    <h4>Cartella SGI</h4>
+    <a href="{% url 'procedure_refresh:sync_log_list' %}"{% if qui == 'Log sync' %} class="on"{% endif %}><b>Log sync</b><small>Cosa è cambiato a ogni sincronizzazione</small></a>
+    <a href="{% url 'procedure_refresh:admin_dashboard' %}"{% if qui == 'Impostazioni' %} class="on"{% endif %}><b>Impostazioni</b><small>Sincronizzazione, nome e logo del modulo</small></a>
+  </nav>
+</aside>
+<style>
+.cn-gest-apri { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font: inherit; font-size: var(--fs-sm, 12px); font-weight: 800; }
+.cn-gest-velo { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); z-index: 1200; }
+.cn-gest { position: fixed; top: 0; right: 0; bottom: 0; width: min(380px, 100vw); background: var(--surface, #fff); border-left: 1px solid var(--border, #e2e8f0); box-shadow: -18px 0 40px -20px rgba(15, 23, 42, .5); z-index: 1201; display: flex; flex-direction: column; }
+.cn-gest[hidden], .cn-gest-velo[hidden] { display: none; }
+.cn-gest-h { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px; border-bottom: 1px solid var(--border, #e2e8f0); font-size: 15px; }
+.cn-gest-x { border: 0; background: none; font-size: 16px; cursor: pointer; color: var(--text-light, #64748b); padding: 4px 8px; border-radius: 6px; }
+.cn-gest-x:hover { background: var(--bg, #f1f5f9); }
+.cn-gest-b { overflow: auto; padding: 8px 10px 18px; display: flex; flex-direction: column; gap: 2px; }
+.cn-gest-b h4 { margin: 12px 8px 4px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--text-light, #64748b); }
+.cn-gest-b a { display: flex; flex-direction: column; gap: 1px; padding: 8px 10px; border-radius: 8px; text-decoration: none; color: var(--text, #0f172a); }
+.cn-gest-b a:hover { background: var(--bg, #f1f5f9); }
+.cn-gest-b a.on { background: var(--bg, #f1f5f9); box-shadow: inset 3px 0 0 var(--accent, #f97316); }
+.cn-gest-b a b { font-size: 13.5px; }
+.cn-gest-b a small { font-size: 12px; color: var(--text-mid, #475569); }
+@media (max-width: 640px) { .cn-gest { width: 100vw; } }
+</style>
+<script>
+(function () {
+  var apri = document.querySelector("[data-cn-gest-apri]"), pan = document.getElementById("cn-gest"), velo = document.querySelector(".cn-gest-velo");
+  if (!apri || !pan) return;
+  function mostra(si) { pan.hidden = !si; velo.hidden = !si; apri.setAttribute("aria-expanded", si ? "true" : "false"); if (si) { var a = pan.querySelector("a.on, a"); if (a) a.focus(); } else { apri.focus(); } }
+  apri.addEventListener("click", function () { mostra(true); });
+  document.querySelectorAll("[data-cn-gest-chiudi]").forEach(function (b) { b.addEventListener("click", function () { mostra(false); }); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !pan.hidden) mostra(false); });
+})();
+</script>
+{% endif %}
 {% endwith %}

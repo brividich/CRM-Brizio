@@ -102,8 +102,17 @@ SEZIONI: list[dict] = [
         "titolo": "Le letture e i refresh",
         "blocchi": [
             ("p", "Le procedure da rileggere non sono più in CN-SGI: hanno il loro modulo, «Refresh procedure», con la sua guida. "
-                  "In «Libreria» la fila «Da leggere per te» mostra i documenti che ti restano e porta lì."),
+                  "In «Libreria», sotto la ricerca, la riga «Hai N documenti da rileggere» dice quanti ne restano e porta lì con «Continua in Refresh procedure →»."),
             ("p", "Le correzioni che proponi dalla scheda di un documento («Segnala») le segui in «Refresh procedure» → «Le mie letture», riquadro «Le mie segnalazioni»."),
+        ],
+    },
+    {
+        "id": "gestione",
+        "titolo": "Il pannello «Gestione» (per chi gestisce)",
+        "blocchi": [
+            ("p", "Nel sotto-menu ci sono solo Libreria, Ricerca e Modifiche. Chi gestisce CN-SGI ha in più «Gestione ☰»: si apre un pannello a destra con "
+                  "Documenti, Segnalazioni (con il numero di quelle aperte), Da rivedere, Chi vede cosa, Scaffali, Collegamenti ai moduli, Log sync e Impostazioni. "
+                  "Quando sei in una di queste pagine il pulsante ne mostra il nome, per esempio «Gestione · Scaffali»."),
         ],
     },
     {

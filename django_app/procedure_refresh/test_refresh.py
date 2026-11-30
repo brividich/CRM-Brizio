@@ -85,6 +85,16 @@ class LettureTests(Base):
         resp = self.client.get(reverse("procedure_refresh:my_assignments"))
         self.assertContains(resp, "Niente da leggere")
 
+    def test_libreria_riga_del_refresh_e_pannello_gestione(self):
+        self.refresh([self.doc("RF-H1"), self.doc("RF-H2")], [self.gestore])
+        self.client.force_login(self.gestore)
+        resp = self.client.get(reverse("procedure_refresh:libreria"))
+        self.assertContains(resp, "Hai 2 documenti da rileggere")
+        self.assertContains(resp, "Continua in Refresh procedure")
+        self.assertNotContains(resp, "Da leggere per te")
+        self.assertContains(resp, "data-cn-gest-apri")
+        self.assertContains(resp, 'id="cn-gest"')
+
     def test_sotto_menu_separati(self):
         self.client.force_login(self.gestore)
         resp = self.client.get(reverse("procedure_refresh:my_assignments"))

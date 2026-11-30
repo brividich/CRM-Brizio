@@ -27,7 +27,7 @@ GUIDA = {
             "titolo": "Leggere una procedura assegnata",
             "blocchi": [
                 ("p", "Le procedure da rileggere sono nel modulo «Refresh procedure» (guida a parte): cosa cambia, lettura e conferma con le note. "
-                      "In CN-SGI la fila «Da leggere per te» porta lì. Se trovi un errore, dalla scheda del documento «Segnala» → «Invia la segnalazione»."),
+                      "Nella Libreria di CN-SGI la riga «Hai N documenti da rileggere» porta lì. Se trovi un errore, dalla scheda del documento «Segnala» → «Invia la segnalazione»."),
             ],
         },
         {
