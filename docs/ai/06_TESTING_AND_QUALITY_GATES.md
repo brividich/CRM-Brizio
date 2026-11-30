@@ -33,7 +33,7 @@ Questo aggiornamento è parte integrante di ogni task, non un'attività opzional
 
 Ad ogni bump di versione (es. `0.7.3 -> 0.7.4`) aggiornare TUTTI questi file, senza eccezioni. Il release guard (`tools/release_guard.ps1`) verifica ognuno di essi e blocca il packaging se uno solo e fuori allineamento.
 
-**Automatico:** `python tools/bump_version.py X.Y.Z` (da un worktree o dal repo; `--dry-run` per vedere, `--data AAAA-MM-GG`, `--no-changelog`) aggiorna tutti i file elencati qui sotto, apre `## X.Y.Z - data` nel CHANGELOG spostandoci le voci di `[Unreleased]` e allinea anche i tre file di `doc/` ignorati da git (`START_HERE`, `TESTING`, `ARCHITETTURA_...`), che esistono solo nel checkout principale e che lo script trova da solo. Rilanciato con la versione corrente non cambia date: allinea solo i file rimasti indietro. Restano a mano `config\test\.env`/`config\prod\.env` sul server e il tag `prod-vX.Y.Z`.
+**Automatico:** `python tools/bump_version.py X.Y.Z` (da un worktree o dal repo; `--dry-run` per vedere, `--data AAAA-MM-GG`, `--no-changelog`) aggiorna tutti i file elencati qui sotto, apre `## X.Y.Z - data` nel CHANGELOG spostandoci le voci di `[Unreleased]` e allinea anche i tre file di `doc/` ignorati da git (`START_HERE`, `TESTING`, `ARCHITETTURA_...`), che esistono solo nel checkout principale e che lo script trova da solo. Rilanciato con la versione corrente non cambia date: allinea solo i file rimasti indietro. Resta a mano solo il tag `prod-vX.Y.Z`: il `.env` del server non va più toccato (vedi sotto).
 
 ### File codice (hardcode da aggiornare)
 
@@ -45,7 +45,7 @@ Ad ogni bump di versione (es. `0.7.3 -> 0.7.4`) aggiornare TUTTI questi file, se
 ### File configurazione
 
 1. `django_app/.env.example` — `APP_VERSION=X.Y.Z` + tutte le `APP_VERSION_*`
-2. `config\test\.env` e `config\prod\.env` — `APP_VERSION=X.Y.Z` (source of truth runtime deploy)
+2. `config\test\.env` e `config\prod\.env` sul server — **non serve più** (dal 30/11/2026): la versione mostrata viene dal file `VERSION` della release attiva; `APP_VERSION`/`APP_VERSION_*` del `.env` valgono solo se `VERSION` manca.
 
 ### File documentazione (tutti devono mostrare la versione nel frontmatter/header)
 
@@ -63,7 +63,7 @@ Ad ogni bump di versione (es. `0.7.3 -> 0.7.4`) aggiornare TUTTI questi file, se
 ### Regole operative
 
 - I default codice leggono da `VERSION` tramite `config/app_version.py`; evitare ulteriori hardcode.
-- Il file `.env` runtime ha precedenza sui default nel codice: se non viene aggiornato, UI e wizard mostrano il valore precedente.
+- Il file `VERSION` della release ha precedenza sul `.env` runtime (`config/app_version.py` `resolve_app_version`, usato da `settings/base.py`): `APP_VERSION` e `APP_VERSION_*` del `.env` sono solo il ripiego se `VERSION` manca. Il wizard di installazione scrive ancora `APP_VERSION` nel `.env`, senza effetto.
 - Dopo ogni modifica a `setup_wizard.py` rigenerare `deployment/dist/SetupWizard.exe` (vedi sezione Setup Wizard).
 
 ### Numerazione delle versioni e tag di produzione (09/11/2026)
@@ -71,7 +71,7 @@ Ad ogni bump di versione (es. `0.7.3 -> 0.7.4`) aggiornare TUTTI questi file, se
 - **Storico non bloccante (decisione del 09/11/2026)**: si rilascia anche 3-4 volte al giorno e nessun passaggio formale deve fermare un deploy. Obbligatori e gratuiti: voce nel CHANGELOG `[Unreleased]` a ogni modifica e `BUILD_INFO.json` con il commit in ogni pacchetto. **Una versione a settimana** (di norma il venerdì, o quando lo chiede l'utente): bump con la checklist qui sopra, sezione `## X.Y.Z - data` che raccoglie le voci della settimana, tag `prod-vX.Y.Z` sul commit in PROD. Minor (`1.N.0`) se nella settimana sono entrate app, permessi o migrazioni nuove; patch (`1.N.k`) altrimenti. Nessuna RFC, nessun registro, nessuna autorizzazione preventiva: la documentazione ISO 27001 in OneDrive (`Documenti/Portale Novicrom/ISO27001_Change_Management_HUB`) è un allegato per l'audit, non un passaggio del flusso.
 - **Tag `prod-vX.Y.Z`** sul commit effettivamente attivato in PROD (lo stesso di `current\BUILD_INFO.json`), annotato con la data del deploy. È l'evidenza che collega versione, commit e pacchetto.
 - **Storico regolarizzato**: dal 16/10 al 09/11/2026 sono andati in PROD 59 pacchetti tutti etichettati 1.6.8. Il CHANGELOG è stato ripartito a posteriori per settimana di rilascio usando la prima comparsa di ogni voce nella storia Git: `1.7.0` (19-23/10, tag su `7194a206`), `1.8.0` (26-30/10, `dd2e38ea`), `1.9.0` (01-06/11, `9873bab8`), `1.9.1` (08/11), `1.10.0` (voci dal 09/11 al 29/11, versione corrente; il tag va messo al deploy). Le sezioni retroattive non vanno riordinate: una voce datata a mano resta dov'è.
-- `config\test\.env` e `config\prod\.env` sul server portano `APP_VERSION`: vanno allineati al deploy (`deploy-release.ps1` copia il `.env` dell'ambiente), altrimenti la UI mostra la versione precedente.
+- `config\test\.env` e `config\prod\.env` sul server portano ancora `APP_VERSION`, ma dal 30/11/2026 non contano: la UI mostra la versione del file `VERSION` del pacchetto attivo, quindi al deploy non c'è niente da allineare.
 
 ---
 

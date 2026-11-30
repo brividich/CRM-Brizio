@@ -54,6 +54,25 @@ def load_app_version(default: str = DEFAULT_APP_VERSION) -> str:
     return _normalize(first_line, default)
 
 
+def version_file_present() -> bool:
+    """True se la release ha un file VERSION leggibile e non vuoto."""
+    return bool(load_app_version(""))
+
+
+def resolve_app_version(env_value: str | None, default: str = DEFAULT_APP_VERSION) -> str:
+    """Versione dell'app: vince il file VERSION della release, il .env è solo il ripiego.
+
+    Prima APP_VERSION del .env del server aveva la precedenza: a ogni bump andava
+    allineato a mano in config\\test\\.env e config\\prod\\.env, altrimenti la UI
+    mostrava la versione vecchia. Il file VERSION viaggia nel pacchetto, quindi la
+    versione mostrata è sempre quella della release attiva.
+    """
+    from_file = load_app_version("")
+    if from_file:
+        return from_file
+    return _normalize(env_value or "", default)
+
+
 def build_module_version_env_block(app_version: str) -> str:
     version = _normalize(app_version, load_app_version())
     return "\n".join(f"{env_key}={version}" for env_key in MODULE_VERSION_ENV_KEYS)
