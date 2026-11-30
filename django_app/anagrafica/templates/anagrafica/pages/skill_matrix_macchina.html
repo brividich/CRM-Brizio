@@ -104,6 +104,32 @@ body.theme-dark .sm-t tr.sel td,body.theme-dark .sm-t tr.sel td.nm{background:rg
 body.theme-dark .sm-exp-m a{color:var(--text)}body.theme-dark .sm-exp-m a:hover{background:#17233d}
 body.theme-dark .sm-tab.active{color:var(--text)}body.theme-dark .sm-tabs{border-color:var(--border)}
 body.theme-dark .sm-c.vu{border-color:#334155}
+/* Tutta pagina (30/11/2026): la matrice copre il portale; con il browser anche a schermo intero. */
+.sm-full.sm-max{position:fixed;inset:0;z-index:950;background:#f4f7fb;overflow:auto;padding:10px 14px;margin:0}
+.sm-full.sm-max .sm-wrap{min-height:0}
+body.sm-max-on{overflow:hidden}
+body.theme-dark .sm-full.sm-max{background:var(--bg,#0b1424)}
+#sm-schermo[aria-pressed="true"]{background:#0c2545;color:#fff;border-color:#0c2545}
+/* Stampa: un solo foglio A3 orizzontale, la matrice come a schermo rimpicciolita per starci. */
+#sm-stampa{display:none}
+@media print{
+  @page{size:A3 landscape;margin:7mm}
+  body.sm-in-stampa>*:not(#sm-stampa){display:none!important}
+  body.sm-in-stampa{background:#fff!important;margin:0!important;padding:0!important;overflow:visible!important}
+  #sm-stampa{display:block!important}
+}
+#sm-stampa{color:#0c2545;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#sm-stampa .st-h{display:flex;justify-content:space-between;align-items:baseline;gap:16px;font-size:13px;margin:0 0 6px}
+#sm-stampa .st-h b{font-size:18px}
+#sm-stampa .sm-t{width:100%!important}
+#sm-stampa .sm-t thead,#sm-stampa .sm-t .nm,#sm-stampa .sm-t tr.rep td{position:static!important}
+#sm-stampa .sm-t th,#sm-stampa .sm-t td{border-bottom:1px solid #cbd5e1}
+#sm-stampa .sm-t td+td,#sm-stampa .sm-t th+th{border-left:1px solid #eef2f7}
+#sm-stampa .sm-c.vu{border:0}
+#sm-stampa .sm-c{cursor:default;box-shadow:none}
+#sm-stampa input[type=checkbox]{display:none}
+#sm-stampa .st-leg{display:flex;flex-wrap:wrap;gap:12px;font-size:11px;color:#475569;margin-top:6px}
+#sm-stampa .st-leg .sm-c{width:18px;height:15px;line-height:15px;font-size:10px}
 </style>
 {% endblock %}
 
@@ -121,6 +147,8 @@ body.theme-dark .sm-c.vu{border-color:#334155}
     <span class="sm-info">livelli I/L/U/O {% info_hint "livelli_ilou" %} · operativo da <b>{{ config.soglia_operativa }}</b> ({{ config.get_soglia_operativa_display }})</span>
     <div class="sm-acts">
       <a href="{% url 'guida_modulo' 'anagrafica' %}#skill-matrix" class="hr-btn hr-btn-outline" title="Come funziona questa pagina">? Guida</a>
+      {% if not matrice_vuota %}<button type="button" class="hr-btn hr-btn-outline" id="sm-schermo" aria-pressed="false" title="La matrice a tutta pagina (tasto F); di nuovo o Esc per tornare">⛶ Tutta pagina</button>
+      <button type="button" class="hr-btn hr-btn-outline" id="sm-stampa-btn" title="Un solo foglio A3 orizzontale con la matrice come a schermo (filtri e ricerca compresi)">🖨 Stampa A3</button>{% endif %}
       {% if can_impostazioni %}<a href="{% url 'anagrafica:skm_impostazioni' %}" class="hr-btn hr-btn-outline" title="Soglia operativa, CAR, uomo-solo, etichette">⚙ Impostazioni</a>{% endif %}
       <a href="{% url 'scadenze_globali' %}?sorgente=qualifiche" class="hr-btn hr-btn-outline" title="Verifiche semestrali, emissioni da approvare, abilitazioni da sospendere">Scadenzario</a>
       <a href="{% url 'anagrafica:skm_emissioni' %}" class="hr-btn hr-btn-outline" title="Emissioni del MOD.187 approvate e firmate (MT CN 06 §8.5)">Emissioni MOD.187</a>
@@ -128,8 +156,8 @@ body.theme-dark .sm-c.vu{border-color:#334155}
         <summary class="hr-btn hr-btn-primary">⬇ Esporta ▾</summary>
         <div class="sm-exp-m">
           <a href="?{{ qs_base }}{% if qs_base %}&amp;{% endif %}format=xlsx" data-exp="xlsx">Excel<small>la matrice come a schermo, con totali per livello</small></a>
-          <a href="?{{ qs_base }}{% if qs_base %}&amp;{% endif %}format=pdf_hub" target="_blank" data-exp="pdf_hub">PDF · Report HUB<small>numeri chiave, celle a colori, operativi per colonna e persona</small></a>
-          <a href="?{{ qs_base }}{% if qs_base %}&amp;{% endif %}format=pdf_mod" target="_blank" data-exp="pdf_mod">PDF · MOD.187<small>il modulo SGI: CAR e reparti, totali I/L/U/O, firma CEO</small></a>
+          <a href="?{{ qs_base }}{% if qs_base %}&amp;{% endif %}format=pdf_hub" target="_blank" data-exp="pdf_hub">PDF · Report HUB<small>un foglio A3: numeri chiave, celle a colori, operativi per colonna e persona</small></a>
+          <a href="?{{ qs_base }}{% if qs_base %}&amp;{% endif %}format=pdf_mod" target="_blank" data-exp="pdf_mod">PDF · MOD.187<small>un foglio A3, il modulo SGI: CAR e reparti, totali I/L/U/O, firma CEO</small></a>
           <a href="?{{ qs_base }}{% if qs_base %}&amp;{% endif %}format=csv" data-exp="csv">CSV<small>testo separato da punto e virgola</small></a>
         </div>
       </details>
@@ -215,7 +243,7 @@ body.theme-dark .sm-c.vu{border-color:#334155}
                 {% if r.disp_stato == 'assente' %}<span class="sm-disp ass" title="{% for a in r.disp_assenze %}{{ a.tipo }} {{ a.data_inizio|date:'d/m' }}–{{ a.data_fine|date:'d/m' }}{% if not forloop.last %}; {% endif %}{% endfor %}">assente</span>{% elif r.disp_stato == 'da_confermare' %}<span class="sm-disp dub">da confermare</span>{% endif %}
               </label></td>
               {% for cell, cid in r.celle_ui %}
-              <td>{% if cell %}<button type="button" class="sm-c {{ cell.livello }}{% if cell.arretrata %} ar{% endif %}{% if cell.sospesa %} so{% endif %}{% if cell.sotto %} st{% endif %}{% if cell.da_sospendere %} ds{% elif cell.req_in_scadenza %} rq{% endif %}" data-k="{{ r.lid }}-{{ cid }}" title="{{ cell.livello }}{% if cell.da_sospendere %} · DA SOSPENDERE: {{ cell.req_ko|join:', ' }} scaduto o mancante{% elif cell.req_in_scadenza %} · requisito in scadenza{% endif %}{% if cell.sospesa %} · sospesa{% endif %}{% if cell.arretrata %} · da rivalutare{% endif %}{% if cell.sotto %} · sotto il richiesto ({{ cell.richiesto }}){% endif %}">{{ cell.livello }}</button>{% elif can_manage %}<button type="button" class="sm-c vu" data-k="{{ r.lid }}-{{ cid }}" title="Non in lista: clic per abilitare" aria-label="Abilita"></button>{% endif %}</td>
+              <td>{% if cell %}<button type="button" class="sm-c {{ cell.livello }}{% if cell.arretrata %} ar{% endif %}{% if cell.sospesa %} so{% endif %}{% if cell.sotto %} st{% endif %}{% if cell.da_sospendere %} ds{% elif cell.req_in_scadenza %} rq{% endif %}" data-k="{{ r.lid }}-{{ cid }}" title="{{ cell.livello }}{% if cell.da_sospendere %} · DA SOSPENDERE: {{ cell.req_ko|join:', ' }} scaduto o mancante{% elif cell.req_in_scadenza %} · requisito in scadenza{% endif %}{% if cell.sospesa %} · sospesa{% endif %}{% if cell.arretrata %} · da rivalutare{% endif %}{% if cell.sotto %} · sotto il richiesto ({{ cell.richiesto }}){% endif %}">{{ cell.livello }}</button>{% elif can_manage %}<button type="button" class="sm-c vu" data-k="{{ r.lid }}-{{ cid }}" title="Non in lista: clic per la scheda e la richiesta di abilitazione" aria-label="Chiedi l'abilitazione"></button>{% endif %}</td>
               {% endfor %}
             </tr>
             {% endfor %}
@@ -284,6 +312,50 @@ document.querySelectorAll("dialog [data-chiudi]").forEach(function(b){b.addEvent
     var on=this.checked; t.querySelectorAll("tbody tr[data-lid]").forEach(function(tr){if(tr.style.display!=="none") tr.querySelector(".sm-sel").checked=on;}); sel();
   });
   document.getElementById("sm-bar-x").addEventListener("click",function(){t.querySelectorAll(".sm-sel").forEach(function(c){c.checked=false;}); document.getElementById("sm-tutti").checked=false; sel();});
+  // tutta pagina: copre il portale e, se il browser lo consente, va a schermo intero
+  var shell=document.querySelector(".sm-full"), bSch=document.getElementById("sm-schermo");
+  function altoMax(){ if(shell.classList.contains("sm-max")){ wrap.style.maxHeight=Math.max(320,window.innerHeight-wrap.getBoundingClientRect().top-14)+"px"; } else { alto(); } }
+  function setMax(on,full){
+    shell.classList.toggle("sm-max",on); document.body.classList.toggle("sm-max-on",on); bSch.setAttribute("aria-pressed",on?"true":"false");
+    try{ localStorage.setItem("skm_tutta_pagina",on?"1":"0"); }catch(e){}
+    if(on&&full&&document.documentElement.requestFullscreen&&!document.fullscreenElement){ document.documentElement.requestFullscreen().catch(function(){}); }
+    if(!on&&document.fullscreenElement&&document.exitFullscreen){ document.exitFullscreen().catch(function(){}); }
+    shell.scrollTop=0; setTimeout(altoMax,60);
+  }
+  bSch.addEventListener("click",function(){ setMax(!shell.classList.contains("sm-max"),true); });
+  document.addEventListener("fullscreenchange",function(){ if(!document.fullscreenElement&&shell.classList.contains("sm-max")){ setMax(false,false); } else { setTimeout(altoMax,60); } });
+  document.addEventListener("keydown",function(e){
+    if((e.target.closest&&e.target.closest("input,textarea,select,[contenteditable]"))||e.ctrlKey||e.metaKey||e.altKey||document.querySelector("dialog[open]")) return;
+    if(e.key==="f"||e.key==="F"){ e.preventDefault(); setMax(!shell.classList.contains("sm-max"),true); }
+    else if(e.key==="Escape"&&shell.classList.contains("sm-max")&&!pan.classList.contains("on")){ setMax(false,false); }
+  },true);
+  window.addEventListener("resize",function(){ setTimeout(altoMax,30); });
+  try{ if(localStorage.getItem("skm_tutta_pagina")==="1"){ setMax(true,false); } }catch(e){}
+  // stampa A3: copia della matrice come a schermo, rimpicciolita per stare in un foglio
+  var A3W=Math.floor((420-14)/25.4*96), A3H=Math.floor((297-14)/25.4*96);
+  function preparaStampa(){
+    var vecchio=document.getElementById("sm-stampa"); if(vecchio) vecchio.remove();
+    var box=document.createElement("div"); box.id="sm-stampa";
+    var filtri=[].slice.call(document.querySelectorAll(".sm-tool .sm-chip.on")).map(function(c){return c.textContent.trim();}).join(" · ");
+    var cerca=document.getElementById("sm-cerca").value.trim();
+    var h=document.createElement("div"); h.className="st-h";
+    var tit=document.createElement("span"); tit.innerHTML="<b>Skill Matrix</b> &nbsp;MOD.187 · livelli I/L/U/O";
+    var fil=document.createElement("span"); fil.textContent=filtri+(cerca?" · ricerca «"+cerca+"»":"");
+    var quando=document.createElement("span"); quando.textContent="Stampata il "+new Date().toLocaleString("it-IT",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
+    h.appendChild(tit); h.appendChild(fil); h.appendChild(quando); box.appendChild(h);
+    var tab=t.cloneNode(true); tab.removeAttribute("id"); tab.querySelectorAll(".sm-c.on").forEach(function(b){b.classList.remove("on");}); box.appendChild(tab);
+    var leg=document.querySelector(".sm-legd .sm-leg"); if(leg){ var l=leg.cloneNode(true); l.className="st-leg"; box.appendChild(l); }
+    box.style.cssText="display:block;position:absolute;left:-100000px;top:0;width:max-content";
+    document.body.appendChild(box);
+    // scala per stare nel foglio, poi la tabella si allarga fino al bordo (colonne più larghe)
+    var z=Math.min(1.6,A3W/box.scrollWidth,A3H/box.scrollHeight)*0.97;
+    box.style.cssText="width:"+Math.floor(A3W*0.97/z)+"px"; box.style.zoom=z.toFixed(4);
+    document.body.classList.add("sm-in-stampa");
+  }
+  function finisciStampa(){ document.body.classList.remove("sm-in-stampa"); var b=document.getElementById("sm-stampa"); if(b) b.remove(); }
+  window.addEventListener("beforeprint",preparaStampa);
+  window.addEventListener("afterprint",finisciStampa);
+  document.getElementById("sm-stampa-btn").addEventListener("click",function(){ window.print(); });
 })();
 </script>
 {% endblock %}
