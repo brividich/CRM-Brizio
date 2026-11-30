@@ -89,7 +89,7 @@ body.theme-dark .oue-nota--avv { background:#431407; color:#fed7aa; border-color
         {% else %}Mai pubblicato{% endif %}
       </div>
       {% if puo_disegnare and r.org.bozza is not None and r.rev %}
-        <div class="oue-nota oue-nota--bozza">✎ Bozza Rev.{{ r.rev.numero|add:1 }} in corso · {{ r.n_modifiche }} modific{{ r.n_modifiche|pluralize:"a,he" }}{% if r.org.bozza_aggiornata_da %} · {{ r.org.bozza_aggiornata_da.get_full_name|default:r.org.bozza_aggiornata_da.username }}{% endif %}{% if r.org.bozza_aggiornata_il %}, {{ r.org.bozza_aggiornata_il|date:"d/m H:i" }}{% endif %}</div>
+        <div class="oue-nota oue-nota--bozza">✎ Bozza Rev.{{ r.rev.numero|add:1 }} in corso · {{ r.n_modifiche }} modific{{ r.n_modifiche|pluralize:"a,he" }}{% if r.org.bozza_aggiornata_da %} · {{ r.org.bozza_aggiornata_da.get_full_name|default:r.org.bozza_aggiornata_da.username }}{% else %} · aggiornata dai ruoli del portale{% endif %}{% if r.org.bozza_aggiornata_il %}, {{ r.org.bozza_aggiornata_il|date:"d/m H:i" }}{% endif %}</div>
       {% endif %}
       {% if r.in_firma %}<div class="oue-nota oue-nota--firma">✍ Rev.{{ r.in_firma.numero_revisione }} in firma · tocca a {{ r.casella.etichetta }} ({{ r.casella.chi }}){% if r.tocca_a_me %} · <b>tocca a te</b>{% endif %}</div>{% endif %}
       {% if r.n_avvisi %}<div class="oue-nota oue-nota--avv">⚠ {{ r.n_avvisi }} avvis{{ r.n_avvisi|pluralize:"o,i" }}: il disegno non corrisponde più ai dati del portale</div>{% endif %}
@@ -191,6 +191,26 @@ document.getElementById("oueStampaForm").addEventListener("submit", function (e)
         </select>
       </label>
       <div class="oue-meta">Con un ambito, la tela segnala i ruoli di quell'ambito che hanno persone ma non sono disegnati.</div>
+      {% if vertici %}
+      <label>Parti da
+        <select name="parti" id="oueParti" data-no-search>
+          <option value="dati">Dai ruoli del portale (si aggiorna da solo)</option>
+          <option value="vuoto">Tela vuota, disegno a mano</option>
+        </select>
+      </label>
+      <div class="oue-dati" id="oueDati" style="display:flex;flex-direction:column;gap:8px">
+        <div style="display:grid;grid-template-columns:2fr 1fr;gap:8px">
+          <label>Ruolo di partenza
+            <select name="radice" id="oueRadice" data-no-search>
+              {% for v in vertici %}<option value="{{ v.id }}" data-livelli="{{ v.livelli }}">{{ v.nome }}{% if v.sigla %} ({{ v.sigla }}){% endif %} · {{ v.livelli }} livell{{ v.livelli|pluralize:"o,i" }}</option>{% endfor %}
+            </select>
+          </label>
+          <label>Fino al livello<select name="livelli" id="oueLivelli" data-no-search></select></label>
+        </div>
+        <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="elenchi" value="1" checked> Chi sta sotto l'ultimo livello va nell'elenco dell'ultimo riquadro</label>
+        <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="auto" value="1" checked> Aggiorna la bozza da sola quando cambiano i ruoli</label>
+      </div>
+      {% endif %}
     </div>
     <footer>
       <button type="button" class="hr-btn hr-btn-ghost" onclick="this.closest('dialog').close()">Annulla</button>
@@ -198,5 +218,21 @@ document.getElementById("oueStampaForm").addEventListener("submit", function (e)
     </footer>
   </form>
 </dialog>
+{% if vertici %}
+<script>
+(function () {
+  var parti = document.getElementById("oueParti"), box = document.getElementById("oueDati");
+  var radice = document.getElementById("oueRadice"), livelli = document.getElementById("oueLivelli");
+  function opzioni() {
+    var max = Number(radice.selectedOptions[0].dataset.livelli) || 1, h = "";
+    for (var i = 1; i <= max; i++) h += '<option value="' + i + '">' + i + (i === max ? " (tutti)" : "") + "</option>";
+    livelli.innerHTML = h; livelli.value = String(max);
+  }
+  radice.addEventListener("change", opzioni);
+  parti.addEventListener("change", function () { box.style.display = parti.value === "dati" ? "flex" : "none"; });
+  opzioni();
+})();
+</script>
+{% endif %}
 {% endif %}
 {% endblock %}

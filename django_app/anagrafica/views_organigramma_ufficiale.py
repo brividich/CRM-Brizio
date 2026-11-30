@@ -21,6 +21,7 @@ from django.views.decorators.http import require_GET, require_POST
 from core.audit import log_action
 
 from .models import AmbitoRuolo, OrganigrammaRevisione, OrganigrammaUfficiale
+from .services import organigramma_genera as gen
 from .services import organigramma_ufficiale as svc
 from .views import _helpers
 
@@ -96,6 +97,7 @@ def organigramma_ufficiale(request):
         "firme_imp": vf.impostazioni_vista() if vf.puo_impostare_firme(request) else None,
         "firma_attiva": vf.firma_attiva(),
         "varianti_firma": [("FIRMA", "Firma"), ("TIMBRO", "Timbro"), ("SIGLA", "Sigla")],
+        "vertici": gen.vertici(None) if _puo_disegnare(request) else [],
     })
 
 
@@ -109,14 +111,24 @@ def organigramma_ufficiale_nuovo(request):
     if not nome:
         messages.error(request, "Il nome dell'organigramma è obbligatorio.")
         return redirect("anagrafica:organigramma_ufficiale")
+    ambito = _parse_ambito(request.POST.get("ambito"))
+    bozza = svc.vuoto()
+    origine = None
+    if request.POST.get("parti") == "dati":
+        origine = gen.pulisci_origine({
+            "radice": request.POST.get("radice"), "livelli": request.POST.get("livelli"),
+            "elenchi": request.POST.get("elenchi") == "1", "auto": request.POST.get("auto") == "1",
+        })
+        bozza = gen.da_origine(ambito, origine)
     org = OrganigrammaUfficiale.objects.create(
         nome=nome,
         descrizione=" ".join((request.POST.get("descrizione") or "").split())[:300],
-        ambito=_parse_ambito(request.POST.get("ambito")),
-        bozza=svc.vuoto(), bozza_aggiornata_il=timezone.now(), bozza_aggiornata_da=request.user,
+        ambito=ambito,
+        bozza=bozza, bozza_aggiornata_il=timezone.now(), bozza_aggiornata_da=request.user,
         creato_da=request.user,
     )
-    log_action(request, "organigramma_ufficiale_creato", "anagrafica", {"nome": nome}, oggetto=org)
+    log_action(request, "organigramma_ufficiale_creato", "anagrafica",
+               {"nome": nome, "dai_dati": bozza["foglio"]["origine"]}, oggetto=org)
     return redirect("anagrafica:organigramma_ufficiale_disegna", pk=org.pk)
 
 
@@ -287,6 +299,9 @@ def organigramma_ufficiale_disegna(request, pk: int):
         },
         "salvata_il": timezone.localtime(org.bozza_aggiornata_il).strftime("%H:%M") if org.bozza_aggiornata_il else "",
         "bozza_aperta": org.bozza is not None,
+        "bozza_automatica": org.bozza is not None and org.bozza_aggiornata_da_id is None,
+        "vertici": gen.vertici(org.ambito),
+        "non_collegati": gen.non_collegati(org.ambito),
     }
     return render(request, "anagrafica/pages/organigramma_ufficiale_disegna.html", {
         "org": org, "in_vigore": in_vigore, "stato": stato,
@@ -311,6 +326,15 @@ def organigramma_ufficiale_bozza(request, pk: int):
         return JsonResponse({"ok": False, "errore": "Disegno troppo grande."}, status=400)
     try:
         dati = json.loads(request.body.decode("utf-8") or "{}")
+        if isinstance(dati, dict) and isinstance(dati.get("genera"), dict):
+            # «Dai dati»: prepara il disegno e lo rimanda alla tela, che lo applica (annullabile) e lo salva.
+            g = dati["genera"]
+            origine = gen.pulisci_origine(g)
+            if g.get("modo") == "aggiorna":
+                disegno = gen.aggiorna(dati.get("disegno") or svc.vuoto(), org.ambito, origine)
+            else:
+                disegno = gen.da_origine(org.ambito, origine, foglio=(dati.get("disegno") or {}).get("foglio"))
+            return JsonResponse({"ok": True, "disegno": disegno})
         svc.salva_bozza(org, dati.get("disegno") if isinstance(dati, dict) else None, request.user)
     except (ValueError, UnicodeDecodeError) as exc:
         return JsonResponse({"ok": False, "errore": str(exc) or "Disegno non valido."}, status=400)

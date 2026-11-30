@@ -27,6 +27,10 @@ class AnagraficaConfig(AppConfig):
         from .services.mpq_macchine import collega_segnali as collega_mpq_macchine
 
         collega_mpq_macchine()
+        # Organigrammi ufficiali generati dai dati: bozza riallineata quando cambiano i ruoli.
+        from .segnali_organigramma import collega as collega_organigramma
+
+        collega_organigramma()
         # Coefficienti delle mansioni: ripartiti da soli quando una mansione entra o esce.
         # Costo orario: ricalcolato quando cambia una voce RML a mano.
         from .services import costo_orario, mansioni_coefficienti  # noqa: F401
