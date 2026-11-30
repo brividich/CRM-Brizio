@@ -14,6 +14,10 @@ modelli. Questa politica decide **quanto** registrare per ciascun modello:
   solo campi tecnici di stato non produce righe. Stessa logica, per chiave, per le
   impostazioni che i task usano come battito o cursore (``IGNORED_CONFIG_KEYS``).
 
+Per le app con gli scrittori automatici più pesanti (``APPS_DA_CLASSIFICARE``) la classe A va **dichiarata**
+(``BUSINESS_FULL_MODELS``, in ``audit_policy_classe_a.py``): un modello nuovo non classificato produce il warning
+``core.W004`` e fa fallire il test di copertura.
+
 Le chiamate esplicite ``log_action(...)`` e ``login_fallito`` non passano da qui
 e restano invariate. Modificare questa politica è una modifica della politica di
 logging (ISO/IEC 27001): passa da PR + CHANGELOG e incrementa
@@ -23,7 +27,9 @@ from __future__ import annotations
 
 from typing import Literal
 
-AUDIT_POLICY_VERSION = 4
+from .audit_policy_classe_a import APPS_DA_CLASSIFICARE, BUSINESS_FULL_MODELS  # noqa: F401 - parte della politica
+
+AUDIT_POLICY_VERSION = 6
 
 # Esclusioni storiche (precedenti alla politica): ricorsione, cache, log già dedicati.
 _LEGACY_EXCLUDED_MODELS: frozenset[str] = frozenset({
@@ -65,6 +71,12 @@ TECHNICAL_EXCLUDED_MODELS: frozenset[str] = frozenset({
     "produzione.reportcmm",               # riletto dalla share (l'esclusione a mano ha la sua voce)
     "produzione.misuracmm",               # misure del report, ricreate a ogni rilettura
     "produzione.quotacapacita",           # analisi calcolata dal giro
+    # v6 (29/11/2026): gli altri scrittori automatici misurati in produzione dal 25/11, nessuna persona dietro.
+    "registro_log.attivitaraccolta",      # è già il diario del raccoglitore (62.000 righe in quattro giorni)
+    "security.watchguardaggiornamento",   # riletto da WatchGuard: cancellato e riscritto per ogni PC a ogni giro
+    "security.defendervulnerabilita",     # riletto da Defender: cancellato e ricreato a ogni importazione
+    "security.posturagiorno",             # fotografia giornaliera calcolata dalla manutenzione del SOC
+    "security.securityexternalfeedcache", # copia locale dei feed esterni (KEV, EPSS…), rinnovata dai task
 })
 
 EXCLUDED_MODELS: frozenset[str] = _LEGACY_EXCLUDED_MODELS | TECHNICAL_EXCLUDED_MODELS
@@ -140,6 +152,13 @@ IGNORED_FIELDS: dict[str, frozenset[str]] = {
     "security.watchguarddispositivo": frozenset({"letto_il", "ultima_connessione"}),
     "security.securitymailboxsource": frozenset({"last_run_at"}),
     "contatori.macchina": frozenset({"snmp_ultimo_controllo", "dati_stampante_il", "dati_stampante"}),
+    # v6: riepilogo del P/N ricalcolato dal giro dei report CMM e dalla sincronizzazione del catalogo
+    # (produzione/articoli.py). L'anagrafica compilata a mano (descrizione, cliente, disegno, stato, note…) resta in audit.
+    "produzione.articolopn": frozenset({
+        "n_op", "op_aperti", "n_report", "n_report_12m", "fuori_30g", "ultimo_report", "andamento", "riepilogo_il",
+        "cpk_peggiore", "quote_non_capaci", "quote_deriva", "quote_fuori_ultimo", "rischio_max", "salute",
+        "analisi_il", "analisi_finestra", "da_rifare",
+    }),
 }
 
 # Chiavi di configurazione usate dai task come battito o cursore (v3): una loro
@@ -215,8 +234,27 @@ def chiave_tecnica(model, instance) -> bool:
 
 
 def configured_keys() -> frozenset[str]:
-    """Tutte le chiavi dichiarate (per la verifica dei refusi)."""
-    return EXCLUDED_MODELS | METADATA_ONLY_MODELS | frozenset(IGNORED_FIELDS) | frozenset(IGNORED_CONFIG_KEYS)
+    """Tutte le chiavi dichiarate, classe A dichiarata compresa (per la verifica dei refusi)."""
+    return (EXCLUDED_MODELS | METADATA_ONLY_MODELS | frozenset(IGNORED_FIELDS) | frozenset(IGNORED_CONFIG_KEYS)
+            | BUSINESS_FULL_MODELS)
+
+
+def non_classificati() -> list[str]:
+    """Modelli installati delle app in ``APPS_DA_CLASSIFICARE`` che nessuna classe dichiara (``label_lower``).
+
+    Restano in classe A per il default, ma nessuno l'ha deciso: un modello tecnico nuovo scritto da un task
+    riempirebbe l'audit senza che la politica lo sappia (29/11/2026: 480.000 righe in quattro giorni)."""
+    from django.apps import apps
+
+    dichiarati = configured_keys()
+    mancanti = []
+    for app in APPS_DA_CLASSIFICARE:
+        try:
+            modelli = apps.get_app_config(app).get_models()
+        except LookupError:
+            continue
+        mancanti += [m._meta.label_lower for m in modelli if m._meta.label_lower not in dichiarati]
+    return sorted(mancanti)
 
 
 def summary() -> dict:

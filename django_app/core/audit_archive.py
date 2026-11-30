@@ -298,7 +298,16 @@ def _chunks(seq, size):
         yield seq[i:i + size]
 
 
-def _base_queryset(category: str, before: datetime | None):
+def normalizza_moduli(moduli) -> tuple[str, ...]:
+    """``"produzione, Security"`` o una lista → ``("produzione", "security")``: senza doppioni, in ordine."""
+    if not moduli:
+        return ()
+    if isinstance(moduli, str):
+        moduli = moduli.split(",")
+    return tuple(sorted({str(m).strip().lower() for m in moduli if str(m).strip()}))
+
+
+def _base_queryset(category: str, before: datetime | None, moduli=None):
     from core.models import AuditLog
 
     qs = AuditLog.objects.all()
@@ -306,12 +315,16 @@ def _base_queryset(category: str, before: datetime | None):
         qs = qs.filter(azione__in=AUTO_AZIONI)
     if before is not None:
         qs = qs.filter(created_at__lt=before)
+    moduli = normalizza_moduli(moduli)
+    if moduli:
+        # colonna indicizzata: con un modulo solo si leggono le sue righe, non tutto lo storico
+        qs = qs.filter(modulo__in=moduli)
     return qs
 
 
-def _iter_batches(category: str, before, batch: int, start_id: int = 0):
+def _iter_batches(category: str, before, batch: int, start_id: int = 0, moduli=None):
     last_id = start_id
-    base = _base_queryset(category, before)
+    base = _base_queryset(category, before, moduli)
     while True:
         rows = list(base.filter(id__gt=last_id).order_by("id").values(*_FIELDS)[:batch])
         if not rows:
@@ -364,11 +377,11 @@ class PlanStats:
         return out
 
 
-def plan(category: str = "policy", before: datetime | None = None, batch: int = 20000) -> PlanStats:
-    """Dry-run: nessuna scrittura, né in DB né su disco."""
+def plan(category: str = "policy", before: datetime | None = None, batch: int = 20000, moduli=None) -> PlanStats:
+    """Dry-run: nessuna scrittura, né in DB né su disco. ``moduli``: solo le righe di quei moduli."""
     stats = PlanStats()
     targets = _target_categories(category)
-    for rows in _iter_batches(category, before, batch):
+    for rows in _iter_batches(category, before, batch, moduli=moduli):
         for row in rows:
             stats.righe_lette += 1
             cat = classify_row(row)
@@ -408,21 +421,27 @@ def run(
     max_minutes: float | None = None,
     checkpoint: bool = False,
     resume: bool = True,
+    moduli=None,
     _after_archive_hook=None,
 ) -> RunResult:
-    """Archivia e poi cancella/riduce. Le righe ``keep`` (categoria policy) non sono mai toccate."""
+    """Archivia e poi cancella/riduce. Le righe ``keep`` (categoria policy) non sono mai toccate.
+
+    ``moduli``: solo le righe di quei moduli; la ripresa è tenuta separata per ogni scelta di moduli."""
     from core.models import AuditLog
 
     archive_dir = Path(archive_dir)
     archive_dir.mkdir(parents=True, exist_ok=True)
     targets = _target_categories(category)
     state = _load_state(archive_dir)
+    moduli = normalizza_moduli(moduli)
     state_key = f"{category}:{before.isoformat() if before else '-'}"
+    if moduli:
+        state_key += ":moduli=" + ",".join(moduli)
     start_id = int(state.get("runs", {}).get(state_key, {}).get("last_id", 0)) if resume else 0
     result = RunResult(last_id=start_id)
     deadline = time.monotonic() + max_minutes * 60 if max_minutes else None
 
-    for rows in _iter_batches(category, before, batch, start_id):
+    for rows in _iter_batches(category, before, batch, start_id, moduli=moduli):
         da_cancellare: list[int] = []
         da_ridurre: list[tuple[int, dict]] = []
         per_mese: dict[str, list[dict]] = defaultdict(list)

@@ -87,3 +87,16 @@ def run_notifiche_archivio() -> dict:
     except Exception:
         logger.exception("run_notifiche_archivio: eccezione inattesa")
         raise
+
+
+def run_pulizia_cache() -> dict:
+    """Cancella a lotti le righe scadute della cache su tabella (``core.cache_db.pulisci_scadute``).
+
+    Senza cache su tabella (sviluppo, test) non fa nulla. Non tocca le righe ancora valide né ``MAX_ENTRIES``."""
+    from core.cache_db import pulisci_scadute
+
+    try:
+        return {"ok": True, **pulisci_scadute()}
+    except Exception:
+        logger.exception("run_pulizia_cache: eccezione inattesa")
+        raise
