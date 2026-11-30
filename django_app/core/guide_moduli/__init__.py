@@ -52,6 +52,7 @@ _MODULI = (
     "rilevazione_incidenti",
     "schede_sicurezza",
     "procedure_refresh",
+    "refresh_procedure",
     "rentri",
     "sistema_gestione",
     "registro_ofi",

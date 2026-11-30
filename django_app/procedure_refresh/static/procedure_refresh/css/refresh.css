@@ -192,3 +192,4 @@
   .rf-kpi-big { grid-column: 1 / -1; }
   .rf-aggiungi { grid-template-columns: minmax(0, 1fr); }
 }
+.rf-griglia th.rf-col-doc a.rf-dom-link { font-family: inherit; color: var(--accent); font-size: 10px; text-decoration: none; }

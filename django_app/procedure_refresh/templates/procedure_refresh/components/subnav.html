@@ -1,5 +1,5 @@
-{# Sotto-menu di CN-SGI (archivio documentale): libreria per tutti, gestione per chi gestisce.
-   Le letture e i refresh hanno il loro sotto-menu: components/subnav_refresh.html. #}
+{# Sotto-menu di CN-SGI (archivio documentale): libreria per tutti, gestione per chi gestisce. #}
+{# Le letture e i refresh hanno il loro sotto-menu: components/subnav_refresh.html. #}
 {% with un=request.resolver_match.url_name %}
 <nav class="pr-subnav" aria-label="CN-SGI">
   <a href="{% url 'procedure_refresh:libreria' %}" class="pr-subnav-link{% if un == 'libreria' or un == 'libreria_scaffale' or un == 'libreria_documento' %} active{% endif %}">Libreria</a>

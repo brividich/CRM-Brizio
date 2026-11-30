@@ -6,7 +6,23 @@ Area **Qualità** · URL `/procedure-refresh/` · codice [`django_app/procedure_
 
 ## Sintesi
 
-**CN-SGI** (dal 11/11/2026, prima «Refresh procedure»): la libreria delle procedure del sistema di gestione integrato che stanno nella cartella di rete `\\novisrv\sistema gestione integrato` (sola lettura). Scaffali per certificazione, ricerca nel testo dei PDF in vigore, scheda documento con collegamenti, «chi vede cosa» per ruolo; la presa visione (campagne, scadenze, solleciti, matrice formazione ISO) resta come azione interna «Richieste di presa visione».
+**CN-SGI** (dal 11/11/2026, prima «Refresh procedure»): la libreria delle procedure del sistema di gestione integrato che stanno nella cartella di rete `\\novisrv\sistema gestione integrato` (sola lettura). Scaffali per certificazione, ricerca nel testo dei PDF in vigore, scheda documento con collegamenti, «chi vede cosa» per ruolo; dal 30/11/2026 la rilettura è un modulo a parte, **Refresh procedure** (stessa app, vedi sotto).
+
+## Refresh procedure separato da CN-SGI (30/11/2026)
+
+Due voci di menu, una sola app: **CN-SGI** è l'archivio (Libreria · Ricerca · Modifiche + gestione), **Refresh procedure** è il percorso di rilettura (Le mie letture · I refresh · Avanzamento). Stessi URL di prima (i link delle mail funzionano); «refresh» = `ProcedureCampaign`, una lettura = `ProcedureAssignment`.
+
+- **Veste**: `templates/procedure_refresh/refresh/_base.html` (intestazione e sotto-menu `components/subnav_refresh.html`) con `libreria.css` + `refresh.css`; il sotto-menu di CN-SGI non ha più letture, richieste e report. Servizi di presentazione in `refresh.py`, persone per gruppi in `pubblico.py`.
+- **Le mie letture** (`letture/`): un refresh = una scheda-corso (scadenza in parole, avanzamento, stato per documento Da leggere / Iniziato / Letto / Scaduto, «Inizia»/«Continua»); bordo arancione a ≤ 7 giorni (`refresh.GIORNI_URGENTE`), rosso se scaduto; «Completati» e «Le mie segnalazioni». I refresh in bozza non si vedono.
+- **Lettore a passi** (`<pk>/?passo=1..4`): «Cosa cambia» (`esperienza.differenze` con la revisione precedente), «Leggi» (testo estratto a paragrafi con indice e paragrafi cambiati evidenziati; senza testo il PDF in `<iframe>` da `document_open`), «Verifica» (solo se la revisione ha un quiz attivo), «Conferma». La verifica ora viene **prima** della conferma; `ProcedureCampaign.soglia_quiz` (mig 0017, 0 = facoltativa) blocca la conferma sotto la percentuale; tentativi ripetibili, tutti in `ProcedureQuizAttempt` (mig 0018 toglie il vincolo «un tentativo»). Dopo la conferma si passa al documento successivo del refresh (`refresh.prossima_nel_refresh`). Audit e eventi come prima.
+- **I refresh** (`admin/campagne/`): In corso / Bozze / Chiusi con avanzamento. **Nuovo refresh** (`admin/campagne/nuova/`, anche modifica delle bozze): 1 Cosa (ricerca fra le revisioni in vigore), 2 A chi (reparto, mansione da `anagrafica_dipendenti`, ruolo `AccessGroup`, chi aveva letto la revisione precedente, una per una), 3 Entro quando + soglia; «Pubblica e avvisa» o «Salva come bozza». `?doc=<id>` preseleziona un documento. Su un refresh pubblicato si cambiano solo nome, perché, scadenza e soglia.
+- **Dettaglio** (`admin/campagne/<pk>/`): griglia persone × documenti (`refresh.griglia`), filtro «Chi manca», **«Sollecita chi manca»** (`admin/campagne/<pk>/sollecita/`: notifica + mail con `_send_reminder_mail`, evento «Reminder inviato» kind `manuale`), «Togli» (annulla le letture non fatte di una persona, `cancel_assignment` con `persona=1`), aggiungi persone e documenti (un documento aggiunto va a tutti i partecipanti), link «domande» al quiz della revisione.
+- **Notifiche**: chi è in una bozza viene avvisato alla pubblicazione (prima l'avviso partiva all'assegnazione anche in bozza).
+- **Permessi**: `refresh.puo_gestire` = chi gestisce CN-SGI **oppure** chi ha l'ACL sulla pagina `/procedure-refresh/admin/campagne/` (si può dare la gestione dei refresh senza quella della libreria). Vale per refresh, assegnazioni, report ed export.
+- **Domande con l'AI**: nel modulo delle domande (`admin/revisioni/<pk>/quiz/`) «✨ Proponi con l'AI» (`quiz_ai.py`, `chat_with_ollama` con il testo estratto, prima i paragrafi cambiati): riempie il modulo, non salva; JSON validato.
+- **Scheda persona**: tab Formazione, riquadro «Procedure rilette» (`refresh.storico_persona`, ultime 12 conferme + da leggere/scadute).
+- **Menu**: mig 0019 crea la voce «Refresh procedure» accanto a «CN-SGI» e porta «Campagne presa visione» (Persone) a «I refresh»; `riorganizza_topbar` allineato.
+- **Guide**: `guida_refresh.py` (in-app `?guida=1`/`pdf` sulle pagine del Refresh) e Centro guide `refresh_procedure`.
 
 ## CN-SGI: la libreria (11/11/2026)
 

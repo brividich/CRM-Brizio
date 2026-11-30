@@ -488,3 +488,44 @@ def griglia(campagna, oggi=None) -> dict:
         "pct": round(100 * fatti / tot) if tot else 0,
         "scadute": sum(1 for r in elenco for c in r["celle"].values() if c["stato"] == "scaduto"),
     }
+
+
+# ---------------------------------------------------------------------------
+# Scheda persona (anagrafica, tab Formazione)
+# ---------------------------------------------------------------------------
+
+def storico_persona(legacy_user_id: int, limite: int = 12) -> dict | None:
+    """Le procedure rilette da una persona (ultime ``limite``) e quante ne ha ancora da leggere.
+
+    ``legacy_user_id`` è l'utente del portale legacy scritto sull'anagrafica (``utente_id``).
+    None se la persona non ha un utente del portale: il riquadro non compare.
+    """
+    if not legacy_user_id:
+        return None
+    try:
+        from core.models import Profile
+
+        uid = Profile.objects.filter(legacy_user_id=int(legacy_user_id)).values_list("user_id", flat=True).first()
+    except Exception:
+        return None
+    if not uid:
+        return None
+    lette = list(
+        ProcedureAssignment.objects.filter(user_id=uid, status=AssignmentStatus.READ_CONFIRMED)
+        .select_related("revision__document", "campaign")
+        .order_by("-read_confirmed_at")[: limite + 1]
+    )
+    totale = ProcedureAssignment.objects.filter(user_id=uid, status=AssignmentStatus.READ_CONFIRMED).count()
+    oggi = timezone.localdate()
+    pendenti = list(
+        ProcedureAssignment.objects.filter(
+            user_id=uid, status__in=[AssignmentStatus.ASSIGNED, AssignmentStatus.OPENED, AssignmentStatus.OVERDUE],
+        ).exclude(campaign__status=CampaignStatus.DRAFT).select_related("campaign")
+    )
+    return {
+        "lette": lette[:limite],
+        "totale": totale,
+        "altre": max(0, totale - limite),
+        "da_leggere": len(pendenti),
+        "scadute": sum(1 for a in pendenti if scaduta_ora(a, oggi)),
+    }

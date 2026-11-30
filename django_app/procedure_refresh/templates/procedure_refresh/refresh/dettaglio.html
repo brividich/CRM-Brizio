@@ -45,7 +45,7 @@
   <table>
     <thead><tr>
       <th>Persona</th>
-      {% for d in g.docs %}<th class="rf-col-doc" title="{{ d.document.title }}"><a href="{% url 'procedure_refresh:libreria_documento' d.document_id %}">{{ d.document.code }}</a><small>Rev.{{ d.revision_code }}</small></th>{% endfor %}
+      {% for d in g.docs %}<th class="rf-col-doc" title="{{ d.document.title }}"><a href="{% url 'procedure_refresh:libreria_documento' d.document_id %}">{{ d.document.code }}</a><small>Rev.{{ d.revision_code }} · <a class="rf-dom-link" href="{% url 'procedure_refresh:revision_quiz' rev_pk=d.pk %}?next={{ qui|urlencode }}" title="Domande della verifica di questo documento">domande</a></small></th>{% endfor %}
       <th>Fatto</th>{% if campaign.status != 'closed' %}<th></th>{% endif %}
     </tr></thead>
     <tbody>

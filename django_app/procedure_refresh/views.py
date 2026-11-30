@@ -22,6 +22,7 @@ from core.audit import log_action
 from core.legacy_utils import get_legacy_user, is_legacy_admin
 from core.module_branding import get_module_branding_context, handle_module_branding_post
 
+from .guida_refresh import con_guida_refresh
 from .models import (
     AssignmentStatus,
     q_in_attesa,
@@ -311,8 +312,15 @@ def _parse_quiz_questions(post) -> tuple[list[dict], list[str]]:
     return questions, errors
 
 
-def _quiz_form_slots(quiz: ProcedureQuiz | None = None) -> list[dict]:
-    existing = list((quiz.questions if quiz else []) or [])
+def _ai_disponibile() -> bool:
+    """Il pulsante «Proponi con l'AI» compare solo se l'assistente è configurato."""
+    from django.conf import settings
+
+    return bool(getattr(settings, "OLLAMA_BASE_URL", "") or getattr(settings, "AI_ASSISTANT_ENABLED", False))
+
+
+def _quiz_form_slots(quiz: ProcedureQuiz | None = None, domande: list | None = None) -> list[dict]:
+    existing = list(domande if domande is not None else ((quiz.questions if quiz else []) or []))
     slots = []
     for idx in range(3):
         question = existing[idx] if idx < len(existing) and isinstance(existing[idx], dict) else {}
@@ -336,6 +344,7 @@ def _active_quiz_for_revision(revision: ProcedureRevision) -> ProcedureQuiz | No
 # ---------------------------------------------------------------------------
 
 @login_required
+@con_guida_refresh
 def my_assignments(request):
     """Le mie letture: i refresh della persona come schede-corso (in corso, poi completati)."""
     from . import refresh
@@ -351,6 +360,7 @@ def my_assignments(request):
 
 
 @login_required
+@con_guida_refresh
 def assignment_detail(request, pk: int):
     """Lettore a passi di un documento del refresh: Cosa cambia → Leggi → Verifica → Conferma.
 
@@ -1043,7 +1053,7 @@ def revision_form(request, doc_pk: int, pk: int | None = None):
 
 @login_required
 def revision_quiz(request, rev_pk: int):
-    if not _can_manage(request):
+    if not (_can_manage(request) or _puo_gestire_refresh(request)):
         messages.error(request, "Accesso non autorizzato.")
         return redirect("procedure_refresh:my_assignments")
 
@@ -1052,8 +1062,27 @@ def revision_quiz(request, rev_pk: int):
         pk=rev_pk,
     )
     quiz = revision.quizzes.order_by("-is_active", "-updated_at", "-id").first()
+    # Da dove si arriva (dettaglio di un refresh): dopo il salvataggio si torna lì.
+    from django.utils.http import url_has_allowed_host_and_scheme
 
-    if request.method == "POST":
+    torna = request.POST.get("next") or request.GET.get("next") or ""
+    if not url_has_allowed_host_and_scheme(torna, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        torna = ""
+    slots = None
+
+    if request.method == "POST" and request.POST.get("proponi_ai"):
+        from . import quiz_ai
+
+        try:
+            proposte = quiz_ai.proponi(revision)
+        except quiz_ai.ProposteNonDisponibili as exc:
+            messages.error(request, str(exc))
+        else:
+            slots = _quiz_form_slots(None, proposte)
+            log_action(request, "quiz_ai", "procedure_refresh",
+                       _audit_detail("Domande proposte dall'AI", revision_id=revision.pk, n=len(proposte)))
+            messages.info(request, "Domande proposte dall'AI: controllale una per una, correggile e salva. Finché non salvi non vale niente.")
+    elif request.method == "POST":
         title = (request.POST.get("title") or "").strip() or "Quiz post-lettura"
         is_active = bool(request.POST.get("is_active"))
         questions, errors = _parse_quiz_questions(request.POST)
@@ -1078,18 +1107,21 @@ def revision_quiz(request, rev_pk: int):
                     document_id=revision.document_id,
                 ),
             )
-            messages.success(request, "Quiz salvato.")
-            return redirect("procedure_refresh:document_list")
+            messages.success(request, "Domande della verifica salvate.")
+            return redirect(torna or "procedure_refresh:document_list")
 
     return render(request, "procedure_refresh/pages/quiz_form.html", {
         "revision": revision,
         "document": revision.document,
         "quiz": quiz,
-        "question_slots": _quiz_form_slots(quiz),
+        "question_slots": slots or _quiz_form_slots(quiz),
+        "torna": torna,
+        "ai_disponibile": _ai_disponibile(),
     })
 
 
 @login_required
+@con_guida_refresh
 def campaign_list(request):
     """I refresh: in corso, bozze e chiusi, con avanzamento di ciascuno."""
     from django.db.models import Count, Q
@@ -1146,6 +1178,7 @@ def campaign_list(request):
 
 
 @login_required
+@con_guida_refresh
 def campaign_form(request, pk: int | None = None):
     """Nuovo refresh guidato: 1 Cosa (documenti) · 2 A chi (persone o gruppi) · 3 Entro quando, poi Salva bozza o Pubblica.
 
@@ -1269,6 +1302,7 @@ def campaign_form(request, pk: int | None = None):
 
 
 @login_required
+@con_guida_refresh
 def campaign_detail(request, pk: int):
     """Dettaglio del refresh: avanzamento persone × documenti, sollecito, aggiunte e azioni sul refresh."""
     from . import refresh

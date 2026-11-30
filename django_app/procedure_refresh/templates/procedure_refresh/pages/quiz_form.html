@@ -55,10 +55,21 @@ body.theme-dark .pr-back{color:var(--text-light)}
   </div>
 
   <div class="pr-card">
-    <div class="pr-card-title">Quiz post-lettura</div>
+    <div class="pr-card-title" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">Domande di verifica
+      {% if ai_disponibile %}
+      <form method="post" style="margin:0;">
+        {% csrf_token %}
+        <input type="hidden" name="proponi_ai" value="1">
+        <input type="hidden" name="next" value="{{ torna }}">
+        <button type="submit" class="pr-btn-cancel" title="L'assistente legge il testo della revisione (prima i paragrafi cambiati) e propone le domande: le controlli e salvi tu">✨ Proponi con l'AI</button>
+      </form>
+      {% endif %}
+    </div>
+    <p class="pr-help" style="margin:0 0 12px;">Le domande compaiono nel passo «Verifica» di chi rilegge il documento in un refresh. Nel refresh si sceglie se servono per confermare (soglia di risposte giuste) o sono facoltative.</p>
 
     <form method="post">
       {% csrf_token %}
+      <input type="hidden" name="next" value="{{ torna }}">
 
       <div class="pr-form-group">
         <label for="title">Titolo</label>
@@ -101,8 +112,8 @@ body.theme-dark .pr-back{color:var(--text-light)}
       {% endfor %}
 
       <div class="pr-btn-row">
-        <button type="submit" class="pr-btn-save">Salva quiz</button>
-        <a href="{% url 'procedure_refresh:document_list' %}" class="pr-btn-cancel">Annulla</a>
+        <button type="submit" class="pr-btn-save">Salva le domande</button>
+        <a href="{% if torna %}{{ torna }}{% else %}{% url 'procedure_refresh:document_list' %}{% endif %}" class="pr-btn-cancel">Annulla</a>
       </div>
     </form>
   </div>
