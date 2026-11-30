@@ -57,7 +57,7 @@ partecipazione di un dipendente a un corso.
 4. il codice è occupato da un corso diverso e il titolo non è a catalogo: le righe **non si importano** e l'errore chiede la mappa;
 5. altrimenti il corso è nuovo; un titolo presente nel file con più codici nasce con il più basso.
 
-Il confronto dei titoli è esatto (spazi e maiuscole a parte), senza somiglianze. A fine import il contatore `TrainingCourseCodeCounter` dell'anno sale oltre l'ultimo codice del gestionale. Le righe senza `Inizio corso` (o, per le lezioni, senza `Data`) non hanno un'edizione/lezione a cui agganciarsi e restano fuori (`righe_senza_data`).
+Il confronto dei titoli è esatto (spazi e maiuscole a parte), senza somiglianze. A fine import il contatore `TrainingCourseCodeCounter` dell'anno sale oltre l'ultimo codice del gestionale. Le righe senza `Inizio corso` (o, per le lezioni, senza `Data`) non hanno un'edizione/lezione a cui agganciarsi e restano fuori (`righe_senza_data`). Un'edizione con `Fine corso` prima di `Inizio corso` nasce con fine = inizio e un avviso da correggere. Con `--commit` ogni riga ha il suo savepoint: se anche una sola fallisce, l'import è annullato per intero e il report elenca tutte le righe in errore (`righe_in_errore`).
 
 **Strategia chiave per export PATCH-07** (`export_storico_dipendente.xlsx`):
 - Riprodurre **le stesse 21 colonne** nell'ordine sopra.
