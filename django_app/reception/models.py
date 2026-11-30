@@ -210,6 +210,9 @@ class Preregistrazione(models.Model):
     # (``fornitori.IngressoIntervento``, vedi ``reception.interventi``).
     ticket = models.ForeignKey("tickets.Ticket", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     ordine_lavoro = models.ForeignKey("assets.WorkOrder", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    # Invito multiplo: gli inviti creati insieme (un codice a testa) hanno lo stesso valore. Chi entra per
+    # primo al chiosco conferma anche gli altri ed esce con loro (``reception.invito_multiplo``).
+    gruppo = models.CharField(max_length=12, blank=True, db_index=True)
 
     class Meta:
         ordering = ["-creata_il"]

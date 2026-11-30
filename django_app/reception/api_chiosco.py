@@ -3,13 +3,30 @@ from __future__ import annotations
 
 from django.utils import timezone
 
-from . import informativa, servizi
+from . import informativa, invito_multiplo, servizi
 from .models import CategoriaVisita, ContattoDitta, DittaAccreditata, Ospite, Preregistrazione, Referente, Visita
 
 
 def _ingresso_ok(visita: Visita) -> tuple[int, dict]:
-    return 200, {"success": True, "visit_id": visita.pk, "badge_number": visita.cartellino,
-                 "guest_name": visita.ospite.nome_completo, "host_employee": visita.referente_nome}
+    esito = {"success": True, "visit_id": visita.pk, "badge_number": visita.cartellino,
+             "guest_name": visita.ospite.nome_completo, "host_employee": visita.referente_nome}
+    # Invito multiplo: gli altri del gruppo da proporre («Sei insieme a…?») e la chiave per confermarli.
+    compagni = invito_multiplo.da_proporre(visita)
+    if compagni:
+        esito.update(companions=compagni, group_key=invito_multiplo.chiave(visita))
+    return 200, esito
+
+
+def _group_checkin(dati, ip):
+    visita = invito_multiplo.visita_da_chiave(str(dati.get("group_key") or ""))
+    if visita is None:
+        return 200, {"success": False}
+    ids = dati.get("ids") if isinstance(dati.get("ids"), list) else []
+    return 200, {"success": True, "entered": [
+        {"guest_name": e["nome"], "badge_number": e.get("cartellino", ""), "no_badge": bool(e.get("senza_cartellino")),
+         "already_in": bool(e.get("gia_dentro"))}
+        for e in invito_multiplo.entra_insieme(visita, ids[:invito_multiplo.MAX_PERSONE], ip=ip)
+    ]}
 
 
 def _esegui_ingresso(funzione) -> tuple[int, dict]:
@@ -103,7 +120,10 @@ def _checkout_lookup(dati, _ip):
         trovate = aperte.filter(pk=pre.visita_id) if pre else aperte.none()
     visite = [
         {"visit_id": v.pk, "badge_number": v.cartellino, "guest_name": v.ospite.nome_completo,
-         "checkin_time": timezone.localtime(v.ingresso).strftime("%Y-%m-%d %H:%M:%S") if v.ingresso else None}
+         "checkin_time": timezone.localtime(v.ingresso).strftime("%Y-%m-%d %H:%M:%S") if v.ingresso else None,
+         # Invito multiplo: gli altri del gruppo ancora dentro escono con lui (spuntati di base).
+         "companions": [{"visit_id": a.pk, "guest_name": a.ospite.nome_completo, "badge_number": a.cartellino}
+                        for a in invito_multiplo.dentro_con(v)]}
         for v in trovate.order_by("-ingresso")[:10]
     ]
     return 200, ({"success": True, "visits": visite} if visite else {"success": False})
@@ -114,9 +134,12 @@ def _checkout_submit(dati, _ip):
         v = servizi.registra_uscita(int(dati["visit_id"]), cartellino=str(dati["badge"]))
     except servizi.OperazioneNonValida:
         return 200, {"success": False}
+    ids = dati.get("companions") if isinstance(dati.get("companions"), list) else []
+    usciti = invito_multiplo.esci_insieme(v, ids[:invito_multiplo.MAX_PERSONE]) if ids else []
     minuti = max(0, int((v.uscita - v.ingresso).total_seconds() // 60)) if v.ingresso else 0
     durata = " ".join(p for p in (f"{minuti // 60}h" if minuti >= 60 else "", f"{minuti % 60}min" if minuti % 60 else "") if p)
-    return 200, {"success": True, "duration": durata or "Meno di 1 min"}
+    return 200, {"success": True, "duration": durata or "Meno di 1 min",
+                 "companions_out": [{"guest_name": u.ospite.nome_completo, "badge_number": u.cartellino} for u in usciti]}
 
 
 def _prereg_lookup(dati, _ip):
@@ -144,7 +167,7 @@ _API = {
     "employees": _employees, "guest_lookup": _guest_lookup, "checkin_submit": _checkin_submit,
     "supplier_lookup": _supplier_lookup, "supplier_checkin": _supplier_checkin,
     "checkout_lookup": _checkout_lookup, "checkout_submit": _checkout_submit,
-    "prereg_lookup": _prereg_lookup, "prereg_checkin": _prereg_checkin,
+    "prereg_lookup": _prereg_lookup, "prereg_checkin": _prereg_checkin, "group_checkin": _group_checkin,
 }
 
 

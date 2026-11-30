@@ -23,8 +23,9 @@
         <a class="rc-voce-testo" href="{% url 'reception:visita_scheda' v.pk %}">
           <strong>{{ v.ospite.nome_completo }}</strong>
           <span>{% if v.ditta_id %}{{ v.ditta.nome }}{% else %}{{ v.ospite.azienda|default:"Privato" }}{% endif %} · da {{ v.referente_nome }} · dalle {{ v.ingresso|date:"H:i" }}</span>
+          {% if v.insieme %}<span class="rc-insieme">con {% for a in v.insieme %}{{ a.ospite.nome_completo }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}
         </a>
-        <form method="post" action="{% url 'reception:visita_uscita' v.pk %}">{% csrf_token %}<button class="rc-btn rc-btn-g" type="submit">Uscita</button></form>
+        <form method="post" action="{% url 'reception:visita_uscita' v.pk %}">{% csrf_token %}<button class="rc-btn rc-btn-g" type="submit">Uscita</button>{% if v.insieme %} <button class="rc-btn rc-btn-g" type="submit" name="insieme" value="1" title="Escono anche {% for a in v.insieme %}{{ a.ospite.nome_completo }}{% if not forloop.last %}, {% endif %}{% endfor %}">Uscita di tutti ({{ v.insieme|length|add:1 }})</button>{% endif %}</form>
       </li>
       {% endfor %}
     </ul>
@@ -40,7 +41,7 @@
       {% for p in attesi %}
       <li class="rc-voce">
         <span class="rc-badge rc-badge-ora">{% if p.ora_inizio %}{{ p.ora_inizio|time:"H:i" }}{% else %}—{% endif %}</span>
-        <span class="rc-voce-testo"><strong>{{ p.ospite_nome }}</strong><span>{{ p.ospite_azienda|default:"Privato" }} · da {{ p.referente_nome }}</span></span>{% if p.n_gruppo %}<a class="rc-gruppo-n" href="{% url 'reception:invito_gruppo' p.pk %}">+{{ p.n_gruppo }} con lui</a>{% endif %}
+        <span class="rc-voce-testo"><strong>{{ p.ospite_nome }}</strong><span>{{ p.ospite_azienda|default:"Privato" }} · da {{ p.referente_nome }}{% if p.insieme %} · con {{ p.insieme|join:", " }}{% endif %}</span></span>{% if p.n_gruppo %}<a class="rc-gruppo-n" href="{% url 'reception:invito_gruppo' p.pk %}">+{{ p.n_gruppo }} con lui</a>{% endif %}
         <span class="rc-codice">{{ p.codice }}</span>
       </li>
       {% endfor %}
