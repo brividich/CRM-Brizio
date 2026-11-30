@@ -311,6 +311,16 @@ class CaricamentoTests(_Base):
         self.assertIsNotNone(self.backend.head("prova/20261205_020000_full/manifest.json"))
         self.assertEqual(offsite.summary(self.cfg, self.now)["blocked"], {})
 
+    def test_allarme_non_confronta_un_set_piu_vecchio_del_riferimento(self):
+        # primo giro con più FULL: si carica dal più recente, i precedenti (molto più grandi, prima
+        # della compressione) non si confrontano con quello appena caricato
+        make_full(self.cfg, "20261121_020000_full", b"bak non compresso" * 1000)
+        res = self.run_offsite()
+        self.assertEqual(res.status, "ok", res.error or res.warnings)
+        self.assertEqual(res.manifest["offsite"]["blocked"], {})
+        self.assertIsNotNone(self.backend.head("prova/20261121_020000_full/manifest.json"))
+        self.assertEqual(offsite.read_state(self.cfg)["last"]["full"]["set_id"], "20261128_020000_full")
+
     def test_allarme_soglie(self):
         prev = {"set_id": "x", "bytes": 1000, "count": 10}
         self.assertEqual(offsite.size_alarm("full", (1400, 10), prev, 50), "")
@@ -396,6 +406,19 @@ class FetchTests(_Base):
         with self.assertRaisesMessage(offsite.OffsiteError, "hash diverso dopo il download"):
             offsite.fetch_set(self.cfg, self.backend, "20261128_020000_full", self.dest)
         self.assertFalse((self.dest / "prova" / "20261128_020000_full" / "manifest.json").exists())   # set incompleto
+
+    def test_fetch_rifiuta_lo_zip_della_release_alterato(self):
+        key = "prova/_releases/portale-novicrom-v9.9.9-20260101_010101.zip"
+        self.backend.objects[key]["data"] = b"zip manomesso sul provider"
+        with self.assertRaisesMessage(offsite.OffsiteError, "hash diverso dopo il download"):
+            offsite.fetch_set(self.cfg, self.backend, "20261128_020000_full", self.dest)
+        self.assertFalse((self.dest / "prova" / "_releases" / "portale-novicrom-v9.9.9-20260101_010101.zip").exists())
+
+    def test_fetch_rifiuta_un_percorso_fuori_dalla_destinazione(self):
+        for rel in ("../fuori.bak", "/assoluto.bak", "C:/assoluto.bak", "db//x.bak", ""):
+            with self.assertRaises(offsite.OffsiteError, msg=rel):
+                offsite._safe_rel(rel)
+        self.assertEqual(offsite._safe_rel("db/DB_FULL.bak"), "db/DB_FULL.bak")
 
     def test_comando_fetch_e_list(self):
         out = io.StringIO()

@@ -154,7 +154,7 @@ La scadenza si calcola al caricamento. La pulizia degli oggetti scaduti la fa la
 
 ### Allarme ransomware
 
-Se la dimensione o il numero di file di un set FULL o FILES cambia di oltre `BACKUP_OFFSITE_SIZE_ALERT_PCT` (50%) rispetto all'ultimo dello stesso tipo caricato, il caricamento di quel set **si ferma** con un avviso: un cifratore gonfia o svuota i backup, e una copia immutabile di dati cifrati non serve. Si controlla il set e si rilancia con `hub_backup --type offsite --force`.
+Se la dimensione o il numero di file di un set FULL o FILES cambia di oltre `BACKUP_OFFSITE_SIZE_ALERT_PCT` (50%) rispetto all'ultimo dello stesso tipo caricato (solo se più vecchio: al primo giro i FULL precedenti a quello più recente salgono senza confronto), il caricamento di quel set **si ferma** con un avviso: un cifratore gonfia o svuota i backup, e una copia immutabile di dati cifrati non serve. Si controlla il set e si rilancia con `hub_backup --type offsite --force`.
 
 ### Cifratura lato client
 

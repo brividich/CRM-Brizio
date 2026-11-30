@@ -935,7 +935,10 @@ def run(cfg: BackupConfig, backend: OffsiteBackend | None = None, *, dry_run: bo
                     _remember(state, plan, None, cfg)
                     continue
                 current = _metrics(kind, mf.load(plan.info.path))
-                alarm = size_alarm(kind, current, state["last"].get(kind), o.size_alert_pct)
+                previous = state["last"].get(kind)
+                if previous and str(previous.get("set_id", "")) >= sid:
+                    previous = None     # set più vecchio del riferimento (primo giro, recupero): nessun confronto
+                alarm = size_alarm(kind, current, previous, o.size_alert_pct)
                 if alarm and not force:
                     reason = f"{alarm}: caricamento fermato, controllare il set e rilanciare con --force"
                     info["blocked"][sid] = reason
@@ -1011,6 +1014,15 @@ def remote_sets(cfg: BackupConfig, backend: OffsiteBackend) -> list[dict]:
         created, kind = retention.parse_set_id(m.group("set"))
         out.append({"set_id": m.group("set"), "kind": kind, "created": created, "retain_until": obj.retain_until})
     return sorted(out, key=lambda s: s["created"])
+
+
+def _safe_rel(rel) -> str:
+    """Percorso relativo letto da un manifest remoto: mai assoluto, mai fuori dalla cartella di destinazione."""
+    text = str(rel).replace("\\", "/")
+    parts = text.split("/")
+    if not text or text.startswith("/") or ":" in parts[0] or any(p in ("", ".", "..") for p in parts):
+        raise OffsiteError(f"percorso non valido nel manifest remoto: {rel!r}")
+    return text
 
 
 def _download_verified(backend: OffsiteBackend, key: str, dst: Path, sha256: str | None) -> int:
@@ -1111,12 +1123,14 @@ def fetch_set(cfg: BackupConfig, backend: OffsiteBackend, set_id: str, dest: Pat
             data = _remote_manifest(cfg, backend, sid, work)
             set_dir = env_root / sid
             for art in data.get("artifacts") or []:
-                out["bytes"] += _download_verified(backend, f"{cfg.env}/{sid}/{art['path']}", set_dir / art["path"],
-                                                   art["sha256"])
+                rel = _safe_rel(art["path"])
+                out["bytes"] += _download_verified(backend, f"{cfg.env}/{sid}/{rel}", set_dir / rel, art["sha256"])
             if sid.endswith("_host"):
                 for ref in [data.get("release_ref")] + list(data.get("release_hotfixes") or []):
-                    if ref and backend.head(f"{cfg.env}/{ref}") is not None:
-                        out["bytes"] += _download_verified(backend, f"{cfg.env}/{ref}", env_root / ref, None)
+                    remote = backend.head(f"{cfg.env}/{_safe_rel(ref)}") if ref else None
+                    if remote is not None:          # lo zip non è nel manifest: vale lo SHA-256 del metadato remoto
+                        out["bytes"] += _download_verified(backend, remote.key, env_root / _safe_rel(ref),
+                                                           remote.sha256 or None)
             if sid.endswith("_files") and objects:
                 for sha in sorted(files_mod.referenced_objects([files_mod.load_index(set_dir)])):
                     fetch_object(cfg, backend, sha, env_root / "_objects")
