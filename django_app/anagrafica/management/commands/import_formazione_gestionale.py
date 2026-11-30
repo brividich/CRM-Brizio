@@ -14,6 +14,13 @@ I file vengono importati in **ordine di dipendenza**:
     3. Iscritti alle lezioni_*.xlsx → TrainingLesson / Attendance
     4. qualifications-person.xlsx   → TipoQualifica / DipendenteQualifica
 
+Gestionale e HUB numerano i corsi in modo indipendente (`YYNNN`): un codice del
+gestionale può essere già occupato nell'HUB da un altro corso. L'import non si
+fida del solo codice: lo accetta se coincide anche il titolo (o se il corso ha
+già l'edizione con quella data), altrimenti cerca il titolo a catalogo; se non
+lo trova si ferma su quelle righe e chiede `--mappa-codici`. A fine import dei
+corsi il contatore dell'anno sale oltre l'ultimo codice del gestionale.
+
 Default **dry-run**: nessuna scrittura, solo conteggio di cosa verrebbe
 creato/aggiornato. Passare `--commit` per applicare.
 
@@ -49,6 +56,9 @@ DATASETS: dict[str, tuple[str, str]] = {
 # Ordine di dipendenza — non riordinare: corsi dipende da piani, lezioni da corsi.
 ORDINE = ["piani", "corsi", "lezioni", "qualifiche"]
 
+# Dataset che risolvono il corso dal codice del gestionale (accettano la mappa codici).
+DATASET_CON_MAPPA = {"corsi", "lezioni"}
+
 
 def _default_dir() -> Path:
     """`docs/anagrafica/formazione/` relativa alla root del repo.
@@ -74,6 +84,12 @@ class Command(BaseCommand):
             "--commit", action="store_true",
             help="Applica le modifiche al DB. Senza questo flag il comando è dry-run.",
         )
+        parser.add_argument(
+            "--mappa-codici", type=str, default="",
+            help="Abbinamenti 'codice gestionale=codice HUB' separati da virgola, per i codici "
+                 "che nell'HUB indicano un altro corso: 26054=26079 (corso distinto) oppure "
+                 "26003=26003 (stesso corso, titolo cambiato).",
+        )
 
     def handle(self, *args, **opts):
         base_dir = Path(opts["dir"]) if opts.get("dir") else _default_dir()
@@ -81,6 +97,15 @@ class Command(BaseCommand):
             raise CommandError(f"Cartella non trovata: {base_dir}")
 
         commit = bool(opts.get("commit"))
+
+        mappa_codici: dict[str, str] = {}
+        for coppia in (opts.get("mappa_codici") or "").split(","):
+            if not coppia.strip():
+                continue
+            origine, sep, destinazione = coppia.partition("=")
+            if not sep or not origine.strip() or not destinazione.strip():
+                raise CommandError(f"--mappa-codici: '{coppia.strip()}' non è nella forma CODICE=CODICE.")
+            mappa_codici[origine.strip()] = destinazione.strip()
 
         only_raw = (opts.get("only") or "").strip()
         if only_raw:
@@ -118,7 +143,10 @@ class Command(BaseCommand):
             func = getattr(formazione_import, func_name)
             self.stdout.write(f"  File: {xlsx_path.name}")
             try:
-                report = func(xlsx_path, commit=commit)
+                if nome in DATASET_CON_MAPPA:
+                    report = func(xlsx_path, commit=commit, mappa_codici=mappa_codici)
+                else:
+                    report = func(xlsx_path, commit=commit)
             except Exception as exc:  # noqa: BLE001
                 totale_errori += 1
                 self.stdout.write(self.style.ERROR(
@@ -162,12 +190,14 @@ class Command(BaseCommand):
         """Stampa il report di un singolo import. Ritorna il n. di errori."""
         ordine_chiavi = [
             "righe_lette", "dipendenti_non_trovati",
-            "piani_created", "corsi_created", "corsi_accoppiati_per_titolo", "sessioni_created",
-            "lezioni_created", "tipi_qualifica_created",
-            "iscrizioni_created", "iscrizioni_updated",
-            "presenze_created", "presenze_updated",
+            "piani_created", "corsi_created", "corsi_accoppiati_per_titolo", "corsi_da_mappa",
+            "sessioni_created", "lezioni_created", "tipi_qualifica_created",
+            "iscrizioni_created", "iscrizioni_updated", "iscrizioni_invariate",
+            "presenze_created", "presenze_updated", "presenze_invariate",
             "qualifiche_created", "qualifiche_updated",
-            "record_created", "created", "updated", "skipped",
+            "record_created", "created", "updated",
+            "righe_senza_data", "righe_collisione_codice", "righe_edizione_mancante",
+            "skipped", "contatore_codici",
         ]
         for chiave in ordine_chiavi:
             if chiave in report and report[chiave]:
