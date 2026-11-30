@@ -339,9 +339,19 @@ class ModificaApprovataTests(TestCase):
         self.assertIn("assenza@costruzioninovicrom.it", mail.outbox[0].to)
         self.assertIn("Motivo della modifica: Certificato medico arrivato", mail.outbox[0].body)
 
-    def test_malattia_certificato_con_altri_cambi_chiede_motivo(self):
+    def test_malattia_prolungata_col_certificato_non_chiede_motivo(self):
         dati = self._malattia()
         dati["fine"] = "2026-06-11T23:59"
+        resp, upd = self._post(certificato_medico="Arrivato", **dati)
+        self.assertEqual(resp.status_code, 200)
+        voce = AssenzaModifica.objects.get(assenza_id=42)
+        self.assertEqual(voce.motivo, "Certificato medico arrivato")
+        self.assertEqual({m["campo"] for m in voce.modifiche}, {"Fine", "Certificato arrivato"})
+
+    def test_malattia_prolungata_certificato_gia_arrivato_chiede_motivo(self):
+        dati = self._malattia()
+        dati["fine"] = "2026-06-11T23:59"
+        self.current["certificato_medico"] = "Arrivato"
         resp, upd = self._post(certificato_medico="Arrivato", **dati)
         self.assertEqual(resp.status_code, 400)
         upd.assert_not_called()

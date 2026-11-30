@@ -1619,7 +1619,8 @@ def invio_placeholder(request):
     salta_approvazione = bool(_helpers._as_bool(request.POST.get("salta_approvazione"))) if perms.get("can_skip_approval") else False
     tipo_ui = _helpers._norm_tipo(tipo)
 
-    if tipo_ui == "Ferie":
+    # Ferie e malattia: sempre giornate intere, gli orari del form non contano.
+    if tipo_ui in ("Ferie", "Malattia"):
         time_start = "00:00"
         time_end = "23:59"
 

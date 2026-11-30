@@ -244,6 +244,7 @@
                     </div>
                   </div>
                   <div class="abs-field-hint" id="abs-auto-fine-hint" role="status" aria-live="polite" hidden></div>
+                  <div class="abs-field-hint" id="abs-malattia-giornate-hint" hidden>Malattia: giornate intere (00:00-24:00) dalla data inizio alla data fine.</div>
 
                   {# Permesso ripetuto: stesso orario, una richiesta per ogni giorno lavorativo fino alla data scelta. #}
                   <div class="abs-field" id="abs-ripeti-wrap" hidden>
@@ -361,5 +362,5 @@
 {% block assenze_shell_scripts %}
   {% load static %}
   <script src="{% static 'assenze/js/presenza_orari.js' %}?v=20261129" defer></script>
-  <script src="{% static 'assenze/js/richiesta.js' %}?v=20261129" defer></script>
+  <script src="{% static 'assenze/js/richiesta.js' %}?v=20261130" defer></script>
 {% endblock %}
