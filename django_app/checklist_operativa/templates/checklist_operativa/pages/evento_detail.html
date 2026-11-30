@@ -1,95 +1,145 @@
 {% extends "core/base.html" %}
-
-{% block title %}{{ evento.nome }} | Checklist Operativa{% endblock %}
-
+{% load static %}
+{% comment %}
+Scheda evento per chi gestisce: avanzamento, voci raggruppate per responsabile (chi ha più
+mancanti in testa), sollecito a una persona o a tutti, conferma per conto del responsabile.
+Contesto: configurazione_evento_detail() in checklist_operativa/views.py.
+{% endcomment %}
+{% block title %}{{ evento.nome }} · Checklist chiusura{% endblock %}
 {% block extra_head %}
-<style>
-#co-root { display:flex; flex-direction:column; gap:20px; }
-.co-section { background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:18px 22px; }
-.co-section h2 { font-size:15px; margin:0 0 12px; display:flex; align-items:center; justify-content:space-between; }
-.co-table { width:100%; border-collapse:collapse; font-size:13px; }
-.co-table th { text-align:left; font-size:11px; text-transform:uppercase; color:#64748b; padding:8px 10px; border-bottom:1px solid #e2e8f0; }
-.co-table td { padding:9px 10px; border-bottom:1px solid #f1f5f9; }
-.co-badge { display:inline-block; padding:2px 9px; border-radius:99px; font-size:11px; font-weight:700; }
-.co-badge-on { background:#dcfce7; color:#166534; }
-.co-badge-off { background:#f1f5f9; color:#94a3b8; }
-.co-a { color:#0369a1; font-weight:600; text-decoration:none; }
-.co-vice { font-size:12px; color:#64748b; }
-.co-link-btn { font-size:12px; font-weight:700; background:#0369a1; color:#fff; padding:7px 14px; border-radius:8px; text-decoration:none; }
-.co-btn-danger { font-size:12px; font-weight:700; background:#dc2626; color:#fff; padding:7px 14px; border-radius:8px; border:none; cursor:pointer; }
-body.theme-dark .co-section { background:#1e293b; border-color:#334155; }
-body.theme-dark .co-table th { color:#94a3b8; border-color:#334155; }
-body.theme-dark .co-table td { border-color:#334155; color:#e2e8f0; }
-  
-/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .co-badge-on{background:rgba(56,161,105,.18);color:#86efac}
-body.theme-dark .co-badge-off{background:var(--surface-alt,#0f1b2d)}
-body.theme-dark .co-a{color:#93c5fd}
-body.theme-dark .co-vice{color:var(--text-light)}
-</style>
+<link rel="stylesheet" href="{% static 'core/css/mie_attivita.css' %}?v=20261105c">
+<link rel="stylesheet" href="{% static 'checklist_operativa/css/checklist.css' %}?v=20261130a">
 {% endblock %}
-
 {% block content %}
-<div id="co-root">
-  <div class="co-section">
-    <h2>
-      {{ evento.nome }} — {{ evento.data_inizio|date:"d/m/Y" }}{% if evento.data_fine %} → {{ evento.data_fine|date:"d/m/Y" }}{% endif %}
-      <span>
-        {% if evento.stato == "aperta" %}<span class="co-badge co-badge-on">Aperta</span>{% else %}<span class="co-badge co-badge-off">Chiusa</span>{% endif %}
-      </span>
-    </h2>
-    <p>Completamento: {{ evento.voci_confermate }}/{{ evento.voci_totali }} ({{ evento.percentuale_completamento }}%)</p>
-    {% if evento.stato == "aperta" %}
-    <a class="co-link-btn" href="{% url 'checklist_operativa:voce_nuova' evento.pk %}">+ Aggiungi voce</a>
-    <form method="post" action="{% url 'checklist_operativa:evento_chiudi' evento.pk %}" style="display:inline">
+<div class="ma co">
+  <header class="ma-hero">
+    <div class="ma-hero-t">
+      <p class="ma-eyebrow"><a href="{% url 'checklist_operativa:configurazione' %}" style="color:inherit">Configurazione</a> · Checklist di chiusura</p>
+      <h1>{{ evento.nome }}</h1>
+      <p class="ma-lede">
+        Dal {{ evento.data_inizio|date:"d/m/Y" }}{% if evento.data_fine %} al {{ evento.data_fine|date:"d/m/Y" }}{% endif %}
+        {% if evento.is_chiusa %}· <b>archiviata</b>
+        {% elif giorni > 1 %}· comincia fra <b>{{ giorni }}</b> giorni
+        {% elif giorni == 1 %}· comincia <b>domani</b>
+        {% elif giorni == 0 %}· comincia <b>oggi</b>
+        {% else %}· in corso{% endif %}
+        · completamento <b>{{ evento.percentuale_completamento }}%</b>
+      </p>
+      <div class="co-progress" aria-hidden="true"><span style="width:{{ evento.percentuale_completamento }}%"></span></div>
+    </div>
+    <div class="ma-tiles" aria-label="Avanzamento">
+      <div class="ma-tile{% if n_da_fare %} ma-tile--warn{% endif %}"><span class="ma-tile-n">{{ n_da_fare }}</span><span class="ma-tile-l">Da confermare</span></div>
+      <div class="ma-tile"><span class="ma-tile-n">{{ n_fatte }}</span><span class="ma-tile-l">Confermate</span></div>
+      <div class="ma-tile"><span class="ma-tile-n">{{ persone_mancanti }}</span><span class="ma-tile-l">Persone indietro</span></div>
+    </div>
+  </header>
+
+  <div class="co-actions">
+    {% if not evento.is_chiusa %}
+      {% if n_da_fare %}
+      <form method="post" action="{% url 'checklist_operativa:evento_sollecita' evento.pk %}" style="margin:0">
+        {% csrf_token %}
+        <button type="submit" class="ma-btn ma-btn--ok" data-hub-confirm="Mandare notifica ed email a tutte le {{ persone_mancanti }} persone con voci ancora da confermare?">Sollecita tutti i mancanti</button>
+      </form>
+      {% endif %}
+      <a class="ma-btn" href="{% url 'checklist_operativa:voce_nuova' evento.pk %}">+ Aggiungi voce</a>
+    {% endif %}
+    <a class="ma-btn" href="{% url 'checklist_operativa:riepilogo_detail_pdf' evento.pk %}">PDF</a>
+    <span class="co-spacer"></span>
+    {% if not evento.is_chiusa %}
+    <form method="post" action="{% url 'checklist_operativa:evento_chiudi' evento.pk %}" style="margin:0">
       {% csrf_token %}
-      <button type="submit" class="co-btn-danger" data-hub-confirm="Chiudere e archiviare questo evento? Non sarà più modificabile da Gestione.">Chiudi evento</button>
+      <button type="submit" class="ma-btn" data-hub-confirm="Chiudere e archiviare questa chiusura? Le voci non si confermeranno più.">Chiudi e archivia</button>
     </form>
     {% else %}
     {# Contropartita della chiusura: senza, un evento archiviato per sbaglio si recupererebbe solo dall'admin Django. #}
-    <form method="post" action="{% url 'checklist_operativa:evento_riapri' evento.pk %}" style="display:inline">
+    <form method="post" action="{% url 'checklist_operativa:evento_riapri' evento.pk %}" style="margin:0">
       {% csrf_token %}
-      <button type="submit" class="co-link-btn" style="border:none;cursor:pointer;" data-hub-confirm="Riaprire questo evento? Le conferme già registrate restano.">Riapri evento</button>
+      <button type="submit" class="ma-btn" data-hub-confirm="Riaprire questa chiusura? Le conferme già registrate restano.">Riapri</button>
     </form>
     {% endif %}
+    <a class="ma-btn" href="{% url 'guida_modulo' 'checklist_operativa' %}">? Guida</a>
   </div>
 
-  <div class="co-section">
-    <h2>Voci</h2>
-    <table class="co-table">
-      <tr><th>Ord.</th><th>Descrizione</th><th>Responsabile</th><th>Vice</th><th>Stato</th><th>Confermato da</th><th></th></tr>
-      {% for v in voci %}
-      <tr>
-        <td>{{ v.ordine }}</td>
-        <td>{{ v.descrizione|truncatechars:90 }}</td>
-        <td>{{ v.responsabile|default:"—" }}</td>
-        <td class="co-vice">
-          {% for vice in v.vice_responsabili.all %}{{ vice }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}
-        </td>
-        <td>{% if v.confermato %}<span class="co-badge co-badge-on">Confermato</span>{% else %}<span class="co-badge co-badge-off">In attesa</span>{% endif %}</td>
-        <td>{% if v.confermato %}{{ v.confermato_da }} — {{ v.confermato_il|date:"d/m/Y H:i" }}{% else %}—{% endif %}</td>
-        <td>{% if evento.stato == "aperta" %}<a class="co-a" href="{% url 'checklist_operativa:voce_modifica' evento.pk v.pk %}">Modifica</a>{% endif %}</td>
-      </tr>
-      {% empty %}
-      <tr><td colspan="7">Nessuna voce.</td></tr>
-      {% endfor %}
-    </table>
+  {% if senza_responsabile %}<div class="co-msg co-msg--bad">{{ senza_responsabile }} voc{{ senza_responsabile|pluralize:"e,i" }} senza responsabile: nessuno le riceve né le può confermare. Assegnale da «Modifica».</div>{% endif %}
+
+  <div class="co-filters">
+    <div class="ma-chips" role="group" aria-label="Filtra per stato">
+      <a class="ma-chip{% if not stato %} is-on{% endif %}" href="?{% if cerca %}q={{ cerca|urlencode }}{% endif %}">Tutte {{ n_tutte }}</a>
+      <a class="ma-chip{% if stato == 'da_fare' %} is-on{% endif %}" href="?stato=da_fare{% if cerca %}&q={{ cerca|urlencode }}{% endif %}">Da confermare {{ n_da_fare }}</a>
+      <a class="ma-chip{% if stato == 'fatte' %} is-on{% endif %}" href="?stato=fatte{% if cerca %}&q={{ cerca|urlencode }}{% endif %}">Confermate {{ n_fatte }}</a>
+    </div>
+    <form method="get">
+      {% if stato %}<input type="hidden" name="stato" value="{{ stato }}">{% endif %}
+      <input class="ma-search" type="search" name="q" value="{{ cerca }}" placeholder="Cerca voce, responsabile o vice…" aria-label="Cerca">
+    </form>
   </div>
+  {% if cerca or stato %}<p class="ma-empty-mods">Mostro {{ n_filtrate }} voc{{ n_filtrate|pluralize:"e,i" }} su {{ n_tutte }}{% if stato == 'da_fare' %}, solo da confermare{% elif stato == 'fatte' %}, solo confermate{% endif %}{% if cerca %}, che contengono «{{ cerca }}»{% endif %}. <a href="?">Togli i filtri</a></p>{% endif %}
+
+  {% for g in gruppi %}
+  <section class="ma-group">
+    <header class="ma-group-h">
+      <div class="co-person">
+        <span class="ma-group-t">{{ g.responsabile|default:"Senza responsabile" }}</span>
+        {% if g.mancanti %}<span class="ma-pill ma-pill--warn">{{ g.mancanti }} da confermare</span>{% else %}<span class="ma-pill">tutto confermato</span>{% endif %}
+        <span class="co-progress co-progress--light" aria-hidden="true"><span style="width:{{ g.percentuale }}%"></span></span>
+        <span class="co-person-n">{{ g.fatte }}/{{ g.totale }}</span>
+      </div>
+      {% if g.mancanti and g.responsabile and not evento.is_chiusa %}
+      <div class="co-group-actions">
+        <form method="post" action="{% url 'checklist_operativa:evento_sollecita' evento.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="responsabile" value="{{ g.responsabile.pk }}">
+          <button type="submit" class="ma-btn" title="Notifica nel portale + una email con le sue voci mancanti">Sollecita</button>
+        </form>
+      </div>
+      {% endif %}
+    </header>
+    <ul class="ma-list">
+      {% for v in g.voci %}
+      <li class="ma-row{% if v.confermato %} co-row--done{% elif giorni is not None and giorni < 0 %} ma-row--scaduta{% elif giorni is not None and giorni <= 7 %} ma-row--presto{% endif %}">
+        <div class="ma-row-link">
+          <span class="co-check" aria-hidden="true">✓</span>
+          <span class="ma-code">{{ v.ordine }}</span>
+          <span class="ma-body">
+            <span class="ma-title">{{ v.descrizione|linebreaksbr }}</span>
+            <span class="ma-meta">
+              Vice: {% for vice in v.vice_responsabili.all %}{{ vice }}{% if not forloop.last %}, {% endif %}{% empty %}nessuno{% endfor %}
+              {% if v.confermato %} · confermata da {{ v.confermato_da|default:"—" }} il {{ v.confermato_il|date:"d/m/Y H:i" }}{% if v.note %} · {{ v.note }}{% endif %}{% endif %}
+            </span>
+          </span>
+        </div>
+        {% if not evento.is_chiusa %}
+        <span class="ma-side">
+          <form class="co-row-form" method="post" action="{% url 'checklist_operativa:voce_per_conto' evento.pk v.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="ritorno" value="{{ ritorno }}">
+            {% if v.confermato %}
+            <input type="hidden" name="azione" value="annulla">
+            <button type="submit" class="ma-btn" data-hub-confirm="Annullare la conferma di questa voce?">Annulla conferma</button>
+            {% else %}
+            <button type="submit" class="ma-btn ma-btn--ok" title="Resta traccia che l'hai confermata tu, per conto del responsabile" data-hub-confirm="Confermare per conto di {{ v.responsabile|default:'nessun responsabile' }}? Resta traccia che l'hai fatto tu.">Conferma per conto</button>
+            {% endif %}
+          </form>
+          <a class="ma-btn" href="{% url 'checklist_operativa:voce_modifica' evento.pk v.pk %}">Modifica</a>
+        </span>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% empty %}
+  <div class="ma-none"><p>{% if cerca or stato %}Nessuna voce con questi filtri.{% else %}Nessuna voce in questa chiusura.{% endif %}</p>{% if cerca or stato %}<a class="ma-btn" href="?">Togli i filtri</a>{% endif %}</div>
+  {% endfor %}
 
   {% if proposte %}
-  <div class="co-section">
-    <h2>Proposte legate a questo evento</h2>
+  <section class="ma-group">
+    <header class="ma-group-h"><span class="ma-group-t">Proposte su questa chiusura</span><a class="ma-open" href="{% url 'checklist_operativa:proposte' %}">Coda proposte →</a></header>
     <table class="co-table">
       <tr><th>Descrizione</th><th>Da</th><th>Stato</th></tr>
-      {% for p in proposte %}
-      <tr>
-        <td>{{ p.descrizione|truncatechars:90 }}</td>
-        <td>{{ p.proposto_da }}</td>
-        <td>{{ p.get_stato_display }}</td>
-      </tr>
-      {% endfor %}
+      {% for p in proposte %}<tr><td>{{ p.descrizione|truncatechars:90 }}</td><td>{{ p.proposto_da }}</td><td>{{ p.get_stato_display }}</td></tr>{% endfor %}
     </table>
-  </div>
+  </section>
   {% endif %}
 </div>
 {% endblock %}

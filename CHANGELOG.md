@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Checklist chiusura: allineata a «Le mie attività», avanzamento e solleciti per chi gestisce
+- «Le mie attività»: le voci della checklist di chiusura hanno una sezione propria «Chiusura aziendale» (prima erano mescolate in «Altre voci assegnate a te») con il pulsante «Confermo» sulla riga e «Annulla» nell'avviso; le voci da vice portano «Vice» e il titolare (`django_app/checklist_operativa/services.py` `voci_per_mie_attivita`, `django_app/dashboard/mie_attivita_fonti.py` `chiusura_aziendale`, `django_app/dashboard/views_mie_attivita.py`).
+- Pagina dei compiti ridisegnata con i componenti di «Le mie attività»: giorni che mancano, barra di avanzamento, riquadri «Da confermare / Confermate / Mie voci», colonne «Da confermare» e «Confermate», conferma in linea senza ricaricare (HTMX), proposta di una voce in popup centrale, «? Guida». La stessa vista di conferma risponde JSON a «Le mie attività» (`action` = `done`/`reopen`) e 403/409 JSON invece di HTML (`django_app/checklist_operativa/views.py`, `templates/checklist_operativa/pages/gestione.html`, `partials/_mia_voce.html`, nuovo `static/checklist_operativa/css/checklist.css`).
+- Scheda evento per chi gestisce: avanzamento, voci raggruppate per responsabile con chi è più indietro in testa, filtri «Tutte / Da confermare / Confermate» e ricerca con il conteggio delle voci mostrate, avviso per le voci senza responsabile; «Sollecita» su una persona e «Sollecita tutti i mancanti» (notifica per voce + una email per persona, tracciato in audit); «Conferma per conto» del responsabile con nota «per conto di» e audit (`templates/checklist_operativa/pages/evento_detail.html`, nuove URL `configurazione/eventi/<id>/sollecita/` e `configurazione/eventi/<id>/voce/<id>/per-conto/`).
+- Storico e PDF ora seguono la stessa regola delle altre pagine di gestione (azione «Impostazioni» con il sistema dei ruoli, altrimenti `checklist_operativa.configurazione.manage`).
+- Guida: `django_app/core/guide_moduli/contenuti/checklist_operativa.py`; scheda `docs/moduli/checklist_operativa.md`. Test: `django_app/checklist_operativa/tests.py`, `django_app/dashboard/tests_mie_attivita_fonti.py`. Nessuna migrazione; serve `collectstatic` (CSS nuovo).
+
 ## 1.24.0 - 2026-11-30
 
 ### Release: versione 1.24.0

@@ -82,15 +82,18 @@ class MieAttivitaFontiTests(TasksBaseTestCase):
     def test_checklist_trova_il_responsabile_con_l_id_legacy(self):
         from checklist_operativa.models import ChiusuraEvento, ChiusuraVoce
         from core.legacy_models import AnagraficaDipendente
-        from dashboard.mie_attivita_fonti import assegnate
+        from dashboard.mie_attivita_fonti import chiusura_aziendale
 
         dip = AnagraficaDipendente.objects.create(nome="Ma", cognome="Utente", utente_id=741)
         evento = ChiusuraEvento.objects.create(nome="Chiusura estiva", data_inizio=date.today())
-        ChiusuraVoce.objects.create(evento=evento, descrizione="Spegnere-compressore", responsabile=dip)
+        voce = ChiusuraVoce.objects.create(evento=evento, descrizione="Spegnere-compressore", responsabile=dip)
         ChiusuraVoce.objects.create(evento=evento, descrizione="Gia-fatto", responsabile=dip, confermato=True)
-        titoli = [v["title"] for v in assegnate(SimpleNamespace(user=self.user, legacy_user=SimpleNamespace(id=741)))]
+        righe = chiusura_aziendale(SimpleNamespace(user=self.user, legacy_user=SimpleNamespace(id=741)))
+        titoli = [v["title"] for v in righe]
         self.assertIn("Spegnere-compressore", titoli)
         self.assertNotIn("Gia-fatto", titoli)
+        # Il «Confermo» sulla riga punta alla conferma della voce.
+        self.assertTrue(righe[0]["done_url"].endswith(f"/conferma/{voce.pk}/"))
 
     def test_sezioni_nuove_in_pagina(self):
         pagina = self._pagina()
