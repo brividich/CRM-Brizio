@@ -93,7 +93,7 @@
               <tr>
                 <td><a class="fmd-data-link" href="{% url 'anagrafica:dipendente_detail' r.id %}#qualifiche">{{ r.nome }}</a></td>
                 <td><div class="abp-voci">
-                  {% for v in r.voci %}<a class="abp-voce abp-voce--{{ v.tono }}" href="{% url 'anagrafica:tipo_qualifica_detail' v.tipo.pk %}" title="{{ v.etichetta }}{% if v.motivi %} · serve per: {{ v.motivi|join:', ' }}{% endif %}">{{ v.nome }} <small>{% if v.stato == "mancante" %}manca{% elif v.scadenza %}{% if v.stato == "scaduta" %}scaduta il {% else %}fino al {% endif %}{{ v.scadenza|date:"d-m-Y" }}{% else %}senza scadenza{% endif %}</small></a>{% endfor %}
+                  {% for v in r.voci %}<a class="abp-voce abp-voce--{{ v.tono }}" href="{% url 'anagrafica:tipo_qualifica_detail' v.tipo.pk %}"{% if v.stato != "valida" %} data-rinnova-lid="{{ r.id }}" data-rinnova-tipo="{{ v.tipo.pk }}"{% endif %} title="{% if v.stato != "valida" %}{% if v.stato == "mancante" %}Registra{% else %}Rinnova{% endif %} · {% endif %}{{ v.etichetta }}{% if v.motivi %} · serve per: {{ v.motivi|join:', ' }}{% endif %}">{{ v.nome }} <small>{% if v.stato == "mancante" %}manca{% elif v.scadenza %}{% if v.stato == "scaduta" %}scaduta il {% else %}fino al {% endif %}{{ v.scadenza|date:"d-m-Y" }}{% else %}senza scadenza{% endif %}</small></a>{% endfor %}
                 </div></td>
               </tr>
               {% endfor %}
@@ -108,4 +108,5 @@
 
   </div>
 </div>
+{% include "anagrafica/partials/_qualifica_rinnova_js.html" %}
 {% endblock %}

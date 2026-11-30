@@ -177,7 +177,7 @@ body.theme-dark .mq-c.mancante{background:transparent}
     if(d.scadenza) c.appendChild(riga(d.stato==="scaduto"?"Scaduta il":"Scade il",el("b","",d.scadenza)));
     c.appendChild(riga("Richiesta",el("b","",d.richiesta==="1"?(d.perche||"sì"):"no, posseduta in più")));
     var az=el("div","mq-az");
-    if(d.stato!=="valido"){ var a=el("a","p",d.stato==="mancante"?"Registra la qualifica":"Rinnova"); a.href=u+"?rinnova="+d.tipo; az.appendChild(a); }
+    if(d.stato!=="valido"){ var a=el("a","p",d.stato==="mancante"?"Registra la qualifica":"Rinnova"); a.href=u+"?rinnova="+d.tipo; a.dataset.rinnovaLid=d.lid; a.dataset.rinnovaTipo=d.tipo; az.appendChild(a); }
     var a2=el("a","","Scheda della persona"); a2.href=u; az.appendChild(a2);
     var a3=el("a","","Qualifica e rinnovi"); a3.href=qual.replace(/0\/?$/, d.tipo+"/"); az.appendChild(a3);
     c.appendChild(az);
@@ -200,4 +200,5 @@ body.theme-dark .mq-c.mancante{background:transparent}
 })();
 </script>
 {% include "anagrafica/partials/_matrice_schermo_stampa.html" %}
+{% include "anagrafica/partials/_qualifica_rinnova_js.html" %}
 {% endblock %}

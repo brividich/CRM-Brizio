@@ -336,9 +336,12 @@ def _mod128(ctx) -> list:
                            r.data_scadenza, _url("anagrafica:mpq_processo_detail", r.processo_id),
                            elemento=r.tipo, elemento_label=r.get_tipo_display()))
     for c in CertificazioneIndividuale.objects.filter(stato="ATTIVA", data_scadenza__isnull=False,
-                                                      data_scadenza__lte=ctx.orizzonte):
+                                                      data_scadenza__lte=ctx.orizzonte).select_related(
+                                                          "abilitazione__processo"):
+        # Il clic apre il processo della certificazione (prima: il cruscotto MOD.128 generico).
         items.append(_item(ctx, SOURCE_QUALIFICHE, "certificazione_individuale", f"{c.schema} {c.livello}".strip(),
-                           c.numero, c.data_scadenza, _url("anagrafica:mpq_cruscotto"), elemento=c.schema))
+                           f"{c.abilitazione.processo.nome} · {c.numero}".strip(" ·"), c.data_scadenza,
+                           _url("anagrafica:mpq_processo_detail", c.abilitazione.processo_id), elemento=c.schema))
     return items
 
 

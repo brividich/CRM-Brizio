@@ -62,6 +62,8 @@ class MatriceQualificheStileTests(TestCase):
         q2.mansioni_rischio.add(m)
         p = AnagraficaDipendente.objects.create(cognome="GAMMA", nome="TRE", aliasusername="mqs.gamma",
                                                 reparto="LOG", mansione="Carrellista MQS")
+        from .models import DipendenteAnagraficaAziendale
+        DipendenteAnagraficaAziendale.objects.create(legacy_anagrafica_id=p.pk)  # in forza
         richieste = qualifiche_richieste([p.pk])
         self.assertIn(q2.pk, richieste.get(p.pk, {}))
         self.assertIn("Mansione di rischio «Carrellista MQS»", richieste[p.pk][q2.pk])

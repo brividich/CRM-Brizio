@@ -1,0 +1,74 @@
+"""Qualifiche e certificati (30/11/2026): pannello «Rinnova» dalle pagine di lavoro,
+scadenzario unico con MOD.128 e MOD.187, link corretto nello scadenzario generale."""
+from __future__ import annotations
+
+from datetime import timedelta
+
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from core.legacy_models import AnagraficaDipendente
+
+from .models import AbilitazioneMacchina, CompetenzaSkm, DipendenteQualifica, TipoQualifica
+from .tests import _ensure_anagrafica_table
+
+User = get_user_model()
+
+
+@override_settings(SECURE_SSL_REDIRECT=False, LEGACY_AUTH_ENABLED=False)
+class QualificheCertificatiTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        _ensure_anagrafica_table()
+
+    def setUp(self):
+        self.client.force_login(User.objects.create_superuser("qcert", "qcert@example.invalid", "x"))
+        self.oggi = timezone.localdate()
+        self.tipo = TipoQualifica.objects.create(nome="Antincendio QCERT", categoria="SICUREZZA", durata_mesi=36)
+        self.p = AnagraficaDipendente.objects.create(cognome="DELTA", nome="QUATTRO", aliasusername="qcert.delta")
+        DipendenteQualifica.objects.create(legacy_anagrafica_id=self.p.pk, tipo=self.tipo,
+                                           data_conseguimento=self.oggi - timedelta(days=1200),
+                                           data_scadenza=self.oggi - timedelta(days=10))
+
+    def test_pannello_rinnova_e_salvataggio_che_torna_alla_pagina(self):
+        url = reverse("anagrafica:qualifica_rinnova_pannello")
+        back = reverse("anagrafica:qualifiche_scadenzario") + "?stato=scaduta"
+        r = self.client.get(url, {"lid": self.p.pk, "tipo": self.tipo.pk, "back": back})
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Rinnova")
+        self.assertContains(r, 'name="documento"')
+        self.assertContains(r, 'data-durata="36"')
+        r = self.client.post(reverse("anagrafica:dipendente_qualifica_add", args=[self.p.pk]), {
+            "tipo_id": self.tipo.pk, "data_conseguimento": self.oggi.isoformat(), "back": back,
+            "documento": SimpleUploadedFile("attestato_delta.pdf", b"%PDF-1.4 prova", content_type="application/pdf"),
+        })
+        self.assertRedirects(r, back, fetch_redirect_response=False)
+        nuova = DipendenteQualifica.objects.filter(legacy_anagrafica_id=self.p.pk, tipo=self.tipo).order_by("-pk").first()
+        self.assertTrue(nuova.data_scadenza > self.oggi)
+        self.assertTrue(nuova.documento)
+
+    def test_pannello_negato_senza_permesso(self):
+        self.client.force_login(User.objects.create_user("qcert_u", "u@example.invalid", "x"))
+        r = self.client.get(reverse("anagrafica:qualifica_rinnova_pannello"), {"lid": self.p.pk, "tipo": self.tipo.pk})
+        self.assertNotEqual(r.status_code, 200)
+
+    def test_scadenzario_unico_con_le_rivalutazioni_della_skill_matrix(self):
+        comp = CompetenzaSkm.objects.create(competenza_key="qcert_proc", display="Sbavatura QCERT", tipo="processo")
+        AbilitazioneMacchina.objects.create(legacy_anagrafica_id=self.p.pk, competenza=comp, livello="U",
+                                            prossima_revisione=self.oggi - timedelta(days=3))
+        url = reverse("anagrafica:qualifiche_scadenzario")
+        r = self.client.get(url)
+        fonti = {v["fonte"] for v in r.context["voci"]}
+        self.assertEqual(fonti, {"qualifiche", "mod187"})
+        self.assertContains(r, "Rivalutazione MOD.187")
+        self.assertContains(r, f"?apri={self.p.pk}-{comp.pk}")
+        self.assertContains(r, f'data-rinnova-lid="{self.p.pk}"')
+        r = self.client.get(url, {"fonte": "mod187"})
+        self.assertEqual({v["fonte"] for v in r.context["voci"]}, {"mod187"})
+        r = self.client.get(url, {"tipo": self.tipo.pk})
+        self.assertEqual({v["fonte"] for v in r.context["voci"]}, {"qualifiche"})
+        csv = self.client.get(url, {"format": "csv"}).content.decode("utf-8-sig")
+        self.assertIn("Rivalutazione MOD.187", csv)
