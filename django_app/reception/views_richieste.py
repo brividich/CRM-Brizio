@@ -27,7 +27,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from core.audit import log_action
 
-from . import interventi, mail, sale, servizi
+from . import interventi, invito_multiplo, mail, sale, servizi
 from .models import CategoriaVisita, Preregistrazione, Referente, RichiestaAppuntamento, Visita
 from .views import _autore, _ctx, _manda_invito, _ora, prenota_sala, sala_dal_post
 
@@ -102,14 +102,16 @@ def annuncia(request):
     email = (request.user.email or "").strip().lower()
     if request.method == "POST":
         dati = request.POST
-        nome, ospite_email = dati.get("nome", "").strip(), dati.get("email", "").strip().lower()
+        persone, errore_persone = invito_multiplo.persone_dal_post(dati)
         giorno, oggi = _data(dati.get("data_visita")), timezone.localdate()
         if not _nativa():
             messages.error(request, "Il servizio parte con il passaggio della reception all'HUB: per ora chiedi alla reception.")
         elif "@" not in email:
             messages.error(request, "Il tuo utente non ha un'email: chiedi alla reception di annunciare l'ospite.")
-        elif not nome or "@" not in ospite_email or giorno is None:
-            messages.error(request, "Nome, email dell'ospite e giorno sono obbligatori.")
+        elif errore_persone:
+            messages.error(request, errore_persone)
+        elif giorno is None:
+            messages.error(request, "Il giorno è obbligatorio.")
         elif errore := servizi.errore_visita(giorno, oggi=oggi, giorno_obbligatorio=True):
             messages.error(request, errore)
         elif (scelta_sala := sala_dal_post(request, giorno, _ora(dati.get("ora_inizio")), _ora(dati.get("ora_fine"))))[1]:
@@ -117,21 +119,29 @@ def annuncia(request):
         else:
             io = servizi.referente_per_utente(request.user, crea=True)
             ticket, odl = interventi.scelta(request, dati) if dati.get("motivo", "").strip().lower() in interventi.motivi_di_lavoro() else (None, None)
-            pre = servizi.crea_preregistrazione(
-                ospite_nome=nome, ospite_email=ospite_email, ospite_azienda=dati.get("azienda", ""), referente=io,
-                motivo=dati.get("motivo", ""), creata_da=_autore(request), data_visita=giorno,
+            # Invito per più persone: un codice a testa, al chiosco chi arriva per primo conferma anche gli altri.
+            inviti = invito_multiplo.crea_inviti(
+                persone, referente=io, motivo=dati.get("motivo", ""), creata_da=_autore(request), data_visita=giorno,
                 ora_inizio=_ora(dati.get("ora_inizio")), ora_fine=_ora(dati.get("ora_fine")), sala=scelta_sala[0],
                 ticket=ticket, ordine_lavoro=odl,
             )
+            pre = inviti[0]
             log_action(request, "reception_visita_annunciata", "reception", {
-                "preregistrazione": pre.pk, "sala": pre.sala_id, "ticket": pre.ticket_id, "ordine_lavoro": pre.ordine_lavoro_id})
+                "preregistrazione": pre.pk, "sala": pre.sala_id, "ticket": pre.ticket_id, "ordine_lavoro": pre.ordine_lavoro_id,
+                "insieme": [p.pk for p in inviti[1:]]})
             prenota_sala(request, pre)
-            if _manda_invito(request, pre):
-                messages.success(request, f"Fatto: {pre.ospite_nome} ha ricevuto codice e QR, tu l'invito in calendario.")
+            if len(inviti) == 1:
+                if _manda_invito(request, pre):
+                    messages.success(request, f"Fatto: {pre.ospite_nome} ha ricevuto codice e QR, tu l'invito in calendario.")
+            else:
+                partiti = sum(_manda_invito(request, p, insieme=inviti if n == 0 else None, referente=n == 0)
+                              for n, p in enumerate(inviti))
+                messages.success(request, f"Fatto: {partiti} ospiti su {len(inviti)} hanno ricevuto il loro codice, tu un invito "
+                                          "in calendario. Al chiosco chi arriva per primo conferma anche gli altri.")
             return redirect("reception:annuncia")
     mie_visite, visite, richieste = [], [], RichiestaAppuntamento.objects.none()
     if "@" in email:
-        mie_visite = list(Preregistrazione.objects.select_related("sala", "ticket", "ordine_lavoro").filter(
+        mie_visite = invito_multiplo.segna_insieme(Preregistrazione.objects.select_related("sala", "ticket", "ordine_lavoro").filter(
             referente_email__iexact=email, scade_il__gte=timezone.now(), usata_il__isnull=True,
         ).order_by("data_visita", "ora_inizio")[:50])
         dal = timezone.now() - timedelta(days=GIORNI_LE_TUE_VISITE)
@@ -156,7 +166,7 @@ def annuncia(request):
         "presenti": [v for v in visite if v.stato == Visita.DENTRO],
         "passate": [v for v in visite if v.stato != Visita.DENTRO], "giorni_visite": GIORNI_LE_TUE_VISITE,
         "categorie": CategoriaVisita.objects.filter(attiva=True), "motivi_lavoro": sorted(motivi), "oggi": timezone.localdate(),
-        "sale_riunioni": list(sale.sale_attive()),
+        "sale_riunioni": list(sale.sale_attive()), "max_persone": invito_multiplo.MAX_PERSONE,
         "proposte_mie": interventi.proposte(request) if "@" in email and motivi else {"ticket": [], "odl": []},
     })
 

@@ -3,6 +3,7 @@
 {% load static %}
 {% block extra_head %}{% include "reception/_stile.html" %}<link rel="stylesheet" href="{% static 'tasks/css/sale_disponibilita.css' %}?v=20261111">{% endblock %}
 {% block extra_scripts %}<script src="{% static 'tasks/js/sale_disponibilita.js' %}?v=20261111" defer></script>
+<script src="{% static 'reception/invito_persone.js' %}?v=20261130b" defer></script>
 <script nonce="{{ csp_nonce }}">
 (function () {
   // «Ticket o OdL» solo per i motivi di lavoro (Impostazioni della reception).
@@ -71,6 +72,23 @@
         <div class="rc-field"><label for="n-nome">Nome e cognome *</label><input class="rc-input" id="n-nome" name="nome" maxlength="200" required></div>
         <div class="rc-field"><label for="n-email">Email *</label><input class="rc-input" id="n-email" type="email" name="email" maxlength="255" required></div>
         <div class="rc-field"><label for="n-azienda">Azienda</label><input class="rc-input" id="n-azienda" name="azienda" maxlength="200"></div>
+        <div class="rc-field rc-field-largo">
+          <div class="rc-persone" id="n-altri" data-persone data-max="{{ max_persone }}" data-modello="#n-altro-modello"
+               data-aggiungi="#n-aggiungi" data-nota="#n-altri-nota" data-invia="#n-invia" data-azienda="#n-azienda"
+               data-testo-piu="Annuncia e invia i {n} codici"></div>
+          <template id="n-altro-modello">
+            <div class="rc-persona">
+              <div class="rc-field"><label>Nome e cognome *</label><input class="rc-input" name="nome" maxlength="200" required></div>
+              <div class="rc-field"><label>Email *</label><input class="rc-input" type="email" name="email" maxlength="255" required></div>
+              <div class="rc-field"><label>Azienda</label><input class="rc-input" name="azienda" maxlength="200"></div>
+              <button type="button" class="rc-chiudi rc-persona-togli" aria-label="Togli questa persona">×</button>
+            </div>
+          </template>
+          <div class="rc-persone-piede">
+            <button type="button" class="rc-btn rc-btn-g" id="n-aggiungi">+ Aggiungi una persona</button>
+            <span class="rc-piccolo" id="n-altri-nota" hidden>Ognuno riceve il suo codice. Al chiosco chi arriva per primo conferma anche gli altri, ed escono insieme.</span>
+          </div>
+        </div>
         <div class="rc-field"><label for="n-motivo">Motivo</label><select class="rc-input" id="n-motivo" name="motivo">{% for c in categorie %}<option value="{{ c.nome }}"{% if c.collega_interventi %} data-lavoro="1"{% endif %}>{{ c.nome }}</option>{% endfor %}</select></div>
         <div class="rc-field"><label for="n-data">Giorno *</label><input class="rc-input" id="n-data" type="date" name="data_visita" min="{{ oggi|date:'Y-m-d' }}" required></div>
         <div class="rc-field"><label for="n-ini">Dalle</label><input class="rc-input" id="n-ini" type="time" name="ora_inizio"></div>
@@ -80,7 +98,7 @@
           <label>Ticket o OdL</label>
           <div class="rc-collega-form" id="n-int">{% include "reception/_scelta_intervento.html" with proposte=proposte_mie vuota="— nessuno —" %}</div>
         </div>
-        <div class="rc-field"><button class="rc-btn rc-btn-p" type="submit"{% if not nativa or not ha_email %} disabled{% endif %}>Annuncia e invia</button></div>
+        <div class="rc-field"><button class="rc-btn rc-btn-p" type="submit" id="n-invia"{% if not nativa or not ha_email %} disabled{% endif %}>Annuncia e invia</button></div>
       </form>
       <p class="rc-note rc-muted">Il codice vale fino alla fine del giorno indicato.{% if not referente and ha_email %} Al primo annuncio entri nell'elenco dei referenti che i visitatori scelgono al chiosco.{% endif %}</p>
     </div>
@@ -94,7 +112,7 @@
         <tbody>
         {% for p in mie_visite %}
           <tr>
-            <td>{{ p.ospite_nome }}</td><td>{{ p.ospite_azienda|default:"—" }}</td>
+            <td>{{ p.ospite_nome }}{% if p.insieme %}<br><span class="rc-insieme">con {{ p.insieme|join:", " }}</span>{% endif %}</td><td>{{ p.ospite_azienda|default:"—" }}</td>
             <td>{{ p.data_visita|date:"D d/m/Y"|default:"—" }}{% if p.ora_inizio %} {{ p.ora_inizio|time:"H:i" }}{% endif %}{% if p.sala %}<br><span class="rc-muted">{{ p.sala.nome }}</span>{% endif %}</td>
             <td>{{ p.motivo|default:"—" }}</td>
             <td><span class="rc-pill">Atteso</span><br><span class="rc-codice">{{ p.codice }}</span></td>
