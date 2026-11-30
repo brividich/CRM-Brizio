@@ -79,7 +79,8 @@ class NormalizzaTests(TestCase):
         self.assertEqual((c["staff"], c["lato"]), (True, False))  # staff vince su «di lato»
         self.assertFalse(e["lato"])  # senza superiore niente linea
         self.assertEqual(d["foglio"], {"stile": "documento", "titolo": "Organigramma", "sottotitolo": "", "intestazione": "",
-                                       "azienda": "", "piede": "Allegato C {rev}", "logo": False, "ruoli_blu": False})
+                                       "azienda": "", "piede": "Allegato C {rev}", "logo": False, "ruoli_blu": False,
+                                       "origine": None})
         self.assertEqual(svc.normalizza({"nodi": []})["foglio"]["stile"], "hub")
 
     def test_linee_spostate_a_mano(self):

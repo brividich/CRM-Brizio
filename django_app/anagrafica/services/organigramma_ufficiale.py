@@ -23,7 +23,9 @@ Il disegno è un dizionario JSON::
          "linea_y": None, "bus_y": None, "entra_x": None},  # vedi percorsi() in _org_uff_render.html
     ],
      "foglio": {"stile": "hub" | "documento", "titolo": "", "sottotitolo": "", "intestazione": "",
-                "azienda": "", "piede": "", "logo": True, "ruoli_blu": True}}
+                "azienda": "", "piede": "", "logo": True, "ruoli_blu": True,
+                "origine": None | {"radice": 3, "livelli": 5, "elenchi": True, "auto": True}}}
+                # origine: disegno generato dai dati (services/organigramma_genera.py)
 
 Niente di quello che c'è qui scrive su ruoli, «riporta a», assegnazioni o
 permessi: il disegno li *legge* per nomi, foto e avvisi.
@@ -87,7 +89,7 @@ def _testo(v, lung: int) -> str:
 
 def foglio_default() -> dict:
     return {"stile": "hub", "titolo": "", "sottotitolo": "", "intestazione": "", "azienda": "",
-            "piede": "", "logo": True, "ruoli_blu": True}
+            "piede": "", "logo": True, "ruoli_blu": True, "origine": None}
 
 
 def vuoto() -> dict:
@@ -114,6 +116,10 @@ def normalizza_foglio(raw) -> dict:
         f[k] = _testo(raw.get(k), lung)
     f["logo"] = bool(raw.get("logo", True))
     f["ruoli_blu"] = bool(raw.get("ruoli_blu", True))
+    # Regole con cui il disegno è stato generato dai dati (organigramma_genera); None = disegnato a mano.
+    from .organigramma_genera import pulisci_origine
+
+    f["origine"] = pulisci_origine(raw.get("origine"))
     return f
 
 
@@ -379,7 +385,8 @@ _CONTENUTO = ("ruolo", "persona", "mansione", "titolo", "sotto", "reparto", "ruo
 _GRAFICA = ("x", "y", "w", "h", "lato", "tronco", "tronco_x", "linea_y", "bus_y", "entra_x")
 _ASPETTO = ("colore", "stile", "icona")
 _NOMI_FOGLIO = {"stile": "stile", "titolo": "titolo", "sottotitolo": "sottotitolo", "intestazione": "intestazione",
-                "azienda": "azienda", "piede": "piè di pagina", "logo": "logo", "ruoli_blu": "colore dei ruoli"}
+                "azienda": "azienda", "piede": "piè di pagina", "logo": "logo", "ruoli_blu": "colore dei ruoli",
+                "origine": "regole «dai dati»"}
 
 
 def riepilogo(prima: dict | None, dopo: dict | None) -> list[dict]:
