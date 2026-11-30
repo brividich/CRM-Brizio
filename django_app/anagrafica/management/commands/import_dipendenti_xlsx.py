@@ -10,6 +10,11 @@ restano a sistema con il fascicolo completo ma vengono marcate non attive e
 l'eventuale account portale viene scollegato. Non compaiono nella lista
 dipendenti in forza (vedi `anagrafica:ex_dipendenti_list`).
 
+Il report (anche in ``--dry-run``, che fa da anteprima) elenca: le colonne del
+file che l'import non legge, le colonne previste che mancano, i valori non
+riconosciuti (il campo resta vuoto, es. un titolo di studio a testo libero) e
+quanti valori verrebbero scritti campo per campo.
+
 Esempi:
     python manage.py import_dipendenti_xlsx doc/people.xlsx --dry-run
     python manage.py import_dipendenti_xlsx doc/people.xlsx --update-existing
@@ -19,6 +24,7 @@ Esempi:
 from __future__ import annotations
 
 import re
+from collections import Counter, defaultdict
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -319,6 +325,14 @@ class Command(BaseCommand):
             raise CommandError("Foglio vuoto") from exc
 
         idx = _build_header_index(header_row)
+        letti = set(idx.values())
+        self._colonne_ignorate = [
+            str(raw).strip() for i, raw in enumerate(header_row)
+            if raw not in (None, "") and i not in letti
+        ]
+        self._colonne_assenti = sorted(set(HEADER_ALIAS.values()) - set(idx))
+        self._non_riconosciuti: dict[str, Counter] = defaultdict(Counter)
+        self._campi_scritti: Counter = Counter()
         missing_required = [k for k in ("cognome", "nome", "codice_fiscale") if k not in idx]
         if missing_required:
             raise CommandError(
@@ -534,6 +548,8 @@ class Command(BaseCommand):
         if created_civ:
             for k, v in civ_fields.items():
                 setattr(civile, k, v)
+                if v not in (None, "", False):
+                    self._campi_scritti[f"civile.{k}"] += 1
             civile.save()
             stats["creati_civile"] += 1
         elif update_existing:
@@ -543,6 +559,7 @@ class Command(BaseCommand):
                     continue
                 if getattr(civile, k) != v:
                     setattr(civile, k, v)
+                    self._campi_scritti[f"civile.{k}"] += 1
                     changed = True
             if changed:
                 civile.save()
@@ -556,6 +573,8 @@ class Command(BaseCommand):
         if created_az:
             for k, v in az_fields.items():
                 setattr(aziendale, k, v)
+                if v not in (None, "", False):
+                    self._campi_scritti[f"aziendale.{k}"] += 1
             aziendale.save()
             stats["creati_aziendale"] += 1
         elif update_existing:
@@ -565,6 +584,7 @@ class Command(BaseCommand):
                     continue
                 if getattr(aziendale, k) != v:
                     setattr(aziendale, k, v)
+                    self._campi_scritti[f"aziendale.{k}"] += 1
                     changed = True
             if changed:
                 aziendale.save()
@@ -633,13 +653,47 @@ class Command(BaseCommand):
             if len(errors) > 50:
                 self.stdout.write(f"  ... e altri {len(errors) - 50}")
 
+        self._print_anteprima()
+
         if dry_run:
             self.stdout.write("")
             self.stdout.write(self.style.NOTICE("DRY-RUN: nessuna scrittura effettuata."))
 
+    def _print_anteprima(self):
+        """Cosa del file entra e cosa no: niente sparisce senza che il report lo dica."""
+        out = self.stdout.write
+        out("")
+        out(self.style.SUCCESS("=== Colonne ==="))
+        out("  Colonne del file NON lette dall'import (il loro contenuto non entra): "
+            + (", ".join(f"«{c}»" for c in getattr(self, "_colonne_ignorate", [])) or "nessuna"))
+        out("  Colonne previste assenti nel file: "
+            + (", ".join(getattr(self, "_colonne_assenti", [])) or "nessuna"))
+        non_ric = getattr(self, "_non_riconosciuti", {})
+        out("")
+        out(self.style.WARNING("=== Valori non riconosciuti (campo lasciato vuoto) ===") if non_ric
+            else self.style.SUCCESS("=== Valori non riconosciuti: nessuno ==="))
+        for campo, conta in sorted(non_ric.items()):
+            dettaglio = ", ".join(f"«{v}» x{n}" for v, n in conta.most_common(15))
+            altri = len(conta) - 15
+            out(f"  {campo}: {sum(conta.values())} righe — {dettaglio}" + (f" … e altri {altri} valori" if altri > 0 else ""))
+        out("")
+        out(self.style.SUCCESS("=== Valori scritti per campo ==="))
+        campi = getattr(self, "_campi_scritti", Counter())
+        if not campi:
+            out("  nessuno")
+        for campo, n in sorted(campi.items()):
+            out(f"  {campo:40s} {n}")
+
     # ------------------------------------------------------------------
     # Payload builders
     # ------------------------------------------------------------------
+
+    def _normalizza(self, campo, valore, funzione):
+        """Applica il normalizzatore e annota il valore se viene scartato."""
+        out = funzione(valore)
+        if _txt(valore) and out in ("", None):
+            self._non_riconosciuti[campo][_txt(valore)] += 1
+        return out
 
     def _build_civile_payload(self, raw_row, cell, cf) -> dict:
         return {
@@ -651,7 +705,7 @@ class Command(BaseCommand):
             ),
             "provincia_nascita": _txt(cell(raw_row, "provincia_nascita")).upper(),
             "nazionalita": _txt(cell(raw_row, "nazionalita")).title(),
-            "genere": _norm_genere(cell(raw_row, "genere")),
+            "genere": self._normalizza("genere", cell(raw_row, "genere"), _norm_genere),
             "indirizzo_residenza": _compose_indirizzo(
                 cell(raw_row, "indirizzo_res"),
                 cell(raw_row, "civico_res"),
@@ -662,7 +716,7 @@ class Command(BaseCommand):
             "cap_residenza": _txt(cell(raw_row, "cap_res")),
             "email_privata": _txt(cell(raw_row, "email_personale")).lower(),
             "telefono_privato": _norm_telefono(cell(raw_row, "telefono")),
-            "titolo_studio": _norm_titolo(cell(raw_row, "titolo_studio")),
+            "titolo_studio": self._normalizza("titolo_studio", cell(raw_row, "titolo_studio"), _norm_titolo),
             "nome_banca": _txt(cell(raw_row, "banca")),
             "iban": _norm_iban(cell(raw_row, "iban")),
             "intestatario_conto": _norm_intestatario(cell(raw_row, "intestatario")),
@@ -676,12 +730,12 @@ class Command(BaseCommand):
             "badge": _norm_badge(cell(raw_row, "badge")),
             "taglia_scarpe": _txt(cell(raw_row, "scarpe")),
             "taglia_pantalone": _txt(cell(raw_row, "taglia_pantalone")),
-            "taglia_maglia": _norm_taglia_maglia(cell(raw_row, "taglia_maglia")),
+            "taglia_maglia": self._normalizza("taglia_maglia", cell(raw_row, "taglia_maglia"), _norm_taglia_maglia),
             "consenso_privacy": _norm_consenso(cell(raw_row, "consenso")),
             "data_consenso_privacy": _parse_date(cell(raw_row, "data_consenso")),
             "data_prima_assunzione": _parse_date(cell(raw_row, "data_prima_assunzione")),
             "data_assunzione_ultima": _parse_date(cell(raw_row, "data_assunzione")),
             "data_cessazione": _parse_date(cell(raw_row, "data_cessazione")),
-            "tipologia_contratto": _norm_tipologia(cell(raw_row, "rapporto_lavoro")),
+            "tipologia_contratto": self._normalizza("rapporto_lavoro", cell(raw_row, "rapporto_lavoro"), _norm_tipologia),
             "email_aziendale": email if email.endswith("costruzioninovicrom.it") else "",
         }

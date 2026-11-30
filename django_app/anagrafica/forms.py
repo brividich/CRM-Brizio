@@ -110,6 +110,14 @@ class DipendenteLegacyForm(forms.Form):
         return naming.normalizza_parte(self.cleaned_data.get("cognome"))
 
 
+class PatenteSelect(forms.NullBooleanSelect):
+    """Sì / No / Non indicato: il vuoto non vale «No» (vedi services.dati_mancanti)."""
+
+    def __init__(self, attrs=None):
+        super().__init__(attrs)
+        self.choices = (("unknown", "Non indicato"), ("true", "Sì"), ("false", "No"))
+
+
 class AnagraficaCivileForm(forms.ModelForm):
     class Meta:
         model = DipendenteAnagraficaCivile
@@ -137,6 +145,7 @@ class AnagraficaCivileForm(forms.ModelForm):
             "titolo_studio": forms.Select(attrs={"class": "dp-input"}),
             "email_privata": forms.EmailInput(attrs={"class": "dp-input"}),
             "telefono_privato": forms.TextInput(attrs={"class": "dp-input", "placeholder": "+39 ..."}),
+            "patente_auto": PatenteSelect(attrs={"class": "dp-input"}),
             "nome_banca": forms.TextInput(attrs={"class": "dp-input"}),
             "iban": forms.TextInput(attrs={"class": "dp-input", "maxlength": 34, "style": "text-transform:uppercase", "placeholder": "IT..."}),
             "intestatario_conto": forms.TextInput(attrs={"class": "dp-input"}),
