@@ -160,7 +160,7 @@ window.OUF = window.OUF || (function () {
       if (c.membri.length) c.membri.push(null);
       righe.forEach(function (t) { c.membri.push(t ? dividiSigla(t) : null); });
     }
-    if (!c.resp.length && !c.membri.length && !c.note.length && !c.icona && n.ruolo && !n.tutti_titolari) {
+    if (!c.resp.length && !c.membri.length && !c.note.length && !c.icona && n.ruolo) {
       var r1 = ruolo(cat, n.ruolo);
       if (r1) { var k = (r1.titolari || []).length; c.muto = k ? (k === 1 ? "1 persona" : k + " persone") : "Posizione scoperta"; }
     }
