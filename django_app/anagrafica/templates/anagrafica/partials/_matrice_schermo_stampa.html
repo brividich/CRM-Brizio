@@ -1,0 +1,97 @@
+{% comment %}
+Tutta pagina e stampa A3 delle matrici (Skill Matrix, Matrice qualifiche) — 30/11/2026.
+
+Contratto con la pagina (attributi data-, nessun id fisso):
+- data-mx-shell="<chiave>"  contenitore che va a tutta pagina; la chiave salva la scelta nel browser;
+- data-mx-wrap               riquadro scorrevole della tabella: l'altezza la calcola questo script;
+- data-mx-tabella            la tabella da stampare;
+- data-mx-titolo="..."       sul contenitore: titolo in testa al foglio stampato;
+- data-mx-schermo            pulsante «Tutta pagina» (anche tasto F; Esc per uscire);
+- data-mx-stampa             pulsante «Stampa A3» (anche Ctrl+P);
+- opzionali: data-mx-filtri (gruppo di chip, quelle .on vanno in testa al foglio),
+  data-mx-cerca (casella di ricerca), data-mx-legenda (legenda copiata in fondo),
+  data-mx-pannello (pannello laterale: con il pannello aperto Esc chiude prima quello).
+Stampa: copia della tabella come a schermo (righe nascoste comprese come nascoste), un foglio
+A3 orizzontale, rimpicciolita per starci e allargata fino al bordo.
+{% endcomment %}
+<style>
+[data-mx-shell].mx-max{position:fixed;inset:0;z-index:950;background:#f4f7fb;overflow:auto;padding:10px 14px;margin:0;max-width:none}
+[data-mx-shell].mx-max [data-mx-wrap]{min-height:0}
+body.mx-max-on{overflow:hidden}
+body.theme-dark [data-mx-shell].mx-max{background:var(--bg,#0b1424)}
+[data-mx-schermo][aria-pressed="true"]{background:#0c2545;color:#fff;border-color:#0c2545}
+#mx-stampa{display:none}
+@media print{
+  @page{size:A3 landscape;margin:7mm}
+  body.mx-in-stampa>*:not(#mx-stampa){display:none!important}
+  body.mx-in-stampa{background:#fff!important;margin:0!important;padding:0!important;overflow:visible!important}
+  #mx-stampa{display:block!important}
+}
+#mx-stampa{color:#0c2545;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#mx-stampa .mx-h{display:flex;justify-content:space-between;align-items:baseline;gap:16px;font-size:13px;margin:0 0 6px}
+#mx-stampa .mx-h b{font-size:18px}
+#mx-stampa table{width:100%!important}
+#mx-stampa thead,#mx-stampa th,#mx-stampa td{position:static!important}
+#mx-stampa th,#mx-stampa td{border-bottom:1px solid #cbd5e1}
+#mx-stampa td+td,#mx-stampa th+th{border-left:1px solid #eef2f7}
+#mx-stampa button{cursor:default}
+#mx-stampa input[type=checkbox]{display:none}
+#mx-stampa .mx-leg{display:flex;flex-wrap:wrap;gap:12px;font-size:11px;color:#475569;margin-top:6px;position:static!important;width:auto!important;box-shadow:none!important;border:0!important;padding:0!important;flex-direction:row!important}
+</style>
+<script>
+(function(){
+  var shell=document.querySelector("[data-mx-shell]"); if(!shell) return;
+  var wrap=shell.querySelector("[data-mx-wrap]"), tab=shell.querySelector("[data-mx-tabella]");
+  var bSch=shell.querySelector("[data-mx-schermo]"), bSta=shell.querySelector("[data-mx-stampa]");
+  var pan=document.querySelector("[data-mx-pannello]"), chiave="mx_tutta_pagina_"+shell.dataset.mxShell;
+  function alto(){
+    if(!wrap) return;
+    if(shell.classList.contains("mx-max")){ wrap.style.maxHeight=Math.max(320,window.innerHeight-wrap.getBoundingClientRect().top-14)+"px"; return; }
+    var barre=0; document.querySelectorAll("header,.topbar,nav").forEach(function(el){var st=getComputedStyle(el); if((st.position==="sticky"||st.position==="fixed")&&el.getBoundingClientRect().top<=1){barre=Math.max(barre,el.getBoundingClientRect().bottom);}});
+    wrap.style.maxHeight=Math.max(320,window.innerHeight-barre-16)+"px"; wrap.style.scrollMarginTop=(barre+8)+"px";
+  }
+  function setMax(on,full){
+    shell.classList.toggle("mx-max",on); document.body.classList.toggle("mx-max-on",on);
+    if(bSch) bSch.setAttribute("aria-pressed",on?"true":"false");
+    try{ localStorage.setItem(chiave,on?"1":"0"); }catch(e){}
+    if(on&&full&&document.documentElement.requestFullscreen&&!document.fullscreenElement){ document.documentElement.requestFullscreen().catch(function(){}); }
+    if(!on&&document.fullscreenElement&&document.exitFullscreen){ document.exitFullscreen().catch(function(){}); }
+    shell.scrollTop=0; setTimeout(alto,60);
+  }
+  alto(); window.addEventListener("resize",function(){ setTimeout(alto,30); });
+  if(bSch){
+    bSch.addEventListener("click",function(){ setMax(!shell.classList.contains("mx-max"),true); });
+    document.addEventListener("fullscreenchange",function(){ if(!document.fullscreenElement&&shell.classList.contains("mx-max")){ setMax(false,false); } else { setTimeout(alto,60); } });
+    document.addEventListener("keydown",function(e){
+      if((e.target.closest&&e.target.closest("input,textarea,select,[contenteditable]"))||e.ctrlKey||e.metaKey||e.altKey||document.querySelector("dialog[open]")) return;
+      if(e.key==="f"||e.key==="F"){ e.preventDefault(); setMax(!shell.classList.contains("mx-max"),true); }
+      else if(e.key==="Escape"&&shell.classList.contains("mx-max")&&!(pan&&pan.classList.contains("on"))){ setMax(false,false); }
+    },true);
+    try{ if(localStorage.getItem(chiave)==="1"){ setMax(true,false); } }catch(e){}
+  }
+  if(!tab) return;
+  var A3W=Math.floor((420-14)/25.4*96), A3H=Math.floor((297-14)/25.4*96);
+  function prepara(){
+    var vecchio=document.getElementById("mx-stampa"); if(vecchio) vecchio.remove();
+    var box=document.createElement("div"); box.id="mx-stampa";
+    var filtri=[].slice.call(shell.querySelectorAll("[data-mx-filtri] .on")).map(function(c){return c.textContent.trim();}).join(" · ");
+    var cerca=shell.querySelector("[data-mx-cerca]"), q=cerca?cerca.value.trim():"";
+    var h=document.createElement("div"); h.className="mx-h";
+    var tit=document.createElement("b"); tit.textContent=shell.dataset.mxTitolo||document.title;
+    var fil=document.createElement("span"); fil.textContent=filtri+(q?" · ricerca «"+q+"»":"");
+    var quando=document.createElement("span"); quando.textContent="Stampata il "+new Date().toLocaleString("it-IT",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
+    h.appendChild(tit); h.appendChild(fil); h.appendChild(quando); box.appendChild(h);
+    var t=tab.cloneNode(true); t.removeAttribute("id"); t.querySelectorAll(".on").forEach(function(b){b.classList.remove("on");}); box.appendChild(t);
+    var leg=shell.querySelector("[data-mx-legenda]"); if(leg){ var l=leg.cloneNode(true); l.className="mx-leg"; l.removeAttribute("hidden"); box.appendChild(l); }
+    box.style.cssText="display:block;position:absolute;left:-100000px;top:0;width:max-content";
+    document.body.appendChild(box);
+    var z=Math.min(1.6,A3W/box.scrollWidth,A3H/box.scrollHeight)*0.97;
+    box.style.cssText="width:"+Math.floor(A3W*0.97/z)+"px"; box.style.zoom=z.toFixed(4);
+    document.body.classList.add("mx-in-stampa");
+  }
+  function finisci(){ document.body.classList.remove("mx-in-stampa"); var b=document.getElementById("mx-stampa"); if(b) b.remove(); }
+  window.addEventListener("beforeprint",prepara);
+  window.addEventListener("afterprint",finisci);
+  if(bSta) bSta.addEventListener("click",function(){ window.print(); });
+})();
+</script>

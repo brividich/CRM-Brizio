@@ -214,7 +214,14 @@ GUIDA = {
                       "è nella tabella «Esecuzioni» con tipo «Manutenzione DB». Non parte mentre si leggono i report CMM né se un'altra è in corso. "
                       "Il controllo «db_maintenance» diventa giallo se l'ultima manutenzione riuscita ha più di 48 ore; non diventa mai rosso. "
                       "Dal terminale: manage.py hub_db_maintenance mostra l'anteprima senza modificare nulla, con --apply esegue."),
-                ("nota", "I controlli girano da soli ogni 30 minuti: se uno diventa rosso si apre una segnalazione e parte una mail agli amministratori. "
+                ("nota", "I controlli girano da soli ogni 30 minuti: se uno diventa rosso si apre una segnalazione e parte una mail agli amministratori, "
+                         "non di notte (dalle 18 alle 8). Quattro casi sono critici e la mail parte anche di notte, con un promemoria ogni 24 ore "
+                         "e un messaggio sui canali Teams del Security Center: nessun FULL riuscito da oltre 50 ore, CHECKDB con errori, "
+                         "copia fuori sede fallita o in ritardo, set fuori sede fermato dall'allarme dimensione. "
+                         "Un controllo giallo da oltre 24 ore manda agli amministratori una notifica in-app «Backup e ripristino» al giorno "
+                         "(anche push, se l'hai attivata). Quando un controllo torna verde arriva «tornato regolare», solo se per quel controllo "
+                         "era partito un avviso. Il riepilogo delle 07:00 ha la sezione «Backup»: ultimo FULL e dimensione, LOG, FILES, HOST, "
+                         "copia fuori sede, prova di ripristino e RTO, integrità, crescita in 7 giorni, manutenzione. "
                          "Il ripristino da Hub → «Database» è disattivato: si fa solo con il tool dedicato, dopo aver parlato con la Direzione."),
             ],
         },

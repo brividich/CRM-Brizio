@@ -27,9 +27,8 @@
           <p class="fmd-sub">La mansione di rischio dichiara i requisiti (DPI, formazione, visite), il sistema verifica che ogni persona sia in regola con la sua mansione.</p>
           <div class="fmd-hero-actions">
             {% if can_hr %}
-            <a class="fmd-btn-template" href="{% url 'anagrafica:conformita_report' %}"><svg class="fmd-ico"><use href="#i-check"/></svg>Conformità e idoneità</a>
+            <a class="fmd-btn-template" href="{% url 'anagrafica:conformita_report' %}"><svg class="fmd-ico"><use href="#i-check"/></svg>Conformità</a>
             {% endif %}
-            <a class="fmd-btn-template" href="{% url 'anagrafica:sicurezza_wizard' %}"><svg class="fmd-ico"><use href="#i-gear"/></svg>Configurazione guidata</a>
           </div>
         </div>
       </div>
@@ -84,12 +83,26 @@
         <div class="fmd-mtr-sub">Almeno un obbligo scaduto</div>
       </a>
       {% endif %}
-      {% if cambi_aperti %}
-      <a class="fmd-mtr fmd-t-violet kpi-link" href="{% url 'anagrafica:cambi_mansione' %}" title="Quadro dei cambi mansione">
+      {% if visite_scadute is not None %}
+      <a class="fmd-mtr fmd-t-amber kpi-link" href="{% url 'anagrafica:visite_mediche_dashboard' %}" title="Sorveglianza sanitaria: visite scadute e in scadenza">
         <span class="fmd-ribbon"></span>
-        <div class="fmd-mtr-top"><span class="fmd-mtr-ic"><svg class="fmd-ico"><use href="#i-refresh"/></svg></span><span class="fmd-mtr-val">{{ cambi_aperti|length }}</span></div>
+        <div class="fmd-mtr-top"><span class="fmd-mtr-ic"><svg class="fmd-ico"><use href="#i-pill"/></svg></span><span class="fmd-mtr-val">{{ visite_scadute }}</span></div>
+        <div class="fmd-mtr-lbl">Visite scadute</div>
+        <div class="fmd-mtr-sub">{% if visite_scadute %}da prenotare in una sessione{% else %}nessuna da rinnovare{% endif %}</div>
+      </a>
+      <a class="fmd-mtr fmd-t-navy kpi-link" href="{% url 'anagrafica:referti_coda' %}" title="Referti arrivati dal medico da leggere e registrare">
+        <span class="fmd-ribbon"></span>
+        <div class="fmd-mtr-top"><span class="fmd-mtr-ic"><svg class="fmd-ico"><use href="#i-clipboard"/></svg></span><span class="fmd-mtr-val">{{ referti_da_rivedere }}</span></div>
+        <div class="fmd-mtr-lbl">Referti da rivedere</div>
+        <div class="fmd-mtr-sub">arrivati dal medico</div>
+      </a>
+      {% endif %}
+      {% if cambi %}
+      <a class="fmd-mtr fmd-t-violet kpi-link" href="{% url 'anagrafica:cambi_mansione' %}" title="Chi cambia mansione e cosa gli manca">
+        <span class="fmd-ribbon"></span>
+        <div class="fmd-mtr-top"><span class="fmd-mtr-ic"><svg class="fmd-ico"><use href="#i-refresh"/></svg></span><span class="fmd-mtr-val">{{ cambi.persone }}</span></div>
         <div class="fmd-mtr-lbl">Cambi mansione aperti</div>
-        <div class="fmd-mtr-sub">{{ n_cambi_aperti }} adempiment{{ n_cambi_aperti|pluralize:"o,i" }} da chiudere</div>
+        <div class="fmd-mtr-sub">{{ cambi.adempimenti }} adempiment{{ cambi.adempimenti|pluralize:"o,i" }} da chiudere{% if cambi.ritardo %} · {{ cambi.ritardo }} in ritardo{% endif %}</div>
       </a>
       {% endif %}
       {% if idoneita_kpi %}
@@ -111,51 +124,26 @@
     {# ── Stile C: una scheda per mansione di rischio ─────────────────────── #}
     {% include "anagrafica/components/_fmd_cc_grid.html" with cc=copertura_mansioni %}
 
-    <div class="fmd-low">
-      <section class="fmd-panel fmd-block fmd-low-main">
-        <div class="fmd-block-head">
-          <div class="fmd-block-title"><svg class="fmd-ico"><use href="#i-refresh"/></svg>Cambi mansione e adempimenti
-            {% if cambi_aperti %}<span class="fmd-count">{{ cambi_aperti|length }}</span>{% endif %}
-          </div>
-          <div class="fmd-block-aside">Chi cambia mansione e cosa gli manca</div>
-        </div>
-        {% if cambi_aperti %}
-        <div class="fmd-tablewrap">
-          <table class="fmd-table">
-            <thead><tr><th>Dipendente</th><th>Da fare</th><th class="fmd-r">Aperti</th><th class="fmd-nowrap">Entro il</th><th>Stato</th><th class="fmd-act-cell">Azione</th></tr></thead>
-            <tbody>
-              {% for c in cambi_aperti|slice:":15" %}
-              <tr>
-                <td><a class="fmd-data-link" href="{% url 'anagrafica:dipendente_detail' c.legacy_id %}">{{ c.nome }}</a></td>
-                <td class="fmd-muted">{{ c.tipi|join:", " }}</td>
-                <td class="fmd-r fmd-num">{{ c.aperti }}</td>
-                <td class="fmd-nowrap fmd-muted">{{ c.entro|date:"d-m-Y" }}</td>
-                <td>{% if c.ritardo %}<span class="fmd-badge fmd-b-red">in ritardo</span>{% else %}<span class="fmd-badge fmd-b-cyan">in corso</span>{% endif %}</td>
-                <td class="fmd-act-cell"><a class="fmd-act" href="{% url 'anagrafica:dipendente_detail' c.legacy_id %}#spostamenti-organizzativi" title="Apri la scheda agli spostamenti: gli adempimenti del cambio mansione si chiudono lì">↻ Adempimenti</a></td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-        <div class="fmd-tfoot">
-          <span class="fmd-info">{% if cambi_aperti|length > 15 %}Le prime 15 persone, in ritardo prima.{% endif %}</span>
-          <a href="{% url 'anagrafica:cambi_mansione' %}" class="fmd-btn fmd-btn-ghost">Tutti i cambi mansione <svg class="fmd-ico"><use href="#i-arrow-right"/></svg></a>
-        </div>
-        {% elif can_hr %}
-        <div class="fmd-empty">
-          <span class="fmd-ebadge"><svg class="fmd-ico"><use href="#i-check"/></svg></span>
-          <span class="fmd-et">Nessun cambio mansione aperto</span>
-          <span class="fmd-em">Gli adempimenti nascono quando si registra uno spostamento di mansione.</span>
-        </div>
-        {% else %}
-        <div class="fmd-empty"><span class="fmd-em">Il quadro dei cambi mansione è riservato a chi ha accesso ai dati HR.</span></div>
-        {% endif %}
-      </section>
-
-      <div class="fmd-low-side">
-        {% include "anagrafica/components/_fmd_arealist.html" with aree=aree titolo="Sezioni collegate" %}
+    {# ── Da configurare (ex pagina «Guida») ─────────────────────────────── #}
+    <section class="fmd-panel fmd-block" id="da-configurare">
+      <div class="fmd-block-head">
+        <div class="fmd-block-title"><svg class="fmd-ico"><use href="#i-gear"/></svg>Da configurare</div>
+        <div class="fmd-block-aside">Cataloghi e requisiti da cui il sistema calcola l'idoneità di ogni persona</div>
       </div>
-    </div>{# .fmd-low #}
+      <div class="fmd-tablewrap">
+        <table class="fmd-table">
+          <tbody>
+            {% for p in passi %}
+            <tr>
+              <td style="width:1%;">{% if p.stato == "ok" %}<span class="fmd-badge fmd-b-green">fatto</span>{% else %}<span class="fmd-badge fmd-b-amber">da fare</span>{% endif %}</td>
+              <td><b>{{ p.titolo }}</b><div class="fmd-muted">{{ p.info }}</div></td>
+              <td class="fmd-act-cell"><a class="fmd-act" href="{{ p.url }}">{{ p.cta }} →</a>{% if p.cta2 %} <a class="fmd-act" href="{{ p.url2 }}">{{ p.cta2 }} →</a>{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
 
   </div>{# .fmd-wrap #}
 </div>{# .fmd #}

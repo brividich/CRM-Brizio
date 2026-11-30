@@ -41,9 +41,9 @@
       {% for g in nav.seconda.sezioni %}<a href="{{ g.url }}" class="{% if g.active %}active{% endif %}"{% if g.active %} aria-current="true"{% endif %}>{{ g.titolo }}{% if g.n and not g.active %} <span class="hrnav-sub-n" title="Da gestire in questa sezione">{{ g.n }}</span>{% endif %}</a>{% endfor %}
     </div>
     {% endif %}
-    <div class="hrnav-sub-voci" role="group" aria-label="{{ nav.seconda.aria }}">
+    {% if nav.seconda.voci %}<div class="hrnav-sub-voci" role="group" aria-label="{{ nav.seconda.aria }}">
       {% for v in nav.seconda.voci %}{% with hint=v.label|menu_hint %}<a href="{{ v.url }}" class="{% if v.active %}active{% endif %}"{% if v.active %} aria-current="page"{% endif %}{% if hint %} title="{{ hint }}"{% endif %}{% if v.target == "_blank" %} target="_blank" rel="noopener"{% endif %}>{{ v.label|strip_leading_emoji }}{% if v.n %} <span class="hrnav-sub-n" title="Da gestire">{{ v.n }}</span>{% endif %}</a>{% endwith %}{% endfor %}
-    </div>
+    </div>{% endif %}
   </nav>
   {% endif %}
 </div>

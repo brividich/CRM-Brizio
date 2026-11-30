@@ -89,6 +89,7 @@ dialog.oud-dlg::backdrop { background:rgba(15,31,58,.45); }
 .oud-dlg textarea { min-height:70px; resize:vertical; }
 .oud-dlg footer { padding:12px 20px; border-top:1px solid var(--border); display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; }
 .oud-nota { font-size:12px; color:var(--text-light); }
+.oud-nota.is-err { color:#b91c1c; font-weight:600; }
 .oud-link { background:none; border:0; padding:0; color:var(--primary, #2563eb); font:inherit; text-decoration:underline; cursor:pointer; }
 .oux-riga { display:flex; gap:10px; align-items:flex-start; padding:8px 0; border-bottom:1px solid var(--border); font-size:13px; }
 .oux-riga small { color:var(--text-light); display:block; margin-top:2px; }
@@ -178,6 +179,7 @@ body.theme-dark .oud-page.is-intero { background:#0b1424; }
     <span class="oud-stilefoglio" role="group" aria-label="Stile del disegno">
       <button type="button" data-act="stile-hub">Stile HUB</button><button type="button" data-act="stile-documento">Stile Documento</button>
     </span>
+    <button type="button" class="hr-btn hr-btn-outline" data-act="dai-dati" id="oudBtnDati" title="Costruisce il disegno dai ruoli del portale, dal ruolo scelto a scendere">⚙ Dai dati</button>
     <button type="button" class="hr-btn hr-btn-outline" data-act="foglio" title="Titolo, intestazione, logo e piè di pagina della stampa">📄 Foglio</button>
     <button type="button" class="hr-btn hr-btn-outline" data-act="intero" id="oudBtnIntero" title="Disegna a schermo intero (F per entrare, Esc per uscire)" aria-pressed="false">⛶ Schermo intero</button>
     <span class="sp"></span>
@@ -314,6 +316,43 @@ body.theme-dark .oud-page.is-intero { background:#0b1424; }
     <footer>
       <button type="button" class="hr-btn hr-btn-ghost" data-chiudi>Annulla</button>
       <button type="submit" class="hr-btn hr-btn-primary">Applica</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog class="oud-dlg" id="oudGenera" style="width:min(580px,94vw)">
+  <form id="oudGeneraForm">
+    <header>Organigramma dai dati<button type="button" class="hr-btn hr-btn-ghost hr-btn-sm" data-chiudi>✕</button></header>
+    <div class="corpo">
+      {% if stato.vertici %}
+      <div class="riga2">
+        <label>Parti da
+          <select name="radice" id="oudGenRadice" data-no-search>
+            {% for v in stato.vertici %}<option value="{{ v.id }}" data-livelli="{{ v.livelli }}">{{ v.nome }}{% if v.sigla %} ({{ v.sigla }}){% endif %} · {{ v.livelli }} livell{{ v.livelli|pluralize:"o,i" }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Fino al livello
+          <select name="livelli" id="oudGenLivelli" data-no-search></select>
+        </label>
+      </div>
+      <label class="chk"><input type="checkbox" name="elenchi" checked> Chi sta sotto l'ultimo livello va nell'elenco dell'ultimo riquadro</label>
+      <label class="chk"><input type="checkbox" name="auto" checked> Aggiorna la bozza da sola quando cambiano i ruoli</label>
+      <div class="oud-nota">Ogni riquadro è «ruolo + tutti i titolari»: quando una persona cambia ruolo il nome si sposta da solo. Con l'aggiornamento automatico, se un ruolo nasce, sparisce o cambia «Riporta a», la bozza si riallinea e nell'elenco compare «aggiornata dai ruoli»: la nuova revisione la pubblichi (o la mandi in firma) tu.</div>
+      <div class="oud-nota" id="oudGenAggiorna" hidden><b>Aggiorna dai dati</b> tiene posizioni, colori, testi e linee che hai sistemato e cambia solo quali ruoli ci sono e sotto chi stanno. <b>Genera di nuovo</b> rifà il disegno da capo (Ctrl+Z lo annulla).</div>
+      {% if stato.non_collegati %}
+      <div class="oud-nota">Restano fuori perché non hanno né superiore né sottoposti ({{ stato.non_collegati|length }}): {% for r in stato.non_collegati|slice:":8" %}{{ r.nome }} ({{ r.persone }}){% if not forloop.last %}, {% endif %}{% endfor %}{% if stato.non_collegati|length > 8 %} e altri {{ stato.non_collegati|length|add:"-8" }}{% endif %}. Collegali con «Riporta a» in Ruoli.</div>
+      {% endif %}
+      {% else %}
+      <div class="oud-nota">Nessun ruolo ha sottoposti: imposta «Riporta a» sui ruoli (Anagrafica › Ruoli) e torna qui.</div>
+      {% endif %}
+      <div class="oud-nota is-err" id="oudGenErr" hidden></div>
+    </div>
+    <footer>
+      <button type="button" class="hr-btn hr-btn-ghost" data-chiudi>Annulla</button>
+      {% if stato.vertici %}
+      <button type="button" class="hr-btn hr-btn-outline" data-genera="aggiorna" id="oudGenBtnAgg" hidden>Aggiorna dai dati</button>
+      <button type="button" class="hr-btn hr-btn-primary" data-genera="nuovo" id="oudGenBtnNuovo">Genera</button>
+      {% endif %}
     </footer>
   </form>
 </dialog>
@@ -955,6 +994,7 @@ body.theme-dark .oud-page.is-intero { background:#0b1424; }
     else if (a === "collega") avviaCollega();
     else if (a === "stile-hub" || a === "stile-documento") { var st = a === "stile-hub" ? "hub" : "documento"; if (D.foglio.stile !== st) cambia(function () { D.foglio.stile = st; }); }
     else if (a === "foglio") apriFoglio();
+    else if (a === "dai-dati") apriGenera();
     else if (a === "avvisi") seleziona(null);
     else if (a === "riepilogo") apriRiepilogo();
     else if (a === "pubblica") apriPubblica();
@@ -1030,10 +1070,54 @@ body.theme-dark .oud-page.is-intero { background:#0b1424; }
     e.preventDefault();
     var f = this, t = function (k, l) { return (f.elements[k].value || "").replace(/\s+/g, " ").trim().slice(0, l); };
     cambia(function () {
-      D.foglio = {stile: f.elements.stile.value === "documento" ? "documento" : "hub", titolo: t("titolo", 120), sottotitolo: t("sottotitolo", 120),
-        intestazione: t("intestazione", 80), azienda: t("azienda", 80), piede: t("piede", 160), logo: f.elements.logo.checked, ruoli_blu: f.elements.ruoli_blu.checked};
+      D.foglio = Object.assign({}, D.foglio, {stile: f.elements.stile.value === "documento" ? "documento" : "hub", titolo: t("titolo", 120), sottotitolo: t("sottotitolo", 120),
+        intestazione: t("intestazione", 80), azienda: t("azienda", 80), piede: t("piede", 160), logo: f.elements.logo.checked, ruoli_blu: f.elements.ruoli_blu.checked});
     });
     $("#oudFoglio").close();
+  });
+
+  // ── dai dati: genera o riallinea il disegno dai ruoli del portale ─────
+  function apriGenera() {
+    var f = $("#oudGeneraForm"), o = D.foglio.origine, sr = $("#oudGenRadice");
+    if (sr) {
+      if (o && o.radice && sr.querySelector('option[value="' + o.radice + '"]')) sr.value = String(o.radice);
+      livelliGenera(o ? o.livelli : null);
+      f.elements.elenchi.checked = !o || o.elenchi !== false;
+      f.elements.auto.checked = !o || o.auto !== false;
+      $("#oudGenBtnAgg").hidden = !o;
+      $("#oudGenBtnNuovo").textContent = o ? "Genera di nuovo" : (D.nodi.length ? "Genera (sostituisce il disegno)" : "Genera");
+    }
+    $("#oudGenAggiorna").hidden = !o;
+    $("#oudGenErr").hidden = true;
+    $("#oudGenera").showModal();
+  }
+  function livelliGenera(scelto) {
+    var sr = $("#oudGenRadice"), sl = $("#oudGenLivelli");
+    var max = Number((sr.selectedOptions[0] || {}).dataset ? sr.selectedOptions[0].dataset.livelli : 1) || 1, h = "";
+    for (var i = 1; i <= max; i++) h += '<option value="' + i + '">' + i + (i === max ? " (tutti)" : "") + "</option>";
+    sl.innerHTML = h;
+    sl.value = String(scelto && scelto <= max ? scelto : max);
+  }
+  if ($("#oudGenRadice")) $("#oudGenRadice").addEventListener("change", function () { livelliGenera(null); });
+  document.querySelectorAll("[data-genera]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var f = $("#oudGeneraForm"), err = $("#oudGenErr");
+      var g = {modo: b.dataset.genera, radice: Number(f.elements.radice.value), livelli: Number(f.elements.livelli.value),
+               elenchi: f.elements.elenchi.checked, auto: f.elements.auto.checked};
+      b.disabled = true; err.hidden = true;
+      fetch(S.url.bozza, {
+        method: "POST", credentials: "same-origin",
+        headers: {"Content-Type": "application/json", "Accept": "application/json", "X-CSRFToken": CSRF, "X-Requested-With": "XMLHttpRequest"},
+        body: JSON.stringify({genera: g, disegno: D})
+      }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || !j.ok) throw new Error(j.errore || ("errore " + r.status)); return j; }); })
+        .then(function (j) {
+          cambia(function () { D.nodi = j.disegno.nodi; D.foglio = j.disegno.foglio; sel = null; });
+          $("#oudGenera").close();
+          adatta();
+        })
+        .catch(function (e) { err.textContent = "Non riuscito: " + e.message; err.hidden = false; })
+        .finally(function () { b.disabled = false; });
+    });
   });
 
   function apriRiepilogo() {
@@ -1070,7 +1154,7 @@ body.theme-dark .oud-page.is-intero { background:#0b1424; }
     } else { sporco = false; }
   });
 
-  stato(S.salvata_il && S.bozza_aperta ? "Bozza salvata alle " + S.salvata_il : "");
+  stato(S.salvata_il && S.bozza_aperta ? (S.bozza_automatica ? "Bozza aggiornata dai ruoli alle " : "Bozza salvata alle ") + S.salvata_il : "");
   disegna();
   if (D.nodi.length) adatta();
 })();

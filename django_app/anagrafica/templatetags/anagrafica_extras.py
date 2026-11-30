@@ -520,8 +520,9 @@ def _seconda_riga_sicurezza(gruppi: list[dict]) -> dict | None:
     return {
         "aria": "Salute e sicurezza",
         "sezioni": [{"titolo": g["titolo"], "url": g["url"], "active": g["active"], "n": g["n"]} for g in gruppi],
+        # Sezione con una pagina sola: niente riga di schede che ripete il nome della sezione.
         "voci": [{"label": v["label"], "url": v["url"], "active": v["active"], "n": v["n"], "target": "_self"}
-                 for v in accesa["voci"]],
+                 for v in accesa["voci"]] if len(accesa["voci"]) > 1 else [],
     }
 
 
@@ -553,6 +554,14 @@ def _completa_barra(context, request, items: list[dict]) -> dict | None:
             item["n"] = numeri.get("scadute", 0)
 
     attiva = next((i for i in items if i["type"] == "category" and i["active"]), None)
+    if (attiva is not None and attiva is not sicurezza and sicurezza is not None and request is not None
+            and _pagina_di_sicurezza(request)):
+        # Pagina che sta anche in un altro pilastro (es. Matrice qualifiche, anche in Competenze):
+        # dentro Salute e sicurezza è una scheda di una sezione, quindi vince il menu di sicurezza.
+        for i in items:
+            i["active"] = False
+        sicurezza["active"] = True
+        return _seconda_riga_sicurezza(gruppi)
     if attiva is None and request is not None and _pagina_di_sicurezza(request):
         # Pagine della sezione senza una voce propria nel menu (es. Esposizioni); lo Scadenzario
         # ha la sua voce diretta, che resta quella accesa, e mostra comunque le sezioni.
@@ -607,47 +616,49 @@ def _nome_cognome_da(oggetto):
     return getattr(oggetto, "nome", ""), getattr(oggetto, "cognome", "")
 
 
-# ── Subnav «Salute e sicurezza» (prompt 04, obiettivo C) ─────────────────────
-# Gruppi logici in ordine di frequenza d'uso. Ogni voce: (chiave, etichetta,
-# url name, view che la tengono accesa anche nelle sottopagine, contatore).
+# ── Subnav «Salute e sicurezza» (riordino del 30/11/2026) ────────────────────
+# Sette sezioni (una per lavoro) al posto di 16 voci in 4 gruppi: la seconda riga
+# mostra le sezioni e, sotto, le schede della sezione accesa (nessuna riga di schede
+# se la sezione ha una pagina sola). Ogni voce: (chiave, etichetta, url name, view
+# che la tengono accesa anche nelle sottopagine, contatore).
 _SAFETY_LANDING = "anagrafica:sicurezza_hub"
 _SAFETY_GRUPPI = (
-    ("Operatività", (
-        ("hub", "Cruscotto sicurezza", "anagrafica:sicurezza_hub", ("anagrafica:sicurezza_ricerca",), None),
-        ("cambi", "Cambi mansione e adempimenti", "anagrafica:cambi_mansione", (), "adempimenti"),
+    ("Cruscotto", (
+        ("hub", "Cruscotto", "anagrafica:sicurezza_hub",
+         ("anagrafica:sicurezza_ricerca", "anagrafica:sicurezza_wizard"), None),
+    )),
+    ("Scadenzario", (
         ("scadenzario", "Scadenzario", "anagrafica:scadenzario", (), "scadute"),
-        ("conformita", "Conformità e idoneità", "anagrafica:conformita_report", (), None),
+    )),
+    ("Conformità", (
+        ("conformita", "Per persona", "anagrafica:conformita_report", (), None),
+        ("libretto", "Per obbligo", "anagrafica:libretto_sanitario_generale", (), None),
+        ("matrice", "Qualifiche", "anagrafica:matrice_competenze", (), None),
     )),
     ("Sorveglianza sanitaria", (
-        ("visite", "Visite mediche", "anagrafica:visite_mediche_dashboard", ("anagrafica:visite_mediche_sessioni", "anagrafica:visite_mediche_sessione_detail", "anagrafica:visite_mediche_nuova_sessione"), "visite_scadute"),
+        ("visite", "Visite in scadenza", "anagrafica:visite_mediche_dashboard", (), "visite_scadute"),
+        ("sessioni", "Sessioni", "anagrafica:visite_mediche_sessioni",
+         ("anagrafica:visite_mediche_sessione_detail", "anagrafica:visite_mediche_nuova_sessione"), None),
         ("referti", "Referti", "anagrafica:referti_coda", ("anagrafica:referti_registro", "anagrafica:referti_impostazioni"), "referti"),
-        ("libretto", "Libretto sanitario", "anagrafica:libretto_sanitario_generale", (), None),
+    )),
+    ("Cambi mansione", (
+        ("cambi", "Cambi mansione", "anagrafica:cambi_mansione", (), "adempimenti"),
     )),
     ("Rischi e mansioni", (
         # Il catalogo Mansione è quello delle mansioni di rischio (spec Mansionario
         # 15/10/2026); le pagine del vecchio modello MansioneRischio rimandano qui.
         ("mansioni", "Mansioni di rischio", "anagrafica:mansioni_list", ("anagrafica:mansione_requisiti",), None),
+        ("fattori", "Fattori ed esposizioni", "anagrafica:fattori_rischio_list", ("anagrafica:esposizioni_rischio_list",), None),
+        ("categorie", "Categorie", "anagrafica:categorie_corso_list", (), None),
         ("organigramma_rischio", "Organigramma rischi", "anagrafica:organigramma_mansioni_rischio", (), None),
-        ("fattori", "Fattori di rischio", "anagrafica:fattori_rischio_list", (), None),
-        ("esposizioni", "Esposizioni", "anagrafica:esposizioni_rischio_list", (), None),
-        ("categorie", "Categorie di rischio", "anagrafica:categorie_corso_list", (), None),
     )),
-    ("Formazione e DPI", (
-        ("matrice", "Matrice qualifiche", "anagrafica:matrice_competenze", (), None),
-        ("qualifiche", "Qualifiche di sicurezza", "anagrafica:qualifiche_list", (), None),
+    ("DPI", (
         ("dpi", "DPI", "dpi:dashboard", (), None),
-        ("wizard", "Guida", "anagrafica:sicurezza_wizard", (), None),
     )),
 )
+# Voci che aprono la pagina già su una vista (la stessa pagina ha anche altre viste).
+_SAFETY_QUERY = {"libretto": "?vista=requisiti"}
 
-
-# Icona (path SVG 24x24, tratto) della scheda di ciascun gruppo.
-_SAFETY_ICONE = {
-    "Operatività": "M3 12h4l3-8 4 16 3-8h4",
-    "Sorveglianza sanitaria": "M12 21s-7-4.5-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6c-2.5 4.5-9.5 9-9.5 9z",
-    "Rischi e mansioni": "M12 3 2 20h20L12 3zm0 6v5m0 3v.01",
-    "Formazione e DPI": "M22 10 12 5 2 10l10 5 10-5zM6 12v5c3 2 9 2 12 0v-5",
-}
 
 _SAFETY_CACHE_TTL = 300
 
@@ -736,8 +747,7 @@ def _safety_subnav_calcola(context, active=""):
                 continue
             if not _apribile(url):
                 continue
-            if chiave == "qualifiche":
-                url += "?categoria=SICUREZZA"
+            url += _SAFETY_QUERY.get(chiave, "")
             visibili.append({
                 "chiave": chiave, "label": etichetta, "url": url, "contatore": contatore,
                 "active": chiave == active or view_name == nome_url or view_name in sottopagine,
@@ -747,7 +757,6 @@ def _safety_subnav_calcola(context, active=""):
         if visibili:
             gruppi.append({
                 "titolo": titolo, "voci": visibili, "url": visibili[0]["url"],
-                "icona": _SAFETY_ICONE.get(titolo, ""),
                 "active": any(v["active"] for v in visibili),
             })
     # Due livelli: la sezione accesa mostra le sue voci; senza voce accesa
@@ -769,10 +778,9 @@ def _pagina_di_sicurezza(request) -> bool:
     except Exception:
         return False
     for _titolo, voci in _SAFETY_GRUPPI:
-        for chiave, _etichetta, nome_url, sottopagine, _contatore in voci:
+        for _chiave, _etichetta, nome_url, sottopagine, _contatore in voci:
             if view_name == nome_url or view_name in sottopagine:
-                # L'elenco qualifiche e' di sicurezza solo filtrato su quella categoria.
-                return chiave != "qualifiche" or request.GET.get("categoria") == "SICUREZZA"
+                return True
     return False
 
 
