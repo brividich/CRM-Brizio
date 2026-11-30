@@ -783,3 +783,121 @@ class ConfigurazionePopupTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, "<body")
         self.assertContains(response, "co-form-error")
+
+
+@override_settings(LEGACY_AUTH_ENABLED=False, SECURE_SSL_REDIRECT=False)
+class MieAttivitaConfermoTests(TestCase):
+    """Il pulsante «Confermo» di «Le mie attività»: JSON, stessa regola titolare/vice."""
+
+    def setUp(self):
+        self.user, self.responsabile = _crea_utente_con_dipendente("co-ma-tit", "Mario", "Rossi")
+        self.estraneo = _crea_utente("co-ma-est")
+        self.evento = ChiusuraEvento.objects.create(nome="Natale 2026", data_inizio=date.today() + timedelta(days=3))
+        self.voce = ChiusuraVoce.objects.create(
+            evento=self.evento, ordine=1, descrizione="Spegnere compressori", responsabile=self.responsabile,
+        )
+        self.url = reverse("checklist_operativa:conferma", args=[self.voce.pk])
+
+    def test_done_e_reopen_in_json(self):
+        self.client.force_login(self.user)
+        r = self.client.post(self.url, {"action": "done"}, HTTP_ACCEPT="application/json")
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.json()["ok"])
+        self.voce.refresh_from_db()
+        self.assertTrue(self.voce.confermato)
+        r = self.client.post(self.url, {"action": "reopen"}, HTTP_ACCEPT="application/json")
+        self.assertTrue(r.json()["ok"])
+        self.voce.refresh_from_db()
+        self.assertFalse(self.voce.confermato)
+
+    def test_estraneo_riceve_403_json(self):
+        self.client.force_login(self.estraneo)
+        r = self.client.post(self.url, {"action": "done"}, HTTP_ACCEPT="application/json")
+        self.assertEqual(r.status_code, 403)
+        self.assertFalse(r.json()["ok"])
+
+    def test_evento_chiuso_risponde_409(self):
+        chiudi_evento(self.evento.pk)
+        self.client.force_login(self.user)
+        r = self.client.post(self.url, {"action": "done"}, HTTP_ACCEPT="application/json")
+        self.assertEqual(r.status_code, 409)
+
+    def test_conferma_htmx_ridisegna_la_pagina_con_l_esito(self):
+        self.client.force_login(self.user)
+        r = self.client.post(self.url, {"azione": "conferma"}, HTTP_HX_REQUEST="true")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'id="co-main"')
+        self.assertContains(r, "Voce confermata.")
+        self.assertContains(r, "Annulla conferma")
+
+    def test_sezione_propria_in_le_mie_attivita(self):
+        self.client.force_login(self.user)
+        r = self.client.get(reverse("mie_attivita"))
+        self.assertContains(r, "Chiusura aziendale")
+        self.assertContains(r, f'data-ma-done="{self.url}"')
+
+
+@override_settings(LEGACY_AUTH_ENABLED=False, SECURE_SSL_REDIRECT=False)
+class SchedaEventoGestoreTests(TestCase):
+    """Scheda evento: voci per responsabile, sollecito, conferma per conto."""
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser("co-admin", "a@example.local", "pass12345")
+        UserOnboarding.objects.create(user=self.admin, completed=True)
+        _, self.mario = _crea_utente_con_dipendente("co-sg-m", "Mario", "Rossi")
+        self.mario.email_notifica = "mario@example.local"
+        self.mario.save()
+        _, self.anna = _crea_utente_con_dipendente("co-sg-a", "Anna", "Bianchi")
+        self.evento = ChiusuraEvento.objects.create(nome="Natale 2026", data_inizio=date.today() + timedelta(days=5))
+        self.v1 = ChiusuraVoce.objects.create(evento=self.evento, ordine=1, descrizione="Caldaia", responsabile=self.mario)
+        self.v2 = ChiusuraVoce.objects.create(evento=self.evento, ordine=2, descrizione="Acqua", responsabile=self.mario)
+        self.v3 = ChiusuraVoce.objects.create(
+            evento=self.evento, ordine=3, descrizione="Allarme", responsabile=self.anna, confermato=True,
+        )
+        self.client.force_login(self.admin)
+
+    def test_gruppi_per_responsabile_con_chi_e_indietro_in_testa(self):
+        r = self.client.get(reverse("checklist_operativa:evento_detail", args=[self.evento.pk]))
+        self.assertEqual(r.status_code, 200)
+        gruppi = r.context["gruppi"]
+        self.assertEqual(gruppi[0]["responsabile"], self.mario)
+        self.assertEqual(gruppi[0]["mancanti"], 2)
+        self.assertEqual(r.context["persone_mancanti"], 1)
+
+    def test_filtro_da_fare_e_ricerca(self):
+        url = reverse("checklist_operativa:evento_detail", args=[self.evento.pk])
+        r = self.client.get(url, {"stato": "da_fare"})
+        self.assertEqual(r.context["n_filtrate"], 2)
+        r = self.client.get(url, {"q": "bianchi"})
+        self.assertEqual(r.context["n_filtrate"], 1)
+
+    def test_sollecito_a_una_persona_manda_una_sola_email(self):
+        r = self.client.post(
+            reverse("checklist_operativa:evento_sollecita", args=[self.evento.pk]), {"responsabile": self.mario.pk},
+        )
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("Caldaia", mail.outbox[0].body)
+        self.assertIn("Acqua", mail.outbox[0].body)
+        self.assertEqual(Notifica.objects.count(), 2)
+
+    def test_sollecito_negato_a_chi_non_gestisce(self):
+        utente = _crea_utente("co-sg-x")
+        self.client.force_login(utente)
+        r = self.client.post(reverse("checklist_operativa:evento_sollecita", args=[self.evento.pk]))
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_conferma_per_conto_lascia_traccia(self):
+        r = self.client.post(reverse("checklist_operativa:voce_per_conto", args=[self.evento.pk, self.v1.pk]))
+        self.assertEqual(r.status_code, 302)
+        self.v1.refresh_from_db()
+        self.assertTrue(self.v1.confermato)
+        self.assertIn("per conto di", self.v1.note)
+        self.assertIn("ROSSI", self.v1.note.upper())
+
+    def test_conferma_per_conto_rifiutata_su_evento_chiuso(self):
+        chiudi_evento(self.evento.pk)
+        self.client.post(reverse("checklist_operativa:voce_per_conto", args=[self.evento.pk, self.v1.pk]))
+        self.v1.refresh_from_db()
+        self.assertFalse(self.v1.confermato)

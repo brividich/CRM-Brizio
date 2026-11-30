@@ -50,8 +50,72 @@ def voci_da_confermare(dipendente):
                                         confermato=False, evento__stato=ChiusuraEvento.STATO_APERTA)
             .select_related("evento").distinct())
 
+def voci_per_mie_attivita(request, limite: int = 20) -> list[dict]:
+    """Righe di «Le mie attività»: le voci da confermare, con il pulsante «Confermo» sulla riga.
+
+    ``done_url`` è la stessa vista della pagina Gestione: risponde JSON quando la
+    chiamata arriva da «Le mie attività» (``Accept: application/json``).
+    """
+    from django.urls import reverse
+
+    dipendente = dipendente_di(request)
+    if dipendente is None:
+        return []
+    righe = []
+    voci = (voci_da_confermare(dipendente).select_related("responsabile")
+            .order_by("evento__data_inizio", "ordine", "id")[:limite])
+    for voce in voci:
+        come_vice = voce.responsabile_id != dipendente.pk
+        meta = f"{voce.evento.nome} · inizia il {voce.evento.data_inizio:%d/%m/%Y}"
+        if come_vice:
+            meta += f" · come vice di {voce.responsabile or 'nessun titolare'}"
+        righe.append({
+            "code": "Vice" if come_vice else "",
+            "title": voce.descrizione[:140],
+            "meta": meta,
+            "status": "Da confermare",
+            "due": voce.evento.data_inizio,
+            "url": reverse("checklist_operativa:gestione") + f"?evento={voce.evento_id}",
+            "done_url": reverse("checklist_operativa:conferma", args=[voce.pk]),
+            "done_label": "Confermo",
+        })
+    return righe
+
+
+def voci_evento_per_responsabile(evento, voci) -> list[dict]:
+    """Voci di un evento raggruppate per responsabile, chi ha più voci mancanti in testa.
+
+    Serve alla scheda evento di chi gestisce: si vede subito chi è indietro e lo
+    si sollecita dalla sua riga.
+    """
+    gruppi: dict = {}
+    for voce in voci:
+        chiave = voce.responsabile_id or 0
+        gruppo = gruppi.setdefault(chiave, {
+            "responsabile": voce.responsabile, "voci": [], "mancanti": 0, "fatte": 0,
+        })
+        gruppo["voci"].append(voce)
+        if voce.confermato:
+            gruppo["fatte"] += 1
+        else:
+            gruppo["mancanti"] += 1
+    elenco = list(gruppi.values())
+    for gruppo in elenco:
+        totale = len(gruppo["voci"])
+        gruppo["totale"] = totale
+        gruppo["percentuale"] = round(gruppo["fatte"] * 100 / totale) if totale else 0
+    elenco.sort(key=lambda g: (
+        g["responsabile"] is None, -g["mancanti"],
+        str(g["responsabile"] or "").lower(),
+    ))
+    return elenco
+
+
 __all__ = [
     "ChecklistStatoError",
+    "voci_per_mie_attivita",
+    "voci_evento_per_responsabile",
+    "sollecita",
     "eventi_con_progresso",
     "crea_evento_con_voci",
     "genera_voci_da_template",
@@ -301,3 +365,97 @@ def decidi_proposta(
 
     proposta.save()
     return proposta
+
+
+# ---------------------------------------------------------------------------
+# Solleciti
+# ---------------------------------------------------------------------------
+
+def _testo_quando(giorni: int) -> str:
+    if giorni < 0:
+        return "è cominciata il"
+    if giorni == 0:
+        return "comincia oggi,"
+    if giorni == 1:
+        return "comincia domani,"
+    return f"comincia fra {giorni} giorni,"
+
+
+def sollecita(evento: ChiusuraEvento, responsabile_id: int | None = None) -> dict:
+    """Notifica in-app (una per voce) + una sola email per responsabile con le voci mancanti.
+
+    Stessi canali del promemoria automatico, lanciati a mano da chi gestisce.
+    Con ``responsabile_id`` sollecita una persona sola. Ritorna i conteggi per il
+    messaggio a video: persone raggiunte, notifiche, email, persone senza recapito.
+    """
+    from collections import defaultdict
+
+    from core.notifiche import invia_notifica
+
+    _assert_aperta(evento)
+    voci = (ChiusuraVoce.objects.filter(evento=evento, confermato=False, responsabile__isnull=False)
+            .select_related("responsabile").order_by("ordine", "id"))
+    if responsabile_id:
+        voci = voci.filter(responsabile_id=responsabile_id)
+    per_responsabile: dict[int, list] = defaultdict(list)
+    esito = {"persone": 0, "notifiche": 0, "email": 0, "senza_email": []}
+    for voce in voci:
+        per_responsabile[voce.responsabile_id].append(voce)
+        if voce.responsabile.utente_id:
+            invia_notifica(
+                voce.responsabile.utente_id, "checklist",
+                f"Checklist chiusura '{evento.nome}' ({evento.data_inizio:%d/%m/%Y}): "
+                f"manca la conferma per '{voce.descrizione[:80]}'.",
+                f"/checklist-operativa/?evento={evento.pk}",
+            )
+            esito["notifiche"] += 1
+    giorni = (evento.data_inizio - timezone.localdate()).days
+    for elenco in per_responsabile.values():
+        esito["persone"] += 1
+        if invia_email_promemoria(evento, elenco, giorni):
+            esito["email"] += 1
+        else:
+            esito["senza_email"].append(str(elenco[0].responsabile))
+    return esito
+
+
+def invia_email_promemoria(evento: ChiusuraEvento, voci: list, giorni_residui: int) -> bool:
+    """Una email al responsabile con tutte le sue voci mancanti. True se partita.
+
+    In ``anagrafica_dipendenti`` il campo ``email`` è il login legacy, non un
+    recapito: si scrive a ``email_notifica``.
+    """
+    import logging
+
+    responsabile = voci[0].responsabile
+    indirizzo = (getattr(responsabile, "email_notifica", "") or "").strip()
+    if not indirizzo:
+        return False
+    quando = _testo_quando(giorni_residui)
+    elenco = "\n".join(f"- {voce.descrizione}" for voce in voci)
+    subject = f"Checklist chiusura «{evento.nome}»: {len(voci)} da confermare"
+    body = (
+        f"La chiusura «{evento.nome}» {quando} {evento.data_inizio:%d/%m/%Y}.\n\n"
+        f"Risultano ancora da confermare:\n{elenco}\n\n"
+        "Si confermano da «Le mie attività» o dalla pagina Checklist chiusura del portale."
+    )
+    from core.accounts.portal_links import portal_link
+    from core.email_utils import email_cta, send_hub_mail, text_to_html
+
+    fragment = text_to_html(body)
+    link = portal_link(f"/checklist-operativa/?evento={evento.pk}")
+    if link:
+        fragment += email_cta("Apri la checklist", link)
+    try:
+        send_hub_mail(
+            subject, body, [indirizzo],
+            email_type="Checklist Operativa",
+            section_label="Promemoria chiusura aziendale",
+            body_html_fragment=fragment,
+            fail_silently=False,
+        )
+    except Exception:
+        # Canale in più: se salta, la notifica in-app è già partita.
+        logging.getLogger(__name__).exception("Checklist: invio email a %s fallito", indirizzo)
+        return False
+    return True

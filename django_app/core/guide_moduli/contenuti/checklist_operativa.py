@@ -3,7 +3,7 @@ GUIDA = {
     "titolo": "Checklist operativa",
     "area": "Produzione e operations",
     "sintesi": "La checklist di chiusura aziendale (ferie, Natale): ognuno conferma i compiti che gli sono assegnati.",
-    "parole": "checklist chiusura ferie natale compiti conferma mansioni vice",
+    "parole": "checklist chiusura ferie natale compiti conferma mansioni vice sollecito avanzamento per conto le mie attività",
     "url": "checklist_operativa:gestione",
     "prefissi": ("/checklist-operativa/",),
     "uso": [
@@ -11,13 +11,18 @@ GUIDA = {
             "id": "confermare",
             "titolo": "Confermare i tuoi compiti",
             "blocchi": [
+                ("p", "I compiti della chiusura compaiono in «Le mie attività», nella sezione «Chiusura aziendale»: "
+                      "clicca «Confermo» direttamente sulla riga. Se hai sbagliato, «Annulla» nell'avviso in basso la riapre."),
                 ("passi", [
-                    "Apri Checklist operativa: vedi i compiti assegnati a te per la chiusura in corso.",
-                    "Quando hai fatto un compito clicca «Confermo».",
-                    "Se ti accorgi che manca un compito, scrivilo e clicca «Invia proposta»: lo valuta chi gestisce la checklist.",
+                    "In alternativa apri Checklist chiusura: in alto vedi quanti giorni mancano e quante voci hai da confermare.",
+                    "Nella colonna «Da confermare» scrivi una nota se serve e clicca «Confermo»: la voce passa in «Confermate».",
+                    "Per riaprirla clicca «Annulla conferma».",
+                    "Se manca un compito clicca «+ Proponi una voce»: lo valuta chi gestisce la checklist.",
                 ]),
-                ("p", "Se sei il vice di un responsabile, vedi anche i suoi compiti, segnati come «vice», e puoi confermarli tu se lui è assente."),
-                ("nota", "Riceverai promemoria 7, 3, 1 giorno prima e il giorno stesso della scadenza finché ci sono compiti non confermati."),
+                ("p", "Le voci di cui sei vice sono segnate «Come vice»: puoi confermarle tu se il titolare è assente. "
+                      "Resta scritto chi ha confermato davvero."),
+                ("nota", "Riceverai promemoria 7, 3, 1 giorno prima e il giorno stesso dell'inizio della chiusura finché ci sono compiti non confermati. "
+                         "Chi gestisce può mandarti un sollecito in qualsiasi momento."),
             ],
         },
     ],
@@ -41,18 +46,37 @@ GUIDA = {
                     "In «Configurazione» clicca «+ Nuovo evento», indica nome e date.",
                     "Clicca «Crea evento e genera checklist»: i compiti attivi vengono creati subito.",
                     "Per un compito in più usa «+ Aggiungi voce» nella scheda dell'evento.",
-                    "A chiusura finita clicca «Chiudi evento»: diventa archivio. Si può riaprire con «Riapri evento».",
+                    "A chiusura finita clicca «Chiudi e archivia»: diventa archivio. Si può riaprire con «Riapri».",
+                ]),
+            ],
+        },
+        {
+            "id": "avanzamento",
+            "titolo": "Seguire l'avanzamento e sollecitare",
+            "blocchi": [
+                ("p", "La scheda dell'evento (da Configurazione, o «Avanzamento di tutti» nella pagina dei compiti) mostra "
+                      "la percentuale completata e le voci raggruppate per responsabile: chi ha più voci da confermare sta in cima."),
+                ("ul", [
+                    "I filtri «Tutte / Da confermare / Confermate» e la ricerca (voce, responsabile o vice) restringono l'elenco; "
+                    "sopra le voci è scritto quante ne stai vedendo su quante.",
+                    "«Sollecita» sulla riga di una persona le manda subito una notifica nel portale per ogni voce e una sola email "
+                    "con l'elenco delle voci mancanti (all'email di notifica dell'anagrafica).",
+                    "«Sollecita tutti i mancanti» fa lo stesso per tutte le persone indietro.",
+                    "«Conferma per conto» registra la voce come confermata da te, con la nota «per conto di» il responsabile: "
+                    "serve quando te lo ha detto a voce. Resta nel registro attività.",
+                    "Le voci senza responsabile sono segnalate in rosso: nessuno le riceve, assegnale con «Modifica».",
                 ]),
                 ("p", "«Proposte in attesa» raccoglie i compiti proposti dai dipendenti: «Conferma decisione» li accetta o li scarta."),
-                ("p", "«Riepilogo» mostra lo storico delle chiusure con la percentuale completata e il PDF da archiviare."),
+                ("p", "«Storico» mostra le chiusure con la percentuale completata e il PDF da archiviare."),
             ],
         },
         {
             "id": "permessi",
             "titolo": "Permessi",
             "blocchi": [
-                ("p", "La configurazione richiede il permesso «checklist_operativa.configurazione.manage» (Amministrazione → Accessi). "
-                      "La pagina dei compiti è aperta a tutti quelli che hanno fatto l'accesso."),
+                ("p", "Configurazione, scheda evento, solleciti, conferma per conto e storico richiedono il permesso "
+                      "«checklist_operativa.configurazione.manage» (con il sistema dei ruoli: l'azione «Impostazioni» del modulo). "
+                      "La pagina dei compiti è aperta a tutti quelli che hanno fatto l'accesso, ma ognuno conferma solo le voci di cui è titolare o vice."),
             ],
         },
     ],
@@ -60,6 +84,7 @@ GUIDA = {
         {
             "sintomo": "Una persona non vede il suo compito",
             "fare": [
+                "Controlla che il suo account sia collegato alla scheda dipendente in Anagrafica: senza, la pagina lo dice e non mostra voci.",
                 "Apri l'evento in Configurazione e controlla responsabile e vice della voce.",
                 "Se il compito tipo è stato aggiunto dopo la creazione dell'evento, aggiungilo con «+ Aggiungi voce».",
             ],
