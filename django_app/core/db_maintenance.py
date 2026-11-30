@@ -140,7 +140,7 @@ def piano() -> dict:
     if not supportato():
         return {"saltata": "solo SQL Server"}
     indici, statistiche, modificate = [], [], 0
-    with connection.cursor() as cur, _senza_timeout():
+    with _senza_timeout(), connection.cursor() as cur:
         cur.execute(_SQL_INDICI, [PAGINE_MIN, FRAMM_RIORGANIZZA])
         for schema, tabella, indice, pagine, framm in cur.fetchall():
             azione = classifica(pagine, float(framm))
@@ -193,7 +193,8 @@ def sql_index_optimize(database: str, par: dict) -> tuple[str, list]:
 @contextmanager
 def _senza_timeout():
     """``IndexOptimize`` dura decine di minuti in un'unica istruzione: sulla connessione pyodbc il limite
-    ``DB_QUERY_TIMEOUT`` si toglie solo per questo lavoro."""
+    ``DB_QUERY_TIMEOUT`` si toglie solo per questo lavoro. Va aperto **prima** del cursore: pyodbc copia
+    il limite della connessione sull'istruzione quando il cursore nasce."""
     connection.ensure_connection()
     raw = connection.connection
     precedente = getattr(raw, "timeout", None)
@@ -334,7 +335,7 @@ def _esegui_index_optimize(motore: dict, max_minutes: int, origine: str) -> dict
             ultimo_id = int(cur.fetchone()[0] or 0)
         sql, valori = sql_index_optimize(database, par)
         try:
-            with connection.cursor() as cur, _senza_timeout():
+            with _senza_timeout(), connection.cursor() as cur:
                 cur.execute(sql, valori)
                 _svuota(cur)
         except Exception as exc:        # IndexOptimize segnala così i comandi falliti: il dettaglio è in CommandLog

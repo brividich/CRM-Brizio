@@ -261,6 +261,36 @@ class EsecuzioneTests(_ConSqlServerFinto):
         riga = dbm.ultima()["ultima"]
         self.assertEqual((riga["indici"], riga["statistiche"], riga["minuti"]), (2, 1, 0.2))
 
+    def test_limite_di_tempo_tolto_prima_di_aprire_il_cursore(self):
+        """pyodbc copia il limite della connessione sull'istruzione alla nascita del cursore: per
+        IndexOptimize (e per l'anteprima) il limite va azzerato prima, e rimesso alla fine."""
+        conn = self._collega(command_log=self.LOG)
+        raw = mock.Mock(timeout=200)
+        conn.connection = raw
+        alla_nascita = []
+        cursore = conn.cursor
+
+        def _cursor():
+            cur = cursore()
+            cur.limite = raw.timeout
+            alla_nascita.append(cur)
+            return cur
+
+        conn.cursor = _cursor
+        esegui = _Cursore.execute
+
+        def _execute(cur, sql, params=None):
+            if sql.startswith("EXEC dbo.IndexOptimize") or "dm_db_index_physical_stats" in sql:
+                self.assertEqual(cur.limite, 0, sql[:40])
+            return esegui(cur, sql, params)
+
+        with mock.patch.object(_Cursore, "execute", _execute):
+            self.assertEqual(dbm.esegui(apply=True)["stato"], "ok")
+            self.assertEqual(raw.timeout, 200)
+            dbm.piano()
+        self.assertEqual(raw.timeout, 200)
+        self.assertTrue(any(c.limite == 0 for c in alla_nascita))
+
     def test_errori_dei_comandi_danno_warning(self):
         log = self.LOG + [_log(14, "ix_c", "ALTER_INDEX", "ALTER INDEX [ix_c] ON [dbo].[tabella_prova] REBUILD", 30,
                                errore=(1222, "Lock request time out period exceeded."))]
