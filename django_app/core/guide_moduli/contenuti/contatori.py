@@ -82,7 +82,7 @@ GUIDA = {
                     "«Altri apparati - Storico rilevazioni (giorni)»: stampanti, switch, server e gli altri apparati. "
                     "0 = conserva tutto (di serie); altrimenti minimo 60 giorni.",
                 ]),
-                ("nota", "La pulizia gira ogni notte alle 03:40 e tiene sempre l'ultima rilevazione di ogni apparato. "
+                ("nota", "La pulizia gira ogni notte alle 00:35 e tiene sempre l'ultima rilevazione di ogni apparato. "
                          "I dati di una stampante si salvano solo quando cambiano: le interrogazioni uguali compaiono come «Invariati»."),
             ],
         },

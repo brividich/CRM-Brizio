@@ -100,3 +100,33 @@ def run_pulizia_cache() -> dict:
     except Exception:
         logger.exception("run_pulizia_cache: eccezione inattesa")
         raise
+
+
+def run_db_maintenance(origine: str = "pianificato", max_minutes: int | None = None) -> dict:
+    """Manutenzione di indici e statistiche di tutto il database (``core.db_maintenance``, solo SQL Server).
+
+    Prima prepara le tabelle di Controllo dimensionale (analisi salvate nel vecchio formato), poi chiama
+    ``dbo.IndexOptimize``. Senza le procedure di Ola Hallengren non modifica nulla: esecuzione «Saltato»."""
+    from core import db_maintenance
+
+    if not db_maintenance.supportato():
+        return {"saltata": "solo SQL Server"}
+    import math
+    import time
+
+    esito: dict = {}
+    inizio = time.monotonic()
+    try:
+        from produzione.tasks import prepara_manutenzione_db
+
+        esito["produzione"] = prepara_manutenzione_db()
+    except Exception:
+        logger.exception("run_db_maintenance: preparazione delle tabelle di produzione non riuscita")
+    # Il tempo della preparazione si toglie dal massimo: la fine resta entro l'orario previsto.
+    minuti = (max_minutes or db_maintenance.MAX_MINUTI) - math.ceil((time.monotonic() - inizio) / 60 - 0.01)
+    try:
+        esito.update(db_maintenance.esegui(apply=True, max_minutes=max(1, minuti), origine=origine))
+        return esito
+    except Exception:
+        logger.exception("run_db_maintenance: eccezione inattesa")
+        raise

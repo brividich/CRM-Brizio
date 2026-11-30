@@ -40,13 +40,13 @@ SCHEDULES: list[dict] = [
         "kwargs": {},
     },
     {
-        # ASSETS — retention dello storico campi (stato, assegnazione, rete) alle 03:15.
+        # ASSETS — retention dello storico campi (stato, assegnazione, rete) alle 00:45.
         # Con ASSETS_STORICO_RETENTION_GIORNI=0 (default) non elimina nulla; l'ultima
         # voce di ogni campo resta sempre, per la vista "com'era alla data".
         "name": "assets_storico_retention",
         "func": "assets.services.storico_asset.applica_retention",
         "schedule_type": "C",
-        "cron": "15 3 * * *",
+        "cron": "45 0 * * *",
         "repeats": -1,
         "kwargs": {},
     },
@@ -61,12 +61,12 @@ SCHEDULES: list[dict] = [
         "kwargs": {},
     },
     {
-        # CONTATORI — retention delle rilevazioni SNMP di NVR e telecamere (TVCC) alle 03:40.
+        # CONTATORI — retention delle rilevazioni SNMP di NVR e telecamere (TVCC) alle 00:35.
         # Giorni da Impostazioni SNMP (default 14); gli altri dispositivi non vengono toccati.
         "name": "contatori_pulizia_tvcc",
         "func": "contatori.tasks.pulisci_rilevazioni_tvcc",
         "schedule_type": "C",
-        "cron": "40 3 * * *",
+        "cron": "35 0 * * *",
         "repeats": -1,
         "kwargs": {},
     },
@@ -191,7 +191,7 @@ SCHEDULES: list[dict] = [
         "name": "security_manutenzione",
         "func": "security.tasks.manutenzione_task",
         "schedule_type": "C",       # Schedule.CRON
-        "cron": "30 2 * * *",       # ogni notte alle 02:30
+        "cron": "15 0 * * *",       # ogni notte alle 00:15
         "repeats": -1,
         "kwargs": {"q_options": {"timeout": 600}},
     },
@@ -287,7 +287,7 @@ SCHEDULES: list[dict] = [
         "name": "archivia_attestati_mancanti",
         "func": "anagrafica.tasks.run_archivia_attestati_mancanti",
         "schedule_type": "C",       # Schedule.CRON
-        "cron": "15 2 * * *",       # ogni notte alle 02:15
+        "cron": "15 1 * * *",       # ogni notte alle 01:15
         "repeats": -1,
         "kwargs": {},
     },
@@ -361,7 +361,7 @@ SCHEDULES: list[dict] = [
         "name": "cleanup_run_logs",
         "func": "automazioni.tasks.run_cleanup_run_logs",
         "schedule_type": "C",       # Schedule.CRON
-        "cron": "30 3 * * *",       # ogni notte alle 03:30
+        "cron": "25 0 * * *",       # ogni notte alle 00:25
         "repeats": -1,
         "kwargs": {},
     },
@@ -372,7 +372,7 @@ SCHEDULES: list[dict] = [
         "name": "anomalie_cleanup_allegati",
         "func": "anomalie.tasks.run_anomalie_cleanup_allegati",
         "schedule_type": "C",       # Schedule.CRON
-        "cron": "45 3 * * *",       # ogni notte alle 03:45
+        "cron": "20 1 * * *",       # ogni notte alle 01:20
         "repeats": -1,
         "kwargs": {"older_than_days": 30, "limit": 500},
     },
@@ -437,7 +437,7 @@ SCHEDULES: list[dict] = [
         "name": "ai_pulisci_conversazioni",
         "func": "ai_assistant.tasks.run_pulisci_conversazioni",
         "schedule_type": "C",   # Schedule.CRON
-        "cron": "15 2 * * *",   # ogni notte alle 02:15
+        "cron": "10 1 * * *",   # ogni notte alle 01:10
         "repeats": -1,
         "kwargs": {},
     },
@@ -629,14 +629,17 @@ SCHEDULES: list[dict] = [
         "kwargs": {"q_options": {"timeout": 900}},
     },
     {
-        # ORDINI DI PRODUZIONE — manutenzione notturna di statistiche e indici delle tabelle del modulo
-        # (produzione/manutenzione_db.py, solo SQL Server): sull'istanza non c'è un piano di manutenzione.
-        "name": "produzione_manutenzione_db",
-        "func": "produzione.tasks.run_manutenzione_db",
+        # CORE — manutenzione notturna di indici e statistiche di tutto il database (core/db_maintenance.py,
+        # solo SQL Server) con dbo.IndexOptimize di Ola Hallengren: al massimo 75 minuti, quindi chiusa entro
+        # l'01:45, prima del backup completo delle 02:00. Senza le procedure installate non modifica nulla e
+        # registra l'esecuzione come «Saltato». L'esito è nella pagina Backup e ripristino (tipo «Manutenzione DB»).
+        # Il timeout (95 minuti) lascia finire il comando già partito allo scadere del tempo.
+        "name": "db_maintenance",
+        "func": "core.tasks.run_db_maintenance",
         "schedule_type": "C",       # Schedule.CRON
-        "cron": "10 3 * * *",       # ogni notte alle 03:10, fuori dal giro dei report (ai 40)
+        "cron": "30 0 * * *",       # ogni notte alle 00:30
         "repeats": -1,
-        "kwargs": {"q_options": {"timeout": 900}},
+        "kwargs": {"q_options": {"timeout": 5700}},
     },
     {
         # ANAGRAFICA HR — ricalcolo notturno delle scadenze dal motore unico dei requisiti:
@@ -743,7 +746,7 @@ SCHEDULES: list[dict] = [
         "name": "notifiche_archivio",
         "func": "core.tasks.run_notifiche_archivio",
         "schedule_type": "C",       # Schedule.CRON
-        "cron": "30 2 * * *",       # ogni notte alle 02:30
+        "cron": "55 0 * * *",       # ogni notte alle 00:55
         "repeats": -1,
         "kwargs": {},
     },
@@ -754,7 +757,7 @@ SCHEDULES: list[dict] = [
         "name": "gdpr_retention",
         "func": "core.tasks.run_gdpr_retention",
         "schedule_type": "C",       # Schedule.CRON
-        "cron": "15 3 * * *",       # ogni notte alle 03:15
+        "cron": "10 0 * * *",       # ogni notte alle 00:10
         "repeats": -1,
         "kwargs": {},
     },
@@ -766,7 +769,7 @@ SCHEDULES: list[dict] = [
         "name": "pulizia_cache",
         "func": "core.tasks.run_pulizia_cache",
         "schedule_type": "C",       # Schedule.CRON
-        "cron": "20 3 * * *",       # ogni notte alle 03:20, fuori dal giro dei report CMM (ai 40)
+        "cron": "5 1 * * *",       # ogni notte alle 01:05, fuori dal giro dei report CMM (ai 40)
         "repeats": -1,
         "kwargs": {"q_options": {"timeout": 900}},
     },
@@ -776,7 +779,7 @@ SCHEDULES: list[dict] = [
         "name": "report_emissioni_pulizia",
         "func": "core.tasks.run_report_emissioni_pulizia",
         "schedule_type": "C",       # Schedule.CRON
-        "cron": "45 2 * * *",       # ogni notte alle 02:45
+        "cron": "0 1 * * *",       # ogni notte alle 01:00
         "repeats": -1,
         "kwargs": {},
     },
@@ -1056,7 +1059,7 @@ SCHEDULES: list[dict] = [
         "name": "audit_sigilli",
         "func": "core.tasks.run_audit_sigilli",
         "schedule_type": "C",       # Schedule.CRON
-        "cron": "40 3 1,2 * *",     # giorni 1 e 2 del mese alle 03:40
+        "cron": "30 1 1,2 * *",     # giorni 1 e 2 del mese alle 01:30
         "repeats": -1,
         "kwargs": {},
     },
@@ -1277,7 +1280,7 @@ SCHEDULES: list[dict] = [
         # RECEPTION — ogni notte: pre-registrazioni passate e dati oltre i 12 mesi dell'informativa.
         "name": "reception_pulizia",
         "func": "reception.tasks.run_pulizia",
-        "schedule_type": "C", "cron": "40 3 * * *", "repeats": -1, "kwargs": {},
+        "schedule_type": "C", "cron": "25 1 * * *", "repeats": -1, "kwargs": {},
     },
     {
         # FORNITORI — a fine giornata, chi risulta ancora dentro: notifica ai ruoli configurati (per ora IT).
@@ -1303,6 +1306,8 @@ RETIRED_SCHEDULE_NAMES: list[str] = [
     # Sostituito da "assets_generate_occurrences": generava un OdL per asset dalle
     # MaintenanceRule. Se restasse attivo produrrebbe una seconda fonte di scadenze.
     "assets_generate_workorders",
+    # Assorbito da "db_maintenance" (tutto il database, 00:30): girava alle 03:10, dentro la finestra dei backup.
+    "produzione_manutenzione_db",
 ]
 
 

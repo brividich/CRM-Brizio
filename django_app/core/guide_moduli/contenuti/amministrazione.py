@@ -161,7 +161,7 @@ GUIDA = {
             "titolo": "Database",
             "blocchi": [
                 ("ul", [
-                    "Hub → «Database»: dimensione delle tabelle, backup al volo, pulizia di log e sessioni. Il ripristino da qui è disattivato.",
+                    "Hub → «Database»: dimensione delle tabelle, backup al volo, pulizia di log e sessioni. Il ripristino da qui è disattivato. Il riquadro «Manutenzione DB» mostra l'ultima manutenzione di indici e statistiche (data, durata, indici, statistiche, esito) e con «Accoda manutenzione» la fa partire sul cluster dei lavori pianificati: la pagina risponde subito.",
                     "Backup automatici e verificati: task PortaleNovicrom-Backup-<ENV>-* registrati con deployment\\scripts\\register-backup-tasks.ps1. "
                     "Ogni backup ha un manifest con le impronte dei file e viene verificato; lo stato si legge con manage.py hub_backup_doctor "
                     "(spazio, recovery model, età dell'ultimo backup, task presenti, nomi del portale) e in logs\\backup-status.json anche a database spento.",
@@ -204,6 +204,14 @@ GUIDA = {
                     "Dati cancellati per errore: manage.py hub_restore_drill --stopat \"AAAA-MM-GG HH:MM\" --keep crea una copia del database "
                     "a quel momento (nome che finisce con _drill) da cui recuperare le righe; poi la copia si elimina.",
                 ]),
+                ("p", "Manutenzione DB: ogni notte alle 00:30 il lavoro «db_maintenance» riorganizza gli indici con almeno 1000 pagine "
+                      "frammentati dal 5% e ricostruisce quelli dal 30%, e aggiorna le statistiche modificate, per al massimo 75 minuti "
+                      "(finisce prima del backup completo delle 02:00). Lavora con le procedure di Ola Hallengren (IndexOptimize) installate "
+                      "nel database del portale: se mancano, il riquadro mostra «Ola Hallengren non installata», il pulsante è spento e non "
+                      "viene modificato nulla (l'esecuzione compare come «Saltato»). «Esegui ora la manutenzione» la accoda subito; l'esito "
+                      "è nella tabella «Esecuzioni» con tipo «Manutenzione DB». Non parte mentre si leggono i report CMM né se un'altra è in corso. "
+                      "Il controllo «db_maintenance» diventa giallo se l'ultima manutenzione riuscita ha più di 48 ore; non diventa mai rosso. "
+                      "Dal terminale: manage.py hub_db_maintenance mostra l'anteprima senza modificare nulla, con --apply esegue."),
                 ("nota", "I controlli girano da soli ogni 30 minuti: se uno diventa rosso si apre una segnalazione e parte una mail agli amministratori. "
                          "Il ripristino da Hub → «Database» è disattivato: si fa solo con il tool dedicato, dopo aver parlato con la Direzione."),
             ],
@@ -270,7 +278,7 @@ GUIDA = {
                                  "In fondo, «Route da catalogare»: file scaricati da pagine che il catalogo non conosce ancora."),
                     ("Registro emissioni", "ogni file di report scaricato: chi, quando, quale report, filtri, dimensione, impronta SHA-256 e IP. "
                                            "Il file non si conserva. «Cerca» accetta anche l'impronta: dice se un file in circolazione è uscito dal portale. "
-                                           "Conservazione predefinita 730 giorni (0 = sempre), pulizia ogni notte alle 02:45."),
+                                           "Conservazione predefinita 730 giorni (0 = sempre), pulizia ogni notte alle 01:00."),
                     ("Pianificazioni", "report con l'etichetta «Pianificabile» generati da soli ogni settimana o ogni mese e inviati per mail "
                                        "come allegato (max 10 MB). Si generano con i permessi di chi crea la pianificazione; ogni destinatario "
                                        "li riceve solo se può aprire lo stesso report. «Invia ora», «Sospendi», esito dell'ultimo invio; controllo ogni ora."),
@@ -328,7 +336,7 @@ GUIDA = {
                     "Terminale, solo lettura: hub_backup_doctor mostra spazio del database rispetto al limite di SQL Express, crescita dell'audit, previsione di saturazione e i modelli che scrivono di più.",
                     "audit_archive --plan mostra cosa si può archiviare e liberare. audit_archive --run archivia su NAS (file verificati) e poi pulisce: in produzione lo lancia solo il responsabile, dopo aver letto il --plan.",
                     "Con --modulo produzione,registro_log,security il comando guarda solo le righe di quei moduli: serve per togliere in fretta le righe scritte da un lavoro automatico senza rileggere tutto lo storico.",
-                    "Ogni notte alle 03:20 il lavoro «pulizia_cache» cancella le righe scadute della cache su database (django_cache), a lotti di 5.000 e per al massimo 10 minuti. Le righe ancora valide non si toccano.",
+                    "Ogni notte alle 01:05 il lavoro «pulizia_cache» cancella le righe scadute della cache su database (django_cache), a lotti di 5.000 e per al massimo 10 minuti. Le righe ancora valide non si toccano.",
                     "L'audit dei dati di business resta online 5 anni; gli archivi si conservano 10 anni.",
                     "Le righe scritte prima del 21/10/2026 con i valori dei dati sensibili si riducono a soli metadati con "
                     "audit_archive --run --category contenuti: non toccano il sigillo mensile, che non contiene le righe automatiche.",
@@ -339,7 +347,7 @@ GUIDA = {
             "id": "conservazione-archivi",
             "titolo": "Conservazione dei dati negli archivi tecnici (GDPR)",
             "blocchi": [
-                ("p", "Ogni notte alle 03:15 il lavoro «gdpr_retention» cancella, o svuota dove la riga serve ancora, i dati "
+                ("p", "Ogni notte alle 00:10 il lavoro «gdpr_retention» cancella, o svuota dove la riga serve ancora, i dati "
                       "personali degli archivi tecnici oltre il loro termine. Il registro attività riporta quante righe per archivio."),
                 ("def", [
                     ("Monitoraggio", "occorrenze degli errori 90 giorni; segnalazioni degli utenti 12 mesi, solo con la segnalazione chiusa; "
@@ -409,7 +417,7 @@ GUIDA = {
             "id": "audit-sigillo",
             "titolo": "Audit sigillato (non modificabile)",
             "blocchi": [
-                ("p", "Il giorno 1 di ogni mese (alle 3:40, lavoro «audit_sigilli») il portale chiude il mese appena finito con un sigillo: "
+                ("p", "Il giorno 1 di ogni mese (alle 1:30, lavoro «audit_sigilli») il portale chiude il mese appena finito con un sigillo: "
                       "un'impronta (SHA-256) di tutte le azioni registrate quel mese, legata all'impronta del mese prima. Se qualcuno cambia, "
                       "aggiunge o toglie una riga di un mese chiuso, il sigillo non torna più e la catena si rompe da lì in avanti."),
                 ("def", [

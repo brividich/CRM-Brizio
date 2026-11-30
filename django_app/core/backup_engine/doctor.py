@@ -138,6 +138,31 @@ def scheduled_tasks(env: str, kinds: tuple[str, ...] = EXPECTED_TASKS) -> dict[s
     return found
 
 
+def audit_archive_task(env: str, esiste: bool | None = None) -> dict | None:
+    """Il task ``…-AUDIT`` (``audit_archive --run``, domenica 05:30) nasce solo se i task sono stati registrati
+    con ``-AuditArchiveDir``: senza, l'audit non viene mai archiviato e la tabella cresce senza limite."""
+    nome = f"PortaleNovicrom-Backup-{env.upper()}-AUDIT"
+    if esiste is None:
+        if platform.system() != "Windows":
+            return None
+        try:
+            p = subprocess.run(
+                ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                 f"if (Get-ScheduledTask -TaskName '{nome}' -ErrorAction SilentlyContinue) {{ '1' }} else {{ '0' }}"],
+                capture_output=True, text=True, timeout=60)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        risposta = (p.stdout or "").strip()
+        if risposta not in ("0", "1"):
+            return None
+        esiste = risposta == "1"
+    if esiste:
+        return _check("audit_archive_task", OK, "Archiviazione dell'audit pianificata (domenica 05:30).")
+    return _check("audit_archive_task", WARN,
+                  f"Task {nome} assente: l'audit non viene archiviato. Registrare i task con "
+                  "register-backup-tasks.ps1 -AuditArchiveDir <cartella degli archivi>.")
+
+
 def run_checks(cfg: BackupConfig, *, with_tasks: bool = True, with_network: bool = True) -> list[dict]:
     checks: list[dict] = []
     for w in cfg.warnings:
@@ -188,6 +213,9 @@ def run_checks(cfg: BackupConfig, *, with_tasks: bool = True, with_network: bool
             missing = [k for k, v in tasks.items() if not v]
             checks.append(_check("scheduled_tasks", OK if not missing else WARN,
                                  "Task di backup registrati." if not missing else f"Task mancanti: {', '.join(missing)}"))
+        archivio = audit_archive_task(cfg.env)
+        if archivio is not None:
+            checks.append(archivio)
     if with_network:
         names = host_manifest.public_hostnames()
         if not names:

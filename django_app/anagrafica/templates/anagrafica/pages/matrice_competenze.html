@@ -7,128 +7,197 @@
 {% block extra_head %}
 {% include "anagrafica/components/_hr_restyle.html" %}
 {% include "anagrafica/components/_fm_style.html" %}
-{# CSS dei pulsanti `fmd-` riusati dal partial di export (classi scoped, nessun impatto sul resto) #}
 <link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">
 <style>
-.mc-wrap { overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; }
-.mc-table { border-collapse:collapse; font-size:12px; min-width:100%; }
-.mc-table th, .mc-table td { border:1px solid #eef2f7; padding:6px 8px; text-align:center; white-space:nowrap; }
-.mc-table thead th { background:#f8fafc; font-size:10.5px; font-weight:700; color:#475569;
-  position:sticky; top:0; z-index:2; }
-.mc-table th.mc-rot { height:120px; vertical-align:bottom; padding:4px; }
-.mc-table th.mc-rot > div { transform:rotate(-60deg); width:22px; }
-.mc-table th.mc-rot span { padding:2px 4px; }
-.mc-dip { text-align:left !important; position:sticky; left:0; background:#fff; z-index:1; font-weight:600; }
-.mc-dip small { color:#94a3b8; font-weight:400; }
-.mc-cell-valido { background:#dcfce7; color:#166534; font-weight:700; }
-.mc-cell-in_scadenza { background:#fef9c3; color:#854d0e; font-weight:700; }
-.mc-cell-scaduto { background:#fee2e2; color:#991b1b; font-weight:700; }
-.mc-cell-mancante { background:#fff1f2; color:#be123c; font-weight:700; }
-.mc-cell-non_richiesta { color:#cbd5e1; }
-.mc-dip a { color:#1f87cd; text-decoration:none; }
-.mc-dip a:hover { text-decoration:underline; }
-.mc-tabs { display:flex; flex-wrap:wrap; gap:6px; }
-.mc-tabs a { border:1px solid #e2e8f0; border-radius:999px; padding:6px 13px; font-size:13px; font-weight:700; color:#475569; text-decoration:none; background:#fff; }
-.mc-tabs a:hover { background:#f1f5f9; color:#0c2545; }
-.mc-tabs a.active { background:#0c2545; color:#fff; border-color:#0c2545; }
-.mc-tabs .cnt { opacity:.7; font-size:11px; font-weight:800; }
-.mc-legend { display:flex; flex-wrap:wrap; gap:16px; align-items:center; font-size:12px; color:#475569; padding:11px 16px; border-bottom:1px solid #eef2f7; }
-.mc-legend .sw { display:inline-block; width:14px; height:14px; border-radius:3px; vertical-align:middle; margin-right:5px; }
-body.theme-dark .mc-table thead th { background:var(--surface-alt); color:var(--text-light); }
-body.theme-dark .mc-dip { background:var(--surface); }
-body.theme-dark .mc-tabs a { background:var(--surface); color:var(--text-mid); border-color:var(--border); }
-body.theme-dark .mc-tabs a:hover { background:var(--surface-alt); color:#93c5fd; }
-body.theme-dark .mc-legend { color:var(--text-mid); border-color:var(--border); }
-  
-/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .mc-wrap{border-color:var(--border)}
-body.theme-dark .mc-table th,body.theme-dark .mc-table td{border-color:var(--border)}
-body.theme-dark .mc-cell-valido{background:rgba(56,161,105,.18);color:#86efac}
-body.theme-dark .mc-cell-in_scadenza{background:rgba(214,158,46,.16);color:#fcd34d}
-body.theme-dark .mc-cell-scaduto{background:rgba(229,62,62,.16);color:#fca5a5}
-body.theme-dark .mc-cell-mancante{background:rgba(225,29,72,.12);color:#fda4af}
-body.theme-dark .mc-dip a{color:#93c5fd}
+{# Grafica della Skill Matrix (30/11/2026): stesse misure, colori per stato della qualifica #}
+.hr-shell.mq-full{max-width:none}
+.mq-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
+.mq-head h2{font-size:18px;margin:0;color:#0c2545}
+.mq-head .mq-acts{display:flex;gap:6px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.mq-head .hr-btn{padding:5px 11px;font-size:12.5px;min-height:0}
+.mq-info{font-size:12px;color:#64748b}
+.mq-kpi{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 8px}
+.mq-k{display:inline-flex;gap:5px;align-items:baseline;border:1px solid #e2e8f0;background:#fff;border-radius:999px;padding:3px 11px;font-size:12px;color:#475569;text-decoration:none;white-space:nowrap}
+.mq-k b{font-size:14px;color:#0c2545}.mq-k.wa{border-color:#fed7aa;background:#fff7ed}.mq-k.wa b{color:#c2410c}.mq-k.ko{border-color:#fecaca;background:#fef2f2}.mq-k.ko b{color:#b91c1c}
+.mq-k.on{box-shadow:0 0 0 2px #1f87cd}
+a.mq-k:hover{border-color:#1f87cd}
+.mq-tool{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:6px 10px;margin:0 0 8px}
+.mq-chip{border:1px solid #d7e0ea;border-radius:999px;padding:3px 11px;font-size:12px;color:#334155;text-decoration:none;background:#fff;white-space:nowrap}
+.mq-chip small{opacity:.65;font-weight:700}
+.mq-chip.on{background:#0c2545;color:#fff;border-color:#0c2545}
+.mq-sep{width:1px;align-self:stretch;background:#e2e8f0;margin:0 2px}
+.mq-cerca{border:1px solid #cbd5e1;border-radius:8px;padding:4px 9px;font-size:12.5px;min-width:170px}
+.mq-legd{position:relative;margin-left:auto}.mq-legd>summary{list-style:none;cursor:pointer;font-size:12px;color:#1f5f99;font-weight:600}.mq-legd>summary::-webkit-details-marker{display:none}
+.mq-legd .mq-leg{position:absolute;right:0;top:24px;z-index:20;background:#fff;border:1px solid #d7e0ea;border-radius:12px;box-shadow:0 12px 30px rgba(15,23,42,.15);padding:10px 12px;width:270px;display:flex;flex-direction:column;gap:6px;font-size:11.5px;color:#475569}
+.mq-wrap{overflow:auto;border:1px solid #e2e8f0;border-radius:12px;background:#fff;min-height:320px}
+.mq-t{border-collapse:separate;border-spacing:0;font-size:12px;width:max-content}
+.mq-t th,.mq-t td{border-bottom:1px solid #eef2f7;padding:2px 3px;text-align:center;white-space:nowrap;line-height:1.2}
+.mq-t thead{position:sticky;top:0;z-index:3}
+.mq-t thead th{background:#f8fafc;color:#475569;font-weight:600;text-transform:none!important;letter-spacing:0!important}
+.mq-t thead tr.g th{height:22px;font-size:11px;color:#0c2545;border-left:2px solid #fff;text-align:left;font-weight:700}
+.mq-t thead tr.g th .gh{width:0;min-width:100%;overflow:hidden;text-overflow:ellipsis}
+.mq-t thead tr.v th{height:160px;vertical-align:bottom;font-size:10.5px}
+.mq-t thead tr.v th>a{display:block;writing-mode:vertical-rl;transform:rotate(180deg);margin:0 auto;max-height:156px;overflow:hidden;text-overflow:ellipsis;color:inherit;text-decoration:none}
+.mq-t thead tr.v th>a:hover{color:#1f87cd}
+.mq-t .nm{text-align:left;position:sticky;left:0;background:#fff;z-index:2;min-width:210px;padding-left:8px}
+.mq-t thead .nm{z-index:4;background:#f8fafc}
+.mq-t td.nm a{color:#0c2545;text-decoration:none}.mq-t td.nm a:hover{text-decoration:underline;color:#1f87cd}
+.mq-t tr.rep td{background:#f1f5f9;text-align:left;font-weight:700;color:#0c2545;font-size:11.5px}
+.mq-t tr.rep td.nm{background:#f1f5f9}
+.mq-t tbody tr:hover td{background:#fafcff}.mq-t tbody tr:hover td.nm{background:#eff6ff}
+.mq-c{display:inline-block;box-sizing:border-box;width:24px;height:19px;border-radius:5px;font-weight:800;line-height:15px;font-size:11.5px;border:2px solid transparent;padding:0;cursor:pointer;position:relative;font-family:inherit}
+.mq-c.valido{background:#bbf7d0;color:#14532d}
+.mq-c.in_scadenza{background:#fde68a;color:#78350f}
+.mq-c.scaduto{background:#fecaca;color:#7f1d1d;border-color:#dc2626}
+.mq-c.mancante{background:#fff;color:#be123c;border-color:#fb7185}
+.mq-c.non_richiesta{background:transparent;color:#cbd5e1;cursor:default;width:auto}
+.mq-c.on{box-shadow:0 0 0 3px #ff6b00}
+.mq-c.pos{border:1px dashed #64748b}
+.mq-pan{position:fixed;top:0;right:0;bottom:0;width:min(380px,94vw);background:#fff;border-left:1px solid #e2e8f0;box-shadow:-12px 0 30px rgba(15,23,42,.16);padding:14px 16px;font-size:12.5px;overflow:auto;z-index:1000;transform:translateX(105%);transition:transform .18s ease}
+.mq-pan.on{transform:none}
+.mq-pan-x{float:right;border:0;background:#f1f5f9;border-radius:8px;width:28px;height:28px;cursor:pointer;font-size:14px}
+.mq-pan h3{margin:0 0 2px;font-size:15px;color:#0c2545}.mq-pan .sub{color:#64748b;font-size:12px;margin-bottom:10px}
+.mq-kv{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed #e2e8f0;padding:5px 0}.mq-kv span{color:#64748b}
+.mq-pl{border-radius:999px;padding:0 8px;font-size:11px;font-weight:700}
+.mq-pl.valido{background:#dcfce7;color:#166534}.mq-pl.in_scadenza{background:#fef3c7;color:#92400e}.mq-pl.scaduto,.mq-pl.mancante{background:#fee2e2;color:#991b1b}
+.mq-az{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.mq-az a{border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:5px 11px;font-size:12.5px;font-weight:600;color:#0c2545;text-decoration:none}
+.mq-az a.p{background:#ff6b00;border-color:#ff6b00;color:#fff}
+.mq-empty{text-align:center;padding:46px 16px;color:#475569}
+body.theme-dark .mq-head h2,body.theme-dark .mq-k b,body.theme-dark .mq-pan h3{color:var(--text)}
+body.theme-dark .mq-k,body.theme-dark .mq-tool,body.theme-dark .mq-wrap,body.theme-dark .mq-pan,body.theme-dark .mq-legd .mq-leg,body.theme-dark .mq-chip,body.theme-dark .mq-az a{background:var(--surface);border-color:var(--border);color:var(--text-mid)}
+body.theme-dark .mq-chip.on{background:#1f87cd;border-color:#1f87cd;color:#fff}
+body.theme-dark .mq-t thead th,body.theme-dark .mq-t thead .nm{background:#0f1b2d;color:var(--text-mid)}
+body.theme-dark .mq-t thead tr.g th{color:var(--text)}
+body.theme-dark .mq-t .nm{background:var(--surface)}body.theme-dark .mq-t td.nm a{color:var(--text)}
+body.theme-dark .mq-t th,body.theme-dark .mq-t td{border-color:var(--border)}
+body.theme-dark .mq-t tr.rep td,body.theme-dark .mq-t tr.rep td.nm{background:#17233d;color:var(--text)}
+body.theme-dark .mq-t tbody tr:hover td{background:#13203a}
+body.theme-dark .mq-c.mancante{background:transparent}
 </style>
 {% endblock %}
 
 {% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
 
 {% block content %}
-{% load anagrafica_extras %}{% copertura_schede %}
-{% include "anagrafica/components/_fm_icons.html" %}
-<div class="hr-shell">
+{% copertura_schede %}
+<div class="hr-shell mq-full" data-mx-shell="qualifiche" data-mx-titolo="Matrice qualifiche · audit ISO 45001">
+  <template data-hub-percorso-gerarchia>
+    <a href="{% url 'anagrafica:sicurezza_hub' %}" class="fm-crumb">Salute e Sicurezza</a>
+    <span class="fm-crumb-sep">›</span> Matrice qualifiche
+  </template>
 
-
-  <div class="hr-pagehead">
-    <div>
-      <template data-hub-percorso-gerarchia>
-        <a href="{% url 'anagrafica:sicurezza_hub' %}" class="fm-crumb">Salute e Sicurezza</a>
-        <span class="fm-crumb-sep">›</span> Matrice qualifiche
-      </template>
-      <h2 class="hr-pagehead-title">📊 Matrice qualifiche{% info_hint "matrice_competenze" %}</h2>
-      <p class="hr-pagehead-desc">Dipendenti in forza × qualifiche richieste (ruolo, mansione, processi MOD.128) e possedute, per audit ISO 45001: valido · in scadenza (≤{{ giorni_preavviso }}gg) · scaduto · mancante (richiesta e non posseduta).</p>
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+  <div class="mq-head">
+    <h2>Matrice qualifiche</h2>
+    <span class="mq-info">richieste da ruolo, mansione e processi MOD.128 · in scadenza entro {{ giorni_preavviso }} giorni {% info_hint "matrice_competenze" %}</span>
+    <div class="mq-acts">
+      <a href="{% url 'guida_modulo' 'anagrafica' %}#matrice-qualifiche" class="hr-btn hr-btn-outline" title="Come funziona questa pagina">? Guida</a>
+      {% if righe and tipi %}<button type="button" class="hr-btn hr-btn-outline" data-mx-schermo aria-pressed="false" title="La matrice a tutta pagina (tasto F); di nuovo o Esc per tornare">⛶ Tutta pagina</button>
+      <button type="button" class="hr-btn hr-btn-outline" data-mx-stampa title="Un solo foglio A3 orizzontale con la matrice come a schermo (filtri e ricerca compresi)">🖨 Stampa A3</button>{% endif %}
+      <a class="hr-btn hr-btn-outline" href="?{% if filtro_reparto %}reparto={{ filtro_reparto|urlencode }}&amp;{% endif %}{% if active_categoria %}categoria={{ active_categoria }}&amp;{% endif %}format=csv" title="La matrice come a schermo, in CSV">⬇ CSV</a>
       {% include "anagrafica/partials/_export_buttons.html" with export_key="matrice_competenze" %}
-      <a class="hr-btn hr-btn-outline" href="?{% if filtro_reparto %}reparto={{ filtro_reparto|urlencode }}&{% endif %}{% if active_categoria %}categoria={{ active_categoria }}&{% endif %}format=csv">⬇ Esporta CSV</a>
-      <button type="button" class="hr-btn hr-btn-outline" onclick="window.print();">🖨 Stampa / PDF</button>
     </div>
   </div>
 
-  <nav class="mc-tabs" aria-label="Filtra qualifiche per categoria">
-    {% for code, label, count in tabs %}
-      <a href="?{% if filtro_reparto %}reparto={{ filtro_reparto|urlencode }}&{% endif %}{% if code %}categoria={{ code }}{% endif %}" class="{% if active_categoria == code %}active{% endif %}">{{ label }} <span class="cnt">{{ count }}</span></a>
-    {% endfor %}
+  {% with qs_rep=filtro_reparto|urlencode %}
+  <nav class="mq-kpi" aria-label="Matrice qualifiche in sintesi">
+    <span class="mq-k" title="Qualifiche richieste valide (anche in scadenza) su {{ richieste_tot }} richieste"><b>{% if conformita is not None %}{{ conformita }}%{% else %}—{% endif %}</b> conformità</span>
+    <a class="mq-k{% if n_problemi %} ko{% endif %}{% if solo == 'problemi' %} on{% endif %}" href="?{% if filtro_reparto %}reparto={{ qs_rep }}&amp;{% endif %}{% if active_categoria %}categoria={{ active_categoria }}&amp;{% endif %}{% if solo != 'problemi' %}solo=problemi{% endif %}" title="Persone con almeno una qualifica scaduta o mancante: clic per vedere solo loro"><b>{{ n_problemi }}</b> persone da sistemare</a>
+    <a class="mq-k{% if n_scadenza %} wa{% endif %}{% if solo == 'scadenza' %} on{% endif %}" href="?{% if filtro_reparto %}reparto={{ qs_rep }}&amp;{% endif %}{% if active_categoria %}categoria={{ active_categoria }}&amp;{% endif %}{% if solo != 'scadenza' %}solo=scadenza{% endif %}" title="Persone con una qualifica in scadenza entro {{ giorni_preavviso }} giorni"><b>{{ n_scadenza }}</b> con scadenze vicine</a>
+    <span class="mq-k{% if conta.scaduto %} ko{% endif %}"><b>{{ conta.scaduto }}</b> scadute</span>
+    <span class="mq-k{% if conta.mancante %} ko{% endif %}"><b>{{ conta.mancante }}</b> mancanti</span>
+    <span class="mq-k{% if conta.in_scadenza %} wa{% endif %}"><b>{{ conta.in_scadenza }}</b> in scadenza</span>
+    <span class="mq-k"><b>{{ conta.valido }}</b> valide</span>
+    <a class="mq-k" href="{% url 'anagrafica:skill_matrix_macchina' %}" style="margin-left:auto" title="Abilitazioni persone × macchine e processi (MOD.187)">Skill Matrix →</a>
   </nav>
 
-  <div class="hr-card" style="padding:12px 16px;">
-    <form method="get" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
-      <div style="display:flex;flex-direction:column;gap:4px;">
-        <label style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;">Reparto</label>
-        <select name="reparto" onchange="this.form.submit()" style="border:1px solid #e2e8f0;border-radius:8px;padding:7px 11px;font-size:13px;">
-          <option value="">Tutti</option>
-          {% for r in reparti %}<option value="{{ r }}" {% if r == filtro_reparto %}selected{% endif %}>{{ r }}</option>{% endfor %}
-        </select>
-      </div>
-      <span class="muted" style="font-size:12px;color:#94a3b8;">{{ totale }} dipendenti · {{ tipi|length }} qualifiche</span>
-    </form>
+  <div class="mq-tool" data-mx-filtri>
+    <a class="mq-chip{% if not filtro_reparto %} on{% endif %}" href="?{% if active_categoria %}categoria={{ active_categoria }}&amp;{% endif %}{% if solo %}solo={{ solo }}{% endif %}">Tutti i reparti</a>
+    {% for r in reparti %}<a class="mq-chip{% if r == filtro_reparto %} on{% endif %}" href="?reparto={{ r|urlencode }}{% if active_categoria %}&amp;categoria={{ active_categoria }}{% endif %}{% if solo %}&amp;solo={{ solo }}{% endif %}">{{ r }}</a>{% endfor %}
+    <span class="mq-sep" aria-hidden="true"></span>
+    {% for code, label, count in tabs %}<a class="mq-chip{% if active_categoria == code %} on{% endif %}" href="?{% if filtro_reparto %}reparto={{ qs_rep }}&amp;{% endif %}{% if code %}categoria={{ code }}&amp;{% endif %}{% if solo %}solo={{ solo }}{% endif %}">{{ label }} <small>{{ count }}</small></a>{% endfor %}
+    <input type="search" class="mq-cerca" id="mq-cerca" data-mx-cerca placeholder="Cerca persona o qualifica" aria-label="Cerca persona o qualifica">
+    <span class="mq-info">{{ totale }} persone · {{ tipi|length }} qualifiche</span>
+    <details class="mq-legd"><summary>Legenda ▾</summary><div class="mq-leg" data-mx-legenda>
+      <span><span class="mq-c valido">✓</span> valida</span>
+      <span><span class="mq-c in_scadenza">⚠</span> in scadenza (entro {{ giorni_preavviso }} giorni)</span>
+      <span><span class="mq-c scaduto">✗</span> scaduta</span>
+      <span><span class="mq-c mancante">!</span> mancante: richiesta e non posseduta</span>
+      <span><span class="mq-c valido pos">✓</span> posseduta ma non richiesta</span>
+      <span><span class="mq-c non_richiesta">·</span> non richiesta</span>
+    </div></details>
   </div>
+  {% endwith %}
 
-  <div class="hr-card" style="padding:0;">
-    {% if righe and tipi %}
-    <div class="mc-legend">
-      <span><span class="sw" style="background:#dcfce7;"></span>✓ Valido</span>
-      <span><span class="sw" style="background:#fef9c3;"></span>⚠ In scadenza (≤{{ giorni_preavviso }}gg)</span>
-      <span><span class="sw" style="background:#fee2e2;"></span>✗ Scaduto</span>
-      <span><span class="sw" style="background:#fff1f2;"></span>! Mancante (richiesta)</span>
-      <span><span class="sw" style="background:#f1f5f9;"></span>· Non richiesta</span>
-    </div>
-    <div class="mc-wrap">
-      <table class="mc-table">
-        <thead>
-          <tr>
-            <th class="mc-dip" style="text-align:left;">Dipendente</th>
-            {% for t in tipi %}<th class="mc-rot"><div><a href="{% url 'anagrafica:tipo_qualifica_detail' t.id %}" title="{{ t.nome }} — apri scheda e pianifica rinnovo" style="color:inherit;text-decoration:none;">{{ t.nome|truncatechars:28 }}</a></div></th>{% endfor %}
-          </tr>
-        </thead>
-        <tbody>
-          {% for r in righe %}
-          <tr>
-            <td class="mc-dip"><a href="{% url 'anagrafica:dipendente_detail' r.legacy_id %}">{% nominativo r %}</a>{% if r.reparto %}<br><small>{{ r.reparto }}</small>{% endif %}</td>
-            {% for c in r.celle %}
-            <td class="mc-cell-{{ c.stato }}" title="{% if c.data %}scadenza {{ c.data|date:'d/m/Y' }}{% elif c.stato == 'valido' %}valido{% elif c.stato == 'mancante' %}richiesta e non posseduta{% else %}non richiesta{% endif %}{% if c.perche %} · richiesta da: {{ c.perche }}{% endif %}">
-              {% if c.stato == 'valido' %}✓{% elif c.stato == 'in_scadenza' %}<a href="{% url 'anagrafica:dipendente_detail' r.legacy_id %}?rinnova={{ c.tipo_id }}" title="Rinnova: apre la scheda con il rinnovo precompilato" style="color:inherit;text-decoration:none;">⚠</a>{% elif c.stato == 'scaduto' %}<a href="{% url 'anagrafica:dipendente_detail' r.legacy_id %}?rinnova={{ c.tipo_id }}" title="Rinnova: apre la scheda con il rinnovo precompilato" style="color:inherit;text-decoration:none;">✗</a>{% elif c.stato == 'mancante' %}!{% else %}·{% endif %}
-            </td>
-            {% endfor %}
-          </tr>
+  {% if righe and tipi %}
+  <div class="mq-wrap" data-mx-wrap data-table-enhanced="0">
+    <table class="mq-t" id="mq-t" data-mx-tabella>
+      <thead>
+        <tr class="g"><th class="nm"></th>{% for g in gruppi_colonne %}<th colspan="{{ g.n }}"><div class="gh">{{ g.nome }}</div></th>{% endfor %}</tr>
+        <tr class="v"><th class="nm" style="vertical-align:bottom;">Persona</th>
+          {% for t in tipi %}<th data-col="{{ t.nome|lower }}" title="{{ t.nome }}"><a href="{% url 'anagrafica:tipo_qualifica_detail' t.id %}">{{ t.nome }}</a></th>{% endfor %}</tr>
+      </thead>
+      <tbody>
+        {% for g in gruppi_righe %}
+        <tr class="rep"><td class="nm">{{ g.reparto }} · {{ g.righe|length }}</td><td colspan="{{ tipi|length }}"></td></tr>
+        {% for r in g.righe %}
+        <tr data-nome="{{ r.cognome|lower }} {{ r.nome|lower }}">
+          <td class="nm"><a href="{% url 'anagrafica:dipendente_detail' r.legacy_id %}">{% nominativo r %}</a></td>
+          {% for c in r.celle %}
+          <td>{% if c.stato == "non_richiesta" %}<span class="mq-c non_richiesta">·</span>{% else %}<button type="button" class="mq-c {{ c.stato }}{% if not c.richiesta %} pos{% endif %}" data-lid="{{ r.legacy_id }}" data-tipo="{{ c.tipo_id }}" data-nome="{% nominativo r %}" data-qualifica="{{ c.qualifica }}" data-stato="{{ c.stato }}" data-scadenza="{{ c.data|date:'d/m/Y' }}" data-perche="{{ c.perche }}" data-richiesta="{{ c.richiesta|yesno:'1,0' }}" title="{{ c.qualifica }}{% if c.data %} · scade il {{ c.data|date:'d/m/Y' }}{% endif %}{% if c.perche %} · richiesta da: {{ c.perche }}{% endif %}">{% if c.stato == 'valido' %}✓{% elif c.stato == 'in_scadenza' %}⚠{% elif c.stato == 'scaduto' %}✗{% else %}!{% endif %}</button>{% endif %}</td>
           {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% else %}
-    <div class="fm-empty" style="padding:24px;">Nessun dato: servono dipendenti in forza e qualifiche richieste (ruolo, mansione, processi) o assegnate.</div>
-    {% endif %}
+        </tr>
+        {% endfor %}
+        {% endfor %}
+      </tbody>
+    </table>
   </div>
-
+  <aside class="mq-pan" id="mq-pan" aria-live="polite" data-mx-pannello><button type="button" class="mq-pan-x" id="mq-pan-x" title="Chiudi (Esc)">✕</button><div id="mq-pan-c"></div></aside>
+  {% else %}
+  <div class="mq-empty">
+    <p style="font-size:15px;font-weight:700;color:#0c2545;">{% if solo %}Nessuna persona con questo filtro.{% else %}Nessun dato.{% endif %}</p>
+    <p>{% if solo %}<a href="?{% if filtro_reparto %}reparto={{ filtro_reparto|urlencode }}{% endif %}">Mostra tutte le persone</a>{% else %}Servono dipendenti in forza e qualifiche richieste (ruolo, mansione, processi MOD.128) o assegnate.{% endif %}</p>
+  </div>
+  {% endif %}
 </div>
+<script>
+(function(){
+  var t=document.getElementById("mq-t"); if(!t) return;
+  var pan=document.getElementById("mq-pan"), panC=document.getElementById("mq-pan-c");
+  var scheda="{% url 'anagrafica:dipendente_detail' 0 %}", qual="{% url 'anagrafica:tipo_qualifica_detail' 0 %}";
+  var STATI={valido:"valida",in_scadenza:"in scadenza",scaduto:"scaduta",mancante:"mancante"};
+  function chiudi(){ pan.classList.remove("on"); t.querySelectorAll(".mq-c.on").forEach(function(b){b.classList.remove("on");}); }
+  function el(tag,cls,testo){ var e=document.createElement(tag); if(cls) e.className=cls; if(testo!=null) e.textContent=testo; return e; }
+  function riga(et,valore){ var d=el("div","mq-kv"); d.appendChild(el("span","",et)); d.appendChild(valore); return d; }
+  function apri(b){
+    t.querySelectorAll(".mq-c.on").forEach(function(x){x.classList.remove("on");}); b.classList.add("on");
+    var d=b.dataset, u=scheda.replace(/0\/?$/, d.lid+"/"), c=document.createDocumentFragment();
+    c.appendChild(el("h3","",d.nome)); c.appendChild(el("div","sub",d.qualifica));
+    var st=el("b","mq-pl "+d.stato,STATI[d.stato]||d.stato); c.appendChild(riga("Stato",st));
+    if(d.scadenza) c.appendChild(riga(d.stato==="scaduto"?"Scaduta il":"Scade il",el("b","",d.scadenza)));
+    c.appendChild(riga("Richiesta",el("b","",d.richiesta==="1"?(d.perche||"sì"):"no, posseduta in più")));
+    var az=el("div","mq-az");
+    if(d.stato!=="valido"){ var a=el("a","p",d.stato==="mancante"?"Registra la qualifica":"Rinnova"); a.href=u+"?rinnova="+d.tipo; az.appendChild(a); }
+    var a2=el("a","","Scheda della persona"); a2.href=u; az.appendChild(a2);
+    var a3=el("a","","Qualifica e rinnovi"); a3.href=qual.replace(/0\/?$/, d.tipo+"/"); az.appendChild(a3);
+    c.appendChild(az);
+    panC.innerHTML=""; panC.appendChild(c); pan.classList.add("on");
+  }
+  t.addEventListener("click",function(e){ var b=e.target.closest("button.mq-c"); if(b) apri(b); });
+  document.getElementById("mq-pan-x").addEventListener("click",chiudi);
+  document.addEventListener("keydown",function(e){ if(e.key==="Escape") chiudi(); });
+  var cerca=document.getElementById("mq-cerca");
+  cerca.addEventListener("input",function(){
+    var q=cerca.value.trim().toLowerCase();
+    var cols=[].slice.call(t.querySelectorAll("thead tr.v th[data-col]"));
+    var colMatch=q&&cols.some(function(th){return th.dataset.col.indexOf(q)>=0;});
+    t.querySelectorAll("tbody tr[data-nome]").forEach(function(tr){ tr.style.display=(!q||colMatch||tr.dataset.nome.indexOf(q)>=0)?"":"none"; });
+    cols.forEach(function(th,i){
+      var vis=!q||!colMatch||th.dataset.col.indexOf(q)>=0; th.style.display=vis?"":"none";
+      t.querySelectorAll("tbody tr[data-nome] td:nth-child("+(i+2)+")").forEach(function(td){td.style.display=vis?"":"none";});
+    });
+  });
+})();
+</script>
+{% include "anagrafica/partials/_matrice_schermo_stampa.html" %}
 {% endblock %}

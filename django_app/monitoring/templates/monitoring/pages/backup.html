@@ -42,6 +42,12 @@
     .bk-note{font-size:12.5px;color:var(--text-mid);margin:6px 0 0}
     .bk-alert{padding:10px 14px;border:1px solid var(--danger);border-left-width:5px;border-radius:8px;background:var(--danger-bg);color:var(--text);margin-bottom:12px}
     .bk-scroll{overflow-x:auto;max-width:100%}
+    .bk-dbm dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:0;font-size:13px}
+    .bk-dbm dt{color:var(--text-mid);font-weight:600}
+    .bk-dbm dd{margin:0}
+    .bk-dbm .dbm-avviso{padding:10px 14px;border:1px solid var(--warning);border-left-width:5px;border-radius:8px;background:var(--warning-bg);margin:0 0 10px;font-size:13px}
+    .bk-dbm .dbm-nota{color:var(--text-mid);font-size:12.5px}
+    .bk-btn[disabled]{opacity:.55;cursor:not-allowed}
     .bk-pager{display:flex;gap:10px;align-items:center;margin-top:10px;font-size:13px}
     @media (max-width:700px){.bk-table .hide-sm{display:none}}
   </style>
@@ -130,6 +136,23 @@
       </form>
     </div>
     <p class="bk-note">La verifica ricalcola le impronte dei file sul NAS e controlla il backup con SQL Server; si accoda e l'esito compare nella tabella. Il piano di ripristino (restore-plan.json) dice quali backup usare per tornare a quel momento: si usa con il tool di ripristino. Da qui non si ripristina nulla.</p>
+  </div>
+
+  <div class="bk-card">
+    <h2 id="manutenzione">Manutenzione DB</h2>
+    {% if manutenzione.motore.supportato %}
+      <div class="bk-dbm">{% include "core/partials/_db_maintenance_stato.html" with m=manutenzione %}</div>
+      <div class="bk-actions" style="margin-top:10px">
+        <form method="post" action="{% url 'monitoring_admin:backup_maintenance' %}">
+          {% csrf_token %}
+          <button type="submit" class="bk-btn" {% if not manutenzione.motore.installata or manutenzione.in_corso or manutenzione.in_coda %}disabled{% endif %}>⚡ Esegui ora la manutenzione</button>
+        </form>
+        <a class="bk-btn secondary" href="{% url 'monitoring_admin:backup_status' %}?kind=maintenance#esecuzioni">Esecuzioni di manutenzione</a>
+      </div>
+      <p class="bk-note">La manutenzione si accoda sul cluster dei lavori pianificati e l'esito compare nella tabella (tipo «Manutenzione DB»). Non parte durante la lettura dei report CMM né se un'altra è in corso.</p>
+    {% else %}
+      <p class="bk-note">Disponibile solo su SQL Server.</p>
+    {% endif %}
   </div>
 
   <div class="bk-card">
