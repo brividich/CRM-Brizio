@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione – corsi di prova e corsi solo online
+- `django_app/anagrafica/services/formazione_catalogo.py`: `anteprima_eliminazione_prova` (cosa si cancella, cosa blocca) e `elimina_corso_prova` (edizioni, assegnazioni, iscrizioni e corso in una transazione, poi ricalcolo delle scadenze). Bloccano completamenti registrati, edizioni completate, uso come modulo.
+- `django_app/anagrafica/views/formazione.py`, `urls.py`, `views/__init__.py`: nuova `formazione_corso_delete_prova` (`/anagrafica/formazione/corsi/<id>/elimina-prova`, POST, permesso modifica formazione, audit `corso_prova_eliminato`); la modifica del corso con stato «Archiviato» spegne il corso (`is_active=False`) e un cambio di attivo/obbligatorio/stato ricalcola le scadenze (prima il corso archiviato restava obbligatorio per tutti in dashboard e copertura); un corso nuovo e-learning apre subito la pagina di slide e test.
+- `django_app/anagrafica/templates/anagrafica/pages/formazione_corso_detail.html`: «Elimina» su un corso con dati collegati apre una finestra centrale con l'anteprima e «Elimina corso di prova» o, se c'è storico, il rimando ad «Archiviato».
+- Guida: `django_app/core/guide_moduli/contenuti/anagrafica.py` (sezione «Togliere un corso di prova o non più usato», voce «Corso solo online»); `docs/moduli/anagrafica.md`. Test: `django_app/anagrafica/tests_formazione_corso_prova.py`.
+
 ### Backup v2 – B9 Documentazione, guide, versione
 - Guida in-app «Backup e ripristino» (`django_app/core/guide_moduli/contenuti/amministrazione.py`): tessere «Copia fuori sede» (soglie 8/14 giorni) e «Integrità DB» (soglie 8/35 giorni, controllo fisico = giallo), «Catena dei log» con l'esito «Saltato» in recovery SIMPLE, «Avviso:»/«Nota:» sotto le prove di ripristino (le note non cambiano l'esito), `hub_offsite_fetch` per il NAS perso, `hub_db_checkdb` sul database vivo.
 - Manuale di emergenza (`django_app/core/guide_moduli/contenuti/emergenza.py`): nuovi capitoli «Il NAS dei backup non c'è più (ripristino dalla copia fuori sede)» e «Avviso «zip della release attiva non salvato»».

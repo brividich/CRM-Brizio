@@ -38,14 +38,51 @@
     {% if is_editor %}
     <div class="fmd-pagehead-actions">
       <a class="fmd-btn fmd-btn-primary" href="{% url 'anagrafica:formazione_corso_edit' corso.pk %}"><svg class="fmd-ico"><use href="#i-edit"/></svg>Modifica corso</a>
+      {% if anteprima_prova %}
+      <button type="button" class="fmd-btn fmd-btn-ghost" style="color:#c53030;" id="fcd-elimina-btn">Elimina</button>
+      {% else %}
       <form method="post" action="{% url 'anagrafica:formazione_corso_delete' corso.pk %}"
             data-hub-confirm="Eliminare il corso «{{ corso.titolo }}»? Operazione irreversibile." style="display:inline;">
         {% csrf_token %}
         <button type="submit" class="fmd-btn fmd-btn-ghost" style="color:#c53030;">Elimina</button>
       </form>
+      {% endif %}
     </div>
     {% endif %}
   </div>
+  {% if anteprima_prova %}
+  <dialog id="fcd-elimina-dlg" class="fcd-dlg">
+    <form method="post" action="{% url 'anagrafica:formazione_corso_delete_prova' corso.pk %}">
+      {% csrf_token %}
+      <h3 style="margin:0 0 8px;">Eliminare «{{ corso.titolo }}»?</h3>
+      {% if anteprima_prova.blocchi %}
+      <p>Il corso {{ anteprima_prova.blocchi|join:", " }}: è storico vero e non si può eliminare.</p>
+      <p class="fmd-muted">Per toglierlo da dashboard, scadenzario e copertura: <strong>Modifica corso › Stato «Archiviato»</strong>. Il corso si spegne e le scadenze si ricalcolano; lo storico resta.</p>
+      {% else %}
+      <p>È un corso di prova? Si cancellano insieme al corso:</p>
+      <ul style="margin:0 0 10px 18px;">{% for testo, n in anteprima_prova.da_cancellare %}<li><strong>{{ n }}</strong> {{ testo }}</li>{% endfor %}</ul>
+      <p class="fmd-muted">Nessun completamento registrato: non si perdono attestati. Operazione irreversibile, resta nel registro attività.</p>
+      {% endif %}
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">
+        <button type="button" class="fmd-btn fmd-btn-ghost" data-close>Annulla</button>
+        {% if anteprima_prova.blocchi %}
+        <a class="fmd-btn fmd-btn-primary" href="{% url 'anagrafica:formazione_corso_edit' corso.pk %}">Modifica corso</a>
+        {% else %}
+        <button type="submit" class="fmd-btn fmd-btn-primary" style="background:#c53030;border-color:#c53030;">Elimina corso di prova</button>
+        {% endif %}
+      </div>
+    </form>
+  </dialog>
+  <style>.fcd-dlg{border:0;border-radius:10px;padding:20px;max-width:520px;width:92vw;box-shadow:0 12px 40px rgba(0,0,0,.25);}.fcd-dlg::backdrop{background:rgba(15,23,42,.45);}</style>
+  <script>
+  (function(){
+    var b=document.getElementById('fcd-elimina-btn'), d=document.getElementById('fcd-elimina-dlg');
+    if(!b||!d) return;
+    b.addEventListener('click',function(){ if(typeof d.showModal==='function') d.showModal(); else d.setAttribute('open',''); });
+    d.querySelector('[data-close]').addEventListener('click',function(){ d.close(); });
+  })();
+  </script>
+  {% endif %}
 
   {# ── KPI mini ────────────────────────────────────────────────────────────── #}
   <section class="fmd-kpi" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px;">
