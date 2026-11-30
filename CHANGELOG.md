@@ -9,6 +9,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Versione: vince il file VERSION del pacchetto, niente più APP_VERSION a mano sul server
+- La versione mostrata dal portale (footer, Admin Portale › Release, versioni dei moduli) viene ora dal file `VERSION` della release attiva, che viaggia nel pacchetto: `APP_VERSION` e `APP_VERSION_*` di `config\test\.env`/`config\prod\.env` valgono solo se `VERSION` manca. Prima il `.env` del server aveva la precedenza e a ogni bump andava allineato a mano, altrimenti la UI restava alla versione vecchia (`django_app/config/app_version.py` `resolve_app_version`, `version_file_present`; `django_app/config/settings/base.py`). Test in `core/test_app_version.py`. Checklist del bump aggiornata (`docs/ai/06_TESTING_AND_QUALITY_GATES.md`) e messaggio finale di `tools/bump_version.py`.
+
 ### Assenze: «da approvare» solo per il capo diretto
 - Con il sistema dei ruoli la coda «Richieste in attesa», il pulsante «N da approvare» e «Le mie attività» contavano le richieste di tutto il team d'organigramma, anche di chi ha un altro capo in mezzo: i responsabili in cima vedevano richieste che spettano al caporeparto. Ora coda, conteggi e pulsanti Approva/Rifiuta valgono solo per chi riporta direttamente; il resto del team resta visibile in calendario, storico ed elenchi (`django_app/core/permessi/team.py` `team_diretto_di`, `django_app/assenze/views/_helpers.py`).
 - Guida: `django_app/core/guide_moduli/contenuti/assenze.py`; scheda `docs/moduli/assenze.md`. Test: `django_app/core/tests_permessi.py`, `django_app/assenze/tests_team_senza_utente_id.py`, `django_app/assenze/tests.py`. Nessuna migrazione.
