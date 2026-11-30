@@ -84,6 +84,13 @@ class Decision:
         }
 
 
+# Colonne che servono a _serialize_group_grant: le copre l'indice core_gpg_grp_cop (niente updated_at).
+_CAMPI_GRANT_GRUPPO = (
+    "id", "enabled", "note", "permission_id",
+    "group__id", "group__code", "group__label", "group__priority",
+)
+
+
 def _serialize_group_grant(grant: GroupPermissionGrant) -> dict:
     group = grant.group
     return {
@@ -204,7 +211,8 @@ def resolve_group_grant(*, permission_code: str, legacy_user_id: int | None) -> 
             chiave = ("grant_gruppi", tuple(sorted(group_ids)))
             if chiave not in memo:
                 per_codice: dict = {}
-                for g in GroupPermissionGrant.objects.filter(group_id__in=group_ids).select_related("group"):
+                for g in (GroupPermissionGrant.objects.filter(group_id__in=group_ids)
+                          .select_related("group").only(*_CAMPI_GRANT_GRUPPO)):
                     per_codice.setdefault(g.permission_id, []).append(g)
                 memo[chiave] = per_codice
             grants = list(memo[chiave].get(permission_code, []))
@@ -213,7 +221,7 @@ def resolve_group_grant(*, permission_code: str, legacy_user_id: int | None) -> 
                 GroupPermissionGrant.objects.filter(
                     group_id__in=group_ids,
                     permission_id=permission_code,
-                ).select_related("group")
+                ).select_related("group").only(*_CAMPI_GRANT_GRUPPO)
             )
     except DatabaseError:
         return None, []

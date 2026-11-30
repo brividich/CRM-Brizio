@@ -1679,7 +1679,8 @@ class GroupPermissionGrant(models.Model):
     diniego esplicito, l'assenza di riga e' silenzio (il gruppo non si esprime).
     """
 
-    group = models.ForeignKey(AccessGroup, on_delete=models.CASCADE, related_name="permission_grants")
+    # Senza indice automatico: core_gpg_grp_cop ha «group» in testa (e resta l'unicità gruppo + permesso).
+    group = models.ForeignKey(AccessGroup, on_delete=models.CASCADE, related_name="permission_grants", db_index=False)
     permission = models.ForeignKey(
         PermissionDefinition,
         to_field="code",
@@ -1694,6 +1695,11 @@ class GroupPermissionGrant(models.Model):
     class Meta:
         unique_together = [("group", "permission")]
         ordering = ["group_id", "permission_id"]
+        # Di copertura per il risolutore dei permessi e per il menu (una lettura per richiesta): codice, esito
+        # e nota stanno nell'indice (SQL Server; altrove «include» è ignorato).
+        indexes = [
+            models.Index(fields=["group"], include=["permission", "enabled", "note"], name="core_gpg_grp_cop"),
+        ]
         verbose_name = "Grant permesso di gruppo"
         verbose_name_plural = "Grant permessi di gruppo"
 

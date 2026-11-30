@@ -259,6 +259,10 @@ def _leggi_report(cartella: CartellaReportCMM, percorso: str, file: str, dimensi
     return report
 
 
+# Colonne lette per confrontare i report noti di una cartella con i file sul disco (ordine usato in leggi_cartella).
+_CAMPI_NOTI = ("id", "percorso", "dimensione", "modificato", "righe", "lettore")
+
+
 def leggi_cartella(pn: str, percorso: str, scadenza: float | None = None) -> dict:
     """Legge (o rilegge) i PDF nuovi o cambiati della cartella di un P/N; toglie quelli spariti.
 
@@ -269,19 +273,24 @@ def leggi_cartella(pn: str, percorso: str, scadenza: float | None = None) -> dic
         cartella.pn = pn
     cartella.in_lettura_dal = timezone.now()
     cartella.save(update_fields=["pn", "in_lettura_dal"])
-    noti = {r.percorso: r for r in ReportCMM.objects.filter(cartella=cartella)}
+    # Solo le colonne del confronto col disco, senza ordinamento: le copre l'indice prod_rcmm_cart_cop e la
+    # lettura (una per cartella a ogni giro) non torna alla tabella. Il report intero si carica solo se va riletto.
+    noti = {
+        riga[1]: riga
+        for riga in ReportCMM.objects.filter(cartella=cartella).order_by().values_list(*_CAMPI_NOTI)
+    }
     visti, stat = set(), {"letti": 0, "invariati": 0, "tolti": 0, "completa": True}
     try:
         for p, f, dim, mtime, base in _pdf_della_cartella(percorso, scadenza):
             visti.add(p[:500])
-            vecchio = noti.get(p[:500])
-            if (vecchio and vecchio.dimensione == dim and abs(vecchio.modificato - mtime) < 1
-                    and (vecchio.righe or vecchio.lettore >= LETTORE)):
+            noto = noti.get(p[:500])
+            if noto and noto[2] == dim and abs(noto[3] - mtime) < 1 and (noto[4] or noto[5] >= LETTORE):
                 stat["invariati"] += 1
                 continue
             if scadenza and time.monotonic() > scadenza:
                 stat["completa"] = False
                 break
+            vecchio = ReportCMM.objects.filter(pk=noto[0]).first() if noto else None
             _leggi_report(cartella, p, f, dim, mtime, base, vecchio)
             stat["letti"] += 1
         cartella.errore = ""
@@ -291,7 +300,7 @@ def leggi_cartella(pn: str, percorso: str, scadenza: float | None = None) -> dic
         stat["completa"] = False
         cartella.errore = f"Cartella non leggibile: {exc}"[:300]
     if stat["completa"]:
-        spariti = [r.pk for k, r in noti.items() if k not in visti]
+        spariti = [riga[0] for k, riga in noti.items() if k not in visti]
         if spariti:
             stat["tolti"] = ReportCMM.objects.filter(pk__in=spariti).delete()[1].get("produzione.ReportCMM", 0)
         cartella.letta_il = timezone.now()
