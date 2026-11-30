@@ -10,6 +10,7 @@ from django.conf import settings
 
 _ENV_RE = re.compile(r"^[a-z][a-z0-9_-]{0,19}$")
 _WINDOW_RE = re.compile(r"^(\d{1,2})-(\d{1,2})$")
+COMPRESSION_MODES = ("auto", "on", "off")
 
 
 def default_env_name() -> str:
@@ -34,6 +35,61 @@ def parse_window(text: str) -> tuple[int, int]:
     return start, end
 
 
+OFFSITE_BACKENDS = ("", "azure", "s3", "unc")
+OFFSITE_LOCK_MODES = ("unlocked", "locked")
+OFFSITE_VERIFY_SAMPLES = ("monthly", "always", "off")
+
+
+@dataclass(frozen=True)
+class OffsiteConfig:
+    """Copia fuori sede (``BACKUP_OFFSITE_*``). Tutto spento finché ``backend`` è vuoto.
+    Qui non c'è mai un segreto: ``credential_ref`` è il nome/riferimento della credenziale."""
+    backend: str = ""
+    url: str = ""
+    credential_ref: str = ""
+    keep_weekly: int = 8
+    keep_monthly: int = 12
+    block_mb: int = 16
+    verify_sample: str = "monthly"
+    max_hours: float = 6
+    size_alert_pct: float = 50
+    lock_mode: str = "unlocked"
+
+
+def load_offsite() -> OffsiteConfig:
+    def text(name: str, default: str = "") -> str:
+        return str(getattr(settings, name, default) or default).strip()
+
+    backend = text("BACKUP_OFFSITE_BACKEND").lower()
+    if backend not in OFFSITE_BACKENDS:
+        raise ValueError(f"BACKUP_OFFSITE_BACKEND non valido: {backend!r} (ammessi: vuoto, azure, s3, unc).")
+    lock_mode = text("BACKUP_OFFSITE_LOCK_MODE", "unlocked").lower()
+    if lock_mode not in OFFSITE_LOCK_MODES:
+        raise ValueError(f"BACKUP_OFFSITE_LOCK_MODE non valido: {lock_mode!r} (ammessi: unlocked, locked).")
+    verify_sample = text("BACKUP_OFFSITE_VERIFY_SAMPLE", "monthly").lower()
+    if verify_sample not in OFFSITE_VERIFY_SAMPLES:
+        raise ValueError(f"BACKUP_OFFSITE_VERIFY_SAMPLE non valido: {verify_sample!r} (ammessi: monthly, always, off).")
+    numbers = {}
+    for name, default, minimum in (("BACKUP_OFFSITE_KEEP_WEEKLY", 8, 1), ("BACKUP_OFFSITE_KEEP_MONTHLY", 12, 1),
+                                   ("BACKUP_OFFSITE_BLOCK_MB", 16, 1), ("BACKUP_OFFSITE_MAX_HOURS", 6, 0),
+                                   ("BACKUP_OFFSITE_SIZE_ALERT_PCT", 50, 0)):
+        try:
+            numbers[name] = float(getattr(settings, name, default))
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"{name} non è un numero.") from exc
+        if numbers[name] < minimum:
+            raise ValueError(f"{name} deve essere almeno {minimum}.")
+    if numbers["BACKUP_OFFSITE_BLOCK_MB"] > 4000:
+        raise ValueError("BACKUP_OFFSITE_BLOCK_MB non può superare 4000.")
+    return OffsiteConfig(
+        backend=backend, url=text("BACKUP_OFFSITE_URL"), credential_ref=text("BACKUP_OFFSITE_CREDENTIAL_REF"),
+        keep_weekly=int(numbers["BACKUP_OFFSITE_KEEP_WEEKLY"]), keep_monthly=int(numbers["BACKUP_OFFSITE_KEEP_MONTHLY"]),
+        block_mb=int(numbers["BACKUP_OFFSITE_BLOCK_MB"]), verify_sample=verify_sample,
+        max_hours=numbers["BACKUP_OFFSITE_MAX_HOURS"], size_alert_pct=numbers["BACKUP_OFFSITE_SIZE_ALERT_PCT"],
+        lock_mode=lock_mode,
+    )
+
+
 @dataclass(frozen=True)
 class BackupConfig:
     env: str
@@ -49,7 +105,9 @@ class BackupConfig:
     extra_databases: tuple[str, ...]
     env_dir: str
     status_dir: Path
+    compression: str = "auto"
     warnings: tuple[str, ...] = field(default=())
+    offsite: OffsiteConfig = field(default_factory=OffsiteConfig)
 
     @property
     def env_root(self) -> Path:
@@ -81,6 +139,9 @@ def load_config(env: str | None = None, target: str | None = None) -> BackupConf
     if secondary and Path(secondary) == Path(target_text):
         warnings.append("BACKUP_TARGET_SECONDARY coincide con BACKUP_TARGET: ignorata.")
         secondary = ""
+    compression = str(getattr(settings, "BACKUP_COMPRESSION", "auto") or "auto").strip().lower()
+    if compression not in COMPRESSION_MODES:
+        raise ValueError(f"BACKUP_COMPRESSION non valida: {compression!r} (ammessi: auto, on, off).")
     extra = tuple(
         d for d in (str(x).strip() for x in getattr(settings, "BACKUP_EXTRA_DATABASES", []) or []) if d
     )
@@ -98,5 +159,7 @@ def load_config(env: str | None = None, target: str | None = None) -> BackupConf
         extra_databases=extra,
         env_dir=str(getattr(settings, "BACKUP_ENV_DIR", "") or os.environ.get("BACKUP_ENV_DIR", "")).strip(),
         status_dir=Path(getattr(settings, "LOG_DIR", Path(settings.BASE_DIR) / "logs")),
+        compression=compression,
         warnings=tuple(warnings),
+        offsite=load_offsite(),
     )

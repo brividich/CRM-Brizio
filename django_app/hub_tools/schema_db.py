@@ -23,7 +23,7 @@ APP_INFO: dict[str, tuple[str, str, str]] = {
     "dati_bi": ("Piattaforma", "#0369a1", "Dati per Power BI (viste SQL bi_*) e API dati in sola lettura per applicazioni"),
     "hub_tools": ("Piattaforma", "#3b82f6", "Strumenti hub: moduli, database, guide"),
     "dashboard": ("Piattaforma", "#60a5fa", "Home e cruscotti"),
-    "monitoring": ("Piattaforma", "#fb923c", "Salute del portale, segnalazioni, schedule, esiti dei backup e prove di ripristino"),
+    "monitoring": ("Piattaforma", "#fb923c", "Salute del portale, segnalazioni, schedule, esiti dei backup (anche copia fuori sede, controllo integrità e manutenzione DB), prove di ripristino e controlli di integrità del database"),
     "setup_wizard": ("Piattaforma", "#94a3b8", "Configurazione iniziale"),
     "twofa": ("Piattaforma", "#64748b", "Verifica in due passaggi"),
     "ai_assistant": ("Piattaforma", "#8b5cf6", "Assistente AI: conversazioni, FAQ, feedback"),
@@ -136,7 +136,7 @@ CONNESSIONI_ESTERNE: list[dict] = [
         "nome": "Share dei backup (NAS)",
         "cosa": "Destinazione dei backup verificabili: set FULL/LOG/FILES/HOST con manifest, store dei file, zip della release. Il .env completo va in una share separata.",
         "chi": "Comandi hub_backup* lanciati dai task PortaleNovicrom-Backup-<ENV>-* (non dal qcluster).",
-        "config": "BACKUP_TARGET, BACKUP_TARGET_SECONDARY, BACKUP_STAGING_DIR, BACKUP_ENV_DIR, BACKUP_LOG_WINDOW, BACKUP_KEEP_*, BACKUP_EXTRA_DATABASES",
+        "config": "BACKUP_TARGET, BACKUP_TARGET_SECONDARY, BACKUP_STAGING_DIR, BACKUP_ENV_DIR, BACKUP_COMPRESSION, BACKUP_LOG_WINDOW, BACKUP_KEEP_*, BACKUP_EXTRA_DATABASES",
         "controllo": "manage.py hub_backup_doctor; <BACKUP_TARGET>\\<env>\\status.json e logs\\backup-status.json; tabella monitoring_backuprun.",
     },
     {

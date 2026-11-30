@@ -145,4 +145,14 @@ def check_audit_policy_keys(app_configs, **kwargs):
                     id="core.W003",
                 )
             )
+    mancanti = audit_policy.non_classificati()
+    if mancanti:
+        warnings.append(
+            Warning(
+                "core.audit_policy: modelli senza classe di audit dichiarata: " + ", ".join(mancanti) + ".",
+                hint="Dato di business: aggiungilo a BUSINESS_FULL_MODELS (core/audit_policy_classe_a.py). "
+                     "Dato tecnico scritto da un task: classe B o D in core/audit_policy.py.",
+                id="core.W004",
+            )
+        )
     return warnings

@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import shutil
 import tempfile
+from datetime import timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -11,6 +12,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from core.backup_engine import config as cfgmod
 from core.backup_engine import engine
@@ -90,9 +92,11 @@ class BackupPageTests(_Base):
 
 class HealthBackupTests(_Base):
     def test_check_registrati_e_mai_critical(self):
-        for name in ("backup_full", "backup_log", "restore_drill", "recovery_kit", "db_capacity"):
+        for name in ("backup_full", "backup_log", "restore_drill", "db_integrity", "recovery_kit", "db_capacity"):
             self.assertIn(name, health.available_checks())
+        self.assertIn("db_integrity", health.BACKUP_CHECK_NAMES)
         results = {c.name: c for c in health.run_backup_checks()}
+        self.assertIn("db_integrity", results)
         self.assertEqual(results["backup_full"].status, health.STATUS_FAIL)   # nessun backup
         self.assertFalse(any(c.critical for c in results.values()))
         engine.run_full(cfgmod.load_config())
@@ -129,3 +133,121 @@ class HealthBackupTests(_Base):
             payload = health.run_ai_readiness_alert(include_services=True)
         names = {c["name"] for c in payload["checks"]}
         self.assertFalse(names & health.BACKUP_CHECK_NAMES)
+
+
+class DbIntegrityTests(_Base):
+    """Check di salute ``db_integrity`` e tessera «Integrità DB» della pagina."""
+
+    def _chk(self, giorni, mode="logical", status="ok", error="", source="drill"):
+        from monitoring.models import DbIntegrityCheck
+
+        return DbIntegrityCheck.objects.create(
+            env="prova", database="PortaleDemo", source=source, mode=mode, status=status, duration_s=42,
+            full_set_id="20261122_020000_full", error=error, checked_at=timezone.now() - timedelta(days=giorni))
+
+    def test_soglie_db_integrity(self):
+        from monitoring.models import DbIntegrityCheck
+
+        c = health.check_db_integrity()
+        self.assertEqual((c.name, c.status, c.critical), ("db_integrity", health.STATUS_WARN, False))   # mai controllato
+        self.assertIn("last_good_checkdb_time", c.details)
+        self._chk(40)
+        self.assertEqual(health.check_db_integrity().status, health.STATUS_FAIL)       # nessun riuscito da > 35 gg
+        self._chk(20)
+        self.assertEqual(health.check_db_integrity().status, health.STATUS_WARN)       # riuscito fra 8 e 35 gg
+        self._chk(1, mode="physical")
+        c = health.check_db_integrity()
+        self.assertEqual(c.status, health.STATUS_WARN)                                 # solo fisico
+        self.assertIn("PHYSICAL_ONLY", c.message)
+        self._chk(0.5)
+        self.assertEqual(health.check_db_integrity().status, health.STATUS_OK)         # logico entro 8 gg
+        self._chk(0, status="failed", error="Msg 8939 simulato")
+        c = health.check_db_integrity()
+        self.assertEqual(c.status, health.STATUS_FAIL)                                 # CHECKDB con errori
+        self.assertIn("Msg 8939 simulato", c.message)
+        DbIntegrityCheck.objects.filter(status="failed").delete()
+        self.assertEqual(health.check_db_integrity().status, health.STATUS_OK)
+
+    def test_altro_ambiente_non_conta(self):
+        from monitoring.models import DbIntegrityCheck
+
+        DbIntegrityCheck.objects.create(env="altro", database="PortaleDemo", source="drill", mode="logical",
+                                        status="ok", checked_at=timezone.now())
+        self.assertEqual(health.check_db_integrity().status, health.STATUS_WARN)
+
+    def test_payload_pubblico_solo_nome_e_stato(self):
+        self._chk(0, status="failed", error="Msg 8939 simulato")
+        payload = json.dumps(health.run_readyz_checks().to_public_payload())
+        self.assertIn("db_integrity", payload)
+        self.assertNotIn("PortaleDemo", payload)
+        self.assertNotIn("8939", payload)
+
+    def test_pagina_tessera_mai_controllato(self):
+        c = Client()
+        c.force_login(self.admin)
+        resp = c.get(reverse("monitoring_admin:backup_status"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Integrità DB")
+        self.assertContains(resp, "Mai controllato")
+        self.assertContains(resp, "Controlli di integrità (ultimi 10)")
+        self.assertContains(resp, "Nessun controllo ancora.")
+
+    def test_pagina_tessera_integro_e_tabella(self):
+        self._chk(1)
+        self._chk(2, mode="physical", source="live")
+        c = Client()
+        c.force_login(self.admin)
+        resp = c.get(reverse("monitoring_admin:backup_status"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, ">Integro<")
+        self.assertContains(resp, "PortaleDemo")
+        self.assertContains(resp, "Logico completo")
+        self.assertContains(resp, "Fisico (PHYSICAL_ONLY)")
+        self.assertContains(resp, "Copia della prova di ripristino")
+        self.assertContains(resp, "Database vivo")
+        self.assertContains(resp, "42 s")
+        self.assertNotContains(resp, "Mai controllato")
+
+    def test_pagina_tessera_con_errori(self):
+        self._chk(0, status="failed", error="Msg 8939 simulato")
+        c = Client()
+        c.force_login(self.admin)
+        resp = c.get(reverse("monitoring_admin:backup_status"))
+        self.assertContains(resp, "Da intervenire")
+        self.assertContains(resp, "Msg 8939 simulato")
+
+    def test_pagina_tessera_solo_fisico(self):
+        self._chk(1, mode="physical")
+        c = Client()
+        c.force_login(self.admin)
+        self.assertContains(c.get(reverse("monitoring_admin:backup_status")), "Da completare")
+
+    def test_pagina_note_del_drill(self):
+        from monitoring.models import RestoreDrill
+
+        RestoreDrill.objects.create(
+            env="prova", status="ok", started_at=timezone.now(), rto_seconds=248, full_set_id="20261122_020000_full",
+            checks={"plan": {"status": "ok", "warnings": [],
+                             "notes": ["Zip della release ricostruito dalla release attiva (prova)."]},
+                    "checkdb": {"status": "ok", "mode": "logical"}})
+        RestoreDrill.objects.create(
+            env="prova", status="warning", started_at=timezone.now() - timedelta(days=7), rto_seconds=250,
+            checks={"plan": {"status": "ok", "warnings": ["Nessuna fotografia della macchina nel target."]}})
+        c = Client()
+        c.force_login(self.admin)
+        resp = c.get(reverse("monitoring_admin:backup_status"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Nota: Zip della release ricostruito dalla release attiva (prova).")
+        self.assertContains(resp, "Avviso: Nessuna fotografia della macchina nel target.")
+        self.assertContains(resp, "Le note non cambiano l'esito")
+
+    def test_alert_critico_con_checkdb_fallito(self):
+        from monitoring.models import Issue
+
+        engine.run_full(cfgmod.load_config())
+        self._chk(0, status="failed", error="Msg 8939 simulato")
+        with mock.patch.object(health, "emit_monitoring_alert", return_value=True) as emit:
+            payload = health.run_backup_health_alert()
+        self.assertTrue(payload["emailed"])
+        self.assertIn("db_integrity", emit.call_args.kwargs["subject"])
+        self.assertTrue(Issue.objects.filter(title__startswith="Backup · db_integrity").exists())

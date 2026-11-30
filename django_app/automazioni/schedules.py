@@ -759,6 +759,18 @@ SCHEDULES: list[dict] = [
         "kwargs": {},
     },
     {
+        # CORE — cache su tabella (django_cache): cancella a lotti di 5.000 le righe scadute, per al massimo
+        # 10 minuti (core/cache_db.py). Django le toglie solo oltre MAX_ENTRIES, tenuto largo per gli
+        # embedding dell'assistente: in produzione il 95% delle righe era scaduto (1,3 GB). Senza cache su
+        # tabella (sviluppo) non fa nulla.
+        "name": "pulizia_cache",
+        "func": "core.tasks.run_pulizia_cache",
+        "schedule_type": "C",       # Schedule.CRON
+        "cron": "20 3 * * *",       # ogni notte alle 03:20, fuori dal giro dei report CMM (ai 40)
+        "repeats": -1,
+        "kwargs": {"q_options": {"timeout": 900}},
+    },
+    {
         # CORE — Centro report: elimina dal registro emissioni le righe oltre la
         # conservazione (SiteConfig, Admin portale → Centro report; 0 = mai).
         "name": "report_emissioni_pulizia",

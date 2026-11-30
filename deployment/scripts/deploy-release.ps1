@@ -317,6 +317,23 @@ if (-not (Test-Path $djangoApp)) {
 }
 Write-Log "Struttura pacchetto verificata." "SUCCESS"
 
+# Copia verificata del pacchetto in shared\packages: il backup HOST la salva accanto ai dati
+# (il pacchetto nasce sul PC di sviluppo e altrimenti sul server non resterebbe).
+$packagesDir = Join-Path $DEPLOY_BASE "shared\packages"
+$packageCopy = $null
+try {
+    $packageCopy = Copy-ReleasePackageToShared -PackagePath $PackagePath -PackagesDir $packagesDir
+    if ($packageCopy.Copied) {
+        Write-Log "Pacchetto copiato in $($packageCopy.Path) (SHA-256 verificato)." "SUCCESS"
+    } else {
+        Write-Log "Pacchetto gia' presente in shared\packages: $($packageCopy.Path)" "INFO"
+    }
+}
+catch {
+    Write-Log "Pacchetto non copiato in shared\packages (non bloccante): $_" "WARN"
+    Write-Log "  Il backup HOST ricostruira' lo zip dalla release attiva." "WARN"
+}
+
 # ---------------------------------------------------------------------------
 # 2. Copia configurazione da config\
 # ---------------------------------------------------------------------------
@@ -719,14 +736,36 @@ else {
 # ---------------------------------------------------------------------------
 # Salva marker release
 # ---------------------------------------------------------------------------
-$releaseInfo = @(
+$releaseInfoLines = @(
     "RELEASE_TAG=$releaseTag",
-    "PACKAGE=$PackagePath",
+    "PACKAGE=$(if ($packageCopy) { $packageCopy.Path } else { $PackagePath })",
     "DEPLOYED=$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')",
     "ENVIRONMENT=$Environment"
-) -join [Environment]::NewLine
+)
+if ($packageCopy) {
+    $releaseInfoLines += "PACKAGE_SHA256=$($packageCopy.Sha256)"
+    $releaseInfoLines += "PACKAGE_SOURCE=$PackagePath"
+}
+$releaseInfo = $releaseInfoLines -join [Environment]::NewLine
 $releaseInfoPath = Join-Path $releaseDir ".release_info"
 $releaseInfo | Set-Content -Path $releaseInfoPath -Encoding UTF8
+
+# Retention di shared\packages: ultimi $KEEP_PACKAGES zip di release, piu' quello della release
+# attiva, quello appena installato e quelli delle release ancora in releases.
+if ($packageCopy) {
+    try {
+        $keepPackages = @($packageCopy.Path, (Get-ReleaseInfoValue -ReleaseDir (Get-CurrentReleaseTarget -CurrentPath $paths.Current) -Key "PACKAGE"))
+        # anche i pacchetti delle release ancora in releases\ (servono a un rollback documentato)
+        foreach ($rel in @(Get-ChildItem $paths.Releases -Directory -ErrorAction SilentlyContinue)) {
+            $keepPackages += Get-ReleaseInfoValue -ReleaseDir $rel.FullName -Key "PACKAGE"
+        }
+        $removedPackages = @(Remove-OldReleasePackages -PackagesDir $packagesDir -AlwaysKeep $keepPackages)
+        foreach ($name in $removedPackages) { Write-Log "Pacchetto vecchio eliminato da shared\packages: $name" "INFO" }
+    }
+    catch {
+        Write-Log "Retention di shared\packages non eseguita (non bloccante): $_" "WARN"
+    }
+}
 
 Write-LogSeparator
 Write-Log "Deploy completato: $releaseTag" "SUCCESS"

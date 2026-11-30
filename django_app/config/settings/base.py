@@ -856,6 +856,8 @@ BACKUP_TARGET_SECONDARY = env("BACKUP_TARGET_SECONDARY", "").strip()
 # Staging locale: SQL Server scrive qui (il servizio potrebbe non accedere alla share), poi copia verificata.
 BACKUP_STAGING_DIR = env("BACKUP_STAGING_DIR", r"C:\PortaleNovicrom\shared\backup-staging").strip()
 BACKUP_SQL_TIMEOUT_S = int(env("BACKUP_SQL_TIMEOUT_S", "3600") or "3600")
+# Compressione dei backup SQL: auto = attiva se l'istanza non è Express; on = sempre (errore su Express); off.
+BACKUP_COMPRESSION = env("BACKUP_COMPRESSION", "auto").strip().lower()
 BACKUP_LOG_WINDOW = env("BACKUP_LOG_WINDOW", "07-21").strip()   # ore in cui gira il backup del log
 BACKUP_KEEP_DAILY = int(env("BACKUP_KEEP_DAILY", "14") or "14")
 BACKUP_KEEP_WEEKLY = int(env("BACKUP_KEEP_WEEKLY", "8") or "8")
@@ -867,8 +869,10 @@ BACKUP_EXTRA_DATABASES = env_list("BACKUP_EXTRA_DATABASES", [])
 # Ripristino del DB dall'applicazione (Hub → Database): disattivato (decisione 16/10/2026).
 # L'app non deve sovrascrivere il DB a cui è connessa: si usa il tool di ripristino (restore-host.ps1).
 HUB_TOOLS_DB_RESTORE_ENABLED = env_bool("HUB_TOOLS_DB_RESTORE_ENABLED", False)
-# Prova di ripristino (hub_restore_drill): CHECKDB physical|full, tolleranza sui conteggi, campioni decifrati.
-BACKUP_DRILL_CHECKDB_MODE = env("BACKUP_DRILL_CHECKDB_MODE", "physical").strip().lower()
+# Prova di ripristino (hub_restore_drill): CHECKDB sulla copia, full = controllo logico completo (default:
+# gira sulla copia, costo zero sul DB vivo) | physical = solo PHYSICAL_ONLY; tolleranza sui conteggi,
+# campioni decifrati.
+BACKUP_DRILL_CHECKDB_MODE = env("BACKUP_DRILL_CHECKDB_MODE", "full").strip().lower()
 BACKUP_DRILL_ROW_TOLERANCE_PCT = float(env("BACKUP_DRILL_ROW_TOLERANCE_PCT", "5") or "5")
 BACKUP_DRILL_DECRYPT_SAMPLES = int(env("BACKUP_DRILL_DECRYPT_SAMPLES", "5") or "5")
 # True = backup_portale usa il percorso storico (copia in BACKUP_DIR senza verifica): solo emergenza.
@@ -880,6 +884,26 @@ BACKUP_DRILL_TABLES = env_list(
 )
 # Nome ambiente nei percorsi dei backup (prod/test); vuoto = dedotto dal modulo settings.
 BACKUP_ENV_NAME = env("BACKUP_ENV_NAME", "").strip().lower()
+# Terza copia fuori sede immutabile (hub_backup --type offsite). Tutto spento finché BACKEND è vuoto.
+# BACKEND: "" | azure | unc (s3 non incluso). URL: contenitore Azure (https://<account>.blob.core.windows.net/<contenitore>)
+# oppure cartella/share per unc. CREDENTIAL_REF è un RIFERIMENTO, mai il segreto: thumbprint:<impronta del
+# certificato in LocalMachine\My> | cert-file:<percorso> | env:<NOME variabile con il token SAS> | vuoto.
+BACKUP_OFFSITE_BACKEND = env("BACKUP_OFFSITE_BACKEND", "").strip().lower()
+BACKUP_OFFSITE_URL = env("BACKUP_OFFSITE_URL", "").strip()
+BACKUP_OFFSITE_CREDENTIAL_REF = env("BACKUP_OFFSITE_CREDENTIAL_REF", "").strip()
+BACKUP_OFFSITE_TENANT_ID = env("BACKUP_OFFSITE_TENANT_ID", "").strip()     # app Entra della copia fuori sede
+BACKUP_OFFSITE_CLIENT_ID = env("BACKUP_OFFSITE_CLIENT_ID", "").strip()
+# unlocked = blocco di prova (il primo mese), locked = definitivo: nessuno può più accorciarlo.
+BACKUP_OFFSITE_LOCK_MODE = env("BACKUP_OFFSITE_LOCK_MODE", "unlocked").strip().lower()
+BACKUP_OFFSITE_KEEP_WEEKLY = int(env("BACKUP_OFFSITE_KEEP_WEEKLY", "8") or "8")
+BACKUP_OFFSITE_KEEP_MONTHLY = int(env("BACKUP_OFFSITE_KEEP_MONTHLY", "12") or "12")
+BACKUP_OFFSITE_BLOCK_MB = int(env("BACKUP_OFFSITE_BLOCK_MB", "16") or "16")
+BACKUP_OFFSITE_VERIFY_SAMPLE = env("BACKUP_OFFSITE_VERIFY_SAMPLE", "monthly").strip().lower()   # monthly|always|off
+BACKUP_OFFSITE_MAX_HOURS = float(env("BACKUP_OFFSITE_MAX_HOURS", "6") or "6")
+BACKUP_OFFSITE_SIZE_ALERT_PCT = float(env("BACKUP_OFFSITE_SIZE_ALERT_PCT", "50") or "50")
+# Cifratura lato client AES-256-GCM: 32 byte in base64. Vive nel .env, quindi entra nel Recovery Kit:
+# senza questa chiave i set fuori sede non si aprono. Vuota = i file salgono come sono sul NAS.
+BACKUP_OFFSITE_ENCRYPTION_KEY = env("BACKUP_OFFSITE_ENCRYPTION_KEY", "").strip()
 # Nomi del portale (decisione 16/10/2026): canonico pubblico + alternativi interni.
 HUB_PUBLIC_HOSTNAME = env("HUB_PUBLIC_HOSTNAME", "").strip().lower()
 HUB_ALT_HOSTNAMES = [h.lower() for h in env_list("HUB_ALT_HOSTNAMES", [])]
