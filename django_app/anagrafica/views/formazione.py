@@ -1439,6 +1439,9 @@ def formazione_corso_create(request):
                     )
                     return redirect("anagrafica:formazione_sessione_detail", sessione_id=sessione.pk)
                 messages.success(request, f'Corso "{corso.titolo}" creato.')
+                if corso.is_elearning:
+                    # Corso solo online: si prosegue con slide e test, non con le edizioni d'aula.
+                    return redirect("anagrafica:formazione_corso_elearning", corso_id=corso.pk)
                 return redirect("anagrafica:formazione_corso_detail", corso_id=corso.pk)
     else:
         initial = {}
@@ -1796,7 +1799,13 @@ def formazione_corso_detail(request, corso_id: int):
 
     # Processi qualificati MOD.128 che lo chiedono («Cosa serve a una persona»).
     processi_mpq = processi_che_richiedono(corso=corso)
+    anteprima_prova = None
+    if is_editor:
+        from ..services.formazione_catalogo import anteprima_eliminazione_prova, motivi_blocco_eliminazione
+        if motivi_blocco_eliminazione(corso):
+            anteprima_prova = anteprima_eliminazione_prova(corso)
     return render(request, "anagrafica/pages/formazione_corso_detail.html", {
+        "anteprima_prova": anteprima_prova,
         "come_si_fa": _come_si_fa(corso, attivi),
         "link_pubblico": _link_pubblico(request, corso),
         "corso": corso,
@@ -1850,10 +1859,21 @@ def formazione_corso_edit(request, corso_id: int):
         if form.is_valid():
             from django.db import transaction as _tx
 
+            prima = TrainingCourse.objects.filter(pk=corso_id).values("is_active", "obbligatorio", "stato").first()
             with _tx.atomic():
-                corso = form.save()
+                corso = form.save(commit=False)
+                # «Archiviato» spegne davvero il corso: senza is_active restava obbligatorio
+                # per tutti, in dashboard, copertura e scadenzario.
+                if corso.stato == "ARCHIVIATO":
+                    corso.is_active = False
+                corso.save()
+                form.save_m2m()
                 form.salva_processi(corso)
                 form.salva_destinatari(corso, user=request.user)
+                dopo = {"is_active": corso.is_active, "obbligatorio": corso.obbligatorio, "stato": corso.stato}
+                if prima != dopo:
+                    from ..services.scadenze import ricalcola_dopo_commit
+                    ricalcola_dopo_commit(None)
             messages.success(request, f'Corso "{corso.titolo}" aggiornato.')
             from ..services.corso_versioni import registra_con_messaggio
             registra_con_messaggio(request, corso)
@@ -1895,6 +1915,29 @@ def formazione_corso_delete(request, corso_id: int):
         "corso_id": corso_id, "codice": codice, "titolo": nome, "piano_id": piano_id,
     })
     messages.success(request, f'Corso "{nome}" eliminato.')
+    return redirect("anagrafica:formazione_piano_detail", piano_id=piano_id)
+
+
+@login_required
+@require_POST
+def formazione_corso_delete_prova(request, corso_id: int):
+    """«Elimina corso di prova»: corso con edizioni, assegnazioni e iscrizioni, se non ha storico vero."""
+    if not _helpers._can_edit_formazione(request):
+        messages.error(request, "Non hai i permessi per eliminare corsi formativi.")
+        return redirect("anagrafica:formazione_corsi_list")
+    corso = get_object_or_404(TrainingCourse, pk=corso_id)
+    from ..services.formazione_catalogo import CatalogoError, elimina_corso_prova
+    piano_id, nome, codice = corso.piano_id, corso.titolo, corso.codice
+    try:
+        anteprima = elimina_corso_prova(corso)
+    except CatalogoError as exc:
+        messages.error(request, str(exc))
+        return redirect("anagrafica:formazione_corso_detail", corso_id=corso_id)
+    _audit_formazione(request, "corso_prova_eliminato", {
+        "corso_id": corso_id, "codice": codice, "titolo": nome, "piano_id": piano_id,
+        "cancellati": dict(anteprima["da_cancellare"]),
+    })
+    messages.success(request, f'Corso di prova "{nome}" eliminato con i dati collegati.')
     return redirect("anagrafica:formazione_piano_detail", piano_id=piano_id)
 
 

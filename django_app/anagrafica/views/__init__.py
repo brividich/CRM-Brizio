@@ -307,6 +307,7 @@ from .formazione import (
     formazione_corso_completion_rule_save,
     formazione_corso_create,
     formazione_corso_delete,
+    formazione_corso_delete_prova,
     formazione_corso_dep_add,
     formazione_corso_dep_delete,
     formazione_corso_detail,

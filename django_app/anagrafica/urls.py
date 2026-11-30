@@ -664,6 +664,7 @@ urlpatterns = [
     path("formazione/corsi/<int:corso_id>/", views.formazione_corso_detail, name="formazione_corso_detail"),
     path("formazione/corsi/<int:corso_id>/modifica", views.formazione_corso_edit, name="formazione_corso_edit"),
     path("formazione/corsi/<int:corso_id>/elimina", views.formazione_corso_delete, name="formazione_corso_delete"),
+    path("formazione/corsi/<int:corso_id>/elimina-prova", views.formazione_corso_delete_prova, name="formazione_corso_delete_prova"),
     # Report rapidi del corso
     path("formazione/corsi/<int:corso_id>/report/iscritti.csv", views.formazione_corso_report_iscritti_csv, name="formazione_corso_report_iscritti_csv"),
     path("formazione/corsi/<int:corso_id>/report/attestati.zip", views.formazione_corso_attestati_zip, name="formazione_corso_attestati_zip"),
