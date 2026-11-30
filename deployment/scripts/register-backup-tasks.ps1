@@ -10,6 +10,7 @@
 # Task (cartella \PortaleNovicrom\):
 #   PortaleNovicrom-Backup-<ENV>-FULL       ogni giorno 02:00   hub_backup --type full
 #   PortaleNovicrom-Backup-<ENV>-LOG        ogni ora al minuto 05 nella finestra (-LogWindow, default 07-21)
+#                                           (con recovery SIMPLE lo script avvisa: il task non salva nulla)
 #   PortaleNovicrom-Backup-<ENV>-FILES      ogni giorno 02:30   hub_backup --type files
 #   PortaleNovicrom-Backup-<ENV>-HOST       ogni giorno 03:00   hub_backup --type host
 #   PortaleNovicrom-Backup-<ENV>-RETENTION  ogni giorno 05:00   hub_backup --type retention --apply
@@ -35,7 +36,8 @@ param(
     [switch]$IncludeDrill,
     [switch]$IncludeBusinessArchive,
     [switch]$IncludeInfraAlert,
-    [switch]$KeepLegacyTask
+    [switch]$KeepLegacyTask,
+    [switch]$SkipRecoveryCheck
 )
 
 Set-StrictMode -Version Latest
@@ -133,6 +135,37 @@ if ($PSCmdlet.ShouldProcess($staging, "Cartella di staging + permesso Modify a $
     New-Item -ItemType Directory -Force -Path $staging | Out-Null
     & icacls.exe $staging /grant "$($SqlServiceAccount):(OI)(CI)M" /Q | Out-Null
     if ($LASTEXITCODE -ne 0) { Write-Log "icacls su $staging non riuscito (exit $LASTEXITCODE): concedere a mano Modify a $SqlServiceAccount." "WARN" }
+}
+
+# ── task LOG e recovery model ─────────────────────────────────────────────────
+# Con recovery SIMPLE il backup del log non è possibile: il task si registra lo stesso (dopo il
+# passaggio a FULL comincia a lavorare da solo), ma chi lo registra deve saperlo.
+function Get-HubRecoveryModels {
+    $envFile = Join-Path $paths.Config ".env"
+    $models = @{}
+    if (-not (Test-Path -LiteralPath $envFile)) { return $models }
+    $dbHost = ""; $dbName = ""; $extra = ""
+    foreach ($line in Get-Content -LiteralPath $envFile) {
+        if ($line -match '^\s*DB_HOST\s*=\s*(.+)$') { $dbHost = $Matches[1].Trim() }
+        elseif ($line -match '^\s*DB_NAME\s*=\s*(.+)$') { $dbName = $Matches[1].Trim() }
+        elseif ($line -match '^\s*BACKUP_EXTRA_DATABASES\s*=\s*(.*)$') { $extra = $Matches[1].Trim() }
+    }
+    if (-not $dbHost -or -not $dbName) { return $models }
+    . "$PSScriptRoot\_sqllib.ps1"
+    $names = @($dbName) + @($extra.Split(",") | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    foreach ($db in ($names | Select-Object -Unique)) {
+        $info = Get-SqlDatabaseInfo -Instance $dbHost -Database $db
+        if ($info) { $models[$db] = $info.RecoveryModel }
+    }
+    return $models
+}
+if (-not $SkipRecoveryCheck) {
+    try {
+        $logWarning = Get-LogTaskRecoveryWarning -RecoveryModels (Get-HubRecoveryModels)
+        if ($logWarning) { Write-Log $logWarning "WARN" }
+    } catch {
+        Write-Log "Recovery model non letto (controllo saltato, non bloccante): $_" "INFO"
+    }
 }
 
 # ── task ──────────────────────────────────────────────────────────────────────

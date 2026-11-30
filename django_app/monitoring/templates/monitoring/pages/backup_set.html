@@ -34,10 +34,10 @@
       <tr><th>Creato</th><td>{{ data.created_at }}</td></tr>
       <tr><th>Macchina</th><td>{{ data.host }}</td></tr>
       <tr><th>Versione del portale</th><td>{{ data.app.version }} {% if data.app.commit %}<span class="bs-mono">({{ data.app.commit|slice:":10" }})</span>{% endif %}</td></tr>
-      {% if data.sql %}<tr><th>SQL Server</th><td>{{ data.sql.edition }} {{ data.sql.product_version }} · {{ data.sql.collation }}</td></tr>{% endif %}
+      {% if data.sql %}<tr><th>SQL Server</th><td>{{ data.sql.edition }} {{ data.sql.product_version }} · {{ data.sql.collation }}{% if data.sql.backup_compression %} · backup compresso{% endif %}</td></tr>{% endif %}
       {% if data.chain %}<tr><th>FULL di riferimento</th><td>{{ data.chain.full_set_id }}</td></tr>{% endif %}
       {% if data.files %}<tr><th>File</th><td>{{ data.files.count }} file, {{ data.files.new_objects }} nuovi</td></tr>{% endif %}
-      {% if data.release_ref %}<tr><th>Release</th><td class="bs-mono">{{ data.release_ref }}</td></tr>{% endif %}
+      {% if data.release_ref %}<tr><th>Release</th><td><span class="bs-mono">{{ data.release_ref }}</span>{% if data.release_source == "rebuilt" %} · ricostruito dalla release attiva{% endif %}{% for h in data.release_hotfixes %}<div class="bs-mono">+ {{ h }}</div>{% endfor %}</td></tr>{% endif %}
       <tr><th>Variabili del .env</th><td>{{ env_names_count }} nomi registrati (mai i valori)</td></tr>
       <tr><th>Durata</th><td>{{ data.duration_s }} s</td></tr>
       {% if data.warnings %}<tr><th>Avvisi</th><td>{% for w in data.warnings %}<div>{{ w }}</div>{% endfor %}</td></tr>{% endif %}
@@ -50,7 +50,7 @@
       <thead><tr><th>Percorso</th><th>Database</th><th>Dimensione</th><th>Verifica</th><th>SHA-256</th></tr></thead>
       <tbody>
         {% for a in data.artifacts %}
-          <tr><td class="bs-mono">{{ a.path }}</td><td>{{ a.database|default:"—" }}</td><td>{{ a.size|filesizeformat }}</td><td>{{ a.verify_status }}</td><td class="bs-mono">{{ a.sha256 }}</td></tr>
+          <tr><td class="bs-mono">{{ a.path }}</td><td>{{ a.database|default:"—" }}</td><td>{{ a.size|filesizeformat }}{% if a.compressed %} (compresso{% if a.backup_size %}, {{ a.backup_size|filesizeformat }} prima{% endif %}){% endif %}</td><td>{{ a.verify_status }}</td><td class="bs-mono">{{ a.sha256 }}</td></tr>
         {% endfor %}
       </tbody>
     </table></div>

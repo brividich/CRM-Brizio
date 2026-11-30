@@ -856,6 +856,8 @@ BACKUP_TARGET_SECONDARY = env("BACKUP_TARGET_SECONDARY", "").strip()
 # Staging locale: SQL Server scrive qui (il servizio potrebbe non accedere alla share), poi copia verificata.
 BACKUP_STAGING_DIR = env("BACKUP_STAGING_DIR", r"C:\PortaleNovicrom\shared\backup-staging").strip()
 BACKUP_SQL_TIMEOUT_S = int(env("BACKUP_SQL_TIMEOUT_S", "3600") or "3600")
+# Compressione dei backup SQL: auto = attiva se l'istanza non è Express; on = sempre (errore su Express); off.
+BACKUP_COMPRESSION = env("BACKUP_COMPRESSION", "auto").strip().lower()
 BACKUP_LOG_WINDOW = env("BACKUP_LOG_WINDOW", "07-21").strip()   # ore in cui gira il backup del log
 BACKUP_KEEP_DAILY = int(env("BACKUP_KEEP_DAILY", "14") or "14")
 BACKUP_KEEP_WEEKLY = int(env("BACKUP_KEEP_WEEKLY", "8") or "8")

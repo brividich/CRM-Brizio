@@ -20,6 +20,7 @@ Il codice sta in `django_app/core/backup_engine/`, i comandi in `core/management
   20261017_030000_host\    manifest.json + host\host-manifest.json, host\iis\*.xml, host\tasks\*.xml
   _objects\<aa>\<sha256>   store dei file condiviso fra i set: un file invariato non si ricopia
   _releases\portale-novicrom-vX.Y.Z-<ts>.zip   zip esatto della release attiva (riconosciuto dal commit)
+  _releases\release-<tag>-<commit7>.zip       zip ricostruito dalla release attiva, se il pacchetto non c'è
   status.json              ultimo esito per tipo (copia anche in <LOG_DIR>\backup-status.json)
 ```
 
@@ -41,6 +42,7 @@ I file privati restano cifrati come sono: il backup non li decifra mai.
 | `BACKUP_TARGET_SECONDARY` | vuoto | seconda destinazione facoltativa (la copia fuori sede la fa Hyper Backup) |
 | `BACKUP_STAGING_DIR` | `C:\PortaleNovicrom\shared\backup-staging` | locale: qui SQL Server scrive il `.bak`, che poi viene copiato e verificato |
 | `BACKUP_SQL_TIMEOUT_S` | 3600 | timeout di `sqlcmd` (prima era 120 s) |
+| `BACKUP_COMPRESSION` | `auto` | compressione di FULL e LOG (`WITH COMPRESSION`): `auto` = attiva se l'istanza non è Express (`SERVERPROPERTY('EngineEdition')` ≠ 4), `on` = sempre (su Express il backup fallisce con un errore che lo dice), `off` = mai |
 | `BACKUP_LOG_WINDOW` | `07-21` | ore in cui gira il backup del log |
 | `BACKUP_KEEP_DAILY` / `_WEEKLY` / `_MONTHLY` | 14 / 8 / 12 | retention GFS |
 | `BACKUP_KEEP_LOG_DAYS` | 14 | finestra del ripristino puntuale |
@@ -56,9 +58,9 @@ I file privati restano cifrati come sono: il backup non li decifra mai.
 | Comando | Effetto | Exit code |
 |---|---|---|
 | `hub_backup --type full` | `BACKUP DATABASE … WITH CHECKSUM` in staging → `RESTORE VERIFYONLY` → header LSN → copia verificata → manifest | 0 OK · 1 avvisi · 2 fallito |
-| `hub_backup --type log` | `BACKUP LOG … WITH CHECKSUM`, solo con recovery FULL e nella finestra (`--force` per farlo fuori). Controlla la continuità con il log precedente | idem |
+| `hub_backup --type log` | `BACKUP LOG … WITH CHECKSUM`, solo con recovery FULL e nella finestra (`--force` per farlo fuori). Controlla la continuità con il log precedente. Con recovery SIMPLE su tutti i database: nessun backup, **un solo esito «Saltato» al giorno** | idem («Saltato» = 0) |
 | `hub_backup --type files` | media e radici private, incrementale | idem |
-| `hub_backup --type host` | fotografia della macchina: IIS, task, certificati, versioni, SPN, nomi, zip della release; copia del `.env` in `BACKUP_ENV_DIR` | idem |
+| `hub_backup --type host` | fotografia della macchina: IIS, task, certificati, versioni, SPN, nomi, zip della release (vedi «Zip della release»); copia del `.env` in `BACKUP_ENV_DIR` | idem |
 | `hub_backup --type retention [--apply]` | GFS; senza `--apply` mostra solo cosa eliminerebbe | idem |
 | `hub_backup --type all` | full + files + host | idem |
 | `hub_backup_verify --latest` · `--set <id>` · `--chain` | ricalcola gli hash, riporta il `.bak` in staging per `VERIFYONLY`, controlla la catena LSN | idem |
@@ -67,6 +69,34 @@ I file privati restano cifrati come sono: il backup non li decifra mai.
 | `backup_portale` | wrapper compatibile: `hub_backup --type all` + retention. Il vecchio task del wizard continua a funzionare | |
 
 Se il database non è raggiungibile durante un run, l'esito resta in `status.json` (`pending_db`) e viene scritto in `BackupRun` al run successivo.
+
+## Compressione
+
+`hub_backup --type full` e `--type log` leggono l'edizione dell'istanza e, con `BACKUP_COMPRESSION=auto`, aggiungono `COMPRESSION` al comando di backup su tutte le edizioni tranne Express. Nel manifest:
+
+- `sql.engine_edition` e `sql.backup_compression` (la scelta fatta per quel set);
+- per ogni artefatto `compressed` (letto da `RESTORE HEADERONLY`, cioè quello che SQL Server ha scritto davvero), `backup_size` (dimensione logica) e `compressed_backup_size`.
+
+La pagina del set mostra «compresso» accanto alla dimensione. Verifica, catena dei log e ripristino non cambiano: `RESTORE` riconosce da solo un backup compresso.
+
+## Log con recovery SIMPLE
+
+Con recovery SIMPLE il backup del log non è possibile e non è un guasto: è la configurazione scelta (RPO = ultimo FULL). Il task LOG gira comunque ogni ora, ma `hub_backup --type log` legge prima il recovery model e, se tutti i database sono in SIMPLE, registra al massimo **un esito «Saltato» al giorno** con la nota sul recovery model, senza avvisi e con exit code 0. Dopo `hub_backup_set_recovery --full --confirm` lo stesso task comincia a salvare i log senza altre modifiche. Se solo alcuni database sono in SIMPLE, per quelli resta l'avviso.
+
+`register-backup-tasks.ps1` legge il recovery model (autenticazione Windows, sola lettura) e avvisa quando registra il task LOG con recovery SIMPLE; `-SkipRecoveryCheck` salta il controllo.
+
+## Zip della release
+
+Il pacchetto nasce sul PC di sviluppo. Perché il backup HOST lo ritrovi sul server:
+
+1. `deploy-release.ps1`, dopo l'estrazione, copia il pacchetto in `C:\PortaleNovicrom\shared\packages` con verifica SHA-256 e scrive in `<release>\.release_info` `PACKAGE=` (la copia), `PACKAGE_SHA256=` e `PACKAGE_SOURCE=` (il percorso di partenza). In `shared\packages` restano gli ultimi 5 zip di release, più quello della release attiva e quello appena installato; i pacchetti hotfix non vengono toccati. Se la copia non riesce il deploy prosegue con un avviso.
+2. `hub_backup --type host` cerca lo zip in quest'ordine:
+   - quello indicato da `PACKAGE=` (anche solo per nome in `shared\packages`, se il percorso era quello del PC di sviluppo), controllando SHA-256 e commit;
+   - in `shared\packages` lo zip del commit di base: con hotfix applicati è `hotfixes[0].from_commit` del `BUILD_INFO.json`, e i pacchetti hotfix vengono salvati accanto (`release_hotfixes`);
+   - se non c'è, **ricostruisce** lo zip dalla release attiva in `_releases\release-<tag>-<commit7>.zip`, con la stessa allowlist del packager (`django_app`, `deployment`, `tools`, `sql`, `VERSION`, `README.md`, `CHANGELOG.md`, `BUILD_INFO.json`): mai `.env`, venv, `__pycache__`, `staticfiles`, media, log, database, chiavi o certificati; junction e collegamenti non vengono seguiti.
+3. Nel manifest: `release_ref` (percorso dello zip nel target), `release_source` (`release_info`, `packages`, `rebuilt`), `release_hotfixes`, `release_note` (perché è stato ricostruito). Il piano di ripristino riporta `release.source` e `release.hotfixes`.
+
+Uno zip ricostruito contiene il codice in esecuzione, hotfix compresi, e si installa con `deploy-release.ps1` come quello originale; non è però identico byte per byte al pacchetto del packager. L'avviso «zip della release attiva non salvato» resta solo se né il pacchetto né la ricostruzione sono disponibili, e dice la causa (ambiente di sviluppo, cartella `shared\packages` assente, pacchetto di un altro commit, hotfix senza zip di base).
 
 ## Retention
 
@@ -144,7 +174,7 @@ I controlli di salute stanno in `monitoring/health.py`. Entrano in `/readyz`, ma
 | `recovery_kit` | kit allineato a `.env` e chiavi | kit assente o non allineato | — |
 | `db_capacity` | < 70% del limite dell'edizione | ≥ 70% | ≥ 85% |
 
-Fuori dalla finestra oraria il log non viene controllato. Con recovery SIMPLE il check del log risulta SKIPPED.
+Fuori dalla finestra oraria il log non viene controllato. Con recovery SIMPLE il check del log risulta SKIPPED e il task LOG registra un solo esito «Saltato» al giorno.
 
 Lo schedule django-q `backup_health_alert` (ogni 30 minuti) apre o chiude una segnalazione nella centrale per ogni WARN/FAIL. Manda la mail agli amministratori **solo per i FAIL**, con dedup e quiet hours. L'alert dell'assistente AI non include più questi check.
 

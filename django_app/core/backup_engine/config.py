@@ -10,6 +10,7 @@ from django.conf import settings
 
 _ENV_RE = re.compile(r"^[a-z][a-z0-9_-]{0,19}$")
 _WINDOW_RE = re.compile(r"^(\d{1,2})-(\d{1,2})$")
+COMPRESSION_MODES = ("auto", "on", "off")
 
 
 def default_env_name() -> str:
@@ -49,6 +50,7 @@ class BackupConfig:
     extra_databases: tuple[str, ...]
     env_dir: str
     status_dir: Path
+    compression: str = "auto"
     warnings: tuple[str, ...] = field(default=())
 
     @property
@@ -81,6 +83,9 @@ def load_config(env: str | None = None, target: str | None = None) -> BackupConf
     if secondary and Path(secondary) == Path(target_text):
         warnings.append("BACKUP_TARGET_SECONDARY coincide con BACKUP_TARGET: ignorata.")
         secondary = ""
+    compression = str(getattr(settings, "BACKUP_COMPRESSION", "auto") or "auto").strip().lower()
+    if compression not in COMPRESSION_MODES:
+        raise ValueError(f"BACKUP_COMPRESSION non valida: {compression!r} (ammessi: auto, on, off).")
     extra = tuple(
         d for d in (str(x).strip() for x in getattr(settings, "BACKUP_EXTRA_DATABASES", []) or []) if d
     )
@@ -98,5 +103,6 @@ def load_config(env: str | None = None, target: str | None = None) -> BackupConf
         extra_databases=extra,
         env_dir=str(getattr(settings, "BACKUP_ENV_DIR", "") or os.environ.get("BACKUP_ENV_DIR", "")).strip(),
         status_dir=Path(getattr(settings, "LOG_DIR", Path(settings.BASE_DIR) / "logs")),
+        compression=compression,
         warnings=tuple(warnings),
     )

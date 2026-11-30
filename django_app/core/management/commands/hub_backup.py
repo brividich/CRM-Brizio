@@ -1,7 +1,8 @@
 """Motore di backup verificabile (BUILD_SPEC R1). Lanciato da Task Scheduler, non da qcluster.
 
   manage.py hub_backup --type full        # DB (HUB + BACKUP_EXTRA_DATABASES) WITH CHECKSUM + VERIFYONLY
-  manage.py hub_backup --type log         # log delle transazioni (solo recovery FULL, nella finestra)
+  manage.py hub_backup --type log         # log delle transazioni (solo recovery FULL, nella finestra;
+                                          # con recovery SIMPLE: un solo esito «saltato» al giorno)
   manage.py hub_backup --type files       # media + radici private, incrementale
   manage.py hub_backup --type host        # fotografia della macchina + zip della release
   manage.py hub_backup --type retention [--apply]   # GFS (dry-run senza --apply)
@@ -64,7 +65,8 @@ class Command(BaseCommand):
             sys.exit(worst)
 
     def _report(self, res) -> None:
-        style = {"ok": self.style.SUCCESS, "warning": self.style.WARNING}.get(res.status, self.style.ERROR)
+        style = {"ok": self.style.SUCCESS, "warning": self.style.WARNING,
+                 "skipped": self.style.NOTICE}.get(res.status, self.style.ERROR)
         line = f"  esito: {res.status.upper()}"
         if res.set_id:
             line += f" · set {res.set_id}"
@@ -76,4 +78,7 @@ class Command(BaseCommand):
         if res.error:
             self.stdout.write(self.style.ERROR(f"  errore: {res.error}"))
         for w in res.warnings:
-            self.stdout.write(self.style.WARNING(f"  avviso: {w}"))
+            if res.status == "skipped":
+                self.stdout.write(f"  nota: {w}")
+            else:
+                self.stdout.write(self.style.WARNING(f"  avviso: {w}"))

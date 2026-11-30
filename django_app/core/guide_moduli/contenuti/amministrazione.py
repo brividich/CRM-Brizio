@@ -312,6 +312,11 @@ GUIDA = {
                                                  "l'audit dice chi, quando e quali campi, mai i valori (GDPR). Il valore resta solo nella scheda."),
                     ("Registri tecnici", "esecuzioni delle automazioni, job del Monitoraggio, letture SNMP, impatti CVE, letture dei collettori SOC, "
                                          "giri della casella, storia degli stati macchina, MAC sulle porte degli switch: non entrano nell'audit perché hanno già il loro registro."),
+                    ("Letture automatiche dei report CMM e del SOC", "dal 29/11/2026 (politica v6) non scrivono righe: cartelle, report e misure CMM riletti dal giro orario, "
+                                                                     "l'analisi delle quote, il diario del raccoglitore del Registro accessi, gli aggiornamenti letti da WatchGuard, "
+                                                                     "le vulnerabilità lette da Defender, la postura giornaliera e la copia dei feed esterni. "
+                                                                     "Del P/N restano in audit i dati compilati a mano; Cpk, salute e conteggi ricalcolati dal giro no. "
+                                                                     "Escludere un report, unire quote e fissare la base dei limiti restano tracciati con il nome di chi l'ha fatto."),
                     ("Battiti e letture dei collettori", "dal 27/10/2026 (politica v3) non scrivono righe: l'ultima lettura delle macchine CNC, "
                                                          "«ultima vista» di IP e MAC, i cursori e gli «ultimo giro» di Entra, Defender e Veeam, il battito del collector CNC. "
                                                          "Chi cambia la configurazione resta in audit come prima."),
@@ -322,6 +327,8 @@ GUIDA = {
                     "Un salvataggio senza modifiche reali non scrive nulla. I testi oltre 500 caratteri sono troncati: la riga riporta lunghezza e impronta del valore.",
                     "Terminale, solo lettura: hub_backup_doctor mostra spazio del database rispetto al limite di SQL Express, crescita dell'audit, previsione di saturazione e i modelli che scrivono di più.",
                     "audit_archive --plan mostra cosa si può archiviare e liberare. audit_archive --run archivia su NAS (file verificati) e poi pulisce: in produzione lo lancia solo il responsabile, dopo aver letto il --plan.",
+                    "Con --modulo produzione,registro_log,security il comando guarda solo le righe di quei moduli: serve per togliere in fretta le righe scritte da un lavoro automatico senza rileggere tutto lo storico.",
+                    "Ogni notte alle 03:20 il lavoro «pulizia_cache» cancella le righe scadute della cache su database (django_cache), a lotti di 5.000 e per al massimo 10 minuti. Le righe ancora valide non si toccano.",
                     "L'audit dei dati di business resta online 5 anni; gli archivi si conservano 10 anni.",
                     "Le righe scritte prima del 21/10/2026 con i valori dei dati sensibili si riducono a soli metadati con "
                     "audit_archive --run --category contenuti: non toccano il sigillo mensile, che non contiene le righe automatiche.",

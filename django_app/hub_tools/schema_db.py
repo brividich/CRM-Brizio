@@ -136,7 +136,7 @@ CONNESSIONI_ESTERNE: list[dict] = [
         "nome": "Share dei backup (NAS)",
         "cosa": "Destinazione dei backup verificabili: set FULL/LOG/FILES/HOST con manifest, store dei file, zip della release. Il .env completo va in una share separata.",
         "chi": "Comandi hub_backup* lanciati dai task PortaleNovicrom-Backup-<ENV>-* (non dal qcluster).",
-        "config": "BACKUP_TARGET, BACKUP_TARGET_SECONDARY, BACKUP_STAGING_DIR, BACKUP_ENV_DIR, BACKUP_LOG_WINDOW, BACKUP_KEEP_*, BACKUP_EXTRA_DATABASES",
+        "config": "BACKUP_TARGET, BACKUP_TARGET_SECONDARY, BACKUP_STAGING_DIR, BACKUP_ENV_DIR, BACKUP_COMPRESSION, BACKUP_LOG_WINDOW, BACKUP_KEEP_*, BACKUP_EXTRA_DATABASES",
         "controllo": "manage.py hub_backup_doctor; <BACKUP_TARGET>\\<env>\\status.json e logs\\backup-status.json; tabella monitoring_backuprun.",
     },
     {
