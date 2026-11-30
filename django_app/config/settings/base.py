@@ -10,7 +10,8 @@ from django.core.exceptions import ImproperlyConfigured
 from config.app_version import (
     DEFAULT_APP_VERSION,
     MODULE_ENV_KEYS_BY_CODE,
-    load_app_version,
+    resolve_app_version,
+    version_file_present,
 )
 from config.env_config import iter_runtime_env_paths, load_dotenv_into_environ
 from config.nomi_processi import allinea_figli
@@ -82,7 +83,9 @@ for _dotenv_path in iter_runtime_env_paths(PROJECT_DIR):
 SECRET_KEY = env("DJANGO_SECRET_KEY", "change-me-in-dev")
 DEBUG = env_bool("DJANGO_DEBUG", False)
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", ["127.0.0.1", "localhost"])
-APP_VERSION = env("APP_VERSION", load_app_version(DEFAULT_APP_VERSION))
+# Vince il file VERSION della release; APP_VERSION del .env vale solo se il file manca.
+APP_VERSION = resolve_app_version(env("APP_VERSION", ""), DEFAULT_APP_VERSION)
+_APP_VERSION_DA_FILE = version_file_present()
 SETUP_WIZARD_REQUIRED = env_bool("SETUP_WIZARD_REQUIRED", True)
 
 # Branch da cui nasce ogni pacchetto di release (package-release.ps1 esporta questo,
@@ -100,7 +103,11 @@ BRANDING_FAVICON = env("BRANDING_FAVICON", "")  # percorso relativo a STATICFILE
 def build_module_versions(default_version: str) -> dict[str, str]:
     versions: dict[str, str] = {}
     for code, env_key in MODULE_ENV_KEYS_BY_CODE.items():
-        versions[code] = env(env_key, default_version).strip() or default_version
+        # Con il file VERSION le APP_VERSION_* del .env (sempre uguali, spesso vecchie) non contano.
+        if _APP_VERSION_DA_FILE:
+            versions[code] = default_version
+        else:
+            versions[code] = env(env_key, default_version).strip() or default_version
     return versions
 
 

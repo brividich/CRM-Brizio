@@ -12,7 +12,8 @@ Uso (dalla radice del repo o da un worktree):
     python tools/bump_version.py 1.10.1 --dry-run       # mostra cosa cambierebbe
     python tools/bump_version.py 1.11.0 --data 2026-12-04 --no-changelog
 
-Non tocca config\\test\\.env / config\\prod\\.env del server, non crea il tag
+Non serve toccare il .env del server: la versione mostrata viene dal file VERSION
+del pacchetto (config/app_version.py resolve_app_version). Non crea il tag
 `prod-vX.Y.Z` e non rigenera SetupWizard.exe (lo fa package-release.ps1).
 I file sono modificati a livello di byte: codifica e fine riga restano quelli originali.
 """
@@ -166,8 +167,8 @@ def main(argv=None) -> int:
             p.write_bytes(n)
     print(f"\n{vecchia} → {a.versione}: {len(modifiche)} file {'da aggiornare' if a.dry_run else 'aggiornati'}.")
     if not a.dry_run and modifiche:
-        print("Restano a mano: APP_VERSION in config\\test\\.env e config\\prod\\.env sul server, "
-              f"tag prod-v{a.versione} sul commit deployato. Verifica con tools/release_guard.ps1.")
+        print(f"Resta a mano il tag prod-v{a.versione} sul commit deployato (il .env del server non serve: "
+              "vince il file VERSION del pacchetto). Verifica con tools/release_guard.ps1.")
     return 0
 
 
