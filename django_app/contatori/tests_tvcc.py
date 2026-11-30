@@ -196,7 +196,7 @@ class RetentionTvccTests(TestCase):
     def test_schedule_notturna_registrata(self):
         spec = spec_by_name("contatori_pulizia_tvcc")
         self.assertEqual(spec["func"], "contatori.tasks.pulisci_rilevazioni_tvcc")
-        self.assertEqual(spec["cron"], "40 3 * * *")
+        self.assertEqual(spec["cron"], "35 0 * * *")
 
 
 class ReadOnlyTvccTests(TestCase):

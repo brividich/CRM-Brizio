@@ -756,9 +756,12 @@ def database(request):
                 })
     from django.conf import settings as _settings
 
+    from core import db_maintenance
+
     return render(request, "hub_tools/database.html", {
         "engine": engine,
         "backups": backups,
+        "manutenzione": db_maintenance.pannello() if engine == "sqlserver" else None,
         "restore_enabled": bool(getattr(_settings, "HUB_TOOLS_DB_RESTORE_ENABLED", False)),
     })
 
@@ -911,53 +914,30 @@ def api_db_cleanup(request):
 @legacy_admin_or_acl_required("hub_tools", "api_db_optimize")
 @require_POST
 def api_db_optimize(request):
-    """Ottimizzazione: VACUUM (SQLite) o UPDATE STATISTICS + rebuild index (SQL Server)."""
+    """«Accoda manutenzione»: su SQL Server accoda la manutenzione di indici e statistiche
+    (``core.db_maintenance``, eseguita dal cluster django-q) e risponde subito; su SQLite VACUUM + ANALYZE."""
     engine = _get_db_engine()
-    results = []
 
     try:
-        from django.db import connection
-
         if engine == "sqlite":
+            from django.db import connection
+
             with connection.cursor() as cur:
                 cur.execute("VACUUM")
-            results.append("VACUUM eseguito â€” database compattato.")
-            with connection.cursor() as cur:
                 cur.execute("ANALYZE")
-            results.append("ANALYZE eseguito â€” statistiche aggiornate.")
-
-        elif engine == "sqlserver":
-            from django.conf import settings
-            db_name = settings.DATABASES["default"].get("NAME", "")
-
-            with connection.cursor() as cur:
-                # UPDATE STATISTICS su tutte le tabelle utente
-                cur.execute("""
-                    DECLARE @sql NVARCHAR(MAX) = '';
-                    SELECT @sql = @sql + 'UPDATE STATISTICS [' + name + '];' + CHAR(13)
-                    FROM sys.tables WHERE is_ms_shipped = 0;
-                    EXEC sp_executesql @sql;
-                """)
-            results.append("UPDATE STATISTICS eseguito su tutte le tabelle.")
-
-            with connection.cursor() as cur:
-                # Rebuild index frammentati > 30%
-                cur.execute("""
-                    DECLARE @sql NVARCHAR(MAX) = '';
-                    SELECT @sql = @sql +
-                        'ALTER INDEX [' + i.name + '] ON [' + t.name + '] REBUILD;' + CHAR(13)
-                    FROM sys.dm_db_index_physical_stats(DB_ID(), NULL, NULL, NULL, 'LIMITED') s
-                    JOIN sys.indexes i ON s.object_id = i.object_id AND s.index_id = i.index_id
-                    JOIN sys.tables t ON i.object_id = t.object_id
-                    WHERE s.avg_fragmentation_in_percent > 30 AND i.name IS NOT NULL;
-                    EXEC sp_executesql @sql;
-                """)
-            results.append("Index REBUILD completato (soglia frammentazione > 30%).")
-
-        else:
+            return JsonResponse({"ok": True, "results": ["VACUUM eseguito: database compattato.",
+                                                         "ANALYZE eseguito: statistiche aggiornate."]})
+        if engine != "sqlserver":
             return JsonResponse({"ok": False, "error": f"Engine '{engine}' non supportato"})
 
-        return JsonResponse({"ok": True, "results": results})
+        from core import db_maintenance
+        from core.audit import log_action
+
+        accodata, messaggio = db_maintenance.accoda(origine="pulsante")
+        if not accodata:
+            return JsonResponse({"ok": False, "error": messaggio})
+        log_action(request, "db_maintenance_queued", "hub_tools", {"origine": "hub_database"})
+        return JsonResponse({"ok": True, "queued": True, "results": [messaggio]})
     except Exception:
         return _json_internal_error("api_db_optimize")
 

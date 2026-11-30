@@ -18,6 +18,7 @@ urlpatterns = [
     path("backup/", views_backup.backup_status, name="backup_status"),
     path("backup/set/<str:set_id>/", views_backup.backup_set_detail, name="backup_set_detail"),
     path("backup/verify/", views_backup.backup_verify, name="backup_verify"),
+    path("backup/manutenzione/", views_backup.backup_maintenance, name="backup_maintenance"),
     path("backup/restore-plan/", views_backup.backup_restore_plan, name="backup_restore_plan"),
 ]
 

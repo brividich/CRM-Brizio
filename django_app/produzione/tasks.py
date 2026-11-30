@@ -11,6 +11,7 @@ from . import report_cmm_indice as indice
 
 _BLOCCO_GIRO = "produzione_report_cmm_giro"
 _BLOCCO_PN = "produzione_report_cmm_pn:{}"
+_BLOCCO_MANUTENZIONE = "core:db_maintenance:in_corso"      # core.db_maintenance.LOCK_KEY
 TIMEOUT = 900  # q_options: oltre i 120 s del cluster
 # Il blocco dura più del lavoro: se il timeout del cluster non lo ferma, un secondo giro non parte in
 # parallelo (25/11: il primo giro è andato oltre i 15 minuti e il blocco era già scaduto).
@@ -21,6 +22,8 @@ _MINUTI_PN = 13
 @system_job_run("produzione_report_cmm_giro")
 def run_giro_report_cmm():
     """Giro pianificato. La riconsegna del broker (retry 180 s) trova il blocco ed esce subito."""
+    if cache.get(_BLOCCO_MANUTENZIONE):      # indici in ricostruzione: il giro riparte all'ora dopo
+        return {"skipped": "manutenzione del database in corso"}
     if not cache.add(_BLOCCO_GIRO, 1, _DURATA_BLOCCO):
         return {"skipped": "giro già in corso"}
     try:
@@ -30,20 +33,19 @@ def run_giro_report_cmm():
         cache.delete(_BLOCCO_GIRO)
 
 
-@system_job_run("produzione_manutenzione_db")
-def run_manutenzione_db():
-    """Notte: statistiche e indici delle tabelle del modulo (``manutenzione_db``). Non parte durante un giro."""
+def prepara_manutenzione_db(secondi: int = 5 * 60) -> dict:
+    """Prima della manutenzione notturna del database (``core.tasks.run_db_maintenance``): le analisi salvate
+    nel vecchio JSON in chiaro passano al formato compresso e, finite, la tabella delle quote si ricostruisce
+    per restituire lo spazio. Indici e statistiche li tratta poi la manutenzione generale. Non parte durante
+    un giro dei report."""
     if cache.get(_BLOCCO_GIRO):
         return {"saltata": "giro dei report in corso"}
     from . import manutenzione_db
 
     from .models import QuotaCapacita
 
-    compresse = indice.comprimi_vecchie(20 * 60)      # vecchio JSON in chiaro → compresso
-    esito = manutenzione_db.manutenzione()
-    esito = dict(esito) if isinstance(esito, dict) else {"esito": esito}
-    esito["analisi_compresse"] = compresse
-    if compresse and not QuotaCapacita.objects.exclude(dati="").exists():      # finito: lo spazio torna libero
+    esito = {"analisi_compresse": indice.comprimi_vecchie(secondi)}      # vecchio JSON in chiaro → compresso
+    if esito["analisi_compresse"] and not QuotaCapacita.objects.exclude(dati="").exists():   # finito: spazio libero
         esito["quote_ricostruite"] = manutenzione_db.ricostruisci_quote()
     return esito
 

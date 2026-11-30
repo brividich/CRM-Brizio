@@ -512,7 +512,7 @@ def check_audit_growth() -> CheckResult:
 # ──────────────────────────────────────────────────────────────────────────────
 
 BACKUP_CHECK_NAMES = frozenset({"backup_full", "backup_log", "restore_drill", "recovery_kit", "db_capacity",
-                                "audit_growth"})
+                                "audit_growth", "db_maintenance"})
 _LEVEL_TO_STATUS = {"ok": STATUS_OK, "info": STATUS_SKIPPED, "warning": STATUS_WARN, "critical": STATUS_FAIL}
 
 
@@ -567,9 +567,18 @@ def check_db_capacity() -> CheckResult:
                                 "recovery_model": cap.get("recovery_model")})
 
 
+def check_db_maintenance() -> CheckResult:
+    """Manutenzione di indici e statistiche: avviso se l'ultima riuscita è troppo vecchia, mai critico."""
+    from core import db_maintenance
+
+    c = db_maintenance.controllo()
+    return CheckResult(name="db_maintenance", status=_LEVEL_TO_STATUS.get(c["level"], STATUS_WARN), latency_ms=0,
+                       critical=False, message=c["message"], details=c.get("details", {}))
+
+
 def run_backup_checks() -> list[CheckResult]:
     return [_timed(f) for f in (check_backup_full, check_backup_log, check_restore_drill, check_recovery_kit,
-                                check_db_capacity, check_audit_growth)]
+                                check_db_capacity, check_audit_growth, check_db_maintenance)]
 
 
 _BACKUP_ALERT_STATE_KEY = "monitoring:backup-alert:fingerprint"
@@ -694,6 +703,7 @@ _CHECK_REGISTRY: dict[str, str] = {
     "restore_drill": "check_restore_drill",
     "recovery_kit": "check_recovery_kit",
     "db_capacity": "check_db_capacity",
+    "db_maintenance": "check_db_maintenance",
     "qcluster": "check_qcluster",
     "qcluster_coda": "check_qcluster_coda",
     "disk_space": "check_disk_space",
