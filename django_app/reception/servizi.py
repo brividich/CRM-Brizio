@@ -217,7 +217,7 @@ def registra_uscita(visita_id: int, *, cartellino: str | None = None, quando: da
         visita.save(update_fields=["uscita", "stato"])
         liberato = _libera_cartellino(visita.cartellino, escludi=visita.pk, quando=adesso)
         if origine != "CHIOSCO":
-            _evento(visita.pk, "USCITA_FORZATA" if origine != "GRUPPO" else "USCITA_CON_GRUPPO", autore, ip,
+            _evento(visita.pk, "USCITA_CON_GRUPPO" if origine in ("GRUPPO", "INVITO_GRUPPO") else "USCITA_FORZATA", autore, ip,
                     cartellino=visita.cartellino, uscita=adesso, cartellino_liberato=liberato)
     if origine != "GRUPPO":
         from .gruppi import dopo_uscita

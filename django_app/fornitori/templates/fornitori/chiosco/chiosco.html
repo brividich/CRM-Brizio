@@ -155,6 +155,14 @@ button { font:inherit; color:inherit; }
 .ck-who-n { font-size:clamp(26px,3vw,36px); font-weight:700; }
 .ck-who-d { font-size:18px; color:var(--muted); margin-top:4px; }
 .ck-list { display:flex; flex-direction:column; gap:10px; margin-top:16px; }
+.ck-insieme { display:flex; flex-direction:column; gap:12px; }
+.ck-insieme .ck-check { margin-top:0; }
+.ck-insieme .ck-check small { display:block; font-size:16px; color:var(--muted); margin-top:2px; }
+.ck-insieme-k { margin:26px 0 10px; font-size:18px; font-weight:700; letter-spacing:1px; color:var(--muted); text-transform:uppercase; }
+.ck-ok-gruppo { list-style:none; margin:18px 0 0; padding:0; display:flex; flex-direction:column; gap:8px; }
+.ck-ok-gruppo li { display:flex; align-items:center; gap:14px; font-size:21px; }
+.ck-ok-gruppo b { min-width:64px; padding:6px 10px; border-radius:12px; background:var(--text); color:#0f172a; font-size:24px; text-align:center; }
+.ck-ok-gruppo b.vuoto { background:transparent; color:var(--orange); border:2px solid var(--orange); font-size:16px; }
 
 /* Esito */
 .ck-ok { display:flex; align-items:center; justify-content:center; gap:56px; padding-top:40px; flex-wrap:wrap; }
@@ -347,6 +355,10 @@ button { font:inherit; color:inherit; }
         <div class="ck-who-av" id="uscita-badge">–</div>
         <div><div class="ck-who-n" id="uscita-nome">–</div><div class="ck-who-d">Entrata: <span id="uscita-ora">–</span></div></div>
       </div>
+      <div id="uscita-insieme-box" hidden>
+        <div class="ck-insieme-k">Escono con te</div>
+        <div class="ck-insieme" id="uscita-insieme"></div>
+      </div>
       <button type="button" class="ck-go esci" id="b-uscita">Confermo l'uscita</button>
       <div class="ck-err" id="e-conferma-uscita"></div>
     </section>
@@ -375,6 +387,20 @@ button { font:inherit; color:inherit; }
       <div class="ck-err" id="e-prereg"></div>
     </section>
 
+    <section class="ck-step" id="s-gruppo">
+      <div class="ck-who invito">
+        <div class="ck-who-av" id="gruppo-badge">–</div>
+        <div><div class="ck-who-n" id="gruppo-nome">–</div><div class="ck-who-d">Ingresso registrato: prendi il cartellino <strong id="gruppo-badge-t">–</strong></div></div>
+      </div>
+      <h1 class="ck-title ck-mt">Sei insieme a…?</h1>
+      <p class="ck-sub">Togli la spunta a chi non è con te: entrerà con il suo codice.</p>
+      <div class="ck-insieme" id="gruppo-elenco"></div>
+      <p class="ck-sub ck-mt">Confermando dichiari che anche le persone spuntate hanno letto e accettano l'informativa sul trattamento dei dati personali.</p>
+      <button type="button" class="ck-go" id="b-gruppo">Registra anche loro</button>
+      <div class="ck-actions"><button type="button" class="ck-ghost" id="b-gruppo-solo">Sono da solo</button></div>
+      <div class="ck-err" id="e-gruppo"></div>
+    </section>
+
     <section class="ck-step" id="s-ok">
       <div class="ck-ok">
         <div class="ck-ok-badge" id="ok-badge-box"><span>Cartellino</span><span id="ok-badge">–</span></div>
@@ -383,6 +409,7 @@ button { font:inherit; color:inherit; }
           <h1 id="ok-titolo">–</h1>
           <p id="ok-testo"></p>
           <p id="ok-nota"></p>
+          <ul class="ck-ok-gruppo" id="ok-gruppo" hidden></ul>
           <button type="button" class="ck-ghost ck-mt" id="b-fine">Fine</button>
         </div>
       </div>
@@ -462,7 +489,7 @@ button { font:inherit; color:inherit; }
   function mostra(id) {
     document.querySelectorAll('.ck-step').forEach(function (s) { s.classList.toggle('on', s.id === id); });
     var guidato = PASSI.indexOf(id) !== -1;
-    $('b-reset').classList.toggle('on', id !== 's-home' && id !== 's-ok');
+    $('b-reset').classList.toggle('on', id !== 's-home' && id !== 's-ok' && id !== 's-gruppo');
     $('prog').hidden = !guidato;
     $('pass').classList.toggle('on', guidato);
     if (guidato) {
@@ -539,7 +566,13 @@ button { font:inherit; color:inherit; }
   }
   ['click', 'keydown', 'touchstart'].forEach(function (ev) { document.addEventListener(ev, sveglia, { passive: true }); });
 
-  function successo(numero, titolo, testo, nota, chiave) {
+  function successo(numero, titolo, testo, nota, chiave, elenco) {
+    var lista = $('ok-gruppo'); lista.innerHTML = '';
+    (elenco || []).forEach(function (r) {
+      var li = el('li'); var b = el('b', r.cartellino ? '' : 'vuoto', r.cartellino || 'in reception');
+      li.appendChild(b); li.appendChild(document.createTextNode(r.nome)); lista.appendChild(li);
+    });
+    lista.hidden = !(elenco && elenco.length);
     $('ok-k').textContent = chiave || 'FATTO';
     $('ok-k').classList.toggle('warn', chiave === 'ATTENZIONE');
     $('ok-titolo').textContent = titolo;
@@ -550,9 +583,48 @@ button { font:inherit; color:inherit; }
     storia = [];
     mostra('s-ok');
     clearTimeout(ritorno);
-    ritorno = setTimeout(casa, 9000);
+    ritorno = setTimeout(casa, elenco && elenco.length ? 15000 : 9000);
   }
+  function spunta(contenitore, voci) {
+    // Persone da spuntare, tutte spuntate di base: [{valore, nome, dettaglio}].
+    contenitore.innerHTML = '';
+    voci.forEach(function (v) {
+      var l = el('label', 'ck-check on'); var c = el('input'); c.type = 'checkbox'; c.checked = true; c.value = v.valore;
+      c.addEventListener('change', function () { l.classList.toggle('on', c.checked); });
+      var s = el('span'); s.appendChild(el('strong', '', v.nome)); if (v.dettaglio) { s.appendChild(el('small', '', v.dettaglio)); }
+      l.appendChild(c); l.appendChild(s); contenitore.appendChild(l);
+    });
+  }
+  function spuntati(contenitore) {
+    return Array.prototype.filter.call(contenitore.querySelectorAll('input[type=checkbox]'), function (c) { return c.checked; })
+      .map(function (c) { return parseInt(c.value, 10); });
+  }
+  function avviso(d) { return d.passa_reception ? 'Passate dalla reception prima di entrare.' : (d.host_employee ? d.host_employee + ' è stato avvisato e vi raggiunge a breve.' : 'Il referente è stato avvisato.'); }
+  // Invito multiplo: chi entra per primo conferma anche gli altri del gruppo.
+  function chiediGruppo(d) {
+    stato.gruppo = d;
+    $('gruppo-badge').textContent = d.badge_number; $('gruppo-badge-t').textContent = d.badge_number;
+    $('gruppo-nome').textContent = d.guest_name || '';
+    spunta($('gruppo-elenco'), d.compagni.map(function (c) { return { valore: c.id, nome: c.nome, dettaglio: c.azienda }; }));
+    storia = [];
+    mostra('s-gruppo');
+    clearTimeout(ritorno);
+    ritorno = setTimeout(function () { $('b-gruppo-solo').click(); }, 90000);
+  }
+  $('b-gruppo').addEventListener('click', function () {
+    var d = stato.gruppo, ids = spuntati($('gruppo-elenco'));
+    if (!ids.length) { return $('b-gruppo-solo').click(); }
+    chiama('gruppo-entra', { chiave: d.gruppo_chiave, ids: ids }).then(function (r) {
+      if (!r.success) { return errore('e-gruppo', r.error); }
+      var elenco = [{ nome: d.guest_name, cartellino: d.badge_number }].concat((r.entrati || []).filter(function (e) { return !e.gia_dentro; }));
+      var senza = elenco.some(function (e) { return !e.cartellino; });
+      successo(d.badge_number, 'Ingresso registrato per ' + elenco.length + ' persone', 'Ognuno prende il suo cartellino:',
+        senza ? 'Per qualcuno i cartellini sono finiti: passate dalla reception.' : avviso(d), '', elenco);
+    });
+  });
+  $('b-gruppo-solo').addEventListener('click', function () { var d = stato.gruppo; if (!d) { return; } d.compagni = null; esitoIngresso(d, 'e-gruppo'); });
   function esitoIngresso(d, idErrore) {
+    if (d.success && d.compagni && d.compagni.length && d.gruppo_chiave) { return chiediGruppo(d); }
     if (d.success) {
       var nome = (d.guest_name || '').split(' ')[0];
       return successo(d.badge_number, nome ? 'Ciao ' + nome + ', ingresso registrato' : 'Ingresso registrato',
@@ -825,6 +897,9 @@ button { font:inherit; color:inherit; }
     $('uscita-badge').textContent = v.badge_number;
     var ora = v.checkin_time ? new Date(String(v.checkin_time).replace(' ', 'T')) : null;
     $('uscita-ora').textContent = ora && !isNaN(ora) ? ora.toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : '–';
+    var compagni = v.compagni || [];
+    spunta($('uscita-insieme'), compagni.map(function (c) { return { valore: c.visit_id, nome: c.guest_name, dettaglio: c.badge_number && c.badge_number !== 'N/A' ? 'Cartellino ' + c.badge_number : '' }; }));
+    $('uscita-insieme-box').hidden = !compagni.length;
     vai('s-conferma-uscita');
   }
   function cercaUscita(dati) {
@@ -843,8 +918,13 @@ button { font:inherit; color:inherit; }
   $('b-badge').addEventListener('click', function () { cercaUscita({ badge: badge }); });
   $('b-uscita').addEventListener('click', function () {
     var v = stato.visita;
-    chiama('uscita', { visit_id: v.visit_id, badge: v.badge_number }).then(function (d) {
+    chiama('uscita', { visit_id: v.visit_id, badge: v.badge_number, compagni: spuntati($('uscita-insieme')) }).then(function (d) {
       if (!d.success) { return errore('e-conferma-uscita', d.error); }
+      var usciti = d.usciti || [];
+      if (usciti.length) {
+        var elenco = [{ nome: v.guest_name, cartellino: v.badge_number }].concat(usciti.map(function (u) { return { nome: u.nome, cartellino: u.cartellino === 'N/A' ? '' : u.cartellino }; }));
+        return successo(v.badge_number, 'Arrivederci!', 'Lasciate i cartellini in reception:', d.duration ? 'Durata della visita: ' + d.duration : '', 'USCITA REGISTRATA', elenco);
+      }
       successo(v.badge_number, 'Arrivederci!', 'Lascia il cartellino ' + v.badge_number + ' in reception.', d.duration ? 'Durata della visita: ' + d.duration : '', 'USCITA REGISTRATA');
     });
   });

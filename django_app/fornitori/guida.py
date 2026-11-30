@@ -86,7 +86,8 @@ SEZIONI = [
                   "(Configurazione → Ditte accreditate) o, se manca, a quella di Configurazione → Impostazioni → «Chiosco «Sono già stato qui»: chi avvisare». "
                   "Dopo 2 minuti senza tocchi il totem torna all'inizio; dopo 3 lo schermo diventa nero con l'ora che cambia posto ogni 20 secondi, per non rovinarlo: un tocco o il lettore di badge lo riaccende (quel tocco non preme nessun pulsante). "
                   "«Esco» mostra i numeri dei cartellini in uso: basta toccare il proprio. Il referente si cerca scrivendo il nome. Il pannello «Reception» (menu di Fornitori) ha quattro voci: Oggi (chi è dentro, gli attesi, "
-                  "«+ Registra ingresso», «Importa elenco» per i gruppi da Excel che entrano ed escono con il capogruppo), Inviti (codici e richieste), Storico "
+                  "«+ Registra ingresso», «Importa elenco» per i gruppi da Excel che entrano ed escono con il capogruppo, «Uscita di tutti» per chi è venuto con un invito per più persone), "
+                  "Inviti (codici e richieste; «+ Aggiungi una persona» nel modulo d'invito: un codice a testa e al chiosco chi arriva per primo conferma anche gli altri con «Sei insieme a…?»; all'uscita «Escono con te»), Storico "
                   "(nella scheda della visita gli allegati) e Configurazione."),
             ("p", "Avvisi della reception: chi ha chiesto una visita rimasta senza risposta riceve una mail quando la richiesta viene tolta (7 giorni dopo il giorno chiesto); "
                   "se un invito viene cancellato prima della visita l'ospite riceve la mail «Visita annullata»; se la reception decide al posto del referente, il referente lo sa in campanella e per mail."),

@@ -43,8 +43,13 @@ GUIDA = {
                                 "(recruiting, posizioni aperte, onboarding)."),
                     ("Organizzazione", "Struttura (struttura organizzativa, esplora la struttura, organigramma, prospetto "
                                        "dei cambiamenti, mansionario) e Reparti e costi (reparti, centri di costo)."),
-                    ("Competenze", "Formazione (corsi, sessioni, e-learning, copertura), Qualifiche e Abilitazioni "
-                                   "(matrice competenze, abilitazioni macchina, refresh semestrale)."),
+                    ("Competenze", "Formazione (corsi, sessioni, e-learning, copertura); Qualifiche e certificati "
+                                   "(Cruscotto, Matrice, Scadenzario, Sessioni di rinnovo, Per reparto, Catalogo); "
+                                   "Abilitazioni macchina (Skill Matrix MOD.187, Verifiche semestrali, Refresh del CAR, "
+                                   "Copertura minima); Processi MOD.128 (processi qualificati, matrice processi, MOD.176). "
+                                   "Qualifica = patentino o attestato con scadenza (carrellista, antincendio…); abilitazione "
+                                   "macchina = livello I/L/U/O della Skill Matrix; certificazione MOD.128 = certificato "
+                                   "individuale di un processo qualificato."),
                     ("Salute e sicurezza", "sette sezioni: Cruscotto (numeri che portano dove si lavora, conformità per mansione di "
                                            "rischio, «Da configurare»), Scadenzario, Conformità (schede Per persona, Per obbligo, "
                                            "Qualifiche), Sorveglianza sanitaria (Visite in scadenza, Sessioni, Referti), Cambi "
@@ -547,7 +552,7 @@ GUIDA = {
                     "Corsi collegati: ogni corso è «Corso base» o «Aggiornamento» (campo «Tipo di corso per "
                     "l'abilitazione» nella scheda del corso). A chi manca l'abilitazione si propone il corso base, a "
                     "chi scade l'aggiornamento.",
-                    "«Abilitazioni per reparto» (menu Competenze › Qualifiche): una riga per persona con le abilitazioni "
+                    "«Qualifiche per reparto» (menu Competenze › Qualifiche e certificati › Per reparto): una riga per persona con le abilitazioni "
                     "che ha e quelle che le servono; filtri «Reparto», «Abilitazione», «Stato»; «Stampa» fa un foglio "
                     "per reparto, «Esporta» scarica Excel o PDF.",
                     "Scheda dipendente, riquadro «Abilitazioni e qualifiche»: in alto «Le servono e non le ha», con il "
@@ -715,6 +720,18 @@ GUIDA = {
                     "Pronta: cosa manca e, in aula, foglio firme, QR d'aula e locandina.",
                     "«Salta per ora» non perde niente; finché mancano giornate o iscritti la sessione mostra «Riprendi la preparazione».",
                     "Le sessioni «Online: slide + test» usano il loro percorso: slide, test, invio.",
+                ]),
+            ],
+        },
+        {
+            "id": "qualifiche-certificati",
+            "titolo": "Qualifiche e certificati: rinnovo, scadenzario, sessioni",
+            "blocchi": [
+                ("ul", [
+                    "«↻ Rinnova» (Scadenzario), «Rinnova» / «Registra la qualifica» (scheda della cella nella Matrice) e le voci non valide di «Per reparto» aprono il pannello a destra: Conseguita il, Scade il (calcolata dalla validità del catalogo, si può cambiare), Ente o docente, Numero, Livello, attestato (PDF o immagine) e Note. «Salva e resta qui» registra il rinnovo con lo storico della scheda persona e torna alla stessa pagina. Serve il permesso di modifica dell'anagrafica; senza, il link apre la scheda della persona.",
+                    "Chi deve avere una qualifica: una sola regola per Matrice, Per reparto e scheda della qualifica: ruolo operativo, mansione del Mansionario, processo MOD.128 e mansione di rischio. La scheda della cella mostra «Richiesta da».",
+                    "Scadenzario qualifiche e certificati: oltre alle qualifiche, le certificazioni individuali dei processi MOD.128 («Apri il processo →») e le rivalutazioni della Skill Matrix MOD.187 («Rivaluta →», apre la cella). Filtri «Tutto · Qualifica · Certificazione MOD.128 · Rivalutazione MOD.187»; filtrando per categoria o tipo restano solo le qualifiche. Il CSV ha la colonna Fonte.",
+                    "Sessione di rinnovo: nella pagina della sessione «Trascina qui gli attestati, anche tutti insieme» abbina ogni file alla persona dal cognome nel nome del file (a parità di cognome anche dal nome); quelli che non si abbinano si caricano con «Carica» sulla riga. Accanto al titolo: quante persone sono ancora senza attestato. Ogni attestato resta «da verificare» dall'HR come quelli della scheda persona.",
                 ]),
             ],
         },
@@ -944,7 +961,7 @@ GUIDA = {
                       "pilastro»): apre il form subito sotto, che si richiude con lo stesso bottone; se la sezione è vuota il "
                       "form è già aperto. «Modifica» apre una finestra (Esc o «Annulla» la chiudono senza salvare). Qualifiche, "
                       "ruoli e cartelle documenti già in uso non si eliminano: si disattivano e lo storico resta."),
-                ("p", "Le pagine dei cataloghi seguono lo stesso schema: in «Qualifiche / Abilitazioni» il bottone «+ Nuovo "
+                ("p", "Le pagine dei cataloghi seguono lo stesso schema: in «Catalogo qualifiche» il bottone «+ Nuovo "
                       "tipo» in alto apre il form «Nuovo tipo di qualifica» in fondo alla pagina (chiuso finché non serve, "
                       "aperto se il catalogo è vuoto); in «Mansioni di rischio» lo stesso fa «+ Nuova mansione di rischio» "
                       "nella testata. In «Aree & Reparti» Modifica ed Elimina stanno sulla stessa riga; «Elimina» diventa "

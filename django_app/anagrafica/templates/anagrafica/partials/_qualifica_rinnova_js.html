@@ -1,0 +1,67 @@
+{% comment %}
+Pannello «Rinnova» / «Registra» di una qualifica (30/11/2026). Un elemento con
+data-rinnova-lid e data-rinnova-tipo apre il pannello a destra (contenuto da
+anagrafica:qualifica_rinnova_pannello); il salvataggio torna a questa pagina.
+Chi non può modificare le qualifiche segue il normale href del link (scheda persona).
+{% endcomment %}
+<style>
+.qr-pan{position:fixed;top:0;right:0;bottom:0;width:min(420px,94vw);background:#fff;border-left:1px solid #e2e8f0;box-shadow:-12px 0 30px rgba(15,23,42,.16);padding:14px 18px;font-size:12.5px;color:#0c2545;overflow:auto;z-index:1001;transform:translateX(105%);transition:transform .18s ease}
+.qr-pan.on{transform:none}
+.qr-x{float:right;border:0;background:#f1f5f9;border-radius:8px;width:28px;height:28px;cursor:pointer;font-size:14px}
+.qr-h{margin:0 0 2px;font-size:15px}.qr-sub{color:#64748b;font-size:12px;margin-bottom:10px}
+.qr-kv{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed #e2e8f0;padding:5px 0}.qr-kv span{color:#64748b;white-space:nowrap}.qr-kv b{text-align:right}
+.qr-pl{border-radius:999px;padding:1px 8px;font-size:11px}
+.qr-pl.valida{background:#dcfce7;color:#166534}.qr-pl.in_scadenza{background:#fef3c7;color:#92400e}.qr-pl.scaduta,.qr-pl.mancante{background:#fee2e2;color:#991b1b}
+.qr-t{font-weight:700;font-size:13px;margin:14px 0 6px}
+.qr-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.qr-grid label{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:700;color:#64748b}
+.qr-grid input[type=date],.qr-grid input[type=text]{border:1px solid #cbd5e1;border-radius:8px;padding:6px 8px;font:inherit;font-size:12.5px;color:#0c2545;min-width:0}
+.qr-w{grid-column:1/-1}
+.qr-drop{border:2px dashed #93c5fd;background:#eff6ff;border-radius:10px;padding:12px;text-align:center;color:#1f5f99;cursor:pointer;position:relative}
+.qr-drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.qr-drop.on{border-color:#16a34a;background:#f0fdf4;color:#166534}
+.qr-drop b{font-size:12.5px}.qr-file{font-weight:400}
+.qr-hint{font-size:11.5px;color:#64748b;margin:8px 0 0}
+.qr-az{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.qr-b{border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:6px 12px;font:inherit;font-size:12.5px;font-weight:700;color:#0c2545;text-decoration:none;cursor:pointer}
+.qr-b.p{background:#ff6b00;border-color:#ff6b00;color:#fff}
+body.theme-dark .qr-pan{background:var(--surface);border-color:var(--border);color:var(--text)}
+body.theme-dark .qr-grid input{background:var(--surface);color:var(--text);border-color:var(--border)}
+body.theme-dark .qr-b{background:var(--surface);color:var(--text);border-color:var(--border)}
+body.theme-dark .qr-drop{background:rgba(59,130,246,.12);border-color:#3b82f6;color:#93c5fd}
+</style>
+<aside class="qr-pan" id="qr-pan" aria-live="polite" data-mx-pannello><button type="button" class="qr-x" id="qr-x" title="Chiudi (Esc)">✕</button><div id="qr-c"></div></aside>
+<script>
+(function(){
+  var pan=document.getElementById("qr-pan"), box=document.getElementById("qr-c");
+  var url="{% url 'anagrafica:qualifica_rinnova_pannello' %}";
+  function chiudi(){ pan.classList.remove("on"); }
+  function scadenza(f){
+    var mesi=+f.dataset.durata||0, c=f.querySelector("[name=data_conseguimento]"), s=f.querySelector("[name=data_scadenza]");
+    if(!mesi||!c.value||s.dataset.toccata) return;
+    var d=new Date(c.value+"T00:00:00"); d.setMonth(d.getMonth()+mesi);
+    s.value=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  }
+  function apri(lid,tipo,href){
+    var back=location.pathname+location.search;
+    fetch(url+"?lid="+encodeURIComponent(lid)+"&tipo="+encodeURIComponent(tipo)+"&back="+encodeURIComponent(back),{credentials:"same-origin"})
+      .then(function(r){ if(!r.ok) throw r; return r.text(); })
+      .then(function(h){
+        box.innerHTML=h; pan.classList.add("on");
+        var f=box.querySelector(".qr-form"); if(!f) return;
+        f.querySelector("[name=data_scadenza]").addEventListener("input",function(){ this.dataset.toccata="1"; });
+        f.querySelector("[name=data_conseguimento]").addEventListener("change",function(){ scadenza(f); });
+        scadenza(f);
+        var file=f.querySelector("[name=documento]"), drop=file.closest(".qr-drop");
+        file.addEventListener("change",function(){ drop.classList.toggle("on",!!file.files.length); drop.querySelector(".qr-file").textContent=file.files.length?file.files[0].name:"PDF o immagine · resta allegato alla qualifica"; });
+      })
+      .catch(function(){ if(href) window.location.href=href; });
+  }
+  document.addEventListener("click",function(e){
+    var a=e.target.closest("[data-rinnova-lid]"); if(!a) return;
+    e.preventDefault(); e.stopPropagation(); apri(a.dataset.rinnovaLid,a.dataset.rinnovaTipo,a.getAttribute("href"));
+  },true);
+  document.getElementById("qr-x").addEventListener("click",chiudi);
+  document.addEventListener("keydown",function(e){ if(e.key==="Escape") chiudi(); });
+})();
+</script>

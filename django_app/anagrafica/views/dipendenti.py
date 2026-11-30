@@ -4115,12 +4115,16 @@ def dipendente_qualifica_add(request, legacy_id: int):
         from pathlib import Path as _Path
         allowed = {".pdf", ".jpg", ".jpeg", ".png", ".webp", ".heic", ".tif", ".tiff"}
         suffix = _Path(documento.name or "").suffix.lower()
+        errore = ""
         if suffix not in allowed:
-            messages.error(request, "Formato evidenza non ammesso (usa PDF o immagine).")
-            return redirect("anagrafica:dipendente_detail", legacy_id=legacy_id)
-        if documento.size > DOCUMENT_MAX_BYTES:
-            messages.error(request, f"Evidenza troppo grande (max {DOCUMENT_MAX_MB} MB).")
-            return redirect("anagrafica:dipendente_detail", legacy_id=legacy_id)
+            errore = "Formato evidenza non ammesso (usa PDF o immagine)."
+        elif documento.size > DOCUMENT_MAX_BYTES:
+            errore = f"Evidenza troppo grande (max {DOCUMENT_MAX_MB} MB)."
+        if errore:
+            messages.error(request, errore)
+            # Dal pannello «Rinnova» si resta sulla pagina di partenza anche in caso di errore.
+            back = _helpers.back_sicuro(request, request.POST.get("back"))
+            return redirect(back) if back else redirect("anagrafica:dipendente_detail", legacy_id=legacy_id)
         documento_nome = documento.name
 
     _, created = _helpers._upsert_dipendente_qualifica(

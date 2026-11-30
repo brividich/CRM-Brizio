@@ -58,6 +58,8 @@
   function isFerie() { return tipo() === "ferie"; }
   function isPermesso() { return tipo() === "permesso"; }
   function isFlessibilita() { return tipo() === "flessibilita"; }
+  // Ferie e malattia sono sempre a giornate intere (00:00-23:59): niente orari.
+  function isGiornataIntera() { return isFerie() || isMalattia(); }
   function selectedText(sel) {
     if (!sel || sel.selectedIndex < 0) return "";
     return sel.options[sel.selectedIndex].text.replace(/\s+/g, " ").trim();
@@ -182,7 +184,7 @@
     var orariLiberi = $("abs-orari-liberi");
     var campoDataFine = $("abs-campo-data-fine");
     var shortcutWrap = $("abs-shortcut-wrap");
-    if (orariLiberi) orariLiberi.hidden = on;
+    if (orariLiberi) orariLiberi.hidden = on || isMalattia();
     if (campoDataFine) campoDataFine.hidden = on;
     if (shortcutWrap && on) shortcutWrap.hidden = true;
     if (startInput) startInput.readOnly = on || startInput.readOnly;
@@ -203,8 +205,12 @@
 
   function applyTypeDefaults() {
     var shortcutWrap = $("abs-shortcut-wrap");
-    if (shortcutWrap) shortcutWrap.hidden = isFerie() || isFlessibilita();
-    if (isFerie()) {
+    if (shortcutWrap) shortcutWrap.hidden = isGiornataIntera() || isFlessibilita();
+    // Malattia: giornate intere per più giorni, gli orari non si chiedono
+    // (li nasconde applyFlessibilita, qui solo la nota).
+    var malattiaHint = $("abs-malattia-giornate-hint");
+    if (malattiaHint) malattiaHint.hidden = !isMalattia();
+    if (isGiornataIntera()) {
       var custom = document.querySelector('input[name="shortcut"][value="custom"]');
       if (custom) custom.checked = true;
       if (startInput) { startInput.value = "00:00"; startInput.readOnly = true; }
@@ -226,7 +232,7 @@
   function autoFixEndTime() {
     var hint = $("abs-auto-fine-hint");
     function clearHint() { if (hint) { hint.hidden = true; hint.textContent = ""; } }
-    if (!startInput || !endInput || !dateStartInput || !dateEndInput || isFerie()) { clearHint(); return; }
+    if (!startInput || !endInput || !dateStartInput || !dateEndInput || isGiornataIntera()) { clearHint(); return; }
     if (dateStartInput.value && dateEndInput.value && dateEndInput.value !== dateStartInput.value) { clearHint(); return; }
     var start = minutesOf(startInput.value), end = minutesOf(endInput.value);
     if (start === null || end === null || end > start) { clearHint(); return; }
@@ -245,7 +251,7 @@
   if (endInput) endInput.addEventListener("blur", autoFixEndTime);
 
   function applyShortcutLock() {
-    if (isFerie()) return; // Ferie ha già gli orari bloccati
+    if (isGiornataIntera()) return; // Ferie e malattia hanno già gli orari bloccati
     var checked = document.querySelector('input[name="shortcut"]:checked');
     var isCustom = !checked || checked.value === "custom";
     if (startInput) startInput.readOnly = !isCustom;
@@ -254,7 +260,7 @@
 
   document.querySelectorAll('input[name="shortcut"]').forEach(function (radio) {
     radio.addEventListener("change", function () {
-      if (isFerie()) { applyTypeDefaults(); return; }
+      if (isGiornataIntera()) { applyTypeDefaults(); return; }
       var p = PRESETS[this.value];
       if (p && startInput && endInput) { startInput.value = p[0]; endInput.value = p[1]; }
       applyShortcutLock();
@@ -307,7 +313,7 @@
     var ts = startInput ? (startInput.value || "00:00") : "00:00";
     var te = endInput ? (endInput.value || "23:59") : "23:59";
     if (!ds) return { label: "--", minutes: null, period: "Date non impostate", ready: false };
-    if (isFerie()) {
+    if (isGiornataIntera()) {
       var days = inclusiveDays(ds, de);
       if (!days) return { label: "--", minutes: null, period: "Periodo non valido", ready: false };
       return {
@@ -496,7 +502,7 @@
   }
   if (dateStartInput) {
     dateStartInput.addEventListener("change", function () {
-      if ((isPermesso() || isFerie()) && dateEndInput && (!dateEndInput.value || dateEndInput.value < dateStartInput.value)) {
+      if ((isPermesso() || isGiornataIntera()) && dateEndInput && (!dateEndInput.value || dateEndInput.value < dateStartInput.value)) {
         dateEndInput.value = dateStartInput.value;
       }
       if (isFlessibilita() && dateEndInput) dateEndInput.value = dateStartInput.value;

@@ -85,8 +85,10 @@ def valori_invito(pre) -> dict[str, str]:
 
 
 @event_flow("reception_invito")
-def invia_invito(pre, *, solo_a: str = "") -> None:
-    """``solo_a``: prova da Impostazioni, la mail all'ospite va a questo indirizzo e il referente non riceve niente."""
+def invia_invito(pre, *, solo_a: str = "", referente: bool = True, insieme=None) -> None:
+    """``solo_a``: prova da Impostazioni, la mail all'ospite va a questo indirizzo e il referente non riceve niente.
+
+    Invito multiplo: il referente riceve una mail sola (``referente`` solo sul primo) con tutti i nomi (``insieme``)."""
     from core.email_utils import send_hub_mail
 
     from . import personalizza
@@ -105,15 +107,20 @@ def invia_invito(pre, *, solo_a: str = "") -> None:
                   email_type="Reception", badge="Visita", attachments=allegati,
                   body_html_fragment=text_to_html(testo) + _riquadro_qr(pre.codice),
                   inline_images=[(CID_QR, _qr_png(pre.codice), "image/png")], **PIEDE_ESTERNI)
-    if solo_a:
+    if solo_a or not referente:
         return
     avviso = _ics(pre, "REQUEST")
     if avviso and "@" in pre.referente_email:
         sala = f" Sala {pre.sala.nome}." if pre.sala_id else ""
         # Sala prenotata in Outlook: l'evento è già nel calendario del referente, niente secondo invito.
         gia_in_calendario = bool(pre.outlook_event_id)
-        send_hub_mail(f"Visita ospite: {pre.ospite_nome}",
-                      f"{pre.ospite_nome} è atteso il {pre.data_visita:%d/%m/%Y}. Codice: {pre.codice}.{sala}"
+        altri = [p for p in (insieme or []) if p.pk != pre.pk]
+        chi = f"{pre.ospite_nome} e altri {len(altri)}" if altri else pre.ospite_nome
+        elenco = "".join(f"\n- {p.ospite_nome}, codice {p.codice}" for p in [pre, *altri])
+        send_hub_mail(f"Visita ospite: {chi}",
+                      (f"{pre.ospite_nome} è atteso il {pre.data_visita:%d/%m/%Y}. Codice: {pre.codice}.{sala}"
+                       if not altri else
+                       f"Sono attesi il {pre.data_visita:%d/%m/%Y}:{elenco}\n{sala.strip()}")
                       + (" L'appuntamento con la sala è già nel tuo calendario." if gia_in_calendario else ""),
                       [pre.referente_email], title="Visita in programma", email_type="Reception",
                       attachments=[] if gia_in_calendario else [("visita.ics", avviso, "text/calendar")])

@@ -1,7 +1,7 @@
 {% extends "core/base.html" %}
 {% load static %}
 
-{% block title %}Abilitazioni per reparto | Anagrafica HR{% endblock %}
+{% block title %}Qualifiche per reparto | Anagrafica HR{% endblock %}
 
 {% block extra_head %}
 {% include "anagrafica/components/_hr_restyle.html" %}
@@ -42,7 +42,7 @@
 
     <div class="fmd-pagehead">
       <div>
-        <h1><svg class="fmd-ico" style="font-size:24px;color:var(--fmd-cyan);"><use href="#i-cap"/></svg>Abilitazioni per reparto</h1>
+        <h1><svg class="fmd-ico" style="font-size:24px;color:var(--fmd-cyan);"><use href="#i-cap"/></svg>Qualifiche per reparto</h1>
       </div>
       <div class="fmd-pagehead-actions">
         <a class="fmd-btn fmd-btn-ghost" href="{% url 'guida_modulo' 'anagrafica' %}#conformita-abilitazioni" title="Come funziona questa pagina">? Guida</a>
@@ -82,7 +82,7 @@
 
     {% for g in gruppi %}
     <section class="abp-gruppo">
-      <div class="abp-stampa-testa"><strong>Abilitazioni per reparto</strong> · stampato il {{ oggi|date:"d-m-Y" }}</div>
+      <div class="abp-stampa-testa"><strong>Qualifiche per reparto</strong> · stampato il {{ oggi|date:"d-m-Y" }}</div>
       <div class="abp-reparto">Reparto: {{ g.reparto }} <span class="fmd-count">{{ g.righe|length }}</span></div>
       <div class="fmd-panel" style="padding:0;">
         <div class="fmd-tablewrap">
@@ -93,7 +93,7 @@
               <tr>
                 <td><a class="fmd-data-link" href="{% url 'anagrafica:dipendente_detail' r.id %}#qualifiche">{{ r.nome }}</a></td>
                 <td><div class="abp-voci">
-                  {% for v in r.voci %}<a class="abp-voce abp-voce--{{ v.tono }}" href="{% url 'anagrafica:tipo_qualifica_detail' v.tipo.pk %}" title="{{ v.etichetta }}{% if v.motivi %} · serve per: {{ v.motivi|join:', ' }}{% endif %}">{{ v.nome }} <small>{% if v.stato == "mancante" %}manca{% elif v.scadenza %}{% if v.stato == "scaduta" %}scaduta il {% else %}fino al {% endif %}{{ v.scadenza|date:"d-m-Y" }}{% else %}senza scadenza{% endif %}</small></a>{% endfor %}
+                  {% for v in r.voci %}<a class="abp-voce abp-voce--{{ v.tono }}" href="{% url 'anagrafica:tipo_qualifica_detail' v.tipo.pk %}"{% if v.stato != "valida" %} data-rinnova-lid="{{ r.id }}" data-rinnova-tipo="{{ v.tipo.pk }}"{% endif %} title="{% if v.stato != "valida" %}{% if v.stato == "mancante" %}Registra{% else %}Rinnova{% endif %} · {% endif %}{{ v.etichetta }}{% if v.motivi %} · serve per: {{ v.motivi|join:', ' }}{% endif %}">{{ v.nome }} <small>{% if v.stato == "mancante" %}manca{% elif v.scadenza %}{% if v.stato == "scaduta" %}scaduta il {% else %}fino al {% endif %}{{ v.scadenza|date:"d-m-Y" }}{% else %}senza scadenza{% endif %}</small></a>{% endfor %}
                 </div></td>
               </tr>
               {% endfor %}
@@ -108,4 +108,5 @@
 
   </div>
 </div>
+{% include "anagrafica/partials/_qualifica_rinnova_js.html" %}
 {% endblock %}

@@ -9,7 +9,20 @@
     <div class="rc-field"><label for="p-email">Email <span class="rc-opz">riceve codice e QR</span></label><input class="rc-input" id="p-email" type="email" name="email" maxlength="255" required></div>
     <div class="rc-field"><label for="p-azienda">Azienda <span class="rc-opz">facoltativa</span></label><input class="rc-input" id="p-azienda" name="azienda" maxlength="200"></div>
   </div>
-  <div class="rc-field"><label for="p-ref-cerca">Chi lo aspetta</label>
+  <div class="rc-persone" id="p-altri" data-max="{{ max_persone|default:20 }}"></div>
+  <template id="p-altro-modello">
+    <div class="rc-persona">
+      <div class="rc-field"><label>Nome e cognome</label><input class="rc-input" name="nome" maxlength="200" required></div>
+      <div class="rc-field"><label>Email</label><input class="rc-input" type="email" name="email" maxlength="255" required></div>
+      <div class="rc-field"><label>Azienda</label><input class="rc-input" name="azienda" maxlength="200"></div>
+      <button type="button" class="rc-chiudi rc-persona-togli" aria-label="Togli questa persona">×</button>
+    </div>
+  </template>
+  <div class="rc-persone-piede">
+    <button type="button" class="rc-btn rc-btn-g" id="p-aggiungi">+ Aggiungi una persona</button>
+    <span class="rc-piccolo" id="p-altri-nota" hidden>Ognuno riceve il suo codice. Chi arriva per primo al chiosco conferma anche gli altri ed escono insieme.</span>
+  </div>
+  <div class="rc-field"><label for="p-ref-cerca">Chi li aspetta</label>
     <div class="rc-cerca"><input class="rc-input" id="p-ref-cerca" type="search" placeholder="Nome o reparto del dipendente"
            data-scegli="#referenti-dati" data-valore="#p-ref" data-formato="referente" data-poi="#p-data"></div>
     <input type="hidden" id="p-ref" name="referente"></div>
@@ -27,5 +40,5 @@
     <div class="rc-field"><label for="p-scade">Valido fino al <span class="rc-opz">vuoto = fine del giorno della visita (senza giorno: 7 giorni)</span></label><input class="rc-input" id="p-scade" type="date" name="scade"></div>
   </details>
   <p class="rc-piccolo">Con il giorno, ospite e referente ricevono anche l'invito in calendario.</p>
-  <button class="rc-btn rc-btn-p rc-btn-largo" type="submit">Crea e invia il codice</button>
+  <button class="rc-btn rc-btn-p rc-btn-largo" type="submit" id="p-invia">Crea e invia il codice</button>
 </form>
