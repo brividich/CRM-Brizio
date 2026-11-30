@@ -3899,6 +3899,7 @@ def _procedure_context(request, prompt: str) -> RuntimeContext:
             user=request.user,
             quiz_id__in=[quiz.pk for quiz in quiz_by_revision.values()],
         ).only("id", "quiz_id", "assignment_id", "user_id", "score", "total_questions", "submitted_at")
+        .order_by("submitted_at")  # con più tentativi vince l'ultimo
     }
     lines = (
         "\n".join(_procedure_assignment_line(assignment, quiz_by_revision, attempt_by_assignment) for assignment in assignments)

@@ -1,0 +1,85 @@
+{% extends "procedure_refresh/refresh/_base.html" %}
+{% load static %}
+{% block rf_title %}{% if campaign %}Modifica refresh{% else %}Nuovo refresh{% endif %} · Refresh procedure{% endblock %}
+{% block rf_body %}
+<form method="post" id="rf-nuovo" class="rf-layout">
+  {% csrf_token %}
+  <main class="rf-main rf-wiz">
+    <h2 class="rf-wiz-t">{% if campaign %}{{ campaign.name }}{% else %}Nuovo refresh{% endif %}</h2>
+    {% if not solo_dati %}
+    <section class="cn-panel rf-step" id="rf-cosa">
+      <h3><span class="rf-num">1</span> Cosa rileggere</h3>
+      <div class="rf-scelti" data-scelti-doc></div>
+      <input class="cn-input rf-cerca" type="search" placeholder="Cerca un codice o un titolo fra i documenti in vigore…" data-cerca-doc autocomplete="off">
+      <div class="rf-risultati" data-risultati-doc></div>
+    </section>
+
+    <section class="cn-panel rf-step" id="rf-chi">
+      <h3><span class="rf-num">2</span> A chi</h3>
+      <div class="cn-toolbar rf-modi" role="tablist">
+        <button type="button" class="cn-chip on" data-modo="reparto">Per reparto</button>
+        <button type="button" class="cn-chip" data-modo="mansione">Per mansione</button>
+        <button type="button" class="cn-chip" data-modo="ruolo">Per ruolo</button>
+        <button type="button" class="cn-chip" data-modo="prima">Chi aveva letto la revisione precedente</button>
+        <button type="button" class="cn-chip" data-modo="persone">Una per una</button>
+      </div>
+      <div class="rf-gruppi" data-gruppi></div>
+      <div class="rf-scelte-persone">
+        <div class="rf-scelte-h"><span><b data-n-persone>0</b> person<span data-pl>e</span> scelt<span data-pl2>e</span></span> <button type="button" class="cn-btn sm" data-svuota hidden>Togli tutti</button></div>
+        <div class="rf-nomi" data-nomi></div>
+      </div>
+    </section>
+    {% endif %}
+
+    <section class="cn-panel rf-step" id="rf-quando">
+      <h3><span class="rf-num">{% if solo_dati %}✎{% else %}3{% endif %}</span> Entro quando</h3>
+      <div class="cn-form">
+        <label class="cn-fld rf-largo">Nome del refresh
+          <input name="name" required maxlength="200" value="{{ val_name|default:'' }}" placeholder="Es. Refresh magazzino — dicembre">
+        </label>
+        <label class="cn-fld">Da completare entro il
+          <input type="date" name="due_date" required value="{{ val_due }}" data-scadenza>
+          <span class="rf-rapide">{% for et, d in scadenze_rapide %}<button type="button" class="cn-chip" data-data="{{ d }}">{{ et }}</button>{% endfor %}</span>
+        </label>
+        <label class="cn-fld" data-soglia-box>Verifica (domande dopo la lettura)
+          <select name="soglia_quiz">
+            <option value="0"{% if val_soglia|stringformat:'s' == '0' %} selected{% endif %}>Facoltativa: non blocca la conferma</option>
+            <option value="60"{% if val_soglia|stringformat:'s' == '60' %} selected{% endif %}>Serve almeno il 60% di risposte giuste</option>
+            <option value="70"{% if val_soglia|stringformat:'s' == '70' %} selected{% endif %}>Serve almeno il 70% di risposte giuste</option>
+            <option value="80"{% if val_soglia|stringformat:'s' == '80' %} selected{% endif %}>Serve almeno l'80% di risposte giuste</option>
+            <option value="100"{% if val_soglia|stringformat:'s' == '100' %} selected{% endif %}>Servono tutte giuste</option>
+          </select>
+          <span class="rf-muted" data-quiz-nota></span>
+        </label>
+        <label class="cn-fld rf-largo">Perché (lo leggono le persone nella loro scheda)
+          <textarea name="description" rows="2" maxlength="2000" placeholder="Es. nuove regole per il materiale non conforme">{{ val_description|default:'' }}</textarea>
+        </label>
+      </div>
+    </section>
+  </main>
+
+  <aside class="rf-side">
+    <div class="cn-side-box rf-riep">
+      <h4>Riepilogo</h4>
+      {% if not solo_dati %}
+      <div class="rf-riep-r"><span>Documenti</span><b data-r-doc>0</b></div>
+      <div class="rf-riep-r"><span>Persone</span><b data-r-per>0</b></div>
+      <div class="rf-riep-r"><span>Letture da fare</span><b data-r-let>0</b></div>
+      {% endif %}
+      <div class="rf-riep-r"><span>Entro il</span><b data-r-scad>—</b></div>
+      {% if solo_dati %}
+        <button type="submit" name="azione" value="salva" class="cn-btn pri">Salva</button>
+        <p class="rf-muted">Il refresh è già pubblicato: documenti e persone si aggiungono dal dettaglio.</p>
+      {% else %}
+        <button type="submit" name="azione" value="pubblica" class="cn-btn pri" data-pubblica>Pubblica e avvisa</button>
+        <button type="submit" name="azione" value="bozza" class="cn-btn">Salva come bozza</button>
+        <p class="rf-muted">Con «Pubblica» ognuno riceve la notifica e trova il refresh in «Le mie letture». La bozza non avvisa nessuno.</p>
+      {% endif %}
+      <a class="rf-annulla" href="{% if campaign %}{% url 'procedure_refresh:campaign_detail' pk=campaign.pk %}{% else %}{% url 'procedure_refresh:campaign_list' %}{% endif %}">Annulla</a>
+    </div>
+  </aside>
+  <div data-hidden></div>
+</form>
+{{ dati|json_script:"rf-dati" }}
+<script src="{% static 'procedure_refresh/js/refresh_nuovo.js' %}?v=1" defer></script>
+{% endblock %}

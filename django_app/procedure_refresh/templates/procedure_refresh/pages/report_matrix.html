@@ -1,6 +1,6 @@
 {% extends "core/base.html" %}
 
-{% block title %}Matrice formazione | Presa Visione{% endblock %}
+{% block title %}Matrice formazione | Refresh procedure{% endblock %}
 
 {% block body_class %}{{ block.super }} pr-workspace-page pr-report-page pr-report-matrix-page{% endblock %}
 
@@ -62,14 +62,14 @@ body.theme-dark .pr-pct-bar{background:var(--surface-alt,#0f1b2d)}
 
 {% block content %}
 <div id="pr-root">
-  {% include "procedure_refresh/components/subnav.html" with is_manager=True %}
+  {% include "procedure_refresh/components/subnav_refresh.html" with gestore_refresh=True %}
 
   <div class="pr-report-header">
     <div class="pr-page-title">Matrice formazione</div>
     <div class="pr-report-tabs">
       <a href="{% url 'procedure_refresh:report_user' %}" class="pr-tab">Per utente</a>
       <a href="{% url 'procedure_refresh:report_document' %}" class="pr-tab">Per documento</a>
-      <a href="{% url 'procedure_refresh:report_campaign' %}" class="pr-tab">Per sessione</a>
+      <a href="{% url 'procedure_refresh:report_campaign' %}" class="pr-tab">Per refresh</a>
       <a href="{% url 'procedure_refresh:report_matrix' %}" class="pr-tab active">Matrice reparti</a>
     </div>
   </div>
@@ -77,7 +77,7 @@ body.theme-dark .pr-pct-bar{background:var(--surface-alt,#0f1b2d)}
   <div class="pr-filter-card">
     <form method="get" class="pr-filter-row">
       <select name="camp_id">
-        <option value="">Seleziona sessione</option>
+        <option value="">Scegli un refresh</option>
         {% for camp in campaigns %}
         <option value="{{ camp.pk }}"{% if selected_camp and selected_camp.pk == camp.pk %} selected{% endif %}>{{ camp.name }} ({{ camp.get_status_display }})</option>
         {% endfor %}
@@ -85,22 +85,22 @@ body.theme-dark .pr-pct-bar{background:var(--surface-alt,#0f1b2d)}
       <button type="submit" class="pr-filter-btn">Visualizza</button>
       {% if selected_camp %}
       <a href="{% url 'procedure_refresh:export_csv' %}?type=matrix&camp={{ selected_camp.pk }}" class="pr-link-btn">Export CSV audit</a>
-      <a href="{% url 'procedure_refresh:campaign_detail' pk=selected_camp.pk %}" class="pr-link-btn">Apri sessione</a>
+      <a href="{% url 'procedure_refresh:campaign_detail' pk=selected_camp.pk %}" class="pr-link-btn">Apri il refresh</a>
       {% endif %}
     </form>
   </div>
 
   {% if matrix %}
   <div class="pr-kpi-row">
-    <a class="pr-kpi kpi-link" href="{% url 'procedure_refresh:report_campaign' %}?camp_id={{ selected_camp.pk }}&amp;stato=richieste#pr-report-elenco" title="Apri il report della sessione filtrato: letture richieste (annullate escluse)">
+    <a class="pr-kpi kpi-link" href="{% url 'procedure_refresh:report_campaign' %}?camp_id={{ selected_camp.pk }}&amp;stato=richieste#pr-report-elenco" title="Apri il report del refresh filtrato: letture richieste (annullate escluse)">
       <div class="pr-kpi-val">{{ matrix.total }}</div>
       <div class="pr-kpi-lbl">Letture richieste</div>
     </a>
-    <a class="pr-kpi pr-kpi-green kpi-link" href="{% url 'procedure_refresh:report_campaign' %}?camp_id={{ selected_camp.pk }}&amp;stato=richieste_confermate#pr-report-elenco" title="Apri il report della sessione filtrato: letture confermate">
+    <a class="pr-kpi pr-kpi-green kpi-link" href="{% url 'procedure_refresh:report_campaign' %}?camp_id={{ selected_camp.pk }}&amp;stato=richieste_confermate#pr-report-elenco" title="Apri il report del refresh filtrato: letture confermate">
       <div class="pr-kpi-val">{{ matrix.confirmed }}</div>
       <div class="pr-kpi-lbl">Confermate</div>
     </a>
-    <a class="pr-kpi pr-kpi-orange kpi-link" href="{% url 'procedure_refresh:report_campaign' %}?camp_id={{ selected_camp.pk }}&amp;stato=da_confermare#pr-report-elenco" title="Apri il report della sessione filtrato: letture da confermare, scadute comprese">
+    <a class="pr-kpi pr-kpi-orange kpi-link" href="{% url 'procedure_refresh:report_campaign' %}?camp_id={{ selected_camp.pk }}&amp;stato=da_confermare#pr-report-elenco" title="Apri il report del refresh filtrato: letture da confermare, scadute comprese">
       <div class="pr-kpi-val">{{ matrix.pending }}</div>
       <div class="pr-kpi-lbl">Da confermare</div>
     </a>
@@ -156,7 +156,7 @@ body.theme-dark .pr-pct-bar{background:var(--surface-alt,#0f1b2d)}
       </tbody>
     </table>
     {% else %}
-    <div class="pr-empty">La sessione non ha ancora assegnazioni con reparto rilevabile.</div>
+    <div class="pr-empty">Il refresh non ha ancora assegnazioni con reparto rilevabile.</div>
     {% endif %}
   </div>
   {% elif selected_camp %}

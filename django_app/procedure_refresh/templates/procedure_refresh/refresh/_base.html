@@ -1,0 +1,26 @@
+{% extends "core/base.html" %}
+{% load static %}
+{# Refresh procedure: stessa veste della libreria CN-SGI (libreria.css), intestazione e sotto-menu propri. #}
+{% block title %}{% block rf_title %}Refresh procedure{% endblock %} · NOVICROM HUB{% endblock %}
+{% block body_class %}{{ block.super }} cn-page rf-page{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'procedure_refresh/css/libreria.css' %}?v=6">
+<link rel="stylesheet" href="{% static 'procedure_refresh/css/refresh.css' %}?v=1">
+{% endblock %}
+{% block content %}
+<div class="cn rf">
+  <div class="cn-head">
+    <div>
+      <template data-hub-percorso-gerarchia><a href="{% url 'sapere_cataloghi' %}">Sapere</a> › <a href="{% url 'procedure_refresh:my_assignments' %}">Refresh procedure</a>{% block rf_crumb %}{% endblock %}</template>
+      {% block rf_testata %}<h1 class="cn-title">Refresh procedure <small>Rilettura delle procedure</small></h1>{% endblock %}
+    </div>
+    <div class="cn-actions">
+      {% block rf_actions %}{% endblock %}
+      <a class="cn-btn sm" href="{% url 'procedure_refresh:libreria' %}" title="L'archivio di tutti i documenti in vigore">CN-SGI ↗</a>
+      <a class="cn-btn sm" href="?guida=1">? Guida</a>
+    </div>
+  </div>
+  {% include "procedure_refresh/components/subnav_refresh.html" %}
+  {% block rf_body %}{% endblock %}
+</div>
+{% endblock %}

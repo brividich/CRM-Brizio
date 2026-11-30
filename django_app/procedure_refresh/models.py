@@ -292,6 +292,11 @@ class ProcedureCampaign(models.Model):
     )
     published_at = models.DateTimeField(null=True, blank=True, verbose_name="Pubblicata il")
     closed_at = models.DateTimeField(null=True, blank=True, verbose_name="Chiusa il")
+    soglia_quiz = models.PositiveSmallIntegerField(
+        default=0,
+        verbose_name="Risposte giuste per confermare (%)",
+        help_text="0 = la verifica si fa ma non blocca la conferma; per esempio 70 = serve almeno il 70% di risposte giuste.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -590,12 +595,9 @@ class ProcedureQuizAttempt(models.Model):
         ordering = ["-submitted_at"]
         verbose_name = "Tentativo quiz procedura"
         verbose_name_plural = "Tentativi quiz procedure"
-        constraints = [
-            models.UniqueConstraint(
-                fields=["quiz", "assignment", "user"],
-                name="pr_unique_quiz_attempt_assignment_user",
-            )
-        ]
+        # Più tentativi per la stessa lettura: con una soglia nel refresh la verifica si ripete
+        # finché non è superata, e ogni tentativo resta come evidenza.
+        indexes = [models.Index(fields=["assignment", "quiz"], name="pr_quizatt_assign_quiz")]
 
     def __str__(self) -> str:
         return f"{self.user} - {self.quiz} ({self.score}/{self.total_questions})"

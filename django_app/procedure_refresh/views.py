@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 import os
 import re
-from datetime import date
+from datetime import date, timedelta
 from urllib.parse import parse_qs, unquote, urlparse
 
 from django.contrib import messages
@@ -11,6 +11,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.http import FileResponse, Http404, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -82,6 +83,12 @@ def _can_manage(request) -> bool:
         )
     except Exception:
         return False
+
+
+def _puo_gestire_refresh(request) -> bool:
+    from .refresh import puo_gestire
+
+    return puo_gestire(request)
 
 
 def _modifiche_da_fare(request, gestore: bool) -> list:
@@ -330,69 +337,28 @@ def _active_quiz_for_revision(revision: ProcedureRevision) -> ProcedureQuiz | No
 
 @login_required
 def my_assignments(request):
-    status_filter = request.GET.get("status", "")
-    base_qs = (
-        ProcedureAssignment.objects.filter(user=request.user)
-        .select_related("campaign", "revision__document")
-        .order_by("-assigned_at")
-    )
-    all_assignments = list(base_qs)
-
-    pending_statuses = {
-        AssignmentStatus.ASSIGNED,
-        AssignmentStatus.OPENED,
-        AssignmentStatus.OVERDUE,
-    }
-    today = timezone.localdate()
-
-    def in_scadenza_7g(a) -> bool:
-        return a.status in pending_statuses and bool(a.due_date) and 0 <= (a.due_date - today).days <= 7
-
-    pr_stats = {
-        "total": len(all_assignments),
-        "filtered": 0,
-        "pending": sum(1 for a in all_assignments if a.status in pending_statuses),
-        "assigned": sum(1 for a in all_assignments if a.status == AssignmentStatus.ASSIGNED and not scaduta_ora(a, today)),
-        "opened": sum(1 for a in all_assignments if a.status == AssignmentStatus.OPENED and not scaduta_ora(a, today)),
-        "confirmed": sum(1 for a in all_assignments if a.status == AssignmentStatus.READ_CONFIRMED),
-        "overdue": sum(1 for a in all_assignments if scaduta_ora(a, today)),
-        "cancelled": sum(1 for a in all_assignments if a.status == AssignmentStatus.CANCELLED),
-        "due_soon": sum(1 for a in all_assignments if in_scadenza_7g(a)),
-    }
-
-    assignments = all_assignments
-    # «pending» e «due_soon» vengono dalle tessere «Da completare» e «In scadenza 7g»:
-    # stesse condizioni dei contatori qui sopra.
-    if status_filter == "pending":
-        assignments = [a for a in assignments if a.status in pending_statuses]
-    elif status_filter == "due_soon":
-        assignments = [a for a in assignments if in_scadenza_7g(a)]
-    elif status_filter == AssignmentStatus.OVERDUE:
-        # Il filtro segue il contatore: anche le scadute non ancora marcate dal job.
-        assignments = [a for a in assignments if scaduta_ora(a, today)]
-    elif status_filter in (AssignmentStatus.ASSIGNED, AssignmentStatus.OPENED):
-        assignments = [a for a in assignments if a.status == status_filter and not scaduta_ora(a, today)]
-    elif status_filter:
-        assignments = [a for a in assignments if a.status == status_filter]
-    pr_stats["filtered"] = len(assignments)
-
-    is_manager = _is_manager(request)
-
+    """Le mie letture: i refresh della persona come schede-corso (in corso, poi completati)."""
+    from . import refresh
     from .segnalazioni import mie as segnalazioni_mie
 
-    return render(request, "procedure_refresh/pages/my_assignments.html", {
-        "assignments": assignments,
-        "pr_stats": pr_stats,
-        "status_filter": status_filter,
-        "AssignmentStatus": AssignmentStatus,
-        "is_manager": is_manager,
+    in_corso, completati = refresh.percorsi_di(request.user)
+    return render(request, "procedure_refresh/refresh/letture.html", {
+        **refresh.contesto(request),
+        "in_corso": in_corso,
+        "completati": completati,
         "mie_segnalazioni": segnalazioni_mie(request.user),
-        "modifiche_da_fare": _modifiche_da_fare(request, is_manager),
     })
 
 
 @login_required
 def assignment_detail(request, pk: int):
+    """Lettore a passi di un documento del refresh: Cosa cambia → Leggi → Verifica → Conferma.
+
+    La verifica (quiz della revisione) viene prima della conferma; se il refresh ha una soglia
+    (``soglia_quiz``) la conferma si sblocca solo superandola, con tentativi ripetibili e tutti tracciati.
+    """
+    from . import refresh
+
     assignment = get_object_or_404(
         ProcedureAssignment.objects.select_related(
             "campaign", "revision__document", "user", "assigned_by"
@@ -400,16 +366,24 @@ def assignment_detail(request, pk: int):
         pk=pk,
         user=request.user,
     )
+    revision = assignment.revision
+    document = revision.document
+    active_quiz = _active_quiz_for_revision(revision)
+    soglia = assignment.campaign.soglia_quiz or 0
+
+    def _torna(passo=None):
+        url = reverse("procedure_refresh:assignment_detail", args=[pk])
+        return redirect(f"{url}?passo={passo}" if passo else url)
 
     if request.method == "POST":
         if request.POST.get("submit_change_request"):
             testo = (request.POST.get("change_text") or "").strip()
             if not testo:
-                messages.error(request, "Inserisci il testo della segnalazione.")
-                return redirect("procedure_refresh:assignment_detail", pk=pk)
+                messages.error(request, "Scrivi cosa cambieresti.")
+                return _torna(request.POST.get("passo"))
             cr = ProcedureChangeRequest.objects.create(
-                document=assignment.revision.document,
-                revision=assignment.revision,
+                document=document,
+                revision=revision,
                 assignment=assignment,
                 created_by=request.user,
                 testo=testo,
@@ -424,23 +398,20 @@ def assignment_detail(request, pk: int):
                 _audit_detail(
                     "Segnalazione di modifica documento",
                     assignment_id=assignment.pk,
-                    document_id=assignment.revision.document_id,
+                    document_id=document.pk,
                 ),
             )
-            messages.success(request, "Segnalazione inviata al gestore qualità.")
-            return redirect("procedure_refresh:assignment_detail", pk=pk)
+            messages.success(request, "Proposta inviata a chi gestisce le procedure: la segui in «Le mie letture».")
+            return _torna(request.POST.get("passo"))
 
         if request.POST.get("submit_quiz"):
-            active_quiz = _active_quiz_for_revision(assignment.revision)
             if not active_quiz:
-                messages.error(request, "Quiz non disponibile per questa revisione.")
-                return redirect("procedure_refresh:assignment_detail", pk=pk)
-            if not assignment.read_confirmed_flag:
-                messages.error(request, "Conferma prima la presa visione, poi compila il quiz.")
-                return redirect("procedure_refresh:assignment_detail", pk=pk)
-            if active_quiz.attempts.filter(assignment=assignment, user=request.user).exists():
-                messages.info(request, "Quiz gia' inviato per questa presa visione.")
-                return redirect("procedure_refresh:assignment_detail", pk=pk)
+                messages.error(request, "Per questo documento non c'è una verifica.")
+                return _torna()
+            tentativi = list(active_quiz.attempts.filter(assignment=assignment, user=request.user))
+            if tentativi and refresh.verifica_superata(tentativi, soglia):
+                messages.info(request, "Verifica già fatta.")
+                return _torna(4)
 
             answers = []
             score = 0
@@ -485,22 +456,34 @@ def assignment_detail(request, pk: int):
                     total=len(questions),
                 ),
             )
-            messages.success(request, f"Quiz inviato: {score}/{len(questions)} risposte corrette.")
-            return redirect("procedure_refresh:assignment_detail", pk=pk)
+            pct = round(100 * score / len(questions)) if questions else 100
+            if soglia and pct < soglia:
+                # L'esito (e cosa fare) lo mostra il passo «Verifica»: niente avviso doppio.
+                return _torna(3)
+            messages.success(request, f"Verifica fatta: {score} su {len(questions)} giuste.")
+            return _torna(4)
 
         user_note = request.POST.get("user_note", "").strip()
         confirm = bool(request.POST.get("confirm_read"))
+
+        if confirm and not assignment.read_confirmed_flag and active_quiz and soglia:
+            tentativi = list(active_quiz.attempts.filter(assignment=assignment, user=request.user))
+            if not refresh.verifica_superata(tentativi, soglia):
+                messages.error(request, f"Prima della conferma serve la verifica con almeno il {soglia}% di risposte giuste.")
+                return _torna(3)
 
         updates = []
         if user_note != assignment.user_note:
             assignment.user_note = user_note
             updates.append("user_note")
 
+        confermata_ora = False
         if confirm and not assignment.read_confirmed_flag:
             assignment.read_confirmed_flag = True
             assignment.read_confirmed_at = timezone.now()
             assignment.status = AssignmentStatus.READ_CONFIRMED
             updates += ["read_confirmed_flag", "read_confirmed_at", "status"]
+            confermata_ora = True
 
             ProcedureReadEvent.objects.create(
                 assignment=assignment,
@@ -518,15 +501,24 @@ def assignment_detail(request, pk: int):
                     revision_id=assignment.revision_id,
                 ),
             )
-            messages.success(request, "Presa visione confermata e registrata.")
-        elif updates:
-            messages.success(request, "Nota salvata.")
+        elif not assignment.read_confirmed_flag and not updates:
+            messages.error(request, "Spunta la dichiarazione per confermare la lettura.")
+            return _torna(4)
 
         if updates:
             updates.append("updated_at")
             assignment.save(update_fields=updates)
 
-        return redirect("procedure_refresh:assignment_detail", pk=pk)
+        if confermata_ora:
+            prossima = refresh.prossima_nel_refresh(assignment)
+            if prossima is not None:
+                messages.success(request, f"{document.code} letto. Avanti con il prossimo documento del refresh.")
+                return redirect("procedure_refresh:assignment_detail", pk=prossima.pk)
+            messages.success(request, f"{document.code} letto: hai completato «{assignment.campaign.name}».")
+            return redirect("procedure_refresh:my_assignments")
+        if updates:
+            messages.success(request, "Nota salvata.")
+        return _torna(4)
 
     # Track open
     now = timezone.now()
@@ -557,21 +549,19 @@ def assignment_detail(request, pk: int):
         except Exception:
             pass
 
-    active_quiz = _active_quiz_for_revision(assignment.revision)
-    quiz_attempt = None
-    if active_quiz:
-        quiz_attempt = active_quiz.attempts.filter(assignment=assignment, user=request.user).first()
-
     my_change_requests = ProcedureChangeRequest.objects.filter(
-        document=assignment.revision.document, created_by=request.user
+        document=document, created_by=request.user
     ).select_related("recepita_in_revisione").order_by("-created_at")
 
-    return render(request, "procedure_refresh/pages/assignment_detail.html", {
+    lettore = refresh.lettore(assignment, active_quiz, request.GET.get("passo", ""))
+    return render(request, "procedure_refresh/refresh/lettore.html", {
+        **refresh.contesto(request),
+        **lettore,
         "assignment": assignment,
-        "revision": assignment.revision,
-        "document": assignment.revision.document,
+        "revision": revision,
+        "document": document,
         "active_quiz": active_quiz,
-        "quiz_attempt": quiz_attempt,
+        "soglia": soglia,
         "my_change_requests": my_change_requests,
     })
 
@@ -1101,187 +1091,255 @@ def revision_quiz(request, rev_pk: int):
 
 @login_required
 def campaign_list(request):
-    if not _can_manage(request):
+    """I refresh: in corso, bozze e chiusi, con avanzamento di ciascuno."""
+    from django.db.models import Count, Q
+
+    from . import refresh
+
+    if not refresh.puo_gestire(request):
         messages.error(request, "Accesso non autorizzato.")
         return redirect("procedure_refresh:my_assignments")
 
-    qs = ProcedureCampaign.objects.select_related("created_by").order_by("-created_at")
-    # «?stato=published» dalla tessera «Sessioni attive» delle Impostazioni.
-    stato = request.GET.get("stato", "").strip()
-    if stato not in CampaignStatus.values:
-        stato = ""
-    if stato:
-        qs = qs.filter(status=stato)
-    return render(request, "procedure_refresh/pages/campaign_list.html", {
-        "campaigns": qs,
-        "CampaignStatus": CampaignStatus,
-        "stato_filtro": stato,
-        "stato_filtro_label": CampaignStatus(stato).label if stato else "",
+    vista = request.GET.get("vista", "")
+    if vista not in ("bozze", "chiusi"):
+        vista = ""
+    # «?stato=published» dalle tessere delle Impostazioni: stessa vista «In corso».
+    if request.GET.get("stato") == CampaignStatus.DRAFT:
+        vista = "bozze"
+    elif request.GET.get("stato") in (CampaignStatus.CLOSED, CampaignStatus.ARCHIVED):
+        vista = "chiusi"
+    stati = {
+        "": [CampaignStatus.PUBLISHED],
+        "bozze": [CampaignStatus.DRAFT],
+        "chiusi": [CampaignStatus.CLOSED, CampaignStatus.ARCHIVED],
+    }[vista]
+    oggi = timezone.localdate()
+    attive = ~Q(assignments__status=AssignmentStatus.CANCELLED)
+    qs = (
+        ProcedureCampaign.objects.filter(status__in=stati)
+        .select_related("created_by")
+        .annotate(
+            n_letture=Count("assignments", filter=attive, distinct=True),
+            n_lette=Count("assignments", filter=Q(assignments__status=AssignmentStatus.READ_CONFIRMED), distinct=True),
+            n_persone=Count("assignments__user", filter=attive, distinct=True),
+            n_documenti=Count("campaign_documents", distinct=True),
+        )
+        .order_by("due_date" if not vista else "-created_at")
+    )
+    righe = []
+    for c in qs:
+        pct = round(100 * c.n_lette / c.n_letture) if c.n_letture else 0
+        giorni = (c.due_date - oggi).days if c.due_date else None
+        tono = "ok" if c.n_letture and c.n_lette == c.n_letture else ("bad" if giorni is not None and giorni < 0 else ("warn" if giorni is not None and giorni <= refresh.GIORNI_URGENTE else ""))
+        righe.append({"c": c, "pct": pct, "giorni": giorni, "tono": tono})
+    conteggi = dict(
+        ProcedureCampaign.objects.values_list("status").annotate(n=Count("id")).values_list("status", "n")
+    )
+    return render(request, "procedure_refresh/refresh/elenco.html", {
+        **refresh.contesto(request),
+        "righe": righe,
+        "vista": vista,
+        "n_in_corso": conteggi.get(CampaignStatus.PUBLISHED, 0),
+        "n_bozze": conteggi.get(CampaignStatus.DRAFT, 0),
+        "n_chiusi": conteggi.get(CampaignStatus.CLOSED, 0) + conteggi.get(CampaignStatus.ARCHIVED, 0),
     })
 
 
 @login_required
 def campaign_form(request, pk: int | None = None):
-    if not _can_manage(request):
+    """Nuovo refresh guidato: 1 Cosa (documenti) · 2 A chi (persone o gruppi) · 3 Entro quando, poi Salva bozza o Pubblica.
+
+    Su un refresh già pubblicato si cambiano solo nome, descrizione e scadenza: documenti e persone
+    si aggiungono dal dettaglio.
+    """
+    from . import pubblico, refresh
+
+    if not refresh.puo_gestire(request):
         messages.error(request, "Accesso non autorizzato.")
         return redirect("procedure_refresh:my_assignments")
 
     campaign = get_object_or_404(ProcedureCampaign, pk=pk) if pk else None
+    solo_dati = campaign is not None and campaign.status != CampaignStatus.DRAFT
+
+    revisioni_vigore = list(
+        ProcedureRevision.objects.filter(document__is_active=True, is_current=True)
+        .select_related("document")
+        .order_by("document__code")
+    )
+    per_pk = {r.pk: r for r in revisioni_vigore}
 
     if request.method == "POST":
         name = request.POST.get("name", "").strip()
         description = request.POST.get("description", "").strip()
-        start_date_str = request.POST.get("start_date", "").strip()
-        due_date_str = request.POST.get("due_date", "").strip()
-
         errors = []
+        try:
+            due_date = date.fromisoformat(request.POST.get("due_date", "").strip())
+        except ValueError:
+            due_date = None
+            errors.append("Scegli entro quando va completato.")
+        try:
+            soglia = max(0, min(100, int(request.POST.get("soglia_quiz") or 0)))
+        except ValueError:
+            soglia = 0
         if not name:
-            errors.append("Il nome sessione è obbligatorio.")
-        if not start_date_str:
-            errors.append("La data inizio è obbligatoria.")
-        if not due_date_str:
-            errors.append("La data scadenza è obbligatoria.")
-
-        start_date = None
-        due_date = None
-        if start_date_str:
-            try:
-                start_date = date.fromisoformat(start_date_str)
-            except ValueError:
-                errors.append("Data inizio non valida.")
-        if due_date_str:
-            try:
-                due_date = date.fromisoformat(due_date_str)
-            except ValueError:
-                errors.append("Data scadenza non valida.")
-
+            errors.append("Dai un nome al refresh.")
+        scelte = [per_pk[int(x)] for x in request.POST.getlist("revision_ids") if x.isdigit() and int(x) in per_pk]
+        user_ids = [int(x) for x in request.POST.getlist("user_ids") if x.isdigit()]
+        pubblica = request.POST.get("azione") == "pubblica"
+        if not solo_dati and not scelte:
+            errors.append("Scegli almeno un documento.")
+        if pubblica and not user_ids:
+            errors.append("Per pubblicare scegli almeno una persona.")
         if errors:
             for e in errors:
                 messages.error(request, e)
         else:
-            if campaign is None:
-                campaign = ProcedureCampaign(
-                    created_by=request.user, status=CampaignStatus.DRAFT
-                )
+            nuovo = campaign is None
+            if nuovo:
+                campaign = ProcedureCampaign(created_by=request.user, status=CampaignStatus.DRAFT, start_date=timezone.localdate())
             campaign.name = name
             campaign.description = description
-            campaign.start_date = start_date
             campaign.due_date = due_date
+            campaign.soglia_quiz = soglia
+            if not campaign.start_date:
+                campaign.start_date = timezone.localdate()
             campaign.save()
-            action = "modifica" if pk else "crea"
+            if not solo_dati:
+                user_ids = list(
+                    User.objects.filter(pk__in=user_ids, is_active=True).values_list("pk", flat=True)
+                )
+                refresh.salva_refresh(campaign, revisioni=scelte, user_ids=user_ids, da_utente=request.user)
             log_action(
-                request,
-                action,
-                "procedure_refresh",
-                _audit_detail("Sessione salvata", campaign_id=campaign.pk, name=name),
+                request, "crea" if nuovo else "modifica", "procedure_refresh",
+                _audit_detail("Refresh salvato", campaign_id=campaign.pk, name=name,
+                              documenti=len(scelte), persone=len(user_ids)),
             )
-            messages.success(request, "Sessione salvata.")
+            if pubblica and campaign.status == CampaignStatus.DRAFT:
+                campaign.status = CampaignStatus.PUBLISHED
+                campaign.published_at = timezone.now()
+                campaign.save(update_fields=["status", "published_at", "updated_at"])
+                n = refresh.avvisa_assegnati(campaign, campaign.assignments.values_list("user_id", flat=True))
+                log_action(request, "pubblica", "procedure_refresh",
+                           _audit_detail("Sessione pubblicata", campaign_id=campaign.pk, name=campaign.name, persone=n))
+                messages.success(request, f"Refresh pubblicato: {n} person{'a' if n == 1 else 'e'} avvisat{'a' if n == 1 else 'e'}.")
+            else:
+                messages.success(request, "Refresh salvato." if solo_dati else "Bozza salvata: nessuno è stato ancora avvisato.")
             return redirect("procedure_refresh:campaign_detail", pk=campaign.pk)
 
-    return render(request, "procedure_refresh/pages/campaign_form.html", {
+    scelti_doc = []
+    scelti_utenti = []
+    if campaign is not None:
+        scelti_doc = list(campaign.campaign_documents.order_by("display_order").values_list("revision_id", flat=True))
+        scelti_utenti = sorted(set(campaign.assignments.exclude(status=AssignmentStatus.CANCELLED).values_list("user_id", flat=True)))
+    if request.method == "POST":
+        scelti_doc = [int(x) for x in request.POST.getlist("revision_ids") if x.isdigit()]
+        scelti_utenti = [int(x) for x in request.POST.getlist("user_ids") if x.isdigit()]
+    # Da «Chiedi la rilettura» della scheda CN-SGI: ?doc=<id documento> preseleziona la revisione in vigore.
+    doc_param = request.GET.get("doc", "")
+    if campaign is None and doc_param.isdigit():
+        scelti_doc = [r.pk for r in revisioni_vigore if r.document_id == int(doc_param)][:1]
+
+    from .models import ProcedureQuiz
+
+    con_quiz = set(ProcedureQuiz.objects.filter(is_active=True, revision__is_current=True).values_list("revision_id", flat=True))
+    dati = {
+        "documenti": [
+            {"id": r.pk, "codice": r.document.code, "titolo": r.document.title, "rev": r.revision_code,
+             "tipo": r.document.document_type, "quiz": r.pk in con_quiz}
+            for r in revisioni_vigore
+        ],
+        "persone": pubblico.persone() if not solo_dati else [],
+        "ruoli": pubblico.gruppi_ruolo() if not solo_dati else [],
+        "letto_prima": {str(k): v for k, v in pubblico.letto_prima(revisioni_vigore).items()} if not solo_dati else {},
+        "scelti_doc": scelti_doc,
+        "scelti_utenti": scelti_utenti,
+    }
+    oggi = timezone.localdate()
+    return render(request, "procedure_refresh/refresh/nuovo.html", {
+        **refresh.contesto(request),
         "campaign": campaign,
+        "solo_dati": solo_dati,
+        "dati": dati,
+        "scadenze_rapide": [(f"{g} giorni", (oggi + timedelta(days=g)).isoformat()) for g in (7, 15, 30)],
+        "val_name": request.POST.get("name") if request.method == "POST" else (campaign.name if campaign else ""),
+        "val_description": request.POST.get("description") if request.method == "POST" else (campaign.description if campaign else ""),
+        "val_due": request.POST.get("due_date") if request.method == "POST" else (campaign.due_date.isoformat() if campaign and campaign.due_date else (oggi + timedelta(days=15)).isoformat()),
+        "val_soglia": request.POST.get("soglia_quiz") if request.method == "POST" else (campaign.soglia_quiz if campaign else 0),
     })
 
 
 @login_required
 def campaign_detail(request, pk: int):
-    if not _can_manage(request):
+    """Dettaglio del refresh: avanzamento persone × documenti, sollecito, aggiunte e azioni sul refresh."""
+    from . import refresh
+
+    if not refresh.puo_gestire(request):
         messages.error(request, "Accesso non autorizzato.")
         return redirect("procedure_refresh:my_assignments")
 
-    campaign = get_object_or_404(ProcedureCampaign, pk=pk)
-    campaign_docs = campaign.campaign_documents.select_related(
-        "revision__document"
-    ).order_by("display_order")
-    assignments = campaign.assignments.select_related(
-        "user", "revision__document"
-    ).order_by("user__last_name", "user__first_name")
+    campaign = get_object_or_404(ProcedureCampaign.objects.select_related("created_by"), pk=pk)
+    g = refresh.griglia(campaign)
+    solo_mancanti = request.GET.get("mancano") == "1"
+    righe = [r for r in g["righe"] if not r["completo"]] if solo_mancanti else g["righe"]
 
-    already_in = [cd.revision_id for cd in campaign_docs]
-    # Tutte le revisioni CORRENTI dei documenti attivi: la scelta di cosa mettere in
-    # sessione la fa il gestore al momento (il template offre una ricerca client-side,
-    # sono centinaia dopo l'import SGI). Non filtriamo su requires_acknowledgement.
+    already_in = [d.pk for d in g["docs"]]
     available_revisions = (
-        ProcedureRevision.objects.filter(
-            document__is_active=True,
-            is_current=True,
-        )
+        ProcedureRevision.objects.filter(document__is_active=True, is_current=True)
         .exclude(id__in=already_in)
         .select_related("document")
-        .order_by("document__document_type", "document__code", "-revision_date")
+        .order_by("document__code")
     )
-
     from core.persone_tendine import utenti_in_forza
 
-    users = utenti_in_forza(User.objects.all())
-    # Assegnazione «per reparto + lista + cerca»: raggruppa gli utenti per reparto
-    # così il template può offrire optgroup per reparto, ricerca e «seleziona tutto
-    # il reparto». Il backend (`assign_users`) accetta già più `user_ids`.
-    _dept_map = _user_department_map(users)
-    _grouped: dict[str, list] = {}
-    for _u in users:
-        _grouped.setdefault(_dept_map.get(_u.pk, "Senza reparto"), []).append(_u)
-    users_grouped = [
-        {"reparto": _rep, "users": _us}
-        for _rep, _us in sorted(_grouped.items(), key=lambda kv: (kv[0] == "Senza reparto", kv[0].lower()))
-    ]
-
-    # Stessa funzione del report di sessione (dove portano le tessere): «In attesa»
-    # esclude le scadute dal vivo, come in Impostazioni e nel report.
-    conteggi = conteggi_assegnazioni(campaign.assignments.all(), timezone.localdate())
-    n_total = conteggi["total"]
-    n_confirmed = conteggi["confirmed"]
-    n_pending = conteggi["pending"]
-    n_overdue = conteggi["overdue"]
-
-    # Helper mail manuale (supporto IT): elenco "Nome <email_notifica>" degli
-    # assegnatari con presa visione ancora pendente, pronto per il client di posta.
-    from .tasks import _notification_email_map
-
-    pending_states = {
-        AssignmentStatus.ASSIGNED,
-        AssignmentStatus.OPENED,
-        AssignmentStatus.OVERDUE,
-    }
-    pending_assignments = [a for a in assignments if a.status in pending_states]
-    email_map = _notification_email_map(sorted({a.user_id for a in pending_assignments}))
-    recipients_lines: list[str] = []
-    recipients_senza_email: list[str] = []
-    seen_uids: set[int] = set()
-    for a in pending_assignments:
-        if a.user_id in seen_uids:
-            continue
-        seen_uids.add(a.user_id)
-        nome = a.user.get_full_name() or a.user.username
-        addr = email_map.get(a.user_id, "")
-        if addr:
-            recipients_lines.append(f"{nome} <{addr}>")
-        else:
-            recipients_senza_email.append(nome)
-
-    return render(request, "procedure_refresh/pages/campaign_detail.html", {
+    gia = {r["user"].pk for r in g["righe"]}
+    users = [u for u in utenti_in_forza(User.objects.all()).order_by("last_name", "first_name") if u.pk not in gia]
+    oggi = timezone.localdate()
+    giorni = (campaign.due_date - oggi).days if campaign.due_date else None
+    ultimo_sollecito = (
+        ProcedureReadEvent.objects.filter(assignment__campaign=campaign, event_type=ReadEventType.REMINDER_SENT)
+        .order_by("-event_at").values_list("event_at", flat=True).first()
+    )
+    return render(request, "procedure_refresh/refresh/dettaglio.html", {
+        **refresh.contesto(request),
         "campaign": campaign,
-        "campaign_docs": campaign_docs,
-        "assignments": assignments,
+        "g": g,
+        "righe": righe,
+        "solo_mancanti": solo_mancanti,
+        "giorni": giorni,
         "available_revisions": available_revisions,
         "users": users,
-        "users_grouped": users_grouped,
-        "n_total": n_total,
-        "n_confirmed": n_confirmed,
-        "n_pending": n_pending,
-        "n_overdue": n_overdue,
-        "recipients_clipboard": "; ".join(recipients_lines),
-        "recipients_count": len(recipients_lines),
-        "recipients_senza_email": recipients_senza_email,
+        "ultimo_sollecito": ultimo_sollecito,
         "CampaignStatus": CampaignStatus,
-        "AssignmentStatus": AssignmentStatus,
     })
 
 
 @login_required
 @require_POST
+def campaign_sollecita(request, pk: int):
+    """«Sollecita chi manca»: notifica e mail a chi non ha ancora letto, dal dettaglio del refresh."""
+    from . import refresh
+
+    if not refresh.puo_gestire(request):
+        messages.error(request, "Accesso non autorizzato.")
+        return redirect("procedure_refresh:my_assignments")
+    campaign = get_object_or_404(ProcedureCampaign, pk=pk)
+    if campaign.status != CampaignStatus.PUBLISHED:
+        messages.error(request, "Si sollecita solo un refresh in corso.")
+        return redirect("procedure_refresh:campaign_detail", pk=pk)
+    persone, mail = refresh.sollecita(campaign, da_utente=request.user)
+    log_action(request, "sollecita", "procedure_refresh",
+               _audit_detail("Sollecito refresh", campaign_id=campaign.pk, persone=persone, mail=mail))
+    if persone:
+        messages.success(request, f"Sollecitat{'a' if persone == 1 else 'e'} {persone} person{'a' if persone == 1 else 'e'}: notifica nel portale e {mail} mail.")
+    else:
+        messages.info(request, "Hanno già letto tutti: nessuno da sollecitare.")
+    return redirect("procedure_refresh:campaign_detail", pk=pk)
+
+
+@login_required
+@require_POST
 def campaign_add_document(request, pk: int):
-    if not _can_manage(request):
+    if not _puo_gestire_refresh(request):
         messages.error(request, "Accesso non autorizzato.")
         return redirect("procedure_refresh:my_assignments")
 
@@ -1294,7 +1352,7 @@ def campaign_add_document(request, pk: int):
         revision_ids.append(single)
 
     if not revision_ids:
-        messages.error(request, "Seleziona almeno una procedura.")
+        messages.error(request, "Scegli almeno un documento.")
         return redirect("procedure_refresh:campaign_detail", pk=pk)
 
     is_mandatory = bool(request.POST.get("is_mandatory"))
@@ -1317,6 +1375,23 @@ def campaign_add_document(request, pk: int):
             skipped += 1
 
     if added:
+        # Chi è già nel refresh riceve anche i documenti aggiunti (stessa scadenza del refresh).
+        partecipanti = set(
+            campaign.assignments.exclude(status=AssignmentStatus.CANCELLED).values_list("user_id", flat=True)
+        )
+        nuove_per = set()
+        for cd in campaign.campaign_documents.all():
+            for uid in partecipanti:
+                _a, creata = ProcedureAssignment.objects.get_or_create(
+                    campaign=campaign, revision_id=cd.revision_id, user_id=uid,
+                    defaults={"assigned_by": request.user, "due_date": campaign.due_date, "status": AssignmentStatus.ASSIGNED},
+                )
+                if creata:
+                    nuove_per.add(uid)
+        if nuove_per and campaign.status == CampaignStatus.PUBLISHED:
+            from . import refresh
+
+            refresh.avvisa_assegnati(campaign, nuove_per)
         log_action(
             request, "aggiungi", "procedure_refresh",
             _audit_detail(
@@ -1327,18 +1402,18 @@ def campaign_add_document(request, pk: int):
         )
         messages.success(
             request,
-            f"{added} procedur{'a' if added == 1 else 'e'} aggiunt{'a' if added == 1 else 'e'} alla sessione."
+            f"{added} document{'o' if added == 1 else 'i'} aggiunt{'o' if added == 1 else 'i'} al refresh."
             + (f" {skipped} già presenti o non valide." if skipped else ""),
         )
     else:
-        messages.warning(request, "Nessuna procedura aggiunta (già presenti o non valide).")
+        messages.warning(request, "Nessun documento aggiunto: erano già nel refresh.")
     return redirect("procedure_refresh:campaign_detail", pk=pk)
 
 
 @login_required
 @require_POST
 def campaign_remove_document(request, pk: int, cd_pk: int):
-    if not _can_manage(request):
+    if not _puo_gestire_refresh(request):
         messages.error(request, "Accesso non autorizzato.")
         return redirect("procedure_refresh:my_assignments")
 
@@ -1361,38 +1436,42 @@ def campaign_remove_document(request, pk: int, cd_pk: int):
 @login_required
 @require_POST
 def campaign_publish(request, pk: int):
-    if not _can_manage(request):
+    if not _puo_gestire_refresh(request):
         messages.error(request, "Accesso non autorizzato.")
         return redirect("procedure_refresh:my_assignments")
 
     campaign = get_object_or_404(ProcedureCampaign, pk=pk)
     if campaign.status != CampaignStatus.DRAFT:
-        messages.error(request, "Solo le sessioni in bozza possono essere pubblicate.")
+        messages.error(request, "Si pubblica solo un refresh in bozza.")
         return redirect("procedure_refresh:campaign_detail", pk=pk)
 
     campaign.status = CampaignStatus.PUBLISHED
     campaign.published_at = timezone.now()
     campaign.save(update_fields=["status", "published_at", "updated_at"])
+    from . import refresh
+
+    # Chi era già nella bozza viene avvisato adesso, alla pubblicazione.
+    n = refresh.avvisa_assegnati(campaign, campaign.assignments.exclude(status=AssignmentStatus.CANCELLED).values_list("user_id", flat=True))
     log_action(
         request,
         "pubblica",
         "procedure_refresh",
-        _audit_detail("Sessione pubblicata", campaign_id=campaign.pk, name=campaign.name),
+        _audit_detail("Sessione pubblicata", campaign_id=campaign.pk, name=campaign.name, persone=n),
     )
-    messages.success(request, "Sessione pubblicata.")
+    messages.success(request, f"Refresh pubblicato: {n} person{'a' if n == 1 else 'e'} avvisat{'a' if n == 1 else 'e'}.")
     return redirect("procedure_refresh:campaign_detail", pk=pk)
 
 
 @login_required
 @require_POST
 def campaign_close(request, pk: int):
-    if not _can_manage(request):
+    if not _puo_gestire_refresh(request):
         messages.error(request, "Accesso non autorizzato.")
         return redirect("procedure_refresh:my_assignments")
 
     campaign = get_object_or_404(ProcedureCampaign, pk=pk)
     if campaign.status != CampaignStatus.PUBLISHED:
-        messages.error(request, "Solo le sessioni pubblicate possono essere chiuse.")
+        messages.error(request, "Si chiude solo un refresh in corso.")
         return redirect("procedure_refresh:campaign_detail", pk=pk)
 
     campaign.status = CampaignStatus.CLOSED
@@ -1404,7 +1483,7 @@ def campaign_close(request, pk: int):
         "procedure_refresh",
         _audit_detail("Sessione chiusa", campaign_id=campaign.pk, name=campaign.name),
     )
-    messages.success(request, "Sessione chiusa.")
+    messages.success(request, "Refresh chiuso: le letture restano registrate.")
     return redirect("procedure_refresh:campaign_detail", pk=pk)
 
 
@@ -1414,7 +1493,7 @@ def campaign_delete(request, pk: int):
     """Elimina definitivamente una sessione (es. di prova) con assegnazioni, letture e
     quiz collegati: spariscono anche dallo scadenzario e da «Le mie attività».
     I documenti e le revisioni SGI restano."""
-    if not _can_manage(request):
+    if not _puo_gestire_refresh(request):
         messages.error(request, "Accesso non autorizzato.")
         return redirect("procedure_refresh:my_assignments")
 
@@ -1435,14 +1514,14 @@ def campaign_delete(request, pk: int):
             documenti=n_documenti,
         ),
     )
-    messages.success(request, f"Sessione «{nome}» eliminata con {n_assegnazioni} assegnazioni.")
+    messages.success(request, f"Refresh «{nome}» eliminato con {n_assegnazioni} letture.")
     return redirect("procedure_refresh:campaign_list")
 
 
 @login_required
 @require_POST
 def assign_users(request, pk: int):
-    if not _can_manage(request):
+    if not _puo_gestire_refresh(request):
         messages.error(request, "Accesso non autorizzato.")
         return redirect("procedure_refresh:my_assignments")
 
@@ -1451,7 +1530,7 @@ def assign_users(request, pk: int):
     due_date_str = request.POST.get("due_date", "").strip()
 
     if not user_ids:
-        messages.error(request, "Seleziona almeno un utente.")
+        messages.error(request, "Scegli almeno una persona.")
         return redirect("procedure_refresh:campaign_detail", pk=pk)
 
     # L'assegnazione copre TUTTI i documenti della sessione: le revisioni sono
@@ -1461,7 +1540,7 @@ def assign_users(request, pk: int):
         for cd in campaign.campaign_documents.select_related("revision__document")
     ]
     if not revisions:
-        messages.error(request, "La sessione non contiene documenti da assegnare.")
+        messages.error(request, "Il refresh non ha documenti: aggiungili prima delle persone.")
         return redirect("procedure_refresh:campaign_detail", pk=pk)
 
     due_date = None
@@ -1499,7 +1578,8 @@ def assign_users(request, pk: int):
     # Notifica in-app agli assegnati (una per utente per azione, testo generico
     # sulla sessione). La comunicazione email iniziale resta manuale (supporto IT):
     # qui solo il campanellino portale.
-    if notified_user_ids:
+    # In bozza nessuno viene avvisato: lo fa la pubblicazione.
+    if notified_user_ids and campaign.status == CampaignStatus.PUBLISHED:
         from core.notifiche import invia_notifica
 
         from .tasks import _legacy_id_map
@@ -1513,8 +1593,8 @@ def assign_users(request, pk: int):
                 legacy_map.get(uid),
                 "presa_visione",
                 (
-                    f"{doc_count} documenti della sessione «{campaign.name}» "
-                    f"da prendere in visione (scadenza {scad_str})."
+                    f"Refresh «{campaign.name}»: {doc_count} documenti "
+                    f"da rileggere entro il {scad_str}."
                 ),
                 url_azione="/procedure-refresh/letture/",
             )
@@ -1527,35 +1607,49 @@ def assign_users(request, pk: int):
             created_count=created_count,
         )
     )
-    messages.success(request, f"{created_count} assegnazioni create.")
+    messages.success(request, f"{len(notified_user_ids)} person{'a' if len(notified_user_ids) == 1 else 'e'} aggiunt{'a' if len(notified_user_ids) == 1 else 'e'} al refresh ({created_count} letture).")
     return redirect("procedure_refresh:campaign_detail", pk=pk)
 
 
 @login_required
 @require_POST
 def cancel_assignment(request, pk: int):
-    if not _can_manage(request):
+    if not _puo_gestire_refresh(request):
         messages.error(request, "Accesso non autorizzato.")
         return redirect("procedure_refresh:my_assignments")
 
     assignment = get_object_or_404(ProcedureAssignment, pk=pk)
-    if assignment.status == AssignmentStatus.READ_CONFIRMED:
+    if assignment.status == AssignmentStatus.READ_CONFIRMED and not request.POST.get("persona"):
         messages.error(request, "Non è possibile annullare un'assegnazione già confermata.")
         return redirect("procedure_refresh:campaign_detail", pk=assignment.campaign_id)
 
-    assignment.status = AssignmentStatus.CANCELLED
-    assignment.save(update_fields=["status", "updated_at"])
-    ProcedureReadEvent.objects.create(
-        assignment=assignment,
-        event_type=ReadEventType.REASSIGNED,
-        event_by=request.user,
-        notes="Annullata dal manager.",
-    )
-    log_action(
-        request, "annulla", "procedure_refresh",
-        _audit_detail("Assegnazione annullata", assignment_id=assignment.pk)
-    )
-    messages.success(request, "Assegnazione annullata.")
+    # «Togli dal refresh» (persona=1): annulla tutte le letture non ancora fatte di quella persona
+    # nel refresh; quelle già confermate restano come evidenza.
+    if request.POST.get("persona"):
+        da_annullare = list(
+            ProcedureAssignment.objects.filter(campaign_id=assignment.campaign_id, user_id=assignment.user_id)
+            .exclude(status__in=[AssignmentStatus.READ_CONFIRMED, AssignmentStatus.CANCELLED])
+        )
+    else:
+        da_annullare = [assignment]
+    for a in da_annullare:
+        a.status = AssignmentStatus.CANCELLED
+        a.save(update_fields=["status", "updated_at"])
+        ProcedureReadEvent.objects.create(
+            assignment=a,
+            event_type=ReadEventType.REASSIGNED,
+            event_by=request.user,
+            notes="Annullata dal manager.",
+        )
+        log_action(
+            request, "annulla", "procedure_refresh",
+            _audit_detail("Assegnazione annullata", assignment_id=a.pk)
+        )
+    if request.POST.get("persona"):
+        nome = assignment.user.get_full_name() or assignment.user.username
+        messages.success(request, f"{nome} tolto dal refresh: {len(da_annullare)} letture annullate.")
+    else:
+        messages.success(request, "Assegnazione annullata.")
     return redirect("procedure_refresh:campaign_detail", pk=assignment.campaign_id)
 
 
@@ -1754,7 +1848,7 @@ def sync_log_list(request):
 
 @login_required
 def report_user(request):
-    if not _can_manage(request):
+    if not _puo_gestire_refresh(request):
         messages.error(request, "Accesso non autorizzato.")
         return redirect("procedure_refresh:my_assignments")
 
@@ -1786,7 +1880,7 @@ def report_user(request):
 
 @login_required
 def report_document(request):
-    if not _can_manage(request):
+    if not _puo_gestire_refresh(request):
         messages.error(request, "Accesso non autorizzato.")
         return redirect("procedure_refresh:my_assignments")
 
@@ -1816,7 +1910,7 @@ def report_document(request):
 
 @login_required
 def report_campaign(request):
-    if not _can_manage(request):
+    if not _puo_gestire_refresh(request):
         messages.error(request, "Accesso non autorizzato.")
         return redirect("procedure_refresh:my_assignments")
 
@@ -1872,7 +1966,7 @@ def report_campaign(request):
 
 @login_required
 def report_matrix(request):
-    if not _can_manage(request):
+    if not _puo_gestire_refresh(request):
         messages.error(request, "Accesso non autorizzato.")
         return redirect("procedure_refresh:my_assignments")
 
@@ -1905,7 +1999,7 @@ class _Echo:
 
 @login_required
 def export_csv(request):
-    if not _can_manage(request):
+    if not _puo_gestire_refresh(request):
         messages.error(request, "Accesso non autorizzato.")
         return redirect("procedure_refresh:my_assignments")
 

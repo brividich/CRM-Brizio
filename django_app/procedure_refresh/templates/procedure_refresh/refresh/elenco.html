@@ -1,0 +1,43 @@
+{% extends "procedure_refresh/refresh/_base.html" %}
+{% block rf_title %}I refresh · Refresh procedure{% endblock %}
+{% block rf_actions %}<a class="cn-btn pri sm" href="{% url 'procedure_refresh:campaign_create' %}">+ Nuovo refresh</a>{% endblock %}
+{% block rf_body %}
+{% url 'procedure_refresh:campaign_list' as qui %}
+<div class="cn-toolbar">
+  <a class="cn-chip{% if not vista %} on{% endif %}" href="{{ qui }}">In corso · {{ n_in_corso }}</a>
+  <a class="cn-chip{% if vista == 'bozze' %} on{% endif %}" href="{{ qui }}?vista=bozze">Bozze · {{ n_bozze }}</a>
+  <a class="cn-chip{% if vista == 'chiusi' %} on{% endif %}" href="{{ qui }}?vista=chiusi">Chiusi · {{ n_chiusi }}</a>
+</div>
+{% if righe %}
+<div class="cn-tbl">
+  <table>
+    <thead><tr><th>Refresh</th><th style="width:28%">Avanzamento</th><th>Persone</th><th>Documenti</th><th>{% if vista == 'chiusi' %}Chiuso il{% else %}Scadenza{% endif %}</th></tr></thead>
+    <tbody>
+      {% for r in righe %}
+        {% url 'procedure_refresh:campaign_detail' pk=r.c.pk as det %}
+        <tr class="click" onclick="location.href='{{ det }}'">
+          <td><a href="{{ det }}"><b>{{ r.c.name }}</b></a><div class="rf-muted">{% if r.c.created_by %}{{ r.c.created_by.get_full_name|default:r.c.created_by.username }} · {% endif %}{{ r.c.created_at|date:"d/m/Y" }}{% if r.c.soglia_quiz %} · verifica almeno {{ r.c.soglia_quiz }}%{% endif %}</div></td>
+          <td>
+            {% if r.c.n_letture %}
+              <div class="rf-avanz"><span><b>{{ r.c.n_lette }}</b>/{{ r.c.n_letture }}</span><div class="cn-bar"><i style="width:{{ r.pct }}%"></i></div></div>
+            {% else %}<span class="rf-muted">nessuna persona</span>{% endif %}
+          </td>
+          <td class="num">{{ r.c.n_persone }}</td>
+          <td class="num">{{ r.c.n_documenti }}</td>
+          <td>
+            {% if vista == 'chiusi' %}<span class="num">{{ r.c.closed_at|date:"d/m/Y"|default:"—" }}</span>
+            {% else %}<span class="cn-pill {{ r.tono }}">{{ r.c.due_date|date:"d/m" }}{% if r.giorni is not None and vista != 'bozze' %} · {% if r.giorni < 0 %}scaduto{% elif r.giorni == 0 %}oggi{% else %}fra {{ r.giorni }} g{% endif %}{% endif %}</span>{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+  <div class="cn-empty rf-vuoto">
+    <b>{% if vista == 'bozze' %}Nessuna bozza{% elif vista == 'chiusi' %}Nessun refresh chiuso{% else %}Nessun refresh in corso{% endif %}</b>
+    <p>Un refresh chiede a un gruppo di persone di rileggere una o più procedure entro una data, con l'evidenza di chi ha letto.</p>
+    <a class="cn-btn pri" href="{% url 'procedure_refresh:campaign_create' %}">+ Nuovo refresh</a>
+  </div>
+{% endif %}
+{% endblock %}

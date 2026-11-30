@@ -1,0 +1,121 @@
+{% extends "procedure_refresh/refresh/_base.html" %}
+{% block rf_title %}{{ campaign.name }} · Refresh procedure{% endblock %}
+{% block rf_testata %}<div class="cn-title">Refresh procedure <small>Rilettura delle procedure</small></div>{% endblock %}
+{% block rf_body %}
+{% url 'procedure_refresh:campaign_detail' pk=campaign.pk as qui %}
+<section class="rf-lt-head">
+  <div class="rf-lt-id">
+    <div class="rf-lt-cod">
+      {% if campaign.status == 'draft' %}<span class="cn-pill">Bozza · nessuno avvisato</span>
+      {% elif campaign.status == 'published' %}<span class="cn-pill nuova">In corso</span>
+      {% else %}<span class="cn-pill">Chiuso{% if campaign.closed_at %} il {{ campaign.closed_at|date:"d/m/Y" }}{% endif %}</span>{% endif %}
+    </div>
+    <h1>{{ campaign.name }}</h1>
+    <p>Entro il {{ campaign.due_date|date:"d/m/Y" }}{% if campaign.status == 'published' and giorni is not None %} · {% if giorni < 0 %}scaduto da {{ giorni|stringformat:"d"|cut:"-" }} giorni{% elif giorni == 0 %}scade oggi{% else %}fra {{ giorni }} giorni{% endif %}{% endif %}{% if campaign.soglia_quiz %} · verifica almeno {{ campaign.soglia_quiz }}%{% else %} · verifica facoltativa{% endif %}{% if campaign.created_by %} · creato da {{ campaign.created_by.get_full_name|default:campaign.created_by.username }}{% endif %}</p>
+    {% if campaign.description %}<p class="rf-desc">{{ campaign.description }}</p>{% endif %}
+  </div>
+  <div class="rf-lt-act">
+    <a class="cn-btn" href="{% url 'procedure_refresh:campaign_edit' pk=campaign.pk %}">Modifica</a>
+    {% if campaign.status == 'draft' %}
+      <form method="post" action="{% url 'procedure_refresh:campaign_publish' pk=campaign.pk %}">{% csrf_token %}<button class="cn-btn pri"{% if not g.persone %} disabled title="Aggiungi almeno una persona"{% endif %}>Pubblica e avvisa</button></form>
+    {% elif campaign.status == 'published' %}
+      <form method="post" action="{% url 'procedure_refresh:campaign_sollecita' pk=campaign.pk %}">{% csrf_token %}<button class="cn-btn acc"{% if g.persone_complete == g.persone %} disabled{% endif %}>Sollecita chi manca</button></form>
+    {% endif %}
+  </div>
+</section>
+
+<div class="rf-kpi">
+  <div class="rf-kpi-c rf-kpi-big">
+    <span>Letture fatte</span>
+    <div class="rf-avanz"><span><b>{{ g.letture_fatte }}</b> di {{ g.letture }} · {{ g.pct }}%</span><div class="cn-bar"><i style="width:{{ g.pct }}%"></i></div></div>
+  </div>
+  <div class="rf-kpi-c"><span>Hanno finito</span><b>{{ g.persone_complete }} <small>di {{ g.persone }}</small></b></div>
+  <div class="rf-kpi-c{% if g.scadute %} bad{% endif %}"><span>Letture scadute</span><b>{{ g.scadute }}</b></div>
+  <div class="rf-kpi-c"><span>Ultimo sollecito</span><b class="rf-kpi-s">{% if ultimo_sollecito %}{{ ultimo_sollecito|date:"d/m H:i" }}{% else %}mai{% endif %}</b></div>
+</div>
+
+<div class="cn-sec"><h2>Chi ha letto cosa</h2>
+  <span class="cn-toolbar rf-filtri">
+    <a class="cn-chip{% if not solo_mancanti %} on{% endif %}" href="{{ qui }}">Tutti · {{ g.persone }}</a>
+    <a class="cn-chip{% if solo_mancanti %} on{% endif %}" href="{{ qui }}?mancano=1">Chi manca · {{ g.persone_mancanti }}</a>
+  </span>
+</div>
+{% if righe %}
+<div class="cn-tbl rf-griglia">
+  <table>
+    <thead><tr>
+      <th>Persona</th>
+      {% for d in g.docs %}<th class="rf-col-doc" title="{{ d.document.title }}"><a href="{% url 'procedure_refresh:libreria_documento' d.document_id %}">{{ d.document.code }}</a><small>Rev.{{ d.revision_code }}</small></th>{% endfor %}
+      <th>Fatto</th>{% if campaign.status != 'closed' %}<th></th>{% endif %}
+    </tr></thead>
+    <tbody>
+      {% for r in righe %}
+        <tr{% if r.completo %} class="rf-riga-ok"{% endif %}>
+          <td><b>{{ r.user.last_name }} {{ r.user.first_name }}</b>{% if not r.user.last_name %}<b>{{ r.user.username }}</b>{% endif %}<div class="rf-muted">{{ r.reparto }}</div></td>
+          {% for c in r.celle_ord %}
+            <td class="rf-cella">{% if c %}<span class="rf-doc {{ c.stato }}" title="{{ c.etichetta }}{% if c.a.read_confirmed_at %} il {{ c.a.read_confirmed_at|date:'d/m/Y H:i' }}{% elif c.a.first_opened_at %} · aperto il {{ c.a.first_opened_at|date:'d/m' }}{% endif %}"><span class="rf-ico"></span></span>{% else %}<span class="rf-muted">—</span>{% endif %}</td>
+          {% endfor %}
+          <td class="num">{{ r.fatti }}/{{ r.totale }}</td>
+          {% if campaign.status != 'closed' %}
+          <td class="rf-azioni">{% if r.pendenti %}<form method="post" action="{% url 'procedure_refresh:cancel_assignment' pk=r.pendenti.0.pk %}">{% csrf_token %}<input type="hidden" name="persona" value="1"><button class="rf-togli" title="Annulla le letture non ancora fatte: quelle confermate restano">Togli</button></form>{% endif %}</td>
+          {% endif %}
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="rf-legenda"><span class="rf-doc letto"><span class="rf-ico"></span></span> letto <span class="rf-doc iniziato"><span class="rf-ico"></span></span> iniziato <span class="rf-doc da_leggere"><span class="rf-ico"></span></span> da leggere <span class="rf-doc scaduto"><span class="rf-ico"></span></span> scaduto <span class="rf-doc annullato"><span class="rf-ico"></span></span> annullato</p>
+{% else %}
+  <div class="cn-empty">{% if solo_mancanti %}Hanno letto tutti.{% else %}Nessuna persona nel refresh: aggiungile qui sotto.{% endif %}</div>
+{% endif %}
+
+{% if campaign.status != 'closed' %}
+<div class="rf-aggiungi">
+  <details class="cn-panel">
+    <summary>+ Aggiungi persone</summary>
+    <form method="post" action="{% url 'procedure_refresh:assign_users' pk=campaign.pk %}" class="rf-add-f">
+      {% csrf_token %}
+      <input class="cn-input" type="search" placeholder="Cerca…" data-filtra="#rf-add-ut" autocomplete="off">
+      <div class="rf-elenco" id="rf-add-ut">
+        {% for u in users %}<label class="rf-pers"><input type="checkbox" name="user_ids" value="{{ u.pk }}"> <span>{{ u.last_name }} {{ u.first_name }}{% if not u.last_name %}{{ u.username }}{% endif %}</span></label>{% empty %}<p class="rf-muted">Sono già tutti nel refresh.</p>{% endfor %}
+      </div>
+      <button class="cn-btn pri">Aggiungi{% if campaign.status == 'published' %} e avvisa{% endif %}</button>
+    </form>
+  </details>
+  <details class="cn-panel">
+    <summary>+ Aggiungi documenti</summary>
+    <form method="post" action="{% url 'procedure_refresh:campaign_add_document' pk=campaign.pk %}" class="rf-add-f">
+      {% csrf_token %}
+      <input type="hidden" name="is_mandatory" value="1">
+      <input class="cn-input" type="search" placeholder="Cerca un codice o un titolo…" data-filtra="#rf-add-doc" autocomplete="off">
+      <div class="rf-elenco" id="rf-add-doc">
+        {% for r in available_revisions %}<label class="rf-pers"><input type="checkbox" name="revision_ids" value="{{ r.pk }}"> <span><span class="mono">{{ r.document.code }}</span> {{ r.document.title }}</span><small>Rev.{{ r.revision_code }}</small></label>{% endfor %}
+      </div>
+      <button class="cn-btn pri">Aggiungi a tutti</button>
+    </form>
+  </details>
+</div>
+{% endif %}
+
+<details class="rf-altro">
+  <summary>Altre azioni</summary>
+  <div class="rf-altro-b">
+    {% if campaign.status == 'published' %}
+      <form method="post" action="{% url 'procedure_refresh:campaign_close' pk=campaign.pk %}">{% csrf_token %}<button class="cn-btn">Chiudi il refresh</button> <span class="rf-muted">Le letture restano registrate; chi non ha letto non riceve più solleciti.</span></form>
+    {% endif %}
+    <a class="cn-btn" href="{% url 'procedure_refresh:report_campaign' %}?camp_id={{ campaign.pk }}">Report ed esportazione</a>
+    <form method="post" action="{% url 'procedure_refresh:campaign_delete' pk=campaign.pk %}" class="rf-elimina">{% csrf_token %}
+      <label><input type="checkbox" required> Elimina definitivamente il refresh con tutte le sue letture (per i refresh di prova)</label>
+      <button class="cn-btn rf-btn-bad">Elimina</button>
+    </form>
+  </div>
+</details>
+<script>
+document.querySelectorAll("[data-filtra]").forEach(function (inp) {
+  inp.addEventListener("input", function () {
+    var q = inp.value.toLowerCase();
+    document.querySelectorAll(inp.getAttribute("data-filtra") + " label").forEach(function (l) { l.hidden = q && l.textContent.toLowerCase().indexOf(q) < 0; });
+  });
+});
+</script>
+{% endblock %}

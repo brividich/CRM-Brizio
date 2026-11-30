@@ -1,6 +1,6 @@
 {% extends "core/base.html" %}
 
-{% block title %}Report per utente | Presa Visione{% endblock %}
+{% block title %}Report per utente | Refresh procedure{% endblock %}
 
 {% block body_class %}{{ block.super }} pr-workspace-page pr-report-page pr-report-user-page{% endblock %}
 
@@ -67,14 +67,14 @@ body.theme-dark .pr-empty { color:var(--text-light); }
 
 {% block content %}
 <div id="pr-root">
-  {% include "procedure_refresh/components/subnav.html" with is_manager=True %}
+  {% include "procedure_refresh/components/subnav_refresh.html" with gestore_refresh=True %}
 
   <div class="pr-report-header">
     <div class="pr-page-title">Report presa visione</div>
     <div class="pr-report-tabs">
       <a href="{% url 'procedure_refresh:report_user' %}" class="pr-tab active">Per utente</a>
       <a href="{% url 'procedure_refresh:report_document' %}" class="pr-tab">Per documento</a>
-      <a href="{% url 'procedure_refresh:report_campaign' %}" class="pr-tab">Per sessione</a>
+      <a href="{% url 'procedure_refresh:report_campaign' %}" class="pr-tab">Per refresh</a>
       <a href="{% url 'procedure_refresh:report_matrix' %}" class="pr-tab">Matrice reparti</a>
     </div>
   </div>
@@ -110,7 +110,7 @@ body.theme-dark .pr-empty { color:var(--text-light); }
         <table class="pr-table">
           <thead>
             <tr>
-              <th>Sessione</th>
+              <th>Refresh</th>
               <th>Documento</th>
               <th>Tipo</th>
               <th>Revisione</th>

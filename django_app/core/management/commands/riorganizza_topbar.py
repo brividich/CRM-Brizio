@@ -92,8 +92,8 @@ VOCI: tuple[Voce, ...] = (
          label="Assenze (gestione HR)", icon="clipboard-list", create=True,
          permission="legacy.assenze.admin_assenze"),
     Voce("timbri", "timbri:index", "persone", "Assenze e orari", 44),
-    Voce("persone-campagne-presa-visione", "procedure_refresh:admin_dashboard", "persone", "Comunicazione", 45,
-         label="Campagne presa visione", icon="file-check", create=True),
+    Voce("persone-campagne-presa-visione", "procedure_refresh:campaign_list", "persone", "Comunicazione", 45,
+         label="Refresh procedure", icon="file-check", create=True),
     # Sicurezza e ambiente
     Voce("diario_preposto", "diario_preposto:lista", "sicurezza-ambiente", "Sul campo", 51),
     Voce("segnalazionisicurezza", "rilevazione_incidenti:lista", "sicurezza-ambiente", "Sul campo", 52),
@@ -102,6 +102,9 @@ VOCI: tuple[Voce, ...] = (
     Voce("rentri", "rentri_menu", "sicurezza-ambiente", "Prodotti e rifiuti", 55),
     # Qualità (le anomalie sono non conformita' legate agli ordini)
     Voce("procedure_refresh", "procedure_refresh:libreria", "qualita", "", 60, label="CN-SGI"),
+    # Refresh procedure: la rilettura delle procedure, separata dalla libreria CN-SGI.
+    Voce("qualita-refresh-procedure", "procedure_refresh:my_assignments", "qualita", "", 60,
+         label="Refresh procedure", icon="file-check", create=True),
     Voce("gestione_anomalie", "anomalie_menu", "qualita", "", 61),
     Voce("gestione-specifiche", "gestione_specifiche:lista", "qualita", "", 62),
     Voce("ofi_registro", "registro_ofi:home", "qualita", "", 63),
