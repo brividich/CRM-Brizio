@@ -5,7 +5,7 @@ from functools import wraps
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -38,6 +38,8 @@ from .services import (
     eventi_con_progresso,
     riapri_evento,
     salva_voce,
+    sollecita,
+    voci_evento_per_responsabile,
 )
 
 
@@ -91,73 +93,123 @@ def _current_dipendente(request) -> AnagraficaDipendente | None:
 # Gestione — i responsabili confermano i propri task
 # ---------------------------------------------------------------------------
 
-@login_required
-def gestione_home(request):
-    dipendente = _current_dipendente(request)
-    oggi = timezone.localdate()
-
-    evento_id = request.GET.get("evento")
+def _evento_corrente(evento_id):
+    """La chiusura da mostrare: quella chiesta, altrimenti la prossima aperta, altrimenti l'ultima aperta."""
     if evento_id:
-        evento = get_object_or_404(ChiusuraEvento, pk=evento_id)
-    else:
-        evento = (
-            ChiusuraEvento.objects.filter(stato=ChiusuraEvento.STATO_APERTA, data_inizio__gte=oggi)
-            .order_by("data_inizio")
-            .first()
-        )
-        if not evento:
-            evento = (
-                ChiusuraEvento.objects.filter(stato=ChiusuraEvento.STATO_APERTA)
-                .order_by("-data_inizio")
-                .first()
-            )
+        return get_object_or_404(ChiusuraEvento, pk=evento_id)
+    oggi = timezone.localdate()
+    aperte = ChiusuraEvento.objects.filter(stato=ChiusuraEvento.STATO_APERTA)
+    return (aperte.filter(data_inizio__gte=oggi).order_by("data_inizio").first()
+            or aperte.order_by("-data_inizio").first())
 
-    voci = []
-    if evento and dipendente:
-        # Il vice vede la voce insieme al responsabile: è il solo modo perché
-        # possa spuntarla quando il titolare è in ferie o assente.
-        voci = list(
-            evento.voci.filter(Q(responsabile=dipendente) | Q(vice_responsabili=dipendente))
-            .select_related("confermato_da", "responsabile")
-            .distinct()
-            .order_by("ordine", "id")
-        )
-        for voce in voci:
-            voce.come_vice = voce.responsabile_id != dipendente.pk
 
-    altri_eventi = ChiusuraEvento.objects.filter(stato=ChiusuraEvento.STATO_APERTA).order_by("-data_inizio")
+def _mie_voci(evento, dipendente) -> list:
+    """Voci dell'evento di cui la persona è responsabile o vice.
 
-    context = {
+    Il vice vede la voce insieme al responsabile: è il solo modo perché possa
+    spuntarla quando il titolare è in ferie o assente.
+    """
+    if not (evento and dipendente):
+        return []
+    voci = list(
+        evento.voci.filter(Q(responsabile=dipendente) | Q(vice_responsabili=dipendente))
+        .select_related("confermato_da", "responsabile")
+        .distinct()
+        .order_by("ordine", "id")
+    )
+    for voce in voci:
+        voce.come_vice = voce.responsabile_id != dipendente.pk
+    return voci
+
+
+def _giorni_mancanti(evento) -> int | None:
+    return (evento.data_inizio - timezone.localdate()).days if evento else None
+
+
+def _contesto_gestione(request, evento_id, **extra) -> dict:
+    dipendente = _current_dipendente(request)
+    evento = _evento_corrente(evento_id)
+    voci = _mie_voci(evento, dipendente)
+    return {
         "evento": evento,
         "voci": voci,
+        "da_fare": [v for v in voci if not v.confermato],
+        "fatte": [v for v in voci if v.confermato],
+        "giorni": _giorni_mancanti(evento),
         "dipendente": dipendente,
-        "altri_eventi": altri_eventi,
+        "altri_eventi": list(
+            ChiusuraEvento.objects.filter(stato=ChiusuraEvento.STATO_APERTA).order_by("-data_inizio")
+        ),
         "proposta_form": ChiusuraPropostaForm(),
         "can_configure": _can_configure(request),
         "can_impostazioni": impostazioni_o(request, "checklist_operativa", _can_configure),
+        **extra,
     }
-    return render(request, "checklist_operativa/pages/gestione.html", context)
+
+
+@login_required
+def gestione_home(request):
+    return render(
+        request, "checklist_operativa/pages/gestione.html",
+        _contesto_gestione(request, request.GET.get("evento")),
+    )
+
+
+def _vuole_json(request) -> bool:
+    return "application/json" in request.headers.get("Accept", "")
 
 
 @login_required
 @require_POST
 def gestione_conferma(request, voce_id: int):
+    """Conferma o annulla una voce.
+
+    Tre chiamanti, una sola regola: il form della pagina (redirect), la conferma
+    in linea della stessa pagina (HTMX: torna la pagina con l'esito, il browser
+    ne sostituisce solo il corpo) e il pulsante «Confermo» di «Le mie attività»
+    (JSON, campo ``action`` = ``done``/``reopen``, come le azioni KICK-OFF).
+    """
     dipendente = _current_dipendente(request)
     voce = get_object_or_404(ChiusuraVoce, pk=voce_id)
     if not voce.puo_confermare(dipendente):
+        if _vuole_json(request):
+            return JsonResponse(
+                {"ok": False, "message": "Non sei responsabile né vice di questa voce."}, status=403,
+            )
         return render(request, "core/pages/forbidden.html", status=403)
 
-    azione = request.POST.get("azione", "conferma")
+    azione = request.POST.get("azione") or {"done": "conferma", "reopen": "annulla"}.get(
+        request.POST.get("action", ""), "conferma"
+    )
+    errore = ""
+    testo = ""
     try:
         if azione == "annulla":
             annulla_conferma_voce(voce.pk)
-            messages.info(request, "Conferma annullata.")
+            testo = "Conferma annullata."
         else:
             conferma_voce(voce.pk, dipendente, note=request.POST.get("note", "").strip())
-            messages.success(request, "Task confermato.")
+            testo = "Voce confermata."
     except ChecklistStatoError as exc:
-        messages.error(request, str(exc))
+        errore = str(exc)
 
+    if _vuole_json(request):
+        if errore:
+            return JsonResponse({"ok": False, "message": errore}, status=409)
+        return JsonResponse({"ok": True, "message": testo})
+
+    if request.headers.get("HX-Request") == "true":
+        return render(
+            request, "checklist_operativa/pages/gestione.html",
+            _contesto_gestione(request, voce.evento_id, esito=testo, errore=errore),
+        )
+
+    if errore:
+        messages.error(request, errore)
+    elif azione == "annulla":
+        messages.info(request, testo)
+    else:
+        messages.success(request, testo)
     url = reverse("checklist_operativa:gestione")
     if voce.evento_id:
         url = f"{url}?evento={voce.evento_id}"
@@ -177,7 +229,7 @@ def gestione_proposta_nuova(request):
         proposta.save()
         messages.success(request, "Proposta inviata. Verrà valutata da chi gestisce la checklist.")
     else:
-        messages.error(request, "Proposta non valida: controlla i campi.")
+        messages.error(request, "Proposta non valida: scrivi che cosa manca nella checklist.")
 
     url = reverse("checklist_operativa:gestione")
     if evento_id:
@@ -266,18 +318,112 @@ def configurazione_evento_nuovo(request):
 
 @impostazioni_required
 def configurazione_evento_detail(request, pk: int):
+    """Scheda evento di chi gestisce: avanzamento, voci per responsabile, solleciti."""
     evento = get_object_or_404(eventi_con_progresso(), pk=pk)
-    voci = (
+    tutte = list(
         evento.voci.select_related("responsabile", "confermato_da")
         .prefetch_related("vice_responsabili")
         .order_by("ordine", "id")
     )
+    stato = request.GET.get("stato", "")
+    if stato not in ("da_fare", "fatte"):
+        stato = ""
+    cerca = (request.GET.get("q") or "").strip()
+    voci = tutte
+    if stato == "da_fare":
+        voci = [v for v in voci if not v.confermato]
+    elif stato == "fatte":
+        voci = [v for v in voci if v.confermato]
+    if cerca:
+        ago = cerca.lower()
+        voci = [
+            v for v in voci
+            if ago in v.descrizione.lower() or ago in str(v.responsabile or "").lower()
+            or any(ago in str(vice).lower() for vice in v.vice_responsabili.all())
+        ]
+    filtro = request.GET.urlencode()
     context = {
         "evento": evento,
-        "voci": voci,
+        "gruppi": voci_evento_per_responsabile(evento, voci),
+        "n_filtrate": len(voci),
+        "n_tutte": len(tutte),
+        "n_da_fare": sum(1 for v in tutte if not v.confermato),
+        "n_fatte": sum(1 for v in tutte if v.confermato),
+        "persone_mancanti": len({v.responsabile_id for v in tutte if not v.confermato and v.responsabile_id}),
+        "senza_responsabile": sum(1 for v in tutte if not v.responsabile_id),
+        "stato": stato,
+        "cerca": cerca,
+        "ritorno": f"?{filtro}" if filtro else "",
+        "giorni": _giorni_mancanti(evento),
         "proposte": evento.proposte.select_related("proposto_da").order_by("-proposto_il"),
     }
     return render(request, "checklist_operativa/pages/evento_detail.html", context)
+
+
+@impostazioni_required
+@require_POST
+def configurazione_evento_sollecita(request, pk: int):
+    """Sollecito a mano: notifica + una mail per persona, a tutti i mancanti o a uno solo."""
+    evento = get_object_or_404(ChiusuraEvento, pk=pk)
+    responsabile = (request.POST.get("responsabile") or "").strip()
+    if responsabile and not responsabile.isdigit():
+        messages.error(request, "Richiesta non valida.")
+        return redirect("checklist_operativa:evento_detail", pk=evento.pk)
+    try:
+        esito = sollecita(evento, int(responsabile) if responsabile else None)
+    except ChecklistStatoError as exc:
+        messages.error(request, str(exc))
+        return redirect("checklist_operativa:evento_detail", pk=evento.pk)
+    log_action(
+        request, "sollecita_checklist_chiusura", "checklist_operativa",
+        {"evento": evento.nome, "responsabile_id": responsabile or "tutti",
+         "persone": esito["persone"], "notifiche": esito["notifiche"], "email": esito["email"]},
+        oggetto=evento,
+    )
+    if not esito["persone"]:
+        messages.info(request, "Nessuna voce da sollecitare: è tutto confermato.")
+    else:
+        testo = (f"Sollecito inviato a {esito['persone']} "
+                 f"{'persona' if esito['persone'] == 1 else 'persone'}: "
+                 f"{esito['notifiche']} notifiche, {esito['email']} email.")
+        if esito["senza_email"]:
+            testo += " Solo campanella, senza email: " + ", ".join(esito["senza_email"]) + "."
+        messages.success(request, testo)
+    return redirect(reverse("checklist_operativa:evento_detail", args=[evento.pk]) + "?stato=da_fare")
+
+
+@impostazioni_required
+@require_POST
+def configurazione_voce_conferma_per_conto(request, evento_pk: int, pk: int):
+    """Chi gestisce conferma al posto del responsabile (es. glielo ha detto a voce).
+
+    ``confermato_da`` registra chi ha agito davvero (la scheda di chi gestisce,
+    non il responsabile), la nota dice per conto di chi, l'audit lo traccia.
+    """
+    voce = get_object_or_404(ChiusuraVoce.objects.select_related("responsabile"), pk=pk, evento_id=evento_pk)
+    annulla = request.POST.get("azione") == "annulla"
+    try:
+        if annulla:
+            annulla_conferma_voce(voce.pk)
+            messages.info(request, "Conferma annullata.")
+        else:
+            per_conto = f"Confermata da gestione per conto di {voce.responsabile or 'nessun responsabile'}"
+            nota = request.POST.get("note", "").strip()
+            conferma_voce(voce.pk, _current_dipendente(request), note=f"{per_conto}. {nota}" if nota else per_conto)
+            messages.success(request, "Voce confermata per conto del responsabile.")
+    except ChecklistStatoError as exc:
+        messages.error(request, str(exc))
+        return redirect("checklist_operativa:evento_detail", pk=evento_pk)
+    log_action(
+        request, f"checklist_voce_{'annulla' if annulla else 'conferma'}_per_conto", "checklist_operativa",
+        {"evento_id": evento_pk, "voce_id": voce.pk, "responsabile": str(voce.responsabile or "")},
+        oggetto=voce,
+    )
+    url = reverse("checklist_operativa:evento_detail", args=[evento_pk])
+    ritorno = request.POST.get("ritorno", "")
+    if ritorno.startswith("?") and "//" not in ritorno:
+        url += ritorno
+    return redirect(url)
 
 
 @impostazioni_required
@@ -386,14 +532,14 @@ def configurazione_proposta_decidi(request, pk: int):
 # Riepilogo — storico chiusure
 # ---------------------------------------------------------------------------
 
-@configurazione_required
+@impostazioni_required
 def riepilogo_list(request):
     return render(
         request, "checklist_operativa/pages/riepilogo.html", {"eventi": eventi_con_progresso()},
     )
 
 
-@configurazione_required
+@impostazioni_required
 def riepilogo_detail(request, pk: int):
     evento = get_object_or_404(eventi_con_progresso(), pk=pk)
     voci = evento.voci.select_related("responsabile", "confermato_da").order_by("ordine", "id")
@@ -402,7 +548,7 @@ def riepilogo_detail(request, pk: int):
     )
 
 
-@configurazione_required
+@impostazioni_required
 def riepilogo_detail_pdf(request, pk: int):
     """Il riepilogo di una chiusura come PDF, da archiviare.
 

@@ -1,0 +1,49 @@
+/* Checklist chiusura: completa lo stile di «Le mie attività» (core/css/mie_attivita.css).
+   Solo token del tema, così il tema scuro segue da solo. */
+.co .ma-tile{cursor:default}
+.co .ma-eyebrow{text-transform:none}
+.co a.ma-chip{text-decoration:none}
+.co .ma-tile:hover{transform:none;background:rgba(255,255,255,.1)}
+.co-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.co-actions .ma-btn{min-height:36px;padding:4px 14px}
+.co-switch{display:inline-flex;gap:8px;align-items:center;font-size:13px;color:var(--text-mid)}
+.co-switch select{height:36px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit}
+.co-spacer{flex:1}
+.co-msg{padding:10px 14px;border-radius:10px;border:1px solid var(--border);font-size:13px;font-weight:600}
+.co-msg--ok{border-color:var(--success,#38a169);background:var(--success-bg);color:var(--success,#38a169)}
+.co-msg--bad{border-color:var(--danger,#e53e3e);background:var(--danger-bg);color:var(--danger,#e53e3e)}
+.co-msg--info{background:var(--bg);color:var(--text-mid)}
+.co .ma-row-link{cursor:default}
+.co-row-form{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0}
+.co-note{height:30px;width:190px;max-width:100%;padding:0 9px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:12px}
+.co-row--done .ma-title{color:var(--text-mid)}
+.co-vice{flex:none;padding:2px 7px;border-radius:6px;background:var(--warning-bg);color:var(--warning,#d69e2e);font-size:11px;font-weight:700}
+.co-check{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;border:2px solid var(--border);color:transparent;font-size:12px;font-weight:800}
+.co-row--done .co-check{background:var(--success,#38a169);border-color:var(--success,#38a169);color:#fff}
+.co-progress{height:8px;border-radius:999px;background:rgba(255,255,255,.2);overflow:hidden;margin-top:12px;max-width:420px}
+.co-progress>span{display:block;height:100%;background:#fff;border-radius:999px}
+.co-progress--light{background:var(--bg);margin-top:0;max-width:none;flex:1;min-width:80px}
+.co-progress--light>span{background:var(--success,#38a169)}
+.co-person{display:flex;gap:10px;align-items:center;min-width:0;flex:1}
+.co-person-n{font-size:12px;color:var(--text-mid);white-space:nowrap;font-variant-numeric:tabular-nums}
+.co-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.co-filters form{display:flex;flex:1 1 260px;gap:8px;margin:0}
+.co-group-actions{display:flex;gap:6px;align-items:center;flex:none}
+.co-group-actions form{margin:0}
+.co-small{font-size:12px;color:var(--text-mid)}
+.co-table{width:100%;border-collapse:collapse;font-size:13px}
+.co-table th{text-align:left;font-size:11px;text-transform:uppercase;color:var(--text-mid);padding:8px 14px;border-bottom:1px solid var(--border)}
+.co-table td{padding:9px 14px;border-bottom:1px solid var(--border);color:var(--text)}
+.co-table tr:last-child td{border-bottom:0}
+/* Popup centrale */
+.co-modal{--ma-ok:var(--success,#38a169);display:none;position:fixed;inset:0;z-index:1100;align-items:flex-start;justify-content:center;background:rgba(15,23,42,.45);padding:60px 16px;overflow-y:auto}
+.co-modal.is-open{display:flex}
+.co-modal-card{width:560px;max-width:100%;background:var(--surface);color:var(--text);border-radius:14px;box-shadow:0 20px 50px rgba(15,23,42,.28)}
+.co-modal-head{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--border)}
+.co-modal-head strong{font-size:15px}
+.co-modal-close{border:0;background:none;color:var(--text-mid);font-size:22px;line-height:1;cursor:pointer}
+.co-modal-body{display:grid;gap:12px;padding:18px 20px 20px}
+.co-modal-body label{display:grid;gap:4px;font-size:12px;font-weight:700;color:var(--text-mid)}
+.co-modal-body textarea,.co-modal-body select{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:13px}
+.co-modal-foot{display:flex;justify-content:flex-end;gap:8px}
+@media (max-width:640px){.co-note{width:100%}.co-row-form{width:100%}}
