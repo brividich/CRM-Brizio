@@ -81,11 +81,19 @@ class SkillMatrixGestioneTests(TestCase):
         self.assertIn("prova pratica superata",
                       AbilitazioneMacchinaStorico.objects.filter(legacy_anagrafica_id=self.op.pk).latest("id").note)
 
-    def test_abilita_sospendi_togli_orario_revisione(self):
+    def test_abilita_dalla_matrice_non_scrive_passa_dalla_richiesta(self):
         m10 = self.macchine[0]
-        self._azione(azione="abilita", comp=m10.pk, livello="I", motivo="affiancamento")
-        nuova = AbilitazioneMacchina.objects.get(legacy_anagrafica_id=self.op.pk, asset=m10.asset)
-        self.assertEqual(nuova.livello, "I")
+        self._azione(azione="abilita", comp=m10.pk, livello="U", motivo="scorciatoia")
+        self.assertFalse(AbilitazioneMacchina.objects.filter(legacy_anagrafica_id=self.op.pk, asset=m10.asset).exists())
+        r = self.client.get(reverse("anagrafica:skm_scheda"), {"lid": self.op.pk, "comp": m10.pk})
+        self.assertContains(r, "Chiedi l'abilitazione")
+        self.assertContains(r, f"tipo=aggiunta&amp;persona={self.op.pk}&amp;mansione={m10.pk}")
+        self.assertNotContains(r, 'value="abilita"')
+
+    def test_sospendi_togli_orario_revisione(self):
+        m10 = self.macchine[0]
+        nuova = AbilitazioneMacchina.objects.create(legacy_anagrafica_id=self.op.pk, asset=m10.asset, competenza=m10,
+                                                    livello="I")
         self._azione(azione="sospendi")
         self.ab.refresh_from_db()
         self.assertEqual(self.ab.stato, "sospesa")
@@ -119,11 +127,13 @@ class SkillMatrixGestioneTests(TestCase):
         self.assertIn("Operaio Bruno", testo)
         self.assertNotIn("Capo Anna", testo)
 
-    def test_pdf_mod_con_molte_colonne_va_su_piu_fogli(self):
+    def test_pdf_con_molte_colonne_e_righe_resta_su_un_foglio_a3(self):
         import fitz
         rep = Reparto.objects.create(nome="ALTRO")
         for i in range(140):
             c = CompetenzaSkm.objects.create(competenza_key=f"skg_p{i}", display=f"Processo {i}", tipo="processo", reparto=rep)
             AbilitazioneMacchina.objects.create(legacy_anagrafica_id=self.op.pk, competenza=c, livello="U")
-        r = self.client.get(self.url, {"format": "pdf_mod"})
-        self.assertGreaterEqual(fitz.open(stream=r.content, filetype="pdf").page_count, 2)
+        for formato in ("pdf_mod", "pdf_hub"):
+            doc = fitz.open(stream=self.client.get(self.url, {"format": formato}).content, filetype="pdf")
+            self.assertEqual(doc.page_count, 1, formato)
+            self.assertEqual((round(doc[0].rect.width), round(doc[0].rect.height)), (1191, 842), formato)

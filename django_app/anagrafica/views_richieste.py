@@ -159,6 +159,8 @@ def _nome_da(da: str) -> str:
         return "Torna a Esplora la struttura"
     if "/dipendenti/" in da or "/dipendente/" in da:
         return "Torna alla scheda della persona"
+    if "/skill-matrix" in da:
+        return "Torna alla Skill Matrix"
     if "/mansionario/" in da:
         return "Torna al Mansionario"
     return "Torna alla pagina di partenza"

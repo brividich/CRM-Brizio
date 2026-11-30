@@ -49,6 +49,15 @@ body.theme-dark .sk-hint{background:#17233d;color:#cbd5e1}body.theme-dark .sk-se
 {% endfor %}
 {% endif %}
 
+{% if richiesta_aperta %}
+<div class="sk-t">{% if ab %}Livello più alto{% else %}Abilitazione{% endif %}</div>
+<div class="sk-hint">Richiesta <a href="{% url 'anagrafica:richiesta' richiesta_aperta.pk %}"><b>{{ richiesta_aperta.codice }}</b></a> per il livello {{ richiesta_aperta.livello }}: {{ richiesta_aperta.get_stato_display|lower }}{% if richiesta_aperta.stato == "approvata" %}, si chiude con la sessione formativa e la valutazione{% endif %}.</div>
+{% elif puo_chiedere and not ab or puo_chiedere and ab.livello != "O" %}
+<div class="sk-t">{% if ab %}Livello più alto{% else %}Abilita{% endif %}</div>
+<div class="sk-hint">{% if ab %}Un livello più alto{% else %}L'abilitazione{% endif %} passa dalla richiesta: approvazione RDD, sessione formativa con la valutazione, poi il livello entra nella matrice.{% if requisiti %} I requisiti formali qui sopra devono essere validi.{% endif %}</div>
+<div class="sk-az"><a class="sk-btn p" style="text-decoration:none" href="{% url 'anagrafica:richiesta_nuova' %}?tipo=aggiunta&amp;persona={{ lid }}&amp;mansione={{ comp.pk }}&amp;da={{ next|urlencode }}">{% if ab %}Chiedi il livello più alto{% else %}Chiedi l'abilitazione{% endif %}</a></div>
+{% endif %}
+
 {% if can_manage %}
   {% if ab %}
     {% if con_competenze %}
@@ -72,14 +81,6 @@ body.theme-dark .sk-hint{background:#17233d;color:#cbd5e1}body.theme-dark .sk-se
     </form>
     <form method="post" action="{% url 'anagrafica:skm_azione' %}" class="sk-row">{% csrf_token %}<input type="hidden" name="azione" value="revisione"><input type="hidden" name="lid" value="{{ lid }}"><input type="hidden" name="comp" value="{{ comp.pk }}"><input type="hidden" name="next" value="{{ next }}">
       <span style="font-size:12px;">Rivalutazione al</span><input type="date" name="data" required value="{{ ab.prossima_revisione|date:'Y-m-d' }}"><button type="submit" class="sk-btn">Imposta</button></form>
-  {% else %}
-    <div class="sk-t">Abilita</div>
-    <form method="post" action="{% url 'anagrafica:skm_azione' %}">
-      {% csrf_token %}<input type="hidden" name="azione" value="abilita"><input type="hidden" name="lid" value="{{ lid }}"><input type="hidden" name="comp" value="{{ comp.pk }}"><input type="hidden" name="next" value="{{ next }}">
-      <div class="sk-seg">{% for k, et in livelli %}<label><input type="radio" name="livello" value="{{ k }}"{% if forloop.first %} checked{% endif %}>{{ k }}<small>{{ et }}</small></label>{% endfor %}</div>
-      <input class="sk-in" name="motivo" required placeholder="Motivo (obbligatorio, va nello storico)">
-      <div class="sk-az"><button type="submit" class="sk-btn p">Abilita</button></div>
-    </form>
   {% endif %}
   <form method="post" action="{% url 'anagrafica:skm_azione' %}" class="sk-row">{% csrf_token %}<input type="hidden" name="azione" value="orario"><input type="hidden" name="lid" value="{{ lid }}"><input type="hidden" name="comp" value="{{ comp.pk }}"><input type="hidden" name="next" value="{{ next }}">
     <span style="font-size:12px;">Orario della persona</span>
