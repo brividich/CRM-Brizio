@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Chiosco con i colori NOVICROM HUB
+- Totem `/chiosco/` nei colori del portale (`core/css/theme.css`): sfondo blu #002b5c, selezioni, avanzamento e «Confermo l'ingresso» in arancione #ff6b00, «Confermo l'uscita» chiaro con testo blu, «Sono già stato qui» in blu medio; pass e cartellino bianchi con testo blu (`django_app/fornitori/templates/fornitori/chiosco/chiosco.html`, solo CSS e due icone). Il verde resta solo per gli esiti («FATTO», informativa già accettata).
+- Al deploy: nessuna migrazione, nessun collectstatic (CSS nella pagina).
+
 ### Assenze: «da approvare» solo per il capo diretto
 - Con il sistema dei ruoli la coda «Richieste in attesa», il pulsante «N da approvare» e «Le mie attività» contavano le richieste di tutto il team d'organigramma, anche di chi ha un altro capo in mezzo: i responsabili in cima vedevano richieste che spettano al caporeparto. Ora coda, conteggi e pulsanti Approva/Rifiuta valgono solo per chi riporta direttamente; il resto del team resta visibile in calendario, storico ed elenchi (`django_app/core/permessi/team.py` `team_diretto_di`, `django_app/assenze/views/_helpers.py`).
 - Guida: `django_app/core/guide_moduli/contenuti/assenze.py`; scheda `docs/moduli/assenze.md`. Test: `django_app/core/tests_permessi.py`, `django_app/assenze/tests_team_senza_utente_id.py`, `django_app/assenze/tests.py`. Nessuna migrazione.
