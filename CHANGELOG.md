@@ -16,6 +16,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Storico e PDF ora seguono la stessa regola delle altre pagine di gestione (azione «Impostazioni» con il sistema dei ruoli, altrimenti `checklist_operativa.configurazione.manage`).
 - Guida: `django_app/core/guide_moduli/contenuti/checklist_operativa.py`; scheda `docs/moduli/checklist_operativa.md`. Test: `django_app/checklist_operativa/tests.py`, `django_app/dashboard/tests_mie_attivita_fonti.py`. Nessuna migrazione; serve `collectstatic` (CSS nuovo).
 
+## 1.24.0 - 2026-11-30
+
+### Release: versione 1.24.0
+- Bump di versione 1.23.0 → 1.24.0 con `tools/bump_version.py`. Il tag `prod-v1.24.0` va messo al deploy.
+
 ### Versione automatica solo per i grossi aggiornamenti, al merge in release/prod; storico 09-29/11 rinumerato (1.10.0-1.23.0)
 - Nuovo `tools/versione_automatica.py`: misura ciò che è entrato in `release/prod` dall'ultima modifica di `VERSION` (peso = pagine nuove ×4 + URL nuovi ×1 + migrazioni nuove ×2 + 1 ogni 250 righe di codice, test/migrazioni/guide esclusi) e alza la versione minore solo con un'app nuova o un peso ≥ 100; sotto soglia nessun avanzamento, le voci restano in `[Unreleased]`. Se avanza applica `tools/bump_version.py` sulla punta di release, committa `chore(release): versione X.Y.Z`, lo riporta in `main` con un merge che nel CHANGELOG di main lascia in `[Unreleased]` le voci non ancora rilasciate, pusha solo in fast-forward (main ritenta 3 volte) e aggiorna i ref locali non aperti in un worktree. Opzioni `--dry-run`, `--versione X.Y.Z`, `--no-push`, `--repo`.
 - Gira a ogni merge in `release/prod` con la nuova GitHub Action «Versione automatica» (`.github/workflows/versione-automatica.yml`, `contents: write`, un solo giro alla volta, saltata sui propri commit) e, come rete di sicurezza, in `deployment/scripts/package-release.ps1` prima dell'export (nuovo `-NoAutoVersion`; saltato anche con `-VersionOverride`). `package-release.ps1` porta i tre file di `doc/` ignorati da git alla versione esportata, e `tools/bump_version.py` li salta se non ci sono (in CI non esistono).
