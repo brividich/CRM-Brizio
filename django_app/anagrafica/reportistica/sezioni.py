@@ -1636,6 +1636,8 @@ def _sezioni_conformita() -> None:
     from report_conformita.registry import ReportParams, all_reports
 
     for definition in all_reports():
+        if definition.permesso:
+            continue  # report con un permesso dedicato (es. Backup e integrità): solo dalla sua pagina
         def _builder(ctx: Contesto, o: dict, _definition=definition) -> Risultato:
             params = ReportParams(date_from=ctx.date_from, date_to=ctx.date_to, today=ctx.today)
             result = _definition.build(params)

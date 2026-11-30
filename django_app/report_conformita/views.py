@@ -11,7 +11,7 @@ import logging
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import Http404, HttpResponse, HttpResponseForbidden
+from django.http import Http404, HttpResponse, HttpResponseForbidden, JsonResponse
 from django.core.paginator import Paginator
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
@@ -68,6 +68,13 @@ def _aree_consentite(request) -> set[str]:
     return {area for area, code in PERM_AREA.items() if _has_perm(request, code)}
 
 
+def _visibile(request, definition, aree: set[str]) -> bool:
+    """Area consentita e, se il report lo chiede, anche il suo permesso dedicato (fail-closed)."""
+    if definition.area not in aree:
+        return False
+    return not definition.permesso or _has_perm(request, definition.permesso)
+
+
 def _filtri_label(report, params) -> str:
     parti = []
     for filtro in report.filtri:
@@ -102,7 +109,8 @@ def index(request):
     for area in AREE_ORDINE:
         if area not in aree:
             continue
-        reports = [r for r in all_reports() if r.area == area and (not norma or norma in r.norme)]
+        reports = [r for r in all_reports()
+                   if r.area == area and _visibile(request, r, aree) and (not norma or norma in r.norme)]
         if reports:
             gruppi.append({"area": area, "label": AREE[area], "reports": reports})
     return render(request, "report_conformita/pages/index.html", {
@@ -119,11 +127,12 @@ def report(request, slug: str):
     definition = get_report(slug)
     if definition is None:
         raise Http404("Report inesistente")
-    if definition.area not in _aree_consentite(request):
+    if not _visibile(request, definition, _aree_consentite(request)):
         messages.error(request, "Non hai i permessi per questo report.")
         return redirect("report_conformita:index")
 
-    params = ReportParams.from_querydict(request.GET, filtri=definition.filtri)
+    params = ReportParams.from_querydict(request.GET, filtri=definition.filtri,
+                                         giorni_default=definition.giorni_default)
     result = corrected_result(definition, params)
     filtri_label = _filtri_label(definition, params)
     fmt = (request.GET.get("formato") or "").strip().lower()
@@ -160,6 +169,63 @@ def report(request, slug: str):
     })
 
 
+BACKUP_SLUG = "backup-integrita"
+BACKUP_PERIODI = ("settimana", "mese")
+
+
+def periodo_backup(periodo: str, today) -> tuple:
+    """Periodo chiuso dei report pianificati: i 7 giorni fino a ieri, oppure il mese solare precedente."""
+    from datetime import timedelta
+
+    if periodo == "mese":
+        fine = today.replace(day=1) - timedelta(days=1)
+        return fine.replace(day=1), fine
+    return today - timedelta(days=7), today - timedelta(days=1)
+
+
+def backup_integrita_export(request):
+    """Report «Backup e integrità» come file, senza argomenti: è la route dei report pianificati
+    (Centro report). ``periodo`` = settimana | mese, oppure ``da``/``a``; ``formato`` = pdf
+    (default) | xlsx. Chi non può: JSON 401/403 per le chiamate API, altrimenti login o
+    pagina di accesso negato."""
+    from admin_portale.decorators import _is_json_request
+
+    json_request = _is_json_request(request)
+    if not request.user.is_authenticated:
+        from django.contrib.auth.views import redirect_to_login
+
+        login = redirect_to_login(request.get_full_path())
+        if json_request:
+            return JsonResponse({"ok": False, "error": "Autenticazione richiesta.", "reason": "unauthenticated",
+                                 "login_url": login.url}, status=401)
+        return login
+    definition = get_report(BACKUP_SLUG)
+    if definition is None or not _visibile(request, definition, _aree_consentite(request)):
+        if json_request:
+            return JsonResponse({"ok": False, "error": "Permessi insufficienti.", "reason": "forbidden"}, status=403)
+        return render(request, "core/pages/forbidden.html", status=403)
+
+    periodo = (request.GET.get("periodo") or "").strip().lower()
+    if periodo in BACKUP_PERIODI:
+        today = timezone.localdate()
+        date_from, date_to = periodo_backup(periodo, today)
+        params = ReportParams(date_from=date_from, date_to=date_to, today=today)
+    else:
+        params = ReportParams.from_querydict(request.GET, giorni_default=definition.giorni_default)
+    result = corrected_result(definition, params)
+    stamp = timezone.localdate().strftime("%Y%m%d")
+    if (request.GET.get("formato") or "").strip().lower() == "xlsx":
+        return _download(
+            request, body=report_xlsx(definition, params, result), filename=f"{BACKUP_SLUG}_{stamp}.xlsx",
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            report_slug=definition.slug, fmt="xlsx", params=params,
+        )
+    return _download(
+        request, body=report_pdf(definition, params, result), filename=f"{BACKUP_SLUG}_{stamp}.pdf",
+        content_type="application/pdf", report_slug=definition.slug, fmt="pdf", params=params,
+    )
+
+
 @login_required
 def riesame(request):
     """Pacchetto di ingresso al riesame della direzione: solo indicatori, per area consentita."""
@@ -170,7 +236,7 @@ def riesame(request):
     params = ReportParams.from_querydict(request.GET)
     sezioni = []
     for definition in all_reports():
-        if definition.area not in aree:
+        if not _visibile(request, definition, aree):
             continue
         try:
             result = corrected_result(definition, params)
@@ -193,7 +259,7 @@ def riesame(request):
                 continue
             section = section_for(s["report"], s["result"])
             # Nel pacchetto riesame solo indicatori: le righe nominative restano nei singoli report.
-            section.columns, section.rows, section.row_tones = [], [], []
+            section.columns, section.rows, section.row_tones, section.tabelle = [], [], [], []
             section.notes = s["result"].riesame_notes
             pdf_sections.append(section)
         body = render_pdf(
@@ -228,12 +294,13 @@ def dati(request, slug: str):
     definition = get_report(slug)
     if definition is None:
         raise Http404("Report inesistente")
-    if definition.area not in _aree_consentite(request):
+    if not _visibile(request, definition, _aree_consentite(request)):
         return HttpResponseForbidden("Non hai accesso ai dati di questo report.")
     can_edit = _has_perm(request, PERM_EDIT)
     if request.method == "POST" and not can_edit:
         return HttpResponseForbidden("Non hai il permesso di rettificare i report.")
-    params = ReportParams.from_querydict(request.GET, filtri=definition.filtri)
+    params = ReportParams.from_querydict(request.GET, filtri=definition.filtri,
+                                         giorni_default=definition.giorni_default)
     result = definition.build(params)
     data = CorrectionData(definition, params, result)
     query = urlencode(params.as_query())

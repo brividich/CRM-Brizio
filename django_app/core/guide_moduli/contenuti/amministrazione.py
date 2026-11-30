@@ -190,6 +190,8 @@ GUIDA = {
                 ]),
                 ("passi", [
                     "«Verifica ora l'ultimo backup»: ricontrolla le impronte dei file sul NAS e il backup con SQL Server. L'esito compare nella tabella «Esecuzioni» come «Verifica».",
+                    "«📄 Report»: apre il report «Backup e integrità» (Report conformità) con indicatori, esecuzioni, prove di ripristino e anomalie del periodo, in PDF ed Excel. "
+                    "Si può ricevere per mail ogni settimana o ogni mese da Centro report → «Pianificati».",
                     "«Scarica il piano di ripristino»: scegli data e ora (vuoto = il momento più recente) e scarichi restore-plan.json, che dice quali backup usare. Serve al tool di ripristino.",
                     "Clic su un set nella tabella: manifest leggibile, file con impronta SHA-256 e pulsante per verificare solo quel backup.",
                 ]),

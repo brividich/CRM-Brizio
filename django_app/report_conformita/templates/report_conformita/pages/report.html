@@ -60,7 +60,7 @@
 
   <section class="rc-group" id="rc-dettaglio">
     <div class="rc-group-head">
-      <h2 class="rc-section-title">Dettaglio</h2>
+      <h2 class="rc-section-title">{{ result.detail_title|default:"Dettaglio" }}</h2>
       <span class="rc-note-inline">{{ rows|length }} righe</span>
     </div>
     {% if rows %}
@@ -78,6 +78,29 @@
       <div class="rc-card rc-empty">Nessuna riga da segnalare.</div>
     {% endif %}
   </section>
+
+  {% for t in result.tabelle %}
+    <section class="rc-group">
+      <div class="rc-group-head">
+        <h2 class="rc-section-title">{{ t.title }}</h2>
+        <span class="rc-note-inline">{{ t.rows|length }} righe</span>
+      </div>
+      {% if t.rows %}
+        <div class="rc-table-wrap">
+          <table class="rc-table">
+            <thead><tr>{% for col in t.columns %}<th>{{ col }}</th>{% endfor %}</tr></thead>
+            <tbody>
+              {% for values, tone in t.righe_con_tono %}
+                <tr{% if tone %} class="tone-{{ tone }}"{% endif %}>{% for v in values %}<td>{{ v }}</td>{% endfor %}</tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="rc-card rc-empty">{{ t.empty }}</div>
+      {% endif %}
+    </section>
+  {% endfor %}
 
   {% if result.notes %}
     <ul class="rc-card rc-notes">{% for n in result.notes %}<li>{{ n }}</li>{% endfor %}</ul>
