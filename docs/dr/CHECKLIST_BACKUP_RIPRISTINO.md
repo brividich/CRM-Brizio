@@ -100,3 +100,19 @@ Ordine: R0 → R0.3 plan/revisione/run → S1 → recovery FULL + log orario →
 - [ ] PR: da aprire a mano dopo R0→R3 (oppure con base `feature/recovery-tool`) — compare `main...feature/recovery-wizard`; testo nello scratchpad `pr_r4.md`
 - [B] Stampare il runbook per la Direzione, copiare il PDF sul NAS, compilare i contatti nella copia stampata
 - [B] Prima prova di ripristino completo su VM isolata (trimestrale) con il kit custodito
+
+## Backup v2 — terza copia, integrità, manutenzione DB, report, notifiche (29-30/11/2026)
+
+Specifica: [BUILD_SPEC_BACKUP_V2_20261129.md](BUILD_SPEC_BACKUP_V2_20261129.md) (stato misurato, blocchi B0-B9, decisioni D1-D10 in §7, azioni [B] in §5). Merge in `main` (non in `release/prod`, nessun deploy):
+
+- [x] B0 Fondazione: tipi `offsite`/`checkdb`/`maintenance`, esito `skipped`, modello `DbIntegrityCheck` (`monitoring 0005`) — merge `c5968c6ac`
+- [x] B1 Audit policy v6 (classe B per i diari tecnici di registro_log e security, classe D del riepilogo di `ArticoloPN`, `BUSINESS_FULL_MODELS`, `core.W004`), `audit_archive --modulo`, pulizia `django_cache` a lotti — merge `d6b0bd76c`
+- [x] B2 Compressione (`BACKUP_COMPRESSION=auto`), LOG con recovery SIMPLE = un «Saltato» al giorno, zip della release copiato da `deploy-release.ps1` o ricostruito — merge `732ffa89b`
+- [x] B7 Indici di copertura che sostituiscono quelli esistenti (`produzione 0015`, `security 0046`, `core 0118`) e query più leggere — merge `2a96d7e17`
+- [x] B3 CHECKDB logico completo nella prova di ripristino, `hub_db_checkdb`, check `db_integrity`, avvisi bloccanti/non bloccanti del piano — merge `8ce85b8df`
+- [x] B4 Terza copia fuori sede immutabile (Azure Blob con `azure-storage-blob`, cifratura AES-256-GCM, `hub_offsite_fetch`, `--from-offsite`, check `backup_offsite`; AzCopy valutato, `BACKUP TO URL` solo citato) — merge `c325963d1`
+- [x] B8 Manutenzione DB con Ola Hallengren (`IndexOptimize` + `CommandLog`, script in `deployment/sql/ola/`), `hub_db_maintenance`, schedule `db_maintenance` 00:30, pulizie fuori dalla finestra dei backup — merge `7b5314b45`
+- [x] B5 Allarmi a tre livelli (critico anche nelle ore di silenzio, WARN > 24 h in-app, rientro), sezione «Backup» del digest — merge `21b2c1bb5`
+- [x] B6 Report «Backup e integrità» (PDF/XLSX, Centro report settimanale e mensile, permesso `report_conformita.backup.view`) — merge `6995a2c1e`
+- [x] B9 Documentazione (`BACKUP_MOTORE.md`, `DR_PLAN.md` v2, `RUNBOOK_RIPRISTINO.md` v2 + PDF con scenario E «Ripristino dalla copia fuori sede», `AUDIT_POLICY.md`), guide in-app (amministrazione, emergenza), `schema_db.py` (copia fuori sede, Ola Hallengren), `docs/AUTOMAZIONI.md` rigenerato, guida release PDF (copia del pacchetto)
+- [B] Azioni dopo il deploy, in ordine: §5 della specifica (deploy + `migrate` + `setup_q_schedules` + riavvio qcluster, installazione Ola Hallengren, doctor, `audit_archive --modulo`, FULL compresso, zip in `shared\packages`, storage fuori sede e task `-IncludeOffsite`, Recovery Kit, manutenzione, recovery FULL, account dei task, share dedicata, snapshot immutabili DSM 7.2+)

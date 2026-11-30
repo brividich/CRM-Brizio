@@ -180,10 +180,24 @@ GUIDA = {
                     ("RPO attuale", "quanto tempo di lavoro si perderebbe se il server si rompesse adesso: minuti dall'ultimo punto ripristinabile. "
                                     "Con i backup orari del log resta sotto l'ora (07–21); senza, arriva fino a un giorno."),
                     ("Ultimo backup completo", "data dell'ultimo backup del database riuscito e verificato. Verde fino a 26 ore, giallo fino a 50, poi rosso."),
-                    ("Catena dei log", "i backup orari del log devono essere continui: «Interrotta» vuol dire che serve subito un nuovo backup completo."),
+                    ("Catena dei log", "i backup orari del log devono essere continui: «Interrotta» vuol dire che serve subito un nuovo backup completo. "
+                                       "Con il database in recovery SIMPLE il log non si salva: il task registra un solo esito «Saltato» al giorno, "
+                                       "senza avvisi (il punto di ripristino è l'ultimo backup completo)."),
+                    ("Copia fuori sede", "la terza copia, su un archivio a oggetti fuori dall'azienda con blocco di immutabilità: il portale scrive "
+                                         "ma non può cancellare. Ogni domenica alle 06:30 salgono i backup completi già verificati (uno a settimana per 8 "
+                                         "settimane, uno al mese per 12 mesi), l'ultimo dei file e l'ultima fotografia della macchina. La tessera mostra "
+                                         "l'ultimo caricamento, i set remoti e la prossima scadenza di immutabilità. Verde fino a 8 giorni dall'ultimo "
+                                         "caricamento riuscito, giallo fino a 14 (anche se un set è fermato dall'allarme dimensione o la copia è su "
+                                         "una cartella), rosso oltre o se l'ultimo giro è fallito. Spenta finché non si impostano BACKUP_OFFSITE_* nel .env."),
                     ("Ultima prova di ripristino", "ogni domenica il portale ripristina l'ultimo backup su una copia (nome che finisce con _drill), "
-                                                   "controlla integrità, migrazioni, numero di righe e che i documenti cifrati si aprano, poi cancella la copia. "
-                                                   "Verde se l'ultima prova riuscita ha meno di 8 giorni, giallo fino a 35."),
+                                                   "controlla integrità (CHECKDB logico completo), migrazioni, numero di righe e che i documenti cifrati "
+                                                   "si aprano, poi cancella la copia. Verde se l'ultima prova riuscita ha meno di 8 giorni, giallo fino a 35. "
+                                                   "Sotto ogni prova compaiono «Avviso:» e «Nota:»: le note (zip della release ricostruito, release con hotfix) "
+                                                   "non cambiano l'esito, che resta «OK»."),
+                    ("Integrità DB", "esito dei DBCC CHECKDB, fatti sulla copia della prova di ripristino e, se attivato, sul database vivo la prima "
+                                     "domenica del mese alle 01:00. Verde con un controllo logico completo riuscito da non più di 8 giorni; giallo se "
+                                     "c'è solo il controllo fisico (PHYSICAL_ONLY) o l'ultimo riuscito ha tra 8 e 35 giorni; rosso con CHECKDB con "
+                                     "errori o nessun controllo riuscito da oltre 35 giorni. Gli ultimi 10 controlli sono in «Controlli di integrità»."),
                     ("Capacità database", "spazio usato rispetto al limite di SQL Server Express (10 GB fino al 2022, 50 GB con il 2025). Giallo dal 70%, rosso dall'85%."),
                     ("Recovery Kit", "il file cifrato con .env e chiavi, custodito fuori dal server. «Da rigenerare» se dopo l'ultima esportazione "
                                      "sono cambiati il .env o le chiavi."),
@@ -205,6 +219,12 @@ GUIDA = {
                     "(deployment\\RUNBOOK_RIPRISTINO.pdf, da tenere stampato).",
                     "Dati cancellati per errore: manage.py hub_restore_drill --stopat \"AAAA-MM-GG HH:MM\" --keep crea una copia del database "
                     "a quel momento (nome che finisce con _drill) da cui recuperare le righe; poi la copia si elimina.",
+                    "NAS perso o cifrato: manage.py hub_offsite_fetch --latest --to <cartella> scarica dalla copia fuori sede l'ultimo backup "
+                    "completo con file, fotografia della macchina e zip della release, verifica ogni impronta e ricrea una cartella dei backup "
+                    "su cui si usano gli stessi strumenti (restore-host.ps1 -BackupTarget <cartella>). Serve il Recovery Kit: la copia è cifrata "
+                    "con la chiave che sta nel .env.",
+                    "Controllo di integrità sul database vivo: manage.py hub_db_checkdb (logico completo) o --physical; registra l'esito fra i "
+                    "«Controlli di integrità» e come esecuzione «Controllo integrità».",
                 ]),
                 ("p", "Manutenzione DB: ogni notte alle 00:30 il lavoro «db_maintenance» riorganizza gli indici con almeno 1000 pagine "
                       "frammentati dal 5% e ricostruisce quelli dal 30%, e aggiorna le statistiche modificate, per al massimo 75 minuti "

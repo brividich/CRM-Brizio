@@ -401,6 +401,11 @@ story += section('10. FAQ', s)
 for q, a in [
     ('Il .zip viene rilevato automaticamente?',
      'Si. Il Release Manager cerca il .zip piu recente in shared\\packages\\ e lo preseleziona.'),
+    ('Se il .zip parte da un\'altra cartella (es. dal PC di sviluppo)?',
+     'Dalla 1.10.0 deploy-release.ps1, dopo l\'estrazione, copia il pacchetto in shared\\packages\\ con verifica SHA-256 '
+     'e scrive PACKAGE=, PACKAGE_SHA256= e PACKAGE_SOURCE= in .release_info; in shared\\packages\\ restano gli ultimi 5 zip '
+     'piu quello attivo. Serve al backup HOST, che salva lo zip esatto della release attiva per il ripristino. '
+     'Se la copia non riesce il deploy prosegue con un avviso.'),
     ('Posso deployare la stessa release piu volte?',
      'Si. Ogni esecuzione crea una nuova directory releases\\YYYYMMDD_HHmmss\\ e aggiorna la junction.'),
     ('Cosa succede se migrate fallisce?',

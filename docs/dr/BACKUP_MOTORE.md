@@ -78,6 +78,8 @@ I file privati restano cifrati come sono: il backup non li decifra mai.
 | `hub_offsite_fetch --set <id> --to <dir>` | scarica un set dalla copia fuori sede e ricrea un target usabile dagli strumenti di ripristino | 0 / 2 |
 | `hub_backup_verify --latest` · `--set <id>` · `--chain` | ricalcola gli hash, riporta il `.bak` in staging per `VERIFYONLY`, controlla la catena LSN | idem |
 | `hub_backup_doctor [--offline] [--json]` | capacità, audit, cache (R0) + target, staging, `BACKUP_ENV_DIR`, recovery model, freschezza dei set, prova di ripristino, task, nomi del portale | 0 / 1 / 2 |
+| `hub_db_checkdb [--physical] [--database X] [--first-sunday-only] [--json]` | `DBCC CHECKDB` sul database vivo (logico completo, `--physical` = `PHYSICAL_ONLY`) per HUB e `BACKUP_EXTRA_DATABASES`; un `DbIntegrityCheck` per database e un `BackupRun` «Controllo integrità» (vedi «Integrità del database») | 0 / 1 / 2 |
+| `hub_db_maintenance [--apply] [--max-minutes 75] [--json]` | manutenzione di indici e statistiche con Ola Hallengren; senza `--apply` è un'anteprima (vedi «Manutenzione DB») | |
 | `hub_backup_set_recovery --full [--confirm]` | recovery FULL + backup FULL immediato, che avvia la catena (`--simple` per tornare indietro) | |
 | `backup_portale` | wrapper compatibile: `hub_backup --type all` + retention. Il vecchio task del wizard continua a funzionare | |
 
@@ -243,6 +245,7 @@ Il task `OFFSITE` è fra quelli attesi dal doctor solo se `BACKUP_OFFSITE_BACKEN
 | `…-DRILL` (`-IncludeDrill`, blocco R2) | domenica 04:00 | `hub_restore_drill` |
 | `…-OFFSITE` (`-IncludeOffsite`) | domenica 06:30, limite 6 ore | `hub_backup --type offsite` |
 | `…-DRILL-OFFSITE` (`-IncludeOffsite` con `-IncludeDrill`) | domenica 05:00, lavora solo la prima del mese | `hub_restore_drill --from-offsite --first-sunday` |
+| `…-CHECKDB` (`-IncludeCheckdb`) | domenica 01:00, lavora solo la prima del mese | `hub_db_checkdb --physical --first-sunday-only` |
 | `…-AUDIT` (`-AuditArchiveDir`) | domenica 05:30 | `audit_archive --run` (classi B/C) |
 | `…-AUDIT-BUSINESS` (`-IncludeBusinessArchive`, solo dopo S1) | ogni 4 settimane, domenica 06:00 | `audit_archive --category business --older-than-months 60` |
 
@@ -259,7 +262,20 @@ Cosa fa lo script:
 - Per default delega a `hub_backup --type all` (`-UseHubBackup`). Con `-UseHubBackup:$false` usa il percorso storico.
 - I parametri esistenti restano invariati.
 
+## Integrità del database
+
+- **Sulla copia della prova di ripristino** (ogni domenica alle 04:00): CHECKDB logico completo, costo zero sul database vivo.
+- **Sul database vivo** (facoltativo, decisione D6): `register-backup-tasks.ps1 -IncludeCheckdb` registra `…-CHECKDB` la domenica alle 01:00 (fuori da FULL 02:00 e prova 04:00), che lavora solo la prima domenica del mese con `PHYSICAL_ONLY`; aggiorna `LastGoodCheckDbTime` di SQL Server.
+- Esiti in `monitoring.DbIntegrityCheck` (origine «Copia della prova di ripristino» o «Database vivo», modo fisico/logico, durata, FULL di partenza, errore) e, per il database vivo, `BackupRun` tipo «Controllo integrità».
+- Check `db_integrity` (salute, doctor, pagina): soglie nella tabella dei controlli; un CHECKDB con errori è uno stato critico (mail anche di notte).
+
+## Manutenzione DB
+
+Indici e statistiche di tutto il database con la SQL Server Maintenance Solution di Ola Hallengren (`dbo.IndexOptimize`, `dbo.CommandLog`), script originali in `deployment/sql/ola/`, installati dall'amministratore con `sqlcmd` (comandi nel README accanto). Il portale li chiama dal lavoro `db_maintenance` (ogni notte alle 00:30, al massimo 75 minuti, prima del FULL delle 02:00), da `hub_db_maintenance --apply` o dai pulsanti di Hub → «Database» e della pagina «Backup e ripristino». Soglie: indici da 1.000 pagine, riorganizzati dal 5% e ricostruiti dal 30%, statistiche solo se modificate, `@LockTimeout = 30`. Esito in `BackupRun` tipo «Manutenzione DB» con oggetti trattati, durate ed errori; senza procedure installate l'esecuzione è «Saltato» e il check `db_maintenance` avvisa. Dettaglio: [docs/moduli/core.md](../moduli/core.md).
+
 ## Ordine di attivazione in produzione (lo esegue Brizio)
+
+Per le novità di Backup v2 (compressione, integrità, copia fuori sede, manutenzione) l'elenco aggiornato delle azioni dopo il deploy è nella §5 di [BUILD_SPEC_BACKUP_V2_20261129.md](BUILD_SPEC_BACKUP_V2_20261129.md#5-azioni-dopo-il-deploy-b-in-ordine). Attivazione iniziale del motore (ottobre 2026):
 
 1. Deploy della release che contiene R0 e R1.
 2. In `config\.env`: `BACKUP_TARGET=\\<nas>\hub-backup`, `BACKUP_ENV_DIR=\\<share segreti>\hub-env`, `HUB_PUBLIC_HOSTNAME`, `HUB_ALT_HOSTNAMES`.
@@ -292,12 +308,21 @@ I controlli di salute stanno in `monitoring/health.py`. Entrano in `/readyz`, ma
 | `backup_log` | nella finestra 07–21, ultimo log OK < 2 h | log in ritardo | catena interrotta |
 | `restore_drill` | ultima prova riuscita < 8 giorni | < 35 giorni, mai eseguita, o ultima prova fallita | oltre 35 giorni |
 | `backup_offsite` | ultimo caricamento fuori sede riuscito ≤ 8 giorni | ≤ 14 giorni, mai caricato, set fermato dall'allarme dimensione, backend `unc` | oltre 14 giorni o ultimo giro fallito (SKIPPED se non configurata) |
+| `db_integrity` | controllo logico completo riuscito ≤ 8 giorni | solo controllo fisico negli ultimi 8 giorni, ultimo riuscito tra 8 e 35 giorni, nessun controllo registrato | CHECKDB con errori, nessun controllo riuscito da oltre 35 giorni |
+| `db_maintenance` | ultima manutenzione riuscita ≤ 48 h | oltre 48 h, ultima fallita, Ola Hallengren non installata | mai |
 | `recovery_kit` | kit allineato a `.env` e chiavi | kit assente o non allineato | — |
 | `db_capacity` | < 70% del limite dell'edizione | ≥ 70% | ≥ 85% |
 
 Fuori dalla finestra oraria il log non viene controllato. Con recovery SIMPLE il check del log risulta SKIPPED e il task LOG registra un solo esito «Saltato» al giorno.
 
-Lo schedule django-q `backup_health_alert` (ogni 30 minuti) apre o chiude una segnalazione nella centrale per ogni WARN/FAIL. Manda la mail agli amministratori **solo per i FAIL**, con dedup e quiet hours. L'alert dell'assistente AI non include più questi check.
+Lo schedule django-q `backup_health_alert` (ogni 30 minuti, regole in `monitoring/backup_alerts.py`) apre o chiude una segnalazione nella centrale per ogni WARN/FAIL:
+
+- **stato critico** (nessun FULL riuscito da oltre 50 ore, CHECKDB con errori, `backup_offsite` FAIL, set fuori sede fermato dall'allarme dimensione): segnalazione CRITICA, mail agli amministratori **anche nelle ore di silenzio** (18-8) con promemoria ogni 24 ore (`MONITORING_BACKUP_CRITICAL_REMINDER_SECONDS`) e messaggio sui canali Teams del Security Center, una volta per segnalazione;
+- **altri FAIL**: segnalazione alta, mail con dedup e ore di silenzio;
+- **WARN aperto da oltre 24 ore**: una notifica in-app al giorno agli amministratori di portale (tipo `monitoring_backup_avviso`, con push);
+- **rientro**: «tornato regolare» (notifica, mail `[BACKUP OK]` se era partita la mail) solo se per quel controllo era partito un avviso.
+
+Il digest delle 07:00 ha la sezione «Backup» (ultimo FULL e dimensione, LOG, FILES, HOST, copia fuori sede, prova di ripristino e RTO, integrità, crescita del FULL in 7 giorni, manutenzione). L'alert dell'assistente AI non include più questi check.
 
 Il digest giornaliero mostra «Servizi degradato» finché i backup non sono attivi: è voluto.
 
@@ -309,16 +334,21 @@ Si apre da Monitoring → Centrale di comando → «💾 Backup e ripristino» (
   - RPO attuale (minuti dall'ultimo punto ripristinabile, calcolato dal piano di ripristino);
   - ultimo FULL;
   - catena dei log;
+  - copia fuori sede (ultimo caricamento, set remoti, prossima scadenza di immutabilità);
   - ultima prova di ripristino con l'RTO misurato;
+  - integrità DB (check `db_integrity`, con `LastGoodCheckDbTime`);
   - capacità del DB;
   - Recovery Kit.
 - **Azioni**:
   - «Verifica ora»: accoda `core.backup_engine.tasks.verify_task`; l'esito compare come `BackupRun` di tipo verifica;
+  - «📄 Report»: report di conformità «Backup e integrità» (PDF ed Excel, pianificabile dal Centro report);
+  - «Esegui ora la manutenzione» (riquadro «Manutenzione DB»);
   - download di `restore-plan.json` per un punto nel tempo.
 - **Tabelle**:
   - esecuzioni, con filtri per tipo, esito e periodo;
   - dettaglio di ogni set, con manifest leggibile;
-  - ultime prove di ripristino.
+  - ultime prove di ripristino, con «Avviso:» e «Nota:» sotto ciascuna;
+  - controlli di integrità (ultimi 10).
 
 Da questa pagina **non si può ripristinare nulla**.
 
@@ -328,12 +358,12 @@ Da questa pagina **non si può ripristinare nulla**.
 2. Se il DB × 1,1 non entra nello staging, non parte e registra un WARNING.
 3. Esegue `RESTORE DATABASE <db>_drill … WITH MOVE, NORECOVERY, CHECKSUM`, poi i log in sequenza, poi `RECOVERY` (con `STOPAT`).
 4. Sulla copia controlla:
-   - `DBCC CHECKDB` (`PHYSICAL_ONLY` per default, `BACKUP_DRILL_CHECKDB_MODE=full` per il controllo completo);
+   - `DBCC CHECKDB` logico completo (`BACKUP_DRILL_CHECKDB_MODE=full`, default; `physical` = `PHYSICAL_ONLY`), con un `DbIntegrityCheck` per database: un errore porta la prova a «fallita» senza saltare gli altri controlli;
    - migrazioni identiche al manifest;
    - righe delle tabelle chiave entro `BACKUP_DRILL_ROW_TOLERANCE_PCT` (5%).
 5. Decifra in memoria `BACKUP_DRILL_DECRYPT_SAMPLES` (5) file per radice privata con la chiave corrente.
 6. Esegue sempre `DROP DATABASE <db>_drill` nel `finally` e ripulisce lo staging.
-7. Registra un `RestoreDrill` con l'RTO della sola parte DB e l'esito di ogni controllo.
+7. Registra un `RestoreDrill` con l'RTO della sola parte DB e l'esito di ogni controllo. Degli avvisi del piano contano solo i **bloccanti**: le note (`release_zip_rebuilt`, `release_from_hotfix`, elenco `NON_BLOCKING_CODES` in `restore_plan.py`) lasciano la prova «OK».
 
 Guardie: il nome della copia finisce sempre con `_drill` e non si usa mai `WITH REPLACE`. Anche i DB di `BACKUP_EXTRA_DATABASES` vengono ripristinati su una copia `_drill`, controllati e poi eliminati.
 
