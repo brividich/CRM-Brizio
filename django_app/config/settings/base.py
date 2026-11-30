@@ -882,6 +882,26 @@ BACKUP_DRILL_TABLES = env_list(
 )
 # Nome ambiente nei percorsi dei backup (prod/test); vuoto = dedotto dal modulo settings.
 BACKUP_ENV_NAME = env("BACKUP_ENV_NAME", "").strip().lower()
+# Terza copia fuori sede immutabile (hub_backup --type offsite). Tutto spento finché BACKEND è vuoto.
+# BACKEND: "" | azure | unc (s3 non incluso). URL: contenitore Azure (https://<account>.blob.core.windows.net/<contenitore>)
+# oppure cartella/share per unc. CREDENTIAL_REF è un RIFERIMENTO, mai il segreto: thumbprint:<impronta del
+# certificato in LocalMachine\My> | cert-file:<percorso> | env:<NOME variabile con il token SAS> | vuoto.
+BACKUP_OFFSITE_BACKEND = env("BACKUP_OFFSITE_BACKEND", "").strip().lower()
+BACKUP_OFFSITE_URL = env("BACKUP_OFFSITE_URL", "").strip()
+BACKUP_OFFSITE_CREDENTIAL_REF = env("BACKUP_OFFSITE_CREDENTIAL_REF", "").strip()
+BACKUP_OFFSITE_TENANT_ID = env("BACKUP_OFFSITE_TENANT_ID", "").strip()     # app Entra della copia fuori sede
+BACKUP_OFFSITE_CLIENT_ID = env("BACKUP_OFFSITE_CLIENT_ID", "").strip()
+# unlocked = blocco di prova (il primo mese), locked = definitivo: nessuno può più accorciarlo.
+BACKUP_OFFSITE_LOCK_MODE = env("BACKUP_OFFSITE_LOCK_MODE", "unlocked").strip().lower()
+BACKUP_OFFSITE_KEEP_WEEKLY = int(env("BACKUP_OFFSITE_KEEP_WEEKLY", "8") or "8")
+BACKUP_OFFSITE_KEEP_MONTHLY = int(env("BACKUP_OFFSITE_KEEP_MONTHLY", "12") or "12")
+BACKUP_OFFSITE_BLOCK_MB = int(env("BACKUP_OFFSITE_BLOCK_MB", "16") or "16")
+BACKUP_OFFSITE_VERIFY_SAMPLE = env("BACKUP_OFFSITE_VERIFY_SAMPLE", "monthly").strip().lower()   # monthly|always|off
+BACKUP_OFFSITE_MAX_HOURS = float(env("BACKUP_OFFSITE_MAX_HOURS", "6") or "6")
+BACKUP_OFFSITE_SIZE_ALERT_PCT = float(env("BACKUP_OFFSITE_SIZE_ALERT_PCT", "50") or "50")
+# Cifratura lato client AES-256-GCM: 32 byte in base64. Vive nel .env, quindi entra nel Recovery Kit:
+# senza questa chiave i set fuori sede non si aprono. Vuota = i file salgono come sono sul NAS.
+BACKUP_OFFSITE_ENCRYPTION_KEY = env("BACKUP_OFFSITE_ENCRYPTION_KEY", "").strip()
 # Nomi del portale (decisione 16/10/2026): canonico pubblico + alternativi interni.
 HUB_PUBLIC_HOSTNAME = env("HUB_PUBLIC_HOSTNAME", "").strip().lower()
 HUB_ALT_HOSTNAMES = [h.lower() for h in env_list("HUB_ALT_HOSTNAMES", [])]

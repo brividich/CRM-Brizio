@@ -58,8 +58,9 @@ def _free_mb(path: Path) -> int | None:
         return None
 
 
-def _decrypt_samples(cfg: BackupConfig, plan: dict, n: int, rng: random.Random) -> dict:
-    """Decifra in memoria N file per radice privata dallo snapshot dei file del piano."""
+def _decrypt_samples(cfg: BackupConfig, plan: dict, n: int, rng: random.Random, object_fetcher=None) -> dict:
+    """Decifra in memoria N file per radice privata dallo snapshot dei file del piano.
+    ``object_fetcher(sha)`` (drill dalla copia fuori sede) scarica al bisogno il file campione."""
     from core.encrypted_storage import decrypt_bytes, is_encrypted
 
     if not plan.get("files_index"):
@@ -76,6 +77,8 @@ def _decrypt_samples(cfg: BackupConfig, plan: dict, n: int, rng: random.Random) 
         for rel, e in sample:
             obj = files_mod.object_path(cfg.objects_root, e["sha256"])
             try:
+                if object_fetcher is not None and not obj.is_file():
+                    obj = Path(object_fetcher(e["sha256"]))
                 data = obj.read_bytes()
                 res["checked"] += 1
                 if is_encrypted(data):
@@ -106,15 +109,20 @@ def _check_rows(expected: dict, actual: dict, tolerance_pct: float) -> tuple[boo
 
 
 def run_drill(cfg: BackupConfig, *, stopat: datetime | None = None, sql: SqlServer | None = None,
-              samples: int | None = None, seed: int | None = None, record: bool = True, keep: bool = False) -> dict:
+              samples: int | None = None, seed: int | None = None, record: bool = True, keep: bool = False,
+              origin: dict | None = None, object_fetcher=None) -> dict:
     """``keep=True`` (recupero selettivo dopo una cancellazione per errore) lascia la copia
-    ``<db>_drill`` sull'istanza: va eliminata a mano quando i dati sono stati recuperati."""
+    ``<db>_drill`` sull'istanza: va eliminata a mano quando i dati sono stati recuperati.
+    ``origin``/``object_fetcher``: prova fatta sui set scaricati dalla copia fuori sede
+    (``offsite.drill_from_offsite``); l'origine finisce fra i controlli della prova."""
     started = timezone.now()
     result: dict = {"status": "running", "checks": {}, "error": "", "full_set_id": "", "last_log_set_id": "",
                     "rto_seconds": None, "point_in_time": stopat.isoformat() if stopat else None}
     staging = cfg.staging / cfg.env / "drill"
     created_dbs: list[str] = []
     sql_client = None
+    if origin:
+        result["checks"]["origine"] = dict(origin)
     try:
         plan = build_plan(cfg.env_root, stopat)
         result["full_set_id"] = plan["full_set_id"]
@@ -195,7 +203,7 @@ def run_drill(cfg: BackupConfig, *, stopat: datetime | None = None, sql: SqlServ
                                     float(getattr(settings, "BACKUP_DRILL_ROW_TOLERANCE_PCT", 5)))
         result["checks"]["row_counts"] = {"status": "ok" if ok_rows else "failed", "tables": rows}
         n = samples if samples is not None else int(getattr(settings, "BACKUP_DRILL_DECRYPT_SAMPLES", 5))
-        result["checks"]["decrypt"] = _decrypt_samples(cfg, plan, n, random.Random(seed))
+        result["checks"]["decrypt"] = _decrypt_samples(cfg, plan, n, random.Random(seed), object_fetcher)
 
         states = [c.get("status") for c in result["checks"].values()]
         result["status"] = "failed" if "failed" in states else ("warning" if "warning" in states or plan["warnings"] else "ok")

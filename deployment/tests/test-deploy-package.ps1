@@ -110,6 +110,23 @@ Check "avviso task LOG con recovery SIMPLE" {
     if ((Get-LogTaskRecoveryWarning -RecoveryModels @{}) -ne '') { throw 'nessun dato non deve avvisare' }
 }
 
+Check "avviso task OFFSITE senza copia fuori sede configurata" {
+    $none = Get-OffsiteTaskWarning -Backend ''
+    if ($none -notlike '*BACKUP_OFFSITE_BACKEND non impostato*') { throw "vuoto: $none" }
+    $unc = Get-OffsiteTaskWarning -Backend ' UNC '
+    if ($unc -notlike '*non e'' immutabile*') { throw "unc: $unc" }
+    if ((Get-OffsiteTaskWarning -Backend 'azure') -ne '') { throw 'azure non deve avvisare' }
+    if ((Get-OffsiteTaskWarning -Backend '"Azure"') -ne '') { throw 'azure fra virgolette non deve avvisare' }
+    if ((Get-OffsiteTaskWarning -Backend 'altro') -notlike '*non e'' un backend previsto*') { throw 'backend sconosciuto' }
+}
+
+Check "task OFFSITE e DRILL-OFFSITE in register-backup-tasks.ps1" {
+    $src = Get-Content -LiteralPath (Join-Path $scripts 'register-backup-tasks.ps1') -Raw
+    if ($src -notmatch '\[switch\]\$IncludeOffsite') { throw 'manca -IncludeOffsite' }
+    if ($src -notmatch 'Kind = "OFFSITE"; Args = "hub_backup --type offsite --env \$Environment"; At = "06:30"; Schedule = "Weekly"') { throw 'task OFFSITE domenica 06:30' }
+    if ($src -notmatch 'Kind = "DRILL-OFFSITE"; Args = "hub_restore_drill --from-offsite --first-sunday') { throw 'task DRILL-OFFSITE' }
+}
+
 if ($failures) { Write-Host "$failures test falliti" -ForegroundColor Red; exit 1 }
 Write-Host "Tutti i test superati" -ForegroundColor Green
 exit 0

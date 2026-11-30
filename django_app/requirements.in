@@ -27,6 +27,9 @@ reportlab>=5.0.1                # generazione PDF
 python-docx>=1.2.0              # export Word MOD.128 (Mappa processi e qualifiche)
 pymupdf>=1.28.0                   # rendering PDF->PNG (import slide e-learning da PPTX/PDF)
 
+# --- Backup: terza copia fuori sede immutabile (BACKUP_OFFSITE_BACKEND=azure) ---
+azure-storage-blob>=12.31,<13   # Azure Blob: upload a blocchi con ripresa e immutabilità per versione (hub_backup --type offsite)
+
 # --- Task queue ---
 django-q2>=1.7,<2               # code automazioni e task asincroni
 croniter>=6.2.4                   # richiesto da django-q2 per gli Schedule di tipo CRON (report scadenze)

@@ -72,6 +72,19 @@
       <div class="note">{{ c.message }}</div>
     </a>
     {% endwith %}
+    {% with c=by_name.backup_offsite %}
+    <a class="bk-tile {% if c.status == 'ok' %}ok{% elif c.status == 'fail' %}fail{% elif c.status == 'warn' %}warn{% else %}skip{% endif %} kpi-link" href="{% url 'monitoring_admin:backup_status' %}?kind=offsite#esecuzioni" title="Apri l'elenco filtrato: caricamenti della copia fuori sede">
+      <h3>Copia fuori sede</h3>
+      {% if offsite.configured %}
+        <div class="val">{% if offsite.last_upload %}{{ offsite.last_upload|date:"d/m H:i" }}{% else %}Mai{% endif %}</div>
+        <div class="note">{{ offsite.remote_sets }} set remoti ({{ offsite.remote_full }} FULL) · {% if offsite.next_expiry %}prossima scadenza di immutabilità {{ offsite.next_expiry|date:"d/m/Y" }}{% else %}nessun set sotto blocco{% endif %} · {{ offsite.backend_label }}, {{ offsite.lock_label }}{% if offsite.encrypted %}, cifrata{% endif %}</div>
+        {% if offsite.blocked %}<div class="note">⚠ {{ offsite.blocked|length }} set fermati dall'allarme dimensione</div>{% endif %}
+      {% else %}
+        <div class="val">Non attiva</div>
+        <div class="note">{{ c.message }}</div>
+      {% endif %}
+    </a>
+    {% endwith %}
     {% with c=by_name.restore_drill %}
     <a class="bk-tile {% if c.status == 'ok' %}ok{% elif c.status == 'fail' %}fail{% elif c.status == 'warn' %}warn{% else %}skip{% endif %} kpi-link" href="#prove" title="Vai alle prove di ripristino">
       <h3>Ultima prova di ripristino</h3>

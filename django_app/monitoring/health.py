@@ -511,8 +511,8 @@ def check_audit_growth() -> CheckResult:
 # pubblico finiscono solo nome e stato (to_public_payload).
 # ──────────────────────────────────────────────────────────────────────────────
 
-BACKUP_CHECK_NAMES = frozenset({"backup_full", "backup_log", "restore_drill", "recovery_kit", "db_capacity",
-                                "audit_growth"})
+BACKUP_CHECK_NAMES = frozenset({"backup_full", "backup_log", "backup_offsite", "restore_drill", "recovery_kit",
+                                "db_capacity", "audit_growth"})
 _LEVEL_TO_STATUS = {"ok": STATUS_OK, "info": STATUS_SKIPPED, "warning": STATUS_WARN, "critical": STATUS_FAIL}
 
 
@@ -538,6 +538,13 @@ def check_backup_log() -> CheckResult:
     from core.backup_engine import doctor
 
     return _backup_check("backup_log", doctor.log_check)
+
+
+def check_backup_offsite() -> CheckResult:
+    """Copia fuori sede: letta dallo stato su file, mai una chiamata al provider (gira ogni 30 minuti)."""
+    from core.backup_engine import doctor
+
+    return _backup_check("backup_offsite", doctor.offsite_check)
 
 
 def check_restore_drill() -> CheckResult:
@@ -568,8 +575,8 @@ def check_db_capacity() -> CheckResult:
 
 
 def run_backup_checks() -> list[CheckResult]:
-    return [_timed(f) for f in (check_backup_full, check_backup_log, check_restore_drill, check_recovery_kit,
-                                check_db_capacity, check_audit_growth)]
+    return [_timed(f) for f in (check_backup_full, check_backup_log, check_backup_offsite, check_restore_drill,
+                                check_recovery_kit, check_db_capacity, check_audit_growth)]
 
 
 _BACKUP_ALERT_STATE_KEY = "monitoring:backup-alert:fingerprint"
@@ -691,6 +698,7 @@ _CHECK_REGISTRY: dict[str, str] = {
     "audit_growth": "check_audit_growth",
     "backup_full": "check_backup_full",
     "backup_log": "check_backup_log",
+    "backup_offsite": "check_backup_offsite",
     "restore_drill": "check_restore_drill",
     "recovery_kit": "check_recovery_kit",
     "db_capacity": "check_db_capacity",
