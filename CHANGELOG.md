@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Asset: «Porta qui file da altre cartelle» nei Documenti
+- Lo spostamento dei file si faceva solo partendo dalla cartella di origine («Sposta i selezionati in»): dalla cartella di arrivo, soprattutto se vuota (es. una cartella «solo qui» appena creata), non c'era modo di portarci file già caricati altrove. Ora ogni cartella ha «Porta qui file da altre cartelle (N)»: elenca i file caricati delle altre cartelle dell'asset, raggruppati per cartella e sottocartella, con casella «tutti» per cartella; «Porta in «…»» usa la stessa azione `sposta_documenti` (sottocartella di caricamento conservata). Nessuna migrazione; collectstatic (asset_detail.css).
+- File: `django_app/assets/views/asset_detail.py`, `templates/assets/pages/asset_detail.html`, `templates/assets/pages/guida.html`, `static/assets/css/pagine/asset_detail.css`, `tests_cartelle_per_asset.py`, `core/guide_moduli/contenuti/assets.py`.
+
 ### Salute e sicurezza: «Attestati sicurezza» (ISO 45001)
 - Nuova pagina Salute e sicurezza › Attestati («Attestati sicurezza») (`/anagrafica/sicurezza/attestati/`, pulsante anche nel Cruscotto sicurezza): una riga per dipendente e corso di sicurezza (tipo o piano «Sicurezza», corso legato a un rischio, abilitazione di sicurezza, obbligo di legge/Accordo Stato-Regioni: regola scritta in pagina) con ultimo completamento idoneo, scadenza (Valido / In scadenza 90 gg / Scaduto / Senza scadenza), ente, numero e attestato («Apri» o «Manca» con link all'attestato del portale). Filtri dipendente, corso, reparto, scadenza, solo senza attestato, anche ex dipendenti; export Excel/PDF (`sicurezza_attestati` in `exports_formazione.py`); «ZIP attestati» dei file filtrati, una cartella per corso, massimo 500, con audit.
 - Nuova rotta `formazione/attestato/<id>/file/` (`formazione_attestato_file`): apre il file dell'attestato archiviato con il permesso di vista della formazione (prima il link «Apri» della scheda corso passava dal download documenti, riservato ad HR/admin); rispetta le cartelle riservate, audit `ATTESTATO_FORMAZIONE_FILE`.

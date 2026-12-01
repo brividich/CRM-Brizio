@@ -970,6 +970,7 @@ GUIDA = {
             "sintomo": "Devo spostare, scaricare o far scadere dei documenti dell'asset",
             "fare": [
                 "Spunta i file e usa «Sposta i selezionati in» → cartella → «Sposta».",
+                "Dalla cartella di arrivo (anche vuota, es. una cartella «solo qui» appena creata) usa «Porta qui file da altre cartelle»: spunta i file delle altre cartelle e clicca «Porta in «…»».",
                 "«Scarica ZIP (N)» scarica tutta la cartella in un file solo.",
                 "Nella colonna «Scadenza» scegli la data: da 30 giorni prima compare «In scadenza» e il documento entra nello Scadenzario (scheda «Documenti»).",
                 "Per creare un asset simile: «Altro» → «+ Nuovo asset come questo» (categoria, reparto, marca, modello e cartelle, senza i file).",
