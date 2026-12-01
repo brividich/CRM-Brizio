@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Deploy: statici puliti solo dopo l'attivazione (niente più sito senza stile)
+- Il 01/12 il deploy 1.25.0 si è fermato al migrate dopo `collectstatic --clear`: la release 1.24.0 ancora attiva cercava `theme.<hash vecchio>.css`, `home_stanze`, `menu_portale` ecc. ormai cancellati e il sito era senza stile. Ora `collectstatic` gira senza `--clear` (wizard e `deploy-release.ps1`); se il deploy non si attiva, il wizard riporta il manifest alla release attiva. `activate-release.ps1` rilancia `collectstatic` della release target prima dello switch (vale anche per il rollback) e, solo dopo lo smoke test superato, toglie le copie vecchie con il nuovo comando `pulisci_static_orfani` (cancella solo `nome.<hash>.ext` di file del manifest con hash diverso; `--dry-run` per vedere l'elenco).
+- File: `deployment/setup_wizard.py`, `deployment/scripts/deploy-release.ps1`, `deployment/scripts/activate-release.ps1`, `django_app/core/management/commands/pulisci_static_orfani.py`, `django_app/core/test_pulisci_static_orfani.py`, `deployment/README_DEPLOY_IIS_WINDOWS.md`.
+
 ### Deploy: migrate fermo su procedure_refresh 0018 (UnicodeEncodeError)
 - Il deploy 1.25.0 si annullava al migrate: le migrazioni dati CN-SGI 0018-0020 stampano righe con «→» e, con l'output catturato (Release Manager/wizard), Python sul server scrive in cp1252 e va in `UnicodeEncodeError`. Ora stampano con un helper che sostituisce i caratteri non rappresentabili; nessuna modifica ai dati o allo schema.
 - File: `django_app/procedure_refresh/migrations/0018_ripara_rev_dopo_underscore.py`, `0019_uniforma_codici_titoli.py`, `0020_cartella_tipi_nome_bloccato.py`.
