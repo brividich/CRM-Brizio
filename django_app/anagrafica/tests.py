@@ -4503,6 +4503,43 @@ class ImportASRTests(TestCase):
             os.remove(path)
         self.assertEqual(DipendenteQualifica.objects.filter(legacy_anagrafica_id=902).count(), 0)
 
+    def test_import_qualifiche_doppie_non_fermano_il_commit(self):
+        """Due qualifiche dello stesso tipo per la stessa persona (doppioni storici):
+        l'import aggiorna la più recente invece di fermarsi con MultipleObjectsReturned."""
+        import tempfile, os
+        from io import StringIO
+        from django.core.management import call_command
+        from .models import DipendenteAnagraficaCivile, DipendenteQualifica, TipoQualifica
+        with connection.cursor() as cur:
+            cur.execute(
+                "INSERT INTO anagrafica_dipendenti (id, nome, cognome, mansione, attivo) "
+                "VALUES (901, 'Mario', 'Rossi', 'Saldatore', 1)"
+            )
+        DipendenteAnagraficaCivile.objects.create(
+            legacy_anagrafica_id=901, codice_fiscale="RSSMRA80A01H501U"
+        )
+        tipo = TipoQualifica.objects.create(nome="BLSD", categoria=TipoQualifica.CAT_SICUREZZA,
+                                            durata_mesi=36)
+        vecchia = DipendenteQualifica.objects.create(
+            legacy_anagrafica_id=901, tipo=tipo, data_conseguimento=date(2019, 5, 1))
+        recente = DipendenteQualifica.objects.create(
+            legacy_anagrafica_id=901, tipo=tipo, data_conseguimento=date(2021, 5, 1))
+        fd, path = tempfile.mkstemp(suffix=".xlsx")
+        os.close(fd)
+        try:
+            self._build_xlsx(path)
+            prova = StringIO()
+            call_command("import_asr", path, stdout=prova)
+            self.assertIn("Qualifiche doppie (stessa persona e tipo): 1", prova.getvalue())
+            call_command("import_asr", path, "--commit", stdout=StringIO())
+        finally:
+            os.remove(path)
+        recente.refresh_from_db()
+        vecchia.refresh_from_db()
+        self.assertEqual(recente.data_conseguimento, date(2024, 2, 1))
+        self.assertEqual(vecchia.data_conseguimento, date(2019, 5, 1))
+        self.assertEqual(DipendenteQualifica.objects.filter(legacy_anagrafica_id=901, tipo=tipo).count(), 2)
+
     def test_import_match_nome_con_annotazioni(self):
         """Il foglio date può avere il nominativo "sporcato" da annotazioni
         ("(PREPOSTO)", "- PENSIONAMENTO"): la normalizzazione le rimuove e il
