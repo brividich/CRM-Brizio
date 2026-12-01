@@ -201,6 +201,21 @@ class HomeStanzeRenderTests(TestCase):
             self.assertContains(resp, testo)
         self.assertContains(resp, reverse("home_portale:guida"))
 
+    def test_stanza_sapere_cerca_per_te_percorsi_consultazione(self):
+        sh = HubLinkCategory.objects.create(name="IT e accessi", slug="it-s", sezione="self_help", colore="#1f4f86")
+        doc = HubLinkCategory.objects.create(name="Moduli aziendali", slug="moduli-s", sezione="documenti")
+        HubLink.objects.create(category=sh, kind=HubLink.KIND_URL, title="Collegarsi tramite VPN",
+                               sigla="VPN", url="https://e.local/v")
+        HubLink.objects.create(category=doc, kind=HubLink.KIND_URL, title="Modulo rimborso spese",
+                               url="https://e.local/m")
+        resp = self.client.get(reverse("home_portale:index"))
+        for testo in ("Cerca in Sapere", "data-sapere-cerca", reverse("api_global_search"),
+                      reverse("ai_assistant:api_cerca_documenti"), "Per te", "Consultazione",
+                      'data-shelf="doc-moduli-s"', ">MRS<"):
+            self.assertContains(resp, testo)
+        # La risorsa appena pubblicata è «nuova»: compare in «Per te» e nello scaffale.
+        self.assertGreaterEqual(resp.content.decode().count("Collegarsi tramite VPN"), 2)
+
     def test_tessera_anomalie_apre_subito_il_modulo(self):
         resp = self.client.get(reverse("home_portale:index"))
         self.assertContains(resp, f'<a class="hp-tile" data-mod="anomalie" href="{reverse("gestione_anomalie_page")}">',

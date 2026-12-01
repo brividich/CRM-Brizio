@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Home: stanza «Sapere» ridisegnata (Cerca in Sapere, Per te, Percorsi, Consultazione)
+- `django_app/dashboard/templates/dashboard/pages/home_portale.html`: «Cerca in Sapere» in cima (ricerca globale filtrata su risorse/cataloghi e procedure + indice dei documenti, doppioni tolti, «Chiedi all'Assistente»); «Per te» con letture CN-SGI da fare, nuove revisioni e risorse nuove; «Percorsi» con cataloghi, libreria CN-SGI e dispense; «Consultazione» con self-help e documenti in un solo scaffale a copertine filtrabile per categoria. Sostituisce i riquadri CN-SGI, Cataloghi, Risorse self-help e Documenti & Collegamenti.
+- `dashboard/views_home_portale.py`: `self_help_nuove` (max `SAPERE_PER_TE_RISORSE` 6), sigla delle copertine dei documenti, numero di categorie per i filtri. `core/static/core/css/home_stanze.css` (stili ricerca, v=8 nelle pagine). `ai_assistant/services.py`: estratti senza righe «Indirizzo:».
+- Guide: `dashboard/guida.py`, `core/guide_moduli/contenuti/home.py`; scheda `docs/moduli/dashboard.md`. Test `dashboard/tests_home_stanze.py`.
+- Al deploy: nessuna migrazione; collectstatic.
+
 ### Anagrafica: import HR TOOLS legge titolo di studio, patente, città e domicilio
 - `import_dipendenti_xlsx` (`django_app/anagrafica/management/commands/import_dipendenti_xlsx.py`): «Titolo di studio» a testo libero ricondotto al livello dell'HUB (`_norm_titolo`), con report dei testi non riconosciuti; «Patente di guida B» = Sì accende «Patente auto» senza mai spegnerla; «Città di Residenza» (prima la colonna non veniva letta per la «à»), domicilio (indirizzo, civico, città, CAP, nazione) e «Numero di Cellulare» se manca il telefono. Vale anche per `--solo-vuoti`.
 - Scheda `docs/moduli/anagrafica.md`. Test: `django_app/anagrafica/tests_import_omonimi.py`. Nessuna migrazione.

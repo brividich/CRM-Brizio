@@ -178,7 +178,7 @@ GUIDA = {
                     "Preferiti: nella stanza «Moduli» tocca ☆ su una tessera; il modulo compare in «I miei preferiti» nella colonna di sinistra (massimo 12).",
                     "Azioni rapide: in «⚙ Personalizza» scegli le tue (azioni come Segnala anomalia o moduli da aprire), le riordini con ↑ ↓ e le togli con ✕, fino a 12; «Torna alle predefinite» rimette quelle del tuo ruolo o del portale. Compaiono solo le pagine che i tuoi permessi ti fanno aprire. Senza scelte vedi lo standard: Le mie attività, Scadenzario e poi anomalie, ticket, assenze, near miss, diario, task, DPI, assistente (al massimo 6).",
                     "La prima volta che entri parte un giro di benvenuto: barra di ricerca, notifiche, assistente, guida, stanze e preferiti.",
-                    "Stanza «Sapere»: in alto i «Cataloghi», raccolte di guide, documenti e collegamenti per argomento; «Tutti i cataloghi →» apre la pagina Cataloghi. Vedi solo i cataloghi e le voci aperti al tuo ruolo.",
+                    "Stanza «Sapere»: «Cerca in Sapere» in alto (risorse, procedure, guide e testo dei documenti, più «Chiedi all'Assistente»), poi «Per te» (letture da fare e novità), «Percorsi» (cataloghi, libreria CN-SGI, corsi e dispense) e «Consultazione» (risorse self-help e documenti in un solo scaffale con i filtri per categoria). Vedi solo quello che è aperto al tuo ruolo.",
                 ]),
             ],
         },
