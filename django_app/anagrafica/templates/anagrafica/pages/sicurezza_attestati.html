@@ -108,9 +108,9 @@ body.theme-dark .as-manca { color:#fcd34d; }
     <div class="hr-card-head" style="flex-wrap:wrap;gap:10px;">
       <div class="as-chips">
         {% for k, etichetta, n in conteggi %}{% if n %}
-        <span class="as-chip{% if k == filtri.stato %} on{% endif %}">{{ etichetta }} <strong>{{ n }}</strong></span>
+        <a class="as-chip{% if k == filtri.stato %} on{% endif %}" href="{% if k == filtri.stato %}{% querystring stato=None p=None %}{% else %}{% querystring stato=k p=None %}{% endif %}">{{ etichetta }} <strong>{{ n }}</strong></a>
         {% endif %}{% endfor %}
-        <span class="as-chip{% if filtri.senza_file %} on{% endif %}">Senza attestato <strong>{{ n_senza }}</strong></span>
+        <a class="as-chip{% if filtri.senza_file %} on{% endif %}" href="{% if filtri.senza_file %}{% querystring senza=None p=None %}{% else %}{% querystring senza='1' p=None %}{% endif %}">Senza attestato <strong>{{ n_senza }}</strong></a>
       </div>
       <div class="as-pag" style="padding:0;">{{ n_righe }} righe · 100 per pagina</div>
     </div>

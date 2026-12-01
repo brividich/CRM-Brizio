@@ -612,7 +612,7 @@ GUIDA = {
             "id": "attestati-sicurezza",
             "titolo": "Attestati sicurezza (ISO 45001)",
             "blocchi": [
-                ("p", "Salute e sicurezza → «Attestati sicurezza» (anche dal Cruscotto sicurezza): una riga per dipendente e corso di "
+                ("p", "Salute e sicurezza → sezione «Attestati» (anche dal Cruscotto sicurezza): una riga per dipendente e corso di "
                       "sicurezza con l'ultimo completamento idoneo, la scadenza («Valido», «In scadenza» entro 90 giorni, «Scaduto», "
                       "«Senza scadenza»), l'ente e l'attestato: «Apri» se il file è archiviato, «Manca» se non c'è (con il link "
                       "all'attestato generato dal portale). Serve il permesso di vista della formazione."),

@@ -1,7 +1,7 @@
-"""«Attestati sicurezza»: permessi delle rotte nuove e voce di menu (Salute e sicurezza › Conformità).
+"""«Attestati sicurezza»: permessi delle rotte nuove e voce di menu (Salute e sicurezza › Attestati).
 
 Le rotte prendono il permesso del cruscotto sicurezza (stessa regola di vista della formazione).
-La voce entra nel gruppo di «Conformità mansione», subito dopo. Idempotente.
+La voce entra nel pilastro Salute e sicurezza, gruppo «Attestati». Idempotente.
 """
 from django.db import migrations
 
@@ -34,7 +34,7 @@ def avanti(apps, schema_editor):
     if accanto is None:
         return  # database senza menu (nuova installazione vuota)
     Link.objects.create(
-        url_value=URL, url_type="named", etichetta=ETICHETTA, icona="", gruppo=accanto.gruppo,
+        url_value=URL, url_type="named", etichetta=ETICHETTA, icona="", gruppo="Attestati",
         categoria=accanto.categoria, ordine=(accanto.ordine or 0) + 1,
         active_view_names="anagrafica:sicurezza_attestati", is_active=True, is_sistema=False,
     )
