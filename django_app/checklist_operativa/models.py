@@ -129,6 +129,17 @@ class ChiusuraEvento(models.Model):
 class ChiusuraVoce(models.Model):
     """Istanza di una mansione per un evento di chiusura specifico (snapshot editabile)."""
 
+    # Come si è chiusa la voce. ``confermato`` resta il solo segnale di «voce chiusa»
+    # (conteggi, promemoria, archiviazione automatica); l'esito dice in che modo.
+    ESITO_FATTA = "fatta"
+    ESITO_AL_POSTO = "al_posto"
+    ESITO_NON_SERVE = "non_serve"
+    ESITO_CHOICES = [
+        (ESITO_FATTA, "Fatta"),
+        (ESITO_AL_POSTO, "Fatta da un collega"),
+        (ESITO_NON_SERVE, "Non serve questa volta"),
+    ]
+
     evento = models.ForeignKey(ChiusuraEvento, on_delete=models.CASCADE, related_name="voci")
     template = models.ForeignKey(
         ChecklistTaskTemplate, on_delete=models.SET_NULL, null=True, blank=True, related_name="voci_generate",
@@ -158,6 +169,10 @@ class ChiusuraVoce(models.Model):
     )
     confermato_il = models.DateTimeField(null=True, blank=True)
     note = models.TextField(blank=True, default="")
+    esito = models.CharField(
+        "Esito", max_length=12, choices=ESITO_CHOICES, default=ESITO_FATTA,
+        help_text="Fatta dal responsabile o dal vice, fatta da un collega al suo posto, oppure non necessaria per questa chiusura.",
+    )
 
     class Meta:
         ordering = ["ordine", "id"]
@@ -194,19 +209,38 @@ class ChiusuraVoce(models.Model):
             return True
         return self.vice_responsabili.filter(pk=dipendente.pk).exists()
 
-    def conferma(self, dipendente, note: str = "") -> None:
+    @property
+    def non_serve(self) -> bool:
+        return self.confermato and self.esito == self.ESITO_NON_SERVE
+
+    @property
+    def descrizione_esito(self) -> str:
+        """Riga «chi e quando» di una voce chiusa, uguale in tutte le pagine (nota esclusa)."""
+        if not self.confermato:
+            return ""
+        chi = str(self.confermato_da) if self.confermato_da_id else "—"
+        quando = timezone.localtime(self.confermato_il).strftime("%d/%m/%Y %H:%M") if self.confermato_il else "—"
+        if self.esito == self.ESITO_NON_SERVE:
+            return f"Non serve questa volta · segnata da {chi} il {quando}"
+        if self.esito == self.ESITO_AL_POSTO:
+            return f"Fatta da {chi} al posto di {self.responsabile or 'nessun responsabile'} il {quando}"
+        return f"Confermata da {chi} il {quando}"
+
+    def conferma(self, dipendente, note: str = "", esito: str = ESITO_FATTA) -> None:
         self.confermato = True
         self.confermato_da = dipendente
         self.confermato_il = timezone.now()
+        self.esito = esito
         if note:
             self.note = note
-        self.save(update_fields=["confermato", "confermato_da", "confermato_il", "note"])
+        self.save(update_fields=["confermato", "confermato_da", "confermato_il", "note", "esito"])
 
     def annulla_conferma(self) -> None:
         self.confermato = False
         self.confermato_da = None
         self.confermato_il = None
-        self.save(update_fields=["confermato", "confermato_da", "confermato_il"])
+        self.esito = self.ESITO_FATTA
+        self.save(update_fields=["confermato", "confermato_da", "confermato_il", "esito"])
 
 
 class ChiusuraProposta(models.Model):

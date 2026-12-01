@@ -3,7 +3,7 @@ GUIDA = {
     "titolo": "Checklist operativa",
     "area": "Produzione e operations",
     "sintesi": "La checklist di chiusura aziendale (ferie, Natale): ognuno conferma i compiti che gli sono assegnati.",
-    "parole": "checklist chiusura ferie natale compiti conferma mansioni vice sollecito archiviazione automatica completata pdf invito mail link smartphone telefono avanzamento per conto le mie attività",
+    "parole": "checklist chiusura ferie natale compiti conferma mansioni vice sollecito archiviazione automatica completata pdf invito mail link smartphone telefono avanzamento per conto le mie attività l'ho fatta io non serve questa volta non necessaria eccezione collega",
     "url": "checklist_operativa:gestione",
     "prefissi": ("/checklist-operativa/",),
     "uso": [
@@ -19,9 +19,14 @@ GUIDA = {
                     "Per riaprirla clicca «Annulla conferma».",
                     "Se manca un compito clicca «+ Proponi una voce»: lo valuta chi gestisce la checklist.",
                 ]),
-                ("p", "In fondo alla pagina «Le altre voci della chiusura» mostra, solo in consultazione, le voci dei colleghi "
+                ("p", "In fondo alla pagina «Le altre voci della chiusura» mostra le voci dei colleghi "
                       "con responsabile e stato: le vedi per precauzione, così se noti qualcosa rimasto indietro puoi avvisare chi se ne occupa. Chi gestisce la checklist "
-                      "trova sulle stesse righe «Conferma per conto», «Annulla conferma» e «Modifica»."),
+                      "trova sulle stesse righe «Conferma per conto», «Non serve», «Annulla conferma» e «Modifica»."),
+                ("p", "Hai fatto tu la voce di un collega? Premi «L'ho fatta io» sulla sua riga e scrivi cosa hai fatto (obbligatorio): "
+                      "la voce risulta «fatta da te al posto di» il responsabile, che riceve una notifica. Se ti sei sbagliato, «Annulla» sulla stessa riga."),
+                ("p", "Una tua voce non serve per questa chiusura? Premi «Non serve» e scrivi il motivo (obbligatorio): la voce si chiude "
+                      "senza risultare fatta, chi ha creato la chiusura riceve una notifica e nel PDF finisce in fondo come «Non serve questa volta». "
+                      "«Rimetti da fare» la riapre."),
                 ("p", "Le voci di cui sei vice sono segnate «Come vice»: puoi confermarle tu se il titolare è assente. "
                       "Resta scritto chi ha confermato davvero."),
                 ("p", "Quando si apre una chiusura ricevi una mail «la tua checklist» con le tue voci e il pulsante "
@@ -79,6 +84,8 @@ GUIDA = {
                     "fa lo stesso invio appena generate le voci.",
                     "«Conferma per conto» registra la voce come confermata da te, con la nota «per conto di» il responsabile: "
                     "serve quando te lo ha detto a voce. Resta nel registro attività.",
+                    "«Non serve» (motivo obbligatorio) chiude una voce che per questa chiusura non è necessaria: conta per "
+                    "l'archiviazione automatica ma nel PDF resta separata. «Rimetti da fare» la riapre.",
                     "Le voci senza responsabile sono segnalate in rosso: nessuno le riceve, assegnale con «Modifica».",
                 ]),
                 ("p", "«Proposte in attesa» raccoglie i compiti proposti dai dipendenti: «Conferma decisione» li accetta o li scarta."),

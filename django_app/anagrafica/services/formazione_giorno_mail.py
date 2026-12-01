@@ -2,7 +2,8 @@
 
 Parte nei giorni lavorativi (calendario di Assenze) dal flusso pianificato ``formazione_giorno``:
 periodo = dall'ultimo giorno lavorativo a ieri, righe come la pagina, Excel in allegato, link
-alla pagina. Destinatari: solo l'elenco del flusso (Automazioni › Task pianificati), nessun
+alla pagina. Divisa per esito (superati, non superati, iniziati) più «da richiamare» (test non
+superato nei 7 giorni precedenti e non ancora ripassato). Destinatari: solo l'elenco del flusso (Automazioni › Task pianificati), nessun
 ripiego sugli amministratori. Parte anche con zero partecipazioni («nessuna formazione»), così
 chi la riceve sa che il controllo è stato fatto.
 """
@@ -45,49 +46,96 @@ def _link(dal, al) -> str:
     return portal_link(reverse("anagrafica:formazione_giorno") + f"?dal={dal:%Y-%m-%d}&al={al:%Y-%m-%d}")
 
 
-def componi(dal, al, righe: list) -> tuple[str, str, str]:
+def _tabella(righe, intestazioni, celle_fn, tono_fn=None) -> str:
+    th = "".join(f"<th style='padding:6px 8px'>{h}</th>" for h in intestazioni)
+    corpo = []
+    for r in righe:
+        celle = celle_fn(r)
+        ultima = celle.pop()
+        colore = _TONO.get(tono_fn(r), "#475569") if tono_fn else "#475569"
+        corpo.append("<tr style='border-top:1px solid #e2e8f0'>"
+                     + "".join(f"<td style='padding:6px 8px'>{escape(str(c))}</td>" for c in celle)
+                     + f"<td style='padding:6px 8px;color:{colore};font-weight:600'>{escape(str(ultima))}</td></tr>")
+    return ("<table style='width:100%;border-collapse:collapse;font-size:13px'>"
+            f"<thead><tr style='background:#f1f5f9;text-align:left'>{th}</tr></thead><tbody>"
+            + "".join(corpo) + "</tbody></table>")
+
+
+def _esito(r) -> str:
+    return r.esito_label + (f" {r.punteggio_label}" if r.punteggio_label else "")
+
+
+def oggetto_mail(num: dict, periodo: str) -> str:
+    if not num["righe"]:
+        return f"[FORMAZIONE] Nessuna formazione - {periodo}"
+    def n(k, uno, molti):
+        return f"{num[k]} {uno if num[k] == 1 else molti}"
+    pezzi = [n("superati", "superato", "superati")]
+    if num["non_superati"]:
+        pezzi.append(n("non_superati", "non superato", "non superati"))
+    if num["iniziati"]:
+        pezzi.append(n("iniziati", "iniziato", "iniziati"))
+    return f"[FORMAZIONE] {', '.join(pezzi)} - {periodo}"
+
+
+def componi(dal, al, righe: list, richiami: list | None = None) -> tuple[str, str, str]:
+    richiami = richiami or []
     num = fg.riepilogo(righe)
     periodo = fg.etichetta_periodo(dal, al)
-    oggetto = (f"[FORMAZIONE] {num['persone']} persone in formazione - {periodo}" if righe
-               else f"[FORMAZIONE] Nessuna formazione - {periodo}")
+    oggetto = oggetto_mail(num, periodo)
     link = _link(dal, al)
+    piu_giorni = dal != al
     testo = [f"NOVICROM HUB - Formazione del giorno ({periodo})", "=" * 60, ""]
     html = []
     if not righe:
         testo.append("Nessuna partecipazione a corsi nel periodo.")
         html.append("<p style='margin:0 0 12px;color:#475569'>Nessuna partecipazione a corsi nel periodo.</p>")
     else:
-        sintesi = (f"{num['persone']} persone, {num['corsi']} corsi, {num['completati']} completati o test superati"
-                   + (f", {num['non_superati']} test non superati" if num["non_superati"] else "")
-                   + (f", {num['da_abbinare']} dal link aperto da abbinare" if num["da_abbinare"] else "") + ".")
-        testo += [sintesi, ""]
+        sintesi = (f"{num['superati']} superati o completati, {num['non_superati']} non superati, "
+                   f"{num['iniziati']} {'iniziato e non finito' if num['iniziati'] == 1 else 'iniziati e non finiti'} "
+                   f"({num['persone']} {'persona' if num['persone'] == 1 else 'persone'}, "
+                   f"{num['corsi']} {'corso' if num['corsi'] == 1 else 'corsi'})"
+                   + (f"; {num['da_abbinare']} dal link pubblico da abbinare" if num["da_abbinare"] else "") + ".")
+        testo += [sintesi]
         html.append(f"<p style='margin:0 0 12px;color:#182232;font-size:15px'>{escape(sintesi)}</p>")
-        giorno = None
-        for r in righe:
-            if r.giorno != giorno:
-                if giorno is not None:
-                    html.append("</tbody></table>")
-                giorno = r.giorno
-                titolo = f"{r.giorno:%d-%m-%Y}"
-                testo += ["", titolo, "-" * len(titolo)]
-                html.append(
-                    f"<h3 style='margin:16px 0 6px;font-size:15px;color:#182232'>{escape(titolo)}</h3>"
-                    "<table style='width:100%;border-collapse:collapse;font-size:13px'>"
-                    "<thead><tr style='background:#f1f5f9;text-align:left'>"
-                    + "".join(f"<th style='padding:6px 8px'>{h}</th>"
-                              for h in ("Persona", "Reparto", "Corso", "Come", "Orario", "Esito")) +
-                    "</tr></thead><tbody>")
-            testo.append(f"  {r.nome} ({r.reparto or '-'}) - {r.corso_titolo} - {r.canale_label}"
-                         + (f" {r.orario}" if r.orario else "") + f" - {r.esito_label}"
-                         + (f" ({r.nota})" if r.nota else ""))
-            celle = [r.nome, r.reparto or "—", r.corso_titolo or "—", r.canale_label, r.orario or "—"]
-            html.append("<tr style='border-top:1px solid #e2e8f0'>"
-                        + "".join(f"<td style='padding:6px 8px'>{escape(c)}</td>" for c in celle)
-                        + f"<td style='padding:6px 8px;color:{_TONO.get(r.tono, '#475569')};font-weight:600'>"
-                        + escape(r.esito_label) + "</td></tr>")
-        html.append("</tbody></table>")
-    nota = ("Corsi online, link aperto e lezioni online ci sono sempre; l'aula solo per i corsi con "
-            "«Presenze in aula nel riepilogo per l'amministrazione».")
+        for gr in fg.per_gruppo(righe):
+            titolo = f"{gr['titolo']} ({len(gr['righe'])})"
+            testo += ["", titolo, "-" * len(titolo)]
+            colore = {"superati": "#15803d", "non_superati": "#b91c1c"}.get(gr["chiave"], "#475569")
+            html.append(f"<h3 style='margin:16px 0 6px;font-size:15px;color:{colore}'>{escape(titolo)}</h3>")
+            if gr["chiave"] == "iniziati":
+                # compatti: chi ha solo aperto il corso non serve in tabella
+                voci = [f"{r.nome} ({r.corso_titolo or '-'}" + (f", {r.giorno:%d-%m}" if piu_giorni else "") + ")"
+                        for r in gr["righe"]]
+                testo.append("  " + "; ".join(voci))
+                html.append(f"<p style='margin:0;color:#475569;font-size:13px'>{escape('; '.join(voci))}</p>")
+                continue
+            for r in gr["righe"]:
+                testo.append("  " + (f"{r.giorno:%d-%m} " if piu_giorni else "")
+                             + f"{r.nome} ({r.reparto or '-'}) - {r.corso_titolo} - {_esito(r)} - {r.canale_label}"
+                             + (f" ({r.nota})" if r.nota else ""))
+            intest = (["Giorno"] if piu_giorni else []) + ["Persona", "Reparto", "Corso", "Come", "Esito"]
+            html.append(_tabella(
+                gr["righe"], intest,
+                lambda r: ([f"{r.giorno:%d-%m}"] if piu_giorni else [])
+                + [r.nome + (" (da abbinare)" if r.abbina_url else ""), r.reparto or "—", r.corso_titolo or "—",
+                   r.canale_label, _esito(r)],
+                lambda r: r.tono))
+    if richiami:
+        titolo = (f"Da richiamare ({len(richiami)}): test non superato nei {fg.GIORNI_RICHIAMO} giorni "
+                  "precedenti e non ancora ripassato")
+        testo += ["", titolo, "-" * len(titolo)]
+        html.append(f"<h3 style='margin:18px 0 6px;font-size:15px;color:#b45309'>{escape(titolo)}</h3>")
+        for r in richiami:
+            testo.append(f"  {r.nome} ({r.reparto or '-'}) - {r.corso_titolo} - ultimo {r.giorno:%d-%m}, "
+                         f"{r.tentativi} {'tentativo' if r.tentativi == 1 else 'tentativi'}" + (f", migliore {r.punteggio_label}" if r.punteggio_label else ""))
+        html.append(_tabella(
+            richiami, ["Persona", "Reparto", "Corso", "Ultimo tentativo", "Tentativi"],
+            lambda r: [r.nome, r.reparto or "—", r.corso_titolo or "—", f"{r.giorno:%d-%m-%Y}",
+                       f"{r.tentativi}" + (f" (migliore {r.punteggio_label})" if r.punteggio_label else "")],
+            lambda r: "warning"))
+    nota = ("Una riga per persona, corso e giorno, da qualunque strada (portale, link pubblico, lezione online); "
+            "l'aula solo per i corsi con «Presenze in aula nel riepilogo per l'amministrazione».")
     testo += ["", nota, f"Pagina: {link}"]
     html.append(f"<p style='margin:14px 0 6px;color:#64748b;font-size:12px'>{escape(nota)}"
                 + (" In allegato il dettaglio in Excel." if righe else "") + "</p>")
@@ -99,10 +147,7 @@ def _excel(dal, al, righe) -> bytes:
     from core.excel_export import build_xlsx_bytes
 
     return build_xlsx_bytes(
-        columns=["Giorno", "Persona", "Reparto", "Corso", "Come", "Orario", "Minuti", "Esito", "Note"],
-        rows=[[f"{r.giorno:%d-%m-%Y}", r.nome, r.reparto, f"{r.corso_codice} {r.corso_titolo}".strip(),
-               r.canale_label, r.orario, r.minuti if r.minuti is not None else "", r.esito_label, r.nota]
-              for r in righe],
+        columns=fg.COLONNE_EXCEL, rows=[fg.riga_excel(r) for r in righe],
         sheet_title="Formazione del giorno", title="Formazione del giorno",
         subtitle=fg.etichetta_periodo(dal, al),
     )
@@ -115,7 +160,12 @@ def invia(oggi=None, *, dry_run: bool = False, forza: bool = False, override: li
         return {"inviata": False, "motivo": "giorno non lavorativo"}
     dal, al = fg.periodo_predefinito(oggi)
     righe = fg.partecipazioni(dal, al)
-    oggetto, testo, frammento = componi(dal, al, righe)
+    try:
+        richiami = fg.da_richiamare(oggi)
+    except Exception:  # noqa: BLE001
+        logger.exception("formazione_giorno: elenco da richiamare non calcolato")
+        richiami = []
+    oggetto, testo, frammento = componi(dal, al, righe, richiami)
     elenco = list(override or destinatari())
     esito = {"inviata": False, "dal": dal, "al": al, "righe": len(righe), "destinatari": elenco,
              "oggetto": oggetto, "testo": testo}

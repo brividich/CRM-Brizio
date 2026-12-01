@@ -1,29 +1,34 @@
-<li class="ma-row{% if voce.confermato %} co-row--done{% elif giorni is not None and giorni < 0 %} ma-row--scaduta{% elif giorni is not None and giorni <= 7 %} ma-row--presto{% endif %}">
+<li class="ma-row{% if voce.confermato %} co-row--done{% if voce.non_serve %} co-row--skip{% endif %}{% elif giorni is not None and giorni < 0 %} ma-row--scaduta{% elif giorni is not None and giorni <= 7 %} ma-row--presto{% endif %}">
   <div class="ma-row-link">
-    <span class="co-check" aria-hidden="true">✓</span>
+    <span class="co-check" aria-hidden="true">{% if voce.non_serve %}–{% else %}✓{% endif %}</span>
     {% if voce.come_vice %}<span class="co-vice" title="Puoi confermarla tu se il titolare è assente">Come vice</span>{% endif %}
     <span class="ma-body">
       <span class="ma-title">{{ voce.descrizione|linebreaksbr }}</span>
       <span class="ma-meta">
         {% if voce.come_vice %}Titolare: {{ voce.responsabile|default:"non assegnato" }}{% endif %}
-        {% if voce.confermato %}{% if voce.come_vice %} · {% endif %}Confermata da {{ voce.confermato_da|default:"—" }} il {{ voce.confermato_il|date:"d/m/Y H:i" }}{% if voce.note %} · {{ voce.note }}{% endif %}{% endif %}
+        {% if voce.confermato %}{% if voce.come_vice %} · {% endif %}{{ voce.descrizione_esito }}{% if voce.note %} · {{ voce.note }}{% endif %}{% endif %}
       </span>
     </span>
   </div>
   {% if not evento.is_chiusa %}
-  <span class="ma-side">
+  <span class="ma-side co-side-ecc">
     <form class="co-row-form" method="post" action="{% url 'checklist_operativa:conferma' voce.pk %}"
           hx-post="{% url 'checklist_operativa:conferma' voce.pk %}" hx-target="#co-main" hx-select="#co-main" hx-swap="outerHTML" hx-disabled-elt="find button">
       {% csrf_token %}
       {% if voce.confermato %}
       <input type="hidden" name="azione" value="annulla">
-      <button type="submit" class="ma-btn">Annulla conferma</button>
+      <button type="submit" class="ma-btn">{% if voce.non_serve %}Rimetti da fare{% else %}Annulla conferma{% endif %}</button>
       {% else %}
       <input type="hidden" name="azione" value="conferma">
       <input type="text" name="note" class="co-note" placeholder="Nota (facoltativa)" aria-label="Nota">
       <button type="submit" class="ma-btn ma-btn--ok">Confermo</button>
       {% endif %}
     </form>
+    {% if not voce.confermato %}
+    <button type="button" class="ma-btn" data-co-ecc data-url="{% url 'checklist_operativa:conferma' voce.pk %}" data-azione="non_serve"
+            data-titolo="Non serve questa volta" data-etichetta="Perché non serve per questa chiusura? (obbligatorio)"
+            data-voce="{{ voce.descrizione|truncatechars:120 }}" data-info="La voce si chiude senza risultare fatta. Chi ha creato la chiusura riceve una notifica.">Non serve</button>
+    {% endif %}
   </span>
   {% endif %}
 </li>

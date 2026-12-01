@@ -38,7 +38,7 @@ body.theme-dark .co-a{color:#93c5fd}
         <td>{{ v.ordine }}</td>
         <td>{{ v.descrizione|truncatechars:90 }}</td>
         <td>{{ v.responsabile|default:"—" }}</td>
-        <td>{% if v.confermato %}<span class="co-badge co-badge-on">Confermato</span>{% else %}<span class="co-badge co-badge-off">In attesa</span>{% endif %}</td>
+        <td>{% if v.non_serve %}<span class="co-badge co-badge-off">Non serve</span>{% elif v.confermato %}<span class="co-badge co-badge-on">{% if v.esito == "al_posto" %}Fatta da un collega{% else %}Confermato{% endif %}</span>{% else %}<span class="co-badge co-badge-off">In attesa</span>{% endif %}</td>
         <td>{{ v.confermato_da|default:"—" }}</td>
         <td>{{ v.confermato_il|date:"d/m/Y H:i"|default:"—" }}</td>
         <td>{{ v.note|default:"—" }}</td>
