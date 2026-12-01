@@ -233,6 +233,50 @@ class GestioneViewTests(_Base):
         self.assertEqual(r.status_code, 200)
         self.assertIn("Partecipante", r.content.decode("utf-8-sig"))
 
+    def test_export_completato_fuori_dalla_lezione_ha_esito_e_data(self):
+        self._pronta()
+        oggi = timezone.localdate()
+        TrainingEmployeeRecord.objects.create(
+            corso=self.corso, sessione=self.sessione, enrollment=self.iscr, legacy_anagrafica_id=LEGACY_ID,
+            data_completamento=oggi,
+            completion_calculation_snapshot_json={"modalita": "ELEARNING", "quiz_punteggio_pct": 90})
+        TrainingEnrollment.objects.filter(pk=self.iscr.pk).update(stato="COMPLETATO")
+        r = self.client.get(reverse("anagrafica:sessione_online_export", args=[self.sessione.pk]))
+        righe = [x.split(";") for x in r.content.decode("utf-8-sig").splitlines()]
+        intest, riga = righe[0], righe[1]
+        valori = dict(zip(intest, riga))
+        self.assertEqual(valori["Esito"], "Superato")
+        self.assertEqual(valori["Completato con"], "corso online")
+        self.assertEqual(valori["Data completamento"], oggi.strftime("%d-%m-%Y"))
+
+    def test_completato_dal_link_aperto_collegato_dal_record(self):
+        """Partecipazione non abbinata alla persona: il collegamento passa dal completamento."""
+        from .models_elearning import TrainingElearningPartecipazioneAperta as P
+        from .models_elearning import TrainingElearningRispostaAperta as R
+
+        self._pronta()
+        oggi = timezone.localdate()
+        rec = TrainingEmployeeRecord.objects.create(
+            corso=self.corso, sessione=self.sessione, enrollment=self.iscr, legacy_anagrafica_id=LEGACY_ID,
+            data_completamento=oggi, completion_calculation_snapshot_json={"quiz_punteggio_pct": 80})
+        TrainingEnrollment.objects.filter(pk=self.iscr.pk).update(stato="COMPLETATO")
+        p = P.objects.create(corso=self.corso, nome="Mario", cognome="Rossi", secondi=600,
+                             slide_viste={"1": 1, "2": 1, "3": 1}, completata_il=timezone.now())
+        R.objects.create(corso=self.corso, nome="Mario", cognome="Rossi", partecipazione=p, punteggio_pct=50,
+                         superato=False, stato=R.DA_ABBINARE)
+        risp = R.objects.create(corso=self.corso, nome="Mario", cognome="Rossi", partecipazione=p,
+                                punteggio_pct=Decimal("80"), superato=True, stato=R.AUTO, record=rec)
+        righe = so.righe_gestione(self.sessione, so.config(self.sessione), so.n_slide(self.sessione))
+        r = righe[0]
+        self.assertEqual(r["fonte"], "link aperto")
+        self.assertEqual(r["fonte_risposta_id"], risp.pk)
+        self.assertEqual(r["slide_viste"], 3)
+        self.assertEqual(r["minuti"], 10)
+        self.assertEqual(r["fonte_tentativi"], 2)  # anche il tentativo fallito della stessa partecipazione
+        self.assertTrue(r["fonte_esito"])
+        pagina = self.client.get(reverse("anagrafica:formazione_sessione_detail", args=[self.sessione.pk]))
+        self.assertContains(pagina, reverse("anagrafica:elearning_risposta_aperta", args=[self.corso.pk, risp.pk]))
+
     def test_edizione_approvata_bloccata(self):
         TrainingSession.objects.filter(pk=self.sessione.pk).update(approvata_il=timezone.now())
         url = reverse("anagrafica:sessione_online_domanda_salva", args=[self.sessione.pk])
