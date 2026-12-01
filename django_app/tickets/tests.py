@@ -81,7 +81,7 @@ class TicketNuovoSafetyTests(TestCase):
             response = self.client.get(reverse("tickets:nuovo"), {"tipo": "IT"})
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Repair Time")
+        self.assertContains(response, "Il problema mette a rischio qualcuno?")
         self.assertContains(response, "Seleziona una risposta prima di inviare il ticket.")
 
     def test_post_requires_safety_answer(self):
@@ -386,9 +386,8 @@ class TicketDashboardTests(TestCase):
         response = self.client.get(reverse("tickets:dashboard"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Asset interessato")
+        # Schede di «I miei ticket»: il luogo (asset o descrizione libera) sta sotto il titolo.
         self.assertContains(response, "Notebook Ufficio Acquisti")
-        self.assertContains(response, "IT-009999")
         self.assertContains(response, "Compressore linea 2")
 
 

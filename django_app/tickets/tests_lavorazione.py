@@ -322,7 +322,8 @@ class ElencoTests(LavorazioneBase):
         self.risolto = self._ticket(titolo="Risolto sintetico", stato=StatoTicket.RISOLTO)
 
     def _elenco(self, query="?tipo=MAN"):
-        return self.client.get(reverse("tickets:gestione_list") + query)
+        # La gestione si apre sulla bacheca: questi test riguardano la vista elenco.
+        return self.client.get(reverse("tickets:gestione_list") + query + "&mostra=elenco")
 
     def _titoli(self, pagina):
         return [t.titolo for t in pagina.context["tickets_lista"]]
@@ -375,7 +376,7 @@ class SchedaUnicaTests(LavorazioneBase):
         ticket = self._ticket(asset_descrizione_libera="Macchina sintetica")
         pagina = self.client.get(reverse("tickets:gestione_detail", args=[ticket.pk]))
         self.assertNotContains(pagina, "tkt-tab-btn")
-        for atteso in ('data-panel="overview"', 'data-panel="activity"', 'data-panel="interventi"',
+        for atteso in ('id="tk2-tl"', 'data-panel="activity"', 'data-panel="interventi"',
                        'id="ag-save"', 'id="ag-clear"', 'id="stato-dialog"', 'id="commento-interna"', "Ricambio ordinato", 'id="tkt-barra"'):
             with self.subTest(atteso=atteso):
                 self.assertContains(pagina, atteso)

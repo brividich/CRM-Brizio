@@ -5,18 +5,18 @@
 {% block title %}Impostazioni Ticket | Portale Applicativo{% endblock %}
 
 {% block extra_head %}
+<link rel="stylesheet" href="{% static 'tickets/css/tk2.css' %}?v=20261130">
 <link rel="stylesheet" href="{% static 'tickets/css/pagine/impostazioni.css' %}?v=20261112">
 {% endblock %}
 
 {% block content %}
-<div id="tkt-root">
+<div id="tkt-root" class="tk2">
   {% include "tickets/components/subnav.html" %}
 
-  <div class="tkt-hero">
-    <div class="tkt-hero-title">Impostazioni Ticket</div>
-    <div class="tkt-hero-sub">Configura team, permessi e integrazione SharePoint per IT e Manutenzione</div>
-  </div>
-
+  <div class="tk2-head"><h1 class="tk2-h1">Impostazioni ticket</h1></div>
+  <div class="tk2-set">
+    <nav class="tk2-side" id="tk2-imp-nav" aria-label="Sezioni delle impostazioni"></nav>
+    <div class="tk2-col" id="tk2-imp-body">
   <div class="tkt-imp-grid">
     <!-- Ticket IT -->
     <div class="tkt-card" id="card-IT">
@@ -401,7 +401,7 @@
 
     <div id="csv-import-result" class="tkt-import-result"></div>
   </div>
-</div>
+
 
 <!-- Mappa asset nei ticket di manutenzione -->
 <div class="tkt-card" id="mappa-asset">
@@ -536,6 +536,26 @@
   {% endif %}
 </div>
 
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  const corpo = document.getElementById('tk2-imp-body'), nav = document.getElementById('tk2-imp-nav');
+  if (!corpo || !nav) return;
+  const voci = [];
+  corpo.querySelectorAll('.tkt-card-title').forEach((t, i) => {
+    const card = t.closest('.tkt-card') || t.closest('.tkt-card-header')?.parentElement;
+    if (!card || card.parentElement.closest('.tkt-card')) return;
+    if (!card.id) card.id = 'imp-sez-' + i;
+    if (voci.some(v => v.card === card || v.card.contains(card))) return;
+    voci.push({ card, testo: t.textContent.replace(/^[^A-Za-zÀ-ÿ]+/, '').trim() });
+  });
+  voci.forEach(v => { const a = document.createElement('a'); a.href = '#' + v.card.id; a.textContent = v.testo; v.link = a; nav.appendChild(a); });
+  const segna = () => { let att = voci[0]; voci.forEach(v => { if (v.card.getBoundingClientRect().top < 140) att = v; }); voci.forEach(v => v.link.classList.toggle('on', v === att)); };
+  document.addEventListener('scroll', segna, { passive: true }); segna();
+})();
+</script>
 <script>
 const CSRF       = "{{ csrf_token }}";
 const API_IMP    = "{% url 'tickets:api_impostazioni' %}";
