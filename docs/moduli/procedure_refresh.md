@@ -8,6 +8,10 @@ Area **Qualità** · URL `/procedure-refresh/` · codice [`django_app/procedure_
 
 **CN-SGI** (dal 11/11/2026, prima «Refresh procedure»): la libreria delle procedure del sistema di gestione integrato che stanno nella cartella di rete `\\novisrv\sistema gestione integrato` (sola lettura). Scaffali per certificazione, ricerca nel testo dei PDF in vigore, scheda documento con collegamenti, «chi vede cosa» per ruolo; dal 30/11/2026 la rilettura è un modulo a parte, **Refresh procedure** (stessa app, vedi sotto).
 
+## Nomi file con «_Rev.N» (01/12/2026)
+
+Il parser dei nomi (`import_sgi_da_share.parse_sgi_filename` / `_fallback_parse`) riconosce «Rev.N» anche dopo un underscore («MT CN 21_Rev.0 …»). La migrazione 0018 ha corretto i documenti entrati prima con revisione vuota o «Rev.N» nel titolo/codice; la sincronizzazione, se trova lo stesso file entrato senza codice di revisione, gli assegna il codice invece di creare una revisione nuova.
+
 ## Refresh procedure separato da CN-SGI (30/11/2026)
 
 Due voci di menu, una sola app: **CN-SGI** è l'archivio (Libreria · Ricerca · Modifiche + gestione), **Refresh procedure** è il percorso di rilettura (Le mie letture · I refresh · Avanzamento). Stessi URL di prima (i link delle mail funzionano); «refresh» = `ProcedureCampaign`, una lettura = `ProcedureAssignment`.
