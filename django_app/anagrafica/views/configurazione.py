@@ -970,6 +970,7 @@ def impostazioni(request):
         ("anagrafica:formazione_elearning_hub", "Competenze — e-learning (hub)"),
         ("anagrafica:formazione_online_catalog", "Competenze — corsi online"),
         ("anagrafica:formazione_copertura", "Competenze — copertura / gap"),
+        ("anagrafica:formazione_attestati_cartella", "Competenze — attestati da cartella"),
         ("anagrafica:qualifiche_dashboard", "Competenze — cruscotto qualifiche"),
         ("anagrafica:qualifiche_list", "Competenze — catalogo qualifiche"),
         ("anagrafica:qualifica_sessioni_list", "Competenze — sessioni di rinnovo"),

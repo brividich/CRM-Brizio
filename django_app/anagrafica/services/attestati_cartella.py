@@ -1,0 +1,672 @@
+"""Caricamento in blocco degli attestati da una cartella di rete.
+
+Tre fasi, tutte nel worker (``anagrafica.tasks``) a blocchi di circa 80 secondi, perché il
+timeout di django-q è di 120 s e una share con quasi mille file non si legge in un colpo:
+
+1. **Elenco** (:func:`elenca`): percorre la cartella e crea una riga per ogni PDF o immagine.
+2. **Lettura** (:func:`leggi_blocco`): per ogni riga calcola l'impronta SHA-256, capisce dal
+   percorso se è un attestato, un registro o una nomina, e per gli attestati propone dipendente,
+   corso, data, ore, ente e numero (:func:`proponi`), poi l'esito (:func:`valuta`).
+3. **Caricamento** (:func:`carica_blocco`), solo dopo la conferma di una persona: collega il file
+   al completamento esistente oppure lo crea, archivia il file nel box documenti del dipendente
+   («Attestati formazione») e registra il ``TrainingCertificate``.
+
+Regole di proposta (nessuna AI generativa, tutto verificabile nella pagina):
+
+- **dipendente**: nome e cognome nel nome del file, poi il cognome se è unico in anagrafica,
+  poi codice fiscale o nome e cognome nel testo del documento (anche OCR);
+- **corso**: la regola della sottocartella (:class:`AttestatiCartellaRegola`), altrimenti il
+  titolo del corso letto nel documento;
+- **data**: data scritta nel nome del file o della cartella, poi quella del documento; se c'è
+  solo l'anno vale la data del completamento già registrato in quell'anno.
+
+Un file si collega a un completamento della stessa persona e dello stesso corso entro 15 giorni.
+Se quel completamento ha già un attestato archiviato, il file risulta «Già nel portale».
+"""
+from __future__ import annotations
+
+import hashlib
+import logging
+import mimetypes
+import os
+import re
+import time
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+
+from django.core.files.base import ContentFile
+from django.db import transaction
+from django.utils import timezone
+
+logger = logging.getLogger(__name__)
+
+ESTENSIONI = {".pdf", ".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"}
+MAX_BYTES = 15 * 1024 * 1024
+TEMPO_BLOCCO = 80  # secondi di lavoro per ogni passaggio del worker
+TOLLERANZA_GIORNI = 15
+FERMO_DOPO = timedelta(minutes=10)  # un lotto «in lavorazione» fermo da più tempo si può riprendere
+
+# Parti di percorso che non contengono attestati: dispense, materiale, prove di evacuazione…
+_ESCLUSI = ("dispense", "materiale", "slide", "formetica", "prova evacuazione", "opuscolo",
+            "comunicazioni", "brochure", "programma", "curriculum", "contratto", "verbale",
+            "sopralluog", "thumbs.db", "~$")
+_STORICO = {"ex", "superato", "old", "vecchi", "archivio"}
+_PAROLE_NOMINA = ("nomin",)
+_PAROLE_REGISTRO = ("registr", "testverifica", "questionario", "presenze", "gradimento")
+
+# Sottocartelle tipiche → parole per proporre il corso del catalogo (solo proposta: decide la persona).
+ALIAS_CORSI = (
+    ("aggiornamento", ("aggiornamento lavoratori", "formazione lavoratori", "lavoratori")),
+    ("corso formazione", ("formazione lavoratori", "lavoratori")),
+    ("sicurezza lavoratori", ("formazione lavoratori", "lavoratori")),
+    ("dpi", ("dpi iii", "dpi 3", "iii categoria", "iii cat")),
+    ("primo soccorso", ("primo soccorso",)),
+    ("antincendio", ("antincendio",)),
+    ("carrell", ("carrell", "muletto")),
+    ("funi", ("funi", "carropont")),
+    ("carropont", ("carropont", "funi")),
+    ("piattaform", ("piattaform", "ple", "elevabil")),
+    ("pes", ("pes", "pei", "pav", "elettric")),
+    ("blsd", ("blsd", "bls-d", "bls d")),
+    ("prepost", ("prepost",)),
+    ("rls", ("rls",)),
+    ("aspp", ("aspp",)),
+    ("rspp", ("rspp",)),
+    ("dirigent", ("dirigent",)),
+)
+
+_DATA_FILE_RES = (
+    re.compile(r"(?<!\d)(\d{1,2})[._\- ](\d{1,2})[._\- ]((?:19|20)\d{2})(?!\d)"),   # 18.09.2025
+    re.compile(r"(?<!\d)((?:19|20)\d{2})[._\-](\d{1,2})[._\-](\d{1,2})(?!\d)"),     # 2025.09.18
+)
+_ANNO_RE = re.compile(r"(?<!\d)((?:19[89]|20[0-4])\d)(?!\d)")
+_ORE_FILE_RE = re.compile(r"(?<!\d)(\d{1,3})\s*(?:h|ore)(?![a-z])", re.I)
+_CF_RE = re.compile(r"\b([A-Z]{6}\d{2}[A-EHLMPRST]\d{2}[A-Z]\d{3}[A-Z])\b")
+_PAROLA_RE = re.compile(r"[A-Z']+")
+
+
+# ── Percorsi ─────────────────────────────────────────────────────────────────
+
+def _parti(percorso: str) -> list[str]:
+    return [p for p in percorso.replace("\\", "/").split("/") if p]
+
+
+def escluso(percorso: str) -> bool:
+    basso = percorso.lower()
+    return any(k in basso for k in _ESCLUSI)
+
+
+def tipo_documento(percorso: str) -> str:
+    from anagrafica.models import AttestatiCartellaRiga as R
+
+    parti = [p.lower() for p in _parti(percorso)]
+    nome, cartelle = (parti[-1] if parti else ""), parti[:-1]
+    if any(k in nome for k in _PAROLE_NOMINA) or any("nomin" in c for c in cartelle):
+        return R.NOMINA
+    if (any(k in nome for k in _PAROLE_REGISTRO) or re.search(r"(^|[_\s])test", nome)
+            or any(c.startswith(("registr", "test")) for c in cartelle)):
+        return R.REGISTRO
+    if any("attestat" in c for c in cartelle) or "attestat" in nome or _ANNO_RE.search(nome):
+        return R.ATTESTATO
+    if nome.endswith((".jpg", ".jpeg", ".png", ".webp")):
+        return R.ATTESTATO
+    return R.ALTRO
+
+
+def storico(percorso: str) -> bool:
+    return any(p.lower() in _STORICO for p in _parti(percorso)[:-1])
+
+
+def sottocartella(percorso: str) -> str:
+    """La cartella che identifica il corso: la prima, o «prima/seconda» se la seconda è numerata
+    (``_Sicurezza Lavoratori/1_Corso Formazione``)."""
+    parti = _parti(percorso)[:-1]
+    if not parti:
+        return ""
+    if len(parti) > 1 and re.match(r"^\d+[_ ]", parti[1]):
+        return f"{parti[0]}/{parti[1]}"
+    return parti[0]
+
+
+def dentro(cartella: str, percorso_relativo: str) -> Path | None:
+    """Percorso assoluto del file solo se resta dentro la cartella del lotto."""
+    radice = Path(cartella)
+    try:
+        assoluto = (radice / percorso_relativo).resolve(strict=False)
+        radice_r = radice.resolve(strict=False)
+    except OSError:
+        return None
+    try:
+        assoluto.relative_to(radice_r)
+    except ValueError:
+        return None
+    return assoluto
+
+
+# ── Persone ──────────────────────────────────────────────────────────────────
+
+def _token(testo: str) -> set[str]:
+    from core.lettura_documenti import normalizza
+
+    return {t for t in _PAROLA_RE.findall(normalizza(testo)) if len(t) > 1}
+
+
+@dataclass
+class _Persona:
+    id: int
+    nome: str
+    cognome: str
+    cessato: bool
+
+    @property
+    def etichetta(self) -> str:
+        from core.naming import nome_completo
+
+        return (nome_completo(self.nome, self.cognome) or f"#{self.id}") + (" (cessato)" if self.cessato else "")
+
+
+class Anagrafica:
+    """Tutte le persone (anche cessate: gli attestati storici sono di chi non c'è più)."""
+
+    def __init__(self):
+        from anagrafica.models import DipendenteAnagraficaAziendale, DipendenteAnagraficaCivile
+        from core.legacy_anagrafica import fetch_anagrafica_rows
+
+        cessati = set(
+            DipendenteAnagraficaAziendale.objects.filter(data_cessazione__isnull=False)
+            .values_list("legacy_anagrafica_id", flat=True)
+        )
+        self.persone: dict[int, _Persona] = {}
+        for r in fetch_anagrafica_rows(deduplicate=True):
+            if not r.get("id"):
+                continue
+            nome, cognome = str(r.get("nome") or "").strip(), str(r.get("cognome") or "").strip()
+            if len(nome) < 2 or len(cognome) < 2:
+                continue
+            lid = int(r["id"])
+            self.persone[lid] = _Persona(lid, nome, cognome, lid in cessati)
+        self.token = {lid: _token(f"{p.cognome} {p.nome}") for lid, p in self.persone.items()}
+        self.per_cognome: dict[str, list[int]] = {}
+        for lid, p in self.persone.items():
+            for t in _token(p.cognome):
+                self.per_cognome.setdefault(t, []).append(lid)
+        self.cf = {
+            cf.upper(): lid for cf, lid in DipendenteAnagraficaCivile.objects.exclude(codice_fiscale="")
+            .values_list("codice_fiscale", "legacy_anagrafica_id") if lid in self.persone
+        }
+
+    def _preferisci_attivi(self, ids: list[int]) -> list[int]:
+        attivi = [i for i in ids if not self.persone[i].cessato]
+        return attivi if len(attivi) == 1 else ids
+
+    def dal_nome_file(self, nome_file: str) -> tuple[list[int], str]:
+        tok = _token(re.sub(r"\.[a-z0-9]{2,4}$", "", nome_file, flags=re.I))
+        if not tok:
+            return [], ""
+        pieni = [lid for lid, t in self.token.items() if t and t <= tok]
+        if pieni:
+            # «ROSSI MARIO» e «ROSSI MARIO ANTONIO»: vince chi copre più parole del nome.
+            massimo = max(len(self.token[i]) for i in pieni)
+            pieni = self._preferisci_attivi([i for i in pieni if len(self.token[i]) == massimo])
+            return pieni, "nome e cognome nel nome del file"
+        cognomi = [t for t in tok if len(t) >= 4 and len(self.per_cognome.get(t, [])) == 1]
+        ids = sorted({self.per_cognome[t][0] for t in cognomi})
+        if len(ids) == 1:
+            return ids, "cognome nel nome del file (unico in anagrafica)"
+        return [], ""
+
+    def dal_testo(self, testo_norm: str) -> tuple[list[int], str]:
+        from core.lettura_documenti import contiene_parola
+
+        cf = {self.cf[c] for c in _CF_RE.findall(testo_norm.replace(" ", "")) if c in self.cf}
+        if cf:
+            return sorted(cf), "codice fiscale nel documento"
+        tok = set(_PAROLA_RE.findall(testo_norm))
+        trovati = []
+        for lid, p in self.persone.items():
+            if not self.token[lid] <= tok:
+                continue
+            if contiene_parola(testo_norm, f"{p.cognome} {p.nome}") or contiene_parola(testo_norm, f"{p.nome} {p.cognome}"):
+                trovati.append(lid)
+        if trovati:
+            return self._preferisci_attivi(trovati), "nome e cognome nel documento"
+        return [], ""
+
+
+# ── Corsi ────────────────────────────────────────────────────────────────────
+
+def regole_attive() -> list[tuple[str, int]]:
+    from anagrafica.models import AttestatiCartellaRegola
+
+    regole = [(t.casefold().replace("\\", "/"), c) for t, c in
+              AttestatiCartellaRegola.objects.filter(is_active=True).values_list("testo", "corso_id")]
+    return sorted(regole, key=lambda r: -len(r[0]))
+
+
+def corso_da_regole(percorso: str, regole: list[tuple[str, int]]) -> int | None:
+    p = percorso.casefold().replace("\\", "/")
+    for testo, corso_id in regole:
+        if testo and testo in p:
+            return corso_id
+    return None
+
+
+def suggerisci_corso(sotto: str):
+    """Il corso del catalogo che più probabilmente corrisponde a una sottocartella."""
+    from django.db.models import Count, Q
+
+    from anagrafica.models_formazione import TrainingCourse
+
+    basso = sotto.casefold()
+    for chiave, alias in ALIAS_CORSI:
+        if chiave not in basso:
+            continue
+        aggiornamento = "aggiornament" in basso
+        base = (TrainingCourse.objects.filter(is_active=True).exclude(stato="ARCHIVIATO")
+                .annotate(n=Count("record_completamenti")).order_by("-n", "titolo"))
+        e_agg = Q(titolo__icontains="aggiornament") | Q(qualifica_effetto="AGGIORNAMENTO")
+        # Le parole valgono in ordine (la prima che trova un corso vince); una cartella di
+        # aggiornamento preferisce i corsi di aggiornamento, le altre li evitano.
+        for a in alias:
+            qs = base.filter(titolo__icontains=a)
+            scelto = (qs.filter(e_agg).first() if aggiornamento else qs.exclude(e_agg).first()) or qs.first()
+            if scelto is not None:
+                return scelto
+    return None
+
+
+# ── Date, ore ────────────────────────────────────────────────────────────────
+
+def _data_sicura(g: int, m: int, a: int) -> date | None:
+    try:
+        d = date(a, m, g)
+    except ValueError:
+        return None
+    return d if 1990 <= a and d <= timezone.localdate() else None
+
+
+def data_dal_percorso(percorso: str) -> date | None:
+    for parte in reversed(_parti(percorso)):
+        for i, rx in enumerate(_DATA_FILE_RES):
+            for m in rx.finditer(parte):
+                g, mm, a = (int(m[1]), int(m[2]), int(m[3])) if i == 0 else (int(m[3]), int(m[2]), int(m[1]))
+                d = _data_sicura(g, mm, a)
+                if d:
+                    return d
+    return None
+
+
+def anno_dal_percorso(percorso: str) -> int | None:
+    for parte in reversed(_parti(percorso)):
+        m = _ANNO_RE.search(parte)
+        if m:
+            return int(m[1])
+    return None
+
+
+def data_dal_testo(testo_norm: str, anno: int | None) -> date | None:
+    from core.lettura_documenti import data_dopo_etichetta, date_nel_testo
+
+    from .lettura_attestato import _ETICHETTE_COMPLETAMENTO
+
+    oggi = timezone.localdate()
+    candidate = []
+    for pos, d in date_nel_testo(testo_norm):
+        if d > oggi:
+            continue
+        if "NAT" in testo_norm[max(0, pos - 16):pos]:  # «nato il …»: data di nascita
+            continue
+        candidate.append(d)
+    if anno:
+        dell_anno = [d for d in candidate if d.year == anno]
+        return max(dell_anno) if dell_anno else None
+    etichettata = data_dopo_etichetta(testo_norm, _ETICHETTE_COMPLETAMENTO + (r"PERIODO DI SVOLGIMENTO",))
+    if etichettata and etichettata in candidate:
+        # Corso su più giorni («il 24/03/2026 e 25/03/2026»): vale l'ultimo giorno.
+        return max(d for d in candidate if etichettata <= d <= etichettata + timedelta(days=14))
+    return max(candidate) if candidate else None
+
+
+def ore_dal_nome(nome_file: str) -> Decimal | None:
+    m = _ORE_FILE_RE.search(nome_file)
+    if not m:
+        return None
+    try:
+        v = Decimal(m[1])
+    except InvalidOperation:
+        return None
+    return v if 0 < v <= 500 else None
+
+
+# ── Proposta ed esito ────────────────────────────────────────────────────────
+
+def proponi(riga, anagrafica: Anagrafica, regole, lettura=None) -> None:
+    """Riempie persona, corso, data, ore, ente e numero della riga (senza salvarla)."""
+    from core.lettura_documenti import normalizza
+
+    from .lettura_attestato import _corsi, _ente, _numero, _ore
+
+    testo = normalizza(lettura.testo) if lettura is not None else ""
+    riga.testo_leggibile = bool(testo.strip())
+    riga.ocr = bool(lettura and lettura.ocr)
+
+    ids, motivo = anagrafica.dal_nome_file(riga.nome_file)
+    if not ids and testo:
+        ids, motivo = anagrafica.dal_testo(testo)
+    riga.legacy_anagrafica_id = ids[0] if len(ids) == 1 else None
+    riga.persona_nome = (anagrafica.persone[ids[0]].etichetta if len(ids) == 1 else
+                         " / ".join(anagrafica.persone[i].etichetta for i in ids[:4]))[:200]
+    riga.motivo_persona = (motivo if len(ids) == 1 else
+                           f"{len(ids)} persone possibili" if ids else "")[:120]
+
+    corso_id = corso_da_regole(riga.percorso, regole)
+    riga.motivo_corso = "regola della sottocartella" if corso_id else ""
+    if not corso_id and testo:
+        trovati = _corsi(testo)
+        if len(trovati) == 1:
+            corso_id, riga.motivo_corso = trovati[0]["id"], "titolo del corso nel documento"
+    riga.corso_id = corso_id
+
+    riga.anno = anno_dal_percorso(riga.percorso)
+    d = data_dal_percorso(riga.percorso)
+    riga.motivo_data = "data nel nome del file" if d else ""
+    if d is None and testo:
+        d = data_dal_testo(testo, riga.anno)
+        riga.motivo_data = "data nel documento" if d else ""
+    riga.data_completamento = d
+    if d and not riga.anno:
+        riga.anno = d.year
+
+    riga.ore = ore_dal_nome(riga.nome_file)
+    if riga.ore is None and testo:
+        try:
+            riga.ore = Decimal(_ore(testo)) if _ore(testo) else None
+        except InvalidOperation:
+            riga.ore = None
+    riga.ente = (_ente(testo) if testo else "")[:200]
+    riga.numero = (_numero(testo) if testo else "")[:100]
+
+
+def valuta(riga) -> None:
+    """Esito della riga dalla proposta: collega, crea, da completare, già presente, escluso."""
+    from anagrafica.models import AttestatiCartellaRiga as R
+    from anagrafica.models_formazione import TrainingEmployeeRecord
+
+    if riga.esito in (R.CARICATO,):
+        return
+    riga.record = None
+    if riga.tipo_documento != R.ATTESTATO and not riga.modificata_a_mano:
+        riga.esito, riga.nota = R.ESCLUSO, f"Non è un attestato ({riga.get_tipo_documento_display().lower()})."
+        return
+    if riga.sha256 and R.objects.filter(sha256=riga.sha256, esito=R.CARICATO).exclude(pk=riga.pk).exists():
+        riga.esito, riga.nota = R.GIA_PRESENTE, "Lo stesso file è già stato caricato."
+        return
+    if not riga.legacy_anagrafica_id:
+        riga.esito = R.INCERTO
+        riga.nota = ("Più persone possibili: scegli il dipendente." if riga.persona_nome
+                     else "Dipendente non riconosciuto: sceglilo.")
+        return
+    if not riga.corso_id:
+        riga.esito, riga.nota = R.INCERTO, "Corso non riconosciuto: assegna la sottocartella a un corso o sceglilo."
+        return
+
+    esistenti = TrainingEmployeeRecord.objects.filter(
+        corso_id=riga.corso_id, legacy_anagrafica_id=riga.legacy_anagrafica_id,
+    ).select_related("attestato")
+    if riga.data_completamento is None:
+        if riga.anno:
+            nell_anno = [r for r in esistenti if r.data_completamento.year == riga.anno]
+            if len(nell_anno) == 1:
+                riga.data_completamento = nell_anno[0].data_completamento
+                riga.motivo_data = "data del completamento già registrato in quell'anno"
+        if riga.data_completamento is None:
+            riga.esito = R.INCERTO
+            riga.nota = (f"C'è solo l'anno ({riga.anno}): indica la data del corso." if riga.anno
+                         else "Data del corso non trovata: indicala.")
+            return
+
+    vicini = sorted(
+        (r for r in esistenti if abs((r.data_completamento - riga.data_completamento).days) <= TOLLERANZA_GIORNI),
+        key=lambda r: abs((r.data_completamento - riga.data_completamento).days),
+    )
+    if vicini:
+        record = vicini[0]
+        riga.record = record
+        certificato = getattr(record, "attestato", None)
+        if certificato is not None and certificato.file_attestato_id:
+            riga.esito = R.GIA_PRESENTE
+            riga.nota = f"Il completamento del {record.data_completamento:%d/%m/%Y} ha già il suo attestato."
+            return
+        riga.esito = R.COLLEGA
+        riga.nota = f"Si collega al completamento del {record.data_completamento:%d/%m/%Y}."
+        return
+    riga.esito = R.CREA
+    riga.nota = "Nuovo completamento storico" + (" (persona cessata)." if "(cessato)" in riga.persona_nome else ".")
+
+
+# ── Fase 1: elenco ───────────────────────────────────────────────────────────
+
+def _scansiona(radice: str):
+    """(percorso relativo, dimensione, data) dei file utili, senza aprirli."""
+    pila = [radice]
+    while pila:
+        corrente = pila.pop()
+        try:
+            voci = list(os.scandir(corrente))
+        except OSError:
+            logger.warning("Cartella attestati: %s non leggibile", corrente)
+            continue
+        for v in voci:
+            try:
+                if v.is_dir(follow_symlinks=False):
+                    pila.append(v.path)
+                    continue
+                if Path(v.name).suffix.lower() not in ESTENSIONI:
+                    continue
+                st = v.stat(follow_symlinks=False)
+            except OSError:
+                continue
+            yield os.path.relpath(v.path, radice), st.st_size, datetime.fromtimestamp(st.st_mtime).date()
+
+
+def elenca(lotto) -> int:
+    from anagrafica.models import AttestatiCartellaRiga as R
+
+    righe = []
+    for rel, dim, giorno in _scansiona(lotto.cartella):
+        if len(rel) > 500:
+            continue
+        tipo = tipo_documento(rel)
+        if escluso(rel):
+            tipo = R.ALTRO
+        righe.append(R(
+            lotto=lotto, percorso=rel, dimensione=min(dim, 2**31 - 1), data_file=giorno, sha256="",
+            tipo_documento=tipo, storico=storico(rel), sottocartella=sottocartella(rel)[:200],
+        ))
+    R.objects.bulk_create(righe, batch_size=500)
+    return len(righe)
+
+
+# ── Fase 2: lettura ──────────────────────────────────────────────────────────
+
+def _impronta(dati: bytes) -> str:
+    return hashlib.sha256(dati).hexdigest()
+
+
+def leggi_blocco(lotto, tempo: float = TEMPO_BLOCCO) -> bool:
+    """Legge le righe non ancora lette per ``tempo`` secondi. True se ne restano."""
+    from anagrafica.models import AttestatiCartellaRiga as R
+    from core.lettura_documenti import DocumentoNonLeggibile, leggi
+
+    inizio = time.monotonic()
+    anagrafica = Anagrafica()
+    regole = regole_attive()
+    for riga in lotto.righe.filter(sha256="").order_by("pk").iterator():
+        if time.monotonic() - inizio > tempo:
+            return True
+        percorso = dentro(lotto.cartella, riga.percorso)
+        try:
+            if percorso is None:
+                raise OSError("percorso fuori dalla cartella")
+            dati = percorso.read_bytes()
+        except OSError as exc:
+            riga.sha256 = "-" * 64
+            riga.esito, riga.nota = R.ERRORE, f"File non leggibile: {exc}"[:300]
+            riga.save()
+            continue
+        riga.sha256 = _impronta(dati)
+        lettura = None
+        if riga.tipo_documento == R.ATTESTATO:
+            if len(dati) > MAX_BYTES:
+                riga.nota = "File troppo grande per la lettura del testo."
+            else:
+                try:
+                    lettura = leggi(dati)
+                except DocumentoNonLeggibile as exc:
+                    riga.nota = str(exc)[:300]
+                except Exception:  # noqa: BLE001 — un file storto non ferma gli altri
+                    logger.warning("Cartella attestati: lettura fallita %s", riga.percorso, exc_info=True)
+            proponi(riga, anagrafica, regole, lettura)
+        valuta(riga)
+        riga.save()
+        lotto.file_letti = lotto.righe.exclude(sha256="").count()
+        lotto.save(update_fields=["file_letti", "aggiornato_il"])
+    return False
+
+
+def rivaluta(lotto, solo_non_manuali: bool = True) -> int:
+    """Rifà la proposta del corso e l'esito (dopo un cambio di regole), senza rileggere i file."""
+    from anagrafica.models import AttestatiCartellaRiga as R
+
+    regole = regole_attive()
+    n = 0
+    qs = lotto.righe.exclude(esito__in=(R.CARICATO, R.ERRORE)).exclude(sha256="")
+    if solo_non_manuali:
+        qs = qs.filter(modificata_a_mano=False)
+    for riga in qs.iterator():
+        corso_id = corso_da_regole(riga.percorso, regole)
+        if corso_id:
+            riga.corso_id, riga.motivo_corso = corso_id, "regola della sottocartella"
+        valuta(riga)
+        riga.save()
+        n += 1
+    return n
+
+
+# ── Fase 3: caricamento ──────────────────────────────────────────────────────
+
+def _crea_record(riga, user):
+    from anagrafica.models_formazione import TrainingEmployeeRecord
+    from anagrafica.views import _crea_record_diretto
+
+    record = _crea_record_diretto(
+        riga.corso, riga.legacy_anagrafica_id, data_completamento=riga.data_completamento,
+        ore_frequentate=riga.ore, idoneo=True, erogato_da=riga.ente,
+        note=f"Storico dalla cartella attestati: {riga.percorso}"[:500], created_by=user,
+    )
+    if record is None:  # creato nel frattempo (stesso giorno): si collega a quello
+        record = TrainingEmployeeRecord.objects.filter(
+            corso_id=riga.corso_id, legacy_anagrafica_id=riga.legacy_anagrafica_id,
+            data_completamento=riga.data_completamento,
+        ).first()
+    return record
+
+
+def carica_riga(riga, user) -> None:
+    from anagrafica.models import AttestatiCartellaRiga as R
+    from anagrafica.models_formazione import TrainingCertificate
+
+    from .attestato_pdf import archivia_attestato_caricato
+
+    percorso = dentro(riga.lotto.cartella, riga.percorso)
+    if percorso is None:
+        raise OSError("percorso fuori dalla cartella")
+    dati = percorso.read_bytes()
+    if _impronta(dati) != riga.sha256:
+        raise OSError("il file è cambiato dopo la lettura: rileggi la cartella")
+    with transaction.atomic():
+        record = riga.record if riga.esito == R.COLLEGA and riga.record_id else _crea_record(riga, user)
+        if record is None:
+            raise ValueError("completamento non creato")
+        file = ContentFile(dati, name=riga.nome_file)
+        mime = "application/pdf" if dati[:5] == b"%PDF-" else (mimetypes.guess_type(riga.nome_file)[0] or "")
+        doc = archivia_attestato_caricato(
+            record, file, user=user, force=False, mime=mime,
+            descrizione=("Attestato dalla cartella storica" + (f" — {riga.ente}" if riga.ente else ""))[:255],
+        )
+        certificato = getattr(record, "attestato", None)
+        if certificato is None:
+            TrainingCertificate.objects.create(
+                record=record, legacy_anagrafica_id=record.legacy_anagrafica_id,
+                numero_attestato=riga.numero, data_rilascio=record.data_completamento,
+                rilasciato_da=riga.ente, file_attestato=doc, created_by=user,
+                note=f"Dalla cartella: {riga.percorso}"[:1000],
+            )
+        elif not certificato.file_attestato_id:
+            certificato.file_attestato = doc
+            if not certificato.numero_attestato and riga.numero:
+                certificato.numero_attestato = riga.numero
+            if not certificato.rilasciato_da and riga.ente:
+                certificato.rilasciato_da = riga.ente
+            certificato.save()
+        riga.record, riga.documento = record, doc
+        riga.esito, riga.nota = R.CARICATO, f"Caricato sul completamento del {record.data_completamento:%d/%m/%Y}."
+        riga.save()
+
+
+def carica_blocco(lotto, user, tempo: float = TEMPO_BLOCCO) -> bool:
+    """Carica le righe confermate per ``tempo`` secondi. True se ne restano."""
+    from anagrafica.models import AttestatiCartellaRiga as R
+
+    inizio = time.monotonic()
+    for riga in (lotto.righe.filter(esito__in=R.ESITI_DA_CARICARE)
+                 .select_related("corso", "record", "lotto").order_by("pk")):
+        if time.monotonic() - inizio > tempo:
+            return True
+        try:
+            carica_riga(riga, user)
+        except Exception as exc:  # noqa: BLE001 — una riga storta non ferma le altre
+            logger.warning("Cartella attestati: caricamento fallito %s", riga.percorso, exc_info=True)
+            R.objects.filter(pk=riga.pk).update(esito=R.ERRORE, nota=f"Caricamento non riuscito: {exc}"[:300])
+        lotto.file_caricati = lotto.righe.filter(esito=R.CARICATO).count()
+        lotto.save(update_fields=["file_caricati", "aggiornato_il"])
+    return False
+
+
+# ── Riepiloghi per la pagina ─────────────────────────────────────────────────
+
+def riepilogo(lotto) -> dict:
+    from django.db.models import Count
+
+    from anagrafica.models import AttestatiCartellaRiga as R
+
+    per_esito = dict(lotto.righe.values_list("esito").annotate(n=Count("id")).values_list("esito", "n"))
+    regole = regole_attive()
+    cartelle = []
+    for sotto, n in (lotto.righe.filter(tipo_documento=R.ATTESTATO).values("sottocartella")
+                     .annotate(n=Count("id")).values_list("sottocartella", "n").order_by("sottocartella")):
+        corso_id = corso_da_regole(f"{sotto}/x", regole) if sotto else None
+        cartelle.append({"sottocartella": sotto, "n": n, "corso_id": corso_id})
+    return {"per_esito": per_esito, "cartelle": cartelle,
+            "da_caricare": sum(per_esito.get(e, 0) for e in R.ESITI_DA_CARICARE)}
+
+
+def completamenti_senza_attestato(limite: int = 30) -> list[dict]:
+    """Per corso: completamenti validi senza file di attestato (i buchi da colmare)."""
+    from django.db.models import Count, Q
+
+    from anagrafica.models_formazione import TrainingCourse
+
+    righe = (TrainingCourse.objects.filter(is_active=True)
+             .annotate(tot=Count("record_completamenti", distinct=True),
+                       senza=Count("record_completamenti", distinct=True,
+                                   filter=Q(record_completamenti__attestato__isnull=True)
+                                   | Q(record_completamenti__attestato__file_attestato__isnull=True)))
+             .filter(senza__gt=0).order_by("-senza", "titolo")[:limite])
+    return [{"corso": c, "tot": c.tot, "senza": c.senza} for c in righe]
+
+
+def lotto_fermo(lotto) -> bool:
+    return lotto.in_lavorazione and timezone.now() - lotto.aggiornato_il > FERMO_DOPO

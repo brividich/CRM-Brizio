@@ -58,6 +58,7 @@ TECHNICAL_EXCLUDED_MODELS: frozenset[str] = frozenset({
     "automazioni.clusterwatchdogstate",   # stato del watchdog, riscritto a ogni controllo
     "security.securityletturalog",        # è già il registro delle letture dei collettori
     "security.securitymailboxingestionrun",  # è già il registro dei giri della casella
+    "anagrafica.attestaticartellariga",   # anteprima di lettura di una cartella: l'esito vero è il completamento (classe A)
     "assets.periodostatomacchina",        # derivato dalle letture MTConnect
     "contatori.macportaswitch",           # ricalcolato a ogni lettura degli switch
     # v4 (12/11/2026): misurati in produzione nell'ultima settimana, nessuna persona dietro.
