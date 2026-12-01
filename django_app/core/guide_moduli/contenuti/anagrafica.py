@@ -609,6 +609,26 @@ GUIDA = {
             ],
         },
         {
+            "id": "attestati-sicurezza",
+            "titolo": "Attestati sicurezza (ISO 45001)",
+            "blocchi": [
+                ("p", "Salute e sicurezza → «Attestati sicurezza» (anche dal Cruscotto sicurezza): una riga per dipendente e corso di "
+                      "sicurezza con l'ultimo completamento idoneo, la scadenza («Valido», «In scadenza» entro 90 giorni, «Scaduto», "
+                      "«Senza scadenza»), l'ente e l'attestato: «Apri» se il file è archiviato, «Manca» se non c'è (con il link "
+                      "all'attestato generato dal portale). Serve il permesso di vista della formazione."),
+                ("def", [
+                    ("Corsi di sicurezza", "tipo del corso o piano formativo «Sicurezza», corso legato a un rischio della mansione, "
+                                           "abilitazione di categoria Sicurezza, obbligo di legge o da Accordo Stato-Regioni. "
+                                           "La regola è scritta anche in pagina."),
+                    ("Filtri", "dipendente, corso, reparto, scadenza, «Solo senza attestato», «Anche ex dipendenti» (esclusi di base)."),
+                    ("Esporta", "Excel o PDF delle righe filtrate o di tutto."),
+                    ("ZIP attestati", "i file delle righe filtrate in un unico ZIP, una cartella per corso (al massimo 500 file): "
+                                      "pronto per un audit."),
+                ]),
+                ("p", "I file mancanti si caricano da Formazione → «Leggi un attestato» (uno alla volta) o «Attestati da cartella» (in blocco)."),
+            ],
+        },
+        {
             "id": "attestati-cartella",
             "titolo": "Caricare in blocco gli attestati di una cartella",
             "blocchi": [

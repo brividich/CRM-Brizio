@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Salute e sicurezza: «Attestati sicurezza» (ISO 45001)
+- Nuova pagina Salute e sicurezza › Conformità › «Attestati sicurezza» (`/anagrafica/sicurezza/attestati/`, pulsante anche nel Cruscotto sicurezza): una riga per dipendente e corso di sicurezza (tipo o piano «Sicurezza», corso legato a un rischio, abilitazione di sicurezza, obbligo di legge/Accordo Stato-Regioni: regola scritta in pagina) con ultimo completamento idoneo, scadenza (Valido / In scadenza 90 gg / Scaduto / Senza scadenza), ente, numero e attestato («Apri» o «Manca» con link all'attestato del portale). Filtri dipendente, corso, reparto, scadenza, solo senza attestato, anche ex dipendenti; export Excel/PDF (`sicurezza_attestati` in `exports_formazione.py`); «ZIP attestati» dei file filtrati, una cartella per corso, massimo 500, con audit.
+- Nuova rotta `formazione/attestato/<id>/file/` (`formazione_attestato_file`): apre il file dell'attestato archiviato con il permesso di vista della formazione (prima il link «Apri» della scheda corso passava dal download documenti, riservato ad HR/admin); rispetta le cartelle riservate, audit `ATTESTATO_FORMAZIONE_FILE`.
+- File: `anagrafica/services/attestati_sicurezza.py`, `views_attestati_sicurezza.py`, `templates/anagrafica/pages/sicurezza_attestati.html`, `urls.py`, `sicurezza_hub.html`, `formazione_corso_detail.html`, `views/formazione.py`, `views/configurazione.py`; migrazione anagrafica **0279** (permessi delle rotte dal Cruscotto sicurezza + voce di menu). Guida: Centro guide `core/guide_moduli/contenuti/anagrafica.py` (#attestati-sicurezza); scheda `docs/moduli/anagrafica.md`. Test `anagrafica/tests_attestati_sicurezza.py`.
+
 ### Deploy: `bootstrap_acl_v2 --apply` automatico anche da script
 - `deployment/scripts/deploy-release.ps1`: dopo `migrate` esegue `bootstrap_acl_v2 --apply` (non bloccante), così i permessi delle pagine nuove nascono senza comando a mano, come già nel wizard (installa, aggiorna, promuovi).
 
