@@ -10,6 +10,8 @@ Area **Qualità** · URL `/procedure-refresh/` · codice [`django_app/procedure_
 
 ## Nomi file con «_Rev.N» (01/12/2026)
 
+Riconosciute anche «R04», «Issue N», «ed_N», «rev00»; titoli senza sigle dopo la revisione e senza stato della copia («_firmato», «Approvato», «Approved»); prefissi dei codici maiuscoli (`uniforma_codice`). Migrazione 0019 per i documenti esistenti. A parità di revisione la sync tiene la copia firmata.
+
 Il parser dei nomi (`import_sgi_da_share.parse_sgi_filename` / `_fallback_parse`) riconosce «Rev.N» anche dopo un underscore («MT CN 21_Rev.0 …»). La migrazione 0018 ha corretto i documenti entrati prima con revisione vuota o «Rev.N» nel titolo/codice; la sincronizzazione, se trova lo stesso file entrato senza codice di revisione, gli assegna il codice invece di creare una revisione nuova.
 
 ## Refresh procedure separato da CN-SGI (30/11/2026)
