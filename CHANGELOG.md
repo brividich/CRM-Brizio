@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Assenze: malattia anche a ore, Giornata lunga 08-18, Certifica presenza al minuto
+- Nuova richiesta «Malattia»: scelta «Giornate intere» (predefinita, 00:00-23:59) o «Solo alcune ore» con ora inizio e fine nello stesso giorno, per chi esce prima e ha il certificato per le ore mancanti (`django_app/assenze/views/richieste.py`, `django_app/assenze/static/assenze/js/richiesta.js`, `django_app/assenze/templates/assenze/pages/richiesta_assenze.html`).
+- Certifica presenza: nuovo orario «Giornata lunga» 08:00-18:00 con pausa pranzo 12:00-14:00 (`django_app/assenze/constants.py`); orari modificabili al minuto invece che a passi di 5 minuti e nota sulla certificazione di una parte della giornata, es. fino al recupero del badge (`django_app/assenze/templates/assenze/partials/_presenza_orari.html`).
+- Guida: `django_app/core/guide_moduli/contenuti/assenze.py`; scheda `docs/moduli/assenze.md`. Test: `django_app/assenze/tests.py`, `django_app/assenze/tests_presenza_orari.py`. Nessuna migrazione; al deploy `collectstatic`.
+
 ### Checklist chiusura: mail con il link alla propria checklist e pagine per smartphone
 - `checklist_operativa/services.py`: `persone_da_invitare()` (titolari e vice con voci da confermare) e `invia_inviti()` (una mail a testa con le proprie voci, quelle da vice a parte, e il pulsante «Apri la mia checklist» via `portal_link`; più una notifica nel portale).
 - `checklist_operativa/views.py`, `urls.py`: nuova `configurazione/eventi/<pk>/invita/` (POST, stesso permesso della scheda evento, audit `invito_checklist_chiusura`); alla creazione della chiusura la casella «Manda subito a responsabili e vice la mail con il link» (`forms.py`, spuntata) fa lo stesso invio.

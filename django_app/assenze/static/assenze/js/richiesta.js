@@ -58,8 +58,13 @@
   function isFerie() { return tipo() === "ferie"; }
   function isPermesso() { return tipo() === "permesso"; }
   function isFlessibilita() { return tipo() === "flessibilita"; }
-  // Ferie e malattia sono sempre a giornate intere (00:00-23:59): niente orari.
-  function isGiornataIntera() { return isFerie() || isMalattia(); }
+  // Malattia «Solo alcune ore»: un solo giorno, con ora inizio e fine.
+  function isMalattiaOre() {
+    var r = document.querySelector('input[name="malattia_durata"]:checked');
+    return isMalattia() && !!r && r.value === "ore";
+  }
+  // Ferie e malattia a giornate sono intere (00:00-23:59): niente orari.
+  function isGiornataIntera() { return isFerie() || (isMalattia() && !isMalattiaOre()); }
   function selectedText(sel) {
     if (!sel || sel.selectedIndex < 0) return "";
     return sel.options[sel.selectedIndex].text.replace(/\s+/g, " ").trim();
@@ -184,8 +189,8 @@
     var orariLiberi = $("abs-orari-liberi");
     var campoDataFine = $("abs-campo-data-fine");
     var shortcutWrap = $("abs-shortcut-wrap");
-    if (orariLiberi) orariLiberi.hidden = on || isMalattia();
-    if (campoDataFine) campoDataFine.hidden = on;
+    if (orariLiberi) orariLiberi.hidden = on || (isMalattia() && !isMalattiaOre());
+    if (campoDataFine) campoDataFine.hidden = on || isMalattiaOre();
     if (shortcutWrap && on) shortcutWrap.hidden = true;
     if (startInput) startInput.readOnly = on || startInput.readOnly;
     if (endInput) endInput.readOnly = on || endInput.readOnly;
@@ -205,11 +210,20 @@
 
   function applyTypeDefaults() {
     var shortcutWrap = $("abs-shortcut-wrap");
-    if (shortcutWrap) shortcutWrap.hidden = isGiornataIntera() || isFlessibilita();
+    if (shortcutWrap) shortcutWrap.hidden = isGiornataIntera() || isFlessibilita() || isMalattia();
     // Malattia: giornate intere per più giorni, gli orari non si chiedono
     // (li nasconde applyFlessibilita, qui solo la nota).
     var malattiaHint = $("abs-malattia-giornate-hint");
-    if (malattiaHint) malattiaHint.hidden = !isMalattia();
+    if (malattiaHint) malattiaHint.hidden = !isMalattia() || isMalattiaOre();
+    var malattiaDurata = $("abs-malattia-durata-wrap");
+    if (malattiaDurata) malattiaDurata.hidden = !isMalattia();
+    if (isMalattiaOre()) {
+      // Si parte dagli orari bloccati delle giornate intere: proposta modificabile.
+      if (startInput && startInput.value === "00:00" && endInput && endInput.value === "23:59") {
+        startInput.value = "15:00"; endInput.value = "17:00";
+      }
+      if (dateStartInput && dateEndInput && dateStartInput.value) dateEndInput.value = dateStartInput.value;
+    }
     if (isGiornataIntera()) {
       var custom = document.querySelector('input[name="shortcut"][value="custom"]');
       if (custom) custom.checked = true;
@@ -497,6 +511,9 @@
   });
 
   // ── Collegamenti ───────────────────────────────────────────────────────
+  document.querySelectorAll('input[name="malattia_durata"]').forEach(function (radio) {
+    radio.addEventListener("change", function () { switchForm(); changed(endInput); });
+  });
   if (tipoSel) {
     tipoSel.addEventListener("change", function () { switchForm(); syncMalattiaPerTutti(); });
   }
@@ -505,7 +522,7 @@
       if ((isPermesso() || isGiornataIntera()) && dateEndInput && (!dateEndInput.value || dateEndInput.value < dateStartInput.value)) {
         dateEndInput.value = dateStartInput.value;
       }
-      if (isFlessibilita() && dateEndInput) dateEndInput.value = dateStartInput.value;
+      if ((isFlessibilita() || isMalattiaOre()) && dateEndInput) dateEndInput.value = dateStartInput.value;
       syncFeriePermesso();
     });
   }

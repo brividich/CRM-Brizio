@@ -1619,8 +1619,10 @@ def invio_placeholder(request):
     salta_approvazione = bool(_helpers._as_bool(request.POST.get("salta_approvazione"))) if perms.get("can_skip_approval") else False
     tipo_ui = _helpers._norm_tipo(tipo)
 
-    # Ferie e malattia: sempre giornate intere, gli orari del form non contano.
-    if tipo_ui in ("Ferie", "Malattia"):
+    # Ferie e malattia: giornate intere, gli orari del form non contano. La malattia
+    # «Solo alcune ore» (es. esce alle 15 e il certificato copre 15-17) tiene gli orari.
+    malattia_ore = tipo_ui == "Malattia" and str(request.POST.get("malattia_durata") or "") == "ore"
+    if tipo_ui == "Ferie" or (tipo_ui == "Malattia" and not malattia_ore):
         time_start = "00:00"
         time_end = "23:59"
 
@@ -1668,6 +1670,13 @@ def invio_placeholder(request):
         orari = _testo_orari_presenza(e1, u1, e2, u2)
         motivazione = f"{motivazione} · {orari}" if motivazione else orari
     dt_end, auto_fine_msg = _helpers._autocorreggi_fine(start_local, end_local)
+
+    if malattia_ore and dt_start.date() != dt_end.date():
+        return _render_richiesta(
+            request,
+            error="La malattia «Solo alcune ore» deve iniziare e finire nello stesso giorno.",
+            form_data=request.POST.dict(),
+        )
 
     if tipo_ui == "Permesso" and dt_start.date() != dt_end.date():
         return _render_richiesta(

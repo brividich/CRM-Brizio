@@ -218,6 +218,15 @@
                 </div>
                 <div class="abs-field-hint" id="abs-tipo-date-hint" hidden></div>
 
+                {# Malattia: di norma giornate intere; «Solo alcune ore» per chi esce prima (es. lavora 8-15 e il certificato copre 15-17). Stesso stile di «Durata rapida». #}
+                <div class="abs-field" id="abs-malattia-durata-wrap" hidden>
+                  <label>Durata malattia</label>
+                  <div class="abs-shortcut-group">
+                    <label class="abs-shortcut-item"><input type="radio" name="malattia_durata" value="giornate"{% if form_data.malattia_durata != "ore" %} checked{% endif %}> Giornate intere</label>
+                    <label class="abs-shortcut-item"><input type="radio" name="malattia_durata" value="ore"{% if form_data.malattia_durata == "ore" %} checked{% endif %}> Solo alcune ore</label>
+                  </div>
+                </div>
+
                 <div class="abs-field" id="abs-shortcut-wrap">
                   <label>Durata rapida</label>
                   <div class="abs-shortcut-group">
@@ -244,7 +253,7 @@
                     </div>
                   </div>
                   <div class="abs-field-hint" id="abs-auto-fine-hint" role="status" aria-live="polite" hidden></div>
-                  <div class="abs-field-hint" id="abs-malattia-giornate-hint" hidden>Malattia: giornate intere (00:00-24:00) dalla data inizio alla data fine.</div>
+                  <div class="abs-field-hint" id="abs-malattia-giornate-hint" hidden>Malattia: giornate intere (00:00-24:00) dalla data inizio alla data fine. Se è solo per alcune ore scegli «Solo alcune ore».</div>
 
                   {# Permesso ripetuto: stesso orario, una richiesta per ogni giorno lavorativo fino alla data scelta. #}
                   <div class="abs-field" id="abs-ripeti-wrap" hidden>
@@ -362,5 +371,5 @@
 {% block assenze_shell_scripts %}
   {% load static %}
   <script src="{% static 'assenze/js/presenza_orari.js' %}?v=20261129" defer></script>
-  <script src="{% static 'assenze/js/richiesta.js' %}?v=20261130" defer></script>
+  <script src="{% static 'assenze/js/richiesta.js' %}?v=20261130b" defer></script>
 {% endblock %}

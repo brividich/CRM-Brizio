@@ -565,6 +565,25 @@ class AssenzeSubmitTokenTests(TestCase):
         self.assertEqual(payload["data_inizio"], datetime(2026, 3, 12, 0, 0))
         self.assertEqual(payload["data_fine"], datetime(2026, 3, 12, 23, 59))
 
+        # «Solo alcune ore»: esce alle 15, il certificato copre 15-17.
+        response = self.client.post(
+            reverse("assenze_invio"),
+            {
+                "submit_token": _build_submit_token(request, "assenze_invio"),
+                "tipoassenza": "Malattia",
+                "malattia_durata": "ore",
+                "date_start": "2026-03-13",
+                "date_end": "2026-03-13",
+                "time_start": "15:00",
+                "time_end": "17:00",
+                "caporeparto": "",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        payload = mock_insert.call_args.args[0]
+        self.assertEqual(payload["data_inizio"], datetime(2026, 3, 13, 15, 0))
+        self.assertEqual(payload["data_fine"], datetime(2026, 3, 13, 17, 0))
+
     def _post_invio_con_capo(self, perms, capo_value, capo_effettivo="capo1@example.com"):
         capi = [
             {"Value": "Capo Uno", "Email": "capo1@example.com", "LookupId": 1},
