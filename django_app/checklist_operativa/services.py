@@ -258,7 +258,27 @@ def conferma_voce(voce_id: int, dipendente, note: str = "") -> ChiusuraVoce:
     voce = ChiusuraVoce.objects.select_for_update().get(pk=voce_id)
     _assert_aperta(ChiusuraEvento.objects.get(pk=voce.evento_id))
     voce.conferma(dipendente, note=note)
+    voce.chiusura_completata = _completa_se_finita(voce.evento_id)
     return voce
+
+
+def _completa_se_finita(evento_id: int) -> bool:
+    """Ultima voce confermata: archivia l'evento e, a transazione chiusa, manda la mail.
+
+    Il lock sull'evento mette in fila due conferme contemporanee delle ultime due
+    voci: una sola vede «zero da fare» con l'evento ancora aperto, quindi una sola mail.
+    """
+    evento = _evento_bloccato(evento_id)
+    if evento.stato != ChiusuraEvento.STATO_APERTA:
+        return False
+    voci = ChiusuraVoce.objects.filter(evento_id=evento_id)
+    if not voci.exists() or voci.filter(confermato=False).exists():
+        return False
+    evento.stato = ChiusuraEvento.STATO_CHIUSA
+    evento.completata_il = timezone.now()
+    evento.save(update_fields=["stato", "completata_il"])
+    transaction.on_commit(lambda: invia_mail_completamento(evento_id))
+    return True
 
 
 @transaction.atomic
@@ -294,7 +314,8 @@ def riapri_evento(evento_id: int) -> bool:
     if evento.stato == ChiusuraEvento.STATO_APERTA:
         return False
     evento.stato = ChiusuraEvento.STATO_APERTA
-    evento.save(update_fields=["stato"])
+    evento.completata_il = None
+    evento.save(update_fields=["stato", "completata_il"])
     return True
 
 
@@ -567,3 +588,122 @@ def _invia_email_invito(evento: ChiusuraEvento, persona: dict, path: str) -> boo
         logging.getLogger(__name__).exception("Checklist: invio invito a %s fallito", indirizzo)
         return False
     return True
+
+
+# ---------------------------------------------------------------------------
+# Completamento: riepilogo PDF e mail
+# ---------------------------------------------------------------------------
+
+def riepilogo_pdf(evento: ChiusuraEvento) -> tuple[str, bytes]:
+    """Il riepilogo della chiusura in PDF: ``(nome_file, contenuto)``.
+
+    Unica fonte per il download dalla pagina e per l'allegato della mail di completamento.
+    """
+    from django.utils.text import get_valid_filename
+
+    from core.table_pdf import render_table_pdf
+
+    voci = list(evento.voci.select_related("responsabile", "confermato_da").order_by("ordine", "id"))
+    righe = [
+        [
+            voce.ordine,
+            voce.descrizione,
+            str(voce.responsabile) if voce.responsabile_id else "—",
+            "Confermato" if voce.confermato else "Da fare",
+            str(voce.confermato_da) if voce.confermato_da_id else "—",
+            timezone.localtime(voce.confermato_il).strftime("%d/%m/%Y %H:%M") if voce.confermato_il else "—",
+            voce.note or "",
+        ]
+        for voce in voci
+    ]
+    confermate = sum(1 for v in voci if v.confermato)
+    totali = len(voci)
+    periodo = f"{evento.data_inizio:%d/%m/%Y}"
+    if evento.data_fine:
+        periodo += f" → {evento.data_fine:%d/%m/%Y}"
+    sottotitolo = (
+        f"{periodo} · {evento.get_stato_display()} · completamento {confermate}/{totali} "
+        f"({round(confermate * 100 / totali) if totali else 0}%)"
+    )
+    pdf = render_table_pdf(
+        title=f"Checklist chiusura — {evento.nome}",
+        subtitle=sottotitolo,
+        headers=["Ord.", "Mansione", "Responsabile", "Stato", "Confermato da", "Quando", "Note"],
+        rows=righe,
+    )
+    nome = get_valid_filename(f"checklist_{evento.nome}_{evento.data_inizio:%Y%m%d}") or "checklist"
+    return f"{nome}.pdf", pdf
+
+
+def destinatari_completamento(evento: ChiusuraEvento) -> list[str]:
+    """Indirizzi della mail di completamento, secondo le due caselle dell'evento."""
+    from core.legacy_models import AnagraficaDipendente
+
+    indirizzi: list[str] = []
+
+    def _aggiungi(indirizzo):
+        indirizzo = (indirizzo or "").strip()
+        if indirizzo and indirizzo.lower() not in {i.lower() for i in indirizzi}:
+            indirizzi.append(indirizzo)
+
+    if evento.avvisa_creatore and evento.creato_da_id:
+        scheda = AnagraficaDipendente.objects.filter(utente_id=evento.creato_da_id).first()
+        _aggiungi(getattr(scheda, "email_notifica", "") or getattr(evento.creato_da, "email", ""))
+    if evento.avvisa_coinvolti:
+        persone = AnagraficaDipendente.objects.filter(
+            Q(checklist_voci_assegnate__evento=evento) | Q(checklist_voci_vice__evento=evento)
+        ).distinct()
+        for persona in persone:
+            _aggiungi(persona.email_notifica)
+    return indirizzi
+
+
+def invia_mail_completamento(evento_id: int) -> int:
+    """Mail «checklist completata» con il PDF allegato. Ritorna il numero di destinatari."""
+    import logging
+
+    from core.accounts.portal_links import portal_link
+    from core.email_utils import email_cta, send_hub_mail, text_to_html
+
+    log = logging.getLogger(__name__)
+    evento = ChiusuraEvento.objects.select_related("creato_da").get(pk=evento_id)
+    destinatari = destinatari_completamento(evento)
+    if evento.avvisa_creatore and evento.creato_da_id:
+        try:
+            from core.notifiche import invia_notifica
+            invia_notifica(
+                evento.creato_da_id, "checklist",
+                f"Checklist chiusura '{evento.nome}' completata e archiviata.",
+                f"/checklist-operativa/?evento={evento.pk}",
+            )
+        except Exception:
+            log.exception("Checklist: notifica di completamento non inviata")
+    if not destinatari:
+        return 0
+    totali = evento.voci.count()
+    body = (
+        f"Tutte le {totali} voci della checklist «{evento.nome}» "
+        f"(dal {evento.data_inizio:%d/%m/%Y}"
+        + (f" al {evento.data_fine:%d/%m/%Y}" if evento.data_fine else "")
+        + ") sono confermate.\n\n"
+        "La chiusura è stata archiviata in automatico. In allegato il riepilogo in PDF "
+        "con chi ha confermato ogni voce e quando.\n\nGrazie a tutti!"
+    )
+    fragment = text_to_html(body)
+    link = portal_link(f"/checklist-operativa/?evento={evento.pk}")
+    if link:
+        fragment += email_cta("Apri la checklist", link)
+    nome_file, pdf = riepilogo_pdf(evento)
+    try:
+        send_hub_mail(
+            f"Checklist chiusura «{evento.nome}» completata", body, destinatari,
+            email_type="Checklist Operativa",
+            section_label="Checklist chiusura completata",
+            body_html_fragment=fragment,
+            attachments=[(nome_file, pdf, "application/pdf")],
+            fail_silently=False,
+        )
+    except Exception:
+        log.exception("Checklist: mail di completamento non inviata (evento %s)", evento_id)
+        return 0
+    return len(destinatari)

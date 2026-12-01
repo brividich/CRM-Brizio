@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Checklist chiusura: archiviazione automatica a checklist completa, con mail e PDF
+- `checklist_operativa/models.py` + migrazione `0006_chiusura_automatica`: `avvisa_creatore`, `avvisa_coinvolti` (default sì), `completata_il`.
+- `checklist_operativa/services.py`: `conferma_voce` archivia l'evento quando l'ultima voce è confermata (lock sull'evento, una sola mail) e a transazione chiusa chiama `invia_mail_completamento` (PDF allegato, destinatari da `destinatari_completamento`, notifica a chi l'ha creata); `riepilogo_pdf` unico per download e allegato; `riapri_evento` azzera `completata_il`.
+- `views.py`, `urls.py`, `forms.py`: messaggio «Era l'ultima voce…» (pagina, «Le mie attività», per conto); nuova `configurazione/eventi/<pk>/avvisi/` (POST, audit) per scegliere i destinatari; caselle anche alla creazione.
+- Template scheda evento (riquadro «A checklist completa»), nuova chiusura, pagina compiti; `checklist.css`; guida, `docs/moduli/checklist_operativa.md`, test `ChiusuraAutomaticaTests`.
+
 ### Anagrafica: import HR TOOLS legge titolo di studio, patente, città e domicilio
 - `import_dipendenti_xlsx` (`django_app/anagrafica/management/commands/import_dipendenti_xlsx.py`): «Titolo di studio» a testo libero ricondotto al livello dell'HUB (`_norm_titolo`), con report dei testi non riconosciuti; «Patente di guida B» = Sì accende «Patente auto» senza mai spegnerla; «Città di Residenza» (prima la colonna non veniva letta per la «à»), domicilio (indirizzo, civico, città, CAP, nazione) e «Numero di Cellulare» se manca il telefono. Vale anche per `--solo-vuoti`.
 - Scheda `docs/moduli/anagrafica.md`. Test: `django_app/anagrafica/tests_import_omonimi.py`. Nessuna migrazione.

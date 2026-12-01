@@ -796,6 +796,8 @@ class MieAttivitaConfermoTests(TestCase):
         self.voce = ChiusuraVoce.objects.create(
             evento=self.evento, ordine=1, descrizione="Spegnere compressori", responsabile=self.responsabile,
         )
+        # Una seconda voce aperta: confermare l'ultima archivierebbe la chiusura (ChiusuraAutomaticaTests).
+        ChiusuraVoce.objects.create(evento=self.evento, ordine=2, descrizione="Chiudere acqua", responsabile=self.responsabile)
         self.url = reverse("checklist_operativa:conferma", args=[self.voce.pk])
 
     def test_done_e_reopen_in_json(self):
@@ -977,3 +979,96 @@ class InvitoChecklistTests(TestCase):
         r = self.client.get(reverse("checklist_operativa:evento_detail", args=[self.evento.pk]))
         self.assertEqual(r.context["n_da_invitare"], 3)
         self.assertContains(r, "Manda il link a tutti (3)")
+
+
+@override_settings(LEGACY_AUTH_ENABLED=False, SECURE_SSL_REDIRECT=False, SITE_URL="https://hub.example.local")
+class ChiusuraAutomaticaTests(TestCase):
+    """Ultima voce confermata: archivio automatico + mail con il PDF ai destinatari scelti."""
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser("co-auto-admin", "creatore@example.local", "pass12345")
+        UserOnboarding.objects.create(user=self.admin, completed=True)
+        self.u_mario, self.mario = _crea_utente_con_dipendente("co-auto-m", "Mario", "Rossi")
+        _, self.anna = _crea_utente_con_dipendente("co-auto-a", "Anna", "Bianchi")
+        for d, indirizzo in ((self.mario, "mario@example.local"), (self.anna, "anna@example.local")):
+            d.email_notifica = indirizzo
+            d.save()
+        self.evento = ChiusuraEvento.objects.create(
+            nome="Natale 2026", data_inizio=date.today() + timedelta(days=5), creato_da=self.admin,
+        )
+        self.v1 = ChiusuraVoce.objects.create(evento=self.evento, ordine=1, descrizione="Caldaia", responsabile=self.mario)
+        self.v2 = ChiusuraVoce.objects.create(evento=self.evento, ordine=2, descrizione="Acqua", responsabile=self.mario)
+        self.v2.vice_responsabili.add(self.anna)
+
+    def _conferma(self, voce):
+        self.client.force_login(self.u_mario)
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.post(
+                reverse("checklist_operativa:conferma", args=[voce.pk]),
+                {"action": "done"}, HTTP_ACCEPT="application/json",
+            )
+
+    def test_non_ultima_voce_non_chiude(self):
+        self._conferma(self.v1)
+        self.evento.refresh_from_db()
+        self.assertFalse(self.evento.is_chiusa)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_ultima_voce_archivia_e_manda_il_pdf(self):
+        self._conferma(self.v1)
+        r = self._conferma(self.v2)
+        self.assertIn("ultima voce", r.json()["message"])
+        self.evento.refresh_from_db()
+        self.assertTrue(self.evento.is_chiusa)
+        self.assertIsNotNone(self.evento.completata_il)
+        self.assertEqual(len(mail.outbox), 1)
+        m = mail.outbox[0]
+        self.assertEqual(set(m.to), {"creatore@example.local", "mario@example.local", "anna@example.local"})
+        self.assertEqual(m.attachments[0][2], "application/pdf")
+        self.assertTrue(m.attachments[0][1].startswith(b"%PDF"))
+
+    def test_solo_creatore(self):
+        self.evento.avvisa_coinvolti = False
+        self.evento.save()
+        self._conferma(self.v1)
+        self._conferma(self.v2)
+        self.assertEqual(mail.outbox[0].to, ["creatore@example.local"])
+
+    def test_nessun_destinatario_nessuna_mail_ma_archivia(self):
+        self.evento.avvisa_creatore = False
+        self.evento.avvisa_coinvolti = False
+        self.evento.save()
+        self._conferma(self.v1)
+        self._conferma(self.v2)
+        self.evento.refresh_from_db()
+        self.assertTrue(self.evento.is_chiusa)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_per_conto_sull_ultima_voce_chiude(self):
+        self.v1.conferma(self.mario)
+        self.client.force_login(self.admin)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse("checklist_operativa:voce_per_conto", args=[self.evento.pk, self.v2.pk]))
+        self.evento.refresh_from_db()
+        self.assertTrue(self.evento.is_chiusa)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_riapri_azzera_completamento(self):
+        self._conferma(self.v1)
+        self._conferma(self.v2)
+        from .services import riapri_evento
+        riapri_evento(self.evento.pk)
+        self.evento.refresh_from_db()
+        self.assertIsNone(self.evento.completata_il)
+
+    def test_salva_destinatari_dalla_scheda(self):
+        self.client.force_login(self.admin)
+        self.client.post(reverse("checklist_operativa:evento_avvisi", args=[self.evento.pk]), {"avvisa_creatore": "on"})
+        self.evento.refresh_from_db()
+        self.assertTrue(self.evento.avvisa_creatore)
+        self.assertFalse(self.evento.avvisa_coinvolti)
+
+    def test_salva_destinatari_negato_a_chi_non_gestisce(self):
+        self.client.force_login(self.u_mario)
+        r = self.client.post(reverse("checklist_operativa:evento_avvisi", args=[self.evento.pk]))
+        self.assertEqual(r.status_code, 403)

@@ -3,7 +3,7 @@ GUIDA = {
     "titolo": "Checklist operativa",
     "area": "Produzione e operations",
     "sintesi": "La checklist di chiusura aziendale (ferie, Natale): ognuno conferma i compiti che gli sono assegnati.",
-    "parole": "checklist chiusura ferie natale compiti conferma mansioni vice sollecito invito mail link smartphone telefono avanzamento per conto le mie attività",
+    "parole": "checklist chiusura ferie natale compiti conferma mansioni vice sollecito archiviazione automatica completata pdf invito mail link smartphone telefono avanzamento per conto le mie attività",
     "url": "checklist_operativa:gestione",
     "prefissi": ("/checklist-operativa/",),
     "uso": [
@@ -65,6 +65,10 @@ GUIDA = {
                     "«Sollecita» sulla riga di una persona le manda subito una notifica nel portale per ogni voce e una sola email "
                     "con l'elenco delle voci mancanti (all'email di notifica dell'anagrafica).",
                     "«Sollecita tutti i mancanti» fa lo stesso per tutte le persone indietro.",
+                    "Quando l'ultima voce viene confermata (anche con «Conferma per conto») la chiusura si archivia da sola "
+                    "e parte una mail «checklist completata» con il riepilogo in PDF allegato. I destinatari si scelgono "
+                    "creando la chiusura o nella scheda, riquadro «A checklist completa»: chi l'ha creata e/o tutti i "
+                    "responsabili e i vice. Se serve correggere qualcosa, «Riapri».",
                     "«✉ Manda il link a tutti (N)» manda a ogni responsabile e vice con voci da confermare una mail con le sue voci "
                     "e il link per confermarle, anche dal telefono, più una notifica nel portale. N è il numero di persone che la "
                     "ricevono; chi non ha l'email di notifica in anagrafica riceve solo la notifica ed è elencato nel messaggio.",
