@@ -81,6 +81,11 @@ class ChecklistTaskTemplateForm(forms.ModelForm):
 
 
 class ChiusuraEventoForm(forms.ModelForm):
+    invia_invito = forms.BooleanField(
+        required=False, initial=True,
+        label="Manda subito a responsabili e vice la mail con il link alla loro checklist",
+    )
+
     class Meta:
         model = ChiusuraEvento
         fields = ["nome", "data_inizio", "data_fine", "note"]

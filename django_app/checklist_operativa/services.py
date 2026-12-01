@@ -459,3 +459,111 @@ def invia_email_promemoria(evento: ChiusuraEvento, voci: list, giorni_residui: i
         logging.getLogger(__name__).exception("Checklist: invio email a %s fallito", indirizzo)
         return False
     return True
+
+
+# ---------------------------------------------------------------------------
+# Invito: la mail con il link alla propria checklist
+# ---------------------------------------------------------------------------
+
+NOTA_ACCESSO = (
+    "Dai PC aziendali entri in automatico con l'utente Windows; dal telefono si apre "
+    "il login e poi arrivi direttamente alla tua checklist."
+)
+
+
+def persone_da_invitare(evento: ChiusuraEvento) -> list[dict]:
+    """Chi ha almeno una voce da confermare, come titolare o come vice.
+
+    Una riga per persona: ``{"dipendente", "proprie", "vice"}``, voci in ordine di
+    checklist. Le voci già confermate non contano: un nuovo invio a evento in corso
+    raggiunge solo chi ha ancora qualcosa da fare.
+    """
+    voci = (ChiusuraVoce.objects.filter(evento=evento, confermato=False)
+            .select_related("responsabile").prefetch_related("vice_responsabili")
+            .order_by("ordine", "id"))
+    persone: dict[int, dict] = {}
+
+    def _riga(dipendente):
+        return persone.setdefault(dipendente.pk, {"dipendente": dipendente, "proprie": [], "vice": []})
+
+    for voce in voci:
+        if voce.responsabile_id:
+            _riga(voce.responsabile)["proprie"].append(voce)
+        for vice in voce.vice_responsabili.all():
+            if vice.pk != voce.responsabile_id:
+                _riga(vice)["vice"].append(voce)
+    return sorted(persone.values(), key=lambda p: str(p["dipendente"]).lower())
+
+
+def invia_inviti(evento: ChiusuraEvento) -> dict:
+    """Mail con il link alla propria checklist + notifica nel portale, una per persona.
+
+    Va a titolari e vice delle voci ancora da confermare. Ritorna i conteggi per il
+    messaggio a video, come ``sollecita``.
+    """
+    from core.notifiche import invia_notifica
+
+    _assert_aperta(evento)
+    path = f"/checklist-operativa/?evento={evento.pk}"
+    esito = {"persone": 0, "notifiche": 0, "email": 0, "senza_email": []}
+    for persona in persone_da_invitare(evento):
+        dipendente = persona["dipendente"]
+        esito["persone"] += 1
+        if dipendente.utente_id:
+            n = len(persona["proprie"])
+            invia_notifica(
+                dipendente.utente_id, "checklist",
+                f"Checklist chiusura '{evento.nome}' ({evento.data_inizio:%d/%m/%Y}): "
+                + (f"hai {n} voc{'e' if n == 1 else 'i'} da confermare." if n else "sei vice di alcune voci."),
+                path,
+            )
+            esito["notifiche"] += 1
+        if _invia_email_invito(evento, persona, path):
+            esito["email"] += 1
+        else:
+            esito["senza_email"].append(str(dipendente))
+    return esito
+
+
+def _invia_email_invito(evento: ChiusuraEvento, persona: dict, path: str) -> bool:
+    import logging
+
+    from core.accounts.portal_links import portal_link
+    from core.email_utils import email_cta, send_hub_mail, text_to_html
+
+    indirizzo = (getattr(persona["dipendente"], "email_notifica", "") or "").strip()
+    if not indirizzo:
+        return False
+    proprie, vice = persona["proprie"], persona["vice"]
+    periodo = f"dal {evento.data_inizio:%d/%m/%Y}" + (f" al {evento.data_fine:%d/%m/%Y}" if evento.data_fine else "")
+    righe = [f"Per la chiusura «{evento.nome}» ({periodo}) c'è la checklist da completare."]
+    if proprie:
+        righe.append("\nLe tue voci:\n" + "\n".join(f"- {v.descrizione}" for v in proprie))
+    if vice:
+        righe.append("\nCome vice, da confermare tu se il titolare è assente:\n"
+                     + "\n".join(f"- {v.descrizione} (titolare: {v.responsabile or 'nessuno'})" for v in vice))
+    righe.append("\nQuando hai fatto, apri il link e tocca «Confermo» sulla voce. "
+                 "Le trovi anche in «Le mie attività».")
+    body = "\n".join(righe)
+    link = portal_link(path)
+    fragment = text_to_html(body)
+    if link:
+        fragment += email_cta("Apri la mia checklist", link) + (
+            '<p style="margin:14px 0 0;font-size:12px;color:#94a3b8;line-height:1.5;">'
+            f"{NOTA_ACCESSO}</p>"
+        )
+        body += f"\n\nApri la tua checklist: {link}\n{NOTA_ACCESSO}"
+    totale = len(proprie) or len(vice)
+    subject = f"Chiusura «{evento.nome}»: la tua checklist ({totale} voc{'e' if totale == 1 else 'i'})"
+    try:
+        send_hub_mail(
+            subject, body, [indirizzo],
+            email_type="Checklist Operativa",
+            section_label="Checklist chiusura aziendale",
+            body_html_fragment=fragment,
+            fail_silently=False,
+        )
+    except Exception:
+        logging.getLogger(__name__).exception("Checklist: invio invito a %s fallito", indirizzo)
+        return False
+    return True
