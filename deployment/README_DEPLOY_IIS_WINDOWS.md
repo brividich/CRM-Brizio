@@ -169,6 +169,8 @@ Automatizza almeno:
 
 Il wizard e `deployment/scripts/setup-environment.ps1` auto-rilevano un Python 3.11+ valido tramite `py`, percorsi standard, registry e `PATH`; se `venv`, `pip install`, `collectstatic` o `migrate` falliscono, la release non viene piu attivata o riciclata sotto IIS. Dopo `collectstatic` i flussi supportati verificano anche gli asset sentinella `static\core\css\theme.css` e `static\monitoring\css\monitoring.css`.
 
+`collectstatic` gira **senza `--clear`**: finché la release nuova non è attiva, quella in uso deve trovare i suoi file con l'hash vecchio (un `--clear` prima dell'attivazione lascia il sito senza stile se il deploy si ferma al migrate). Le copie vecchie le toglie `manage.py pulisci_static_orfani` solo dopo l'attivazione riuscita (wizard, e `activate-release.ps1` dopo lo smoke test); `activate-release.ps1` rilancia anche `collectstatic` della release target prima dello switch, così il rollback ritrova i propri statici.
+
 ## Prerequisiti server
 
 - Windows Server con IIS installato

@@ -8,7 +8,9 @@
     1. Estrae il pacchetto zip in releases\TIMESTAMP\
     2. Copia .env dal config\ dell'ambiente
     3. Aggiorna le dipendenze pip nel venv condiviso
-    4. Esegue collectstatic (output in static\)
+    4. Esegue collectstatic SENZA --clear (output in static\): la release ancora
+       attiva continua a trovare i suoi file con l'hash vecchio. Le copie vecchie
+       le toglie activate-release.ps1 dopo l'attivazione riuscita.
     4b. Riallinea ACL su static\ e media\ per IIS_IUSRS (mitiga la perdita
         di ereditarieta NTFS dopo collectstatic --clear, che altrimenti
         fa rispondere 401 a IIS StaticFileModule su tutti i CSS/JS)
@@ -423,12 +425,14 @@ $djangoEnv = @{
 # 5. collectstatic
 # ---------------------------------------------------------------------------
 if (-not $SkipCollectStatic) {
-    Write-Log "[5/9] collectstatic..." "STEP"
+    Write-Log "[5/9] collectstatic (senza --clear: il sito attivo resta integro)..." "STEP"
+    # Niente --clear: cancellerebbe gli statici della release ancora attiva
+    # (01/12/2026: sito senza stile finche' non si attiva la nuova release).
     # STATIC_ROOT deve puntare a $paths.Static - verificato nel .env
     try {
         Invoke-Venv -VenvPath $paths.Venv `
                     -WorkDir  $djangoApp `
-                    -PyArgs   @("manage.py", "collectstatic", "--noinput", "--clear", "--settings=$settingsMod") `
+                    -PyArgs   @("manage.py", "collectstatic", "--noinput", "--settings=$settingsMod") `
                     -EnvVars  $djangoEnv
         Assert-StaticAssetsPresent -StaticRoot $paths.Static
         Write-Log "collectstatic completato e statici verificati." "SUCCESS"
@@ -457,7 +461,7 @@ catch {
 # ---------------------------------------------------------------------------
 # 5b. Riallineo ACL su static\ e media\ per IIS_IUSRS
 # ---------------------------------------------------------------------------
-# collectstatic --clear svuota e ricrea STATIC_ROOT: i file creati da Python
+# (Storico: collectstatic --clear svuotava e ricreava STATIC_ROOT.) I file creati da Python
 # non ereditano sempre le ACL del padre e l'app pool IIS perde il diritto
 # di lettura. Senza IIS_IUSRS:RX, StaticFileModule risponde 401 (Access
 # denied due to ACLs) su tutti i CSS/JS sotto /static/ e la pagina arriva
