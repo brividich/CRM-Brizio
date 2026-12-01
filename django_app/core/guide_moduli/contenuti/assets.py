@@ -228,7 +228,9 @@ GUIDA = {
                     "Nei Documenti della scheda si caricano anche intere cartelle con sottocartelle e video .avi: "
                     "i file non ammessi vengono scartati ed elencati, gli altri entrano.",
                     "«+ Aggiungi cartella» nei Documenti crea di base una cartella «Solo questo asset» (segnata «solo qui»); "
-                    "gli amministratori asset possono scegliere «Tutta la categoria».",
+                    "gli amministratori asset possono scegliere «Tutta la categoria». "
+                    "In Impostazioni → Cartelle documento «Per chi vale» → «Solo <asset>» crea la cartella per un solo asset; "
+                    "la tabella «Cartelle di un solo asset» della categoria le elenca con Rinomina e Disattiva/Riattiva.",
                     "In testata della scheda asset «Registra ▾» elenca cosa si può registrare su quella macchina: manutenzioni, "
                     "scadenze amministrative, verifiche degli impianti collegati all'asset e nuovo intervento straordinario. "
                     "Anche le righe di «Scadenze di questo asset» hanno «Registra».",
