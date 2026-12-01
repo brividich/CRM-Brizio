@@ -1,13 +1,15 @@
 """Topbar: griglia Moduli, Preferiti (stesso salvataggio della home), Suggestion Corner come icona."""
 from __future__ import annotations
 
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.test import RequestFactory, SimpleTestCase, TestCase
 from django.urls import reverse
 
 from core.context_processors import NavItem, _group_nav_items
 from core.models import UserOnboarding, UserUiPreference
-from core.topbar_extra import DESCRIZIONI, arricchisci_topbar, id_preferito
+from core.topbar_extra import arricchisci_topbar, href_scorciatoia, id_preferito
 
 User = get_user_model()
 
@@ -63,10 +65,42 @@ class ArricchisciTests(TestCase):
         self.assertEqual(res["topbar_icona_suggerimenti"].href, "/sc/")
         self.assertTrue(res["topbar_groups"][0]["in_icona"])
 
-    def test_descrizione_sulla_voce(self):
-        item = voce("DPI", "dpi", "/dpi/", cat="sicurezza")
-        self._risultato([item])
-        self.assertEqual(item.descrizione, DESCRIZIONI["dpi"])
+    def test_colonna_dentro_la_voce_con_scorciatoie(self):
+        item = voce("Area", "area-x", "/area/", cat="persone")
+        item.scorciatoie = (
+            {"label": "Cruscotto", "route_name": "dashboard_home"},
+            {"label": "Rotta", "route_name": "non_esiste:mai"},
+        )
+        altra = voce("Altro", "altro", "/altro/", cat="persone")
+        with patch("core.middleware.acl_allows_path", return_value=True), patch(
+            "anagrafica.subnav_gates.section_gate_allows", return_value=True
+        ):
+            res = self._risultato([item, altra])
+            grp = res["topbar_groups"][0]
+            self.assertEqual(grp["cols_totali"], grp["cols"] + 1)
+            self.assertEqual(list(grp["dentro"]), [
+                {"titolo": "Dentro Area", "voci": [{"label": "Cruscotto", "href": reverse("dashboard_home")}]},
+            ])
+
+    def test_scorciatoia_che_la_persona_non_puo_aprire_non_compare(self):
+        item = voce("Area", "area-x", "/area/", cat="persone")
+        item.scorciatoie = ({"label": "Cruscotto", "route_name": "dashboard_home"},)
+        with patch("core.middleware.acl_allows_path", return_value=False):
+            res = self._risultato([item])
+            self.assertEqual(list(res["topbar_groups"][0]["dentro"]), [])
+
+    def test_senza_scorciatoie_nessuna_colonna(self):
+        res = self._risultato([voce("DPI", "dpi", "/dpi/", cat="sicurezza")])
+        self.assertNotIn("dentro", res["topbar_groups"][0])
+
+
+class HrefScorciatoiaTests(SimpleTestCase):
+    def test_rotta_percorso_e_rifiuti(self):
+        self.assertEqual(href_scorciatoia({"route_name": "dashboard_home"}), reverse("dashboard_home"))
+        self.assertEqual(href_scorciatoia({"url_path": "/anagrafica/"}), "/anagrafica/")
+        self.assertEqual(href_scorciatoia({"url_path": "//evil.invalid/"}), "")
+        self.assertEqual(href_scorciatoia({"url_path": "https://x.invalid/"}), "")
+        self.assertEqual(href_scorciatoia("x"), "")
 
 
 class StellaSalvataggioTests(TestCase):

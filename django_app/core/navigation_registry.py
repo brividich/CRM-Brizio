@@ -52,6 +52,7 @@ class NavigationNode:
     category_icon: str = ""
     category_order: int = 0
     new_tab: bool = False
+    scorciatoie: tuple = ()
 
 
 def _safe_int(value, default: int) -> int:
@@ -376,6 +377,8 @@ def _compiled_items_for_role(
                 "icon": item.icon or "",
                 "group": item.group or "",
                 "active_patterns": item.active_patterns or "",
+                "description": item.description or "",
+                "scorciatoie": list(item.scorciatoie or []) if isinstance(item.scorciatoie, list) else [],
                 "category_color": (item.category.topbar_color if item.category_id and item.category else ""),
                 "category_key": (item.category.key if item.category_id and item.category else ""),
                 "category_label": (item.category.label if item.category_id and item.category else ""),
@@ -598,6 +601,8 @@ def get_topbar_nodes(
                 category_icon=row.get("category_icon", ""),
                 category_order=row.get("category_order", 0),
                 new_tab=bool(row.get("new_tab", False)),
+                description=row.get("description", ""),
+                scorciatoie=tuple(row.get("scorciatoie") or ()),
             )
         )
     nodes.sort(key=lambda n: (n.order_hint, n.label.lower()))
@@ -624,6 +629,7 @@ def export_navigation_state() -> dict:
                 "group": item.group or "",
                 "active_patterns": item.active_patterns or "",
                 "description": item.description,
+                "scorciatoie": list(item.scorciatoie or []),
             }
         )
     access_payload = []
@@ -741,6 +747,7 @@ def restore_navigation_snapshot(snapshot: NavigationSnapshot) -> None:
                 group=str(row.get("group") or "").strip(),
                 active_patterns=str(row.get("active_patterns") or "").strip(),
                 description=str(row.get("description") or "").strip(),
+                scorciatoie=row.get("scorciatoie") if isinstance(row.get("scorciatoie"), list) else [],
             )
             item_map[code] = item
 
