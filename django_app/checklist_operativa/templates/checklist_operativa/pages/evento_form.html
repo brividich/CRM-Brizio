@@ -27,8 +27,11 @@ body.theme-dark .co-hint{color:var(--text-light)}
   {% csrf_token %}
   <p class="co-hint">Alla creazione, la checklist viene generata subito copiando tutte le mansioni attive del template.</p>
   {% for field in form %}
-  {% if field.name == "invia_invito" %}
-  <label class="co-check-row">{{ field }} <span>{{ field.label }}<br><small class="co-hint">Ognuno riceve solo le sue voci; il link si apre anche dal telefono. Puoi mandarlo anche dopo, dalla scheda dell'evento.</small></span></label>
+  {% if field.name == "avvisa_creatore" %}
+  <p class="co-hint"><b>A checklist completa</b> la chiusura si archivia da sola e parte una mail con il riepilogo in PDF a:</p>
+  {% endif %}
+  {% if field.widget_type == "checkbox" %}
+  <label class="co-check-row">{{ field }} <span>{{ field.label }}{% if field.name == "invia_invito" %}<br><small class="co-hint">Ognuno riceve solo le sue voci; il link si apre anche dal telefono. Puoi mandarlo anche dopo, dalla scheda dell'evento.</small>{% endif %}</span></label>
   {% else %}
   <label>{{ field.label }}{% if field.errors %} — {{ field.errors|striptags }}{% endif %}
     {{ field }}

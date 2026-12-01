@@ -88,7 +88,7 @@ class ChiusuraEventoForm(forms.ModelForm):
 
     class Meta:
         model = ChiusuraEvento
-        fields = ["nome", "data_inizio", "data_fine", "note"]
+        fields = ["nome", "data_inizio", "data_fine", "note", "avvisa_creatore", "avvisa_coinvolti"]
         widgets = {
             "nome": forms.TextInput(attrs={"class": "hub-input", "placeholder": "Es. Ferie estive 2026"}),
             "data_inizio": forms.DateInput(attrs={"class": "hub-input", "type": "date"}, format="%Y-%m-%d"),

@@ -9,7 +9,6 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.text import get_valid_filename
 from django.views.decorators.http import require_POST
 
 from core.acl_v2 import request_has_permission_code
@@ -39,6 +38,7 @@ from .services import (
     invia_inviti,
     persone_da_invitare,
     riapri_evento,
+    riepilogo_pdf,
     salva_voce,
     sollecita,
     voci_evento_per_responsabile,
@@ -157,6 +157,12 @@ def gestione_home(request):
     )
 
 
+TESTO_COMPLETATA = (
+    "Era l'ultima voce: la checklist è completa, la chiusura è stata archiviata "
+    "e parte la mail di riepilogo con il PDF."
+)
+
+
 def _vuole_json(request) -> bool:
     return "application/json" in request.headers.get("Accept", "")
 
@@ -190,8 +196,10 @@ def gestione_conferma(request, voce_id: int):
             annulla_conferma_voce(voce.pk)
             testo = "Conferma annullata."
         else:
-            conferma_voce(voce.pk, dipendente, note=request.POST.get("note", "").strip())
+            confermata = conferma_voce(voce.pk, dipendente, note=request.POST.get("note", "").strip())
             testo = "Voce confermata."
+            if confermata.chiusura_completata:
+                testo = TESTO_COMPLETATA
     except ChecklistStatoError as exc:
         errore = str(exc)
 
@@ -437,6 +445,23 @@ def configurazione_evento_invita(request, pk: int):
 
 @impostazioni_required
 @require_POST
+def configurazione_evento_avvisi(request, pk: int):
+    """Chi riceve la mail di completamento (le due caselle della scheda evento)."""
+    evento = get_object_or_404(ChiusuraEvento, pk=pk)
+    evento.avvisa_creatore = request.POST.get("avvisa_creatore") == "on"
+    evento.avvisa_coinvolti = request.POST.get("avvisa_coinvolti") == "on"
+    evento.save(update_fields=["avvisa_creatore", "avvisa_coinvolti"])
+    log_action(
+        request, "checklist_avvisi_completamento", "checklist_operativa",
+        {"evento": evento.nome, "creatore": evento.avvisa_creatore, "coinvolti": evento.avvisa_coinvolti},
+        oggetto=evento,
+    )
+    messages.success(request, "Destinatari della mail di completamento salvati.")
+    return redirect("checklist_operativa:evento_detail", pk=evento.pk)
+
+
+@impostazioni_required
+@require_POST
 def configurazione_voce_conferma_per_conto(request, evento_pk: int, pk: int):
     """Chi gestisce conferma al posto del responsabile (es. glielo ha detto a voce).
 
@@ -452,8 +477,13 @@ def configurazione_voce_conferma_per_conto(request, evento_pk: int, pk: int):
         else:
             per_conto = f"Confermata da gestione per conto di {voce.responsabile or 'nessun responsabile'}"
             nota = request.POST.get("note", "").strip()
-            conferma_voce(voce.pk, _current_dipendente(request), note=f"{per_conto}. {nota}" if nota else per_conto)
-            messages.success(request, "Voce confermata per conto del responsabile.")
+            confermata = conferma_voce(
+                voce.pk, _current_dipendente(request), note=f"{per_conto}. {nota}" if nota else per_conto,
+            )
+            messages.success(
+                request,
+                TESTO_COMPLETATA if confermata.chiusura_completata else "Voce confermata per conto del responsabile.",
+            )
     except ChecklistStatoError as exc:
         messages.error(request, str(exc))
         return redirect("checklist_operativa:evento_detail", pk=evento_pk)
@@ -597,40 +627,10 @@ def riepilogo_detail_pdf(request, pk: int):
 
     Il modulo ha sostituito un foglio Excel che veniva stampato e messo agli
     atti: senza un export, per un'evidenza d'audit resterebbe lo screenshot.
+    Lo stesso PDF parte allegato alla mail di completamento (``riepilogo_pdf``).
     """
-    from core.table_pdf import render_table_pdf
-
-    evento = get_object_or_404(eventi_con_progresso(), pk=pk)
-    voci = evento.voci.select_related("responsabile", "confermato_da").order_by("ordine", "id")
-
-    righe = [
-        [
-            voce.ordine,
-            voce.descrizione,
-            str(voce.responsabile) if voce.responsabile_id else "—",
-            "Confermato" if voce.confermato else "Da fare",
-            str(voce.confermato_da) if voce.confermato_da_id else "—",
-            timezone.localtime(voce.confermato_il).strftime("%d/%m/%Y %H:%M") if voce.confermato_il else "—",
-            voce.note or "",
-        ]
-        for voce in voci
-    ]
-    periodo = f"{evento.data_inizio:%d/%m/%Y}"
-    if evento.data_fine:
-        periodo += f" → {evento.data_fine:%d/%m/%Y}"
-    sottotitolo = (
-        f"{periodo} · {evento.get_stato_display()} · "
-        f"completamento {evento.voci_confermate}/{evento.voci_totali} "
-        f"({evento.percentuale_completamento}%)"
-    )
-
-    pdf = render_table_pdf(
-        title=f"Checklist chiusura — {evento.nome}",
-        subtitle=sottotitolo,
-        headers=["Ord.", "Mansione", "Responsabile", "Stato", "Confermato da", "Quando", "Note"],
-        rows=righe,
-    )
-    nome_file = get_valid_filename(f"checklist_{evento.nome}_{evento.data_inizio:%Y%m%d}") or "checklist"
+    evento = get_object_or_404(ChiusuraEvento, pk=pk)
+    nome_file, pdf = riepilogo_pdf(evento)
     response = HttpResponse(pdf, content_type="application/pdf")
-    response["Content-Disposition"] = f'attachment; filename="{nome_file}.pdf"'
+    response["Content-Disposition"] = f'attachment; filename="{nome_file}"'
     return response
