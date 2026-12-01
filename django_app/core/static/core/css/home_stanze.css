@@ -5,6 +5,10 @@
    layout nuovo. Colori dai token di theme.css, così il tema scuro segue.
    ==================================================================== */
 
+/* Il polso parte dal bordo sinistro anche su schermi oltre 1680px:
+   .content di theme.css è centrata a width:min(100%,1680px). */
+.home-portale-page .content{ width:100%; margin:0 }
+
 .home-portale-page .hp-wrap.hs{
   display:grid; grid-template-columns:260px minmax(0,1fr); gap:0;
   padding:0; min-height:calc(calc(100 * var(--vh, 1vh)) - var(--nav-h, 60px));

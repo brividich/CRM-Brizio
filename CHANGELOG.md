@@ -15,6 +15,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Reportistica: nuova sezione «Titoli di studio del personale» (aggregata, livelli + indirizzi, KPI), colonna «Indirizzo di studio» in Elenco del personale, «Titolo di studio» di Organico e indicatori ordinato per livello, chat «Chiedi un report» (`reportistica/dati.py`, `sezioni.py`, `conversazione.py`).
 - Catalogo unico anche per «Dati incompleti» (`services/dati_mancanti.normalizza_titolo_studio` delega al catalogo, regole proprie tolte) e per l'assunzione da Recruiting (`services/recruiting._copia_titolo_studio` porta livello e indirizzo): «Laurea» senza tipo va in «Laurea (tipo da precisare)», un testo non riconoscibile («Master») resta vuoto.
 - `import_dipendenti_xlsx`: scrive anche l'indirizzo; con `--solo-vuoti` ricataloga i livelli del primo import (qualifiche, lauree senza tipo) se l'indirizzo è vuoto e il livello non è stato cambiato a mano; report «livelli ricatalogati» e «fuori catalogo». Test `anagrafica/tests_titoli_studio.py`, `tests_import_omonimi.py`. Doc `docs/moduli/anagrafica.md`, guida `core/guide_moduli/contenuti/anagrafica.py`.
+
+### Home: il polso attaccato al bordo sinistro
+- `core/static/core/css/home_stanze.css`: sugli schermi oltre 1680px la colonna scura della home restava staccata dal bordo (`.content` centrata a larghezza massima); ora la home usa tutta la larghezza. `home_portale.html`: cache-bust `?v=10`.
+
 ### Pacchetto: SetupWizard.exe salvato accanto allo zip
 - `deployment/scripts/package-release.ps1`: il `SetupWizard.exe` rigenerato nell'export si perdeva con la rimozione dell'export (lo zip non lo contiene per scelta). Ora viene copiato in `shared\packages\` come `<nome zip>-SetupWizard.exe` e il percorso compare nel riepilogo.
 - `pacchetto.ps1`: se cambia `setup_wizard.py` indica il percorso esatto di quell'exe (o avvisa se manca).
