@@ -33,6 +33,7 @@ from .services import (
 )
 from . import conversazioni
 from .guide_portale import guide_consentite
+from .risorse_rag import consentite as risorse_consentite
 from .permessi_utente import moduli_senza_dati
 from .tools import build_runtime_context
 
@@ -370,6 +371,7 @@ def api_chat(request):
             allow_specifiche=allow_specifiche,
             allow_procedure=allow_procedure,
             allowed_guides=guide_consentite(request),
+            allowed_risorse=risorse_consentite(request),
             runtime_sources=runtime_context.sources,
         )
     except OllamaChatError as exc:
@@ -485,6 +487,7 @@ def api_chat_stream(request):
             allow_specifiche=allow_specifiche,
             allow_procedure=allow_procedure,
             allowed_guides=guide_consentite(request),
+            allowed_risorse=risorse_consentite(request),
             runtime_sources=runtime_context.sources,
         )
     except OllamaChatError as exc:
@@ -604,7 +607,7 @@ _DAILY_BRIEF_PROMPT = (
 
 @require_GET
 def api_cerca_documenti(request):
-    """Ricerca veloce in guide, procedure e schede per la barra «Cerca o vai a…».
+    """Ricerca veloce in guide, procedure, schede e risorse Sapere per la barra «Cerca o vai a…».
 
     Niente LLM: solo il recupero dell'assistente (``cerca_documenti``) con gli
     stessi permessi della chat (guide consentite, specifiche/procedure solo a chi
@@ -622,6 +625,7 @@ def api_cerca_documenti(request):
         allow_specifiche=allow_specifiche,
         allow_procedure=allow_procedure,
         allowed_guides=guide_consentite(request),
+        allowed_risorse=risorse_consentite(request),
     )
     return JsonResponse({"ok": True, "stato": stato, "results": risultati})
 

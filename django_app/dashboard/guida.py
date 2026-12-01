@@ -126,6 +126,9 @@ SEZIONI: list[dict] = [
             ]),
             ("p", "Vedi solo i cataloghi e le risorse aperti al tuo ruolo: senza ruoli assegnati sono visibili a tutti. "
                   "Una pagina del portale dentro un catalogo si apre solo se hai il permesso per quella pagina."),
+            ("p", "Risorse e cataloghi si trovano anche da «Cerca o vai a…» (per titolo, descrizione, nome del file o categoria) "
+                  "e l'Assistente AI ne legge il contenuto, compreso il testo dei PDF e dei file Word caricati e delle dispense dei corsi: "
+                  "anche lì solo quelli aperti al tuo ruolo. Una risorsa nuova o modificata entra nell'indice dell'assistente entro pochi minuti."),
         ],
     },
     {

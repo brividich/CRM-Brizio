@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### CN-SGI: revisioni scritte in altro modo, codici uniformi, titoli senza «_firmato»
+- Il parser dei nomi file legge come revisione anche «R04_Firmato», «Issue 0», «ed_5», «rev00» (mai dentro una parola), toglie dal titolo le sigle dopo la revisione («Rev.23_LF») e lo stato della copia in coda («_firmato», «- Approvato», «_APPROVATO CC+FR», «_Approved»); prefissi dei codici sempre maiuscoli («Mod.016» → «MOD.016»). A parità di revisione vince la copia firmata. `procedure_refresh/management/commands/import_sgi_da_share.py` (`_REV_TOKEN`, `pulisci_titolo`, `uniforma_codice`, `_firmato_rank`, `ripara_revisioni_nel_nome` gestisce anche la copia della stessa revisione e la revisione più recente, `uniforma_nomi_documenti`).
+- Migrazione `procedure_refresh 0019_uniforma_codici_titoli`: in produzione 19 codici «Mod.» → «MOD.» e i titoli con «_firmato»/«Approvato»; la 0018 (stesso parser) sistema le revisioni di MO-ID-009.24 (R03/R04 firmate, doppioni disattivati), DPD_MBD (Issue 0), PAI_2024 (ed. 5). Test in `procedure_refresh/tests.py`.
+
 ### Anagrafica: import HR TOOLS legge titolo di studio, patente, città e domicilio
 - `import_dipendenti_xlsx` (`django_app/anagrafica/management/commands/import_dipendenti_xlsx.py`): «Titolo di studio» a testo libero ricondotto al livello dell'HUB (`_norm_titolo`), con report dei testi non riconosciuti; «Patente di guida B» = Sì accende «Patente auto» senza mai spegnerla; «Città di Residenza» (prima la colonna non veniva letta per la «à»), domicilio (indirizzo, civico, città, CAP, nazione) e «Numero di Cellulare» se manca il telefono. Vale anche per `--solo-vuoti`.
 - Scheda `docs/moduli/anagrafica.md`. Test: `django_app/anagrafica/tests_import_omonimi.py`. Nessuna migrazione.
@@ -32,6 +36,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - «Le mie attività» e Home: sezione «SMO da gestire» (assegnate a te, senza esecutore, da verificare, bozze; pillola urgenti/scadute), in vista personale (`dashboard/mie_attivita_fonti.py`, `dashboard/views_mie_attivita.py`, `smo/services.sezione_mie_attivita`); righe in `core/guide_moduli/contenuti/home.py` e `docs/moduli/dashboard.md`.
 - Integrità: riga bloccata e stato ricontrollato nei passaggi e nelle modifiche, avvisi solo dopo il commit, nominativi delle firme fissati, cronologia protetta (niente cancellazione, nemmeno dall'admin), modifiche registrate «prima → dopo», NC collegabile solo se visibile all'utente.
 - Guide: `smo/guida.py`, Centro guide `core/guide_moduli/contenuti/smo.py` (registrato), righe in `anomalie/guida.py`, `produzione/guida.py`, `core/guide_moduli/contenuti/produzione.py`; `hub_tools/schema_db.py`; scheda `docs/moduli/smo.md`; `README.md`. Test: `django_app/smo/tests.py`.
+### Sapere ricercabile e letto dall'Assistente AI
+- `django_app/ai_assistant/risorse_rag.py` (nuovo), `services.py`, `views.py`: risorse della bacheca (documenti, collegamenti, «Risorse self-help», compreso il testo di PDF/Word/txt) cataloghi Sapere e dispense dei corsi («Corsi e dispense», testo già estratto) entrano nell'indice dell'assistente come fonti `risorsa:`/`catalogo:`/`dispensa:`; chat e «Cerca o vai a…» le mostrano solo a chi le vede (stesse regole di bacheca, `/sapere/` e libreria dispense). Firma dell'indice estesa: una risorsa nuova o modificata viene ripresa dalla ricostruzione in coda.
+- `django_app/core/views.py` (`_cerca_sapere`), `core/static/core/js/command-palette.js`, `core/css/theme.css`: gruppo «Sapere» nella ricerca globale (titolo, descrizione, nome file, categoria, cataloghi); sezione documenti rinominata «Dalle guide e dai documenti».
+- Guide: `dashboard/guida.py`, `ai_assistant/guida.py`, `core/guide_moduli/contenuti/home.py`, `ai_assistant.py`; scheda `docs/moduli/ai_assistant.md`. Test `ai_assistant/tests_risorse_sapere.py`.
+- Al deploy: nessuna migrazione; collectstatic (JS e CSS della palette).
 
 ### Chiosco con i colori NOVICROM HUB
 - Totem `/chiosco/` nei colori del portale (`core/css/theme.css`): sfondo blu #002b5c, selezioni, avanzamento e «Confermo l'ingresso» in arancione #ff6b00, «Confermo l'uscita» chiaro con testo blu, «Sono già stato qui» in blu medio; pass e cartellino bianchi con testo blu (`django_app/fornitori/templates/fornitori/chiosco/chiosco.html`, solo CSS e due icone). Il verde resta solo per gli esiti («FATTO», informativa già accettata).

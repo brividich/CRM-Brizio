@@ -1824,11 +1824,57 @@ def _cerca_processi_qualificati(request, q: str, limite: int = 5) -> list[dict]:
     return righe
 
 
+def _cerca_sapere(request, q: str, limite: int = 6) -> list[dict]:
+    """Risorse (titolo, descrizione, nome file, categoria) e cataloghi della stanza Sapere
+    che l'utente può aprire. Il testo dentro i documenti lo cerca l'assistente
+    (``/assistente-ai/api/cerca-documenti/``), che ne indicizza il contenuto."""
+    from core.hub_bacheca import link_visible_to_role
+    from core.models import Catalogo, CatalogoVoce, HubLink, HubLinkCategory
+    from core.sapere import catalogo_visibile, identita
+
+    ident = identita(request)
+    righe: list[dict] = []
+    links = (HubLink.objects.filter(is_visible=True)
+             .filter(Q(title__icontains=q) | Q(description__icontains=q)
+                     | Q(original_filename__icontains=q) | Q(category__name__icontains=q)
+                     | Q(sigla__icontains=q))
+             .select_related("category").prefetch_related("role_accesses")
+             .order_by("order", "title")[:limite * 4])
+    for link in links:
+        if not link_visible_to_role(link, ident.role_id, ident.is_admin):
+            continue
+        sezione = "Risorse self-help" if link.category.sezione == HubLinkCategory.SEZIONE_SELF_HELP else "Documenti"
+        righe.append({
+            "tipo": "sapere",
+            "label": link.title,
+            "sub": " · ".join(x for x in (sezione, link.category.name, link.description) if x),
+            "url": link.resolve_href(),
+        })
+        if len(righe) >= limite:
+            return righe
+    cataloghi = (Catalogo.objects.filter(is_visible=True)
+                 .filter(Q(titolo__icontains=q) | Q(descrizione__icontains=q)
+                         | Q(voci__tipo=CatalogoVoce.TIPO_COLLEGAMENTO, voci__titolo__icontains=q))
+                 .prefetch_related("role_accesses").distinct().order_by("ordine", "titolo")[:limite])
+    for catalogo in cataloghi:
+        if not catalogo_visibile(catalogo, ident):
+            continue
+        righe.append({
+            "tipo": "sapere",
+            "label": catalogo.titolo,
+            "sub": " · ".join(x for x in ("Catalogo", catalogo.descrizione) if x),
+            "url": reverse("sapere_catalogo", args=[catalogo.slug]),
+        })
+        if len(righe) >= limite:
+            break
+    return righe
+
+
 @login_required
 def api_global_search(request):
     """
     GET /api/search/?q=<query>
-    Ricerca globale su Dipendenti, Asset, Ticket, Kickoff/Task, OP, report CMM, FAI, Procedure, Processi qualificati, DPI.
+    Ricerca globale su Dipendenti, Asset, Ticket, Kickoff/Task, OP, report CMM, FAI, Procedure, Processi qualificati, DPI, Sapere.
     Restituisce risultati raggruppati per tipo, max 5 per gruppo.
     Ogni blocco è eseguito solo se l'utente ha accesso ACL al modulo relativo.
     """
@@ -2120,7 +2166,15 @@ def api_global_search(request):
     except Exception:
         pass
 
+    # ── Sapere: risorse della bacheca (documenti e self-help) e cataloghi ────
+    # Stesse regole di bacheca, download e pagine /sapere/ (ruolo legacy della voce).
+    try:
+        results.extend(_cerca_sapere(request, q))
+    except Exception:
+        pass
+
     module_labels = {
+        "sapere": "Sapere",
         "dipendente": "Anagrafica",
         "asset": "Asset",
         "ticket": "Ticket",

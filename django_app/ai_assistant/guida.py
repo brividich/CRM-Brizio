@@ -92,6 +92,8 @@ def sezioni() -> list[dict]:
                      "quelle dei moduli che puoi aprire."),
                     ("Documenti del Sistema di Gestione", "procedure e specifiche in vigore, con le stesse "
                      "regole di accesso dei moduli Procedure e Gestione specifiche."),
+                    ("Stanza «Sapere»", "documenti, collegamenti e risorse self-help della bacheca (anche il testo dei "
+                     "PDF e dei file Word caricati), i cataloghi e le dispense dei corsi; solo quelli che puoi aprire."),
                     ("FAQ curate", "risposte approvate dagli amministratori."),
                 ]),
                 ("p", "Se il dato non è in queste fonti, l'assistente lo dice invece di inventarlo."),

@@ -73,6 +73,13 @@ Dalle valutazioni negative in produzione (6 su 9): due erano elenchi parziali pr
 - API `GET /assistente-ai/api/cerca-documenti/?q=` (≥ 3 caratteri, JSON, 401 senza sessione), rotta condivisa ACL come le altre API dell'assistente.
 - Palette (`core/static/core/js/command-palette.js`): sezione «Dalle guide e procedure» e voce «Chiedi all'Assistente», in cima se la frase sembra una domanda. La chat accetta `?q=`: scrive e invia la domanda una volta sola e toglie `q` dall'indirizzo.
 
+## Risorse e cataloghi «Sapere» (01/12/2026)
+
+- `ai_assistant/risorse_rag.py`: ogni risorsa della bacheca (documenti, collegamenti, scorciatoie, sia «Documenti & collegamenti» sia «Risorse self-help») è una fonte `risorsa:<id>` con titolo, categoria, link e, per i documenti, il testo di PDF/Word/txt/md/csv (max `OLLAMA_RAG_RISORSE_MAX_FILE_BYTES` 25 MB e `OLLAMA_RAG_RISORSE_MAX_CHARS` 60000 caratteri); ogni catalogo è `catalogo:<id>` con descrizione e collegamenti; ogni dispensa pubblicata dei corsi è `dispensa:<id>` col testo già estratto (permessi di `anagrafica.services.dispense.visibili`).
+- Permessi per richiesta (`consentite(request)`): stesse regole di bacheca, download e `/sapere/` (ruolo legacy della voce, visibilità del catalogo). Fail-closed: chi non passa le chiavi (brief, FAQ) non vede risorse.
+- La firma dell'indice include risorse e cataloghi: una modifica fa ricostruire l'indice dalla coda. Interruttore `OLLAMA_RAG_RISORSE_ENABLED` (default acceso).
+- Barra «Cerca o vai a…»: gruppo «Sapere» da `/api/search/` (titolo, descrizione, nome file, categoria) e testo dei documenti in «Dalle guide e dai documenti».
+
 ## Hardening ottobre 2026
 
 - Al massimo `OLLAMA_MAX_CONCURRENT_REQUESTS` (default 3) chiamate al modello contemporanee per processo: oltre il limite l'utente riceve subito «assistente occupato» invece di occupare un thread del server web.
