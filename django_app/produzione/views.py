@@ -186,12 +186,47 @@ def pn_scheda(request, pn: str | None = None):
     if sezione == "qualita":
         dati["vista_qualita"] = "tabella" if request.GET.get("vista") == "tabella" else "carta"
         dati["qualita"] = pagine_cmm.qualita_pn(dati["pn"], request.GET.get("q", ""), tabella=dati["vista_qualita"] == "tabella")
+    smo_ok = _smo_pn(request, dati, sezione == "smo")
+    if smo_ok:
+        conta["smo"] = dati["smo_aperte"]
     tab = [{"chiave": k, "nome": v, "n": conta.get(k), "url": services.url_pn(dati["pn"], k)}
            for k, v in services.SEZIONI_PN
-           if k in ("", "op", "report") or (k == "qualita" and dati["report_cmm"]["n"]) or (k in ("programmi", "fai") and dati["vede_kickoff"])]
+           if k in ("", "op", "report") or (k == "qualita" and dati["report_cmm"]["n"]) or (k in ("programmi", "fai") and dati["vede_kickoff"])
+           or (k == "smo" and smo_ok)]
+    if sezione == "smo" and not smo_ok:
+        sezione = ""
     return render(request, "produzione/pn_scheda.html", _ctx(
         request, "pn", sezione=sezione, sezioni=tab, puo_articoli=request_has_permission_code(request, PERM_ARTICOLI),
         form_articolo=ArticoloForm(instance=dati["articolo"]) if dati["articolo"] else ArticoloForm(), **dati))
+
+
+def _url_smo_nuova(request) -> str:
+    """Indirizzo di «Nuova SMO» se l'utente può redigere SMO, altrimenti ``""``."""
+    try:
+        from smo.acl_bootstrap import PERM_REDIGI
+
+        return reverse("smo:nuova") if request_has_permission_code(request, PERM_REDIGI) else ""
+    except Exception:
+        return ""
+
+
+def _smo_pn(request, dati: dict, elenco: bool) -> bool:
+    """Sezione «SMO» della scheda P/N: aperte (per il contatore) e, se aperta la sezione, l'elenco. False se il modulo
+    SMO non risponde o l'utente non lo vede."""
+    try:
+        from smo import collegamenti as smo_col
+        from smo.acl_bootstrap import PERM_REDIGI, PERM_VIEW as PERM_SMO
+
+        if not request_has_permission_code(request, PERM_SMO):
+            return False
+        dati["smo_aperte"] = smo_col.conta_aperte_pn(dati["pn"])
+        if elenco:
+            dati["smo_elenco"] = smo_col.per_pn(dati["pn"])
+            dati["smo_puo_creare"] = request_has_permission_code(request, PERM_REDIGI)
+        return True
+    except Exception:
+        logger.warning("P/N %s: SMO non lette", dati.get("pn"), exc_info=True)
+        return False
 
 
 @login_required
@@ -212,7 +247,7 @@ def pn_quote(request):
     stato["fin"] = cmm.finestra()
     stato["prog"] = prog
     return render(request, "produzione/quote.html", _ctx(
-        request, "pn", pn=pn, programmi=programmi, prog=prog, stato=stato,
+        request, "pn", pn=pn, programmi=programmi, prog=prog, stato=stato, url_smo_nuova=_url_smo_nuova(request),
         cartella=CartellaReportCMM.objects.filter(pn=pn).order_by("-letta_il").first(), attivo=cmm.attivo(),
     ))
 

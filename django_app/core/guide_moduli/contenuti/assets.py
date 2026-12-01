@@ -228,7 +228,9 @@ GUIDA = {
                     "Nei Documenti della scheda si caricano anche intere cartelle con sottocartelle e video .avi: "
                     "i file non ammessi vengono scartati ed elencati, gli altri entrano.",
                     "«+ Aggiungi cartella» nei Documenti crea di base una cartella «Solo questo asset» (segnata «solo qui»); "
-                    "gli amministratori asset possono scegliere «Tutta la categoria».",
+                    "gli amministratori asset possono scegliere «Tutta la categoria». "
+                    "In Impostazioni → Cartelle documento «Per chi vale» → «Solo <asset>» crea la cartella per un solo asset; "
+                    "la tabella «Cartelle di un solo asset» della categoria le elenca con Rinomina e Disattiva/Riattiva.",
                     "In testata della scheda asset «Registra ▾» elenca cosa si può registrare su quella macchina: manutenzioni, "
                     "scadenze amministrative, verifiche degli impianti collegati all'asset e nuovo intervento straordinario. "
                     "Anche le righe di «Scadenze di questo asset» hanno «Registra».",
@@ -970,6 +972,7 @@ GUIDA = {
             "sintomo": "Devo spostare, scaricare o far scadere dei documenti dell'asset",
             "fare": [
                 "Spunta i file e usa «Sposta i selezionati in» → cartella → «Sposta».",
+                "Dalla cartella di arrivo (anche vuota, es. una cartella «solo qui» appena creata) usa «Porta qui file da altre cartelle»: spunta i file delle altre cartelle e clicca «Porta in «…»».",
                 "«Scarica ZIP (N)» scarica tutta la cartella in un file solo.",
                 "Nella colonna «Scadenza» scegli la data: da 30 giorni prima compare «In scadenza» e il documento entra nello Scadenzario (scheda «Documenti»).",
                 "Per creare un asset simile: «Altro» → «+ Nuovo asset come questo» (categoria, reparto, marca, modello e cartelle, senza i file).",

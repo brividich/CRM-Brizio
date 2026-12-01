@@ -9,6 +9,6 @@ VOCI = [
          "html", pagina="procedure_refresh:report_matrix", dati_personali=True, layout=LAYOUT_STAMPA),
     voce("export", "Esportazione prese visione",
          "CSV delle assegnazioni e delle conferme di lettura.",
-         "csv", route="procedure_refresh:export_csv", pagina="procedure_refresh:admin_dashboard",
+         "csv", route="procedure_refresh:export_csv", pagina="procedure_refresh:campaign_list",
          dati_personali=True, layout=LAYOUT_DATI),
 ]

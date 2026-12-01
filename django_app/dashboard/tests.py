@@ -620,6 +620,7 @@ class CoseDaGestireTests(TestCase):
 
         campaign = ProcedureCampaign.objects.create(
             name="Refresh sicurezza 2026", start_date=date(2026, 1, 1), due_date=date(2026, 12, 31),
+            status="published",  # le bozze non si mostrano: nessuno è stato ancora avvisato
         )
         doc = ProcedureDocument.objects.create(code="DOC-X", title="Procedura X")
         rev = ProcedureRevision.objects.create(

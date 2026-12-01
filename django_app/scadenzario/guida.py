@@ -129,6 +129,7 @@ SEZIONI: list[dict] = [
                 ("Attrezzature", "attività aperte sulle attrezzature."),
                 ("Ingressi e cambi mansione", "voci dell'inserimento, adempimenti del cambio mansione e deroghe operative alle visite."),
                 ("Manutenzione programmata", "manutenzioni ordinarie e tarature. Sono molte voci: è spenta finché chi gestisce il pannello non la accende."),
+                ("Sapere (revisione risorse)", "le risorse della stanza Sapere con «Da rivedere entro», per chi gestisce Documenti & Collegamenti; il soggetto è il responsabile della revisione."),
                 ("Scadenze generiche", "le attività inserite qui, divise per categoria."),
             ]),
         ],

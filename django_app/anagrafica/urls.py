@@ -2,6 +2,9 @@ from django.urls import path
 
 from . import views
 from . import views_dispense
+from . import views_formazione_giorno
+from . import views_attestati_sicurezza
+from . import views_attestati_cartella
 from . import views_coefficienti
 from . import views_sessioni
 from . import views_sessione_prepara
@@ -751,6 +754,7 @@ urlpatterns = [
     path("formazione/elearning/<int:corso_id>/regole/", views_elearning.elearning_regola_corso, name="elearning_regola_corso"),
     path("formazione/elearning/cruscotto/", views_elearning.elearning_cruscotto, name="elearning_cruscotto"),
     path("formazione/elearning/registro/", views_elearning.elearning_registro, name="elearning_registro"),
+    path("formazione/del-giorno/", views_formazione_giorno.formazione_giorno, name="formazione_giorno"),
     path("formazione/elearning/<int:corso_id>/link-aperto", views_elearning.elearning_link_aperto, name="elearning_link_aperto"),
     path("formazione/elearning/<int:corso_id>/link-aperto/qr.png", views_elearning.elearning_link_aperto_qr, name="elearning_link_aperto_qr"),
     path("formazione/elearning/<int:corso_id>/link-aperto/risposte/<int:risposta_id>", views_elearning.elearning_risposta_aperta,
@@ -840,6 +844,15 @@ urlpatterns = [
     path("formazione/scansioni/registro/", views.formazione_scansioni_log, name="formazione_scansioni_log"),
     path("formazione/scansioni/impostazioni/", views.formazione_scansioni_impostazioni, name="formazione_scansioni_impostazioni"),
     path("formazione/scansioni/<int:log_id>/file", views.formazione_scansione_scarica, name="formazione_scansione_scarica"),
+    # Attestati da cartella: lettura in blocco di una cartella di rete, anteprima e caricamento
+    # Salute e sicurezza › Attestati sicurezza (ISO 45001): elenco, ZIP per gli audit, file del singolo attestato
+    path("sicurezza/attestati/", views_attestati_sicurezza.attestati_sicurezza, name="sicurezza_attestati"),
+    path("sicurezza/attestati/zip/", views_attestati_sicurezza.attestati_sicurezza_zip, name="sicurezza_attestati_zip"),
+    path("formazione/attestato/<int:record_id>/file/", views_attestati_sicurezza.attestato_file, name="formazione_attestato_file"),
+    path("formazione/attestati-cartella/", views_attestati_cartella.attestati_cartella, name="formazione_attestati_cartella"),
+    path("formazione/attestati-cartella/<int:lotto_id>/", views_attestati_cartella.attestati_cartella_lotto, name="formazione_attestati_cartella_lotto"),
+    path("formazione/attestati-cartella/<int:lotto_id>/stato/", views_attestati_cartella.attestati_cartella_stato, name="formazione_attestati_cartella_stato"),
+    path("formazione/attestati-cartella/file/<int:riga_id>/", views_attestati_cartella.attestati_cartella_file, name="formazione_attestati_cartella_file"),
     # Allegati formazione (registro firme firmato / materiale): livello sessione o lezione
     path("formazione/sessioni/<int:sessione_id>/allegati/upload", views.formazione_allegato_upload, name="formazione_allegato_upload"),
     path("formazione/corsi/<int:corso_id>/allegati/upload", views.formazione_corso_allegato_upload, name="formazione_corso_allegato_upload"),

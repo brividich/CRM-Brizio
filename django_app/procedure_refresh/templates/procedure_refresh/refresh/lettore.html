@@ -1,0 +1,125 @@
+{% extends "procedure_refresh/refresh/_base.html" %}
+{% block rf_title %}{{ document.code }} · Refresh procedure{% endblock %}
+{% block rf_testata %}<div class="cn-title">Refresh procedure <small>Rilettura delle procedure</small></div>{% endblock %}
+{% block rf_body %}
+{% url 'procedure_refresh:assignment_detail' pk=assignment.pk as qui %}
+<section class="rf-lt-head">
+  <div class="rf-lt-id">
+    <div class="rf-lt-cod mono">Rev.{{ revision.revision_code }}{% if revision.effective_date %} · in vigore dal {{ revision.effective_date|date:"d/m/Y" }}{% endif %}</div>
+    <h1>{{ document.code }} · {{ document.title }}</h1>
+    <p>Refresh «{{ assignment.campaign.name }}» · documento {{ nel_refresh.fatti|add:1|default:1 }} di {{ nel_refresh.totale }}{% if assignment.due_date %} · entro il {{ assignment.due_date|date:"d/m/Y" }}{% endif %}</p>
+  </div>
+  <div class="rf-lt-act">
+    <a class="cn-btn" href="{% url 'procedure_refresh:document_open' rev_pk=revision.pk %}" target="_blank" rel="noopener">Apri l'originale ↗</a>
+    <a class="cn-btn" href="{% url 'procedure_refresh:libreria_documento' document.pk %}">Scheda in CN-SGI</a>
+  </div>
+</section>
+
+<ol class="cn-passi rf-passi" style="--n:{{ passi|length }}">
+  {% for p in passi %}
+    <li class="{% if p.fatto %}fatto{% endif %}{% if p.ora %} ora{% endif %}"><a href="{{ qui }}?passo={{ p.n }}">{{ p.titolo }}<small>{{ p.nota }}</small></a></li>
+  {% endfor %}
+</ol>
+
+{% if passo == 1 %}
+  <section class="rf-passo">
+    {% if cambiamenti %}
+      <p class="cn-note">Cosa è cambiato dalla <b>Rev.{{ rev_prec.revision_code }}</b> del {{ rev_prec.revision_date|date:"d/m/Y" }} alla <b>Rev.{{ revision.revision_code }}</b>, paragrafo per paragrafo. Poi leggi il documento: i paragrafi cambiati sono evidenziati.</p>
+      {% for c in cambiamenti %}
+        <div class="cn-cambio cn-cambio-{{ c.tipo }}">
+          <div class="cn-cambio-h">
+            <span class="cn-pill {% if c.tipo == 'aggiunto' %}ok{% elif c.tipo == 'tolto' %}bad{% else %}warn{% endif %}">{% if c.tipo == 'aggiunto' %}Nuovo{% elif c.tipo == 'tolto' %}Tolto{% else %}Cambiato{% endif %}</span>
+            <b>{% if c.numero %}§{{ c.numero }} {% endif %}{{ c.titolo }}</b>
+            {% if c.tipo != 'tolto' and c.numero %}<a class="rf-vai" href="{{ qui }}?passo=2#p-{{ c.numero|cut:'.' }}">leggi il paragrafo →</a>{% endif %}
+          </div>
+          {% for segno, testo in c.righe %}<p class="cn-riga cn-riga-{{ segno }}">{% if segno == 'aggiunto' %}+{% else %}−{% endif %} {{ testo }}</p>{% endfor %}
+        </div>
+      {% endfor %}
+    {% elif cambiamenti is not None %}
+      <p class="cn-empty">Il testo è uguale alla Rev.{{ rev_prec.revision_code }}: sono cambiati solo aspetto, cartiglio o dati della revisione.</p>
+    {% else %}
+      <p class="cn-empty">Non c'è una revisione precedente da confrontare: è una prima lettura, leggi tutto il documento.</p>
+    {% endif %}
+  </section>
+
+{% elif passo == 2 %}
+  <section class="rf-passo">
+    {% if ha_testo %}
+      <div class="cn-split rf-leggi">
+        <nav class="cn-side rf-indice" aria-label="Indice del documento">
+          {% for s in sezioni %}
+            <a href="#{{ s.ancora }}">{% if s.numero %}§{{ s.numero }} {% endif %}{{ s.titolo|truncatechars:34 }}{% if s.cambiata %}<i class="cn-dot warn" title="Cambiato in questa revisione"></i>{% endif %}</a>
+          {% endfor %}
+        </nav>
+        <article class="rf-testo">
+          <p class="cn-note">Testo ricavato dal PDF della revisione in vigore: tabelle e figure sono nell'originale («Apri l'originale ↗»).</p>
+          {% for s in sezioni %}
+            <section id="{{ s.ancora }}" class="rf-par{% if s.cambiata %} cambiata{% endif %}">
+              <h3>{% if s.numero %}<span class="mono">§{{ s.numero }}</span> {% endif %}{{ s.titolo }}{% if s.cambiata %} <span class="cn-pill {% if s.cambiata == 'aggiunto' %}ok{% else %}warn{% endif %}">{% if s.cambiata == 'aggiunto' %}Nuovo{% else %}Cambiato{% endif %}</span>{% endif %}</h3>
+              {% if s.corpo %}<div class="rf-corpo">{{ s.corpo }}</div>{% endif %}
+            </section>
+          {% endfor %}
+        </article>
+      </div>
+    {% else %}
+      <p class="cn-note">Il testo di questo documento non è leggibile nel portale: leggilo qui sotto o aprilo a parte con «Apri l'originale ↗».</p>
+      <iframe class="rf-pdf" src="{% url 'procedure_refresh:document_open' rev_pk=revision.pk %}" title="{{ document.code }}"></iframe>
+    {% endif %}
+  </section>
+
+{% else %}
+  <section class="rf-passo rf-stretto">
+    {% if assignment.read_confirmed_flag %}
+      <div class="rf-esito ok">
+        <b>✓ Letto il {{ assignment.read_confirmed_at|date:"d/m/Y" }} alle {{ assignment.read_confirmed_at|date:"H:i" }}</b>
+        <span>{{ document.code }} Rev.{{ revision.revision_code }}</span>
+      </div>
+      <form method="post" class="rf-dichiara">
+        {% csrf_token %}
+        <label class="cn-fld rf-nota-campo">La tua nota
+          <textarea name="user_note" rows="3" maxlength="2000" placeholder="Nessuna nota">{{ assignment.user_note }}</textarea>
+        </label>
+        <div class="rf-azioni-nota">
+          <button type="submit" class="cn-btn">Salva la nota</button>
+          <a class="cn-btn" href="{% url 'procedure_refresh:my_assignments' %}">← Le mie letture</a>
+        </div>
+      </form>
+    {% else %}
+      <form method="post" class="rf-dichiara">
+        {% csrf_token %}
+        <label class="cn-fld rf-nota-campo">Note
+          <textarea name="user_note" rows="4" maxlength="2000" placeholder="Un dubbio, un passaggio poco chiaro, come lo applichi nel tuo lavoro: lo legge chi ha organizzato il refresh">{{ assignment.user_note }}</textarea>
+          <span class="rf-muted">Facoltative. Restano con la conferma e le puoi cambiare anche dopo.</span>
+        </label>
+        <label class="rf-check">
+          <input type="checkbox" name="confirm_read" value="1" required>
+          <span>Dichiaro di aver letto e compreso <b>{{ document.code }} Rev.{{ revision.revision_code }}</b> «{{ document.title }}».</span>
+        </label>
+        <button type="submit" class="cn-btn pri rf-conferma">Confermo la lettura</button>
+        <p class="rf-muted">Data, ora, revisione e note restano registrate come evidenza.</p>
+      </form>
+    {% endif %}
+  </section>
+{% endif %}
+
+{% if passo != 3 or not assignment.read_confirmed_flag %}
+<nav class="rf-nav" aria-label="Passi">
+  {% if passo_prec %}<a class="cn-btn" href="{{ qui }}?passo={{ passo_prec }}">← Indietro</a>{% else %}<span></span>{% endif %}
+  {% if passo_succ %}<a class="cn-btn pri" href="{{ qui }}?passo={{ passo_succ.n }}">Avanti: {{ passo_succ.titolo }} →</a>{% endif %}
+</nav>
+{% endif %}
+
+<details class="rf-proponi cn-panel"{% if my_change_requests %} open{% endif %}>
+  <summary>Hai notato un errore o un passaggio poco chiaro?</summary>
+  <form method="post" class="rf-proponi-f">
+    {% csrf_token %}
+    <input type="hidden" name="submit_change_request" value="1">
+    <input type="hidden" name="passo" value="{{ passo }}">
+    <textarea name="change_text" rows="3" required maxlength="4000" placeholder="Es. il §4.2 non dice chi controlla la scadenza delle vernici"></textarea>
+    <button type="submit" class="cn-btn">Invia la proposta</button>
+  </form>
+  {% for s in my_change_requests %}
+    <div class="rf-segn"><span class="cn-pill {% if s.status == 'recepita' %}ok{% elif s.status == 'respinta' %}bad{% endif %}">{% if s.status == 'recepita' and s.recepita_in_revisione %}Recepita in Rev.{{ s.recepita_in_revisione.revision_code }}{% else %}{{ s.get_status_display }}{% endif %}</span> <span class="rf-muted">{{ s.created_at|date:"d/m/Y" }}</span><p>{{ s.testo|truncatechars:160 }}</p></div>
+  {% endfor %}
+</details>
+{% endblock %}

@@ -23,7 +23,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 from django.core.files.base import ContentFile
-from django.db import transaction
+from django.db import models, transaction
 from django.db.models import Max
 from django.utils import timezone
 
@@ -602,7 +602,7 @@ def stato_persona(enrollment, prog, cfg, n_slide: int) -> str:
 def righe_gestione(sessione, cfg, n_slide: int) -> list[dict]:
     from core.legacy_anagrafica import fetch_anagrafica_rows
 
-    iscr = list(iscrizioni_in_forza(sessione).select_related("avanzamento_online"))
+    iscr = list(iscrizioni_in_forza(sessione).select_related("avanzamento_online", "record_completamento"))
     ids = [e.legacy_anagrafica_id for e in iscr]
     anag = {}
     if ids:
@@ -655,47 +655,80 @@ def righe_gestione(sessione, cfg, n_slide: int) -> list[dict]:
 
 def _dati_da_altri_canali(sessione, righe: list[dict], n_slide: int) -> None:
     """Il corso è uno solo: chi l'ha completato dal link aperto o dal corso online vede nella riga
-    slide, tempo, punteggio e ultimo accesso di quel percorso (non i vuoti della lezione)."""
+    slide, tempo, tentativi, punteggio e ultimo accesso di quel percorso (non i vuoti della lezione).
+
+    Il collegamento parte dal completamento a libretto dell'iscrizione: la risposta del link
+    aperto e l'iscrizione e-learning che l'hanno creato puntano a quel record. Solo se il record
+    non porta a nessuno dei due si cerca per persona (partecipazioni o risposte abbinate dopo)."""
     da_fuori = {r["enrollment"].legacy_anagrafica_id: r for r in righe
                 if r["stato"] == REGISTRATA and not (r["prog"] and r["prog"].superata_il)}
     if not da_fuori:
         return
-    from ..models_elearning import TrainingElearningPartecipazioneAperta as P
     from ..models_elearning import TrainingElearningRispostaAperta as R
     from ..models_formazione import TrainingElearningEnrollment
 
     corso_id = sessione.corso_id
     ids = list(da_fuori)
-    for p in (P.objects.filter(corso_id=corso_id, legacy_anagrafica_id__in=ids, completata_il__isnull=False)
-              .order_by("completata_il")):
-        risposta = R.objects.filter(partecipazione=p, superato=True).order_by("-pk").first()
-        _riempi(da_fuori[p.legacy_anagrafica_id], n_slide, fonte="link aperto", quando=p.completata_il,
-                viste=len(p.slide_viste or {}), secondi=p.secondi, pct=getattr(risposta, "punteggio_pct", None),
-                accesso=p.ultimo_accesso_il)
-    for e in (TrainingElearningEnrollment.objects.filter(corso_id=corso_id, legacy_anagrafica_id__in=ids,
-                                                        stato="COMPLETATO").order_by("ciclo")):
-        r = da_fuori[e.legacy_anagrafica_id]
-        if r.get("fonte"):
-            continue
-        _riempi(r, n_slide, fonte="corso online", quando=e.data_completamento, viste=e.n_slide_totali,
-                secondi=e.secondi_accreditati, pct=e.best_punteggio_pct, accesso=getattr(e, "updated_at", None))
-    # Completamento senza traccia del percorso (es. dal link aperto prima del 26/11 o registrato a mano).
-    for r in da_fuori.values():
-        if not r.get("fonte"):
-            rec = getattr(r["enrollment"], "record_completamento", None)
-            if rec is not None:
-                calc = rec.completion_calculation_snapshot_json or {}
-                r["fonte"] = "corso online" if calc.get("modalita") == "ELEARNING" else "registro"
-                r["fonte_quando"] = rec.data_completamento
-                if calc.get("quiz_punteggio_pct") and r["miglior_pct"] is None:
-                    r["miglior_pct"] = calc.get("quiz_punteggio_pct")
+    rec_di = {lid: getattr(r["enrollment"], "record_completamento", None) for lid, r in da_fuori.items()}
+    rec_ids = [rec.pk for rec in rec_di.values() if rec is not None]
+
+    # Link aperto: risposte (non scartate) della persona o del suo completamento.
+    risposte: dict[int, list] = {}
+    for x in (R.objects.filter(corso_id=corso_id).exclude(stato=R.SCARTATA)
+              .filter(models.Q(legacy_anagrafica_id__in=ids) | models.Q(record_id__in=rec_ids))
+              .select_related("partecipazione").order_by("inviato_il", "pk")):
+        lid = x.legacy_anagrafica_id
+        if lid not in da_fuori:
+            lid = next((k for k, rec in rec_di.items() if rec is not None and rec.pk == x.record_id), None)
+        if lid is not None:
+            risposte.setdefault(lid, []).append(x)
+    # Corso online: iscrizioni e-learning completate della persona o del suo completamento.
+    elearning: dict[int, object] = {}
+    for e in (TrainingElearningEnrollment.objects.filter(corso_id=corso_id, stato="COMPLETATO")
+              .filter(models.Q(legacy_anagrafica_id__in=ids) | models.Q(record_completamento_id__in=rec_ids))
+              .order_by("ciclo")):
+        if e.legacy_anagrafica_id in da_fuori:
+            elearning[e.legacy_anagrafica_id] = e
+
+    for lid, r in da_fuori.items():
+        rec = rec_di.get(lid)
+        r["record"] = rec
+        sue = risposte.get(lid, [])
+        superata = next((x for x in reversed(sue) if x.superato and (rec is None or x.record_id == rec.pk)), None)
+        el = elearning.get(lid)
+        el_del_record = el is not None and rec is not None and el.record_completamento_id == rec.pk
+        if superata is not None and not el_del_record:
+            p = superata.partecipazione
+            r["fonte_risposta_id"] = superata.pk
+            _riempi(r, n_slide, fonte="link aperto", quando=(p.completata_il if p else None) or superata.inviato_il,
+                    viste=len(p.slide_viste or {}) if p else 0, secondi=p.secondi if p else 0,
+                    pct=superata.punteggio_pct, accesso=(p.ultimo_accesso_il if p else None) or superata.inviato_il,
+                    tentativi=(R.objects.filter(partecipazione=p).exclude(stato=R.SCARTATA).count()
+                               if p else len(sue)))
+            r["fonte_esito"] = True
+        elif el is not None:
+            _riempi(r, n_slide, fonte="corso online", quando=el.data_completamento, viste=el.n_slide_totali,
+                    secondi=el.secondi_accreditati, pct=el.best_punteggio_pct,
+                    accesso=getattr(el, "updated_at", None), tentativi=el.n_tentativi)
+            r["fonte_esito"] = el.best_punteggio_pct is not None
+        elif rec is not None:
+            # Completamento senza traccia del percorso (link aperto prima del 26/11, import, a mano).
+            calc = rec.completion_calculation_snapshot_json or {}
+            pct = calc.get("quiz_punteggio_pct")
+            r["fonte"] = "corso online" if calc.get("modalita") == "ELEARNING" else "registro"
+            r["fonte_quando"] = rec.data_completamento
+            r["fonte_tentativi"] = 0
+            r["fonte_senza_traccia"] = True
+            if pct and r["miglior_pct"] is None:
+                r["miglior_pct"] = pct
+            r["fonte_esito"] = bool(pct)
 
 
-def _riempi(r: dict, n_slide: int, *, fonte, quando, viste, secondi, pct, accesso) -> None:
-    viste = min(int(viste or 0), n_slide) if n_slide else int(viste or 0)
+def _riempi(r: dict, n_slide: int, *, fonte, quando, viste, secondi, pct, accesso, tentativi=0) -> None:
+    viste = max(r["slide_viste"], min(int(viste or 0), n_slide) if n_slide else int(viste or 0))
     r.update({
-        "fonte": fonte, "fonte_quando": quando,
-        "slide_viste": max(r["slide_viste"], viste),
+        "fonte": fonte, "fonte_quando": quando, "fonte_tentativi": int(tentativi or 0),
+        "slide_viste": viste,
         "slide_pct": 100 if n_slide and viste >= n_slide else (int(round(100 * viste / n_slide)) if n_slide else 0),
         "minuti": max(r["minuti"], round((secondi or 0) / 60)),
         "miglior_pct": pct if pct is not None else r["miglior_pct"],

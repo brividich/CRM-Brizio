@@ -1,8 +1,10 @@
 {% extends "core/base.html" %}
 
+{% load static tickets_nav %}
 {% block title %}Lista Ticket | Portale Applicativo{% endblock %}
 
 {% block extra_head %}
+<link rel="stylesheet" href="{% static 'tickets/css/tk2.css' %}?v=20261130">
 <style>
 #tkt-root { display:flex; flex-direction:column; gap:20px; }
 
@@ -378,15 +380,53 @@ body.theme-dark .bulk-btn-desel:hover{background:rgba(255,255,255,.06)}
 {% endblock %}
 
 {% block content %}
-<div id="tkt-root">
+<div id="tkt-root" class="tk2">
   {% include "tickets/components/subnav.html" %}
 
-  <div class="tkt-hero">
-    <div>
-      <div class="tkt-hero-title">Lista Ticket</div>
-      <div class="tkt-hero-sub">Ticket IT e Manutenzione</div>
+  <div class="tk2-head">
+    <h1 class="tk2-h1">Gestione ticket</h1>
+    <div class="tk2-actions">
+      <a class="tk2-btn{% if mostra == 'elenco' %} tk2-btn-dark{% endif %}" href="?mostra=elenco&amp;tipo={{ tab_attivo }}">☰ Elenco</a>
+      <a class="tk2-btn{% if mostra == 'bacheca' %} tk2-btn-dark{% endif %}" href="?mostra=bacheca&amp;tipo={{ tab_attivo }}">▦ Bacheca</a>
     </div>
   </div>
+
+  {% if mostra == "bacheca" and bacheca %}
+  <div class="tk2-strip">
+    <span><b{% if bacheca.n_critici %} style="color:#dc2626"{% endif %}>{{ bacheca.n_critici }}</b>scadute o in scadenza (meno di 2 h)</span>
+    <span><b>{{ bacheca.n_liberi }}</b>da prendere</span>
+    <span><b>{{ bacheca.n_miei }}</b>miei in lavorazione</span>
+    {% if bacheca.presa_media %}<span><b>{{ bacheca.presa_media }}</b>tempo medio di presa in carico (ultimi {{ bacheca.presa_media_giorni }} giorni)</span>{% endif %}
+  </div>
+  <form method="get" class="tk2-tabs" role="search">
+    <input type="hidden" name="mostra" value="bacheca">
+    <a class="tk2-tab{% if tab_attivo == 'TUTTI' and not filtro_sicurezza %} on{% endif %}" href="?mostra=bacheca&amp;tipo=TUTTI">Tutti</a>
+    <a class="tk2-tab{% if tab_attivo == 'IT' and not filtro_sicurezza %} on{% endif %}" href="?mostra=bacheca&amp;tipo=IT">IT</a>
+    <a class="tk2-tab{% if tab_attivo == 'MAN' and not filtro_sicurezza %} on{% endif %}" href="?mostra=bacheca&amp;tipo=MAN">Manutenzione</a>
+    <a class="tk2-tab{% if filtro_sicurezza %} on{% endif %}" href="?mostra=bacheca&amp;tipo={{ tab_attivo }}{% if not filtro_sicurezza %}&amp;sicurezza=1{% endif %}">Sicurezza</a>
+    <input type="hidden" name="tipo" value="{{ tab_attivo }}">
+    <div class="tk2-search"><input type="search" name="q" value="{{ filtro_cerca }}" placeholder="Cerca per numero, titolo o richiedente…" aria-label="Cerca nella bacheca"></div>
+  </form>
+  <div class="tk2-board">
+    {% for nome, lista in bacheca.colonne %}
+    <section class="tk2-colb"><div class="tk2-colh">{{ nome }}<b>{{ lista|length }}</b></div>
+      {% for t in lista %}
+      <article class="tk2-k p-{{ t.priorita }}">
+        <div class="tk2-kf"><a class="tk2-num" href="{% url 'tickets:gestione_detail' t.pk %}">{{ t.numero_ticket }}</a>{% if t.sla_txt %}<span class="tk2-sla {{ t.sla_cls }}" title="{% if t.scadenza %}Scadenza {{ t.scadenza|date:'d/m/Y H:i' }}{% endif %}">⏱ {{ t.sla_txt }}</span>{% endif %}</div>
+        <a class="tk2-tit" href="{% url 'tickets:gestione_detail' t.pk %}">{{ t.titolo|truncatechars:70 }}</a>
+        <div class="tk2-sub">{% if t.asset %}{{ t.asset.name }} · {% elif t.asset_descrizione_libera %}{{ t.asset_descrizione_libera|truncatechars:30 }} · {% endif %}{{ t.richiedente_nome }}{% if t.incide_sicurezza %} · <span class="tk2-sic">Sicurezza</span>{% endif %}{% if t.n_allegati_da_validare %} · 📎 {{ t.n_allegati_da_validare }} da validare{% endif %}</div>
+        <div class="tk2-kf"><span class="tk2-ty tk2-ty-{{ t.tipo }}">{{ t.tipo }}</span>
+          {% if t.stato == 'APERTA' and not t.assegnato_a and not t.delegato_fornitore_id %}<button type="button" class="tk2-btn tk2-btn-p tk2-btn-sm" onclick="prendiInCaricoInline({{ t.pk }},this)">Prendo io</button>
+          {% elif t.assegnato_a %}<span class="tk2-av sm" title="{{ t.assegnato_a }}">{{ t.assegnato_a|iniziali }}</span>
+          {% elif t.delegato_fornitore %}<span class="tk2-note" title="Ditta esterna">{{ t.delegato_fornitore.ragione_sociale|truncatechars:18 }}</span>{% endif %}</div>
+      </article>
+      {% empty %}<div class="tk2-note" style="padding:6px">Nessuno</div>
+      {% endfor %}
+    </section>
+    {% endfor %}
+  </div>
+  <div class="tk2-note">Ogni colonna è ordinata per scadenza: in alto quello che scade prima. Le scadenze seguono l'orario di lavoro di Impostazioni ticket.</div>
+  {% else %}
 
   <nav class="tkt-viste" aria-label="Viste ticket">
     {% for v in viste_gestione %}<a class="tkt-vista{% if v.attiva %} is-active{% endif %}" href="{{ v.url }}"{% if v.attiva %} aria-current="true"{% endif %}>{{ v.etichetta }} <span class="tkt-vista-n">{{ v.conta }}</span></a>{% endfor %}
@@ -580,6 +620,7 @@ body.theme-dark .bulk-btn-desel:hover{background:rgba(255,255,255,.06)}
   </div>
   {% endif %}
 
+  {% endif %}
 </div>
 
 <!-- ── Toolbar azioni bulk ──────────────────────────────────────────────── -->
@@ -650,6 +691,7 @@ body.theme-dark .bulk-btn-desel:hover{background:rgba(255,255,255,.06)}
 (function() {
   var body   = document.getElementById('tkt-filter-body');
   var icon   = document.getElementById('tkt-filter-icon');
+  if (!body || !icon) return;  // bacheca: il pannello filtri c'è solo nell'elenco
   var stored = sessionStorage.getItem('tktFiltersOpen');
   // Se ci sono filtri attivi oppure era aperto in precedenza → aperto di default
   var hasFilter = {% if filtro_stato or filtro_prio or filtro_cerca or filtro_ass or filtro_asset or filtro_cat or filtro_data_da or filtro_data_a or filtro_sicurezza or filtro_ricorrente or filtro_allegati %}true{% else %}false{% endif %};

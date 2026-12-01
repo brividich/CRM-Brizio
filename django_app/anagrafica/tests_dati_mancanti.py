@@ -117,15 +117,15 @@ class ImportAnteprimaTests(TestCase):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             wb = Workbook()
             ws = wb.active
-            ws.append(["Cognome", "Nome", "Codice fiscale", "Titolo di studio", "Automunito", "grado-di-istruzione"])
-            ws.append(["Prova", "Uno", "PRVNUO80A01H501X", "PERITO MECCANICO", "Si", "Perito"])
+            ws.append(["Cognome", "Nome", "Codice fiscale", "Genere", "Automunito", "Titolo di studio"])
+            ws.append(["Prova", "Uno", "PRVNUO80A01H501X", "Z", "Si", "Laurea"])
             path = f"{tmp}/people.xlsx"
             wb.save(path)
             out = StringIO()
             call_command("import_dipendenti_xlsx", path, "--dry-run", stdout=out)
         testo = out.getvalue()
-        self.assertIn("«Titolo di studio»", testo)
         self.assertIn("«Automunito»", testo)
-        self.assertIn("titolo_studio: 1 righe — «Perito» x1", testo)
+        self.assertIn("genere: 1 righe — «Z» x1", testo)
+        self.assertIn("Titoli di studio non riconosciuti", testo)
         self.assertIn("civile.codice_fiscale", testo)
         self.assertFalse(Civile.objects.filter(codice_fiscale="PRVNUO80A01H501X").exists())

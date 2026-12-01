@@ -9,6 +9,10 @@
 .co-form .hub-input { padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; }
 .co-btn-confirm { padding:9px 18px; border-radius:8px; font-size:13px; font-weight:700; background:#16a34a; color:#fff; border:none; cursor:pointer; align-self:flex-start; }
 .co-hint { font-size:12px; color:#64748b; }
+.co-form .co-check-row { flex-direction:row; align-items:flex-start; gap:10px; font-size:13px; color:inherit; font-weight:600; }
+.co-form .co-check-row input { width:20px; height:20px; margin:0; flex:none; }
+.co-form .co-check-row .co-hint { font-weight:400; }
+@media (max-width:640px){ .co-form { padding:16px; } .co-form .hub-input { font-size:16px; min-height:44px; } .co-btn-confirm { width:100%; min-height:48px; font-size:15px; } }
 body.theme-dark .co-form { background:#1e293b; border-color:#334155; }
   
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
@@ -23,9 +27,16 @@ body.theme-dark .co-hint{color:var(--text-light)}
   {% csrf_token %}
   <p class="co-hint">Alla creazione, la checklist viene generata subito copiando tutte le mansioni attive del template.</p>
   {% for field in form %}
+  {% if field.name == "avvisa_creatore" %}
+  <p class="co-hint"><b>A checklist completa</b> la chiusura si archivia da sola e parte una mail con il riepilogo in PDF a:</p>
+  {% endif %}
+  {% if field.widget_type == "checkbox" %}
+  <label class="co-check-row">{{ field }} <span>{{ field.label }}{% if field.name == "invia_invito" %}<br><small class="co-hint">Ognuno riceve solo le sue voci; il link si apre anche dal telefono. Puoi mandarlo anche dopo, dalla scheda dell'evento.</small>{% endif %}</span></label>
+  {% else %}
   <label>{{ field.label }}{% if field.errors %} — {{ field.errors|striptags }}{% endif %}
     {{ field }}
   </label>
+  {% endif %}
   {% endfor %}
   <button type="submit" class="co-btn-confirm">Crea evento e genera checklist</button>
 </form>

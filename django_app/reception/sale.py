@@ -113,7 +113,7 @@ def prenota(pre) -> tuple[str, str]:
         "location": {"displayName": sala.nome, "locationEmailAddress": sala.email, "locationType": "conferenceRoom"},
         "attendees": [{"emailAddress": {"address": sala.email, "name": sala.nome}, "type": "resource"}],
         "showAs": "busy", "isReminderOn": True, "reminderMinutesBeforeStart": 15,
-        "transactionId": f"hub-reception-prereg-{pre.pk}-{pre.codice}",
+        "transactionId": f"hub-reception-prereg-{pre.pk}-{pre.codice}-{pre.data_visita:%Y%m%d}",
     }
     try:
         evento = create_event(target_email=organizzatore, payload=payload)

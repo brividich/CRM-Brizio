@@ -1,0 +1,82 @@
+{% extends "procedure_refresh/refresh/_base.html" %}
+{% block rf_title %}Le mie letture · Refresh procedure{% endblock %}
+{% block rf_body %}
+<div class="rf-layout">
+  <main class="rf-main">
+    {% if in_corso %}
+      <div class="cn-sec"><h2>In corso</h2><span>{{ in_corso|length }} refresh · {{ n_da_leggere }} document{{ n_da_leggere|pluralize:"o,i" }} da leggere</span></div>
+      <div class="rf-corsi">
+        {% for p in in_corso %}
+          <article class="rf-corso{% if p.tono %} {{ p.tono }}{% endif %}">
+            <header class="rf-corso-h">
+              <span class="cn-pill {{ p.tono }}">{{ p.quando }}</span>
+              <h3>{{ p.campagna.name }}</h3>
+              {% if p.campagna.description %}<p>{{ p.campagna.description|truncatechars:160 }}</p>{% endif %}
+            </header>
+            <div class="rf-avanz">
+              <span><b>{{ p.fatti }}</b> di {{ p.totale }} lett{{ p.totale|pluralize:"o,i" }}</span>
+              <div class="cn-bar"><i style="width:{{ p.pct }}%"></i></div>
+            </div>
+            <ol class="rf-docs">
+              {% for r in p.righe %}
+                <li class="rf-doc {{ r.stato }}">
+                  <a href="{% url 'procedure_refresh:assignment_detail' pk=r.a.pk %}">
+                    <span class="rf-ico" aria-hidden="true"></span>
+                    <span class="rf-doc-t"><span class="mono">{{ r.a.revision.document.code }}</span> {{ r.a.revision.document.title }}</span>
+                    <span class="cn-pill {{ r.tono }}">{{ r.etichetta }}</span>
+                  </a>
+                </li>
+              {% endfor %}
+            </ol>
+            {% if p.prossima %}
+              <footer class="rf-corso-f">
+                <a class="cn-btn pri" href="{% url 'procedure_refresh:assignment_detail' pk=p.prossima.pk %}">{% if p.iniziato %}Continua{% else %}Inizia{% endif %} →</a>
+                <span>{{ p.prossima.revision.document.code }} · Rev.{{ p.prossima.revision.revision_code }}</span>
+              </footer>
+            {% endif %}
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="cn-empty rf-vuoto">
+        <b>Niente da leggere</b>
+        <p>Quando ti viene chiesto di rileggere una procedura la trovi qui, con quello che è cambiato rispetto alla revisione precedente.</p>
+      </div>
+    {% endif %}
+
+    {% if completati %}
+      <div class="cn-sec"><h2>Completati</h2><span>{{ completati|length }}</span></div>
+      <div class="cn-tbl">
+        <table>
+          <thead><tr><th>Refresh</th><th>Documenti</th><th>Completato il</th></tr></thead>
+          <tbody>
+            {% for p in completati %}
+              <tr>
+                <td><span class="rf-ok" aria-hidden="true">✓</span> {{ p.campagna.name }}</td>
+                <td>{% for r in p.righe %}<a class="mono rf-cod" href="{% url 'procedure_refresh:assignment_detail' pk=r.a.pk %}">{{ r.a.revision.document.code }}</a>{% endfor %}</td>
+                <td class="num">{{ p.completato_il|date:"d/m/Y" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </main>
+
+  <aside class="rf-side">
+    <div class="cn-side-box" id="segnalazioni">
+      <h4>Le mie segnalazioni</h4>
+      {% for s in mie_segnalazioni %}
+        <div class="rf-segn">
+          <a class="mono" href="{% url 'procedure_refresh:libreria_documento' s.document_id %}">{{ s.document.code }}</a>
+          <span class="cn-pill {% if s.status == 'recepita' %}ok{% elif s.status == 'respinta' %}bad{% endif %}">{% if s.status == 'recepita' and s.recepita_in_revisione %}Recepita in Rev.{{ s.recepita_in_revisione.revision_code }}{% else %}{{ s.get_status_display }}{% endif %}</span>
+          <p>{{ s.testo|truncatechars:110 }}</p>
+          {% if s.risposta_gestore %}<p class="rf-risp">Risposta: {{ s.risposta_gestore|truncatechars:140 }}</p>{% endif %}
+        </div>
+      {% empty %}
+        <p class="rf-muted">Mentre leggi un documento puoi proporre una correzione: qui ne segui lo stato.</p>
+      {% endfor %}
+    </div>
+  </aside>
+</div>
+{% endblock %}

@@ -533,6 +533,16 @@ body.theme-dark .af-doc-folder-cat select { background: var(--surface-alt); bord
 .af-doc-rinomina form { display: flex; gap: 6px; margin-top: 6px; }
 .af-doc-rinomina input[type="text"], .af-doc-sposta select { padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: var(--fs-sm); background: var(--surface, #fff); color: var(--text, #0f172a); }
 .af-doc-sposta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: auto; font-size: var(--fs-sm); }
+.af-doc-portaqui { margin: 4px 0 8px; }
+.af-doc-portaqui > summary { list-style: none; cursor: pointer; display: inline-block; }
+.af-doc-portaqui > summary::-webkit-details-marker { display: none; }
+.af-doc-portaqui-form { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--border, #e2e8f0); border-radius: 10px; background: var(--surface, #fff); }
+.af-doc-portaqui-nota { margin: 0 0 8px; font-size: var(--fs-sm); color: var(--text-muted, #64748b); }
+.af-doc-portaqui-cartella { border: 1px solid var(--border, #e2e8f0); border-radius: 8px; margin: 0 0 8px; padding: 6px 10px; max-height: 320px; overflow: auto; }
+.af-doc-portaqui-cartella legend { font-weight: 700; padding: 0 4px; }
+.af-doc-portaqui-cartella ul { list-style: none; margin: 2px 0 6px; padding: 0 0 0 4px; }
+.af-doc-portaqui-cartella li { padding: 2px 0; font-size: var(--fs-sm); }
+.af-doc-portaqui-sotto { font-size: var(--fs-sm); color: var(--text-muted, #64748b); margin-top: 4px; }
 .af-doc-sel { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 .af-doc-sel input { flex: 0 0 auto; margin: 0; }
 .af-doc-scad { white-space: nowrap; }
@@ -546,3 +556,4 @@ body.theme-dark .af-doc-cerca, body.theme-dark .af-doc-rinomina input[type="text
 body.theme-dark .af-doc-tab-n { background: rgba(255, 255, 255, .12); }
 body.theme-dark .af-doc-scad-badge.is-scaduto { background: rgba(153, 27, 27, .35); color: #fca5a5; }
 body.theme-dark .af-doc-scad-badge.is-presto { background: rgba(146, 64, 14, .35); color: #fcd34d; }
+body.theme-dark .af-doc-portaqui-form, body.theme-dark .af-doc-portaqui-cartella { background: var(--surface-alt); border-color: var(--border); color: var(--text); }

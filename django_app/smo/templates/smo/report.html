@@ -1,0 +1,78 @@
+{% extends "core/base.html" %}
+{% block title %}Report SMO{% endblock %}
+{% block extra_head %}{% include "smo/_head.html" %}{% endblock %}
+
+{% block content %}
+<div class="prod">
+  <div class="prod-head">
+    <div>
+      <span class="prod-eyebrow">MOD.003 · Scheda modifica lavorazione</span>
+      <h1>Report SMO</h1>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="prod-btn" href="?da={{ d.da|date:'Y-m-d' }}&amp;a={{ d.a|date:'Y-m-d' }}&amp;formato=xlsx">Excel (dettaglio)</a>
+      <a class="prod-btn" href="?da={{ d.da|date:'Y-m-d' }}&amp;a={{ d.a|date:'Y-m-d' }}&amp;formato=pdf">PDF</a>
+    </div>
+  </div>
+
+  {% include "smo/_nav.html" %}
+
+  <form class="smo-periodo" method="get">
+    <label class="prod-sub" style="display:flex;align-items:center;gap:6px">Dal <input type="date" name="da" value="{{ d.da|date:'Y-m-d' }}"></label>
+    <label class="prod-sub" style="display:flex;align-items:center;gap:6px">al <input type="date" name="a" value="{{ d.a|date:'Y-m-d' }}"></label>
+    <button class="prod-btn" type="submit">Aggiorna</button>
+    <a class="prod-btn" href="{% url 'smo:report' %}">Ultimi 12 mesi</a>
+  </form>
+  <p class="smo-limite">Periodo: SMO <b>emesse</b> dal {{ d.da|date:"d/m/Y" }} al {{ d.a|date:"d/m/Y" }}; tempi, «entro scadenza» e «respinte» sulle SMO <b>chiuse</b> nel periodo. «Aperte», «scadute» e «urgenti» sono la situazione di adesso. L'andamento mostra i 12 mesi fino al {{ d.a|date:"d/m/Y" }}.</p>
+
+  <div class="smo-kpi">
+    <a href="{% url 'smo:elenco' %}?stato=tutte&amp;da={{ d.da|date:'Y-m-d' }}&amp;a={{ d.a|date:'Y-m-d' }}" title="Elenco delle SMO emesse nel periodo"><b>{{ d.emesse }}</b><span>Emesse nel periodo</span>{% if d.annullate %}<small>di cui {{ d.annullate }} annullat{{ d.annullate|pluralize:"a,e" }}</small>{% endif %}</a>
+    <div class="is-ok"><b>{{ d.chiuse }}</b><span>Chiuse nel periodo</span></div>
+    <a href="{% url 'smo:elenco' %}?stato=aperte"><b>{{ d.aperte }}</b><span>Aperte adesso</span><small>{{ d.da_eseguire }} da eseguire · {{ d.da_verificare }} da verificare</small></a>
+    <a href="{% url 'smo:elenco' %}?stato=aperte&amp;scadute=1" class="{% if d.scadute %}is-bad{% endif %}"><b>{{ d.scadute }}</b><span>Scadute adesso</span></a>
+    <a href="{% url 'smo:elenco' %}?stato=aperte&amp;priorita=URGENTE" class="{% if d.urgenti %}is-warn{% endif %}"><b>{{ d.urgenti }}</b><span>Urgenti aperte</span>{% if d.senza_esecutore %}<small>{{ d.senza_esecutore }} senza esecutore</small>{% endif %}</a>
+    <div><b>{% if d.gg_esecuzione is not None %}{{ d.gg_esecuzione }} gg{% else %}—{% endif %}</b><span>Emissione → esecuzione</span><small>media sulle chiuse</small></div>
+    <div><b>{% if d.gg_verifica is not None %}{{ d.gg_verifica }} gg{% else %}—{% endif %}</b><span>Esecuzione → verifica CQU</span></div>
+    <div><b>{% if d.gg_totale is not None %}{{ d.gg_totale }} gg{% else %}—{% endif %}</b><span>Emissione → chiusura</span></div>
+    <div class="{% if d.pct_in_tempo is not None and d.pct_in_tempo >= 90 %}is-ok{% elif d.pct_in_tempo is not None %}is-warn{% endif %}"><b>{% if d.pct_in_tempo is not None %}{{ d.pct_in_tempo }}%{% else %}—{% endif %}</b><span>Eseguite entro la scadenza</span><small>su {{ d.n_in_tempo_base }} chiuse con scadenza</small></div>
+    <div class="{% if d.pct_respinte %}is-warn{% endif %}"><b>{% if d.pct_respinte is not None %}{{ d.pct_respinte }}%{% else %}—{% endif %}</b><span>Respinte almeno una volta dal CQU</span><small>{{ d.n_respinte }} su {{ d.chiuse }} chiuse</small></div>
+    <div><b>{{ d.da_nc }} / {{ d.da_cmm }}</b><span>Nate da una NC / da una quota CMM</span></div>
+  </div>
+
+  <section class="prod-card" style="margin-bottom:14px">
+    <div class="prod-card-head"><h2>Andamento mensile</h2></div>
+    <div class="prod-scorri" style="overflow-x:auto">
+      <div class="smo-trend">
+        {% for m in d.trend %}
+        <div class="smo-trend-mese" title="{{ m.etichetta }}: {{ m.emesse }} emesse, {{ m.chiuse }} chiuse">
+          <div class="smo-trend-col"><span class="is-em" style="height:{{ m.h_emesse }}%"></span><span class="is-ch" style="height:{{ m.h_chiuse }}%"></span></div>
+          <span class="smo-trend-et">{{ m.etichetta }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="smo-legenda"><span><i class="is-em" style="background:var(--warning,#f59e0b)"></i>Emesse</span><span><i style="background:var(--success,#16a34a)"></i>Chiuse</span></div>
+  </section>
+
+  <div class="smo-griglia-rep">
+    {% for titolo, righe, filtro in barre %}
+    <section class="prod-card">
+      <div class="prod-card-head"><h2>{{ titolo }}</h2></div>
+      {% if righe %}<ul class="smo-barre">
+        {% for r in righe %}<li><span>{% if filtro %}<a href="{% url 'smo:elenco' %}?stato=tutte&amp;da={{ d.da|date:'Y-m-d' }}&amp;a={{ d.a|date:'Y-m-d' }}&amp;{{ filtro }}={{ r.chiave|urlencode }}">{{ r.etichetta }}</a>{% else %}{{ r.etichetta }}{% endif %}</span><span class="smo-n">{{ r.n }} <span class="prod-sub" style="display:inline">{{ r.pct }}%</span></span><div class="smo-barra"><span style="width:{{ r.larg }}%"></span></div></li>{% endfor %}
+      </ul>{% else %}<p class="prod-nota">Nessuna SMO nel periodo.</p>{% endif %}
+    </section>
+    {% endfor %}
+  </div>
+
+  <section class="prod-card" style="margin-top:14px">
+    <div class="prod-card-head"><h2>Esecutori</h2><span class="prod-nota">SMO chiuse nel periodo, per chi le ha eseguite</span></div>
+    {% if d.per_esecutore %}
+    <div class="prod-scorri" data-fm-table-skip="1"><table class="prod-tab" data-fm-table-skip="1">
+      <thead><tr><th>Esecutore</th><th class="prod-n">Chiuse</th><th class="prod-n">Giorni medi per eseguire</th><th class="prod-n">Respinte dal CQU</th><th class="prod-n">Entro scadenza</th></tr></thead>
+      <tbody>{% for r in d.per_esecutore %}<tr><td>{{ r.nome }}</td><td class="prod-n">{{ r.n }}</td><td class="prod-n">{{ r.gg_esecuzione|default:"—" }}</td><td class="prod-n">{{ r.respinte }}</td><td class="prod-n">{{ r.in_tempo }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="prod-nota">Nessuna SMO chiusa nel periodo.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

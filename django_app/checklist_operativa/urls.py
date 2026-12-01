@@ -20,6 +20,10 @@ urlpatterns = [
     path("configurazione/eventi/<int:pk>/", views.configurazione_evento_detail, name="evento_detail"),
     path("configurazione/eventi/<int:pk>/chiudi/", views.configurazione_evento_chiudi, name="evento_chiudi"),
     path("configurazione/eventi/<int:pk>/riapri/", views.configurazione_evento_riapri, name="evento_riapri"),
+    path("configurazione/eventi/<int:pk>/sollecita/", views.configurazione_evento_sollecita, name="evento_sollecita"),
+    path("configurazione/eventi/<int:pk>/avvisi/", views.configurazione_evento_avvisi, name="evento_avvisi"),
+    path("configurazione/eventi/<int:pk>/invita/", views.configurazione_evento_invita, name="evento_invita"),
+    path("configurazione/eventi/<int:evento_pk>/voce/<int:pk>/per-conto/", views.configurazione_voce_conferma_per_conto, name="voce_per_conto"),
     path("configurazione/eventi/<int:evento_pk>/voce/nuova/", views.configurazione_voce_edit, name="voce_nuova"),
     path("configurazione/eventi/<int:evento_pk>/voce/<int:pk>/modifica/", views.configurazione_voce_edit, name="voce_modifica"),
 

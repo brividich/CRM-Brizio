@@ -167,12 +167,119 @@ def annuncia(request):
         "passate": [v for v in visite if v.stato != Visita.DENTRO], "giorni_visite": GIORNI_LE_TUE_VISITE,
         "categorie": CategoriaVisita.objects.filter(attiva=True), "motivi_lavoro": sorted(motivi), "oggi": timezone.localdate(),
         "sale_riunioni": list(sale.sale_attive()), "max_persone": invito_multiplo.MAX_PERSONE,
+        "ripeti": _da_ripetere(request, email),
         "proposte_mie": interventi.proposte(request) if "@" in email and motivi else {"ticket": [], "odl": []},
     })
 
 
 GIORNI_LE_TUE_VISITE = 30
 MAX_LE_TUE_VISITE = 100
+
+
+def _da_ripetere(request, email: str) -> dict | None:
+    """«Invita di nuovo» (``?ripeti=<visita>``): le persone e il motivo di una tua visita passata, per
+    precompilare il modulo. Con un invito multiplo tornano anche gli altri del gruppo."""
+    pk = (request.GET.get("ripeti") or "").strip()
+    if "@" not in email or not pk.isdigit():
+        return None
+    v = Visita.objects.select_related("ospite", "ditta").filter(pk=int(pk), referente_email__iexact=email).first()
+    if v is None:
+        return None
+    persone = [{"nome": v.ospite.nome_completo, "email": (v.ospite.email or "").strip().lower(),
+                "azienda": v.ditta.nome if v.ditta_id else v.ospite.azienda}]
+    pre = invito_multiplo.invito_della_visita(v)
+    if pre is not None:
+        visti = {persone[0]["email"]} - {""}
+        for p in Preregistrazione.objects.filter(gruppo=pre.gruppo).exclude(pk=pre.pk).order_by("ospite_nome", "pk"):
+            if (p.ospite_email or "").lower() not in visti:
+                visti.add((p.ospite_email or "").lower())
+                persone.append({"nome": p.ospite_nome, "email": p.ospite_email, "azienda": p.ospite_azienda})
+    return {"persone": persone[:invito_multiplo.MAX_PERSONE], "motivo": v.motivo}
+
+
+@login_required
+@require_POST
+def annuncia_invito(request, pk):
+    """«Annulla» e «Cambia giorno» da «Le tue visite», solo sugli inviti annunciati da te e non ancora usati.
+    Con ``tutti=1`` vale per tutto l'invito multiplo; un ospite spostato da solo esce dal gruppo."""
+    email = (request.user.email or "").strip().lower()
+    pre = get_object_or_404(Preregistrazione, pk=pk, usata_il__isnull=True)
+    if "@" not in email or (pre.referente_email or "").strip().lower() != email:
+        return HttpResponseForbidden("Puoi cambiare solo le visite che hai annunciato tu.")
+    altri = list(invito_multiplo.altri_del_gruppo(pre))
+    tutti = request.POST.get("tutti") == "1"
+    inviti, resta = ([pre, *altri], []) if tutti else ([pre], altri)
+    azione = request.POST.get("azione")
+    if azione == "annulla":
+        _annulla_inviti(request, inviti, resta)
+    elif azione == "giorno":
+        _sposta_inviti(request, inviti, resta)
+    return redirect(f"{reverse('reception:annuncia')}#le-tue-visite")
+
+
+def _passa_sala(da: Preregistrazione, a: Preregistrazione) -> None:
+    """La sala (e l'evento Outlook) dell'invito multiplo sta sul primo: se lui esce, passa a chi resta."""
+    Preregistrazione.objects.filter(pk=a.pk).update(sala=da.sala_id, outlook_event_id=da.outlook_event_id,
+                                                    outlook_organizer_email=da.outlook_organizer_email)
+    da.sala, da.outlook_event_id, da.outlook_organizer_email = None, "", ""
+
+
+def _annulla_inviti(request, inviti, resta) -> None:
+    nomi = []
+    for p in inviti:
+        if p.sala_id and resta:
+            _passa_sala(p, resta[0])
+        else:
+            sale.libera(p)
+        try:
+            mail.invia_annullamento(p)
+        except Exception:  # noqa: BLE001 - l'annullamento va avanti; si avvisa chi annulla
+            messages.warning(request, f"La mail di annullamento a {p.ospite_email} non è partita: avvisalo tu.")
+        nomi.append(p.ospite_nome)
+        p.delete()
+    log_action(request, "reception_visita_annullata", "reception", {"ospiti": nomi, "da": "annuncia"})
+    messages.success(request, f"Visita annullata per {', '.join(nomi)}: {'hanno' if len(nomi) > 1 else 'ha'} ricevuto "
+                              "la mail e il codice non vale più.")
+
+
+def _sposta_inviti(request, inviti, resta) -> None:
+    dati = request.POST
+    giorno, ini, fine = _data(dati.get("data_visita")), _ora(dati.get("ora_inizio")), _ora(dati.get("ora_fine"))
+    if giorno is None:
+        messages.error(request, "Scegli il nuovo giorno.")
+        return
+    if errore := servizi.errore_visita(giorno, oggi=timezone.localdate(), giorno_obbligatorio=True):
+        messages.error(request, errore)
+        return
+    scade = timezone.make_aware(datetime.combine(giorno, datetime.max.time().replace(microsecond=0)))
+    da_prenotare = []
+    for p in inviti:
+        p.data_visita, p.ora_inizio, p.ora_fine, p.scade_il = giorno, ini, fine, scade
+        if resta:
+            p.gruppo = ""
+        if p.sala_id and resta:
+            _passa_sala(p, resta[0])
+        elif p.sala_id:
+            # La prenotazione del giorno vecchio si cancella; la stessa sala si riprenota se è libera.
+            sale.libera(p)
+            p.outlook_event_id, p.outlook_organizer_email = "", ""
+            if errore := sale.verifica(p.sala, giorno, ini, fine, escludi_pk=p.pk):
+                messages.warning(request, f"Sala {p.sala.nome} non riprenotata: {errore}")
+                p.sala = None
+            else:
+                da_prenotare.append(p)
+        p.save()
+    for p in da_prenotare:
+        prenota_sala(request, p)
+    if len(inviti) == 1:
+        partiti = int(_manda_invito(request, inviti[0]))
+    else:
+        partiti = sum(_manda_invito(request, p, insieme=inviti if n == 0 else None, referente=n == 0)
+                      for n, p in enumerate(inviti))
+    log_action(request, "reception_visita_spostata", "reception",
+               {"preregistrazioni": [p.pk for p in inviti], "giorno": giorno.isoformat()})
+    messages.success(request, f"Visita spostata a {giorno:%d/%m/%Y}: {partiti} di {len(inviti)} "
+                              f"{'ospiti hanno' if len(inviti) > 1 else 'ospite ha'} ricevuto la mail aggiornata, tu l'invito in calendario.")
 
 
 @login_required

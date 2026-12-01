@@ -21,7 +21,7 @@ from urllib.parse import urlsplit
 from django.conf import settings
 from django.core.cache import cache
 
-from . import glossario_rag, guide_portale, http_client
+from . import glossario_rag, guide_portale, http_client, risorse_rag
 
 logger = logging.getLogger(__name__)
 
@@ -437,6 +437,32 @@ def _load_guide_chunks() -> list[KnowledgeChunk]:
 
 def _guide_enabled() -> bool:
     return bool(getattr(settings, "OLLAMA_RAG_GUIDE_ENABLED", True))
+
+
+def _load_risorse_chunks() -> list[KnowledgeChunk]:
+    """Risorse e cataloghi della stanza «Sapere» (fonti ``risorsa:`` / ``catalogo:``).
+
+    L'intestazione (titolo, categoria, link) è ripetuta in ogni brano, così la
+    risposta sa sempre dove aprire il documento. Gate per utente a valle.
+    """
+    max_chars = int(getattr(settings, "OLLAMA_RAG_CHUNK_CHARS", 1600) or 1600)
+
+    def crea(source: str, title: str, intestazione: str, corpo: str) -> list[KnowledgeChunk]:
+        header = f"{intestazione}\n"
+        budget = max(200, max_chars - len(header))
+        title_tokens = frozenset(_tokenize(title))
+        return [
+            KnowledgeChunk(
+                source=source,
+                title=title,
+                content=header + piece.content,
+                tokens=Counter(_tokenize(f"{header}\n{piece.content}")),
+                title_tokens=title_tokens,
+            )
+            for piece in _split_long_section(source, title, corpo, max_chars=budget)
+        ]
+
+    return risorse_rag.carica_chunks(crea)
 
 
 def _curated_knowledge_signature() -> tuple[int, str]:
@@ -1809,6 +1835,7 @@ def _knowledge_signature(files: list[Path]) -> tuple:
         _sgi_documents_signature(),
         glossario_rag.firma(),
         guide_portale.firma() if _guide_enabled() else (),
+        risorse_rag.firma(),
     )
 
 
@@ -1873,6 +1900,7 @@ def _build_knowledge_index(files: list[Path], signature: tuple, *, max_compute: 
     chunks.extend(_load_glossario_chunks())
     if _guide_enabled():
         chunks.extend(_load_guide_chunks())
+    chunks.extend(_load_risorse_chunks())
     if bool(getattr(settings, "OLLAMA_RAG_SGI_ENABLED", True)):
         chunks.extend(_load_sgi_document_chunks())
 
@@ -2272,13 +2300,15 @@ def build_knowledge_context(
     allow_specifiche: bool = False,
     allow_procedure: bool = False,
     allowed_guides: frozenset[str] | None = None,
+    allowed_risorse: frozenset[str] | None = None,
     only_guides: bool = False,
     max_chunks: int | None = None,
 ) -> KnowledgeContext:
     """Contesto RAG per il prompt.
 
     ``allowed_guides``: slug delle guide in-app che l'utente può aprire (``None`` →
-    nessuna, fail-closed). ``only_guides``: solo capitoli delle guide, usato quando
+    nessuna, fail-closed). ``allowed_risorse``: chiavi ``risorsa:<id>``/``catalogo:<id>``
+    della stanza Sapere che l'utente può aprire (``None`` → nessuna). ``only_guides``: solo capitoli delle guide, usato quando
     risponde un tool live e i documenti generali confonderebbero il modello.
     """
     index = _load_knowledge_index()
@@ -2305,6 +2335,7 @@ def build_knowledge_context(
             index.chunks[i], allow_specifiche=allow_specifiche, allow_procedure=allow_procedure
         )
         and _guide_chunk_allowed(index.chunks[i], allowed_guides)
+        and risorse_rag.chunk_consentito(index.chunks[i].source, allowed_risorse)
         and (not only_guides or guide_portale.slug_da_source(index.chunks[i].source) is not None)
     ]
     if not selected_indices:
@@ -2342,8 +2373,11 @@ _FONTE_ETICHETTE = (
     ("spec:", "Specifica"),
     ("proc:", "Procedura"),
     ("sds:", "Scheda di sicurezza"),
+    (risorse_rag.PREFISSO_RISORSA, "Sapere"),
+    (risorse_rag.PREFISSO_CATALOGO, "Catalogo Sapere"),
+    (risorse_rag.PREFISSO_DISPENSA, "Dispensa"),
 )
-_URL_GUIDA_RE = re.compile(r"Guida completa nel portale:\s*(/\S*)")
+_URL_GUIDA_RE = re.compile(r"(?:Guida completa nel portale|Apri nel portale):\s*(/\S*)")
 
 
 def url_scheda_procedura(source: str) -> str:
@@ -2373,7 +2407,7 @@ def _estratto(content: str, query_tokens: Counter[str], *, limite: int = 180) ->
     migliore, punteggio = "", -1
     for riga in content.splitlines():
         riga = riga.strip(" -#*\t")
-        if len(riga) < 12 or riga.startswith("Guida completa nel portale:"):
+        if len(riga) < 12 or riga.startswith(("Guida completa nel portale:", "Apri nel portale:", "Sapere · ", "Categoria: ", "Corso: ", "Indirizzo: ", "Catalogo Sapere · ", "Dispensa · ")):
             continue
         p = sum(1 for t in _tokenize(riga) if t in query_tokens)
         if p > punteggio:
@@ -2387,6 +2421,7 @@ def cerca_documenti(
     allow_specifiche: bool = False,
     allow_procedure: bool = False,
     allowed_guides: frozenset[str] | None = None,
+    allowed_risorse: frozenset[str] | None = None,
     limit: int = 5,
 ) -> tuple[str, list[dict[str, str]]]:
     """Ricerca veloce nei documenti dell'assistente, per la barra «Cerca o vai a…».
@@ -2416,6 +2451,7 @@ def cerca_documenti(
         if not (
             _sgi_chunk_allowed(chunk, allow_specifiche=allow_specifiche, allow_procedure=allow_procedure)
             and _guide_chunk_allowed(chunk, allowed_guides)
+            and risorse_rag.chunk_consentito(chunk.source, allowed_risorse)
         ):
             continue
         chiave = (chunk.source.split("#", 1)[0], chunk.title)
@@ -2503,6 +2539,7 @@ def _knowledge_for_chat(
     allow_specifiche: bool,
     allow_procedure: bool,
     allowed_guides: frozenset[str] | None,
+    allowed_risorse: frozenset[str] | None = None,
     history: Any = None,
 ) -> ChatKnowledge:
     """Sceglie quale conoscenza documentale affiancare alla domanda.
@@ -2524,6 +2561,7 @@ def _knowledge_for_chat(
             allow_specifiche=allow_specifiche,
             allow_procedure=allow_procedure,
             allowed_guides=allowed_guides,
+            allowed_risorse=allowed_risorse,
         )
         return ChatKnowledge(knowledge_text=knowledge.text, sources=knowledge.sources)
     if not allowed_guides or not _HOWTO_INTENT_RE.search(prompt or ""):
@@ -2844,6 +2882,7 @@ def chat_with_ollama(
     allow_specifiche: bool = False,
     allow_procedure: bool = False,
     allowed_guides: frozenset[str] | None = None,
+    allowed_risorse: frozenset[str] | None = None,
     runtime_sources: tuple[str, ...] | list[str] | None = None,
 ) -> OllamaChatResult:
     base_url = str(getattr(settings, "OLLAMA_BASE_URL", "") or "").strip().rstrip("/")
@@ -2865,6 +2904,7 @@ def chat_with_ollama(
         allow_specifiche=allow_specifiche,
         allow_procedure=allow_procedure,
         allowed_guides=allowed_guides,
+        allowed_risorse=allowed_risorse,
         history=history,
     )
     payload = {
@@ -3068,6 +3108,7 @@ def open_ollama_stream(
     allow_specifiche: bool = False,
     allow_procedure: bool = False,
     allowed_guides: frozenset[str] | None = None,
+    allowed_risorse: frozenset[str] | None = None,
     runtime_sources: tuple[str, ...] | list[str] | None = None,
 ) -> tuple[Any, dict[str, Any]]:
     """Apre una richiesta streaming verso Ollama/Open WebUI.
@@ -3091,6 +3132,7 @@ def open_ollama_stream(
         allow_specifiche=allow_specifiche,
         allow_procedure=allow_procedure,
         allowed_guides=allowed_guides,
+        allowed_risorse=allowed_risorse,
         history=history,
     )
     payload: dict[str, Any] = {

@@ -2,8 +2,8 @@ GUIDA = {
     "slug": "procedure_refresh",
     "titolo": "CN-SGI · Procedure",
     "area": "Qualità e sistema di gestione",
-    "sintesi": "La libreria delle procedure del sistema di gestione integrato (manuali, MT, MTSI, modelli, piani qualità): scaffali, ricerca nel testo, chi vede cosa e presa visione.",
-    "parole": "cn-sgi sgi libreria procedura procedure presa visione lettura mt mtsi mod modelli manuale revisione ricerca scaffale piano qualità 9100 27001 45001 refresh",
+    "sintesi": "La libreria delle procedure del sistema di gestione integrato (manuali, MT, MTSI, modelli, piani qualità): scaffali, ricerca nel testo, chi vede cosa e modifiche. Le riletture sono in «Refresh procedure».",
+    "parole": "cn-sgi sgi libreria procedura procedure mt mtsi mod modelli manuale revisione ricerca scaffale piano qualità 9100 27001 45001",
     "url": "procedure_refresh:libreria",
     "prefissi": ("/procedure-refresh/",),
     "uso": [
@@ -26,13 +26,8 @@ GUIDA = {
             "id": "leggere",
             "titolo": "Leggere una procedura assegnata",
             "blocchi": [
-                ("passi", [
-                    "In «CN-SGI» guarda la fila «Da leggere per te», oppure apri «Le mie letture».",
-                    "Apri la procedura e leggi il documento.",
-                    "Torna nella pagina della lettura e conferma.",
-                    "Se c'è un quiz, rispondi e clicca «Invia quiz».",
-                ]),
-                ("p", "Se trovi un errore o qualcosa da migliorare apri la scheda del documento, scheda «Segnala», e clicca «Invia la segnalazione»: arriva a chi gestisce CN-SGI."),
+                ("p", "Le procedure da rileggere sono nel modulo «Refresh procedure» (guida a parte): cosa cambia, lettura e conferma con le note. "
+                      "Nella Libreria di CN-SGI la riga «Hai N documenti da rileggere» porta lì. Se trovi un errore, dalla scheda del documento «Segnala» → «Invia la segnalazione»."),
             ],
         },
         {
@@ -88,7 +83,9 @@ GUIDA = {
             "titolo": "Documenti e revisioni",
             "blocchi": [
                 ("ul", [
-                    "«Documenti»: «+ Nuovo documento» crea la procedura con codice e tipo (MT, MTSI, ALTRO); «+ Rev.» aggiunge una revisione.",
+                    "«Documenti»: «+ Nuovo documento» crea la procedura con codice e tipo (MT, MTSI, Piano della qualità, Sicurezza (DVR, PEI), MOE, MO-ID, Altro); «+ Rev.» aggiunge una revisione.",
+                    "Titolo, tipo e revisione seguono il nome del file nella cartella. Se li correggi a mano nella scheda del documento resta spuntato «Titolo, tipo e revisione scelti a mano» e la sincronizzazione non li cambia più; togli la spunta per tornare al nome del file.",
+                    "«Da rivedere» → «Non più nella cartella» elenca i documenti il cui file è sparito, con «Archivia»; «Nomi da sistemare» i file senza revisione o senza codice nel nome, con il nome suggerito. Per i file nuovi con un nome così arriva una mail ai destinatari del riepilogo dei solleciti.",
                     "«Marca PV» / «Smarca PV» segna se il documento richiede la presa visione.",
                     "Ogni 15 minuti il portale controlla nomi, dimensioni e date dei file della cartella SGI e, se qualcosa è cambiato, importa documenti nuovi, revisioni nuove e file spostati; di notte (ore 03:00) fa la lettura completa. Se qualcosa non si aggiorna, «Impostazioni» → «Sincronizzazione con la cartella SGI» dice quale controllo non va e quali file sono rimasti fuori, con il motivo."
                     "di notte (ore 03:00) fa la lettura completa. Le revisioni nuove hanno «NUOVA REV.». La cartella non viene mai modificata. "
@@ -97,47 +94,31 @@ GUIDA = {
             ],
         },
         {
-            "id": "sessioni",
-            "titolo": "Far leggere una procedura (richieste di presa visione)",
-            "blocchi": [
-                ("passi", [
-                    "Apri «Richieste di presa visione» e clicca «+ Nuova sessione»: titolo e scadenza, poi «Salva sessione».",
-                    "Aggiungi i documenti da leggere.",
-                    "Assegna le persone: ricevono tutti i documenti della sessione.",
-                    "Clicca «Pubblica». Le persone ricevono una notifica.",
-                    "A fine periodo clicca «Chiudi sessione».",
-                ]),
-                ("p", "Sessione di prova o sbagliata: «Elimina» (nell'elenco o nella scheda) la cancella definitivamente con assegnazioni, letture e scadenze, che spariscono anche dallo scadenzario e da «Le mie attività». I documenti restano. Non si annulla: per una sessione vera basta «Chiudi sessione»."),
-                ("p", "Ogni mattina alle 06:45 il portale segna le letture scadute e, se i promemoria sono accesi, manda solleciti e il riepilogo ai gestori. Il promemoria prima della scadenza (es. a 7 e a 2 giorni) parte una volta per soglia: se quel giorno il controllo non è girato, parte alla mattina successiva."),
-            ],
-        },
-        {
             "id": "report",
-            "titolo": "Report per gli audit",
+            "titolo": "Segnalazioni e report",
             "blocchi": [
                 ("ul", [
-                    "«Report»: per utente, per documento, per sessione e «Matrice» (completamento per reparto).",
-                    "«Export CSV audit» scarica le evidenze.",
-                    "«Segnalazioni»: le proposte di modifica dei lettori, da portare a «in carico», «recepita» o «respinta». Le nuove arrivano come notifica a chi gestisce; chi ha segnalato è avvisato a ogni cambio di stato e le segue in «Le mie letture».",
-                    "Nuova revisione di un documento già fatto leggere: nella scheda, «Cosa cambia» → «Chiedi la rilettura».",
+                    "Report ed esportazione delle letture: in «Refresh procedure» → «Avanzamento».",
+                    "«Segnalazioni»: le proposte di modifica dei lettori, da portare a «in carico», «recepita» o «respinta». Le nuove arrivano come notifica a chi gestisce; chi ha segnalato è avvisato a ogni cambio di stato e le segue in «Refresh procedure» → «Le mie letture».",
+                    "Nuova revisione di un documento già fatto leggere: nella scheda, «Cosa cambia» → «Chiedi la rilettura» crea un refresh.",
                 ]),
             ],
         },
     ],
     "problemi": [
         {
-            "sintomo": "Nella matrice la colonna «In attesa» ora si chiama «Da confermare»",
-            "perche": "è lo stesso stato degli elenchi: letture assegnate e non ancora confermate.",
-            "fare": [
-                "Clicca il numero: si apre l'elenco con esattamente quelle righe.",
-            ],
-        },
-        {
             "sintomo": "Le procedure non si aggiornano quando cambia la cartella",
             "fare": [
                 "Apri «Impostazioni» → «Sincronizzazione con la cartella SGI»: ogni riga con ✕ dice cosa fare (accendere l'interruttore, dare la lettura all'account del sito, lanciare «manage.py setup_q_schedules», riavviare il qcluster).",
                 "Apri «File non sincronizzati»: di solito basta correggere il nome del file (codice e «Rev.N») o togliere il doppione dalla cartella. I file identici alla revisione in vigore non compaiono più nell'elenco.",
                 "«Sincronizza ora» fa subito il giro senza aspettare i 15 minuti.",
+            ],
+        },
+        {
+            "sintomo": "Un documento ha la revisione «—» o un titolo strano",
+            "fare": [
+                "Apri «Da rivedere» → «Nomi da sistemare»: c'è il nome con cui rinominare il file nella cartella (codice, «Rev.N», titolo).",
+                "Se il file non si può rinominare, «Correggi» e scrivi titolo, tipo o revisione: la sincronizzazione non li cambia più.",
             ],
         },
         {
@@ -153,12 +134,6 @@ GUIDA = {
             "sintomo": "In una modifica «Cosa cambia» non mostra il confronto",
             "fare": [
                 "Il confronto usa il testo della bozza e quello estratto dalla revisione in vigore: un file protetto o scansionato non ha testo, e una revisione appena arrivata ha il testo dopo l'estrazione.",
-            ],
-        },
-        {
-            "sintomo": 'Una presa visione risulta «scaduta» prima che arrivi il sollecito',
-            "fare": [
-                'I contatori «Scadute» contano subito le assegnazioni da leggere con la scadenza passata; lo stato sulla riga diventa «Scaduta» con il controllo delle 06:45. Il filtro «Scadute» segue il contatore.',
             ],
         },
         {
@@ -183,14 +158,6 @@ GUIDA = {
                 "Clicca «Sincronizza ora» in Impostazioni.",
                 "Controlla che il file sia nella cartella SGI con il nome nel formato atteso (codice e revisione).",
                 "Il server legge la cartella con l'utente del servizio: se quell'utente non vede il file, il portale non lo trova.",
-            ],
-        },
-        {
-            "sintomo": "Non partono i solleciti",
-            "fare": [
-                "Controlla in Impostazioni che i promemoria siano attivi.",
-                "Amministrazione → Monitoring → «Salute degli schedule»: controlla il lavoro delle scadenze delle procedure.",
-                "Controlla che i destinatari abbiano l'email di notifica in Anagrafica.",
             ],
         },
     ],

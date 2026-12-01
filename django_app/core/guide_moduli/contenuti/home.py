@@ -101,12 +101,15 @@ GUIDA = {
             "blocchi": [
                 ("p", "In «Cerca o vai a…» puoi scrivere anche una frase intera, per esempio «come chiedo un DPI?» o «chi ha la visita in scadenza?»."),
                 ("def", [
-                    ("Dalle guide e procedure", "i capitoli delle guide, delle procedure e delle schede di sicurezza che parlano di quello che hai scritto. "
-                                                "Vedi solo quelli che puoi aprire; la guida si apre al suo capitolo."),
+                    ("Sapere", "le risorse della stanza Sapere (documenti, collegamenti, risorse self-help) e i cataloghi il cui titolo, descrizione, "
+                               "nome del file o categoria contiene quello che hai scritto. Vedi solo quelli aperti al tuo ruolo."),
+                    ("Dalle guide e dai documenti", "i capitoli delle guide, delle procedure, delle schede di sicurezza e il testo dei documenti di Sapere "
+                                                    "(PDF, Word, testo) e delle dispense dei corsi che parlano di quello che hai scritto. "
+                                                    "Vedi solo quelli che puoi aprire; la guida si apre al suo capitolo, il documento di Sapere si scarica."),
                     ("Chiedi all'Assistente", "apre l'Assistente AI con la tua frase già inviata: risponde con i dati del portale che puoi vedere. "
                                               "Compare in cima quando la frase sembra una domanda (comincia con chi, come, dove, quando… o finisce con «?»)."),
                 ]),
-                ("nota", "Subito dopo un riavvio del portale «Dalle guide e procedure» può non comparire: l'indice dei documenti si sta caricando, riprova tra poco."),
+                ("nota", "Subito dopo un riavvio del portale «Dalle guide e dai documenti» può non comparire: l'indice dei documenti si sta caricando, riprova tra poco."),
             ],
         },
         {
@@ -167,15 +170,15 @@ GUIDA = {
                 ("p", "La home ti mostra cosa devi fare oggi (richieste da approvare, scadenze, letture), i documenti utili e i collegamenti ai moduli. "
                       "La guida completa della home è nel collegamento qui sopra."),
                 ("ul", [
-                    "«⚙ Personalizza»: stanza di apertura, riquadri da mostrare (Azioni rapide, Il tuo brief di oggi, News aziendali e, per chi gestisce le consegne DPI, Banco consegne DPI) e «Rifai il tour».",
-                    "«Le mie attività» (stanza «Oggi» e pagina dedicata): tutto quello che è assegnato a te nei moduli, anche senza scadenza. "
+                    "«⚙ Personalizza»: stanza di apertura, riquadri da mostrare (Azioni rapide, Il tuo brief di oggi, News aziendali e, per chi gestisce le consegne DPI, Banco consegne DPI; per chi ha il permesso, Formazione del giorno) e «Rifai il tour».",
+                    "«Le mie attività» (stanza «Oggi» e pagina dedicata): tutto quello che è assegnato a te nei moduli, anche senza scadenza (tra le sezioni «SMO da gestire»: schede modifica lavorazione da eseguire, verificare o emettere). "
                     "Oltre a KICK-OFF (attività anche senza commessa e sotto-attività), ticket, anomalie, assenze della squadra (da accettare e già accettate), procedure, DPI (le tue richieste e «DPI da gestire»: da approvare, scarpe da ordinare, consegne da preparare) e corsi ci sono «Ordini di lavoro», "
                     "«Approvazioni e richieste» (modifiche SGI, approvazioni dei flussi, richieste di visita) e «Altre voci assegnate a te» "
                     "(MOD.133 e specifiche, registro OFI, CAR, obiettivi del riesame, Suggestion Corner, attrezzature, checklist chiusure).",
                     "Preferiti: nella stanza «Moduli» tocca ☆ su una tessera; il modulo compare in «I miei preferiti» nella colonna di sinistra (massimo 12).",
                     "Azioni rapide: in «⚙ Personalizza» scegli le tue (azioni come Segnala anomalia o moduli da aprire), le riordini con ↑ ↓ e le togli con ✕, fino a 12; «Torna alle predefinite» rimette quelle del tuo ruolo o del portale. Compaiono solo le pagine che i tuoi permessi ti fanno aprire. Senza scelte vedi lo standard: Le mie attività, Scadenzario e poi anomalie, ticket, assenze, near miss, diario, task, DPI, assistente (al massimo 6).",
                     "La prima volta che entri parte un giro di benvenuto: barra di ricerca, notifiche, assistente, guida, stanze e preferiti.",
-                    "Stanza «Sapere»: in alto i «Cataloghi», raccolte di guide, documenti e collegamenti per argomento; «Tutti i cataloghi →» apre la pagina Cataloghi. Vedi solo i cataloghi e le voci aperti al tuo ruolo.",
+                    "Stanza «Sapere»: «Cerca in Sapere» in alto (risorse, procedure, guide e testo dei documenti, più «Chiedi all'Assistente»), poi «Per te» (letture da fare e novità), «Percorsi» (cataloghi, libreria CN-SGI, corsi e dispense) e «Consultazione» (risorse self-help e documenti in un solo scaffale con i filtri per categoria). Vedi solo quello che è aperto al tuo ruolo.",
                 ]),
             ],
         },

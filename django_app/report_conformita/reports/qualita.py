@@ -328,7 +328,7 @@ def _presa_visione(params: ReportParams) -> ReportResult:
         "Revisione corrente di ogni documento attivo; le assegnazioni annullate non contano.",
         "Evidenza di consapevolezza (§7.3) e di distribuzione controllata della revisione applicabile (§7.5.3, EN 9100 §8.1.2).",
     ]
-    result.links = links(("Campagne presa visione", "procedure_refresh:admin_dashboard"))
+    result.links = links(("Refresh procedure", "procedure_refresh:campaign_list"))
     return result
 
 

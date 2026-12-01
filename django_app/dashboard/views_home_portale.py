@@ -123,7 +123,7 @@ _MODULE_CATALOG: list[dict] = [
     {"id": "task",        "cat": "ops",   "label": "Task / Kick-off",       "sub": "Attività di reparto",        "tone": "info",    "kpi_unit": "in corso",    "url_name": "tasks:list",                      "pulsante_aliases": ("task", "tasks", "vrf-kickoff", "kickoff")},
     {"id": "diario",      "cat": "ops",   "label": "Diario preposto",       "sub": "Giornale di sicurezza",      "tone": "warning", "kpi_unit": "da firmare",  "url_name": "diario_preposto:lista",           "pulsante_aliases": ("diario-preposto",)},
     {"id": "incidenti",   "cat": "ops",   "label": "Rilevazione incidenti", "sub": "Near miss e infortuni",      "tone": "danger",  "kpi_unit": "in analisi",  "url_name": "rilevazione_incidenti:lista",     "pulsante_aliases": ("rilevazione-incidenti", "incidenti")},
-    {"id": "procedure",   "cat": "ops",   "label": "CN-SGI",                "sub": "Letture da fare",       "tone": "info",    "kpi_unit": "da rivedere", "url_name": "procedure_refresh:my_assignments","pulsante_aliases": ("procedure-refresh", "refresh-procedure", "procedure")},
+    {"id": "procedure",   "cat": "ops",   "label": "Refresh procedure",     "sub": "Letture da fare",       "tone": "info",    "kpi_unit": "da rivedere", "url_name": "procedure_refresh:my_assignments","pulsante_aliases": ("procedure-refresh", "refresh-procedure", "procedure")},
     # HR
     {"id": "anagrafica",  "cat": "hr",    "label": "Anagrafica HR",         "sub": "Dipendenti attivi",          "tone": "info",    "kpi_unit": "dipendenti",  "url_name": "anagrafica:index",                "pulsante_aliases": ("anagrafica", "dipendenti")},
     {"id": "assenze",     "cat": "hr",    "label": "Assenze",               "sub": "Ferie, malattia, permessi",  "tone": "warning", "kpi_unit": "oggi assenti","url_name": "assenze_menu",                    "pulsante_aliases": ("assenze", "assenza")},
@@ -455,7 +455,7 @@ def _tile_kpi_counts(legacy_user, is_admin: bool, request_user=None, request=Non
         from procedure_refresh.models import CampaignStatus, ProcedureAssignment, ProcedureCampaign
         from procedure_refresh.views import conteggi_assegnazioni
 
-        qs_proc = ProcedureAssignment.objects.all()
+        qs_proc = ProcedureAssignment.objects.exclude(campaign__status=CampaignStatus.DRAFT)
         ambito = _ambito_kpi(request_user, is_admin, "procedure")
         if ambito is not _TUTTI:
             qs_proc = qs_proc.filter(user_id__in=_user_ids_da_legacy(ambito))
@@ -1096,6 +1096,7 @@ def _documenti_collegamenti_calcola(role_id, is_admin: bool, preview: bool, sezi
             "slug": cat.slug,
             "more": g["more"],
             "items": [{
+                "pk": l.pk,
                 "title": l.title,
                 "description": l.description,
                 "kind": l.kind,
@@ -1127,6 +1128,7 @@ def _documenti_collegamenti_calcola(role_id, is_admin: bool, preview: bool, sezi
 
 SELF_HELP_NUOVA_GIORNI = 14
 SELF_HELP_COLORE_DEFAULT = "#1f4f86"
+SAPERE_PER_TE_RISORSE = 6  # risorse nuove nel riquadro «Per te» della stanza Sapere
 SAPERE_CATALOGHI_HOME = 8  # copertine dei cataloghi nella stanza; gli altri in /sapere/
 
 
@@ -1150,6 +1152,7 @@ def _risorse_self_help(request) -> list[dict]:
             "slug": cat.slug,
             "colore": cat.colore or SELF_HELP_COLORE_DEFAULT,
             "items": [{
+                "pk": l.pk,
                 "title": l.title,
                 "description": l.description,
                 "sigla": l.sigla_copertina,
@@ -1196,7 +1199,7 @@ def _module_launcher(groups: list[dict]) -> list[dict]:
 HOME_STANZE = (("oggi", "Oggi"), ("sapere", "Sapere"), ("persone", "Persone & sicurezza"), ("moduli", "Moduli"))
 HOME_RIQUADRI = (
     ("azioni", "Azioni rapide"), ("brief", "Il tuo brief di oggi"), ("news", "News aziendali"),
-    ("banco_dpi", "Banco consegne DPI"),
+    ("banco_dpi", "Banco consegne DPI"), ("formazione_giorno", "Formazione del giorno"),
 )
 PREFERITI_MAX = 12
 
@@ -1212,9 +1215,20 @@ def _gestisce_consegne_dpi(request) -> bool:
 
 
 def _riquadri_offerti(request) -> list[tuple[str, str]]:
-    """Riquadri proposti in «Personalizza»: il banco DPI solo a chi gestisce le consegne."""
-    dpi = _gestisce_consegne_dpi(request)
-    return [(k, label) for k, label in HOME_RIQUADRI if k != "banco_dpi" or dpi]
+    """Riquadri proposti in «Personalizza»: il banco DPI solo a chi gestisce le consegne,
+    «Formazione del giorno» solo a chi ha il permesso della pagina (amministrazione)."""
+    permessi = {"banco_dpi": _gestisce_consegne_dpi(request), "formazione_giorno": _vede_formazione_giorno(request)}
+    return [(k, label) for k, label in HOME_RIQUADRI if permessi.get(k, True)]
+
+
+def _vede_formazione_giorno(request) -> bool:
+    try:
+        from anagrafica.views_formazione_giorno import puo_vedere_formazione_giorno
+
+        return puo_vedere_formazione_giorno(request)
+    except Exception:
+        logger.exception("Home: permesso «Formazione del giorno» non verificato")
+        return False
 
 
 def _pulisci_home_prefs(raw: Any) -> dict:
@@ -1397,6 +1411,20 @@ def home_portale(request: HttpRequest) -> HttpResponse:
             sapere_cataloghi = [*sapere_cataloghi[:1], scheda_dispense, *sapere_cataloghi[1:]] if sapere_sgi else [scheda_dispense, *sapere_cataloghi]
     except Exception:
         logger.exception("home: catalogo «Corsi e dispense» non disponibile")
+    # Stanza Sapere: risorse nuove per «Per te», sigle delle copertine dei documenti.
+    self_help_nuove = [
+        {**it, "categoria": g["name"], "colore": g["colore"]}
+        for g in self_help for it in g["items"] if it.get("is_new")
+    ][:SAPERE_PER_TE_RISORSE]
+    try:
+        from core.sapere import sigla_da_titolo
+
+        bacheca_groups = [
+            {**g, "items": [{**it, "sigla": it.get("sigla") or sigla_da_titolo(it.get("title", ""))} for it in g["items"]]}
+            for g in bacheca_groups
+        ]
+    except Exception:
+        logger.exception("home: sigle dei documenti non calcolate")
     sicurezza = _sicurezza(legacy_user)
     home_prefs = _home_prefs(request.user)
     riquadri = _riquadri_offerti(request)
@@ -1405,6 +1433,14 @@ def home_portale(request: HttpRequest) -> HttpResponse:
         from dpi.pannello_home import riepilogo_banco
 
         banco_dpi = riepilogo_banco(request)
+    formazione_giorno = None
+    if "formazione_giorno" not in home_prefs["nascosti"] and any(k == "formazione_giorno" for k, _ in riquadri):
+        try:
+            from anagrafica.services.formazione_giorno import cruscotto
+
+            formazione_giorno = cruscotto(6)
+        except Exception:
+            logger.exception("home: riquadro «Formazione del giorno» non disponibile")
 
     from dashboard import azioni_rapide
 
@@ -1425,6 +1461,7 @@ def home_portale(request: HttpRequest) -> HttpResponse:
         "home_stanze":        HOME_STANZE,
         "home_riquadri":      riquadri,
         "banco_dpi":          banco_dpi,
+        "formazione_giorno":  formazione_giorno,
         "home_star":          True,
         "greeting":           _greeting(now),
         "greeting_name":      display_name,
@@ -1448,6 +1485,9 @@ def home_portale(request: HttpRequest) -> HttpResponse:
         "cose_da_gestire_differita": differita,
         "bacheca_groups":     bacheca_groups,
         "self_help_groups":   self_help,
+        "self_help_nuove":    self_help_nuove,
+        "self_help_nuova_giorni": SELF_HELP_NUOVA_GIORNI,
+        "sapere_n_categorie": len(self_help) + len(bacheca_groups),
         "self_help_total":    sum(len(g["items"]) for g in self_help) + len(sapere_cataloghi),
         "sapere_cataloghi":   sapere_cataloghi[:SAPERE_CATALOGHI_HOME],
         "sapere_sgi":         sapere_sgi,

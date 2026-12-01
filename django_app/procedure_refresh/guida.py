@@ -99,12 +99,23 @@ SEZIONI: list[dict] = [
     },
     {
         "id": "letture",
-        "titolo": "Le mie letture",
+        "titolo": "Le letture e i refresh",
         "blocchi": [
-            ("p", "«Le mie letture» elenca i documenti per cui ti è stata chiesta la presa visione, con la scadenza. "
-                  "Il numero accanto alla voce dice quanti ne restano. In «Libreria» gli stessi documenti sono nella fila «Da leggere per te»."),
-            ("p", "Nella stessa pagina, «Le mie segnalazioni» mostra le modifiche che hai proposto e il loro stato (aperta, presa in carico, recepita nella revisione, respinta) con la risposta. "
-                  "Quando lo stato cambia ricevi una notifica nel portale."),
+            ("p", "Le procedure da rileggere non sono più in CN-SGI: hanno il loro modulo, «Refresh procedure», con la sua guida. "
+                  "In «Libreria», sotto la ricerca, la riga «Hai N documenti da rileggere» dice quanti ne restano e porta lì con «Continua in Refresh procedure →»."),
+            ("p", "Le correzioni che proponi dalla scheda di un documento («Segnala») le segui in «Refresh procedure» → «Le mie letture», riquadro «Le mie segnalazioni»."),
+        ],
+    },
+    {
+        "id": "gestione",
+        "titolo": "Il pannello «Gestione» (per chi gestisce)",
+        "blocchi": [
+            ("p", "Nel sotto-menu ci sono solo Libreria, Ricerca e Modifiche. Chi gestisce CN-SGI ha in più «Gestione ☰»: si apre un pannello a destra con "
+                  "Documenti, Segnalazioni (con il numero di quelle aperte), Da rivedere, Chi vede cosa, Scaffali, Collegamenti ai moduli, Log sync e Impostazioni. "
+                  "Quando sei in una di queste pagine il pulsante ne mostra il nome, per esempio «Gestione · Scaffali»."),
+            ("p", "Nomi dei file: il portale legge codice, revisione («Rev.4», «_Rev.0», «REV.04», «R04», «Issue 0», «ed_5») e titolo dal nome; toglie dal titolo «_firmato», «Approvato» e le sigle dopo la revisione; scrive i codici con il prefisso maiuscolo («MOD.016»). "
+                  "Titolo e tipo seguono il nome del file finché nessuno li corregge a mano. I tipi sono MT, MTSI, Piano della qualità, Sicurezza (DVR, PEI), MOE, MO-ID e Altro. "
+                  "Due documenti diversi con lo stesso codice prendono una sigla breve: «MOD.007» e «MOD.007-D». A parità di revisione vale la copia firmata."),
         ],
     },
     {
@@ -164,7 +175,7 @@ SEZIONI: list[dict] = [
                 "Ogni nuova segnalazione arriva come notifica nel portale a chi gestisce CN-SGI (i destinatari del riepilogo settimanale in «Impostazioni» e chi ha già gestito segnalazioni). Il numero accanto a «Segnalazioni» dice quante sono aperte o prese in carico.",
                 "In «Segnalazioni» porti ogni proposta a «Presa in carico», «Recepita» (indicando la revisione) o «Respinta», con una risposta: chi l'ha scritta riceve una notifica.",
                 "Le segnalazioni recepite compaiono nella scheda del documento, in «Cosa cambia» della revisione che le ha accolte.",
-                "Quando esce una nuova revisione, in «Cosa cambia» c'è «Chiedi la rilettura»: crea e pubblica la richiesta di presa visione della revisione in vigore per chi aveva quella delle revisioni precedenti, con la scadenza scelta (14 giorni di partenza), e avvisa le persone.",
+                "Quando esce una nuova revisione, in «Cosa cambia» c'è «Chiedi la rilettura»: crea e pubblica un refresh (modulo «Refresh procedure») della revisione in vigore per chi aveva letto le revisioni precedenti, con la scadenza scelta (14 giorni di partenza), e avvisa le persone.",
             ]),
         ],
     },
@@ -208,6 +219,8 @@ SEZIONI: list[dict] = [
         "titolo": "Da rivedere (per chi gestisce)",
         "blocchi": [
             ("ul", [
+                "«Non più nella cartella»: documenti ancora in libreria il cui file all'ultimo controllo della cartella SGI non c'era più (tolto, rinominato o spostato in SUPERATO). «Archivia» li toglie dalla libreria; lo storico e le letture restano.",
+                "«Nomi da sistemare»: file senza «Rev.N» nel nome o senza codice SGI, con il nome suggerito. Rinominato il file nella cartella, al controllo successivo entra corretto; «Correggi» lo sistema solo nel portale (titolo, tipo, revisione scelti a mano). Chi riceve il riepilogo dei solleciti riceve anche una mail quando entra un file con un nome così.",
                 "«Non revisionati da più di 3 anni»: i documenti con la revisione in vigore più vecchia di tre anni, dal più vecchio.",
                 "«Citati ma non presenti»: i codici scritti nel testo dei documenti in vigore che nella cartella SGI non esistono (documento mancante o refuso), con i documenti che li citano.",
             ]),

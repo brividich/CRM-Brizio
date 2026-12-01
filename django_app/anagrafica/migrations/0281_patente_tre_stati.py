@@ -19,7 +19,7 @@ def non_indicato_torna_no(apps, schema_editor):
 
 class Migration(migrations.Migration):
 
-    dependencies = [("anagrafica", "0276_menu_qualifiche_certificati")]
+    dependencies = [("anagrafica", "0280_formazione_del_giorno")]
 
     operations = [
         migrations.AlterField(

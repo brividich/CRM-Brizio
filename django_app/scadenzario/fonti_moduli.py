@@ -21,7 +21,8 @@ Fonti e tipi (chiavi del pannello «Gestione»):
 - ``formazione``: documenti di enti e docenti, verifica NC a 6 mesi (MOD.040);
 - ``soc``: azioni correttive degli incidenti, accettazioni del rischio;
 - ``gdpr``: revisione periodica degli amministratori di sistema;
-- ``procedure``: prese visione assegnate e campagne.
+- ``procedure``: prese visione assegnate e campagne;
+- ``sapere``: revisione periodica delle risorse della stanza Sapere («Da rivedere entro»).
 """
 from __future__ import annotations
 
@@ -46,6 +47,7 @@ SOURCE_SUGGESTION = "suggestion"
 SOURCE_ATTREZZATURE = "attrezzature"
 SOURCE_INGRESSI = "ingressi"
 SOURCE_MANUTENZIONE = "manutenzione"
+SOURCE_SAPERE = "sapere"
 
 SOURCE_LABELS = {
     SOURCE_SGI: "Sistema di gestione",
@@ -62,6 +64,7 @@ SOURCE_LABELS = {
     SOURCE_ATTREZZATURE: "Attrezzature",
     SOURCE_INGRESSI: "Ingressi e cambi mansione",
     SOURCE_MANUTENZIONE: "Manutenzione programmata",
+    SOURCE_SAPERE: "Sapere (revisione risorse)",
 }
 
 TIPI = {
@@ -111,6 +114,7 @@ TIPI = {
     SOURCE_ATTREZZATURE: {"task": "Attività su attrezzatura"},
     SOURCE_INGRESSI: {"onboarding": "Voce di inserimento", "cambio_mansione": "Adempimento cambio mansione", "deroga": "Deroga operativa"},
     SOURCE_MANUTENZIONE: {"ordinaria": "Manutenzione o taratura"},
+    SOURCE_SAPERE: {"revisione": "Revisione risorsa"},
 }
 
 
@@ -515,7 +519,7 @@ def collect_procedure(ctx) -> list:
     items = []
     qs = ProcedureAssignment.objects.filter(
         status__in=("assigned", "opened", "overdue"), due_date__isnull=False, due_date__lte=ctx.orizzonte,
-    ).select_related("campaign", "revision", "user")
+    ).exclude(campaign__status="draft").select_related("campaign", "revision", "user")
     if not gestore:
         uid = _utente_id(ctx)
         if not uid:
@@ -746,6 +750,19 @@ def _termini_soc(ctx) -> list:
     return items
 
 
+def collect_sapere(ctx) -> list:
+    """Risorse della bacheca con «Da rivedere entro»: a chi gestisce Documenti & Collegamenti."""
+    if not _apre(ctx, "admin_portale:bacheca"):
+        return []
+    from core.models import HubLink
+
+    url = _url("admin_portale:bacheca")
+    return [_item(ctx, SOURCE_SAPERE, "revisione", l.title, l.responsabile, l.rivedere_entro, url,
+                  elemento=l.category.name, extra={"link_id": l.pk})
+            for l in HubLink.objects.filter(rivedere_entro__isnull=False, rivedere_entro__lte=ctx.orizzonte)
+            .select_related("category").order_by("rivedere_entro")]
+
+
 PROVIDERS = {
     SOURCE_SGI: collect_sgi,
     SOURCE_QUALIFICHE: collect_qualifiche,
@@ -761,4 +778,5 @@ PROVIDERS = {
     SOURCE_ATTREZZATURE: lambda ctx: _sicuro(ctx, collect_attrezzature),
     SOURCE_INGRESSI: lambda ctx: _sicuro(ctx, collect_ingressi),
     SOURCE_MANUTENZIONE: lambda ctx: _sicuro(ctx, collect_manutenzione),
+    SOURCE_SAPERE: lambda ctx: _sicuro(ctx, collect_sapere),
 }

@@ -338,6 +338,36 @@ body.theme-dark .fm-mini-grid th{background:var(--surface-alt,#0f1b2d);color:var
 body.theme-dark .fm-mini-grid td{border-color:var(--border);color:var(--text)}
 </style>
 
+{% if refresh_persona %}
+{# Procedure rilette nei refresh (modulo Refresh procedure): evidenza di lettura, non un corso. #}
+<div class="dp-card" data-tab="formazione" id="procedure-rilette">
+  <div class="dp-card-head">
+    <div class="dp-card-title">📖 Procedure rilette</div>
+    <span style="font-size:12px;color:#64748b;">{{ refresh_persona.totale }} lett{{ refresh_persona.totale|pluralize:"ura,ure" }} confermat{{ refresh_persona.totale|pluralize:"a,e" }}{% if refresh_persona.da_leggere %} · <strong style="color:{% if refresh_persona.scadute %}#b91c1c{% else %}#92400e{% endif %};">{{ refresh_persona.da_leggere }} da leggere{% if refresh_persona.scadute %}, {{ refresh_persona.scadute }} scadut{{ refresh_persona.scadute|pluralize:"a,e" }}{% endif %}</strong>{% endif %}</span>
+  </div>
+  <div class="dp-card-body">
+    {% if refresh_persona.lette %}
+    <table class="fm-mini-grid" data-fm-table-skip="1">
+      <thead><tr><th>Documento</th><th>Rev.</th><th>Refresh</th><th>Letto il</th></tr></thead>
+      <tbody>
+        {% for a in refresh_persona.lette %}
+        <tr>
+          <td><a href="{% url 'procedure_refresh:libreria_documento' a.revision.document_id %}" style="color:inherit;text-decoration:none;"><strong>{{ a.revision.document.code }}</strong> {{ a.revision.document.title }}</a></td>
+          <td>{{ a.revision.revision_code }}</td>
+          <td>{{ a.campaign.name }}</td>
+          <td>{{ a.read_confirmed_at|date:"d/m/Y" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if refresh_persona.altre %}<p style="font-size:12px;color:#94a3b8;margin:6px 0 0;">Le ultime {{ refresh_persona.lette|length }}: altre {{ refresh_persona.altre }} nel report «Per utente» di Refresh procedure.</p>{% endif %}
+    {% else %}
+    <p style="font-size:13px;color:#94a3b8;margin:0;">Nessuna procedura riletta finora.</p>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
 {% else %}
 {# Fallback per utenti senza accesso formazione #}
 <div class="dp-soon-card" data-tab="formazione">

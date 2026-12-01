@@ -53,6 +53,7 @@ class TicketDashboardKpiLinkTests(TestCase):
     def test_tessere_sono_link(self):
         ctx = self._dashboard()
         html = render_to_string("tickets/pages/dashboard.html", {**ctx, "user": self.user})
-        self.assertIn(f'href="{reverse("tickets:dashboard")}?priorita=URGENTE&amp;attivi=1#tkt-elenco"', html)
-        self.assertIn("kpi-link", html)
-        self.assertIn('id="tkt-elenco"', html)
+        # Le tessere numeriche sono diventate linguette che portano alle sezioni della pagina.
+        self.assertIn('href="#tk2-corso"', html)
+        self.assertIn('id="tk2-corso"', html)
+        self.assertIn('id="tk2-conclusi"', html)

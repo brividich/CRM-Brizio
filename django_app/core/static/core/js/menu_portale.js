@@ -255,6 +255,7 @@
       el("span", { "class": "mp-voce-nome", testo: v.nome }),
       stato,
       v.problema ? el("span", { "class": "mp-pallino", "aria-label": "Da sistemare", title: "Da sistemare" }) : null,
+      !v.problema && v.incompleta && v.incompleta.length ? el("span", { "class": "mp-pallino mp-pallino-vuoto", "aria-label": "Da completare", title: "Nella tendina manca: " + v.incompleta.join(" e ") }) : null,
     ]);
     if (lista) trascinabile(btn, v.id, lista, salvaLista(lista));
     var li = el("li", {}, [btn]);
@@ -401,7 +402,8 @@
     ]);
   }
 
-  function campoDove(v, bozza) {
+  function campoDove(v, bozza, cambiata) {
+    cambiata = cambiata || function () {};
     if (v.sezione === "subnav") {
       var perCat = {};
       (D.moduli || []).forEach(function (m) { (perCat[m.categoria || "Da sole nella barra"] = perCat[m.categoria || "Da sole nella barra"] || []).push(m); });
@@ -415,7 +417,7 @@
     }
     var lista = el("datalist", { id: "mp-gruppi-" + v.id });
     var gruppo = el("input", { type: "text", value: v.gruppo, maxlength: "80", list: "mp-gruppi-" + v.id, placeholder: "nessuno",
-      oninput: function (e) { bozza.gruppo = e.target.value; } });
+      oninput: function (e) { bozza.gruppo = e.target.value; cambiata(); } });
     var rigaGruppo = el("div", { "class": "mp-sottocampo" }, ["Sottogruppo nella tendina", gruppo, lista]);
     function riempiGruppi() {
       var c = categorie[bozza.categoria];
@@ -423,7 +425,7 @@
       ((c && c.gruppi) || []).forEach(function (g) { lista.appendChild(el("option", { value: g })); });
       rigaGruppo.hidden = !c;
     }
-    var sel2 = el("select", { onchange: function (e) { bozza.categoria = e.target.value ? parseInt(e.target.value, 10) : null; riempiGruppi(); } },
+    var sel2 = el("select", { onchange: function (e) { bozza.categoria = e.target.value ? parseInt(e.target.value, 10) : null; riempiGruppi(); cambiata(); } },
       [el("option", { value: "", selected: !v.categoria, testo: "Nessuna: da sola nella barra" })].concat(
         D.barra.filter(function (n) { return n.tipo === "categoria"; }).map(function (c) {
           return el("option", { value: c.id, selected: c.id === v.categoria, testo: "Tendina «" + c.nome + "»" });
@@ -469,8 +471,20 @@
   }
 
   function schedaVoce(box, v) {
-    var bozza = { nome: v.nome, icona: v.icona, categoria: v.categoria, gruppo: v.gruppo, padre: v.padre,
-      indirizzo: v.indirizzo, nuova_scheda: v.nuova_scheda, permesso: v.permesso };
+    var bozza = { nome: v.nome, icona: v.icona, icona_html: v.icona_html, categoria: v.categoria, gruppo: v.gruppo, padre: v.padre,
+      indirizzo: v.indirizzo, nuova_scheda: v.nuova_scheda, permesso: v.permesso, descrizione: v.descrizione,
+      scorciatoie: (v.scorciatoie || []).map(function (x) { return { label: x.label, indirizzo: x.indirizzo, rotta: x.rotta }; }) };
+    var inBarraAlta = v.sezione === "topbar";
+    var boxAnteprima = el("div", {});
+    function aggiornaAnteprima() {
+      boxAnteprima.innerHTML = "";
+      var c = categorie[bozza.categoria];
+      if (!inBarraAlta || !c) return;
+      boxAnteprima.appendChild(el("div", { "class": "mp-fare-titolo", testo: "Anteprima della tendina «" + c.nome + "»" }));
+      boxAnteprima.appendChild(anteprimaTendina(c, { id: v.id, nome: bozza.nome, descrizione: bozza.descrizione, icona: bozza.icona, icona_html: bozza.icona_html,
+        scorciatoie: bozza.scorciatoie, gruppo: bozza.gruppo, visibile: v.visibile }));
+      boxAnteprima.appendChild(el("p", { "class": "mp-nota", testo: "Si aggiorna mentre scrivi; diventa vera quando premi «Salva»." }));
+    }
     var interruttore = el("button", {
       type: "button", "class": "mp-interruttore", "aria-pressed": v.visibile ? "true" : "false",
       testo: v.visibile ? "Nel menu" : "Tolta dal menu",
@@ -485,11 +499,19 @@
     box.appendChild(testa(iconaBox, dove(v), v.nome, interruttore));
     box.appendChild(risposta(v));
     var pr = problema(v); if (pr) box.appendChild(pr);
+    if (v.incompleta && v.incompleta.length) {
+      box.appendChild(el("div", { "class": "mp-problema mp-problema-lieve" }, [el("div", { "class": "mp-problema-testo" }, [
+        el("strong", { testo: "Da completare: manca " + v.incompleta.join(" e ") }),
+        "Le altre voci della tendina hanno icona e descrizione: con le stesse informazioni la tendina si legge meglio."])]));
+    }
 
-    var campoNome = el("input", { type: "text", value: v.nome, maxlength: "120", disabled: v.nome_da_branding, oninput: function (e) { bozza.nome = e.target.value; } });
+    var campoNome = el("input", { type: "text", value: v.nome, maxlength: "120", disabled: v.nome_da_branding, oninput: function (e) { bozza.nome = e.target.value; aggiornaAnteprima(); } });
+    var campoDescr = inBarraAlta ? el("label", { "class": "mp-campo" }, ["Descrizione sotto il nome",
+      el("input", { type: "text", value: v.descrizione, maxlength: "120", placeholder: "es. Richieste, saldi, calendario", oninput: function (e) { bozza.descrizione = e.target.value; aggiornaAnteprima(); } }),
+      el("span", { "class": "mp-nota", testo: "Una riga breve che si legge nella tendina. Vuota = solo il nome." })]) : null;
     var notaNome = v.nome_da_branding ? el("span", { "class": "mp-nota" }, ["Il nome di questo modulo si cambia in ", el("a", { href: url.urlBranding, testo: "Branding" }), "."]) : null;
     var azioneIcona = el("button", { type: "button", "class": "mp-azione", html: ICO.immagine + "<span>Cambia l'icona<small>scegli dalla galleria</small></span>",
-      onclick: function () { apriIcone(function (nome, html) { bozza.icona = nome; iconaBox.innerHTML = html; }); } });
+      onclick: function () { apriIcone(function (nome, html) { bozza.icona = nome; bozza.icona_html = html; iconaBox.innerHTML = html; aggiornaAnteprima(); }); } });
     var azionePersona;
     if (S.persona) {
       var p = S.persona.voci[String(v.id)] || {};
@@ -513,9 +535,13 @@
       el("div", { "class": "mp-fare-titolo", testo: "Cosa vuoi fare" }),
       el("div", { "class": "mp-fare" }, [
         el("label", { "class": "mp-campo" }, ["Cambia il nome", campoNome, notaNome]),
-        campoDove(v, bozza),
-      ].concat(campiIndirizzo(v, bozza), [azioneIcona, azionePersona, apri])),
+        campoDescr,
+        campoDove(v, bozza, aggiornaAnteprima),
+      ].concat(campiIndirizzo(v, bozza), [azioneIcona, azionePersona, apri,
+        inBarraAlta ? campoScorciatoie(v, bozza, aggiornaAnteprima) : null])),
     ]));
+    box.appendChild(boxAnteprima);
+    aggiornaAnteprima();
 
     var salva = el("button", { type: "button", "class": "mp-btn mp-btn-primary", testo: "Salva", onclick: function () {
       var dati = { id: v.id, icona: bozza.icona };
@@ -526,12 +552,88 @@
       if (bozza.indirizzo !== v.indirizzo) Object.assign(dati, destinazione(bozza.indirizzo));
       dati.nuova_scheda = !!bozza.nuova_scheda;
       if (esternoUrl(bozza.indirizzo)) dati.permesso = bozza.permesso || "";
+      if (inBarraAlta) {
+        dati.descrizione = (bozza.descrizione || "").trim();
+        dati.scorciatoie = bozza.scorciatoie.map(function (x) { return { label: (x.label || "").trim(), indirizzo: (x.indirizzo || "").trim() }; });
+      }
       salva.disabled = true;
       post(url.urlSalva, dati).then(function () { ricarica("Salvato."); })
         .catch(function (err) { salva.disabled = false; avviso(err.message, "error"); });
     } });
     var piedeTesto = el("span", { "class": "mp-piede-testo" }, [v.esterno ? "Chi vede il link lo decide il permesso scelto sopra; chi ha quel permesso si cambia in " : "Chi la vede dipende da chi può aprire la pagina. Per cambiarlo: ", el("a", { href: url.urlRuoli, testo: "Ruoli e permessi" }), "."]);
     box.appendChild(el("div", { "class": "mp-piede" }, [piedeTesto, salva]));
+  }
+
+  /* La tendina come la disegna la barra in alto (topnav.html): sottogruppi in colonne,
+     icona e descrizione sotto il nome, a destra le colonne «Dentro <voce>».
+     «prova» = {id, nome, descrizione, icona_html, scorciatoie}: la voce che stai modificando. */
+  function anteprimaTendina(c, prova) {
+    function dati(id) {
+      var v = voci[id];
+      return prova && prova.id === v.id ? Object.assign({}, v, prova) : v;
+    }
+    var ids = c.voci.slice();
+    if (prova && ids.indexOf(prova.id) < 0) ids.push(prova.id);
+    var box = el("div", { "class": "mp-td", "aria-label": "Anteprima della tendina «" + c.nome + "»" });
+    sezioni(ids).forEach(function (s) {
+      var col = el("div", { "class": "mp-td-col" });
+      if (s.nome) col.appendChild(el("div", { "class": "mp-td-testa", testo: s.nome }));
+      s.voci.forEach(function (id) {
+        var v = dati(id);
+        var visibile = inBarra(voci[id]) || (prova && prova.id === id);
+        col.appendChild(el("button", { type: "button", "class": "mp-td-voce" + (visibile ? "" : " sbiadita") + (prova && prova.id === id ? " in-modifica" : ""),
+          title: visibile ? "" : "Non compare a chi stai guardando", onclick: function () { scegli("voce", id, true); } }, [
+          el("span", { "class": "mp-td-icona", html: v.icona ? (v.icona_html || "") : "" }),
+          el("span", { "class": "mp-td-txt" }, [
+            el("span", { "class": "mp-td-nome", testo: v.nome }),
+            v.descrizione ? el("small", { "class": "mp-td-desc", testo: v.descrizione }) : null,
+          ]),
+        ]));
+      });
+      box.appendChild(col);
+    });
+    ids.forEach(function (id) {
+      var v = dati(id);
+      var sc = (v.scorciatoie || []).filter(function (x) { return x.label && x.indirizzo; });
+      if (!sc.length || !v.visibile) return;
+      box.appendChild(el("div", { "class": "mp-td-col mp-td-lato" }, [el("div", { "class": "mp-td-testa", testo: "Dentro " + v.nome })].concat(
+        sc.map(function (x) { return el("div", { "class": "mp-td-voce mp-td-scorciatoia" + (x.rotta ? " sbiadita" : ""), title: x.indirizzo }, [el("span", { "class": "mp-td-nome", testo: x.label })]); }))));
+    });
+    return box;
+  }
+
+  /* Scorciatoie nella tendina: righe nome + pagina, aggiungi/togli/sposta. */
+  function campoScorciatoie(v, bozza, aggiorna) {
+    var righe = el("div", { "class": "mp-sc-righe" });
+    function disegna() {
+      righe.innerHTML = "";
+      bozza.scorciatoie.forEach(function (x, i) {
+        var nome = el("input", { type: "text", value: x.label, maxlength: "80", placeholder: "Nome, es. Organigramma", "aria-label": "Nome della scorciatoia " + (i + 1),
+          oninput: function (e) { x.label = e.target.value; aggiorna(); } });
+        var pagina = el("input", { type: "text", value: x.indirizzo, list: "mp-pagine", maxlength: "500", placeholder: "/anagrafica/…", "aria-label": "Pagina della scorciatoia " + (i + 1),
+          oninput: function (e) { x.indirizzo = e.target.value.trim(); x.rotta = false; aggiorna(); } });
+        function sposta(d) { var j = i + d; if (j < 0 || j >= bozza.scorciatoie.length) return; bozza.scorciatoie.splice(j, 0, bozza.scorciatoie.splice(i, 1)[0]); disegna(); aggiorna(); }
+        righe.appendChild(el("div", { "class": "mp-sc-riga" + (x.rotta ? " rotta" : "") }, [
+          nome, pagina,
+          el("button", { type: "button", "class": "mp-sc-btn", title: "Su", "aria-label": "Sposta su", disabled: i === 0, testo: "↑", onclick: function () { sposta(-1); } }),
+          el("button", { type: "button", "class": "mp-sc-btn", title: "Giù", "aria-label": "Sposta giù", disabled: i === bozza.scorciatoie.length - 1, testo: "↓", onclick: function () { sposta(1); } }),
+          el("button", { type: "button", "class": "mp-sc-btn", title: "Togli", "aria-label": "Togli la scorciatoia", html: ICO.cestino, onclick: function () { bozza.scorciatoie.splice(i, 1); disegna(); aggiorna(); } }),
+        ]));
+        if (x.rotta) righe.appendChild(el("span", { "class": "mp-nota mp-sc-rotta", testo: "Questa pagina non esiste più: sceglila di nuovo o togli la scorciatoia." }));
+      });
+      aggiungi.disabled = bozza.scorciatoie.length >= 8;
+    }
+    var aggiungi = el("button", { type: "button", "class": "mp-btn mp-btn-light", testo: "+ Aggiungi una scorciatoia", onclick: function () {
+      bozza.scorciatoie.push({ label: "", indirizzo: "" }); disegna(); var ultimo = righe.querySelectorAll(".mp-sc-riga input"); if (ultimo.length) ultimo[ultimo.length - 2].focus();
+    } });
+    disegna();
+    return el("div", { "class": "mp-campo mp-campo-largo" }, [
+      el("span", { testo: "Scorciatoie nella tendina «Dentro " + v.nome + "»" }),
+      el("span", { "class": "mp-nota", testo: v.categoria
+        ? "Pagine interne del modulo, in una colonna a destra della tendina. Ognuno vede solo quelle che può aprire. Al massimo 8."
+        : "Compaiono solo quando la voce sta in una tendina: scegli prima «In quale categoria»." }),
+      righe, el("div", {}, [aggiungi]),
+    ]);
   }
 
   function schedaCategoria(box, c) {
@@ -563,19 +665,9 @@
     box.appendChild(r);
 
     if (c.voci.length) {
-      var anteprima = el("div", { "class": "mp-tendina", "aria-label": "Anteprima della tendina" });
-      sezioni(c.voci).forEach(function (s) {
-        if (s.nome) anteprima.appendChild(el("div", { "class": "mp-tendina-gruppo", testo: s.nome }));
-        s.voci.forEach(function (id) {
-          var v = voci[id];
-          anteprima.appendChild(el("button", { type: "button", "class": "mp-tendina-voce" + (inBarra(v) ? "" : " sbiadita"),
-            onclick: function () { scegli("voce", v.id, true); } }, [
-            el("span", { "class": "mp-voce-icona", html: v.icona_html || "" }), el("span", { testo: v.nome }),
-          ]));
-        });
-      });
-      box.appendChild(el("div", {}, [el("div", { "class": "mp-fare-titolo", testo: "Così si apre la tendina" }), anteprima,
-        el("p", { "class": "mp-nota", testo: "I sottogruppi si scelgono nella scheda di ogni voce; l'ordine si cambia trascinando le voci a sinistra." })]));
+      var incompl = c.voci.filter(function (id) { return voci[id].incompleta && voci[id].incompleta.length; }).length;
+      box.appendChild(el("div", {}, [el("div", { "class": "mp-fare-titolo", testo: "Così si apre la tendina" }), anteprimaTendina(c, null),
+        el("p", { "class": "mp-nota", testo: "Sottogruppi, descrizione e scorciatoie si scelgono nella scheda di ogni voce; l'ordine si cambia trascinando le voci a sinistra." + (incompl ? " " + incompl + (incompl === 1 ? " voce è" : " voci sono") + " senza icona o descrizione (pallino vuoto a sinistra)." : "") })]));
     }
 
     var campoNome = el("input", { type: "text", value: c.nome, maxlength: "80", oninput: function (e) { bozza.nome = e.target.value; } });
@@ -627,6 +719,11 @@
     selNuovaCat.appendChild(el("option", { value: c.id, testo: "Tendina «" + c.nome + "»" }));
   });
   selNuovaCat.appendChild(el("option", { value: "", testo: "Nessuna: da sola nella barra" }));
+  var nuovaIcona = "";
+  var nuovaIconaBox = document.getElementById("mp-nuova-icona");
+  document.getElementById("mp-nuova-icona-btn").addEventListener("click", function () {
+    apriIcone(function (nome, html) { nuovaIcona = nome; nuovaIconaBox.innerHTML = html; });
+  });
   document.getElementById("mp-aggiungi").addEventListener("click", function () {
     if (S.scelta && S.scelta.tipo === "categoria") selNuovaCat.value = String(S.scelta.id);
     else if (S.scelta && voci[S.scelta.id] && voci[S.scelta.id].categoria) selNuovaCat.value = String(voci[S.scelta.id].categoria);
@@ -639,7 +736,8 @@
     var pagina = f.pagina.value.trim();
     var dati = Object.assign({ label: f.nome.value.trim(), section: "topbar" }, destinazione(pagina));
     post(url.urlCrea, dati).then(function (j) {
-      return post(url.urlSalva, { id: j.id, categoria: f.categoria.value ? parseInt(f.categoria.value, 10) : null }).then(function () { return j; });
+      return post(url.urlSalva, { id: j.id, categoria: f.categoria.value ? parseInt(f.categoria.value, 10) : null,
+        descrizione: f.descrizione.value.trim(), icona: nuovaIcona }).then(function () { return j; });
     }).then(function (j) { ricarica("Voce aggiunta.", { tipo: "voce", id: j.id }); })
       .catch(function (err) { avviso(err.message, "error"); });
   });

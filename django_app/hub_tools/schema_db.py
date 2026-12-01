@@ -18,7 +18,7 @@ from django.apps import apps
 
 # Area, colore e descrizione per ogni app del progetto, nell'ordine della pagina.
 APP_INFO: dict[str, tuple[str, str, str]] = {
-    "core": ("Piattaforma", "#2563eb", "Utenti legacy, profili, permessi (ACL), menu, notifiche, audit, configurazione, registro e layout dei report, postazioni condivise e PIN, bacheca e cataloghi della stanza Sapere, preferenze e viste comuni delle tabelle"),
+    "core": ("Piattaforma", "#2563eb", "Utenti legacy, profili, permessi (ACL), menu, notifiche, audit, configurazione, registro e layout dei report, postazioni condivise e PIN, bacheca e cataloghi della stanza Sapere (con aperture per giorno e ricerche senza risultati), preferenze e viste comuni delle tabelle"),
     "admin_portale": ("Piattaforma", "#1d4ed8", "Pannello di amministrazione"),
     "dati_bi": ("Piattaforma", "#0369a1", "Dati per Power BI (viste SQL bi_*) e API dati in sola lettura per applicazioni"),
     "hub_tools": ("Piattaforma", "#3b82f6", "Strumenti hub: moduli, database, guide"),
@@ -27,7 +27,7 @@ APP_INFO: dict[str, tuple[str, str, str]] = {
     "setup_wizard": ("Piattaforma", "#94a3b8", "Configurazione iniziale"),
     "twofa": ("Piattaforma", "#64748b", "Verifica in due passaggi"),
     "ai_assistant": ("Piattaforma", "#8b5cf6", "Assistente AI: conversazioni, FAQ, feedback"),
-    "anagrafica": ("Persone e HR", "#10b981", "Dipendenti, organigramma (anche organigrammi ufficiali disegnati a mano con revisioni), struttura organizzativa e sue revisioni, centri di costo, formazione (anche e-learning con link aperto per chi non ha un utente: quiz con nome scritto e abbinamento all'anagrafica; lezione online di una sessione con slide, test, avanzamento e tentativi per iscritto; dispense dei corsi per i dipendenti con letture e aperture), visite, skill matrix con catalogo competenze e storico valutazioni, processi qualificati MOD.128 con persone qualificate (requisiti per ruolo) e macchine qualificate (verifiche con misure), utensili critici, Technical Plan con revisioni e registro MOD.176, classificazione e coefficienti delle mansioni, costo orario mensile, fornitori, richieste di rettifica (GDPR), richieste su mansioni e competenze (RAM, RAC) con approvazione e registro di sola aggiunta, sessioni formative (SF) con una riga per competenza, modalità pregressa/affiancamento/corso, registro MOD.040, firme RDD/MSO e di ogni partecipante, richieste di competenza su più persone, formazione in ingresso con inquadramento e contatori delle matricole (CNO/T/A), registro di sola aggiunta"),
+    "anagrafica": ("Persone e HR", "#10b981", "Dipendenti, organigramma (anche organigrammi ufficiali disegnati a mano con revisioni), struttura organizzativa e sue revisioni, centri di costo, formazione (anche caricamento in blocco degli attestati da una cartella di rete con anteprima e conferma; e-learning con link aperto per chi non ha un utente: quiz con nome scritto e abbinamento all'anagrafica; lezione online di una sessione con slide, test, avanzamento e tentativi per iscritto; dispense dei corsi per i dipendenti con letture e aperture), visite, skill matrix con catalogo competenze e storico valutazioni, processi qualificati MOD.128 con persone qualificate (requisiti per ruolo) e macchine qualificate (verifiche con misure), utensili critici, Technical Plan con revisioni e registro MOD.176, classificazione e coefficienti delle mansioni, costo orario mensile, fornitori, richieste di rettifica (GDPR), richieste su mansioni e competenze (RAM, RAC) con approvazione e registro di sola aggiunta, sessioni formative (SF) con una riga per competenza, modalità pregressa/affiancamento/corso, registro MOD.040, firme RDD/MSO e di ogni partecipante, richieste di competenza su più persone, formazione in ingresso con inquadramento e contatori delle matricole (CNO/T/A), registro di sola aggiunta"),
     "assenze": ("Persone e HR", "#0ea5e9", "Ferie, permessi, certificazioni presenza, sync SharePoint, "
                 "saldi, calendario aziendale, contatori, copertura reparti, storico richieste, solleciti, "
                 "permessi ripetuti (serie di richieste con una sola approvazione), capi aggiunti a mano e "
@@ -37,6 +37,9 @@ APP_INFO: dict[str, tuple[str, str, str]] = {
                    "di produzione registrati e i tipi decisi in Impostazioni; FAI, programmi CAM/CMM e anomalie letti dai loro moduli; "
                    "archivio dei report CMM letti dalla share Collaudo (report e misure, esclusioni, note, quote unite, impostazioni avvisi) per l'analisi delle quote; "
                    "anagrafica dei P/N (produzione_articolopn: descrizione, cliente, disegno, stato e riepilogo precalcolato del catalogo, rischio e salute), registro delle quote (produzione_quotacapacita: Cpk, Ppk, verdetto, rischio, programma in uso, base fissa dei limiti di controllo e analisi completa compressa; per Quote CMM, pagina della quota, scheda P/N e confronto fra P/N)"),
+    "smo": ("Operations", "#ea580c", "SMO - Schede modifica lavorazione (MOD.003): scheda con articolo, tipologia (attrezzatura, programma, ciclo), "
+            "motivazione, descrizione, metodo di controllo, tre firme (redattore, esecutore, CQU) e collegamenti a NC/azioni correttive "
+            "di Gestione anomalie e a quote CMM; eventi immutabili, allegati cifrati, impostazioni (chi esegue, chi verifica, scadenze)"),
     "presenti": ("Persone e HR", "#16a34a", "Presenti in azienda dalle timbrature Solari e esterni dal GuestPortal (letti, non copiati): "
                  "appelli di evacuazione con le persone contate, avvisi delle uscite non timbrate"),
     "notizie": ("Persone e HR", "#fbbf24", "Comunicazioni e letture"),
@@ -57,7 +60,7 @@ APP_INFO: dict[str, tuple[str, str, str]] = {
     "dpi": ("Sicurezza sul lavoro", "#8b5cf6", "DPI: catalogo, richieste, consegne, magazzino, conferme di ricevuta via mail, ordini e fatture delle scarpe al negozio"),
     "schede_sicurezza": ("Sicurezza sul lavoro", "#dc2626", "Schede di sicurezza dei prodotti chimici"),
     "rentri": ("Sicurezza sul lavoro", "#84cc16", "Registro rifiuti RENTRI"),
-    "procedure_refresh": ("Qualità", "#22c55e", "CN-SGI: libreria procedure SGI, chi vede cosa, presa visione, modifiche ai documenti (bozze, verifica, approvazione), sync SGI"),
+    "procedure_refresh": ("Qualità", "#22c55e", "CN-SGI: libreria procedure SGI, chi vede cosa, modifiche ai documenti (bozze, verifica, approvazione), sync SGI; Refresh procedure: riletture a passi con verifica e conferma"),
     "sistema_gestione": ("Qualità", "#15803d", "Audit interni ed esterni, certificazioni, SoA, threat intelligence; audit ISMS "
                          "copie dei certificati (sistema_gestione_certificazionedocumento), verbali di riesame MOD.062 (sistema_gestione_riesame, _riesameargomento, _riesamepartecipante, _riesameobiettivo), MOD.171/168 (sistema_gestione_auditisms, _auditismsrequisito, _auditismscontrollo); analisi "
                          "del rischio MOD.165 (sistema_gestione_rischiominaccia, _scenariorischioot)"),
@@ -96,6 +99,13 @@ CONNESSIONI_ESTERNE: list[dict] = [
         "chi": "Controllo dimensionale → Andamento quote, report CMM nelle schede P/N e OP; Gestione anomalie → pannello «Dal report CMM (PDF)» aperto da un report dell'archivio.",
         "config": "PRODUZIONE_REPORT_CMM_ROOT (vuota = spenta), PRODUZIONE_REPORT_CMM_MINUTI; lavoro pianificato produzione_report_cmm_giro; statistiche e indici nella manutenzione notturna di tutto il database (db_maintenance, 00:30); misure CMM in cluster (report_id, id) compresse PAGE; lettura NTFS+SMB per l'utente del portale e di qcluster.",
         "controllo": "Andamento quote di un P/N: «Cartella non leggibile» o «Report letti il …»; manage.py leggi_report_cmm --pn <P/N>.",
+    },
+    {
+        "nome": "Cartella di rete degli attestati (Formazione)",
+        "cosa": "Cartella di rete indicata da chi carica (es. l'archivio storico dei corsi sicurezza). L'HUB la legge soltanto, su richiesta: elenca PDF e immagini, ne legge il testo (OCR per le scansioni) e, dopo la conferma, copia i file nel box documenti del dipendente. Tabelle anagrafica_attestaticartellalotto, anagrafica_attestaticartellariga (anteprima) e anagrafica_attestaticartellaregola (sottocartella → corso).",
+        "chi": "Competenze › Formazione › Attestati da cartella.",
+        "config": "Nessuna cartella fissa: la scrive chi carica. Solo percorsi UNC, oppure l'elenco ATTESTATI_CARTELLE_CONSENTITE; lettura NTFS+SMB per l'utente di qcluster (lettura e caricamento girano nel worker) e del portale (apertura del singolo file).",
+        "controllo": "Lettura in stato «Non riuscito» con «Cartella non raggiungibile dal server del portale»; avanzamento fermo da 10 minuti = qcluster spento («Riprendi»).",
     },
     {
         "nome": "Vecchio scadenzario (Flask + MySQL sul NAS)",

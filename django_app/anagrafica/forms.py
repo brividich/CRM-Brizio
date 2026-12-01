@@ -457,7 +457,7 @@ class TrainingCourseForm(forms.ModelForm):
             "obbligatorio", "obbligatoria_ccnl", "costo_unitario",
             "fonte_obbligo", "riferimento_fonte", "articolo_fonte",
             "is_elearning", "quiz_punteggio_minimo",
-            "stato", "note", "is_active",
+            "stato", "note", "is_active", "riepilogo_amministrazione",
         ]
         widgets = {
             "piano":              forms.Select(attrs=_FM_SELECT),
@@ -481,7 +481,9 @@ class TrainingCourseForm(forms.ModelForm):
             "stato":              forms.Select(attrs=_FM_SELECT),
             "note":               forms.Textarea(attrs=_FM_TEXTAREA),
             "is_active":          forms.CheckboxInput(attrs=_FM_CHECK),
+            "riepilogo_amministrazione": forms.CheckboxInput(attrs=_FM_CHECK),
         }
+        labels = {"riepilogo_amministrazione": "Presenze in aula nel riepilogo per l'amministrazione"}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

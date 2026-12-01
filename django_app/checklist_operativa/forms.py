@@ -81,9 +81,14 @@ class ChecklistTaskTemplateForm(forms.ModelForm):
 
 
 class ChiusuraEventoForm(forms.ModelForm):
+    invia_invito = forms.BooleanField(
+        required=False, initial=True,
+        label="Manda subito a responsabili e vice la mail con il link alla loro checklist",
+    )
+
     class Meta:
         model = ChiusuraEvento
-        fields = ["nome", "data_inizio", "data_fine", "note"]
+        fields = ["nome", "data_inizio", "data_fine", "note", "avvisa_creatore", "avvisa_coinvolti"]
         widgets = {
             "nome": forms.TextInput(attrs={"class": "hub-input", "placeholder": "Es. Ferie estive 2026"}),
             "data_inizio": forms.DateInput(attrs={"class": "hub-input", "type": "date"}, format="%Y-%m-%d"),

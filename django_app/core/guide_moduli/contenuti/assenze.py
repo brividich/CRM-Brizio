@@ -39,8 +39,10 @@ GUIDA = {
                     ("Ferie di più giorni", "contano a giornata intera."),
                     ("Malattia", "il pulsante «Malattia» lo vede chi è abilitato in Impostazioni (se l'elenco è vuoto lo vedono tutti); "
                      "chi è abilitato può scegliere qualunque dipendente in «Dipendente in malattia». "
-                     "La malattia è sempre a giornate intere: si scelgono solo «Data inizio» e «Data fine», "
-                     "gli orari non si chiedono (vale dalle 00:00 alle 24:00 di ogni giorno). "
+                     "Di norma la malattia è a «Giornate intere»: si scelgono solo «Data inizio» e «Data fine», "
+                     "gli orari non si chiedono (vale dalle 00:00 alle 24:00 di ogni giorno). Se vale solo per "
+                     "alcune ore (es. lavori dalle 8 alle 15, esci per motivi di salute e il certificato copre "
+                     "le ore mancanti) scegli «Solo alcune ore» e indica ora inizio e fine: in quel caso è un giorno solo. "
                      "Spunta «Certificato arrivato» se il certificato medico è già arrivato. Il numero del certificato non si scrive. "
                      "Se arriva dopo, apri la richiesta con «Modifica» e spunta la casella. "
                      "Se la malattia è già approvata, in «Le mie richieste» c'è il pulsante «Certificato arrivato»: vale come modifica "
@@ -195,12 +197,15 @@ GUIDA = {
                 ("p", "Serve quando eri al lavoro ma la timbratura manca (per esempio una trasferta)."),
                 ("passi", [
                     "Clicca «Certifica presenza».",
-                    "In «Orario di lavoro» clicca uno dei quattro orari: «06:00 – 14:00» (Turno 8h mattina), "
-                    "«14:00 – 22:00» (Turno 8h pomeriggio), «08:00 – 17:00» (Turno normale) o «09:00 – 18:00» (Turno normale 2).",
+                    "In «Orario di lavoro» clicca uno dei cinque orari: «06:00 – 14:00» (Turno 8h mattina), "
+                    "«14:00 – 22:00» (Turno 8h pomeriggio), «08:00 – 17:00» (Turno normale), «09:00 – 18:00» (Turno normale 2) "
+                    "o «08:00 – 18:00» (Giornata lunga, pausa pranzo 12:00–14:00).",
                     "Sotto, in «Pausa pranzo», scegli la tua pausa (es. «12:00–12:30» o «12:30–13:00» per il turno di mattina): "
                     "si compilano le due righe «Prima della pausa pranzo» e «Dopo la pausa pranzo». In fondo vedi le ore lavorate (es. «Lavorate 7 h 30 min»).",
                     "Se il tuo orario è diverso correggi le ore a mano: la scelta si spegne e compare «Orario personalizzato». "
-                    "Senza pausa pranzo lascia vuota la riga «Dopo la pausa pranzo».",
+                    "Senza pausa pranzo lascia vuota la riga «Dopo la pausa pranzo». Gli orari si scrivono al minuto e "
+                    "si può certificare anche solo una parte della giornata: per esempio dall'entrata fino a quando "
+                    "hai recuperato il badge, compilando solo la prima riga.",
                     "Compila la data e clicca «Salva certificazione» (dalla nuova richiesta: «Conferma invio»).",
                     "Per correggerla usa «Modifica» nella tabella «Certificazioni registrate».",
                 ]),

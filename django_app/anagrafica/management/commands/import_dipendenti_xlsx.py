@@ -19,6 +19,13 @@ Esempi:
     python manage.py import_dipendenti_xlsx doc/people.xlsx --dry-run
     python manage.py import_dipendenti_xlsx doc/people.xlsx --update-existing
     python manage.py import_dipendenti_xlsx doc/people.xlsx --sheet Worksheet --limit 5
+    python manage.py import_dipendenti_xlsx people.xlsx --solo-vuoti --dry-run
+
+`--solo-vuoti`: per i dipendenti già presenti (cercati per codice fiscale, poi
+e-mail) compila solo i campi vuoti nell'HUB con il valore dell'estrazione. Non
+crea dipendenti né account, non cambia nome, stato attivo/cessato, reparto o
+campi sì/no, non sovrascrive niente di già compilato. Il report dice quanti
+valori ha compilato per ogni campo.
 """
 
 from __future__ import annotations
@@ -129,9 +136,34 @@ def _norm_genere(value) -> str:
     return GENERE_MAP.get(raw, "")
 
 
+# Titolo di studio scritto a testo libero (es. HR TOOLS «PERITO MECCANICO»):
+# parole che indicano un corso universitario senza dire quale laurea.
+_PAROLE_UNIVERSITA = ("LAUREA", "INGEGNERIA", "SCIENZE", "LETTERATURE", "ECONOMIA E COMMERCIO", "GIURISPRUDENZA")
+
+
 def _norm_titolo(value) -> str:
     raw = _txt(value).lower()
-    return TITOLO_MAP.get(raw, "")
+    if raw in TITOLO_MAP:
+        return TITOLO_MAP[raw]
+    testo = re.sub(r"\s+", " ", _txt(value).upper())
+    if not testo:
+        return ""
+    if "CICLO UNICO" in testo:
+        return DipendenteAnagraficaCivile.TITOLO_LAUREA_CICLO_UNICO
+    if "SPECIALISTICA" in testo or "MAGISTRALE" in testo:
+        return DipendenteAnagraficaCivile.TITOLO_LAUREA_MAGISTRALE
+    if "TRIENNALE" in testo and any(p in testo for p in _PAROLE_UNIVERSITA):
+        return DipendenteAnagraficaCivile.TITOLO_LAUREA_TRIENNALE
+    if "LICENZA MEDIA" in testo or "LICENZA ELEMENTARE" in testo or testo in {"MEDIA", "MEDIE", "SCUOLA MEDIA"}:
+        return DipendenteAnagraficaCivile.TITOLO_PRIMO_GRADO
+    if any(p in testo for p in _PAROLE_UNIVERSITA):
+        return ""  # laurea senza livello (triennale o magistrale?): non si indovina
+    # Diplomi, maturità, istituti tecnici e qualifiche professionali.
+    return DipendenteAnagraficaCivile.TITOLO_SECONDO_GRADO
+
+
+def _norm_si(value) -> bool:
+    return _txt(value).lower() in CONSENSO_TRUE
 
 
 def _norm_consenso(value) -> bool:
@@ -244,6 +276,17 @@ HEADER_ALIAS = {
     "civicodiresidenza": "civico_res",
     "capdiresidenza": "cap_res",
     "comunediresidenza": "comune_res",
+    "cittdiresidenza": "comune_res",  # «Città di Residenza»: la à si perde nella normalizzazione
+    "cittadiresidenza": "comune_res",
+    "indirizzodidomicilio": "indirizzo_dom",
+    "civicodidomicilio": "civico_dom",
+    "capdidomicilio": "cap_dom",
+    "cittdidomicilio": "comune_dom",
+    "cittadidomicilio": "comune_dom",
+    "nazionedidomicilio": "nazione_dom",
+    "numerodicellulare": "cellulare",
+    "titolodistudio": "titolo_studio",
+    "patentediguidab": "patente_b",
     "provinciadiresidenza": "provincia_res",
     "nazionediresidenza": "nazione_res",
     "datadiassunzione": "data_assunzione",
@@ -301,6 +344,11 @@ class Command(BaseCommand):
         parser.add_argument("--update-existing", action="store_true", help="Aggiorna i record già presenti (default: solo create)")
         parser.add_argument("--limit", type=int, default=0, help="Limita N righe (0 = tutte)")
         parser.add_argument("--verbose-errors", action="store_true", help="Stampa traceback completo sugli errori per riga")
+        parser.add_argument(
+            "--solo-vuoti",
+            action="store_true",
+            help="Solo dipendenti già presenti: compila i campi vuoti, non crea e non sovrascrive niente",
+        )
 
     def handle(self, *args, **opts):
         try:
@@ -343,11 +391,15 @@ class Command(BaseCommand):
         update_existing = bool(opts.get("update_existing"))
         limit = int(opts.get("limit") or 0)
         verbose_errors = bool(opts.get("verbose_errors"))
+        self._solo_vuoti = bool(opts.get("solo_vuoti"))
+        if self._solo_vuoti and update_existing:
+            raise CommandError("--solo-vuoti e --update-existing non si usano insieme.")
+        self._compilati: dict[str, int] = {}
 
         self.stdout.write(
             self.style.NOTICE(
                 f"Import da {path.name} (sheet={sheet_name}, dry_run={dry_run}, "
-                f"update_existing={update_existing}, limit={limit or 'all'})"
+                f"update_existing={update_existing}, solo_vuoti={self._solo_vuoti}, limit={limit or 'all'})"
             )
         )
 
@@ -365,6 +417,7 @@ class Command(BaseCommand):
             "errori": 0,
             "creati_utenti_portale": 0,
             "aggiornati_reparto": 0,
+            "non_trovati": 0,
         }
         errors: list[str] = []
 
@@ -495,6 +548,9 @@ class Command(BaseCommand):
 
         # 1) Trova / crea record legacy
         legacy_id = cf_to_legacy.get(cf) or email_to_legacy.get(email)
+        if self._solo_vuoti:
+            self._compila_vuoti(raw_row, cell, cf, email, legacy_id, stats, per_cf=bool(cf_to_legacy.get(cf)))
+            return
         matched_by = ""
         if legacy_id:
             matched_by = "cf" if cf_to_legacy.get(cf) else "email"
@@ -635,6 +691,42 @@ class Command(BaseCommand):
                 AnagraficaDipendente.objects.filter(id=new_legacy_id).update(utente_id=nuovo_utente.id)
                 stats["creati_utenti_portale"] += 1
 
+    # Campi sì/no: False è un valore, non un vuoto; non si toccano.
+    _CAMPI_NON_VUOTABILI = {"categoria_protetta", "categoria_disabili", "consenso_privacy"}
+
+    def _compila_vuoti(self, raw_row, cell, cf, email, legacy_id, stats, *, per_cf):
+        """Dipendente già presente: compila solo i campi vuoti nell'HUB."""
+        if not legacy_id:
+            stats["non_trovati"] += 1
+            return
+        stats["match_per_cf" if per_cf else "match_per_email"] += 1
+        for modello, payload, chiave in (
+            (DipendenteAnagraficaCivile, self._build_civile_payload(raw_row, cell, cf), "aggiornati_civile"),
+            (DipendenteAnagraficaAziendale, self._build_aziendale_payload(raw_row, cell, email), "aggiornati_aziendale"),
+        ):
+            record = modello.objects.filter(legacy_anagrafica_id=legacy_id).first()
+            if record is None:
+                record = modello(legacy_anagrafica_id=legacy_id)
+            campi = []
+            for campo, valore in payload.items():
+                if campo in self._CAMPI_NON_VUOTABILI or valore in (None, ""):
+                    continue
+                attuale = getattr(record, campo, None)
+                if campo == "patente_auto":
+                    if attuale:  # già segnata
+                        continue
+                elif attuale not in (None, ""):
+                    continue
+                setattr(record, campo, valore)
+                campi.append(campo)
+                self._compilati[campo] = self._compilati.get(campo, 0) + 1
+            if campi:
+                if record.pk:
+                    record.save(update_fields=campi)
+                else:
+                    record.save()
+                stats[chiave] += 1
+
     # ------------------------------------------------------------------
     # Report
     # ------------------------------------------------------------------
@@ -644,6 +736,19 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS("=== Report import ==="))
         for key, val in stats.items():
             self.stdout.write(f"  {key:25s} {val}")
+        if getattr(self, "_solo_vuoti", False):
+            self.stdout.write("")
+            self.stdout.write(self.style.SUCCESS("=== Campi vuoti compilati (valori per campo) ==="))
+            if not self._compilati:
+                self.stdout.write("  nessuno")
+            for campo, n in sorted(self._compilati.items()):
+                self.stdout.write(f"  {campo:25s} {n}")
+        non_riconosciuti = getattr(self, "_titoli_non_riconosciuti", None)
+        if non_riconosciuti:
+            self.stdout.write("")
+            self.stdout.write(self.style.WARNING("=== Titoli di studio non riconosciuti (da compilare a mano) ==="))
+            for testo, n in sorted(non_riconosciuti.items()):
+                self.stdout.write(f"  {n:3d}  {testo}")
 
         if errors:
             self.stdout.write("")
@@ -711,19 +816,36 @@ class Command(BaseCommand):
                 cell(raw_row, "civico_res"),
             ),
             "citta_residenza": _txt(cell(raw_row, "comune_res")),
+            "indirizzo_domicilio": _compose_indirizzo(cell(raw_row, "indirizzo_dom"), cell(raw_row, "civico_dom")),
+            "citta_domicilio": _txt(cell(raw_row, "comune_dom")),
+            "cap_domicilio": _txt(cell(raw_row, "cap_dom")),
+            "nazione_domicilio": _txt(cell(raw_row, "nazione_dom")).title(),
             "provincia_residenza": _txt(cell(raw_row, "provincia_res")).upper()[:5],
             "nazione_residenza": _txt(cell(raw_row, "nazione_res")).title() or "Italia",
             "cap_residenza": _txt(cell(raw_row, "cap_res")),
             "email_privata": _txt(cell(raw_row, "email_personale")).lower(),
-            "telefono_privato": _norm_telefono(cell(raw_row, "telefono")),
-            "titolo_studio": self._normalizza("titolo_studio", cell(raw_row, "titolo_studio"), _norm_titolo),
+            "telefono_privato": _norm_telefono(cell(raw_row, "telefono")) or _norm_telefono(cell(raw_row, "cellulare")),
+            "titolo_studio": self._titolo(cell(raw_row, "titolo_studio")),
             "nome_banca": _txt(cell(raw_row, "banca")),
             "iban": _norm_iban(cell(raw_row, "iban")),
             "intestatario_conto": _norm_intestatario(cell(raw_row, "intestatario")),
             "categoria_protetta": _norm_bool_categoria(cell(raw_row, "categoria_protetta")),
             "categoria_disabili": _norm_bool_categoria(cell(raw_row, "categoria_disabili")),
             "percentuale_disabilita": _parse_decimal(cell(raw_row, "percentuale_disabilita")),
+            # Solo il «Sì» accende la patente: un «No» non spegne quella già segnata.
+            **({"patente_auto": True} if _norm_si(cell(raw_row, "patente_b")) else {}),
         }
+
+    def _titolo(self, value) -> str:
+        """Titolo di studio dell'HUB; i testi non riconosciuti finiscono nel report."""
+        codice = _norm_titolo(value)
+        testo = _txt(value)
+        if testo and not codice:
+            non_riconosciuti = getattr(self, "_titoli_non_riconosciuti", None)
+            if non_riconosciuti is None:
+                non_riconosciuti = self._titoli_non_riconosciuti = {}
+            non_riconosciuti[testo] = non_riconosciuti.get(testo, 0) + 1
+        return codice
 
     def _build_aziendale_payload(self, raw_row, cell, email) -> dict:
         return {

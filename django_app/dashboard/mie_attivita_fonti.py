@@ -464,17 +464,27 @@ def _attrezzature(user) -> list[dict]:
     } for t in qs]
 
 
-def _checklist(request) -> list[dict]:
-    from checklist_operativa.services import dipendente_di, voci_da_confermare
+def smo_da_gestire(request) -> dict | None:
+    """SMO (MOD.003) che aspettano l'utente: da eseguire (CAM specialist), da verificare (CQU), bozze.
+    ``None`` se l'utente non ha ruoli SMO: la sezione non compare."""
+    if not getattr(request.user, "is_authenticated", False):
+        return None
+    try:
+        from smo.services import sezione_mie_attivita
 
-    return [{
-        "code": "Checklist",
-        "title": v.descrizione[:140],
-        "meta": _meta(v.evento.nome, f"dal {v.evento.data_inizio:%d/%m/%Y}"),
-        "status": "Da confermare",
-        "due": v.evento.data_inizio,
-        "url": _url("checklist_operativa:gestione") + f"?evento={v.evento_id}",
-    } for v in voci_da_confermare(dipendente_di(request)).order_by("evento__data_inizio", "ordine")[:MAX_PER_FONTE]]
+        return sezione_mie_attivita(request, MAX_PER_FONTE)
+    except Exception:
+        logger.exception("Le mie attività: SMO non calcolabili")
+        return None
+
+
+def chiusura_aziendale(request) -> list[dict]:
+    """Voci della checklist di chiusura da confermare: sezione propria, con «Confermo» sulla riga."""
+    from checklist_operativa.services import voci_per_mie_attivita
+
+    if not getattr(request.user, "is_authenticated", False):
+        return []
+    return _sicura("checklist chiusure", voci_per_mie_attivita, request, MAX_PER_FONTE)
 
 
 def assegnate(request) -> list[dict]:
@@ -491,8 +501,7 @@ def assegnate(request) -> list[dict]:
             + _sicura("obiettivi riesame", _obiettivi, user)
             + _sicura("Suggestion Corner", _suggestion, user)
             + _sicura("Suggestion Corner team", _suggestion_team, user)
-            + _sicura("attrezzature", _attrezzature, user)
-            + _sicura("checklist chiusure", _checklist, request))
+            + _sicura("attrezzature", _attrezzature, user))
 
 
 # ---------------------------------------------------------------------------

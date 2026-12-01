@@ -111,3 +111,91 @@ class ImportRetribuzioniOmonimiTests(_Base):
         voce = VoceRetributiva.objects.get(tax_code=CF_ROSSI_B)
         self.assertIsNone(voce.legacy_anagrafica_id)
         self.assertEqual(voce.importo, Decimal("1500"))
+
+
+class ImportSoloVuotiTests(_Base):
+    """``--solo-vuoti``: compila i campi vuoti dei presenti, non crea e non sovrascrive."""
+
+    def _xlsx(self, tmp, righe):
+        from openpyxl import Workbook
+
+        wb = Workbook()
+        ws = wb.active
+        ws.append(["Cognome", "Nome", "Codice fiscale", "E-mail", "Numero di telefono", "IBAN",
+                   "Numero-di-scarpe", "Data cessazione"])
+        for r in righe:
+            ws.append(r)
+        path = f"{tmp}/people.xlsx"
+        wb.save(path)
+        return path
+
+    def test_compila_solo_i_vuoti_e_non_crea(self):
+        from anagrafica.models import DipendenteAnagraficaAziendale
+
+        civ = DipendenteAnagraficaCivile.objects.get(legacy_anagrafica_id=self.rossi.id)
+        civ.telefono_privato = "+390000000001"
+        civ.save()
+        out = StringIO()
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            path = self._xlsx(tmp, [
+                ["Rossi", "Mario", CF_ROSSI_A, "", "+390000000099", "IT60X0542811101000000123456", "42", "01/01/2026"],
+                ["Bianchi", "Nuovo", "BNCNVO90A01H501Z", "", "+390000000002", "", "", ""],
+            ])
+            call_command("import_dipendenti_xlsx", path, "--solo-vuoti", stdout=out)
+        civ.refresh_from_db()
+        self.assertEqual(civ.telefono_privato, "+390000000001")  # già compilato: resta
+        self.assertEqual(civ.iban, "IT60X0542811101000000123456")  # vuoto: compilato
+        az = DipendenteAnagraficaAziendale.objects.get(legacy_anagrafica_id=self.rossi.id)
+        self.assertEqual(az.taglia_scarpe, "42")
+        self.rossi.refresh_from_db()
+        self.assertEqual((self.rossi.nome, self.rossi.cognome), ("MARIO", "ROSSI"))  # anagrafica base intatta
+        self.assertFalse(AnagraficaDipendente.objects.filter(cognome__iexact="BIANCHI").exists())
+        report = out.getvalue()
+        self.assertIn("non_trovati", report)
+        self.assertIn("iban", report)
+
+    def test_dry_run_non_scrive(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            path = self._xlsx(tmp, [["Rossi", "Mario", CF_ROSSI_A, "", "", "IT60X0542811101000000123456", "", ""]])
+            call_command("import_dipendenti_xlsx", path, "--solo-vuoti", "--dry-run", stdout=StringIO())
+        self.assertEqual(DipendenteAnagraficaCivile.objects.get(legacy_anagrafica_id=self.rossi.id).iban, "")
+
+
+class ImportColonneHrToolsTests(_Base):
+    """Colonne dell'estrazione HR TOOLS: titolo a testo libero, patente B, città, domicilio, cellulare."""
+
+    def test_titolo_di_studio_a_testo_libero(self):
+        from anagrafica.management.commands.import_dipendenti_xlsx import _norm_titolo
+
+        C = DipendenteAnagraficaCivile
+        self.assertEqual(_norm_titolo("LICENZA MEDIA"), C.TITOLO_PRIMO_GRADO)
+        self.assertEqual(_norm_titolo("PERITO MECCANICO"), C.TITOLO_SECONDO_GRADO)
+        self.assertEqual(_norm_titolo("QUALIFICA 3 ANNI OPERATORE MECCANICO"), C.TITOLO_SECONDO_GRADO)
+        self.assertEqual(_norm_titolo("LAUREA TRIENNALE INGEGNERIA GESTIONALE"), C.TITOLO_LAUREA_TRIENNALE)
+        self.assertEqual(_norm_titolo("LAUREA SPECIALISTICA IN INGEGNERIA MECCANICA"), C.TITOLO_LAUREA_MAGISTRALE)
+        self.assertEqual(_norm_titolo("SCIENZE POLITICHE"), "")  # livello non deducibile
+        self.assertEqual(_norm_titolo("istruzione-di-secondo-grado"), C.TITOLO_SECONDO_GRADO)
+
+    def test_solo_vuoti_legge_le_colonne_hr_tools(self):
+        from openpyxl import Workbook
+
+        wb = Workbook()
+        ws = wb.active
+        ws.append(["Cognome", "Nome", "Codice fiscale", "Titolo di studio", "Patente di guida B",
+                   "Città di Residenza", "Indirizzo di domicilio", "Civico di domicilio",
+                   "Città di domicilio", "Numero di Cellulare"])
+        ws.append(["Rossi", "Mario", CF_ROSSI_A, "PERITO MECCANICO", "Si", "Città Sintetica",
+                   "Via Prova", "1", "Altra Città", "+390000000003"])
+        out = StringIO()
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            path = f"{tmp}/people.xlsx"
+            wb.save(path)
+            call_command("import_dipendenti_xlsx", path, "--solo-vuoti", stdout=out)
+        civ = DipendenteAnagraficaCivile.objects.get(legacy_anagrafica_id=self.rossi.id)
+        self.assertEqual(civ.titolo_studio, DipendenteAnagraficaCivile.TITOLO_SECONDO_GRADO)
+        self.assertTrue(civ.patente_auto)
+        self.assertEqual(civ.citta_residenza, "Città Sintetica")
+        self.assertEqual(civ.indirizzo_domicilio, "Via Prova, 1")
+        self.assertEqual(civ.citta_domicilio, "Altra Città")
+        self.assertEqual(civ.telefono_privato, "+390000000003")
+        self.assertIn("patente_auto", out.getvalue())

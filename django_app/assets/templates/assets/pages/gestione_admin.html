@@ -1618,7 +1618,8 @@ body.theme-dark .btn-clear:hover{background:rgba(214,158,46,.16)}
       <div class="muted-note" style="margin-top:4px;max-width:900px;">
         Sono le schede della card <strong>Documenti</strong> nella pagina di un asset. Le tre cartelle di base
         ({% for label in document_folder_base_labels %}{{ label }}{% if not forloop.last %}, {% endif %}{% endfor %})
-        ci sono sempre; quelle aggiunte qui valgono per <strong>tutti gli asset della categoria</strong>.
+        ci sono sempre; quelle aggiunte qui valgono per <strong>tutti gli asset della categoria</strong>
+        oppure, scegliendo l&#39;asset in «Per chi vale», per <strong>un solo asset</strong>.
         Il nome &egrave; rinominabile in qualsiasi momento (cambia solo l&#39;etichetta mostrata: la chiave con cui i
         file sono archiviati resta quella originale) e una cartella si disattiva o si elimina solo se non contiene
         documenti.
@@ -1638,7 +1639,7 @@ body.theme-dark .btn-clear:hover{background:rgba(214,158,46,.16)}
     <div class="card-body">
       <div class="admin-list">
         {% for row in document_folder_rows %}
-        <details class="doc-folder-cat" id="cat-{{ row.category.id }}" {% if row.extra_folders or document_folder_focus_id == row.category.id %}open{% endif %}>
+        <details class="doc-folder-cat" id="cat-{{ row.category.id }}" {% if row.extra_folders or row.asset_folders or document_folder_focus_id == row.category.id %}open{% endif %}>
           <summary>
             <span class="doc-folder-cat-name">{{ row.category.label }}</span>
             <span class="inline-actions">
@@ -1648,6 +1649,7 @@ body.theme-dark .btn-clear:hover{background:rgba(214,158,46,.16)}
               {% else %}
                 <span class="chip-soft slate">Solo cartelle di base</span>
               {% endif %}
+              {% if row.asset_folders %}<span class="chip-soft blue">{{ row.asset_folders|length }} cartelle di un solo asset</span>{% endif %}
               <span class="chip-soft slate">{{ row.asset_count }} asset</span>
               <span class="chip-soft slate">{{ row.document_count }} documenti</span>
             </span>
@@ -1745,6 +1747,54 @@ body.theme-dark .btn-clear:hover{background:rgba(214,158,46,.16)}
               </tbody>
             </table>
 
+            {% if row.asset_folders %}
+            <div class="text-heading" style="font-weight:700;margin-top:14px;">Cartelle di un solo asset</div>
+            <table class="tbl" data-fm-table-skip="1" style="margin-top:6px;">
+              <thead>
+                <tr>
+                  <th>Cartella</th>
+                  <th>Asset</th>
+                  <th style="width:110px;">Documenti</th>
+                  <th style="width:120px;">Stato</th>
+                  <th style="width:200px;">Azioni</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for item in row.asset_folders %}
+                <tr>
+                  <td>
+                    <form method="post" class="inline-actions" style="gap:6px;">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="rename_asset_own_document_folder">
+                      <input type="hidden" name="folder_id" value="{{ item.folder.id }}">
+                      <input type="hidden" name="cat_focus" value="{{ row.category.id }}">
+                      <input class="input" type="text" name="folder_name" value="{{ item.folder.name }}" maxlength="120" required style="min-width:160px;">
+                      <button class="btn btn-sm" type="submit" style="border:1px solid #dbe3f0;" title="Rinomina la cartella (la chiave resta {{ item.folder.slug }})">Rinomina</button>
+                    </form>
+                  </td>
+                  <td><a href="{% url 'assets:asset_view' item.asset.id %}">{{ item.asset.name }}</a></td>
+                  <td>{{ item.document_count }}</td>
+                  <td>{% if item.folder.is_active %}<span class="chip-soft green">Attiva</span>{% else %}<span class="chip-soft slate">Disattiva</span>{% endif %}</td>
+                  <td>
+                    <form method="post" style="display:inline;">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="toggle_asset_own_document_folder">
+                      <input type="hidden" name="folder_id" value="{{ item.folder.id }}">
+                      <input type="hidden" name="cat_focus" value="{{ row.category.id }}">
+                      <button
+                        type="submit"
+                        class="btn btn-sm"
+                        style="background:#f1f5f9;border-color:#cbd5e1;color:#475569;"
+                        {% if item.folder.is_active and not item.can_remove %}disabled title="La cartella contiene {{ item.document_count }} documenti"{% endif %}
+                      >{% if item.folder.is_active %}Disattiva{% else %}Riattiva{% endif %}</button>
+                    </form>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+            {% endif %}
+
             <form method="post" class="inline-actions" style="margin-top:10px;gap:8px;align-items:flex-end;">
               {% csrf_token %}
               <input type="hidden" name="action" value="create_asset_category_document_folder">
@@ -1754,6 +1804,15 @@ body.theme-dark .btn-clear:hover{background:rgba(214,158,46,.16)}
                 <label>Nuova cartella documento</label>
                 <input class="input" type="text" name="folder_name" maxlength="120" placeholder="Es. Collaudi" required>
               </div>
+              {% if row.asset_options %}
+              <div class="field">
+                <label>Per chi vale</label>
+                <select class="input" name="asset_id">
+                  <option value="">Tutti gli asset della categoria</option>
+                  {% for a in row.asset_options %}<option value="{{ a.id }}">Solo {{ a.name }}{% if a.asset_tag %} ({{ a.asset_tag }}){% endif %}</option>{% endfor %}
+                </select>
+              </div>
+              {% endif %}
               <div class="field">
                 <label>Ordine</label>
                 <input class="input" type="number" name="sort_order" min="0" placeholder="auto" style="width:100px;">

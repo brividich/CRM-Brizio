@@ -119,8 +119,8 @@ class AzioniRichiedenteTests(TestCase):
         self.client.force_login(self.rich)
         with patch("tickets.views._can_open_tickets", return_value=False):
             page = self.client.get(reverse("tickets:dashboard"))
-        self.assertContains(page, "1 ticket risolto da confermare")
-        self.assertContains(page, "?stato=RISOLTO")
+        self.assertContains(page, "Tocca a te")
+        self.assertContains(page, "Da confermare <b>1</b>")
 
 
 @override_settings(LEGACY_AUTH_ENABLED=False, SECURE_SSL_REDIRECT=False)

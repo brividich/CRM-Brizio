@@ -1,6 +1,6 @@
 # CLAUDE.md - NOVICROM HUB
 
-Versione app corrente: **1.10.0** (2026-11-29)
+Versione app corrente: **1.25.0** (2026-12-01)
 
 Portale Django interno (SSR + HTMX) per flussi di lavoro, operatività, sicurezza/compliance, automazioni e permessi granulari. Marchio canonico **NOVICROM HUB**; «Portale Novicrom» resta solo in percorsi di deploy e riferimenti storici.
 
@@ -50,6 +50,7 @@ Più sessioni lavorano sul repo in contemporanea: branch e file non committati a
 - Ogni sessione chiude con un commit: nessun lavoro resta fuori da git.
 - Merge **sempre feature → main → release/prod** (regola di Brizio, 02/10/2026): mai una feature direttamente in release.
 - Committare non è deployare: in produzione va solo ciò che è in `release/prod`, da cui `package-release.ps1` crea il pacchetto. Il pacchetto nasce solo da un commit; `-FromWorkingTree -Force` è un'emergenza.
+- Pacchetto sempre da un worktree aggiornato (mai dal checkout condiviso, spesso stantio): `git fetch`, `git worktree add C:\Dev\pn-pacchetto origin/release/prod`, release guard, poi `package-release.ps1 -Branch origin/release/prod -Force`. Al deploy: `collectstatic` se cambia `static/`, migrazioni se ce ne sono, rigenera `SetupWizard.exe` se cambia `setup_wizard.py`; il `.env` del server non va toccato per la versione. Dopo il deploy: verifica `BUILD_INFO.json` (versione e commit) e metti il tag `prod-vX.Y.Z` sul commit deployato.
 
 Motivazioni e dettagli: [06_TESTING_AND_QUALITY_GATES.md](docs/ai/06_TESTING_AND_QUALITY_GATES.md#sessioni-parallele-e-disciplina-git).
 
@@ -65,6 +66,6 @@ Appena avvii un processo, un subagente o un lavoro in background (`run_in_backgr
   - guida in-app del modulo (pulsante «? Guida», es. `anomalie/guida.py`, `timbri/guida.py`, `security/guide/`) con le etichette e le soglie reali del codice; link «? Guida» sulle pagine nuove; se il modulo non ha una guida, va creata;
   - Centro guide `core/guide_moduli/contenuti/<modulo>.py` (parti `uso`, `admin`, `problemi`; un modulo nuovo va registrato in `core/guide_moduli/__init__.py`);
   - per tabelle, app o integrazioni nuove: `hub_tools/schema_db.py` (`APP_INFO`, `CONNESSIONI_ESTERNE`).
-- Cambia il comportamento per l'utente: checklist di bump versione in [06_TESTING_AND_QUALITY_GATES.md](docs/ai/06_TESTING_AND_QUALITY_GATES.md).
+- Versione: la alza da sola la GitHub Action «Versione automatica» al merge in `release/prod`, solo per i grossi aggiornamenti (`tools/versione_automatica.py`); niente bump a mano nei branch e, dopo un merge in release, `git fetch` prima del successivo. Dettagli e bump manuale (`tools/bump_version.py`) in [06_TESTING_AND_QUALITY_GATES.md](docs/ai/06_TESTING_AND_QUALITY_GATES.md).
 - Cambia `deployment/setup_wizard.py`: rigenera `deployment/dist/SetupWizard.exe` rispettando le esclusioni del bundle.
 - Questo file resta corto: qui solo regole operative, i dettagli nel file giusto di `docs/ai/`.

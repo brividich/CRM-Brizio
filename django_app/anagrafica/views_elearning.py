@@ -858,9 +858,12 @@ def elearning_registro(request):
 def formazione_online_guida(request):
     """Guida dell'e-learning dentro il portale. La parte del discente la vedono tutti;
     quella di HR/RSPP solo chi gestisce o consulta la formazione."""
+    from .views_formazione_giorno import puo_vedere_formazione_giorno
+
     _legacy_id, is_editor = _ctx_utente(request)
     return render(request, "anagrafica/pages/formazione_online_guida.html", {
         "page_title": "Guida e-learning", "is_editor": is_editor, "parte_hr": is_editor or _puo_report(request),
+        "parte_giorno": puo_vedere_formazione_giorno(request),
     })
 
 

@@ -42,6 +42,11 @@ MAIL_TASKS: dict[str, dict] = {
         "config_key": "elearning_reminder_emails",
         "label": "Reminder micro-corsi e-learning",
     },
+    "formazione_giorno": {
+        "config_key": "formazione_giorno_emails",
+        "label": "Formazione del giorno (amministrazione)",
+        "solo_destinatari": True,
+    },
     "dpi_expiry_reminders": {
         "config_key": "dpi_reminder_emails",
         "label": "Reminder DPI in scadenza",

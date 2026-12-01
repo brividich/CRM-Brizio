@@ -849,3 +849,114 @@ register(ExportSpec(
     dataset=_esposizioni_rischio_rows,
     permission=acl_gate("/anagrafica/formazione/rischi/esposizioni/"),
 ))
+
+
+# ── Formazione del giorno ─────────────────────────────────────────────────────
+# Stessi filtri della pagina `views_formazione_giorno.formazione_giorno` (dal, al, reparto, corso,
+# canale); «tutto» = periodo predefinito senza filtri. Gate: permesso dedicato della pagina.
+
+def _formazione_giorno_rows(request: HttpRequest, scope: str) -> list[dict]:
+    from anagrafica.views_formazione_giorno import righe_filtrate
+
+    _f, righe = righe_filtrate(request.GET if scope == "filtered" else {})
+    return [{
+        "giorno": _d(r.giorno), "persona": r.nome, "reparto": r.reparto,
+        "corso": f"{r.corso_codice} {r.corso_titolo}".strip(), "canale": r.canale_label,
+        "orario": r.orario, "minuti": r.minuti if r.minuti is not None else "",
+        "esito": r.esito_label, "note": r.nota,
+    } for r in righe]
+
+
+def _formazione_giorno_filters(request: HttpRequest) -> str:
+    from anagrafica.services.formazione_giorno import CANALI, etichetta_periodo
+    from anagrafica.views_formazione_giorno import filtri
+
+    f = filtri(request.GET)
+    parts = [etichetta_periodo(f["dal"], f["al"])]
+    if f["reparto"]:
+        parts.append(f"Reparto: {f['reparto']}")
+    if f["corso_id"]:
+        from anagrafica.models_formazione import TrainingCourse
+        corso = TrainingCourse.objects.filter(pk=f["corso_id"]).only("titolo").first()
+        parts.append(f"Corso: {corso.titolo if corso else f['corso_id']}")
+    if f["canale"]:
+        parts.append(f"Come: {CANALI[f['canale']]}")
+    return " · ".join(parts)
+
+
+def _formazione_giorno_permesso(request: HttpRequest) -> bool:
+    from anagrafica.views_formazione_giorno import puo_vedere_formazione_giorno
+
+    return puo_vedere_formazione_giorno(request)
+
+
+register(ExportSpec(
+    key="formazione_giorno",
+    title="Formazione del giorno",
+    sheet_title="Formazione del giorno",
+    columns=[
+        ("Giorno", "giorno"),
+        ("Persona", "persona"),
+        ("Reparto", "reparto"),
+        ("Corso", "corso"),
+        ("Come", "canale"),
+        ("Orario", "orario"),
+        ("Minuti", "minuti"),
+        ("Esito", "esito"),
+        ("Note", "note"),
+    ],
+    dataset=_formazione_giorno_rows,
+    permission=_formazione_giorno_permesso,
+    filters_label=_formazione_giorno_filters,
+))
+
+
+# ── Attestati sicurezza (Salute e sicurezza, ISO 45001) ──────────────────────
+# Stessi filtri di `views_attestati_sicurezza.attestati_sicurezza`: q, corso, reparto, stato, senza, ex.
+
+def _sicurezza_attestati_rows(request: HttpRequest, scope: str) -> list[dict]:
+    from anagrafica.services import attestati_sicurezza as svc
+
+    filtri = svc.Filtri.da_request(request) if scope == "filtered" else svc.Filtri()
+    return [{
+        "dipendente": r["nome"], "reparto": r["reparto"], "corso": r["corso"], "codice": r["codice"],
+        "data": r["data"].strftime("%d/%m/%Y") if r["data"] else "",
+        "scadenza": r["scadenza"].strftime("%d/%m/%Y") if r["scadenza"] else "",
+        "stato": r["stato_label"], "ente": r["ente"], "numero": r["numero"],
+        "attestato": "Sì" if r["doc_id"] else "Manca",
+    } for r in svc.righe(filtri)]
+
+
+def _sicurezza_attestati_filters(request: HttpRequest) -> str:
+    from anagrafica.services import attestati_sicurezza as svc
+
+    nomi = {c["id"]: c["titolo"] for c in svc.corsi_sicurezza().values("id", "titolo")}
+    return svc.Filtri.da_request(request).etichetta(nomi)
+
+
+def _sicurezza_attestati_permesso(request: HttpRequest) -> bool:
+    from anagrafica.views import _helpers
+
+    return acl_gate("/anagrafica/sicurezza/attestati/")(request) and _helpers._can_view_formazione(request)
+
+
+register(ExportSpec(
+    key="sicurezza_attestati",
+    title="Attestati sicurezza",
+    sheet_title="Attestati",
+    columns=[
+        ("Dipendente", "dipendente"),
+        ("Reparto", "reparto"),
+        ("Corso", "corso"),
+        ("Codice", "codice"),
+        ("Completato il", "data"),
+        ("Scadenza", "scadenza"),
+        ("Stato", "stato"),
+        ("Ente", "ente"),
+        ("Numero", "numero"),
+        ("Attestato", "attestato"),
+    ],
+    dataset=_sicurezza_attestati_rows,
+    filters_label=_sicurezza_attestati_filters,
+    permission=_sicurezza_attestati_permesso,
+))

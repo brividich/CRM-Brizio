@@ -58,3 +58,30 @@ def link_segnala_hub(context):
     if request is not None and not request.path.startswith("/tickets/nuovo"):
         params["descrizione"] = f"Pagina: {request.get_full_path()[:300]}\n\n"
     return f"{reverse('tickets:nuovo')}?{urlencode(params)}"
+
+
+@register.filter
+def iniziali(nome):
+    """«Mario Rossi» → «MR» per gli avatar."""
+    from tickets.services.vista import iniziali as _iniziali
+
+    return _iniziali(str(nome or ""))
+
+
+@register.filter
+def quando(valore):
+    """Data breve e leggibile: «oggi 09:12», «ieri 16:40», «27/11», «27/11/2025»."""
+    if not valore:
+        return ""
+    from django.utils import timezone
+
+    locale = timezone.localtime(valore)
+    oggi = timezone.localdate()
+    giorni = (oggi - locale.date()).days
+    if giorni == 0:
+        return f"oggi {locale:%H:%M}"
+    if giorni == 1:
+        return f"ieri {locale:%H:%M}"
+    if locale.year == oggi.year:
+        return f"{locale:%d/%m}"
+    return f"{locale:%d/%m/%Y}"

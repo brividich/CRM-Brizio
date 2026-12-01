@@ -68,7 +68,7 @@ SEZIONI: list[dict] = [
                 ("Stanza di apertura", "«L'ultima che ho aperto» (comportamento normale) oppure sempre Oggi, Sapere, "
                  "Persone & sicurezza o Moduli. Un indirizzo con #stanza vince comunque."),
                 ("Riquadri da mostrare", "togli la spunta ad Azioni rapide, Il tuo brief di oggi, News aziendali o (solo per chi "
-                 "gestisce le consegne DPI) Banco consegne DPI per nasconderli. "
+                 "gestisce le consegne DPI) Banco consegne DPI o (solo per chi ha il permesso) Formazione del giorno per nasconderli. "
                  "Emergenza e Priorità restano sempre visibili."),
                 ("Azioni rapide", f"in fondo al pannello vedi la tua lista e da dove arriva (Scelte da te, Impostate "
                  f"dall'amministratore, Predefinite del tuo ruolo, Predefinite del portale o Standard del portale). "
@@ -90,6 +90,10 @@ SEZIONI: list[dict] = [
                 "«Banco consegne DPI» (in cima, solo per chi gestisce le consegne DPI, per esempio il Magazzino): numeri del banco, "
                 "le prime 6 persone da servire con «Consegna», la ricerca «Chi è al banco?» e «Consegna diretta». "
                 "Tutto porta alla pagina DPI → Banco consegne.",
+                "«Formazione del giorno» (solo per chi ha il permesso «Formazione - Formazione del giorno», di solito "
+                "l'amministrazione): chi ha partecipato a un corso dall'ultimo giorno lavorativo a ieri, con persone, corsi, "
+                "completati o test superati, test non superati, quanti dal link aperto sono da abbinare e le prime 6 righe. "
+                "Si aggiorna ogni 10 minuti; «Apri il riepilogo» porta alla pagina Formazione del giorno.",
                 "«Le mie attività» si carica un attimo dopo il resto della pagina (intanto vedi «Carico le tue attività…»), "
                 "poi compare anche il numero sulla linguetta «Oggi». Raccoglie le cose che aspettano una tua azione, dai vari moduli: KICK-OFF "
                 "(attività, anche senza commessa, sotto-attività, azioni, problemi, programmi e FAI assegnati a te), ordini di lavoro assegnati, «Assenze della squadra» (le richieste da accettare e, sotto, quelle già accettate in corso o in arrivo, con il riepilogo «N da accettare · N accettate»), ticket "
@@ -113,19 +117,24 @@ SEZIONI: list[dict] = [
         "id": "sapere",
         "titolo": "Stanza «Sapere»",
         "blocchi": [
-            ("p", "Qui ci sono le risorse da consultare in autonomia."),
+            ("p", "Qui ci sono le risorse da consultare in autonomia, in quattro riquadri."),
             ("ul", [
-                "«Cataloghi» raccoglie guide, documenti e collegamenti per argomento (per esempio «Primo giorno in azienda»). "
-                f"Qui ne vedi al massimo {SAPERE_CATALOGHI_HOME}; «Tutti i cataloghi →» apre la pagina con l'elenco completo. "
-                "Aprendo un catalogo trovi le sue voci in ordine: guide del Centro guide, documenti da scaricare e pagine del portale.",
-                "«Risorse self-help» è uno scaffale di guide, manuali e video. Ogni risorsa ha una copertina: un'immagine, "
-                "oppure il colore della sua categoria con una sigla (per esempio VPN o 2FA). I pulsanti in alto filtrano per categoria.",
-                f"La scritta «NUOVA» segna le risorse pubblicate negli ultimi {SELF_HELP_NUOVA_GIORNI} giorni.",
-                "«Documenti & Collegamenti» elenca documenti aziendali, collegamenti esterni e scorciatoie del portale, "
-                "divisi per categoria. «Apri tutti →» apre la bacheca completa.",
+                "«Cerca in Sapere»: scrivi una parola, un codice o una domanda. Compaiono risorse e cataloghi (per titolo, "
+                "descrizione, nome del file o categoria), procedure CN-SGI e i passi di guide, procedure, documenti e dispense "
+                "che contengono quelle parole, anche dentro i PDF. L'ultima riga, «Chiedi all'Assistente», apre l'Assistente AI con la tua frase.",
+                "«Per te»: quante procedure hai da leggere (il collegamento apre l'elenco), le nuove revisioni CN-SGI degli ultimi 30 giorni "
+                f"e le risorse pubblicate negli ultimi {SELF_HELP_NUOVA_GIORNI} giorni (scritta «NUOVA»). Se non c'è niente di nuovo il riquadro non compare.",
+                "«Percorsi»: i cataloghi per argomento (per esempio «Primo giorno in azienda»), la libreria CN-SGI e «Corsi e dispense». "
+                f"Qui ne vedi al massimo {SAPERE_CATALOGHI_HOME}; «Tutti i cataloghi →» apre l'elenco completo.",
+                "«Consultazione»: un solo scaffale con le risorse self-help (copertina con immagine, oppure colore della categoria e sigla, "
+                "per esempio VPN o 2FA) e i documenti e collegamenti aziendali (copertina grigia). I pulsanti in alto filtrano per categoria; "
+                "quando una categoria ha più voci di quelle mostrate, l'ultima copertina «+N altri» apre la bacheca completa.",
             ]),
             ("p", "Vedi solo i cataloghi e le risorse aperti al tuo ruolo: senza ruoli assegnati sono visibili a tutti. "
                   "Una pagina del portale dentro un catalogo si apre solo se hai il permesso per quella pagina."),
+            ("p", "Risorse e cataloghi si trovano anche da «Cerca o vai a…» (per titolo, descrizione, nome del file o categoria) "
+                  "e l'Assistente AI ne legge il contenuto, compreso il testo dei PDF e dei file Word caricati e delle dispense dei corsi: "
+                  "anche lì solo quelli aperti al tuo ruolo. Una risorsa nuova o modificata entra nell'indice dell'assistente entro pochi minuti."),
         ],
     },
     {

@@ -29,6 +29,7 @@ GUIDA = {
                     ("Attrezzature", "attività aperte sulle attrezzature."),
                     ("Ingressi e cambi mansione", "voci dell'inserimento, adempimenti del cambio mansione e deroghe operative."),
                     ("Manutenzione programmata", "manutenzioni ordinarie e tarature: spenta finché il pannello non la accende."),
+                    ("Sapere (revisione risorse)", "risorse della stanza Sapere con «Da rivedere entro», a chi gestisce Documenti & Collegamenti."),
                     ("Presa visione procedure", "prese visione aperte con scadenza (ognuno vede le proprie, chi gestisce le campagne tutte) e campagne pubblicate."),
                 ]),
                 ("p", "Ogni voce compare a chi può aprire la pagina dove si gestisce (la tua CAR e la tua presa visione le vedi sempre). "

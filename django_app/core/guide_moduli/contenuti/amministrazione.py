@@ -39,7 +39,7 @@ GUIDA = {
                     ("Menu del portale", "la barra in alto, le categorie (tendine), le voci e chi le vede (vecchio nome: Navigation Builder). Ha la sua sezione qui sotto."),
                     ("Branding", "logo, favicon, nome e colori."),
                     ("Documenti & Collegamenti", "le risorse della home (stanza «Sapere»): categorie, documenti, collegamenti e scorciatoie, "
-                                                 "con sigla, immagine di copertina e ruoli che le vedono."),
+                                                 "con sigla, immagine di copertina, ruoli che le vedono, revisione periodica, aperture e stato per l'Assistente AI. Ha la sua sezione qui sotto."),
                     ("Cataloghi Sapere", "raccolte di guide, risorse e collegamenti con copertina, mostrate nella stanza «Sapere». Ha la sua sezione qui sotto."),
                     ("Postazioni condivise", "PC usati a turno con un solo account (es. «zeiss»): un PC per riga (dal registro asset), chi può usarlo, PIN. L'operatore sceglie il proprio nome e digita il PIN. Ha la sua guida."),
                     ("Gestione notifiche / Log notifiche", "accendere o spegnere categorie di notifica e l'avviso per mail «Avvisa l'utente quando viene impersonato»; vedere cosa è partito e a chi."),
@@ -71,6 +71,7 @@ GUIDA = {
                                             "La barra in alto mostra solo le tendine che vede; a sinistra le voci che non vede diventano tratteggiate "
                                             "con «non la vede» e ogni categoria dice quante ne vede (es. «2 di 3»)."),
                     ("Categorie", "clicca una tendina nella barra (o il suo titolo a sinistra): la scheda dice chi la vede, mostra come si apre "
+                                  "(«Così si apre la tendina»: colonne dei sottogruppi, icona e descrizione delle voci, colonne «Dentro …») "
                                   "e permette di cambiarle nome e icona. «+ Nuova categoria» la aggiunge in fondo alla barra; compare quando ci sposti "
                                   "almeno una voce. «Elimina la categoria» funziona solo se è vuota."),
                     ("Sottovoci", "sono la barra che compare dentro le pagine di una voce (es. Anagrafica → Dipendenti, Ex dipendenti). "
@@ -82,7 +83,14 @@ GUIDA = {
                     ("Cosa vuoi fare", "cambia il nome (per i moduli il nome si cambia in Branding); «In quale categoria» la sposta in un'altra tendina "
                                        "o da sola nella barra, con il «Sottogruppo nella tendina»; per una sottovoce «Sotto quale voce»; "
                                        "«Pagina a cui porta» (una pagina del portale dall'elenco o un indirizzo esterno https://…), «Apri in una nuova scheda», "
-                                       "cambia l'icona, «Nascondila solo a …» (dopo aver scelto una persona in alto), «Apri la pagina». Poi «Salva»."),
+                                       "«Descrizione sotto il nome» (la riga piccola nella tendina; vuota = solo il nome), "
+                                       "cambia l'icona, «Nascondila solo a …» (dopo aver scelto una persona in alto), «Apri la pagina». "
+                                       "Sotto, «Anteprima della tendina» si aggiorna mentre scrivi (la voce in modifica è tratteggiata). Poi «Salva»."),
+                    ("Scorciatoie «Dentro …»", "nella scheda di una voce della barra, «Scorciatoie nella tendina»: nome e pagina del portale "
+                                               "(es. Anagrafica → Elenco dipendenti, Organigramma, Formazione, Scadenzario HR), con ↑ ↓ per l'ordine e il cestino per toglierle, "
+                                               "al massimo 8. Compaiono in una colonna grigia «Dentro <voce>» a destra della tendina, solo se la voce sta in una tendina, "
+                                               "e ognuno vede solo quelle che può aprire. Solo pagine del portale, niente indirizzi esterni."),
+                    ("Da completare", "pallino vuoto a sinistra e riquadro tratteggiato nella scheda: la voce sta in una tendina ma le manca l'icona o la descrizione."),
                     ("Link esterni", "una voce che porta a un sito esterno (https://…) senza permesso la vedono tutti. Per limitarla, nella sua scheda "
                                      "«Chi vede il link esterno» scegli un permesso: la vede chi ha quel permesso in «Ruoli e permessi» "
                                      "(gli amministratori sempre). Si scelgono solo permessi che proteggono una pagina del portale."),
@@ -90,7 +98,7 @@ GUIDA = {
                     ("Riordinare", "nella barra in alto trascina una tendina o una voce per cambiare l'ordine della barra; a sinistra trascina una voce "
                                    "sopra un'altra della stessa tendina (o tra le sottovoci della stessa voce). L'ordine si salva da solo. "
                                    "I sottogruppi seguono l'ordine: voci vicine con lo stesso sottogruppo stanno insieme."),
-                    ("Aggiungi una voce", "nome, categoria (o da sola nella barra) e pagina (scegli dall'elenco o scrivi un indirizzo https://…). "
+                    ("Aggiungi una voce", "nome, descrizione, icona, categoria (o da sola nella barra) e pagina (scegli dall'elenco o scrivi un indirizzo https://…). "
                                           "I link a siti esterni li vedono tutti."),
                     ("Strumenti avanzati", "la vecchia pagina con i campi tecnici, gli snapshot, i redirect legacy e l'import dal vecchio menu."),
                 ]),
@@ -246,6 +254,37 @@ GUIDA = {
             ],
         },
         {
+            "id": "sapere-risorse",
+            "titolo": "Risorse della stanza «Sapere» (Documenti & Collegamenti)",
+            "blocchi": [
+                ("p", "Amministrazione → «Documenti & Collegamenti». Tutte le risorse stanno in un solo elenco; «Categorie…» apre la finestra "
+                      "con nome, sezione della home (Documenti oppure Risorse self-help), colore delle copertine, Nascondi ed Elimina."),
+                ("passi", [
+                    "«+ Nuova risorsa» apre una finestra al centro: tipo (Documento, Collegamento esterno, Scorciatoia interna), categoria, titolo, "
+                    "descrizione, sigla, file o indirizzo, copertina, «Da rivedere entro», responsabile e ruoli che la vedono (nessuno = tutti).",
+                    "«Modifica» sulla riga apre la stessa finestra: puoi cambiare tutto, anche la categoria, e sostituire il file. "
+                    "I cataloghi che la usano restano collegati. Nella finestra ci sono anche Nascondi, Copertina… ed Elimina.",
+                    "«⇪ Carica più file»: scegli la categoria e trascina fino a 50 documenti; il titolo di ognuno è il nome del file "
+                    "(trattini e trattini bassi diventano spazi), lo correggi poi con «Modifica». I file non ammessi sono elencati e saltati.",
+                    "Cerca e filtra in alto: Self-help, Documenti, Da rivedere (revisione entro 30 giorni o scaduta), Mai aperte "
+                    "(nessuna apertura negli ultimi 90 giorni, per risorse pubblicate da almeno 90 giorni), AI: solo titolo, Nascoste; e per categoria.",
+                    "Spunta più righe per spostarle in un'altra categoria, cambiarne la visibilità o nasconderle/mostrarle tutte insieme.",
+                    "Trascina ⠿ per cambiare l'ordine con cui le risorse compaiono nella home.",
+                ]),
+                ("def", [
+                    ("In: …", "i Cataloghi Sapere che contengono la risorsa. Eliminandola sparisce anche da lì: la finestra di conferma li elenca."),
+                    ("Aperture", "quante volte è stata aperta negli ultimi 90 giorni dalla home, dai cataloghi o scaricata dalla bacheca (contatore senza nomi)."),
+                    ("AI: testo letto / solo titolo", "cosa leggono la ricerca e l'Assistente AI del file. «Solo titolo» vuol dire PDF scansionato, immagine "
+                                                      "o file oltre 25 MB: carica un PDF con testo selezionabile oppure scrivi una descrizione chiara."),
+                    ("Da rivedere entro", "la data compare come etichetta (gialla entro 30 giorni, rossa se scaduta) e nello Scadenzario, fonte "
+                                          "«Sapere (revisione risorse)», per chi gestisce questa pagina; il responsabile ne è il soggetto."),
+                    ("Cercato in Sapere senza risultati", "le parole cercate in «Cerca in Sapere» della home che non hanno trovato niente, con quante volte "
+                                                          "(anonime, solo frasi di almeno 3 lettere ferme per un secondo e mezzo): cosa manca da pubblicare. "
+                                                          "✕ la toglie dall'elenco quando l'hai pubblicata."),
+                ]),
+            ],
+        },
+        {
             "id": "sapere-cataloghi",
             "titolo": "Cataloghi e copertine della stanza «Sapere»",
             "blocchi": [
@@ -258,13 +297,16 @@ GUIDA = {
                     "In «Aggiungi» scegli «Guida del Centro guide», «Risorsa della bacheca» o «Collegamento». Per il collegamento servono "
                     "titolo e indirizzo: una pagina del portale che inizia con «/» oppure un indirizzo che inizia con https://.",
                     "Titolo, descrizione e sigla della voce sono facoltativi per guide e risorse: vuoti, si usano quelli originali.",
-                    "Con ↑ e ↓ cambi l'ordine delle voci e dei cataloghi; «Togli» toglie la voce dal catalogo (la guida o la risorsa restano dove sono).",
+                    "«Aggiungi più risorse della bacheca»: filtra per titolo o categoria, spunta quelle che servono e «+ Aggiungi le risorse scelte»; "
+                    "quelle già nel catalogo non si possono scegliere.",
+                    "Trascina ⠿ (oppure usa ↑ e ↓) per cambiare l'ordine delle voci; ↑ e ↓ anche per i cataloghi. «Togli» toglie la voce dal catalogo "
+                    "(la guida o la risorsa restano dove sono).",
                     "«Vedi come utente» apre la pagina del catalogo come la vedono gli altri.",
                 ]),
                 ("def", [
                     ("Copertine", "JPG, PNG o WEBP fino a 10 MB. Il portale le riduce a 1200 pixel sul lato lungo e le salva di nuovo in JPEG, "
                                   "senza i dati nascosti della foto (posizione GPS, modello del telefono). Senza immagine la copertina mostra colore e sigla."),
-                    ("Copertina di una risorsa", "si carica in «Documenti & Collegamenti» («+ Copertina» sulla riga o nel modulo della nuova voce) "
+                    ("Copertina di una risorsa", "si carica in «Documenti & Collegamenti» (nella finestra «Nuova risorsa», oppure «Modifica» → «Copertina…») "
                                                  "e vale ovunque; la copertina di una voce di catalogo la sostituisce solo in quel catalogo."),
                     ("Chi vede cosa", "il catalogo segue i suoi ruoli; dentro, ogni voce segue i suoi permessi: una risorsa riservata ad altri ruoli, "
                                       "nascosta o una guida per soli amministratori non compare. Un catalogo senza voci visibili non compare nella home."),

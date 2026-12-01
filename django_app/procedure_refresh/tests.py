@@ -187,28 +187,26 @@ class ViewTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "MT-VIEW-001")
 
-    def test_my_assignments_renderizza_workspace_fullpage(self):
+    def test_my_assignments_schede_corso(self):
         self.client.force_login(self.user)
         resp = self.client.get(reverse("procedure_refresh:my_assignments"))
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, "pr-workspace-page")
-        self.assertContains(resp, "pr-shell")
-        self.assertContains(resp, "pr-workspace")
-        self.assertContains(resp, "Da completare")
-        self.assertContains(resp, "1 risultati")
+        self.assertContains(resp, "rf-page")
+        self.assertContains(resp, "View Campaign")
+        self.assertContains(resp, "Inizia")
 
     def test_subpages_renderizzano_workspace_fullpage(self):
         self.client.force_login(self.user)
         urls_and_markers = [
-            (reverse("procedure_refresh:assignment_detail", kwargs={"pk": self.assignment.pk}), "pr-reading-page"),
-            (reverse("procedure_refresh:admin_dashboard"), "pr-admin-dashboard-page"),
+            (reverse("procedure_refresh:assignment_detail", kwargs={"pk": self.assignment.pk}), "rf-page"),
+            (reverse("procedure_refresh:admin_dashboard"), "cn-page"),
+            (reverse("procedure_refresh:refresh_impostazioni"), "rf-page"),
             (reverse("procedure_refresh:document_list"), "pr-document-list-page"),
             (reverse("procedure_refresh:document_create"), "pr-document-form-page"),
             (reverse("procedure_refresh:revision_create", kwargs={"doc_pk": self.doc.pk}), "pr-revision-form-page"),
-            (reverse("procedure_refresh:revision_quiz", kwargs={"rev_pk": self.rev.pk}), "pr-quiz-form-page"),
-            (reverse("procedure_refresh:campaign_list"), "pr-campaign-list-page"),
-            (reverse("procedure_refresh:campaign_create"), "pr-campaign-form-page"),
-            (reverse("procedure_refresh:campaign_detail", kwargs={"pk": self.campaign.pk}), "pr-campaign-detail-page"),
+            (reverse("procedure_refresh:campaign_list"), "rf-page"),
+            (reverse("procedure_refresh:campaign_create"), "rf-page"),
+            (reverse("procedure_refresh:campaign_detail", kwargs={"pk": self.campaign.pk}), "rf-page"),
             (reverse("procedure_refresh:report_user"), "pr-report-user-page"),
             (reverse("procedure_refresh:report_document"), "pr-report-document-page"),
             (reverse("procedure_refresh:report_campaign") + f"?camp_id={self.campaign.pk}", "pr-report-campaign-page"),
@@ -219,7 +217,8 @@ class ViewTests(TestCase):
             with self.subTest(url=url):
                 resp = self.client.get(url)
                 self.assertEqual(resp.status_code, 200)
-                self.assertContains(resp, "pr-workspace-page")
+                if marker not in ("rf-page", "cn-page"):
+                    self.assertContains(resp, "pr-workspace-page")
                 self.assertContains(resp, marker)
 
     def test_assignment_detail_get_tracks_open(self):
@@ -301,54 +300,25 @@ class ViewTests(TestCase):
         self.assertIn("Produzione", body)
         self.assertIn("MT-VIEW-001", body)
 
-    def test_revision_quiz_manager_creates_quiz(self):
-        self.client.force_login(self.user)
-        url = reverse("procedure_refresh:revision_quiz", kwargs={"rev_pk": self.rev.pk})
-        resp = self.client.post(url, {
-            "title": "Verifica lettura",
-            "is_active": "1",
-            "question_1": "Quale documento hai letto?",
-            "question_1_option_1": "MT-VIEW-001",
-            "question_1_option_2": "Altro",
-            "question_1_correct": "1",
-        })
-        self.assertEqual(resp.status_code, 302)
-        quiz = ProcedureQuiz.objects.get(revision=self.rev)
-        self.assertEqual(quiz.title, "Verifica lettura")
-        self.assertTrue(quiz.is_active)
-        self.assertEqual(quiz.question_count, 1)
-
-    def test_quiz_after_read_confirmation_is_tracked_and_non_blocking(self):
-        quiz = ProcedureQuiz.objects.create(
-            revision=self.rev,
-            title="Quiz rapido",
-            questions=[{
-                "text": "Risposta corretta?",
-                "options": ["No", "Si"],
-                "correct_index": 1,
-            }],
-            is_active=True,
-            created_by=self.user,
+    def test_niente_quiz_nel_refresh(self):
+        """Il refresh non prevede test: anche con un vecchio quiz nel database si legge e si conferma con la nota."""
+        ProcedureQuiz.objects.create(
+            revision=self.rev, title="Quiz storico",
+            questions=[{"text": "Domanda storica?", "options": ["No", "Si"], "correct_index": 1}],
+            is_active=True, created_by=self.user,
         )
         self.client.force_login(self.user)
         detail_url = reverse("procedure_refresh:assignment_detail", kwargs={"pk": self.assignment.pk})
-
-        confirm_resp = self.client.post(detail_url, {"user_note": "Letto", "confirm_read": "1"})
-        self.assertEqual(confirm_resp.status_code, 302)
+        for passo in (1, 2, 3):
+            resp = self.client.get(f"{detail_url}?passo={passo}")
+            self.assertNotContains(resp, "Domanda storica?")
+            self.assertNotContains(resp, "Verifica")
+        self.client.post(detail_url, {"submit_quiz": "1", "quiz_q_0": "1"})
+        self.assertFalse(ProcedureQuizAttempt.objects.exists())
+        self.client.post(detail_url, {"user_note": "Letto e chiaro", "confirm_read": "1"})
         self.assignment.refresh_from_db()
         self.assertEqual(self.assignment.status, AssignmentStatus.READ_CONFIRMED)
-
-        get_resp = self.client.get(detail_url)
-        self.assertContains(get_resp, "Quiz rapido")
-
-        quiz_resp = self.client.post(detail_url, {"submit_quiz": "1", "quiz_q_0": "1"})
-        self.assertEqual(quiz_resp.status_code, 302)
-        attempt = ProcedureQuizAttempt.objects.get(quiz=quiz, assignment=self.assignment, user=self.user)
-        self.assertEqual(attempt.score, 1)
-        self.assertEqual(attempt.total_questions, 1)
-        self.assignment.refresh_from_db()
-        self.assertEqual(self.assignment.status, AssignmentStatus.READ_CONFIRMED)
-
+        self.assertEqual(self.assignment.user_note, "Letto e chiaro")
 
 class ImportSgiDaShareTests(TestCase):
     """Importer del corpus SGI da share: parser dei nomi + comando end-to-end."""
@@ -395,7 +365,116 @@ class ImportSgiDaShareTests(TestCase):
         self.assertTrue(info["fallback"])
         self.assertEqual(info["revision"], "21")
         self.assertTrue(info["code"].startswith("PdQ"))
-        self.assertEqual(info["document_type"], "ALTRO")
+        self.assertEqual(info["document_type"], "PDQ")  # piano della qualità riconosciuto dal nome
+
+    def test_parse_rev_dopo_underscore(self):
+        """«MT CN 21_Rev.0 SMS…»: la revisione è 0 e non finisce nel titolo."""
+        parse, fallback = self._parser()
+        info = parse("MT CN 21_Rev.0 SMS - Safety Management System.pdf")
+        self.assertEqual((info["code"], info["revision"], info["title"]), ("MT CN 21", "0", "SMS - Safety Management System"))
+        info = fallback("PdQ_CN_01.14_Rev.03.pdf")
+        self.assertEqual((info["code"], info["revision"]), ("PdQ_CN_01.14", "03"))
+        info = fallback("Quality Plan_PdQ CN_01.21_Rev.4_APPROVATO CC+FR.pdf")
+        self.assertEqual(info["title"], "Quality Plan_PdQ CN_01.21")
+        # parole che contengono «rev» non sono una revisione
+        self.assertEqual(parse("MT CN 30 Prevenzione Rev.2.pdf")["title"], "Prevenzione")
+
+    def test_parse_revisioni_scritte_in_altro_modo(self):
+        _, fallback = self._parser()
+        casi = {
+            "MO-ID-009.24 R03_Firmato.pdf": ("MO-ID-009.24", "03", "MO-ID-009.24"),
+            "MO-ID-009.24 Annesso 1 REV.04.pdf": ("MO-ID-009.24 Annesso 1", "04", "MO-ID-009.24 Annesso 1"),
+            "DPD_MBD - Prova Srl_Issue 0.pdf": ("DPD_MBD - Prova Srl", "0", "DPD_MBD - Prova Srl"),
+            "PAI_2024_Mod_P005_ed_5_CAR_2024.pdf": ("PAI_2024_Mod_P005", "5", "PAI_2024_Mod_P005 CAR_2024"),
+            "2024_DVR Prova rev00.pdf": ("2024_DVR Prova", "00", "2024_DVR Prova"),
+        }
+        for nome, atteso in casi.items():
+            info = fallback(nome)
+            self.assertEqual((info["code"], info["revision"], info["title"]), atteso, nome)
+        # «ed» e «R» dentro le parole o senza cifre non sono revisioni
+        self.assertEqual(fallback("Selezione ed Assunzione.pdf")["revision"], "")
+        self.assertEqual(fallback("Registro OFI_NC.pdf")["title"], "Registro OFI_NC")
+
+    def test_parse_codici_uniformi_e_titoli_senza_stato_della_copia(self):
+        parse, fallback = self._parser()
+        info = parse("Mod.088 - CIS - A - Certificato Ispezione CND Rev.1.pdf")
+        self.assertEqual(info["code"], "MOD.088")
+        self.assertEqual(parse("Mod. 016 - RID Rev.2.pdf")["code"], "MOD.016")
+        self.assertEqual(fallback("PdQ CN_01.2020 Rev.23_LF.pdf")["title"], "PdQ CN_01.2020")
+        self.assertEqual(fallback("PdQ CN_01.2025 Rev.5 (SAMP-T)_Approved.pdf")["title"], "PdQ CN_01.2025 (SAMP-T)")
+        self.assertEqual(fallback("PdQ_CN_01_2026 Prova Rev.0 - Approvato.pdf")["title"], "PdQ_CN_01_2026 Prova")
+        self.assertEqual(fallback("Doc 1 Prova SrL - Rev.5_APPROVATO.pdf")["title"], "Doc 1 Prova SrL")
+
+    def test_uniforma_nomi_documenti(self):
+        from procedure_refresh.management.commands.import_sgi_da_share import uniforma_nomi_documenti
+        from procedure_refresh.models import ProcedureDocument
+
+        a = ProcedureDocument.objects.create(code="Mod.077", title="Scheda prova", document_type="ALTRO")
+        b = ProcedureDocument.objects.create(code="PdQ CN_01.23", title="PdQ CN_01.23 _Approvato", document_type="ALTRO")
+        c = ProcedureDocument.objects.create(code="MOD.200", title="Registro OFI_NC", document_type="ALTRO")
+        self.assertEqual(len(uniforma_nomi_documenti(ProcedureDocument)), 2)
+        a.refresh_from_db(); b.refresh_from_db(); c.refresh_from_db()
+        self.assertEqual((a.code, b.title, c.title), ("MOD.077", "PdQ CN_01.23", "Registro OFI_NC"))
+        self.assertEqual(uniforma_nomi_documenti(ProcedureDocument), [])
+
+    def test_ripara_copia_firmata_della_stessa_revisione(self):
+        from procedure_refresh.management.commands.import_sgi_da_share import ripara_revisioni_nel_nome
+        from procedure_refresh.models import ProcedureAssignment, ProcedureDocument, ProcedureRevision
+
+        def doc(code, rev, file_name):
+            d = ProcedureDocument.objects.create(code=code, title=code, document_type="ALTRO", requires_acknowledgement=False)
+            ProcedureRevision.objects.create(document=d, revision_code=rev, revision_date=date(2025, 5, 12),
+                                             effective_date=date(2025, 5, 12), source_type="fileserver",
+                                             file_name=file_name, is_current=True)
+            return d
+
+        base = doc("MO-ID-009.24 Annesso 1", "04", "MO-ID-009.24 Annesso 1 REV.04.pdf")
+        firmata = doc("MO-ID-009.24 Annesso 1 R04_Firmato", "", "MO-ID-009.24 Annesso 1 R04_Firmato.pdf")
+        ripara_revisioni_nel_nome(ProcedureDocument, ProcedureRevision, ProcedureAssignment)
+        firmata.refresh_from_db()
+        self.assertFalse(firmata.is_active)
+        self.assertEqual(base.revisions.get(is_current=True).file_name, "MO-ID-009.24 Annesso 1 R04_Firmato.pdf")
+
+    def test_ripara_documenti_importati_con_rev_vuota(self):
+        from procedure_refresh.management.commands.import_sgi_da_share import ripara_revisioni_nel_nome
+        from procedure_refresh.models import ProcedureAssignment, ProcedureDocument, ProcedureRevision
+
+        def doc(code, title, file_name):
+            d = ProcedureDocument.objects.create(code=code, title=title, document_type="ALTRO", requires_acknowledgement=False)
+            ProcedureRevision.objects.create(document=d, revision_code="", revision_date=date(2025, 5, 12), effective_date=date(2025, 5, 12), source_type="fileserver",
+                                             file_name=file_name, is_current=True)
+            return d
+
+        mt = doc("MT CN 21", "Rev.0 SMS - Safety Management System", "MT CN 21_Rev.0 SMS - Safety Management System.pdf")
+        v2 = doc("PdQ_CN_01.14_Rev.02", "PdQ_CN_01.14_Rev.02", "PdQ_CN_01.14_Rev.02.pdf")
+        v3 = doc("PdQ_CN_01.14_Rev.03", "PdQ_CN_01.14_Rev.03", "PdQ_CN_01.14_Rev.03.pdf")
+        fatti = ripara_revisioni_nel_nome(ProcedureDocument, ProcedureRevision, ProcedureAssignment)
+        self.assertEqual(len(fatti), 3)
+        mt.refresh_from_db()
+        self.assertEqual(mt.title, "SMS - Safety Management System")
+        self.assertEqual(mt.revisions.get().revision_code, "0")
+        v3.refresh_from_db()
+        v2.refresh_from_db()
+        self.assertEqual(v3.code, "PdQ_CN_01.14")
+        self.assertEqual(sorted(v3.revisions.values_list("revision_code", "is_current")), [("02", False), ("03", True)])
+        self.assertFalse(v2.is_active)
+        # rilanciata non cambia altro
+        self.assertEqual(ripara_revisioni_nel_nome(ProcedureDocument, ProcedureRevision, ProcedureAssignment), [])
+
+    def test_sync_non_crea_una_revisione_finta_se_il_file_era_entrato_senza_codice(self):
+        from procedure_refresh.management.commands.import_sgi_da_share import upsert_candidate
+        from procedure_refresh.models import ProcedureDocument, ProcedureRevision
+
+        d = ProcedureDocument.objects.create(code="MT CN 22", title="Rev.0 FOD - Foreign Object Damage", document_type="MT")
+        ProcedureRevision.objects.create(document=d, revision_code="", revision_date=date(2025, 5, 12), effective_date=date(2025, 5, 12), source_type="fileserver",
+                                         file_name="MT CN 22_Rev.0 FOD - Foreign Object Damage.pdf", is_current=True)
+        upsert_candidate({"code": "MT CN 22", "revision": "0", "title": "FOD - Foreign Object Damage",
+                          "document_type": "MT", "category": "", "sezione": "",
+                          "path": "Z:/non-esiste/MT CN 22_Rev.0 FOD - Foreign Object Damage.pdf",
+                          "file_name": "MT CN 22_Rev.0 FOD - Foreign Object Damage.pdf"})
+        d.refresh_from_db()
+        self.assertEqual(list(d.revisions.values_list("revision_code", flat=True)), ["0"])
+        self.assertEqual(d.title, "FOD - Foreign Object Damage")
 
     def _build_share(self, tmp):
         from pathlib import Path
@@ -883,15 +962,17 @@ class AdminDashboardReminderCardTests(TestCase):
         self.client.force_login(self.manager)
 
     def test_get_mostra_card(self):
-        resp = self.client.get(reverse("procedure_refresh:admin_dashboard"))
+        # I solleciti sono del Refresh: Impostazioni del Refresh, non di CN-SGI.
+        resp = self.client.get(reverse("procedure_refresh:refresh_impostazioni"))
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, "Solleciti presa visione")
+        self.assertContains(resp, "Solleciti automatici")
         self.assertContains(resp, "reminder_pre_giorni")
+        self.assertNotContains(self.client.get(reverse("procedure_refresh:admin_dashboard")), "reminder_pre_giorni")
 
     def test_post_salva_config(self):
         from procedure_refresh.reminder_config import get_reminder_config
 
-        resp = self.client.post(reverse("procedure_refresh:admin_dashboard"), {
+        resp = self.client.post(reverse("procedure_refresh:refresh_impostazioni"), {
             "save_reminder_config": "1",
             "reminder_attivo": "1",
             "reminder_pre_giorni": "10,3",
@@ -1612,12 +1693,15 @@ class AdminDashboardSettingsTests(TestCase):
     def setUp(self):
         self.manager = User.objects.create_user(username="pr-set-mgr", password="pw", is_superuser=True)
 
-    def test_admin_dashboard_removes_quick_access_and_uses_compact_hero(self):
+    def test_impostazioni_cnsgi_solo_archivio(self):
+        """Impostazioni di CN-SGI nella veste della libreria: archivio e sync, niente refresh."""
         self.client.force_login(self.manager)
         resp = self.client.get(reverse("procedure_refresh:admin_dashboard"))
         self.assertEqual(resp.status_code, 200)
-        self.assertNotContains(resp, "Accesso rapido")
-        self.assertContains(resp, "ms-hero--compact")
+        self.assertContains(resp, "cn-page")
+        self.assertContains(resp, "Sincronizzazione con la cartella SGI")
+        self.assertNotContains(resp, "Ultime sessioni")
+        self.assertNotContains(resp, "Assegnazioni totali")
 
 
 class CampaignDeleteTests(TestCase):
@@ -1662,9 +1746,9 @@ class CampaignDeleteTests(TestCase):
         self.client.post(reverse("procedure_refresh:campaign_delete", args=[self.camp.pk]))
         self.assertTrue(ProcedureCampaign.objects.filter(pk=self.camp.pk).exists())
 
-    def test_pulsante_in_elenco(self):
+    def test_pulsante_nel_dettaglio(self):
         self.client.force_login(self.admin)
-        resp = self.client.get(reverse("procedure_refresh:campaign_list"))
+        resp = self.client.get(reverse("procedure_refresh:campaign_detail", args=[self.camp.pk]))
         self.assertContains(resp, reverse("procedure_refresh:campaign_delete", args=[self.camp.pk]))
 
 

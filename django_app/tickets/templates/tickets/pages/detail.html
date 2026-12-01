@@ -1,341 +1,102 @@
 {% extends "core/base.html" %}
-{% load static %}
+{% load static tickets_nav %}
 
 {% block title %}{{ ticket.numero_ticket }} | Ticket | Portale Applicativo{% endblock %}
 
 {% block extra_head %}
 {% if mappe_ticket %}<link rel="stylesheet" href="{% static 'tickets/css/mappa_asset.css' %}">{% endif %}
-<style>
-#tkt-root { display:flex; flex-direction:column; gap:20px; }
-
-.tkt-detail-grid { display:grid; grid-template-columns:1fr 340px; gap:20px; align-items:start; }
-@media(max-width:900px){ .tkt-detail-grid { grid-template-columns:1fr; } }
-
-.tkt-card { background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:22px 24px; }
-.tkt-card-title { font-size:13px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:.05em; margin-bottom:14px; }
-
-.tkt-badge { display:inline-block; padding:4px 12px; border-radius:99px; font-size:12px; font-weight:700; }
-.tkt-badge-APERTA    { background:#dbeafe; color:#1e40af; }
-.tkt-badge-IN_CARICO { background:#fef3c7; color:#92400e; }
-.tkt-badge-RISOLTO   { background:#d1fae5; color:#065f46; }
-.tkt-badge-CHIUSO    { background:#f1f5f9; color:#475569; }
-.tkt-badge-ANNULLATO { background:#fee2e2; color:#991b1b; }
-
-.tkt-prio { display:inline-block; padding:3px 10px; border-radius:6px; font-size:11px; font-weight:700; }
-.tkt-prio-BASSA   { background:#f0fdf4; color:#166534; }
-.tkt-prio-MEDIA   { background:#eff6ff; color:#1e40af; }
-.tkt-prio-ALTA    { background:#fff7ed; color:#9a3412; }
-.tkt-prio-URGENTE { background:#fef2f2; color:#dc2626; }
-
-.tkt-tipo { display:inline-block; padding:3px 10px; border-radius:6px; font-size:11px; font-weight:700; }
-.tkt-tipo-IT  { background:#e0f2fe; color:#0369a1; }
-.tkt-tipo-MAN { background:#f0fdf4; color:#15803d; }
-
-.tkt-meta-row { display:flex; flex-direction:column; gap:10px; }
-.tkt-meta-item { display:flex; justify-content:space-between; align-items:center; font-size:13px; border-bottom:1px solid #f8fafc; padding-bottom:8px; }
-.tkt-meta-item:last-child { border-bottom:none; padding-bottom:0; }
-.tkt-meta-key { color:#64748b; font-weight:600; }
-.tkt-meta-val { color:#0f172a; font-weight:500; text-align:right; }
-
-.tkt-sicurezza-alert {
-  display:flex; align-items:center; gap:8px;
-  background:#fef2f2; border:1px solid #fca5a5; border-radius:10px;
-  padding:10px 14px; color:#dc2626; font-size:13px; font-weight:700; margin-bottom:16px;
-}
-
-/* Commenti */
-.tkt-commento {
-  background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px;
-  padding:12px 14px; margin-bottom:10px;
-}
-.tkt-commento.interno {
-  background:#fffbeb; border-color:#fcd34d;
-}
-.tkt-commento-header { display:flex; justify-content:space-between; margin-bottom:6px; font-size:12px; }
-.tkt-commento-autore { font-weight:700; color:#0f172a; }
-.tkt-commento-date   { color:#94a3b8; }
-.tkt-commento-testo  { font-size:13px; color:#374151; white-space:pre-wrap; }
-.tkt-interno-badge   { font-size:10px; background:#fef3c7; color:#92400e; padding:1px 6px; border-radius:4px; font-weight:700; }
-
-/* Form commento */
-.tkt-commento-form { margin-top:14px; }
-.tkt-commento-form textarea {
-  width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:10px;
-  font-size:13px; resize:vertical; min-height:80px; box-sizing:border-box;
-}
-.tkt-commento-form textarea:focus { border-color:#0369a1; outline:none; box-shadow:0 0 0 3px rgba(3,105,161,.1); }
-.tkt-commento-submit-row { display:flex; gap:8px; margin-top:8px; align-items:center; }
-.tkt-btn-sm { padding:7px 16px; border-radius:8px; font-size:12px; font-weight:700; border:none; cursor:pointer; }
-.tkt-btn-blue { background:#0369a1; color:#fff; }
-.tkt-btn-blue:hover { background:#075985; }
-.tkt-btn-green { background:#16a34a; color:#fff; }
-.tkt-btn-green:hover { background:#15803d; }
-.tkt-btn-red { background:#dc2626; color:#fff; }
-.tkt-btn-red:hover { background:#b91c1c; }
-.tkt-azioni-risolto { border-color:#86efac; background:#f0fdf4; }
-.tkt-azioni-testo { font-size:13px; color:#334155; margin:0 0 12px; line-height:1.5; }
-.tkt-azioni-form { display:flex; flex-direction:column; gap:8px; }
-.tkt-azioni-form textarea { width:100%; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px; font:inherit; font-size:13px; }
-.tkt-azioni-dett { margin-top:10px; }
-.tkt-azioni-dett summary { cursor:pointer; font-size:13px; font-weight:700; color:#0369a1; }
-.tkt-azioni-dett[open] summary { margin-bottom:8px; }
-body.theme-dark .tkt-azioni-risolto { background:rgba(22,163,74,.12); border-color:rgba(74,222,128,.35); }
-body.theme-dark .tkt-azioni-testo { color:var(--text-mid); }
-body.theme-dark .tkt-azioni-form textarea { background:var(--surface); border-color:var(--border); color:var(--text); }
-
-/* Allegati */
-.tkt-allegato-item {
-  display:flex; align-items:center; gap:10px; padding:8px 12px;
-  background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:6px; font-size:13px;
-}
-.tkt-allegato-name { flex:1; color:#0f172a; font-weight:600; }
-.tkt-allegato-link { color:#0369a1; font-size:12px; font-weight:700; text-decoration:none; }
-.tkt-allegato-link:hover { text-decoration:underline; }
-
-/* Back link */
-.tkt-back { display:inline-flex; align-items:center; gap:6px; color:#0369a1; font-size:13px; font-weight:600; text-decoration:none; }
-.tkt-back:hover { text-decoration:underline; }
-
-/* ── Dark mode ──────────────────────────────────────────────────────────── */
-body.theme-dark .tkt-back { color:#60a5fa; }
-body.theme-dark .tkt-card { background:var(--surface); border-color:var(--border); }
-body.theme-dark .tkt-card-title { color:var(--text-light); }
-
-body.theme-dark .tkt-badge-APERTA    { background:rgba(29,78,216,.2);  color:#93c5fd; }
-body.theme-dark .tkt-badge-IN_CARICO { background:rgba(146,64,14,.25); color:#fcd34d; }
-body.theme-dark .tkt-badge-RISOLTO   { background:rgba(6,95,70,.25);   color:#6ee7b7; }
-body.theme-dark .tkt-badge-CHIUSO    { background:rgba(71,85,105,.2);  color:#94a3b8; }
-body.theme-dark .tkt-badge-ANNULLATO { background:rgba(153,27,27,.2);  color:#fca5a5; }
-
-body.theme-dark .tkt-prio-BASSA   { background:rgba(22,101,52,.2);  color:#86efac; }
-body.theme-dark .tkt-prio-MEDIA   { background:rgba(30,64,175,.2);  color:#93c5fd; }
-body.theme-dark .tkt-prio-ALTA    { background:rgba(154,52,18,.2);  color:#fdba74; }
-body.theme-dark .tkt-prio-URGENTE { background:rgba(220,38,38,.18); color:#fca5a5; }
-
-body.theme-dark .tkt-tipo-IT  { background:rgba(3,105,161,.2);  color:#7dd3fc; }
-body.theme-dark .tkt-tipo-MAN { background:rgba(21,128,61,.2);  color:#86efac; }
-
-body.theme-dark .tkt-meta-item { border-color:var(--border); }
-body.theme-dark .tkt-meta-key { color:var(--text-mid); }
-body.theme-dark .tkt-meta-val { color:var(--text); }
-
-body.theme-dark .tkt-commento { background:var(--surface-alt); border-color:var(--border); }
-body.theme-dark .tkt-commento.interno { background:rgba(253,230,138,.07); border-color:rgba(253,230,138,.2); }
-body.theme-dark .tkt-commento-autore { color:var(--text); }
-body.theme-dark .tkt-commento-testo  { color:var(--text-mid); }
-body.theme-dark .tkt-commento-form textarea { background:var(--surface-alt); border-color:var(--border); color:var(--text); }
-
-body.theme-dark .tkt-allegato-item { background:var(--surface-alt); border-color:var(--border); }
-body.theme-dark .tkt-allegato-name { color:var(--text); }
-body.theme-dark .tkt-allegato-link { color:#60a5fa; }
-
-body.theme-dark .tkt-sicurezza-alert { background:rgba(220,38,38,.12); border-color:rgba(220,38,38,.3); color:#fca5a5; }
-  
-/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .tkt-interno-badge{background:rgba(214,158,46,.16);color:#fcd34d}
-</style>
-<style>
-.tkt-creato { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px; padding:12px 16px; border:1px solid #86efac; border-radius:12px; background:#f0fdf4; color:#166534; font-size:13px; }
-.tkt-creato-btn { display:inline-block; padding:7px 14px; border-radius:8px; background:#16a34a; color:#fff; font-weight:700; text-decoration:none; white-space:nowrap; }
-.tkt-creato-btn:hover { background:#15803d; }
-body.theme-dark .tkt-creato { background:rgba(22,163,74,.12); border-color:rgba(74,222,128,.35); color:#bbf7d0; }
-</style>
+<link rel="stylesheet" href="{% static 'tickets/css/tk2.css' %}?v=20261130">
 {% endblock %}
 
 {% block content %}
-<div id="tkt-root">
+<div id="tkt-root" class="tk2">
   {% include "tickets/components/subnav.html" %}
 
-  <a href="{% url 'tickets:dashboard' %}" class="tkt-back">← Torna ai ticket</a>
-
   {% if appena_creato %}
-  <div class="tkt-creato" role="status">
-    <div class="tkt-creato-testo"><strong>Ticket {{ ticket.numero_ticket }} inviato.</strong>
-      {% if ticket.stato == "CHIUSO" %}È registrato come già risolto.{% else %}Il team lo prende in carico: gli aggiornamenti arrivano qui e per email.{% endif %}
-      Lo ritrovi in qualsiasi momento in «I miei ticket».</div>
-    <a class="tkt-creato-btn" href="{% url 'tickets:dashboard' %}">Vai a I miei ticket</a>
+  <div class="tk2-banner" role="status"><span style="font-size:22px">✅</span>
+    <div><strong>Ticket {{ ticket.numero_ticket }} inviato.</strong>
+      {% if ticket.stato == "CHIUSO" %}È registrato come già risolto.{% else %}Il team lo prende in carico: gli aggiornamenti arrivano qui e per email.{% endif %}</div>
+    <a class="tk2-btn tk2-btn-ok" href="{% url 'tickets:dashboard' %}">Vai a I miei ticket</a>
   </div>
   {% endif %}
 
-  <!-- Titolo ticket -->
-  <div style="background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:22px 26px;">
-    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-      <div>
-        <div style="font-size:13px;color:#64748b;font-weight:600;margin-bottom:4px;">
-          <span class="tkt-tipo tkt-tipo-{{ ticket.tipo }}">{{ ticket.label_tipo }}</span>
-          <span style="margin:0 6px;color:#cbd5e1;">·</span>
-          {{ ticket.numero_ticket }}
-        </div>
-        <div style="font-size:20px;font-weight:800;color:#0f172a;">{{ ticket.titolo }}</div>
-        <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-          <span class="tkt-badge tkt-badge-{{ ticket.stato }}">{{ ticket.label_stato }}</span>
-          <span class="tkt-prio tkt-prio-{{ ticket.priorita }}">{{ ticket.label_priorita }}</span>
-          {% if ticket.incide_sicurezza %}
-          <span style="background:#fef2f2;color:#dc2626;padding:3px 10px;border-radius:6px;font-size:11px;font-weight:700;">⚠ Sicurezza</span>
-          {% endif %}
-        </div>
-      </div>
-      <div style="font-size:12px;color:#94a3b8;text-align:right;">
-        Aperto il {{ ticket.created_at|date:"d-m-Y \a\l\l\e H:i" }}<br>
-        {% if ticket.closed_at %}Chiuso il {{ ticket.closed_at|date:"d-m-Y H:i" }}{% endif %}
-      </div>
+  <div class="tk2-head">
+    <div style="min-width:0">
+      <div class="tk2-crumb"><a href="{% url 'tickets:dashboard' %}">← I miei ticket</a> · <span class="tk2-ty tk2-ty-{{ ticket.tipo }}">{{ ticket.label_tipo }}</span> · {{ ticket.numero_ticket }}</div>
+      <h1 class="tk2-h1">{{ ticket.titolo }}</h1>
+    </div>
+    <div class="tk2-actions">
+      {% if ticket.incide_sicurezza %}<span class="tk2-sic">⚠ Sicurezza</span>{% endif %}
+      <span class="tk2-pr tk2-pr-{{ ticket.priorita }}">{{ ticket.label_priorita }}</span>
+      <span class="tk2-st tk2-st-{{ ticket.stato }}">{% if ticket.stato == "RISOLTO" %}Risolto · da confermare{% else %}{{ ticket.label_stato }}{% endif %}</span>
+      {% if "annulla" in azioni_richiedente %}<button type="button" class="tk2-btn tk2-btn-no" data-tk2-annulla="{% url 'tickets:azione_richiedente' ticket.pk %}">Annulla la richiesta</button>{% endif %}
+      <a class="tk2-btn" href="{% url 'tickets:pdf' ticket.pk %}" target="_blank" rel="noopener">⤓ PDF</a>
     </div>
   </div>
 
-  <div class="tkt-detail-grid">
-    <!-- Colonna sinistra: descrizione + commenti -->
-    <div style="display:flex;flex-direction:column;gap:16px;">
+  <div class="tk2-box"><div class="tk2-path tk2-path-lg">{% for p in percorso %}<div class="tk2-p {{ p.classe }}"><i></i>{{ p.nome }}{% if p.data %}<small>{{ p.data|date:"d/m H:i" }}</small>{% endif %}</div>{% endfor %}</div></div>
 
-      {% if ticket.incide_sicurezza %}
-      <div class="tkt-sicurezza-alert">🚨 Questo ticket è stato segnalato come problema di sicurezza sul lavoro.</div>
-      {% endif %}
-
-      <!-- Descrizione -->
-      <div class="tkt-card">
-        <div class="tkt-card-title">Descrizione</div>
-        <div style="font-size:14px;color:#374151;white-space:pre-wrap;line-height:1.6;">{{ ticket.descrizione }}</div>
-        {% if ticket.asset %}
-        <div style="margin-top:14px;padding-top:12px;border-top:1px solid #f1f5f9;font-size:13px;">
-          <span style="color:#64748b;font-weight:600;">Asset:</span>
-          <a href="{% url 'assets:asset_view' ticket.asset.pk %}" style="color:#0369a1;font-weight:700;">{{ ticket.asset.name }} [{{ ticket.asset.asset_tag }}]</a>
-        </div>
-        {% elif ticket.asset_descrizione_libera %}
-        <div style="margin-top:14px;padding-top:12px;border-top:1px solid #f1f5f9;font-size:13px;">
-          <span style="color:#64748b;font-weight:600;">Asset:</span>
-          <span>{{ ticket.asset_descrizione_libera }}</span>
-        </div>
-        {% endif %}
-        {% if mappe_ticket %}
-        <div style="margin-top:14px;">
-          <div class="tmap-pannello-titolo">Dove si trova</div>
-          <div id="tkt-mappa"></div>
-        </div>
-        {% endif %}
-      </div>
-
-      <!-- Allegati: elenco, stato di validazione e caricamento -->
-      {% include "tickets/components/allegati_card.html" with can_validate=is_gestore can_upload=True %}
-
-      <!-- Commenti -->
-      <div class="tkt-card">
-        <div class="tkt-card-title">Commenti e aggiornamenti</div>
-        {% if commenti %}
-          {% for c in commenti %}
-          <div class="tkt-commento{% if c.is_interno %} interno{% endif %}">
-            <div class="tkt-commento-header">
-              <span class="tkt-commento-autore">
-                {{ c.autore_nome|upper }}
-                {% if c.is_interno %}<span class="tkt-interno-badge">Nota interna</span>{% endif %}
-              </span>
-              <span class="tkt-commento-date">{{ c.created_at|date:"d-m-Y H:i" }}</span>
-            </div>
-            <div class="tkt-commento-testo">{{ c.testo }}</div>
-          </div>
-          {% endfor %}
-        {% else %}
-          <div style="color:#94a3b8;font-size:13px;padding:10px 0;">Nessun commento ancora.</div>
-        {% endif %}
-
-        {% if not ticket.is_chiuso %}{% if is_richiedente or is_gestore or is_admin %}
-        <div class="tkt-commento-form">
-          <textarea id="commento-testo" placeholder="Aggiungi un commento…"></textarea>
-          <div class="tkt-commento-submit-row">
-            <button type="button" class="tkt-btn-sm tkt-btn-blue" id="commento-submit">Invia commento</button>
-            <span id="commento-status" style="font-size:12px;color:#64748b;"></span>
-          </div>
-        </div>
-        {% else %}
-        <div style="color:#64748b;font-size:13px;padding:10px 0;">Ticket aperto da un'altra persona: sei in sola lettura.</div>
-        {% endif %}{% endif %}
-      </div>
+  {% if "conferma" in azioni_richiedente %}
+  <div class="tk2-banner"><span style="font-size:22px">✅</span>
+    <div><b>Il tecnico ha risolto il problema{% if ticket.risolto_da_nome %} ({{ ticket.risolto_da_nome }}){% endif %}.</b><br>Funziona tutto? Conferma tu che si può chiudere.</div>
+    <div class="tk2-conf">
+      <form method="post" action="{% url 'tickets:azione_richiedente' ticket.pk %}">{% csrf_token %}<input type="hidden" name="azione" value="conferma">
+        <button type="submit" class="tk2-btn tk2-btn-ok">✓ Sì, è risolto: chiudi il ticket</button></form>
+      <button type="button" class="tk2-btn tk2-btn-no" data-tk2-riapri="{% url 'tickets:azione_richiedente' ticket.pk %}">No, non è risolto</button>
     </div>
+  </div>
+  {% endif %}
 
-    <!-- Colonna destra: azioni del richiedente + meta -->
-    <div style="display:flex;flex-direction:column;gap:16px;">
-    {% if azioni_richiedente %}
-    <div class="tkt-card tkt-azioni{% if ticket.stato == 'RISOLTO' %} tkt-azioni-risolto{% endif %}">
-      <div class="tkt-card-title">La tua richiesta</div>
-      {% if ticket.stato == 'RISOLTO' %}
-      <p class="tkt-azioni-testo">Il tecnico ha segnato il problema come <strong>risolto</strong>{% if ticket.risolto_da_nome %} ({{ ticket.risolto_da_nome }}){% endif %}. Funziona tutto?</p>
-      <form method="post" action="{% url 'tickets:azione_richiedente' ticket.pk %}" class="tkt-azioni-form">
-        {% csrf_token %}<input type="hidden" name="azione" value="conferma">
-        <button type="submit" class="tkt-btn-sm tkt-btn-green">Sì, è risolto: chiudi il ticket</button>
-      </form>
-      <details class="tkt-azioni-dett">
-        <summary>No, non è risolto</summary>
-        <form method="post" action="{% url 'tickets:azione_richiedente' ticket.pk %}" class="tkt-azioni-form">
-          {% csrf_token %}<input type="hidden" name="azione" value="riapri">
-          <textarea name="nota" rows="3" required placeholder="Cosa non funziona ancora?"></textarea>
-          <button type="submit" class="tkt-btn-sm tkt-btn-blue">Riapri il ticket</button>
-        </form>
-      </details>
+  <div class="tk2-grid2">
+    <div class="tk2-box tk2-col">
+      <h2 class="tk2-box-t" style="margin:0">Conversazione</h2>
+      {% include "tickets/components/conversazione.html" %}
+      {% if not ticket.is_chiuso %}{% if is_richiedente or is_gestore or is_admin %}
+      <div>
+        <div class="tk2-comp">
+          <button type="button" class="tk2-ibtn" title="Allega file o foto" data-tk2-apri="tk2-dlg-allegati">📎</button>
+          <textarea id="commento-testo" placeholder="Scrivi al tecnico…" aria-label="Scrivi un messaggio"></textarea>
+          <button type="button" class="tk2-btn tk2-btn-p" id="commento-submit">Invia</button>
+        </div>
+        <div class="tk2-note" id="commento-status" style="margin-top:4px"></div>
+      </div>
       {% else %}
-      <p class="tkt-azioni-testo">Nessuno l'ha ancora presa in carico: se non serve più puoi annullarla.</p>
-      <details class="tkt-azioni-dett">
-        <summary>Annulla la richiesta</summary>
-        <form method="post" action="{% url 'tickets:azione_richiedente' ticket.pk %}" class="tkt-azioni-form">
-          {% csrf_token %}<input type="hidden" name="azione" value="annulla">
-          <textarea name="nota" rows="2" placeholder="Motivo (facoltativo): si è risolto da solo, doppione…"></textarea>
-          <button type="submit" class="tkt-btn-sm tkt-btn-red">Conferma l'annullamento</button>
-        </form>
-      </details>
-      {% endif %}
+      <div class="tk2-note">Ticket aperto da un'altra persona: sei in sola lettura.</div>
+      {% endif %}{% endif %}
     </div>
-    {% endif %}
-    <div class="tkt-card">
-      <div class="tkt-card-title">Dettagli</div>
-      <div class="tkt-meta-row">
-        <div class="tkt-meta-item">
-          <span class="tkt-meta-key">Numero</span>
-          <span class="tkt-meta-val">{{ ticket.numero_ticket }}</span>
-        </div>
-        <div class="tkt-meta-item">
-          <span class="tkt-meta-key">Tipo</span>
-          <span class="tkt-meta-val"><span class="tkt-tipo tkt-tipo-{{ ticket.tipo }}">{{ ticket.label_tipo }}</span></span>
-        </div>
-        <div class="tkt-meta-item">
-          <span class="tkt-meta-key">Categoria</span>
-          <span class="tkt-meta-val">{{ ticket.label_categoria }}</span>
-        </div>
-        <div class="tkt-meta-item">
-          <span class="tkt-meta-key">Priorità</span>
-          <span class="tkt-meta-val"><span class="tkt-prio tkt-prio-{{ ticket.priorita }}">{{ ticket.label_priorita }}</span></span>
-        </div>
-        <div class="tkt-meta-item">
-          <span class="tkt-meta-key">Stato</span>
-          <span class="tkt-meta-val"><span class="tkt-badge tkt-badge-{{ ticket.stato }}">{{ ticket.label_stato }}</span></span>
-        </div>
-        <div class="tkt-meta-item">
-          <span class="tkt-meta-key">Richiedente</span>
-          <span class="tkt-meta-val">{% if richiedente_anagrafica_id %}<a href="{% url 'anagrafica:dipendente_detail' richiedente_anagrafica_id %}">{{ ticket.richiedente_nome|upper }}</a>{% else %}{{ ticket.richiedente_nome|upper }}{% endif %}{% if ticket.aperto_da_nome %}<br><small style="font-weight:500;color:#64748b;">aperto da {{ ticket.aperto_da_nome|upper }} per suo conto</small>{% endif %}</span>
-        </div>
+
+    <div class="tk2-col">
+      <div class="tk2-box"><h2 class="tk2-box-t">Chi se ne occupa</h2>
         {% if ticket.assegnato_a %}
-        <div class="tkt-meta-item">
-          <span class="tkt-meta-key">Assegnato a</span>
-          <span class="tkt-meta-val">{{ ticket.assegnato_a|upper }}</span>
-        </div>
-        {% endif %}
-        {% if ticket.delegato_fornitore %}
-        <div class="tkt-meta-item">
-          <span class="tkt-meta-key">Fornitore</span>
-          <span class="tkt-meta-val">{{ ticket.delegato_fornitore.ragione_sociale }}</span>
-        </div>
-        {% endif %}
-        <div class="tkt-meta-item">
-          <span class="tkt-meta-key">Apertura</span>
-          <span class="tkt-meta-val">{{ ticket.created_at|date:"d-m-Y H:i" }}</span>
-        </div>
-        {% if ticket.closed_at %}
-        <div class="tkt-meta-item">
-          <span class="tkt-meta-key">Chiusura</span>
-          <span class="tkt-meta-val">{{ ticket.closed_at|date:"d-m-Y H:i" }}</span>
-        </div>
+        <div style="display:flex;gap:10px;align-items:center"><span class="tk2-av lg">{{ ticket.assegnato_a|iniziali }}</span>
+          <div><b>{{ ticket.assegnato_a }}</b><div class="tk2-sub">{% if ticket.tipo == "IT" %}Team IT{% else %}Manutenzione{% endif %}{% if ticket.data_presa_in_carico %} · preso in carico il {{ ticket.data_presa_in_carico|date:"d/m H:i" }}{% endif %}</div></div></div>
+        {% elif ticket.delegato_fornitore %}
+        <div style="display:flex;gap:10px;align-items:center"><span class="tk2-av lg vuoto">D</span><div><b>{{ ticket.delegato_fornitore.ragione_sociale }}</b><div class="tk2-sub">Ditta esterna</div></div></div>
+        {% else %}
+        <div class="tk2-note">Ancora nessuno: il team riceve la richiesta e la assegna.</div>
         {% endif %}
       </div>
-    </div>
+      <div class="tk2-box"><h2 class="tk2-box-t">Dettagli</h2>
+        <div class="tk2-kv"><span>Categoria</span><span>{{ ticket.label_categoria }}</span></div>
+        {% if ticket.asset %}<div class="tk2-kv"><span>Dove</span><span><a class="tk2-num" href="{% url 'assets:asset_view' ticket.asset.pk %}">{{ ticket.asset.name }}</a> <span class="tk2-sub">{{ ticket.asset.asset_tag }}</span></span></div>
+        {% elif ticket.asset_descrizione_libera %}<div class="tk2-kv"><span>Dove</span><span>{{ ticket.asset_descrizione_libera }}</span></div>{% endif %}
+        <div class="tk2-kv"><span>Richiedente</span><span>{% if richiedente_anagrafica_id %}<a class="tk2-num" href="{% url 'anagrafica:dipendente_detail' richiedente_anagrafica_id %}">{{ ticket.richiedente_nome }}</a>{% else %}{{ ticket.richiedente_nome }}{% endif %}{% if ticket.aperto_da_nome %}<br><span class="tk2-sub">aperto da {{ ticket.aperto_da_nome }} per suo conto</span>{% endif %}</span></div>
+        <div class="tk2-kv"><span>Aperto il</span><span>{{ ticket.created_at|date:"d/m/Y H:i" }}</span></div>
+        {% if ticket.closed_at %}<div class="tk2-kv"><span>Chiuso il</span><span>{{ ticket.closed_at|date:"d/m/Y H:i" }}</span></div>{% endif %}
+        <div class="tk2-kv"><span>Allegati</span><span><button type="button" class="tk2-btn tk2-btn-sm" data-tk2-apri="tk2-dlg-allegati">{{ allegati|length }} · apri{% if n_da_validare and is_gestore %} ({{ n_da_validare }} da validare){% endif %}</button></span></div>
+      </div>
+      {% if mappe_ticket %}
+      <div class="tk2-box"><h2 class="tk2-box-t">Dove si trova</h2><div id="tkt-mappa"></div></div>
+      {% endif %}
     </div>
   </div>
 </div>
+
+<dialog class="tk2-dlg wide" id="tk2-dlg-allegati">
+  <div class="tk2-dlg-h"><b>Allegati</b><button type="button" class="tk2-dlg-x" data-tk2-chiudi aria-label="Chiudi">×</button></div>
+  <div class="tk2-dlg-b">{% include "tickets/components/allegati_card.html" with can_validate=is_gestore can_upload=True %}</div>
+</dialog>
+{% include "tickets/components/dialog_richiedente.html" %}
 
 {% if mappe_ticket %}
 {{ mappe_ticket|json_script:"mappe-ticket-data" }}
@@ -352,6 +113,7 @@ body.theme-dark .tkt-creato { background:rgba(22,163,74,.12); border-color:rgba(
 </script>
 {% endif %}
 <script>
+document.addEventListener('click', e => { const b = e.target.closest('[data-tk2-apri]'); if (b) document.getElementById(b.dataset.tk2Apri)?.showModal(); });
 const TICKET_ID = {{ ticket.pk }};
 const API_COMM  = "{% url 'tickets:api_commento' %}";
 const CSRF      = "{{ csrf_token }}";
@@ -372,13 +134,14 @@ document.getElementById('commento-submit')?.addEventListener('click', async () =
     const d = await r.json();
     if (d.ok) {
       document.getElementById('commento-testo').value = '';
-      st.textContent = 'Commento inviato.';
-      // Aggiungi commento alla lista senza reload
-      const box = document.querySelector('.tkt-commento-form');
-      const div = document.createElement('div');
-      div.className = 'tkt-commento';
-      div.innerHTML = `<div class="tkt-commento-header"><span class="tkt-commento-autore">${d.autore_nome}</span><span class="tkt-commento-date">${d.created_at}</span></div><div class="tkt-commento-testo">${d.testo.replace(/</g,'&lt;')}</div>`;
-      box.parentNode.insertBefore(div, box);
+      st.textContent = '';
+      const tl = document.getElementById('tk2-tl');
+      const ev = document.createElement('div');
+      ev.className = 'tk2-ev me';
+      const esc = v => String(v || '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+      const ini = (d.autore_nome || '?').split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase();
+      ev.innerHTML = `<span class="tk2-av me">${esc(ini)}</span><div><div class="tk2-meta">Tu · ${esc(d.created_at)}</div><div class="tk2-bub">${esc(d.testo)}</div></div>`;
+      tl.appendChild(ev);
     } else {
       st.textContent = d.error || 'Errore.';
     }

@@ -627,6 +627,7 @@ INSTALLED_APPS = [
     "report_conformita.apps.ReportConformitaConfig",
     "sistema_gestione.apps.SistemaGestioneConfig",
     "registro_ofi.apps.RegistroOfiConfig",
+    "smo.apps.SmoConfig",
     "presenti.apps.PresentiConfig",
     "produzione.apps.ProduzioneConfig",
     "glossario_tecnico.apps.GlossarioTecnicoConfig",
@@ -1026,6 +1027,10 @@ TASKS_PRIVATE_ROOT = Path(env("TASKS_PRIVATE_ROOT", str(BASE_DIR / "media_privat
 DOCUMENT_ENCRYPTION_KEY = env("DOCUMENT_ENCRYPTION_KEY", "")
 # Audit M12: chiavi precedenti (separate da virgola) ancora valide in lettura durante la rotazione.
 DOCUMENT_ENCRYPTION_OLD_KEYS = env_list("DOCUMENT_ENCRYPTION_OLD_KEYS", [])
+
+# Formazione › «Attestati da cartella»: cartelle che si possono leggere (separate da virgola).
+# Vuoto = qualsiasi percorso di rete UNC (doppia barra rovescia, server, condivisione), mai un disco locale.
+ATTESTATI_CARTELLE_CONSENTITE = env_list("ATTESTATI_CARTELLE_CONSENTITE", [])
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

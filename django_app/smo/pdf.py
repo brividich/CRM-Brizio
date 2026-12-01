@@ -1,0 +1,166 @@
+"""PDF della SMO con l'impaginazione del MOD.003 cartaceo (Rev. 3), compilato dai dati del portale.
+
+Stesse sezioni e stesso ordine del modulo: intestazione, articolo, tipologia modifica con le caselle, descrizione,
+firma redattore, firma esecutore, metodo di controllo, firma CQU. In più il numero SMO e, sotto ogni firma, la nota
+«firmato nel portale» con data e ora.
+"""
+from __future__ import annotations
+
+from io import BytesIO
+
+from django.utils import timezone
+from reportlab.lib.colors import HexColor, black
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.units import mm
+from reportlab.platypus import Paragraph
+from reportlab.pdfgen import canvas
+
+from .models import SchedaModifica as SMO
+
+GRIGIO = HexColor("#555555")
+_ST = ParagraphStyle("smo", fontName="Helvetica", fontSize=9.5, leading=12)
+
+
+def _dt(v) -> str:
+    return timezone.localtime(v).strftime("%d/%m/%Y %H:%M") if v else ""
+
+
+def _testo(c, x, y, w, testo, max_h):
+    """Paragrafo a capo automatico dentro ``w``; ritorna l'altezza usata (al massimo ``max_h``)."""
+    testo = (testo or "").replace("&", "&amp;").replace("<", "&lt;").replace("\n", "<br/>")
+    p = Paragraph(testo or "—", _ST)
+    _w, h = p.wrap(w, max_h)
+    if h > max_h:
+        p = Paragraph((testo[: int(len(testo) * max_h / h) - 3] + "…") if testo else "—", _ST)
+        _w, h = p.wrap(w, max_h)
+    p.drawOn(c, x, y - h)
+    return h
+
+
+def _casella(c, x, y, spuntata: bool):
+    c.rect(x, y - 1.2 * mm, 3.2 * mm, 3.2 * mm)
+    if spuntata:
+        c.setFont("Helvetica-Bold", 10)
+        c.drawString(x + 0.55 * mm, y - 0.6 * mm, "X")
+
+
+def _riga(c, x, y, etichetta, valore, w, spunta=None, max_h=14 * mm):
+    """Voce del modulo: casella + etichetta in grassetto + valore. Ritorna la y sotto la voce."""
+    if spunta is not None:
+        _casella(c, x, y, spunta)
+        xe = x + 5 * mm
+    else:
+        xe = x
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(xe, y, etichetta)
+    xv = xe + c.stringWidth(etichetta, "Helvetica-Bold", 10) + 3 * mm
+    h = _testo(c, xv, y + 3.2 * mm, x + w - xv, valore, max_h)
+    return y - max(h, 5 * mm) - 3 * mm
+
+
+def _box_firma(c, x, y, w, etichetta, nome, quando):
+    h = 13 * mm
+    c.rect(x, y - h, w, h)
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(x + 3 * mm, y - 6 * mm, "Data")
+    c.setFont("Helvetica", 10)
+    c.drawString(x + 14 * mm, y - 6 * mm, timezone.localtime(quando).strftime("%d/%m/%Y") if quando else "")
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(x + 62 * mm, y - 6 * mm, f"Firma / Timbro {etichetta}")
+    c.setFont("Helvetica", 10)
+    c.drawString(x + 62 * mm + c.stringWidth(f"Firma / Timbro {etichetta} ", "Helvetica-Bold", 10), y - 6 * mm, nome or "")
+    if quando:
+        c.setFont("Helvetica-Oblique", 7.5)
+        c.setFillColor(GRIGIO)
+        c.drawString(x + 62 * mm, y - 10.5 * mm, f"firmato nel portale NOVICROM HUB il {_dt(quando)}")
+        c.setFillColor(black)
+    return y - h - 4 * mm
+
+
+def render(smo: SMO) -> bytes:
+    buf = BytesIO()
+    c = canvas.Canvas(buf, pagesize=A4)
+    c.setTitle(f"{smo.numero} - Scheda Modifica Lavorazioni")
+    W, H = A4
+    L, R = 18 * mm, W - 18 * mm
+    w = R - L
+    y = H - 20 * mm
+
+    # Intestazione: titolo + riquadro redattore (come il modulo) + numero SMO
+    c.setFont("Helvetica-Bold", 15)
+    c.drawString(L, y, "SCHEDA MODIFICA LAVORAZIONI - SMO")
+    c.rect(L + 112 * mm, y - 9 * mm, w - 112 * mm, 15 * mm)
+    c.setFont("Helvetica", 10)
+    c.drawString(L + 114 * mm, y + 1 * mm, f"N° {smo.numero}")
+    c.drawString(L + 114 * mm, y - 6 * mm, f"Redattore  {smo.nome_redattore}")
+    y -= 17 * mm
+
+    c.rect(L, y - 11 * mm, w, 11 * mm)
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(L + 3 * mm, y - 7 * mm, "Articolo")
+    c.setFont("Helvetica", 10)
+    c.drawString(L + 21 * mm, y - 7 * mm, smo.pn[:30])
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(L + 80 * mm, y - 7 * mm, "Denominazione")
+    c.setFont("Helvetica", 10)
+    c.drawString(L + 108 * mm, y - 7 * mm, (smo.denominazione or "")[:28])
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(R - 26 * mm, y - 7 * mm, "ESP")
+    c.setFont("Helvetica", 10)
+    c.drawString(R - 17 * mm, y - 7 * mm, (smo.esponente or "")[:6])
+    y -= 17 * mm
+
+    c.rect(L + 30 * mm, y - 10 * mm, w - 60 * mm, 10 * mm)
+    c.setFont("Helvetica-Bold", 10)
+    c.drawCentredString(L + w / 2, y - 6.3 * mm, "TIPOLOGIA MODIFICA")
+    y -= 17 * mm
+
+    origine = smo.get_origine_display()
+    if smo.nc_id:
+        origine += f" · NC {smo.nc.protocollo}"
+    y = _riga(c, L, y, "Motivazione Modifica", f"{smo.motivazione}\n(origine: {origine})", w, spunta=True, max_h=20 * mm)
+    attr = ", ".join(p for p in [smo.attrezzatura.codice if smo.attrezzatura_id else "", smo.utensili] if p)
+    y = _riga(c, L, y, "Attrezzatura / Utensili", attr, w, spunta=smo.mod_attrezzatura, max_h=9 * mm)
+    prog = smo.programma
+    if smo.revisione_prima or smo.revisione_dopo:
+        prog += f"  (rev. {smo.revisione_prima or '?'} → {smo.revisione_dopo or '?'})"
+    if smo.programma_origine:
+        prog += f"  · da programma {smo.programma_origine}"
+    if smo.macchina:
+        prog += f"  · macchina {smo.macchina}"
+    y = _riga(c, L, y, "Programma", prog, w, spunta=smo.mod_programma, max_h=9 * mm)
+    y = _riga(c, L, y, "Ciclo – n° Fasi", smo.ciclo_fasi, w, spunta=smo.mod_ciclo, max_h=9 * mm)
+    nomi = ", ".join(a.nome for a in smo.allegati.all())
+    y = _riga(c, L, y, "Allegati", nomi, w, spunta=bool(nomi), max_h=9 * mm)
+    y = _riga(c, L, y, "Note", smo.note, w, spunta=bool(smo.note), max_h=9 * mm)
+    descr = smo.descrizione
+    if smo.esito_esecuzione:
+        descr += f"\nEseguito: {smo.esito_esecuzione}"
+    y = _riga(c, L, y, "Descrizione Modifica", descr, w, spunta=True, max_h=26 * mm)
+
+    y = _box_firma(c, L, y, w, "Redattore", smo.nome_redattore if smo.emessa_il else "", smo.emessa_il)
+    y = _box_firma(c, L, y, w, "Esecutore", smo.nome_eseguita_da if smo.eseguita_il else "", smo.eseguita_il)
+    y -= 2 * mm
+    metodo = smo.metodo_controllo
+    if smo.note_verifica and smo.esito_verifica:
+        metodo += f"\nEsito CQU ({smo.get_esito_verifica_display().lower()}): {smo.note_verifica}"
+    y = _riga(c, L, y, "Metodo Controllo", metodo, w, spunta=bool(smo.metodo_controllo), max_h=22 * mm)
+    _box_firma(c, L, y, w, "CQU", smo.nome_verificata_da, smo.verificata_il)
+
+    c.setFont("Helvetica", 7.5)
+    c.drawString(L, 12 * mm, "Costruzioni Novicrom srl MOD. 003 – SMO – Rev. 3 · compilato dal portale NOVICROM HUB")
+    stato = smo.get_stato_display().upper()
+    c.drawRightString(R, 12 * mm, f"Stato: {stato} · stampato il {timezone.localtime().strftime('%d/%m/%Y %H:%M')}")
+    if smo.stato == SMO.Stato.ANNULLATA:
+        c.saveState()
+        c.setFont("Helvetica-Bold", 60)
+        c.setFillColor(HexColor("#cc0000"))
+        c.translate(W / 2, H / 2)
+        c.rotate(35)
+        c.setFillAlpha(0.18)
+        c.drawCentredString(0, 0, "ANNULLATA")
+        c.restoreState()
+    c.showPage()
+    c.save()
+    return buf.getvalue()

@@ -60,7 +60,46 @@ _CODE_RE = re.compile(
     r")",
     re.IGNORECASE,
 )
-_REV_RE = re.compile(r"\bRev\.?\s*(\d+)", re.IGNORECASE)
+# Revisione nel nome, nei modi in cui la scrive la cartella SGI: «Rev.4», «_Rev.0» (l'underscore
+# è un carattere di parola, quindi \b non scattava), «REV.04», «rev00», «R04_Firmato», «Issue 0»,
+# «ed_5». Mai dentro una parola («Revisione», «Selezione ed Assunzione»: dopo serve una cifra).
+_REV_TOKEN = (
+    r"(?:(?<![A-Za-z])(?:Rev\.?|Issue|Ed\.?)[\s_]*(?P<n1>\d+)"
+    r"|(?<![A-Za-z0-9])R(?P<n2>\d{2})(?![0-9]))"
+)
+_REV_RE = re.compile(_REV_TOKEN, re.IGNORECASE)
+# Per toglierla dal titolo con i separatori attorno e le sigle di chi ha firmato subito dopo
+# («CN_01.21_Rev.4_APPROVATO» → «CN_01.21 APPROVATO», «CN_01.2020 Rev.23_LF» → «CN_01.2020»).
+_REV_TITOLO_RE = re.compile(r"[\s_]*" + _REV_TOKEN + r"(?-i:(?:_[A-Z]{2}(?![A-Za-z]))*)[\s_]*", re.IGNORECASE)
+# Stato della copia in coda al nome («_firmato», «- Approvato», «_APPROVATO CC+FR», «_Approved»):
+# non fa parte del titolo.
+_SUFFISSO_STATO_RE = re.compile(
+    r"[\s_\-]*(?<![A-Za-z])(?:firmat[oa]|approvat[oa]|approved|signed)(?-i:(?:\s+[A-Z]{1,3}(?:\+[A-Z]{1,3})*)?)\s*$",
+    re.IGNORECASE,
+)
+# Prefissi dei codici SGI: sempre maiuscoli («Mod.016» → «MOD.016»).
+_PREFISSO_CODICE_RE = re.compile(r"^(MTSI|MT|IDOR|IDPR|IDP|MOD|MSG|MQ|PQ|PG|IO)(?=[\s.\d])", re.IGNORECASE)
+
+
+def _numero_rev(m) -> str:
+    return (m.group("n1") or m.group("n2") or "") if m else ""
+
+
+def pulisci_titolo(titolo: str) -> str:
+    """Titolo senza revisione, sigle e stato della copia («_firmato», «Approvato»)."""
+    t = _REV_TITOLO_RE.sub(" ", titolo or "")
+    prima = None
+    while prima != t:
+        prima = t
+        t = _SUFFISSO_STATO_RE.sub("", t).rstrip(" _-.")
+    return re.sub(r"\s+", " ", t.strip(" _-.")).strip()
+
+
+def uniforma_codice(codice: str) -> str:
+    """Prefisso del codice SGI in maiuscolo; il resto com'è."""
+    return _PREFISSO_CODICE_RE.sub(lambda m: m.group(1).upper(), codice or "", count=1)
+
+
 _SUPERATO_RE = re.compile(r"(^|[\\/])SUPERAT", re.IGNORECASE)
 
 
@@ -74,7 +113,7 @@ def _safe_code(text: str) -> str:
     Per i fallback (nome file lungo) tronca e aggiunge un suffisso hash così resta
     univoco anche dopo il taglio.
     """
-    code = re.sub(r"\.\s+", ".", _norm_spaces(text))  # "MOD. 093" -> "MOD.093"
+    code = uniforma_codice(re.sub(r"\.\s+", ".", _norm_spaces(text)))  # "Mod. 093" -> "MOD.093"
     if len(code) <= 50:
         return code
     suffix = "~" + hashlib.sha1(text.encode("utf-8"), usedforsecurity=False).hexdigest()[:6]
@@ -89,16 +128,17 @@ def _fallback_parse(filename: str) -> dict:
     """
     stem = Path(filename).stem.lstrip("_ ").strip()
     m_rev = _REV_RE.search(stem)
-    revision = m_rev.group(1) if m_rev else ""
+    revision = _numero_rev(m_rev)
     before = stem[: m_rev.start()] if m_rev else stem
-    code = _safe_code(before.strip(" _-.") or stem)
-    title = _norm_spaces(_REV_RE.sub("", stem).strip(" _-.")) or code
+    code = _safe_code(_SUFFISSO_STATO_RE.sub("", before).strip(" _-.") or stem)
+    title = pulisci_titolo(stem) or code
     return {
         "code": code,
         "revision": revision,
         "title": title,
-        "document_type": DocumentType.ALTRO,
+        "document_type": tipo_da_nome(code, stem),
         "fallback": True,
+        "famiglia": tipo_da_nome(code, stem) != DocumentType.ALTRO,
     }
 
 
@@ -114,18 +154,35 @@ def parse_sgi_filename(filename: str) -> dict | None:
         return None
     code = _safe_code(m_code.group("code"))
     m_rev = _REV_RE.search(stem)
-    revision = m_rev.group(1) if m_rev else ""
-    rest = stem[m_code.end():]
-    rest = _REV_RE.sub("", rest)
-    title = _norm_spaces(rest.strip(" _-.")) or code
-    upper = code.upper()
+    revision = _numero_rev(m_rev)
+    title = pulisci_titolo(stem[m_code.end():]) or code
+    return {"code": code, "revision": revision, "title": title, "document_type": tipo_da_nome(code, stem),
+            "fallback": False}
+
+
+# Famiglie di documenti che non hanno un codice SGI ma si riconoscono dal nome.
+_FAMIGLIE = (
+    (re.compile(r"(?<![A-Za-z])(?:PdQ|Quality\s*Plan)(?![A-Za-z])", re.IGNORECASE), DocumentType.PDQ),
+    (re.compile(r"(?<![A-Za-z])(?:DVR|PEI)(?![A-Za-z])", re.IGNORECASE), DocumentType.DVR),
+    (re.compile(r"^MOE(?![A-Za-z])", re.IGNORECASE), DocumentType.MOE),
+    (re.compile(r"^MO-ID(?![A-Za-z])", re.IGNORECASE), DocumentType.MOID),
+)
+
+
+def tipo_da_nome(code: str, nome: str = "") -> str:
+    """Tipo del documento dal codice (MT, MTSI) o, per i nomi liberi, dalla famiglia
+    riconosciuta nel nome (piano della qualità, DVR/PEI, MOE, MO-ID)."""
+    upper = (code or "").upper()
     if upper.startswith("MTSI"):
-        doc_type = DocumentType.MTSI
-    elif upper.startswith("MT"):
-        doc_type = DocumentType.MT
-    else:
-        doc_type = DocumentType.ALTRO
-    return {"code": code, "revision": revision, "title": title, "document_type": doc_type, "fallback": False}
+        return DocumentType.MTSI
+    if upper.startswith("MT"):
+        return DocumentType.MT
+    if re.match(r"(IDOR|IDPR|IDP|MOD|MSG|MQ|PQ|PG|IO)[\s.\d]", upper):
+        return DocumentType.ALTRO
+    for regex, tipo in _FAMIGLIE:
+        if regex.search(nome or code or ""):
+            return tipo
+    return DocumentType.ALTRO
 
 
 def _category_from_path(path: Path, root: Path) -> str:
@@ -219,7 +276,7 @@ def dedup_candidates(parsed: list[dict]) -> tuple[list[dict], list[dict]]:
         # controllata, PROCEDURE_REFRESH_SGI_PREFER_PDF) e poi il nome file.
         per_title_winners: list[dict] = []
         for group in by_title.values():
-            ordered = sorted(group, key=lambda d: (_rev_int(d), _pdf_rank(d), d["file_name"]))
+            ordered = sorted(group, key=lambda d: (_rev_int(d), _pdf_rank(d), _firmato_rank(d), d["file_name"]))
             winner = ordered[-1]
             per_title_winners.append(winner)
             for it in ordered[:-1]:
@@ -239,16 +296,40 @@ def dedup_candidates(parsed: list[dict]) -> tuple[list[dict], list[dict]]:
             (d for d in per_title_winners if _rev_int(d) == max_rev),
             key=lambda d: d["file_name"],
         )
-        for w in per_title_winners:
+        usate: set[str] = set()
+        for w in sorted(per_title_winners, key=lambda d: d["file_name"]):
             if w is primary:
                 w["code"] = code
             else:
-                w["code"] = _safe_code(f"{code} {w.get('title', '')}".strip())
+                w["code"] = codice_variante(code, w.get("title", ""), primary.get("title", ""), usate)
                 w["disambiguated_from"] = code
             candidates.append(w)
 
     candidates.sort(key=lambda d: d["code"])
     return candidates, conflicts
+
+
+def codice_variante(code: str, titolo: str, titolo_principale: str, usate: set[str] | None = None) -> str:
+    """Codice corto per un documento diverso che ha lo stesso codice di un altro nella cartella:
+    «MOD.007» + «D - Scheda Utensili TNC» → «MOD.007-D», «MOD.185» + «ENG - NDA…» → «MOD.185-ENG».
+    La sigla è la prima parola breve del titolo che non c'è nel titolo del documento principale;
+    se non ce n'è una, una lettera (B, C, …)."""
+    usate = usate if usate is not None else set()
+    parole_principale = {p.lower() for p in re.split(r"[\s_\-]+", titolo_principale or "") if p}
+    sigla = ""
+    for parola in re.split(r"[\s_\-]+", titolo or ""):
+        pulita = re.sub(r"[^A-Za-z0-9]", "", parola)
+        if pulita and len(pulita) <= 6 and pulita.lower() not in parole_principale:
+            sigla = pulita.upper()
+            break
+    candidati = [sigla] if sigla else []
+    candidati += [chr(c) for c in range(ord("B"), ord("Z") + 1)]
+    for s in candidati:
+        nuovo = _safe_code(f"{code}-{s}")
+        if nuovo.upper() not in usate:
+            usate.add(nuovo.upper())
+            return nuovo
+    return _safe_code(f"{code} {titolo}".strip())
 
 
 def sgi_extensions() -> set[str]:
@@ -273,6 +354,12 @@ def _pdf_rank(info: dict) -> int:
     if not getattr(settings, "PROCEDURE_REFRESH_SGI_PREFER_PDF", True):
         return 0
     return int(str(info.get("file_name", "")).lower().endswith(".pdf"))
+
+
+def _firmato_rank(info: dict) -> int:
+    """1 per la copia firmata/approvata (a parità di revisione vince lei: «R04_Firmato» su «REV.04»)."""
+    return int(bool(_SUFFISSO_STATO_RE.search(Path(str(info.get("file_name", ""))).stem)
+                    or re.search(r"(?i)(?<![a-z])(firmat[oa]|approvat[oa]|approved)(?![a-z])", str(info.get("file_name", "")))))
 
 
 def scan_share_candidates(
@@ -323,6 +410,7 @@ def upsert_candidate(info: dict) -> tuple[str, bool]:
     ``import_sgi_da_share`` sia dal task di sincronizzazione automatica
     ``run_sgi_auto_sync``.
     """
+    _rinomina_se_stesso_file(info)
     doc, doc_created = ProcedureDocument.objects.get_or_create(
         code=info["code"],
         defaults={
@@ -348,6 +436,15 @@ def upsert_candidate(info: dict) -> tuple[str, bool]:
         if "sezione" in info and doc.sezione != info["sezione"]:
             doc.sezione = info["sezione"]
             campi.append("sezione")
+        # Titolo e tipo seguono il nome del file, se nessuno li ha scelti a mano e il
+        # documento è tutto della cartella (mai in presa visione né assegnato).
+        if not doc.nome_bloccato and (info.get("title") or info.get("document_type")) and _doc_is_import_child(doc):
+            if info.get("title") and doc.title != info["title"]:
+                doc.title = info["title"][:300]
+                campi.append("title")
+            if info.get("document_type") and doc.document_type != info["document_type"]:
+                doc.document_type = info["document_type"]
+                campi.append("document_type")
         if campi:
             doc.save(update_fields=[*campi, "updated_at"])
 
@@ -360,6 +457,19 @@ def upsert_candidate(info: dict) -> tuple[str, bool]:
         file_date = timezone.localdate()
         file_hash = ""
 
+    if doc.nome_bloccato and not doc_created:
+        # Revisione corretta a mano: lo stesso file resta quella revisione, senza crearne una
+        # «nuova» perché il nome dice un'altra cosa.
+        corrente = doc.revisions.filter(is_current=True).first()
+        if corrente is not None and corrente.file_name == info["file_name"]:
+            if corrente.source_path == info["path"] and corrente.file_hash == file_hash and file_hash:
+                return "unchanged", False
+            corrente.source_type = SourceType.FILESERVER
+            corrente.source_path = info["path"]
+            corrente.file_hash = file_hash
+            corrente.save()
+            return doc_state, False
+    _adotta_revisione_senza_codice(doc, info)
     rev, rev_created = ProcedureRevision.objects.get_or_create(
         document=doc,
         revision_code=info["revision"],
@@ -394,6 +504,182 @@ def upsert_candidate(info: dict) -> tuple[str, bool]:
         rev.is_current = True
     rev.save()
     return doc_state, rev_created
+
+
+def _rinomina_se_stesso_file(info: dict) -> bool:
+    """Il codice letto dal nome è cambiato (regole del parser nuove: codici corti, prefissi
+    maiuscoli) ma il file è lo stesso di un documento già in libreria: si rinomina quello
+    invece di crearne un doppione."""
+    if not info.get("file_name") or ProcedureDocument.objects.filter(code__iexact=info["code"]).exists():
+        return False
+    rev = (
+        ProcedureRevision.objects.filter(
+            is_current=True, file_name=info["file_name"], source_type=SourceType.FILESERVER,
+            document__is_active=True, document__requires_acknowledgement=False,
+        )
+        .select_related("document")
+        .first()
+    )
+    if rev is None or (info.get("path") and rev.source_path and rev.source_path != info["path"]):
+        return False
+    doc = rev.document
+    doc.code = info["code"]
+    doc.save(update_fields=["code", "updated_at"])
+    return True
+
+
+def _adotta_revisione_senza_codice(doc, info: dict) -> bool:
+    """Lo stesso file era entrato con la revisione vuota (nome non letto bene, es. «_Rev.0»):
+    gli si dà il codice giusto invece di creare una «nuova revisione» che non esiste, e si
+    corregge il titolo se conteneva «Rev.N»."""
+    codice = str(info.get("revision") or "")
+    if not codice:
+        return False
+    revisioni = list(doc.revisions.all())
+    if any((r.revision_code or "") == codice for r in revisioni):
+        return False
+    vuota = next(
+        (r for r in revisioni if not (r.revision_code or "").strip() and r.file_name == info.get("file_name")),
+        None,
+    )
+    if vuota is None:
+        return False
+    vuota.revision_code = codice
+    vuota.save(update_fields=["revision_code"])
+    if _REV_RE.search(doc.title or "") and info.get("title"):
+        doc.title = info["title"]
+        doc.save(update_fields=["title", "updated_at"])
+    return True
+
+
+def ripara_revisioni_nel_nome(Documento, Revisione, Assegnazione) -> list[str]:
+    """Corregge i documenti importati prima che «_Rev.N» fosse letto (revisione vuota,
+    «Rev.N» nel titolo o nel codice). Usata dalla migrazione 0018; tocca solo documenti
+    figli dell'import (file dalla cartella, nessuna presa visione, mai assegnati).
+    Ritorna una riga per documento corretto."""
+    fatti: list[str] = []
+    righe = []
+    for doc in Documento.objects.filter(is_active=True):
+        revisioni = list(Revisione.objects.filter(document=doc))
+        cur = next((r for r in revisioni if r.is_current), None)
+        if cur is None or not cur.file_name or cur.source_type != SourceType.FILESERVER:
+            continue
+        if doc.requires_acknowledgement or any(r.source_type != SourceType.FILESERVER for r in revisioni):
+            continue
+        if Assegnazione.objects.filter(revision__document=doc).exists():
+            continue
+        info = parse_sgi_filename(cur.file_name) or _fallback_parse(cur.file_name)
+        if not info["revision"] or (cur.revision_code or "").strip():
+            continue
+        righe.append((doc, cur, info))
+    # La revisione più alta prima: diventa il documento che resta quando due file sono
+    # lo stesso documento in revisioni diverse (es. «PdQ_CN_01.14_Rev.02» e «_Rev.03»).
+    righe.sort(key=lambda t: -_rev_code_to_int(t[2]["revision"]))
+    for doc, cur, info in righe:
+        if info["code"].upper() == doc.code.upper():
+            cur.revision_code = info["revision"]
+            cur.save(update_fields=["revision_code"])
+            if _REV_RE.search(doc.title or ""):
+                doc.title = info["title"]
+                doc.save(update_fields=["title", "updated_at"])
+            fatti.append(f"{doc.code}: revisione {info['revision']}")
+            continue
+        if not _REV_RE.search(doc.code):
+            continue  # codice diverso per altri motivi (codici doppi disambiguati): non è questo errore
+        dest = Documento.objects.filter(code__iexact=info["code"]).first()
+        if dest is None:
+            vecchio = doc.code
+            doc.code = info["code"]
+            doc.title = info["title"]
+            doc.save(update_fields=["code", "title", "updated_at"])
+            cur.revision_code = info["revision"]
+            cur.save(update_fields=["revision_code"])
+            fatti.append(f"{vecchio} → {doc.code} rev. {info['revision']}")
+        else:
+            stessa = Revisione.objects.filter(document=dest, revision_code=info["revision"]).first()
+            if stessa is not None:
+                # Stessa revisione, altra copia (es. «R04_Firmato» accanto a «REV.04»): resta
+                # un documento solo e la revisione punta alla copia firmata.
+                if stessa.source_type == SourceType.FILESERVER and not Assegnazione.objects.filter(revision=stessa).exists():
+                    Revisione.objects.filter(pk=stessa.pk).update(
+                        source_path=cur.source_path, file_name=cur.file_name, file_hash=cur.file_hash
+                    )
+                esito = f"{doc.code} → stessa revisione {info['revision']} di {dest.code} (doppione disattivato)"
+            else:
+                corrente = Revisione.objects.filter(document=dest, is_current=True).first()
+                in_vigore = corrente is None or _rev_code_to_int(info["revision"]) > _rev_code_to_int(corrente.revision_code)
+                if in_vigore:
+                    Revisione.objects.filter(document=dest).update(is_current=False)
+                Revisione.objects.filter(pk=cur.pk).update(document=dest, revision_code=info["revision"], is_current=in_vigore)
+                esito = f"{doc.code} → revisione {info['revision']} di {dest.code} (doppione disattivato)"
+            doc.is_active = False
+            doc.save(update_fields=["is_active", "updated_at"])
+            fatti.append(esito)
+    return fatti
+
+
+def uniforma_nomi_documenti(Documento) -> list[str]:
+    """Prefissi dei codici in maiuscolo («Mod.016» → «MOD.016») e titoli senza revisione,
+    sigle e stato della copia («_firmato», «- Approvato»). Usata dalla migrazione 0019."""
+    fatti: list[str] = []
+    for doc in Documento.objects.filter(is_active=True):
+        campi = []
+        codice = uniforma_codice(doc.code)
+        if codice != doc.code and not Documento.objects.filter(code=codice).exclude(pk=doc.pk).exists():
+            fatti.append(f"codice {doc.code} → {codice}")
+            doc.code = codice
+            campi.append("code")
+        titolo = pulisci_titolo(doc.title)
+        if titolo and titolo != doc.title:
+            fatti.append(f"titolo di {doc.code}: «{doc.title}» → «{titolo}»")
+            doc.title = titolo
+            campi.append("title")
+        if campi:
+            doc.save(update_fields=[*campi, "updated_at"])
+    return fatti
+
+
+def allinea_documenti_alla_cartella(Documento, Revisione, Assegnazione, *, scrivi: bool = True) -> list[str]:
+    """Migrazione 0020: per i documenti tutti della cartella (file dalla share, nessuna presa
+    visione, mai assegnati, nome non scelto a mano) titolo e tipo come dice il nome del file,
+    e codici corti per i documenti diversi con lo stesso codice («MOD.007 D - Scheda…» →
+    «MOD.007-D»). ``scrivi=False`` dice solo cosa cambierebbe."""
+    fatti: list[str] = []
+    docs = list(Documento.objects.filter(is_active=True))
+    per_codice = {d.code.upper(): d for d in docs}
+    usate = {d.code.upper() for d in Documento.objects.all()}
+    for doc in docs:
+        if getattr(doc, "nome_bloccato", False) or doc.requires_acknowledgement:
+            continue
+        revisioni = list(Revisione.objects.filter(document=doc))
+        cur = next((r for r in revisioni if r.is_current), None)
+        if cur is None or not cur.file_name or any(r.source_type != SourceType.FILESERVER for r in revisioni):
+            continue
+        if Assegnazione.objects.filter(revision__document=doc).exists():
+            continue
+        info = parse_sgi_filename(cur.file_name) or _fallback_parse(cur.file_name)
+        campi = []
+        principale = per_codice.get(info["code"].upper())
+        if (
+            principale is not None and principale.pk != doc.pk
+            and doc.code.upper().startswith(info["code"].upper() + " ")
+            and not _REV_RE.search(doc.code)  # copie con la revisione nel codice: le sistema la 0018
+        ):
+            codice = codice_variante(info["code"], info["title"], principale.title, usate)
+            fatti.append(f"codice {doc.code} → {codice}")
+            doc.code = codice
+            campi.append("code")
+        if info["title"] and doc.title != info["title"]:
+            fatti.append(f"titolo di {doc.code}: «{doc.title}» → «{info['title']}»")
+            doc.title = info["title"][:300]
+            campi.append("title")
+        if info["document_type"] != doc.document_type:
+            fatti.append(f"tipo di {doc.code}: {doc.document_type} → {info['document_type']}")
+            doc.document_type = info["document_type"]
+            campi.append("document_type")
+        if campi and scrivi:
+            doc.save(update_fields=[*campi, "updated_at"])
+    return fatti
 
 
 def _doc_is_import_child(doc) -> bool:

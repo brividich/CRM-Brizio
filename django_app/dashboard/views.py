@@ -915,6 +915,13 @@ EMPLOYEE_BOARD_WIDGETS = [
         "role_required": ["capo commessa", "capo_commessa", "car", "capo reparto", "amministrazione", "admin"],
     },
     {
+        "id": "formazione_giorno",
+        "title": "Formazione del giorno",
+        "icon": "static:core/img/module-icons/anagrafica.svg",
+        "description": "Chi ha partecipato a un corso dall'ultimo giorno lavorativo a ieri (amministrazione)",
+        "default_params": {"max_items": 8},
+    },
+    {
         "id": "notifiche",
         "title": "Notifiche",
         "icon": "static:core/img/module-icons/notizie.svg",
@@ -936,6 +943,7 @@ _EMPLOYEE_WIDGET_MODULE_ICON_ALIASES = {
     "progetti_capo": ("tasks", "task", "vrf-kickoff", "kickoff"),
     "anomalie_gestione": ("gestione-anomalie", "anomalie", "anomalia"),
     "notifiche": ("notizie", "notizia", "news"),
+    "formazione_giorno": ("formazione", "anagrafica"),
 }
 
 EMPLOYEE_BOARD_DEFAULT_LAYOUT = [
@@ -950,6 +958,7 @@ EMPLOYEE_BOARD_DEFAULT_LAYOUT = [
     "assenze_da_approvare",
     "anomalie_gestione",
     "progetti_capo",
+    "formazione_giorno",
     "notifiche",
 ]
 
@@ -1297,6 +1306,26 @@ def _board_data_progetti(legacy_user_id: int | None, params: dict) -> list[dict]
         return []
 
 
+def _puo_formazione_giorno(request) -> bool:
+    try:
+        from anagrafica.views_formazione_giorno import puo_vedere_formazione_giorno
+
+        return puo_vedere_formazione_giorno(request)
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _board_data_formazione_giorno(params: dict) -> dict:
+    """Riquadro «Formazione del giorno»: stessi numeri della pagina e della mail (riepilogo unico)."""
+    try:
+        from anagrafica.services.formazione_giorno import cruscotto
+
+        return cruscotto(min(int(params.get("max_items") or 8), MAX_BOARD_WIDGET_ITEMS))
+    except Exception:
+        logger.exception("dashboard: riquadro formazione del giorno non disponibile")
+        return {"errore": True}
+
+
 def _board_data_anomalie(legacy_user: Any, is_admin: bool, params: dict) -> list[dict]:
     if not legacy_user:
         return []
@@ -1583,6 +1612,7 @@ def _board_data_procedure_refresh(request_user: Any, params: dict) -> dict:
         show_confirmed = bool(params.get("show_confirmed", False))
         qs = (
             ProcedureAssignment.objects.filter(user=request_user)
+            .exclude(campaign__status="draft")  # refresh in bozza: nessuno è stato ancora avvisato
             .select_related("campaign", "revision__document")
             .order_by("due_date", "-assigned_at")
         )
@@ -1742,6 +1772,8 @@ def _get_employee_board_widget_data(
         return _board_data_anomalie(legacy_user, is_admin, params)
     if widget_id == "notifiche":
         return _board_data_notifiche(legacy_user_id, params)
+    if widget_id == "formazione_giorno":
+        return _board_data_formazione_giorno(params)
     return None
 
 
@@ -1751,7 +1783,8 @@ def _build_employee_board_context(request, *, primary_dashboard: bool) -> dict[s
     legacy_user_id = int(legacy_user.id) if legacy_user else None
     display_name = request.user.get_full_name() or getattr(legacy_user, "nome", "") or request.user.get_username()
     anomalie_access = _anomalie_access_flags(request)
-    widget_visibility = {"anomalie_gestione": anomalie_access["can_view_anomalie_list"]}
+    widget_visibility = {"anomalie_gestione": anomalie_access["can_view_anomalie_list"],
+                         "formazione_giorno": _puo_formazione_giorno(request)}
 
     board_cfg = _load_employee_board_config(legacy_user_id)
     widget_configs = board_cfg.get("widget_configs") or {}
@@ -1955,6 +1988,8 @@ def api_employee_board_data(request):
         return JsonResponse({"ok": False, "error": "widget_id non valido."}, status=400)
     if widget_id == "anomalie_gestione" and not _anomalie_access_flags(request)["can_view_anomalie_list"]:
         return JsonResponse({"ok": False, "error": "forbidden"}, status=403)
+    if widget_id == "formazione_giorno" and not _puo_formazione_giorno(request):
+        return JsonResponse({"ok": False, "error": "forbidden"}, status=403)
 
     board_cfg = _load_employee_board_config(legacy_user_id)
     widget_def = _widget_def_map().get(widget_id)
@@ -1981,7 +2016,8 @@ def employee_board_pdf(request):
     legacy_user_id = int(legacy_user.id) if legacy_user else None
     display_name = request.user.get_full_name() or getattr(legacy_user, "nome", "") or request.user.get_username()
     anomalie_access = _anomalie_access_flags(request)
-    widget_visibility = {"anomalie_gestione": anomalie_access["can_view_anomalie_list"]}
+    widget_visibility = {"anomalie_gestione": anomalie_access["can_view_anomalie_list"],
+                         "formazione_giorno": _puo_formazione_giorno(request)}
 
     board_cfg = _load_employee_board_config(legacy_user_id)
     widget_configs = board_cfg.get("widget_configs") or {}
@@ -2227,7 +2263,7 @@ def _hub_kpi_cards(ctx: dict, request=None) -> list[dict]:
         da_confermare = ProcedureAssignment.objects.filter(
             user=request.user,
             status__in=[AssignmentStatus.ASSIGNED, AssignmentStatus.OPENED, AssignmentStatus.OVERDUE],
-        ).count()
+        ).exclude(campaign__status="draft").count()
         kpis.append({
             "kpi_key": "procedure",
             "label": "Procedure da confermare",

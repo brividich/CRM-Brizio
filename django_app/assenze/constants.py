@@ -42,6 +42,8 @@ PRESENZA_PRESET = (
      "pause": (("12:00", "13:00"), ("13:00", "14:00"))},
     {"nome": "Turno normale 2", "icona": "giorno", "entrata": "09:00", "uscita": "18:00",
      "pause": (("13:00", "14:00"),)},
+    {"nome": "Giornata lunga", "icona": "giorno", "entrata": "08:00", "uscita": "18:00",
+     "pause": (("12:00", "14:00"),)},
 )
 
 # Limite Permesso (stesso giorno). "0.30h" = 30 minuti (vedi spec). Nessun tetto

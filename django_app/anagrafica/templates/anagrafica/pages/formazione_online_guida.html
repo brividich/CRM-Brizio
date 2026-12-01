@@ -47,6 +47,7 @@
       <a class="fmd-data-link" href="#dopo-il-corso">Dopo il corso</a>
       <a class="fmd-data-link" href="#dispense">Le dispense dei corsi</a>
       <a class="fmd-data-link" href="#verifica">Verificare un attestato</a>
+      {% if parte_giorno %}<a class="fmd-data-link" href="#formazione-del-giorno">Formazione del giorno</a>{% endif %}
       {% if parte_hr %}
       <a class="fmd-data-link" href="#creare">Creare un corso</a>
       <a class="fmd-data-link" href="#contenuti">Slide, moduli, import</a>
@@ -226,7 +227,7 @@
         <li><strong>Codice per riprendere</strong>: subito dopo la registrazione una pagina mostra il codice in grande («Ho preso nota, inizia il corso»); se la persona è abbinata a un dipendente con email, il codice arriva anche per email. Il codice resta in cima alle slide.</li>
         <li><strong>Riprendere</strong>: dallo stesso telefono il corso riparte da solo per 30 giorni dalla prima slide non vista (e il video dal punto in cui si era fermato), anche dopo aver chiuso il browser. Chi si registra di nuovo con la stessa matricola e lo stesso cognome riprende la partecipazione non finita invece di ricominciare. Da un altro telefono: «Hai già iniziato su un altro telefono?» → codice e cognome.</li>
         <li><strong>Locandina con QR</strong>: dal riquadro del link pubblico (corso o edizione), dalla lezione online o dalle fasi della sessione in aula, «Locandina» apre un foglio A4 da stampare con titolo, date o scadenza, durata e il QR: link aperto per i corsi online, firma in aula per le edizioni in presenza, lezione nel portale se il link aperto non c'è. Con più QR possibili si sceglie in alto.</li>
-        <li><strong>Lezione online e altri canali</strong>: nella tabella della lezione di una sessione, chi ha completato dal link aperto o dal corso online mostra slide, tempo e punteggio di quel percorso («con il link aperto»). Se la lezione usa slide copiate nella sessione compare l'avviso «Due materiali diversi»: con «Usa il materiale del corso» il materiale torna uno solo.</li>
+        <li><strong>Lezione online e altri canali</strong>: nella tabella della lezione di una sessione, chi ha completato dal link aperto o dal corso online mostra slide, tempo, tentativi e punteggio di quel percorso («con il link aperto», «con il corso online»): il nome apre la scheda della persona, «link aperto» la sua risposta al quiz, «corso online» il registro e-learning del corso. «Senza dettaglio del percorso» = completamento a libretto di cui il portale non ha slide e tempo (link aperto prima del 26-11, import o registrazione a mano). Il CSV «Avanzamento» riporta «Esito», «Completato con», «Data completamento» e «Note». Se la lezione usa slide copiate nella sessione compare l'avviso «Due materiali diversi»: con «Usa il materiale del corso» il materiale torna uno solo.</li>
         <li><strong>Abbinamento non riuscito</strong>: se il nome scritto dal link aperto non viene abbinato, la persona vede «Quiz superato: l'ufficio HR verifica i tuoi dati» e l'HR registra il corso dalla scheda «Link aperto».</li>
         <li><strong>Una consegna sola</strong>: il quiz del link aperto si consegna una volta (doppio clic, pagina ricaricata o un'altra scheda non contano due volte); chi ha completato non lo rifà, nemmeno registrandosi di nuovo: vede «Corso già completato» e il materiale.</li>
         <li><strong>Un corso, un completamento</strong>: chi completa il corso dal link aperto o dal portale risulta completato anche nella <strong>sessione online</strong> dello stesso corso a cui è iscritto (iscrizione «Completato», completamento collegato alla sessione). In «I miei corsi online» il corso compare una volta sola.</li>
@@ -275,6 +276,22 @@
         <li>questionario di gradimento: attivo sì/no e domande, una per riga;</li>
         <li>chi conferma le regole FAD (RSPP), modificabile solo dall'amministratore;</li>
         <li>percorso di LibreOffice per l'import PowerPoint.</li>
+      </ul>
+    </section>
+    {% endif %}
+
+    {% if parte_giorno %}
+    <section class="fmd-panel elg-sec" id="formazione-del-giorno">
+      <h2><svg class="fmd-ico"><use href="#i-clipboard"/></svg>Formazione del giorno</h2>
+      <ul>
+        <li>Pagina <strong>Formazione del giorno</strong> (menu Formazione, Ctrl+K): chi ha partecipato a un corso dall'<strong>ultimo giorno lavorativo a ieri</strong>. Il lunedì comprende anche sabato e domenica. I giorni lavorativi vengono dal calendario di Assenze (festivi, chiusure, sabato lavorativo).</li>
+        <li><strong>Come</strong>: corso online, link aperto e lezione online ci sono sempre; l'<strong>aula</strong> solo per i corsi con «Presenze in aula nel riepilogo per l'amministrazione» (scheda del corso).</li>
+        <li><strong>Esito</strong>: Completato, Test superato, Test non superato, Presente, Presenza parziale, In corso. Chi è entrato dal link aperto senza essere riconosciuto compare col nome scritto e la nota «da abbinare alla persona».</li>
+        <li><strong>Orario e minuti</strong> compaiono solo se il portale li ha registrati per quel giorno: sempre per il corso online, per link aperto e lezione online solo se la persona ha iniziato e finito nello stesso giorno, per l'aula dal registro presenze.</li>
+        <li>Filtri per date (massimo 62 giorni), reparto, corso e «Come»; «Esporta» scarica Excel o PDF con gli stessi filtri.</li>
+        <li><strong>Mail del mattino</strong>: alle 8:00 dei giorni lavorativi, con l'Excel allegato e il link alla pagina. Parte anche senza partecipazioni («Nessuna formazione»). Destinatari solo quelli del flusso «Formazione del giorno» in Automazioni › Task pianificati (nessun ripiego sugli amministratori).</li>
+        <li><strong>Riquadro in home</strong> («Formazione del giorno», nascondibile da «Personalizza») e nella scheda dashboard: stessi numeri della pagina, aggiornati ogni 10 minuti.</li>
+        <li>Permesso: «Formazione - Formazione del giorno» nel pannello Accessi; si dà all'amministrazione senza aprirle il resto della formazione.</li>
       </ul>
     </section>
     {% endif %}

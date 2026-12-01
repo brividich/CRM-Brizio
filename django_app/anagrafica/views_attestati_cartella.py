@@ -1,0 +1,356 @@
+"""«Attestati da cartella»: carica in blocco gli attestati di una cartella di rete.
+
+Flusso: indica la cartella → il worker la legge (anteprima con persona, corso, data ed esito
+per ogni file) → si sistemano le sottocartelle e i file «da completare» → «Carica» collega
+ogni attestato al suo completamento o lo crea. Servizio in ``services.attestati_cartella``.
+
+Vedere serve il permesso di vista della formazione; leggere, correggere e caricare quello di
+modifica (``_can_edit_formazione``). Si leggono solo cartelle di rete (UNC): una lettera di unità
+o un percorso locale del server non sono ammessi, a meno che non siano nell'elenco
+``ATTESTATI_CARTELLE_CONSENTITE`` delle impostazioni.
+"""
+from __future__ import annotations
+
+import logging
+import mimetypes
+import re
+from datetime import date
+
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db.models import Q
+from django.http import FileResponse, Http404, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+
+logger = logging.getLogger(__name__)
+
+PER_PAGINA = 100
+
+
+def _helpers():
+    from .views import _helpers as h
+
+    return h
+
+
+def cartella_ammessa(cartella: str) -> tuple[bool, str]:
+    """Solo percorsi di rete ``\\\\server\\condivisione\\…`` (o quelli elencati nelle impostazioni)."""
+    c = (cartella or "").strip().rstrip("\\/")
+    if not c:
+        return False, "Indica la cartella."
+    if len(c) > 500:
+        return False, "Percorso troppo lungo."
+    if any(p == ".." for p in re.split(r"[\\/]", c)):
+        return False, "Il percorso non può contenere «..»."
+    consentite = [x.strip().rstrip("\\/").casefold() for x in getattr(settings, "ATTESTATI_CARTELLE_CONSENTITE", []) if x.strip()]
+    if consentite:
+        if any(c.casefold() == x or c.casefold().startswith(x + "\\") or c.casefold().startswith(x + "/") for x in consentite):
+            return True, ""
+        return False, "Cartella non tra quelle consentite dalle impostazioni del portale."
+    if not re.match(r"^\\\\[^\\/]+[\\/][^\\/]+", c):
+        return False, "Indica un percorso di rete, per esempio \\\\server\\cartella\\corsi."
+    return True, ""
+
+
+def _accoda(funzione: str, *args) -> bool:
+    from .tasks import _accoda_attestati_cartella
+
+    return _accoda_attestati_cartella(funzione, *args)
+
+
+def _audit(request, azione: str, dettaglio: dict) -> None:
+    _helpers()._audit_safe(request, azione, "formazione", dettaglio)
+
+
+# ── Pagine ───────────────────────────────────────────────────────────────────
+
+@login_required
+def attestati_cartella(request):
+    """Elenco delle letture + nuova lettura + completamenti ancora senza attestato."""
+    from .models import AttestatiCartellaLotto as L
+    from .services.attestati_cartella import completamenti_senza_attestato
+
+    h = _helpers()
+    if not h._can_view_formazione(request):
+        messages.error(request, "Non hai i permessi per visualizzare la sezione formazione.")
+        return redirect("anagrafica:index")
+    puo = h._can_edit_formazione(request)
+
+    if request.method == "POST":
+        if not puo:
+            messages.error(request, "Per leggere una cartella serve il permesso di modifica della formazione.")
+            return redirect("anagrafica:formazione_attestati_cartella")
+        cartella = (request.POST.get("cartella") or "").strip().rstrip("\\/")
+        ok, motivo = cartella_ammessa(cartella)
+        if not ok:
+            messages.error(request, motivo)
+            return redirect("anagrafica:formazione_attestati_cartella")
+        if L.objects.filter(stato__in=(L.IN_CODA, L.IN_LETTURA, L.IN_CARICAMENTO), cartella__iexact=cartella).exists():
+            messages.error(request, "Questa cartella è già in lettura: attendi che finisca.")
+            return redirect("anagrafica:formazione_attestati_cartella")
+        lotto = L.objects.create(cartella=cartella, creato_da=request.user)
+        accodata = _accoda("run_attestati_cartella_lettura", lotto.pk)
+        _audit(request, "attestati_cartella_lettura", {"lotto_id": lotto.pk, "cartella": cartella, "accodata": accodata})
+        if not accodata:
+            messages.error(request, "Lettura non avviata: il servizio di elaborazione in background non risponde.")
+        return redirect("anagrafica:formazione_attestati_cartella_lotto", lotto_id=lotto.pk)
+
+    lotti = list(L.objects.select_related("creato_da").order_by("-creato_il")[:15])
+    return render(request, "anagrafica/pages/formazione_attestati_cartella.html", {
+        "page_title": "Attestati da cartella",
+        "puo_modificare": puo,
+        "lotti": lotti,
+        "ultima_cartella": lotti[0].cartella if lotti else "",
+        "senza_attestato": completamenti_senza_attestato(),
+    })
+
+
+def _filtra(lotto, request):
+    qs = lotto.righe.select_related("corso", "record")
+    esito = request.GET.get("esito") or ""
+    if esito == "attestati":
+        qs = qs.filter(tipo_documento="ATTESTATO")
+    elif esito:
+        qs = qs.filter(esito=esito)
+    sotto = request.GET.get("cartella")
+    if sotto is not None and sotto != "":
+        qs = qs.filter(sottocartella=sotto)
+    q = (request.GET.get("q") or "").strip()
+    if q:
+        qs = qs.filter(Q(percorso__icontains=q) | Q(persona_nome__icontains=q))
+    return qs.order_by("percorso"), esito, sotto or "", q
+
+
+@login_required
+def attestati_cartella_lotto(request, lotto_id: int):
+    from .models import AttestatiCartellaLotto as L
+    from .models import AttestatiCartellaRiga as R
+    from .models_formazione import TrainingCourse
+    from .services import attestati_cartella as svc
+
+    h = _helpers()
+    if not h._can_view_formazione(request):
+        messages.error(request, "Non hai i permessi per visualizzare la sezione formazione.")
+        return redirect("anagrafica:index")
+    lotto = get_object_or_404(L, pk=lotto_id)
+    puo = h._can_edit_formazione(request)
+
+    if request.method == "POST":
+        if not puo:
+            messages.error(request, "Serve il permesso di modifica della formazione.")
+            return redirect(request.get_full_path())
+        return _azione(request, lotto)
+
+    qs, esito, sotto, q = _filtra(lotto, request)
+    pagina = Paginator(qs, PER_PAGINA).get_page(request.GET.get("p"))
+    riep = svc.riepilogo(lotto) if lotto.stato not in (L.IN_CODA,) else {"per_esito": {}, "cartelle": [], "da_caricare": 0}
+    corsi = list(TrainingCourse.objects.filter(is_active=True).exclude(stato="ARCHIVIATO").order_by("titolo")
+                 .values("id", "codice", "titolo"))
+    nomi_corsi = {c["id"]: c for c in corsi}
+    for c in riep["cartelle"]:
+        c["proposto"] = None
+        if not c["corso_id"] and c["sottocartella"] and lotto.stato != L.IN_LETTURA:
+            sugg = svc.suggerisci_corso(c["sottocartella"])
+            c["proposto"] = sugg.pk if sugg else None
+        c["corso"] = nomi_corsi.get(c["corso_id"] or c["proposto"])
+    persone = []
+    if puo and not lotto.in_lavorazione:
+        an = svc.Anagrafica()
+        persone = sorted(({"id": p.id, "nome": p.etichetta} for p in an.persone.values()), key=lambda x: x["nome"].casefold())
+    esiti = [(k, v, riep["per_esito"].get(k, 0)) for k, v in R.ESITI]
+    return render(request, "anagrafica/pages/formazione_attestati_cartella_lotto.html", {
+        "page_title": "Attestati da cartella",
+        "lotto": lotto,
+        "fermo": svc.lotto_fermo(lotto),
+        "puo_modificare": puo,
+        "pagina": pagina,
+        "esito": esito, "sotto": sotto, "q": q,
+        "esiti": esiti,
+        "n_attestati": sum(c["n"] for c in riep["cartelle"]),
+        "riep": riep,
+        "corsi": corsi,
+        "persone": persone,
+        "filtro_qs": "&".join(f"{k}={v}" for k, v in (("esito", esito), ("cartella", sotto), ("q", q)) if v),
+    })
+
+
+@login_required
+def attestati_cartella_stato(request, lotto_id: int):
+    """Partial HTMX: avanzamento della lettura o del caricamento."""
+    from .models import AttestatiCartellaLotto as L
+    from .services.attestati_cartella import lotto_fermo
+
+    if not _helpers()._can_view_formazione(request):
+        return HttpResponse(status=286)  # 286 = HTMX smette di interrogare
+    lotto = get_object_or_404(L, pk=lotto_id)
+    risposta = render(request, "anagrafica/partials/_attestati_cartella_stato.html",
+                      {"lotto": lotto, "fermo": lotto_fermo(lotto), "puo_modificare": _helpers()._can_edit_formazione(request)})
+    if not lotto.in_lavorazione:
+        risposta["HX-Refresh"] = "true"  # finito: ricarica la pagina con i risultati
+    return risposta
+
+
+@login_required
+def attestati_cartella_file(request, riga_id: int):
+    """Apre il file della cartella (per controllare un attestato prima di caricarlo)."""
+    from .models import AttestatiCartellaRiga as R
+    from .services.attestati_cartella import dentro
+
+    if not _helpers()._can_edit_formazione(request):
+        raise Http404
+    riga = get_object_or_404(R.objects.select_related("lotto"), pk=riga_id)
+    percorso = dentro(riga.lotto.cartella, riga.percorso)
+    if percorso is None or not percorso.is_file():
+        raise Http404
+    try:
+        fh = open(percorso, "rb")  # noqa: SIM115 — lo chiude FileResponse
+    except OSError as exc:
+        raise Http404 from exc
+    tipo = mimetypes.guess_type(riga.nome_file)[0] or "application/octet-stream"
+    return FileResponse(fh, content_type=tipo, as_attachment=False, filename=riga.nome_file)
+
+
+# ── Azioni ───────────────────────────────────────────────────────────────────
+
+def _data(raw: str) -> date | None:
+    try:
+        return date.fromisoformat((raw or "").strip())
+    except ValueError:
+        return None
+
+
+def _id_finale(raw) -> int:
+    """L'id in coda a «COGNOME NOME · #123» (campo con elenco di suggerimenti) o un numero semplice."""
+    testo = (raw or "").strip()
+    m = re.search(r"#(\d+)\s*$", testo) or re.fullmatch(r"(\d+)", testo)
+    return int(m.group(1)) if m else 0
+
+
+def _azione(request, lotto):
+    from .models import AttestatiCartellaLotto as L
+    from .models import AttestatiCartellaRegola
+    from .models import AttestatiCartellaRiga as R
+    from .models_formazione import TrainingCourse
+    from .services import attestati_cartella as svc
+
+    azione = request.POST.get("azione") or ""
+    torna = request.POST.get("torna") or reverse("anagrafica:formazione_attestati_cartella_lotto", args=[lotto.pk])
+    if not torna.startswith("/"):
+        torna = reverse("anagrafica:formazione_attestati_cartella_lotto", args=[lotto.pk])
+    in_lavoro = lotto.in_lavorazione and not svc.lotto_fermo(lotto)
+
+    if azione == "riprendi":
+        if not svc.lotto_fermo(lotto):
+            messages.info(request, "Il lavoro è ancora in corso.")
+            return redirect(torna)
+        funzione = ("run_attestati_cartella_caricamento" if lotto.stato == L.IN_CARICAMENTO
+                    else "run_attestati_cartella_lettura")
+        args = (lotto.pk, request.user.pk) if lotto.stato == L.IN_CARICAMENTO else (lotto.pk,)
+        lotto.save(update_fields=["aggiornato_il"])
+        if _accoda(funzione, *args):
+            messages.info(request, "Lavoro ripreso da dove si era fermato.")
+        else:
+            messages.error(request, "Il servizio di elaborazione in background non risponde.")
+        return redirect(torna)
+
+    if in_lavoro:
+        messages.error(request, "Attendi che la lettura o il caricamento finisca.")
+        return redirect(torna)
+
+    if azione == "salva_regole":
+        n = 0
+        corsi_validi = set(TrainingCourse.objects.filter(is_active=True).values_list("pk", flat=True))
+        for chiave, valore in request.POST.items():
+            if not chiave.startswith("regola::"):
+                continue
+            testo = chiave[len("regola::"):].strip()[:200]
+            if not testo:
+                continue
+            try:
+                corso_id = int(valore or 0)
+            except ValueError:
+                corso_id = 0
+            if corso_id and corso_id in corsi_validi:
+                AttestatiCartellaRegola.objects.update_or_create(
+                    testo=testo, defaults={"corso_id": corso_id, "is_active": True, "aggiornato_da": request.user})
+                n += 1
+            else:
+                AttestatiCartellaRegola.objects.filter(testo=testo).update(is_active=False, aggiornato_da=request.user)
+        rivisti = svc.rivaluta(lotto)
+        _audit(request, "attestati_cartella_regole", {"lotto_id": lotto.pk, "regole": n, "righe": rivisti})
+        messages.success(request, f"Corsi delle sottocartelle salvati: {rivisti} file rivalutati.")
+        return redirect(torna)
+
+    if azione == "modifica_riga":
+        riga = get_object_or_404(R, pk=request.POST.get("riga"), lotto=lotto)
+        if riga.esito == R.CARICATO:
+            messages.error(request, "Il file è già caricato.")
+            return redirect(torna)
+        lid = _id_finale(request.POST.get("dipendente"))
+        an = svc.Anagrafica()
+        if lid and lid in an.persone:
+            riga.legacy_anagrafica_id, riga.persona_nome = lid, an.persone[lid].etichetta[:200]
+            riga.motivo_persona = "scelto a mano"
+        corso_id = _id_finale(request.POST.get("corso"))
+        corso = TrainingCourse.objects.filter(pk=corso_id, is_active=True).first() if corso_id else None
+        if corso:
+            riga.corso, riga.motivo_corso = corso, "scelto a mano"
+        d = _data(request.POST.get("data"))
+        if d and d <= timezone.localdate():
+            riga.data_completamento, riga.motivo_data, riga.anno = d, "indicata a mano", d.year
+        riga.modificata_a_mano = True
+        if riga.tipo_documento != R.ATTESTATO:
+            riga.tipo_documento = R.ATTESTATO  # chi lo corregge dice che è un attestato
+        svc.valuta(riga)
+        riga.save()
+        messages.success(request, f"{riga.nome_file}: {riga.get_esito_display().lower()}.")
+        return redirect(torna)
+
+    if azione in ("escludi", "includi"):
+        ids = [int(x) for x in request.POST.getlist("righe") if str(x).isdigit()]
+        righe = lotto.righe.filter(pk__in=ids).exclude(esito=R.CARICATO)
+        n = 0
+        for riga in righe:
+            if azione == "escludi":
+                riga.esito, riga.nota, riga.modificata_a_mano = R.ESCLUSO, "Escluso a mano.", True
+            else:
+                riga.modificata_a_mano = True
+                riga.tipo_documento = R.ATTESTATO
+                svc.valuta(riga)
+            riga.save()
+            n += 1
+        messages.success(request, f"{n} file {'esclusi' if azione == 'escludi' else 'rimessi in valutazione'}.")
+        return redirect(torna)
+
+    if azione == "carica":
+        da_caricare = lotto.righe.filter(esito__in=R.ESITI_DA_CARICARE).count()
+        if not da_caricare:
+            messages.info(request, "Nessun attestato pronto da caricare.")
+            return redirect(torna)
+        lotto.stato, lotto.caricato_da = L.IN_CARICAMENTO, request.user
+        lotto.save(update_fields=["stato", "caricato_da", "aggiornato_il"])
+        accodata = _accoda("run_attestati_cartella_caricamento", lotto.pk, request.user.pk)
+        _audit(request, "attestati_cartella_carica", {"lotto_id": lotto.pk, "da_caricare": da_caricare, "accodata": accodata})
+        if not accodata:
+            lotto.stato = L.DA_VERIFICARE
+            lotto.save(update_fields=["stato", "aggiornato_il"])
+            messages.error(request, "Caricamento non avviato: il servizio di elaborazione in background non risponde.")
+        else:
+            messages.info(request, f"Caricamento di {da_caricare} attestati avviato.")
+        return redirect(torna)
+
+    if azione == "elimina_lotto":
+        if lotto.righe.filter(esito=R.CARICATO).exists():
+            messages.error(request, "La lettura ha attestati già caricati: resta come traccia.")
+            return redirect(torna)
+        _audit(request, "attestati_cartella_elimina", {"lotto_id": lotto.pk, "cartella": lotto.cartella})
+        lotto.delete()
+        messages.success(request, "Lettura eliminata.")
+        return redirect("anagrafica:formazione_attestati_cartella")
+
+    messages.error(request, "Azione non riconosciuta.")
+    return redirect(torna)

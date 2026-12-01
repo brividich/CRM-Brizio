@@ -51,10 +51,10 @@
     </div>
 
     <div class="sc-card">
-      <div class="sc-card-h"><h3>Voci</h3><span class="sc-chip">{{ voci|length }}</span></div>
-      <div class="sc-body">
+      <div class="sc-card-h"><h3>Voci</h3><span class="sc-chip">{{ voci|length }}</span>{% if voci|length > 1 %}<span class="sc-hint" style="margin:0">Trascina ⠿ per cambiare l'ordine.</span>{% endif %}</div>
+      <div class="sc-body" id="scVoci">
         {% for v in voci %}
-          <div class="sc-row">
+          <div class="sc-row" draggable="true" data-voce="{{ v.obj.id }}"><span class="sc-drag" title="Trascina per riordinare" aria-hidden="true" style="cursor:grab;color:var(--text-light);font-size:16px;user-select:none">⠿</span>
             {% if v.copertina %}<img class="sc-thumb" src="{{ v.copertina }}" alt="" loading="lazy">{% else %}<span class="sc-sigla" style="--cover:#64748b">{{ forloop.counter }}</span>{% endif %}
             <div class="sc-row-bd">
               <div class="sc-row-t">{{ v.titolo }}</div>
@@ -81,6 +81,19 @@
           <div class="sc-empty">Nessuna voce. Aggiungine una qui sotto.</div>
         {% endfor %}
       </div>
+
+      <form class="sc-form" method="post" id="scPiuRisorse" style="border-top:1px dashed var(--border); background:var(--bg); flex-direction:column; align-items:stretch">
+        {% csrf_token %}
+        <input type="hidden" name="azione" value="aggiungi_risorse">
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end">
+          <div class="sc-field grow"><label for="scFiltroRisorse">Aggiungi più risorse della bacheca</label>
+            <input type="search" id="scFiltroRisorse" placeholder="Filtra per titolo o categoria…" autocomplete="off"></div>
+          <button class="btn btn-primary btn-sm" type="submit">+ Aggiungi le risorse scelte (<span id="scNScelte">0</span>)</button>
+        </div>
+        <div style="max-height:220px; overflow:auto; border:1px solid var(--border); border-radius:8px; background:var(--surface); padding:6px 10px">
+          {% for l in risorse %}<label class="sc-scelta" style="display:flex; gap:8px; align-items:center; padding:3px 0; font-size:var(--fs-sm)" data-testo="{{ l.category.name|lower }} {{ l.title|lower }}"><input type="checkbox" name="hub_link_ids" value="{{ l.id }}"{% if l.id in risorse_nel_catalogo %} disabled{% endif %}> <span><b>{{ l.title }}</b> <span style="color:var(--text-light)">· {{ l.category.name }}{% if l.id in risorse_nel_catalogo %} · già nel catalogo{% endif %}{% if not l.is_visible %} · nascosta{% endif %}</span></span></label>{% empty %}<span class="sc-hint">Nessuna risorsa nella bacheca.</span>{% endfor %}
+        </div>
+      </form>
 
       <form class="sc-form" method="post" enctype="multipart/form-data" data-tipo="guida" id="sc-nuova-voce" style="border-top:1px dashed var(--border); background:var(--bg)">
         {% csrf_token %}
@@ -141,6 +154,34 @@
   </div>
 </div>
 <script>
+  // Aggiungi più risorse: filtro e conteggio delle scelte.
+  (function(){
+    var f = document.getElementById('scPiuRisorse'); if (!f) return;
+    var q = document.getElementById('scFiltroRisorse'), n = document.getElementById('scNScelte');
+    q.addEventListener('input', function(){ var t = q.value.trim().toLowerCase(); f.querySelectorAll('.sc-scelta').forEach(function(l){ l.style.display = !t || l.dataset.testo.indexOf(t) !== -1 ? '' : 'none'; }); });
+    f.addEventListener('change', function(){ n.textContent = f.querySelectorAll('input[name=hub_link_ids]:checked').length; });
+  })();
+  // Voci: trascina per riordinare, l'ordine si salva al rilascio.
+  (function(){
+    var box = document.getElementById('scVoci'); if (!box) return;
+    var tok = document.querySelector('#scPiuRisorse [name=csrfmiddlewaretoken], [name=csrfmiddlewaretoken]');
+    var presa = null;
+    box.querySelectorAll('.sc-row[data-voce]').forEach(function(r){
+      r.addEventListener('dragstart', function(e){ presa = r; r.style.opacity = '.45'; e.dataTransfer.effectAllowed = 'move'; });
+      r.addEventListener('dragover', function(e){
+        if (!presa || presa === r) return; e.preventDefault();
+        var sotto = e.clientY > r.getBoundingClientRect().top + r.offsetHeight / 2;
+        box.insertBefore(presa, sotto ? r.nextSibling : r);
+      });
+      r.addEventListener('dragend', function(){
+        r.style.opacity = ''; presa = null;
+        var fd = new FormData(); fd.append('azione', 'riordina');
+        fd.append('voce_ids', Array.prototype.map.call(box.querySelectorAll('.sc-row[data-voce]'), function(x){ return x.dataset.voce; }).join(','));
+        fetch(location.pathname, {method: 'POST', headers: {'X-CSRFToken': tok ? tok.value : ''}, body: fd, credentials: 'same-origin'})
+          .then(function(res){ if (res.ok) location.reload(); });
+      });
+    });
+  })();
   // Allinea i campi visibili al tipo scelto (anche dopo il «torna indietro» del browser).
   (function(){ var f = document.getElementById('sc-nuova-voce'); if(f){ f.dataset.tipo = f.elements.tipo.value; } })();
 </script>

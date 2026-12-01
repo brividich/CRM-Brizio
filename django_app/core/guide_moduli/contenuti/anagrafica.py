@@ -616,6 +616,42 @@ GUIDA = {
             ],
         },
         {
+            "id": "attestati-sicurezza",
+            "titolo": "Attestati sicurezza (ISO 45001)",
+            "blocchi": [
+                ("p", "Salute e sicurezza → sezione «Attestati» (anche dal Cruscotto sicurezza): una riga per dipendente e corso di "
+                      "sicurezza con l'ultimo completamento idoneo, la scadenza («Valido», «In scadenza» entro 90 giorni, «Scaduto», "
+                      "«Senza scadenza»), l'ente e l'attestato: «Apri» se il file è archiviato, «Manca» se non c'è (con il link "
+                      "all'attestato generato dal portale). Serve il permesso di vista della formazione."),
+                ("def", [
+                    ("Corsi di sicurezza", "tipo del corso o piano formativo «Sicurezza», corso legato a un rischio della mansione, "
+                                           "abilitazione di categoria Sicurezza, obbligo di legge o da Accordo Stato-Regioni. "
+                                           "La regola è scritta anche in pagina."),
+                    ("Filtri", "dipendente, corso, reparto, scadenza, «Solo senza attestato», «Anche ex dipendenti» (esclusi di base)."),
+                    ("Esporta", "Excel o PDF delle righe filtrate o di tutto."),
+                    ("ZIP attestati", "i file delle righe filtrate in un unico ZIP, una cartella per corso (al massimo 500 file): "
+                                      "pronto per un audit."),
+                ]),
+                ("p", "I file mancanti si caricano da Formazione → «Leggi un attestato» (uno alla volta) o «Attestati da cartella» (in blocco)."),
+            ],
+        },
+        {
+            "id": "attestati-cartella",
+            "titolo": "Caricare in blocco gli attestati di una cartella",
+            "blocchi": [
+                ("p", "Formazione → «Attestati da cartella» (serve il permesso di modifica della formazione): scrivi la cartella di rete e "
+                      "premi «Leggi la cartella». Il portale legge PDF e immagini, anche le scansioni, e per ogni file propone dipendente, "
+                      "corso e data con l'esito: «Si collega a un completamento», «Crea il completamento», «Da completare», «Già nel portale», "
+                      "«Escluso». Abbini ogni sottocartella a un corso («Salva i corsi»), correggi le righe da completare e premi "
+                      "«Carica N attestati». I file della cartella non vengono toccati."),
+                ("ul", [
+                    "Collegamento: stessa persona e stesso corso entro 15 giorni; se il completamento ha già il file, la riga è «Già nel portale».",
+                    "Se c'è solo l'anno nel nome del file, vale la data del completamento già registrato in quell'anno; altrimenti la data va indicata.",
+                    "«Completamenti senza attestato» (pagina principale) e la colonna «Attestato» nella scheda del corso mostrano i file che mancano.",
+                ]),
+            ],
+        },
+        {
             "id": "corsi-tipi-modalita",
             "titolo": "Corsi, tipi e modi di farli",
             "blocchi": [
@@ -902,6 +938,30 @@ GUIDA = {
     ],
     "admin": [
         {
+            "id": "formazione-del-giorno",
+            "titolo": "Formazione del giorno: chi ha fatto un corso ieri (amministrazione)",
+            "blocchi": [
+                ("p", "Formazione › «Formazione del giorno» mostra chi ha partecipato a un corso dall'ultimo giorno "
+                      "lavorativo a ieri (il lunedì anche sabato e domenica; festivi e chiusure dal calendario di "
+                      "Assenze). Filtri per date (massimo 62 giorni), reparto, corso e «Come»; «Esporta» in Excel o PDF."),
+                ("ul", [
+                    "Corso online, link aperto e lezione online ci sono sempre; l'aula solo per i corsi con «Presenze "
+                    "in aula nel riepilogo per l'amministrazione» (scheda del corso, sezione obbligo).",
+                    "Esito: Completato, Test superato, Test non superato, Presente, Presenza parziale, In corso. "
+                    "Chi dal link aperto non è stato riconosciuto compare col nome scritto e «da abbinare alla persona».",
+                    "Orario e minuti solo se registrati per quel giorno: sempre per il corso online; per link aperto e "
+                    "lezione online solo se la persona ha iniziato e finito nello stesso giorno; per l'aula dal registro.",
+                    "Mail alle 8:00 dei giorni lavorativi con Excel allegato, anche senza partecipazioni («Nessuna "
+                    "formazione»). Destinatari: flusso «Formazione del giorno» in Automazioni › Task pianificati; con "
+                    "l'elenco vuoto la mail non parte.",
+                    "Riquadro «Formazione del giorno» in home (nascondibile da «Personalizza») e nella scheda dashboard, "
+                    "aggiornato ogni 10 minuti.",
+                    "Permesso «Formazione - Formazione del giorno» nel pannello Accessi: si assegna all'amministrazione "
+                    "senza aprire il resto della formazione. Chi vedeva la Dashboard formazione lo ha già.",
+                ]),
+            ],
+        },
+        {
             "id": "lezione-online-sessione",
             "titolo": "Lezione online di una sessione (slide + test), senza corso nuovo",
             "blocchi": [
@@ -939,7 +999,13 @@ GUIDA = {
                     "sull'iscrizione. «Registra» porta il completamento a libretto con le regole del corso, come "
                     "dalla pagina Iscritti (scadenza, attestato, skill matrix).",
                     "«Prova come partecipante» apre la lezione in anteprima: si scorre liberamente e non si registra "
-                    "nulla. «Avanzamento CSV» scarica la tabella. «Sospendi» la nasconde agli iscritti.",
+                    "nulla. «Avanzamento CSV» scarica la tabella con «Esito», «Completato con» (lezione online, corso "
+                    "online, link aperto, registro), «Data completamento» e «Note». «Sospendi» la nasconde agli iscritti.",
+                    "Chi ha completato dal corso online o dal link aperto risulta «Completata a libretto» con slide, minuti, "
+                    "tentativi e punteggio di quel percorso; «con il link aperto» apre la sua risposta al quiz, «con il "
+                    "corso online» il registro e-learning del corso, il nome la scheda della persona. «Senza dettaglio del "
+                    "percorso» indica un completamento a libretto di cui il portale non ha slide e tempo (link aperto prima "
+                    "del 26-11, import o registrazione a mano).",
                 ]),
                 ("nota", "Un'edizione approvata (MOD.040) non si modifica più: anche la lezione online resta com'è."),
             ],
@@ -2132,7 +2198,15 @@ GUIDA = {
     "problemi": [
         {
             "sintomo": "Dopo l'import dei dipendenti mancano titolo di studio o patente",
-            "perche": "l'import da Excel (import_dipendenti_xlsx) legge il titolo solo dalla colonna «grado-di-istruzione» e solo nei valori previsti (es. «istruzione-di-secondo-grado»); la patente non la legge. Il report finale, anche in prova (--dry-run), elenca le colonne del file non lette e i valori non riconosciuti. Le schede da completare si trovano col riquadro «Dati incompleti» dell'elenco dipendenti.",
+            "perche": "l'import da Excel (import_dipendenti_xlsx) legge il titolo dalle colonne «Titolo di studio» o «grado-di-istruzione» (una laurea senza livello resta vuota) e la patente solo dalla colonna «Patente di guida B» (conta il Sì). Il report finale, anche in prova (--dry-run), elenca le colonne del file non lette e i valori non riconosciuti. Le schede da completare si trovano col riquadro «Dati incompleti» dell'elenco dipendenti.",
+        },
+        {
+            "sintomo": "La mail «Formazione del giorno» non arriva",
+            "perche": "nei giorni non lavorativi (calendario di Assenze) non parte, e il lunedì riassume dal venerdì; con l'elenco destinatari del flusso vuoto non parte mai (nessun ripiego sugli amministratori).",
+            "fare": [
+                "Automazioni › Task pianificati › «Formazione del giorno» › Modifica: aggiungi i destinatari dell'amministrazione.",
+                "Se manca una persona dell'aula: il corso deve avere «Presenze in aula nel riepilogo per l'amministrazione» e la presenza segnata nel registro.",
+            ],
         },
         {
             "sintomo": "«Pubblica e invia» è spento nella lezione online della sessione",

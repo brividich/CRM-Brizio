@@ -16,6 +16,7 @@ urlpatterns = [
     path("documento/<int:pk>/etichetta/", views_libreria.etichetta, name="libreria_etichetta"),
     path("scaffale/<slug:slug>/etichette/", views_libreria.etichette_scaffale, name="libreria_etichette"),
     path("admin/da-rivedere/", views_libreria.da_rivedere, name="libreria_da_rivedere"),
+    path("admin/da-rivedere/<int:pk>/archivia/", views_libreria.archivia, name="libreria_archivia"),
     path("documento/<int:pk>/", views_libreria.documento, name="libreria_documento"),
     path("documento/codice/", views_libreria.documento_da_codice, name="libreria_documento_codice"),
     path("documento/<int:pk>/apri/", views_libreria.apri, name="libreria_apri"),
@@ -58,7 +59,6 @@ urlpatterns = [
     # ── Admin — revisioni ───────────────────────────────────────────────────
     path("admin/documenti/<int:doc_pk>/revisioni/nuova/", views.revision_form, name="revision_create"),
     path("admin/documenti/<int:doc_pk>/revisioni/<int:pk>/", views.revision_form, name="revision_edit"),
-    path("admin/revisioni/<int:rev_pk>/quiz/", views.revision_quiz, name="revision_quiz"),
 
     # ── Admin — campagne ────────────────────────────────────────────────────
     path("admin/campagne/", views.campaign_list, name="campaign_list"),
@@ -67,6 +67,8 @@ urlpatterns = [
     path("admin/campagne/<int:pk>/modifica/", views.campaign_form, name="campaign_edit"),
     path("admin/campagne/<int:pk>/pubblica/", views.campaign_publish, name="campaign_publish"),
     path("admin/campagne/<int:pk>/chiudi/", views.campaign_close, name="campaign_close"),
+    path("admin/campagne/<int:pk>/sollecita/", views.campaign_sollecita, name="campaign_sollecita"),
+    path("admin/campagne/impostazioni/", views.refresh_impostazioni, name="refresh_impostazioni"),
     path("admin/campagne/<int:pk>/elimina/", views.campaign_delete, name="campaign_delete"),
     path("admin/campagne/<int:pk>/aggiungi-documento/", views.campaign_add_document, name="campaign_add_document"),
     path("admin/campagne/<int:pk>/rimuovi-documento/<int:cd_pk>/", views.campaign_remove_document, name="campaign_remove_document"),

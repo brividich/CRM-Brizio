@@ -1,0 +1,583 @@
+"""Viste del modulo SMO (``/smo/``): Da gestire, elenco, report, scheda, azioni, PDF, impostazioni, guida.
+
+Il cancello di pagina è l'ACL (``acl_bootstrap``); qui si ripete il controllo di ogni azione con
+``services.azioni_possibili``, la stessa funzione che decide quali pulsanti mostrare.
+"""
+from __future__ import annotations
+
+import logging
+
+from django.contrib import messages
+from django.contrib.auth import get_user_model
+from django.contrib.auth.decorators import login_required
+from django.db import transaction
+from django.db.models import Q
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseForbidden
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_GET, require_POST
+
+from core.paginazione import pagina_elenco
+
+from . import guida as guida_mod
+from . import report as rep
+from . import services as sv
+from .forms import ImpostazioniForm, SmoForm
+from .models import SchedaModifica as SMO, SmoAllegato, SmoEvento, SmoImpostazioni
+
+logger = logging.getLogger(__name__)
+S = SMO.Stato
+
+ESTENSIONI_ALLEGATI = {".pdf", ".png", ".jpg", ".jpeg", ".xlsx", ".xls", ".docx", ".doc", ".txt", ".csv", ".zip"}
+MAX_ALLEGATO = 20 * 1024 * 1024
+
+
+def _ctx(request, corrente: str, **extra) -> dict:
+    p = sv.permessi(request)
+    return {"page_title": "SMO", "smo_corrente": corrente, "perm": p,
+            "n_da_gestire": sv.conteggio_da_gestire(request), **extra}
+
+
+# ── Da gestire ──────────────────────────────────────────────────────────────
+
+@login_required
+@require_GET
+def da_gestire(request):
+    sezioni = sv.coda(request)
+    oggi = timezone.localdate()
+    tutte = [s for sez in sezioni if sez["chiave"] != "emesse" for s in sez["righe"]]
+    riquadri = {
+        "totale": len({s.pk for s in tutte}),
+        "urgenti": len({s.pk for s in tutte if s.urgente}),
+        "scadute": len({s.pk for s in tutte if s.scadenza and s.scadenza < oggi and s.stato != S.BOZZA}),
+        "respinte": len({s.pk for s in tutte if s.n_respinte and s.stato == S.DA_ESEGUIRE}),
+    }
+    return render(request, "smo/da_gestire.html", _ctx(
+        request, "da_gestire", sezioni=sezioni, riquadri=riquadri, oggi=oggi,
+        nessun_ruolo=not (sv.permessi(request).esegue or sv.permessi(request).verifica or sv.permessi(request).redige),
+    ))
+
+
+# ── Elenco ──────────────────────────────────────────────────────────────────
+
+FILTRI_STATO = [("aperte", "Aperte"), ("BOZZA", "Bozza"), ("DA_ESEGUIRE", "Da eseguire"),
+                ("DA_VERIFICARE", "Da verificare"), ("CHIUSA", "Chiuse"), ("ANNULLATA", "Annullate"), ("tutte", "Tutte")]
+
+
+def _filtra(request):
+    g = request.GET
+    qs = SMO.objects.select_related("redattore", "esecutore", "eseguita_da", "verificata_da", "nc")
+    f = {k: (g.get(k) or "").strip() for k in ("q", "stato", "origine", "tipo", "priorita", "esecutore", "da", "a",
+                                                "scadute", "pn", "nc")}
+    if not f["stato"]:
+        f["stato"] = "aperte"
+    if f["stato"] == "aperte":
+        qs = qs.filter(stato__in=SMO.STATI_APERTI)
+    elif f["stato"] in S.values:
+        qs = qs.filter(stato=f["stato"])
+    if f["q"]:
+        q = f["q"]
+        qs = qs.filter(Q(numero__icontains=q) | Q(pn__icontains=q) | Q(denominazione__icontains=q) | Q(programma__icontains=q)
+                       | Q(descrizione__icontains=q) | Q(motivazione__icontains=q) | Q(op_titolo__icontains=q)
+                       | Q(macchina__icontains=q))
+    if f["pn"]:
+        qs = qs.filter(pn=f["pn"])
+    if f["origine"] in SMO.Origine.values:
+        qs = qs.filter(origine=f["origine"])
+    if f["tipo"] in ("attrezzatura", "programma", "ciclo"):
+        qs = qs.filter(**{f"mod_{f['tipo']}": True})
+    if f["priorita"] in SMO.Priorita.values:
+        qs = qs.filter(priorita=f["priorita"])
+    if f["esecutore"].isdigit():
+        qs = qs.filter(Q(esecutore_id=int(f["esecutore"])) | Q(eseguita_da_id=int(f["esecutore"])))
+    if f["da"]:
+        qs = qs.filter(emessa_il__date__gte=f["da"])
+    if f["a"]:
+        qs = qs.filter(emessa_il__date__lte=f["a"])
+    if f["scadute"]:
+        qs = qs.filter(stato__in=(S.DA_ESEGUIRE, S.DA_VERIFICARE), scadenza__lt=timezone.localdate())
+    if f["nc"].isdigit():
+        qs = qs.filter(nc_id=int(f["nc"]))
+    return qs.order_by("-anno", "-progressivo"), f
+
+
+def _etichetta_filtri(f) -> str:
+    parti = [dict(FILTRI_STATO).get(f["stato"], f["stato"])]
+    if f["q"]:
+        parti.append(f"ricerca «{f['q']}»")
+    if f["origine"]:
+        parti.append(dict(SMO.Origine.choices).get(f["origine"], ""))
+    if f["tipo"]:
+        parti.append(f"tipologia {f['tipo']}")
+    if f["priorita"]:
+        parti.append(f["priorita"].lower())
+    if f["da"] or f["a"]:
+        parti.append(f"emesse dal {f['da'] or '…'} al {f['a'] or '…'}")
+    if f["scadute"]:
+        parti.append("solo scadute")
+    return " · ".join(p for p in parti if p)
+
+
+def _query_senza(request, *chiavi) -> str:
+    q = request.GET.copy()
+    for k in chiavi:
+        q.pop(k, None)
+    return q.urlencode()
+
+
+@login_required
+@require_GET
+def elenco(request):
+    qs, f = _filtra(request)
+    formato = request.GET.get("formato")
+    if formato in ("xlsx", "pdf"):
+        righe = [rep.riga_export(s) for s in qs[:5000]]
+        nome = f"SMO_{timezone.localdate():%Y%m%d}"
+        if formato == "xlsx":
+            from core.excel_export import make_xlsx_response
+
+            return make_xlsx_response(filename=f"{nome}.xlsx", columns=rep.COLONNE_EXPORT, rows=righe, sheet_title="SMO",
+                                      title="Schede modifica lavorazione (SMO)", filters_label=_etichetta_filtri(f))
+        from core.table_pdf import render_table_pdf
+
+        colonne = ["N° SMO", "Stato", "P/N", "Tipologia", "Descrizione", "Redattore", "Esecutore", "Scadenza", "Eseguita il"]
+        idx = [rep.COLONNE_EXPORT.index(c) for c in colonne]
+        pdf = render_table_pdf(title="Schede modifica lavorazione (SMO)", subtitle=_etichetta_filtri(f),
+                               headers=colonne, rows=[[r[i] for i in idx] for r in righe])
+        resp = HttpResponse(pdf, content_type="application/pdf")
+        resp["Content-Disposition"] = f'attachment; filename="{nome}.pdf"'
+        return resp
+    pagina = pagina_elenco(request, qs)
+    esecutori = get_user_model().objects.filter(
+        pk__in=SMO.objects.exclude(esecutore=None).values("esecutore")).order_by("last_name", "first_name")
+    return render(request, "smo/elenco.html", _ctx(
+        request, "elenco", pagina=pagina, f=f, totale=pagina.paginator.count, filtri_stato=FILTRI_STATO,
+        origini=SMO.Origine.choices, priorita=SMO.Priorita.choices, esecutori=esecutori, oggi=timezone.localdate(),
+        query=_query_senza(request, "page", "formato"), etichetta=_etichetta_filtri(f),
+    ))
+
+
+# ── Report ──────────────────────────────────────────────────────────────────
+
+@login_required
+@require_GET
+def report(request):
+    da, a = rep.periodo_da_richiesta(request.GET)
+    formato = request.GET.get("formato")
+    if formato == "xlsx":
+        from core.excel_export import make_xlsx_response
+
+        righe = [rep.riga_export(s) for s in rep.emesse(da, a).select_related(
+            "redattore", "esecutore", "eseguita_da", "verificata_da", "nc").order_by("anno", "progressivo")]
+        return make_xlsx_response(filename=f"SMO_report_{da:%Y%m%d}_{a:%Y%m%d}.xlsx", columns=rep.COLONNE_EXPORT,
+                                  rows=righe, sheet_title="SMO emesse", title="Report SMO",
+                                  filters_label=f"SMO emesse dal {da:%d/%m/%Y} al {a:%d/%m/%Y}")
+    dati = rep.riepilogo(da, a)
+    if formato == "pdf":
+        return _report_pdf(dati)
+    barre = [("Per origine", dati["per_origine"], "origine"), ("Per tipologia", dati["per_tipologia"], "tipo"),
+             ("P/N con più SMO", dati["per_pn"], "pn"), ("Macchine con più SMO", dati["per_macchina"], "q")]
+    return render(request, "smo/report.html", _ctx(request, "report", d=dati, barre=barre))
+
+
+def _report_pdf(d: dict) -> HttpResponse:
+    from io import BytesIO
+
+    from reportlab.platypus import Spacer
+
+    from core.pdf import PdfTheme, build_styles, data_table, header_footer_callback, make_document, section_heading
+
+    theme = PdfTheme.from_branding()
+    st = build_styles(theme)
+    buf = BytesIO()
+    doc = make_document(buf, title="Report SMO")
+    periodo = f"SMO emesse dal {d['da']:%d/%m/%Y} al {d['a']:%d/%m/%Y}"
+    fmt = lambda v, suf="": "—" if v is None else f"{v}{suf}"  # noqa: E731
+
+    def tab(intestazione, righe):
+        return data_table([intestazione] + [[str(c) for c in r] for r in righe], theme)
+
+    el = section_heading("Numeri del periodo", theme, st)
+    el.append(tab(["Indicatore", "Valore"], [
+        ["Emesse nel periodo", d["emesse"]], ["di cui annullate", d["annullate"]], ["Chiuse nel periodo", d["chiuse"]],
+        ["Aperte adesso (da eseguire / da verificare)", f"{d['aperte']} ({d['da_eseguire']} / {d['da_verificare']})"],
+        ["Scadute adesso", d["scadute"]], ["Urgenti aperte", d["urgenti"]],
+        ["Giorni medi emissione → esecuzione", fmt(d["gg_esecuzione"])],
+        ["Giorni medi esecuzione → verifica CQU", fmt(d["gg_verifica"])],
+        ["Giorni medi emissione → chiusura", fmt(d["gg_totale"])],
+        ["Eseguite entro la scadenza (chiuse nel periodo)", fmt(d["pct_in_tempo"], "%")],
+        ["Respinte almeno una volta dal CQU", fmt(d["pct_respinte"], "%")],
+        ["Nate da una NC / da una quota CMM", f"{d['da_nc']} / {d['da_cmm']}"],
+    ]))
+    for titolo, righe in (("Per origine", d["per_origine"]), ("Per tipologia", d["per_tipologia"]),
+                          ("P/N con più SMO", d["per_pn"]), ("Macchine con più SMO", d["per_macchina"])):
+        el += [Spacer(1, 8)] + section_heading(titolo, theme, st)
+        el.append(tab(["Voce", "SMO", "%"], [[r["etichetta"], r["n"], f"{r['pct']}%"] for r in righe] or [["—", 0, ""]]))
+    el += [Spacer(1, 8)] + section_heading("Esecutori (SMO chiuse nel periodo)", theme, st)
+    el.append(tab(["Esecutore", "Chiuse", "Giorni medi per eseguire", "Respinte", "Entro scadenza"],
+                  [[r["nome"], r["n"], fmt(r["gg_esecuzione"]), r["respinte"], r["in_tempo"]] for r in d["per_esecutore"]]
+                  or [["—", 0, "", "", ""]]))
+    el += [Spacer(1, 8)] + section_heading("Andamento mensile (ultimi 12 mesi)", theme, st)
+    el.append(tab(["Mese", "Emesse", "Chiuse"], [[r["etichetta"], r["emesse"], r["chiuse"]] for r in d["trend"]]))
+    cb = header_footer_callback(theme, title="Report SMO", subtitle=periodo)
+    doc.build(el, onFirstPage=cb, onLaterPages=cb)
+    resp = HttpResponse(buf.getvalue(), content_type="application/pdf")
+    resp["Content-Disposition"] = f'attachment; filename="SMO_report_{d["da"]:%Y%m%d}_{d["a"]:%Y%m%d}.pdf"'
+    return resp
+
+
+# ── Nuova / modifica ────────────────────────────────────────────────────────
+
+def _nc_visibile(request, nc_id) -> object | None:
+    """La NC, solo se l'utente la può vedere in Gestione anomalie: chi redige SMO non deve leggere (né collegare)
+    NC di OP che non vede passando un numero a mano."""
+    try:
+        from anomalie import nc_views
+        from anomalie.quality_models import AnomaliaNC
+
+        nc = AnomaliaNC.objects.filter(pk=int(nc_id)).first()
+        if nc is not None and nc_views._permessi(request, nc)["vede"]:
+            return nc
+    except Exception:
+        logger.warning("SMO: NC %s non verificata", nc_id, exc_info=True)
+    return None
+
+
+def _precompila(request) -> tuple[dict, str]:
+    """Dati iniziali da ``?pn=&op=&nc=&azione=&prog=&quota=&origine=``; ritorna (initial, testo del collegamento)."""
+    g = request.GET
+    ini, da_dove = {}, ""
+    pn = (g.get("pn") or "").strip()
+    if g.get("nc", "").isdigit():
+        try:
+            from anomalie.quality_models import AnomaliaNCAzione
+
+            nc = _nc_visibile(request, g["nc"])
+            if nc is not None:
+                ini.update(nc=nc.pk, origine=SMO.Origine.ANOMALIA, op_titolo=nc.op_titolo,
+                           motivazione=f"NC {nc.protocollo}: ")
+                pn = pn or nc.part_number
+                da_dove = f"NC {nc.protocollo}"
+                if g.get("azione", "").isdigit():
+                    az = AnomaliaNCAzione.objects.filter(pk=int(g["azione"]), nc=nc).first()
+                    if az is not None:
+                        ini["nc_azione"] = az.pk
+                        ini["descrizione"] = az.descrizione
+                        da_dove += " · azione correttiva"
+        except Exception:
+            logger.warning("SMO: NC %s non letta per la precompilazione", g.get("nc"), exc_info=True)
+    if g.get("prog") and g.get("quota"):
+        nome = g["quota"].rpartition("|")[0] or g["quota"]
+        ini.update(origine=SMO.Origine.CMM, cmm_programma=g["prog"][:200], cmm_quota=g["quota"][:230],
+                   motivazione=f"Quota {nome} (programma CMM {g['prog']}): ",
+                   metodo_controllo=f"Controllo CMM della quota {nome} sui primi pezzi dopo la modifica: "
+                                    "confronto prima/dopo nella scheda SMO.")
+        da_dove = f"quota CMM {nome}"
+    if g.get("op"):
+        ini.setdefault("op_titolo", g["op"][:100])
+    if g.get("origine") in SMO.Origine.values:
+        ini["origine"] = g["origine"]
+    if pn:
+        from tasks.identity import normalize_part_number
+
+        pn = normalize_part_number(pn)
+        ini["pn"] = pn
+        try:
+            from produzione.models import ArticoloPN
+
+            art = ArticoloPN.objects.filter(pn=pn).first()
+            if art is not None:
+                ini.setdefault("denominazione", art.descrizione)
+                ini.setdefault("esponente", art.revisione[:20])
+        except Exception:
+            pass
+    return ini, da_dove
+
+
+def _collega(smo: SMO, request) -> None:
+    """Collegamenti che arrivano dal form nascosto (NC e azione correttiva)."""
+    try:
+        from anomalie.quality_models import AnomaliaNCAzione
+
+        nc_id = request.POST.get("nc")
+        if nc_id and nc_id.isdigit():
+            smo.nc = _nc_visibile(request, nc_id)
+        az_id = request.POST.get("nc_azione")
+        if az_id and az_id.isdigit() and smo.nc_id:
+            smo.nc_azione = AnomaliaNCAzione.objects.filter(pk=int(az_id), nc_id=smo.nc_id).first()
+    except Exception:
+        logger.warning("SMO: collegamento NC non salvato", exc_info=True)
+
+
+def _campi_collegati(form) -> tuple[str, str]:
+    ini = form.initial
+    return str(ini.get("nc") or ""), str(ini.get("nc_azione") or "")
+
+
+@login_required
+def nuova(request):
+    p = sv.permessi(request)
+    if not p.redige:
+        return HttpResponseForbidden("Serve il permesso «SMO - Redigere».")
+    esecutori = sv.esecutori_possibili()
+    if request.method == "POST":
+        form = SmoForm(request.POST, esecutori=esecutori)
+        if form.is_valid():
+            dati = {k: v for k, v in form.cleaned_data.items()}
+            smo_tmp = SMO()
+            _collega(smo_tmp, request)
+            dati.update(nc=smo_tmp.nc, nc_azione=smo_tmp.nc_azione)
+            try:
+                smo = sv.crea(dati, request.user, emetti=request.POST.get("azione") == "emetti", request=request)
+            except sv.ErroreFlusso as e:
+                messages.error(request, str(e))
+            else:
+                messages.success(request, f"{smo.numero} {'emessa' if smo.stato == S.DA_ESEGUIRE else 'salvata come bozza'}.")
+                return redirect("smo:dettaglio", smo.pk)
+        nc, az = request.POST.get("nc", ""), request.POST.get("nc_azione", "")
+        da_dove = ""
+    else:
+        ini, da_dove = _precompila(request)
+        form = SmoForm(initial=ini, esecutori=esecutori)
+        nc, az = _campi_collegati(form)
+    return render(request, "smo/form.html", _ctx(request, "nuova", form=form, nc_id=nc, azione_id=az, da_dove=da_dove,
+                                                 smo=None, esecutori=esecutori))
+
+
+def _valore(v) -> str:
+    if v is None or v == "":
+        return "—"
+    if isinstance(v, bool):
+        return "sì" if v else "no"
+    if hasattr(v, "strftime"):
+        return v.strftime("%d/%m/%Y")
+    testo = str(v)
+    return testo if len(testo) <= 80 else testo[:77] + "…"
+
+
+@login_required
+def modifica(request, pk: int):
+    smo = get_object_or_404(SMO, pk=pk)
+    if not sv.azioni_possibili(smo, request.user, sv.permessi(request))["modifica"]:
+        return HttpResponseForbidden("Questa SMO non si può più modificare.")
+    esecutori = sv.esecutori_possibili()
+    if request.method == "POST":
+        with transaction.atomic():
+            smo = SMO.objects.select_for_update().get(pk=pk)
+            if not sv.azioni_possibili(smo, request.user, sv.permessi(request))["modifica"]:
+                messages.error(request, "Nel frattempo la SMO è cambiata di stato: non si può più modificare.")
+                return redirect("smo:dettaglio", smo.pk)
+            form = SmoForm(request.POST, instance=smo, esecutori=esecutori)
+            prima = {c: getattr(smo, c) for c in form.fields}
+            if form.is_valid():
+                righe = [f"{form.fields[c].label or c}: {_valore(prima.get(c))} → {_valore(form.cleaned_data.get(c))}"
+                         for c in form.changed_data if c in form.fields]
+                smo = form.save()
+                sv.evento(smo, SmoEvento.Tipo.MODIFICATA, request.user,
+                          ("Modificati — " + "; ".join(righe)) if righe else "Salvata senza cambiamenti.")
+                if request.POST.get("azione") == "emetti" and smo.stato == S.BOZZA:
+                    try:
+                        sv.emetti_smo(smo, request.user, request=request)
+                    except sv.ErroreFlusso as e:
+                        messages.error(request, str(e))
+                messages.success(request, f"{smo.numero} salvata.")
+                return redirect("smo:dettaglio", smo.pk)
+    else:
+        form = SmoForm(instance=smo, esecutori=esecutori)
+    return render(request, "smo/form.html", _ctx(request, "modifica", form=form, smo=smo, nc_id=smo.nc_id or "",
+                                                 azione_id=smo.nc_azione_id or "", da_dove="", esecutori=esecutori))
+
+
+# ── Scheda ──────────────────────────────────────────────────────────────────
+
+@login_required
+@require_GET
+def dettaglio(request, pk: int):
+    smo = get_object_or_404(SMO.objects.select_related(
+        "redattore", "esecutore", "eseguita_da", "verificata_da", "nc", "nc_azione", "attrezzatura"), pk=pk)
+    p = sv.permessi(request)
+    azioni = sv.azioni_possibili(smo, request.user, p)
+    confronto = None
+    if smo.cmm_quota and smo.eseguita_il:
+        try:
+            from .cmm import prima_dopo
+
+            confronto = prima_dopo(smo)
+        except Exception:
+            logger.warning("SMO %s: confronto CMM non calcolato", smo.pk, exc_info=True)
+    puo_segnare_azione = False
+    if azioni["verifica"] and smo.nc_azione_id and smo.nc_azione.stato not in ("FATTA", "ANNULLATA"):
+        try:
+            from anomalie import nc_views
+
+            puo_segnare_azione = nc_views._permessi(request, smo.nc_azione.nc)["modifica"]
+        except Exception:
+            puo_segnare_azione = False
+    passi = [
+        ("Redatta", smo.creata_il, smo.nome_redattore, True),
+        ("Emessa", smo.emessa_il, smo.nome_redattore if smo.emessa_il else "", bool(smo.emessa_il)),
+        ("Eseguita", smo.eseguita_il, smo.nome_eseguita_da, bool(smo.eseguita_il)),
+        ("Verificata CQU", smo.verificata_il if smo.stato == S.CHIUSA else None,
+         smo.nome_verificata_da if smo.stato == S.CHIUSA else "", smo.stato == S.CHIUSA),
+    ]
+    altre = SMO.objects.filter(pn=smo.pn).exclude(pk=smo.pk).order_by("-anno", "-progressivo")[:8]
+    return render(request, "smo/dettaglio.html", _ctx(
+        request, "dettaglio", smo=smo, azioni=azioni, esecutori=sv.esecutori_possibili(), confronto=confronto,
+        eventi=list(smo.eventi.select_related("utente")[:60]), allegati=list(smo.allegati.select_related("caricato_da")),
+        passi=passi, passo_corrente={S.BOZZA: 1, S.DA_ESEGUIRE: 2, S.DA_VERIFICARE: 3}.get(smo.stato, -1),
+        puo_segnare_azione=puo_segnare_azione, altre=altre, oggi=timezone.localdate(),
+        url_pn=_url_pn(smo.pn),
+    ))
+
+
+def _url_pn(pn: str) -> str:
+    try:
+        from produzione.services import url_pn
+
+        return url_pn(pn, "smo")
+    except Exception:
+        return ""
+
+
+@login_required
+@require_POST
+def azione(request, pk: int):
+    get_object_or_404(SMO, pk=pk)
+    with transaction.atomic():
+        # Riga bloccata fino alla fine: due persone che premono insieme («Prendo io», «Firma») non si
+        # sovrascrivono; la seconda trova lo stato già cambiato e riceve il messaggio.
+        smo = SMO.objects.select_for_update().get(pk=pk)
+        risposta = _esegui_azione(request, smo)
+    return risposta
+
+
+def _esegui_azione(request, smo):
+    p = sv.permessi(request)
+    ok = sv.azioni_possibili(smo, request.user, p)
+    tipo = request.POST.get("tipo", "")
+    if tipo not in ok:
+        return HttpResponseForbidden("Azione sconosciuta.")
+    if not ok[tipo]:
+        # Con il permesso giusto il «no» viene dallo stato, cambiato nel frattempo da un altro: messaggio e scheda.
+        # Senza il permesso: 403.
+        permesso = {"emetti": p.redige, "assegna": p.redige or p.esegue, "prendi": p.esegue, "esegui": p.esegue,
+                    "verifica": p.verifica, "annulla": p.redige}.get(tipo, False)
+        if permesso:
+            messages.error(request, f"{smo.numero} è ora «{smo.get_stato_display()}»: questa azione non è più possibile.")
+            return redirect("smo:dettaglio", smo.pk)
+        return HttpResponseForbidden("Azione non permessa con i tuoi permessi.")
+    try:
+        if tipo == "emetti":
+            sv.emetti_smo(smo, request.user, request=request)
+            messages.success(request, f"{smo.numero} emessa: l'esecutore è stato avvisato.")
+        elif tipo == "assegna":
+            uid = request.POST.get("esecutore", "")
+            esecutore = get_user_model().objects.filter(pk=int(uid)).first() if uid.isdigit() else None
+            sv.assegna(smo, request.user, esecutore, request=request)
+            messages.success(request, "Esecutore aggiornato.")
+        elif tipo == "prendi":
+            sv.prendi(smo, request.user, request=request)
+            messages.success(request, f"{smo.numero} è tua.")
+            if request.POST.get("torna") == "coda":
+                return redirect("smo:da_gestire")
+        elif tipo == "esegui":
+            sv.esegui(smo, request.user, esito=request.POST.get("esito", ""),
+                      revisione_dopo=request.POST.get("revisione_dopo", ""), request=request)
+            messages.success(request, f"{smo.numero} eseguita: passa al controllo qualità.")
+        elif tipo == "verifica":
+            conforme = request.POST.get("esito") == "CONFORME"
+            sv.verifica(smo, request.user, conforme=conforme, note=request.POST.get("note", ""), request=request)
+            if conforme and request.POST.get("segna_azione") and sv.segna_azione_nc_fatta(smo, request):
+                messages.info(request, "Azione correttiva della NC segnata come fatta.")
+            messages.success(request, f"{smo.numero} {'chiusa' if conforme else 'respinta all esecutore'}.".replace("all esecutore", "all'esecutore"))
+        elif tipo == "annulla":
+            sv.annulla(smo, request.user, motivo=request.POST.get("motivo", ""), request=request)
+            messages.success(request, f"{smo.numero} annullata.")
+    except sv.ErroreFlusso as e:
+        messages.error(request, str(e))
+    return redirect("smo:dettaglio", smo.pk)
+
+
+@login_required
+@require_GET
+def pdf(request, pk: int):
+    from .pdf import render as render_pdf
+
+    smo = get_object_or_404(SMO.objects.select_related("redattore", "eseguita_da", "verificata_da", "nc", "attrezzatura"), pk=pk)
+    resp = HttpResponse(render_pdf(smo), content_type="application/pdf")
+    disp = "attachment" if request.GET.get("scarica") else "inline"
+    resp["Content-Disposition"] = f'{disp}; filename="{smo.numero}.pdf"'
+    return resp
+
+
+# ── Allegati ────────────────────────────────────────────────────────────────
+
+@login_required
+@require_POST
+def allegato_carica(request, pk: int):
+    smo = get_object_or_404(SMO, pk=pk)
+    if not sv.azioni_possibili(smo, request.user, sv.permessi(request))["allegati"]:
+        return HttpResponseForbidden("Non puoi aggiungere allegati a questa SMO.")
+    from core.upload_mime import UploadMimeValidationError, safe_filename, valida_per_estensione
+
+    caricati = 0
+    for f in request.FILES.getlist("file")[:10]:
+        try:
+            mime = valida_per_estensione(f, ESTENSIONI_ALLEGATI, max_bytes=MAX_ALLEGATO, label=f.name)
+        except UploadMimeValidationError as e:
+            messages.error(request, str(e))
+            continue
+        nome = safe_filename(f.name)
+        SmoAllegato.objects.create(smo=smo, file=f, nome=nome, size=f.size, mime=mime, caricato_da=request.user)
+        sv.evento(smo, SmoEvento.Tipo.ALLEGATO, request.user, f"Allegato «{nome}».")
+        caricati += 1
+    if caricati:
+        messages.success(request, f"{caricati} allegat{'o' if caricati == 1 else 'i'} aggiunt{'o' if caricati == 1 else 'i'}.")
+    return redirect(f"{reverse('smo:dettaglio', args=[smo.pk])}#allegati")
+
+
+@login_required
+@require_GET
+def allegato_scarica(request, pk: int, allegato_id: int):
+    a = get_object_or_404(SmoAllegato, pk=allegato_id, smo_id=pk)
+    try:
+        fh = a.file.open("rb")
+    except (FileNotFoundError, OSError):
+        raise Http404("File non trovato") from None
+    return FileResponse(fh, as_attachment=True, filename=a.nome, content_type=a.mime or "application/octet-stream")
+
+
+# ── Impostazioni e guida ────────────────────────────────────────────────────
+
+@login_required
+def impostazioni(request):
+    if not sv.permessi(request).impostazioni:
+        return HttpResponseForbidden("Serve il permesso «SMO - Impostazioni».")
+    imp = SmoImpostazioni.attuali()
+    if request.method == "POST":
+        form = ImpostazioniForm(request.POST, instance=imp)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Impostazioni salvate.")
+            return redirect("smo:impostazioni")
+    else:
+        form = ImpostazioniForm(instance=imp)
+    return render(request, "smo/impostazioni.html", _ctx(request, "impostazioni", form=form))
+
+
+@login_required
+@require_GET
+def guida(request):
+    if (request.GET.get("formato") or "") == "pdf":
+        from core.guida_pdf import render_guida_pdf
+
+        contenuto = render_guida_pdf(
+            titolo=guida_mod.TITOLO, sottotitolo=guida_mod.SOTTOTITOLO, sezioni=guida_mod.SEZIONI,
+            generato_da=request.user.get_username(), generato_il=timezone.localdate().strftime("%d-%m-%Y"),
+        )
+        resp = HttpResponse(contenuto, content_type="application/pdf")
+        resp["Content-Disposition"] = 'attachment; filename="Guida_SMO.pdf"'
+        return resp
+    return render(request, "smo/guida.html", _ctx(request, "guida", sezioni=guida_mod.SEZIONI, titolo=guida_mod.TITOLO,
+                                                  sottotitolo=guida_mod.SOTTOTITOLO))

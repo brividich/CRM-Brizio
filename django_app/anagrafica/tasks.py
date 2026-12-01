@@ -192,6 +192,18 @@ def run_elearning_reminders() -> dict:
         raise
 
 
+def run_formazione_giorno() -> dict:
+    """«Formazione del giorno» per l'amministrazione (giorni lavorativi, solo destinatari del flusso)."""
+    from .services.formazione_giorno_mail import invia
+
+    try:
+        esito = invia()
+        return {k: v for k, v in esito.items() if k in ("inviata", "motivo", "righe")}
+    except Exception:
+        logger.exception("run_formazione_giorno: eccezione inattesa")
+        raise
+
+
 def run_training_expiry_reminders(days: int = 60) -> dict:
     """Reminder scadenze formazione (corsi scaduti/in scadenza): digest HR + notifica.
 
@@ -373,3 +385,75 @@ def run_mpq_avviso_qualifiche() -> dict:
     except Exception:
         logger.exception("run_mpq_avviso_qualifiche: eccezione inattesa")
         raise
+
+
+# ── Cartella attestati: lettura e caricamento a blocchi ──────────────────────
+# Ogni passaggio lavora circa 80 s (timeout del worker 120 s) e, se resta lavoro,
+# si rimette in coda da solo. Le righe già fatte non si rifanno: un passaggio
+# ripetuto dal worker (max_attempts) o ripreso dalla pagina riparte da dove era.
+
+def _accoda_attestati_cartella(funzione: str, *args) -> bool:
+    try:
+        from django_q.tasks import async_task
+
+        async_task(f"anagrafica.tasks.{funzione}", *args, q_options={"timeout": 110})
+        return True
+    except Exception:
+        logger.warning("Cartella attestati: accodamento di %s fallito", funzione, exc_info=True)
+        return False
+
+
+def run_attestati_cartella_lettura(lotto_id: int) -> dict:
+    from anagrafica.models import AttestatiCartellaLotto as L
+    from anagrafica.services import attestati_cartella as svc
+
+    lotto = L.objects.filter(pk=lotto_id).first()
+    if lotto is None or lotto.stato not in (L.IN_CODA, L.IN_LETTURA):
+        return {"ok": False, "motivo": "lotto assente o non in lettura"}
+    try:
+        if lotto.stato == L.IN_CODA:
+            import os
+
+            if not os.path.isdir(lotto.cartella):
+                lotto.stato, lotto.errore = L.ERRORE, "Cartella non raggiungibile dal server del portale."
+                lotto.save(update_fields=["stato", "errore", "aggiornato_il"])
+                return {"ok": False, "motivo": "cartella non raggiungibile"}
+            lotto.totale_file = svc.elenca(lotto)
+            lotto.stato = L.IN_LETTURA
+            lotto.save(update_fields=["totale_file", "stato", "aggiornato_il"])
+            _accoda_attestati_cartella("run_attestati_cartella_lettura", lotto_id)
+            return {"ok": True, "elencati": lotto.totale_file}
+        if svc.leggi_blocco(lotto):
+            _accoda_attestati_cartella("run_attestati_cartella_lettura", lotto_id)
+            return {"ok": True, "continua": True}
+        lotto.stato = L.DA_VERIFICARE
+        lotto.save(update_fields=["stato", "aggiornato_il"])
+        return {"ok": True, "letti": lotto.file_letti}
+    except Exception as exc:
+        logger.exception("Cartella attestati: lettura del lotto %s fallita", lotto_id)
+        L.objects.filter(pk=lotto_id).update(stato=L.ERRORE, errore=str(exc)[:1000])
+        return {"ok": False, "motivo": str(exc)[:200]}
+
+
+def run_attestati_cartella_caricamento(lotto_id: int, user_id: int | None = None) -> dict:
+    from django.contrib.auth import get_user_model
+    from django.utils import timezone
+
+    from anagrafica.models import AttestatiCartellaLotto as L
+    from anagrafica.services import attestati_cartella as svc
+
+    lotto = L.objects.filter(pk=lotto_id).first()
+    if lotto is None or lotto.stato != L.IN_CARICAMENTO:
+        return {"ok": False, "motivo": "lotto assente o non in caricamento"}
+    user = get_user_model().objects.filter(pk=user_id).first() if user_id else None
+    try:
+        if svc.carica_blocco(lotto, user):
+            _accoda_attestati_cartella("run_attestati_cartella_caricamento", lotto_id, user_id)
+            return {"ok": True, "continua": True}
+        lotto.stato, lotto.caricato_il = L.CARICATO, timezone.now()
+        lotto.save(update_fields=["stato", "caricato_il", "aggiornato_il"])
+        return {"ok": True, "caricati": lotto.file_caricati}
+    except Exception as exc:
+        logger.exception("Cartella attestati: caricamento del lotto %s fallito", lotto_id)
+        L.objects.filter(pk=lotto_id).update(stato=L.ERRORE, errore=str(exc)[:1000])
+        return {"ok": False, "motivo": str(exc)[:200]}

@@ -7,7 +7,7 @@
 **Il portale interno unificato di Costruzioni Novicrom SRL**
 *Workflow · Operations · Sicurezza · Automazioni · Governance*
 
-![Version](https://img.shields.io/badge/version-1.10.0-F97316?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.25.0-F97316?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)
 ![Django](https://img.shields.io/badge/Django-5.2-0C4B33?style=flat-square&logo=django&logoColor=white)
 ![DB](https://img.shields.io/badge/DB-SQLite%20%7C%20SQL%20Server-1E3A5F?style=flat-square&logo=microsoftsqlserver&logoColor=white)
@@ -157,6 +157,7 @@ sequenceDiagram
 | 11 | [`planimetria`](django_app/planimetria/) | Operations | `/planimetria/` | Wrapper compat di assets per discoverability layout · [scheda](docs/moduli/planimetria.md) |
 | 12 | [`assenze`](django_app/assenze/) | HR & Workflow | `/assenze/` | Richieste, gestione, calendario, certificazione presenza, **riconciliazione presenze↔assenze**, sync SharePoint · [scheda](docs/moduli/assenze.md) |
 | 10b | [`produzione`](django_app/produzione/) | Operations | `/produzione/` | **Controllo dimensionale** (già «Ordini di produzione»): scheda dell'OP con documenti di produzione, FAI, programmi CAM/CMM e anomalie · [scheda](docs/moduli/produzione.md) |
+| 10c | [`smo`](django_app/smo/) | Operations | `/smo/` | **SMO** (MOD.003): schede modifica lavorazione con «Da gestire» per CAM specialist e CQU, tre firme, report; collegate a NC e quote CMM · [scheda](docs/moduli/smo.md) |
 | 13 | [`anomalie`](django_app/anomalie/) | HR & Workflow | `/anomalie/` `/anomalie-menu` | Controllo dell'OP a blocchi di seriali: più anomalie per blocco con allegati, decisione del capocommessa, mail di esito · [scheda](docs/moduli/anomalie.md) |
 | 14 | [`tickets`](django_app/tickets/) | HR & Workflow | `/tickets/` | Ticket interni con interventi, fermo macchina e ricorrenti; allegati da web e dal QR macchina con validazione del team gestore · [scheda](docs/moduli/tickets.md) |
 | 15 | [`timbri`](django_app/timbri/) | HR & Workflow | `/timbri/` | **Registro Timbri MOD.130-RTF-Rev.2**: timbri, firme e sigle del personale, immagini private, guida in-app · [scheda](docs/moduli/timbri.md) |
@@ -165,7 +166,7 @@ sequenceDiagram
 | 17 | [`dpi`](django_app/dpi/) | Sicurezza | `/dpi/` | Dispositivi Protezione Individuale: catalogo, richieste e approvazione, consegna firmata, sostituzioni, documenti, magazzino, reminder scadenze · [scheda](docs/moduli/dpi.md) |
 | 18 | [`diario_preposto`](django_app/diario_preposto/) | Sicurezza | `/diario-preposto/` | Diario preposto sicurezza con segnalazioni, allegati privati e ispezioni periodiche · [scheda](docs/moduli/diario_preposto.md) |
 | 19 | [`rilevazione_incidenti`](django_app/rilevazione_incidenti/) | Sicurezza | `/rilevazione-incidenti/` | Unsafe conditions, near miss, incidenti, KPI sicurezza e heatmap planimetria · [scheda](docs/moduli/rilevazione_incidenti.md) |
-| 20 | [`procedure_refresh`](django_app/procedure_refresh/) | Qualità | `/procedure-refresh/` | CN-SGI: libreria delle procedure SGI (scaffali, ricerca nel testo, chi vede cosa), presa visione, solleciti, matrice formazione ISO · [scheda](docs/moduli/procedure_refresh.md) |
+| 20 | [`procedure_refresh`](django_app/procedure_refresh/) | Qualità | `/procedure-refresh/` | CN-SGI: libreria delle procedure SGI (scaffali, ricerca nel testo, chi vede cosa, modifiche); Refresh procedure: rilettura a passi con verifica, conferma e solleciti · [scheda](docs/moduli/procedure_refresh.md) |
 | 21 | [`rentri`](django_app/rentri/) | Sicurezza | `/rentri/` | Tracciabilità rifiuti (normativa RENTRI): registro C/O/M/R con consolidamento e annullamento, scadenzario adempimenti, **giacenze per CER** (FIFO, m³), **verifica di coerenza**, riepilogo annuale (base MUD) e registro cronologico · [scheda](docs/moduli/rentri.md) |
 | 22 | [`automazioni`](django_app/automazioni/) | Automation | `/automazioni/` | Designer visuale, trigger SQL, queue processor, approvazioni email/Teams, flussi dei moduli, regole KICK-OFF (AU52-AU54) · [scheda](docs/moduli/automazioni.md) |
 | 23 | [`suggestion_corner`](django_app/suggestion_corner/) | Operations | `/suggestion-corner/` | **Suggestion Corner** (SMS): segnalazioni e miglioramenti con ciclo PDCA, form pubblico (anonimo o firmato, foto), locandine QR, console di gestione · [scheda](docs/moduli/suggestion_corner.md) |

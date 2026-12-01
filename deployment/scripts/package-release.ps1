@@ -24,6 +24,11 @@
 .PARAMETER VersionOverride
     Forza una versione specifica invece di leggerla dal codice (es. "0.8.6")
 
+.PARAMETER NoAutoVersion
+    Salta la versione automatica. Di default, impacchettando release/prod, se dall'ultimo
+    bump sono entrati commit, tools/versione_automatica.py alza la versione (minore con
+    commit feat o migrazioni nuove, altrimenti patch) e pusha il bump su release/prod e main.
+
 .PARAMETER Force
     Bypassa i controlli pre-flight ed e' obbligatorio con -FromWorkingTree.
     Il pacchetto risultante e' dichiarato non tracciabile in BUILD_INFO.json.
@@ -51,7 +56,10 @@ param(
     [switch]$Force,
     # -WithTests passa -WithTests al release_guard per eseguire la test suite.
     # Di default i test sono saltati. Specificare per release con validazione completa.
-    [switch]$WithTests
+    [switch]$WithTests,
+    # Non alzare la versione in automatico (tools/versione_automatica.py): impacchetta
+    # la versione gia' scritta in VERSION. Da usare per reimpacchettare lo stesso commit.
+    [switch]$NoAutoVersion
 )
 
 Set-StrictMode -Version Latest
@@ -419,6 +427,31 @@ else {
         Remove-ExportWorktree
         exit 1
     }
+
+    # Versione automatica (30/11/2026): prima dell'export, se in release/prod sono
+    # entrati commit dall'ultimo bump, tools/versione_automatica.py alza la versione
+    # (minore con feat o migrazioni nuove, altrimenti patch), committa il bump su
+    # release/prod e main, pusha e aggiorna i ref locali. -NoAutoVersion per saltarlo.
+    if (-not $NoAutoVersion -and -not $VersionOverride -and ($Branch -in @("release/prod", "origin/release/prod"))) {
+        $autoVersionScript = Join-Path $script:RepoRoot "tools\versione_automatica.py"
+        $autoVersionPython = Resolve-SetupWizardBuildPython -RootPath $script:RepoRoot
+        if (-not (Test-Path -LiteralPath $autoVersionScript)) {
+            Write-Log "tools\versione_automatica.py non trovato: versione automatica saltata." "WARN"
+        } elseif (-not $autoVersionPython) {
+            Write-Log "Python non trovato: impossibile calcolare la versione automatica." "ERROR"
+            Remove-ExportWorktree
+            exit 1
+        } else {
+            Write-Log "Versione automatica del pacchetto..." "STEP"
+            & $autoVersionPython $autoVersionScript
+            if ($LASTEXITCODE -ne 0) {
+                Write-Log "Versione automatica fallita: pacchetto non creato (usa -NoAutoVersion per impacchettare la versione attuale)." "ERROR"
+                Remove-ExportWorktree
+                exit 1
+            }
+        }
+    }
+
     & git -C $script:RepoRoot rev-parse --verify --quiet "$Branch" 2>$null | Out-Null
     if ($LASTEXITCODE -ne 0) {
         Write-Log "Branch di release '$Branch' non trovato." "ERROR"
@@ -460,6 +493,24 @@ else {
             }
             Copy-Item -LiteralPath $artifactSrc -Destination $artifactDst -Force
             Write-Log "Artefatto non versionato copiato nell'export: $relPath" "INFO"
+        }
+    }
+
+    # I doc ignorati da git riportano la versione: dalla versione automatica (anche
+    # quella fatta dalla GitHub Action al merge) la copia nell'export si allinea al
+    # VERSION del branch esportato, cosi' il release_guard non si ferma su di loro.
+    $exportVersionFile = Join-Path $SourcePath "VERSION"
+    if (Test-Path -LiteralPath $exportVersionFile) {
+        $exportVersion = (Get-Content -LiteralPath $exportVersionFile -Encoding UTF8 | Select-Object -First 1).Trim().TrimStart([char]0xFEFF)
+        foreach ($relPath in @("doc\START_HERE.md", "doc\TESTING.md", "doc\ARCHITETTURA_TARGET_E_DISMISSIONE_LEGACY.md")) {
+            $docPath = Join-Path $SourcePath $relPath
+            if (-not (Test-Path -LiteralPath $docPath)) { continue }
+            $docText = [System.IO.File]::ReadAllText($docPath)
+            $docNew = [regex]::Replace($docText, '(> Versione documentazione: \*\*)[^*]+(\*\*)', ('${1}' + $exportVersion + '${2}'))
+            if ($docNew -ne $docText) {
+                [System.IO.File]::WriteAllText($docPath, $docNew, (New-Object System.Text.UTF8Encoding($false)))
+                Write-Log "  $relPath allineato alla versione $exportVersion nell'export." "INFO"
+            }
         }
     }
 }

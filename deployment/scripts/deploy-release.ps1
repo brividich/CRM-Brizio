@@ -542,6 +542,19 @@ if (-not $SkipMigrate) {
     catch {
         Write-Log "  Verifica migration pendenti fallita (non bloccante): $_" "WARN"
     }
+
+    # ACL v2: crea i permessi delle pagine nuove (come fa il wizard dopo migrate).
+    Write-Log "  bootstrap_acl_v2 --apply..." "INFO"
+    try {
+        Invoke-Venv -VenvPath $paths.Venv `
+                    -WorkDir  $djangoApp `
+                    -PyArgs   @("manage.py", "bootstrap_acl_v2", "--apply", "--settings=$settingsMod") `
+                    -EnvVars  $djangoEnv
+        Write-Log "  bootstrap_acl_v2 completato." "SUCCESS"
+    }
+    catch {
+        Write-Log "  bootstrap_acl_v2 fallito (non bloccante): $_" "WARN"
+    }
 }
 else {
     Write-Log "[6/9] migrate - SALTATO (flag -SkipMigrate)" "WARN"

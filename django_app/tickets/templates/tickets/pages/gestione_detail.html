@@ -4,6 +4,7 @@
 {% block title %}{{ ticket.numero_ticket }} - Gestione | Portale Applicativo{% endblock %}
 
 {% block extra_head %}
+<link rel="stylesheet" href="{% static 'tickets/css/tk2.css' %}?v=20261130">
 {% if mappe_ticket %}<link rel="stylesheet" href="{% static 'tickets/css/mappa_asset.css' %}">{% endif %}
 <link rel="stylesheet" href="{% static 'tickets/css/pagine/gestione_detail.css' %}?v=20261124">
 <link rel="stylesheet" href="{% static 'tickets/css/pagine/gestione_detail-2.css' %}?v=20261124">
@@ -11,10 +12,8 @@
 {% endblock %}
 
 {% block content %}
-<div id="tkt-root">
+<div id="tkt-root" class="tk2">
   {% include "tickets/components/subnav.html" %}
-  <a href="{% url 'tickets:gestione_list' %}" class="tkt-back">&larr; Torna alla lista</a>
-
   {% if appena_chiuso %}
   <div class="tkt-chiuso-ok" role="status">
     <div><strong>{% if ticket.stato == 'RISOLTO' %}Ticket risolto, intervento registrato.</strong> Lo chiude chi l'ha aperto confermando la risoluzione.{% else %}Ticket chiuso, intervento registrato.</strong>{% endif %}</div>
@@ -22,21 +21,22 @@
   </div>
   {% endif %}
 
-  <div class="tkt-hero">
-    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap;">
-      <div>
-        <div style="font-size:12px;font-weight:700;color:rgba(255,255,255,.78);"><span class="tkt-tipo tkt-tipo-{{ ticket.tipo }}">{{ ticket.label_tipo }}</span> <span style="margin:0 6px;color:rgba(255,255,255,.35);">|</span> {{ ticket.numero_ticket }}</div>
-        <div style="margin-top:6px;font-size:28px;line-height:1.1;font-weight:900;letter-spacing:-.02em;">{{ ticket.titolo }}</div>
-        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
-          <span class="tkt-badge tkt-badge-{{ ticket.stato }}">{% if ticket.stato == 'RISOLTO' %}Risolto · da confermare{% else %}{{ ticket.label_stato }}{% endif %}</span>
-          <span class="tkt-prio tkt-prio-{{ ticket.priorita }}">{{ ticket.label_priorita }}</span>
-          {% if ticket.incide_sicurezza %}<span class="tkt-badge" style="background:#fee2e2;color:#991b1b;">Sicurezza</span>{% endif %}
-          {% if ticket.ricorrente %}<span class="tkt-badge" style="background:rgba(255,255,255,.14);color:#fff;">Ricorrente</span>{% endif %}
-        </div>
-      </div>
-      <div class="tkt-hero-chi">Aperto da <strong>{% if ticket.aperto_da_nome %}{{ ticket.aperto_da_nome|upper }}</strong> per conto di <strong>{% endif %}{% if richiedente_anagrafica_id %}<a href="{% url 'anagrafica:dipendente_detail' richiedente_anagrafica_id %}">{{ ticket.richiedente_nome|upper }}</a>{% else %}{{ ticket.richiedente_nome|upper }}{% endif %}</strong><br>{{ ticket.created_at|date:"d-m-Y H:i" }} <details class="tkt-data-corr"><summary title="Correggi la data di apertura">Correggi</summary><form method="post" action="{% url 'tickets:gestione_data_apertura' ticket.pk %}"><input type="hidden" name="azione_data" value="1">{% csrf_token %}<input type="datetime-local" name="aperto_il" required value="{{ ticket.created_at|date:'Y-m-d\TH:i' }}" max="{% now 'Y-m-d\TH:i' %}"><button type="submit">Salva</button></form></details>{% if ticket.closed_at %}<br>Chiuso: {{ ticket.closed_at|date:"d-m-Y H:i" }}{% endif %}</div>
+  <div class="tk2-head">
+    <div style="min-width:0">
+      <div class="tk2-crumb"><a href="{% url 'tickets:gestione_list' %}">← Gestione ticket</a> · <span class="tk2-ty tk2-ty-{{ ticket.tipo }}">{{ ticket.label_tipo }}</span> · {{ ticket.numero_ticket }}</div>
+      <h1 class="tk2-h1">{{ ticket.titolo }}</h1>
+      <div class="tk2-sub tkt-hero-chi">Aperto da <strong>{% if ticket.aperto_da_nome %}{{ ticket.aperto_da_nome }}</strong> per conto di <strong>{% endif %}{% if richiedente_anagrafica_id %}<a class="tk2-num" href="{% url 'anagrafica:dipendente_detail' richiedente_anagrafica_id %}">{{ ticket.richiedente_nome }}</a>{% else %}{{ ticket.richiedente_nome }}{% endif %}</strong> il {{ ticket.created_at|date:"d/m/Y H:i" }} <details class="tkt-data-corr"><summary title="Correggi la data di apertura">Correggi</summary><form method="post" action="{% url 'tickets:gestione_data_apertura' ticket.pk %}"><input type="hidden" name="azione_data" value="1">{% csrf_token %}<input type="datetime-local" name="aperto_il" required value="{{ ticket.created_at|date:'Y-m-d\TH:i' }}" max="{% now 'Y-m-d\TH:i' %}"><button type="submit">Salva</button></form></details>{% if ticket.closed_at %} · chiuso il {{ ticket.closed_at|date:"d/m/Y H:i" }}{% endif %}</div>
+    </div>
+    <div class="tk2-actions">
+      {% if sla_txt and not ticket.is_chiuso %}<span class="tk2-sla {{ sla_cls }}">⏱ {{ sla_txt }}</span>{% endif %}
+      {% if ticket.incide_sicurezza %}<span class="tk2-sic">⚠ Sicurezza</span>{% endif %}
+      {% if ticket.ricorrente %}<span class="tk2-st tk2-st-CHIUSO">Ricorrente</span>{% endif %}
+      <span class="tk2-pr tk2-pr-{{ ticket.priorita }}">{{ ticket.label_priorita }}</span>
+      <span class="tk2-st tk2-st-{{ ticket.stato }}">{% if ticket.stato == 'RISOLTO' %}Risolto · da confermare{% else %}{{ ticket.label_stato }}{% endif %}</span>
     </div>
   </div>
+
+  <div class="tk2-box"><div class="tk2-path tk2-path-lg">{% for p in percorso %}<div class="tk2-p {{ p.classe }}"><i></i>{{ p.nome }}{% if p.data %}<small>{{ p.data|date:"d/m H:i" }}</small>{% endif %}</div>{% endfor %}</div></div>
 
   <div class="tkt-barra-az tkt-barra-scheda" id="tkt-barra">
     {% if puo_risolvere %}
@@ -133,41 +133,25 @@
       {% endif %}
       {% if ticket.incide_sicurezza %}<div class="tkt-sicurezza">Problema segnalato come sicurezza sul lavoro. Dare priorita alla presa in carico e alla chiusura del rischio.</div>{% endif %}
 
-      <section class="tkt-sez" data-panel="overview">
-        <div class="tkt-card">
-          <div class="tkt-card-title">Descrizione</div>
-          <div style="font-size:14px;color:#374151;white-space:pre-wrap;line-height:1.7;">{{ ticket.descrizione }}</div>
+      <section class="tkt-sez tk2-box tk2-col" data-panel="activity">
+        <div class="tk2-tabs" role="group" aria-label="Filtra la conversazione">
+          <button type="button" class="tk2-tab tk2-tab-sm on" data-tk2-filtro="tutto">Tutto</button>
+          <button type="button" class="tk2-tab tk2-tab-sm" data-tk2-filtro="rich">Solo con il richiedente</button>
+          <button type="button" class="tk2-tab tk2-tab-sm" data-tk2-filtro="int">Note interne</button>
+          <a class="tk2-tab tk2-tab-sm" href="#allegati">Allegati {{ allegati|length }}{% if n_da_validare %} · {{ n_da_validare }} da validare{% endif %}</a>
         </div>
-      </section>
-
-      <section class="tkt-sez" data-panel="activity">
+        {% include "tickets/components/conversazione.html" %}
         {% if not ticket.is_chiuso %}
-        <div class="tkt-card">
-          <div class="tkt-card-title">Aggiungi aggiornamento</div>
-          <div class="tkt-field"><textarea id="commento-testo" rows="3" aria-label="Scrivi un aggiornamento" placeholder="Scrivi un aggiornamento per il richiedente o una nota interna..."></textarea></div>
-          <div class="tkt-rapide">{% for testo in risposte_rapide %}<button type="button" class="tkt-rapida" data-rapida="{{ testo }}">{{ testo }}</button>{% endfor %}<label class="tkt-risolvi-check" style="margin:0 0 0 auto;"><input type="checkbox" id="commento-interna"> Nota interna</label></div>
-          <div style="display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap;"><button type="button" class="tkt-btn-sm tkt-btn-blue" id="commento-invia">Aggiungi commento</button><span id="commento-status" style="font-size:12px;color:#64748b;"></span></div>
-        </div>
-
-        {% endif %}
-        <div class="tkt-card" style="margin-top:16px;">
-          <div class="tkt-card-title">Timeline operativa</div>
-          <div id="activity-feed" class="tkt-feed">
-            {% for item in activity_feed %}
-            <article class="tkt-feed-item tkt-feed-{{ item.kind }}{% if item.is_internal %} is-internal{% endif %}">
-              <div class="tkt-feed-dot"></div>
-              <div class="tkt-feed-body">
-                <div class="tkt-feed-head">
-                  <div><span class="tkt-feed-actor">{{ item.actor }}</span>{% if item.badge %}<span class="tkt-feed-badge">{{ item.badge }}</span>{% endif %}<div class="tkt-feed-title">{{ item.title }}</div>{% if item.summary %}<div class="tkt-feed-summary">{{ item.summary }}</div>{% endif %}</div>
-                  <div class="tkt-feed-date">{{ item.created_at|date:"d-m-Y H:i" }}</div>
-                </div>
-                {% if item.body %}<div class="tkt-feed-copy">{{ item.body|linebreaksbr }}</div>{% endif %}
-                {% if item.meta %}<div class="tkt-feed-meta">{{ item.meta }}</div>{% endif %}
-              </div>
-            </article>
-            {% endfor %}
+        <div>
+          <div class="tk2-comp">
+            <a class="tk2-ibtn" href="#allegati" title="Allega file o foto">📎</a>
+            <textarea id="commento-testo" rows="2" aria-label="Scrivi un aggiornamento" placeholder="Scrivi al richiedente o, con «nota interna», solo al team…"></textarea>
+            <button type="button" class="tk2-btn tk2-btn-p" id="commento-invia">Invia</button>
           </div>
+          <div class="tkt-rapide" style="margin-top:8px">{% for testo in risposte_rapide %}<button type="button" class="tkt-rapida" data-rapida="{{ testo }}">{{ testo }}</button>{% endfor %}<label class="tkt-risolvi-check" style="margin:0 0 0 auto;"><input type="checkbox" id="commento-interna"> Nota interna</label></div>
+          <span id="commento-status" class="tk2-note"></span>
         </div>
+        {% endif %}
       </section>
 
       <details class="tkt-apri" data-panel="allegati"{% if allegati %} open{% endif %}>
@@ -323,6 +307,17 @@
     </div>
 
     <aside class="tkt-side">
+          <div class="tk2-box"><h2 class="tk2-box-t">Scadenze</h2>
+            <div class="tk2-kv"><span>Presa in carico</span><span>{% if ticket.data_presa_in_carico %}✓ {{ ticket.data_presa_in_carico|date:"d/m H:i" }}{% elif sla_risposta %}entro {{ sla_risposta|date:"d/m H:i" }}{% else %}—{% endif %}</span></div>
+            <div class="tk2-kv"><span>Risoluzione</span><span>{% if ticket.stato == 'RISOLTO' or ticket.stato == 'CHIUSO' %}✓ fatta{% elif sla_risoluzione %}entro {{ sla_risoluzione|date:"d/m H:i" }}{% else %}—{% endif %}</span></div>
+            {% if not sla_risposta and not sla_risoluzione %}<div class="tk2-note">La categoria non ha scadenze: si impostano in Impostazioni ticket.</div>{% endif %}
+          </div>
+          {% if storico_asset %}
+          <div class="tk2-box"><h2 class="tk2-box-t">Stessa macchina</h2>
+            <div class="tk2-kv"><span>Altri ticket negli ultimi {{ storico_mesi }} mesi</span><b>{{ storico_asset.n }}</b></div>
+            {% for o in storico_asset.ultimi %}<div class="tk2-kv"><a class="tk2-num" href="{% url 'tickets:gestione_detail' o.pk %}">{{ o.numero_ticket }}</a><span class="tk2-sub" style="margin:0">{{ o.titolo|truncatechars:34 }} · {{ o.created_at|date:"d/m/y" }}</span></div>{% endfor %}
+          </div>
+          {% endif %}
 
           <div class="tkt-card">
             <div class="tkt-card-title">Asset collegato</div>
@@ -418,8 +413,9 @@ function escapeHtml(v){return String(v||"").replace(/&/g,"&amp;").replace(/</g,"
 function activateTicketTab(t){const d=document.querySelector('details[data-panel="'+t+'"]');if(d)d.open=true}
 function apriAllegati(){activateTicketTab("allegati");document.getElementById("allegati")?.scrollIntoView({block:"start"})}if(location.hash==="#allegati")apriAllegati();document.querySelectorAll('a[href="#allegati"]').forEach(a=>a.addEventListener("click",apriAllegati));
 function renderActivityComment(d){return `<article class="tkt-feed-item tkt-feed-comment"><div class="tkt-feed-dot"></div><div class="tkt-feed-body"><div class="tkt-feed-head"><div><span class="tkt-feed-actor">${escapeHtml(d.autore_nome)}</span><span class="tkt-feed-badge">Commento</span><div class="tkt-feed-title">Commento</div></div><div class="tkt-feed-date">${escapeHtml(d.created_at)}</div></div><div class="tkt-feed-copy">${escapeHtml(d.testo).replace(/\n/g,"<br>")}</div></div></article>`}
-async function sendCommento(){const txt=document.getElementById("commento-testo").value.trim();if(!txt)return;const st=document.getElementById("commento-status");st.textContent="Invio...";try{const r=await fetch(API_COMM,{method:"POST",headers:{"Content-Type":"application/json","X-CSRFToken":CSRF},body:JSON.stringify({ticket_id:TICKET_ID,testo:txt,is_interno:!!document.getElementById("commento-interna")?.checked})}),d=await r.json();if(d.ok){if(d.auto_in_carico){location.reload();return}document.getElementById("commento-testo").value="";st.textContent="Salvato.";document.getElementById("activity-feed")?.insertAdjacentHTML("afterbegin",renderActivityComment(d));activateTicketTab("activity")}else st.textContent=d.error||"Errore."}catch(e){st.textContent="Errore di rete."}}
+async function sendCommento(){const txt=document.getElementById("commento-testo").value.trim();if(!txt)return;const st=document.getElementById("commento-status");st.textContent="Invio...";try{const r=await fetch(API_COMM,{method:"POST",headers:{"Content-Type":"application/json","X-CSRFToken":CSRF},body:JSON.stringify({ticket_id:TICKET_ID,testo:txt,is_interno:!!document.getElementById("commento-interna")?.checked})}),d=await r.json();if(d.ok){if(d.auto_in_carico){location.reload();return}document.getElementById("commento-testo").value="";st.textContent="Salvato.";location.reload();return}else st.textContent=d.error||"Errore."}catch(e){st.textContent="Errore di rete."}}
 document.getElementById("commento-invia")?.addEventListener("click",()=>sendCommento());
+document.querySelectorAll("[data-tk2-filtro]").forEach(b=>b.addEventListener("click",()=>{const f=b.dataset.tk2Filtro;document.querySelectorAll("[data-tk2-filtro]").forEach(x=>x.classList.toggle("on",x===b));document.querySelectorAll("#tk2-tl > *").forEach(ev=>{const interno=ev.dataset.interno==="1";const msg=ev.classList.contains("tk2-ev");ev.hidden=f==="int"?!interno:(f==="rich"?(interno||!msg):false)})}));
 let _agMode="catalogo",_agSelectedId=null;document.querySelectorAll(".ag-my-chip").forEach(chip=>{chip.addEventListener("click",function(){document.querySelectorAll(".ag-my-chip").forEach(c=>{c.style.background="#f0f9ff";c.style.color="#0e7490"});this.style.background="#0e7490";this.style.color="#fff";_agSelectedId=parseInt(this.dataset.id,10);_agMode="catalogo";if(agSearch)agSearch.value=this.dataset.name;document.getElementById("ag-status").textContent=""})});
 function agToggle(mode){_agMode=mode;_agSelectedId=null;document.getElementById("ag-tog-catalogo").classList.toggle("active",mode==="catalogo");document.getElementById("ag-tog-libero").classList.toggle("active",mode==="libero");document.getElementById("ag-catalogo").style.display=mode==="catalogo"?"":"none";document.getElementById("ag-libero").style.display=mode==="libero"?"":"none"}
 function _scoreAsset(a,q){let s=0;[a.name,a.asset_tag,a.internal_number,a.asset_type_label,a.asset_category,a.manufacturer,a.model,a.serial_number,a.reparto,a.sinonimi].forEach(f=>{if(!f)return;const fl=f.toLowerCase();if(fl===q)s+=100;else if(fl.startsWith(q))s+=50;else if(fl.includes(q))s+=20});return s}

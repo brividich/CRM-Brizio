@@ -1,0 +1,5 @@
+<label{% if largo %} class="is-largo"{% endif %}>{{ campo.label }}{% if campo.field.required %} *{% endif %}
+  {{ campo }}
+  {% if campo.help_text %}<span class="smo-aiuto">{{ campo.help_text }}</span>{% endif %}
+  {% for e in campo.errors %}<span class="smo-err">{{ e }}</span>{% endfor %}
+</label>
