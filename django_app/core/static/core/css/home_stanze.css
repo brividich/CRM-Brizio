@@ -284,3 +284,12 @@ body.theme-dark .hs-qa-a{background:rgba(255,255,255,.06)}
 body.theme-dark .hs-qa-a:hover{background:rgba(255,255,255,.06)}
 body.theme-dark .hs-fav-a{background:rgba(255,255,255,.06)}
 body.theme-dark .hs-fav-a:hover{background:rgba(255,255,255,.06)}
+
+/* Stanza Sapere: «Cerca in Sapere» e filtri di «Consultazione». */
+.hs-sp-input{ width:100%; padding:10px 12px; font:inherit; font-size:15px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text) }
+.hs-sp-input:focus{ outline:2px solid var(--primary); outline-offset:1px; border-color:var(--primary) }
+.hs-sp-stato{ margin:8px 0 0; font-size:13px; color:var(--muted) }
+.hs-sp-stato:empty{ display:none }
+.hs-sp-res{ margin-top:8px }
+.hs-sp-chips{ justify-content:flex-start; padding-bottom:0 }
+.hs-sp-more .hs-book-t{ color:var(--primary) }

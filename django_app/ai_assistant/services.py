@@ -2407,7 +2407,7 @@ def _estratto(content: str, query_tokens: Counter[str], *, limite: int = 180) ->
     migliore, punteggio = "", -1
     for riga in content.splitlines():
         riga = riga.strip(" -#*\t")
-        if len(riga) < 12 or riga.startswith(("Guida completa nel portale:", "Apri nel portale:", "Sapere · ", "Categoria: ", "Corso: ")):
+        if len(riga) < 12 or riga.startswith(("Guida completa nel portale:", "Apri nel portale:", "Sapere · ", "Categoria: ", "Corso: ", "Indirizzo: ", "Catalogo Sapere · ", "Dispensa · ")):
             continue
         p = sum(1 for t in _tokenize(riga) if t in query_tokens)
         if p > punteggio:

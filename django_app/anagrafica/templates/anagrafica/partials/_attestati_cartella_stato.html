@@ -1,0 +1,31 @@
+{# Avanzamento di lettura e caricamento. Si ricarica ogni 4 s finché il lavoro è in corso, poi ricarica la pagina. #}
+<div id="ac-stato" class="fmd-panel ac-panel"{% if lotto.in_lavorazione and not fermo %} hx-get="{% url 'anagrafica:formazione_attestati_cartella_stato' lotto.pk %}" hx-trigger="every 4s" hx-swap="outerHTML"{% endif %}>
+  <div class="ac-stato-riga">
+    <div>
+      <div class="ac-label">Stato</div>
+      <strong>{{ lotto.get_stato_display }}</strong>
+      {% if lotto.stato == "IN_CODA" %}<span class="fmd-muted"> · elenco dei file in preparazione…</span>
+      {% elif lotto.stato == "IN_LETTURA" %}<span class="fmd-muted"> · {{ lotto.file_letti }} di {{ lotto.totale_file }} file letti</span>
+      {% elif lotto.stato == "IN_CARICAMENTO" %}<span class="fmd-muted"> · {{ lotto.file_caricati }} attestati caricati</span>
+      {% elif lotto.stato == "CARICATO" %}<span class="fmd-muted"> · {{ lotto.file_caricati }} attestati caricati il {{ lotto.caricato_il|date:"d/m/Y H:i" }}</span>
+      {% elif lotto.stato == "DA_VERIFICARE" %}<span class="fmd-muted"> · {{ lotto.totale_file }} file letti, nulla è ancora caricato</span>{% endif %}
+    </div>
+    {% if lotto.in_lavorazione %}
+    <div class="ac-bar-wrap">
+      <div class="fmd-bar"><span style="width:{{ lotto.percentuale }}%;"></span></div>
+      <span class="fmd-muted">{{ lotto.percentuale }}%</span>
+    </div>
+    {% endif %}
+  </div>
+  {% if lotto.stato == "ERRORE" %}<p class="ac-avviso">{{ lotto.errore|default:"Lavoro non riuscito." }}</p>{% endif %}
+  {% if fermo %}
+    <p class="ac-avviso">Il lavoro non avanza da più di 10 minuti: il servizio di elaborazione in background (qcluster) potrebbe essere fermo.</p>
+    {% if puo_modificare %}
+    <form method="post" action="{% url 'anagrafica:formazione_attestati_cartella_lotto' lotto.pk %}" style="margin:8px 0 0;">
+      {% csrf_token %}<button class="fmd-btn fmd-btn-primary" name="azione" value="riprendi" type="submit">Riprendi da dove si è fermato</button>
+    </form>
+    {% endif %}
+  {% elif lotto.in_lavorazione %}
+    <p class="fmd-fhelp" style="margin:8px 0 0;">Puoi lasciare la pagina: il lavoro continua sul server.</p>
+  {% endif %}
+</div>

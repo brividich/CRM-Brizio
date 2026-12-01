@@ -100,6 +100,23 @@ def _parse_date(value):
     return None
 
 
+def _nomi_in_forza() -> dict[str, int]:
+    """«COGNOME NOME» normalizzato → legacy id, solo dipendenti in forza e solo nomi unici."""
+    from anagrafica.models import DipendenteAnagraficaAziendale
+    from core.legacy_anagrafica import fetch_anagrafica_rows
+
+    cessati = set(DipendenteAnagraficaAziendale.objects.filter(data_cessazione__isnull=False)
+                  .values_list("legacy_anagrafica_id", flat=True))
+    visti: dict[str, list[int]] = {}
+    for r in fetch_anagrafica_rows(deduplicate=True):
+        if not r.get("id") or int(r["id"]) in cessati:
+            continue
+        nome = _norm_nome(f"{r.get('cognome') or ''} {r.get('nome') or ''}")
+        if nome:
+            visti.setdefault(nome, []).append(int(r["id"]))
+    return {n: ids[0] for n, ids in visti.items() if len(ids) == 1}
+
+
 def _add_months(d: date, months: int) -> date:
     from anagrafica.models import _add_months as add
     return add(d, months)
@@ -201,8 +218,15 @@ class Command(BaseCommand):
             raise CommandError("Colonna nominativo non trovata nel foglio date.")
         abil_cols = {i: str(h).strip() for i, h in enumerate(dh)
                      if h and str(h).strip() in ABILITAZIONI}
+        # Data del corso lavoratori anche dal foglio date: è spesso più aggiornata del foglio
+        # principale (aggiornamenti dell'anno scritti solo lì). Vale la più recente delle due.
+        d_corso = next((i for i, h in enumerate(dh) if h and str(h).strip().casefold() == "corso lavoratori"), None)
+        # Nominativi senza codice fiscale nel foglio principale (nuovi assunti): si riconoscono
+        # dal nome in anagrafica, solo se il nome è unico tra i dipendenti in forza.
+        nome_to_lid = _nomi_in_forza()
 
-        counters = {"matched": 0, "unmatched_name": 0, "unmatched_cf": 0,
+        counters = {"matched": 0, "unmatched_name": 0, "unmatched_cf": 0, "match_nome": 0,
+                    "ex_saltati": 0, "corso_da_foglio_date": 0,
                     "qualifiche": 0, "corso_lavoratori": 0, "mansioni_rischio": 0,
                     "corsi_nuovi": 0, "corsi_match": 0, "sessioni": 0, "completamenti": 0,
                     "link_corso_qualifica": 0}
@@ -366,14 +390,38 @@ class Command(BaseCommand):
         @transaction.atomic
         def run():
             # Abilitazioni dal foglio date (per nominativo → lid via CF)
+            in_ex = False
             for r in drows[1:]:
-                nome = _norm_nome(r[d_nome])
+                nome = _norm_nome(r[d_nome]) if d_nome < len(r) else ""
                 if not nome:
                     continue
+                # Intestazioni di sezione nel foglio: «EX DIPENDENTI» apre l'elenco dei cessati,
+                # un'altra intestazione (es. «ACADEMY 2025») lo chiude.
+                if nome.startswith("EX DIPENDENT"):
+                    in_ex = True
+                    continue
+                if nome.startswith("ACADEMY"):
+                    in_ex = False
+                    continue
+                if in_ex or nome.endswith(" EX"):
+                    counters["ex_saltati"] += 1
+                    continue
                 rec = info.get(nome)
+                if rec is None and nome in nome_to_lid:
+                    rec = info[nome] = {"cf": "", "lid": nome_to_lid[nome], "rischio": "",
+                                        "corso": None, "anno_scad": None}
+                    counters["match_nome"] += 1
                 if rec is None:
                     counters["unmatched_name"] += 1
                     continue
+                if not rec["lid"] and nome in nome_to_lid:  # CF assente o diverso in anagrafica
+                    rec["lid"] = nome_to_lid[nome]
+                    counters["match_nome"] += 1
+                if d_corso is not None and d_corso < len(r):
+                    d_lav = _parse_date(r[d_corso])
+                    if d_lav and (rec["corso"] is None or d_lav > rec["corso"]):
+                        rec["corso"], rec["anno_scad"] = d_lav, None
+                        counters["corso_da_foglio_date"] += 1
                 lid = rec["lid"]
                 if not lid:
                     counters["unmatched_cf"] += 1
@@ -461,6 +509,9 @@ class Command(BaseCommand):
         mode = "DRY-RUN (nessuna scrittura)" if dry else "COMMIT"
         self.stdout.write(self.style.WARNING(f"== Import ASR — {mode} =="))
         self.stdout.write(f"  Lavoratori nel foglio principale: {len(info)}")
+        self.stdout.write(f"  Riconosciuti dal nome (senza CF): {counters['match_nome']} · "
+                          f"ex dipendenti saltati: {counters['ex_saltati']} · "
+                          f"corso lavoratori più recente dal foglio date: {counters['corso_da_foglio_date']}")
         self.stdout.write(f"  Match (nome+CF): {counters['matched']} · "
                           f"nome non trovato: {counters['unmatched_name']} · "
                           f"CF non in anagrafica: {counters['unmatched_cf']}")

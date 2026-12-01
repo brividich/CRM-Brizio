@@ -113,16 +113,18 @@ SEZIONI: list[dict] = [
         "id": "sapere",
         "titolo": "Stanza «Sapere»",
         "blocchi": [
-            ("p", "Qui ci sono le risorse da consultare in autonomia."),
+            ("p", "Qui ci sono le risorse da consultare in autonomia, in quattro riquadri."),
             ("ul", [
-                "«Cataloghi» raccoglie guide, documenti e collegamenti per argomento (per esempio «Primo giorno in azienda»). "
-                f"Qui ne vedi al massimo {SAPERE_CATALOGHI_HOME}; «Tutti i cataloghi →» apre la pagina con l'elenco completo. "
-                "Aprendo un catalogo trovi le sue voci in ordine: guide del Centro guide, documenti da scaricare e pagine del portale.",
-                "«Risorse self-help» è uno scaffale di guide, manuali e video. Ogni risorsa ha una copertina: un'immagine, "
-                "oppure il colore della sua categoria con una sigla (per esempio VPN o 2FA). I pulsanti in alto filtrano per categoria.",
-                f"La scritta «NUOVA» segna le risorse pubblicate negli ultimi {SELF_HELP_NUOVA_GIORNI} giorni.",
-                "«Documenti & Collegamenti» elenca documenti aziendali, collegamenti esterni e scorciatoie del portale, "
-                "divisi per categoria. «Apri tutti →» apre la bacheca completa.",
+                "«Cerca in Sapere»: scrivi una parola, un codice o una domanda. Compaiono risorse e cataloghi (per titolo, "
+                "descrizione, nome del file o categoria), procedure CN-SGI e i passi di guide, procedure, documenti e dispense "
+                "che contengono quelle parole, anche dentro i PDF. L'ultima riga, «Chiedi all'Assistente», apre l'Assistente AI con la tua frase.",
+                "«Per te»: quante procedure hai da leggere (il collegamento apre l'elenco), le nuove revisioni CN-SGI degli ultimi 30 giorni "
+                f"e le risorse pubblicate negli ultimi {SELF_HELP_NUOVA_GIORNI} giorni (scritta «NUOVA»). Se non c'è niente di nuovo il riquadro non compare.",
+                "«Percorsi»: i cataloghi per argomento (per esempio «Primo giorno in azienda»), la libreria CN-SGI e «Corsi e dispense». "
+                f"Qui ne vedi al massimo {SAPERE_CATALOGHI_HOME}; «Tutti i cataloghi →» apre l'elenco completo.",
+                "«Consultazione»: un solo scaffale con le risorse self-help (copertina con immagine, oppure colore della categoria e sigla, "
+                "per esempio VPN o 2FA) e i documenti e collegamenti aziendali (copertina grigia). I pulsanti in alto filtrano per categoria; "
+                "quando una categoria ha più voci di quelle mostrate, l'ultima copertina «+N altri» apre la bacheca completa.",
             ]),
             ("p", "Vedi solo i cataloghi e le risorse aperti al tuo ruolo: senza ruoli assegnati sono visibili a tutti. "
                   "Una pagina del portale dentro un catalogo si apre solo se hai il permesso per quella pagina."),
