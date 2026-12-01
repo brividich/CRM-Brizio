@@ -1246,7 +1246,10 @@ class DipendenteAnagraficaCivile(models.Model):
 
     email_privata = models.EmailField(blank=True, default="")
     telefono_privato = models.CharField(max_length=30, blank=True, default="")
-    patente_auto = models.BooleanField(default=False)
+    patente_auto = models.BooleanField(
+        null=True, blank=True, default=None, verbose_name="Patente auto",
+        help_text="Sì / No / vuoto = non indicato (conta tra i dati incompleti).",
+    )
     figli_a_carico = models.BooleanField(
         default=False,
         verbose_name="Figli a carico",
