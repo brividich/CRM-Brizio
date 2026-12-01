@@ -853,7 +853,7 @@ register(ExportSpec(
 
 # ── Formazione del giorno ─────────────────────────────────────────────────────
 # Stessi filtri della pagina `views_formazione_giorno.formazione_giorno` (dal, al, reparto, corso,
-# canale); «tutto» = periodo predefinito senza filtri. Gate: permesso dedicato della pagina.
+# canale, esito, persona); stesse colonne di `formazione_giorno.COLONNE_EXCEL` (mail); «tutto» = periodo predefinito senza filtri. Gate: permesso dedicato della pagina.
 
 def _formazione_giorno_rows(request: HttpRequest, scope: str) -> list[dict]:
     from anagrafica.views_formazione_giorno import righe_filtrate
@@ -863,12 +863,12 @@ def _formazione_giorno_rows(request: HttpRequest, scope: str) -> list[dict]:
         "giorno": _d(r.giorno), "persona": r.nome, "reparto": r.reparto,
         "corso": f"{r.corso_codice} {r.corso_titolo}".strip(), "canale": r.canale_label,
         "orario": r.orario, "minuti": r.minuti if r.minuti is not None else "",
-        "esito": r.esito_label, "note": r.nota,
+        "esito": r.esito_label, "punteggio": r.punteggio_label, "tentativi": r.tentativi or "", "note": r.nota,
     } for r in righe]
 
 
 def _formazione_giorno_filters(request: HttpRequest) -> str:
-    from anagrafica.services.formazione_giorno import CANALI, etichetta_periodo
+    from anagrafica.services.formazione_giorno import CANALI, GRUPPI, etichetta_periodo
     from anagrafica.views_formazione_giorno import filtri
 
     f = filtri(request.GET)
@@ -881,6 +881,10 @@ def _formazione_giorno_filters(request: HttpRequest) -> str:
         parts.append(f"Corso: {corso.titolo if corso else f['corso_id']}")
     if f["canale"]:
         parts.append(f"Come: {CANALI[f['canale']]}")
+    if f["esito"]:
+        parts.append(f"Esito: {GRUPPI[f['esito']]}")
+    if f["persona"]:
+        parts.append(f"Persona: {f['persona']}")
     return " · ".join(parts)
 
 
@@ -899,10 +903,12 @@ register(ExportSpec(
         ("Persona", "persona"),
         ("Reparto", "reparto"),
         ("Corso", "corso"),
+        ("Esito", "esito"),
+        ("Punteggio", "punteggio"),
+        ("Tentativi", "tentativi"),
         ("Come", "canale"),
         ("Orario", "orario"),
         ("Minuti", "minuti"),
-        ("Esito", "esito"),
         ("Note", "note"),
     ],
     dataset=_formazione_giorno_rows,

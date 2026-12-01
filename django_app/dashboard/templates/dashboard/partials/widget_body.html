@@ -364,7 +364,7 @@ Restituito da htmx_views.widget_partial. Contesto: w (widget def dict), widget_d
   {% if d.errore %}
   <div class="eb-empty">Riepilogo non disponibile</div>
   {% else %}
-  <div class="eb-list-sub" style="margin-bottom:6px;">{{ d.periodo }} · {{ d.persone }} persone · {{ d.completati }} completati{% if d.non_superati %} · {{ d.non_superati }} non superati{% endif %}</div>
+  <div class="eb-list-sub" style="margin-bottom:6px;">{{ d.periodo }} · {{ d.persone }} persone · {{ d.superati }} superati{% if d.non_superati %} · {{ d.non_superati }} non superati{% endif %}</div>
   {% if d.righe %}
   <ul class="eb-list">
     {% for r in d.righe %}
