@@ -192,6 +192,18 @@ def run_elearning_reminders() -> dict:
         raise
 
 
+def run_formazione_giorno() -> dict:
+    """«Formazione del giorno» per l'amministrazione (giorni lavorativi, solo destinatari del flusso)."""
+    from .services.formazione_giorno_mail import invia
+
+    try:
+        esito = invia()
+        return {k: v for k, v in esito.items() if k in ("inviata", "motivo", "righe")}
+    except Exception:
+        logger.exception("run_formazione_giorno: eccezione inattesa")
+        raise
+
+
 def run_training_expiry_reminders(days: int = 60) -> dict:
     """Reminder scadenze formazione (corsi scaduti/in scadenza): digest HR + notifica.
 

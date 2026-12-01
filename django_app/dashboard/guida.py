@@ -68,7 +68,7 @@ SEZIONI: list[dict] = [
                 ("Stanza di apertura", "«L'ultima che ho aperto» (comportamento normale) oppure sempre Oggi, Sapere, "
                  "Persone & sicurezza o Moduli. Un indirizzo con #stanza vince comunque."),
                 ("Riquadri da mostrare", "togli la spunta ad Azioni rapide, Il tuo brief di oggi, News aziendali o (solo per chi "
-                 "gestisce le consegne DPI) Banco consegne DPI per nasconderli. "
+                 "gestisce le consegne DPI) Banco consegne DPI o (solo per chi ha il permesso) Formazione del giorno per nasconderli. "
                  "Emergenza e Priorità restano sempre visibili."),
                 ("Azioni rapide", f"in fondo al pannello vedi la tua lista e da dove arriva (Scelte da te, Impostate "
                  f"dall'amministratore, Predefinite del tuo ruolo, Predefinite del portale o Standard del portale). "
@@ -90,6 +90,10 @@ SEZIONI: list[dict] = [
                 "«Banco consegne DPI» (in cima, solo per chi gestisce le consegne DPI, per esempio il Magazzino): numeri del banco, "
                 "le prime 6 persone da servire con «Consegna», la ricerca «Chi è al banco?» e «Consegna diretta». "
                 "Tutto porta alla pagina DPI → Banco consegne.",
+                "«Formazione del giorno» (solo per chi ha il permesso «Formazione - Formazione del giorno», di solito "
+                "l'amministrazione): chi ha partecipato a un corso dall'ultimo giorno lavorativo a ieri, con persone, corsi, "
+                "completati o test superati, test non superati, quanti dal link aperto sono da abbinare e le prime 6 righe. "
+                "Si aggiorna ogni 10 minuti; «Apri il riepilogo» porta alla pagina Formazione del giorno.",
                 "«Le mie attività» si carica un attimo dopo il resto della pagina (intanto vedi «Carico le tue attività…»), "
                 "poi compare anche il numero sulla linguetta «Oggi». Raccoglie le cose che aspettano una tua azione, dai vari moduli: KICK-OFF "
                 "(attività, anche senza commessa, sotto-attività, azioni, problemi, programmi e FAI assegnati a te), ordini di lavoro assegnati, «Assenze della squadra» (le richieste da accettare e, sotto, quelle già accettate in corso o in arrivo, con il riepilogo «N da accettare · N accettate»), ticket "

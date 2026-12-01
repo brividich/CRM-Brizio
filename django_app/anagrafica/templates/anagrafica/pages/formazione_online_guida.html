@@ -47,6 +47,7 @@
       <a class="fmd-data-link" href="#dopo-il-corso">Dopo il corso</a>
       <a class="fmd-data-link" href="#dispense">Le dispense dei corsi</a>
       <a class="fmd-data-link" href="#verifica">Verificare un attestato</a>
+      {% if parte_giorno %}<a class="fmd-data-link" href="#formazione-del-giorno">Formazione del giorno</a>{% endif %}
       {% if parte_hr %}
       <a class="fmd-data-link" href="#creare">Creare un corso</a>
       <a class="fmd-data-link" href="#contenuti">Slide, moduli, import</a>
@@ -275,6 +276,22 @@
         <li>questionario di gradimento: attivo sì/no e domande, una per riga;</li>
         <li>chi conferma le regole FAD (RSPP), modificabile solo dall'amministratore;</li>
         <li>percorso di LibreOffice per l'import PowerPoint.</li>
+      </ul>
+    </section>
+    {% endif %}
+
+    {% if parte_giorno %}
+    <section class="fmd-panel elg-sec" id="formazione-del-giorno">
+      <h2><svg class="fmd-ico"><use href="#i-clipboard"/></svg>Formazione del giorno</h2>
+      <ul>
+        <li>Pagina <strong>Formazione del giorno</strong> (menu Formazione, Ctrl+K): chi ha partecipato a un corso dall'<strong>ultimo giorno lavorativo a ieri</strong>. Il lunedì comprende anche sabato e domenica. I giorni lavorativi vengono dal calendario di Assenze (festivi, chiusure, sabato lavorativo).</li>
+        <li><strong>Come</strong>: corso online, link aperto e lezione online ci sono sempre; l'<strong>aula</strong> solo per i corsi con «Presenze in aula nel riepilogo per l'amministrazione» (scheda del corso).</li>
+        <li><strong>Esito</strong>: Completato, Test superato, Test non superato, Presente, Presenza parziale, In corso. Chi è entrato dal link aperto senza essere riconosciuto compare col nome scritto e la nota «da abbinare alla persona».</li>
+        <li><strong>Orario e minuti</strong> compaiono solo se il portale li ha registrati per quel giorno: sempre per il corso online, per link aperto e lezione online solo se la persona ha iniziato e finito nello stesso giorno, per l'aula dal registro presenze.</li>
+        <li>Filtri per date (massimo 62 giorni), reparto, corso e «Come»; «Esporta» scarica Excel o PDF con gli stessi filtri.</li>
+        <li><strong>Mail del mattino</strong>: alle 8:00 dei giorni lavorativi, con l'Excel allegato e il link alla pagina. Parte anche senza partecipazioni («Nessuna formazione»). Destinatari solo quelli del flusso «Formazione del giorno» in Automazioni › Task pianificati (nessun ripiego sugli amministratori).</li>
+        <li><strong>Riquadro in home</strong> («Formazione del giorno», nascondibile da «Personalizza») e nella scheda dashboard: stessi numeri della pagina, aggiornati ogni 10 minuti.</li>
+        <li>Permesso: «Formazione - Formazione del giorno» nel pannello Accessi; si dà all'amministrazione senza aprirle il resto della formazione.</li>
       </ul>
     </section>
     {% endif %}

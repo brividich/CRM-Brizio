@@ -181,6 +181,10 @@ urlpatterns = [
     path("api/bacheca/link/toggle", views_bacheca.api_hub_link_toggle, name="api_hub_link_toggle"),
     path("api/bacheca/reorder", views_bacheca.api_hub_reorder, name="api_hub_reorder"),
     path("api/bacheca/link/copertina", views_bacheca.api_hub_link_copertina, name="api_hub_link_copertina"),
+    path("api/bacheca/link/update", views_bacheca.api_hub_link_update, name="api_hub_link_update"),
+    path("api/bacheca/link/bulk", views_bacheca.api_hub_link_bulk, name="api_hub_link_bulk"),
+    path("api/bacheca/link/upload-multi", views_bacheca.api_hub_link_upload_multi, name="api_hub_link_upload_multi"),
+    path("api/bacheca/ricerca-vuota/delete", views_bacheca.api_sapere_ricerca_vuota_delete, name="api_sapere_ricerca_vuota_delete"),
     # Cataloghi della stanza «Sapere»
     path("home/azioni-rapide/", views_azioni_rapide.home_azioni_rapide, name="home_azioni_rapide"),
     path("sapere/cataloghi/", views_sapere.sapere_cataloghi, name="sapere_cataloghi"),
