@@ -422,19 +422,69 @@ def sessione_online_export(request, sessione_id: int):
     resp["Content-Disposition"] = f'attachment; filename="lezione_online_{sessione.codice_sessione}.csv"'
     resp.write("﻿")
     w = csv.writer(resp, delimiter=";")
-    w.writerow(["Partecipante", "Reparto", "Stato", "Slide viste", "Minuti", "Tentativi",
-                "Miglior punteggio %", "Ultimo esito", "Ultimo accesso", "Link inviato", "Solleciti"])
+    n = so.n_slide(sessione)
+    w.writerow(["Partecipante", "Reparto", "Stato", "Esito", "Completato con", "Data completamento",
+                f"Slide viste (su {n})", "Minuti", "Tentativi", "Miglior punteggio %", "Ultimo accesso",
+                "Link inviato", "Solleciti", "Note"])
     for r in righe:
-        ult = r["ultimo"]
+        esito, fonte, quando, nota = _riga_export(r)
         w.writerow([
-            r["nome"], r["reparto"], r["stato_label"], r["slide_viste"], r["minuti"], r["n_tentativi"],
-            r["miglior_pct"] if r["miglior_pct"] is not None else "",
-            ("Superato" if ult.superato else "Non superato") if ult else "",
+            r["nome"], r["reparto"], r["stato_label"], esito, fonte,
+            quando.strftime("%d-%m-%Y") if quando else "",
+            r["slide_viste"], r["minuti"], r["n_tentativi"] or r.get("fonte_tentativi", 0),
+            _pct(r["miglior_pct"]),
             timezone.localtime(r["ultimo_accesso"]).strftime("%d-%m-%Y %H:%M") if r["ultimo_accesso"] else "",
             timezone.localtime(r["link_inviato"]).strftime("%d-%m-%Y") if r["link_inviato"] else "",
-            r["solleciti"],
+            r["solleciti"], nota,
         ])
     return resp
+
+
+def _pct(v) -> str:
+    if v is None or v == "":
+        return ""
+    try:
+        return f"{float(v):.0f}"
+    except (TypeError, ValueError):
+        return str(v)
+
+
+def _riga_export(r: dict) -> tuple[str, str, object, str]:
+    """(esito, completato con, data completamento, nota) di una riga dell'avanzamento.
+
+    Chi ha completato dal corso online, dal link aperto o dal registro non ha tentativi nella
+    lezione: esito e data vengono dal percorso con cui ha completato, non restano vuoti."""
+    ult, prog = r["ultimo"], r["prog"]
+    registrata = r["stato"] == so.REGISTRATA
+    rec = r.get("record") or (getattr(r["enrollment"], "record_completamento", None) if registrata else None)
+    if registrata and r.get("fonte"):
+        fonte = r["fonte"]
+        esito = "Superato" if r.get("fonte_esito") else "Completato"
+        quando = r.get("fonte_quando") or (rec.data_completamento if rec else None)
+    elif registrata:
+        fonte, esito = "lezione online", "Superato"
+        quando = (prog.superata_il if prog and prog.superata_il else None) or r["enrollment"].data_completamento
+    elif ult:
+        fonte, quando = "", None
+        esito = "Superato" if ult.superato else "Non superato"
+        if r["stato"] == so.SUPERATA:
+            esito = "Superato, da registrare a libretto"
+    else:
+        fonte, esito, quando = "", "", None
+    if quando is not None and hasattr(quando, "hour"):
+        quando = timezone.localtime(quando)
+    note = []
+    if r.get("fonte_senza_traccia"):
+        note.append("completamento a libretto senza dettaglio del percorso (slide e tempo non registrati)")
+    if registrata and r.get("fonte") and prog and prog.slide_viste:
+        note.append(f"nella lezione aveva visto {prog.slide_viste} slide")
+    if r["stato"] == so.NON_SUPERATA:
+        note.append("tentativi esauriti")
+    elif r.get("rimasti") is not None and r["n_tentativi"] and r["stato"] != so.REGISTRATA:
+        note.append(f"{r['rimasti']} tentativ{'o' if r['rimasti'] == 1 else 'i'} rimast{'o' if r['rimasti'] == 1 else 'i'}")
+    if not r.get("ha_utente") and r["stato"] != so.REGISTRATA:
+        note.append("senza utente del portale")
+    return esito, fonte, quando, "; ".join(note)
 
 
 # ─────────────────────────────────────────────────────────────────────────────

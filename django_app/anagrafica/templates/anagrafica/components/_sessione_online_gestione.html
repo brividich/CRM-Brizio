@@ -128,20 +128,20 @@ Contesto: sessione, online (views_sessione_online.contesto_gestione), gestore, p
         {% for r in online.righe %}
           <tr>
             {% if gestore %}<td><input type="checkbox" form="so-bulk" name="enrollment_id" value="{{ r.enrollment.pk }}" aria-label="Seleziona {{ r.nome }}"></td>{% endif %}
-            <td><strong>{{ r.nome }}</strong>
+            <td><strong><a href="{% url 'anagrafica:dipendente_detail' r.enrollment.legacy_anagrafica_id %}" title="Scheda della persona">{{ r.nome }}</a></strong>
               <div class="so-muted">{{ r.reparto|default:"" }}{% if not r.ha_utente %} · <span class="so-ko">senza utente: avvisalo voi</span>{% endif %}</div></td>
             <td><div class="so-actions" style="flex-wrap:nowrap;"><div class="so-bar{% if r.slide_pct >= 100 %} ok{% endif %}" style="width:80px;"><span style="width:{{ r.slide_pct }}%"></span></div><span class="so-muted">{{ r.slide_viste }}/{{ online.n_slide }}</span></div></td>
             <td>{% if r.minuti %}{{ r.minuti }} min{% else %}<span class="so-muted">—</span>{% endif %}</td>
             <td>{% if r.fonte and not r.n_tentativi %}
                 {% if r.miglior_pct is not None %}<strong>{{ r.miglior_pct|floatformat:0 }}%</strong>{% else %}<span class="so-muted">superato</span>{% endif %}
-                <div class="so-muted">dal {{ r.fonte }}{% if r.fonte_quando %} · {{ r.fonte_quando|date:"d-m" }}{% endif %}</div>
+                <div class="so-muted">dal {% include "anagrafica/components/_sessione_online_fonte.html" %}{% if r.fonte_quando %} · {{ r.fonte_quando|date:"d-m" }}{% endif %}</div>
               {% elif r.n_tentativi %}
                 <strong>{{ r.miglior_pct|floatformat:0 }}%</strong>
                 <div class="so-muted">{{ r.n_tentativi }} tentativ{{ r.n_tentativi|pluralize:"o,i" }}{% if r.rimasti is not None %} · {{ r.rimasti }} rimast{{ r.rimasti|pluralize:"o,i" }}{% endif %}{% if r.ultimo %} · ultimo {{ r.ultimo.inviato_il|date:"d-m H:i" }}{% endif %}</div>
               {% else %}<span class="so-muted">—</span>{% endif %}</td>
             <td>{% if r.ultimo_accesso %}{{ r.ultimo_accesso|date:"d-m-Y H:i" }}{% if r.inattivo_gg and r.inattivo_gg >= 3 and r.da_sollecitare %}<div class="so-muted so-ko">fermo da {{ r.inattivo_gg }} giorni</div>{% endif %}{% else %}<span class="so-muted">mai</span>{% endif %}</td>
             <td>{% if r.link_inviato %}{{ r.link_inviato|date:"d-m" }}{% else %}<span class="so-muted">non inviato</span>{% endif %}{% if r.solleciti %}<div class="so-muted">{{ r.solleciti }} sollecit{{ r.solleciti|pluralize:"o,i" }}</div>{% endif %}</td>
-            <td><span class="so-pill {{ r.tono }}">{{ r.stato_label }}</span>{% if r.fonte %}<div class="so-muted">con il {{ r.fonte }}</div>{% endif %}</td>
+            <td><span class="so-pill {{ r.tono }}">{{ r.stato_label }}</span>{% if r.fonte %}<div class="so-muted">con il {% include "anagrafica/components/_sessione_online_fonte.html" %}</div>{% if r.fonte_senza_traccia %}<div class="so-muted" title="Il completamento è a libretto ma il percorso (slide, tempo, tentativi) non è stato registrato: link aperto prima del 26-11, import o registrazione a mano.">senza dettaglio del percorso</div>{% endif %}{% endif %}</td>
             {% if gestore %}
             <td><div class="so-rowbtns">
               {% if r.n_tentativi %}<a class="so-link" href="?risposte={{ r.enrollment.pk }}#lezione-online">Risposte</a>{% endif %}

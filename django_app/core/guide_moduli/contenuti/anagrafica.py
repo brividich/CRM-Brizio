@@ -932,7 +932,13 @@ GUIDA = {
                     "sull'iscrizione. «Registra» porta il completamento a libretto con le regole del corso, come "
                     "dalla pagina Iscritti (scadenza, attestato, skill matrix).",
                     "«Prova come partecipante» apre la lezione in anteprima: si scorre liberamente e non si registra "
-                    "nulla. «Avanzamento CSV» scarica la tabella. «Sospendi» la nasconde agli iscritti.",
+                    "nulla. «Avanzamento CSV» scarica la tabella con «Esito», «Completato con» (lezione online, corso "
+                    "online, link aperto, registro), «Data completamento» e «Note». «Sospendi» la nasconde agli iscritti.",
+                    "Chi ha completato dal corso online o dal link aperto risulta «Completata a libretto» con slide, minuti, "
+                    "tentativi e punteggio di quel percorso; «con il link aperto» apre la sua risposta al quiz, «con il "
+                    "corso online» il registro e-learning del corso, il nome la scheda della persona. «Senza dettaglio del "
+                    "percorso» indica un completamento a libretto di cui il portale non ha slide e tempo (link aperto prima "
+                    "del 26-11, import o registrazione a mano).",
                 ]),
                 ("nota", "Un'edizione approvata (MOD.040) non si modifica più: anche la lezione online resta com'è."),
             ],
