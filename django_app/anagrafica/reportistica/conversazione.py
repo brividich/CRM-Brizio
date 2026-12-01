@@ -548,6 +548,7 @@ _PAROLE_SEZIONI = (
     (("qualific", "patentin", "certificazion"), "personale_qualifiche"),
     (("parità", "parita", "genere", "pdr 125", "pdr125"), "pdr125_indicatori"),
     (("assunzion", "cessazion", "movimenti", "entrati", "usciti"), "organico_movimenti"),
+    (("titolo di studio", "titoli di studio", "laureati", "diplomati", "istruzione"), "titoli_studio"),
     (("organico", "turnover", "indicatori del personale", "età media", "anzianità"), "organico_indicatori"),
     (("organigramma", "responsabili di reparto", "responsabili d'area"), "organigramma"),
     (("centri di costo", "per centro di costo"), "centri_costo"),

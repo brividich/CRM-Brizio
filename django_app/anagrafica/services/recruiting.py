@@ -220,18 +220,23 @@ def _copia_titolo_studio(candidato: Candidato, legacy_id: int) -> None:
     """Porta il titolo di studio del candidato nella scheda civile del nuovo dipendente.
 
     Il candidato lo ha a testo libero: entra solo se si riconosce un livello
-    (``dati_mancanti.normalizza_titolo_studio``) e la scheda non ne ha già uno.
+    dal catalogo (``services.titoli_studio``) e la scheda non ne ha già uno;
+    l'indirizzo («Perito meccanico») entra con il livello.
     """
     from ..models import DipendenteAnagraficaCivile
-    from .dati_mancanti import normalizza_titolo_studio
+    from .titoli_studio import classifica
 
-    codice = normalizza_titolo_studio(candidato.titolo_studio)
-    if not codice:
+    titolo = classifica(candidato.titolo_studio)
+    if not titolo.livello:
         return
     civile, _ = DipendenteAnagraficaCivile.objects.get_or_create(legacy_anagrafica_id=legacy_id)
     if not civile.titolo_studio:
-        civile.titolo_studio = codice
-        civile.save(update_fields=["titolo_studio", "updated_at"])
+        civile.titolo_studio = titolo.livello
+        campi = ["titolo_studio", "updated_at"]
+        if titolo.indirizzo and not civile.titolo_studio_dettaglio:
+            civile.titolo_studio_dettaglio = titolo.indirizzo
+            campi.insert(1, "titolo_studio_dettaglio")
+        civile.save(update_fields=campi)
 
 
 def assumi_e_avvia_onboarding(candidato: Candidato, *, user=None, reparto: str = ""):

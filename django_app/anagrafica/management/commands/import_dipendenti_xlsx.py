@@ -46,6 +46,7 @@ from anagrafica.models import (
     DipendenteAnagraficaCivile,
     Reparto,
 )
+from anagrafica.services import titoli_studio
 from core.legacy_anagrafica import (
     fetch_anagrafica_rows,
     generate_username,
@@ -136,15 +137,13 @@ def _norm_genere(value) -> str:
     return GENERE_MAP.get(raw, "")
 
 
-# Titolo di studio scritto a testo libero (es. HR TOOLS «PERITO MECCANICO»):
-# parole che indicano un corso universitario senza dire quale laurea.
-_PAROLE_UNIVERSITA = ("LAUREA", "INGEGNERIA", "SCIENZE", "LETTERATURE", "ECONOMIA E COMMERCIO", "GIURISPRUDENZA")
+# Prima versione della lettura dei titoli a testo libero (import del 01/12/2026):
+# serve solo a riconoscere i livelli scritti da quell'import, che il rilancio con
+# --solo-vuoti può ricatalogare (qualifiche e lauree senza tipo). Non usarla altrove.
+_PAROLE_UNIVERSITA_V1 = ("LAUREA", "INGEGNERIA", "SCIENZE", "LETTERATURE", "ECONOMIA E COMMERCIO", "GIURISPRUDENZA")
 
 
-def _norm_titolo(value) -> str:
-    raw = _txt(value).lower()
-    if raw in TITOLO_MAP:
-        return TITOLO_MAP[raw]
+def _livello_import_v1(value) -> str:
     testo = re.sub(r"\s+", " ", _txt(value).upper())
     if not testo:
         return ""
@@ -152,14 +151,25 @@ def _norm_titolo(value) -> str:
         return DipendenteAnagraficaCivile.TITOLO_LAUREA_CICLO_UNICO
     if "SPECIALISTICA" in testo or "MAGISTRALE" in testo:
         return DipendenteAnagraficaCivile.TITOLO_LAUREA_MAGISTRALE
-    if "TRIENNALE" in testo and any(p in testo for p in _PAROLE_UNIVERSITA):
+    if "TRIENNALE" in testo and any(p in testo for p in _PAROLE_UNIVERSITA_V1):
         return DipendenteAnagraficaCivile.TITOLO_LAUREA_TRIENNALE
     if "LICENZA MEDIA" in testo or "LICENZA ELEMENTARE" in testo or testo in {"MEDIA", "MEDIE", "SCUOLA MEDIA"}:
         return DipendenteAnagraficaCivile.TITOLO_PRIMO_GRADO
-    if any(p in testo for p in _PAROLE_UNIVERSITA):
-        return ""  # laurea senza livello (triennale o magistrale?): non si indovina
-    # Diplomi, maturità, istituti tecnici e qualifiche professionali.
+    if any(p in testo for p in _PAROLE_UNIVERSITA_V1):
+        return ""
     return DipendenteAnagraficaCivile.TITOLO_SECONDO_GRADO
+
+
+def _titolo_da_testo(value) -> titoli_studio.Titolo:
+    """Livello e indirizzo: codici dei vecchi fogli («laurea-triennale») o testo libero (catalogo)."""
+    raw = _txt(value).lower()
+    if raw in TITOLO_MAP:
+        return titoli_studio.Titolo(TITOLO_MAP[raw], "", True)
+    return titoli_studio.classifica(value)
+
+
+def _norm_titolo(value) -> str:
+    return _titolo_da_testo(value).livello
 
 
 def _norm_si(value) -> bool:
@@ -395,6 +405,7 @@ class Command(BaseCommand):
         if self._solo_vuoti and update_existing:
             raise CommandError("--solo-vuoti e --update-existing non si usano insieme.")
         self._compilati: dict[str, int] = {}
+        self._ricatalogati = 0
 
         self.stdout.write(
             self.style.NOTICE(
@@ -694,6 +705,18 @@ class Command(BaseCommand):
     # Campi sì/no: False è un valore, non un vuoto; non si toccano.
     _CAMPI_NON_VUOTABILI = {"categoria_protetta", "categoria_disabili", "consenso_privacy"}
 
+    def _livello_da_ricatalogare(self, record, raw_row, cell, valore) -> bool:
+        """Livello scritto dal primo import dei titoli (01/12/2026) e ora più preciso.
+
+        Il primo import metteva le qualifiche fra i diplomi e lasciava vuote le lauree
+        senza tipo. Si corregge solo se l'indirizzo è ancora vuoto (titolo mai ripreso
+        a mano) e il livello è proprio quello che il primo import avrebbe scritto.
+        """
+        attuale = record.titolo_studio or ""
+        if not attuale or record.titolo_studio_dettaglio or attuale == valore:
+            return False
+        return attuale == _livello_import_v1(cell(raw_row, "titolo_studio"))
+
     def _compila_vuoti(self, raw_row, cell, cf, email, legacy_id, stats, *, per_cf):
         """Dipendente già presente: compila solo i campi vuoti nell'HUB."""
         if not legacy_id:
@@ -712,6 +735,9 @@ class Command(BaseCommand):
                 if campo in self._CAMPI_NON_VUOTABILI or valore in (None, ""):
                     continue
                 attuale = getattr(record, campo, None)
+                if campo == "titolo_studio" and self._livello_da_ricatalogare(record, raw_row, cell, valore):
+                    self._ricatalogati += 1
+                    attuale = None
                 if campo == "patente_auto":
                     if attuale:  # già segnata
                         continue
@@ -743,11 +769,21 @@ class Command(BaseCommand):
                 self.stdout.write("  nessuno")
             for campo, n in sorted(self._compilati.items()):
                 self.stdout.write(f"  {campo:25s} {n}")
-        non_riconosciuti = getattr(self, "_titoli_non_riconosciuti", None)
-        if non_riconosciuti:
+            if self._ricatalogati:
+                self.stdout.write(f"  {'livelli ricatalogati':25s} {self._ricatalogati}"
+                                  "  (qualifiche e lauree del primo import, ora al livello giusto)")
+        da_precisare = getattr(self, "_lauree_da_precisare", None)
+        if da_precisare:
             self.stdout.write("")
-            self.stdout.write(self.style.WARNING("=== Titoli di studio non riconosciuti (da compilare a mano) ==="))
-            for testo, n in sorted(non_riconosciuti.items()):
+            self.stdout.write(self.style.WARNING(
+                "=== Lauree senza tipo: «Laurea (tipo da precisare)», triennale o magistrale da scegliere a mano ==="))
+            for testo, n in sorted(da_precisare.items()):
+                self.stdout.write(f"  {n:3d}  {testo}")
+        fuori = getattr(self, "_titoli_fuori_catalogo", None)
+        if fuori:
+            self.stdout.write("")
+            self.stdout.write(self.style.WARNING("=== Titoli di studio fuori catalogo (indirizzo preso dal testo) ==="))
+            for testo, n in sorted(fuori.items()):
                 self.stdout.write(f"  {n:3d}  {testo}")
 
         if errors:
@@ -825,7 +861,7 @@ class Command(BaseCommand):
             "cap_residenza": _txt(cell(raw_row, "cap_res")),
             "email_privata": _txt(cell(raw_row, "email_personale")).lower(),
             "telefono_privato": _norm_telefono(cell(raw_row, "telefono")) or _norm_telefono(cell(raw_row, "cellulare")),
-            "titolo_studio": self._titolo(cell(raw_row, "titolo_studio")),
+            **self._titolo(cell(raw_row, "titolo_studio")),
             "nome_banca": _txt(cell(raw_row, "banca")),
             "iban": _norm_iban(cell(raw_row, "iban")),
             "intestatario_conto": _norm_intestatario(cell(raw_row, "intestatario")),
@@ -836,16 +872,23 @@ class Command(BaseCommand):
             **({"patente_auto": True} if _norm_si(cell(raw_row, "patente_b")) else {}),
         }
 
-    def _titolo(self, value) -> str:
-        """Titolo di studio dell'HUB; i testi non riconosciuti finiscono nel report."""
-        codice = _norm_titolo(value)
-        testo = _txt(value)
-        if testo and not codice:
-            non_riconosciuti = getattr(self, "_titoli_non_riconosciuti", None)
-            if non_riconosciuti is None:
-                non_riconosciuti = self._titoli_non_riconosciuti = {}
-            non_riconosciuti[testo] = non_riconosciuti.get(testo, 0) + 1
-        return codice
+    def _titolo(self, value) -> dict:
+        """Livello e indirizzo dal catalogo; gli indirizzi fuori catalogo finiscono nel report."""
+        titolo = _titolo_da_testo(value)
+        if _txt(value) and not titolo.livello:
+            self._non_riconosciuti["titolo_studio"][_txt(value)] += 1
+            return {"titolo_studio": "", "titolo_studio_dettaglio": ""}
+        if titolo.livello == DipendenteAnagraficaCivile.TITOLO_LAUREA:
+            da_precisare = getattr(self, "_lauree_da_precisare", None)
+            if da_precisare is None:
+                da_precisare = self._lauree_da_precisare = {}
+            da_precisare[_txt(value)] = da_precisare.get(_txt(value), 0) + 1
+        elif titolo.indirizzo and not titolo.a_catalogo:
+            fuori = getattr(self, "_titoli_fuori_catalogo", None)
+            if fuori is None:
+                fuori = self._titoli_fuori_catalogo = {}
+            fuori[_txt(value)] = fuori.get(_txt(value), 0) + 1
+        return {"titolo_studio": titolo.livello, "titolo_studio_dettaglio": titolo.indirizzo}
 
     def _build_aziendale_payload(self, raw_row, cell, email) -> dict:
         return {

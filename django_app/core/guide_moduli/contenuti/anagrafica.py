@@ -96,6 +96,14 @@ GUIDA = {
                       "Taglie. «Salva» registra tutte le schede insieme; «Annulla», ✕ o Esc chiudono senza salvare. "
                       "Nome e cognome si salvano in maiuscolo e passano sull'account portale, lo username anche. Ogni "
                       "correzione resta nel registro attività."),
+                ("p", "Titolo di studio: nell'Anagrafica civile («✏ Modifica») si sceglie il livello — Licenza media, "
+                      "Qualifica professionale (3 anni), Diploma di scuola superiore (5 anni), Laurea (tipo da precisare), "
+                      "Laurea triennale, Laurea magistrale / specialistica, Laurea magistrale a ciclo unico — e si scrive "
+                      "l'«Indirizzo di studio» (es. Perito meccanico, Liceo scientifico, Ingegneria meccanica; il campo "
+                      "propone i nomi del catalogo). Il titolo compare anche in «In sintesi» del Riepilogo, nella stampa "
+                      "della scheda, nell'elenco (colonne «Titolo di studio» e «Indirizzo di studio») e nel report "
+                      "«Titoli di studio del personale». «Laurea (tipo da precisare)» = il file d'origine non diceva se "
+                      "triennale o magistrale: va corretto a mano."),
                 ("p", "Reparto, area, mansione di rischio e ruolo si cambiano da «Spostamenti organizzativi»; un capo "
                       "diverso da quello dell'organigramma si indica da «Coerenza capi». La data di cessazione non si "
                       "scrive a mano: la registra «Avvia uscita dipendente…». Contratto e livello si cambiano dallo "

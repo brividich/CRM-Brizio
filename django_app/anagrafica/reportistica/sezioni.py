@@ -367,7 +367,8 @@ def _elenco_personale(ctx: Contesto, o: dict) -> Risultato:
             "reparto": p.reparto, "centro_costo": p.centro_costo, "area": p.area,
             "mansione": p.mansione, "ruolo": p.ruolo_aziendale, "contratto": p.contratto_label,
             "livello": p.livello, "assunzione": p.data_assunzione, "anzianita": anni,
-            "titolo_studio": p.titolo_studio, "cessazione": p.cessazione_effettiva,
+            "titolo_studio": p.titolo_studio, "titolo_dettaglio": p.titolo_dettaglio,
+            "cessazione": p.cessazione_effettiva,
             "stato": "In forza" if p.in_forza_al(ctx.today) else "Cessato",
         })
     res.kpis = [
@@ -392,7 +393,7 @@ _registra(Sezione(
         ("area", "Area aziendale"), ("mansione", "Mansione"), ("ruolo", "Ruolo aziendale"),
         ("contratto", "Contratto"), ("livello", "Livello"), ("assunzione", "Assunzione"),
         ("anzianita", "Anzianità (anni)"), ("titolo_studio", "Titolo di studio"),
-        ("cessazione", "Cessazione"), ("stato", "Stato"),
+        ("titolo_dettaglio", "Indirizzo di studio"), ("cessazione", "Cessazione"), ("stato", "Stato"),
     ),
     predefinite=("nominativo", "matricola", "reparto", "mansione", "assunzione"),
     colonne_riservate=(("codice_fiscale", _vede_dati_riservati),),
@@ -1147,6 +1148,13 @@ _DIMENSIONI = (
 _GENERE = {"F": "Donne", "M": "Uomini"}
 
 
+def _ordine_livelli() -> dict[str, int]:
+    """Titolo di studio: i livelli si leggono dal più basso al più alto, non per frequenza."""
+    from anagrafica.models import DipendenteAnagraficaCivile
+
+    return {etichetta: i for i, (_c, etichetta) in enumerate(DipendenteAnagraficaCivile.TITOLO_CHOICES)}
+
+
 def _valore_dimensione(p, dim: str, oggi: date) -> str:
     if dim == "centro_costo":
         return p.centro_costo or SENZA_CENTRO
@@ -1197,7 +1205,10 @@ def _organico(ctx: Contesto, o: dict) -> Risultato:
     ]
     for dim in o["dimensioni"]:
         conteggi = Counter(_valore_dimensione(p, dim, ctx.today) or "Non registrato" for p in in_forza)
-        for voce, n in sorted(conteggi.items(), key=lambda kv: (-kv[1], kv[0].casefold())):
+        livelli = _ordine_livelli()
+        ordine = (lambda kv: (livelli.get(kv[0], 99), kv[0])) if dim == "titolo_studio" else (
+            lambda kv: (-kv[1], kv[0].casefold()))
+        for voce, n in sorted(conteggi.items(), key=ordine):
             res.riga({"dimensione": dict(_DIMENSIONI)[dim], "voce": voce, "n": _soglia(n, o["soglia_anonimato"]),
                       "pct": _pct(n, totale)})
     res.note = [
@@ -1230,6 +1241,68 @@ _registra(Sezione(
     ),
     nominativa=False,
     usa_periodo=True,
+))
+
+
+def _titoli_studio(ctx: Contesto, o: dict) -> Risultato:
+    """Persone in forza per livello e indirizzo di studio (catalogo di services/titoli_studio.py)."""
+    from anagrafica.models import DipendenteAnagraficaCivile as C
+    from anagrafica.services.titoli_studio import etichetta_livello, ordine_livello
+
+    res = Risultato()
+    in_forza = [p for p in ctx.in_organico() if p.in_forza_al(ctx.today)]
+    totale = len(in_forza)
+    k = o["soglia_anonimato"]
+    per_livello = Counter(p.titolo_livello for p in in_forza)
+    per_indirizzo = Counter((p.titolo_livello, p.titolo_dettaglio) for p in in_forza)
+    for livello in sorted(per_livello, key=ordine_livello):
+        nome_livello = etichetta_livello(livello) or "Non registrato"
+        res.riga({"livello": nome_livello, "indirizzo": "Totale livello", "n": _soglia(per_livello[livello], k),
+                  "pct": _pct(per_livello[livello], totale)})
+        if livello in ("", C.TITOLO_PRIMO_GRADO) or not o["indirizzi"]:
+            continue  # la licenza media non ha indirizzo
+        voci = [(ind, n) for (liv, ind), n in per_indirizzo.items() if liv == livello]
+        for indirizzo, n in sorted(voci, key=lambda kv: (-kv[1], kv[0].casefold())):
+            res.riga({"livello": nome_livello, "indirizzo": indirizzo or "Indirizzo non indicato",
+                      "n": _soglia(n, k), "pct": _pct(n, totale)})
+    registrati = totale - per_livello.get("", 0)
+    lauree = (C.TITOLO_LAUREA, C.TITOLO_LAUREA_TRIENNALE, C.TITOLO_LAUREA_MAGISTRALE, C.TITOLO_LAUREA_CICLO_UNICO)
+    laureati = sum(per_livello.get(c, 0) for c in lauree)
+    diplomati = laureati + per_livello.get(C.TITOLO_SECONDO_GRADO, 0)
+    da_precisare = per_livello.get(C.TITOLO_LAUREA, 0)
+    res.kpis = [
+        Kpi("Persone in forza", totale, hint=f"al {ctx.today:%d/%m/%Y}"),
+        Kpi("Titolo registrato", _pct(registrati, totale), hint=f"{registrati} persone",
+            tone=TONE_OK if registrati == totale else TONE_WARN),
+        Kpi("Diploma o laurea", _pct(diplomati, registrati) if registrati else "n/d",
+            hint="sulle persone con il titolo registrato"),
+        Kpi("Laureati", _pct(laureati, registrati) if registrati else "n/d", hint=f"{laureati} persone"),
+        Kpi("Lauree da precisare", da_precisare, hint="tipo di laurea non indicato",
+            tone=TONE_WARN if da_precisare else TONE_OK),
+    ]
+    res.note = [
+        "Dati aggregati: nessun nominativo. Percentuali sulle persone in forza.",
+        "Livelli dal più basso al più alto; «Totale livello» somma gli indirizzi del livello.",
+    ]
+    if k > 1:
+        res.note.append(f"Conteggi sotto {k} mostrati come «<{k}» per anonimato.")
+    return res
+
+
+_registra(Sezione(
+    key="titoli_studio",
+    titolo="Titoli di studio del personale",
+    gruppo=GRUPPO_ORGANICO,
+    descrizione="Persone in forza per livello di studio (licenza media → laurea) e per indirizzo.",
+    builder=_titoli_studio,
+    riferimenti=(f"{ISO_9001} §7.2", f"{EN_9100} §7.2"),
+    colonne=(("livello", "Livello"), ("indirizzo", "Indirizzo"), ("n", "Persone"), ("pct", "%")),
+    predefinite=("livello", "indirizzo", "n", "pct"),
+    opzioni=(
+        Opzione("indirizzi", "Mostra gli indirizzi di ogni livello", SI_NO, predefinito=True),
+        _OPZ_ANONIMATO,
+    ),
+    nominativa=False,
 ))
 
 

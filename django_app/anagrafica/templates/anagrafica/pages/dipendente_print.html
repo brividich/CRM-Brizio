@@ -251,7 +251,7 @@
         </div>
         <div class="pb-field">
           <span class="pb-field-lbl">Titolo di studio</span>
-          <span class="pb-field-val{% if not civile.titolo_studio %} empty{% endif %}">{{ civile.get_titolo_studio_display|default:"—" }}</span>
+          <span class="pb-field-val{% if not civile.titolo_studio_completo %} empty{% endif %}">{{ civile.titolo_studio_completo|default:"—" }}</span>
         </div>
       </div>
 

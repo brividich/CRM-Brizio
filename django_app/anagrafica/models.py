@@ -1195,17 +1195,24 @@ class DipendenteAnagraficaCivile(models.Model):
         (GENERE_A, "Non specificato"),
     ]
 
+    # Livelli del titolo di studio, dal più basso al più alto: l'ordine vale per
+    # elenchi, report e ordinamenti. Il titolo specifico (es. «Perito meccanico»)
+    # sta in ``titolo_studio_dettaglio``; il catalogo è in services/titoli_studio.py.
     TITOLO_PRIMO_GRADO = "PRIMO_GRADO"
+    TITOLO_QUALIFICA = "QUALIFICA"
     TITOLO_SECONDO_GRADO = "SECONDO_GRADO"
+    TITOLO_LAUREA = "LAUREA"
     TITOLO_LAUREA_TRIENNALE = "LAUREA_TRIENNALE"
     TITOLO_LAUREA_MAGISTRALE = "LAUREA_MAGISTRALE"
     TITOLO_LAUREA_CICLO_UNICO = "LAUREA_CICLO_UNICO"
     TITOLO_CHOICES = [
-        (TITOLO_PRIMO_GRADO, "Istruzione primo grado"),
-        (TITOLO_SECONDO_GRADO, "Istruzione secondo grado"),
+        (TITOLO_PRIMO_GRADO, "Licenza media"),
+        (TITOLO_QUALIFICA, "Qualifica professionale (3 anni)"),
+        (TITOLO_SECONDO_GRADO, "Diploma di scuola superiore (5 anni)"),
+        (TITOLO_LAUREA, "Laurea (tipo da precisare)"),
         (TITOLO_LAUREA_TRIENNALE, "Laurea triennale"),
-        (TITOLO_LAUREA_MAGISTRALE, "Laurea magistrale"),
-        (TITOLO_LAUREA_CICLO_UNICO, "Laurea magistrale ciclo unico"),
+        (TITOLO_LAUREA_MAGISTRALE, "Laurea magistrale / specialistica"),
+        (TITOLO_LAUREA_CICLO_UNICO, "Laurea magistrale a ciclo unico"),
     ]
 
     legacy_anagrafica_id = models.IntegerField(unique=True, db_index=True)
@@ -1242,7 +1249,12 @@ class DipendenteAnagraficaCivile(models.Model):
     cap_domicilio = models.CharField(max_length=10, blank=True, default="", verbose_name="CAP domicilio")
 
     codice_fiscale = models.CharField(max_length=16, blank=True, default="")
-    titolo_studio = models.CharField(max_length=20, choices=TITOLO_CHOICES, blank=True, default="")
+    titolo_studio = models.CharField(max_length=20, choices=TITOLO_CHOICES, blank=True, default="",
+                                     verbose_name="Titolo di studio (livello)")
+    titolo_studio_dettaglio = models.CharField(
+        max_length=150, blank=True, default="", verbose_name="Titolo di studio (indirizzo)",
+        help_text="Indirizzo o corso di studi, es. Perito meccanico, Liceo scientifico, Ingegneria meccanica.",
+    )
 
     email_privata = models.EmailField(blank=True, default="")
     telefono_privato = models.CharField(max_length=30, blank=True, default="")
@@ -1282,6 +1294,12 @@ class DipendenteAnagraficaCivile(models.Model):
 
     def __str__(self) -> str:
         return f"Anagrafica civile [{self.legacy_anagrafica_id}]"
+
+    @property
+    def titolo_studio_completo(self) -> str:
+        """Livello e indirizzo in una riga: «Diploma di scuola superiore (5 anni) · Perito meccanico»."""
+        parti = [self.get_titolo_studio_display() if self.titolo_studio else "", self.titolo_studio_dettaglio]
+        return " · ".join(p for p in parti if p)
 
     @property
     def iban_mascherato(self) -> str:

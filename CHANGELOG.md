@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anagrafica: titoli di studio per livelli e indirizzo
+- Sette livelli in ordine (Licenza media → Qualifica professionale → Diploma → Laurea da precisare → triennale → magistrale → ciclo unico) e nuovo campo «Indirizzo di studio» (`titolo_studio_dettaglio`, migrazione anagrafica `0282`); catalogo `anagrafica/services/titoli_studio.py` che riconduce i testi liberi (HR TOOLS) a livello + indirizzo canonico. File: `anagrafica/models.py`, `services/titoli_studio.py`, `forms.py` (suggerimenti), `views/configurazione.py`, template `dipendente_detail.html` (titolo anche in «In sintesi»), `dipendente_print.html`, `dipendente_create.html`.
+- Elenco dipendenti ed export: i campi a scelta (titolo di studio, tipo contratto) mostravano il codice interno («SECONDO_GRADO», «INDETERMINATO»); ora l'etichetta, ordinata nell'ordine delle scelte; nuova colonna «Indirizzo di studio» (`services/colonne_elenco.py`).
+- Reportistica: nuova sezione «Titoli di studio del personale» (aggregata, livelli + indirizzi, KPI), colonna «Indirizzo di studio» in Elenco del personale, «Titolo di studio» di Organico e indicatori ordinato per livello, chat «Chiedi un report» (`reportistica/dati.py`, `sezioni.py`, `conversazione.py`).
+- Catalogo unico anche per «Dati incompleti» (`services/dati_mancanti.normalizza_titolo_studio` delega al catalogo, regole proprie tolte) e per l'assunzione da Recruiting (`services/recruiting._copia_titolo_studio` porta livello e indirizzo): «Laurea» senza tipo va in «Laurea (tipo da precisare)», un testo non riconoscibile («Master») resta vuoto.
+- `import_dipendenti_xlsx`: scrive anche l'indirizzo; con `--solo-vuoti` ricataloga i livelli del primo import (qualifiche, lauree senza tipo) se l'indirizzo è vuoto e il livello non è stato cambiato a mano; report «livelli ricatalogati» e «fuori catalogo». Test `anagrafica/tests_titoli_studio.py`, `tests_import_omonimi.py`. Doc `docs/moduli/anagrafica.md`, guida `core/guide_moduli/contenuti/anagrafica.py`.
 ### Pacchetto: SetupWizard.exe salvato accanto allo zip
 - `deployment/scripts/package-release.ps1`: il `SetupWizard.exe` rigenerato nell'export si perdeva con la rimozione dell'export (lo zip non lo contiene per scelta). Ora viene copiato in `shared\packages\` come `<nome zip>-SetupWizard.exe` e il percorso compare nel riepilogo.
 - `pacchetto.ps1`: se cambia `setup_wizard.py` indica il percorso esatto di quell'exe (o avvisa se manca).
