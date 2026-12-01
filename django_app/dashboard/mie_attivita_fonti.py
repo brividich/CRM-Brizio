@@ -464,6 +464,20 @@ def _attrezzature(user) -> list[dict]:
     } for t in qs]
 
 
+def smo_da_gestire(request) -> dict | None:
+    """SMO (MOD.003) che aspettano l'utente: da eseguire (CAM specialist), da verificare (CQU), bozze.
+    ``None`` se l'utente non ha ruoli SMO: la sezione non compare."""
+    if not getattr(request.user, "is_authenticated", False):
+        return None
+    try:
+        from smo.services import sezione_mie_attivita
+
+        return sezione_mie_attivita(request, MAX_PER_FONTE)
+    except Exception:
+        logger.exception("Le mie attività: SMO non calcolabili")
+        return None
+
+
 def chiusura_aziendale(request) -> list[dict]:
     """Voci della checklist di chiusura da confermare: sezione propria, con «Confermo» sulla riga."""
     from checklist_operativa.services import voci_per_mie_attivita

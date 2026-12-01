@@ -37,6 +37,9 @@ APP_INFO: dict[str, tuple[str, str, str]] = {
                    "di produzione registrati e i tipi decisi in Impostazioni; FAI, programmi CAM/CMM e anomalie letti dai loro moduli; "
                    "archivio dei report CMM letti dalla share Collaudo (report e misure, esclusioni, note, quote unite, impostazioni avvisi) per l'analisi delle quote; "
                    "anagrafica dei P/N (produzione_articolopn: descrizione, cliente, disegno, stato e riepilogo precalcolato del catalogo, rischio e salute), registro delle quote (produzione_quotacapacita: Cpk, Ppk, verdetto, rischio, programma in uso, base fissa dei limiti di controllo e analisi completa compressa; per Quote CMM, pagina della quota, scheda P/N e confronto fra P/N)"),
+    "smo": ("Operations", "#ea580c", "SMO - Schede modifica lavorazione (MOD.003): scheda con articolo, tipologia (attrezzatura, programma, ciclo), "
+            "motivazione, descrizione, metodo di controllo, tre firme (redattore, esecutore, CQU) e collegamenti a NC/azioni correttive "
+            "di Gestione anomalie e a quote CMM; eventi immutabili, allegati cifrati, impostazioni (chi esegue, chi verifica, scadenze)"),
     "presenti": ("Persone e HR", "#16a34a", "Presenti in azienda dalle timbrature Solari e esterni dal GuestPortal (letti, non copiati): "
                  "appelli di evacuazione con le persone contate, avvisi delle uscite non timbrate"),
     "notizie": ("Persone e HR", "#fbbf24", "Comunicazioni e letture"),

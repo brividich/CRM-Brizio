@@ -67,6 +67,8 @@ GUIDA = {
                     "«Modifica», «Elimina».",
                     "«FAI»: dal Registro FAI, gli ultimi dieci del P/N con il loro OP; «+ Nuovo FAI del P/N».",
                     "«Programmi»: dalle righe del KICK-OFF dello stesso P/N.",
+                    "«SMO» (scheda P/N): le schede modifica lavorazione dell'articolo con «+ Nuova SMO»; in Analisi quote le SMO "
+                    "eseguite sono linee sul grafico e «Apri una SMO su questa quota» ne crea una collegata.",
                 ]),
                 ("p", "Nel Registro FAI il campo OP propone gli OP dello stesso elenco e il nome dell'OP porta a questa scheda."),
             ],

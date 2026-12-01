@@ -627,6 +627,7 @@ INSTALLED_APPS = [
     "report_conformita.apps.ReportConformitaConfig",
     "sistema_gestione.apps.SistemaGestioneConfig",
     "registro_ofi.apps.RegistroOfiConfig",
+    "smo.apps.SmoConfig",
     "presenti.apps.PresentiConfig",
     "produzione.apps.ProduzioneConfig",
     "glossario_tecnico.apps.GlossarioTecnicoConfig",

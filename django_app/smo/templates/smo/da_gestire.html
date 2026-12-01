@@ -1,0 +1,42 @@
+{% extends "core/base.html" %}
+{% block title %}SMO da gestire{% endblock %}
+{% block extra_head %}{% include "smo/_head.html" %}{% endblock %}
+
+{% block content %}
+<div class="prod">
+  <div class="prod-head">
+    <div>
+      <span class="prod-eyebrow">MOD.003 · Scheda modifica lavorazione</span>
+      <h1>SMO da gestire</h1>
+    </div>
+    {% if perm.redige %}<a class="prod-btn prod-btn-primary" href="{% url 'smo:nuova' %}">+ Nuova SMO</a>{% endif %}
+  </div>
+
+  {% include "smo/_nav.html" %}
+
+  {% if nessun_ruolo and not sezioni %}
+    <div class="prod-avviso">Non hai SMO da gestire: per redigere, eseguire o verificare servono i permessi «SMO - Redigere», «SMO - Eseguire» o «SMO - Verificare (CQU)». Puoi consultare l'<a href="{% url 'smo:elenco' %}">elenco</a> e il <a href="{% url 'smo:report' %}">report</a>.</div>
+  {% else %}
+  <div class="smo-kpi">
+    <div><b>{{ riquadri.totale }}</b><span>Aspettano te</span></div>
+    <div class="{% if riquadri.urgenti %}is-bad{% endif %}"><b>{{ riquadri.urgenti }}</b><span>Urgenti</span></div>
+    <div class="{% if riquadri.scadute %}is-bad{% endif %}"><b>{{ riquadri.scadute }}</b><span>Scadute</span></div>
+    <div class="{% if riquadri.respinte %}is-warn{% endif %}"><b>{{ riquadri.respinte }}</b><span>Respinte dal CQU, da rifare</span></div>
+  </div>
+
+  <div class="smo-coda">
+    {% for sez in sezioni %}
+    <section class="prod-card" id="{{ sez.chiave }}">
+      <div class="prod-card-head"><h2>{{ sez.titolo }} <span class="prod-conta">{{ sez.righe|length }}</span></h2></div>
+      {% if sez.righe %}
+      <ul class="smo-voci">
+        {% for s in sez.righe %}{% with azione=sez.azione %}{% include "smo/_voce.html" %}{% endwith %}{% endfor %}
+      </ul>
+      {% else %}<p class="smo-sez-vuota">{{ sez.vuoto }}</p>{% endif %}
+    </section>
+    {% endfor %}
+  </div>
+  <p class="prod-nota" style="margin-top:10px">In ogni sezione prima le urgenti, poi per scadenza. In «Da verificare» non compaiono le SMO eseguite da te: le verifica un'altra persona.</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -656,6 +656,12 @@ def dati_programma(pn: str, prog: str, da: date | None = None, a: date | None = 
         for n in NotaQuotaCMM.objects.filter(pn=pn, programma_base=prog).select_related("creato_da")
         if n.report_id in indice
     ]
+    try:
+        from smo.cmm import eventi_per_grafico
+
+        note += eventi_per_grafico(pn, prog, righe)
+    except Exception:
+        logger.warning("Analisi quote %s/%s: SMO non lette", pn, prog, exc_info=True)
     return {
         "pn": pn, "prog": prog, "totale": totale, "limite": limite, "tagliati": max(0, totale - min(totale, limite)),
         "report": [[r[0], r[1] or r[4], r[2], r[3].isoformat() if r[3] else "", r[4], r[5], 1 if r[6] else 0, r[7], r[8]]

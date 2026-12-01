@@ -1,0 +1,102 @@
+{% extends "core/base.html" %}
+{% block title %}{% if smo %}Modifica {{ smo.numero }}{% else %}Nuova SMO{% endif %}{% endblock %}
+{% block extra_head %}{% include "smo/_head.html" %}{% endblock %}
+
+{% block content %}
+<div class="prod">
+  <div class="prod-head">
+    <div>
+      <span class="prod-eyebrow">MOD.003 · Scheda modifica lavorazione</span>
+      <h1>{% if smo %}Modifica {{ smo.numero }} {% include "smo/_stato.html" with s=smo %}{% else %}Nuova SMO{% endif %}</h1>
+    </div>
+  </div>
+
+  {% include "smo/_nav.html" %}
+
+  <form method="post" class="smo-form" novalidate>{% csrf_token %}
+    <input type="hidden" name="nc" value="{{ nc_id }}"><input type="hidden" name="nc_azione" value="{{ azione_id }}">
+    {{ form.cmm_programma }}{{ form.cmm_quota }}
+    {% if da_dove or form.initial.cmm_quota or smo.cmm_quota or nc_id %}
+      <div class="smo-collegato">Collegata a {% if da_dove %}{{ da_dove }}{% elif smo.nc_id %}NC {{ smo.nc.protocollo }}{% endif %}{% if form.cmm_quota.value %}{% if da_dove or nc_id %} · {% endif %}quota CMM <b>{{ form.cmm_quota.value }}</b> del programma {{ form.cmm_programma.value }}{% endif %}: i campi sotto sono già compilati, completali.</div>
+    {% endif %}
+    {% if form.non_field_errors %}<div class="prod-avviso">{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div>{% endif %}
+
+    <section class="prod-card">
+      <h2>Articolo</h2>
+      <div class="smo-griglia">
+        {% include "smo/_campo.html" with campo=form.pn %}
+        {% include "smo/_campo.html" with campo=form.esponente %}
+        {% include "smo/_campo.html" with campo=form.denominazione %}
+        {% include "smo/_campo.html" with campo=form.op_titolo %}
+        {% include "smo/_campo.html" with campo=form.macchina %}
+        {% include "smo/_campo.html" with campo=form.origine %}
+        {% include "smo/_campo.html" with campo=form.priorita %}
+      </div>
+    </section>
+
+    <section class="prod-card">
+      <h2>Tipologia modifica</h2>
+      <div class="smo-check-tipo">
+        <label>{{ form.mod_attrezzatura }} Attrezzatura / Utensili</label>
+        <label>{{ form.mod_programma }} Programma</label>
+        <label>{{ form.mod_ciclo }} Ciclo – n° fasi</label>
+      </div>
+      <div class="smo-griglia" style="margin-top:12px">
+        <div class="smo-blocco is-largo smo-griglia" data-per="mod_attrezzatura">
+          {% include "smo/_campo.html" with campo=form.attrezzatura %}
+          {% include "smo/_campo.html" with campo=form.utensili %}
+        </div>
+        <div class="smo-blocco is-largo smo-griglia" data-per="mod_programma">
+          {% include "smo/_campo.html" with campo=form.programma %}
+          {% include "smo/_campo.html" with campo=form.revisione_prima %}
+          {% include "smo/_campo.html" with campo=form.programma_origine %}
+        </div>
+        <div class="smo-blocco is-largo smo-griglia" data-per="mod_ciclo">
+          {% include "smo/_campo.html" with campo=form.ciclo_fasi largo=1 %}
+        </div>
+      </div>
+    </section>
+
+    <section class="prod-card">
+      <h2>Motivazione e descrizione</h2>
+      <div class="smo-griglia">
+        {% include "smo/_campo.html" with campo=form.motivazione largo=1 %}
+        {% include "smo/_campo.html" with campo=form.descrizione largo=1 %}
+        {% include "smo/_campo.html" with campo=form.metodo_controllo largo=1 %}
+        {% include "smo/_campo.html" with campo=form.note largo=1 %}
+      </div>
+    </section>
+
+    <section class="prod-card">
+      <h2>Chi esegue e quando</h2>
+      <div class="smo-griglia">
+        {% include "smo/_campo.html" with campo=form.esecutore %}
+        {% include "smo/_campo.html" with campo=form.scadenza %}
+      </div>
+      {% if not esecutori %}<p class="prod-nota" style="margin-top:8px">Nessun esecutore nelle Impostazioni SMO: l'emissione avvisa chi viene aggiunto lì; intanto la SMO resta «senza esecutore» e chi ha il permesso «Eseguire» può prenderla.</p>{% endif %}
+    </section>
+
+    <div class="smo-form-azioni">
+      <a class="prod-btn" href="{% if smo %}{% url 'smo:dettaglio' smo.pk %}{% else %}{% url 'smo:da_gestire' %}{% endif %}">Annulla</a>
+      {% if not smo or smo.stato == "BOZZA" %}
+        <button class="prod-btn" type="submit" name="azione" value="bozza">Salva bozza</button>
+        <button class="prod-btn prod-btn-primary" type="submit" name="azione" value="emetti" title="Firma del redattore: la SMO passa a «Da eseguire» e l'esecutore viene avvisato">Firma ed emetti</button>
+      {% else %}
+        <button class="prod-btn prod-btn-primary" type="submit" name="azione" value="salva">Salva</button>
+      {% endif %}
+    </div>
+  </form>
+</div>
+<script>
+(function () {
+  function aggiorna() {
+    document.querySelectorAll('.smo-blocco[data-per]').forEach(function (b) {
+      var c = document.querySelector('input[name="' + b.dataset.per + '"]');
+      b.hidden = !(c && c.checked);
+    });
+  }
+  document.querySelectorAll('.smo-check-tipo input').forEach(function (c) { c.addEventListener('change', aggiorna); });
+  aggiorna();
+})();
+</script>
+{% endblock %}

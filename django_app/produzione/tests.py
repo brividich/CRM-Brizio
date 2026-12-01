@@ -249,6 +249,16 @@ class PartNumberTest(ProduzioneBase):
         self.assertEqual(len(r.context["pezzi_mese"]), 6)
         self.assertEqual(self.client.get(reverse("produzione:pn", args=["PN-ALFA-1"]), {"sez": "xyz"}).context["sezione"], "")
 
+    def test_sezione_smo_del_pn(self):
+        from smo import services as smo_sv
+
+        smo_sv.crea({"pn": "PN-ALFA-1", "mod_ciclo": True, "ciclo_fasi": "fase 10", "motivazione": "m",
+                     "descrizione": "Sbavatura aggiunta"}, self.admin, emetti=True)
+        r = self.client.get(reverse("produzione:pn", args=["PN-ALFA-1"]), {"sez": "smo"})
+        self.assertEqual(r.context["sezione"], "smo")
+        self.assertContains(r, "Sbavatura aggiunta")
+        self.assertEqual({t["chiave"]: t["n"] for t in r.context["sezioni"]}["smo"], 1)
+
 
 class RicercaGlobaleTest(ProduzioneBase):
     """Ctrl+K trova OP e FAI e porta alle loro schede; senza il modulo non li mostra."""

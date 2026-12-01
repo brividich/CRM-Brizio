@@ -225,6 +225,8 @@ def nc_dettaglio(request, pk: int):
         nc_service.riallinea_responsabili(nc)
     perche = list(nc.analisi_perche or []) + [""] * 5
     tempi_nc = _tempi_nc(nc, righe)
+    azioni = list(nc.azioni.all())
+    smo_nc = _smo_della_nc(request, nc, azioni)
     return render(request, "anomalie/pages/nc_dettaglio.html", {
         "nc": nc,
         "perm": perm,
@@ -236,7 +238,8 @@ def nc_dettaglio(request, pk: int):
         "ishikawa": [(k, label, (nc.analisi_ishikawa or {}).get(k, "")) for k, label in ISHIKAWA.items()],
         "metodi": NC.MetodoAnalisi.choices,
         "esiti": NC.Esito.choices,
-        "azioni": list(nc.azioni.all()),
+        "azioni": azioni,
+        "smo_nc": smo_nc,
         "azione_tipi": AnomaliaNCAzione.Tipo.choices,
         "azione_stati": AnomaliaNCAzione.Stato.choices,
         "responsabili": nc_service.responsabili_proposti(nc) if perm["modifica"] else [],
@@ -247,6 +250,21 @@ def nc_dettaglio(request, pk: int):
         "oggi": timezone.localdate(),
         "gestione_url": f"{reverse('gestione_anomalie_page')}?op={nc.op_titolo}",
     })
+
+
+def _smo_della_nc(request, nc, azioni) -> dict | None:
+    """SMO collegate alla NC (modulo SMO): ogni azione riceve ``smo_collegate``. ``None`` se il modulo non risponde."""
+    try:
+        from smo.acl_bootstrap import PERM_REDIGI
+        from smo.collegamenti import per_nc
+
+        dati = per_nc(nc)
+    except Exception:
+        logger.warning("NC %s: SMO collegate non lette", nc.pk, exc_info=True)
+        return None
+    for a in azioni:
+        a.smo_collegate = dati["per_azione"].get(a.pk, [])
+    return {"senza_azione": dati["senza_azione"], "puo_creare": request_has_permission_code(request, PERM_REDIGI)}
 
 
 def _nc_post(request, nc, perm):

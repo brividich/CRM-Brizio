@@ -222,7 +222,8 @@
         <tbody>
         {% for a in azioni %}
           <tr>
-            <td>{{ a.descrizione|linebreaksbr }}<div class="nc-sub">{{ a.get_tipo_display }}{% if a.completata_il %} &middot; fatta il {{ a.completata_il|date:"d/m/Y" }}{% endif %}</div></td>
+            <td>{{ a.descrizione|linebreaksbr }}<div class="nc-sub">{{ a.get_tipo_display }}{% if a.completata_il %} &middot; fatta il {{ a.completata_il|date:"d/m/Y" }}{% endif %}</div>
+              {% if smo_nc %}<div class="nc-sub nc-smo">{% for s in a.smo_collegate %}<a href="{% url 'smo:dettaglio' s.pk %}" title="{{ s.descrizione }}">{{ s.numero }}</a> ({{ s.get_stato_display|lower }}){% if not forloop.last %} &middot; {% endif %}{% endfor %}{% if smo_nc.puo_creare and not nc.is_chiusa %}{% if a.smo_collegate %} &middot; {% endif %}<a href="{% url 'smo:nuova' %}?nc={{ nc.pk }}&amp;azione={{ a.pk }}" title="Scheda modifica lavorazione (MOD.003) per questa azione: attrezzatura, programma o ciclo">+ SMO</a>{% endif %}</div>{% endif %}</td>
             <td>{{ a.responsabile_nome|upper|default:"—" }}</td>
             <td>{% if a.scadenza %}<span class="{% if a.aperta and a.scadenza < oggi %}nc-late{% endif %}">{{ a.scadenza|date:"d/m/Y" }}</span>{% else %}—{% endif %}</td>
             <td>
@@ -240,6 +241,9 @@
         </tbody>
       </table>
     </div>
+    {% endif %}
+    {% if smo_nc.senza_azione or smo_nc.puo_creare and not nc.is_chiusa %}
+    <div class="nc-sub">SMO della NC{% if smo_nc.senza_azione %}: {% for s in smo_nc.senza_azione %}<a href="{% url 'smo:dettaglio' s.pk %}" title="{{ s.descrizione }}">{{ s.numero }}</a> ({{ s.get_stato_display|lower }}){% if not forloop.last %} &middot; {% endif %}{% endfor %}{% endif %}{% if smo_nc.puo_creare and not nc.is_chiusa %} &middot; <a href="{% url 'smo:nuova' %}?nc={{ nc.pk }}">+ SMO senza azione</a>{% endif %}</div>
     {% endif %}
     {% if perm.modifica and not nc.is_chiusa %}
     <form method="post" class="nc-fields" style="border-top:{% if azioni %}1px solid var(--border){% else %}none{% endif %};padding-top:{% if azioni %}14px{% else %}0{% endif %};">{% csrf_token %}
