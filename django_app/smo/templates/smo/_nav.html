@@ -1,0 +1,7 @@
+<nav class="prod-nav" aria-label="Menu SMO">
+  <a href="{% url 'smo:da_gestire' %}"{% if smo_corrente == "da_gestire" %} class="is-on"{% endif %}>Da gestire{% if n_da_gestire %} <span class="prod-conta">{{ n_da_gestire }}</span>{% endif %}</a>
+  <a href="{% url 'smo:elenco' %}"{% if smo_corrente == "elenco" or smo_corrente == "dettaglio" %} class="is-on"{% endif %}>Elenco</a>
+  <a href="{% url 'smo:report' %}"{% if smo_corrente == "report" %} class="is-on"{% endif %}>Report</a>
+  {% if perm.impostazioni %}<a href="{% url 'smo:impostazioni' %}"{% if smo_corrente == "impostazioni" %} class="is-on"{% endif %}>Impostazioni</a>{% endif %}
+  <a class="prod-nav-guida{% if smo_corrente == 'guida' %} is-on{% endif %}" href="{% url 'smo:guida' %}">? Guida</a>
+</nav>

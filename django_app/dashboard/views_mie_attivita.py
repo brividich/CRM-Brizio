@@ -815,6 +815,19 @@ def _build_cose_da_gestire(request: HttpRequest) -> dict[str, Any]:
         "all_url": _safe_url("procedure_refresh:modifiche") + "?mie=1",
         "empty": "Nessuna modifica SGI, approvazione, richiesta di visita, spostamento date, segnalazione di modifica o rilevazione di sicurezza in attesa di te.",
     })
+    smo = fonti.smo_da_gestire(request)
+    if smo is not None:
+        sections.append({
+            "key": "smo",
+            "label": "SMO da gestire",
+            "tone": "warning",
+            "icon": "🛠",
+            "items": smo["items"],
+            "total": smo["total"],
+            "nota": smo["nota"],
+            "all_url": _safe_url("smo:da_gestire"),
+            "empty": "Nessuna scheda modifica lavorazione da eseguire, verificare o emettere.",
+        })
     chiusura = fonti.chiusura_aziendale(request)
     if chiusura:
         sections.append({

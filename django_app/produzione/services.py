@@ -375,7 +375,7 @@ def scheda_pn(request, pn: str) -> dict | None:
 
 
 SEZIONI_PN = (("", "Panoramica"), ("op", "OP"), ("report", "Report CMM"), ("qualita", "Qualità CMM"), ("programmi", "Programmi"),
-              ("fai", "FAI"))
+              ("fai", "FAI"), ("smo", "SMO"))
 
 
 def da_fare_pn(dati: dict) -> list[dict]:

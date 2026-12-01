@@ -129,6 +129,8 @@ SEZIONI: list[dict] = [
                 "la scheda FAI con OP e P/N già compilati. Nella scheda FAI, «+ Nuovo OP» accanto al campo OP apre lo "
                 "stesso pannello col P/N del FAI e mette l'OP creato nel campo.",
                 "Sezione «Programmi»: i programmi CAM e CMM del KICK-OFF, che si cambiano dal KICK-OFF.",
+                "Sezione «SMO» della scheda P/N (col numero delle SMO aperte): le schede modifica lavorazione (MOD.003) "
+                "dell'articolo, dalla più recente, con «+ Nuova SMO» e «Elenco SMO». Compare a chi ha «SMO - Consultare».",
             ]),
             ("p", "Aggiungere, cambiare ed eliminare i documenti richiede il permesso «Controllo dimensionale - Documenti» "
                   "(di default solo admin, si assegna in Admin › ACL). Ogni modifica finisce nel registro delle azioni."),
@@ -192,7 +194,9 @@ SEZIONI: list[dict] = [
                  "filtro «Con segnali», interruttore «Segnali»."),
                 ("Eventi", "linee verticali sul grafico: il cambio di revisione del programma (dal report, tratteggiata grigia) e le note "
                  "scritte a mano (verde). «Note sulla quota»: scegli il S/N da cui vale, scrivi la nota (es. «cambiato inserto T12»), "
-                 "«vale per tutte le quote» la mette su tutto il programma; la × la toglie (chi l'ha scritta)."),
+                 "«vale per tutte le quote» la mette su tutto il programma; la × la toglie (chi l'ha scritta). Le SMO eseguite sul P/N "
+                 "compaiono come linea arancione dal primo report misurato dal giorno dell'esecuzione; la nota apre la SMO. "
+                 "«Apri una SMO su questa quota» (a chi può redigere SMO) crea la SMO collegata alla quota."),
                 ("Anomalie", "una bandierina rossa sui pezzi che hanno una segnalazione in Gestione anomalie (stesso OP e S/N), "
                  "sbiadita se chiusa: passando sopra si leggono numero, stato e descrizione, clic apre Gestione anomalie su quell'OP."),
                 ("Unisci un'altra quota a questa", "se la stessa caratteristica ha un altro nome (rinominata fra revisioni o misurata "

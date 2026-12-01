@@ -40,6 +40,7 @@ _MODULI = (
     "tickets",
     "tasks",
     "produzione",
+    "smo",
     "anomalie",
     "assets",
     "attrezzature",

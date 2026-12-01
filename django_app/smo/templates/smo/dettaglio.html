@@ -1,0 +1,198 @@
+{% extends "core/base.html" %}
+{% block title %}{{ smo.numero }} · SMO{% endblock %}
+{% block extra_head %}{% include "smo/_head.html" %}{% endblock %}
+
+{% block content %}
+<div class="prod">
+  <div class="prod-head">
+    <div>
+      <span class="prod-eyebrow"><a href="{% url 'smo:elenco' %}">SMO</a> · MOD.003</span>
+      <h1>{{ smo.numero }} {% include "smo/_stato.html" with s=smo %}{% if smo.urgente %} <span class="smo-urg">URGENTE</span>{% endif %}{% if smo.n_respinte %} <span class="smo-resp">Respinta {{ smo.n_respinte }} volt{{ smo.n_respinte|pluralize:"a,e" }} dal CQU</span>{% endif %}</h1>
+      <p>P/N <b>{{ smo.pn }}</b>{% if smo.esponente %} · ESP {{ smo.esponente }}{% endif %}{% if smo.denominazione %} · {{ smo.denominazione }}{% endif %}</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="prod-btn" href="{% url 'smo:pdf' smo.pk %}" target="_blank" rel="noopener">PDF MOD.003</a>
+      {% if azioni.modifica %}<a class="prod-btn" href="{% url 'smo:modifica' smo.pk %}">Modifica</a>{% endif %}
+      {% if azioni.annulla %}<button type="button" class="prod-btn" onclick="document.getElementById('smo-annulla').showModal()">Annulla SMO</button>{% endif %}
+    </div>
+  </div>
+
+  {% include "smo/_nav.html" %}
+
+  <ol class="smo-passi" aria-label="Avanzamento">
+    {% for nome, quando, chi, fatto in passi %}
+    <li class="{% if fatto %}is-fatto{% elif forloop.counter0 == passo_corrente %}is-corrente{% endif %}">
+      <b>{{ nome }}</b>
+      <span>{% if fatto and quando %}{{ quando|date:"d/m/Y H:i" }}{% if chi %} · {{ chi }}{% endif %}{% elif smo.stato == "ANNULLATA" %}—{% else %}da fare{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ol>
+
+  {% if smo.stato == "ANNULLATA" %}<div class="prod-avviso">Annullata: {{ smo.annullata_motivo }}</div>{% endif %}
+
+  <div class="prod-layout">
+    <div>
+      <section class="prod-card">
+        <div class="prod-card-head"><h2>Tipologia modifica</h2><span class="prod-nota">Origine: {{ smo.get_origine_display }} · priorità {{ smo.get_priorita_display|lower }}</span></div>
+        <div class="smo-tipologie">
+          <span class="{% if smo.mod_attrezzatura %}is-on{% endif %}">Attrezzatura / Utensili</span>
+          <span class="{% if smo.mod_programma %}is-on{% endif %}">Programma</span>
+          <span class="{% if smo.mod_ciclo %}is-on{% endif %}">Ciclo – n° fasi</span>
+        </div>
+        <dl class="smo-campi">
+          <dt>Motivazione</dt><dd>{{ smo.motivazione }}</dd>
+          {% if smo.mod_attrezzatura %}<dt>Attrezzatura / utensili</dt><dd>{% if smo.attrezzatura_id %}<b>{{ smo.attrezzatura.codice }}</b> {{ smo.attrezzatura.descrizione }}{% if smo.utensili %} · {% endif %}{% endif %}{{ smo.utensili }}</dd>{% endif %}
+          {% if smo.mod_programma or smo.programma %}<dt>Programma</dt><dd><b>{{ smo.programma|default:"—" }}</b>{% if smo.revisione_prima or smo.revisione_dopo %} · rev. {{ smo.revisione_prima|default:"?" }} → {{ smo.revisione_dopo|default:"da definire" }}{% endif %}{% if smo.programma_origine %}<br>Nasce dal programma {{ smo.programma_origine }} (MT CN 02 §6.1.5){% endif %}</dd>{% endif %}
+          {% if smo.mod_ciclo %}<dt>Ciclo – n° fasi</dt><dd>{{ smo.ciclo_fasi }}</dd>{% endif %}
+          <dt>Descrizione modifica</dt><dd>{{ smo.descrizione }}</dd>
+          <dt>Metodo di controllo</dt><dd>{{ smo.metodo_controllo|default:"—" }}</dd>
+          {% if smo.note %}<dt>Note</dt><dd>{{ smo.note }}</dd>{% endif %}
+          {% if smo.op_titolo or smo.macchina %}<dt>OP / macchina</dt><dd>{{ smo.op_titolo|default:"—" }} · {{ smo.macchina|default:"—" }}</dd>{% endif %}
+          <dt>Scadenza</dt><dd>{% if smo.scadenza %}<span class="{% if smo.scaduta %}smo-late{% endif %}">{{ smo.scadenza|date:"d/m/Y" }}{% if smo.scaduta %} (scaduta){% endif %}</span>{% else %}—{% endif %}{% if smo.esecutore_id %} · esecutore {{ smo.nome_esecutore }}{% endif %}</dd>
+        </dl>
+      </section>
+
+      {% if smo.esito_esecuzione or smo.note_verifica %}
+      <section class="prod-card">
+        <h2>Esecuzione e verifica</h2>
+        <dl class="smo-campi" style="margin-top:10px">
+          {% if smo.esito_esecuzione %}<dt>Cosa è stato fatto</dt><dd>{{ smo.esito_esecuzione }}{% if smo.eseguita_il %}<br><span class="prod-sub">{{ smo.nome_eseguita_da }} · {{ smo.eseguita_il|date:"d/m/Y H:i" }}</span>{% endif %}</dd>{% endif %}
+          {% if smo.note_verifica %}<dt>Controllo qualità</dt><dd>{{ smo.get_esito_verifica_display }}: {{ smo.note_verifica }}</dd>{% endif %}
+        </dl>
+      </section>
+      {% endif %}
+
+      {% if smo.cmm_quota %}
+      <section class="prod-card" id="confronto">
+        <div class="prod-card-head"><h2>Quota CMM: prima e dopo la modifica</h2>{% if confronto.url %}<a class="prod-btn prod-btn-piccolo" href="{{ confronto.url }}">Apri in Analisi quote</a>{% endif %}</div>
+        {% if not smo.eseguita_il %}
+          <p class="prod-nota">Quota collegata: <b>{{ smo.cmm_quota }}</b> del programma CMM {{ smo.cmm_programma }}. Il confronto compare quando la SMO è eseguita e ci sono report CMM dopo l'esecuzione.</p>
+        {% elif confronto %}
+          <table class="smo-confronto">
+            <thead><tr><th>Quota {{ confronto.nome }} (nominale {{ confronto.nominale|floatformat:4 }})</th><th>Prima</th><th>Dopo</th></tr></thead>
+            <tbody>
+              <tr><td>Pezzi (ultima misura per S/N, al massimo {{ confronto.pezzi }} per lato)</td><td>{{ confronto.prima.n|default:"0" }}</td><td>{{ confronto.dopo.n|default:"0" }}</td></tr>
+              <tr><td>Periodo</td><td>{% if confronto.prima %}{{ confronto.prima.dal|date:"d/m/y" }} – {{ confronto.prima.al|date:"d/m/y" }}{% else %}—{% endif %}</td><td>{% if confronto.dopo %}{{ confronto.dopo.dal|date:"d/m/y" }} – {{ confronto.dopo.al|date:"d/m/y" }}{% else %}nessun report dopo l'esecuzione{% endif %}</td></tr>
+              <tr><td>Media</td><td>{{ confronto.prima.media|floatformat:4|default:"—" }}</td><td>{{ confronto.dopo.media|floatformat:4|default:"—" }}</td></tr>
+              <tr><td>Indice di capacità (peggiore fra Cpk e Ppk)</td><td>{{ confronto.prima.indice|floatformat:2|default:"—" }}</td>
+                <td class="{% if confronto.migliorata is True %}is-meglio{% elif confronto.migliorata is False %}is-peggio{% endif %}">{{ confronto.dopo.indice|floatformat:2|default:"—" }}</td></tr>
+              <tr><td>Pezzi fuori tolleranza</td><td>{{ confronto.prima.fuori|default:"0" }}</td><td>{{ confronto.dopo.fuori|default:"0" }}</td></tr>
+            </tbody>
+          </table>
+          <p class="prod-nota" style="margin-top:8px">L'indice si calcola con almeno 5 pezzi per lato, con le stesse formule di Analisi quote; con meno pezzi resta «—».</p>
+        {% else %}<p class="prod-nota">Nessuna misura trovata per la quota collegata.</p>{% endif %}
+      </section>
+      {% endif %}
+
+      <section class="prod-card" id="allegati">
+        <div class="prod-card-head"><h2>Allegati <span class="prod-conta">{{ allegati|length }}</span></h2></div>
+        {% if allegati %}<ul class="prod-lista">
+          {% for a in allegati %}<li><a href="{% url 'smo:allegato_scarica' smo.pk a.pk %}">{{ a.nome }}</a> <span class="prod-sub" style="display:inline">· {{ a.size|filesizeformat }} · {{ a.caricato_il|date:"d/m/Y" }}</span></li>{% endfor %}
+        </ul>{% else %}<p class="prod-nota">Nessun allegato (es. scheda utensili, foglio operativo, disegno, foto).</p>{% endif %}
+        {% if azioni.allegati %}
+        <form method="post" enctype="multipart/form-data" action="{% url 'smo:allegato_carica' smo.pk %}" class="smo-azione-riga" style="margin-top:10px">{% csrf_token %}
+          <input type="file" name="file" multiple>
+          <button class="prod-btn prod-btn-piccolo" type="submit">Carica</button>
+          <span class="prod-sub" style="display:inline">PDF, immagini, Office, TXT, CSV, ZIP · fino a 20 MB</span>
+        </form>
+        {% endif %}
+      </section>
+    </div>
+
+    <aside class="prod-lato">
+      {% if azioni.emetti or azioni.esegui or azioni.verifica or azioni.prendi or azioni.assegna or azioni.verifica_bloccata_stessa_persona %}
+      <section class="smo-azione" id="azione">
+        {% if azioni.emetti %}
+          <h2>Bozza da emettere</h2>
+          <form method="post" action="{% url 'smo:azione' smo.pk %}">{% csrf_token %}<input type="hidden" name="tipo" value="emetti">
+            <p class="prod-nota">Con la firma del redattore la SMO passa a «Da eseguire» e {% if smo.esecutore_id %}{{ smo.nome_esecutore }} riceve{% else %}chi esegue riceve{% endif %} l'avviso.</p>
+            <button class="prod-btn prod-btn-primary" type="submit">Firma ed emetti</button>
+          </form>
+        {% endif %}
+
+        {% if azioni.esegui %}
+          <h2>Esecuzione</h2>
+          <form method="post" action="{% url 'smo:azione' smo.pk %}">{% csrf_token %}<input type="hidden" name="tipo" value="esegui">
+            <label>Cosa è stato fatto *<textarea name="esito" rows="4" required placeholder="es. programma aggiornato: corretto percorso T12, nuovo offset; scheda utensili aggiornata"></textarea></label>
+            {% if smo.mod_programma %}<label>Nuova revisione del programma *<input type="text" name="revisione_dopo" maxlength="20" required placeholder="es. R1" value="{{ smo.revisione_dopo }}"></label>{% endif %}
+            <button class="prod-btn prod-btn-primary" type="submit">Firma: eseguita</button>
+            <span class="prod-sub">Passa al controllo qualità (CQU), che riceve l'avviso.</span>
+          </form>
+        {% endif %}
+
+        {% if azioni.prendi %}
+          <form method="post" action="{% url 'smo:azione' smo.pk %}" style="margin-top:10px">{% csrf_token %}<input type="hidden" name="tipo" value="prendi">
+            <button class="prod-btn" type="submit">Prendo io{% if smo.esecutore_id %} (ora è di {{ smo.nome_esecutore }}){% endif %}</button>
+          </form>
+        {% endif %}
+
+        {% if azioni.assegna %}
+          <form method="post" action="{% url 'smo:azione' smo.pk %}" style="margin-top:12px">{% csrf_token %}<input type="hidden" name="tipo" value="assegna">
+            <label>Esecutore
+              <select name="esecutore">
+                <option value="">Nessuno: la prende chi è libero</option>
+                {% for u in esecutori %}<option value="{{ u.pk }}"{% if u.pk == smo.esecutore_id %} selected{% endif %}>{{ u.last_name|upper }} {{ u.first_name|upper }}</option>{% endfor %}
+              </select>
+            </label>
+            <button class="prod-btn prod-btn-piccolo" type="submit">Assegna</button>
+          </form>
+        {% endif %}
+
+        {% if azioni.verifica %}
+          <h2>Verifica del controllo qualità</h2>
+          <form method="post" action="{% url 'smo:azione' smo.pk %}">{% csrf_token %}<input type="hidden" name="tipo" value="verifica">
+            <div class="smo-scelta">
+              <label><input type="radio" name="esito" value="CONFORME" required><span>Conforme: chiudi</span></label>
+              <label><input type="radio" name="esito" value="NON_CONFORME"><span>Non conforme: respingi</span></label>
+            </div>
+            <label>Note (obbligatorie per respingere)<textarea name="note" rows="3" placeholder="es. verificato al CMM sui primi 3 pezzi, quota in tolleranza"></textarea></label>
+            {% if puo_segnare_azione %}<label style="flex-direction:row;align-items:center;gap:8px;color:var(--text)"><input type="checkbox" name="segna_azione" value="1" checked> Se conforme, segna come fatta l'azione correttiva della NC {{ smo.nc.protocollo }}</label>{% endif %}
+            <button class="prod-btn prod-btn-primary" type="submit">Firma CQU</button>
+          </form>
+        {% elif azioni.verifica_bloccata_stessa_persona %}
+          <h2>Verifica del controllo qualità</h2>
+          <p class="prod-nota">L'hai eseguita tu: la verifica la firma un'altra persona del controllo qualità.</p>
+        {% endif %}
+      </section>
+      {% endif %}
+
+      <section class="prod-card">
+        <h2>Collegamenti</h2>
+        <ul class="prod-lista" style="margin-top:8px">
+          {% if url_pn %}<li>P/N: <a href="{{ url_pn }}">{{ smo.pn }}</a><span class="prod-sub">scheda in Controllo dimensionale</span></li>{% endif %}
+          {% if smo.nc_id %}<li>NC: <a href="{% url 'anomalie_nc_dettaglio' smo.nc_id %}#azioni">{{ smo.nc.protocollo }}</a>{% if smo.nc_azione_id %}<span class="prod-sub">Azione correttiva: {{ smo.nc_azione.descrizione|truncatechars:80 }} · {{ smo.nc_azione.get_stato_display }}</span>{% endif %}</li>{% endif %}
+          {% if smo.cmm_quota %}<li>Quota CMM: <a href="#confronto">{{ smo.cmm_quota }}</a><span class="prod-sub">programma {{ smo.cmm_programma }}</span></li>{% endif %}
+          {% if smo.attrezzatura_id %}<li>Attrezzatura: {{ smo.attrezzatura.codice }}</li>{% endif %}
+          {% if not url_pn and not smo.nc_id and not smo.cmm_quota and not smo.attrezzatura_id %}<li class="prod-nota">Nessun collegamento.</li>{% endif %}
+        </ul>
+        {% if altre %}
+        <div class="prod-gruppo">Altre SMO dello stesso P/N</div>
+        <ul class="prod-lista">{% for a in altre %}<li><a class="smo-num" href="{% url 'smo:dettaglio' a.pk %}">{{ a.numero }}</a> {% include "smo/_stato.html" with s=a %}<span class="prod-sub">{{ a.descrizione|truncatechars:60 }}</span></li>{% endfor %}</ul>
+        <a class="prod-nota" href="{% url 'smo:elenco' %}?pn={{ smo.pn|urlencode }}&amp;stato=tutte">Tutte le SMO del P/N →</a>
+        {% endif %}
+      </section>
+
+      <section class="prod-card">
+        <h2>Cronologia</h2>
+        <ul class="smo-crono" style="margin-top:8px">
+          {% for e in eventi %}<li><time>{{ e.il|date:"d/m/y H:i" }}</time><div><b>{{ e.get_tipo_display }}</b>{% if e.testo %} · {{ e.testo }}{% endif %}<div class="smo-chi">{{ e.nome_utente|default:"sistema" }}</div></div></li>{% endfor %}
+        </ul>
+      </section>
+    </aside>
+  </div>
+</div>
+
+{% if azioni.annulla %}
+<dialog class="prod-dialogo" id="smo-annulla">
+  <h2>Annulla {{ smo.numero }}</h2>
+  <form method="post" action="{% url 'smo:azione' smo.pk %}">{% csrf_token %}<input type="hidden" name="tipo" value="annulla">
+    <p class="prod-nota">La SMO resta nell'elenco come «Annullata», con il motivo. Non si può riaprire.</p>
+    <textarea name="motivo" rows="3" required placeholder="Perché la annulli" style="font:inherit;border:1px solid var(--border);border-radius:8px;padding:7px 9px;background:var(--surface);color:var(--text)"></textarea>
+    <div class="prod-dialogo-azioni">
+      <button type="button" class="prod-btn" onclick="this.closest('dialog').close()">Indietro</button>
+      <button type="submit" class="prod-btn prod-btn-primary">Annulla la SMO</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
+{% endblock %}

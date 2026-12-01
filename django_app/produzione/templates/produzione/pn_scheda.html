@@ -258,6 +258,26 @@
 
       {% if not fai_pn %}<p class="prod-vuoto">Nessun FAI per questo P/N.</p>{% endif %}
   </section>
+  {% elif sezione == "smo" %}
+  <section class="prod-card prod-card-tab">
+    <div class="prod-card-head"><h2>Schede modifica lavorazione (SMO)</h2>
+      <span style="display:flex;gap:8px"><a class="prod-btn prod-btn-piccolo" href="{% url 'smo:elenco' %}?pn={{ pn|urlencode }}&amp;stato=tutte">Elenco SMO</a>{% if smo_puo_creare %}<a class="prod-btn prod-btn-primary prod-btn-piccolo" href="{% url 'smo:nuova' %}?pn={{ pn|urlencode }}">+ Nuova SMO</a>{% endif %}</span></div>
+    {% if smo_elenco %}
+    <div class="prod-scorri"><table class="prod-tab">
+      <thead><tr><th>N° SMO</th><th>Stato</th><th>Tipologia</th><th>Programma</th><th>Descrizione</th><th>Esecutore</th><th>Data</th></tr></thead>
+      <tbody>{% for s in smo_elenco %}<tr>
+        <td><a class="prod-op" href="{% url 'smo:dettaglio' s.pk %}">{{ s.numero }}</a></td>
+        <td><span class="prod-stato">{{ s.get_stato_display }}</span></td>
+        <td>{{ s.tipologie|join:", " }}</td>
+        <td>{{ s.programma|default:"—" }}{% if s.revisione_dopo %} <span class="prod-sub" style="display:inline">→ {{ s.revisione_dopo }}</span>{% endif %}</td>
+        <td>{{ s.descrizione|truncatechars:80 }}</td>
+        <td>{{ s.nome_esecutore|default:"—" }}</td>
+        <td>{{ s.creata_il|date:"d/m/Y" }}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="prod-nota" style="margin-top:8px">Dalla più recente{% if smo_elenco|length >= 200 %}, le ultime 200: tutte in Elenco SMO{% endif %}. Le SMO eseguite compaiono anche come linee sui grafici di Analisi quote.</p>
+    {% else %}<p class="prod-vuoto">Nessuna SMO per questo P/N.</p>{% endif %}
+  </section>
   {% endif %}
 </div>
 {% if puo_articoli %}

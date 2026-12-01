@@ -1,0 +1,260 @@
+"""SMO - Scheda Modifica Lavorazione (MOD.003).
+
+Una scheda chiede e traccia una modifica ad attrezzatura/utensili, programma macchina o ciclo di un P/N
+(MT CN 02 §6.1.5, MTSI CN 08 §5.7). Flusso a tre firme come il modulo cartaceo:
+
+    Bozza → Da eseguire (firma del redattore) → Da verificare (firma dell'esecutore) → Chiusa (firma del CQU)
+
+Il CQU può respingere: la scheda torna «Da eseguire» con il motivo. Ogni passaggio scrive un ``SmoEvento``,
+che non si modifica.
+"""
+from __future__ import annotations
+
+from django.conf import settings
+from django.db import models
+from django.utils import timezone
+
+from core.naming import nome_completo
+
+
+def nome_utente(user) -> str:
+    """Nominativo COGNOME NOME di un utente Django; lo username se mancano nome e cognome."""
+    if user is None:
+        return ""
+    return nome_completo(user.first_name, user.last_name) or user.get_username()
+
+
+def _allegati_storage():
+    from core.private_attachments import PrivateAttachmentStorage
+
+    return PrivateAttachmentStorage(download_hint="Allegato SMO: si scarica solo dalla scheda nel portale.")
+
+
+def upload_to_smo(instance, filename: str) -> str:
+    from django.utils.text import get_valid_filename
+
+    return f"smo/{instance.smo_id}/{get_valid_filename(filename)}"
+
+
+class SchedaModifica(models.Model):
+    class Stato(models.TextChoices):
+        BOZZA = "BOZZA", "Bozza"
+        DA_ESEGUIRE = "DA_ESEGUIRE", "Da eseguire"
+        DA_VERIFICARE = "DA_VERIFICARE", "Da verificare"
+        CHIUSA = "CHIUSA", "Chiusa"
+        ANNULLATA = "ANNULLATA", "Annullata"
+
+    class Origine(models.TextChoices):
+        ANOMALIA = "ANOMALIA", "Anomalia / NC"
+        CMM = "CMM", "Controllo dimensionale (CMM)"
+        CLIENTE = "CLIENTE", "Richiesta del cliente"
+        NUOVO_PN = "NUOVO_PN", "Nuovo P/N da programma esistente"
+        MIGLIORIA = "MIGLIORIA", "Miglioria di processo"
+        ALTRO = "ALTRO", "Altro"
+
+    class Priorita(models.TextChoices):
+        NORMALE = "NORMALE", "Normale"
+        URGENTE = "URGENTE", "Urgente"
+
+    class Esito(models.TextChoices):
+        CONFORME = "CONFORME", "Conforme"
+        NON_CONFORME = "NON_CONFORME", "Non conforme"
+
+    STATI_APERTI = (Stato.BOZZA, Stato.DA_ESEGUIRE, Stato.DA_VERIFICARE)
+
+    numero = models.CharField(max_length=20, unique=True)
+    anno = models.PositiveSmallIntegerField()
+    progressivo = models.PositiveIntegerField()
+    stato = models.CharField(max_length=14, choices=Stato.choices, default=Stato.BOZZA, db_index=True)
+    priorita = models.CharField(max_length=8, choices=Priorita.choices, default=Priorita.NORMALE)
+    origine = models.CharField(max_length=10, choices=Origine.choices, default=Origine.ALTRO, db_index=True)
+
+    # Articolo (intestazione del MOD.003)
+    pn = models.CharField("Articolo (P/N)", max_length=100, db_index=True)
+    denominazione = models.CharField(max_length=200, blank=True, default="")
+    esponente = models.CharField("ESP", max_length=20, blank=True, default="")
+    op_titolo = models.CharField("OP", max_length=100, blank=True, default="")
+    macchina = models.CharField(max_length=100, blank=True, default="")
+
+    # Tipologia modifica (una o più)
+    mod_attrezzatura = models.BooleanField("Attrezzatura / Utensili", default=False)
+    mod_programma = models.BooleanField("Programma", default=False)
+    mod_ciclo = models.BooleanField("Ciclo – n° fasi", default=False)
+    attrezzatura = models.ForeignKey(
+        "attrezzature.Attrezzatura", on_delete=models.SET_NULL, null=True, blank=True, related_name="smo",
+    )
+    utensili = models.CharField("Attrezzatura / utensili", max_length=300, blank=True, default="")
+    programma = models.CharField("Programma", max_length=120, blank=True, default="")
+    programma_origine = models.CharField("Programma di origine", max_length=120, blank=True, default="",
+                                         help_text="Solo se il programma nasce dalla copia di un altro (MT CN 02 §6.1.5).")
+    revisione_prima = models.CharField("Revisione prima", max_length=20, blank=True, default="")
+    revisione_dopo = models.CharField("Revisione dopo", max_length=20, blank=True, default="")
+    ciclo_fasi = models.CharField("Ciclo – n° fasi", max_length=200, blank=True, default="")
+
+    motivazione = models.TextField("Motivazione modifica")
+    descrizione = models.TextField("Descrizione modifica")
+    metodo_controllo = models.TextField("Metodo di controllo", blank=True, default="")
+    note = models.TextField(blank=True, default="")
+
+    # Collegamenti con Gestione anomalie e Controllo dimensionale
+    nc = models.ForeignKey("anomalie.AnomaliaNC", on_delete=models.SET_NULL, null=True, blank=True, related_name="smo")
+    nc_azione = models.ForeignKey("anomalie.AnomaliaNCAzione", on_delete=models.SET_NULL, null=True, blank=True,
+                                  related_name="smo")
+    cmm_programma = models.CharField("Programma CMM", max_length=200, blank=True, default="")
+    cmm_quota = models.CharField("Quota CMM", max_length=230, blank=True, default="",
+                                 help_text="chiave|nominale, come le note sulle quote.")
+
+    # Firme e tempi
+    redattore = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    # Nominativi fissati al momento della firma: restano anche se l'utente cambia nome o viene tolto.
+    redattore_nome = models.CharField(max_length=200, blank=True, default="")
+    creata_il = models.DateTimeField(auto_now_add=True)
+    emessa_il = models.DateTimeField(null=True, blank=True)
+    scadenza = models.DateField(null=True, blank=True, db_index=True)
+    esecutore = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                  related_name="+", help_text="Chi deve eseguire (es. CAM specialist).")
+    presa_il = models.DateTimeField(null=True, blank=True)
+    eseguita_da = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name="+")
+    eseguita_il = models.DateTimeField(null=True, blank=True)
+    eseguita_da_nome = models.CharField(max_length=200, blank=True, default="")
+    esito_esecuzione = models.TextField("Cosa è stato fatto", blank=True, default="")
+    verificata_da = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                      related_name="+")
+    verificata_il = models.DateTimeField(null=True, blank=True)
+    verificata_da_nome = models.CharField(max_length=200, blank=True, default="")
+    esito_verifica = models.CharField(max_length=14, choices=Esito.choices, blank=True, default="")
+    note_verifica = models.TextField(blank=True, default="")
+    n_respinte = models.PositiveSmallIntegerField(default=0)
+    annullata_motivo = models.TextField(blank=True, default="")
+    modificata_il = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-anno", "-progressivo"]
+        constraints = [models.UniqueConstraint(fields=["anno", "progressivo"], name="smo_anno_progressivo_unico")]
+        indexes = [models.Index(fields=["stato", "scadenza"]), models.Index(fields=["pn", "stato"])]
+        verbose_name = "Scheda modifica lavorazione (SMO)"
+        verbose_name_plural = "Schede modifica lavorazione (SMO)"
+
+    def __str__(self) -> str:
+        return self.numero
+
+    @property
+    def tipologie(self) -> list[str]:
+        out = []
+        if self.mod_attrezzatura:
+            out.append("Attrezzatura")
+        if self.mod_programma:
+            out.append("Programma")
+        if self.mod_ciclo:
+            out.append("Ciclo")
+        return out
+
+    @property
+    def aperta(self) -> bool:
+        return self.stato in self.STATI_APERTI
+
+    @property
+    def scaduta(self) -> bool:
+        return bool(self.scadenza and self.stato in (self.Stato.DA_ESEGUIRE, self.Stato.DA_VERIFICARE)
+                    and self.scadenza < timezone.localdate())
+
+    @property
+    def urgente(self) -> bool:
+        return self.priorita == self.Priorita.URGENTE
+
+    @property
+    def nome_redattore(self) -> str:
+        return self.redattore_nome or nome_utente(self.redattore)
+
+    @property
+    def nome_esecutore(self) -> str:
+        return nome_utente(self.esecutore)
+
+    @property
+    def nome_eseguita_da(self) -> str:
+        return self.eseguita_da_nome or nome_utente(self.eseguita_da)
+
+    @property
+    def nome_verificata_da(self) -> str:
+        return self.verificata_da_nome or nome_utente(self.verificata_da)
+
+
+class SmoEvento(models.Model):
+    class Tipo(models.TextChoices):
+        CREATA = "CREATA", "Creata"
+        MODIFICATA = "MODIFICATA", "Modificata"
+        EMESSA = "EMESSA", "Emessa"
+        ASSEGNATA = "ASSEGNATA", "Assegnata"
+        PRESA = "PRESA", "Presa in carico"
+        ESEGUITA = "ESEGUITA", "Eseguita"
+        VERIFICATA = "VERIFICATA", "Verificata e chiusa"
+        RESPINTA = "RESPINTA", "Respinta dal controllo"
+        ANNULLATA = "ANNULLATA", "Annullata"
+        ALLEGATO = "ALLEGATO", "Allegato"
+
+    # PROTECT: una SMO con la sua cronologia non si cancella (né dall'admin): si annulla.
+    smo = models.ForeignKey(SchedaModifica, on_delete=models.PROTECT, related_name="eventi")
+    tipo = models.CharField(max_length=12, choices=Tipo.choices)
+    testo = models.TextField(blank=True, default="")
+    utente = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    utente_nome = models.CharField(max_length=200, blank=True, default="")
+    il = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ["-il", "-id"]
+        verbose_name = "Evento SMO"
+        verbose_name_plural = "Eventi SMO"
+
+    def __str__(self) -> str:
+        return f"{self.smo_id} {self.tipo}"
+
+    @property
+    def nome_utente(self) -> str:
+        return self.utente_nome or nome_utente(self.utente)
+
+
+class SmoAllegato(models.Model):
+    smo = models.ForeignKey(SchedaModifica, on_delete=models.CASCADE, related_name="allegati")
+    file = models.FileField(upload_to=upload_to_smo, storage=_allegati_storage, max_length=400)
+    nome = models.CharField(max_length=255)
+    size = models.PositiveIntegerField(default=0)
+    mime = models.CharField(max_length=100, blank=True, default="")
+    caricato_da = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    caricato_il = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-caricato_il", "-id"]
+        verbose_name = "Allegato SMO"
+        verbose_name_plural = "Allegati SMO"
+
+    def __str__(self) -> str:
+        return self.nome
+
+
+class SmoImpostazioni(models.Model):
+    """Una sola riga: chi esegue, chi verifica, scadenze proposte."""
+
+    giorni_scadenza = models.PositiveSmallIntegerField(
+        "Giorni per eseguire (priorità normale)", default=7,
+        help_text="Scadenza proposta all'emissione, in giorni di calendario.")
+    giorni_scadenza_urgente = models.PositiveSmallIntegerField("Giorni per eseguire (urgente)", default=2)
+    esecutori = models.ManyToManyField(
+        settings.AUTH_USER_MODEL, blank=True, related_name="+", verbose_name="Chi esegue (CAM specialist, tooling)",
+        help_text="Compaiono nella scelta dell'esecutore e ricevono l'avviso delle SMO senza esecutore. "
+                  "Serve anche il permesso «SMO - Eseguire».")
+    verificatori = models.ManyToManyField(
+        settings.AUTH_USER_MODEL, blank=True, related_name="+", verbose_name="Chi verifica (CQU)",
+        help_text="Ricevono l'avviso delle SMO da verificare. Serve anche il permesso «SMO - Verificare».")
+    avvisi_email = models.BooleanField("Manda anche l'email oltre alla notifica nel portale", default=True)
+
+    class Meta:
+        verbose_name = "Impostazioni SMO"
+
+    def __str__(self) -> str:
+        return "Impostazioni SMO"
+
+    @classmethod
+    def attuali(cls) -> "SmoImpostazioni":
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj

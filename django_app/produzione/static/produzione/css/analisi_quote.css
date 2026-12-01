@@ -191,6 +191,9 @@ body.theme-dark .aq-badge.is-warn{color:var(--aq-warn)}
 .aq-svg .g-evento.is-rev{stroke:var(--aq-muto);stroke-dasharray:5 3}
 .aq-svg .g-evento-et{fill:var(--surface);stroke:var(--aq-c3)}
 .aq-svg .g-evento-et.is-rev{stroke:var(--aq-muto)}
+.aq-svg .g-evento.is-smo{stroke:var(--accent);stroke-width:2}
+.aq-smo{margin:8px 0 0;font-size:12.5px;color:var(--text-mid)}
+.aq-smo a{font-weight:700}
 .aq-svg text.g-evento-testo{fill:var(--text);font-weight:700}
 .aq-svg .g-segnale{fill:var(--aq-warn)}
 .aq-svg .g-segnale-punto{fill:none;stroke:#b07800;stroke-width:2.5}

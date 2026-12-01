@@ -489,11 +489,11 @@
       }
       (D.note || []).filter(nt => !nt.quota || nt.quota === x.q.id).forEach(nt => {
         const k = pts.findIndex(p => p.ri >= nt.ri);
-        if (k >= 0) eventi.push({ k, testo: nt.testo, nota: nt });
+        if (k >= 0) eventi.push({ k, testo: nt.testo, nota: nt, smo: !!nt.smo });
       });
       eventi.forEach((e, i) => {
         const xx = X(e.k) - (n > 1 ? (X(1) - X(0)) / 2 : 0);
-        svg.append(sv('line', { class: e.rev ? 'g-evento is-rev' : 'g-evento', x1: xx, x2: xx, y1: T, y2: H - B }));
+        svg.append(sv('line', { class: e.rev ? 'g-evento is-rev' : (e.smo ? 'g-evento is-smo' : 'g-evento'), x1: xx, x2: xx, y1: T, y2: H - B }));
         const larg = Math.min(260, e.testo.length * 6.4 + 14), xl = Math.min(xx + 4, W - R - larg);
         svg.append(sv('rect', { class: e.rev ? 'g-evento-et is-rev' : 'g-evento-et', x: xl, y: T + 2 + (i % 4) * 20, width: larg, height: 17, rx: 4 }));
         const t = sv('text', { class: 'g-evento-testo', x: xl + 7, y: T + 14 + (i % 4) * 20 });
@@ -794,8 +794,9 @@
     const box = el('details', { class: 'aq-note' }, el('summary', { text: `Note sulla quota${(D.note || []).filter(nt => !nt.quota || nt.quota === x.q.id).length ? ` (${(D.note || []).filter(nt => !nt.quota || nt.quota === x.q.id).length})` : ''}` }));
     const elenco = el('ul', { class: 'aq-note-elenco' });
     (D.note || []).filter(nt => !nt.quota || nt.quota === x.q.id).forEach(nt => elenco.append(el('li', {},
-      el('b', { text: D.report[nt.ri] ? D.report[nt.ri][1] : '' }), ` · ${nt.testo}`, el('small', { text: ` ${nt.autore} ${dataIt(nt.il)}${nt.quota ? '' : ' · tutte le quote'}` }),
-      el('button', { type: 'button', class: 'aq-x', title: 'Togli la nota', onclick: async () => { try { await posta(root.dataset.apiNota + `${nt.id}/elimina/`); carica(); } catch (e) { errore(e.message); } } }, '×'))));
+      el('b', { text: D.report[nt.ri] ? D.report[nt.ri][1] : '' }), ' · ', nt.smo ? el('a', { href: nt.url, text: nt.testo, title: 'Apri la SMO' }) : nt.testo,
+      el('small', { text: ` ${nt.autore} ${dataIt(nt.il)}${nt.quota ? '' : ' · tutte le quote'}${nt.smo ? ' · SMO eseguita' : ''}` }),
+      nt.smo ? '' : el('button', { type: 'button', class: 'aq-x', title: 'Togli la nota', onclick: async () => { try { await posta(root.dataset.apiNota + `${nt.id}/elimina/`); carica(); } catch (e) { errore(e.message); } } }, '×'))));
     const reps = x.pts.slice().reverse();
     const sel = el('select', {}, ...reps.map(p => el('option', { value: D.report[p.ri][0], selected: D.report[p.ri][0] === S.sn }, `${D.report[p.ri][1]} · ${dataIt(D.report[p.ri][3])}`)));
     const testo = el('input', { maxlength: 160, placeholder: 'es. cambiato inserto T12, nuovo lotto barre' });
@@ -809,6 +810,11 @@
     } }, 'Aggiungi nota');
     box.append(elenco, el('div', { class: 'aq-note-form' }, el('label', { class: 'aq-campo' }, 'Dal S/N', sel),
       el('label', { class: 'aq-campo aq-largo' }, 'Nota', testo), el('label', { class: 'aq-check' }, tutte, 'vale per tutte le quote'), aggiungi));
+    if (root.dataset.urlSmo) {
+      const q = new URLSearchParams({ pn: root.dataset.pn, prog: S.prog, quota: x.q.id });
+      box.append(el('p', { class: 'aq-smo' }, el('a', { href: `${root.dataset.urlSmo}?${q}`, text: 'Apri una SMO su questa quota' }),
+        ' · modifica ad attrezzatura, programma o ciclo, con il confronto prima/dopo nella scheda SMO'));
+    }
     if (eventiAperti) box.open = true;
     box.addEventListener('toggle', () => { eventiAperti = box.open; });
     return box;
