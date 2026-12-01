@@ -1,6 +1,6 @@
 # CLAUDE.md - NOVICROM HUB
 
-Versione app corrente: **1.24.0** (2026-11-30)
+Versione app corrente: **1.25.0** (2026-12-01)
 
 Portale Django interno (SSR + HTMX) per flussi di lavoro, operatività, sicurezza/compliance, automazioni e permessi granulari. Marchio canonico **NOVICROM HUB**; «Portale Novicrom» resta solo in percorsi di deploy e riferimenti storici.
 
