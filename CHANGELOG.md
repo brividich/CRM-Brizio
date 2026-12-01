@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Chiosco con i colori NOVICROM HUB
+- Totem `/chiosco/` nei colori del portale (`core/css/theme.css`): sfondo blu #002b5c, selezioni, avanzamento e «Confermo l'ingresso» in arancione #ff6b00, «Confermo l'uscita» chiaro con testo blu, «Sono già stato qui» in blu medio; pass e cartellino bianchi con testo blu (`django_app/fornitori/templates/fornitori/chiosco/chiosco.html`, solo CSS e due icone). Il verde resta solo per gli esiti («FATTO», informativa già accettata).
+- Al deploy: nessuna migrazione, nessun collectstatic (CSS nella pagina).
+
 ### Reception: in «Le tue visite» Cambia o annulla, Invita di nuovo, Arrivati X di N
 - `reception/views_richieste.py`, `urls.py`, `migrations/0015_annuncia_invito_acl.py`: «Cambia o annulla» sugli ospiti attesi (nuovo giorno e ora o annullamento, per un ospite o per tutto l'invito multiplo; solo sui propri inviti), «Invita di nuovo» sulle visite passate (modulo precompilato con le stesse persone e lo stesso motivo).
 - `reception/invito_multiplo.py`, `templates/reception/annuncia.html`, `cruscotto.html`, `_stile.html`: «Arrivati X di N» per gli inviti di gruppo in Oggi e in «Le tue visite».
