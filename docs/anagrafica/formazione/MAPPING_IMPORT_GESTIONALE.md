@@ -28,7 +28,7 @@ partecipazione di un dipendente a un corso.
 | Colonna Excel                | Modello.campo                                                                 | Note |
 |------------------------------|-------------------------------------------------------------------------------|------|
 | `ID`                         | (esterno — ID gestionale)                                                     | Non persistito. Tracciato in `last_recalculation_source` se utile. |
-| `Data di estrazione`         | (metadata import)                                                             | Solo log import. |
+| `Data di estrazione`         | (metadata import)                                                             | Data della fotografia: un'edizione che inizia dopo questa data non è ancora svolta (vedi sotto). |
 | `Iscritto`                   | → lookup `AnagraficaDipendente` per Cognome Nome → `legacy_anagrafica_id`     | Lookup case-insensitive con normalizzazione spazi. |
 | `Genere`                     | `DipendenteAnagraficaCivile.genere`                                           | Già presente in anagrafica. Solo per validazione cross-check. |
 | `Codice fiscale`             | `DipendenteAnagraficaCivile.codice_fiscale`                                   | Usato come fallback di lookup se ambiguità su Cognome Nome. |
@@ -45,7 +45,7 @@ partecipazione di un dipendente a un corso.
 | `Ore partecipate (%)`        | `TrainingEmployeeRecord.percentuale_presenza`                                 | Decimal 0–100. |
 | `Inizio corso`               | `TrainingSession.data_inizio`                                                 | Formato gg/mm/aaaa. |
 | `Fine corso`                 | `TrainingSession.data_fine` + `TrainingEmployeeRecord.data_completamento`     | Se "Ha superato il corso? = Si". |
-| `Ha partecipato al corso ?`  | → mapping `TrainingEnrollment.stato`                                          | "Si" → ISCRITTO/IN_CORSO/COMPLETATO secondo `Ha superato`. "No" → ASSENTE. |
+| `Ha partecipato al corso ?`  | → mapping `TrainingEnrollment.stato`                                          | "Si" → ISCRITTO/IN_CORSO/COMPLETATO secondo `Ha superato`. "No" → ASSENTE, ma ISCRITTO se l'edizione inizia dopo la `Data di estrazione`. |
 | `Ha superato il corso ?`     | `TrainingEmployeeRecord.idoneo` (Boolean)                                     | "Si" → True. "No" → False (+ enrollment stato NON_IDONEO). |
 | `Livello di apprendimento`   | **GAP** — non esiste campo `learning_level_snapshot`                          | Valori osservati: "Completo". Future: aggiungere CharField opzionale. |
 
@@ -57,7 +57,7 @@ partecipazione di un dipendente a un corso.
 4. il codice è occupato da un corso diverso e il titolo non è a catalogo: le righe **non si importano** e l'errore chiede la mappa;
 5. altrimenti il corso è nuovo; un titolo presente nel file con più codici nasce con il più basso.
 
-Il confronto dei titoli è esatto (spazi e maiuscole a parte), senza somiglianze. A fine import il contatore `TrainingCourseCodeCounter` dell'anno sale oltre l'ultimo codice del gestionale. Le righe senza `Inizio corso` (o, per le lezioni, senza `Data`) non hanno un'edizione/lezione a cui agganciarsi e restano fuori (`righe_senza_data`). Un'edizione con `Fine corso` prima di `Inizio corso` nasce con fine = inizio e un avviso da correggere. Con `--commit` ogni riga ha il suo savepoint: se anche una sola fallisce, l'import è annullato per intero e il report elenca tutte le righe in errore (`righe_in_errore`).
+Il confronto dei titoli è esatto (spazi e maiuscole a parte), senza somiglianze. A fine import il contatore `TrainingCourseCodeCounter` dell'anno sale oltre l'ultimo codice del gestionale. Le righe senza `Inizio corso` (o, per le lezioni, senza `Data`) non hanno un'edizione/lezione a cui agganciarsi e restano fuori (`righe_senza_data`). Un'edizione con `Fine corso` prima di `Inizio corso` nasce con fine = inizio e un avviso da correggere. **Il file è una fotografia alla `Data di estrazione`.** Per un'edizione che a quella data non era ancora iniziata «No» vuol dire «non ancora»: l'iscritto resta `ISCRITTO`, l'edizione nasce `PIANIFICATA` (data futura) o `IN_CORSO` (data passata, da chiudere nell'HUB) e un'edizione `COMPLETATA` senza completamenti di un import precedente viene riaperta (`edizioni_riaperte`). Allo stesso modo sulle lezioni dopo l'estrazione «No» non diventa un'assenza e l'assenza scritta da un import precedente si toglie, mai una registrata a mano o firmata (`assenze_rimosse_dopo_estrazione`). Data del completamento: `Fine corso`; senza fine, `Inizio corso` (`completamenti_senza_fine`); per un'edizione lunga (es. annuale 01/01-31/12) superata già all'estrazione, la `Data di estrazione` (`completamenti_alla_data_estrazione`, un avviso per corso). Un completamento con data futura lasciato da un import precedente prende la data giusta se non ha ancora un attestato emesso (`completamenti_futuri_corretti`). Con `--commit` ogni riga ha il suo savepoint: se anche una sola fallisce, l'import è annullato per intero e il report elenca tutte le righe in errore (`righe_in_errore`).
 
 **Strategia chiave per export PATCH-07** (`export_storico_dipendente.xlsx`):
 - Riprodurre **le stesse 21 colonne** nell'ordine sopra.

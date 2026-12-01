@@ -355,3 +355,174 @@ class ImportCodiceOccupatoDaAltroCorsoTests(TestCase):
 
         self.assertEqual(report["righe_collisione_codice"], 2)
         self.assertEqual(len(report["errors"]), 1)
+
+
+class ImportFotografiaAllaDataDiEstrazioneTests(TestCase):
+    """Il file del gestionale fotografa lo stato alla «Data di estrazione»: «No» su
+    un'edizione non ancora iniziata vuol dire «non ancora», non «assente»."""
+
+    def setUp(self):
+        from django.utils import timezone
+
+        self.oggi = timezone.localdate()
+        self.piano = TrainingPlan.objects.create(
+            nome="NOVICROM", codice="P-NOVICROM", categoria="CONSIGLIATA",
+            stato="ATTIVO", is_active=True,
+        )
+
+    def _riga(self, inizio, fine, estrazione, partecipato="No", superato="No", codice="900"):
+        r = _row(codice, "Seminario Di Prova", inizio=inizio, fine=fine)
+        r["Data di estrazione"] = estrazione
+        r["Ha partecipato al corso ?"] = partecipato
+        r["Ha superato il corso ?"] = superato
+        return r
+
+    def _run(self, rows, commit=True) -> dict:
+        with patch.object(svc, "_read_rows", return_value=rows), \
+             patch.object(svc, "_build_lookup_indexes", side_effect=_fake_indexes):
+            return svc.import_courses_person("finto.xlsx", commit=commit)
+
+    def _run_lezioni(self, rows, commit=True) -> dict:
+        with patch.object(svc, "_read_rows", return_value=rows), \
+             patch.object(svc, "_build_lookup_indexes", side_effect=_fake_indexes):
+            return svc.import_lezioni_presenze("finto.xlsx", commit=commit)
+
+    def _iscrizione(self):
+        from anagrafica.models_formazione import TrainingEnrollment
+
+        return TrainingEnrollment.objects.get(legacy_anagrafica_id=LEGACY_ID_ROSSI)
+
+    def test_edizione_futura_all_estrazione_resta_iscritto_e_pianificata(self):
+        from datetime import timedelta
+
+        inizio = self.oggi + timedelta(days=10)
+        report = self._run([self._riga(inizio, inizio, self.oggi - timedelta(days=5))])
+
+        self.assertEqual(report["errors"], [])
+        self.assertEqual(report["iscrizioni_dopo_estrazione"], 1)
+        isc = self._iscrizione()
+        self.assertEqual(isc.stato, "ISCRITTO")
+        self.assertEqual(isc.sessione.stato, "PIANIFICATA")
+
+    def test_rilancio_corregge_assente_e_riapre_l_edizione(self):
+        from datetime import timedelta
+
+        inizio = self.oggi - timedelta(days=5)
+        # Primo giro con il vecchio significato: estrazione dopo il corso, «No» = assente.
+        self._run([self._riga(inizio, inizio, self.oggi)])
+        self.assertEqual(self._iscrizione().stato, "ASSENTE")
+        self.assertEqual(self._iscrizione().sessione.stato, "COMPLETATA")
+
+        # Il file vero era estratto prima del corso.
+        report = self._run([self._riga(inizio, inizio, inizio - timedelta(days=14))])
+
+        self.assertEqual(report["edizioni_riaperte"], 1)
+        self.assertEqual(report["iscrizioni_updated"], 1)
+        isc = self._iscrizione()
+        self.assertEqual(isc.stato, "ISCRITTO")
+        self.assertEqual(isc.sessione.stato, "IN_CORSO")  # data passata: da chiudere nell'HUB
+
+    def test_superato_senza_data_di_fine_si_completa_all_inizio(self):
+        from anagrafica.models_formazione import TrainingEmployeeRecord
+
+        report = self._run([self._riga(date(2021, 6, 3), None, date(2026, 11, 12), "Si", "Si")])
+
+        self.assertEqual(report["errors"], [])
+        self.assertEqual(report["completamenti_senza_fine"], 1)
+        rec = TrainingEmployeeRecord.objects.get(legacy_anagrafica_id=LEGACY_ID_ROSSI)
+        self.assertEqual(rec.data_completamento, date(2021, 6, 3))
+        self.assertEqual(self._iscrizione().stato, "COMPLETATO")
+
+    def test_edizione_annuale_superata_si_completa_alla_data_di_estrazione(self):
+        from datetime import timedelta
+
+        from anagrafica.models_formazione import TrainingEmployeeRecord
+
+        inizio = self.oggi - timedelta(days=200)
+        fine = self.oggi + timedelta(days=30)
+        estrazione = self.oggi - timedelta(days=20)
+        report = self._run([self._riga(inizio, fine, estrazione, "Si", "Si")])
+
+        self.assertEqual(report["errors"], [])
+        self.assertEqual(report["completamenti_alla_data_estrazione"], 1)
+        self.assertTrue(any("già superata all'estrazione" in w for w in report["warnings"]))
+        rec = TrainingEmployeeRecord.objects.get(legacy_anagrafica_id=LEGACY_ID_ROSSI)
+        self.assertEqual(rec.data_completamento, estrazione)
+
+    def _con_completamento_futuro(self, protocollo=""):
+        from datetime import timedelta
+
+        from anagrafica.models_formazione import TrainingEmployeeRecord
+
+        inizio = self.oggi - timedelta(days=200)
+        fine = self.oggi + timedelta(days=30)
+        self._run([self._riga(inizio, fine, self.oggi, "Si", "No")])  # crea edizione e iscrizione
+        isc = self._iscrizione()
+        rec = TrainingEmployeeRecord.objects.create(
+            corso=isc.sessione.corso, sessione=isc.sessione, enrollment=isc,
+            legacy_anagrafica_id=LEGACY_ID_ROSSI, data_completamento=fine,
+            numero_protocollo=protocollo,
+        )
+        return inizio, fine, rec
+
+    def test_completamento_futuro_di_un_import_precedente_si_corregge(self):
+        from datetime import timedelta
+
+        inizio, fine, rec = self._con_completamento_futuro()
+        estrazione = self.oggi - timedelta(days=20)
+
+        report = self._run([self._riga(inizio, fine, estrazione, "Si", "Si")])
+
+        self.assertEqual(report["errors"], [])
+        self.assertEqual(report["completamenti_futuri_corretti"], 1)
+        rec.refresh_from_db()
+        self.assertEqual(rec.data_completamento, estrazione)
+        self.assertEqual(self._iscrizione().data_completamento, estrazione)
+
+    def test_completamento_futuro_con_attestato_emesso_non_si_tocca(self):
+        from datetime import timedelta
+
+        inizio, fine, rec = self._con_completamento_futuro(protocollo="ATT-2026-0001")
+
+        report = self._run([self._riga(inizio, fine, self.oggi - timedelta(days=20), "Si", "Si")])
+
+        self.assertEqual(report["completamenti_futuri_corretti"], 0)
+        rec.refresh_from_db()
+        self.assertEqual(rec.data_completamento, fine)
+
+    def test_lezione_dopo_l_estrazione_toglie_l_assenza_d_import_e_non_quella_a_mano(self):
+        from datetime import timedelta
+
+        from anagrafica.models_formazione import TrainingLessonAttendance
+
+        inizio = self.oggi - timedelta(days=5)
+        self._run([self._riga(inizio, inizio, self.oggi)])
+        riga_lez = {
+            "Iscritto": "ROSSI MARIO", "Codice fiscale": "", "Codice corso": "900",
+            "Corso": "Seminario Di Prova", "Inizio corso": inizio, "Data": inizio,
+            "Nome lezione": "Unica", "Ha partecipato alla lezione?": "No",
+            "Ore frequentate": 0, "Ora di inizio": "09:00", "Ora di fine": "13:00",
+            "Data di estrazione": self.oggi,
+        }
+        self._run_lezioni([riga_lez])  # vecchio significato: assenza
+        self.assertEqual(TrainingLessonAttendance.objects.get().stato_presenza, "ASSENTE_INGIUST")
+
+        riga_lez["Data di estrazione"] = inizio - timedelta(days=14)
+        report = self._run_lezioni([riga_lez])
+
+        self.assertEqual(report["assenze_rimosse_dopo_estrazione"], 1)
+        self.assertFalse(TrainingLessonAttendance.objects.exists())
+
+        # Un'assenza registrata a mano resta.
+        from django.contrib.auth import get_user_model
+
+        from anagrafica.models_formazione import TrainingLesson
+
+        utente = get_user_model().objects.create(username="segreteria")
+        TrainingLessonAttendance.objects.create(
+            lezione=TrainingLesson.objects.get(), legacy_anagrafica_id=LEGACY_ID_ROSSI,
+            stato_presenza="ASSENTE_INGIUST", registrato_da=utente,
+        )
+        report = self._run_lezioni([riga_lez])
+        self.assertEqual(report["assenze_rimosse_dopo_estrazione"], 0)
+        self.assertTrue(TrainingLessonAttendance.objects.exists())
