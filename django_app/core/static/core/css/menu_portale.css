@@ -77,11 +77,6 @@
 .mp-azione:disabled:hover { background: var(--surface); }
 
 /* Anteprima della tendina nella scheda della categoria */
-.mp-tendina { max-width: 360px; padding: 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); }
-.mp-tendina-gruppo { padding: 8px 10px 2px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-light); }
-.mp-tendina-voce { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; padding: 6px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
-.mp-tendina-voce:hover { background: var(--surface-alt, #f1f5f9); }
-.mp-tendina-voce.sbiadita { color: var(--text-light); text-decoration: line-through; }
 .mp-lista { list-style: none; margin: 0; padding: 0; }
 .mp-lista .mp-lista { padding-left: 22px; }
 .mp-voce { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 12px; margin-bottom: 2px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
@@ -155,3 +150,33 @@
   .mp-scheda { padding: 18px; }
   .mp-cerca input { width: 120px; }
 }
+
+/* Anteprima della tendina come la barra in alto (topnav.html + theme.css .nav-dropdown-menu) */
+.mp-td { display: flex; align-items: flex-start; gap: 6px; width: fit-content; max-width: 100%; overflow-x: auto; padding: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); }
+.mp-td-col { display: flex; flex-direction: column; min-width: 200px; max-width: 250px; }
+.mp-td-lato { background: color-mix(in srgb, var(--text) 4%, transparent); border-radius: 8px; padding-bottom: 6px; }
+.mp-td-testa { padding: 8px 12px 4px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-light); }
+.mp-td-voce { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: 14px; font-weight: 500; text-align: left; cursor: pointer; }
+.mp-td-voce:hover { background: var(--surface-alt, #f1f5f9); }
+.mp-td-voce.sbiadita { opacity: .45; }
+.mp-td-voce.in-modifica { outline: 2px dashed var(--accent, #f97316); outline-offset: -2px; }
+.mp-td-scorciatoia { cursor: default; }
+.mp-td-icona { display: inline-flex; width: 18px; flex-shrink: 0; margin-top: 1px; color: var(--text-mid); }
+.mp-td-icona svg { width: 16px; height: 16px; }
+.mp-td-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.mp-td-desc { font-size: 12px; font-weight: 400; color: var(--text-mid); margin-top: 1px; }
+/* Voce senza icona o descrizione */
+.mp-pallino-vuoto { background: transparent; border: 2px solid var(--warning); }
+.mp-problema-lieve { background: var(--surface); border-style: dashed; }
+/* Scorciatoie */
+.mp-campo-largo { grid-column: 1 / -1; }
+.mp-sc-righe { display: flex; flex-direction: column; gap: 8px; }
+.mp-sc-riga { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(180px, 1.4fr) auto auto auto; gap: 6px; align-items: center; }
+.mp-sc-riga.rotta input { border-color: var(--warning); }
+.mp-sc-btn { min-width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text-mid); cursor: pointer; font: inherit; }
+.mp-sc-btn svg { width: 16px; height: 16px; }
+.mp-sc-btn:disabled { opacity: .4; cursor: default; }
+.mp-sc-rotta { color: var(--warning); }
+.mp-campo-riga { flex-direction: row; align-items: center; gap: 12px; }
+.mp-icona-piccola { width: 36px; height: 36px; }
+@media (max-width: 700px) { .mp-sc-riga { grid-template-columns: 1fr auto auto auto; } .mp-sc-riga input:nth-child(2) { grid-column: 1 / 2; grid-row: 2; } }

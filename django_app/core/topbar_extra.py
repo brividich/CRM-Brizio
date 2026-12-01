@@ -1,4 +1,4 @@
-"""Topbar: descrizioni delle voci, griglia «Moduli», tendina «Preferiti», scorciatoie di Anagrafica.
+"""Topbar: griglia «Moduli», tendina «Preferiti», colonne «Dentro <voce>» delle tendine.
 
 Tutto nasce da ``topbar_groups``, già filtrato per permessi: qui non si aggiunge nessuna voce che
 la persona non veda già. I calcoli che fanno query sono pigri e partono solo se la topbar viene
@@ -19,49 +19,25 @@ from django.utils.functional import SimpleLazyObject
 
 logger = logging.getLogger(__name__)
 
-# Una riga sotto l'etichetta, nei pannelli delle aree. Una voce senza descrizione mostra solo il nome.
-DESCRIZIONI = {
-    "procedure_refresh": "Libreria delle procedure SGI (le riletture sono in Refresh procedure)",
-    "per-me-kickoff-da-gestire": "Le attività assegnate a te",
-    "assenze": "Le tue richieste e i tuoi saldi",
-    "per-me-richiedi-assenza": "Ferie, permessi, malattia",
-    "per-me-richiedi-dpi": "Nuova richiesta di DPI",
-    "notizie": "Comunicazioni aziendali",
-    "tasks": "Commesse, programmi, attività",
-    "vrf-kick-off": "Commesse, programmi, attività",
-    "carichi-macchina": "Carichi di lavoro delle macchine",
-    "checklist_operativa": "Checklist di chiusura aziendale",
-    "assets": "Macchine, ordini di lavoro, scadenze",
-    "gestione-attrezzatura": "Attrezzature e loro stato",
-    "anagrafica": "Dipendenti, competenze, salute e sicurezza",
-    "presenti": "Chi c'è ora, appello di evacuazione",
-    "persone-assenze-hr": "Richieste, saldi, calendario",
-    "timbri": "Timbri, firme e sigle",
-    "persone-campagne-presa-visione": "Procedure da far leggere",
-    "diario_preposto": "Giornale di sicurezza",
-    "segnalazionisicurezza": "Near miss e infortuni",
-    "dpi": "Consegne e firma",
-    "schede-sicurezza": "Prodotti chimici e schede",
-    "rentri": "Tracciamento rifiuti",
-    "gestione_anomalie": "Non conformità sugli ordini",
-    "gestione-specifiche": "Specifiche cliente e MOD.133",
-    "ofi_registro": "Opportunità di miglioramento e NC",
-    "report-conformita": "Report di conformità",
-    "sistema-gestione": "Audit, riesame, certificazioni",
-    "glossario-tecnico": "Termini tecnici",
-    "security_center": "Alert, ticket, KPI sicurezza",
-    "contatori": "Stampanti, letture, consumabili",
-    "accessi": "Utenti e permessi",
-}
-
-CODICE_ANAGRAFICA = "anagrafica"
+# Descrizioni (``NavigationItem.description``) e scorciatoie «Dentro <voce>»
+# (``NavigationItem.scorciatoie``) si gestiscono da «Menu del portale»
+# (``admin_portale.views.menu_portale``): qui si leggono e si filtrano per permessi.
 CODICE_ICONA = "suggestion-corner"
-DENTRO_ANAGRAFICA = (
-    ("Elenco dipendenti", "anagrafica:dipendenti_list"),
-    ("Organigramma", "anagrafica:organigramma"),
-    ("Formazione", "anagrafica:formazione_dashboard"),
-    ("Scadenzario HR", "anagrafica:scadenzario"),
-)
+MAX_SCORCIATOIE = 8
+
+
+def href_scorciatoia(s) -> str:
+    """Indirizzo di una scorciatoia ``{label, route_name|url_path}``; vuoto se non risolvibile."""
+    if not isinstance(s, dict):
+        return ""
+    route = str(s.get("route_name") or "").strip()
+    if route:
+        try:
+            return reverse(route)
+        except NoReverseMatch:
+            return ""
+    url = str(s.get("url_path") or "").strip()
+    return url if url.startswith("/") and not url.startswith("//") else ""
 
 
 @lru_cache(maxsize=1)
@@ -92,21 +68,33 @@ def _preferiti_salvati(user) -> list[str]:
     return _pulisci_home_prefs(riga or {})["preferiti"]
 
 
-def _dentro_anagrafica(request) -> list[dict]:
-    """Scorciatoie nel pannello dell'area: solo le pagine che la persona può aprire."""
+def _scorciatoie_visibili(request, item) -> list[dict]:
+    """Scorciatoie di una voce: solo le pagine che la persona può aprire."""
     from anagrafica.subnav_gates import section_gate_allows
     from core.middleware import acl_allows_path
 
     voci = []
-    for label, nome in DENTRO_ANAGRAFICA:
+    for s in list(getattr(item, "scorciatoie", ()) or ())[:MAX_SCORCIATOIE]:
+        label = str((s or {}).get("label") or "").strip() if isinstance(s, dict) else ""
+        url = href_scorciatoia(s)
+        if not label or not url:
+            continue
         try:
-            url = reverse(nome)
             if acl_allows_path(url, django_user=request.user, legacy_user=getattr(request, "legacy_user", None),
                                request=None) and section_gate_allows(request, url):
                 voci.append({"label": label, "href": url})
         except Exception:
-            logger.warning("Topbar: scorciatoia %s non verificata", nome, exc_info=True)
+            logger.warning("Topbar: scorciatoia %s non verificata", url, exc_info=True)
     return voci
+
+
+def _colonne_dentro(request, items) -> list[dict]:
+    colonne = []
+    for item in items:
+        voci = _scorciatoie_visibili(request, item)
+        if voci:
+            colonne.append({"titolo": f"Dentro {item.label}", "voci": voci})
+    return colonne
 
 
 def _griglia(request, gruppi: list[dict]) -> dict:
@@ -139,11 +127,10 @@ def arricchisci_topbar(request, result: dict) -> None:
         return
     for grp in gruppi:
         if grp["type"] == "category":
-            for item in grp["items"]:
-                item.descrizione = DESCRIZIONI.get(item.codice, "")
-            if any(i.codice == CODICE_ANAGRAFICA for i in grp["items"]):
-                grp["dentro_anagrafica"] = SimpleLazyObject(lambda: _dentro_anagrafica(request))
-                grp["cols_totali"] = grp["cols"] + 1
+            con_scorciatoie = [i for i in grp["items"] if getattr(i, "scorciatoie", None)]
+            if con_scorciatoie:
+                grp["dentro"] = SimpleLazyObject(lambda items=con_scorciatoie: _colonne_dentro(request, items))
+                grp["cols_totali"] = grp["cols"] + len(con_scorciatoie)
         elif grp["item"].codice == CODICE_ICONA:
             grp["in_icona"] = True
             result["topbar_icona_suggerimenti"] = grp["item"]
