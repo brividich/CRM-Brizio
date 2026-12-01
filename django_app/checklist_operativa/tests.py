@@ -1072,3 +1072,62 @@ class ChiusuraAutomaticaTests(TestCase):
         self.client.force_login(self.u_mario)
         r = self.client.post(reverse("checklist_operativa:evento_avvisi", args=[self.evento.pk]))
         self.assertEqual(r.status_code, 403)
+
+
+@override_settings(LEGACY_AUTH_ENABLED=False, SECURE_SSL_REDIRECT=False)
+class AltreVociVisibiliTests(TestCase):
+    """Le voci dei colleghi si vedono a tutti, in sola lettura."""
+
+    def setUp(self):
+        self.u_mario, self.mario = _crea_utente_con_dipendente("co-av-m", "Mario", "Rossi")
+        _, self.anna = _crea_utente_con_dipendente("co-av-a", "Anna", "Bianchi")
+        self.evento = ChiusuraEvento.objects.create(nome="Natale 2026", data_inizio=date.today() + timedelta(days=5))
+        self.mia = ChiusuraVoce.objects.create(evento=self.evento, ordine=1, descrizione="Caldaia", responsabile=self.mario)
+        self.altra = ChiusuraVoce.objects.create(evento=self.evento, ordine=2, descrizione="Allarme", responsabile=self.anna)
+
+    def test_le_altre_voci_si_vedono_senza_pulsante(self):
+        self.client.force_login(self.u_mario)
+        r = self.client.get(reverse("checklist_operativa:gestione"))
+        self.assertEqual([v.pk for v in r.context["altre_voci"]], [self.altra.pk])
+        self.assertContains(r, "Le altre voci della chiusura")
+        self.assertNotContains(r, reverse("checklist_operativa:conferma", args=[self.altra.pk]))
+        self.assertNotContains(r, "Conferma per conto")
+
+    def test_chi_non_ha_voci_vede_comunque_l_elenco(self):
+        self.client.force_login(_crea_utente("co-av-x"))
+        r = self.client.get(reverse("checklist_operativa:gestione"))
+        self.assertEqual(len(r.context["altre_voci"]), 2)
+
+    def test_non_si_conferma_una_voce_altrui(self):
+        self.client.force_login(self.u_mario)
+        r = self.client.post(reverse("checklist_operativa:conferma", args=[self.altra.pk]), HTTP_ACCEPT="application/json")
+        self.assertEqual(r.status_code, 403)
+
+
+@override_settings(LEGACY_AUTH_ENABLED=False, SECURE_SSL_REDIRECT=False)
+class AltreVociGestoreTests(TestCase):
+    """Chi gestisce agisce sulle voci dei colleghi anche dalla pagina compiti."""
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser("co-avg-admin", "a@example.local", "pass12345")
+        UserOnboarding.objects.create(user=self.admin, completed=True)
+        _, self.anna = _crea_utente_con_dipendente("co-avg-a", "Anna", "Bianchi")
+        self.evento = ChiusuraEvento.objects.create(nome="Natale 2026", data_inizio=date.today() + timedelta(days=5))
+        self.v1 = ChiusuraVoce.objects.create(evento=self.evento, ordine=1, descrizione="Allarme", responsabile=self.anna)
+        ChiusuraVoce.objects.create(evento=self.evento, ordine=2, descrizione="Luci", responsabile=self.anna)
+        self.client.force_login(self.admin)
+
+    def test_pulsanti_per_chi_gestisce(self):
+        r = self.client.get(reverse("checklist_operativa:gestione"))
+        self.assertContains(r, reverse("checklist_operativa:voce_per_conto", args=[self.evento.pk, self.v1.pk]))
+        self.assertContains(r, "Conferma per conto")
+
+    def test_per_conto_dalla_pagina_compiti_torna_li(self):
+        r = self.client.post(
+            reverse("checklist_operativa:voce_per_conto", args=[self.evento.pk, self.v1.pk]), {"torna": "compiti"},
+        )
+        self.assertRedirects(
+            r, reverse("checklist_operativa:gestione") + f"?evento={self.evento.pk}", fetch_redirect_response=False,
+        )
+        self.v1.refresh_from_db()
+        self.assertTrue(self.v1.confermato)

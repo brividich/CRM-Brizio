@@ -124,6 +124,22 @@ def _mie_voci(evento, dipendente) -> list:
     return voci
 
 
+def _altre_voci(evento, mie: list) -> list:
+    """Le voci della chiusura di cui la persona non è né responsabile né vice.
+
+    Si vedono in sola lettura, per precauzione: chiunque può accorgersi di una voce
+    rimasta indietro o senza responsabile e avvisare chi se ne occupa.
+    """
+    if not evento:
+        return []
+    escluse = [v.pk for v in mie]
+    return list(
+        evento.voci.exclude(pk__in=escluse)
+        .select_related("confermato_da", "responsabile")
+        .order_by("confermato", "ordine", "id")
+    )
+
+
 def _giorni_mancanti(evento) -> int | None:
     return (evento.data_inizio - timezone.localdate()).days if evento else None
 
@@ -132,9 +148,12 @@ def _contesto_gestione(request, evento_id, **extra) -> dict:
     dipendente = _current_dipendente(request)
     evento = _evento_corrente(evento_id)
     voci = _mie_voci(evento, dipendente)
+    altre = _altre_voci(evento, voci)
     return {
         "evento": evento,
         "voci": voci,
+        "altre_voci": altre,
+        "altre_da_fare": sum(1 for v in altre if not v.confermato),
         "da_fare": [v for v in voci if not v.confermato],
         "fatte": [v for v in voci if v.confermato],
         "giorni": _giorni_mancanti(evento),
@@ -486,17 +505,24 @@ def configurazione_voce_conferma_per_conto(request, evento_pk: int, pk: int):
             )
     except ChecklistStatoError as exc:
         messages.error(request, str(exc))
-        return redirect("checklist_operativa:evento_detail", pk=evento_pk)
+        return redirect(_ritorno_per_conto(request, evento_pk))
     log_action(
         request, f"checklist_voce_{'annulla' if annulla else 'conferma'}_per_conto", "checklist_operativa",
         {"evento_id": evento_pk, "voce_id": voce.pk, "responsabile": str(voce.responsabile or "")},
         oggetto=voce,
     )
+    return redirect(_ritorno_per_conto(request, evento_pk))
+
+
+def _ritorno_per_conto(request, evento_pk: int) -> str:
+    """Dopo la conferma per conto si torna dove si era: scheda evento (coi filtri) o pagina compiti."""
+    if request.POST.get("torna") == "compiti":
+        return reverse("checklist_operativa:gestione") + f"?evento={evento_pk}"
     url = reverse("checklist_operativa:evento_detail", args=[evento_pk])
     ritorno = request.POST.get("ritorno", "")
     if ritorno.startswith("?") and "//" not in ritorno:
         url += ritorno
-    return redirect(url)
+    return url
 
 
 @impostazioni_required
