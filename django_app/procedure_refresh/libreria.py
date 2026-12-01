@@ -860,6 +860,7 @@ def catalogo_sapere() -> dict:
         "descrizione": "Manuali, procedure, istruzioni e modelli del sistema di gestione integrato",
         "colore": "#002b5c",
         "sigla": "SGI",
+        "icona": "shield-check",
         "copertina": "",
         "totale": n,
     }

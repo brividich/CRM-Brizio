@@ -1,7 +1,8 @@
 """Topbar: griglia «Moduli», tendina «Preferiti», colonne «Dentro <voce>» delle tendine.
 
-Tutto nasce da ``topbar_groups``, già filtrato per permessi: qui non si aggiunge nessuna voce che
-la persona non veda già. I calcoli che fanno query sono pigri e partono solo se la topbar viene
+Tutto nasce da ``topbar_groups``, già filtrato per permessi. Unica aggiunta: l'area «Sapere» della
+griglia (home Sapere, cataloghi, CN-SGI, dispense, documenti), sempre presente e filtrata con le
+stesse regole delle pagine di destinazione. I calcoli che fanno query sono pigri e partono solo se la topbar viene
 disegnata, non a ogni frammento HTMX.
 
 I preferiti sono quelli della home (``UserUiPreference.home_prefs``). Un modulo presente nel
@@ -97,6 +98,63 @@ def _colonne_dentro(request, items) -> list[dict]:
     return colonne
 
 
+MAX_CATALOGHI_MENU = 12
+
+
+def _area_sapere(request) -> dict | None:
+    """Area «Sapere» della griglia «Moduli»: le pagine della stanza Sapere della home, sempre a portata."""
+    from core import sapere
+    from core.middleware import acl_allows_path
+
+    legacy = getattr(request, "legacy_user", None)
+
+    def apribile(url: str) -> bool:
+        try:
+            return bool(acl_allows_path(url, django_user=request.user, legacy_user=legacy, request=None))
+        except Exception:
+            logger.warning("Topbar: pagina Sapere %s non verificata", url, exc_info=True)
+            return False
+
+    voci: list[tuple[str, str, str]] = []  # (id stella, etichetta, indirizzo)
+
+    def aggiungi(star: str, label: str, route: str, *args) -> None:
+        try:
+            url = reverse(route, args=args)
+        except NoReverseMatch:
+            return
+        if apribile(url):
+            voci.append((star, label, url))
+
+    try:
+        home = reverse("home_portale:index")
+        if apribile(home):
+            voci.append(("sapere:home", "Home Sapere", f"{home}#sapere"))
+    except NoReverseMatch:
+        pass
+    aggiungi("sapere:cataloghi", "Tutti i cataloghi", "sapere_cataloghi")
+    try:
+        from procedure_refresh.libreria import puo_aprire_libreria
+
+        if puo_aprire_libreria(request):
+            aggiungi("sapere:cn-sgi", "CN-SGI · Procedure", "procedure_refresh:libreria")
+    except Exception:
+        logger.warning("Topbar: libreria CN-SGI non verificata", exc_info=True)
+    aggiungi("sapere:dispense", "Corsi e dispense", "anagrafica:dispense_libreria")
+    try:
+        for c in sapere.cataloghi_visibili(sapere.identita(request))[:MAX_CATALOGHI_MENU]:
+            aggiungi(f"sapere:{c.slug}"[:40], c.titolo, "sapere_catalogo", c.slug)
+    except Exception:
+        logger.warning("Topbar: cataloghi Sapere non disponibili", exc_info=True)
+    aggiungi("sapere:documenti", "Documenti e collegamenti", "bacheca")
+    if not voci:
+        return None
+    return {"label": "Sapere", "icon": "book-open", "voci": [
+        {"label": label, "href": url, "star": star, "new_tab": False,
+         "active": url.split("#")[0] == request.path and "#" not in url and url != "/"}
+        for star, label, url in voci
+    ]}
+
+
 def _griglia(request, gruppi: list[dict]) -> dict:
     try:
         salvati = _preferiti_salvati(request.user)
@@ -118,6 +176,16 @@ def _griglia(request, gruppi: list[dict]) -> dict:
             aree.append({"label": grp["label"], "icon": grp.get("icon") or "", "voci": [voce(i) for i in grp["items"]]})
         elif not grp.get("is_home") and not getattr(grp["item"], "coming", False):
             dirette.append(voce(grp["item"]))
+    try:
+        area = _area_sapere(request)
+    except Exception:
+        logger.warning("Topbar: area Sapere non disponibile", exc_info=True)
+        area = None
+    if area:
+        for v in area["voci"]:
+            v["preferito"] = v["star"] in salvati
+            per_id.setdefault(v["star"], v)
+        aree.append(area)
     return {"aree": aree, "dirette": dirette, "preferiti": [per_id[i] for i in salvati if i in per_id]}
 
 

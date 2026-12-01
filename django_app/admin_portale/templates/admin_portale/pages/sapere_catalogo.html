@@ -37,7 +37,7 @@
           <input type="color" id="sc-colore" name="colore" value="{{ catalogo.colore|default:colore_default }}">
         </div>
         <div class="sc-field">
-          <label for="sc-cop">{% if copertina %}Cambia copertina{% else %}Copertina{% endif %} (max {{ max_mb }} MB)</label>
+          <label for="sc-cop">{% if copertina %}Cambia copertina{% else %}Copertina{% endif %} ({{ misura_catalogo }}, ritagliata al centro; max {{ max_mb }} MB)</label>
           <input type="file" id="sc-cop" name="copertina" accept="{{ accept }}">
           {% if copertina %}<label class="sc-check"><input type="checkbox" name="rimuovi_copertina" value="1"> Togli la copertina</label>{% endif %}
         </div>
@@ -67,7 +67,7 @@
                 <button class="btn btn-secondary btn-sm" name="azione" value="voce_giu" title="Sposta giù" aria-label="Sposta giù"{% if forloop.last %} disabled{% endif %}>↓</button>
               </form>
               <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="voce_id" value="{{ v.obj.id }}"><input type="hidden" name="azione" value="voce_copertina">
-                <label class="btn btn-secondary btn-sm sc-filebtn" title="Immagine solo per questa voce nel catalogo">{% if v.obj.copertina %}Cambia copertina{% else %}+ Copertina{% endif %}
+                <label class="btn btn-secondary btn-sm sc-filebtn" title="Immagine solo per questa voce nel catalogo: {{ misura_risorsa }}, ritagliata al centro">{% if v.obj.copertina %}Cambia copertina{% else %}+ Copertina{% endif %}
                   <input type="file" name="copertina" accept="{{ accept }}" hidden onchange="this.form.submit()">
                 </label>
                 {% if v.obj.copertina %}<button class="btn btn-secondary btn-sm" name="rimuovi_copertina" value="1">Togli copertina</button>{% endif %}
@@ -130,12 +130,8 @@
           <label for="sc-vdescr">Descrizione</label>
           <input type="text" id="sc-vdescr" name="descrizione" maxlength="300" placeholder="Facoltativa">
         </div>
-        <div class="sc-field" style="min-width:100px">
-          <label for="sc-vsigla">Sigla</label>
-          <input type="text" id="sc-vsigla" name="sigla" maxlength="8" placeholder="Es. VPN">
-        </div>
         <div class="sc-field">
-          <label for="sc-vcop">Copertina (facoltativa)</label>
+          <label for="sc-vcop">Copertina (facoltativa · {{ misura_risorsa }})</label>
           <input type="file" id="sc-vcop" name="copertina" accept="{{ accept }}">
         </div>
         <button class="btn btn-primary btn-sm" type="submit">+ Aggiungi voce</button>
