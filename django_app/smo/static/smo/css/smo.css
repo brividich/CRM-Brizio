@@ -197,3 +197,55 @@ body.theme-dark .smo-barre .smo-barra-v { background:var(--surface-alt); }
 /* Le tendine diventano Tom Select in tutto il portale: larghezza del contenitore, non del select. */
 .tk2.smo .smo-filtri .ts-wrapper { min-width:175px; width:auto; }
 .tk2.smo .smo-filtri .ts-wrapper .ts-control { min-height:38px; border-radius:10px; }
+
+/* Suggerimenti mentre si scrive (smo-suggerisci.js) */
+.smo-sugg { position:absolute; z-index:60; left:0; min-width:100%; width:max-content; max-width:min(420px,92vw); top:100%; margin-top:4px; background:#fff; border:1px solid #e2e8f0; border-radius:12px; box-shadow:0 12px 30px rgba(15,23,42,.16); padding:4px; max-height:320px; overflow:auto; }
+.smo-sugg-v { display:flex; flex-direction:column; align-items:flex-start; gap:1px; width:100%; padding:8px 10px; border:0; border-radius:8px; background:none; font:inherit; font-size:13px; text-align:left; color:#0f172a; cursor:pointer; }
+.smo-sugg-v span { font-size:11.5px; font-weight:500; color:#64748b; }
+.smo-sugg-v:hover, .smo-sugg-v.on { background:#f0f9ff; }
+.smo-sugg-v.on { box-shadow:inset 3px 0 0 #0369a1; }
+.smo-pn-info { margin-top:12px; padding:10px 14px; border-radius:12px; border:1px solid #bae6fd; background:#f0f9ff; color:#075985; font-size:12.5px; display:flex; flex-direction:column; gap:4px; }
+.smo-pn-info.is-warn { border-color:#fed7aa; background:#fff7ed; color:#9a3412; }
+.smo-pn-info.is-ko { border-color:#fecaca; background:#fef2f2; color:#991b1b; }
+body.theme-dark .smo-sugg { background:var(--surface); border-color:var(--border); }
+body.theme-dark .smo-sugg-v { color:var(--text); }
+body.theme-dark .smo-sugg-v span { color:var(--text-mid); }
+body.theme-dark .smo-sugg-v:hover, body.theme-dark .smo-sugg-v.on { background:rgba(3,105,161,.25); }
+body.theme-dark .smo-pn-info { background:rgba(3,105,161,.15); border-color:rgba(56,189,248,.3); color:#bae6fd; }
+body.theme-dark .smo-pn-info.is-warn { background:rgba(234,88,12,.12); border-color:rgba(253,186,116,.3); color:#fdba74; }
+body.theme-dark .smo-pn-info.is-ko { background:rgba(220,38,38,.12); border-color:rgba(252,165,165,.3); color:#fecaca; }
+
+/* Firma con il Registro timbri */
+.smo-firma { display:flex; flex-direction:column; gap:10px; padding:12px; border-radius:12px; background:#f8fafc; }
+.smo-timbri { display:flex; flex-direction:column; gap:10px; }
+.smo-timbro-g { display:flex; flex-direction:column; gap:6px; }
+.smo-timbro-h { font-size:12px; color:#64748b; }
+.smo-timbro-h b { color:#0f172a; }
+.smo-timbro-v { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+.smo-timbro { display:flex; flex-direction:column; gap:4px; align-items:flex-start; padding:7px 9px; border:1.5px solid #e2e8f0; border-radius:12px; background:#fff; cursor:pointer; }
+.smo-timbro:has(input:checked) { border-color:#0369a1; box-shadow:0 0 0 3px #e0f2fe; }
+.smo-timbro input { accent-color:#0369a1; }
+.smo-timbro-img { display:flex; gap:4px; align-items:center; min-height:30px; }
+.smo-timbro small { font-size:11.5px; font-weight:700; color:#334155; }
+.smo-timbro input { position:absolute; opacity:0; pointer-events:none; }
+.smo-timbro-img img { height:28px; max-width:70px; object-fit:contain; background:#fff; border-radius:4px; }
+.smo-timbro-t { display:flex; flex-direction:column; font-size:12.5px; }
+.smo-timbro-t small { color:#64748b; }
+.smo-casella { padding:10px 0; border-bottom:1px solid #f1f5f9; }
+.smo-casella:last-of-type { border-bottom:0; }
+.smo-casella-h { display:flex; justify-content:space-between; gap:8px; font-size:13px; }
+.smo-casella:not(.is-firmata) .smo-casella-h b { color:#94a3b8; }
+.smo-casella-img { display:flex; gap:8px; align-items:center; margin:6px 0 4px; }
+.smo-casella-img img { height:42px; max-width:140px; object-fit:contain; background:#fff; border:1px solid #f1f5f9; border-radius:6px; padding:2px; }
+.smo-ruoli { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; }
+.smo-ruoli .smo-scelte ul { max-height:260px; grid-template-columns:1fr; }
+body.theme-dark .smo-firma { background:var(--surface-alt); }
+body.theme-dark .smo-timbro { background:var(--surface); border-color:var(--border); }
+body.theme-dark .smo-timbro:has(input:checked) { border-color:#38bdf8; box-shadow:0 0 0 3px rgba(14,165,233,.2); }
+body.theme-dark .smo-timbro-t small { color:var(--text-mid); }
+body.theme-dark .smo-casella { border-color:var(--border); }
+
+body.theme-dark .smo-timbro-h b, body.theme-dark .smo-timbro small { color:var(--text); }
+.smo-casella-pre { font-size:12px; color:#64748b; margin-top:4px; }
+.smo-timbro { position:relative; }
+.smo-timbro:has(input:focus-visible) { outline:2px solid #0369a1; outline-offset:2px; }

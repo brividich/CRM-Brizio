@@ -17,18 +17,21 @@
       </div>
       <label class="smo-check" style="margin-top:12px;flex-direction:row;font-weight:600">{{ form.avvisi_email }} {{ form.avvisi_email.label }}</label>
     </section>
-    <section class="tk2-box smo-scelte">
-      <h2 class="tk2-box-t">{{ form.esecutori.label }}</h2>
-      <p class="tk2-note" style="margin:0 0 10px">{{ form.esecutori.help_text }}</p>
-      {{ form.esecutori }}
-    </section>
-    <section class="tk2-box smo-scelte">
-      <h2 class="tk2-box-t">{{ form.verificatori.label }}</h2>
-      <p class="tk2-note" style="margin:0 0 10px">{{ form.verificatori.help_text }}</p>
-      {{ form.verificatori }}
+    <section class="tk2-box">
+      <h2 class="tk2-box-t">Chi firma le caselle del MOD.003</h2>
+      <p class="tk2-note" style="margin:0 0 12px">Firma una casella chi ricopre oggi uno dei ruoli scelti (catalogo ruoli dell'anagrafica), con un timbro o una firma del proprio Registro timbri. Gli esecutori proposti, gli avvisi e la coda «Da gestire» seguono gli stessi ruoli.</p>
+      <div class="smo-ruoli">
+        {% for campo in ruoli_campi %}
+        <div class="smo-scelte">
+          <div class="smo-blocco-t">{{ campo.label }}</div>
+          <p class="tk2-note" style="margin:2px 0 8px">{{ campo.help_text }}</p>
+          {{ campo }}
+        </div>
+        {% endfor %}
+      </div>
     </section>
     <div class="smo-barra">
-      <span>I permessi «SMO - Redigere», «SMO - Eseguire» e «SMO - Verificare (CQU)» si danno in Admin › Permessi; di default li ha solo l'amministratore.</span>
+      <span>Un ruolo che manca nel catalogo (es. Capocommessa) si aggiunge in Anagrafica › Ruoli e poi si sceglie qui.</span>
       <button class="tk2-btn tk2-btn-ok" type="submit">Salva</button>
     </div>
   </form>

@@ -106,7 +106,12 @@
   <div class="at-card-h"><strong>P/N associati</strong></div>
   <div class="at-card-b">{% for pn in attrezzatura.part_numbers.all %}<span class="badge">{{ pn.part_number }}</span>{% empty %}<span class="at-muted">Nessuna associazione aggiuntiva.</span>{% endfor %}</div>
 </section>
-<section class="at-card">
+{% if smo_attr %}
+<section class="at-card" id="smo">
+  <div class="at-card-h"><strong>SMO - schede modifica lavorazione</strong>{% if smo_attr.nuova %} <a class="btn btn-secondary btn-sm" href="{{ smo_attr.nuova }}" style="margin-left:auto">+ SMO</a>{% endif %}</div>
+  <div class="at-table-wrap"><table class="at-table"><thead><tr><th>SMO</th><th>Stato</th><th>P/N</th><th>Descrizione</th><th>Scadenza</th></tr></thead><tbody>{% for s in smo_attr.righe %}<tr><td><a href="{% url 'smo:dettaglio' s.pk %}">{{ s.numero }}</a></td><td>{{ s.get_stato_display }}</td><td>{{ s.pn }}</td><td>{{ s.descrizione|truncatechars:90 }}</td><td>{{ s.scadenza|date:"d-m-Y"|default:"-" }}</td></tr>{% empty %}<tr><td colspan="5" class="at-muted">Nessuna SMO su questa attrezzatura. Con una SMO emessa la disponibilità passa a «Da modificare» e torna com'era alla chiusura.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% endif %}<section class="at-card">
   <div class="at-card-h"><strong>Avanzamenti</strong></div>
   <div class="at-table-wrap"><table class="at-table"><thead><tr><th>Data</th><th>Stato</th><th>Avanzamento</th><th>Origine</th><th>Nota</th></tr></thead><tbody>{% for row in attrezzatura.avanzamenti.all %}<tr><td>{{ row.created_at|date:"d-m-Y H:i" }}</td><td>{{ row.stato_precedente|default:"-" }} -> {{ row.stato_nuovo|default:"-" }}</td><td>{{ row.avanzamento_precedente|default:"-" }} -> {{ row.avanzamento_nuovo|default:"-" }}</td><td>{{ row.origine|default:"-" }}</td><td>{{ row.nota|default:"" }}</td></tr>{% empty %}<tr><td colspan="5" class="at-muted">Nessuno storico avanzamento.</td></tr>{% endfor %}</tbody></table></div>
 </section>

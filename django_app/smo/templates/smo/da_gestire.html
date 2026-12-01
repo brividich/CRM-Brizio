@@ -12,7 +12,7 @@
   </div>
 
   {% if nessun_ruolo and not sezioni %}
-  <div class="tk2-banner info"><div>Non hai SMO da gestire: per redigere, eseguire o verificare servono i permessi «SMO - Redigere», «SMO - Eseguire» o «SMO - Verificare (CQU)». Puoi consultare l'<a class="tk2-num" href="{% url 'smo:elenco' %}">elenco</a> e il <a class="tk2-num" href="{% url 'smo:report' %}">report</a>.</div></div>
+  <div class="tk2-banner info"><div>Non hai SMO da gestire: redige, esegue o verifica chi ricopre i ruoli scelti nelle Impostazioni SMO per le caselle Redattore, Esecutore e CQU. Puoi consultare l'<a class="tk2-num" href="{% url 'smo:elenco' %}">elenco</a> e il <a class="tk2-num" href="{% url 'smo:report' %}">report</a>.</div></div>
   {% else %}
   {% if riquadri.urgenti or riquadri.scadute or riquadri.respinte %}
   <div class="tk2-tabs">

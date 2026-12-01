@@ -1,4 +1,5 @@
 {% extends "core/base.html" %}
+{% load static %}
 {% block title %}{% if smo %}Modifica {{ smo.numero }}{% else %}Nuova SMO{% endif %}{% endblock %}
 {% block extra_head %}{% include "smo/_head.html" %}{% endblock %}
 {% block percorso %}{% if smo %}{% include "core/components/percorso.html" with nome="Modifica "|add:smo.numero %}{% else %}{% include "core/components/percorso.html" %}{% endif %}{% endblock %}
@@ -15,7 +16,7 @@
     </div>
   </div>
 
-  <form method="post" class="smo-form" novalidate>{% csrf_token %}
+  <form method="post" class="smo-form" novalidate data-url-suggerimenti="{% url 'smo:api_suggerimenti' %}" data-url-pn="{% url 'smo:api_pn' %}" data-smo="{{ smo.pk|default:'' }}">{% csrf_token %}
     <input type="hidden" name="nc" value="{{ nc_id }}"><input type="hidden" name="nc_azione" value="{{ azione_id }}">
     {{ form.cmm_programma }}{{ form.cmm_quota }}
     {% if da_dove or form.initial.cmm_quota or smo.cmm_quota or nc_id %}
@@ -34,6 +35,7 @@
         {% include "smo/_campo.html" with campo=form.origine %}
         {% include "smo/_campo.html" with campo=form.priorita %}
       </div>
+      <div id="smo-pn-info" class="smo-pn-info" hidden aria-live="polite"></div>
     </section>
 
     <section class="tk2-box">
@@ -93,6 +95,7 @@
     </div>
   </form>
 </div>
+<script src="{% static 'smo/js/smo-suggerisci.js' %}?v=20261201a" defer></script>
 <script>
 (function () {
   function aggiorna() {

@@ -27,8 +27,8 @@ SEZIONI: list[dict] = [
         "blocchi": [
             ("def", [
                 ("Bozza", "il redattore scrive la scheda; può salvarla e riprenderla."),
-                ("Da eseguire", "«Firma ed emetti» è la firma del redattore. L'esecutore scelto (o, se nessuno, chi è "
-                 "nell'elenco «Chi esegue» delle Impostazioni) riceve la notifica nel portale e l'email."),
+                ("Da eseguire", "«Firma ed emetti» è la firma del redattore. L'esecutore scelto (o, se nessuno, chi "
+                 "ricopre i ruoli della casella Esecutore) riceve la notifica nel portale e l'email."),
                 ("Da verificare", "l'esecutore scrive cosa ha fatto e, se la modifica riguarda il programma, la nuova "
                  "revisione; «Firma: eseguita» avvisa il controllo qualità e il redattore."),
                 ("Chiusa", "il CQU sceglie «Conforme: chiudi» e firma. Con «Non conforme: respingi» (note obbligatorie) la "
@@ -36,9 +36,20 @@ SEZIONI: list[dict] = [
                 ("Annullata", "«Annulla SMO» con il motivo; resta nell'elenco e non si riapre."),
             ]),
             ("nota", "Chi ha eseguito una SMO non può verificarla: la firma del CQU deve essere di un'altra persona."),
+            ("p", "Chi firma lo decide il ruolo dell'anagrafica: le caselle Redattore, Esecutore e CQU le firma chi "
+                  "ricopre oggi uno dei ruoli scelti per quella casella nelle Impostazioni SMO (es. Redattore = IN1 e "
+                  "capocommessa, Esecutore = IN2 e Tooling Specialist, CQU = controllo qualità)."),
+            ("p", "Si firma con il proprio Registro timbri: nel riquadro «Tocca a te» compaiono solo i tuoi timbri validi "
+                  "(attivi, non sospesi, non ritirati); se ne hai più di uno li vedi tutti, con codice e qualifica, e scegli "
+                  "Timbro + firma, Firma, Timbro o Sigla. Confermi con il codice dell'app di autenticazione (o con la "
+                  "password, se non hai l'app) e spunti la dichiarazione. Le immagini scelte restano nella casella anche "
+                  "se poi il timbro viene ritirato; nel riquadro «Firme MOD.003» e sul PDF compaiono con nome, ruolo, data "
+                  "e codice del timbro."),
+            ("p", "Il CQU firma solo per chiudere («Conforme»): per respingere bastano le note. Dopo un respingimento la "
+                  "casella Esecutore torna da firmare; la firma precedente resta nella cronologia."),
             ("p", "Ogni passaggio resta nella «Cronologia» della scheda con chi e quando; le modifiche dopo la creazione "
-                  "riportano ogni campo cambiato «prima → dopo». Il PDF MOD.003 riporta le tre firme con data e ora («firmato "
-                  "nel portale»); i nominativi delle firme restano quelli del momento della firma."),
+                  "riportano ogni campo cambiato «prima → dopo». Il PDF MOD.003 riporta le tre firme con le immagini del "
+                  "Registro timbri, data e ora («firmato nel portale»); i nominativi restano quelli del momento della firma."),
             ("p", "Se due persone agiscono insieme sulla stessa SMO (es. due «Prendo io» o due firme), passa la prima: la "
                   "seconda trova lo stato già cambiato e un messaggio. Una SMO non si cancella, si annulla."),
         ],
@@ -69,6 +80,15 @@ SEZIONI: list[dict] = [
         "blocchi": [
             ("p", "«+ Nuova SMO» (permesso Redigere). Articolo: P/N, ESP, denominazione, OP, macchina, origine e priorità; "
                   "denominazione ed ESP arrivano dall'anagrafica P/N se c'è."),
+            ("p", "Mentre scrivi, P/N, OP, Macchina e Programma propongono i valori del portale (frecce e Invio per sceglierne "
+                  "uno, Esc per chiudere): il P/N dal catalogo del Controllo dimensionale e dalle SMO già scritte, l'OP dagli "
+                  "ordini di produzione di quel P/N, la macchina dalle macchine di lavoro e CNC degli Asset, il programma da "
+                  "quelli già usati nelle SMO del P/N, con la revisione attuale messa in «Revisione attuale» se è vuota. Si "
+                  "può sempre scrivere un valore che non è in elenco."),
+            ("p", "Scelto il P/N, sotto i campi compare cosa sa il portale: se è nel catalogo (altrimenti l'avviso di "
+                  "controllare come è scritto), Denominazione ed ESP compilati se erano vuoti, le attrezzature AT del P/N "
+                  "nella tendina «Attrezzatura (AT) del P/N» e, in arancio, le SMO già aperte sullo stesso P/N, per non "
+                  "scriverne un doppione."),
             ("p", "Tipologia modifica: spunta Attrezzatura / Utensili, Programma e/o Ciclo; compaiono i campi di ciascuna. "
                   "Programma richiede il nome del programma; l'origine «Nuovo P/N da programma esistente» richiede il "
                   "programma di origine; Ciclo richiede le fasi."),
@@ -101,6 +121,13 @@ SEZIONI: list[dict] = [
                   "(il peggiore fra Cpk e Ppk) e pezzi fuori tolleranza sugli ultimi 30 pezzi prima e sui primi 30 dopo "
                   "l'esecuzione (ultima misura per S/N). Serve al CQU come prova del metodo di controllo."),
             ("p", "Nella scheda del P/N la sezione «SMO» elenca tutte le SMO dell'articolo, con «+ Nuova SMO»."),
+            ("p", "Gestione Attrezzatura: la tendina «Attrezzatura (AT) del P/N» propone le attrezzature con quel P/N, "
+                  "principale o aggiuntivo. Se la SMO ha «Attrezzatura / Utensili» spuntata e un'attrezzatura scelta, "
+                  "all'emissione la disponibilità dell'attrezzatura passa a «Da modificare»; alla chiusura conforme (o se "
+                  "la SMO viene annullata) torna com'era, a meno che ci sia un'altra SMO aperta sulla stessa attrezzatura. "
+                  "Ogni cambio finisce negli «Avanzamenti» dell'attrezzatura e ogni passaggio della SMO (emessa, eseguita, "
+                  "respinta, chiusa, annullata) lascia una nota con il numero della SMO. Nella scheda dell'attrezzatura la "
+                  "sezione «SMO» elenca le sue SMO, con «+ SMO» già compilata con attrezzatura e P/N."),
         ],
     },
     {
@@ -123,15 +150,17 @@ SEZIONI: list[dict] = [
         "titolo": "Impostazioni e permessi",
         "blocchi": [
             ("def", [
-                ("SMO - Consultare", "Da gestire, elenco, scheda, report e PDF. A tutti i ruoli."),
-                ("SMO - Redigere", "scrivere, emettere, assegnare, annullare. Solo admin di default."),
-                ("SMO - Eseguire", "prendere in carico ed eseguire (es. CAM specialist, IN2). Solo admin di default."),
-                ("SMO - Verificare (CQU)", "verificare, chiudere o respingere. Solo admin di default."),
+                ("SMO - Consultare", "tutte le pagine (Da gestire, elenco, scheda, report, PDF). A tutti i ruoli."),
                 ("SMO - Impostazioni", "questa pagina. Solo admin."),
             ]),
-            ("p", "Impostazioni: giorni proposti per eseguire (normale e urgente), elenco «Chi esegue» (compare nella scelta "
-                  "dell'esecutore e riceve gli avvisi delle SMO senza esecutore), elenco «Chi verifica» (riceve gli avvisi "
-                  "delle SMO da verificare) e l'interruttore dell'email."),
+            ("p", "Redigere, eseguire e verificare non sono permessi: li decide il ruolo dell'anagrafica. In «Chi firma le "
+                  "caselle del MOD.003» si scelgono, per Redattore, Esecutore e CQU, uno o più ruoli del catalogo (accanto "
+                  "a ogni ruolo quante persone lo ricoprono oggi). Le stesse persone sono proposte come esecutori, ricevono "
+                  "gli avvisi e vedono le loro code in «Da gestire». Alla prima installazione sono proposti IN1 e "
+                  "Capocommessa (Redattore), IN2, AIN e CAM Manager (Esecutore), Operatore Controllo Qualità (CQU), se ci "
+                  "sono nel catalogo. Un ruolo che manca si aggiunge in Anagrafica › Ruoli."),
+            ("p", "Il resto: giorni proposti per eseguire (normale e urgente) e l'interruttore dell'email. Le firme usano "
+                  "le immagini del Registro timbri: se a qualcuno manca la firma, la carica chi gestisce il Registro."),
         ],
     },
 ]

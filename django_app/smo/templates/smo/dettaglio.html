@@ -70,7 +70,7 @@
         {% if not smo.eseguita_il %}
           <div class="tk2-note">Quota collegata: <b>{{ smo.cmm_quota }}</b> del programma CMM {{ smo.cmm_programma }}. Il confronto compare quando la SMO è eseguita e ci sono report CMM dopo l'esecuzione.</div>
         {% elif confronto %}
-          <table class="smo-confronto">
+          <table class="smo-confronto" data-fm-table-skip="1">
             <thead><tr><th>Quota {{ confronto.nome }} (nominale {{ confronto.nominale|floatformat:4 }})</th><th>Prima</th><th>Dopo</th></tr></thead>
             <tbody>
               <tr><td>Pezzi (ultima misura per S/N, al massimo {{ confronto.pezzi }} per lato)</td><td>{{ confronto.prima.n|default:"0" }}</td><td>{{ confronto.dopo.n|default:"0" }}</td></tr>
@@ -108,7 +108,8 @@
           <h2 class="tk2-box-t">Tocca a te: emetti la bozza</h2>
           <form method="post" action="{% url 'smo:azione' smo.pk %}">{% csrf_token %}<input type="hidden" name="tipo" value="emetti">
             <p class="tk2-note">Con la firma del redattore la SMO passa a «Da eseguire» e {% if smo.esecutore_id %}{{ smo.nome_esecutore }} riceve{% else %}chi esegue riceve{% endif %} l'avviso.</p>
-            <button class="tk2-btn tk2-btn-p" type="submit">Firma ed emetti</button>
+            {% include "smo/_firma.html" with casella="Redattore" id="em" %}
+            <button class="tk2-btn tk2-btn-ok" type="submit"{% if not opzioni_firma %} disabled{% endif %}>✓ Firma ed emetti</button>
           </form>
         {% endif %}
 
@@ -117,7 +118,8 @@
           <form method="post" action="{% url 'smo:azione' smo.pk %}">{% csrf_token %}<input type="hidden" name="tipo" value="esegui">
             <div><label class="tk2-lab" for="smo-esito">Cosa è stato fatto *</label><textarea class="tk2-in" id="smo-esito" name="esito" rows="4" required placeholder="es. programma aggiornato: corretto percorso T12, nuovo offset; scheda utensili aggiornata"></textarea></div>
             {% if smo.mod_programma %}<div><label class="tk2-lab" for="smo-rev">Nuova revisione del programma *</label><input class="tk2-in" id="smo-rev" type="text" name="revisione_dopo" maxlength="20" required placeholder="es. R1" value="{{ smo.revisione_dopo }}"></div>{% endif %}
-            <button class="tk2-btn tk2-btn-ok" type="submit">✓ Firma: eseguita</button>
+            {% include "smo/_firma.html" with casella="Esecutore" id="es" %}
+            <button class="tk2-btn tk2-btn-ok" type="submit"{% if not opzioni_firma %} disabled{% endif %}>✓ Firma: eseguita</button>
             <p class="tk2-note">Passa al controllo qualità (CQU), che riceve l'avviso.</p>
           </form>
         {% endif %}
@@ -148,7 +150,8 @@
             </div>
             <div><label class="tk2-lab" for="smo-note">Note (obbligatorie per respingere)</label><textarea class="tk2-in" id="smo-note" name="note" rows="3" placeholder="es. verificato al CMM sui primi 3 pezzi, quota in tolleranza"></textarea></div>
             {% if puo_segnare_azione %}<label class="smo-check"><input type="checkbox" name="segna_azione" value="1" checked> Se conforme, segna come fatta l'azione correttiva della NC {{ smo.nc.protocollo }}</label>{% endif %}
-            <button class="tk2-btn tk2-btn-p" type="submit">Firma CQU</button>
+            <div data-smo-solo-conforme>{% include "smo/_firma.html" with casella="CQU" id="cq" %}</div>
+            <button class="tk2-btn tk2-btn-p" type="submit" data-smo-invio-cqu>Firma CQU e chiudi</button>
           </form>
         {% elif azioni.verifica_bloccata_stessa_persona %}
           <h2 class="tk2-box-t">Verifica del controllo qualità</h2>
@@ -156,6 +159,21 @@
         {% endif %}
       </section>
       {% endif %}
+
+      <section class="tk2-box" id="firme">
+        <h2 class="tk2-box-t">Firme MOD.003</h2>
+        {% for nome, f, pre in caselle_mod003 %}
+        <div class="smo-casella{% if f %} is-firmata{% endif %}">
+          <div class="smo-casella-h"><b>{{ nome }}</b>{% if f %}<span class="tk2-when">{{ f.firmata_il|date:"d/m/Y H:i" }}</span>{% elif pre %}<span class="tk2-when">firmata</span>{% else %}<span class="tk2-when">da firmare</span>{% endif %}</div>
+          {% if f %}
+          <div class="smo-casella-img">{% if f.immagine_timbro %}<img src="{% url 'smo:firma_immagine' f.pk 'timbro' %}" alt="Timbro">{% endif %}{% if f.immagine_firma %}<img src="{% url 'smo:firma_immagine' f.pk 'firma' %}" alt="Firma">{% endif %}</div>
+          <div class="tk2-sub">{{ f.nome_firmatario }}{% if f.ruolo_etichetta %} · {{ f.ruolo_etichetta }}{% endif %}{% if f.codice_timbro %} · timbro {{ f.codice_timbro }}{% endif %}</div>
+          {% elif pre %}<div class="smo-casella-pre">{{ pre }}</div>
+          {% endif %}
+        </div>
+        {% endfor %}
+        {% if firme_storico|length > firme_caselle|length %}<div class="tk2-note" style="margin-top:6px">Firme precedenti (prima di un respingimento del CQU) nella cronologia.</div>{% endif %}
+      </section>
 
       <section class="tk2-box">
         <h2 class="tk2-box-t">Collegamenti</h2>
@@ -201,4 +219,21 @@
   </form>
 </dialog>
 {% endif %}
+<script>
+/* Verifica CQU: la firma serve solo per chiudere (conforme); per respingere bastano le note. */
+(function () {
+  var box = document.querySelector("[data-smo-solo-conforme]"); if (!box) return;
+  var form = box.closest("form"), invio = form.querySelector("[data-smo-invio-cqu]");
+  function aggiorna() {
+    var conf = form.querySelector('input[name="esito"][value="CONFORME"]').checked;
+    var resp = form.querySelector('input[name="esito"][value="NON_CONFORME"]').checked;
+    box.hidden = resp;
+    box.querySelectorAll("input").forEach(function (i) { i.required = !resp && (i.name === "segreto" || i.name === "dichiarazione" || i.name === "scelta"); i.disabled = resp; });
+    invio.textContent = resp ? "Respingi all'esecutore" : "Firma CQU e chiudi";
+    invio.classList.toggle("tk2-btn-no", resp);
+  }
+  form.querySelectorAll('input[name="esito"]').forEach(function (r) { r.addEventListener("change", aggiorna); });
+  aggiorna();
+})();
+</script>
 {% endblock %}

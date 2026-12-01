@@ -668,7 +668,7 @@ SEZIONI: list[dict] = [
                 "Sotto ogni azione correttiva, «+ SMO» apre una scheda modifica lavorazione (MOD.003) già compilata con "
                 "P/N, OP, protocollo e azione, per modifiche ad attrezzatura, programma o ciclo; le SMO collegate compaiono "
                 "lì con numero e stato. Chi chiude la SMO come conforme può segnare l'azione come «Fatta». «+ SMO senza "
-                "azione» la lega alla sola NC. Serve il permesso «SMO - Redigere».",
+                "azione» la lega alla sola NC. Serve un ruolo della casella Redattore (Impostazioni SMO).",
                 "«Chiudi NC» e «Riapri NC» sono riservati a chi è indicato nella configurazione (scheda Qualità).",
                 "«PDF» scarica la scheda; «Anomalie dell'OP» riporta alla gestione.",
                 "«Segna come Part 145» (in alto, per chi può modificare la NC aperta) indica che la NC riguarda un "

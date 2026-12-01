@@ -12,7 +12,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Q
-from django.http import FileResponse, Http404, HttpResponse, HttpResponseForbidden
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -274,6 +274,17 @@ def _precompila(request) -> tuple[dict, str]:
                    metodo_controllo=f"Controllo CMM della quota {nome} sui primi pezzi dopo la modifica: "
                                     "confronto prima/dopo nella scheda SMO.")
         da_dove = f"quota CMM {nome}"
+    if g.get("attrezzatura", "").isdigit():
+        try:
+            from attrezzature.models import Attrezzatura
+
+            att = Attrezzatura.objects.filter(pk=int(g["attrezzatura"])).first()
+            if att is not None:
+                ini.update(attrezzatura=att.pk, mod_attrezzatura=True)
+                pn = pn or att.part_number
+                da_dove = da_dove or f"attrezzatura {att.codice}"
+        except Exception:
+            logger.warning("SMO: attrezzatura %s non letta per la precompilazione", g.get("attrezzatura"), exc_info=True)
     if g.get("op"):
         ini.setdefault("op_titolo", g["op"][:100])
     if g.get("origine") in SMO.Origine.values:
@@ -319,7 +330,7 @@ def _campi_collegati(form) -> tuple[str, str]:
 def nuova(request):
     p = sv.permessi(request)
     if not p.redige:
-        return HttpResponseForbidden("Serve il permesso «SMO - Redigere».")
+        return HttpResponseForbidden(_testo_ruoli("REDATTORE"))
     esecutori = sv.esecutori_possibili()
     if request.method == "POST":
         form = SmoForm(request.POST, esecutori=esecutori)
@@ -329,12 +340,12 @@ def nuova(request):
             _collega(smo_tmp, request)
             dati.update(nc=smo_tmp.nc, nc_azione=smo_tmp.nc_azione)
             try:
-                smo = sv.crea(dati, request.user, emetti=request.POST.get("azione") == "emetti", request=request)
+                # La firma del redattore si mette nella scheda, con il timbro: qui si salva sempre come bozza.
+                smo = sv.crea(dati, request.user, emetti=False, request=request)
             except sv.ErroreFlusso as e:
                 messages.error(request, str(e))
             else:
-                messages.success(request, f"{smo.numero} {'emessa' if smo.stato == S.DA_ESEGUIRE else 'salvata come bozza'}.")
-                return redirect("smo:dettaglio", smo.pk)
+                return _dopo_salvataggio(request, smo)
         nc, az = request.POST.get("nc", ""), request.POST.get("nc_azione", "")
         da_dove = ""
     else:
@@ -343,6 +354,21 @@ def nuova(request):
         nc, az = _campi_collegati(form)
     return render(request, "smo/form.html", _ctx(request, "nuova", form=form, nc_id=nc, azione_id=az, da_dove=da_dove,
                                                  smo=None, esecutori=esecutori))
+
+
+def _testo_ruoli(casella: str) -> str:
+    from . import firme
+
+    nomi = ", ".join((r.sigla or r.nome) for r in firme.ruoli(casella)) or "nessun ruolo impostato nelle Impostazioni SMO"
+    return f"La casella {firme.C(casella).label} la firma chi ricopre uno di questi ruoli dell'anagrafica: {nomi}."
+
+
+def _dopo_salvataggio(request, smo):
+    if request.POST.get("azione") == "emetti" and smo.stato == S.BOZZA:
+        messages.success(request, f"{smo.numero} salvata: ora firma con il tuo timbro per emetterla.")
+        return redirect(f"{reverse('smo:dettaglio', args=[smo.pk])}#azione")
+    messages.success(request, f"{smo.numero} salvata{' come bozza' if smo.stato == S.BOZZA else ''}.")
+    return redirect("smo:dettaglio", smo.pk)
 
 
 def _valore(v) -> str:
@@ -370,19 +396,23 @@ def modifica(request, pk: int):
                 return redirect("smo:dettaglio", smo.pk)
             form = SmoForm(request.POST, instance=smo, esecutori=esecutori)
             prima = {c: getattr(smo, c) for c in form.fields}
+            att_prima = smo.attrezzatura_id if smo.mod_attrezzatura else None
             if form.is_valid():
                 righe = [f"{form.fields[c].label or c}: {_valore(prima.get(c))} → {_valore(form.cleaned_data.get(c))}"
                          for c in form.changed_data if c in form.fields]
                 smo = form.save()
+                att_dopo = smo.attrezzatura_id if smo.mod_attrezzatura else None
+                if smo.stato in (S.DA_ESEGUIRE, S.DA_VERIFICARE) and att_prima != att_dopo:
+                    # Attrezzatura cambiata dopo l'emissione: la vecchia torna com'era, la nuova va «Da modificare».
+                    from . import attrezzatura
+
+                    if att_prima:
+                        attrezzatura.al_passaggio(smo, "tolta", request.user, attrezzatura_id=att_prima)
+                    if att_dopo:
+                        attrezzatura.al_passaggio(smo, "emessa", request.user)
                 sv.evento(smo, SmoEvento.Tipo.MODIFICATA, request.user,
                           ("Modificati — " + "; ".join(righe)) if righe else "Salvata senza cambiamenti.")
-                if request.POST.get("azione") == "emetti" and smo.stato == S.BOZZA:
-                    try:
-                        sv.emetti_smo(smo, request.user, request=request)
-                    except sv.ErroreFlusso as e:
-                        messages.error(request, str(e))
-                messages.success(request, f"{smo.numero} salvata.")
-                return redirect("smo:dettaglio", smo.pk)
+                return _dopo_salvataggio(request, smo)
     else:
         form = SmoForm(instance=smo, esecutori=esecutori)
     return render(request, "smo/form.html", _ctx(request, "modifica", form=form, smo=smo, nc_id=smo.nc_id or "",
@@ -422,13 +452,40 @@ def dettaglio(request, pk: int):
          smo.nome_verificata_da if smo.stato == S.CHIUSA else "", smo.stato == S.CHIUSA),
     ]
     altre = SMO.objects.filter(pn=smo.pn).exclude(pk=smo.pk).order_by("-anno", "-progressivo")[:8]
+    from timbri.firme import usa_totp
+
+    from . import firme
+
+    firma_serve = azioni["emetti"] or azioni["esegui"] or azioni["verifica"]
+    firme_caselle = firme.ultime(smo)
     return render(request, "smo/dettaglio.html", _ctx(
         request, "dettaglio", smo=smo, azioni=azioni, esecutori=sv.esecutori_possibili(), confronto=confronto,
         eventi=list(smo.eventi.select_related("utente")[:60]), allegati=list(smo.allegati.select_related("caricato_da")),
         passi=passi, passo_corrente={S.BOZZA: 1, S.DA_ESEGUIRE: 2, S.DA_VERIFICARE: 3}.get(smo.stato, -1),
         puo_segnare_azione=puo_segnare_azione, altre=altre, oggi=timezone.localdate(),
         url_pn=_url_pn(smo.pn),
+        opzioni_firma=firme.opzioni(request.user) if firma_serve else [], usa_totp=usa_totp(request.user),
+        firme_caselle=firme_caselle, caselle_mod003=_caselle(smo, firme_caselle),
+        firme_storico=list(smo.firme.select_related("ruolo").order_by("firmata_il")),
     ))
+
+
+def _caselle(smo, firmate: dict) -> list:
+    """(nome, firma con timbro o None, testo per le SMO firmate prima delle firme con timbro)."""
+    from . import firme
+
+    prima = {
+        firme.C.REDATTORE: (smo.emessa_il, smo.nome_redattore),
+        firme.C.ESECUTORE: (smo.eseguita_il, smo.nome_eseguita_da),
+        firme.C.CQU: (smo.verificata_il if smo.stato == S.CHIUSA else None, smo.nome_verificata_da),
+    }
+    out = []
+    for c in firme.C:
+        quando, chi = prima[c]
+        pre = (f"{chi} · {timezone.localtime(quando):%d/%m/%Y %H:%M} · firmata nel portale senza timbro"
+               if quando and c.value not in firmate else "")
+        out.append((c.label, firmate.get(c.value), pre))
+    return out
 
 
 def _url_pn(pn: str) -> str:
@@ -467,10 +524,14 @@ def _esegui_azione(request, smo):
             messages.error(request, f"{smo.numero} è ora «{smo.get_stato_display()}»: questa azione non è più possibile.")
             return redirect("smo:dettaglio", smo.pk)
         return HttpResponseForbidden("Azione non permessa con i tuoi permessi.")
+    from . import firme
+
     try:
         if tipo == "emetti":
-            sv.emetti_smo(smo, request.user, request=request)
-            messages.success(request, f"{smo.numero} emessa: l'esecutore è stato avvisato.")
+            with transaction.atomic():
+                _firma(request, smo, firme.C.REDATTORE)
+                sv.emetti_smo(smo, request.user, request=request)
+            messages.success(request, f"{smo.numero} firmata ed emessa: l'esecutore è stato avvisato.")
         elif tipo == "assegna":
             uid = request.POST.get("esecutore", "")
             esecutore = get_user_model().objects.filter(pk=int(uid)).first() if uid.isdigit() else None
@@ -482,21 +543,72 @@ def _esegui_azione(request, smo):
             if request.POST.get("torna") == "coda":
                 return redirect("smo:da_gestire")
         elif tipo == "esegui":
-            sv.esegui(smo, request.user, esito=request.POST.get("esito", ""),
-                      revisione_dopo=request.POST.get("revisione_dopo", ""), request=request)
-            messages.success(request, f"{smo.numero} eseguita: passa al controllo qualità.")
+            with transaction.atomic():
+                _firma(request, smo, firme.C.ESECUTORE)
+                sv.esegui(smo, request.user, esito=request.POST.get("esito", ""),
+                          revisione_dopo=request.POST.get("revisione_dopo", ""), request=request)
+            messages.success(request, f"{smo.numero} firmata ed eseguita: passa al controllo qualità.")
         elif tipo == "verifica":
             conforme = request.POST.get("esito") == "CONFORME"
-            sv.verifica(smo, request.user, conforme=conforme, note=request.POST.get("note", ""), request=request)
+            with transaction.atomic():
+                if conforme:  # chiude con la firma del CQU; il respingimento non firma, lascia le note
+                    _firma(request, smo, firme.C.CQU)
+                sv.verifica(smo, request.user, conforme=conforme, note=request.POST.get("note", ""), request=request)
             if conforme and request.POST.get("segna_azione") and sv.segna_azione_nc_fatta(smo, request):
                 messages.info(request, "Azione correttiva della NC segnata come fatta.")
             messages.success(request, f"{smo.numero} {'chiusa' if conforme else 'respinta all esecutore'}.".replace("all esecutore", "all'esecutore"))
         elif tipo == "annulla":
             sv.annulla(smo, request.user, motivo=request.POST.get("motivo", ""), request=request)
             messages.success(request, f"{smo.numero} annullata.")
-    except sv.ErroreFlusso as e:
+    except (sv.ErroreFlusso, firme.FirmaNegata) as e:
         messages.error(request, str(e))
+        if tipo in ("emetti", "esegui", "verifica"):
+            return redirect(f"{reverse('smo:dettaglio', args=[smo.pk])}#azione")
     return redirect("smo:dettaglio", smo.pk)
+
+
+def _firma(request, smo, casella: str):
+    from . import firme
+
+    return firme.firma(request, smo, casella, user=request.user, scelta=request.POST.get("scelta", ""),
+                       segreto=request.POST.get("segreto", ""), dichiarazione=bool(request.POST.get("dichiarazione")))
+
+
+@login_required
+@require_GET
+def mia_immagine(request, img_id: int):
+    """Un'immagine del proprio Registro timbri, per sceglierla nella firma. Quelle degli altri: 404."""
+    from . import firme
+
+    img = firme.immagine_propria(request.user, img_id)
+    if img is None:
+        raise Http404("Immagine non trovata")
+    try:
+        fh = img.image.open("rb")
+    except (FileNotFoundError, OSError):
+        raise Http404("File non trovato") from None
+    resp = FileResponse(fh, content_type="image/png")
+    resp["Cache-Control"] = "private, no-store"
+    return resp
+
+
+@login_required
+@require_GET
+def firma_immagine(request, firma_id: int, tipo: str):
+    """Firma o timbro apposti su una casella: li vede chi vede la SMO (come il modulo firmato)."""
+    from .models import SmoFirma
+
+    f = get_object_or_404(SmoFirma, pk=firma_id)
+    campo = {"firma": f.immagine_firma, "timbro": f.immagine_timbro}.get(tipo)
+    if not campo:
+        raise Http404("Immagine non trovata")
+    try:
+        fh = campo.open("rb")
+    except (FileNotFoundError, OSError):
+        raise Http404("File non trovato") from None
+    resp = FileResponse(fh, content_type="image/png")
+    resp["Cache-Control"] = "private, max-age=300"
+    return resp
 
 
 @login_required
@@ -563,7 +675,8 @@ def impostazioni(request):
             return redirect("smo:impostazioni")
     else:
         form = ImpostazioniForm(instance=imp)
-    return render(request, "smo/impostazioni.html", _ctx(request, "impostazioni", form=form))
+    return render(request, "smo/impostazioni.html", _ctx(request, "impostazioni", form=form,
+                                                         ruoli_campi=[form[c] for c in form.RUOLI]))
 
 
 @login_required
@@ -581,3 +694,46 @@ def guida(request):
         return resp
     return render(request, "smo/guida.html", _ctx(request, "guida", sezioni=guida_mod.SEZIONI, titolo=guida_mod.TITOLO,
                                                   sottotitolo=guida_mod.SOTTOTITOLO))
+
+
+# ── Suggerimenti mentre si scrive (Nuova SMO / Modifica) ─────────────────────
+
+def _api_redattore(request):
+    """None se può redigere, altrimenti la risposta JSON 401/403 (mai un redirect HTML)."""
+    if not request.user.is_authenticated:
+        return JsonResponse({"errore": "Accesso richiesto."}, status=401)
+    if not sv.permessi(request).redige:
+        return JsonResponse({"errore": _testo_ruoli("REDATTORE")}, status=403)
+    return None
+
+
+@require_GET
+def api_suggerimenti(request):
+    """``?campo=pn|op|macchina|programma&q=…&pn=…`` → ``{"risultati": [{valore, sub, …}]}``."""
+    from . import suggerimenti
+
+    negata = _api_redattore(request)
+    if negata:
+        return negata
+    campo = request.GET.get("campo", "")
+    if campo not in suggerimenti.CAMPI:
+        return JsonResponse({"errore": "Campo non valido."}, status=400)
+    return JsonResponse({"risultati": suggerimenti.suggerisci(campo, request.GET.get("q", ""), request.GET.get("pn", ""))})
+
+
+@require_GET
+def api_pn(request):
+    """``?pn=…&smo=<pk>`` → anagrafica del P/N, attrezzature AT e SMO aperte sullo stesso P/N."""
+    from . import suggerimenti
+
+    negata = _api_redattore(request)
+    if negata:
+        return negata
+    try:
+        escludi = int(request.GET.get("smo") or 0) or None
+    except ValueError:
+        escludi = None
+    dati = suggerimenti.scheda_pn(request.GET.get("pn", ""), escludi)
+    for s in dati["smo_aperte"]:
+        s["url"] = reverse("smo:dettaglio", args=[s.pop("pk")])
+    return JsonResponse(dati)
