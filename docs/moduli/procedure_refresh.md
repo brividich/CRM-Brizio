@@ -6,7 +6,24 @@ Area **Qualità** · URL `/procedure-refresh/` · codice [`django_app/procedure_
 
 ## Sintesi
 
-**CN-SGI** (dal 11/11/2026, prima «Refresh procedure»): la libreria delle procedure del sistema di gestione integrato che stanno nella cartella di rete `\\novisrv\sistema gestione integrato` (sola lettura). Scaffali per certificazione, ricerca nel testo dei PDF in vigore, scheda documento con collegamenti, «chi vede cosa» per ruolo; la presa visione (campagne, scadenze, solleciti, matrice formazione ISO) resta come azione interna «Richieste di presa visione».
+**CN-SGI** (dal 11/11/2026, prima «Refresh procedure»): la libreria delle procedure del sistema di gestione integrato che stanno nella cartella di rete `\\novisrv\sistema gestione integrato` (sola lettura). Scaffali per certificazione, ricerca nel testo dei PDF in vigore, scheda documento con collegamenti, «chi vede cosa» per ruolo; dal 30/11/2026 la rilettura è un modulo a parte, **Refresh procedure** (stessa app, vedi sotto).
+
+## Refresh procedure separato da CN-SGI (30/11/2026)
+
+Due voci di menu, una sola app: **CN-SGI** è l'archivio (Libreria · Ricerca · Modifiche + gestione), **Refresh procedure** è il percorso di rilettura (Le mie letture · I refresh · Avanzamento). Stessi URL di prima (i link delle mail funzionano); «refresh» = `ProcedureCampaign`, una lettura = `ProcedureAssignment`.
+
+- **Veste**: `templates/procedure_refresh/refresh/_base.html` (intestazione e sotto-menu `components/subnav_refresh.html`) con `libreria.css` + `refresh.css`; il sotto-menu di CN-SGI non ha più letture, richieste e report. Servizi di presentazione in `refresh.py`, persone per gruppi in `pubblico.py`.
+- **Le mie letture** (`letture/`): un refresh = una scheda-corso (scadenza in parole, avanzamento, stato per documento Da leggere / Iniziato / Letto / Scaduto, «Inizia»/«Continua»); bordo arancione a ≤ 7 giorni (`refresh.GIORNI_URGENTE`), rosso se scaduto; «Completati» e «Le mie segnalazioni». I refresh in bozza non si vedono.
+- **Lettore a passi** (`<pk>/?passo=1..3`): «Cosa cambia» (`esperienza.differenze` con la revisione precedente), «Leggi» (testo estratto a paragrafi con indice e paragrafi cambiati evidenziati; senza testo il PDF in `<iframe>` da `document_open`), «Conferma» con le **note** della persona (`user_note`, modificabili anche dopo). **Nessun test** (decisione del 30/11/2026): il refresh non ha quiz né verifica; la pagina delle domande (`revision_quiz`) e il quiz dopo la conferma sono stati tolti, i quiz e i tentativi già registrati restano nel database (admin in sola lettura) ma non si mostrano più. Dopo la conferma si passa al documento successivo del refresh (`refresh.prossima_nel_refresh`). Audit e eventi come prima.
+- **I refresh** (`admin/campagne/`): In corso / Bozze / Chiusi con avanzamento. **Nuovo refresh** (`admin/campagne/nuova/`, anche modifica delle bozze): 1 Cosa (ricerca fra le revisioni in vigore), 2 A chi (reparto, mansione da `anagrafica_dipendenti`, ruolo `AccessGroup`, chi aveva letto la revisione precedente, una per una), 3 Entro quando; «Pubblica e avvisa» o «Salva come bozza». `?doc=<id>` preseleziona un documento. Su un refresh pubblicato si cambiano solo nome, perché e scadenza.
+- **Dettaglio** (`admin/campagne/<pk>/`): griglia persone × documenti (`refresh.griglia`), filtro «Chi manca», **«Sollecita chi manca»** (`admin/campagne/<pk>/sollecita/`: notifica + mail con `_send_reminder_mail`, evento «Reminder inviato» kind `manuale`), «Togli» (annulla le letture non fatte di una persona, `cancel_assignment` con `persona=1`), aggiungi persone e documenti (un documento aggiunto va a tutti i partecipanti), «Note delle persone» (con ✎ nella griglia) e «Copia elenco destinatari».
+- **Notifiche**: chi è in una bozza viene avvisato alla pubblicazione (prima l'avviso partiva all'assegnazione anche in bozza).
+- **Permessi**: `refresh.puo_gestire` = chi gestisce CN-SGI **oppure** chi ha l'ACL sulla pagina `/procedure-refresh/admin/campagne/` (si può dare la gestione dei refresh senza quella della libreria). Vale per refresh, assegnazioni, report ed export.
+- **Scheda persona**: tab Formazione, riquadro «Procedure rilette» (`refresh.storico_persona`, ultime 12 conferme + da leggere/scadute).
+- **Libreria (pagina principale di CN-SGI)**: sotto la ricerca la riga «Hai N documenti da rileggere in N refresh · Continua in Refresh procedure →» (`refresh.percorsi_di`, stessi numeri di «Le mie letture») al posto delle copertine «Da leggere per te»; ordine per l'uso: I miei documenti, Nuove revisioni, Scaffali, Più consultati. Sotto-menu corto (Libreria · Ricerca · Modifiche) e per i gestori «Gestione ☰», pannello laterale con le 8 pagine di gestione (`components/subnav.html`, stile e script nel componente perché è incluso anche nelle pagine `pages/*`).
+- **Impostazioni divise**: `impostazioni/` (CN-SGI, veste della libreria, `libreria/impostazioni.html`) tiene sincronizzazione, branding, documenti attivi, segnalazioni aperte e file non sincronizzati; `admin/campagne/impostazioni/` (`refresh_impostazioni`, permesso del Refresh) tiene i numeri delle letture (stessa `conteggi_assegnazioni` del report, tessere cliccabili) e i solleciti automatici (`reminder_config`). Un vecchio POST dei solleciti su `impostazioni/` viene passato alla pagina del Refresh. Tolto `pages/admin_dashboard.html`.
+- **Menu**: mig 0017 crea la voce «Refresh procedure» accanto a «CN-SGI» e porta «Campagne presa visione» (Persone) a «I refresh»; `riorganizza_topbar` allineato.
+- **Guide**: `guida_refresh.py` (in-app `?guida=1`/`pdf` sulle pagine del Refresh) e Centro guide `refresh_procedure`.
 
 ## CN-SGI: la libreria (11/11/2026)
 
@@ -45,7 +62,7 @@ Campagne di aggiornamento procedure MT/MTSI con tracking letture obbligatorio (c
 - **Tracking aperture**: `open_count`, `first_opened_at`, `last_opened_at`, IP, user agent
 - **Log eventi**: opened, confirmed, reminder_sent, overdue_marked, reassigned, exported
 - **Matrice formazione** in `/procedure-refresh/admin/report/matrice/` con completamento per reparto e export CSV audit ISO
-- **Quiz post-lettura** per revisione procedura, mostrato dopo la conferma e tracciato senza bloccare `read_confirmed`
+- ~~Quiz post-lettura~~: tolto il 30/11/2026, il refresh non prevede test (restano solo i dati storici)
 - **ACL v2 canonico**: gate `_can_manage` con permesso canonico (ruolo qualità/RSPP non-admin) e fallback legacy
 - **Export CSV** per audit
 - **Report** copertura per reparto/procedura

@@ -92,8 +92,8 @@ VOCI: tuple[Voce, ...] = (
          label="Assenze (gestione HR)", icon="clipboard-list", create=True,
          permission="legacy.assenze.admin_assenze"),
     Voce("timbri", "timbri:index", "persone", "Assenze e orari", 44),
-    Voce("persone-campagne-presa-visione", "procedure_refresh:admin_dashboard", "persone", "Comunicazione", 45,
-         label="Campagne presa visione", icon="file-check", create=True),
+    Voce("persone-campagne-presa-visione", "procedure_refresh:campaign_list", "persone", "Comunicazione", 45,
+         label="Refresh procedure", icon="file-check", create=True),
     # Sicurezza e ambiente
     Voce("diario_preposto", "diario_preposto:lista", "sicurezza-ambiente", "Sul campo", 51),
     Voce("segnalazionisicurezza", "rilevazione_incidenti:lista", "sicurezza-ambiente", "Sul campo", 52),
@@ -102,6 +102,9 @@ VOCI: tuple[Voce, ...] = (
     Voce("rentri", "rentri_menu", "sicurezza-ambiente", "Prodotti e rifiuti", 55),
     # Qualità (le anomalie sono non conformita' legate agli ordini)
     Voce("procedure_refresh", "procedure_refresh:libreria", "qualita", "", 60, label="CN-SGI"),
+    # Refresh procedure: la rilettura delle procedure, separata dalla libreria CN-SGI.
+    Voce("qualita-refresh-procedure", "procedure_refresh:my_assignments", "qualita", "", 60,
+         label="Refresh procedure", icon="file-check", create=True),
     Voce("gestione_anomalie", "anomalie_menu", "qualita", "", 61),
     Voce("gestione-specifiche", "gestione_specifiche:lista", "qualita", "", 62),
     Voce("ofi_registro", "registro_ofi:home", "qualita", "", 63),
@@ -180,9 +183,13 @@ class Command(BaseCommand):
         for spec in VOCI:
             item = NavigationItem.objects.filter(section="topbar", code=spec.code).first()
             if item is None and spec.route:
+                # Il ripiego sulla route non prende la voce di un'altra Voce con lo stesso indirizzo
+                # (es. «Letture da fare» e «Refresh procedure» aprono entrambe Le mie letture).
                 item = (
                     NavigationItem.objects.filter(section="topbar", route_name=spec.route)
-                    .exclude(pk__in=touched).order_by("order", "id").first()
+                    .exclude(pk__in=touched)
+                    .exclude(code__in=[v.code for v in VOCI if v.code != spec.code])
+                    .order_by("order", "id").first()
                 )
             if item is None:
                 if not spec.create:

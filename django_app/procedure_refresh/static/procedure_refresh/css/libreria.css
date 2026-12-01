@@ -335,3 +335,35 @@ body.theme-dark .cn-res-t .mono, body.theme-dark .cn-mono-col { filter: brightne
 .cn-vol-cover.con-logo .cn-vol-k { padding-right: 50%; }
 
 a.cn-stat { display: block; }
+
+/* Impostazioni di CN-SGI */
+.cn-set { display: flex; flex-direction: column; gap: 14px; max-width: 1000px; }
+.cn-set-kpi { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.cn-set-k { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; text-decoration: none; color: inherit; display: flex; flex-direction: column; gap: 2px; }
+.cn-set-k:hover { border-color: var(--primary-mid); }
+.cn-set-k b { font-size: 26px; font-weight: 800; color: var(--primary); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.cn-set-k span { font-size: 12px; color: var(--text-light); }
+.cn-set-k.warn b { color: var(--cn-warn); }
+.cn-set-h { margin: 0 0 10px; font-size: 15px; font-weight: 800; }
+.cn-set-check { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 6px; }
+.cn-set-check li { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; }
+.cn-set-check li > span:first-child { font-weight: 800; width: 14px; }
+.cn-set-check li.ok > span:first-child { color: var(--cn-ok); }
+.cn-set-check li.ko > span:first-child { color: var(--cn-bad); }
+.cn-set-check small { display: block; color: var(--text-mid); font-size: 12px; }
+.cn-set-azioni { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.cn-set-azioni form { margin: 0; }
+.cn-set-sw { display: inline-flex !important; flex-direction: row !important; gap: 8px; align-items: center; margin: 0 !important; font-size: 13px; font-weight: 700; color: var(--text); }
+.cn-set-sw input { width: auto; min-height: 0; margin: 0; accent-color: var(--primary); }
+.cn-set-ultima { margin: 10px 0 0; font-size: 12.5px; color: var(--text-mid); }
+.cn-set-esclusi { margin-top: 10px; font-size: 12.5px; }
+.cn-set-esclusi summary { cursor: pointer; font-weight: 700; margin-bottom: 8px; }
+
+/* Home: riga del Refresh al posto delle copertine «Da leggere per te» */
+.cn-refresh-riga { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 8px; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--border); border-left: 4px solid var(--primary); background: var(--surface); color: var(--text); text-decoration: none; font-size: 14px; box-shadow: var(--cn-shadow); }
+.cn-refresh-riga:hover { border-color: var(--primary-mid); }
+.cn-refresh-riga.warn { border-left-color: var(--cn-warn); }
+.cn-refresh-riga.bad { border-left-color: var(--cn-bad); }
+.cn-refresh-ico { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-light); color: var(--accent); font-weight: 800; }
+.cn-refresh-vai { margin-left: auto; font-weight: 800; color: var(--accent); font-size: 13px; }
+.cn-page .cn { width: 100%; }

@@ -1,0 +1,56 @@
+{% extends "procedure_refresh/libreria/_base.html" %}
+{% block cn_title %}Impostazioni · CN-SGI{% endblock %}
+{% block cn_crumb %}<a href="{% url 'procedure_refresh:libreria' %}">CN-SGI</a> › Impostazioni{% endblock %}
+{% block cn_body %}
+<div class="cn-set">
+  <div class="cn-set-kpi">
+    <a class="cn-set-k kpi-link" href="{% url 'procedure_refresh:document_list' %}?filtro=attivi" title="Apri l'elenco filtrato: documenti attivi"><b>{{ n_documents }}</b><span>documenti attivi</span></a>
+    <a class="cn-set-k kpi-link{% if n_change_requests_open %} warn{% endif %}" href="{% url 'procedure_refresh:change_request_list' %}?stato=aperte" title="Apri l'elenco filtrato: segnalazioni aperte o prese in carico"><b>{{ n_change_requests_open }}</b><span>segnalazioni aperte</span></a>
+    <a class="cn-set-k kpi-link{% if n_esclusi %} warn{% endif %}" href="#sync" title="File della cartella non entrati in libreria"><b>{{ n_esclusi }}</b><span>file non sincronizzati</span></a>
+  </div>
+
+  <section class="cn-panel" id="sync">
+    <h3 class="cn-set-h">Sincronizzazione con la cartella SGI</h3>
+    <p class="cn-note">Ogni 15 minuti il portale guarda nomi, dimensioni e date dei file della cartella e, se qualcosa è cambiato, importa i documenti nuovi, le revisioni nuove e i file spostati. Di notte (03:00) rifà il giro completo. La cartella non viene mai modificata.</p>
+    {% if stato_sync.controlli %}
+    <ul class="cn-set-check">
+      {% for c in stato_sync.controlli %}
+      <li class="{% if c.ok %}ok{% else %}ko{% endif %}"><span aria-hidden="true">{% if c.ok %}✓{% else %}✕{% endif %}</span><span><b>{{ c.titolo }}</b>{% if c.dettaglio %}<small>{{ c.dettaglio }}</small>{% endif %}</span></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <div class="cn-set-azioni">
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="save_sgi_auto_sync" value="1">
+        <label class="cn-set-sw"><input type="checkbox" name="sgi_auto_sync_attivo" value="1" {% if sgi_auto_on %}checked{% endif %} onchange="this.form.submit()"> Sincronizzazione automatica attiva</label>
+      </form>
+      <form method="post" action="{% url 'procedure_refresh:sgi_sync_now' %}">
+        {% csrf_token %}
+        <button type="submit" class="cn-btn pri">Sincronizza ora</button>
+      </form>
+      <a class="cn-btn" href="{% url 'procedure_refresh:sync_log_list' %}">Log sync</a>
+    </div>
+    {% if sgi_last_sync %}
+      <p class="cn-set-ultima">Ultima sync: <b>{{ sgi_last_sync.at }}</b> · {{ sgi_last_sync.created }} creati, {{ sgi_last_sync.updated }} aggiornati, {{ sgi_last_sync.revisions }} revisioni, {{ sgi_last_sync.excluded }} non sincronizzati.</p>
+      {% if stato_sync.esclusi %}
+      <details class="cn-set-esclusi">
+        <summary>File non sincronizzati ({{ stato_sync.esclusi|length }}{% if stato_sync.esclusi|length == 100 %}+ · primi 100{% endif %})</summary>
+        <div class="cn-tbl"><table data-fm-table-skip="1">
+          <thead><tr><th>Codice</th><th>File</th><th>Motivo</th></tr></thead>
+          <tbody>{% for e in stato_sync.esclusi %}<tr><td class="num">{{ e.code }}</td><td>{{ e.file }}</td><td>{{ e.motivo }}</td></tr>{% endfor %}</tbody>
+        </table></div>
+        <p class="cn-note">Di solito basta correggere il nome del file nella cartella (codice e «Rev.N»): al controllo successivo entra da solo.</p>
+      </details>
+      {% endif %}
+    {% else %}
+      <p class="cn-set-ultima">Nessuna sincronizzazione automatica ancora eseguita.</p>
+    {% endif %}
+  </section>
+
+  {% include "core/components/module_settings_styles.html" %}
+  {% include "core/components/module_branding_card.html" with branding_compact=True %}
+
+  <p class="cn-note">I solleciti delle letture e i numeri dei refresh sono in <a href="{% url 'procedure_refresh:refresh_impostazioni' %}">Refresh procedure → Impostazioni</a>.</p>
+</div>
+{% endblock %}
