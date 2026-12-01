@@ -194,8 +194,12 @@ class Command(BaseCommand):
             "sessioni_created", "lezioni_created", "tipi_qualifica_created",
             "iscrizioni_created", "iscrizioni_updated", "iscrizioni_invariate",
             "presenze_created", "presenze_updated", "presenze_invariate",
+            "presenze_dopo_estrazione", "assenze_rimosse_dopo_estrazione",
             "qualifiche_created", "qualifiche_updated",
-            "record_created", "completamenti_altra_data", "created", "updated",
+            "record_created", "completamenti_altra_data",
+            "iscrizioni_dopo_estrazione", "edizioni_riaperte", "completamenti_senza_fine",
+            "completamenti_alla_data_estrazione", "completamenti_futuri_corretti",
+            "created", "updated",
             "righe_senza_data", "righe_collisione_codice", "righe_edizione_mancante",
             "skipped", "righe_in_errore", "contatore_codici",
         ]
