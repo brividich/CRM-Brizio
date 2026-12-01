@@ -211,8 +211,11 @@ class HomeStanzeRenderTests(TestCase):
         resp = self.client.get(reverse("home_portale:index"))
         for testo in ("Cerca in Sapere", "data-sapere-cerca", reverse("api_global_search"),
                       reverse("ai_assistant:api_cerca_documenti"), "Per te", "Consultazione",
-                      'data-shelf="doc-moduli-s"', ">MRS<"):
+                      'data-shelf="doc-moduli-s"', 'class="hs-cover-ico', '<span class="hs-cover-tipo">Link</span>'):
             self.assertContains(resp, testo)
+        # Copertine senza scritte: niente sigla (né quella impostata né le iniziali del titolo).
+        self.assertNotContains(resp, ">MRS<")
+        self.assertNotContains(resp, ">VPN<")
         # La risorsa appena pubblicata è «nuova»: compare in «Per te» e nello scaffale.
         self.assertGreaterEqual(resp.content.decode().count("Collegarsi tramite VPN"), 2)
 

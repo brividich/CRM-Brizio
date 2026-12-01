@@ -1151,6 +1151,7 @@ def _risorse_self_help(request) -> list[dict]:
             "name": cat.name,
             "slug": cat.slug,
             "colore": cat.colore or SELF_HELP_COLORE_DEFAULT,
+            "icon": cat.icon,
             "items": [{
                 "pk": l.pk,
                 "title": l.title,
@@ -1413,7 +1414,7 @@ def home_portale(request: HttpRequest) -> HttpResponse:
         logger.exception("home: catalogo «Corsi e dispense» non disponibile")
     # Stanza Sapere: risorse nuove per «Per te», sigle delle copertine dei documenti.
     self_help_nuove = [
-        {**it, "categoria": g["name"], "colore": g["colore"]}
+        {**it, "categoria": g["name"], "colore": g["colore"], "icona": g["icon"]}
         for g in self_help for it in g["items"] if it.get("is_new")
     ][:SAPERE_PER_TE_RISORSE]
     try:

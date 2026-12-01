@@ -16,7 +16,7 @@ Guida in-app: dashboard/guida.py (pulsante «? Guida»).
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'core/css/home_portale.css' %}">
 <link rel="stylesheet" href="{% static 'core/css/mie_attivita.css' %}?v=20261105c">
-<link rel="stylesheet" href="{% static 'core/css/home_stanze.css' %}?v=8">
+<link rel="stylesheet" href="{% static 'core/css/home_stanze.css' %}?v=9">
 {% endblock %}
 
 {% block content %}
@@ -304,21 +304,14 @@ Guida in-app: dashboard/guida.py (pulsante «? Guida»).
         <div class="hs-lib hs-pad">
           {% for r in sapere_sgi.nuove %}
             <a class="hs-book" href="{{ r.href }}" title="{{ r.doc.title }}">
-              <span class="hs-cover" style="--cover:#002b5c">
-                <span class="hs-cover-k">CN-SGI</span>
-                <span class="hs-cover-g">{{ r.doc.code }}</span>
-                <span class="hs-cover-k">{% if r.rev.revision_code %}Rev.{{ r.rev.revision_code }}{% endif %}</span>
-              </span>
+              {% include "dashboard/pages/_sapere_cover.html" with colore="#002b5c" img="" icona="file-check" tipo="CN-SGI" %}
               <span class="hs-book-t">{{ r.doc.title }} <span class="hs-new">NUOVA</span></span>
+              <span class="hs-book-d">{{ r.doc.code }}{% if r.rev.revision_code %} · Rev.{{ r.rev.revision_code }}{% endif %}</span>
             </a>
           {% endfor %}
           {% for it in self_help_nuove %}
             <a class="hs-book" href="{% if it.pk %}{% url 'sapere_apri' it.pk %}{% else %}{{ it.href }}{% endif %}"{% if it.open_in_new_tab %} target="_blank" rel="noopener"{% endif %}{% if it.description %} title="{{ it.description }}"{% endif %}>
-              <span class="hs-cover{% if it.copertina %} has-img{% endif %}" style="--cover:{{ it.colore }}{% if it.copertina %};--cover-img:url('{{ it.copertina }}'){% endif %}">
-                <span class="hs-cover-k">{{ it.categoria }}</span>
-                <span class="hs-cover-g">{% if not it.copertina %}{{ it.sigla }}{% endif %}</span>
-                <span class="hs-cover-k">{{ it.kind_label }}</span>
-              </span>
+              {% include "dashboard/pages/_sapere_cover.html" with colore=it.colore img=it.copertina icona=it.icona riserva=it.kind tipo=it.kind_label %}
               <span class="hs-book-t">{{ it.title }} <span class="hs-new">NUOVA</span></span>
               {% if it.description %}<span class="hs-book-d">{{ it.description }}</span>{% endif %}
             </a>
@@ -363,11 +356,7 @@ Guida in-app: dashboard/guida.py (pulsante «? Guida»).
             {% for g in self_help_groups %}
               {% for it in g.items %}
                 <a class="hs-book" data-shelf="{{ g.slug }}" href="{% if it.pk %}{% url 'sapere_apri' it.pk %}{% else %}{{ it.href }}{% endif %}"{% if it.open_in_new_tab %} target="_blank" rel="noopener"{% endif %}{% if it.description %} title="{{ it.description }}"{% endif %}>
-                  <span class="hs-cover{% if it.copertina %} has-img{% endif %}" style="--cover:{{ g.colore }}{% if it.copertina %};--cover-img:url('{{ it.copertina }}'){% endif %}">
-                    <span class="hs-cover-k">{{ g.name }}</span>
-                    <span class="hs-cover-g">{% if not it.copertina %}{{ it.sigla }}{% endif %}</span>
-                    <span class="hs-cover-k">{{ it.kind_label }}</span>
-                  </span>
+                  {% include "dashboard/pages/_sapere_cover.html" with colore=g.colore img=it.copertina icona=g.icon riserva=it.kind tipo=it.kind_label %}
                   <span class="hs-book-t">{{ it.title }}{% if it.is_new %} <span class="hs-new">NUOVA</span>{% endif %}</span>
                   {% if it.description %}<span class="hs-book-d">{{ it.description }}</span>{% endif %}
                 </a>
@@ -376,16 +365,12 @@ Guida in-app: dashboard/guida.py (pulsante «? Guida»).
             {% for g in bacheca_groups %}
               {% for it in g.items %}
                 <a class="hs-book" data-shelf="doc-{{ g.slug }}" href="{% if it.pk %}{% url 'sapere_apri' it.pk %}{% else %}{{ it.href }}{% endif %}"{% if it.open_in_new_tab %} target="_blank" rel="noopener"{% endif %}{% if it.description %} title="{{ it.description }}"{% endif %}>
-                  <span class="hs-cover" style="--cover:#475569">
-                    <span class="hs-cover-k">{{ g.name }}</span>
-                    <span class="hs-cover-g">{{ it.sigla }}</span>
-                    <span class="hs-cover-k">{{ it.kind_label }}</span>
-                  </span>
+                  {% include "dashboard/pages/_sapere_cover.html" with colore="#475569" img="" icona=g.icon riserva=it.kind tipo=it.kind_label %}
                   <span class="hs-book-t">{{ it.title }}</span>
                   {% if it.description %}<span class="hs-book-d">{{ it.description }}</span>{% endif %}
                 </a>
               {% endfor %}
-              {% if g.more %}<a class="hs-book hs-sp-more" data-shelf="doc-{{ g.slug }}" href="{% url 'bacheca' %}#{{ g.slug }}"><span class="hs-cover" style="--cover:#94a3b8"><span class="hs-cover-k">{{ g.name }}</span><span class="hs-cover-g">+{{ g.more }}</span><span class="hs-cover-k">altri</span></span><span class="hs-book-t">Altri {{ g.more }} in bacheca →</span></a>{% endif %}
+              {% if g.more %}<a class="hs-book hs-sp-more" data-shelf="doc-{{ g.slug }}" href="{% url 'bacheca' %}#{{ g.slug }}">{% include "dashboard/pages/_sapere_cover.html" with colore="#94a3b8" img="" icona="layers" tipo="" %}<span class="hs-book-t">Altri {{ g.more }} in bacheca →</span></a>{% endif %}
             {% endfor %}
           </div>
         {% else %}

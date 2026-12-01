@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Sapere: copertine senza scritte e immagini a misura fissa
+- Copertine della stanza Sapere (home, Cataloghi, pagina del catalogo): niente più categoria, sigla e tipo scritti in grande. Senza immagine: colore della categoria con un motivo a cerchi e l'icona della categoria in alto (riserva per tipo: documento, link, pagina; cataloghi: libro, CN-SGI scudo, dispense attestato); in basso a destra solo il tipo. Titolo, descrizione, numero di voci e codice/revisione CN-SGI stanno sotto. Risorse 4:3, cataloghi 16:9; anche la testata del catalogo ha il motivo. `dashboard/templates/dashboard/pages/_sapere_cover.html` (nuovo), `home_portale.html`, `_sapere_copertine.html`, `sapere_catalogo.html`, `core/static/core/css/home_stanze.css` (v9), tag `icona_sapere` in `core/templatetags/ui_icons.py`; dati: `icon` della categoria in `dashboard/views_home_portale.py`, `icona`/`kind` in `core/sapere.py`, `procedure_refresh/libreria.py`, `anagrafica/services/dispense.py`.
+- Immagini caricate a misura fissa: `core/copertine.py` (`MISURA_RISORSA` 800 × 600 px, `MISURA_CATALOGO` 1280 × 720 px, `misura_per`): ritaglio al centro e ridimensionamento esatto. La misura è scritta accanto a ogni campo «Copertina» (Documenti & Collegamenti, Cataloghi Sapere, voci del catalogo). I loghi delle librerie restano interi.
+- Campo «Sigla» tolto dalle finestre di risorse e voci (resta nel modello, non compare più sulle copertine).
+- Guide: `dashboard/guida.py`, `core/guide_moduli/contenuti/amministrazione.py`. Test: `dashboard/tests_sapere_cataloghi.py`, `dashboard/tests_home_stanze.py`.
+
 ### Menu «Moduli»: colonna «Sapere» sempre presente
 - `core/topbar_extra.py` (`_area_sapere`): la griglia «Moduli» della barra ha sempre la colonna «Sapere» con Home Sapere, Tutti i cataloghi, CN-SGI · Procedure, Corsi e dispense, i cataloghi visibili al ruolo (massimo 12) e Documenti e collegamenti. Ogni voce compare solo se la pagina è apribile (`acl_allows_path`, `puo_aprire_libreria`); si possono mettere tra i preferiti (id `sapere:<slug>`).
 - Test `core/tests_topbar_extra.py`; guida `core/guide_moduli/contenuti/home.py`; `docs/moduli/core.md`.

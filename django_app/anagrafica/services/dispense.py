@@ -324,6 +324,7 @@ def catalogo_sapere(request) -> dict | None:
         "descrizione": "Le dispense dei corsi di formazione, da leggere nel portale",
         "colore": "#8a3b12",
         "sigla": "FOR",
+        "icona": "award",
         "copertina": "",
         "totale": n,
     }

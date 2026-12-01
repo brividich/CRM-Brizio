@@ -16,7 +16,14 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_GET, require_POST
 
 from core.audit import log_action
-from core.copertine import COPERTINA_ACCEPT, CopertinaNonValida, rimuovi_copertina, sostituisci_copertina
+from core.copertine import (
+    COPERTINA_ACCEPT,
+    MISURA_RISORSA,
+    CopertinaNonValida,
+    rimuovi_copertina,
+    sostituisci_copertina,
+    testo_misura,
+)
 from core.legacy_models import Ruolo
 from core.models import HubLink, HubLinkCategory, HubLinkRoleAccess
 
@@ -189,6 +196,7 @@ def bacheca(request):
         "sezioni": HubLinkCategory.SEZIONE_CHOICES,
         "accept_ext": ",".join(sorted(ALLOWED_UPLOAD_EXT)),
         "accept_copertina": COPERTINA_ACCEPT,
+        "misura_copertina": testo_misura(MISURA_RISORSA),
         "max_mb": DOCUMENT_MAX_MB,
     })
 
