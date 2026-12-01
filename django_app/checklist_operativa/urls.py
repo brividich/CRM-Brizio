@@ -9,6 +9,7 @@ app_name = "checklist_operativa"
 urlpatterns = [
     path("", views.gestione_home, name="gestione"),
     path("conferma/<int:voce_id>/", views.gestione_conferma, name="conferma"),
+    path("al-posto/<int:voce_id>/", views.gestione_al_posto, name="al_posto"),
     path("proponi/", views.gestione_proposta_nuova, name="proponi"),
 
     path("configurazione/", views.configurazione_home, name="configurazione"),

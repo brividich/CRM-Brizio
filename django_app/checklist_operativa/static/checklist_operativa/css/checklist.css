@@ -91,3 +91,12 @@
   .co-modal-body textarea,.co-modal-body select{font-size:16px}
   .co-modal-foot .ma-btn{flex:1;min-height:46px;justify-content:center}
 }
+/* Voce «non serve questa volta»: chiusa ma non fatta, spunta grigia */
+.co-row--skip .co-check{background:var(--text-light,#94a3b8);border-color:var(--text-light,#94a3b8);color:#fff}
+.co-row--skip .ma-title{text-decoration:line-through;text-decoration-color:var(--text-light,#94a3b8)}
+.co-side-ecc{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+@media (max-width:640px){
+  .co-side-ecc{flex-direction:column;align-items:stretch;width:100%}
+  .co-side-ecc>*{width:100%}
+  .co-side-ecc>.ma-btn{justify-content:center;text-align:center}
+}

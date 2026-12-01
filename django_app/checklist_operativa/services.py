@@ -121,6 +121,7 @@ __all__ = [
     "genera_voci_da_template",
     "salva_voce",
     "conferma_voce",
+    "segna_eccezione",
     "annulla_conferma_voce",
     "chiudi_evento",
     "riapri_evento",
@@ -253,13 +254,62 @@ def salva_voce(evento: ChiusuraEvento, voce: ChiusuraVoce) -> ChiusuraVoce:
 
 
 @transaction.atomic
-def conferma_voce(voce_id: int, dipendente, note: str = "") -> ChiusuraVoce:
-    """Segna la voce come eseguita dal proprio responsabile."""
+def conferma_voce(voce_id: int, dipendente, note: str = "", esito: str = ChiusuraVoce.ESITO_FATTA) -> ChiusuraVoce:
+    """Chiude la voce: fatta (default), fatta da un collega o non necessaria questa volta."""
     voce = ChiusuraVoce.objects.select_for_update().get(pk=voce_id)
     _assert_aperta(ChiusuraEvento.objects.get(pk=voce.evento_id))
-    voce.conferma(dipendente, note=note)
+    voce.conferma(dipendente, note=note, esito=esito)
     voce.chiusura_completata = _completa_se_finita(voce.evento_id)
     return voce
+
+
+def segna_eccezione(voce_id: int, dipendente, nota: str, esito: str) -> ChiusuraVoce:
+    """«L'ho fatta io» al posto del responsabile, oppure «Non serve questa volta».
+
+    La nota è obbligatoria (spiega cosa è successo) e la voce deve essere ancora da
+    fare: due colleghi sulla stessa voce non si sovrascrivono. A conferma riuscita
+    parte la notifica: al responsabile per «l'ho fatta io», a chi ha creato la
+    chiusura per «non serve».
+    """
+    nota = (nota or "").strip()
+    if not nota:
+        raise ChecklistStatoError(
+            "Scrivi il motivo: è obbligatorio." if esito == ChiusuraVoce.ESITO_NON_SERVE
+            else "Scrivi una nota su cosa hai fatto: è obbligatoria."
+        )
+    with transaction.atomic():
+        if ChiusuraVoce.objects.select_for_update().filter(pk=voce_id, confermato=True).exists():
+            raise ChecklistStatoError("La voce è già stata chiusa da qualcun altro: ricarica la pagina.")
+        voce = conferma_voce(voce_id, dipendente, note=nota, esito=esito)
+    _notifica_eccezione(voce, dipendente, nota)
+    return voce
+
+
+def _notifica_eccezione(voce: ChiusuraVoce, dipendente, nota: str) -> None:
+    import logging
+
+    from core.notifiche import invia_notifica
+
+    evento = ChiusuraEvento.objects.get(pk=voce.evento_id)
+    path = f"/checklist-operativa/?evento={evento.pk}"
+    descr = voce.descrizione[:80]
+    try:
+        if voce.esito == ChiusuraVoce.ESITO_AL_POSTO:
+            responsabile = voce.responsabile
+            if responsabile is not None and responsabile.utente_id:
+                invia_notifica(
+                    responsabile.utente_id, "checklist",
+                    f"Chiusura '{evento.nome}': la tua voce «{descr}» l'ha fatta {dipendente}. Nota: {nota[:120]}",
+                    path,
+                )
+        elif voce.esito == ChiusuraVoce.ESITO_NON_SERVE and evento.creato_da_id:
+            invia_notifica(
+                evento.creato_da_id, "checklist",
+                f"Chiusura '{evento.nome}': {dipendente} ha segnato «{descr}» come non necessaria. Motivo: {nota[:120]}",
+                path,
+            )
+    except Exception:
+        logging.getLogger(__name__).exception("Checklist: notifica dell'eccezione non inviata (voce %s)", voce.pk)
 
 
 def _completa_se_finita(evento_id: int) -> bool:
@@ -603,13 +653,25 @@ def riepilogo_pdf(evento: ChiusuraEvento) -> tuple[str, bytes]:
 
     from core.table_pdf import render_table_pdf
 
-    voci = list(evento.voci.select_related("responsabile", "confermato_da").order_by("ordine", "id"))
+    # Le voci «non serve questa volta» vanno in fondo: si leggono separate da quelle fatte.
+    voci = sorted(
+        evento.voci.select_related("responsabile", "confermato_da").order_by("ordine", "id"),
+        key=lambda v: v.non_serve,
+    )
+
+    def _stato(voce):
+        if not voce.confermato:
+            return "Da fare"
+        if voce.esito == ChiusuraVoce.ESITO_AL_POSTO:
+            return f"Fatta al posto di {voce.responsabile or 'nessuno'}"
+        return voce.get_esito_display()
+
     righe = [
         [
             voce.ordine,
             voce.descrizione,
             str(voce.responsabile) if voce.responsabile_id else "—",
-            "Confermato" if voce.confermato else "Da fare",
+            _stato(voce),
             str(voce.confermato_da) if voce.confermato_da_id else "—",
             timezone.localtime(voce.confermato_il).strftime("%d/%m/%Y %H:%M") if voce.confermato_il else "—",
             voce.note or "",
@@ -617,6 +679,7 @@ def riepilogo_pdf(evento: ChiusuraEvento) -> tuple[str, bytes]:
         for voce in voci
     ]
     confermate = sum(1 for v in voci if v.confermato)
+    non_servono = sum(1 for v in voci if v.non_serve)
     totali = len(voci)
     periodo = f"{evento.data_inizio:%d/%m/%Y}"
     if evento.data_fine:
@@ -625,10 +688,12 @@ def riepilogo_pdf(evento: ChiusuraEvento) -> tuple[str, bytes]:
         f"{periodo} · {evento.get_stato_display()} · completamento {confermate}/{totali} "
         f"({round(confermate * 100 / totali) if totali else 0}%)"
     )
+    if non_servono:
+        sottotitolo += f" · di cui {non_servono} non necessari{'a' if non_servono == 1 else 'e'} questa volta"
     pdf = render_table_pdf(
         title=f"Checklist chiusura — {evento.nome}",
         subtitle=sottotitolo,
-        headers=["Ord.", "Mansione", "Responsabile", "Stato", "Confermato da", "Quando", "Note"],
+        headers=["Ord.", "Mansione", "Responsabile", "Esito", "Chiusa da", "Quando", "Note"],
         rows=righe,
     )
     nome = get_valid_filename(f"checklist_{evento.nome}_{evento.data_inizio:%Y%m%d}") or "checklist"
