@@ -727,7 +727,7 @@ Guida completa: [`deployment/README_DEPLOY_IIS_WINDOWS.md`](deployment/README_DE
 
 ### Creazione del pacchetto di release
 
-`deployment\scripts\package-release.ps1` esporta il **branch di release** (`release/prod` di default, `-Branch` per cambiarlo), **non** la cartella di lavoro: il codice non committato non finisce mai in un pacchetto.
+Comando da usare: `& "C:\Dev\Portale Novicrom\pacchetto.ps1"` (fa tutti i passi e verifica lo zip). Sotto, `deployment\scripts\package-release.ps1` esporta il **branch di release** (`release/prod` di default, `-Branch` per cambiarlo), **non** la cartella di lavoro: il codice non committato non finisce mai in un pacchetto.
 
 Il percorso obbligatorio di integrazione è **feature → main → release/prod**: prima integrare e verificare in `main`, poi promuovere `main` nella release. Non integrare feature direttamente in `release/prod`.
 
