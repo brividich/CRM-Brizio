@@ -55,7 +55,7 @@
   .bz-chip.bad{ background:var(--danger-bg); color:var(--danger); border-color:transparent }
   .bz-x{ border:0; background:none; color:inherit; cursor:pointer; font-size:11px; padding:0 0 0 4px }
   .bz-msg{ margin:0; padding:10px 14px; border-radius:var(--radius); background:var(--danger-bg); color:var(--danger); font-weight:600 }
-  .bz-dlg{ width:min(760px, 94vw); padding:0; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); color:var(--text); box-shadow:var(--shadow) }
+  .bz-dlg{ position:fixed; inset:0; margin:auto; height:fit-content; max-height:92vh; width:min(760px, 94vw); padding:0; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); color:var(--text); box-shadow:var(--shadow) }
   .bz-dlg::backdrop{ background:rgba(15,23,42,.45) }
   .bz-dlg-bd{ display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:14px 16px; max-height:70vh; overflow:auto }
   .bz-dlg-bd .bz-field{ min-width:0 }
@@ -103,7 +103,7 @@ body.theme-dark .bz-kind.url{color:#93c5fd}
           <button type="button" class="bz-filtro" data-filtro="ai_solo_titolo" title="L'Assistente AI e la ricerca leggono solo titolo e descrizione: PDF scansionato, immagine o file troppo grande">AI: solo titolo · {{ conta.ai_solo_titolo }}</button>
           <button type="button" class="bz-filtro" data-filtro="nascosta">Nascoste · {{ conta.nascoste }}</button>
         </div>
-        <select id="bzCat" class="bz-inline" aria-label="Filtra per categoria">
+        <select id="bzCat" class="bz-inline" style="min-width:180px" aria-label="Filtra per categoria">
           <option value="">Tutte le categorie</option>
           {% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
         </select>
