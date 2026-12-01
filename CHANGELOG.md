@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+## 1.26.0 - 2026-12-01
+
+### Release: versione 1.26.0
+- Bump di versione 1.25.0 → 1.26.0 con `tools/bump_version.py`. Il tag `prod-v1.26.0` va messo al deploy.
+
 ### Formazione: `import_asr` non si ferma sulle qualifiche doppie
 - `anagrafica/management/commands/import_asr.py`: in produzione la stessa persona può avere due `DipendenteQualifica` dello stesso tipo (nessun vincolo di unicità) e `update_or_create` si fermava con `MultipleObjectsReturned`, annullando tutto il `--commit` (la prova non se ne accorgeva perché non scriveva). Ora si aggiorna la qualifica più recente, le altre restano come sono e il riepilogo le conta («Qualifiche doppie (stessa persona e tipo)») già nella prova. Stessa protezione sui completamenti doppi (stessa persona, corso e data): si riusa il più vecchio invece di `get_or_create`.
 - `anagrafica/tests.py`: `ImportASRTests.test_import_qualifiche_doppie_non_fermano_il_commit`.
