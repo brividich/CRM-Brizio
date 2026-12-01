@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione: avanzamento della lezione online corretto per chi completa dal corso online o dal link aperto
+- `django_app/anagrafica/services/sessione_online.py`: `_dati_da_altri_canali` collega il percorso al completamento a libretto dell'iscrizione (risposta del link aperto con `record`, iscrizione e-learning con `record_completamento`) e solo dopo per persona: trova anche le partecipazioni dal link aperto non abbinate alla persona; tentativi e slide del percorso esterno, `slide_pct` calcolato sul massimo; `select_related("record_completamento")`.
+- `django_app/anagrafica/views_sessione_online.py`: CSV «Avanzamento» con «Esito» (prima vuoto per chi aveva completato fuori dalla lezione), «Completato con», «Data completamento», «Slide viste (su N)», tentativi del percorso esterno, punteggio senza decimali, «Note».
+- `templates/anagrafica/components/_sessione_online_gestione.html` + nuovo `_sessione_online_fonte.html`: nome → scheda persona; «link aperto» → risposta al quiz, «corso online» → registro e-learning, «registro» → libretto; «senza dettaglio del percorso».
+- Guide `core/guide_moduli/contenuti/anagrafica.py` e `templates/anagrafica/pages/formazione_online_guida.html`, scheda `docs/moduli/anagrafica.md`. Test `tests_sessione_online.py`. Nessuna migrazione.
+
 ### CN-SGI: revisioni scritte in altro modo, codici uniformi, titoli senza «_firmato»
 - Il parser dei nomi file legge come revisione anche «R04_Firmato», «Issue 0», «ed_5», «rev00» (mai dentro una parola), toglie dal titolo le sigle dopo la revisione («Rev.23_LF») e lo stato della copia in coda («_firmato», «- Approvato», «_APPROVATO CC+FR», «_Approved»); prefissi dei codici sempre maiuscoli («Mod.016» → «MOD.016»). A parità di revisione vince la copia firmata. `procedure_refresh/management/commands/import_sgi_da_share.py` (`_REV_TOKEN`, `pulisci_titolo`, `uniforma_codice`, `_firmato_rank`, `ripara_revisioni_nel_nome` gestisce anche la copia della stessa revisione e la revisione più recente, `uniforma_nomi_documenti`).
 - Migrazione `procedure_refresh 0019_uniforma_codici_titoli`: in produzione 19 codici «Mod.» → «MOD.» e i titoli con «_firmato»/«Approvato»; la 0018 (stesso parser) sistema le revisioni di MO-ID-009.24 (R03/R04 firmate, doppioni disattivati), DPD_MBD (Issue 0), PAI_2024 (ed. 5). Test in `procedure_refresh/tests.py`.
