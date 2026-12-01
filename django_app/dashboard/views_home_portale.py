@@ -1127,6 +1127,7 @@ def _documenti_collegamenti_calcola(role_id, is_admin: bool, preview: bool, sezi
 
 SELF_HELP_NUOVA_GIORNI = 14
 SELF_HELP_COLORE_DEFAULT = "#1f4f86"
+SAPERE_PER_TE_RISORSE = 6  # risorse nuove nel riquadro «Per te» della stanza Sapere
 SAPERE_CATALOGHI_HOME = 8  # copertine dei cataloghi nella stanza; gli altri in /sapere/
 
 
@@ -1397,6 +1398,20 @@ def home_portale(request: HttpRequest) -> HttpResponse:
             sapere_cataloghi = [*sapere_cataloghi[:1], scheda_dispense, *sapere_cataloghi[1:]] if sapere_sgi else [scheda_dispense, *sapere_cataloghi]
     except Exception:
         logger.exception("home: catalogo «Corsi e dispense» non disponibile")
+    # Stanza Sapere: risorse nuove per «Per te», sigle delle copertine dei documenti.
+    self_help_nuove = [
+        {**it, "categoria": g["name"], "colore": g["colore"]}
+        for g in self_help for it in g["items"] if it.get("is_new")
+    ][:SAPERE_PER_TE_RISORSE]
+    try:
+        from core.sapere import sigla_da_titolo
+
+        bacheca_groups = [
+            {**g, "items": [{**it, "sigla": it.get("sigla") or sigla_da_titolo(it.get("title", ""))} for it in g["items"]]}
+            for g in bacheca_groups
+        ]
+    except Exception:
+        logger.exception("home: sigle dei documenti non calcolate")
     sicurezza = _sicurezza(legacy_user)
     home_prefs = _home_prefs(request.user)
     riquadri = _riquadri_offerti(request)
@@ -1448,6 +1463,9 @@ def home_portale(request: HttpRequest) -> HttpResponse:
         "cose_da_gestire_differita": differita,
         "bacheca_groups":     bacheca_groups,
         "self_help_groups":   self_help,
+        "self_help_nuove":    self_help_nuove,
+        "self_help_nuova_giorni": SELF_HELP_NUOVA_GIORNI,
+        "sapere_n_categorie": len(self_help) + len(bacheca_groups),
         "self_help_total":    sum(len(g["items"]) for g in self_help) + len(sapere_cataloghi),
         "sapere_cataloghi":   sapere_cataloghi[:SAPERE_CATALOGHI_HOME],
         "sapere_sgi":         sapere_sgi,

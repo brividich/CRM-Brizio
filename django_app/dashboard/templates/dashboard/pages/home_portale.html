@@ -16,7 +16,7 @@ Guida in-app: dashboard/guida.py (pulsante «? Guida»).
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'core/css/home_portale.css' %}">
 <link rel="stylesheet" href="{% static 'core/css/mie_attivita.css' %}?v=20261105c">
-<link rel="stylesheet" href="{% static 'core/css/home_stanze.css' %}?v=7">
+<link rel="stylesheet" href="{% static 'core/css/home_stanze.css' %}?v=8">
 {% endblock %}
 
 {% block content %}
@@ -238,34 +238,64 @@ Guida in-app: dashboard/guida.py (pulsante «? Guida»).
 
     {# ── SAPERE ── #}
     <section class="hs-room" id="hs-room-sapere" role="tabpanel" aria-labelledby="hs-tab-sapere" hidden>
-      {% if sapere_sgi %}
+      <div class="hp-card" data-sapere-cerca data-api-url="{% url 'api_global_search' %}" data-docs-url="{% url 'ai_assistant:api_cerca_documenti' %}" data-ai-url="{% url 'ai_assistant:chat' %}">
+        <header class="hp-card-h">
+          <div>
+            <h3 class="hp-card-t">Cerca in Sapere</h3>
+            <p class="hp-card-s">Procedure, guide, documenti, risorse self-help e dispense, anche dentro i PDF. Vedi solo quello che puoi aprire.</p>
+          </div>
+        </header>
+        <div class="hs-pad">
+          <form class="hs-sp-form" role="search" onsubmit="return false">
+            <input type="search" class="hs-sp-input" placeholder="Scrivi una parola, un codice o una domanda" aria-label="Cerca in Sapere" autocomplete="off" minlength="2">
+          </form>
+          <p class="hs-sp-stato" aria-live="polite"></p>
+          <ul class="hp-list hs-sp-res" hidden></ul>
+        </div>
+      </div>
+
+      {% if sapere_sgi.nuove or sapere_sgi.da_leggere or self_help_nuove %}
       <div class="hp-card">
         <header class="hp-card-h">
           <div>
-            <h3 class="hp-card-t">CN-SGI · Procedure</h3>
-            <p class="hp-card-s">{% if sapere_sgi.da_leggere %}<a href="{{ sapere_sgi.url_letture }}">{{ sapere_sgi.da_leggere }} da leggere per te</a> · {% endif %}Nuove revisioni degli ultimi 30 giorni</p>
+            <h3 class="hp-card-t">Per te</h3>
+            <p class="hp-card-s">{% if sapere_sgi.da_leggere %}<a href="{{ sapere_sgi.url_letture }}">{{ sapere_sgi.da_leggere }} procedur{{ sapere_sgi.da_leggere|pluralize:"a,e" }} da leggere</a> · {% endif %}Nuove revisioni CN-SGI degli ultimi 30 giorni e risorse nuove degli ultimi {{ self_help_nuova_giorni }} giorni</p>
           </div>
-          <a href="{{ sapere_sgi.url }}" class="hp-card-link">Apri la libreria →</a>
+          {% if sapere_sgi %}<a href="{{ sapere_sgi.url }}" class="hp-card-link">Apri la libreria →</a>{% endif %}
         </header>
-        <div class="hs-pad">
-          <form action="{{ sapere_sgi.url_cerca }}" method="get" role="search" style="display:flex;gap:8px;margin-bottom:10px">
-            <input type="search" name="q" class="hp-search-input" placeholder="Cerca nelle procedure: codice, titolo o frase" aria-label="Cerca nelle procedure" style="flex:1;min-width:0;padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text)">
-            <button class="btn btn-secondary btn-sm" type="submit">Cerca</button>
-          </form>
-          {% if sapere_sgi.nuove %}
-          <ul class="hp-list">
-            {% for r in sapere_sgi.nuove %}<li><a href="{{ r.href }}"><span class="hp-list-t"><b style="font-family:ui-monospace,Menlo,monospace">{{ r.doc.code }}</b> {{ r.doc.title }}</span>{% if r.rev.revision_code %}<span class="hp-list-m">Rev.{{ r.rev.revision_code }}</span>{% endif %}</a></li>{% endfor %}
-          </ul>
-          {% else %}<p class="hp-empty">Nessuna nuova revisione negli ultimi 30 giorni.</p>{% endif %}
+        <div class="hs-lib hs-pad">
+          {% for r in sapere_sgi.nuove %}
+            <a class="hs-book" href="{{ r.href }}" title="{{ r.doc.title }}">
+              <span class="hs-cover" style="--cover:#002b5c">
+                <span class="hs-cover-k">CN-SGI</span>
+                <span class="hs-cover-g">{{ r.doc.code }}</span>
+                <span class="hs-cover-k">{% if r.rev.revision_code %}Rev.{{ r.rev.revision_code }}{% endif %}</span>
+              </span>
+              <span class="hs-book-t">{{ r.doc.title }} <span class="hs-new">NUOVA</span></span>
+            </a>
+          {% endfor %}
+          {% for it in self_help_nuove %}
+            <a class="hs-book" href="{{ it.href }}"{% if it.open_in_new_tab %} target="_blank" rel="noopener"{% endif %}{% if it.description %} title="{{ it.description }}"{% endif %}>
+              <span class="hs-cover{% if it.copertina %} has-img{% endif %}" style="--cover:{{ it.colore }}{% if it.copertina %};--cover-img:url('{{ it.copertina }}'){% endif %}">
+                <span class="hs-cover-k">{{ it.categoria }}</span>
+                <span class="hs-cover-g">{% if not it.copertina %}{{ it.sigla }}{% endif %}</span>
+                <span class="hs-cover-k">{{ it.kind_label }}</span>
+              </span>
+              <span class="hs-book-t">{{ it.title }} <span class="hs-new">NUOVA</span></span>
+              {% if it.description %}<span class="hs-book-d">{{ it.description }}</span>{% endif %}
+            </a>
+          {% endfor %}
+          {% if not sapere_sgi.nuove and not self_help_nuove %}<p class="hp-empty">Nessuna novità: le letture da fare sono nel collegamento qui sopra.</p>{% endif %}
         </div>
       </div>
       {% endif %}
+
       {% if sapere_cataloghi %}
       <div class="hp-card">
         <header class="hp-card-h">
           <div>
-            <h3 class="hp-card-t">Cataloghi</h3>
-            <p class="hp-card-s">Guide, documenti e collegamenti raccolti per argomento</p>
+            <h3 class="hp-card-t">Percorsi</h3>
+            <p class="hp-card-s">Cataloghi per argomento, libreria CN-SGI e dispense dei corsi</p>
           </div>
           <a href="{% url 'sapere_cataloghi' %}" class="hp-card-link">{% if sapere_cataloghi_altri %}Tutti i cataloghi (+{{ sapere_cataloghi_altri }}) →{% else %}Tutti i cataloghi →{% endif %}</a>
         </header>
@@ -278,17 +308,19 @@ Guida in-app: dashboard/guida.py (pulsante «? Guida»).
       <div class="hp-card">
         <header class="hp-card-h">
           <div>
-            <h3 class="hp-card-t">Risorse self-help</h3>
-            <p class="hp-card-s">Guide, manuali e video per fare da sé</p>
+            <h3 class="hp-card-t">Consultazione</h3>
+            <p class="hp-card-s">Risorse self-help e documenti aziendali</p>
           </div>
-          {% if self_help_groups|length > 1 %}
-          <div class="hs-chips" role="group" aria-label="Filtra per categoria">
+          <a href="{% url 'bacheca' %}" class="hp-card-link">Apri tutti →</a>
+        </header>
+        {% if self_help_groups or bacheca_groups %}
+          {% if sapere_n_categorie > 1 %}
+          <div class="hs-chips hs-pad hs-sp-chips" role="group" aria-label="Filtra per categoria">
             <button type="button" class="hs-chip on" data-shelf="">Tutte</button>
             {% for g in self_help_groups %}<button type="button" class="hs-chip" data-shelf="{{ g.slug }}">{{ g.name }}</button>{% endfor %}
+            {% for g in bacheca_groups %}<button type="button" class="hs-chip" data-shelf="doc-{{ g.slug }}">{{ g.name }}</button>{% endfor %}
           </div>
           {% endif %}
-        </header>
-        {% if self_help_groups %}
           <div class="hs-lib hs-pad">
             {% for g in self_help_groups %}
               {% for it in g.items %}
@@ -303,44 +335,24 @@ Guida in-app: dashboard/guida.py (pulsante «? Guida»).
                 </a>
               {% endfor %}
             {% endfor %}
-          </div>
-        {% else %}
-          <p class="hp-empty">Nessuna risorsa self-help pubblicata.<br><span class="hp-docs-empty-hint">L'amministrazione può aggiungerne da Admin portale → Documenti &amp; Collegamenti, con una categoria di tipo «Risorse self-help».</span></p>
-        {% endif %}
-      </div>
-
-      <div class="hp-card hp-docs-card">
-        <header class="hp-card-h">
-          <div>
-            <h3 class="hp-card-t">Documenti &amp; Collegamenti</h3>
-            <p class="hp-card-s">Risorse utili, gestite dall'amministrazione</p>
-          </div>
-          <a href="{% url 'bacheca' %}" class="hp-card-link">Apri tutti →</a>
-        </header>
-        <div class="hp-docs hs-docs">
-          {% for cat in bacheca_groups %}
-            <div class="hp-docs-cat">
-              <div class="hp-docs-cat-h">
-                <span class="hp-docs-cat-nm">{{ cat.name }}</span>
-                <span class="hp-docs-cat-ct">{{ cat.items|length }}</span>
-              </div>
-              {% for it in cat.items %}
-                <a class="hp-doc k-{{ it.kind }}" href="{{ it.href }}"
-                   {% if it.open_in_new_tab %}target="_blank" rel="noopener"{% endif %}>
-                  <span class="hp-doc-ic" aria-hidden="true">{{ it.kind_label|slice:":1" }}</span>
-                  <span class="hp-doc-bd">
-                    <span class="hp-doc-t">{{ it.title }}</span>
-                    <span class="hp-doc-d">{{ it.description }}</span>
+            {% for g in bacheca_groups %}
+              {% for it in g.items %}
+                <a class="hs-book" data-shelf="doc-{{ g.slug }}" href="{{ it.href }}"{% if it.open_in_new_tab %} target="_blank" rel="noopener"{% endif %}{% if it.description %} title="{{ it.description }}"{% endif %}>
+                  <span class="hs-cover" style="--cover:#475569">
+                    <span class="hs-cover-k">{{ g.name }}</span>
+                    <span class="hs-cover-g">{{ it.sigla }}</span>
+                    <span class="hs-cover-k">{{ it.kind_label }}</span>
                   </span>
-                  <span class="hp-doc-kind">{{ it.kind_label }}</span>
+                  <span class="hs-book-t">{{ it.title }}</span>
+                  {% if it.description %}<span class="hs-book-d">{{ it.description }}</span>{% endif %}
                 </a>
               {% endfor %}
-              {% if cat.more %}<a class="hp-doc-more" href="{% url 'bacheca' %}#{{ cat.slug }}">+{{ cat.more }} altri →</a>{% endif %}
-            </div>
-          {% empty %}
-            <p class="hp-empty hp-docs-empty">Nessun documento o collegamento pubblicato.<br><span class="hp-docs-empty-hint">L'amministrazione può aggiungerne dalla gestione bacheca.</span></p>
-          {% endfor %}
-        </div>
+              {% if g.more %}<a class="hs-book hs-sp-more" data-shelf="doc-{{ g.slug }}" href="{% url 'bacheca' %}#{{ g.slug }}"><span class="hs-cover" style="--cover:#94a3b8"><span class="hs-cover-k">{{ g.name }}</span><span class="hs-cover-g">+{{ g.more }}</span><span class="hs-cover-k">altri</span></span><span class="hs-book-t">Altri {{ g.more }} in bacheca →</span></a>{% endif %}
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="hp-empty">Nessuna risorsa o documento pubblicato.<br><span class="hp-docs-empty-hint">L'amministrazione può aggiungerne da Admin portale → Documenti &amp; Collegamenti.</span></p>
+        {% endif %}
       </div>
     </section>
 
@@ -486,6 +498,56 @@ Guida in-app: dashboard/guida.py (pulsante «? Guida»).
       chips.forEach(function(x){ x.classList.toggle('on', x === c); });
       books.forEach(function(b){ b.hidden = !!k && b.getAttribute('data-shelf') !== k; });
     });
+  });
+})();
+
+/* Sapere: «Cerca in Sapere» con la ricerca globale (risorse, procedure) e l'indice dei documenti. */
+(function(){
+  var box = document.querySelector('[data-sapere-cerca]');
+  if (!box) return;
+  var input = box.querySelector('.hs-sp-input'), lista = box.querySelector('.hs-sp-res'), stato = box.querySelector('.hs-sp-stato');
+  var API = box.getAttribute('data-api-url'), DOCS = box.getAttribute('data-docs-url'), AI = box.getAttribute('data-ai-url');
+  var TIPI = {sapere: 'Sapere', procedura: 'Procedura'};
+  var timer = null, giro = 0;
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function riga(label, sotto, tipo, url){
+    return '<li><a href="' + esc(url || '#') + '"><span class="hp-list-t"><b>' + esc(label) + '</b>' + (sotto ? ' · ' + esc(sotto) : '') + '</span><span class="hp-list-m">' + esc(tipo) + '</span></a></li>';
+  }
+  /* Lo stesso documento può arrivare dalla ricerca e dall'indice: confronto sul titolo senza «Sapere · ». */
+  function chiave(t){ return String(t || '').replace(/^(Catalogo Sapere|Sapere|Dispensa) · /, '').trim().toLowerCase(); }
+  function json(url){ return fetch(url, {credentials: 'same-origin', headers: {'Accept': 'application/json'}}).then(function(r){ return r.ok ? r.json() : {}; }).catch(function(){ return {}; }); }
+  function cerca(q){
+    var mio = ++giro;
+    stato.textContent = 'Cerco…';
+    Promise.all([
+      json(API + '?q=' + encodeURIComponent(q)),
+      q.length >= 3 ? json(DOCS + '?q=' + encodeURIComponent(q)) : Promise.resolve({})
+    ]).then(function(ris){
+      if (mio !== giro) return;
+      var html = '', visti = {}, n = 0;
+      (ris[0].results || []).forEach(function(r){
+        if (!TIPI[r.tipo] || visti[r.url]) return;
+        visti[r.url] = 1; visti['t:' + chiave(r.label)] = 1; n++;
+        html += riga(r.label, r.sub, TIPI[r.tipo], r.url);
+      });
+      (ris[1].results || []).forEach(function(r){
+        if ((r.url && visti[r.url]) || visti['t:' + chiave(r.label)]) return;
+        if (r.url) visti[r.url] = 1;
+        visti['t:' + chiave(r.label)] = 1;
+        n++;
+        html += riga(r.label, r.preview, r.tipo, r.url || (AI + '?q=' + encodeURIComponent(q)));
+      });
+      html += riga('Chiedi all’Assistente: «' + q + '»', '', 'AI', AI + '?q=' + encodeURIComponent(q));
+      lista.innerHTML = html;
+      lista.hidden = false;
+      stato.textContent = n ? '' : (ris[1].stato === 'in_preparazione' ? 'Indice dei documenti in preparazione: riprova tra poco.' : 'Nessun risultato: prova con altre parole o chiedi all’Assistente.');
+    });
+  }
+  input.addEventListener('input', function(){
+    var q = input.value.trim();
+    clearTimeout(timer);
+    if (q.length < 2) { lista.hidden = true; lista.innerHTML = ''; stato.textContent = ''; giro++; return; }
+    timer = setTimeout(function(){ cerca(q); }, 250);
   });
 })();
 
