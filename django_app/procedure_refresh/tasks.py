@@ -353,6 +353,10 @@ def run_assignment_lifecycle(**kwargs) -> dict:
 _AUTO_SYNC_FLAG = "pr_sgi_auto_sync_attivo"
 _LAST_SYNC_KEY = "pr_sgi_last_sync"
 _ESCLUSI_KEY = "pr_sgi_esclusi"
+# Documenti attivi il cui file non è più nella cartella (ultimo controllo): «Da rivedere» li elenca.
+MANCANTI_KEY = "pr_sgi_mancanti"
+# Nomi file non leggibili già segnalati per mail (per non riscriverli a ogni giro).
+_AVVISATI_KEY = "pr_sgi_nomi_avvisati"
 # Da dove riprendere la sync troncata dal budget (codice documento).
 _RIPRENDI_DA_KEY = "pr_sgi_sync_riprendi_da"
 # Il worker django-q chiude il task a 120 s: si resta sotto, il resto al giro dopo.
@@ -492,6 +496,7 @@ def _sgi_auto_sync(result: dict, *, force: bool, reindex: bool, origine: str | N
         run_id = now.strftime("%Y%m%d%H%M%S")
         origine_log = origine or ("manuale" if force else "auto")
 
+        da_avvisare: list[dict] = []
         riprendi_da = str(SiteConfig.get(_RIPRENDI_DA_KEY, "") or "").strip()
         ordinati = _ordina_per_priorita(safe, riprendi_da)
         prossimo = ""
@@ -514,6 +519,9 @@ def _sgi_auto_sync(result: dict, *, force: bool, reindex: bool, origine: str | N
                     old_rev = cur.revision_code if cur else ""
 
                 doc_state, rev_created = upsert_candidate(info)
+                if doc_state == "created" or rev_created:
+                    if nome_da_sistemare(info):
+                        da_avvisare.append(info)
                 if doc_state == "created":
                     result["created"] += 1
                 elif doc_state == "updated":
@@ -544,6 +552,9 @@ def _sgi_auto_sync(result: dict, *, force: bool, reindex: bool, origine: str | N
                            "Presa visione: documento da cui riprendere la sync SGI troncata dal budget.")
         except Exception:
             logger.warning("run_sgi_auto_sync: punto di ripresa non salvato", exc_info=True)
+
+        if da_avvisare:
+            result["nomi_avvisati"] = avvisa_nomi_da_sistemare(da_avvisare)
 
         # Persisti l'esito per la card dashboard.
         payload = {
@@ -663,6 +674,50 @@ def run_sgi_estrazione_un_documento(revision_id: int, coda: list[int] | None = N
     return result
 
 
+def nome_da_sistemare(info: dict) -> str:
+    """Perché il nome del file non si legge bene ("" se va bene): niente revisione, oppure
+    nome libero senza codice SGI e di nessuna famiglia nota."""
+    if info.get("fallback") and not info.get("famiglia"):
+        return "nome senza codice SGI"
+    if not str(info.get("revision") or "").strip():
+        return "nome senza revisione («Rev.N»)"
+    return ""
+
+
+def avvisa_nomi_da_sistemare(infos: list[dict]) -> int:
+    """Mail a chi gestisce (destinatari del riepilogo dei solleciti) per i file appena entrati
+    con un nome che non si legge bene. Ogni file una volta sola. Ritorna i file segnalati."""
+    try:
+        from core.email_utils import send_hub_mail
+        from core.models import SiteConfig
+        from procedure_refresh.reminder_config import get_reminder_config
+
+        destinatari = get_reminder_config().get("digest_destinatari") or []
+        if not destinatari:
+            return 0
+        try:
+            gia = set(json.loads(SiteConfig.get(_AVVISATI_KEY, "") or "[]"))
+        except (TypeError, ValueError):
+            gia = set()
+        nuovi = [i for i in infos if i.get("file_name") and i["file_name"] not in gia]
+        if not nuovi:
+            return 0
+        righe = ["Nella cartella SGI sono entrati file con un nome che il portale non legge bene.",
+                 "Rinominandoli (codice, «Rev.N», titolo) al controllo successivo entrano corretti.", ""]
+        for i in nuovi:
+            righe.append(f"- {i['file_name']}: {nome_da_sistemare(i)}")
+        righe += ["", "Elenco completo con il nome suggerito:",
+                  portal_link("/procedure-refresh/admin/da-rivedere/#nomi") or "/procedure-refresh/admin/da-rivedere/#nomi"]
+        oggetto = f"CN-SGI: {len(nuovi)} file con il nome da sistemare"
+        send_hub_mail(oggetto, "\n".join(righe), destinatari, title=oggetto, email_type="CN-SGI")
+        SiteConfig.set(_AVVISATI_KEY, json.dumps(sorted(gia | {i["file_name"] for i in nuovi})[-2000:]),
+                       "CN-SGI: nomi file non leggibili già segnalati per mail.")
+        return len(nuovi)
+    except Exception:
+        logger.exception("avvisa_nomi_da_sistemare: invio fallito")
+        return 0
+
+
 def run_sgi_share_check(**kwargs) -> dict:
     """Confronta la share SGI col DB e apre/risolve una Issue se ci sono documenti
     nuovi o con revisione più alta da importare. Ritorna un riepilogo (per i log/test).
@@ -688,6 +743,16 @@ def run_sgi_share_check(**kwargs) -> dict:
         if drift.get("missing_saltati"):
             result["missing_saltati"] = True
             logger.warning("run_sgi_share_check: %s", drift.get("missing_motivo", ""))
+
+        if not drift.get("missing_saltati"):
+            try:
+                from core.models import SiteConfig
+
+                SiteConfig.set(MANCANTI_KEY, json.dumps([
+                    {"code": m.get("code", ""), "path": (m.get("source_path", "") or "")[:300]} for m in missing[:300]
+                ]), "CN-SGI: documenti attivi il cui file non è più nella cartella SGI (ultimo controllo).")
+            except Exception:
+                logger.warning("run_sgi_share_check: elenco dei mancanti non salvato", exc_info=True)
 
         # Cataloga a log i documenti spariti (evidenza ISO "prevenire uso di obsoleti"),
         # con dedup: non riscrivere lo stesso codice se già loggato negli ultimi 30 gg.

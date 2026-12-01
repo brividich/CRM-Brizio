@@ -8,6 +8,15 @@ Area **Qualità** · URL `/procedure-refresh/` · codice [`django_app/procedure_
 
 **CN-SGI** (dal 11/11/2026, prima «Refresh procedure»): la libreria delle procedure del sistema di gestione integrato che stanno nella cartella di rete `\\novisrv\sistema gestione integrato` (sola lettura). Scaffali per certificazione, ricerca nel testo dei PDF in vigore, scheda documento con collegamenti, «chi vede cosa» per ruolo; dal 30/11/2026 la rilettura è un modulo a parte, **Refresh procedure** (stessa app, vedi sotto).
 
+## Cura dei nomi della cartella (01/12/2026)
+
+- Titolo e tipo seguono il nome del file (solo documenti figli dell'import e con `nome_bloccato=False`); la correzione a mano dalla scheda documento accende `nome_bloccato`.
+- Tipi: MT, MTSI, PDQ (piano della qualità), DVR (DVR/PEI), MOE, MOID, ALTRO (`tipo_da_nome`).
+- Codici corti per i documenti diversi con lo stesso codice (`codice_variante`: «MOD.007-D»); stesso file con codice nuovo = rinomina, non doppione.
+- «Da rivedere»: «Non più nella cartella» (da `pr_sgi_mancanti`, scritto dal controllo della cartella) con «Archivia»; «Nomi da sistemare» con il nome suggerito.
+- Mail «CN-SGI: N file con il nome da sistemare» ai destinatari del riepilogo dei solleciti (`pr_reminder_digest_destinatari`), una volta per file (`pr_sgi_nomi_avvisati`).
+- Migrazione 0020 per i documenti esistenti.
+
 ## Nomi file con «_Rev.N» (01/12/2026)
 
 Riconosciute anche «R04», «Issue N», «ed_N», «rev00»; titoli senza sigle dopo la revisione e senza stato della copia («_firmato», «Approvato», «Approved»); prefissi dei codici maiuscoli (`uniforma_codice`). Migrazione 0019 per i documenti esistenti. A parità di revisione la sync tiene la copia firmata.

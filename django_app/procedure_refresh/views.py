@@ -679,7 +679,11 @@ def document_form(request, pk: int | None = None):
     document = get_object_or_404(ProcedureDocument, pk=pk) if pk else None
 
     if request.method == "POST":
-        code = request.POST.get("code", "").strip().upper()
+        # Maiuscolo solo per i documenti nuovi: quelli della cartella tengono il codice letto
+        # dal nome del file («PdQ CN_01.23»), se no la sincronizzazione non li ritrova.
+        code = request.POST.get("code", "").strip()
+        if pk is None:
+            code = code.upper()
         title = request.POST.get("title", "").strip()
         category = request.POST.get("category", "").strip()
         document_type = request.POST.get("document_type", "MT").strip()
@@ -687,6 +691,10 @@ def document_form(request, pk: int | None = None):
         description = request.POST.get("description", "").strip()
         is_active = bool(request.POST.get("is_active"))
         requires_acknowledgement = bool(request.POST.get("requires_acknowledgement"))
+        nome_bloccato = bool(request.POST.get("nome_bloccato"))
+        if document is not None and (title != document.title or document_type != document.document_type):
+            # Titolo o tipo cambiati a mano: la sincronizzazione non li riporta a quelli del nome file.
+            nome_bloccato = True
 
         # Campi prima revisione (solo creazione nuovo documento)
         is_new = pk is None
@@ -742,6 +750,7 @@ def document_form(request, pk: int | None = None):
             document.description = description
             document.is_active = is_active
             document.requires_acknowledgement = requires_acknowledgement
+            document.nome_bloccato = nome_bloccato
             with transaction.atomic():
                 document.save()
                 if with_revision:
@@ -892,6 +901,10 @@ def revision_form(request, doc_pk: int, pk: int | None = None):
         else:
             if revision is None:
                 revision = ProcedureRevision(document=document, published_by=request.user)
+            if revision.pk and revision.revision_code != revision_code and revision.source_type == "fileserver":
+                # Revisione corretta a mano: la sincronizzazione non ne crea un'altra per lo stesso file.
+                document.nome_bloccato = True
+                document.save(update_fields=["nome_bloccato", "updated_at"])
             revision.revision_code = revision_code
             revision.revision_date = revision_date
             revision.effective_date = effective_date

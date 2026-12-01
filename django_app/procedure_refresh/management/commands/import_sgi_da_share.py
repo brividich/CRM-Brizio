@@ -136,8 +136,9 @@ def _fallback_parse(filename: str) -> dict:
         "code": code,
         "revision": revision,
         "title": title,
-        "document_type": DocumentType.ALTRO,
+        "document_type": tipo_da_nome(code, stem),
         "fallback": True,
+        "famiglia": tipo_da_nome(code, stem) != DocumentType.ALTRO,
     }
 
 
@@ -155,14 +156,33 @@ def parse_sgi_filename(filename: str) -> dict | None:
     m_rev = _REV_RE.search(stem)
     revision = _numero_rev(m_rev)
     title = pulisci_titolo(stem[m_code.end():]) or code
-    upper = code.upper()
+    return {"code": code, "revision": revision, "title": title, "document_type": tipo_da_nome(code, stem),
+            "fallback": False}
+
+
+# Famiglie di documenti che non hanno un codice SGI ma si riconoscono dal nome.
+_FAMIGLIE = (
+    (re.compile(r"(?<![A-Za-z])(?:PdQ|Quality\s*Plan)(?![A-Za-z])", re.IGNORECASE), DocumentType.PDQ),
+    (re.compile(r"(?<![A-Za-z])(?:DVR|PEI)(?![A-Za-z])", re.IGNORECASE), DocumentType.DVR),
+    (re.compile(r"^MOE(?![A-Za-z])", re.IGNORECASE), DocumentType.MOE),
+    (re.compile(r"^MO-ID(?![A-Za-z])", re.IGNORECASE), DocumentType.MOID),
+)
+
+
+def tipo_da_nome(code: str, nome: str = "") -> str:
+    """Tipo del documento dal codice (MT, MTSI) o, per i nomi liberi, dalla famiglia
+    riconosciuta nel nome (piano della qualità, DVR/PEI, MOE, MO-ID)."""
+    upper = (code or "").upper()
     if upper.startswith("MTSI"):
-        doc_type = DocumentType.MTSI
-    elif upper.startswith("MT"):
-        doc_type = DocumentType.MT
-    else:
-        doc_type = DocumentType.ALTRO
-    return {"code": code, "revision": revision, "title": title, "document_type": doc_type, "fallback": False}
+        return DocumentType.MTSI
+    if upper.startswith("MT"):
+        return DocumentType.MT
+    if re.match(r"(IDOR|IDPR|IDP|MOD|MSG|MQ|PQ|PG|IO)[\s.\d]", upper):
+        return DocumentType.ALTRO
+    for regex, tipo in _FAMIGLIE:
+        if regex.search(nome or code or ""):
+            return tipo
+    return DocumentType.ALTRO
 
 
 def _category_from_path(path: Path, root: Path) -> str:
@@ -276,16 +296,40 @@ def dedup_candidates(parsed: list[dict]) -> tuple[list[dict], list[dict]]:
             (d for d in per_title_winners if _rev_int(d) == max_rev),
             key=lambda d: d["file_name"],
         )
-        for w in per_title_winners:
+        usate: set[str] = set()
+        for w in sorted(per_title_winners, key=lambda d: d["file_name"]):
             if w is primary:
                 w["code"] = code
             else:
-                w["code"] = _safe_code(f"{code} {w.get('title', '')}".strip())
+                w["code"] = codice_variante(code, w.get("title", ""), primary.get("title", ""), usate)
                 w["disambiguated_from"] = code
             candidates.append(w)
 
     candidates.sort(key=lambda d: d["code"])
     return candidates, conflicts
+
+
+def codice_variante(code: str, titolo: str, titolo_principale: str, usate: set[str] | None = None) -> str:
+    """Codice corto per un documento diverso che ha lo stesso codice di un altro nella cartella:
+    «MOD.007» + «D - Scheda Utensili TNC» → «MOD.007-D», «MOD.185» + «ENG - NDA…» → «MOD.185-ENG».
+    La sigla è la prima parola breve del titolo che non c'è nel titolo del documento principale;
+    se non ce n'è una, una lettera (B, C, …)."""
+    usate = usate if usate is not None else set()
+    parole_principale = {p.lower() for p in re.split(r"[\s_\-]+", titolo_principale or "") if p}
+    sigla = ""
+    for parola in re.split(r"[\s_\-]+", titolo or ""):
+        pulita = re.sub(r"[^A-Za-z0-9]", "", parola)
+        if pulita and len(pulita) <= 6 and pulita.lower() not in parole_principale:
+            sigla = pulita.upper()
+            break
+    candidati = [sigla] if sigla else []
+    candidati += [chr(c) for c in range(ord("B"), ord("Z") + 1)]
+    for s in candidati:
+        nuovo = _safe_code(f"{code}-{s}")
+        if nuovo.upper() not in usate:
+            usate.add(nuovo.upper())
+            return nuovo
+    return _safe_code(f"{code} {titolo}".strip())
 
 
 def sgi_extensions() -> set[str]:
@@ -366,6 +410,7 @@ def upsert_candidate(info: dict) -> tuple[str, bool]:
     ``import_sgi_da_share`` sia dal task di sincronizzazione automatica
     ``run_sgi_auto_sync``.
     """
+    _rinomina_se_stesso_file(info)
     doc, doc_created = ProcedureDocument.objects.get_or_create(
         code=info["code"],
         defaults={
@@ -391,6 +436,15 @@ def upsert_candidate(info: dict) -> tuple[str, bool]:
         if "sezione" in info and doc.sezione != info["sezione"]:
             doc.sezione = info["sezione"]
             campi.append("sezione")
+        # Titolo e tipo seguono il nome del file, se nessuno li ha scelti a mano e il
+        # documento è tutto della cartella (mai in presa visione né assegnato).
+        if not doc.nome_bloccato and (info.get("title") or info.get("document_type")) and _doc_is_import_child(doc):
+            if info.get("title") and doc.title != info["title"]:
+                doc.title = info["title"][:300]
+                campi.append("title")
+            if info.get("document_type") and doc.document_type != info["document_type"]:
+                doc.document_type = info["document_type"]
+                campi.append("document_type")
         if campi:
             doc.save(update_fields=[*campi, "updated_at"])
 
@@ -403,6 +457,18 @@ def upsert_candidate(info: dict) -> tuple[str, bool]:
         file_date = timezone.localdate()
         file_hash = ""
 
+    if doc.nome_bloccato and not doc_created:
+        # Revisione corretta a mano: lo stesso file resta quella revisione, senza crearne una
+        # «nuova» perché il nome dice un'altra cosa.
+        corrente = doc.revisions.filter(is_current=True).first()
+        if corrente is not None and corrente.file_name == info["file_name"]:
+            if corrente.source_path == info["path"] and corrente.file_hash == file_hash and file_hash:
+                return "unchanged", False
+            corrente.source_type = SourceType.FILESERVER
+            corrente.source_path = info["path"]
+            corrente.file_hash = file_hash
+            corrente.save()
+            return doc_state, False
     _adotta_revisione_senza_codice(doc, info)
     rev, rev_created = ProcedureRevision.objects.get_or_create(
         document=doc,
@@ -438,6 +504,28 @@ def upsert_candidate(info: dict) -> tuple[str, bool]:
         rev.is_current = True
     rev.save()
     return doc_state, rev_created
+
+
+def _rinomina_se_stesso_file(info: dict) -> bool:
+    """Il codice letto dal nome è cambiato (regole del parser nuove: codici corti, prefissi
+    maiuscoli) ma il file è lo stesso di un documento già in libreria: si rinomina quello
+    invece di crearne un doppione."""
+    if not info.get("file_name") or ProcedureDocument.objects.filter(code__iexact=info["code"]).exists():
+        return False
+    rev = (
+        ProcedureRevision.objects.filter(
+            is_current=True, file_name=info["file_name"], source_type=SourceType.FILESERVER,
+            document__is_active=True, document__requires_acknowledgement=False,
+        )
+        .select_related("document")
+        .first()
+    )
+    if rev is None or (info.get("path") and rev.source_path and rev.source_path != info["path"]):
+        return False
+    doc = rev.document
+    doc.code = info["code"]
+    doc.save(update_fields=["code", "updated_at"])
+    return True
 
 
 def _adotta_revisione_senza_codice(doc, info: dict) -> bool:
@@ -547,6 +635,49 @@ def uniforma_nomi_documenti(Documento) -> list[str]:
             doc.title = titolo
             campi.append("title")
         if campi:
+            doc.save(update_fields=[*campi, "updated_at"])
+    return fatti
+
+
+def allinea_documenti_alla_cartella(Documento, Revisione, Assegnazione, *, scrivi: bool = True) -> list[str]:
+    """Migrazione 0020: per i documenti tutti della cartella (file dalla share, nessuna presa
+    visione, mai assegnati, nome non scelto a mano) titolo e tipo come dice il nome del file,
+    e codici corti per i documenti diversi con lo stesso codice («MOD.007 D - Scheda…» →
+    «MOD.007-D»). ``scrivi=False`` dice solo cosa cambierebbe."""
+    fatti: list[str] = []
+    docs = list(Documento.objects.filter(is_active=True))
+    per_codice = {d.code.upper(): d for d in docs}
+    usate = {d.code.upper() for d in Documento.objects.all()}
+    for doc in docs:
+        if getattr(doc, "nome_bloccato", False) or doc.requires_acknowledgement:
+            continue
+        revisioni = list(Revisione.objects.filter(document=doc))
+        cur = next((r for r in revisioni if r.is_current), None)
+        if cur is None or not cur.file_name or any(r.source_type != SourceType.FILESERVER for r in revisioni):
+            continue
+        if Assegnazione.objects.filter(revision__document=doc).exists():
+            continue
+        info = parse_sgi_filename(cur.file_name) or _fallback_parse(cur.file_name)
+        campi = []
+        principale = per_codice.get(info["code"].upper())
+        if (
+            principale is not None and principale.pk != doc.pk
+            and doc.code.upper().startswith(info["code"].upper() + " ")
+            and not _REV_RE.search(doc.code)  # copie con la revisione nel codice: le sistema la 0018
+        ):
+            codice = codice_variante(info["code"], info["title"], principale.title, usate)
+            fatti.append(f"codice {doc.code} → {codice}")
+            doc.code = codice
+            campi.append("code")
+        if info["title"] and doc.title != info["title"]:
+            fatti.append(f"titolo di {doc.code}: «{doc.title}» → «{info['title']}»")
+            doc.title = info["title"][:300]
+            campi.append("title")
+        if info["document_type"] != doc.document_type:
+            fatti.append(f"tipo di {doc.code}: {doc.document_type} → {info['document_type']}")
+            doc.document_type = info["document_type"]
+            campi.append("document_type")
+        if campi and scrivi:
             doc.save(update_fields=[*campi, "updated_at"])
     return fatti
 

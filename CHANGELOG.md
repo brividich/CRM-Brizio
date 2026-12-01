@@ -9,6 +9,15 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### CN-SGI: cura dei nomi della cartella
+- Titolo e tipo seguono il nome del file per i documenti tutti della cartella (mai in presa visione né assegnati), finché nessuno li corregge a mano: `upsert_candidate`, migrazione `procedure_refresh 0020_cartella_tipi_nome_bloccato` (`allinea_documenti_alla_cartella`) per quelli già in libreria (es. Mod.016 «… e Concessione», IDOR 01 Allegato C, MOD.163).
+- Correzione a mano: nuovo campo `ProcedureDocument.nome_bloccato` («Titolo, tipo e revisione scelti a mano») nella scheda documento; si accende da solo quando si cambiano titolo, tipo o revisione e la sync non li tocca più né crea revisioni nuove per lo stesso file. Il codice di un documento esistente non viene più messo in maiuscolo al salvataggio (`views.document_form`, `views.revision_form`, `pages/document_form.html`).
+- Famiglie riconosciute dal nome (`tipo_da_nome`): nuovi tipi «Piano della qualità», «Sicurezza (DVR, PEI)», «MOE», «MO-ID» (`models.DocumentType`).
+- Codici corti per documenti diversi con lo stesso codice: «MOD.007-D», «MOD.088-B», «MOD.185-ENG», «IDOR CN 02-ISMS» (`codice_variante`, `dedup_candidates`); se il codice letto cambia ma il file è lo stesso, la sync rinomina il documento invece di duplicarlo (`_rinomina_se_stesso_file`).
+- «Da rivedere»: «Non più nella cartella» (documenti il cui file non c'è più all'ultimo controllo, con «Archivia», `views_libreria.archivia`, route `admin/da-rivedere/<pk>/archivia/`) e «Nomi da sistemare» (file senza revisione o senza codice SGI, con il nome suggerito e «Correggi»). `tasks.run_sgi_share_check` salva i mancanti in `pr_sgi_mancanti`.
+- Mail ai destinatari del riepilogo dei solleciti quando la sync fa entrare un file con un nome che non si legge (una volta per file): `tasks.nome_da_sistemare`, `tasks.avvisa_nomi_da_sistemare`.
+- Guide: `procedure_refresh/guida.py`, `core/guide_moduli/contenuti/procedure_refresh.py`. Test: `procedure_refresh/test_cura_nomi.py`.
+
 ### Formazione: avanzamento della lezione online corretto per chi completa dal corso online o dal link aperto
 - `django_app/anagrafica/services/sessione_online.py`: `_dati_da_altri_canali` collega il percorso al completamento a libretto dell'iscrizione (risposta del link aperto con `record`, iscrizione e-learning con `record_completamento`) e solo dopo per persona: trova anche le partecipazioni dal link aperto non abbinate alla persona; tentativi e slide del percorso esterno, `slide_pct` calcolato sul massimo; `select_related("record_completamento")`.
 - `django_app/anagrafica/views_sessione_online.py`: CSV «Avanzamento» con «Esito» (prima vuoto per chi aveva completato fuori dalla lezione), «Completato con», «Data completamento», «Slide viste (su N)», tentativi del percorso esterno, punteggio senza decimali, «Note».
