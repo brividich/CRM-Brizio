@@ -534,6 +534,11 @@ def import_courses_person(
         "iscrizioni_invariate": 0,
         "record_created": 0,
         "completamenti_altra_data": 0,
+        "iscrizioni_dopo_estrazione": 0,
+        "edizioni_riaperte": 0,
+        "completamenti_senza_fine": 0,
+        "completamenti_alla_data_estrazione": 0,
+        "completamenti_futuri_corretti": 0,
         "righe_senza_data": 0,
         "righe_collisione_codice": 0,
         "contatore_codici": "",
@@ -574,6 +579,10 @@ def import_courses_person(
     creati_in_questa_run: set[str] = set()
     # Corsi già segnalati per completamento con data diversa (un avviso per corso).
     corsi_altra_data: set[str] = set()
+    # Corsi già segnalati per completamento portato alla data di estrazione.
+    corsi_alla_estrazione: set[str] = set()
+    # Edizioni già riaperte (o da riaprire, in dry-run) in questa run.
+    edizioni_riaperte: set[int] = set()
 
     # Un titolo nuovo che nel file compare con più codici (un codice per edizione)
     # nasce con il codice più basso, qualunque sia l'ordine delle righe.
@@ -659,7 +668,7 @@ def import_courses_person(
 
     def _get_sessione(corso: TrainingCourse | None, data_inizio: date | None,
                       data_fine: date | None, modalita: str, sede: str,
-                      chiave_dry: str) -> TrainingSession | None:
+                      chiave_dry: str, stato_nuova: str = "COMPLETATA") -> TrainingSession | None:
         if data_inizio is None:
             return None
         if corso is None:
@@ -696,7 +705,7 @@ def import_courses_person(
         if commit:
             obj = TrainingSession.objects.create(
                 corso=corso, codice_sessione=codice_sessione,
-                stato="COMPLETATA", modalita=modalita,
+                stato=stato_nuova, modalita=modalita,
                 data_inizio=data_inizio, data_fine=data_fine or data_inizio,
                 sede=sede[:200] if sede else "",
             )
@@ -746,17 +755,50 @@ def import_courses_person(
                 report["righe_senza_data"] += 1
                 report["skipped"] += 1
                 return
-            sessione = _get_sessione(
-                corso, d_inizio, d_fine, modalita, sede,
-                chiave_dry=_chiave_titolo(tit_corso) or cod_corso,
-            )
-
             ha_partecipato = _parse_si_no(row.get("Ha partecipato al corso ?"))
             ha_superato = _parse_si_no(row.get("Ha superato il corso ?"))
             ore_freq = _parse_decimal(row.get("Frequenza"))
             perc = _parse_decimal(row.get("Ore partecipate (%)"))
 
+            # Il file è una fotografia alla data di estrazione: per un'edizione che a quella
+            # data non era ancora iniziata «No» vuol dire «non ancora», non «assente».
+            d_estrazione = _parse_date(row.get("Data di estrazione")) or oggi
+            dopo_estrazione = d_inizio > d_estrazione and ha_superato is not True
+            if dopo_estrazione:
+                stato_edizione = "PIANIFICATA" if d_inizio > oggi else "IN_CORSO"
+            else:
+                stato_edizione = "COMPLETATA"
+
+            sessione = _get_sessione(
+                corso, d_inizio, d_fine, modalita, sede,
+                chiave_dry=_chiave_titolo(tit_corso) or cod_corso,
+                stato_nuova=stato_edizione,
+            )
+
+            # Data del completamento: la fine dell'edizione; senza fine, l'inizio.
+            # Un'edizione lunga (es. annuale 01/01-31/12) superata già alla data di
+            # estrazione si completa a quella data, non a una fine ancora futura.
+            d_compl = d_fine
             if ha_superato is True:
+                if d_compl is None:
+                    d_compl = d_inizio
+                    report["completamenti_senza_fine"] += 1
+                if d_compl > d_estrazione and d_inizio <= d_estrazione:
+                    d_compl = d_estrazione
+                    report["completamenti_alla_data_estrazione"] += 1
+                    chiave_c = corso.codice if corso is not None else cod_corso
+                    if chiave_c not in corsi_alla_estrazione:
+                        corsi_alla_estrazione.add(chiave_c)
+                        report["warnings"].append(
+                            f"corso {chiave_c}: edizione {d_inizio:%d/%m/%Y}-{d_fine:%d/%m/%Y} già "
+                            f"superata all'estrazione: completamento registrato al {d_estrazione:%d/%m/%Y}"
+                        )
+
+            if dopo_estrazione:
+                stato_isc = "ISCRITTO"
+                idoneo = None
+                report["iscrizioni_dopo_estrazione"] += 1
+            elif ha_superato is True:
                 stato_isc = "COMPLETATO"
                 idoneo = True
             elif ha_superato is False and ha_partecipato is True:
@@ -774,9 +816,20 @@ def import_courses_person(
                 "ore_frequentate": ore_freq or Decimal("0"),
                 "percentuale_presenza": perc,
                 "idoneo": idoneo,
-                "data_completamento": d_fine if ha_superato else None,
+                "data_completamento": d_compl if ha_superato and not dopo_estrazione else None,
             }
-            record_dovuto = ha_superato is True and d_fine is not None and d_fine <= oggi
+            record_dovuto = ha_superato is True and d_compl is not None and d_compl <= oggi
+
+            if (sessione is not None and dopo_estrazione and sessione.stato == "COMPLETATA"
+                    and sessione.pk not in edizioni_riaperte
+                    and not TrainingEmployeeRecord.objects.filter(sessione=sessione).exists()):
+                # Edizione nata «Completata» da un import precedente ma ancora da fare
+                # (o da registrare) alla data di estrazione: torna aperta.
+                edizioni_riaperte.add(sessione.pk)
+                report["edizioni_riaperte"] += 1
+                if commit:
+                    sessione.stato = stato_edizione
+                    sessione.save(update_fields=["stato"])
 
             esistente = None
             if sessione is not None:
@@ -790,6 +843,22 @@ def import_courses_person(
                 TrainingEmployeeRecord.objects.filter(enrollment=esistente).first()
                 if esistente is not None else None
             )
+            if (rec_iscrizione is not None and record_dovuto
+                    and rec_iscrizione.data_completamento > oggi
+                    and not rec_iscrizione.numero_protocollo):
+                # Completamento registrato da un import precedente con una data futura
+                # (fine di un'edizione annuale): non vale finché la data non arriva e la
+                # persona risulta «Da registrare». Senza attestato emesso si corregge.
+                report["completamenti_futuri_corretti"] += 1
+                rec_iscrizione.data_completamento = d_compl
+                rec_iscrizione.data_scadenza = (
+                    _add_months_import(d_compl, corso.validita_mesi)
+                    if corso is not None and corso.validita_mesi else None
+                )
+                if commit:
+                    rec_iscrizione.save(update_fields=["data_completamento", "data_scadenza"])
+                    from .formazione_completamento import dopo_completamento
+                    dopo_completamento(rec_iscrizione, None, storico=True)
             if rec_iscrizione is not None and rec_iscrizione.data_completamento != valori["data_completamento"]:
                 if record_dovuto:
                     report["completamenti_altra_data"] += 1
@@ -798,7 +867,7 @@ def import_courses_person(
                         report["warnings"].append(
                             f"corso {corso.codice}: completamento già registrato nell'HUB il "
                             f"{rec_iscrizione.data_completamento:%d/%m/%Y}, nel gestionale "
-                            f"{d_fine:%d/%m/%Y}: tenuta la data dell'HUB"
+                            f"{d_compl:%d/%m/%Y}: tenuta la data dell'HUB"
                         )
                 valori["data_completamento"] = rec_iscrizione.data_completamento
                 record_dovuto = False
@@ -814,7 +883,7 @@ def import_courses_person(
                 if record_dovuto and (
                     corso is None
                     or not TrainingEmployeeRecord.objects.filter(
-                        corso=corso, legacy_anagrafica_id=legacy_id, data_completamento=d_fine
+                        corso=corso, legacy_anagrafica_id=legacy_id, data_completamento=d_compl
                     ).exists()
                 ):
                     report["record_created"] += 1
@@ -843,21 +912,21 @@ def import_courses_person(
             else:
                 report["iscrizioni_invariate"] += 1
 
-            if ha_superato is True and d_fine is not None and d_fine > oggi:
-                report["errors"].append(f"riga {i}: completamento del {d_fine:%d-%m-%Y} nel futuro: non registrato")
+            if ha_superato is True and d_compl is not None and d_compl > oggi:
+                report["errors"].append(f"riga {i}: completamento del {d_compl:%d-%m-%Y} nel futuro: non registrato")
             elif record_dovuto:
                 # filter().first() e non get_or_create: in archivio ci sono doppioni storici
                 # (stessa persona, corso e data) e get() fallirebbe con MultipleObjectsReturned.
                 rec = (
                     TrainingEmployeeRecord.objects
-                    .filter(corso=corso, legacy_anagrafica_id=legacy_id, data_completamento=d_fine)
+                    .filter(corso=corso, legacy_anagrafica_id=legacy_id, data_completamento=d_compl)
                     .order_by("pk").first()
                 )
                 rec_created = rec is None
                 if rec_created:
                     rec = TrainingEmployeeRecord.objects.create(
                         corso=corso, legacy_anagrafica_id=legacy_id,
-                        data_completamento=d_fine,
+                        data_completamento=d_compl,
                         **{
                         "sessione": sessione,
                         "enrollment": enroll,
@@ -871,7 +940,7 @@ def import_courses_person(
                         "duration_hours_snapshot": durata,
                         "validity_months_snapshot": corso.validita_mesi,
                         "session_code_snapshot": sessione.codice_sessione[:40],
-                        "data_scadenza": (_add_months_import(d_fine, corso.validita_mesi)
+                        "data_scadenza": (_add_months_import(d_compl, corso.validita_mesi)
                                           if corso.validita_mesi else None),
                         },
                     )
@@ -941,6 +1010,8 @@ def import_lezioni_presenze(
         "presenze_created": 0,
         "presenze_updated": 0,
         "presenze_invariate": 0,
+        "presenze_dopo_estrazione": 0,
+        "assenze_rimosse_dopo_estrazione": 0,
         "righe_senza_data": 0,
         "righe_collisione_codice": 0,
         "righe_edizione_mancante": 0,
@@ -1078,6 +1149,25 @@ def import_lezioni_presenze(
             # Vuoto/sconosciuto = presente (default ottimistico, comportamento storico)
             stato_p = "ASSENTE_INGIUST" if stato_partecipazione is False else "PRESENTE"
             ore_eff = _parse_decimal(row.get("Ore frequentate"))
+
+            # Lezione successiva alla data di estrazione: «No» vuol dire «non ancora»,
+            # non un'assenza. Non si registra niente e si toglie l'assenza scritta da un
+            # import precedente (mai una presenza registrata a mano o firmata).
+            d_estrazione = _parse_date(row.get("Data di estrazione")) or timezone.localdate()
+            if stato_partecipazione is False and d_lezione > d_estrazione:
+                report["presenze_dopo_estrazione"] += 1
+                if lezione is None:
+                    return
+                pres = TrainingLessonAttendance.objects.filter(
+                    lezione=lezione, legacy_anagrafica_id=legacy_id,
+                    stato_presenza="ASSENTE_INGIUST", registrato_da__isnull=True,
+                    signature_status="NESSUNA", firma_ingresso=False, firma_uscita=False,
+                ).first()
+                if pres is not None:
+                    report["assenze_rimosse_dopo_estrazione"] += 1
+                    if commit:
+                        pres.delete()
+                return
 
             if lezione is None:  # dry-run, lezione che verrebbe creata
                 report["presenze_created"] += 1

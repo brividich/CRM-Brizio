@@ -1,0 +1,2 @@
+{% load ui_icons %}{# Copertina di Sapere: colore con motivo e icona, oppure l'immagine caricata. Niente testo, tranne il tipo. Parametri: colore, img, icona, riserva, tipo. #}
+<span class="hs-cover{% if img %} has-img{% endif %}" style="--cover:{{ colore|default:'#1f4f86' }}{% if img %};--cover-img:url('{{ img }}'){% endif %}">{% if not img %}{% icona_sapere icona riserva %}{% endif %}{% if tipo %}<span class="hs-cover-tipo">{{ tipo }}</span>{% endif %}</span>

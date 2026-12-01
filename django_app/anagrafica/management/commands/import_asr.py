@@ -42,7 +42,7 @@ from operator import or_
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, F, Q
 from django.utils import timezone
 
 # Per ogni colonna ASR: (alias per riconoscere un TipoQualifica GIÀ a catalogo,
@@ -368,24 +368,60 @@ class Command(BaseCommand):
                 defaults={"stato": "COMPLETATO", "idoneo": True,
                           "ore_frequentate": ore, "data_completamento": data},
             )
-            record, _ = TrainingEmployeeRecord.objects.get_or_create(
-                corso=corso, legacy_anagrafica_id=lid, data_completamento=data,
-                defaults={
-                    "sessione": sess, "enrollment": enroll, "ore_frequentate": ore,
-                    "idoneo": True, "data_scadenza": scad,
-                    "validato_da": assegnatore, "validato_il": timezone.localdate(),
-                    "course_code_snapshot": corso.codice[:30],
-                    "course_title_snapshot": corso.titolo[:300],
-                    "plan_code_snapshot": (corso.piano.codice if corso.piano_id else "")[:20],
-                    "plan_name_snapshot": (corso.piano.nome if corso.piano_id else "")[:200],
-                    "duration_hours_snapshot": corso.durata_ore_teorica,
-                    "validity_months_snapshot": corso.validita_mesi,
-                },
-            )
-            if _:
+            # Niente get_or_create: in produzione possono esistere completamenti doppi
+            # (stessa persona, corso e data) e get() si fermerebbe; si riusa il più vecchio.
+            record = (TrainingEmployeeRecord.objects
+                      .filter(corso=corso, legacy_anagrafica_id=lid, data_completamento=data)
+                      .order_by("pk").first())
+            creato = record is None
+            if creato:
+                record = TrainingEmployeeRecord.objects.create(
+                    corso=corso, legacy_anagrafica_id=lid, data_completamento=data,
+                    **{
+                        "sessione": sess, "enrollment": enroll, "ore_frequentate": ore,
+                        "idoneo": True, "data_scadenza": scad,
+                        "validato_da": assegnatore, "validato_il": timezone.localdate(),
+                        "course_code_snapshot": corso.codice[:30],
+                        "course_title_snapshot": corso.titolo[:300],
+                        "plan_code_snapshot": (corso.piano.codice if corso.piano_id else "")[:20],
+                        "plan_name_snapshot": (corso.piano.nome if corso.piano_id else "")[:200],
+                        "duration_hours_snapshot": corso.durata_ore_teorica,
+                        "validity_months_snapshot": corso.validita_mesi,
+                    },
+                )
                 from anagrafica.services.formazione_completamento import dopo_completamento
                 dopo_completamento(record, assegnatore, storico=True)
             return record
+
+        doppie_viste: set[tuple[int, int]] = set()
+
+        def salva_qualifica(lid, tipo, defaults):
+            """Aggiorna la qualifica del dipendente per quel tipo, o la crea.
+
+            In produzione la stessa persona può avere due qualifiche dello stesso tipo
+            (doppioni storici, nessun vincolo di unicità): ``update_or_create`` si fermava
+            con MultipleObjectsReturned e annullava tutto l'import. Si aggiorna la più
+            recente; le altre restano come sono e vengono contate nel riepilogo (anche
+            nella prova, così i doppioni si vedono prima del --commit).
+            """
+            if tipo is None:
+                return
+            esistenti = list(
+                DipendenteQualifica.objects.filter(legacy_anagrafica_id=lid, tipo=tipo)
+                .order_by(F("data_conseguimento").desc(nulls_last=True), "-pk")[:2]
+            )
+            if len(esistenti) > 1 and (lid, tipo.pk) not in doppie_viste:
+                doppie_viste.add((lid, tipo.pk))
+                counters["qualifiche_doppie"] = counters.get("qualifiche_doppie", 0) + 1
+            if dry:
+                return
+            if esistenti:
+                q = esistenti[0]
+                for campo, valore in defaults.items():
+                    setattr(q, campo, valore)
+                q.save(update_fields=list(defaults))
+            else:
+                DipendenteQualifica.objects.create(legacy_anagrafica_id=lid, tipo=tipo, **defaults)
 
         @transaction.atomic
         def run():
@@ -443,15 +479,13 @@ class Command(BaseCommand):
                         )
                     if not skip_q:
                         counters["qualifiche"] += 1
-                        if not dry and tipo is not None:
+                        if tipo is not None:
                             scad = _add_months(data_cons, durata) if durata else None
                             defaults = {"data_conseguimento": data_cons,
                                         "data_scadenza": scad, "assegnato_da": assegnatore}
                             if record is not None:
                                 defaults["record_formazione"] = record
-                            DipendenteQualifica.objects.update_or_create(
-                                legacy_anagrafica_id=lid, tipo=tipo, defaults=defaults,
-                            )
+                            salva_qualifica(lid, tipo, defaults)
 
             # Corso lavoratori + livello rischio mansione (dal foglio principale)
             for nome, rec in info.items():
@@ -481,14 +515,12 @@ class Command(BaseCommand):
                         if scad is None:
                             scad = _add_months(rec["corso"], CORSO_LAVORATORI_DURATA)
                         counters["corso_lavoratori"] += 1
-                        if not dry and tipo is not None:
+                        if tipo is not None:
                             defaults = {"data_conseguimento": rec["corso"],
                                         "data_scadenza": scad, "assegnato_da": assegnatore}
                             if record is not None:
                                 defaults["record_formazione"] = record
-                            DipendenteQualifica.objects.update_or_create(
-                                legacy_anagrafica_id=lid, tipo=tipo, defaults=defaults,
-                            )
+                            salva_qualifica(lid, tipo, defaults)
                 # livello rischio sulla mansione del dipendente
                 liv = {"A": Mansione.RISCHIO_ALTO, "B": Mansione.RISCHIO_BASSO,
                        "M": Mansione.RISCHIO_MEDIO}.get(rec["rischio"])
@@ -519,6 +551,10 @@ class Command(BaseCommand):
             self.stdout.write(self.style.MIGRATE_HEADING("  -- Qualifiche (lato Salute e Sicurezza) --"))
             self.stdout.write(f"    Qualifiche/abilitazioni: {counters['qualifiche']}")
             self.stdout.write(f"    Corso lavoratori: {counters['corso_lavoratori']}")
+            if counters.get("qualifiche_doppie"):
+                self.stdout.write(self.style.WARNING(
+                    f"    Qualifiche doppie (stessa persona e tipo): {counters['qualifiche_doppie']}"
+                    " · si aggiorna la più recente, le altre restano da sistemare a mano"))
         if not skip_c:
             self.stdout.write(self.style.MIGRATE_HEADING("  -- Formazione (modulo Corsi) --"))
             self.stdout.write(f"    Corsi riusati (match): {counters['corsi_match']} · "

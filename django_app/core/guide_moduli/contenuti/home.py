@@ -47,6 +47,8 @@ GUIDA = {
                     "La barra in alto contiene i moduli divisi per area. Vedi solo quelli che puoi usare.",
                     "«Moduli» apre l'elenco completo. La stella accanto a un modulo lo aggiunge a «Preferiti», la tendina "
                     "subito a fianco; le stelle della home sono le stesse.",
+                    "In «Moduli» c'è sempre anche la colonna «Sapere»: Home Sapere, Tutti i cataloghi, CN-SGI · Procedure, "
+                    "Corsi e dispense, i cataloghi che puoi vedere e Documenti e collegamenti.",
                     "Se la barra non entra nello schermo si adatta da sola: testi un po' più piccoli, ricerca e strumenti "
                     "solo con l'icona e, se serve, le ultime voci in «Altro».",
                     "La lampadina in alto a destra apre il Suggestion Corner.",

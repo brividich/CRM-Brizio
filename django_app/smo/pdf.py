@@ -59,24 +59,53 @@ def _riga(c, x, y, etichetta, valore, w, spunta=None, max_h=14 * mm):
     return y - max(h, 5 * mm) - 3 * mm
 
 
-def _box_firma(c, x, y, w, etichetta, nome, quando):
-    h = 13 * mm
+def _immagine(c, campo, x, y, max_w, max_h) -> float:
+    """Disegna l'immagine di firma/timbro in alto a sinistra (x, y); ritorna la larghezza usata (0 se manca)."""
+    if not campo:
+        return 0
+    try:
+        from reportlab.lib.utils import ImageReader
+
+        with campo.open("rb") as fh:
+            img = ImageReader(BytesIO(fh.read()))
+        iw, ih = img.getSize()
+        scala = min(max_w / iw, max_h / ih)
+        c.drawImage(img, x, y - ih * scala, iw * scala, ih * scala, mask="auto")
+        return iw * scala
+    except Exception:
+        return 0
+
+
+def _box_firma(c, x, y, w, etichetta, firma, quando, nome=""):
+    """Casella firma come sul modulo; con la firma del portale: immagini del Registro timbri, nome, ruolo e codice."""
+    h = 15 * mm
     c.rect(x, y - h, w, h)
     c.setFont("Helvetica-Bold", 10)
     c.drawString(x + 3 * mm, y - 6 * mm, "Data")
     c.setFont("Helvetica", 10)
     c.drawString(x + 14 * mm, y - 6 * mm, timezone.localtime(quando).strftime("%d/%m/%Y") if quando else "")
     c.setFont("Helvetica-Bold", 10)
-    c.drawString(x + 62 * mm, y - 6 * mm, f"Firma / Timbro {etichetta}")
-    c.setFont("Helvetica", 10)
-    c.drawString(x + 62 * mm + c.stringWidth(f"Firma / Timbro {etichetta} ", "Helvetica-Bold", 10), y - 6 * mm, nome or "")
-    if quando:
-        c.setFont("Helvetica-Oblique", 7.5)
+    c.drawString(x + 44 * mm, y - 6 * mm, f"Firma / Timbro {etichetta}")
+    nome = (firma.nome_firmatario if firma else nome) or ""
+    c.setFont("Helvetica", 9)
+    c.drawString(x + 44 * mm, y - 10.5 * mm, nome[:40])
+    if firma or quando:
+        c.setFont("Helvetica-Oblique", 7)
         c.setFillColor(GRIGIO)
-        c.drawString(x + 62 * mm, y - 10.5 * mm, f"firmato nel portale NOVICROM HUB il {_dt(quando)}")
+        dettagli = [f"firmato nel portale il {_dt(firma.firmata_il if firma else quando)}"]
+        if firma and firma.ruolo_etichetta:
+            dettagli.append(firma.ruolo_etichetta)
+        if firma and firma.codice_timbro:
+            dettagli.append(f"timbro {firma.codice_timbro}")
+        c.drawString(x + 44 * mm, y - 13.5 * mm, " · ".join(dettagli)[:95])
         c.setFillColor(black)
+    if firma:
+        dx = x + w - 2 * mm
+        for campo in (firma.immagine_firma, firma.immagine_timbro):
+            if campo:
+                usata = _immagine(c, campo, dx - 30 * mm, y - 1.5 * mm, 30 * mm, 12 * mm)
+                dx -= (usata + 2 * mm) if usata else 0
     return y - h - 4 * mm
-
 
 def render(smo: SMO) -> bytes:
     buf = BytesIO()
@@ -139,14 +168,19 @@ def render(smo: SMO) -> bytes:
         descr += f"\nEseguito: {smo.esito_esecuzione}"
     y = _riga(c, L, y, "Descrizione Modifica", descr, w, spunta=True, max_h=26 * mm)
 
-    y = _box_firma(c, L, y, w, "Redattore", smo.nome_redattore if smo.emessa_il else "", smo.emessa_il)
-    y = _box_firma(c, L, y, w, "Esecutore", smo.nome_eseguita_da if smo.eseguita_il else "", smo.eseguita_il)
+    from .firme import ultime
+
+    firme = ultime(smo)
+    y = _box_firma(c, L, y, w, "Redattore", firme.get("REDATTORE"), smo.emessa_il, smo.nome_redattore if smo.emessa_il else "")
+    y = _box_firma(c, L, y, w, "Esecutore", firme.get("ESECUTORE"), smo.eseguita_il,
+                   smo.nome_eseguita_da if smo.eseguita_il else "")
     y -= 2 * mm
     metodo = smo.metodo_controllo
     if smo.note_verifica and smo.esito_verifica:
         metodo += f"\nEsito CQU ({smo.get_esito_verifica_display().lower()}): {smo.note_verifica}"
     y = _riga(c, L, y, "Metodo Controllo", metodo, w, spunta=bool(smo.metodo_controllo), max_h=22 * mm)
-    _box_firma(c, L, y, w, "CQU", smo.nome_verificata_da, smo.verificata_il)
+    _box_firma(c, L, y, w, "CQU", firme.get("CQU"), smo.verificata_il if smo.stato == SMO.Stato.CHIUSA else None,
+               smo.nome_verificata_da if smo.stato == SMO.Stato.CHIUSA else "")
 
     c.setFont("Helvetica", 7.5)
     c.drawString(L, 12 * mm, "Costruzioni Novicrom srl MOD. 003 – SMO – Rev. 3 · compilato dal portale NOVICROM HUB")

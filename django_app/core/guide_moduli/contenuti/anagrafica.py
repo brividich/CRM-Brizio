@@ -114,6 +114,13 @@ GUIDA = {
                       "forza (home e cruscotto), «Attivi» e organico per reparto dell'elenco, report Organico e "
                       "turnover, Assunzioni e cessazioni, Parità di genere, indici infortuni. L'elenco mostra il riquadro "
                       "«Fuori conteggio»; la scheda dice «Escluso» o «Conteggiato»."),
+                ("p", "«Dati incompleti» (riquadro dell'elenco dipendenti, solo con permesso HR) conta le schede in "
+                      "elenco senza titolo di studio o senza patente indicata; un clic, o il menu «Dati incompleti» "
+                      "accanto a «Filtra», filtra l'elenco e l'export, e sotto ogni nome compare cosa manca. La patente "
+                      "ha tre valori, Sì / No / Non indicato: solo «Non indicato» è un dato mancante. All'assunzione da "
+                      "Recruiting il titolo di studio del candidato passa nella scheda se si riconosce il livello "
+                      "(licenza media, diploma/perito, laurea triennale, magistrale, ciclo unico); un testo ambiguo come "
+                      "«Laurea» senza tipo resta da indicare a mano."),
                 ("p", "Le schede sono nove: Riepilogo, Anagrafica, Ruolo e competenze, Contratto e retribuzione "
                       "(con l'Onboarding in fondo), Ferie e assenze (ratei dall'ultimo cedolino e storico assenze), "
                       "Formazione, Visite mediche, Documenti e Dotazioni (DPI, asset, licenze software e timbri; i "
@@ -944,16 +951,22 @@ GUIDA = {
             "blocchi": [
                 ("p", "Formazione › «Formazione del giorno» mostra chi ha partecipato a un corso dall'ultimo giorno "
                       "lavorativo a ieri (il lunedì anche sabato e domenica; festivi e chiusure dal calendario di "
-                      "Assenze). Filtri per date (massimo 62 giorni), reparto, corso e «Come»; «Esporta» in Excel o PDF."),
+                      "Assenze). Periodi pronti, filtri per date (massimo 62 giorni), esito, persona, reparto, corso e «Come»; "
+                      "«Esporta» in Excel o PDF con punteggio e tentativi."),
                 ("ul", [
-                    "Corso online, link aperto e lezione online ci sono sempre; l'aula solo per i corsi con «Presenze "
-                    "in aula nel riepilogo per l'amministrazione» (scheda del corso, sezione obbligo).",
-                    "Esito: Completato, Test superato, Test non superato, Presente, Presenza parziale, In corso. "
-                    "Chi dal link aperto non è stato riconosciuto compare col nome scritto e «da abbinare alla persona».",
+                    "Il corso è uno solo: una riga per persona, corso e giorno, dal portale (con utente), dal link "
+                    "pubblico (senza utente) o dalla lezione online; «Come» elenca le strade usate. L'aula solo per i "
+                    "corsi con «Presenze in aula nel riepilogo per l'amministrazione» (scheda del corso, sezione obbligo).",
+                    "Esito: Superato col punteggio, Completato (senza test quel giorno), Non superato, Presente in "
+                    "aula, Presenza parziale, Iniziato. Ogni giorno è diviso in superati, non superati, iniziati; chi "
+                    "riapre un corso già completato non compare. Chi dal link pubblico non è riconosciuto ha il "
+                    "pulsante «Abbina».",
+                    "«Da richiamare»: test non superato nei 7 giorni prima del periodo e non ancora ripassato, con tentativi "
+                    "e miglior punteggio; in pagina e nella mail.",
                     "Orario e minuti solo se registrati per quel giorno: sempre per il corso online; per link aperto e "
                     "lezione online solo se la persona ha iniziato e finito nello stesso giorno; per l'aula dal registro.",
-                    "Mail alle 8:00 dei giorni lavorativi con Excel allegato, anche senza partecipazioni («Nessuna "
-                    "formazione»). Destinatari: flusso «Formazione del giorno» in Automazioni › Task pianificati; con "
+                    "Mail alle 8:00 dei giorni lavorativi divisa per esito, con «Da richiamare» e l'Excel allegato; "
+                    "l'oggetto dice quanti hanno superato. Parte anche senza partecipazioni («Nessuna formazione»). Destinatari: flusso «Formazione del giorno» in Automazioni › Task pianificati; con "
                     "l'elenco vuoto la mail non parte.",
                     "Riquadro «Formazione del giorno» in home (nascondibile da «Personalizza») e nella scheda dashboard, "
                     "aggiornato ogni 10 minuti.",
@@ -2197,6 +2210,10 @@ GUIDA = {
         },
     ],
     "problemi": [
+        {
+            "sintomo": "Dopo l'import dei dipendenti mancano titolo di studio o patente",
+            "perche": "l'import da Excel (import_dipendenti_xlsx) legge il titolo dalle colonne «Titolo di studio» o «grado-di-istruzione» (una laurea senza livello resta vuota) e la patente solo dalla colonna «Patente di guida B» (conta il Sì). Il report finale, anche in prova (--dry-run), elenca le colonne del file non lette e i valori non riconosciuti. Le schede da completare si trovano col riquadro «Dati incompleti» dell'elenco dipendenti.",
+        },
         {
             "sintomo": "La mail «Formazione del giorno» non arriva",
             "perche": "nei giorni non lavorativi (calendario di Assenze) non parte, e il lunedì riassume dal venerdì; con l'elenco destinatari del flusso vuoto non parte mai (nessun ripiego sugli amministratori).",

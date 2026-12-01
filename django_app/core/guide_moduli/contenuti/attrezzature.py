@@ -37,6 +37,9 @@ GUIDA = {
             "titolo": "I task delle attrezzature",
             "blocchi": [
                 ("p", "«Task» elenca i lavori da fare sulle attrezzature: aprili e usa «Completa» oppure «Blocca»."),
+            ("p", "Le modifiche a un'attrezzatura passano dalla SMO (MOD.003): nella scheda dell'attrezzatura la sezione "
+                  "«SMO» le elenca e «+ SMO» ne apre una già compilata. Con una SMO emessa la disponibilità passa a «Da "
+                  "modificare» e torna com'era alla chiusura; ogni passaggio lascia una nota."),
             ],
         },
     ],

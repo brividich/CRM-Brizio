@@ -59,7 +59,15 @@ param(
     [switch]$WithTests,
     # Non alzare la versione in automatico (tools/versione_automatica.py): impacchetta
     # la versione gia' scritta in VERSION. Da usare per reimpacchettare lo stesso commit.
-    [switch]$NoAutoVersion
+    [switch]$NoAutoVersion,
+    # Checkout da cui prendere .venv, artefatti non versionati (spec, doc) e cache del
+    # DB di test. Default: la radice del repo che contiene questo script. Lo passa
+    # pacchetto.ps1, che lancia una copia fresca dello script presa da origin/release/prod.
+    [string]$RepoRoot = "",
+    # Impacchetta solo il commit del branch: non confronta la cartella di lavoro
+    # (file non committati, commit del branch corrente), che col pacchetto non
+    # c'entra. Lo usa pacchetto.ps1; BUILD_INFO resta pulito e tracciabile.
+    [switch]$SoloBranch
 )
 
 Set-StrictMode -Version Latest
@@ -71,7 +79,7 @@ $ErrorActionPreference = "Stop"
 # da ogni punto dello script (in PowerShell `trap` NON scatta su `exit`, quindi
 # la chiamiamo esplicitamente prima di ogni uscita d'errore: niente cartelle in giro).
 # ---------------------------------------------------------------------------
-$script:RepoRoot = (Resolve-Path "$PSScriptRoot\..\.." -ErrorAction SilentlyContinue).Path
+$script:RepoRoot = if ($RepoRoot) { (Resolve-Path $RepoRoot).Path } else { (Resolve-Path "$PSScriptRoot\..\.." -ErrorAction SilentlyContinue).Path }
 $script:ExportWorktree = $null
 
 function Remove-ExportWorktree {
@@ -383,7 +391,12 @@ if ($FromWorkingTree -and -not $Force) {
     exit 1
 }
 
-if ($SourcePath) {
+if ($SoloBranch -and -not $FromWorkingTree -and -not $SourcePath) {
+    Write-Log "-SoloBranch: impacchetto il commit di '$Branch'; la cartella di lavoro non conta (pre-flight saltato)." "INFO"
+    $script:Preflight = [ordered]@{
+        CurrentBranch = $null; Detached = $false; DirtyFiles = @(); DeltaCommits = 0; DeltaKnown = $false
+    }
+} elseif ($SourcePath) {
     # Cartella esplicita: non e' detto che sia il repo, il pre-flight non si applica.
     Write-Log "-SourcePath esplicito: pre-flight git saltato, il contenuto del pacchetto non e' verificabile contro un commit." "WARN"
     $script:Preflight = [ordered]@{
@@ -870,6 +883,16 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 )
 Write-Log "Zip creato." "SUCCESS"
 
+# SetupWizard.exe rigenerato nell'export: va salvato accanto allo zip, altrimenti
+# sparisce con l'export (lo zip non lo contiene per scelta).
+$script:WizardCopiato = $null
+$wizardExport = Join-Path $SourcePath "deployment\dist\SetupWizard.exe"
+if (Test-Path -LiteralPath $wizardExport) {
+    $script:WizardCopiato = Join-Path $OutputDir (([IO.Path]::GetFileNameWithoutExtension($zipName)) + "-SetupWizard.exe")
+    Copy-Item -LiteralPath $wizardExport -Destination $script:WizardCopiato -Force
+    Write-Log "SetupWizard.exe salvato accanto allo zip: $script:WizardCopiato" "SUCCESS"
+}
+
 # ---------------------------------------------------------------------------
 # Pulizia temp
 # ---------------------------------------------------------------------------
@@ -898,6 +921,7 @@ Write-Log "  File:      $zipPath" "INFO"
 Write-Log "  Versione:  $version" "INFO"
 Write-Log "  Sorgente:  $buildSource$(if ($buildCommitShort) { " ($buildBranch @ $buildCommitShort)" })" "INFO"
 Write-Log "  Dimensione: ${sizeMB} MB" "INFO"
+if ($script:WizardCopiato) { Write-Log "  Wizard:    $script:WizardCopiato" "INFO" }
 if ($buildDirty -or $script:Preflight.DeltaCommits -gt 0) {
     Write-Log "  ATTENZIONE: pacchetto NON tracciabile a un commit pulito di '$Branch' (vedi BUILD_INFO.json)." "WARN"
 }

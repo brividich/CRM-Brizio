@@ -126,8 +126,9 @@ SEZIONI: list[dict] = [
                 f"e le risorse pubblicate negli ultimi {SELF_HELP_NUOVA_GIORNI} giorni (scritta «NUOVA»). Se non c'è niente di nuovo il riquadro non compare.",
                 "«Percorsi»: i cataloghi per argomento (per esempio «Primo giorno in azienda»), la libreria CN-SGI e «Corsi e dispense». "
                 f"Qui ne vedi al massimo {SAPERE_CATALOGHI_HOME}; «Tutti i cataloghi →» apre l'elenco completo.",
-                "«Consultazione»: un solo scaffale con le risorse self-help (copertina con immagine, oppure colore della categoria e sigla, "
-                "per esempio VPN o 2FA) e i documenti e collegamenti aziendali (copertina grigia). I pulsanti in alto filtrano per categoria; "
+                "«Consultazione»: un solo scaffale con le risorse self-help (copertina con immagine, oppure colore e icona della categoria; "
+                "in basso a destra il tipo: Documento, Link, Pagina) e i documenti e collegamenti aziendali (copertina grigia). "
+                "Titolo e descrizione stanno sotto la copertina. I pulsanti in alto filtrano per categoria; "
                 "quando una categoria ha più voci di quelle mostrate, l'ultima copertina «+N altri» apre la bacheca completa.",
             ]),
             ("p", "Vedi solo i cataloghi e le risorse aperti al tuo ruolo: senza ruoli assegnati sono visibili a tutti. "
@@ -182,9 +183,10 @@ SEZIONI: list[dict] = [
             ("def", [
                 ("Risorse self-help e documenti", "Admin portale → Documenti & Collegamenti. Ogni categoria ha una "
                  "«Sezione della home»: «Documenti & collegamenti» (elenco) o «Risorse self-help» (scaffale), e un "
-                 "«Colore copertine». Ogni voce può avere una «Sigla copertina» fino a 8 caratteri; se è vuota, la sigla "
-                 "nasce dalle iniziali del titolo. «+ Copertina» sulla riga (o il campo «Copertina» della nuova voce) "
-                 "mette un'immagine JPG, PNG o WEBP al posto di colore e sigla; «Togli copertina» la toglie."),
+                 "«Colore copertine» e un'icona: senza immagine la copertina mostra il colore con un motivo a cerchi e "
+                 "l'icona della categoria. «Copertina…» (o il campo «Copertina» della nuova voce) mette un'immagine JPG, "
+                 "PNG o WEBP: va bene 800 × 600 px, e il portale la ritaglia al centro a quella misura. "
+                 "La copertina di un catalogo è 1280 × 720 px."),
                 ("Cataloghi", "Admin portale → Cataloghi Sapere. Un catalogo raccoglie in ordine guide del Centro guide, "
                  "risorse della bacheca e collegamenti (pagina del portale che inizia con «/» o indirizzo https://), "
                  "con copertina, colore e ruoli che lo vedono. Un catalogo senza voci visibili non compare."),

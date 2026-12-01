@@ -268,7 +268,11 @@ class NcPagineTests(QualitaBase):
         azione = self.nc.azioni.create(descrizione="Correggere programma")
         smo = smo_sv.crea({"pn": "PN-X", "mod_ciclo": True, "ciclo_fasi": "f10", "motivazione": "m", "descrizione": "d",
                            "nc": self.nc, "nc_azione": azione}, self.admin, emetti=False)
-        r = self.client.get(self.url)
+        from unittest.mock import patch
+
+        # «+ SMO» solo a chi ricopre un ruolo della casella Redattore (Impostazioni SMO)
+        with patch("smo.firme.caselle_di", return_value={"REDATTORE"}):
+            r = self.client.get(self.url)
         self.assertContains(r, smo.numero)
         self.assertContains(r, f"?nc={self.nc.pk}&amp;azione={azione.pk}")
 

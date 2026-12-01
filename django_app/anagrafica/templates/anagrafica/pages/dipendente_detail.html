@@ -497,7 +497,7 @@
         <div class="dp-info-item"><div class="dp-info-label">CAP domicilio</div><div class="dp-info-value">{{ civile.cap_domicilio|default:"—" }}</div></div>
         <div class="dp-info-item"><div class="dp-info-label">Email privata</div><div class="dp-info-value">{% if civile.email_privata %}<a href="mailto:{{ civile.email_privata }}" style="color:#1f87cd;">{{ civile.email_privata }}</a>{% else %}—{% endif %}</div></div>
         <div class="dp-info-item"><div class="dp-info-label">Telefono privato</div><div class="dp-info-value">{{ civile.telefono_privato|default:"—" }}</div></div>
-        <div class="dp-info-item"><div class="dp-info-label">Patente auto</div><div class="dp-info-value">{% if civile.patente_auto %}<span class="dp-pill dp-pill-green">Sì</span>{% else %}<span class="dp-pill dp-pill-gray">No</span>{% endif %}</div></div>
+        <div class="dp-info-item"><div class="dp-info-label">Patente auto</div><div class="dp-info-value">{% if civile.patente_auto %}<span class="dp-pill dp-pill-green">Sì</span>{% elif civile.patente_auto is False %}<span class="dp-pill dp-pill-gray">No</span>{% else %}—{% endif %}</div></div>
       </div>
 
       {# FIGLI A CARICO — flag e relativo elenco uniti in un unico blocco #}

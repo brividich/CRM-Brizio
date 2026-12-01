@@ -25,8 +25,8 @@ _UNIVERSITA = re.compile(
     r"MEDICINA|ARCHITETTURA|FILOSOFIA|PSICOLOGIA|FARMACIA|BIOLOGIA|CHIMICA INDUSTRIALE|MATEMATICA|FISICA)\b"
 )
 _QUALIFICA = re.compile(r"\b(QUALIFICA|OPERATORE|AGGIUSTATORE|RETTIFICATORE|ATTESTATO)\b")
-_SUPERIORE = re.compile(r"\b(LICEO|MATURITA|DIPLOMA|ISTITUTO|PERITO)\b")
-_PRIMO_GRADO = re.compile(r"\b(LICENZA MEDIA|LICENZA ELEMENTARE|SCUOLA MEDIA|MEDIA INFERIORE|PRIMO GRADO)\b|^MEDI[AE]$")
+_SUPERIORE = re.compile(r"\b(LICEO|MATURITA|DIPLOMA|ISTITUTO|PERITO|TECNICO|ITIS|IPSIA|ITC|ITG|SUPERIORE|SECONDO GRADO)\b")
+_PRIMO_GRADO = re.compile(r"\b(LICENZA MEDIA|LICENZA ELEMENTARE|SCUOLA MEDIA|TERZA MEDIA|MEDIA INFERIORE|PRIMO GRADO)\b|^MEDI[AE]$")
 
 # (livelli a cui vale la regola, espressione sul testo normalizzato, indirizzo canonico).
 # L'ordine conta: vince la prima regola che corrisponde.
@@ -88,7 +88,7 @@ _MINUSCOLE = {"e", "di", "del", "della", "delle", "dei", "in", "per", "ed"}
 
 @dataclass(frozen=True)
 class Titolo:
-    livello: str          # codice di TITOLO_CHOICES, "" se il testo è vuoto
+    livello: str          # codice di TITOLO_CHOICES, "" se il testo è vuoto o non riconoscibile
     indirizzo: str        # indirizzo canonico, o il testo ripulito se non è a catalogo
     a_catalogo: bool      # False = indirizzo preso dal testo così com'è
 
@@ -109,7 +109,7 @@ def livello_da_testo(testo) -> str:
         return C.TITOLO_LAUREA_MAGISTRALE
     if _QUALIFICA.search(t):
         return C.TITOLO_QUALIFICA
-    if "TRIENNALE" in t and _UNIVERSITA.search(t):
+    if "LAUREA BREVE" in t or ("TRIENNALE" in t and _UNIVERSITA.search(t)):
         return C.TITOLO_LAUREA_TRIENNALE
     if _PRIMO_GRADO.search(t):
         return C.TITOLO_PRIMO_GRADO
@@ -136,8 +136,11 @@ def classifica(testo) -> Titolo:
     for livelli, rx, nome in _REGOLE_RX:
         if livello in livelli and rx.search(t):
             return Titolo(livello, nome, True)
-    resto = _PREFISSI.sub("", t).strip()
-    return Titolo(livello, _bel_testo(resto), False)
+    resto = _bel_testo(_PREFISSI.sub("", t).strip())
+    if livello == C.TITOLO_SECONDO_GRADO and not _SUPERIORE.search(t):
+        # Nessuna parola da scuola superiore e indirizzo sconosciuto («Master»): non si indovina.
+        return Titolo("", resto, False)
+    return Titolo(livello, resto, False)
 
 
 def ordine_livello(codice: str) -> int:

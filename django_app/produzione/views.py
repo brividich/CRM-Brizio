@@ -203,9 +203,9 @@ def pn_scheda(request, pn: str | None = None):
 def _url_smo_nuova(request) -> str:
     """Indirizzo di «Nuova SMO» se l'utente può redigere SMO, altrimenti ``""``."""
     try:
-        from smo.acl_bootstrap import PERM_REDIGI
+        from smo import services as smo_sv
 
-        return reverse("smo:nuova") if request_has_permission_code(request, PERM_REDIGI) else ""
+        return reverse("smo:nuova") if smo_sv.permessi(request).redige else ""
     except Exception:
         return ""
 
@@ -215,14 +215,15 @@ def _smo_pn(request, dati: dict, elenco: bool) -> bool:
     SMO non risponde o l'utente non lo vede."""
     try:
         from smo import collegamenti as smo_col
-        from smo.acl_bootstrap import PERM_REDIGI, PERM_VIEW as PERM_SMO
+        from smo import services as smo_sv
+        from smo.acl_bootstrap import PERM_VIEW as PERM_SMO
 
         if not request_has_permission_code(request, PERM_SMO):
             return False
         dati["smo_aperte"] = smo_col.conta_aperte_pn(dati["pn"])
         if elenco:
             dati["smo_elenco"] = smo_col.per_pn(dati["pn"])
-            dati["smo_puo_creare"] = request_has_permission_code(request, PERM_REDIGI)
+            dati["smo_puo_creare"] = smo_sv.permessi(request).redige
         return True
     except Exception:
         logger.warning("P/N %s: SMO non lette", dati.get("pn"), exc_info=True)

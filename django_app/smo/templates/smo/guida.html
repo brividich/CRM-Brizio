@@ -3,20 +3,24 @@
 {% block extra_head %}{% include "smo/_head.html" %}{% endblock %}
 
 {% block content %}
-<div class="prod">
-  <div class="prod-head">
-    <div><h1>Guida · {{ titolo }}</h1><p>{{ sottotitolo }}</p></div>
-    <a class="prod-btn" href="{% url 'smo:guida' %}?formato=pdf">Scarica PDF</a>
-  </div>
+<div class="tk2 smo">
   {% include "smo/_nav.html" %}
+
+  <div class="tk2-head">
+    <div><h1 class="tk2-h1">Guida · {{ titolo }}</h1><p class="smo-intesta">{{ sottotitolo }}</p></div>
+    <div class="tk2-actions"><a class="tk2-btn" href="{% url 'smo:guida' %}?formato=pdf">Scarica PDF</a></div>
+  </div>
+
+  <div class="tk2-tabs">{% for sez in sezioni %}<a class="tk2-tab tk2-tab-sm" href="#{{ sez.id }}">{{ forloop.counter }}. {{ sez.titolo }}</a>{% endfor %}</div>
+
   {% for sez in sezioni %}
-  <section class="prod-card prod-guida-sec" id="{{ sez.id }}">
+  <section class="tk2-box smo-guida" id="{{ sez.id }}">
     <h2>{{ forloop.counter }}. {{ sez.titolo }}</h2>
     {% for tipo, contenuto in sez.blocchi %}
       {% if tipo == "p" %}<p>{{ contenuto }}</p>
       {% elif tipo == "ul" %}<ul>{% for v in contenuto %}<li>{{ v }}</li>{% endfor %}</ul>
       {% elif tipo == "passi" %}<ol>{% for v in contenuto %}<li>{{ v }}</li>{% endfor %}</ol>
-      {% elif tipo == "nota" %}<div class="prod-avviso">{{ contenuto }}</div>
+      {% elif tipo == "nota" %}<div class="tk2-banner info" style="margin:0 0 10px"><div>{{ contenuto }}</div></div>
       {% elif tipo == "def" %}<dl>{% for t, d in contenuto %}<dt>{{ t }}</dt><dd>{{ d }}</dd>{% endfor %}</dl>
       {% endif %}
     {% endfor %}

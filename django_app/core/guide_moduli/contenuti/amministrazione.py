@@ -39,7 +39,7 @@ GUIDA = {
                     ("Menu del portale", "la barra in alto, le categorie (tendine), le voci e chi le vede (vecchio nome: Navigation Builder). Ha la sua sezione qui sotto."),
                     ("Branding", "logo, favicon, nome e colori."),
                     ("Documenti & Collegamenti", "le risorse della home (stanza «Sapere»): categorie, documenti, collegamenti e scorciatoie, "
-                                                 "con sigla, immagine di copertina, ruoli che le vedono, revisione periodica, aperture e stato per l'Assistente AI. Ha la sua sezione qui sotto."),
+                                                 "con immagine di copertina, ruoli che le vedono, revisione periodica, aperture e stato per l'Assistente AI. Ha la sua sezione qui sotto."),
                     ("Cataloghi Sapere", "raccolte di guide, risorse e collegamenti con copertina, mostrate nella stanza «Sapere». Ha la sua sezione qui sotto."),
                     ("Postazioni condivise", "PC usati a turno con un solo account (es. «zeiss»): un PC per riga (dal registro asset), chi può usarlo, PIN. L'operatore sceglie il proprio nome e digita il PIN. Ha la sua guida."),
                     ("Gestione notifiche / Log notifiche", "accendere o spegnere categorie di notifica e l'avviso per mail «Avvisa l'utente quando viene impersonato»; vedere cosa è partito e a chi."),
@@ -261,7 +261,7 @@ GUIDA = {
                       "con nome, sezione della home (Documenti oppure Risorse self-help), colore delle copertine, Nascondi ed Elimina."),
                 ("passi", [
                     "«+ Nuova risorsa» apre una finestra al centro: tipo (Documento, Collegamento esterno, Scorciatoia interna), categoria, titolo, "
-                    "descrizione, sigla, file o indirizzo, copertina, «Da rivedere entro», responsabile e ruoli che la vedono (nessuno = tutti).",
+                    "descrizione, file o indirizzo, copertina (800 × 600 px), «Da rivedere entro», responsabile e ruoli che la vedono (nessuno = tutti).",
                     "«Modifica» sulla riga apre la stessa finestra: puoi cambiare tutto, anche la categoria, e sostituire il file. "
                     "I cataloghi che la usano restano collegati. Nella finestra ci sono anche Nascondi, Copertina… ed Elimina.",
                     "«⇪ Carica più file»: scegli la categoria e trascina fino a 50 documenti; il titolo di ognuno è il nome del file "
@@ -296,7 +296,7 @@ GUIDA = {
                     "i ruoli che lo vedono (nessuno = tutti). «+ Crea catalogo» apre la pagina del catalogo.",
                     "In «Aggiungi» scegli «Guida del Centro guide», «Risorsa della bacheca» o «Collegamento». Per il collegamento servono "
                     "titolo e indirizzo: una pagina del portale che inizia con «/» oppure un indirizzo che inizia con https://.",
-                    "Titolo, descrizione e sigla della voce sono facoltativi per guide e risorse: vuoti, si usano quelli originali.",
+                    "Titolo e descrizione della voce sono facoltativi per guide e risorse: vuoti, si usano quelli originali.",
                     "«Aggiungi più risorse della bacheca»: filtra per titolo o categoria, spunta quelle che servono e «+ Aggiungi le risorse scelte»; "
                     "quelle già nel catalogo non si possono scegliere.",
                     "Trascina ⠿ (oppure usa ↑ e ↓) per cambiare l'ordine delle voci; ↑ e ↓ anche per i cataloghi. «Togli» toglie la voce dal catalogo "
@@ -304,8 +304,10 @@ GUIDA = {
                     "«Vedi come utente» apre la pagina del catalogo come la vedono gli altri.",
                 ]),
                 ("def", [
-                    ("Copertine", "JPG, PNG o WEBP fino a 10 MB. Il portale le riduce a 1200 pixel sul lato lungo e le salva di nuovo in JPEG, "
-                                  "senza i dati nascosti della foto (posizione GPS, modello del telefono). Senza immagine la copertina mostra colore e sigla."),
+                    ("Copertine", "JPG, PNG o WEBP fino a 10 MB, a misura fissa: 800 × 600 px per risorse e voci, 1280 × 720 px per i cataloghi. "
+                                  "Un'immagine di altre proporzioni viene ritagliata al centro; il portale la salva di nuovo in JPEG, senza i dati "
+                                  "nascosti della foto (posizione GPS, modello del telefono). Senza immagine la copertina mostra il colore con un motivo "
+                                  "e l'icona della categoria, senza scritte: titolo e descrizione stanno sotto."),
                     ("Copertina di una risorsa", "si carica in «Documenti & Collegamenti» (nella finestra «Nuova risorsa», oppure «Modifica» → «Copertina…») "
                                                  "e vale ovunque; la copertina di una voce di catalogo la sostituisce solo in quel catalogo."),
                     ("Chi vede cosa", "il catalogo segue i suoi ruoli; dentro, ogni voce segue i suoi permessi: una risorsa riservata ad altri ruoli, "

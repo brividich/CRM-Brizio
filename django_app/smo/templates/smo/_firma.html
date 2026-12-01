@@ -1,0 +1,29 @@
+{% comment %}Firma con il proprio Registro timbri: scelta del timbro (anche più di uno), conferma 2FA o password,
+dichiarazione. «casella» = Redattore / Esecutore / CQU. Usato nel riquadro «Tocca a te» della scheda.{% endcomment %}
+<div class="smo-firma">
+  <div class="tk2-lab">Firma come {{ casella }} con il tuo timbro</div>
+  {% if opzioni_firma %}
+  <div class="smo-timbri">
+    {% regroup opzioni_firma by registro as gruppi %}
+    {% for g in gruppi %}
+    <div class="smo-timbro-g">
+      <div class="smo-timbro-h"><b>{{ g.list.0.codice|default:"Timbro senza codice" }}</b>{% if g.list.0.qualifica %} · {{ g.list.0.qualifica }}{% endif %}</div>
+      <div class="smo-timbro-v">
+        {% for o in g.list %}
+        <label class="smo-timbro" title="{{ o.etichetta }}">
+          <input type="radio" name="scelta" value="{{ o.chiave }}" {% if forloop.parentloop.first and forloop.first %}checked{% endif %} required>
+          <span class="smo-timbro-img">{% for i in o.immagini %}<img src="{% url 'smo:mia_immagine' i.pk %}" alt="{{ i.get_variante_display }}">{% endfor %}</span>
+          <small>{{ o.etichetta }}</small>
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="tk2-banner warn"><div>Nel Registro timbri non hai timbri o firme validi: chiedi a chi lo gestisce di caricarli.</div></div>
+  {% endif %}
+  <div><label class="tk2-lab" for="smo-segreto-{{ id }}">{% if usa_totp %}Codice dell'app di autenticazione{% else %}La tua password del portale{% endif %}</label>
+    <input class="tk2-in" id="smo-segreto-{{ id }}" name="segreto" {% if usa_totp %}inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="6 cifre"{% else %}type="password" autocomplete="current-password"{% endif %} required></div>
+  <label class="smo-check"><input type="checkbox" name="dichiarazione" value="1" required><span>Ho verificato {{ smo.numero }} e la firmo come <b>{{ casella }}</b>.</span></label>
+</div>

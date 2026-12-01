@@ -1,35 +1,36 @@
-<li class="smo-voce{% if s.urgente %} is-urgente{% endif %}">
-  <div class="smo-voce-testa">
-    <a class="smo-num" href="{% url 'smo:dettaglio' s.pk %}">{{ s.numero }}</a>
-    <span>{% include "smo/_stato.html" %}</span>
+{% load tickets_nav %}{% url 'smo:dettaglio' s.pk as u_s %}
+<article class="tk2-card smo-card{% if s.urgente %} is-urgente{% endif %}">
+  <div class="tk2-card-top">
+    <div><span class="tk2-ico smo-ico">{% if s.mod_programma %}PRG{% elif s.mod_attrezzatura %}ATT{% else %}CIC{% endif %}</span>
+      <div style="min-width:0"><a class="tk2-tit" href="{{ u_s }}" title="{{ s.descrizione }}">{{ s.descrizione }}</a>
+        <div class="tk2-sub"><a class="tk2-num" href="{{ u_s }}">{{ s.numero }}</a> · P/N <b>{{ s.pn }}</b>{% if s.esponente %} ESP {{ s.esponente }}{% endif %}{% if s.programma %} · {{ s.programma }}{% if s.revisione_prima %} rev. {{ s.revisione_prima }}{% endif %}{% endif %}</div>
+        <div class="tk2-sub" style="margin-top:5px">{% for t in s.tipologie %}<span class="tk2-ty smo-ty">{{ t }}</span>{% endfor %}</div></div></div>
+    <span class="smo-badges">{% if s.urgente %}<span class="tk2-pr tk2-pr-URGENTE">Urgente</span>{% endif %}{% if s.n_respinte and s.stato == "DA_ESEGUIRE" %}<span class="tk2-pr smo-resp" title="Il controllo qualità l'ha respinta {{ s.n_respinte }} volt{{ s.n_respinte|pluralize:'a,e' }}">Respinta dal CQU</span>{% endif %}</span>
   </div>
-  <div class="smo-voce-corpo">
-    <div class="smo-riga1">
-      {% if s.urgente %}<span class="smo-urg">URGENTE</span>{% endif %}
-      {% if s.n_respinte and s.stato == "DA_ESEGUIRE" %}<span class="smo-resp" title="Il controllo qualità l'ha respinta {{ s.n_respinte }} volt{{ s.n_respinte|pluralize:'a,e' }}">Respinta dal CQU</span>{% endif %}
-      <b>P/N {{ s.pn }}</b>{% if s.esponente %} <span class="prod-sub" style="display:inline">ESP {{ s.esponente }}</span>{% endif %}
-      {% for t in s.tipologie %}<span class="smo-tipo">{{ t }}</span>{% endfor %}
-      {% if s.programma %}<span class="prod-sub" style="display:inline">· {{ s.programma }}{% if s.revisione_prima %} rev. {{ s.revisione_prima }}{% endif %}</span>{% endif %}
-    </div>
-    <div class="smo-descr" title="{{ s.descrizione }}">{{ s.descrizione }}</div>
-    <div class="smo-meta">
-      Redattore {{ s.nome_redattore|default:"—" }}{% if s.esecutore_id %} · esecutore {{ s.nome_esecutore }}{% endif %}{% if s.eseguita_il and s.stato == "DA_VERIFICARE" %} · eseguita da {{ s.nome_eseguita_da }} il {{ s.eseguita_il|date:"d/m/Y" }}{% endif %}
-      {% if s.scadenza and s.stato != "BOZZA" %} · <span class="{% if s.scadenza < oggi %}smo-late{% endif %}">scadenza {{ s.scadenza|date:"d/m/Y" }}{% if s.scadenza < oggi %} (scaduta){% endif %}</span>{% endif %}
-      {% if s.stato == "BOZZA" %} · creata il {{ s.creata_il|date:"d/m/Y" }}{% endif %}
-    </div>
-  </div>
-  <div class="smo-voce-azioni">
-    {% if azione == "prendi" %}
-      <form method="post" action="{% url 'smo:azione' s.pk %}">{% csrf_token %}<input type="hidden" name="tipo" value="prendi"><input type="hidden" name="torna" value="coda"><button class="prod-btn prod-btn-piccolo" type="submit">Prendo io</button></form>
-      <a class="prod-btn prod-btn-piccolo" href="{% url 'smo:dettaglio' s.pk %}">Apri</a>
-    {% elif azione == "esegui" %}
-      <a class="prod-btn prod-btn-primary prod-btn-piccolo" href="{% url 'smo:dettaglio' s.pk %}#azione">Esegui</a>
-    {% elif azione == "verifica" %}
-      <a class="prod-btn prod-btn-primary prod-btn-piccolo" href="{% url 'smo:dettaglio' s.pk %}#azione">Verifica</a>
-    {% elif azione == "emetti" %}
-      <a class="prod-btn prod-btn-piccolo" href="{% url 'smo:modifica' s.pk %}">Completa ed emetti</a>
+  {% include "smo/_percorso.html" %}
+  <div class="tk2-msg">
+    {% if s.stato == "BOZZA" %}
+      <span class="tk2-av me">{{ s.nome_redattore|iniziali }}</span><div>Bozza di <b>{{ s.nome_redattore|default:"—" }}</b>, da completare ed emettere<div class="tk2-when">creata il {{ s.creata_il|date:"d/m/Y" }}</div></div>
+    {% elif s.stato == "DA_VERIFICARE" %}
+      <span class="tk2-av">{{ s.nome_eseguita_da|iniziali }}</span><div>Eseguita da <b>{{ s.nome_eseguita_da }}</b>{% if s.eseguita_il %} il {{ s.eseguita_il|date:"d/m/Y" }}{% endif %}: aspetta la verifica del CQU<div class="tk2-when">redattore {{ s.nome_redattore|default:"—" }}{% if s.scadenza %} · <span class="{% if s.scadenza < oggi %}smo-late{% endif %}">scadenza {{ s.scadenza|date:"d/m/Y" }}</span>{% endif %}</div></div>
+    {% elif s.esecutore_id %}
+      <span class="tk2-av">{{ s.nome_esecutore|iniziali }}</span><div><b>{{ s.nome_esecutore }}</b> la esegue<div class="tk2-when">redattore {{ s.nome_redattore|default:"—" }}{% if s.scadenza %} · <span class="{% if s.scadenza < oggi %}smo-late{% endif %}">scadenza {{ s.scadenza|date:"d/m/Y" }}{% if s.scadenza < oggi %} (scaduta){% endif %}</span>{% endif %}</div></div>
     {% else %}
-      <a class="prod-btn prod-btn-piccolo" href="{% url 'smo:dettaglio' s.pk %}">Apri</a>
+      <span class="tk2-av vuoto">?</span><div>Senza esecutore: la prende il primo CAM libero<div class="tk2-when">redattore {{ s.nome_redattore|default:"—" }}{% if s.scadenza %} · <span class="{% if s.scadenza < oggi %}smo-late{% endif %}">scadenza {{ s.scadenza|date:"d/m/Y" }}{% if s.scadenza < oggi %} (scaduta){% endif %}</span>{% endif %}</div></div>
     {% endif %}
   </div>
-</li>
+  <div class="tk2-conf">
+    {% if azione == "prendi" %}
+      <a class="tk2-btn tk2-btn-sm" href="{{ u_s }}">Apri</a>
+      <form method="post" action="{% url 'smo:azione' s.pk %}">{% csrf_token %}<input type="hidden" name="tipo" value="prendi"><input type="hidden" name="torna" value="coda"><button class="tk2-btn tk2-btn-sm tk2-btn-p" type="submit">Prendo io</button></form>
+    {% elif azione == "esegui" %}
+      <a class="tk2-btn tk2-btn-sm tk2-btn-p" href="{{ u_s }}#azione">Esegui</a>
+    {% elif azione == "verifica" %}
+      <a class="tk2-btn tk2-btn-sm tk2-btn-p" href="{{ u_s }}#azione">Verifica</a>
+    {% elif azione == "emetti" %}
+      <a class="tk2-btn tk2-btn-sm tk2-btn-p" href="{% url 'smo:modifica' s.pk %}">Completa ed emetti</a>
+    {% else %}
+      <a class="tk2-btn tk2-btn-sm" href="{{ u_s }}">Apri</a>
+    {% endif %}
+  </div>
+</article>

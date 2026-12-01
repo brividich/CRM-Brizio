@@ -135,6 +135,13 @@ def _indirizzi_titolo_studio():
         visti.extend(n for n in nomi if n not in visti)
     return sorted(visti)
 
+class PatenteSelect(forms.NullBooleanSelect):
+    """Sì / No / Non indicato: il vuoto non vale «No» (vedi services.dati_mancanti)."""
+
+    def __init__(self, attrs=None):
+        super().__init__(attrs)
+        self.choices = (("unknown", "Non indicato"), ("true", "Sì"), ("false", "No"))
+
 
 class AnagraficaCivileForm(forms.ModelForm):
     class Meta:
@@ -165,6 +172,7 @@ class AnagraficaCivileForm(forms.ModelForm):
                 "class": "dp-input", "placeholder": "Es. Perito meccanico, Ingegneria meccanica"}),
             "email_privata": forms.EmailInput(attrs={"class": "dp-input"}),
             "telefono_privato": forms.TextInput(attrs={"class": "dp-input", "placeholder": "+39 ..."}),
+            "patente_auto": PatenteSelect(attrs={"class": "dp-input"}),
             "nome_banca": forms.TextInput(attrs={"class": "dp-input"}),
             "iban": forms.TextInput(attrs={"class": "dp-input", "maxlength": 34, "style": "text-transform:uppercase", "placeholder": "IT..."}),
             "intestatario_conto": forms.TextInput(attrs={"class": "dp-input"}),

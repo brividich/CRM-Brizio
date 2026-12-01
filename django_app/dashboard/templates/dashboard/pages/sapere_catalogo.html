@@ -5,7 +5,7 @@
 
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'core/css/home_portale.css' %}">
-<link rel="stylesheet" href="{% static 'core/css/home_stanze.css' %}?v=8">
+<link rel="stylesheet" href="{% static 'core/css/home_stanze.css' %}?v=9">
 {% endblock %}
 
 {% block content %}
@@ -30,11 +30,7 @@
         <div class="hs-lib">
           {% for it in catalogo.voci %}
             <a class="hs-book" href="{{ it.href }}"{% if it.nuova_scheda %} target="_blank" rel="noopener"{% endif %}{% if it.descrizione %} title="{{ it.descrizione }}"{% endif %}>
-              <span class="hs-cover{% if it.copertina %} has-img{% endif %}" style="--cover:{{ it.colore }}{% if it.copertina %};--cover-img:url('{{ it.copertina }}'){% endif %}">
-                <span class="hs-cover-k">{{ forloop.counter }}</span>
-                <span class="hs-cover-g">{% if not it.copertina %}{{ it.sigla }}{% endif %}</span>
-                <span class="hs-cover-k">{{ it.etichetta }}</span>
-              </span>
+              {% include "dashboard/pages/_sapere_cover.html" with colore=it.colore img=it.copertina icona=it.icona riserva=it.kind tipo=it.etichetta %}
               <span class="hs-book-t">{{ it.titolo }}</span>
               {% if it.descrizione %}<span class="hs-book-d">{{ it.descrizione }}</span>{% endif %}
             </a>

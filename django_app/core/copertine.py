@@ -20,14 +20,31 @@ COPERTINA_MAX_BYTES = COPERTINA_MAX_MB * 1024 * 1024
 COPERTINA_LATO_MAX = 1200
 COPERTINA_PIXEL_MAX = 40_000_000  # oltre: rifiutata (difesa da immagini «bomba»)
 COPERTINA_ACCEPT = ",".join(COPERTINA_EST)
+# Misure fisse delle copertine di Sapere (larghezza, altezza in px): l'immagine caricata viene
+# ritagliata al centro e portata esattamente a questa misura, così tutte le copertine combaciano.
+MISURA_RISORSA = (800, 600)     # risorse e voci dei cataloghi, 4:3
+MISURA_CATALOGO = (1280, 720)   # cataloghi, 16:9
+
+
+def testo_misura(misura) -> str:
+    return f"{misura[0]} × {misura[1]} px"
+
+
+def misura_per(obj) -> tuple[int, int]:
+    """Misura della copertina per l'oggetto (``Catalogo`` → 16:9, il resto → 4:3)."""
+    return MISURA_CATALOGO if obj._meta.model_name == "catalogo" else MISURA_RISORSA
 
 
 class CopertinaNonValida(ValueError):
     """Messaggio leggibile per l'utente: va mostrato così com'è."""
 
 
-def prepara_copertina(upload) -> ContentFile:
-    """File caricato → ``ContentFile`` JPEG pronto per un ``FileField``."""
+def prepara_copertina(upload, misura: tuple[int, int] | None = None) -> ContentFile:
+    """File caricato → ``ContentFile`` JPEG pronto per un ``FileField``.
+
+    Con ``misura`` l'immagine viene ritagliata al centro e portata esattamente a quella misura;
+    senza (loghi delle librerie) resta intera, ridotta a ``COPERTINA_LATO_MAX``.
+    """
     from PIL import Image, ImageOps, UnidentifiedImageError
 
     nome = getattr(upload, "name", "") or ""
@@ -55,7 +72,10 @@ def prepara_copertina(upload) -> ContentFile:
         img = fondo
     elif img.mode != "RGB":
         img = img.convert("RGB")
-    img.thumbnail((COPERTINA_LATO_MAX, COPERTINA_LATO_MAX))
+    if misura:
+        img = ImageOps.fit(img, misura, method=Image.Resampling.LANCZOS, centering=(0.5, 0.5))
+    else:
+        img.thumbnail((COPERTINA_LATO_MAX, COPERTINA_LATO_MAX))
     buf = io.BytesIO()
     img.save(buf, format="JPEG", quality=84, optimize=True)
     return ContentFile(buf.getvalue(), name=f"{uuid.uuid4().hex}.jpg")
@@ -63,7 +83,7 @@ def prepara_copertina(upload) -> ContentFile:
 
 def sostituisci_copertina(obj, upload) -> None:
     """Imposta la nuova copertina su ``obj`` e cancella il file precedente (senza salvare l'oggetto)."""
-    nuovo = prepara_copertina(upload)
+    nuovo = prepara_copertina(upload, misura_per(obj))
     rimuovi_copertina(obj)
     obj.copertina.save(nuovo.name, nuovo, save=False)
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import os
 import tempfile
 import uuid
@@ -41,6 +42,8 @@ from .models import (
     DisponibilitaStato,
 )
 from .services import excel_import, kickoff_integration, workflow
+
+logger = logging.getLogger(__name__)
 
 
 # Stati di task considerati «aperti»: unica definizione per KPI e filtro ?aperte=1 della lista task.
@@ -209,8 +212,32 @@ def attrezzatura_detail(request, pk: int):
             "progress_form": ProgressUpdateForm(),
             "block_form": AttrezzaturaBlockForm(),
             "can_delete_attrezzature": _can_delete_attrezzature(request),
+            "smo_attr": _smo_attrezzatura(request, attrezzatura),
         },
     )
+
+
+def _smo_attrezzatura(request, attrezzatura) -> dict | None:
+    """Sezione «SMO» della scheda: le schede modifica lavorazione dell'attrezzatura. None se il modulo SMO non
+    risponde o l'utente non lo vede."""
+    try:
+        from django.urls import reverse
+        from urllib.parse import urlencode
+
+        from core.acl_v2 import request_has_permission_code
+        from smo import services as smo_sv
+        from smo.acl_bootstrap import PERM_VIEW as PERM_SMO
+        from smo.attrezzatura import per_attrezzatura
+
+        if not request_has_permission_code(request, PERM_SMO):
+            return None
+        nuova = ""
+        if smo_sv.permessi(request).redige:
+            nuova = reverse("smo:nuova") + "?" + urlencode({"attrezzatura": attrezzatura.pk, "pn": attrezzatura.part_number})
+        return {"righe": per_attrezzatura(attrezzatura), "nuova": nuova}
+    except Exception:
+        logger.warning("Attrezzatura %s: SMO non lette", attrezzatura.pk, exc_info=True)
+        return None
 
 
 @login_required

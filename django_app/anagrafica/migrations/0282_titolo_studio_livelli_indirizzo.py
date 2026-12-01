@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('anagrafica', '0280_formazione_del_giorno'),
+        ('anagrafica', '0281_patente_tre_stati'),
     ]
 
     operations = [

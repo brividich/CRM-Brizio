@@ -721,6 +721,14 @@ def _filter_dipendenti_rows(rows: list[dict], request) -> list[dict]:
             az_qs = az_qs.filter(tipologia_contratto=contratto_filter)
         allowed_ids = set(az_qs.values_list("legacy_anagrafica_id", flat=True))
         rows = [row for row in rows if int(row.get("id") or 0) in allowed_ids]
+
+    # Dati incompleti (titolo di studio / patente non indicati): solo HR, perché
+    # il filtro rivela dati della scheda civile.
+    if request.GET.get("dati", "").strip() == "incompleti" and _helpers._check_hr_permission(request):
+        from ..services.dati_mancanti import mancanti_per_id
+
+        mancanti = mancanti_per_id([int(row.get("id") or 0) for row in rows])
+        rows = [row for row in rows if mancanti.get(int(row.get("id") or 0))]
     return rows
 
 
@@ -802,7 +810,7 @@ def dipendenti_list(request):
     # Vista configurabile (prompt 03): colonne dal registro, filtrate dai permessi dell'utente.
     vista = viste_elenco.vista_corrente(request)
     if (vista and vista.filtri and request.GET.get("vf") != "0"
-            and not any(k in request.GET for k in ("q", "reparto", "area", "centro_costo", "tipologia_contratto", "stato"))):
+            and not any(k in request.GET for k in ("q", "reparto", "area", "centro_costo", "tipologia_contratto", "stato", "dati"))):
         filtri = request.GET.copy()
         for chiave, valore in vista.filtri.items():
             if chiave in ("reparto", "area", "tipologia_contratto") and valore:
@@ -918,6 +926,18 @@ def dipendenti_list(request):
             dip["timbri_count"] = 0
             dip["timbri_legacy_id"] = None
 
+    # Dati incompleti: KPI sulle righe di «In elenco», dettaglio per riga sulla pagina.
+    puo_hr = _helpers._check_hr_permission(request)
+    dati_filter = request.GET.get("dati", "").strip() if puo_hr else ""
+    n_dati_incompleti = None
+    if puo_hr:
+        from ..services.dati_mancanti import mancanti_per_id
+
+        mancanti_ambito = mancanti_per_id([int(r.get("id") or 0) for r in rows_ambito])
+        n_dati_incompleti = sum(1 for v in mancanti_ambito.values() if v)
+        for dip in list(page.object_list):
+            dip["dati_mancanti"] = mancanti_ambito.get(int(dip.get("id") or 0), [])
+
     ruoli_map = ruoli_ricoperti_map([int(dip.get("id") or 0) for dip in list(page.object_list)])
     for dip in list(page.object_list):
         dip["ruoli"] = ruoli_map.get(int(dip.get("id") or 0), [])
@@ -988,6 +1008,8 @@ def dipendenti_list(request):
         "n_non_attivi": conta_stati["non_attivi"],
         "stato": request.GET.get("stato", "").strip() if request.GET.get("stato", "").strip() in STATI_DIPENDENTE else "",
         "stati_dipendente": STATI_DIPENDENTE,
+        "dati_filter": dati_filter,
+        "n_dati_incompleti": n_dati_incompleti,
         # Stesso insieme di ``ex_dipendenti_list`` (righe anagrafica con rapporto
         # cessato): ``len(cessati_ids)`` contava anche schede aziendali senza riga.
         "n_ex": sum(

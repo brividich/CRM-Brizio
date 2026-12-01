@@ -216,6 +216,29 @@ class TransizioneError(RuntimeError):
     """Errore atteso nella transizione di fine iter (messaggio mostrabile a video)."""
 
 
+def _copia_titolo_studio(candidato: Candidato, legacy_id: int) -> None:
+    """Porta il titolo di studio del candidato nella scheda civile del nuovo dipendente.
+
+    Il candidato lo ha a testo libero: entra solo se si riconosce un livello
+    dal catalogo (``services.titoli_studio``) e la scheda non ne ha già uno;
+    l'indirizzo («Perito meccanico») entra con il livello.
+    """
+    from ..models import DipendenteAnagraficaCivile
+    from .titoli_studio import classifica
+
+    titolo = classifica(candidato.titolo_studio)
+    if not titolo.livello:
+        return
+    civile, _ = DipendenteAnagraficaCivile.objects.get_or_create(legacy_anagrafica_id=legacy_id)
+    if not civile.titolo_studio:
+        civile.titolo_studio = titolo.livello
+        campi = ["titolo_studio", "updated_at"]
+        if titolo.indirizzo and not civile.titolo_studio_dettaglio:
+            civile.titolo_studio_dettaglio = titolo.indirizzo
+            campi.insert(1, "titolo_studio_dettaglio")
+        civile.save(update_fields=campi)
+
+
 def assumi_e_avvia_onboarding(candidato: Candidato, *, user=None, reparto: str = ""):
     """Crea il dipendente in anagrafica dai dati del candidato e avvia l'onboarding.
 
@@ -270,6 +293,8 @@ def assumi_e_avvia_onboarding(candidato: Candidato, *, user=None, reparto: str =
         legacy_id = int(row.get("id") or 0)
         if not legacy_id:
             raise TransizioneError("Creazione del dipendente in anagrafica non riuscita.")
+
+    _copia_titolo_studio(candidato, legacy_id)
 
     reparto = reparto.strip() or (candidato.posizione.reparto if candidato.posizione_id else "")
     if pratica_pre is not None and pratica_pre.is_aperta and not pratica_pre.legacy_anagrafica_id:
