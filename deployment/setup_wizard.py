@@ -759,6 +759,29 @@ def _validate_sql_identifier(name: str) -> str:
     return name
 
 
+def _riallinea_statici_release_attiva(page, venv_py, cur, settings, env_vars):
+    """Deploy non attivato: riporta staticfiles.json alla release che resta attiva.
+
+    collectstatic (senza --clear) della release nuova ha gia' scritto il suo
+    manifest; se il sito attivo si riavvia lo leggerebbe. Rilanciarlo dalla
+    release attiva rimette il manifest giusto senza togliere nessun file.
+    """
+    try:
+        if not (cur.exists() or cur.is_symlink()):
+            return
+        app = cur.resolve() / "django_app"
+        if not (app / "manage.py").exists():
+            return
+        ok = page._cmd([str(venv_py), "manage.py", "collectstatic", "--noinput", "-v", "0",
+                        f"--settings={settings}"],
+                       cwd=app, env={**env_vars, "PYTHONPATH": str(app)})
+        if ok:
+            page._log_line("  ✓ Statici riallineati alla release ancora attiva", "ok")
+        else:
+            page._log_line("  Statici della release attiva non riallineati: verificare", "warn")
+    except Exception as exc:
+        page._log_line(f"  Riallineo statici non riuscito: {exc}", "warn")
+
 def _create_junction(link_path, target_path):
     """Crea una junction NTFS. Rimuove junction preesistente.
     Se il path è una directory reale (non junction) la rinomina come backup invece di bloccare."""
@@ -3961,8 +3984,10 @@ class InstallPage(Page):
         if not waitress_ready:
             self._log_line("  Skip — dipendenze Python non disponibili", "warn")
         elif django_app.exists() and (django_app/"manage.py").exists():
+            # Niente --clear: su una reinstallazione il sito attivo perderebbe i suoi
+            # statici prima dell'attivazione della release nuova.
             ok = self._cmd([str(venv_py),"manage.py","collectstatic",
-                            "--noinput","--clear",f"--settings={settings}"],
+                            "--noinput",f"--settings={settings}"],
                            cwd=django_app, env=env_vars)
             if ok:
                 collectstatic_ok = self._verify_collectstatic_output(ep / "static", errors)
@@ -4076,6 +4101,10 @@ class InstallPage(Page):
             self._log_line("  Skip — nessuna release da attivare", "warn")
         elif not can_activate:
             self._log_line("  Skip — release non attivata per errori nei passaggi precedenti", "warn")
+            # Il manifest staticfiles.json ora e' quello della release nuova: lo
+            # riallineo alla release che resta attiva, cosi' un suo riavvio trova
+            # i propri statici.
+            _riallinea_statici_release_attiva(self, venv_py, cur, settings, env_vars)
         else:
             try:
                 _create_junction(cur, rel_dir)
@@ -5970,8 +5999,11 @@ class ReleaseRunPage(Page):
         if not deps_ready:
             self._log_line("  Skip — dipendenze Python non disponibili", "warn")
         elif (django_app / "manage.py").exists():
+            # Niente --clear: la release ancora attiva deve trovare i suoi file con
+            # l'hash vecchio finche' non si attiva la nuova (01/12/2026: deploy fermo
+            # al migrate = sito senza stile). Le copie vecchie si tolgono dopo.
             ok = self._cmd([str(venv_py), "manage.py", "collectstatic",
-                             "--noinput", "--clear", f"--settings={settings}"],
+                             "--noinput", f"--settings={settings}"],
                             cwd=django_app, env=env_vars)
             if ok:
                 collectstatic_ok = self._verify_collectstatic_output(ep / "static", errors)
@@ -6065,6 +6097,10 @@ class ReleaseRunPage(Page):
             except: pass
         if not can_activate:
             self._log_line("  Skip — release non attivata per errori nei passaggi precedenti", "warn")
+            # Il manifest staticfiles.json ora e' quello della release nuova: lo
+            # riallineo alla release che resta attiva, cosi' un suo riavvio trova
+            # i propri statici.
+            _riallinea_statici_release_attiva(self, venv_py, cur, settings, env_vars)
         else:
             try:
                 _create_junction(cur, rel_dir)
@@ -6106,6 +6142,12 @@ class ReleaseRunPage(Page):
                 venv_py=venv_py, django_app=django_app,
                 env_vars=env_vars, settings=settings, errors=errors,
             )
+            # Solo ora che la nuova release e' attiva: via le copie con hash vecchio.
+            if self._cmd([str(venv_py), "manage.py", "pulisci_static_orfani",
+                          f"--settings={settings}"], cwd=django_app, env=env_vars):
+                self._log_line("  ✓ Statici vecchi ripuliti", "ok")
+            else:
+                self._log_line("  Pulizia statici vecchi non riuscita (non bloccante)", "warn")
 
         self._set_progress(100, "Deploy completato!")
         self._log_line("\n" + "─"*50, "step")
