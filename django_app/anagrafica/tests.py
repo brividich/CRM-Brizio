@@ -4683,6 +4683,51 @@ class ImportASRTests(TestCase):
         )
 
 
+    def test_foglio_date_aggiorna_corso_salta_ex_e_riconosce_per_nome(self):
+        """Corso lavoratori più recente dal foglio date, sezione «EX DIPENDENTI» saltata,
+        nuovo assunto senza CF riconosciuto dal nome in anagrafica (dati sintetici)."""
+        import os
+        import tempfile
+
+        import openpyxl
+        from django.core.management import call_command
+
+        from .models import DipendenteAnagraficaCivile, DipendenteQualifica
+
+        with connection.cursor() as cur:
+            cur.execute("INSERT INTO anagrafica_dipendenti (id, nome, cognome, mansione, attivo) "
+                        "VALUES (911, 'Mario', 'Rossi', '', 1)")
+            cur.execute("INSERT INTO anagrafica_dipendenti (id, nome, cognome, mansione, attivo) "
+                        "VALUES (912, 'Anna', 'Nuova', '', 1)")
+        DipendenteAnagraficaCivile.objects.create(legacy_anagrafica_id=911, codice_fiscale="RSSMRA80A01H501U")
+        wb = openpyxl.Workbook()
+        ws1 = wb.active
+        ws1.title = "Salute e Sicurezza"
+        ws1.append(["Cognome Nome", "CODICE FISCALE", "Rischio", "Ultimo Corso Lavoratori", "Anno Scadenza (5 anni)"])
+        ws1.append(["ROSSI MARIO", "RSSMRA80A01H501U", "A", date(2021, 5, 20), 2026])
+        ws2 = wb.create_sheet("Cartel1.XLS")
+        ws2.append(["BLSD", "nome", "Corso Lavoratori"])
+        ws2.append([None, "ROSSI MARIO", date(2026, 3, 25)])
+        ws2.append([None, "EX DIPENDENTI", None])
+        ws2.append([date(2020, 1, 1), "BIANCHI LUIGI", date(2019, 1, 1)])
+        ws2.append([None, "ACADEMY 2025", None])
+        ws2.append([date(2025, 11, 28), "NUOVA ANNA", date(2025, 11, 28)])
+        fd, path = tempfile.mkstemp(suffix=".xlsx")
+        os.close(fd)
+        try:
+            wb.save(path)
+            call_command("import_asr", path, "--commit", verbosity=0)
+        finally:
+            os.remove(path)
+
+        lav = DipendenteQualifica.objects.get(legacy_anagrafica_id=911, tipo__nome="Formazione lavoratori (ASR)")
+        self.assertEqual(lav.data_conseguimento, date(2026, 3, 25))
+        self.assertEqual(lav.data_scadenza, date(2031, 3, 25))
+        self.assertTrue(DipendenteQualifica.objects.filter(legacy_anagrafica_id=912, tipo__nome="BLSD").exists())
+        self.assertTrue(DipendenteQualifica.objects.filter(
+            legacy_anagrafica_id=912, tipo__nome="Formazione lavoratori (ASR)").exists())
+        self.assertFalse(DipendenteQualifica.objects.exclude(legacy_anagrafica_id__in=(911, 912)).exists())
+
 class FormazioneAllegatiReportTests(TestCase):
     """Registro firme firmato (sessione/lezione), report del corso (CSV/ZIP/PDF),
     ricerca globale formazione e report CSV sessione qualifica."""

@@ -1,0 +1,187 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}Attestati da cartella | Formazione{% endblock %}
+
+{% block extra_head %}
+{% include "anagrafica/components/_hr_restyle.html" %}
+<link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">
+{% include "anagrafica/components/_attestati_cartella_stili.html" %}
+{% endblock %}
+
+{% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
+
+{% block content %}
+{% include "anagrafica/components/_fm_icons.html" %}
+<div class="fmd">
+  {% include "anagrafica/components/flash_messages.html" %}
+  <div class="fmd-wrap">
+    <div class="fmd-panel ac-panel">
+      <div class="ac-head">
+        <div>
+          <h1>Attestati da cartella</h1>
+          <p class="ac-hint">Cartella: <strong>{{ lotto.cartella }}</strong> · letta il {{ lotto.creato_il|date:"d/m/Y H:i" }}
+            da {% firstof lotto.creato_da.get_full_name lotto.creato_da.username "—" %}</p>
+        </div>
+        <div class="ac-actions">
+          <a class="fmd-btn" href="{% url 'anagrafica:formazione_guida' %}#attestati-cartella">? Guida</a>
+          <a class="fmd-btn" href="{% url 'anagrafica:formazione_attestati_cartella' %}">← Tutte le letture</a>
+        </div>
+      </div>
+    </div>
+
+    {% include "anagrafica/partials/_attestati_cartella_stato.html" %}
+
+    {% if not lotto.in_lavorazione or fermo %}
+    {% if lotto.totale_file %}
+
+    {# ── Esiti ── #}
+    <div class="fmd-panel ac-panel">
+      <div class="ac-toolbar" style="margin-bottom:0;">
+        <div class="ac-chips">
+          <a class="ac-chip{% if not esito %} on{% endif %}" href="?">Tutti <strong>{{ lotto.totale_file }}</strong></a>
+          <a class="ac-chip{% if esito == 'attestati' %} on{% endif %}" href="?esito=attestati">Attestati <strong>{{ n_attestati }}</strong></a>
+          {% for k, etichetta, n in esiti %}{% if n %}
+          <a class="ac-chip{% if esito == k %} on{% endif %}" href="?esito={{ k }}">{{ etichetta }} <strong>{{ n }}</strong></a>
+          {% endif %}{% endfor %}
+        </div>
+        {% if puo_modificare %}
+        <form method="post" data-hub-confirm="Caricare {{ riep.da_caricare }} attestati? Ognuno si collega al suo completamento o ne crea uno storico. I file «Da completare» ed esclusi restano fuori.">
+          {% csrf_token %}
+          <button class="fmd-btn fmd-btn-primary" name="azione" value="carica" type="submit"{% if not riep.da_caricare %} disabled{% endif %}>
+            <svg class="fmd-ico"><use href="#i-award"/></svg>Carica {{ riep.da_caricare }} attestati</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+
+    {# ── Sottocartelle → corso ── #}
+    <form method="post" class="fmd-panel ac-panel">
+      {% csrf_token %}
+      <div class="ac-toolbar">
+        <div>
+          <div class="ac-label">Sottocartelle e corso del catalogo</div>
+          <p class="ac-hint">Ogni sottocartella con attestati corrisponde a un corso. «proposto» = scelto dal portale dal nome della cartella: salvando diventa una regola, valida anche per le prossime letture.</p>
+        </div>
+        {% if puo_modificare %}<button class="fmd-btn fmd-btn-primary" name="azione" value="salva_regole" type="submit">Salva i corsi</button>{% endif %}
+      </div>
+      <div class="fmd-tablewrap">
+        <table class="fmd-table ac-regole">
+          <thead><tr><th>Sottocartella</th><th class="fmd-r">Attestati</th><th>Corso</th></tr></thead>
+          <tbody>
+          {% for c in riep.cartelle %}
+            <tr>
+              <td><a class="fmd-data-link" href="?esito=attestati&cartella={{ c.sottocartella|urlencode }}">{% firstof c.sottocartella "(cartella principale)" %}</a></td>
+              <td class="fmd-r">{{ c.n }}</td>
+              <td>
+                {% if puo_modificare and c.sottocartella %}
+                <select name="regola::{{ c.sottocartella }}">
+                  <option value="">— nessun corso —</option>
+                  {% for corso in corsi %}<option value="{{ corso.id }}"{% if corso.id == c.corso_id or not c.corso_id and corso.id == c.proposto %} selected{% endif %}>{{ corso.codice }} · {{ corso.titolo }}</option>{% endfor %}
+                </select>
+                {% if not c.corso_id and c.proposto %}<span class="ac-proposto">proposto</span>{% endif %}
+                {% else %}{% if c.corso %}{{ c.corso.codice }} · {{ c.corso.titolo }}{% else %}<span class="fmd-muted">—</span>{% endif %}{% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="3" class="fmd-muted">Nessun attestato riconosciuto nella cartella.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </form>
+
+    {# ── File ── #}
+    <div class="fmd-panel ac-panel">
+      <div class="ac-toolbar">
+        <form method="get" class="ac-actions">
+          {% if esito %}<input type="hidden" name="esito" value="{{ esito }}">{% endif %}
+          {% if sotto %}<input type="hidden" name="cartella" value="{{ sotto }}">{% endif %}
+          <input class="ac-input" type="text" name="q" value="{{ q }}" placeholder="Cerca file o persona">
+          <button class="fmd-btn" type="submit">Cerca</button>
+          {% if q or sotto %}<a class="fmd-btn" href="?{% if esito %}esito={{ esito }}{% endif %}">Togli filtri</a>{% endif %}
+        </form>
+        <div class="ac-pag">
+          {{ pagina.paginator.count }} file{% if sotto %} in «{{ sotto }}»{% endif %} · 100 per pagina ·
+          {% if pagina.has_previous %}<a class="fmd-data-link" href="?{{ filtro_qs }}&p={{ pagina.previous_page_number }}">‹</a>{% endif %}
+          pagina {{ pagina.number }} di {{ pagina.paginator.num_pages }}
+          {% if pagina.has_next %}<a class="fmd-data-link" href="?{{ filtro_qs }}&p={{ pagina.next_page_number }}">›</a>{% endif %}
+        </div>
+      </div>
+
+      {% if puo_modificare and persone %}
+      <datalist id="ac-persone">{% for p in persone %}<option value="{{ p.nome }} · #{{ p.id }}"></option>{% endfor %}</datalist>
+      <datalist id="ac-corsi">{% for c in corsi %}<option value="{{ c.codice }} · {{ c.titolo }} · #{{ c.id }}"></option>{% endfor %}</datalist>
+      {% endif %}
+      <form method="post" id="ac-massa">
+        {% csrf_token %}
+        <input type="hidden" name="torna" value="{{ request.get_full_path }}">
+      </form>
+      <div class="fmd-tablewrap">
+        <table class="fmd-table">
+          <thead><tr>
+            {% if puo_modificare %}<th class="fmd-c"><input type="checkbox" aria-label="Seleziona tutti" onclick="document.querySelectorAll('.ac-sel').forEach(c=>c.checked=this.checked)"></th>{% endif %}
+            <th style="min-width:260px;">File</th><th>Dipendente</th><th>Corso</th><th>Data</th><th>Esito</th>
+          </tr></thead>
+          <tbody>
+          {% for r in pagina %}
+            <tr>
+              {% if puo_modificare %}<td class="fmd-c">{% if r.esito != "CARICATO" %}<input class="ac-sel" type="checkbox" name="righe" value="{{ r.pk }}" form="ac-massa" aria-label="Seleziona {{ r.nome_file }}">{% endif %}</td>{% endif %}
+              <td>
+                {% if puo_modificare %}<a class="ac-file fmd-data-link" href="{% url 'anagrafica:formazione_attestati_cartella_file' r.pk %}" target="_blank" rel="noopener">{{ r.nome_file }}</a>{% else %}<span class="ac-file">{{ r.nome_file }}</span>{% endif %}
+                <div class="ac-dir">{{ r.cartella_relativa }}{% if r.storico %} · storico{% endif %} · {{ r.get_tipo_documento_display }}{% if r.ocr %} · letto con OCR{% elif r.tipo_documento == "ATTESTATO" and not r.testo_leggibile %} · senza testo{% endif %}</div>
+              </td>
+              <td>{% firstof r.persona_nome "—" %}{% if r.motivo_persona %}<div class="ac-motivo">{{ r.motivo_persona }}</div>{% endif %}</td>
+              <td>{% if r.corso %}{{ r.corso.titolo }}{% else %}—{% endif %}{% if r.motivo_corso %}<div class="ac-motivo">{{ r.motivo_corso }}</div>{% endif %}</td>
+              <td>{% if r.data_completamento %}{{ r.data_completamento|date:"d/m/Y" }}{% elif r.anno %}{{ r.anno }}{% else %}—{% endif %}{% if r.motivo_data %}<div class="ac-motivo">{{ r.motivo_data }}</div>{% endif %}</td>
+              <td>
+                <span class="fmd-badge {% if r.esito == 'CARICATO' %}fmd-b-green{% elif r.esito == 'COLLEGA' or r.esito == 'CREA' %}fmd-b-cyan{% elif r.esito == 'INCERTO' %}fmd-b-amber{% elif r.esito == 'ERRORE' %}fmd-b-red{% else %}fmd-b-grey{% endif %}">{{ r.get_esito_display }}</span>
+                {% if r.nota %}<div class="ac-nota">{{ r.nota }}</div>{% endif %}
+                {% if r.esito == "CARICATO" and r.record_id %}<div class="ac-nota"><a class="fmd-data-link" href="{% url 'anagrafica:formazione_corso_detail' r.corso_id %}">apri il corso</a></div>{% endif %}
+                {% if puo_modificare and r.esito != "CARICATO" and persone %}
+                <details class="ac-dett"{% if r.esito == "INCERTO" and pagina.paginator.count <= 20 %} open{% endif %}>
+                  <summary>Correggi</summary>
+                  <form method="post" class="ac-riga-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="azione" value="modifica_riga">
+                    <input type="hidden" name="riga" value="{{ r.pk }}">
+                    <input type="hidden" name="torna" value="{{ request.get_full_path }}">
+                    <label>Dipendente
+                      <input type="text" name="dipendente" list="ac-persone" placeholder="Cerca per cognome" value="{% if r.legacy_anagrafica_id %}{{ r.persona_nome }} · #{{ r.legacy_anagrafica_id }}{% endif %}" autocomplete="off">
+                    </label>
+                    <label>Corso
+                      <input type="text" name="corso" list="ac-corsi" placeholder="Cerca il corso" value="{% if r.corso %}{{ r.corso.codice }} · {{ r.corso.titolo }} · #{{ r.corso_id }}{% endif %}" autocomplete="off">
+                    </label>
+                    <label>Data del corso
+                      <input type="date" name="data" value="{{ r.data_completamento|date:'Y-m-d' }}">
+                    </label>
+                    <button class="fmd-btn fmd-btn-primary" type="submit">Salva</button>
+                  </form>
+                </details>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="6" class="fmd-muted">Nessun file con questi filtri.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if puo_modificare %}
+      <div class="ac-actions" style="margin-top:12px;">
+        <span class="fmd-muted">Selezionati:</span>
+        <button class="fmd-btn" form="ac-massa" name="azione" value="escludi" type="submit">Escludi</button>
+        <button class="fmd-btn" form="ac-massa" name="azione" value="includi" type="submit" title="Rimette in valutazione come attestato (anche registri o nomine scartati)">Rimetti in valutazione</button>
+        {% if not lotto.file_caricati %}
+        <form method="post" style="margin-left:auto;" data-hub-confirm="Eliminare questa lettura? I file della cartella non vengono toccati.">
+          {% csrf_token %}<button class="fmd-btn" name="azione" value="elimina_lotto" type="submit">Elimina la lettura</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

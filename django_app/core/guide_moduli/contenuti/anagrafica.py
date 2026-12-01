@@ -609,6 +609,22 @@ GUIDA = {
             ],
         },
         {
+            "id": "attestati-cartella",
+            "titolo": "Caricare in blocco gli attestati di una cartella",
+            "blocchi": [
+                ("p", "Formazione → «Attestati da cartella» (serve il permesso di modifica della formazione): scrivi la cartella di rete e "
+                      "premi «Leggi la cartella». Il portale legge PDF e immagini, anche le scansioni, e per ogni file propone dipendente, "
+                      "corso e data con l'esito: «Si collega a un completamento», «Crea il completamento», «Da completare», «Già nel portale», "
+                      "«Escluso». Abbini ogni sottocartella a un corso («Salva i corsi»), correggi le righe da completare e premi "
+                      "«Carica N attestati». I file della cartella non vengono toccati."),
+                ("ul", [
+                    "Collegamento: stessa persona e stesso corso entro 15 giorni; se il completamento ha già il file, la riga è «Già nel portale».",
+                    "Se c'è solo l'anno nel nome del file, vale la data del completamento già registrato in quell'anno; altrimenti la data va indicata.",
+                    "«Completamenti senza attestato» (pagina principale) e la colonna «Attestato» nella scheda del corso mostrano i file che mancano.",
+                ]),
+            ],
+        },
+        {
             "id": "corsi-tipi-modalita",
             "titolo": "Corsi, tipi e modi di farli",
             "blocchi": [

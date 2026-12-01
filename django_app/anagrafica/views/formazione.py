@@ -1719,6 +1719,13 @@ def formazione_corso_detail(request, corso_id: int):
                    "IN_CORSO": "in_corso"}
     _pill_da_fare = {"Non idoneo": "non_idoneo", "Assente": "assente", "Ritirato": "ritirato"}
     dipendenti_iscritti = []
+    # Attestato archiviato del completamento mostrato (un solo giro di query per tutto il corso).
+    _rec_ids = [st.record.pk for lid, st in _stati_dip.items()
+                if st is not None and st.record is not None and lid not in _pers["cessati"]]
+    _doc_attestato = dict(
+        TrainingCertificate.objects.filter(record_id__in=_rec_ids, file_attestato__isnull=False)
+        .values_list("record_id", "file_attestato_id")
+    ) if _rec_ids else {}
     for lid in _pers["ids"] - _pers["cessati"]:
         st = _stati_dip.get(lid)
         if st is None:
@@ -1735,6 +1742,7 @@ def formazione_corso_detail(request, corso_id: int):
             "data_completamento": rec.data_completamento if rec is not None else None,
             "data_scadenza": rec.data_scadenza if rec is not None else None,
             "idoneo": rec.idoneo if rec is not None else None,
+            "attestato_doc_id": _doc_attestato.get(rec.pk) if rec is not None else None,
         })
     dipendenti_iscritti.sort(key=lambda x: ordine_dip.get(x["legacy_id"], x["nome"]).lower())
     n_dipendenti_iscritti = len(dipendenti_iscritti)

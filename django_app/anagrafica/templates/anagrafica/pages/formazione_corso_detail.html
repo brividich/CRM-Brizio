@@ -421,6 +421,7 @@
           <th class="num" data-col="completati" data-col-label="Completati" data-col-type="number" data-col-sortable="1" data-col-filterable="1" title="Completamenti idonei, rinnovi compresi">Completati</th>
           <th class="nowrap" data-col="ultimo" data-col-label="Ultimo completamento" data-col-type="date" data-col-sortable="1" data-col-filterable="1">Ultimo completamento</th>
           <th data-col="idoneo" data-col-label="Idoneo" data-col-type="bool" data-col-sortable="1" data-col-filterable="1">Idoneo</th>
+          <th data-col="attestato" data-col-label="Attestato" data-col-type="bool" data-col-sortable="1" data-col-filterable="1" title="File dell'attestato dell'ultimo completamento, nel box documenti del dipendente">Attestato</th>
           <th class="nowrap">Azioni</th>
         </tr>
       </thead>
@@ -437,6 +438,11 @@
           <td>
             {% if d.idoneo is True %}<span class="fm-pill fm-pill-valid">Sì</span>
             {% elif d.idoneo is False %}<span class="fm-pill fm-pill-expired">No</span>
+            {% else %}<span class="muted">—</span>{% endif %}
+          </td>
+          <td data-value="{% if d.attestato_doc_id %}1{% elif d.data_completamento %}0{% endif %}">
+            {% if d.attestato_doc_id %}<a class="fm-link" href="{% url 'anagrafica:documento_download' d.attestato_doc_id %}" target="_blank" rel="noopener">Apri</a>
+            {% elif d.data_completamento %}<span class="fm-pill fm-pill-warning" title="Completamento senza file: caricalo da «Leggi un attestato» o «Attestati da cartella»">Manca</span>
             {% else %}<span class="muted">—</span>{% endif %}
           </td>
           <td class="nowrap">
