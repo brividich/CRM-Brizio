@@ -971,6 +971,7 @@ def impostazioni(request):
         ("anagrafica:formazione_online_catalog", "Competenze — corsi online"),
         ("anagrafica:formazione_copertura", "Competenze — copertura / gap"),
         ("anagrafica:formazione_attestati_cartella", "Competenze — attestati da cartella"),
+        ("anagrafica:sicurezza_attestati", "Salute e sicurezza — attestati sicurezza"),
         ("anagrafica:qualifiche_dashboard", "Competenze — cruscotto qualifiche"),
         ("anagrafica:qualifiche_list", "Competenze — catalogo qualifiche"),
         ("anagrafica:qualifica_sessioni_list", "Competenze — sessioni di rinnovo"),

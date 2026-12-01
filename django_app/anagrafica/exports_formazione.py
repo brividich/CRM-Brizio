@@ -849,3 +849,54 @@ register(ExportSpec(
     dataset=_esposizioni_rischio_rows,
     permission=acl_gate("/anagrafica/formazione/rischi/esposizioni/"),
 ))
+
+
+# ── Attestati sicurezza (Salute e sicurezza, ISO 45001) ──────────────────────
+# Stessi filtri di `views_attestati_sicurezza.attestati_sicurezza`: q, corso, reparto, stato, senza, ex.
+
+def _sicurezza_attestati_rows(request: HttpRequest, scope: str) -> list[dict]:
+    from anagrafica.services import attestati_sicurezza as svc
+
+    filtri = svc.Filtri.da_request(request) if scope == "filtered" else svc.Filtri()
+    return [{
+        "dipendente": r["nome"], "reparto": r["reparto"], "corso": r["corso"], "codice": r["codice"],
+        "data": r["data"].strftime("%d/%m/%Y") if r["data"] else "",
+        "scadenza": r["scadenza"].strftime("%d/%m/%Y") if r["scadenza"] else "",
+        "stato": r["stato_label"], "ente": r["ente"], "numero": r["numero"],
+        "attestato": "Sì" if r["doc_id"] else "Manca",
+    } for r in svc.righe(filtri)]
+
+
+def _sicurezza_attestati_filters(request: HttpRequest) -> str:
+    from anagrafica.services import attestati_sicurezza as svc
+
+    nomi = {c["id"]: c["titolo"] for c in svc.corsi_sicurezza().values("id", "titolo")}
+    return svc.Filtri.da_request(request).etichetta(nomi)
+
+
+def _sicurezza_attestati_permesso(request: HttpRequest) -> bool:
+    from anagrafica.views import _helpers
+
+    return acl_gate("/anagrafica/sicurezza/attestati/")(request) and _helpers._can_view_formazione(request)
+
+
+register(ExportSpec(
+    key="sicurezza_attestati",
+    title="Attestati sicurezza",
+    sheet_title="Attestati",
+    columns=[
+        ("Dipendente", "dipendente"),
+        ("Reparto", "reparto"),
+        ("Corso", "corso"),
+        ("Codice", "codice"),
+        ("Completato il", "data"),
+        ("Scadenza", "scadenza"),
+        ("Stato", "stato"),
+        ("Ente", "ente"),
+        ("Numero", "numero"),
+        ("Attestato", "attestato"),
+    ],
+    dataset=_sicurezza_attestati_rows,
+    filters_label=_sicurezza_attestati_filters,
+    permission=_sicurezza_attestati_permesso,
+))

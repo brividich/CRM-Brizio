@@ -617,7 +617,7 @@ def _nome_cognome_da(oggetto):
 
 
 # ── Subnav «Salute e sicurezza» (riordino del 30/11/2026) ────────────────────
-# Sette sezioni (una per lavoro) al posto di 16 voci in 4 gruppi: la seconda riga
+# Otto sezioni (una per lavoro; «Attestati» dal 01/12/2026) al posto di 16 voci in 4 gruppi: la seconda riga
 # mostra le sezioni e, sotto, le schede della sezione accesa (nessuna riga di schede
 # se la sezione ha una pagina sola). Ogni voce: (chiave, etichetta, url name, view
 # che la tengono accesa anche nelle sottopagine, contatore).
@@ -629,6 +629,10 @@ _SAFETY_GRUPPI = (
     )),
     ("Scadenzario", (
         ("scadenzario", "Scadenzario", "anagrafica:scadenzario", (), "scadute"),
+    )),
+    # Attestati dei corsi di sicurezza (ISO 45001): a portata, una pagina sola.
+    ("Attestati", (
+        ("attestati", "Attestati sicurezza", "anagrafica:sicurezza_attestati", (), None),
     )),
     ("Conformità", (
         ("conformita", "Per persona", "anagrafica:conformita_report", (), None),
