@@ -12,10 +12,16 @@ GUIDA = {
             "titolo": "Aprire un ticket",
             "blocchi": [
                 ("passi", [
-                    "Apri Ticket e clicca «+ Ticket IT» (computer, stampanti, rete, telefoni, programmi) oppure "
-                    "«+ Ticket MAN» (macchine, impianti, attrezzature).",
+                    "Clicca «+ Nuovo ticket». In alto i tre passi: «Cosa non va», «Sicurezza», «Descrivi».",
+                    "«Cosa non va»: tocca la tessera più vicina al problema (per esempio «Stampante / Scanner» o «Macchina CNC»). "
+                    "Sotto ogni tessera c'è dove va la richiesta («→ IT» o «→ Manutenzione»): non devi scegliere tu il tipo di ticket. "
+                    "Da «I miei ticket» puoi anche partire da «+ Ticket IT» o «+ Ticket Manutenzione».",
+                    "«Sicurezza»: «Il problema mette a rischio qualcuno?». «No» per un guasto o un fastidio; "
+                    "«Sì, c'è un pericolo» rende il ticket urgente. Finché non rispondi il resto del modulo non compare.",
+                    "Se hai già un ticket aperto nella stessa categoria compare l'avviso «Hai già un ticket aperto in questa categoria» "
+                    "con il link: se è lo stesso problema scrivi lì invece di aprirne un altro.",
                     "Scrivi il «Titolo / oggetto» in poche parole, per esempio «Stampante ufficio tecnico non stampa».",
-                    "Scegli la categoria «Da catalogo», oppure «Libera» se non trovi quella giusta.",
+                    "La categoria è già quella della tessera: puoi cambiarla dall'elenco.",
                     "Se riguarda una macchina o un PC, scegli l'«Asset coinvolto»: «Da catalogo» cerca anche per n. interno o reparto e mostra n. interno, tag e reparto di ogni asset. "
                     "Cerca anche con le parole di tutti i giorni (per esempio «condizionatore» trova i «Chiller»).",
                     "Ticket di manutenzione: se non riconosci l'asset dal nome, clicca «Sulla mappa» (o «Cercalo sulla mappa»). "
@@ -60,17 +66,22 @@ GUIDA = {
             "id": "seguire",
             "titolo": "Seguire il tuo ticket",
             "blocchi": [
-                ("p", "Nel riquadro «La tua richiesta» della scheda: finché nessuno l'ha presa in carico puoi "
-                      "annullarla («Annulla la richiesta», motivo facoltativo). Quando il tecnico la segna «Risolto» "
-                      "ti arriva la mail «Risolto: confermi la chiusura?» con il pulsante «Conferma o riapri» e "
-                      "decidi tu: «Sì, è risolto: chiudi il ticket» lo chiude, «No, non è risolto» lo riapre con la "
-                      "tua nota (obbligatoria) e il team la riceve. In «I miei ticket» un avviso verde conta i ticket "
-                      "risolti da confermare."),
+                ("p", "«I miei ticket» ha tre parti. «Tocca a te»: i ticket che il tecnico ha segnato risolti; sulla scheda "
+                      "premi «✓ Sì, funziona: chiudi» oppure «No, c'è ancora il problema» (si apre una finestra: scrivi cosa non va, "
+                      "è obbligatorio, e il ticket torna al tecnico). «In corso»: una scheda per ticket con il percorso "
+                      "Inviato → Preso in carico → In lavorazione (o In attesa) → Risolto → Chiuso e l'ultimo messaggio del tecnico. "
+                      "«Conclusi»: gli ultimi 8 chiusi o annullati, «Mostra tutti →» li elenca tutti. "
+                      "La casella di ricerca cerca per numero, titolo o luogo; le linguette in alto portano alle tre parti."),
                 ("passi", [
-                    "Clicca «I miei ticket»: ci sono solo i ticket aperti da te.",
-                    "Apri il ticket per vedere lo stato e i commenti del tecnico.",
-                    "Per rispondere scrivi nel riquadro e clicca «Invia commento».",
-                    "Per aggiungere una foto o un file usa «Carica allegati».",
+                    "Apri il ticket: in alto il percorso con le date di ogni passaggio.",
+                    "Al centro la «Conversazione»: la tua richiesta, i messaggi del tecnico, i passaggi di stato e le foto, in ordine di tempo.",
+                    "Per rispondere scrivi nel riquadro in fondo e clicca «Invia».",
+                    "Per aggiungere una foto o un file clicca la graffetta 📎 (o «Allegati» nei «Dettagli»): si apre la finestra degli allegati.",
+                    "Finché nessuno l'ha presa in carico, in alto c'è «Annulla la richiesta» (motivo facoltativo).",
+                    "Quando il tecnico la segna «Risolto» compare la fascia verde «Il tecnico ha risolto il problema»: "
+                    "«✓ Sì, è risolto: chiudi il ticket» lo chiude, «No, non è risolto» lo riapre con la tua nota. "
+                    "Ti arriva anche la mail «Risolto: confermi la chiusura?».",
+                    "A destra «Chi se ne occupa» (il tecnico o la ditta) e i «Dettagli».",
                 ]),
                 ("def", [
                     ("Aperto", "ricevuto, nessuno l'ha ancora preso."),
@@ -79,9 +90,10 @@ GUIDA = {
                     ("Risolto", "il tecnico ha finito: tocca a te confermare o riaprire."),
                     ("Chiuso", "hai confermato che il problema è sistemato."),
                     ("Ticket", "la voce accanto a «I miei ticket», per chi in base al ruolo vede anche i ticket di altri "
-                               "(per esempio il caporeparto): tutti i ticket che puoi vedere. Su quelli aperti da altri sei "
-                               "in sola lettura: niente commenti, si agisce solo sui propri da «I miei ticket». "
-                               "Chi gestisce i ticket lavora da «Gestione ticket»."),
+                               "(per esempio il caporeparto): tutti i ticket che puoi vedere, con le linguette «Aperti», «Conclusi», "
+                               "«Tutti» e il filtro IT / Manutenzione, 50 per pagina dal più recente. Le colonne dicono chi l'ha "
+                               "aperto e «Chi se ne occupa». Su quelli aperti da altri sei in sola lettura: niente commenti, "
+                               "si agisce solo sui propri da «I miei ticket». Chi gestisce i ticket lavora da «Gestione ticket»."),
                 ]),
             ],
         },
@@ -90,14 +102,24 @@ GUIDA = {
             "titolo": "Lavorare i ticket (tecnici)",
             "blocchi": [
                 ("passi", [
-                    "Apri «Gestione ticket»: parte da «Da fare», con prima gli urgenti. Ci sono anche «I miei», «Non assegnati» e «Chiusi». Puoi selezionare più ticket e usare «Assegna a…», «Cambia stato» o «Prendi in carico».",
-                    "«Prendo io», sulla riga o nella scheda, assegna il ticket a te e lo mette «In carico» con un clic.",
+                    "Apri «Gestione ticket». In alto a destra scegli «▦ Bacheca» o «☰ Elenco»: il portale ricorda la scelta. I link filtrati che arrivano dai cruscotti aprono sempre l'elenco.",
+                    "Bacheca: cinque colonne, «Da prendere», «In lavorazione · miei», «In lavorazione · altri», «In attesa», «Da confermare». "
+                    "Ogni colonna è ordinata per scadenza, in alto quello che scade prima. L'etichetta ⏱ dice quanto manca alla presa in carico "
+                    "(ticket liberi) o alla risoluzione (gli altri): rossa se è scaduta o mancano meno di 2 ore, arancione sotto le 8 ore. "
+                    "Le scadenze contano solo l'orario di lavoro di Impostazioni ticket. Sopra le colonne: quante sono scadute o in scadenza, "
+                    "quante da prendere, quante tue e il tempo medio di presa in carico degli ultimi 30 giorni. "
+                    "Linguette «Tutti», «IT», «Manutenzione», «Sicurezza» e ricerca per numero, titolo o richiedente.",
+                    "Elenco: parte da «Da fare», con prima gli urgenti. Ci sono anche «I miei», «Non assegnati» e «Chiusi». Puoi selezionare più ticket e usare «Assegna a…», «Cambia stato» o «Prendi in carico».",
+                    "«Prendo io», sulla scheda della bacheca, sulla riga o nella scheda del ticket, assegna il ticket a te e lo mette «In carico» con un clic.",
                     "Ogni volta che lavori sul ticket clicca «+ Aggiungi intervento», scrivi tecnico, orari e «Cosa è stato fatto», poi «Registra intervento». Componente, procedura, costi e rapportino stanno sotto «Componente, procedura, costi e rapportino», da aprire solo se servono.",
-                    "A lavoro finito clicca «Risolvi»: scrivi «Cosa è stato fatto» (è l'unico dato obbligatorio), controlla le «Ore di lavoro» e, se c'è stato, il fermo. Sotto «Allegati e screenshot» puoi aggiungere foto, screenshot o il rapportino (facoltativi, max 10 file): trascinali nel riquadro, clicca «sfoglia» o premi Ctrl+V per incollare uno screenshot (Win+Maiusc+S). Se è venuto un tecnico esterno, collega la sua visita: «Usa nel rapportino» riempie le ore. Componente, causa, costo materiali, n. rapportino e «Problema ricorrente» sono in «Altri dettagli», già compilati con quello che c'è. Poi «Segna risolto»: salva gli allegati (già validati) insieme all'intervento, porta il ticket a «Risolto» e propone il prossimo da fare; la mail a chi l'ha aperto dice quanti allegati trova nel ticket. Se un file non è accettato il ticket non viene risolto: toglilo con la × e riprova. Il ticket si chiude solo quando chi l'ha aperto conferma «Sì, è risolto» (o lo riapre). Se il ticket l'hai aperto tu il pulsante è «Chiudi ticket» e lo chiude subito. In «I miei» i ticket «Risolto · da confermare» restano in fondo finché chi li ha aperti non conferma.",
-                    "Le azioni stanno tutte nella barra in alto: «Prendo io» / «Risolvi», «Metti in attesa» (con nota e data prevista), «Chiudi ticket» quando è il caso, «Assegnato a: …» (clicca per scegliere «Tecnico interno» o «Fornitore esterno»: si salva appena scegli) e «⋯» con «Annulla ticket…», che chiede il motivo in una finestra al centro. Un ticket chiuso si riapre con «Riapri».",
+                    "A lavoro finito clicca «Risolvi»: si apre una finestra al centro. Scrivi «Cosa è stato fatto» (è l'unico dato obbligatorio), controlla le «Ore di lavoro» e, se c'è stato, il fermo. Sotto «Allegati e screenshot» puoi aggiungere foto, screenshot o il rapportino (facoltativi, max 10 file): trascinali nel riquadro, clicca «sfoglia» o premi Ctrl+V per incollare uno screenshot (Win+Maiusc+S). Se è venuto un tecnico esterno, collega la sua visita: «Usa nel rapportino» riempie le ore. Componente, causa, costo materiali, n. rapportino e «Problema ricorrente» sono in «Altri dettagli», già compilati con quello che c'è. Poi «Segna risolto»: salva gli allegati (già validati) insieme all'intervento, porta il ticket a «Risolto» e propone il prossimo da fare; la mail a chi l'ha aperto dice quanti allegati trova nel ticket. Se un file non è accettato il ticket non viene risolto: toglilo con la × e riprova. Il ticket si chiude solo quando chi l'ha aperto conferma «Sì, è risolto» (o lo riapre). Se il ticket l'hai aperto tu il pulsante è «Chiudi ticket» e lo chiude subito. In «I miei» i ticket «Risolto · da confermare» restano in fondo finché chi li ha aperti non conferma.",
+                    "Le azioni stanno tutte nella barra scura che resta in basso mentre scorri la pagina: «Prendo io» / «Risolvi», «Metti in attesa» (con nota e data prevista), «Chiudi ticket» quando è il caso, «Assegnato a: …» (clicca per scegliere «Tecnico interno» o «Fornitore esterno»: si salva appena scegli) e «⋯» con «Annulla ticket…», che chiede il motivo in una finestra al centro. Un ticket chiuso si riapre con «Riapri».",
                     "Dopo «Segna risolto» i dati di chiusura (componente, fermo, causa, ricorrente, registro manutenzione) si correggono in «Dati di chiusura e costi» → «Salva dati tecnici».",
-                    "La scheda è una pagina sola: problema e allegati, aggiornamenti con le risposte rapide e la spunta «Nota interna», poi «Interventi» da aprire quando serve. A destra «Asset collegato» (con «✕ Rimuovi» accanto all'asset per scollegarlo), l'eventuale manutenzione straordinaria con OdL, la planimetria e i «Dettagli». Il «Copilota AI» compare solo sui ticket appena aperti e non ancora assegnati.",
-                    "Da smartphone «Prendo io» o «Risolvi» e «Foto» restano sempre in basso.",
+                    "La scheda è una pagina sola: in alto il percorso Aperto → Preso in carico → In lavorazione → Risolto → Confermato con le date e l'etichetta ⏱ della scadenza. "
+                    "Al centro la conversazione (richiesta, messaggi, note interne in giallo, passaggi di stato, interventi), con i filtri «Tutto», «Solo con il richiedente», «Note interne» e «Allegati». "
+                    "Sotto si scrive, con le risposte rapide e la spunta «Nota interna»; poi «Allegati» e «Interventi» da aprire quando serve. "
+                    "A destra «Scadenze» (presa in carico e risoluzione), «Stessa macchina» (altri ticket sullo stesso asset negli ultimi 12 mesi, con gli ultimi tre), «Asset collegato» (con «✕ Rimuovi» accanto all'asset per scollegarlo), l'eventuale manutenzione straordinaria con OdL, la planimetria e i «Dettagli». Il «Copilota AI» compare solo sui ticket appena aperti e non ancora assegnati.",
+                    "Da smartphone «Prendo io» o «Risolvi» e «Foto» restano sempre in basso, sopra la barra del telefono.",
                     "Se lavori con un OdL: «Apri OdL» riprende titolo e descrizione dal ticket. Chiudendolo con esito «Risolto» il ticket passa a «Risolto» (da confermare da chi l'ha aperto), se non ci sono altri OdL aperti.",
                 ]),
                 ("ul", [
@@ -108,7 +130,7 @@ GUIDA = {
                     "Ticket di manutenzione, colonna a destra: il riquadro «Dove si trova» mostra l'asset sulla planimetria "
                     "(o il punto indicato dal richiedente). Tocca un altro punto per scegliere un asset diverso e premi «Salva»; "
                     "«Apri la mappa completa» porta alla mappa officina.",
-                    "«Correggi» accanto alla data di apertura (in alto a destra nella testata): se la segnalazione era arrivata prima del ticket "
+                    "«Correggi» accanto alla data di apertura (sotto il titolo, nella riga «Aperto da …»): se la segnalazione era arrivata prima del ticket "
                     "sposti la data di apertura (mai futura, mai dopo la chiusura); resta una nota interna con la data precedente.",
                 ]),
             ],
@@ -127,7 +149,7 @@ GUIDA = {
             "id": "impostazioni",
             "titolo": "Impostazioni dei ticket",
             "blocchi": [
-                ("p", "Ticket → «Impostazioni». Ci sono due schede separate, IT e MAN: ognuna si salva con il suo pulsante («Salva IT», «Salva MAN»)."),
+                ("p", "Ticket → «Impostazioni». A sinistra il menu delle sezioni porta a ogni riquadro e segna quello che stai guardando. Ci sono due schede separate, IT e MAN: ognuna si salva con il suo pulsante («Salva IT», «Salva MAN»)."),
                 ("ul", [
                     "Categorie: «Aggiungi», attiva/disattiva, «Elimina». Ogni categoria ha il suo tempo di risposta (SLA).",
                     "«Orario SLA»: le ore SLA contano solo in questo orario (di base dalle 8 alle 17), da lunedì a venerdì, "

@@ -20,23 +20,4 @@
   <div class="sub-sep"></div>
   <a class="sub-a" href="{% url 'guida_modulo' 'tickets' %}{% if current == 'tickets:nuovo' %}#aprire{% elif current == 'tickets:gestione_detail' or current == 'tickets:gestione_list' %}#gestire{% elif current == 'tickets:impostazioni' %}#impostazioni{% endif %}">? Guida</a>
 </div>
-<div class="notice" style="margin-top:10px;">
-  {% if current == 'tickets:dashboard' %}
-    <strong>I miei ticket:</strong> le richieste di intervento aperte da te. Qui puoi commentarle e seguirle.
-  {% elif current == 'tickets:elenco' %}
-    <strong>Ticket:</strong> tutti i ticket che il tuo ruolo può vedere. Su quelli aperti da altri sei in sola lettura.
-  {% elif current == 'tickets:nuovo' %}
-    <strong>Nuovo ticket:</strong> compila il form per inviare una richiesta di intervento IT o Manutenzione.
-  {% elif current == 'tickets:detail' %}
-    <strong>Dettaglio ticket:</strong> stato, commenti e allegati della richiesta.
-  {% elif current == 'tickets:gestione_list' %}
-    <strong>Gestione ticket:</strong> tutti i ticket aperti. Filtra, assegna e aggiorna lo stato.
-  {% elif current == 'tickets:gestione_detail' %}
-    <strong>Gestione ticket:</strong> prendi in carico, assegna o chiudi la richiesta.
-  {% elif current == 'tickets:impostazioni' %}
-    <strong>Impostazioni:</strong> configura team, permessi e integrazione SharePoint per IT e Manutenzione.
-  {% else %}
-    <strong>Ticket:</strong> gestione richieste di intervento.
-  {% endif %}
-</div>
 {% endwith %}

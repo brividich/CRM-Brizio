@@ -1,299 +1,72 @@
 {% extends "core/base.html" %}
+{% load static tickets_nav %}
 
-{% block title %}Ticket | Portale Applicativo{% endblock %}
+{% block title %}I miei ticket | Portale Applicativo{% endblock %}
 
 {% block extra_head %}
-<style>
-#tkt-root { display:flex; flex-direction:column; gap:20px; }
-
-.tkt-hero {
-  background:linear-gradient(135deg,#1e3a5f 0%,#0369a1 60%,#0284c7 100%);
-  border-radius:16px; padding:28px 32px;
-  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px; color:#fff;
-}
-.tkt-hero-title { font-size:26px; font-weight:900; letter-spacing:-.03em; }
-.tkt-hero-sub { font-size:13px; opacity:.7; margin-top:3px; }
-.tkt-hero-actions { display:flex; gap:8px; flex-wrap:wrap; }
-.tkt-hbtn { display:inline-flex; align-items:center; gap:6px; padding:9px 18px; border-radius:10px; font-size:13px; font-weight:700; text-decoration:none; border:none; cursor:pointer; transition:all .15s; }
-.tkt-hbtn-white { background:#fff; color:#0369a1; }
-.tkt-hbtn-white:hover { background:#e0f2fe; }
-.tkt-hbtn-outline { background:rgba(255,255,255,.15); color:#fff; border:1px solid rgba(255,255,255,.3); }
-.tkt-hbtn-outline:hover { background:rgba(255,255,255,.28); }
-
-.tkt-kpi-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:14px; }
-.tkt-kpi {
-  background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:18px 20px;
-  display:flex; flex-direction:column; gap:4px;
-}
-.tkt-kpi-val { font-size:32px; font-weight:900; line-height:1; }
-.tkt-kpi-lbl { font-size:12px; color:#64748b; font-weight:600; text-transform:uppercase; letter-spacing:.05em; }
-.tkt-kpi-red .tkt-kpi-val { color:#dc2626; }
-.tkt-kpi-orange .tkt-kpi-val { color:#d97706; }
-.tkt-kpi-blue .tkt-kpi-val { color:#0369a1; }
-
-.tkt-filters {
-  background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px;
-  padding:14px 18px; display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end;
-}
-.tkt-filters label { font-size:11px; font-weight:700; color:#64748b; display:flex; flex-direction:column; gap:4px; }
-.tkt-filters select, .tkt-filters input[type=text] {
-  padding:6px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px;
-  background:#fff; min-width:130px;
-}
-.tkt-filters-btn {
-  padding:8px 16px; border-radius:8px; font-size:13px; font-weight:700;
-  background:#0369a1; color:#fff; border:none; cursor:pointer;
-}
-.tkt-filters-btn:hover { background:#075985; }
-.tkt-filters-reset { background:#f1f5f9; color:#475569; border:1px solid #e2e8f0; text-decoration:none; padding:8px 12px; border-radius:8px; font-size:12px; font-weight:600; }
-
-.tkt-table-wrap { background:#fff; border:1px solid #e2e8f0; border-radius:14px; overflow-x:auto; }
-.tkt-table { width:100%; border-collapse:collapse; font-size:13px; }
-.tkt-table th { background:#f8fafc; padding:10px 14px; text-align:left; font-weight:700; color:#64748b; font-size:11px; text-transform:uppercase; letter-spacing:.04em; border-bottom:1px solid #e2e8f0; }
-.tkt-table td { padding:12px 14px; border-bottom:1px solid #f1f5f9; vertical-align:middle; }
-.tkt-table tr:last-child td { border-bottom:none; }
-.tkt-table tr:hover td { background:#f8fafc; }
-.tkt-table a { color:#0369a1; font-weight:600; text-decoration:none; }
-.tkt-table a:hover { text-decoration:underline; }
-.tkt-pdf-link {
-  display:inline-flex; align-items:center; justify-content:center;
-  padding:5px 10px; border-radius:8px; background:#eff6ff; color:#1d4ed8;
-  font-size:11px; font-weight:700; text-decoration:none; border:1px solid #bfdbfe;
-}
-.tkt-pdf-link:hover { background:#dbeafe; text-decoration:none; }
-
-.tkt-badge { display:inline-block; padding:3px 10px; border-radius:99px; font-size:11px; font-weight:700; }
-.tkt-badge-APERTA { background:#dbeafe; color:#1e40af; }
-.tkt-badge-IN_CARICO { background:#fef3c7; color:#92400e; }
-.tkt-badge-RISOLTO { background:#d1fae5; color:#065f46; }
-.tkt-badge-CHIUSO { background:#f1f5f9; color:#475569; }
-.tkt-badge-ANNULLATO { background:#fee2e2; color:#991b1b; }
-
-.tkt-prio { display:inline-block; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:700; }
-.tkt-prio-BASSA { background:#f0fdf4; color:#166534; }
-.tkt-prio-MEDIA { background:#eff6ff; color:#1e40af; }
-.tkt-prio-ALTA { background:#fff7ed; color:#9a3412; }
-.tkt-prio-URGENTE { background:#fef2f2; color:#dc2626; }
-
-.tkt-tipo { display:inline-block; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:700; }
-.tkt-tipo-IT { background:#e0f2fe; color:#0369a1; }
-.tkt-tipo-MAN { background:#f0fdf4; color:#15803d; }
-
-.tkt-empty { padding:40px; text-align:center; color:#94a3b8; font-size:14px; }
-.tkt-da-confermare { margin:0 0 14px; padding:10px 16px; border:1px solid #86efac; border-radius:12px; background:#f0fdf4; color:#166534; font-size:13px; }
-.tkt-da-confermare a { color:#15803d; font-weight:700; }
-body.theme-dark .tkt-da-confermare { background:rgba(22,163,74,.12); border-color:rgba(74,222,128,.35); color:#bbf7d0; }
-body.theme-dark .tkt-da-confermare a { color:#86efac; }
-.tkt-asset-cell { display:flex; flex-direction:column; gap:2px; min-width:150px; }
-.tkt-asset-main { color:#0f172a; font-weight:600; }
-.tkt-asset-meta { color:#64748b; font-size:11px; }
-
-@media (max-width:700px) {
-  .tkt-hero { padding:20px; }
-  .tkt-hero-title { font-size:20px; }
-  .tkt-filters { flex-direction:column; }
-  .tkt-filters label { width:100%; }
-  .tkt-filters select, .tkt-filters input[type=text] { width:100%; min-width:0; }
-}
-@media (max-width:480px) {
-  .tkt-kpi-row { grid-template-columns:repeat(2,1fr); }
-}
-
-/* ── Dark mode ──────────────────────────────────────────────────────────── */
-body.theme-dark .tkt-kpi { background:var(--surface); border-color:var(--border); }
-body.theme-dark .tkt-kpi-lbl { color:var(--text-light); }
-body.theme-dark .tkt-kpi .tkt-kpi-val { color:var(--text) !important; }
-
-body.theme-dark .tkt-filters { background:var(--surface); border-color:var(--border); }
-body.theme-dark .tkt-filters label { color:var(--text-mid); }
-body.theme-dark .tkt-filters select,
-body.theme-dark .tkt-filters input[type=text] { background:var(--surface-alt); border-color:var(--border); color:var(--text); }
-body.theme-dark .tkt-filters-reset { background:var(--surface-alt); color:var(--text-mid); border-color:var(--border); }
-body.theme-dark .tkt-filters-reset:hover { background:var(--hover-bg); }
-
-body.theme-dark .tkt-table-wrap { background:var(--surface); border-color:var(--border); }
-body.theme-dark .tkt-table th { background:var(--thead-bg); color:var(--text-light); border-color:var(--border); }
-body.theme-dark .tkt-table td { border-color:var(--border); }
-body.theme-dark .tkt-table tr:hover td { background:var(--tbody-hover); }
-body.theme-dark .tkt-table a { color:#60a5fa; }
-body.theme-dark .tkt-pdf-link { background:rgba(29,78,216,.18); color:#93c5fd; border-color:rgba(59,130,246,.3); }
-body.theme-dark .tkt-pdf-link:hover { background:rgba(29,78,216,.28); }
-
-body.theme-dark .tkt-badge-APERTA    { background:rgba(29,78,216,.2);  color:#93c5fd; }
-body.theme-dark .tkt-badge-IN_CARICO { background:rgba(146,64,14,.25); color:#fcd34d; }
-body.theme-dark .tkt-badge-RISOLTO   { background:rgba(6,95,70,.25);   color:#6ee7b7; }
-body.theme-dark .tkt-badge-CHIUSO    { background:rgba(71,85,105,.2);  color:#94a3b8; }
-body.theme-dark .tkt-badge-ANNULLATO { background:rgba(153,27,27,.2);  color:#fca5a5; }
-
-body.theme-dark .tkt-prio-BASSA   { background:rgba(22,101,52,.2);  color:#86efac; }
-body.theme-dark .tkt-prio-MEDIA   { background:rgba(30,64,175,.2);  color:#93c5fd; }
-body.theme-dark .tkt-prio-ALTA    { background:rgba(154,52,18,.2);  color:#fdba74; }
-body.theme-dark .tkt-prio-URGENTE { background:rgba(220,38,38,.18); color:#fca5a5; }
-
-body.theme-dark .tkt-tipo-IT  { background:rgba(3,105,161,.2);  color:#7dd3fc; }
-body.theme-dark .tkt-tipo-MAN { background:rgba(21,128,61,.2);  color:#86efac; }
-
-body.theme-dark .tkt-asset-main { color:var(--text); }
-body.theme-dark .tkt-asset-meta { color:var(--text-light); }
-body.theme-dark .tkt-empty { color:var(--text-light); }
-  
-/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .tkt-hbtn-white{background:var(--surface);color:#93c5fd}
-body.theme-dark .tkt-hbtn-white:hover{background:rgba(59,130,246,.18)}
-body.theme-dark .tkt-hbtn-outline{background:rgba(255,255,255,.06)}
-body.theme-dark .tkt-hbtn-outline:hover{background:rgba(255,255,255,.06)}
-body.theme-dark .tkt-kpi-red .tkt-kpi-val{color:#fca5a5}
-body.theme-dark .tkt-kpi-blue .tkt-kpi-val{color:#93c5fd}
-</style>
+<link rel="stylesheet" href="{% static 'tickets/css/tk2.css' %}?v=20261130">
 {% endblock %}
 
 {% block content %}
-<div id="tkt-root">
+<div id="tkt-root" class="tk2">
   {% include "tickets/components/subnav.html" %}
 
-  <div class="tkt-hero">
-    <div>
-      {% if sezione == "tutti" %}
-      <div class="tkt-hero-title">Ticket</div>
-      <div class="tkt-hero-sub">Tutti i ticket IT e Manutenzione che puoi vedere · su quelli di altri sola lettura</div>
-      {% else %}
-      <div class="tkt-hero-title">I miei ticket</div>
-      <div class="tkt-hero-sub">Le richieste di intervento IT e Manutenzione aperte da te</div>
-      {% endif %}
-    </div>
-    <div class="tkt-hero-actions">
-      {% if can_open_it %}
-      <a href="{% url 'tickets:nuovo' %}?tipo=IT" class="tkt-hbtn tkt-hbtn-white">+ Ticket IT</a>
-      {% endif %}
-      {% if can_open_man %}
-      <a href="{% url 'tickets:nuovo' %}?tipo=MAN" class="tkt-hbtn tkt-hbtn-outline">+ Ticket MAN</a>
-      {% endif %}
+  <div class="tk2-head">
+    <h1 class="tk2-h1">I miei ticket</h1>
+    <div class="tk2-actions">
+      {% if can_open_it %}<a href="{% url 'tickets:nuovo' %}?tipo=IT" class="tk2-btn tk2-btn-p">+ Ticket IT</a>{% endif %}
+      {% if can_open_man %}<a href="{% url 'tickets:nuovo' %}?tipo=MAN" class="tk2-btn">+ Ticket Manutenzione</a>{% endif %}
     </div>
   </div>
 
-  {% if sezione == "tutti" %}{% url 'tickets:elenco' as u_tkt %}{% else %}{% url 'tickets:dashboard' as u_tkt %}{% endif %}
-  <div class="tkt-kpi-row">
-    <a class="tkt-kpi tkt-kpi-red kpi-link" href="{{ u_tkt }}?priorita=URGENTE&amp;attivi=1#tkt-elenco" title="Apri l'elenco filtrato: urgenti aperti o in carico">
-      <div class="tkt-kpi-val">{{ n_urgenti }}</div>
-      <div class="tkt-kpi-lbl">Urgenti aperti</div>
-    </a>
-    <a class="tkt-kpi tkt-kpi-orange kpi-link" href="{{ u_tkt }}?stato=APERTA#tkt-elenco" title="Apri l'elenco filtrato: ticket aperti">
-      <div class="tkt-kpi-val">{{ n_aperte }}</div>
-      <div class="tkt-kpi-lbl">Aperti</div>
-    </a>
-    <a class="tkt-kpi tkt-kpi-blue kpi-link" href="{{ u_tkt }}?stato=IN_CARICO#tkt-elenco" title="Apri l'elenco filtrato: ticket in carico">
-      <div class="tkt-kpi-val">{{ n_in_carico }}</div>
-      <div class="tkt-kpi-lbl">In carico</div>
-    </a>
-    <a class="tkt-kpi kpi-link" href="{{ u_tkt }}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}#tkt-elenco" title="Vai all'elenco con i filtri attuali">
-      <div class="tkt-kpi-val" style="color:#0f172a;">{{ tickets.count }}</div>
-      <div class="tkt-kpi-lbl">Totale (filtro)</div>
-    </a>
-  </div>
+  <form method="get" class="tk2-tabs" role="search">
+    {% if da_confermare %}<a class="tk2-tab warn" href="#tk2-tocca">Da confermare <b>{{ da_confermare|length }}</b></a>{% endif %}
+    <a class="tk2-tab" href="#tk2-corso">In corso <b>{{ in_corso|length }}</b></a>
+    <a class="tk2-tab" href="#tk2-conclusi">Conclusi <b>{{ n_conclusi }}</b></a>
+    <div class="tk2-search"><input type="search" name="q" value="{{ filtro_cerca }}" placeholder="Cerca per numero, titolo o luogo…" aria-label="Cerca nei miei ticket"></div>
+    {% if filtro_cerca or filtro_tipo or filtro_stato or filtro_prio or filtro_attivi %}<a class="tk2-btn" href="{% url 'tickets:dashboard' %}">Togli filtri</a>{% endif %}
+  </form>
+  {% if filtro_cerca %}<div class="tk2-note">Risultati per «{{ filtro_cerca }}».</div>{% endif %}
 
-  {% if n_da_confermare and not is_gestore and not is_admin %}
-  <div class="tkt-da-confermare" role="status">
-    <strong>{{ n_da_confermare }} ticket risolt{{ n_da_confermare|pluralize:"o,i" }} da confermare:</strong>
-    il tecnico ha finito, dicci se funziona tutto. <a href="?stato=RISOLTO">Vedi {{ n_da_confermare|pluralize:"il ticket,i ticket" }}</a>
-  </div>
+  {% if da_confermare %}
+  <section id="tk2-tocca">
+    <div class="tk2-sec">Tocca a te <span>{{ da_confermare|length }}</span></div>
+    <div class="tk2-cards">
+      {% for t in da_confermare %}{% include "tickets/components/card_miei.html" with todo=True %}{% endfor %}
+    </div>
+  </section>
   {% endif %}
 
-  <form method="get" class="tkt-filters">
-    <label>Tipo
-      <select name="tipo">
-        <option value="">Tutti</option>
-        {% for val,lbl in tipi %}<option value="{{ val }}"{% if filtro_tipo == val %} selected{% endif %}>{{ lbl }}</option>{% endfor %}
-      </select>
-    </label>
-    <label>Stato
-      <select name="stato">
-        <option value="">Tutti</option>
-        {% for val,lbl in stati %}<option value="{{ val }}"{% if filtro_stato == val %} selected{% endif %}>{{ lbl }}</option>{% endfor %}
-      </select>
-    </label>
-    <label>Priorita
-      <select name="priorita">
-        <option value="">Tutte</option>
-        {% for val,lbl in priorita_list %}<option value="{{ val }}"{% if filtro_prio == val %} selected{% endif %}>{{ lbl }}</option>{% endfor %}
-      </select>
-    </label>
-    <label>Cerca
-      <input type="text" name="q" value="{{ filtro_cerca }}" placeholder="Numero o titolo...">
-    </label>
-    {% if filtro_attivi %}<label class="tkt-filters-attivi"><input type="checkbox" name="attivi" value="1" checked> Solo aperti o in carico</label>{% endif %}
-    <button type="submit" class="tkt-filters-btn">Filtra</button>
-    {% if filtro_tipo or filtro_stato or filtro_prio or filtro_cerca or filtro_attivi %}
-    <a href="{{ u_tkt }}" class="tkt-filters-reset">Reset</a>
-    {% endif %}
-  </form>
-
-  <div class="tkt-table-wrap" id="tkt-elenco">
-    {% if tickets %}
-    <table class="tkt-table">
-      <thead>
-        <tr>
-          <th>Numero</th>
-          <th>Tipo</th>
-          <th>Titolo</th>
-          <th>Categoria</th>
-          <th>Asset interessato</th>
-          <th>Priorita</th>
-          <th>Stato</th>
-          <th>Data apertura</th>
-          {% if is_gestore or is_admin %}<th>Assegnato a</th>{% endif %}
-          <th>Report</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for t in tickets %}
-        <tr>
-          <td>
-            {% if t.tipo in tipi_gestiti %}
-            <a href="{% url 'tickets:gestione_detail' t.pk %}">{{ t.numero_ticket }}</a>
-            {% else %}
-            <a href="{% url 'tickets:detail' t.pk %}">{{ t.numero_ticket }}</a>
-            {% endif %}
-          </td>
-          <td><span class="tkt-tipo tkt-tipo-{{ t.tipo }}">{{ t.label_tipo }}</span></td>
-          <td>
-            {% if t.tipo in tipi_gestiti %}
-            <a href="{% url 'tickets:gestione_detail' t.pk %}">{{ t.titolo|truncatechars:60 }}</a>
-            {% else %}
-            <a href="{% url 'tickets:detail' t.pk %}">{{ t.titolo|truncatechars:60 }}</a>
-            {% endif %}
-            {% if t.incide_sicurezza %}<span style="margin-left:6px;font-size:11px;background:#fef2f2;color:#dc2626;padding:1px 6px;border-radius:4px;font-weight:700;">Sicurezza</span>{% endif %}
-          </td>
-          <td>{{ t.label_categoria }}</td>
-          <td>
-            <div class="tkt-asset-cell">
-              {% if t.asset %}
-              <span class="tkt-asset-main">{{ t.asset.name|truncatechars:30 }}</span>
-              <span class="tkt-asset-meta">{{ t.asset.asset_tag }}</span>
-              {% elif t.asset_descrizione_libera %}
-              <span class="tkt-asset-main">{{ t.asset_descrizione_libera|truncatechars:38 }}</span>
-              <span class="tkt-asset-meta">Descrizione libera</span>
-              {% else %}
-              <span class="tkt-asset-main">-</span>
-              {% endif %}
-            </div>
-          </td>
-          <td><span class="tkt-prio tkt-prio-{{ t.priorita }}">{{ t.label_priorita }}</span></td>
-          <td><span class="tkt-badge tkt-badge-{{ t.stato }}">{{ t.label_stato }}</span></td>
-          <td style="white-space:nowrap;">{{ t.created_at|date:"d-m-Y H:i" }}</td>
-          {% if is_gestore or is_admin %}<td>{{ t.assegnato_a|upper|default:"-" }}</td>{% endif %}
-          <td style="white-space:nowrap;"><a href="{% url 'tickets:pdf' t.pk %}" target="_blank" rel="noopener" class="tkt-pdf-link">PDF</a></td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    {% else %}
-    <div class="tkt-empty">
-      Nessun ticket trovato.
-      {% if can_open_it or can_open_man %}
-      <br><a href="{% url 'tickets:nuovo' %}" style="color:#0369a1;font-weight:700;">Apri il primo ticket</a>
-      {% endif %}
+  <section id="tk2-corso">
+    <div class="tk2-sec">In corso <span>{{ in_corso|length }}</span></div>
+    {% if in_corso %}
+    <div class="tk2-cards">
+      {% for t in in_corso %}{% include "tickets/components/card_miei.html" %}{% endfor %}
     </div>
+    {% else %}
+    <div class="tk2-empty">Nessun ticket in corso.{% if can_open_it or can_open_man %} Se qualcosa non va, <a class="tk2-num" href="{% url 'tickets:nuovo' %}">apri un ticket</a>.{% endif %}</div>
     {% endif %}
-  </div>
+  </section>
+
+  <section id="tk2-conclusi">
+    <div class="tk2-sec">Conclusi <span>{{ n_conclusi }}</span>
+      {% if n_conclusi > conclusi|length %}<a href="?{% if filtro_cerca %}q={{ filtro_cerca|urlencode }}&amp;{% endif %}conclusi=tutti#tk2-conclusi">Mostra tutti →</a>{% elif conclusi_tutti %}<a href="?{% if filtro_cerca %}q={{ filtro_cerca|urlencode }}{% endif %}#tk2-conclusi">Mostra solo gli ultimi</a>{% endif %}
+    </div>
+    {% if conclusi %}
+    <div class="tk2-list">
+      {% for t in conclusi %}
+      <a class="tk2-list-row" href="{% if t.tipo in tipi_gestiti %}{% url 'tickets:gestione_detail' t.pk %}{% else %}{% url 'tickets:detail' t.pk %}{% endif %}">
+        <span class="tk2-num">{{ t.numero_ticket }}</span><span class="t">{{ t.titolo }}</span>
+        <span class="tk2-st tk2-st-{{ t.stato }}">{{ t.label_stato }}</span>
+        <span class="d">{{ t.closed_at|default:t.updated_at|quando }}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% if n_conclusi > conclusi|length %}<div class="tk2-note">Gli ultimi {{ conclusi|length }} di {{ n_conclusi }}, dal più recente.</div>{% endif %}
+    {% else %}
+    <div class="tk2-empty">Nessun ticket concluso.</div>
+    {% endif %}
+  </section>
 </div>
+{% include "tickets/components/dialog_richiedente.html" %}
 {% endblock %}

@@ -9,6 +9,16 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Ticket: pagine ridisegnate (I miei ticket, scheda, gestione a bacheca, nuovo ticket a passi)
+- `django_app/tickets/templates/tickets/pages/dashboard.html` (+ `components/card_miei.html`, `components/dialog_richiedente.html`): «I miei ticket» a sezioni Tocca a te / In corso / Conclusi con percorso e ultimo messaggio; conferma e riapertura dalla scheda.
+- `pages/detail.html` + `components/conversazione.html`: scheda del richiedente con percorso, conversazione unica, allegati in finestra centrale, fascia di conferma.
+- `pages/elenco.html` (nuovo): sezione «Ticket» con linguette Aperti/Conclusi/Tutti e 50 righe per pagina.
+- `pages/gestione_list.html`: vista «Bacheca» con scadenze SLA e «Prendo io»; `pages/gestione_detail.html`: percorso, conversazione filtrabile, «Scadenze», «Stessa macchina», barra azioni in basso, «Risolvi» in finestra centrale.
+- `pages/nuovo.html`: tre passi (Cosa non va / Sicurezza / Descrivi), tessere per categoria, avviso ticket simili aperti; tolto il grafico «Repair Time». `pages/impostazioni.html`: menu laterale delle sezioni. `components/subnav.html`: tolta la riga di spiegazione ripetuta.
+- `django_app/tickets/views.py`: `_sezioni_miei`, `_pagina_elenco`, `_bacheca_gestione`, `_etichetta_scadenza`, `_storico_asset`, `_tessere_nuovo_ticket`, `_ticket_simili_aperti`; ricerca di «I miei ticket» anche per luogo e persone; `next` sulle azioni del richiedente. Nuovi `tickets/services/vista.py`, `static/tickets/css/tk2.css`; filtri `iniziali` e `quando` in `templatetags/tickets_nav.py`.
+- Guida: `django_app/core/guide_moduli/contenuti/tickets.py`; scheda `docs/moduli/tickets.md`. Test in `django_app/tickets/tests_ridisegno.py`.
+- Al deploy: `collectstatic`; nessuna migrazione.
+
 ### Assenze: malattia anche a ore, Giornata lunga 08-18, Certifica presenza al minuto
 - Nuova richiesta «Malattia»: scelta «Giornate intere» (predefinita, 00:00-23:59) o «Solo alcune ore» con ora inizio e fine nello stesso giorno, per chi esce prima e ha il certificato per le ore mancanti (`django_app/assenze/views/richieste.py`, `django_app/assenze/static/assenze/js/richiesta.js`, `django_app/assenze/templates/assenze/pages/richiesta_assenze.html`).
 - Certifica presenza: nuovo orario «Giornata lunga» 08:00-18:00 con pausa pranzo 12:00-14:00 (`django_app/assenze/constants.py`); orari modificabili al minuto invece che a passi di 5 minuti e nota sulla certificazione di una parte della giornata, es. fino al recupero del badge (`django_app/assenze/templates/assenze/partials/_presenza_orari.html`).
