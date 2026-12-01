@@ -170,10 +170,10 @@ class ImportColonneHrToolsTests(_Base):
         C = DipendenteAnagraficaCivile
         self.assertEqual(_norm_titolo("LICENZA MEDIA"), C.TITOLO_PRIMO_GRADO)
         self.assertEqual(_norm_titolo("PERITO MECCANICO"), C.TITOLO_SECONDO_GRADO)
-        self.assertEqual(_norm_titolo("QUALIFICA 3 ANNI OPERATORE MECCANICO"), C.TITOLO_SECONDO_GRADO)
+        self.assertEqual(_norm_titolo("QUALIFICA 3 ANNI OPERATORE MECCANICO"), C.TITOLO_QUALIFICA)
         self.assertEqual(_norm_titolo("LAUREA TRIENNALE INGEGNERIA GESTIONALE"), C.TITOLO_LAUREA_TRIENNALE)
         self.assertEqual(_norm_titolo("LAUREA SPECIALISTICA IN INGEGNERIA MECCANICA"), C.TITOLO_LAUREA_MAGISTRALE)
-        self.assertEqual(_norm_titolo("SCIENZE POLITICHE"), "")  # livello non deducibile
+        self.assertEqual(_norm_titolo("SCIENZE POLITICHE"), C.TITOLO_LAUREA)  # tipo di laurea da precisare
         self.assertEqual(_norm_titolo("istruzione-di-secondo-grado"), C.TITOLO_SECONDO_GRADO)
 
     def test_solo_vuoti_legge_le_colonne_hr_tools(self):
@@ -193,9 +193,54 @@ class ImportColonneHrToolsTests(_Base):
             call_command("import_dipendenti_xlsx", path, "--solo-vuoti", stdout=out)
         civ = DipendenteAnagraficaCivile.objects.get(legacy_anagrafica_id=self.rossi.id)
         self.assertEqual(civ.titolo_studio, DipendenteAnagraficaCivile.TITOLO_SECONDO_GRADO)
+        self.assertEqual(civ.titolo_studio_dettaglio, "Perito meccanico (meccanica e meccatronica)")
         self.assertTrue(civ.patente_auto)
         self.assertEqual(civ.citta_residenza, "Città Sintetica")
         self.assertEqual(civ.indirizzo_domicilio, "Via Prova, 1")
         self.assertEqual(civ.citta_domicilio, "Altra Città")
         self.assertEqual(civ.telefono_privato, "+390000000003")
         self.assertIn("patente_auto", out.getvalue())
+
+    def _importa_titolo(self, testo: str) -> str:
+        from openpyxl import Workbook
+
+        wb = Workbook()
+        ws = wb.active
+        ws.append(["Cognome", "Nome", "Codice fiscale", "Titolo di studio"])
+        ws.append(["Rossi", "Mario", CF_ROSSI_A, testo])
+        out = StringIO()
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            path = f"{tmp}/people.xlsx"
+            wb.save(path)
+            call_command("import_dipendenti_xlsx", path, "--solo-vuoti", stdout=out)
+        return out.getvalue()
+
+    def test_rilancio_ricataloga_il_livello_del_primo_import(self):
+        """Qualifica messa fra i diplomi dal primo import: il rilancio la sposta e scrive l'indirizzo."""
+        C = DipendenteAnagraficaCivile
+        C.objects.update_or_create(legacy_anagrafica_id=self.rossi.id,
+                                   defaults={"titolo_studio": C.TITOLO_SECONDO_GRADO})
+        out = self._importa_titolo("QUALIFICA 3 ANNI OPERATORE MECCANICO")
+        civ = C.objects.get(legacy_anagrafica_id=self.rossi.id)
+        self.assertEqual(civ.titolo_studio, C.TITOLO_QUALIFICA)
+        self.assertEqual(civ.titolo_studio_dettaglio, "Operatore meccanico")
+        self.assertIn("livelli ricatalogati", out)
+
+    def test_rilancio_non_tocca_un_livello_scritto_a_mano(self):
+        """Livello diverso da quello del primo import (scelto dall'HR): resta; si aggiunge solo l'indirizzo."""
+        C = DipendenteAnagraficaCivile
+        C.objects.update_or_create(legacy_anagrafica_id=self.rossi.id,
+                                   defaults={"titolo_studio": C.TITOLO_LAUREA_MAGISTRALE})
+        self._importa_titolo("INGEGNERIA MECCANICA")
+        civ = C.objects.get(legacy_anagrafica_id=self.rossi.id)
+        self.assertEqual(civ.titolo_studio, C.TITOLO_LAUREA_MAGISTRALE)
+        self.assertEqual(civ.titolo_studio_dettaglio, "Ingegneria meccanica")
+
+    def test_rilancio_non_tocca_un_indirizzo_gia_compilato(self):
+        C = DipendenteAnagraficaCivile
+        C.objects.update_or_create(legacy_anagrafica_id=self.rossi.id, defaults={
+            "titolo_studio": C.TITOLO_SECONDO_GRADO, "titolo_studio_dettaglio": "Scelto dall'HR"})
+        self._importa_titolo("QUALIFICA 3 ANNI OPERATORE MECCANICO")
+        civ = C.objects.get(legacy_anagrafica_id=self.rossi.id)
+        self.assertEqual(civ.titolo_studio, C.TITOLO_SECONDO_GRADO)
+        self.assertEqual(civ.titolo_studio_dettaglio, "Scelto dall'HR")

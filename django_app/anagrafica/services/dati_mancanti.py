@@ -10,9 +10,6 @@ il valore vuoto (``None``), perché «No» è una risposta.
 """
 from __future__ import annotations
 
-import re
-import unicodedata
-
 from ..models import DipendenteAnagraficaCivile as Civile
 
 # Campi controllati, nell'ordine in cui compaiono in pagina.
@@ -51,45 +48,12 @@ def mancanti_per_id(legacy_ids) -> dict[int, list[str]]:
 # Titolo di studio da testo libero
 # ---------------------------------------------------------------------------
 
-def _pulisci(testo) -> str:
-    raw = unicodedata.normalize("NFKD", str(testo or "")).encode("ascii", "ignore").decode("ascii")
-    return re.sub(r"[^a-z0-9]+", " ", raw.lower()).strip()
-
-
-# Regole in ordine: vince la prima che trova le sue parole. Volutamente poche e
-# sicure: un testo ambiguo («Laurea» senza tipo, «Master», «Qualifica») resta
-# non riconosciuto e il campo resta vuoto, invece di indovinare.
-_REGOLE = (
-    (("ciclo unico",), Civile.TITOLO_LAUREA_CICLO_UNICO),
-    (("magistrale",), Civile.TITOLO_LAUREA_MAGISTRALE),
-    (("specialistica",), Civile.TITOLO_LAUREA_MAGISTRALE),
-    (("triennale",), Civile.TITOLO_LAUREA_TRIENNALE),
-    (("laurea breve",), Civile.TITOLO_LAUREA_TRIENNALE),
-    # «Laurea» senza tipo (anche «diploma di laurea»): ambigua, si ferma qui.
-    (("laurea",), ""),
-    (("secondo grado",), Civile.TITOLO_SECONDO_GRADO),
-    (("diploma",), Civile.TITOLO_SECONDO_GRADO),
-    (("maturita",), Civile.TITOLO_SECONDO_GRADO),
-    (("perito",), Civile.TITOLO_SECONDO_GRADO),
-    (("geometra",), Civile.TITOLO_SECONDO_GRADO),
-    (("ragioniere",), Civile.TITOLO_SECONDO_GRADO),
-    (("liceo",), Civile.TITOLO_SECONDO_GRADO),
-    (("primo grado",), Civile.TITOLO_PRIMO_GRADO),
-    (("licenza media",), Civile.TITOLO_PRIMO_GRADO),
-    (("scuola media",), Civile.TITOLO_PRIMO_GRADO),
-    (("terza media",), Civile.TITOLO_PRIMO_GRADO),
-)
-
-
 def normalizza_titolo_studio(testo) -> str:
-    """Codice ``TITOLO_*`` della scheda civile, oppure ``""`` se il testo non è riconoscibile."""
-    pulito = _pulisci(testo)
-    if not pulito:
-        return ""
-    codici = {codice.lower(): codice for codice, _ in Civile.TITOLO_CHOICES}
-    if pulito.replace(" ", "_") in codici:
-        return codici[pulito.replace(" ", "_")]
-    for parole, codice in _REGOLE:
-        if all(p in pulito for p in parole):
-            return codice
-    return ""
+    """Codice ``TITOLO_*`` della scheda civile, oppure ``""`` se il testo non è riconoscibile.
+
+    Delega al catalogo unico (``services.titoli_studio``): stesse regole dell'import
+    HR TOOLS. Una laurea senza tipo va in «Laurea (tipo da precisare)».
+    """
+    from .titoli_studio import classifica
+
+    return classifica(testo).livello

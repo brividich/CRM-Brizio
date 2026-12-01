@@ -110,6 +110,31 @@ class DipendenteLegacyForm(forms.Form):
         return naming.normalizza_parte(self.cleaned_data.get("cognome"))
 
 
+class _InputConSuggerimenti(forms.TextInput):
+    """Campo di testo con elenco di suggerimenti (``<datalist>``): si sceglie o si scrive."""
+
+    def __init__(self, suggerimenti, attrs=None):
+        super().__init__(attrs)
+        self.suggerimenti = suggerimenti
+
+    def render(self, name, value, attrs=None, renderer=None):
+        from django.utils.html import format_html, format_html_join
+
+        lista_id = f"{(attrs or {}).get('id') or name}-suggerimenti"
+        attrs = {**(attrs or {}), "list": lista_id, "autocomplete": "off"}
+        opzioni = format_html_join("", '<option value="{}"></option>', ((v,) for v in self.suggerimenti()))
+        return format_html('{}<datalist id="{}">{}</datalist>', super().render(name, value, attrs, renderer),
+                           lista_id, opzioni)
+
+
+def _indirizzi_titolo_studio():
+    from .services.titoli_studio import indirizzi_a_catalogo
+
+    visti = []
+    for _livello, nomi in indirizzi_a_catalogo():
+        visti.extend(n for n in nomi if n not in visti)
+    return sorted(visti)
+
 class PatenteSelect(forms.NullBooleanSelect):
     """Sì / No / Non indicato: il vuoto non vale «No» (vedi services.dati_mancanti)."""
 
@@ -143,6 +168,8 @@ class AnagraficaCivileForm(forms.ModelForm):
             "cap_domicilio": forms.TextInput(attrs={"class": "dp-input", "maxlength": 10}),
             "codice_fiscale": forms.TextInput(attrs={"class": "dp-input", "maxlength": 16, "style": "text-transform:uppercase"}),
             "titolo_studio": forms.Select(attrs={"class": "dp-input"}),
+            "titolo_studio_dettaglio": _InputConSuggerimenti(_indirizzi_titolo_studio, attrs={
+                "class": "dp-input", "placeholder": "Es. Perito meccanico, Ingegneria meccanica"}),
             "email_privata": forms.EmailInput(attrs={"class": "dp-input"}),
             "telefono_privato": forms.TextInput(attrs={"class": "dp-input", "placeholder": "+39 ..."}),
             "patente_auto": PatenteSelect(attrs={"class": "dp-input"}),

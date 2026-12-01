@@ -39,8 +39,13 @@ class NormalizzaTitoloTests(TestCase):
             with self.subTest(testo=testo):
                 self.assertEqual(normalizza_titolo_studio(testo), atteso)
 
+    def test_laurea_senza_tipo_va_da_precisare(self):
+        for testo in ("Laurea", "Diploma di laurea"):
+            with self.subTest(testo=testo):
+                self.assertEqual(normalizza_titolo_studio(testo), Civile.TITOLO_LAUREA)
+
     def test_testi_ambigui_restano_vuoti(self):
-        for testo in ("", "Laurea", "Diploma di laurea", "ELETTRONICO INDUSTRIALE", "Master"):
+        for testo in ("", "Master", "Corso di cucina"):
             with self.subTest(testo=testo):
                 self.assertEqual(normalizza_titolo_studio(testo), "")
 
@@ -81,8 +86,13 @@ class TitoloDaRecruitingTests(TestCase):
     def test_titolo_riconosciuto_passa_in_anagrafica(self):
         self.assertEqual(self._assumi("Diploma perito meccanico").titolo_studio, Civile.TITOLO_SECONDO_GRADO)
 
-    def test_titolo_ambiguo_non_passa(self):
-        civ = self._assumi("Laurea")
+    def test_laurea_senza_tipo_passa_da_precisare(self):
+        civ = self._assumi("Laurea in ingegneria meccanica")
+        self.assertEqual(civ.titolo_studio, Civile.TITOLO_LAUREA)
+        self.assertEqual(civ.titolo_studio_dettaglio, "Ingegneria meccanica")
+
+    def test_titolo_non_riconoscibile_non_passa(self):
+        civ = self._assumi("Master")
         self.assertTrue(civ is None or civ.titolo_studio == "")
 
 
@@ -118,7 +128,7 @@ class ImportAnteprimaTests(TestCase):
             wb = Workbook()
             ws = wb.active
             ws.append(["Cognome", "Nome", "Codice fiscale", "Genere", "Automunito", "Titolo di studio"])
-            ws.append(["Prova", "Uno", "PRVNUO80A01H501X", "Z", "Si", "Laurea"])
+            ws.append(["Prova", "Uno", "PRVNUO80A01H501X", "Z", "Si", "Master"])
             path = f"{tmp}/people.xlsx"
             wb.save(path)
             out = StringIO()
@@ -126,6 +136,6 @@ class ImportAnteprimaTests(TestCase):
         testo = out.getvalue()
         self.assertIn("«Automunito»", testo)
         self.assertIn("genere: 1 righe — «Z» x1", testo)
-        self.assertIn("Titoli di studio non riconosciuti", testo)
+        self.assertIn("titolo_studio: 1 righe — «Master» x1", testo)
         self.assertIn("civile.codice_fiscale", testo)
         self.assertFalse(Civile.objects.filter(codice_fiscale="PRVNUO80A01H501X").exists())
