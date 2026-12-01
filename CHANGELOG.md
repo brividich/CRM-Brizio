@@ -9,6 +9,16 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Ticket: pagine ridisegnate (I miei ticket, scheda, gestione a bacheca, nuovo ticket a passi)
+- `django_app/tickets/templates/tickets/pages/dashboard.html` (+ `components/card_miei.html`, `components/dialog_richiedente.html`): «I miei ticket» a sezioni Tocca a te / In corso / Conclusi con percorso e ultimo messaggio; conferma e riapertura dalla scheda.
+- `pages/detail.html` + `components/conversazione.html`: scheda del richiedente con percorso, conversazione unica, allegati in finestra centrale, fascia di conferma.
+- `pages/elenco.html` (nuovo): sezione «Ticket» con linguette Aperti/Conclusi/Tutti e 50 righe per pagina.
+- `pages/gestione_list.html`: vista «Bacheca» con scadenze SLA e «Prendo io»; `pages/gestione_detail.html`: percorso, conversazione filtrabile, «Scadenze», «Stessa macchina», barra azioni in basso, «Risolvi» in finestra centrale.
+- `pages/nuovo.html`: tre passi (Cosa non va / Sicurezza / Descrivi), tessere per categoria, avviso ticket simili aperti; tolto il grafico «Repair Time». `pages/impostazioni.html`: menu laterale delle sezioni. `components/subnav.html`: tolta la riga di spiegazione ripetuta.
+- `django_app/tickets/views.py`: `_sezioni_miei`, `_pagina_elenco`, `_bacheca_gestione`, `_etichetta_scadenza`, `_storico_asset`, `_tessere_nuovo_ticket`, `_ticket_simili_aperti`; ricerca di «I miei ticket» anche per luogo e persone; `next` sulle azioni del richiedente. Nuovi `tickets/services/vista.py`, `static/tickets/css/tk2.css`; filtri `iniziali` e `quando` in `templatetags/tickets_nav.py`.
+- Guida: `django_app/core/guide_moduli/contenuti/tickets.py`; scheda `docs/moduli/tickets.md`. Test in `django_app/tickets/tests_ridisegno.py`.
+- Al deploy: `collectstatic`; nessuna migrazione.
+
 ### Reception: più persone anche in «Annuncia una visita»
 - «+ Aggiungi una persona» anche nella pagina dei dipendenti: un invito e un codice a testa, un solo invito in calendario al dipendente, ticket o OdL scelto su tutti, «con …» in «Le tue visite» (`django_app/reception/views_richieste.py`, `templates/reception/annuncia.html`).
 - Lettura e controlli delle persone in un punto solo (`invito_multiplo.persone_dal_post`, usato anche da «+ Invito» in `views.py`); `static/reception/invito_persone.js` ora configurabile con attributi `data-*` (`_form_invito.html`).

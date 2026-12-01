@@ -1,0 +1,29 @@
+{% load tickets_nav %}{% if t.tipo in tipi_gestiti %}{% url 'tickets:gestione_detail' t.pk as u_t %}{% else %}{% url 'tickets:detail' t.pk as u_t %}{% endif %}
+<article class="tk2-card{% if todo %} todo{% endif %}">
+  <div class="tk2-card-top">
+    <div><span class="tk2-ico tk2-ico-{{ t.tipo }}">{{ t.tipo }}</span>
+      <div style="min-width:0"><a class="tk2-tit" href="{{ u_t }}">{{ t.titolo }}</a>
+        <div class="tk2-sub"><a class="tk2-num" href="{{ u_t }}">{{ t.numero_ticket }}</a>{% if t.asset %} · {{ t.asset.name }}{% elif t.asset_descrizione_libera %} · {{ t.asset_descrizione_libera }}{% endif %}{% if t.incide_sicurezza %} · <span class="tk2-sic">Sicurezza</span>{% endif %}</div></div></div>
+    <span class="tk2-pr tk2-pr-{{ t.priorita }}">{{ t.label_priorita }}</span>
+  </div>
+  <div class="tk2-path">{% for p in t.passi %}<div class="tk2-p {{ p.classe }}"><i></i>{{ p.nome }}</div>{% endfor %}</div>
+  <div class="tk2-msg">
+    {% if t.ult_testo %}
+    <span class="tk2-av">{{ t.ult_autore|iniziali }}</span>
+    <div style="min-width:0"><b>{{ t.ult_autore }}</b> · <span class="tk2-when">{{ t.ult_quando|quando }}</span><div class="tk2-msg-t">{{ t.ult_testo }}</div></div>
+    {% elif t.assegnato_a %}
+    <span class="tk2-av">{{ t.assegnato_a|iniziali }}</span>
+    <div><b>{{ t.assegnato_a }}</b> se ne occupa<div class="tk2-when">aperto {{ t.created_at|quando }}</div></div>
+    {% else %}
+    <span class="tk2-av vuoto">?</span>
+    <div>Inviato, in attesa che un tecnico lo prenda<div class="tk2-when">aperto {{ t.created_at|quando }}</div></div>
+    {% endif %}
+  </div>
+  {% if todo %}
+  <div class="tk2-conf">
+    <form method="post" action="{% url 'tickets:azione_richiedente' t.pk %}">{% csrf_token %}<input type="hidden" name="azione" value="conferma"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button type="submit" class="tk2-btn tk2-btn-ok">✓ Sì, funziona: chiudi</button></form>
+    <button type="button" class="tk2-btn tk2-btn-no" data-tk2-riapri="{% url 'tickets:azione_richiedente' t.pk %}">No, c'è ancora il problema</button>
+  </div>
+  {% endif %}
+</article>

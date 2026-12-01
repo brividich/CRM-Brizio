@@ -1,0 +1,43 @@
+{% comment %}
+Finestre centrali delle azioni del richiedente: «No, c'è ancora il problema» (riapri, nota obbligatoria)
+e «Annulla la richiesta» (motivo facoltativo). I pulsanti con data-tk2-riapri / data-tk2-annulla
+portano l'URL dell'azione; next = pagina da cui si parte.
+{% endcomment %}
+<dialog class="tk2-dlg" id="tk2-dlg-riapri">
+  <form method="post" data-tk2-action>
+    {% csrf_token %}<input type="hidden" name="azione" value="riapri"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <div class="tk2-dlg-h"><b>Il problema c'è ancora</b><button type="button" class="tk2-dlg-x" data-tk2-chiudi aria-label="Chiudi">×</button></div>
+    <div class="tk2-dlg-b">
+      <div><label class="tk2-lab" for="tk2-riapri-nota">Cosa non funziona ancora? *</label>
+        <textarea class="tk2-in" id="tk2-riapri-nota" name="nota" rows="4" required placeholder="Scrivi cosa non va: il tecnico riprende il lavoro da qui."></textarea></div>
+    </div>
+    <div class="tk2-dlg-f"><span class="tk2-note">Il ticket torna al tecnico con la tua nota.</span>
+      <div class="tk2-actions"><button type="button" class="tk2-btn" data-tk2-chiudi>Annulla</button><button type="submit" class="tk2-btn tk2-btn-p">Riapri il ticket</button></div></div>
+  </form>
+</dialog>
+<dialog class="tk2-dlg" id="tk2-dlg-annulla">
+  <form method="post" data-tk2-action>
+    {% csrf_token %}<input type="hidden" name="azione" value="annulla"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <div class="tk2-dlg-h"><b>Annulla la richiesta</b><button type="button" class="tk2-dlg-x" data-tk2-chiudi aria-label="Chiudi">×</button></div>
+    <div class="tk2-dlg-b">
+      <div><label class="tk2-lab" for="tk2-annulla-nota">Motivo (facoltativo)</label>
+        <textarea class="tk2-in" id="tk2-annulla-nota" name="nota" rows="3" placeholder="Si è risolto da solo, doppione…"></textarea></div>
+    </div>
+    <div class="tk2-dlg-f"><span class="tk2-note">Si può annullare finché nessuno l'ha presa in carico.</span>
+      <div class="tk2-actions"><button type="button" class="tk2-btn" data-tk2-chiudi>Indietro</button><button type="submit" class="tk2-btn tk2-btn-no">Conferma l'annullamento</button></div></div>
+  </form>
+</dialog>
+<script>
+(function () {
+  function apri(id, url) {
+    const d = document.getElementById(id); if (!d) return;
+    d.querySelector('form').action = url; d.showModal();
+    const t = d.querySelector('textarea'); if (t) t.focus();
+  }
+  document.addEventListener('click', function (e) {
+    const r = e.target.closest('[data-tk2-riapri]'); if (r) { e.preventDefault(); apri('tk2-dlg-riapri', r.dataset.tk2Riapri); return; }
+    const a = e.target.closest('[data-tk2-annulla]'); if (a) { e.preventDefault(); apri('tk2-dlg-annulla', a.dataset.tk2Annulla); return; }
+    const c = e.target.closest('[data-tk2-chiudi]'); if (c) { c.closest('dialog').close(); }
+  });
+})();
+</script>

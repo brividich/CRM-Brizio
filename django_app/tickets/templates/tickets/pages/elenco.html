@@ -1,0 +1,71 @@
+{% extends "core/base.html" %}
+{% load static tickets_nav %}
+
+{% block title %}Ticket | Portale Applicativo{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'tickets/css/tk2.css' %}?v=20261130">
+<style>
+.tk2-tab-row { display:grid; grid-template-columns:34px minmax(240px,2fr) 1.2fr 1.3fr 130px 100px 90px; gap:14px; align-items:center; padding:12px 18px; border-bottom:1px solid #f1f5f9; font-size:13px; }
+.tk2-tab-row:last-child { border-bottom:0; }
+.tk2-tab-row.h { font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:.04em; background:#f8fafc; padding:9px 18px; }
+.tk2-tab-row:not(.h):hover { background:#f8fafc; }
+.tk2-chi { display:flex; gap:8px; align-items:center; }
+.tk2-pag { display:flex; gap:8px; align-items:center; justify-content:flex-end; font-size:12.5px; color:#64748b; }
+@media (max-width:900px) { .tk2-tab-row { grid-template-columns:34px 1fr 110px; } .tk2-tab-row > :nth-child(3), .tk2-tab-row > :nth-child(4), .tk2-tab-row > :nth-child(6), .tk2-tab-row > :nth-child(7) { display:none; } }
+body.theme-dark .tk2-tab-row { border-color:var(--border); }
+body.theme-dark .tk2-tab-row.h { background:var(--thead-bg); color:var(--text-light); }
+body.theme-dark .tk2-tab-row:not(.h):hover { background:var(--tbody-hover); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div id="tkt-root" class="tk2">
+  {% include "tickets/components/subnav.html" %}
+
+  <div class="tk2-head">
+    <h1 class="tk2-h1">Ticket</h1>
+    <span class="tk2-note">Tutti i ticket che il tuo ruolo vede · su quelli aperti da altri sola lettura</span>
+  </div>
+
+  <form method="get" class="tk2-tabs" role="search">
+    {% if filtro_tipo %}<input type="hidden" name="tipo" value="{{ filtro_tipo }}">{% endif %}
+    <button class="tk2-tab{% if vista == 'aperti' %} on{% endif %}" name="vista" value="aperti">Aperti <b>{{ n_aperti }}</b></button>
+    <button class="tk2-tab{% if vista == 'conclusi' %} on{% endif %}" name="vista" value="conclusi">Conclusi <b>{{ n_conclusi }}</b></button>
+    <button class="tk2-tab{% if vista == 'tutti' %} on{% endif %}" name="vista" value="tutti">Tutti <b>{{ n_tutti }}</b></button>
+    <span style="width:8px"></span>
+    <a class="tk2-tab tk2-tab-sm{% if not filtro_tipo %} on{% endif %}" href="?vista={{ vista }}{% if filtro_cerca %}&amp;q={{ filtro_cerca|urlencode }}{% endif %}">IT e Manutenzione</a>
+    <a class="tk2-tab tk2-tab-sm{% if filtro_tipo == 'IT' %} on{% endif %}" href="?vista={{ vista }}&amp;tipo=IT{% if filtro_cerca %}&amp;q={{ filtro_cerca|urlencode }}{% endif %}">IT</a>
+    <a class="tk2-tab tk2-tab-sm{% if filtro_tipo == 'MAN' %} on{% endif %}" href="?vista={{ vista }}&amp;tipo=MAN{% if filtro_cerca %}&amp;q={{ filtro_cerca|urlencode }}{% endif %}">Manutenzione</a>
+    <div class="tk2-search"><input type="search" name="q" value="{{ filtro_cerca }}" placeholder="Cerca per numero, titolo, persona o luogo…" aria-label="Cerca nei ticket"></div>
+  </form>
+
+  {% if pagina.object_list %}
+  <div class="tk2-list" id="tkt-elenco">
+    <div class="tk2-tab-row h"><span></span><span>Ticket</span><span>Aperto da</span><span>Chi se ne occupa</span><span>Stato</span><span>Priorità</span><span>Aperto</span></div>
+    {% for t in pagina.object_list %}
+    {% if t.tipo in tipi_gestiti %}{% url 'tickets:gestione_detail' t.pk as u_t %}{% else %}{% url 'tickets:detail' t.pk as u_t %}{% endif %}
+    <div class="tk2-tab-row">
+      <span class="tk2-ico tk2-ico-{{ t.tipo }}">{{ t.tipo }}</span>
+      <div style="min-width:0"><a class="tk2-tit" href="{{ u_t }}">{{ t.titolo|truncatechars:80 }}</a>
+        <div class="tk2-sub"><a class="tk2-num" href="{{ u_t }}">{{ t.numero_ticket }}</a>{% if t.asset %} · {{ t.asset.name }}{% elif t.asset_descrizione_libera %} · {{ t.asset_descrizione_libera|truncatechars:40 }}{% endif %}{% if t.incide_sicurezza %} · <span class="tk2-sic">Sicurezza</span>{% endif %}</div></div>
+      <div>{{ t.richiedente_nome }}{% if t.aperto_da_nome %}<div class="tk2-sub">aperto da {{ t.aperto_da_nome }}</div>{% endif %}</div>
+      <div>{% if t.assegnato_a %}<span class="tk2-chi"><span class="tk2-av sm">{{ t.assegnato_a|iniziali }}</span>{{ t.assegnato_a }}</span>{% elif t.delegato_fornitore %}<span class="tk2-chi"><span class="tk2-av sm vuoto">D</span>{{ t.delegato_fornitore.ragione_sociale }}</span>{% else %}<span class="tk2-note">nessuno</span>{% endif %}</div>
+      <div><span class="tk2-st tk2-st-{{ t.stato }}">{{ t.label_stato }}</span></div>
+      <div><span class="tk2-dot tk2-dot-{{ t.priorita }}"></span>{{ t.label_priorita }}</div>
+      <div class="tk2-note">{{ t.created_at|quando }}</div>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="tk2-pag">
+    {% if pagina.paginator.num_pages > 1 %}
+    <span>{{ pagina.start_index }}–{{ pagina.end_index }} di {{ pagina.paginator.count }} · {{ per_pagina }} per pagina</span>
+    {% if pagina.has_previous %}<a class="tk2-btn tk2-btn-sm" href="?{{ qs_senza_pagina }}&amp;pagina={{ pagina.previous_page_number }}">← Precedenti</a>{% endif %}
+    {% if pagina.has_next %}<a class="tk2-btn tk2-btn-sm" href="?{{ qs_senza_pagina }}&amp;pagina={{ pagina.next_page_number }}">Successivi →</a>{% endif %}
+    {% else %}<span>{{ pagina.paginator.count }} ticket, dal più recente</span>{% endif %}
+  </div>
+  {% else %}
+  <div class="tk2-empty" id="tkt-elenco">Nessun ticket{% if filtro_cerca %} per «{{ filtro_cerca }}»{% endif %}.</div>
+  {% endif %}
+</div>
+{% endblock %}

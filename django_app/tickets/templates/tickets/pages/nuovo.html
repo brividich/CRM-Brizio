@@ -4,6 +4,7 @@
 {% block title %}Nuovo ticket | Portale Applicativo{% endblock %}
 
 {% block extra_head %}
+<link rel="stylesheet" href="{% static 'tickets/css/tk2.css' %}?v=20261130">
 {% if mappe_ticket %}<link rel="stylesheet" href="{% static 'tickets/css/mappa_asset.css' %}">{% endif %}
 <style>
 #tkt-root { display:flex; flex-direction:column; gap:20px; }
@@ -218,33 +219,29 @@ body.theme-dark .tkt-file-remove{color:#fca5a5}
 {% endblock %}
 
 {% block content %}
-<div id="tkt-root">
+<div id="tkt-root" class="tk2">
   {% include "tickets/components/subnav.html" %}
 
-  <div class="tkt-hero">
-    <div class="tkt-hero-title">Nuovo ticket</div>
-    <div class="tkt-hero-sub">Invia una richiesta di intervento</div>
+  <div class="tk2-head">
+    <h1 class="tk2-h1">Nuovo ticket</h1>
+    <div class="tk2-wiz" aria-label="Passi">
+      <span class="{% if tipo %}ok{% else %}on{% endif %}"><i>{% if tipo %}✓{% else %}1{% endif %}</i>Cosa non va</span><em></em>
+      <span class="{% if tipo %}on{% endif %}" id="wiz-2"><i>2</i>Sicurezza</span><em></em>
+      <span id="wiz-3"><i>3</i>Descrivi</span>
+    </div>
   </div>
 
   {% if not tipo %}
-  <div class="tkt-tipo-box">
-    <div style="text-align:center;margin-bottom:28px;">
-      <div style="font-size:18px;font-weight:800;color:#0f172a;">Che tipo di intervento richiedi?</div>
-      <div style="font-size:13px;color:#64748b;margin-top:4px;">Scegli la categoria del problema</div>
-    </div>
-    <div class="tkt-tipo-cards">
-      <a href="{% url 'tickets:nuovo' %}?tipo=IT" class="tkt-tipo-card">
-        <div class="tkt-tipo-card-icon">💻</div>
-        <div class="tkt-tipo-card-label">Ticket IT</div>
-        <div class="tkt-tipo-card-sub">PC, notebook, stampanti, server, rete, software, telefonia</div>
-      </a>
-      <a href="{% url 'tickets:nuovo' %}?tipo=MAN" class="tkt-tipo-card">
-        <div class="tkt-tipo-card-icon">🔧</div>
-        <div class="tkt-tipo-card-label">Ticket Manutenzione</div>
-        <div class="tkt-tipo-card-sub">Macchine CNC, macchinari, interventi strutturali, richieste generiche</div>
-      </a>
-    </div>
+  <div class="tk2-tiles">
+    {% for c in tessere %}
+    <a class="tk2-tile{% if c.tipo == 'MAN' %} man{% endif %}" href="{% url 'tickets:nuovo' %}?tipo={{ c.tipo }}&amp;categoria={{ c.codice|urlencode }}">
+      <span class="e" aria-hidden="true">{{ c.icona }}</span><b>{{ c.etichetta }}</b><small>→ {% if c.tipo == 'MAN' %}Manutenzione{% else %}IT{% endif %}</small>
+    </a>
+    {% empty %}
+    <div class="tk2-empty">Non puoi aprire ticket: chiedi l'abilitazione a chi gestisce IT o Manutenzione.</div>
+    {% endfor %}
   </div>
+  {% if tessere %}<div class="tk2-note">Scegli l'argomento più vicino: il portale manda la richiesta al team giusto (IT o Manutenzione).</div>{% endif %}
   {% else %}
   {% if error %}<div class="tkt-error" data-hub-form-error>{{ error }}<br><small>I dati inseriti sono rimasti nei campi. Se avevi allegato dei file, riallegali: il browser non li conserva dopo un errore.</small></div>{% endif %}
 
@@ -256,58 +253,16 @@ body.theme-dark .tkt-file-remove{color:#fca5a5}
       <div class="tkt-sicurezza-box">
         <div class="tkt-sicurezza-layout">
           <div>
-            <div class="tkt-sicurezza-box-title">Il problema incide sulla sicurezza sul lavoro?</div>
-            <div class="tkt-sicurezza-copy">
-              Questa risposta e obbligatoria prima dell'invio. Se selezioni <strong>Si</strong>, la priorita viene forzata su <strong>Urgente</strong>, ma puoi comunque compilare e inviare il ticket.
-            </div>
+            <div class="tkt-sicurezza-box-title">Il problema mette a rischio qualcuno?</div>
             <div class="tkt-sicurezza-options">
               <label class="tkt-sicurezza-option">
                 <input type="radio" name="incide_sicurezza" value="0" id="sic-no" required{% if form_data.incide_sicurezza == "0" %} checked{% endif %}>
-                No
+                <span><b>No</b>Un guasto o un fastidio, nessun pericolo per le persone</span>
               </label>
               <label class="tkt-sicurezza-option">
                 <input type="radio" name="incide_sicurezza" value="1" id="sic-si"{% if form_data.incide_sicurezza == "1" %} checked{% endif %}>
-                Si, problema di sicurezza
+                <span><b>Sì, c'è un pericolo</b>Il ticket diventa urgente e il team lo vede per primo</span>
               </label>
-            </div>
-          </div>
-
-          <div class="tkt-repair-card">
-            <div class="tkt-repair-card-title">Repair Time</div>
-            <svg class="tkt-repair-svg" viewBox="0 0 360 180" aria-label="Repair time diagram" role="img">
-              <defs>
-                <marker id="repair-arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
-                  <path d="M0,0 L8,4 L0,8 Z" fill="#0f172a"></path>
-                </marker>
-              </defs>
-              <line x1="38" y1="145" x2="332" y2="145" stroke="#0f172a" stroke-width="2" marker-end="url(#repair-arrow)"></line>
-              <line x1="38" y1="145" x2="38" y2="20" stroke="#0f172a" stroke-width="2" marker-end="url(#repair-arrow)"></line>
-              <text x="20" y="22" font-size="12" font-weight="700" fill="#0f172a">Productivity %</text>
-              <text x="235" y="166" font-size="12" font-weight="700" fill="#0f172a">Time</text>
-              <text x="24" y="56" font-size="12" font-weight="700" fill="#0f172a">100</text>
-              <path d="M46 58 C118 58, 125 58, 150 98 S185 145, 206 145" fill="none" stroke="#5b7f5f" stroke-width="4"></path>
-              <path d="M206 145 L238 58 L324 58" fill="none" stroke="#3d8c52" stroke-width="4"></path>
-              <rect x="155" y="128" width="76" height="24" rx="3" fill="#d4af37"></rect>
-              <text x="193" y="144" text-anchor="middle" font-size="12" font-weight="800" fill="#0f172a">REPAIR TIME</text>
-              <line x1="82" y1="62" x2="62" y2="45" stroke="#0f172a" stroke-width="1.5"></line>
-              <text x="58" y="40" font-size="11" fill="#0f172a">Malfunction</text>
-              <text x="58" y="52" font-size="11" fill="#0f172a">appears</text>
-              <line x1="140" y1="88" x2="116" y2="62" stroke="#0f172a" stroke-width="1.5"></line>
-              <text x="123" y="46" font-size="11" fill="#0f172a">Reduction of</text>
-              <text x="123" y="58" font-size="11" fill="#0f172a">performance due</text>
-              <text x="123" y="70" font-size="11" fill="#0f172a">to malfunction</text>
-              <line x1="174" y1="142" x2="174" y2="105" stroke="#0f172a" stroke-width="1.5"></line>
-              <text x="154" y="94" font-size="11" fill="#0f172a">Machine</text>
-              <text x="154" y="106" font-size="11" fill="#0f172a">broken</text>
-              <line x1="215" y1="140" x2="243" y2="92" stroke="#0f172a" stroke-width="1.5"></line>
-              <text x="225" y="82" font-size="11" fill="#0f172a">Time to restore full</text>
-              <text x="225" y="94" font-size="11" fill="#0f172a">productivity</text>
-              <line x1="260" y1="60" x2="255" y2="92" stroke="#0f172a" stroke-width="1.5"></line>
-              <text x="245" y="112" font-size="11" fill="#0f172a">Machine</text>
-              <text x="245" y="124" font-size="11" fill="#0f172a">repaired</text>
-            </svg>
-            <div class="tkt-repair-card-copy">
-              Il grafico mostra il tempo di fermo complessivo. Se la richiesta impatta la sicurezza, il sistema imposta la priorita su urgente per accelerare la gestione.
             </div>
           </div>
         </div>
@@ -324,6 +279,12 @@ body.theme-dark .tkt-file-remove{color:#fca5a5}
       </div>
 
       <div id="tkt-form-content">
+        {% if simili %}
+        <div class="tk2-banner warn" role="note" style="margin-bottom:14px"><span style="font-size:20px">⚠</span>
+          <div><b>Hai già {% if simili|length == 1 %}un ticket aperto{% else %}{{ simili|length }} ticket aperti{% endif %} in questa categoria.</b> Se è lo stesso problema, scrivi lì invece di aprirne uno nuovo:
+            {% for t in simili %}<a class="tk2-num" href="{% url 'tickets:detail' t.pk %}">{{ t.numero_ticket }} · {{ t.titolo|truncatechars:50 }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+        </div>
+        {% endif %}
         <div class="tkt-form-section">
           <div class="tkt-form-section-title">
             {% if tipo == "IT" %}💻 Ticket IT{% else %}🔧 Ticket Manutenzione{% endif %}
@@ -547,6 +508,11 @@ const prioSelect = document.getElementById('tkt-prio-select');
 const formContent = document.getElementById('tkt-form-content');
 
 function updateSicurezza() {
+  if (!sicNo) return;
+  const scelto = sicSi.checked || sicNo.checked;
+  document.getElementById('wiz-2')?.classList.toggle('ok', scelto);
+  document.getElementById('wiz-2')?.classList.toggle('on', !scelto);
+  document.getElementById('wiz-3')?.classList.toggle('on', scelto);
   if (sicSi && sicSi.checked) {
     if (formContent) formContent.classList.add('visible');
     promptBox.classList.remove('visible');

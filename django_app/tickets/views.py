@@ -57,6 +57,7 @@ from .services import avvisi as avvisi_ticket
 from .services.accesso import utente_puo_gestire_ticket
 from .services.lavorazione import chiudi_con_intervento, prendi_in_carico
 from .services.stato import STATI_APERTI, cambia_stato_ticket, stato_di_chiusura
+from .services import vista as vista_ticket
 
 logger = logging.getLogger(__name__)
 
@@ -1227,7 +1228,11 @@ def ticket_dashboard(request, sezione: str = "miei"):
     if attivi_f:
         qs = qs.filter(stato__in=STATI_ATTIVI_KPI)
     if cerca_f:
-        qs = qs.filter(titolo__icontains=cerca_f) | qs.filter(numero_ticket__icontains=cerca_f)
+        qs = qs.filter(
+            Q(titolo__icontains=cerca_f) | Q(numero_ticket__icontains=cerca_f)
+            | Q(asset_descrizione_libera__icontains=cerca_f) | Q(asset__name__icontains=cerca_f)
+            | Q(richiedente_nome__icontains=cerca_f) | Q(assegnato_a__icontains=cerca_f)
+        )
 
     qs = qs.order_by("-created_at")
 
@@ -1257,7 +1262,60 @@ def ticket_dashboard(request, sezione: str = "miei"):
         # KPI (ogni tessera apre questa stessa pagina col filtro che riproduce il numero)
         **{f"n_{k}": v for k, v in kpi_ticket_propri(kpi_qs).items()},
     }
-    return render(request, "tickets/pages/dashboard.html", ctx)
+    if sezione == "miei":
+        ctx.update(_sezioni_miei(request, qs))
+        return render(request, "tickets/pages/dashboard.html", ctx)
+    ctx.update(_pagina_elenco(request, qs))
+    return render(request, "tickets/pages/elenco.html", ctx)
+
+
+# Quanti conclusi mostra «I miei ticket» prima di «Mostra tutti» (scritto in pagina).
+MIEI_CONCLUSI_DEFAULT = 8
+MIEI_CONCLUSI_MAX = 300
+
+
+def _sezioni_miei(request, qs) -> dict:
+    """«I miei ticket» a sezioni: tocca a te (risolti da confermare), in corso, conclusi."""
+    base = vista_ticket.con_ultimo_messaggio(qs)
+    conclusi = base.filter(stato__in=vista_ticket.STATI_CONCLUSI).order_by("-closed_at", "-created_at")
+    n_conclusi = conclusi.count()
+    tutti = request.GET.get("conclusi") == "tutti"
+    limite = MIEI_CONCLUSI_MAX if tutti else MIEI_CONCLUSI_DEFAULT
+    da_confermare = list(base.filter(stato=StatoTicket.RISOLTO).order_by("-updated_at"))
+    in_corso = list(base.filter(stato__in=vista_ticket.STATI_IN_CORSO).order_by("-updated_at"))
+    for t in (*da_confermare, *in_corso):
+        t.passi = vista_ticket.percorso_breve(t.stato)
+    return {
+        "da_confermare": da_confermare,
+        "in_corso": in_corso,
+        "conclusi": list(conclusi[:limite]),
+        "n_conclusi": n_conclusi,
+        "conclusi_tutti": tutti,
+        "conclusi_limite": limite,
+    }
+
+
+ELENCO_PER_PAGINA = 50
+
+
+def _pagina_elenco(request, qs) -> dict:
+    """Sezione «Ticket»: linguette Aperti/Conclusi, 50 righe per pagina."""
+    from django.core.paginator import Paginator
+
+    vista = request.GET.get("vista", "")
+    aperti = qs.exclude(stato__in=vista_ticket.STATI_CONCLUSI)
+    conclusi = qs.filter(stato__in=vista_ticket.STATI_CONCLUSI)
+    n_aperti, n_conclusi = aperti.count(), conclusi.count()
+    if vista not in ("aperti", "conclusi", "tutti"):
+        vista = "aperti"
+    righe = {"aperti": aperti, "conclusi": conclusi, "tutti": qs}[vista].select_related("delegato_fornitore")
+    pagina = Paginator(righe, ELENCO_PER_PAGINA).get_page(request.GET.get("pagina"))
+    parametri = request.GET.copy()
+    parametri.pop("pagina", None)
+    return {
+        "vista": vista, "n_aperti": n_aperti, "n_conclusi": n_conclusi, "n_tutti": n_aperti + n_conclusi,
+        "pagina": pagina, "per_pagina": ELENCO_PER_PAGINA, "qs_senza_pagina": parametri.urlencode(),
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -1476,7 +1534,54 @@ def ticket_nuovo(request):
         # Conferma visibile nella scheda appena aperta (riquadro con link a «I miei ticket»).
         return redirect(reverse("tickets:detail", kwargs={"pk": ticket.pk}) + "?creato=1")
 
-    return render(request, "tickets/pages/nuovo.html", _ctx(form_data=_form_da_querystring(request.GET)))
+    ctx = _ctx(form_data=_form_da_querystring(request.GET))
+    if not tipo:
+        ctx["tessere"] = _tessere_nuovo_ticket(request)
+    else:
+        ctx["simili"] = _ticket_simili_aperti(request, tipo, (request.GET.get("categoria") or "").strip())
+    return render(request, "tickets/pages/nuovo.html", ctx)
+
+
+# Icone delle tessere «Cosa non va?» per parola chiave nel codice o nell'etichetta della categoria.
+_ICONE_CATEGORIA = (
+    (("pc", "notebook", "computer"), "💻"), (("stampant", "scanner"), "🖨"), (("rete", "vpn", "connett"), "🌐"),
+    (("software", "sistema", "account", "password"), "🔑"), (("telefon",), "📞"), (("server",), "🗄"),
+    (("hub",), "🧭"), (("cnc",), "⚙"), (("macchin",), "🏭"), (("struttur", "edific"), "🏢"),
+    (("impiant", "elettr", "idraul", "clima"), "💡"), (("sicurezz", "estint", "dpi"), "🧯"),
+)
+
+
+def _icona_categoria(codice: str, etichetta: str, tipo: str) -> str:
+    testo = f"{codice} {etichetta}".lower()
+    for chiavi, icona in _ICONE_CATEGORIA:
+        if any(k in testo for k in chiavi):
+            return icona
+    return "💻" if tipo == TipoTicket.IT else "🔧"
+
+
+def _tessere_nuovo_ticket(request) -> list[dict]:
+    """Primo passo di «Nuovo ticket»: una tessera per categoria attiva dei tipi che la
+    persona può aprire. IT o Manutenzione lo decide la categoria scelta."""
+    tessere = []
+    for tipo in (TipoTicket.IT, TipoTicket.MAN):
+        if not _can_open_tickets(request, tipo):
+            continue
+        for codice, etichetta in get_categorie(tipo):
+            tessere.append({"tipo": tipo, "codice": codice, "etichetta": etichetta,
+                            "icona": _icona_categoria(codice, etichetta, tipo)})
+    return tessere
+
+
+def _ticket_simili_aperti(request, tipo: str, categoria: str) -> list:
+    """Ticket ancora aperti della persona nella stessa categoria: avviso prima di aprirne un altro."""
+    if not categoria:
+        return []
+    _, email, legacy_id = _legacy_identity(request)
+    return list(
+        Ticket.objects.filter(q_ticket_propri(request.user, legacy_id, email), tipo=tipo, categoria=categoria,
+                              stato__in=(*STATI_APERTI, StatoTicket.RISOLTO))
+        .order_by("-created_at")[:3]
+    )
 
 
 def _form_da_querystring(get) -> dict | None:
@@ -1530,7 +1635,10 @@ def ticket_detail(request, pk: int):
 
     allegati = list(ticket.allegati.all())
     appena_creato = request.GET.get("creato") == "1"
+    io_nome, io_email = access["name"], access["email"]
     ctx = {
+        "percorso":      vista_ticket.percorso(ticket),
+        "conversazione": vista_ticket.conversazione(ticket, commenti, allegati, io_nome=io_nome, io_email=io_email),
         "ticket":        ticket,
         "commenti":      commenti,
         "allegati":      allegati,
@@ -1575,7 +1683,7 @@ def ticket_azione_richiedente(request, pk: int):
     access = _ticket_access_flags(request, ticket)
     azione = (request.POST.get("azione") or "").strip()
     nota = (request.POST.get("nota") or "").strip()[:2000]
-    url = reverse("tickets:detail", args=[ticket.pk])
+    url = _safe_next(request, reverse("tickets:detail", args=[ticket.pk]))
     if azione not in _azioni_richiedente(request, ticket, access):
         if not (access["is_richiedente"] or ticket.aperto_da_user_id == request.user.id):
             return render(request, "core/pages/forbidden.html", status=403)
@@ -2102,10 +2210,28 @@ def ticket_gestione_list(request):
         for codice, etichetta in VISTE_GESTIONE.items()
     ]
 
+    # Bacheca o elenco: scelta ricordata in sessione; i link filtrati dei cruscotti
+    # (stato, allegati, registro, vista…) aprono sempre l'elenco, che li mostra tutti.
+    mostra_f = request.GET.get("mostra", "").strip()
+    if mostra_f in ("bacheca", "elenco"):
+        request.session["tkt_gestione_mostra"] = mostra_f
+    else:
+        mostra_f = request.session.get("tkt_gestione_mostra", "bacheca")
+    filtri_elenco = (stato_f, prio_f, ass_f, asset_f, cat_f, data_da_f, data_a_f, ricorrente_f, ordine_f,
+                     allegati_f, registro_f, urgenza_f, famiglia_f, richiedente_f, chiusi_dal_f, chiusi_al_f)
+    if any(filtri_elenco) or "vista" in request.GET:
+        mostra_f = "elenco"
+    bacheca = None
+    if mostra_f == "bacheca" and tipi_mostrati:
+        bacheca = _bacheca_gestione(_apply_filters(base.filter(tipo__in=tipi_mostrati)), miei_q)
+
     # KPI sui soli tipi che l'utente gestisce (come le liste sotto): un gestore
     # solo IT non deve contare i ticket di manutenzione.
     kpi_qs = Ticket.objects.filter(tipo__in=[t for t, ok in ((TipoTicket.IT, can_it), (TipoTicket.MAN, can_man)) if ok])
     ctx = {
+        "is_gestore":    True,
+        "mostra":        mostra_f,
+        "bacheca":       bacheca,
         "tickets_lista": tickets_lista,
         "tabella_id":    (tipo_f or "tutti").lower(),
         "tab_attivo":    tipo_f or "TUTTI",
@@ -2160,6 +2286,88 @@ def ticket_gestione_list(request):
         "n_risolti":   kpi_qs.filter(stato=StatoTicket.RISOLTO).count(),
     }
     return render(request, "tickets/pages/gestione_list.html", ctx)
+
+
+# Soglie dell'etichetta di scadenza in bacheca (ore di calendario che mancano).
+SCADENZA_ROSSA_ORE = 2
+SCADENZA_ARANCIO_ORE = 8
+# Finestra del tempo medio di presa in carico mostrato sopra la bacheca.
+PRESA_MEDIA_GIORNI = 30
+
+
+def _etichetta_scadenza(t, adesso) -> tuple[str, str, object]:
+    """(testo, classe, scadenza) per la scheda: presa in carico per i liberi,
+    risoluzione per gli altri; in attesa e da confermare non hanno scadenza attiva."""
+    if t.stato == StatoTicket.RISOLTO:
+        return ("da confermare", "g", None)
+    if t.stato == StatoTicket.IN_ATTESA:
+        return ("in attesa", "g", None)
+    libero = not t.assegnato_a and not t.delegato_fornitore_id
+    scadenza = t.sla_scadenza_risposta if libero else t.sla_scadenza_risoluzione
+    if scadenza is None:
+        return ("", "g", None)
+    ore = (scadenza - adesso).total_seconds() / 3600
+    cosa = "presa in carico" if libero else "risoluzione"
+    if ore < 0:
+        testo = f"{cosa} scaduta da {_durata_breve(-ore)}"
+        return (testo, "r", scadenza)
+    if ore < 24:
+        testo = f"{cosa} entro {_durata_breve(ore)}"
+    else:
+        testo = f"{cosa} entro il {timezone.localtime(scadenza):%d/%m}"
+    return (testo, "r" if ore < SCADENZA_ROSSA_ORE else ("o" if ore < SCADENZA_ARANCIO_ORE else "g"), scadenza)
+
+
+def _durata_breve(ore: float) -> str:
+    if ore < 1:
+        return f"{max(1, round(ore * 60))} min"
+    if ore < 48:
+        return f"{round(ore)} h"
+    return f"{round(ore / 24)} giorni"
+
+
+def _bacheca_gestione(qs, miei_q) -> dict:
+    """Colonne della bacheca dei tecnici, ordinate per scadenza (prima quelle più vicine)."""
+    adesso = timezone.now()
+    righe = list(qs.filter(stato__in=(*STATI_APERTI, StatoTicket.RISOLTO)).select_related("delegato_fornitore"))
+    colonne = {"liberi": [], "miei": [], "altri": [], "attesa": [], "confermare": []}
+    for t in righe:
+        t.sla_txt, t.sla_cls, t.scadenza = _etichetta_scadenza(t, adesso)
+        if t.stato == StatoTicket.RISOLTO:
+            colonne["confermare"].append(t)
+        elif t.stato == StatoTicket.IN_ATTESA:
+            colonne["attesa"].append(t)
+        elif not t.assegnato_a and not t.delegato_fornitore_id:
+            colonne["liberi"].append(t)
+        elif t.e_mio:
+            colonne["miei"].append(t)
+        else:
+            colonne["altri"].append(t)
+    lontano = adesso + timedelta(days=3650)
+    for chiave, lista in colonne.items():
+        if chiave in ("attesa", "confermare"):
+            lista.sort(key=lambda t: t.updated_at or adesso)
+        else:
+            lista.sort(key=lambda t: (t.scadenza or lontano, t.created_at))
+    da = adesso - timedelta(days=PRESA_MEDIA_GIORNI)
+    tempi = [
+        (presa - aperto).total_seconds()
+        for aperto, presa in qs.filter(data_presa_in_carico__gte=da).values_list("created_at", "data_presa_in_carico")[:2000]
+        if aperto and presa and presa >= aperto
+    ]
+    media = sum(tempi) / len(tempi) / 3600 if tempi else None
+    return {
+        "colonne": [
+            ("Da prendere", colonne["liberi"]), ("In lavorazione · miei", colonne["miei"]),
+            ("In lavorazione · altri", colonne["altri"]), ("In attesa", colonne["attesa"]),
+            ("Da confermare", colonne["confermare"]),
+        ],
+        "n_critici": sum(1 for t in righe if t.sla_cls == "r"),
+        "n_liberi": len(colonne["liberi"]),
+        "n_miei": len(colonne["miei"]),
+        "presa_media": _durata_breve(media) if media is not None else "",
+        "presa_media_giorni": PRESA_MEDIA_GIORNI,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -2251,7 +2459,32 @@ def ticket_gestione_detail(request, pk: int):
         ctx["prossimo"] = _prossimo_ticket(ticket, name, email)
     if ticket.tipo == TipoTicket.MAN:
         ctx.update(_mappa_context(request, reparto))
+    adesso = timezone.now()
+    sla_txt, sla_cls, sla_scad = _etichetta_scadenza(ticket, adesso)
+    ctx.update({
+        "is_gestore":    True,
+        "percorso":      vista_ticket.percorso(ticket, etichette=("Aperto", "Preso in carico", "In lavorazione", "Risolto", "Confermato")),
+        "conversazione": vista_ticket.conversazione(ticket, commenti, allegati, io_nome=name, io_email=email),
+        "sla_txt": sla_txt, "sla_cls": sla_cls,
+        "sla_risposta": ticket.sla_scadenza_risposta,
+        "sla_risoluzione": ticket.sla_scadenza_risoluzione,
+        "storico_asset": _storico_asset(ticket),
+        "storico_mesi": STORICO_ASSET_MESI,
+    })
     return render(request, "tickets/pages/gestione_detail.html", ctx)
+
+
+# Finestra dei «ticket sulla stessa macchina» nella scheda di gestione.
+STORICO_ASSET_MESI = 12
+
+
+def _storico_asset(ticket: Ticket) -> dict | None:
+    """Altri ticket sullo stesso asset negli ultimi 12 mesi (solo asset da catalogo)."""
+    if not ticket.asset_id:
+        return None
+    da = timezone.now() - timedelta(days=30 * STORICO_ASSET_MESI)
+    altri = Ticket.objects.filter(asset_id=ticket.asset_id, created_at__gte=da).exclude(pk=ticket.pk).order_by("-created_at")
+    return {"n": altri.count(), "ultimi": list(altri[:3])}
 
 
 # ---------------------------------------------------------------------------

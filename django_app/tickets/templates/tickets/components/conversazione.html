@@ -1,0 +1,27 @@
+{% load tickets_nav %}{% comment %}
+Conversazione del ticket in ordine di tempo. Parametri: conversazione (da services.vista.conversazione).
+I file si aprono sempre dalla view protetta; quelli da validare portano l'etichetta.
+{% endcomment %}
+<div class="tk2-tl" id="tk2-tl">
+  {% for e in conversazione %}
+  {% if e.tipo == "msg" %}
+  <div class="tk2-ev{% if e.me %} me{% endif %}{% if e.interno %} int{% endif %}" data-interno="{{ e.interno|yesno:'1,0' }}" data-rich="{{ e.rich|yesno:'1,0' }}">
+    <span class="tk2-av{% if e.rich %} me{% endif %}">{{ e.iniziali }}</span>
+    <div>
+      <div class="tk2-meta">{% if e.me %}Tu{% else %}<b>{{ e.autore }}</b>{% endif %}{% if e.rich and not e.me %} · richiedente{% endif %}{% if e.interno %} · <span class="int">nota interna</span>{% endif %} · {{ e.quando|date:"d/m H:i" }}</div>
+      <div class="tk2-bub">{% if e.testo %}{{ e.testo }}{% endif %}{% for a in e.file %}{% if e.testo or not forloop.first %} {% endif %}<a class="tk2-file" href="{% url 'tickets:download_allegato' a.pk %}{% if a.is_immagine or a.tipo_mime == 'application/pdf' %}?inline=1{% endif %}" target="_blank" rel="noopener">{% if a.is_immagine %}<img src="{% url 'tickets:download_allegato' a.pk %}?inline=1" alt="" loading="lazy">{% else %}<span class="ext">{{ a.nome_originale|slice:"-4:"|upper|cut:"." }}</span>{% endif %}{{ a.nome_originale|truncatechars:40 }}{% if a.is_da_validare %} <em>da validare</em>{% elif a.is_rifiutato %} <em>rifiutato</em>{% endif %}</a>{% endfor %}</div>
+    </div>
+  </div>
+  {% elif e.tipo == "stato" %}
+  <div class="tk2-sys">
+    <div>{% if e.a == "IN_CARICO" %}⚑ Preso in carico{% elif e.a == "RISOLTO" %}✓ Segnato come risolto{% elif e.a == "CHIUSO" %}✓ Chiuso{% elif e.a == "IN_ATTESA" %}⏸ In attesa{% elif e.a == "ANNULLATO" %}✕ Annullato{% elif e.a == "APERTA" %}↺ Riaperto{% else %}{{ e.label }}{% endif %}{% if e.autore %} da <b>{{ e.autore }}</b>{% endif %} · {{ e.quando|date:"d/m H:i" }}
+      {% if e.nota and e.a != "CHIUSO" and e.a != "ANNULLATO" %}<span class="tk2-sys-nota">{{ e.nota|truncatechars:200 }}</span>{% endif %}</div>
+  </div>
+  {% elif e.tipo == "intervento" %}
+  <div class="tk2-sys">
+    <div>🛠 Intervento di <b>{{ e.autore }}</b> · {{ e.label }}{% if e.ore %} · {{ e.ore|floatformat:"-1" }} h{% endif %} · {{ e.quando|date:"d/m H:i" }}
+      {% if e.testo %}<span class="tk2-sys-nota">{{ e.testo|truncatechars:200 }}</span>{% endif %}</div>
+  </div>
+  {% endif %}
+  {% endfor %}
+</div>
