@@ -2,6 +2,7 @@ from django.urls import path
 
 from . import views
 from . import views_dispense
+from . import views_formazione_giorno
 from . import views_attestati_sicurezza
 from . import views_attestati_cartella
 from . import views_coefficienti
@@ -753,6 +754,7 @@ urlpatterns = [
     path("formazione/elearning/<int:corso_id>/regole/", views_elearning.elearning_regola_corso, name="elearning_regola_corso"),
     path("formazione/elearning/cruscotto/", views_elearning.elearning_cruscotto, name="elearning_cruscotto"),
     path("formazione/elearning/registro/", views_elearning.elearning_registro, name="elearning_registro"),
+    path("formazione/del-giorno/", views_formazione_giorno.formazione_giorno, name="formazione_giorno"),
     path("formazione/elearning/<int:corso_id>/link-aperto", views_elearning.elearning_link_aperto, name="elearning_link_aperto"),
     path("formazione/elearning/<int:corso_id>/link-aperto/qr.png", views_elearning.elearning_link_aperto_qr, name="elearning_link_aperto_qr"),
     path("formazione/elearning/<int:corso_id>/link-aperto/risposte/<int:risposta_id>", views_elearning.elearning_risposta_aperta,

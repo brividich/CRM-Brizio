@@ -63,8 +63,9 @@ class HomePrefsViewTests(TestCase):
         self.assertEqual(r.status_code, 200)
         p = self._prefs()
         self.assertEqual(p["stanza"], "moduli")
-        # Il superuser gestisce le consegne DPI: anche il banco gli è proposto, e qui non è spuntato.
-        self.assertEqual(p["nascosti"], ["brief", "news", "banco_dpi"])
+        # Il superuser gestisce le consegne DPI e vede «Formazione del giorno»: anche questi
+        # riquadri gli sono proposti, e qui non sono spuntati.
+        self.assertEqual(p["nascosti"], ["brief", "news", "banco_dpi", "formazione_giorno"])
         resp = self.client.get(self.url)
         self.assertContains(resp, 'data-hs-stanza="moduli"')
         self.assertNotContains(resp, "News aziendali</h3>")

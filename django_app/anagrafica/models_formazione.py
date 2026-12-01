@@ -442,6 +442,11 @@ class TrainingCourse(models.Model):
         default=False, db_index=True,
         help_text="Micro-corso e-learning: slide sequenziali + quiz finale, fruibile in autonomia.",
     )
+    riepilogo_amministrazione = models.BooleanField(
+        default=False,
+        help_text="Le presenze in aula di questo corso entrano nel riepilogo «Formazione del giorno» "
+                  "per l'amministrazione. Corsi online, link aperto e lezioni online ci sono sempre.",
+    )
     quiz_punteggio_minimo = models.PositiveSmallIntegerField(
         default=70,
         help_text="Percentuale minima per superare la verifica finale: quiz e-learning e "

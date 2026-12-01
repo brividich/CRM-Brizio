@@ -931,6 +931,30 @@ GUIDA = {
     ],
     "admin": [
         {
+            "id": "formazione-del-giorno",
+            "titolo": "Formazione del giorno: chi ha fatto un corso ieri (amministrazione)",
+            "blocchi": [
+                ("p", "Formazione › «Formazione del giorno» mostra chi ha partecipato a un corso dall'ultimo giorno "
+                      "lavorativo a ieri (il lunedì anche sabato e domenica; festivi e chiusure dal calendario di "
+                      "Assenze). Filtri per date (massimo 62 giorni), reparto, corso e «Come»; «Esporta» in Excel o PDF."),
+                ("ul", [
+                    "Corso online, link aperto e lezione online ci sono sempre; l'aula solo per i corsi con «Presenze "
+                    "in aula nel riepilogo per l'amministrazione» (scheda del corso, sezione obbligo).",
+                    "Esito: Completato, Test superato, Test non superato, Presente, Presenza parziale, In corso. "
+                    "Chi dal link aperto non è stato riconosciuto compare col nome scritto e «da abbinare alla persona».",
+                    "Orario e minuti solo se registrati per quel giorno: sempre per il corso online; per link aperto e "
+                    "lezione online solo se la persona ha iniziato e finito nello stesso giorno; per l'aula dal registro.",
+                    "Mail alle 8:00 dei giorni lavorativi con Excel allegato, anche senza partecipazioni («Nessuna "
+                    "formazione»). Destinatari: flusso «Formazione del giorno» in Automazioni › Task pianificati; con "
+                    "l'elenco vuoto la mail non parte.",
+                    "Riquadro «Formazione del giorno» in home (nascondibile da «Personalizza») e nella scheda dashboard, "
+                    "aggiornato ogni 10 minuti.",
+                    "Permesso «Formazione - Formazione del giorno» nel pannello Accessi: si assegna all'amministrazione "
+                    "senza aprire il resto della formazione. Chi vedeva la Dashboard formazione lo ha già.",
+                ]),
+            ],
+        },
+        {
             "id": "lezione-online-sessione",
             "titolo": "Lezione online di una sessione (slide + test), senza corso nuovo",
             "blocchi": [
@@ -2165,6 +2189,14 @@ GUIDA = {
         },
     ],
     "problemi": [
+        {
+            "sintomo": "La mail «Formazione del giorno» non arriva",
+            "perche": "nei giorni non lavorativi (calendario di Assenze) non parte, e il lunedì riassume dal venerdì; con l'elenco destinatari del flusso vuoto non parte mai (nessun ripiego sugli amministratori).",
+            "fare": [
+                "Automazioni › Task pianificati › «Formazione del giorno» › Modifica: aggiungi i destinatari dell'amministrazione.",
+                "Se manca una persona dell'aula: il corso deve avere «Presenze in aula nel riepilogo per l'amministrazione» e la presenza segnata nel registro.",
+            ],
+        },
         {
             "sintomo": "«Pubblica e invia» è spento nella lezione online della sessione",
             "perche": "manca qualcosa: slide, domande, una domanda senza risposta giusta o con meno di due risposte, iscritti, oppure la scadenza è prima della data di apertura. L'elenco è nel riquadro giallo.",
