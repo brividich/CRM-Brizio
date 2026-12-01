@@ -957,4 +957,70 @@ def da_rivedere(request):
         vecchi=vecchi,
         anni=esp.ANNI_DA_RIVEDERE,
         mancanti=esp.citati_mancanti(),
+        fuori_cartella=_fuori_cartella(),
+        nomi=_nomi_da_sistemare(),
     ))
+
+
+def _fuori_cartella() -> list:
+    """Documenti attivi il cui file all'ultimo controllo non era più nella cartella SGI."""
+    from core.models import SiteConfig
+
+    from .models import ProcedureDocument
+    from .tasks import MANCANTI_KEY
+
+    try:
+        righe = json.loads(SiteConfig.get(MANCANTI_KEY, "") or "[]")
+    except (TypeError, ValueError):
+        return []
+    percorsi = {r.get("code", ""): r.get("path", "") for r in righe if r.get("code")}
+    docs = list(ProcedureDocument.objects.filter(is_active=True, code__in=list(percorsi)).order_by("code"))
+    for d in docs:
+        d.percorso = percorsi.get(d.code, "")
+    return docs
+
+
+def _nomi_da_sistemare() -> list:
+    """File della cartella con un nome che non si legge bene, con il nome suggerito."""
+    from pathlib import Path
+
+    from .management.commands.import_sgi_da_share import _fallback_parse, parse_sgi_filename
+    from .models import ProcedureRevision, SourceType
+    from .tasks import nome_da_sistemare
+
+    righe = []
+    revs = (
+        ProcedureRevision.objects.filter(is_current=True, source_type=SourceType.FILESERVER,
+                                         document__is_active=True, document__nome_bloccato=False)
+        .exclude(file_name="")
+        .select_related("document")
+        .order_by("document__code")
+    )
+    for rev in revs:
+        info = parse_sgi_filename(rev.file_name) or _fallback_parse(rev.file_name)
+        motivo = nome_da_sistemare(info)
+        if not motivo:
+            continue
+        d = rev.document
+        numero = (rev.revision_code or "").strip() or "N"
+        suggerito = f"{d.code} Rev.{numero}" + (f" {d.title}" if d.title and d.title != d.code else "")
+        righe.append({"doc": d, "file": rev.file_name, "motivo": motivo,
+                      "suggerito": suggerito + Path(rev.file_name).suffix})
+    return righe
+
+
+@login_required
+@require_POST
+def archivia(request, pk: int):
+    """«Da rivedere» → «Non più nella cartella»: il documento esce dalla libreria (resta nello storico)."""
+    blocco = _solo_gestori(request)
+    if blocco:
+        return blocco
+    from .models import ProcedureDocument
+
+    doc = get_object_or_404(ProcedureDocument, pk=pk)
+    doc.is_active = False
+    doc.save(update_fields=["is_active", "updated_at"])
+    log_action(request, "disattiva", "procedure_refresh", {"message": "CN-SGI: documento archiviato (non più nella cartella)", "document_id": doc.pk, "code": doc.code})
+    messages.success(request, f"{doc.code} archiviato: non compare più in libreria.")
+    return redirect(reverse("procedure_refresh:libreria_da_rivedere") + "#fuori")

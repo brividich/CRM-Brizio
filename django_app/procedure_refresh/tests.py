@@ -365,7 +365,7 @@ class ImportSgiDaShareTests(TestCase):
         self.assertTrue(info["fallback"])
         self.assertEqual(info["revision"], "21")
         self.assertTrue(info["code"].startswith("PdQ"))
-        self.assertEqual(info["document_type"], "ALTRO")
+        self.assertEqual(info["document_type"], "PDQ")  # piano della qualità riconosciuto dal nome
 
     def test_parse_rev_dopo_underscore(self):
         """«MT CN 21_Rev.0 SMS…»: la revisione è 0 e non finisce nel titolo."""

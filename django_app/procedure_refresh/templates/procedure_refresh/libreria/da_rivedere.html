@@ -1,10 +1,45 @@
 {% extends "procedure_refresh/libreria/_base.html" %}
 {% block cn_title %}Da rivedere · CN-SGI{% endblock %}
 {% block cn_crumb %}<a href="{% url 'procedure_refresh:libreria' %}">CN-SGI</a> › Da rivedere{% endblock %}
-{% block cn_h1 %}Da rivedere <small>{{ vecchi|length }} vecchi · {{ mancanti|length }} citati mancanti</small>{% endblock %}
+{% block cn_h1 %}Da rivedere <small>{{ fuori_cartella|length }} fuori dalla cartella · {{ nomi|length }} nomi da sistemare · {{ vecchi|length }} vecchi · {{ mancanti|length }} citati mancanti</small>{% endblock %}
 {% block cn_guida_anchor %}#da-rivedere{% endblock %}
 {% block cn_body %}
-<div class="cn-sec" style="margin-top:4px"><h2>Non revisionati da più di {{ anni }} anni</h2><span>Dalla data della revisione in vigore</span></div>
+<div class="cn-sec" id="fuori" style="margin-top:4px"><h2>Non più nella cartella</h2><span>Documenti ancora in libreria il cui file all'ultimo controllo della cartella SGI non c'era più (tolto, rinominato o spostato in SUPERATO)</span></div>
+{% if fuori_cartella %}
+<div class="cn-tbl"><table>
+  <thead><tr><th>Codice</th><th>Titolo</th><th>Dov'era</th><th></th></tr></thead>
+  <tbody>
+  {% for d in fuori_cartella %}
+  <tr>
+    <td class="num"><a href="{% url 'procedure_refresh:libreria_documento' d.pk %}" data-cn-doc style="font-weight:700">{{ d.code }}</a></td>
+    <td>{{ d.title }}</td>
+    <td style="font-size:12px;word-break:break-all">{{ d.percorso|default:"—" }}</td>
+    <td><form method="post" action="{% url 'procedure_refresh:libreria_archivia' d.pk %}">{% csrf_token %}<button type="submit" class="cn-btn sm">Archivia</button></form></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="cn-empty">Tutti i documenti in libreria hanno il file nella cartella SGI.</p>{% endif %}
+
+<div class="cn-sec" id="nomi"><h2>Nomi da sistemare</h2><span>File della cartella senza revisione nel nome o senza codice SGI: rinominati come suggerito, al controllo successivo entrano corretti. «Correggi» li sistema solo nel portale.</span></div>
+{% if nomi %}
+<div class="cn-tbl"><table>
+  <thead><tr><th>Codice</th><th>File nella cartella</th><th>Cosa manca</th><th>Nome suggerito</th><th></th></tr></thead>
+  <tbody>
+  {% for n in nomi %}
+  <tr>
+    <td class="num"><a href="{% url 'procedure_refresh:libreria_documento' n.doc.pk %}" data-cn-doc style="font-weight:700">{{ n.doc.code }}</a></td>
+    <td style="font-size:12px">{{ n.file }}</td>
+    <td>{{ n.motivo }}</td>
+    <td style="font-size:12px"><code>{{ n.suggerito }}</code></td>
+    <td><a class="cn-btn sm" href="{% url 'procedure_refresh:document_edit' n.doc.pk %}">Correggi</a></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="cn-empty">Tutti i nomi dei file si leggono bene.</p>{% endif %}
+
+<div class="cn-sec"><h2>Non revisionati da più di {{ anni }} anni</h2><span>Dalla data della revisione in vigore</span></div>
 {% if vecchi %}
 <div class="cn-tbl"><table>
   <thead><tr><th>Codice</th><th>Titolo</th><th>Scaffale</th><th>Rev.</th><th>Data</th><th>Anni</th><th></th></tr></thead>

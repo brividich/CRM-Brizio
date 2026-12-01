@@ -83,7 +83,9 @@ GUIDA = {
             "titolo": "Documenti e revisioni",
             "blocchi": [
                 ("ul", [
-                    "«Documenti»: «+ Nuovo documento» crea la procedura con codice e tipo (MT, MTSI, ALTRO); «+ Rev.» aggiunge una revisione.",
+                    "«Documenti»: «+ Nuovo documento» crea la procedura con codice e tipo (MT, MTSI, Piano della qualità, Sicurezza (DVR, PEI), MOE, MO-ID, Altro); «+ Rev.» aggiunge una revisione.",
+                    "Titolo, tipo e revisione seguono il nome del file nella cartella. Se li correggi a mano nella scheda del documento resta spuntato «Titolo, tipo e revisione scelti a mano» e la sincronizzazione non li cambia più; togli la spunta per tornare al nome del file.",
+                    "«Da rivedere» → «Non più nella cartella» elenca i documenti il cui file è sparito, con «Archivia»; «Nomi da sistemare» i file senza revisione o senza codice nel nome, con il nome suggerito. Per i file nuovi con un nome così arriva una mail ai destinatari del riepilogo dei solleciti.",
                     "«Marca PV» / «Smarca PV» segna se il documento richiede la presa visione.",
                     "Ogni 15 minuti il portale controlla nomi, dimensioni e date dei file della cartella SGI e, se qualcosa è cambiato, importa documenti nuovi, revisioni nuove e file spostati; di notte (ore 03:00) fa la lettura completa. Se qualcosa non si aggiorna, «Impostazioni» → «Sincronizzazione con la cartella SGI» dice quale controllo non va e quali file sono rimasti fuori, con il motivo."
                     "di notte (ore 03:00) fa la lettura completa. Le revisioni nuove hanno «NUOVA REV.». La cartella non viene mai modificata. "
@@ -110,6 +112,13 @@ GUIDA = {
                 "Apri «Impostazioni» → «Sincronizzazione con la cartella SGI»: ogni riga con ✕ dice cosa fare (accendere l'interruttore, dare la lettura all'account del sito, lanciare «manage.py setup_q_schedules», riavviare il qcluster).",
                 "Apri «File non sincronizzati»: di solito basta correggere il nome del file (codice e «Rev.N») o togliere il doppione dalla cartella. I file identici alla revisione in vigore non compaiono più nell'elenco.",
                 "«Sincronizza ora» fa subito il giro senza aspettare i 15 minuti.",
+            ],
+        },
+        {
+            "sintomo": "Un documento ha la revisione «—» o un titolo strano",
+            "fare": [
+                "Apri «Da rivedere» → «Nomi da sistemare»: c'è il nome con cui rinominare il file nella cartella (codice, «Rev.N», titolo).",
+                "Se il file non si può rinominare, «Correggi» e scrivi titolo, tipo o revisione: la sincronizzazione non li cambia più.",
             ],
         },
         {
