@@ -459,10 +459,14 @@ def _esegui_azione(request, smo):
     if tipo not in ok:
         return HttpResponseForbidden("Azione sconosciuta.")
     if not ok[tipo]:
-        if smo.stato not in (S.BOZZA, S.DA_ESEGUIRE, S.DA_VERIFICARE) or tipo in ("esegui", "verifica", "prendi", "emetti"):
-            messages.error(request, f"{smo.numero} è ora «{smo.get_stato_display()}»: azione non più possibile o non permessa.")
+        # Con il permesso giusto il «no» viene dallo stato, cambiato nel frattempo da un altro: messaggio e scheda.
+        # Senza il permesso: 403.
+        permesso = {"emetti": p.redige, "assegna": p.redige or p.esegue, "prendi": p.esegue, "esegui": p.esegue,
+                    "verifica": p.verifica, "annulla": p.redige}.get(tipo, False)
+        if permesso:
+            messages.error(request, f"{smo.numero} è ora «{smo.get_stato_display()}»: questa azione non è più possibile.")
             return redirect("smo:dettaglio", smo.pk)
-        return HttpResponseForbidden("Azione non permessa in questo stato o con i tuoi permessi.")
+        return HttpResponseForbidden("Azione non permessa con i tuoi permessi.")
     try:
         if tipo == "emetti":
             sv.emetti_smo(smo, request.user, request=request)
