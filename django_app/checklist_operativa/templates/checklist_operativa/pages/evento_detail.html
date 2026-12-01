@@ -8,7 +8,7 @@ Contesto: configurazione_evento_detail() in checklist_operativa/views.py.
 {% block title %}{{ evento.nome }} · Checklist chiusura{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'core/css/mie_attivita.css' %}?v=20261105c">
-<link rel="stylesheet" href="{% static 'checklist_operativa/css/checklist.css' %}?v=20261130a">
+<link rel="stylesheet" href="{% static 'checklist_operativa/css/checklist.css' %}?v=20261130b">
 {% endblock %}
 {% block content %}
 <div class="ma co">
@@ -40,6 +40,12 @@ Contesto: configurazione_evento_detail() in checklist_operativa/views.py.
       <form method="post" action="{% url 'checklist_operativa:evento_sollecita' evento.pk %}" style="margin:0">
         {% csrf_token %}
         <button type="submit" class="ma-btn ma-btn--ok" data-hub-confirm="Mandare notifica ed email a tutte le {{ persone_mancanti }} persone con voci ancora da confermare?">Sollecita tutti i mancanti</button>
+      </form>
+      {% endif %}
+      {% if n_da_invitare %}
+      <form method="post" action="{% url 'checklist_operativa:evento_invita' evento.pk %}" style="margin:0">
+        {% csrf_token %}
+        <button type="submit" class="ma-btn" title="Una mail a testa con le sue voci e il link per confermarle, anche dal telefono" data-hub-confirm="Mandare a {{ n_da_invitare }} person{{ n_da_invitare|pluralize:'a,e' }} (responsabili e vice con voci da confermare) la mail con il link alla loro checklist?">✉ Manda il link a tutti ({{ n_da_invitare }})</button>
       </form>
       {% endif %}
       <a class="ma-btn" href="{% url 'checklist_operativa:voce_nuova' evento.pk %}">+ Aggiungi voce</a>
@@ -135,10 +141,10 @@ Contesto: configurazione_evento_detail() in checklist_operativa/views.py.
   {% if proposte %}
   <section class="ma-group">
     <header class="ma-group-h"><span class="ma-group-t">Proposte su questa chiusura</span><a class="ma-open" href="{% url 'checklist_operativa:proposte' %}">Coda proposte →</a></header>
-    <table class="co-table">
+    <div class="co-table-wrap"><table class="co-table">
       <tr><th>Descrizione</th><th>Da</th><th>Stato</th></tr>
       {% for p in proposte %}<tr><td>{{ p.descrizione|truncatechars:90 }}</td><td>{{ p.proposto_da }}</td><td>{{ p.get_stato_display }}</td></tr>{% endfor %}
-    </table>
+    </table></div>
   </section>
   {% endif %}
 </div>

@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Checklist chiusura: mail con il link alla propria checklist e pagine per smartphone
+- `checklist_operativa/services.py`: `persone_da_invitare()` (titolari e vice con voci da confermare) e `invia_inviti()` (una mail a testa con le proprie voci, quelle da vice a parte, e il pulsante «Apri la mia checklist» via `portal_link`; più una notifica nel portale).
+- `checklist_operativa/views.py`, `urls.py`: nuova `configurazione/eventi/<pk>/invita/` (POST, stesso permesso della scheda evento, audit `invito_checklist_chiusura`); alla creazione della chiusura la casella «Manda subito a responsabili e vice la mail con il link» (`forms.py`, spuntata) fa lo stesso invio.
+- `templates/checklist_operativa/pages/evento_detail.html`: pulsante «✉ Manda il link a tutti (N)» con conferma; `evento_form.html`: casella e resa da telefono.
+- `static/checklist_operativa/css/checklist.css`: smartphone (≤640 px) con bottoni a tutta riga alti 46 px, campi a 16 px (niente zoom iOS), testi a capo, popup dal basso, tabella proposte scorrevole.
+- Guida (`core/guide_moduli/contenuti/checklist_operativa.py`), `docs/moduli/checklist_operativa.md`, test `InvitoChecklistTests`.
+
 ### Regole Claude: procedura di pacchetto e deploy
 - `CLAUDE.md`: pacchetto sempre da worktree aggiornato con `-Branch origin/release/prod -Force`, cosa fare al deploy (collectstatic, migrazioni, SetupWizard, `.env` invariato) e dopo (verifica `BUILD_INFO.json`, tag `prod-vX.Y.Z`).
 
