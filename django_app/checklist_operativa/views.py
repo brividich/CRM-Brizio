@@ -40,6 +40,7 @@ from .services import (
     riapri_evento,
     riepilogo_pdf,
     salva_voce,
+    segna_eccezione,
     sollecita,
     voci_evento_per_responsabile,
 )
@@ -214,6 +215,13 @@ def gestione_conferma(request, voce_id: int):
         if azione == "annulla":
             annulla_conferma_voce(voce.pk)
             testo = "Conferma annullata."
+        elif azione == "non_serve":
+            confermata = segna_eccezione(
+                voce.pk, dipendente, request.POST.get("note", ""), ChiusuraVoce.ESITO_NON_SERVE,
+            )
+            testo = TESTO_COMPLETATA if confermata.chiusura_completata else "Voce segnata «non serve questa volta»."
+            log_action(request, "checklist_voce_non_serve", "checklist_operativa",
+                       {"evento_id": voce.evento_id, "voce_id": voce.pk}, oggetto=voce)
         else:
             confermata = conferma_voce(voce.pk, dipendente, note=request.POST.get("note", "").strip())
             testo = "Voce confermata."
@@ -243,6 +251,57 @@ def gestione_conferma(request, voce_id: int):
     if voce.evento_id:
         url = f"{url}?evento={voce.evento_id}"
     return redirect(url)
+
+
+@login_required
+@require_POST
+def gestione_al_posto(request, voce_id: int):
+    """«L'ho fatta io»: chiunque chiude una voce non sua, con nota obbligatoria.
+
+    Capita in chiusura che chi resta per ultimo faccia anche le voci dei colleghi.
+    ``confermato_da`` registra chi l'ha fatta, l'esito «al posto» lo distingue dalla
+    conferma del responsabile e al responsabile arriva una notifica. Annullare può
+    solo chi l'ha segnata (o chi gestisce, dalla conferma per conto).
+    """
+    dipendente = _current_dipendente(request)
+    voce = get_object_or_404(ChiusuraVoce.objects.select_related("responsabile"), pk=voce_id)
+    if dipendente is None:
+        if _vuole_json(request):
+            return JsonResponse({"ok": False, "message": "Il tuo account non è collegato a una scheda dipendente."},
+                                status=403)
+        return render(request, "core/pages/forbidden.html", status=403)
+    annulla = request.POST.get("azione") == "annulla"
+    errore = testo = ""
+    try:
+        if annulla:
+            if not (voce.esito == ChiusuraVoce.ESITO_AL_POSTO and voce.confermato_da_id == dipendente.pk):
+                raise ChecklistStatoError("Puoi annullare solo una voce che hai segnato tu con «L'ho fatta io».")
+            annulla_conferma_voce(voce.pk)
+            testo = "Annullato: la voce torna da fare."
+        else:
+            esito = ChiusuraVoce.ESITO_FATTA if voce.puo_confermare(dipendente) else ChiusuraVoce.ESITO_AL_POSTO
+            confermata = segna_eccezione(voce.pk, dipendente, request.POST.get("note", ""), esito)
+            testo = TESTO_COMPLETATA if confermata.chiusura_completata else (
+                f"Fatto: la voce risulta fatta da te. {voce.responsabile or 'Chi gestisce'} riceve una notifica."
+                if esito == ChiusuraVoce.ESITO_AL_POSTO else "Voce confermata."
+            )
+    except ChecklistStatoError as exc:
+        errore = str(exc)
+    if not errore:
+        log_action(
+            request, f"checklist_voce_{'annulla_' if annulla else ''}al_posto", "checklist_operativa",
+            {"evento_id": voce.evento_id, "voce_id": voce.pk, "responsabile": str(voce.responsabile or "")},
+            oggetto=voce,
+        )
+    if _vuole_json(request):
+        if errore:
+            return JsonResponse({"ok": False, "message": errore}, status=409)
+        return JsonResponse({"ok": True, "message": testo})
+    if errore:
+        messages.error(request, errore)
+    else:
+        messages.success(request, testo)
+    return redirect(reverse("checklist_operativa:gestione") + f"?evento={voce.evento_id}")
 
 
 @login_required
@@ -488,11 +547,20 @@ def configurazione_voce_conferma_per_conto(request, evento_pk: int, pk: int):
     non il responsabile), la nota dice per conto di chi, l'audit lo traccia.
     """
     voce = get_object_or_404(ChiusuraVoce.objects.select_related("responsabile"), pk=pk, evento_id=evento_pk)
-    annulla = request.POST.get("azione") == "annulla"
+    azione = request.POST.get("azione", "")
+    annulla = azione == "annulla"
     try:
         if annulla:
             annulla_conferma_voce(voce.pk)
             messages.info(request, "Conferma annullata.")
+        elif azione == "non_serve":
+            confermata = segna_eccezione(
+                voce.pk, _current_dipendente(request), request.POST.get("note", ""), ChiusuraVoce.ESITO_NON_SERVE,
+            )
+            messages.success(
+                request,
+                TESTO_COMPLETATA if confermata.chiusura_completata else "Voce segnata «non serve questa volta».",
+            )
         else:
             per_conto = f"Confermata da gestione per conto di {voce.responsabile or 'nessun responsabile'}"
             nota = request.POST.get("note", "").strip()
@@ -507,7 +575,10 @@ def configurazione_voce_conferma_per_conto(request, evento_pk: int, pk: int):
         messages.error(request, str(exc))
         return redirect(_ritorno_per_conto(request, evento_pk))
     log_action(
-        request, f"checklist_voce_{'annulla' if annulla else 'conferma'}_per_conto", "checklist_operativa",
+        request,
+        "checklist_voce_non_serve" if azione == "non_serve"
+        else f"checklist_voce_{'annulla' if annulla else 'conferma'}_per_conto",
+        "checklist_operativa",
         {"evento_id": evento_pk, "voce_id": voce.pk, "responsabile": str(voce.responsabile or "")},
         oggetto=voce,
     )

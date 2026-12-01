@@ -203,8 +203,8 @@ Guida in-app: dashboard/guida.py (pulsante «? Guida»).
           <div class="hs-banco-kpi">
             <a href="{{ formazione_giorno.url }}" class="hs-banco-k"><b>{{ formazione_giorno.persone }}</b> persone</a>
             <a href="{{ formazione_giorno.url }}" class="hs-banco-k"><b>{{ formazione_giorno.corsi }}</b> corsi</a>
-            <a href="{{ formazione_giorno.url }}" class="hs-banco-k"><b>{{ formazione_giorno.completati }}</b> completati o test superati</a>
-            {% if formazione_giorno.non_superati %}<a href="{{ formazione_giorno.url }}" class="hs-banco-k hp-tone-danger"><b>{{ formazione_giorno.non_superati }}</b> test non superati</a>{% endif %}
+            <a href="{{ formazione_giorno.url }}" class="hs-banco-k"><b>{{ formazione_giorno.superati }}</b> superati</a>
+            {% if formazione_giorno.non_superati %}<a href="{{ formazione_giorno.url }}" class="hs-banco-k hp-tone-danger"><b>{{ formazione_giorno.non_superati }}</b> non superati</a>{% endif %}
             {% if formazione_giorno.da_abbinare %}<a href="{{ formazione_giorno.url }}?canale=aperto" class="hs-banco-k hp-tone-warning"><b>{{ formazione_giorno.da_abbinare }}</b> da abbinare</a>{% endif %}
           </div>
           {% if formazione_giorno.righe %}

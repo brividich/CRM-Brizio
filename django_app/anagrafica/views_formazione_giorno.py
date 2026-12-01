@@ -46,12 +46,33 @@ def filtri(get) -> dict:
         "reparto": (get.get("reparto") or "").strip(),
         "corso_id": int(corso) if corso.isdigit() else None,
         "canale": get.get("canale") if get.get("canale") in fg.CANALI else "",
+        "esito": get.get("esito") if get.get("esito") in fg.GRUPPI else "",
+        "persona": (get.get("persona") or "").strip()[:80],
     }
+
+
+def con_filtri(f: dict) -> bool:
+    return bool(f["reparto"] or f["corso_id"] or f["canale"] or f["esito"] or f["persona"])
+
+
+def periodi_pronti(oggi: date) -> list[dict]:
+    """Scorciatoie del periodo: [{etichetta, dal, al}]."""
+    ieri = oggi - timedelta(days=1)
+    inizio_mese = ieri.replace(day=1)
+    fine_scorso = inizio_mese - timedelta(days=1)
+    dal_def, al_def = fg.periodo_predefinito(oggi)
+    return [
+        {"etichetta": "Ultimo giorno lavorativo", "dal": dal_def, "al": al_def},
+        {"etichetta": "Ultimi 7 giorni", "dal": ieri - timedelta(days=6), "al": ieri},
+        {"etichetta": "Questo mese", "dal": inizio_mese, "al": ieri},
+        {"etichetta": "Mese scorso", "dal": fine_scorso.replace(day=1), "al": fine_scorso},
+    ]
 
 
 def righe_filtrate(get) -> tuple[dict, list]:
     f = filtri(get)
-    righe = fg.partecipazioni(f["dal"], f["al"], reparto=f["reparto"], corso_id=f["corso_id"], canale=f["canale"])
+    righe = fg.partecipazioni(f["dal"], f["al"], reparto=f["reparto"], corso_id=f["corso_id"], canale=f["canale"],
+                              esito=f["esito"], persona=f["persona"])
     return f, righe
 
 
@@ -61,19 +82,28 @@ def formazione_giorno(request):
         messages.error(request, "Non hai il permesso per «Formazione del giorno».")
         return redirect("dashboard_home")
     f, righe = righe_filtrate(request.GET)
-    tutte = righe if not (f["reparto"] or f["corso_id"] or f["canale"]) else \
-        fg.partecipazioni(f["dal"], f["al"])
+    tutte = fg.partecipazioni(f["dal"], f["al"]) if con_filtri(f) else righe
     oggi = timezone.localdate()
     giorni: list[dict] = []
     for r in righe:
         if not giorni or giorni[-1]["giorno"] != r.giorno:
             giorni.append({"giorno": r.giorno, "righe": []})
         giorni[-1]["righe"].append(r)
+    for g in giorni:
+        g["gruppi"] = fg.per_gruppo(g["righe"])
+    pronti = periodi_pronti(oggi)
+    for p in pronti:
+        p["attivo"] = (p["dal"], p["al"]) == (f["dal"], f["al"])
     return render(request, "anagrafica/pages/formazione_giorno.html", {
         "page_title": "Formazione del giorno",
         "f": f, "giorni": giorni, "num": fg.riepilogo(righe), "n_righe": len(righe),
         "periodo": fg.etichetta_periodo(f["dal"], f["al"]),
         "canali": list(fg.CANALI.items()),
+        "gruppi": list(fg.GRUPPI.items()),
+        "con_filtri": con_filtri(f),
+        "pronti": pronti,
+        "richiami": fg.da_richiamare(oggi),
+        "giorni_richiamo": fg.GIORNI_RICHIAMO,
         "reparti": sorted({r.reparto for r in tutte if r.reparto}, key=str.lower),
         "corsi": sorted({(r.corso_id, r.corso_titolo) for r in tutte if r.corso_id}, key=lambda c: c[1].lower()),
         "ieri": oggi - timedelta(days=1),
