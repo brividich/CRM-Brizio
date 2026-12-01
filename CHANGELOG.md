@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Menu «Moduli»: colonna «Sapere» sempre presente
+- `core/topbar_extra.py` (`_area_sapere`): la griglia «Moduli» della barra ha sempre la colonna «Sapere» con Home Sapere, Tutti i cataloghi, CN-SGI · Procedure, Corsi e dispense, i cataloghi visibili al ruolo (massimo 12) e Documenti e collegamenti. Ogni voce compare solo se la pagina è apribile (`acl_allows_path`, `puo_aprire_libreria`); si possono mettere tra i preferiti (id `sapere:<slug>`).
+- Test `core/tests_topbar_extra.py`; guida `core/guide_moduli/contenuti/home.py`; `docs/moduli/core.md`.
+
 ### Pacchetto: un solo comando (`pacchetto.ps1`)
 - Nuovo `pacchetto.ps1` nella radice del repo: `& "C:\Dev\Portale Novicrom\pacchetto.ps1"` da qualunque cartella. Fa sempre gli stessi passi: trova il checkout principale, `git fetch`, controlla i prerequisiti (venv, PyInstaller, spec del wizard, doc non versionati, DB di test già migrato, che prepara da `C:\Dev\pn-mockup-db` se manca), toglie gli export `pn-pkg-*` rimasti dai tentativi falliti, lancia `package-release.ps1` preso da `origin/release/prod` (non la copia locale), verifica che `BUILD_INFO.json` nello zip abbia il commit di `origin/release/prod` e stampa cosa serve al deploy (migrazioni nuove per app, collectstatic, wizard, tag) rispetto al commit in produzione.
 - `package-release.ps1`: nuovi `-RepoRoot` (checkout da cui prendere venv, artefatti e cache del DB) e `-SoloBranch` (impacchetta il commit del ramo senza guardare la cartella di lavoro: niente più `-Force` per i file di altre sessioni, `BUILD_INFO` resta pulito).
