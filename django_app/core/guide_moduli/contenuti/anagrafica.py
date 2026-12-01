@@ -106,6 +106,13 @@ GUIDA = {
                       "forza (home e cruscotto), «Attivi» e organico per reparto dell'elenco, report Organico e "
                       "turnover, Assunzioni e cessazioni, Parità di genere, indici infortuni. L'elenco mostra il riquadro "
                       "«Fuori conteggio»; la scheda dice «Escluso» o «Conteggiato»."),
+                ("p", "«Dati incompleti» (riquadro dell'elenco dipendenti, solo con permesso HR) conta le schede in "
+                      "elenco senza titolo di studio o senza patente indicata; un clic, o il menu «Dati incompleti» "
+                      "accanto a «Filtra», filtra l'elenco e l'export, e sotto ogni nome compare cosa manca. La patente "
+                      "ha tre valori, Sì / No / Non indicato: solo «Non indicato» è un dato mancante. All'assunzione da "
+                      "Recruiting il titolo di studio del candidato passa nella scheda se si riconosce il livello "
+                      "(licenza media, diploma/perito, laurea triennale, magistrale, ciclo unico); un testo ambiguo come "
+                      "«Laurea» senza tipo resta da indicare a mano."),
                 ("p", "Le schede sono nove: Riepilogo, Anagrafica, Ruolo e competenze, Contratto e retribuzione "
                       "(con l'Onboarding in fondo), Ferie e assenze (ratei dall'ultimo cedolino e storico assenze), "
                       "Formazione, Visite mediche, Documenti e Dotazioni (DPI, asset, licenze software e timbri; i "
@@ -2195,6 +2202,10 @@ GUIDA = {
         },
     ],
     "problemi": [
+        {
+            "sintomo": "Dopo l'import dei dipendenti mancano titolo di studio o patente",
+            "perche": "l'import da Excel (import_dipendenti_xlsx) legge il titolo dalle colonne «Titolo di studio» o «grado-di-istruzione» (una laurea senza livello resta vuota) e la patente solo dalla colonna «Patente di guida B» (conta il Sì). Il report finale, anche in prova (--dry-run), elenca le colonne del file non lette e i valori non riconosciuti. Le schede da completare si trovano col riquadro «Dati incompleti» dell'elenco dipendenti.",
+        },
         {
             "sintomo": "La mail «Formazione del giorno» non arriva",
             "perche": "nei giorni non lavorativi (calendario di Assenze) non parte, e il lunedì riassume dal venerdì; con l'elenco destinatari del flusso vuoto non parte mai (nessun ripiego sugli amministratori).",

@@ -289,7 +289,7 @@
         <div class="pb-field">
           <span class="pb-field-lbl">Patente auto</span>
           <span class="pb-field-val">
-            {% if civile.patente_auto %}<span class="pb-bool-yes">✓ Sì</span>{% else %}<span class="pb-bool-no">— No</span>{% endif %}
+            {% if civile.patente_auto %}<span class="pb-bool-yes">✓ Sì</span>{% elif civile.patente_auto is False %}<span class="pb-bool-no">— No</span>{% else %}Non indicato{% endif %}
           </span>
         </div>
         {% if can_hr %}

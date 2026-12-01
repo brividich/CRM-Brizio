@@ -55,6 +55,9 @@
       {% url 'anagrafica:scadenzario' as u_scad %}
       {% include "anagrafica/components/_kpi_tile.html" with tono=contratti_in_scadenza|yesno:"orange,green" icona="i-alarm" valore=contratti_in_scadenza|length label="Contratti in scadenza" sub="a termine e prove entro 60gg" url=u_scad|add:"?tipo=contratto&stato=60" title="Apri lo scadenzario filtrato: contratti e prove che scadono entro 60 giorni" %}
       {% endif %}
+      {% if n_dati_incompleti is not None %}
+      {% include "anagrafica/components/_kpi_tile.html" with tono=n_dati_incompleti|yesno:"orange,green" icona="i-alert-cir" valore=n_dati_incompleti label="Dati incompleti" sub="titolo di studio o patente non indicati" url=u_dip|add:"?dati=incompleti&vf=0#elenco" title="Apri l'elenco filtrato: schede in elenco senza titolo di studio o senza patente indicata" %}
+      {% endif %}
     </section>
 
 
@@ -94,6 +97,12 @@
           {% for tc in tipologie_contratto %}<option value="{{ tc.codice }}"{% if tc.codice == tipologia_contratto %} selected{% endif %}>{{ tc.nome }}</option>{% endfor %}
         </select>
         {% endif %}
+        {% if n_dati_incompleti is not None %}
+        <select class="fmd-select" name="dati" aria-label="Filtra per completezza dei dati">
+          <option value="">Dati: tutti</option>
+          <option value="incompleti"{% if dati_filter == "incompleti" %} selected{% endif %}>Dati incompleti</option>
+        </select>
+        {% endif %}
         <button class="fmd-btn fmd-btn-primary" type="submit"><svg class="fmd-ico"><use href="#i-filter"/></svg>Filtra</button>
         <a class="fmd-btn fmd-btn-ghost" href="{% url 'anagrafica:dipendenti_list' %}?vf=0">Reset</a>
         {% if viste %}
@@ -106,6 +115,9 @@
         <span class="fmd-spacer"></span>
         {% include "anagrafica/partials/_export_buttons.html" with export_key="dipendenti" %}
       </form>
+      {% if dati_filter == "incompleti" %}
+      <p class="fmd-cell-sub" style="margin:0 0 8px;">Solo le schede in elenco senza titolo di studio o senza patente indicata («Non indicato»). Si completano dalla scheda del dipendente, «Modifica dati civili».</p>
+      {% endif %}
 
       <div class="fmd-tablewrap">
         <table class="fmd-table" data-table-id="{{ table_id }}">
@@ -125,6 +137,7 @@
                   <span>
                     <span class="fmd-cell-main">{% nominativo dip %}{% pallino_presenza dip.timbri_legacy_id %}</span>
                     {% if dip.timbri_legacy_id %}<span class="fmd-cell-sub"><span class="fmd-code">#{{ dip.timbri_legacy_id }}</span></span>{% endif %}
+                    {% if dati_filter == "incompleti" and dip.dati_mancanti %}<span class="fmd-cell-sub" style="color:#b45309;">Manca: {{ dip.dati_mancanti|join:", " }}</span>{% endif %}
                     {% comment %}
                     Termini della ricerca server-side che non sono a video (username, matricola):
                     senza di essi la ricerca live troverebbe meno della ricerca col tasto Filtra.
