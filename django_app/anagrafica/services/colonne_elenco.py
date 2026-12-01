@@ -73,6 +73,7 @@ REGISTRO: dict[str, Colonna] = {c.chiave: c for c in [
     Colonna("data_nascita", "Data di nascita", "civile", "data_nascita", tipo="date", permesso="hr", sensibile=True, sezione="Dati personali"),
     Colonna("luogo_nascita", "Luogo di nascita", "civile", "luogo_nascita", permesso="hr", sensibile=True, sezione="Dati personali"),
     Colonna("titolo_studio", "Titolo di studio", "civile", "titolo_studio", permesso="hr", sezione="Dati personali"),
+    Colonna("titolo_studio_dettaglio", "Indirizzo di studio", "civile", "titolo_studio_dettaglio", permesso="hr", sezione="Dati personali"),
     Colonna("email_privata", "Email privata", "civile", "email_privata", permesso="hr", sensibile=True, sezione="Dati personali"),
     Colonna("telefono_privato", "Telefono privato", "civile", "telefono_privato", permesso="hr", sensibile=True, sezione="Dati personali"),
     Colonna("categoria_protetta", "Categoria protetta", "civile", "categoria_protetta", tipo="bool", permesso="hr", sensibile=True, sezione="Dati personali"),
@@ -266,6 +267,21 @@ def _carica_costo(ids):
     return out
 
 
+def _scelte(gruppo: str, campo: str) -> dict:
+    """{codice: (posizione, etichetta)} se il campo ha scelte fisse: l'elenco mostra
+    «Laurea triennale», non «LAUREA_TRIENNALE», e ordina nell'ordine delle scelte."""
+    from ..models import DipendenteAnagraficaAziendale, DipendenteAnagraficaCivile
+
+    modello = {"aziendale": DipendenteAnagraficaAziendale, "civile": DipendenteAnagraficaCivile}.get(gruppo)
+    if modello is None or not campo:
+        return {}
+    try:
+        field = modello._meta.get_field(campo)
+    except Exception:
+        return {}
+    return {codice: (i, str(etichetta)) for i, (codice, etichetta) in enumerate(field.flatchoices or ())}
+
+
 def _fmt(valore, tipo):
     if valore is None or valore == "":
         return ""
@@ -305,6 +321,7 @@ def arricchisci(rows: list[dict], colonne: list[Colonna]) -> None:
         mappa = ruoli_ricoperti_map(ids)
         for r in rows:
             r["ruoli"] = mappa.get(int(r.get("id") or 0), [])
+    scelte = {c.chiave: _scelte(c.gruppo, c.campo) for c in colonne}
     for r in rows:
         lid = int(r.get("id") or 0)
         valori = {}
@@ -322,6 +339,10 @@ def arricchisci(rows: list[dict], colonne: list[Colonna]) -> None:
             else:
                 grezzo = (dati.get(c.gruppo, {}).get(lid) or {}).get(c.campo)
             testo = _fmt(grezzo, c.tipo)
+            if scelte[c.chiave] and grezzo in scelte[c.chiave]:
+                posizione, testo = scelte[c.chiave][grezzo]
+                valori[c.chiave] = (testo, f"{posizione:03d}")
+                continue
             if isinstance(grezzo, date):
                 ordine = grezzo.isoformat()
             elif isinstance(grezzo, (Decimal, int)) and not isinstance(grezzo, bool):

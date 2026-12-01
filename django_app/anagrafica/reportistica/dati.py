@@ -39,7 +39,9 @@ class Dipendente:
     data_cessazione: date | None = None
     data_nascita: date | None = None
     genere: str = ""
-    titolo_studio: str = ""
+    titolo_studio: str = ""          # etichetta del livello («Laurea triennale»)
+    titolo_livello: str = ""         # codice del livello, per l'ordine (TITOLO_CHOICES)
+    titolo_dettaglio: str = ""       # indirizzo («Perito meccanico»)
     attivo_legacy: bool = True
     # Tutti gli id legacy della persona: le anagrafiche doppie vengono fuse in
     # una riga sola, ma formazione, visite e qualifiche possono essere
@@ -255,7 +257,7 @@ def carica_dipendenti() -> list[Dipendente]:
     civ_map = {
         c.legacy_anagrafica_id: c
         for c in filtra_in(DipendenteAnagraficaCivile.objects.only(
-            "legacy_anagrafica_id", "data_nascita", "genere", "titolo_studio",
+            "legacy_anagrafica_id", "data_nascita", "genere", "titolo_studio", "titolo_studio_dettaglio",
         ), "legacy_anagrafica_id", ids)
     }
     out: list[Dipendente] = []
@@ -285,6 +287,8 @@ def carica_dipendenti() -> list[Dipendente]:
             data_nascita=civ.data_nascita if civ else None,
             genere=(civ.genere if civ else "") or "",
             titolo_studio=(civ.get_titolo_studio_display() if civ and civ.titolo_studio else ""),
+            titolo_livello=(civ.titolo_studio if civ else "") or "",
+            titolo_dettaglio=(civ.titolo_studio_dettaglio if civ else "") or "",
             attivo_legacy=bool(row.get("attivo", True)),
             ids=fusi,
             area_aziendale_id=az.area_aziendale_id if az else None,

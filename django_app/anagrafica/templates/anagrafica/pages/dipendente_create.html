@@ -496,7 +496,7 @@ body.theme-dark .dc-field input:not([type=checkbox]):not([type=radio]):not([type
           <div class="dc-area-title">Dati personali</div>
           <div class="dc-grid">
             {% for field in form_civile %}
-              {% if field.html_name in "foto,data_nascita,luogo_nascita,provincia_nascita,nazionalita,genere,titolo_studio" %}
+              {% if field.html_name in "foto,data_nascita,luogo_nascita,provincia_nascita,nazionalita,genere,titolo_studio,titolo_studio_dettaglio" %}
               <div class="dc-field">
                 <label class="dc-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
                 {{ field }}
