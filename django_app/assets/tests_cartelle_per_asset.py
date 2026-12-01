@@ -141,3 +141,31 @@ class CartellaSoloAssetDaImpostazioniTests(TestCase):
             self.client.post(self.url, {"action": "toggle_asset_own_document_folder", "folder_id": folder.id})
             folder.refresh_from_db()
             self.assertFalse(folder.is_active)
+
+
+class PortaQuiFileTests(TestCase):
+    """«Porta qui file da altre cartelle» nella cartella di arrivo, anche vuota."""
+
+    def setUp(self):
+        from assets.models import AssetDocumentFolder
+
+        self.a = Asset.objects.create(name="Contatore Acqua Y", asset_type=Asset.TYPE_OTHER)
+        self.cartella = AssetDocumentFolder.objects.create(asset=self.a, name="Letture mensili", slug="letture-mensili", order=1)
+        user = get_user_model().objects.create_superuser(username="portaqui", email="p@example.com", password="x")
+        UserOnboarding.objects.update_or_create(user=user, defaults={"completed": True})
+        self.client.force_login(user)
+
+    def test_cartella_vuota_propone_e_sposta(self):
+        with _workspace_temporary_directory("assets-cart-") as tmpdir, override_settings(MEDIA_ROOT=tmpdir):
+            doc = AssetDocument.objects.create(
+                asset=self.a, category=AssetDocument.CATEGORY_SPECIFICHE, relative_folder="2025",
+                file=SimpleUploadedFile("l.pdf", b"%PDF-1.4 test", content_type="application/pdf"), original_name="lettura-gennaio.pdf",
+            )
+            url = reverse("assets:asset_view", args=[self.a.id])
+            r = self.client.get(url)
+            self.assertContains(r, "Porta qui file da altre cartelle (1)")
+            self.assertContains(r, '<input type="hidden" name="destinazione" value="letture-mensili">', html=False)
+            self.assertContains(r, "lettura-gennaio.pdf")
+            self.client.post(url, {"action": "sposta_documenti", "destinazione": "letture-mensili", "document_ids": [doc.id]})
+            doc.refresh_from_db()
+            self.assertEqual((doc.category, doc.relative_folder), ("letture-mensili", "2025"))
