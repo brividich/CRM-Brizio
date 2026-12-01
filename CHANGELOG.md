@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Sapere ricercabile e letto dall'Assistente AI
+- `django_app/ai_assistant/risorse_rag.py` (nuovo), `services.py`, `views.py`: risorse della bacheca (documenti, collegamenti, «Risorse self-help», compreso il testo di PDF/Word/txt) cataloghi Sapere e dispense dei corsi («Corsi e dispense», testo già estratto) entrano nell'indice dell'assistente come fonti `risorsa:`/`catalogo:`/`dispensa:`; chat e «Cerca o vai a…» le mostrano solo a chi le vede (stesse regole di bacheca, `/sapere/` e libreria dispense). Firma dell'indice estesa: una risorsa nuova o modificata viene ripresa dalla ricostruzione in coda.
+- `django_app/core/views.py` (`_cerca_sapere`), `core/static/core/js/command-palette.js`, `core/css/theme.css`: gruppo «Sapere» nella ricerca globale (titolo, descrizione, nome file, categoria, cataloghi); sezione documenti rinominata «Dalle guide e dai documenti».
+- Guide: `dashboard/guida.py`, `ai_assistant/guida.py`, `core/guide_moduli/contenuti/home.py`, `ai_assistant.py`; scheda `docs/moduli/ai_assistant.md`. Test `ai_assistant/tests_risorse_sapere.py`.
+- Al deploy: nessuna migrazione; collectstatic (JS e CSS della palette).
+
 ### Chiosco con i colori NOVICROM HUB
 - Totem `/chiosco/` nei colori del portale (`core/css/theme.css`): sfondo blu #002b5c, selezioni, avanzamento e «Confermo l'ingresso» in arancione #ff6b00, «Confermo l'uscita» chiaro con testo blu, «Sono già stato qui» in blu medio; pass e cartellino bianchi con testo blu (`django_app/fornitori/templates/fornitori/chiosco/chiosco.html`, solo CSS e due icone). Il verde resta solo per gli esiti («FATTO», informativa già accettata).
 - Al deploy: nessuna migrazione, nessun collectstatic (CSS nella pagina).
