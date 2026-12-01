@@ -41,7 +41,7 @@
       {% for p in attesi %}
       <li class="rc-voce">
         <span class="rc-badge rc-badge-ora">{% if p.ora_inizio %}{{ p.ora_inizio|time:"H:i" }}{% else %}—{% endif %}</span>
-        <span class="rc-voce-testo"><strong>{{ p.ospite_nome }}</strong><span>{{ p.ospite_azienda|default:"Privato" }} · da {{ p.referente_nome }}{% if p.insieme %} · con {{ p.insieme|join:", " }}{% endif %}</span></span>{% if p.n_gruppo %}<a class="rc-gruppo-n" href="{% url 'reception:invito_gruppo' p.pk %}">+{{ p.n_gruppo }} con lui</a>{% endif %}
+        <span class="rc-voce-testo"><strong>{{ p.ospite_nome }}</strong><span>{{ p.ospite_azienda|default:"Privato" }} · da {{ p.referente_nome }}{% if p.insieme %} · con {{ p.insieme|join:", " }}{% endif %}</span></span>{% if p.arrivati %}<span class="rc-pill rc-pill-ok">Arrivati {{ p.arrivati }} di {{ p.totale }}</span>{% endif %}{% if p.n_gruppo %}<a class="rc-gruppo-n" href="{% url 'reception:invito_gruppo' p.pk %}">+{{ p.n_gruppo }} con lui</a>{% endif %}
         <span class="rc-codice">{{ p.codice }}</span>
       </li>
       {% endfor %}

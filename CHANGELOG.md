@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Reception: in «Le tue visite» Cambia o annulla, Invita di nuovo, Arrivati X di N
+- `reception/views_richieste.py`, `urls.py`, `migrations/0015_annuncia_invito_acl.py`: «Cambia o annulla» sugli ospiti attesi (nuovo giorno e ora o annullamento, per un ospite o per tutto l'invito multiplo; solo sui propri inviti), «Invita di nuovo» sulle visite passate (modulo precompilato con le stesse persone e lo stesso motivo).
+- `reception/invito_multiplo.py`, `templates/reception/annuncia.html`, `cruscotto.html`, `_stile.html`: «Arrivati X di N» per gli inviti di gruppo in Oggi e in «Le tue visite».
+- `reception/sale.py`: id della transazione Outlook con il giorno, così la sala si riprenota dopo un cambio di giorno. `static/reception/invito_persone.js`: collega anche le righe già scritte dal server.
+- Guide: `core/guide_moduli/contenuti/fornitori.py`, `fornitori/guida.py`, `docs/moduli/fornitori.md`. Test `reception/test_invito_multiplo.py` (LeTueVisiteTests).
+
 ### Anagrafica: import HR TOOLS che compila solo i campi vuoti
 - `import_dipendenti_xlsx --solo-vuoti` (`django_app/anagrafica/management/commands/import_dipendenti_xlsx.py`): per i dipendenti già presenti (codice fiscale, poi e-mail) compila solo i campi vuoti dell'anagrafica civile e aziendale con i valori dell'estrazione; non crea schede né account, non cambia nome, stato, reparto né campi sì/no; report dei valori compilati per campo. Con `--dry-run` mostra il report senza scrivere.
 - Scheda `docs/moduli/anagrafica.md`. Test: `django_app/anagrafica/tests_import_omonimi.py`. Nessuna migrazione.
