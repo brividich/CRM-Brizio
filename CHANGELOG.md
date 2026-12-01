@@ -9,6 +9,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Home: il polso attaccato al bordo sinistro
+- `core/static/core/css/home_stanze.css`: sugli schermi oltre 1680px la colonna scura della home restava staccata dal bordo (`.content` centrata a larghezza massima); ora la home usa tutta la larghezza. `home_portale.html`: cache-bust `?v=10`.
+
 ### Pacchetto: SetupWizard.exe salvato accanto allo zip
 - `deployment/scripts/package-release.ps1`: il `SetupWizard.exe` rigenerato nell'export si perdeva con la rimozione dell'export (lo zip non lo contiene per scelta). Ora viene copiato in `shared\packages\` come `<nome zip>-SetupWizard.exe` e il percorso compare nel riepilogo.
 - `pacchetto.ps1`: se cambia `setup_wizard.py` indica il percorso esatto di quell'exe (o avvisa se manca).
