@@ -1,0 +1,97 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}Formazione del giorno | Formazione{% endblock %}
+
+{% block extra_head %}
+{% include "anagrafica/components/_hr_restyle.html" %}
+{% include "anagrafica/components/_fm_style.html" %}
+<link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">
+<style>
+  .fg-day{margin:18px 0 6px;font-size:15px;font-weight:700;}
+  .fg-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;}
+  .fg-kpi{padding:12px 14px;}
+  .fg-kpi b{display:block;font-size:24px;line-height:1.1;}
+  .fg-kpi span{font-size:12.5px;color:var(--fmd-muted,#64748b);}
+  .fg-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;}
+</style>
+{% endblock %}
+
+{% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
+
+{% block content %}
+{% include "anagrafica/components/_fm_icons.html" %}
+<div class="fmd">
+  <div class="fmd-wrap">
+    <div class="fmd-pagehead">
+      <div>
+        <h1><svg class="fmd-ico" style="font-size:24px;color:var(--fmd-cyan);"><use href="#i-clipboard"/></svg>Formazione del giorno</h1>
+        <p class="fmd-ph-sub">{% if f.predefinito %}Dall'ultimo giorno lavorativo a ieri: {% endif %}{{ periodo }}.</p>
+      </div>
+      <div class="fmd-pagehead-actions">
+        {% include "anagrafica/partials/_elearning_guida_link.html" with ancora="formazione-del-giorno" %}
+        {% include "anagrafica/components/_export_menu.html" with export_key="formazione_giorno" %}
+      </div>
+    </div>
+
+    <form method="get" class="fmd-panel fmd-block" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+      <div class="fm-form-field" style="margin:0;"><label for="fg-dal">Dal</label><input id="fg-dal" type="date" name="dal" value="{{ f.dal|date:'Y-m-d' }}" max="{{ ieri|date:'Y-m-d' }}" class="fm-input"></div>
+      <div class="fm-form-field" style="margin:0;"><label for="fg-al">Al</label><input id="fg-al" type="date" name="al" value="{{ f.al|date:'Y-m-d' }}" class="fm-input"></div>
+      <div class="fm-form-field" style="margin:0;min-width:170px;"><label for="fg-reparto">Reparto</label>
+        <select id="fg-reparto" name="reparto" class="fm-input fm-select"><option value="">Tutti</option>
+          {% for rep in reparti %}<option value="{{ rep }}"{% if rep == f.reparto %} selected{% endif %}>{{ rep }}</option>{% endfor %}</select></div>
+      <div class="fm-form-field" style="margin:0;min-width:220px;"><label for="fg-corso">Corso</label>
+        <select id="fg-corso" name="corso" class="fm-input fm-select"><option value="">Tutti</option>
+          {% for cid, titolo in corsi %}<option value="{{ cid }}"{% if cid == f.corso_id %} selected{% endif %}>{{ titolo }}</option>{% endfor %}</select></div>
+      <div class="fm-form-field" style="margin:0;min-width:150px;"><label for="fg-canale">Come</label>
+        <select id="fg-canale" name="canale" class="fm-input fm-select"><option value="">Tutti</option>
+          {% for k, label in canali %}<option value="{{ k }}"{% if k == f.canale %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      <button class="fmd-btn fmd-btn-primary" type="submit">Mostra</button>
+      {% if not f.predefinito or f.reparto or f.corso_id or f.canale %}<a class="fmd-btn fmd-btn-ghost" href="{% url 'anagrafica:formazione_giorno' %}">Ultimo giorno lavorativo</a>{% endif %}
+    </form>
+
+    <section class="fmd-panel fmd-block">
+      <div class="fg-kpis">
+        <div class="fmd-panel fg-kpi"><b>{{ num.persone }}</b><span>persone</span></div>
+        <div class="fmd-panel fg-kpi"><b>{{ num.corsi }}</b><span>corsi</span></div>
+        <div class="fmd-panel fg-kpi"><b>{{ num.completati }}</b><span>completati o test superati</span></div>
+        {% if num.non_superati %}<div class="fmd-panel fg-kpi"><b>{{ num.non_superati }}</b><span>test non superati</span></div>{% endif %}
+        {% if num.minuti %}<div class="fmd-panel fg-kpi"><b>{{ num.minuti }}</b><span>minuti registrati</span></div>{% endif %}
+        {% if num.da_abbinare %}<div class="fmd-panel fg-kpi"><b>{{ num.da_abbinare }}</b><span>dal link aperto da abbinare</span></div>{% endif %}
+      </div>
+      {% if num.per_canale %}<div class="fg-chips">{% for label, n in num.per_canale %}<span class="fmd-chip">{{ label }} · {{ n }}</span>{% endfor %}</div>{% endif %}
+      <p class="fmd-muted" style="margin:10px 0 0;font-size:12.5px;">
+        Corsi online, link aperto e lezioni online ci sono sempre; l'aula solo per i corsi con «Presenze in aula nel riepilogo per l'amministrazione».
+        Orario e minuti compaiono solo se il portale li ha registrati per quel giorno.{% if f.troncato %} Intervallo limitato agli ultimi {{ max_giorni }} giorni.{% endif %}
+      </p>
+    </section>
+
+    {% for g in giorni %}
+    <h2 class="fg-day">{{ g.giorno|date:"l d-m-Y"|capfirst }}</h2>
+    <section class="fmd-panel fmd-block" style="margin-top:0;">
+      <div class="fmd-tablewrap">
+        <table class="fmd-table">
+          <thead><tr><th>Persona</th><th>Reparto</th><th>Corso</th><th>Come</th><th>Orario</th><th>Minuti</th><th>Esito</th><th>Note</th></tr></thead>
+          <tbody>
+          {% for r in g.righe %}
+          <tr>
+            <td>{% if r.legacy_id %}<a class="fmd-data-link" href="{% url 'anagrafica:dipendente_detail' r.legacy_id %}">{{ r.nome }}</a>{% else %}{{ r.nome }}{% endif %}</td>
+            <td>{{ r.reparto|default:"—" }}</td>
+            <td>{% if r.corso_codice %}<span class="fmd-code">{{ r.corso_codice }}</span> {% endif %}{{ r.corso_titolo|default:"—" }}</td>
+            <td>{% if r.url %}<a class="fmd-data-link" href="{{ r.url }}">{{ r.canale_label }}</a>{% else %}{{ r.canale_label }}{% endif %}</td>
+            <td class="fmd-nowrap">{{ r.orario|default:"—" }}</td>
+            <td class="fmd-num">{% if r.minuti is not None %}{{ r.minuti }}{% else %}—{% endif %}</td>
+            <td><span class="fmd-badge {% if r.tono == 'success' %}fmd-b-green{% elif r.tono == 'danger' %}fmd-b-red{% elif r.tono == 'warning' %}fmd-b-amber{% else %}fmd-b-grey{% endif %}">{{ r.esito_label }}</span></td>
+            <td class="fmd-muted">{{ r.nota }}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    {% empty %}
+    <section class="fmd-panel fmd-block"><p class="fmd-muted" style="margin:0;">Nessuna partecipazione a corsi nel periodo ({{ periodo }}).</p></section>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

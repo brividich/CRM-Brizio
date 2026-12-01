@@ -190,6 +190,44 @@ Guida in-app: dashboard/guida.py (pulsante «? Guida»).
         </div>
       </div>
       {% endif %}
+      {% if formazione_giorno %}
+      <div class="hp-card hs-banco" data-hp-section="card-formazione-giorno">
+        <header class="hp-card-h">
+          <div>
+            <h3 class="hp-card-t">Formazione del giorno</h3>
+            <p class="hp-card-s">Chi ha partecipato a un corso: {{ formazione_giorno.periodo }}</p>
+          </div>
+          <a href="{{ formazione_giorno.url }}" class="hp-card-link">Apri il riepilogo →</a>
+        </header>
+        <div class="hs-pad">
+          <div class="hs-banco-kpi">
+            <a href="{{ formazione_giorno.url }}" class="hs-banco-k"><b>{{ formazione_giorno.persone }}</b> persone</a>
+            <a href="{{ formazione_giorno.url }}" class="hs-banco-k"><b>{{ formazione_giorno.corsi }}</b> corsi</a>
+            <a href="{{ formazione_giorno.url }}" class="hs-banco-k"><b>{{ formazione_giorno.completati }}</b> completati o test superati</a>
+            {% if formazione_giorno.non_superati %}<a href="{{ formazione_giorno.url }}" class="hs-banco-k hp-tone-danger"><b>{{ formazione_giorno.non_superati }}</b> test non superati</a>{% endif %}
+            {% if formazione_giorno.da_abbinare %}<a href="{{ formazione_giorno.url }}?canale=aperto" class="hs-banco-k hp-tone-warning"><b>{{ formazione_giorno.da_abbinare }}</b> da abbinare</a>{% endif %}
+          </div>
+          {% if formazione_giorno.righe %}
+          <ul class="hp-list">
+            {% for r in formazione_giorno.righe %}
+              <li>
+                <a href="{{ formazione_giorno.url }}">
+                  <span class="hp-list-body">
+                    <span class="hp-list-t">{{ r.nome }}</span>
+                    <span class="hp-list-m">{{ r.corso }} · {{ r.canale }}{% if r.reparto %} · {{ r.reparto }}{% endif %} · {{ r.giorno }}</span>
+                  </span>
+                  <span class="hp-badge hp-tone-{% if r.tono == 'neutral' %}info{% else %}{{ r.tono }}{% endif %}">{{ r.esito }}</span>
+                </a>
+              </li>
+            {% endfor %}
+          </ul>
+          {% if formazione_giorno.altre %}<a class="hp-card-link hs-banco-altre" href="{{ formazione_giorno.url }}">+{{ formazione_giorno.altre }} altre partecipazioni →</a>{% endif %}
+          {% else %}
+          <ul class="hp-list"><li class="hp-empty">Nessuna partecipazione a corsi nel periodo.</li></ul>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
       <div class="hs-oggi">
         <div class="hs-mie" data-hp-section="card-cose-da-gestire">
           {% if cose_da_gestire_differita %}

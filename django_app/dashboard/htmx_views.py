@@ -13,6 +13,7 @@ from core.legacy_utils import get_legacy_user, is_legacy_admin
 from .views import (
     _ALLOWED_WIDGET_IDS,
     _anomalie_access_flags,
+    _puo_formazione_giorno,
     _get_employee_board_widget_data,
     _load_employee_board_config,
     _widget_def_map,
@@ -36,6 +37,8 @@ def widget_partial(request, widget_id: str):
     legacy_user_id = int(legacy_user.id) if legacy_user else None
 
     if widget_id == "anomalie_gestione" and not _anomalie_access_flags(request)["can_view_anomalie_list"]:
+        return HttpResponse('<div class="eb-empty">Accesso non consentito</div>', status=403)
+    if widget_id == "formazione_giorno" and not _puo_formazione_giorno(request):
         return HttpResponse('<div class="eb-empty">Accesso non consentito</div>', status=403)
 
     board_cfg = _load_employee_board_config(legacy_user_id)

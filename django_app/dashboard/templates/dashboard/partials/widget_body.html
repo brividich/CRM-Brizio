@@ -359,6 +359,34 @@ Restituito da htmx_views.widget_partial. Contesto: w (widget def dict), widget_d
   {% endif %}
   {% endwith %}
 
+{% elif w.id == "formazione_giorno" %}
+  {% with d=widget_data.formazione_giorno %}
+  {% if d.errore %}
+  <div class="eb-empty">Riepilogo non disponibile</div>
+  {% else %}
+  <div class="eb-list-sub" style="margin-bottom:6px;">{{ d.periodo }} · {{ d.persone }} persone · {{ d.completati }} completati{% if d.non_superati %} · {{ d.non_superati }} non superati{% endif %}</div>
+  {% if d.righe %}
+  <ul class="eb-list">
+    {% for r in d.righe %}
+    <li class="eb-list-item">
+      <span class="eb-list-dot {% if r.tono == 'success' %}green{% elif r.tono == 'danger' %}red{% else %}blue{% endif %}"></span>
+      <div style="flex:1;">
+        <div class="eb-list-main">{{ r.nome }}</div>
+        <div class="eb-list-sub">{{ r.corso }} &mdash; {{ r.canale }} &mdash; {{ r.giorno }}</div>
+      </div>
+      <div class="eb-list-meta"><span class="eb-tag {% if r.tono == 'danger' %}attesa{% else %}approvato{% endif %}">{{ r.esito }}</span></div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="eb-empty">Nessuna partecipazione a corsi nel periodo</div>
+  {% endif %}
+  <div style="margin-top:8px;text-align:right;">
+    <a href="{{ d.url }}" style="font-size:12px;color:#2563eb;text-decoration:none;">Apri il riepilogo &rarr;</a>
+  </div>
+  {% endif %}
+  {% endwith %}
+
 {% elif w.id == "notifiche" %}
   {% with items=widget_data.notifiche %}
   {% if items %}

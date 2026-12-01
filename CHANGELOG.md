@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione: «Formazione del giorno» per l'amministrazione (pagina, mail del mattino, riquadro in home)
+- Nuovi `django_app/anagrafica/services/formazione_giorno.py` (chi ha partecipato a un corso dall'ultimo giorno lavorativo a ieri: corso online, link aperto, lezione online sempre; aula se il corso lo prevede; orario e minuti solo se registrati), `services/formazione_giorno_mail.py`, `views_formazione_giorno.py`, `templates/anagrafica/pages/formazione_giorno.html`, comando `send_formazione_giorno`, test `tests_formazione_giorno.py`.
+- `models_formazione.py` + `forms.py` + `formazione_corso_form.html`: opzione del corso «Presenze in aula nel riepilogo per l'amministrazione» (`riepilogo_amministrazione`). Migrazione `0279_formazione_del_giorno` (campo, permesso `anagrafica.formazione_giorno.view` con grant copiati dalla Dashboard formazione, binding, voce di menu).
+- `urls.py` (`formazione/del-giorno/`), `exports_formazione.py` (spec `formazione_giorno`), `tasks.py` (`run_formazione_giorno`), `automazioni/schedules.py` (flusso `formazione_giorno` alle 8:00) e `automazioni/mail_config.py` (destinatari `formazione_giorno_emails`, solo elenco).
+- Dashboard: riquadro «Formazione del giorno» in home (`views_home_portale.py`, `home_portale.html`, nascondibile da «Personalizza») e widget della scheda dashboard (`dashboard/views.py`, `htmx_views.py`, `widget_body.html`, `employee_board_pdf.html`); test `tests_home_personalizzata.py` aggiornato.
+- Guide: `formazione_online_guida.html` (+ `views_elearning.py`), Centro guide `core/guide_moduli/contenuti/anagrafica.py` e `home.py`, `dashboard/guida.py`; scheda `docs/moduli/anagrafica.md`. Al deploy: `migrate anagrafica` (0279) e «Sincronizza» dei flussi pianificati se non partono da soli; assegnare il permesso all'amministrazione e i destinatari del flusso.
+
 ### Checklist chiusura: tutti vedono anche le voci dei colleghi, in sola lettura
 - `checklist_operativa/views.py`: `_altre_voci()` e contesto `altre_voci`/`altre_da_fare` della pagina compiti.
 - `templates/checklist_operativa/pages/gestione.html`: sezione «Le altre voci della chiusura» (responsabile, stato, chi ha confermato; nessun pulsante), visibile anche a chi non ha voci; chi gestisce vi trova «Conferma per conto», «Annulla conferma» e «Modifica» (ritorno alla pagina compiti con `torna=compiti`, `_ritorno_per_conto` in `views.py`); `checklist.css`.

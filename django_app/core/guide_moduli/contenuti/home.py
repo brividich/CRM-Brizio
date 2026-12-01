@@ -170,7 +170,7 @@ GUIDA = {
                 ("p", "La home ti mostra cosa devi fare oggi (richieste da approvare, scadenze, letture), i documenti utili e i collegamenti ai moduli. "
                       "La guida completa della home è nel collegamento qui sopra."),
                 ("ul", [
-                    "«⚙ Personalizza»: stanza di apertura, riquadri da mostrare (Azioni rapide, Il tuo brief di oggi, News aziendali e, per chi gestisce le consegne DPI, Banco consegne DPI) e «Rifai il tour».",
+                    "«⚙ Personalizza»: stanza di apertura, riquadri da mostrare (Azioni rapide, Il tuo brief di oggi, News aziendali e, per chi gestisce le consegne DPI, Banco consegne DPI; per chi ha il permesso, Formazione del giorno) e «Rifai il tour».",
                     "«Le mie attività» (stanza «Oggi» e pagina dedicata): tutto quello che è assegnato a te nei moduli, anche senza scadenza (tra le sezioni «SMO da gestire»: schede modifica lavorazione da eseguire, verificare o emettere). "
                     "Oltre a KICK-OFF (attività anche senza commessa e sotto-attività), ticket, anomalie, assenze della squadra (da accettare e già accettate), procedure, DPI (le tue richieste e «DPI da gestire»: da approvare, scarpe da ordinare, consegne da preparare) e corsi ci sono «Ordini di lavoro», "
                     "«Approvazioni e richieste» (modifiche SGI, approvazioni dei flussi, richieste di visita) e «Altre voci assegnate a te» "

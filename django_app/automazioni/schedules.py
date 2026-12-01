@@ -819,6 +819,17 @@ SCHEDULES: list[dict] = [
         "kwargs": {},
     },
     {
+        # ANAGRAFICA — «Formazione del giorno» per l'amministrazione: chi ha partecipato a un
+        # corso dall'ultimo giorno lavorativo a ieri (corsi online sempre, aula se il corso lo
+        # prevede). Nei giorni non lavorativi non parte; solo destinatari del flusso.
+        "name": "formazione_giorno",
+        "func": "anagrafica.tasks.run_formazione_giorno",
+        "schedule_type": "C",       # Schedule.CRON
+        "cron": "0 8 * * *",        # ogni mattina alle 08:00 (il giorno non lavorativo è saltato dal task)
+        "repeats": -1,
+        "kwargs": {},
+    },
+    {
         # ANAGRAFICA — promemoria micro-corsi e-learning non completati: digest HR +
         # notifica in-app al discente. Le notifiche in-app partono comunque; il
         # digest è fail-safe (no-op senza SiteConfig elearning_reminder_emails).
@@ -1331,6 +1342,7 @@ DIGEST_E_PROMEMORIA: dict[str, str] = {
     "contratti_expiry_reminders": "Destinatari contratti",
     "training_expiry_reminders": "HR + notifica al dipendente",
     "elearning_reminders": "HR + notifica al discente",
+    "formazione_giorno": "Amministrazione (destinatari del flusso)",
     "formazione_session_reminders": "Iscritti alle sessioni",
     "formazione_audit_digest": "HR / amministratori",
     "idoneita_digest": "RSPP, medico competente, HR",
@@ -1382,6 +1394,7 @@ DIGEST_OGGETTO: dict[str, tuple[str, ...]] = {
     "contratti_expiry_reminders": ("[CONTRATTI] N scaduti + N in scadenza + N fine prova - gg-mm-aaaa",),
     "training_expiry_reminders": ("[FORMAZIONE] N scaduti + N in scadenza - gg-mm-aaaa",),
     "elearning_reminders": ("[E-LEARNING] N corsi da completare - gg-mm-aaaa",),
+    "formazione_giorno": ("[FORMAZIONE] N persone in formazione - gg-mm-aaaa", "[FORMAZIONE] Nessuna formazione - gg-mm-aaaa"),
     "formazione_session_reminders": ("Promemoria corso: ‹corso› il gg-mm-aaaa",),
     "formazione_audit_digest": ("[Formazione ISO] N abilitazioni in scadenza entro Ngg - gg-mm-aaaa",),
     "idoneita_digest": ("[Idoneità] N non idonei, N con riserve - gg-mm-aaaa",),

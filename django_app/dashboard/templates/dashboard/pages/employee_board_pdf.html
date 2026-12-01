@@ -582,6 +582,27 @@
         </div>
       </div>
 
+      {% elif w.id == "formazione_giorno" %}
+      <div class="pdf-widget">
+        <div class="pdf-widget-head">{% render_icon w.icon w.title %} {{ w.title }}</div>
+        <div class="pdf-widget-body">
+          {% with d=widget_data.formazione_giorno %}
+          {% if d.righe %}
+          <table class="pdf-table">
+            <thead><tr><th>Giorno</th><th>Persona</th><th>Corso</th><th>Come</th><th>Esito</th></tr></thead>
+            <tbody>
+              {% for r in d.righe %}
+              <tr><td>{{ r.giorno }}</td><td>{{ r.nome }}</td><td>{{ r.corso }}</td><td>{{ r.canale }}</td><td>{{ r.esito }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          {% else %}
+          <div class="pdf-empty">Nessuna partecipazione a corsi nel periodo</div>
+          {% endif %}
+          {% endwith %}
+        </div>
+      </div>
+
       {% elif w.id == "notifiche" %}
       <div class="pdf-widget">
         <div class="pdf-widget-head">{% render_icon w.icon w.title %} {{ w.title }}</div>
