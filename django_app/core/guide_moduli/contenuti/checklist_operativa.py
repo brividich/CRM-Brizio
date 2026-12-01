@@ -19,6 +19,9 @@ GUIDA = {
                     "Per riaprirla clicca «Annulla conferma».",
                     "Se manca un compito clicca «+ Proponi una voce»: lo valuta chi gestisce la checklist.",
                 ]),
+                ("p", "In fondo alla pagina «Le altre voci della chiusura» mostra, solo in consultazione, le voci dei colleghi "
+                      "con responsabile e stato: le vedi per precauzione, così se noti qualcosa rimasto indietro puoi avvisare chi se ne occupa. Chi gestisce la checklist "
+                      "trova sulle stesse righe «Conferma per conto», «Annulla conferma» e «Modifica»."),
                 ("p", "Le voci di cui sei vice sono segnate «Come vice»: puoi confermarle tu se il titolare è assente. "
                       "Resta scritto chi ha confermato davvero."),
                 ("p", "Quando si apre una chiusura ricevi una mail «la tua checklist» con le tue voci e il pulsante "
@@ -88,7 +91,7 @@ GUIDA = {
             "blocchi": [
                 ("p", "Configurazione, scheda evento, solleciti, conferma per conto e storico richiedono il permesso "
                       "«checklist_operativa.configurazione.manage» (con il sistema dei ruoli: l'azione «Impostazioni» del modulo). "
-                      "La pagina dei compiti è aperta a tutti quelli che hanno fatto l'accesso, ma ognuno conferma solo le voci di cui è titolare o vice."),
+                      "La pagina dei compiti è aperta a tutti quelli che hanno fatto l'accesso, e mostra a tutti l'intera checklist, ma ognuno conferma solo le voci di cui è titolare o vice."),
             ],
         },
     ],

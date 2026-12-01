@@ -3405,3 +3405,5 @@ from .models_richieste import *  # noqa: E402, F401, F403
 from .models_sessioni import *  # noqa: E402, F401, F403
 # Organigrammi ufficiali disegnati a mano, con revisioni (non toccano ruoli e assegnazioni).
 from .models_organigramma import *  # noqa: E402, F401, F403
+# Caricamento in blocco degli attestati da una cartella di rete (anteprima + conferma).
+from .models_attestati_cartella import *  # noqa: E402, F401, F403

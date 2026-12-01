@@ -2,6 +2,7 @@ from django.urls import path
 
 from . import views
 from . import views_dispense
+from . import views_attestati_cartella
 from . import views_coefficienti
 from . import views_sessioni
 from . import views_sessione_prepara
@@ -840,6 +841,11 @@ urlpatterns = [
     path("formazione/scansioni/registro/", views.formazione_scansioni_log, name="formazione_scansioni_log"),
     path("formazione/scansioni/impostazioni/", views.formazione_scansioni_impostazioni, name="formazione_scansioni_impostazioni"),
     path("formazione/scansioni/<int:log_id>/file", views.formazione_scansione_scarica, name="formazione_scansione_scarica"),
+    # Attestati da cartella: lettura in blocco di una cartella di rete, anteprima e caricamento
+    path("formazione/attestati-cartella/", views_attestati_cartella.attestati_cartella, name="formazione_attestati_cartella"),
+    path("formazione/attestati-cartella/<int:lotto_id>/", views_attestati_cartella.attestati_cartella_lotto, name="formazione_attestati_cartella_lotto"),
+    path("formazione/attestati-cartella/<int:lotto_id>/stato/", views_attestati_cartella.attestati_cartella_stato, name="formazione_attestati_cartella_stato"),
+    path("formazione/attestati-cartella/file/<int:riga_id>/", views_attestati_cartella.attestati_cartella_file, name="formazione_attestati_cartella_file"),
     # Allegati formazione (registro firme firmato / materiale): livello sessione o lezione
     path("formazione/sessioni/<int:sessione_id>/allegati/upload", views.formazione_allegato_upload, name="formazione_allegato_upload"),
     path("formazione/corsi/<int:corso_id>/allegati/upload", views.formazione_corso_allegato_upload, name="formazione_corso_allegato_upload"),

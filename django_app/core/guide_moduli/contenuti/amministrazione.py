@@ -71,6 +71,7 @@ GUIDA = {
                                             "La barra in alto mostra solo le tendine che vede; a sinistra le voci che non vede diventano tratteggiate "
                                             "con «non la vede» e ogni categoria dice quante ne vede (es. «2 di 3»)."),
                     ("Categorie", "clicca una tendina nella barra (o il suo titolo a sinistra): la scheda dice chi la vede, mostra come si apre "
+                                  "(«Così si apre la tendina»: colonne dei sottogruppi, icona e descrizione delle voci, colonne «Dentro …») "
                                   "e permette di cambiarle nome e icona. «+ Nuova categoria» la aggiunge in fondo alla barra; compare quando ci sposti "
                                   "almeno una voce. «Elimina la categoria» funziona solo se è vuota."),
                     ("Sottovoci", "sono la barra che compare dentro le pagine di una voce (es. Anagrafica → Dipendenti, Ex dipendenti). "
@@ -82,7 +83,14 @@ GUIDA = {
                     ("Cosa vuoi fare", "cambia il nome (per i moduli il nome si cambia in Branding); «In quale categoria» la sposta in un'altra tendina "
                                        "o da sola nella barra, con il «Sottogruppo nella tendina»; per una sottovoce «Sotto quale voce»; "
                                        "«Pagina a cui porta» (una pagina del portale dall'elenco o un indirizzo esterno https://…), «Apri in una nuova scheda», "
-                                       "cambia l'icona, «Nascondila solo a …» (dopo aver scelto una persona in alto), «Apri la pagina». Poi «Salva»."),
+                                       "«Descrizione sotto il nome» (la riga piccola nella tendina; vuota = solo il nome), "
+                                       "cambia l'icona, «Nascondila solo a …» (dopo aver scelto una persona in alto), «Apri la pagina». "
+                                       "Sotto, «Anteprima della tendina» si aggiorna mentre scrivi (la voce in modifica è tratteggiata). Poi «Salva»."),
+                    ("Scorciatoie «Dentro …»", "nella scheda di una voce della barra, «Scorciatoie nella tendina»: nome e pagina del portale "
+                                               "(es. Anagrafica → Elenco dipendenti, Organigramma, Formazione, Scadenzario HR), con ↑ ↓ per l'ordine e il cestino per toglierle, "
+                                               "al massimo 8. Compaiono in una colonna grigia «Dentro <voce>» a destra della tendina, solo se la voce sta in una tendina, "
+                                               "e ognuno vede solo quelle che può aprire. Solo pagine del portale, niente indirizzi esterni."),
+                    ("Da completare", "pallino vuoto a sinistra e riquadro tratteggiato nella scheda: la voce sta in una tendina ma le manca l'icona o la descrizione."),
                     ("Link esterni", "una voce che porta a un sito esterno (https://…) senza permesso la vedono tutti. Per limitarla, nella sua scheda "
                                      "«Chi vede il link esterno» scegli un permesso: la vede chi ha quel permesso in «Ruoli e permessi» "
                                      "(gli amministratori sempre). Si scelgono solo permessi che proteggono una pagina del portale."),
@@ -90,7 +98,7 @@ GUIDA = {
                     ("Riordinare", "nella barra in alto trascina una tendina o una voce per cambiare l'ordine della barra; a sinistra trascina una voce "
                                    "sopra un'altra della stessa tendina (o tra le sottovoci della stessa voce). L'ordine si salva da solo. "
                                    "I sottogruppi seguono l'ordine: voci vicine con lo stesso sottogruppo stanno insieme."),
-                    ("Aggiungi una voce", "nome, categoria (o da sola nella barra) e pagina (scegli dall'elenco o scrivi un indirizzo https://…). "
+                    ("Aggiungi una voce", "nome, descrizione, icona, categoria (o da sola nella barra) e pagina (scegli dall'elenco o scrivi un indirizzo https://…). "
                                           "I link a siti esterni li vedono tutti."),
                     ("Strumenti avanzati", "la vecchia pagina con i campi tecnici, gli snapshot, i redirect legacy e l'import dal vecchio menu."),
                 ]),

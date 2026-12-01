@@ -256,7 +256,7 @@ class NavigationItem(models.Model):
     Campi "di codice" (aggiornabili in migration): route_name, url_path, section,
       required_permission_code, active_patterns.
     Campi "dell'utente" (solo get_or_create, mai update_or_create): label, icon,
-      description, order, group, is_visible, is_enabled, open_in_new_tab.
+      description, scorciatoie, order, group, is_visible, is_enabled, open_in_new_tab.
     """
 
     code = models.SlugField(max_length=80, unique=True)
@@ -295,6 +295,13 @@ class NavigationItem(models.Model):
         help_text="View name Django separati da virgola per rilevamento stato attivo (es. admin_portale:utenti_list,admin_portale:utente_edit). Lascia vuoto per usare solo l'URL.",
     )
     description = models.CharField(max_length=500, blank=True, default="")
+    scorciatoie = models.JSONField(
+        default=list, blank=True,
+        help_text=(
+            "Solo topbar: pagine interne mostrate nella tendina come colonna «Dentro <voce>». "
+            "Lista di {label, route_name|url_path}; ognuna compare solo a chi può aprirla."
+        ),
+    )
     category = models.ForeignKey(
         "ModuleCategory",
         on_delete=models.SET_NULL,

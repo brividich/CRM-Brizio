@@ -1028,6 +1028,10 @@ DOCUMENT_ENCRYPTION_KEY = env("DOCUMENT_ENCRYPTION_KEY", "")
 # Audit M12: chiavi precedenti (separate da virgola) ancora valide in lettura durante la rotazione.
 DOCUMENT_ENCRYPTION_OLD_KEYS = env_list("DOCUMENT_ENCRYPTION_OLD_KEYS", [])
 
+# Formazione › «Attestati da cartella»: cartelle che si possono leggere (separate da virgola).
+# Vuoto = qualsiasi percorso di rete UNC (doppia barra rovescia, server, condivisione), mai un disco locale.
+ATTESTATI_CARTELLE_CONSENTITE = env_list("ATTESTATI_CARTELLE_CONSENTITE", [])
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 Q_CLUSTER = {

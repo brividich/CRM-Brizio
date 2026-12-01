@@ -89,6 +89,8 @@
     <form id="mp-nuova-form">
       <div class="mp-dialog-testa"><strong>Aggiungi una voce</strong><button type="button" class="mp-x" data-chiudi aria-label="Chiudi">×</button></div>
       <label class="mp-campo">Nome nel menu<input type="text" name="nome" required maxlength="120"></label>
+      <label class="mp-campo">Descrizione sotto il nome<input type="text" name="descrizione" maxlength="120" placeholder="es. Richieste, saldi, calendario"><span class="mp-nota">Una riga breve che si legge nella tendina.</span></label>
+      <div class="mp-campo mp-campo-riga"><span>Icona</span><span class="mp-scheda-icona mp-icona-piccola" id="mp-nuova-icona" aria-hidden="true"></span><button type="button" class="mp-btn mp-btn-light" id="mp-nuova-icona-btn">Scegli dalla galleria</button></div>
       <label class="mp-campo">Categoria<select name="categoria" id="mp-nuova-area"></select></label>
       <label class="mp-campo">Pagina a cui porta
         <input type="text" name="pagina" list="mp-pagine" required placeholder="inizia a scrivere, es. /tickets/">

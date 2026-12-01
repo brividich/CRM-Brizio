@@ -47,6 +47,9 @@
 .co-modal-body textarea,.co-modal-body select{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:13px}
 .co-modal-foot{display:flex;justify-content:flex-end;gap:8px}
 .co-table-wrap{overflow-x:auto}
+.co-altre .ma-group-h{flex-wrap:wrap;gap:6px 12px}
+.co-altre-intro{margin:0;padding:8px 14px;border-bottom:1px solid var(--border)}
+.co-altre .ma-row-link{padding-right:12px}
 .co-avvisi{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:0;padding:10px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
 .co-avvisi label{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--text)}
 .co-avvisi input{width:18px;height:18px;margin:0}

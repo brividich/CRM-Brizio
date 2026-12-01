@@ -1,0 +1,266 @@
+"""«Attestati da cartella»: lettura in blocco, proposta, caricamento (dati sintetici)."""
+from __future__ import annotations
+
+import tempfile
+from datetime import date
+from pathlib import Path
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.test import SimpleTestCase, TestCase, override_settings
+from django.urls import reverse
+
+from anagrafica.models import (
+    AttestatiCartellaLotto,
+    AttestatiCartellaRegola,
+    AttestatiCartellaRiga,
+    DipendenteAnagraficaAziendale,
+)
+from anagrafica.models_formazione import TrainingCertificate, TrainingCourse, TrainingEmployeeRecord, TrainingPlan
+from anagrafica.services import attestati_cartella as svc
+from core.test_lettura_documenti import pdf_con_testo
+
+RIGHE_DIP = [
+    {"id": 701, "nome": "Anna", "cognome": "Sintetica", "reparto": "OFFICINA"},
+    {"id": 702, "nome": "Marco", "cognome": "Esempio", "reparto": "MAGAZZINO"},
+    {"id": 703, "nome": "Luca", "cognome": "Prova", "reparto": "UFFICIO"},
+]
+R = AttestatiCartellaRiga
+
+
+def _patch_anagrafica():
+    return patch("core.legacy_anagrafica.fetch_anagrafica_rows", return_value=RIGHE_DIP)
+
+
+class PercorsiTests(SimpleTestCase):
+    def test_tipo_documento(self):
+        self.assertEqual(svc.tipo_documento("_Antincendio/Attestati/SINTETICA ANNA_2024_8h.pdf"), R.ATTESTATO)
+        self.assertEqual(svc.tipo_documento("_Antincendio/Nomine/21.06.2024 Nomina.pdf"), R.NOMINA)
+        self.assertEqual(svc.tipo_documento("Preposto/Registri_Test/2024_Registro.pdf"), R.REGISTRO)
+        self.assertEqual(svc.tipo_documento("Dirigenti/Test/TestVerifica_ANNA_2025.pdf"), R.REGISTRO)
+        self.assertEqual(svc.tipo_documento("BLSD/Corso 08-03-2024/Anna SINTETICA.jpg"), R.ATTESTATO)
+        self.assertEqual(svc.tipo_documento("RSPP/Contratto incarico.pdf"), R.ALTRO)
+
+    def test_storico_e_sottocartella(self):
+        self.assertTrue(svc.storico("_Antincendio/Attestati/EX/Rossi_1998.pdf"))
+        self.assertFalse(svc.storico("_Antincendio/Attestati/Rossi_2024.pdf"))
+        self.assertEqual(svc.sottocartella("_Antincendio/Attestati/x.pdf"), "_Antincendio")
+        self.assertEqual(svc.sottocartella("_Sicurezza Lavoratori/2_Corso Aggiornamento/Attestati/x.pdf"),
+                         "_Sicurezza Lavoratori/2_Corso Aggiornamento")
+        self.assertTrue(svc.escluso("ASPP/Modulo A/Dispense Modulo A/lezione.pdf"))
+
+    def test_date_anno_ore_dal_percorso(self):
+        self.assertEqual(svc.data_dal_percorso("_Antincendio/PRATICA 18_09_2025/DANESI.pdf"), date(2025, 9, 18))
+        self.assertEqual(svc.data_dal_percorso("_Primo Soccorso/2025.01.09-ALBARELLA INTEGRAZIONE.pdf"), date(2025, 1, 9))
+        self.assertIsNone(svc.data_dal_percorso("Preposto/Attestati/ROSSI MARIO_2023_6h.pdf"))
+        self.assertEqual(svc.anno_dal_percorso("Preposto/Attestati/ROSSI MARIO_2023_6h.pdf"), 2023)
+        self.assertEqual(svc.anno_dal_percorso("RSPP/Attestati/2019_40h/Agg.pdf"), 2019)
+        self.assertEqual(str(svc.ore_dal_nome("ROSSI MARIO_2023_6h.pdf")), "6")
+        self.assertIsNone(svc.ore_dal_nome("ROSSI MARIO_2023.pdf"))
+
+    def test_data_dal_testo_salta_la_nascita(self):
+        testo = "NATO IL 20/11/1994 A PONTEDERA CORSO SVOLTO IL 24/03/2026 E 25/03/2026"
+        self.assertEqual(svc.data_dal_testo(testo, None), date(2026, 3, 25))
+        self.assertEqual(svc.data_dal_testo(testo, 2026), date(2026, 3, 25))
+        self.assertIsNone(svc.data_dal_testo(testo, 2019))
+
+    def test_dentro_rifiuta_uscite(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.assertIsNotNone(svc.dentro(root, "a/b.pdf"))
+            self.assertIsNone(svc.dentro(root, "../fuori.pdf"))
+
+    def test_cartella_ammessa(self):
+        from anagrafica.views_attestati_cartella import cartella_ammessa
+
+        self.assertTrue(cartella_ammessa(r"\\server\condivisione\corsi")[0])
+        self.assertFalse(cartella_ammessa(r"C:\Windows")[0])
+        self.assertFalse(cartella_ammessa(r"\\server\condivisione\..\altro")[0])
+        self.assertFalse(cartella_ammessa("")[0])
+        with override_settings(ATTESTATI_CARTELLE_CONSENTITE=[r"D:\Archivio"]):
+            self.assertTrue(cartella_ammessa(r"D:\Archivio\Corsi")[0])
+            self.assertFalse(cartella_ammessa(r"\\server\condivisione")[0])
+
+
+class _Base(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        piano = TrainingPlan.objects.create(codice="PLS", nome="Sicurezza")
+        cls.antincendio = TrainingCourse.objects.create(
+            piano=piano, codice="ANT", titolo="Addetto antincendio", durata_ore_teorica=8, validita_mesi=60, stato="ATTIVO")
+        cls.preposto = TrainingCourse.objects.create(
+            piano=piano, codice="PRE", titolo="Formazione Preposto", durata_ore_teorica=6, validita_mesi=24, stato="ATTIVO")
+        AttestatiCartellaRegola.objects.create(testo="_Antincendio", corso=cls.antincendio)
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.priv = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.addCleanup(self.priv.cleanup)
+        self.root = Path(self.tmp.name)
+        self.user = get_user_model().objects.create_superuser("ac_admin", "ac@example.invalid", "x")
+
+    def _file(self, rel: str, righe: list[str]) -> None:
+        p = self.root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(pdf_con_testo(righe))
+
+    def _leggi(self):
+        lotto = AttestatiCartellaLotto.objects.create(cartella=str(self.root), creato_da=self.user)
+        lotto.totale_file = svc.elenca(lotto)
+        with _patch_anagrafica():
+            while svc.leggi_blocco(lotto):
+                pass
+        return lotto
+
+
+class LetturaCaricamentoTests(_Base):
+    def test_giro_completo(self):
+        self._file("_Antincendio/Attestati/SINTETICA ANNA_2024_8h.pdf",
+                   ["Attestato corso antincendio", "Sintetica Anna nata il 01/01/1980", "svolto il 06/06/2024"])
+        self._file("_Antincendio/Attestati/ESEMPIO MARCO_2023.pdf", ["Attestato", "senza data leggibile"])
+        self._file("_Antincendio/Nomine/21.06.2024 Nomina.pdf", ["Nomina addetti"])
+        self._file("_Antincendio/Materiale/slide corso.pdf", ["Slide"])
+        self._file("Preposto/Attestati/PROVA LUCA_2024_6h.pdf", ["Formazione Preposto", "25/09/2024"])
+        # Completamento già registrato (da Excel) per Marco nel 2023, senza attestato
+        rec_marco = TrainingEmployeeRecord.objects.create(
+            corso=self.antincendio, legacy_anagrafica_id=702, data_completamento=date(2023, 5, 10),
+            ore_frequentate=8, idoneo=True)
+
+        lotto = self._leggi()
+        righe = {r.nome_file: r for r in lotto.righe.all()}
+        self.assertEqual(lotto.totale_file, 5)
+
+        anna = righe["SINTETICA ANNA_2024_8h.pdf"]
+        self.assertEqual((anna.legacy_anagrafica_id, anna.corso_id, anna.data_completamento),
+                         (701, self.antincendio.pk, date(2024, 6, 6)))
+        self.assertEqual(anna.esito, R.CREA)
+        self.assertEqual(str(anna.ore.normalize()), "8")
+
+        marco = righe["ESEMPIO MARCO_2023.pdf"]
+        self.assertEqual(marco.esito, R.COLLEGA)  # solo l'anno, ma c'è il completamento del 2023
+        self.assertEqual(marco.record_id, rec_marco.pk)
+
+        self.assertEqual(righe["21.06.2024 Nomina.pdf"].esito, R.ESCLUSO)
+        self.assertEqual(righe["slide corso.pdf"].esito, R.ESCLUSO)
+
+        luca = righe["PROVA LUCA_2024_6h.pdf"]
+        self.assertEqual(luca.esito, R.INCERTO)  # nessuna regola per «Preposto»
+        self.assertIn("Corso", luca.nota)
+
+        # La regola nuova rivaluta senza rileggere i file
+        AttestatiCartellaRegola.objects.create(testo="Preposto", corso=self.preposto)
+        svc.rivaluta(lotto)
+        luca.refresh_from_db()
+        self.assertEqual((luca.esito, luca.data_completamento), (R.CREA, date(2024, 9, 25)))
+
+        lotto.stato = AttestatiCartellaLotto.IN_CARICAMENTO
+        lotto.save()
+        with override_settings(ANAGRAFICA_PRIVATE_ROOT=self.priv.name), _patch_anagrafica():
+            while svc.carica_blocco(lotto, self.user):
+                pass
+
+        rec_anna = TrainingEmployeeRecord.objects.get(corso=self.antincendio, legacy_anagrafica_id=701)
+        self.assertEqual(rec_anna.data_completamento, date(2024, 6, 6))
+        self.assertEqual(rec_anna.data_scadenza, date(2029, 6, 6))
+        self.assertTrue(TrainingCertificate.objects.get(record=rec_anna).file_attestato_id)
+        self.assertTrue(TrainingCertificate.objects.get(record=rec_marco).file_attestato_id)
+        self.assertEqual(TrainingEmployeeRecord.objects.filter(legacy_anagrafica_id=702).count(), 1)  # nessun doppione
+        self.assertEqual(lotto.righe.filter(esito=R.CARICATO).count(), 3)
+
+        # Una seconda lettura della stessa cartella non ricarica nulla
+        lotto2 = self._leggi()
+        esiti = set(lotto2.righe.filter(tipo_documento=R.ATTESTATO).values_list("esito", flat=True))
+        self.assertEqual(esiti, {R.GIA_PRESENTE})
+
+    def test_cessato_e_omonimi(self):
+        DipendenteAnagraficaAziendale.objects.create(legacy_anagrafica_id=703, data_cessazione=date(2020, 1, 1))
+        self._file("_Antincendio/Attestati/EX/PROVA LUCA_2015.pdf", ["Antincendio", "12/10/2015"])
+        self._file("_Antincendio/Attestati/Attestati di gruppo 2016.pdf", ["SINTETICA ANNA", "ESEMPIO MARCO", "10/10/2016"])
+        lotto = self._leggi()
+        righe = {r.nome_file: r for r in lotto.righe.all()}
+        luca = righe["PROVA LUCA_2015.pdf"]
+        self.assertTrue(luca.storico)
+        self.assertEqual(luca.esito, R.CREA)
+        self.assertIn("cessato", luca.persona_nome)
+        gruppo = righe["Attestati di gruppo 2016.pdf"]
+        self.assertEqual(gruppo.esito, R.INCERTO)
+        self.assertIn("Più persone", gruppo.nota)
+
+    def test_file_cambiato_dopo_la_lettura_non_si_carica(self):
+        self._file("_Antincendio/Attestati/SINTETICA ANNA_2024.pdf", ["Antincendio", "06/06/2024"])
+        lotto = self._leggi()
+        self._file("_Antincendio/Attestati/SINTETICA ANNA_2024.pdf", ["Antincendio cambiato", "07/06/2024"])
+        with override_settings(ANAGRAFICA_PRIVATE_ROOT=self.priv.name):
+            svc.carica_blocco(lotto, self.user)
+        riga = lotto.righe.get()
+        self.assertEqual(riga.esito, R.ERRORE)
+        self.assertIn("cambiato", riga.nota)
+        self.assertFalse(TrainingEmployeeRecord.objects.filter(legacy_anagrafica_id=701).exists())
+
+
+class PagineTests(_Base):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.user)
+
+    def test_pagina_e_nuova_lettura(self):
+        url = reverse("anagrafica:formazione_attestati_cartella")
+        self.assertEqual(self.client.get(url).status_code, 200)
+        r = self.client.post(url, {"cartella": r"C:\Windows"}, follow=True)
+        self.assertContains(r, "percorso di rete")
+        self.assertFalse(AttestatiCartellaLotto.objects.exists())
+        with override_settings(ATTESTATI_CARTELLE_CONSENTITE=[str(self.root)]), \
+                patch("anagrafica.tasks._accoda_attestati_cartella", return_value=True) as accoda:
+            r = self.client.post(url, {"cartella": str(self.root)})
+        lotto = AttestatiCartellaLotto.objects.get()
+        self.assertRedirects(r, reverse("anagrafica:formazione_attestati_cartella_lotto", args=[lotto.pk]),
+                             fetch_redirect_response=False)
+        accoda.assert_called_once_with("run_attestati_cartella_lettura", lotto.pk)
+
+    def test_dettaglio_correzione_e_carica(self):
+        self._file("_Antincendio/Attestati/ESEMPIO MARCO_2023.pdf", ["Attestato senza data"])
+        lotto = self._leggi()
+        lotto.stato = AttestatiCartellaLotto.DA_VERIFICARE
+        lotto.save()
+        riga = lotto.righe.get()
+        self.assertEqual(riga.esito, R.INCERTO)
+        url = reverse("anagrafica:formazione_attestati_cartella_lotto", args=[lotto.pk])
+        with _patch_anagrafica():
+            r = self.client.get(url)
+            self.assertContains(r, "ESEMPIO MARCO_2023.pdf")
+            self.assertContains(r, "Carica 0 attestati")
+            self.client.post(url, {"azione": "modifica_riga", "riga": riga.pk, "data": "2023-04-04",
+                                   "dipendente": "ESEMPIO MARCO · #702", "corso": ""})
+        riga.refresh_from_db()
+        self.assertEqual((riga.esito, riga.data_completamento), (R.CREA, date(2023, 4, 4)))
+        with patch("anagrafica.tasks._accoda_attestati_cartella", return_value=True) as accoda:
+            self.client.post(url, {"azione": "carica"})
+        lotto.refresh_from_db()
+        self.assertEqual(lotto.stato, AttestatiCartellaLotto.IN_CARICAMENTO)
+        accoda.assert_called_once_with("run_attestati_cartella_caricamento", lotto.pk, self.user.pk)
+
+    def test_file_aperto_solo_dentro_la_cartella(self):
+        self._file("_Antincendio/Attestati/ESEMPIO MARCO_2023.pdf", ["x"])
+        lotto = self._leggi()
+        riga = lotto.righe.get()
+        r = self.client.get(reverse("anagrafica:formazione_attestati_cartella_file", args=[riga.pk]))
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(b"".join(r.streaming_content).startswith(b"%PDF"))
+        riga.percorso = "../fuori.pdf"
+        riga.save()
+        r = self.client.get(reverse("anagrafica:formazione_attestati_cartella_file", args=[riga.pk]))
+        self.assertEqual(r.status_code, 404)
+
+    def test_senza_permesso_di_modifica(self):
+        from core.models import UserOnboarding
+
+        normale = get_user_model().objects.create_user("ac_user", "u@example.invalid", "x")
+        UserOnboarding.objects.create(user=normale, completed=True)
+        self.client.force_login(normale)
+        with patch("anagrafica.views._helpers._can_view_formazione", return_value=True), \
+                patch("anagrafica.views._helpers._can_edit_formazione", return_value=False):
+            r = self.client.post(reverse("anagrafica:formazione_attestati_cartella"), {"cartella": r"\\srv\x"}, follow=True)
+        # Fermato dall'ACL (403) o dalla vista (messaggio): in ogni caso nessuna lettura parte.
+        self.assertFalse(AttestatiCartellaLotto.objects.exists())
+        if r.status_code != 403:
+            self.assertContains(r, "permesso di modifica")

@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('core', '0118_indici_copertura'),
+        ('core', '0119_navigationitem_scorciatoie'),
     ]
 
     operations = [
