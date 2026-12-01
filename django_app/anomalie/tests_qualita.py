@@ -261,6 +261,17 @@ class NcPagineTests(QualitaBase):
         self.nc = qs.sync_da_anomalia(self.add()).nc
         self.url = reverse("anomalie_nc_dettaglio", args=[self.nc.pk])
 
+    def test_azione_con_smo_collegata(self):
+        from smo import services as smo_sv
+
+        self.client.force_login(self.admin)
+        azione = self.nc.azioni.create(descrizione="Correggere programma")
+        smo = smo_sv.crea({"pn": "PN-X", "mod_ciclo": True, "ciclo_fasi": "f10", "motivazione": "m", "descrizione": "d",
+                           "nc": self.nc, "nc_azione": azione}, self.admin, emetti=False)
+        r = self.client.get(self.url)
+        self.assertContains(r, smo.numero)
+        self.assertContains(r, f"?nc={self.nc.pk}&amp;azione={azione.pk}")
+
     def post(self, **dati):
         return self.client.post(self.url, dati)
 

@@ -58,6 +58,10 @@ TIPO_META: dict[str, dict[str, str]] = {
     "anomalia_chiusa":       _t("Anomalia chiusa", "✅", "ok", "operativita", "anomalie"),
     "anomalia_da_gestire":   _t("Anomalia da gestire", "🔧", "warn", "operativita", "anomalie"),
     "anomalia_rdc_mancante": _t("RDC da aprire", "📝", "warn", "operativita", "anomalie"),
+    "smo_da_eseguire":       _t("SMO da eseguire", "🛠️", "warn", "operativita", "anomalie"),
+    "smo_da_verificare":     _t("SMO da verificare", "🔍", "warn", "operativita", "anomalie"),
+    "smo_respinta":          _t("SMO respinta dal controllo", "↩️", "danger", "operativita", "anomalie"),
+    "smo_chiusa":            _t("SMO chiusa", "✅", "ok", "operativita", "anomalie"),
     # Firma su portale (documenti con firme: oggi l'organigramma ufficiale)
     "firma_da_apporre":      _t("Documento da firmare", "✍️", "warn", "operativita", "altro"),
     "firma_respinta":        _t("Firma respinta", "⛔", "danger", "operativita", "altro"),
