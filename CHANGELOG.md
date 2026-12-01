@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anagrafica: import HR TOOLS che compila solo i campi vuoti
+- `import_dipendenti_xlsx --solo-vuoti` (`django_app/anagrafica/management/commands/import_dipendenti_xlsx.py`): per i dipendenti già presenti (codice fiscale, poi e-mail) compila solo i campi vuoti dell'anagrafica civile e aziendale con i valori dell'estrazione; non crea schede né account, non cambia nome, stato, reparto né campi sì/no; report dei valori compilati per campo. Con `--dry-run` mostra il report senza scrivere.
+- Scheda `docs/moduli/anagrafica.md`. Test: `django_app/anagrafica/tests_import_omonimi.py`. Nessuna migrazione.
+
 ### Assenze: malattia anche a ore, Giornata lunga 08-18, Certifica presenza al minuto
 - Nuova richiesta «Malattia»: scelta «Giornate intere» (predefinita, 00:00-23:59) o «Solo alcune ore» con ora inizio e fine nello stesso giorno, per chi esce prima e ha il certificato per le ore mancanti (`django_app/assenze/views/richieste.py`, `django_app/assenze/static/assenze/js/richiesta.js`, `django_app/assenze/templates/assenze/pages/richiesta_assenze.html`).
 - Certifica presenza: nuovo orario «Giornata lunga» 08:00-18:00 con pausa pranzo 12:00-14:00 (`django_app/assenze/constants.py`); orari modificabili al minuto invece che a passi di 5 minuti e nota sulla certificazione di una parte della giornata, es. fino al recupero del badge (`django_app/assenze/templates/assenze/partials/_presenza_orari.html`).

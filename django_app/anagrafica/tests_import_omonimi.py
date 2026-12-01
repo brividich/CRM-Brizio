@@ -111,3 +111,51 @@ class ImportRetribuzioniOmonimiTests(_Base):
         voce = VoceRetributiva.objects.get(tax_code=CF_ROSSI_B)
         self.assertIsNone(voce.legacy_anagrafica_id)
         self.assertEqual(voce.importo, Decimal("1500"))
+
+
+class ImportSoloVuotiTests(_Base):
+    """``--solo-vuoti``: compila i campi vuoti dei presenti, non crea e non sovrascrive."""
+
+    def _xlsx(self, tmp, righe):
+        from openpyxl import Workbook
+
+        wb = Workbook()
+        ws = wb.active
+        ws.append(["Cognome", "Nome", "Codice fiscale", "E-mail", "Numero di telefono", "IBAN",
+                   "Numero-di-scarpe", "Data cessazione"])
+        for r in righe:
+            ws.append(r)
+        path = f"{tmp}/people.xlsx"
+        wb.save(path)
+        return path
+
+    def test_compila_solo_i_vuoti_e_non_crea(self):
+        from anagrafica.models import DipendenteAnagraficaAziendale
+
+        civ = DipendenteAnagraficaCivile.objects.get(legacy_anagrafica_id=self.rossi.id)
+        civ.telefono_privato = "+390000000001"
+        civ.save()
+        out = StringIO()
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            path = self._xlsx(tmp, [
+                ["Rossi", "Mario", CF_ROSSI_A, "", "+390000000099", "IT60X0542811101000000123456", "42", "01/01/2026"],
+                ["Bianchi", "Nuovo", "BNCNVO90A01H501Z", "", "+390000000002", "", "", ""],
+            ])
+            call_command("import_dipendenti_xlsx", path, "--solo-vuoti", stdout=out)
+        civ.refresh_from_db()
+        self.assertEqual(civ.telefono_privato, "+390000000001")  # già compilato: resta
+        self.assertEqual(civ.iban, "IT60X0542811101000000123456")  # vuoto: compilato
+        az = DipendenteAnagraficaAziendale.objects.get(legacy_anagrafica_id=self.rossi.id)
+        self.assertEqual(az.taglia_scarpe, "42")
+        self.rossi.refresh_from_db()
+        self.assertEqual((self.rossi.nome, self.rossi.cognome), ("MARIO", "ROSSI"))  # anagrafica base intatta
+        self.assertFalse(AnagraficaDipendente.objects.filter(cognome__iexact="BIANCHI").exists())
+        report = out.getvalue()
+        self.assertIn("non_trovati", report)
+        self.assertIn("iban", report)
+
+    def test_dry_run_non_scrive(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            path = self._xlsx(tmp, [["Rossi", "Mario", CF_ROSSI_A, "", "", "IT60X0542811101000000123456", "", ""]])
+            call_command("import_dipendenti_xlsx", path, "--solo-vuoti", "--dry-run", stdout=StringIO())
+        self.assertEqual(DipendenteAnagraficaCivile.objects.get(legacy_anagrafica_id=self.rossi.id).iban, "")
