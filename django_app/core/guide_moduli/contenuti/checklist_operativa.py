@@ -3,7 +3,7 @@ GUIDA = {
     "titolo": "Checklist operativa",
     "area": "Produzione e operations",
     "sintesi": "La checklist di chiusura aziendale (ferie, Natale): ognuno conferma i compiti che gli sono assegnati.",
-    "parole": "checklist chiusura ferie natale compiti conferma mansioni vice sollecito avanzamento per conto le mie attività",
+    "parole": "checklist chiusura ferie natale compiti conferma mansioni vice sollecito invito mail link smartphone telefono avanzamento per conto le mie attività",
     "url": "checklist_operativa:gestione",
     "prefissi": ("/checklist-operativa/",),
     "uso": [
@@ -21,6 +21,9 @@ GUIDA = {
                 ]),
                 ("p", "Le voci di cui sei vice sono segnate «Come vice»: puoi confermarle tu se il titolare è assente. "
                       "Resta scritto chi ha confermato davvero."),
+                ("p", "Quando si apre una chiusura ricevi una mail «la tua checklist» con le tue voci e il pulsante "
+                      "«Apri la mia checklist». Dai PC aziendali entri in automatico; dal telefono si apre il login e poi "
+                      "arrivi direttamente alle tue voci. Sul telefono «Confermo» occupa tutta la riga: un tocco e la voce è fatta."),
                 ("nota", "Riceverai promemoria 7, 3, 1 giorno prima e il giorno stesso dell'inizio della chiusura finché ci sono compiti non confermati. "
                          "Chi gestisce può mandarti un sollecito in qualsiasi momento."),
             ],
@@ -62,6 +65,11 @@ GUIDA = {
                     "«Sollecita» sulla riga di una persona le manda subito una notifica nel portale per ogni voce e una sola email "
                     "con l'elenco delle voci mancanti (all'email di notifica dell'anagrafica).",
                     "«Sollecita tutti i mancanti» fa lo stesso per tutte le persone indietro.",
+                    "«✉ Manda il link a tutti (N)» manda a ogni responsabile e vice con voci da confermare una mail con le sue voci "
+                    "e il link per confermarle, anche dal telefono, più una notifica nel portale. N è il numero di persone che la "
+                    "ricevono; chi non ha l'email di notifica in anagrafica riceve solo la notifica ed è elencato nel messaggio.",
+                    "Creando una chiusura, la casella «Manda subito a responsabili e vice la mail con il link» (già spuntata) "
+                    "fa lo stesso invio appena generate le voci.",
                     "«Conferma per conto» registra la voce come confermata da te, con la nota «per conto di» il responsabile: "
                     "serve quando te lo ha detto a voce. Resta nel registro attività.",
                     "Le voci senza responsabile sono segnalate in rosso: nessuno le riceve, assegnale con «Modifica».",

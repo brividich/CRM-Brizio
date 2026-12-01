@@ -901,3 +901,79 @@ class SchedaEventoGestoreTests(TestCase):
         self.client.post(reverse("checklist_operativa:voce_per_conto", args=[self.evento.pk, self.v1.pk]))
         self.v1.refresh_from_db()
         self.assertFalse(self.v1.confermato)
+
+
+@override_settings(LEGACY_AUTH_ENABLED=False, SECURE_SSL_REDIRECT=False, SITE_URL="https://hub.example.local")
+class InvitoChecklistTests(TestCase):
+    """Mail con il link alla propria checklist: una per persona, titolari e vice."""
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser("co-inv-admin", "a@example.local", "pass12345")
+        UserOnboarding.objects.create(user=self.admin, completed=True)
+        _, self.mario = _crea_utente_con_dipendente("co-inv-m", "Mario", "Rossi")
+        _, self.anna = _crea_utente_con_dipendente("co-inv-a", "Anna", "Bianchi")
+        _, self.luca = _crea_utente_con_dipendente("co-inv-l", "Luca", "Verdi")
+        for d, indirizzo in ((self.mario, "mario@example.local"), (self.anna, "anna@example.local")):
+            d.email_notifica = indirizzo
+            d.save()
+        self.evento = ChiusuraEvento.objects.create(nome="Natale 2026", data_inizio=date.today() + timedelta(days=5))
+        v1 = ChiusuraVoce.objects.create(evento=self.evento, ordine=1, descrizione="Caldaia", responsabile=self.mario)
+        v1.vice_responsabili.add(self.anna)
+        ChiusuraVoce.objects.create(evento=self.evento, ordine=2, descrizione="Acqua", responsabile=self.mario)
+        ChiusuraVoce.objects.create(evento=self.evento, ordine=3, descrizione="Fatta", responsabile=self.luca, confermato=True)
+        ChiusuraVoce.objects.create(evento=self.evento, ordine=4, descrizione="Luci", responsabile=self.luca)
+        self.client.force_login(self.admin)
+
+    def _invita(self):
+        return self.client.post(reverse("checklist_operativa:evento_invita", args=[self.evento.pk]))
+
+    def test_una_mail_a_testa_con_le_proprie_voci_e_il_link(self):
+        r = self._invita()
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(len(mail.outbox), 2)  # Luca non ha indirizzo: solo campanella
+        per_dest = {m.to[0]: m for m in mail.outbox}
+        corpo_mario = per_dest["mario@example.local"].body
+        self.assertIn("Caldaia", corpo_mario)
+        self.assertIn("Acqua", corpo_mario)
+        self.assertIn(f"/checklist-operativa/?evento={self.evento.pk}", corpo_mario)
+        corpo_anna = per_dest["anna@example.local"].body
+        self.assertIn("Come vice", corpo_anna)
+        self.assertIn("Caldaia", corpo_anna)
+        self.assertNotIn("Acqua", corpo_anna)
+        self.assertEqual(Notifica.objects.count(), 3)
+
+    def test_voci_confermate_non_entrano(self):
+        self._invita()
+        self.assertFalse(any("Fatta" in m.body for m in mail.outbox))
+
+    def test_negato_a_chi_non_gestisce(self):
+        self.client.force_login(_crea_utente("co-inv-x"))
+        self.assertEqual(self._invita().status_code, 403)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_evento_chiuso_non_invia(self):
+        chiudi_evento(self.evento.pk)
+        self._invita()
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_creazione_con_casella_manda_gli_inviti(self):
+        ChecklistTaskTemplate.objects.create(ordine=1, descrizione="Compressore", responsabile=self.mario, attivo=True)
+        r = self.client.post(reverse("checklist_operativa:evento_nuovo"), {
+            "nome": "Pasqua 2027", "data_inizio": (date.today() + timedelta(days=30)).isoformat(),
+            "invia_invito": "on",
+        })
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("Compressore", mail.outbox[0].body)
+
+    def test_creazione_senza_casella_non_manda(self):
+        ChecklistTaskTemplate.objects.create(ordine=1, descrizione="Compressore", responsabile=self.mario, attivo=True)
+        self.client.post(reverse("checklist_operativa:evento_nuovo"), {
+            "nome": "Pasqua 2027", "data_inizio": (date.today() + timedelta(days=30)).isoformat(),
+        })
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_pulsante_in_scheda_evento(self):
+        r = self.client.get(reverse("checklist_operativa:evento_detail", args=[self.evento.pk]))
+        self.assertEqual(r.context["n_da_invitare"], 3)
+        self.assertContains(r, "Manda il link a tutti (3)")

@@ -36,6 +36,8 @@ from .services import (
     decidi_proposta,
     dipendente_di,
     eventi_con_progresso,
+    invia_inviti,
+    persone_da_invitare,
     riapri_evento,
     salva_voce,
     sollecita,
@@ -309,6 +311,10 @@ def configurazione_evento_nuovo(request):
         if form.is_valid():
             evento, count = crea_evento_con_voci(form.save(commit=False), user=request.user)
             messages.success(request, f"Evento creato con {count} mansioni generate dal template.")
+            if form.cleaned_data.get("invia_invito"):
+                esito = invia_inviti(evento)
+                _log_inviti(request, evento, esito)
+                _messaggio_inviti(request, esito)
             return redirect("checklist_operativa:evento_detail", pk=evento.pk)
     else:
         form = ChiusuraEventoForm()
@@ -356,6 +362,7 @@ def configurazione_evento_detail(request, pk: int):
         "ritorno": f"?{filtro}" if filtro else "",
         "giorni": _giorni_mancanti(evento),
         "proposte": evento.proposte.select_related("proposto_da").order_by("-proposto_il"),
+        "n_da_invitare": len(persone_da_invitare(evento)) if not evento.is_chiusa else 0,
     }
     return render(request, "checklist_operativa/pages/evento_detail.html", context)
 
@@ -390,6 +397,42 @@ def configurazione_evento_sollecita(request, pk: int):
             testo += " Solo campanella, senza email: " + ", ".join(esito["senza_email"]) + "."
         messages.success(request, testo)
     return redirect(reverse("checklist_operativa:evento_detail", args=[evento.pk]) + "?stato=da_fare")
+
+
+def _log_inviti(request, evento, esito: dict) -> None:
+    log_action(
+        request, "invito_checklist_chiusura", "checklist_operativa",
+        {"evento": evento.nome, "persone": esito["persone"], "notifiche": esito["notifiche"],
+         "email": esito["email"]},
+        oggetto=evento,
+    )
+
+
+def _messaggio_inviti(request, esito: dict) -> None:
+    if not esito["persone"]:
+        messages.info(request, "Nessuno da avvisare: non ci sono voci da confermare con un responsabile o un vice.")
+        return
+    testo = (f"Link alla checklist mandato a {esito['persone']} "
+             f"{'persona' if esito['persone'] == 1 else 'persone'}: {esito['email']} email, "
+             f"{esito['notifiche']} notifiche nel portale.")
+    if esito["senza_email"]:
+        testo += " Senza indirizzo email (solo campanella): " + ", ".join(esito["senza_email"]) + "."
+    messages.success(request, testo)
+
+
+@impostazioni_required
+@require_POST
+def configurazione_evento_invita(request, pk: int):
+    """Mail con il link alla propria checklist a titolari e vice con voci da confermare."""
+    evento = get_object_or_404(ChiusuraEvento, pk=pk)
+    try:
+        esito = invia_inviti(evento)
+    except ChecklistStatoError as exc:
+        messages.error(request, str(exc))
+        return redirect("checklist_operativa:evento_detail", pk=evento.pk)
+    _log_inviti(request, evento, esito)
+    _messaggio_inviti(request, esito)
+    return redirect("checklist_operativa:evento_detail", pk=evento.pk)
 
 
 @impostazioni_required
