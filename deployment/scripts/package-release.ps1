@@ -883,6 +883,16 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 )
 Write-Log "Zip creato." "SUCCESS"
 
+# SetupWizard.exe rigenerato nell'export: va salvato accanto allo zip, altrimenti
+# sparisce con l'export (lo zip non lo contiene per scelta).
+$script:WizardCopiato = $null
+$wizardExport = Join-Path $SourcePath "deployment\dist\SetupWizard.exe"
+if (Test-Path -LiteralPath $wizardExport) {
+    $script:WizardCopiato = Join-Path $OutputDir (([IO.Path]::GetFileNameWithoutExtension($zipName)) + "-SetupWizard.exe")
+    Copy-Item -LiteralPath $wizardExport -Destination $script:WizardCopiato -Force
+    Write-Log "SetupWizard.exe salvato accanto allo zip: $script:WizardCopiato" "SUCCESS"
+}
+
 # ---------------------------------------------------------------------------
 # Pulizia temp
 # ---------------------------------------------------------------------------
@@ -911,6 +921,7 @@ Write-Log "  File:      $zipPath" "INFO"
 Write-Log "  Versione:  $version" "INFO"
 Write-Log "  Sorgente:  $buildSource$(if ($buildCommitShort) { " ($buildBranch @ $buildCommitShort)" })" "INFO"
 Write-Log "  Dimensione: ${sizeMB} MB" "INFO"
+if ($script:WizardCopiato) { Write-Log "  Wizard:    $script:WizardCopiato" "INFO" }
 if ($buildDirty -or $script:Preflight.DeltaCommits -gt 0) {
     Write-Log "  ATTENZIONE: pacchetto NON tracciabile a un commit pulito di '$Branch' (vedi BUILD_INFO.json)." "WARN"
 }

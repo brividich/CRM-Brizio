@@ -246,7 +246,14 @@ if ($base) {
         Write-Nota "Migrazioni nuove: nessuna"
     }
     if ($statici.Count -gt 0) { Write-Avviso "STATIC cambiati ($($statici.Count) file): collectstatic" } else { Write-Nota "Static: invariati" }
-    if ($wizard.Count -gt 0) { Write-Avviso "setup_wizard.py cambiato: usa il SetupWizard.exe del pacchetto" }
+    if ($wizard.Count -gt 0) {
+        $wizardExe = $zip -replace '\.zip$', '-SetupWizard.exe'
+        if (Test-Path -LiteralPath $wizardExe) {
+            Write-Avviso "setup_wizard.py cambiato: usa $wizardExe"
+        } else {
+            Write-Avviso "setup_wizard.py cambiato ma SetupWizard.exe non e' accanto allo zip: rigeneralo"
+        }
+    }
 } else {
     Write-Nota "Commit di produzione non noto: controlla a mano migrazioni e static."
 }
