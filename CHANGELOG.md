@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### CN-SGI: «Rev» dopo un underscore letta come revisione, non nel titolo
+- Nei nomi come «MT CN 21_Rev.0 SMS - Safety Management System.pdf» la revisione non veniva letta (l'underscore non fa da confine di parola): copertina con revisione «—» e «Rev.0» nel titolo; nei nomi liberi («PdQ_CN_01.14_Rev.03») «Rev.N» finiva nel codice e le revisioni dello stesso documento diventavano documenti separati. `procedure_refresh/management/commands/import_sgi_da_share.py`: `_REV_RE` riconosce «Rev» non preceduto da una lettera, `_REV_TITOLO_RE` lo toglie dal titolo con i separatori attorno; `upsert_candidate` dà il codice giusto alla revisione entrata vuota invece di crearne una «nuova» finta (`_adotta_revisione_senza_codice`).
+- Migrazione `procedure_refresh 0018_ripara_rev_dopo_underscore` (`ripara_revisioni_nel_nome`): corregge i documenti già importati, solo se figli dell'import (file dalla cartella, nessuna presa visione, mai assegnati). In produzione: MT CN 21 e MT CN 22 (rev. 0, titolo pulito), PdQ_CN_01.14 (un documento con rev. 02 e 03 al posto di due), Quality Plan PdQ CN_01.21 (rev. 4). Test in `procedure_refresh/tests.py`.
+
 ## 1.25.0 - 2026-12-01
 
 ### Release: versione 1.25.0
