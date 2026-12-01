@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione: `import_asr` non si ferma sulle qualifiche doppie
+- `anagrafica/management/commands/import_asr.py`: in produzione la stessa persona può avere due `DipendenteQualifica` dello stesso tipo (nessun vincolo di unicità) e `update_or_create` si fermava con `MultipleObjectsReturned`, annullando tutto il `--commit` (la prova non se ne accorgeva perché non scriveva). Ora si aggiorna la qualifica più recente, le altre restano come sono e il riepilogo le conta («Qualifiche doppie (stessa persona e tipo)») già nella prova. Stessa protezione sui completamenti doppi (stessa persona, corso e data): si riusa il più vecchio invece di `get_or_create`.
+- `anagrafica/tests.py`: `ImportASRTests.test_import_qualifiche_doppie_non_fermano_il_commit`.
+
 ### Formazione: import HR TOOLS, «No» prima del corso non è un'assenza
 - Il file del gestionale fotografa lo stato alla `Data di estrazione`. Per un'edizione che a quella data non era ancora iniziata (es. corso 26078 del 26/11, export del 12/11) l'import segnava gli iscritti «Assente», le presenze «Assente ingiustificato» e l'edizione «Completata», come se nessuno avesse fatto il corso. Ora l'iscritto resta «Iscritto», l'edizione è «Pianificata» (futura) o «In corso» (passata, da chiudere), l'edizione chiusa da un import precedente senza completamenti si riapre e l'assenza a lezione scritta dall'import si toglie (mai quella registrata a mano o firmata).
 - Completamento senza `Fine corso` (es. 485 LEAN OFFICE, 486): registrato all'inizio dell'edizione invece di restare «Da registrare». Edizione annuale superata già all'estrazione (es. 26002 «Sessioni formative per NC», fine 31/12): completamento alla data di estrazione; quello con data futura lasciato da un import precedente prende la data giusta se l'attestato non è ancora emesso.
