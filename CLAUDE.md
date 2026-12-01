@@ -50,7 +50,7 @@ Più sessioni lavorano sul repo in contemporanea: branch e file non committati a
 - Ogni sessione chiude con un commit: nessun lavoro resta fuori da git.
 - Merge **sempre feature → main → release/prod** (regola di Brizio, 02/10/2026): mai una feature direttamente in release.
 - Committare non è deployare: in produzione va solo ciò che è in `release/prod`, da cui `package-release.ps1` crea il pacchetto. Il pacchetto nasce solo da un commit; `-FromWorkingTree -Force` è un'emergenza.
-- Pacchetto sempre da un worktree aggiornato (mai dal checkout condiviso, spesso stantio): `git fetch`, `git worktree add C:\Dev\pn-pacchetto origin/release/prod`, release guard, poi `package-release.ps1 -Branch origin/release/prod -Force`. Al deploy: `collectstatic` se cambia `static/`, migrazioni se ce ne sono, rigenera `SetupWizard.exe` se cambia `setup_wizard.py`; il `.env` del server non va toccato per la versione. Dopo il deploy: verifica `BUILD_INFO.json` (versione e commit) e metti il tag `prod-vX.Y.Z` sul commit deployato.
+- Pacchetto **solo** con `& "C:\Dev\Portale Novicrom\pacchetto.ps1"`: fa da solo fetch, prerequisiti, pulizia, export di `origin/release/prod` con lo script di quel ramo, release guard, verifica di `BUILD_INFO.json` e stampa migrazioni/static da fare. Niente `-Force` né worktree a mano. Al deploy: `collectstatic` se cambia `static/`, migrazioni se ce ne sono, rigenera `SetupWizard.exe` se cambia `setup_wizard.py`; il `.env` del server non va toccato per la versione. Dopo il deploy: verifica `BUILD_INFO.json` (versione e commit) e metti il tag `prod-vX.Y.Z` sul commit deployato.
 
 Motivazioni e dettagli: [06_TESTING_AND_QUALITY_GATES.md](docs/ai/06_TESTING_AND_QUALITY_GATES.md#sessioni-parallele-e-disciplina-git).
 
