@@ -301,8 +301,7 @@ class PagineTests(_Base):
         r = self.client.get(reverse("procedure_refresh:modifiche"))
         self.assertContains(r, "Firma della chiusura")
         self.assertContains(r, "<b>Tu</b>", html=False)
-        r = self.client.get(reverse("procedure_refresh:my_assignments"))
-        self.assertContains(r, "Documenti da lavorare")
+        # Le modifiche sono di CN-SGI: non stanno più in «Le mie letture» (Refresh procedure).
         self.assertContains(r, reverse("procedure_refresh:modifica_dettaglio", args=[m.pk]))
 
     def test_confronto_con_la_revisione_in_vigore(self):

@@ -515,7 +515,7 @@ def collect_procedure(ctx) -> list:
     items = []
     qs = ProcedureAssignment.objects.filter(
         status__in=("assigned", "opened", "overdue"), due_date__isnull=False, due_date__lte=ctx.orizzonte,
-    ).select_related("campaign", "revision", "user")
+    ).exclude(campaign__status="draft").select_related("campaign", "revision", "user")
     if not gestore:
         uid = _utente_id(ctx)
         if not uid:

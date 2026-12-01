@@ -1,6 +1,6 @@
 {% extends "core/base.html" %}
 
-{% block title %}Report per sessione | Presa Visione{% endblock %}
+{% block title %}Report per refresh | Refresh procedure{% endblock %}
 
 {% block body_class %}{{ block.super }} pr-workspace-page pr-report-page pr-report-campaign-page{% endblock %}
 
@@ -72,14 +72,14 @@ body.theme-dark .pr-kpi-green .pr-kpi-val{color:#86efac}
 
 {% block content %}
 <div id="pr-root">
-  {% include "procedure_refresh/components/subnav.html" with is_manager=True %}
+  {% include "procedure_refresh/components/subnav_refresh.html" with gestore_refresh=True %}
 
   <div class="pr-report-header">
     <div class="pr-page-title">Report presa visione</div>
     <div class="pr-report-tabs">
       <a href="{% url 'procedure_refresh:report_user' %}" class="pr-tab">Per utente</a>
       <a href="{% url 'procedure_refresh:report_document' %}" class="pr-tab">Per documento</a>
-      <a href="{% url 'procedure_refresh:report_campaign' %}" class="pr-tab active">Per sessione</a>
+      <a href="{% url 'procedure_refresh:report_campaign' %}" class="pr-tab active">Per refresh</a>
       <a href="{% url 'procedure_refresh:report_matrix' %}" class="pr-tab">Matrice reparti</a>
     </div>
   </div>
@@ -87,7 +87,7 @@ body.theme-dark .pr-kpi-green .pr-kpi-val{color:#86efac}
   <div class="pr-filter-card">
     <form method="get" class="pr-filter-row">
       <select name="camp_id">
-        <option value="">— Seleziona sessione —</option>
+        <option value="">— Scegli un refresh —</option>
         <option value="tutte" {% if tutte %}selected{% endif %}>Tutte le sessioni</option>
         {% for camp in campaigns %}
           <option value="{{ camp.pk }}" {% if selected_camp and selected_camp.pk == camp.pk %}selected{% endif %}>
@@ -110,7 +110,7 @@ body.theme-dark .pr-kpi-green .pr-kpi-val{color:#86efac}
         </a>
         <a href="{% url 'procedure_refresh:campaign_detail' pk=selected_camp.pk %}"
            style="padding:8px 14px;background:#dbeafe;color:#1d4ed8;border-radius:8px;text-decoration:none;font-size:13px;font-weight:600;">
-          Gestisci sessione
+          Apri il refresh
         </a>
       {% endif %}
     </form>
@@ -150,7 +150,7 @@ body.theme-dark .pr-kpi-green .pr-kpi-val{color:#86efac}
           <thead>
             <tr>
               <th>Utente</th>
-              {% if tutte %}<th>Sessione</th>{% endif %}
+              {% if tutte %}<th>Refresh</th>{% endif %}
               <th>Documento</th>
               <th>Rev.</th>
               <th>Stato</th>
@@ -187,7 +187,7 @@ body.theme-dark .pr-kpi-green .pr-kpi-val{color:#86efac}
           </tbody>
         </table>
       {% else %}
-        <div class="pr-empty">{% if stato %}Nessuna assegnazione con questo stato.{% else %}Nessuna assegnazione per questa sessione.{% endif %}</div>
+        <div class="pr-empty">{% if stato %}Nessuna assegnazione con questo stato.{% else %}Nessuna assegnazione per questo refresh.{% endif %}</div>
       {% endif %}
     </div>
   {% endif %}

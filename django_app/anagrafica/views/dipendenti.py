@@ -1513,6 +1513,17 @@ def _can_view_stats(request) -> bool:
     return False
 
 
+def _refresh_persona(dip: dict) -> dict | None:
+    """Procedure rilette nei refresh (Refresh procedure) per il riquadro del tab Formazione."""
+    try:
+        from procedure_refresh.refresh import storico_persona
+
+        return storico_persona(_utente_id_dip(dip))
+    except Exception:
+        logger.exception("Scheda dipendente: procedure rilette non lette")
+        return None
+
+
 def _utente_id_dip(dip: dict) -> int:
     """Id dell'utente (tabella ``utenti``) del dipendente: è quello scritto su ticket e asset."""
     try:
@@ -2763,6 +2774,7 @@ def dipendente_detail(request, legacy_id: int):
         "assenze_no_link": assenze_no_link,
         # Formazione
         "can_view_formazione_tab": can_view_formazione_tab,
+        "refresh_persona": _refresh_persona(dip) if can_view_formazione_tab else None,
         "can_edit_formazione": can_view_formazione_tab and _helpers._can_edit_formazione(request),
         "fm_storico": fm_storico,
         "fm_scadenze_urgenti": fm_scadenze_urgenti,

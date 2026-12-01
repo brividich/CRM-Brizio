@@ -166,7 +166,14 @@ def libreria(request):
         s.giorni_sorveglianza = (cert.prossima_sorveglianza - oggi).days if cert and cert.prossima_sorveglianza else None
         s.giorni_scadenza = (cert.scade_il - oggi).days if cert and cert.scade_il else None
 
-    letture = sorted((d for d in docs if d.lettura), key=lambda d: (d.lettura.due_date or oggi))
+    from . import refresh as _refresh
+
+    in_corso, _fatti = _refresh.percorsi_di(request.user, oggi)
+    refresh_attesa = {
+        "documenti": sum(1 for p in in_corso for r in p.righe if r.stato != "letto"),
+        "refresh": len(in_corso),
+        "prossimo": in_corso[0] if in_corso else None,
+    }
     tutte_novita = sorted((d for d in docs if d.nuova), key=lambda d: nuove[d.code], reverse=True)
     # La tessera conta tutte le novità; la sezione ne mostra le più recenti e lo dice.
     novita = tutte_novita[:NOVITA_MOSTRATE]
@@ -179,7 +186,7 @@ def libreria(request):
         request, vis, docs,
         scaffali=list(scaffali.values()),
         totale=len(docs),
-        letture=letture,
+        refresh_attesa=refresh_attesa,
         preferiti=preferiti,
         novita=novita,
         n_novita=len(tutte_novita),

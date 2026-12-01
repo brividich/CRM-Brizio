@@ -1640,7 +1640,8 @@ class AiAssistantTests(TestCase):
         self.assertIn("tool:procedure_refresh:riepilogo", context.sources)
         self.assertIn("MT-100", context.text)
         self.assertIn("Procedura controllo qualità", context.text)
-        self.assertIn("esito 1/1", context.text)
+        # Il refresh non ha test: i vecchi quiz restano nel database ma l'assistente non li riporta.
+        self.assertNotIn("esito 1/1", context.text)
         self.assertNotIn("Procedura non autorizzata", context.text)
         self.assertNotIn("Refresh non autorizzato", context.text)
         self.assertEqual(context.audit["tools"][0]["scope"], "personal")

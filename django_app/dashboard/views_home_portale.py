@@ -123,7 +123,7 @@ _MODULE_CATALOG: list[dict] = [
     {"id": "task",        "cat": "ops",   "label": "Task / Kick-off",       "sub": "Attività di reparto",        "tone": "info",    "kpi_unit": "in corso",    "url_name": "tasks:list",                      "pulsante_aliases": ("task", "tasks", "vrf-kickoff", "kickoff")},
     {"id": "diario",      "cat": "ops",   "label": "Diario preposto",       "sub": "Giornale di sicurezza",      "tone": "warning", "kpi_unit": "da firmare",  "url_name": "diario_preposto:lista",           "pulsante_aliases": ("diario-preposto",)},
     {"id": "incidenti",   "cat": "ops",   "label": "Rilevazione incidenti", "sub": "Near miss e infortuni",      "tone": "danger",  "kpi_unit": "in analisi",  "url_name": "rilevazione_incidenti:lista",     "pulsante_aliases": ("rilevazione-incidenti", "incidenti")},
-    {"id": "procedure",   "cat": "ops",   "label": "CN-SGI",                "sub": "Letture da fare",       "tone": "info",    "kpi_unit": "da rivedere", "url_name": "procedure_refresh:my_assignments","pulsante_aliases": ("procedure-refresh", "refresh-procedure", "procedure")},
+    {"id": "procedure",   "cat": "ops",   "label": "Refresh procedure",     "sub": "Letture da fare",       "tone": "info",    "kpi_unit": "da rivedere", "url_name": "procedure_refresh:my_assignments","pulsante_aliases": ("procedure-refresh", "refresh-procedure", "procedure")},
     # HR
     {"id": "anagrafica",  "cat": "hr",    "label": "Anagrafica HR",         "sub": "Dipendenti attivi",          "tone": "info",    "kpi_unit": "dipendenti",  "url_name": "anagrafica:index",                "pulsante_aliases": ("anagrafica", "dipendenti")},
     {"id": "assenze",     "cat": "hr",    "label": "Assenze",               "sub": "Ferie, malattia, permessi",  "tone": "warning", "kpi_unit": "oggi assenti","url_name": "assenze_menu",                    "pulsante_aliases": ("assenze", "assenza")},
@@ -455,7 +455,7 @@ def _tile_kpi_counts(legacy_user, is_admin: bool, request_user=None, request=Non
         from procedure_refresh.models import CampaignStatus, ProcedureAssignment, ProcedureCampaign
         from procedure_refresh.views import conteggi_assegnazioni
 
-        qs_proc = ProcedureAssignment.objects.all()
+        qs_proc = ProcedureAssignment.objects.exclude(campaign__status=CampaignStatus.DRAFT)
         ambito = _ambito_kpi(request_user, is_admin, "procedure")
         if ambito is not _TUTTI:
             qs_proc = qs_proc.filter(user_id__in=_user_ids_da_legacy(ambito))

@@ -200,7 +200,7 @@ class HomeTileKpiLinkTests(TestCase):
         self.assertEqual((in_attesa["value"], scadute["value"], campagne["value"]), (2, 2, 1))
         for kpi in (in_attesa, scadute):
             self.assertEqual(len(self._apri(kpi["url"]).context["assignments"]), kpi["value"])
-        self.assertEqual(self._apri(campagne["url"]).context["campaigns"].count(), campagne["value"])
+        self.assertEqual(len(self._apri(campagne["url"]).context["righe"]), campagne["value"])
 
     def test_diario_ultimi_giorni_come_registro(self):
         from diario_preposto.models import SegnalazionePreposto
@@ -328,7 +328,7 @@ class HubPreviewKpiLinkTests(TestCase):
         self.client.force_login(self.admin)
         risposta = self.client.get(card["url"])
         self.assertEqual(risposta.status_code, 200)
-        self.assertEqual(risposta.context["pr_stats"]["filtered"], card["value"])
+        self.assertEqual(risposta.context["n_da_leggere"], card["value"])
 
     def test_pagina_branding_stato_reale_e_link(self):
         SiteConfig.objects.create(chiave="hub_hero_title", valore="Titolo di prova")

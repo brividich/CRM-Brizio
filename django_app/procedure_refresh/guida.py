@@ -99,12 +99,20 @@ SEZIONI: list[dict] = [
     },
     {
         "id": "letture",
-        "titolo": "Le mie letture",
+        "titolo": "Le letture e i refresh",
         "blocchi": [
-            ("p", "«Le mie letture» elenca i documenti per cui ti è stata chiesta la presa visione, con la scadenza. "
-                  "Il numero accanto alla voce dice quanti ne restano. In «Libreria» gli stessi documenti sono nella fila «Da leggere per te»."),
-            ("p", "Nella stessa pagina, «Le mie segnalazioni» mostra le modifiche che hai proposto e il loro stato (aperta, presa in carico, recepita nella revisione, respinta) con la risposta. "
-                  "Quando lo stato cambia ricevi una notifica nel portale."),
+            ("p", "Le procedure da rileggere non sono più in CN-SGI: hanno il loro modulo, «Refresh procedure», con la sua guida. "
+                  "In «Libreria», sotto la ricerca, la riga «Hai N documenti da rileggere» dice quanti ne restano e porta lì con «Continua in Refresh procedure →»."),
+            ("p", "Le correzioni che proponi dalla scheda di un documento («Segnala») le segui in «Refresh procedure» → «Le mie letture», riquadro «Le mie segnalazioni»."),
+        ],
+    },
+    {
+        "id": "gestione",
+        "titolo": "Il pannello «Gestione» (per chi gestisce)",
+        "blocchi": [
+            ("p", "Nel sotto-menu ci sono solo Libreria, Ricerca e Modifiche. Chi gestisce CN-SGI ha in più «Gestione ☰»: si apre un pannello a destra con "
+                  "Documenti, Segnalazioni (con il numero di quelle aperte), Da rivedere, Chi vede cosa, Scaffali, Collegamenti ai moduli, Log sync e Impostazioni. "
+                  "Quando sei in una di queste pagine il pulsante ne mostra il nome, per esempio «Gestione · Scaffali»."),
         ],
     },
     {
@@ -164,7 +172,7 @@ SEZIONI: list[dict] = [
                 "Ogni nuova segnalazione arriva come notifica nel portale a chi gestisce CN-SGI (i destinatari del riepilogo settimanale in «Impostazioni» e chi ha già gestito segnalazioni). Il numero accanto a «Segnalazioni» dice quante sono aperte o prese in carico.",
                 "In «Segnalazioni» porti ogni proposta a «Presa in carico», «Recepita» (indicando la revisione) o «Respinta», con una risposta: chi l'ha scritta riceve una notifica.",
                 "Le segnalazioni recepite compaiono nella scheda del documento, in «Cosa cambia» della revisione che le ha accolte.",
-                "Quando esce una nuova revisione, in «Cosa cambia» c'è «Chiedi la rilettura»: crea e pubblica la richiesta di presa visione della revisione in vigore per chi aveva quella delle revisioni precedenti, con la scadenza scelta (14 giorni di partenza), e avvisa le persone.",
+                "Quando esce una nuova revisione, in «Cosa cambia» c'è «Chiedi la rilettura»: crea e pubblica un refresh (modulo «Refresh procedure») della revisione in vigore per chi aveva letto le revisioni precedenti, con la scadenza scelta (14 giorni di partenza), e avvisa le persone.",
             ]),
         ],
     },

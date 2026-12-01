@@ -1,0 +1,12 @@
+{# Sotto-menu di Refresh procedure: le mie letture per tutti, i refresh per chi li organizza. #}
+{% with un=request.resolver_match.url_name %}
+<nav class="pr-subnav" aria-label="Refresh procedure">
+  <a href="{% url 'procedure_refresh:my_assignments' %}" class="pr-subnav-link{% if un == 'my_assignments' or un == 'assignment_detail' %} active{% endif %}">Le mie letture{% if n_da_leggere %} <span class="pr-subnav-badge">{{ n_da_leggere }}</span>{% endif %}</a>
+  {% if gestore_refresh %}
+    <span class="pr-subnav-sep" aria-hidden="true"></span>
+    <a href="{% url 'procedure_refresh:campaign_list' %}" class="pr-subnav-link{% if 'campagne' in request.path and un != 'refresh_impostazioni' %} active{% endif %}">I refresh</a>
+    <a href="{% url 'procedure_refresh:report_user' %}" class="pr-subnav-link{% if 'report' in request.path %} active{% endif %}">Avanzamento</a>
+    <a href="{% url 'procedure_refresh:refresh_impostazioni' %}" class="pr-subnav-link{% if un == 'refresh_impostazioni' %} active{% endif %}">Impostazioni</a>
+  {% endif %}
+</nav>
+{% endwith %}

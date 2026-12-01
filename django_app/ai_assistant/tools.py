@@ -1477,29 +1477,16 @@ def _anomalie_line(row: dict[str, Any]) -> str:
     )
 
 
-def _procedure_quiz_summary(quiz, attempt) -> str:
-    if not quiz:
-        return "quiz non previsto"
-    if attempt:
-        total = getattr(attempt, "total_questions", 0) or 0
-        score = getattr(attempt, "score", 0) or 0
-        percent = round((score / total) * 100) if total else 0
-        return f"quiz {quiz.title}, esito {score}/{total} ({percent}%), inviato {_short_datetime(attempt.submitted_at)}"
-    return f"quiz {quiz.title}, non inviato"
-
-
-def _procedure_assignment_line(assignment, quiz_by_revision: dict[int, Any], attempt_by_assignment: dict[int, Any]) -> str:
+def _procedure_assignment_line(assignment) -> str:
     campaign = assignment.campaign
     revision = assignment.revision
     document = revision.document
     status = assignment.get_status_display() if hasattr(assignment, "get_status_display") else str(assignment.status)
     confirmed = _short_datetime(assignment.read_confirmed_at) if assignment.read_confirmed_flag else "non confermata"
-    quiz = quiz_by_revision.get(revision.pk)
-    attempt = attempt_by_assignment.get(assignment.pk)
     return (
         f"- {campaign.name}: {document.code} {document.title}, tipo {document.document_type}, "
         f"rev. {revision.revision_code}, stato {status}, scadenza {_short_date(assignment.due_date)}, "
-        f"presa visione {confirmed}, {_procedure_quiz_summary(quiz, attempt)}"
+        f"presa visione {confirmed}"
     )
 
 
@@ -3759,8 +3746,6 @@ def _procedure_context(request, prompt: str) -> RuntimeContext:
         CampaignStatus,
         ProcedureAssignment,
         ProcedureCampaign,
-        ProcedureQuiz,
-        ProcedureQuizAttempt,
     )
 
     if not getattr(request.user, "is_authenticated", False):
@@ -3850,6 +3835,7 @@ def _procedure_context(request, prompt: str) -> RuntimeContext:
     qs = (
         ProcedureAssignment.objects.filter(user=request.user)
         .exclude(status=AssignmentStatus.CANCELLED)
+        .exclude(campaign__status="draft")  # i refresh in bozza non sono ancora stati chiesti
         .select_related("campaign", "revision__document")
         .only(
             "id",
@@ -3883,25 +3869,8 @@ def _procedure_context(request, prompt: str) -> RuntimeContext:
         filters.append("stato=tutte non annullate")
 
     assignments = list(qs.order_by("due_date", "-assigned_at")[:30])
-    revision_ids = {assignment.revision_id for assignment in assignments}
-    assignment_ids = {assignment.pk for assignment in assignments}
-    quiz_by_revision: dict[int, Any] = {}
-    for quiz in (
-        ProcedureQuiz.objects.filter(revision_id__in=revision_ids, is_active=True)
-        .only("id", "revision_id", "title", "is_active")
-        .order_by("revision_id", "-updated_at", "-id")
-    ):
-        quiz_by_revision.setdefault(quiz.revision_id, quiz)
-    attempt_by_assignment = {
-        attempt.assignment_id: attempt
-        for attempt in ProcedureQuizAttempt.objects.filter(
-            assignment_id__in=assignment_ids,
-            user=request.user,
-            quiz_id__in=[quiz.pk for quiz in quiz_by_revision.values()],
-        ).only("id", "quiz_id", "assignment_id", "user_id", "score", "total_questions", "submitted_at")
-    }
     lines = (
-        "\n".join(_procedure_assignment_line(assignment, quiz_by_revision, attempt_by_assignment) for assignment in assignments)
+        "\n".join(_procedure_assignment_line(assignment) for assignment in assignments)
         if assignments
         else "Nessuna assegnazione Procedure Refresh trovata per i filtri richiesti."
     )
@@ -3923,8 +3892,6 @@ def _procedure_context(request, prompt: str) -> RuntimeContext:
             "scope": "personal",
             "filters": filters,
             "assignment_count": len(assignments),
-            "quiz_count": len(quiz_by_revision),
-            "attempt_count": len(attempt_by_assignment),
         },
     )
 

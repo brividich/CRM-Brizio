@@ -1583,6 +1583,7 @@ def _board_data_procedure_refresh(request_user: Any, params: dict) -> dict:
         show_confirmed = bool(params.get("show_confirmed", False))
         qs = (
             ProcedureAssignment.objects.filter(user=request_user)
+            .exclude(campaign__status="draft")  # refresh in bozza: nessuno è stato ancora avvisato
             .select_related("campaign", "revision__document")
             .order_by("due_date", "-assigned_at")
         )
@@ -2227,7 +2228,7 @@ def _hub_kpi_cards(ctx: dict, request=None) -> list[dict]:
         da_confermare = ProcedureAssignment.objects.filter(
             user=request.user,
             status__in=[AssignmentStatus.ASSIGNED, AssignmentStatus.OPENED, AssignmentStatus.OVERDUE],
-        ).count()
+        ).exclude(campaign__status="draft").count()
         kpis.append({
             "kpi_key": "procedure",
             "label": "Procedure da confermare",
