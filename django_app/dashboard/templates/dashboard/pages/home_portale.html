@@ -276,7 +276,7 @@ Guida in-app: dashboard/guida.py (pulsante «? Guida»).
 
     {# ── SAPERE ── #}
     <section class="hs-room" id="hs-room-sapere" role="tabpanel" aria-labelledby="hs-tab-sapere" hidden>
-      <div class="hp-card" data-sapere-cerca data-api-url="{% url 'api_global_search' %}" data-docs-url="{% url 'ai_assistant:api_cerca_documenti' %}" data-ai-url="{% url 'ai_assistant:chat' %}">
+      <div class="hp-card" data-sapere-cerca data-api-url="{% url 'api_global_search' %}" data-docs-url="{% url 'ai_assistant:api_cerca_documenti' %}" data-ai-url="{% url 'ai_assistant:chat' %}" data-vuota-url="{% url 'api_sapere_ricerca_vuota' %}">
         <header class="hp-card-h">
           <div>
             <h3 class="hp-card-t">Cerca in Sapere</h3>
@@ -284,7 +284,7 @@ Guida in-app: dashboard/guida.py (pulsante «? Guida»).
           </div>
         </header>
         <div class="hs-pad">
-          <form class="hs-sp-form" role="search" onsubmit="return false">
+          <form class="hs-sp-form" role="search" onsubmit="return false">{% csrf_token %}
             <input type="search" class="hs-sp-input" placeholder="Scrivi una parola, un codice o una domanda" aria-label="Cerca in Sapere" autocomplete="off" minlength="2">
           </form>
           <p class="hs-sp-stato" aria-live="polite"></p>
@@ -313,7 +313,7 @@ Guida in-app: dashboard/guida.py (pulsante «? Guida»).
             </a>
           {% endfor %}
           {% for it in self_help_nuove %}
-            <a class="hs-book" href="{{ it.href }}"{% if it.open_in_new_tab %} target="_blank" rel="noopener"{% endif %}{% if it.description %} title="{{ it.description }}"{% endif %}>
+            <a class="hs-book" href="{% if it.pk %}{% url 'sapere_apri' it.pk %}{% else %}{{ it.href }}{% endif %}"{% if it.open_in_new_tab %} target="_blank" rel="noopener"{% endif %}{% if it.description %} title="{{ it.description }}"{% endif %}>
               <span class="hs-cover{% if it.copertina %} has-img{% endif %}" style="--cover:{{ it.colore }}{% if it.copertina %};--cover-img:url('{{ it.copertina }}'){% endif %}">
                 <span class="hs-cover-k">{{ it.categoria }}</span>
                 <span class="hs-cover-g">{% if not it.copertina %}{{ it.sigla }}{% endif %}</span>
@@ -362,7 +362,7 @@ Guida in-app: dashboard/guida.py (pulsante «? Guida»).
           <div class="hs-lib hs-pad">
             {% for g in self_help_groups %}
               {% for it in g.items %}
-                <a class="hs-book" data-shelf="{{ g.slug }}" href="{{ it.href }}"{% if it.open_in_new_tab %} target="_blank" rel="noopener"{% endif %}{% if it.description %} title="{{ it.description }}"{% endif %}>
+                <a class="hs-book" data-shelf="{{ g.slug }}" href="{% if it.pk %}{% url 'sapere_apri' it.pk %}{% else %}{{ it.href }}{% endif %}"{% if it.open_in_new_tab %} target="_blank" rel="noopener"{% endif %}{% if it.description %} title="{{ it.description }}"{% endif %}>
                   <span class="hs-cover{% if it.copertina %} has-img{% endif %}" style="--cover:{{ g.colore }}{% if it.copertina %};--cover-img:url('{{ it.copertina }}'){% endif %}">
                     <span class="hs-cover-k">{{ g.name }}</span>
                     <span class="hs-cover-g">{% if not it.copertina %}{{ it.sigla }}{% endif %}</span>
@@ -375,7 +375,7 @@ Guida in-app: dashboard/guida.py (pulsante «? Guida»).
             {% endfor %}
             {% for g in bacheca_groups %}
               {% for it in g.items %}
-                <a class="hs-book" data-shelf="doc-{{ g.slug }}" href="{{ it.href }}"{% if it.open_in_new_tab %} target="_blank" rel="noopener"{% endif %}{% if it.description %} title="{{ it.description }}"{% endif %}>
+                <a class="hs-book" data-shelf="doc-{{ g.slug }}" href="{% if it.pk %}{% url 'sapere_apri' it.pk %}{% else %}{{ it.href }}{% endif %}"{% if it.open_in_new_tab %} target="_blank" rel="noopener"{% endif %}{% if it.description %} title="{{ it.description }}"{% endif %}>
                   <span class="hs-cover" style="--cover:#475569">
                     <span class="hs-cover-k">{{ g.name }}</span>
                     <span class="hs-cover-g">{{ it.sigla }}</span>
@@ -546,7 +546,8 @@ Guida in-app: dashboard/guida.py (pulsante «? Guida»).
   var input = box.querySelector('.hs-sp-input'), lista = box.querySelector('.hs-sp-res'), stato = box.querySelector('.hs-sp-stato');
   var API = box.getAttribute('data-api-url'), DOCS = box.getAttribute('data-docs-url'), AI = box.getAttribute('data-ai-url');
   var TIPI = {sapere: 'Sapere', procedura: 'Procedura'};
-  var timer = null, giro = 0;
+  var VUOTA = box.getAttribute('data-vuota-url');
+  var timer = null, timerVuota = null, giro = 0;
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function riga(label, sotto, tipo, url){
     return '<li><a href="' + esc(url || '#') + '"><span class="hp-list-t"><b>' + esc(label) + '</b>' + (sotto ? ' · ' + esc(sotto) : '') + '</span><span class="hp-list-m">' + esc(tipo) + '</span></a></li>';
@@ -578,6 +579,16 @@ Guida in-app: dashboard/guida.py (pulsante «? Guida»).
       html += riga('Chiedi all’Assistente: «' + q + '»', '', 'AI', AI + '?q=' + encodeURIComponent(q));
       lista.innerHTML = html;
       lista.hidden = false;
+      clearTimeout(timerVuota);
+      if (!n && VUOTA) {
+        /* Cercato e non trovato: lo si annota (anonimo) per chi gestisce Sapere, solo se la frase resta ferma. */
+        timerVuota = setTimeout(function(){
+          if (input.value.trim() !== q) return;
+          var fd = new FormData(); fd.append('q', q);
+          var tok = box.querySelector('[name=csrfmiddlewaretoken]');
+          fetch(VUOTA, {method: 'POST', credentials: 'same-origin', headers: {'X-CSRFToken': tok ? tok.value : ''}, body: fd}).catch(function(){});
+        }, 1500);
+      }
       stato.textContent = n ? '' : (ris[1].stato === 'in_preparazione' ? 'Indice dei documenti in preparazione: riprova tra poco.' : 'Nessun risultato: prova con altre parole o chiedi all’Assistente.');
     });
   }

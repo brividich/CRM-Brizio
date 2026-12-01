@@ -11,7 +11,7 @@ from django.db import migrations, models
 
 CODE = "anagrafica.formazione_giorno.view"
 LABEL = "Formazione - Formazione del giorno (riepilogo per l'amministrazione)"
-NOTA = "[FORMAZIONE_GIORNO_0279]"
+NOTA = "[FORMAZIONE_GIORNO_0280]"
 SORELLA = "anagrafica:formazione_dashboard"
 ROTTE = ("anagrafica:formazione_giorno",)
 URL = "anagrafica:formazione_giorno"
@@ -78,7 +78,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ("core", "0072_access_groups"),
-        ("anagrafica", "0278_attestati_cartella_permessi_menu"),
+        ("anagrafica", "0279_sicurezza_attestati_permessi_menu"),
     ]
 
     operations = [

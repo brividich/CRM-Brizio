@@ -51,12 +51,12 @@ class SafetySubnavTests(TestCase):
         self.assertTrue(voci["fattori"]["active"])
         self.assertFalse(voci["scadenzario"]["active"])
 
-    def test_sette_sezioni_e_schede_solo_dove_servono(self):
+    def test_otto_sezioni_e_schede_solo_dove_servono(self):
         from .templatetags.anagrafica_extras import _seconda_riga_sicurezza
         with patch("anagrafica.views._helpers._build_scadenzario_voci", return_value=[]):
             gruppi = self._gruppi(reverse("anagrafica:matrice_competenze"))
         self.assertEqual([g["titolo"] for g in gruppi],
-                         ["Cruscotto", "Scadenzario", "Conformità", "Sorveglianza sanitaria", "Cambi mansione",
+                         ["Cruscotto", "Scadenzario", "Attestati", "Conformità", "Sorveglianza sanitaria", "Cambi mansione",
                           "Rischi e mansioni", "DPI"])
         riga = _seconda_riga_sicurezza(gruppi)
         self.assertEqual([v["label"] for v in riga["voci"]], ["Per persona", "Per obbligo", "Qualifiche"])

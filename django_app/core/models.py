@@ -1435,6 +1435,22 @@ class HubLink(models.Model):
     open_in_new_tab = models.BooleanField(default=False)
     order = models.IntegerField(default=100)
     is_visible = models.BooleanField(default=True)
+    # Revisione periodica: entro quando ricontrollare la risorsa e chi lo fa (compare nello Scadenzario).
+    rivedere_entro = models.DateField(null=True, blank=True)
+    responsabile = models.CharField(max_length=120, blank=True, default="")
+    # Cosa legge l'Assistente AI del file: vuoto = da verificare (vedi ai_assistant.risorse_rag.stato_testo).
+    AI_TESTO = "testo"
+    AI_SOLO_TITOLO = "solo_titolo"
+    AI_TROPPO_GRANDE = "grande"
+    AI_NON_FILE = "non_file"
+    AI_STATO_CHOICES = [
+        (AI_TESTO, "Testo letto"),
+        (AI_SOLO_TITOLO, "Solo titolo (testo non leggibile)"),
+        (AI_TROPPO_GRANDE, "Solo titolo (file troppo grande)"),
+        (AI_NON_FILE, "Collegamento"),
+    ]
+    ai_stato = models.CharField(max_length=12, blank=True, default="", choices=AI_STATO_CHOICES)
+    ai_caratteri = models.PositiveIntegerField(null=True, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
                                    null=True, blank=True, related_name="hub_links_created")
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
@@ -1511,6 +1527,35 @@ class HubLinkRoleAccess(models.Model):
 
     def __str__(self) -> str:
         return f"HubLinkAccess<link={self.link_id} role={self.legacy_role_id}>"
+
+
+class HubLinkApertura(models.Model):
+    """Aperture di una risorsa della bacheca per giorno (contatore, senza chi l'ha aperta)."""
+
+    link = models.ForeignKey(HubLink, on_delete=models.CASCADE, related_name="aperture")
+    giorno = models.DateField(db_index=True)
+    volte = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        unique_together = [("link", "giorno")]
+
+    def __str__(self) -> str:
+        return f"HubLinkApertura<{self.link_id}:{self.giorno}={self.volte}>"
+
+
+class SapereRicercaVuota(models.Model):
+    """Testo cercato in «Cerca in Sapere» senza risultati (anonimo): cosa manca da pubblicare."""
+
+    testo = models.CharField(max_length=80, unique=True)
+    volte = models.PositiveIntegerField(default=0)
+    prima = models.DateTimeField(auto_now_add=True)
+    ultima = models.DateTimeField(db_index=True)
+
+    class Meta:
+        ordering = ["-ultima"]
+
+    def __str__(self) -> str:
+        return f"SapereRicercaVuota<{self.testo}:{self.volte}>"
 
 
 class Catalogo(models.Model):

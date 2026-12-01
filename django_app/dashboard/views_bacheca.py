@@ -64,5 +64,8 @@ def hub_link_download(request, pk: int):
     if not link_visible_to_role(link, role_id, is_admin) or not link.file:
         raise Http404()
     log_action(request, "download", "bacheca", {"link_id": link.pk, "title": link.title})
+    from dashboard.views_sapere import conta_apertura
+
+    conta_apertura(link)
     filename = link.original_filename or link.file.name.rsplit("/", 1)[-1]
     return FileResponse(link.file.open("rb"), as_attachment=True, filename=filename)
