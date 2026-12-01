@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anagrafica: import HR TOOLS legge titolo di studio, patente, città e domicilio
+- `import_dipendenti_xlsx` (`django_app/anagrafica/management/commands/import_dipendenti_xlsx.py`): «Titolo di studio» a testo libero ricondotto al livello dell'HUB (`_norm_titolo`), con report dei testi non riconosciuti; «Patente di guida B» = Sì accende «Patente auto» senza mai spegnerla; «Città di Residenza» (prima la colonna non veniva letta per la «à»), domicilio (indirizzo, civico, città, CAP, nazione) e «Numero di Cellulare» se manca il telefono. Vale anche per `--solo-vuoti`.
+- Scheda `docs/moduli/anagrafica.md`. Test: `django_app/anagrafica/tests_import_omonimi.py`. Nessuna migrazione.
+
 ### Chiosco con i colori NOVICROM HUB
 - Totem `/chiosco/` nei colori del portale (`core/css/theme.css`): sfondo blu #002b5c, selezioni, avanzamento e «Confermo l'ingresso» in arancione #ff6b00, «Confermo l'uscita» chiaro con testo blu, «Sono già stato qui» in blu medio; pass e cartellino bianchi con testo blu (`django_app/fornitori/templates/fornitori/chiosco/chiosco.html`, solo CSS e due icone). Il verde resta solo per gli esiti («FATTO», informativa già accettata).
 - Al deploy: nessuna migrazione, nessun collectstatic (CSS nella pagina).
