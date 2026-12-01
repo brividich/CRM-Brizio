@@ -14,6 +14,13 @@ Esempi:
     python manage.py import_dipendenti_xlsx doc/people.xlsx --dry-run
     python manage.py import_dipendenti_xlsx doc/people.xlsx --update-existing
     python manage.py import_dipendenti_xlsx doc/people.xlsx --sheet Worksheet --limit 5
+    python manage.py import_dipendenti_xlsx people.xlsx --solo-vuoti --dry-run
+
+`--solo-vuoti`: per i dipendenti già presenti (cercati per codice fiscale, poi
+e-mail) compila solo i campi vuoti nell'HUB con il valore dell'estrazione. Non
+crea dipendenti né account, non cambia nome, stato attivo/cessato, reparto o
+campi sì/no, non sovrascrive niente di già compilato. Il report dice quanti
+valori ha compilato per ogni campo.
 """
 
 from __future__ import annotations
@@ -295,6 +302,11 @@ class Command(BaseCommand):
         parser.add_argument("--update-existing", action="store_true", help="Aggiorna i record già presenti (default: solo create)")
         parser.add_argument("--limit", type=int, default=0, help="Limita N righe (0 = tutte)")
         parser.add_argument("--verbose-errors", action="store_true", help="Stampa traceback completo sugli errori per riga")
+        parser.add_argument(
+            "--solo-vuoti",
+            action="store_true",
+            help="Solo dipendenti già presenti: compila i campi vuoti, non crea e non sovrascrive niente",
+        )
 
     def handle(self, *args, **opts):
         try:
@@ -329,11 +341,15 @@ class Command(BaseCommand):
         update_existing = bool(opts.get("update_existing"))
         limit = int(opts.get("limit") or 0)
         verbose_errors = bool(opts.get("verbose_errors"))
+        self._solo_vuoti = bool(opts.get("solo_vuoti"))
+        if self._solo_vuoti and update_existing:
+            raise CommandError("--solo-vuoti e --update-existing non si usano insieme.")
+        self._compilati: dict[str, int] = {}
 
         self.stdout.write(
             self.style.NOTICE(
                 f"Import da {path.name} (sheet={sheet_name}, dry_run={dry_run}, "
-                f"update_existing={update_existing}, limit={limit or 'all'})"
+                f"update_existing={update_existing}, solo_vuoti={self._solo_vuoti}, limit={limit or 'all'})"
             )
         )
 
@@ -351,6 +367,7 @@ class Command(BaseCommand):
             "errori": 0,
             "creati_utenti_portale": 0,
             "aggiornati_reparto": 0,
+            "non_trovati": 0,
         }
         errors: list[str] = []
 
@@ -481,6 +498,9 @@ class Command(BaseCommand):
 
         # 1) Trova / crea record legacy
         legacy_id = cf_to_legacy.get(cf) or email_to_legacy.get(email)
+        if self._solo_vuoti:
+            self._compila_vuoti(raw_row, cell, cf, email, legacy_id, stats, per_cf=bool(cf_to_legacy.get(cf)))
+            return
         matched_by = ""
         if legacy_id:
             matched_by = "cf" if cf_to_legacy.get(cf) else "email"
@@ -615,6 +635,38 @@ class Command(BaseCommand):
                 AnagraficaDipendente.objects.filter(id=new_legacy_id).update(utente_id=nuovo_utente.id)
                 stats["creati_utenti_portale"] += 1
 
+    # Campi sì/no: False è un valore, non un vuoto; non si toccano.
+    _CAMPI_NON_VUOTABILI = {"categoria_protetta", "categoria_disabili", "consenso_privacy"}
+
+    def _compila_vuoti(self, raw_row, cell, cf, email, legacy_id, stats, *, per_cf):
+        """Dipendente già presente: compila solo i campi vuoti nell'HUB."""
+        if not legacy_id:
+            stats["non_trovati"] += 1
+            return
+        stats["match_per_cf" if per_cf else "match_per_email"] += 1
+        for modello, payload, chiave in (
+            (DipendenteAnagraficaCivile, self._build_civile_payload(raw_row, cell, cf), "aggiornati_civile"),
+            (DipendenteAnagraficaAziendale, self._build_aziendale_payload(raw_row, cell, email), "aggiornati_aziendale"),
+        ):
+            record = modello.objects.filter(legacy_anagrafica_id=legacy_id).first()
+            if record is None:
+                record = modello(legacy_anagrafica_id=legacy_id)
+            campi = []
+            for campo, valore in payload.items():
+                if campo in self._CAMPI_NON_VUOTABILI or valore in (None, ""):
+                    continue
+                if getattr(record, campo, None) not in (None, ""):
+                    continue
+                setattr(record, campo, valore)
+                campi.append(campo)
+                self._compilati[campo] = self._compilati.get(campo, 0) + 1
+            if campi:
+                if record.pk:
+                    record.save(update_fields=campi)
+                else:
+                    record.save()
+                stats[chiave] += 1
+
     # ------------------------------------------------------------------
     # Report
     # ------------------------------------------------------------------
@@ -624,6 +676,13 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS("=== Report import ==="))
         for key, val in stats.items():
             self.stdout.write(f"  {key:25s} {val}")
+        if getattr(self, "_solo_vuoti", False):
+            self.stdout.write("")
+            self.stdout.write(self.style.SUCCESS("=== Campi vuoti compilati (valori per campo) ==="))
+            if not self._compilati:
+                self.stdout.write("  nessuno")
+            for campo, n in sorted(self._compilati.items()):
+                self.stdout.write(f"  {campo:25s} {n}")
 
         if errors:
             self.stdout.write("")

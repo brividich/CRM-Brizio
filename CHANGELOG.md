@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anagrafica: import HR TOOLS che compila solo i campi vuoti
+- `import_dipendenti_xlsx --solo-vuoti` (`django_app/anagrafica/management/commands/import_dipendenti_xlsx.py`): per i dipendenti già presenti (codice fiscale, poi e-mail) compila solo i campi vuoti dell'anagrafica civile e aziendale con i valori dell'estrazione; non crea schede né account, non cambia nome, stato, reparto né campi sì/no; report dei valori compilati per campo. Con `--dry-run` mostra il report senza scrivere.
+- Scheda `docs/moduli/anagrafica.md`. Test: `django_app/anagrafica/tests_import_omonimi.py`. Nessuna migrazione.
+
 ### Ticket: pagine ridisegnate (I miei ticket, scheda, gestione a bacheca, nuovo ticket a passi)
 - `django_app/tickets/templates/tickets/pages/dashboard.html` (+ `components/card_miei.html`, `components/dialog_richiedente.html`): «I miei ticket» a sezioni Tocca a te / In corso / Conclusi con percorso e ultimo messaggio; conferma e riapertura dalla scheda.
 - `pages/detail.html` + `components/conversazione.html`: scheda del richiedente con percorso, conversazione unica, allegati in finestra centrale, fascia di conferma.
