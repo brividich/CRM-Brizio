@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Pacchetto: un solo comando (`pacchetto.ps1`)
+- Nuovo `pacchetto.ps1` nella radice del repo: `& "C:\Dev\Portale Novicrom\pacchetto.ps1"` da qualunque cartella. Fa sempre gli stessi passi: trova il checkout principale, `git fetch`, controlla i prerequisiti (venv, PyInstaller, spec del wizard, doc non versionati, DB di test già migrato, che prepara da `C:\Dev\pn-mockup-db` se manca), toglie gli export `pn-pkg-*` rimasti dai tentativi falliti, lancia `package-release.ps1` preso da `origin/release/prod` (non la copia locale), verifica che `BUILD_INFO.json` nello zip abbia il commit di `origin/release/prod` e stampa cosa serve al deploy (migrazioni nuove per app, collectstatic, wizard, tag) rispetto al commit in produzione.
+- `package-release.ps1`: nuovi `-RepoRoot` (checkout da cui prendere venv, artefatti e cache del DB) e `-SoloBranch` (impacchetta il commit del ramo senza guardare la cartella di lavoro: niente più `-Force` per i file di altre sessioni, `BUILD_INFO` resta pulito).
+- File: `pacchetto.ps1`, `deployment/scripts/package-release.ps1`, `CLAUDE.md`, `docs/ai/06_TESTING_AND_QUALITY_GATES.md`, `README.md`.
+
 ### Deploy: migrate fermo su procedure_refresh 0018 (UnicodeEncodeError)
 - Il deploy 1.25.0 si annullava al migrate: le migrazioni dati CN-SGI 0018-0020 stampano righe con «→» e, con l'output catturato (Release Manager/wizard), Python sul server scrive in cp1252 e va in `UnicodeEncodeError`. Ora stampano con un helper che sostituisce i caratteri non rappresentabili; nessuna modifica ai dati o allo schema.
 - File: `django_app/procedure_refresh/migrations/0018_ripara_rev_dopo_underscore.py`, `0019_uniforma_codici_titoli.py`, `0020_cartella_tipi_nome_bloccato.py`.
