@@ -30,5 +30,7 @@ urlpatterns = [
     # Stanza «Sapere»: cataloghi di guide, risorse e collegamenti
     path("sapere/", views_sapere.sapere_cataloghi, name="sapere_cataloghi"),
     path("sapere/copertina/<str:tipo>/<int:pk>/", views_sapere.sapere_copertina, name="sapere_copertina"),
+    path("sapere/apri/<int:pk>/", views_sapere.sapere_apri, name="sapere_apri"),
+    path("sapere/api/ricerca-vuota/", views_sapere.api_sapere_ricerca_vuota, name="api_sapere_ricerca_vuota"),
     path("sapere/<slug:slug>/", views_sapere.sapere_catalogo, name="sapere_catalogo"),
 ]

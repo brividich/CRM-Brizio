@@ -211,6 +211,30 @@ def sapere_catalogo(request, pk: int):
             return redirect("admin_portale:sapere_cataloghi")
         elif azione == "aggiungi_voce":
             _aggiungi_voce(request, catalogo)
+        elif azione == "aggiungi_risorse":
+            ids = [int(i) for i in request.POST.getlist("hub_link_ids") if str(i).isdigit()]
+            gia = set(catalogo.voci.filter(hub_link_id__in=ids).values_list("hub_link_id", flat=True))
+            ordine = catalogo.voci.aggregate(m=Max("ordine"))["m"] or 0
+            nuove = 0
+            for link in HubLink.objects.filter(pk__in=ids).exclude(pk__in=gia).order_by("category__order", "order", "title"):
+                ordine += 10
+                CatalogoVoce.objects.create(catalogo=catalogo, tipo=CatalogoVoce.TIPO_RISORSA, hub_link=link, ordine=ordine)
+                nuove += 1
+            log_action(request, "create", "sapere_catalogo", {"catalogo_id": catalogo.pk, "risorse": ids, "aggiunte": nuove})
+            if nuove:
+                messages.success(request, f"{nuove} risors{'a aggiunta' if nuove == 1 else 'e aggiunte'} al catalogo."
+                                          + (f" {len(gia)} c'erano già." if gia else ""))
+            else:
+                messages.error(request, "Scegli almeno una risorsa che non sia già nel catalogo.")
+        elif azione == "riordina":
+            ids = [int(i) for i in (request.POST.get("voce_ids") or "").split(",") if i.strip().isdigit()]
+            voci = {v.pk: v for v in catalogo.voci.filter(pk__in=ids)}
+            for i, pk in enumerate(ids):
+                if pk in voci:
+                    CatalogoVoce.objects.filter(pk=pk).update(ordine=(i + 1) * 10)
+            from django.http import JsonResponse
+
+            return JsonResponse({"ok": True})
         elif azione.startswith("voce_"):
             voce = get_object_or_404(CatalogoVoce, pk=request.POST.get("voce_id"), catalogo=catalogo)
             if azione == "voce_elimina":
@@ -264,6 +288,7 @@ def sapere_catalogo(request, pk: int):
         "voci": voci,
         "tipi": CatalogoVoce.TIPO_CHOICES,
         "risorse": risorse,
+        "risorse_nel_catalogo": {v["obj"].hub_link_id for v in voci if v["obj"].hub_link_id},
         "guide": sapere.guide_disponibili(ident),
         "accept": COPERTINA_ACCEPT,
         "max_mb": COPERTINA_MAX_MB,

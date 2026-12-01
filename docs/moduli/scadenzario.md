@@ -59,6 +59,7 @@ Registrate in `PROVIDERS` (prima di `generiche`) da `dashboard.scadenze_provider
 | `soc` | azione_correttiva, accettazione_rischio | `security:incidents`, `security:accettazioni_rischio` |
 | `gdpr` | ads_revisione (`AmministratoreSistema`) | `security:registro_log_ads` |
 | `procedure` | assegnazione (le proprie sempre), campagna | `procedure_refresh:campaign_list` |
+| `sapere` | revisione (risorse con «Da rivedere entro», soggetto = responsabile) | `admin_portale:bacheca` |
 
 Ogni raccolta è isolata (`_sicuro`): un modulo rotto non svuota le altre.
 

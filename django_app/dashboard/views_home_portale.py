@@ -1096,6 +1096,7 @@ def _documenti_collegamenti_calcola(role_id, is_admin: bool, preview: bool, sezi
             "slug": cat.slug,
             "more": g["more"],
             "items": [{
+                "pk": l.pk,
                 "title": l.title,
                 "description": l.description,
                 "kind": l.kind,
@@ -1151,6 +1152,7 @@ def _risorse_self_help(request) -> list[dict]:
             "slug": cat.slug,
             "colore": cat.colore or SELF_HELP_COLORE_DEFAULT,
             "items": [{
+                "pk": l.pk,
                 "title": l.title,
                 "description": l.description,
                 "sigla": l.sigla_copertina,
