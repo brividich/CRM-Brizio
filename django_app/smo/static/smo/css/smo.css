@@ -192,5 +192,8 @@ body.theme-dark .smo-barre .smo-barra-v { background:var(--surface-alt); }
 .smo-board .tk2-card { padding:14px; gap:10px; box-shadow:0 1px 2px rgba(15,23,42,.06); }
 .smo-col-vuota { padding:18px 10px; text-align:center; font-size:12.5px; color:#94a3b8; }
 @media (max-width:700px) { .smo-board { grid-template-columns:1fr; } }
-.smo-filtri select { padding-right:32px; min-width:150px; min-height:0; height:38px; }
-.smo-filtri input[type=date] { min-height:0; height:38px; padding:0 10px; }
+.tk2.smo .smo-filtri select { padding:0 34px 0 12px !important; min-width:160px; min-height:0; height:38px; background-position:right 10px center; }
+.tk2.smo .smo-filtri input[type=date] { min-height:0 !important; height:38px; padding:0 10px !important; }
+/* Le tendine diventano Tom Select in tutto il portale: larghezza del contenitore, non del select. */
+.tk2.smo .smo-filtri .ts-wrapper { min-width:175px; width:auto; }
+.tk2.smo .smo-filtri .ts-wrapper .ts-control { min-height:38px; border-radius:10px; }
