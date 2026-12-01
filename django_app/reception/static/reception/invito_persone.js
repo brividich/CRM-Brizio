@@ -18,11 +18,16 @@
       aggiungi.disabled = n >= max;
       if (invia) { invia.textContent = n < 2 ? testoUno : (box.dataset.testoPiu || "Invia i {n} codici").replace("{n}", n); }
     }
+    function collega(riga) {
+      riga.querySelector(".rc-persona-togli").addEventListener("click", function () { riga.remove(); aggiorna(); });
+    }
+    // Righe già scritte dal server («Invita di nuovo» con le persone della visita passata).
+    box.querySelectorAll(".rc-persona").forEach(collega);
     aggiungi.addEventListener("click", function () {
       var riga = modello.content.firstElementChild.cloneNode(true);
       var azienda = document.querySelector(box.dataset.azienda);
       if (azienda && azienda.value) { riga.querySelector("[name=azienda]").value = azienda.value; }
-      riga.querySelector(".rc-persona-togli").addEventListener("click", function () { riga.remove(); aggiorna(); });
+      collega(riga);
       box.appendChild(riga);
       aggiorna();
       riga.querySelector("[name=nome]").focus();

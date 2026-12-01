@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Reception: in «Le tue visite» Cambia o annulla, Invita di nuovo, Arrivati X di N
+- `reception/views_richieste.py`, `urls.py`, `migrations/0015_annuncia_invito_acl.py`: «Cambia o annulla» sugli ospiti attesi (nuovo giorno e ora o annullamento, per un ospite o per tutto l'invito multiplo; solo sui propri inviti), «Invita di nuovo» sulle visite passate (modulo precompilato con le stesse persone e lo stesso motivo).
+- `reception/invito_multiplo.py`, `templates/reception/annuncia.html`, `cruscotto.html`, `_stile.html`: «Arrivati X di N» per gli inviti di gruppo in Oggi e in «Le tue visite».
+- `reception/sale.py`: id della transazione Outlook con il giorno, così la sala si riprenota dopo un cambio di giorno. `static/reception/invito_persone.js`: collega anche le righe già scritte dal server.
+- Guide: `core/guide_moduli/contenuti/fornitori.py`, `fornitori/guida.py`, `docs/moduli/fornitori.md`. Test `reception/test_invito_multiplo.py` (LeTueVisiteTests).
+
 ### Assenze: malattia anche a ore, Giornata lunga 08-18, Certifica presenza al minuto
 - Nuova richiesta «Malattia»: scelta «Giornate intere» (predefinita, 00:00-23:59) o «Solo alcune ore» con ora inizio e fine nello stesso giorno, per chi esce prima e ha il certificato per le ore mancanti (`django_app/assenze/views/richieste.py`, `django_app/assenze/static/assenze/js/richiesta.js`, `django_app/assenze/templates/assenze/pages/richiesta_assenze.html`).
 - Certifica presenza: nuovo orario «Giornata lunga» 08:00-18:00 con pausa pranzo 12:00-14:00 (`django_app/assenze/constants.py`); orari modificabili al minuto invece che a passi di 5 minuti e nota sulla certificazione di una parte della giornata, es. fino al recupero del badge (`django_app/assenze/templates/assenze/partials/_presenza_orari.html`).

@@ -3,7 +3,8 @@
 {% load static %}
 {% block extra_head %}{% include "reception/_stile.html" %}<link rel="stylesheet" href="{% static 'tasks/css/sale_disponibilita.css' %}?v=20261111">{% endblock %}
 {% block extra_scripts %}<script src="{% static 'tasks/js/sale_disponibilita.js' %}?v=20261111" defer></script>
-<script src="{% static 'reception/invito_persone.js' %}?v=20261130b" defer></script>
+<script src="{% static 'reception/invito_persone.js' %}?v=20261201" defer></script>
+<script src="{% static 'reception/pannello.js' %}" defer></script>
 <script nonce="{{ csp_nonce }}">
 (function () {
   // «Ticket o OdL» solo per i motivi di lavoro (Impostazioni della reception).
@@ -64,18 +65,27 @@
   </div>
   {% endif %}
 
-  <div class="rc-card">
+  <div class="rc-card" id="nuovo-ospite">
     <div class="rc-card-head">Nuovo ospite</div>
     <div class="rc-body">
-      <form method="post" class="rc-form">
+      {% if ripeti %}<div class="rc-avviso">Stesse persone e stesso motivo della visita passata: scegli il nuovo giorno.</div>{% endif %}
+      <form method="post" action="{% url 'reception:annuncia' %}" class="rc-form">
         {% csrf_token %}
-        <div class="rc-field"><label for="n-nome">Nome e cognome *</label><input class="rc-input" id="n-nome" name="nome" maxlength="200" required></div>
-        <div class="rc-field"><label for="n-email">Email *</label><input class="rc-input" id="n-email" type="email" name="email" maxlength="255" required></div>
-        <div class="rc-field"><label for="n-azienda">Azienda</label><input class="rc-input" id="n-azienda" name="azienda" maxlength="200"></div>
+        {% with primo=ripeti.persone.0 %}
+        <div class="rc-field"><label for="n-nome">Nome e cognome *</label><input class="rc-input" id="n-nome" name="nome" maxlength="200" required value="{{ primo.nome|default:'' }}"></div>
+        <div class="rc-field"><label for="n-email">Email *</label><input class="rc-input" id="n-email" type="email" name="email" maxlength="255" required value="{{ primo.email|default:'' }}"></div>
+        <div class="rc-field"><label for="n-azienda">Azienda</label><input class="rc-input" id="n-azienda" name="azienda" maxlength="200" value="{{ primo.azienda|default:'' }}"></div>
+        {% endwith %}
         <div class="rc-field rc-field-largo">
           <div class="rc-persone" id="n-altri" data-persone data-max="{{ max_persone }}" data-modello="#n-altro-modello"
                data-aggiungi="#n-aggiungi" data-nota="#n-altri-nota" data-invia="#n-invia" data-azienda="#n-azienda"
-               data-testo-piu="Annuncia e invia i {n} codici"></div>
+               data-testo-piu="Annuncia e invia i {n} codici">{% if ripeti %}{% for a in ripeti.persone|slice:"1:" %}
+            <div class="rc-persona">
+              <div class="rc-field"><label>Nome e cognome *</label><input class="rc-input" name="nome" maxlength="200" required value="{{ a.nome }}"></div>
+              <div class="rc-field"><label>Email *</label><input class="rc-input" type="email" name="email" maxlength="255" required value="{{ a.email }}"></div>
+              <div class="rc-field"><label>Azienda</label><input class="rc-input" name="azienda" maxlength="200" value="{{ a.azienda }}"></div>
+              <button type="button" class="rc-chiudi rc-persona-togli" aria-label="Togli questa persona">×</button>
+            </div>{% endfor %}{% endif %}</div>
           <template id="n-altro-modello">
             <div class="rc-persona">
               <div class="rc-field"><label>Nome e cognome *</label><input class="rc-input" name="nome" maxlength="200" required></div>
@@ -89,7 +99,7 @@
             <span class="rc-piccolo" id="n-altri-nota" hidden>Ognuno riceve il suo codice. Al chiosco chi arriva per primo conferma anche gli altri, ed escono insieme.</span>
           </div>
         </div>
-        <div class="rc-field"><label for="n-motivo">Motivo</label><select class="rc-input" id="n-motivo" name="motivo">{% for c in categorie %}<option value="{{ c.nome }}"{% if c.collega_interventi %} data-lavoro="1"{% endif %}>{{ c.nome }}</option>{% endfor %}</select></div>
+        <div class="rc-field"><label for="n-motivo">Motivo</label><select class="rc-input" id="n-motivo" name="motivo">{% for c in categorie %}<option value="{{ c.nome }}"{% if c.collega_interventi %} data-lavoro="1"{% endif %}{% if ripeti and ripeti.motivo == c.nome %} selected{% endif %}>{{ c.nome }}</option>{% endfor %}</select></div>
         <div class="rc-field"><label for="n-data">Giorno *</label><input class="rc-input" id="n-data" type="date" name="data_visita" min="{{ oggi|date:'Y-m-d' }}" required></div>
         <div class="rc-field"><label for="n-ini">Dalle</label><input class="rc-input" id="n-ini" type="time" name="ora_inizio"></div>
         <div class="rc-field"><label for="n-fine">Alle</label><input class="rc-input" id="n-fine" type="time" name="ora_fine"></div>
@@ -115,7 +125,8 @@
             <td>{{ p.ospite_nome }}{% if p.insieme %}<br><span class="rc-insieme">con {{ p.insieme|join:", " }}</span>{% endif %}</td><td>{{ p.ospite_azienda|default:"—" }}</td>
             <td>{{ p.data_visita|date:"D d/m/Y"|default:"—" }}{% if p.ora_inizio %} {{ p.ora_inizio|time:"H:i" }}{% endif %}{% if p.sala %}<br><span class="rc-muted">{{ p.sala.nome }}</span>{% endif %}</td>
             <td>{{ p.motivo|default:"—" }}</td>
-            <td><span class="rc-pill">Atteso</span><br><span class="rc-codice">{{ p.codice }}</span></td>
+            <td><span class="rc-pill">Atteso</span>{% if p.arrivati %} <span class="rc-pill rc-pill-ok">Arrivati {{ p.arrivati }} di {{ p.totale }}</span>{% endif %}<br><span class="rc-codice">{{ p.codice }}</span>
+              <br><button type="button" class="rc-link" data-apri="#cambia-{{ p.pk }}">Cambia o annulla</button></td>
             <td>{% include "reception/_collega_intervento.html" with r=p cosa="invito" %}</td>
           </tr>
         {% endfor %}
@@ -133,7 +144,7 @@
             <td>{{ v.ospite.nome_completo }}</td><td>{{ v.ditta.nome|default:v.ospite.azienda|default:"—" }}</td>
             <td>{{ v.ingresso|date:"D d/m H:i" }}{% if v.uscita %}–{{ v.uscita|time:"H:i" }}{% endif %}</td>
             <td>{{ v.motivo|default:"—" }}</td>
-            <td><span class="rc-pill">{{ v.get_stato_display }}</span></td>
+            <td><span class="rc-pill">{{ v.get_stato_display }}</span><br><a class="rc-link" href="{% url 'reception:annuncia' %}?ripeti={{ v.pk }}#nuovo-ospite">Invita di nuovo</a></td>
             <td>{% include "reception/_collega_intervento.html" with r=v cosa="visita" %}</td>
           </tr>
         {% endfor %}
@@ -145,4 +156,25 @@
     </div>
   </div>
 </div>
+{% for p in mie_visite %}
+<aside class="rc-pannello" id="cambia-{{ p.pk }}" role="dialog" aria-modal="true" aria-labelledby="cambia-t-{{ p.pk }}" aria-hidden="true">
+  <div class="rc-pannello-testa"><h2 id="cambia-t-{{ p.pk }}">{{ p.ospite_nome }}</h2><button type="button" class="rc-chiudi" data-chiudi aria-label="Chiudi">×</button></div>
+  <div class="rc-pannello-corpo">
+    <form method="post" action="{% url 'reception:annuncia_invito' p.pk %}" class="rc-modulo">
+      {% csrf_token %}
+      <div class="rc-riga rc-riga-3">
+        <div class="rc-field"><label for="c-data-{{ p.pk }}">Nuovo giorno</label><input class="rc-input" id="c-data-{{ p.pk }}" type="date" name="data_visita" min="{{ oggi|date:'Y-m-d' }}" value="{{ p.data_visita|date:'Y-m-d' }}" required></div>
+        <div class="rc-field"><label for="c-ini-{{ p.pk }}">Dalle</label><input class="rc-input" id="c-ini-{{ p.pk }}" type="time" name="ora_inizio" value="{{ p.ora_inizio|time:'H:i' }}"></div>
+        <div class="rc-field"><label for="c-fine-{{ p.pk }}">Alle</label><input class="rc-input" id="c-fine-{{ p.pk }}" type="time" name="ora_fine" value="{{ p.ora_fine|time:'H:i' }}"></div>
+      </div>
+      {% if p.insieme %}<label class="rc-scelta"><input type="checkbox" name="tutti" value="1" checked> Vale anche per {{ p.insieme|join:", " }}</label>{% endif %}
+      <p class="rc-piccolo rc-muted">{% if p.sala %}La sala {{ p.sala.nome }} si riprenota per il nuovo giorno, se è libera. {% endif %}Chi è spostato o annullato riceve una mail; il codice resta lo stesso.</p>
+      <div class="rc-azioni-riga">
+        <button class="rc-btn rc-btn-p" name="azione" value="giorno">Cambia giorno</button>
+        <button class="rc-btn rc-btn-d" name="azione" value="annulla" formnovalidate>Annulla la visita</button>
+      </div>
+    </form>
+  </div>
+</aside>
+{% endfor %}
 {% endblock %}
