@@ -113,6 +113,8 @@ def _voce_risorsa(voce: CatalogoVoce, ident: Identita) -> dict | None:
         "nuova_scheda": bool(link.open_in_new_tab or link.kind == HubLink.KIND_URL),
         "copertina": url_copertina("voce", voce) or url_copertina("risorsa", link),
         "colore": link.category.colore or COLORE_DEFAULT,
+        "icona": link.category.icon,
+        "kind": link.kind,
     }
 
 
@@ -128,6 +130,7 @@ def _voce_guida(voce: CatalogoVoce, ident: Identita) -> dict | None:
         "descrizione": voce.descrizione or guida["sintesi"],
         "sigla": sigla_da_titolo(titolo, voce.sigla),
         "etichetta": "Guida",
+        "icona": "book-open",
         "href": reverse("guida_modulo", args=[guida["slug"]]),
         "nuova_scheda": False,
         "copertina": url_copertina("voce", voce),
@@ -144,6 +147,7 @@ def _voce_collegamento(voce: CatalogoVoce, ident: Identita) -> dict | None:
         "descrizione": voce.descrizione,
         "sigla": sigla_da_titolo(voce.titolo, voce.sigla),
         "etichetta": "Collegamento" if esterno else "Pagina del portale",
+        "icona": "globe" if esterno else "layers",
         "href": voce.url,
         "nuova_scheda": esterno,
         "copertina": url_copertina("voce", voce),

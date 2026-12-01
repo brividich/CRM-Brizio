@@ -20,9 +20,12 @@ from core.audit import log_action
 from core.copertine import (
     COPERTINA_ACCEPT,
     COPERTINA_MAX_MB,
+    MISURA_CATALOGO,
+    MISURA_RISORSA,
     CopertinaNonValida,
     rimuovi_copertina,
     sostituisci_copertina,
+    testo_misura,
 )
 from core.legacy_models import Ruolo
 from core.models import Catalogo, CatalogoRoleAccess, CatalogoVoce, HubLink
@@ -113,6 +116,8 @@ def sapere_cataloghi(request):
         "ruoli": ruoli,
         "accept": COPERTINA_ACCEPT,
         "max_mb": COPERTINA_MAX_MB,
+        "misura_catalogo": testo_misura(MISURA_CATALOGO),
+        "misura_risorsa": testo_misura(MISURA_RISORSA),
         "colore_default": sapere.COLORE_DEFAULT,
     })
 
@@ -292,4 +297,6 @@ def sapere_catalogo(request, pk: int):
         "guide": sapere.guide_disponibili(ident),
         "accept": COPERTINA_ACCEPT,
         "max_mb": COPERTINA_MAX_MB,
+        "misura_catalogo": testo_misura(MISURA_CATALOGO),
+        "misura_risorsa": testo_misura(MISURA_RISORSA),
     })

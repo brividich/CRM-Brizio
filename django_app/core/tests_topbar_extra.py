@@ -47,7 +47,7 @@ class ArricchisciTests(TestCase):
             voce("Scadenzario", "scadenzario", "/scadenze/", order=78),
         ])
         griglia = res["topbar_griglia"]
-        self.assertEqual([a["label"] for a in griglia["aree"]], ["Produzione"])
+        self.assertEqual([a["label"] for a in griglia["aree"] if a["label"] != "Sapere"], ["Produzione"])
         self.assertEqual([v["label"] for v in griglia["dirette"]], ["Scadenzario"])
 
     def test_preferiti_nell_ordine_salvato_e_solo_tra_le_voci_visibili(self):
@@ -59,6 +59,34 @@ class ArricchisciTests(TestCase):
             voce("Scadenzario", "scadenzario", "/scadenze/", order=78),
         ])
         self.assertEqual([v["label"] for v in res["topbar_griglia"]["preferiti"]], ["Scadenzario", "Pianificazione"])
+
+    def test_area_sapere_sempre_presente_con_i_cataloghi_visibili(self):
+        from core.models import Catalogo, CatalogoRoleAccess
+
+        Catalogo.objects.create(titolo="Primo giorno", slug="primo-giorno")
+        riservato = Catalogo.objects.create(titolo="Solo capi", slug="solo-capi")
+        CatalogoRoleAccess.objects.create(catalogo=riservato, legacy_role_id=999)
+        with patch("core.middleware.acl_allows_path", return_value=True):
+            res = self._risultato([voce("KICK-OFF", "tasks", "/tasks/", cat="produzione")])
+            sapere = [a for a in res["topbar_griglia"]["aree"] if a["label"] == "Sapere"][0]
+        etichette = [v["label"] for v in sapere["voci"]]
+        self.assertEqual(etichette[:2], ["Home Sapere", "Tutti i cataloghi"])
+        self.assertIn("Primo giorno", etichette)
+        self.assertNotIn("Solo capi", etichette)
+        self.assertEqual(etichette[-1], "Documenti e collegamenti")
+        self.assertTrue(sapere["voci"][0]["href"].endswith("#sapere"))
+
+    def test_area_sapere_assente_se_nessuna_pagina_e_apribile(self):
+        with patch("core.middleware.acl_allows_path", return_value=False),                 patch("procedure_refresh.libreria.puo_aprire_libreria", return_value=False):
+            res = self._risultato([voce("KICK-OFF", "tasks", "/tasks/", cat="produzione")])
+            aree = [a["label"] for a in res["topbar_griglia"]["aree"]]
+        self.assertNotIn("Sapere", aree)
+
+    def test_preferito_su_una_pagina_sapere(self):
+        UserUiPreference.objects.create(user=self.user, home_prefs={"preferiti": ["sapere:cataloghi"]})
+        with patch("core.middleware.acl_allows_path", return_value=True):
+            res = self._risultato([voce("KICK-OFF", "tasks", "/tasks/", cat="produzione")])
+            self.assertEqual([v["label"] for v in res["topbar_griglia"]["preferiti"]], ["Tutti i cataloghi"])
 
     def test_suggestion_corner_diventa_icona(self):
         res = self._risultato([voce("Suggestion Corner", "suggestion-corner", "/sc/", order=80)])

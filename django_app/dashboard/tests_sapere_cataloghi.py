@@ -53,6 +53,29 @@ class CopertineTests(TestCase):
         self.assertLessEqual(max(img.size), 1200)
         self.assertNotIn(0x010F, img.getexif())
 
+    def test_misura_fissa_ritaglia_al_centro(self):
+        from PIL import Image
+
+        from core.copertine import MISURA_CATALOGO, MISURA_RISORSA
+
+        for misura in (MISURA_RISORSA, MISURA_CATALOGO):
+            out = prepara_copertina(_immagine("lunga.jpg", "JPEG"), misura)
+            self.assertEqual(Image.open(io.BytesIO(out.read())).size, misura)
+
+    def test_misura_per_oggetto(self):
+        from core.copertine import MISURA_CATALOGO, MISURA_RISORSA, misura_per
+
+        self.assertEqual(misura_per(Catalogo(titolo="x")), MISURA_CATALOGO)
+        self.assertEqual(misura_per(HubLink(title="x")), MISURA_RISORSA)
+
+    def test_icona_della_copertina(self):
+        from core.templatetags.ui_icons import icona_sapere
+
+        self.assertIn("<svg", icona_sapere("shield-check"))
+        self.assertIn("<svg", icona_sapere("", "url"))           # riserva per tipo
+        self.assertIn("<svg", icona_sapere("non-esiste", "file"))
+        self.assertIn("📘", icona_sapere("📘"))
+
     def test_png_trasparente_su_fondo_bianco(self):
         from PIL import Image
 

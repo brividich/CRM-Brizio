@@ -186,11 +186,11 @@ body.theme-dark .bz-kind.url{color:#93c5fd}
         <select id="rCat" name="category_id">{% for c in categories %}<option value="{{ c.id }}">{{ c.name }} ({{ c.get_sezione_display }})</option>{% endfor %}</select></div>
       <div class="bz-field bz-wide"><label for="rTitle">Titolo</label><input id="rTitle" name="title" required maxlength="160" placeholder="Es. MOD.187 — Idoneità mansione"></div>
       <div class="bz-field bz-wide"><label for="rDesc">Descrizione</label><input id="rDesc" name="description" maxlength="300" placeholder="Facoltativa: compare sotto il titolo e aiuta la ricerca"></div>
-      <div class="bz-field"><label for="rSigla">Sigla copertina</label><input id="rSigla" name="sigla" maxlength="8" placeholder="Es. VPN · vuota = iniziali"></div>
+      <input type="hidden" id="rSigla" name="sigla">
       <div class="bz-field bz-t-url"><label for="rUrl">Indirizzo esterno</label><input id="rUrl" name="url" type="url" placeholder="https://…"></div>
       <div class="bz-field bz-t-internal"><label for="rRoute">Nome route Django</label><input id="rRoute" name="route_name" placeholder="Es. assenze_menu"></div>
       <div class="bz-field bz-t-file"><label for="rFile" id="rFileL">File (PDF, Office, immagine; max {{ max_mb }} MB)</label><input id="rFile" name="file" type="file" accept="{{ accept_ext }}"></div>
-      <div class="bz-field" id="fCop"><label for="rCop">Copertina (facoltativa)</label><input id="rCop" name="copertina" type="file" accept="{{ accept_copertina }}"></div>
+      <div class="bz-field" id="fCop"><label for="rCop">Copertina (facoltativa · {{ misura_copertina }})</label><input id="rCop" name="copertina" type="file" accept="{{ accept_copertina }}"></div>
       <div class="bz-field"><label for="rRiv">Da rivedere entro</label><input id="rRiv" name="rivedere_entro" type="date"></div>
       <div class="bz-field"><label for="rResp">Responsabile della revisione</label><input id="rResp" name="responsabile" maxlength="120" placeholder="Es. Ufficio IT, RSPP"></div>
       <div class="bz-wide">
@@ -203,7 +203,7 @@ body.theme-dark .bz-kind.url{color:#93c5fd}
     <div class="bz-card-h bz-dlg-ft">
       <button class="bz-btn danger" type="button" id="rElimina" onclick="eliminaRisorsa()">Elimina</button>
       <button class="bz-btn" type="button" id="rVisibile" onclick="cambiaVisibile()">Nascondi</button>
-      <label class="bz-btn" id="rCopEdit">Copertina…<input type="file" accept="{{ accept_copertina }}" hidden onchange="setCover(this)"></label>
+      <label class="bz-btn" id="rCopEdit" title="Immagine di copertina: {{ misura_copertina }}, ritagliata al centro">Copertina…<input type="file" accept="{{ accept_copertina }}" hidden onchange="setCover(this)"></label>
       <span class="sp"></span>
       <button class="bz-btn" type="button" onclick="chiudi('dlgRisorsa')">Annulla</button>
       <button class="bz-btn primary" type="submit">Salva</button>
