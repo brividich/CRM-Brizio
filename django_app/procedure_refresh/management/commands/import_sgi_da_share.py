@@ -60,7 +60,11 @@ _CODE_RE = re.compile(
     r")",
     re.IGNORECASE,
 )
-_REV_RE = re.compile(r"\bRev\.?\s*(\d+)", re.IGNORECASE)
+# «Rev» non preceduto da una lettera: anche «_Rev.0» (l'underscore è un carattere di
+# parola, quindi \b non scattava e «Rev.0» finiva nel titolo con la revisione vuota).
+_REV_RE = re.compile(r"(?<![A-Za-z])Rev\.?[\s_]*(\d+)", re.IGNORECASE)
+# Per toglierlo dal titolo insieme ai separatori attorno («CN_01.21_Rev.4_APPROVATO» → «CN_01.21 APPROVATO»).
+_REV_TITOLO_RE = re.compile(r"[\s_]*(?<![A-Za-z])Rev\.?[\s_]*\d+[\s_]*", re.IGNORECASE)
 _SUPERATO_RE = re.compile(r"(^|[\\/])SUPERAT", re.IGNORECASE)
 
 
@@ -92,7 +96,7 @@ def _fallback_parse(filename: str) -> dict:
     revision = m_rev.group(1) if m_rev else ""
     before = stem[: m_rev.start()] if m_rev else stem
     code = _safe_code(before.strip(" _-.") or stem)
-    title = _norm_spaces(_REV_RE.sub("", stem).strip(" _-.")) or code
+    title = _norm_spaces(_REV_TITOLO_RE.sub(" ", stem).strip(" _-.")) or code
     return {
         "code": code,
         "revision": revision,
@@ -116,7 +120,7 @@ def parse_sgi_filename(filename: str) -> dict | None:
     m_rev = _REV_RE.search(stem)
     revision = m_rev.group(1) if m_rev else ""
     rest = stem[m_code.end():]
-    rest = _REV_RE.sub("", rest)
+    rest = _REV_TITOLO_RE.sub(" ", rest)
     title = _norm_spaces(rest.strip(" _-.")) or code
     upper = code.upper()
     if upper.startswith("MTSI"):
@@ -360,6 +364,7 @@ def upsert_candidate(info: dict) -> tuple[str, bool]:
         file_date = timezone.localdate()
         file_hash = ""
 
+    _adotta_revisione_senza_codice(doc, info)
     rev, rev_created = ProcedureRevision.objects.get_or_create(
         document=doc,
         revision_code=info["revision"],
@@ -394,6 +399,82 @@ def upsert_candidate(info: dict) -> tuple[str, bool]:
         rev.is_current = True
     rev.save()
     return doc_state, rev_created
+
+
+def _adotta_revisione_senza_codice(doc, info: dict) -> bool:
+    """Lo stesso file era entrato con la revisione vuota (nome non letto bene, es. «_Rev.0»):
+    gli si dà il codice giusto invece di creare una «nuova revisione» che non esiste, e si
+    corregge il titolo se conteneva «Rev.N»."""
+    codice = str(info.get("revision") or "")
+    if not codice:
+        return False
+    revisioni = list(doc.revisions.all())
+    if any((r.revision_code or "") == codice for r in revisioni):
+        return False
+    vuota = next(
+        (r for r in revisioni if not (r.revision_code or "").strip() and r.file_name == info.get("file_name")),
+        None,
+    )
+    if vuota is None:
+        return False
+    vuota.revision_code = codice
+    vuota.save(update_fields=["revision_code"])
+    if _REV_RE.search(doc.title or "") and info.get("title"):
+        doc.title = info["title"]
+        doc.save(update_fields=["title", "updated_at"])
+    return True
+
+
+def ripara_revisioni_nel_nome(Documento, Revisione, Assegnazione) -> list[str]:
+    """Corregge i documenti importati prima che «_Rev.N» fosse letto (revisione vuota,
+    «Rev.N» nel titolo o nel codice). Usata dalla migrazione 0018; tocca solo documenti
+    figli dell'import (file dalla cartella, nessuna presa visione, mai assegnati).
+    Ritorna una riga per documento corretto."""
+    fatti: list[str] = []
+    righe = []
+    for doc in Documento.objects.filter(is_active=True):
+        revisioni = list(Revisione.objects.filter(document=doc))
+        cur = next((r for r in revisioni if r.is_current), None)
+        if cur is None or not cur.file_name or cur.source_type != SourceType.FILESERVER:
+            continue
+        if doc.requires_acknowledgement or any(r.source_type != SourceType.FILESERVER for r in revisioni):
+            continue
+        if Assegnazione.objects.filter(revision__document=doc).exists():
+            continue
+        info = parse_sgi_filename(cur.file_name) or _fallback_parse(cur.file_name)
+        if not info["revision"] or (cur.revision_code or "").strip():
+            continue
+        righe.append((doc, cur, info))
+    # La revisione più alta prima: diventa il documento che resta quando due file sono
+    # lo stesso documento in revisioni diverse (es. «PdQ_CN_01.14_Rev.02» e «_Rev.03»).
+    righe.sort(key=lambda t: -_rev_code_to_int(t[2]["revision"]))
+    for doc, cur, info in righe:
+        if info["code"].upper() == doc.code.upper():
+            cur.revision_code = info["revision"]
+            cur.save(update_fields=["revision_code"])
+            if _REV_RE.search(doc.title or ""):
+                doc.title = info["title"]
+                doc.save(update_fields=["title", "updated_at"])
+            fatti.append(f"{doc.code}: revisione {info['revision']}")
+            continue
+        if not _REV_RE.search(doc.code):
+            continue  # codice diverso per altri motivi (codici doppi disambiguati): non è questo errore
+        dest = Documento.objects.filter(code__iexact=info["code"]).first()
+        if dest is None:
+            vecchio = doc.code
+            doc.code = info["code"]
+            doc.title = info["title"]
+            doc.save(update_fields=["code", "title", "updated_at"])
+            cur.revision_code = info["revision"]
+            cur.save(update_fields=["revision_code"])
+            fatti.append(f"{vecchio} → {doc.code} rev. {info['revision']}")
+        elif not Revisione.objects.filter(document=dest, revision_code=info["revision"]).exists():
+            # Revisione più vecchia dello stesso documento: passa sotto quello, non in vigore.
+            Revisione.objects.filter(pk=cur.pk).update(document=dest, revision_code=info["revision"], is_current=False)
+            doc.is_active = False
+            doc.save(update_fields=["is_active", "updated_at"])
+            fatti.append(f"{doc.code} → revisione {info['revision']} di {dest.code} (doppione disattivato)")
+    return fatti
 
 
 def _doc_is_import_child(doc) -> bool:

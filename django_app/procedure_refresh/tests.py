@@ -367,6 +367,59 @@ class ImportSgiDaShareTests(TestCase):
         self.assertTrue(info["code"].startswith("PdQ"))
         self.assertEqual(info["document_type"], "ALTRO")
 
+    def test_parse_rev_dopo_underscore(self):
+        """«MT CN 21_Rev.0 SMS…»: la revisione è 0 e non finisce nel titolo."""
+        parse, fallback = self._parser()
+        info = parse("MT CN 21_Rev.0 SMS - Safety Management System.pdf")
+        self.assertEqual((info["code"], info["revision"], info["title"]), ("MT CN 21", "0", "SMS - Safety Management System"))
+        info = fallback("PdQ_CN_01.14_Rev.03.pdf")
+        self.assertEqual((info["code"], info["revision"]), ("PdQ_CN_01.14", "03"))
+        info = fallback("Quality Plan_PdQ CN_01.21_Rev.4_APPROVATO CC+FR.pdf")
+        self.assertEqual(info["title"], "Quality Plan_PdQ CN_01.21 APPROVATO CC+FR")
+        # parole che contengono «rev» non sono una revisione
+        self.assertEqual(parse("MT CN 30 Prevenzione Rev.2.pdf")["title"], "Prevenzione")
+
+    def test_ripara_documenti_importati_con_rev_vuota(self):
+        from procedure_refresh.management.commands.import_sgi_da_share import ripara_revisioni_nel_nome
+        from procedure_refresh.models import ProcedureAssignment, ProcedureDocument, ProcedureRevision
+
+        def doc(code, title, file_name):
+            d = ProcedureDocument.objects.create(code=code, title=title, document_type="ALTRO", requires_acknowledgement=False)
+            ProcedureRevision.objects.create(document=d, revision_code="", revision_date=date(2025, 5, 12), effective_date=date(2025, 5, 12), source_type="fileserver",
+                                             file_name=file_name, is_current=True)
+            return d
+
+        mt = doc("MT CN 21", "Rev.0 SMS - Safety Management System", "MT CN 21_Rev.0 SMS - Safety Management System.pdf")
+        v2 = doc("PdQ_CN_01.14_Rev.02", "PdQ_CN_01.14_Rev.02", "PdQ_CN_01.14_Rev.02.pdf")
+        v3 = doc("PdQ_CN_01.14_Rev.03", "PdQ_CN_01.14_Rev.03", "PdQ_CN_01.14_Rev.03.pdf")
+        fatti = ripara_revisioni_nel_nome(ProcedureDocument, ProcedureRevision, ProcedureAssignment)
+        self.assertEqual(len(fatti), 3)
+        mt.refresh_from_db()
+        self.assertEqual(mt.title, "SMS - Safety Management System")
+        self.assertEqual(mt.revisions.get().revision_code, "0")
+        v3.refresh_from_db()
+        v2.refresh_from_db()
+        self.assertEqual(v3.code, "PdQ_CN_01.14")
+        self.assertEqual(sorted(v3.revisions.values_list("revision_code", "is_current")), [("02", False), ("03", True)])
+        self.assertFalse(v2.is_active)
+        # rilanciata non cambia altro
+        self.assertEqual(ripara_revisioni_nel_nome(ProcedureDocument, ProcedureRevision, ProcedureAssignment), [])
+
+    def test_sync_non_crea_una_revisione_finta_se_il_file_era_entrato_senza_codice(self):
+        from procedure_refresh.management.commands.import_sgi_da_share import upsert_candidate
+        from procedure_refresh.models import ProcedureDocument, ProcedureRevision
+
+        d = ProcedureDocument.objects.create(code="MT CN 22", title="Rev.0 FOD - Foreign Object Damage", document_type="MT")
+        ProcedureRevision.objects.create(document=d, revision_code="", revision_date=date(2025, 5, 12), effective_date=date(2025, 5, 12), source_type="fileserver",
+                                         file_name="MT CN 22_Rev.0 FOD - Foreign Object Damage.pdf", is_current=True)
+        upsert_candidate({"code": "MT CN 22", "revision": "0", "title": "FOD - Foreign Object Damage",
+                          "document_type": "MT", "category": "", "sezione": "",
+                          "path": "Z:/non-esiste/MT CN 22_Rev.0 FOD - Foreign Object Damage.pdf",
+                          "file_name": "MT CN 22_Rev.0 FOD - Foreign Object Damage.pdf"})
+        d.refresh_from_db()
+        self.assertEqual(list(d.revisions.values_list("revision_code", flat=True)), ["0"])
+        self.assertEqual(d.title, "FOD - Foreign Object Damage")
+
     def _build_share(self, tmp):
         from pathlib import Path
 
