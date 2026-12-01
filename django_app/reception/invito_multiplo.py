@@ -190,14 +190,18 @@ def avviso_da_rimandare(visita: Visita) -> bool:
 
 
 def segna_insieme(inviti) -> list:
-    """Per gli elenchi del pannello: ``p.insieme`` = nomi degli altri del suo invito multiplo."""
+    """Per gli elenchi del pannello: ``p.insieme`` = nomi degli altri del suo invito multiplo,
+    ``p.arrivati`` / ``p.totale`` = quanti del gruppo sono già entrati su quanti sono («Arrivati 2 di 4»)."""
     inviti = list(inviti)
     gruppi = {p.gruppo for p in inviti if p.gruppo}
-    nomi: dict[str, list[tuple[int, str]]] = {}
-    for pk, gruppo, nome in Preregistrazione.objects.filter(gruppo__in=gruppi).values_list("pk", "gruppo", "ospite_nome"):
-        nomi.setdefault(gruppo, []).append((pk, nome))
+    nomi: dict[str, list[tuple[int, str, bool]]] = {}
+    for pk, gruppo, nome, usata in (Preregistrazione.objects.filter(gruppo__in=gruppi)
+                                    .values_list("pk", "gruppo", "ospite_nome", "usata_il")):
+        nomi.setdefault(gruppo, []).append((pk, nome, usata is not None))
     for p in inviti:
-        p.insieme = sorted(n for pk, n in nomi.get(p.gruppo, []) if pk != p.pk) if p.gruppo else []
+        tutti = nomi.get(p.gruppo, []) if p.gruppo else []
+        p.insieme = sorted(n for pk, n, _ in tutti if pk != p.pk)
+        p.arrivati, p.totale = sum(1 for *_, entrato in tutti if entrato), len(tutti)
     return inviti
 
 

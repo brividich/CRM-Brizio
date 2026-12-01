@@ -13,7 +13,7 @@ from django.utils import timezone
 from core.models import UserOnboarding
 
 from . import invito_multiplo, servizi, tasks
-from .models import Cartellino, EventoVisita, Preregistrazione, Visita
+from .models import Cartellino, EventoVisita, Preregistrazione, Referente, Visita
 from .tests import Base
 
 OGGI = timezone.localdate
@@ -186,3 +186,84 @@ class AnnunciaInvitoMultiploTests(Base):
         pagina = self.client.get(reverse("reception:annuncia")).content.decode()
         self.assertIn("+ Aggiungi una persona", pagina)
         self.assertIn("con Bruno Due, Carla Tre", pagina)
+
+
+@override_settings(RECEPTION_NATIVA=True, CHIOSCO_ALLOWED_IPS=["127.0.0.1"], SECURE_SSL_REDIRECT=False)
+class LeTueVisiteTests(Base):
+    """«Cambia o annulla», «Invita di nuovo» e «Arrivati X di N» in «Annuncia una visita»."""
+
+    def setUp(self):
+        super().setUp()
+        user = get_user_model().objects.create_superuser("dip_visite", "dip.visite@example.local", "x")
+        UserOnboarding.objects.get_or_create(user=user, defaults={"completed": True})
+        self.client.force_login(user)
+        self.mio = Referente.objects.create(nome="Dip", cognome="Visite", email="dip.visite@example.local")
+        self.inviti = invito_multiplo.crea_inviti(
+            [{"nome": "Anna Uno", "email": "anna@example.local", "azienda": "Alfa"},
+             {"nome": "Bruno Due", "email": "bruno@example.local", "azienda": "Alfa"},
+             {"nome": "Carla Tre", "email": "carla@example.local", "azienda": "Alfa"}],
+            referente=self.mio, creata_da="test", motivo="Altro", data_visita=OGGI() + timedelta(days=2),
+        )
+        self.url = lambda p: reverse("reception:annuncia_invito", args=[p.pk])
+
+    @patch("reception.mail.invia_invito")
+    def test_cambia_giorno_a_tutto_il_gruppo(self, invia):
+        nuovo = OGGI() + timedelta(days=5)
+        r = self.client.post(self.url(self.inviti[0]), {"azione": "giorno", "tutti": "1", "data_visita": nuovo.isoformat(),
+                                                        "ora_inizio": "10:00"})
+        self.assertEqual(r.status_code, 302)
+        for p in Preregistrazione.objects.all():
+            self.assertEqual(p.data_visita, nuovo)
+            self.assertEqual(timezone.localtime(p.scade_il).date(), nuovo)
+            self.assertNotEqual(p.gruppo, "")
+        self.assertEqual([c.kwargs.get("referente") for c in invia.call_args_list], [True, False, False])
+
+    @patch("reception.mail.invia_invito")
+    def test_cambia_giorno_a_uno_solo_lo_toglie_dal_gruppo(self, invia):
+        nuovo = OGGI() + timedelta(days=5)
+        self.client.post(self.url(self.inviti[1]), {"azione": "giorno", "data_visita": nuovo.isoformat()})
+        bruno = Preregistrazione.objects.get(pk=self.inviti[1].pk)
+        self.assertEqual((bruno.data_visita, bruno.gruppo), (nuovo, ""))
+        self.assertEqual(Preregistrazione.objects.exclude(pk=bruno.pk).filter(data_visita=OGGI() + timedelta(days=2)).count(), 2)
+        self.assertEqual(invia.call_count, 1)
+
+    @patch("reception.mail.invia_invito")
+    def test_giorno_passato_rifiutato(self, invia):
+        self.client.post(self.url(self.inviti[0]), {"azione": "giorno", "data_visita": (OGGI() - timedelta(days=1)).isoformat()})
+        self.assertEqual(Preregistrazione.objects.filter(data_visita=OGGI() + timedelta(days=2)).count(), 3)
+        invia.assert_not_called()
+
+    @patch("reception.mail.invia_annullamento")
+    def test_annulla_tutti_o_uno(self, annulla):
+        self.client.post(self.url(self.inviti[2]), {"azione": "annulla"})
+        self.assertEqual(Preregistrazione.objects.count(), 2)
+        self.client.post(self.url(self.inviti[0]), {"azione": "annulla", "tutti": "1"})
+        self.assertEqual(Preregistrazione.objects.count(), 0)
+        self.assertEqual(annulla.call_count, 3)
+
+    def test_solo_i_propri_inviti(self):
+        (altrui,) = invito_multiplo.crea_inviti([{"nome": "Ospite Altrui", "email": "altrui@example.local"}],
+                                                referente=self.ref, creata_da="test", data_visita=OGGI())
+        r = self.client.post(self.url(altrui), {"azione": "annulla"})
+        self.assertEqual(r.status_code, 403)
+        self.assertTrue(Preregistrazione.objects.filter(pk=altrui.pk).exists())
+
+    def test_pagina_mostra_cambia_e_arrivati(self):
+        Preregistrazione.objects.filter(pk=self.inviti[0].pk).update(usata_il=timezone.now())
+        pagina = self.client.get(reverse("reception:annuncia")).content.decode()
+        self.assertIn("Cambia o annulla", pagina)
+        self.assertIn("Arrivati 1 di 3", pagina)
+        self.assertIn("Vale anche per", pagina)
+
+    def test_invita_di_nuovo_precompila_il_gruppo(self):
+        Cartellino.objects.create(numero="03")
+        Preregistrazione.objects.update(data_visita=OGGI())
+        r = self.client.post(reverse("chiosco:api", args=["prereg-entra"]),
+                             json.dumps({"code": self.inviti[0].codice, "gdpr_consent": True}), content_type="application/json").json()
+        self.assertTrue(r["success"])
+        visita = Visita.objects.get()
+        pagina = self.client.get(reverse("reception:annuncia") + f"?ripeti={visita.pk}").content.decode()
+        self.assertIn('value="Anna Uno"', pagina)
+        self.assertIn('value="bruno@example.local"', pagina)
+        self.assertIn('value="Carla Tre"', pagina)
+        self.assertIn("Stesse persone e stesso motivo", pagina)
