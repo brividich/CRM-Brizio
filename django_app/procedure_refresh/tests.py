@@ -375,9 +375,65 @@ class ImportSgiDaShareTests(TestCase):
         info = fallback("PdQ_CN_01.14_Rev.03.pdf")
         self.assertEqual((info["code"], info["revision"]), ("PdQ_CN_01.14", "03"))
         info = fallback("Quality Plan_PdQ CN_01.21_Rev.4_APPROVATO CC+FR.pdf")
-        self.assertEqual(info["title"], "Quality Plan_PdQ CN_01.21 APPROVATO CC+FR")
+        self.assertEqual(info["title"], "Quality Plan_PdQ CN_01.21")
         # parole che contengono «rev» non sono una revisione
         self.assertEqual(parse("MT CN 30 Prevenzione Rev.2.pdf")["title"], "Prevenzione")
+
+    def test_parse_revisioni_scritte_in_altro_modo(self):
+        _, fallback = self._parser()
+        casi = {
+            "MO-ID-009.24 R03_Firmato.pdf": ("MO-ID-009.24", "03", "MO-ID-009.24"),
+            "MO-ID-009.24 Annesso 1 REV.04.pdf": ("MO-ID-009.24 Annesso 1", "04", "MO-ID-009.24 Annesso 1"),
+            "DPD_MBD - Prova Srl_Issue 0.pdf": ("DPD_MBD - Prova Srl", "0", "DPD_MBD - Prova Srl"),
+            "PAI_2024_Mod_P005_ed_5_CAR_2024.pdf": ("PAI_2024_Mod_P005", "5", "PAI_2024_Mod_P005 CAR_2024"),
+            "2024_DVR Prova rev00.pdf": ("2024_DVR Prova", "00", "2024_DVR Prova"),
+        }
+        for nome, atteso in casi.items():
+            info = fallback(nome)
+            self.assertEqual((info["code"], info["revision"], info["title"]), atteso, nome)
+        # «ed» e «R» dentro le parole o senza cifre non sono revisioni
+        self.assertEqual(fallback("Selezione ed Assunzione.pdf")["revision"], "")
+        self.assertEqual(fallback("Registro OFI_NC.pdf")["title"], "Registro OFI_NC")
+
+    def test_parse_codici_uniformi_e_titoli_senza_stato_della_copia(self):
+        parse, fallback = self._parser()
+        info = parse("Mod.088 - CIS - A - Certificato Ispezione CND Rev.1.pdf")
+        self.assertEqual(info["code"], "MOD.088")
+        self.assertEqual(parse("Mod. 016 - RID Rev.2.pdf")["code"], "MOD.016")
+        self.assertEqual(fallback("PdQ CN_01.2020 Rev.23_LF.pdf")["title"], "PdQ CN_01.2020")
+        self.assertEqual(fallback("PdQ CN_01.2025 Rev.5 (SAMP-T)_Approved.pdf")["title"], "PdQ CN_01.2025 (SAMP-T)")
+        self.assertEqual(fallback("PdQ_CN_01_2026 Prova Rev.0 - Approvato.pdf")["title"], "PdQ_CN_01_2026 Prova")
+        self.assertEqual(fallback("Doc 1 Prova SrL - Rev.5_APPROVATO.pdf")["title"], "Doc 1 Prova SrL")
+
+    def test_uniforma_nomi_documenti(self):
+        from procedure_refresh.management.commands.import_sgi_da_share import uniforma_nomi_documenti
+        from procedure_refresh.models import ProcedureDocument
+
+        a = ProcedureDocument.objects.create(code="Mod.077", title="Scheda prova", document_type="ALTRO")
+        b = ProcedureDocument.objects.create(code="PdQ CN_01.23", title="PdQ CN_01.23 _Approvato", document_type="ALTRO")
+        c = ProcedureDocument.objects.create(code="MOD.200", title="Registro OFI_NC", document_type="ALTRO")
+        self.assertEqual(len(uniforma_nomi_documenti(ProcedureDocument)), 2)
+        a.refresh_from_db(); b.refresh_from_db(); c.refresh_from_db()
+        self.assertEqual((a.code, b.title, c.title), ("MOD.077", "PdQ CN_01.23", "Registro OFI_NC"))
+        self.assertEqual(uniforma_nomi_documenti(ProcedureDocument), [])
+
+    def test_ripara_copia_firmata_della_stessa_revisione(self):
+        from procedure_refresh.management.commands.import_sgi_da_share import ripara_revisioni_nel_nome
+        from procedure_refresh.models import ProcedureAssignment, ProcedureDocument, ProcedureRevision
+
+        def doc(code, rev, file_name):
+            d = ProcedureDocument.objects.create(code=code, title=code, document_type="ALTRO", requires_acknowledgement=False)
+            ProcedureRevision.objects.create(document=d, revision_code=rev, revision_date=date(2025, 5, 12),
+                                             effective_date=date(2025, 5, 12), source_type="fileserver",
+                                             file_name=file_name, is_current=True)
+            return d
+
+        base = doc("MO-ID-009.24 Annesso 1", "04", "MO-ID-009.24 Annesso 1 REV.04.pdf")
+        firmata = doc("MO-ID-009.24 Annesso 1 R04_Firmato", "", "MO-ID-009.24 Annesso 1 R04_Firmato.pdf")
+        ripara_revisioni_nel_nome(ProcedureDocument, ProcedureRevision, ProcedureAssignment)
+        firmata.refresh_from_db()
+        self.assertFalse(firmata.is_active)
+        self.assertEqual(base.revisions.get(is_current=True).file_name, "MO-ID-009.24 Annesso 1 R04_Firmato.pdf")
 
     def test_ripara_documenti_importati_con_rev_vuota(self):
         from procedure_refresh.management.commands.import_sgi_da_share import ripara_revisioni_nel_nome

@@ -60,11 +60,46 @@ _CODE_RE = re.compile(
     r")",
     re.IGNORECASE,
 )
-# «Rev» non preceduto da una lettera: anche «_Rev.0» (l'underscore è un carattere di
-# parola, quindi \b non scattava e «Rev.0» finiva nel titolo con la revisione vuota).
-_REV_RE = re.compile(r"(?<![A-Za-z])Rev\.?[\s_]*(\d+)", re.IGNORECASE)
-# Per toglierlo dal titolo insieme ai separatori attorno («CN_01.21_Rev.4_APPROVATO» → «CN_01.21 APPROVATO»).
-_REV_TITOLO_RE = re.compile(r"[\s_]*(?<![A-Za-z])Rev\.?[\s_]*\d+[\s_]*", re.IGNORECASE)
+# Revisione nel nome, nei modi in cui la scrive la cartella SGI: «Rev.4», «_Rev.0» (l'underscore
+# è un carattere di parola, quindi \b non scattava), «REV.04», «rev00», «R04_Firmato», «Issue 0»,
+# «ed_5». Mai dentro una parola («Revisione», «Selezione ed Assunzione»: dopo serve una cifra).
+_REV_TOKEN = (
+    r"(?:(?<![A-Za-z])(?:Rev\.?|Issue|Ed\.?)[\s_]*(?P<n1>\d+)"
+    r"|(?<![A-Za-z0-9])R(?P<n2>\d{2})(?![0-9]))"
+)
+_REV_RE = re.compile(_REV_TOKEN, re.IGNORECASE)
+# Per toglierla dal titolo con i separatori attorno e le sigle di chi ha firmato subito dopo
+# («CN_01.21_Rev.4_APPROVATO» → «CN_01.21 APPROVATO», «CN_01.2020 Rev.23_LF» → «CN_01.2020»).
+_REV_TITOLO_RE = re.compile(r"[\s_]*" + _REV_TOKEN + r"(?-i:(?:_[A-Z]{2}(?![A-Za-z]))*)[\s_]*", re.IGNORECASE)
+# Stato della copia in coda al nome («_firmato», «- Approvato», «_APPROVATO CC+FR», «_Approved»):
+# non fa parte del titolo.
+_SUFFISSO_STATO_RE = re.compile(
+    r"[\s_\-]*(?<![A-Za-z])(?:firmat[oa]|approvat[oa]|approved|signed)(?-i:(?:\s+[A-Z]{1,3}(?:\+[A-Z]{1,3})*)?)\s*$",
+    re.IGNORECASE,
+)
+# Prefissi dei codici SGI: sempre maiuscoli («Mod.016» → «MOD.016»).
+_PREFISSO_CODICE_RE = re.compile(r"^(MTSI|MT|IDOR|IDPR|IDP|MOD|MSG|MQ|PQ|PG|IO)(?=[\s.\d])", re.IGNORECASE)
+
+
+def _numero_rev(m) -> str:
+    return (m.group("n1") or m.group("n2") or "") if m else ""
+
+
+def pulisci_titolo(titolo: str) -> str:
+    """Titolo senza revisione, sigle e stato della copia («_firmato», «Approvato»)."""
+    t = _REV_TITOLO_RE.sub(" ", titolo or "")
+    prima = None
+    while prima != t:
+        prima = t
+        t = _SUFFISSO_STATO_RE.sub("", t).rstrip(" _-.")
+    return re.sub(r"\s+", " ", t.strip(" _-.")).strip()
+
+
+def uniforma_codice(codice: str) -> str:
+    """Prefisso del codice SGI in maiuscolo; il resto com'è."""
+    return _PREFISSO_CODICE_RE.sub(lambda m: m.group(1).upper(), codice or "", count=1)
+
+
 _SUPERATO_RE = re.compile(r"(^|[\\/])SUPERAT", re.IGNORECASE)
 
 
@@ -78,7 +113,7 @@ def _safe_code(text: str) -> str:
     Per i fallback (nome file lungo) tronca e aggiunge un suffisso hash così resta
     univoco anche dopo il taglio.
     """
-    code = re.sub(r"\.\s+", ".", _norm_spaces(text))  # "MOD. 093" -> "MOD.093"
+    code = uniforma_codice(re.sub(r"\.\s+", ".", _norm_spaces(text)))  # "Mod. 093" -> "MOD.093"
     if len(code) <= 50:
         return code
     suffix = "~" + hashlib.sha1(text.encode("utf-8"), usedforsecurity=False).hexdigest()[:6]
@@ -93,10 +128,10 @@ def _fallback_parse(filename: str) -> dict:
     """
     stem = Path(filename).stem.lstrip("_ ").strip()
     m_rev = _REV_RE.search(stem)
-    revision = m_rev.group(1) if m_rev else ""
+    revision = _numero_rev(m_rev)
     before = stem[: m_rev.start()] if m_rev else stem
-    code = _safe_code(before.strip(" _-.") or stem)
-    title = _norm_spaces(_REV_TITOLO_RE.sub(" ", stem).strip(" _-.")) or code
+    code = _safe_code(_SUFFISSO_STATO_RE.sub("", before).strip(" _-.") or stem)
+    title = pulisci_titolo(stem) or code
     return {
         "code": code,
         "revision": revision,
@@ -118,10 +153,8 @@ def parse_sgi_filename(filename: str) -> dict | None:
         return None
     code = _safe_code(m_code.group("code"))
     m_rev = _REV_RE.search(stem)
-    revision = m_rev.group(1) if m_rev else ""
-    rest = stem[m_code.end():]
-    rest = _REV_TITOLO_RE.sub(" ", rest)
-    title = _norm_spaces(rest.strip(" _-.")) or code
+    revision = _numero_rev(m_rev)
+    title = pulisci_titolo(stem[m_code.end():]) or code
     upper = code.upper()
     if upper.startswith("MTSI"):
         doc_type = DocumentType.MTSI
@@ -223,7 +256,7 @@ def dedup_candidates(parsed: list[dict]) -> tuple[list[dict], list[dict]]:
         # controllata, PROCEDURE_REFRESH_SGI_PREFER_PDF) e poi il nome file.
         per_title_winners: list[dict] = []
         for group in by_title.values():
-            ordered = sorted(group, key=lambda d: (_rev_int(d), _pdf_rank(d), d["file_name"]))
+            ordered = sorted(group, key=lambda d: (_rev_int(d), _pdf_rank(d), _firmato_rank(d), d["file_name"]))
             winner = ordered[-1]
             per_title_winners.append(winner)
             for it in ordered[:-1]:
@@ -277,6 +310,12 @@ def _pdf_rank(info: dict) -> int:
     if not getattr(settings, "PROCEDURE_REFRESH_SGI_PREFER_PDF", True):
         return 0
     return int(str(info.get("file_name", "")).lower().endswith(".pdf"))
+
+
+def _firmato_rank(info: dict) -> int:
+    """1 per la copia firmata/approvata (a parità di revisione vince lei: «R04_Firmato» su «REV.04»)."""
+    return int(bool(_SUFFISSO_STATO_RE.search(Path(str(info.get("file_name", ""))).stem)
+                    or re.search(r"(?i)(?<![a-z])(firmat[oa]|approvat[oa]|approved)(?![a-z])", str(info.get("file_name", "")))))
 
 
 def scan_share_candidates(
@@ -468,12 +507,47 @@ def ripara_revisioni_nel_nome(Documento, Revisione, Assegnazione) -> list[str]:
             cur.revision_code = info["revision"]
             cur.save(update_fields=["revision_code"])
             fatti.append(f"{vecchio} → {doc.code} rev. {info['revision']}")
-        elif not Revisione.objects.filter(document=dest, revision_code=info["revision"]).exists():
-            # Revisione più vecchia dello stesso documento: passa sotto quello, non in vigore.
-            Revisione.objects.filter(pk=cur.pk).update(document=dest, revision_code=info["revision"], is_current=False)
+        else:
+            stessa = Revisione.objects.filter(document=dest, revision_code=info["revision"]).first()
+            if stessa is not None:
+                # Stessa revisione, altra copia (es. «R04_Firmato» accanto a «REV.04»): resta
+                # un documento solo e la revisione punta alla copia firmata.
+                if stessa.source_type == SourceType.FILESERVER and not Assegnazione.objects.filter(revision=stessa).exists():
+                    Revisione.objects.filter(pk=stessa.pk).update(
+                        source_path=cur.source_path, file_name=cur.file_name, file_hash=cur.file_hash
+                    )
+                esito = f"{doc.code} → stessa revisione {info['revision']} di {dest.code} (doppione disattivato)"
+            else:
+                corrente = Revisione.objects.filter(document=dest, is_current=True).first()
+                in_vigore = corrente is None or _rev_code_to_int(info["revision"]) > _rev_code_to_int(corrente.revision_code)
+                if in_vigore:
+                    Revisione.objects.filter(document=dest).update(is_current=False)
+                Revisione.objects.filter(pk=cur.pk).update(document=dest, revision_code=info["revision"], is_current=in_vigore)
+                esito = f"{doc.code} → revisione {info['revision']} di {dest.code} (doppione disattivato)"
             doc.is_active = False
             doc.save(update_fields=["is_active", "updated_at"])
-            fatti.append(f"{doc.code} → revisione {info['revision']} di {dest.code} (doppione disattivato)")
+            fatti.append(esito)
+    return fatti
+
+
+def uniforma_nomi_documenti(Documento) -> list[str]:
+    """Prefissi dei codici in maiuscolo («Mod.016» → «MOD.016») e titoli senza revisione,
+    sigle e stato della copia («_firmato», «- Approvato»). Usata dalla migrazione 0019."""
+    fatti: list[str] = []
+    for doc in Documento.objects.filter(is_active=True):
+        campi = []
+        codice = uniforma_codice(doc.code)
+        if codice != doc.code and not Documento.objects.filter(code=codice).exclude(pk=doc.pk).exists():
+            fatti.append(f"codice {doc.code} → {codice}")
+            doc.code = codice
+            campi.append("code")
+        titolo = pulisci_titolo(doc.title)
+        if titolo and titolo != doc.title:
+            fatti.append(f"titolo di {doc.code}: «{doc.title}» → «{titolo}»")
+            doc.title = titolo
+            campi.append("title")
+        if campi:
+            doc.save(update_fields=[*campi, "updated_at"])
     return fatti
 
 

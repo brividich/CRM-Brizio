@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### CN-SGI: revisioni scritte in altro modo, codici uniformi, titoli senza «_firmato»
+- Il parser dei nomi file legge come revisione anche «R04_Firmato», «Issue 0», «ed_5», «rev00» (mai dentro una parola), toglie dal titolo le sigle dopo la revisione («Rev.23_LF») e lo stato della copia in coda («_firmato», «- Approvato», «_APPROVATO CC+FR», «_Approved»); prefissi dei codici sempre maiuscoli («Mod.016» → «MOD.016»). A parità di revisione vince la copia firmata. `procedure_refresh/management/commands/import_sgi_da_share.py` (`_REV_TOKEN`, `pulisci_titolo`, `uniforma_codice`, `_firmato_rank`, `ripara_revisioni_nel_nome` gestisce anche la copia della stessa revisione e la revisione più recente, `uniforma_nomi_documenti`).
+- Migrazione `procedure_refresh 0019_uniforma_codici_titoli`: in produzione 19 codici «Mod.» → «MOD.» e i titoli con «_firmato»/«Approvato»; la 0018 (stesso parser) sistema le revisioni di MO-ID-009.24 (R03/R04 firmate, doppioni disattivati), DPD_MBD (Issue 0), PAI_2024 (ed. 5). Test in `procedure_refresh/tests.py`.
+
 ### Anagrafica: import HR TOOLS legge titolo di studio, patente, città e domicilio
 - `import_dipendenti_xlsx` (`django_app/anagrafica/management/commands/import_dipendenti_xlsx.py`): «Titolo di studio» a testo libero ricondotto al livello dell'HUB (`_norm_titolo`), con report dei testi non riconosciuti; «Patente di guida B» = Sì accende «Patente auto» senza mai spegnerla; «Città di Residenza» (prima la colonna non veniva letta per la «à»), domicilio (indirizzo, civico, città, CAP, nazione) e «Numero di Cellulare» se manca il telefono. Vale anche per `--solo-vuoti`.
 - Scheda `docs/moduli/anagrafica.md`. Test: `django_app/anagrafica/tests_import_omonimi.py`. Nessuna migrazione.
