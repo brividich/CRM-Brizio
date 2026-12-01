@@ -9,6 +9,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione del giorno: il corso è uno solo, esiti chiari, «Da richiamare»
+- Una riga per giorno, persona e corso, che la persona lo segua dal portale, dal link pubblico o dalla lezione online: «Come» elenca le strade usate (es. «Portale + Link pubblico»). Prima la stessa persona compariva due volte.
+- Esiti: Superato col punteggio, Completato, Non superato, Presente in aula, Presenza parziale, Iniziato; ogni giorno diviso in «Superati o completati», «Non superati», «Iniziati, non finiti»; con più tentativi vale il migliore e la nota dice quanti. Chi riapre un corso già completato non compare più.
+- «Da richiamare»: test non superato nei 7 giorni prima del periodo e non ancora ripassato (chi non ha superato nel periodo è già in «Non superati»), in pagina e nella mail.
+- Pagina: periodi pronti (ultimo giorno lavorativo, ultimi 7 giorni, questo mese, mese scorso), filtri Esito e Persona, numeri cliccabili, pulsante «Abbina» sulle righe del link pubblico non riconosciute. Excel di pagina e mail con le stesse colonne (Esito, Punteggio, Tentativi, Come…).
+- Mail: oggetto con i superati («[FORMAZIONE] 5 superati, 1 non superato – data»), sezioni per esito, iniziati in una riga compatta.
+- File: `django_app/anagrafica/services/formazione_giorno.py`, `services/formazione_giorno_mail.py`, `views_formazione_giorno.py`, `exports_formazione.py`, `templates/anagrafica/pages/formazione_giorno.html`, `formazione_online_guida.html`, `tests_formazione_giorno.py`, `core/guide_moduli/contenuti/anagrafica.py`, `dashboard/templates/dashboard/pages/home_portale.html`, `dashboard/templates/dashboard/partials/widget_body.html`, `docs/moduli/anagrafica.md`.
+
 ### Pacchetto: un solo comando (`pacchetto.ps1`)
 - Nuovo `pacchetto.ps1` nella radice del repo: `& "C:\Dev\Portale Novicrom\pacchetto.ps1"` da qualunque cartella. Fa sempre gli stessi passi: trova il checkout principale, `git fetch`, controlla i prerequisiti (venv, PyInstaller, spec del wizard, doc non versionati, DB di test già migrato, che prepara da `C:\Dev\pn-mockup-db` se manca), toglie gli export `pn-pkg-*` rimasti dai tentativi falliti, lancia `package-release.ps1` preso da `origin/release/prod` (non la copia locale), verifica che `BUILD_INFO.json` nello zip abbia il commit di `origin/release/prod` e stampa cosa serve al deploy (migrazioni nuove per app, collectstatic, wizard, tag) rispetto al commit in produzione.
 - `package-release.ps1`: nuovi `-RepoRoot` (checkout da cui prendere venv, artefatti e cache del DB) e `-SoloBranch` (impacchetta il commit del ramo senza guardare la cartella di lavoro: niente più `-Force` per i file di altre sessioni, `BUILD_INFO` resta pulito).
