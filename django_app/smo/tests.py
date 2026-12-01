@@ -6,13 +6,23 @@ from datetime import date, timedelta
 from django.urls import reverse
 from django.utils import timezone
 
+import io
+import shutil
+import tempfile
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from PIL import Image
+
+from anagrafica.models import DipendenteRuoloOperativo, RuoloOperativo
+from core.legacy_models import AnagraficaDipendente
 from core.models import PermissionDefinition, UserPermissionGrant
 from tasks.tests_utils import TasksBaseTestCase, _create_user_with_legacy
+from timbri.models import OperatoreTimbri, RegistroTimbro, RegistroTimbroImmagine
 
 from . import report as rep
 from . import services as sv
-from .acl_bootstrap import PERM_ESEGUI, PERM_REDIGI, PERM_VERIFICA, PERM_VIEW, bootstrap_smo_acl
-from .models import SchedaModifica as SMO, SmoEvento, SmoImpostazioni
+from .acl_bootstrap import PERM_VIEW, bootstrap_smo_acl
+from .models import SchedaModifica as SMO, SmoEvento, SmoFirma, SmoImpostazioni
 
 S = SMO.Stato
 
@@ -25,31 +35,74 @@ def _dati(**extra):
     return d
 
 
+def _png(colore=(20, 40, 160, 255)) -> SimpleUploadedFile:
+    buf = io.BytesIO()
+    Image.new("RGBA", (40, 16), colore).save(buf, format="PNG")
+    return SimpleUploadedFile("img.png", buf.getvalue(), content_type="image/png")
+
+
 class SmoBase(TasksBaseTestCase):
+    """Chi firma lo decide il ruolo dell'anagrafica (Impostazioni SMO); il permesso serve solo a vedere."""
+
     def setUp(self):
         super().setUp()
+        self.tmp = tempfile.mkdtemp(prefix="smo-firme-")
+        self._storage_orig = []
+        for campo in (RegistroTimbroImmagine._meta.get_field("image"), SmoFirma._meta.get_field("immagine_firma"),
+                      SmoFirma._meta.get_field("immagine_timbro")):
+            st = campo.storage
+            self._storage_orig.append((st, dict(st.__dict__)))
+            st.__dict__["base_location"] = self.tmp
+            st.__dict__["location"] = self.tmp
         bootstrap_smo_acl(force=True)
+        self.r_red = RuoloOperativo.objects.create(nome="Redattore prova", sigla="REDT")
+        self.r_ese = RuoloOperativo.objects.create(nome="Esecutore prova", sigla="ESET")
+        self.r_cqu = RuoloOperativo.objects.create(nome="Controllo prova", sigla="CQUT")
         self.admin = _create_user_with_legacy(username="smo-adm", legacy_user_id=901, role_id=1, role_name="admin")
-        self.redattore = self._utente("smo-red", 902, PERM_REDIGI)
-        self.cam = self._utente("smo-cam", 903, PERM_ESEGUI)
-        self.cam2 = self._utente("smo-cam2", 906, PERM_ESEGUI)
-        self.cqu = self._utente("smo-cqu", 904, PERM_VERIFICA)
+        self.redattore = self._utente("smo-red", 902, self.r_red)
+        self.cam = self._utente("smo-cam", 903, self.r_ese)
+        self.cam2 = self._utente("smo-cam2", 906, self.r_ese)
+        self.cqu = self._utente("smo-cqu", 904, self.r_cqu)
         self.lettore = self._utente("smo-let", 905)
         imp = SmoImpostazioni.attuali()
-        imp.esecutori.set([self.cam, self.cam2])
-        imp.verificatori.set([self.cqu])
+        imp.ruoli_redattore.set([self.r_red])
+        imp.ruoli_esecutore.set([self.r_ese])
+        imp.ruoli_verificatore.set([self.r_cqu])
         imp.avvisi_email = False
         imp.save()
         self._refresh_acl_cache()
 
-    def _utente(self, username, lid, *perm):
+    def tearDown(self):
+        for st, orig in self._storage_orig:
+            st.__dict__.clear()
+            st.__dict__.update(orig)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+        super().tearDown()
+
+    def _utente(self, username, lid, *ruoli):
         u = _create_user_with_legacy(username=username, legacy_user_id=lid, role_id=2, role_name="operatore")
         u.first_name, u.last_name = "Prova", username.split("-")[-1].title()
         u.save()
-        for code in (PERM_VIEW, *perm):
-            self.assertTrue(PermissionDefinition.objects.filter(code=code).exists())
-            UserPermissionGrant.objects.create(legacy_user_id=lid, permission_id=code, enabled=True)
+        self.assertTrue(PermissionDefinition.objects.filter(code=PERM_VIEW).exists())
+        UserPermissionGrant.objects.create(legacy_user_id=lid, permission_id=PERM_VIEW, enabled=True)
+        anag = AnagraficaDipendente.objects.create(nome="Prova", cognome=u.last_name, utente_id=lid, aliasusername=username)
+        for r in ruoli:
+            DipendenteRuoloOperativo.objects.create(legacy_anagrafica_id=anag.id, ruolo=r)
+        u.anag_id = anag.id
         return u
+
+    def _timbro(self, user, codice="CNO T01", *, timbro=True) -> RegistroTimbro:
+        op, _ = OperatoreTimbri.objects.get_or_create(legacy_anagrafica_id=user.anag_id,
+                                                      defaults={"nome": user.last_name, "cognome": user.first_name})
+        reg = RegistroTimbro.objects.create(operatore=op, codice_timbro=codice, tipo_timbro=RegistroTimbro.TIPO_FISICO_E_DIGITALE)
+        RegistroTimbroImmagine.objects.create(registro=reg, variante="FIRMA", image=_png())
+        if timbro:
+            RegistroTimbroImmagine.objects.create(registro=reg, variante="TIMBRO", image=_png((200, 30, 30, 255)))
+        return reg
+
+    def _firma(self, user, scelta="TIMBRO_FIRMA", reg=None) -> dict:
+        reg = reg or RegistroTimbro.objects.filter(operatore__legacy_anagrafica_id=user.anag_id).first() or self._timbro(user)
+        return {"scelta": f"{reg.pk}:{scelta}", "segreto": "pass12345", "dichiarazione": "1"}
 
     def _smo(self, **extra) -> SMO:
         return sv.crea(_dati(**extra), self.redattore, emetti=False)
@@ -148,8 +201,15 @@ class VistePermessiTest(SmoBase):
             "motivazione": "richiesta cliente", "descrizione": "aggiungere sbavatura", "azione": "emetti",
             "esecutore": str(self.cam.pk)})
         smo = SMO.objects.get()
-        self.assertRedirects(r, reverse("smo:dettaglio", args=[smo.pk]))
-        self.assertEqual((smo.stato, smo.esecutore, smo.pn), (S.DA_ESEGUIRE, self.cam, "PN-PROVA-2"))
+        # «Salva e firma»: resta bozza e porta alla firma con il timbro nella scheda
+        self.assertRedirects(r, reverse("smo:dettaglio", args=[smo.pk]) + "#azione", fetch_redirect_response=False)
+        self.assertEqual((smo.stato, smo.esecutore, smo.pn), (S.BOZZA, self.cam, "PN-PROVA-2"))
+        self.client.post(reverse("smo:azione", args=[smo.pk]), {"tipo": "emetti", **self._firma(self.redattore)})
+        smo.refresh_from_db()
+        self.assertEqual(smo.stato, S.DA_ESEGUIRE)
+        f = smo.firme.get()
+        self.assertEqual((f.casella, f.variante, f.codice_timbro), ("REDATTORE", "TIMBRO_FIRMA", "CNO T01"))
+        self.assertTrue(f.immagine_firma and f.immagine_timbro)
 
     def test_form_senza_tipologia_rifiutato(self):
         self.client.force_login(self.redattore)
@@ -162,11 +222,16 @@ class VistePermessiTest(SmoBase):
         smo = self._smo()
         sv.emetti_smo(smo, self.redattore)
         self.client.force_login(self.cam)
-        self.client.post(reverse("smo:azione", args=[smo.pk]), {"tipo": "esegui", "esito": "fatto", "revisione_dopo": "R2"})
+        self.client.post(reverse("smo:azione", args=[smo.pk]), {"tipo": "esegui", "esito": "fatto", "revisione_dopo": "R2",
+                                                                **self._firma(self.cam, "FIRMA")})
         self.client.force_login(self.cqu)
-        self.client.post(reverse("smo:azione", args=[smo.pk]), {"tipo": "verifica", "esito": "CONFORME", "note": ""})
+        self.client.post(reverse("smo:azione", args=[smo.pk]), {"tipo": "verifica", "esito": "CONFORME", "note": "",
+                                                                **self._firma(self.cqu)})
         smo.refresh_from_db()
         self.assertEqual(smo.stato, S.CHIUSA)
+        self.assertEqual(list(smo.firme.values_list("casella", flat=True)), ["ESECUTORE", "CQU"])
+        pdf = self.client.get(reverse("smo:pdf", args=[smo.pk]))
+        self.assertTrue(pdf.content.startswith(b"%PDF"))
 
     def test_pdf_elenco_export_report(self):
         smo = self._smo()
@@ -290,7 +355,8 @@ class IntegritaTest(SmoBase):
         sv.emetti_smo(smo, self.redattore)
         sv.esegui(smo, self.cam, esito="fatto", revisione_dopo="R1")
         self.client.force_login(self.cam2)
-        r = self.client.post(reverse("smo:azione", args=[smo.pk]), {"tipo": "esegui", "esito": "anche io", "revisione_dopo": "R9"})
+        r = self.client.post(reverse("smo:azione", args=[smo.pk]), {"tipo": "esegui", "esito": "anche io", "revisione_dopo": "R9",
+                                                                    **self._firma(self.cam2)})
         self.assertRedirects(r, reverse("smo:dettaglio", args=[smo.pk]))
         smo.refresh_from_db()
         self.assertEqual((smo.eseguita_da, smo.revisione_dopo), (self.cam, "R1"))
@@ -342,3 +408,192 @@ class MieAttivitaTest(SmoBase):
         self.assertEqual([v["code"] for v in sezione(self.cqu)["items"]], [da_ver.numero])
         self.assertIsNone(sezione(self.lettore))
 
+
+
+class SuggerimentiTest(SmoBase):
+    """Suggerimenti del form: P/N dal catalogo, scheda del P/N, programmi già usati; JSON 403 a chi non redige."""
+
+    def setUp(self):
+        super().setUp()
+        from attrezzature.models import Attrezzatura
+        from produzione.models import ArticoloPN
+
+        ArticoloPN.objects.create(pn="PN-PROVA-1", descrizione="Staffa di prova", cliente="Cliente prova", revisione="C")
+        ArticoloPN.objects.create(pn="PN-ALTRO-9", descrizione="Altro articolo")
+        self.at = Attrezzatura.objects.create(codice="AT-PROVA-1", descrizione="Staffaggio prova", part_number="PN-PROVA-1")
+
+    def test_lettore_riceve_json_403(self):
+        self.client.force_login(self.lettore)
+        for url in (reverse("smo:api_suggerimenti") + "?campo=pn&q=PN", reverse("smo:api_pn") + "?pn=PN-PROVA-1"):
+            r = self.client.get(url)
+            self.assertEqual(r.status_code, 403)
+            self.assertEqual(r["Content-Type"], "application/json")
+
+    def test_pn_dal_catalogo_e_dalle_smo(self):
+        self._smo(pn="PN-SOLO-SMO")
+        self.client.force_login(self.redattore)
+        r = self.client.get(reverse("smo:api_suggerimenti"), {"campo": "pn", "q": "pn-"}).json()["risultati"]
+        valori = [v["valore"] for v in r]
+        self.assertIn("PN-PROVA-1", valori)
+        self.assertIn("PN-SOLO-SMO", valori)
+        self.assertEqual(next(v for v in r if v["valore"] == "PN-PROVA-1")["sub"], "Staffa di prova · Cliente prova")
+
+    def test_scheda_pn_attrezzature_e_smo_aperte(self):
+        aperta = self._smo()
+        self.client.force_login(self.redattore)
+        d = self.client.get(reverse("smo:api_pn"), {"pn": "pn-prova-1"}).json()
+        self.assertEqual((d["trovato"], d["denominazione"], d["revisione"]), (True, "Staffa di prova", "C"))
+        self.assertEqual([a["id"] for a in d["attrezzature"]], [self.at.pk])
+        self.assertEqual([s["numero"] for s in d["smo_aperte"]], [aperta.numero])
+        d = self.client.get(reverse("smo:api_pn"), {"pn": "PN-PROVA-1", "smo": aperta.pk}).json()
+        self.assertEqual(d["smo_aperte"], [])
+
+    def test_programmi_del_pn_con_revisione_attuale(self):
+        smo = self._smo()
+        sv.emetti_smo(smo, self.redattore)
+        sv.esegui(smo, self.cam, esito="fatto", revisione_dopo="R1")
+        self.client.force_login(self.redattore)
+        r = self.client.get(reverse("smo:api_suggerimenti"), {"campo": "programma", "q": "", "pn": "PN-PROVA-1"}).json()
+        self.assertEqual([(v["valore"], v["revisione"]) for v in r["risultati"]], [("MZ3-003-R0-1", "R1")])
+
+    def test_campo_non_valido(self):
+        self.client.force_login(self.redattore)
+        self.assertEqual(self.client.get(reverse("smo:api_suggerimenti"), {"campo": "x"}).status_code, 400)
+
+
+class FirmeTimbroTest(SmoBase):
+    """Firma del MOD.003: ruolo dell'anagrafica, solo i propri timbri (anche più di uno), conferma con password."""
+
+    def _emessa(self):
+        smo = self._smo()
+        sv.emetti_smo(smo, self.redattore)
+        return smo
+
+    def test_senza_ruolo_non_firma_anche_con_timbro(self):
+        smo = self._emessa()
+        self._timbro(self.lettore)
+        self.client.force_login(self.lettore)
+        r = self.client.post(reverse("smo:azione", args=[smo.pk]), {"tipo": "esegui", "esito": "x", "revisione_dopo": "R1",
+                                                                    **self._firma(self.lettore)})
+        self.assertEqual(r.status_code, 403)
+        self.assertFalse(SmoFirma.objects.exists())
+
+    def test_timbro_di_un_altro_rifiutato(self):
+        smo = self._emessa()
+        altrui = self._timbro(self.cam2, "CNO ALTRO")
+        self._timbro(self.cam)
+        self.client.force_login(self.cam)
+        self.client.post(reverse("smo:azione", args=[smo.pk]), {"tipo": "esegui", "esito": "x", "revisione_dopo": "R1",
+                                                                **self._firma(self.cam, reg=altrui)})
+        smo.refresh_from_db()
+        self.assertEqual((smo.stato, SmoFirma.objects.count()), (S.DA_ESEGUIRE, 0))
+
+    def test_password_sbagliata_non_cambia_stato(self):
+        smo = self._emessa()
+        self.client.force_login(self.cam)
+        dati = {"tipo": "esegui", "esito": "x", "revisione_dopo": "R1", **self._firma(self.cam), "segreto": "sbagliata"}
+        self.client.post(reverse("smo:azione", args=[smo.pk]), dati)
+        smo.refresh_from_db()
+        self.assertEqual((smo.stato, SmoFirma.objects.count()), (S.DA_ESEGUIRE, 0))
+
+    def test_piu_timbri_si_sceglie_quale(self):
+        from . import firme
+
+        self._timbro(self.cam, "CNO A")
+        secondo = self._timbro(self.cam, "CNO B", timbro=False)
+        codici = {o["codice"] for o in firme.opzioni(self.cam)}
+        self.assertEqual(codici, {"CNO A", "CNO B"})
+        smo = self._emessa()
+        self.client.force_login(self.cam)
+        self.client.post(reverse("smo:azione", args=[smo.pk]), {"tipo": "esegui", "esito": "x", "revisione_dopo": "R1",
+                                                                **self._firma(self.cam, "FIRMA", reg=secondo)})
+        f = SmoFirma.objects.get()
+        self.assertEqual((f.codice_timbro, f.variante, bool(f.immagine_timbro)), ("CNO B", "FIRMA", False))
+
+    def test_respinta_libera_la_casella_esecutore(self):
+        from . import firme
+
+        smo = self._emessa()
+        self.client.force_login(self.cam)
+        self.client.post(reverse("smo:azione", args=[smo.pk]), {"tipo": "esegui", "esito": "x", "revisione_dopo": "R1",
+                                                                **self._firma(self.cam)})
+        self.client.force_login(self.cqu)
+        self.client.post(reverse("smo:azione", args=[smo.pk]), {"tipo": "verifica", "esito": "NON_CONFORME", "note": "rifare"})
+        smo.refresh_from_db()
+        self.assertEqual(smo.stato, S.DA_ESEGUIRE)
+        self.assertNotIn("ESECUTORE", firme.ultime(smo))
+        self.assertEqual(SmoFirma.objects.filter(casella="ESECUTORE").count(), 1)
+
+    def test_immagini_proprie_e_firmate(self):
+        reg = self._timbro(self.cam)
+        mia = reg.immagini.first()
+        self.client.force_login(self.cam)
+        self.assertEqual(self.client.get(reverse("smo:mia_immagine", args=[mia.pk])).status_code, 200)
+        self.client.force_login(self.cam2)
+        self.assertEqual(self.client.get(reverse("smo:mia_immagine", args=[mia.pk])).status_code, 404)
+
+    def test_permessi_dai_ruoli(self):
+        from django.test import RequestFactory
+
+        rq = RequestFactory().get("/smo/")
+        rq.user = self.cam
+        p = sv.permessi(rq)
+        self.assertEqual((p.redige, p.esegue, p.verifica), (False, True, False))
+        self.assertEqual({u.pk for u in sv.esecutori_possibili()}, {self.cam.pk, self.cam2.pk})
+
+
+class AttrezzaturaTest(SmoBase):
+    """Gestione Attrezzatura: «Da modificare» all'emissione, torna com'era alla chiusura, note e storico."""
+
+    def setUp(self):
+        super().setUp()
+        from attrezzature.models import Attrezzatura, AttrezzaturaPartNumber
+
+        self.att = Attrezzatura.objects.create(codice="AT-T1", descrizione="Staffaggio prova", part_number="PN-PROVA-1",
+                                               disponibilita_stato="disponibile")
+        self.att2 = Attrezzatura.objects.create(codice="AT-T2", part_number="PN-ALTRO")
+        AttrezzaturaPartNumber.objects.create(attrezzatura=self.att2, part_number="PN-PROVA-1", is_principale=False)
+
+    def _smo_att(self, **kw):
+        return self._smo(mod_attrezzatura=True, attrezzatura=self.att, **kw)
+
+    def test_pn_aggiuntivo_nella_tendina(self):
+        from .attrezzatura import per_pn
+
+        self.assertEqual({a.codice for a in per_pn("pn-prova-1")}, {"AT-T1", "AT-T2"})
+
+    def test_ciclo_da_modificare_e_ritorno(self):
+        smo = self._smo_att()
+        sv.emetti_smo(smo, self.redattore)
+        self.att.refresh_from_db()
+        self.assertEqual(self.att.disponibilita_stato, "da_modificare")
+        sv.esegui(smo, self.cam, esito="rettificato", revisione_dopo="R1")
+        sv.verifica(smo, self.cqu, conforme=True)
+        self.att.refresh_from_db()
+        self.assertEqual(self.att.disponibilita_stato, "disponibile")
+        self.assertEqual(self.att.avanzamenti.filter(origine="smo").count(), 2)
+        self.assertEqual(self.att.note.filter(origine="smo").count(), 3)
+
+    def test_resta_da_modificare_se_altra_smo_aperta(self):
+        a, b = self._smo_att(), self._smo_att()
+        sv.emetti_smo(a, self.redattore)
+        sv.emetti_smo(b, self.redattore)
+        sv.annulla(a, self.redattore, motivo="doppione")
+        self.att.refresh_from_db()
+        self.assertEqual(self.att.disponibilita_stato, "da_modificare")
+        sv.annulla(b, self.redattore, motivo="non serve")
+        self.att.refresh_from_db()
+        self.assertEqual(self.att.disponibilita_stato, "disponibile")
+
+    def test_senza_spunta_attrezzatura_non_tocca(self):
+        smo = self._smo(attrezzatura=self.att)  # mod_attrezzatura non spuntata
+        sv.emetti_smo(smo, self.redattore)
+        self.att.refresh_from_db()
+        self.assertEqual((self.att.disponibilita_stato, self.att.note.count()), ("disponibile", 0))
+
+    def test_sezione_nella_scheda_attrezzatura(self):
+        smo = self._smo_att()
+        self.client.force_login(self.admin)
+        r = self.client.get(reverse("attrezzature:detail", args=[self.att.pk]))
+        if r.status_code == 200:
+            self.assertContains(r, smo.numero)

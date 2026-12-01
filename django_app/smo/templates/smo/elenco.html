@@ -3,70 +3,69 @@
 {% block extra_head %}{% include "smo/_head.html" %}{% endblock %}
 
 {% block content %}
-<div class="prod">
-  <div class="prod-head">
-    <div>
-      <span class="prod-eyebrow">MOD.003 · Scheda modifica lavorazione</span>
-      <h1>Elenco SMO</h1>
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <a class="prod-btn" href="?{{ query }}&amp;formato=xlsx">Excel</a>
-      <a class="prod-btn" href="?{{ query }}&amp;formato=pdf">PDF</a>
-      {% if perm.redige %}<a class="prod-btn prod-btn-primary" href="{% url 'smo:nuova' %}">+ Nuova SMO</a>{% endif %}
-    </div>
-  </div>
-
+<div class="tk2 smo">
   {% include "smo/_nav.html" %}
 
-  <form class="prod-filtri" method="get" role="search">
-    <input type="search" name="q" value="{{ f.q }}" placeholder="Cerca n° SMO, P/N, programma, OP, macchina, descrizione" aria-label="Cerca">
-    <select name="stato" aria-label="Stato">{% for v, l in filtri_stato %}<option value="{{ v }}"{% if f.stato == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
-    <select name="tipo" aria-label="Tipologia">
-      <option value="">Ogni tipologia</option>
-      <option value="attrezzatura"{% if f.tipo == "attrezzatura" %} selected{% endif %}>Attrezzatura / utensili</option>
-      <option value="programma"{% if f.tipo == "programma" %} selected{% endif %}>Programma</option>
-      <option value="ciclo"{% if f.tipo == "ciclo" %} selected{% endif %}>Ciclo</option>
-    </select>
-    <select name="origine" aria-label="Origine"><option value="">Ogni origine</option>{% for v, l in origini %}<option value="{{ v }}"{% if f.origine == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
-    <select name="priorita" aria-label="Priorità"><option value="">Ogni priorità</option>{% for v, l in priorita %}<option value="{{ v }}"{% if f.priorita == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
-    <select name="esecutore" aria-label="Esecutore"><option value="">Ogni esecutore</option>{% for u in esecutori %}<option value="{{ u.pk }}"{% if f.esecutore == u.pk|stringformat:"s" %} selected{% endif %}>{{ u.last_name|upper }} {{ u.first_name|upper }}</option>{% endfor %}</select>
-    <label class="prod-sub" style="display:flex;align-items:center;gap:6px">Emesse dal <input type="date" name="da" value="{{ f.da }}"></label>
-    <label class="prod-sub" style="display:flex;align-items:center;gap:6px">al <input type="date" name="a" value="{{ f.a }}"></label>
-    <label class="prod-sub" style="display:flex;align-items:center;gap:6px"><input type="checkbox" name="scadute" value="1"{% if f.scadute %} checked{% endif %}> solo scadute</label>
-    <button class="prod-btn" type="submit">Filtra</button>
-    <a class="prod-btn" href="{% url 'smo:elenco' %}">Azzera</a>
+  <div class="tk2-head">
+    <h1 class="tk2-h1">Elenco SMO</h1>
+    <div class="tk2-actions">
+      <a class="tk2-btn" href="?{{ query }}&amp;formato=xlsx">Excel</a>
+      <a class="tk2-btn" href="?{{ query }}&amp;formato=pdf">PDF</a>
+      {% if perm.redige %}<a class="tk2-btn tk2-btn-p" href="{% url 'smo:nuova' %}">+ Nuova SMO</a>{% endif %}
+    </div>
+  </div>
+
+  <form method="get" role="search" style="display:flex;flex-direction:column;gap:10px">
+    {# Invio nella ricerca: il primo pulsante del form tiene lo stato attuale, non «Aperte» #}
+    <button type="submit" name="stato" value="{{ f.stato }}" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px"></button>
+    <div class="tk2-tabs">
+      {% for v, l in filtri_stato %}<button class="tk2-tab tk2-tab-sm{% if f.stato == v %} on{% endif %}" type="submit" name="stato" value="{{ v }}">{{ l }}</button>{% endfor %}
+      <div class="tk2-search"><input type="search" name="q" value="{{ f.q }}" placeholder="Cerca n° SMO, P/N, programma, OP, macchina, descrizione…" aria-label="Cerca"></div>
+    </div>
+    <div class="smo-filtri">
+      {% if f.pn %}<input type="hidden" name="pn" value="{{ f.pn }}">{% endif %}
+      <select name="tipo" aria-label="Tipologia">
+        <option value="">Ogni tipologia</option>
+        <option value="attrezzatura"{% if f.tipo == "attrezzatura" %} selected{% endif %}>Attrezzatura / utensili</option>
+        <option value="programma"{% if f.tipo == "programma" %} selected{% endif %}>Programma</option>
+        <option value="ciclo"{% if f.tipo == "ciclo" %} selected{% endif %}>Ciclo</option>
+      </select>
+      <select name="origine" aria-label="Origine"><option value="">Ogni origine</option>{% for v, l in origini %}<option value="{{ v }}"{% if f.origine == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      <select name="priorita" aria-label="Priorità"><option value="">Ogni priorità</option>{% for v, l in priorita %}<option value="{{ v }}"{% if f.priorita == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      <select name="esecutore" aria-label="Esecutore"><option value="">Ogni esecutore</option>{% for u in esecutori %}<option value="{{ u.pk }}"{% if f.esecutore == u.pk|stringformat:"s" %} selected{% endif %}>{{ u.last_name|upper }} {{ u.first_name|upper }}</option>{% endfor %}</select>
+      <label>Emesse dal <input type="date" name="da" value="{{ f.da }}"></label>
+      <label>al <input type="date" name="a" value="{{ f.a }}"></label>
+      <label><input type="checkbox" name="scadute" value="1"{% if f.scadute %} checked{% endif %}> Solo scadute</label>
+      <button class="tk2-btn tk2-btn-sm tk2-btn-dark" type="submit" name="stato" value="{{ f.stato }}">Filtra</button>
+      <a class="tk2-btn tk2-btn-sm" href="{% url 'smo:elenco' %}">Togli filtri</a>
+    </div>
   </form>
-  <p class="smo-limite">{{ totale }} SMO · {{ etichetta }}{% if f.pn %} · P/N {{ f.pn }}{% endif %}. Excel e PDF esportano le stesse righe (al massimo 5000).</p>
+  <div class="tk2-note">{{ totale }} SMO · {{ etichetta }}{% if f.pn %} · P/N {{ f.pn }}{% endif %}. Excel e PDF esportano le stesse righe (al massimo 5000).</div>
 
-  <div class="prod-card prod-scorri prod-card-tab">
-    <table class="prod-tab" data-fm-hide-search="1">
-      <thead><tr><th>N° SMO</th><th>Stato</th><th>P/N</th><th>Tipologia</th><th>Descrizione</th><th>Origine</th><th>Redattore</th><th>Esecutore</th><th>Scadenza</th></tr></thead>
-      <tbody>
-        {% for s in pagina %}
-        <tr>
-          <td><a class="smo-num" href="{% url 'smo:dettaglio' s.pk %}">{{ s.numero }}</a>{% if s.urgente %} <span class="smo-urg">URG</span>{% endif %}</td>
-          <td>{% include "smo/_stato.html" %}{% if s.n_respinte %} <span class="smo-resp" title="Respinta {{ s.n_respinte }} volt{{ s.n_respinte|pluralize:'a,e' }} dal CQU">↩ {{ s.n_respinte }}</span>{% endif %}</td>
-          <td><b>{{ s.pn }}</b>{% if s.esponente %}<span class="prod-sub">ESP {{ s.esponente }}</span>{% endif %}</td>
-          <td>{% for t in s.tipologie %}<span class="smo-tipo">{{ t }}</span>{% endfor %}</td>
-          <td style="max-width:360px"><span class="prod-sub" style="color:var(--text);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="{{ s.descrizione }}">{{ s.descrizione|truncatechars:90 }}</span></td>
-          <td><span class="prod-sub">{{ s.get_origine_display }}{% if s.nc_id %} · NC {{ s.nc.protocollo }}{% endif %}</span></td>
-          <td>{{ s.nome_redattore|default:"—" }}</td>
-          <td>{{ s.nome_esecutore|default:"—" }}</td>
-          <td>{% if s.scadenza %}<span class="{% if s.scaduta %}smo-late{% endif %}">{{ s.scadenza|date:"d/m/Y" }}</span>{% else %}—{% endif %}</td>
-        </tr>
-        {% empty %}
-        <tr><td colspan="9" class="prod-vuoto">Nessuna SMO con questi filtri.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  {% if pagina.object_list %}
+  <div class="tk2-list">
+    <div class="smo-row h"><span>SMO</span><span>P/N</span><span>Descrizione</span><span>Tipologia</span><span>Origine</span><span>Esecutore</span><span>Scadenza</span></div>
+    {% for s in pagina %}
+    <div class="smo-row">
+      <div><a class="tk2-num" href="{% url 'smo:dettaglio' s.pk %}">{{ s.numero }}</a><div>{% include "smo/_stato.html" %}{% if s.urgente %} <span class="tk2-pr tk2-pr-URGENTE">Urg.</span>{% endif %}{% if s.n_respinte %} <span class="tk2-pr smo-resp" title="Respinta {{ s.n_respinte }} volt{{ s.n_respinte|pluralize:'a,e' }} dal CQU">↩ {{ s.n_respinte }}</span>{% endif %}</div></div>
+      <div><b>{{ s.pn }}</b>{% if s.esponente %}<div class="tk2-sub">ESP {{ s.esponente }}</div>{% endif %}</div>
+      <div style="min-width:0"><a class="tk2-tit t" style="display:block" href="{% url 'smo:dettaglio' s.pk %}" title="{{ s.descrizione }}">{{ s.descrizione }}</a>{% if s.programma %}<div class="tk2-sub">{{ s.programma }}{% if s.revisione_prima %} rev. {{ s.revisione_prima }}{% endif %}</div>{% endif %}</div>
+      <div>{% for t in s.tipologie %}<span class="tk2-ty smo-ty">{{ t }}</span>{% endfor %}</div>
+      <div>{{ s.get_origine_display }}{% if s.nc_id %}<div class="tk2-sub">NC {{ s.nc.protocollo }}</div>{% endif %}</div>
+      <div>{{ s.nome_esecutore|default:"—" }}<div class="tk2-sub">red. {{ s.nome_redattore|default:"—" }}</div></div>
+      <div>{% if s.scadenza %}<span class="{% if s.scaduta %}smo-late{% endif %}">{{ s.scadenza|date:"d/m/Y" }}</span>{% else %}<span class="tk2-note">—</span>{% endif %}</div>
+    </div>
+    {% endfor %}
   </div>
-
   {% if pagina.has_other_pages %}
-  <div class="prod-pagine">
-    {% if pagina.has_previous %}<a class="prod-btn prod-btn-piccolo" href="?{{ query }}&amp;page={{ pagina.previous_page_number }}">← Precedenti</a>{% endif %}
+  <div class="smo-pag">
     <span>Pagina {{ pagina.number }} di {{ pagina.paginator.num_pages }}</span>
-    {% if pagina.has_next %}<a class="prod-btn prod-btn-piccolo" href="?{{ query }}&amp;page={{ pagina.next_page_number }}">Successivi →</a>{% endif %}
+    {% if pagina.has_previous %}<a class="tk2-btn tk2-btn-sm" href="?{{ query }}&amp;page={{ pagina.previous_page_number }}">← Precedenti</a>{% endif %}
+    {% if pagina.has_next %}<a class="tk2-btn tk2-btn-sm" href="?{{ query }}&amp;page={{ pagina.next_page_number }}">Successivi →</a>{% endif %}
   </div>
+  {% endif %}
+  {% else %}
+  <div class="tk2-empty">Nessuna SMO con questi filtri.</div>
   {% endif %}
 </div>
 {% endblock %}

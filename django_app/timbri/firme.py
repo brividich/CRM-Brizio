@@ -164,6 +164,52 @@ def immagini_proprie(user) -> dict[str, RegistroTimbroImmagine]:
     return out
 
 
+def timbri_propri(user) -> list[dict]:
+    """Tutti i timbri validi dell'utente (chi ne ha più di uno li vede tutti), ognuno con le sue immagini.
+
+    ``immagini_proprie`` resta com'è (una immagine per variante, la più recente) per organigramma e Skill Matrix.
+    Ritorna ``[{"registro", "codice", "qualifica", "immagini": {variante: RegistroTimbroImmagine}}]``.
+    """
+    from core.operational_roles import get_legacy_anagrafica_id
+
+    lid = get_legacy_anagrafica_id(user)
+    if not lid:
+        return []
+    oggi = timezone.localdate()
+    registri = (RegistroTimbro.objects.filter(operatore__legacy_anagrafica_id=lid, is_attivo=True, is_archived=False,
+                                              is_sospeso=False)
+                .filter(Q(data_ritiro__isnull=True) | Q(data_ritiro__gt=oggi))
+                .select_related("operatore").order_by("-data_consegna", "-updated_at", "-id"))
+    out = []
+    for reg in registri:
+        immagini: dict[str, RegistroTimbroImmagine] = {}
+        for img in reg.immagini.order_by("-id"):
+            immagini.setdefault(img.variante, img)
+        if immagini:
+            out.append({"registro": reg, "codice": reg.codice_timbro, "qualifica": reg.qualifica, "immagini": immagini})
+    return out
+
+
+def opzioni_per_timbro(user, ammesse=VARIANTI_BASE) -> list[dict]:
+    """Come ``opzioni`` ma per ogni timbro valido dell'utente: chiave ``"<registro>:<FIRMA|TIMBRO_FIRMA|TIMBRO|SIGLA>"``."""
+    out = []
+    for t in timbri_propri(user):
+        for chiave, etichetta, servono in (
+            ("TIMBRO_FIRMA", "Timbro + firma", ("TIMBRO", "FIRMA")),
+            ("FIRMA", "Firma", ("FIRMA",)),
+            ("TIMBRO", "Timbro", ("TIMBRO",)),
+            ("SIGLA", "Sigla", ("SIGLA",)),
+        ):
+            if not all(v in ammesse for v in servono) or not all(v in t["immagini"] for v in servono):
+                continue
+            out.append({
+                "chiave": f"{t['registro'].pk}:{chiave}", "variante": chiave, "etichetta": etichetta,
+                "immagini": [t["immagini"][v] for v in servono], "registro": t["registro"],
+                "codice": t["codice"], "qualifica": t["qualifica"],
+            })
+    return out
+
+
 def opzioni(user, casella: CasellaFirma) -> list[dict]:
     """Cosa può mettere l'utente nella casella: Firma, Timbro, Timbro + firma, Sigla."""
     proprie = immagini_proprie(user)

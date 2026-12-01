@@ -17,7 +17,7 @@ from django.utils import timezone
 
 from core.acl_v2 import request_has_permission_code
 
-from .acl_bootstrap import PERM_ESEGUI, PERM_IMPOSTAZIONI, PERM_REDIGI, PERM_VERIFICA, PERM_VIEW
+from .acl_bootstrap import PERM_IMPOSTAZIONI, PERM_VIEW
 from .models import SchedaModifica as SMO, SmoEvento, SmoImpostazioni, nome_utente
 
 logger = logging.getLogger(__name__)
@@ -43,11 +43,15 @@ def permessi(request) -> Permessi:
     memo = getattr(request, "_smo_permessi", None)
     if memo is not None:
         return memo
+    # Redigere, eseguire e verificare li decide il ruolo dell'anagrafica (Impostazioni SMO → ruoli per casella).
+    from . import firme
+
+    caselle = firme.caselle_di(request.user)
     p = Permessi(
         vede=request_has_permission_code(request, PERM_VIEW),
-        redige=request_has_permission_code(request, PERM_REDIGI),
-        esegue=request_has_permission_code(request, PERM_ESEGUI),
-        verifica=request_has_permission_code(request, PERM_VERIFICA),
+        redige=firme.C.REDATTORE in caselle,
+        esegue=firme.C.ESECUTORE in caselle,
+        verifica=firme.C.CQU in caselle,
         impostazioni=request_has_permission_code(request, PERM_IMPOSTAZIONI),
     )
     try:
@@ -177,12 +181,16 @@ def _email(user, smo: SMO, messaggio: str) -> None:
 
 
 def esecutori_possibili() -> list:
-    """Chi può essere scelto come esecutore: l'elenco delle Impostazioni (CAM specialist, tooling)."""
-    return list(SmoImpostazioni.attuali().esecutori.filter(is_active=True).order_by("last_name", "first_name"))
+    """Chi può essere scelto come esecutore: chi ricopre i ruoli della casella Esecutore (Impostazioni SMO)."""
+    from . import firme
+
+    return firme.utenti(firme.C.ESECUTORE)
 
 
 def verificatori() -> list:
-    return list(SmoImpostazioni.attuali().verificatori.filter(is_active=True))
+    from . import firme
+
+    return firme.utenti(firme.C.CQU)
 
 
 # ── Passaggi di stato ───────────────────────────────────────────────────────
@@ -204,6 +212,7 @@ def emetti_smo(smo: SMO, user, *, request=None) -> None:
     smo.save()
     evento(smo, SmoEvento.Tipo.EMESSA, user, f"Firma del redattore. Scadenza {smo.scadenza:%d/%m/%Y}.")
     _audit(request, "smo_emessa", smo)
+    _attrezzatura(smo, "emessa", user)
     destinatari = [smo.esecutore] if smo.esecutore_id else esecutori_possibili()
     avvisa(destinatari, "smo_da_eseguire", smo,
            f"{smo.numero} da eseguire{' (URGENTE)' if smo.urgente else ''}: P/N {smo.pn} · {', '.join(smo.tipologie)}",
@@ -214,7 +223,7 @@ def assegna(smo: SMO, user, esecutore, *, request=None) -> None:
     if smo.stato != S.DA_ESEGUIRE:
         raise ErroreFlusso("Si assegna solo una SMO da eseguire.")
     if esecutore is not None and esecutore.pk not in {u.pk for u in esecutori_possibili()}:
-        raise ErroreFlusso("Questa persona non è tra chi esegue (Impostazioni SMO).")
+        raise ErroreFlusso("Questa persona non ricopre un ruolo della casella Esecutore (Impostazioni SMO).")
     smo.esecutore = esecutore
     smo.presa_il = None
     smo.save()
@@ -255,6 +264,7 @@ def esegui(smo: SMO, user, *, esito: str, revisione_dopo: str = "", request=None
     smo.save()
     evento(smo, SmoEvento.Tipo.ESEGUITA, user, f"Firma dell'esecutore. {esito}")
     _audit(request, "smo_eseguita", smo)
+    _attrezzatura(smo, "eseguita", user)
     avvisa(verificatori() + [smo.redattore], "smo_da_verificare", smo,
            f"{smo.numero} eseguita, da verificare: P/N {smo.pn}", escludi=user)
 
@@ -277,6 +287,7 @@ def verifica(smo: SMO, user, *, conforme: bool, note: str = "", request=None) ->
         smo.save()
         evento(smo, SmoEvento.Tipo.VERIFICATA, user, f"Firma del CQU: conforme.{' ' + note if note else ''}")
         _audit(request, "smo_chiusa", smo)
+        _attrezzatura(smo, "chiusa", user)
         avvisa([smo.redattore, smo.eseguita_da], "smo_chiusa", smo, f"{smo.numero} verificata e chiusa: P/N {smo.pn}",
                escludi=user)
     else:
@@ -287,6 +298,7 @@ def verifica(smo: SMO, user, *, conforme: bool, note: str = "", request=None) ->
         smo.save()
         evento(smo, SmoEvento.Tipo.RESPINTA, user, note)
         _audit(request, "smo_respinta", smo, note=note[:200])
+        _attrezzatura(smo, "respinta", user)
         avvisa([smo.esecutore or smo.eseguita_da, smo.redattore], "smo_respinta", smo,
                f"{smo.numero} respinta dal controllo: {note[:120]}", escludi=user)
 
@@ -297,11 +309,21 @@ def annulla(smo: SMO, user, *, motivo: str, request=None) -> None:
     motivo = (motivo or "").strip()
     if not motivo:
         raise ErroreFlusso("Scrivi perché la annulli.")
+    era_emessa = smo.stato != S.BOZZA
     smo.stato = S.ANNULLATA
     smo.annullata_motivo = motivo
     smo.save()
     evento(smo, SmoEvento.Tipo.ANNULLATA, user, motivo)
     _audit(request, "smo_annullata", smo, motivo=motivo[:200])
+    if era_emessa:
+        _attrezzatura(smo, "annullata", user)
+
+
+def _attrezzatura(smo: SMO, passaggio: str, user, **kw) -> None:
+    """Gestione Attrezzatura: stato «Da modificare», storico e note (``smo/attrezzatura.py``)."""
+    from . import attrezzatura
+
+    attrezzatura.al_passaggio(smo, passaggio, user, **kw)
 
 
 def segna_azione_nc_fatta(smo: SMO, request) -> bool:

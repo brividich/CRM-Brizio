@@ -30,25 +30,35 @@ Il MOD.003 «Scheda Modifica Lavorazioni» nel portale: chi chiede una modifica 
 | `/smo/<pk>/allegati/…` | `smo:allegato_carica`, `smo:allegato_scarica` | Allegati cifrati (`PRIVATE_ATTACHMENTS_ROOT/smo/`) |
 | `/smo/impostazioni/` | `smo:impostazioni` | Chi esegue, chi verifica, giorni di scadenza, email |
 | `/smo/guida/` | `smo:guida` | Guida (anche PDF) |
+| `/smo/api/suggerimenti/` | `smo:api_suggerimenti` | JSON per il form: `?campo=pn\|op\|macchina\|programma&q=&pn=` (catalogo `ArticoloPN` + P/N delle SMO, `core.ordini_produzione`, macchine di lavoro/CNC degli Asset, programmi delle SMO del P/N); permesso Redigere, 401/403 in JSON |
+| `/smo/api/pn/` | `smo:api_pn` | JSON `?pn=&smo=`: anagrafica del P/N, attrezzature AT, SMO aperte sullo stesso P/N |
+
+Grafica: stessa dei Ticket. Barra di modulo `.subnav` del portale (`smo/_nav.html`) e componenti `tk2` di `tickets/css/tk2.css`; `smo/css/smo.css` aggiunge solo stati, coda a colonne, righe dell'elenco, form e report, con il gemello scuro. Voce di menu nello stesso gruppo di `produzione_op` (in produzione «Produzione»); il bootstrap sposta la voce lasciata in «Manutenzione» dalla 1.25.0.
 
 ## Permessi (ACL v2)
 
 | Codice | Default | Uso |
 |---|---|---|
-| `smo.schede.view` | tutti i ruoli | consultare, Da gestire, report, PDF |
-| `smo.schede.create` | admin | redigere, emettere, assegnare, annullare |
-| `smo.schede.esegui` | admin | prendere in carico, eseguire |
-| `smo.schede.verifica` | admin | verificare/chiudere o respingere |
+| `smo.schede.view` | tutti i ruoli | tutte le pagine (anche nuova/modifica e le API del form) |
 | `smo.impostazioni.manage` | admin | impostazioni |
 
-Le azioni sono ricontrollate nella vista con `services.azioni_possibili` (la stessa funzione che decide i pulsanti).
+Redigere, eseguire e verificare **non sono permessi**: li decide il ruolo dell'anagrafica (`RuoloOperativo`) scelto per ogni casella del MOD.003 in `SmoImpostazioni.ruoli_redattore / ruoli_esecutore / ruoli_verificatore` (`smo/firme.py`, `services.permessi`). I permessi `smo.schede.create/esegui/verifica` della 1.25.0 sono disattivati dal bootstrap. Le azioni sono ricontrollate nella vista con `services.azioni_possibili`.
+
+## Firme con il Registro timbri
+
+- «Firma ed emetti», «Firma: eseguita» e «Firma CQU e chiudi» chiedono la firma della casella: si sceglie uno dei **propri** timbri validi (`timbri.firme.timbri_propri` / `opzioni_per_timbro`: tutti i timbri attivi, non sospesi, non ritirati, anche più di uno) e la variante (Timbro + firma, Firma, Timbro, Sigla); conferma con TOTP o password (`timbri.firme.conferma_identita`) e dichiarazione.
+- `SmoFirma` copia le immagini (storage privato dei timbri), con ruolo, codice timbro, metodo di conferma e IP; firma e passaggio di stato sono nella stessa transazione. Dopo un respingimento la firma dell'esecutore resta (giro 1, 2…) e la casella torna vuota (`firme.ultime`).
+- Immagini: `smo:mia_immagine` (solo le proprie, per sceglierle), `smo:firma_immagine` (firme apposte, a chi vede la SMO). PDF MOD.003 con le immagini nelle caselle.
+- Il respingimento del CQU non firma (note obbligatorie).
 
 ## Modello dati
 
 - `SchedaModifica`: numero `SMO-AAAA-NNNN` (unico per anno/progressivo), stato, priorità, origine, articolo, tipologie, attrezzatura (FK `attrezzature.Attrezzatura`), programma/revisioni, ciclo, testi, collegamenti (`nc`, `nc_azione` FK verso `anomalie`; `cmm_programma`, `cmm_quota` come le note quota), firme e tempi, `n_respinte`.
-- `SmoEvento` (immutabile), `SmoAllegato`, `SmoImpostazioni` (riga unica).
+- `SmoEvento` (immutabile), `SmoAllegato`, `SmoFirma` (PROTECT verso la scheda), `SmoImpostazioni` (riga unica: ruoli per casella, scadenze, email). Migrazione `0002_firme_timbri_ruoli`: toglie gli elenchi a mano «Chi esegue/Chi verifica», aggiunge i ruoli (con proposta IN1/Capocommessa, IN2/AIN/CAMM, Operatore Controllo Qualità) e `SmoFirma`.
 
 ## Collegamenti
+
+- **Gestione Attrezzatura** (`smo/attrezzatura.py`): tendina delle attrezzature per P/N principale o aggiuntivo (`AttrezzaturaPartNumber`); con «Attrezzatura / Utensili» spuntata e attrezzatura scelta, all'emissione `disponibilita_stato` → `da_modificare` (la precedente in `SchedaModifica.attrezzatura_disp_prima`), alla chiusura conforme o all'annullo torna la precedente se nessun'altra SMO aperta usa l'attrezzatura; `AttrezzaturaAvanzamento` (origine `smo`) per i cambi, `AttrezzaturaNota` per ogni passaggio. Cambio di attrezzatura dopo l'emissione: la vecchia torna, la nuova va «Da modificare». Un errore qui viene registrato nel log e non blocca la SMO. Scheda attrezzatura: sezione «SMO» (`attrezzature/views._smo_attrezzatura`) con «+ SMO» (`?attrezzatura=&pn=`). Migrazione `smo 0003_attrezzatura_disponibilita_prima`.
 
 - **Gestione anomalie**: `anomalie/nc_views._smo_della_nc` aggiunge «+ SMO» e le SMO collegate sotto ogni azione correttiva; `services.segna_azione_nc_fatta` alla chiusura conforme (solo con permesso di modifica della NC).
 - **Controllo dimensionale**: `smo.cmm.eventi_per_grafico` aggiunge le SMO eseguite alle note di `report_cmm_indice.dati_programma` (linea dal primo report misurato dal giorno dell'esecuzione); `smo.cmm.prima_dopo` confronta gli ultimi 30 pezzi prima e i primi 30 dopo (ultima misura per S/N) con `report_cmm_indice.statistiche`; sezione `?sez=smo` nella scheda P/N.

@@ -84,6 +84,8 @@ class SchedaModifica(models.Model):
         "attrezzature.Attrezzatura", on_delete=models.SET_NULL, null=True, blank=True, related_name="smo",
     )
     utensili = models.CharField("Attrezzatura / utensili", max_length=300, blank=True, default="")
+    # Disponibilità dell'attrezzatura prima dell'emissione: alla chiusura (o all'annullo) torna questa (smo/attrezzatura.py).
+    attrezzatura_disp_prima = models.CharField(max_length=40, blank=True, default="", editable=False)
     programma = models.CharField("Programma", max_length=120, blank=True, default="")
     programma_origine = models.CharField("Programma di origine", max_length=120, blank=True, default="",
                                          help_text="Solo se il programma nasce dalla copia di un altro (MT CN 02 §6.1.5).")
@@ -233,19 +235,22 @@ class SmoAllegato(models.Model):
 
 
 class SmoImpostazioni(models.Model):
-    """Una sola riga: chi esegue, chi verifica, scadenze proposte."""
+    """Una sola riga: ruoli che firmano le tre caselle, scadenze proposte, email."""
 
     giorni_scadenza = models.PositiveSmallIntegerField(
         "Giorni per eseguire (priorità normale)", default=7,
         help_text="Scadenza proposta all'emissione, in giorni di calendario.")
     giorni_scadenza_urgente = models.PositiveSmallIntegerField("Giorni per eseguire (urgente)", default=2)
-    esecutori = models.ManyToManyField(
-        settings.AUTH_USER_MODEL, blank=True, related_name="+", verbose_name="Chi esegue (CAM specialist, tooling)",
-        help_text="Compaiono nella scelta dell'esecutore e ricevono l'avviso delle SMO senza esecutore. "
-                  "Serve anche il permesso «SMO - Eseguire».")
-    verificatori = models.ManyToManyField(
-        settings.AUTH_USER_MODEL, blank=True, related_name="+", verbose_name="Chi verifica (CQU)",
-        help_text="Ricevono l'avviso delle SMO da verificare. Serve anche il permesso «SMO - Verificare».")
+    # Chi firma ogni casella del MOD.003: chi ricopre oggi uno dei ruoli del catalogo dell'anagrafica.
+    ruoli_redattore = models.ManyToManyField(
+        "anagrafica.RuoloOperativo", blank=True, related_name="+", verbose_name="Redattore",
+        help_text="Chi scrive ed emette la SMO (es. IN1, capocommessa).")
+    ruoli_esecutore = models.ManyToManyField(
+        "anagrafica.RuoloOperativo", blank=True, related_name="+", verbose_name="Esecutore",
+        help_text="Chi esegue la modifica (es. IN2, Tooling Specialist, CAM).")
+    ruoli_verificatore = models.ManyToManyField(
+        "anagrafica.RuoloOperativo", blank=True, related_name="+", verbose_name="CQU",
+        help_text="Chi verifica e chiude, o respinge (controllo qualità).")
     avvisi_email = models.BooleanField("Manda anche l'email oltre alla notifica nel portale", default=True)
 
     class Meta:
@@ -258,3 +263,53 @@ class SmoImpostazioni(models.Model):
     def attuali(cls) -> "SmoImpostazioni":
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj
+
+
+def upload_to_firma(instance, filename: str) -> str:
+    return f"smo_firme/{instance.smo_id}/{instance.casella.lower()}_{timezone.now():%Y%m%d%H%M%S}.png"
+
+
+def _firme_storage():
+    from timbri.storage import PrivateTimbriStorage
+
+    return PrivateTimbriStorage()
+
+
+class SmoFirma(models.Model):
+    """Una firma apposta su una casella del MOD.003 con un'immagine del Registro timbri di chi firma.
+
+    Le immagini sono copiate qui: la firma resta anche se poi il timbro viene ritirato. Dopo un
+    respingimento del CQU la firma dell'esecutore resta nello storico (``giro`` 1, 2, …) e la nuova
+    esecuzione ne aggiunge un'altra.
+    """
+
+    class Casella(models.TextChoices):
+        REDATTORE = "REDATTORE", "Redattore"
+        ESECUTORE = "ESECUTORE", "Esecutore"
+        CQU = "CQU", "CQU"
+
+    smo = models.ForeignKey(SchedaModifica, on_delete=models.PROTECT, related_name="firme")
+    casella = models.CharField(max_length=10, choices=Casella.choices)
+    giro = models.PositiveSmallIntegerField(default=1)
+    firmata_da = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    nome_firmatario = models.CharField(max_length=200)
+    ruolo = models.ForeignKey("anagrafica.RuoloOperativo", on_delete=models.SET_NULL, null=True, blank=True,
+                              related_name="+")
+    ruolo_etichetta = models.CharField(max_length=120, blank=True, default="")
+    registro = models.ForeignKey("timbri.RegistroTimbro", on_delete=models.SET_NULL, null=True, blank=True,
+                                 related_name="+")
+    codice_timbro = models.CharField(max_length=120, blank=True, default="")
+    variante = models.CharField(max_length=14, blank=True, default="")
+    immagine_firma = models.FileField(upload_to=upload_to_firma, storage=_firme_storage, blank=True)
+    immagine_timbro = models.FileField(upload_to=upload_to_firma, storage=_firme_storage, blank=True)
+    conferma = models.CharField(max_length=10, blank=True, default="")
+    ip = models.GenericIPAddressField(null=True, blank=True)
+    firmata_il = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["firmata_il", "id"]
+        verbose_name = "Firma SMO"
+        verbose_name_plural = "Firme SMO"
+
+    def __str__(self) -> str:
+        return f"{self.smo_id} {self.casella} {self.nome_firmatario}"
