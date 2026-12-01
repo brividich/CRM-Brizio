@@ -6,7 +6,15 @@ le revisioni dello stesso documento finite in documenti separati. Tocca solo i d
 figli dell'import (vedi ``ripara_revisioni_nel_nome``).
 """
 
+import sys
+
 from django.db import migrations
+
+
+def _stampa(riga: str) -> None:
+    """Stampa senza far fallire il migrate quando l'output è catturato in cp1252 (es. «→»)."""
+    enc = getattr(sys.stdout, "encoding", None) or "ascii"
+    sys.stdout.write(riga.encode(enc, "replace").decode(enc) + "\n")
 
 
 def ripara(apps, schema_editor):
@@ -18,7 +26,7 @@ def ripara(apps, schema_editor):
         apps.get_model("procedure_refresh", "ProcedureAssignment"),
     )
     for riga in fatti:
-        print(f"  [procedure_refresh 0018] {riga}")
+        _stampa(f"  [procedure_refresh 0018] {riga}")
 
 
 class Migration(migrations.Migration):
