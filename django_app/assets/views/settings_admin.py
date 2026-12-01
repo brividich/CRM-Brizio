@@ -39,6 +39,7 @@ from ..models import (
     AssetCustomField,
     AssetDetailField,
     AssetDocument,
+    AssetDocumentFolder,
     AssetHeaderTool,
     AssetLabelTemplate,
     AssetListOption,
@@ -76,6 +77,8 @@ DOCUMENT_FOLDER_ACTIONS = {
     "toggle_facoltativa_asset_category_document_folder",
     "update_asset_category_document_folder_order",
     "delete_asset_category_document_folder",
+    "rename_asset_own_document_folder",
+    "toggle_asset_own_document_folder",
 }
 
 
@@ -230,6 +233,9 @@ def _handle_asset_document_folder_request(request: HttpRequest) -> tuple[bool, s
         category = AssetCategory.objects.filter(pk=category_id).first()
         if not category:
             return False, "Categoria asset non trovata."
+        asset_id = _as_int(request.POST.get("asset_id"), default=0)
+        if asset_id:
+            return _create_asset_own_document_folder(request, category, asset_id)
         raw_name = _clean_string(request.POST.get("folder_name"))[:120]
         slug = slugify(raw_name)[:60]
         base_codes = {code.lower() for code, _ in AssetDocument.CATEGORY_CHOICES}
@@ -239,6 +245,8 @@ def _handle_asset_document_folder_request(request: HttpRequest) -> tuple[bool, s
             return False, "Esiste gia una cartella di base con questo nome."
         if category.document_folders.filter(slug=slug).exists():
             return False, f'La categoria "{category.label}" ha gia una cartella documento con questo nome.'
+        if AssetDocumentFolder.objects.filter(asset__asset_category_id=category.id, slug=slug).exists():
+            return False, "Un asset della categoria ha gia una sua cartella con questo nome: rinominala o scegli un altro nome."
         default_order = (category.document_folders.aggregate(m=Max("order"))["m"] or 0) + 1
         AssetCategoryDocumentFolder.objects.create(
             category=category,
@@ -367,7 +375,84 @@ def _handle_asset_document_folder_request(request: HttpRequest) -> tuple[bool, s
         folder.delete()
         return True, f'Cartella documento "{name}" eliminata.'
 
+    if action in {"rename_asset_own_document_folder", "toggle_asset_own_document_folder"}:
+        folder = (
+            AssetDocumentFolder.objects.filter(pk=_as_int(request.POST.get("folder_id"), default=0))
+            .select_related("asset")
+            .first()
+        )
+        if not folder:
+            return False, "Cartella documento non trovata."
+        if action == "rename_asset_own_document_folder":
+            raw_name = _clean_string(request.POST.get("folder_name"))[:120]
+            if not raw_name:
+                return False, "Nome cartella non valido."
+            if raw_name == folder.name:
+                return True, f'Cartella documento "{folder.name}" invariata.'
+            if folder.asset.document_folders.filter(name__iexact=raw_name).exclude(pk=folder.pk).exists():
+                return False, "Questo asset ha gia una cartella con questo nome."
+            old_name = folder.name
+            folder.name = raw_name
+            folder.save(update_fields=["name"])
+            log_action(
+                request,
+                "rinomina_cartella_asset",
+                "assets",
+                {"asset_id": folder.asset_id, "folder_id": folder.id, "da": old_name, "a": raw_name, "origine": "impostazioni"},
+            )
+            return True, f'Cartella "{old_name}" di {folder.asset.name} rinominata in "{raw_name}".'
+        if folder.is_active and AssetDocument.objects.filter(asset_id=folder.asset_id, category=folder.slug).exists():
+            return False, "Impossibile disattivare: la cartella contiene ancora documenti."
+        folder.is_active = not folder.is_active
+        folder.save(update_fields=["is_active"])
+        log_action(
+            request,
+            "activate_asset_document_folder" if folder.is_active else "deactivate_asset_document_folder",
+            "assets",
+            {"asset_id": folder.asset_id, "folder_id": folder.id, "slug": folder.slug, "scope": "asset", "origine": "impostazioni"},
+        )
+        stato = "riattivata" if folder.is_active else "disattivata"
+        return True, f'Cartella "{folder.name}" di {folder.asset.name} {stato}.'
+
     return False, "Azione cartella documento non valida."
+
+
+def _create_asset_own_document_folder(request: HttpRequest, category: AssetCategory, asset_id: int) -> tuple[bool, str]:
+    """Cartella del solo asset creata dalle Impostazioni: stesse regole della
+    scheda asset (``add_asset_document_folder`` con ``folder_scope=asset``)."""
+    asset = Asset.objects.filter(pk=asset_id, asset_category_id=category.id).first()
+    if not asset:
+        return False, f"Asset non trovato nella categoria {category.label}."
+    raw_name = _clean_string(request.POST.get("folder_name"))[:120]
+    slug = slugify(raw_name)[:60]
+    if not raw_name or not slug:
+        return False, "Nome cartella non valido."
+    taken = {code.lower() for code, _ in AssetDocument.CATEGORY_CHOICES}
+    taken |= set(category.document_folders.values_list("slug", flat=True))
+    if slug in taken:
+        return False, "Esiste gia una cartella con questo nome (di base o della categoria)."
+    existing = asset.document_folders.filter(slug=slug).first()
+    if existing:
+        if existing.is_active:
+            return False, f"{asset.name} ha gia una cartella con questo nome."
+        existing.is_active = True
+        existing.name = raw_name
+        existing.save(update_fields=["is_active", "name"])
+        return True, f'Cartella "{raw_name}" riattivata su {asset.name}.'
+    default_order = (asset.document_folders.aggregate(m=Max("order"))["m"] or 0) + 1
+    AssetDocumentFolder.objects.create(
+        asset=asset,
+        name=raw_name,
+        slug=slug,
+        order=max(0, _as_int(request.POST.get("sort_order"), default=default_order)),
+    )
+    log_action(
+        request,
+        "add_asset_document_folder",
+        "assets",
+        {"asset_id": asset.id, "scope": "asset", "slug": slug, "name": raw_name, "origine": "impostazioni"},
+    )
+    return True, f'Cartella documento "{raw_name}" aggiunta solo a {asset.name}.'
 
 
 def _build_asset_document_folder_rows(categories: list[AssetCategory]) -> list[dict[str, object]]:
@@ -404,6 +489,31 @@ def _build_asset_document_folder_rows(categories: list[AssetCategory]) -> list[d
         )
     }
 
+    # Cartelle del solo asset: conteggio documenti sulla coppia (asset, slug).
+    own_doc_counts: dict[tuple[int, str], int] = {}
+    for row in (
+        AssetDocument.objects.filter(asset__asset_category_id__in=category_ids)
+        .values("asset_id", "category")
+        .annotate(total=Count("id"))
+        .order_by()
+    ):
+        own_doc_counts[(row["asset_id"], row["category"])] = int(row["total"] or 0)
+    own_folders_by_category: dict[int, list[dict[str, object]]] = defaultdict(list)
+    for folder in AssetDocumentFolder.objects.filter(asset__asset_category_id__in=category_ids).select_related("asset").order_by(
+        "asset__name", "order", "name", "id"
+    ):
+        count = own_doc_counts.get((folder.asset_id, folder.slug), 0)
+        own_folders_by_category[folder.asset.asset_category_id].append(
+            {"folder": folder, "asset": folder.asset, "document_count": count, "can_remove": count == 0}
+        )
+    assets_by_category: dict[int, list[dict[str, object]]] = defaultdict(list)
+    for asset_row in (
+        Asset.objects.filter(asset_category_id__in=category_ids)
+        .order_by("name", "id")
+        .values("id", "name", "asset_tag", "asset_category_id")
+    ):
+        assets_by_category[asset_row["asset_category_id"]].append(asset_row)
+
     rows: list[dict[str, object]] = []
     for category in categories:
         base_folders = [
@@ -427,8 +537,11 @@ def _build_asset_document_folder_rows(categories: list[AssetCategory]) -> list[d
                 "base_folders": base_folders,
                 "extra_folders": extra_folders,
                 "extra_active_count": sum(1 for item in extra_folders if item["folder"].is_active),
+                "asset_folders": own_folders_by_category.get(category.id, []),
+                "asset_options": assets_by_category.get(category.id, []),
                 "document_count": sum(item["document_count"] for item in base_folders)
-                + sum(item["document_count"] for item in extra_folders),
+                + sum(item["document_count"] for item in extra_folders)
+                + sum(item["document_count"] for item in own_folders_by_category.get(category.id, [])),
             }
         )
     return rows

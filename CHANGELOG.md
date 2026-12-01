@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Asset: cartelle di un solo asset anche da Impostazioni → Cartelle documento
+- La gestione cartelle delle Impostazioni asset proponeva solo cartelle per tutta la categoria: ora il form di aggiunta ha «Per chi vale» (tutti gli asset della categoria oppure «Solo <asset>») e sotto ogni categoria la tabella «Cartelle di un solo asset» elenca quelle esistenti (es. «Letture mensili» dei contatori) con asset, documenti, Rinomina e Disattiva/Riattiva (solo se vuota). Una cartella di categoria non può più duplicare lo slug di una cartella di un asset della categoria. Nessuna migrazione.
+- File: `django_app/assets/views/settings_admin.py`, `templates/assets/pages/gestione_admin.html`, `templates/assets/pages/guida.html`, `tests_cartelle_per_asset.py`, `core/guide_moduli/contenuti/assets.py`, `docs/moduli/assets.md`.
+
 ### Formazione: «Formazione del giorno» per l'amministrazione (pagina, mail del mattino, riquadro in home)
 - Nuovi `django_app/anagrafica/services/formazione_giorno.py` (chi ha partecipato a un corso dall'ultimo giorno lavorativo a ieri: corso online, link aperto, lezione online sempre; aula se il corso lo prevede; orario e minuti solo se registrati), `services/formazione_giorno_mail.py`, `views_formazione_giorno.py`, `templates/anagrafica/pages/formazione_giorno.html`, comando `send_formazione_giorno`, test `tests_formazione_giorno.py`.
 - `models_formazione.py` + `forms.py` + `formazione_corso_form.html`: opzione del corso «Presenze in aula nel riepilogo per l'amministrazione» (`riepilogo_amministrazione`). Migrazione `0280_formazione_del_giorno` (campo, permesso `anagrafica.formazione_giorno.view` con grant copiati dalla Dashboard formazione, binding, voce di menu).
