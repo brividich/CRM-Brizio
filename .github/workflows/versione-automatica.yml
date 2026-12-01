@@ -1,0 +1,43 @@
+name: Versione automatica
+
+# 30/11/2026: a ogni merge in release/prod si misura ciò che è entrato dall'ultima
+# versione (tools/versione_automatica.py). Solo un grosso aggiornamento (app nuova o
+# peso >= soglia: pagine, URL, migrazioni nuove, righe di codice) alza la versione
+# minore; il bump viene committato su release/prod e riportato in main.
+# I push fatti con GITHUB_TOKEN non fanno ripartire il workflow (niente cicli).
+# Rete di sicurezza: package-release.ps1 lancia lo stesso script prima del pacchetto.
+on:
+  push:
+    branches: [release/prod]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: versione-automatica
+  cancel-in-progress: false
+
+jobs:
+  versione:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: ${{ !startsWith(github.event.head_commit.message, 'chore(release)') }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Identità git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Calcola e applica la versione
+        run: python tools/versione_automatica.py

@@ -15,7 +15,13 @@ from unittest import mock
 
 from django.test import SimpleTestCase
 
-from config.app_version import DEFAULT_APP_VERSION, load_app_version, version_file_path
+from config.app_version import (
+    DEFAULT_APP_VERSION,
+    load_app_version,
+    resolve_app_version,
+    version_file_path,
+    version_file_present,
+)
 
 
 class LoadAppVersionTests(SimpleTestCase):
@@ -44,6 +50,23 @@ class LoadAppVersionTests(SimpleTestCase):
             path = Path(tmp) / "NON_ESISTE"
             with mock.patch("config.app_version.version_file_path", return_value=path):
                 self.assertEqual(load_app_version(), DEFAULT_APP_VERSION)
+
+    def test_version_file_wins_over_env(self):
+        # Regressione: APP_VERSION vecchio nel .env del server nascondeva il bump.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "VERSION"
+            path.write_bytes(b"1.10.0\n")
+            with mock.patch("config.app_version.version_file_path", return_value=path):
+                self.assertEqual(resolve_app_version("1.9.1"), "1.10.0")
+                self.assertTrue(version_file_present())
+
+    def test_env_is_fallback_when_version_file_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "NON_ESISTE"
+            with mock.patch("config.app_version.version_file_path", return_value=path):
+                self.assertEqual(resolve_app_version("1.9.1"), "1.9.1")
+                self.assertEqual(resolve_app_version(""), DEFAULT_APP_VERSION)
+                self.assertFalse(version_file_present())
 
     def test_repo_version_file_is_clean(self):
         # Il file VERSION del repo non deve reintrodurre il BOM.

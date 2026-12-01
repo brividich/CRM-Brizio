@@ -815,6 +815,17 @@ def _build_cose_da_gestire(request: HttpRequest) -> dict[str, Any]:
         "all_url": _safe_url("procedure_refresh:modifiche") + "?mie=1",
         "empty": "Nessuna modifica SGI, approvazione, richiesta di visita, spostamento date, segnalazione di modifica o rilevazione di sicurezza in attesa di te.",
     })
+    chiusura = fonti.chiusura_aziendale(request)
+    if chiusura:
+        sections.append({
+            "key": "chiusura",
+            "label": "Chiusura aziendale",
+            "tone": "warning",
+            "icon": "🔒",
+            "items": chiusura,
+            "all_url": _safe_url("checklist_operativa:gestione"),
+            "empty": "Nessuna voce della checklist di chiusura da confermare.",
+        })
     sections.append({
         "key": "assegnate",
         "label": "Altre voci assegnate a te",
@@ -822,7 +833,7 @@ def _build_cose_da_gestire(request: HttpRequest) -> dict[str, Any]:
         "icon": "📌",
         "items": fonti.assegnate(request),
         "all_url": _safe_url("scadenze_globali") + "?mie=1",
-        "empty": "Nessuna voce assegnata in schede di sicurezza, manutenzioni, onboarding, specifiche, OFI, CAR, obiettivi, Suggestion Corner, attrezzature o checklist.",
+        "empty": "Nessuna voce assegnata in schede di sicurezza, manutenzioni, onboarding, specifiche, OFI, CAR, obiettivi, Suggestion Corner o attrezzature.",
     })
 
     # Le voci già presenti in un'altra sezione non si ripetono fra le scadenze (stesso link).
