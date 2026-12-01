@@ -2,6 +2,7 @@ from django.urls import path
 
 from . import views
 from . import views_dispense
+from . import views_attestati_sicurezza
 from . import views_attestati_cartella
 from . import views_coefficienti
 from . import views_sessioni
@@ -842,6 +843,10 @@ urlpatterns = [
     path("formazione/scansioni/impostazioni/", views.formazione_scansioni_impostazioni, name="formazione_scansioni_impostazioni"),
     path("formazione/scansioni/<int:log_id>/file", views.formazione_scansione_scarica, name="formazione_scansione_scarica"),
     # Attestati da cartella: lettura in blocco di una cartella di rete, anteprima e caricamento
+    # Salute e sicurezza › Attestati sicurezza (ISO 45001): elenco, ZIP per gli audit, file del singolo attestato
+    path("sicurezza/attestati/", views_attestati_sicurezza.attestati_sicurezza, name="sicurezza_attestati"),
+    path("sicurezza/attestati/zip/", views_attestati_sicurezza.attestati_sicurezza_zip, name="sicurezza_attestati_zip"),
+    path("formazione/attestato/<int:record_id>/file/", views_attestati_sicurezza.attestato_file, name="formazione_attestato_file"),
     path("formazione/attestati-cartella/", views_attestati_cartella.attestati_cartella, name="formazione_attestati_cartella"),
     path("formazione/attestati-cartella/<int:lotto_id>/", views_attestati_cartella.attestati_cartella_lotto, name="formazione_attestati_cartella_lotto"),
     path("formazione/attestati-cartella/<int:lotto_id>/stato/", views_attestati_cartella.attestati_cartella_stato, name="formazione_attestati_cartella_stato"),

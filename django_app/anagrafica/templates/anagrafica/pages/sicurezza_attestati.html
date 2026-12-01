@@ -1,0 +1,165 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}Attestati sicurezza | Anagrafica{% endblock %}
+
+{% block extra_head %}
+{% include "anagrafica/components/_hr_restyle.html" %}
+<link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">
+<style>
+.as-filters { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; padding:14px 16px; }
+.as-field { display:flex; flex-direction:column; gap:4px; flex:1; min-width:150px; }
+.as-field label { font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:.05em; }
+.as-select { border:1px solid #e2e8f0; border-radius:9px; padding:8px 12px; font-size:13px; color:#0f172a; background:#f8fafc; outline:none; width:100%; font-family:inherit; }
+.as-select:focus { border-color:#1f87cd; box-shadow:0 0 0 3px rgba(31,92,145,.1); }
+.as-check { display:flex; align-items:center; gap:6px; font-size:13px; color:#334155; white-space:nowrap; padding-bottom:8px; }
+.as-badge { display:inline-flex; align-items:center; gap:5px; padding:2px 9px; border-radius:999px; font-size:11px; font-weight:700; white-space:nowrap; }
+.as-dot { width:9px; height:9px; border-radius:50%; flex:none; }
+.as-ok { background:#dcfce7; color:#166534; } .as-ok .as-dot { background:#22c55e; }
+.as-warn { background:#fef9c3; color:#854d0e; } .as-warn .as-dot { background:#f59e0b; }
+.as-ko { background:#fee2e2; color:#991b1b; } .as-ko .as-dot { background:#ef4444; }
+.as-na { background:#f1f5f9; color:#64748b; } .as-na .as-dot { background:#cbd5e1; }
+.as-chips { display:flex; flex-wrap:wrap; gap:8px; }
+.as-chip { display:inline-flex; gap:6px; align-items:center; padding:6px 12px; border-radius:999px; font-size:12.5px; font-weight:600;
+           border:1px solid #e2e8f0; color:#0f172a; text-decoration:none; background:#fff; }
+.as-chip strong { font-variant-numeric:tabular-nums; }
+.as-chip.on { border-color:#1f87cd; box-shadow:0 0 0 1px #1f87cd inset; }
+.as-criterio { font-size:12px; color:#64748b; margin:0; }
+.as-manca { color:#b45309; font-weight:700; font-size:12px; }
+.as-sub { font-size:11px; color:#64748b; margin-top:1px; }
+.as-pag { display:flex; gap:8px; align-items:center; justify-content:flex-end; font-size:12.5px; padding:12px 16px; color:#64748b; }
+body.theme-dark .as-select { background:var(--surface-alt); border-color:var(--border); color:var(--text); }
+body.theme-dark .as-field label, body.theme-dark .as-criterio, body.theme-dark .as-sub, body.theme-dark .as-pag { color:var(--text-light); }
+body.theme-dark .as-check { color:var(--text); }
+body.theme-dark .as-chip { background:var(--surface); border-color:var(--border); color:var(--text); }
+body.theme-dark .as-ok { background:rgba(22,101,52,.25); color:#86efac; }
+body.theme-dark .as-warn { background:rgba(133,77,14,.25); color:#fde68a; }
+body.theme-dark .as-ko { background:rgba(153,27,27,.3); color:#fca5a5; }
+body.theme-dark .as-na { background:rgba(100,116,139,.25); color:#cbd5e1; }
+body.theme-dark .as-manca { color:#fcd34d; }
+</style>
+{% endblock %}
+
+{% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
+
+{% block content %}
+{% include "anagrafica/components/_fm_icons.html" %}
+<div style="display:flex;flex-direction:column;gap:20px;">
+  {% include "anagrafica/components/flash_messages.html" %}
+
+  <div class="hr-pagehead">
+    <div>
+      <div class="hr-pagehead-eyebrow">Salute e sicurezza · ISO 45001</div>
+      <h1 class="hr-pagehead-title">Attestati sicurezza</h1>
+      <p class="hr-pagehead-desc">Per ogni dipendente e corso di sicurezza: ultimo completamento, scadenza e file dell'attestato.</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      {% include "anagrafica/components/_export_menu.html" with export_key="sicurezza_attestati" %}
+      <a class="hr-btn hr-btn-outline" href="{% url 'anagrafica:sicurezza_attestati_zip' %}{% if query %}?{{ query }}{% endif %}"
+         title="Scarica in un unico ZIP i file degli attestati filtrati (cartella per corso), al massimo {{ max_zip }}">⬇ ZIP attestati ({{ n_con_file }})</a>
+      {% if puo_caricare %}<a class="hr-btn hr-btn-outline" href="{% url 'anagrafica:formazione_attestati_cartella' %}" title="Carica in blocco gli attestati di una cartella di rete">Attestati da cartella</a>{% endif %}
+      <a class="hr-btn hr-btn-outline" href="{% url 'guida_modulo' 'anagrafica' %}#attestati-sicurezza" title="Come funziona questa pagina">? Guida</a>
+    </div>
+  </div>
+
+  <div class="hr-card">
+    <form method="get" action="">
+      <div class="as-filters">
+        <div class="as-field">
+          <label for="as-q">Dipendente</label>
+          <input id="as-q" class="as-select" type="text" name="q" value="{{ filtri.q }}" placeholder="Cognome o nome">
+        </div>
+        <div class="as-field" style="flex:2;">
+          <label for="as-corso">Corso</label>
+          <select id="as-corso" name="corso" class="as-select" onchange="this.form.submit()">
+            <option value="">Tutti i corsi di sicurezza</option>
+            {% for c in corsi %}<option value="{{ c.id }}"{% if c.id == filtri.corso %} selected{% endif %}>{{ c.codice }} · {{ c.titolo }}</option>{% endfor %}
+          </select>
+        </div>
+        {% if reparti %}
+        <div class="as-field">
+          <label for="as-reparto">Reparto</label>
+          <select id="as-reparto" name="reparto" class="as-select" onchange="this.form.submit()">
+            <option value="">Tutti</option>
+            {% for r in reparti %}<option value="{{ r }}"{% if r == filtri.reparto %} selected{% endif %}>{{ r }}</option>{% endfor %}
+          </select>
+        </div>
+        {% endif %}
+        <div class="as-field">
+          <label for="as-stato">Scadenza</label>
+          <select id="as-stato" name="stato" class="as-select" onchange="this.form.submit()">
+            <option value="">Tutte</option>
+            {% for k, etichetta, n in conteggi %}<option value="{{ k }}"{% if k == filtri.stato %} selected{% endif %}>{{ etichetta }}</option>{% endfor %}
+          </select>
+        </div>
+        <label class="as-check"><input type="checkbox" name="senza" value="1"{% if filtri.senza_file %} checked{% endif %} onchange="this.form.submit()"> Solo senza attestato</label>
+        <label class="as-check"><input type="checkbox" name="ex" value="1"{% if filtri.ex %} checked{% endif %} onchange="this.form.submit()"> Anche ex dipendenti</label>
+        <div style="display:flex;gap:8px;align-items:flex-end;padding-bottom:1px;">
+          <button type="submit" class="hr-btn hr-btn-primary hr-btn-sm">Filtra</button>
+          <a href="{% url 'anagrafica:sicurezza_attestati' %}" class="hr-btn hr-btn-outline hr-btn-sm">Azzera</a>
+        </div>
+      </div>
+      <p class="as-criterio" style="padding:0 16px 14px;">Corsi di sicurezza: {{ criterio }}. Per persona e corso vale l'ultimo completamento idoneo; «In scadenza» = entro 90 giorni.
+        {% if not filtri.ex %}Ex dipendenti esclusi.{% endif %}</p>
+    </form>
+  </div>
+
+  <div class="hr-card">
+    <div class="hr-card-head" style="flex-wrap:wrap;gap:10px;">
+      <div class="as-chips">
+        {% for k, etichetta, n in conteggi %}{% if n %}
+        <a class="as-chip{% if k == filtri.stato %} on{% endif %}" href="{% if k == filtri.stato %}{% querystring stato=None p=None %}{% else %}{% querystring stato=k p=None %}{% endif %}">{{ etichetta }} <strong>{{ n }}</strong></a>
+        {% endif %}{% endfor %}
+        <a class="as-chip{% if filtri.senza_file %} on{% endif %}" href="{% if filtri.senza_file %}{% querystring senza=None p=None %}{% else %}{% querystring senza='1' p=None %}{% endif %}">Senza attestato <strong>{{ n_senza }}</strong></a>
+      </div>
+      <div class="as-pag" style="padding:0;">{{ n_righe }} righe · 100 per pagina</div>
+    </div>
+
+    {% if pagina.object_list %}
+    <div style="overflow-x:auto;">
+      <table class="hr-table" data-table-id="anagrafica.sicurezza_attestati">
+        <thead>
+          <tr>
+            <th data-col="dipendente" data-col-label="Dipendente" data-col-type="text" data-col-sortable="1" data-col-filterable="1" data-col-locked="1">Dipendente</th>
+            <th data-col="corso" data-col-label="Corso" data-col-type="text" data-col-sortable="1" data-col-filterable="1">Corso</th>
+            <th data-col="data" data-col-label="Completato il" data-col-type="date" data-col-sortable="1">Completato il</th>
+            <th data-col="scadenza" data-col-label="Scadenza" data-col-type="text" data-col-sortable="1" data-col-filterable="1">Scadenza</th>
+            <th data-col="ente" data-col-label="Ente" data-col-type="text" data-col-sortable="1" data-col-filterable="1">Ente</th>
+            <th data-col="attestato" data-col-label="Attestato" data-col-type="text" data-col-sortable="1" data-col-filterable="1">Attestato</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in pagina.object_list %}
+          <tr>
+            <td>
+              <a href="{% url 'anagrafica:dipendente_detail' r.legacy_id %}#scheda-formazione" style="font-weight:700;color:#0c2545;text-decoration:none;">{{ r.nome }}</a>
+              {% if r.reparto %}<div class="as-sub">{{ r.reparto }}</div>{% endif %}
+            </td>
+            <td><a href="{% url 'anagrafica:formazione_corso_detail' r.corso_id %}" style="text-decoration:none;color:inherit;">{{ r.corso }}</a><div class="as-sub">{{ r.codice }}</div></td>
+            <td data-value="{{ r.data|date:'Y-m-d' }}">{{ r.data|date:"d/m/Y" }}</td>
+            <td data-value="{{ r.stato }}">
+              <span class="as-badge {% if r.stato == 'VALIDO' %}as-ok{% elif r.stato == 'IN_SCADENZA' %}as-warn{% elif r.stato == 'SCADUTO' %}as-ko{% else %}as-na{% endif %}"><span class="as-dot"></span>{{ r.stato_label }}</span>
+              {% if r.scadenza %}<div class="as-sub">{{ r.scadenza|date:"d/m/Y" }}</div>{% endif %}
+            </td>
+            <td>{% firstof r.ente "—" %}{% if r.numero %}<div class="as-sub">N. {{ r.numero }}</div>{% endif %}</td>
+            <td data-value="{% if r.doc_id %}1{% else %}0{% endif %}">
+              {% if r.doc_id %}<a class="hr-btn hr-btn-sm hr-btn-outline" href="{% url 'anagrafica:formazione_attestato_file' r.record_id %}" target="_blank" rel="noopener">Apri</a>
+              {% else %}<span class="as-manca" title="Completamento senza file: caricalo da «Leggi un attestato» o «Attestati da cartella»">Manca</span>
+              <div class="as-sub"><a href="{% url 'anagrafica:attestato_formazione' r.record_id %}" target="_blank" rel="noopener" title="Attestato generato dal portale con i dati del completamento">attestato del portale</a></div>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="as-pag">
+      {% if pagina.has_previous %}<a href="?{% if query %}{{ query }}&{% endif %}p={{ pagina.previous_page_number }}">‹ precedente</a>{% endif %}
+      pagina {{ pagina.number }} di {{ pagina.paginator.num_pages }}
+      {% if pagina.has_next %}<a href="?{% if query %}{{ query }}&{% endif %}p={{ pagina.next_page_number }}">successiva ›</a>{% endif %}
+    </div>
+    {% else %}
+    <div class="fm-empty" style="padding:24px;">Nessun attestato con questi filtri.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
