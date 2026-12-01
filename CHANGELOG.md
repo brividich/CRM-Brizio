@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+## 1.25.0 - 2026-12-01
+
+### Release: versione 1.25.0
+- Bump di versione 1.24.0 → 1.25.0 con `tools/bump_version.py`. Il tag `prod-v1.25.0` va messo al deploy.
+
 ### SMO - Schede modifica lavorazione (MOD.003): modulo nuovo, collegato a Gestione anomalie e Controllo dimensionale
 - Nuovo modulo `django_app/smo/` (`/smo/`, voce «SMO» nel menu Produzione): il MOD.003 digitale con numero SMO-AAAA-NNNN, articolo (P/N, ESP, denominazione, OP, macchina), tipologia (attrezzatura/utensili, programma con revisione prima/dopo e programma di origine per MT CN 02 §6.1.5, ciclo), origine, priorità, motivazione, descrizione, metodo di controllo, allegati cifrati.
 - Flusso a tre firme come il modulo: Bozza → Da eseguire (redattore) → Da verificare (esecutore, nuova revisione obbligatoria se cambia il programma) → Chiusa (CQU); «Non conforme» la rimanda all'esecutore con il motivo; chi ha eseguito non può verificare. Eventi immutabili in «Cronologia», audit, notifiche nel portale ed email (tipi `smo_da_eseguire`, `smo_da_verificare`, `smo_respinta`, `smo_chiusa` in `core/notifiche_meta.py`).
