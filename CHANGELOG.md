@@ -9,6 +9,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Sapere: gestione delle risorse rifatta (Modifica, elenco unico, aperture, stato AI, revisione, più file, ricerche vuote)
+- `django_app/admin_portale/views_bacheca.py`, `urls.py`, `templates/admin_portale/pages/bacheca.html`: elenco unico con ricerca, filtri, trascinamento e azioni in blocco; finestre centrali «Nuova risorsa»/«Modifica» (sostituisce il file senza perdere i cataloghi), «Carica più file», «Categorie…», «Visibilità…»; colonne cataloghi, aperture 90 giorni, stato AI, revisione; riquadro «Cercato in Sapere senza risultati». API `api/bacheca/link/update`, `link/bulk`, `link/upload-multi`, `ricerca-vuota/delete`.
+- `core/models.py` + migrazione `core/0119`: `HubLink.rivedere_entro`, `responsabile`, `ai_stato`, `ai_caratteri`; `HubLinkApertura`; `SapereRicercaVuota`. `ai_assistant/risorse_rag.py`: `stato_testo`, `aggiorna_stato_testo`.
+- `dashboard/views_sapere.py`, `urls.py`: `/sapere/apri/<id>/` (conta e rimanda), `POST /sapere/api/ricerca-vuota/`; download della bacheca contato; home e cataloghi aprono le risorse da lì (`core/sapere.py`, `home_portale.html`, `views_home_portale.py`), «Cerca in Sapere» annota le ricerche senza risultati.
+- `scadenzario/fonti_moduli.py`: fonte `sapere` (revisione risorse). `admin_portale/views_sapere.py` + `sapere_catalogo.html`: «Aggiungi più risorse» e voci da trascinare.
+- Guide: `core/guide_moduli/contenuti/amministrazione.py`, `scadenzario.py`, `scadenzario/guida.py`; schede `docs/moduli/admin_portale.md`, `scadenzario.md`; `hub_tools/schema_db.py`. Test `admin_portale/tests_sapere_gestione.py`, `tests_bacheca.py`.
+- Al deploy: migrazione core 0119; nessun collectstatic (CSS e JS nelle pagine).
+
 ### Checklist chiusura: archiviazione automatica a checklist completa, con mail e PDF
 - `checklist_operativa/models.py` + migrazione `0006_chiusura_automatica`: `avvisa_creatore`, `avvisa_coinvolti` (default sì), `completata_il`.
 - `checklist_operativa/services.py`: `conferma_voce` archivia l'evento quando l'ultima voce è confermata (lock sull'evento, una sola mail) e a transazione chiusa chiama `invia_mail_completamento` (PDF allegato, destinatari da `destinatari_completamento`, notifica a chi l'ha creata); `riepilogo_pdf` unico per download e allegato; `riapri_evento` azzera `completata_il`.

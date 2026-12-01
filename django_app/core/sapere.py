@@ -109,7 +109,7 @@ def _voce_risorsa(voce: CatalogoVoce, ident: Identita) -> dict | None:
         "descrizione": voce.descrizione or link.description,
         "sigla": sigla_da_titolo(titolo, voce.sigla or link.sigla),
         "etichetta": _KIND_LABEL.get(link.kind, ""),
-        "href": link.resolve_href(),
+        "href": reverse("sapere_apri", args=[link.pk]),  # conta l'apertura e rimanda alla risorsa
         "nuova_scheda": bool(link.open_in_new_tab or link.kind == HubLink.KIND_URL),
         "copertina": url_copertina("voce", voce) or url_copertina("risorsa", link),
         "colore": link.category.colore or COLORE_DEFAULT,

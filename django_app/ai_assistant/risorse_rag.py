@@ -137,6 +137,26 @@ def _testo_file(link) -> str:
     return ""
 
 
+def stato_testo(link) -> tuple[str, int | None]:
+    """Cosa legge l'assistente della risorsa: ``(stato, caratteri)`` con gli stati di ``HubLink.AI_*``."""
+    from core.models import HubLink
+
+    if link.kind != HubLink.KIND_FILE or not link.file:
+        return HubLink.AI_NON_FILE, None
+    max_byte = int(getattr(settings, "OLLAMA_RAG_RISORSE_MAX_FILE_BYTES", 25 * 1024 * 1024) or 0)
+    if max_byte and (link.file_size or 0) > max_byte:
+        return HubLink.AI_TROPPO_GRANDE, 0
+    caratteri = len(_testo_file(link).strip())
+    # Sotto le 40 lettere è un PDF scansionato o un'immagine: resta solo il titolo.
+    return (HubLink.AI_TESTO if caratteri >= 40 else HubLink.AI_SOLO_TITOLO), caratteri
+
+
+def aggiorna_stato_testo(link, *, salva: bool = True) -> None:
+    link.ai_stato, link.ai_caratteri = stato_testo(link)
+    if salva and link.pk:
+        type(link).objects.filter(pk=link.pk).update(ai_stato=link.ai_stato, ai_caratteri=link.ai_caratteri)
+
+
 def carica_chunks(crea: Callable[..., list[Any]]) -> list[Any]:
     """Brani di risorse e cataloghi.
 

@@ -41,6 +41,32 @@
   input[type=color].bz-inline, .bz-field input[type=color]{ padding:2px; width:48px; cursor:pointer }
   .bz-thumb{ flex-shrink:0; width:44px; height:32px; object-fit:cover; border-radius:6px; border:1px solid var(--border) }
   .bz-sigla{ flex-shrink:0; min-width:44px; text-align:center; padding:3px 6px; border-radius:6px; color:#fff; font-size:var(--fs-2xs); font-weight:800; letter-spacing:.02em }
+  .bz-search{ flex:1 1 260px; min-height:36px; padding:6px 10px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font:inherit }
+  .bz-filtri{ display:flex; flex-wrap:wrap; gap:6px }
+  .bz-filtro{ font:inherit; font-size:var(--fs-xs); font-weight:700; padding:4px 10px; border-radius:999px; border:1px solid var(--border); background:var(--surface); color:var(--text-mid); cursor:pointer }
+  .bz-filtro.on{ background:var(--primary); border-color:var(--primary); color:#fff }
+  .bz-bulk{ display:flex; align-items:center; flex-wrap:wrap; gap:8px }
+  .bz-bulk[hidden], .bz-row[hidden], [hidden].bz-field, [hidden].bz-btn{ display:none }
+  .bz-drag{ cursor:grab; color:var(--text-light); font-size:16px; user-select:none }
+  .bz-dragging{ opacity:.45 }
+  .bz-col{ flex:0 1 200px; min-width:0 }
+  .bz-col-n{ flex:0 0 90px; text-align:right }
+  .bz-chip.warn{ background:var(--warning-bg, var(--bg)); color:var(--warning, var(--accent)); border-color:transparent }
+  .bz-chip.bad{ background:var(--danger-bg); color:var(--danger); border-color:transparent }
+  .bz-x{ border:0; background:none; color:inherit; cursor:pointer; font-size:11px; padding:0 0 0 4px }
+  .bz-msg{ margin:0; padding:10px 14px; border-radius:var(--radius); background:var(--danger-bg); color:var(--danger); font-weight:600 }
+  .bz-dlg{ width:min(760px, 94vw); padding:0; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); color:var(--text); box-shadow:var(--shadow) }
+  .bz-dlg::backdrop{ background:rgba(15,23,42,.45) }
+  .bz-dlg-bd{ display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:14px 16px; max-height:70vh; overflow:auto }
+  .bz-dlg-bd .bz-field{ min-width:0 }
+  .bz-dlg-list{ display:block }
+  .bz-dlg-ft{ border-top:1px solid var(--border); border-bottom:0 }
+  .bz-wide{ grid-column:1 / -1 }
+  .bz-info{ margin:0; font-size:var(--fs-sm); color:var(--text-mid) }
+  .bz-err{ margin:0; color:var(--danger); font-weight:600 }
+  .bz-drop{ display:block; padding:26px 16px; text-align:center; border:2px dashed var(--border); border-radius:var(--radius); color:var(--text-mid); cursor:pointer }
+  .bz-drop.on{ border-color:var(--accent); color:var(--accent) }
+  @media (max-width:720px){ .bz-dlg-bd{ grid-template-columns:1fr } .bz-col, .bz-col-n{ flex-basis:100%; text-align:left } }
   
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
 body.theme-dark .bz-kind.url{color:#93c5fd}
@@ -53,201 +79,364 @@ body.theme-dark .bz-kind.url{color:#93c5fd}
   <div class="page-header">
     <div class="page-header-main">
       <h1 class="page-h">Documenti &amp; Collegamenti</h1>
-      <p class="page-sub">Gestisci le risorse mostrate nella home, stanza «Sapere». Le categorie «Documenti &amp; collegamenti» compaiono come elenco; le categorie «Risorse self-help» (guide, manuali, video) compaiono come scaffale con una copertina per voce, del colore della categoria e con la sigla della voce. Ogni voce può avere un'immagine di copertina (JPG, PNG o WEBP): sostituisce colore e sigla. Le voci senza ruoli assegnati sono visibili a tutti. Per raccogliere guide e risorse in percorsi tematici usa <a href="{% url 'admin_portale:sapere_cataloghi' %}">Cataloghi Sapere</a>.</p>
+      <p class="page-sub">Risorse della stanza «Sapere»: documenti, collegamenti e risorse self-help. Ognuna si trova da «Cerca in Sapere» e la legge l'Assistente AI, solo per chi la può aprire. Senza ruoli scelti è visibile a tutti.</p>
+    </div>
+    <div class="page-header-actions">
+      <button class="bz-btn" type="button" onclick="apriCategorie()">Categorie…</button>
+      <a class="bz-btn" href="{% url 'admin_portale:sapere_cataloghi' %}">Cataloghi Sapere</a>
+      <a class="bz-btn" href="{% url 'home_portale:guida' %}#sapere">? Guida</a>
     </div>
   </div>
 
   <div class="bz-wrap">
+    <p class="bz-msg" id="bzMsg" role="status" hidden></p>
 
     <div class="bz-card">
-      <div class="bz-card-h"><h3>Nuova categoria</h3></div>
-      <div class="bz-form">
-        <div class="bz-field" style="flex:1">
-          <label>Nome categoria</label>
-          <input type="text" id="newCatName" placeholder="Es. Modulistica, IT e accessi, Collegamenti utili">
+      <div class="bz-card-h">
+        <input type="search" id="bzCerca" class="bz-search" placeholder="Cerca per titolo, descrizione, file, categoria…" aria-label="Cerca tra le risorse">
+        <div class="bz-filtri" role="group" aria-label="Filtra le risorse">
+          <button type="button" class="bz-filtro on" data-filtro="">Tutte · {{ righe|length }}</button>
+          <button type="button" class="bz-filtro" data-filtro="self_help">Self-help · {{ conta.self_help }}</button>
+          <button type="button" class="bz-filtro" data-filtro="documenti">Documenti · {{ conta.documenti }}</button>
+          <button type="button" class="bz-filtro" data-filtro="da_rivedere">Da rivedere · {{ conta.da_rivedere }}</button>
+          <button type="button" class="bz-filtro" data-filtro="mai_aperta" title="Nessuna apertura negli ultimi {{ aperture_giorni }} giorni (risorse pubblicate da almeno {{ aperture_giorni }} giorni)">Mai aperte · {{ conta.mai_aperte }}</button>
+          <button type="button" class="bz-filtro" data-filtro="ai_solo_titolo" title="L'Assistente AI e la ricerca leggono solo titolo e descrizione: PDF scansionato, immagine o file troppo grande">AI: solo titolo · {{ conta.ai_solo_titolo }}</button>
+          <button type="button" class="bz-filtro" data-filtro="nascosta">Nascoste · {{ conta.nascoste }}</button>
         </div>
-        <div class="bz-field">
-          <label>Sezione della home</label>
-          <select id="newCatSezione">
-            {% for value, label in sezioni %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
-          </select>
-        </div>
-        <div class="bz-field" style="min-width:110px">
-          <label>Colore copertine</label>
-          <input type="color" id="newCatColore" value="#1f4f86">
-        </div>
-        <button class="bz-btn primary" onclick="createCategory()">+ Aggiungi categoria</button>
+        <select id="bzCat" class="bz-inline" aria-label="Filtra per categoria">
+          <option value="">Tutte le categorie</option>
+          {% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+        </select>
+        <span class="sp"></span>
+        <button class="bz-btn" type="button" onclick="apriCaricaFile()">⇪ Carica più file</button>
+        <button class="bz-btn primary" type="button" onclick="apriRisorsa(null)">+ Nuova risorsa</button>
       </div>
     </div>
 
-    {% for cat in categories %}
-      <div class="bz-card{% if not cat.is_visible %} bz-off{% endif %}" data-cat="{{ cat.id }}">
-        <div class="bz-card-h">
-          <h3>{{ cat.name }}</h3>
-          <span class="bz-chip">{{ cat.links.count }} voci</span>
-          <span class="sp"></span>
-          <select class="bz-inline" aria-label="Sezione della home" onchange="updateCategory({{ cat.id }}, {sezione:this.value})">
-            {% for value, label in sezioni %}<option value="{{ value }}"{% if cat.sezione == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
-          </select>
-          <input class="bz-inline" type="color" aria-label="Colore copertine" title="Colore copertine self-help" value="{{ cat.colore|default:'#1f4f86' }}" onchange="updateCategory({{ cat.id }}, {colore:this.value})">
-          <button class="bz-btn danger" onclick="deleteCategory({{ cat.id }}, '{{ cat.name|escapejs }}')">Elimina categoria</button>
+    {% if ricerche_vuote %}
+    <div class="bz-card">
+      <div class="bz-card-h">
+        <h3>Cercato in Sapere senza risultati</h3>
+        <span class="bz-row-m">le {{ ricerche_vuote|length }} più cercate, anonime: cosa manca da pubblicare. ✕ quando l'hai pubblicato.</span>
+        <span class="sp"></span>
+        <div class="bz-roles">
+          {% for r in ricerche_vuote %}<span class="bz-chip" title="Ultima volta {{ r.ultima|date:'d/m/Y H:i' }}">«{{ r.testo }}» · {{ r.volte }} volt{{ r.volte|pluralize:"a,e" }} <button type="button" class="bz-x" aria-label="Togli «{{ r.testo }}»" onclick="togliRicerca({{ r.id }})">✕</button></span>{% endfor %}
         </div>
-
-        <div class="bz-body">
-          {% for link in cat.links.all %}
-            <div class="bz-row{% if not link.is_visible %} bz-off{% endif %}" data-link="{{ link.id }}">
-              <span class="bz-kind {{ link.kind }}">{{ link.get_kind_display }}</span>
-              {% if link.copertina %}<img class="bz-thumb" src="{{ link.copertina_url }}" alt="" loading="lazy">{% elif cat.sezione == "self_help" %}<span class="bz-sigla" style="background:{{ cat.colore|default:'#1f4f86' }}" title="Sigla della copertina">{{ link.sigla_copertina }}</span>{% endif %}
-              <div class="bz-row-bd">
-                <div class="bz-row-t">{{ link.title }}</div>
-                <div class="bz-row-m">{{ link.description }}</div>
-              </div>
-              <div class="bz-roles">
-                {% for acc in link.role_accesses.all %}
-                  <span class="bz-chip">ruolo #{{ acc.legacy_role_id }}</span>
-                {% empty %}
-                  <span class="bz-chip all">Tutti</span>
-                {% endfor %}
-              </div>
-              <label class="bz-btn" title="Immagine di copertina (JPG, PNG o WEBP)">{% if link.copertina %}Cambia copertina{% else %}+ Copertina{% endif %}
-                <input type="file" accept="{{ accept_copertina }}" hidden onchange="setCover({{ link.id }}, this)">
-              </label>
-              {% if link.copertina %}<button class="bz-btn" onclick="removeCover({{ link.id }})" title="Torna alla copertina con colore e sigla">Togli copertina</button>{% endif %}
-              <button class="bz-btn" onclick="toggleLink({{ link.id }}, {% if link.is_visible %}false{% else %}true{% endif %})">
-                {% if link.is_visible %}Nascondi{% else %}Mostra{% endif %}
-              </button>
-              <button class="bz-btn danger" onclick="deleteLink({{ link.id }})">Elimina</button>
-            </div>
-          {% empty %}
-            <div class="bz-empty">Nessuna voce in questa categoria.</div>
-          {% endfor %}
-        </div>
-
-        <form class="bz-form" onsubmit="return createLink(event, {{ cat.id }})" enctype="multipart/form-data">
-          <div class="bz-field">
-            <label>Tipo</label>
-            <select name="kind" onchange="onKindChange(this)">
-              {% for value, label in kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
-            </select>
-          </div>
-          <div class="bz-field" style="flex:1">
-            <label>Titolo</label>
-            <input type="text" name="title" required placeholder="Es. MOD.187 — Idoneità mansione">
-          </div>
-          <div class="bz-field" style="flex:1">
-            <label>Descrizione</label>
-            <input type="text" name="description" placeholder="Facoltativa">
-          </div>
-          <div class="bz-field" style="min-width:110px">
-            <label>Sigla copertina</label>
-            <input type="text" name="sigla" maxlength="8" placeholder="Es. VPN">
-          </div>
-          <div class="bz-field" style="min-width:180px">
-            <label>Copertina (facoltativa)</label>
-            <input type="file" name="copertina" accept="{{ accept_copertina }}">
-          </div>
-          <div class="bz-field bz-t-url" style="flex:1; display:none">
-            <label>URL esterno</label>
-            <input type="url" name="url" placeholder="https://...">
-          </div>
-          <div class="bz-field bz-t-internal" style="flex:1; display:none">
-            <label>Nome route Django</label>
-            <input type="text" name="route_name" placeholder="Es. assenze_menu">
-          </div>
-          <div class="bz-field bz-t-file" style="flex:1">
-            <label>File (PDF, Office, immagine; max {{ max_mb }} MB)</label>
-            <input type="file" name="file" accept="{{ accept_ext }}">
-          </div>
-          <button class="bz-btn primary" type="submit">+ Aggiungi voce</button>
-          <div style="flex-basis:100%">
-            <p class="bz-hint">Visibile ai ruoli (nessuno selezionato = tutti):</p>
-            <div class="bz-rolesbox">
-              {% for r in ruoli %}
-                <label><input type="checkbox" name="role_ids" value="{{ r.id }}"> {{ r.nome }} <span style="color:var(--text-light)">#{{ r.id }}</span></label>
-              {% empty %}
-                <span class="bz-hint">Nessun ruolo legacy disponibile.</span>
-              {% endfor %}
-            </div>
-          </div>
-        </form>
       </div>
-    {% empty %}
-      <div class="bz-card"><div class="bz-empty">Nessuna categoria. Creane una qui sopra per iniziare.</div></div>
-    {% endfor %}
+    </div>
+    {% endif %}
 
+    <div class="bz-card">
+      <div class="bz-card-h">
+        <h3>Risorse</h3>
+        <span class="bz-chip" id="bzVisibili">{{ righe|length }}</span>
+        <span class="bz-row-m">Trascina ⠿ per cambiare l'ordine nella home. Aperture: ultimi {{ aperture_giorni }} giorni.</span>
+        <span class="sp"></span>
+        <div class="bz-bulk" id="bzBulk" hidden>
+          <span class="bz-row-m"><b id="bzSel">0</b> selezionate:</span>
+          <select id="bzBulkCat" class="bz-inline" aria-label="Categoria di destinazione">
+            {% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+          </select>
+          <button class="bz-btn" type="button" onclick="bulk('sposta')">Sposta</button>
+          <button class="bz-btn" type="button" onclick="apriVisibilita()">Visibilità…</button>
+          <button class="bz-btn" type="button" onclick="bulk('nascondi')">Nascondi</button>
+          <button class="bz-btn" type="button" onclick="bulk('mostra')">Mostra</button>
+        </div>
+      </div>
+      <div class="bz-body" id="bzLista">
+        {% for r in righe %}
+          <div class="bz-row{% if not r.link.is_visible %} bz-off{% endif %}" data-link="{{ r.link.id }}" data-cat="{{ r.cat.id }}"
+               data-filtri="{% if r.self_help %}self_help{% else %}documenti{% endif %}{% if r.da_rivedere %} da_rivedere{% endif %}{% if r.mai_aperta %} mai_aperta{% endif %}{% if r.ai_solo_titolo %} ai_solo_titolo{% endif %}{% if not r.link.is_visible %} nascosta{% endif %}"
+               data-testo="{{ r.link.title|lower }} {{ r.link.description|lower }} {{ r.link.original_filename|lower }} {{ r.cat.name|lower }}" draggable="true">
+            <span class="bz-drag" title="Trascina per riordinare" aria-hidden="true">⠿</span>
+            <input type="checkbox" class="bz-sel" aria-label="Seleziona {{ r.link.title }}">
+            {% if r.link.copertina %}<img class="bz-thumb" src="{{ r.link.copertina_url }}" alt="" loading="lazy">{% else %}<span class="bz-sigla" style="background:{% if r.self_help %}{{ r.cat.colore|default:'#1f4f86' }}{% else %}#475569{% endif %}">{{ r.link.sigla_copertina }}</span>{% endif %}
+            <div class="bz-row-bd">
+              <div class="bz-row-t">{{ r.link.title }}</div>
+              <div class="bz-row-m">{{ r.cat.name }} · {{ r.link.get_kind_display }}{% if r.link.original_filename %} · {{ r.link.original_filename }}{% endif %} · visibile a: {{ r.ruoli_nomi|join:", "|default:"tutti" }}</div>
+            </div>
+            <div class="bz-col bz-row-m" title="Cataloghi Sapere che contengono la risorsa">{% if r.usata_in %}In: {{ r.usata_in|join:", " }}{% else %}In nessun catalogo{% endif %}</div>
+            <div class="bz-col-n bz-row-m"><b>{{ r.aperture }}</b> apertur{{ r.aperture|pluralize:"a,e" }}</div>
+            <div class="bz-roles">
+              {% if r.link.ai_stato == "testo" %}<span class="bz-chip all" title="{{ r.link.ai_caratteri }} caratteri letti">AI: testo letto</span>
+              {% elif r.ai_solo_titolo %}<span class="bz-chip warn">AI: {{ r.link.get_ai_stato_display|lower }}</span>{% endif %}
+              {% if r.revisione_scaduta %}<span class="bz-chip bad">revisione scaduta · {{ r.link.rivedere_entro|date:'d/m/Y' }}</span>
+              {% elif r.da_rivedere %}<span class="bz-chip warn">da rivedere entro {{ r.link.rivedere_entro|date:'d/m/Y' }}</span>{% endif %}
+              {% if r.mai_aperta %}<span class="bz-chip bad">mai aperta in {{ aperture_giorni }} giorni</span>{% endif %}
+              {% if not r.link.is_visible %}<span class="bz-chip">nascosta</span>{% endif %}
+            </div>
+            <button class="bz-btn" type="button" onclick="apriRisorsa({{ r.link.id }})">Modifica</button>
+          </div>
+        {% empty %}
+          <div class="bz-empty">Nessuna risorsa. Crea una categoria da «Categorie…», poi «+ Nuova risorsa» o «⇪ Carica più file».</div>
+        {% endfor %}
+        <div class="bz-empty" id="bzNessuna" hidden>Nessuna risorsa con questi filtri.</div>
+      </div>
+    </div>
   </div>
 </div>
 
+<dialog class="bz-dlg" id="dlgRisorsa" aria-labelledby="dlgRisorsaT">
+  <form method="dialog" id="formRisorsa" onsubmit="return salvaRisorsa(event)">
+    <div class="bz-card-h"><h3 id="dlgRisorsaT">Nuova risorsa</h3><span class="sp"></span><span class="bz-row-m" id="dlgRisorsaNota"></span><button class="bz-btn" type="button" onclick="chiudi('dlgRisorsa')" aria-label="Chiudi">✕</button></div>
+    <div class="bz-dlg-bd">
+      <div class="bz-field" id="fKind"><label for="rKind">Tipo</label>
+        <select id="rKind" name="kind" onchange="mostraCampi()">{% for value, label in kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+      <div class="bz-field"><label for="rCat">Categoria</label>
+        <select id="rCat" name="category_id">{% for c in categories %}<option value="{{ c.id }}">{{ c.name }} ({{ c.get_sezione_display }})</option>{% endfor %}</select></div>
+      <div class="bz-field bz-wide"><label for="rTitle">Titolo</label><input id="rTitle" name="title" required maxlength="160" placeholder="Es. MOD.187 — Idoneità mansione"></div>
+      <div class="bz-field bz-wide"><label for="rDesc">Descrizione</label><input id="rDesc" name="description" maxlength="300" placeholder="Facoltativa: compare sotto il titolo e aiuta la ricerca"></div>
+      <div class="bz-field"><label for="rSigla">Sigla copertina</label><input id="rSigla" name="sigla" maxlength="8" placeholder="Es. VPN · vuota = iniziali"></div>
+      <div class="bz-field bz-t-url"><label for="rUrl">Indirizzo esterno</label><input id="rUrl" name="url" type="url" placeholder="https://…"></div>
+      <div class="bz-field bz-t-internal"><label for="rRoute">Nome route Django</label><input id="rRoute" name="route_name" placeholder="Es. assenze_menu"></div>
+      <div class="bz-field bz-t-file"><label for="rFile" id="rFileL">File (PDF, Office, immagine; max {{ max_mb }} MB)</label><input id="rFile" name="file" type="file" accept="{{ accept_ext }}"></div>
+      <div class="bz-field" id="fCop"><label for="rCop">Copertina (facoltativa)</label><input id="rCop" name="copertina" type="file" accept="{{ accept_copertina }}"></div>
+      <div class="bz-field"><label for="rRiv">Da rivedere entro</label><input id="rRiv" name="rivedere_entro" type="date"></div>
+      <div class="bz-field"><label for="rResp">Responsabile della revisione</label><input id="rResp" name="responsabile" maxlength="120" placeholder="Es. Ufficio IT, RSPP"></div>
+      <div class="bz-wide">
+        <p class="bz-hint">Visibile ai ruoli (nessuno selezionato = tutti):</p>
+        <div class="bz-rolesbox">{% for r in ruoli %}<label><input type="checkbox" name="role_ids" value="{{ r.id }}"> {{ r.nome }}</label>{% empty %}<span class="bz-hint">Nessun ruolo legacy disponibile.</span>{% endfor %}</div>
+      </div>
+      <p class="bz-wide bz-info" id="rInfo" hidden></p>
+      <p class="bz-wide bz-err" id="rErr" role="alert" hidden></p>
+    </div>
+    <div class="bz-card-h bz-dlg-ft">
+      <button class="bz-btn danger" type="button" id="rElimina" onclick="eliminaRisorsa()">Elimina</button>
+      <button class="bz-btn" type="button" id="rVisibile" onclick="cambiaVisibile()">Nascondi</button>
+      <label class="bz-btn" id="rCopEdit">Copertina…<input type="file" accept="{{ accept_copertina }}" hidden onchange="setCover(this)"></label>
+      <span class="sp"></span>
+      <button class="bz-btn" type="button" onclick="chiudi('dlgRisorsa')">Annulla</button>
+      <button class="bz-btn primary" type="submit">Salva</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="bz-dlg" id="dlgFile" aria-labelledby="dlgFileT">
+  <form method="dialog" onsubmit="return caricaFile(event)">
+    <div class="bz-card-h"><h3 id="dlgFileT">Carica più file</h3><span class="sp"></span><button class="bz-btn" type="button" onclick="chiudi('dlgFile')" aria-label="Chiudi">✕</button></div>
+    <div class="bz-dlg-bd">
+      <div class="bz-field bz-wide"><label for="fCat">Categoria</label>
+        <select id="fCat">{% for c in categories %}<option value="{{ c.id }}">{{ c.name }} ({{ c.get_sezione_display }})</option>{% endfor %}</select></div>
+      <label class="bz-drop bz-wide" id="fDrop">Trascina qui i documenti oppure <u>sceglili</u> (fino a 50; PDF, Office, immagini; max {{ max_mb }} MB l'uno). Il titolo di ognuno è il nome del file: lo correggi poi con «Modifica».
+        <input type="file" id="fFiles" multiple accept="{{ accept_ext }}" hidden></label>
+      <p class="bz-wide bz-hint" id="fElenco"></p>
+      <p class="bz-wide bz-err" id="fErr" role="alert" hidden></p>
+    </div>
+    <div class="bz-card-h bz-dlg-ft"><span class="sp"></span><button class="bz-btn" type="button" onclick="chiudi('dlgFile')">Annulla</button><button class="bz-btn primary" type="submit">Carica</button></div>
+  </form>
+</dialog>
+
+<dialog class="bz-dlg" id="dlgVis" aria-labelledby="dlgVisT">
+  <form method="dialog" onsubmit="return salvaVisibilita(event)">
+    <div class="bz-card-h"><h3 id="dlgVisT">Visibilità delle risorse selezionate</h3><span class="sp"></span><button class="bz-btn" type="button" onclick="chiudi('dlgVis')" aria-label="Chiudi">✕</button></div>
+    <div class="bz-dlg-bd"><div class="bz-wide">
+      <p class="bz-hint">Sostituisce i ruoli di tutte le risorse selezionate (nessuno selezionato = visibili a tutti):</p>
+      <div class="bz-rolesbox" id="visRuoli">{% for r in ruoli %}<label><input type="checkbox" value="{{ r.id }}"> {{ r.nome }}</label>{% empty %}<span class="bz-hint">Nessun ruolo legacy disponibile.</span>{% endfor %}</div>
+    </div></div>
+    <div class="bz-card-h bz-dlg-ft"><span class="sp"></span><button class="bz-btn" type="button" onclick="chiudi('dlgVis')">Annulla</button><button class="bz-btn primary" type="submit">Applica</button></div>
+  </form>
+</dialog>
+
+<dialog class="bz-dlg" id="dlgCat" aria-labelledby="dlgCatT">
+  <div class="bz-card-h"><h3 id="dlgCatT">Categorie</h3><span class="sp"></span><button class="bz-btn" type="button" onclick="chiudi('dlgCat')" aria-label="Chiudi">✕</button></div>
+  <div class="bz-dlg-bd bz-dlg-list">
+    {% for cat in categories %}
+      <div class="bz-row{% if not cat.is_visible %} bz-off{% endif %}">
+        <input class="bz-inline" style="flex:1;min-width:160px" value="{{ cat.name }}" aria-label="Nome categoria" onchange="updateCategory({{ cat.id }}, {name:this.value})">
+        <select class="bz-inline" aria-label="Sezione della home" onchange="updateCategory({{ cat.id }}, {sezione:this.value})">
+          {% for value, label in sezioni %}<option value="{{ value }}"{% if cat.sezione == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <input class="bz-inline" type="color" aria-label="Colore copertine" title="Colore copertine self-help" value="{{ cat.colore|default:'#1f4f86' }}" onchange="updateCategory({{ cat.id }}, {colore:this.value})">
+        <span class="bz-chip">{{ cat.links.all|length }} voci</span>
+        <button class="bz-btn" type="button" onclick="updateCategory({{ cat.id }}, {is_visible:{% if cat.is_visible %}false{% else %}true{% endif %}})">{% if cat.is_visible %}Nascondi{% else %}Mostra{% endif %}</button>
+        <button class="bz-btn danger" type="button" onclick="deleteCategory({{ cat.id }}, '{{ cat.name|escapejs }}')">Elimina</button>
+      </div>
+    {% empty %}<div class="bz-empty">Nessuna categoria.</div>{% endfor %}
+    <div class="bz-form">
+      <div class="bz-field" style="flex:1"><label for="newCatName">Nuova categoria</label><input type="text" id="newCatName" placeholder="Es. Modulistica, IT e accessi"></div>
+      <div class="bz-field"><label for="newCatSezione">Sezione</label><select id="newCatSezione">{% for value, label in sezioni %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+      <div class="bz-field" style="min-width:90px"><label for="newCatColore">Colore</label><input type="color" id="newCatColore" value="#1f4f86"></div>
+      <button class="bz-btn primary" type="button" onclick="createCategory()">+ Aggiungi</button>
+    </div>
+  </div>
+</dialog>
+
+{{ risorse_json|json_script:"bzRisorse" }}
 <script>
 const CSRF = document.querySelector('[name=csrfmiddlewaretoken]').value;
+const RISORSE = Object.fromEntries(JSON.parse(document.getElementById('bzRisorse').textContent).map(r => [r.id, r]));
+const URL_ = {
+  create: "{% url 'admin_portale:api_hub_link_create' %}", update: "{% url 'admin_portale:api_hub_link_update' %}",
+  del: "{% url 'admin_portale:api_hub_link_delete' %}", toggle: "{% url 'admin_portale:api_hub_link_toggle' %}",
+  bulk: "{% url 'admin_portale:api_hub_link_bulk' %}", multi: "{% url 'admin_portale:api_hub_link_upload_multi' %}",
+  reorder: "{% url 'admin_portale:api_hub_reorder' %}", cover: "{% url 'admin_portale:api_hub_link_copertina' %}",
+  catCreate: "{% url 'admin_portale:api_hub_category_create' %}", catUpdate: "{% url 'admin_portale:api_hub_category_update' %}",
+  catDelete: "{% url 'admin_portale:api_hub_category_delete' %}", vuota: "{% url 'admin_portale:api_sapere_ricerca_vuota_delete' %}"
+};
+let corrente = null;
 
 async function postJson(url, body){
   const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':CSRF}, body:JSON.stringify(body)});
   return r.json().catch(() => ({ok:false, error:'Risposta non valida'}));
 }
-function fail(res){ alert('Errore: ' + (res && res.error ? res.error : 'operazione non riuscita')); }
+async function postForm(url, fd){
+  const r = await fetch(url, {method:'POST', headers:{'X-CSRFToken':CSRF}, body:fd});
+  return r.json().catch(() => ({ok:false, error:'Risposta non valida'}));
+}
+function messaggio(testo){ const m = document.getElementById('bzMsg'); m.textContent = testo; m.hidden = !testo; if (testo) window.scrollTo({top:0, behavior:'smooth'}); }
+function errore(id, res){ const e = document.getElementById(id); e.textContent = (res && res.error) || 'Operazione non riuscita.'; e.hidden = false; }
+function chiudi(id){ document.getElementById(id).close(); }
+function ricarica(){ location.reload(); }
 
-async function createCategory(){
-  const name = document.getElementById('newCatName').value.trim();
-  if(!name){ return; }
-  const sezione = document.getElementById('newCatSezione').value;
-  const colore = document.getElementById('newCatColore').value;
-  const res = await postJson("{% url 'admin_portale:api_hub_category_create' %}", {name, sezione, colore});
-  if(res.ok){ location.reload(); } else { fail(res); }
+/* Filtri e ricerca */
+let filtro = '';
+function applicaFiltri(){
+  const q = document.getElementById('bzCerca').value.trim().toLowerCase();
+  const cat = document.getElementById('bzCat').value;
+  let n = 0;
+  document.querySelectorAll('#bzLista .bz-row').forEach(r => {
+    const ok = (!filtro || r.dataset.filtri.split(' ').includes(filtro)) && (!cat || r.dataset.cat === cat) && (!q || q.split(/\s+/).every(p => r.dataset.testo.includes(p)));
+    r.hidden = !ok; if (ok) n++;
+  });
+  document.getElementById('bzVisibili').textContent = n;
+  const vuoto = document.getElementById('bzNessuna'); if (vuoto) vuoto.hidden = n > 0 || !document.querySelector('#bzLista .bz-row');
 }
-async function updateCategory(id, fields){
-  const res = await postJson("{% url 'admin_portale:api_hub_category_update' %}", Object.assign({id}, fields));
-  if(res.ok){ location.reload(); } else { fail(res); }
+document.getElementById('bzCerca').addEventListener('input', applicaFiltri);
+document.getElementById('bzCat').addEventListener('change', applicaFiltri);
+document.querySelectorAll('.bz-filtro').forEach(b => b.addEventListener('click', () => {
+  filtro = b.dataset.filtro; document.querySelectorAll('.bz-filtro').forEach(x => x.classList.toggle('on', x === b)); applicaFiltri();
+}));
+
+/* Selezione e azioni in blocco */
+function selezionate(){ return [...document.querySelectorAll('#bzLista .bz-row:not([hidden]) .bz-sel:checked')].map(c => +c.closest('.bz-row').dataset.link); }
+document.getElementById('bzLista').addEventListener('change', e => {
+  if (!e.target.classList.contains('bz-sel')) return;
+  const n = selezionate().length; document.getElementById('bzSel').textContent = n; document.getElementById('bzBulk').hidden = !n;
+});
+async function bulk(azione, extra){
+  const ids = selezionate(); if (!ids.length) return;
+  const res = await postJson(URL_.bulk, Object.assign({ids, azione, category_id: document.getElementById('bzBulkCat').value}, extra || {}));
+  if (res.ok) ricarica(); else messaggio(res.error || 'Operazione non riuscita.');
 }
-async function deleteCategory(id, name){
-  if(!(await hubConfirm('Eliminare la categoria "'+name+'" e tutte le sue voci?'))) return;
-  const res = await postJson("{% url 'admin_portale:api_hub_category_delete' %}", {id});
-  if(res.ok){ location.reload(); } else { fail(res); }
+function apriVisibilita(){ document.querySelectorAll('#visRuoli input').forEach(c => c.checked = false); document.getElementById('dlgVis').showModal(); }
+function salvaVisibilita(ev){ ev.preventDefault(); bulk('visibilita', {role_ids: [...document.querySelectorAll('#visRuoli input:checked')].map(c => c.value)}); return false; }
+
+/* Trascina per riordinare */
+let trascinata = null;
+document.querySelectorAll('#bzLista .bz-row').forEach(r => {
+  r.addEventListener('dragstart', e => { trascinata = r; r.classList.add('bz-dragging'); e.dataTransfer.effectAllowed = 'move'; });
+  r.addEventListener('dragend', async () => {
+    r.classList.remove('bz-dragging'); trascinata = null;
+    const links = [...document.querySelectorAll('#bzLista .bz-row')].map(x => +x.dataset.link);
+    const res = await postJson(URL_.reorder, {links}); if (!res.ok) messaggio(res.error || 'Ordine non salvato.');
+  });
+  r.addEventListener('dragover', e => {
+    if (!trascinata || trascinata === r) return; e.preventDefault();
+    const sotto = e.clientY > r.getBoundingClientRect().top + r.offsetHeight / 2;
+    r.parentNode.insertBefore(trascinata, sotto ? r.nextSibling : r);
+  });
+});
+
+/* Finestra della risorsa: nuova o modifica */
+function mostraCampi(){
+  const kind = document.getElementById('rKind').value;
+  document.querySelectorAll('#formRisorsa .bz-t-url').forEach(x => x.hidden = kind !== 'url');
+  document.querySelectorAll('#formRisorsa .bz-t-internal').forEach(x => x.hidden = kind !== 'internal');
+  document.querySelectorAll('#formRisorsa .bz-t-file').forEach(x => x.hidden = kind !== 'file');
 }
-async function deleteLink(id){
-  if(!(await hubConfirm('Eliminare questa voce?'))) return;
-  const res = await postJson("{% url 'admin_portale:api_hub_link_delete' %}", {id});
-  if(res.ok){ location.reload(); } else { fail(res); }
+function apriRisorsa(id){
+  const f = document.getElementById('formRisorsa'); f.reset(); corrente = id ? RISORSE[id] : null;
+  document.getElementById('rErr').hidden = true;
+  const r = corrente;
+  document.getElementById('dlgRisorsaT').textContent = r ? 'Modifica risorsa' : 'Nuova risorsa';
+  document.getElementById('dlgRisorsaNota').textContent = r ? 'I cataloghi che la usano restano collegati' : '';
+  ['fKind', 'fCop'].forEach(x => document.getElementById(x).hidden = !!r);
+  ['rElimina', 'rVisibile', 'rCopEdit'].forEach(x => document.getElementById(x).hidden = !r);
+  document.getElementById('rFile').required = false;
+  if (r) {
+    document.getElementById('rKind').value = r.kind; document.getElementById('rCat').value = r.category_id;
+    document.getElementById('rTitle').value = r.title; document.getElementById('rDesc').value = r.description;
+    document.getElementById('rSigla').value = r.sigla; document.getElementById('rUrl').value = r.url;
+    document.getElementById('rRoute').value = r.route_name; document.getElementById('rRiv').value = r.rivedere_entro;
+    document.getElementById('rResp').value = r.responsabile;
+    f.querySelectorAll('[name=role_ids]').forEach(c => c.checked = r.roles.includes(+c.value));
+    document.getElementById('rFileL').textContent = r.file ? 'Sostituisci il file (ora: ' + r.file + ')' : 'File';
+    document.getElementById('rVisibile').textContent = r.is_visible ? 'Nascondi' : 'Mostra';
+    const info = document.getElementById('rInfo');
+    info.textContent = 'Assistente AI: ' + r.ai + (r.ai_caratteri ? ' (' + r.ai_caratteri + ' caratteri)' : '') + ' · ' +
+      (r.usata_in.length ? 'Usata in: ' + r.usata_in.join(', ') : 'In nessun catalogo') + ' · ' + r.aperture + ' aperture negli ultimi {{ aperture_giorni }} giorni';
+    info.hidden = false;
+  } else {
+    document.getElementById('rFileL').textContent = 'File (PDF, Office, immagine; max {{ max_mb }} MB)';
+    document.getElementById('rInfo').hidden = true;
+    const cat = document.getElementById('bzCat').value; if (cat) document.getElementById('rCat').value = cat;
+  }
+  mostraCampi();
+  document.getElementById('dlgRisorsa').showModal();
 }
-async function toggleLink(id, visible){
-  const res = await postJson("{% url 'admin_portale:api_hub_link_toggle' %}", {id, is_visible:visible});
-  if(res.ok){ location.reload(); } else { fail(res); }
-}
-function onKindChange(sel){
-  const form = sel.closest('form');
-  form.querySelector('.bz-t-url').style.display   = sel.value === 'url' ? '' : 'none';
-  form.querySelector('.bz-t-internal').style.display = sel.value === 'internal' ? '' : 'none';
-  form.querySelector('.bz-t-file').style.display  = sel.value === 'file' ? '' : 'none';
-}
-// Allinea i campi visibili al tipo selezionato all'apertura (il primo tipo è «Documento»).
-document.querySelectorAll('form.bz-form select[name=kind]').forEach(onKindChange);
-async function createLink(ev, categoryId){
+async function salvaRisorsa(ev){
   ev.preventDefault();
-  const form = ev.target;
-  if(form.elements.kind.value === 'file' && !form.elements.file.files.length){ fail({error:'Scegli il file da caricare.'}); return false; }
-  // Sempre multipart: porta anche la copertina e i ruoli (role_ids ripetuti).
-  const fd = new FormData(form);
-  fd.append('category_id', categoryId);
-  if(form.elements.kind.value !== 'file'){ fd.delete('file'); }
-  const r = await fetch("{% url 'admin_portale:api_hub_link_create' %}", {method:'POST', headers:{'X-CSRFToken':CSRF}, body:fd});
-  const res = await r.json().catch(() => ({ok:false, error:'Risposta non valida'}));
-  if(res.ok){ location.reload(); } else { fail(res); }
+  const f = document.getElementById('formRisorsa');
+  const fd = new FormData(f);
+  if (fd.get('kind') !== 'file' || !(f.elements.file.files || []).length) fd.delete('file');
+  if (!corrente && fd.get('kind') === 'file' && !fd.has('file')) { errore('rErr', {error:'Scegli il file da caricare.'}); return false; }
+  if (corrente) { fd.append('id', corrente.id); fd.delete('copertina'); fd.delete('kind'); }
+  const res = await postForm(corrente ? URL_.update : URL_.create, fd);
+  if (res.ok) ricarica(); else errore('rErr', res);
   return false;
 }
-async function sendCover(fd){
-  const r = await fetch("{% url 'admin_portale:api_hub_link_copertina' %}", {method:'POST', headers:{'X-CSRFToken':CSRF}, body:fd});
-  const res = await r.json().catch(() => ({ok:false, error:'Risposta non valida'}));
-  if(res.ok){ location.reload(); } else { fail(res); }
+async function eliminaRisorsa(){
+  if (!corrente) return;
+  const avviso = corrente.usata_in.length ? ' Sparisce anche dai cataloghi: ' + corrente.usata_in.join(', ') + '.' : '';
+  if (!(await hubConfirm('Eliminare «' + corrente.title + '»?' + avviso))) return;
+  const res = await postJson(URL_.del, {id: corrente.id}); if (res.ok) ricarica(); else errore('rErr', res);
 }
-function setCover(id, input){
-  if(!input.files.length) return;
-  const fd = new FormData(); fd.append('id', id); fd.append('copertina', input.files[0]);
-  sendCover(fd);
+async function cambiaVisibile(){
+  const res = await postJson(URL_.toggle, {id: corrente.id, is_visible: !corrente.is_visible}); if (res.ok) ricarica(); else errore('rErr', res);
 }
-async function removeCover(id){
-  if(!(await hubConfirm('Togliere la copertina? Torna quella con colore e sigla.'))) return;
-  const fd = new FormData(); fd.append('id', id); fd.append('rimuovi', '1');
-  sendCover(fd);
+async function setCover(input){
+  if (!input.files.length || !corrente) return;
+  const fd = new FormData(); fd.append('id', corrente.id); fd.append('copertina', input.files[0]);
+  const res = await postForm(URL_.cover, fd); if (res.ok) ricarica(); else errore('rErr', res);
 }
+
+/* Caricamento di più file */
+let fileScelti = [];
+function apriCaricaFile(){
+  fileScelti = []; document.getElementById('fElenco').textContent = ''; document.getElementById('fErr').hidden = true;
+  const cat = document.getElementById('bzCat').value; if (cat) document.getElementById('fCat').value = cat;
+  document.getElementById('dlgFile').showModal();
+}
+function sceltiFile(files){ fileScelti = [...files]; document.getElementById('fElenco').textContent = fileScelti.length ? fileScelti.length + ' file: ' + fileScelti.map(f => f.name).join(', ') : ''; }
+document.getElementById('fFiles').addEventListener('change', e => sceltiFile(e.target.files));
+const drop = document.getElementById('fDrop');
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('on'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('on'));
+drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('on'); sceltiFile(e.dataTransfer.files); });
+async function caricaFile(ev){
+  ev.preventDefault();
+  if (!fileScelti.length) { errore('fErr', {error:'Scegli almeno un file.'}); return false; }
+  const fd = new FormData(); fd.append('category_id', document.getElementById('fCat').value);
+  fileScelti.forEach(f => fd.append('files', f));
+  const res = await postForm(URL_.multi, fd);
+  if (res.ok && !(res.errori || []).length) { ricarica(); return false; }
+  if (res.ok) { messaggio(res.creati + ' caricati; non caricati: ' + res.errori.join('; ')); chiudi('dlgFile'); setTimeout(ricarica, 2500); }
+  else errore('fErr', res);
+  return false;
+}
+
+/* Categorie e ricerche senza risultati */
+function apriCategorie(){ document.getElementById('dlgCat').showModal(); }
+async function createCategory(){
+  const name = document.getElementById('newCatName').value.trim(); if (!name) return;
+  const res = await postJson(URL_.catCreate, {name, sezione: document.getElementById('newCatSezione').value, colore: document.getElementById('newCatColore').value});
+  if (res.ok) ricarica(); else messaggio(res.error);
+}
+async function updateCategory(id, fields){ const res = await postJson(URL_.catUpdate, Object.assign({id}, fields)); if (res.ok) ricarica(); else messaggio(res.error); }
+async function deleteCategory(id, name){
+  if (!(await hubConfirm('Eliminare la categoria «' + name + '» e tutte le sue voci?'))) return;
+  const res = await postJson(URL_.catDelete, {id}); if (res.ok) ricarica(); else messaggio(res.error);
+}
+async function togliRicerca(id){ const res = await postJson(URL_.vuota, {id}); if (res.ok) ricarica(); else messaggio(res.error); }
 </script>
 {% endblock %}
