@@ -1,0 +1,44 @@
+{% comment %}
+Popup unico delle eccezioni: «L'ho fatta io» (voce di un collega) e «Non serve questa volta».
+Lo aprono i pulsanti con data-co-ecc: data-url (dove inviare), data-azione, data-titolo,
+data-etichetta, data-voce, data-torna. La nota è obbligatoria anche lato server (segna_eccezione).
+{% endcomment %}
+<div class="co-modal" id="co-eccezione" role="dialog" aria-modal="true" aria-labelledby="co-ecc-t">
+  <div class="co-modal-card">
+    <div class="co-modal-head"><strong id="co-ecc-t"></strong><button type="button" class="co-modal-close" data-co-close aria-label="Chiudi">&times;</button></div>
+    <form method="post" action="" class="co-modal-body" id="co-ecc-form">
+      {% csrf_token %}
+      <input type="hidden" name="azione" value="">
+      <input type="hidden" name="torna" value="">
+      <input type="hidden" name="ritorno" value="{{ ritorno|default:'' }}">
+      <p class="co-small" style="margin:0" id="co-ecc-voce"></p>
+      <label><span id="co-ecc-l"></span><textarea name="note" rows="3" required maxlength="500"></textarea></label>
+      <p class="co-small" style="margin:0" id="co-ecc-info"></p>
+      <div class="co-modal-foot"><button type="button" class="ma-btn" data-co-close>Annulla</button><button type="submit" class="ma-btn ma-btn--ok">Conferma</button></div>
+    </form>
+  </div>
+</div>
+<script>
+(function () {
+  var modale = document.getElementById('co-eccezione');
+  var form = document.getElementById('co-ecc-form');
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-co-ecc]');
+    if (b) {
+      form.action = b.dataset.url;
+      form.elements.azione.value = b.dataset.azione || '';
+      form.elements.torna.value = b.dataset.torna || '';
+      form.elements.note.value = '';
+      document.getElementById('co-ecc-t').textContent = b.dataset.titolo;
+      document.getElementById('co-ecc-l').textContent = b.dataset.etichetta;
+      document.getElementById('co-ecc-voce').textContent = '«' + b.dataset.voce + '»';
+      document.getElementById('co-ecc-info').textContent = b.dataset.info || '';
+      modale.classList.add('is-open');
+      form.elements.note.focus();
+      return;
+    }
+    if (e.target === modale || (e.target.closest('[data-co-close]') && e.target.closest('#co-eccezione'))) { modale.classList.remove('is-open'); }
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { modale.classList.remove('is-open'); } });
+})();
+</script>

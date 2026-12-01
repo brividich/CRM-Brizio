@@ -9,7 +9,7 @@ form classico con redirect. Contesto: _contesto_gestione() in checklist_operativ
 {% block title %}Checklist chiusura · {{ block.super }}{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'core/css/mie_attivita.css' %}?v=20261105c">
-<link rel="stylesheet" href="{% static 'checklist_operativa/css/checklist.css' %}?v=20261201b">
+<link rel="stylesheet" href="{% static 'checklist_operativa/css/checklist.css' %}?v=20261202b">
 {% endblock %}
 {% block content %}
 <div class="ma co" id="co-main">
@@ -90,32 +90,51 @@ form classico con redirect. Contesto: _contesto_gestione() in checklist_operativ
   {% if altre_voci %}
   <section class="ma-group co-altre">
     <header class="ma-group-h"><span class="ma-toggle"><span class="ma-group-t">Le altre voci della chiusura</span><span class="ma-count">{{ altre_voci|length }}</span></span>
-      <span class="co-small">{% if altre_da_fare %}{{ altre_da_fare }} ancora da confermare{% else %}tutte confermate{% endif %}{% if not can_impostazioni %} · solo consultazione{% endif %}</span></header>
-    <p class="co-small co-altre-intro">{% if can_impostazioni %}Gestisci la checklist: puoi confermare per conto del responsabile (resta traccia che l'hai fatto tu) o modificare la voce.{% else %}Le vedi per precauzione: se noti qualcosa rimasto indietro, avvisa il responsabile.{% endif %}</p>
+      <span class="co-small">{% if altre_da_fare %}{{ altre_da_fare }} ancora da confermare{% else %}tutte confermate{% endif %}</span></header>
+    <p class="co-small co-altre-intro">{% if evento.is_chiusa %}Voci dei colleghi, in consultazione.{% elif can_impostazioni %}Gestisci la checklist: puoi confermare per conto del responsabile, segnare una voce come non necessaria o modificarla. Resta traccia che l'hai fatto tu.{% else %}Le vedi per precauzione: se noti qualcosa rimasto indietro avvisa il responsabile. Se una voce l'hai fatta tu al suo posto, premi «L'ho fatta io».{% endif %}</p>
     <ul class="ma-list">
       {% for voce in altre_voci %}
-      <li class="ma-row{% if voce.confermato %} co-row--done{% endif %}">
+      <li class="ma-row{% if voce.confermato %} co-row--done{% if voce.non_serve %} co-row--skip{% endif %}{% endif %}">
         <div class="ma-row-link">
-          <span class="co-check" aria-hidden="true">✓</span>
+          <span class="co-check" aria-hidden="true">{% if voce.non_serve %}–{% else %}✓{% endif %}</span>
           <span class="ma-body">
             <span class="ma-title">{{ voce.descrizione|linebreaksbr }}</span>
             <span class="ma-meta">Responsabile: {{ voce.responsabile|default:"nessuno" }}
-              {% if voce.confermato %} · confermata da {{ voce.confermato_da|default:"—" }} il {{ voce.confermato_il|date:"d/m/Y H:i" }}{% if voce.note %} · {{ voce.note }}{% endif %}{% else %} · <b>da confermare</b>{% endif %}</span>
+              {% if voce.confermato %} · {{ voce.descrizione_esito }}{% if voce.note %} · {{ voce.note }}{% endif %}{% else %} · <b>da confermare</b>{% endif %}</span>
           </span>
         </div>
-        {% if can_impostazioni and not evento.is_chiusa %}
-        <span class="ma-side">
+        {% if not evento.is_chiusa %}
+        <span class="ma-side co-side-ecc">
+          {% if can_impostazioni %}
           <form class="co-row-form" method="post" action="{% url 'checklist_operativa:voce_per_conto' evento.pk voce.pk %}">
             {% csrf_token %}
             <input type="hidden" name="torna" value="compiti">
             {% if voce.confermato %}
             <input type="hidden" name="azione" value="annulla">
-            <button type="submit" class="ma-btn" data-hub-confirm="Annullare la conferma di questa voce?">Annulla conferma</button>
+            <button type="submit" class="ma-btn" data-hub-confirm="Rimettere da fare questa voce?">{% if voce.non_serve %}Rimetti da fare{% else %}Annulla conferma{% endif %}</button>
             {% else %}
             <button type="submit" class="ma-btn ma-btn--ok" data-hub-confirm="Confermare per conto di {{ voce.responsabile|default:'nessun responsabile' }}? Resta traccia che l'hai fatto tu.">Conferma per conto</button>
             {% endif %}
           </form>
+          {% if not voce.confermato %}
+          <button type="button" class="ma-btn" data-co-ecc data-url="{% url 'checklist_operativa:voce_per_conto' evento.pk voce.pk %}" data-azione="non_serve" data-torna="compiti"
+                  data-titolo="Non serve questa volta" data-etichetta="Perché non serve per questa chiusura? (obbligatorio)"
+                  data-voce="{{ voce.descrizione|truncatechars:120 }}" data-info="La voce si chiude senza risultare fatta.">Non serve</button>
+          {% endif %}
           <a class="ma-btn" href="{% url 'checklist_operativa:voce_modifica' evento.pk voce.pk %}">Modifica</a>
+          {% elif dipendente %}
+          {% if not voce.confermato %}
+          <button type="button" class="ma-btn" data-co-ecc data-url="{% url 'checklist_operativa:al_posto' voce.pk %}"
+                  data-titolo="L'ho fatta io" data-etichetta="Cosa hai fatto? (obbligatorio)"
+                  data-voce="{{ voce.descrizione|truncatechars:120 }}" data-info="Resta scritto che l'hai fatta tu al posto di {{ voce.responsabile|default:'nessun responsabile' }}, che riceve una notifica.">L'ho fatta io</button>
+          {% elif voce.esito == "al_posto" and voce.confermato_da_id == dipendente.pk %}
+          <form class="co-row-form" method="post" action="{% url 'checklist_operativa:al_posto' voce.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="azione" value="annulla">
+            <button type="submit" class="ma-btn" data-hub-confirm="Annullare? La voce torna da fare.">Annulla</button>
+          </form>
+          {% endif %}
+          {% endif %}
         </span>
         {% endif %}
       </li>
@@ -140,6 +159,7 @@ form classico con redirect. Contesto: _contesto_gestione() in checklist_operativ
   </div>
 </div>
 {% endif %}
+{% if evento and not evento.is_chiusa %}{% include "checklist_operativa/partials/_eccezione_modal.html" %}{% endif %}
 <script>
 (function () {
   document.addEventListener('click', function (e) {
