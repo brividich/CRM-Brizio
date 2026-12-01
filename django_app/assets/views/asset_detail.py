@@ -1238,6 +1238,14 @@ def asset_detail(request: HttpRequest, id: int | None = None) -> HttpResponse:
     doc_category_specs = _asset_document_folder_specs(asset)
     for spec in doc_category_specs:
         spec["count"] = sum(len(g["documents"]) for g in documents_by_category.get(spec["code"], []))
+        # Solo i file caricati nel portale si spostano (i collegamenti esterni no).
+        spec["spostabili"] = sum(
+            1 for g in documents_by_category.get(spec["code"], []) for d in g["documents"] if d.get("id")
+        )
+    spostabili_totale = sum(spec["spostabili"] for spec in doc_category_specs)
+    for spec in doc_category_specs:
+        # «Porta qui file da altre cartelle»: quanti file di altre cartelle si possono portare qui.
+        spec["altri_spostabili"] = spostabili_totale - spec["spostabili"]
     doc_upload_field_map = {spec["code"]: spec["field"] for spec in doc_category_specs}
     can_manage_doc_folders = _can_manage_asset_document_folders(request)
     can_manage_asset_doc_folders = can_manage_doc_folders or _can_edit_asset(request, asset.id)

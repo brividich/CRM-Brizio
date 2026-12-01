@@ -1236,6 +1236,33 @@
                 {% endif %}
               </div>
               {% endif %}
+              {% if spec.altri_spostabili and can_manage_asset_doc_folders %}
+                <details class="af-doc-portaqui">
+                  <summary class="af-btn">Porta qui file da altre cartelle ({{ spec.altri_spostabili }})</summary>
+                  <form method="post" class="af-doc-portaqui-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="sposta_documenti">
+                    <input type="hidden" name="destinazione" value="{{ key }}">
+                    <p class="af-doc-portaqui-nota">Spunta i file da portare in «{{ label }}». Il file non cambia, cambia solo la cartella in cui compare.</p>
+                    {% for altra in doc_category_specs %}{% if altra.code != key and altra.spostabili %}
+                      {% with altri_gruppi=documents_by_category|dict_get:altra.code %}
+                        <fieldset class="af-doc-portaqui-cartella">
+                          <legend><label class="af-doc-sel"><input type="checkbox" data-portaqui-tutti aria-label="Seleziona tutti i file di {{ altra.label }}"><span>{{ altra.label }} ({{ altra.spostabili }})</span></label></legend>
+                          {% for g in altri_gruppi %}
+                            {% if g.folder %}<div class="af-doc-portaqui-sotto">&#128193; {{ g.folder }}</div>{% endif %}
+                            <ul>
+                              {% for d in g.documents %}{% if d.id %}
+                                <li><label class="af-doc-sel"><input type="checkbox" name="document_ids" value="{{ d.id }}"><span>{{ d.name }}</span></label></li>
+                              {% endif %}{% endfor %}
+                            </ul>
+                          {% endfor %}
+                        </fieldset>
+                      {% endwith %}
+                    {% endif %}{% endfor %}
+                    <button class="af-btn af-btn-secondary" type="submit">Porta in «{{ label }}»</button>
+                  </form>
+                </details>
+              {% endif %}
               {% with groups=documents_by_category|dict_get:key %}
                 {% if groups %}
                   {% comment %}
@@ -1616,6 +1643,14 @@
       if (primo) { activate(primo); }
     });
   }
+
+  document.querySelectorAll("[data-portaqui-tutti]").forEach(function (tutti) {
+    tutti.addEventListener("change", function () {
+      const box = tutti.closest("fieldset");
+      if (!box) { return; }
+      box.querySelectorAll("input[name='document_ids']").forEach(function (c) { c.checked = tutti.checked; });
+    });
+  });
 
   document.querySelectorAll("[data-doc-upload]").forEach(function (form) {
     const input = form.querySelector("[data-doc-file]");
