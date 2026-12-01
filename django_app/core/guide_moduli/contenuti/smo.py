@@ -21,7 +21,7 @@ GUIDA = {
         {
             "sintomo": "Il CAM specialist non vede la SMO in «Da gestire»",
             "fare": [
-                "Controlla che abbia il permesso «SMO - Eseguire».",
+                "Controlla che ricopra in anagrafica uno dei ruoli della casella Esecutore (Impostazioni SMO).",
                 "La SMO deve essere emessa («Da eseguire»): le bozze le vede solo chi le ha scritte.",
                 "Se è assegnata a un altro esecutore compare solo a quello; senza esecutore compare a tutti in «senza esecutore».",
             ],
@@ -29,12 +29,18 @@ GUIDA = {
         {
             "sintomo": "Il CQU non riesce a verificare una SMO",
             "perche": "chi ha eseguito la modifica non può verificarla.",
-            "fare": ["Serve un'altra persona con «SMO - Verificare (CQU)»."],
+            "fare": ["Serve un'altra persona che ricopra un ruolo della casella CQU (Impostazioni SMO)."],
+        },
+        {
+            "sintomo": "Nel riquadro «Tocca a te» non compare nessun timbro",
+            "perche": "si firma solo con i propri timbri validi del Registro timbri (attivi, non sospesi, non ritirati).",
+            "fare": ["Chi gestisce il Registro timbri controlla che la persona abbia un timbro attivo con le immagini "
+                     "(firma e/o timbro) e che l'operatore sia collegato alla sua scheda dell'anagrafica."],
         },
         {
             "sintomo": "Non arrivano gli avvisi",
             "fare": [
-                "Impostazioni SMO: la persona deve essere in «Chi esegue» o «Chi verifica».",
+                "Impostazioni SMO: la persona deve ricoprire uno dei ruoli della casella (Esecutore o CQU).",
                 "Notifiche nel portale: l'utente deve essere collegato a un utente del portale; l'email parte solo se "
                 "«Manda anche l'email» è acceso e la persona ha un indirizzo.",
             ],

@@ -7,6 +7,11 @@ from .models import SchedaModifica as SMO, SmoImpostazioni
 _TA = {"rows": 3}
 
 
+def _cerca(campo: str, segnaposto: str) -> forms.TextInput:
+    """Campo di testo con i suggerimenti mentre si scrive (smo/js/smo-suggerisci.js)."""
+    return forms.TextInput(attrs={"data-smo-suggerisci": campo, "autocomplete": "off", "placeholder": segnaposto})
+
+
 class SmoForm(forms.ModelForm):
     class Meta:
         model = SMO
@@ -18,6 +23,10 @@ class SmoForm(forms.ModelForm):
             "cmm_programma", "cmm_quota",
         )
         widgets = {
+            "pn": _cerca("pn", "Scrivi per cercare nel catalogo P/N"),
+            "op_titolo": _cerca("op", "OP del P/N"),
+            "macchina": _cerca("macchina", "Macchina di lavoro"),
+            "programma": _cerca("programma", "Programmi già usati per il P/N"),
             "motivazione": forms.Textarea(attrs={**_TA, "placeholder": "Perché serve la modifica (es. quota in deriva, NC, richiesta cliente)"}),
             "descrizione": forms.Textarea(attrs={**_TA, "placeholder": "Cosa cambiare, nel dettaglio"}),
             "metodo_controllo": forms.Textarea(attrs={**_TA, "placeholder": "Come si verifica che la modifica funziona (es. CMM sui primi 3 pezzi, quota X)"}),
@@ -37,10 +46,16 @@ class SmoForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         from attrezzature.models import Attrezzatura
 
+        from .attrezzatura import per_pn
+
         pn = (self.data.get("pn") if self.is_bound else None) or self.initial.get("pn") or self.instance.pn or ""
-        qs = Attrezzatura.objects.filter(part_number__iexact=pn.strip()).order_by("codice") if pn else Attrezzatura.objects.none()
+        # P/N principale o aggiuntivo dell'attrezzatura; più quella già scelta.
+        ids = list(per_pn(pn).values_list("pk", flat=True))
         if self.instance.attrezzatura_id:
-            qs = qs | Attrezzatura.objects.filter(pk=self.instance.attrezzatura_id)
+            ids.append(self.instance.attrezzatura_id)
+        if str(self.initial.get("attrezzatura") or "").isdigit():
+            ids.append(int(self.initial["attrezzatura"]))
+        qs = Attrezzatura.objects.filter(pk__in=ids).order_by("codice")
         self.fields["attrezzatura"].queryset = qs
         self.fields["attrezzatura"].empty_label = "—" if qs.exists() else "Nessuna attrezzatura registrata per questo P/N"
         self.fields["attrezzatura"].required = False
@@ -78,16 +93,28 @@ class SmoForm(forms.ModelForm):
 
 
 class ImpostazioniForm(forms.ModelForm):
+    RUOLI = ("ruoli_redattore", "ruoli_esecutore", "ruoli_verificatore")
+
     class Meta:
         model = SmoImpostazioni
-        fields = ("giorni_scadenza", "giorni_scadenza_urgente", "esecutori", "verificatori", "avvisi_email")
-        widgets = {"esecutori": forms.CheckboxSelectMultiple, "verificatori": forms.CheckboxSelectMultiple}
+        fields = ("giorni_scadenza", "giorni_scadenza_urgente", "ruoli_redattore", "ruoli_esecutore", "ruoli_verificatore",
+                  "avvisi_email")
+        widgets = {"ruoli_redattore": forms.CheckboxSelectMultiple, "ruoli_esecutore": forms.CheckboxSelectMultiple,
+                   "ruoli_verificatore": forms.CheckboxSelectMultiple}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        from django.contrib.auth import get_user_model
+        from anagrafica.models import RuoloOperativo
+        from timbri.firme import utenti_del_ruolo
 
-        qs = get_user_model().objects.filter(is_active=True).exclude(last_name="", first_name="").order_by("last_name", "first_name")
-        for f in ("esecutori", "verificatori"):
+        qs = RuoloOperativo.objects.filter(is_active=True).order_by("sigla", "nome")
+        persone = {r.pk: len(utenti_del_ruolo(r)) for r in qs}
+
+        def etichetta(r):
+            nome = f"{r.sigla} · {r.nome}" if r.sigla and r.sigla != r.nome else r.nome
+            n = persone.get(r.pk, 0)
+            return f"{nome} ({n} person{'a' if n == 1 else 'e'})"
+
+        for f in self.RUOLI:
             self.fields[f].queryset = qs
-            self.fields[f].label_from_instance = lambda u: f"{u.last_name} {u.first_name}".strip().upper()
+            self.fields[f].label_from_instance = etichetta

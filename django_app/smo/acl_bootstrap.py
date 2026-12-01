@@ -2,12 +2,13 @@
 
 Permessi:
 
-- ``PERM_VIEW``: «Da gestire», elenco, scheda, report, PDF. A tutti i ruoli: le SMO sono documenti di
-  produzione, non dati personali; le azioni hanno permessi propri.
-- ``PERM_REDIGI``: scrivere ed emettere una SMO (redattore, es. IN1). Solo admin di default.
-- ``PERM_ESEGUI``: prendere in carico ed eseguire (esecutore, es. CAM specialist / IN2). Solo admin di default.
-- ``PERM_VERIFICA``: verificare e chiudere, o respingere (CQU). Solo admin di default.
-- ``PERM_IMPOSTAZIONI``: chi esegue, chi verifica, scadenze. Solo admin.
+- ``PERM_VIEW``: tutte le pagine (Da gestire, elenco, scheda, report, PDF, nuova). A tutti i ruoli: le SMO
+  sono documenti di produzione, non dati personali.
+- ``PERM_IMPOSTAZIONI``: ruoli che firmano, scadenze, email. Solo admin.
+
+Redigere, eseguire e verificare non sono permessi: li decide il ruolo dell'anagrafica scelto per ogni
+casella del MOD.003 nelle Impostazioni SMO (``smo.firme``), controllato nelle viste. I vecchi permessi
+``smo.schede.create/esegui/verifica`` (1.25.0) vengono disattivati.
 
 Solo creazione: le modifiche fatte in Admin › ACL restano.
 """
@@ -22,25 +23,18 @@ from core.acl_bootstrap_base import run_bootstrap
 logger = logging.getLogger(__name__)
 
 MODULE = "smo"
-_BOOTSTRAP_CACHE_KEY = "smo_acl_bootstrap_v1"
+_BOOTSTRAP_CACHE_KEY = "smo_acl_bootstrap_v4"
 
 PERM_VIEW = "smo.schede.view"
-PERM_REDIGI = "smo.schede.create"
-PERM_ESEGUI = "smo.schede.esegui"
-PERM_VERIFICA = "smo.schede.verifica"
 PERM_IMPOSTAZIONI = "smo.impostazioni.manage"
+# Permessi d'azione della 1.25.0, sostituiti dai ruoli: disattivati dal bootstrap.
+_PERMESSI_DISMESSI = ("smo.schede.create", "smo.schede.esegui", "smo.schede.verifica")
 
 _CANONICAL = {
     PERM_VIEW: {"label": "SMO - Consultare",
                 "description": "Da gestire, elenco, scheda, report e PDF delle schede modifica lavorazione."},
-    PERM_REDIGI: {"label": "SMO - Redigere",
-                  "description": "Scrivere, emettere, assegnare e annullare una SMO (firma del redattore)."},
-    PERM_ESEGUI: {"label": "SMO - Eseguire",
-                  "description": "Prendere in carico ed eseguire una SMO (firma dell'esecutore, es. CAM specialist)."},
-    PERM_VERIFICA: {"label": "SMO - Verificare (CQU)",
-                    "description": "Verificare e chiudere una SMO o respingerla all'esecutore (firma del CQU)."},
     PERM_IMPOSTAZIONI: {"label": "SMO - Impostazioni",
-                        "description": "Chi esegue, chi verifica, scadenze proposte e avvisi."},
+                        "description": "Ruoli che firmano Redattore, Esecutore e CQU, scadenze proposte e avvisi."},
 }
 
 _ROUTE_BINDINGS = {
@@ -53,16 +47,18 @@ _ROUTE_BINDINGS = {
     "smo:allegato_carica": PERM_VIEW,     # idem
     "smo:allegato_scarica": PERM_VIEW,
     "smo:guida": PERM_VIEW,
-    "smo:nuova": PERM_REDIGI,
-    "smo:modifica": PERM_REDIGI,
+    "smo:nuova": PERM_VIEW,               # la vista chiede il ruolo della casella Redattore
+    "smo:modifica": PERM_VIEW,            # idem
+    "smo:api_suggerimenti": PERM_VIEW,    # idem, con JSON 401/403
+    "smo:api_pn": PERM_VIEW,
+    "smo:mia_immagine": PERM_VIEW,        # solo le proprie immagini del Registro timbri
+    "smo:firma_immagine": PERM_VIEW,
     "smo:impostazioni": PERM_IMPOSTAZIONI,
 }
 
 _DEFAULT_TUTTI = {
     PERM_VIEW: True,
-    PERM_REDIGI: False,
-    PERM_ESEGUI: False,
-    PERM_VERIFICA: False,
+
     PERM_IMPOSTAZIONI: False,
 }
 
@@ -75,7 +71,8 @@ def _norm(value: str) -> str:
 
 def _bootstrap_canonical() -> bool:
     from core.legacy_models import Ruolo
-    from core.models import ModuleCategory, PermissionDefinition, RolePermissionGrant, RoutePermissionBinding
+    from core.models import (ModuleCategory, NavigationItem, PermissionDefinition, RolePermissionGrant,
+                             RoutePermissionBinding)
     from core.navigation_registry import bump_navigation_registry_version, ensure_navigation_item
 
     changed = False
@@ -87,6 +84,9 @@ def _bootstrap_canonical() -> bool:
                           "description": payload["description"], "is_active": True},
             )
             changed = changed or created
+
+        if PermissionDefinition.objects.filter(code__in=_PERMESSI_DISMESSI, is_active=True).update(is_active=False):
+            changed = True
 
         for route_name, code in _ROUTE_BINDINGS.items():
             binding, created = RoutePermissionBinding.objects.get_or_create(
@@ -111,11 +111,19 @@ def _bootstrap_canonical() -> bool:
             "is_visible": True, "is_enabled": True, "icon": "clipboard",
             "description": "Schede modifica lavorazione (MOD.003): da gestire, elenco, report.",
         }
-        categoria = ModuleCategory.objects.filter(key="manutenzione").first()
+        # Stesso gruppo del menu del Controllo dimensionale (in produzione «Produzione»).
+        cd = NavigationItem.objects.filter(code="produzione_op", category__isnull=False).select_related("category").first()
+        categoria = cd.category if cd else ModuleCategory.objects.filter(key__iexact="produzione").first()
         if categoria is not None:
             defaults_nav["category"] = categoria
-        _, nav_changed = ensure_navigation_item(_NAV_CODE, defaults_nav)
+        voce, nav_changed = ensure_navigation_item(_NAV_CODE, defaults_nav)
         changed = changed or nav_changed
+        # La 1.25.0 la metteva in «Manutenzione»: la sposto solo se è ancora lì (una scelta a mano resta).
+        if (categoria is not None and voce is not None and voce.category_id != categoria.pk
+                and (voce.category_id is None or voce.category.key == "manutenzione")):
+            voce.category = categoria
+            voce.save(update_fields=["category"])
+            changed = True
 
         roles = {int(r.id): _norm(r.nome) for r in Ruolo.objects.all()}
         for rid, nome in roles.items():

@@ -255,7 +255,7 @@ def nc_dettaglio(request, pk: int):
 def _smo_della_nc(request, nc, azioni) -> dict | None:
     """SMO collegate alla NC (modulo SMO): ogni azione riceve ``smo_collegate``. ``None`` se il modulo non risponde."""
     try:
-        from smo.acl_bootstrap import PERM_REDIGI
+        from smo import services as smo_sv
         from smo.collegamenti import per_nc
 
         dati = per_nc(nc)
@@ -264,7 +264,7 @@ def _smo_della_nc(request, nc, azioni) -> dict | None:
         return None
     for a in azioni:
         a.smo_collegate = dati["per_azione"].get(a.pk, [])
-    return {"senza_azione": dati["senza_azione"], "puo_creare": request_has_permission_code(request, PERM_REDIGI)}
+    return {"senza_azione": dati["senza_azione"], "puo_creare": smo_sv.permessi(request).redige}
 
 
 def _nc_post(request, nc, perm):

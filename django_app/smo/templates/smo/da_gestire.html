@@ -3,40 +3,51 @@
 {% block extra_head %}{% include "smo/_head.html" %}{% endblock %}
 
 {% block content %}
-<div class="prod">
-  <div class="prod-head">
-    <div>
-      <span class="prod-eyebrow">MOD.003 · Scheda modifica lavorazione</span>
-      <h1>SMO da gestire</h1>
-    </div>
-    {% if perm.redige %}<a class="prod-btn prod-btn-primary" href="{% url 'smo:nuova' %}">+ Nuova SMO</a>{% endif %}
-  </div>
-
+<div class="tk2 smo">
   {% include "smo/_nav.html" %}
 
-  {% if nessun_ruolo and not sezioni %}
-    <div class="prod-avviso">Non hai SMO da gestire: per redigere, eseguire o verificare servono i permessi «SMO - Redigere», «SMO - Eseguire» o «SMO - Verificare (CQU)». Puoi consultare l'<a href="{% url 'smo:elenco' %}">elenco</a> e il <a href="{% url 'smo:report' %}">report</a>.</div>
-  {% else %}
-  <div class="smo-kpi">
-    <div><b>{{ riquadri.totale }}</b><span>Aspettano te</span></div>
-    <div class="{% if riquadri.urgenti %}is-bad{% endif %}"><b>{{ riquadri.urgenti }}</b><span>Urgenti</span></div>
-    <div class="{% if riquadri.scadute %}is-bad{% endif %}"><b>{{ riquadri.scadute }}</b><span>Scadute</span></div>
-    <div class="{% if riquadri.respinte %}is-warn{% endif %}"><b>{{ riquadri.respinte }}</b><span>Respinte dal CQU, da rifare</span></div>
+  <div class="tk2-head">
+    <h1 class="tk2-h1">SMO da gestire</h1>
+    <div class="tk2-actions">{% if perm.redige %}<a class="tk2-btn tk2-btn-p" href="{% url 'smo:nuova' %}">+ Nuova SMO</a>{% endif %}</div>
   </div>
 
-  <div class="smo-coda">
-    {% for sez in sezioni %}
-    <section class="prod-card" id="{{ sez.chiave }}">
-      <div class="prod-card-head"><h2>{{ sez.titolo }} <span class="prod-conta">{{ sez.righe|length }}</span></h2></div>
-      {% if sez.righe %}
-      <ul class="smo-voci">
-        {% for s in sez.righe %}{% with azione=sez.azione %}{% include "smo/_voce.html" %}{% endwith %}{% endfor %}
-      </ul>
-      {% else %}<p class="smo-sez-vuota">{{ sez.vuoto }}</p>{% endif %}
-    </section>
-    {% endfor %}
+  {% if nessun_ruolo and not sezioni %}
+  <div class="tk2-banner info"><div>Non hai SMO da gestire: redige, esegue o verifica chi ricopre i ruoli scelti nelle Impostazioni SMO per le caselle Redattore, Esecutore e CQU. Puoi consultare l'<a class="tk2-num" href="{% url 'smo:elenco' %}">elenco</a> e il <a class="tk2-num" href="{% url 'smo:report' %}">report</a>.</div></div>
+  {% else %}
+  {% if riquadri.urgenti or riquadri.scadute or riquadri.respinte %}
+  <div class="tk2-tabs">
+    {% if riquadri.urgenti %}<span class="tk2-tab smo-tab-bad">Urgenti <b>{{ riquadri.urgenti }}</b></span>{% endif %}
+    {% if riquadri.scadute %}<span class="tk2-tab smo-tab-bad">Scadute <b>{{ riquadri.scadute }}</b></span>{% endif %}
+    {% if riquadri.respinte %}<span class="tk2-tab smo-tab-warn">Respinte dal CQU, da rifare <b>{{ riquadri.respinte }}</b></span>{% endif %}
   </div>
-  <p class="prod-nota" style="margin-top:10px">In ogni sezione prima le urgenti, poi per scadenza. In «Da verificare» non compaiono le SMO eseguite da te: le verifica un'altra persona.</p>
+  {% endif %}
+
+  <div class="smo-board">
+    {% for sez in sezioni %}{% if sez.chiave != "emesse" %}
+    <section class="tk2-colb" id="{{ sez.chiave }}">
+      <div class="tk2-colh"><span>{{ sez.titolo }}</span><b>{{ sez.righe|length }}</b></div>
+      {% for s in sez.righe %}{% with azione=sez.azione %}{% include "smo/_voce.html" %}{% endwith %}{% empty %}<div class="smo-col-vuota">{{ sez.vuoto }}</div>{% endfor %}
+    </section>
+    {% endif %}{% endfor %}
+  </div>
+
+  {% for sez in sezioni %}{% if sez.chiave == "emesse" %}
+  <section id="emesse">
+    <div class="tk2-sec">{{ sez.titolo }} <span>{{ sez.righe|length }}</span>{% if sez.righe %}<a href="{% url 'smo:elenco' %}">Tutte nell'elenco →</a>{% endif %}</div>
+    {% if sez.righe %}
+    <div class="tk2-list">
+      {% for s in sez.righe %}
+      <a class="tk2-list-row" href="{% url 'smo:dettaglio' s.pk %}">
+        <span class="tk2-num">{{ s.numero }}</span><span class="t">P/N <b>{{ s.pn }}</b> · {{ s.descrizione|truncatechars:90 }}</span>
+        {% include "smo/_stato.html" %}
+        <span class="d">{% if s.scadenza %}<span class="{% if s.scadenza < oggi %}smo-late{% endif %}">{{ s.scadenza|date:"d/m" }}</span>{% else %}—{% endif %}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}<div class="tk2-empty">{{ sez.vuoto }}</div>{% endif %}
+  </section>
+  {% endif %}{% endfor %}
+  <div class="tk2-note">In ogni sezione prima le urgenti, poi per scadenza. In «Da verificare» non compaiono le SMO eseguite da te: le verifica un'altra persona.</div>
   {% endif %}
 </div>
 {% endblock %}
