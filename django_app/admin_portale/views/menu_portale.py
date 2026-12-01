@@ -223,6 +223,69 @@ def _sezioni_tendina(ids: list[int], voci: dict[int, dict]) -> list[dict]:
     return sezioni
 
 
+MAX_SCORCIATOIE = 8
+
+
+def _scorciatoie_per_editor(item: NavigationItem) -> list[dict]:
+    from core.topbar_extra import href_scorciatoia
+
+    out = []
+    for s in item.scorciatoie if isinstance(item.scorciatoie, list) else []:
+        if isinstance(s, dict) and str(s.get("label") or "").strip():
+            href = href_scorciatoia(s)
+            out.append({
+                "label": str(s.get("label")).strip(),
+                "indirizzo": href or str(s.get("url_path") or s.get("route_name") or ""),
+                "rotta": not href,  # non porta più a nessuna pagina
+            })
+    return out
+
+
+def _incompleta(item: NavigationItem) -> list[str]:
+    """Cosa manca a una voce dentro una tendina: lì si vedono icona e descrizione."""
+    if item.section != "topbar" or not item.category_id or not item.is_visible:
+        return []
+    mancano = []
+    if not str(item.icon or "").strip():
+        mancano.append("icona")
+    if not str(item.description or "").strip():
+        mancano.append("descrizione")
+    return mancano
+
+
+def _pulisci_scorciatoie(righe) -> tuple[list[dict], str]:
+    """Scorciatoie dall'editor -> ``[{label, route_name|url_path}]``. Solo pagine del portale."""
+    if not isinstance(righe, list):
+        return [], "Scorciatoie non valide."
+    out: list[dict] = []
+    for r in righe:
+        if not isinstance(r, dict):
+            return [], "Scorciatoie non valide."
+        label = str(r.get("label") or "").strip()[:80]
+        indirizzo = str(r.get("indirizzo") or "").strip()
+        if not label and not indirizzo:
+            continue
+        if not label or not indirizzo:
+            return [], "Ogni scorciatoia vuole un nome e una pagina."
+        if not indirizzo.startswith("/") or indirizzo.startswith("//"):
+            return [], f"«{label}»: le scorciatoie portano solo a pagine del portale (es. /anagrafica/)."
+        percorso = urlsplit(indirizzo).path
+        try:
+            match = resolve(percorso)
+        except Resolver404:
+            return [], f"«{label}»: pagina del portale non trovata ({indirizzo})."
+        nome = match.view_name if not match.args and not match.kwargs and percorso == indirizzo else ""
+        try:
+            if nome and reverse(nome) != percorso:
+                nome = ""
+        except NoReverseMatch:
+            nome = ""
+        out.append({"label": label, "route_name": nome} if nome else {"label": label, "url_path": indirizzo[:500]})
+    if len(out) > MAX_SCORCIATOIE:
+        return [], f"Al massimo {MAX_SCORCIATOIE} scorciatoie per voce."
+    return out, ""
+
+
 def dati_menu() -> dict:
     """Il menu com'e' nella barra in alto, con chi vede ogni voce e cosa non va.
 
@@ -268,6 +331,9 @@ def dati_menu() -> dict:
             "href": href,
             "esterno": is_external_navigation_item(item),
             "nuova_scheda": bool(item.open_in_new_tab),
+            "descrizione": str(item.description or ""),
+            "scorciatoie": _scorciatoie_per_editor(item) if item.section == "topbar" else [],
+            "incompleta": _incompleta(item),
             # Indirizzo come lo scrive l'admin: percorso della pagina o https://…
             "indirizzo": href if item.route_name else str(item.url_path or ""),
             "permesso": str(info.get("explicit") or "") if is_external_navigation_item(item) else "",
@@ -337,6 +403,7 @@ def dati_menu() -> dict:
             for app, v in sorted(voce_di_app.items(), key=lambda kv: kv[1]["ordine"])
         ],
         "problemi": sum(1 for v in voci.values() if v["problema"]),
+        "incomplete": sum(1 for v in voci.values() if v["incompleta"]),
         "permessi": _permessi_sceglibili(),
     }
 
@@ -408,9 +475,9 @@ def _perche_a_parole(riga: dict) -> str:
 @csrf_protect
 @require_POST
 def api_menu_voce_salva(request):
-    """Nome, categoria e sottogruppo (o voce madre), icona, «Nel menu», indirizzo,
-    nuova scheda e, per i link esterni, il permesso che decide chi li vede.
-    Il resto non si tocca."""
+    """Nome, descrizione, categoria e sottogruppo (o voce madre), icona, «Nel menu»,
+    indirizzo, nuova scheda, scorciatoie nella tendina e, per i link esterni, il
+    permesso che decide chi li vede. Il resto non si tocca."""
     from .navigazione import _normalize_nav_url_path
 
     payload = _helpers._post_or_json_payload(request)
@@ -449,6 +516,15 @@ def api_menu_voce_salva(request):
             return _helpers._json_error("Il nome non può essere vuoto.")
         item.label = nome[:120]
         campi.append("label")
+    if "descrizione" in payload:
+        item.description = str(payload.get("descrizione") or "").strip()[:500]
+        campi.append("description")
+    if "scorciatoie" in payload and item.section == "topbar":
+        scorciatoie, errore = _pulisci_scorciatoie(payload.get("scorciatoie"))
+        if errore:
+            return _helpers._json_error(errore)
+        item.scorciatoie = scorciatoie
+        campi.append("scorciatoie")
     if "icona" in payload:
         item.icon = str(payload.get("icona") or "").strip()[:500]
         campi.append("icon")

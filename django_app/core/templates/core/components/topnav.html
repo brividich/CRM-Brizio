@@ -87,12 +87,12 @@
                 {% for item in grp.items %}{% include "core/components/_topnav_dropdown_item.html" %}{% endfor %}
               </div>
             {% endif %}
-            {% if grp.dentro_anagrafica %}
-              <div class="nav-dd-section nav-dd-side" role="group" aria-label="Dentro Anagrafica">
-                <div class="nav-dd-head" aria-hidden="true">Dentro Anagrafica</div>
-                {% for d in grp.dentro_anagrafica %}<a class="nav-dropdown-item" href="{{ d.href }}" role="menuitem"><span class="nav-label">{{ d.label }}</span></a>{% endfor %}
+            {% for col in grp.dentro %}
+              <div class="nav-dd-section nav-dd-side" role="group" aria-label="{{ col.titolo }}">
+                <div class="nav-dd-head" aria-hidden="true">{{ col.titolo }}</div>
+                {% for d in col.voci %}<a class="nav-dropdown-item" href="{{ d.href }}" role="menuitem"><span class="nav-label">{{ d.label }}</span></a>{% endfor %}
               </div>
-            {% endif %}
+            {% endfor %}
           </div>
         </div>
       {% elif grp.in_icona %}

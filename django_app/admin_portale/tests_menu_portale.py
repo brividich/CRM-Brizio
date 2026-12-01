@@ -221,6 +221,47 @@ class MenuPortaleTests(TestCase):
         response = self._come_admin("post", "admin_portale:api_menu_barra_riordina", {"elementi": [{"tipo": "boh", "id": 1}]})
         self.assertEqual(response.status_code, 400)
 
+    def test_descrizione_e_scorciatoie_si_salvano(self):
+        dashboard = reverse("dashboard_home")
+        response = self._come_admin("post", "admin_portale:api_menu_voce_salva", {
+            "id": self.voce.id, "descrizione": "  Una riga breve  ",
+            "scorciatoie": [{"label": "Cruscotto", "indirizzo": dashboard}, {"label": "", "indirizzo": ""}],
+        })
+        self.assertEqual(response.status_code, 200, response.content)
+        self.voce.refresh_from_db()
+        self.assertEqual(self.voce.description, "Una riga breve")
+        self.assertEqual(self.voce.scorciatoie, [{"label": "Cruscotto", "route_name": "dashboard_home"}])
+        voce = self._voce(dati_menu(), self.voce.id)
+        self.assertEqual(voce["descrizione"], "Una riga breve")
+        self.assertEqual(voce["scorciatoie"], [{"label": "Cruscotto", "indirizzo": dashboard, "rotta": False}])
+
+    def test_scorciatoie_solo_pagine_del_portale(self):
+        for righe in (
+            [{"label": "Fuori", "indirizzo": "https://example.invalid/"}],
+            [{"label": "Inesistente", "indirizzo": "/non-esiste-davvero/xyz/"}],
+            [{"label": "", "indirizzo": reverse("dashboard_home")}],
+            [{"label": f"S{i}", "indirizzo": reverse("dashboard_home")} for i in range(9)],
+        ):
+            response = self._come_admin("post", "admin_portale:api_menu_voce_salva", {"id": self.voce.id, "scorciatoie": righe})
+            self.assertEqual(response.status_code, 400, righe)
+        self.voce.refresh_from_db()
+        self.assertEqual(self.voce.scorciatoie, [])
+
+    def test_sottovoce_non_prende_scorciatoie(self):
+        self._come_admin("post", "admin_portale:api_menu_voce_salva", {
+            "id": self.sotto.id, "scorciatoie": [{"label": "X", "indirizzo": reverse("dashboard_home")}],
+        })
+        self.sotto.refresh_from_db()
+        self.assertEqual(self.sotto.scorciatoie, [])
+
+    def test_voce_in_tendina_senza_icona_o_descrizione_e_da_completare(self):
+        dati = dati_menu()
+        self.assertEqual(self._voce(dati, self.voce.id)["incompleta"], ["icona", "descrizione"])
+        self.assertEqual(self._voce(dati, self.sotto.id)["incompleta"], [])
+        self.voce.icon, self.voce.description = "ticket", "Riga"
+        self.voce.save()
+        self.assertEqual(self._voce(dati_menu(), self.voce.id)["incompleta"], [])
+
     def test_nome_vuoto_rifiutato(self):
         response = self._come_admin("post", "admin_portale:api_menu_voce_salva", {"id": self.voce.id, "nome": "  "})
         self.assertEqual(response.status_code, 400)

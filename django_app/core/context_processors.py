@@ -204,6 +204,7 @@ class NavItem:
     children: list = field(default_factory=list)
     descrizione: str = ""
     new_tab: bool = False
+    scorciatoie: tuple = ()
 
 
 def _group_nav_items(items: list) -> list[dict]:
@@ -554,6 +555,8 @@ def _load_registry_nav_items(request, legacy_user) -> list[NavItem]:
                 category_order=node.category_order,
                 children=children,
                 new_tab=node.new_tab,
+                descrizione=node.description,
+                scorciatoie=node.scorciatoie,
             )
         )
     return items
