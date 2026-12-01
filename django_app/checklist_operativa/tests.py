@@ -672,8 +672,9 @@ class ViceResponsabileTests(TestCase):
         self.client.force_login(self.vice_user)
         response = self.client.get(reverse("checklist_operativa:gestione"), {"evento": self.evento.pk})
         corpo = response.content.decode()
-        self.assertEqual(corpo.count("Spegnere caldaia"), 1)
-        self.assertEqual(corpo.count("Chiudere acqua"), 1)
+        # Conta le righe (titolo), non l'attributo data-voce del pulsante «Non serve».
+        self.assertEqual(corpo.count('class="ma-title">Spegnere caldaia'), 1)
+        self.assertEqual(corpo.count('class="ma-title">Chiudere acqua'), 1)
 
     def test_generazione_copia_i_vice_dal_template(self):
         template = ChecklistTaskTemplate.objects.create(
@@ -1157,7 +1158,7 @@ class EccezioniVoceTests(TestCase):
         self.client.force_login(self.u_mario)
         r = self.client.get(reverse("checklist_operativa:gestione"))
         self.assertContains(r, reverse("checklist_operativa:al_posto", args=[self.altra.pk]))
-        self.assertContains(r, "L&#x27;ho fatta io")
+        self.assertContains(r, ">L'ho fatta io</button>")
 
     def test_l_ho_fatta_io_registra_chi_e_avvisa_il_responsabile(self):
         r = self._al_posto(self.altra, note="Inserito alle 18")
@@ -1167,7 +1168,7 @@ class EccezioniVoceTests(TestCase):
         self.assertEqual(self.altra.esito, ChiusuraVoce.ESITO_AL_POSTO)
         self.assertEqual(self.altra.confermato_da_id, self.mario.pk)
         self.assertEqual(self.altra.note, "Inserito alle 18")
-        self.assertIn("al posto di Anna", self.altra.descrizione_esito)
+        self.assertIn(f"Fatta da {self.mario} al posto di {self.anna}", self.altra.descrizione_esito)
         self.assertEqual(Notifica.objects.filter(legacy_user_id=self.u_anna.id).count(), 1)
 
     def test_l_ho_fatta_io_senza_nota_rifiutata(self):
