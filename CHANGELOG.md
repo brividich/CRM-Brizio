@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Checklist chiusura: «L'ho fatta io» e «Non serve questa volta»
+- Chi fa la voce di un collega la chiude da «Le altre voci della chiusura» con «L'ho fatta io» (nota obbligatoria): risulta fatta da lui al posto del responsabile, che riceve una notifica; può annullare solo chi l'ha segnata. Una voce non necessaria per la chiusura in corso si chiude con «Non serve» (motivo obbligatorio; responsabile, vice o chi gestisce, anche dalla scheda evento): conta per l'archiviazione automatica, avvisa chi ha creato la chiusura e nel PDF finisce in fondo con esito «Non serve questa volta». «Rimetti da fare» la riapre.
+- File: `django_app/checklist_operativa/models.py` (campo `esito`, `descrizione_esito`), `migrations/0007_esito_voce.py`, `services.py` (`segna_eccezione`, PDF con colonna Esito), `views.py` (`gestione_al_posto`, azione `non_serve` in conferma e per conto), `urls.py` (`al-posto/<id>/`), `templates/checklist_operativa/partials/_eccezione_modal.html` (nuovo), `_mia_voce.html`, `pages/gestione.html`, `pages/evento_detail.html`, `pages/riepilogo_dettaglio.html`, `static/checklist_operativa/css/checklist.css`, `tests.py` (`EccezioniVoceTests`), `core/guide_moduli/contenuti/checklist_operativa.py`, `docs/moduli/checklist_operativa.md`. Al deploy: migrazione `checklist_operativa 0007` + collectstatic.
+
 ### Deploy: migrate fermo su procedure_refresh 0018 (UnicodeEncodeError)
 - Il deploy 1.25.0 si annullava al migrate: le migrazioni dati CN-SGI 0018-0020 stampano righe con «→» e, con l'output catturato (Release Manager/wizard), Python sul server scrive in cp1252 e va in `UnicodeEncodeError`. Ora stampano con un helper che sostituisce i caratteri non rappresentabili; nessuna modifica ai dati o allo schema.
 - File: `django_app/procedure_refresh/migrations/0018_ripara_rev_dopo_underscore.py`, `0019_uniforma_codici_titoli.py`, `0020_cartella_tipi_nome_bloccato.py`.

@@ -8,7 +8,7 @@ Contesto: configurazione_evento_detail() in checklist_operativa/views.py.
 {% block title %}{{ evento.nome }} · Checklist chiusura{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'core/css/mie_attivita.css' %}?v=20261105c">
-<link rel="stylesheet" href="{% static 'checklist_operativa/css/checklist.css' %}?v=20261201b">
+<link rel="stylesheet" href="{% static 'checklist_operativa/css/checklist.css' %}?v=20261202b">
 {% endblock %}
 {% block content %}
 <div class="ma co">
@@ -113,30 +113,35 @@ Contesto: configurazione_evento_detail() in checklist_operativa/views.py.
     </header>
     <ul class="ma-list">
       {% for v in g.voci %}
-      <li class="ma-row{% if v.confermato %} co-row--done{% elif giorni is not None and giorni < 0 %} ma-row--scaduta{% elif giorni is not None and giorni <= 7 %} ma-row--presto{% endif %}">
+      <li class="ma-row{% if v.confermato %} co-row--done{% if v.non_serve %} co-row--skip{% endif %}{% elif giorni is not None and giorni < 0 %} ma-row--scaduta{% elif giorni is not None and giorni <= 7 %} ma-row--presto{% endif %}">
         <div class="ma-row-link">
-          <span class="co-check" aria-hidden="true">✓</span>
+          <span class="co-check" aria-hidden="true">{% if v.non_serve %}–{% else %}✓{% endif %}</span>
           <span class="ma-code">{{ v.ordine }}</span>
           <span class="ma-body">
             <span class="ma-title">{{ v.descrizione|linebreaksbr }}</span>
             <span class="ma-meta">
               Vice: {% for vice in v.vice_responsabili.all %}{{ vice }}{% if not forloop.last %}, {% endif %}{% empty %}nessuno{% endfor %}
-              {% if v.confermato %} · confermata da {{ v.confermato_da|default:"—" }} il {{ v.confermato_il|date:"d/m/Y H:i" }}{% if v.note %} · {{ v.note }}{% endif %}{% endif %}
+              {% if v.confermato %} · {{ v.descrizione_esito }}{% if v.note %} · {{ v.note }}{% endif %}{% endif %}
             </span>
           </span>
         </div>
         {% if not evento.is_chiusa %}
-        <span class="ma-side">
+        <span class="ma-side co-side-ecc">
           <form class="co-row-form" method="post" action="{% url 'checklist_operativa:voce_per_conto' evento.pk v.pk %}">
             {% csrf_token %}
             <input type="hidden" name="ritorno" value="{{ ritorno }}">
             {% if v.confermato %}
             <input type="hidden" name="azione" value="annulla">
-            <button type="submit" class="ma-btn" data-hub-confirm="Annullare la conferma di questa voce?">Annulla conferma</button>
+            <button type="submit" class="ma-btn" data-hub-confirm="Rimettere da fare questa voce?">{% if v.non_serve %}Rimetti da fare{% else %}Annulla conferma{% endif %}</button>
             {% else %}
             <button type="submit" class="ma-btn ma-btn--ok" title="Resta traccia che l'hai confermata tu, per conto del responsabile" data-hub-confirm="Confermare per conto di {{ v.responsabile|default:'nessun responsabile' }}? Resta traccia che l'hai fatto tu.">Conferma per conto</button>
             {% endif %}
           </form>
+          {% if not v.confermato %}
+          <button type="button" class="ma-btn" data-co-ecc data-url="{% url 'checklist_operativa:voce_per_conto' evento.pk v.pk %}" data-azione="non_serve"
+                  data-titolo="Non serve questa volta" data-etichetta="Perché non serve per questa chiusura? (obbligatorio)"
+                  data-voce="{{ v.descrizione|truncatechars:120 }}" data-info="La voce si chiude senza risultare fatta.">Non serve</button>
+          {% endif %}
           <a class="ma-btn" href="{% url 'checklist_operativa:voce_modifica' evento.pk v.pk %}">Modifica</a>
         </span>
         {% endif %}
@@ -158,4 +163,5 @@ Contesto: configurazione_evento_detail() in checklist_operativa/views.py.
   </section>
   {% endif %}
 </div>
+{% if not evento.is_chiusa %}{% include "checklist_operativa/partials/_eccezione_modal.html" %}{% endif %}
 {% endblock %}

@@ -1131,3 +1131,120 @@ class AltreVociGestoreTests(TestCase):
         )
         self.v1.refresh_from_db()
         self.assertTrue(self.v1.confermato)
+
+
+@override_settings(LEGACY_AUTH_ENABLED=False, SECURE_SSL_REDIRECT=False)
+class EccezioniVoceTests(TestCase):
+    """«L'ho fatta io» sulle voci dei colleghi e «Non serve questa volta»."""
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser("co-ecc-admin", "a@example.local", "pass12345")
+        UserOnboarding.objects.create(user=self.admin, completed=True)
+        self.u_mario, self.mario = _crea_utente_con_dipendente("co-ecc-m", "Mario", "Rossi")
+        self.u_anna, self.anna = _crea_utente_con_dipendente("co-ecc-a", "Anna", "Bianchi")
+        self.evento = ChiusuraEvento.objects.create(
+            nome="Natale 2026", data_inizio=date.today() + timedelta(days=5), creato_da=self.admin,
+        )
+        self.mia = ChiusuraVoce.objects.create(evento=self.evento, ordine=1, descrizione="Caldaia", responsabile=self.mario)
+        self.altra = ChiusuraVoce.objects.create(evento=self.evento, ordine=2, descrizione="Allarme", responsabile=self.anna)
+        ChiusuraVoce.objects.create(evento=self.evento, ordine=3, descrizione="Luci", responsabile=self.anna)
+
+    def _al_posto(self, voce, **dati):
+        self.client.force_login(self.u_mario)
+        return self.client.post(reverse("checklist_operativa:al_posto", args=[voce.pk]), dati)
+
+    def test_pulsante_l_ho_fatta_io_sulle_altre_voci(self):
+        self.client.force_login(self.u_mario)
+        r = self.client.get(reverse("checklist_operativa:gestione"))
+        self.assertContains(r, reverse("checklist_operativa:al_posto", args=[self.altra.pk]))
+        self.assertContains(r, "L&#x27;ho fatta io")
+
+    def test_l_ho_fatta_io_registra_chi_e_avvisa_il_responsabile(self):
+        r = self._al_posto(self.altra, note="Inserito alle 18")
+        self.assertEqual(r.status_code, 302)
+        self.altra.refresh_from_db()
+        self.assertTrue(self.altra.confermato)
+        self.assertEqual(self.altra.esito, ChiusuraVoce.ESITO_AL_POSTO)
+        self.assertEqual(self.altra.confermato_da_id, self.mario.pk)
+        self.assertEqual(self.altra.note, "Inserito alle 18")
+        self.assertIn("al posto di Anna", self.altra.descrizione_esito)
+        self.assertEqual(Notifica.objects.filter(legacy_user_id=self.u_anna.id).count(), 1)
+
+    def test_l_ho_fatta_io_senza_nota_rifiutata(self):
+        self._al_posto(self.altra, note="  ")
+        self.altra.refresh_from_db()
+        self.assertFalse(self.altra.confermato)
+
+    def test_l_ho_fatta_io_su_voce_gia_chiusa_non_sovrascrive(self):
+        self.altra.conferma(self.anna, note="mia")
+        self._al_posto(self.altra, note="anche io")
+        self.altra.refresh_from_db()
+        self.assertEqual(self.altra.confermato_da_id, self.anna.pk)
+        self.assertEqual(self.altra.esito, ChiusuraVoce.ESITO_FATTA)
+
+    def test_annulla_solo_chi_l_ha_segnata(self):
+        self._al_posto(self.altra, note="fatto")
+        self.client.force_login(self.u_anna)
+        self.client.post(reverse("checklist_operativa:al_posto", args=[self.altra.pk]), {"azione": "annulla"})
+        self.altra.refresh_from_db()
+        self.assertTrue(self.altra.confermato)
+        self._al_posto(self.altra, azione="annulla")
+        self.altra.refresh_from_db()
+        self.assertFalse(self.altra.confermato)
+        self.assertEqual(self.altra.esito, ChiusuraVoce.ESITO_FATTA)
+
+    def test_l_ho_fatta_io_rifiutata_su_chiusura_archiviata(self):
+        chiudi_evento(self.evento.pk)
+        self._al_posto(self.altra, note="fatto")
+        self.altra.refresh_from_db()
+        self.assertFalse(self.altra.confermato)
+
+    def test_non_serve_dal_responsabile_con_motivo(self):
+        self.client.force_login(self.u_mario)
+        self.client.post(reverse("checklist_operativa:conferma", args=[self.mia.pk]),
+                         {"azione": "non_serve", "note": "Caldaia spenta da novembre"})
+        self.mia.refresh_from_db()
+        self.assertTrue(self.mia.non_serve)
+        self.assertEqual(self.mia.note, "Caldaia spenta da novembre")
+        self.assertEqual(Notifica.objects.filter(legacy_user_id=self.admin.id).count(), 1)
+
+    def test_non_serve_senza_motivo_rifiutato(self):
+        self.client.force_login(self.u_mario)
+        r = self.client.post(reverse("checklist_operativa:conferma", args=[self.mia.pk]),
+                             {"azione": "non_serve", "note": ""}, HTTP_ACCEPT="application/json")
+        self.assertEqual(r.status_code, 409)
+        self.mia.refresh_from_db()
+        self.assertFalse(self.mia.confermato)
+
+    def test_non_serve_negato_su_voce_altrui(self):
+        self.client.force_login(self.u_mario)
+        r = self.client.post(reverse("checklist_operativa:conferma", args=[self.altra.pk]),
+                             {"azione": "non_serve", "note": "x"}, HTTP_ACCEPT="application/json")
+        self.assertEqual(r.status_code, 403)
+
+    def test_non_serve_da_chi_gestisce_e_rimetti_da_fare(self):
+        self.client.force_login(self.admin)
+        url = reverse("checklist_operativa:voce_per_conto", args=[self.evento.pk, self.altra.pk])
+        self.client.post(url, {"azione": "non_serve", "note": "Allarme in manutenzione"})
+        self.altra.refresh_from_db()
+        self.assertTrue(self.altra.non_serve)
+        self.client.post(url, {"azione": "annulla"})
+        self.altra.refresh_from_db()
+        self.assertFalse(self.altra.confermato)
+        self.assertEqual(self.altra.esito, ChiusuraVoce.ESITO_FATTA)
+
+    def test_voci_non_necessarie_chiudono_la_checklist_e_nel_pdf(self):
+        from .services import conferma_voce, riepilogo_pdf
+
+        with self.captureOnCommitCallbacks(execute=True):
+            conferma_voce(self.mia.pk, self.mario)
+            self._al_posto(self.altra, note="fatto io")
+            self.client.force_login(self.admin)
+            self.client.post(
+                reverse("checklist_operativa:voce_per_conto", args=[self.evento.pk, self.evento.voci.get(ordine=3).pk]),
+                {"azione": "non_serve", "note": "Luci a LED col timer"},
+            )
+        self.evento.refresh_from_db()
+        self.assertTrue(self.evento.is_chiusa)
+        _, pdf = riepilogo_pdf(self.evento)
+        self.assertTrue(pdf.startswith(b"%PDF"))
