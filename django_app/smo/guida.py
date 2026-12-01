@@ -17,7 +17,8 @@ SEZIONI: list[dict] = [
             ("p", "La SMO (MOD.003) traccia ogni modifica ad attrezzatura/utensili, programma macchina o ciclo di un P/N: "
                   "perché si fa, cosa si cambia, come si controlla e chi firma. È richiamata da MT CN 02 §6.1.5 (programma di "
                   "un nuovo P/N copiato da uno esistente) e da MTSI CN 08 §5.7 (modifica a un programma chiesta da IN1)."),
-            ("p", "«SMO» nel menu Produzione. Il menu interno ha Da gestire, Elenco, Report, Impostazioni (a chi può) e ? Guida."),
+            ("p", "«SMO» nel menu Produzione, accanto al Controllo dimensionale. La barra del modulo ha Da gestire, Elenco SMO, "
+                  "+ Nuova SMO (a chi redige), Report, Impostazioni (a chi può) e ? Guida."),
         ],
     },
     {
@@ -46,12 +47,12 @@ SEZIONI: list[dict] = [
         "id": "da-gestire",
         "titolo": "Da gestire",
         "blocchi": [
-            ("p", "La pagina iniziale mostra solo quello che aspetta te, in sezioni secondo i tuoi permessi:"),
+            ("p", "La pagina iniziale mostra solo quello che aspetta te, in colonne affiancate secondo i tuoi permessi:"),
             ("ul", [
                 "«Da eseguire — assegnate a te» (permesso Eseguire): pulsante «Esegui».",
                 "«Da eseguire — senza esecutore»: «Prendo io» te la assegna subito.",
                 "«Da verificare (CQU)» (permesso Verificare): non mostra le SMO eseguite da te.",
-                "«Le tue bozze» e «Emesse da te, in corso» per chi redige.",
+                "«Le tue bozze» per chi redige: «Completa ed emetti»; sotto le colonne l'elenco «Emesse da te, in corso».",
             ]),
             ("p", "In ogni sezione prima le urgenti (riga rossa a sinistra), poi per scadenza. I riquadri in alto contano "
                   "le SMO che aspettano te, le urgenti, le scadute e quelle respinte dal CQU da rifare. Il numero accanto a "

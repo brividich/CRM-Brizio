@@ -1,34 +1,36 @@
 {% extends "core/base.html" %}
 {% block title %}Impostazioni SMO{% endblock %}
-{% block extra_head %}{% include "smo/_head.html" %}
-<style>.smo-scelte ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 12px;max-height:320px;overflow:auto;border:1px solid var(--border);border-radius:10px;padding:10px}
-.smo-scelte li label{flex-direction:row;align-items:center;gap:8px;font-weight:400;color:var(--text);font-size:13px}</style>{% endblock %}
+{% block extra_head %}{% include "smo/_head.html" %}{% endblock %}
 
 {% block content %}
-<div class="prod">
-  <div class="prod-head"><div><span class="prod-eyebrow">SMO</span><h1>Impostazioni</h1></div></div>
+<div class="tk2 smo">
   {% include "smo/_nav.html" %}
+
+  <div class="tk2-head"><h1 class="tk2-h1">Impostazioni SMO</h1></div>
+
   <form method="post" class="smo-form">{% csrf_token %}
-    <section class="prod-card">
-      <h2>Scadenze proposte</h2>
+    <section class="tk2-box">
+      <h2 class="tk2-box-t">Scadenze proposte e avvisi</h2>
       <div class="smo-griglia">
         {% include "smo/_campo.html" with campo=form.giorni_scadenza %}
         {% include "smo/_campo.html" with campo=form.giorni_scadenza_urgente %}
       </div>
-      <label style="flex-direction:row;align-items:center;gap:8px;margin-top:10px;color:var(--text)">{{ form.avvisi_email }} {{ form.avvisi_email.label }}</label>
+      <label class="smo-check" style="margin-top:12px;flex-direction:row;font-weight:600">{{ form.avvisi_email }} {{ form.avvisi_email.label }}</label>
     </section>
-    <section class="prod-card smo-scelte">
-      <h2>{{ form.esecutori.label }}</h2>
-      <p class="prod-nota" style="margin-bottom:8px">{{ form.esecutori.help_text }}</p>
+    <section class="tk2-box smo-scelte">
+      <h2 class="tk2-box-t">{{ form.esecutori.label }}</h2>
+      <p class="tk2-note" style="margin:0 0 10px">{{ form.esecutori.help_text }}</p>
       {{ form.esecutori }}
     </section>
-    <section class="prod-card smo-scelte">
-      <h2>{{ form.verificatori.label }}</h2>
-      <p class="prod-nota" style="margin-bottom:8px">{{ form.verificatori.help_text }}</p>
+    <section class="tk2-box smo-scelte">
+      <h2 class="tk2-box-t">{{ form.verificatori.label }}</h2>
+      <p class="tk2-note" style="margin:0 0 10px">{{ form.verificatori.help_text }}</p>
       {{ form.verificatori }}
     </section>
-    <p class="prod-nota">I permessi «SMO - Redigere», «SMO - Eseguire» e «SMO - Verificare (CQU)» si danno in Admin › Permessi; di default li ha solo l'amministratore.</p>
-    <div class="smo-form-azioni"><button class="prod-btn prod-btn-primary" type="submit">Salva</button></div>
+    <div class="smo-barra">
+      <span>I permessi «SMO - Redigere», «SMO - Eseguire» e «SMO - Verificare (CQU)» si danno in Admin › Permessi; di default li ha solo l'amministratore.</span>
+      <button class="tk2-btn tk2-btn-ok" type="submit">Salva</button>
+    </div>
   </form>
 </div>
 {% endblock %}

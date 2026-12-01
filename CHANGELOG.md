@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SMO: grafica come i Ticket e voce nel menu Produzione
+- Le pagine SMO (Da gestire, Elenco, scheda, nuova/modifica, Report, Impostazioni, Guida) usavano il CSS del Controllo dimensionale e un menu interno proprio: ora barra di modulo del portale e componenti dei Ticket (tk2). «Da gestire» a colonne affiancate con schede che mostrano il percorso Redatta → Emessa → Eseguita → Verificata CQU, chi la segue e la scadenza; elenco a righe; scheda con percorso grande, riquadro «Tocca a te» e finestra centrale per l'annullo; form in quattro passi con barra fissa in basso. Il percorso in alto mostra il numero della SMO.
+- La voce «SMO» va nello stesso gruppo del Controllo dimensionale (in produzione «Produzione», non più «Manutenzione»); il bootstrap sposta la voce già creata solo se è ancora in «Manutenzione». Nessuna migrazione; serve `collectstatic`.
+- File: `django_app/smo/templates/smo/*.html` (nuovo `_percorso.html`), `smo/static/smo/css/smo.css`, `smo/acl_bootstrap.py`, `smo/guida.py`, `docs/moduli/smo.md`.
+
 ### Deploy: migrate fermo su procedure_refresh 0018 (UnicodeEncodeError)
 - Il deploy 1.25.0 si annullava al migrate: le migrazioni dati CN-SGI 0018-0020 stampano righe con «→» e, con l'output catturato (Release Manager/wizard), Python sul server scrive in cp1252 e va in `UnicodeEncodeError`. Ora stampano con un helper che sostituisce i caratteri non rappresentabili; nessuna modifica ai dati o allo schema.
 - File: `django_app/procedure_refresh/migrations/0018_ripara_rev_dopo_underscore.py`, `0019_uniforma_codici_titoli.py`, `0020_cartella_tipi_nome_bloccato.py`.

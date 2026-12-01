@@ -31,6 +31,8 @@ Il MOD.003 «Scheda Modifica Lavorazioni» nel portale: chi chiede una modifica 
 | `/smo/impostazioni/` | `smo:impostazioni` | Chi esegue, chi verifica, giorni di scadenza, email |
 | `/smo/guida/` | `smo:guida` | Guida (anche PDF) |
 
+Grafica: stessa dei Ticket. Barra di modulo `.subnav` del portale (`smo/_nav.html`) e componenti `tk2` di `tickets/css/tk2.css`; `smo/css/smo.css` aggiunge solo stati, coda a colonne, righe dell'elenco, form e report, con il gemello scuro. Voce di menu nello stesso gruppo di `produzione_op` (in produzione «Produzione»); il bootstrap sposta la voce lasciata in «Manutenzione» dalla 1.25.0.
+
 ## Permessi (ACL v2)
 
 | Codice | Default | Uso |

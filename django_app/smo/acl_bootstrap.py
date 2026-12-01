@@ -22,7 +22,7 @@ from core.acl_bootstrap_base import run_bootstrap
 logger = logging.getLogger(__name__)
 
 MODULE = "smo"
-_BOOTSTRAP_CACHE_KEY = "smo_acl_bootstrap_v1"
+_BOOTSTRAP_CACHE_KEY = "smo_acl_bootstrap_v2"
 
 PERM_VIEW = "smo.schede.view"
 PERM_REDIGI = "smo.schede.create"
@@ -75,7 +75,8 @@ def _norm(value: str) -> str:
 
 def _bootstrap_canonical() -> bool:
     from core.legacy_models import Ruolo
-    from core.models import ModuleCategory, PermissionDefinition, RolePermissionGrant, RoutePermissionBinding
+    from core.models import (ModuleCategory, NavigationItem, PermissionDefinition, RolePermissionGrant,
+                             RoutePermissionBinding)
     from core.navigation_registry import bump_navigation_registry_version, ensure_navigation_item
 
     changed = False
@@ -111,11 +112,19 @@ def _bootstrap_canonical() -> bool:
             "is_visible": True, "is_enabled": True, "icon": "clipboard",
             "description": "Schede modifica lavorazione (MOD.003): da gestire, elenco, report.",
         }
-        categoria = ModuleCategory.objects.filter(key="manutenzione").first()
+        # Stesso gruppo del menu del Controllo dimensionale (in produzione «Produzione»).
+        cd = NavigationItem.objects.filter(code="produzione_op", category__isnull=False).select_related("category").first()
+        categoria = cd.category if cd else ModuleCategory.objects.filter(key__iexact="produzione").first()
         if categoria is not None:
             defaults_nav["category"] = categoria
-        _, nav_changed = ensure_navigation_item(_NAV_CODE, defaults_nav)
+        voce, nav_changed = ensure_navigation_item(_NAV_CODE, defaults_nav)
         changed = changed or nav_changed
+        # La 1.25.0 la metteva in «Manutenzione»: la sposto solo se è ancora lì (una scelta a mano resta).
+        if (categoria is not None and voce is not None and voce.category_id != categoria.pk
+                and (voce.category_id is None or voce.category.key == "manutenzione")):
+            voce.category = categoria
+            voce.save(update_fields=["category"])
+            changed = True
 
         roles = {int(r.id): _norm(r.nome) for r in Ruolo.objects.all()}
         for rid, nome in roles.items():

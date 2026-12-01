@@ -1,28 +1,30 @@
 {% extends "core/base.html" %}
 {% block title %}{% if smo %}Modifica {{ smo.numero }}{% else %}Nuova SMO{% endif %}{% endblock %}
 {% block extra_head %}{% include "smo/_head.html" %}{% endblock %}
+{% block percorso %}{% if smo %}{% include "core/components/percorso.html" with nome="Modifica "|add:smo.numero %}{% else %}{% include "core/components/percorso.html" %}{% endif %}{% endblock %}
 
 {% block content %}
-<div class="prod">
-  <div class="prod-head">
+<div class="tk2 smo">
+  {% include "smo/_nav.html" %}
+
+  <div class="tk2-head">
     <div>
-      <span class="prod-eyebrow">MOD.003 · Scheda modifica lavorazione</span>
-      <h1>{% if smo %}Modifica {{ smo.numero }} {% include "smo/_stato.html" with s=smo %}{% else %}Nuova SMO{% endif %}</h1>
+      {% if smo %}<div class="tk2-crumb"><a href="{% url 'smo:dettaglio' smo.pk %}">{{ smo.numero }}</a><span class="smo-crumb-sep">›</span><span>Modifica</span></div>{% endif %}
+      <h1 class="tk2-h1 smo-h1">{% if smo %}Modifica {{ smo.numero }} {% include "smo/_stato.html" with s=smo %}{% else %}Nuova SMO{% endif %}</h1>
+      <p class="smo-intesta">MOD.003 · Scheda modifica lavorazione</p>
     </div>
   </div>
-
-  {% include "smo/_nav.html" %}
 
   <form method="post" class="smo-form" novalidate>{% csrf_token %}
     <input type="hidden" name="nc" value="{{ nc_id }}"><input type="hidden" name="nc_azione" value="{{ azione_id }}">
     {{ form.cmm_programma }}{{ form.cmm_quota }}
     {% if da_dove or form.initial.cmm_quota or smo.cmm_quota or nc_id %}
-      <div class="smo-collegato">Collegata a {% if da_dove %}{{ da_dove }}{% elif smo.nc_id %}NC {{ smo.nc.protocollo }}{% endif %}{% if form.cmm_quota.value %}{% if da_dove or nc_id %} · {% endif %}quota CMM <b>{{ form.cmm_quota.value }}</b> del programma {{ form.cmm_programma.value }}{% endif %}: i campi sotto sono già compilati, completali.</div>
+      <div class="tk2-banner info"><div>Collegata a {% if da_dove %}{{ da_dove }}{% elif smo.nc_id %}NC {{ smo.nc.protocollo }}{% endif %}{% if form.cmm_quota.value %}{% if da_dove or nc_id %} · {% endif %}quota CMM <b>{{ form.cmm_quota.value }}</b> del programma {{ form.cmm_programma.value }}{% endif %}: i campi sotto sono già compilati, completali.</div></div>
     {% endif %}
-    {% if form.non_field_errors %}<div class="prod-avviso">{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div>{% endif %}
+    {% if form.non_field_errors %}<div class="tk2-banner warn"><div>{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div></div>{% endif %}
 
-    <section class="prod-card">
-      <h2>Articolo</h2>
+    <section class="tk2-box">
+      <h2 class="tk2-box-t">1 · Articolo</h2>
       <div class="smo-griglia">
         {% include "smo/_campo.html" with campo=form.pn %}
         {% include "smo/_campo.html" with campo=form.esponente %}
@@ -34,8 +36,8 @@
       </div>
     </section>
 
-    <section class="prod-card">
-      <h2>Tipologia modifica</h2>
+    <section class="tk2-box">
+      <h2 class="tk2-box-t">2 · Cosa cambia</h2>
       <div class="smo-check-tipo">
         <label>{{ form.mod_attrezzatura }} Attrezzatura / Utensili</label>
         <label>{{ form.mod_programma }} Programma</label>
@@ -43,22 +45,25 @@
       </div>
       <div class="smo-griglia" style="margin-top:12px">
         <div class="smo-blocco is-largo smo-griglia" data-per="mod_attrezzatura">
+          <div class="smo-blocco-t">Attrezzatura / Utensili</div>
           {% include "smo/_campo.html" with campo=form.attrezzatura %}
           {% include "smo/_campo.html" with campo=form.utensili %}
         </div>
         <div class="smo-blocco is-largo smo-griglia" data-per="mod_programma">
+          <div class="smo-blocco-t">Programma</div>
           {% include "smo/_campo.html" with campo=form.programma %}
           {% include "smo/_campo.html" with campo=form.revisione_prima %}
           {% include "smo/_campo.html" with campo=form.programma_origine %}
         </div>
         <div class="smo-blocco is-largo smo-griglia" data-per="mod_ciclo">
+          <div class="smo-blocco-t">Ciclo</div>
           {% include "smo/_campo.html" with campo=form.ciclo_fasi largo=1 %}
         </div>
       </div>
     </section>
 
-    <section class="prod-card">
-      <h2>Motivazione e descrizione</h2>
+    <section class="tk2-box">
+      <h2 class="tk2-box-t">3 · Perché e come</h2>
       <div class="smo-griglia">
         {% include "smo/_campo.html" with campo=form.motivazione largo=1 %}
         {% include "smo/_campo.html" with campo=form.descrizione largo=1 %}
@@ -67,22 +72,23 @@
       </div>
     </section>
 
-    <section class="prod-card">
-      <h2>Chi esegue e quando</h2>
+    <section class="tk2-box">
+      <h2 class="tk2-box-t">4 · Chi esegue e quando</h2>
       <div class="smo-griglia">
         {% include "smo/_campo.html" with campo=form.esecutore %}
         {% include "smo/_campo.html" with campo=form.scadenza %}
       </div>
-      {% if not esecutori %}<p class="prod-nota" style="margin-top:8px">Nessun esecutore nelle Impostazioni SMO: l'emissione avvisa chi viene aggiunto lì; intanto la SMO resta «senza esecutore» e chi ha il permesso «Eseguire» può prenderla.</p>{% endif %}
+      {% if not esecutori %}<p class="tk2-note" style="margin:10px 0 0">Nessun esecutore nelle Impostazioni SMO: l'emissione avvisa chi viene aggiunto lì; intanto la SMO resta «senza esecutore» e chi ha il permesso «Eseguire» può prenderla.</p>{% endif %}
     </section>
 
-    <div class="smo-form-azioni">
-      <a class="prod-btn" href="{% if smo %}{% url 'smo:dettaglio' smo.pk %}{% else %}{% url 'smo:da_gestire' %}{% endif %}">Annulla</a>
+    <div class="smo-barra">
+      <span>{% if not smo or smo.stato == "BOZZA" %}«Firma ed emetti» manda la SMO a chi esegue; «Salva bozza» la tiene per te.{% else %}Le modifiche restano nella cronologia.{% endif %}</span>
+      <a class="tk2-btn" href="{% if smo %}{% url 'smo:dettaglio' smo.pk %}{% else %}{% url 'smo:da_gestire' %}{% endif %}">Annulla</a>
       {% if not smo or smo.stato == "BOZZA" %}
-        <button class="prod-btn" type="submit" name="azione" value="bozza">Salva bozza</button>
-        <button class="prod-btn prod-btn-primary" type="submit" name="azione" value="emetti" title="Firma del redattore: la SMO passa a «Da eseguire» e l'esecutore viene avvisato">Firma ed emetti</button>
+        <button class="tk2-btn" type="submit" name="azione" value="bozza">Salva bozza</button>
+        <button class="tk2-btn tk2-btn-ok" type="submit" name="azione" value="emetti" title="Firma del redattore: la SMO passa a «Da eseguire» e l'esecutore viene avvisato">✓ Firma ed emetti</button>
       {% else %}
-        <button class="prod-btn prod-btn-primary" type="submit" name="azione" value="salva">Salva</button>
+        <button class="tk2-btn tk2-btn-ok" type="submit" name="azione" value="salva">Salva</button>
       {% endif %}
     </div>
   </form>

@@ -1,0 +1,6 @@
+{% with st=s.stato %}<div class="tk2-path">
+  <div class="tk2-p {% if st == 'BOZZA' %}c{% elif st != 'ANNULLATA' %}d{% endif %}"><i></i>Redatta</div>
+  <div class="tk2-p {% if st == 'DA_ESEGUIRE' or st == 'DA_VERIFICARE' or st == 'CHIUSA' %}d{% endif %}"><i></i>Emessa</div>
+  <div class="tk2-p {% if st == 'DA_ESEGUIRE' %}{% if s.n_respinte %}ko{% else %}c{% endif %}{% elif st == 'DA_VERIFICARE' or st == 'CHIUSA' %}d{% endif %}"><i></i>{% if st == 'DA_ESEGUIRE' and s.n_respinte %}Da rifare{% else %}Eseguita{% endif %}</div>
+  <div class="tk2-p {% if st == 'DA_VERIFICARE' %}c{% elif st == 'CHIUSA' %}d{% endif %}"><i></i>Verificata CQU</div>
+</div>{% endwith %}
