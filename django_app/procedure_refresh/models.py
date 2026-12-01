@@ -14,6 +14,10 @@ def _sgi_bozza_storage():
 class DocumentType(models.TextChoices):
     MT = "MT", "MT"
     MTSI = "MTSI", "MTSI"
+    PDQ = "PDQ", "Piano della qualità"
+    DVR = "DVR", "Sicurezza (DVR, PEI)"
+    MOE = "MOE", "MOE"
+    MOID = "MOID", "MO-ID"
     ALTRO = "ALTRO", "Altro"
 
 
@@ -146,6 +150,12 @@ class ProcedureDocument(models.Model):
             "licensed operators): quel dato deve arrivare solo dal modulo Skill Matrix governato, "
             "non essere dedotto dai documenti (evita allucinazioni HR e bypass dei permessi)."
         ),
+    )
+    nome_bloccato = models.BooleanField(
+        default=False,
+        verbose_name="Titolo e tipo scelti a mano",
+        help_text="Se attivo, la sincronizzazione con la cartella SGI non cambia titolo e tipo e non crea "
+                  "revisioni nuove per lo stesso file.",
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

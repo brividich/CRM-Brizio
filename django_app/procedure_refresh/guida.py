@@ -113,6 +113,9 @@ SEZIONI: list[dict] = [
             ("p", "Nel sotto-menu ci sono solo Libreria, Ricerca e Modifiche. Chi gestisce CN-SGI ha in più «Gestione ☰»: si apre un pannello a destra con "
                   "Documenti, Segnalazioni (con il numero di quelle aperte), Da rivedere, Chi vede cosa, Scaffali, Collegamenti ai moduli, Log sync e Impostazioni. "
                   "Quando sei in una di queste pagine il pulsante ne mostra il nome, per esempio «Gestione · Scaffali»."),
+            ("p", "Nomi dei file: il portale legge codice, revisione («Rev.4», «_Rev.0», «REV.04», «R04», «Issue 0», «ed_5») e titolo dal nome; toglie dal titolo «_firmato», «Approvato» e le sigle dopo la revisione; scrive i codici con il prefisso maiuscolo («MOD.016»). "
+                  "Titolo e tipo seguono il nome del file finché nessuno li corregge a mano. I tipi sono MT, MTSI, Piano della qualità, Sicurezza (DVR, PEI), MOE, MO-ID e Altro. "
+                  "Due documenti diversi con lo stesso codice prendono una sigla breve: «MOD.007» e «MOD.007-D». A parità di revisione vale la copia firmata."),
         ],
     },
     {
@@ -216,6 +219,8 @@ SEZIONI: list[dict] = [
         "titolo": "Da rivedere (per chi gestisce)",
         "blocchi": [
             ("ul", [
+                "«Non più nella cartella»: documenti ancora in libreria il cui file all'ultimo controllo della cartella SGI non c'era più (tolto, rinominato o spostato in SUPERATO). «Archivia» li toglie dalla libreria; lo storico e le letture restano.",
+                "«Nomi da sistemare»: file senza «Rev.N» nel nome o senza codice SGI, con il nome suggerito. Rinominato il file nella cartella, al controllo successivo entra corretto; «Correggi» lo sistema solo nel portale (titolo, tipo, revisione scelti a mano). Chi riceve il riepilogo dei solleciti riceve anche una mail quando entra un file con un nome così.",
                 "«Non revisionati da più di 3 anni»: i documenti con la revisione in vigore più vecchia di tre anni, dal più vecchio.",
                 "«Citati ma non presenti»: i codici scritti nel testo dei documenti in vigore che nella cartella SGI non esistono (documento mancante o refuso), con i documenti che li citano.",
             ]),

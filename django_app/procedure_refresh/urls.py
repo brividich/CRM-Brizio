@@ -16,6 +16,7 @@ urlpatterns = [
     path("documento/<int:pk>/etichetta/", views_libreria.etichetta, name="libreria_etichetta"),
     path("scaffale/<slug:slug>/etichette/", views_libreria.etichette_scaffale, name="libreria_etichette"),
     path("admin/da-rivedere/", views_libreria.da_rivedere, name="libreria_da_rivedere"),
+    path("admin/da-rivedere/<int:pk>/archivia/", views_libreria.archivia, name="libreria_archivia"),
     path("documento/<int:pk>/", views_libreria.documento, name="libreria_documento"),
     path("documento/codice/", views_libreria.documento_da_codice, name="libreria_documento_codice"),
     path("documento/<int:pk>/apri/", views_libreria.apri, name="libreria_apri"),
