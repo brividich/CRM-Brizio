@@ -8,7 +8,7 @@ Contesto: configurazione_evento_detail() in checklist_operativa/views.py.
 {% block title %}{{ evento.nome }} · Checklist chiusura{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'core/css/mie_attivita.css' %}?v=20261105c">
-<link rel="stylesheet" href="{% static 'checklist_operativa/css/checklist.css' %}?v=20261130b">
+<link rel="stylesheet" href="{% static 'checklist_operativa/css/checklist.css' %}?v=20261201a">
 {% endblock %}
 {% block content %}
 <div class="ma co">
@@ -18,7 +18,7 @@ Contesto: configurazione_evento_detail() in checklist_operativa/views.py.
       <h1>{{ evento.nome }}</h1>
       <p class="ma-lede">
         Dal {{ evento.data_inizio|date:"d/m/Y" }}{% if evento.data_fine %} al {{ evento.data_fine|date:"d/m/Y" }}{% endif %}
-        {% if evento.is_chiusa %}· <b>archiviata</b>
+        {% if evento.is_chiusa %}· <b>archiviata</b>{% if evento.completata_il %} in automatico il {{ evento.completata_il|date:"d/m/Y H:i" }}, a checklist completa{% endif %}
         {% elif giorni > 1 %}· comincia fra <b>{{ giorni }}</b> giorni
         {% elif giorni == 1 %}· comincia <b>domani</b>
         {% elif giorni == 0 %}· comincia <b>oggi</b>
@@ -68,6 +68,16 @@ Contesto: configurazione_evento_detail() in checklist_operativa/views.py.
   </div>
 
   {% if senza_responsabile %}<div class="co-msg co-msg--bad">{{ senza_responsabile }} voc{{ senza_responsabile|pluralize:"e,i" }} senza responsabile: nessuno le riceve né le può confermare. Assegnale da «Modifica».</div>{% endif %}
+
+  {% if not evento.is_chiusa %}
+  <form class="co-avvisi" method="post" action="{% url 'checklist_operativa:evento_avvisi' evento.pk %}">
+    {% csrf_token %}
+    <span class="co-small"><b>A checklist completa</b> si archivia da sola e manda il PDF a:</span>
+    <label><input type="checkbox" name="avvisa_creatore"{% if evento.avvisa_creatore %} checked{% endif %}> chi l'ha creata{% if evento.creato_da %} ({{ evento.creato_da.get_full_name|default:evento.creato_da.username }}){% endif %}</label>
+    <label><input type="checkbox" name="avvisa_coinvolti"{% if evento.avvisa_coinvolti %} checked{% endif %}> tutti i responsabili e i vice</label>
+    <button type="submit" class="ma-btn">Salva</button>
+  </form>
+  {% endif %}
 
   <div class="co-filters">
     <div class="ma-chips" role="group" aria-label="Filtra per stato">

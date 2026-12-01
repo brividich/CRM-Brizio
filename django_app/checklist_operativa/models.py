@@ -76,6 +76,15 @@ class ChiusuraEvento(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
     )
     creato_il = models.DateTimeField(auto_now_add=True)
+    # Quando l'ultima voce viene confermata l'evento si archivia da solo e parte la
+    # mail di completamento (con il PDF) ai destinatari scelti qui.
+    avvisa_creatore = models.BooleanField(
+        "Avvisa chi ha creato la chiusura", default=True,
+    )
+    avvisa_coinvolti = models.BooleanField(
+        "Avvisa tutti i responsabili e i vice", default=True,
+    )
+    completata_il = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-data_inizio", "-id"]

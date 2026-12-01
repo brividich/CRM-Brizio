@@ -47,6 +47,9 @@
 .co-modal-body textarea,.co-modal-body select{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:13px}
 .co-modal-foot{display:flex;justify-content:flex-end;gap:8px}
 .co-table-wrap{overflow-x:auto}
+.co-avvisi{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:0;padding:10px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.co-avvisi label{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--text)}
+.co-avvisi input{width:18px;height:18px;margin:0}
 /* Smartphone: si arriva dal link della mail. Bottoni grandi da toccare, campi a 16px
    (sotto, iOS ingrandisce la pagina al tocco), niente scorrimento orizzontale. */
 @media (max-width:640px){
@@ -77,6 +80,8 @@
   .co-group-actions,.co-group-actions form,.co-group-actions .ma-btn{width:100%}
   .co-group-actions .ma-btn{min-height:42px;justify-content:center}
   .co-filters form{flex-basis:100%}
+  .co-avvisi label{flex:1 1 100%;min-height:36px}
+  .co-avvisi .ma-btn{flex:1;min-height:42px;justify-content:center}
   .co .ma-search{font-size:16px;min-height:44px}
   .co-modal{padding:0;align-items:flex-end}
   .co-modal-card{border-radius:16px 16px 0 0;max-height:92vh;overflow-y:auto}

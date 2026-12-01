@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Checklist chiusura: archiviazione automatica a checklist completa, con mail e PDF
+- `checklist_operativa/models.py` + migrazione `0006_chiusura_automatica`: `avvisa_creatore`, `avvisa_coinvolti` (default sì), `completata_il`.
+- `checklist_operativa/services.py`: `conferma_voce` archivia l'evento quando l'ultima voce è confermata (lock sull'evento, una sola mail) e a transazione chiusa chiama `invia_mail_completamento` (PDF allegato, destinatari da `destinatari_completamento`, notifica a chi l'ha creata); `riepilogo_pdf` unico per download e allegato; `riapri_evento` azzera `completata_il`.
+- `views.py`, `urls.py`, `forms.py`: messaggio «Era l'ultima voce…» (pagina, «Le mie attività», per conto); nuova `configurazione/eventi/<pk>/avvisi/` (POST, audit) per scegliere i destinatari; caselle anche alla creazione.
+- Template scheda evento (riquadro «A checklist completa»), nuova chiusura, pagina compiti; `checklist.css`; guida, `docs/moduli/checklist_operativa.md`, test `ChiusuraAutomaticaTests`.
+
 ### Formazione: avanzamento della lezione online corretto per chi completa dal corso online o dal link aperto
 - `django_app/anagrafica/services/sessione_online.py`: `_dati_da_altri_canali` collega il percorso al completamento a libretto dell'iscrizione (risposta del link aperto con `record`, iscrizione e-learning con `record_completamento`) e solo dopo per persona: trova anche le partecipazioni dal link aperto non abbinate alla persona; tentativi e slide del percorso esterno, `slide_pct` calcolato sul massimo; `select_related("record_completamento")`.
 - `django_app/anagrafica/views_sessione_online.py`: CSV «Avanzamento» con «Esito» (prima vuoto per chi aveva completato fuori dalla lezione), «Completato con», «Data completamento», «Slide viste (su N)», tentativi del percorso esterno, punteggio senza decimali, «Note».
