@@ -7,6 +7,8 @@
     - Ferma l'app pool IIS
     - Aggiorna il junction current -> releases\ReleaseTag
     - Riavvia l'app pool IIS
+    - collectstatic della release target prima dello switch (senza --clear)
+    - Dopo lo smoke test superato: pulisci_static_orfani (copie con hash vecchio)
     - Esegue smoke test automatico
     - In caso di fallimento smoke test: rollback automatico
 
@@ -19,6 +21,9 @@
 
 .PARAMETER SkipSmokeTest
     Salta il smoke test post-attivazione. Non raccomandato per PROD.
+
+.PARAMETER SkipCollectStatic
+    Non riallinea gli statici alla release target e non pulisce le copie vecchie.
 
 .PARAMETER SkipConfirmProd
     Salta la richiesta di conferma per PROD. Utile per automazione.
@@ -37,6 +42,7 @@ param(
     [string]$ReleaseTag = "",
 
     [switch]$SkipSmokeTest,
+    [switch]$SkipCollectStatic,
     [switch]$SkipConfirmProd
 )
 
@@ -95,6 +101,25 @@ if ($Environment -eq "prod" -and -not $SkipConfirmProd) {
 }
 
 # ---------------------------------------------------------------------------
+# Statici: collectstatic della release target (senza --clear) e pulizia dopo
+# ---------------------------------------------------------------------------
+# deploy-release.ps1 non usa piu' --clear: la release attiva tiene i suoi file
+# con l'hash vecchio fino all'attivazione. Qui si riallinea staticfiles.json
+# alla release target (serve anche al rollback, che passa da questo script) e,
+# solo dopo lo smoke test superato, si tolgono le copie che il manifest non usa.
+function Invoke-ReleaseManage {
+    param([string]$ReleaseDir, [string[]]$ManageArgs)
+    $djangoApp = "$ReleaseDir\django_app"
+    Invoke-Venv -VenvPath $paths.Venv -WorkDir $djangoApp `
+                -PyArgs (@("manage.py") + $ManageArgs + @("--settings=config.settings.prod")) `
+                -EnvVars @{
+                    DJANGO_SETTINGS_MODULE = "config.settings.prod"
+                    PYTHONPATH = $djangoApp
+                    STATIC_ROOT = $paths.Static
+                    MEDIA_ROOT = $paths.Media
+                }
+}
+# ---------------------------------------------------------------------------
 # Salva release corrente come "previous" (per rollback)
 # ---------------------------------------------------------------------------
 $currentTarget = Get-CurrentReleaseTarget -CurrentPath $paths.Current
@@ -103,6 +128,18 @@ if ($currentTarget -and $currentTarget -ne $targetDir) {
     Write-Log "Release precedente salvato: $currentTarget" "INFO"
 }
 
+# ---------------------------------------------------------------------------
+# Statici della release target (additivo: il sito attivo non perde nulla)
+# ---------------------------------------------------------------------------
+if (-not $SkipCollectStatic) {
+    Write-Log "collectstatic della release target (senza --clear)..." "STEP"
+    try {
+        Invoke-ReleaseManage -ReleaseDir $targetDir -ManageArgs @("collectstatic", "--noinput", "-v", "0")
+    } catch {
+        Write-Log "collectstatic fallito: attivazione annullata, il sito resta com'era. $_" "ERROR"
+        exit 1
+    }
+}
 # ---------------------------------------------------------------------------
 # Stop app pool
 # ---------------------------------------------------------------------------
@@ -145,6 +182,11 @@ if (-not $SkipSmokeTest) {
         Write-Log "AVVIO ROLLBACK AUTOMATICO..." "WARN"
         if ($currentTarget) {
             Set-CurrentJunction -JunctionPath $paths.Current -TargetPath $currentTarget
+            try {
+                Invoke-ReleaseManage -ReleaseDir $currentTarget -ManageArgs @("collectstatic", "--noinput", "-v", "0")
+            } catch {
+                Write-Log "collectstatic della release ripristinata non riuscito: verificare gli statici. $_" "WARN"
+            }
             Invoke-IISRecycle -AppPoolName $appPoolName
             Write-Log "Rollback completato - ripristinato: $currentTarget" "WARN"
         }
@@ -152,6 +194,17 @@ if (-not $SkipSmokeTest) {
     }
 }
 
+# ---------------------------------------------------------------------------
+# Pulizia statici orfani (solo ora che la nuova release e' attiva e sana)
+# ---------------------------------------------------------------------------
+if (-not $SkipCollectStatic) {
+    Write-Log "Pulizia statici con hash non piu' usati..." "INFO"
+    try {
+        Invoke-ReleaseManage -ReleaseDir $targetDir -ManageArgs @("pulisci_static_orfani")
+    } catch {
+        Write-Log "Pulizia statici non riuscita (non bloccante): $_" "WARN"
+    }
+}
 # ---------------------------------------------------------------------------
 # Pulizia release vecchi
 # ---------------------------------------------------------------------------
