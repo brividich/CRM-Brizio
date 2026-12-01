@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Deploy: migrate fermo su procedure_refresh 0018 (UnicodeEncodeError)
+- Il deploy 1.25.0 si annullava al migrate: le migrazioni dati CN-SGI 0018-0020 stampano righe con «→» e, con l'output catturato (Release Manager/wizard), Python sul server scrive in cp1252 e va in `UnicodeEncodeError`. Ora stampano con un helper che sostituisce i caratteri non rappresentabili; nessuna modifica ai dati o allo schema.
+- File: `django_app/procedure_refresh/migrations/0018_ripara_rev_dopo_underscore.py`, `0019_uniforma_codici_titoli.py`, `0020_cartella_tipi_nome_bloccato.py`.
+
 ### Asset: cartelle di un solo asset anche da Impostazioni → Cartelle documento
 - La gestione cartelle delle Impostazioni asset proponeva solo cartelle per tutta la categoria: ora il form di aggiunta ha «Per chi vale» (tutti gli asset della categoria oppure «Solo <asset>») e sotto ogni categoria la tabella «Cartelle di un solo asset» elenca quelle esistenti (es. «Letture mensili» dei contatori) con asset, documenti, Rinomina e Disattiva/Riattiva (solo se vuota). Una cartella di categoria non può più duplicare lo slug di una cartella di un asset della categoria. Nessuna migrazione.
 - File: `django_app/assets/views/settings_admin.py`, `templates/assets/pages/gestione_admin.html`, `templates/assets/pages/guida.html`, `tests_cartelle_per_asset.py`, `core/guide_moduli/contenuti/assets.py`, `docs/moduli/assets.md`.
