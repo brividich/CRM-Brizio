@@ -101,12 +101,15 @@ GUIDA = {
             "blocchi": [
                 ("p", "In «Cerca o vai a…» puoi scrivere anche una frase intera, per esempio «come chiedo un DPI?» o «chi ha la visita in scadenza?»."),
                 ("def", [
-                    ("Dalle guide e procedure", "i capitoli delle guide, delle procedure e delle schede di sicurezza che parlano di quello che hai scritto. "
-                                                "Vedi solo quelli che puoi aprire; la guida si apre al suo capitolo."),
+                    ("Sapere", "le risorse della stanza Sapere (documenti, collegamenti, risorse self-help) e i cataloghi il cui titolo, descrizione, "
+                               "nome del file o categoria contiene quello che hai scritto. Vedi solo quelli aperti al tuo ruolo."),
+                    ("Dalle guide e dai documenti", "i capitoli delle guide, delle procedure, delle schede di sicurezza e il testo dei documenti di Sapere "
+                                                    "(PDF, Word, testo) e delle dispense dei corsi che parlano di quello che hai scritto. "
+                                                    "Vedi solo quelli che puoi aprire; la guida si apre al suo capitolo, il documento di Sapere si scarica."),
                     ("Chiedi all'Assistente", "apre l'Assistente AI con la tua frase già inviata: risponde con i dati del portale che puoi vedere. "
                                               "Compare in cima quando la frase sembra una domanda (comincia con chi, come, dove, quando… o finisce con «?»)."),
                 ]),
-                ("nota", "Subito dopo un riavvio del portale «Dalle guide e procedure» può non comparire: l'indice dei documenti si sta caricando, riprova tra poco."),
+                ("nota", "Subito dopo un riavvio del portale «Dalle guide e dai documenti» può non comparire: l'indice dei documenti si sta caricando, riprova tra poco."),
             ],
         },
         {

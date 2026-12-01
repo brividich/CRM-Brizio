@@ -30,6 +30,9 @@ GUIDA = {
                 ("ul", [
                     "Il modello di linguaggio gira su un server interno (Ollama); l'indirizzo è in OLLAMA_BASE_URL nel .env.",
                     "Le procedure SGI vengono indicizzate di notte: le risposte sulle procedure dipendono da questo indice.",
+                    "Anche le risorse della stanza Sapere (bacheca e self-help, compreso il testo di PDF, Word e file di testo fino a 25 MB) "
+                    "i cataloghi e le dispense dei corsi entrano nell'indice: una risorsa nuova o modificata viene ripresa entro pochi minuti. "
+                    "Ognuno vede nelle risposte solo le risorse aperte al suo ruolo. Si spegne con OLLAMA_RAG_RISORSE_ENABLED=False.",
                     "Le FAQ suggerite dai 👎 si approvano in Amministrazione → «FAQ & Knowledge AI».",
                     "Il Setup Wizard (Server Dashboard → Assistente AI) ha la verifica completa e la modifica della configurazione AI.",
                     "Chi lo usa: con il sistema «Ruoli e permessi» acceso servono il permesso «vedere» su Assistente AI, che hanno "
