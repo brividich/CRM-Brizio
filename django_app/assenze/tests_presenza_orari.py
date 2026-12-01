@@ -41,8 +41,8 @@ class PresenzaPresetTests(SimpleTestCase):
             {"presenza_preset": _presenza_preset(), "pfx": "cp", "con_nomi": True,
              "e1": "08:00", "u1": "12:00", "e2": "13:00", "u2": "17:00"},
         )
-        self.assertEqual(html.count("data-preset="), 4)
-        self.assertEqual(html.count("data-pausa-di="), 7)
+        self.assertEqual(html.count("data-preset="), 5)
+        self.assertEqual(html.count("data-pausa-di="), 8)
         self.assertIn("Prima della pausa pranzo", html)
         self.assertIn("Dopo la pausa pranzo", html)
         for nome, valore in (("entrata_mattina", "08:00"), ("uscita_mattina", "12:00"),
