@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Checklist chiusura: tutti vedono anche le voci dei colleghi, in sola lettura
+- `checklist_operativa/views.py`: `_altre_voci()` e contesto `altre_voci`/`altre_da_fare` della pagina compiti.
+- `templates/checklist_operativa/pages/gestione.html`: sezione «Le altre voci della chiusura» (responsabile, stato, chi ha confermato; nessun pulsante), visibile anche a chi non ha voci; chi gestisce vi trova «Conferma per conto», «Annulla conferma» e «Modifica» (ritorno alla pagina compiti con `torna=compiti`, `_ritorno_per_conto` in `views.py`); `checklist.css`.
+- Guida `core/guide_moduli/contenuti/checklist_operativa.py`, `docs/moduli/checklist_operativa.md`, test `AltreVociVisibiliTests`, `AltreVociGestoreTests`.
+
 ### Menu del portale: «Dentro <voce>», descrizioni e anteprima della tendina gestibili
 - `core/models.py` + `core/migrations/0119_navigationitem_scorciatoie.py`: nuovo campo `NavigationItem.scorciatoie`; la migrazione copia le descrizioni e le scorciatoie «Dentro Anagrafica» che prima erano scritte nel codice, così la barra resta identica.
 - `core/topbar_extra.py`, `core/navigation_registry.py`, `core/context_processors.py`, `core/templates/core/components/topnav.html`: descrizioni dal database e colonne «Dentro <voce>» per qualsiasi voce con scorciatoie, filtrate per permessi.

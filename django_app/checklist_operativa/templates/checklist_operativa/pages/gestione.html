@@ -9,7 +9,7 @@ form classico con redirect. Contesto: _contesto_gestione() in checklist_operativ
 {% block title %}Checklist chiusura · {{ block.super }}{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'core/css/mie_attivita.css' %}?v=20261105c">
-<link rel="stylesheet" href="{% static 'checklist_operativa/css/checklist.css' %}?v=20261201a">
+<link rel="stylesheet" href="{% static 'checklist_operativa/css/checklist.css' %}?v=20261201b">
 {% endblock %}
 {% block content %}
 <div class="ma co" id="co-main">
@@ -61,9 +61,9 @@ form classico con redirect. Contesto: _contesto_gestione() in checklist_operativ
   {% if not evento %}
   <div class="ma-done-all"><span aria-hidden="true">✓</span><p>Nessuna chiusura aziendale aperta al momento.</p></div>
   {% elif not dipendente %}
-  <div class="ma-none"><p>Il tuo account non è collegato a una scheda dipendente: non ci sono voci da mostrarti.</p></div>
+  <div class="ma-none"><p>Il tuo account non è collegato a una scheda dipendente: non hai voci da confermare.</p></div>
   {% elif not voci %}
-  <div class="ma-done-all"><span aria-hidden="true">✓</span><p>Non hai voci assegnate per questa chiusura.</p></div>
+  <div class="ma-done-all"><span aria-hidden="true">✓</span><p>Non hai voci assegnate per questa chiusura.{% if altre_voci %} Qui sotto trovi quelle dei colleghi.{% endif %}</p></div>
   {% else %}
   <div class="ma-grid">
     <section class="ma-group">
@@ -85,6 +85,43 @@ form classico con redirect. Contesto: _contesto_gestione() in checklist_operativ
     </section>
     {% endif %}
   </div>
+  {% endif %}
+
+  {% if altre_voci %}
+  <section class="ma-group co-altre">
+    <header class="ma-group-h"><span class="ma-toggle"><span class="ma-group-t">Le altre voci della chiusura</span><span class="ma-count">{{ altre_voci|length }}</span></span>
+      <span class="co-small">{% if altre_da_fare %}{{ altre_da_fare }} ancora da confermare{% else %}tutte confermate{% endif %}{% if not can_impostazioni %} · solo consultazione{% endif %}</span></header>
+    <p class="co-small co-altre-intro">{% if can_impostazioni %}Gestisci la checklist: puoi confermare per conto del responsabile (resta traccia che l'hai fatto tu) o modificare la voce.{% else %}Le vedi per precauzione: se noti qualcosa rimasto indietro, avvisa il responsabile.{% endif %}</p>
+    <ul class="ma-list">
+      {% for voce in altre_voci %}
+      <li class="ma-row{% if voce.confermato %} co-row--done{% endif %}">
+        <div class="ma-row-link">
+          <span class="co-check" aria-hidden="true">✓</span>
+          <span class="ma-body">
+            <span class="ma-title">{{ voce.descrizione|linebreaksbr }}</span>
+            <span class="ma-meta">Responsabile: {{ voce.responsabile|default:"nessuno" }}
+              {% if voce.confermato %} · confermata da {{ voce.confermato_da|default:"—" }} il {{ voce.confermato_il|date:"d/m/Y H:i" }}{% if voce.note %} · {{ voce.note }}{% endif %}{% else %} · <b>da confermare</b>{% endif %}</span>
+          </span>
+        </div>
+        {% if can_impostazioni and not evento.is_chiusa %}
+        <span class="ma-side">
+          <form class="co-row-form" method="post" action="{% url 'checklist_operativa:voce_per_conto' evento.pk voce.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="torna" value="compiti">
+            {% if voce.confermato %}
+            <input type="hidden" name="azione" value="annulla">
+            <button type="submit" class="ma-btn" data-hub-confirm="Annullare la conferma di questa voce?">Annulla conferma</button>
+            {% else %}
+            <button type="submit" class="ma-btn ma-btn--ok" data-hub-confirm="Confermare per conto di {{ voce.responsabile|default:'nessun responsabile' }}? Resta traccia che l'hai fatto tu.">Conferma per conto</button>
+            {% endif %}
+          </form>
+          <a class="ma-btn" href="{% url 'checklist_operativa:voce_modifica' evento.pk voce.pk %}">Modifica</a>
+        </span>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
   {% endif %}
 </div>
 
