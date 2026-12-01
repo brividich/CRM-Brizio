@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anagrafica: import HR TOOLS legge titolo di studio, patente, città e domicilio
+- `import_dipendenti_xlsx` (`django_app/anagrafica/management/commands/import_dipendenti_xlsx.py`): «Titolo di studio» a testo libero ricondotto al livello dell'HUB (`_norm_titolo`), con report dei testi non riconosciuti; «Patente di guida B» = Sì accende «Patente auto» senza mai spegnerla; «Città di Residenza» (prima la colonna non veniva letta per la «à»), domicilio (indirizzo, civico, città, CAP, nazione) e «Numero di Cellulare» se manca il telefono. Vale anche per `--solo-vuoti`.
+- Scheda `docs/moduli/anagrafica.md`. Test: `django_app/anagrafica/tests_import_omonimi.py`. Nessuna migrazione.
+
 ## 1.25.0 - 2026-12-01
 
 ### Release: versione 1.25.0

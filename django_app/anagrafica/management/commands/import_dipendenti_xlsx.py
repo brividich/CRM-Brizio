@@ -130,9 +130,34 @@ def _norm_genere(value) -> str:
     return GENERE_MAP.get(raw, "")
 
 
+# Titolo di studio scritto a testo libero (es. HR TOOLS «PERITO MECCANICO»):
+# parole che indicano un corso universitario senza dire quale laurea.
+_PAROLE_UNIVERSITA = ("LAUREA", "INGEGNERIA", "SCIENZE", "LETTERATURE", "ECONOMIA E COMMERCIO", "GIURISPRUDENZA")
+
+
 def _norm_titolo(value) -> str:
     raw = _txt(value).lower()
-    return TITOLO_MAP.get(raw, "")
+    if raw in TITOLO_MAP:
+        return TITOLO_MAP[raw]
+    testo = re.sub(r"\s+", " ", _txt(value).upper())
+    if not testo:
+        return ""
+    if "CICLO UNICO" in testo:
+        return DipendenteAnagraficaCivile.TITOLO_LAUREA_CICLO_UNICO
+    if "SPECIALISTICA" in testo or "MAGISTRALE" in testo:
+        return DipendenteAnagraficaCivile.TITOLO_LAUREA_MAGISTRALE
+    if "TRIENNALE" in testo and any(p in testo for p in _PAROLE_UNIVERSITA):
+        return DipendenteAnagraficaCivile.TITOLO_LAUREA_TRIENNALE
+    if "LICENZA MEDIA" in testo or "LICENZA ELEMENTARE" in testo or testo in {"MEDIA", "MEDIE", "SCUOLA MEDIA"}:
+        return DipendenteAnagraficaCivile.TITOLO_PRIMO_GRADO
+    if any(p in testo for p in _PAROLE_UNIVERSITA):
+        return ""  # laurea senza livello (triennale o magistrale?): non si indovina
+    # Diplomi, maturità, istituti tecnici e qualifiche professionali.
+    return DipendenteAnagraficaCivile.TITOLO_SECONDO_GRADO
+
+
+def _norm_si(value) -> bool:
+    return _txt(value).lower() in CONSENSO_TRUE
 
 
 def _norm_consenso(value) -> bool:
@@ -245,6 +270,17 @@ HEADER_ALIAS = {
     "civicodiresidenza": "civico_res",
     "capdiresidenza": "cap_res",
     "comunediresidenza": "comune_res",
+    "cittdiresidenza": "comune_res",  # «Città di Residenza»: la à si perde nella normalizzazione
+    "cittadiresidenza": "comune_res",
+    "indirizzodidomicilio": "indirizzo_dom",
+    "civicodidomicilio": "civico_dom",
+    "capdidomicilio": "cap_dom",
+    "cittdidomicilio": "comune_dom",
+    "cittadidomicilio": "comune_dom",
+    "nazionedidomicilio": "nazione_dom",
+    "numerodicellulare": "cellulare",
+    "titolodistudio": "titolo_studio",
+    "patentediguidab": "patente_b",
     "provinciadiresidenza": "provincia_res",
     "nazionediresidenza": "nazione_res",
     "datadiassunzione": "data_assunzione",
@@ -655,7 +691,11 @@ class Command(BaseCommand):
             for campo, valore in payload.items():
                 if campo in self._CAMPI_NON_VUOTABILI or valore in (None, ""):
                     continue
-                if getattr(record, campo, None) not in (None, ""):
+                attuale = getattr(record, campo, None)
+                if campo == "patente_auto":
+                    if attuale:  # già segnata
+                        continue
+                elif attuale not in (None, ""):
                     continue
                 setattr(record, campo, valore)
                 campi.append(campo)
@@ -683,6 +723,12 @@ class Command(BaseCommand):
                 self.stdout.write("  nessuno")
             for campo, n in sorted(self._compilati.items()):
                 self.stdout.write(f"  {campo:25s} {n}")
+        non_riconosciuti = getattr(self, "_titoli_non_riconosciuti", None)
+        if non_riconosciuti:
+            self.stdout.write("")
+            self.stdout.write(self.style.WARNING("=== Titoli di studio non riconosciuti (da compilare a mano) ==="))
+            for testo, n in sorted(non_riconosciuti.items()):
+                self.stdout.write(f"  {n:3d}  {testo}")
 
         if errors:
             self.stdout.write("")
@@ -716,19 +762,36 @@ class Command(BaseCommand):
                 cell(raw_row, "civico_res"),
             ),
             "citta_residenza": _txt(cell(raw_row, "comune_res")),
+            "indirizzo_domicilio": _compose_indirizzo(cell(raw_row, "indirizzo_dom"), cell(raw_row, "civico_dom")),
+            "citta_domicilio": _txt(cell(raw_row, "comune_dom")),
+            "cap_domicilio": _txt(cell(raw_row, "cap_dom")),
+            "nazione_domicilio": _txt(cell(raw_row, "nazione_dom")).title(),
             "provincia_residenza": _txt(cell(raw_row, "provincia_res")).upper()[:5],
             "nazione_residenza": _txt(cell(raw_row, "nazione_res")).title() or "Italia",
             "cap_residenza": _txt(cell(raw_row, "cap_res")),
             "email_privata": _txt(cell(raw_row, "email_personale")).lower(),
-            "telefono_privato": _norm_telefono(cell(raw_row, "telefono")),
-            "titolo_studio": _norm_titolo(cell(raw_row, "titolo_studio")),
+            "telefono_privato": _norm_telefono(cell(raw_row, "telefono")) or _norm_telefono(cell(raw_row, "cellulare")),
+            "titolo_studio": self._titolo(cell(raw_row, "titolo_studio")),
             "nome_banca": _txt(cell(raw_row, "banca")),
             "iban": _norm_iban(cell(raw_row, "iban")),
             "intestatario_conto": _norm_intestatario(cell(raw_row, "intestatario")),
             "categoria_protetta": _norm_bool_categoria(cell(raw_row, "categoria_protetta")),
             "categoria_disabili": _norm_bool_categoria(cell(raw_row, "categoria_disabili")),
             "percentuale_disabilita": _parse_decimal(cell(raw_row, "percentuale_disabilita")),
+            # Solo il «Sì» accende la patente: un «No» non spegne quella già segnata.
+            **({"patente_auto": True} if _norm_si(cell(raw_row, "patente_b")) else {}),
         }
+
+    def _titolo(self, value) -> str:
+        """Titolo di studio dell'HUB; i testi non riconosciuti finiscono nel report."""
+        codice = _norm_titolo(value)
+        testo = _txt(value)
+        if testo and not codice:
+            non_riconosciuti = getattr(self, "_titoli_non_riconosciuti", None)
+            if non_riconosciuti is None:
+                non_riconosciuti = self._titoli_non_riconosciuti = {}
+            non_riconosciuti[testo] = non_riconosciuti.get(testo, 0) + 1
+        return codice
 
     def _build_aziendale_payload(self, raw_row, cell, email) -> dict:
         return {
