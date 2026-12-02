@@ -46,6 +46,7 @@
             <option value="30" {% if filtro_stato == "30" %}selected{% endif %}>In scadenza ≤30gg</option>
             <option value="60" {% if filtro_stato == "60" %}selected{% endif %}>In scadenza ≤90gg</option>
             <option value="valide" {% if filtro_stato == "valide" %}selected{% endif %}>Solo valide</option>
+            <option value="non_richiesta" {% if filtro_stato == "non_richiesta" %}selected{% endif %}>Non richieste oggi (ruolo lasciato)</option>
             <option value="tutte" {% if filtro_stato == "tutte" %}selected{% endif %}>Tutte</option>
           </select>
         </label>
@@ -96,7 +97,7 @@
       <div class="fmd-block-head">
         <div class="fmd-block-title"><svg class="fmd-ico"><use href="#i-alarm"/></svg>Scadenze <span class="fmd-count">{{ totale }}</span></div>
         <div class="fmd-block-aside">
-          {{ counts.scaduta }} scadute · {{ counts.s30 }} ≤30gg · {{ counts.s60 }} ≤90gg · {{ counts.valida }} valide
+          {{ counts.scaduta }} scadute · {{ counts.s30 }} ≤30gg · {{ counts.s60 }} ≤90gg · {{ counts.valida }} valide{% if counts.non_richiesta %} · <a href="?stato=non_richiesta" title="Scadute o in scadenza, ma la persona non ricopre più il ruolo che le richiede: storico, fuori dal conteggio">{{ counts.non_richiesta }} non richieste oggi</a>{% endif %}
         </div>
       </div>
 
@@ -129,6 +130,7 @@
                     {% if v.stato == "scaduta" %}<span class="fmd-badge fmd-b-red">Scaduta</span>
                     {% elif v.stato == "s30" %}<span class="fmd-badge fmd-b-orange">≤30gg</span>
                     {% elif v.stato == "s60" %}<span class="fmd-badge fmd-b-amber">≤90gg</span>
+                    {% elif v.stato == "non_richiesta" %}<span class="fmd-badge fmd-b-grey" title="Scaduta o in scadenza, ma oggi nessun ruolo, mansione o processo la richiede alla persona: resta nello storico, senza allarme">Non richiesta oggi</span>
                     {% elif v.stato == "permanente" %}<span class="fmd-badge fmd-b-cyan">Permanente</span>
                     {% else %}<span class="fmd-badge fmd-b-green">Valida</span>{% endif %}
                   </td>
@@ -189,7 +191,8 @@
                 {% if v.stato == "scaduta" %}<span class="fmd-badge fmd-b-red">Scaduta</span>
                 {% elif v.stato == "s30" %}<span class="fmd-badge fmd-b-orange">≤30gg</span>
                 {% elif v.stato == "s60" %}<span class="fmd-badge fmd-b-amber">≤90gg</span>
-                {% elif v.stato == "permanente" %}<span class="fmd-badge fmd-b-cyan">Permanente</span>
+                {% elif v.stato == "non_richiesta" %}<span class="fmd-badge fmd-b-grey" title="Scaduta o in scadenza, ma oggi nessun ruolo, mansione o processo la richiede alla persona: resta nello storico, senza allarme">Non richiesta oggi</span>
+                    {% elif v.stato == "permanente" %}<span class="fmd-badge fmd-b-cyan">Permanente</span>
                 {% else %}<span class="fmd-badge fmd-b-green">Valida</span>{% endif %}
               </td>
               <td>

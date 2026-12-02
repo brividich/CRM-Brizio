@@ -69,7 +69,7 @@
         <span class="fmd-ribbon"></span>
         <div class="fmd-mtr-top"><span class="fmd-mtr-ic"><svg class="fmd-ico"><use href="#i-alert-tri"/></svg></span><span class="fmd-mtr-val">{{ n_scadute }}</span></div>
         <div class="fmd-mtr-lbl">Scadute</div>
-        <div class="fmd-mtr-sub">Da rinnovare con priorità</div>
+        <div class="fmd-mtr-sub">Da rinnovare con priorità{% if n_non_richieste %} · <span title="Scadute o in scadenza di un ruolo che la persona non ricopre più: storico, non contano">{{ n_non_richieste }} non richieste oggi</span>{% endif %}</div>
       </a>
       <a class="fmd-mtr fmd-t-cyan kpi-link" href="{% url 'anagrafica:qualifiche_list' %}?attivi=1" style="text-decoration:none;" title="Apri il catalogo filtrato: tipi di qualifica attivi">
         <span class="fmd-ribbon"></span>

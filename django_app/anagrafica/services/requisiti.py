@@ -780,6 +780,26 @@ def visite(ctx, persone: dict) -> list[VoceVisita]:
     return voci
 
 
+def qualifica_da_seguire(oggi: date | None = None, legacy_ids=None):
+    """Funzione ``(legacy_id, tipo_id) -> bool``: la persona deve avere oggi quella qualifica.
+
+    Regola unica (02/12/2026) per «scadute» e «in scadenza» di home, cruscotto HR,
+    scadenzario, export, report di conformità, scheda e libretto: conta solo la qualifica
+    che ``qualifiche_richieste`` chiede (ruolo operativo in essere, mansionario, processi,
+    mansione di rischio). Una qualifica di un ruolo che la persona non ricopre più resta
+    nel suo storico, senza allarmi: è lo stesso criterio dei corsi non obbligatori.
+    """
+    from anagrafica.models import DipendenteQualifica
+
+    if legacy_ids is None:
+        legacy_ids = DipendenteQualifica.objects.values_list("legacy_anagrafica_id", flat=True).distinct()
+    richieste = qualifiche_richieste(sorted({int(i) for i in legacy_ids}), oggi=oggi)
+
+    def serve(legacy_id, tipo_id) -> bool:
+        return tipo_id in (richieste.get(legacy_id) or {})
+    return serve
+
+
 def id_qualifiche_correnti(ctx=None) -> set[int]:
     """Id delle ``DipendenteQualifica`` correnti: per persona e tipo, la conseguita per ultima.
 

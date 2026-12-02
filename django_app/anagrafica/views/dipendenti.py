@@ -500,12 +500,15 @@ def index(request):
     from ..scadenze_soglie import GIORNI_PREAVVISO
     oggi = tz.localdate()
     soglia = oggi + timedelta(days=GIORNI_PREAVVISO)
-    n_qualifiche_scadute = DipendenteQualifica.objects.filter(
+    # Ripiego se il cruscotto fallisce: stessa regola (solo le qualifiche richieste oggi).
+    from ..services.requisiti import qualifica_da_seguire
+    _serve = qualifica_da_seguire(oggi)
+    n_qualifiche_scadute = sum(1 for lid, tipo_id in DipendenteQualifica.objects.filter(
         data_scadenza__isnull=False, data_scadenza__lt=oggi
-    ).count()
-    n_qualifiche_scadenza = DipendenteQualifica.objects.filter(
+    ).values_list("legacy_anagrafica_id", "tipo_id") if _serve(lid, tipo_id))
+    n_qualifiche_scadenza = sum(1 for lid, tipo_id in DipendenteQualifica.objects.filter(
         data_scadenza__isnull=False, data_scadenza__gte=oggi, data_scadenza__lte=soglia
-    ).count()
+    ).values_list("legacy_anagrafica_id", "tipo_id") if _serve(lid, tipo_id))
 
     # Visite mediche scadute (dato sanitario sensibile: gating)
     can_view_visite = _helpers._can_view_visite_mediche(request)
@@ -2103,6 +2106,16 @@ def dipendente_detail(request, legacy_id: int):
     # Una riga per tipo: la registrazione corrente; quelle superate da un rinnovo
     # restano richiudibili sotto la corrente (``q.precedenti``).
     qualifiche_dip = _qualifiche_correnti_per_tipo(qualifiche_dip)
+    # Scaduta o in scadenza ma non richiesta oggi (ruolo lasciato): grigia, «non richiesta», senza allarme.
+    try:
+        from ..services.requisiti import qualifica_da_seguire
+        _serve_q = qualifica_da_seguire(oggi, [legacy_id])
+    except Exception:
+        logger.warning("Scheda dipendente: qualifiche richieste non calcolabili", exc_info=True)
+        _serve_q = None
+    for q in qualifiche_dip:
+        q.non_richiesta = bool(_serve_q and (q.is_scaduta or q.in_scadenza)
+                               and not _serve_q(q.legacy_anagrafica_id, q.tipo_id))
     tipi_qualifica = list(TipoQualifica.objects.filter(is_active=True).order_by("categoria", "nome"))
     # Abilitazioni: perché servono quelle che ha e quali le mancano (stesso calcolo di «Il mio team»).
     abilitazioni_mancanti: list = []

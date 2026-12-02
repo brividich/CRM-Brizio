@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from .models import DipendenteQualifica, QualificaSessione, TipoQualifica
 from .tests import _ensure_anagrafica_table, _ensure_utenti_table
+from .tests_qualifiche_non_richieste import richiedi
 
 User = get_user_model()
 
@@ -56,6 +57,9 @@ class QualificheCruscottoTests(TestCase):
             legacy_anagrafica_id=1, tipo=self.tipo,
             data_conseguimento=oggi - timedelta(days=300), data_scadenza=oggi + timedelta(days=20),
         )
+        # Richieste da un ruolo in essere: solo così scadute e in scadenza contano (02/12/2026).
+        richiedi(1, self.tipo)
+        richiedi(1, self.tipo_scaduto)
         QualificaSessione.objects.create(
             tipo=self.tipo, data_conseguimento=oggi + timedelta(days=15), ente="Ente Test",
         )

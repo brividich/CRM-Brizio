@@ -148,12 +148,17 @@ def _scadenzario_rows(request: HttpRequest, scope: str) -> list[dict]:
     from core.legacy_anagrafica import fetch_anagrafica_rows
 
     # Stato RAG dalla stessa fonte unica usata dalla pagina.
-    from anagrafica.views import _build_nomi_map, _classifica_scadenza_qualifica
+    from anagrafica.views import _build_nomi_map
 
     from anagrafica.services import centro_filtro
     from anagrafica.views.qualifiche import _qualifica_nel_perimetro
 
+    from anagrafica.services.requisiti import qualifica_da_seguire
+    from anagrafica.views.qualifiche import _stato_nel_filtro, _stato_qualifica
+
     qs, oggi, soglia_30, soglia_60 = _scadenzario_qs(request, scope)
+    serve = qualifica_da_seguire(oggi)
+    filtro_stato = (request.GET.get("stato") or "").strip() if scope == "filtered" else "tutte"
     centri = centro_filtro.centro_per_persona()
     # Stesse righe della pagina; «tutto» resta l'archivio completo di ogni assegnazione.
     conta = _qualifica_nel_perimetro(request) if scope == "filtered" else None
@@ -177,9 +182,9 @@ def _scadenzario_rows(request: HttpRequest, scope: str) -> list[dict]:
         reparto = str(dip.get("reparto") or "").strip()
         if filtered and filtro_reparto and reparto.casefold() != filtro_reparto.casefold():
             continue
-        _stato_code, stato_label = _classifica_scadenza_qualifica(
-            q.data_scadenza, oggi, soglia_30, soglia_60
-        )
+        _stato_code, stato_label = _stato_qualifica(q, oggi, soglia_30, soglia_60, serve)
+        if not _stato_nel_filtro(_stato_code, filtro_stato):
+            continue  # stesse righe della pagina
         rows.append({
             "dipendente": nomi.get(q.legacy_anagrafica_id, f"#{q.legacy_anagrafica_id}"),
             "reparto": reparto,
@@ -208,6 +213,7 @@ def _scadenzario_filters(request: HttpRequest) -> str:
         "30": "In scadenza ≤30gg",
         "60": "In scadenza ≤90gg",
         "valide": "Solo valide",
+        "non_richiesta": "Non richieste oggi (ruolo lasciato)",
         "tutte": "Tutte",
     }
     parts: list[str] = []

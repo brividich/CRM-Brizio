@@ -582,7 +582,13 @@ def _tile_kpi_counts(legacy_user, is_admin: bool, request_user=None, request=Non
                 # anche le righe superate da un rinnovo e quelle degli ex dipendenti.
                 from anagrafica.views.qualifiche import _qualifica_nel_perimetro
 
-                conta = _qualifica_nel_perimetro(request)
+                from anagrafica.services.requisiti import qualifica_da_seguire
+
+                perimetro = _qualifica_nel_perimetro(request)
+                serve = qualifica_da_seguire(today)
+
+                def conta(q):  # corrente, in forza e richiesta oggi (ruolo in essere, mansione, processi)
+                    return perimetro(q) and serve(q.legacy_anagrafica_id, q.tipo_id)
                 out["formazione"] = [
                     {"value": sum(1 for q in qs_scadute if conta(q)), "unit": "qualifiche scadute", "tone": "danger",
                      "url": _url_lista("anagrafica:qualifiche_scadenzario", stato="scaduta")},
