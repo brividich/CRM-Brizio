@@ -7,8 +7,8 @@
 {% endblock %}
 
 {% block content %}
-  {% url 'monitoring_admin:system_status' as status_url %}
-  {% include "admin_portale/components/page_header.html" with page_title="Backup e ripristino" page_subtitle="Ultimo punto ripristinabile, verifica dei backup, prove di ripristino e capacità del database." page_action_label="Centrale di comando" page_action_url=status_url %}
+  {% include "admin_portale/components/page_header.html" with page_title="Backup e ripristino" page_subtitle="Ultimo punto ripristinabile, verifica dei backup, prove di ripristino e capacità del database." %}
+  {% include "monitoring/components/centrale_bar.html" with cc_attiva="backup" %}
 
   <style>
     .bk-top{display:flex;justify-content:flex-end;gap:10px;margin:-4px 0 8px}

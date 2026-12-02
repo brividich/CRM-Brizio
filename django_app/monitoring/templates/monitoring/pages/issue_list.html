@@ -8,6 +8,7 @@
 
 {% block content %}
   {% include "admin_portale/components/page_header.html" with page_title="Lista issue" page_subtitle="Ricerca, filtri e triage operativo delle issue registrate dal sistema." %}
+  {% include "monitoring/components/centrale_bar.html" with cc_attiva="errori" %}
 
   <div class="card" style="margin-bottom:18px;">
     <div class="card-body">

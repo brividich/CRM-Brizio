@@ -9,6 +9,7 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+- Centrale di comando, barra in tutte le pagine di Monitoring: nuovo `monitoring/templates/monitoring/components/centrale_bar.html` (Centrale di comando, Verifica collegamenti ora, Backup e ripristino, Attività pianificate, Server Windows, Manutenzione server, Errori aperti, azioni AI) incluso in `system_status`, `backup`, `backup_set`, `schedules`, `server_windows`, `manutenzione_server`, `dashboard`, `issue_list`, `issue_detail`, `automations`, `automation_detail`; la pagina corrente è sottolineata (`aria-current`). Tolti i pulsanti d'intestazione che ripetevano la barra. `monitoring/views.py`: `system_action` torna alla pagina di partenza (`next`, solo URL interni), `quick_actions` non più nel contesto. Test in `monitoring/test_system_status.py`.
 - `registro_log/raccoglitore.py`: il segnale di vita del raccoglitore parte prima del ricatalogo dall'archivio. Dopo un aggiornamento delle regole il ricatalogo dura fino a mezz'ora e la pagina dava il raccoglitore per spento anche se era acceso.
 
 ## 1.28.0 - 2026-12-02

@@ -7,8 +7,8 @@
 {% endblock %}
 
 {% block content %}
-  {% url 'monitoring_admin:backup_status' as backup_url %}
-  {% include "admin_portale/components/page_header.html" with page_title="Manutenzione server" page_subtitle="Log, release vecchie e release congelate per il ripristino dei backup." page_action_label="Backup e ripristino" page_action_url=backup_url %}
+  {% include "admin_portale/components/page_header.html" with page_title="Manutenzione server" page_subtitle="Log, release vecchie e release congelate per il ripristino dei backup." %}
+  {% include "monitoring/components/centrale_bar.html" with cc_attiva="manutenzione" %}
 
   <style>
     .ms-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:8px 0 18px}
