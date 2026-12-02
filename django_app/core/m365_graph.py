@@ -245,6 +245,31 @@ def get(url: str, *, permesso: str, params: dict | None = None, tok: str | None 
                          + _chi_risponde(resp, url), resp.status_code) from exc
 
 
+def get_testo(url: str, *, permesso: str) -> str:
+    """Risposta testuale (i report di utilizzo ``/reports/get…`` rispondono in CSV con un rinvio a un
+    indirizzo di download già firmato: ``requests`` segue il rinvio e non gli manda il token)."""
+    import requests
+
+    if not url.startswith("https://graph.microsoft.com/"):
+        raise GraphError("Indirizzo Graph non ammesso.")
+    headers = {"Authorization": f"Bearer {token()}"}
+    for tentativo in range(RETRY_MAX + 1):
+        try:
+            resp = _sessione().get(url, timeout=TIMEOUT * 2, headers=headers)
+        except requests.RequestException as exc:
+            raise GraphError(f"{_host(url)} non raggiungibile ({type(exc).__name__}).") from exc
+        if resp.status_code in RETRY_STATI and tentativo < RETRY_MAX:
+            _dormi(_attesa_retry(resp, tentativo))
+            continue
+        break
+    if resp.status_code in (401, 403):
+        _invalida_token()
+    if resp.status_code >= 400:
+        raise _errore_http(resp, url, permesso)
+    resp.encoding = resp.encoding or "utf-8"
+    return resp.text.lstrip("﻿")
+
+
 def get_all(url: str, *, permesso: str, params: dict | None = None, max_pages: int = MAX_PAGES) -> ElencoGraph:
     """Tutte le pagine di una collezione (``value`` + ``@odata.nextLink``).
 

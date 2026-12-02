@@ -27,10 +27,8 @@
   </form>
   {% if gruppo %}<p class="sec-small" style="margin:8px 0 0">Solo i membri diretti del gruppo <a href="{% url 'security:persona_gruppo' gruppo.pk %}"><strong>{{ gruppo.nome }}</strong></a> · <a href="?f={{ codice }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}">togli il filtro</a></p>{% endif %}
   <p class="sec-muted sec-small" style="margin:8px 0 0">
-    {{ rows|length }} account su {{ totale }} in Microsoft 365{% if filtri_attivi or codice != "tutti" %} (filtrati){% endif %}.
-    «Tutti» non comprende i {{ spariti }} account non più presenti in Microsoft 365: sono nel filtro «Non più in Microsoft 365».
-    In cima chi ha problemi gravi (ex dipendenti attivi, amministratori senza MFA).
-    {% if lettura %}Dati letti da Microsoft 365 il {{ lettura.finita_il|date:"d/m/Y H:i" }}{% if lettura.stato != "ok" %} · <a href="{% url 'security:letture' %}">ultima lettura con avvisi</a>{% endif %}.{% else %}<strong>Nessuna lettura ancora fatta</strong>: parte ogni mattina alle 06:35 o con «Aggiorna ora».{% endif %}
+    {{ rows|length }} account su {{ totale }}{% if filtri_attivi or codice != "tutti" %} (filtrati){% endif %}, esclusi i {{ spariti }} non più in Microsoft 365. In cima i problemi gravi.
+    {% if lettura %}Letti il {{ lettura.finita_il|date:"d/m/Y H:i" }}{% if lettura.stato != "ok" %} · <a href="{% url 'security:letture' %}">ultima lettura con avvisi</a>{% endif %}.{% else %}<strong>Nessuna lettura ancora fatta</strong>: parte ogni mattina alle 06:35 o con «Aggiorna ora».{% endif %}
   </p>
   {% if can_manage %}
   <form method="post" action="{% url 'security:persone_aggiorna' %}" style="margin-top:8px">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="sec-button" type="submit">Aggiorna ora da Microsoft 365</button></form>
@@ -73,15 +71,16 @@
         <tr data-preview="{% url 'security:persona_anteprima' u.pk %}" class="{% if r.gravi %}pcc-warn{% endif %}">
           <td class="sec-check-col"><input type="checkbox" name="utenti" value="{{ u.pk }}" form="persone-bulk" class="sec-bulk-item" aria-label="Seleziona {{ u.nome }}"></td>
           <td class="sec-title-cell"><a href="{% url 'security:persona_utente' u.pk %}"><strong>{{ u.nome|default:u.upn }}</strong></a><small>{{ u.upn }}</small>
+            {% if u.anagrafica_nome and u.anagrafica_nome != u.nome %}<small class="sec-muted">in anagrafica: {{ u.anagrafica_nome }}</small>{% endif %}
             {% if u.etichette_lista %}<small>{% for e in u.etichette_lista %}<a class="sec-badge info" href="?etichetta={{ e|urlencode }}">{{ e }}</a> {% endfor %}</small>{% endif %}</td>
-          <td><span class="sec-small">{{ u.get_tipo_display }}</span>{% if not u.presente %}<span class="sec-badge medium" style="display:table;margin-top:2px">non più in M365</span>{% elif not u.abilitato %}<span class="sec-badge medium" style="display:table;margin-top:2px">disabilitato</span>{% endif %}{% if u.anagrafica_nome and u.anagrafica_nome != u.nome %}<small class="sec-muted" style="display:block">{{ u.anagrafica_nome }}</small>{% endif %}</td>
+          <td><span class="sec-small">{{ u.get_tipo_display }}</span>{% if not u.presente %}<span class="sec-badge medium" style="display:table;margin-top:2px">non più in M365</span>{% elif not u.abilitato %}<span class="sec-badge medium" style="display:table;margin-top:2px">disabilitato</span>{% endif %}</td>
           <td>{{ r.reparto|default:"—" }}{% if r.mansione %}<small class="sec-muted" style="display:block">{{ r.mansione }}</small>{% endif %}</td>
           <td>{% for l in u.licenze %}<span class="sec-small" style="display:block">{{ l }}</span>{% empty %}<span class="sec-muted">—</span>{% endfor %}</td>
           <td class="sec-nowrap">{% if u.ultimo_accesso %}{{ u.ultimo_accesso|date:"d/m/Y" }}<small class="sec-muted" style="display:block">{{ u.giorni_senza_accesso }} g fa</small>{% else %}<span class="sec-muted">{% if u.abilitato %}mai / n.d.{% else %}—{% endif %}</span>{% endif %}</td>
           <td>{% if u.mfa_registrato %}<span class="pcc-yes" title="{{ u.mfa_metodi|join:', ' }}">✓</span>{% elif u.mfa_registrato is False %}<span class="pcc-no" title="Nessun metodo registrato">✕</span>{% else %}<span class="sec-muted" title="Dato non letto">—</span>{% endif %}{% if u.amministratore %} <span class="sec-badge warning" title="Ha un ruolo amministrativo in Entra ID">admin</span>{% endif %}</td>
           <td>{% for d in r.pc %}<a class="sec-small {% if d.problemi %}sec-badge high{% endif %}" style="display:block" href="{% url 'security:pc_detail' %}?nome={{ d.nome|urlencode }}" title="{{ d.problemi_label|join:', '|default:'Nessun problema' }}">{{ d.nome }}</a>{% empty %}<span class="sec-muted">—</span>{% endfor %}</td>
           <td>{% if r.gruppi %}<a href="{% url 'security:persona_utente' u.pk %}#gruppi">{{ r.gruppi }}</a>{% else %}<span class="sec-muted">0</span>{% endif %}</td>
-          <td>{% for tono, testo in r.problemi|slice:":3" %}<span class="sec-badge {% if tono == 'critical' %}high{% elif tono == 'warning' %}warning{% else %}info{% endif %}" style="display:inline-block;margin:1px 0">{{ testo|truncatechars:60 }}</span> {% empty %}<span class="sec-badge success">In regola</span>{% endfor %}{% if r.problemi|length > 3 %}<small class="sec-muted"> +{{ r.problemi|length|add:"-3" }}</small>{% endif %}</td>
+          <td>{% if r.uscita %}<a class="sec-badge {% if r.uscita.aperte %}warning{% else %}success{% endif %}" style="display:inline-block;margin:1px 0" href="{% url 'security:persona_utente' u.pk %}#uscita">Uscita {{ r.uscita.fatte }}/{{ r.uscita.totale }}</a> {% endif %}{% for tono, testo in r.problemi|slice:":3" %}<span class="sec-badge {% if tono == 'critical' %}high{% elif tono == 'warning' %}warning{% else %}info{% endif %}" style="display:inline-block;margin:1px 0">{{ testo|truncatechars:60 }}</span> {% empty %}<span class="sec-badge success">In regola</span>{% endfor %}{% if r.problemi|length > 3 %}<small class="sec-muted"> +{{ r.problemi|length|add:"-3" }}</small>{% endif %}</td>
         </tr>
       {% endwith %}{% empty %}
         <tr><td colspan="10" class="sec-empty">{% if totale %}Nessun account corrisponde ai filtri.{% else %}Nessun account: la lettura da Microsoft 365 non è ancora stata fatta o non ha i permessi (Impostazioni › Letture automatiche).{% endif %}</td></tr>
@@ -89,6 +88,6 @@
       </tbody>
     </table>
   </div>
-  <p class="sec-muted sec-small" style="margin-top:10px">Clic sulla riga: anteprima a lato. Clic sul nome: scheda completa. «Inattivo»: account abilitato con licenza senza accessi da oltre {{ inattivo_giorni }} giorni. «Ex dipendente attivo»: cessato in anagrafica con l'account ancora abilitato. MFA «—»: dato non letto (serve il permesso AuditLog.Read.All). Tipo, responsabile ed etichette sono del SOC: la lettura da Microsoft non li cambia.</p>
+  <p class="sec-muted sec-small" style="margin-top:10px">«Licenze sprecate»: licenze su account disabilitati, di ex dipendenti o senza accessi da oltre {{ inattivo_giorni }} giorni. MFA «—»: dato non letto.</p>
 </section>
 {% endblock %}

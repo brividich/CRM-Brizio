@@ -2350,6 +2350,20 @@ class UtenteM365(models.Model):
     presente = models.BooleanField(default=True, db_index=True)
     visto_il = models.DateTimeField(null=True, blank=True)
     sparito_il = models.DateTimeField(null=True, blank=True)
+    # Spazio usato (report di utilizzo di Microsoft 365, Reports.Read.All): MB e limite di invio.
+    casella_mb = models.FloatField(null=True, blank=True)
+    casella_limite_mb = models.FloatField(null=True, blank=True)
+    casella_elementi = models.IntegerField(null=True, blank=True)
+    onedrive_mb = models.FloatField(null=True, blank=True)
+    onedrive_limite_mb = models.FloatField(null=True, blank=True)
+    onedrive_file = models.IntegerField(null=True, blank=True)
+    spazio_letto_il = models.DateTimeField(null=True, blank=True)
+    # Regole della posta in arrivo che inoltrano fuori dall'azienda (MailboxSettings.Read):
+    # [{"regola": nome, "azione": "inoltro"|"reindirizzamento"|"inoltro come allegato", "a": [indirizzi esterni]}].
+    inoltri_esterni = models.JSONField(default=list, blank=True)
+    inoltri_letti_il = models.DateTimeField(null=True, blank=True)
+    # Uscita del dipendente: voci segnate a mano {"voce": {"stato": "fatto"|"non_serve", "da": nome, "il": "gg/mm/aaaa"}}.
+    uscita_conferme = models.JSONField(default=dict, blank=True)
     aggiornato_il = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -2370,6 +2384,38 @@ class UtenteM365(models.Model):
         if not rif:
             return None
         return (timezone.localdate() - timezone.localtime(rif).date()).days
+
+    @staticmethod
+    def _percento(usato, limite):
+        if usato is None or not limite:
+            return None
+        return min(100, round(usato * 100 / limite))
+
+    @staticmethod
+    def _gb(mb):
+        if mb is None:
+            return ""
+        if mb >= 1024 * 1024:
+            return f"{mb / (1024 * 1024):.1f} TB".replace(".0 ", " ").replace(".", ",")
+        if mb >= 1024:
+            return f"{mb / 1024:.1f} GB".replace(".0 ", " ").replace(".", ",")
+        return f"{mb:.0f} MB"
+
+    @property
+    def casella_testo(self):
+        return self._gb(self.casella_mb) + (f" su {self._gb(self.casella_limite_mb)}" if self.casella_limite_mb else "")
+
+    @property
+    def onedrive_testo(self):
+        return self._gb(self.onedrive_mb) + (f" su {self._gb(self.onedrive_limite_mb)}" if self.onedrive_limite_mb else "")
+
+    @property
+    def casella_percento(self):
+        return self._percento(self.casella_mb, self.casella_limite_mb)
+
+    @property
+    def onedrive_percento(self):
+        return self._percento(self.onedrive_mb, self.onedrive_limite_mb)
 
 
 class GruppoM365(models.Model):

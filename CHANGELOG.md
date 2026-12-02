@@ -9,6 +9,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC › Persone: uscita del dipendente, licenze sprecate, inoltri all'esterno, spazio, report mensile dei gruppi
+- Scheda utente: sezione **Uscita** per gli ex dipendenti con nove controlli letti dai dati (account, accessi dopo la cessazione, licenze, gruppi, inoltri, Active Directory, VPN, PC, asset) e «Fatto»/«Non serve»/«Riapri» a mano; filtro «Uscite da completare» e badge «Uscita n/9» nell'elenco.
+- Filtri «Licenze sprecate», «Inoltri verso l'esterno», «Casella piena oltre il 90%»; riquadro «Posta e spazio» con casella, OneDrive e regole di inoltro fuori dall'azienda.
+- Lettura «Utenti e gruppi Microsoft 365»: spazio dai report di utilizzo (`Reports.Read.All`) e regole di inoltro (`MailboxSettings.Read`); nuova `core/m365_graph.get_testo` per i report CSV.
+- Report mensile dei gruppi mail (Excel dei membri + entrate e uscite) in Impostazioni › «Report mensile dei gruppi mail», spento di base.
+- Pulizia delle ripetizioni nella scheda e nell'elenco; reparto/telefono «diverso da Microsoft 365».
+- File: `security/models.py`, `security/migrations/0048_persone_spazio_inoltri_uscita.py`, `security/services/persone.py`, `security/services/persone_m365.py`, `security/services/proactive_alerts.py`, `security/services/soc_settings.py`, `security/services/letture.py`, `security/views_persone.py`, `security/templates/security/persone/utente.html`, `security/templates/security/persone/utenti.html`, `security/static/security/persone.css`, `core/m365_graph.py`, `security/guide/20_PERSONE.md`, `core/guide_moduli/contenuti/security.py`, `docs/moduli/security.md`, `security/tests/test_persone.py`.
+
 ### Formazione: barra dei filtri dell'elenco corsi ordinata
 - Le tendine Piano, Stato e Obbligo non tagliano più il testo (la freccia copriva la scelta) e si applicano da sole, come la ricerca: aggiornano solo i risultati. Il pulsante «Filtra» diventa «Cerca» (con un codice esatto apre la scheda del corso); «Obbligo: tutti» diventa «Obbligatori e facoltativi».
 - Pastiglie «Come si fa», «Tipo» e «Filtri attivi» allineate al bordo del pannello.
