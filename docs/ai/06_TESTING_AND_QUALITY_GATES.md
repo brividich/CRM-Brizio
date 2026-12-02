@@ -259,6 +259,16 @@ Lo script prende le righe `[ ]` di `showmigrations --plan`, salva l'SQL di `sqlm
 
 Le operazioni `RunPython` sono elencate come «da rivedere a mano» (sqlmigrate non ne mostra l'SQL) ma non bloccano. Il profilo `prod_readonly` ha un router che nega le migrazioni e svuoterebbe l'SQL: lo script esegue `sqlmigrate` con i router disattivati, mentre la barriera di sola lettura sulle query (execute_wrapper + grant `db_datareader`) resta attiva.
 
+## DB di test SQLite da base già migrata (02/12/2026)
+
+`config.settings.test` dà a ogni esecuzione un SQLite suo (`.tmp_tests/suite_<pid>.sqlite3`): senza base ogni giro rifaceva le ~1150 migrazioni da zero (30-40 minuti con la macchina carica). `config/test_runner.py`, solo con `--keepdb`:
+
+- copia `C:\Dev\pn-mockup-db\db_base.sqlite3` (solo schema + seed delle data-migration, nessun dato) nel file della suite e applica solo le migrazioni mancanti: un giro di un'app passa da 30+ minuti a ~30 secondi;
+- salta la base, e migra da zero, se ha migrazioni applicate che nel ramo non esistono; `PN_TEST_DB_BASE=<file>` usa un'altra base, `PN_TEST_DB_BASE=""` la spegne;
+- a fine giro cancella la copia; la pulizia di `.tmp_tests` toglie anche i `suite_*.sqlite3*` più vecchi di 12 ore (prima restavano per sempre: 2,2 GB nel checkout condiviso).
+- **Aggiornare la base** quando il delta torna lento, da un worktree su `origin/main` appena aggiornato: `$env:PN_TEST_DB_SALVA_BASE = "1"; python django_app\manage.py test schede_sicurezza.tests_kpi_link --keepdb --settings=config.settings.test` (serve un test che usi il DB). La base è condivisa anche con le anteprime (vedi uso con `migrate` in dev).
+- Rami creati prima di questa modifica: `git merge origin/main` (o copia temporanea di `config/test_runner.py`, poi `git checkout --`).
+
 ## Test su SQL Server (`config.settings.test_mssql`, 25/10/2026)
 
 `config.settings.test` usa sempre SQLite: i rami con SQL scritto a mano (`connection.vendor == "microsoft"`, `TOP`, `ISNULL`, `READPAST`…) e le migrazioni non girano mai nei test. Il profilo `test_mssql` è identico ma usa un SQL Server vero, letto solo da variabili `TEST_MSSQL_*` (mai `DB_*` del `.env`, che in sviluppo punta al DB locale condiviso tra le sessioni):

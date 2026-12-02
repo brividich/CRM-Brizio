@@ -9,6 +9,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Test: DB SQLite da base già migrata invece di 1150 migrazioni da zero
+- `django_app/config/test_runner.py`: con `--keepdb` la suite copia `C:\Dev\pn-mockup-db\db_base.sqlite3` (o `PN_TEST_DB_BASE`) e applica solo le migrazioni mancanti (da 30-40 minuti a ~30 secondi per un'app); base saltata se ha migrazioni assenti nel ramo; copia cancellata a fine giro; `PN_TEST_DB_SALVA_BASE=1` aggiorna la base; pulizia dei `suite_*.sqlite3` più vecchi di 12 ore. Documentato in `docs/ai/06_TESTING_AND_QUALITY_GATES.md` e `CLAUDE.md`.
+
 ### Formazione: accorpamento dei corsi doppi
 - Nuovo `anagrafica/services/formazione_accorpa.py`: un corso è l'insieme delle edizioni dello stesso corso. I corsi ricreati con il codice del gestionale mentre le loro edizioni stanno già in un corso raggruppato (codice d'origine come prefisso dell'edizione) si accorpano: edizioni spostate nel corso raggruppato, completamenti doppi (stessa persona e data) annullati con il motivo e mai cancellati, edizione gemella rimasta senza completamenti propri «Annullata» (iscritti «Ritirato»), corso doppio «Archiviato», scadenze ricalcolate. Non si toccano i completamenti con attestato e quelli con date diverse (elenco «da controllare»). Senza commit gira in una transazione annullata (prova fedele).
 - Formazione › Integrità dati (`views_formazione_integrita.py`, `formazione_integrita.html`): riquadro «Corsi doppi» con «Prova (non modifica niente)» e «Accorpa i corsi doppi» (registro attività). Comando equivalente `manage.py accorpa_corsi_doppi [--commit]`.
