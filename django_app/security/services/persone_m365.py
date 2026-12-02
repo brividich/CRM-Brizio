@@ -7,7 +7,10 @@ Ogni mattina (schedule ``security_persone_m365``, alle 06:35) e con «Esegui ora
 - la **registrazione MFA** e il flag amministratore (``userRegistrationDetails``);
 - i **gruppi**: liste di distribuzione, gruppi Microsoft 365 (Teams/SharePoint), gruppi di sicurezza
   con e senza indirizzo mail, con membri diretti e proprietari. Chi entra ed esce da un gruppo
-  tra due letture finisce in ``ModificaGruppoM365``.
+  tra due letture finisce in ``ModificaGruppoM365``;
+- lo **spazio usato** da casella di posta e OneDrive (report di utilizzo di Microsoft 365);
+- le **regole della posta in arrivo** che inoltrano fuori dall'azienda (segnale tipico di una casella
+  violata). Una chiamata per account abilitato con licenza: si ferma al primo 403.
 
 Gli account si collegano all'anagrafica con le stesse chiavi del riesame degli accessi
 (``core.account_m365``); l'abbinamento manuale, il tipo, il responsabile, le etichette e le note
@@ -15,11 +18,15 @@ scelti nel SOC non vengono mai sovrascritti.
 
 Permessi applicativi Graph (sola lettura): ``User.Read.All`` (account), ``AuditLog.Read.All``
 (ultimo accesso e MFA), ``GroupMember.Read.All`` (gruppi, membri, proprietari),
-``Organization.Read.All`` (nomi delle licenze, già usato dagli abbonamenti). Senza uno dei permessi
+``Organization.Read.All`` (nomi delle licenze, già usato dagli abbonamenti), ``Reports.Read.All``
+(spazio di casella e OneDrive), ``MailboxSettings.Read`` (regole di inoltro). Senza uno dei permessi
 facoltativi la lettura va avanti senza quel dato e lo dice nell'esito.
 
 Le liste di distribuzione **dinamiche** di Exchange (non i gruppi dinamici di Entra) non sono
-esposte da Graph: non compaiono.
+esposte da Graph: non compaiono. L'inoltro impostato dall'amministratore sulla casella
+(``ForwardingSmtpAddress`` di Exchange) non è esposto da Graph: si vedono solo le regole dell'utente.
+Se nell'interfaccia di amministrazione è attivo «Mostra nomi utente nascosti nei report» i report di
+utilizzo arrivano anonimi e lo spazio non si abbina a nessuno: la lettura lo dice nell'esito.
 """
 from __future__ import annotations
 
@@ -36,6 +43,8 @@ PERMESSO_UTENTI = "User.Read.All"
 PERMESSO_ACCESSI = "AuditLog.Read.All"
 PERMESSO_GRUPPI = "GroupMember.Read.All"
 PERMESSO_LICENZE = "Organization.Read.All"
+PERMESSO_REPORT = "Reports.Read.All"
+PERMESSO_POSTA = "MailboxSettings.Read"
 MODIFICHE_TENUTE_GIORNI = 730
 
 _SELECT_UTENTI = (
@@ -315,6 +324,131 @@ def leggi_e_salva_gruppi() -> dict:
     return esito
 
 
+# --- Spazio usato: report di utilizzo (CSV) ------------------------------------------------------
+
+def _csv(testo: str) -> list[dict]:
+    import csv
+    import io
+
+    return list(csv.DictReader(io.StringIO(testo)))
+
+
+def _mb(valore):
+    try:
+        return round(float(valore) / (1024 * 1024), 1) if str(valore).strip() != "" else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _intero(valore):
+    try:
+        return int(float(valore)) if str(valore).strip() != "" else None
+    except (TypeError, ValueError):
+        return None
+
+
+def salva_spazio(caselle: list[dict], onedrive: list[dict]) -> dict:
+    """Spazio di casella e OneDrive per UPN. Chi non compare nel report resta com'era."""
+    from security.models import UtenteM365
+
+    ora = timezone.now()
+    per_upn = {(u.upn or "").lower(): u for u in UtenteM365.objects.filter(presente=True)}
+    abbinati = set()
+    for r in caselle:
+        u = per_upn.get(str(r.get("User Principal Name") or "").lower())
+        if u is None or str(r.get("Is Deleted") or "").lower() == "true":
+            continue
+        u.casella_mb = _mb(r.get("Storage Used (Byte)"))
+        u.casella_limite_mb = _mb(r.get("Prohibit Send Quota (Byte)"))
+        u.casella_elementi = _intero(r.get("Item Count"))
+        abbinati.add(u.pk)
+    for r in onedrive:
+        u = per_upn.get(str(r.get("Owner Principal Name") or "").lower())
+        if u is None or str(r.get("Is Deleted") or "").lower() == "true":
+            continue
+        u.onedrive_mb = _mb(r.get("Storage Used (Byte)"))
+        u.onedrive_limite_mb = _mb(r.get("Storage Allocated (Byte)"))
+        u.onedrive_file = _intero(r.get("File Count"))
+        abbinati.add(u.pk)
+    for u in per_upn.values():
+        if u.pk in abbinati:
+            u.spazio_letto_il = ora
+            u.save(update_fields=["casella_mb", "casella_limite_mb", "casella_elementi", "onedrive_mb", "onedrive_limite_mb",
+                                  "onedrive_file", "spazio_letto_il", "aggiornato_il"])
+    righe = len(caselle) + len(onedrive)
+    return {"account": len(abbinati), "anonimi": bool(righe) and not abbinati}
+
+
+def leggi_e_salva_spazio() -> dict:
+    from core import m365_graph
+
+    base = f"{m365_graph.GRAPH}/reports"
+    caselle = _csv(m365_graph.get_testo(f"{base}/getMailboxUsageDetail(period='D7')", permesso=PERMESSO_REPORT))
+    onedrive = _csv(m365_graph.get_testo(f"{base}/getOneDriveUsageAccountDetail(period='D7')", permesso=PERMESSO_REPORT))
+    return salva_spazio(caselle, onedrive)
+
+
+# --- Inoltri verso l'esterno: regole della posta in arrivo --------------------------------------
+
+AZIONI_INOLTRO = (("forwardTo", "inoltro"), ("redirectTo", "reindirizzamento"), ("forwardAsAttachmentTo", "inoltro come allegato"))
+
+
+def domini_interni() -> set[str]:
+    """Domini dell'azienda: quelli di account e alias degli utenti membri (non ospiti)."""
+    from security.models import UtenteM365
+
+    domini = set()
+    for upn, email, alias in UtenteM365.objects.filter(ospite=False).values_list("upn", "email", "alias_mail"):
+        for indirizzo in [upn, email, *(alias or [])]:
+            if "@" in str(indirizzo or ""):
+                domini.add(str(indirizzo).rsplit("@", 1)[1].lower())
+    return domini
+
+
+def inoltri_esterni(regole: list[dict], domini: set[str]) -> list[dict]:
+    """Regole attive che mandano posta fuori dai domini dell'azienda."""
+    out = []
+    for regola in regole:
+        if not regola.get("isEnabled", True):
+            continue
+        azioni = regola.get("actions") or {}
+        for chiave, etichetta in AZIONI_INOLTRO:
+            esterni = []
+            for dest in azioni.get(chiave) or []:
+                indirizzo = str(((dest or {}).get("emailAddress") or {}).get("address") or "").strip().lower()
+                if "@" in indirizzo and indirizzo.rsplit("@", 1)[1] not in domini:
+                    esterni.append(indirizzo)
+            if esterni:
+                out.append({"regola": str(regola.get("displayName") or "senza nome")[:120], "azione": etichetta, "a": sorted(set(esterni))[:10]})
+    return out
+
+
+def leggi_e_salva_inoltri() -> dict:
+    """Una chiamata per account abilitato con licenza. Al primo 403 si ferma (manca il permesso)."""
+    from core import m365_graph
+    from security.models import UtenteM365
+
+    domini = domini_interni()
+    ora = timezone.now()
+    esito = {"account": 0, "con_inoltri": 0, "errori": 0}
+    for u in UtenteM365.objects.filter(presente=True, abilitato=True, ospite=False):
+        if not u.licenze:
+            continue
+        url = f"{m365_graph.GRAPH}/users/{u.entra_id}/mailFolders/inbox/messageRules"
+        try:
+            regole = m365_graph.get_all(url, permesso=PERMESSO_POSTA, max_pages=2)
+        except m365_graph.GraphError as exc:
+            if exc.status == 403:
+                raise
+            esito["errori"] += 1  # 404: nessuna casella (licenza senza Exchange)
+            continue
+        u.inoltri_esterni, u.inoltri_letti_il = inoltri_esterni(regole, domini), ora
+        u.save(update_fields=["inoltri_esterni", "inoltri_letti_il", "aggiornato_il"])
+        esito["account"] += 1
+        esito["con_inoltri"] += bool(u.inoltri_esterni)
+    return esito
+
+
 def run() -> dict:
     """Giro completo (registrato da ``security.services.letture``). Non solleva sugli errori di Graph."""
     from core import m365_graph
@@ -340,4 +474,15 @@ def run() -> dict:
         esito["gruppi"] = leggi_e_salva_gruppi()
     except m365_graph.GraphError as exc:
         esito["errori"].append(f"gruppi: {exc} (serve il permesso {PERMESSO_GRUPPI})")
+    try:
+        esito["spazio"] = leggi_e_salva_spazio()
+        if esito["spazio"].get("anonimi"):
+            esito["errori"].append("spazio non abbinato: i report di Microsoft 365 nascondono i nomi (interfaccia di amministrazione › "
+                                   "Impostazioni › Impostazioni organizzazione › Report: togli «Mostra nomi utente nascosti»)")
+    except m365_graph.GraphError as exc:
+        esito["errori"].append(f"spazio di casella e OneDrive non letto: {exc} (serve il permesso {PERMESSO_REPORT})")
+    try:
+        esito["inoltri"] = leggi_e_salva_inoltri()
+    except m365_graph.GraphError as exc:
+        esito["errori"].append(f"inoltri non letti: {exc} (serve il permesso {PERMESSO_POSTA})")
     return esito

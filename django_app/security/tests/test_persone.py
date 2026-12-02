@@ -1,5 +1,5 @@
 """SOC › Persone: lettura account/gruppi Microsoft 365, scheda utente, gruppi, export. Dati sintetici."""
-from datetime import timedelta
+from datetime import datetime, timedelta
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -99,7 +99,7 @@ class LetturaTests(TestCase):
             self.assertIn("skipped", persone_m365.run())
 
 
-class PagineTests(TestCase):
+class _DatiPersone(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create(username="persone_admin", is_staff=True, is_superuser=True)
         UserOnboarding.objects.create(user=self.user, completed=True)
@@ -121,6 +121,9 @@ class PagineTests(TestCase):
         DispositivoIntune.objects.create(intune_id="i1", nome="PC-SINT", utente_upn="mario.sint@esempio.invalid",
                                          problemi=[DispositivoIntune.PROBLEMA_NON_CIFRATO])
 
+
+
+class PagineTests(_DatiPersone):
     def test_problemi_e_filtri(self):
         righe = persone.righe_utenti()
         self.assertEqual(righe[0]["u"], self.ex)  # ex dipendente attivo: grave, in cima
@@ -192,3 +195,68 @@ class PagineTests(TestCase):
             self.assertNotEqual(self.client.get(url).status_code, 200, url)
         dati = self.client.get("/api/search/?q=mario.sint").json()
         self.assertFalse(any(r["tipo"] == "account_m365" for r in dati["results"]))
+
+
+class SecondoGiroTests(_DatiPersone):
+    """Uscita del dipendente, licenze sprecate, inoltri esterni, spazio, report mensile dei gruppi."""
+
+    def test_inoltri_solo_verso_esterno_e_regole_attive(self):
+        regole = [
+            {"displayName": "Fuori", "isEnabled": True, "actions": {"forwardTo": [{"emailAddress": {"address": "x@altrove.invalid"}}],
+                                                                   "redirectTo": [{"emailAddress": {"address": "collega@esempio.invalid"}}]}},
+            {"displayName": "Spenta", "isEnabled": False, "actions": {"redirectTo": [{"emailAddress": {"address": "y@altrove.invalid"}}]}},
+        ]
+        self.assertEqual(persone_m365.domini_interni(), {"esempio.invalid"})
+        self.assertEqual(persone_m365.inoltri_esterni(regole, {"esempio.invalid"}),
+                         [{"regola": "Fuori", "azione": "inoltro", "a": ["x@altrove.invalid"]}])
+
+    def test_spazio_dai_report_e_report_anonimi(self):
+        esito = persone_m365.salva_spazio(
+            [{"User Principal Name": "MARIO.SINT@esempio.invalid", "Storage Used (Byte)": str(47 * 1024 ** 3),
+              "Prohibit Send Quota (Byte)": str(49 * 1024 ** 3), "Item Count": "12000", "Is Deleted": "False"}],
+            [{"Owner Principal Name": "mario.sint@esempio.invalid", "Storage Used (Byte)": str(1024 ** 3),
+              "Storage Allocated (Byte)": str(1024 ** 4), "File Count": "300", "Is Deleted": "False"}])
+        self.mario.refresh_from_db()
+        self.assertEqual((esito["account"], self.mario.casella_percento, self.mario.onedrive_file), (1, 96, 300))
+        self.assertIn(("warning", "Casella di posta piena al 96%"), persone.problemi(self.mario))
+        anonimo = persone_m365.salva_spazio([{"User Principal Name": "A1B2C3D4", "Storage Used (Byte)": "1"}], [])
+        self.assertTrue(anonimo["anonimi"])
+
+    def test_uscita_automatica_e_manuale(self):
+        u = persone.uscita(self.ex)
+        stati = {v["codice"]: v["stato"] for v in u["voci"]}
+        self.assertEqual((stati["account"], stati["licenze"], stati["gruppi"], stati["pc"]), ("aperta", "aperta", "aperta", "ok"))
+        self.assertEqual(persone.uscita(self.mario), None)  # non cessato
+        self.client.post(reverse("security:persona_utente", args=[self.ex.pk]), {"action": "uscita", "voce": "licenze", "stato": "non_serve"})
+        self.ex.refresh_from_db()
+        self.assertEqual({v["codice"]: v["stato"] for v in persone.uscita(self.ex)["voci"]}["licenze"], "non_serve")
+        conti = persone.conteggi(persone.righe_utenti())
+        self.assertEqual((conti["uscite_aperte"], conti["licenze_sprecate"]), (1, 1))
+        resp = self.client.get(reverse("security:persona_utente", args=[self.ex.pk]))
+        self.assertContains(resp, "Uscita del dipendente")
+        self.assertContains(resp, "Non serve")
+        self.client.post(reverse("security:persona_utente", args=[self.ex.pk]), {"action": "uscita", "voce": "licenze", "stato": ""})
+        self.ex.refresh_from_db()
+        self.assertEqual(self.ex.uscita_conferme, {})
+
+    def test_inoltro_esterno_grave_e_filtro(self):
+        UtenteM365.objects.filter(pk=self.mario.pk).update(
+            inoltri_esterni=[{"regola": "Fuori", "azione": "inoltro", "a": ["x@altrove.invalid"]}], inoltri_letti_il=timezone.now())
+        righe = persone.righe_utenti()
+        self.assertEqual(persone.conteggi(righe)["inoltri_esterni"], 1)
+        resp = self.client.get(reverse("security:persone_utenti") + "?f=inoltri_esterni")
+        self.assertContains(resp, "x@altrove.invalid")
+
+    def test_report_mensile_gruppi(self):
+        from security.models import SecurityNotificationChannel, SecurityNotificationLog
+        from security.services import proactive_alerts, soc_settings
+
+        canale = SecurityNotificationChannel.objects.create(name="Canale sint", channel_type="dashboard")
+        primo = timezone.make_aware(datetime(2026, 12, 1, 8, 0))
+        self.assertEqual(proactive_alerts.check_report_gruppi(primo), 0)  # spento
+        soc_settings.save({"persone.report_gruppi.attivo": True, "persone.report_gruppi.canali": [canale.pk]}, self.user)
+        self.assertEqual(proactive_alerts.check_report_gruppi(primo - timedelta(hours=2)), 0)  # prima delle 7
+        self.assertEqual(proactive_alerts.check_report_gruppi(primo + timedelta(days=1)), 0)  # non è il giorno 1
+        self.assertEqual(proactive_alerts.check_report_gruppi(primo), 1)
+        self.assertEqual(proactive_alerts.check_report_gruppi(primo + timedelta(hours=3)), 0)  # una volta al mese
+        self.assertTrue(SecurityNotificationLog.objects.filter(event_kind=proactive_alerts.EVENT_REPORT_GRUPPI).exists())

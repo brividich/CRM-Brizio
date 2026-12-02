@@ -106,6 +106,17 @@ SECTIONS = [
         ],
     },
     {
+        "code": "persone_gruppi",
+        "title": "Report mensile dei gruppi mail",
+        "intro": "Il giorno 1 del mese, dalle 7: l'Excel con i membri di tutti i gruppi di Microsoft 365 ed Exchange (liste di "
+                 "distribuzione, gruppi Microsoft 365, gruppi di sicurezza) e il riassunto di chi è entrato e uscito nel mese prima. "
+                 "Gli stessi dati di SOC › Persone › Gruppi, letti ogni mattina da Microsoft 365.",
+        "options": [
+            Option("persone.report_gruppi.attivo", False, "Invia il report dei gruppi ogni mese"),
+            Option("persone.report_gruppi.canali", [], "Canali", "Dove mandare il report (la mail porta l'Excel allegato).", "channels"),
+        ],
+    },
+    {
         "code": "soppressione_appresa",
         "title": "Soppressione appresa",
         "intro": "Quando lo stesso alert viene disattivato più volte a mano (falso positivo, non rilevante, rischio accettato, silenziato) "
