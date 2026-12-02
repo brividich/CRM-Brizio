@@ -64,7 +64,7 @@ Il **report dei gruppi** si aggiorna da solo ogni mattina. Filtri: liste di dist
 
 ## MOD.177 «E-mail gruppi e liste distribuzione»
 
-Persone › **MOD.177** (anche dal pulsante «MOD.177» in Gruppi mail): il foglio a schede con un riquadro per indirizzo (lista di distribuzione, casella condivisa, gruppo Microsoft 365) e i suoi membri, la sezione ALIAS e le definizioni. Lo genera il portale dai dati letti ogni mattina e lo pubblica come PDF in una cartella SharePoint.
+Persone › Gruppi mail › scheda **MOD.177 su SharePoint**: il foglio a schede con un riquadro per indirizzo (lista di distribuzione, casella condivisa, gruppo Microsoft 365) e i suoi membri, la sezione ALIAS e le definizioni. Lo genera il portale dai dati letti ogni mattina e lo pubblica come PDF in una cartella SharePoint.
 
 - **Scelta**: spunta i gruppi, le caselle condivise e gli alias da mettere nel foglio, poi «Salva la scelta». Chi può aprire una casella condivisa non è esposto da Microsoft Graph: in «Chi la usa» scegli tu le persone.
 - **Cartella**: «Cartella, revisione e aggiornamento automatico» › incolla il link della cartella, della raccolta o del file attuale e premi «Imposta cartella».

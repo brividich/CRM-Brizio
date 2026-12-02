@@ -5,6 +5,10 @@
 {% block page_title %}Gruppi Exchange e Microsoft 365{% endblock %}
 
 {% block soc_content %}
+<nav class="sec-chip-row" aria-label="Gruppi mail" style="margin-bottom:10px">
+  <a class="sec-chip{% if request.resolver_match.url_name == 'persone_gruppi' %} is-active{% endif %}" href="{% url 'security:persone_gruppi' %}"{% if request.resolver_match.url_name == 'persone_gruppi' %} aria-current="page"{% endif %}>Elenco gruppi</a>
+  <a class="sec-chip{% if request.resolver_match.url_name == 'persone_mod177' %} is-active{% endif %}" href="{% url 'security:persone_mod177' %}"{% if request.resolver_match.url_name == 'persone_mod177' %} aria-current="page"{% endif %} title="Il foglio a schede pubblicato su SharePoint">MOD.177 su SharePoint</a>
+</nav>
 <section class="sec-panel">
   <div class="sec-chip-row" aria-label="Quali gruppi">
     {% for f in filtri %}
@@ -20,7 +24,6 @@
     <a class="sec-button" href="?f={{ codice }}&amp;q={{ q|urlencode }}&amp;formato=pdf">PDF</a>
     <a class="sec-button" href="?f={{ codice }}&amp;q={{ q|urlencode }}&amp;formato=csv">CSV</a>
     <a class="sec-button" href="{% url 'security:persone_gruppi_membri' %}?f={{ codice }}&amp;q={{ q|urlencode }}" title="Una riga per gruppo e membro, per tutti i gruppi del filtro">Report membri (Excel)</a>
-    <a class="sec-button" href="{% url 'security:persone_mod177' %}" title="Il foglio a schede pubblicato su SharePoint">MOD.177</a>
   </form>
   <p class="sec-muted sec-small" style="margin:8px 0 0">
     {{ gruppi|length }} gruppi su {{ totale }}{% if q or codice != "tutti" %} (filtrati){% endif %}. «Tutti» esclude i gruppi eliminati da Microsoft 365 (filtro «Non più in Microsoft 365»).
