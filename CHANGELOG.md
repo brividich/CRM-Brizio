@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione: presenze collegate alla propria iscrizione
+- `anagrafica/services/formazione_import.py` (`import_lezioni_presenze`): una presenza invariata senza iscrizione si collega all'iscrizione della stessa persona nella stessa edizione (nuovo contatore `presenze_collegate_iscrizione`, anche nel report di `import_formazione_gestionale`). Prima il collegamento avveniva solo creando o modificando la presenza, e le presenze scritte prima dell'iscrizione restavano scollegate: nella scheda iscritti la persona risultava senza presenze.
+- Migrazione `anagrafica/0284_presenze_collega_iscrizione` (solo dati): collega le presenze già esistenti senza iscrizione, solo dove l'iscrizione della stessa persona nella stessa edizione è una sola; stampa quante ne ha collegate.
+- Test in `anagrafica/tests_formazione_import_courses_person.py`; nota in `docs/anagrafica/formazione/MAPPING_IMPORT_GESTIONALE.md`.
+
 ### Formazione: ricerca corsi più veloce e chiara
 - Formazione → Corsi (`/anagrafica/formazione/corsi/`): i risultati si aggiornano mentre si scrive (HTMX, 300 ms dopo l'ultima lettera, si ricarica solo l'area dei risultati, nuovo partial `partials/_formazione_corsi_risultati.html`); l'URL si aggiorna, così export e ricarica tengono la ricerca. Mentre cerca compare «Cerco…».
 - Riga «Filtri attivi»: la ricerca cerca dentro i filtri attivi (Come si fa, Tipo, Una tantum da rivedere, Piano, Stato, Obbligo, Solo non disattivati), ognuno mostrato come pastiglia con × che lo toglie tenendo la ricerca. Se i filtri nascondono risultati compare ««testo» in tutti i corsi N» con il link alla ricerca su tutto il catalogo; a elenco vuoto: «Con i filtri attivi non c'è niente, ma in tutto il catalogo ci sono N corsi».

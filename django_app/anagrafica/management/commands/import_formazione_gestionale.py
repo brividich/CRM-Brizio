@@ -194,7 +194,7 @@ class Command(BaseCommand):
             "sessioni_created", "lezioni_created", "tipi_qualifica_created",
             "iscrizioni_created", "iscrizioni_updated", "iscrizioni_invariate",
             "presenze_created", "presenze_updated", "presenze_invariate",
-            "presenze_dopo_estrazione", "assenze_rimosse_dopo_estrazione",
+            "presenze_dopo_estrazione", "assenze_rimosse_dopo_estrazione", "presenze_collegate_iscrizione",
             "qualifiche_created", "qualifiche_updated",
             "record_created", "completamenti_altra_data",
             "iscrizioni_dopo_estrazione", "edizioni_riaperte", "completamenti_senza_fine",
