@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Centrale di comando: server Windows, errori nei log e invii in sospeso
+- Nuovo riquadro «Server Windows»: servizi IIS, SQL Server e SQL Server Agent, esito dell'ultimo giro di ogni attività pianificata di Windows del portale (cartella `\PortaleNovicrom`: backup, motore dei lavori e sorveglianza, raccoglitori, riavvio IIS), righe di errore nei log delle ultime 24 ore. Pagina di dettaglio Monitoring → «🖥️ Server Windows» (`/admin-portale/monitoring/server-windows/`) con «Aggiorna ora».
+- La lettura la fa il lavoro `monitoring_server_windows` ogni 10 minuti (PowerShell + scansione degli ultimi 4 MB di ogni log) e la salva in cache: la pagina non lancia PowerShell. Per i log si contano le righe ERROR/CRITICAL e i Traceback (uno per errore) e si mostrano le ultime 5 righe utili, accorciate.
+- Nuovo riquadro «Invii in sospeso»: assenze e ticket verso SharePoint in errore, notifiche delle anomalie bloccate, collector CNC sui PC dell'officina silenziosi da oltre 2 ore.
+- File: `monitoring/server_windows.py`, `monitoring/views_server.py`, `monitoring/quadro.py`, `monitoring/tasks.py`, `monitoring/admin_urls.py`, `automazioni/schedules.py`, template `server_windows.html` e `system_status.html`, test `monitoring/test_server_windows.py`, guida amministrazione, `docs/moduli/monitoring.md`.
+
 ### Centrale di comando ridisegnata: un quadro completo e comprensibile
 - La pagina Monitoring → «Centrale di comando» ora apre con il riepilogo «Tutto regolare» o «N cose da guardare» (solo le voci rosse e gialle, ognuna porta al dettaglio) e sei riquadri: Portale (versione, migrazioni, database, errori), Lavori in background (motore dei lavori dal segnale reale del cluster, sorveglianza, coda, 124 attività pianificate), Raccoglitori e letture (collector CNC, Registro accessi, letture SOC, apparati SNMP), Backup e ripristino (con release congelate), Spazio database e pulizia, Collegamenti esterni (Microsoft 365, Active Directory, mail inviate 24 h, assistente AI). Nomi in italiano con una riga di spiegazione al posto dei nomi tecnici dei controlli.
 - Più veloce: all'apertura non prova più Graph, LDAP e SMTP a ogni caricamento; le prove reali partono con «🔌 Verifica collegamenti ora».
