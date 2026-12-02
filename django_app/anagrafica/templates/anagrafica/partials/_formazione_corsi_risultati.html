@@ -1,0 +1,127 @@
+{# Risultati dell'elenco corsi (pastiglie, filtri attivi, azioni in blocco, tabella): inclusa dalla pagina e restituita da sola alla ricerca HTMX. #}
+      <div class="cl-chips"><span class="cl-lbl">Come si fa</span>
+        <a class="cl-chip{% if not filtro_modo %} on{% endif %}" href="?{{ qs_senza_modo }}">Tutti</a>
+        {% for chiave, etichetta, n in modi_conteggi %}<a class="cl-chip{% if filtro_modo == chiave %} on{% endif %}" href="?{{ qs_senza_modo }}modo={{ chiave }}">{{ etichetta }}<b>{{ n }}</b></a>{% endfor %}
+      </div>
+      <div class="cl-chips"><span class="cl-lbl">Tipo</span>
+        <a class="cl-chip{% if not filtro_tipo %} on{% endif %}" href="?{{ qs_senza_tipo }}">Tutti</a>
+        {% for t in tipi %}<a class="cl-chip{% if filtro_tipo == t.pk|stringformat:'s' %} on{% endif %}" href="?{{ qs_senza_tipo }}tipo={{ t.pk }}"><span class="cl-dot" style="background:{{ t.colore }};"></span>{{ t.nome }}</a>{% endfor %}
+        <a class="cl-chip{% if filtro_tipo == 'nessuno' %} on{% endif %}" href="?{{ qs_senza_tipo }}tipo=nessuno" title="Corsi del catalogo senza tipo, gli stessi contati in Tipi di corso">Senza tipo{% if n_senza_tipo %}<b>{{ n_senza_tipo }}</b>{% endif %}</a>
+        {% if n_da_rivedere %}<a class="cl-chip{% if filtro_rinnovo %} on{% endif %}" href="?{{ qs_senza_rinnovo }}{% if not filtro_rinnovo %}rinnovo=1{% endif %}" title="Corsi una tantum con parole che fanno pensare a un rinnovo (aggiornamento, antincendio, primo soccorso, carrelli, preposto, PLE, gru…)">Una tantum da rivedere ({{ n_da_rivedere }})</a>{% endif %}
+      </div>
+{% if htmx %}<span class="fmd-count" id="cl-n-corsi" hx-swap-oob="true">{{ page_obj.paginator.count }}</span><span id="cl-export" hx-swap-oob="true">{% include "anagrafica/partials/_export_buttons.html" with export_key="formazione_corsi" %}</span>{% endif %}
+{# Filtri attivi oltre alla ricerca: la ricerca cerca dentro questi; ognuno si toglie con la ×. #}
+{% if filtri_attivi %}
+      <div class="cl-chips cl-attivi"><span class="cl-lbl">Filtri attivi</span>
+        {% for f in filtri_attivi %}<a class="cl-chip on" href="{{ f.url }}" title="Togli questo filtro">{{ f.etichetta }} <span aria-hidden="true">×</span></a>{% endfor %}
+        {% if q_search and n_in_tutto is not None and n_in_tutto != page_obj.paginator.count %}<a class="cl-chip" href="?{{ qs_solo_ricerca }}">«{{ q_search }}» in tutti i corsi<b>{{ n_in_tutto }}</b></a>{% endif %}
+      </div>
+{% endif %}
+      {% if page_obj and is_editor %}
+      <form method="post" id="cl-bulk" action="{% url 'anagrafica:formazione_corsi_azione' %}" class="fmd-toolbar cl-bulk">
+        {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <label class="fmd-muted" style="display:inline-flex;gap:6px;align-items:center;font-size:12.5px;"><input type="checkbox" class="js-cl-tutti"> Seleziona la pagina</label>
+        <span class="fmd-muted js-cl-n" style="font-size:12.5px;">0 selezionati</span>
+        <select name="tipo_id" class="fmd-select" aria-label="Tipo da assegnare"><option value="">Tipo…</option>{% for t in tipi %}<option value="{{ t.pk }}">{{ t.nome }}</option>{% endfor %}<option value="nessuno">— togli il tipo</option></select>
+        <button type="submit" name="azione" value="tipo" class="fmd-btn fmd-btn-ghost">Assegna tipo</button>
+        <span class="fmd-spacer"></span>
+        <label style="display:inline-flex;gap:6px;align-items:center;font-size:12.5px;">Validità <input type="number" name="validita_mesi" min="0" max="240" placeholder="mesi" style="width:80px;" class="fmd-select"></label>
+        <label class="fmd-muted" style="display:inline-flex;gap:6px;align-items:center;font-size:12.5px;" title="Solo i completamenti senza data di scadenza ricevono completamento + validità; le scadenze già scritte (attestato) non cambiano"><input type="checkbox" name="riempi" value="1"> aggiungi la scadenza ai completamenti che non l'hanno</label>
+        <button type="submit" name="azione" value="validita" class="fmd-btn fmd-btn-ghost" data-hub-confirm="Cambiare la validità dei corsi selezionati? 0 = una tantum.">Imposta validità</button>
+      </form>
+      {% endif %}
+      {% if page_obj %}
+      <div class="fmd-tablewrap">
+        <table class="fmd-table" data-table-id="formazione.corsi.list">
+          <thead>
+            <tr>
+              <th class="fmd-c" style="width:34px;" aria-label="Espandi"></th>
+              <th data-col="codice" data-col-label="Codice" data-col-type="text" data-col-sortable="1" data-col-filterable="1">Codice</th>
+              <th data-col="titolo" data-col-label="Titolo" data-col-type="text" data-col-sortable="1" data-col-filterable="1" data-col-locked="1">Titolo</th>
+              <th data-col="tipo" data-col-label="Tipo" data-col-type="text" data-col-sortable="1" data-col-filterable="1">Tipo</th>
+              <th data-col="modi" data-col-label="Come si fa" data-col-type="text" data-col-sortable="0" data-col-filterable="1">Come si fa</th>
+              <th data-col="piano" data-col-label="Piano" data-col-type="text" data-col-sortable="1" data-col-filterable="1">Piano</th>
+              <th data-col="ente" data-col-label="Ente / Formatore" data-col-type="text" data-col-sortable="1" data-col-filterable="1">Ente / Formatore</th>
+              <th data-col="stato" data-col-label="Stato" data-col-type="select"
+                  data-col-options='[["ATTIVO","Attivo"],["BOZZA","Bozza"],["ARCHIVIATO","Archiviato"]]'
+                  data-col-sortable="1" data-col-filterable="1">Stato</th>
+              <th class="fmd-r" data-col="durata" data-col-label="Durata (h)" data-col-type="number" data-col-sortable="1" data-col-filterable="1">Durata (h)</th>
+              <th class="fmd-r" data-col="validita" data-col-label="Validità (m)" data-col-type="number" data-col-sortable="1" data-col-filterable="1">Validità (m)</th>
+              <th class="fmd-nowrap" data-col="creato" data-col-label="Creato il" data-col-type="date" data-col-sortable="1" data-col-filterable="1">Creato il</th>
+              <th class="fmd-c" data-col="obbligatorio" data-col-label="Obbligatorio" data-col-type="select" data-col-options='[["tutti","Sì · per tutti"],["mansione","Sì · per mansione/ruolo/processo"],["no","No"]]' data-col-sortable="1" data-col-filterable="1">Obblig.</th>
+              <th class="fmd-nowrap">Azioni</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in page_obj %}
+            <tr id="fmd-corso-row-{{ c.pk }}">
+              <td class="fmd-c fmd-nowrap">{% if is_editor %}<input type="checkbox" form="cl-bulk" name="corso_id" value="{{ c.pk }}" class="js-cl-sel" aria-label="Seleziona {{ c.titolo }}" style="margin-right:4px;">{% endif %}
+                <button type="button" class="fmd-exp-btn" id="fmd-exp-btn-{{ c.pk }}"
+                        aria-expanded="false" aria-controls="fmd-exp-row-{{ c.pk }}"
+                        title="Mostra le edizioni e le giornate"
+                        onclick="fmdToggleCorso({{ c.pk }})"
+                        hx-get="{% url 'anagrafica:formazione_corso_espansione' c.pk %}"
+                        hx-trigger="click once"
+                        hx-target="#fmd-exp-body-{{ c.pk }}"
+                        hx-swap="innerHTML">▶</button>
+              </td>
+              <td><span class="fmd-code">{{ c.codice }}</span></td>
+              <td>
+                <a class="fmd-data-link" href="{% url 'anagrafica:formazione_corso_detail' c.pk %}">{{ c.titolo }}</a>
+                {% if not c.is_active %}<span class="fmd-muted" style="font-size:10.5px;margin-left:4px;">(inattivo)</span>{% endif %}
+              </td>
+              <td>{% if c.tipo %}<span class="cl-dot" style="background:{{ c.tipo.colore }};"></span>{{ c.tipo.nome }}{% else %}<span class="fmd-muted">—</span>{% endif %}</td>
+              <td data-value="{% for k, e in c.modi %}{{ e }} {% endfor %}">{% for k, e in c.modi %}<span class="cl-modo {{ k }}">{{ e }}</span>{% empty %}<span class="fmd-muted">—</span>{% endfor %}</td>
+              <td class="fmd-muted">
+                <a class="fmd-data-link" href="{% url 'anagrafica:formazione_piano_detail' c.piano.pk %}" style="color:inherit;">{{ c.piano.nome }}</a>
+              </td>
+              <td class="fmd-muted" data-value="{{ c.enti_formatori|join:', ' }}">
+                {% if c.enti_formatori %}{{ c.enti_formatori|join:", " }}{% else %}<span class="fmd-muted">—</span>{% endif %}
+              </td>
+              <td data-value="{{ c.stato }}">
+                {% if c.stato == "ATTIVO" %}<span class="fmd-badge fmd-b-green">{{ c.get_stato_display }}</span>
+                {% elif c.stato == "BOZZA" %}<span class="fmd-badge fmd-b-amber">{{ c.get_stato_display }}</span>
+                {% else %}<span class="fmd-badge fmd-b-grey">{{ c.get_stato_display }}</span>{% endif %}
+              </td>
+              <td class="fmd-r fmd-num" data-sort-value="{{ c.durata_ore_teorica }}">{{ c.durata_ore_teorica }}</td>
+              <td class="fmd-r fmd-num" data-sort-value="{{ c.validita_mesi|default:0 }}">{% if c.validita_mesi %}{{ c.validita_mesi }}{% else %}<span class="fmd-muted" style="font-weight:400;">una tantum</span>{% endif %}</td>
+              <td class="fmd-nowrap fmd-muted" data-sort-value="{{ c.created_at|date:'Y-m-d' }}">{{ c.created_at|date:"d-m-Y" }}</td>
+              <td class="fmd-c" data-value="{% if c.obbligo == 'per tutti' %}tutti{% elif c.obbligo %}mansione{% else %}no{% endif %}">{% if c.obbligo %}<span class="fmd-badge fmd-b-orange" title="{% if c.obbligo == 'per tutti' %}Spunta «Obbligatorio per tutti i dipendenti»{% else %}Chiesto da una mansione, un ruolo, un'area o un processo qualificato{% endif %}">Sì · {{ c.obbligo }}</span>{% else %}<span class="fmd-muted">—</span>{% endif %}</td>
+              <td class="fmd-nowrap"><a href="{% url 'anagrafica:formazione_corso_detail' c.pk %}" class="fmd-btn fmd-btn-ghost" style="padding:6px 12px;">Apri</a></td>
+            </tr>
+            {# Riga di dettaglio: fuori da filtro/sort dell'enhancer e dal click-riga; contenuto via HTMX alla prima apertura. #}
+            <tr id="fmd-exp-row-{{ c.pk }}" class="fm-detail-row" data-fm-detail-row="1" style="display:none;">
+              <td class="fmd-exp-cell" colspan="13">
+                <div class="fmd-exp-inner" id="fmd-exp-body-{{ c.pk }}">
+                  <span class="fmd-muted">Carico le edizioni…</span>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="fmd-tfoot">
+        <span class="fmd-info">Pagina {{ page_obj.number }} di {{ page_obj.paginator.num_pages }} · {{ page_obj.paginator.count }} corsi</span>
+        {% if page_obj.paginator.num_pages > 1 %}
+        <div class="fmd-pager">
+          {% if page_obj.has_previous %}
+            <a href="?{{ qs_filtri }}page={{ page_obj.previous_page_number }}">‹</a>
+          {% endif %}
+          <span class="fmd-page fmd-on">{{ page_obj.number }}</span>
+          {% if page_obj.has_next %}
+            <a href="?{{ qs_filtri }}page={{ page_obj.next_page_number }}">›</a>
+          {% endif %}
+        </div>
+        {% endif %}
+      </div>
+
+      {% else %}
+      <div class="fmd-empty">
+        <span class="fmd-ebadge" style="background:#eef2f7;color:#94a3b8;"><svg class="fmd-ico"><use href="#i-book"/></svg></span>
+        <span class="fmd-et">Nessun corso trovato{% if q_search %} per «{{ q_search }}»{% endif %}</span>
+        {% if q_search and filtri_attivi and n_in_tutto %}<span class="fmd-em">Con i filtri attivi non c'è niente, ma in tutto il catalogo {{ n_in_tutto|pluralize:"c'è,ci sono" }} {{ n_in_tutto }} cors{{ n_in_tutto|pluralize:"o,i" }}. <a href="?{{ qs_solo_ricerca }}">Cerca «{{ q_search }}» in tutti i corsi</a></span>
+        {% else %}<span class="fmd-em">La ricerca guarda codice, titolo, codice edizione, docente, ente e piano. Modifica i filtri oppure crea un nuovo corso.</span>{% endif %}
+      </div>
+      {% endif %}

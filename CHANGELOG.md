@@ -9,6 +9,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione: ricerca corsi più veloce e chiara
+- Formazione → Corsi (`/anagrafica/formazione/corsi/`): i risultati si aggiornano mentre si scrive (HTMX, 300 ms dopo l'ultima lettera, si ricarica solo l'area dei risultati, nuovo partial `partials/_formazione_corsi_risultati.html`); l'URL si aggiorna, così export e ricarica tengono la ricerca. Mentre cerca compare «Cerco…».
+- Riga «Filtri attivi»: la ricerca cerca dentro i filtri attivi (Come si fa, Tipo, Una tantum da rivedere, Piano, Stato, Obbligo, Solo non disattivati), ognuno mostrato come pastiglia con × che lo toglie tenendo la ricerca. Se i filtri nascondono risultati compare ««testo» in tutti i corsi N» con il link alla ricerca su tutto il catalogo; a elenco vuoto: «Con i filtri attivi non c'è niente, ma in tutto il catalogo ci sono N corsi».
+- Invio o «Filtra» con il codice esatto di un corso (es. `26078`) o di un'edizione (es. `26078-20261126`) apre direttamente la scheda del corso (`corso_per_codice`); la ricerca mentre si scrive non salta mai.
+- Conteggi delle pastiglie «Come si fa» in due query invece di una per pastiglia (`conteggi_modi`).
+- La casella «Cerca codice, titolo, edizione, docente, ente o piano…» guarda codice, titolo, ente di riferimento, piano e, dalle edizioni, codice edizione, docente (nome, ragione sociale, azienda) ed ente docente (`q_ricerca`); l'export Excel/PDF usa lo stesso filtro.
+- File: `anagrafica/views/formazione.py` (`formazione_corsi_list`), `anagrafica/services/formazione_catalogo.py`, `pages/formazione_corsi.html`, `partials/_formazione_corsi_risultati.html`, test `anagrafica/tests_formazione_ricerca_corsi.py`; guida `pages/formazione_guida.html`, Centro guide `core/guide_moduli/contenuti/anagrafica.py`, `docs/moduli/anagrafica.md`.
+
 ### Formazione: «Attestati da cartella», dipendente in blocco
 - `views_attestati_cartella.py` (`_assegna`), `formazione_attestati_cartella_lotto.html`: «Sui file selezionati» assegna anche il **Dipendente** a più file in un colpo (insieme o no a corso, data, tipo); dipendente non in anagrafica rifiutato. Guida, Centro guide, `docs/moduli/anagrafica.md`, test `test_dipendente_a_piu_file`.
 

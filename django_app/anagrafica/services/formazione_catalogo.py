@@ -133,6 +133,56 @@ def q_modo(modalita):
     return Q(pk__in=TrainingSession.objects.filter(modalita=modalita).exclude(stato="ANNULLATA").values("corso_id"))
 
 
+def q_ricerca(testo):
+    """``Q`` della casella «Cerca» dell'elenco corsi (pagina ed export).
+
+    Guarda codice e titolo del corso, ente di riferimento, piano e, dalle edizioni, il codice
+    dell'edizione (es. ``26078-20261126``), il docente e l'ente docente. Le edizioni passano da una
+    sottoquery, così un corso con più edizioni corrispondenti esce una volta sola."""
+    from django.db.models import Q
+
+    from ..models_formazione import TrainingSession
+
+    t = testo.strip()
+    edizioni = TrainingSession.objects.filter(
+        Q(codice_sessione__icontains=t) | Q(docente_nome__icontains=t) | Q(docente__nome__icontains=t)
+        | Q(docente__ragione_sociale__icontains=t) | Q(docente__azienda__nome__icontains=t)
+        | Q(docente_ente__nome__icontains=t)
+    ).values("corso_id")
+    return (Q(codice__icontains=t) | Q(titolo__icontains=t) | Q(ente_formativo__nome__icontains=t)
+            | Q(piano__nome__icontains=t) | Q(pk__in=edizioni))
+
+
+def corso_per_codice(testo):
+    """Il corso il cui codice, o il codice di una sua edizione, è esattamente ``testo``; altrimenti None."""
+    from ..models_formazione import TrainingCourse, TrainingSession
+
+    t = (testo or "").strip()
+    if not t or " " in t:
+        return None
+    corso = TrainingCourse.objects.filter(codice__iexact=t).first()
+    if corso is None:
+        sessione = TrainingSession.objects.filter(codice_sessione__iexact=t).select_related("corso").first()
+        corso = sessione.corso if sessione else None
+    return corso
+
+
+def conteggi_modi(qs) -> list[tuple[str, str, int]]:
+    """Conteggi delle pastiglie «Come si fa» sui corsi di ``qs``: due query invece di una per pastiglia."""
+    from django.db.models import Count
+
+    from ..models_formazione import TrainingSession
+
+    ids = qs.order_by().values("pk")
+    per_modalita = dict(
+        TrainingSession.objects.filter(corso_id__in=ids).exclude(stato="ANNULLATA")
+        .order_by().values_list("modalita").annotate(n=Count("corso_id", distinct=True))
+    )
+    n_sempre = qs.order_by().filter(is_elearning=True).count()
+    return [(chiave, etichetta, n_sempre if mod is None else per_modalita.get(mod, 0))
+            for chiave, etichetta, mod in MODI_CORSO]
+
+
 def filtri_corsi(get) -> dict:
     """Parametri GET dell'elenco corsi, ripuliti (pagina ed export leggono questi)."""
     return {
@@ -169,16 +219,14 @@ def corsi_filtrati(get, *, con_conteggi: bool = False):
         qs = qs.filter(is_active=True)
     qs = filtra_obbligatorio(qs, f["obbligatorio"])
     if f["q"]:
-        qs = qs.filter(Q(titolo__icontains=f["q"]) | Q(codice__icontains=f["q"])
-                       | Q(ente_formativo__nome__icontains=f["q"]))
+        qs = qs.filter(q_ricerca(f["q"]))
     if f["tipo"] == "nessuno":
         qs = qs.filter(tipo__isnull=True)
     elif f["tipo"].isdigit():
         qs = qs.filter(tipo_id=int(f["tipo"]))
     if f["rinnovo"]:
         qs = qs.filter(pk__in=ids_una_tantum_da_rivedere())
-    modi_conteggi = ([(chiave, etichetta, qs.filter(q_modo(mod)).count()) for chiave, etichetta, mod in MODI_CORSO]
-                     if con_conteggi else [])
+    modi_conteggi = conteggi_modi(qs) if con_conteggi else []
     for chiave, _etichetta, mod in MODI_CORSO:
         if f["modo"] == chiave:
             qs = qs.filter(q_modo(mod))

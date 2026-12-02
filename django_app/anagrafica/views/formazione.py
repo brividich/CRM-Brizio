@@ -1285,15 +1285,26 @@ def formazione_corsi_list(request):
 
     # Stessi filtri dell'export (services.formazione_catalogo.corsi_filtrati): stesse righe a video e nel file.
     from ..services import formazione_catalogo as _cat
+    # Ripristino della cronologia (Indietro senza cache htmx): serve la pagina intera, non il pezzo.
+    htmx = bool(request.headers.get("HX-Request")) and not request.headers.get("HX-History-Restore-Request")
+    # Invio o «Filtra» con un codice esatto (corso o edizione, es. 26078): si apre la scheda.
+    # La ricerca mentre si scrive (HTMX) non salta mai, aggiorna solo i risultati.
+    if request.GET.get("vai") and not htmx:
+        corso_esatto = _cat.corso_per_codice(request.GET.get("q"))
+        if corso_esatto is not None:
+            return redirect("anagrafica:formazione_corso_detail", corso_id=corso_esatto.pk)
+
     qs, _f, modi_conteggi = _cat.corsi_filtrati(request.GET, con_conteggi=True)
     filtro_piano, filtro_stato, filtro_obbligatorio = _f["piano"], _f["stato"], _f["obbligatorio"]
     filtro_attivi, q_search, filtro_modo, filtro_tipo = _f["attivi"], _f["q"], _f["modo"], _f["tipo"]
     filtro_rinnovo = _f["rinnovo"]
     ids_una_tantum_da_rivedere = _cat.ids_una_tantum_da_rivedere
+    from ..models_formazione import TrainingCourseType
+    tipi = list(TrainingCourseType.objects.filter(is_active=True).order_by("ordine", "nome"))
+    piani = list(TrainingPlan.objects.filter(is_active=True).order_by("nome"))
 
     paginator = Paginator(qs, 50)
     page_obj = paginator.get_page(request.GET.get("page"))
-    piani = list(TrainingPlan.objects.filter(is_active=True).order_by("nome"))
 
     obblighi = _cat.corsi_obbligatori([c.pk for c in page_obj])
     for corso in page_obj:
@@ -1311,8 +1322,35 @@ def formazione_corsi_list(request):
         resto = {k: v for k, v in filtri_attuali.items() if v and k not in escludi}
         return urlencode(resto) + "&" if resto else ""
 
-    from ..models_formazione import TrainingCourseType
-    return render(request, "anagrafica/pages/formazione_corsi.html", {
+    # Filtri attivi oltre alla ricerca, ognuno con il link che lo toglie: la ricerca cerca
+    # dentro questi filtri e la pagina lo dice, con il conteggio su tutto il catalogo.
+    nomi_piani = {str(p.pk): p.nome for p in piani}
+    nomi_tipi = {str(t.pk): t.nome for t in tipi}
+    nomi_modi = {k: e for k, e, _m in _cat.MODI_CORSO}
+    etichette = {
+        "modo": lambda v: f"Come si fa: {nomi_modi.get(v, v)}",
+        "tipo": lambda v: "Tipo: senza tipo" if v == "nessuno" else f"Tipo: {nomi_tipi.get(v, v)}",
+        "rinnovo": lambda v: "Una tantum da rivedere",
+        "piano": lambda v: f"Piano: {nomi_piani.get(v, v)}",
+        "stato": lambda v: f"Stato: {dict(TrainingCourse.STATO_CHOICES).get(v, v)}",
+        "obbligatorio": lambda v: "Solo obbligatori" if v == "1" else "Solo facoltativi",
+        "attivi": lambda v: "Solo non disattivati",
+    }
+    filtri_attivi = [
+        {"etichetta": etichette[k](v), "url": "?" + _base_qs(k)}
+        for k, v in filtri_attuali.items() if v and k in etichette
+    ]
+    n_in_tutto = None
+    if q_search and filtri_attivi:
+        n_in_tutto = TrainingCourse.objects.filter(_cat.q_ricerca(q_search)).count()
+
+    template = ("anagrafica/partials/_formazione_corsi_risultati.html" if htmx
+                else "anagrafica/pages/formazione_corsi.html")
+    risposta = render(request, template, {
+        "htmx": htmx,
+        "filtri_attivi": filtri_attivi,
+        "n_in_tutto": n_in_tutto,
+        "qs_solo_ricerca": urlencode({"q": q_search}),
         "qs_senza_modo": _base_qs("modo"),
         "qs_senza_tipo": _base_qs("tipo"),
         "qs_senza_rinnovo": _base_qs("rinnovo"),
@@ -1323,7 +1361,7 @@ def formazione_corsi_list(request):
         "filtro_rinnovo": filtro_rinnovo,
         "n_da_rivedere": len(ids_una_tantum_da_rivedere()),
         "n_senza_tipo": _cat.n_corsi_senza_tipo(),
-        "tipi": TrainingCourseType.objects.filter(is_active=True).order_by("ordine", "nome"),
+        "tipi": tipi,
         "page_obj": page_obj,
         "is_editor": is_editor,
         "filtro_piano": filtro_piano,
@@ -1334,6 +1372,10 @@ def formazione_corsi_list(request):
         "piani": piani,
         "STATO_CHOICES": TrainingCourse.STATO_CHOICES,
     })
+    # Stesso URL, pagina intera o solo risultati secondo l'header: la cache del browser li tiene distinti.
+    from django.utils.cache import patch_vary_headers
+    patch_vary_headers(risposta, ["HX-Request"])
+    return risposta
 
 
 @login_required
