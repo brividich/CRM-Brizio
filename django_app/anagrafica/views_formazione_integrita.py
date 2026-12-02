@@ -10,12 +10,13 @@ from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from .models_formazione import TrainingEmployeeRecord, TrainingExportLog, TrainingSession
+from .models_formazione import TrainingEmployeeRecord, TrainingExportLog, TrainingSession, TrainingSnapshot
 from .services import formazione_integrita as fi
-from .services.formazione_accorpa import accorpa_corsi_doppi, conta_corsi_doppi
+from .services.formazione_accorpa import accorpa_corsi_doppi, conta_corsi_doppi, ripristina_snapshot
 from .views import (
     _audit_formazione,
     _can_approve_formazione,
@@ -158,6 +159,8 @@ def formazione_integrita(request):
         return _futuri_azione(request)
     if request.method == "POST" and request.POST.get("azione") in ("accorpa_prova", "accorpa"):
         return _accorpa_azione(request)
+    if request.method == "POST" and request.POST.get("azione") == "ripristina_foto":
+        return _ripristina_azione(request)
     if request.method == "POST" and request.POST.get("azione") == "correggi":
         fatti = fi.correggi()
         _audit_formazione(request, "integrita_correzioni_automatiche", fatti)
@@ -174,6 +177,8 @@ def formazione_integrita(request):
         "futuri": fi.record_futuri(),
         "n_corsi_doppi": conta_corsi_doppi(),
         "accorpa_esito": _accorpa_esito(request),
+        "foto_accorpa": TrainingSnapshot.objects.filter(tipo=TrainingSnapshot.TIPO_ACCORPA)
+                        .select_related("creato_da", "ripristinato_da").defer("dati").first(),
         "annullati": TrainingEmployeeRecord.tutti.filter(annullato_il__isnull=False)
                      .select_related("corso").order_by("-annullato_il")[:50],
     })
@@ -192,6 +197,20 @@ def _accorpa_azione(request):
             k: r[k] for k in ("coppie", "sessioni_spostate", "sessioni_annullate", "record_spostati",
                               "record_annullati", "corsi_archiviati")})
     request.session["formazione_accorpa_esito"] = r
+    return redirect(reverse("anagrafica:formazione_integrita") + "#corsi-doppi")
+
+
+def _ripristina_azione(request):
+    """Riporta i dati com'erano prima dell'ultimo accorpamento (solo l'ultima foto, una volta)."""
+    ultima = TrainingSnapshot.objects.filter(tipo=TrainingSnapshot.TIPO_ACCORPA).first()
+    pk = request.POST.get("foto_id")
+    if ultima is None or str(ultima.pk) != str(pk) or ultima.ripristinato_il:
+        messages.error(request, "Si può ripristinare solo l'ultima foto, e una volta sola.")
+        return redirect(reverse("anagrafica:formazione_integrita") + "#corsi-doppi")
+    esito = ripristina_snapshot(ultima, user=request.user)
+    _audit_formazione(request, "integrita_ripristina_foto", {"foto_id": ultima.pk, **esito})
+    messages.success(request, f"Dati riportati com'erano il {timezone.localtime(ultima.creato_il):%d/%m/%Y alle %H:%M}: "
+                              f"{esito['righe']} righe riscritte, scadenze ricalcolate per {esito['persone']} persone.")
     return redirect(reverse("anagrafica:formazione_integrita") + "#corsi-doppi")
 
 

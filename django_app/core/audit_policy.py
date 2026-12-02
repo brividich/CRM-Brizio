@@ -94,6 +94,7 @@ EXCLUDED_MODELS: frozenset[str] = _LEGACY_EXCLUDED_MODELS | TECHNICAL_EXCLUDED_M
 
 # Classe C — solo metadati, mai i valori.
 METADATA_ONLY_MODELS: frozenset[str] = frozenset({
+    "anagrafica.trainingsnapshot",
     "security.securitysourcefile",
     "security.securitymailboxmessage",
     "security.securityreport",
