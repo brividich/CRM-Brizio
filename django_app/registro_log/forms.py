@@ -5,7 +5,7 @@ import ipaddress
 from django import forms
 
 from . import regole
-from .models import AmministratoreSistema, ApparatoInfra, FonteLog, Impostazioni, Indagine, VerificaAnnuale
+from .models import AmministratoreSistema, ApparatoInfra, FonteLog, Impostazioni, Indagine, ProvaRipristino, VerificaAnnuale
 
 
 class _Data(forms.DateInput):
@@ -294,3 +294,21 @@ class VerificaForm(forms.ModelForm):
         labels = {"eseguita_il": "Verifica eseguita il", "eseguita_da": "Da (nome e ruolo)", "esito": "Esito",
                   "rilievi": "Rilievi", "azioni": "Azioni decise"}
         widgets = {"eseguita_il": _Data(), "rilievi": forms.Textarea(attrs={"rows": 3}), "azioni": forms.Textarea(attrs={"rows": 3})}
+
+
+class ProvaRipristinoForm(forms.ModelForm):
+    class Meta:
+        model = ProvaRipristino
+        fields = ["eseguita_il", "cosa", "esito", "nota"]
+        labels = {"eseguita_il": "Eseguita il", "cosa": "Cosa è stato ripristinato", "esito": "Esito",
+                  "nota": "Come è andata"}
+        widgets = {"eseguita_il": _Data()}
+        help_texts = {"nota": "Es. «giorno 14/10 ripristinato dal NAS in una cartella di prova, verifica del sigillo riuscita»."}
+
+    def clean_eseguita_il(self):
+        from django.utils import timezone
+
+        valore = self.cleaned_data["eseguita_il"]
+        if valore > timezone.localdate():
+            raise forms.ValidationError("La data non può essere nel futuro.")
+        return valore

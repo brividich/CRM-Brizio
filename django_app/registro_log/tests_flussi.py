@@ -479,7 +479,7 @@ class UsiDelleFunzioniTests(_Base):
         archivio.sigilla_mancanti(date(2026, 10, 15))
         r = self.client.get(reverse("security:registro_log_archivio"), {"flusso": "ads"})
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, "Flussi e conservazione")
+        self.assertContains(self.client.get(reverse("security:registro_log_conservazione")), "Flussi e conservazione")
         self.assertEqual([s.flusso for s in r.context["sigilli"]], ["ads"])
         self.assertEqual(r.context["totali"]["giorni"], 1)  # due flussi, un giorno
         url = reverse("security:registro_log_archivio_scarica", args=[g.isoformat()])

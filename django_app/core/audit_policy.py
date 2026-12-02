@@ -85,6 +85,7 @@ TECHNICAL_EXCLUDED_MODELS: frozenset[str] = frozenset({
     "registro_log.riepilogomese",         # calcolato di notte dall'archivio, con la sua impronta
     "registro_log.rigaesterna",           # coda verso l'archivio: righe di Microsoft 365 e dell'audit stesso del portale
     "registro_log.paeseaccesso",          # memoria dei Paesi di accesso a Microsoft 365, riscritta a ogni lettura
+    "registro_log.reportprodotto",        # ogni download è già nell'audit e nell'archivio (consultazioni.registra)
 })
 
 EXCLUDED_MODELS: frozenset[str] = _LEGACY_EXCLUDED_MODELS | TECHNICAL_EXCLUDED_MODELS

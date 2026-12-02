@@ -19,8 +19,10 @@ class ConfigNavTests(TestCase):
         sub = html.split('<nav class="soc-subnav"', 1)[1].split("</nav>", 1)[0]
         self.assertIn("<span>Impostazioni</span>", menu)  # una sola voce di menu per tutta la configurazione
         self.assertIn('aria-current="page">Avvisi e automatismi</a>', sub)
-        # le sezioni si aprono dalla Panoramica: niente 15 schede su due righe (7 con Battito del SOC e Carica report)
-        self.assertEqual(sub.count("<a "), 7)
+        # le sezioni si aprono dalla Panoramica: niente 15 schede su due righe (8 con Battito del SOC, Carica report
+        # e Raccolta del registro, gli strumenti tecnici del Registro accessi)
+        self.assertEqual(sub.count("<a "), 8)
+        self.assertIn(">Raccolta del registro</a>", sub)
         self.assertIn(">Carica report</a>", sub)
         self.assertIn(">Battito del SOC</a>", sub)
         self.assertNotIn(">Caselle mail</a>", sub)

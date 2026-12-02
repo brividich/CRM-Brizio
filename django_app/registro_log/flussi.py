@@ -38,19 +38,25 @@ class Flusso:
     campo: str  # campo di Impostazioni con i mesi di conservazione
     predefinito: int
     minimo: int
+    base: str = ""  # base giuridica proposta, per la scheda del registro dei trattamenti (R16)
 
 
 FLUSSI: dict[str, Flusso] = {f.codice: f for f in (
     Flusso(ADS, "Amministratori", "eventi degli account privilegiati o con nomina AdS, operazioni amministrative",
-           "Garante AdS, sicurezza", "conservazione_mesi", 12, 6),
+           "Garante AdS, sicurezza", "conservazione_mesi", 12, 6,
+           "Obbligo legale: provvedimento del Garante 27/11/2008 (art. 6.1.c GDPR); sicurezza (art. 32)"),
     Flusso(ACCESSI, "Accessi", "accessi, uscite e tentativi falliti degli utenti non AdS",
-           "Sicurezza (ISO 27001 A.8.15/16)", "conservazione_accessi_mesi", 6, 1),
+           "Sicurezza (ISO 27001 A.8.15/16)", "conservazione_accessi_mesi", 6, 1,
+           "Legittimo interesse alla sicurezza dei sistemi (art. 6.1.f e art. 32 GDPR)"),
     Flusso(RISERVATI, "Riservati", "file, stampe, USB (solo dopo la conferma art. 4 L. 300/1970)",
-           "Indagine su un furto rilevato", "conservazione_riservati_mesi", 3, 1),
+           "Indagine su un furto rilevato", "conservazione_riservati_mesi", 3, 1,
+           "Legittimo interesse (art. 6.1.f GDPR), con accordo o autorizzazione ex art. 4 L. 300/1970"),
     Flusso(APPARATI, "Apparati", "syslog di apparati senza un account riconosciuto",
-           "Sicurezza", "conservazione_apparati_mesi", 3, 1),
+           "Sicurezza", "conservazione_apparati_mesi", 3, 1,
+           "Legittimo interesse alla sicurezza dei sistemi (art. 32 GDPR)"),
     Flusso(CONSULTAZIONI, "Consultazioni", "chi ha consultato, esportato o configurato il registro",
-           "Controllo sui controllori", "conservazione_consultazioni_mesi", 24, 12),
+           "Controllo sui controllori", "conservazione_consultazioni_mesi", 24, 12,
+           "Responsabilizzazione del titolare (artt. 5.2 e 24 GDPR)"),
 )}
 CODICI = tuple(FLUSSI)  # i flussi in cui si scrive oggi
 TUTTI = (TUTTO,) + CODICI  # anche lo storico, per leggere, verificare, copiare, conservare
@@ -143,4 +149,5 @@ def tabella(imp=None) -> list[dict]:
 
         imp = Impostazioni.corrente()
     return [{"codice": c, "etichetta": f.etichetta, "contenuto": f.contenuto, "finalita": f.finalita,
-             "mesi": mesi(c, imp), "minimo": f.minimo, "predefinito": f.predefinito} for c, f in FLUSSI.items()]
+             "mesi": mesi(c, imp), "minimo": f.minimo, "predefinito": f.predefinito,
+             "base": f.base} for c, f in FLUSSI.items()]

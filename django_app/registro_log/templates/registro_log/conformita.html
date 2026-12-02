@@ -1,0 +1,37 @@
+{% extends "registro_log/_base.html" %}
+{% block title %}Requisiti | Registro accessi{% endblock %}
+{% block page_title %}Requisiti del registro accessi{% endblock %}
+
+{% block soc_content %}
+<section class="sec-panel" id="requisiti">
+  <div class="sec-section-head"><h2>Garante, GDPR e ISO 27001</h2>
+    <span>{% if conti.ko %}<span class="sec-badge critical">{{ conti.ko }} da sistemare</span> {% endif %}{% if conti.attenzione %}<span class="sec-badge warning">{{ conti.attenzione }} da guardare</span> {% endif %}<span class="sec-badge info">{{ conti.ok }} a posto</span>{% if conti.info %} <span class="sec-badge">{{ conti.info }} non valutabili</span>{% endif %}</span></div>
+  <p class="sec-muted sec-small">Stato calcolato adesso dai dati del registro · O = obbligo di legge, BP = buona pratica</p>
+  <div class="sec-table-wrap"><table class="sec-table sec-table-compact" data-table-enhanced="0">
+    <thead><tr><th>#</th><th>Requisito</th><th>O/BP</th><th>Stato</th><th>Perché</th><th><span class="sr-only">Prova</span></th></tr></thead>
+    <tbody>{% for r in requisiti %}<tr id="{{ r.codice|lower }}">
+      <td class="sec-nowrap"><strong>{{ r.codice }}</strong></td>
+      <td>{{ r.requisito }}<span class="rl-sub">{{ r.riferimento }}</span></td>
+      <td>{{ r.tipo }}</td>
+      <td>{% if r.stato == "ok" %}<span class="sec-badge info">A posto</span>{% elif r.stato == "attenzione" %}<span class="sec-badge warning">Da guardare</span>{% elif r.stato == "ko" %}<span class="sec-badge critical">Da sistemare</span>{% else %}<span class="sec-badge">Non valutabile</span>{% endif %}</td>
+      <td class="sec-small">{{ r.nota }}</td>
+      <td class="sec-nowrap">{% if r.prova %}<a href="{{ r.prova }}">Prova</a>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+
+<section class="sec-panel" style="margin-top:12px" id="orologi">
+  <div class="sec-section-head"><h2>Orologi delle fonti</h2><span class="sec-muted sec-small">ricezione meno ora dell'evento · soglia {{ soglia_orologi }} s · solo fonti attive con una misura · PC letti in differita esclusi</span></div>
+  {% if orologi %}
+  <div class="sec-table-wrap"><table class="sec-table sec-table-compact" data-table-enhanced="0">
+    <thead><tr><th>Fonte</th><th class="sec-num">Scarto</th><th>Come</th><th>Misurato il</th></tr></thead>
+    <tbody>{% for o in orologi %}<tr>
+      <td><strong>{{ o.fonte.nome }}</strong></td>
+      <td class="sec-num">{% if o.sfasato %}<span class="sec-badge warning">{{ o.secondi }} s</span>{% else %}{{ o.secondi }} s{% endif %}</td>
+      <td>{{ o.come }}</td>
+      <td class="sec-nowrap">{{ o.misurato_il|date:"d/m/Y H:i"|default:"—" }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="sec-empty">Nessuno scarto ancora misurato.</p>{% endif %}
+</section>
+{% endblock %}

@@ -52,6 +52,10 @@ urlpatterns = [
     path("registro-log/indagini/<int:pk>/", _registro(registro_views.indagine), name="registro_log_indagine"),
     path("registro-log/server/", _registro(registro_views.infra), name="registro_log_infra"),
     path("registro-log/server/<int:pk>/elimina/", _registro(registro_views.infra_elimina), name="registro_log_infra_elimina"),
+    path("registro-log/report/", _registro(registro_views.report_pagina), name="registro_log_report"),
+    path("registro-log/report/<str:codice>/", _registro(registro_views.report_scarica), name="registro_log_report_scarica"),
+    path("registro-log/conformita/", _registro(registro_views.conformita), name="registro_log_conformita"),
+    path("registro-log/conformita/conservazione/", _registro(registro_views.conservazione), name="registro_log_conservazione"),
     path("", _guard(views.dashboard), name="dashboard"),
     path("panoramica/", _guard(views.dashboard), name="security_dashboard"),
     # B2 — Alert / Ticket / KPI

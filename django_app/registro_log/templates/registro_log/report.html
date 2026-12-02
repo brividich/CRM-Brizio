@@ -1,0 +1,47 @@
+{% extends "registro_log/_base.html" %}
+{% block title %}Report | Registro accessi{% endblock %}
+{% block page_title %}Report del registro accessi{% endblock %}
+
+{% block soc_content %}
+<form class="rl-filtri sec-form" method="get" aria-label="Periodo">
+  <p><label for="r-dal">Dal</label><input id="r-dal" type="date" name="dal" value="{{ dal|date:'Y-m-d' }}" max="{{ oggi|date:'Y-m-d' }}"></p>
+  <p><label for="r-al">Al</label><input id="r-al" type="date" name="al" value="{{ al|date:'Y-m-d' }}" max="{{ oggi|date:'Y-m-d' }}"></p>
+  <button class="sec-button sec-button-primary" type="submit">Applica</button>
+  <nav class="rl-chips" aria-label="Periodi pronti" style="margin:0">
+    {% for s in scorciatoie %}<a class="rl-chip{% if s.attiva %} attivo{% endif %}" href="?dal={{ s.dal|date:'Y-m-d' }}&amp;al={{ s.al|date:'Y-m-d' }}"{% if s.attiva %} aria-current="true"{% endif %}>{{ s.etichetta }}</a>{% endfor %}
+  </nav>
+</form>
+<p class="sec-muted sec-small">Dal {{ dal|date:"d/m/Y" }} al {{ al|date:"d/m/Y" }} · sigilli: {{ sigilli.giorni }} giorni su {{ sigilli.attesi }}{% if sigilli.non_integri %}, <strong>{{ sigilli.non_integri }} non integri</strong>{% endif %}{% if sigilli.da_verificare %}, {{ sigilli.da_verificare }} da verificare{% endif %} · ogni file ha filtri, stato dei sigilli e impronta SHA-256 in testa · al massimo {{ limite }} righe per report</p>
+
+<section class="sec-panel" id="report">
+  <div class="sec-table-wrap"><table class="sec-table sec-table-compact" data-table-enhanced="0">
+    <thead><tr><th>Report</th><th class="sec-num">Righe</th><th><span class="sr-only">Scarica</span></th></tr></thead>
+    <tbody>{% for x in elenco %}<tr>
+      <td><strong>{{ x.r.titolo }}</strong><span class="rl-sub">{{ x.r.contenuto }}</span></td>
+      <td class="sec-num">{% if x.n is not None %}{{ x.n }}{% else %}—{% endif %}</td>
+      <td class="rl-azioni-riga">{% if not x.permesso %}<span class="sec-muted sec-small">solo chi configura il SOC</span>
+        {% elif x.r.codice == "verifica" %}<a class="sec-button sec-button-small" href="{% url 'security:registro_log_report_scarica' 'verifica' %}?dal={{ dal|date:'Y-m-d' }}&amp;al={{ al|date:'Y-m-d' }}">PDF {{ al|date:"Y" }}</a>
+        {% elif x.r.codice == "pacchetto" %}<a class="sec-button sec-button-small sec-button-primary" href="{% url 'security:registro_log_report_scarica' 'pacchetto' %}?dal={{ dal|date:'Y-m-d' }}&amp;al={{ al|date:'Y-m-d' }}">Zip</a>
+        {% else %}<a class="sec-button sec-button-small" href="{% url 'security:registro_log_report_scarica' x.r.codice %}?dal={{ dal|date:'Y-m-d' }}&amp;al={{ al|date:'Y-m-d' }}">PDF</a>
+          <a class="sec-button sec-button-small" href="{% url 'security:registro_log_report_scarica' x.r.codice %}?dal={{ dal|date:'Y-m-d' }}&amp;al={{ al|date:'Y-m-d' }}&amp;formato=xlsx">Excel</a>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+
+<section class="sec-panel" style="margin-top:12px" id="prodotti">
+  <div class="sec-section-head"><h2>Report prodotti</h2><span class="sec-muted sec-small">ultimi 30 · rigenerando lo stesso periodo l'impronta dice se il contenuto è cambiato</span></div>
+  {% if prodotti %}
+  <div class="sec-table-wrap"><table class="sec-table sec-table-compact" data-table-enhanced="0">
+    <thead><tr><th>Quando</th><th>Report</th><th>Periodo</th><th class="sec-num">Righe</th><th>Chi</th><th>Impronta</th></tr></thead>
+    <tbody>{% for p in prodotti %}<tr>
+      <td class="sec-nowrap">{{ p.creato_il|date:"d/m/Y H:i" }}</td>
+      <td>{{ p.titolo }} <span class="rl-tag ads">{{ p.formato }}</span></td>
+      <td class="sec-nowrap">{{ p.dal|date:"d/m/Y" }} – {{ p.al|date:"d/m/Y" }}</td>
+      <td class="sec-num">{{ p.righe }}</td>
+      <td>{{ p.creato_da }}</td>
+      <td><code title="{{ p.impronta }}">{{ p.impronta|slice:":16" }}…</code></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="sec-empty">Nessun report ancora prodotto.</p>{% endif %}
+</section>
+{% endblock %}

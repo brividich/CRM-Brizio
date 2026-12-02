@@ -665,7 +665,8 @@ def riepilogo_flussi(imp=None) -> list[dict]:
     righe = flussi.tabella(imp)
     if TUTTO in conti:
         righe.append({"codice": TUTTO, "etichetta": flussi.ETICHETTE[TUTTO], "contenuto": "file scritti prima dei flussi",
-                      "finalita": "tutte le precedenti", "mesi": flussi.mesi(TUTTO, imp), "minimo": None, "predefinito": None})
+                      "finalita": "tutte le precedenti", "mesi": flussi.mesi(TUTTO, imp), "minimo": None, "predefinito": None,
+                      "base": "quelle dei flussi che conteneva"})
     for r in righe:
         c = conti.get(r["codice"], {})
         r.update(sigilli=c.get("sigilli", 0), non_integri=c.get("non_integri", 0), primo=c.get("primo"),

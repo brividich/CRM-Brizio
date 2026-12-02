@@ -89,18 +89,17 @@ MENU = [
         ("Utenti", "persone_utenti", ("persone_utenti", "persona_utente"), False),
         ("Gruppi mail", "persone_gruppi", ("persone_gruppi", "persona_gruppo"), False),
         ("Modifiche ai gruppi", "persone_modifiche", ("persone_modifiche",), False),
+        ("Account AD", "registro_log_account", ("registro_log_account",), False),
     ]),
-    # Aree come schede; Elenchi e Controllo hanno le loro pagine in terza riga (GRUPPI),
-    # il Catalogo le sue sezioni dentro la pagina (Log accessi, Accessi falliti…).
+    # PROGETTO §5: quattro schede. Conformità ha le sue pagine in terza riga (GRUPPI); Consulta comprende la
+    # giornata di una persona o di un PC e le indagini (pulsante solo per chi configura).
     ("Registro accessi", "registro_log", [
         ("Panoramica", "registro_log", ("registro_log",), False),
-        ("Persona o PC", "registro_log_persona", ("registro_log_persona",), False),
-        ("Catalogo", "registro_log_eventi", ("registro_log_eventi", "registro_log_evento", "registro_log_silenzi"), False),
-        ("Indagini", "registro_log_indagini", ("registro_log_indagini", "registro_log_indagine"), True),
-        ("Elenchi", "registro_log_fonti", ("registro_log_fonti", "registro_log_postazioni", "registro_log_account",
-                                           "registro_log_ads"), False),
-        ("Controllo", "registro_log_archivio", ("registro_log_archivio", "registro_log_verifica", "registro_log_infra",
-                                                 "registro_log_manutenzione", "registro_log_attivita"), False),
+        ("Consulta", "registro_log_eventi", ("registro_log_eventi", "registro_log_evento", "registro_log_silenzi",
+                                             "registro_log_persona", "registro_log_indagini", "registro_log_indagine"), False),
+        ("Report", "registro_log_report", ("registro_log_report",), False),
+        ("Conformità", "registro_log_conformita", ("registro_log_conformita", "registro_log_ads", "registro_log_archivio",
+                                                   "registro_log_verifica", "registro_log_conservazione"), False),
     ]),
     ("Report", "report", [
         ("Report", "report", ("report",), False),
@@ -117,6 +116,9 @@ MENU = [
         ("Letture automatiche", "letture", ("letture",), False),
         ("Carica report", "inbox", ("inbox",), False),
         ("Soppressioni", "suppressions", ("suppressions",), False),
+        # Strumenti tecnici del Registro accessi (terza riga in GRUPPI).
+        ("Raccolta del registro", "registro_log_fonti", ("registro_log_fonti", "registro_log_postazioni", "registro_log_infra",
+                                                         "registro_log_attivita", "registro_log_manutenzione"), False),
         ("Guida", "help", ("help", "doc_detail"), False),
     ]),
 ]
@@ -124,16 +126,17 @@ MENU = [
 
 # Terza riga: le pagine di una scheda accorpata (scheda → [(etichetta, rotta, rotte che la accendono)]).
 GRUPPI = {
-    "Elenchi": [
-        ("Fonti e impostazioni", "registro_log_fonti", ("registro_log_fonti", "registro_log_postazioni")),
-        ("Account AD", "registro_log_account", ("registro_log_account",)),
+    "Conformità": [
+        ("Requisiti", "registro_log_conformita", ("registro_log_conformita",)),
         ("Amministratori di sistema", "registro_log_ads", ("registro_log_ads",)),
-    ],
-    "Controllo": [
-        ("Archivio e integrità", "registro_log_archivio", ("registro_log_archivio",)),
+        ("Archivio e sigilli", "registro_log_archivio", ("registro_log_archivio",)),
         ("Verifica annuale", "registro_log_verifica", ("registro_log_verifica",)),
+        ("Conservazione e trattamento", "registro_log_conservazione", ("registro_log_conservazione",)),
+    ],
+    "Raccolta del registro": [
+        ("Fonti", "registro_log_fonti", ("registro_log_fonti", "registro_log_postazioni")),
         ("Server e virtualizzazione", "registro_log_infra", ("registro_log_infra",)),
-        ("Attività", "registro_log_attivita", ("registro_log_attivita",)),
+        ("Attività della raccolta", "registro_log_attivita", ("registro_log_attivita",)),
         ("Spazio e manutenzione", "registro_log_manutenzione", ("registro_log_manutenzione",)),
     ],
     "Patch": [
@@ -172,6 +175,20 @@ def _badges(user):
     return out
 
 
+def _puo_registro(request) -> bool:
+    """Voci del Registro accessi solo a chi le può aprire (calcolato una volta per richiesta)."""
+    if request is None:
+        return False
+    if not hasattr(request, "_soc_puo_registro"):
+        try:
+            from registro_log.permessi import puo_consultare
+
+            request._soc_puo_registro = bool(puo_consultare(request))
+        except Exception:  # noqa: BLE001 - nel dubbio la voce non compare; la pagina decide comunque da sé
+            request._soc_puo_registro = False
+    return request._soc_puo_registro
+
+
 @register.inclusion_tag("security/_menu.html", takes_context=True)
 def soc_menu(context, url_name):
     request = context.get("request")
@@ -179,6 +196,7 @@ def soc_menu(context, url_name):
     can_configure = bool(user and can_manage_security_config(user))
     # Voce «Impostazioni»: ogni scheda tranne la Guida segue l'azione «impostazioni» della matrice.
     can_impostazioni = bool(user and can_configure_soc(request))
+    puo_registro = _puo_registro(request)
     badges = _badges(user)
     if not can_impostazioni:
         # Senza configurazione la voce contiene solo la Guida: il numero delle
@@ -193,10 +211,14 @@ def soc_menu(context, url_name):
                     continue
             elif admin_only and not can_configure:
                 continue
+            if route.startswith("registro_log") and not puo_registro:
+                continue  # Registro accessi: serve l'azione «Consultare il registro accessi» (R10)
             tabs.append({"label": tab_label, "url": reverse(f"security:{route}"), "active": url_name in names})
             if url_name in names and tab_label in GRUPPI:
                 gruppo = {"label": tab_label, "pagine": [{"label": gl, "url": reverse(f"security:{gr}"), "active": url_name in gn}
                                                          for gl, gr, gn in GRUPPI[tab_label]]}
+        if entry and entry.startswith("registro_log") and not puo_registro:
+            continue
         attiva = any(t["active"] for t in tabs)
         voce = {"label": label, "icon": ICONE.get(label, "shield"), "badge": badges.get(label),
                 "url": reverse(f"security:{entry}") if entry else (tabs[0]["url"] if tabs else "#"), "active": attiva, "tabs": tabs}

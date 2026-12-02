@@ -63,21 +63,20 @@ class RegistroKpiLinkTests(TestCase):
 
     def test_persona_falliti_porta_al_catalogo_con_lo_stesso_numero(self):
         ora = timezone.now()
-        for i in range(12):  # più di 10 sistemi: la tessera conta tutti, non solo i 10 dell'elenco laterale
+        for i in range(12):  # più di 10 sistemi: il numero conta tutti, non solo i 10 dell'elenco laterale
             EventoRegistro.objects.create(quando=ora, categoria="accesso", esito="ok", account="mrossi", host=f"PC{i:02d}",
                                           ip_origine=f"10.0.0.{i + 1}", descrizione="Accesso al dominio", fonte_id=self.fonte.pk)
         EventoRegistro.objects.create(quando=ora, categoria="accesso_fallito", esito="ko", account="ESEMPIO\\mrossi",
                                       host="DC01", descrizione="Accesso non riuscito", fonte_id=self.fonte.pk)
-        url = reverse("security:registro_log_persona")
-        r = self.client.get(url, {"q": "mrossi"})
-        kpi = r.context["kpi"]
-        self.assertEqual(kpi["usati"], 12)
-        self.assertEqual(len(r.context["laterale"]), 10)
         eventi = reverse("security:registro_log_eventi")
+        r = self.client.get(eventi, {"q": "mrossi"})
+        g = r.context["giornata"]
+        self.assertEqual(g["usati"], 12)
+        self.assertEqual(len(g["laterale"]), 10)
         self.assertContains(r, f'href="{eventi}?giorni=7&amp;sezione=falliti&amp;silenziati=1&amp;righe=tutte&amp;chi=mrossi"')
         dest = self.client.get(eventi, {"giorni": "7", "sezione": "falliti", "silenziati": "1", "righe": "tutte", "chi": "mrossi"})
-        self.assertEqual(dest.context["totale"], kpi["falliti"])
-        self.assertEqual(kpi["falliti"], 1)
+        self.assertEqual(dest.context["totale"], g["falliti"])
+        self.assertEqual(g["falliti"], 1)
 
     def test_manutenzione_tessere_portano_alle_sezioni(self):
         r = self.client.get(reverse("security:registro_log_manutenzione"))

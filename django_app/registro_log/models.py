@@ -793,3 +793,52 @@ class PaeseAccesso(models.Model):
 
     def __str__(self):
         return f"{self.account} {self.paese}"
+
+
+class ProvaRipristino(models.Model):
+    """Prova di ripristino del registro registrata da chi configura il SOC (PROGETTO R17, ISO 27001 A.8.13)."""
+
+    ESITI = [("ok", "Riuscita"), ("parziale", "Riuscita in parte"), ("ko", "Non riuscita")]
+    COSA = [("archivio", "File dell'archivio dalla seconda copia"), ("database", "Database del registro dal backup"),
+            ("entrambi", "Archivio e database")]
+
+    eseguita_il = models.DateField()
+    cosa = models.CharField(max_length=10, choices=COSA, default="archivio")
+    esito = models.CharField(max_length=10, choices=ESITI, default="ok")
+    nota = models.CharField(max_length=500, blank=True, default="")
+    registrata_il = models.DateTimeField(auto_now_add=True)
+    registrata_da = models.CharField(max_length=150, blank=True, default="")
+
+    class Meta:
+        ordering = ["-eseguita_il", "-id"]
+        verbose_name = "Prova di ripristino del registro"
+        verbose_name_plural = "Prove di ripristino del registro"
+
+    def __str__(self):
+        return f"Prova di ripristino del {self.eseguita_il:%d/%m/%Y}"
+
+
+class ReportProdotto(models.Model):
+    """Un report del Registro accessi scaricato: cosa, periodo, filtri e impronta SHA-256 del contenuto (R15).
+
+    Il file non si conserva: lo si rigenera dallo stesso periodo e l'impronta dice se il contenuto è lo stesso.
+    """
+
+    codice = models.CharField(max_length=32)
+    titolo = models.CharField(max_length=200)
+    dal = models.DateField()
+    al = models.DateField()
+    formato = models.CharField(max_length=8)  # pdf | xlsx | zip
+    righe = models.IntegerField(default=0)
+    filtri = models.CharField(max_length=500, blank=True, default="")
+    impronta = models.CharField(max_length=64)
+    creato_il = models.DateTimeField(auto_now_add=True)
+    creato_da = models.CharField(max_length=150, blank=True, default="")
+
+    class Meta:
+        ordering = ["-creato_il", "-id"]
+        verbose_name = "Report prodotto"
+        verbose_name_plural = "Report prodotti"
+
+    def __str__(self):
+        return f"{self.titolo} {self.dal:%d/%m/%Y}-{self.al:%d/%m/%Y}"

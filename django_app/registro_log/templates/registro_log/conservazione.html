@@ -1,0 +1,73 @@
+{% extends "registro_log/_base.html" %}
+{% block title %}Conservazione e trattamento | Registro accessi{% endblock %}
+{% block page_title %}Conservazione e trattamento{% endblock %}
+
+{% block soc_content %}
+<section class="sec-panel" id="flussi">
+  <div class="sec-section-head"><h2>Flussi e conservazione</h2><span class="sec-muted sec-small">durate in Raccolta del registro › Fonti › Impostazioni, mai sotto il minimo</span></div>
+  <div class="sec-table-wrap"><table class="sec-table sec-table-compact" data-table-enhanced="0">
+    <thead><tr><th>Flusso</th><th>Contenuto</th><th>Finalità</th><th>Base giuridica</th><th>Conservazione</th><th>Sigilli</th><th>Oltre la durata</th></tr></thead>
+    <tbody>{% for f in flussi %}<tr>
+      <td class="sec-nowrap"><a href="{% url 'security:registro_log_archivio' %}?flusso={{ f.codice }}#giorni"><strong>{{ f.etichetta }}</strong></a><span class="rl-sub">{{ f.codice }}</span></td>
+      <td>{{ f.contenuto }}</td>
+      <td>{{ f.finalita }}</td>
+      <td class="sec-small">{{ f.base }}</td>
+      <td class="sec-nowrap">{{ f.mesi }} mesi{% if f.minimo %}<span class="rl-sub">minimo {{ f.minimo }}</span>{% endif %}</td>
+      <td><a href="{% url 'security:registro_log_archivio' %}?flusso={{ f.codice }}#giorni">{{ f.sigilli }}</a>{% if f.non_integri %} <a class="sec-badge critical" href="{% url 'security:registro_log_archivio' %}?flusso={{ f.codice }}&amp;giorni=non_integri#giorni">{{ f.non_integri }} non integri</a>{% endif %}{% if f.primo %}<span class="rl-sub">dal {{ f.primo|date:"d/m/Y" }}</span>{% endif %}</td>
+      <td>{% if f.oltre %}<span class="sec-badge warning">{{ f.oltre }}</span><span class="rl-sub">eliminati al prossimo giro notturno</span>{% else %}—{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% if copia_configurata %}<p class="sec-muted sec-small">La seconda copia {% if imp.copia_cartella %}su {{ imp.copia_cartella }}{% endif %}{% if imp.copia_cartella and imp.copia_sharepoint %} e {% endif %}{% if imp.copia_sharepoint %}su SharePoint{% endif %} non viene ripulita dal portale: va impostata la stessa conservazione sul NAS o su SharePoint.</p>{% endif %}
+</section>
+
+<section class="sec-panel" style="margin-top:12px" id="trattamento">
+  <div class="sec-section-head"><h2>Scheda per il registro dei trattamenti</h2>
+    <span class="rl-scarica"><a class="sec-button sec-button-small" href="?export=pdf">PDF</a> <a class="sec-button sec-button-small" href="?export=xlsx">Excel</a></span></div>
+  <dl class="rl-kv">{% for voce, testo in scheda.voci %}<dt>{{ voce }}</dt><dd>{{ testo }}</dd>{% endfor %}</dl>
+  <p class="sec-muted sec-small">Proposta da riportare nel registro dei trattamenti del titolare (art. 30 GDPR): il registro vero resta del titolare.</p>
+</section>
+
+<section class="sec-panel" style="margin-top:12px" id="backup">
+  <div class="sec-section-head"><h2>Backup e ripristino</h2>{% if backup.stato == "ok" %}<span class="sec-badge info">In regola</span>{% else %}<span class="sec-badge warning">Da guardare</span>{% endif %}</div>
+  <div class="sec-grid sec-kpi-grid">
+    <a class="sec-panel sec-kpi-card sec-card-link" href="{% url 'security:registro_log_manutenzione' %}#rl-database">
+      <span class="sec-kpi-label">Backup del database del registro</span>
+      <strong class="sec-kpi-value">{% if backup.ultimo_backup %}{{ backup.ultimo_backup|date:"d/m/Y" }}{% elif backup.db_separato %}—{% else %}col portale{% endif %}</strong>
+      <span class="sec-kpi-delta">{% if backup.db_separato %}database a parte{% else %}il registro sta nel database del portale{% endif %}</span>
+    </a>
+    <a class="sec-panel sec-kpi-card sec-card-link" href="{% url 'security:registro_log_archivio' %}?giorni=da_copiare#giorni">
+      <span class="sec-kpi-label">Ultima copia dell'archivio</span>
+      <strong class="sec-kpi-value">{% if backup.ultima_copia %}{{ backup.ultima_copia|date:"d/m/Y" }}{% else %}—{% endif %}</strong>
+      <span class="sec-kpi-delta">{% if copia_configurata %}NAS o SharePoint{% else %}seconda copia non impostata{% endif %}</span>
+    </a>
+    <a class="sec-panel sec-kpi-card sec-card-link" href="#prove">
+      <span class="sec-kpi-label">Ultima prova di ripristino</span>
+      <strong class="sec-kpi-value{% if not backup.prova or backup.prova.esito != 'ok' %} warning{% endif %}">{% if backup.prova %}{{ backup.prova.eseguita_il|date:"d/m/Y" }}{% else %}mai{% endif %}</strong>
+      <span class="sec-kpi-delta">{% if backup.prova %}{{ backup.prova.get_esito_display|lower }}{% else %}da fare almeno una volta l'anno{% endif %}</span>
+    </a>
+  </div>
+  <p class="sec-small">{{ backup.nota }}</p>
+  <div id="prove">
+  {% if backup.prove %}
+  <div class="sec-table-wrap"><table class="sec-table sec-table-compact" data-table-enhanced="0">
+    <thead><tr><th>Eseguita il</th><th>Cosa</th><th>Esito</th><th>Come è andata</th><th>Registrata da</th></tr></thead>
+    <tbody>{% for p in backup.prove %}<tr>
+      <td class="sec-nowrap">{{ p.eseguita_il|date:"d/m/Y" }}</td>
+      <td>{{ p.get_cosa_display }}</td>
+      <td>{% if p.esito == "ok" %}<span class="sec-badge info">{{ p.get_esito_display }}</span>{% else %}<span class="sec-badge warning">{{ p.get_esito_display }}</span>{% endif %}</td>
+      <td>{{ p.nota|default:"—" }}</td>
+      <td>{{ p.registrata_da }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+  {% if puo_configurare %}
+  <details class="rl-aiuto"{% if form.errors %} open{% endif %}><summary>Registra una prova di ripristino</summary>
+    <form method="post" style="margin-top:10px">{% csrf_token %}
+      <div class="rl-griglia">{% for campo in form %}{% include "registro_log/_campo.html" with f=campo %}{% endfor %}</div>
+      <div class="rl-azioni-form" style="margin-top:12px"><button class="sec-button sec-button-primary" type="submit">Registra</button></div>
+    </form>
+  </details>
+  {% endif %}
+  </div>
+</section>
+{% endblock %}
