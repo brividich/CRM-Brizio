@@ -74,7 +74,7 @@ APP_INFO: dict[str, tuple[str, str, str]] = {
     "glossario_tecnico": ("Qualità", "#ca8a04", "Glossario tecnico"),
     "security": ("Sicurezza informatica", "#b91c1c", "Security Center: Persone (account Microsoft 365 in security_utentem365, gruppi mail e "
                  "Microsoft 365 in security_gruppom365 con membri in security_membrogruppom365 e storico di entrate/uscite in "
-                 "security_modificagruppom365); alert, eventi, vulnerabilità (termini di correzione e accettazioni "
+                 "security_modificagruppom365; MOD.177 «E-mail gruppi e liste distribuzione» con lo storico delle pubblicazioni su SharePoint in security_pubblicazionemod177); alert, eventi, vulnerabilità (termini di correzione e accettazioni "
                  "del rischio ISO 27001 8.8 in security_securityaccettazionerischio), incidenti, backup; ISO 27001: riesame "
                  "degli incidenti e azioni correttive (security_securityincidentreview, security_securitycorrectiveaction), catena di custodia "
                  "delle evidenze (security_securityevidencecustody), prove di ripristino dei backup (security_backuprestoretest), "
