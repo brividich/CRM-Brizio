@@ -9,6 +9,7 @@
 {% block content %}
   {% url 'monitoring_admin:issue_list' as monitoring_issue_list_url %}
   {% include "admin_portale/components/page_header.html" with page_title="Monitoring" page_subtitle="Cruscotto unificato per errori applicativi, segnalazioni utente e automazioni interne." page_action_label="Lista issue" page_action_url=monitoring_issue_list_url %}
+  {% include "monitoring/components/centrale_bar.html" with cc_attiva="errori" %}
 
   {% url 'monitoring_admin:automation_list' as monitoring_automation_list_url %}
   <div class="monitoring-kpis">

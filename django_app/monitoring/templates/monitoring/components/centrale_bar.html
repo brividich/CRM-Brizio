@@ -1,0 +1,26 @@
+{% comment %}
+Barra della Centrale di comando, uguale in tutte le pagine di Monitoring.
+Parametro: cc_attiva = centrale | backup | schedule | server | manutenzione | errori (evidenzia la pagina corrente).
+{% endcomment %}
+<style>
+  .cc-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}
+  .cc-bar form{margin:0}
+  .cc-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;font-weight:600;padding:7px 13px;border-radius:8px;cursor:pointer;text-decoration:none}
+  .cc-btn.primary{background:var(--primary-mid);border-color:var(--primary-mid);color:#fff}
+  .cc-btn.attiva{border-color:var(--primary-mid);box-shadow:inset 0 -3px 0 var(--primary-mid);cursor:default}
+  .cc-bar .sep{width:1px;height:24px;background:var(--border);margin:0 4px}
+</style>
+<nav class="cc-bar" aria-label="Centrale di comando">
+  <a class="cc-btn{% if cc_attiva == 'centrale' %} attiva{% endif %}" href="{% url 'monitoring_admin:system_status' %}"{% if cc_attiva == 'centrale' %} aria-current="page"{% endif %}>🧭 Centrale di comando</a>
+  <a class="cc-btn primary" href="{% url 'monitoring_admin:system_status' %}?live=1" title="Prova adesso Microsoft 365, Active Directory, server di posta e certificato https (qualche secondo)">🔌 Verifica collegamenti ora</a>
+  <a class="cc-btn{% if cc_attiva == 'backup' %} attiva{% endif %}" href="{% url 'monitoring_admin:backup_status' %}"{% if cc_attiva == 'backup' %} aria-current="page"{% endif %}>💾 Backup e ripristino</a>
+  <a class="cc-btn{% if cc_attiva == 'schedule' %} attiva{% endif %}" href="{% url 'monitoring_admin:schedule_list' %}"{% if cc_attiva == 'schedule' %} aria-current="page"{% endif %}>📅 Attività pianificate</a>
+  <a class="cc-btn{% if cc_attiva == 'server' %} attiva{% endif %}" href="{% url 'monitoring_admin:server_windows' %}"{% if cc_attiva == 'server' %} aria-current="page"{% endif %}>🖥️ Server Windows</a>
+  <a class="cc-btn{% if cc_attiva == 'manutenzione' %} attiva{% endif %}" href="{% url 'monitoring_admin:manutenzione_server' %}"{% if cc_attiva == 'manutenzione' %} aria-current="page"{% endif %}>🧹 Manutenzione server</a>
+  <a class="cc-btn{% if cc_attiva == 'errori' %} attiva{% endif %}" href="{% url 'monitoring_admin:issue_list' %}?open_only=1"{% if cc_attiva == 'errori' %} aria-current="page"{% endif %}>🐞 Errori aperti</a>
+  <span class="sep"></span>
+  <form method="post" action="{% url 'monitoring_admin:system_action' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" name="action" value="ai_verify" class="cc-btn">🔎 Verifica AI</button></form>
+  <form method="post" action="{% url 'monitoring_admin:system_action' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" name="action" value="ai_reindex" class="cc-btn">🧠 Re-index SGI</button></form>
+  <form method="post" action="{% url 'monitoring_admin:system_action' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" name="action" value="rag_quality" class="cc-btn">📊 Valuta qualità RAG</button></form>
+  <form method="post" action="{% url 'monitoring_admin:system_action' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" name="action" value="register_schedules" class="cc-btn">📅 Registra schedule</button></form>
+</nav>

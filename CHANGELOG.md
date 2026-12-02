@@ -9,6 +9,7 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+- Centrale di comando, barra in tutte le pagine di Monitoring: nuovo `monitoring/templates/monitoring/components/centrale_bar.html` (Centrale di comando, Verifica collegamenti ora, Backup e ripristino, Attività pianificate, Server Windows, Manutenzione server, Errori aperti, azioni AI) incluso in `system_status`, `backup`, `backup_set`, `schedules`, `server_windows`, `manutenzione_server`, `dashboard`, `issue_list`, `issue_detail`, `automations`, `automation_detail`; la pagina corrente è sottolineata (`aria-current`). Tolti i pulsanti d'intestazione che ripetevano la barra. `monitoring/views.py`: `system_action` torna alla pagina di partenza (`next`, solo URL interni), `quick_actions` non più nel contesto. Test in `monitoring/test_system_status.py`.
 - SOC › Persone: **MOD.177 dentro Gruppi mail**. Tolta la voce di menu a sé; in Gruppi mail e nel MOD.177 due schede «Elenco gruppi» e «MOD.177 su SharePoint», e la voce «Gruppi mail» resta accesa anche sul MOD.177. File: `security/templatetags/security_config_nav.py`, `security/templates/security/persone/gruppi.html`, `mod177.html`, `security/guide/20_PERSONE.md`, test.
 
 ### Tutti i report del portale in «Cerca o vai a…» e nell'Assistente AI

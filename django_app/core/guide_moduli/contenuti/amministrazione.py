@@ -166,7 +166,9 @@ GUIDA = {
                       "«Aggiorna ora» la rilegge subito. «Invii in sospeso» segnala assenze e ticket non scritti su SharePoint, notifiche delle "
                       "anomalie bloccate e PC dell'officina che non mandano più i contatori."),
                 ("p", "All'apertura la pagina legge solo dati già salvati, quindi è veloce. «🔌 Verifica collegamenti ora» prova davvero "
-                      "Microsoft 365, Active Directory, server di posta e certificato https (qualche secondo)."),
+                      "Microsoft 365, Active Directory, server di posta e certificato https (qualche secondo). La stessa barra di pulsanti "
+                      "(Centrale di comando, Backup, Attività pianificate, Server Windows, Manutenzione server, Errori aperti e azioni AI) "
+                      "è in cima a tutte le pagine di Monitoring, con la pagina in cui sei sottolineata; dopo un'azione si torna alla stessa pagina."),
                 ("ul", [
                     "Monitoring → «Salute degli schedule»: ogni lavoro pianificato con l'ultimo esito. Stati: In regola, In ritardo, Ultimo run fallito, Non registrato, Mai eseguito, Disabilitato. «▶ Esegui ora» lo lancia subito.",
                     "Monitoring → segnalazioni: i problemi inviati dagli utenti con «Segnala un problema».",
