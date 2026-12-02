@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Centrale di comando: server Windows, errori nei log e invii in sospeso
+- Nuovo riquadro «Server Windows»: servizi IIS, SQL Server e SQL Server Agent, esito dell'ultimo giro di ogni attività pianificata di Windows del portale (cartella `\PortaleNovicrom`: backup, motore dei lavori e sorveglianza, raccoglitori, riavvio IIS), righe di errore nei log delle ultime 24 ore. Pagina di dettaglio Monitoring → «🖥️ Server Windows» (`/admin-portale/monitoring/server-windows/`) con «Aggiorna ora».
+- La lettura la fa il lavoro `monitoring_server_windows` ogni 10 minuti (PowerShell + scansione degli ultimi 4 MB di ogni log) e la salva in cache: la pagina non lancia PowerShell. Per i log si contano le righe ERROR/CRITICAL e i Traceback (uno per errore) e si mostrano le ultime 5 righe utili, accorciate.
+- Nuovo riquadro «Invii in sospeso»: assenze e ticket verso SharePoint in errore, notifiche delle anomalie bloccate, collector CNC sui PC dell'officina silenziosi da oltre 2 ore.
+- File: `monitoring/server_windows.py`, `monitoring/views_server.py`, `monitoring/quadro.py`, `monitoring/tasks.py`, `monitoring/admin_urls.py`, `automazioni/schedules.py`, template `server_windows.html` e `system_status.html`, test `monitoring/test_server_windows.py`, guida amministrazione, `docs/moduli/monitoring.md`.
 ### Archivio documenti asset: copia verificata prima di cancellare l'originale
 - «Avvia ottimizzazione» rilegge dal disco ogni file riscritto e lo confronta (SHA-256) con il contenuto voluto: solo se coincidono aggiorna il documento e cancella il vecchio file; altrimenti toglie la copia, lascia l'originale e conta un errore. File: `assets/services/archivio_documenti.py`, `assets/tests_archivio_documenti.py`, `assets/templates/assets/pages/guida.html`, `core/guide_moduli/contenuti/assets.py`, `docs/moduli/assets.md`.
 ### Assenze: «Pomeriggio (14:00-18:00)» e avviso corsi più preciso
