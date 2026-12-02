@@ -2291,3 +2291,168 @@ class SecurityPacchettoIso(models.Model):
     @property
     def nome_file(self):
         return f"evidenze-soc-iso27001-{self.periodo_dal:%Y%m%d}-{self.periodo_al:%Y%m%d}.pdf"
+
+
+# --- Persone: account e gruppi di Microsoft 365 (scheda utente del SOC) -------------------------
+
+class UtenteM365(models.Model):
+    """Fotografia di un account di Microsoft Entra ID (Graph, sola lettura) con la gestione del SOC.
+
+    I campi letti da Microsoft si aggiornano a ogni giro della lettura ``utenti_m365``
+    (``services.persone_m365``); ``tipo``/``responsabile``/``etichette``/``nota`` e
+    l'abbinamento manuale all'anagrafica sono del SOC e la lettura non li tocca.
+    """
+
+    TIPO_PERSONA = "persona"
+    TIPO_CONDIVISA = "condivisa"
+    TIPO_SERVIZIO = "servizio"
+    TIPO_ESTERNO = "esterno"
+    TIPO_DA_CLASSIFICARE = "da_classificare"
+    TIPI = [
+        (TIPO_PERSONA, "Dipendente"),
+        (TIPO_CONDIVISA, "Casella condivisa o sala"),
+        (TIPO_SERVIZIO, "Account di servizio"),
+        (TIPO_ESTERNO, "Esterno (ospite)"),
+        (TIPO_DA_CLASSIFICARE, "Da classificare"),
+    ]
+
+    entra_id = models.CharField(max_length=64, unique=True)
+    nome = models.CharField(max_length=255, blank=True, default="")
+    upn = models.CharField(max_length=255, blank=True, default="", db_index=True)
+    email = models.CharField(max_length=255, blank=True, default="", db_index=True)
+    alias_mail = models.JSONField(default=list, blank=True)
+    ospite = models.BooleanField(default=False)
+    abilitato = models.BooleanField(default=True)
+    reparto = models.CharField(max_length=200, blank=True, default="")
+    qualifica = models.CharField(max_length=200, blank=True, default="")
+    sede = models.CharField(max_length=200, blank=True, default="")
+    azienda = models.CharField(max_length=200, blank=True, default="")
+    telefono = models.CharField(max_length=80, blank=True, default="")
+    cellulare = models.CharField(max_length=80, blank=True, default="")
+    creato_il = models.DateTimeField(null=True, blank=True)
+    ultimo_accesso = models.DateTimeField(null=True, blank=True)
+    password_cambiata_il = models.DateTimeField(null=True, blank=True)
+    licenze = models.JSONField(default=list, blank=True)
+    da_ad = models.BooleanField(default=False, help_text="Sincronizzato da Active Directory (Entra Connect).")
+    ad_sam = models.CharField(max_length=150, blank=True, default="")
+    mfa_registrato = models.BooleanField(null=True, blank=True)
+    mfa_metodi = models.JSONField(default=list, blank=True)
+    amministratore = models.BooleanField(null=True, blank=True)
+    anagrafica_id = models.IntegerField(null=True, blank=True, db_index=True)
+    anagrafica_nome = models.CharField(max_length=255, blank=True, default="")
+    cessato_il = models.DateField(null=True, blank=True)
+    abbinamento_manuale = models.BooleanField(default=False)
+    tipo = models.CharField(max_length=20, choices=TIPI, default=TIPO_DA_CLASSIFICARE, db_index=True)
+    tipo_manuale = models.BooleanField(default=False)
+    responsabile = models.CharField(max_length=255, blank=True, default="")
+    etichette = models.CharField(max_length=255, blank=True, default="")
+    nota = models.TextField(blank=True, default="")
+    presente = models.BooleanField(default=True, db_index=True)
+    visto_il = models.DateTimeField(null=True, blank=True)
+    sparito_il = models.DateTimeField(null=True, blank=True)
+    aggiornato_il = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["nome"]
+        verbose_name = "Account Microsoft 365"
+        verbose_name_plural = "Account Microsoft 365"
+
+    def __str__(self):
+        return self.nome or self.upn or self.entra_id
+
+    @property
+    def etichette_lista(self):
+        return [e.strip() for e in (self.etichette or "").split(",") if e.strip()]
+
+    @property
+    def giorni_senza_accesso(self):
+        rif = self.ultimo_accesso or self.creato_il
+        if not rif:
+            return None
+        return (timezone.localdate() - timezone.localtime(rif).date()).days
+
+
+class GruppoM365(models.Model):
+    """Gruppo di Microsoft 365 / Exchange letto da Graph: liste di distribuzione, gruppi Microsoft 365
+    (Teams, SharePoint), gruppi di sicurezza con e senza indirizzo mail."""
+
+    TIPO_M365 = "m365"
+    TIPO_DISTRIBUZIONE = "distribuzione"
+    TIPO_SICUREZZA_MAIL = "sicurezza_mail"
+    TIPO_SICUREZZA = "sicurezza"
+    TIPI = [
+        (TIPO_M365, "Gruppo Microsoft 365"),
+        (TIPO_DISTRIBUZIONE, "Lista di distribuzione"),
+        (TIPO_SICUREZZA_MAIL, "Sicurezza con mail"),
+        (TIPO_SICUREZZA, "Sicurezza"),
+    ]
+
+    entra_id = models.CharField(max_length=64, unique=True)
+    nome = models.CharField(max_length=255, blank=True, default="")
+    email = models.CharField(max_length=255, blank=True, default="", db_index=True)
+    descrizione = models.TextField(blank=True, default="")
+    tipo = models.CharField(max_length=20, choices=TIPI, default=TIPO_SICUREZZA, db_index=True)
+    dinamico = models.BooleanField(default=False)
+    regola = models.TextField(blank=True, default="")
+    visibilita = models.CharField(max_length=30, blank=True, default="")
+    da_ad = models.BooleanField(default=False)
+    team = models.BooleanField(default=False)
+    creato_il = models.DateTimeField(null=True, blank=True)
+    membri_n = models.PositiveIntegerField(default=0)
+    esterni_n = models.PositiveIntegerField(default=0)
+    proprietari = models.JSONField(default=list, blank=True)
+    membri_letti = models.BooleanField(default=True, help_text="Falso se l'elenco dei membri non si è potuto leggere tutto.")
+    nota = models.TextField(blank=True, default="")
+    presente = models.BooleanField(default=True, db_index=True)
+    visto_il = models.DateTimeField(null=True, blank=True)
+    sparito_il = models.DateTimeField(null=True, blank=True)
+    aggiornato_il = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["nome"]
+        verbose_name = "Gruppo Microsoft 365"
+        verbose_name_plural = "Gruppi Microsoft 365"
+
+    def __str__(self):
+        return self.nome or self.email or self.entra_id
+
+
+class MembroGruppoM365(models.Model):
+    """Un membro diretto di un gruppo (utente, gruppo annidato, contatto o dispositivo)."""
+
+    gruppo = models.ForeignKey(GruppoM365, on_delete=models.CASCADE, related_name="membri")
+    membro_id = models.CharField(max_length=64)
+    tipo_membro = models.CharField(max_length=20, default="user")  # user | group | contact | device | altro
+    nome = models.CharField(max_length=255, blank=True, default="")
+    email = models.CharField(max_length=255, blank=True, default="")
+    esterno = models.BooleanField(default=False)
+    utente = models.ForeignKey(UtenteM365, null=True, blank=True, on_delete=models.SET_NULL, related_name="appartenenze")
+    visto_dal = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["nome"]
+        constraints = [models.UniqueConstraint(fields=["gruppo", "membro_id"], name="uniq_membro_gruppo_m365")]
+
+    def __str__(self):
+        return f"{self.nome} in {self.gruppo}"
+
+
+class ModificaGruppoM365(models.Model):
+    """Membro entrato o uscito da un gruppo, visto confrontando due letture consecutive."""
+
+    AGGIUNTO = "aggiunto"
+    RIMOSSO = "rimosso"
+    AZIONI = [(AGGIUNTO, "Entrato"), (RIMOSSO, "Uscito")]
+
+    gruppo = models.ForeignKey(GruppoM365, on_delete=models.CASCADE, related_name="modifiche")
+    azione = models.CharField(max_length=10, choices=AZIONI)
+    membro_id = models.CharField(max_length=64, db_index=True)
+    nome = models.CharField(max_length=255, blank=True, default="")
+    email = models.CharField(max_length=255, blank=True, default="")
+    quando = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ["-quando"]
+
+    def __str__(self):
+        return f"{self.nome} {self.get_azione_display().lower()} {self.gruppo}"

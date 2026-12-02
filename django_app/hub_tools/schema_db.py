@@ -70,7 +70,9 @@ APP_INFO: dict[str, tuple[str, str, str]] = {
     "suggestion_corner": ("Qualità", "#65a30d", "Segnalazioni di miglioramento PDCA"),
     "report_conformita": ("Qualità", "#a16207", "Report per audit (rettifiche)"),
     "glossario_tecnico": ("Qualità", "#ca8a04", "Glossario tecnico"),
-    "security": ("Sicurezza informatica", "#b91c1c", "Security Center: alert, eventi, vulnerabilità (termini di correzione e accettazioni "
+    "security": ("Sicurezza informatica", "#b91c1c", "Security Center: Persone (account Microsoft 365 in security_utentem365, gruppi mail e "
+                 "Microsoft 365 in security_gruppom365 con membri in security_membrogruppom365 e storico di entrate/uscite in "
+                 "security_modificagruppom365); alert, eventi, vulnerabilità (termini di correzione e accettazioni "
                  "del rischio ISO 27001 8.8 in security_securityaccettazionerischio), incidenti, backup; ISO 27001: riesame "
                  "degli incidenti e azioni correttive (security_securityincidentreview, security_securitycorrectiveaction), catena di custodia "
                  "delle evidenze (security_securityevidencecustody), prove di ripristino dei backup (security_backuprestoretest), "
@@ -212,7 +214,8 @@ CONNESSIONI_ESTERNE: list[dict] = [
         "chi": "Assenze (lista SharePoint), Ticket MAN (lista «Ticket» del sito CNManutenzioni, in entrambe le direzioni), Rilevazione incidenti (lista SharePoint), KICK-OFF (calendario incontri), Security Center (caselle dei report, "
                "alert di Microsoft Defender con SecurityAlert.Read.All, incidenti con SecurityIncident.Read.All, Secure Score con "
                "SecurityEvents.Read.All, software dei PC dall'API di Defender for Endpoint con Software.Read.All, vulnerabilità per PC con Vulnerability.Read.All e Machine.Read.All (tabella security_defendervulnerabilita); Microsoft Entra ID: account degli ex dipendenti e audit "
-               "amministrativo con User.Read.All e AuditLog.Read.All), Ruoli e permessi (scheda «Account Microsoft 365»), Centrale di comando (stato dei servizi Microsoft 365 con ServiceHealth.Read.All), Scadenzario (calendario Outlook «Scadenze "
+               "amministrativo con User.Read.All e AuditLog.Read.All; SOC › Persone: account, MFA, licenze e gruppi mail con membri e "
+               "proprietari con User.Read.All, AuditLog.Read.All e GroupMember.Read.All, tabelle security_utentem365 e security_gruppom365), Ruoli e permessi (scheda «Account Microsoft 365»), Centrale di comando (stato dei servizi Microsoft 365 con ServiceHealth.Read.All), Scadenzario (calendario Outlook «Scadenze "
                "NOVICROM HUB» delle persone che lo scelgono, Calendars.ReadWrite, tabella core_scadenzaoutlook), Licenze software (abbonamenti "
                "Microsoft 365 con Organization.Read.All e LicenseAssignment.Read.All), Asset IT (PC gestiti da Microsoft Intune con "
                "DeviceManagementManagedDevices.Read.All, tabella assets_dispositivointune), "

@@ -59,7 +59,7 @@ def soc_config_tabs(context, url_name):
     return {"tabs": tabs, "show": is_config_page(url_name) and len(tabs) > 1}
 
 
-# --- Menu del SOC: 5 voci, le pagine di ogni voce come seconda riga -------------------------
+# --- Menu del SOC: 7 voci, le pagine di ogni voce come seconda riga -------------------------
 # (etichetta, rotta di ingresso, [(etichetta scheda, rotta, rotte che la accendono, solo per chi configura)])
 MENU = [
     ("Da fare", "dashboard", [
@@ -84,6 +84,11 @@ MENU = [
         ("Vulnerabilità", "vulnerabilities", ("vulnerabilities", "cve_detail", "cve_correzioni", "accettazioni_rischio",
                                               "dipendenze_portale"), False),
         ("Accessi VPN", "vpn_history", ("vpn_history",), False),
+    ]),
+    ("Persone", "persone_utenti", [
+        ("Utenti", "persone_utenti", ("persone_utenti", "persona_utente"), False),
+        ("Gruppi mail", "persone_gruppi", ("persone_gruppi", "persona_gruppo"), False),
+        ("Modifiche ai gruppi", "persone_modifiche", ("persone_modifiche",), False),
     ]),
     # Aree come schede; Elenchi e Controllo hanno le loro pagine in terza riga (GRUPPI),
     # il Catalogo le sue sezioni dentro la pagina (Log accessi, Accessi falliti…).
@@ -145,7 +150,7 @@ GRUPPI = {
     ],
 }
 
-ICONE = {"Da fare": "todo", "Segnalazioni": "bell", "Dispositivi": "monitor", "Registro accessi": "log", "Report": "chart",
+ICONE = {"Da fare": "todo", "Segnalazioni": "bell", "Dispositivi": "monitor", "Persone": "user", "Registro accessi": "log", "Report": "chart",
          "Impostazioni": "gear"}
 # Numeri sulle voci: dalla barra di stato (in cache 60 s), nessuna query in più. Solo se c'è qualcosa.
 BADGE = {"Segnalazioni": ("urgenti",), "Dispositivi": ("backup",), "Impostazioni": ("sources",)}

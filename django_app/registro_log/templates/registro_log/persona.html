@@ -40,6 +40,7 @@
   </div>
   <div class="rl-scheda-azioni">
     {% if tipo == "account" and scheda_ad %}<a class="sec-button" href="{% url 'security:registro_log_account' %}?q={{ nome|urlencode }}">Apri in Account AD</a>{% endif %}
+    {% if tipo == "account" %}<a class="sec-button" href="{% url 'security:persona_da_upn' %}?sam={{ nome|urlencode }}&amp;upn={{ nome|urlencode }}">Scheda utente</a>{% endif %}
     <a class="sec-button" href="{% url 'security:registro_log_eventi' %}?giorni=7&amp;q={{ nome|urlencode }}">Nel catalogo (7 giorni)</a>
   </div>
 </section>

@@ -942,6 +942,7 @@ _SOC_STRONG_KEYWORDS = (
     "soc", "security center", "cybersecurity", "cyber", "minacc", "vulnerabilit",
     "cve", "ransomware", "phishing", "malware", "watchguard", "defender",
     "antivirus", "endpoint", "firewall", "alert di sicurezza",
+    "mfa", "autenticazione a due fattori", "gruppi mail", "liste di distribuzione", "account microsoft",
 )
 
 
@@ -2756,6 +2757,7 @@ def _soc_context(request, prompt: str) -> RuntimeContext:
             f"Ticket di remediation aperti: {open_tickets}.\n"
             f"CVE/vulnerabilita critiche aperte: {crit_cves}.\n"
             f"Report di sicurezza ingeriti oggi: {reports_today}.\n"
+            f"{_soc_persone_conteggi()}"
             "ISTRUZIONE RISPOSTA: usa SOLO questi CONTEGGI aggregati. NON disponi di titoli di "
             "alert, hostname, IP o nomi di asset (non esposti per privacy): se richiesti, indirizza "
             "al Security Center (/soc/). Non inventare numeri non presenti."
@@ -2764,6 +2766,31 @@ def _soc_context(request, prompt: str) -> RuntimeContext:
         audit={"tool": "soc_summary", "allowed": True, "scope": "globale",
                "filtro": "aggregato", "open_alerts": open_count, "critical": crit_count},
     )
+
+
+def _soc_persone_conteggi() -> str:
+    """Conteggi aggregati di SOC › Persone (account e gruppi Microsoft 365): mai nomi o indirizzi."""
+    try:
+        from security.models import GruppoM365, UtenteM365
+        from security.services import persone
+
+        utenti = list(UtenteM365.objects.filter(presente=True))
+        if not utenti:
+            return ""
+        gruppi = list(GruppoM365.objects.filter(presente=True))
+        return (
+            f"Account Microsoft 365: {len(utenti)} ({sum(1 for u in utenti if u.abilitato)} abilitati); "
+            f"ex dipendenti con account attivo: {sum(1 for u in utenti if persone.cessato_attivo(u))}; "
+            f"senza MFA: {sum(1 for u in utenti if persone.senza_mfa(u))}; "
+            f"amministratori: {sum(1 for u in utenti if u.amministratore)}; "
+            f"inattivi da {persone.INATTIVO_GIORNI} giorni: {sum(1 for u in utenti if persone.inattivo(u))}; "
+            f"esterni: {sum(1 for u in utenti if u.ospite)}.\n"
+            f"Gruppi mail/Microsoft 365: {len(gruppi)}; con esterni: {sum(1 for g in gruppi if g.esterni_n)}; "
+            f"senza proprietario: {sum(1 for g in gruppi if not g.proprietari and not g.da_ad and g.tipo != g.TIPO_SICUREZZA)}. "
+            "Dettaglio per persona in SOC > Persone (/soc/persone/).\n"
+        )
+    except Exception:  # noqa: BLE001 - tabella non migrata o SOC non installato
+        return ""
 
 
 _SUGGESTION_PERM_VIEW = "suggestion_corner.segnalazione.view"

@@ -78,6 +78,11 @@ LETTURE = (
     Lettura("m365_licenze", "Abbonamenti Microsoft 365", "Microsoft 365",
             "Abbonamenti, posti usati e scadenze nel modulo Licenze software.",
             "ogni mattina alle 06:40", "assets.tasks:_m365_licenze_sync", requisito="graph"),
+    Lettura("persone_m365", "Utenti e gruppi Microsoft 365", "Microsoft 365",
+            "Account di Entra ID (reparto, licenze, ultimo accesso, MFA, amministratori) e gruppi di Exchange e Microsoft 365 "
+            "con membri e proprietari: chi entra ed esce da un gruppo resta nello storico.",
+            "ogni mattina alle 06:35", "security.services.persone_m365:run", requisito="graph",
+            dati_url="security:persone_utenti", dati_label="Utenti"),
     Lettura("watchguard", "WatchGuard Endpoint Security", "WatchGuard",
             "PC con lo stato della protezione, dispositivi in rete senza agente, software dei PC e patch mancanti; "
             "se acceso, quali KB Microsoft ne sostituiscono altre (Security Update Guide).",

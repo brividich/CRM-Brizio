@@ -1,0 +1,38 @@
+{% extends "security/_base_soc.html" %}
+
+{% block title %}Modifiche ai gruppi | Security Center AI{% endblock %}
+{% block page_marker %}Persone{% endblock %}
+{% block page_title %}Modifiche ai gruppi{% endblock %}
+
+{% block soc_content %}
+<section class="sec-panel">
+  <form class="sec-filter-bar" method="get">
+    <label>Periodo <select name="giorni">{% for n in giorni_scelte %}<option value="{{ n }}"{% if n == giorni %} selected{% endif %}>ultimi {{ n }} giorni</option>{% endfor %}</select></label>
+    <label>Cosa <select name="azione"><option value="">Entrate e uscite</option>{% for v, l in azioni %}<option value="{{ v }}"{% if v == azione %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+    <label>Cerca <input type="search" name="q" value="{{ q }}" placeholder="persona, mail o gruppo"></label>
+    <button class="sec-button-primary" type="submit">Filtra</button>
+    <a class="sec-button" href="{% url 'security:persone_modifiche' %}">Reimposta</a>
+    <a class="sec-button" href="?giorni={{ giorni }}&amp;azione={{ azione }}&amp;q={{ q|urlencode }}&amp;formato=xlsx">Excel</a>
+    <a class="sec-button" href="?giorni={{ giorni }}&amp;azione={{ azione }}&amp;q={{ q|urlencode }}&amp;formato=pdf">PDF</a>
+    <a class="sec-button" href="?giorni={{ giorni }}&amp;azione={{ azione }}&amp;q={{ q|urlencode }}&amp;formato=csv">CSV</a>
+  </form>
+  <p class="sec-muted sec-small" style="margin:8px 0 0">{{ totale }} modifiche negli ultimi {{ giorni }} giorni{% if totale > limite %}: a video le {{ limite }} più recenti, l'export le contiene tutte{% endif %}. Si vedono confrontando una lettura con la precedente (ogni mattina alle 06:35{% if lettura %}, ultima il {{ lettura.finita_il|date:"d/m/Y H:i" }}{% endif %}): chi entra ed esce tra due letture non compare. Lo storico si tiene per due anni.</p>
+</section>
+<section class="sec-panel" style="margin-top:12px">
+  <div class="sec-table-wrap">
+    <table class="sec-table">
+      <thead><tr><th>Quando</th><th>Cosa</th><th>Membro</th><th>Gruppo</th></tr></thead>
+      <tbody>
+      {% for r in righe %}{% with m=r.m %}
+        <tr><td class="sec-nowrap">{{ m.quando|date:"d/m/Y H:i" }}</td>
+          <td><span class="sec-badge {% if m.azione == 'aggiunto' %}success{% else %}warning{% endif %}">{{ m.get_azione_display }}</span></td>
+          <td>{% if r.utente_pk %}<a href="{% url 'security:persona_utente' r.utente_pk %}"><strong>{{ m.nome }}</strong></a>{% else %}<strong>{{ m.nome }}</strong>{% endif %}<small class="sec-muted" style="display:block">{{ m.email }}</small></td>
+          <td><a href="{% url 'security:persona_gruppo' m.gruppo.pk %}">{{ m.gruppo.nome }}</a><small class="sec-muted" style="display:block">{{ m.gruppo.get_tipo_display }}{% if m.gruppo.email %} · {{ m.gruppo.email }}{% endif %}</small></td></tr>
+      {% endwith %}{% empty %}
+        <tr><td colspan="4" class="sec-empty">Nessuna modifica nel periodo.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

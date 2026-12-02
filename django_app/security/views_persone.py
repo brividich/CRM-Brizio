@@ -1,0 +1,455 @@
+"""SOC › Persone: account Microsoft 365 (elenco e scheda utente), gruppi di Exchange/Microsoft 365, modifiche ai gruppi.
+
+Lettura per chi vede il Security Center; tipo, responsabile, etichette, note e abbinamento all'anagrafica
+solo per chi configura il SOC. Ogni modifica e ogni export restano nell'audit del portale.
+"""
+from __future__ import annotations
+
+import logging
+from datetime import timedelta
+
+from django.contrib import messages
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from .models import GruppoM365, ModificaGruppoM365, UtenteM365
+from .permissions import can_view_security_center
+from .services import esporta_csv, persone as svc
+from .services.configuration import can_manage_security_config
+
+logger = logging.getLogger(__name__)
+
+FORMATI = ("csv", "xlsx", "pdf")
+MODIFICHE_GIORNI = (7, 30, 90, 365)
+
+
+def _denied(request):
+    from security.views import _security_center_denied
+
+    return _security_center_denied(request)
+
+
+def _audit(request, azione, dettagli, oggetto=None):
+    from core.audit import log_action
+
+    try:
+        log_action(request, azione, "security", dettagli, oggetto=oggetto)
+    except Exception:  # noqa: BLE001 - l'audit non blocca la pagina
+        logger.exception("Audit %s non registrato", azione)
+
+
+def _esporta(request, formato, *, nome, titolo, intestazioni, righe, azione, filtri=None):
+    """CSV, Excel o PDF con le stesse colonne della pagina e una riga di audit."""
+    righe = [["" if v is None else v for v in r] for r in righe]
+    if formato == "csv":
+        return esporta_csv.risposta(request, nome, intestazioni, righe, azione=azione, filtri=filtri)
+    filtri_testo = " · ".join(f"{k}: {v}" for k, v in (filtri or {}).items() if v) or "nessun filtro"
+    file = f"{nome}-{timezone.localdate():%Y%m%d}"
+    if formato == "xlsx":
+        from core.excel_export import make_xlsx_response
+
+        resp = make_xlsx_response(filename=f"{file}.xlsx", columns=intestazioni, rows=righe, sheet_title=titolo[:31],
+                                  title=titolo, subtitle=f"Security Center · {timezone.localtime():%d/%m/%Y %H:%M}",
+                                  filters_label=filtri_testo)
+    else:
+        from core.table_pdf import render_table_pdf
+
+        resp = HttpResponse(render_table_pdf(title=titolo, headers=intestazioni, rows=righe,
+                                             subtitle=f"{len(righe)} righe · {filtri_testo} · {timezone.localtime():%d/%m/%Y %H:%M}"),
+                            content_type="application/pdf")
+        resp["Content-Disposition"] = f'attachment; filename="{file}.pdf"'
+    _audit(request, azione, {"righe": len(righe), "formato": formato, **{k: v for k, v in (filtri or {}).items() if v}})
+    return resp
+
+
+def _formato(request):
+    f = request.GET.get("formato", "")
+    return f if f in FORMATI else ""
+
+
+def _ultima(request):
+    lettura = svc.ultima_lettura()
+    return {"lettura": lettura, "can_manage": can_manage_security_config(request.user)}
+
+
+# --- Elenco degli account -----------------------------------------------------------------------
+
+def _applica_gestione(request, utenti, dati) -> int:
+    """Tipo, responsabile ed etichette su uno o più account (elenco e scheda). Ritorna quanti cambiati."""
+    cambiati = 0
+    for u in utenti:
+        prima = (u.tipo, u.tipo_manuale, u.responsabile, u.etichette)
+        if dati.get("tipo") in dict(UtenteM365.TIPI):
+            u.tipo, u.tipo_manuale = dati["tipo"], True
+        elif dati.get("tipo") == "auto":
+            from .services.persone_m365 import tipo_automatico
+
+            u.tipo_manuale = False
+            u.tipo = tipo_automatico(u)
+        if "responsabile" in dati:
+            u.responsabile = dati["responsabile"].strip()[:255]
+        etichette = u.etichette_lista
+        for e in dati.get("aggiungi", []):
+            if e and e not in etichette:
+                etichette.append(e)
+        etichette = [e for e in etichette if e not in dati.get("togli", [])]
+        if "etichette" in dati:
+            etichette = dati["etichette"]
+        u.etichette = ", ".join(etichette)[:255]
+        if (u.tipo, u.tipo_manuale, u.responsabile, u.etichette) != prima:
+            u.save()
+            cambiati += 1
+    return cambiati
+
+
+def _etichette(testo: str) -> list[str]:
+    return [e.strip()[:40] for e in (testo or "").replace(";", ",").split(",") if e.strip()][:10]
+
+
+def _ticket_account(request, utenti, titolo=""):
+    from .models import SecurityEventRecord, SecuritySource
+    from .services.cases import open_manual_case
+
+    last = SecurityEventRecord.objects.select_related("source").order_by("-id").first()
+    source = last.source if last else SecuritySource.objects.order_by("id").first()
+    if source is None:
+        messages.error(request, "Il SOC non ha ancora nessuna sorgente dati a cui collegare il ticket.")
+        return None
+    nomi = [u.nome or u.upn for u in utenti][:100]
+    titolo = (titolo or "").strip() or (f"Account da verificare: {nomi[0]}" if len(nomi) == 1 else f"{len(nomi)} account Microsoft 365 da verificare")
+    descrizione = "Account selezionati in SOC › Persone:\n" + "\n".join(f"- {u.nome} <{u.upn}>" for u in utenti[:100])
+    caso = open_manual_case(source=source, title=titolo, user=request.user, assignee=request.user, description=descrizione,
+                            tasks=[f"Verificare l'account {u.upn or u.nome}" for u in utenti[:100]])
+    _audit(request, "soc_persone_ticket", {"ticket": caso.pk, "account": [u.upn for u in utenti[:100]]})
+    return caso
+
+
+def persone_utenti(request):
+    if not can_view_security_center(request.user):
+        return _denied(request)
+    can_manage = can_manage_security_config(request.user)
+    if request.method == "POST":
+        scelti = list(UtenteM365.objects.filter(pk__in=[int(x) for x in request.POST.getlist("utenti") if x.isdigit()][:1000]))
+        azione = request.POST.get("action", "")
+        if not scelti:
+            messages.error(request, "Nessun account selezionato.")
+        elif azione == "ticket":
+            caso = _ticket_account(request, scelti, request.POST.get("title", ""))
+            if caso:
+                messages.success(request, f"Ticket #{caso.pk} aperto con {len(scelti)} account e assegnato a te.")
+                return redirect("security:case_detail", pk=caso.pk)
+        elif not can_manage:
+            messages.error(request, "Serve il permesso di configurazione del Security Center.")
+        else:
+            dati = {}
+            if azione == "tipo":
+                dati["tipo"] = request.POST.get("tipo", "")
+            elif azione == "responsabile":
+                dati["responsabile"] = request.POST.get("responsabile", "")
+            elif azione == "etichetta_aggiungi":
+                dati["aggiungi"] = _etichette(request.POST.get("etichetta", ""))
+            elif azione == "etichetta_togli":
+                dati["togli"] = _etichette(request.POST.get("etichetta", ""))
+            n = _applica_gestione(request, scelti, dati) if dati else 0
+            _audit(request, "soc_persone_modifica_blocco", {"azione": azione, "account": len(scelti), "cambiati": n,
+                                                             **{k: v for k, v in dati.items()}})
+            messages.success(request, f"{n} account aggiornat{'o' if n == 1 else 'i'}.")
+        return redirect(request.POST.get("next") or request.get_full_path())
+
+    righe = svc.righe_utenti()
+    codice = request.GET.get("f", "tutti")
+    codice = codice if codice in dict(svc.FILTRI) else "tutti"
+    q = request.GET.get("q", "").strip()[:100]
+    reparto = request.GET.get("reparto", "")[:200]
+    licenza = request.GET.get("licenza", "")[:200]
+    tipo = request.GET.get("tipo", "")
+    tipo = tipo if tipo in dict(UtenteM365.TIPI) else ""
+    etichetta = request.GET.get("etichetta", "")[:40]
+    gruppo = None
+    if request.GET.get("gruppo", "").isdigit():
+        gruppo = GruppoM365.objects.filter(pk=int(request.GET["gruppo"])).first()
+    visibili = svc.filtra(righe, codice, q=q, reparto=reparto, licenza=licenza, tipo=tipo, etichetta=etichetta, gruppo=gruppo)
+    filtri = {"filtro": dict(svc.FILTRI)[codice], "cerca": q, "reparto": reparto, "licenza": licenza,
+              "tipo": dict(UtenteM365.TIPI).get(tipo, ""), "etichetta": etichetta, "gruppo": gruppo.nome if gruppo else ""}
+    formato = _formato(request)
+    if formato:
+        return _esporta(
+            request, formato, nome="account-m365", titolo="Account Microsoft 365", azione="soc_persone_export", filtri=filtri,
+            intestazioni=["Nome", "Account (UPN)", "Email", "Tipo", "Persona in anagrafica", "Reparto", "Qualifica", "Abilitato",
+                          "Licenze", "Ultimo accesso", "MFA", "Amministratore", "Da AD", "PC Intune", "Gruppi", "Responsabile",
+                          "Etichette", "Da controllare"],
+            righe=([r["u"].nome, r["u"].upn, r["u"].email, r["u"].get_tipo_display(), r["u"].anagrafica_nome, r["reparto"], r["mansione"],
+                    esporta_csv.si_no(r["u"].abilitato), ", ".join(r["u"].licenze or []), esporta_csv.data_ora(r["u"].ultimo_accesso),
+                    "" if r["u"].mfa_registrato is None else esporta_csv.si_no(r["u"].mfa_registrato),
+                    "" if r["u"].amministratore is None else esporta_csv.si_no(r["u"].amministratore), esporta_csv.si_no(r["u"].da_ad),
+                    ", ".join(d.nome for d in r["pc"]), r["gruppi"], r["u"].responsabile, r["u"].etichette,
+                    " · ".join(t for _, t in r["problemi"])] for r in visibili),
+        )
+    conti = svc.conteggi(righe)
+    ctx = {
+        "rows": visibili, "totale": conti["tutti"], "spariti": conti["non_presenti"], "codice": codice, "q": q,
+        "reparto": reparto, "licenza": licenza, "tipo": tipo, "etichetta": etichetta, "gruppo": gruppo,
+        "filtri": [{"code": c, "label": lab, "count": conti[c], "active": c == codice} for c, lab in svc.FILTRI],
+        "opzioni": svc.opzioni(righe), "tipi": UtenteM365.TIPI, "inattivo_giorni": svc.INATTIVO_GIORNI,
+        "filtri_attivi": any((q, reparto, licenza, tipo, etichetta, gruppo)),
+        "querystring": request.GET.urlencode(),
+    }
+    ctx.update(_ultima(request))
+    return render(request, "security/persone/utenti.html", ctx)
+
+
+# --- Scheda utente ------------------------------------------------------------------------------
+
+def _persone_anagrafica():
+    from core.legacy_models import AnagraficaDipendente
+    from core.naming import nome_completo
+
+    return sorted(((p.id, nome_completo(p.nome, p.cognome) or p.aliasusername or f"#{p.id}")
+                   for p in AnagraficaDipendente.objects.only("id", "nome", "cognome", "aliasusername")), key=lambda x: x[1].casefold())
+
+
+def persona_utente(request, pk):
+    if not can_view_security_center(request.user):
+        return _denied(request)
+    u = get_object_or_404(UtenteM365, pk=pk)
+    can_manage = can_manage_security_config(request.user)
+    if request.method == "POST":
+        if request.POST.get("action") == "ticket":
+            caso = _ticket_account(request, [u], request.POST.get("title", ""))
+            if caso:
+                messages.success(request, f"Ticket #{caso.pk} aperto e assegnato a te.")
+                return redirect("security:case_detail", pk=caso.pk)
+            return redirect("security:persona_utente", pk=u.pk)
+        if not can_manage:
+            messages.error(request, "Serve il permesso di configurazione del Security Center.")
+            return redirect("security:persona_utente", pk=u.pk)
+        if request.POST.get("action") == "gestione":
+            _applica_gestione(request, [u], {"tipo": request.POST.get("tipo", ""), "responsabile": request.POST.get("responsabile", ""),
+                                             "etichette": _etichette(request.POST.get("etichette", ""))})
+            u.nota = (request.POST.get("nota") or "").strip()[:4000]
+            scelta = request.POST.get("anagrafica", "")
+            if scelta == "auto":
+                u.abbinamento_manuale = False  # la prossima lettura rifà l'abbinamento automatico
+            elif scelta == "nessuna":
+                u.abbinamento_manuale, u.anagrafica_id, u.anagrafica_nome, u.cessato_il = True, None, "", None
+            elif scelta.isdigit() and int(scelta) != u.anagrafica_id:
+                nomi = dict(_persone_anagrafica())
+                if int(scelta) in nomi:
+                    u.abbinamento_manuale, u.anagrafica_id, u.anagrafica_nome = True, int(scelta), nomi[int(scelta)][:255]
+                    from .services.persone_m365 import aggiorna_cessazioni
+
+                    u.save()
+                    aggiorna_cessazioni()
+                    u.refresh_from_db()
+            if not u.tipo_manuale:
+                from .services.persone_m365 import tipo_automatico
+
+                u.tipo = tipo_automatico(u)
+            u.save()
+            _audit(request, "soc_persona_modifica", {"account": u.upn, "tipo": u.tipo, "responsabile": u.responsabile,
+                                                     "etichette": u.etichette, "anagrafica": u.anagrafica_nome}, oggetto=u)
+            messages.success(request, "Scheda aggiornata.")
+        return redirect(reverse("security:persona_utente", args=[u.pk]) + "#gestione")
+
+    dati = svc.scheda(u)
+    formato = _formato(request)
+    if formato in ("pdf", "xlsx"):
+        return _esporta(request, formato, nome=f"scheda-{(u.upn or str(u.pk)).split('@')[0]}", titolo=f"Scheda utente · {u.nome}",
+                        intestazioni=["Sezione", "Voce", "Valore"], righe=_righe_scheda(dati), azione="soc_persona_export",
+                        filtri={"account": u.upn})
+    _audit(request, "soc_persona_vista", {"account": u.upn}, oggetto=u)
+    ctx = {"s": dati, "u": u, "can_manage": can_manage, "tipi": UtenteM365.TIPI}
+    if can_manage:
+        ctx["persone_anagrafica"] = _persone_anagrafica()
+    return render(request, "security/persone/utente.html", ctx)
+
+
+def _righe_scheda(s) -> list[list]:
+    u, d = s["u"], esporta_csv.data_ora
+    righe = [
+        ["Account", "Nome", u.nome], ["Account", "UPN", u.upn], ["Account", "Email", u.email],
+        ["Account", "Alias", ", ".join(u.alias_mail or [])], ["Account", "Tipo", u.get_tipo_display()],
+        ["Account", "Abilitato", esporta_csv.si_no(u.abilitato)], ["Account", "Da Active Directory", esporta_csv.si_no(u.da_ad)],
+        ["Account", "Account AD", u.ad_sam], ["Account", "Creato il", d(u.creato_il)], ["Account", "Ultimo accesso", d(u.ultimo_accesso)],
+        ["Account", "Password cambiata il", d(u.password_cambiata_il)],
+        ["Account", "MFA", "" if u.mfa_registrato is None else (", ".join(u.mfa_metodi) or "registrata") if u.mfa_registrato else "non registrata"],
+        ["Account", "Amministratore", "" if u.amministratore is None else esporta_csv.si_no(u.amministratore)],
+        ["Account", "Licenze", ", ".join(u.licenze or [])],
+        ["Contatti", "Reparto", u.reparto], ["Contatti", "Qualifica", u.qualifica], ["Contatti", "Sede", u.sede],
+        ["Contatti", "Telefono", u.telefono], ["Contatti", "Cellulare", u.cellulare],
+        ["Gestione SOC", "Persona in anagrafica", u.anagrafica_nome], ["Gestione SOC", "Responsabile", u.responsabile],
+        ["Gestione SOC", "Etichette", u.etichette], ["Gestione SOC", "Note", u.nota],
+    ]
+    righe += [["Da controllare", "", t] for _, t in s["problemi"]]
+    righe += [["Gruppi", m.gruppo.get_tipo_display(), f"{m.gruppo.nome} {m.gruppo.email}".strip()] for m in s["gruppi"]["diretti"]]
+    righe += [["Gruppi (ereditati)", e["gruppo"].get_tipo_display(), f"{e['gruppo'].nome} · tramite {e['tramite'].nome}"]
+              for e in s["gruppi"]["ereditati"]]
+    righe += [["Proprietario di", g.get_tipo_display(), g.nome] for g in s["gruppi"]["proprietario"]]
+    righe += [["PC Intune", p.nome, f"{p.produttore} {p.modello} · {'conforme' if p.conformita == 'compliant' else p.conformita or 'n.d.'}"
+               f" · ultima sync {d(p.ultima_sync)}"] for p in s["pc"]]
+    righe += [["Asset assegnati", a.asset_tag, a.name] for a in s["asset"]]
+    righe += [["Licenze software", lic.product_name, lic.license_reference] for lic in s["licenze_sw"]]
+    if s["account_ad"]:
+        a = s["account_ad"]
+        righe.append(["Active Directory", a.sam, f"{'abilitato' if a.abilitato else 'disabilitato'} · ultimo accesso {d(a.ultimo_accesso)}"])
+    righe.append(["Accessi VPN", f"ultimi {s['vpn_giorni']} giorni", f"{s['vpn_totale']} accessi, {s['vpn_negati']} negati"])
+    return righe
+
+
+def persona_da_upn(request):
+    """Ingresso dagli altri moduli (scheda PC, Dispositivi, Registro accessi, anagrafica): ?upn=… o ?anagrafica=…"""
+    if not can_view_security_center(request.user):
+        return _denied(request)
+    upn = request.GET.get("upn", "").strip()[:255]
+    u = svc.utente_da_upn(upn)
+    if u is None and request.GET.get("anagrafica", "").isdigit():
+        u = UtenteM365.objects.filter(anagrafica_id=int(request.GET["anagrafica"])).order_by("-presente", "-abilitato").first()
+    sam = request.GET.get("sam", "").strip()[:150].split("\\")[-1]  # anche «DOMINIO\utente»
+    if u is None and sam:
+        u = (UtenteM365.objects.filter(ad_sam__iexact=sam).first()
+             or UtenteM365.objects.filter(upn__istartswith=f"{sam}@").order_by("-presente").first())
+    if u is None:
+        messages.info(request, "Nessun account Microsoft 365 corrisponde: cerca per nome qui sotto.")
+        return redirect(reverse("security:persone_utenti") + (f"?q={upn.split('@')[0]}" if upn else ""))
+    return redirect("security:persona_utente", pk=u.pk)
+
+
+@require_POST
+def persone_aggiorna(request):
+    """«Aggiorna ora»: mette in coda la lettura da Microsoft 365."""
+    if not can_manage_security_config(request.user):
+        return _denied(request)
+    from .services import letture
+
+    ok, testo = letture.accoda("persone_m365", request.user)
+    (messages.success if ok else messages.warning)(request, testo if not ok else "Lettura da Microsoft 365 in coda: tra qualche minuto i dati sono aggiornati.")
+    return redirect(request.POST.get("next") or reverse("security:persone_utenti"))
+
+
+# --- Gruppi -------------------------------------------------------------------------------------
+
+def persone_gruppi(request):
+    if not can_view_security_center(request.user):
+        return _denied(request)
+    codice = request.GET.get("f", "tutti")
+    codice = codice if codice in dict(svc.FILTRI_GRUPPI) else "tutti"
+    q = request.GET.get("q", "").strip()[:100]
+    elenco, conti, _totale = svc.gruppi(codice, q)
+    formato = _formato(request)
+    if formato:
+        return _esporta(
+            request, formato, nome="gruppi-m365", titolo="Gruppi Microsoft 365 ed Exchange", azione="soc_gruppi_export",
+            filtri={"filtro": dict(svc.FILTRI_GRUPPI)[codice], "cerca": q},
+            intestazioni=["Gruppo", "Indirizzo mail", "Tipo", "Team", "Dinamico", "Da AD", "Membri", "Esterni", "Proprietari", "Creato il", "Descrizione"],
+            righe=([g.nome, g.email, g.get_tipo_display(), esporta_csv.si_no(g.team), esporta_csv.si_no(g.dinamico), esporta_csv.si_no(g.da_ad),
+                    g.membri_n, g.esterni_n, ", ".join(p.get("nome", "") for p in g.proprietari or []), esporta_csv.data(g.creato_il),
+                    g.descrizione] for g in elenco),
+        )
+    ctx = {"gruppi": elenco, "codice": codice, "q": q, "totale": conti["tutti"],
+           "filtri": [{"code": c, "label": lab, "count": conti[c], "active": c == codice} for c, lab in svc.FILTRI_GRUPPI]}
+    ctx.update(_ultima(request))
+    return render(request, "security/persone/gruppi.html", ctx)
+
+
+def persone_gruppi_membri(request):
+    """Excel/CSV di tutti i membri di tutti i gruppi del filtro: una riga per gruppo e membro (il «report dei gruppi»)."""
+    if not can_view_security_center(request.user):
+        return _denied(request)
+    codice = request.GET.get("f", "tutti")
+    codice = codice if codice in dict(svc.FILTRI_GRUPPI) else "tutti"
+    q = request.GET.get("q", "").strip()[:100]
+    elenco, _c, _t = svc.gruppi(codice, q)
+    from .models import MembroGruppoM365
+
+    ids = [g.pk for g in elenco]
+    righe = []
+    for blocco in esporta_csv.a_blocchi(ids):
+        for m in MembroGruppoM365.objects.filter(gruppo_id__in=blocco).select_related("gruppo").order_by("gruppo__nome", "nome"):
+            righe.append([m.gruppo.nome, m.gruppo.email, m.gruppo.get_tipo_display(), m.nome, m.email,
+                          {"user": "Utente", "group": "Gruppo", "contact": "Contatto esterno", "device": "Dispositivo"}.get(m.tipo_membro, m.tipo_membro),
+                          esporta_csv.si_no(m.esterno), esporta_csv.data(m.visto_dal)])
+    righe.sort(key=lambda r: (str(r[0]).casefold(), str(r[3]).casefold()))
+    formato = _formato(request) or "xlsx"
+    return _esporta(request, formato, nome="membri-gruppi-m365", titolo="Membri dei gruppi Microsoft 365", azione="soc_gruppi_membri_export",
+                    filtri={"filtro": dict(svc.FILTRI_GRUPPI)[codice], "cerca": q},
+                    intestazioni=["Gruppo", "Indirizzo del gruppo", "Tipo di gruppo", "Membro", "Email", "Tipo di membro", "Esterno", "Visto dal"],
+                    righe=righe)
+
+
+def persona_gruppo(request, pk):
+    if not can_view_security_center(request.user):
+        return _denied(request)
+    g = get_object_or_404(GruppoM365, pk=pk)
+    can_manage = can_manage_security_config(request.user)
+    if request.method == "POST":
+        if not can_manage:
+            messages.error(request, "Serve il permesso di configurazione del Security Center.")
+        else:
+            g.nota = (request.POST.get("nota") or "").strip()[:4000]
+            g.save()
+            _audit(request, "soc_gruppo_nota", {"gruppo": g.nome}, oggetto=g)
+            messages.success(request, "Nota salvata.")
+        return redirect("security:persona_gruppo", pk=g.pk)
+    membri = list(g.membri.select_related("utente").order_by("nome"))
+    formato = _formato(request)
+    if formato:
+        return _esporta(request, formato, nome=f"gruppo-{(g.email or g.nome or str(g.pk)).split('@')[0]}"[:60], titolo=f"Membri di {g.nome}",
+                        azione="soc_gruppo_export", filtri={"gruppo": g.nome},
+                        intestazioni=["Membro", "Email", "Tipo", "Esterno", "Account abilitato", "Visto dal"],
+                        righe=([m.nome, m.email, m.tipo_membro, esporta_csv.si_no(m.esterno),
+                                esporta_csv.si_no(m.utente.abilitato) if m.utente else "", esporta_csv.data(m.visto_dal)] for m in membri))
+    # Gruppi che contengono questo gruppo (annidamento).
+    dentro = list(GruppoM365.objects.filter(membri__membro_id=g.entra_id, membri__tipo_membro="group").distinct())
+    utenti_ids = {p.get("id") for p in g.proprietari or []}
+    proprietari = {u.entra_id: u for u in UtenteM365.objects.filter(entra_id__in=list(utenti_ids)[:500])}
+    return render(request, "security/persone/gruppo.html", {
+        "g": g, "membri": membri, "dentro": dentro, "can_manage": can_manage,
+        "proprietari": [{"p": p, "u": proprietari.get(p.get("id"))} for p in g.proprietari or []],
+        "modifiche": list(g.modifiche.all()[:100]),
+        "cessati": [m for m in membri if m.utente and svc.cessato_attivo(m.utente)],
+        "disabilitati": sum(1 for m in membri if m.utente and not m.utente.abilitato),
+    })
+
+
+def persone_modifiche(request):
+    """Chi è entrato e uscito dai gruppi, letto confrontando le letture giornaliere."""
+    if not can_view_security_center(request.user):
+        return _denied(request)
+    giorni = int(request.GET.get("giorni")) if request.GET.get("giorni", "").isdigit() and int(request.GET["giorni"]) in MODIFICHE_GIORNI else 30
+    azione = request.GET.get("azione", "")
+    azione = azione if azione in dict(ModificaGruppoM365.AZIONI) else ""
+    q = request.GET.get("q", "").strip()[:100]
+    qs = ModificaGruppoM365.objects.filter(quando__gte=timezone.now() - timedelta(days=giorni)).select_related("gruppo")
+    if azione:
+        qs = qs.filter(azione=azione)
+    if q:
+        from django.db.models import Q
+
+        qs = qs.filter(Q(nome__icontains=q) | Q(email__icontains=q) | Q(gruppo__nome__icontains=q) | Q(gruppo__email__icontains=q))
+    formato = _formato(request)
+    if formato:
+        return _esporta(request, formato, nome="modifiche-gruppi-m365", titolo="Modifiche ai gruppi Microsoft 365", azione="soc_gruppi_modifiche_export",
+                        filtri={"giorni": giorni, "azione": dict(ModificaGruppoM365.AZIONI).get(azione, ""), "cerca": q},
+                        intestazioni=["Quando", "Gruppo", "Indirizzo del gruppo", "Membro", "Email", "Cosa"],
+                        righe=([esporta_csv.data_ora(m.quando), m.gruppo.nome, m.gruppo.email, m.nome, m.email, m.get_azione_display()] for m in qs))
+    totale = qs.count()
+    limite = 500
+    utenti = dict(UtenteM365.objects.values_list("entra_id", "pk"))
+    righe = [{"m": m, "utente_pk": utenti.get(m.membro_id)} for m in qs[:limite]]
+    ctx = {"righe": righe, "totale": totale, "limite": limite, "giorni": giorni, "giorni_scelte": MODIFICHE_GIORNI,
+           "azione": azione, "q": q, "azioni": ModificaGruppoM365.AZIONI}
+    ctx.update(_ultima(request))
+    return render(request, "security/persone/modifiche.html", ctx)
+
+
+def persona_anteprima(request, pk):
+    """Pannello laterale dall'elenco: i dati principali senza lasciare la pagina."""
+    if not can_view_security_center(request.user):
+        return _denied(request)
+    u = get_object_or_404(UtenteM365, pk=pk)
+    pcs = svc.pc_per_upn().get((u.upn or "").lower(), [])
+    g = svc.gruppi_utente(u)
+    return render(request, "security/persone/_anteprima.html", {"u": u, "pc": pcs, "gruppi": g, "problemi": svc.problemi(u, pcs)})

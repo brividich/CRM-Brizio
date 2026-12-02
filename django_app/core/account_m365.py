@@ -194,3 +194,10 @@ def esegui(*, forza: bool = False) -> dict:
 
 def ultimo_esito() -> dict | None:
     return cache.get(CACHE_KEY)
+
+
+# Abbinamento persona ↔ account riusato dalla scheda utente del SOC (security.services.persone_m365):
+# stesse chiavi (email aziendale o di notifica, login AD) del riesame degli accessi.
+persone_per_confronto = _persone
+indice_persone = _indice
+trova_persona = _trova

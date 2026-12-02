@@ -1,0 +1,90 @@
+{% extends "security/_base_soc.html" %}
+{% load static %}
+
+{% block title %}{{ g.nome }} | Security Center AI{% endblock %}
+{% block extra_head %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'security/pc-scheda.css' %}?v=20261113b">
+<link rel="stylesheet" href="{% static 'security/persone.css' %}?v=20261202a">
+{% endblock %}
+{% block page_marker %}Persone{% endblock %}
+{% block page_title %}Gruppo{% endblock %}
+
+{% block soc_content %}
+<div class="pcs">
+<section class="pcs-hero">
+  <div class="pcs-hero-id">
+    <div class="pcs-mark" aria-hidden="true"><svg class="soc-ico"><use href="#soc-i-user"/></svg><span>{% if g.tipo == "distribuzione" %}DL{% elif g.tipo == "m365" %}M365{% else %}SEC{% endif %}</span></div>
+    <div class="pcs-hero-copy">
+      <div class="pcs-kicker"><a href="{% url 'security:persone_gruppi' %}">&larr; Gruppi</a> / {{ g.get_tipo_display }}</div>
+      <div class="pcs-host">{{ g.nome }}</div>
+      <div class="pcs-model">{{ g.descrizione|default:"Nessuna descrizione in Microsoft 365" }}</div>
+      <div class="pcs-chips">
+        {% if not g.presente %}<span class="pcs-chip is-critical">Eliminato da Microsoft 365 il {{ g.sparito_il|date:"d/m/Y" }}</span>{% endif %}
+        {% if g.team %}<span class="pcs-chip">Team</span>{% endif %}
+        {% if g.dinamico %}<span class="pcs-chip" title="{{ g.regola }}">Membri dinamici</span>{% endif %}
+        {% if g.da_ad %}<span class="pcs-chip">Gestito in Active Directory</span>{% endif %}
+        {% if g.esterni_n %}<span class="pcs-chip is-warning">{{ g.esterni_n }} estern{{ g.esterni_n|pluralize:"o,i" }}</span>{% endif %}
+        {% if cessati %}<span class="pcs-chip is-critical">{{ cessati|length }} ex dipendent{{ cessati|length|pluralize:"e,i" }} attiv{{ cessati|length|pluralize:"o,i" }}</span>{% endif %}
+        {% if g.visibilita %}<span class="pcs-chip">{{ g.visibilita }}</span>{% endif %}
+      </div>
+      <dl class="pcs-tags">
+        <div><dt>Indirizzo</dt><dd class="pcs-mono">{{ g.email|default:"—" }}</dd></div>
+        <div><dt>Creato il</dt><dd>{{ g.creato_il|date:"d/m/Y"|default:"—" }}</dd></div>
+        <div><dt>Ultima lettura</dt><dd>{{ g.visto_il|date:"d/m/Y H:i"|default:"—" }}</dd></div>
+      </dl>
+    </div>
+  </div>
+  <div class="pcs-actions">
+    <a class="pcs-btn pcs-btn-primary" href="?formato=xlsx">Membri in Excel</a>
+    <a class="pcs-btn" href="?formato=pdf">PDF</a>
+    <a class="pcs-btn" href="?formato=csv">CSV</a>
+    <a class="pcs-btn" href="{% url 'security:persone_utenti' %}?gruppo={{ g.pk }}">Membri nell'elenco Utenti</a>
+  </div>
+</section>
+
+<section class="pcs-kpis" aria-label="Numeri del gruppo">
+  <div class="pcs-kpi is-success"><span>Membri</span><strong>{{ g.membri_n }}</strong><small>{% if g.membri_letti %}diretti{% else %}elenco non completo{% endif %}</small></div>
+  <div class="pcs-kpi is-{% if g.esterni_n %}warning{% else %}success{% endif %}"><span>Esterni</span><strong>{{ g.esterni_n }}</strong><small>ospiti e contatti</small></div>
+  <div class="pcs-kpi is-{% if proprietari %}success{% elif g.da_ad %}muted{% else %}warning{% endif %}"><span>Proprietari</span><strong>{{ proprietari|length }}</strong><small>{% if proprietari %}{{ proprietari.0.p.nome|truncatechars:24 }}{% else %}nessuno{% endif %}</small></div>
+  <div class="pcs-kpi is-{% if disabilitati %}warning{% else %}success{% endif %}"><span>Account disabilitati</span><strong>{{ disabilitati }}</strong><small>ancora nel gruppo</small></div>
+</section>
+
+<div class="pcs-grid-2">
+  <div class="pcs-card">
+    <div class="pcs-card-head"><div><span class="pcs-card-kicker">Chi lo gestisce</span><h2>Proprietari</h2></div></div>
+    <ul class="pcs-reasons">{% for x in proprietari %}<li>{% if x.u %}<a href="{% url 'security:persona_utente' x.u.pk %}"><span>{{ x.p.nome }} <small class="sec-muted">{{ x.p.email }}</small></span></a>{% else %}<span>{{ x.p.nome }} <small class="sec-muted">{{ x.p.email }}</small></span>{% endif %}</li>{% empty %}<li class="pcs-empty">Nessun proprietario{% if g.da_ad %}: il gruppo si gestisce in Active Directory{% endif %}.</li>{% endfor %}</ul>
+    {% if dentro %}<p class="pcs-note">Questo gruppo è a sua volta membro di: {% for d in dentro %}<a href="{% url 'security:persona_gruppo' d.pk %}">{{ d.nome }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+    {% if g.regola %}<p class="pcs-note">Regola dei membri dinamici: <span class="pcs-mono">{{ g.regola }}</span></p>{% endif %}
+  </div>
+  <div class="pcs-card">
+    <div class="pcs-card-head"><div><span class="pcs-card-kicker">Gestione del SOC</span><h2>Note</h2></div></div>
+    {% if can_manage %}
+      <form method="post" class="pu-form">{% csrf_token %}<label style="grid-column:1/-1">A cosa serve, chi lo ha chiesto, cosa controllare<textarea name="nota" rows="4" maxlength="4000">{{ g.nota }}</textarea></label><div><button class="sec-button-primary" type="submit">Salva la nota</button></div></form>
+    {% else %}<p style="white-space:pre-line;margin:0">{{ g.nota|default:"Nessuna nota." }}</p>{% endif %}
+  </div>
+</div>
+
+<div class="pcs-card">
+  <div class="pcs-card-head"><div><span class="pcs-card-kicker">Membri diretti</span><h2>{{ membri|length }} membr{{ membri|length|pluralize:"o,i" }}</h2></div></div>
+  <table class="pcs-table" data-table-enhanced="0">
+    <thead><tr><th>Membro</th><th>Email</th><th>Tipo</th><th>Account</th><th>Nel gruppo dal</th></tr></thead>
+    <tbody>
+    {% for m in membri %}
+      <tr><td>{% if m.utente %}<a href="{% url 'security:persona_utente' m.utente.pk %}"><strong>{{ m.nome }}</strong></a>{% elif m.tipo_membro == "group" %}<strong>{{ m.nome }}</strong>{% else %}{{ m.nome }}{% endif %}</td>
+        <td class="pcs-mono">{{ m.email|default:"—" }}</td>
+        <td>{% if m.esterno %}<span class="pcs-chip is-warning">esterno</span>{% elif m.tipo_membro == "user" %}utente{% elif m.tipo_membro == "contact" %}contatto{% elif m.tipo_membro == "group" %}gruppo annidato{% elif m.tipo_membro == "device" %}dispositivo{% else %}{{ m.tipo_membro }}{% endif %}</td>
+        <td>{% if m.utente %}{% if not m.utente.abilitato %}<span class="pcs-chip is-warning">disabilitato</span>{% elif m.utente.cessato_il %}<span class="pcs-chip is-critical">cessato il {{ m.utente.cessato_il|date:"d/m/Y" }}</span>{% else %}abilitato{% endif %}{% else %}—{% endif %}</td>
+        <td class="pcs-nowrap">{{ m.visto_dal|date:"d/m/Y" }}</td></tr>
+    {% empty %}<tr><td colspan="5" class="pcs-empty">{% if g.membri_letti %}Nessun membro.{% else %}Elenco dei membri non letto per intero all'ultima lettura.{% endif %}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  <p class="pcs-note">«Nel gruppo dal»: prima lettura in cui il SOC ha visto il membro (le letture partono dall'attivazione della scheda utente).</p>
+</div>
+
+<div class="pcs-card">
+  <div class="pcs-card-head"><div><span class="pcs-card-kicker">Storico</span><h2>Entrate e uscite</h2></div><a class="pcs-link" href="{% url 'security:persone_modifiche' %}?q={{ g.nome|urlencode }}&amp;giorni=365">Tutte</a></div>
+  <ul class="pcs-reasons">{% for m in modifiche %}<li><span><b class="is-{% if m.azione == 'aggiunto' %}success{% else %}warning{% endif %}">{% if m.azione == 'aggiunto' %}+{% else %}−{% endif %}</b><span><strong>{{ m.nome }}</strong> {{ m.get_azione_display|lower }} · {{ m.quando|date:"d/m/Y H:i" }} <small class="sec-muted">{{ m.email }}</small></span></span></li>{% empty %}<li class="pcs-empty">Nessuna modifica vista.</li>{% endfor %}</ul>
+  {% if modifiche|length == 100 %}<p class="pcs-note">Le 100 più recenti: le altre in «Tutte».</p>{% endif %}
+</div>
+</div>
+{% endblock %}

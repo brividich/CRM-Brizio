@@ -366,6 +366,8 @@ def search(request):
                 {"title": name, "meta": "scheda del dispositivo", "url": f"/soc/pc/?nome={quote(name)}"}
                 for name in _device_names(query)
             ] + _pc_per_identificativo(query)),
+            ("Persone", _persone(query)),
+            ("Gruppi mail", _gruppi_m365(query)),
             ("Programmi installati", _programmi(query)),
             ("Vulnerabilità", [
                 {"title": f"{f.cve} · {f.affected_product}", "meta": f"CVSS {f.cvss:.1f} · {f.exposed_devices} dispositivi".replace(".", ","), "url": f"/soc/tickets/?q={quote(f.cve)}"}
@@ -374,6 +376,25 @@ def search(request):
         ]
         groups = [(label, rows) for label, rows in groups if rows]
     return render(request, "security/search.html", {"query": query, "groups": groups, "too_short": 0 < len(query) < 2})
+
+
+def _persone(query):
+    """Account Microsoft 365 (SOC › Persone) per nome, account, mail, reparto o persona dell'anagrafica."""
+    from .models import UtenteM365
+
+    righe = UtenteM365.objects.filter(
+        Q(nome__icontains=query) | Q(upn__icontains=query) | Q(email__icontains=query) | Q(anagrafica_nome__icontains=query)
+        | Q(reparto__icontains=query) | Q(ad_sam__iexact=query)).order_by("-presente", "nome")[:SEARCH_LIMIT]
+    return [{"title": u.nome or u.upn, "meta": " · ".join(x for x in (u.upn, u.reparto, "" if u.abilitato else "disabilitato") if x),
+             "url": reverse("security:persona_utente", args=[u.pk])} for u in righe]
+
+
+def _gruppi_m365(query):
+    from .models import GruppoM365
+
+    righe = GruppoM365.objects.filter(Q(nome__icontains=query) | Q(email__icontains=query)).order_by("-presente", "nome")[:SEARCH_LIMIT]
+    return [{"title": g.nome, "meta": " · ".join(x for x in (g.email, g.get_tipo_display(), f"{g.membri_n} membri") if x),
+             "url": reverse("security:persona_gruppo", args=[g.pk])} for g in righe]
 
 
 def _programmi(query):

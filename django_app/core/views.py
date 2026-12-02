@@ -1874,7 +1874,8 @@ def _cerca_sapere(request, q: str, limite: int = 6) -> list[dict]:
 def api_global_search(request):
     """
     GET /api/search/?q=<query>
-    Ricerca globale su Dipendenti, Asset, Ticket, Kickoff/Task, OP, report CMM, FAI, Procedure, Processi qualificati, DPI, Sapere.
+    Ricerca globale su Dipendenti, Asset, Ticket, Kickoff/Task, OP, report CMM, FAI, Procedure, Processi qualificati, DPI, Sapere,
+    account e gruppi Microsoft 365 del SOC.
     Restituisce risultati raggruppati per tipo, max 5 per gruppo.
     Ogni blocco è eseguito solo se l'utente ha accesso ACL al modulo relativo.
     """
@@ -2166,6 +2167,35 @@ def api_global_search(request):
     except Exception:
         pass
 
+    # ── SOC › Persone: account e gruppi di Microsoft 365 ──────────────────────
+    # Stesso cancello delle pagine /soc/ (ACL del percorso + lettura del Security Center).
+    try:
+        if not _global_search_module_allowed(request, "/soc/persone/"):
+            raise _ModuleHidden
+        from security.models import GruppoM365, UtenteM365
+        from security.permissions import can_view_security_center
+
+        if not can_view_security_center(request.user):
+            raise _ModuleHidden
+        for u in UtenteM365.objects.filter(
+            Q(nome__icontains=q) | Q(upn__icontains=q) | Q(email__icontains=q) | Q(anagrafica_nome__icontains=q)
+        ).order_by("-presente", "nome")[:5]:
+            results.append({
+                "tipo": "account_m365",
+                "label": u.nome or u.upn,
+                "sub": " · ".join(x for x in (u.upn, u.reparto, "" if u.abilitato else "disabilitato") if x),
+                "url": reverse("security:persona_utente", args=[u.pk]),
+            })
+        for g in GruppoM365.objects.filter(Q(nome__icontains=q) | Q(email__icontains=q), presente=True).order_by("nome")[:5]:
+            results.append({
+                "tipo": "gruppo_m365",
+                "label": g.nome,
+                "sub": " · ".join(x for x in (g.email, g.get_tipo_display(), f"{g.membri_n} membri") if x),
+                "url": reverse("security:persona_gruppo", args=[g.pk]),
+            })
+    except Exception:
+        pass
+
     # ── Sapere: risorse della bacheca (documenti e self-help) e cataloghi ────
     # Stesse regole di bacheca, download e pagine /sapere/ (ruolo legacy della voce).
     try:
@@ -2186,6 +2216,8 @@ def api_global_search(request):
         "procedura": "CN-SGI · Procedure",
         "dpi": "DPI",
         "processo": "Processi qualificati",
+        "account_m365": "SOC · Persone",
+        "gruppo_m365": "SOC · Gruppi mail",
     }
     module_filter = (request.GET.get("module") or "").strip().lower()
     enriched = []
