@@ -96,6 +96,23 @@ def _programma(q: str, pn: str) -> list[dict]:
                           revisione=rev or ""))
         if len(voci) >= MAX:
             break
+    if len(voci) < MAX:
+        # Programmi delle SMO cartacee dell'archivio (dal nome del file scansionato).
+        from .models import SmoCartacea
+
+        carta = SmoCartacea.objects.filter(presente=True).exclude(programma="")
+        if pn:
+            carta = carta.filter(pn__iexact=pn)
+        if q:
+            carta = carta.filter(programma__icontains=q)
+        for c in carta.order_by("-data_file").only("programma", "data_file", "pn")[:200]:
+            if c.programma.upper() in visti:
+                continue
+            visti.add(c.programma.upper())
+            voci.append(_voce(c.programma, f"SMO cartacea · file del {c.data_file:%d/%m/%Y}" if c.data_file
+                              else "SMO cartacea", revisione=""))
+            if len(voci) >= MAX:
+                break
     return voci
 
 

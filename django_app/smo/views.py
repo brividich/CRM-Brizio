@@ -675,8 +675,94 @@ def impostazioni(request):
             return redirect("smo:impostazioni")
     else:
         form = ImpostazioniForm(instance=imp)
+    from . import archivio as arch
+    from . import tasks as smo_tasks
+
     return render(request, "smo/impostazioni.html", _ctx(request, "impostazioni", form=form,
-                                                         ruoli_campi=[form[c] for c in form.RUOLI]))
+                                                         ruoli_campi=[form[c] for c in form.RUOLI], imp=imp,
+                                                         archivio_radice=arch.radice(),
+                                                         archivio_in_corso=smo_tasks.in_corso()))
+
+
+# ── Archivio cartaceo (SMO scansionate nella cartella dei disegni) ───────────
+
+@login_required
+@require_GET
+def archivio(request):
+    from . import archivio as arch
+    from .models import SmoCartacea
+
+    g = request.GET
+    vista = "controllare" if g.get("vista") == "controllare" else "tutte"
+    q = (g.get("q") or "").strip()[:100]
+    tipo = g.get("tipo") if g.get("tipo") in SmoCartacea.Tipo.values else ""
+    base = SmoCartacea.objects.all()
+    da_controllare = base.filter(Q(presente=False) | ~Q(problemi=""))
+    qs = da_controllare if vista == "controllare" else base.filter(presente=True)
+    if q:
+        qs = qs.filter(Q(pn__icontains=q) | Q(programma__icontains=q) | Q(nome_file__icontains=q))
+    if tipo:
+        qs = qs.filter(tipo=tipo)
+    qs = qs.order_by("pn", "programma", "nome_file")
+    pagina = pagina_elenco(request, qs)
+    imp = SmoImpostazioni.attuali()
+    return render(request, "smo/archivio.html", _ctx(
+        request, "archivio", pagina=pagina, totale=pagina.paginator.count, vista=vista, q=q, tipo=tipo,
+        tipi=SmoCartacea.Tipo.choices, n_tutte=base.filter(presente=True).count(), n_controllare=da_controllare.count(),
+        n_pn=base.filter(presente=True).values("pn").distinct().count(),
+        radice=arch.radice(), imp=imp, query=_query_senza(request, "page"),
+    ))
+
+
+@login_required
+@require_GET
+def archivio_file(request, pk: int):
+    """Il file scansionato, letto dalla share. I TIF diventano PDF per vederli nel browser."""
+    from . import archivio as arch
+    from .models import SmoCartacea
+
+    s = get_object_or_404(SmoCartacea, pk=pk)
+    p = arch.percorso_file(s)
+    if p is None or not p.is_file():
+        raise Http404("Il file non è raggiungibile nella cartella dell'archivio.")
+    ext = p.suffix.lower()
+    nome = s.nome_file
+    if ext in (".tif", ".tiff"):
+        import fitz
+
+        try:
+            with fitz.open(str(p)) as img:
+                dati = img.convert_to_pdf()
+        except Exception:
+            logger.warning("SMO cartacea %s: TIF non convertito", pk, exc_info=True)
+            raise Http404("Il file TIF non si apre.")
+        resp = HttpResponse(dati, content_type="application/pdf")
+        nome = p.stem + ".pdf"
+    elif ext == ".pdf":
+        resp = FileResponse(open(p, "rb"), content_type="application/pdf")
+    else:
+        resp = FileResponse(open(p, "rb"), as_attachment=True, filename=nome)
+        return resp
+    resp["Content-Disposition"] = f'inline; filename="{nome}"'
+    resp["X-Content-Type-Options"] = "nosniff"
+    return resp
+
+
+@login_required
+@require_POST
+def archivio_leggi(request):
+    if not sv.permessi(request).impostazioni:
+        return HttpResponseForbidden("Serve il permesso «SMO - Impostazioni».")
+    from . import archivio as arch
+    from . import tasks as smo_tasks
+
+    if not arch.attivo():
+        messages.error(request, "La cartella dell'archivio non è impostata (SMO_ARCHIVIO_CARTACEO_ROOT).")
+    elif smo_tasks.accoda_lettura():
+        messages.success(request, "Lettura dell'archivio avviata: ci vogliono alcuni minuti, l'esito compare qui.")
+    else:
+        messages.info(request, "La lettura dell'archivio è già in corso.")
+    return redirect(reverse("smo:impostazioni") + "#archivio")
 
 
 @login_required

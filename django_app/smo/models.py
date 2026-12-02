@@ -252,6 +252,9 @@ class SmoImpostazioni(models.Model):
         "anagrafica.RuoloOperativo", blank=True, related_name="+", verbose_name="CQU",
         help_text="Chi verifica e chiude, o respinge (controllo qualità).")
     avvisi_email = models.BooleanField("Manda anche l'email oltre alla notifica nel portale", default=True)
+    # Ultima lettura dell'archivio cartaceo (``smo/archivio.py``).
+    archivio_letto_il = models.DateTimeField(null=True, blank=True, editable=False)
+    archivio_esito = models.TextField(blank=True, default="", editable=False)
 
     class Meta:
         verbose_name = "Impostazioni SMO"
@@ -313,3 +316,45 @@ class SmoFirma(models.Model):
 
     def __str__(self) -> str:
         return f"{self.smo_id} {self.casella} {self.nome_firmatario}"
+
+
+class SmoCartacea(models.Model):
+    """Una SMO cartacea scansionata nell'archivio dei disegni (``settings.SMO_ARCHIVIO_CARTACEO_ROOT``).
+
+    Solo dati certi, ricavati dal percorso e dal file: P/N = nome della cartella, programma = nome del file
+    quando segue lo schema dei programmi (es. ``DM3-0112-R0-2``), data e dimensione del file sulla share.
+    Il contenuto scritto a mano non viene letto. Quello che non si ricava con certezza va in ``problemi``
+    (elenco «Da controllare»), mai in un campo.
+    """
+
+    class Tipo(models.TextChoices):
+        CARTELLA_SMO = "smo", "Cartella SMO del P/N (PDF)"
+        STORICA = "storica", "Scheda storica <P/N>_SMO"
+
+    percorso = models.CharField(max_length=440, unique=True, help_text="Relativo alla radice dell'archivio.")
+    pn = models.CharField("P/N (cartella)", max_length=100, db_index=True)
+    nome_file = models.CharField(max_length=255)
+    tipo = models.CharField(max_length=8, choices=Tipo.choices, default=Tipo.CARTELLA_SMO)
+    programma = models.CharField("Programma (dal nome del file)", max_length=120, blank=True, default="",
+                                 db_index=True)
+    dimensione = models.BigIntegerField(default=0)
+    data_file = models.DateTimeField("Data del file sulla share", null=True, blank=True)
+    pagine = models.PositiveSmallIntegerField(null=True, blank=True)
+    # Lettura OCR dell'intestazione stampata «Scheda modifica lavorazioni»: None = non provata.
+    intestazione_letta = models.BooleanField(null=True, blank=True)
+    problemi = models.TextField(blank=True, default="", help_text="Un motivo per riga: va controllato a mano.")
+    presente = models.BooleanField(default=True, help_text="False se all'ultima lettura il file non c'era più.")
+    trovata_il = models.DateTimeField(auto_now_add=True)
+    controllata_il = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["pn", "nome_file"]
+        verbose_name = "SMO cartacea"
+        verbose_name_plural = "SMO cartacee"
+
+    def __str__(self) -> str:
+        return self.percorso
+
+    @property
+    def elenco_problemi(self) -> list[str]:
+        return [r for r in self.problemi.splitlines() if r.strip()]

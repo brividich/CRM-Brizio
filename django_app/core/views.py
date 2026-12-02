@@ -1874,7 +1874,8 @@ def _cerca_sapere(request, q: str, limite: int = 6) -> list[dict]:
 def api_global_search(request):
     """
     GET /api/search/?q=<query>
-    Ricerca globale su Dipendenti, Asset, Ticket, Kickoff/Task, OP, report CMM, FAI, Procedure, Processi qualificati, DPI, Sapere,
+    Ricerca globale su Dipendenti, Asset, Ticket, Kickoff/Task, OP, report CMM, SMO (anche cartacee), FAI, Procedure,
+    Processi qualificati, DPI, Sapere,
     account e gruppi Microsoft 365 del SOC.
     Restituisce risultati raggruppati per tipo, max 5 per gruppo.
     Ogni blocco è eseguito solo se l'utente ha accesso ACL al modulo relativo.
@@ -2141,6 +2142,35 @@ def api_global_search(request):
                                                 f"{r.fuori} fuori" if r.fuori else "in tolleranza"])),
                 "preview": r.programma,
                 "url": reverse("produzione:report_cmm", args=[r.pk]),
+            })
+    except Exception:
+        pass
+
+    # ── SMO (MOD.003): schede del portale e scansioni dell'archivio cartaceo ──
+    try:
+        if not _global_search_module_allowed(request, "/smo/"):
+            raise _ModuleHidden
+        from smo.models import SchedaModifica, SmoCartacea
+
+        for s in (SchedaModifica.objects
+                  .filter(Q(numero__icontains=q) | Q(pn__icontains=q) | Q(programma__icontains=q)
+                          | Q(descrizione__icontains=q))
+                  .order_by("-anno", "-progressivo")[:5]):
+            results.append({
+                "tipo": "smo",
+                "label": f"{s.numero} · {s.pn}",
+                "sub": " · ".join(filter(None, [s.get_stato_display(), s.programma])),
+                "preview": (s.descrizione or "")[:160],
+                "url": reverse("smo:dettaglio", args=[s.pk]),
+            })
+        for c in (SmoCartacea.objects.filter(presente=True)
+                  .filter(Q(pn__icontains=q) | Q(programma__icontains=q) | Q(nome_file__icontains=q))
+                  .order_by("pn", "programma", "nome_file")[:5]):
+            results.append({
+                "tipo": "smo",
+                "label": f"{c.pn} · {c.programma or c.nome_file}",
+                "sub": "SMO cartacea" + (f" · file del {c.data_file:%d/%m/%Y}" if c.data_file else ""),
+                "url": reverse("smo:archivio_file", args=[c.pk]),
             })
     except Exception:
         pass

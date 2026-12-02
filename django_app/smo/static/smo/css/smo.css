@@ -142,10 +142,18 @@
 .smo-guida dl { display:grid; grid-template-columns:minmax(140px,220px) minmax(0,1fr); gap:6px 16px; margin:0 0 10px; }
 .smo-guida dt { font-weight:700; font-size:13.5px; color:#0f172a; }
 .smo-guida dd { margin:0; }
+/* Archivio cartaceo: P/N, programma, file (+ motivi), pagine, data del file */
+.smo-row.smo-row-arch { grid-template-columns:160px 170px minmax(240px,3fr) 70px 110px; align-items:start; }
+.smo-row-arch .smo-late { font-size:12px; margin-top:3px; }
 
 @media (max-width:900px) {
   .smo-row { grid-template-columns:130px minmax(0,1fr) 92px; }
   .smo-row > :nth-child(2), .smo-row > :nth-child(4), .smo-row > :nth-child(5), .smo-row > :nth-child(6) { display:none; }
+  .smo-row.smo-row-arch { grid-template-columns:120px minmax(0,1fr) 84px; }
+  .smo-row-arch > :nth-child(2) { display:block; grid-column:2; }
+  .smo-row-arch > :nth-child(3) { grid-column:1 / -1; }
+  .smo-row-arch > :nth-child(4) { display:none; }
+  .smo-row-arch > :nth-child(5) { display:block; }
   .smo-check-tipo { grid-template-columns:1fr; }
   .smo-campi { grid-template-columns:1fr; }
   .smo-campi dt { border-bottom:0; padding-bottom:0; }

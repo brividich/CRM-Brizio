@@ -970,6 +970,9 @@ TESSDATA_PREFIX = env("TESSDATA_PREFIX", "")
 PRODUZIONE_REPORT_CMM_ROOT = env("PRODUZIONE_REPORT_CMM_ROOT", r"\\novisrv\Area Controllo\Collaudo")
 # Minuti di lettura per ogni giro pianificato (il resto al giro dopo).
 PRODUZIONE_REPORT_CMM_MINUTI = int(env("PRODUZIONE_REPORT_CMM_MINUTI", "15") or "15")
+# Archivio delle SMO cartacee (MOD.003 scansionati): <radice>\<P/N>\SMO\*.pdf e <radice>\<P/N>\<P/N>_SMO.tif.
+# Il portale la legge soltanto (pulsante in Impostazioni SMO). Vuota = funzione spenta.
+SMO_ARCHIVIO_CARTACEO_ROOT = env("SMO_ARCHIVIO_CARTACEO_ROOT", r"\\novisrv\Area Produzione\DISEGNI")
 # Radici UNC CONSENTITE per gli allegati "collegati" (modalità share = single source of
 # truth: il PDF resta sul master aziendale, il portale lo serve on-demand). La view di
 # download serve SOLO file dentro queste radici (allowlist + anti-traversal). Più radici

@@ -40,7 +40,9 @@ APP_INFO: dict[str, tuple[str, str, str]] = {
     "smo": ("Operations", "#ea580c", "SMO - Schede modifica lavorazione (MOD.003): scheda con articolo, tipologia (attrezzatura, programma, ciclo), "
             "motivazione, descrizione, metodo di controllo, tre firme (redattore, esecutore, CQU) e collegamenti a NC/azioni correttive "
             "di Gestione anomalie e a quote CMM; eventi immutabili, allegati cifrati, firme con le immagini del Registro timbri "
-            "(SmoFirma), impostazioni (ruoli dell'anagrafica che firmano ogni casella, scadenze)"),
+            "(SmoFirma), impostazioni (ruoli dell'anagrafica che firmano ogni casella, scadenze); archivio delle SMO cartacee "
+            "scansionate letto dalla cartella dei disegni (SmoCartacea: P/N, programma dal nome del file, data e pagine del file, "
+            "motivi da controllare)"),
     "presenti": ("Persone e HR", "#16a34a", "Presenti in azienda dalle timbrature Solari e esterni dal GuestPortal (letti, non copiati): "
                  "appelli di evacuazione con le persone contate, avvisi delle uscite non timbrate"),
     "notizie": ("Persone e HR", "#fbbf24", "Comunicazioni e letture"),
@@ -102,6 +104,13 @@ CONNESSIONI_ESTERNE: list[dict] = [
         "chi": "Controllo dimensionale → Andamento quote, report CMM nelle schede P/N e OP; Gestione anomalie → pannello «Dal report CMM (PDF)» aperto da un report dell'archivio.",
         "config": "PRODUZIONE_REPORT_CMM_ROOT (vuota = spenta), PRODUZIONE_REPORT_CMM_MINUTI; lavoro pianificato produzione_report_cmm_giro; statistiche e indici nella manutenzione notturna di tutto il database (db_maintenance, 00:30); misure CMM in cluster (report_id, id) compresse PAGE; lettura NTFS+SMB per l'utente del portale e di qcluster.",
         "controllo": "Andamento quote di un P/N: «Cartella non leggibile» o «Report letti il …»; manage.py leggi_report_cmm --pn <P/N>.",
+    },
+    {
+        "nome": "Cartella dei disegni (archivio SMO cartacee)",
+        "cosa": "Cartella di rete dei disegni, una cartella per P/N. L'HUB la legge soltanto, su richiesta: i file in <P/N>\\SMO e le schede <P/N>_SMO (anche in File) diventano righe di smo_smocartacea con P/N, programma dal nome del file, data e pagine; l'OCR guarda solo se la prima pagina ha l'intestazione stampata. Il PDF resta sulla share e si apre dal portale.",
+        "chi": "SMO → Archivio cartaceo, scheda P/N (sezione SMO), suggerimenti del programma nella Nuova SMO, Ctrl+K, assistente AI.",
+        "config": "SMO_ARCHIVIO_CARTACEO_ROOT (vuota = spenta), TESSERACT_CMD/TESSDATA_PREFIX per l'OCR (facoltativo); lavoro django-q smo.tasks.run_leggi_archivio dal pulsante «Leggi l'archivio» delle Impostazioni SMO; lettura NTFS+SMB per l'utente del portale e di qcluster.",
+        "controllo": "Impostazioni SMO › Archivio cartaceo: esito dell'ultima lettura («Cartella dell'archivio non raggiungibile» se manca l'accesso).",
     },
     {
         "nome": "Cartella di rete degli attestati (Formazione)",
