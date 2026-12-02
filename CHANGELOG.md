@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Asset › Proponi acronimi impara dagli acronimi già salvati
+- Gli asset «Senza proposta» ricevono una proposta dalle regole degli acronimi già salvati: numero interno (Int.C8 → C8), fine del codice asset (IE-UPS → UPS), nome (PCMDEI), prefisso + numero interno o nel nome (CR114, CR205 → CR215). Con almeno 2 esempi nella categoria la riga è spuntata; numero interno e fine codice con almeno 3 esempi altrove valgono anche nelle altre categorie, con l'avviso «Regola di altre categorie: controlla». Mai una sigla già usata. Sotto il campo compare da dove viene la proposta. Sui dati di produzione del 02/12: da 326 senza proposta a 182 (144 proposte, 94 già spuntate).
+- File: `assets/services/acronimi.py`, `assets/templates/assets/pages/acronimi_proponi.html`, `assets/templates/assets/pages/guida.html`, `core/guide_moduli/contenuti/assets.py`, `docs/moduli/assets.md`, test `assets/tests_acronimo.py`.
+
 ### Centrale di comando: server Windows, errori nei log e invii in sospeso
 - Nuovo riquadro «Server Windows»: servizi IIS, SQL Server e SQL Server Agent, esito dell'ultimo giro di ogni attività pianificata di Windows del portale (cartella `\PortaleNovicrom`: backup, motore dei lavori e sorveglianza, raccoglitori, riavvio IIS), righe di errore nei log delle ultime 24 ore. Pagina di dettaglio Monitoring → «🖥️ Server Windows» (`/admin-portale/monitoring/server-windows/`) con «Aggiorna ora».
 - La lettura la fa il lavoro `monitoring_server_windows` ogni 10 minuti (PowerShell + scansione degli ultimi 4 MB di ogni log) e la salva in cache: la pagina non lancia PowerShell. Per i log si contano le righe ERROR/CRITICAL e i Traceback (uno per errore) e si mostrano le ultime 5 righe utili, accorciate.
