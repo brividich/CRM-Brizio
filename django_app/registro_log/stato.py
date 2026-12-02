@@ -210,7 +210,8 @@ def semaforo(f: dict | None = None) -> dict:
         ok, nota = None, f"Non dovuta per il {anno}: la raccolta è partita dopo."
     controlli.append(_controllo("verifica", "Verifica annuale degli amministratori", ok, nota,
                                 _url("registro_log_verifica", anno=anno)))
-    return {"controlli": controlli, "a_posto": sum(1 for c in controlli if c["ok"] is not False),
+    return {"controlli": controlli, "a_posto": sum(1 for c in controlli if c["ok"] is True),
+            "non_valutabili": sum(1 for c in controlli if c["ok"] is None),
             "totale": len(controlli), "da_sistemare": sum(1 for c in controlli if c["ok"] is False)}
 
 
@@ -251,7 +252,7 @@ def da_guardare(giorni: int = GIORNI_DA_GUARDARE, quanti: int = QUANTI_DA_GUARDA
 
     base = silenzi.escludi(EventoRegistro.objects.filter(quando__gte=timezone.now() - timedelta(days=giorni))
                            .exclude(categoria__in=regole.CATEGORIE_RISERVATE))
-    importanti = base.filter(Q(gravita__in=("high", "warning")) | Q(privilegiato=True, fuori_orario=True))
+    importanti = base.filter(consulta.Q_IMPORTANTI)
     gruppi = (importanti.values("categoria", "account", "host")
               .annotate(n=Count("id"), ultimo=Max("quando"), ultimo_id=Max("id"),
                         critici=Count("id", filter=Q(gravita="high")), fuori=Count("id", filter=Q(fuori_orario=True)))
@@ -264,8 +265,9 @@ def da_guardare(giorni: int = GIORNI_DA_GUARDARE, quanti: int = QUANTI_DA_GUARDA
         righe.append({
             **g, "etichetta": etichetta, "host_breve": (g["host"] or "").split(".")[0],
             "spiegazione": " ".join(x for x in (s["cosa"], s["fare"]) if x),
-            "url": url_consulta({"giorni": str(giorni), "righe": "tutte", "categoria": g["categoria"],
-                                 "account": g["account"], "host": g["host"]}),
+            # Stessi vincoli del conteggio: solo gli importanti, account e sistema esatti (anche vuoti).
+            "url": url_consulta({"giorni": str(giorni), "righe": "tutte", "vista": "importanti", "esatto": "1",
+                                 "categoria": g["categoria"], "account": g["account"] or "", "host": g["host"] or ""}),
         })
     return {"righe": righe, "totale": totale, "giorni": giorni, "quanti": quanti}
 

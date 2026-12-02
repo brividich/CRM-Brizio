@@ -54,12 +54,26 @@ def _varianti(nomi) -> list[str]:
     return sorted(out)
 
 
-def _raccogli(alert_q: Q, tipo: str, chiavi: list[str]) -> dict:
+# Alert del Registro accessi nati da file, stampe e USB (dati «riservati», R12): solo per chi consulta il registro.
+MOTIVI_RISERVATI = ("file_massivi",)
+
+
+def _riservato(alert) -> bool:
+    from registro_log.ciclo import EVENT_TYPE
+
+    ev = alert.event
+    return (ev is not None and ev.event_type == EVENT_TYPE
+            and str((ev.payload or {}).get("motivo") or "") in MOTIVI_RISERVATI)
+
+
+def _raccogli(alert_q: Q, tipo: str, chiavi: list[str], *, riservati: bool = True) -> dict:
     from security.models import SecurityAlert, SecurityIncident, SecurityRemediationTicket
 
     da = timezone.now() - timedelta(days=GIORNI)
-    alert = list(SecurityAlert.objects.filter(alert_q, created_at__gte=da).select_related("source")
+    alert = list(SecurityAlert.objects.filter(alert_q, created_at__gte=da).select_related("source", "event")
                  .order_by("-created_at", "-id").distinct()[:MASSIMO])
+    if not riservati:
+        alert = [a for a in alert if not _riservato(a)]
     ids = [a.pk for a in alert]
     ticket_q = Q(soggetti__tipo=tipo, soggetti__chiave__in=chiavi) if chiavi else Q(pk__in=[])
     if ids:
@@ -101,9 +115,12 @@ def per_pc(nome: str, assets=(), host_registro=()) -> dict:
     return _raccogli(alert_q, "pc", [chiave("pc", nome)] if chiave("pc", nome) else [])
 
 
-def per_account(nomi) -> dict:
-    """Segnalazioni che riguardano una persona, per tutti i suoi account (UPN, account AD, alias)."""
+def per_account(nomi, *, riservati: bool = False) -> dict:
+    """Segnalazioni che riguardano una persona, per tutti i suoi account (UPN, account AD, alias).
+
+    ``riservati``: anche gli alert nati da file, stampe e USB (solo per chi può consultare il registro accessi).
+    """
     v = _varianti(nomi)
     alert_q = Q(event__payload__upn__in=v) | Q(event__payload__account__in=v) if v else Q(pk__in=[])
     chiavi = sorted({chiave("account", n) for n in nomi if (n or "").strip()})
-    return _raccogli(alert_q, "account", chiavi)
+    return _raccogli(alert_q, "account", chiavi, riservati=riservati)

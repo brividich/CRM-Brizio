@@ -934,7 +934,8 @@ REGOLE_SYSLOG: tuple[RegolaSyslog, ...] = (
     RegolaSyslog(_r(r"(?:Failed|Unsuccessful) (?P<cosa>Browser|SSH|Remote Console|XML|RIBCL|Redfish|IPMI|Serial) login(?: attempt)?"
                     r"(?:.*?user(?:name)?:? (?P<utente>[^\s,.]+))?(?:.*?IP [Aa]ddress:? " + _IP + r")?"),
                  "accesso_fallito", "Accesso all'iLO non riuscito", "ko", True),
-    RegolaSyslog(_r(r"(?P<cosa>(?:Added|Modified|Deleted|Removed) (?:user|local user|directory group)[^.]{0,80}?)(?: by (?P<utente>[^\s.]+))?\.?$"),
+    # Esclusi i messaggi del NAS («User [admin] deleted user [bob].»): li prende la regola Synology con l'account.
+    RegolaSyslog(_r(r"^(?!.*\bUser \[[^\]]+\] ).*?(?P<cosa>(?:Added|Modified|Deleted|Removed) (?:user|local user|directory group)[^.]{0,80}?)(?: by (?P<utente>[^\s.]+))?\.?$"),
                  "account_modificato", "Utenti dell'iLO cambiati", "", True),
     # Dell iDRAC (Lifecycle Log, USR0030/USR0031/USR0032)
     RegolaSyslog(_r(r"Successfully logged in using (?P<utente>[^,\s]+), from " + _IP + r" and (?P<cosa>[\w-]+)"),

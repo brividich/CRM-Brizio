@@ -35,10 +35,10 @@
         <tr>
           <td class="sec-title-cell"><a href="{% url 'security:pc_detail' %}?nome={{ r.nome|urlencode }}" data-preview="{% url 'security:preview_pc' %}?nome={{ r.nome|urlencode }}"><strong>{{ r.nome }}</strong></a>{% if r.accettate %}<small>{{ r.accettate }} CVE con rischio accettato</small>{% endif %}</td>
           <td class="sec-num">{% if r.patch %}<a href="{% url 'security:watchguard_pc' %}?q={{ r.nome|urlencode }}" title="Le patch mancanti di questo PC">{{ r.patch }}</a>{% if r.patch_kev %} <span class="sec-badge critical" title="Patch che correggono una CVE sfruttata (CISA KEV)">{{ r.patch_kev }} KEV</span>{% endif %}{% if r.patch_errori %} <span class="sec-badge high" title="Ultimo esito dell'installazione da console WatchGuard">{{ r.patch_errori }} fallit{{ r.patch_errori|pluralize:"a,e" }}</span>{% endif %}{% else %}0{% endif %}</td>
-          <td class="sec-num">{% if r.cve %}<a href="{% url 'security:pc_detail' %}?nome={{ r.nome|urlencode }}#cve" title="Le CVE aperte di questo PC">{{ r.cve }}</a>{% if r.cve_kev %} <span class="sec-badge critical" title="CVE sfruttate (CISA KEV)">{{ r.cve_kev }} KEV</span>{% endif %}{% else %}0{% endif %}</td>
+          <td class="sec-num">{% if r.cve %}<a href="{% url 'security:pc_detail' %}?nome={{ r.nome|urlencode }}#vulnerabilita" title="Le CVE aperte di questo PC">{{ r.cve }}</a>{% if r.cve_kev %} <span class="sec-badge critical" title="CVE sfruttate (CISA KEV)">{{ r.cve_kev }} KEV</span>{% endif %}{% else %}0{% endif %}</td>
           <td class="sec-num">{% if r.oltre %}<span class="sec-badge critical" title="{{ r.patch_oltre }} patch e {{ r.cve_oltre }} CVE oltre il termine">{{ r.oltre }}</span>{% else %}0{% endif %}</td>
           <td class="sec-nowrap" data-sort-value="{{ r.giorni|default_if_none:99999 }}">{% if r.termine %}{{ r.termine|date:"d/m/Y" }}<small class="sec-muted"> · {% if r.ritardo %}scaduto da {{ r.ritardo }} giorn{{ r.ritardo|pluralize:"o,i" }}{% elif r.giorni == 0 %}oggi{% else %}tra {{ r.giorni }} giorni{% endif %}</small>{% else %}<span class="sec-muted" title="Patch senza data di pubblicazione">—</span>{% endif %}</td>
-          <td>{% for f in r.fonti %}<span class="rl-tag">{{ f }}</span> {% endfor %}</td>
+          <td>{% for f in r.fonti %}<span class="sec-badge">{{ f }}</span> {% endfor %}</td>
         </tr>
       {% endfor %}
       </tbody>

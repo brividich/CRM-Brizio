@@ -73,7 +73,7 @@
 {% endif %}
 
 <section class="sec-panel" style="margin-top:12px" id="prodotti">
-  <div class="sec-section-head"><h2>Report prodotti</h2><span class="sec-muted sec-small">ultimi 30 · file conservati {{ mesi_file }} mesi, poi resta l'impronta</span></div>
+  <div class="sec-section-head"><h2>Report prodotti</h2><span class="sec-muted sec-small">ultimi 30 · file conservati quanto i dati da cui nascono ({% if mesi_file == mesi_file_massimo %}{{ mesi_file }}{% else %}da {{ mesi_file }} a {{ mesi_file_massimo }}{% endif %} mesi), poi resta l'impronta</span></div>
   {% if prodotti %}
   <div class="sec-table-wrap"><table class="sec-table sec-table-compact" data-table-enhanced="0">
     <thead><tr><th>Quando</th><th>Report</th><th>Periodo</th><th class="sec-num">Righe</th><th>Chi</th><th>Impronta del contenuto</th><th><span class="sr-only">File</span></th></tr></thead>

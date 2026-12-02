@@ -321,7 +321,7 @@ class Scrittore:
     def scrivi(self, fonte_id: int | None, dati: dict, ricevuto: datetime | None = None,
                flusso: str = TUTTO) -> tuple[date, int]:
         ricevuto = ricevuto or timezone.now()
-        giorno = timezone.localdate(ricevuto)
+        giorno = self._giorno_di_scrittura(timezone.localdate(ricevuto), flusso)
         if giorno != self._giorno:
             # Giorno nuovo: si chiudono i file degli altri giorni (il ciclo li comprime e li sigilla).
             for fl in [fl for fl, f in self._aperti.items() if f.giorno != giorno]:
@@ -335,6 +335,9 @@ class Scrittore:
         x = hash_riga(f.ultimo, corpo)
         try:
             f.fh.write(canonica({**corpo, "x": x}) + "\n")
+            # Subito al sistema: se la scrittura fallisce si perde al massimo questa riga, non le righe
+            # già annotate come scritte (consultazioni, Microsoft 365, voci del catalogo) ferme nel buffer.
+            f.fh.flush()
         except Exception:
             # Riga forse scritta a metà: si chiude il file, alla prossima scrittura _riprendi la toglie.
             fh, f.fh = f.fh, None
@@ -346,6 +349,24 @@ class Scrittore:
             raise
         f.n, f.ultimo = n, x
         return giorno, n
+
+    def _giorno_di_scrittura(self, giorno: date, flusso: str) -> date:
+        """Il giorno del file in cui scrivere: mai un giorno già passato e già chiuso.
+
+        Una riga ricevuta prima di mezzanotte e scritta dopo (o rimasta in coda una notte) va nel giorno in
+        corso: il file del suo giorno potrebbe essere già compresso e sigillato, e un file nuovo accanto al
+        sigillo resterebbe fuori dal sigillo, dalla copia e dalla conservazione. L'ora vera resta nella riga.
+        """
+        if self._giorno is not None and giorno < self._giorno:
+            return self._giorno
+        oggi = timezone.localdate()
+        if giorno < oggi:
+            from .models import SigilloGiorno
+
+            if percorso_gz(giorno, self.base, flusso).exists() or SigilloGiorno.objects.filter(
+                    giorno=giorno, flusso=flusso).exists():
+                return oggi
+        return giorno
 
     @staticmethod
     def _chiudi_file(f: _FileAperto) -> None:
@@ -492,7 +513,7 @@ def sigilla(giorno: date, flusso: str = TUTTO):
     log_action(None, "registro_log_sigillo", "registro_log", {
         "giorno": giorno.isoformat(), "flusso": flusso, "righe": s.righe, "sha256_file": s.sha256_file,
         "hash_sigillo": s.hash_sigillo, "versione": s.versione,
-    })
+    }, oggetto_tipo=OGGETTO_AUDIT, oggetto_id=f"{giorno:%Y-%m-%d}|{flusso}")
     return s
 
 
@@ -549,6 +570,33 @@ def _giorni_su_disco(base: Path | None = None, flusso: str | None = None) -> lis
     return sorted(set().union(*per.values())) if per else []
 
 
+OGGETTO_AUDIT = "registro_log.sigillo"
+
+
+def _era_con_chiave(s) -> bool:
+    """True se l'audit del portale dice che il sigillo di quel giorno e flusso era stato creato con la chiave (v2).
+
+    Seconda àncora contro il declassamento: chi riscrive file e sigilli senza la chiave può rifarli solo v1,
+    ma la voce dell'audit (catena mensile propria) resta v2.
+    """
+    from core.models import AuditLog
+
+    flusso = s.flusso or TUTTO
+    voci = AuditLog.objects.filter(azione="registro_log_sigillo", oggetto_tipo=OGGETTO_AUDIT,
+                                   oggetto_id=f"{s.giorno:%Y-%m-%d}|{flusso}")
+    if not voci.exists():
+        # Voci di prima dell'aggancio all'oggetto: si cercano nei giorni dopo quello sigillato.
+        inizio = timezone.make_aware(datetime.combine(s.giorno, datetime.min.time()))
+        voci = AuditLog.objects.filter(azione="registro_log_sigillo", oggetto_tipo="",
+                                       created_at__gte=inizio, created_at__lt=inizio + timedelta(days=60))
+    for d in voci.values_list("dettaglio", flat=True):
+        d = d or {}
+        if (d.get("giorno") == s.giorno.isoformat() and (d.get("flusso") or TUTTO) == flusso
+                and d.get("versione") == VERSIONE_HMAC):
+            return True
+    return False
+
+
 def verifica_sigillo(s) -> tuple[bool, str]:
     """Ricontrolla un giorno di un flusso: file presente, impronta del file, catena delle righe, sigillo."""
     if s.eliminato_il:
@@ -560,6 +608,13 @@ def verifica_sigillo(s) -> tuple[bool, str]:
         precedente_atteso = prima.hash_sigillo
     if s.hash_precedente != precedente_atteso:
         return False, "Il collegamento con il giorno prima non torna: la catena dei giorni è rotta."
+    if (s.versione or VERSIONE) == VERSIONE:
+        # Da un sigillo con chiave non si torna indietro: un v1 dopo un v2, o un v1 che l'audit ricorda v2,
+        # è un sigillo rifatto da chi non aveva la chiave.
+        if prima is not None and prima.versione == VERSIONE_HMAC:
+            return False, "Sigillo senza chiave (v1) dopo un sigillo con chiave (v2): è stato rifatto senza la chiave."
+        if chiave_sigillo() and _era_con_chiave(s):
+            return False, "Sigillo senza chiave (v1), ma l'audit del portale lo registra creato con la chiave (v2): è stato rifatto."
     try:
         atteso = hash_sigillo(s.giorno, s.righe, s.hash_ultima_riga, s.sha256_file, s.hash_precedente,
                               s.versione or VERSIONE, flusso)
@@ -789,8 +844,8 @@ def q_catalogo(flusso: str):
     syslog = list(FonteLog.objects.filter(tipo=FonteLog.TIPO_SYSLOG).values_list("pk", flat=True))
     apparati = Q(fonte_id__in=syslog, account="")
     storico = {
-        flussi.ADS: ads,
-        flussi.RISERVATI: riservati & ~ads,
+        flussi.ADS: ads & ~riservati,  # file, stampe e USB restano nei riservati anche se di un amministratore
+        flussi.RISERVATI: riservati,
         flussi.APPARATI: apparati & ~ads & ~riservati,
         flussi.ACCESSI: ~ads & ~riservati & ~apparati,
     }[flusso]

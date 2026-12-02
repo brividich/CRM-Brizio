@@ -4,10 +4,10 @@ Il raccoglitore classifica ogni riga **prima** di scriverla (:func:`classifica`)
 giorno del suo flusso, con catena e sigillo propri. L'ordine delle regole conta:
 
 1. consultazioni del registro (righe scritte dal portale) → ``consultazioni``;
-2. un account privilegiato in AD o nell'elenco degli amministratori di sistema, o un accesso amministrativo
+2. file, stampe, USB → ``riservati``, anche se li fa un amministratore (R12);
+3. un account privilegiato in AD o nell'elenco degli amministratori di sistema, o un accesso amministrativo
    per natura (console di un apparato, ``sa`` di SQL Server, amministratore del portale) → ``ads``;
-3. operazioni amministrative (account, gruppi, servizi, audit, registro cancellato, configurazioni) → ``ads``;
-4. file, stampe, USB → ``riservati``;
+4. operazioni amministrative (account, gruppi, servizi, audit, registro cancellato, configurazioni) → ``ads``;
 5. syslog senza un account riconosciuto → ``apparati``;
 6. tutto il resto (accessi, uscite, tentativi falliti degli utenti) → ``accessi``.
 
@@ -105,15 +105,17 @@ def classifica(dati: dict, idx, privilegiati, *, syslog: bool) -> str:
         x = dati.get("dati") or {}
         nomi.update(str(x.get(c) or "") for c in CAMPI_ACCOUNT)
     nomi = {nome_breve(n) for n in nomi} - {"", "-"}
+    categoria = idx.categoria if idx is not None else ""
+    # File, stampe e USB vanno nei «riservati» anche se li fa un amministratore (R12): durata e accesso
+    # sono quelli dei dati riservati, non quelli delle attività amministrative.
+    if categoria in regole.CATEGORIE_RISERVATE or (not syslog and _riservato_grezzo(dati)):
+        return RISERVATI
     if privilegiati and nomi & set(privilegiati):
         return ADS
     if idx is not None and getattr(idx, "amministrativo", False):
         return ADS  # console di un apparato, sa di SQL Server, amministratore del portale
-    categoria = idx.categoria if idx is not None else ""
     if categoria in CATEGORIE_ADS:
         return ADS
-    if categoria in regole.CATEGORIE_RISERVATE or (not syslog and _riservato_grezzo(dati)):
-        return RISERVATI
     if syslog and not (idx is not None and idx.account):
         return APPARATI
     return ACCESSI
@@ -139,7 +141,11 @@ def limite(flusso: str, oggi, imp=None):
     """Primo giorno da tenere: i giorni prima sono oltre la conservazione del flusso."""
     from datetime import timedelta
 
-    return oggi - timedelta(days=round(mesi(flusso, imp) * 30.44))
+    from dateutil.relativedelta import relativedelta
+
+    # Mesi di calendario e un giorno di margine: il giorno più vecchio tenuto ha sempre compiuto
+    # tutti i mesi scelti anche nelle sue ultime ore (Garante: «non inferiore a sei mesi»).
+    return oggi - relativedelta(months=mesi(flusso, imp)) - timedelta(days=1)
 
 
 def tabella(imp=None) -> list[dict]:

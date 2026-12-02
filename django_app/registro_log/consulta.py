@@ -24,6 +24,7 @@ FILTRI_RAPIDI = (
     ("ads", "Solo amministratori"),
     ("fuori", "Fuori orario"),
     ("critici", "Critici"),
+    ("importanti", "Da guardare"),
 )
 ESITI = (("", "Tutti"), ("ok", "Riusciti"), ("ko", "Non riusciti"))
 # Link vecchi (?vista=falliti, ?vista=modifiche): ora sono sezioni.
@@ -31,6 +32,8 @@ VISTE_DIVENTATE_SEZIONI = {"falliti": "falliti", "modifiche": "account"}
 LIMITE_EXPORT = 20000  # righe massime in un file scaricato (scritto in testa al file)
 LIMITE_PDF = 2000  # il PDF è per leggere: oltre, Excel o CSV
 TIPI_CHI = {"account": "Persona", "pc": "PC", "ip": "Indirizzo IP"}
+# «Da guardare»: critici e da guardare, o amministratori fuori orario. Lo usano la Panoramica e la Consulta.
+Q_IMPORTANTI = Q(gravita__in=("high", "warning")) | Q(privilegiato=True, fuori_orario=True)
 
 
 @dataclass
@@ -48,6 +51,8 @@ class Filtri:
     testo: str = ""  # ricerca libera, quando la casella non individua nessuno
     silenziati: bool = False
     tipo_chi: str = ""  # account | pc | ip
+    # ?esatto=1: account e sistema esattamente come scritti, anche vuoti (le righe di «Da guardare»)
+    esatto: bool = False
     extra: dict = field(default_factory=dict)
 
     def parametri(self) -> dict:
@@ -62,6 +67,10 @@ class Filtri:
             p["q"] = self.chi or self.testo
         if self.silenziati:
             p["silenziati"] = "1"
+        if self.esatto:
+            p["esatto"] = "1"
+            p["account"] = self.accounts[0] if self.accounts else ""
+            p["host"] = self.host
         return p
 
 
@@ -132,6 +141,10 @@ def filtri_da(get) -> Filtri:
     f.account = ", ".join(f.accounts)
     f.host = (get.get("host") or "").strip()[:255]
     f.silenziati = get.get("silenziati") == "1"
+    f.esatto = get.get("esatto") == "1"
+    if f.esatto:
+        f.accounts = f.accounts[:1]
+        f.account = ", ".join(f.accounts)
     chi = (get.get("chi") or "").strip()[:150]
     q = (get.get("q") or "").strip()[:150]
     if chi:
@@ -170,6 +183,8 @@ def applica(qs, f: Filtri, *, con_sezione: bool = True):
         qs = qs.filter(fuori_orario=True, categoria__in=("accesso", "accesso_privilegiato"))
     elif f.vista == "critici":
         qs = qs.filter(gravita="high")
+    elif f.vista == "importanti":
+        qs = qs.filter(Q_IMPORTANTI)
     if f.categoria:
         qs = qs.filter(categoria=f.categoria)
     if f.fonte:
@@ -178,10 +193,13 @@ def applica(qs, f: Filtri, *, con_sezione: bool = True):
         qs = qs.filter(esito=f.esito)
     # Stesse condizioni dei riquadri delle schede PC e persona (registro_log/schede.py):
     # l'account vale anche come DOMINIO\nome, il sistema anche col nome completo NOME.dominio.
-    if f.accounts:
-        qs = qs.filter(schede.condizione_account(f.accounts))
-    if f.host:
-        qs = qs.filter(schede.condizione_host(f.host))
+    if f.esatto:
+        qs = qs.filter(account=f.accounts[0] if f.accounts else "", host=f.host)
+    else:
+        if f.accounts:
+            qs = qs.filter(schede.condizione_account(f.accounts))
+        if f.host:
+            qs = qs.filter(schede.condizione_host(f.host))
     if f.chi:
         qs = qs.filter(condizione_chi(f.chi, f.tipo_chi)[2])
     if f.testo:
@@ -222,10 +240,14 @@ def descrizione(f: Filtri, *, righe: int | None = None, limite: int | None = Non
         parti.append(f"{TIPI_CHI.get(f.tipo_chi, 'Persona')}: {f.chi}")
     if f.testo:
         parti.append(f"Testo cercato: {f.testo}")
-    if f.account:
-        parti.append(f"Account: {f.account}")
-    if f.host:
-        parti.append(f"Sistema: {f.host}")
+    if f.esatto:
+        parti.append(f"Account esatto: {f.account or 'nessuno'}")
+        parti.append(f"Sistema esatto: {f.host or 'nessuno'}")
+    else:
+        if f.account:
+            parti.append(f"Account: {f.account}")
+        if f.host:
+            parti.append(f"Sistema: {f.host}")
     parti.append("silenziati compresi" if f.silenziati else "senza gli eventi silenziati")
     parti.append("senza file, stampe e USB (solo nelle indagini)")
     if righe is not None:

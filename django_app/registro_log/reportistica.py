@@ -39,18 +39,24 @@ class Report:
     formati: tuple = ("pdf", "xlsx")
     # Il report controlla gli amministratori: l'invio programmato rifiuta i loro indirizzi.
     controlla_ads: bool = False
+    # Flussi da cui legge i dati: il file prodotto si tiene quanto il più breve di questi (R11).
+    flussi: tuple = (flussi.ADS,)
 
 
 REPORT = (
-    Report("falliti", "Accessi non riusciti", "Tentativi falliti e account bloccati su dispositivi, server, apparati, SQL Server e Microsoft 365."),
+    Report("falliti", "Accessi non riusciti", "Tentativi falliti e account bloccati su dispositivi, server, apparati, SQL Server e Microsoft 365.",
+           flussi=(flussi.ADS, flussi.ACCESSI, flussi.APPARATI)),
     Report("ads", "Attività degli amministratori", "Tutto ciò che hanno fatto gli account privilegiati e gli amministratori di sistema nominati.", controlla_ads=True),
     Report("privilegi", "Modifiche ad account e gruppi privilegiati", "Account creati, eliminati, modificati; gruppi di amministratori, GPO, criteri del dominio.", controlla_ads=True),
-    Report("share", "Share negate", "Accessi negati alle cartelle condivise, per persona e cartella."),
+    Report("share", "Share negate", "Accessi negati alle cartelle condivise, per persona e cartella.",
+           flussi=(flussi.ADS, flussi.ACCESSI, flussi.RISERVATI)),
     Report("integrita", "Integrità e continuità dell'archivio", "Sigilli per giorno e flusso, verifiche, copie e interruzioni della raccolta.", controlla_ads=True),
-    Report("consultazioni", "Chi ha consultato il registro", "Ricerche, eventi aperti, export, download e modifiche al registro.", True, controlla_ads=True),
+    Report("consultazioni", "Chi ha consultato il registro", "Ricerche, eventi aperti, export, download e modifiche al registro.", True, controlla_ads=True,
+           flussi=(flussi.CONSULTAZIONI,)),
     Report("conservazione", "Conservazione e cancellazioni", "Durata per flusso, giorni eliminati a fine conservazione, operazioni di manutenzione."),
     Report("verifica", "Verifica annuale degli amministratori", "Verbale del Garante §4.4 dell'anno in cui finisce il periodo, dai riepiloghi mensili dell'archivio.", controlla_ads=True),
-    Report("pacchetto", "Pacchetto per l'auditor (zip)", "Tutti i report del periodo in PDF ed Excel, i sigilli, l'indice e il file delle impronte.", True, ("zip",), controlla_ads=True),
+    Report("pacchetto", "Pacchetto per l'auditor (zip)", "Tutti i report del periodo in PDF ed Excel, i sigilli, l'indice e il file delle impronte.", True, ("zip",), controlla_ads=True,
+           flussi=flussi.CODICI),
 )
 PER_CODICE = {r.codice: r for r in REPORT}
 TABELLARI = ("falliti", "ads", "privilegi", "share", "integrita", "consultazioni", "conservazione")
@@ -577,26 +583,51 @@ def salva(p: dict, utente: str = "", origine: str = "pagina", destinatari=()) ->
     return rp
 
 
-def mesi_file(imp=None) -> int:
-    """Per quanti mesi si tengono i file dei report prodotti: quanto il flusso amministratori."""
-    return flussi.mesi(flussi.ADS, imp)
+def mesi_file(codice: str | None = None, imp=None) -> int:
+    """Per quanti mesi si tiene il file di un report: quanto il più breve dei flussi da cui legge i dati (R11).
+
+    Senza codice: il più breve tra tutti i report (per la nota della pagina Report).
+    """
+    if imp is None:
+        from .models import Impostazioni
+
+        imp = Impostazioni.corrente()
+    rep = PER_CODICE.get(codice) if codice else None
+    elenco = rep.flussi if rep else {f for r in REPORT for f in r.flussi}
+    return min(flussi.mesi(f, imp) for f in elenco)
+
+
+def mesi_file_massimo(imp=None) -> int:
+    """Il più lungo tra i report (per la nota della pagina Report: «da X a Y mesi»)."""
+    return max(mesi_file(r.codice, imp) for r in REPORT)
+
+
+def limite_file(codice: str, oggi: date, imp=None) -> date:
+    """Primo giorno di creazione da tenere per i file di un report: quello del suo flusso più breve."""
+    rep = PER_CODICE.get(codice)
+    elenco = rep.flussi if rep else (flussi.ADS,)
+    return max(flussi.limite(f, oggi, imp) for f in elenco)
 
 
 def pulisci_file(oggi: date | None = None) -> int:
-    """Toglie i file dei report più vecchi della conservazione del flusso amministratori; righe e impronte restano."""
-    from .models import ReportProdotto
+    """Toglie i file dei report oltre la conservazione del più breve dei loro flussi; righe e impronte restano."""
+    from .models import Impostazioni, ReportProdotto
 
     oggi = oggi or timezone.localdate()
-    limite = flussi.limite(flussi.ADS, oggi)
+    imp = Impostazioni.corrente()
     tolti = 0
-    for rp in ReportProdotto.objects.filter(creato_il__date__lt=limite, file_tolto_il__isnull=True).exclude(file=""):
-        try:
-            rp.file.delete(save=False)
-        except Exception:  # noqa: BLE001 - si riprova il giorno dopo
-            logger.exception("Registro accessi: file del report %s non tolto", rp.pk)
-            continue
-        ReportProdotto.objects.filter(pk=rp.pk).update(file="", file_tolto_il=timezone.now())
-        tolti += 1
+    for codice in ReportProdotto.objects.filter(file_tolto_il__isnull=True).exclude(file="").values_list(
+            "codice", flat=True).distinct():
+        limite = limite_file(codice, oggi, imp)
+        for rp in ReportProdotto.objects.filter(codice=codice, creato_il__date__lt=limite,
+                                                file_tolto_il__isnull=True).exclude(file=""):
+            try:
+                rp.file.delete(save=False)
+            except Exception:  # noqa: BLE001 - si riprova il giorno dopo
+                logger.exception("Registro accessi: file del report %s non tolto", rp.pk)
+                continue
+            ReportProdotto.objects.filter(pk=rp.pk).update(file="", file_tolto_il=timezone.now())
+            tolti += 1
     return tolti
 
 

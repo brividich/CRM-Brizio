@@ -272,21 +272,27 @@ def persona_utente(request, pk):
             messages.success(request, "Scheda aggiornata.")
         return redirect(reverse("security:persona_utente", args=[u.pk]) + "#gestione")
 
-    dati = svc.scheda(u)
+    from .permissions import can_view_registro_accessi
+
+    vede_registro = can_view_registro_accessi(request)
+    dati = svc.scheda(u, vede_registro=vede_registro)
     formato = _formato(request)
     if formato in ("pdf", "xlsx"):
+        if vede_registro:
+            from registro_log import schede
+
+            schede.registra_consultazione(request, "persona_export", u.upn)
         return _esporta(request, formato, nome=f"scheda-{(u.upn or str(u.pk)).split('@')[0]}", titolo=f"Scheda utente · {u.nome}",
                         intestazioni=["Sezione", "Voce", "Valore"], righe=_righe_scheda(dati), azione="soc_persona_export",
                         filtri={"account": u.upn})
     _audit(request, "soc_persona_vista", {"account": u.upn}, oggetto=u)
-    from .permissions import can_view_registro_accessi
-
     registro = None
-    if can_view_registro_accessi(request):
+    if vede_registro:
         from registro_log import schede
 
         registro = schede.per_account(dati["account_persona"])
-        if registro is not None:
+        # Anche gli accessi a Microsoft 365 sono dati del registro: chi li vede finisce nelle consultazioni.
+        if registro is not None or dati["accessi_m365"] is not None:
             schede.registra_consultazione(request, "persona", u.upn)
     ctx = {"s": dati, "u": u, "can_manage": can_manage, "tipi": UtenteM365.TIPI, "registro": registro}
     if can_manage:
@@ -329,8 +335,9 @@ def _righe_scheda(s) -> list[list]:
         righe.append(["Active Directory", a.sam, f"{'abilitato' if a.abilitato else 'disabilitato'} · ultimo accesso {d(a.ultimo_accesso)}"])
     righe.append(["Accessi VPN", f"ultimi {s['vpn_giorni']} giorni", f"{s['vpn_totale']} accessi, {s['vpn_negati']} negati"])
     m = s["accessi_m365"]
-    righe.append(["Accessi a Microsoft 365", f"ultimi {m['giorni']} giorni",
-                  f"{m['conti']['totale']} accessi, {m['conti']['falliti']} non riusciti, {m['conti']['paesi']} Paesi"])
+    if m is not None:
+        righe.append(["Accessi a Microsoft 365", f"ultimi {m['giorni']} giorni",
+                      f"{m['conti']['totale']} accessi, {m['conti']['falliti']} non riusciti, {m['conti']['paesi']} Paesi"])
     g = s["segnalazioni"]
     righe.append(["Segnalazioni", f"alert degli ultimi {g['giorni']} giorni e collegati",
                   f"{g['alert_n']} alert, {g['ticket_n']} ticket, {g['incidenti_n']} incidenti"])

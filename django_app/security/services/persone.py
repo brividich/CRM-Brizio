@@ -379,8 +379,13 @@ def accessi_m365(u) -> dict:
             "letti": bool(soc_settings.value("entra.accessi.attivo"))}
 
 
-def scheda(u) -> dict:
-    """Tutto quello che il portale sa di un account: per la scheda e per il suo export."""
+def scheda(u, *, vede_registro: bool = False) -> dict:
+    """Tutto quello che il portale sa di un account: per la scheda e per il suo export.
+
+    ``vede_registro`` (``can_view_registro_accessi``): l'elenco degli accessi a Microsoft 365 (ora, IP, città)
+    e gli alert nati da file, stampe e USB sono dati del Registro accessi: senza il permesso l'elenco degli
+    accessi è None e quegli alert non compaiono tra le segnalazioni.
+    """
     from assets.models import DispositivoIntune, SoftwareLicense
     from core.models import AuditLog
     from security.models import ModificaGruppoM365, SecurityVpnAccess
@@ -407,8 +412,8 @@ def scheda(u) -> dict:
         "account_ad": account_ad, "vpn": vpn_lista, "vpn_totale": vpn_tot, "vpn_negati": vpn_negati, "vpn_giorni": VPN_GIORNI,
         "vpn_utente": u.ad_sam or (u.upn or "").split("@")[0],
         "asset": asset, "licenze_sw": licenze_sw, "storico": storico,
-        "account_persona": nomi_account, "segnalazioni": segnalazioni_collegate.per_account(nomi_account),
-        "accessi_m365": accessi_m365(u),
+        "account_persona": nomi_account, "segnalazioni": segnalazioni_collegate.per_account(nomi_account, riservati=vede_registro),
+        "accessi_m365": accessi_m365(u) if vede_registro else None,
         "modifiche_gruppi": list(ModificaGruppoM365.objects.filter(membro_id=u.entra_id).select_related("gruppo")[:50]),
         "inattivo_giorni": INATTIVO_GIORNI,
     }

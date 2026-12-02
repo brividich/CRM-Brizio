@@ -266,14 +266,15 @@
   {% if registro %}{% include "security/schede/_registro.html" with r=registro titolo="Dove è entrato" colonna="Sistema" id_riquadro="pu-registro" %}{% endif %}
   {% with m=s.accessi_m365 %}
   <div class="pcs-card" id="pu-m365">
-    <div class="pcs-card-head"><div><span class="pcs-card-kicker">Microsoft Entra ID · ultimi {{ m.giorni }} giorni</span><h2>Accessi a Microsoft 365</h2></div></div>
+    <div class="pcs-card-head"><div><span class="pcs-card-kicker">Microsoft Entra ID{% if m %} · ultimi {{ m.giorni }} giorni{% endif %}</span><h2>Accessi a Microsoft 365</h2></div></div>
     <div class="pcs-checks">
       <div class="is-{% if not u.abilitato %}muted{% elif u.giorni_senza_accesso is None or u.giorni_senza_accesso > s.inattivo_giorni %}warning{% else %}success{% endif %}"><span>Ultimo accesso</span><strong>{{ u.ultimo_accesso|date:"d/m/Y H:i"|default:"mai o non letto" }}</strong><small>letto il {{ u.visto_il|date:"d/m/Y H:i"|default:"—" }}</small></div>
-      <div class="is-{% if m.conti.totale %}success{% else %}muted{% endif %}"><span>Accessi</span><strong>{{ m.conti.totale }}</strong></div>
+      {% if m %}<div class="is-{% if m.conti.totale %}success{% else %}muted{% endif %}"><span>Accessi</span><strong>{{ m.conti.totale }}</strong></div>
       <div class="is-{% if m.conti.falliti %}critical{% else %}muted{% endif %}"><span>Non riusciti</span><strong>{{ m.conti.falliti }}</strong></div>
-      <div class="is-{% if m.conti.paesi > 1 %}warning{% elif m.conti.paesi %}success{% else %}muted{% endif %}"><span>Paesi</span><strong>{{ m.conti.paesi }}</strong><small>{% for p in m.paesi %}{{ p.paese }}{% if not forloop.last %} · {% endif %}{% endfor %}</small></div>
+      <div class="is-{% if m.conti.paesi > 1 %}warning{% elif m.conti.paesi %}success{% else %}muted{% endif %}"><span>Paesi</span><strong>{{ m.conti.paesi }}</strong><small>{% for p in m.paesi %}{{ p.paese }}{% if not forloop.last %} · {% endif %}{% endfor %}</small></div>{% endif %}
     </div>
-    {% if m.elenco %}
+    {% if not m %}<p class="pcs-note">L'elenco dei singoli accessi si vede con il permesso «Consultare il registro accessi».</p>
+    {% elif m.elenco %}
     <div class="pcs-scroll">
       <table class="pcs-table" data-table-enhanced="0">
         <thead><tr><th>Quando</th><th>App</th><th>Da dove</th><th>IP</th><th>Esito</th></tr></thead>

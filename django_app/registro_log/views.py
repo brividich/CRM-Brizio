@@ -860,7 +860,7 @@ def report_pagina(request):
         "sigilli_problemi": [x for x in sigilli["per_flusso"] if not x["ok"]],
         "prodotti": prodotti, "limite": reportistica.LIMITE,
         "frequenze": InvioReport.FREQUENZE, "invii_accesi": sum(1 for x in elenco if x["invio"].attivo),
-        "mesi_file": reportistica.mesi_file(),
+        "mesi_file": reportistica.mesi_file(), "mesi_file_massimo": reportistica.mesi_file_massimo(),
     })
 
 

@@ -320,6 +320,9 @@ class SigilloGiorno(models.Model):
     copia_il = models.DateTimeField(null=True, blank=True)
     copia_esito = models.CharField(max_length=500, blank=True, default="")
     eliminato_il = models.DateTimeField(null=True, blank=True)
+    # Quando il sigillo è partito nella ricevuta settimanale (ricevute.py): ogni sigillo una volta, anche se
+    # nasce in ritardo per un giorno già coperto da una ricevuta.
+    ricevuta_il = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-giorno", "flusso"]
@@ -826,7 +829,8 @@ class ReportProdotto(models.Model):
     """Un report del Registro accessi prodotto: cosa, periodo, filtri, impronta SHA-256 del contenuto (R15).
 
     Il file resta nello storage privato cifrato (``file``) e si riscarica dalla pagina Report finché dura la
-    conservazione del flusso amministratori; poi resta solo la riga con le impronte (``reportistica.pulisci_file``).
+    conservazione del più breve dei flussi da cui legge i dati; poi resta solo la riga con le impronte
+    (``reportistica.pulisci_file``).
     ``impronta`` riguarda il contenuto (rigenerando lo stesso periodo torna uguale se nulla è cambiato),
     ``impronta_file`` i byte del file conservato.
     """

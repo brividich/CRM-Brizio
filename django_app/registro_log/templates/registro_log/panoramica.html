@@ -34,7 +34,7 @@
 
 <section class="sec-panel" style="margin-top:12px" id="a-norma">
   <div class="sec-section-head"><h2>Il registro è a norma?</h2>
-    <span class="sec-badge {% if semaforo.da_sistemare %}critical{% else %}info{% endif %}">{{ semaforo.a_posto }} su {{ semaforo.totale }} a posto</span></div>
+    <span class="sec-badge {% if semaforo.da_sistemare %}critical{% else %}info{% endif %}">{{ semaforo.a_posto }} su {{ semaforo.totale }} a posto</span>{% if semaforo.non_valutabili %} <span class="sec-badge">{{ semaforo.non_valutabili }} non valutabil{{ semaforo.non_valutabili|pluralize:"e,i" }}</span>{% endif %}</div>
   <div class="rl-semaforo">
     {% for c in semaforo.controlli %}
     <div class="rl-controllo">

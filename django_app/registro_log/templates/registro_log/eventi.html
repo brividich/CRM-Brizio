@@ -88,6 +88,7 @@
   {% if not raggruppa %}<input type="hidden" name="righe" value="tutte">{% endif %}
   {% for a in accounts %}<input type="hidden" name="account" value="{{ a }}">{% endfor %}
   {% if host %}<input type="hidden" name="host" value="{{ host }}">{% endif %}
+  {% if f.esatto %}<input type="hidden" name="esatto" value="1">{% endif %}
   <p><label for="f-giorni">Periodo</label><select id="f-giorni" name="giorni">{% for v, l in periodi %}<option value="{{ v }}"{% if v == giorni %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></p>
   <p><label for="f-esito">Esito</label><select id="f-esito" name="esito">{% for v, l in esiti %}<option value="{{ v }}"{% if v == esito %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></p>
   <p><label for="f-vista">Mostra</label><select id="f-vista" name="vista">{% for codice, etichetta in rapidi %}<option value="{{ codice }}"{% if vista == codice %} selected{% endif %}>{{ etichetta }}</option>{% endfor %}</select></p>
@@ -95,7 +96,7 @@
   <p><label for="f-fonte">Fonte</label><select id="f-fonte" name="fonte"><option value="">Tutte</option>{% for fo in fonti %}<option value="{{ fo.pk }}"{% if fo.pk|stringformat:"s" == fonte %} selected{% endif %}>{{ fo.nome }}</option>{% endfor %}</select></p>
   <p class="rl-spunta-filtro"><label><input type="checkbox" name="silenziati" value="1"{% if con_silenziati %} checked{% endif %}> Anche i silenziati</label></p>
   <button class="sec-button sec-button-primary" type="submit">Filtra</button>
-  {% if q or categoria or fonte or vista or esito or account or host or sezione %}<a class="sec-button" href="?giorni={{ giorni }}">Togli i filtri</a>{% endif %}
+  {% if q or categoria or fonte or vista or esito or account or host or sezione or f.esatto %}<a class="sec-button" href="?giorni={{ giorni }}">Togli i filtri</a>{% endif %}
   <span class="rl-scarica" role="group" aria-label="Scarica il risultato">
     <a class="sec-button sec-button-small" href="?{{ parametri }}&amp;export=xlsx">Excel</a>
     <a class="sec-button sec-button-small" href="?{{ parametri }}&amp;export=csv">CSV</a>

@@ -79,8 +79,11 @@ class ClassificazioneTests(TestCase):
         self.assertEqual(c(self._w(4663, SubjectUserName="mrossi"), None, self.PRIV, syslog=False), flussi.RISERVATI)
         self.assertEqual(c({"id": 307, "prov": "Microsoft-Windows-PrintService", "dati": {}}, None, self.PRIV,
                            syslog=False), flussi.RISERVATI)
-        # file aperto da un AdS: prima la regola degli amministratori
-        self.assertEqual(c(self._w(4663, SubjectUserName="admin.it"), None, self.PRIV, syslog=False), flussi.ADS)
+        # file, stampe e USB di un AdS restano riservati (R12: flussi separati, durata dei riservati)
+        self.assertEqual(c(self._w(4663, SubjectUserName="admin.it"), None, self.PRIV, syslog=False), flussi.RISERVATI)
+        self.assertEqual(c(self._w(6416, SubjectUserName="admin.it"), None, self.PRIV, syslog=False), flussi.RISERVATI)
+        idx = regole.Indice("file_eliminato", "x", "admin.it")
+        self.assertEqual(c(self._w(4660), idx, self.PRIV, syslog=False), flussi.RISERVATI)
         # syslog senza account → apparati; con un account non AdS → accessi
         self.assertEqual(c({"raw": "link down", "msg": "link down"}, None, self.PRIV, syslog=True), flussi.APPARATI)
         idx = regole.Indice("accesso", "x", "operatore")

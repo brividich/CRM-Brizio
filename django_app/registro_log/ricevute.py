@@ -47,18 +47,45 @@ def indirizzi_non_validi(indirizzi) -> list[str]:
 
 
 def _ads():
-    """(indirizzi, account) degli amministratori: AD privilegiati ed elenco degli AdS nominati."""
+    """(indirizzi, account) degli amministratori: AD privilegiati ed elenco degli AdS nominati.
+
+    Contano anche le altre caselle e gli altri account della stessa persona (anagrafica): un AdS con un
+    account amministrativo separato («adm-mrossi») e una casella personale (mario.rossi@…) resta un AdS.
+    """
     from .models import AccountAD, AmministratoreSistema
     from .raccoglitore import privilegiati
 
-    nomi = privilegiati()
+    nomi = set(privilegiati())
     indirizzi = set()
-    for a in AccountAD.objects.only("sam", "email", "upn"):
+    persone = set()
+    for a in AccountAD.objects.only("sam", "email", "upn", "anagrafica_id"):
         if a.sam.lower() in nomi:
             indirizzi.update(x.lower() for x in (a.email, a.upn) if x)
+            if a.anagrafica_id:
+                persone.add(a.anagrafica_id)
     for ads in AmministratoreSistema.objects.all():
         if ads.attivo:
             indirizzi.update(x.lower() for x in ads.lista_account() if "@" in x)
+            if ads.anagrafica_id:
+                persone.add(ads.anagrafica_id)
+    if persone:
+        sam_persone = set()
+        for a in AccountAD.objects.filter(anagrafica_id__in=persone).only("sam", "email", "upn"):
+            indirizzi.update(x.lower() for x in (a.email, a.upn) if x)
+            sam_persone.add(a.sam.lower())
+        nomi |= sam_persone
+        try:
+            from django.db.models import Q
+
+            from security.models import UtenteM365
+        except ImportError:  # pragma: no cover - SOC non installato
+            UtenteM365 = None
+        if UtenteM365 is not None:
+            filtro = Q(anagrafica_id__in=persone)
+            if sam_persone:
+                filtro |= Q(ad_sam__in=sam_persone)
+            for u in UtenteM365.objects.filter(filtro).only("email", "upn", "alias_mail"):
+                indirizzi.update(x.lower() for x in (u.email, u.upn, *(u.alias_mail or [])) if x and isinstance(x, str))
     return indirizzi, nomi
 
 
@@ -78,8 +105,12 @@ def destinatari_validi(imp) -> tuple[list[str], list[str]]:
 def sigilli_da_mandare(imp, oggi: date):
     from .models import SigilloGiorno
 
-    dal = imp.ricevuta_fino_al + timedelta(days=1) if imp.ricevuta_fino_al else oggi - timedelta(days=GIORNI_PRIMA_RICEVUTA)
-    return list(SigilloGiorno.objects.filter(giorno__gte=dal, giorno__lt=oggi).order_by("giorno", "flusso"))
+    # Ogni sigillo non ancora mandato, anche di un giorno già coperto: con i flussi i sigilli dello stesso
+    # giorno possono nascere in momenti diversi (un file bloccato si sigilla al giro dopo).
+    qs = SigilloGiorno.objects.filter(ricevuta_il__isnull=True, giorno__lt=oggi)
+    if not imp.ricevuta_fino_al:
+        qs = qs.filter(giorno__gte=oggi - timedelta(days=GIORNI_PRIMA_RICEVUTA))
+    return list(qs.order_by("giorno", "flusso"))
 
 
 def contenuto(sigilli) -> dict:
@@ -97,7 +128,7 @@ def invia(oggi: date | None = None) -> dict:
     from core.audit import log_action
     from core.email_utils import email_facts_table, render_hub_email_html
 
-    from .models import Impostazioni
+    from .models import Impostazioni, SigilloGiorno
 
     oggi = oggi or timezone.localdate()
     imp = Impostazioni.corrente()
@@ -136,8 +167,11 @@ def invia(oggi: date | None = None) -> dict:
     except Exception as exc:  # noqa: BLE001 - si riprova al giro dopo dagli stessi giorni
         Impostazioni.objects.filter(pk=imp.pk).update(ricevuta_esito=f"Invio non riuscito: {exc}"[:500])
         raise
+    adesso = timezone.now()
+    SigilloGiorno.objects.filter(pk__in=[x.pk for x in sigilli]).update(ricevuta_il=adesso)
+    fino_al = max(al, imp.ricevuta_fino_al) if imp.ricevuta_fino_al else al
     Impostazioni.objects.filter(pk=imp.pk).update(
-        ricevuta_fino_al=al, ricevuta_inviata_il=timezone.now(),
+        ricevuta_fino_al=fino_al, ricevuta_inviata_il=adesso,
         ricevuta_esito=f"Inviata a {len(a)} destinatari: {len({x.giorno for x in sigilli})} giorni, {len(sigilli)} sigilli."[:500])
     log_action(None, "registro_log_ricevuta", "registro_log", {
         "dal": dal.isoformat(), "al": al.isoformat(), "giorni": len({x.giorno for x in sigilli}), "sigilli": len(sigilli),

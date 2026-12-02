@@ -339,7 +339,11 @@ class Raccoglitore:
                         # Prima si classifica (il flusso decide il file), poi si scrive, poi si cataloga.
                         classificato = self._classifica(fonte, dati, ricevuto)
                         flusso = self.flusso_di(dati, classificato)
-                        giorno, n = self.scrittore.scrivi(fonte_id, dati, ricevuto, flusso=flusso)
+                        # Le righe esterne si scrivono con l'ora di scrittura, come le consultazioni: possono
+                        # essere rimaste in coda oltre la mezzanotte e il giorno di creata_il può essere già
+                        # sigillato. L'ora vera resta nei dati e nel catalogo.
+                        giorno, n = self.scrittore.scrivi(fonte_id, dati, None if tipo == "esterna" else ricevuto,
+                                                          flusso=flusso)
                         scritta = True
                         righe_dal_flush += 1
                         if riga_esterna is not None:
