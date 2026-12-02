@@ -898,7 +898,7 @@ class CambioCartellaTests(_ConArchivio):
         r.coda.put(("syslog", None, b"<14>Oct 20 08:00:01 sw01 prima", "10.0.0.2", ora))
         r._fermo.set()
         r.ciclo_scrittore()
-        self.assertTrue(archivio.percorso(timezone.localdate(), self.vecchia).exists())
+        self.assertTrue(archivio.percorso(timezone.localdate(), self.vecchia, "apparati").exists())
         imp.cartella_archivio = str(self.tmp)  # cambiata in Impostazioni mentre gira
         imp.save()
         r.carica()
@@ -907,10 +907,10 @@ class CambioCartellaTests(_ConArchivio):
         r.coda.put(("syslog", None, b"<14>Oct 20 08:00:02 sw01 dopo", "10.0.0.2", ora))
         r._fermo.set()
         r.ciclo_scrittore()
-        righe = archivio.percorso(timezone.localdate(), self.tmp).read_text(encoding="utf-8").splitlines()
+        righe = archivio.percorso(timezone.localdate(), self.tmp, "apparati").read_text(encoding="utf-8").splitlines()
         self.assertEqual(len(righe), 2)
-        self.assertEqual(archivio.ricalcola(righe, timezone.localdate())["errore"], "")
-        self.assertFalse(archivio.percorso(timezone.localdate(), self.vecchia).exists())
+        self.assertEqual(archivio.ricalcola(righe, timezone.localdate(), "apparati")["errore"], "")
+        self.assertFalse(archivio.percorso(timezone.localdate(), self.vecchia, "apparati").exists())
 
 
 class ManutenzioneAttivitaTests(_ConArchivio):
@@ -1148,9 +1148,10 @@ class RobustezzaTests(_ConArchivio):
             r.ciclo_scrittore()
         self.assertEqual(r.scrittore.n, 3)
         g = timezone.localdate(ora)
-        righe = [json.loads(x) for x in archivio.percorso(g).read_text(encoding="utf-8").splitlines()]
+        p = archivio.percorso(g, flusso="accessi")  # 4634 senza account: flusso degli accessi
+        righe = [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines()]
         self.assertEqual([x["d"]["rec"] for x in righe], [1, 2, 3])
-        self.assertEqual(archivio.ricalcola(archivio.percorso(g).read_text(encoding="utf-8").splitlines(), g)["errore"], "")
+        self.assertEqual(archivio.ricalcola(p.read_text(encoding="utf-8").splitlines(), g, "accessi")["errore"], "")
 
     def test_pausa_dopo_errori_e_lettura_in_parallelo(self):
         from .raccoglitore import Raccoglitore, aggiorna_stato_fonte, pausa_dopo_errori

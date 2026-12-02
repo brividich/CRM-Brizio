@@ -243,8 +243,9 @@ class ConsultazioniTests(_Base):
         r.ciclo_scrittore()
         c.refresh_from_db()
         self.assertIsNotNone(c.archiviata_il)
-        riga = archivio.leggi_riga(c.archivio_giorno, c.archivio_riga)
+        riga = archivio.leggi_riga(c.archivio_giorno, c.archivio_riga, "consultazioni")
         self.assertEqual(riga["d"]["flusso"], "consultazioni")
+        self.assertTrue(archivio.percorso(c.archivio_giorno, flusso="consultazioni").exists())
         self.assertEqual(riga["d"]["azione"], "registro_log_scarica")
         self.assertFalse(EventoRegistro.objects.exists())  # mai nel catalogo
         self.assertEqual(r._consultazioni_in_coda, set())

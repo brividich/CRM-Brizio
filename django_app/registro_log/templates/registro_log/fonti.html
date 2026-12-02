@@ -134,8 +134,14 @@ Synology DSM:          Centro log › Invio dei log › server syslog</div>
       {% include "registro_log/_campo.html" with f=form_imp.attivo %}
       {% include "registro_log/_campo.html" with f=form_imp.account_raccoglitori largo=True %}
     </div></fieldset>
-    <fieldset class="rl-gruppo"><legend>Archivio</legend><div class="rl-griglia">
+    <fieldset class="rl-gruppo"><legend>Conservazione per flusso</legend><div class="rl-griglia">
       {% include "registro_log/_campo.html" with f=form_imp.conservazione_mesi %}
+      {% include "registro_log/_campo.html" with f=form_imp.conservazione_accessi_mesi %}
+      {% include "registro_log/_campo.html" with f=form_imp.conservazione_riservati_mesi %}
+      {% include "registro_log/_campo.html" with f=form_imp.conservazione_apparati_mesi %}
+      {% include "registro_log/_campo.html" with f=form_imp.conservazione_consultazioni_mesi %}
+    </div></fieldset>
+    <fieldset class="rl-gruppo"><legend>Archivio</legend><div class="rl-griglia">
       {% include "registro_log/_campo.html" with f=form_imp.cartella_archivio %}
       {% include "registro_log/_campo.html" with f=form_imp.copia_cartella %}
       {% include "registro_log/_campo.html" with f=form_imp.copia_sharepoint %}

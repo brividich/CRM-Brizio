@@ -25,7 +25,7 @@ from django.db import connections, transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
-from . import archivio, regole
+from . import archivio, flussi, regole
 from .sorgenti import windows
 
 logger = logging.getLogger(__name__)
@@ -134,32 +134,48 @@ class Raccoglitore:
         return self.ip_fonte.get(ip)
 
     # ── scrittore ───────────────────────────────────────────────────────────
-    def _indice(self, fonte, dati: dict, giorno, n: int, ricevuto) -> object | None:
-        from .models import EventoRegistro
-
-        if dati.get("flusso") == "consultazioni":
-            return None  # consultazioni del registro: solo archivio, mai catalogo
-        if fonte is not None and fonte.tipo == "syslog":
+    def _classifica(self, fonte, dati: dict, ricevuto) -> tuple:
+        """Regole del catalogo su una riga: ``(idx, quando, host, canale, event_id, syslog)``. Senza doppioni né file."""
+        if dati.get("flusso") == flussi.CONSULTAZIONI:
+            return None, ricevuto, "", "", None, False  # consultazioni del registro: solo archivio, mai catalogo
+        if (fonte.tipo == "syslog") if fonte is not None else ("raw" in dati):  # senza fonte: dai dati
             quando = regole.quando_syslog(dati, ricevuto)
             if dati.get("t"):
                 self._scarti[fonte.pk] = int((ricevuto - quando).total_seconds())
             idx = regole.classifica_syslog(dati)
-            host, canale, event_id = dati.get("host") or dati.get("ip") or "", dati.get("app", "")[:80], None
-        else:
-            host, canale, event_id = dati.get("pc", ""), dati.get("canale", ""), dati.get("id")
-            self._ricorda_sessione(host, dati)
-            idx = regole.classifica_windows(
-                dati, self.privilegiati, livello_file=getattr(fonte, "audit_file", "") or "",
-                usb=bool(getattr(fonte, "audit_usb", False)), cartelle=self.cartelle.get(getattr(fonte, "pk", None)),
-                raccoglitori=self.raccoglitori)
-            quando = regole.quando_windows(dati) or ricevuto
-            if idx is not None and idx.categoria.startswith("file_") and not idx.ip_origine:
-                # Sul file server il 4663 non dice da quale PC: lo dice l'accesso di rete con lo stesso ID di sessione.
-                idx.ip_origine = self._sessioni.get((host.lower(), (dati.get("dati") or {}).get("SubjectLogonId", "")), "")
+            return idx, quando, dati.get("host") or dati.get("ip") or "", dati.get("app", "")[:80], None, True
+        host, canale, event_id = dati.get("pc", ""), dati.get("canale", ""), dati.get("id")
+        self._ricorda_sessione(host, dati)
+        idx = regole.classifica_windows(
+            dati, self.privilegiati, livello_file=getattr(fonte, "audit_file", "") or "",
+            usb=bool(getattr(fonte, "audit_usb", False)), cartelle=self.cartelle.get(getattr(fonte, "pk", None)),
+            raccoglitori=self.raccoglitori)
+        quando = regole.quando_windows(dati) or ricevuto
+        if idx is not None and idx.categoria.startswith("file_") and not idx.ip_origine:
+            # Sul file server il 4663 non dice da quale PC: lo dice l'accesso di rete con lo stesso ID di sessione.
+            idx.ip_origine = self._sessioni.get((host.lower(), (dati.get("dati") or {}).get("SubjectLogonId", "")), "")
+        return idx, quando, host, canale, event_id, False
+
+    def flusso_di(self, dati: dict, classificato: tuple) -> str:
+        """Il flusso dell'archivio in cui va scritta la riga (prima della scrittura, sui dati già classificati)."""
+        idx, *_resto, syslog = classificato
+        return flussi.classifica(dati, idx, self.privilegiati, syslog=syslog)
+
+    def _indice(self, fonte, dati: dict, giorno, n: int, ricevuto, flusso: str | None = None,
+                classificato: tuple | None = None) -> object | None:
+        """La voce del catalogo di una riga già scritta (``giorno``, ``n`` nel file del ``flusso``), o None."""
+        from .models import EventoRegistro
+
+        if classificato is None:
+            classificato = self._classifica(fonte, dati, ricevuto)
+        if flusso is None:
+            flusso = self.flusso_di(dati, classificato)
+        idx, quando, host, canale, event_id, _syslog = classificato
         if idx is None:
             return None
         if idx.dedup:
             # Sull'ora dell'evento: recuperando ore di registro in pochi secondi gli accessi restano distinti.
+            # Solo il catalogo: nell'archivio (anche nel flusso degli amministratori) ogni riga resta.
             chiave = f"{fonte.pk if fonte else ''}|{host}|{idx.dedup}".lower()
             ora = quando.timestamp()
             if abs(ora - self._dedup.get(chiave, -1e12)) < DEDUP_MINUTI * 60:
@@ -181,7 +197,7 @@ class Raccoglitore:
             descrizione=(idx.descrizione or etichetta)[:400], privilegiato=nome in self.privilegiati,
             oggetto=(idx.oggetto or "")[:500], quantita=idx.quantita,
             fuori_orario=bool(imp and regole.fuori_orario(quando, imp.orario_inizio, imp.orario_fine)),
-            archivio_giorno=giorno, archivio_riga=n,
+            archivio_giorno=giorno, archivio_riga=n, flusso=flusso,
         )
 
     def _ricorda_sessione(self, host: str, dati: dict) -> None:
@@ -263,7 +279,7 @@ class Raccoglitore:
                         # ("consultazione", id, dati): nel file del giorno in corso (quello del giorno
                         # della consultazione potrebbe essere già sigillato); l'ora vera è in dati["quando"].
                         _, cons_id, dati = voce
-                        giorno, n = self.scrittore.scrivi(None, dati)
+                        giorno, n = self.scrittore.scrivi(None, dati, flusso=flussi.CONSULTAZIONI)
                         scritta = True
                         righe_dal_flush += 1
                         self._consultazioni_scritte.append((cons_id, giorno, n))
@@ -276,10 +292,13 @@ class Raccoglitore:
                         fonte = self.fonti.get(fonte_id) or FonteLog.objects.filter(pk=fonte_id).first()
                         if tipo == "windows":
                             dati = minimizza(dati, fonte)
-                        giorno, n = self.scrittore.scrivi(fonte_id, dati, ricevuto)
+                        # Prima si classifica (il flusso decide il file), poi si scrive, poi si cataloga.
+                        classificato = self._classifica(fonte, dati, ricevuto)
+                        flusso = self.flusso_di(dati, classificato)
+                        giorno, n = self.scrittore.scrivi(fonte_id, dati, ricevuto, flusso=flusso)
                         scritta = True
                         righe_dal_flush += 1
-                        ev = self._indice(fonte, dati, giorno, n, ricevuto)
+                        ev = self._indice(fonte, dati, giorno, n, ricevuto, flusso, classificato)
                         if ev is not None:
                             eventi.append(ev)
                         c = contatori.get(fonte_id, (0, None))
@@ -601,23 +620,25 @@ class Raccoglitore:
         fonti = {f.pk: f for f in FonteLog.objects.all()}
         totale = 0
         for giorno in sorted(set(giorni)):
-            fh = archivio._apri_lettura(giorno, self.scrittore.base)
-            if fh is None:
+            # Storico «tutto» e flussi del giorno; le consultazioni non entrano mai nel catalogo.
+            aperti = archivio.file_del_giorno(giorno, self.scrittore.base, escludi=(flussi.CONSULTAZIONI,))
+            if not aperti:
                 continue
             self._dedup = {}
             nuovi = []
-            with fh:
-                for testo in fh:
-                    try:
-                        riga = json.loads(testo)
-                        dati, fonte = riga.get("d") or {}, fonti.get(riga.get("f"))
-                        ricevuto = parse_datetime(riga.get("r") or "") or timezone.now()
-                        ev = self._indice(fonte, dati, giorno, int(riga.get("n") or 0), ricevuto)
-                    except Exception:  # noqa: BLE001 - una riga illeggibile non ferma il ricatalogo
-                        continue
-                    if ev is not None:
-                        ev.inviato_soc = True  # giorni passati: niente ondata di alert nel SOC
-                        nuovi.append(ev)
+            for flusso, fh in aperti:
+                with fh:
+                    for testo in fh:
+                        try:
+                            riga = json.loads(testo)
+                            dati, fonte = riga.get("d") or {}, fonti.get(riga.get("f"))
+                            ricevuto = parse_datetime(riga.get("r") or "") or timezone.now()
+                            ev = self._indice(fonte, dati, giorno, int(riga.get("n") or 0), ricevuto, flusso)
+                        except Exception:  # noqa: BLE001 - una riga illeggibile non ferma il ricatalogo
+                            continue
+                        if ev is not None:
+                            ev.inviato_soc = True  # giorni passati: niente ondata di alert nel SOC
+                            nuovi.append(ev)
             with transaction.atomic(using=EventoRegistro.objects.db):
                 EventoRegistro.objects.filter(archivio_giorno=giorno).delete()
                 EventoRegistro.objects.bulk_create(nuovi, batch_size=500)

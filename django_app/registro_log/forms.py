@@ -18,14 +18,19 @@ class _Data(forms.DateInput):
 class ImpostazioniForm(forms.ModelForm):
     class Meta:
         model = Impostazioni
-        fields = ["attivo", "conservazione_mesi", "cartella_archivio", "copia_cartella", "copia_sharepoint",
+        fields = ["attivo", "conservazione_mesi", "conservazione_accessi_mesi", "conservazione_riservati_mesi",
+                  "conservazione_apparati_mesi", "conservazione_consultazioni_mesi", "cartella_archivio", "copia_cartella", "copia_sharepoint",
                   "syslog_attivo", "syslog_indirizzo", "syslog_porta", "syslog_tcp", "orario_inizio", "orario_fine",
                   "controlli_lavoratori_ok", "controlli_lavoratori_nota", "account_raccoglitori", "ricevuta_destinatari"]
         labels = {
             "attivo": "Raccolta accesa",
             "account_raccoglitori": "Account dei raccoglitori di log",
             "ricevuta_destinatari": "Ricevuta settimanale dei sigilli a",
-            "conservazione_mesi": "Conservazione (mesi)",
+            "conservazione_mesi": "Amministratori (mesi)",
+            "conservazione_accessi_mesi": "Accessi (mesi)",
+            "conservazione_riservati_mesi": "Riservati: file, stampe, USB (mesi)",
+            "conservazione_apparati_mesi": "Apparati (mesi)",
+            "conservazione_consultazioni_mesi": "Consultazioni del registro (mesi)",
             "cartella_archivio": "Cartella dell'archivio",
             "copia_cartella": "Seconda copia su cartella di rete",
             "copia_sharepoint": "Seconda copia su SharePoint (cartella dell'audit)",
@@ -39,7 +44,12 @@ class ImpostazioniForm(forms.ModelForm):
             "controlli_lavoratori_nota": "Riferimento (documento, data, chi ha verificato)",
         }
         help_texts = {
-            "conservazione_mesi": "Minimo 6 mesi (Garante). Consigliati 12: coprono la verifica annuale.",
+            "conservazione_mesi": "Accessi e operazioni degli amministratori di sistema. Minimo 6 mesi (Garante), "
+                                  "non riducibile. Consigliati 12: coprono la verifica annuale.",
+            "conservazione_accessi_mesi": "Accessi, uscite e tentativi falliti degli altri utenti. Minimo 1 mese.",
+            "conservazione_riservati_mesi": "Solo per un'indagine su un furto rilevato. Minimo 1 mese.",
+            "conservazione_apparati_mesi": "Syslog degli apparati senza un account riconosciuto. Minimo 1 mese.",
+            "conservazione_consultazioni_mesi": "Chi ha consultato, esportato o configurato il registro. Minimo 12 mesi.",
             "cartella_archivio": "Vuota = cartella privata del portale. Su un altro disco del server, non su una share. "
                                  "Cambiandola, il raccoglitore porta lui i file nella cartella nuova (deve poterci scrivere).",
             "copia_cartella": "Es. \\\\nas\\registro-log. L'account del raccoglitore deve poterci scrivere.",
@@ -60,13 +70,43 @@ class ImpostazioniForm(forms.ModelForm):
                    "orario_inizio": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
                    "orario_fine": forms.TimeInput(attrs={"type": "time"}, format="%H:%M")}
 
-    def clean_conservazione_mesi(self):
-        mesi = self.cleaned_data["conservazione_mesi"]
-        if mesi < 6:
-            raise forms.ValidationError("Il provvedimento del Garante chiede almeno 6 mesi.")
-        if mesi > 120:
-            raise forms.ValidationError("Al massimo 120 mesi.")
+    CAMPI_FLUSSI_FACOLTATIVI = ("conservazione_accessi_mesi", "conservazione_riservati_mesi",
+                                "conservazione_apparati_mesi", "conservazione_consultazioni_mesi")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for nome in self.CAMPI_FLUSSI_FACOLTATIVI:
+            self.fields[nome].required = False  # vuoto = resta il valore salvato
+
+    def _mesi_flusso(self, codice: str) -> int:
+        from . import flussi
+
+        f = flussi.FLUSSI[codice]
+        mesi = self.cleaned_data.get(f.campo)
+        if mesi is None:
+            return getattr(self.instance, f.campo, None) or f.predefinito
+        if mesi < f.minimo:
+            if codice == flussi.ADS:
+                raise forms.ValidationError("Il provvedimento del Garante chiede almeno 6 mesi.")
+            raise forms.ValidationError(f"Almeno {f.minimo} mes{'e' if f.minimo == 1 else 'i'} per questo flusso.")
+        if mesi > flussi.MASSIMO_MESI:
+            raise forms.ValidationError(f"Al massimo {flussi.MASSIMO_MESI} mesi.")
         return mesi
+
+    def clean_conservazione_mesi(self):
+        return self._mesi_flusso("ads")
+
+    def clean_conservazione_accessi_mesi(self):
+        return self._mesi_flusso("accessi")
+
+    def clean_conservazione_riservati_mesi(self):
+        return self._mesi_flusso("riservati")
+
+    def clean_conservazione_apparati_mesi(self):
+        return self._mesi_flusso("apparati")
+
+    def clean_conservazione_consultazioni_mesi(self):
+        return self._mesi_flusso("consultazioni")
 
     def clean_ricevuta_destinatari(self):
         from .ricevute import indirizzi_di_amministratori, indirizzi_non_validi, leggi_indirizzi

@@ -37,7 +37,12 @@ class Impostazioni(models.Model):
         help_text="Seconda copia dei giorni sigillati (es. una share del NAS). Vuota = nessuna copia su cartella.",
     )
     copia_sharepoint = models.BooleanField(default=False)
-    conservazione_mesi = models.PositiveSmallIntegerField(default=12)
+    # Conservazione per flusso (flussi.py, R5/R11): mesi, mai sotto il minimo del flusso.
+    conservazione_mesi = models.PositiveSmallIntegerField(default=12)  # flusso «ads» (amministratori), minimo 6
+    conservazione_accessi_mesi = models.PositiveSmallIntegerField(default=6)
+    conservazione_riservati_mesi = models.PositiveSmallIntegerField(default=3)
+    conservazione_apparati_mesi = models.PositiveSmallIntegerField(default=3)
+    conservazione_consultazioni_mesi = models.PositiveSmallIntegerField(default=24)
     syslog_attivo = models.BooleanField(default=False)
     syslog_indirizzo = models.CharField(max_length=64, default="0.0.0.0")
     syslog_porta = models.PositiveIntegerField(default=514)
@@ -252,6 +257,8 @@ class EventoRegistro(models.Model):
     fuori_orario = models.BooleanField(default=False)
     archivio_giorno = models.DateField(null=True, blank=True)
     archivio_riga = models.IntegerField(null=True, blank=True)
+    # Flusso del file d'archivio della riga (flussi.py); «tutto» = file di prima dei flussi.
+    flusso = models.CharField(max_length=16, default="tutto")
     inviato_soc = models.BooleanField(default=False, db_index=True)
 
     class Meta:
@@ -259,6 +266,7 @@ class EventoRegistro(models.Model):
         indexes = [
             models.Index(fields=["categoria", "quando"], name="reglog_ev_cat_quando"),
             models.Index(fields=["account", "quando"], name="reglog_ev_acc_quando"),
+            models.Index(fields=["flusso", "quando"], name="reglog_ev_flusso_quando"),
         ]
         verbose_name = "Evento del registro"
         verbose_name_plural = "Eventi del registro"
@@ -268,9 +276,10 @@ class EventoRegistro(models.Model):
 
 
 class SigilloGiorno(models.Model):
-    """Impronta di un giorno d'archivio, legata a quella del giorno prima."""
+    """Impronta di un giorno d'archivio di un flusso, legata a quella del giorno prima dello stesso flusso."""
 
-    giorno = models.DateField(unique=True)
+    giorno = models.DateField()
+    flusso = models.CharField(max_length=16, default="tutto")  # «tutto» = file di prima dei flussi
     file = models.CharField(max_length=500, blank=True, default="")
     righe = models.PositiveIntegerField(default=0)
     byte = models.BigIntegerField(default=0)
@@ -289,12 +298,19 @@ class SigilloGiorno(models.Model):
     eliminato_il = models.DateTimeField(null=True, blank=True)
 
     class Meta:
-        ordering = ["-giorno"]
+        ordering = ["-giorno", "flusso"]
+        constraints = [models.UniqueConstraint(fields=["giorno", "flusso"], name="reglog_sigillo_giorno_flusso")]
         verbose_name = "Sigillo giornaliero"
         verbose_name_plural = "Sigilli giornalieri"
 
     def __str__(self):
-        return f"Sigillo {self.giorno:%Y-%m-%d}"
+        return f"Sigillo {self.giorno:%Y-%m-%d} {self.flusso}"
+
+    @property
+    def flusso_etichetta(self) -> str:
+        from .flussi import ETICHETTE
+
+        return ETICHETTE.get(self.flusso, self.flusso)
 
 
 class Interruzione(models.Model):

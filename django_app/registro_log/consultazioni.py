@@ -9,7 +9,7 @@ Un solo punto d'ingresso, :func:`registra`:
 2. accoda la riga per l'archivio in :class:`~registro_log.models.ConsultazioneDaArchiviare`.
 
 Il portale non scrive mai i file dell'archivio (lo fa solo il raccoglitore, per tenere una sola catena):
-il raccoglitore preleva la coda a ogni giro (:func:`da_archiviare`), scrive la riga nel file del giorno
+il raccoglitore preleva la coda a ogni giro (:func:`da_archiviare`), scrive la riga nel file del giorno del flusso «consultazioni»
 con ``"flusso": "consultazioni"`` e la segna come archiviata (:func:`segna_archiviate`). Se il
 raccoglitore è fermo la coda aspetta: niente si perde.
 """

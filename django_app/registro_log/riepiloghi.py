@@ -1,7 +1,7 @@
 """Riepiloghi mensili dall'archivio sigillato (Garante §4.4, verifica annuale degli amministratori).
 
 Il catalogo (``EventoRegistro``) si può alleggerire: una verifica annuale calcolata da lì sottostimerebbe.
-Qui ogni mese chiuso viene riletto **dall'archivio** (i file del giorno), con le stesse regole del
+Qui ogni mese chiuso viene riletto **dall'archivio** (i file del giorno: storico e flussi di dati), con le stesse regole del
 catalogo (``Raccoglitore._indice``: stesse categorie, stesso accorpamento dei doppioni), e salvato in
 :class:`~registro_log.models.RiepilogoMese`. La verifica annuale (``report.riepilogo``) somma i riepiloghi.
 
@@ -47,7 +47,10 @@ def mese_chiuso(anno: int, mese: int, oggi: date | None = None) -> bool:
     giorni = giorni_del_mese(anno, mese)
     if giorni[-1] >= oggi:
         return False
-    return not any(archivio.percorso(g).exists() for g in giorni)  # .jsonl = giorno non ancora sigillato
+    from .flussi import TUTTI
+
+    # .jsonl = giorno non ancora sigillato (in qualunque flusso)
+    return not any(archivio.percorso(g, flusso=f).exists() for g in giorni for f in TUTTI)
 
 
 def _classificatore():
@@ -92,39 +95,44 @@ def _impronta(dati: dict) -> str:
 def calcola_mese(anno: int, mese: int):
     """Rilegge i file del mese dall'archivio e salva (o rifà) il :class:`RiepilogoMese`."""
     from . import archivio, regole
+    from .flussi import CONSULTAZIONI
     from .models import RiepilogoMese, SigilloGiorno
 
     r = _classificatore()
-    sigilli = {s.giorno: s for s in SigilloGiorno.objects.filter(giorno__year=anno, giorno__month=mese)}
+    sigilli: dict = defaultdict(dict)
+    for s in SigilloGiorno.objects.filter(giorno__year=anno, giorno__month=mese).exclude(flusso=CONSULTAZIONI):
+        sigilli[s.giorno][s.flusso] = s
     per_account: dict = defaultdict(_vuoto)
     modifiche: list[dict] = []
     letti, senza_file, righe, eventi = 0, [], 0, 0
     for giorno in giorni_del_mese(anno, mese):
-        fh = archivio._apri_lettura(giorno)
-        if fh is None:
-            s = sigilli.get(giorno)
-            if s and s.righe:
-                senza_file.append(giorno.isoformat())
+        # Storico «tutto» e flussi di dati del giorno (le consultazioni non sono attività degli amministratori).
+        aperti = archivio.file_del_giorno(giorno, escludi=(CONSULTAZIONI,))
+        presenti = {f for f, _fh in aperti}
+        if any(s.righe and fl not in presenti for fl, s in sigilli.get(giorno, {}).items()):
+            senza_file.append(giorno.isoformat())
+        if not aperti:
             continue
         letti += 1
         r._dedup = {}
-        with fh:
-            for testo in fh:
-                try:
-                    riga = json.loads(testo)
-                    dati, fonte = riga.get("d") or {}, r.fonti.get(riga.get("f"))
-                    ricevuto = parse_datetime(riga.get("r") or "") or timezone.now()
-                    righe += 1
-                    ev = r._indice(fonte, dati, giorno, int(riga.get("n") or 0), ricevuto)
-                except Exception:  # noqa: BLE001 - una riga illeggibile non ferma il riepilogo
-                    continue
-                if ev is None:
-                    continue
-                eventi += 1
-                aggiungi(per_account, ev)
-                if ev.categoria in CATEGORIE_CRITICHE and len(modifiche) < MODIFICHE_PER_MESE:
-                    modifiche.append({"quando": ev.quando.isoformat(), "host": ev.host or ev.fonte_nome,
-                                      "descrizione": ev.descrizione, "account": ev.account, "categoria": ev.categoria})
+        for flusso, fh in aperti:
+            with fh:
+                for testo in fh:
+                    try:
+                        riga = json.loads(testo)
+                        dati, fonte = riga.get("d") or {}, r.fonti.get(riga.get("f"))
+                        ricevuto = parse_datetime(riga.get("r") or "") or timezone.now()
+                        righe += 1
+                        ev = r._indice(fonte, dati, giorno, int(riga.get("n") or 0), ricevuto, flusso)
+                    except Exception:  # noqa: BLE001 - una riga illeggibile non ferma il riepilogo
+                        continue
+                    if ev is None:
+                        continue
+                    eventi += 1
+                    aggiungi(per_account, ev)
+                    if ev.categoria in CATEGORIE_CRITICHE and len(modifiche) < MODIFICHE_PER_MESE:
+                        modifiche.append({"quando": ev.quando.isoformat(), "host": ev.host or ev.fonte_nome,
+                                          "descrizione": ev.descrizione, "account": ev.account, "categoria": ev.categoria})
     conti = {acc: {**{k: v for k, v in x.items() if k != "sistemi"},
                    "sistemi": dict(x["sistemi"].most_common(SISTEMI_PER_ACCOUNT))}
              for acc, x in sorted(per_account.items())}

@@ -20,7 +20,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from . import archivio, consultazioni, regole
+from . import archivio, consultazioni, flussi, regole
 from .permessi import puo_configurare
 from .forms import AmministratoreForm, ApparatoForm, FonteForm, ImpostazioniForm, IndagineForm, VerificaForm
 from .models import (
@@ -88,17 +88,18 @@ def panoramica(request):
     eventi_24 = _silenzi.escludi(eventi_24, _regole_s)  # i silenziati non contano nei riquadri
     conta = dict(eventi_24.values_list("categoria").annotate(n=Count("id")).values_list("categoria", "n"))
     ultimo_sigillo = SigilloGiorno.objects.order_by("-giorno").first()
-    non_integri = SigilloGiorno.objects.filter(verifica_ok=False).count()
+    non_integri = SigilloGiorno.objects.filter(verifica_ok=False).values("giorno").distinct().count()
     interruzioni_aperte = Interruzione.objects.filter(al__isnull=True).order_by("-dal")
     ads_n = sum(1 for a in AmministratoreSistema.objects.all() if a.attivo)
     oggi = timezone.localdate()
-    sigilli = {s.giorno: s for s in SigilloGiorno.objects.filter(giorno__gte=oggi - timedelta(days=13))}
+    # Un giorno = tutti i suoi flussi: righe sommate, non integro se lo è anche un solo flusso.
+    sigilli = archivio.stato_giorni(SigilloGiorno.objects.filter(giorno__gte=oggi - timedelta(days=13)))
     grafico = []
     for i in range(13, -1, -1):
         g = oggi - timedelta(days=i)
         s = sigilli.get(g)
-        righe = (b["stato"].righe_oggi if b["stato"] and b["stato"].giorno_corrente == g else 0) if g == oggi else (s.righe if s else None)
-        grafico.append({"giorno": g, "righe": righe, "stato": "oggi" if g == oggi else ("ko" if s and s.verifica_ok is False
+        righe = (b["stato"].righe_oggi if b["stato"] and b["stato"].giorno_corrente == g else 0) if g == oggi else (s["righe"] if s else None)
+        grafico.append({"giorno": g, "righe": righe, "stato": "oggi" if g == oggi else ("ko" if s and s["ok"] is False
                         else "ok" if s else "manca")})
     # La scala la fanno i giorni chiusi: oggi (in corso, o il primo giorno con lo storico iniziale) non schiaccia gli altri.
     chiusi = [x["righe"] or 0 for x in grafico if x["stato"] != "oggi"]
@@ -232,12 +233,12 @@ def eventi(request):
 
         buf = io.StringIO()
         w = csv.writer(buf, delimiter=";")
-        w.writerow(["quando", "cosa", "esito", "account", "su", "da", "sistema", "fonte", "evento", "giorno archivio", "riga"])
+        w.writerow(["quando", "cosa", "esito", "account", "su", "da", "sistema", "fonte", "evento", "giorno archivio", "flusso", "riga"])
         righe = list(qs.order_by("-quando", "-id")[:20000])
         for e in righe:
             w.writerow([timezone.localtime(e.quando).strftime("%d/%m/%Y %H:%M:%S"), e.descrizione, e.esito, e.account,
                         e.account_target, e.ip_origine, e.host, e.fonte_nome, e.event_id or "", e.archivio_giorno or "",
-                        e.archivio_riga or ""])
+                        e.flusso, e.archivio_riga or ""])
         consultazioni.registra(request, "registro_log_eventi_export", {"filtri": request.GET.urlencode()[:500], "righe": len(righe)})
         resp = HttpResponse("﻿" + buf.getvalue(), content_type="text/csv; charset=utf-8")
         resp["Content-Disposition"] = f'attachment; filename="registro-eventi-{timezone.localdate():%Y%m%d}.csv"'
@@ -463,9 +464,10 @@ def evento(request, pk: int):
         indagine = Indagine.objects.filter(pk=request.GET.get("indagine") or 0, chiusa_il__isnull=True).first()
         if not (_puo_configurare(request) and indagine and _indagine_qs(indagine).filter(pk=ev.pk).exists()):
             return _nego()
-    riga = archivio.leggi_riga(ev.archivio_giorno, ev.archivio_riga) if ev.archivio_giorno and ev.archivio_riga else None
+    riga = (archivio.leggi_riga(ev.archivio_giorno, ev.archivio_riga, ev.flusso)
+            if ev.archivio_giorno and ev.archivio_riga else None)
     consultazioni.registra(request, "registro_log_riga_letta" if riga is not None else "registro_log_evento_aperto", {
-        "evento": ev.pk, "giorno": str(ev.archivio_giorno or ""), "riga": ev.archivio_riga,
+        "evento": ev.pk, "giorno": str(ev.archivio_giorno or ""), "riga": ev.archivio_riga, "flusso": ev.flusso,
         "account": ev.account, "host": ev.host, "indagine": indagine.pk if indagine else None})
     from . import spiegazioni
 
@@ -490,7 +492,9 @@ def archivio_pagina(request):
             return _nego()
         azione = request.POST.get("azione")
         if azione == "verifica":
-            esito = archivio.verifica(list(SigilloGiorno.objects.filter(eliminato_il__isnull=True).order_by("-giorno")[:62]))
+            # Gli ultimi 62 giorni, tutti i flussi.
+            esito = archivio.verifica(list(SigilloGiorno.objects.filter(
+                eliminato_il__isnull=True, giorno__gte=timezone.localdate() - timedelta(days=62)).order_by("-giorno", "flusso")))
             consultazioni.registra(request, "registro_log_verifica", esito | {"rotti": [str(g) for g in esito["rotti"]]})
             if esito["rotti"]:
                 messages.error(request, f"Archivio NON integro nei giorni: {', '.join(g.strftime('%d/%m/%Y') for g in esito['rotti'])}.")
@@ -504,24 +508,27 @@ def archivio_pagina(request):
             consultazioni.registra(request, "registro_log_giustifica", {"interruzione": i.pk, "testo": testo})
             messages.success(request, "Giustificazione salvata.")
         return redirect(reverse("security:registro_log_archivio") + ("#interruzioni" if azione == "giustifica" else ""))
-    # Tessere e filtro ?giorni= dell'elenco usano gli stessi insiemi.
-    insiemi = {
-        "non_integri": SigilloGiorno.objects.filter(verifica_ok=False),
-        "da_copiare": SigilloGiorno.objects.filter(copia_il__isnull=True, eliminato_il__isnull=True),
-    }
+    # Tessere e filtri ?giorni= / ?flusso= dell'elenco usano gli stessi insiemi (archivio.insiemi_sigilli).
+    insiemi = archivio.insiemi_sigilli()
     filtro_giorni = request.GET.get("giorni", "")
     if filtro_giorni not in insiemi:
         filtro_giorni = ""
+    filtro_flusso = request.GET.get("flusso", "")
+    if filtro_flusso not in flussi.TUTTI:
+        filtro_flusso = ""
     base = insiemi[filtro_giorni] if filtro_giorni else SigilloGiorno.objects.all()
-    sigilli = Paginator(base.order_by("-giorno"), 62).get_page(request.GET.get("pagina"))
+    if filtro_flusso:
+        base = base.filter(flusso=filtro_flusso)
+    sigilli = Paginator(base.order_by("-giorno", "flusso"), 62).get_page(request.GET.get("pagina"))
     imp = Impostazioni.corrente()
     return render(request, "registro_log/archivio.html", {
         "sigilli": sigilli, "interruzioni": Interruzione.objects.order_by("-dal")[:200], "imp": imp,
         "cartella": archivio.cartella(), "puo_configurare": puo, "come_verificare": archivio.COME_VERIFICARE,
-        "filtro_giorni": filtro_giorni, "con_chiave": bool(archivio.chiave_sigillo()),
+        "filtro_giorni": filtro_giorni, "filtro_flusso": filtro_flusso,
+        "filtro_flusso_etichetta": flussi.ETICHETTE.get(filtro_flusso, ""), "con_chiave": bool(archivio.chiave_sigillo()),
         "consultazioni_in_attesa": consultazioni.in_attesa(),
-        "totali": {"giorni": SigilloGiorno.objects.count(), "non_integri": insiemi["non_integri"].count(),
-                   "da_copiare": insiemi["da_copiare"].count()},
+        "flussi": archivio.riepilogo_flussi(imp), "etichette_flussi": flussi.ETICHETTE,
+        "totali": archivio.totali_sigilli(insiemi),
     })
 
 
@@ -532,19 +539,24 @@ def archivio_scarica(request, giorno: str):
         g = date.fromisoformat(giorno)
     except ValueError as exc:
         raise Http404 from exc
-    s = SigilloGiorno.objects.filter(giorno=g, eliminato_il__isnull=True).exclude(file="").first()
+    flusso = request.GET.get("flusso") or flussi.TUTTO
+    if flusso not in flussi.TUTTI:
+        raise Http404("Flusso sconosciuto.")
+    s = SigilloGiorno.objects.filter(giorno=g, flusso=flusso, eliminato_il__isnull=True).exclude(file="").first()
     if s is None:
         raise Http404("Giorno non presente nell'archivio.")
+    prefisso = "registro-" if flusso == flussi.TUTTO else f"registro-{flusso}-"
     if request.GET.get("sigillo"):
-        consultazioni.registra(request, "registro_log_sigillo_scaricato", {"giorno": giorno, "hash_sigillo": s.hash_sigillo})
+        consultazioni.registra(request, "registro_log_sigillo_scaricato", {"giorno": giorno, "flusso": flusso,
+                                                                          "hash_sigillo": s.hash_sigillo})
         resp = HttpResponse(archivio.meta_sigillo(s), content_type="application/json")
-        resp["Content-Disposition"] = f'attachment; filename="registro-{g:%Y-%m-%d}.sigillo.json"'
+        resp["Content-Disposition"] = f'attachment; filename="{prefisso}{g:%Y-%m-%d}.sigillo.json"'
         return resp
     percorso = archivio.cartella() / s.file
     if not percorso.exists():
         raise Http404("Il file del giorno non c'è più.")
-    consultazioni.registra(request, "registro_log_scarica", {"giorno": giorno, "righe": s.righe})
-    return FileResponse(open(percorso, "rb"), as_attachment=True, filename=percorso.name)
+    consultazioni.registra(request, "registro_log_scarica", {"giorno": giorno, "flusso": flusso, "righe": s.righe})
+    return FileResponse(open(percorso, "rb"), as_attachment=True, filename=f"{prefisso}{g:%Y-%m-%d}.jsonl.gz")
 
 
 # ── Fonti e impostazioni ─────────────────────────────────────────────────────
@@ -758,10 +770,11 @@ def indagine(request, pk: int):
         buf = io.StringIO()
         w = csv.writer(buf, delimiter=";")
         w.writerow(["quando", "account", "cosa", "oggetto", "programma", "pagine", "sistema", "da", "giorno archivio",
-                    "riga archivio"])
+                    "flusso", "riga archivio"])
         for e in righe[:100000]:
             w.writerow([timezone.localtime(e.quando).strftime("%d/%m/%Y %H:%M:%S"), e.account, e.descrizione, e.oggetto,
-                        e.tipo_accesso, e.quantita or "", e.host, e.ip_origine, e.archivio_giorno or "", e.archivio_riga or ""])
+                        e.tipo_accesso, e.quantita or "", e.host, e.ip_origine, e.archivio_giorno or "", e.flusso,
+                        e.archivio_riga or ""])
         consultazioni.registra(request, "registro_log_indagine_export", {"indagine": ind.pk, "vista": vista, "righe": righe.count()})
         resp = HttpResponse("\ufeff" + buf.getvalue(), content_type="text/csv; charset=utf-8")
         resp["Content-Disposition"] = f'attachment; filename="indagine-{ind.pk}-{vista}.csv"'

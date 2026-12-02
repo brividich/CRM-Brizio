@@ -3,34 +3,51 @@
 {% block page_title %}Archivio e integrità{% endblock %}
 
 {% block soc_content %}
-<p class="rl-intro">Ogni giorno ha il suo file, chiuso a mezzanotte da un <strong>sigillo</strong>: un'impronta che lega ogni riga alla precedente e ogni giorno al giorno prima. Se qualcuno cambia, toglie o aggiunge anche una sola riga, la verifica lo trova. Conservazione: {{ imp.conservazione_mesi }} mesi{% if imp.copia_cartella or imp.copia_sharepoint %}, con seconda copia {% if imp.copia_cartella %}su {{ imp.copia_cartella }}{% endif %}{% if imp.copia_cartella and imp.copia_sharepoint %} e {% endif %}{% if imp.copia_sharepoint %}su SharePoint{% endif %}{% else %}, <strong>senza seconda copia</strong>{% endif %}.</p>
+<p class="rl-intro">Ogni giorno ha un file per flusso, chiuso a mezzanotte da un <strong>sigillo</strong> che lega ogni riga alla precedente e ogni giorno al giorno prima dello stesso flusso: una riga cambiata, tolta o aggiunta viene trovata dalla verifica. {% if imp.copia_cartella or imp.copia_sharepoint %}Seconda copia {% if imp.copia_cartella %}su {{ imp.copia_cartella }}{% endif %}{% if imp.copia_cartella and imp.copia_sharepoint %} e {% endif %}{% if imp.copia_sharepoint %}su SharePoint{% endif %}.{% else %}<strong>Senza seconda copia.</strong>{% endif %}</p>
 
 <section class="sec-grid sec-kpi-grid">
   {% url 'security:registro_log_archivio' as url_archivio %}
   <a class="sec-panel sec-kpi-card sec-card-link kpi-link" href="{{ url_archivio }}#giorni" title="Apri l'elenco di tutti i giorni sigillati"><span class="sec-kpi-label">Giorni sigillati</span><strong class="sec-kpi-value">{{ totali.giorni }}</strong><span class="sec-kpi-delta sec-good">dal primo giorno di raccolta</span></a>
   <a class="sec-panel sec-kpi-card sec-card-link kpi-link" href="{{ url_archivio }}?giorni=non_integri#giorni" title="Apri l'elenco filtrato: giorni non integri"><span class="sec-kpi-label">Giorni non integri</span><strong class="sec-kpi-value{% if totali.non_integri %} critical{% endif %}">{{ totali.non_integri }}</strong><span class="sec-kpi-delta{% if not totali.non_integri %} sec-good{% endif %}">{% if totali.non_integri %}da spiegare subito{% else %}nessuno{% endif %}</span></a>
-  <a class="sec-panel sec-kpi-card sec-card-link kpi-link" href="{{ url_archivio }}?giorni=da_copiare#giorni" title="Apri l'elenco filtrato: giorni senza seconda copia"><span class="sec-kpi-label">Da copiare</span><strong class="sec-kpi-value{% if totali.da_copiare > 1 %} warning{% endif %}">{{ totali.da_copiare }}</strong><span class="sec-kpi-delta">nella seconda destinazione</span></a>
+  <a class="sec-panel sec-kpi-card sec-card-link kpi-link" href="{{ url_archivio }}?giorni=da_copiare#giorni" title="Apri l'elenco filtrato: sigilli senza seconda copia"><span class="sec-kpi-label">Sigilli da copiare</span><strong class="sec-kpi-value{% if totali.da_copiare > 1 %} warning{% endif %}">{{ totali.da_copiare }}</strong><span class="sec-kpi-delta">nella seconda destinazione</span></a>
   <div class="sec-panel sec-kpi-card" title="Con la chiave (HMAC-SHA256) nessuno può rifare un sigillo valido senza conoscerla. La chiave sta solo nel config/.env del server."><span class="sec-kpi-label">Sigilli nuovi</span><strong class="sec-kpi-value{% if not con_chiave %} critical{% endif %}">{% if con_chiave %}Con chiave{% else %}Senza chiave{% endif %}</strong><span class="sec-kpi-delta{% if con_chiave %} sec-good{% endif %}">{% if con_chiave %}HMAC-SHA256 (v2){% else %}manca REGISTRO_LOG_CHIAVE_SIGILLO{% endif %}</span></div>
   <div class="sec-panel sec-kpi-card" title="Consultazioni del registro già nell'audit, in attesa che il raccoglitore le scriva nell'archivio sigillato."><span class="sec-kpi-label">Consultazioni da archiviare</span><strong class="sec-kpi-value{% if consultazioni_in_attesa > 500 %} warning{% endif %}">{{ consultazioni_in_attesa }}</strong><span class="sec-kpi-delta">le scrive il raccoglitore ogni minuto</span></div>
 </section>
 
+<section class="sec-panel" style="margin-top:12px" id="flussi">
+  <div class="sec-section-head"><h2>Flussi e conservazione</h2><span class="sec-muted sec-small">durate in Fonti › Impostazioni › Archivio, mai sotto il minimo</span></div>
+  <div class="sec-table-wrap"><table class="sec-table sec-table-compact" data-table-enhanced="0">
+    <thead><tr><th>Flusso</th><th>Contenuto</th><th>Finalità</th><th>Conservazione</th><th>Sigilli</th><th>Oltre la durata</th></tr></thead>
+    <tbody>{% for f in flussi %}<tr>
+      <td class="sec-nowrap"><a href="?flusso={{ f.codice }}#giorni"><strong>{{ f.etichetta }}</strong></a><span class="rl-sub">{{ f.codice }}</span></td>
+      <td>{{ f.contenuto }}</td>
+      <td>{{ f.finalita }}</td>
+      <td class="sec-nowrap">{{ f.mesi }} mesi{% if f.minimo %}<span class="rl-sub">minimo {{ f.minimo }}</span>{% endif %}</td>
+      <td><a href="?flusso={{ f.codice }}#giorni">{{ f.sigilli }}</a>{% if f.non_integri %} <a class="sec-badge critical" href="?flusso={{ f.codice }}&amp;giorni=non_integri#giorni">{{ f.non_integri }} non integri</a>{% endif %}{% if f.primo %}<span class="rl-sub">dal {{ f.primo|date:"d/m/Y" }}</span>{% endif %}</td>
+      <td>{% if f.oltre %}<span class="sec-badge warning">{{ f.oltre }}</span><span class="rl-sub">eliminati al prossimo giro notturno</span>{% else %}—{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+
 <section class="sec-panel" style="margin-top:12px" id="giorni">
-  <div class="sec-section-head"><h2>Giorni{% if filtro_giorni == "non_integri" %} non integri{% elif filtro_giorni == "da_copiare" %} da copiare{% endif %}{% if filtro_giorni %} <a class="rl-chip" href="{% url 'security:registro_log_archivio' %}#giorni">mostra tutti</a>{% endif %}</h2>
+  <div class="sec-section-head"><h2>Giorni{% if filtro_giorni == "non_integri" %} non integri{% elif filtro_giorni == "da_copiare" %} da copiare{% endif %}{% if filtro_flusso %} · {{ filtro_flusso_etichetta }}{% endif %}{% if filtro_giorni or filtro_flusso %} <a class="rl-chip" href="{% url 'security:registro_log_archivio' %}#giorni">mostra tutti</a>{% endif %}</h2>
     {% if puo_configurare %}<form method="post">{% csrf_token %}<button class="sec-button" name="azione" value="verifica" type="submit">Verifica gli ultimi 2 mesi adesso</button></form>{% endif %}</div>
+  <nav class="rl-chips" aria-label="Flusso">{% for codice, etichetta in etichette_flussi.items %}<a class="rl-chip{% if filtro_flusso == codice %} attivo{% endif %}" href="?flusso={{ codice }}{% if filtro_giorni %}&amp;giorni={{ filtro_giorni }}{% endif %}#giorni">{{ etichetta }}</a>{% endfor %}</nav>
   {% if sigilli %}
   <div class="sec-table-wrap"><table class="sec-table sec-table-compact" data-table-enhanced="0">
-    <thead><tr><th>Giorno</th><th>Righe</th><th>Dimensione</th><th>Integrità</th><th>Seconda copia</th><th></th></tr></thead>
+    <thead><tr><th>Giorno</th><th>Flusso</th><th>Righe</th><th>Dimensione</th><th>Integrità</th><th>Seconda copia</th><th></th></tr></thead>
     <tbody>{% for s in sigilli %}<tr>
       <td class="sec-nowrap"><strong>{{ s.giorno|date:"D d/m/Y" }}</strong></td>
+      <td class="sec-nowrap">{{ s.flusso_etichetta }}</td>
       <td>{{ s.righe }}</td>
       <td>{% if s.byte %}{{ s.byte|filesizeformat }}{% else %}—{% endif %}</td>
       <td>{% if s.eliminato_il %}<span class="sec-badge">File eliminato a fine conservazione</span>{% elif s.verifica_ok %}<span class="sec-badge info">Integro</span>{% elif s.verifica_ok is False %}<span class="sec-badge critical">Non integro</span>{% else %}<span class="sec-badge warning">Da verificare</span>{% endif %}
         <span class="rl-sub">{{ s.versione }} · {{ s.verifica_esito }}{% if s.verificato_il %} · {{ s.verificato_il|date:"d/m H:i" }}{% endif %}</span></td>
       <td>{% if s.copia_il %}{{ s.copia_il|date:"d/m/Y H:i" }}{% elif s.copia_esito %}<span class="rl-sub" style="color:var(--danger)">{{ s.copia_esito }}</span>{% else %}—{% endif %}</td>
-      <td class="sec-nowrap">{% if puo_configurare and s.file and not s.eliminato_il %}<a href="{% url 'security:registro_log_archivio_scarica' s.giorno|date:'Y-m-d' %}">File</a> · <a href="{% url 'security:registro_log_archivio_scarica' s.giorno|date:'Y-m-d' %}?sigillo=1">Sigillo</a>{% endif %}</td>
+      <td class="sec-nowrap">{% if puo_configurare and s.file and not s.eliminato_il %}<a href="{% url 'security:registro_log_archivio_scarica' s.giorno|date:'Y-m-d' %}?flusso={{ s.flusso }}">File</a> · <a href="{% url 'security:registro_log_archivio_scarica' s.giorno|date:'Y-m-d' %}?flusso={{ s.flusso }}&amp;sigillo=1">Sigillo</a>{% endif %}</td>
     </tr>{% endfor %}</tbody>
   </table></div>
-  {% if sigilli.has_other_pages %}<nav class="rl-chips" style="margin-top:10px">{% if sigilli.has_previous %}<a class="rl-chip" href="?{% if filtro_giorni %}giorni={{ filtro_giorni }}&amp;{% endif %}pagina={{ sigilli.previous_page_number }}#giorni">&larr; Più recenti</a>{% endif %}{% if sigilli.has_next %}<a class="rl-chip" href="?{% if filtro_giorni %}giorni={{ filtro_giorni }}&amp;{% endif %}pagina={{ sigilli.next_page_number }}#giorni">Meno recenti &rarr;</a>{% endif %}</nav>{% endif %}
+  {% if sigilli.has_other_pages %}<nav class="rl-chips" style="margin-top:10px">{% if sigilli.has_previous %}<a class="rl-chip" href="?{% if filtro_giorni %}giorni={{ filtro_giorni }}&amp;{% endif %}{% if filtro_flusso %}flusso={{ filtro_flusso }}&amp;{% endif %}pagina={{ sigilli.previous_page_number }}#giorni">&larr; Più recenti</a>{% endif %}{% if sigilli.has_next %}<a class="rl-chip" href="?{% if filtro_giorni %}giorni={{ filtro_giorni }}&amp;{% endif %}{% if filtro_flusso %}flusso={{ filtro_flusso }}&amp;{% endif %}pagina={{ sigilli.next_page_number }}#giorni">Meno recenti &rarr;</a>{% endif %}</nav>{% endif %}
   {% else %}<p class="sec-empty">Nessun giorno ancora sigillato: il primo sigillo arriva la notte dopo il primo giorno di raccolta.</p>{% endif %}
   <details class="rl-aiuto"><summary>Come si verifica senza il portale (per l'auditor)</summary>
     <p class="sec-small">Scaricare il file del giorno e il suo sigillo. Regole:</p><div class="rl-codice">{{ come_verificare }}</div>

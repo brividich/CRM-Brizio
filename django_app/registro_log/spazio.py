@@ -92,7 +92,8 @@ def ultimo_backup():
 
 
 def archivio_info() -> dict:
-    """Dimensione dell'archivio, per mese, spazio libero e giorni da copiare o da eliminare."""
+    """Dimensione dell'archivio, per mese, spazio libero e giorni da copiare o da eliminare (per flusso)."""
+    from . import flussi
     from .models import Impostazioni, SigilloGiorno
 
     base = archivio.cartella()
@@ -100,33 +101,40 @@ def archivio_info() -> dict:
             "libero_mb": archivio.spazio_libero_mb(base), "errore": ""}
     if info["esiste"]:
         mesi: dict[str, dict] = {}
-        oggi = archivio.percorso(timezone.localdate(), base)
+        oggi = timezone.localdate()
+        oggi_mb = 0.0
         try:
-            for p in base.glob("*/*/registro-*"):
+            for p, _flusso in archivio.file_archivio(base):
                 dim = p.stat().st_size
-                chiave = f"{p.parent.parent.name}/{p.parent.name}"
+                rel = p.relative_to(base).parts
+                chiave = f"{rel[0]}/{rel[1]}"
                 m = mesi.setdefault(chiave, {"mese": chiave, "file": 0, "mb": 0.0})
                 m["file"] += 1
                 m["mb"] += dim / MB
                 info["file"] += 1
                 info["totale_mb"] += dim / MB
-                if p == oggi:
-                    info["oggi_mb"] = round(dim / MB, 1)
+                if p.name.endswith(".jsonl") and archivio.giorno_del_nome(p.name) == oggi:
+                    oggi_mb += dim / MB
+                    info["oggi_mb"] = round(oggi_mb, 1)
         except OSError as exc:
             info["errore"] = f"Cartella non leggibile: {exc}"
         info["mesi"] = [dict(m, mb=round(m["mb"], 1)) for m in sorted(mesi.values(), key=lambda x: x["mese"], reverse=True)]
         info["totale_mb"] = round(info["totale_mb"], 1)
     imp = Impostazioni.corrente()
-    mesi_cons = max(6, int(imp.conservazione_mesi or 12))
-    limite = timezone.localdate() - timedelta(days=round(mesi_cons * 30.44))
+    conservazione = archivio.riepilogo_flussi(imp)  # stessi numeri della pagina Archivio
+    oltre = sum(c["oltre"] for c in conservazione)
     info.update({
-        "conservazione_mesi": mesi_cons,
-        "oltre_conservazione": SigilloGiorno.objects.filter(giorno__lt=limite, eliminato_il__isnull=True).count(),
+        "conservazione_mesi": flussi.mesi(flussi.ADS, imp),
+        "conservazione": conservazione,
+        "oltre_conservazione": oltre,
+        "oltre_testo": ", ".join(f"{c['etichetta'].lower()} {c['oltre']}" for c in conservazione if c["oltre"]),
+        "conservazione_testo": ", ".join(f"{c['etichetta'].lower()} {c['mesi']}" for c in conservazione) + " mesi",
         "da_copiare": SigilloGiorno.objects.filter(copia_il__isnull=True, eliminato_il__isnull=True).count(),
         "copia_configurata": bool((imp.copia_cartella or "").strip() or imp.copia_sharepoint),
         "ultima_copia": SigilloGiorno.objects.filter(copia_il__isnull=False).order_by("-copia_il")
         .values_list("copia_il", flat=True).first(),
-        "giorni_sigillati": SigilloGiorno.objects.filter(eliminato_il__isnull=True).count(),
+        "giorni_sigillati": SigilloGiorno.objects.filter(eliminato_il__isnull=True).values("giorno").distinct().count(),
+        "sigilli": SigilloGiorno.objects.filter(eliminato_il__isnull=True).count(),
     })
     return info
 
@@ -180,8 +188,12 @@ def _esegui(tipo: str, parametri: dict) -> tuple[str, dict, bool]:
             + ".", r, not r["errori"]
     if tipo == "conservazione":
         r = archivio.applica_conservazione()
+        from .flussi import ETICHETTE
+
+        dettaglio = "; ".join(f"{ETICHETTE.get(f, f)} {x['mesi']} mesi, prima del {x['limite']}"
+                              for f, x in r.get("per_flusso", {}).items())
         return (f"Eliminati i file di {r['giorni_eliminati']} giorni e {r['eventi_eliminati']} voci del catalogo "
-                f"prima del {r['limite']} (i sigilli restano)."), r, True
+                f"(i sigilli restano). {dettaglio}."), r, True
     if tipo == "alleggerisci":
         mesi = max(MESI_MINIMI_CATALOGO, int(parametri.get("mesi") or 0))
         return _alleggerisci(mesi)

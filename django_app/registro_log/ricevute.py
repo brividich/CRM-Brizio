@@ -23,7 +23,6 @@ from django.utils import timezone
 logger = logging.getLogger(__name__)
 
 GIORNI_PRIMA_RICEVUTA = 7
-FLUSSO_STORICO = "tutto"  # i flussi separati arrivano dopo: oggi un solo file al giorno
 
 
 def leggi_indirizzi(testo: str) -> list[str]:
@@ -80,11 +79,11 @@ def sigilli_da_mandare(imp, oggi: date):
     from .models import SigilloGiorno
 
     dal = imp.ricevuta_fino_al + timedelta(days=1) if imp.ricevuta_fino_al else oggi - timedelta(days=GIORNI_PRIMA_RICEVUTA)
-    return list(SigilloGiorno.objects.filter(giorno__gte=dal, giorno__lt=oggi).order_by("giorno"))
+    return list(SigilloGiorno.objects.filter(giorno__gte=dal, giorno__lt=oggi).order_by("giorno", "flusso"))
 
 
 def contenuto(sigilli) -> dict:
-    righe = [{"giorno": s.giorno.isoformat(), "flusso": FLUSSO_STORICO, "righe": s.righe, "versione": s.versione,
+    righe = [{"giorno": s.giorno.isoformat(), "flusso": s.flusso, "righe": s.righe, "versione": s.versione,
               "hash_sigillo": s.hash_sigillo} for s in sigilli]
     testo = json.dumps(righe, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     return {"sigilli": righe, "impronta": hashlib.sha256(testo.encode("utf-8")).hexdigest()}
@@ -121,7 +120,7 @@ def invia(oggi: date | None = None) -> dict:
              + "\n".join(f"{r['giorno']}  {r['flusso']}  {r['righe']} righe  {r['versione']}  {r['hash_sigillo']}"
                          for r in dati["sigilli"])
              + f"\n\nImpronta dell'elenco (SHA-256): {dati['impronta']}")
-    tabella = email_facts_table([(f"{r['giorno']} · {r['righe']} righe · {r['versione']}", r["hash_sigillo"])
+    tabella = email_facts_table([(f"{r['giorno']} · {r['flusso']} · {r['righe']} righe · {r['versione']}", r["hash_sigillo"])
                                  for r in dati["sigilli"]])
     html = render_hub_email_html(
         "<p>Conservare questa mail: se un sigillo dell'archivio non coincide con quello qui sotto, l'archivio è "
@@ -139,8 +138,9 @@ def invia(oggi: date | None = None) -> dict:
         raise
     Impostazioni.objects.filter(pk=imp.pk).update(
         ricevuta_fino_al=al, ricevuta_inviata_il=timezone.now(),
-        ricevuta_esito=f"Inviata a {len(a)} destinatari: {len(sigilli)} giorni."[:500])
+        ricevuta_esito=f"Inviata a {len(a)} destinatari: {len({x.giorno for x in sigilli})} giorni, {len(sigilli)} sigilli."[:500])
     log_action(None, "registro_log_ricevuta", "registro_log", {
-        "dal": dal.isoformat(), "al": al.isoformat(), "giorni": len(sigilli), "destinatari": a,
+        "dal": dal.isoformat(), "al": al.isoformat(), "giorni": len({x.giorno for x in sigilli}), "sigilli": len(sigilli),
+        "destinatari": a,
         "impronta": dati["impronta"], "scartati": scartati})
-    return {"inviata": True, "giorni": len(sigilli), "destinatari": a, "scartati": scartati, "impronta": dati["impronta"]}
+    return {"inviata": True, "giorni": len({x.giorno for x in sigilli}), "sigilli": len(sigilli), "destinatari": a, "scartati": scartati, "impronta": dati["impronta"]}

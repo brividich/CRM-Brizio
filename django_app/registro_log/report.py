@@ -82,15 +82,18 @@ def riepilogo(anno: int) -> dict:
     primo_assoluto = SigilloGiorno.objects.order_by("giorno").values_list("giorno", flat=True).first()
     da = max(inizio, primo_assoluto) if primo_assoluto else inizio
     giorni_attesi = (ultimo - da).days + 1 if ultimo >= da else 0
-    s_tot = sigilli.count()
+    # Un giorno conta una volta, con tutti i suoi flussi (archivio.stato_giorni).
+    from . import archivio as _archivio
+
+    per_giorno = _archivio.stato_giorni(sigilli)
     archivio = {
-        "giorni_attesi": giorni_attesi, "giorni_sigillati": s_tot,
-        "verificati_ok": sigilli.filter(verifica_ok=True).count(),
-        "non_integri": list(sigilli.filter(verifica_ok=False).values_list("giorno", flat=True)),
-        "senza_righe": sigilli.filter(righe=0).count(),
-        "righe": sum(sigilli.values_list("righe", flat=True)),
-        "copiati": sigilli.filter(copia_il__isnull=False).count(),
-        "primo": sigilli.order_by("giorno").values_list("giorno", flat=True).first(),
+        "giorni_attesi": giorni_attesi, "giorni_sigillati": len(per_giorno),
+        "verificati_ok": sum(1 for x in per_giorno.values() if x["ok"] is True),
+        "non_integri": sorted(g for g, x in per_giorno.items() if x["ok"] is False),
+        "senza_righe": sum(1 for x in per_giorno.values() if not x["righe"]),
+        "righe": sum(x["righe"] for x in per_giorno.values()),
+        "copiati": sum(1 for x in per_giorno.values() if x["copiato"]),
+        "primo": min(per_giorno, default=None),
     }
     interruzioni = []
     for i in Interruzione.objects.filter(dal__lt=al).filter(Q(al__isnull=True) | Q(al__gte=dal)).order_by("dal"):

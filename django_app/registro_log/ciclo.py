@@ -91,7 +91,7 @@ def giornaliero(forza: bool = False) -> dict | None:
     rotti = v.get("rotti") or []
     registra_attivita(
         "giornaliero", esito="errore" if rotti or c.get("errori") else "ok",
-        messaggio=(f"Verificati {v.get('verificati', 0)} giorni" + (f", NON integri: {', '.join(str(g) for g in rotti)}" if rotti else "")
+        messaggio=(f"Verificati {v.get('verificati', 0)} sigilli" + (f", NON integri: {', '.join(str(g) for g in rotti)}" if rotti else "")
                    + f"; copiati {c.get('copiati', 0)}" + (f" ({c['errori']} non riusciti)" if c.get("errori") else "")
                    + f"; conservazione: {k.get('giorni_eliminati', 0)} giorni eliminati; diario: {esito['diario']} righe vecchie tolte."))
     return esito
@@ -234,9 +234,10 @@ def invia_al_soc() -> dict:
                                       f"int|{i.pk}", i.dal, {"interruzione_id": i.pk, "dettaglio": i.dettaglio})
             Interruzione.objects.filter(pk=i.pk).update(inviata_soc=True)
         for s in SigilloGiorno.objects.filter(verifica_ok=False):
-            creati += _evento_soc(source, "archivio", f"Archivio dei log non integro il {s.giorno:%d/%m/%Y}: {s.verifica_esito}",
+            creati += _evento_soc(source, "archivio", f"Archivio dei log non integro il {s.giorno:%d/%m/%Y} "
+                                  f"(flusso {s.flusso}): {s.verifica_esito}",
                                   Severity.HIGH, f"sig|{s.pk}|{s.verificato_il:%Y%m%d}", timezone.now(),
-                                  {"giorno": s.giorno.isoformat(), "esito": s.verifica_esito})
+                                  {"giorno": s.giorno.isoformat(), "flusso": s.flusso, "esito": s.verifica_esito})
     if creati:
         from security.services.rule_engine import evaluate_security_rules
 
@@ -267,7 +268,8 @@ def esegui() -> dict:
             for s in sigillati:
                 giorno = getattr(s, "giorno", None)
                 registra_attivita("sigillo", sistema=f"{giorno:%d/%m/%Y}" if giorno else "", righe=getattr(s, "righe", 0) or 0,
-                                  messaggio=f"Giorno chiuso e sigillato: {getattr(s, 'righe', 0) or 0} righe.")
+                                  messaggio=f"Giorno chiuso e sigillato (flusso {getattr(s, 'flusso', '') or 'tutto'}): "
+                                            f"{getattr(s, 'righe', 0) or 0} righe.")
         esito["giornaliero"] = giornaliero()
     except Exception as exc:  # noqa: BLE001
         logger.exception("Registro accessi: sigilli non riusciti")

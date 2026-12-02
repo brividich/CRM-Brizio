@@ -26,7 +26,7 @@
       {% if ev.tipo_accesso %}<dt>Tipo di accesso</dt><dd>{{ ev.tipo_accesso }}</dd>{% endif %}
       <dt>Da dove</dt><dd>{{ ev.ip_origine|default:"—" }}</dd>
       <dt>Ricevuto</dt><dd>{{ ev.ricevuto_il|date:"d/m/Y H:i:s" }}</dd>
-      <dt>Nell'archivio</dt><dd>{% if ev.archivio_giorno %}giorno {{ ev.archivio_giorno|date:"d/m/Y" }}, riga {{ ev.archivio_riga }}{% else %}—{% endif %}</dd>
+      <dt>Nell'archivio</dt><dd>{% if ev.archivio_giorno %}giorno {{ ev.archivio_giorno|date:"d/m/Y" }}, flusso {{ ev.flusso }}, riga {{ ev.archivio_riga }}{% else %}—{% endif %}</dd>
     </dl>
   </section>
   <section class="sec-panel">
