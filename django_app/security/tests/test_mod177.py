@@ -227,3 +227,15 @@ class DestinazioneTests(TestCase):
         self.assertIn("conflictBehavior=replace", url)
         with self.assertRaises(sp.SharePointUploadError):
             sp.carica("f.pdf", b"x", drive_id="b!d", cartella="")
+
+
+class Mod177NelMenuGruppiTests(TestCase):
+    def test_schede_e_voce_gruppi_accesa(self):
+        u = get_user_model().objects.create_superuser("m177nav", "m177nav@example.invalid", "x")
+        UserOnboarding.objects.create(user=u, completed=True)
+        self.client.force_login(u)
+        for nome in ("security:persone_gruppi", "security:persone_mod177"):
+            r = self.client.get(reverse(nome))
+            self.assertEqual(r.status_code, 200, nome)
+            self.assertContains(r, "Elenco gruppi")
+            self.assertContains(r, "MOD.177 su SharePoint")

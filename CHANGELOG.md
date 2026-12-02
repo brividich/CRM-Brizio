@@ -9,6 +9,8 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+- SOC › Persone: **MOD.177 dentro Gruppi mail**. Tolta la voce di menu a sé; in Gruppi mail e nel MOD.177 due schede «Elenco gruppi» e «MOD.177 su SharePoint», e la voce «Gruppi mail» resta accesa anche sul MOD.177. File: `security/templatetags/security_config_nav.py`, `security/templates/security/persone/gruppi.html`, `mod177.html`, `security/guide/20_PERSONE.md`, test.
+
 ### Tutti i report del portale in «Cerca o vai a…» e nell'Assistente AI
 - `core/report_ricerca.py` (nuovo): elenco unico dei report da catalogo del Centro report, catalogo report asset (definizioni e report esistenti), modelli della Reportistica e report asset salvati (propri e condivisi, solo ricerca); permesso = pagina che si apre + cancello del modulo.
 - `core/views.py` (`_cerca_report` sostituisce `_cerca_modelli_report`), `core/static/core/js/command-palette.js` (gruppo «Report»), `ai_assistant/risorse_rag.py` (fonti `reportcat:`/`reportasset:`/`report:`, chiavi per report, firma con le voci dei cataloghi), `ai_assistant/services.py` (etichette). Test `ai_assistant/tests_risorse_sapere.TuttiIReportTests`. Guide e schede: `core/guide_moduli/contenuti/home.py`, `docs/moduli/{core,ai_assistant,anagrafica}.md`. No migrazioni; collectstatic.
