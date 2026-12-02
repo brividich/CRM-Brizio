@@ -173,30 +173,46 @@ def formazione_integrita(request):
         "n_correggibili": sum(c.n for c in controlli if c.correggibile),
         "futuri": fi.record_futuri(),
         "n_corsi_doppi": conta_corsi_doppi(),
+        "accorpa_esito": _accorpa_esito(request),
         "annullati": TrainingEmployeeRecord.tutti.filter(annullato_il__isnull=False)
                      .select_related("corso").order_by("-annullato_il")[:50],
     })
 
 
 def _accorpa_azione(request):
-    """Corsi doppi: prova (nessuna scrittura) o accorpamento nel corso raggruppato."""
+    """Corsi doppi: prova (nessuna scrittura) o accorpamento nel corso raggruppato.
+
+    L'esito va in sessione e si vede come tabella nel riquadro «Corsi doppi»:
+    un messaggio a comparsa con decine di casi non si legge.
+    """
     vero = request.POST.get("azione") == "accorpa"
     r = accorpa_corsi_doppi(commit=vero, user=request.user)
     if vero:
         _audit_formazione(request, "integrita_accorpa_corsi_doppi", {
             k: r[k] for k in ("coppie", "sessioni_spostate", "sessioni_annullate", "record_spostati",
                               "record_annullati", "corsi_archiviati")})
-    testo = (f"{'Accorpati' if vero else 'Prova, nessuna modifica: si accorperebbero'} {r['coppie']} corsi: "
-             f"{r['sessioni_spostate']} edizioni spostate nel corso raggruppato, {r['record_spostati']} completamenti "
-             f"spostati, {r['record_annullati']} doppioni annullati con il motivo, {r['sessioni_annullate']} edizioni "
-             f"doppie annullate, {r['corsi_archiviati']} corsi archiviati.")
-    (messages.success if vero else messages.info)(request, testo)
-    if r["da_controllare"]:
-        messages.warning(request, f"Da controllare a mano ({len(r['da_controllare'])}): "
-                         + "; ".join(r["da_controllare"][:10]) + (" …" if len(r["da_controllare"]) > 10 else ""))
-    if r["avvisi"]:
-        messages.warning(request, "Non accorpati: " + "; ".join(r["avvisi"][:10]))
+    request.session["formazione_accorpa_esito"] = r
     return redirect(reverse("anagrafica:formazione_integrita") + "#corsi-doppi")
+
+
+def _accorpa_esito(request):
+    """Esito dell'ultima prova/accorpamento, una volta sola, con i nomi delle persone."""
+    r = request.session.pop("formazione_accorpa_esito", None)
+    if not r:
+        return None
+    from .exports_hr import _nomi_legacy
+
+    ids = {c["legacy_id"] for c in r["da_controllare"] if c.get("legacy_id")}
+    try:
+        nomi = _nomi_legacy(ids) if ids else {}
+    except Exception:
+        logger.exception("Accorpa corsi doppi: nominativi non risolti")
+        nomi = {}
+    for c in r["da_controllare"]:
+        c["nome"] = nomi.get(c["legacy_id"]) or nomi.get(str(c["legacy_id"])) or f"#{c['legacy_id']}"
+    r["da_controllare"].sort(key=lambda c: (c["corso"], c["nome"]))
+    r["dettaglio"].sort(key=lambda d: (-d["annullati"], d["da"]))
+    return r
 
 
 def _futuri_azione(request):
