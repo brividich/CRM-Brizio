@@ -99,6 +99,11 @@
       <div class="note">{% if last_drill %}{{ last_drill.started_at|date:"d/m/Y H:i" }} · RTO DB {{ last_drill.rto_seconds|default:"?" }} s{% else %}{{ c.message }}{% endif %}</div>
     </a>
     {% endwith %}
+    <a class="bk-tile {% if congelate %}ok{% else %}skip{% endif %} kpi-link" href="{% url 'monitoring_admin:manutenzione_server' %}" title="Manutenzione server: log, release vecchie e release congelate">
+      <h3>Release congelate per il ripristino</h3>
+      <div class="val">{% if congelate is None %}—{% else %}{{ congelate|length }}{% endif %}</div>
+      <div class="note">{% if congelate is None %}backup non leggibili: la pulizia non cancella release{% else %}restano finché un test di ripristino riuscito non le supera{% endif %}</div>
+    </a>
     {% with c=by_name.db_integrity %}
     <a class="bk-tile {% if c.status == 'ok' %}ok{% elif c.status == 'fail' %}fail{% elif c.status == 'warn' %}warn{% else %}skip{% endif %} kpi-link" href="#integrita" title="Vai ai controlli di integrità del database">
       <h3>Integrità DB</h3>

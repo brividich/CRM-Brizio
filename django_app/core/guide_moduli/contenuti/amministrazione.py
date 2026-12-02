@@ -179,6 +179,25 @@ GUIDA = {
             ],
         },
         {
+            "id": "manutenzione-server",
+            "titolo": "Manutenzione server: log e release vecchie",
+            "blocchi": [
+                ("p", "Monitoring → «Centrale di comando» → «🧹 Manutenzione server». Mostra cosa la pulizia tiene e cosa cancella; "
+                      "gira da sola ogni notte alle 05:40 e dopo ogni deploy riuscito, oppure con «Pulisci ora»."),
+                ("def", [
+                    ("Release", "restano l'attiva, le 3 precedenti (per il rollback), le congelate e quelle toccate nelle ultime 24 ore."),
+                    ("Release congelate", "le release dei backup che un test di ripristino riuscito non ha ancora superato: quella del backup provato, "
+                                          "dell'ultima fotografia della macchina prima di quel backup e di tutti i backup successivi. Senza test "
+                                          "riusciti contano tutti i backup. Per congelarne una a mano: un file vuoto CONGELATA nella sua cartella sotto releases. "
+                                          "Se i backup non si leggono, nessuna release viene cancellata."),
+                    ("Copie di «current» e backup degli hotfix", "restano le ultime 3 copie e gli ultimi 5 backup."),
+                    ("Log", "quelli creati a ogni avvio (nome con numero del processo) si cancellano dopo 30 giorni, ma gli ultimi 10 di ogni tipo restano; "
+                            "i log attivi oltre 50 MB si copiano con la data e si svuotano, tenendo 14 copie."),
+                ]),
+                ("p", "Il Gestione Release copia anche il proprio log nella cartella logs dell'ambiente."),
+            ],
+        },
+        {
             "id": "backup-ripristino",
             "titolo": "Backup e ripristino",
             "blocchi": [

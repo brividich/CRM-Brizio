@@ -1,0 +1,111 @@
+{% extends "core/base.html" %}
+
+{% block title %}Manutenzione server | Monitoring{% endblock %}
+
+{% block subnav %}
+  {% include "admin_portale/components/admin_subnav.html" %}
+{% endblock %}
+
+{% block content %}
+  {% url 'monitoring_admin:backup_status' as backup_url %}
+  {% include "admin_portale/components/page_header.html" with page_title="Manutenzione server" page_subtitle="Log, release vecchie e release congelate per il ripristino dei backup." page_action_label="Backup e ripristino" page_action_url=backup_url %}
+
+  <style>
+    .ms-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:8px 0 18px}
+    .ms-tile{border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;background:var(--surface)}
+    .ms-tile h3{margin:0 0 6px;font-size:13px;color:var(--text-mid);font-weight:600}
+    .ms-tile .val{font-size:22px;font-weight:700;color:var(--text)}
+    .ms-tile .note{font-size:12.5px;color:var(--text-mid);margin-top:4px}
+    .ms-card{border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;background:var(--surface);margin-bottom:16px}
+    .ms-card h2{font-size:15px;margin:0 0 10px;color:var(--text)}
+    .ms-table{width:100%;border-collapse:collapse;font-size:13px}
+    .ms-table th,.ms-table td{padding:6px 8px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+    .ms-table th{color:var(--text-mid);font-weight:600;font-size:12px}
+    .ms-badge{font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap}
+    .ms-badge.keep{background:var(--success-bg);color:var(--success)}
+    .ms-badge.del{background:var(--danger-bg);color:var(--danger)}
+    .ms-badge.ice{background:#e0f2fe;color:#075985}
+    .ms-note{font-size:12.5px;color:var(--text-mid);margin:6px 0 0}
+    .ms-warn{padding:10px 14px;border:1px solid var(--warning);border-left-width:5px;border-radius:8px;background:var(--warning-bg);margin:0 0 12px;font-size:13px}
+    .ms-btn{border:1px solid var(--primary-mid);background:var(--primary-mid);color:#fff;font-size:13px;font-weight:600;padding:7px 14px;border-radius:8px;cursor:pointer}
+    .ms-path{font-family:var(--font-mono, monospace);font-size:12px;word-break:break-all}
+    details.ms-det summary{cursor:pointer;font-size:13px;color:var(--text-mid);margin:6px 0}
+  </style>
+
+  {% for a in piano.avvisi %}<div class="ms-warn">{{ a }}</div>{% endfor %}
+
+  <div class="ms-grid">
+    <div class="ms-tile">
+      <h3>Release congelate per il ripristino</h3>
+      <div class="val">{{ piano.congelate|length }}</div>
+      <div class="note">Non si cancellano finché un test di ripristino riuscito non le supera.</div>
+    </div>
+    {% for g in gruppi %}
+    <div class="ms-tile">
+      <h3>{{ g.etichetta }}</h3>
+      <div class="val">{{ g.cancellare|length }} da cancellare</div>
+      <div class="note">{{ g.tenere|length }} tenut{% if g.tenere|length == 1 %}a{% else %}e{% endif %}{% if g.peso_mb %} · {{ g.peso_mb }} MB da liberare{% endif %}</div>
+    </div>
+    {% endfor %}
+    <div class="ms-tile">
+      <h3>Cartella log</h3>
+      <div class="val">{{ log_mb }} MB</div>
+      <div class="note">{{ piano.log_file }} file{% if piano.ruotare %} · {{ piano.ruotare|length }} da ruotare{% endif %}</div>
+    </div>
+  </div>
+
+  <section class="ms-card">
+    <h2>Pulizia</h2>
+    <p class="ms-note">Gira da sola ogni notte alle 05:40 e dopo ogni deploy riuscito. Si tengono la release attiva, le {{ regole.release }} precedenti (rollback), le congelate e le cartelle toccate nelle ultime 24 ore; gli ultimi {{ regole.copie }} backup di «current» e {{ regole.hotfix }} degli hotfix. Log: quelli creati a ogni avvio dopo {{ regole.giorni_log }} giorni (gli ultimi {{ regole.tieni_log }} di ogni tipo restano), i log attivi oltre {{ regole.soglia_mb }} MB si ruotano tenendo {{ regole.ruotati }} copie.</p>
+    <form method="post" action="{% url 'monitoring_admin:manutenzione_server_pulisci' %}" style="margin-top:10px" data-hub-confirm="Pulire ora log e release vecchie? Le release congelate e le {{ regole.release }} precedenti restano.">
+      {% csrf_token %}
+      <button class="ms-btn" type="submit">🧹 Pulisci ora</button>
+    </form>
+    {% if ultimo %}
+    <p class="ms-note" style="margin-top:10px"><strong>Ultima pulizia</strong> ({{ ultimo.origine }}, {{ ultimo.quando|slice:":16"|cut:"T"|default:"" }}): {% for t, n in ultimo.cancellate.items %}{{ n }} {{ t }}{% if not forloop.last %}, {% endif %}{% empty %}niente da cancellare{% endfor %} · {{ ultimo.liberati_mb }} MB liberati{% if ultimo.ruotati %} · ruotati {{ ultimo.ruotati|join:", " }}{% endif %}.</p>
+    {% for e in ultimo.errori %}<div class="ms-warn">{{ e }}</div>{% endfor %}
+    {% endif %}
+  </section>
+
+  {% if piano.congelate %}
+  <section class="ms-card">
+    <h2>Release congelate</h2>
+    <table class="ms-table">
+      <thead><tr><th>Commit</th><th>Perché</th></tr></thead>
+      <tbody>
+        {% for commit, motivo in piano.congelate.items %}
+        <tr><td class="ms-path">{{ commit|slice:":9" }}</td><td>{{ motivo }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="ms-note">Una release si può congelare anche a mano: un file vuoto <span class="ms-path">CONGELATA</span> nella sua cartella sotto <span class="ms-path">releases\</span>.</p>
+  </section>
+  {% endif %}
+
+  {% for g in gruppi %}
+  <section class="ms-card">
+    <h2>{{ g.etichetta }}</h2>
+    {% if g.tenere %}
+    <table class="ms-table">
+      <thead><tr><th>Cartella o file</th><th>Data</th><th>Esito</th></tr></thead>
+      <tbody>
+        {% for v in g.tenere %}
+        <tr><td class="ms-path">{{ v.percorso }}</td><td>{{ v.data }}</td><td><span class="ms-badge {% if 'congelata' in v.motivo %}ice{% else %}keep{% endif %}">Resta</span> {{ v.motivo }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+    {% if g.cancellare %}
+    <details class="ms-det"><summary>{{ g.cancellare|length }} da cancellare</summary>
+      <table class="ms-table">
+        <tbody>
+          {% for v in g.cancellare %}
+          <tr><td class="ms-path">{{ v.percorso }}</td><td>{{ v.data }}</td><td><span class="ms-badge del">Si cancella</span> {{ v.motivo }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </details>
+    {% endif %}
+  </section>
+  {% endfor %}
+{% endblock %}
