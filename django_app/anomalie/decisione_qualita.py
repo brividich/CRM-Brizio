@@ -84,7 +84,7 @@ def info_per_anomalie(ids) -> dict[int, dict]:
             for s in AnomaliaSchedaQualita.objects.filter(anomalia_id__in=blocco).values(
                 "anomalia_id", "segnala_terzista", "segnala_car", "car_segnalati",
                 "segnalato_cliente_il", "segnalato_terzista_il", "segnalato_cliente_ruolo",
-                "segnalato_terzista_ruolo", "avanzamento_qualita",
+                "segnalato_terzista_ruolo", "avanzamento_qualita", "passa_a", "passa_a_avanzamento",
             ):
                 out[s["anomalia_id"]] = {
                     "segnala_terzista": bool(s["segnala_terzista"]),
@@ -94,6 +94,8 @@ def info_per_anomalie(ids) -> dict[int, dict]:
                     "segnalato_cliente_ruolo": s["segnalato_cliente_ruolo"] or "",
                     "segnalato_terzista_ruolo": s["segnalato_terzista_ruolo"] or "",
                     "avanzamento_qualita": s["avanzamento_qualita"] or "",
+                    "passa_a": s["passa_a"] or "",
+                    "passa_a_avanzamento": s["passa_a_avanzamento"] or "",
                     "richiesta_aperta": [],
                 }
             for r in AnomaliaRichiestaInfo.objects.filter(anomalia_id__in=blocco, risposta_il__isnull=True):
@@ -115,7 +117,7 @@ def info_per_anomalie(ids) -> dict[int, dict]:
 def _info_vuota() -> dict:
     return {"segnala_terzista": False, "car_assegnati": [], "segnalato_cliente": False, "segnalato_terzista": False,
             "segnalato_cliente_ruolo": "", "segnalato_terzista_ruolo": "", "avanzamento_qualita": "",
-            "richiesta_aperta": [], "incaricati": {}}
+            "richiesta_aperta": [], "incaricati": {}, "passa_a": "", "passa_a_avanzamento": ""}
 
 
 # ── A chi tocca ────────────────────────────────────────────────────────────
@@ -126,6 +128,7 @@ def ruoli_in_carico(row: dict, info: dict | None) -> set[str]:
 
     - chiusa: nessuno;
     - richiesta di info aperta: chi deve rispondere (capocommessa e/o controllore);
+    - «Poi passa a» scelto dal capocommessa con l'avanzamento attuale (``passa_a.py``);
     - altrimenti la tabella «Chi ha in carico l'anomalia» di Configurazione
       (``regole_carico``; di serie: da decidere o «In attesa di ulteriori
       informazioni» → capocommessa, attesa risposta → chi ha segnalato, resto → qualità).
@@ -142,6 +145,11 @@ def ruoli_in_carico(row: dict, info: dict | None) -> set[str]:
         ruoli.add(RUOLO_CAR)
     if info.get("richiesta_aperta"):
         return ruoli | set(info["richiesta_aperta"])
+    from .passa_a import ruolo_da, scelta_attiva
+
+    scelta = scelta_attiva(row, info)
+    if scelta:
+        return ruoli | {ruolo_da(scelta)}
     return ruoli | destinazione(row, info)
 
 
