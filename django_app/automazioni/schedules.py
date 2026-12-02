@@ -356,6 +356,16 @@ SCHEDULES: list[dict] = [
         "kwargs": {},
     },
     {
+        # Pulizia dei file dell'ambiente sul server: log oltre 30 giorni, rotazione dei log
+        # grandi, release vecchie (tiene attiva, 3 precedenti e le congelate per il ripristino).
+        "name": "manutenzione_server",
+        "func": "core.tasks.run_manutenzione_server",
+        "schedule_type": "C",       # Schedule.CRON
+        "cron": "40 5 * * *",       # ogni notte alle 05:40 (dopo la finestra dei backup)
+        "repeats": -1,
+        "kwargs": {},
+    },
+    {
         # Retention RunLog automazioni (GDPR): elimina i log oltre la finestra
         # configurata (SiteConfig automazioni_runlog_retention_days, default 90gg).
         "name": "cleanup_run_logs",

@@ -93,6 +93,12 @@ def backup_status(request):
     from core import db_maintenance
 
     last_drill = RestoreDrill.objects.order_by("-started_at").first()
+    try:  # release che la pulizia del server non cancella finché un test di ripristino non le supera
+        from core.manutenzione_server import release_congelate
+
+        congelate = release_congelate()[0]
+    except Exception:  # noqa: BLE001 - la tessera non deve togliere la pagina
+        congelate = None
 
     qs = BackupRun.objects.all()
     kind = request.GET.get("kind", "")
@@ -117,6 +123,7 @@ def backup_status(request):
         "capacity": capacity,
         "manutenzione": db_maintenance.pannello(),
         "last_drill": last_drill,
+        "congelate": congelate,
         "drills": RestoreDrill.objects.order_by("-started_at")[:10],
         "integrity_checks": integrity.latest_checks(cfg.env if cfg else None, 10),
         "page": page,
