@@ -9,6 +9,8 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+- SOC › Persone: **MOD.177 dentro Gruppi mail**. Tolta la voce di menu a sé; in Gruppi mail e nel MOD.177 due schede «Elenco gruppi» e «MOD.177 su SharePoint», e la voce «Gruppi mail» resta accesa anche sul MOD.177. File: `security/templatetags/security_config_nav.py`, `security/templates/security/persone/gruppi.html`, `mod177.html`, `security/guide/20_PERSONE.md`, test.
+
 - `registro_log/raccoglitore.py`: il segnale di vita del raccoglitore parte prima del ricatalogo dall'archivio. Dopo un aggiornamento delle regole il ricatalogo dura fino a mezz'ora e la pagina dava il raccoglitore per spento anche se era acceso.
 
 ## 1.28.0 - 2026-12-02

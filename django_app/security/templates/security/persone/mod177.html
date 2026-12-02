@@ -5,6 +5,10 @@
 {% block page_title %}MOD.177 · E-mail gruppi e liste distribuzione{% endblock %}
 
 {% block soc_content %}
+<nav class="sec-chip-row" aria-label="Gruppi mail" style="margin-bottom:10px">
+  <a class="sec-chip{% if request.resolver_match.url_name == 'persone_gruppi' %} is-active{% endif %}" href="{% url 'security:persone_gruppi' %}"{% if request.resolver_match.url_name == 'persone_gruppi' %} aria-current="page"{% endif %}>Elenco gruppi</a>
+  <a class="sec-chip{% if request.resolver_match.url_name == 'persone_mod177' %} is-active{% endif %}" href="{% url 'security:persone_mod177' %}"{% if request.resolver_match.url_name == 'persone_mod177' %} aria-current="page"{% endif %} title="Il foglio a schede pubblicato su SharePoint">MOD.177 su SharePoint</a>
+</nav>
 <section class="sec-panel">
   <div class="m177-stato">
     <div>
