@@ -2514,6 +2514,59 @@ class ModificaGruppoM365(models.Model):
         return f"{self.nome} {self.get_azione_display().lower()} {self.gruppo}"
 
 
+class SoggettoTicket(models.Model):
+    """A chi o a cosa si riferisce un ticket aperto a mano: un PC (nome host) o un account (UPN).
+
+    Il collegamento nasce quando il ticket si apre dalla scheda PC, dalle pagine dei dispositivi
+    o da SOC › Persone: le schede trovano i loro ticket da qui, non cercando il nome nel testo.
+    """
+
+    PC = "pc"
+    ACCOUNT = "account"
+    TIPI = [(PC, "PC"), (ACCOUNT, "Account")]
+
+    ticket = models.ForeignKey(SecurityRemediationTicket, on_delete=models.CASCADE, related_name="soggetti")
+    tipo = models.CharField(max_length=10, choices=TIPI)
+    chiave = models.CharField(max_length=255)  # PC: nome breve minuscolo; account: UPN minuscolo
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["ticket", "tipo", "chiave"], name="uniq_soggetto_ticket")]
+        indexes = [models.Index(fields=["tipo", "chiave"], name="sec_sogg_ticket_chiave")]
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} {self.chiave}"
+
+
+class AccessoM365(models.Model):
+    """Un accesso a Microsoft 365 letto da ``auditLogs/signIns`` (passo «accessi» di Entra).
+
+    Solo i dati per la scheda della persona: account, quando, app, Paese, IP, esito. Si tengono
+    ``GIORNI_TENUTI`` giorni, poi la lettura successiva li cancella.
+    """
+
+    GIORNI_TENUTI = 30
+
+    graph_id = models.CharField(max_length=64, unique=True)
+    upn = models.CharField(max_length=255)
+    quando = models.DateTimeField(db_index=True)
+    app = models.CharField(max_length=120, blank=True, default="")
+    client = models.CharField(max_length=80, blank=True, default="")
+    ip = models.CharField(max_length=64, blank=True, default="")
+    paese = models.CharField(max_length=8, blank=True, default="")
+    citta = models.CharField(max_length=120, blank=True, default="")
+    riuscito = models.BooleanField(default=True)
+    errore = models.CharField(max_length=200, blank=True, default="")
+
+    class Meta:
+        ordering = ["-quando"]
+        indexes = [models.Index(fields=["upn", "quando"], name="sec_acc_m365_upn_quando")]
+        verbose_name = "Accesso a Microsoft 365"
+        verbose_name_plural = "Accessi a Microsoft 365"
+
+    def __str__(self):
+        return f"{self.upn} {self.quando:%Y-%m-%d %H:%M}"
+
+
 class PubblicazioneMod177(models.Model):
     """Ogni controllo del MOD.177 «E-mail gruppi e liste distribuzione»: pubblicato su SharePoint,
     invariato (stessa impronta dell'ultima pubblicazione) o non riuscito."""

@@ -1,215 +1,302 @@
 # Registro accessi (log dei server e amministratori di sistema)
 
-Il Registro accessi raccoglie i log dei server Windows, dei controller di dominio, di ESXi e vCenter, degli switch, del firewall e del NAS. Tutto finisce in un **archivio sigillato** che vale come registro degli accessi degli amministratori di sistema (provvedimento del Garante del 27/11/2008) e come evidenza per la ISO/IEC 27001 (controlli 5.18, 5.28, 8.2, 8.15, 8.16, 8.17). Sostituisce un prodotto di log management esterno.
+Il Registro accessi raccoglie i log dei server Windows, dei controller di dominio, di SQL Server, di ESXi e vCenter, degli switch, del firewall, del NAS, di Microsoft 365 e delle operazioni amministrative del portale. Tutto finisce in un **archivio sigillato** che vale come registro degli accessi degli amministratori di sistema (provvedimento del Garante del 27/11/2008) e come evidenza per la ISO/IEC 27001 (controlli 5.18, 5.28, 8.2, 8.15, 8.16, 8.17). Sostituisce un prodotto di log management esterno.
 
-Si apre dal menu del SOC: **Registro accessi**. Le schede: **Panoramica**, **Persona o PC**, **Catalogo**, **Indagini** (solo chi configura il SOC), **Elenchi** (Fonti e impostazioni, Account AD, Amministratori di sistema) e **Controllo** (Archivio e integrità, Verifica annuale, Server e virtualizzazione, Attività, Spazio e manutenzione); le pagine di Elenchi e Controllo sono nella riga sotto le schede.
+## Dove si trova e chi lo vede
+
+Menu del SOC › **Registro accessi**, quattro schede:
+
+| Scheda | A cosa serve |
+| --- | --- |
+| **Panoramica** | stato della raccolta, «Il registro è a norma?», riquadri delle ultime 24 ore, «Da guardare» |
+| **Consulta** | ricerca di una persona, un PC o un IP, elenco degli eventi per sezione, filtri ed export; Indagini (solo chi configura) |
+| **Report** | nove report su un periodo, in PDF, Excel o zip, con i report già prodotti e l'invio programmato |
+| **Conformità** | terza riga: Requisiti, Amministratori di sistema, Archivio e sigilli, Verifica annuale, Conservazione e trattamento |
+
+Gli strumenti tecnici stanno in **Impostazioni › Raccolta del registro** (terza riga: Fonti, Server e virtualizzazione, Attività della raccolta, Spazio e manutenzione). Gli account di Active Directory stanno in **Persone e accessi › Account AD**. Senza il permesso qui sotto anche Account AD e Raccolta del registro spariscono dal menu.
+
+**Permesso.** Leggere il SOC non basta: serve l'azione **«Consultare il registro accessi»** (Ruoli e permessi › Security Center), che accende solo il permesso di pagina `security.registro_accessi.view`. Chi configura il SOC la ha già. Senza il permesso le voci del registro non compaiono nel menu e gli indirizzi rispondono con una pagina «accesso negato» (403; per le richieste AJAX un JSON 403). Indagini, download dell'archivio, impostazioni e lettera di nomina restano solo a chi configura il SOC. Dopo l'aggiornamento il permesso va assegnato ai ruoli e poi si preme **Sincronizza i permessi delle pagine**.
+
+**Ogni consultazione resta.** Ricerche, eventi aperti, export, report, download, indagini e modifiche finiscono nell'audit del portale e nel flusso **Consultazioni** dell'archivio sigillato (vedi «Archivio e sigilli»).
 
 ## Panoramica
 
-In alto lo stato della raccolta:
+In alto una riga di stato:
 
-- **Raccolta attiva** (pallino verde): il raccoglitore ha dato un segnale negli ultimi 5 minuti. Accanto: righe archiviate oggi e se il syslog è in ascolto.
-- **Raccoglitore fermo** (rosso): nessun segnale da oltre 5 minuti. Finché non riparte i log non vengono raccolti; il periodo diventa un'interruzione.
-- **Raccoglitore mai partito** (giallo): va installato come servizio (vedi «Fonti e impostazioni»).
-- **Raccolta spenta**: l'interruttore «Raccolta accesa» in Fonti è spento.
+- **Raccolta attiva** (pallino verde): il raccoglitore ha dato un segnale negli ultimi 5 minuti; accanto l'ora e le righe archiviate oggi.
+- **Raccoglitore fermo** (rosso): nessun segnale da oltre 5 minuti; i log non vengono raccolti e il periodo diventa un'interruzione.
+- **Raccoglitore mai partito** (giallo): va installato come servizio (vedi «Raccolta del registro»).
+- **Raccolta spenta**: l'interruttore «Raccolta accesa» in Fonti › Impostazioni è spento.
+- Poi **Archivio** (ultimo giorno sigillato) e **Ricevuta** (data dell'ultima ricevuta settimanale o «mai inviata»).
 
-Il riquadro **Come iniziare** elenca i passi che mancano perché il registro valga per il Garante e la ISO 27001, ognuno con il pulsante «Vai». Sparisce quando sono tutti fatti.
+**Come iniziare** elenca i passi che mancano (accendere la raccolta, controller di dominio, raccoglitore come servizio, seconda copia, amministratori con nomina, syslog), ognuno con «Vai» per chi configura. Sparisce quando sono tutti fatti.
 
-I cinque riquadri numerici (accessi degli amministratori, accessi non riusciti, eventi critici nelle ultime 24 ore, fonti che rispondono, stato dell'archivio) si cliccano e aprono l'elenco filtrato.
+### Il registro è a norma?
 
-Se il raccoglitore ha un problema (scrittura dell'archivio non riuscita, cartella non raggiungibile, meno di 2 GB liberi sul disco dell'archivio, syslog non in ascolto) compare un riquadro giallo in cima con la spiegazione.
+Otto controlli calcolati adesso, ognuno con il titolo che porta alla prova. Il badge dice «N su 8 a posto»; i controlli non ancora valutabili (segno «–») sono contati a parte, con un secondo badge «N non valutabili».
 
-**Righe archiviate negli ultimi 14 giorni**: una barra per giorno, alta quanto le righe archiviate. Blu = giorno sigillato e integro, rossa = non integro, tratteggiata = nessun sigillo (raccolta ferma o giorno non ancora chiuso), più chiara = oggi, ancora in corso. Un giorno molto più basso degli altri vuol dire che una fonte ha smesso di mandare: si apre «Archivio e integrità». «Da guardare» mostra gli ultimi eventi importanti; «Continuità della raccolta» le interruzioni in corso.
+| Controllo | A posto quando |
+| --- | --- |
+| Raccolta attiva e continua | raccolta accesa, raccoglitore vivo, nessuna interruzione in corso |
+| Tutte le fonti rispondono | ogni fonte attiva ha mandato dati nei tempi |
+| Archivio integro | nessun giorno «non integro» (non valutabile finché non c'è un sigillo) |
+| Sigilli con chiave (HMAC) | `REGISTRO_LOG_CHIAVE_SIGILLO` è nel config/.env del server |
+| Seconda copia aggiornata | NAS o SharePoint impostati e nessun sigillo di più di un giorno fa da copiare |
+| Ricevuta dei sigilli a chi non è amministratore | ricevuta inviata negli ultimi **8 giorni** e riuscita |
+| Amministratori nominati e rivisti | almeno un amministratore, nomina allegata, revisione non scaduta, nessun account privilegiato senza nomina |
+| Verifica annuale degli amministratori | verifica dell'anno registrata (non valutabile se la raccolta è partita dopo) |
 
-## Persona o PC
+### Riquadri e «Da guardare»
 
-Si scrive un account (es. `mrossi`, anche `DOMINIO\mrossi`), il nome di un PC o di un server, oppure un indirizzo IP. Senza ricerca la pagina propone gli account con più accessi e con più accessi falliti nelle ultime 24 ore.
+Sei riquadri sulle **ultime 24 ore**: **Falliti ai dispositivi**, **Share negate**, **Attività degli amministratori**, **Gruppi privilegiati modificati**, **Eventi critici**, **Accessi fuori orario**. Ogni numero si calcola con lo stesso filtro della Consulta e il clic apre esattamente quelle righe.
 
-- In alto la scheda: per un account, il nome dall'anagrafica, se l'account è attivo, se la persona è cessata e i gruppi di amministratori (da «Account AD»).
-- Riquadri: **primo accesso del giorno** (con il PC o l'IP), **PC e sistemi usati** negli ultimi 7 giorni (per un PC o un IP: le persone che ci hanno fatto accesso), **accessi falliti** degli ultimi 7 giorni, **privilegi di amministratore** (gruppi di amministratori o elenco degli amministratori di sistema).
-- **La giornata**: tutti gli eventi del catalogo di quel giorno in ordine di ora, con filtri **Tutto**, **Accessi**, **Falliti**, **Account e gruppi**; frecce e calendario per cambiare giorno. Clic sull'ora: l'evento originale.
-- A destra i PC e i sistemi usati (o chi ha fatto accesso), cliccabili per passare alla loro scheda.
+**Da guardare**: ultimi **7 giorni**, eventi critici, da guardare e accessi di amministratori fuori orario, silenziati esclusi. Una riga per fatto (stesso tipo, stesso account, stesso sistema), con quante volte e l'ultima ora; la spiegazione si apre sul nome. Si vedono i primi **15** fatti: quando sono di più la riga in alto lo scrive. Il numero «Volte» apre la Consulta con **Mostra: Da guardare**, account e sistema esatti: le righe sono proprio quelle contate.
 
-File, stampe e USB non compaiono: si consultano solo dentro un'indagine. Ogni ricerca resta nell'audit del portale (azione «registro_log_persona»). Dal dettaglio di un evento, «scheda della persona» apre questa pagina.
+## Consulta
 
-## Catalogo
+Una casella sola: **Persona, account, PC, indirizzo IP o testo** (es. `mrossi`, `DOMINIO\mrossi`, `PC-UFF12`, `10.0.0.51`). Il vecchio indirizzo «Persona o PC» (`/soc/registro-log/persona/`) porta qui.
 
-Il catalogo degli eventi letti. Si apre sulle ultime 24 ore.
+**La giornata.** Se la ricerca riconosce un account, un PC o un IP si apre la scheda scura in alto (per un account: nome dall'anagrafica, «Amministratore», account disabilitato, persona cessata, gruppi privilegiati) con **Primo accesso del giorno**, **Sistemi usati · 7 giorni** (per un PC o un IP: **Persone**) e **Non riusciti · 7 giorni**. Sotto la giornata in ordine di ora, con frecce e calendario per cambiare giorno, e a lato **PC e sistemi usati** (o **Chi ha fatto accesso**) negli ultimi 7 giorni. File, stampe e USB non compaiono mai: si consultano solo dentro un'indagine. Pulsanti **Scheda utente** e **Account AD**.
 
-- **Riquadri in alto**, cliccabili: **Persone che sono entrate** (e quanti accessi riusciti), **Accessi falliti** (e su quanti account), **Eventi critici**, **Accessi fuori orario**, **Eventi silenziati** (e quante regole sono in vigore). Ogni numero è quello dell'elenco che apre.
-- **Sezioni** come gli «Archivi log» di BusinessLog: **Tutti**, **Log accessi**, **Accessi falliti**, **Account e gruppi**, **Eventi di sistema**, **Syslog**, ognuna col numero del periodo.
-- **Filtri**: periodo (da 24 ore a un anno), **Mostra** (tutti, solo amministratori, fuori orario, critici), tipo di evento, fonte, testo (account, PC, IP, descrizione), **Mostra anche i silenziati**.
-- **Raggruppati** (di serie): lo stesso evento della stessa persona sullo stesso sistema è una riga sola, con quante volte e dalla prima all'ultima ora. **Vedi tutti** apre le singole volte; **Uno per riga** mostra ogni evento.
-- Il nome dell'account apre la sua scheda in «Persona o PC»; l'ora apre il dettaglio dell'evento con la spiegazione.
+**Sezioni** (chip con il numero del periodo): **Tutti**, **Accessi**, **Falliti ai dispositivi**, **Share negate**, **Amministratori di dominio**, **Account e gruppi**, **Sistema e log**, **Microsoft 365**, **Apparati**. «Amministratori di dominio» non è un tipo di evento: mostra tutto ciò che hanno fatto gli account privilegiati o con nomina, qualunque cosa sia. «Microsoft 365» e «Apparati» mostrano tutto ciò che arriva da quelle fonti. I vecchi indirizzi `?sezione=syslog` aprono «Apparati».
+
+**Filtri**: **Periodo** (Ultime 24 ore, 7 giorni, 30 giorni, 90 giorni, Un anno), **Esito** (Tutti, Riusciti, Non riusciti), **Mostra** (Tutti, Solo amministratori, Fuori orario, Critici, Da guardare), **Tipo di evento**, **Fonte**, **Anche i silenziati**. Sotto i filtri una riga dice in parole quali sono attivi e quanti eventi sono silenziati. Nell'indirizzo `?account=` si può ripetere (più account della stessa persona) e trova anche `DOMINIO\nome`; `?host=` trova anche il nome completo con il dominio. Gli stessi filtri valgono per gli export, i riquadri e i report.
+
+**Raggruppati** (di serie): lo stesso evento della stessa persona sullo stesso sistema è una riga, con quante volte e dalla prima all'ultima ora; **Vedi tutti** apre le singole volte, **Uno per riga** mostra ogni evento. Il nome dell'account apre la sua giornata, l'ora il dettaglio.
+
+**Scaricare il risultato**: **Excel** e **CSV** fino a **20.000** righe, **PDF** al massimo le prime **2000**. In testa a ogni file periodo, filtri e limite; il CSV ha anche la colonna «flusso». Ogni export resta tra le consultazioni.
+
+**Indagini**: pulsante in alto a destra, solo per chi configura il SOC (vedi «Indagini: file, stampe e USB»).
+
+### Il dettaglio di un evento
+
+Clic sull'ora: l'evento in una frase (es. «Accesso al dominio di mrossi dal PC 10.0.0.51»), **cosa vuol dire**, **quando è normale** e **cosa fare**; sotto i dati dell'evento originale con le etichette in italiano, il giorno, il **flusso** e la riga dell'archivio. I campi tecnici di Windows restano in «Tutti i campi tecnici di Windows». Accanto, gli altri eventi dello stesso account. Ogni apertura resta tra le consultazioni.
+
+### Cosa entra nell'elenco
+
+Il resto resta solo nell'archivio sigillato.
+
+- Accessi veri delle persone: **accesso al dominio** (visto dal controller di dominio, si ripete quando il biglietto Kerberos scade, ogni 10 ore), console, desktop remoto, sblocchi. Gli accessi di rete (cartelle, criteri di gruppo, posta) solo per gli amministratori. Esclusi account dei computer (`$`), account di sistema (anche «SERVIZIO LOCALE», «SERVIZIO DI RETE»), IIS e servizi.
+- Accessi non riusciti con il motivo (password sbagliata, utente inesistente, account bloccato…), anche Kerberos e NTLM; **biglietti Kerberos rifiutati (4769)** solo se acceso sulla fonte.
+- **Accesso a una cartella condivisa negato** (5145 con esito Errore), sezione Share negate.
+- Account creati, eliminati, abilitati, disabilitati, bloccati, password reimpostate; aggiunte e rimozioni dai gruppi (critico se è un gruppo di amministratori).
+- **Oggetto di Active Directory creato, modificato o eliminato** (5136, 5137, 5141), **Criterio di gruppo (GPO)** cambiato, **Criteri del dominio cambiati** (4739: password, blocco, Kerberos; critico).
+- **Credenziali di un amministratore usate esplicitamente** (4648, solo se l'account usato è privilegiato).
+- SQL Server: accessi non riusciti (18456 con il motivo), accessi di `sa` e degli amministratori, SQL Server Audit (33205), se acceso sulla fonte.
+- Registro eventi cancellato, criteri di audit modificati, servizi installati, attività pianificate, orologio cambiato, avvii e arresti (solo quando li fa una persona, non Windows da sé).
+- Syslog: accessi SSH e alla console di gestione (ESXi, vCenter, switch Cisco e Aruba, WatchGuard Firebox, Synology DSM, iLO, iDRAC), accessi rifiutati, SSH o shell abilitati, `sudo`, configurazioni cambiate.
+- Microsoft 365: modifiche amministrative (ruoli, utenti, gruppi, criteri, app), accessi non riusciti, accessi degli amministratori, **accesso da un Paese mai visto per l'account**.
+- NOVICROM HUB: operazioni amministrative del portale (permessi, utenti, gruppi, impostazioni, impersonazioni, accessi degli amministratori e accessi non riusciti).
+
+Lo stesso accesso (stessa persona, stesso tipo, stesso PC) entro 10 minuti compare una volta; nell'archivio restano tutti. Etichette: **admin** = account privilegiato o amministratore di sistema; **fuori orario** = fuori dall'orario di lavoro impostato o nel fine settimana. Quando cambiano le regole, al riavvio il raccoglitore rifà l'elenco degli ultimi 31 giorni rileggendo l'archivio (che non cambia) senza mandare alert.
 
 ### Silenziare un evento che si ripete
 
-**Silenzia…** su una riga (solo chi configura il SOC) apre una finestra: vale per quell'account, quel sistema e, se si vuole, solo quella descrizione (togliendo le spunte vale per tutti); **motivo** obbligatorio; durata **Sempre**, 7, 30 (proposta) o 90 giorni. Gli eventi silenziati non compaiono nel catalogo, in «Da guardare» della Panoramica, nei riquadri e negli alert del SOC; restano nell'archivio sigillato e nella scheda «Persona o PC», e si rivedono con «Mostra anche i silenziati» (segnati «silenziato»). La pagina **Regole di silenzio** (riquadro «Eventi silenziati») elenca le regole con chi le ha create, motivo, quanti eventi hanno nascosto negli ultimi 7 giorni, scadenza; **Spegni**, **Riaccendi**, **Elimina** rimettono subito in vista gli eventi, anche quelli passati. Creazione e modifiche restano nell'audit.
+**Silenzia…** su una riga (solo chi configura il SOC): vale per quell'account, quel sistema e, se si vuole, quella descrizione; **motivo** obbligatorio; durata **Sempre**, 7, 30 o 90 giorni. Gli eventi silenziati non compaiono nell'elenco, in «Da guardare», nei riquadri e negli alert; restano nell'archivio, nei report e nella giornata, e si rivedono con «Anche i silenziati». Le regole sono in **Regole di silenzio** e in Impostazioni › **Soppressioni e silenzi**: **Spegni**, **Riaccendi**, **Elimina** rimettono subito in vista anche gli eventi passati.
 
-Cosa entra nel catalogo (il resto resta solo nell'archivio):
+Non si possono silenziare: **registro eventi cancellato**, **registro svuotato**, **criteri di audit modificati**, **aggiunta a un gruppo di amministratori**, **criteri del dominio cambiati**. Il messaggio dice: «… non si può silenziare: è un evento critico che resta sempre in vista». Account creati o eliminati si silenziano solo per un account preciso e mai se l'account è di un amministratore di sistema.
 
-- gli accessi veri delle persone: **accesso al dominio** (quando una persona entra in un PC del dominio, visto dal controller di dominio; si ripete quando il «biglietto» Kerberos scade, ogni 10 ore), accessi alla console, in desktop remoto, sblocchi della sessione. Gli accessi di rete (cartelle condivise, criteri di gruppo, posta: decine all'ora per persona) restano solo nell'archivio, tranne quelli degli amministratori. Restano fuori anche gli account dei computer (quelli che finiscono con `$`), gli account di sistema (anche con il nome italiano: «SERVIZIO LOCALE», «SERVIZIO DI RETE»), quelli di IIS (IUSR, pool di applicazioni) e i servizi;
-- accessi non riusciti (con il motivo: password sbagliata, utente inesistente, account bloccato…), anche Kerberos e NTLM dei controller di dominio;
-- account creati, eliminati, abilitati, disabilitati, bloccati, password reimpostate;
-- aggiunte e rimozioni dai gruppi (critico se il gruppo è di amministratori: Domain Admins, Administrators, Enterprise Admins, Backup Operators…);
-- registro eventi cancellato, criteri di audit modificati, servizi installati, attività pianificate create, orologio cambiato, avvii e arresti (criteri di audit, attività pianificate e orologio solo se li cambia una persona: quando li applica Windows stesso, per esempio riapplicando la GPO, restano nell'archivio; restano nell'archivio anche i servizi «per utente» che Windows 10/11 crea a ogni accesso, come `cbdhsvc_1a2b3c`, e le attività che Windows e Office creano da sé, come `\Microsoft\…` e `\SoftLanding\…`);
-- da syslog: accessi SSH e alla console di gestione (ESXi, vCenter, switch Cisco e Aruba, firewall WatchGuard, NAS Synology), accessi rifiutati, SSH o shell abilitati, comandi `sudo`. Gli altri messaggi syslog restano solo nell'archivio.
+## Report
 
-Quando cambiano le regole del catalogo, al riavvio il raccoglitore rifà il catalogo degli ultimi 31 giorni rileggendo l'archivio (l'archivio sigillato non cambia). Gli eventi ricatalogati non mandano alert al SOC.
+Si sceglie il periodo con i chip **Mese**, **Trimestre**, **Anno** o **Personalizzato** (dal / al), poi **Applica**. Di serie il mese in corso; la fine non va mai oltre oggi. La riga sotto dice il periodo, il limite di **5000** righe per report e quanti giorni sono sigillati su quelli attesi.
 
-Clic su un account o su un sistema: l'elenco si restringe a quell'account o a quel sistema. **Scarica CSV** scarica l'elenco con i filtri scelti (al massimo 20.000 righe; l'export resta nell'audit).
+| Report | Contenuto |
+| --- | --- |
+| Accessi non riusciti | tentativi falliti e account bloccati su dispositivi, server, apparati, SQL Server e Microsoft 365 |
+| Attività degli amministratori | tutto ciò che hanno fatto gli account privilegiati e gli amministratori nominati |
+| Modifiche ad account e gruppi privilegiati | account, gruppi di amministratori, GPO, criteri del dominio |
+| Share negate | accessi negati alle cartelle condivise, per persona e cartella |
+| Integrità e continuità dell'archivio | sigilli per giorno e flusso, verifiche, copie, interruzioni |
+| Chi ha consultato il registro | ricerche, eventi aperti, export, download, modifiche (solo chi configura) |
+| Conservazione e cancellazioni | durata per flusso, giorni eliminati, manutenzione |
+| Verifica annuale degli amministratori | verbale dell'anno in cui finisce il periodo, dai riepiloghi mensili |
+| Pacchetto per l'auditor (zip) | tutti i report in PDF ed Excel, i sigilli, `INDICE.txt` e `SHA256SUMS.txt` (solo chi configura) |
 
-Etichette: **admin** = account di un amministratore di sistema o con privilegi; **fuori orario** = fuori dall'orario di lavoro impostato in Fonti, o nel fine settimana. Lo stesso accesso (stessa persona, stesso tipo, stesso PC) entro 10 minuti dall'ora dell'evento compare una volta sola, come lo stesso messaggio syslog; nell'archivio restano tutti.
+In testa a ogni PDF ed Excel periodo e filtri; in fondo i **sigilli del periodo per flusso** e l'**impronta SHA-256** del contenuto. I report leggono anche gli eventi silenziati (completezza) e mai file, stampe e USB. Il pannello **Sigilli del periodo per flusso** (si apre da solo se qualcosa non va) dice per ogni flusso sigillati, attesi, integri, non integri, da verificare, file eliminati e sigilli con chiave.
 
-Sopra l'elenco una riga dice cosa contiene la sezione. Clic sull'ora di una riga: il dettaglio racconta l'evento in una frase (es. «Accesso al dominio di mrossi dal PC 10.0.0.51») e spiega **cosa vuol dire**, **quando è normale** e **cosa fare**. Sotto, i dati dell'evento originale con le etichette in italiano e i valori tradotti (tipo di accesso, motivo dell'errore, programma, provenienza); i campi tecnici di Windows restano in «Tutti i campi tecnici di Windows», e passando sull'etichetta si vede il nome tecnico. Anche «Da guardare» in Panoramica usa la frase e il «cosa fare», e gli alert mandati al SOC portano la stessa spiegazione. Accanto, gli altri eventi dello stesso account. La lettura della riga d'archivio resta nell'audit del portale.
+**Controllare il pacchetto**: estratto lo zip, nella cartella `sha256sum -c SHA256SUMS.txt` (o `Get-FileHash` su Windows) conferma che nessun file è cambiato.
 
-## Amministratori di sistema
+**Report prodotti**: gli ultimi 30, con periodo, righe, chi li ha prodotti (o a chi sono stati mandati) e impronta. **Scarica** riprende lo stesso file. Il file si tiene, cifrato, quanto **il più breve dei flussi da cui legge i dati** (es. «Accessi non riusciti» quanto gli accessi): poi compare «file tolto» e resta solo l'impronta. Un report tolto risponde 404.
 
-L'elenco richiesto dal Garante: nome, dipendente o fornitore esterno (con la società), **account usati** (separati da virgola), sistemi che amministra, data di nomina, **lettera di nomina in PDF**, prossima revisione, data di revoca. Un amministratore non si cancella: quando smette si mette la data di revoca, così resta nella verifica dell'anno.
+**Invio programmato** (solo chi configura, spento di serie): per ogni report **Acceso**, frequenza (Ogni settimana, mese, trimestre, anno), formato e destinatari. Ogni mattina alle **06:40** parte l'ultimo periodo chiuso, una volta sola. Per i report che controllano gli amministratori (Attività degli amministratori, Modifiche ad account e gruppi privilegiati, Integrità, Chi ha consultato, Verifica annuale, Pacchetto) gli indirizzi degli amministratori di sistema vengono rifiutati, anche quando sono la loro casella personale (stessa persona in anagrafica). L'esito dell'ultimo invio è nella colonna «Ultimo invio».
 
-Gli account scritti qui servono a riconoscere i loro accessi (etichetta «admin») e a trovare chi ha privilegi senza nomina.
+## Conformità
 
-## Account AD
+Terza riga: **Requisiti**, **Amministratori di sistema**, **Archivio e sigilli**, **Verifica annuale**, **Conservazione e trattamento**.
 
-Gli account di Active Directory letti via LDAP ogni 6 ore (lettura «Account di Active Directory» in Impostazioni › Letture automatiche, con «Esegui ora»), in sola lettura, con la stessa connessione LDAP del login. Ogni account è abbinato alla persona dell'anagrafica per email o nome utente.
+### Requisiti
 
-Il riquadro **Da sistemare**:
+La tabella R1-R17 (Garante, GDPR e ISO 27001) con lo stato calcolato adesso: **A posto**, **Da guardare**, **Da sistemare**, **Non valutabile**; O = obbligo di legge, BP = buona pratica. Ogni riga dice perché e porta alla prova.
 
-- **Ex dipendenti con l'account ancora attivo** (critico): persona cessata in anagrafica, account abilitato. Con l'interruttore acceso diventa anche un alert del SOC.
-- **Amministratori senza nomina**: account in un gruppo di amministratori (anche tramite gruppi annidati) ma non nell'elenco degli amministratori di sistema.
-- **Account senza una persona**: da abbinare o da segnare come «Account di servizio».
-- **Account di servizio senza responsabile**.
-- **Account non usati da oltre 90 giorni**.
-- **Password che non scadono** (persone).
-- **Password di krbtgt più vecchia di 180 giorni**.
+**Orologi delle fonti**: scarto tra ora di ricezione e ora dell'evento, soglia **60 secondi**. Per i server Windows si usa la mediana delle ultime 15 letture; per il syslog lo scarto di ogni messaggio. PC del dominio ed eventi inoltrati (WEF) sono esclusi perché letti in differita. Oltre la soglia, in Fonti compare «orologio sfasato di N s»: va sistemato NTP o il fuso orario.
 
-Chi configura il SOC può cambiare il tipo (Persona, Account di servizio, Da classificare) e scrivere il responsabile. Accanto a un account amministratore senza nomina c'è **Aggiungi la nomina**: apre la scheda dell'amministratore di sistema già compilata con account, nome e date (nomina oggi, revisione tra un anno); resta da allegare la lettera e salvare.
+### Amministratori di sistema
 
-## Verifica annuale
+L'elenco richiesto dal Garante: nome, dipendente o fornitore esterno, **account usati** (separati da virgola), sistemi, data di nomina, **lettera di nomina in PDF**, prossima revisione, revoca. Un amministratore non si cancella: si mette la data di revoca. La lettera di nomina si scarica solo con il permesso di configurazione del SOC (altrimenti 403) e ogni download resta tra le consultazioni. Gli account scritti qui e le caselle della stessa persona in anagrafica servono a riconoscere i loro eventi e a rifiutarli come destinatari di ricevute e report di controllo.
 
-Una volta l'anno il titolare verifica l'operato degli amministratori (Garante, punto 4.4). Si sceglie l'anno; la pagina calcola la **lista di controllo**:
+### Archivio e sigilli
+
+**Flussi.** Il raccoglitore classifica ogni riga prima di scriverla, in quest'ordine:
+
+1. **Consultazioni**: chi ha consultato, esportato o configurato il registro;
+2. **Riservati**: file, stampe e USB, anche se li fa un amministratore;
+3. **Amministratori**: ogni evento di un account privilegiato o con nomina e gli accessi amministrativi per natura (console di un apparato, `sa` di SQL Server, amministratore del portale);
+4. **Amministratori**: operazioni amministrative di chiunque (account, gruppi, GPO, criteri, servizi, audit, registro cancellato, configurazioni);
+5. **Apparati**: syslog senza un account riconosciuto;
+6. **Accessi**: tutto il resto (accessi, uscite, tentativi falliti degli utenti).
+
+Ogni flusso ha un file per giorno, `AAAA/MM/<flusso>/registro-AAAA-MM-GG.jsonl` (compresso a fine giornata), con la sua catena e il suo sigillo. I file di prima dei flussi restano come **Storico (prima dei flussi)**, leggibili e verificabili. Una riga che arriva in ritardo (Microsoft 365, portale, a cavallo della mezzanotte) va nel file del giorno in corso, mai in un giorno già sigillato; l'ora vera dell'evento resta nella riga.
+
+**Riquadri in alto**: **Giorni sigillati** e **Giorni non integri** (giorni distinti, qualunque flusso), **Sigilli da copiare** nella seconda copia, **Sigilli nuovi** («Con chiave», HMAC-SHA256 v2, oppure «Senza chiave» in rosso), **Consultazioni da archiviare** (consultazioni già nell'audit in attesa che il raccoglitore le scriva: le scrive ogni minuto; gialla oltre 500).
+
+**Giorni**: un sigillo per giorno e flusso, legato al sigillo del giorno prima dello stesso flusso; chip per flusso, colonna **Flusso**, righe, dimensione, **Integro** / **Non integro** / **Da verificare** / «File eliminato a fine conservazione», seconda copia. Ogni giorno vengono ricontrollati i 7 giorni verificati da più tempo; **Verifica gli ultimi 2 mesi adesso** lo fa su richiesta. **File** e **Sigillo** (solo chi configura) scaricano `registro-<flusso>-AAAA-MM-GG.jsonl.gz` e il suo `.sigillo.json`.
+
+**Sigilli con e senza chiave.** Con `REGISTRO_LOG_CHIAVE_SIGILLO` nel config/.env del server i sigilli nuovi sono **v2** (HMAC-SHA256): senza la chiave nessuno può rifare un sigillo valido. Senza chiave restano **v1** (SHA-256) e il controllo «Sigilli con chiave» è rosso. I sigilli v1 di prima restano verificabili. Un sigillo v1 nato dopo un sigillo v2 dello stesso flusso, o che l'audit ricorda come v2, risulta **non integro**: è il segno di qualcuno che ha rifatto un giorno senza la chiave.
+
+**Ricevuta settimanale.** Ogni lunedì alle 07:00 l'elenco dei sigilli (giorno, flusso, righe, versione, sigillo) va per mail ai destinatari di Fonti › Impostazioni › **«Ricevuta settimanale dei sigilli a»** (direzione, DPO, RDD). Gli indirizzi degli amministratori di sistema, anche personali, vengono rifiutati sia al salvataggio sia all'invio. La ricevuta comprende anche i sigilli nati in ritardo per giorni già coperti da una ricevuta precedente. È la copia fuori dal server con cui confrontare i sigilli: chi ha la chiave e il server potrebbe rifare tutto, chi riceve la mail no.
+
+**Seconda copia** su cartella di rete (`AAAA/MM/<flusso>/`) e/o SharePoint (cartella dell'audit, `registro-log/AAAA/<flusso>`). Un file già presente con contenuto diverso non viene sovrascritto: il giorno resta da copiare con il messaggio «esiste già con un contenuto diverso: non sovrascritto, controllare chi l'ha cambiato».
+
+**Come si verifica senza il portale** (dettaglio apribile): le regole per rifare catena e sigillo. In breve: ogni riga porta `x = SHA-256(x della riga prima + riga senza x)`; la prima parte da `SHA-256('registro_log|<flusso>|AAAA-MM-GG')` (per lo storico `registro_log|AAAA-MM-GG`); il sigillo è `SHA-256` (v1) o `HMAC-SHA256(chiave, …)` (v2) del testo `vN|AAAA-MM-GG|<flusso>|righe|hash_ultima_riga|sha256_file|hash_precedente`. Lo stesso testo è nel campo «come verificare» di ogni `.sigillo.json`, che ha anche il campo «flusso». Ogni sigillo è scritto anche nell'audit del portale: per alterare un giorno senza farsi scoprire bisognerebbe alterare due catene, la seconda copia e le ricevute.
+
+**Interruzioni della raccolta**: raccoglitore fermo, fonte senza messaggi oltre la soglia, lettura non riuscita, eventi sovrascritti prima della lettura, messaggi scartati, scrittura dell'archivio non riuscita, file riparato. Quelle di almeno **30 minuti** vanno giustificate con una frase: entrano nella verifica annuale.
+
+### Verifica annuale
+
+Una volta l'anno il titolare verifica l'operato degli amministratori (Garante, punto 4.4). Si sceglie l'anno; la **lista di controllo**:
 
 - elenco degli amministratori presente e ogni nomina allegata;
 - nessun account con privilegi senza nomina;
-- registro completo per l'anno (giorni sigillati su giorni attesi) e archivio integro;
+- registro completo per l'anno (giorni sigillati su attesi) e archivio integro;
 - seconda copia dell'archivio;
 - interruzioni di almeno 30 minuti giustificate;
+- **Numeri dai riepiloghi mensili dell'archivio**: i numeri dei mesi chiusi vengono dai riepiloghi calcolati sull'archivio sigillato, quindi «Alleggerisci il catalogo» non li cambia; la voce dice quali mesi sono ancora contati dal catalogo e se mancano file;
 - nessuna cancellazione dei registri né modifica dell'audit.
 
-Sotto: per ogni amministratore accessi, accessi fuori orario, non riusciti, modifiche sensibili e sistemi più usati; le modifiche critiche; lo stato dell'archivio. **Scarica il PDF** produce il verbale con l'impronta SHA-256 del riepilogo. Chi verifica scrive data, nome, esito (Conforme, Conforme con rilievi, Non conforme), rilievi e azioni e preme **Registra la verifica**.
+Sotto, per ogni amministratore accessi, fuori orario, non riusciti, modifiche sensibili e sistemi più usati. **Scarica il PDF** produce il verbale con l'impronta SHA-256 (anche in Excel dalla scheda Report). Chi verifica scrive data, nome, esito (Conforme, Conforme con rilievi, Non conforme), rilievi e azioni e preme **Registra la verifica**. I riepiloghi dei mesi chiusi si calcolano di notte alle 03:20, al massimo due mesi per notte.
 
-## Archivio e integrità
+### Conservazione e trattamento
 
-Ogni giorno ha un file (`registro-AAAA-MM-GG.jsonl`, compresso a fine giornata) in cui ogni riga porta l'impronta della riga prima. Dopo mezzanotte il giorno riceve un **sigillo** legato a quello del giorno prima: cambiare, togliere o aggiungere una riga, o un giorno intero, rompe la catena.
+**Flussi e conservazione**: per ogni flusso contenuto, finalità, base giuridica, mesi di conservazione con il minimo, sigilli (con i non integri) e quanti giorni sono oltre la durata («eliminati al prossimo giro notturno»).
 
-- **Integro**: ricalcolo riuscito. **Non integro**: va spiegato subito (alert del SOC se acceso). **Da verificare**: non ancora ricontrollato.
-- Ogni giorno vengono ricontrollati i 7 giorni verificati da più tempo; **Verifica gli ultimi 2 mesi adesso** fa il controllo su richiesta.
-- **Seconda copia**: file e sigillo copiati su una cartella di rete e/o su SharePoint (cartella dell'audit, sottocartella «registro-log»).
-- **File** e **Sigillo**: download per l'auditor (solo chi configura, resta nell'audit). Le regole per rifare il calcolo senza il portale sono in «Come si verifica senza il portale».
-- Oltre la **conservazione** (minimo 6 mesi, consigliati 12) il file viene eliminato; il sigillo resta con la data di eliminazione.
-- Ogni sigillo viene scritto anche nell'**audit del portale** (azione «registro_log_sigillo»), che ha la sua catena mensile: per alterare un giorno senza farsi scoprire bisognerebbe alterare due catene indipendenti più la seconda copia.
-- Se la scrittura dell'archivio non riesce (disco pieno, cartella non raggiungibile) le righe non si perdono: restano in attesa e il raccoglitore riprova ogni 2 secondi; dopo un minuto nasce l'interruzione **«Scrittura dell'archivio non riuscita»**, che si chiude da sola quando la scrittura riprende.
+| Flusso | Di serie | Minimo |
+| --- | --- | --- |
+| Amministratori | 12 mesi | 6 mesi, non riducibile (Garante) |
+| Accessi | 6 mesi | 1 mese |
+| Riservati (file, stampe, USB) | 3 mesi | 1 mese |
+| Apparati | 3 mesi | 1 mese |
+| Consultazioni | 24 mesi | 12 mesi |
 
-**Interruzioni della raccolta**: raccoglitore fermo, fonte senza messaggi oltre la soglia, lettura non riuscita, eventi sovrascritti sul server prima della lettura, messaggi scartati per eccesso, file riparato dopo un arresto. Ognuna si giustifica con una frase (es. «manutenzione programmata del server»): entra nella verifica annuale.
+Le durate si cambiano in Raccolta del registro › Fonti › Impostazioni, **Conservazione per flusso**; sotto il minimo il modulo rifiuta («Il provvedimento del Garante chiede almeno 6 mesi»). La durata si conta in mesi di calendario più un giorno di margine. Lo storico di prima dei flussi tiene la durata più lunga dei flussi di dati; le sue voci nell'elenco seguono il flusso in cui finirebbero oggi. Oltre la durata il file viene eliminato e il sigillo resta con la data di eliminazione. La seconda copia sul NAS o su SharePoint non viene ripulita dal portale: va impostata la stessa conservazione lì.
 
-## Server e virtualizzazione
+**Scheda per il registro dei trattamenti** (art. 30 GDPR): finalità, categorie di interessati e di dati, destinatari, misure, durate; **PDF** ed **Excel**. È una proposta: il registro vero resta del titolare. Comprende anche gli accessi a Microsoft 365 che il SOC tiene 30 giorni (vedi sotto).
 
-vCenter (o i singoli host ESXi, se non c'è vCenter) e i controller iLO/iDRAC dei server fisici, letti ogni ora in sola lettura. Per ognuno si vede l'ultima fotografia e le cose da guardare:
+**Backup e ripristino**: ultimo backup del database del registro, ultima copia dell'archivio, ultima prova di ripristino. «In regola» quando c'è una prova riuscita negli ultimi **12 mesi** e copia e backup sono recenti. **Registra una prova di ripristino** (solo chi configura): data, cosa (file dell'archivio dalla seconda copia, database del registro dal backup, entrambi), esito, come è andata.
 
-- ESXi/vCenter: host non connessi o con allarmi, **SSH o ESXi Shell accesi**, NTP non configurato, lockdown disattivato, datastore sotto il 15% libero, **snapshot più vecchi di 3 giorni**;
-- iLO/iDRAC: salute dell'hardware diversa da «OK», server spento.
+## Raccolta del registro
 
-Le versioni di ESXi, vCenter e dei firmware dei controller entrano nell'inventario software del SOC (fonte «Server e virtualizzazione») e passano dal calcolo delle CVE. Utente consigliato: ruolo «Sola lettura»; password salvata cifrata.
+Impostazioni › **Raccolta del registro**, terza riga: Fonti, Server e virtualizzazione, Attività della raccolta, Spazio e manutenzione.
 
-## Attività
+### Fonti
 
-Il diario del registro, in tre viste:
+- **Server Windows (lettura diretta)**: il server del portale legge i registri del server indicato, senza agent. Serve l'account del raccoglitore nel gruppo **Event Log Readers** e la regola firewall «Gestione remota registro eventi (RPC)». «Cosa leggere»: **Accessi e amministrazione** (consigliato) o **Tutto il registro**. Due interruttori in più: **Server SQL: accessi a SQL Server** (legge anche il registro Application) e **Biglietti Kerberos rifiutati (4769)** (solo controller di dominio, spento di serie perché rumoroso).
+- **Tutti i PC del dominio**: come BusinessLog, il raccoglitore legge ogni PC (vedi «PC del dominio»).
+- **Eventi inoltrati (WEF)**: una sola fonte per tutti i server che inoltrano a questo.
+- **Syslog**: ESXi, switch, firewall, NAS, iLO/iDRAC e Linux mandano i messaggi al server del portale; solo dagli indirizzi IP scritti nella fonte.
+- **Microsoft 365 / Entra ID**: nessuna lettura in più, prende le righe che il SOC legge già da Entra. Si crea come le altre (basta una); servono, in Impostazioni › Avvisi e automatismi, **«Leggi le modifiche amministrative di Entra»** e/o **«Segnala gli accessi sospetti a Microsoft 365»**.
+- **NOVICROM HUB**: le operazioni amministrative dell'audit del portale. Si crea come le altre (basta una).
 
-- **Raccolta ed elaborazione** (chi vede il SOC): ogni lettura di un server o di un PC che ha portato righe o un errore, con righe lette, durata ed esito; avvii e arresti del raccoglitore; catalogo rifatto dall'archivio; archivio spostato in un'altra cartella; giorni sigillati; lavori notturni (verifica, seconda copia, conservazione). In alto: letture, righe lette, errori e avvii del periodo. Filtri per periodo (24 ore, 7 o 30 giorni), tipo, esito, fonte e testo. Le letture senza righe nuove non compaiono; il diario si tiene 30 giorni.
-- **Consultazioni** (solo chi configura il SOC): chi ha cercato o letto cosa, dall'audit del portale: ricerche in «Persona o PC», eventi originali aperti, catalogo scaricato, indagini aperte, consultate, scaricate e chiuse, file dell'archivio e verbali scaricati.
-- **Modifiche alla configurazione** (solo chi configura il SOC): fonti, impostazioni, amministratori di sistema, account AD, giustificazioni, operazioni di manutenzione.
+Le righe di Microsoft 365 e del portale aspettano in una coda finché il raccoglitore non le scrive: se il raccoglitore è fermo non si perdono.
 
-## Spazio e manutenzione
+**Prova** legge l'ultimo evento di ogni registro senza archiviare nulla. Parte con l'account del portale (app pool di IIS), mentre il raccoglitore usa quello del suo servizio: l'ultima riga della prova dice quali sono. Sotto «Ultimo messaggio»: **nuovo tentativo alle …** (riprova dopo 1, 2, 4, 8, 16 e poi ogni 30 minuti) e **orologio sfasato di N s** (oltre 60 secondi). **Avvisa se muta per più di (ore)**: oltre la soglia nasce l'interruzione «Fonte senza messaggi».
 
-- Riquadri: dimensione del **database del registro** (dati e log), **voci nel catalogo** con la data della più vecchia, dimensione dell'**archivio sigillato** (file, giorni sigillati, file di oggi) e **spazio libero** sul disco dell'archivio (giallo sotto 10 GB, rosso sotto 2 GB).
-- **Database**: righe e spazio di ogni tabella e l'**ultimo backup** che comprende il database del registro.
-- **Archivio per mese**, stato della **seconda copia** e giorni oltre la conservazione.
-- **Interventi** (solo chi configura il SOC), in background: **Backup del database** (completo e verificato, con il motore di backup del portale, solo con il database a parte), **Copia ora** sulla seconda copia, **Conservazione** subito, **Alleggerisci il catalogo** (toglie dal database le voci più vecchie dei mesi indicati: restano nell'archivio sigillato), **Rifai il catalogo** degli ultimi giorni (fino a 31) con le regole attuali. Una sola operazione per tipo alla volta.
-- **Operazioni**: chi le ha avviate, quando, stato ed esito; mentre una è in corso la pagina si aggiorna da sola. Ogni avvio resta anche nell'audit.
+**Impostazioni**: raccolta accesa, **Conservazione per flusso** (Amministratori, Accessi, Riservati, Apparati, Consultazioni del registro, in mesi), cartella dell'archivio, seconda copia (cartella di rete, SharePoint), conferma dei controlli sui lavoratori, account dei raccoglitori di log, **Ricevuta settimanale dei sigilli a**, syslog, orario di lavoro. Le modifiche arrivano al raccoglitore entro 5 minuti. Se cambia la cartella dell'archivio il raccoglitore sposta lui i file.
 
-## Indagini: file, stampe e USB
+**Account dei raccoglitori di log**: gli account dei programmi che leggono i registri di tutti i server (es. BusinessLog durante il passaggio). I loro accessi restano nell'archivio ma non riempiono «Attività degli amministratori»; se svuotano un registro compare «Registro svuotato da un raccoglitore autorizzato».
 
-Accessi ai file dei file server, stampe e dispositivi USB sono **controlli sull'attività delle persone** (art. 4 dello Statuto dei lavoratori, GDPR). Per questo:
+**Insieme a BusinessLog durante il passaggio**: in BusinessLog spegnere **«Cancella Registro»**, scriverne l'account in «Account dei raccoglitori di log», tenere i due sistemi insieme almeno un mese confrontando le stesse giornate.
 
-- si accendono sulle fonti solo dopo la conferma **«Informativa ai dipendenti e accordi verificati»** in Fonti › Impostazioni (con un riferimento: documento, data, chi ha verificato). Chi conferma e quando resta salvato; togliendo la spunta si spengono su tutte le fonti;
-- vengono raccolti e sigillati nell'archivio come il resto, ma **non compaiono** in Panoramica, Eventi, dettagli o verifica annuale;
-- si consultano **solo dentro un'indagine** (Registro accessi › Indagini, solo chi configura il SOC), da aprire quando è stato rilevato un problema, ad esempio un sospetto furto di file o di proprietà intellettuale.
+**Impostazioni del dominio da preparare (GPO)**:
 
-**Aprire un'indagine**: motivo (almeno una frase), riferimento (es. numero dell'incidente), persone (account; vuoto = tutti), periodo, testo facoltativo da cercare nel percorso del file, nella stampante o nel dispositivo. Dentro l'indagine: riquadri con accessi ai file (e quante eliminazioni), stampe (e pagine), dispositivi USB; elenco con data, chi, cosa, sistema; ogni riga apre l'evento originale sigillato (la prova da allegare); **Scarica CSV**. Apertura, consultazioni, export e chiusura restano nell'audit del portale. **Chiudi l'indagine** con l'esito: da quel momento i dati non si consultano più da lì.
+- file server: «Condivisione file dettagliata» con **Errore** (per le share negate);
+- controller di dominio: «Modifiche al servizio directory» con la voce di controllo (SACL) sul dominio, e «Modifica criteri di autenticazione» (per il 4739);
+- SQL Server: «Controllo accessi» almeno sugli accessi non riusciti; per l'audit, SQL Server Audit verso il registro Application.
 
-Cosa si raccoglie:
+### PC del dominio
 
-- **File** (scheda della fonte, «Accessi ai file»): *Modifiche, eliminazioni e permessi* (consigliato) oppure *Anche le letture*. Un'«eliminazione» fatta da Word, Excel, PowerPoint, Access, Visio, Project, Publisher, AutoCAD, SolidWorks o Inventor è un salvataggio (questi programmi salvano rinominando il file) e compare come **Salvato**; il solo cambio degli attributi (Esplora risorse, antivirus) non conta come modifica. Eventi 4663 e 4670 dei file server; file temporanei di Office, `.tmp`, `desktop.ini`, `thumbs.db` e collegamenti esclusi. Funziona con la stessa configurazione di BusinessLog: controllo «File system» nella GPO e voce di controllo sulle cartelle con *Creazione file/Scrittura dati*, *Creazione cartelle/Aggiunta dati*, *Elimina sottocartelle e file*, *Elimina* e *Autorizzazioni di lettura*. Le aperture dei file arrivano proprio da «Autorizzazioni di lettura» (o da «Leggi dati», se c'è).
-- **Cartelle sorvegliate** (scheda della fonte): come la tabella «Controllo files» di BusinessLog. Una cartella per riga con il percorso sul file server (es. `D:\Dati\Progetti`), e dopo una barra cosa registrare: `letture`, `scritture`, `eliminazioni` (es. `D:\Dati\Progetti | letture, scritture, eliminazioni`). Senza indicazioni vale il livello della fonte; vuoto = tutte le cartelle con la voce di controllo. Gli accessi fuori dalle cartelle elencate restano solo nell'archivio. Vince la cartella più interna.
-- Per ogni accesso a un file l'indagine mostra anche **il programma** (explorer.exe, robocopy.exe…, la colonna «Eseguibile» di BusinessLog) e **da quale PC** è arrivato: il file server non lo scrive nel 4663, il raccoglitore lo ricava dall'accesso di rete della stessa sessione.
-- **Stampe** («Stampe»): evento 307 del registro PrintService/Operational: chi, da quale PC, su quale stampante, quante pagine. Si legge sul server di stampa e, per le stampanti collegate direttamente, sui PC (fonte «Tutti i PC del dominio»). Il **nome del documento** si salva solo con «Registra anche il nome del documento» (e sui PC serve `ShowJobTitleInEventLogs = 1`, come per BusinessLog); spento, non finisce nemmeno nell'archivio.
-- **USB** («Dispositivi USB»): chiavette e dischi esterni collegati (marca, modello, numero di serie, capacità: registro Partition/Diagnostic ed evento 6416; tastiere e mouse esclusi) e, come in BusinessLog, **ogni file copiato, aperto o eliminato su un'unità rimovibile** (evento 4663 con «Controlla Archivio rimovibile» nella GPO dei PC). Le chiavette si collegano ai PC: si raccolgono con la fonte «Tutti i PC del dominio».
+Pagina aperta dal pulsante **PC** di una fonte «Tutti i PC del dominio». L'elenco arriva da Active Directory (computer abilitati dell'unità organizzativa scelta, usati negli ultimi 60 giorni, senza i server già fonte a sé), ogni 6 ore o con **Aggiorna l'elenco da Active Directory**.
 
-Alert nel SOC, senza nomi di file: **file eliminati, modificati o copiati su chiavetta a raffica** dallo stesso account (soglia in 10 minuti, default 200: furto, cancellazione o ransomware) e **dispositivo USB collegato a un server**. Da lì si apre l'indagine.
+- Ogni PC acceso si rilegge ogni 10 minuti, 8 alla volta; un PC **spento** si riprova dopo 15 minuti e non è un errore.
+- **Errore** (accesso negato, firewall): nuovo tentativo dopo 1, 2, 4… fino a 30 minuti.
+- **Escludi** / **Includi** toglie o rimette un PC.
 
-## Fonti e impostazioni
-
-**Fonti**: da dove arrivano i log.
-
-- **Server Windows (lettura diretta)**: il server del portale legge il registro Security e System del server indicato, senza agent. Serve l'account del raccoglitore nel gruppo **Event Log Readers** e la regola firewall «Gestione remota registro eventi (RPC)». «Cosa leggere»: **Accessi e amministrazione** (consigliato) o **Tutto il registro**.
-- **Tutti i PC del dominio**: come BusinessLog, il raccoglitore legge direttamente il registro di ogni PC (vedi «PC del dominio» qui sotto).
-- **Eventi inoltrati (WEF)**: i server inoltrano a questo server con una sottoscrizione di Windows Event Forwarding; una sola fonte per tutti.
-- **Syslog**: ESXi, switch, firewall, NAS e server Linux mandano i messaggi al server del portale. Si indicano gli indirizzi IP degli apparati: i messaggi da altri indirizzi vengono ignorati e contati («indirizzi non configurati»).
-
-Pulsante **Prova**: legge l'ultimo evento di ogni registro senza archiviare nulla e dice cosa non va (accesso negato, server non raggiungibile). La prova parte dalla pagina, quindi con l'account del portale (app pool di IIS), mentre il raccoglitore legge con l'account del suo servizio: l'ultima riga della prova dice quali sono. Se sono diversi, un «accesso negato» nella prova non vuol dire che la raccolta non funzioni: fa fede lo stato della fonte a raccolta accesa. La colonna «Ultimo messaggio» dice quanto tempo fa è arrivato l'ultimo; sotto:
-
-- **nuovo tentativo alle …**: il server non ha risposto; il raccoglitore riprova dopo 1, 2, 4, 8, 16 e poi ogni 30 minuti, senza rallentare gli altri server (se ne leggono 4 alla volta);
-- **orologio sfasato di N s**: l'ora scritta nei messaggi syslog dell'apparato differisce di oltre 5 minuti dall'ora di arrivo. Va sistemato (NTP, fuso orario dell'apparato): con l'orologio sbagliato i log valgono meno come prova (ISO 27001, controllo 8.17).
-
-Il modulo «Aggiungi una fonte» resta chiuso finché non serve: si apre con **Aggiungi una fonte** o **Apri il modulo**. **Avvisa se muta per più di (ore)**: oltre questa soglia senza messaggi nasce l'interruzione «Fonte senza messaggi».
-
-**Impostazioni**: raccolta accesa, account dei raccoglitori di log, conservazione in mesi, cartella dell'archivio, seconda copia (cartella di rete, SharePoint), syslog (indirizzo, porta, TCP), orario di lavoro. Le modifiche arrivano al raccoglitore entro 5 minuti. Se cambia la **cartella dell'archivio**, il raccoglitore porta lui i file nella cartella nuova (deve poterci scrivere): il giorno in corso, se c'è in tutte e due, diventa un file solo con un'unica catena; un giorno già sigillato non si tocca e il file della cartella vecchia resta accanto come `registro-cartella-precedente-…`. Lo spostamento compare tra le interruzioni come «file riparato».
-
-**Account dei raccoglitori di log**: gli account dei programmi che leggono i registri di tutti i server ogni pochi minuti (il servizio di BusinessLog finché resta acceso; l'account con cui gira questo raccoglitore vale già). I loro accessi restano nell'archivio ma non riempiono «Accessi degli amministratori»; se svuotano un registro compare «Registro svuotato da un raccoglitore autorizzato» invece dell'evento critico «Registro eventi cancellato».
-
-### Insieme a BusinessLog durante il passaggio
-
-1. In BusinessLog spegnere **«Cancella Registro»** (Elenco macchine › Impostazioni generali e, se impostato, nella scheda di ogni macchina). Di serie BusinessLog svuota il registro Security di ogni macchina a ogni scansione: gli eventi arrivati tra la lettura di BusinessLog e quella del portale andrebbero persi (interruzione «Eventi sovrascritti prima della lettura», con la spiegazione).
-2. Scrivere l'account del servizio BusinessLog in **Account dei raccoglitori di log**.
-3. Tenere i due sistemi insieme almeno un mese e confrontare le stesse giornate: accessi degli amministratori, file di una cartella, stampe, chiavette. Solo dopo si disdice la licenza; l'archivio di BusinessLog va conservato per il periodo che copre.
-
-Se un registro viene svuotato e la numerazione riparte, il raccoglitore se ne accorge e lo rilegge da capo (prima restava fermo).
-
-## PC del dominio
-
-Pagina aperta dal pulsante **PC** di una fonte «Tutti i PC del dominio». L'elenco arriva da Active Directory: computer Windows abilitati dell'unità organizzativa scelta (vuota = tutto il dominio), usati negli ultimi 60 giorni, senza i server già aggiunti come fonte a sé. Si aggiorna ogni 6 ore con la lettura degli account AD, oppure subito con **Aggiorna l'elenco da Active Directory**.
-
-- Ogni PC acceso si rilegge ogni 10 minuti, 8 alla volta. Prima di leggerlo si controlla in 2 secondi se risponde: un PC **spento** si riprova dopo 15 minuti e non è un errore né un'interruzione.
-- **Errore** (accesso negato, firewall): nuovo tentativo dopo 1, 2, 4… fino a 30 minuti; il testo dell'errore è sotto il nome.
-- **Escludi** toglie un PC dalla raccolta (gli eventi già raccolti restano); **Includi** lo rimette.
-- Riquadri: letti, spenti ora, con errore, mai letti (e quanti esclusi a mano). Filtri per stato e ricerca per nome o sistema.
-
-Sui PC servono le regole del firewall «Gestione remota registro eventi» e un account che legga il registro Security (gruppo locale «Event Log Readers» via GPO, oppure, come BusinessLog, un amministratore dei PC). Se BusinessLog legge già i PC, sono già a posto.
+Sui PC servono le regole del firewall «Gestione remota registro eventi» e un account che legga il registro Security.
 
 **Il raccoglitore come servizio di Windows**: processo sempre acceso come il qcluster (task `\PortaleNovicrom\RegistroLog_<ambiente>`, stesso account), riparte da solo dopo riavvii e aggiornamenti. Installazione: `deployment\scripts\install-registro-log-task.ps1`. Il controllo dell'infrastruttura `registro_log` (Centrale di comando) avvisa se si ferma o se l'archivio non è integro.
 
+### Server e virtualizzazione
+
+vCenter (o i singoli ESXi) e iLO/iDRAC letti ogni ora in sola lettura: host non connessi o con allarmi, **SSH o ESXi Shell accesi**, NTP non configurato, lockdown disattivato, datastore sotto il 15% libero, **snapshot più vecchi di 3 giorni**; salute dell'hardware diversa da «OK», server spento. Le versioni entrano nell'inventario software del SOC e nel calcolo delle CVE.
+
+### Attività della raccolta
+
+- **Raccolta ed elaborazione**: ogni lettura che ha portato righe o un errore, avvii e arresti del raccoglitore, elenco rifatto, giorni sigillati, lavori notturni. Si tiene 30 giorni.
+- **Consultazioni** (solo chi configura): chi ha cercato o letto cosa: ricerche, eventi aperti, risultati scaricati, indagini, file e sigilli dell'archivio, verbali, lettere di nomina, report, scheda del trattamento, e **«Riquadro del registro visto nella scheda PC o persona»**.
+- **Modifiche alla configurazione** (solo chi configura).
+
+### Spazio e manutenzione
+
+Dimensione del database e dell'archivio, voci nell'elenco, spazio libero (giallo sotto 10 GB, rosso sotto 2 GB), ultimo backup, archivio per mese e per flusso con le durate di ogni flusso. **Interventi** (solo chi configura, uno per tipo alla volta): **Backup del database**, **Copia ora**, **Conservazione** subito, **Alleggerisci il catalogo** (toglie dal database le voci vecchie: restano nell'archivio e i riepiloghi mensili non cambiano), **Rifai il catalogo** degli ultimi giorni (fino a 31). Ogni operazione resta tra le consultazioni.
+
+## Account AD
+
+In **Persone e accessi › Account AD**: gli account di Active Directory letti via LDAP ogni 6 ore, in sola lettura, abbinati alla persona dell'anagrafica. **Da sistemare**: ex dipendenti con l'account attivo (critico), amministratori senza nomina (anche tramite gruppi annidati), account senza una persona, account di servizio senza responsabile, account non usati da oltre 90 giorni, password che non scadono, password di krbtgt più vecchia di 180 giorni. Chi configura il SOC cambia il tipo e il responsabile; **Aggiungi la nomina** apre la scheda dell'amministratore già compilata.
+
+## Indagini: file, stampe e USB
+
+Accessi ai file, stampe e dispositivi USB sono **controlli sull'attività delle persone** (art. 4 dello Statuto dei lavoratori, GDPR):
+
+- si accendono sulle fonti solo dopo la conferma **«Informativa ai dipendenti e accordi verificati»** in Fonti › Impostazioni;
+- vanno nel flusso **Riservati** (3 mesi di serie), anche quando li fa un amministratore, e **non compaiono** in Panoramica, Consulta, dettagli, report o verifica annuale;
+- si consultano **solo dentro un'indagine** (Consulta › **Indagini**, solo chi configura il SOC), da aprire quando è stato rilevato un problema.
+
+**Aprire un'indagine**: motivo, riferimento (es. numero dell'incidente), persone (vuoto = tutti), periodo, testo facoltativo. Dentro: riquadri (file, eliminazioni, stampe, pagine, USB), elenco con data, chi, cosa, sistema, programma e PC di provenienza; ogni riga apre l'evento sigillato; **Scarica CSV**. **Chiudi l'indagine** con l'esito: da quel momento i dati non si consultano più da lì.
+
+Cosa si raccoglie: **Accessi ai file** (*Modifiche, eliminazioni e permessi* oppure *Anche le letture*; le «eliminazioni» fatte da Office e dai CAD sono salvataggi e compaiono come **Salvato**), **Cartelle sorvegliate** (`D:\Dati\Progetti | letture, scritture, eliminazioni`), **Stampe** (evento 307; il nome del documento solo con «Registra anche il nome del documento»), **Dispositivi USB** (chiavette collegate e file copiati, aperti o eliminati su un'unità rimovibile).
+
+Alert nel SOC, senza nomi di file: file eliminati, modificati o copiati su chiavetta a raffica (soglia in 10 minuti, di serie 200) e dispositivo USB collegato a un server. Nella scheda persona del SOC questi alert si vedono solo con «Consultare il registro accessi».
+
+## Nelle schede PC e persona del SOC
+
+Con l'azione «Consultare il registro accessi» la scheda PC ha il riquadro **Chi ha usato questo PC** (scheda «Accessi e rete») e la scheda persona **Dove è entrato** (scheda «Accessi»): ultimi **7 giorni**, riquadri **Accessi**, **Con privilegi**, **Fuori orario**, **Non riusciti**, le prime **10** righe per account o sistema (contati fino a 500), «Apri nel registro». Per la persona si cercano tutti i suoi account: UPN, nome prima della @, mail, alias interi, account AD. Ogni apertura del riquadro resta tra le consultazioni. Chi non ha l'azione non vede i riquadri.
+
 ## Alert nel SOC
 
-In Impostazioni › Avvisi e automatismi, sezione **Registro accessi**: interruttore generale (spento all'inizio) e uno per tipo: registro cancellato, audit modificato, aggiunta a un gruppo di amministratori, account AD attivo di un ex dipendente, account creato, account bloccato, servizio installato, configurazione di un apparato modificata, accesso di un amministratore fuori orario, accessi non riusciti a raffica (soglia in 15 minuti), raccolta interrotta o archivio non integro. Il controllo gira ogni 5 minuti; ogni evento apre al massimo un alert.
+Impostazioni › Avvisi e automatismi, sezione **Registro accessi**: interruttore generale (spento all'inizio) e uno per tipo: registro cancellato, audit modificato, aggiunta a un gruppo di amministratori, account AD attivo di un ex dipendente, account creato, account bloccato, servizio installato, configurazione di un apparato modificata, accesso di un amministratore fuori orario, accessi non riusciti a raffica (soglia in 15 minuti), raccolta interrotta o archivio non integro, e in più:
+
+- **Accessi negati a raffica sulla stessa cartella condivisa**, con **Accessi negati in un'ora** (di serie 5);
+- **Accesso di un account privilegiato senza nomina** (un alert al giorno per account; esclusi account di servizio e raccoglitori);
+- **Criteri del dominio cambiati (password, blocco account, Kerberos)**;
+- **Accesso a Microsoft 365 da un Paese mai visto per l'account** (serve la fonte «Microsoft 365» e la lettura degli accessi di Entra).
+
+Il controllo gira ogni 5 minuti; ogni evento apre al massimo un alert.
 
 ## Problemi frequenti
 
-- **«Registro non trovato» nella Prova** o errore su «Registri da leggere»: nel campo vanno i nomi dei registri di Windows (di solito `Security,System`); cosa raccogliere dai file si sceglie in «Accessi ai file».
-- **«Accesso negato al registro eventi»**: l'account del raccoglitore non è in «Event Log Readers» del server (sui controller di dominio, il gruppo di dominio; sugli altri server il gruppo locale, in italiano «Lettori registri eventi»). Se compare solo nella **Prova**, guardare l'ultima riga: la prova usa l'account del portale, che può essere diverso da quello del raccoglitore.
-- **«Server non raggiungibile per la lettura remota (RPC)»**: nome sbagliato o firewall del server senza la regola «Gestione remota registro eventi».
-- **Interruzione «Eventi sovrascritti prima della lettura»**: il registro Security del server è troppo piccolo (portarlo ad almeno 1 GB), oppure un altro programma lo svuota: BusinessLog con «Cancella Registro» acceso.
-- **Molti «Registro svuotato da un raccoglitore autorizzato»**: BusinessLog ha ancora «Cancella Registro» acceso.
-- **Accessi ai file senza letture** pur con «Anche le letture»: sulla cartella manca la voce di controllo «Autorizzazioni di lettura» (o «Leggi dati»).
-- **PC sempre «Mai letti» o «Errore»**: regole del firewall «Gestione remota registro eventi» non attive sui PC o account senza permesso sul registro Security.
-- **Syslog: nessun messaggio**: porta non aperta nel firewall di Windows del server del portale, oppure indirizzo dell'apparato diverso da quello scritto nella fonte (vedi «indirizzi non configurati»).
+- **Pagina «accesso negato» sul Registro accessi** (o JSON 403): manca l'azione «Consultare il registro accessi». Assegnarla al ruolo in Ruoli e permessi › Security Center e premere **Sincronizza i permessi delle pagine**.
+- **«Sigilli con chiave» rosso**: manca `REGISTRO_LOG_CHIAVE_SIGILLO` nel config/.env del server; dopo averla scritta riavviare il portale e il raccoglitore. I sigilli vecchi restano v1 e validi.
+- **Un giorno «non integro» con «sigillo senza chiave dopo uno con chiave»**: la chiave è sparita dal server o qualcuno ha rifatto il giorno senza chiave. Rimettere la chiave e confrontare il sigillo con la ricevuta settimanale e con la seconda copia.
+- **Seconda copia: «esiste già con un contenuto diverso: non sovrascritto»**: nella cartella di copia c'è un file con lo stesso nome ma diverso. Non va sovrascritto: capire chi l'ha cambiato, confrontare le impronte con il sigillo e le ricevute; solo dopo spostare a parte il file sbagliato e premere **Copia ora**.
+- **Ricevuta o report «Non inviata/Non inviato: nessun destinatario valido»**: gli indirizzi sono vuoti, non validi o di amministratori di sistema (anche personali). Scegliere persone che non amministrano i server.
+- **Un report prodotto con «file tolto» o 404 sul download**: il file è oltre la conservazione del flusso da cui nasce; resta l'impronta. Rifarlo con lo stesso periodo, se i dati ci sono ancora.
+- **«Consultazioni da archiviare» che crescono**: il raccoglitore è fermo; le consultazioni aspettano in coda e vengono scritte alla ripartenza.
+- **Fonte Microsoft 365 senza righe**: in Avvisi e automatismi sono spente sia «Leggi le modifiche amministrative di Entra» sia «Segnala gli accessi sospetti a Microsoft 365», o manca il permesso Graph `AuditLog.Read.All`.
+- **«Registro non trovato» nella Prova**: nel campo vanno i nomi dei registri di Windows (di solito `Security,System`).
+- **«Accesso negato al registro eventi»**: l'account del raccoglitore non è in «Event Log Readers» (in italiano «Lettori registri eventi»). Se compare solo nella Prova, guardare l'ultima riga: la prova usa l'account del portale.
+- **«Server non raggiungibile per la lettura remota (RPC)»**: nome sbagliato o firewall senza «Gestione remota registro eventi».
+- **Interruzione «Eventi sovrascritti prima della lettura»**: registro Security troppo piccolo (almeno 1 GB) o BusinessLog con «Cancella Registro» acceso.
+- **Nessuna share negata**: sui file server manca «Condivisione file dettagliata: Errore».
+- **Nessun criterio del dominio o GPO**: sui controller di dominio mancano «Modifiche al servizio directory» con la SACL o «Modifica criteri di autenticazione».
+- **PC sempre «Mai letti» o «Errore»**: regole del firewall non attive sui PC o account senza permesso sul registro Security.
+- **Syslog: nessun messaggio**: porta non aperta nel firewall del server del portale o indirizzo dell'apparato diverso da quello della fonte.
 - **Account AD vuoti**: connessione LDAP del portale non configurata nel Setup Wizard.

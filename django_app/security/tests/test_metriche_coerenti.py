@@ -37,11 +37,13 @@ class MetricheCoerentiTests(TestCase):
         page = self.client.get(m.url)
         self.assertEqual(page.context["righe_totali"], m.value)
         self.assertEqual(page.context["n_urgenti"], m.value)
-        # i chip per tipo, con il filtro acceso, contano le stesse righe
-        chips = {c["value"]: c["count"] for c in page.context["chips_tipo"]}
-        self.assertEqual(chips[""], m.value)
-        for tipo in ("alert", "ticket", "incident"):
-            self.assertEqual(chips[tipo], self.client.get(m.url + "&tipo=" + tipo).context["righe_totali"], tipo)
+        # ogni chip rapido conta esattamente le righe che apre
+        base = reverse("security:segnalazioni")
+        chips = {c["value"]: c for c in page.context["chips_rapidi"]}
+        self.assertEqual(chips["urgenti"]["count"], m.value)
+        self.assertTrue(chips["urgenti"]["active"])
+        for chip in chips.values():
+            self.assertEqual(chip["count"], self.client.get(base + chip["url"]).context["righe_totali"], chip["value"])
 
     def test_alert_urgenti_uguale_alla_coda_alert(self):
         m = metriche.alert_urgenti()

@@ -76,6 +76,16 @@ Ogni alert va **preso in carico** da una persona entro un tempo che dipende dall
 
 Ogni contenitore di evidenze di un alert viene **sigillato** alla nascita con un'impronta SHA-256 del contenuto (ISO 27001 5.28: le prove devono restare quelle). Nella scheda dell'alert, tabella **Evidenze correlate**: **Verifica integrità** ricalcola l'impronta e dice **Integra** o **Alterata**; **Esporta** scarica il contenitore in JSON con impronta e **catena di custodia** (chi l'ha creato, sigillato, guardato, esportato, verificato). Ogni verifica ed esportazione resta anche nel registro audit del portale. I contenitori nati prima di questa funzione vengono sigillati dal ciclo automatico.
 
+## Analisi del periodo
+
+**Conformità e report › Analisi del periodo** mette in una pagina tre sezioni con lo stesso periodo: gli ultimi **7**, **30** (di serie) o **90** giorni fino a oggi.
+
+- **Report**: il report periodico descritto qui sotto; **Altri periodi** apre la pagina completa per la settimana o il mese scorso o un intervallo libero.
+- **KPI**: gli indicatori confrontati con lo stesso numero di giorni prima (vedi [KPI e trend](/soc/docs/15-backup-vpn-kpi-asset/#kpi-e-trend)).
+- **Storico**: alert, chiusi, falsi positivi ed eventi scartati del periodo (vedi [Analisi dello storico](/soc/docs/13-lavoro-quotidiano/#analisi-dello-storico)).
+
+Le pagine Report, KPI e Storico restano con il loro indirizzo e accendono la stessa voce del menu.
+
 ## Report periodico
 
 **Report** mostra l'andamento di un periodo: settimana scorsa, mese scorso, ultimi 30 giorni, mese corrente o un intervallo libero fino a un anno.

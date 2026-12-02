@@ -107,36 +107,10 @@ def settings_run_now(request):
 # --- Da fare ---------------------------------------------------------------------------
 
 def my_work(request):
-    """«Da fare»: tutto cio' che e' aperto, per urgenza. Il team e' piccolo: niente filtro per persona."""
+    """Vecchio «Tutto ciò che è aperto»: ora è Segnalazioni › Da gestire con le aperte (stesso elenco, un posto solo)."""
     if not can_view_security_center(request.user):
         return _denied(request)
-    from .services.alert_lifecycle import ACTIVE_ALERT_STATUSES
-    from .services.cases import ACTIVE_CASE_STATUSES
-    from .services.incidents import ACTIVE_STATUSES, next_open_deadline
-
-    now = timezone.now()
-    incidents = list(SecurityIncident.objects.filter(status__in=ACTIVE_STATUSES).order_by("detected_at"))
-    for incident in incidents:
-        incident.next_deadline = next_open_deadline(incident, now)
-    incidents.sort(key=lambda i: (i.next_deadline is None, i.next_deadline["due_at"] if i.next_deadline else i.detected_at))
-    tickets_qs = SecurityRemediationTicket.objects.filter(status__in=ACTIVE_CASE_STATUSES)
-    alerts_qs = SecurityAlert.objects.filter(status__in=ACTIVE_ALERT_STATUSES)
-    # Per urgenza: prima la gravità, poi il più recente.
-    from django.db.models import Case, IntegerField, Value, When
-
-    from .models import Severity
-
-    rank = Case(*[When(severity=v, then=Value(i)) for i, (v, _l) in enumerate(Severity.choices)], default=Value(-1), output_field=IntegerField())
-    tickets = list(tickets_qs.select_related("source").annotate(_rank=rank).order_by("-_rank", "-updated_at")[:50])
-    alerts = list(alerts_qs.select_related("source").annotate(_rank=rank).order_by("-_rank", "-updated_at")[:30])
-    # Totali pieni (come «segnalazioni aperte»): le liste mostrano solo le più urgenti.
-    n_tickets, n_alerts = tickets_qs.count(), alerts_qs.count()
-    return render(request, "security/my_work.html", {
-        "incidents": incidents, "tickets": tickets, "alerts": alerts,
-        "n_tickets": n_tickets, "n_alerts": n_alerts,
-        "altri_ticket": n_tickets - len(tickets), "altri_alert": n_alerts - len(alerts),
-        "total": len(incidents) + n_tickets + n_alerts,
-    })
+    return redirect(reverse("security:segnalazioni") + "?stato=aperte")
 
 
 # --- Segnalazioni ----------------------------------------------------------------------
@@ -145,7 +119,11 @@ SEGNALAZIONI_PER_PAGINA = 40
 
 
 def segnalazioni(request):
-    """Alert, ticket e incidenti in un elenco solo, dal più urgente; ogni riga apre l'anteprima laterale."""
+    """Segnalazioni › Da gestire: alert, ticket e incidenti in un elenco solo, dal più urgente.
+
+    I chip rapidi in alto sono scorciatoie: ognuno apre un filtro preciso e mostra il totale di quelle
+    righe (``segnalazioni.conteggi_rapidi``). Stato, gravità e ricerca restano nel modulo sotto.
+    """
     if not can_view_security_center(request.user):
         return _denied(request)
     from django.core.paginator import Paginator
@@ -158,46 +136,57 @@ def segnalazioni(request):
     q = request.GET.get("q", "").strip()[:100]
     urgenti = request.GET.get("urgenti") == "1"
     scadenza = request.GET.get("scadenza") == "1"
+    senza = request.GET.get("senza") == "1"
+    filtri = {"tipo": tipo, "stato": stato, "severity": severity, "q": q, "urgenti": urgenti, "scadenza": scadenza, "senza": senza}
     if request.GET.get("formato") == "csv":
         # Tutte le righe del filtro, anche oltre il taglio per tipo della pagina.
-        return _segnalazioni_csv(request, svc.elenco(tipo=tipo, stato=stato, severity=severity, q=q, urgenti=urgenti,
-                                                     scadenza=scadenza, tutte=True))
-    righe = svc.elenco(tipo=tipo, stato=stato, severity=severity, q=q, urgenti=urgenti, scadenza=scadenza)
+        return _segnalazioni_csv(request, svc.elenco(**filtri, tutte=True))
+    righe = svc.elenco(**filtri)
     tipo = tipo if tipo in dict(svc.KINDS) else ""
     stato = stato if stato in {"aperte", "chiuse", "tutte"} else "aperte"
     severity = severity if severity in dict(svc.GRAVITA) else ""
     page = Paginator(righe, SEGNALAZIONI_PER_PAGINA).get_page(request.GET.get("page"))
-    counts = svc.conteggi(stato=stato, severity=severity, q=q)
-    if urgenti:
-        # con «Solo urgenti» i chip contano le urgenti: il numero sul chip è sempre uguale alle righe che apre
-        from collections import Counter
-
-        per_tipo = Counter(r["kind"] for r in svc.elenco(urgenti=True))
-        counts = {k: per_tipo.get(k, 0) for k, _l in svc.KINDS}
+    counts = svc.conteggi(stato=stato, severity=severity, q=q, senza=senza)
     # Le righe si fermano a PER_KIND_LIMIT per tipo: la pagina lo dice invece di
-    # mostrare «1200» sul chip sopra una lista di 300. I conteggi seguono stato,
-    # gravità e ricerca scelti, così anche con «Chiuse» o «Tutte» il taglio si vede.
+    # mostrare «1200» sopra una lista di 300. I conteggi seguono stato, gravità e ricerca scelti.
     tipi_visibili = [tipo] if tipo else [k for k, _l in svc.KINDS]
     troncata = any(counts[k] > svc.PER_KIND_LIMIT for k in tipi_visibili) and not (urgenti or scadenza)
 
     def link(**cambi):
-        params = {"tipo": tipo, "stato": stato, "gravita": severity, "q": q, "urgenti": "1" if urgenti else "", "scadenza": "1" if scadenza else ""}
+        params = {"tipo": tipo, "stato": stato, "gravita": severity, "q": q, "urgenti": "1" if urgenti else "",
+                  "scadenza": "1" if scadenza else "", "senza": "1" if senza else ""}
         params.update(cambi)
         return "?" + urlencode({k: v for k, v in params.items() if v and not (k == "stato" and v == "aperte")})
 
+    rapidi = svc.conteggi_rapidi()
+    semplice = stato == "aperte" and not (severity or q)
+    preset = ("urgenti" if urgenti and not (tipo or scadenza or senza) else "in_scadenza" if scadenza and not (tipo or urgenti or senza)
+              else "senza" if senza and not (tipo or urgenti or scadenza) else tipo if tipo and not (urgenti or scadenza or senza)
+              else "aperte" if not (tipo or urgenti or scadenza or senza) else "")
+    chips_rapidi = [
+        {"value": valore, "label": etichetta, "count": rapidi[valore], "url": "?" + urlencode(parametri) if parametri else "?",
+         "active": semplice and preset == valore, "tono": tono, "title": titolo}
+        for valore, etichetta, parametri, tono, titolo in (
+            ("aperte", "Aperte", {}, "", "Alert, ticket e incidenti ancora aperti"),
+            ("urgenti", "Urgenti", {"urgenti": "1"}, "critical",
+             "Critiche o alte, o con una notifica NIS2/GDPR scaduta o in scadenza: lo stesso numero del riquadro e del menu"),
+            ("in_scadenza", "In scadenza", {"scadenza": "1"}, "critical", "Incidenti con una notifica di legge scaduta o in scadenza"),
+            ("alert", "Alert", {"tipo": "alert"}, "", "Solo gli alert aperti"),
+            ("ticket", "Ticket", {"tipo": "ticket"}, "", "Solo i ticket aperti"),
+            ("incident", "Incidenti", {"tipo": "incident"}, "", "Solo gli incidenti aperti"),
+            ("senza", "Senza responsabile", {"senza": "1"}, "", "Aperte e non assegnate a nessuno"),
+        )
+    ]
     return render(request, "security/segnalazioni.html", {
         "page": page, "righe_totali": len(righe), "tipo": tipo, "stato": stato, "gravita": severity, "q": q,
-        "urgenti": urgenti, "scadenza": scadenza, "n_urgenti": svc.conta_urgenti(),
+        "urgenti": urgenti, "scadenza": scadenza, "senza": senza, "n_urgenti": rapidi["urgenti"],
         "troncata": troncata, "limite_per_tipo": svc.PER_KIND_LIMIT, "totale_filtri": sum(counts[k] for k in tipi_visibili),
-        "link_urgenti": link(urgenti="" if urgenti else "1", scadenza="", page=""),
-        "counts": counts, "counts_totale": sum(counts.values()),
-        "chips_tipo": [{"value": "", "label": "Tutte", "count": sum(counts.values()), "active": not tipo, "url": link(tipo="", page="")}] + [
-            {"value": k, "label": label, "count": counts[k], "active": tipo == k, "url": link(tipo=k, page="")} for k, label in svc.KINDS
-        ],
+        "counts": counts, "chips_rapidi": chips_rapidi,
+        "filtro_extra": bool(severity or q or stato != "aperte"),
         "chips_stato": [
-            {"value": "aperte", "label": "Da gestire", "active": stato == "aperte", "url": link(stato="aperte", page="")},
-            {"value": "chiuse", "label": "Chiuse", "active": stato == "chiuse", "url": link(stato="chiuse", page="")},
-            {"value": "tutte", "label": "Tutte", "active": stato == "tutte", "url": link(stato="tutte", page="")},
+            {"value": "aperte", "label": "Da gestire", "active": stato == "aperte"},
+            {"value": "chiuse", "label": "Chiuse", "active": stato == "chiuse"},
+            {"value": "tutte", "label": "Tutte", "active": stato == "tutte"},
         ],
         "gravita_choices": svc.GRAVITA,
         "ticket_stati": _stati_ticket_bulk(), "incident_stati": SecurityIncident.STATUS_CHOICES,
@@ -221,7 +210,7 @@ def _segnalazioni_csv(request, righe):
           r["where"], esporta_csv.data_ora(r["since"]), r["who"],
           r["deadline"]["label"] if r.get("deadline") else "", esporta_csv.data_ora(r["deadline"]["due_at"]) if r.get("deadline") else ""]
          for r in righe),
-        azione="soc_segnalazioni_export", filtri=esporta_csv.filtri_get(request, "tipo", "stato", "gravita", "q", "urgenti", "scadenza"),
+        azione="soc_segnalazioni_export", filtri=esporta_csv.filtri_get(request, "tipo", "stato", "gravita", "q", "urgenti", "scadenza", "senza"),
     )
 
 
@@ -462,7 +451,15 @@ def pc_detail(request):
     data = pc_scheda(name)
     if data is None:
         raise Http404("Nessun dato SOC per questo dispositivo.")
-    return render(request, "security/pc_detail.html", {"pc": data})
+    from .permissions import can_view_registro_accessi
+
+    registro = None
+    if can_view_registro_accessi(request):
+        from registro_log import schede
+
+        registro = schede.per_host(data["name"])
+        schede.registra_consultazione(request, "pc", data["name"])
+    return render(request, "security/pc_detail.html", {"pc": data, "registro": registro})
 
 
 FILTRI_SOFTWARE = [

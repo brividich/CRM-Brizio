@@ -1,8 +1,7 @@
-"""Un solo ingresso «Configurazione» nel menu SOC, con le sezioni come schede.
+"""Menu del SOC (PROGETTO.md §6): 7 voci, le pagine di ogni voce come seconda riga, i gruppi come terza.
 
-Prima Config, Impostazioni, Autoconfig e Caselle mail erano quattro voci di menu separate per
-la stessa cosa. Ora il menu ha una voce e ogni pagina di configurazione mostra la stessa barra
-di schede. La barra è solo navigazione: i permessi restano controllati dalle view.
+La barra è solo navigazione: i permessi restano controllati dalle view. Gli indirizzi di prima restano
+validi e accendono la voce in cui la loro pagina è finita.
 """
 from django import template
 from django.urls import reverse
@@ -11,113 +10,72 @@ from security.services.configuration import can_configure_soc, can_manage_securi
 
 register = template.Library()
 
-# (rotta, etichetta, prefissi/rotte che accendono la scheda, solo per chi configura)
-CONFIG_TABS = [
-    ("admin_config", "Panoramica", ("admin_config", "admin_config_general", "admin_config_backups", "admin_config_ticketing",
-                                    "admin_config_suppressions", "admin_diagnostics", "admin_docs", "admin_addons", "admin_addon_detail"), True),
-    ("soc_settings", "Avvisi e automatismi", ("soc_settings",), False),
-    ("admin_mailbox_sources_list", "Caselle mail", ("admin_mailbox_sources_list", "admin_mailbox_source_detail"), True),
-    ("admin_config_sources", "Sorgenti e parser", ("admin_config_sources", "admin_config_parsers"), True),
-    ("admin_config_alert_rules", "Regole alert", ("admin_config_alert_rules",), True),
-    ("admin_config_notifications", "Notifiche", ("admin_config_notifications",), True),
-    ("automation", "Automatismi di rientro", ("automation",), True),
-    ("inventory", "Inventario software", ("inventory", "inventory_map", "software_mapping"), True),
-    ("admin_autoconfig", "Autoconfigurazione", ("admin_autoconfig",), True),
-    ("admin_config_audit", "Audit", ("admin_config_audit",), True),
-]
-CONFIG_ROUTES = {name for _route, _label, names, _admin in CONFIG_TABS for name in names}
+# Pagine di configurazione (si aprono dalla Panoramica di Configurazione, per compito): accendono la scheda
+# «Configurazione» e mostrano il percorso «Configurazione › …».
+CONFIGURAZIONE = (
+    "admin_config", "admin_config_general", "admin_config_backups", "admin_config_ticketing", "admin_config_suppressions",
+    "admin_diagnostics", "admin_docs", "admin_addons", "admin_addon_detail", "admin_mailbox_sources_list",
+    "admin_mailbox_source_detail", "admin_config_sources", "admin_config_parsers", "admin_config_alert_rules",
+    "admin_config_notifications", "automation", "inventory", "inventory_map", "software_mapping", "admin_autoconfig",
+    "admin_config_audit", "pipeline",
+)
 
-
-def is_config_page(url_name):
-    return (url_name or "") in CONFIG_ROUTES
-
-
-@register.simple_tag
-def soc_is_config_page(url_name):
-    return is_config_page(url_name)
-
-
-@register.simple_tag(takes_context=True)
-def soc_config_home_url(context):
-    """La voce di menu porta alla panoramica; chi non configura vede solo le impostazioni (in lettura)."""
-    request = context.get("request")
-    user = getattr(request, "user", None)
-    return reverse("security:admin_config" if user and can_configure_soc(request) else "security:soc_settings")
-
-
-@register.inclusion_tag("security/admin_config/_tabs.html", takes_context=True)
-def soc_config_tabs(context, url_name):
-    request = context.get("request")
-    user = getattr(request, "user", None)
-    # Sono tutte pagine di impostazioni: le apre l'azione «impostazioni» della matrice.
-    can_configure = bool(user and can_configure_soc(request))
-    tabs = [
-        {"url": reverse(f"security:{route}"), "label": label, "active": url_name in names}
-        for route, label, names, _admin_only in CONFIG_TABS
-        if can_configure
-    ]
-    return {"tabs": tabs, "show": is_config_page(url_name) and len(tabs) > 1}
-
-
-# --- Menu del SOC: 7 voci, le pagine di ogni voce come seconda riga -------------------------
 # (etichetta, rotta di ingresso, [(etichetta scheda, rotta, rotte che la accendono, solo per chi configura)])
 MENU = [
-    ("Da fare", "dashboard", [
+    ("Situazione", "dashboard", [
         ("Panoramica", "dashboard", ("dashboard", "security_dashboard"), False),
-        ("Tutto ciò che è aperto", "my_work", ("my_work",), False),
     ]),
+    # «Da gestire» comprende le pagine di alert, ticket e incidenti (dettagli e filtri avanzati) e il vecchio
+    # «Tutto ciò che è aperto» (redirect a Da gestire con le aperte).
     ("Segnalazioni", "segnalazioni", [
-        ("Tutte", "segnalazioni", ("segnalazioni",), False),
-        ("Alert", "alerts_list", ("alerts_list", "alert_detail"), False),
+        ("Da gestire", "segnalazioni", ("segnalazioni", "my_work", "alerts_list", "alert_detail", "tickets_list", "case_detail",
+                                        "case_create", "incidents", "incident_create", "incident_detail", "incident_edit"), False),
         ("Proposte AI", "alert_proposte", ("alert_proposte",), False),
-        ("Ticket", "tickets_list", ("tickets_list", "case_detail", "case_create"), False),
-        ("Incidenti", "incidents", ("incidents", "incident_create", "incident_detail", "incident_edit"), False),
-        ("Eventi", "events", ("events", "event_detail"), False),
+        ("Eventi grezzi", "events", ("events", "event_detail"), False),
     ]),
     ("Dispositivi", "pc_copertura", [
         ("Elenco", "pc_copertura", ("pc_copertura", "pc_detail", "assets"), False),
-        ("Backup", "backup", ("backup", "backup_device", "backup_log", "backup_ripristini"), False),
         # Pagine accorpate: la voce si accende su tutte, le pagine del gruppo stanno in una terza riga (GRUPPI).
-        ("Patch", "watchguard_pc", ("watchguard_pc", "watchguard_patch_installate", "watchguard_task", "watchguard_patch_tempi"), False),
+        ("Esposizione", "da_correggere", ("da_correggere", "watchguard_pc", "vulnerabilities", "cve_detail",
+                                          "watchguard_patch_installate", "tempi_correzione", "watchguard_patch_tempi",
+                                          "cve_correzioni", "accettazioni_rischio", "watchguard_task"), False),
+        ("Backup", "backup", ("backup", "backup_device", "backup_log", "backup_ripristini"), False),
         ("Software", "software_soc", ("software_soc",), False),
-        ("Rete (IP)", "rete_indirizzi", ("rete_indirizzi",), False),
-        ("Vulnerabilità", "vulnerabilities", ("vulnerabilities", "cve_detail", "cve_correzioni", "accettazioni_rischio",
-                                              "dipendenze_portale"), False),
-        ("Accessi VPN", "vpn_history", ("vpn_history",), False),
+        ("Rete e VPN", "rete_indirizzi", ("rete_indirizzi", "vpn_history"), False),
     ]),
-    ("Persone", "persone_utenti", [
+    ("Persone e accessi", "persone_utenti", [
         ("Utenti", "persone_utenti", ("persone_utenti", "persona_utente"), False),
-        ("Gruppi mail", "persone_gruppi", ("persone_gruppi", "persona_gruppo"), False),
-        ("Modifiche ai gruppi", "persone_modifiche", ("persone_modifiche",), False),
+        ("Gruppi mail", "persone_gruppi", ("persone_gruppi", "persona_gruppo", "persone_modifiche"), False),
         ("MOD.177", "persone_mod177", ("persone_mod177",), False),
+        ("Account AD", "registro_log_account", ("registro_log_account",), False),
+        # La pagina VPN vive in Dispositivi › Rete e VPN: qui è una scorciatoia e non accende la voce.
+        ("Accessi VPN", "vpn_history", (), False),
     ]),
-    # Aree come schede; Elenchi e Controllo hanno le loro pagine in terza riga (GRUPPI),
-    # il Catalogo le sue sezioni dentro la pagina (Log accessi, Accessi falliti…).
+    # PROGETTO §5: quattro schede. Conformità ha le sue pagine in terza riga (GRUPPI); Consulta comprende la
+    # giornata di una persona o di un PC e le indagini (pulsante solo per chi configura).
     ("Registro accessi", "registro_log", [
         ("Panoramica", "registro_log", ("registro_log",), False),
-        ("Persona o PC", "registro_log_persona", ("registro_log_persona",), False),
-        ("Catalogo", "registro_log_eventi", ("registro_log_eventi", "registro_log_evento", "registro_log_silenzi"), False),
-        ("Indagini", "registro_log_indagini", ("registro_log_indagini", "registro_log_indagine"), True),
-        ("Elenchi", "registro_log_fonti", ("registro_log_fonti", "registro_log_postazioni", "registro_log_account",
-                                           "registro_log_ads"), False),
-        ("Controllo", "registro_log_archivio", ("registro_log_archivio", "registro_log_verifica", "registro_log_infra",
-                                                 "registro_log_manutenzione", "registro_log_attivita"), False),
+        ("Consulta", "registro_log_eventi", ("registro_log_eventi", "registro_log_evento", "registro_log_silenzi",
+                                             "registro_log_persona", "registro_log_indagini", "registro_log_indagine"), False),
+        ("Report", "registro_log_report", ("registro_log_report",), False),
+        ("Conformità", "registro_log_conformita", ("registro_log_conformita", "registro_log_ads", "registro_log_archivio",
+                                                   "registro_log_verifica", "registro_log_conservazione"), False),
     ]),
-    ("Report", "report", [
-        ("Report", "report", ("report",), False),
-        ("Storico", "history", ("history",), False),
-        ("KPI", "kpis", ("kpis", "kpi_detail"), False),
-        ("Conformità ISO 27001", "iso27001", ("iso27001",), False),
+    ("Conformità e report", "analisi_periodo", [
+        # Report, KPI e Storico sono sezioni della stessa pagina; le pagine di prima (altri periodi, dettaglio KPI) restano.
+        ("Analisi del periodo", "analisi_periodo", ("analisi_periodo", "report", "history", "kpis", "kpi_detail"), False),
+        ("ISO 27001", "iso27001", ("iso27001",), False),
+        ("Librerie del portale", "dipendenze_portale", ("dipendenze_portale",), False),
     ]),
-    # Cinque schede: le altre pagine di configurazione si aprono dalla Panoramica (per compito) e
-    # mostrano il percorso «Configurazione › …» (prima erano 15 schede su due righe).
+    # Tutte le schede tranne la Guida seguono l'azione «impostazioni» della matrice.
     ("Impostazioni", None, [
-        ("Panoramica", "admin_config", tuple(sorted((CONFIG_ROUTES - {"soc_settings"}) | {"pipeline"})), True),
-        ("Battito del SOC", "battito", ("battito",), False),
+        ("Salute dei dati", "salute_dati", ("salute_dati", "battito", "letture", "inbox"), False),
         ("Avvisi e automatismi", "soc_settings", ("soc_settings",), False),
-        ("Letture automatiche", "letture", ("letture",), False),
-        ("Carica report", "inbox", ("inbox",), False),
-        ("Soppressioni", "suppressions", ("suppressions",), False),
+        ("Soppressioni e silenzi", "suppressions", ("suppressions",), False),
+        # Strumenti tecnici del Registro accessi (terza riga in GRUPPI).
+        ("Raccolta del registro", "registro_log_fonti", ("registro_log_fonti", "registro_log_postazioni", "registro_log_infra",
+                                                         "registro_log_attivita", "registro_log_manutenzione"), False),
+        ("Configurazione", "admin_config", CONFIGURAZIONE, True),
         ("Guida", "help", ("help", "doc_detail"), False),
     ]),
 ]
@@ -125,34 +83,41 @@ MENU = [
 
 # Terza riga: le pagine di una scheda accorpata (scheda → [(etichetta, rotta, rotte che la accendono)]).
 GRUPPI = {
-    "Elenchi": [
-        ("Fonti e impostazioni", "registro_log_fonti", ("registro_log_fonti", "registro_log_postazioni")),
-        ("Account AD", "registro_log_account", ("registro_log_account",)),
+    "Conformità": [
+        ("Requisiti", "registro_log_conformita", ("registro_log_conformita",)),
         ("Amministratori di sistema", "registro_log_ads", ("registro_log_ads",)),
-    ],
-    "Controllo": [
-        ("Archivio e integrità", "registro_log_archivio", ("registro_log_archivio",)),
+        ("Archivio e sigilli", "registro_log_archivio", ("registro_log_archivio",)),
         ("Verifica annuale", "registro_log_verifica", ("registro_log_verifica",)),
+        ("Conservazione e trattamento", "registro_log_conservazione", ("registro_log_conservazione",)),
+    ],
+    "Raccolta del registro": [
+        ("Fonti", "registro_log_fonti", ("registro_log_fonti", "registro_log_postazioni")),
         ("Server e virtualizzazione", "registro_log_infra", ("registro_log_infra",)),
-        ("Attività", "registro_log_attivita", ("registro_log_attivita",)),
+        ("Attività della raccolta", "registro_log_attivita", ("registro_log_attivita",)),
         ("Spazio e manutenzione", "registro_log_manutenzione", ("registro_log_manutenzione",)),
     ],
-    "Patch": [
-        ("Da installare e protezione", "watchguard_pc", ("watchguard_pc",)),
+    # «Da correggere» unisce patch e CVE per PC; le liste per patch e per CVE ne sono il dettaglio.
+    "Esposizione": [
+        ("Da correggere", "da_correggere", ("da_correggere", "watchguard_pc", "vulnerabilities", "cve_detail")),
         ("Installate", "watchguard_patch_installate", ("watchguard_patch_installate",)),
-        ("Installazioni da console", "watchguard_task", ("watchguard_task",)),
-        ("Tempi", "watchguard_patch_tempi", ("watchguard_patch_tempi",)),
-    ],
-    "Vulnerabilità": [
-        ("CVE sui PC", "vulnerabilities", ("vulnerabilities", "cve_detail")),
-        ("Correzioni", "cve_correzioni", ("cve_correzioni",)),
+        ("Tempi di correzione", "tempi_correzione", ("tempi_correzione", "watchguard_patch_tempi", "cve_correzioni")),
         ("Rischi accettati", "accettazioni_rischio", ("accettazioni_rischio",)),
-        ("Librerie del portale", "dipendenze_portale", ("dipendenze_portale",)),
+        ("Console WatchGuard", "watchguard_task", ("watchguard_task",)),
+    ],
+    "Rete e VPN": [
+        ("Indirizzi IP", "rete_indirizzi", ("rete_indirizzi",)),
+        ("Accessi VPN", "vpn_history", ("vpn_history",)),
+    ],
+    "Salute dei dati": [
+        ("Per fonte", "salute_dati", ("salute_dati",)),
+        ("Battito del SOC", "battito", ("battito",)),
+        ("Letture automatiche", "letture", ("letture",)),
+        ("Carica report", "inbox", ("inbox",)),
     ],
 }
 
-ICONE = {"Da fare": "todo", "Segnalazioni": "bell", "Dispositivi": "monitor", "Persone": "user", "Registro accessi": "log", "Report": "chart",
-         "Impostazioni": "gear"}
+ICONE = {"Situazione": "todo", "Segnalazioni": "bell", "Dispositivi": "monitor", "Persone e accessi": "user", "Registro accessi": "log",
+         "Conformità e report": "chart", "Impostazioni": "gear"}
 # Numeri sulle voci: dalla barra di stato (in cache 60 s), nessuna query in più. Solo se c'è qualcosa.
 BADGE = {"Segnalazioni": ("urgenti",), "Dispositivi": ("backup",), "Impostazioni": ("sources",)}
 
@@ -173,6 +138,20 @@ def _badges(user):
     return out
 
 
+def _puo_registro(request) -> bool:
+    """Voci del Registro accessi solo a chi le può aprire (calcolato una volta per richiesta)."""
+    if request is None:
+        return False
+    if not hasattr(request, "_soc_puo_registro"):
+        try:
+            from registro_log.permessi import puo_consultare
+
+            request._soc_puo_registro = bool(puo_consultare(request))
+        except Exception:  # noqa: BLE001 - nel dubbio la voce non compare; la pagina decide comunque da sé
+            request._soc_puo_registro = False
+    return request._soc_puo_registro
+
+
 @register.inclusion_tag("security/_menu.html", takes_context=True)
 def soc_menu(context, url_name):
     request = context.get("request")
@@ -180,6 +159,7 @@ def soc_menu(context, url_name):
     can_configure = bool(user and can_manage_security_config(user))
     # Voce «Impostazioni»: ogni scheda tranne la Guida segue l'azione «impostazioni» della matrice.
     can_impostazioni = bool(user and can_configure_soc(request))
+    puo_registro = _puo_registro(request)
     badges = _badges(user)
     if not can_impostazioni:
         # Senza configurazione la voce contiene solo la Guida: il numero delle
@@ -194,10 +174,14 @@ def soc_menu(context, url_name):
                     continue
             elif admin_only and not can_configure:
                 continue
+            if route.startswith("registro_log") and not puo_registro:
+                continue  # Registro accessi: serve l'azione «Consultare il registro accessi» (R10)
             tabs.append({"label": tab_label, "url": reverse(f"security:{route}"), "active": url_name in names})
             if url_name in names and tab_label in GRUPPI:
                 gruppo = {"label": tab_label, "pagine": [{"label": gl, "url": reverse(f"security:{gr}"), "active": url_name in gn}
                                                          for gl, gr, gn in GRUPPI[tab_label]]}
+        if entry and entry.startswith("registro_log") and not puo_registro:
+            continue
         attiva = any(t["active"] for t in tabs)
         voce = {"label": label, "icon": ICONE.get(label, "shield"), "badge": badges.get(label),
                 "url": reverse(f"security:{entry}") if entry else (tabs[0]["url"] if tabs else "#"), "active": attiva, "tabs": tabs}
@@ -207,6 +191,6 @@ def soc_menu(context, url_name):
     from security.services.config_hub import NOMI
 
     briciola = None
-    if can_impostazioni and url_name != "admin_config" and url_name in NOMI and url_name not in ("soc_settings", "letture", "suppressions"):
+    if can_impostazioni and url_name != "admin_config" and url_name in NOMI and url_name in CONFIGURAZIONE:
         briciola = {"url": reverse("security:admin_config"), "nome": NOMI[url_name]}
     return {"voci": voci, "sezione": sezione, "gruppo": gruppo, "url_name": url_name, "briciola": briciola}

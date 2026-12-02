@@ -410,9 +410,11 @@ class RaccoglitoreTests(_ConArchivio):
         self.assertEqual(self.client.get(url, {"giorni": "1", "sezione": "accessi", "righe": "tutte"})
                          .context["pagina"].paginator.count, 2)
         self.assertEqual({s["codice"]: s["n"] for s in r.context["sezioni"]},
-                         {"": 4, "accessi": 2, "falliti": 1, "account": 1, "sistema": 0, "syslog": 0})
+                         {"": 4, "accessi": 2, "falliti": 1, "share": 0, "amministratori": 0, "account": 1,
+                          "sistema": 0, "m365": 0, "apparati": 0})
         vecchio = self.client.get(url, {"giorni": "1", "vista": "falliti"})  # link di prima
         self.assertEqual(vecchio.context["sezione"], "falliti")
+        self.assertEqual(self.client.get(url, {"giorni": "1", "sezione": "syslog"}).context["sezione"], "apparati")
 
     def test_battito_annota_le_righe_riparate(self):
         from .raccoglitore import Raccoglitore
@@ -614,6 +616,7 @@ class PagineTests(_ConArchivio):
                                                 descrizione="Accesso desktop remoto", fonte_id=self.fonte.pk, fonte_nome="DC01")
 
     def test_persona_o_pc(self):
+        """La ricerca della Consulta che individua una persona, un PC o un IP apre la sua giornata."""
         ora = timezone.now()
         EventoRegistro.objects.create(quando=ora, categoria="accesso", esito="ok", account="mrossi", host="DC01",
                                       ip_origine="10.0.0.51", descrizione="Accesso al dominio", fonte_id=self.fonte.pk)
@@ -621,29 +624,39 @@ class PagineTests(_ConArchivio):
                                       host="DC01", descrizione="Accesso al dominio non riuscito", fonte_id=self.fonte.pk)
         EventoRegistro.objects.create(quando=ora, categoria="file_eliminato", account="mrossi", host="SRV-FILE01",
                                       descrizione="Eliminato D:\Dati\a.docx", fonte_id=self.fonte.pk)
-        url = reverse("security:registro_log_persona")
+        url = reverse("security:registro_log_eventi")
         vuota = self.client.get(url)
         self.assertEqual(vuota.status_code, 200)
-        self.assertIn("mrossi", [r["account"] for r in vuota.context["suggeriti"]])
+        self.assertIsNone(vuota.context["giornata"])
         r = self.client.get(url, {"q": "mrossi"})
-        self.assertEqual(r.context["tipo"], "account")
-        categorie = [e.categoria for e in r.context["giornata"]]
+        g = r.context["giornata"]
+        self.assertEqual(g["tipo"], "account")
+        categorie = [e.categoria for e in g["eventi"]]
         self.assertNotIn("file_eliminato", categorie)  # file, stampe e USB solo nelle indagini
         self.assertEqual(sorted(categorie), ["accesso", "accesso", "accesso_fallito"])  # + l'accesso del setUp
-        self.assertEqual(r.context["kpi"]["falliti"], 1)
-        self.assertEqual(r.context["kpi"]["primo_dove"], "10.0.0.51")  # solo accessi riusciti (esito ok)
-        solo = self.client.get(url, {"q": "mrossi", "filtro": "falliti"})
-        self.assertEqual([e.categoria for e in solo.context["giornata"]], ["accesso_fallito"])
-        self.assertEqual(self.client.get(url, {"q": "DC01"}).context["tipo"], "pc")
+        self.assertEqual(g["falliti"], 1)
+        self.assertEqual(g["primo_dove"], "10.0.0.51")  # solo accessi riusciti (esito ok)
+        self.assertEqual(r.context["giorni"], "7")  # chi cerca una persona parte dalla settimana
+        solo = self.client.get(url, {"q": "mrossi", "sezione": "falliti"})
+        self.assertEqual([e.categoria for e in solo.context["giornata"]["eventi"]], ["accesso_fallito"])
+        self.assertEqual(self.client.get(url, {"q": "DC01"}).context["giornata"]["tipo"], "pc")
         ip = self.client.get(url, {"q": "10.0.0.51"})
-        self.assertEqual((ip.context["tipo"], len(ip.context["giornata"])), ("ip", 1))
+        self.assertEqual((ip.context["giornata"]["tipo"], len(ip.context["giornata"]["eventi"])), ("ip", 1))
+        testo = self.client.get(url, {"q": "desktop remoto"})
+        self.assertIsNone(testo.context["giornata"])  # un testo qualsiasi cerca nelle descrizioni
+        self.assertEqual(testo.context["totale"], 1)
         self.assertNotIn("{#", r.content.decode())
+        # il vecchio indirizzo «Persona o PC» porta alla giornata nella Consulta
+        vecchio = self.client.get(reverse("security:registro_log_persona"), {"q": "mrossi", "filtro": "falliti"})
+        self.assertEqual(vecchio.status_code, 302)
+        self.assertIn(url + "?chi=mrossi&sezione=falliti", vecchio["Location"])
 
     def test_tutte_le_pagine_si_aprono(self):
         AmministratoreSistema.objects.create(nome="Admin Prova", account="admin.it")
         AccountAD.objects.create(sam="mrossi", gruppi_privilegiati=["Domain Admins"])
-        rotte = ["registro_log", "registro_log_persona", "registro_log_eventi", "registro_log_ads", "registro_log_account", "registro_log_verifica",
-                 "registro_log_archivio", "registro_log_fonti", "registro_log_infra"]
+        rotte = ["registro_log", "registro_log_eventi", "registro_log_ads", "registro_log_account", "registro_log_verifica",
+                 "registro_log_archivio", "registro_log_fonti", "registro_log_infra", "registro_log_report",
+                 "registro_log_conformita", "registro_log_conservazione", "registro_log_attivita", "registro_log_manutenzione"]
         for nome in rotte:
             r = self.client.get(reverse(f"security:{nome}"))
             self.assertEqual(r.status_code, 200, nome)
@@ -898,7 +911,7 @@ class CambioCartellaTests(_ConArchivio):
         r.coda.put(("syslog", None, b"<14>Oct 20 08:00:01 sw01 prima", "10.0.0.2", ora))
         r._fermo.set()
         r.ciclo_scrittore()
-        self.assertTrue(archivio.percorso(timezone.localdate(), self.vecchia).exists())
+        self.assertTrue(archivio.percorso(timezone.localdate(), self.vecchia, "apparati").exists())
         imp.cartella_archivio = str(self.tmp)  # cambiata in Impostazioni mentre gira
         imp.save()
         r.carica()
@@ -907,10 +920,10 @@ class CambioCartellaTests(_ConArchivio):
         r.coda.put(("syslog", None, b"<14>Oct 20 08:00:02 sw01 dopo", "10.0.0.2", ora))
         r._fermo.set()
         r.ciclo_scrittore()
-        righe = archivio.percorso(timezone.localdate(), self.tmp).read_text(encoding="utf-8").splitlines()
+        righe = archivio.percorso(timezone.localdate(), self.tmp, "apparati").read_text(encoding="utf-8").splitlines()
         self.assertEqual(len(righe), 2)
-        self.assertEqual(archivio.ricalcola(righe, timezone.localdate())["errore"], "")
-        self.assertFalse(archivio.percorso(timezone.localdate(), self.vecchia).exists())
+        self.assertEqual(archivio.ricalcola(righe, timezone.localdate(), "apparati")["errore"], "")
+        self.assertFalse(archivio.percorso(timezone.localdate(), self.vecchia, "apparati").exists())
 
 
 class ManutenzioneAttivitaTests(_ConArchivio):
@@ -1079,8 +1092,8 @@ class CatalogoSilenziTests(_ConArchivio):
 
     def test_kpi_e_gruppi(self):
         r = self.client.get(self.url, {"giorni": "1"})
-        kpi = r.context["kpi"]
-        self.assertEqual((kpi["persone"], kpi["accessi"], kpi["falliti"], kpi["falliti_account"]), (1, 1, 1, 1))
+        conti = {x["codice"]: x["n"] for x in r.context["sezioni"]}
+        self.assertEqual((conti["falliti"], conti["amministratori"]), (1, 6))
         gruppi = {(g["account"], g["n"]) for g in r.context["pagina"]}
         self.assertIn(("svc-qlik", 5), gruppi)
         dettaglio = self.client.get(self.url, {"giorni": "1", "righe": "tutte", "categoria": "accesso_privilegiato",
@@ -1148,9 +1161,10 @@ class RobustezzaTests(_ConArchivio):
             r.ciclo_scrittore()
         self.assertEqual(r.scrittore.n, 3)
         g = timezone.localdate(ora)
-        righe = [json.loads(x) for x in archivio.percorso(g).read_text(encoding="utf-8").splitlines()]
+        p = archivio.percorso(g, flusso="accessi")  # 4634 senza account: flusso degli accessi
+        righe = [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines()]
         self.assertEqual([x["d"]["rec"] for x in righe], [1, 2, 3])
-        self.assertEqual(archivio.ricalcola(archivio.percorso(g).read_text(encoding="utf-8").splitlines(), g)["errore"], "")
+        self.assertEqual(archivio.ricalcola(p.read_text(encoding="utf-8").splitlines(), g, "accessi")["errore"], "")
 
     def test_pausa_dopo_errori_e_lettura_in_parallelo(self):
         from .raccoglitore import Raccoglitore, aggiorna_stato_fonte, pausa_dopo_errori
@@ -1225,8 +1239,8 @@ class UxTests(PagineTests):
 
     def test_grafico_e_modulo_fonte_chiuso(self):
         r = self.client.get(reverse("security:registro_log"))
-        self.assertContains(r, "rl-grafico")
-        self.assertEqual(r.content.decode().count('class="rl-barra '), 14)
+        self.assertContains(r, "Il registro è a norma?")
+        self.assertEqual(r.content.decode().count('class="rl-controllo"'), 8)
         r = self.client.get(reverse("security:registro_log_fonti"))
         self.assertContains(r, 'id="nuova" style="margin-top:12px">')  # chiuso: c'è già una fonte
         r = self.client.get(reverse("security:registro_log_fonti") + "?nuova=1")

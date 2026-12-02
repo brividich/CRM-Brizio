@@ -6,7 +6,9 @@ GUIDA = {
     "parole": "soc sicurezza informatica alert allarme vulnerabilita cve backup antivirus incidente nis2 "
               "registro accessi log amministratori di sistema garante 27001 esxi syslog active directory "
               "persone utenti account microsoft 365 entra mfa licenze gruppi mail liste di distribuzione exchange "
-              "uscita ex dipendente licenze sprecate inoltro esterno casella piena onedrive report mensile gruppi",
+              "uscita ex dipendente licenze sprecate inoltro esterno casella piena onedrive report mensile gruppi "
+              "sigillo hmac ricevuta flussi conservazione consulta report auditor conformita trattamento gdpr "
+              "da correggere tempi di correzione analisi del periodo salute dei dati",
     "url": "security:dashboard",
     "prefissi": ("/soc/",),
     "dettaglio": [
@@ -27,8 +29,8 @@ GUIDA = {
                     "Guarda «Da guardare adesso»: le cose più gravi sono in cima.",
                     "Apri un allarme: «Spiega con l'AI» lo spiega in parole semplici, «Cosa sappiamo» mostra lo storico.",
                     "«Proponi la soluzione» dà causa probabile, passi e verifica, e prepara il modulo di chiusura con esito e motivo: chiudi tu, dopo aver controllato.",
-                    "Per correggere una CVE: Vulnerabilità › scheda della CVE › «Apri il lavoro di correzione» crea un caso con un'attività per PC, che si spunta e si chiude da solo quando l'inventario vede la correzione.",
-                    "In Segnalazioni › «Tutte» seleziona più righe con le caselle (un tipo alla volta: alert, ticket o incidenti) e usa la barra in basso: prendi in carico, chiudi, falso positivo, apri un ticket; per i ticket assegna o cambia stato. Dall'anteprima di un alert il riquadro «Alert simili» dice quanti altri alert aperti hanno la stessa CVE, lo stesso software o lo stesso PC, e come sono già stati chiusi gli altri (esito, chi, quando, motivo): con «Chiudi insieme» li chiudi tutti con un motivo solo.",
+                    "Per correggere una CVE: Dispositivi › Esposizione › «Da correggere» (una riga per PC con patch e CVE) › scheda della CVE › «Apri il lavoro di correzione» crea un caso con un'attività per PC, che si spunta e si chiude da solo quando l'inventario vede la correzione.",
+                    "In Segnalazioni › «Da gestire» (chip rapidi Aperte, Urgenti, In scadenza, Alert, Ticket, Incidenti, Senza responsabile) seleziona più righe con le caselle (un tipo alla volta: alert, ticket o incidenti) e usa la barra in basso: prendi in carico, chiudi, falso positivo, apri un ticket; per i ticket assegna o cambia stato. Dall'anteprima di un alert il riquadro «Alert simili» dice quanti altri alert aperti hanno la stessa CVE, lo stesso software o lo stesso PC, e come sono già stati chiusi gli altri (esito, chi, quando, motivo): con «Chiudi insieme» li chiudi tutti con un motivo solo.",
                     "Apri Segnalazioni › «Proposte AI»: gli alert aperti sono raggruppati per tipo e per PC, job o utente, e con «Chiudi i N alert» decidi una volta per tutto il gruppo, con il motivo. Ogni 15 minuti l'AI confronta gli alert aperti con i report arrivati dopo e con le vostre decisioni, "
                     "e propone come chiuderli. «Conferma e chiudi» o «Scarta» (scrivendo perché): ogni decisione le insegna, e i tipi di alert "
                     "con 5 conferme di fila li chiude da sola (mai critici, minacce o CVE sfruttate). Se ne chiude uno per sbaglio, «Riapri».",
@@ -57,7 +59,7 @@ GUIDA = {
                     "Scheda CVE, tabella «Esito per host»: clic sulla riga = pannello del PC; seleziona più PC per aprire un ticket, «Accetta il rischio» "
                     "(stessi campi e permesso dell'accettazione singola) o «Conferma le proposte dell'AI».",
                     "Alert: nella barra della selezione «Rimanda fino al…» rimanda gli alert al giorno scelto. Proposte AI › Chiusi dall'AI: "
-                    "«Riapri le selezionate» con il perché obbligatorio. Da fare: alert e ticket per gravità, clic sulla riga = pannello.",
+                    "«Riapri le selezionate» con il perché obbligatorio. Da gestire: alert, ticket e incidenti per urgenza, clic sulla riga = pannello.",
                     "Pannelli: nel ticket «Cambia stato» (per chiudere serve l'esito), nell'incidente «Assegna a me», nel PC «Apri un ticket per questo PC». "
                     "Storico › Falsi positivi ricorrenti: «Crea soppressione» apre il modulo già compilato, da rivedere prima di salvare.",
                     "«Scarica CSV» accanto ai filtri di Segnalazioni, Alert, Ticket, Incidenti, Eventi, Accessi VPN, Dispositivi, Backup › Log "
@@ -83,20 +85,20 @@ GUIDA = {
                     "Se nella colonna «Asset del registro» c'è «Proposto», controlla e premi «Conferma» (serve il permesso di configurazione del SOC).",
                     "I doppioni tra WatchGuard e Defender si uniscono da soli ogni ora (l'AI locale decide le coppie incerte); quelle che restano incerte si decidono in «Dispositivi › Software» › Doppioni tra le fonti, dove si può anche annullare un'unione.",
                     "«Dispositivi › Software»: ogni programma installato sui PC con ricerca (senza badare a spazi e trattini), filtri Con CVE / Non autorizzati / Versioni vecchie / Nuovi e, con un clic sulla riga, i PC che lo hanno con versione e CVE.",
-                    "In «Da fare › Panoramica» il riquadro «Postura dei PC» mostra l'indice di ogni PC (stesso numero della scheda), dal peggiore, con filtri A rischio / Da migliorare / Postura buona: un clic apre la scheda.",
+                    "In «Situazione › Panoramica» il riquadro «Postura dei PC» mostra l'indice di ogni PC (stesso numero della scheda), dal peggiore, con filtri A rischio / Da migliorare / Postura buona: un clic apre la scheda.",
                     "Il nome del dispositivo apre la sua scheda: in testa identità (seriale, IP, MAC), «Indice di postura» da 0 a 100 e sei riquadri "
                     "(Backup, Alert aperti, CVE, Patch mancanti, Protezione EDR, Conformità Intune); ogni riquadro apre la sua sezione. "
                     "Le sezioni sono Panoramica (flusso fonti → PC → esiti e «Cosa abbassa il punteggio»), Caratteristiche, Protezione, "
-                    "Vulnerabilità e patch, Software, Backup e Timeline: tutto è cliccabile e filtrabile.",
-                    "Sotto il nome c'è l'indirizzo IP letto dal DHCP/DNS e, se noto, lo switch e la porta: un clic apre «Rete (IP)».",
+                    "Vulnerabilità e patch, Software, Backup, Timeline, «Accessi e rete» (Chi ha usato questo PC dal Registro accessi negli ultimi 7 giorni, solo con «Consultare il registro accessi»; rete DHCP/DNS e switch; ultima VPN dell'utente principale) e «Segnalazioni» (alert degli ultimi 180 giorni, ticket e incidenti collegati al PC, i 10 più recenti per tipo): tutto è cliccabile e filtrabile.",
+                    "Sotto il nome c'è l'indirizzo IP letto dal DHCP/DNS e, se noto, lo switch e la porta: un clic apre «Rete e VPN › Indirizzi IP».",
                 ]),
             ],
         },
         {
             "id": "rete-ip",
-            "titolo": "Rete (IP): dispositivi non censiti e senza antivirus",
+            "titolo": "Rete e VPN › Indirizzi IP: dispositivi non censiti e senza antivirus",
             "blocchi": [
-                ("p", "Dispositivi › «Rete (IP)» è la stessa vista di Asset › Indirizzi IP: ogni indirizzo del DHCP e del DNS di Windows "
+                ("p", "Dispositivi › Rete e VPN › «Indirizzi IP» è la stessa vista di Asset › Indirizzi IP: ogni indirizzo del DHCP e del DNS di Windows "
                       "Server con switch e porta, fonti che lo vedono (DHCP, DNS, Switch, WatchGuard, Intune) e asset del registro."),
                 ("passi", [
                     "Riquadro «Non censiti»: nessun asset ha quel MAC, IP o nome. «Crea asset» lo censisce con i dati già compilati.",
@@ -220,36 +222,62 @@ GUIDA = {
             ],
         },
         {
+            "id": "menu-soc",
+            "titolo": "Il menu del SOC: sette voci e le pagine accorpate",
+            "blocchi": [
+                ("p", "Situazione, Segnalazioni, Dispositivi, Persone e accessi, Registro accessi, Conformità e report, Impostazioni. "
+                      "Le pagine di prima restano con lo stesso indirizzo e accendono la voce in cui sono finite."),
+                ("passi", [
+                    "«Segnalazioni › Da gestire»: alert, ticket e incidenti in un elenco con sette chip rapidi (Aperte, Urgenti, In scadenza, "
+                    "Alert, Ticket, Incidenti, Senza responsabile); il vecchio «Tutto ciò che è aperto» porta qui con le aperte.",
+                    "«Dispositivi › Esposizione › Da correggere»: una riga per PC con patch mancanti e CVE aperte; le CVE con rischio accettato "
+                    "restano fuori; ordine: prima oltre il termine, poi CVE sfruttate (KEV), poi il termine più vicino.",
+                    "«Dispositivi › Esposizione › Tempi di correzione»: tempi di patch e CVE nello stesso periodo (30 o 90 giorni, 12 mesi o tutto).",
+                    "«Conformità e report › Analisi del periodo»: Report, KPI e Storico negli ultimi 7, 30 o 90 giorni fino a oggi.",
+                    "«Impostazioni › Salute dei dati»: una riga per fonte con quattro esiti (Da sistemare, Da guardare, Regolare, Spenta); "
+                    "le fonti del registro solo per chi può consultarlo; la riga «Carica report» guarda gli errori degli ultimi 7 giorni.",
+                    "«Impostazioni › Soppressioni e silenzi»: soppressioni del SOC e silenzi del Registro accessi in due sezioni. "
+                    "«Configurazione» è la vecchia Panoramica delle impostazioni.",
+                ]),
+            ],
+        },
+        {
             "id": "registro-accessi",
             "titolo": "Registro accessi: log dei server e amministratori di sistema",
             "blocchi": [
-                ("p", "Menu del SOC › «Registro accessi». Raccoglie i log dei server Windows, dei controller di dominio, di ESXi, "
-                      "degli switch, del firewall e del NAS in un archivio sigillato che vale come registro degli accessi degli "
-                      "amministratori di sistema (Garante) e come evidenza ISO 27001."),
+                ("p", "Menu del SOC › «Registro accessi», quattro schede: Panoramica, Consulta, Report, Conformità. Raccoglie i log di server "
+                      "Windows, controller di dominio, SQL Server, ESXi, switch, firewall, NAS, Microsoft 365 e le operazioni amministrative "
+                      "del portale in un archivio sigillato che vale come registro degli accessi degli amministratori di sistema (Garante) "
+                      "e come evidenza ISO 27001. Serve l'azione «Consultare il registro accessi»: senza, il menu non mostra la voce e le "
+                      "pagine rispondono «accesso negato» (403)."),
                 ("passi", [
-                    "«Panoramica»: pallino verde = raccolta attiva; «Come iniziare» dice i passi che mancano.",
-                    "«Controllo › Attività»: diario delle letture (righe, durata, errori), avvii del raccoglitore, sigilli e "
-                    "lavori notturni; per chi configura anche chi ha consultato cosa e chi ha cambiato la configurazione.",
-                    "«Controllo › Spazio e manutenzione»: dimensione di database e archivio, ultimo backup, seconda copia; "
-                    "backup, copia, conservazione, alleggerimento e ricostruzione del catalogo con il registro delle operazioni.",
-                    "«Persona o PC»: si cerca un account, un PC o un IP; scheda, primo accesso del giorno, PC usati, "
-                    "accessi falliti e la giornata in ordine di ora (file, stampe e USB no: solo nelle indagini).",
-                    "Ogni evento ha la sua spiegazione: una frase su cosa è successo, cosa vuol dire, quando è normale e cosa fare, "
-                    "con i dati di Windows tradotti in italiano.",
-                    "«Catalogo»: riquadri cliccabili (persone entrate, accessi falliti, critici, fuori orario, silenziati), eventi "
-                    "ripetuti raggruppati in una riga con quante volte, e «Silenzia…» per nascondere un evento che si ripete "
-                    "(per account, sistema o descrizione, con motivo e scadenza; resta nell'archivio, regole in «Regole di silenzio»).",
-                    "«Catalogo»: il catalogo di ciò che è stato letto, a sezioni come in BusinessLog: «Log accessi» (accesso al dominio, "
-                    "console, desktop remoto, sblocco; gli accessi di rete solo degli amministratori), «Accessi falliti», «Account e gruppi», «Eventi di sistema», «Syslog», ognuna "
-                    "col numero di eventi del periodo; filtri rapidi «Solo amministratori», «Fuori orario», «Critici». Clic sulla "
-                    "data per l'evento originale.",
-                    "«Amministratori di sistema»: elenco con account usati, sistemi, nomina in PDF, revisione e revoca.",
-                    "«Account AD»: «Da sistemare» mostra ex dipendenti con l'account attivo, amministratori senza nomina, account senza persona.",
-                    "«Verifica annuale»: lista di controllo dell'anno, PDF del verbale, esito da registrare.",
-                    "«Archivio e integrità»: un sigillo per giorno; le interruzioni della raccolta si giustificano qui.",
-                    "«Indagini» (solo chi configura il SOC): accessi ai file, stampe e chiavette USB si consultano solo "
-                    "aprendo un'indagine con motivo, persone e periodo (es. sospetto furto di file); tutto resta nell'audit. "
-                    "Si raccolgono solo dopo la conferma «Informativa ai dipendenti e accordi verificati» in Fonti.",
+                    "«Panoramica»: stato della raccolta, «Il registro è a norma?» con 8 controlli (i non valutabili contati a parte), "
+                    "sei riquadri delle ultime 24 ore e «Da guardare» (ultimi 7 giorni, primi 15 fatti, un fatto per riga: il numero apre "
+                    "in Consulta esattamente le volte contate).",
+                    "«Consulta»: una casella per persona, account, PC, IP o testo; se riconosce un account, un PC o un IP apre la giornata "
+                    "(ex «Persona o PC»). Sezioni Accessi, Falliti ai dispositivi, Share negate, Amministratori di dominio, Account e gruppi, "
+                    "Sistema e log, Microsoft 365, Apparati; filtri Periodo, Esito, Mostra (anche «Da guardare»), Tipo di evento, Fonte, "
+                    "«Anche i silenziati».",
+                    "Export del risultato: Excel e CSV fino a 20.000 righe, PDF al massimo 2000; in testa i filtri.",
+                    "«Report»: periodo Mese, Trimestre, Anno o Personalizzato; nove report (al massimo 5000 righe ciascuno) in PDF ed Excel con "
+                    "in fondo i sigilli del periodo per flusso e l'impronta SHA-256; il pacchetto per l'auditor è uno zip con INDICE.txt e "
+                    "SHA256SUMS.txt (si controlla con «sha256sum -c SHA256SUMS.txt»). «Report prodotti» li fa riscaricare finché il file "
+                    "è conservato (quanto il più breve dei flussi da cui legge i dati), poi resta l'impronta.",
+                    "«Conformità › Requisiti»: R1-R17 con stato calcolato e prova, orologi delle fonti (soglia 60 secondi).",
+                    "«Conformità › Archivio e sigilli»: un sigillo per giorno e flusso (Amministratori, Accessi, Riservati, Apparati, "
+                    "Consultazioni; i file di prima sono lo «Storico»); riquadri «Sigilli nuovi» (con o senza chiave) e «Consultazioni da "
+                    "archiviare»; ricevuta settimanale dei sigilli a chi non è amministratore; interruzioni di almeno 30 minuti da giustificare.",
+                    "«Conformità › Verifica annuale»: lista di controllo con «Numeri dai riepiloghi mensili dell'archivio», PDF ed esito.",
+                    "«Conformità › Conservazione e trattamento»: durata per flusso con base giuridica, scheda per il registro dei trattamenti "
+                    "(PDF, Excel), backup e prove di ripristino (in regola con una prova riuscita negli ultimi 12 mesi).",
+                    "«Conformità › Amministratori di sistema»: elenco con account, sistemi, nomina, revisione, revoca; la lettera di nomina "
+                    "si scarica solo con il permesso di configurazione del SOC.",
+                    "Silenzia… (solo chi configura) nasconde un evento ripetuto con motivo e scadenza; non si possono silenziare registri "
+                    "cancellati o svuotati, audit modificato, aggiunte a gruppi di amministratori, criteri del dominio.",
+                    "Indagini (pulsante in Consulta, solo chi configura il SOC): file, stampe e chiavette USB si consultano solo aprendo "
+                    "un'indagine con motivo, persone e periodo; vanno nel flusso «Riservati» anche quando li fa un amministratore.",
+                    "Ogni ricerca, evento aperto, export, report e download resta nell'audit e nel flusso sigillato «Consultazioni», "
+                    "anche il riquadro del registro visto nella scheda PC o persona.",
                 ]),
             ],
         },
@@ -257,7 +285,7 @@ GUIDA = {
             "id": "persone",
             "titolo": "Persone: scheda utente e gruppi mail di Microsoft 365",
             "blocchi": [
-                ("p", "Menu del SOC › «Persone». Tutto quello che il portale sa di un account Microsoft 365 in una scheda: "
+                ("p", "Menu del SOC › «Persone e accessi». Tutto quello che il portale sa di un account Microsoft 365 in una scheda: "
                       "Entra ID, anagrafica, PC di Intune, Active Directory, accessi VPN, gruppi, asset, ticket. I dati si "
                       "rileggono da soli ogni mattina alle 06:35."),
                 ("passi", [
@@ -270,7 +298,7 @@ GUIDA = {
                     "nessun accesso da oltre 90 giorni, licenze da liberare, casella piena oltre il 90%, password solo cloud ferma da oltre "
                     "un anno, account da classificare, PC non cifrati o non conformi), «Posta e spazio» (casella, OneDrive, regole di inoltro "
                     "all'esterno), poi le sezioni Gruppi (diretti, ereditati tramite gruppi annidati, di cui è proprietario), Dispositivi e "
-                    "dotazioni, Accessi, Ticket, Storico, Gestione. «Scarica PDF» ed «Excel» esportano la scheda.",
+                    "dotazioni, Accessi, Segnalazioni, Storico, Gestione. «Scarica PDF» ed «Excel» esportano la scheda.",
                     "Ex dipendente: sezione «Uscita» con nove controlli (account disabilitato, nessun accesso dopo la cessazione, licenze "
                     "liberate, tolto dai gruppi, nessun inoltro, Active Directory disabilitato, nessuna VPN dopo la cessazione, PC e asset "
                     "restituiti). «Fatto» si accende da solo dai dati; chi configura il SOC segna «Fatto» o «Non serve» per il resto.",
@@ -279,12 +307,19 @@ GUIDA = {
                     "Report dei gruppi per mail: Impostazioni › «Report mensile dei gruppi mail» (accendi e scegli i canali): "
                     "il giorno 1 del mese, dalle 7, arriva l'Excel dei membri con entrate e uscite del mese prima.",
                     "«Modifiche ai gruppi»: chi è entrato o uscito da un gruppo tra una lettura e l'altra, per 7, 30, 90 o 365 giorni.",
+                    "Sezione «Accessi»: «Dove è entrato» (Registro accessi, ultimi 7 giorni, riquadri Accessi, Con privilegi, Fuori orario, Non riusciti; "
+                    "cerca UPN, nome prima della @, mail, alias interi e account AD) e «Accessi a Microsoft 365» (ultimi 30 giorni: Ultimo "
+                    "accesso, Accessi, Non riusciti, Paesi). «Dove è entrato» e l'elenco dei singoli accessi si vedono solo con «Consultare il "
+                    "registro accessi» e chi li vede finisce nelle consultazioni del registro; gli accessi si salvano solo con «Segnala gli "
+                    "accessi sospetti a Microsoft 365» acceso e si tengono 30 giorni.",
+                    "Sezione «Segnalazioni che lo riguardano»: alert degli ultimi 180 giorni, ticket e incidenti collegati per account o UPN "
+                    "(non più cercati nel testo), i 10 più recenti per tipo, contati fino a 200 per tipo.",
                     "«MOD.177»: il foglio «E-mail gruppi e liste distribuzione» pubblicato in PDF su SharePoint. Spunta gruppi, caselle "
                     "condivise (con «Chi la usa», scelto a mano) e alias, imposta la cartella con il link e accendi l'aggiornamento "
                     "automatico: dopo la lettura del mattino il file si sovrascrive solo se qualcosa è cambiato. La revisione si cambia a mano "
                     "solo quando cambia il modello; «Anteprima PDF», «Pubblica ora» e lo storico delle pubblicazioni sono nella pagina.",
                     "Alla scheda si arriva anche dal nome dell'utente nella scheda PC e in Dispositivi, dal pannello VPN, da Registro accessi › "
-                    "Persona o PC, dalla scheda del dipendente in Anagrafica e da «Cerca o vai a…» (Ctrl+K).",
+                    "Consulta (giornata di un account), dalla scheda del dipendente in Anagrafica e da «Cerca o vai a…» (Ctrl+K).",
                 ]),
             ],
         },
@@ -292,7 +327,7 @@ GUIDA = {
             "id": "iso27001",
             "titolo": "Conformità ISO 27001: controlli verificati dai dati e pacchetto mensile",
             "blocchi": [
-                ("p", "Menu del SOC › Report › «Conformità ISO 27001». Un riquadro per ogni controllo dell'Annex A che il SOC copre "
+                ("p", "Menu del SOC › Conformità e report › «ISO 27001». Un riquadro per ogni controllo dell'Annex A che il SOC copre "
                       "(5.7, 8.8, 8.7, 6.8, 5.24-5.28, 8.13, 5.30, 8.15, 8.16, 8.17, 9.1): cosa si aspetta l'audit, l'esito calcolato "
                       "dai dati del SOC, i numeri, cosa fare e i collegamenti alle pagine che fanno da evidenza. Un dato che manca "
                       "non vale mai come conforme."),
@@ -360,11 +395,11 @@ GUIDA = {
                     "delle CVE già nel sistema) o l'esito di una CVE su un PC quando la versione non si confronta; si accetta o rifiuta in "
                     "Configurazione › Inventario software › Software e CPE (filtro «Proposte AI», pulsante «Proponi con l'AI ora») e nella "
                     "scheda CVE. Accettare equivale a una conferma a mano, con audit; nulla viene deciso dall'AI da solo.",
-                    "Registro accessi: SOC › Registro accessi › «Fonti». Server Windows letti senza agent (account del raccoglitore nel "
+                    "Registro accessi: SOC › Impostazioni › Raccolta del registro › «Fonti». Server Windows letti senza agent (account del raccoglitore nel "
                     "gruppo «Event Log Readers», regola firewall «Gestione remota registro eventi»), oppure Windows Event Forwarding; "
                     "ESXi, switch, firewall e NAS via syslog verso il server del portale (porta 514, solo gli IP scritti nella fonte). "
                     "Il raccoglitore è un servizio di Windows: deployment/scripts/install-registro-log-task.ps1 (stesso account del "
-                    "qcluster). Conservazione minima 6 mesi, seconda copia su cartella di rete o SharePoint. Alert nel SOC: sezione "
+                    "qcluster). Conservazione per flusso (vedi sotto), seconda copia su cartella di rete o SharePoint. Alert nel SOC: sezione "
                     "«Registro accessi» di Avvisi e automatismi. ESXi/vCenter e iLO/iDRAC in «Server e virtualizzazione».",
                     "Registro accessi come BusinessLog: fonte «Tutti i PC del dominio» (elenco da Active Directory, ogni PC "
                     "acceso letto ogni 10 minuti, pagina «PC» per stato ed esclusioni), «Cartelle sorvegliate» sul file server "
@@ -378,6 +413,44 @@ GUIDA = {
                     "Backup letti direttamente da Veeam: Impostazioni › riquadro «Credenziali API Veeam» (indirizzo https://<server>:9419, "
                     "utente con il solo ruolo «Veeam Backup Viewer», password cifrata, certificato della CA se serve; con il certificato autofirmato di Veeam «Fidati del certificato del server»), «Prova la connessione», "
                     "poi l'interruttore «Leggi i backup dall'API di Veeam». Le mail di esito possono restare: la stessa esecuzione conta una volta sola.",
+                ]),
+            ],
+        },
+        {
+            "id": "registro-admin",
+            "titolo": "Registro accessi: permesso, chiave dei sigilli, ricevuta, conservazione, invio dei report",
+            "blocchi": [
+                ("ul", [
+                    "Permesso: azione «Consultare il registro accessi» del modulo Security Center in Ruoli e permessi (permesso di pagina "
+                    "security.registro_accessi.view). Leggere il SOC non basta; chi configura il SOC la ha già. Dopo l'aggiornamento va "
+                    "assegnata ai ruoli e poi «Sincronizza i permessi delle pagine».",
+                    "Chiave dei sigilli: REGISTRO_LOG_CHIAVE_SIGILLO nel config/.env del server (una stringa casuale lunga, es. 64 caratteri "
+                    "esadecimali), mai nel database né nei pacchetti; poi riavvio del portale e del raccoglitore. Con la chiave i sigilli "
+                    "nuovi sono v2 (HMAC-SHA256), senza restano v1 (SHA-256) e «Il registro è a norma?» lo segna. Un sigillo v1 dopo un v2 "
+                    "risulta non integro. La chiave va custodita anche fuori dal server: senza, i sigilli v2 non si verificano.",
+                    "Ricevuta settimanale: Fonti › Impostazioni › «Ricevuta settimanale dei sigilli a» (direzione, DPO, RDD). Parte il lunedì "
+                    "alle 07:00 (schedule registro_log_ricevuta) e comprende anche i sigilli nati in ritardo; gli indirizzi degli "
+                    "amministratori di sistema, anche la loro casella personale, vengono rifiutati.",
+                    "Conservazione per flusso (Fonti › Impostazioni): Amministratori 12 mesi di serie, minimo 6 non riducibile; Accessi 6 "
+                    "(minimo 1); Riservati 3 (minimo 1); Apparati 3 (minimo 1); Consultazioni 24 (minimo 12). Si conta in mesi di "
+                    "calendario più un giorno. Al primo giro notturno dopo l'aggiornamento spariscono gli accessi degli utenti non "
+                    "amministratori più vecchi di 6 mesi (prima erano 12). La seconda copia su NAS o SharePoint va ripulita lì.",
+                    "Fonti nuove: «Microsoft 365 / Entra ID» e «NOVICROM HUB» (una per tipo, si creano in Fonti; per Microsoft 365 servono "
+                    "«Leggi le modifiche amministrative di Entra» e/o «Segnala gli accessi sospetti a Microsoft 365»); sulle fonti Windows "
+                    "«Server SQL: accessi a SQL Server» e «Biglietti Kerberos rifiutati (4769)».",
+                    "GPO: sui file server «Condivisione file dettagliata: Errore»; sui controller di dominio «Modifiche al servizio directory» "
+                    "con la SACL sul dominio e «Modifica criteri di autenticazione»; su SQL Server «Controllo accessi» almeno sui falliti "
+                    "e SQL Server Audit verso il registro Application.",
+                    "Alert nuovi in Avvisi e automatismi › Registro accessi: accessi negati a raffica sulla stessa cartella condivisa "
+                    "(di serie oltre 5 in un'ora), accesso di un account privilegiato senza nomina, criteri del dominio cambiati, accesso "
+                    "a Microsoft 365 da un Paese mai visto.",
+                    "Invio programmato dei report (Report › «Invio programmato», spento di serie): ogni mattina alle 06:40 (schedule "
+                    "registro_log_report) l'ultimo periodo chiuso, una volta sola, con la frequenza scelta. Per i report sugli "
+                    "amministratori, privilegi, integrità, consultazioni, verifica e pacchetto gli indirizzi degli amministratori vengono rifiutati.",
+                    "Riepiloghi mensili per la verifica annuale: ogni notte alle 03:20 (schedule registro_log_riepiloghi, al massimo due mesi "
+                    "per notte); a mano manage.py registro_log_riepiloghi.",
+                    "Accessi a Microsoft 365 nella scheda persona: tabella security_accessom365, 30 giorni, anche riusciti, con IP e città, "
+                    "visibili solo con «Consultare il registro accessi». Va riportato nel registro dei trattamenti (scheda in Conformità).",
                 ]),
             ],
         },
@@ -534,7 +607,39 @@ GUIDA = {
                 "il raccoglitore quello del suo servizio; fa fede lo stato della fonte a raccolta accesa.",
                 "«Server non raggiungibile per la lettura remota (RPC)»: regola firewall «Gestione remota registro eventi» sul server.",
                 "Syslog muto: porta 514 non aperta nel firewall di Windows del server del portale o IP dell'apparato diverso da quello della fonte.",
-                "Ogni periodo senza raccolta resta tra le interruzioni (Archivio e integrità): scrivi la giustificazione.",
+                "Ogni periodo senza raccolta resta tra le interruzioni (Conformità › Archivio e sigilli): scrivi la giustificazione.",
+            ],
+        },
+        {
+            "sintomo": "Registro accessi: «accesso negato» o la voce non c'è nel menu",
+            "perche": "manca l'azione «Consultare il registro accessi»: leggere il SOC non basta.",
+            "fare": [
+                "Ruoli e permessi › Security Center: accendere «Consultare il registro accessi» per il ruolo, poi «Sincronizza i permessi delle pagine».",
+                "Le richieste AJAX senza permesso rispondono JSON 403. Indagini, archivio, impostazioni e lettera di nomina restano a chi configura il SOC.",
+            ],
+        },
+        {
+            "sintomo": "Registro accessi: «Sigilli nuovi: Senza chiave» o un giorno «non integro»",
+            "fare": [
+                "Senza chiave: scrivere REGISTRO_LOG_CHIAVE_SIGILLO nel config/.env del server e riavviare portale e raccoglitore.",
+                "Non integro dopo un sigillo con chiave: la chiave è sparita o il giorno è stato rifatto senza; confrontare con la ricevuta "
+                "settimanale e con la seconda copia prima di toccare qualcosa.",
+            ],
+        },
+        {
+            "sintomo": "Registro accessi: seconda copia «esiste già con un contenuto diverso: non sovrascritto»",
+            "perche": "nella cartella di copia c'è già un file con lo stesso nome e contenuto diverso: il portale non lo sovrascrive mai.",
+            "fare": [
+                "Capire chi l'ha cambiato e confrontare l'impronta con il sigillo e la ricevuta settimanale.",
+                "Solo dopo spostare a parte il file sbagliato e premere «Copia ora» in Spazio e manutenzione.",
+            ],
+        },
+        {
+            "sintomo": "Registro accessi: ricevuta o report «nessun destinatario valido», o report «file tolto»",
+            "fare": [
+                "«Non inviata/Non inviato: nessun destinatario valido»: indirizzi vuoti, non validi o di amministratori di sistema "
+                "(anche la loro casella personale). Scegliere direzione, DPO o RDD.",
+                "«file tolto» (o 404 sul download): il file è oltre la conservazione del flusso da cui nasce; resta l'impronta. Rifare il report.",
             ],
         },
         {

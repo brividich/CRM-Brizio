@@ -1,57 +1,109 @@
 {% extends "registro_log/_base.html" %}
-{% block title %}Catalogo | Registro accessi{% endblock %}
-{% block page_title %}Catalogo del registro accessi{% endblock %}
+{% load static %}
+{% block title %}Consulta | Registro accessi{% endblock %}
+{% block page_title %}Consulta il registro accessi{% endblock %}
+{% block extra_head %}{{ block.super }}{% if giornata %}<link rel="stylesheet" href="{% static 'security/pc-scheda.css' %}?v=20261113b">{% endif %}{% endblock %}
 
 {% block soc_content %}
-<section class="sec-grid sec-kpi-grid rl-kpi-catalogo">
-  <a class="sec-panel sec-kpi-card sec-card-link" href="?giorni={{ giorni }}&amp;sezione=accessi&amp;categoria=accesso">
-    <span class="sec-kpi-label">Persone che sono entrate</span>
-    <strong class="sec-kpi-value">{{ kpi.persone }}</strong>
-    <span class="sec-kpi-delta">{{ kpi.accessi }} accessi riusciti</span>
-  </a>
-  <a class="sec-panel sec-kpi-card sec-card-link" href="?giorni={{ giorni }}&amp;sezione=falliti">
-    <span class="sec-kpi-label">Accessi falliti</span>
-    <strong class="sec-kpi-value{% if kpi.falliti %} warning{% endif %}">{{ kpi.falliti }}</strong>
-    <span class="sec-kpi-delta">{% if kpi.falliti %}su {{ kpi.falliti_account }} account{% else %}nessun tentativo sbagliato{% endif %}</span>
-  </a>
-  <a class="sec-panel sec-kpi-card sec-card-link" href="?giorni={{ giorni }}&amp;vista=critici">
-    <span class="sec-kpi-label">Eventi critici</span>
-    <strong class="sec-kpi-value{% if kpi.critici %} critical{% endif %}">{{ kpi.critici }}</strong>
-    <span class="sec-kpi-delta{% if not kpi.critici %} sec-good{% endif %}">da guardare subito</span>
-  </a>
-  <a class="sec-panel sec-kpi-card sec-card-link" href="?giorni={{ giorni }}&amp;sezione=accessi&amp;vista=fuori">
-    <span class="sec-kpi-label">Accessi fuori orario</span>
-    <strong class="sec-kpi-value{% if kpi.fuori %} warning{% endif %}">{{ kpi.fuori }}</strong>
-    <span class="sec-kpi-delta">sera, notte, fine settimana</span>
-  </a>
-  <a class="sec-panel sec-kpi-card sec-card-link" href="{% url 'security:registro_log_silenzi' %}">
-    <span class="sec-kpi-label">Eventi silenziati</span>
-    <strong class="sec-kpi-value">{{ n_silenziati }}</strong>
-    <span class="sec-kpi-delta">{{ regole_silenzio }} regol{{ regole_silenzio|pluralize:"a,e" }} in vigore</span>
-  </a>
-</section>
+<div class="rl-consulta-testa">
+  <form class="rl-cerca sec-form" method="get" role="search">
+    <label for="rl-q">Persona, account, PC, indirizzo IP o testo</label>
+    <div class="rl-cerca-riga">
+      <input id="rl-q" type="search" name="q" value="{{ q }}" placeholder="es. mrossi, PC-UFF12, 10.0.0.51" {% if not q %}autofocus{% endif %}>
+      <input type="hidden" name="giorni" value="{{ giorni }}">{% if sezione %}<input type="hidden" name="sezione" value="{{ sezione }}">{% endif %}
+      <button class="sec-button sec-button-primary" type="submit">Cerca</button>
+    </div>
+  </form>
+  {% if puo_configurare %}<a class="sec-button" href="{% url 'security:registro_log_indagini' %}" title="File, stampe e USB: solo dentro un'indagine motivata">Indagini</a>{% endif %}
+</div>
 
-<nav class="rl-chips rl-sezioni" aria-label="Sezioni del catalogo" style="margin-top:12px">
-  {% for s in sezioni %}<a class="rl-chip{% if sezione == s.codice %} attivo{% endif %}" href="?giorni={{ giorni }}{% if s.codice %}&amp;sezione={{ s.codice }}{% endif %}{% if con_silenziati %}&amp;silenziati=1{% endif %}"{% if sezione == s.codice %} aria-current="true"{% endif %}>{{ s.etichetta }} <span class="rl-n">{{ s.n }}</span></a>{% endfor %}
+{% if giornata %}{% with g=giornata %}
+<div class="pcs">
+<section class="pcs-hero" aria-label="{{ g.nome }}">
+  <div class="pcs-hero-id">
+    <div class="pcs-mark" aria-hidden="true"><svg class="soc-ico"><use href="#soc-i-{% if g.tipo == 'account' %}user{% else %}monitor{% endif %}"/></svg><span>{% if g.tipo == "account" %}ID{% elif g.tipo == "pc" %}PC{% else %}IP{% endif %}</span></div>
+    <div class="pcs-hero-copy">
+      <div class="pcs-kicker">{% if g.tipo == "account" %}Persona{% elif g.tipo == "pc" %}PC o server{% else %}Indirizzo IP{% endif %} · accessi fatti{% if g.tipo != "account" %} qui o partiti da qui{% endif %}</div>
+      <div class="pcs-host">{{ g.nome }}</div>
+      {% if g.tipo == "account" %}<div class="pcs-model">{% if g.scheda_ad %}{{ g.scheda_ad.anagrafica_nome|default:g.scheda_ad.nome|default:"Account di Active Directory" }}{% else %}Non trovato tra gli account di Active Directory letti{% endif %}</div>{% endif %}
+      <div class="pcs-chips">
+        {% if g.admin %}<span class="pcs-chip is-critical" title="Gruppi di amministratori o elenco degli amministratori di sistema">Amministratore</span>{% endif %}
+        {% if g.scheda_ad and not g.scheda_ad.abilitato %}<span class="pcs-chip is-warning">Account disabilitato</span>{% endif %}
+        {% if g.scheda_ad.persona_cessata %}<span class="pcs-chip is-critical">Persona cessata</span>{% endif %}
+        {% if g.scheda_ad.gruppi_privilegiati %}<span class="pcs-chip" title="Gruppi privilegiati">{{ g.scheda_ad.gruppi_privilegiati|join:", " }}</span>{% endif %}
+      </div>
+      <dl class="pcs-tags">
+        <div><dt>Primo accesso del {{ g.giorno|date:"d/m" }}</dt><dd class="pcs-mono">{% if g.primo %}{{ g.primo|time:"H:i" }}{% if g.primo_dove %} · {{ g.primo_dove }}{% endif %}{% else %}nessuno{% endif %}</dd></div>
+        <div><dt>{% if g.tipo == "account" %}Sistemi usati{% else %}Persone{% endif %} · 7 giorni</dt><dd class="pcs-mono"><a href="#rl-laterale">{{ g.usati }}</a></dd></div>
+        <div><dt>Non riusciti · 7 giorni</dt><dd class="pcs-mono"><a href="{% url 'security:registro_log_eventi' %}?giorni=7&amp;sezione=falliti&amp;silenziati=1&amp;righe=tutte&amp;chi={{ f.chi|urlencode }}">{{ g.falliti }}</a></dd></div>
+      </dl>
+    </div>
+  </div>
+  <div class="pcs-actions">
+    {% if g.tipo == "account" %}<a class="pcs-btn" href="{% url 'security:persona_da_upn' %}?sam={{ g.nome|urlencode }}&amp;upn={{ g.nome|urlencode }}">Scheda utente</a>{% endif %}
+    {% if g.scheda_ad %}<a class="pcs-btn" href="{% url 'security:registro_log_account' %}?q={{ g.nome|urlencode }}">Account AD</a>{% endif %}
+  </div>
+</section>
+</div>
+
+<div class="rl-due">
+  <section class="sec-panel" id="rl-giornata">
+    <div class="sec-section-head"><h2>{% if g.giorno == g.oggi %}Oggi{% else %}{{ g.giorno|date:"l d/m/Y"|capfirst }}{% endif %}{% if sezione %} · {{ titolo_sezione }}{% endif %}</h2>
+      <form class="rl-giorno-scelta" method="get">
+        <input type="hidden" name="q" value="{{ f.chi }}"><input type="hidden" name="giorni" value="{{ giorni }}">{% if sezione %}<input type="hidden" name="sezione" value="{{ sezione }}">{% endif %}
+        <a class="sec-button sec-button-small" href="?{{ parametri_giorno }}giorno={{ g.giorno_prima|date:'Y-m-d' }}#rl-giornata" aria-label="Giorno prima">&#8592;</a>
+        <label for="rl-giorno" class="sr-only">Giorno</label>
+        <input id="rl-giorno" type="date" name="giorno" value="{{ g.giorno|date:'Y-m-d' }}" max="{{ g.oggi|date:'Y-m-d' }}" onchange="this.form.submit()">
+        {% if g.giorno < g.oggi %}<a class="sec-button sec-button-small" href="?{{ parametri_giorno }}giorno={{ g.giorno_dopo|date:'Y-m-d' }}#rl-giornata" aria-label="Giorno dopo">&#8594;</a>{% endif %}
+      </form></div>
+    <p class="sec-muted sec-small">{{ g.totale }} event{{ g.totale|pluralize:"o,i" }} in ordine di ora{% if g.eventi|length < g.totale %} · primi {{ g.eventi|length }}{% endif %} · senza file, stampe e USB</p>
+    {% if g.eventi %}
+    <ol class="rl-linea">
+      {% for e in g.eventi %}
+      <li class="{% if e.esito == 'ko' %}ko{% elif e.gravita == 'high' %}critico{% elif e.gravita == 'warning' %}attenzione{% endif %}">
+        <a class="rl-ora" href="{% url 'security:registro_log_evento' e.pk %}" title="Evento originale">{{ e.quando|time:"H:i:s" }}</a>
+        <span aria-hidden="true" class="rl-punto"></span>
+        <span><span class="rl-cat">{{ e.descrizione }}</span>
+          <span class="rl-sub">{% if g.tipo != "account" and e.account %}{{ e.account }} · {% endif %}{% if e.ip_origine %}da {{ e.ip_origine }} · {% endif %}{{ e.host|default:e.fonte_nome }}{% if e.tipo_accesso %} · {{ e.tipo_accesso }}{% endif %}</span></span>
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}<p class="sec-empty">Nessun evento in questo giorno{% if sezione %} in questa sezione{% endif %}.</p>{% endif %}
+  </section>
+  <aside class="sec-panel" id="rl-laterale">
+    <div class="sec-section-head"><h2>{% if g.tipo == "account" %}PC e sistemi usati{% else %}Chi ha fatto accesso{% endif %}</h2><span class="sec-muted sec-small">ultimi 7 giorni{% if g.laterale|length < g.usati %} · i {{ g.laterale|length }} più frequenti su {{ g.usati }}{% endif %}</span></div>
+    {% if g.laterale %}<ul class="rl-elenco">{% for r in g.laterale %}<li><span><a href="?q={{ r.titolo|urlencode }}">{{ r.titolo }}</a>{% if r.sotto %}<span class="rl-sub">{{ r.sotto }}</span>{% endif %}</span><span class="rl-n">{{ r.n }}</span></li>{% endfor %}</ul>
+    {% else %}<p class="sec-empty">Nessun accesso negli ultimi 7 giorni.</p>{% endif %}
+  </aside>
+</div>
+{% endwith %}{% endif %}
+
+<nav class="rl-chips rl-sezioni" aria-label="Sezioni" style="margin-top:12px">
+  {% for s in sezioni %}<a class="rl-chip{% if sezione == s.codice %} attivo{% endif %}" href="?{{ parametri_senza_sezione }}{% if s.codice %}&amp;sezione={{ s.codice }}{% endif %}"{% if sezione == s.codice %} aria-current="true"{% endif %}{% if s.testo %} title="{{ s.testo }}"{% endif %}>{{ s.etichetta }} <span class="rl-n">{{ s.n }}</span></a>{% endfor %}
 </nav>
-{% if testo_sezione %}<p class="rl-intro">{{ testo_sezione }}</p>{% endif %}
 
 <form class="rl-filtri sec-form" method="get">
   <input type="hidden" name="sezione" value="{{ sezione }}">
+  {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
   {% if not raggruppa %}<input type="hidden" name="righe" value="tutte">{% endif %}
-  {% if account %}<input type="hidden" name="account" value="{{ account }}">{% endif %}
+  {% for a in accounts %}<input type="hidden" name="account" value="{{ a }}">{% endfor %}
   {% if host %}<input type="hidden" name="host" value="{{ host }}">{% endif %}
-  {% if chi %}<input type="hidden" name="chi" value="{{ chi }}">{% endif %}
+  {% if f.esatto %}<input type="hidden" name="esatto" value="1">{% endif %}
   <p><label for="f-giorni">Periodo</label><select id="f-giorni" name="giorni">{% for v, l in periodi %}<option value="{{ v }}"{% if v == giorni %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></p>
+  <p><label for="f-esito">Esito</label><select id="f-esito" name="esito">{% for v, l in esiti %}<option value="{{ v }}"{% if v == esito %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></p>
   <p><label for="f-vista">Mostra</label><select id="f-vista" name="vista">{% for codice, etichetta in rapidi %}<option value="{{ codice }}"{% if vista == codice %} selected{% endif %}>{{ etichetta }}</option>{% endfor %}</select></p>
   <p><label for="f-cat">Tipo di evento</label><select id="f-cat" name="categoria" class="rl-select-largo"><option value="">Tutti</option>{% for codice, info in categorie %}<option value="{{ codice }}"{% if codice == categoria %} selected{% endif %}>{{ info.0 }}</option>{% endfor %}</select></p>
-  <p><label for="f-fonte">Fonte</label><select id="f-fonte" name="fonte"><option value="">Tutte</option>{% for f in fonti %}<option value="{{ f.pk }}"{% if f.pk|stringformat:"s" == fonte %} selected{% endif %}>{{ f.nome }}</option>{% endfor %}</select></p>
-  <p><label for="f-q">Cerca</label><input id="f-q" type="search" name="q" value="{{ q }}" placeholder="Account, PC, IP, descrizione…"></p>
-  <p class="rl-spunta-filtro"><label><input type="checkbox" name="silenziati" value="1"{% if con_silenziati %} checked{% endif %}> Mostra anche i silenziati</label></p>
+  <p><label for="f-fonte">Fonte</label><select id="f-fonte" name="fonte"><option value="">Tutte</option>{% for fo in fonti %}<option value="{{ fo.pk }}"{% if fo.pk|stringformat:"s" == fonte %} selected{% endif %}>{{ fo.nome }}</option>{% endfor %}</select></p>
+  <p class="rl-spunta-filtro"><label><input type="checkbox" name="silenziati" value="1"{% if con_silenziati %} checked{% endif %}> Anche i silenziati</label></p>
   <button class="sec-button sec-button-primary" type="submit">Filtra</button>
-  {% if q or categoria or fonte or vista or account or host or chi %}<a class="sec-button" href="?giorni={{ giorni }}&amp;sezione={{ sezione }}">Togli i filtri</a>{% endif %}
-  <a class="sec-button" href="?{{ parametri }}&amp;export=csv" style="margin-left:auto">Scarica CSV</a>
+  {% if q or categoria or fonte or vista or esito or account or host or sezione or f.esatto %}<a class="sec-button" href="?giorni={{ giorni }}">Togli i filtri</a>{% endif %}
+  <span class="rl-scarica" role="group" aria-label="Scarica il risultato">
+    <a class="sec-button sec-button-small" href="?{{ parametri }}&amp;export=xlsx">Excel</a>
+    <a class="sec-button sec-button-small" href="?{{ parametri }}&amp;export=csv">CSV</a>
+    <a class="sec-button sec-button-small" href="?{{ parametri }}&amp;export=pdf" title="Il PDF contiene al massimo le prime 2000 righe">PDF</a>
+  </span>
 </form>
+<p class="sec-muted sec-small rl-filtri-attivi">{{ descrizione_filtri }}{% if n_silenziati %} · <a href="{% url 'security:registro_log_silenzi' %}">{{ n_silenziati }} silenziati</a> da {{ regole_silenzio }} regol{{ regole_silenzio|pluralize:"a,e" }}{% endif %}</p>
 
 <section class="sec-panel">
   <div class="sec-section-head">
@@ -61,8 +113,6 @@
       <a class="rl-chip rl-chip-piccolo{% if not raggruppa %} attivo{% endif %}" href="?{{ parametri_senza_righe }}&amp;righe=tutte"{% if not raggruppa %} aria-current="true"{% endif %}>Uno per riga</a>
     </nav>
   </div>
-  {% if chi %}<p class="sec-small">Solo gli eventi di <strong>{{ chi }}</strong> (come nella <a href="{% url 'security:registro_log_persona' %}?q={{ chi|urlencode }}">scheda</a>) · <a href="?giorni={{ giorni }}&amp;sezione={{ sezione }}">tutti</a></p>{% endif %}
-  {% if account or host %}<p class="sec-small">Solo {% if account %}l'account <strong>{{ account }}</strong>{% endif %}{% if account and host %} su {% endif %}{% if host %}il sistema <strong>{{ host }}</strong>{% endif %} · <a href="?giorni={{ giorni }}&amp;sezione={{ sezione }}">tutti</a></p>{% endif %}
   {% if pagina %}
   <div class="sec-table-wrap"><table class="sec-table sec-table-compact rl-catalogo" data-table-enhanced="0">
     {% if raggruppa %}
@@ -73,13 +123,13 @@
         {% if g.silenziato %}<span class="rl-tag">silenziato</span>{% endif %}
         <span class="rl-cat">{{ g.descrizione }}</span>{% if g.etichetta_utile %}<span class="rl-sub">{{ g.etichetta_utile }}</span>{% endif %}
       </td>
-      <td>{% if g.account %}<a href="{% url 'security:registro_log_persona' %}?q={{ g.account|urlencode }}" title="Scheda di {{ g.account }}">{{ g.account }}</a>{% else %}—{% endif %}{% if g.admin %}<span class="rl-tag ads" title="Amministratore di sistema o account con privilegi">admin</span>{% endif %}{% if g.fuori %}<span class="rl-tag">fuori orario{% if g.fuori != g.n %} ({{ g.fuori }}){% endif %}</span>{% endif %}</td>
+      <td>{% if g.account %}<a href="?q={{ g.account|urlencode }}" title="Giornata di {{ g.account }}">{{ g.account }}</a>{% else %}—{% endif %}{% if g.admin %}<span class="rl-tag ads" title="Amministratore di sistema o account con privilegi">admin</span>{% endif %}{% if g.fuori %}<span class="rl-tag">fuori orario{% if g.fuori != g.n %} ({{ g.fuori }}){% endif %}</span>{% endif %}</td>
       <td>{{ g.host_breve|default:"—" }}</td>
       <td class="sec-num"><strong>{{ g.n }}</strong></td>
       <td class="sec-nowrap">{% if g.n == 1 %}<a href="{% url 'security:registro_log_evento' g.ultimo_id %}">{{ g.ultimo|date:"d/m H:i" }}</a>{% else %}<a href="{% url 'security:registro_log_evento' g.ultimo_id %}" title="Ultimo">{{ g.ultimo|date:"d/m H:i" }}</a><span class="rl-sub">dal {{ g.primo|date:"d/m H:i" }}</span>{% endif %}</td>
       <td class="rl-azioni-riga">
-        {% if g.n > 1 %}<a class="sec-button sec-button-small" href="?giorni={{ giorni }}&amp;righe=tutte&amp;categoria={{ g.categoria }}&amp;account={{ g.account|urlencode }}&amp;host={{ g.host|urlencode }}{% if con_silenziati %}&amp;silenziati=1{% endif %}">Vedi tutti</a>{% endif %}
-        {% if puo_configurare and not g.silenziato %}<button type="button" class="sec-button sec-button-small" data-silenzia data-categoria="{{ g.categoria }}" data-etichetta="{{ g.etichetta }}" data-account="{{ g.account }}" data-host="{{ g.host }}" data-descrizione="{{ g.descrizione }}" data-volte="{{ g.n }}">Silenzia…</button>{% endif %}
+        {% if g.n > 1 %}<a class="sec-button sec-button-small" href="?giorni={{ giorni }}&amp;righe=tutte&amp;categoria={{ g.categoria }}&amp;account={{ g.account|urlencode }}&amp;host={{ g.host|urlencode }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if con_silenziati %}&amp;silenziati=1{% endif %}">Vedi tutti</a>{% endif %}
+        {% if puo_configurare and not g.silenziato and g.categoria not in non_silenziabili %}<button type="button" class="sec-button sec-button-small" data-silenzia data-categoria="{{ g.categoria }}" data-etichetta="{{ g.etichetta }}" data-account="{{ g.account }}" data-host="{{ g.host }}" data-descrizione="{{ g.descrizione }}" data-volte="{{ g.n }}">Silenzia…</button>{% endif %}
       </td>
     </tr>{% endfor %}</tbody>
     {% else %}
@@ -92,11 +142,11 @@
         <span class="rl-cat">{{ e.descrizione }}</span>
         {% if e.tipo_accesso %}<span class="rl-sub">{{ e.tipo_accesso }}</span>{% endif %}
       </td>
-      <td>{% if e.account %}<a href="{% url 'security:registro_log_persona' %}?q={{ e.account|urlencode }}" title="Scheda di {{ e.account }}">{{ e.account }}</a>{% else %}—{% endif %}{% if e.privilegiato %}<span class="rl-tag ads" title="Amministratore di sistema o account con privilegi">admin</span>{% endif %}{% if e.fuori_orario %}<span class="rl-tag">fuori orario</span>{% endif %}
+      <td>{% if e.account %}<a href="?q={{ e.account|urlencode }}" title="Giornata di {{ e.account }}">{{ e.account }}</a>{% else %}—{% endif %}{% if e.privilegiato %}<span class="rl-tag ads" title="Amministratore di sistema o account con privilegi">admin</span>{% endif %}{% if e.fuori_orario %}<span class="rl-tag">fuori orario</span>{% endif %}
         {% if e.account_target %}<span class="rl-sub">su {{ e.account_target }}</span>{% endif %}</td>
       <td>{{ e.ip_origine|default:"—" }}</td>
       <td>{{ e.host_breve|default:e.fonte_nome }}</td>
-      <td class="rl-azioni-riga">{% if puo_configurare and not e.silenziato %}<button type="button" class="sec-button sec-button-small" data-silenzia data-categoria="{{ e.categoria }}" data-etichetta="{{ e.descrizione }}" data-account="{{ e.account }}" data-host="{{ e.host }}" data-descrizione="{{ e.descrizione }}" data-volte="">Silenzia…</button>{% endif %}</td>
+      <td class="rl-azioni-riga">{% if puo_configurare and not e.silenziato and e.categoria not in non_silenziabili %}<button type="button" class="sec-button sec-button-small" data-silenzia data-categoria="{{ e.categoria }}" data-etichetta="{{ e.descrizione }}" data-account="{{ e.account }}" data-host="{{ e.host }}" data-descrizione="{{ e.descrizione }}" data-volte="">Silenzia…</button>{% endif %}</td>
     </tr>{% endfor %}</tbody>
     {% endif %}
   </table></div>
@@ -108,7 +158,7 @@
   </nav>
   {% endif %}
   {% else %}
-    <p class="sec-empty">Nessun evento con questi filtri{% if n_silenziati and not con_silenziati %} ({{ n_silenziati }} silenziati: spunta «Mostra anche i silenziati»){% endif %}.</p>
+    <p class="sec-empty">Nessun evento con questi filtri{% if n_silenziati %} ({{ n_silenziati }} silenziati: spunta «Anche i silenziati»){% endif %}.</p>
   {% endif %}
 </section>
 
@@ -129,7 +179,7 @@
     </fieldset>
     <p class="rl-campo"><label for="rl-motivo">Motivo</label><input id="rl-motivo" name="motivo" required minlength="5" maxlength="500" placeholder="es. account di servizio di Qlik: accede con privilegi ogni ora, è previsto"></p>
     <p class="rl-campo"><label for="rl-giorni">Per quanto tempo</label><select id="rl-giorni" name="giorni">{% for v, l in durate %}<option value="{{ v }}"{% if v == "30" %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></p>
-    <p class="rl-sub">Gli eventi silenziati non compaiono nel catalogo, in «Da guardare» e negli alert del SOC, ma restano nell'archivio sigillato e nella scheda «Persona o PC». La regola si toglie da «Regole di silenzio».</p>
+    <p class="rl-sub">Gli eventi silenziati non compaiono nel catalogo, in «Da guardare» e negli alert del SOC, ma restano nell'archivio sigillato e nella giornata della persona. La regola si toglie da «Regole di silenzio».</p>
     <div class="rl-dialog-azioni"><button type="button" class="sec-button" data-chiudi>Annulla</button><button type="submit" class="sec-button sec-button-primary">Silenzia</button></div>
   </form>
 </dialog>

@@ -89,8 +89,11 @@ def open_case_from_alerts(alerts, *, user, title="", description="", assignee=No
     return case
 
 
-def open_manual_case(*, source, title, user, description="", severity=Severity.WARNING, assignee=None, tasks=()):
-    """Caso aperto a mano senza alert (es. dai PC selezionati nella pagina Backup), con le sue attività."""
+def open_manual_case(*, source, title, user, description="", severity=Severity.WARNING, assignee=None, tasks=(), soggetti=()):
+    """Caso aperto a mano senza alert (es. dai PC selezionati nella pagina Backup), con le sue attività.
+
+    ``soggetti``: [(tipo, nome)] dei PC o degli account a cui si riferisce, per ritrovarlo nelle loro schede.
+    """
     actor = actor_name(user)
     case = SecurityRemediationTicket.objects.create(
         source=source,
@@ -108,6 +111,10 @@ def open_manual_case(*, source, title, user, description="", severity=Severity.W
         _log(case, "case_assigned", actor, assignee=assignee.get_username())
     for title_task in tasks:
         add_task(case, title_task, user=user)
+    if soggetti:
+        from security.services.segnalazioni_collegate import collega
+
+        collega(case, soggetti)
     return case
 
 
@@ -131,6 +138,7 @@ def open_pc_case(names, *, user, title="", pagina=""):
         source=source, title=title, user=user, assignee=user,
         description=(f"PC selezionati da «{pagina}»: " if pagina else "PC selezionati: ") + ", ".join(names),
         tasks=[f"Verificare e sistemare {n}" for n in names],
+        soggetti=[("pc", n) for n in names],
     )
 
 

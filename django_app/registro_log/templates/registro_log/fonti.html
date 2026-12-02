@@ -21,12 +21,12 @@
       <td>{% if not f.attiva %}<span class="sec-badge">Spenta</span>{% elif f.stato == "errore" %}<span class="sec-badge critical">Errore</span>{% elif f.ultimo_evento_il %}<span class="sec-badge info">Riceve</span>{% else %}<span class="sec-badge warning">In attesa</span>{% endif %}</td>
       <td><strong>{{ f.nome }}</strong><span class="rl-sub">{{ f.get_ruolo_display }}{% if f.host %} · {{ f.host }}{% endif %}{% if f.indirizzi_ip %} · {{ f.indirizzi_ip }}{% endif %}</span>
         {% if f.ultimo_errore %}<span class="rl-sub" style="color:var(--danger)">{{ f.ultimo_errore|linebreaksbr }}</span>{% endif %}</td>
-      <td>{{ f.get_tipo_display }}{% if f.tipo == "windows" %}<span class="rl-sub">{{ f.canali }} · {{ f.get_eventi_display|lower }}</span>{% endif %}
+      <td>{{ f.get_tipo_display }}{% if f.tipo == "windows" %}<span class="rl-sub">{{ f.lista_canali|join:", " }} · {{ f.get_eventi_display|lower }}{% if f.audit_kerberos %} · Kerberos rifiutati{% endif %}</span>{% endif %}
         {% if f.pc is not None %}<span class="rl-sub"><a href="{% url 'security:registro_log_postazioni' f.pk %}">{{ f.pc.totale }} PC</a>{% if f.pc.totale %}: {{ f.pc.ok|default:0 }} letti, {{ f.pc.spento|default:0 }} spenti{% if f.pc.errore %}, <span style="color:var(--danger)">{{ f.pc.errore }} con errore</span>{% endif %}{% if f.pc.mai %}, {{ f.pc.mai }} mai letti{% endif %}{% endif %}</span>{% endif %}
         {% if f.cartelle_file %}<span class="rl-sub">{{ f.lista_cartelle|length }} cartell{{ f.lista_cartelle|length|pluralize:"a,e" }} sorvegliat{{ f.lista_cartelle|length|pluralize:"a,e" }}</span>{% endif %}</td>
       <td class="sec-nowrap">{% if f.ultimo_evento_il %}{{ f.ultimo_evento_il|timesince:ora }} fa<span class="rl-sub">{{ f.ultimo_evento_il|date:"d/m/Y H:i" }}</span>{% else %}mai{% endif %}
         {% if f.riprova_dopo and f.riprova_dopo > ora %}<span class="rl-sub">nuovo tentativo alle {{ f.riprova_dopo|time:"H:i" }} ({{ f.errori_consecutivi }} error{{ f.errori_consecutivi|pluralize:"e,i" }} di fila)</span>{% endif %}
-        {% if f.scarto_orologio_s is not None and f.scarto_orologio_s > 300 or f.scarto_orologio_s is not None and f.scarto_orologio_s < -300 %}<span class="rl-tag" title="Differenza tra l'ora del messaggio e l'ora di ricezione: controllare NTP e fuso orario dell'apparato">orologio sfasato di {{ f.scarto_orologio_s }} s</span>{% endif %}</td>
+        {% if f.orologio_sfasato %}<span class="rl-tag" title="Ora di ricezione meno ora dell'evento{% if f.tipo == 'windows' %} (mediana delle ultime letture){% endif %}{% if f.scarto_orologio_il %}, misurato il {{ f.scarto_orologio_il|date:'d/m/Y H:i' }}{% endif %}: controllare NTP e fuso orario">orologio sfasato di {{ f.scarto_orologio_s }} s</span>{% endif %}</td>
       <td>{% if f.giorno_conteggio == battito.stato.giorno_corrente %}{{ f.righe_oggi }}{% else %}0{% endif %}</td>
       <td class="sec-nowrap">{% if puo_configurare %}
         <form method="post" class="rl-form-inline">{% csrf_token %}<input type="hidden" name="id" value="{{ f.pk }}">
@@ -64,6 +64,8 @@
       {% include "registro_log/_campo.html" with f=form_fonte.canali %}
       {% include "registro_log/_campo.html" with f=form_fonte.eventi %}
       {% include "registro_log/_campo.html" with f=form_fonte.indirizzi_ip %}
+      {% include "registro_log/_campo.html" with f=form_fonte.audit_sql %}
+      {% include "registro_log/_campo.html" with f=form_fonte.audit_kerberos %}
     </div></fieldset>
     <fieldset class="rl-gruppo"><legend>Controllo</legend><div class="rl-griglia">
       {% include "registro_log/_campo.html" with f=form_fonte.silenzio_max_ore %}
@@ -134,12 +136,19 @@ Synology DSM:          Centro log › Invio dei log › server syslog</div>
       {% include "registro_log/_campo.html" with f=form_imp.attivo %}
       {% include "registro_log/_campo.html" with f=form_imp.account_raccoglitori largo=True %}
     </div></fieldset>
-    <fieldset class="rl-gruppo"><legend>Archivio</legend><div class="rl-griglia">
+    <fieldset class="rl-gruppo"><legend>Conservazione per flusso</legend><div class="rl-griglia">
       {% include "registro_log/_campo.html" with f=form_imp.conservazione_mesi %}
+      {% include "registro_log/_campo.html" with f=form_imp.conservazione_accessi_mesi %}
+      {% include "registro_log/_campo.html" with f=form_imp.conservazione_riservati_mesi %}
+      {% include "registro_log/_campo.html" with f=form_imp.conservazione_apparati_mesi %}
+      {% include "registro_log/_campo.html" with f=form_imp.conservazione_consultazioni_mesi %}
+    </div></fieldset>
+    <fieldset class="rl-gruppo"><legend>Archivio</legend><div class="rl-griglia">
       {% include "registro_log/_campo.html" with f=form_imp.cartella_archivio %}
       {% include "registro_log/_campo.html" with f=form_imp.copia_cartella %}
       {% include "registro_log/_campo.html" with f=form_imp.copia_sharepoint %}
-    </div></fieldset>
+      {% include "registro_log/_campo.html" with f=form_imp.ricevuta_destinatari largo=True %}
+    </div>{% if imp.ricevuta_esito %}<p class="sec-muted sec-small">Ultima ricevuta: {{ imp.ricevuta_esito }}{% if imp.ricevuta_inviata_il %} ({{ imp.ricevuta_inviata_il|date:"d/m/Y H:i" }}){% endif %}</p>{% endif %}</fieldset>
     <fieldset class="rl-gruppo"><legend>Syslog</legend><div class="rl-griglia">
       {% include "registro_log/_campo.html" with f=form_imp.syslog_attivo %}
       {% include "registro_log/_campo.html" with f=form_imp.syslog_indirizzo %}

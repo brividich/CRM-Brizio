@@ -76,6 +76,10 @@ Sede del codice: `django_app/core/permessi/`. Pagina di gestione:
   controlla solo nelle view; con `pagine_azioni` dichiara anche i code di pagina che
   accende lei sola: quei code escono dalle azioni standard e da «vede tutto» (es.
   Assenze `impostazioni`, che toglie a «gestire» la sola pagina Impostazioni).
+  SOC `registro_accessi` («Consultare il registro accessi», `security/registro_permessi.py`) accende solo
+  `security.registro_accessi.view` (core 0121): leggere il SOC non apre il Registro accessi. Il cancello è
+  `registro_log/permessi.py` (`puo_consultare`: matrice a sistema acceso, permesso di pagina ACL v2 a sistema
+  spento, chi configura il SOC sempre; 403 o JSON 403). Dopo il deploy va assegnata ai ruoli + Sincronizza.
 - **Impostazioni dei moduli** (`core/permessi/impostazioni.py`, core 0096-0098, 0101-0102): regola, solo la
   pagina Impostazioni/Configurazione del modulo, le sue sotto-pagine (stesso percorso o raggiunte solo da
   lì) e le API con cui salva; la tabella

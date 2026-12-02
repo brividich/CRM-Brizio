@@ -7,10 +7,17 @@ API REST e mailbox-admin restano fuori (arrivano più avanti).
 from django.http import JsonResponse
 from django.urls import path
 
-from . import api, views, views_backup, views_cases, views_events, views_incidents, views_report, views_live, views_automation, views_soc, views_suppressions, views_vuln, views_work, views_persone
+from . import api, views, views_backup, views_cases, views_events, views_incidents, views_report, views_live, views_automation, views_soc, views_suppressions, views_vuln, views_work, views_persone, views_riordino
 
 from .permissions import soc_view_required as _guard
 from registro_log import views as registro_views
+from registro_log.permessi import consulta_required as _consulta
+
+
+def _registro(view):
+    """Registro accessi: lettura del SOC e, in più, l'azione «Consultare il registro accessi» (R10)."""
+    return _guard(_consulta(view))
+
 
 app_name = "security"
 
@@ -25,26 +32,32 @@ def _api_non_montata(request, *args, **kwargs):
 
 urlpatterns = [
     # Registro accessi (app registro_log): log dei server e degli apparati, amministratori di sistema.
-    path("registro-log/", _guard(registro_views.panoramica), name="registro_log"),
-    path("registro-log/persona/", _guard(registro_views.persona), name="registro_log_persona"),
-    path("registro-log/manutenzione/", _guard(registro_views.manutenzione), name="registro_log_manutenzione"),
-    path("registro-log/attivita/", _guard(registro_views.attivita), name="registro_log_attivita"),
-    path("registro-log/eventi/", _guard(registro_views.eventi), name="registro_log_eventi"),
-    path("registro-log/eventi/silenzia/", _guard(registro_views.silenzia), name="registro_log_silenzia"),
-    path("registro-log/eventi/silenzi/", _guard(registro_views.silenzi_pagina), name="registro_log_silenzi"),
-    path("registro-log/eventi/<int:pk>/", _guard(registro_views.evento), name="registro_log_evento"),
-    path("registro-log/amministratori/", _guard(registro_views.amministratori), name="registro_log_ads"),
-    path("registro-log/amministratori/<int:pk>/nomina/", _guard(registro_views.amministratore_nomina), name="registro_log_ads_nomina"),
-    path("registro-log/account/", _guard(registro_views.account), name="registro_log_account"),
-    path("registro-log/verifica/", _guard(registro_views.verifica), name="registro_log_verifica"),
-    path("registro-log/archivio/", _guard(registro_views.archivio_pagina), name="registro_log_archivio"),
-    path("registro-log/archivio/<str:giorno>/", _guard(registro_views.archivio_scarica), name="registro_log_archivio_scarica"),
-    path("registro-log/fonti/", _guard(registro_views.fonti), name="registro_log_fonti"),
-    path("registro-log/fonti/<int:pk>/pc/", _guard(registro_views.postazioni), name="registro_log_postazioni"),
-    path("registro-log/indagini/", _guard(registro_views.indagini), name="registro_log_indagini"),
-    path("registro-log/indagini/<int:pk>/", _guard(registro_views.indagine), name="registro_log_indagine"),
-    path("registro-log/server/", _guard(registro_views.infra), name="registro_log_infra"),
-    path("registro-log/server/<int:pk>/elimina/", _guard(registro_views.infra_elimina), name="registro_log_infra_elimina"),
+    path("registro-log/", _registro(registro_views.panoramica), name="registro_log"),
+    path("registro-log/persona/", _registro(registro_views.persona), name="registro_log_persona"),
+    path("registro-log/manutenzione/", _registro(registro_views.manutenzione), name="registro_log_manutenzione"),
+    path("registro-log/attivita/", _registro(registro_views.attivita), name="registro_log_attivita"),
+    path("registro-log/eventi/", _registro(registro_views.eventi), name="registro_log_eventi"),
+    path("registro-log/eventi/silenzia/", _registro(registro_views.silenzia), name="registro_log_silenzia"),
+    path("registro-log/eventi/silenzi/", _registro(registro_views.silenzi_pagina), name="registro_log_silenzi"),
+    path("registro-log/eventi/<int:pk>/", _registro(registro_views.evento), name="registro_log_evento"),
+    path("registro-log/amministratori/", _registro(registro_views.amministratori), name="registro_log_ads"),
+    path("registro-log/amministratori/<int:pk>/nomina/", _registro(registro_views.amministratore_nomina), name="registro_log_ads_nomina"),
+    path("registro-log/account/", _registro(registro_views.account), name="registro_log_account"),
+    path("registro-log/verifica/", _registro(registro_views.verifica), name="registro_log_verifica"),
+    path("registro-log/archivio/", _registro(registro_views.archivio_pagina), name="registro_log_archivio"),
+    path("registro-log/archivio/<str:giorno>/", _registro(registro_views.archivio_scarica), name="registro_log_archivio_scarica"),
+    path("registro-log/fonti/", _registro(registro_views.fonti), name="registro_log_fonti"),
+    path("registro-log/fonti/<int:pk>/pc/", _registro(registro_views.postazioni), name="registro_log_postazioni"),
+    path("registro-log/indagini/", _registro(registro_views.indagini), name="registro_log_indagini"),
+    path("registro-log/indagini/<int:pk>/", _registro(registro_views.indagine), name="registro_log_indagine"),
+    path("registro-log/server/", _registro(registro_views.infra), name="registro_log_infra"),
+    path("registro-log/server/<int:pk>/elimina/", _registro(registro_views.infra_elimina), name="registro_log_infra_elimina"),
+    path("registro-log/report/", _registro(registro_views.report_pagina), name="registro_log_report"),
+    path("registro-log/report/prodotto/<int:pk>/", _registro(registro_views.report_prodotto_scarica), name="registro_log_report_prodotto"),
+    path("registro-log/report/<str:codice>/invio/", _registro(registro_views.report_invio), name="registro_log_report_invio"),
+    path("registro-log/report/<str:codice>/", _registro(registro_views.report_scarica), name="registro_log_report_scarica"),
+    path("registro-log/conformita/", _registro(registro_views.conformita), name="registro_log_conformita"),
+    path("registro-log/conformita/conservazione/", _registro(registro_views.conservazione), name="registro_log_conservazione"),
     path("", _guard(views.dashboard), name="dashboard"),
     path("panoramica/", _guard(views.dashboard), name="security_dashboard"),
     # B2 — Alert / Ticket / KPI
@@ -120,6 +133,11 @@ urlpatterns = [
     path("dispositivi/patch/task/", views_work.watchguard_task, name="watchguard_task"),
     path("dispositivi/patch/tempi/", views_work.watchguard_patch_tempi, name="watchguard_patch_tempi"),
     path("dispositivi/librerie-portale/", views_work.dipendenze_portale, name="dipendenze_portale"),
+    # Riordino del menu (PROGETTO.md §6): pagine che accorpano quelle esistenti.
+    path("dispositivi/esposizione/", views_riordino.da_correggere, name="da_correggere"),
+    path("dispositivi/esposizione/tempi/", views_riordino.tempi_correzione, name="tempi_correzione"),
+    path("report/analisi/", views_riordino.analisi_periodo, name="analisi_periodo"),
+    path("impostazioni/salute-dati/", views_riordino.salute_dati, name="salute_dati"),
     path("mio-lavoro/", views_work.my_work, name="my_work"),
     path("segnalazioni/", _guard(views_work.segnalazioni), name="segnalazioni"),
     path("cerca/", views_work.search, name="search"),

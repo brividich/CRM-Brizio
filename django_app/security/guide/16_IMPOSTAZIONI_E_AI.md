@@ -84,9 +84,20 @@ Come si comportano:
 - per scadenze e backup la riga **Adesso** dice cosa verrebbe segnalato in questo momento;
 - **Ultimi avvisi inviati** elenca gli invii con canale ed esito (inviato o non inviato).
 
+## Salute dei dati
+
+**Impostazioni › Salute dei dati** dice in una tabella, una riga per fonte, se i dati del SOC stanno arrivando: la coda dei lavori (qcluster), il raccoglitore del Registro accessi, le letture automatiche e i lavori pianificati, le caselle mail, «Carica report» e le fonti del Registro accessi. Ogni riga ha uno di quattro esiti: **Da sistemare**, **Da guardare**, **Regolare**, **Spenta**, con una frase che dice perché, l'ultimo dato e il prossimo giro.
+
+- Riquadri: **Da sistemare o guardare** (con quante da sistemare), **Regolari** (su quante fonti), **Spente** (si accendono in Avvisi e automatismi).
+- Chip: **Tutte**, **Da sistemare o guardare**, **Spente**.
+- La riga di **Carica report** guarda i file non letti negli **ultimi 7 giorni**.
+- Le fonti del Registro accessi compaiono solo a chi ha l'azione «Consultare il registro accessi»; per gli altri la riga in alto lo scrive.
+
+Il dettaglio di ogni giro e la mappa dei 14 giorni restano in **Battito del SOC**, i giri si fanno ripartire da **Letture automatiche**, i report a mano da **Carica report**: sono le altre pagine della terza riga.
+
 ## Letture automatiche
 
-Pagina **Impostazioni › Letture automatiche**: tutte le letture che il SOC fa da solo, una scheda per lettura, raggruppate per fonte (Report via mail, Microsoft 365, WatchGuard, Backup, Vulnerabilità, Rete). Ci sono anche **Backup da Veeam (API)** e **DHCP e DNS di Windows Server** (Rete): «Da configurare» finché mancano i dati nel file .env del server.
+Pagina **Impostazioni › Salute dei dati › Letture automatiche**: tutte le letture che il SOC fa da solo, una scheda per lettura, raggruppate per fonte (Report via mail, Microsoft 365, WatchGuard, Backup, Vulnerabilità, Rete). Ci sono anche **Backup da Veeam (API)** e **DHCP e DNS di Windows Server** (Rete): «Da configurare» finché mancano i dati nel file .env del server.
 
 Due letture lavorano da sole per ridurre il lavoro a mano: **Doppioni software tra le fonti (AI)** (ogni ora: unisce lo stesso programma visto da WatchGuard e da Defender, chiede all'AI le coppie incerte) e **Manutenzione notturna** (alle 00:15: pulizia dei registri tecnici, fotografia dell'indice di postura di ogni PC, avviso per i PC scesi sotto la soglia). Si regolano in **Avvisi e automatismi** › «Doppioni software tra le fonti» (confidenza per unire da sola, 85%; coppie per giro, 6) e «Manutenzione notturna»: dopo quanti giorni si svuota il testo grezzo delle mail e dei file **già letti** (120; restano oggetto, data, esito e dati estratti), giri delle caselle (60), registro delle richieste all'AI (365), soglia di postura (50) e canali dell'avviso. La pulizia non tocca alert, incidenti, ticket, eventi, evidenze e audit. Nella scheda della lettura WatchGuard ci sono anche gli aggiornamenti (KB) salvati e le righe scartate.
 
@@ -110,7 +121,7 @@ In fondo alla pagina **Ultimi giri, tutte le letture** elenca gli ultimi 30 giri
 
 ## Battito del SOC
 
-Pagina **Impostazioni › Battito del SOC**: in una schermata, se tutto quello che il SOC fa da solo sta girando. Serve quando «sembra che non funzioni niente».
+Pagina **Impostazioni › Salute dei dati › Battito del SOC**: in una schermata, se tutto quello che il SOC fa da solo sta girando. Serve quando «sembra che non funzioni niente».
 
 - **In alto**: quanti componenti sono da sistemare, da guardare, regolari e spenti, e lo stato della **coda dei lavori** (il qcluster). Se la coda è ferma, nel SOC non gira più niente: nessun lavoro completato da oltre 30 minuti o più di 3 schedule oltre l'orario previsto → «il qcluster sembra fermo, va riavviato».
 - **Da sistemare**: l'elenco dei problemi con la spiegazione; il nome porta alla riga della mappa.

@@ -3,7 +3,7 @@
 {% block page_title %}{{ etichetta }}{% endblock %}
 
 {% block soc_content %}
-<p class="rl-intro">{% if indagine %}<a href="{% url 'security:registro_log_indagine' indagine.pk %}">&larr; Torna all'indagine</a>{% else %}<a href="{% url 'security:registro_log_eventi' %}">&larr; Catalogo</a>{% endif %}</p>
+<p class="rl-intro">{% if indagine %}<a href="{% url 'security:registro_log_indagine' indagine.pk %}">&larr; Torna all'indagine</a>{% else %}<a href="{% url 'security:registro_log_eventi' %}">&larr; Consulta</a>{% endif %}</p>
 <section class="sec-panel rl-spiega">
   <p class="rl-frase">{{ frase }}</p>
   {% if spiega.c_e %}
@@ -21,12 +21,12 @@
       <dt>Quando</dt><dd>{{ ev.quando|date:"d/m/Y H:i:s" }}{% if ev.fuori_orario %} <span class="rl-tag">fuori orario</span>{% endif %}</dd>
       <dt>Sistema</dt><dd>{{ ev.host|default:"—" }}</dd>
       <dt>Fonte</dt><dd>{{ ev.fonte_nome|default:"—" }}{% if ev.canale %} · {{ ev.canale }}{% endif %}{% if ev.event_id %} · evento {{ ev.event_id }}{% endif %}</dd>
-      <dt>Account</dt><dd>{% if ev.dominio %}{{ ev.dominio }}\{% endif %}{{ ev.account|default:"—" }}{% if ev.privilegiato %} <span class="rl-tag ads">admin</span>{% endif %}{% if ev.account %} · <a href="{% url 'security:registro_log_persona' %}?q={{ ev.account|urlencode }}">scheda della persona</a>{% endif %}</dd>
+      <dt>Account</dt><dd>{% if ev.dominio %}{{ ev.dominio }}\{% endif %}{{ ev.account|default:"—" }}{% if ev.privilegiato %} <span class="rl-tag ads">admin</span>{% endif %}{% if ev.account %} · <a href="{% url 'security:registro_log_eventi' %}?q={{ ev.account|urlencode }}#rl-giornata">giornata della persona</a>{% endif %}</dd>
       {% if ev.account_target %}<dt>Su</dt><dd>{{ ev.account_target }}</dd>{% endif %}
       {% if ev.tipo_accesso %}<dt>Tipo di accesso</dt><dd>{{ ev.tipo_accesso }}</dd>{% endif %}
       <dt>Da dove</dt><dd>{{ ev.ip_origine|default:"—" }}</dd>
       <dt>Ricevuto</dt><dd>{{ ev.ricevuto_il|date:"d/m/Y H:i:s" }}</dd>
-      <dt>Nell'archivio</dt><dd>{% if ev.archivio_giorno %}giorno {{ ev.archivio_giorno|date:"d/m/Y" }}, riga {{ ev.archivio_riga }}{% else %}—{% endif %}</dd>
+      <dt>Nell'archivio</dt><dd>{% if ev.archivio_giorno %}giorno {{ ev.archivio_giorno|date:"d/m/Y" }}, flusso {{ ev.flusso }}, riga {{ ev.archivio_riga }}{% else %}—{% endif %}</dd>
     </dl>
   </section>
   <section class="sec-panel">

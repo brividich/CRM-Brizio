@@ -102,6 +102,7 @@ def apri_ticket(*, jobs=(), devices=(), user, title=""):
     case = open_manual_case(
         source=last.source, title=title, user=user, assignee=user, severity=Severity.WARNING,
         description=f"{cosa} selezionati dalla pagina Backup: " + ", ".join(nomi), tasks=tasks,
+        soggetti=[("pc", n) for n in devices],
     )
     if alerts:
         add_alerts_to_case(case, alerts, user=user)
