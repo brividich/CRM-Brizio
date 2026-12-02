@@ -9,6 +9,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Test: DB SQLite da base già migrata invece di 1150 migrazioni da zero
+- `django_app/config/test_runner.py`: con `--keepdb` la suite copia `C:\Dev\pn-mockup-db\db_base.sqlite3` (o `PN_TEST_DB_BASE`) e applica solo le migrazioni mancanti (da 30-40 minuti a ~30 secondi per un'app); base saltata se ha migrazioni assenti nel ramo; copia cancellata a fine giro; `PN_TEST_DB_SALVA_BASE=1` aggiorna la base; pulizia dei `suite_*.sqlite3` più vecchi di 12 ore. Documentato in `docs/ai/06_TESTING_AND_QUALITY_GATES.md` e `CLAUDE.md`.
+
 ### Manutenzione server: log, release vecchie e release congelate per il ripristino
 - Nuova pagina Centrale di comando → «🧹 Manutenzione server» (`/admin-portale/monitoring/manutenzione-server/`, solo amministratori): mostra cosa resta e cosa si cancella, l'ultima pulizia e il pulsante «Pulisci ora». Tessera «Release congelate per il ripristino» nella pagina Backup.
 - Regole (`core/manutenzione_server.py`): restano la release attiva, le 3 precedenti, le congelate e le cartelle toccate nelle ultime 24 ore; gli ultimi 3 `current_dir_backup_*` e 5 `hotfix_backups`. **Congelate**: le release dei backup FULL/HOST non ancora superati da un test di ripristino riuscito (set provato, ultimo HOST prima di quello e tutti i successivi; senza test riusciti tutti i backup), più un file `CONGELATA` messo a mano. Se i backup non si leggono non si cancella nessuna release. Log: i file creati a ogni avvio dopo 30 giorni (restano gli ultimi 10 per tipo), i log attivi oltre 50 MB si ruotano per copia e svuotamento tenendo 14 copie.

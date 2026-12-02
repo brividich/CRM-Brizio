@@ -38,6 +38,7 @@ python django_app\manage.py acl_coverage_report --max-missing 222
 ```
 
 - **Mai la suite completa** (`manage.py test` senza app) se non è richiesta: solo l'app toccata, con `--keepdb`. In background `--verbosity 0`; mai `runserver` insieme alla suite completa.
+- Sempre `--keepdb`: il runner copia la base già migrata `C:\Dev\pn-mockup-db\db_base.sqlite3` e applica solo il delta (~30 s invece di 30-40 min). Ramo vecchio senza la copia: `git merge origin/main`. Base da aggiornare: [06](docs/ai/06_TESTING_AND_QUALITY_GATES.md#db-di-test-sqlite-da-base-già-migrata-02122026).
 - Per modifiche solo di documentazione non servono test.
 - Prima del pacchetto: release guard `tools/release_guard.ps1`.
 
