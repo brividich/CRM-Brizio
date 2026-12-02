@@ -9,6 +9,8 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+- `registro_log/raccoglitore.py`: il segnale di vita del raccoglitore parte prima del ricatalogo dall'archivio. Dopo un aggiornamento delle regole il ricatalogo dura fino a mezz'ora e la pagina dava il raccoglitore per spento anche se era acceso.
+
 ## 1.28.0 - 2026-12-02
 
 ### Release: versione 1.28.0
