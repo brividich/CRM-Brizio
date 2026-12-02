@@ -7,8 +7,8 @@
 {% endblock %}
 
 {% block content %}
-  {% url 'monitoring_admin:backup_status' as back_url %}
-  {% include "admin_portale/components/page_header.html" with page_title="Backup "|add:set_id page_subtitle="Manifest del backup: cosa contiene, impronte dei file, esito della verifica." page_action_label="Backup e ripristino" page_action_url=back_url %}
+  {% include "admin_portale/components/page_header.html" with page_title="Backup "|add:set_id page_subtitle="Manifest del backup: cosa contiene, impronte dei file, esito della verifica." %}
+  {% include "monitoring/components/centrale_bar.html" with cc_attiva="backup" %}
 
   <style>
     .bs-card{border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;background:var(--surface);margin-bottom:16px}

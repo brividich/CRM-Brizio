@@ -7,8 +7,8 @@
 {% endblock %}
 
 {% block content %}
-  {% url 'monitoring_admin:system_status' as cc_url %}
-  {% include "admin_portale/components/page_header.html" with page_title="Server Windows" page_subtitle="Servizi, attività pianificate di Windows ed errori nei log, letti ogni 10 minuti." page_action_label="Centrale di comando" page_action_url=cc_url %}
+  {% include "admin_portale/components/page_header.html" with page_title="Server Windows" page_subtitle="Servizi, attività pianificate di Windows ed errori nei log, letti ogni 10 minuti." %}
+  {% include "monitoring/components/centrale_bar.html" with cc_attiva="server" %}
 
   <style>
     .sw-card{border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;background:var(--surface);margin-bottom:16px}

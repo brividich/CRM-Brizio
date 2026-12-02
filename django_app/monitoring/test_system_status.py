@@ -94,6 +94,44 @@ class SystemActionViewTests(TestCase):
         resp = self.client.get(self.url)
         self.assertEqual(resp.status_code, 405)
 
+    def test_torna_alla_pagina_di_partenza(self):
+        """La barra è in tutte le pagine: dopo l'azione si torna dove si era."""
+        partenza = reverse("monitoring_admin:backup_status")
+        with mock.patch("django.core.management.call_command"):
+            resp = self.client.post(self.url, {"action": "register_schedules", "next": partenza})
+        self.assertRedirects(resp, partenza, fetch_redirect_response=False)
+
+    def test_next_esterno_ignorato(self):
+        resp = self.client.post(self.url, {"action": "nope", "next": "https://esempio.invalid/x"})
+        self.assertRedirects(resp, reverse("monitoring_admin:system_status"), fetch_redirect_response=False)
+
+
+class BarraCentraleTests(TestCase):
+    """La barra della Centrale di comando compare in tutte le sottopagine di Monitoring."""
+
+    def setUp(self):
+        User = get_user_model()
+        self.admin = User.objects.create_superuser(
+            username="admin_bar", email="admin_bar@example.test", password="x"
+        )
+        self.client = Client()
+        self.client.force_login(self.admin)
+
+    def test_barra_in_tutte_le_pagine(self):
+        nomi = ["system_status", "dashboard", "issue_list", "schedule_list", "automation_list",
+                "backup_status", "server_windows", "manutenzione_server"]
+        for nome in nomi:
+            with self.subTest(pagina=nome):
+                resp = self.client.get(reverse(f"monitoring_admin:{nome}"))
+                self.assertEqual(resp.status_code, 200)
+                self.assertContains(resp, 'aria-label="Centrale di comando"')
+                self.assertContains(resp, "🔌 Verifica collegamenti ora")
+                self.assertContains(resp, 'name="next"')
+
+    def test_pagina_corrente_evidenziata(self):
+        resp = self.client.get(reverse("monitoring_admin:server_windows"))
+        self.assertContains(resp, 'aria-current="page">🖥️ Server Windows', html=False)
+
 
 class ScheduleManagementTests(TestCase):
     def setUp(self):

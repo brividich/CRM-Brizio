@@ -7,8 +7,8 @@
 {% endblock %}
 
 {% block content %}
-  {% url 'monitoring_admin:system_status' as monitoring_status_url %}
-  {% include "admin_portale/components/page_header.html" with page_title="Schedule automazioni" page_subtitle="Se ogni job pianificato sta girando davvero: ultimo run, errori, ritardi. Abilita/disabilita (durevole) ed esegui ora." page_action_label="Stato sistema" page_action_url=monitoring_status_url %}
+  {% include "admin_portale/components/page_header.html" with page_title="Schedule automazioni" page_subtitle="Se ogni job pianificato sta girando davvero: ultimo run, errori, ritardi. Abilita/disabilita (durevole) ed esegui ora." %}
+  {% include "monitoring/components/centrale_bar.html" with cc_attiva="schedule" %}
 
   <style>
     .sch-table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:8px;background:#fff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden}

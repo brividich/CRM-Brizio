@@ -11,6 +11,7 @@ from django.db.models import Count, Q, Sum
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from admin_portale.decorators import legacy_admin_or_acl_required
@@ -189,16 +190,7 @@ def system_status(request):
     from monitoring import quadro
 
     live = request.GET.get("live") == "1"
-    context = {
-        **quadro.costruisci(live=live),
-        "quick_actions": [
-            ("ai_verify", "🔎 Verifica AI"),
-            ("ai_reindex", "🧠 Re-index SGI"),
-            ("rag_quality", "📊 Valuta qualità RAG"),
-            ("register_schedules", "📅 Registra schedule"),
-        ],
-    }
-    return render(request, "monitoring/pages/system_status.html", context)
+    return render(request, "monitoring/pages/system_status.html", quadro.costruisci(live=live))
 
 
 # Azioni rapide async (riusano i task django-q esistenti). Le operazioni lente
@@ -223,6 +215,14 @@ def system_action(request):
     (è il bootstrap su cui tutto il resto si appoggia)."""
     action = (request.POST.get("action") or "").strip()
 
+    def torna():
+        # La barra è in tutte le pagine di Monitoring: si torna alla pagina da cui si è partiti.
+        nxt = request.POST.get("next") or ""
+        if nxt and url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()},
+                                                   require_https=request.is_secure()):
+            return redirect(nxt)
+        return redirect("monitoring_admin:system_status")
+
     if action == "register_schedules":
         try:
             from django.core.management import call_command
@@ -232,12 +232,12 @@ def system_action(request):
             messages.success(request, "Schedule django-q (ri)registrate.")
         except Exception as exc:
             messages.error(request, f"Registrazione schedule fallita: {exc}")
-        return redirect("monitoring_admin:system_status")
+        return torna()
 
     spec = _SYSTEM_ASYNC_ACTIONS.get(action)
     if not spec:
         messages.error(request, "Azione non riconosciuta.")
-        return redirect("monitoring_admin:system_status")
+        return torna()
 
     func_path, kwargs, ok_message = spec
     try:
@@ -249,7 +249,7 @@ def system_action(request):
         messages.success(request, ok_message)
     except Exception as exc:
         messages.error(request, f"Avvio azione non riuscito (cluster django-q attivo?): {exc}")
-    return redirect("monitoring_admin:system_status")
+    return torna()
 
 
 @legacy_admin_or_acl_required("monitoring", "schedule_list")
