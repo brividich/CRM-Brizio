@@ -161,6 +161,10 @@ GUIDA = {
                       "di ciò che è rosso o giallo; ogni riga apre il dettaglio. Sotto, sei riquadri: Portale, Lavori in background, "
                       "Raccoglitori e letture, Backup e ripristino, Spazio database e pulizia, Collegamenti esterni. Pallino verde = in regola, "
                       "giallo = da guardare, rosso = non funziona, grigio = spento o non configurato su questo server."),
+                ("p", "«🖥️ Server Windows» mostra i servizi (IIS, SQL Server, SQL Server Agent), l'esito dell'ultimo giro di ogni attività "
+                      "pianificata di Windows del portale e le righe di errore nei log delle ultime 24 ore. Si aggiorna da sola ogni 10 minuti; "
+                      "«Aggiorna ora» la rilegge subito. «Invii in sospeso» segnala assenze e ticket non scritti su SharePoint, notifiche delle "
+                      "anomalie bloccate e PC dell'officina che non mandano più i contatori."),
                 ("p", "All'apertura la pagina legge solo dati già salvati, quindi è veloce. «🔌 Verifica collegamenti ora» prova davvero "
                       "Microsoft 365, Active Directory, server di posta e certificato https (qualche secondo)."),
                 ("ul", [

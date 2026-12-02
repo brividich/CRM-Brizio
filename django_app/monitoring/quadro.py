@@ -279,13 +279,85 @@ def _integrazioni(live: dict | None) -> Sezione:
     return s
 
 
+def _server_windows() -> Sezione:
+    from monitoring import server_windows as sw
+
+    url = _url("monitoring_admin:server_windows")
+    s = Sezione("windows", "Server Windows", "Servizi, attività pianificate di Windows ed errori nei file di log.", url=url)
+    foto = _sicuro(sw.ultima_foto, "server_windows")
+    if isinstance(foto, Exception) or not foto:
+        s.voci.append(Voce("Fotografia del server", WARN, "non ancora raccolta",
+                           "La raccoglie ogni 10 minuti il lavoro «monitoring_server_windows»: serve il motore dei lavori acceso.", url))
+        return s
+    eta = foto.get("eta_min")
+    if eta is not None and eta > sw.VECCHIA_DOPO_MIN:
+        s.voci.append(Voce("Fotografia del server", WARN, f"vecchia di {eta} minuti",
+                           "Si aggiorna ogni 10 minuti: se è vecchia il motore dei lavori è fermo.", url))
+    for e in foto.get("errori_raccolta") or []:
+        s.voci.append(Voce("Lettura del server", WARN, e, "Il lavoro non è riuscito a leggere tutto.", url))
+    if foto.get("windows"):
+        servizi = foto.get("servizi") or []
+        if servizi:
+            for sv in servizi:
+                s.voci.append(Voce(sv["etichetta"], sv["valutazione"], sv["testo"], "Servizio di Windows su questo server.", url))
+        else:
+            s.voci.append(Voce("Servizi IIS e SQL Server", SKIP, "non presenti su questo server",
+                               "Il database può stare su un altro server.", url))
+        att = foto.get("attivita") or []
+        guaste = [a for a in att if a["valutazione"] == FAIL]
+        avvisi = [a for a in att if a["valutazione"] == WARN]
+        attive = [a for a in att if a["valutazione"] != SKIP]
+        valore = f"{len(attive) - len(guaste) - len(avvisi)} riuscite su {len(attive)}"
+        if guaste:
+            valore += " · fallite: " + ", ".join(a["nome"] for a in guaste[:3]) + ("…" if len(guaste) > 3 else "")
+        elif avvisi:
+            valore += " · da guardare: " + ", ".join(a["nome"] for a in avvisi[:3])
+        s.voci.append(Voce("Attività pianificate di Windows", FAIL if guaste else WARN if avvisi else OK if attive else SKIP,
+                           valore if attive else "nessuna registrata",
+                           "Backup, motore dei lavori e sua sorveglianza, raccoglitori, riavvio IIS: l'esito dell'ultimo giro.", url))
+    else:
+        s.voci.append(Voce("Servizi e attività di Windows", SKIP, "non è un server Windows", "Su un server installato mostra IIS, SQL Server e le attività.", url))
+    log = foto.get("log") or []
+    tot = sum(x["errori"] for x in log)
+    s.voci.append(Voce("Errori nei log (24 h)", WARN if tot else OK,
+                       f"{tot} righe di errore in {len(log)} file" + (f" · più errori in {log[0]['file']}" if log else "") if tot else "nessun errore",
+                       "Righe ERROR, CRITICAL o Traceback nei file di log del portale.", url + "#log"))
+    return s
+
+
+def _invii() -> Sezione:
+    s = Sezione("invii", "Invii in sospeso", "Dati che il portale deve mandare fuori e che sono rimasti bloccati.")
+
+    def conta(etichetta, spieg, fn, url=""):
+        n = _sicuro(fn, etichetta)
+        if isinstance(n, int):
+            s.voci.append(Voce(etichetta, WARN if n else OK, f"{n} in errore" if n else "niente in sospeso", spieg, url))
+
+    conta("Assenze verso SharePoint", "Le assenze approvate scritte nella lista SharePoint.",
+          lambda: __import__("assenze.models", fromlist=["x"]).AssenzaSharePointOutbox.objects.exclude(ultimo_errore="").count())
+    conta("Ticket verso SharePoint", "I cambi di stato dei ticket scritti su SharePoint.",
+          lambda: __import__("tickets.models", fromlist=["x"]).TicketSharePointOutbox.objects.exclude(ultimo_errore="").count())
+    conta("Notifiche delle anomalie", "Le mail di aggiornamento delle anomalie in attesa di partire.",
+          lambda: __import__("anomalie.mail_action_models", fromlist=["x"]).AnomaliaPendingNotification.objects
+          .filter(notified=False).exclude(last_error="").count())
+    clienti = _sicuro(lambda: list(__import__("assets.models", fromlist=["x"]).MeterIngestClient.objects
+                                   .filter(is_active=True).values_list("name", "last_seen_at")), "collector_pc")
+    if isinstance(clienti, list) and clienti:
+        limite = timezone.now() - timedelta(hours=2)
+        muti = [n for n, visto in clienti if not visto or visto < limite]
+        s.voci.append(Voce("Collector CNC sui PC dell'officina", WARN if muti else OK,
+                           f"silenziosi da oltre 2 ore: {', '.join(muti[:3])}" if muti else f"{len(clienti)} attivi, tutti presenti",
+                           "I PC dell'officina che mandano i contatori delle macchine."))
+    return s
+
+
 def costruisci(*, live: bool = False) -> dict:
     risultati_live = None
     if live:
         from monitoring import health
 
         risultati_live = {n: _check(n) for n in CONTROLLI_LIVE if n in health.available_checks()}
-    sezioni = [_portale(), _lavori(), _intorno(), _backup(), _server(), _integrazioni(risultati_live)]
+    sezioni = [_portale(), _lavori(), _server_windows(), _intorno(), _backup(), _server(), _integrazioni(risultati_live), _invii()]
     problemi = [(sez, v) for sez in sezioni for v in sez.problemi]
     problemi.sort(key=lambda p: -_PESO[p[1].stato])
     gravi = sum(1 for _s, v in problemi if v.stato == FAIL)

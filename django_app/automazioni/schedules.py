@@ -356,6 +356,13 @@ SCHEDULES: list[dict] = [
         "kwargs": {},
     },
     {
+        # Centrale di comando: fotografia di ciò che gira fuori dal portale (attività di
+        # Windows, servizi IIS/SQL Server/SQL Agent, errori nei log delle ultime 24 ore).
+        "name": "monitoring_server_windows",
+        "func": "monitoring.tasks.run_server_windows",
+        "schedule_type": "I", "minutes": 10, "repeats": -1, "kwargs": {},
+    },
+    {
         # Pulizia dei file dell'ambiente sul server: log oltre 30 giorni, rotazione dei log
         # grandi, release vecchie (tiene attiva, 3 precedenti e le congelate per il ripristino).
         "name": "manutenzione_server",
