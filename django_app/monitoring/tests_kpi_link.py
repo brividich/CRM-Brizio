@@ -83,10 +83,11 @@ class MonitoringKpiLinkTests(TestCase):
     def test_system_status_severity_rows_are_links(self):
         resp = self.client.get(reverse("monitoring_admin:system_status"))
         html = resp.content.decode()
-        href = _href_for(html, "Critiche")
-        self.assertEqual(self._count_issues(href), resp.context["severity_counts"].get("critical", 0))
-        href = _href_for(html, "Totale aperte")
-        self.assertEqual(self._count_issues(href), resp.context["open_issues_count"])
+        from monitoring.models import Issue
+        from monitoring.services import OPEN_ISSUE_STATUSES
+
+        href = _href_for(html, "Errori e segnalazioni aperti")
+        self.assertEqual(self._count_issues(href), Issue.objects.filter(status__in=OPEN_ISSUE_STATUSES).count())
 
     def test_schedules_status_filter_matches_counts(self):
         rows = [

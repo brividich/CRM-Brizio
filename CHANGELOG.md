@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Centrale di comando ridisegnata: un quadro completo e comprensibile
+- La pagina Monitoring → «Centrale di comando» ora apre con il riepilogo «Tutto regolare» o «N cose da guardare» (solo le voci rosse e gialle, ognuna porta al dettaglio) e sei riquadri: Portale (versione, migrazioni, database, errori), Lavori in background (motore dei lavori dal segnale reale del cluster, sorveglianza, coda, 124 attività pianificate), Raccoglitori e letture (collector CNC, Registro accessi, letture SOC, apparati SNMP), Backup e ripristino (con release congelate), Spazio database e pulizia, Collegamenti esterni (Microsoft 365, Active Directory, mail inviate 24 h, assistente AI). Nomi in italiano con una riga di spiegazione al posto dei nomi tecnici dei controlli.
+- Più veloce: all'apertura non prova più Graph, LDAP e SMTP a ogni caricamento; le prove reali partono con «🔌 Verifica collegamenti ora».
+- File: `monitoring/quadro.py` (nuovo), `monitoring/views.py`, `monitoring/templates/monitoring/pages/system_status.html`, test `monitoring/test_system_status.py`, `monitoring/tests_kpi_link.py`, guida amministrazione, `docs/moduli/monitoring.md`.
+
 ### Manutenzione server: log, release vecchie e release congelate per il ripristino
 - Nuova pagina Centrale di comando → «🧹 Manutenzione server» (`/admin-portale/monitoring/manutenzione-server/`, solo amministratori): mostra cosa resta e cosa si cancella, l'ultima pulizia e il pulsante «Pulisci ora». Tessera «Release congelate per il ripristino» nella pagina Backup.
 - Regole (`core/manutenzione_server.py`): restano la release attiva, le 3 precedenti, le congelate e le cartelle toccate nelle ultime 24 ore; gli ultimi 3 `current_dir_backup_*` e 5 `hotfix_backups`. **Congelate**: le release dei backup FULL/HOST non ancora superati da un test di ripristino riuscito (set provato, ultimo HOST prima di quello e tutti i successivi; senza test riusciti tutti i backup), più un file `CONGELATA` messo a mano. Se i backup non si leggono non si cancella nessuna release. Log: i file creati a ogni avvio dopo 30 giorni (restano gli ultimi 10 per tipo), i log attivi oltre 50 MB si ruotano per copia e svuotamento tenendo 14 copie.
