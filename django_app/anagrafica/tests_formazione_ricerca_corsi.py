@@ -93,3 +93,19 @@ class RicercaCorsiTests(TestCase):
         qs = TrainingCourse.objects.all()
         attesi = [(k, e, qs.filter(cat.q_modo(m)).count()) for k, e, m in cat.MODI_CORSO]
         self.assertEqual(cat.conteggi_modi(qs), attesi)
+
+
+class BarraFiltriCorsiTests(TestCase):
+    def setUp(self):
+        self.client.force_login(get_user_model().objects.create_superuser("hr.barra", "hr-b@example.com", "pwd12345"))
+        piano = TrainingPlan.objects.create(codice="PB1", nome="Piano Barra")
+        TrainingCourse.objects.create(piano=piano, codice="99100", titolo="Corso barra", durata_ore_teorica=Decimal("1"))
+
+    def test_tendine_si_applicano_da_sole_e_azioni_in_blocco_nascoste(self):
+        html = self.client.get(reverse("anagrafica:formazione_corsi_list")).content.decode()
+        for nome in ("piano", "stato", "obbligatorio"):
+            self.assertRegex(html, rf'<select name="{nome}"[^>]*hx-trigger="change"')
+        self.assertIn("Obbligatori e facoltativi", html)
+        self.assertIn("spunta uno o più corsi", html)
+        self.assertIn('class="cl-az"', html)
+        self.assertIn(">Cerca</button>", html)

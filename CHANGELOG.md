@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione: barra dei filtri dell'elenco corsi ordinata
+- Le tendine Piano, Stato e Obbligo non tagliano più il testo (la freccia copriva la scelta) e si applicano da sole, come la ricerca: aggiornano solo i risultati. Il pulsante «Filtra» diventa «Cerca» (con un codice esatto apre la scheda del corso); «Obbligo: tutti» diventa «Obbligatori e facoltativi».
+- Pastiglie «Come si fa», «Tipo» e «Filtri attivi» allineate al bordo del pannello.
+- Azioni in blocco (tipo, validità) visibili solo con almeno un corso spuntato; prima c'è solo «spunta uno o più corsi…».
+- File: `django_app/anagrafica/templates/anagrafica/pages/formazione_corsi.html`, `partials/_formazione_corsi_risultati.html`, guida `pages/formazione_guida.html`, `core/guide_moduli/contenuti/anagrafica.py`, `docs/moduli/anagrafica.md`, test `anagrafica/tests_formazione_ricerca_corsi.py`.
+
 ### Formazione: presenze collegate alla propria iscrizione
 - `anagrafica/services/formazione_import.py` (`import_lezioni_presenze`): una presenza invariata senza iscrizione si collega all'iscrizione della stessa persona nella stessa edizione (nuovo contatore `presenze_collegate_iscrizione`, anche nel report di `import_formazione_gestionale`). Prima il collegamento avveniva solo creando o modificando la presenza, e le presenze scritte prima dell'iscrizione restavano scollegate: nella scheda iscritti la persona risultava senza presenze.
 - Migrazione `anagrafica/0284_presenze_collega_iscrizione` (solo dati): collega le presenze già esistenti senza iscrizione, solo dove l'iscrizione della stessa persona nella stessa edizione è una sola; stampa quante ne ha collegate.

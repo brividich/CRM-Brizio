@@ -47,36 +47,48 @@
     .cl-modo.sempre{background:#fff4ed;color:#b45309}.cl-modo.ONLINE{background:#f0f9ff;color:#0369a1}.cl-modo.REMOTO{background:#f5f3ff;color:#6d28d9}.cl-modo.IN_SEDE{background:#eff6ff;color:#1f6fae}
     body.theme-dark .cl-chip.on{background:#93c5fd;border-color:#93c5fd;color:#0b1220}
     body.theme-dark .cl-modo{background:rgba(255,255,255,.08);color:var(--text)}
+    /* Barra dei filtri: tendine larghe quanto il testo (la freccia non copre più la scelta), pastiglie
+       allineate al bordo del pannello, azioni in blocco solo quando c'è qualcosa di spuntato. */
+    .cl-toolbar{padding-bottom:10px}
+    .cl-toolbar select, .cl-toolbar .ts-wrapper{flex:0 0 auto;min-width:170px}
+    .cl-toolbar .ts-wrapper.cl-sel-piano, .cl-toolbar select.cl-sel-piano{min-width:230px;max-width:320px}
+    .cl-toolbar .ts-wrapper.cl-sel-obbligo, .cl-toolbar select.cl-sel-obbligo{min-width:220px}
+    .cl-toolbar .fmd-search{min-width:340px}
+    .cl-chips{padding:0 16px}
+    .cl-bulk{border-top:1px solid var(--fmd-line,#e2e8f0);margin-top:6px;padding-top:10px;padding-bottom:10px;min-height:58px}
+    .cl-bulk .cl-az{display:none;align-items:center;gap:10px;flex-wrap:wrap}
+    .cl-bulk.has-sel .cl-az{display:inline-flex}.cl-bulk.has-sel .cl-az-vuoto{display:none}
+    .cl-bulk .cl-sep{display:inline-block;width:1px;height:24px;background:var(--fmd-line,#e2e8f0)}
+    .cl-bulk select, .cl-bulk .ts-wrapper{min-width:190px}
     </style>
     <section class="fmd-panel">
-      <form method="get" class="fmd-toolbar">
+      <form method="get" class="fmd-toolbar cl-toolbar" hx-target="#cl-risultati" hx-swap="innerHTML" hx-push-url="true" hx-include="closest form" hx-indicator="#cl-attesa">
         <input type="hidden" name="modo" value="{{ filtro_modo }}"><input type="hidden" name="tipo" value="{{ filtro_tipo }}">{% if filtro_rinnovo %}<input type="hidden" name="rinnovo" value="1">{% endif %}
         <span class="fmd-search">
           <svg class="fmd-ico"><use href="#i-search"/></svg>
-          <input type="search" name="q" value="{{ q_search }}" placeholder="Cerca codice, titolo, edizione, docente, ente o piano…" autocomplete="off" aria-label="Cerca nei corsi"
-                 hx-get="{% url 'anagrafica:formazione_corsi_list' %}" hx-trigger="input changed delay:300ms" hx-include="closest form"
-                 hx-target="#cl-risultati" hx-swap="innerHTML" hx-push-url="true" hx-sync="this:replace" hx-indicator="#cl-attesa">
+          <input type="search" name="q" value="{{ q_search }}" placeholder="Cerca codice, titolo, docente, ente…" title="Cerca in codice e titolo del corso, codice edizione, docente, ente e piano" autocomplete="off" aria-label="Cerca nei corsi"
+                 hx-get="{% url 'anagrafica:formazione_corsi_list' %}" hx-trigger="input changed delay:300ms" hx-sync="this:replace">
         </span>
-        <select name="piano" class="fmd-select" aria-label="Filtra per piano formativo">
+        <select name="piano" class="fmd-select cl-sel-piano" aria-label="Filtra per piano formativo" hx-get="{% url 'anagrafica:formazione_corsi_list' %}" hx-trigger="change">
           <option value="">Tutti i piani</option>
           {% for p in piani %}
             <option value="{{ p.pk }}" {% if filtro_piano == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.nome }}</option>
           {% endfor %}
         </select>
-        <select name="stato" class="fmd-select" aria-label="Filtra per stato">
+        <select name="stato" class="fmd-select" aria-label="Filtra per stato" hx-get="{% url 'anagrafica:formazione_corsi_list' %}" hx-trigger="change">
           <option value="">Tutti gli stati</option>
           {% for code, label in STATO_CHOICES %}
             <option value="{{ code }}" {% if filtro_stato == code %}selected{% endif %}>{{ label }}</option>
           {% endfor %}
         </select>
-        <select name="obbligatorio" class="fmd-select" aria-label="Filtra per obbligatorietà">
-          <option value="">Obbligo: tutti</option>
+        <select name="obbligatorio" class="fmd-select cl-sel-obbligo" aria-label="Filtra per obbligatorietà" hx-get="{% url 'anagrafica:formazione_corsi_list' %}" hx-trigger="change">
+          <option value="">Obbligatori e facoltativi</option>
           <option value="1" {% if filtro_obbligatorio == "1" %}selected{% endif %}>Solo obbligatori</option>
           <option value="0" {% if filtro_obbligatorio == "0" %}selected{% endif %}>Solo facoltativi</option>
         </select>
         {% if filtro_attivi %}<input type="hidden" name="attivi" value="1"><span class="fmd-muted" style="font-size:12px;" title="Esclusi i corsi disattivati">Solo non disattivati</span>{% endif %}
         <span id="cl-attesa" class="fmd-muted htmx-indicator" style="font-size:12px;">Cerco…</span>
-        <button type="submit" name="vai" value="1" class="fmd-btn fmd-btn-primary" title="Con un codice esatto (corso o edizione) apre direttamente la scheda del corso"><svg class="fmd-ico"><use href="#i-filter"/></svg>Filtra</button>
+        <button type="submit" name="vai" value="1" class="fmd-btn fmd-btn-primary" title="I filtri si applicano da soli; con un codice esatto (corso o edizione) apre direttamente la scheda del corso"><svg class="fmd-ico"><use href="#i-search"/></svg>Cerca</button>
         <a href="{% url 'anagrafica:formazione_corsi_list' %}" class="fmd-btn fmd-btn-ghost">Reset</a>
         <span class="fmd-spacer"></span>
         <span id="cl-export">{% include "anagrafica/partials/_export_buttons.html" with export_key="formazione_corsi" %}</span>
@@ -94,7 +106,10 @@
 (function () {
   function conta() {
     var n = document.querySelector(".js-cl-n");
-    if (n) n.textContent = document.querySelectorAll(".js-cl-sel:checked").length + " selezionati";
+    var k = document.querySelectorAll(".js-cl-sel:checked").length;
+    if (n) n.textContent = k + (k === 1 ? " selezionato" : " selezionati");
+    var barra = document.getElementById("cl-bulk");
+    if (barra) barra.classList.toggle("has-sel", k > 0);
   }
   document.addEventListener("change", function (e) {
     var t = e.target;
