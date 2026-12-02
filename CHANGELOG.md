@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Fix: «Rivaluta» degli attestati da cartella andava in errore 500
+- Su SQL Server il ciclo con `.iterator()` e `save()` sulle stesse righe rompeva il cursore (`HY010`, «Errore nella sequenza della funzione»): con molti file la pagina della lettura dava errore 500 premendo «Rivaluta». Ora le righe si leggono prima del ciclo, anche nella lettura dei file.
+- File: `django_app/anagrafica/services/attestati_cartella.py`.
+
 ### Formazione: barra dei filtri dell'elenco corsi ordinata
 - Le tendine Piano, Stato e Obbligo non tagliano più il testo (la freccia copriva la scelta) e si applicano da sole, come la ricerca: aggiornano solo i risultati. Il pulsante «Filtra» diventa «Cerca» (con un codice esatto apre la scheda del corso); «Obbligo: tutti» diventa «Obbligatori e facoltativi».
 - Pastiglie «Come si fa», «Tipo» e «Filtri attivi» allineate al bordo del pannello.
