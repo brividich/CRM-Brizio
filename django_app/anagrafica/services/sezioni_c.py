@@ -129,7 +129,8 @@ def _ordina_per_indice(schede: list[dict], chiave: str) -> None:
 
 # ── Qualifiche ───────────────────────────────────────────────────────────────
 
-def schede_qualifiche(quals, *, oggi, soglia_30, soglia_60, prossime_per_tipo: dict, suffisso: str = "") -> list[dict]:
+def schede_qualifiche(quals, *, oggi, soglia_30, soglia_60, prossime_per_tipo: dict, suffisso: str = "",
+                      serve=None) -> list[dict]:
     """Una scheda per tipo di qualifica assegnato: valide, ≤90gg, ≤30gg, scadute (soglie uniche).
 
     Stessa classificazione dei numeri del cruscotto (``qualifiche_dashboard``):
@@ -138,10 +139,12 @@ def schede_qualifiche(quals, *, oggi, soglia_30, soglia_60, prossime_per_tipo: d
     """
     per_tipo: dict[int, dict] = {}
     for q in quals:
-        t = per_tipo.setdefault(q.tipo_id, {"tipo": q.tipo, "ok": 0, "s90": 0, "s30": 0, "ko": 0, "verifica": 0})
+        t = per_tipo.setdefault(q.tipo_id, {"tipo": q.tipo, "ok": 0, "s90": 0, "s30": 0, "ko": 0, "verifica": 0, "nr": 0})
         d = q.data_scadenza
         if d is None or d > soglia_60:
             t["ok"] += 1
+        elif serve is not None and not serve(q.legacy_anagrafica_id, q.tipo_id):
+            t["nr"] += 1  # ruolo lasciato: storico (requisiti.qualifica_da_seguire), non allarme
         elif d < oggi:
             t["ko"] += 1
         elif d <= soglia_30:
@@ -155,7 +158,7 @@ def schede_qualifiche(quals, *, oggi, soglia_30, soglia_60, prossime_per_tipo: d
     out = []
     for r in righe:
         tipo = r["tipo"]
-        tot = r["ok"] + r["s90"] + r["s30"] + r["ko"]
+        tot = r["ok"] + r["s90"] + r["s30"] + r["ko"] + r["nr"]
         sessione = prossime_per_tipo.get(tipo.pk)
         out.append(scheda(
             titolo=tipo.nome,
@@ -170,6 +173,7 @@ def schede_qualifiche(quals, *, oggi, soglia_30, soglia_60, prossime_per_tipo: d
                 pillola("fmd-c-s30", f"{r['s30']} ≤{GIORNI_URGENTE}gg") if r["s30"] else None,
                 pillola("fmd-c-s90", f"{r['s90']} ≤{GIORNI_PREAVVISO}gg") if r["s90"] else None,
                 pillola("fmd-c-mai", f"{r['verifica']} da verificare") if r["verifica"] else None,
+                pillola("fmd-c-mai", f"{r['nr']} non richiest{'a' if r['nr'] == 1 else 'e'} oggi") if r["nr"] else None,
             ],
             piede=(f"Rinnovo: sessione del {sessione.data_conseguimento:%d-%m-%Y}" if sessione
                    else "Nessuna sessione di rinnovo"),

@@ -32,6 +32,8 @@ class QualificheCertificatiTests(TestCase):
         DipendenteQualifica.objects.create(legacy_anagrafica_id=self.p.pk, tipo=self.tipo,
                                            data_conseguimento=self.oggi - timedelta(days=1200),
                                            data_scadenza=self.oggi - timedelta(days=10))
+        from .tests_qualifiche_non_richieste import richiedi
+        richiedi(self.p.pk, self.tipo)
 
     def test_pannello_rinnova_e_salvataggio_che_torna_alla_pagina(self):
         url = reverse("anagrafica:qualifica_rinnova_pannello")

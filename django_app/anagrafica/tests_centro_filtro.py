@@ -227,6 +227,8 @@ class QualificheTests(_Base):
         ieri = self.oggi - timedelta(days=1)
         for pid in (self.rossi, self.verdi):
             DipendenteQualifica.objects.create(legacy_anagrafica_id=pid, tipo=self.tipo, data_conseguimento=self.oggi - timedelta(days=400), data_scadenza=ieri)
+            from .tests_qualifiche_non_richieste import richiedi
+            richiedi(pid, self.tipo)
 
     def test_cruscotto_e_scadenzario_filtrati_con_gli_stessi_numeri(self):
         tutti = self.client.get(reverse("anagrafica:qualifiche_dashboard"))

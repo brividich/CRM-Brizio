@@ -192,9 +192,12 @@ def calcola(
     out.persone_ko = len(persone_ko)
 
     correnti, _sostituite = requisiti.qualifiche_correnti(ctx, DipendenteQualifica.objects.all(), in_forza)
+    serve = requisiti.qualifica_da_seguire(oggi, {q.legacy_anagrafica_id for q in correnti.values()})
     righe = []
     for (pid, _tipo), q in correnti.items():
         tono = _tono_scadenza(q.data_scadenza, oggi)
+        if tono and not serve(q.legacy_anagrafica_id, q.tipo_id):
+            continue  # ruolo non più ricoperto (o mai richiesta): storico, non allarme
         if tono == "ko":
             out.n_qualifiche_scadute += 1
         elif tono == "warn":

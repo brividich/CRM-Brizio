@@ -48,14 +48,17 @@ STATO_OK = ESITO_OK
 STATO_WARN = ESITO_WARN
 STATO_KO = ESITO_KO
 STATO_MANCANTE = "mancante"
+# Qualifica scaduta/in scadenza che oggi nessun requisito chiede (ruolo lasciato): storico.
+STATO_NON_RICHIESTA = "non_richiesta"
 
-_PESO_STATO = {STATO_OK: 0, STATO_MANCANTE: 1, STATO_WARN: 2, STATO_KO: 3}
+_PESO_STATO = {STATO_OK: 0, STATO_NON_RICHIESTA: 0, STATO_MANCANTE: 1, STATO_WARN: 2, STATO_KO: 3}
 
 STATO_LABEL = {
     STATO_OK: "Conforme",
     STATO_WARN: "In scadenza",
     STATO_KO: "Scaduto",
     STATO_MANCANTE: "Da acquisire",
+    STATO_NON_RICHIESTA: "Non richiesta oggi",
 }
 
 VERDETTO_LABEL = {
@@ -234,6 +237,8 @@ def _righe_qualifiche(qualifiche, oggi: date, richieste: dict[int, list[str]] | 
             ))
     for q in qualifiche:
         stato, giorni = _stato_da_scadenza(q.data_scadenza, oggi, GIORNI_PREAVVISO)
+        if stato in (STATO_KO, STATO_WARN) and q.tipo_id not in richieste:
+            stato = STATO_NON_RICHIESTA  # stessa regola di requisiti.qualifica_da_seguire
         righe.append(Riga(
             dominio="qualifiche", nome=q.tipo.nome, stato=stato,
             origini=list(richieste.get(q.tipo_id) or ["Titolo posseduto"]),
