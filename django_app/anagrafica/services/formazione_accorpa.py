@@ -125,6 +125,16 @@ def _annulla(r, tenuto, motivo: str, user, report: dict) -> None:
     report["record_annullati"] += 1
 
 
+def _caso(g, h, legacy_id, date, cosa: str, sessione=None) -> dict:
+    """Un caso da sistemare a mano, in forma leggibile in pagina (JSON-serializzabile)."""
+    return {
+        "corso_id": g.pk, "corso": g.codice, "titolo": g.titolo, "era": h.codice,
+        "legacy_id": legacy_id, "date": [f"{d:%d/%m/%Y}" for d in date if d],
+        "edizione": sessione.codice_sessione if sessione else "",
+        "sessione_id": sessione.pk if sessione else None, "cosa": cosa,
+    }
+
+
 def _scegli_tenuto(records: list):
     """Tra copie dello stesso completamento resta quella con attestato, poi con iscrizione,
     poi in un'edizione non annullata, poi la più vecchia."""
@@ -146,6 +156,7 @@ def accorpa_corsi_doppi(commit: bool = False, user=None) -> dict:
         "coppie": 0, "sessioni_spostate": 0, "sessioni_gemelle": 0, "sessioni_annullate": 0,
         "record_spostati": 0, "record_annullati": 0, "corsi_archiviati": 0,
         "persone_ricalcolate": 0, "dettaglio": [], "da_controllare": [], "avvisi": [],
+        "eseguito": commit,
     }
     with transaction.atomic():
         coppie, report["avvisi"] = trova_coppie()
@@ -177,9 +188,10 @@ def accorpa_corsi_doppi(commit: bool = False, user=None) -> dict:
                     if tenuto.pk == r.pk:
                         continue  # la copia buona è questa: la gemella perde l'altra sotto
                     if _ha_attestato(r):
-                        report["da_controllare"].append(
-                            f"corso {g.codice}, edizione {altra.codice_sessione}: completamento "
-                            f"{r.pk} con attestato, doppione del {tenuto.pk}: non annullato")
+                        report["da_controllare"].append(_caso(
+                            g, h, r.legacy_anagrafica_id, [r.data_completamento],
+                            "Ha l'attestato ma è un doppione: decidere quale copia tenere",
+                            r.sessione))
                         continue
                     _annulla(r, tenuto, MOTIVO.format(h=h.codice, g=g.codice, data=r.data_completamento),
                              user, report)
@@ -210,8 +222,10 @@ def accorpa_corsi_doppi(commit: bool = False, user=None) -> dict:
                     if r.pk == tenuto.pk:
                         continue
                     if _ha_attestato(r):
-                        report["da_controllare"].append(
-                            f"corso {g.codice}: completamento {r.pk} con attestato, doppione del {tenuto.pk}: non annullato")
+                        report["da_controllare"].append(_caso(
+                            g, h, r.legacy_anagrafica_id, [r.data_completamento],
+                            "Ha l'attestato ma è un doppione: decidere quale copia tenere",
+                            r.sessione))
                         continue
                     _annulla(r, tenuto, MOTIVO.format(h=h.codice, g=g.codice, data=r.data_completamento),
                              user, report)
@@ -223,15 +237,16 @@ def accorpa_corsi_doppi(commit: bool = False, user=None) -> dict:
                                   .filter(sessione__codice_sessione__startswith=f"{h.codice}-")
                                   .values_list("data_completamento", flat=True)))
                 if len(date) > 1:
-                    report["da_controllare"].append(
-                        f"corso {g.codice} (era {h.codice}), persona {lid}: completamenti in date diverse "
-                        f"{', '.join(f'{x:%d/%m/%Y}' for x in date)}: tenuti tutti")
+                    report["da_controllare"].append(_caso(
+                        g, h, lid, date,
+                        "Il gestionale ha date diverse: tenere quella vera, annullare le altre"))
             h.stato = "ARCHIVIATO"
             h.save(update_fields=["stato"])
             report["corsi_archiviati"] += 1
-            report["dettaglio"].append(
-                f"{h.codice} → {g.codice}: {spostati} completamenti spostati, "
-                f"{report['record_annullati'] - prima} doppioni annullati")
+            report["dettaglio"].append({
+                "da": h.codice, "a": g.codice, "corso_id": g.pk, "titolo": g.titolo,
+                "spostati": spostati, "annullati": report["record_annullati"] - prima,
+            })
         if commit:
             from .training_deadline_service import refresh_deadlines
 

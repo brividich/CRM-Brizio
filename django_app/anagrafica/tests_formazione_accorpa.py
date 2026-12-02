@@ -102,7 +102,7 @@ class AccorpaCorsiDoppiTests(TestCase):
         r = accorpa_corsi_doppi(commit=True)
 
         self.assertEqual(r["record_annullati"], 0)
-        self.assertTrue(any("date diverse" in x for x in r["da_controllare"]))
+        self.assertTrue(any("date diverse" in x["cosa"] for x in r["da_controllare"]))
 
     def test_import_dopo_l_accorpamento_scrive_nel_corso_raggruppato(self):
         self._iscritto(self.gs, 1)
@@ -123,3 +123,27 @@ class AccorpaCorsiDoppiTests(TestCase):
         self.assertEqual(report["corsi_created"], 0)
         self.assertFalse(TrainingSession.objects.filter(corso=self.h).exists())
         self.assertEqual(TrainingEmployeeRecord.objects.filter(legacy_anagrafica_id=1).count(), 1)
+
+
+class AccorpaEsitoInPaginaTests(AccorpaCorsiDoppiTests):
+    """La prova mostra l'esito come tabella nel riquadro, non come messaggio a comparsa."""
+
+    def test_prova_mostra_tabella_con_casi_da_sistemare(self):
+        from django.contrib.auth import get_user_model
+        from django.urls import reverse
+
+        user = get_user_model().objects.create_superuser("acc_esito", "a@e.t", "pwd12345")
+        self.client.force_login(user)
+        self._iscritto(self.gs, 1)
+        self._iscritto(self.hs, 1, data=date(2023, 6, 1))
+        url = reverse("anagrafica:formazione_integrita")
+
+        r = self.client.post(url, {"azione": "accorpa_prova"}, follow=True)
+
+        self.assertContains(r, "Esito della prova")
+        self.assertContains(r, "Da sistemare a mano")
+        self.assertContains(r, "01/06/2023")
+        self.assertNotContains(r, "Da controllare a mano (")
+        self.h.refresh_from_db()
+        self.assertEqual(self.h.stato, "ATTIVO")
+        self.assertNotContains(self.client.get(url), "Esito della prova")

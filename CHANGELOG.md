@@ -9,6 +9,8 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+- Formazione › Integrità dati › Corsi doppi (`views_formazione_integrita.py`, `services/formazione_accorpa.py`, `formazione_integrita.html`, comando `accorpa_corsi_doppi`, guida): l'esito di «Prova» e «Accorpa» compare nel riquadro come tabella (numeri, «Da sistemare a mano» con corso, nome della persona e link al libretto, date, cosa fare; dettaglio corso per corso), non più come messaggio a comparsa illeggibile.
+
 - `registro_log/raccoglitore.py`: il segnale di vita del raccoglitore parte prima del ricatalogo dall'archivio. Dopo un aggiornamento delle regole il ricatalogo dura fino a mezz'ora e la pagina dava il raccoglitore per spento anche se era acceso.
 
 ### Modelli di report trovati da «Cerca o vai a…» e dall'Assistente AI
