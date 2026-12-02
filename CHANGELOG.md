@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SMO: trascrizione delle SMO cartacee con la proposta dell'AI
+- Archivio cartaceo › «Da trascrivere» › «Trascrivi»: scansione e modulo affiancati. P/N e programma certi dalla cartella e dal nome del file, il resto proposto da un modello di visione sul server AI interno (le scansioni non escono dall'azienda), con i campi incerti evidenziati; chi trascrive conferma di averli confrontati col PDF e salva una SMO del portale `SMO-C-<n>` (Chiusa, Da verificare o Da eseguire, date e nomi come scritti), ricercabile in elenco, Ctrl+K, scheda P/N e assistente AI. «Salva e passa alla prossima», «Non da trascrivere» con motivo, «Correggi la trascrizione» dalla SMO. Impostazioni › «Leggi con l'AI» legge tutte le schede in background. Nuove schede Trascritte/Da trascrivere nell'archivio; l'elenco SMO cercando un testo cerca anche nelle chiuse. Migrazione `smo 0005`, setting `SMO_AI_MODELLO_VISIONE`.
+- File: `django_app/smo/lettura_ai.py` (nuovo), `smo/trascrizione.py` (nuovo), `smo/templates/smo/trascrivi.html` (nuovo), `smo/models.py`, `smo/migrations/0005_trascrizione_cartacee.py`, `smo/views.py`, `smo/urls.py`, `smo/acl_bootstrap.py`, `smo/tasks.py`, `smo/services.py`, `smo/archivio.py`, `smo/templates/smo/{archivio,impostazioni,dettaglio,_head}.html`, `smo/static/smo/css/smo.css`, `smo/guida.py`, `smo/tests.py`, `core/guide_moduli/contenuti/smo.py`, `hub_tools/schema_db.py`, `config/settings/base.py`, `docs/moduli/smo.md`.
+
 ### SMO: archivio cartaceo, PDF senza permesso sulla share
 - Aprendo un PDF dell'archivio cartaceo, se il portale web non ha la lettura sulla cartella dei disegni compare un messaggio chiaro (403) invece dell'errore 500 (in prod il web gira come hubcn, la lettura in qcluster).
 - File: `django_app/smo/views.py`, `smo/tests.py`, `core/guide_moduli/contenuti/smo.py`.

@@ -1,4 +1,4 @@
-"""Lavori django-q del modulo SMO: lettura dell'archivio cartaceo (``smo/archivio.py``)."""
+"""Lavori django-q del modulo SMO: lettura dell'archivio cartaceo (``smo/archivio.py``) e lettura con l'AI (``smo/lettura_ai.py``)."""
 from __future__ import annotations
 
 from django.core.cache import cache
@@ -32,4 +32,37 @@ def accoda_lettura() -> bool:
     if in_corso():
         return False
     async_task("smo.tasks.run_leggi_archivio", q_options={"timeout": TIMEOUT})
+    return True
+
+
+# ── Lettura con l'AI delle schede cartacee (smo/lettura_ai.py) ──────────────
+
+_BLOCCO_AI = "smo_lettura_ai_giro"
+
+
+def run_leggi_ai():
+    """Pulsante «Leggi con l'AI»: un giro di 13 minuti; se restano schede si riaccoda da solo, finché ne legge."""
+    from . import lettura_ai
+
+    if not cache.add(_BLOCCO_AI, 1, _DURATA_BLOCCO):
+        return {"saltato": "lettura con l'AI già in corso"}
+    try:
+        n = lettura_ai.leggi(MINUTI)
+    finally:
+        cache.delete(_BLOCCO_AI)
+    if n["rimaste"] and n["lette"] and not n["server"]:
+        accoda_ai()
+    return n
+
+
+def ai_in_corso() -> bool:
+    return bool(cache.get(_BLOCCO_AI))
+
+
+def accoda_ai() -> bool:
+    from django_q.tasks import async_task
+
+    if ai_in_corso():
+        return False
+    async_task("smo.tasks.run_leggi_ai", q_options={"timeout": TIMEOUT})
     return True

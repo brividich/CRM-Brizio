@@ -752,3 +752,196 @@ class ArchivioCartaceoTest(SmoBase):
         self.assertTrue(risorse_rag.chunk_consentito("smocarta:1#0", frozenset({"smo:*"})))
         self.assertFalse(risorse_rag.chunk_consentito("smocarta:1#0", frozenset({"risorsa:1"})))
         self.assertFalse(risorse_rag.chunk_consentito("smo:1#0", frozenset()))
+
+
+class TrascrizioneCartaceeTest(ArchivioCartaceoTest):
+    """Lettura con l'AI (risposta del modello finta) e trascrizione in SMO del portale, con la conferma umana."""
+
+    RISPOSTA_AI = {
+        "redattore": "ROSSI", "articolo": "PN-A1", "denominazione": "FLANGIA", "esp": "2",
+        "motivazione": "CAMBIO ESP", "attrezzatura_spuntata": False, "attrezzatura_utensili": None,
+        "programma_spuntato": True, "programma": "DM3-0112-PAG.2", "ciclo_spuntato": False, "ciclo_fasi": "null",
+        "allegati": "VEDI DISEGNO", "note": None, "descrizione": "AGGIUNTO RACCORDO R2",
+        "data_redattore": "29/01/2020", "firma_redattore": True, "data_esecutore": "15/02/20",
+        "firma_esecutore": True, "timbro_esecutore": "CNO T000", "metodo_controllo": None,
+        "data_cqu": "18/02/20", "firma_cqu": True, "timbro_cqu": "", "revisione_modulo": "MOD. 003 - SMO - Rev. 3",
+        "incerti": ["programma (testo)", "data_esecutore", "inventata"],
+    }
+
+    def _leggi_ai(self):
+        from unittest import mock
+
+        from django.test import override_settings
+
+        from . import lettura_ai
+
+        with override_settings(SMO_AI_MODELLO_VISIONE="modello-prova", OLLAMA_BASE_URL="http://ai.invalid"), \
+                mock.patch.object(lettura_ai, "_chiedi", return_value=dict(self.RISPOSTA_AI)) as chiedi:
+            n = lettura_ai.leggi(5)
+        return n, chiedi
+
+    def test_normalizza_tiene_solo_chiavi_note_e_date_sicure(self):
+        from . import lettura_ai
+
+        p = lettura_ai.normalizza({**self.RISPOSTA_AI, "estranea": "x"})
+        self.assertNotIn("estranea", p)
+        self.assertEqual(p["ciclo_fasi"], "")                          # «null» scritto come testo
+        self.assertEqual((p["data_redattore"], p["data_redattore_iso"]), ("29/01/2020", "2020-01-29"))
+        self.assertEqual(p["data_esecutore_iso"], "2020-02-15")
+        self.assertEqual(p["incerti"], ["programma", "data_esecutore"])
+        self.assertEqual(lettura_ai._data("31/02/2020"), "")
+        self.assertEqual(lettura_ai._data("12/12/2999"), "")
+
+    def test_lettura_ai_salva_solo_la_proposta(self):
+        from .models import SchedaModifica, SmoCartacea
+
+        self._leggi()
+        n, chiedi = self._leggi_ai()
+        presenti = SmoCartacea.objects.filter(presente=True).count()
+        self.assertEqual((n["lette"], n["rimaste"]), (presenti, 0))
+        c = SmoCartacea.objects.get(nome_file="DM3-0112-R0-2.pdf")
+        self.assertEqual((c.proposta["denominazione"], c.proposta_modello), ("FLANGIA", "modello-prova"))
+        self.assertFalse(SchedaModifica.objects.exists())               # nessuna SMO senza una persona
+        self.assertIn("schede lette con modello-prova", SmoImpostazioni.attuali().ai_esito)
+        # Giro successivo: niente da rileggere.
+        n, chiedi = self._leggi_ai()
+        self.assertEqual(n["lette"], 0)
+        chiedi.assert_not_called()
+
+    def test_server_ai_spento_non_segna_le_schede(self):
+        from unittest import mock
+
+        from django.test import override_settings
+
+        from . import lettura_ai
+        from .models import SmoCartacea
+
+        self._leggi()
+        SmoCartacea.objects.filter(nome_file="MK1-0001-R0-1.pdf").delete()   # file rotto: errore prima di chiedere
+        with override_settings(SMO_AI_MODELLO_VISIONE="m", OLLAMA_BASE_URL="http://ai.invalid"), \
+                mock.patch.object(lettura_ai, "_chiedi", side_effect=lettura_ai.ServerNonRaggiungibile("rifiutata")):
+            n = lettura_ai.leggi(5)
+        self.assertEqual(n["lette"], 0)
+        self.assertIn("non raggiungibile", n["server"])
+        self.assertFalse(SmoCartacea.objects.filter(proposta_il__isnull=False).exists())
+
+    def _dati(self, **extra):
+        d = {"pn": "PN-A1", "esponente": "2", "denominazione": "FLANGIA", "redattore_nome": "ROSSI",
+             "mod_programma": "on", "programma": "DM3-0112-R0-2", "motivazione": "CAMBIO ESP",
+             "descrizione": "AGGIUNTO RACCORDO R2", "data_redattore": "2020-01-29", "data_esecutore": "2020-02-18",
+             "eseguita_da_nome": "CNO T000", "data_cqu": "2020-02-18", "stato": "CHIUSA", "controllata": "on",
+             "azione": "salva"}
+        d.update(extra)
+        return d
+
+    def test_trascrivi_crea_la_smo_dopo_la_conferma(self):
+        from django.utils import timezone
+
+        from .models import SchedaModifica, SmoCartacea
+
+        self._leggi()
+        self._leggi_ai()
+        c = SmoCartacea.objects.get(nome_file="DM3-0112-R0-2.pdf")
+        url = reverse("smo:archivio_trascrivi", args=[c.pk])
+        self.client.force_login(self.lettore)
+        self.assertEqual(self.client.get(url).status_code, 403)          # chi vede soltanto non trascrive
+        self.client.force_login(self.redattore)
+        r = self.client.get(url)
+        self.assertContains(r, 'value="DM3-0112-R0-2"')                   # dal nome del file, non dall'AI
+        self.assertNotContains(r, 'value="DM3-0112-PAG.2"')                # il campo resta quello certo
+        self.assertContains(r, "smo-da-dubbio")                           # data esecutore incerta per l'AI
+        self.assertContains(r, 'value="FLANGIA"')
+        self.assertContains(r, "il nome del file dice «DM3-0112-R0-2»")      # l'AI legge un altro programma
+        # Senza la conferma non salva.
+        r = self.client.post(url, self._dati(controllata=""))
+        self.assertContains(r, "Conferma di aver controllato")
+        self.assertFalse(SchedaModifica.objects.exists())
+        r = self.client.post(url, self._dati())
+        smo = SchedaModifica.objects.get()
+        self.assertRedirects(r, reverse("smo:dettaglio", args=[smo.pk]), fetch_redirect_response=False)
+        self.assertEqual((smo.numero, smo.stato, smo.anno), (f"SMO-C-{c.pk:04d}", "CHIUSA", 2020))
+        self.assertEqual(timezone.localtime(smo.eseguita_il).date().isoformat(), "2020-02-18")
+        self.assertEqual((smo.redattore_id, smo.redattore_nome, smo.esito_verifica), (None, "ROSSI", "CONFORME"))
+        c.refresh_from_db()
+        self.assertEqual((c.scheda_id, c.trascritta_da_id), (smo.pk, self.redattore.pk))
+        self.assertIn("Trascritta dalla SMO cartacea", smo.eventi.get().testo)
+        r = self.client.get(reverse("smo:dettaglio", args=[smo.pk]))
+        self.assertContains(r, "Trascritta dalla SMO cartacea")
+        self.assertContains(r, "firmata sulla scheda cartacea")
+        # Le SMO del portale continuano la loro numerazione.
+        from . import services as sv
+
+        self.assertEqual(sv._prossimo_numero(2020), 1)
+        # Ricerca: elenco SMO (anche chiuse se si cerca un testo) e archivio.
+        self.assertContains(self.client.get(reverse("smo:elenco"), {"q": "RACCORDO"}), smo.numero)
+        self.assertContains(self.client.get(reverse("smo:archivio"), {"vista": "trascritte", "q": "raccordo"}),
+                            smo.numero)
+        # Correzione: stessa SMO, evento in cronologia.
+        self.client.post(url, self._dati(descrizione="AGGIUNTI RACCORDI R2"))
+        smo.refresh_from_db()
+        self.assertEqual((SchedaModifica.objects.count(), smo.descrizione), (1, "AGGIUNTI RACCORDI R2"))
+        self.assertTrue(smo.eventi.filter(tipo="MODIFICATA").exists())
+
+    def test_regole_della_trascrizione(self):
+        from .models import SchedaModifica, SmoCartacea
+
+        self._leggi()
+        c = SmoCartacea.objects.get(nome_file="FORO NON SEMPRE PASSANTE.pdf")
+        url = reverse("smo:archivio_trascrivi", args=[c.pk])
+        self.client.force_login(self.redattore)
+        r = self.client.get(url)
+        self.assertContains(r, "L'AI non l'ha ancora letta")
+        self.assertNotContains(r, 'name="programma" value=')               # nessun programma inventato
+        r = self.client.post(url, self._dati(programma="", data_cqu=""))
+        self.assertContains(r, "serve la data del CQU")
+        r = self.client.post(url, self._dati(motivazione="", descrizione="", programma=""))
+        self.assertContains(r, "Non da trascrivere")
+        self.assertFalse(SchedaModifica.objects.exists())
+        # Da eseguire: niente date di esecuzione/verifica anche se compilate.
+        self.client.post(url, self._dati(stato="DA_ESEGUIRE", programma=""))
+        smo = SchedaModifica.objects.get()
+        self.assertEqual((smo.stato, smo.eseguita_il, smo.verificata_il), ("DA_ESEGUIRE", None, None))
+
+    def test_scarta_e_tab(self):
+        from .models import SmoCartacea
+
+        self._leggi()
+        c = SmoCartacea.objects.get(nome_file="DM3-0112-R0-2_1.pdf")
+        self.client.force_login(self.redattore)
+        url = reverse("smo:archivio_trascrivi", args=[c.pk])
+        self.client.post(url, {"azione": "scarta", "motivo": ""})
+        c.refresh_from_db()
+        self.assertEqual(c.scartata_motivo, "")
+        r = self.client.post(url, {"azione": "scarta", "motivo": "seconda scansione della stessa scheda"})
+        c.refresh_from_db()
+        self.assertEqual(c.scartata_motivo, "seconda scansione della stessa scheda")
+        self.assertEqual(r.status_code, 302)
+        self.client.get(r["Location"])                                   # consuma il messaggio di conferma
+        r = self.client.get(reverse("smo:archivio"), {"vista": "trascrivere"})
+        self.assertNotContains(r, "DM3-0112-R0-2_1.pdf")
+        self.assertContains(r, "Trascrivi")
+        # Il pulsante della lettura con l'AI: solo con «SMO - Impostazioni».
+        self.assertIn(self.client.post(reverse("smo:archivio_ai_leggi")).status_code, (302, 403))
+        self.client.force_login(self.lettore)
+        self.assertEqual(self.client.post(reverse("smo:archivio_ai_leggi")).status_code, 403)
+        self.client.force_login(self.admin)
+        from unittest import mock
+
+        from django.test import override_settings
+
+        with override_settings(SMO_AI_MODELLO_VISIONE="m", OLLAMA_BASE_URL="http://ai.invalid"), \
+                mock.patch("smo.tasks.accoda_ai", return_value=True) as accoda:
+            self.assertEqual(self.client.post(reverse("smo:archivio_ai_leggi")).status_code, 302)
+        accoda.assert_called_once()
+        self.assertContains(self.client.get(reverse("smo:impostazioni")), "Lettura con l'AI della scrittura a mano")
+
+    def test_rilettura_archivio_non_tocca_la_trascrizione(self):
+        from .models import SchedaModifica, SmoCartacea
+
+        self._leggi()
+        c = SmoCartacea.objects.get(nome_file="DM3-0112-R0-2.pdf")
+        self.client.force_login(self.redattore)
+        self.client.post(reverse("smo:archivio_trascrivi", args=[c.pk]), self._dati())
+        self._leggi()
+        c.refresh_from_db()
+        self.assertEqual(c.scheda_id, SchedaModifica.objects.get().pk)

@@ -71,7 +71,7 @@ def _filtra(request):
     f = {k: (g.get(k) or "").strip() for k in ("q", "stato", "origine", "tipo", "priorita", "esecutore", "da", "a",
                                                 "scadute", "pn", "nc")}
     if not f["stato"]:
-        f["stato"] = "aperte"
+        f["stato"] = "tutte" if f["q"] else "aperte"   # chi cerca un testo lo cerca anche nelle chiuse
     if f["stato"] == "aperte":
         qs = qs.filter(stato__in=SMO.STATI_APERTI)
     elif f["stato"] in S.values:
@@ -444,8 +444,12 @@ def dettaglio(request, pk: int):
             puo_segnare_azione = nc_views._permessi(request, smo.nc_azione.nc)["modifica"]
         except Exception:
             puo_segnare_azione = False
+    from .models import SmoCartacea, nome_utente
+
+    cartacea = SmoCartacea.objects.select_related("trascritta_da").filter(scheda=smo).first()
     passi = [
-        ("Redatta", smo.creata_il, smo.nome_redattore, True),
+        ("Trascritta dal cartaceo", smo.creata_il, nome_utente(cartacea.trascritta_da), True) if cartacea
+        else ("Redatta", smo.creata_il, smo.nome_redattore, True),
         ("Emessa", smo.emessa_il, smo.nome_redattore if smo.emessa_il else "", bool(smo.emessa_il)),
         ("Eseguita", smo.eseguita_il, smo.nome_eseguita_da, bool(smo.eseguita_il)),
         ("Verificata CQU", smo.verificata_il if smo.stato == S.CHIUSA else None,
@@ -463,14 +467,15 @@ def dettaglio(request, pk: int):
         eventi=list(smo.eventi.select_related("utente")[:60]), allegati=list(smo.allegati.select_related("caricato_da")),
         passi=passi, passo_corrente={S.BOZZA: 1, S.DA_ESEGUIRE: 2, S.DA_VERIFICARE: 3}.get(smo.stato, -1),
         puo_segnare_azione=puo_segnare_azione, altre=altre, oggi=timezone.localdate(),
-        url_pn=_url_pn(smo.pn),
+        url_pn=_url_pn(smo.pn), cartacea=cartacea,
+        puo_trascrivere=_puo_trascrivere(p),
         opzioni_firma=firme.opzioni(request.user) if firma_serve else [], usa_totp=usa_totp(request.user),
-        firme_caselle=firme_caselle, caselle_mod003=_caselle(smo, firme_caselle),
+        firme_caselle=firme_caselle, caselle_mod003=_caselle(smo, firme_caselle, cartacea=bool(cartacea)),
         firme_storico=list(smo.firme.select_related("ruolo").order_by("firmata_il")),
     ))
 
 
-def _caselle(smo, firmate: dict) -> list:
+def _caselle(smo, firmate: dict, *, cartacea: bool = False) -> list:
     """(nome, firma con timbro o None, testo per le SMO firmate prima delle firme con timbro)."""
     from . import firme
 
@@ -482,8 +487,11 @@ def _caselle(smo, firmate: dict) -> list:
     out = []
     for c in firme.C:
         quando, chi = prima[c]
-        pre = (f"{chi} · {timezone.localtime(quando):%d/%m/%Y %H:%M} · firmata nel portale senza timbro"
-               if quando and c.value not in firmate else "")
+        if cartacea:  # sulla carta c'è solo il giorno: niente ora
+            pre = f"{chi or 'firma'} · {timezone.localtime(quando):%d/%m/%Y} · firmata sulla scheda cartacea" if quando else ""
+        else:
+            pre = (f"{chi} · {timezone.localtime(quando):%d/%m/%Y %H:%M} · firmata nel portale senza timbro"
+                   if quando and c.value not in firmate else "")
         out.append((c.label, firmate.get(c.value), pre))
     return out
 
@@ -676,12 +684,16 @@ def impostazioni(request):
     else:
         form = ImpostazioniForm(instance=imp)
     from . import archivio as arch
+    from . import lettura_ai
     from . import tasks as smo_tasks
 
     return render(request, "smo/impostazioni.html", _ctx(request, "impostazioni", form=form,
                                                          ruoli_campi=[form[c] for c in form.RUOLI], imp=imp,
                                                          archivio_radice=arch.radice(),
-                                                         archivio_in_corso=smo_tasks.in_corso()))
+                                                         archivio_in_corso=smo_tasks.in_corso(),
+                                                         ai_attiva=lettura_ai.attiva(), ai_modello=lettura_ai.modello(),
+                                                         ai_in_corso=smo_tasks.ai_in_corso(),
+                                                         ai_da_leggere=lettura_ai.da_leggere().count()))
 
 
 # ── Archivio cartaceo (SMO scansionate nella cartella dei disegni) ───────────
@@ -693,23 +705,37 @@ def archivio(request):
     from .models import SmoCartacea
 
     g = request.GET
-    vista = "controllare" if g.get("vista") == "controllare" else "tutte"
+    vista = g.get("vista") if g.get("vista") in ("trascrivere", "trascritte", "controllare") else "tutte"
     q = (g.get("q") or "").strip()[:100]
     tipo = g.get("tipo") if g.get("tipo") in SmoCartacea.Tipo.values else ""
-    base = SmoCartacea.objects.all()
-    da_controllare = base.filter(Q(presente=False) | ~Q(problemi=""))
-    qs = da_controllare if vista == "controllare" else base.filter(presente=True)
+    base = SmoCartacea.objects.select_related("scheda")
+    presenti = base.filter(presente=True)
+    viste = {
+        "tutte": presenti,
+        "trascrivere": presenti.filter(scheda__isnull=True, scartata_motivo=""),
+        "trascritte": base.filter(scheda__isnull=False),
+        "controllare": base.filter(Q(presente=False) | ~Q(problemi="")),
+    }
+    qs = viste[vista]
     if q:
-        qs = qs.filter(Q(pn__icontains=q) | Q(programma__icontains=q) | Q(nome_file__icontains=q))
+        qs = qs.filter(Q(pn__icontains=q) | Q(programma__icontains=q) | Q(nome_file__icontains=q)
+                       | Q(scheda__descrizione__icontains=q) | Q(scheda__motivazione__icontains=q)
+                       | Q(scheda__denominazione__icontains=q))
     if tipo:
         qs = qs.filter(tipo=tipo)
-    qs = qs.order_by("pn", "programma", "nome_file")
+    if vista == "trascrivere":   # prima quelle con la proposta dell'AI pronta
+        from django.db.models import Case, IntegerField, Value, When
+
+        qs = qs.annotate(_pronta=Case(When(proposta_il__isnull=False, proposta_errore="", then=Value(0)),
+                                      default=Value(1), output_field=IntegerField())).order_by("_pronta", "pn", "nome_file")
+    else:
+        qs = qs.order_by("pn", "programma", "nome_file")
     pagina = pagina_elenco(request, qs)
     imp = SmoImpostazioni.attuali()
     return render(request, "smo/archivio.html", _ctx(
         request, "archivio", pagina=pagina, totale=pagina.paginator.count, vista=vista, q=q, tipo=tipo,
-        tipi=SmoCartacea.Tipo.choices, n_tutte=base.filter(presente=True).count(), n_controllare=da_controllare.count(),
-        n_pn=base.filter(presente=True).values("pn").distinct().count(),
+        tipi=SmoCartacea.Tipo.choices, conteggi={k: v.count() for k, v in viste.items()},
+        n_pn=presenti.values("pn").distinct().count(), puo_trascrivere=_puo_trascrivere(sv.permessi(request)),
         radice=arch.radice(), imp=imp, query=_query_senza(request, "page"),
     ))
 
@@ -774,6 +800,98 @@ def archivio_leggi(request):
     else:
         messages.info(request, "La lettura dell'archivio è già in corso.")
     return redirect(reverse("smo:impostazioni") + "#archivio")
+
+
+@login_required
+@require_POST
+def archivio_ai_leggi(request):
+    if not sv.permessi(request).impostazioni:
+        return HttpResponseForbidden("Serve il permesso «SMO - Impostazioni».")
+    from . import lettura_ai
+    from . import tasks as smo_tasks
+
+    if not lettura_ai.attiva():
+        messages.error(request, "Lettura con l'AI spenta: servono la cartella dell'archivio e il modello "
+                                "(SMO_AI_MODELLO_VISIONE).")
+    elif smo_tasks.accoda_ai():
+        messages.success(request, "Lettura con l'AI avviata: circa mezzo minuto per scheda, continua da sola fino "
+                                  "alla fine. Le proposte compaiono in «Da trascrivere» man mano.")
+    else:
+        messages.info(request, "La lettura con l'AI è già in corso.")
+    return redirect(reverse("smo:impostazioni") + "#archivio")
+
+
+def _puo_trascrivere(p) -> bool:
+    return p.redige or p.impostazioni
+
+
+@login_required
+def archivio_trascrivi(request, pk: int):
+    """PDF a sinistra, modulo a destra: dati certi + proposta dell'AI, confermati da chi trascrive."""
+    from . import lettura_ai
+    from . import trascrizione as tr
+    from .models import SmoCartacea
+
+    p = sv.permessi(request)
+    if not _puo_trascrivere(p):
+        return HttpResponseForbidden("Trascrive chi redige le SMO (Impostazioni SMO › Redattore) o chi ha "
+                                     "«SMO - Impostazioni».")
+    c = get_object_or_404(SmoCartacea.objects.select_related("scheda", "trascritta_da"), pk=pk)
+    iniziali, fonte = tr.iniziali(c)
+    if request.method == "POST":
+        azione = request.POST.get("azione") or ""
+        if azione == "scarta":
+            motivo = (request.POST.get("motivo") or "").strip()[:300]
+            if c.scheda_id:
+                messages.error(request, "Questa scansione è già trascritta: correggi la SMO invece di scartarla.")
+            elif not motivo:
+                messages.error(request, "Scrivi perché non va trascritta (es. non è una SMO, doppione, illeggibile).")
+            else:
+                c.scartata_motivo = motivo
+                c.save(update_fields=["scartata_motivo"])
+                messages.success(request, f"{c.nome_file}: segnata come non da trascrivere.")
+                nxt = tr.prossima(c)
+                return redirect("smo:archivio_trascrivi", nxt.pk) if nxt else redirect(
+                    reverse("smo:archivio") + "?vista=trascrivere")
+            return redirect("smo:archivio_trascrivi", c.pk)
+        if azione == "ripristina":
+            c.scartata_motivo = ""
+            c.save(update_fields=["scartata_motivo"])
+            return redirect("smo:archivio_trascrivi", c.pk)
+        if azione == "rileggi":
+            if not lettura_ai.attiva():
+                messages.error(request, "Lettura con l'AI spenta.")
+            else:
+                try:
+                    lettura_ai.leggi_una(c)
+                    messages.success(request, "Proposta dell'AI aggiornata." if not c.proposta_errore
+                                     else f"L'AI non è riuscita a leggerla: {c.proposta_errore}")
+                except lettura_ai.ServerNonRaggiungibile as e:
+                    messages.error(request, f"Server AI non raggiungibile: {e}")
+            return redirect("smo:archivio_trascrivi", c.pk)
+        form = tr.TrascrizioneForm(request.POST)
+        if form.is_valid():
+            smo = tr.salva(c, form.cleaned_data, request.user, request=request)
+            messages.success(request, f"{smo.numero} salvata dalla scansione {c.nome_file}.")
+            if azione == "salva_prossima":
+                nxt = tr.prossima(c)
+                if nxt:
+                    return redirect("smo:archivio_trascrivi", nxt.pk)
+            return redirect("smo:dettaglio", smo.pk)
+    else:
+        form = tr.TrascrizioneForm(initial=iniziali)
+    for nome, f in form.fields.items():
+        if fonte.get(nome):
+            f.widget.attrs["class"] = (f.widget.attrs.get("class", "") + f" smo-da-{fonte[nome]}").strip()
+    prop = c.proposta or {}
+    return render(request, "smo/trascrivi.html", _ctx(
+        request, "archivio", c=c, form=form, fonte=fonte, prop=prop, ai_attiva=lettura_ai.attiva(),
+        discordanze=[] if c.scheda_id else tr.discordanze(c),
+        firme_lette=[("Redattore", prop.get("data_redattore"), prop.get("firma_redattore")),
+                     ("Esecutore", prop.get("data_esecutore"), prop.get("firma_esecutore")),
+                     ("CQU", prop.get("data_cqu"), prop.get("firma_cqu"))] if prop else [],
+        n_da_trascrivere=SmoCartacea.objects.filter(presente=True, scheda__isnull=True, scartata_motivo="").count(),
+    ))
 
 
 @login_required

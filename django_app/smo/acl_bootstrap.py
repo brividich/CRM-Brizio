@@ -23,7 +23,7 @@ from core.acl_bootstrap_base import run_bootstrap
 logger = logging.getLogger(__name__)
 
 MODULE = "smo"
-_BOOTSTRAP_CACHE_KEY = "smo_acl_bootstrap_v5"
+_BOOTSTRAP_CACHE_KEY = "smo_acl_bootstrap_v6"
 
 PERM_VIEW = "smo.schede.view"
 PERM_IMPOSTAZIONI = "smo.impostazioni.manage"
@@ -57,6 +57,9 @@ _ROUTE_BINDINGS = {
     "smo:archivio_file": PERM_VIEW,
     "smo:impostazioni": PERM_IMPOSTAZIONI,
     "smo:archivio_leggi": PERM_IMPOSTAZIONI,
+    "smo:archivio_ai_leggi": PERM_IMPOSTAZIONI,
+    # Trascrivere: la vista chiede anche il ruolo Redattore o «SMO - Impostazioni».
+    "smo:archivio_trascrivi": PERM_VIEW,
 }
 
 _DEFAULT_TUTTI = {

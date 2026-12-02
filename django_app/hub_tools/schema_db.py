@@ -113,6 +113,13 @@ CONNESSIONI_ESTERNE: list[dict] = [
         "controllo": "Impostazioni SMO › Archivio cartaceo: esito dell'ultima lettura («Cartella dell'archivio non raggiungibile» se manca l'accesso).",
     },
     {
+        "nome": "Server AI interno: lettura delle SMO cartacee scritte a mano",
+        "cosa": "Il modello di visione su Ollama (rete interna) guarda la scansione di ogni SMO cartacea non trascritta e propone i campi del MOD.003 (smo_smocartacea.proposta). È solo una proposta: diventa una SMO (smo_schedamodifica SMO-C-…, collegata da smo_smocartacea.scheda) quando una persona la confronta con il PDF e salva. Le immagini non escono dall'azienda.",
+        "chi": "SMO → Archivio cartaceo › Da trascrivere › Trascrivi; Impostazioni SMO › Lettura con l'AI.",
+        "config": "OLLAMA_BASE_URL, SMO_AI_MODELLO_VISIONE (default qwen3-vl:8b-instruct; vuoto = spenta); lavoro django-q smo.tasks.run_leggi_ai dal pulsante «Leggi con l'AI» (giri di 13 minuti, si riaccoda finché ne restano).",
+        "controllo": "Impostazioni SMO › Lettura con l'AI: esito dell'ultimo giro («server AI non raggiungibile» se Ollama non risponde).",
+    },
+    {
         "nome": "Cartella di rete degli attestati (Formazione)",
         "cosa": "Cartella di rete indicata da chi carica (es. l'archivio storico dei corsi sicurezza). L'HUB la legge soltanto, su richiesta: elenca PDF e immagini, ne legge il testo (OCR per le scansioni) e, dopo la conferma, copia i file nel box documenti del dipendente. Tabelle anagrafica_attestaticartellalotto, anagrafica_attestaticartellariga (anteprima) e anagrafica_attestaticartellaregola (sottocartella → corso).",
         "chi": "Impostazioni anagrafica › Attestati da cartella.",
