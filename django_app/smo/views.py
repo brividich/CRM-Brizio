@@ -720,7 +720,7 @@ def archivio(request):
     if q:
         qs = qs.filter(Q(pn__icontains=q) | Q(programma__icontains=q) | Q(nome_file__icontains=q)
                        | Q(scheda__descrizione__icontains=q) | Q(scheda__motivazione__icontains=q)
-                       | Q(scheda__denominazione__icontains=q))
+                       | Q(scheda__denominazione__icontains=q) | Q(testo_ai__icontains=q))
     if tipo:
         qs = qs.filter(tipo=tipo)
     if vista == "trascrivere":   # prima quelle con la proposta dell'AI pronta
@@ -731,6 +731,12 @@ def archivio(request):
     else:
         qs = qs.order_by("pn", "programma", "nome_file")
     pagina = pagina_elenco(request, qs)
+    if q:   # perché è uscita: il pezzo del testo letto dall'AI, se il P/N/programma/file non bastano a spiegarlo
+        from .lettura_ai import estratto
+
+        for s in pagina:
+            gia = any(q.lower() in (x or "").lower() for x in (s.pn, s.programma, s.nome_file))
+            s.estratto_ai = "" if gia or s.scheda_id else estratto(s.testo_ai, q)
     imp = SmoImpostazioni.attuali()
     return render(request, "smo/archivio.html", _ctx(
         request, "archivio", pagina=pagina, totale=pagina.paginator.count, vista=vista, q=q, tipo=tipo,

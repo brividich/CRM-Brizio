@@ -286,3 +286,6 @@ body.theme-dark .smo-trascrivi-pdf, body.theme-dark .smo-conferma { background:v
 body.theme-dark i.smo-da-certo, body.theme-dark .smo-form .smo-da-certo { background:#173a24 !important; }
 body.theme-dark i.smo-da-ai, body.theme-dark .smo-form .smo-da-ai { background:#3a3215 !important; }
 body.theme-dark i.smo-da-dubbio, body.theme-dark .smo-form .smo-da-dubbio { background:#4a2a14 !important; }
+/* Ricerca nell'archivio: pezzo del testo letto dall'AI (non controllato) */
+.smo-estratto-ai { margin-top:4px; font-size:12px; color:#475467; line-height:1.4; }
+.smo-tag-ai { display:inline-block; padding:0 6px; border-radius:6px; background:#fff4e5; color:#9a5b00; font-size:11px; font-weight:600; }
