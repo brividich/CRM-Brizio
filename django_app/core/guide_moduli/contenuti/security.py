@@ -279,6 +279,10 @@ GUIDA = {
                     "Report dei gruppi per mail: Impostazioni › «Report mensile dei gruppi mail» (accendi e scegli i canali): "
                     "il giorno 1 del mese, dalle 7, arriva l'Excel dei membri con entrate e uscite del mese prima.",
                     "«Modifiche ai gruppi»: chi è entrato o uscito da un gruppo tra una lettura e l'altra, per 7, 30, 90 o 365 giorni.",
+                    "«MOD.177»: il foglio «E-mail gruppi e liste distribuzione» pubblicato in PDF su SharePoint. Spunta gruppi, caselle "
+                    "condivise (con «Chi la usa», scelto a mano) e alias, imposta la cartella con il link e accendi l'aggiornamento "
+                    "automatico: dopo la lettura del mattino il file si sovrascrive solo se qualcosa è cambiato. La revisione si cambia a mano "
+                    "solo quando cambia il modello; «Anteprima PDF», «Pubblica ora» e lo storico delle pubblicazioni sono nella pagina.",
                     "Alla scheda si arriva anche dal nome dell'utente nella scheda PC e in Dispositivi, dal pannello VPN, da Registro accessi › "
                     "Persona o PC, dalla scheda del dipendente in Anagrafica e da «Cerca o vai a…» (Ctrl+K).",
                 ]),

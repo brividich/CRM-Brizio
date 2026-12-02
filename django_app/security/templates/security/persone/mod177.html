@@ -1,0 +1,169 @@
+{% extends "security/_base_soc.html" %}
+
+{% block title %}MOD.177 E-mail gruppi e liste distribuzione | Security Center AI{% endblock %}
+{% block page_marker %}Persone{% endblock %}
+{% block page_title %}MOD.177 · E-mail gruppi e liste distribuzione{% endblock %}
+
+{% block soc_content %}
+<section class="sec-panel">
+  <div class="m177-stato">
+    <div>
+      <strong>Rev. {{ imp.rev }}</strong>{% if imp.data_rev %} del {{ imp.data_rev }}{% endif %} · file «{{ nome_file }}»
+      {% if imp.cartella_url %} in <a href="{{ imp.cartella_url }}" target="_blank" rel="noopener">{{ imp.cartella|default:"radice della raccolta" }}</a>{% else %} · <span class="sec-badge warning">cartella SharePoint non impostata</span>{% endif %}
+      <br><span class="sec-muted sec-small">
+        {% if ultima %}Ultima pubblicazione il {{ ultima.quando|date:"d/m/Y H:i" }}{% if ultima.web_url %} · <a href="{{ ultima.web_url }}" target="_blank" rel="noopener">apri il file</a>{% endif %}.{% else %}Mai pubblicato.{% endif %}
+        {% if imp.attivo %}Aggiornamento automatico acceso: dopo la lettura delle 06:35, se in un indirizzo scelto cambia qualcosa, il file viene sovrascritto.{% else %}Aggiornamento automatico spento: il file cambia solo con «Pubblica ora».{% endif %}
+        Scelti {{ n_scelti }} indirizz{{ n_scelti|pluralize:"o,i" }} e {{ n_alias_scelti }} alias.
+      </span>
+    </div>
+    <div class="m177-azioni">
+      <a class="sec-button" href="{% url 'security:persone_mod177_pdf' %}" target="_blank" rel="noopener">Anteprima PDF</a>
+      {% if can_manage %}
+        <form method="post">{% csrf_token %}<input type="hidden" name="azione" value="pubblica"><button class="sec-button-primary" type="submit">Pubblica ora</button></form>
+        <form method="post">{% csrf_token %}<input type="hidden" name="azione" value="pubblica"><input type="hidden" name="forza" value="1"><button class="sec-button" type="submit" title="Sovrascrive il file anche se il contenuto non è cambiato">Ripubblica comunque</button></form>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+{% if can_manage %}
+<section class="sec-panel" style="margin-top:12px">
+  <details{% if not imp.cartella_url %} open{% endif %}>
+    <summary><strong>Cartella, revisione e aggiornamento automatico</strong></summary>
+    <form method="post" class="m177-form">{% csrf_token %}
+      <input type="hidden" name="azione" value="destinazione">
+      <label>Cartella SharePoint <input type="url" name="link" required placeholder="incolla il link della cartella, della raccolta o del file attuale" value="{{ imp.cartella_url }}"></label>
+      <button class="sec-button" type="submit">Imposta cartella</button>
+    </form>
+    <form method="post" class="m177-form">{% csrf_token %}
+      <input type="hidden" name="azione" value="impostazioni">
+      <label class="m177-check"><input type="checkbox" name="attivo" value="1"{% if imp.attivo %} checked{% endif %}> Aggiorna il file da solo dopo ogni lettura, se qualcosa è cambiato</label>
+      <label>Revisione <input type="number" name="rev" min="0" max="999" value="{{ imp.rev }}" style="width:5em"></label>
+      <label>Nome del file <input type="text" name="nome_file" value="{{ imp.nome_file_modello }}" maxlength="200" style="min-width:340px"></label>
+      <label>Azienda nell'intestazione <input type="text" name="azienda" value="{{ imp.azienda }}" maxlength="120"></label>
+      <button class="sec-button-primary" type="submit">Salva</button>
+    </form>
+    <p class="sec-muted sec-small">La revisione non avanza da sola: cambiala solo quando cambia il modello del foglio (la data della revisione si aggiorna con lei). Nel nome del file <code>{rev}</code> diventa il numero di revisione: con una revisione nuova nasce un file nuovo e quello vecchio resta nella cartella.</p>
+  </details>
+</section>
+{% endif %}
+
+<form method="post">{% csrf_token %}
+<input type="hidden" name="azione" value="scelte">
+<section class="sec-panel" style="margin-top:12px">
+  <div class="m177-testa">
+    <h2 class="m177-h2">Gruppi e liste di distribuzione</h2>
+  </div>
+  <div class="sec-table-wrap">
+    <table class="sec-table" id="m177-gruppi">
+      <thead><tr><th>Nel MOD.177</th><th>Indirizzo</th><th>Nome</th><th>Tipo</th><th>Membri</th></tr></thead>
+      <tbody>
+      {% for g in gruppi %}
+        <tr>
+          <td><input type="checkbox" name="gruppo" value="{{ g.pk }}"{% if g.nel_mod177 %} checked{% endif %}{% if not can_manage %} disabled{% endif %} aria-label="{{ g.email }} nel MOD.177"></td>
+          <td><a href="{% url 'security:persona_gruppo' g.pk %}"><strong>{{ g.email }}</strong></a></td>
+          <td>{{ g.nome }}</td>
+          <td>{{ g.get_tipo_display }}</td>
+          <td>{{ g.membri_n }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="sec-empty">Nessun gruppo con indirizzo mail: la lettura dei gruppi non è ancora stata fatta.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="sec-panel" style="margin-top:12px">
+  <div class="m177-testa">
+    <h2 class="m177-h2">Caselle condivise</h2>
+  </div>
+  <p class="sec-muted sec-small">Account senza licenza o classificati «Casella condivisa o sala». Chi può aprire una casella condivisa non è esposto da Microsoft Graph: scegli tu chi la usa, ed è quello che compare nel foglio.</p>
+  <div class="sec-table-wrap">
+    <table class="sec-table" id="m177-caselle">
+      <thead><tr><th>Nel MOD.177</th><th>Indirizzo</th><th>Nome</th><th>Chi la usa</th></tr></thead>
+      <tbody>
+      {% for u in caselle %}
+        <tr>
+          <td><input type="hidden" name="casella_vista" value="{{ u.pk }}"><input type="checkbox" name="casella" value="{{ u.pk }}"{% if u.nel_mod177 %} checked{% endif %}{% if not can_manage %} disabled{% endif %} aria-label="{{ u.email }} nel MOD.177"></td>
+          <td><a href="{% url 'security:persona_utente' u.pk %}"><strong>{{ u.email }}</strong></a></td>
+          <td>{{ u.nome }}</td>
+          <td style="min-width:320px">
+            <input type="hidden" name="usata_da_vista_{{ u.pk }}" value="1">
+            <select name="usata_da_{{ u.pk }}" multiple{% if not can_manage %} disabled{% endif %} aria-label="Chi usa {{ u.email }}" placeholder="Scegli le persone">
+              {% for p in persone %}<option value="{{ p.pk }}"{% if p in u.mod177_usata_da.all %} selected{% endif %}>{{ p.nome }}</option>{% endfor %}
+            </select>
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4" class="sec-empty">Nessuna casella senza licenza trovata.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="sec-panel" style="margin-top:12px">
+  <div class="m177-testa">
+    <h2 class="m177-h2">Alias</h2>
+  </div>
+  <p class="sec-muted sec-small">Gli indirizzi in più di caselle e gruppi, letti da Microsoft 365 (esclusi quelli *.onmicrosoft.com). Spunta quelli da mostrare nella sezione ALIAS del foglio.</p>
+  <div class="sec-table-wrap">
+    <table class="sec-table" id="m177-alias">
+      <thead><tr><th>Nel MOD.177</th><th>Alias</th><th>Arriva a</th></tr></thead>
+      <tbody>
+      {% for a in alias %}
+        <tr>
+          <td><input type="checkbox" name="alias" value="{{ a.chiave }}"{% if a.scelto %} checked{% endif %}{% if not can_manage %} disabled{% endif %} aria-label="Alias {{ a.alias }}"></td>
+          <td><strong>{{ a.alias }}</strong></td>
+          <td>{{ a.principale }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="3" class="sec-empty">Nessun alias letto.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% if can_manage %}
+<div class="m177-salva"><button class="sec-button-primary" type="submit">Salva la scelta</button> <span class="sec-muted sec-small">Il file non cambia subito: si aggiorna alla prossima lettura (con l'aggiornamento automatico acceso) o con «Pubblica ora».</span></div>
+{% endif %}
+</form>
+
+<section class="sec-panel" style="margin-top:12px">
+  <h2 class="m177-h2">Storico delle pubblicazioni</h2>
+  <div class="sec-table-wrap">
+    <table class="sec-table">
+      <thead><tr><th>Quando</th><th>Esito</th><th>Rev.</th><th>Indirizzi</th><th>File</th><th>Da</th><th>Dettaglio</th></tr></thead>
+      <tbody>
+      {% for p in storico %}
+        <tr>
+          <td class="sec-nowrap">{{ p.quando|date:"d/m/Y H:i" }}</td>
+          <td><span class="sec-badge {% if p.esito == 'pubblicato' %}success{% elif p.esito == 'errore' %}high{% else %}info{% endif %}">{{ p.get_esito_display }}</span></td>
+          <td>{{ p.rev }}</td>
+          <td>{{ p.indirizzi }}</td>
+          <td class="sec-small">{% if p.web_url %}<a href="{{ p.web_url }}" target="_blank" rel="noopener">{{ p.nome_file }}</a>{% else %}{{ p.nome_file }}{% endif %}</td>
+          <td class="sec-small">{% if p.manuale %}{{ p.utente|default:"a mano" }}{% else %}automatico{% endif %}</td>
+          <td class="sec-small">{{ p.messaggio }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7" class="sec-empty">Nessuna pubblicazione.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<style>
+  .m177-stato{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+  .m177-azioni{display:flex;gap:8px;flex-wrap:wrap}
+  .m177-azioni form{margin:0}
+  .m177-form{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin:10px 0}
+  .m177-form label{display:flex;flex-direction:column;gap:4px;font-size:.85rem}
+  .m177-form input[type=url]{min-width:520px}
+  .m177-form .m177-check{flex-direction:row;align-items:center}
+  .m177-testa{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  .m177-h2{font-size:1rem;margin:0 0 8px}
+  .m177-salva{position:sticky;bottom:0;padding:10px 0;background:var(--sec-bg, #fff);z-index:2}
+</style>
+{% endblock %}
