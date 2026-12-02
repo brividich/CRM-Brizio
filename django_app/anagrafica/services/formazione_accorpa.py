@@ -125,6 +125,73 @@ def _annulla(r, tenuto, motivo: str, user, report: dict) -> None:
     report["record_annullati"] += 1
 
 
+def _righe_toccate(coppie):
+    """Querysets di tutte le righe che l'accorpamento può modificare."""
+    from anagrafica.models import DipendenteQualifica
+    from anagrafica.models_formazione import (
+        TrainingCourse,
+        TrainingEmployeeRecord,
+        TrainingEnrollment,
+        TrainingSession,
+    )
+
+    corsi = {c.pk for coppia in coppie for c in coppia}
+    sessioni = TrainingSession.objects.filter(corso_id__in=corsi)
+    record = TrainingEmployeeRecord.tutti.filter(corso_id__in=corsi)
+    return [
+        TrainingCourse.objects.filter(pk__in=corsi),
+        sessioni,
+        TrainingEnrollment.objects.filter(sessione__in=sessioni),
+        record,
+        DipendenteQualifica.objects.filter(record_formazione_id__in=record.values("pk")),
+    ]
+
+
+def _fotografa(coppie, user):
+    """Foto delle righe prima di accorparle: «Ripristina com'era» le riscrive tali e quali."""
+    from django.core import serializers
+
+    from anagrafica.models_formazione import TrainingEmployeeRecord, TrainingSnapshot
+
+    oggetti = [o for qs in _righe_toccate(coppie) for o in qs.order_by("pk")]
+    corsi = {c.pk for coppia in coppie for c in coppia}
+    persone = sorted(set(TrainingEmployeeRecord.tutti.filter(corso_id__in=corsi)
+                         .values_list("legacy_anagrafica_id", flat=True)) - {None})
+    return TrainingSnapshot.objects.create(
+        tipo=TrainingSnapshot.TIPO_ACCORPA,
+        descrizione=f"Prima di accorpare {len(coppie)} corsi doppi",
+        dati=serializers.serialize("json", oggetti),
+        n_righe=len(oggetti),
+        persone=",".join(str(p) for p in persone),
+        creato_da=user if getattr(user, "pk", None) else None,
+    )
+
+
+def ripristina_snapshot(snapshot, user=None) -> dict:
+    """Riscrive le righe della foto com'erano e ricalcola le scadenze delle persone toccate."""
+    from django.core import serializers
+
+    if snapshot.ripristinato_il:
+        raise ValueError("Questa foto è già stata ripristinata.")
+    n = 0
+    with transaction.atomic():
+        for d in serializers.deserialize("json", snapshot.dati):
+            d.save()
+            n += 1
+        snapshot.ripristinato_il = timezone.now()
+        snapshot.ripristinato_da = user if getattr(user, "pk", None) else None
+        snapshot.save(update_fields=["ripristinato_il", "ripristinato_da"])
+    from .training_deadline_service import refresh_deadlines
+
+    persone = [int(x) for x in snapshot.persone.split(",") if x.strip().isdigit()]
+    for lid in persone:
+        try:
+            refresh_deadlines(legacy_id=lid)
+        except Exception:
+            logger.exception("Ricalcolo scadenze dopo ripristino fallito per %s", lid)
+    return {"righe": n, "persone": len(persone)}
+
+
 def _caso(g, h, legacy_id, date, cosa: str, sessione=None) -> dict:
     """Un caso da sistemare a mano, in forma leggibile in pagina (JSON-serializzabile)."""
     return {
@@ -161,6 +228,8 @@ def accorpa_corsi_doppi(commit: bool = False, user=None) -> dict:
     with transaction.atomic():
         coppie, report["avvisi"] = trova_coppie()
         report["coppie"] = len(coppie)
+        if commit and coppie:
+            report["snapshot_id"] = _fotografa(coppie, user).pk
         persone: set[int] = set()
         for h, g in coppie:
             prima = report["record_annullati"]

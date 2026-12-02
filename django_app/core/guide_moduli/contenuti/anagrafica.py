@@ -776,7 +776,8 @@ GUIDA = {
                     "Integrità dati → completamenti con data futura: «Porta alla data reale» o «Annulla con motivo».",
                     "Integrità dati → «Corsi doppi»: corsi ricreati col codice del gestionale mentre le loro edizioni stanno "
                     "in un corso raggruppato. «Prova» mostra cosa farebbe; «Accorpa i corsi doppi» sposta le edizioni, "
-                    "annulla con il motivo i completamenti doppi (non quelli con attestato), archivia il corso doppio.",
+                    "annulla con il motivo i completamenti doppi (non quelli con attestato), archivia il corso doppio. "
+                    "Prima salva una foto dei dati: «Ripristina com'era» riporta tutto indietro (solo l'ultima foto, una volta).",
                     "Copertura: definizione unica di obbligo e schede delle pagine di copertura; soglie 30/90 giorni.",
                 ]),
             ],
