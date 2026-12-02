@@ -236,3 +236,25 @@ body.theme-dark .soc-module .soc-selbar { background: var(--surface, #111827); }
 /* Pannello ticket: cambio di stato */
 .soc-drawer .pv-status { margin-top: 8px; align-items: center; }
 .soc-drawer .pv-status input[type="text"] { flex: 1 1 12em; min-width: 0; }
+
+/* Barra azioni in blocco con pannello a tendina (02/12/2026): numero, «Azioni ▾», «Annulla selezione». */
+.soc-module .soc-selbar { flex-wrap: nowrap; justify-content: space-between; max-width: 640px; margin-left: auto; margin-right: auto; }
+.soc-module .soc-selbar [data-bulk-clear] { margin-left: auto; }
+.soc-module .soc-selmenu { position: relative; }
+.soc-module .soc-selmenu-pannello { position: absolute; left: 0; bottom: calc(100% + 12px); z-index: 40; width: min(440px, 92vw); display: grid; gap: 12px; padding: 16px; border: 1px solid var(--border, #e2e8f0); border-top: 3px solid var(--accent); border-radius: 12px; background: var(--card-bg, #fff); box-shadow: 0 18px 40px rgba(15, 23, 42, .22); }
+.soc-module .soc-selmenu-pannello[hidden] { display: none; }
+body.theme-dark .soc-module .soc-selmenu-pannello { background: var(--surface, #111827); border-color: rgba(148, 163, 184, .25); border-top-color: var(--accent); }
+.soc-module .soc-selmenu-campo { display: grid; gap: 4px; margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
+.soc-module .soc-selmenu-campo[hidden] { display: none; }
+.soc-module .soc-selmenu-campo em { font-style: normal; font-weight: 400; }
+.soc-module .soc-selbar .soc-selmenu-campo select, .soc-module .soc-selbar .soc-selmenu-campo input[type="text"] { width: 100%; max-width: none; min-width: 0; flex: none; }
+.soc-module .soc-selmenu-estendi { display: grid; gap: 6px; margin: 0; padding: 10px 12px; border: 1px solid var(--border, #e2e8f0); border-radius: 10px; }
+.soc-module .soc-selmenu-estendi[hidden] { display: none; }
+body.theme-dark .soc-module .soc-selmenu-estendi { border-color: rgba(148, 163, 184, .25); }
+.soc-module .soc-selmenu-estendi legend { padding: 0 4px; font-size: var(--fs-sm); font-weight: 600; }
+.soc-module .soc-selmenu-estendi label { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); cursor: pointer; }
+.soc-module .soc-selmenu-estendi label:has(input:disabled) { opacity: .55; cursor: default; }
+.soc-module .soc-selmenu-estendi p { margin: 4px 0 0; }
+.soc-module .soc-selmenu-n { color: var(--text-muted, #64748b); font-variant-numeric: tabular-nums; }
+.soc-module .soc-selmenu-piede { display: flex; justify-content: flex-end; gap: 8px; }
+.soc-module .soc-selmenu-piede [data-bulk-go] { margin-left: 0; }

@@ -4,7 +4,7 @@ import uuid
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.db.models import Count, Q
-from django.http import HttpResponseForbidden
+from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -29,6 +29,7 @@ from .services.cases import (
     set_case_status,
     toggle_task,
 )
+from .services import alert_estendi
 from .services.investigation import playbook
 
 # Azioni di stato proposte nella scheda, nell'ordine in cui servono.
@@ -306,6 +307,17 @@ def case_task_delete(request, pk, task_id):
     return redirect("security:case_detail", pk=pk)
 
 
+def alerts_bulk_estendi(request):
+    """Per la barra delle azioni: quanti alert attivi sono uguali o simili ai selezionati (JSON)."""
+    ids = _parse_ids(request.GET.getlist("alert_ids"))
+    alerts = list(SecurityAlert.objects.filter(pk__in=ids).select_related("source", "event"))
+    if not alerts:
+        return JsonResponse({"uguali": 0, "simili": 0, "max_pk": 0, "candidati": alert_estendi.CANDIDATI})
+    dati = alert_estendi.estensione(alerts)
+    return JsonResponse({"uguali": len(dati["uguali"]), "simili": len(dati["simili"]), "max_pk": dati["max_pk"],
+                         "candidati": alert_estendi.CANDIDATI})
+
+
 @require_POST
 def alerts_bulk(request):
     """Azioni sugli alert selezionati nella coda: presa in carico, chiusura, caso."""
@@ -318,6 +330,11 @@ def alerts_bulk(request):
     action = request.POST.get("action", "")
     actor = actor_name(request.user)
     reason = request.POST.get("reason", "").strip()
+    # «Applica anche a»: gli alert uguali o simili ai selezionati, fino al più recente che la persona ha contato.
+    includi = request.POST.get("includi", "")
+    if includi in alert_estendi.MODI:
+        max_pk = request.POST.get("max_pk", "")
+        alerts = alert_estendi.con_estensione(alerts, includi, max_pk=int(max_pk) if max_pk.isdigit() else None)
 
     if action == "open_case":
         case = open_case_from_alerts(alerts, user=request.user, title=request.POST.get("title", ""), assignee=request.user)

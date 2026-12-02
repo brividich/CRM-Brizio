@@ -74,6 +74,7 @@ urlpatterns = [
     path("alerts/<int:pk>/simili/chiudi/", _guard(views_live.alert_simili_chiudi), name="alert_simili_chiudi"),
     path("panoramica/sintesi/", views.overview_brief, name="overview_brief"),
     path("alerts/bulk/", _guard(views_cases.alerts_bulk), name="alerts_bulk"),
+    path("alerts/bulk/estendi/", _guard(views_cases.alerts_bulk_estendi), name="alerts_bulk_estendi"),
     # Eventi ingeriti: tutti, anche quelli giudicati «a posto»; promozione ad alert (allarme mancato)
     path("eventi/", views_events.events_list, name="events"),
     path("eventi/<int:pk>/", views_events.event_detail, name="event_detail"),

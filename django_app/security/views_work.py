@@ -22,7 +22,7 @@ from .models import (
     SoftwareInstallation,
 )
 from .permissions import can_view_security_center
-from .services import soc_settings
+from .services import alert_estendi, soc_settings
 from .services.configuration import can_configure_soc, can_manage_security_config
 from .templatetags.security_i18n import ui_label
 
@@ -189,7 +189,7 @@ def segnalazioni(request):
             {"value": "tutte", "label": "Tutte", "active": stato == "tutte"},
         ],
         "gravita_choices": svc.GRAVITA,
-        "ticket_stati": _stati_ticket_bulk(), "incident_stati": SecurityIncident.STATUS_CHOICES,
+        "ticket_stati": _stati_ticket_bulk(), "estendi_candidati": alert_estendi.CANDIDATI, "incident_stati": SecurityIncident.STATUS_CHOICES,
         "pagina_prec": link(page=page.previous_page_number()) if page.has_previous() else "",
         "pagina_succ": link(page=page.next_page_number()) if page.has_next() else "",
     })
