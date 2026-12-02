@@ -788,31 +788,18 @@ def api_evento_delete(request, item_id: int | None = None):
 # ─────────────────────────────────────────────────────────────────────────────
 
 def corsi_nel_periodo(legacy_anagrafica_id, d_start, d_end) -> list[dict]:
-    """Sessioni di formazione (non annullate) del dipendente che toccano [d_start, d_end].
+    """Corsi ancora da frequentare del dipendente con lezioni in [d_start, d_end].
 
     Usata dall'API JSON ``api_check_corsi`` e dai controlli HTMX del form di richiesta.
+    Regole (corsi online, già completati, giorni di lezione) in
+    ``_helpers._sessioni_formazione_nel_periodo``.
     """
-    try:
-        from anagrafica.models_formazione import TrainingEnrollment, TrainingSession
-    except Exception:
-        return []
-    sess_ids = list(
-        TrainingEnrollment.objects
-        .filter(legacy_anagrafica_id=legacy_anagrafica_id)
-        .values_list("sessione_id", flat=True)
-    )
-    if not sess_ids:
-        return []
-    qs = (
-        TrainingSession.objects
-        .select_related("corso")
-        .filter(pk__in=sess_ids, data_inizio__lte=d_end, data_fine__gte=d_start)
-        .exclude(stato="ANNULLATA")
-        .order_by("data_inizio")
-    )
+    per_dip = _helpers._sessioni_formazione_nel_periodo({legacy_anagrafica_id}, d_start, d_end)
     conflicts = []
-    for s in qs:
-        first_overlap = max(s.data_inizio, d_start)
+    for s, giorni_lezione in per_dip.get(int(legacy_anagrafica_id), ()):
+        first_overlap = _helpers._primo_giorno_corso(s, giorni_lezione, d_start, d_end)
+        if first_overlap is None:
+            continue
         conflicts.append({
             "date":          first_overlap.strftime("%Y-%m-%d"),
             "date_label":    first_overlap.strftime("%d-%m-%Y"),
