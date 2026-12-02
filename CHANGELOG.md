@@ -9,6 +9,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione: «Attestati da cartella», dipendente in blocco
+- `views_attestati_cartella.py` (`_assegna`), `formazione_attestati_cartella_lotto.html`: «Sui file selezionati» assegna anche il **Dipendente** a più file in un colpo (insieme o no a corso, data, tipo); dipendente non in anagrafica rifiutato. Guida, Centro guide, `docs/moduli/anagrafica.md`, test `test_dipendente_a_piu_file`.
+
 ### Formazione: «Attestati da cartella» in Impostazioni e azioni in blocco
 - Pagina di una lettura (`views_attestati_cartella.py`, `formazione_attestati_cartella_lotto.html`): filtro per tipo (Attestato, Registro o test, Nomina, Altro); «Sui file selezionati» assegna Corso, Data del corso e/o Tipo (azione `assegna`, audit `attestati_cartella_assegna`), anche a «tutti i N file di questo filtro» (`_righe_scelte`, vale anche per Escludi / Rimetti in valutazione). Tipo diverso da Attestato = fuori dal caricamento; data futura rifiutata; i caricati non si toccano.
 - La pagina esce dal menu Competenze › Formazione (migrazione `anagrafica/0283_attestati_cartella_fuori_menu`, spegne la voce della 0278) e dai pulsanti di Dashboard formazione e Attestati sicurezza: si apre da Impostazioni anagrafica › Altre pagine (`impostazioni.html`, `views/configurazione.py`, solo con il permesso di modifica della formazione); «← Impostazioni» nella pagina.

@@ -658,7 +658,7 @@ GUIDA = {
                     "Se c'è solo l'anno nel nome del file, vale la data del completamento già registrato in quell'anno; altrimenti la data va indicata.",
                     "«Completamenti senza attestato» (pagina principale) e la colonna «Attestato» nella scheda del corso mostrano i file che mancano.",
                     "In blocco: filtra per esito, tipo, sottocartella o ricerca, spunta i file (o «tutti i N file di questo filtro») e in "
-                    "«Sui file selezionati» assegna Corso, Data del corso e/o Tipo; i campi vuoti non cambiano, un tipo diverso da "
+                    "«Sui file selezionati» assegna Dipendente, Corso, Data del corso e/o Tipo; i campi vuoti non cambiano, un tipo diverso da "
                     "Attestato toglie il file dal caricamento.",
                 ]),
             ],
