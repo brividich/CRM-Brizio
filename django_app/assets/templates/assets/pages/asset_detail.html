@@ -1173,6 +1173,7 @@
             {% endif %}
           {% endif %}
 
+          <datalist id="doc-sottocartelle-{{ asset.id }}">{% for sotto in doc_sottocartelle %}<option value="{{ sotto }}">{% endfor %}</datalist>
           {% for spec in doc_category_specs %}
             {% with key=spec.code label=spec.label %}
             <div class="af-doc-body" data-doc-panel="{{ key }}" {% if not forloop.first %}style="display:none;"{% endif %}>
@@ -1209,6 +1210,7 @@
               </form>
               {% if spec.count or spec.scope == "asset" and can_manage_asset_doc_folders %}
               <div class="af-doc-strumenti">
+                {% if spec.count %}<span class="af-doc-peso" title="Peso reale dei file della cartella">{{ spec.count }} file{% if spec.peso %} · {{ spec.peso }}{% endif %}</span>{% endif %}
                 {% if spec.count %}<a class="af-btn" href="{% url 'assets:asset_document_folder_zip' asset.id key %}" title="Scarica tutti i file di «{{ label }}» in un unico file ZIP">Scarica ZIP ({{ spec.count }})</a>{% endif %}
                 {% if spec.scope == "asset" and can_manage_asset_doc_folders %}
                   <details class="af-doc-rinomina">
@@ -1222,19 +1224,38 @@
                     </form>
                   </details>
                 {% endif %}
-                {% if spec.count and can_manage_asset_doc_folders and doc_category_specs|length > 1 %}
-                  <form method="post" class="af-doc-sposta" id="sposta-{{ key }}">
-                    {% csrf_token %}
-                    <input type="hidden" name="action" value="sposta_documenti">
-                    <label for="sposta-dest-{{ key }}">Sposta i selezionati in</label>
-                    <select id="sposta-dest-{{ key }}" name="destinazione" required>
-                      <option value="">— cartella —</option>
+              </div>
+              {% endif %}
+              {% if spec.spostabili and can_manage_asset_doc_folders %}
+                {% comment %}Barra «Sposta»: si spuntano i file nelle tabelle qui sotto (anche più sottocartelle insieme), poi si sceglie dove: cartella, sottocartella (esistente o nuova), altro asset. Ogni scelta lasciata su «uguale» non cambia.{% endcomment %}
+                <form method="post" class="af-doc-sposta" id="sposta-{{ key }}" data-sposta-form>
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="sposta_documenti">
+                  <span class="af-doc-sposta-conta" data-sposta-conta>Spunta i file qui sotto per spostarli</span>
+                  <label>Cartella
+                    <select name="destinazione" data-no-search>
+                      <option value="">resta in «{{ label }}»</option>
                       {% for altra in doc_category_specs %}{% if altra.code != key %}<option value="{{ altra.code }}">{{ altra.label }}</option>{% endif %}{% endfor %}
                     </select>
-                    <button class="af-btn af-btn-secondary" type="submit">Sposta</button>
-                  </form>
-                {% endif %}
-              </div>
+                  </label>
+                  <label>Sottocartella
+                    <select name="sottocartella_modo" data-sposta-modo data-no-search>
+                      <option value="uguale">resta la stessa</option>
+                      <option value="radice">nessuna (file singoli)</option>
+                      <option value="altra">scegli o crea…</option>
+                    </select>
+                  </label>
+                  <input type="text" name="sottocartella" list="doc-sottocartelle-{{ asset.id }}" maxlength="200" placeholder="es. 2026 o 2026/Gennaio" aria-label="Sottocartella di destinazione" hidden data-sposta-sotto>
+                  <label>Asset
+                    <select name="asset_destinazione" data-sposta-asset>
+                      <option value="">questo asset</option>
+                      {% for altro in doc_asset_stessa_categoria %}<option value="{{ altro.id }}">{{ altro.name }}{% if altro.asset_tag %} ({{ altro.asset_tag }}){% endif %}</option>{% endfor %}
+                      <option value="altro">altro asset (scrivi il codice)…</option>
+                    </select>
+                  </label>
+                  <input type="text" name="asset_codice" maxlength="60" placeholder="codice asset" aria-label="Codice dell'asset di destinazione" hidden data-sposta-codice>
+                  <button class="af-btn af-btn-secondary" type="submit" data-sposta-btn disabled>Sposta</button>
+                </form>
               {% endif %}
               {% if spec.altri_spostabili and can_manage_asset_doc_folders %}
                 <details class="af-doc-portaqui">
@@ -1275,8 +1296,26 @@
                     <details class="af-acc af-doc-group" data-af-acc="doc:{{ asset.id }}:{{ key }}:{{ group.folder|default:'-' }}"{% if not group.folder and groups|length == 1 %} open{% endif %}>
                       <summary>
                         <span class="af-acc-label af-doc-group-label">{% if group.folder %}&#128193; {{ group.folder }}{% else %}File singoli{% endif %}</span>
-                        <span class="af-acc-count">{{ group.documents|length }}</span>
+                        <span class="af-acc-count">{{ group.documents|length }}{% if group.peso %} · {{ group.peso }}{% endif %}</span>
                       </summary>
+                      {% if can_manage_asset_doc_folders and spec.spostabili %}
+                        <div class="af-doc-group-strumenti">
+                          <label class="af-doc-sel"><input type="checkbox" data-sel-gruppo><span>Seleziona tutti i file {% if group.folder %}di «{{ group.folder }}»{% else %}singoli{% endif %}</span></label>
+                          {% if group.folder %}
+                            <details class="af-doc-rinomina">
+                              <summary class="af-btn">Rinomina sottocartella</summary>
+                              <form method="post">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="rinomina_sottocartella">
+                                <input type="hidden" name="cartella" value="{{ key }}">
+                                <input type="hidden" name="vecchio" value="{{ group.folder }}">
+                                <input type="text" name="nuovo" value="{{ group.folder }}" maxlength="200" required aria-label="Nuovo nome della sottocartella">
+                                <button class="af-btn af-btn-secondary" type="submit">Salva</button>
+                              </form>
+                            </details>
+                          {% endif %}
+                        </div>
+                      {% endif %}
                       <div class="af-table-wrap">
                         <table class="af-table af-doc-table">
                           <thead>
@@ -1644,6 +1683,36 @@
     });
   }
 
+  document.querySelectorAll("[data-sposta-form]").forEach(function (form) {
+    var conta = form.querySelector("[data-sposta-conta]");
+    var bottone = form.querySelector("[data-sposta-btn]");
+    var modo = form.querySelector("[data-sposta-modo]");
+    var sotto = form.querySelector("[data-sposta-sotto]");
+    var asset = form.querySelector("[data-sposta-asset]");
+    var codice = form.querySelector("[data-sposta-codice]");
+    var caselle = function () { return document.querySelectorAll('input[name="document_ids"][form="' + form.id + '"]'); };
+    var aggiorna = function () {
+      var n = Array.prototype.filter.call(caselle(), function (c) { return c.checked; }).length;
+      bottone.disabled = n === 0;
+      bottone.textContent = n ? "Sposta " + n + (n === 1 ? " file" : " file") : "Sposta";
+      conta.textContent = n ? n + (n === 1 ? " file selezionato" : " file selezionati") : "Spunta i file qui sotto per spostarli";
+    };
+    document.addEventListener("change", function (ev) {
+      if (ev.target && ev.target.getAttribute && ev.target.getAttribute("form") === form.id) { aggiorna(); }
+    });
+    modo.addEventListener("change", function () { sotto.hidden = modo.value !== "altra"; sotto.required = modo.value === "altra"; if (!sotto.hidden) { sotto.focus(); } });
+    asset.addEventListener("change", function () { codice.hidden = asset.value !== "altro"; codice.required = asset.value === "altro"; if (!codice.hidden) { codice.focus(); } });
+    aggiorna();
+  });
+  document.querySelectorAll("[data-sel-gruppo]").forEach(function (tutti) {
+    tutti.addEventListener("change", function () {
+      var gruppo = tutti.closest("details");
+      gruppo.querySelectorAll('input[name="document_ids"]').forEach(function (c) {
+        c.checked = tutti.checked;
+        c.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+    });
+  });
   document.querySelectorAll("[data-portaqui-tutti]").forEach(function (tutti) {
     tutti.addEventListener("change", function () {
       const box = tutti.closest("fieldset");

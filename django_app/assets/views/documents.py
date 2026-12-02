@@ -10,7 +10,8 @@ from pathlib import Path
 
 from django.contrib.auth.decorators import login_required
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
-from django.shortcuts import get_object_or_404, render
+from django.contrib import messages
+from django.shortcuts import get_object_or_404, redirect, render
 
 from core.public_headers import risposta_pubblica
 from core.audit import log_action
@@ -319,13 +320,23 @@ def asset_document_folder_zip(request, id: int, slug: str):
     """Tutti i file di una cartella documento dell'asset in un unico ZIP."""
     from django.utils.text import slugify
 
-    from ..services.documenti_asset import zip_cartella
+    from ..services.archivio_documenti import ZIP_MAX_BYTES, formatta_peso
+    from ..services.documenti_asset import ZipTroppoGrande, zip_cartella
 
     asset = get_object_or_404(Asset, pk=id)
     if not _can_download_asset_document(request):
         return render(request, "core/pages/forbidden.html", status=403)
-    contenuto, n = zip_cartella(asset, slug)
+    try:
+        contenuto, n = zip_cartella(asset, slug)
+    except ZipTroppoGrande as exc:
+        messages.error(
+            request,
+            f"La cartella pesa {formatta_peso(exc.peso)}: lo ZIP si prepara fino a {formatta_peso(ZIP_MAX_BYTES)}. "
+            "Scarica le sottocartelle o i file uno per uno.",
+        )
+        return redirect("assets:asset_view", id=asset.id)
     if not n:
+        contenuto.close()
         return HttpResponse("Nessun file in questa cartella.", status=404)
     log_action(
         request,
@@ -334,7 +345,6 @@ def asset_document_folder_zip(request, id: int, slug: str):
         {"asset_id": asset.id, "category": slug, "file": n, "esito": "success"},
     )
     nome = f"{slugify(asset.name)[:60] or 'asset'}-{slug}.zip"
-    response = HttpResponse(contenuto, content_type="application/zip")
-    response["Content-Disposition"] = f'attachment; filename="{nome}"'
+    response = FileResponse(contenuto, as_attachment=True, filename=nome, content_type="application/zip")
     response["X-Content-Type-Options"] = "nosniff"
     return response

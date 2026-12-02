@@ -349,6 +349,17 @@ Le scelte per asset stanno in `Asset.extra_columns["_cartelle_documenti"]` (`ass
 
 Dal 01/12 anche il tab **Cartelle documento** di `/assets/impostazioni/` gestisce le cartelle del solo asset (`AssetDocumentFolder`): nel form di aggiunta «Per chi vale» (`asset_id`, vuoto = tutta la categoria) e, per categoria, la tabella «Cartelle di un solo asset» (asset, documenti, Rinomina, Disattiva/Riattiva se vuota; azioni `rename_asset_own_document_folder`, `toggle_asset_own_document_folder`). Una cartella di categoria non può più avere lo slug di una cartella di un asset della categoria.
 
+### Archivio documenti: peso, foto, cifratura a blocchi, spostamenti completi (02/12)
+
+- **Spostamento** (`services/documenti_asset.sposta`): cartella, sottocartella (`sottocartella_modo` uguale/radice/altra + `sottocartella`) e altro asset (`asset_destinazione` o `asset_codice`); sul destinatario la cartella compare con `cartelle_asset.assicura_cartella` e il file su disco passa in `assets_documents/<id asset>/`. `rinomina_sottocartella` (azione scheda `rinomina_sottocartella`). Barra «Sposta» unica per cartella con «Seleziona tutti i file di …» per sottocartella.
+- **Peso e impronta**: `AssetDocument.size_bytes` (in chiaro) e `sha256` (del file come caricato, migrazione 0178). Peso per cartella e sottocartella nella scheda; un file già sull'asset non si ricarica.
+- **Foto**: JPEG oltre 800 KB ridotte al caricamento (2560 px, qualità 85, EXIF/GPS tolti, solo se −10%); `services/archivio_documenti.py`.
+- **Percorso su disco**: `assets_documents/<id asset>/<data>_<token>_<nome>` (prima codice asset e cartella).
+- **Cifratura** (`core/encrypted_storage.py`, tutti gli storage privati): nuovo formato `NCENC2` AES-256-GCM a blocchi da 1 MiB, chiave derivata (HKDF) da `DOCUMENT_ENCRYPTION_KEY`, lettura/scrittura in streaming e `size()` in chiaro; `NCENC1` (Fernet, +33%) resta leggibile. `encrypt_bytes`/`decrypt_bytes`/`rotate_bytes`/`is_encrypted` gestiscono entrambi.
+- **ZIP cartella** in file temporaneo a pezzi (memoria costante), tetto 1 GB (`ZIP_MAX_BYTES`).
+- **Impostazioni › Archivio documenti** (`?tab=archivio`): stato, «Avvia ottimizzazione» (django-q a lotti da 90 s, stato in cache `assets:archivio_documenti:ottimizzazione`), copie doppie, file orfani (più vecchi di 1 ora). `post_delete` di AssetDocument toglie il file (anche eliminando l'asset).
+- Regole sui nomi delle cartelle in un punto solo: `cartelle_asset.conflitto_cartella_asset` / `conflitto_cartella_categoria`.
+
 ### Documenti: sposta, ZIP, scadenza, ricerca; nuovo asset come questo (24/11)
 
 `assets/services/documenti_asset.py`: `sposta`, `zip_cartella` (URL `assets:asset_document_folder_zip` `/assets/view/<id>/documenti/<slug>/zip/`, binding regex nella migrazione 0175, in `_PAGINE_ASSET_PER_ID`), `stato_scadenza` (preavviso 30 giorni) e `stato_sds_per_prodotti` (etichetta SDS nell'elenco). `AssetDocument.data_scadenza` (migrazione 0175) alimenta `deadline_feed.KIND_DOCUMENT` → Scadenzario asset (scheda «Documenti»), Scadenzario globale, riquadro Scadenze, calendario. Azioni scheda `sposta_documenti`, `rinomina_cartella_asset`, `scadenza_documento`. `asset_create?da_asset=<id>` precompila i campi condivisi e copia cartelle e scelte. Lo «Storico tecnico» mostra i ticket RISOLTO/CHIUSO con l'ultimo «cosa è stato fatto».
