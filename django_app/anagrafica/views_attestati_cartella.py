@@ -118,6 +118,8 @@ def _filtra(lotto, params):
     esito = params.get("esito") or ""
     if esito == "attestati":
         qs = qs.filter(tipo_documento="ATTESTATO")
+    elif esito == "dal_testo":
+        qs = qs.filter(tipo_dal_testo=True)
     elif esito:
         qs = qs.filter(esito=esito)
     tipo = params.get("tipo") or ""
@@ -186,7 +188,11 @@ def attestati_cartella_lotto(request, lotto_id: int):
         persone = sorted(({"id": p.id, "nome": p.etichetta} for p in an.persone.values()), key=lambda x: x["nome"].casefold())
     esiti = [(k, v, riep["per_esito"].get(k, 0)) for k, v in R.ESITI]
     n_tipi = dict(lotto.righe.values_list("tipo_documento").annotate(n=Count("id")).values_list("tipo_documento", "n"))
+    n_altro_da_leggere = len(svc.altro_da_leggere(lotto)) if puo and not lotto.in_lavorazione else 0
+    n_dal_testo = lotto.righe.filter(tipo_dal_testo=True).count()
     return render(request, "anagrafica/pages/formazione_attestati_cartella_lotto.html", {
+        "n_altro_da_leggere": n_altro_da_leggere,
+        "n_dal_testo": n_dal_testo,
         "page_title": "Attestati da cartella",
         "lotto": lotto,
         "fermo": svc.lotto_fermo(lotto),
@@ -351,6 +357,24 @@ def _azione(request, lotto):
             riga.save()
             n += 1
         messages.success(request, f"{n} file {'esclusi' if azione == 'escludi' else 'rimessi in valutazione'}.")
+        return redirect(torna)
+
+    if azione == "leggi_altro":
+        n = svc.rimetti_in_lettura_altro(lotto)
+        if not n:
+            messages.info(request, "Nessun file «Altro» da leggere.")
+            return redirect(torna)
+        lotto.stato = L.IN_LETTURA
+        lotto.file_letti = lotto.righe.exclude(sha256="").count()
+        lotto.save(update_fields=["stato", "file_letti", "aggiornato_il"])
+        accodata = _accoda("run_attestati_cartella_lettura", lotto.pk)
+        _audit(request, "attestati_cartella_leggi_altro", {"lotto_id": lotto.pk, "file": n, "accodata": accodata})
+        if accodata:
+            messages.info(request, f"Lettura di {n} file «Altro» avviata: quelli che nel testo risultano attestati "
+                                   "entrano nella valutazione, gli altri restano esclusi con il motivo.")
+        else:
+            messages.error(request, "Lettura non avviata: il servizio di elaborazione in background non risponde. "
+                                    "Usa «Riprendi» tra qualche minuto.")
         return redirect(torna)
 
     if azione == "carica":

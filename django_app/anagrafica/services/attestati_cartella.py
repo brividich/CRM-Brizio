@@ -115,6 +115,43 @@ def tipo_documento(percorso: str) -> str:
     return R.ALTRO
 
 
+# Testo di un file «Altro» (il percorso non dice cosa sia): basta per dire che è un attestato?
+# Prima le parole di registri, test e verbali, che spesso citano l'attestato senza esserlo.
+_TESTO_NON_ATTESTATO = (
+    ("REGISTRO PRESENZE", "registro presenze"), ("REGISTRO DEL CORSO", "registro del corso"),
+    ("REGISTRO DIDATTICO", "registro del corso"), ("FOGLIO FIRME", "foglio firme"),
+    ("FOGLIO PRESENZE", "foglio presenze"), ("QUESTIONARIO", "questionario"),
+    ("TEST DI VERIFICA", "test di verifica"), ("TEST DI APPRENDIMENTO", "test di apprendimento"),
+    ("VERIFICA DI APPRENDIMENTO", "verifica di apprendimento"), ("SCHEDA DI GRADIMENTO", "scheda di gradimento"),
+    ("VERBALE", "verbale"), ("PROGRAMMA DEL CORSO", "programma del corso"),
+)
+_TESTO_ATTESTATO = ("ATTESTATO", "ATTESTA CHE", "SI ATTESTA", "CERTIFICATO DI FREQUENZA",
+                    "CERTIFICATO DI PARTECIPAZIONE", "CERTIFICA CHE", "HA FREQUENTATO", "HA PARTECIPATO")
+
+
+def da_leggere(riga) -> bool:
+    """Il file va aperto: attestato dal percorso, oppure «Altro» non escluso (dispense, materiale…)."""
+    from anagrafica.models import AttestatiCartellaRiga as R
+
+    if riga.tipo_documento == R.ATTESTATO:
+        return True
+    return riga.tipo_documento == R.ALTRO and not escluso(riga.percorso)
+
+
+def attestato_dal_testo(testo_norm: str) -> tuple[bool, str]:
+    """(è un attestato, perché no) dal testo normalizzato di un file «Altro»."""
+    from core.lettura_documenti import contiene_parola
+
+    if not testo_norm.strip():
+        return False, "Letto: testo non leggibile, il tipo resta «Altro»."
+    for frase, etichetta in _TESTO_NON_ATTESTATO:
+        if contiene_parola(testo_norm, frase):
+            return False, f"Letto: nel testo c'è «{etichetta}», non sembra un attestato."
+    if any(contiene_parola(testo_norm, f) for f in _TESTO_ATTESTATO):
+        return True, ""
+    return False, "Letto: nel testo non c'è «attestato» né «ha frequentato», il tipo resta «Altro»."
+
+
 def storico(percorso: str) -> bool:
     return any(p.lower() in _STORICO for p in _parti(percorso)[:-1])
 
@@ -398,7 +435,9 @@ def valuta(riga) -> None:
         return
     riga.record = None
     if riga.tipo_documento != R.ATTESTATO and not riga.modificata_a_mano:
-        riga.esito, riga.nota = R.ESCLUSO, f"Non è un attestato ({riga.get_tipo_documento_display().lower()})."
+        riga.esito = R.ESCLUSO
+        if not (riga.testo_letto and riga.nota.startswith("Letto:")):
+            riga.nota = f"Non è un attestato ({riga.get_tipo_documento_display().lower()})."
         return
     if riga.sha256 and R.objects.filter(sha256=riga.sha256, esito=R.CARICATO).exclude(pk=riga.pk).exists():
         riga.esito, riga.nota = R.GIA_PRESENTE, "Lo stesso file è già stato caricato."
@@ -498,7 +537,7 @@ def _impronta(dati: bytes) -> str:
 def leggi_blocco(lotto, tempo: float = TEMPO_BLOCCO) -> bool:
     """Legge le righe non ancora lette per ``tempo`` secondi. True se ne restano."""
     from anagrafica.models import AttestatiCartellaRiga as R
-    from core.lettura_documenti import DocumentoNonLeggibile, leggi
+    from core.lettura_documenti import DocumentoNonLeggibile, leggi, normalizza
 
     inizio = time.monotonic()
     anagrafica = Anagrafica()
@@ -519,7 +558,7 @@ def leggi_blocco(lotto, tempo: float = TEMPO_BLOCCO) -> bool:
             continue
         riga.sha256 = _impronta(dati)
         lettura = None
-        if riga.tipo_documento == R.ATTESTATO:
+        if da_leggere(riga):
             if len(dati) > MAX_BYTES:
                 riga.nota = "File troppo grande per la lettura del testo."
             else:
@@ -529,12 +568,42 @@ def leggi_blocco(lotto, tempo: float = TEMPO_BLOCCO) -> bool:
                     riga.nota = str(exc)[:300]
                 except Exception:  # noqa: BLE001 — un file storto non ferma gli altri
                     logger.warning("Cartella attestati: lettura fallita %s", riga.percorso, exc_info=True)
-            proponi(riga, anagrafica, regole, lettura)
+            riga.testo_letto = True
+            if riga.tipo_documento == R.ALTRO:
+                testo = normalizza(lettura.testo) if lettura is not None else ""
+                riga.testo_leggibile = bool(testo.strip())
+                riga.ocr = bool(lettura and lettura.ocr)
+                si, perche = attestato_dal_testo(testo)
+                if si:
+                    riga.tipo_documento, riga.tipo_dal_testo = R.ATTESTATO, True
+                elif len(dati) <= MAX_BYTES:
+                    riga.nota = perche
+            if riga.tipo_documento == R.ATTESTATO:
+                proponi(riga, anagrafica, regole, lettura)
         valuta(riga)
         riga.save()
         lotto.file_letti = lotto.righe.exclude(sha256="").count()
         lotto.save(update_fields=["file_letti", "aggiornato_il"])
     return False
+
+
+def altro_da_leggere(lotto):
+    """Righe «Altro» escluse e mai aperte (lette prima che il portale aprisse anche questi file)."""
+    from anagrafica.models import AttestatiCartellaRiga as R
+
+    qs = (lotto.righe.filter(tipo_documento=R.ALTRO, esito=R.ESCLUSO, testo_letto=False, modificata_a_mano=False)
+          .exclude(sha256="").only("pk", "percorso", "tipo_documento"))
+    return [r.pk for r in qs if not escluso(r.percorso)]
+
+
+def rimetti_in_lettura_altro(lotto) -> int:
+    """Rimette in coda di lettura i file «Altro» mai aperti; il worker li legge come gli altri."""
+    from anagrafica.models import AttestatiCartellaRiga as R
+
+    ids = altro_da_leggere(lotto)
+    for i in range(0, len(ids), 500):
+        R.objects.filter(pk__in=ids[i:i + 500]).update(sha256="", nota="")
+    return len(ids)
 
 
 def rivaluta(lotto, solo_non_manuali: bool = True) -> int:

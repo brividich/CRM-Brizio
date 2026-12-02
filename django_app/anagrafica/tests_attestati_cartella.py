@@ -339,3 +339,75 @@ class AzioniInBloccoTests(_Base):
         self.assertContains(r, reverse("anagrafica:formazione_attestati_cartella"))
         r = self.client.get(reverse("anagrafica:formazione_dashboard"))
         self.assertNotContains(r, reverse("anagrafica:formazione_attestati_cartella"))
+
+
+class FileAltroTests(_Base):
+    """File «Altro» (il percorso non dice cosa sono): il testo decide se sono attestati."""
+
+    def _altro(self):
+        self._file("_Antincendio/SINTETICA ANNA.pdf",
+                   ["Si attesta che Sintetica Anna", "ha frequentato il corso antincendio", "il 06/06/2024"])
+        self._file("_Antincendio/elenco partecipanti.pdf",
+                   ["Registro presenze", "rilascio dell'attestato", "Sintetica Anna"])
+        self._file("_Antincendio/varie.pdf", ["Documento qualsiasi"])
+        self._file("_Antincendio/Materiale/dispensa.pdf", ["Attestato"])  # escluso dal percorso: mai aperto
+
+    def test_attestato_dal_testo(self):
+        self.assertEqual(svc.attestato_dal_testo("SI ATTESTA CHE ROSSI")[0], True)
+        self.assertEqual(svc.attestato_dal_testo("REGISTRO PRESENZE PER IL RILASCIO DELL'ATTESTATO")[0], False)
+        self.assertEqual(svc.attestato_dal_testo("FATTURA")[0], False)
+        self.assertIn("non leggibile", svc.attestato_dal_testo("  ")[1])
+
+    def test_nuova_lettura_apre_gli_altro(self):
+        self._altro()
+        lotto = self._leggi()
+        righe = {r.nome_file: r for r in lotto.righe.all()}
+        anna = righe["SINTETICA ANNA.pdf"]
+        self.assertTrue(anna.tipo_dal_testo)
+        self.assertEqual((anna.tipo_documento, anna.esito, anna.legacy_anagrafica_id, anna.data_completamento),
+                         (R.ATTESTATO, R.CREA, 701, date(2024, 6, 6)))
+        registro = righe["elenco partecipanti.pdf"]
+        self.assertEqual((registro.tipo_documento, registro.esito), (R.ALTRO, R.ESCLUSO))
+        self.assertIn("registro presenze", registro.nota)
+        self.assertIn("«attestato»", righe["varie.pdf"].nota)
+        dispensa = righe["dispensa.pdf"]
+        self.assertFalse(dispensa.testo_letto)
+        self.assertEqual(dispensa.esito, R.ESCLUSO)
+        # La rivalutazione non cancella il motivo della lettura
+        svc.rivaluta(lotto)
+        registro.refresh_from_db()
+        self.assertIn("registro presenze", registro.nota)
+        self.assertEqual(svc.altro_da_leggere(lotto), [])
+
+    def test_lotto_vecchio_rilegge_solo_gli_altro_mai_aperti(self):
+        self._altro()
+        lotto = self._leggi()
+        # Come una lettura fatta prima: gli «Altro» erano esclusi senza aprirli
+        lotto.righe.filter(tipo_dal_testo=True).update(
+            tipo_documento=R.ALTRO, tipo_dal_testo=False, esito=R.ESCLUSO, legacy_anagrafica_id=None)
+        lotto.righe.filter(tipo_documento=R.ALTRO).update(testo_letto=False, nota="Non è un attestato (altro).")
+        lotto.stato = AttestatiCartellaLotto.CARICATO
+        lotto.save()
+        self.client.force_login(self.user)
+        url = reverse("anagrafica:formazione_attestati_cartella_lotto", args=[lotto.pk])
+        with _patch_anagrafica():
+            r = self.client.get(url)
+        self.assertContains(r, "3 file «Altro» non sono mai stati aperti")
+        with patch("anagrafica.tasks._accoda_attestati_cartella", return_value=True) as accoda:
+            self.client.post(url, {"azione": "leggi_altro"})
+        accoda.assert_called_once_with("run_attestati_cartella_lettura", lotto.pk)
+        lotto.refresh_from_db()
+        self.assertEqual((lotto.stato, lotto.file_letti), (AttestatiCartellaLotto.IN_LETTURA, 1))
+        with _patch_anagrafica():
+            while svc.leggi_blocco(lotto):
+                pass
+        anna = lotto.righe.get(percorso__endswith="SINTETICA ANNA.pdf")
+        self.assertEqual((anna.tipo_dal_testo, anna.esito), (True, R.CREA))
+        self.assertEqual(lotto.righe.get(percorso__endswith="dispensa.pdf").sha256 != "", True)
+        lotto.stato = AttestatiCartellaLotto.DA_VERIFICARE  # come a fine lettura nel worker
+        lotto.save()
+        with _patch_anagrafica():
+            r = self.client.get(url + "?esito=dal_testo")
+        self.assertContains(r, "Riconosciuti dal testo")
+        self.assertContains(r, "SINTETICA ANNA.pdf")
+        self.assertNotContains(r, "elenco partecipanti.pdf")

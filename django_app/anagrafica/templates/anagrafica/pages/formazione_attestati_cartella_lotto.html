@@ -41,6 +41,7 @@
         <div class="ac-chips">
           <a class="ac-chip{% if not esito %} on{% endif %}" href="?">Tutti <strong>{{ lotto.totale_file }}</strong></a>
           <a class="ac-chip{% if esito == 'attestati' %} on{% endif %}" href="?esito=attestati">Attestati <strong>{{ n_attestati }}</strong></a>
+          {% if n_dal_testo %}<a class="ac-chip{% if esito == 'dal_testo' %} on{% endif %}" href="?esito=dal_testo" title="Erano «Altro» dal percorso: attestati per quello che c'è scritto">Riconosciuti dal testo <strong>{{ n_dal_testo }}</strong></a>{% endif %}
           {% for k, etichetta, n in esiti %}{% if n %}
           <a class="ac-chip{% if esito == k %} on{% endif %}" href="?esito={{ k }}{% if tipo %}&tipo={{ tipo }}{% endif %}">{{ etichetta }} <strong>{{ n }}</strong></a>
           {% endif %}{% endfor %}
@@ -53,6 +54,13 @@
         </form>
         {% endif %}
       </div>
+      {% if n_altro_da_leggere %}
+      <form method="post" class="ac-altro" data-hub-confirm="Aprire {{ n_altro_da_leggere }} file «Altro»? Diventano attestati solo quelli con «attestato», «si attesta» o «ha frequentato» nel testo; registri, test e verbali restano esclusi.">
+        {% csrf_token %}
+        <span><strong>{{ n_altro_da_leggere }} file «Altro» non sono mai stati aperti</strong>: il percorso non dice che sono attestati (niente «attestato» né anno nel nome). Il portale può leggerne il testo.</span>
+        <button class="fmd-btn" name="azione" value="leggi_altro" type="submit">Leggi i file «Altro»</button>
+      </form>
+      {% endif %}
       <div class="ac-chips" style="margin-top:8px;">
         <span class="fmd-muted">Tipo:</span>
         <a class="ac-chip{% if not tipo %} on{% endif %}" href="?{% if esito %}esito={{ esito }}{% endif %}">Tutti</a>
