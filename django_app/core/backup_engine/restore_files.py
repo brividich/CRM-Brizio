@@ -22,7 +22,32 @@ import shutil
 import sys
 from pathlib import Path
 
-MAGIC = b"NCENC1\n"   # formato di core/encrypted_storage.py
+MAGIC = b"NCENC1\n"   # formato storico di core/encrypted_storage.py (Fernet)
+MAGIC_V2 = b"NCENC2\n"  # formato a blocchi AES-256-GCM (dal 02/12/2026)
+
+
+def _decrypt_v2(data: bytes, key: str) -> bytes:
+    """Decifra in memoria un file NCENC2: stessa logica di core/encrypted_storage.py,
+    ripetuta qui perché lo script gira senza Django."""
+    import base64
+    import struct
+
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+
+    raw = base64.urlsafe_b64decode(key.encode())
+    aes = AESGCM(HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=b"NCENC2 file key").derive(raw))
+    header = data[:27]
+    prefix = header[15:23]
+    (chunk,) = struct.unpack(">I", header[23:27])
+    body = data[27:]
+    n = -(-len(body) // (chunk + 16))
+    out = []
+    for i in range(n):
+        block = body[i * (chunk + 16):(i + 1) * (chunk + 16)]
+        out.append(aes.decrypt(prefix + struct.pack(">I", i), block, header + struct.pack(">I?", i, i == n - 1)))
+    return b"".join(out)
 
 
 def _sha256(path: Path) -> str:
@@ -93,10 +118,13 @@ def restore(env_root: Path, index: dict, *, mapping=None, dry_run=False, env_fil
             for rel, e in picked:
                 data = (objects / e["sha256"][:2] / e["sha256"]).read_bytes()
                 res["checked"] += 1
-                if data.startswith(MAGIC):
+                if data.startswith(MAGIC) or data.startswith(MAGIC_V2):
                     res["encrypted"] += 1
                     try:
-                        fernet.decrypt(data[len(MAGIC):])
+                        if data.startswith(MAGIC_V2):
+                            _decrypt_v2(data, key)
+                        else:
+                            fernet.decrypt(data[len(MAGIC):])
                         res["decrypted"] += 1
                     except Exception as exc:
                         res["errors"].append(f"{rel}: {exc.__class__.__name__}")
