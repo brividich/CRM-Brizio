@@ -191,7 +191,54 @@ function Get-SetupWizardNewestTrigger {
     return $triggerFiles | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
 }
 
+# Cache del wizard: la build (~2,5 min) serve solo quando cambiano i suoi input.
+# Chiave = hash git degli input (gli stessi trigger del release guard) nel commit esportato.
+$script:WizardCacheDir = Join-Path $env:LOCALAPPDATA "PortaleNovicrom\wizard-cache"
+$script:WizardExeFinale = $null
+
+function Get-SetupWizardCacheKey {
+    param([string]$RootPath)
+    $parti = @()
+    foreach ($rel in @("VERSION", "deployment/setup_wizard.py", "deployment/SetupWizard.spec",
+                       "deployment/setup_wizard_bundle_rules.json", "deployment/scripts", "deployment/config")) {
+        $h = (& git -C $RootPath rev-parse --verify -q "HEAD:$rel" 2>$null | Out-String).Trim()
+        $parti += "$rel=$h"
+    }
+    $spec = Join-Path $RootPath "deployment\SetupWizard.spec"
+    if (Test-Path -LiteralPath $spec) { $parti += "spec=" + (Get-FileHash -LiteralPath $spec -Algorithm SHA1).Hash }
+    if (& git -C $RootPath status --porcelain -- deployment VERSION 2>$null) { return $null }
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes(($parti -join "\n"))
+    $sha = [System.Security.Cryptography.SHA1]::Create()
+    return (($sha.ComputeHash($bytes) | ForEach-Object { $_.ToString("x2") }) -join "").Substring(0, 16)
+}
+
 function Invoke-SetupWizardRebuildIfNeeded {
+    param([string]$RootPath)
+
+    $cacheKey = $null
+    if ($script:ExportWorktree) { $cacheKey = Get-SetupWizardCacheKey -RootPath $RootPath }
+    $cacheExe = if ($cacheKey) { Join-Path $script:WizardCacheDir "SetupWizard-$cacheKey.exe" } else { $null }
+    $distExe = Join-Path $RootPath "deployment\dist\SetupWizard.exe"
+    if ($cacheExe -and (Test-Path -LiteralPath $cacheExe)) {
+        New-Item -ItemType Directory -Force -Path (Split-Path $distExe) | Out-Null
+        Copy-Item -LiteralPath $cacheExe -Destination $distExe -Force
+        (Get-Item -LiteralPath $distExe).LastWriteTimeUtc = [DateTime]::UtcNow
+        $script:WizardExeFinale = $cacheExe
+        Write-Log "SetupWizard.exe dalla cache (input del wizard invariati): niente build." "INFO"
+        return
+    }
+    Invoke-SetupWizardBuild -RootPath $RootPath
+    if ($cacheExe -and (Test-Path -LiteralPath $distExe)) {
+        New-Item -ItemType Directory -Force -Path $script:WizardCacheDir | Out-Null
+        Copy-Item -LiteralPath $distExe -Destination $cacheExe -Force
+        $script:WizardExeFinale = $cacheExe
+        Get-ChildItem -LiteralPath $script:WizardCacheDir -Filter "SetupWizard-*.exe" |
+            Sort-Object LastWriteTimeUtc -Descending | Select-Object -Skip 3 |
+            Remove-Item -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Invoke-SetupWizardBuild {
     param([string]$RootPath)
 
     $wizardExePath = Join-Path $RootPath "deployment\dist\SetupWizard.exe"
@@ -883,16 +930,6 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 )
 Write-Log "Zip creato." "SUCCESS"
 
-# SetupWizard.exe rigenerato nell'export: va salvato accanto allo zip, altrimenti
-# sparisce con l'export (lo zip non lo contiene per scelta).
-$script:WizardCopiato = $null
-$wizardExport = Join-Path $SourcePath "deployment\dist\SetupWizard.exe"
-if (Test-Path -LiteralPath $wizardExport) {
-    $script:WizardCopiato = Join-Path $OutputDir (([IO.Path]::GetFileNameWithoutExtension($zipName)) + "-SetupWizard.exe")
-    Copy-Item -LiteralPath $wizardExport -Destination $script:WizardCopiato -Force
-    Write-Log "SetupWizard.exe salvato accanto allo zip: $script:WizardCopiato" "SUCCESS"
-}
-
 # ---------------------------------------------------------------------------
 # Pulizia temp
 # ---------------------------------------------------------------------------
@@ -921,7 +958,7 @@ Write-Log "  File:      $zipPath" "INFO"
 Write-Log "  Versione:  $version" "INFO"
 Write-Log "  Sorgente:  $buildSource$(if ($buildCommitShort) { " ($buildBranch @ $buildCommitShort)" })" "INFO"
 Write-Log "  Dimensione: ${sizeMB} MB" "INFO"
-if ($script:WizardCopiato) { Write-Log "  Wizard:    $script:WizardCopiato" "INFO" }
+if ($script:WizardExeFinale) { Write-Log "  Wizard:    $script:WizardExeFinale" "INFO" }
 if ($buildDirty -or $script:Preflight.DeltaCommits -gt 0) {
     Write-Log "  ATTENZIONE: pacchetto NON tracciabile a un commit pulito di '$Branch' (vedi BUILD_INFO.json)." "WARN"
 }

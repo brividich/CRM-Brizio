@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Pacchetto: wizard ricostruito solo quando cambia
+- `deployment/scripts/package-release.ps1`: `SetupWizard.exe` non si ricostruisce più a ogni pacchetto (~2,5 min). L'exe va in una cache in `%LOCALAPPDATA%\PortaleNovicrom\wizard-cache` (ultime 3 versioni) con chiave sugli input del wizard nel commit esportato; se sono invariati viene riusato. Tolta la copia dell'exe accanto allo zip (`shared\packages\`); il riepilogo indica il percorso dell'exe in cache.
+- `pacchetto.ps1`: se cambia `setup_wizard.py` indica quell'exe; `docs/ai/06_TESTING_AND_QUALITY_GATES.md` aggiornato.
+
 ### Controllo dimensionale: Panoramica del P/N riordinata, quote CMM divise per programma
 - «Da fare» mischiava le quote CMM (le stesse della tabella sotto) con anomalie e OP senza documenti, e il programma si leggeva solo in piccolo: ora si chiama «Da sistemare sul P/N» e tiene solo anomalie aperte e OP senza documenti.
 - Nuovo riquadro «Quote CMM da guardare, per programma» al posto di «Quote da tenere d'occhio»: un blocco per programma CMM in uso (nome, ultimo report, quote fuori, quante da guardare, «Analisi del programma»), le 3 quote più a rischio con il perché (fuori nell'ultimo report / in deriva verso il limite / Cpk sotto 1,33), «Fuori nei report» (es. 9 su 9), «Andamento» e «Altre N quote». Limiti (programmi in uso, finestra di pezzi, 3 per programma) scritti in pagina.
