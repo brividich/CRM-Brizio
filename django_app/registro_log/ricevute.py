@@ -1,0 +1,146 @@
+"""Ricevuta settimanale dei sigilli (Garante §4.5, inalterabilità e verificabilità).
+
+Chi possiede la chiave dei sigilli e il server potrebbe rifare file e sigilli. Per questo ogni lunedì
+l'elenco dei sigilli della settimana (giorno, flusso, righe, versione, sigillo) va per mail a persone che
+**non** sono amministratori di sistema (direzione, DPO, RDD): una copia fuori dal server, con cui
+confrontare i sigilli in sede di verifica. Gli indirizzi di amministratori vengono rifiutati sia quando
+si salvano le impostazioni sia al momento dell'invio.
+
+Schedule django-q ``registro_log_ricevuta`` (``automazioni/schedules.py``) → ``tasks.run_ricevuta``.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import re
+from datetime import date, timedelta
+
+from django.core.validators import validate_email
+from django.core.exceptions import ValidationError
+from django.utils import timezone
+
+logger = logging.getLogger(__name__)
+
+GIORNI_PRIMA_RICEVUTA = 7
+FLUSSO_STORICO = "tutto"  # i flussi separati arrivano dopo: oggi un solo file al giorno
+
+
+def leggi_indirizzi(testo: str) -> list[str]:
+    voci = re.split(r"[,;\s]+", testo or "")
+    visti, out = set(), []
+    for v in voci:
+        v = v.strip().lower()
+        if v and v not in visti:
+            visti.add(v)
+            out.append(v)
+    return out
+
+
+def indirizzi_non_validi(indirizzi) -> list[str]:
+    errati = []
+    for i in indirizzi:
+        try:
+            validate_email(i)
+        except ValidationError:
+            errati.append(i)
+    return errati
+
+
+def _ads():
+    """(indirizzi, account) degli amministratori: AD privilegiati ed elenco degli AdS nominati."""
+    from .models import AccountAD, AmministratoreSistema
+    from .raccoglitore import privilegiati
+
+    nomi = privilegiati()
+    indirizzi = set()
+    for a in AccountAD.objects.only("sam", "email", "upn"):
+        if a.sam.lower() in nomi:
+            indirizzi.update(x.lower() for x in (a.email, a.upn) if x)
+    for ads in AmministratoreSistema.objects.all():
+        if ads.attivo:
+            indirizzi.update(x.lower() for x in ads.lista_account() if "@" in x)
+    return indirizzi, nomi
+
+
+def indirizzi_di_amministratori(indirizzi) -> list[str]:
+    """Gli indirizzi che appartengono a un amministratore di sistema (da rifiutare)."""
+    ads_indirizzi, nomi = _ads()
+    return [i for i in indirizzi if i.lower() in ads_indirizzi or i.split("@")[0].lower() in nomi]
+
+
+def destinatari_validi(imp) -> tuple[list[str], list[str]]:
+    """(destinatari a cui mandare, scartati perché amministratori o non validi)."""
+    tutti = leggi_indirizzi(imp.ricevuta_destinatari)
+    scartati = set(indirizzi_non_validi(tutti)) | set(indirizzi_di_amministratori(tutti))
+    return [i for i in tutti if i not in scartati], sorted(scartati)
+
+
+def sigilli_da_mandare(imp, oggi: date):
+    from .models import SigilloGiorno
+
+    dal = imp.ricevuta_fino_al + timedelta(days=1) if imp.ricevuta_fino_al else oggi - timedelta(days=GIORNI_PRIMA_RICEVUTA)
+    return list(SigilloGiorno.objects.filter(giorno__gte=dal, giorno__lt=oggi).order_by("giorno"))
+
+
+def contenuto(sigilli) -> dict:
+    righe = [{"giorno": s.giorno.isoformat(), "flusso": FLUSSO_STORICO, "righe": s.righe, "versione": s.versione,
+              "hash_sigillo": s.hash_sigillo} for s in sigilli]
+    testo = json.dumps(righe, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return {"sigilli": righe, "impronta": hashlib.sha256(testo.encode("utf-8")).hexdigest()}
+
+
+def invia(oggi: date | None = None) -> dict:
+    """Manda la ricevuta dei sigilli non ancora mandati. Senza destinatari validi non fa nulla."""
+    from django.conf import settings
+    from django.core.mail import EmailMultiAlternatives
+
+    from core.audit import log_action
+    from core.email_utils import email_facts_table, render_hub_email_html
+
+    from .models import Impostazioni
+
+    oggi = oggi or timezone.localdate()
+    imp = Impostazioni.corrente()
+    a, scartati = destinatari_validi(imp)
+    if scartati:
+        logger.warning("Registro accessi: ricevuta, destinatari scartati (amministratori o non validi): %s", scartati)
+    if not a:
+        esito = {"inviata": False, "motivo": "nessun destinatario valido", "scartati": scartati}
+        Impostazioni.objects.filter(pk=imp.pk).update(ricevuta_esito="Non inviata: nessun destinatario valido."[:500])
+        return esito
+    sigilli = sigilli_da_mandare(imp, oggi)
+    if not sigilli:
+        return {"inviata": False, "motivo": "nessun sigillo nuovo", "scartati": scartati}
+    dati = contenuto(sigilli)
+    dal, al = sigilli[0].giorno, sigilli[-1].giorno
+    oggetto = f"Registro accessi: ricevuta dei sigilli dal {dal:%d/%m/%Y} al {al:%d/%m/%Y}"
+    testo = ("Ricevuta settimanale dei sigilli dell'archivio del Registro accessi.\n"
+             "Conservare questa mail: se in futuro un sigillo dell'archivio non coincide con quello qui sotto, "
+             "l'archivio è stato rifatto dopo l'invio.\n\n"
+             + "\n".join(f"{r['giorno']}  {r['flusso']}  {r['righe']} righe  {r['versione']}  {r['hash_sigillo']}"
+                         for r in dati["sigilli"])
+             + f"\n\nImpronta dell'elenco (SHA-256): {dati['impronta']}")
+    tabella = email_facts_table([(f"{r['giorno']} · {r['righe']} righe · {r['versione']}", r["hash_sigillo"])
+                                 for r in dati["sigilli"]])
+    html = render_hub_email_html(
+        "<p>Conservare questa mail: se un sigillo dell'archivio non coincide con quello qui sotto, l'archivio è "
+        "stato rifatto dopo l'invio.</p>" + tabella + f"<p>Impronta dell'elenco (SHA-256): {dati['impronta']}</p>",
+        title="Ricevuta dei sigilli", email_type="Registro accessi")
+    # Messaggio costruito qui e non con send_hub_mail: le regole dei flussi mail non devono poter
+    # aggiungere destinatari (un amministratore riceverebbe la ricevuta che lo controlla).
+    msg = EmailMultiAlternatives(oggetto, testo, getattr(settings, "DEFAULT_FROM_EMAIL", None) or None, a)
+    msg.attach_alternative(html, "text/html")
+    msg.attach(f"sigilli-{dal:%Y%m%d}-{al:%Y%m%d}.json", json.dumps(dati, ensure_ascii=False, indent=2), "application/json")
+    try:
+        msg.send()
+    except Exception as exc:  # noqa: BLE001 - si riprova al giro dopo dagli stessi giorni
+        Impostazioni.objects.filter(pk=imp.pk).update(ricevuta_esito=f"Invio non riuscito: {exc}"[:500])
+        raise
+    Impostazioni.objects.filter(pk=imp.pk).update(
+        ricevuta_fino_al=al, ricevuta_inviata_il=timezone.now(),
+        ricevuta_esito=f"Inviata a {len(a)} destinatari: {len(sigilli)} giorni."[:500])
+    log_action(None, "registro_log_ricevuta", "registro_log", {
+        "dal": dal.isoformat(), "al": al.isoformat(), "giorni": len(sigilli), "destinatari": a,
+        "impronta": dati["impronta"], "scartati": scartati})
+    return {"inviata": True, "giorni": len(sigilli), "destinatari": a, "scartati": scartati, "impronta": dati["impronta"]}

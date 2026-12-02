@@ -12,9 +12,12 @@ Chiusura del giorno (:func:`sigilla_mancanti`, dal ciclo del qcluster): il file 
 compresso (``.jsonl.gz``), riletto per ricalcolare la catena e chiuso da un
 :class:`~registro_log.models.SigilloGiorno`::
 
-    hash_sigillo = SHA-256("v1|giorno|righe|hash_ultima_riga|sha256_file|hash_precedente")
+    v1: hash_sigillo = SHA-256("v1|giorno|righe|hash_ultima_riga|sha256_file|hash_precedente")
+    v2: hash_sigillo = HMAC-SHA256(chiave, "v2|giorno|righe|hash_ultima_riga|sha256_file|hash_precedente")
 
-dove ``hash_precedente`` è il sigillo del giorno prima: i giorni sono legati tra loro come
+v2 si usa quando è configurata la chiave ``REGISTRO_LOG_CHIAVE_SIGILLO`` (config/.env): senza la
+chiave nessuno può rifare un sigillo valido, nemmeno chi riscrive file e database. I sigilli v1
+già creati restano verificabili con la loro formula. Dove ``hash_precedente`` è il sigillo del giorno prima: i giorni sono legati tra loro come
 le righe dentro il giorno. Anche i giorni senza righe hanno un sigillo (continuità).
 
 Le copie (cartella di rete e/o SharePoint) portano anche ``<giorno>.sigillo.json`` con
@@ -24,6 +27,7 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import hmac
 import json
 import logging
 import os
@@ -37,13 +41,29 @@ from django.utils import timezone
 logger = logging.getLogger(__name__)
 
 ZERO = "0" * 64
-VERSIONE = "v1"
+VERSIONE = "v1"  # senza chiave
+VERSIONE_HMAC = "v2"  # con la chiave REGISTRO_LOG_CHIAVE_SIGILLO
 COME_VERIFICARE = (
     "Ogni riga e' JSON con chiavi ordinate. Togliere la chiave x, riscrivere la riga con chiavi "
     "ordinate e separatori ',' ':' (UTF-8, senza escape ASCII): x = SHA-256(x della riga prima + riga). "
     "La prima riga parte da SHA-256('registro_log|AAAA-MM-GG'). "
-    "hash_sigillo = SHA-256('v1|AAAA-MM-GG|righe|hash_ultima_riga|sha256_file|hash_precedente')."
+    "Sigillo v1: hash_sigillo = SHA-256('v1|AAAA-MM-GG|righe|hash_ultima_riga|sha256_file|hash_precedente'). "
+    "Sigillo v2: hash_sigillo = HMAC-SHA256(chiave, 'v2|AAAA-MM-GG|righe|hash_ultima_riga|sha256_file|hash_precedente'), "
+    "con la chiave custodita fuori dal portale; i sigilli si confrontano anche con le ricevute settimanali via mail."
 )
+
+
+class ChiaveMancante(RuntimeError):
+    """Sigillo v2 da calcolare o verificare senza la chiave configurata."""
+
+
+def chiave_sigillo() -> bytes:
+    return str(getattr(settings, "REGISTRO_LOG_CHIAVE_SIGILLO", "") or "").strip().encode("utf-8")
+
+
+def versione_corrente() -> str:
+    """La versione dei sigilli nuovi: v2 con la chiave, v1 senza (Conformità lo segna in rosso)."""
+    return VERSIONE_HMAC if chiave_sigillo() else VERSIONE
 
 
 def cartella_predefinita() -> Path:
@@ -158,9 +178,16 @@ def hash_riga(precedente: str, corpo: dict) -> str:
     return hashlib.sha256((precedente + canonica(corpo)).encode("utf-8")).hexdigest()
 
 
-def hash_sigillo(giorno: date, righe: int, ultima: str, sha_file: str, precedente: str) -> str:
-    testo = f"{VERSIONE}|{giorno:%Y-%m-%d}|{righe}|{ultima}|{sha_file}|{precedente}"
-    return hashlib.sha256(testo.encode("utf-8")).hexdigest()
+def hash_sigillo(giorno: date, righe: int, ultima: str, sha_file: str, precedente: str, versione: str = VERSIONE) -> str:
+    testo = f"{versione}|{giorno:%Y-%m-%d}|{righe}|{ultima}|{sha_file}|{precedente}".encode("utf-8")
+    if versione == VERSIONE_HMAC:
+        chiave = chiave_sigillo()
+        if not chiave:
+            raise ChiaveMancante("Chiave del sigillo (REGISTRO_LOG_CHIAVE_SIGILLO) non configurata su questo server.")
+        return hmac.new(chiave, testo, hashlib.sha256).hexdigest()
+    if versione != VERSIONE:
+        raise ValueError(f"Versione del sigillo sconosciuta: {versione}")
+    return hashlib.sha256(testo).hexdigest()
 
 
 # ── Scrittura (solo il processo del raccoglitore) ─────────────────────────────
@@ -325,10 +352,11 @@ def sigilla(giorno: date):
         sha, byte, nome = _sha256_file(gz), gz.stat().st_size, str(gz.relative_to(base))
     prima = _sigillo_prima(giorno)
     precedente = prima.hash_sigillo if prima else ZERO
+    versione = versione_corrente()
     s = SigilloGiorno.objects.create(
         giorno=giorno, file=nome, righe=esito["righe"], byte=byte, hash_ultima_riga=esito["ultimo"],
-        sha256_file=sha, hash_precedente=precedente,
-        hash_sigillo=hash_sigillo(giorno, esito["righe"], esito["ultimo"], sha, precedente),
+        sha256_file=sha, hash_precedente=precedente, versione=versione,
+        hash_sigillo=hash_sigillo(giorno, esito["righe"], esito["ultimo"], sha, precedente, versione),
         verificato_il=timezone.now(), verifica_ok=not esito["errore"],
         verifica_esito=esito["errore"] or "Catena integra alla chiusura del giorno.",
     )
@@ -340,6 +368,7 @@ def sigilla(giorno: date):
 
     log_action(None, "registro_log_sigillo", "registro_log", {
         "giorno": giorno.isoformat(), "righe": s.righe, "sha256_file": s.sha256_file, "hash_sigillo": s.hash_sigillo,
+        "versione": s.versione,
     })
     return s
 
@@ -395,8 +424,14 @@ def verifica_sigillo(s) -> tuple[bool, str]:
         precedente_atteso = prima.hash_sigillo
     if s.hash_precedente != precedente_atteso:
         return False, "Il collegamento con il giorno prima non torna: la catena dei giorni è rotta."
-    if hash_sigillo(s.giorno, s.righe, s.hash_ultima_riga, s.sha256_file, s.hash_precedente) != s.hash_sigillo:
-        return False, "Il sigillo non corrisponde ai suoi dati: è stato modificato."
+    try:
+        atteso = hash_sigillo(s.giorno, s.righe, s.hash_ultima_riga, s.sha256_file, s.hash_precedente, s.versione or VERSIONE)
+    except ChiaveMancante:
+        return False, "Sigillo con chiave (v2) ma la chiave REGISTRO_LOG_CHIAVE_SIGILLO non è configurata: non verificabile."
+    except ValueError as exc:
+        return False, str(exc)
+    if not hmac.compare_digest(atteso, s.hash_sigillo):
+        return False, "Il sigillo non corrisponde ai suoi dati: è stato modificato (o la chiave è cambiata)."
     if not s.file:
         return (s.righe == 0), ("Giorno senza righe." if s.righe == 0 else "Manca il file del giorno.")
     gz = cartella() / s.file
@@ -442,11 +477,36 @@ def verifica_a_rotazione(quanti: int = 7) -> dict:
 
 def meta_sigillo(s) -> bytes:
     return json.dumps({
-        "giorno": f"{s.giorno:%Y-%m-%d}", "versione": VERSIONE, "righe": s.righe, "byte": s.byte,
+        "giorno": f"{s.giorno:%Y-%m-%d}", "versione": s.versione or VERSIONE, "righe": s.righe, "byte": s.byte,
         "hash_ultima_riga": s.hash_ultima_riga, "sha256_file": s.sha256_file,
         "hash_precedente": s.hash_precedente, "hash_sigillo": s.hash_sigillo,
         "creato_il": s.creato_il.isoformat() if s.creato_il else "", "come_verificare": COME_VERIFICARE,
     }, ensure_ascii=False, indent=2).encode("utf-8")
+
+
+class CopiaDiversa(RuntimeError):
+    """Nella seconda copia c'è già un file con lo stesso nome ma contenuto diverso."""
+
+
+def scrivi_senza_sovrascrivere(dest: Path, dati: bytes) -> bool:
+    """Scrive ``dest`` solo se non esiste. Già presente e uguale: niente da fare (False).
+
+    Già presente ma diverso: non si sovrascrive mai (come SharePoint con «nameAlreadyExists»), si
+    solleva :class:`CopiaDiversa`. Una copia che cambia è un segnale da guardare, non da coprire.
+    """
+    if dest.exists():
+        if _sha256_file(dest) == hashlib.sha256(dati).hexdigest():
+            return False
+        raise CopiaDiversa(f"Nella seconda copia {dest.name} esiste già con un contenuto diverso: non sovrascritto, "
+                           "controllare chi l'ha cambiato.")
+    tmp = dest.with_name(dest.name + ".tmp")
+    tmp.write_bytes(dati)
+    try:
+        os.rename(tmp, dest)  # non sovrascrive: se nel frattempo è comparso, errore
+    except FileExistsError:
+        tmp.unlink(missing_ok=True)
+        return scrivi_senza_sovrascrivere(dest, dati)
+    return True
 
 
 def copia_mancanti() -> dict:
@@ -469,7 +529,7 @@ def copia_mancanti() -> dict:
                 sotto = Path(dest) / f"{s.giorno:%Y}" / f"{s.giorno:%m}"
                 sotto.mkdir(parents=True, exist_ok=True)
                 for nome, dati in nomi:
-                    (sotto / nome).write_bytes(dati)
+                    scrivi_senza_sovrascrivere(sotto / nome, dati)
             if sp_on:
                 from core import sharepoint_upload as sp
 
@@ -485,7 +545,8 @@ def copia_mancanti() -> dict:
             SigilloGiorno.objects.filter(pk=s.pk).update(copia_il=timezone.now(), copia_esito="Copiato.")
             esito["copiati"] += 1
         except Exception as exc:  # noqa: BLE001 - si riprova al giro dopo, in ordine
-            logger.warning("Registro accessi: copia del %s non riuscita: %s", s.giorno, exc)
+            (logger.critical if isinstance(exc, CopiaDiversa) else logger.warning)(
+                "Registro accessi: copia del %s non riuscita: %s", s.giorno, exc)
             SigilloGiorno.objects.filter(pk=s.pk).update(copia_esito=str(exc)[:500])
             esito["errori"] += 1
             break

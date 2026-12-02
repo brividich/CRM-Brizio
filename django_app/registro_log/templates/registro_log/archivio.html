@@ -10,6 +10,8 @@
   <a class="sec-panel sec-kpi-card sec-card-link kpi-link" href="{{ url_archivio }}#giorni" title="Apri l'elenco di tutti i giorni sigillati"><span class="sec-kpi-label">Giorni sigillati</span><strong class="sec-kpi-value">{{ totali.giorni }}</strong><span class="sec-kpi-delta sec-good">dal primo giorno di raccolta</span></a>
   <a class="sec-panel sec-kpi-card sec-card-link kpi-link" href="{{ url_archivio }}?giorni=non_integri#giorni" title="Apri l'elenco filtrato: giorni non integri"><span class="sec-kpi-label">Giorni non integri</span><strong class="sec-kpi-value{% if totali.non_integri %} critical{% endif %}">{{ totali.non_integri }}</strong><span class="sec-kpi-delta{% if not totali.non_integri %} sec-good{% endif %}">{% if totali.non_integri %}da spiegare subito{% else %}nessuno{% endif %}</span></a>
   <a class="sec-panel sec-kpi-card sec-card-link kpi-link" href="{{ url_archivio }}?giorni=da_copiare#giorni" title="Apri l'elenco filtrato: giorni senza seconda copia"><span class="sec-kpi-label">Da copiare</span><strong class="sec-kpi-value{% if totali.da_copiare > 1 %} warning{% endif %}">{{ totali.da_copiare }}</strong><span class="sec-kpi-delta">nella seconda destinazione</span></a>
+  <div class="sec-panel sec-kpi-card" title="Con la chiave (HMAC-SHA256) nessuno può rifare un sigillo valido senza conoscerla. La chiave sta solo nel config/.env del server."><span class="sec-kpi-label">Sigilli nuovi</span><strong class="sec-kpi-value{% if not con_chiave %} critical{% endif %}">{% if con_chiave %}Con chiave{% else %}Senza chiave{% endif %}</strong><span class="sec-kpi-delta{% if con_chiave %} sec-good{% endif %}">{% if con_chiave %}HMAC-SHA256 (v2){% else %}manca REGISTRO_LOG_CHIAVE_SIGILLO{% endif %}</span></div>
+  <div class="sec-panel sec-kpi-card" title="Consultazioni del registro già nell'audit, in attesa che il raccoglitore le scriva nell'archivio sigillato."><span class="sec-kpi-label">Consultazioni da archiviare</span><strong class="sec-kpi-value{% if consultazioni_in_attesa > 500 %} warning{% endif %}">{{ consultazioni_in_attesa }}</strong><span class="sec-kpi-delta">le scrive il raccoglitore ogni minuto</span></div>
 </section>
 
 <section class="sec-panel" style="margin-top:12px" id="giorni">
@@ -23,7 +25,7 @@
       <td>{{ s.righe }}</td>
       <td>{% if s.byte %}{{ s.byte|filesizeformat }}{% else %}—{% endif %}</td>
       <td>{% if s.eliminato_il %}<span class="sec-badge">File eliminato a fine conservazione</span>{% elif s.verifica_ok %}<span class="sec-badge info">Integro</span>{% elif s.verifica_ok is False %}<span class="sec-badge critical">Non integro</span>{% else %}<span class="sec-badge warning">Da verificare</span>{% endif %}
-        <span class="rl-sub">{{ s.verifica_esito }}{% if s.verificato_il %} · {{ s.verificato_il|date:"d/m H:i" }}{% endif %}</span></td>
+        <span class="rl-sub">{{ s.versione }} · {{ s.verifica_esito }}{% if s.verificato_il %} · {{ s.verificato_il|date:"d/m H:i" }}{% endif %}</span></td>
       <td>{% if s.copia_il %}{{ s.copia_il|date:"d/m/Y H:i" }}{% elif s.copia_esito %}<span class="rl-sub" style="color:var(--danger)">{{ s.copia_esito }}</span>{% else %}—{% endif %}</td>
       <td class="sec-nowrap">{% if puo_configurare and s.file and not s.eliminato_il %}<a href="{% url 'security:registro_log_archivio_scarica' s.giorno|date:'Y-m-d' %}">File</a> · <a href="{% url 'security:registro_log_archivio_scarica' s.giorno|date:'Y-m-d' %}?sigillo=1">Sigillo</a>{% endif %}</td>
     </tr>{% endfor %}</tbody>

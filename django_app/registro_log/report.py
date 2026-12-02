@@ -7,6 +7,9 @@ Il report raccoglie, per l'anno scelto, quello che chi verifica deve guardare:
 3. gli account con privilegi di amministratore senza nomina;
 4. la tenuta dell'archivio: giorni sigillati, verifiche d'integrità, interruzioni della raccolta.
 
+Accessi, falliti e modifiche vengono dai riepiloghi mensili calcolati dall'archivio sigillato
+(:class:`RiepilogoMese`, ``riepiloghi.py``), non dal catalogo che si può alleggerire.
+
 La conclusione (esito, rilievi, azioni) la scrive chi verifica: :class:`VerificaAnnuale`.
 Il PDF porta l'impronta SHA-256 del riepilogo, salvata con la verifica.
 """
@@ -44,20 +47,8 @@ def riepilogo(anno: int) -> dict:
 
     ads = [a for a in AmministratoreSistema.objects.all()
            if (a.nominato_il is None or a.nominato_il <= fine) and (a.revocato_il is None or a.revocato_il >= inizio)]
-    eventi = EventoRegistro.objects.filter(quando__gte=dal, quando__lt=al)
-    per_account = defaultdict(lambda: {"accessi": 0, "fuori_orario": 0, "falliti": 0, "modifiche": 0, "sistemi": Counter()})
-    righe = (eventi.filter(Q(categoria__in=("accesso", "accesso_privilegiato", "accesso_fallito")) | Q(categoria__in=MODIFICHE_SENSIBILI))
-             .exclude(account="").values("account", "categoria", "fuori_orario", "host").annotate(n=Count("id")))
-    for r in righe:
-        a = per_account[_nome_breve(r["account"])]
-        if r["categoria"] in ("accesso", "accesso_privilegiato"):
-            a["accessi"] += r["n"]
-            a["fuori_orario"] += r["n"] if r["fuori_orario"] else 0
-            a["sistemi"][r["host"] or "?"] += r["n"]
-        elif r["categoria"] == "accesso_fallito":
-            a["falliti"] += r["n"]
-        else:
-            a["modifiche"] += r["n"]
+    att = attivita_anno(anno, oggi)
+    per_account = att["per_account"]
 
     elenco = []
     nominati = set()
@@ -84,10 +75,7 @@ def riepilogo(anno: int) -> dict:
         for x in AccountAD.objects.filter(sparito_il__isnull=True, abilitato=True).exclude(gruppi_privilegiati=[])
         if x.gruppi_privilegiati and x.sam.lower() not in nominati and x.sam.lower() != "krbtgt"
     ]
-    modifiche = [
-        {"quando": e.quando, "host": e.host or e.fonte_nome, "descrizione": e.descrizione, "account": e.account}
-        for e in eventi.filter(categoria__in=("gruppo_privilegiato", "audit_modificato", "registro_cancellato")).order_by("quando")[:300]
-    ]
+    modifiche = att["modifiche"][:300]
 
     sigilli = SigilloGiorno.objects.filter(giorno__gte=inizio, giorno__lte=fine)
     # Il conto parte dal primo giorno di raccolta: i giorni prima (anno dell'avvio) li copre il sistema precedente.
@@ -117,12 +105,83 @@ def riepilogo(anno: int) -> dict:
         "anno": anno, "generato_il": timezone.now(), "amministratori": elenco, "senza_nomina": senza_nomina,
         "modifiche_critiche": modifiche, "archivio": archivio, "interruzioni": interruzioni,
         "non_giustificate": len(non_giustificate),
-        "eventi_totali": eventi.count(),
+        "eventi_totali": att["eventi"], "mesi": att["mesi"],
         "indice_da": EventoRegistro.objects.order_by("quando").values_list("quando", flat=True).first(),
     }
     contesto["controlli"] = controlli(contesto)
     contesto["impronta"] = impronta(contesto)
     return contesto
+
+
+def _dal_catalogo(dal: datetime, al: datetime) -> dict:
+    """Stessi conti del riepilogo mensile, ma dal catalogo: solo per il mese in corso o un mese senza riepilogo."""
+    from .models import EventoRegistro
+
+    per_account = defaultdict(lambda: {"accessi": 0, "fuori_orario": 0, "falliti": 0, "modifiche": 0, "sistemi": Counter()})
+    eventi = EventoRegistro.objects.filter(quando__gte=dal, quando__lt=al)
+    righe = (eventi.filter(Q(categoria__in=("accesso", "accesso_privilegiato", "accesso_fallito")) | Q(categoria__in=MODIFICHE_SENSIBILI))
+             .exclude(account="").values("account", "categoria", "fuori_orario", "host").annotate(n=Count("id")))
+    for r in righe:
+        a = per_account[_nome_breve(r["account"])]
+        if r["categoria"] in ("accesso", "accesso_privilegiato"):
+            a["accessi"] += r["n"]
+            a["fuori_orario"] += r["n"] if r["fuori_orario"] else 0
+            a["sistemi"][r["host"] or "?"] += r["n"]
+        elif r["categoria"] == "accesso_fallito":
+            a["falliti"] += r["n"]
+        else:
+            a["modifiche"] += r["n"]
+    modifiche = [{"quando": e.quando, "host": e.host or e.fonte_nome, "descrizione": e.descrizione, "account": e.account}
+                 for e in eventi.filter(categoria__in=("gruppo_privilegiato", "audit_modificato", "registro_cancellato"))
+                 .order_by("quando")[:300]]
+    return {"per_account": per_account, "modifiche": modifiche, "eventi": eventi.count()}
+
+
+def attivita_anno(anno: int, oggi: date | None = None) -> dict:
+    """Accessi, falliti e modifiche per account dell'anno: somma dei :class:`RiepilogoMese` (dall'archivio).
+
+    Il mese in corso e i mesi chiusi ancora senza riepilogo si contano dal catalogo, e lo si dice
+    (``mesi["dal_catalogo"]``): la lista di controllo li segnala.
+    """
+    from django.utils.dateparse import parse_datetime
+
+    from .models import RiepilogoMese
+
+    oggi = oggi or timezone.localdate()
+    tz = timezone.get_current_timezone()
+    per_account = defaultdict(lambda: {"accessi": 0, "fuori_orario": 0, "falliti": 0, "modifiche": 0, "sistemi": Counter()})
+    modifiche, eventi = [], 0
+    mesi = {"da_riepilogo": [], "dal_catalogo": [], "in_corso": [], "giorni_senza_file": []}
+    riepiloghi = {r.mese: r for r in RiepilogoMese.objects.filter(anno=anno)}
+    for mese in range(1, 13):
+        if (anno, mese) > (oggi.year, oggi.month):
+            break
+        r = riepiloghi.get(mese)
+        if r is not None:
+            mesi["da_riepilogo"].append(mese)
+            mesi["giorni_senza_file"].extend(r.giorni_senza_file or [])
+            for acc, x in (r.per_account or {}).items():
+                a = per_account[acc]
+                for k in ("accessi", "fuori_orario", "falliti", "modifiche"):
+                    a[k] += int(x.get(k) or 0)
+                a["sistemi"].update(x.get("sistemi") or {})
+            modifiche.extend({**m, "quando": parse_datetime(m.get("quando") or "") or m.get("quando")}
+                             for m in (r.modifiche or []))
+            eventi += r.eventi
+            continue
+        inizio = datetime(anno, mese, 1, tzinfo=tz)
+        fine_m = datetime(anno + (mese == 12), mese % 12 + 1, 1, tzinfo=tz)
+        mesi["in_corso" if (anno, mese) == (oggi.year, oggi.month) else "dal_catalogo"].append(mese)
+        cat = _dal_catalogo(inizio, fine_m)
+        for acc, x in cat["per_account"].items():
+            a = per_account[acc]
+            for k in ("accessi", "fuori_orario", "falliti", "modifiche"):
+                a[k] += x[k]
+            a["sistemi"].update(x["sistemi"])
+        modifiche.extend(cat["modifiche"])
+        eventi += cat["eventi"]
+    modifiche.sort(key=lambda m: str(m["quando"]))
+    return {"per_account": per_account, "modifiche": modifiche, "eventi": eventi, "mesi": mesi}
 
 
 def controlli(c: dict) -> list[dict]:
@@ -147,6 +206,13 @@ def controlli(c: dict) -> list[dict]:
         ("Interruzioni della raccolta giustificate", c["non_giustificate"] == 0,
          f"{c['non_giustificate']} interruzioni di almeno 30 minuti senza giustificazione." if c["non_giustificate"]
          else f"{len(c['interruzioni'])} interruzioni, tutte brevi o giustificate."),
+        ("Numeri dai riepiloghi mensili dell'archivio", not c["mesi"]["dal_catalogo"] and not c["mesi"]["giorni_senza_file"],
+         (f"Mesi contati dal catalogo (riepilogo non ancora calcolato): {', '.join(f'{m:02d}' for m in c['mesi']['dal_catalogo'])}. "
+          if c["mesi"]["dal_catalogo"] else "")
+         + (f"Giorni con righe ma file non più nell'archivio: {len(c['mesi']['giorni_senza_file'])}. "
+            if c["mesi"]["giorni_senza_file"] else "")
+         + (f"Mesi chiusi da riepilogo: {len(c['mesi']['da_riepilogo'])}." if c["mesi"]["da_riepilogo"] else "Nessun mese chiuso.")
+         + (" Il mese in corso si conta dal catalogo." if c["mesi"]["in_corso"] else "")),
         ("Nessuna cancellazione dei registri né modifica dell'audit", not any(
             "cancellato" in m["descrizione"].lower() or "audit" in m["descrizione"].lower() for m in c["modifiche_critiche"]),
          "Vedi elenco delle modifiche critiche." if c["modifiche_critiche"] else "Nessuna."),

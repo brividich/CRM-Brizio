@@ -86,6 +86,8 @@ class Raccoglitore:
         self._sessioni: dict[tuple[str, str], str] = {}
         self._nuova_cartella = None
         self.avviato_il = timezone.now()
+        self._consultazioni_in_coda: set[int] = set()  # prelevate, non ancora scritte
+        self._consultazioni_scritte: list[tuple[int, object, int]] = []  # scritte, da segnare al prossimo lotto
 
     # ── configurazione ──────────────────────────────────────────────────────
     def carica(self) -> None:
@@ -135,6 +137,8 @@ class Raccoglitore:
     def _indice(self, fonte, dati: dict, giorno, n: int, ricevuto) -> object | None:
         from .models import EventoRegistro
 
+        if dati.get("flusso") == "consultazioni":
+            return None  # consultazioni del registro: solo archivio, mai catalogo
         if fonte is not None and fonte.tipo == "syslog":
             quando = regole.quando_syslog(dati, ricevuto)
             if dati.get("t"):
@@ -210,6 +214,12 @@ class Raccoglitore:
         for fonte_id, scarto in self._scarti.items():
             FonteLog.objects.filter(pk=fonte_id).update(scarto_orologio_s=scarto)
         self._scarti = {}
+        if self._consultazioni_scritte:
+            from .consultazioni import segna_archiviate
+
+            scritte, self._consultazioni_scritte = self._consultazioni_scritte, []
+            segna_archiviate(scritte)
+            self._consultazioni_in_coda.difference_update(pk for pk, _g, _n in scritte)
         for tipo, chi, canale, valore in segnalibri:
             modello = Postazione if tipo == "segnalibro_pc" else FonteLog
             attuali = modello.objects.filter(pk=chi).values_list("segnalibri", flat=True).first()
@@ -249,6 +259,14 @@ class Raccoglitore:
                     if tipo in ("segnalibro", "segnalibro_pc"):
                         segnalibri.append(voce)
                         righe_dal_flush = FLUSH_RIGHE  # forza il salvataggio: le righe lette sono su disco
+                    elif tipo == "consultazione":
+                        # ("consultazione", id, dati): nel file del giorno in corso (quello del giorno
+                        # della consultazione potrebbe essere già sigillato); l'ora vera è in dati["quando"].
+                        _, cons_id, dati = voce
+                        giorno, n = self.scrittore.scrivi(None, dati)
+                        scritta = True
+                        righe_dal_flush += 1
+                        self._consultazioni_scritte.append((cons_id, giorno, n))
                     else:
                         if tipo == "syslog":
                             _, fonte_id, raw, ip, ricevuto = voce
@@ -290,9 +308,23 @@ class Raccoglitore:
                 if self._fermo.is_set() and tentativi > 15:
                     break  # in uscita: le righe non scritte si rileggono dal segnalibro al riavvio
                 time.sleep(2)
-        if eventi or segnalibri or contatori:
+        if eventi or segnalibri or contatori or self._consultazioni_scritte:
             self._scrivi_lotto(eventi, segnalibri, contatori)
         self.scrittore.chiudi()
+
+    def accoda_consultazioni(self) -> int:
+        """Porta nella coda dello scrittore le consultazioni del registro scritte dal portale."""
+        from .consultazioni import da_archiviare
+
+        messe = 0
+        for c in da_archiviare(escludi=self._consultazioni_in_coda):
+            try:
+                self.coda.put_nowait(("consultazione", c.pk, c.riga()))
+            except queue.Full:
+                break  # coda piena di log: riprova al giro dopo
+            self._consultazioni_in_coda.add(c.pk)
+            messe += 1
+        return messe
 
     # ── Windows ─────────────────────────────────────────────────────────────
     def leggi_windows(self) -> None:
@@ -470,6 +502,10 @@ class Raccoglitore:
                 self.battito()
             except Exception:  # noqa: BLE001 - riprova al giro dopo
                 logger.exception("Registro accessi: segnale di vita non scritto")
+            try:
+                self.accoda_consultazioni()
+            except Exception:  # noqa: BLE001 - restano in coda nel database, riprova al giro dopo
+                logger.exception("Registro accessi: consultazioni non prelevate")
             finally:
                 connections.close_all()
             self._fermo.wait(GIRO_SECONDI)

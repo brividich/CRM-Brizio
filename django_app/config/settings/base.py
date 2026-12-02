@@ -819,6 +819,9 @@ def aggiungi_db_registro_log(databases: dict) -> dict:
 
 DATABASES = aggiungi_db_registro_log(DATABASES)
 DATABASE_ROUTERS = ["registro_log.router.RegistroLogRouter"]
+# Chiave dei sigilli dell'archivio del Registro accessi (HMAC-SHA256, sigilli v2). Solo nel
+# config/.env del server, mai nel database né nei pacchetti: senza, i sigilli restano SHA-256 (v1).
+REGISTRO_LOG_CHIAVE_SIGILLO = env("REGISTRO_LOG_CHIAVE_SIGILLO", "").strip()
 
 
 AUTH_PASSWORD_VALIDATORS = [

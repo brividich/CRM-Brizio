@@ -139,7 +139,8 @@ Synology DSM:          Centro log › Invio dei log › server syslog</div>
       {% include "registro_log/_campo.html" with f=form_imp.cartella_archivio %}
       {% include "registro_log/_campo.html" with f=form_imp.copia_cartella %}
       {% include "registro_log/_campo.html" with f=form_imp.copia_sharepoint %}
-    </div></fieldset>
+      {% include "registro_log/_campo.html" with f=form_imp.ricevuta_destinatari largo=True %}
+    </div>{% if imp.ricevuta_esito %}<p class="sec-muted sec-small">Ultima ricevuta: {{ imp.ricevuta_esito }}{% if imp.ricevuta_inviata_il %} ({{ imp.ricevuta_inviata_il|date:"d/m/Y H:i" }}){% endif %}</p>{% endif %}</fieldset>
     <fieldset class="rl-gruppo"><legend>Syslog</legend><div class="rl-griglia">
       {% include "registro_log/_campo.html" with f=form_imp.syslog_attivo %}
       {% include "registro_log/_campo.html" with f=form_imp.syslog_indirizzo %}

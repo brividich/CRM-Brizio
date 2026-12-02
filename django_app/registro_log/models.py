@@ -53,6 +53,12 @@ class Impostazioni(models.Model):
     # Account dei programmi che leggono i registri (BusinessLog in parallelo, questo raccoglitore): i loro
     # accessi ai server restano solo nell'archivio e lo svuotamento del registro fatto da loro non è un allarme.
     account_raccoglitori = models.CharField(max_length=500, blank=True, default="")
+    # Ricevuta settimanale dei sigilli (Garante §4.5, inalterabilità): va a persone che non sono
+    # amministratori di sistema, fuori dal server. Indirizzi separati da virgola o a capo.
+    ricevuta_destinatari = models.TextField(blank=True, default="")
+    ricevuta_fino_al = models.DateField(null=True, blank=True)  # ultimo giorno già mandato
+    ricevuta_inviata_il = models.DateTimeField(null=True, blank=True)
+    ricevuta_esito = models.CharField(max_length=500, blank=True, default="")
     aggiornato_il = models.DateTimeField(auto_now=True)
     aggiornato_da = models.CharField(max_length=150, blank=True, default="")
 
@@ -272,6 +278,8 @@ class SigilloGiorno(models.Model):
     sha256_file = models.CharField(max_length=64, blank=True, default="")
     hash_precedente = models.CharField(max_length=64)
     hash_sigillo = models.CharField(max_length=64)
+    # v1 = SHA-256 senza chiave; v2 = HMAC-SHA256 con la chiave REGISTRO_LOG_CHIAVE_SIGILLO (archivio.py).
+    versione = models.CharField(max_length=4, default="v1")
     creato_il = models.DateTimeField(auto_now_add=True)
     verificato_il = models.DateTimeField(null=True, blank=True)
     verifica_ok = models.BooleanField(null=True)
@@ -634,3 +642,67 @@ class RegolaSilenzio(models.Model):
     @property
     def in_vigore(self) -> bool:
         return self.attiva and (self.scade_il is None or self.scade_il > timezone.now())
+
+
+class ConsultazioneDaArchiviare(models.Model):
+    """Una consultazione del registro in attesa di finire nell'archivio sigillato.
+
+    La scrive il portale (``consultazioni.registra``), che non tocca mai i file dell'archivio; la
+    preleva il raccoglitore, unico scrittore, che la mette nella riga del giorno e la segna come
+    archiviata. Le righe archiviate restano :data:`GIORNI_TENUTI` giorni, poi le toglie il ciclo.
+    """
+
+    GIORNI_TENUTI = 30
+
+    quando = models.DateTimeField(default=timezone.now)
+    utente = models.CharField(max_length=150, blank=True, default="")
+    ip = models.CharField(max_length=64, blank=True, default="")
+    azione = models.CharField(max_length=80)
+    dettagli = models.JSONField(default=dict, blank=True)
+    archiviata_il = models.DateTimeField(null=True, blank=True, db_index=True)
+    archivio_giorno = models.DateField(null=True, blank=True)
+    archivio_riga = models.IntegerField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["id"]
+        verbose_name = "Consultazione da archiviare"
+        verbose_name_plural = "Consultazioni da archiviare"
+
+    def __str__(self):
+        return f"{self.quando:%Y-%m-%d %H:%M} {self.azione} {self.utente}"
+
+    def riga(self) -> dict:
+        """I dati della riga d'archivio (flusso «consultazioni»)."""
+        return {"flusso": "consultazioni", "tipo": "consultazione", "id": self.pk,
+                "quando": self.quando.isoformat(timespec="seconds"), "utente": self.utente, "ip": self.ip,
+                "azione": self.azione, "dettagli": self.dettagli or {}}
+
+
+class RiepilogoMese(models.Model):
+    """Riepilogo di un mese chiuso, calcolato leggendo l'archivio sigillato (non il catalogo).
+
+    La verifica annuale degli amministratori somma questi riepiloghi: alleggerire il catalogo non
+    cambia i suoi numeri. Si calcola a mese chiuso (``riepiloghi.calcola_mancanti``) e si può rifare
+    per i mesi passati finché i file del mese sono nell'archivio.
+    """
+
+    anno = models.PositiveSmallIntegerField()
+    mese = models.PositiveSmallIntegerField()
+    calcolato_il = models.DateTimeField(default=timezone.now)
+    giorni_letti = models.PositiveSmallIntegerField(default=0)
+    giorni_senza_file = models.JSONField(default=list, blank=True)  # giorni con righe ma file non più presente
+    righe_lette = models.BigIntegerField(default=0)
+    eventi = models.IntegerField(default=0)
+    per_account = models.JSONField(default=dict, blank=True)
+    modifiche = models.JSONField(default=list, blank=True)
+    versione_regole = models.IntegerField(default=0)
+    impronta = models.CharField(max_length=64, blank=True, default="")
+
+    class Meta:
+        ordering = ["-anno", "-mese"]
+        constraints = [models.UniqueConstraint(fields=["anno", "mese"], name="reglog_riepilogo_mese_unico")]
+        verbose_name = "Riepilogo del mese"
+        verbose_name_plural = "Riepiloghi dei mesi"
+
+    def __str__(self):
+        return f"Riepilogo {self.mese:02d}/{self.anno}"

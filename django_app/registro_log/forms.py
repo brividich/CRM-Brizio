@@ -20,10 +20,11 @@ class ImpostazioniForm(forms.ModelForm):
         model = Impostazioni
         fields = ["attivo", "conservazione_mesi", "cartella_archivio", "copia_cartella", "copia_sharepoint",
                   "syslog_attivo", "syslog_indirizzo", "syslog_porta", "syslog_tcp", "orario_inizio", "orario_fine",
-                  "controlli_lavoratori_ok", "controlli_lavoratori_nota", "account_raccoglitori"]
+                  "controlli_lavoratori_ok", "controlli_lavoratori_nota", "account_raccoglitori", "ricevuta_destinatari"]
         labels = {
             "attivo": "Raccolta accesa",
             "account_raccoglitori": "Account dei raccoglitori di log",
+            "ricevuta_destinatari": "Ricevuta settimanale dei sigilli a",
             "conservazione_mesi": "Conservazione (mesi)",
             "cartella_archivio": "Cartella dell'archivio",
             "copia_cartella": "Seconda copia su cartella di rete",
@@ -47,12 +48,16 @@ class ImpostazioniForm(forms.ModelForm):
                                        "sull'attività dei lavoratori (art. 4 L. 300/1970, GDPR). Verificare con il DPO "
                                        "informativa, regolamento informatico ed eventuale accordo sindacale.",
             "controlli_lavoratori_nota": "Es. «Regolamento IT rev. 3 del 10/11/2026, parere DPO».",
+            "ricevuta_destinatari": "Ogni lunedì l'elenco dei sigilli della settimana: persone che non amministrano i "
+                                    "server (direzione, DPO, RDD), indirizzi separati da virgola. Gli amministratori "
+                                    "di sistema vengono rifiutati.",
             "account_raccoglitori": "Es. svc-businesslog, svc-registro (separati da virgola). Sono i programmi che leggono "
                                     "i registri di tutti i server ogni pochi minuti: i loro accessi restano nell'archivio "
                                     "ma non riempiono gli «accessi degli amministratori», e lo svuotamento del registro fatto "
                                     "da loro non è un allarme. L'account con cui gira questo raccoglitore vale già.",
         }
-        widgets = {"orario_inizio": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
+        widgets = {"ricevuta_destinatari": forms.Textarea(attrs={"rows": 2}),
+                   "orario_inizio": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
                    "orario_fine": forms.TimeInput(attrs={"type": "time"}, format="%H:%M")}
 
     def clean_conservazione_mesi(self):
@@ -62,6 +67,19 @@ class ImpostazioniForm(forms.ModelForm):
         if mesi > 120:
             raise forms.ValidationError("Al massimo 120 mesi.")
         return mesi
+
+    def clean_ricevuta_destinatari(self):
+        from .ricevute import indirizzi_di_amministratori, indirizzi_non_validi, leggi_indirizzi
+
+        indirizzi = leggi_indirizzi(self.cleaned_data.get("ricevuta_destinatari") or "")
+        errati = indirizzi_non_validi(indirizzi)
+        if errati:
+            raise forms.ValidationError(f"Indirizzi non validi: {', '.join(errati)}.")
+        ads = indirizzi_di_amministratori(indirizzi)
+        if ads:
+            raise forms.ValidationError(f"{', '.join(ads)}: sono amministratori di sistema e non possono ricevere la "
+                                        "ricevuta che controlla il loro operato. Scegliere direzione, DPO o RDD.")
+        return ", ".join(indirizzi)
 
     def clean_syslog_indirizzo(self):
         v = (self.cleaned_data.get("syslog_indirizzo") or "0.0.0.0").strip()

@@ -28,3 +28,23 @@ def run_manutenzione(op_id: int) -> dict:
     from registro_log import spazio
 
     return spazio.esegui_operazione(op_id)
+
+
+def run_ricevuta() -> dict:
+    """``registro_log_ricevuta`` (lunedì mattina): ricevuta dei sigilli ai destinatari non amministratori."""
+    from registro_log import ricevute
+    from registro_log.models import Impostazioni
+
+    if not Impostazioni.corrente().attivo:
+        return {"attivo": False}
+    return ricevute.invia()
+
+
+def run_riepiloghi() -> dict:
+    """``registro_log_riepiloghi`` (ogni notte): riepiloghi dei mesi chiusi letti dall'archivio."""
+    from registro_log import riepiloghi
+    from registro_log.models import Impostazioni
+
+    if not Impostazioni.corrente().attivo:
+        return {"attivo": False}
+    return riepiloghi.calcola_mancanti()

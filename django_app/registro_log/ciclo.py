@@ -82,6 +82,7 @@ def giornaliero(forza: bool = False) -> dict | None:
         "copia": archivio.copia_mancanti(),
         "conservazione": archivio.applica_conservazione(),
         "diario": pulisci_diario(),
+        "consultazioni": _pulisci_consultazioni(),
     }
     SiteConfig.objects.update_or_create(chiave=CHIAVE_GIORNALIERO, defaults={"valore": oggi})
     from .raccoglitore import registra_attivita
@@ -94,6 +95,12 @@ def giornaliero(forza: bool = False) -> dict | None:
                    + f"; copiati {c.get('copiati', 0)}" + (f" ({c['errori']} non riusciti)" if c.get("errori") else "")
                    + f"; conservazione: {k.get('giorni_eliminati', 0)} giorni eliminati; diario: {esito['diario']} righe vecchie tolte."))
     return esito
+
+
+def _pulisci_consultazioni() -> int:
+    from .consultazioni import pulisci
+
+    return pulisci()
 
 
 def pulisci_diario() -> int:
@@ -163,6 +170,9 @@ def invia_al_soc() -> dict:
     from .silenzi import regole_in_vigore, silenziato
 
     regole_s = regole_in_vigore()
+    from .silenzi import SOLO_SENZA_ADS, amministratori
+
+    ads = amministratori() if any(r.categoria in SOLO_SENZA_ADS for r in regole_s) else set()
     server = set(FonteLog.objects.filter(ruolo__in=("dc", "server")).values_list("pk", flat=True))
     for ev in nuovi:
         if ev.categoria in regole.CATEGORIE_RISERVATE:
@@ -172,7 +182,8 @@ def invia_al_soc() -> dict:
                                       Severity.HIGH, f"usb|{ev.pk}", ev.quando, {"host": ev.host, "fonte": ev.fonte_nome})
             continue
         if regole_s and silenziato(regole_s, categoria=ev.categoria, account=ev.account, host=ev.host,
-                                   descrizione=ev.descrizione):
+                                   descrizione=ev.descrizione, privilegiato=ev.privilegiato,
+                                   account_target=ev.account_target, ads=ads):
             continue  # silenziato dal Catalogo: nessun alert
         regola = ALERT_CATEGORIE.get(ev.categoria)
         da_mandare = bool(regola and soc_settings.value(regola[0]))

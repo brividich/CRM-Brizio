@@ -79,7 +79,7 @@
       <td class="sec-nowrap">{% if g.n == 1 %}<a href="{% url 'security:registro_log_evento' g.ultimo_id %}">{{ g.ultimo|date:"d/m H:i" }}</a>{% else %}<a href="{% url 'security:registro_log_evento' g.ultimo_id %}" title="Ultimo">{{ g.ultimo|date:"d/m H:i" }}</a><span class="rl-sub">dal {{ g.primo|date:"d/m H:i" }}</span>{% endif %}</td>
       <td class="rl-azioni-riga">
         {% if g.n > 1 %}<a class="sec-button sec-button-small" href="?giorni={{ giorni }}&amp;righe=tutte&amp;categoria={{ g.categoria }}&amp;account={{ g.account|urlencode }}&amp;host={{ g.host|urlencode }}{% if con_silenziati %}&amp;silenziati=1{% endif %}">Vedi tutti</a>{% endif %}
-        {% if puo_configurare and not g.silenziato %}<button type="button" class="sec-button sec-button-small" data-silenzia data-categoria="{{ g.categoria }}" data-etichetta="{{ g.etichetta }}" data-account="{{ g.account }}" data-host="{{ g.host }}" data-descrizione="{{ g.descrizione }}" data-volte="{{ g.n }}">Silenzia…</button>{% endif %}
+        {% if puo_configurare and not g.silenziato and g.categoria not in non_silenziabili %}<button type="button" class="sec-button sec-button-small" data-silenzia data-categoria="{{ g.categoria }}" data-etichetta="{{ g.etichetta }}" data-account="{{ g.account }}" data-host="{{ g.host }}" data-descrizione="{{ g.descrizione }}" data-volte="{{ g.n }}">Silenzia…</button>{% endif %}
       </td>
     </tr>{% endfor %}</tbody>
     {% else %}
@@ -96,7 +96,7 @@
         {% if e.account_target %}<span class="rl-sub">su {{ e.account_target }}</span>{% endif %}</td>
       <td>{{ e.ip_origine|default:"—" }}</td>
       <td>{{ e.host_breve|default:e.fonte_nome }}</td>
-      <td class="rl-azioni-riga">{% if puo_configurare and not e.silenziato %}<button type="button" class="sec-button sec-button-small" data-silenzia data-categoria="{{ e.categoria }}" data-etichetta="{{ e.descrizione }}" data-account="{{ e.account }}" data-host="{{ e.host }}" data-descrizione="{{ e.descrizione }}" data-volte="">Silenzia…</button>{% endif %}</td>
+      <td class="rl-azioni-riga">{% if puo_configurare and not e.silenziato and e.categoria not in non_silenziabili %}<button type="button" class="sec-button sec-button-small" data-silenzia data-categoria="{{ e.categoria }}" data-etichetta="{{ e.descrizione }}" data-account="{{ e.account }}" data-host="{{ e.host }}" data-descrizione="{{ e.descrizione }}" data-volte="">Silenzia…</button>{% endif %}</td>
     </tr>{% endfor %}</tbody>
     {% endif %}
   </table></div>
