@@ -27,6 +27,7 @@ SHORTCUT_PRESETS = {
     "lunga":   ("08:00", "18:00"),
     "mezza1":  ("08:00", "12:00"),
     "mezza2":  ("13:00", "17:00"),
+    "pomeriggio": ("14:00", "18:00"),
 }
 SHORTCUT_CUSTOM = "custom"
 

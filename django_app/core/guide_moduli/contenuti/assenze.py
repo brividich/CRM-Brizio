@@ -18,7 +18,7 @@ GUIDA = {
                     "Scegli le date in «Data inizio» e «Data fine»: partono vuote, vanno sempre scelte. Per un solo giorno metti la stessa data. "
                     "Con «Ferie / Permesso» decidono le date: un solo giorno è un permesso a ore, più giorni sono ferie a giornata intera.",
                     "In «Durata rapida» scegli l'orario già pronto (per esempio «Normale (08:00-17:00)», «Giornata lunga (08:00-18:00)» per chi fa il turno 8-18 o "
-                    "«Mezza mattina (08:00-12:00)»). Se ti serve un orario diverso scegli «Personalizzato» e scrivi "
+                    "«Mezza mattina (08:00-12:00)», «Pomeriggio (14:00-18:00)»). Se ti serve un orario diverso scegli «Personalizzato» e scrivi "
                     "«Ora inizio» e «Ora fine».",
                     "Controlla il riquadro «Riepilogo» (a destra; su telefono e schermi stretti in fondo al form): tipo, dipendente, periodo, durata e chi approva. "
                     "Il bollino dice «Pronta» o «Da completare» e, finché manca qualcosa, sotto c'è «Manca: …».",
@@ -66,7 +66,7 @@ GUIDA = {
                 ("p", "Se in Anagrafica c'è il tuo ultimo cedolino, nel «Riepilogo» compare «Saldo stimato» (del dipendente scelto, se la inserisci per un altro): "
                       "le ore di ferie e di permessi che ti restano, partendo dal cedolino e togliendo le richieste già inviate "
                       "e le chiusure aziendali."),
-                ("p", "Mentre compili, nel riepilogo possono comparire avvisi gialli, compreso «C'è 1 corso di formazione nei giorni richiesti» con il link al corso. Non bloccano l'invio: servono a te e al capo."),
+                ("p", "Mentre compili, nel riepilogo possono comparire avvisi gialli, compreso «C'è 1 corso di formazione nei giorni richiesti» con il link al corso (contano solo i giorni di lezione dei corsi che devi ancora fare: i corsi «Online: slide + test» e quelli già completati non compaiono). Non bloccano l'invio: servono a te e al capo."),
                 ("def", [
                     ("Saldo ferie (o permessi) insufficiente", "la richiesta vale più ore di quelle che ti restano."),
                     ("Contatore oltre il limite", "per esempio «Assemblea sindacale» oltre le ore annue o «Legge 104» oltre i giorni del mese."),

@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Assenze: «Pomeriggio (14:00-18:00)» e avviso corsi più preciso
+- Nuova durata rapida «Pomeriggio (14:00-18:00)» (`assenze/constants.py`, `assenze/static/assenze/js/richiesta.js`, `assenze/templates/assenze/pages/richiesta_assenze.html`).
+- Avviso «C'è 1 corso di formazione nei giorni richiesti» (form di richiesta, API `check-corsi`, coda del capo): contano solo i giorni di lezione dei corsi ancora da fare; esclusi i corsi «Online: slide + test», le iscrizioni completate, non idonee o ritirate e i corsi già completati in quell'edizione o dopo (`assenze/views/_helpers.py` `_sessioni_formazione_nel_periodo`/`_primo_giorno_corso`, `assenze/views/eventi.py`). Guida e scheda modulo aggiornate, test in `assenze/tests_corsi_periodo.py`.
+
 ### Centrale di comando ridisegnata: un quadro completo e comprensibile
 - La pagina Monitoring → «Centrale di comando» ora apre con il riepilogo «Tutto regolare» o «N cose da guardare» (solo le voci rosse e gialle, ognuna porta al dettaglio) e sei riquadri: Portale (versione, migrazioni, database, errori), Lavori in background (motore dei lavori dal segnale reale del cluster, sorveglianza, coda, 124 attività pianificate), Raccoglitori e letture (collector CNC, Registro accessi, letture SOC, apparati SNMP), Backup e ripristino (con release congelate), Spazio database e pulizia, Collegamenti esterni (Microsoft 365, Active Directory, mail inviate 24 h, assistente AI). Nomi in italiano con una riga di spiegazione al posto dei nomi tecnici dei controlli.
 - Più veloce: all'apertura non prova più Graph, LDAP e SMTP a ogni caricamento; le prove reali partono con «🔌 Verifica collegamenti ora».

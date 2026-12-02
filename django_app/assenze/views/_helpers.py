@@ -2230,93 +2230,146 @@ def _load_personal(name: str, email: str, limit: int = 20) -> list[dict]:
     return out
 
 
+# Iscrizioni che non contano più per l'avviso «corso nei giorni richiesti»:
+# corso già chiuso per la persona (completato, non idoneo) o abbandonato.
+_ISCRIZIONI_CHIUSE = ("COMPLETATO", "NON_IDONEO", "RITIRATO")
+
+
+def _sessioni_formazione_nel_periodo(legacy_ids, d_min, d_max) -> dict:
+    """Sessioni di formazione ancora da frequentare che possono toccare [d_min, d_max].
+
+    Ritorna ``{legacy_id: [(sessione, giorni_lezione)]}``; ``giorni_lezione`` è
+    l'insieme delle date delle lezioni (vuoto se l'edizione non ha calendario).
+    Esclusi: edizioni annullate, corsi «Online: slide + test» (ognuno li fa quando
+    può, non occupano giorni), iscrizioni chiuse (_ISCRIZIONI_CHIUSE) e corsi che
+    la persona ha già completato in questa edizione o dopo.
+    """
+    out: dict[int, list] = {}
+    legacy_ids = {int(x) for x in legacy_ids if x is not None}
+    if not legacy_ids or d_min is None or d_max is None:
+        return out
+    try:
+        from anagrafica.models_formazione import (
+            TrainingEmployeeRecord, TrainingEnrollment, TrainingLesson, TrainingSession,
+        )
+    except Exception:
+        return out
+    pairs = list(
+        TrainingEnrollment.objects
+        .filter(legacy_anagrafica_id__in=legacy_ids)
+        .exclude(stato__in=_ISCRIZIONI_CHIUSE)
+        .values_list("legacy_anagrafica_id", "sessione_id")
+    )
+    if not pairs:
+        return out
+    sess_ids = {int(sid) for _lid, sid in pairs}
+    sessioni = {
+        s.pk: s
+        for s in (TrainingSession.objects
+                  .select_related("corso")
+                  .filter(pk__in=sess_ids, data_inizio__lte=d_max, data_fine__gte=d_min)
+                  .exclude(stato="ANNULLATA")
+                  .exclude(modalita="ONLINE"))
+    }
+    if not sessioni:
+        return out
+    giorni: dict[int, set] = {}
+    for sid, giorno in (TrainingLesson.objects
+                        .filter(sessione_id__in=list(sessioni))
+                        .values_list("sessione_id", "data")):
+        giorni.setdefault(int(sid), set()).add(giorno)
+    # Completamenti validi: (persona, corso) -> data più recente.
+    corsi_ids = {s.corso_id for s in sessioni.values()}
+    fatti: dict[tuple, object] = {}
+    for lid, cid, dc in (TrainingEmployeeRecord.objects
+                         .filter(legacy_anagrafica_id__in=legacy_ids, corso_id__in=corsi_ids)
+                         .values_list("legacy_anagrafica_id", "corso_id", "data_completamento")):
+        key = (int(lid), int(cid))
+        if dc and (key not in fatti or dc > fatti[key]):
+            fatti[key] = dc
+    for lid, sid in pairs:
+        s = sessioni.get(int(sid))
+        if s is None:
+            continue
+        fatto = fatti.get((int(lid), s.corso_id))
+        if fatto is not None and fatto >= s.data_inizio:
+            continue
+        out.setdefault(int(lid), []).append((s, giorni.get(s.pk, set())))
+    for lst in out.values():
+        lst.sort(key=lambda t: t[0].data_inizio)
+    return out
+
+
+def _primo_giorno_corso(sessione, giorni_lezione, ds, de):
+    """Primo giorno di [ds, de] occupato dal corso, o None.
+
+    Con un calendario delle lezioni contano solo i giorni di lezione (un'edizione
+    dal 25/11 al 30/12 con due lezioni non occupa tutto il mese); senza, il
+    periodo dell'edizione.
+    """
+    if giorni_lezione:
+        dentro = [g for g in giorni_lezione if ds <= g <= de]
+        return min(dentro) if dentro else None
+    if sessione.data_inizio <= de and sessione.data_fine >= ds:
+        return max(sessione.data_inizio, ds)
+    return None
+
+
 def _attach_corsi_conflicts(rows: list[dict]) -> None:
     """Arricchisce in-place ogni riga assenza con `corsi_conflitto` e `n_corsi_conflitto`.
 
     Richiede `legacy_user_id`, `data_inizio_raw`, `data_fine_raw` sulle righe.
-    Fa una sola query batch su `TrainingSession` per tutti i dipendenti coinvolti.
+    Poche query batch per tutti i dipendenti coinvolti (vedi
+    `_sessioni_formazione_nel_periodo` per cosa conta come corso).
     Se manca legacy_user_id (es. tabella senza `utente_id`) lascia 0 conflitti.
     """
     if not rows:
         return
-    try:
-        from anagrafica.models_formazione import TrainingEnrollment, TrainingSession
-    except Exception:
-        for r in rows: r["corsi_conflitto"] = []; r["n_corsi_conflitto"] = 0
-        return
 
-    # Range globale e set legacy
-    legacy_ids: set[int] = set()
-    d_min = None
-    d_max = None
-    for r in rows:
+    def _range(r):
         lid = r.get("legacy_user_id")
-        if lid is None: continue
-        try: lid = int(lid)
-        except (TypeError, ValueError): continue
-        legacy_ids.add(lid)
-        ds = r.get("data_inizio_raw"); de = r.get("data_fine_raw")
-        # normalizza datetime → date
-        if hasattr(ds, "date"): ds = ds.date()
-        if hasattr(de, "date"): de = de.date()
-        if ds is None: continue
-        d_min = ds if d_min is None or ds < d_min else d_min
-        d_max = (de or ds) if d_max is None or (de or ds) > d_max else d_max
+        try:
+            lid = int(lid)
+        except (TypeError, ValueError):
+            return None
+        ds = r.get("data_inizio_raw")
+        de = r.get("data_fine_raw")
+        if hasattr(ds, "date"):
+            ds = ds.date()
+        if hasattr(de, "date"):
+            de = de.date()
+        if ds is None:
+            return None
+        return lid, ds, de or ds
 
-    if not legacy_ids or d_min is None:
-        for r in rows: r.setdefault("corsi_conflitto", []); r.setdefault("n_corsi_conflitto", 0)
+    ranges = []
+    for r in rows:
+        r["corsi_conflitto"] = []
+        r["n_corsi_conflitto"] = 0
+        ranges.append(_range(r))
+    validi = [x for x in ranges if x]
+    if not validi:
         return
-
-    # Sessioni iscritte per ogni legacy_id
-    enroll_pairs = list(
-        TrainingEnrollment.objects
-        .filter(legacy_anagrafica_id__in=legacy_ids)
-        .values_list("legacy_anagrafica_id", "sessione_id")
+    per_dip = _sessioni_formazione_nel_periodo(
+        {x[0] for x in validi}, min(x[1] for x in validi), max(x[2] for x in validi),
     )
-    sess_by_dip: dict[int, set] = {}
-    all_sess_ids: set = set()
-    for lid, sid in enroll_pairs:
-        sess_by_dip.setdefault(int(lid), set()).add(int(sid))
-        all_sess_ids.add(int(sid))
-
-    # Carica le sessioni nel range globale, una sola query
-    sess_data: dict = {}
-    if all_sess_ids:
-        for s in (TrainingSession.objects
-                  .filter(pk__in=all_sess_ids, data_inizio__lte=d_max, data_fine__gte=d_min)
-                  .exclude(stato="ANNULLATA")
-                  .select_related("corso")):
-            sess_data[s.pk] = s
-
-    # Per ogni riga, calcola intersezione
-    for r in rows:
-        r.setdefault("corsi_conflitto", [])
-        r.setdefault("n_corsi_conflitto", 0)
-        lid = r.get("legacy_user_id")
-        if lid is None: continue
-        try: lid = int(lid)
-        except (TypeError, ValueError): continue
-        ds = r.get("data_inizio_raw"); de = r.get("data_fine_raw")
-        if hasattr(ds, "date"): ds = ds.date()
-        if hasattr(de, "date"): de = de.date()
-        if ds is None: continue
-        if de is None: de = ds
+    for r, rg in zip(rows, ranges, strict=True):
+        if not rg:
+            continue
+        lid, ds, de = rg
         conflitti = []
-        for sid in sess_by_dip.get(lid, ()):
-            s = sess_data.get(sid)
-            if not s: continue
-            if s.data_inizio <= de and s.data_fine >= ds:
-                conflitti.append({
-                    "id": s.pk,
-                    "code": s.corso.codice,
-                    "title": s.corso.titolo,
-                    "data_inizio": s.data_inizio,
-                    "data_fine":   s.data_fine,
-                    "stato_display": s.get_stato_display(),
-                    "url": f"/anagrafica/formazione/sessioni/{s.pk}/",
-                })
-        # Ordina per data inizio
-        conflitti.sort(key=lambda c: c["data_inizio"])
+        for s, giorni_lezione in per_dip.get(lid, ()):
+            if _primo_giorno_corso(s, giorni_lezione, ds, de) is None:
+                continue
+            conflitti.append({
+                "id": s.pk,
+                "code": s.corso.codice,
+                "title": s.corso.titolo,
+                "data_inizio": s.data_inizio,
+                "data_fine":   s.data_fine,
+                "stato_display": s.get_stato_display(),
+                "url": f"/anagrafica/formazione/sessioni/{s.pk}/",
+            })
         r["corsi_conflitto"] = conflitti
         r["n_corsi_conflitto"] = len(conflitti)
 
