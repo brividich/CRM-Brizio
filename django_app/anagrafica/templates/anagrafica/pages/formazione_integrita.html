@@ -72,7 +72,7 @@ body.theme-dark .fint-bassa{ background:rgba(224,242,254,.12); color:#7dd3fc; }
       </table>
     </section>
 
-    {% if n_corsi_doppi %}
+    {% if n_corsi_doppi or accorpa_esito %}
     <section class="fmd-panel" id="corsi-doppi" style="padding:16px 20px;margin-bottom:14px;">
       <h2 style="font-size:16px;margin:0 0 4px;">Corsi doppi <span class="fmd-count">{{ n_corsi_doppi }}</span></h2>
       <p style="margin:0 0 10px;font-size:13px;">Corsi ricreati con il codice del gestionale mentre le loro edizioni stanno già in un corso raggruppato (un corso è l'insieme delle edizioni dello stesso corso). L'accorpamento sposta le edizioni nel corso raggruppato, annulla con il motivo i completamenti doppi (quelli con attestato restano, da controllare), annulla le edizioni rimaste vuote, archivia il corso doppio e ricalcola le scadenze.</p>
@@ -81,6 +81,54 @@ body.theme-dark .fint-bassa{ background:rgba(224,242,254,.12); color:#7dd3fc; }
         <button type="submit" name="azione" value="accorpa_prova" class="fmd-btn fmd-btn-ghost">Prova (non modifica niente)</button>
         <button type="submit" name="azione" value="accorpa" class="fmd-btn fmd-btn-primary" data-hub-confirm="Accorpare i corsi doppi? I completamenti doppi vengono annullati con il motivo e restano nello storico.">Accorpa i corsi doppi</button>
       </form>
+      {% if accorpa_esito %}{% with e=accorpa_esito %}
+      <div style="margin-top:14px;border-top:1px solid var(--fmd-border,#e5e7eb);padding-top:12px;">
+        <h3 style="font-size:15px;margin:0 0 8px;">{% if e.eseguito %}Accorpamento fatto{% else %}Esito della prova — nel database non è cambiato niente{% endif %}</h3>
+        <div class="fmd-tablewrap" data-fm-table-skip="1"><table class="fmd-table" style="max-width:560px;">
+          <tbody>
+            <tr><td>Corsi doppi {% if e.eseguito %}accorpati{% else %}da accorpare{% endif %}</td><td class="n"><strong>{{ e.coppie }}</strong></td></tr>
+            <tr><td>Edizioni spostate nel corso raggruppato</td><td class="n">{{ e.sessioni_spostate }}</td></tr>
+            <tr><td>Completamenti spostati</td><td class="n">{{ e.record_spostati }}</td></tr>
+            <tr><td>Completamenti doppi annullati (con il motivo)</td><td class="n"><strong>{{ e.record_annullati }}</strong></td></tr>
+            <tr><td>Edizioni doppie annullate</td><td class="n">{{ e.sessioni_annullate }}</td></tr>
+            <tr><td>Persone a cui si ricalcolano le scadenze</td><td class="n">{{ e.persone_ricalcolate }}</td></tr>
+            <tr><td>Casi da sistemare a mano (sotto)</td><td class="n"><strong>{{ e.da_controllare|length }}</strong></td></tr>
+          </tbody>
+        </table></div>
+
+        {% if e.da_controllare %}
+        <h3 style="font-size:15px;margin:16px 0 4px;">Da sistemare a mano <span class="fmd-count">{{ e.da_controllare|length }}</span></h3>
+        <p class="fmd-muted" style="margin:0 0 8px;font-size:13px;">L'accorpamento non li tocca: apri la persona, guarda il registro firme e annulla la copia sbagliata.</p>
+        <div class="fmd-tablewrap" data-fm-table-skip="1"><table class="fmd-table">
+          <thead><tr><th>Corso</th><th>Persona</th><th>Date dei completamenti</th><th>Cosa fare</th></tr></thead>
+          <tbody>{% for c in e.da_controllare %}<tr>
+            <td><a class="fmd-data-link" href="{% url 'anagrafica:formazione_corso_detail' c.corso_id %}">{{ c.corso }}</a> · {{ c.titolo|truncatechars:50 }}{% if c.edizione %}<br><span class="fmd-muted">edizione {% if c.sessione_id %}<a href="{% url 'anagrafica:formazione_sessione_detail' c.sessione_id %}">{{ c.edizione }}</a>{% else %}{{ c.edizione }}{% endif %}</span>{% endif %}</td>
+            <td><a class="fmd-data-link" href="{% url 'anagrafica:dipendente_libretto_formativo' c.legacy_id %}">{{ c.nome }}</a></td>
+            <td>{{ c.date|join:" · " }}</td>
+            <td>{{ c.cosa }}</td>
+          </tr>{% endfor %}</tbody>
+        </table></div>
+        {% endif %}
+
+        {% if e.avvisi %}
+        <h3 style="font-size:15px;margin:16px 0 4px;">Non accorpati <span class="fmd-count">{{ e.avvisi|length }}</span></h3>
+        <ul style="margin:0;font-size:13px;">{% for a in e.avvisi %}<li>{{ a }}</li>{% endfor %}</ul>
+        {% endif %}
+
+        {% if e.dettaglio %}
+        <details style="margin-top:14px;"><summary style="cursor:pointer;font-size:14px;">Corso per corso ({{ e.dettaglio|length }})</summary>
+        <div class="fmd-tablewrap" data-fm-table-skip="1"><table class="fmd-table" style="margin-top:8px;">
+          <thead><tr><th>Corso doppio</th><th>Va nel corso</th><th class="n">Completamenti spostati</th><th class="n">Doppioni annullati</th></tr></thead>
+          <tbody>{% for d in e.dettaglio %}<tr>
+            <td>{{ d.da }}</td>
+            <td><a class="fmd-data-link" href="{% url 'anagrafica:formazione_corso_detail' d.corso_id %}">{{ d.a }}</a> · {{ d.titolo|truncatechars:50 }}</td>
+            <td class="n">{{ d.spostati }}</td><td class="n">{{ d.annullati }}</td>
+          </tr>{% endfor %}</tbody>
+        </table></div>
+        </details>
+        {% endif %}
+      </div>
+      {% endwith %}{% endif %}
     </section>
     {% endif %}
 
