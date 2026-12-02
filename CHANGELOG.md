@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Tutti i report del portale in «Cerca o vai a…» e nell'Assistente AI
+- `core/report_ricerca.py` (nuovo): elenco unico dei report da catalogo del Centro report, catalogo report asset (definizioni e report esistenti), modelli della Reportistica e report asset salvati (propri e condivisi, solo ricerca); permesso = pagina che si apre + cancello del modulo.
+- `core/views.py` (`_cerca_report` sostituisce `_cerca_modelli_report`), `core/static/core/js/command-palette.js` (gruppo «Report»), `ai_assistant/risorse_rag.py` (fonti `reportcat:`/`reportasset:`/`report:`, chiavi per report, firma con le voci dei cataloghi), `ai_assistant/services.py` (etichette). Test `ai_assistant/tests_risorse_sapere.TuttiIReportTests`. Guide e schede: `core/guide_moduli/contenuti/home.py`, `docs/moduli/{core,ai_assistant,anagrafica}.md`. No migrazioni; collectstatic.
+
 - `registro_log/raccoglitore.py`: il segnale di vita del raccoglitore parte prima del ricatalogo dall'archivio. Dopo un aggiornamento delle regole il ricatalogo dura fino a mezz'ora e la pagina dava il raccoglitore per spento anche se era acceso.
 
 ### Modelli di report trovati da «Cerca o vai a…» e dall'Assistente AI

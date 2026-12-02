@@ -28,10 +28,12 @@ PREFISSO_DISPENSA = "dispensa:"
 PREFISSO_SMO = "smo:"
 PREFISSO_SMO_CARTA = "smocarta:"
 _CHIAVE_SMO = "smo:*"
-# Modelli della Reportistica di anagrafica. Permesso unico «Reportistica - Consultare».
+# Tutti i report del portale (core.report_ricerca): una chiave per report, col permesso della sua pagina.
 PREFISSO_REPORT = "report:"
-_CHIAVE_REPORT = "report:*"
-_PREFISSI = (PREFISSO_RISORSA, PREFISSO_CATALOGO, PREFISSO_DISPENSA, PREFISSO_SMO, PREFISSO_SMO_CARTA, PREFISSO_REPORT)
+PREFISSO_REPORT_CATALOGO = "reportcat:"
+PREFISSO_REPORT_ASSET = "reportasset:"
+_PREFISSI = (PREFISSO_RISORSA, PREFISSO_CATALOGO, PREFISSO_DISPENSA, PREFISSO_SMO, PREFISSO_SMO_CARTA,
+             PREFISSO_REPORT, PREFISSO_REPORT_CATALOGO, PREFISSO_REPORT_ASSET)
 _ETICHETTA_LINK = "Apri nel portale:"
 
 _ESTENSIONI_TESTO = (".txt", ".md", ".csv")
@@ -54,8 +56,6 @@ def chunk_consentito(source: str, consentite: frozenset[str] | None) -> bool:
         return True
     if chiave.startswith((PREFISSO_SMO, PREFISSO_SMO_CARTA)):
         return bool(consentite) and _CHIAVE_SMO in consentite
-    if chiave.startswith(PREFISSO_REPORT):
-        return bool(consentite) and _CHIAVE_REPORT in consentite
     return bool(consentite) and chiave in consentite
 
 
@@ -94,12 +94,11 @@ def consentite(request) -> frozenset[str]:
     except Exception:
         logger.warning("ai_assistant: permesso SMO non calcolato", exc_info=True)
     try:
-        from anagrafica.reportistica.permessi import can_view as puo_vedere_report
+        from core.report_ricerca import chiavi_consentite as report_consentiti
 
-        if puo_vedere_report(request):
-            chiavi.add(_CHIAVE_REPORT)
+        chiavi.update(report_consentiti(request))
     except Exception:
-        logger.warning("ai_assistant: permesso Reportistica non calcolato", exc_info=True)
+        logger.warning("ai_assistant: permessi dei report non calcolati", exc_info=True)
     return frozenset(chiavi)
 
 
@@ -136,6 +135,15 @@ def firma() -> tuple:
         from anagrafica.models import ReportModello
 
         parti.append(ReportModello.objects.filter(is_active=True).aggregate(n=Count("id"), ultimo=Max("updated_at")))
+    except Exception:
+        pass
+    try:
+        # I cataloghi dei report sono codice: cambiano al deploy, conta le voci.
+        from assets.services.report_catalog import definizioni
+        from core.report_centro.catalogo import moduli
+
+        n_voci = sum(len(m.voci) for m in moduli()) * 1000 + len(definizioni())
+        parti.append({"n": n_voci, "ultimo": None})
     except Exception:
         pass
     return tuple((d["n"] or 0, d["ultimo"].isoformat() if d["ultimo"] else "") for d in parti)
@@ -257,44 +265,19 @@ def carica_chunks(crea: Callable[..., list[Any]]) -> list[Any]:
 
 
 def _chunks_report(crea: Callable[..., list[Any]]) -> list[Any]:
-    """Modelli di report attivi: a cosa servono, norme, destinatario e sezioni, con il link per generarli.
-    Solo la descrizione del modello: i dati del report si leggono generandolo, coi permessi di ogni sezione."""
+    """Tutti i report del portale (``core.report_ricerca.tutti``): a cosa servono, modulo, norme, formati,
+    con il link della pagina da cui si generano. Solo la descrizione: i dati si leggono generandoli."""
     try:
-        from django.urls import reverse
-
-        from anagrafica.models import ReportModello
-        from anagrafica.reportistica import sezioni as catalogo_sezioni
-    except Exception:
-        return []
-    try:
-        modelli = list(ReportModello.objects.filter(is_active=True).prefetch_related("blocchi").order_by("nome"))
+        from core.report_ricerca import tutti
     except Exception:
         return []
     chunks: list[Any] = []
-    for m in modelli:
+    for r in tutti():
         try:
-            titolo = f"Report · {m.nome}"[:200]
-            testa = "\n".join([
-                titolo,
-                "Modello della Reportistica di Anagrafica (PDF/Excel generato dai dati vivi del portale)",
-                f"{_ETICHETTA_LINK} {reverse('anagrafica:reportistica_genera', args=[m.pk])}",
-            ])
-            sezioni = []
-            for b in m.blocchi.all():
-                sez = catalogo_sezioni.get(b.sezione) if b.sezione else None
-                nome = b.titolo or (sez.titolo if sez else "")
-                if nome and nome not in sezioni:
-                    sezioni.append(nome)
-            righe = [
-                m.descrizione,
-                f"Titolo del documento: {m.titolo_documento}" + (f" – {m.sottotitolo}" if m.sottotitolo else ""),
-                f"Codice: {m.codice_documento}" + (f" rev. {m.revisione}" if m.revisione else "") if m.codice_documento else "",
-                f"Destinatario: {m.destinatario}" if m.destinatario else "",
-                f"Norme: {', '.join(str(n) for n in m.norme)}" if m.norme else "",
-                f"Periodo predefinito: {m.get_periodo_tipo_display()} · Riservatezza: {m.get_riservatezza_display()}",
-                f"Sezioni: {'; '.join(sezioni)}" if sezioni else "",
-            ]
-            chunks.extend(crea(f"{PREFISSO_REPORT}{m.pk}", titolo, testa, "\n".join(r for r in righe if r)))
+            titolo = f"Report · {r.nome}"[:200]
+            testa = "\n".join([titolo, f"Report del portale · {r.modulo}", f"{_ETICHETTA_LINK} {r.url}"])
+            corpo = "\n".join(x for x in (r.descrizione, *r.dettagli) if x) or r.nome
+            chunks.extend(crea(r.chiave, titolo, testa, corpo))
         except Exception:
             continue
     return chunks
