@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}{{ pn }} · Controllo dimensionale{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261129c">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261202a">{% endblock %}
 
 {% block content %}
 <div class="prod{% if sezione == 'qualita' %} prod-largo{% endif %}">
@@ -34,13 +34,13 @@
   {% if not sezione %}
   <div class="prod-griglia-2">
     <section class="prod-card">
-      <div class="prod-card-head"><h2>Da fare</h2></div>
+      <div class="prod-card-head"><h2>Da sistemare sul P/N</h2><span class="prod-nota">Anomalie e documenti degli OP</span></div>
       {% if da_fare %}
       <ul class="prod-dafare">
         {% for v in da_fare %}<li class="is-{{ v.livello }}"><span class="prod-pallino"></span><b>{{ v.testo }}</b>{% if v.dove %}<small>{{ v.dove }}</small>{% endif %}{% if v.url %}<a class="prod-btn prod-btn-piccolo" href="{{ v.url }}">{{ v.azione|default:"Apri" }}</a>{% endif %}</li>{% endfor %}
       </ul>
       {% else %}
-      <p class="prod-vuoto">Niente da fare: percorso completo, nessuna quota fuori nell'ultimo report, nessuna anomalia aperta.</p>
+      <p class="prod-vuoto">Nessuna anomalia aperta, tutti gli OP hanno i documenti di produzione.</p>
       {% endif %}
     </section>
     <section class="prod-card">
@@ -55,32 +55,42 @@
       {% endif %}
     </section>
   </div>
-  <div class="prod-griglia-2">
-    {% if report_cmm.attivo %}
-    <section class="prod-card">
-      <div class="prod-card-head"><h2>Quote da tenere d'occhio</h2><a class="prod-btn prod-btn-piccolo" href="?sez=report">Report CMM</a></div>
-    {% if quote_critiche %}
-    <div class="prod-scorri">
-      <table class="prod-tab">
-        <thead><tr><th>Quota</th><th>Programma</th><th class="prod-n">Fuori</th><th class="prod-n">Cpk</th><th class="prod-n">Ultima: tolleranza usata</th></tr></thead>
-        <tbody>
-          {% for c in quote_critiche %}
-          <tr>
-            <td><a class="prod-op" href="{% url 'produzione:pn_quote' %}?pn={{ pn|urlencode }}&amp;prog={{ c.prog|urlencode }}&amp;q={{ c.quota.id|urlencode }}">{{ c.quota.nome }}</a>{% if c.fuori_ultimo %} <span class="prod-stato is-danger">fuori nell'ultimo report</span>{% endif %}</td>
-            <td>{{ c.prog }}</td>
-            <td class="prod-n">{{ c.n_fuori }} su {{ c.n }}</td>
-            <td class="prod-n">{% if c.cpk is not None %}{{ c.cpk|floatformat:2 }}{% else %}—{% endif %}</td>
-            <td class="prod-n">{% if c.u is not None %}{% widthratio c.u_abs 1 100 %}%{% else %}—{% endif %}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-      {% if quote_critiche_tot > quote_critiche|length %}<p class="prot-limite">Le {{ quote_critiche|length }} più a rischio su {{ quote_critiche_tot }} quote da guardare nei programmi in uso: tutte in <a href="?sez=qualita&amp;vista=tabella">Qualità CMM</a>.</p>{% endif %}
+  {% if report_cmm.attivo %}
+  <section class="prod-card">
+    <div class="prod-card-head"><h2>Quote CMM da guardare, per programma</h2>{% if quote_programmi.n_quote %}<span class="prod-nota">{{ quote_programmi.n_quote }} quot{{ quote_programmi.n_quote|pluralize:"a,e" }} in {{ quote_programmi.programmi|length }} programm{{ quote_programmi.programmi|length|pluralize:"a,i" }}{% if quote_programmi.n_fuori %} · <b class="prod-qp-rosso">{{ quote_programmi.n_fuori }} fuori nell'ultimo report</b>{% endif %}</span>{% endif %}<a class="prod-btn prod-btn-piccolo" href="?sez=qualita&amp;vista=tabella">Qualità CMM</a></div>
+    {% if quote_programmi.programmi %}
+    <div class="prod-qp">
+      {% for g in quote_programmi.programmi %}
+      <div class="prod-qp-prog">
+        <div class="prod-qp-testa">
+          <b class="prod-qp-nome" title="Programma CMM">{{ g.prog }}</b>
+          <span class="prod-qp-meta">{% if g.ultima_data %}ultimo report {{ g.ultima_data|date:"d/m/Y" }} · {% endif %}{% if g.fuori %}<span class="prod-qp-rosso">{{ g.fuori }} fuori</span> · {% endif %}{{ g.n }} da guardare</span>
+          <a class="prod-btn prod-btn-piccolo" href="{{ g.url }}">Analisi del programma</a>
+        </div>
+        <table class="prod-tab prod-qp-tab" data-fm-table-skip="1">
+          <thead><tr><th>Quota</th><th>Perché</th><th class="prod-n" title="Report della finestra in cui la quota era fuori tolleranza">Fuori nei report</th><th class="prod-n">Cpk</th><th class="prod-n" title="Quanta tolleranza ha usato l'ultima misura">Tolleranza usata</th><th></th></tr></thead>
+          <tbody>
+            {% for c in g.quote %}
+            <tr>
+              <td><a class="prod-op" href="{{ c.url }}">{{ c.quota.nome }}</a></td>
+              <td>{% if c.motivo == "fuori" %}<span class="prod-stato is-danger">Fuori nell'ultimo report</span>{% elif c.motivo == "deriva" %}<span class="prod-stato is-warning">In deriva verso il limite</span>{% else %}<span class="prod-stato">Cpk sotto 1,33</span>{% endif %}</td>
+              <td class="prod-n">{{ c.n_fuori }} su {{ c.n }}</td>
+              <td class="prod-n">{% if c.cpk is not None %}{{ c.cpk|floatformat:2 }}{% else %}—{% endif %}</td>
+              <td class="prod-n">{% if c.u is not None %}{% widthratio c.u_abs 1 100 %}%{% else %}—{% endif %}</td>
+              <td class="prod-azioni"><a class="prod-btn prod-btn-piccolo" href="{{ c.url }}">Andamento</a></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% if g.altre %}<p class="prod-qp-altre"><a href="{{ g.url }}">Altre {{ g.altre }} quot{{ g.altre|pluralize:"a,e" }} da guardare in questo programma</a></p>{% endif %}
+      </div>
+      {% endfor %}
     </div>
-    <p class="prod-nota prod-nota-sotto">Sugli ultimi {{ prod_finestra }} pezzi di ogni programma: quote fuori nell'ultimo report, in deriva o sotto obiettivo.</p>
-    {% else %}<p class="prod-vuoto">Nessuna quota fuori nell'ultimo report, in deriva o sotto obiettivo.</p>{% endif %}
-    </section>
-    {% endif %}
+    <p class="prod-nota prod-nota-sotto">Solo i programmi in uso (report negli ultimi {{ quote_programmi.giorni_attivo }} giorni dall'ultimo del P/N), sugli ultimi {{ prod_finestra }} pezzi validi di ognuno; per programma le {{ quote_programmi.per_programma }} quote più a rischio. «Fuori nei report» = in quanti report della finestra la quota era fuori tolleranza.</p>
+    {% else %}<p class="prod-vuoto">Nessuna quota fuori nell'ultimo report, in deriva o con Cpk sotto 1,33 nei programmi in uso.</p>{% endif %}
+  </section>
+  {% endif %}
+  <div class="prod-griglia-2">
     <section class="prod-card">
       <div class="prod-card-head"><h2>OP</h2><a class="prod-btn prod-btn-piccolo" href="?sez=op">Tutti</a></div>
       {% if not ops %}<p class="prod-vuoto">Nessun OP nel portale per questo P/N.</p>{% else %}

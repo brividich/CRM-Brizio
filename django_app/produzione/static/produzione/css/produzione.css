@@ -122,6 +122,7 @@
 
 /* Situazione FAI del P/N (classi di tasks.fai_regole.StatoArticolo) */
 .prod-stato.is-danger{background:var(--danger);color:#fff}
+.prod-stato.is-warning{background:var(--warning-bg,#fef3c7);color:var(--warning)}
 .prod-stato.is-warn{background:var(--warning,#d97706);color:#fff}
 .prod-stato.is-ok{background:var(--success,#16a34a);color:#fff}
 .prod-stato.is-info{background:var(--accent);color:#fff}
@@ -226,6 +227,14 @@ body.theme-dark .prod-cmp-giu{color:#93c5fd}
 .prod-pallino{width:9px;height:9px;border-radius:50%;flex:none;background:var(--text-mid)}
 .prod-dafare .is-allerta .prod-pallino{background:var(--danger)}
 .prod-dafare .is-dafare .prod-pallino{background:var(--warning)}
+.prod-qp{display:flex;flex-direction:column;gap:12px}
+.prod-qp-prog{border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.prod-qp-testa{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:9px 12px;background:var(--thead-bg);border-bottom:1px solid var(--border)}
+.prod-qp-nome{font-family:var(--font-mono,ui-monospace,monospace);font-size:13px;overflow-wrap:anywhere}
+.prod-qp-meta{flex:1;font-size:12.5px;color:var(--text-mid)}
+.prod-qp-rosso{color:var(--danger);font-weight:700}
+.prod-qp-tab th{background:none}
+.prod-qp-altre{margin:0;padding:7px 12px;font-size:12.5px;border-top:1px solid var(--border)}
 .prod-mesi{display:flex;align-items:flex-end;gap:8px;height:160px;padding-top:6px}
 .prod-mesi>div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;min-width:0}
 .prod-mesi .prod-mesi-tot{width:100%;max-width:46px;display:flex;flex-direction:column;justify-content:flex-end;border-radius:4px 4px 0 0;background:color-mix(in srgb,var(--text-mid) 40%,transparent);min-height:2px;max-height:calc(100% - 36px)}

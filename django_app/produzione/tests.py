@@ -243,7 +243,7 @@ class PartNumberTest(ProduzioneBase):
             self.assertEqual(r.status_code, 200, sez)
             self.assertEqual(r.context["sezione"], sez)
         r = self.client.get(reverse("produzione:pn", args=["PN-ALFA-1"]))
-        self.assertContains(r, "Da fare")
+        self.assertContains(r, "Da sistemare sul P/N")
         self.assertContains(r, 'aria-current="page"')
         self.assertTrue(any("anomali" in v["testo"] for v in r.context["da_fare"]))
         self.assertEqual(len(r.context["pezzi_mese"]), 6)
