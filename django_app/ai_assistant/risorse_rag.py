@@ -44,13 +44,20 @@ def attivo() -> bool:
 
 
 def chiave_da_source(source: str) -> str | None:
-    """``risorsa:12#0`` → ``risorsa:12``; ``None`` se la fonte non è di Sapere."""
-    if source.startswith(_PREFISSI):
+    """``risorsa:12#0`` → ``risorsa:12``; ``None`` se la fonte non è di Sapere né del registro."""
+    from core import ricerca_contenuti
+
+    if source.startswith(_PREFISSI + ricerca_contenuti.prefissi()):
         return source.split("#", 1)[0]
     return None
 
 
 def chunk_consentito(source: str, consentite: frozenset[str] | None) -> bool:
+    from core import ricerca_contenuti
+
+    dal_registro = ricerca_contenuti.chunk_consentito(source, consentite)
+    if dal_registro is not None:
+        return dal_registro
     chiave = chiave_da_source(source)
     if chiave is None:
         return True
@@ -99,6 +106,12 @@ def consentite(request) -> frozenset[str]:
         chiavi.update(report_consentiti(request))
     except Exception:
         logger.warning("ai_assistant: permessi dei report non calcolati", exc_info=True)
+    try:
+        from core import ricerca_contenuti
+
+        chiavi.update(ricerca_contenuti.chiavi_consentite(request))
+    except Exception:
+        logger.warning("ai_assistant: permessi dei contenuti del registro non calcolati", exc_info=True)
     return frozenset(chiavi)
 
 
@@ -146,7 +159,13 @@ def firma() -> tuple:
         parti.append({"n": n_voci, "ultimo": None})
     except Exception:
         pass
-    return tuple((d["n"] or 0, d["ultimo"].isoformat() if d["ultimo"] else "") for d in parti)
+    try:
+        from core import ricerca_contenuti
+
+        registro = ricerca_contenuti.firma()
+    except Exception:
+        registro = ("errore",)
+    return tuple((d["n"] or 0, d["ultimo"].isoformat() if d["ultimo"] else "") for d in parti) + (registro,)
 
 
 def _testo_file(link) -> str:
@@ -261,6 +280,12 @@ def carica_chunks(crea: Callable[..., list[Any]]) -> list[Any]:
     chunks.extend(_chunks_dispense(crea, max_testo))
     chunks.extend(_chunks_smo(crea))
     chunks.extend(_chunks_report(crea))
+    try:
+        from core import ricerca_contenuti
+
+        chunks.extend(ricerca_contenuti.carica_chunks(crea))
+    except Exception:
+        logger.warning("ai_assistant: contenuti del registro non indicizzati", exc_info=True)
     return chunks
 
 

@@ -2401,7 +2401,13 @@ def url_scheda_procedura(source: str) -> str:
 
 
 def _etichetta_fonte(source: str) -> str:
-    for prefisso, etichetta in _FONTE_ETICHETTE:
+    try:
+        from core import ricerca_contenuti
+
+        registro = ricerca_contenuti.etichette()
+    except Exception:
+        registro = ()
+    for prefisso, etichetta in _FONTE_ETICHETTE + registro:
         if source.startswith(prefisso):
             return etichetta
     return "Documento"

@@ -2259,6 +2259,7 @@ class AiAssistantTests(TestCase):
             allow_specifiche=True,
             allow_procedure=True,
             allowed_guides=ANY,
+            allowed_risorse=ANY,
             runtime_sources=("tool:assenze:periodo",),
         )
         self.assertEqual(response.json()["sources"], ["tool:assenze:periodo"])
@@ -2297,6 +2298,7 @@ class AiAssistantTests(TestCase):
             allow_specifiche=True,
             allow_procedure=True,
             allowed_guides=ANY,
+            allowed_risorse=ANY,
             runtime_sources=(),
         )
 

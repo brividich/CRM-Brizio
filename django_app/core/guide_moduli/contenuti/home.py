@@ -64,7 +64,7 @@ GUIDA = {
                     "(«Guida», «Impostazioni»…) mostrano accanto il modulo, es. «Guida · Gestione Specifiche». "
                     "Sullo smartphone si vede solo la pagina precedente («‹ Corsi») e i «…» per le altre.",
                     "Il logo in alto a sinistra riporta sempre alla home.",
-                    "«Cerca o vai a…» (oppure Ctrl+K) trova una pagina, una persona, un documento, un OP, un FAI, qualunque report del portale (Centro report, report asset, modelli della Reportistica) o un processo qualificato (anche per sigla, es. P11TF12) scrivendo il nome. In «Vai a…» compaiono anche le pagine interne dei moduli (es. «Recruiting» di Anagrafica, «Banco consegne» dei DPI) da qualunque pagina, solo quelle che puoi aprire.",
+                    "«Cerca o vai a…» (oppure Ctrl+K) trova una pagina, una persona, un documento, un OP, un FAI, qualunque report del portale, un corso o un'edizione, una mansione, un reparto, un ruolo, una qualifica, un fornitore, una specifica, una scheda di sicurezza, un termine del glossario, un'attrezzatura, un P/N, un audit, una CAR, un riesame, una certificazione, una notizia, una scadenza o una segnalazione (solo quelli che puoi aprire) o un processo qualificato (anche per sigla, es. P11TF12) scrivendo il nome. In «Vai a…» compaiono anche le pagine interne dei moduli (es. «Recruiting» di Anagrafica, «Banco consegne» dei DPI) da qualunque pagina, solo quelle che puoi aprire.",
                 ]),
                 ("p", "Dal telefono:"),
                 ("ul", [
