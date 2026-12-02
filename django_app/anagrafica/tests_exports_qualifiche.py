@@ -72,6 +72,8 @@ class QualificheExportTests(TestCase):
             data_scadenza=oggi - timedelta(days=10),
             ente="Ente Sintetico",
         )
+        from .tests_qualifiche_non_richieste import richiedi
+        richiedi(self.lid_uno, self.tipo_sic)  # scaduta che conta: richiesta da un ruolo in essere
         DipendenteQualifica.objects.create(
             legacy_anagrafica_id=self.lid_due,
             tipo=self.tipo_prof,

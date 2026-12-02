@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Qualifiche: quelle di un ruolo lasciato non contano più tra le scadute
+- Una qualifica scaduta o in scadenza conta solo se oggi la persona la deve avere (ruolo operativo in essere collegato alla qualifica, Mansionario, processo MOD.128, mansione di rischio). Le altre (es. Preposto di chi non è più preposto) restano nello storico in grigio, «Non richiesta oggi», senza «Rinnova». Vale per home, cruscotto HR, cruscotto qualifiche (anche le schede per tipo) e scadenzario (nuovo filtro «Non richieste oggi (ruolo lasciato)»), dettaglio della qualifica, export, report di conformità, scheda dipendente e libretto.
+- File: `anagrafica/services/requisiti.py` (`qualifica_da_seguire`), `services/cruscotto_hr.py`, `services/libretto_sanitario.py`, `views/qualifiche.py`, `views/dipendenti.py`, `exports_qualifiche.py`, `dashboard/views_home_portale.py`, `report_conformita/reports/persone.py`, template `dipendente_detail.html`, `dipendente_libretto_sanitario.html`, `qualifiche_dashboard.html`, `qualifiche_scadenzario.html`, `tipo_qualifica_detail.html`, guida `formazione_guida.html`, `core/guide_moduli/contenuti/anagrafica.py`, `docs/moduli/anagrafica.md`; test `anagrafica/tests_qualifiche_non_richieste.py` e fixture di 4 test esistenti.
+
 ### Asset › Documenti: spostamenti completi, peso reale, foto ridotte, cifratura a blocchi, pulizia archivio
 - Barra «Sposta» unica per cartella: si spuntano i file (anche intere sottocartelle) e si sceglie cartella, sottocartella (stessa, nessuna, esistente o nuova) e asset (questo, un altro della categoria o per codice). «Rinomina sottocartella». Sull'asset di destinazione la cartella compare da sola.
 - Peso reale per file, cartella e sottocartella (`AssetDocument.size_bytes`, `sha256`, migrazione assets 0178); un file già presente sull'asset non si ricarica.

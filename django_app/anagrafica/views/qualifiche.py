@@ -183,6 +183,28 @@ def _classifica_scadenza_qualifica(data_scadenza, oggi, soglia_30, soglia_60):
     return ("valida", "Valida")
 
 
+NON_RICHIESTA = ("non_richiesta", "Non richiesta oggi")
+
+
+def _stato_qualifica(q, oggi, soglia_30, soglia_60, serve):
+    """Come ``_classifica_scadenza_qualifica``, ma scaduta/in scadenza di una qualifica che la
+    persona non deve più avere (``requisiti.qualifica_da_seguire``) diventa «Non richiesta oggi»:
+    storico, senza allarme e senza «Rinnova»."""
+    codice, etichetta = _classifica_scadenza_qualifica(q.data_scadenza, oggi, soglia_30, soglia_60)
+    if codice in ("scaduta", "s30", "s60") and not serve(q.legacy_anagrafica_id, q.tipo_id):
+        return NON_RICHIESTA
+    return codice, etichetta
+
+
+def _stato_nel_filtro(codice, filtro_stato) -> bool:
+    """Le «non richieste» escono da scadute/in scadenza e hanno un filtro loro."""
+    if filtro_stato == "non_richiesta":
+        return codice == NON_RICHIESTA[0]
+    if codice == NON_RICHIESTA[0]:
+        return filtro_stato == "tutte"
+    return True
+
+
 def _qualifica_nel_perimetro(request):
     """Funzione che dice se una qualifica conta: stessa regola per cruscotto, scadenzario ed export.
 
@@ -241,7 +263,10 @@ def qualifiche_dashboard(request):
         q for q in filtra_in(DipendenteQualifica.objects.select_related("tipo"), "pk", id_qualifiche_correnti())
         if conta(q) and filtro_centro.contiene(q.legacy_anagrafica_id)
     ]
-    n_valide = n_scadute = n_s30 = n_s60 = n_permanenti = 0
+    from ..services.requisiti import qualifica_da_seguire
+
+    serve = qualifica_da_seguire(oggi, {q.legacy_anagrafica_id for q in quals})
+    n_valide = n_scadute = n_s30 = n_s60 = n_permanenti = n_non_richieste = 0
     n_con_evidenza = n_da_verificare = 0
     dipendenti_ids: set[int] = set()
     cat_labels = dict(TipoQualifica.CATEGORIA_CHOICES)
@@ -269,6 +294,8 @@ def qualifiche_dashboard(request):
         if d is None:
             n_permanenti += 1
             n_valide += 1
+        elif d <= soglia_60 and not serve(q.legacy_anagrafica_id, q.tipo_id):
+            n_non_richieste += 1  # ruolo lasciato: storico, fuori da scadute e in scadenza
         elif d < oggi:
             n_scadute += 1
         elif d <= soglia_30:
@@ -296,7 +323,8 @@ def qualifiche_dashboard(request):
     # Top scadenze urgenti (scadute + ≤90gg)
     nomi = _helpers._build_nomi_map()
     urgenti = sorted(
-        (q for q in quals if q.data_scadenza is not None and q.data_scadenza <= soglia_60),
+        (q for q in quals if q.data_scadenza is not None and q.data_scadenza <= soglia_60
+         and serve(q.legacy_anagrafica_id, q.tipo_id)),
         key=lambda q: q.data_scadenza,
     )[:15]
     scadenze_urgenti = []
@@ -351,7 +379,7 @@ def qualifiche_dashboard(request):
         prossime_per_tipo.setdefault(s.tipo_id, s)
     schede = sezioni_c.schede_qualifiche(
         quals, oggi=oggi, soglia_30=soglia_30, soglia_60=soglia_60, prossime_per_tipo=prossime_per_tipo,
-        suffisso=filtro_centro.suffisso,
+        suffisso=filtro_centro.suffisso, serve=serve,
     )
     presenti = {s["tags"] for s in schede}
     copertura_qualifiche = sezioni_c.griglia(
@@ -393,6 +421,7 @@ def qualifiche_dashboard(request):
         "n_in_scadenza": n_s30 + n_s60,
         "n_s30": n_s30,
         "n_permanenti": n_permanenti,
+        "n_non_richieste": n_non_richieste,
         "n_con_evidenza": n_con_evidenza,
         "n_da_verificare": n_da_verificare,
         "distribuzione": distribuzione,
@@ -562,16 +591,24 @@ def qualifiche_scadenzario(request):
         qs = qs.filter(Q(data_scadenza__isnull=True) | Q(data_scadenza__gt=soglia_60))
     elif filtro_stato == "tutte":
         pass
-    else:  # default: tutto ciò che richiede attenzione (scadute + ≤90gg)
+    else:  # default: tutto ciò che richiede attenzione (scadute + ≤90gg); anche «non richieste»
         qs = qs.filter(data_scadenza__isnull=False, data_scadenza__lte=soglia_60)
 
     qs = qs.order_by("data_scadenza", "tipo__nome")
 
+    from ..services.requisiti import qualifica_da_seguire
+
+    serve = qualifica_da_seguire(oggi)
     nomi = _helpers._build_nomi_map()
     voci: list[dict] = []
-    counts = {"scaduta": 0, "s30": 0, "s60": 0, "valida": 0, "permanente": 0}
+    counts = {"scaduta": 0, "s30": 0, "s60": 0, "valida": 0, "permanente": 0, "non_richiesta": 0}
     for q in (qs if filtro_fonte in ("", "qualifiche") else ()):
         if not conta(q) or not filtro_centro.contiene(q.legacy_anagrafica_id):
+            continue
+        stato_code, stato_label = _stato_qualifica(q, oggi, soglia_30, soglia_60, serve)
+        if stato_code == NON_RICHIESTA[0]:
+            counts[stato_code] += 1  # contate a parte anche quando il filtro le nasconde
+        if not _stato_nel_filtro(stato_code, filtro_stato):
             continue
         if filtro_verifica and not (q.documento and not q.verificata):
             continue
@@ -579,8 +616,8 @@ def qualifiche_scadenzario(request):
         reparto = str(dip.get("reparto") or "").strip()
         if filtro_reparto and reparto.casefold() != filtro_reparto.casefold():
             continue
-        stato_code, stato_label = _classifica_scadenza_qualifica(q.data_scadenza, oggi, soglia_30, soglia_60)
-        counts[stato_code] = counts.get(stato_code, 0) + 1
+        if stato_code != NON_RICHIESTA[0]:
+            counts[stato_code] = counts.get(stato_code, 0) + 1
         voci.append({
             "legacy_id": q.legacy_anagrafica_id,
             "dipendente": nomi.get(q.legacy_anagrafica_id, f"#{q.legacy_anagrafica_id}"),
@@ -609,7 +646,7 @@ def qualifiche_scadenzario(request):
             not filtro_reparto
             or str(dip_map.get(lid, {}).get("reparto") or "").strip().casefold() == filtro_reparto.casefold())),
         dip_map=dip_map, nomi=nomi,
-    ) if not (filtro_cat or filtro_tipo or filtro_verifica) else []
+    ) if not (filtro_cat or filtro_tipo or filtro_verifica or filtro_stato == "non_richiesta") else []
     for v in altre:
         counts[v["stato"]] = counts.get(v["stato"], 0) + 1
     voci.extend(altre)
@@ -696,6 +733,9 @@ def tipo_qualifica_detail(request, tipo_id: int):
     # Stessa regola di cruscotto e scadenzario (il riquadro «Scaduti» porta lì):
     # solo la qualifica corrente per persona, senza cessati, nell'ambito del ruolo.
     conta = _qualifica_nel_perimetro(request)
+    from ..services.requisiti import qualifica_da_seguire
+
+    serve = qualifica_da_seguire(oggi)
     for q in (DipendenteQualifica.objects.filter(tipo=tipo)
               .select_related("record_formazione", "record_formazione__corso", "sessione")
               .order_by("data_scadenza", "id")):
@@ -703,6 +743,8 @@ def tipo_qualifica_detail(request, tipo_id: int):
             continue
         if q.data_scadenza is None:
             stato = "valida"
+        elif q.data_scadenza <= soglia and not serve(q.legacy_anagrafica_id, q.tipo_id):
+            stato = "non_richiesta"  # ruolo lasciato: storico, non conta tra scaduti e in scadenza
         elif q.data_scadenza < oggi:
             stato = "scaduta"; n_scaduti += 1
         elif q.data_scadenza <= soglia:
@@ -713,7 +755,7 @@ def tipo_qualifica_detail(request, tipo_id: int):
             "q": q, "stato": stato,
             "nome": nomi.get(q.legacy_anagrafica_id, f"#{q.legacy_anagrafica_id}"),
         })
-    _ord = {"scaduta": 0, "in_scadenza": 1, "valida": 2}
+    _ord = {"scaduta": 0, "in_scadenza": 1, "valida": 2, "non_richiesta": 3}
     holders.sort(key=lambda h: (
         _ord.get(h["stato"], 9),
         ordine.get(h["q"].legacy_anagrafica_id, h["nome"]).casefold(),

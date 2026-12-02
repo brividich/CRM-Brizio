@@ -103,6 +103,8 @@ class PagineSezioniTests(TestCase):
     def test_qualifiche_una_scheda_per_tipo(self):
         tipo = TipoQualifica.objects.create(nome="Patentino TIG", categoria=TipoQualifica.CAT_PROFESSIONALE, durata_mesi=24)
         DipendenteQualifica.objects.create(legacy_anagrafica_id=8201, tipo=tipo, data_scadenza=self.oggi - timedelta(days=3))
+        from .tests_qualifiche_non_richieste import richiedi
+        richiedi(8201, tipo)  # scaduta che conta: richiesta da un ruolo in essere
         DipendenteQualifica.objects.create(legacy_anagrafica_id=8202, tipo=tipo, data_scadenza=self.oggi + timedelta(days=300))
         r = self.client.get(reverse("anagrafica:qualifiche_dashboard"))
         self.assertEqual(r.status_code, 200)

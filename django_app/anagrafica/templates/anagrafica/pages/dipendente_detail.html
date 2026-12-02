@@ -1805,7 +1805,9 @@
                   <span style="background:#f1f5f9;color:#475569;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;">Altro</span>
                 {% endif %}
                 {% if q.data_scadenza %}
-                  {% if q.is_scaduta %}
+                  {% if q.non_richiesta %}
+                    <span style="background:#f1f5f9;color:#475569;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;" title="Oggi nessun ruolo, mansione o processo la richiede: resta nello storico, senza allarme">{% if q.is_scaduta %}Scaduta{% else %}In scadenza{% endif %} · non richiesta oggi</span>
+                  {% elif q.is_scaduta %}
                     <span style="background:#fee2e2;color:#b91c1c;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;">🔴 Scaduta</span>
                   {% elif q.in_scadenza %}
                     <span style="background:#ffedd5;color:#9a3412;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;">🟠 In scadenza</span>
@@ -1817,7 +1819,7 @@
                   <span>Conseguita: <strong>{{ q.data_conseguimento|date:"d-m-Y" }}</strong></span>
                 {% endif %}
                 {% if q.data_scadenza %}
-                  <span class="{% if q.is_scaduta %}dp-qual-scad-red{% elif q.in_scadenza %}dp-qual-scad-orange{% endif %}">
+                  <span class="{% if q.non_richiesta %}{% elif q.is_scaduta %}dp-qual-scad-red{% elif q.in_scadenza %}dp-qual-scad-orange{% endif %}">
                     Scadenza: {{ q.data_scadenza|date:"d-m-Y" }}
                   </span>
                 {% else %}

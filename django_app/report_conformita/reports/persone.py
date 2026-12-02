@@ -53,8 +53,10 @@ def _competenze(params: ReportParams) -> ReportResult:
 
     limite_qualifiche = params.today + timedelta(days=60)
     correnti, _sostituite = calcoli.qualifiche_correnti(ctx, DipendenteQualifica.objects.all(), in_forza)
-    qualifiche = sorted(
-        (q for q in correnti.values() if q.data_scadenza and q.data_scadenza <= limite_qualifiche),
+    serve = calcoli.qualifica_da_seguire(params.today, {q.legacy_anagrafica_id for q in correnti.values()})
+    qualifiche = sorted(  # solo le qualifiche richieste oggi: quelle di un ruolo lasciato sono storico
+        (q for q in correnti.values() if q.data_scadenza and q.data_scadenza <= limite_qualifiche
+         and serve(q.legacy_anagrafica_id, q.tipo_id)),
         key=lambda q: q.data_scadenza,
     )
 
