@@ -9,6 +9,8 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Archivio documenti asset: copia verificata prima di cancellare l'originale
+- «Avvia ottimizzazione» rilegge dal disco ogni file riscritto e lo confronta (SHA-256) con il contenuto voluto: solo se coincidono aggiorna il documento e cancella il vecchio file; altrimenti toglie la copia, lascia l'originale e conta un errore. File: `assets/services/archivio_documenti.py`, `assets/tests_archivio_documenti.py`, `assets/templates/assets/pages/guida.html`, `core/guide_moduli/contenuti/assets.py`, `docs/moduli/assets.md`.
 ### Assenze: «Pomeriggio (14:00-18:00)» e avviso corsi più preciso
 - Nuova durata rapida «Pomeriggio (14:00-18:00)» (`assenze/constants.py`, `assenze/static/assenze/js/richiesta.js`, `assenze/templates/assenze/pages/richiesta_assenze.html`).
 - Avviso «C'è 1 corso di formazione nei giorni richiesti» (form di richiesta, API `check-corsi`, coda del capo): contano solo i giorni di lezione dei corsi ancora da fare; esclusi i corsi «Online: slide + test», le iscrizioni completate, non idonee o ritirate e i corsi già completati in quell'edizione o dopo (`assenze/views/_helpers.py` `_sessioni_formazione_nel_periodo`/`_primo_giorno_corso`, `assenze/views/eventi.py`). Guida e scheda modulo aggiornate, test in `assenze/tests_corsi_periodo.py`.

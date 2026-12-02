@@ -269,6 +269,12 @@ class PuliziaTests(_Base):
             self.assertContains(r, "File orfani (0")
 
 
+def _tutti_i_file(radice):
+    for cartella, _sub, nomi in os.walk(radice):
+        for n in nomi:
+            yield os.path.join(cartella, n)
+
+
 class OttimizzazioneTests(_Base):
     def test_documento_storico_riscritto(self):
         with _archivio():
@@ -291,6 +297,26 @@ class OttimizzazioneTests(_Base):
             self.assertEqual(doc.file.size, doc.size_bytes)
             self.assertEqual(len(doc.sha256), 64)
             self.assertEqual(ad.ottimizza_documento(doc, comprimi=True), {"riscritto": False, "foto_ridotta": False, "risparmio": 0})
+
+    def test_copia_non_verificata_lascia_l_originale(self):
+        with _archivio():
+            doc = self._doc()
+            vecchio = doc.file.name
+            AssetDocument.objects.filter(pk=doc.pk).update(file=vecchio, size_bytes=None, sha256="")
+            # forza la riscrittura spostando il file in una cartella «storica»
+            storico = f"assets_documents/CT-A/foto/20200101_000000_abcd1234_{os.path.basename(vecchio)}"
+            os.makedirs(os.path.dirname(doc.file.storage.path(storico)), exist_ok=True)
+            os.replace(doc.file.storage.path(vecchio), doc.file.storage.path(storico))
+            AssetDocument.objects.filter(pk=doc.pk).update(file=storico)
+            doc.refresh_from_db()
+            prima = set(_tutti_i_file(doc.file.storage.location))
+            with patch.object(ad, "_impronta_su_disco", return_value="0" * 64):
+                with self.assertRaises(ad.CopiaNonVerificata):
+                    ad.ottimizza_documento(doc, comprimi=False)
+            doc.refresh_from_db()
+            self.assertEqual(doc.file.name, storico)
+            self.assertTrue(os.path.exists(doc.file.storage.path(storico)))
+            self.assertEqual(set(_tutti_i_file(doc.file.storage.location)), prima)
 
     def test_lavoro_a_lotti(self):
         with _archivio(), patch.object(ad, "_accoda") as accoda:

@@ -328,7 +328,7 @@ GUIDA = {
                     "«Avvia ottimizzazione» gira in background a lotti brevi, un documento alla volta: riscrive i file nel "
                     "formato cifrato nuovo (a blocchi, senza il 33% in più e senza caricare il file intero in memoria), li "
                     "sposta nella cartella dell'asset su disco, salva peso e impronta. Con «Riduci anche le foto già caricate» "
-                    "riduce le foto come al caricamento: l'originale non si conserva. «Ferma» lo interrompe; il fatto resta.",
+                    "riduce le foto come al caricamento: l'originale non si conserva. Ogni copia nuova viene riletta dal disco e confrontata con l'originale: il vecchio file si cancella solo se coincidono, altrimenti resta e il documento compare tra gli errori. «Ferma» lo interrompe; il fatto resta.",
                     "«Copie doppie»: stesso file sullo stesso asset; resta il primo caricato. Si vedono solo i documenti con "
                     "l'impronta (dopo l'ottimizzazione tutti).",
                     "«File orfani»: file su disco senza documento, più vecchi di un'ora. Da ora eliminare un documento o un "

@@ -357,7 +357,7 @@ Dal 01/12 anche il tab **Cartelle documento** di `/assets/impostazioni/` gestisc
 - **Percorso su disco**: `assets_documents/<id asset>/<data>_<token>_<nome>` (prima codice asset e cartella).
 - **Cifratura** (`core/encrypted_storage.py`, tutti gli storage privati): nuovo formato `NCENC2` AES-256-GCM a blocchi da 1 MiB, chiave derivata (HKDF) da `DOCUMENT_ENCRYPTION_KEY`, lettura/scrittura in streaming e `size()` in chiaro; `NCENC1` (Fernet, +33%) resta leggibile. `encrypt_bytes`/`decrypt_bytes`/`rotate_bytes`/`is_encrypted` gestiscono entrambi.
 - **ZIP cartella** in file temporaneo a pezzi (memoria costante), tetto 1 GB (`ZIP_MAX_BYTES`).
-- **Impostazioni › Archivio documenti** (`?tab=archivio`): stato, «Avvia ottimizzazione» (django-q a lotti da 90 s, stato in cache `assets:archivio_documenti:ottimizzazione`), copie doppie, file orfani (più vecchi di 1 ora). `post_delete` di AssetDocument toglie il file (anche eliminando l'asset).
+- **Impostazioni › Archivio documenti** (`?tab=archivio`): stato, «Avvia ottimizzazione» (django-q a lotti da 90 s, stato in cache `assets:archivio_documenti:ottimizzazione`), ogni file riscritto viene riletto e confrontato (SHA-256) prima di cancellare il vecchio (`CopiaNonVerificata` altrimenti), copie doppie, file orfani (più vecchi di 1 ora). `post_delete` di AssetDocument toglie il file (anche eliminando l'asset).
 - Regole sui nomi delle cartelle in un punto solo: `cartelle_asset.conflitto_cartella_asset` / `conflitto_cartella_categoria`.
 
 ### Documenti: sposta, ZIP, scadenza, ricerca; nuovo asset come questo (24/11)
