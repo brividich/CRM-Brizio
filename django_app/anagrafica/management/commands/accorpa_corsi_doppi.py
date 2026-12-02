@@ -26,4 +26,9 @@ class Command(BaseCommand):
             if r[chiave]:
                 self.stdout.write(f"\n{titolo} ({len(r[chiave])}):")
                 for riga in r[chiave]:
+                    if isinstance(riga, dict) and "cosa" in riga:
+                        riga = (f"corso {riga['corso']} (era {riga['era']}), persona {riga['legacy_id']}, "
+                                f"{', '.join(riga['date'])}: {riga['cosa']}")
+                    elif isinstance(riga, dict):
+                        riga = f"{riga['da']} → {riga['a']}: {riga['spostati']} spostati, {riga['annullati']} annullati"
                     self.stdout.write(f"  - {riga}")
