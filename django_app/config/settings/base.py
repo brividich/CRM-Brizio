@@ -973,6 +973,9 @@ PRODUZIONE_REPORT_CMM_MINUTI = int(env("PRODUZIONE_REPORT_CMM_MINUTI", "15") or 
 # Archivio delle SMO cartacee (MOD.003 scansionati): <radice>\<P/N>\SMO\*.pdf e <radice>\<P/N>\<P/N>_SMO.tif.
 # Il portale la legge soltanto (pulsante in Impostazioni SMO). Vuota = funzione spenta.
 SMO_ARCHIVIO_CARTACEO_ROOT = env("SMO_ARCHIVIO_CARTACEO_ROOT", r"\\novisrv\Area Produzione\DISEGNI")
+# Modello di visione (sul server Ollama interno OLLAMA_BASE_URL) che propone la trascrizione delle SMO
+# cartacee scritte a mano: le scansioni non escono dall'azienda. Vuoto = lettura con l'AI spenta.
+SMO_AI_MODELLO_VISIONE = env("SMO_AI_MODELLO_VISIONE", "qwen3-vl:8b-instruct")
 # Radici UNC CONSENTITE per gli allegati "collegati" (modalità share = single source of
 # truth: il PDF resta sul master aziendale, il portale lo serve on-demand). La view di
 # download serve SOLO file dentro queste radici (allowlist + anti-traversal). Più radici
