@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+## 1.27.0 - 2026-12-02
+
+### Release: versione 1.27.0
+- Bump di versione 1.26.0 → 1.27.0 con `tools/bump_version.py`. Il tag `prod-v1.27.0` va messo al deploy.
+
 ### SOC › Persone: MOD.177 «E-mail gruppi e liste distribuzione» pubblicato da solo su SharePoint
 - Nuova pagina Persone › **MOD.177** (`/soc/persone/mod177/`, pulsante anche in Gruppi mail): scegli gruppi, caselle condivise (con «Chi la usa», scelto a mano) e alias; il portale genera il foglio a schede (A3, Rev.1) e lo pubblica in PDF nella cartella SharePoint indicata con un link. Dopo la lettura del mattino il file si **sovrascrive solo se il contenuto è cambiato**; la revisione si cambia a mano solo quando cambia il modello. Anteprima PDF, «Pubblica ora», «Ripubblica comunque» e storico delle pubblicazioni.
 - File: `security/services/mod177.py` (nuovo), `security/models.py` (`GruppoM365.alias_mail/nel_mod177/mod177_alias`, `UtenteM365.nel_mod177/mod177_usata_da/mod177_alias`, `PubblicazioneMod177`), `security/migrations/0049_mod177.py`, `security/services/persone_m365.py` (alias dei gruppi da `proxyAddresses`, controllo MOD.177 a fine lettura), `core/sharepoint_upload.py` (`carica` con `sovrascrivi`/`radice`, `risolvi_destinazione`), `security/views_persone.py`, `security/urls_hub.py`, `security/templates/security/persone/mod177.html` (nuovo), `gruppi.html`, `security/templatetags/security_config_nav.py`, `security_help.py`, `core/audit_policy.py`, guida `security/guide/20_PERSONE.md`, Centro guide `core/guide_moduli/contenuti/security.py`, `docs/moduli/security.md`, `hub_tools/schema_db.py`, test `security/tests/test_mod177.py`.
