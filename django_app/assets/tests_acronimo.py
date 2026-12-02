@@ -95,3 +95,97 @@ class ProponiAcronimiTests(TestCase):
         risposta = self.client.get(reverse("assets:acronimi_proponi"))
         self.assertEqual(risposta.status_code, 302)
         self.assertIn("login", risposta["Location"])
+
+class AcronimiImparatiTests(TestCase):
+    """Le proposte imparate dagli acronimi già salvati (pagina «Proponi acronimi»)."""
+
+    def _categoria(self, label):
+        from .models import AssetCategory
+
+        return AssetCategory.objects.create(code=label.lower(), label=label)
+
+    def _righe(self):
+        con, senza = acronimi.righe(Asset.objects.all())
+        return {r.asset.pk: r for r in con}, senza
+
+    def test_numero_interno_come_gli_altri_della_categoria(self):
+        chiller = self._categoria("Chiller")
+        Asset.objects.create(asset_tag="CH-1", name="Chiller 3C01", internal_number="Int.C10", acronimo="C10", asset_category=chiller)
+        Asset.objects.create(asset_tag="CH-2", name="Chiller 4000", internal_number="Int.C15", acronimo="C15", asset_category=chiller)
+        nuovo = Asset.objects.create(asset_tag="CH-3", name="Chiller 2HOE257B00020", internal_number="Int.C8", asset_category=chiller)
+        con, _senza = self._righe()
+        riga = con[nuovo.pk]
+        self.assertEqual(riga.proposta, "C8")
+        self.assertTrue(riga.spuntata)
+        self.assertEqual(riga.origine, "Numero interno, come C10, C15 in Chiller")
+
+    def test_un_solo_esempio_non_basta(self):
+        chiller = self._categoria("Chiller")
+        Asset.objects.create(asset_tag="CH-1", name="Chiller A", internal_number="Int.C10", acronimo="C10", asset_category=chiller)
+        nuovo = Asset.objects.create(asset_tag="CH-3", name="Chiller B", internal_number="Int.C8", asset_category=chiller)
+        con, senza = self._righe()
+        self.assertNotIn(nuovo.pk, con)
+        self.assertEqual([r.asset.pk for r in senza], [nuovo.pk])
+
+    def test_regola_di_altre_categorie_da_controllare(self):
+        cam = self._categoria("Telecamere")
+        for i in range(1, 4):
+            Asset.objects.create(asset_tag=f"IT-PHYSEC-CAM0{i}", name=f"T{i} piazzale", acronimo=f"CAM0{i}", asset_category=cam)
+        elettrico = self._categoria("Impianto Elettrico")
+        ups = Asset.objects.create(asset_tag="IE-UPS", name="Gruppi di continuità", asset_category=elettrico)
+        seriale = Asset.objects.create(asset_tag="IT-FW-8014092CA3508", name="Firewall", asset_category=elettrico)
+        con, senza = self._righe()
+        self.assertEqual(con[ups.pk].proposta, "UPS")
+        self.assertFalse(con[ups.pk].spuntata)
+        self.assertEqual(con[ups.pk].avviso, "Regola di altre categorie: controlla")
+        self.assertIn(seriale.pk, [r.asset.pk for r in senza])
+
+    def test_nome_solo_nella_categoria_che_lo_usa(self):
+        vm = self._categoria("Macchine virtuali")
+        Asset.objects.create(asset_tag="VM-1", name="NOVISQL2", acronimo="NOVISQL2", asset_category=vm)
+        Asset.objects.create(asset_tag="VM-2", name="DC2", acronimo="DC2", asset_category=vm)
+        nuova = Asset.objects.create(asset_tag="VM-3", name="WGDIMENSION", asset_category=vm)
+        altro = Asset.objects.create(asset_tag="X-9", name="Bisturi", asset_category=self._categoria("Armadio"))
+        con, senza = self._righe()
+        self.assertEqual(con[nuova.pk].proposta, "WGDIMENSION")
+        self.assertTrue(con[nuova.pk].spuntata)
+        self.assertIn(altro.pk, [r.asset.pk for r in senza])
+
+    def test_prefisso_scelto_a_mano_piu_numero_interno(self):
+        gru = self._categoria("Carroponte")
+        Asset.objects.create(asset_tag="APS-CRP-2950", name="Carroponte 2950", internal_number="Int.114", acronimo="CR114", asset_category=gru)
+        Asset.objects.create(asset_tag="APS-CRP-3162", name="Carroponte 3162", internal_number="Int.205", acronimo="CR205", asset_category=gru)
+        nuovo = Asset.objects.create(asset_tag="APS-CRP-3176", name="Carroponte 3176", internal_number="Int. 215", asset_category=gru)
+        con, _senza = self._righe()
+        self.assertEqual(con[nuovo.pk].proposta, "CR215")
+        self.assertTrue(con[nuovo.pk].spuntata)
+        self.assertEqual(con[nuovo.pk].origine, "Prefisso + numero interno, come CR114, CR205 in Carroponte")
+
+    def test_prefisso_dal_numero_nel_nome_con_zeri(self):
+        cam = self._categoria("Telecamere")
+        Asset.objects.create(asset_tag="T-1", name="Telecamera 1 piazzale", acronimo="CAM01", asset_category=cam)
+        Asset.objects.create(asset_tag="T-2", name="Telecamera 2 cancello", acronimo="CAM02", asset_category=cam)
+        nuova = Asset.objects.create(asset_tag="T-7", name="Telecamera 7 officina", asset_category=cam)
+        con, _senza = self._righe()
+        self.assertEqual(con[nuova.pk].proposta, "CAM07")
+
+    def test_sigla_gia_presa_non_si_propone(self):
+        srv = self._categoria("Server")
+        Asset.objects.create(asset_tag="S-1", name="ESXI 1", acronimo="ESXI1", asset_category=srv)
+        Asset.objects.create(asset_tag="S-2", name="ESXI 2", acronimo="ESXI2", asset_category=srv)
+        ilo = Asset.objects.create(asset_tag="S-3", name="HP ILO 1", asset_category=srv)
+        con, senza = self._righe()
+        self.assertNotIn(ilo.pk, con)
+        self.assertIn(ilo.pk, [r.asset.pk for r in senza])
+
+    def test_pagina_mostra_da_dove_viene_la_proposta(self):
+        utente = get_user_model().objects.create_superuser("acr_imp", "imp@example.com", "x")
+        UserOnboarding.objects.update_or_create(user=utente, defaults={"completed": True})
+        self.client.force_login(utente)
+        chiller = self._categoria("Chiller")
+        Asset.objects.create(asset_tag="CH-1", name="Chiller A", internal_number="Int.C10", acronimo="C10", asset_category=chiller)
+        Asset.objects.create(asset_tag="CH-2", name="Chiller B", internal_number="Int.C15", acronimo="C15", asset_category=chiller)
+        nuovo = Asset.objects.create(asset_tag="CH-3", name="Chiller C", internal_number="Int.C8", asset_category=chiller)
+        pagina = self.client.get(reverse("assets:acronimi_proponi"))
+        self.assertContains(pagina, f'name="acr_{nuovo.pk}" value="C8"')
+        self.assertContains(pagina, "Numero interno, come C10, C15 in Chiller")
