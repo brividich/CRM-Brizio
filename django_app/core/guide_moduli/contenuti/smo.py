@@ -38,6 +38,11 @@ GUIDA = {
             ],
         },
         {
+            "sintomo": "Aprendo un PDF dell'archivio: «Il portale non ha il permesso di leggere la cartella»",
+            "perche": "la lettura gira in qcluster, l'apertura del file nel portale web: in produzione il web gira come hubcn.",
+            "fare": ["Dare a hubcn la lettura sulla cartella dei disegni (Sicurezza e, se c'è, Condivisione); non serve riavviare."],
+        },
+        {
             "sintomo": "Una SMO cartacea non ha il programma",
             "perche": "il programma si prende solo dal nome del file e solo se segue lo schema (es. DM3-0112-R0-2).",
             "fare": ["La trovi in «Da controllare» con il motivo: rinomina il file sulla share e rileggi l'archivio."],

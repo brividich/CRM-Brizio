@@ -725,6 +725,11 @@ class ArchivioCartaceoTest(SmoBase):
         self.assertEqual((r.status_code, r["Content-Type"]), (200, "application/pdf"))
         # Leggere tutto chiude il file; niente r.close(): manderebbe request_finished e chiuderebbe il DB dei test.
         self.assertTrue(b"".join(r.streaming_content).startswith(b"%PDF"))
+        # Il portale web senza permesso sulla share: messaggio chiaro, non errore 500.
+        with mock.patch("builtins.open", side_effect=PermissionError(13, "Accesso negato")):
+            r = self.client.get(reverse("smo:archivio_file", args=[c.pk]))
+        self.assertEqual(r.status_code, 403)
+        self.assertIn("non ha il permesso di leggere la cartella", r.content.decode())
         # Leggere l'archivio: solo con «SMO - Impostazioni».
         self.assertIn(self.client.post(reverse("smo:archivio_leggi")).status_code, (302, 403))
         self.client.force_login(self.admin)

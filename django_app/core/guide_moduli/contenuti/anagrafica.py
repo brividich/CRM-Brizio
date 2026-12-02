@@ -2228,7 +2228,11 @@ GUIDA = {
         },
         {
             "sintomo": "Dopo l'import dei dipendenti mancano titolo di studio o patente",
-            "perche": "l'import da Excel (import_dipendenti_xlsx) legge il titolo dalle colonne «Titolo di studio» o «grado-di-istruzione» (una laurea senza livello resta vuota) e la patente solo dalla colonna «Patente di guida B» (conta il Sì). Il report finale, anche in prova (--dry-run), elenca le colonne del file non lette e i valori non riconosciuti. Le schede da completare si trovano col riquadro «Dati incompleti» dell'elenco dipendenti.",
+            "perche": "l'import da Excel (import_dipendenti_xlsx) legge il titolo dalle colonne «Titolo di studio» o «grado-di-istruzione» (una laurea senza tipo diventa «Laurea (tipo da precisare)») e la patente solo dalla colonna «Patente di guida B» (conta il Sì). Il report finale, anche in prova (--dry-run), elenca le colonne del file non lette e i valori non riconosciuti. Le schede da completare si trovano col riquadro «Dati incompleti» dell'elenco dipendenti.",
+            "fare": [
+                "Riquadro «Dati incompleti» dell'elenco dipendenti: completa a mano titolo, indirizzo o patente nella scheda.",
+                "Per le lauree «tipo da precisare» scegli triennale o magistrale nella scheda della persona.",
+            ],
         },
         {
             "sintomo": "La mail «Formazione del giorno» non arriva",

@@ -9,6 +9,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SMO: archivio cartaceo, PDF senza permesso sulla share
+- Aprendo un PDF dell'archivio cartaceo, se il portale web non ha la lettura sulla cartella dei disegni compare un messaggio chiaro (403) invece dell'errore 500 (in prod il web gira come hubcn, la lettura in qcluster).
+- File: `django_app/smo/views.py`, `smo/tests.py`, `core/guide_moduli/contenuti/smo.py`.
+
+### Centro guide: Anagrafica non si apriva più (errore 500)
+- La voce «Dopo l'import dei dipendenti mancano titolo di studio o patente» non aveva la parte «Cosa fare»: aggiunta, e aggiornato il testo sulle lauree senza tipo.
+- File: `django_app/core/guide_moduli/contenuti/anagrafica.py`.
+
 ### Controllo dimensionale: quote CMM della Panoramica in matrice quota × programma
 - Al posto dei blocchi per programma, una matrice: una riga per quota, una colonna per programma CMM in uso (ultimo report, quote fuori, quante da guardare). Ogni casella: «fuori 9/9» con il Cpk, «deriva», «Cpk 0,80» o «—»; si vede se la stessa quota va male in più programmi. Prime 12 quote più gravi, «Mostra tutte» per le altre; legenda e limiti in pagina.
 - File: `django_app/produzione/services.py` (`quote_per_programma`: `matrice`, `QUOTE_MATRICE`), `templates/produzione/pn_scheda.html`, `static/produzione/css/produzione.css`, `produzione/guida.py`, `produzione/tests_report_cmm.py`, `docs/moduli/produzione.md`.

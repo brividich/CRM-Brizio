@@ -723,7 +723,19 @@ def archivio_file(request, pk: int):
 
     s = get_object_or_404(SmoCartacea, pk=pk)
     p = arch.percorso_file(s)
-    if p is None or not p.is_file():
+    if p is None:
+        raise Http404("Il file non è raggiungibile nella cartella dell'archivio.")
+    try:
+        fh = open(p, "rb")
+    except PermissionError:
+        # Il portale web gira con un utente suo (in prod hubcn): la lettura (qcluster) può
+        # vedere la share e il web no. Messaggio chiaro invece dell'errore 500.
+        logger.warning("SMO cartacea %s: accesso negato a %s", pk, p)
+        return HttpResponseForbidden(
+            "Il portale non ha il permesso di leggere la cartella dell'archivio "
+            f"({arch.radice()}): l'utente con cui gira il portale deve avere la lettura sulla cartella."
+        )
+    except OSError:
         raise Http404("Il file non è raggiungibile nella cartella dell'archivio.")
     ext = p.suffix.lower()
     nome = s.nome_file
@@ -731,7 +743,7 @@ def archivio_file(request, pk: int):
         import fitz
 
         try:
-            with fitz.open(str(p)) as img:
+            with fh, fitz.open(stream=fh.read(), filetype="tiff") as img:
                 dati = img.convert_to_pdf()
         except Exception:
             logger.warning("SMO cartacea %s: TIF non convertito", pk, exc_info=True)
@@ -739,10 +751,9 @@ def archivio_file(request, pk: int):
         resp = HttpResponse(dati, content_type="application/pdf")
         nome = p.stem + ".pdf"
     elif ext == ".pdf":
-        resp = FileResponse(open(p, "rb"), content_type="application/pdf")
+        resp = FileResponse(fh, content_type="application/pdf")
     else:
-        resp = FileResponse(open(p, "rb"), as_attachment=True, filename=nome)
-        return resp
+        return FileResponse(fh, as_attachment=True, filename=nome)
     resp["Content-Disposition"] = f'inline; filename="{nome}"'
     resp["X-Content-Type-Options"] = "nosniff"
     return resp
