@@ -935,6 +935,25 @@ class TrascrizioneCartaceeTest(ArchivioCartaceoTest):
         accoda.assert_called_once()
         self.assertContains(self.client.get(reverse("smo:impostazioni")), "Lettura con l'AI della scrittura a mano")
 
+    def test_rilettura_archivio_non_cancella_la_proposta_scritta_nel_frattempo(self):
+        from unittest import mock
+
+        from . import archivio
+        from .models import SmoCartacea
+
+        self._leggi()
+        c = SmoCartacea.objects.get(nome_file="DM3-0112-R0-2.pdf")
+        originale = archivio.programma_dal_nome
+
+        def lettura_ai_in_mezzo(stem):      # la lettura con l'AI scrive mentre l'archivio è a metà giro
+            SmoCartacea.objects.filter(pk=c.pk).update(proposta={"descrizione": "X"}, proposta_il=c.trovata_il)
+            return originale(stem)
+
+        with mock.patch.object(archivio, "programma_dal_nome", side_effect=lettura_ai_in_mezzo):
+            self._leggi()
+        c.refresh_from_db()
+        self.assertEqual(c.proposta, {"descrizione": "X"})
+
     def test_rilettura_archivio_non_tocca_la_trascrizione(self):
         from .models import SchedaModifica, SmoCartacea
 
