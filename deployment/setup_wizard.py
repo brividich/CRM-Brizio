@@ -100,7 +100,7 @@ STEPS_RESTORE   = ["Backup e piano", "Segreti e macchina", "Esecuzione", "Comple
 # Solo dev.py e prod.py esistono; test usa prod (stesse impostazioni SQL Server).
 _SETTINGS_MAP = {"dev": "dev", "test": "prod", "prod": "prod"}
 
-_DEFAULT_APP_VERSION = "1.26.0"
+_DEFAULT_APP_VERSION = "1.27.0"
 _VERSION_FILE = Path(__file__).resolve().parents[1] / "VERSION"
 _MODULE_VERSION_ENV_KEYS = (
     "APP_VERSION_CORE",
@@ -5555,12 +5555,30 @@ class ReleaseRunPage(Page):
             self.cfg.log_path = str(self._log_path)
         except Exception:
             self._log_file = None
+        # Copia del log nei log dell'ambiente (ENV\logs): leggibile anche senza accesso
+        # alla cartella del wizard sul server.
+        self._log_copia = None
+        try:
+            if self.cfg.mode in ("promote", "hotfix-apply") and self._log_path:
+                dest = Path(self.cfg.env_path) / "logs"
+                dest.mkdir(parents=True, exist_ok=True)
+                self._log_copia = open(dest / self._log_path.name, "w", encoding="utf-8")
+                self._log_copia.write(self._log_path.read_text(encoding="utf-8"))
+                self._log_copia.flush()
+        except Exception:
+            self._log_copia = None
 
     def _log_line(self, text, tag=""):
         # Gli errori finiscono anche nella pagina finale: con errori la finestra resta
         # aperta e li mostra (prima diceva «Release deployata!» e si chiudeva da sola).
         if tag == "err" and text.strip():
             self.cfg.errori.append(text.strip().splitlines()[0][:300])
+        if getattr(self, "_log_copia", None):
+            try:
+                self._log_copia.write(text + "\n")
+                self._log_copia.flush()
+            except Exception:
+                pass
         if self._log_file:
             try:
                 self._log_file.write(text + "\n")
@@ -6156,6 +6174,14 @@ class ReleaseRunPage(Page):
                 self._log_line("  ✓ Statici vecchi ripuliti", "ok")
             else:
                 self._log_line("  Pulizia statici vecchi non riuscita (non bloccante)", "warn")
+            # Release vecchie: restano l'attiva, le 3 precedenti e le congelate per il ripristino.
+            if not errors:
+                if self._cmd([str(venv_py), "manage.py", "manutenzione_server", "--solo", "release",
+                              "--applica", "--origine", "deploy", f"--settings={settings}"],
+                             cwd=django_app, env=env_vars):
+                    self._log_line("  ✓ Release vecchie ripulite (vedi Centrale di comando → Manutenzione server)", "ok")
+                else:
+                    self._log_line("  Pulizia release vecchie non riuscita (non bloccante)", "warn")
 
         self._set_progress(100, "Deploy completato!")
         self._log_line("\n" + "─"*50, "step")

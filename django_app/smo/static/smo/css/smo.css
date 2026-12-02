@@ -143,7 +143,8 @@
 .smo-guida dt { font-weight:700; font-size:13.5px; color:#0f172a; }
 .smo-guida dd { margin:0; }
 /* Archivio cartaceo: P/N, programma, file (+ motivi), pagine, data del file */
-.smo-row.smo-row-arch { grid-template-columns:160px 170px minmax(240px,3fr) 70px 110px; align-items:start; }
+.smo-row.smo-row-arch { grid-template-columns:150px 160px minmax(220px,3fr) 64px 100px 170px; align-items:start; }
+.smo-arch-smo .tk2-sub { margin-top:3px; }
 .smo-row-arch .smo-late { font-size:12px; margin-top:3px; }
 
 @media (max-width:900px) {
@@ -154,6 +155,7 @@
   .smo-row-arch > :nth-child(3) { grid-column:1 / -1; }
   .smo-row-arch > :nth-child(4) { display:none; }
   .smo-row-arch > :nth-child(5) { display:block; }
+  .smo-row-arch > :nth-child(6) { grid-column:1 / -1; }
   .smo-check-tipo { grid-template-columns:1fr; }
   .smo-campi { grid-template-columns:1fr; }
   .smo-campi dt { border-bottom:0; padding-bottom:0; }
@@ -257,3 +259,30 @@ body.theme-dark .smo-timbro-h b, body.theme-dark .smo-timbro small { color:var(-
 .smo-casella-pre { font-size:12px; color:#64748b; margin-top:4px; }
 .smo-timbro { position:relative; }
 .smo-timbro:has(input:focus-visible) { outline:2px solid #0369a1; outline-offset:2px; }
+
+/* Trascrivi: scansione a sinistra (ferma mentre si scorre il modulo), modulo a destra */
+.smo-trascrivi { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:16px; align-items:start; }
+.smo-trascrivi-pdf { position:sticky; top:12px; height:calc(100vh - 120px); min-height:520px; border:1px solid #d9dee5; border-radius:10px; overflow:hidden; background:#f4f6f8; }
+.smo-trascrivi-pdf iframe { width:100%; height:100%; border:0; display:block; }
+.smo-trascrivi-form { display:flex; flex-direction:column; gap:12px; min-width:0; }
+.smo-legenda { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; margin:0; }
+.smo-legenda i { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:5px; vertical-align:-1px; border:1px solid rgba(0,0,0,.15); }
+.smo-legenda .tk2-btn { margin-left:auto; }
+i.smo-da-certo, .smo-form .smo-da-certo { background:#e8f5ec !important; }
+i.smo-da-ai, .smo-form .smo-da-ai { background:#fff7db !important; }
+i.smo-da-dubbio, .smo-form .smo-da-dubbio { background:#ffe2cc !important; }
+.smo-form .smo-da-dubbio { border-color:#e8a46a !important; }
+.smo-form .smo-conferma { display:flex; flex-direction:row; flex-wrap:wrap; gap:8px; align-items:center; font-weight:600; padding:10px 12px; border:1px solid #d9dee5; border-radius:10px; background:#fff; }
+.smo-form .smo-conferma input { width:16px; height:16px; padding:0; flex:none; margin:0 !important; }
+.smo-form .smo-conferma > span { flex:1; min-width:0; }
+.smo-conferma .smo-err { flex-basis:100%; font-weight:400; }
+.smo-sotto-t { font-size:14px; margin:18px 0 6px; }
+.smo-scarta summary { cursor:pointer; font-weight:600; }
+@media (max-width:1100px) {
+  .smo-trascrivi { grid-template-columns:1fr; }
+  .smo-trascrivi-pdf { position:static; height:70vh; }
+}
+body.theme-dark .smo-trascrivi-pdf, body.theme-dark .smo-conferma { background:var(--surface); border-color:var(--border); }
+body.theme-dark i.smo-da-certo, body.theme-dark .smo-form .smo-da-certo { background:#173a24 !important; }
+body.theme-dark i.smo-da-ai, body.theme-dark .smo-form .smo-da-ai { background:#3a3215 !important; }
+body.theme-dark i.smo-da-dubbio, body.theme-dark .smo-form .smo-da-dubbio { background:#4a2a14 !important; }

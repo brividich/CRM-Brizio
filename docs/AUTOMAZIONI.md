@@ -4,7 +4,7 @@
 > Fonte unica: `django_app/automazioni/schedules.py`. **Non modificare a mano**:
 > si rigenera identico a ogni aggiunta di un'automazione (e a ogni deploy via `setup_q_schedules`).
 
-**Totale automazioni disponibili:** 126
+**Totale automazioni disponibili:** 128
 
 Ogni automazione è un task periodico gestito da django-q2 e può essere **disattivata** dalla Centrale di comando (Monitoring → ScheduleControl) senza toccare il codice.
 
@@ -352,6 +352,12 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Task eseguito:** `monitoring.tasks.run_infra_health_alert`
 - **Cosa fa:** Server: qcluster, coda django-q, spazio su disco, certificato https. Issue nella centrale per WARN/FAIL, email solo per i FAIL (dedup + quiet hours). Il controllo «qcluster fermo» da qui non può avvisare se il qcluster è fermo: per quello c'è anche il comando infra_health_alert da Utilità di pianificazione.
 
+### `monitoring_server_windows`
+
+- **Quando gira:** ogni 10 minuti
+- **Task eseguito:** `monitoring.tasks.run_server_windows`
+- **Cosa fa:** Centrale di comando: fotografia di ciò che gira fuori dal portale (attività di Windows, servizi IIS/SQL Server/SQL Agent, errori nei log delle ultime 24 ore).
+
 ### `system_digest`
 
 - **Quando gira:** ogni giorno, alle 07:00
@@ -435,6 +441,12 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Quando gira:** ogni giorno, alle 00:10
 - **Task eseguito:** `core.tasks.run_gdpr_retention`
 - **Cosa fa:** CORE — GDPR: conservazione degli archivi tecnici (monitoring, feedback chat, link e posta di approvazione, posta e AI del SOC, axes, sessioni). Termini in SiteConfig gdpr_ret_<regola>_giorni (core/gdpr_retention.py).
+
+### `manutenzione_server`
+
+- **Quando gira:** ogni giorno, alle 05:40
+- **Task eseguito:** `core.tasks.run_manutenzione_server`
+- **Cosa fa:** Pulizia dei file dell'ambiente sul server: log oltre 30 giorni, rotazione dei log grandi, release vecchie (tiene attiva, 3 precedenti e le congelate per il ripristino).
 
 ### `notifiche_archivio`
 

@@ -30,9 +30,11 @@ Il MOD.003 «Scheda Modifica Lavorazioni» nel portale: chi chiede una modifica 
 | `/smo/<pk>/allegati/…` | `smo:allegato_carica`, `smo:allegato_scarica` | Allegati cifrati (`PRIVATE_ATTACHMENTS_ROOT/smo/`) |
 | `/smo/impostazioni/` | `smo:impostazioni` | Chi esegue, chi verifica, giorni di scadenza, email |
 | `/smo/guida/` | `smo:guida` | Guida (anche PDF) |
-| `/smo/archivio/` | `smo:archivio` | SMO cartacee dell'archivio dei disegni: ricerca (P/N, programma, nome file), tipo, `?vista=controllare` (motivi e file spariti) |
+| `/smo/archivio/` | `smo:archivio` | SMO cartacee dell'archivio dei disegni: ricerca (P/N, programma, nome file, testo delle trascritte), tipo, `?vista=trascrivere\|trascritte\|controllare` |
 | `/smo/archivio/<pk>/file/` | `smo:archivio_file` | Il file letto dalla share (PDF inline; TIF convertito in PDF) |
 | `/smo/archivio/leggi/` | `smo:archivio_leggi` | POST, permesso Impostazioni: accoda `smo.tasks.run_leggi_archivio` |
+| `/smo/archivio/<pk>/trascrivi/` | `smo:archivio_trascrivi` | PDF + modulo: trascrive la scansione in una SMO `SMO-C-<n>` (o la corregge); azioni `scarta`, `ripristina`, `rileggi` (AI su quella scheda). Ruolo Redattore o permesso Impostazioni |
+| `/smo/archivio/leggi-ai/` | `smo:archivio_ai_leggi` | POST, permesso Impostazioni: accoda `smo.tasks.run_leggi_ai` |
 | `/smo/api/suggerimenti/` | `smo:api_suggerimenti` | JSON per il form: `?campo=pn\|op\|macchina\|programma&q=&pn=` (catalogo `ArticoloPN` + P/N delle SMO, `core.ordini_produzione`, macchine di lavoro/CNC degli Asset, programmi delle SMO del P/N); permesso Redigere, 401/403 in JSON |
 | `/smo/api/pn/` | `smo:api_pn` | JSON `?pn=&smo=`: anagrafica del P/N, attrezzature AT, SMO aperte sullo stesso P/N |
 
@@ -43,7 +45,7 @@ Grafica: stessa dei Ticket. Barra di modulo `.subnav` del portale (`smo/_nav.htm
 | Codice | Default | Uso |
 |---|---|---|
 | `smo.schede.view` | tutti i ruoli | tutte le pagine (anche nuova/modifica, le API del form e l'archivio cartaceo) |
-| `smo.impostazioni.manage` | admin | impostazioni e «Leggi l'archivio» |
+| `smo.impostazioni.manage` | admin | impostazioni, «Leggi l'archivio» e «Leggi con l'AI» |
 
 Redigere, eseguire e verificare **non sono permessi**: li decide il ruolo dell'anagrafica (`RuoloOperativo`) scelto per ogni casella del MOD.003 in `SmoImpostazioni.ruoli_redattore / ruoli_esecutore / ruoli_verificatore` (`smo/firme.py`, `services.permessi`). I permessi `smo.schede.create/esegui/verifica` della 1.25.0 sono disattivati dal bootstrap. Le azioni sono ricontrollate nella vista con `services.azioni_possibili`.
 
@@ -66,6 +68,14 @@ Redigere, eseguire e verificare **non sono permessi**: li decide il ruolo dell'a
 - Quello che non torna va in `problemi` (un motivo per riga) e nella vista «Da controllare», mai in un campo: nome non programma, più programmi nel nome, P/N fuori dal catalogo `ArticoloPN`, file illeggibile o non PDF/TIF, intestazione non trovata; i file spariti restano con `presente=False`.
 - Lettura: `smo.tasks.run_leggi_archivio` (django-q, timeout 900 s, blocco in cache, 13 minuti di lavoro): elenco completo a ogni giro, pagine/OCR solo per i file nuovi o cambiati (il resto al giro dopo). Esito in `SmoImpostazioni.archivio_letto_il/archivio_esito`.
 - Dove compare: scheda P/N (sezione SMO, `smo.collegamenti.cartacee_pn`), suggerimenti del campo Programma, Ctrl+K (`core.views.api_global_search`, tipo `smo`, anche le SMO del portale), assistente AI (`ai_assistant.risorse_rag`, fonti `smo:<id>` e `smocarta:<id>`, ammesse con `smo.schede.view`).
+
+## Trascrizione delle SMO cartacee
+
+- `smo/lettura_ai.py`: modello di visione `settings.SMO_AI_MODELLO_VISIONE` (default `qwen3-vl:8b-instruct`) su `OLLAMA_BASE_URL` (server interno). Pagine 1-2 a 150 dpi, prompt «solo quello che leggi con certezza, null se illeggibile», `format=json`, temperatura 0. `normalizza()` tiene solo le chiavi note, pulisce i tipi, aggiunge `<data>_iso` solo per date valide fra il 1980 e oggi, filtra `incerti`. Esito in `SmoCartacea.proposta` (+ `proposta_modello/_il/_errore`): **mai un dato**. Server non raggiungibile = giro fermato senza segnare le schede.
+- `smo.tasks.run_leggi_ai`: giri di 13 minuti (blocco in cache), dalle schede più recenti; si riaccoda finché ne restano e ne legge. Esito in `SmoImpostazioni.ai_letto_il/ai_esito`. In prova ~25 s a scheda.
+- `smo/trascrizione.py`: `TrascrizioneForm` (conferma obbligatoria «Ho confrontato ogni campo con la scansione»; serve almeno uno fra motivazione/descrizione/programma/utensili/ciclo; Chiusa richiede la data del CQU, Chiusa/Da verificare la data dell'esecutore). Valori iniziali: P/N e programma certi (cartella/nome file) prima della proposta. `salva()` crea `SchedaModifica` con `numero=SMO-C-<pk cartacea>`, `progressivo = 900000 + pk` (`_prossimo_numero` delle SMO del portale le ignora), `anno` dalla data del redattore, date a mezzogiorno del giorno scritto, nomi come scritti (`redattore_nome`, `eseguita_da_nome`, `verificata_da_nome`, nessun utente), stato scelto (Chiusa/Da verificare/Da eseguire); nessun avviso né passaggio sull'attrezzatura; evento `CREATA` e audit `smo_trascritta`. Una seconda volta corregge la stessa SMO (evento `MODIFICATA`). `SmoCartacea.scheda` (OneToOne) la collega; `scartata_motivo` toglie un file da «Da trascrivere».
+- La rilettura dell'archivio salva con `update_fields` (mai `scheda`/trascrizione) e azzera la proposta se il file cambia.
+- L'elenco SMO, cercando un testo senza filtro di stato, cerca in tutte (anche chiuse).
 
 ## Collegamenti
 
@@ -95,3 +105,5 @@ Sezione «SMO da gestire» (`dashboard/mie_attivita_fonti.smo_da_gestire` → `s
 Nessuna dipendenza nuova. Dopo il deploy: migrazione `smo 0001`, «Sincronizza i permessi delle pagine», assegnare i permessi Redigere/Eseguire/Verificare e compilare le Impostazioni SMO (chi esegue, chi verifica).
 
 Archivio cartaceo: migrazione `smo 0004_archivio_cartaceo`, «Sincronizza i permessi delle pagine» (nuove rotte), lettura della cartella dei disegni per l'utente del portale e di qcluster; poi Impostazioni SMO › «Leggi l'archivio».
+
+Trascrizione: migrazione `smo 0005_trascrizione_cartacee`, «Sincronizza i permessi delle pagine», modello `qwen3-vl:8b-instruct` presente sul server Ollama (`ollama pull`), poi Impostazioni SMO › «Leggi con l'AI».

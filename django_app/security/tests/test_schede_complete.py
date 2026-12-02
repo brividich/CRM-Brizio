@@ -183,7 +183,7 @@ class SegnalazioniTests(_Base):
         self.assertEqual(conta(), poche)
 
     def test_ticket_esistenti_collegati_dalla_migrazione(self):
-        mig = importlib.import_module("security.migrations.0049_schede_soggetti_accessi_m365")
+        mig = importlib.import_module("security.migrations.0050_schede_soggetti_accessi_m365")
         self.assertEqual(mig.soggetti_dal_testo("PC selezionati da «CVE-2026-0001»: PC-SINT.dom, PC-DUE"),
                          [("pc", "pc-sint"), ("pc", "pc-due")])
         self.assertEqual(mig.soggetti_dal_testo("PC selezionati dalla pagina Backup: PC-TRE"), [("pc", "pc-tre")])

@@ -255,6 +255,9 @@ class SmoImpostazioni(models.Model):
     # Ultima lettura dell'archivio cartaceo (``smo/archivio.py``).
     archivio_letto_il = models.DateTimeField(null=True, blank=True, editable=False)
     archivio_esito = models.TextField(blank=True, default="", editable=False)
+    # Ultima lettura con l'AI delle schede cartacee (``smo/lettura_ai.py``).
+    ai_letto_il = models.DateTimeField(null=True, blank=True, editable=False)
+    ai_esito = models.TextField(blank=True, default="", editable=False)
 
     class Meta:
         verbose_name = "Impostazioni SMO"
@@ -323,8 +326,8 @@ class SmoCartacea(models.Model):
 
     Solo dati certi, ricavati dal percorso e dal file: P/N = nome della cartella, programma = nome del file
     quando segue lo schema dei programmi (es. ``DM3-0112-R0-2``), data e dimensione del file sulla share.
-    Il contenuto scritto a mano non viene letto. Quello che non si ricava con certezza va in ``problemi``
-    (elenco «Da controllare»), mai in un campo.
+    Quello che non si ricava con certezza va in ``problemi`` (elenco «Da controllare»), mai in un campo. Il
+    contenuto scritto a mano lo propone l'AI (``proposta``) e lo conferma una persona trascrivendo la scheda.
     """
 
     class Tipo(models.TextChoices):
@@ -346,6 +349,20 @@ class SmoCartacea(models.Model):
     presente = models.BooleanField(default=True, help_text="False se all'ultima lettura il file non c'era più.")
     trovata_il = models.DateTimeField(auto_now_add=True)
     controllata_il = models.DateTimeField(null=True, blank=True)
+
+    # Lettura con l'AI (modello di visione interno): solo una PROPOSTA, mai un dato. Diventa una SMO del
+    # portale (``scheda``) quando una persona l'ha confrontata con la scansione e salvata («Trascrivi»).
+    proposta = models.JSONField("Proposta dell'AI", default=dict, blank=True)
+    proposta_modello = models.CharField(max_length=80, blank=True, default="")
+    proposta_il = models.DateTimeField(null=True, blank=True)
+    proposta_errore = models.TextField(blank=True, default="")
+    scheda = models.OneToOneField(SchedaModifica, on_delete=models.SET_NULL, null=True, blank=True,
+                                  related_name="cartacea", help_text="La SMO del portale trascritta da questa scansione.")
+    trascritta_da = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                      related_name="+")
+    trascritta_il = models.DateTimeField(null=True, blank=True)
+    scartata_motivo = models.CharField("Non da trascrivere", max_length=300, blank=True, default="",
+                                       help_text="Es. non è una SMO, scansione illeggibile, doppione.")
 
     class Meta:
         ordering = ["pn", "nome_file"]

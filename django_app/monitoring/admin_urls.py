@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, views_backup
+from . import views, views_backup, views_manutenzione, views_server
 
 
 app_name = "monitoring_admin"
@@ -20,5 +20,9 @@ urlpatterns = [
     path("backup/verify/", views_backup.backup_verify, name="backup_verify"),
     path("backup/manutenzione/", views_backup.backup_maintenance, name="backup_maintenance"),
     path("backup/restore-plan/", views_backup.backup_restore_plan, name="backup_restore_plan"),
+    path("manutenzione-server/", views_manutenzione.manutenzione_server, name="manutenzione_server"),
+    path("manutenzione-server/pulisci/", views_manutenzione.manutenzione_server_pulisci, name="manutenzione_server_pulisci"),
+    path("server-windows/", views_server.server_windows, name="server_windows"),
+    path("server-windows/aggiorna/", views_server.server_windows_aggiorna, name="server_windows_aggiorna"),
 ]
 

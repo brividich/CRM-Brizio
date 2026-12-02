@@ -1,0 +1,117 @@
+{% extends "core/base.html" %}
+{% block title %}Trascrivi {{ c.nome_file }}{% endblock %}
+{% block extra_head %}{% include "smo/_head.html" %}{% endblock %}
+{% block percorso %}{% include "core/components/percorso.html" with nome="Trascrivi "|add:c.nome_file %}{% endblock %}
+
+{% block content %}
+<div class="tk2 smo">
+  {% include "smo/_nav.html" %}
+
+  <div class="tk2-head">
+    <div>
+      <div class="tk2-crumb"><a href="{% url 'smo:archivio' %}?vista=trascrivere">Archivio cartaceo</a><span class="smo-crumb-sep">›</span><span>P/N {{ c.pn }}</span></div>
+      <h1 class="tk2-h1 smo-h1">{% if c.scheda %}Correggi la trascrizione di {{ c.scheda.numero }}{% else %}Trascrivi {{ c.nome_file }}{% endif %}</h1>
+    </div>
+    <div class="tk2-actions">
+      {% if c.scheda %}<a class="tk2-btn" href="{% url 'smo:dettaglio' c.scheda.pk %}">Apri {{ c.scheda.numero }}</a>{% endif %}
+      <a class="tk2-btn" href="{% url 'smo:archivio_file' c.pk %}" target="_blank" rel="noopener">Apri il PDF</a>
+    </div>
+  </div>
+
+  {% if c.scartata_motivo %}
+    <div class="tk2-banner warn"><div><b>Segnata come non da trascrivere:</b> {{ c.scartata_motivo }}</div>
+      <form method="post">{% csrf_token %}<button class="tk2-btn tk2-btn-sm" name="azione" value="ripristina">Rimetti fra le da trascrivere</button></form></div>
+  {% endif %}
+
+  <div class="smo-trascrivi">
+    <div class="smo-trascrivi-pdf">
+      <iframe src="{% url 'smo:archivio_file' c.pk %}#view=FitH" title="Scansione {{ c.nome_file }}"></iframe>
+    </div>
+
+    <form method="post" class="smo-form smo-trascrivi-form" novalidate>{% csrf_token %}
+      {% if not c.scheda %}
+      <div class="tk2-note smo-legenda">
+        {% if prop %}
+          <span><i class="smo-da-certo"></i>dalla cartella o dal nome del file</span>
+          <span><i class="smo-da-ai"></i>proposta dell'AI: controlla</span>
+          <span><i class="smo-da-dubbio"></i>l'AI stessa non è sicura</span>
+          <span>Letta da {{ c.proposta_modello }} il {{ c.proposta_il|date:"d/m/Y H:i" }}{% if prop.revisione_modulo %} · modulo {{ prop.revisione_modulo }}{% endif %}.</span>
+        {% elif c.proposta_errore %}
+          <span class="smo-late">L'AI non è riuscita a leggerla: {{ c.proposta_errore }}</span>
+        {% else %}
+          <span>L'AI non l'ha ancora letta: compila dal PDF{% if ai_attiva %} oppure fai leggere ora questa scheda{% endif %}.</span>
+        {% endif %}
+        {% if ai_attiva %}<button class="tk2-btn tk2-btn-sm" type="submit" name="azione" value="rileggi" formnovalidate title="Circa mezzo minuto">{% if prop %}Rileggi con l'AI{% else %}Leggi ora con l'AI{% endif %}</button>{% endif %}
+      </div>
+      {% endif %}
+      {% if discordanze %}<div class="tk2-banner warn"><div>{% for d in discordanze %}{{ d }} {% endfor %}Controlla sul PDF quale è giusto.</div></div>{% endif %}
+      {% if form.non_field_errors %}<div class="tk2-banner warn"><div>{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div></div>{% endif %}
+
+      <section class="tk2-box">
+        <h2 class="tk2-box-t">Articolo</h2>
+        <div class="smo-griglia">
+          {% include "smo/_campo.html" with campo=form.pn %}
+          {% include "smo/_campo.html" with campo=form.esponente %}
+          {% include "smo/_campo.html" with campo=form.denominazione %}
+          {% include "smo/_campo.html" with campo=form.redattore_nome %}
+        </div>
+      </section>
+
+      <section class="tk2-box">
+        <h2 class="tk2-box-t">Tipologia e contenuto</h2>
+        <div class="smo-check-tipo">
+          <label>{{ form.mod_attrezzatura }} Attrezzatura / Utensili</label>
+          <label>{{ form.mod_programma }} Programma</label>
+          <label>{{ form.mod_ciclo }} Ciclo – n° fasi</label>
+        </div>
+        <div class="smo-griglia" style="margin-top:12px">
+          {% include "smo/_campo.html" with campo=form.utensili %}
+          {% include "smo/_campo.html" with campo=form.programma %}
+          {% include "smo/_campo.html" with campo=form.ciclo_fasi largo=1 %}
+          {% include "smo/_campo.html" with campo=form.motivazione largo=1 %}
+          {% include "smo/_campo.html" with campo=form.descrizione largo=1 %}
+          {% include "smo/_campo.html" with campo=form.metodo_controllo largo=1 %}
+          {% include "smo/_campo.html" with campo=form.note largo=1 %}
+        </div>
+      </section>
+
+      <section class="tk2-box">
+        <h2 class="tk2-box-t">Firme sulla scheda</h2>
+        {% if firme_lette %}<p class="tk2-note" style="margin:0 0 10px">L'AI vede: {% for nome, data, firma in firme_lette %}{{ nome }} {% if firma %}firmata{% else %}senza firma{% endif %}{% if data %} ({{ data }}){% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}.</p>{% endif %}
+        <div class="smo-griglia">
+          {% include "smo/_campo.html" with campo=form.data_redattore %}
+          <span></span>
+          {% include "smo/_campo.html" with campo=form.data_esecutore %}
+          {% include "smo/_campo.html" with campo=form.eseguita_da_nome %}
+          {% include "smo/_campo.html" with campo=form.data_cqu %}
+          {% include "smo/_campo.html" with campo=form.verificata_da_nome %}
+          {% include "smo/_campo.html" with campo=form.stato largo=1 %}
+        </div>
+      </section>
+
+      <label class="smo-conferma">{{ form.controllata }} <span>{{ form.controllata.label }}</span>{% for e in form.controllata.errors %}<span class="smo-err">{{ e }}</span>{% endfor %}</label>
+
+      <div class="smo-barra">
+        <span>{% if c.scheda %}La correzione resta nella cronologia della SMO.{% else %}Diventa la SMO SMO-C-{{ c.pk|stringformat:"04d" }}, collegata a questa scansione. Ne restano {{ n_da_trascrivere }} da trascrivere.{% endif %}</span>
+        <a class="tk2-btn" href="{% url 'smo:archivio' %}?vista=trascrivere">Indietro</a>
+        {% if c.scheda %}
+          <button class="tk2-btn tk2-btn-ok" type="submit" name="azione" value="salva">Salva la correzione</button>
+        {% else %}
+          <button class="tk2-btn" type="submit" name="azione" value="salva">Salva</button>
+          <button class="tk2-btn tk2-btn-ok" type="submit" name="azione" value="salva_prossima">Salva e passa alla prossima</button>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+
+  {% if not c.scheda and not c.scartata_motivo %}
+  <details class="tk2-box smo-scarta">
+    <summary>Non da trascrivere (non è una SMO, doppione, illeggibile…)</summary>
+    <form method="post" style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">{% csrf_token %}
+      <input type="text" name="motivo" maxlength="300" required placeholder="Perché (es. è il retro della scheda DM3-0112-R0-2)" style="flex:1;min-width:240px">
+      <button class="tk2-btn" type="submit" name="azione" value="scarta">Segna e passa alla prossima</button>
+    </form>
+  </details>
+  {% endif %}
+</div>
+{% endblock %}

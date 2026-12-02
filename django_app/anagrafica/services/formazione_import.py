@@ -31,6 +31,7 @@ from typing import Any
 from contextlib import nullcontext
 
 from django.db import transaction
+from django.db.models import Case, When
 from django.utils import timezone
 
 logger = logging.getLogger(__name__)
@@ -392,6 +393,7 @@ class _RisolutoreCorsi:
         for tc in TrainingCourse.objects.exclude(titolo="").order_by("pk"):
             self.per_titolo.setdefault(_chiave_titolo(tc.titolo), tc)
         self._per_codice: dict[str, Any] = {}
+        self._accorpati: dict[str, Any] = {}
 
     def corso_con_codice(self, codice: str):
         if codice not in self._per_codice:
@@ -419,6 +421,16 @@ class _RisolutoreCorsi:
             if chiave and chiave in self.per_titolo:
                 return self.per_titolo[chiave], "titolo", mappato
             return None, "nuovo", mappato
+
+        # Corso accorpato: le sue edizioni stanno in un corso raggruppato (un corso è
+        # l'insieme delle edizioni dello stesso corso) e il corso col codice del
+        # gestionale è archiviato. Si scrive nel corso raggruppato.
+        if codice not in self._accorpati:
+            from .formazione_accorpa import corso_accorpato
+
+            self._accorpati[codice] = corso_accorpato(codice)
+        if self._accorpati[codice] is not None:
+            return self._accorpati[codice], "accorpato", self._accorpati[codice].codice
 
         corso = self.corso_con_codice(codice)
         if corso is not None:
@@ -527,6 +539,7 @@ def import_courses_person(
         "piani_created": 0,
         "corsi_created": 0,
         "corsi_accoppiati_per_titolo": 0,
+        "corsi_accorpati": 0,
         "corsi_da_mappa": 0,
         "sessioni_created": 0,
         "iscrizioni_created": 0,
@@ -645,6 +658,8 @@ def import_courses_person(
             report["corsi_accoppiati_per_titolo"] += 1
         elif esito == "mappa":
             report["corsi_da_mappa"] += 1
+        elif esito == "accorpato":
+            report["corsi_accorpati"] += 1
         elif esito == "nuovo":
             report["corsi_created"] += 1
             if codice_eff == codice:  # senza mappa: il codice più basso fra le edizioni del titolo
@@ -682,7 +697,11 @@ def import_courses_person(
         key = (codice_corso, data_inizio)
         if key in sess_cache:
             return sess_cache[key]
-        existing = TrainingSession.objects.filter(corso=corso, data_inizio=data_inizio).first()
+        # Un'edizione annullata (doppione accorpato) non riceve più iscritti.
+        existing = (
+            TrainingSession.objects.filter(corso=corso, data_inizio=data_inizio)
+            .order_by(Case(When(stato="ANNULLATA", then=1), default=0), "pk").first()
+        )
         if existing:
             sess_cache[key] = existing
             return existing

@@ -1,0 +1,125 @@
+"""Accorpamento dei corsi doppi (services.formazione_accorpa) e import che scrive nel corso raggruppato."""
+from __future__ import annotations
+
+from datetime import date
+from unittest.mock import patch
+
+from django.test import TestCase
+
+from anagrafica.models_formazione import (
+    TrainingCourse,
+    TrainingEmployeeRecord,
+    TrainingEnrollment,
+    TrainingPlan,
+    TrainingSession,
+)
+from anagrafica.services import formazione_import as imp
+from anagrafica.services.formazione_accorpa import accorpa_corsi_doppi, conta_corsi_doppi
+
+D = date(2023, 5, 26)
+
+
+class AccorpaCorsiDoppiTests(TestCase):
+    def setUp(self):
+        self.piano = TrainingPlan.objects.create(nome="NOVICROM", codice="P-NOVICROM", categoria="CONSIGLIATA",
+                                                 stato="ATTIVO", is_active=True)
+        # G: corso raggruppato, con l'edizione del codice 900 portata dalla migrazione.
+        self.g = TrainingCourse.objects.create(piano=self.piano, codice="100", titolo="Corso Raggruppato",
+                                               durata_ore_teorica=4, stato="ATTIVO", is_active=True)
+        self.gs = TrainingSession.objects.create(corso=self.g, codice_sessione="900-20230526", stato="COMPLETATA",
+                                                 data_inizio=D, data_fine=D)
+        # H: lo stesso corso ricreato col codice del gestionale, con un'edizione della stessa data.
+        self.h = TrainingCourse.objects.create(piano=self.piano, codice="900", titolo="Corso Gestionale",
+                                               durata_ore_teorica=4, stato="ATTIVO", is_active=True)
+        self.hs = TrainingSession.objects.create(corso=self.h, codice_sessione="900-20230526-1", stato="COMPLETATA",
+                                                 data_inizio=D, data_fine=D)
+
+    def _iscritto(self, sessione, lid, data=D, **rec):
+        e = TrainingEnrollment.objects.create(sessione=sessione, legacy_anagrafica_id=lid, stato="COMPLETATO",
+                                              data_completamento=data)
+        return TrainingEmployeeRecord.objects.create(corso=sessione.corso, sessione=sessione, enrollment=e,
+                                                     legacy_anagrafica_id=lid, data_completamento=data,
+                                                     ore_frequentate=4, idoneo=True, **rec)
+
+    def test_prova_non_scrive_niente(self):
+        self._iscritto(self.gs, 1)
+        self._iscritto(self.hs, 1)
+
+        r = accorpa_corsi_doppi(commit=False)
+
+        self.assertEqual(r["coppie"], 1)
+        self.assertEqual(r["record_annullati"], 1)
+        self.h.refresh_from_db()
+        self.assertEqual(self.h.stato, "ATTIVO")
+        self.assertEqual(TrainingEmployeeRecord.objects.count(), 2)
+
+    def test_accorpa_annulla_il_doppione_e_archivia_il_corso(self):
+        self._iscritto(self.gs, 1)
+        self._iscritto(self.hs, 1)
+        solo_h = self._iscritto(self.hs, 2)  # solo nel corso del gestionale: si sposta, non si annulla
+
+        self.assertEqual(conta_corsi_doppi(), 1)
+        r = accorpa_corsi_doppi(commit=True)
+
+        self.assertEqual(r["record_annullati"], 1)
+        self.h.refresh_from_db()
+        self.assertEqual(self.h.stato, "ARCHIVIATO")
+        self.assertFalse(TrainingSession.objects.filter(corso=self.h).exists())
+        validi = TrainingEmployeeRecord.objects.filter(corso=self.g)
+        self.assertEqual(sorted(validi.values_list("legacy_anagrafica_id", flat=True)), [1, 2])
+        solo_h.refresh_from_db()
+        self.assertEqual(solo_h.corso_id, self.g.pk)
+        annullato = TrainingEmployeeRecord.tutti.get(annullato_il__isnull=False)
+        self.assertIn("accorpato al corso 100", annullato.annullato_motivo)
+        self.assertEqual(conta_corsi_doppi(), 0)
+
+    def test_edizione_rimasta_senza_completamenti_propri_si_annulla(self):
+        self._iscritto(self.gs, 1)
+        self._iscritto(self.hs, 1)
+
+        r = accorpa_corsi_doppi(commit=True)
+
+        self.assertEqual(r["sessioni_annullate"], 1)
+        self.assertEqual(TrainingSession.objects.filter(corso=self.g).exclude(stato="ANNULLATA").count(), 1)
+
+    def test_doppione_con_attestato_non_si_annulla(self):
+        self._iscritto(self.gs, 1, numero_protocollo="ATT-2026-0009")
+        self._iscritto(self.hs, 1, numero_protocollo="ATT-2026-0010")
+
+        r = accorpa_corsi_doppi(commit=True)
+
+        self.assertEqual(r["record_annullati"], 0)
+        self.assertTrue(r["da_controllare"])
+        self.assertEqual(TrainingEmployeeRecord.objects.filter(corso=self.g).count(), 2)
+
+    def test_date_diverse_restano_e_si_segnalano(self):
+        gs_2029 = TrainingSession.objects.create(corso=self.g, codice_sessione="900-20290526", stato="COMPLETATA",
+                                                 data_inizio=date(2029, 5, 26), data_fine=date(2029, 5, 26))
+        self.gs.delete()
+        self._iscritto(gs_2029, 1, data=date(2029, 5, 26))
+        self._iscritto(self.hs, 1)
+
+        r = accorpa_corsi_doppi(commit=True)
+
+        self.assertEqual(r["record_annullati"], 0)
+        self.assertTrue(any("date diverse" in x for x in r["da_controllare"]))
+
+    def test_import_dopo_l_accorpamento_scrive_nel_corso_raggruppato(self):
+        self._iscritto(self.gs, 1)
+        self._iscritto(self.hs, 1)
+        accorpa_corsi_doppi(commit=True)
+
+        riga = {
+            "Iscritto": "ROSSI MARIO", "Codice fiscale": "", "Piano formativo": "NOVICROM",
+            "Codice corso": "900", "Corso": "Corso Gestionale", "Modalità di erogazione": "AULA",
+            "Luogo del corso": "", "Sede": "", "Durata (ore)": 4, "Frequenza": 4, "Ore partecipate (%)": 100,
+            "Inizio corso": D, "Fine corso": D, "Ha partecipato al corso ?": "Si", "Ha superato il corso ?": "Si",
+        }
+        with patch.object(imp, "_read_rows", return_value=[riga]), \
+             patch.object(imp, "_build_lookup_indexes", return_value=({"ROSSI MARIO": 1}, {})):
+            report = imp.import_courses_person("finto.xlsx", commit=True)
+
+        self.assertEqual(report["corsi_accorpati"], 1)
+        self.assertEqual(report["corsi_created"], 0)
+        self.assertFalse(TrainingSession.objects.filter(corso=self.h).exists())
+        self.assertEqual(TrainingEmployeeRecord.objects.filter(legacy_anagrafica_id=1).count(), 1)

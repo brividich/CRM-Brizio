@@ -46,6 +46,7 @@ MENU = [
     ("Persone e accessi", "persone_utenti", [
         ("Utenti", "persone_utenti", ("persone_utenti", "persona_utente"), False),
         ("Gruppi mail", "persone_gruppi", ("persone_gruppi", "persona_gruppo", "persone_modifiche"), False),
+        ("MOD.177", "persone_mod177", ("persone_mod177",), False),
         ("Account AD", "registro_log_account", ("registro_log_account",), False),
         # La pagina VPN vive in Dispositivi › Rete e VPN: qui è una scorciatoia e non accende la voce.
         ("Accessi VPN", "vpn_history", (), False),

@@ -314,6 +314,10 @@ GUIDA = {
                     "accessi sospetti a Microsoft 365» acceso e si tengono 30 giorni.",
                     "Sezione «Segnalazioni che lo riguardano»: alert degli ultimi 180 giorni, ticket e incidenti collegati per account o UPN "
                     "(non più cercati nel testo), i 10 più recenti per tipo, contati fino a 200 per tipo.",
+                    "«MOD.177»: il foglio «E-mail gruppi e liste distribuzione» pubblicato in PDF su SharePoint. Spunta gruppi, caselle "
+                    "condivise (con «Chi la usa», scelto a mano) e alias, imposta la cartella con il link e accendi l'aggiornamento "
+                    "automatico: dopo la lettura del mattino il file si sovrascrive solo se qualcosa è cambiato. La revisione si cambia a mano "
+                    "solo quando cambia il modello; «Anteprima PDF», «Pubblica ora» e lo storico delle pubblicazioni sono nella pagina.",
                     "Alla scheda si arriva anche dal nome dell'utente nella scheda PC e in Dispositivi, dal pannello VPN, da Registro accessi › "
                     "Consulta (giornata di un account), dalla scheda del dipendente in Anagrafica e da «Cerca o vai a…» (Ctrl+K).",
                 ]),

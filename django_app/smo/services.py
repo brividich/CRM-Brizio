@@ -80,7 +80,11 @@ def azioni_possibili(smo: SMO, user, p: Permessi) -> dict[str, bool]:
 # ── Numerazione ─────────────────────────────────────────────────────────────
 
 def _prossimo_numero(anno: int) -> int:
-    ultimo = SMO.objects.filter(anno=anno).aggregate(m=Max("progressivo"))["m"] or 0
+    from .trascrizione import PROGRESSIVO_BASE
+
+    # Le SMO trascritte dal cartaceo (SMO-C-…) stanno sopra PROGRESSIVO_BASE: non contano.
+    ultimo = (SMO.objects.filter(anno=anno, progressivo__lt=PROGRESSIVO_BASE)
+              .aggregate(m=Max("progressivo"))["m"] or 0)
     return ultimo + 1
 
 

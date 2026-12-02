@@ -86,6 +86,7 @@ PAGE_HELP = {
     "persone_gruppi": ("20-persone", "gruppi-mail"),
     "persona_gruppo": ("20-persone", "gruppi-mail"),
     "persone_modifiche": ("20-persone", "modifiche-ai-gruppi"),
+    "persone_mod177": ("20-persone", "mod177-e-mail-gruppi-e-liste-distribuzione"),
     "registro_log": ("18-registro-accessi", "panoramica"),
     "registro_log_eventi": ("18-registro-accessi", "consulta"),
     "registro_log_evento": ("18-registro-accessi", "il-dettaglio-di-un-evento"),

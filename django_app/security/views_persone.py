@@ -488,3 +488,94 @@ def persona_anteprima(request, pk):
     pcs = svc.pc_per_upn().get((u.upn or "").lower(), [])
     g = svc.gruppi_utente(u)
     return render(request, "security/persone/_anteprima.html", {"u": u, "pc": pcs, "gruppi": g, "problemi": svc.problemi(u, pcs)})
+
+
+# --- MOD.177 «E-mail gruppi e liste distribuzione» ---------------------------------------------
+
+def persone_mod177(request):
+    """Scelta di gruppi, caselle e alias del MOD.177, cartella SharePoint, revisione e storico delle pubblicazioni."""
+    if not can_view_security_center(request.user):
+        return _denied(request)
+    from .models import PubblicazioneMod177
+    from .services import mod177
+
+    can_manage = can_manage_security_config(request.user)
+    if request.method == "POST":
+        if not can_manage:
+            messages.error(request, "Serve il permesso di configurazione del Security Center.")
+            return redirect("security:persone_mod177")
+        azione = request.POST.get("azione", "")
+        if azione == "scelte":
+            n = mod177.salva_scelte(request.POST)
+            _audit(request, "soc_mod177_scelte", {"cambiati": n})
+            messages.success(request, f"Scelta salvata ({n} voc{'e' if n == 1 else 'i'} cambiat{'a' if n == 1 else 'e'}). "
+                                      "Il file si aggiorna alla prossima lettura o con «Pubblica ora».")
+        elif azione == "destinazione":
+            from core import sharepoint_upload as sp
+
+            try:
+                dest = sp.risolvi_destinazione(request.POST.get("link", ""))
+            except sp.SharePointUploadError as exc:
+                messages.error(request, f"Cartella non impostata: {exc}")
+            else:
+                mod177.salva_impostazione(mod177.K_DRIVE, dest["drive_id"], request.user)
+                mod177.salva_impostazione(mod177.K_CARTELLA, dest["cartella"], request.user)
+                mod177.salva_impostazione(mod177.K_CARTELLA_URL, dest["web_url"], request.user)
+                _audit(request, "soc_mod177_cartella", {"cartella": dest["cartella"] or "(radice della raccolta)", "url": dest["web_url"]})
+                messages.success(request, f"Cartella impostata: {dest['cartella'] or 'radice della raccolta'}.")
+        elif azione == "impostazioni":
+            imp = mod177.impostazioni()
+            try:
+                rev = max(0, min(999, int(request.POST.get("rev", imp["rev"]))))
+            except (TypeError, ValueError):
+                rev = imp["rev"]
+            nome_modello = (request.POST.get("nome_file") or "").strip()[:200] or mod177.NOME_FILE_DEFAULT
+            azienda = (request.POST.get("azienda") or "").strip()[:120] or mod177.AZIENDA_DEFAULT
+            attivo = request.POST.get("attivo") == "1"
+            mod177.salva_impostazione(mod177.K_ATTIVO, attivo, request.user)
+            mod177.salva_impostazione(mod177.K_NOME_FILE, nome_modello, request.user)
+            mod177.salva_impostazione(mod177.K_AZIENDA, azienda, request.user)
+            if rev != imp["rev"]:
+                mod177.salva_impostazione(mod177.K_REV, rev, request.user)
+                mod177.salva_impostazione(mod177.K_DATA_REV, timezone.localdate().strftime("%d/%m/%Y"), request.user)
+            _audit(request, "soc_mod177_impostazioni", {"attivo": attivo, "rev": rev, "nome_file": nome_modello, "azienda": azienda})
+            messages.success(request, "Impostazioni del MOD.177 salvate.")
+        elif azione == "pubblica":
+            esito = mod177.aggiorna_se_cambiato(forza=request.POST.get("forza") == "1", manuale=True,
+                                                utente=request.user.get_username())
+            _audit(request, "soc_mod177_pubblica", {k: v for k, v in esito.items() if k != "web_url"})
+            if esito.get("errore"):
+                messages.error(request, f"MOD.177 non pubblicato: {esito['errore']}")
+            elif esito.get("invariato"):
+                messages.info(request, "Nessuna modifica dall'ultima pubblicazione: file lasciato com'era. "
+                                       "Usa «Ripubblica comunque» per sovrascriverlo lo stesso.")
+            else:
+                messages.success(request, f"MOD.177 pubblicato su SharePoint ({esito.get('indirizzi', 0)} indirizzi).")
+        return redirect("security:persone_mod177")
+
+    imp = mod177.impostazioni()
+    ctx = {
+        "imp": imp, "nome_file": mod177.nome_file(imp), "can_manage": can_manage,
+        "storico": list(PubblicazioneMod177.objects.all()[:20]), "ultima": mod177.ultima_pubblicazione(),
+        "tipi_gruppo": {"distribuzione": "Lista di distribuzione", "m365": "Gruppo Microsoft 365"},
+    }
+    ctx.update(mod177.candidati())
+    ctx["n_scelti"] = sum(1 for g in ctx["gruppi"] if g.nel_mod177) + sum(1 for u in ctx["caselle"] if u.nel_mod177)
+    ctx["n_alias_scelti"] = sum(1 for a in ctx["alias"] if a["scelto"])
+    ctx.update(_ultima(request))
+    return render(request, "security/persone/mod177.html", ctx)
+
+
+def persone_mod177_pdf(request):
+    """Anteprima del MOD.177 con la scelta attuale (non pubblica niente)."""
+    if not can_view_security_center(request.user):
+        return _denied(request)
+    from .services import mod177
+
+    imp = mod177.impostazioni()
+    contenuto = mod177.dati()
+    pdf = mod177.genera_pdf(contenuto, imp)
+    _audit(request, "soc_mod177_anteprima", {"indirizzi": len(contenuto["voci"])})
+    resp = HttpResponse(pdf, content_type="application/pdf")
+    resp["Content-Disposition"] = f'inline; filename="anteprima-{mod177.nome_file(imp)}"'
+    return resp

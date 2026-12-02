@@ -74,7 +74,7 @@ APP_INFO: dict[str, tuple[str, str, str]] = {
     "glossario_tecnico": ("Qualità", "#ca8a04", "Glossario tecnico"),
     "security": ("Sicurezza informatica", "#b91c1c", "Security Center: Persone (account Microsoft 365 in security_utentem365, gruppi mail e "
                  "Microsoft 365 in security_gruppom365 con membri in security_membrogruppom365 e storico di entrate/uscite in "
-                 "security_modificagruppom365); alert, eventi, vulnerabilità (termini di correzione e accettazioni "
+                 "security_modificagruppom365; MOD.177 «E-mail gruppi e liste distribuzione» con lo storico delle pubblicazioni su SharePoint in security_pubblicazionemod177); alert, eventi, vulnerabilità (termini di correzione e accettazioni "
                  "del rischio ISO 27001 8.8 in security_securityaccettazionerischio), incidenti, backup; ISO 27001: riesame "
                  "degli incidenti e azioni correttive (security_securityincidentreview, security_securitycorrectiveaction), catena di custodia "
                  "delle evidenze (security_securityevidencecustody), prove di ripristino dei backup (security_backuprestoretest), "
@@ -120,6 +120,13 @@ CONNESSIONI_ESTERNE: list[dict] = [
         "chi": "SMO → Archivio cartaceo, scheda P/N (sezione SMO), suggerimenti del programma nella Nuova SMO, Ctrl+K, assistente AI.",
         "config": "SMO_ARCHIVIO_CARTACEO_ROOT (vuota = spenta), TESSERACT_CMD/TESSDATA_PREFIX per l'OCR (facoltativo); lavoro django-q smo.tasks.run_leggi_archivio dal pulsante «Leggi l'archivio» delle Impostazioni SMO; lettura NTFS+SMB per l'utente del portale e di qcluster.",
         "controllo": "Impostazioni SMO › Archivio cartaceo: esito dell'ultima lettura («Cartella dell'archivio non raggiungibile» se manca l'accesso).",
+    },
+    {
+        "nome": "Server AI interno: lettura delle SMO cartacee scritte a mano",
+        "cosa": "Il modello di visione su Ollama (rete interna) guarda la scansione di ogni SMO cartacea non trascritta e propone i campi del MOD.003 (smo_smocartacea.proposta). È solo una proposta: diventa una SMO (smo_schedamodifica SMO-C-…, collegata da smo_smocartacea.scheda) quando una persona la confronta con il PDF e salva. Le immagini non escono dall'azienda.",
+        "chi": "SMO → Archivio cartaceo › Da trascrivere › Trascrivi; Impostazioni SMO › Lettura con l'AI.",
+        "config": "OLLAMA_BASE_URL, SMO_AI_MODELLO_VISIONE (default qwen3-vl:8b-instruct; vuoto = spenta); lavoro django-q smo.tasks.run_leggi_ai dal pulsante «Leggi con l'AI» (giri di 13 minuti, si riaccoda finché ne restano).",
+        "controllo": "Impostazioni SMO › Lettura con l'AI: esito dell'ultimo giro («server AI non raggiungibile» se Ollama non risponde).",
     },
     {
         "nome": "Cartella di rete degli attestati (Formazione)",

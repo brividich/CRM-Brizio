@@ -55,22 +55,28 @@ def _path_url(drive_id: str, path: str, suffix: str) -> str:
     return f"{GRAPH}/drives/{quote(drive_id, safe='!')}/root:/{quote(path, safe='/')}:/{suffix}"
 
 
-def carica(nome_file: str, contenuto: bytes, *, drive_id: str | None = None, cartella: str | None = None) -> str:
-    """Carica ``contenuto`` come ``<cartella>/<nome_file>``. Ritorna il webUrl."""
+def carica(nome_file: str, contenuto: bytes, *, drive_id: str | None = None, cartella: str | None = None,
+           sovrascrivi: bool = False, radice: bool = False) -> str:
+    """Carica ``contenuto`` come ``<cartella>/<nome_file>``. Ritorna il webUrl.
+
+    ``sovrascrivi``: rimpiazza un file con lo stesso nome (default: errore se esiste).
+    ``radice``: ammette ``cartella`` vuota, cioè la radice della raccolta.
+    """
     import requests
 
     if drive_id is None or cartella is None:
         drive_id, cartella = destinazione()
-    if not drive_id or not cartella:
+    if not drive_id or (not cartella and not radice):
         raise SharePointUploadError("Cartella SharePoint per l'export non configurata.")
     if "/" in nome_file or "\\" in nome_file or ".." in nome_file:
         raise SharePointUploadError("Nome file non valido.")
-    path = f"{cartella.strip('/')}/{nome_file}"
+    conflitto = "replace" if sovrascrivi else "fail"
+    path = f"{cartella.strip('/')}/{nome_file}" if cartella.strip("/") else nome_file
     headers = {"Authorization": f"Bearer {_token()}"}
 
     if len(contenuto) <= SIMPLE_MAX:
         resp = requests.put(
-            _path_url(drive_id, path, "content") + "?@microsoft.graph.conflictBehavior=fail",
+            _path_url(drive_id, path, "content") + f"?@microsoft.graph.conflictBehavior={conflitto}",
             data=contenuto, headers={**headers, "Content-Type": "application/octet-stream"}, timeout=TIMEOUT,
         )
         if resp.status_code not in (200, 201):
@@ -79,7 +85,7 @@ def carica(nome_file: str, contenuto: bytes, *, drive_id: str | None = None, car
 
     sess = requests.post(
         _path_url(drive_id, path, "createUploadSession"),
-        json={"item": {"@microsoft.graph.conflictBehavior": "fail"}}, headers=headers, timeout=TIMEOUT,
+        json={"item": {"@microsoft.graph.conflictBehavior": conflitto}}, headers=headers, timeout=TIMEOUT,
     )
     if sess.status_code != 200:
         raise SharePointUploadError(_errore(sess))
@@ -158,6 +164,42 @@ def risolvi_link(link: str) -> tuple[str, str, str]:
     from urllib.parse import unquote
 
     return drive_id, unquote(cartella), str(item.get("webUrl") or "")
+
+
+def risolvi_destinazione(link: str) -> dict:
+    """Da un link SharePoint di una cartella, della raccolta intera o di un file (anche il link della
+    barra degli indirizzi «AllItems.aspx?id=…&parent=…») ricava dove caricare: ``drive_id``,
+    ``cartella`` (vuota = radice della raccolta), ``nome_file`` (solo se il link porta a un file) e
+    ``web_url`` della cartella."""
+    import base64
+    from urllib.parse import unquote, urlsplit
+
+    import requests
+
+    link = (link or "").strip()
+    host = urlsplit(link).hostname or ""
+    if not link.startswith("https://") or not host.endswith(".sharepoint.com"):
+        raise SharePointUploadError("Serve un link https://<azienda>.sharepoint.com/… di una cartella o di un file.")
+    diretto = _link_diretto(link)
+    codice = "u!" + base64.urlsafe_b64encode(diretto.encode("utf-8")).decode("ascii").rstrip("=")
+    resp = requests.get(f"{GRAPH}/shares/{codice}/driveItem", headers={"Authorization": f"Bearer {_token()}"}, timeout=TIMEOUT)
+    if resp.status_code == 404:
+        raise SharePointUploadError("Non trovato: controlla il link (o l'app Graph non vede quel sito).")
+    if resp.status_code != 200:
+        raise SharePointUploadError(_errore(resp))
+    item = resp.json()
+    parent = item.get("parentReference") or {}
+    drive_id = str(parent.get("driveId") or "")
+    percorso = str(parent.get("path") or "")
+    relativo = unquote(percorso.split("root:", 1)[-1]).strip("/") if "root:" in percorso else ""
+    if "root" in item:  # la raccolta intera: si carica nella radice
+        return {"drive_id": drive_id, "cartella": "", "nome_file": "", "web_url": str(item.get("webUrl") or "")}
+    if "folder" in item:
+        cartella = f"{relativo}/{item.get('name') or ''}".strip("/")
+        return {"drive_id": drive_id, "cartella": cartella, "nome_file": "", "web_url": str(item.get("webUrl") or "")}
+    web = str(item.get("webUrl") or "")
+    return {"drive_id": drive_id, "cartella": relativo, "nome_file": str(item.get("name") or ""),
+            "web_url": web.rsplit("/", 1)[0] if "/" in web else web}
 
 
 def configura_da_link(link: str) -> dict:

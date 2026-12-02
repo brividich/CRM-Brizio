@@ -74,3 +74,12 @@ def run_backup_health_alert(**kwargs) -> dict:
     """Entry point schedulato: check di backup e ripristino → Issue nella centrale ed
     email agli admin solo per gli stati critici (dedup e quiet hours del monitoring)."""
     return health.run_backup_health_alert(force_email=bool(kwargs.get("force_email", False)))
+
+
+def run_server_windows(**kwargs) -> dict:
+    """Ogni 10 minuti: attività di Windows, servizi ed errori nei log → fotografia per la Centrale di comando."""
+    from monitoring import server_windows
+
+    foto = server_windows.raccogli()
+    return {"attivita": len(foto["attivita"]), "servizi": len(foto["servizi"]), "log_con_errori": len(foto["log"]),
+            "errori_raccolta": foto["errori_raccolta"]}

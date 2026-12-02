@@ -37,7 +37,7 @@ def collega_ticket_esistenti(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('security', '0048_persone_spazio_inoltri_uscita'),
+        ('security', '0049_mod177'),
     ]
 
     operations = [

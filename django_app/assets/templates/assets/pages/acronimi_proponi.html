@@ -46,7 +46,7 @@
           <td><a href="{% url 'assets:asset_view' r.asset.id %}">{{ r.asset.name }}</a><span class="acr-sub">#{{ r.asset.asset_tag }}{% if r.asset.internal_number %} · N.{{ r.asset.internal_number }}{% endif %}</span></td>
           <td>{% if r.asset.asset_category_id %}{{ r.asset.asset_category.label }}{% else %}{{ r.asset.get_asset_type_display }}{% endif %}</td>
           <td>{{ r.asset.reparto|default:"—" }}</td>
-          <td><input class="acr-in" type="text" name="acr_{{ r.asset.id }}" value="{{ r.proposta }}" maxlength="32" autocomplete="off" aria-label="Acronimo di {{ r.asset.name }}">{% if r.proposte|length > 1 %}<span class="acr-altre">{% for p in r.proposte %}<button type="button" class="rk-chip" data-acr-usa="{{ p }}" title="Usa questa sigla">{{ p }}</button>{% endfor %}</span>{% endif %}</td>
+          <td><input class="acr-in" type="text" name="acr_{{ r.asset.id }}" value="{{ r.proposta }}" maxlength="32" autocomplete="off" aria-label="Acronimo di {{ r.asset.name }}">{% if r.proposte|length > 1 %}<span class="acr-altre">{% for p in r.proposte %}<button type="button" class="rk-chip" data-acr-usa="{{ p }}" title="Usa questa sigla">{{ p }}</button>{% endfor %}</span>{% endif %}{% if r.origine %}<span class="acr-sub" title="Proposta imparata dagli acronimi già salvati">{{ r.origine }}</span>{% endif %}</td>
           <td>{% if r.avviso %}<span class="rk-chip rk-chip-warn">{{ r.avviso }}</span>{% endif %}</td>
         </tr>{% endfor %}</tbody>
       </table></div>

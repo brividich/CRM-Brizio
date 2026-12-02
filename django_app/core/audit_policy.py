@@ -87,6 +87,7 @@ TECHNICAL_EXCLUDED_MODELS: frozenset[str] = frozenset({
     "registro_log.rigaesterna",           # coda verso l'archivio: righe di Microsoft 365 e dell'audit stesso del portale
     "registro_log.paeseaccesso",          # memoria dei Paesi di accesso a Microsoft 365, riscritta a ogni lettura
     "registro_log.reportprodotto",        # ogni download è già nell'audit e nell'archivio (consultazioni.registra)
+    "security.pubblicazionemod177",       # è già lo storico delle pubblicazioni del MOD.177
 })
 
 EXCLUDED_MODELS: frozenset[str] = _LEGACY_EXCLUDED_MODELS | TECHNICAL_EXCLUDED_MODELS
@@ -154,7 +155,7 @@ IGNORED_FIELDS: dict[str, frozenset[str]] = {
     # Account e gruppi Microsoft 365 (security.services.persone_m365): riletti ogni mattina da Graph.
     # Tipo, responsabile, etichette, note e abbinamento scelti dal SOC restano in audit.
     "security.utentem365": frozenset({"visto_il", "ultimo_accesso", "mfa_metodi", "licenze", "alias_mail"}),
-    "security.gruppom365": frozenset({"visto_il", "membri_n", "esterni_n", "proprietari"}),
+    "security.gruppom365": frozenset({"visto_il", "membri_n", "esterni_n", "proprietari", "alias_mail"}),
     "security.watchguardtaskesito": frozenset({"letto_il"}),
     "security.watchguardtask": frozenset({"letto_il"}),
     "assets.indirizzorete": frozenset({"ultima_vista"}),

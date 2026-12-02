@@ -10,7 +10,7 @@ GUIDA = {
                "programma o ciclo, collegate a NC e quote CMM.",
     "parole": "smo mod003 mod.003 scheda modifica lavorazione modifica programma cam specialist attrezzatura utensili ciclo "
               "fasi revisione programma cqu verifica da gestire esecutore redattore archivio cartaceo scansioni smo cartacee "
-              "disegni",
+              "disegni trascrivi trascrizione scrittura a mano ai visione proposta",
     "url": "smo:da_gestire",
     "prefissi": ("/smo/",),
     "dettaglio": [
@@ -35,6 +35,25 @@ GUIDA = {
                 "Impostazioni SMO › Archivio cartaceo › «Leggi l'archivio» (dura alcuni minuti; l'esito compare lì).",
                 "L'utente del portale e quello di qcluster devono poter leggere la cartella dei disegni "
                 "(SMO_ARCHIVIO_CARTACEO_ROOT).",
+            ],
+        },
+        {
+            "sintomo": "Aprendo un PDF dell'archivio: «Il portale non ha il permesso di leggere la cartella»",
+            "perche": "la lettura gira in qcluster, l'apertura del file nel portale web: in produzione il web gira come hubcn.",
+            "fare": ["Dare a hubcn la lettura sulla cartella dei disegni (Sicurezza e, se c'è, Condivisione); non serve riavviare."],
+        },
+        {
+            "sintomo": "Non vedo «Trascrivi» nell'archivio cartaceo",
+            "perche": "trascrive chi ricopre un ruolo della casella Redattore o ha «SMO - Impostazioni».",
+            "fare": ["Impostazioni SMO › Redattore: spunta il ruolo della persona (vedi «Non compare + Nuova SMO»)."],
+        },
+        {
+            "sintomo": "Nel modulo «Trascrivi» non c'è la proposta dell'AI",
+            "perche": "la scheda non è ancora stata letta, o il server AI non risponde.",
+            "fare": [
+                "Impostazioni SMO › «Leggi con l'AI» (l'esito dice se il server AI non è raggiungibile), oppure «Leggi ora "
+                "con l'AI» nel modulo per quella scheda.",
+                "Senza proposta si trascrive lo stesso, leggendo il PDF.",
             ],
         },
         {

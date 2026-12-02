@@ -295,6 +295,18 @@ class ProdottoListFiltriTest(TestCase):
         self.assertContains(resp, "Pittogrammi da confermare")
 
 
+    def test_form_allinea_inventario_non_annidato_nel_form_filtri(self):
+        """Un <form> dentro un altro viene ignorato dal browser: il pulsante inviava i filtri."""
+        import re
+
+        html = self.client.get(reverse("schede_sicurezza:prodotto_list")).content.decode()
+        self.assertIn('form="sds-allinea-form"', html)
+        inizio = html.index('<form method="get" class="fmd-toolbar">')
+        fine = html.index("</form>", inizio)
+        self.assertNotIn("<form", html[inizio + 5:fine])
+        self.assertTrue(re.search(r'<form id="sds-allinea-form" method="post"', html[fine:]))
+
+
 class ModificaCampiEstrattiTest(TestCase):
     def setUp(self):
         self.reparto = Reparto.objects.create(nome="Produzione")

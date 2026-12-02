@@ -1,6 +1,6 @@
 {% extends "core/base.html" %}
 
-{% block title %}Stato sistema | Monitoring{% endblock %}
+{% block title %}Centrale di comando | Monitoring{% endblock %}
 
 {% block subnav %}
   {% include "admin_portale/components/admin_subnav.html" %}
@@ -8,174 +8,109 @@
 
 {% block content %}
   {% url 'monitoring_admin:dashboard' as monitoring_dashboard_url %}
-  {% include "admin_portale/components/page_header.html" with page_title="Stato sistema" page_subtitle="Centrale di comando: servizi, AI, automazioni e issue a colpo d'occhio." page_action_label="Cruscotto monitoring" page_action_url=monitoring_dashboard_url %}
+  {% include "admin_portale/components/page_header.html" with page_title="Centrale di comando" page_subtitle="Tutto ciò che gira nel portale e intorno: com'è adesso e dove guardare." page_action_label="Errori e segnalazioni" page_action_url=monitoring_dashboard_url %}
 
   <style>
-    .ss-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:8px}
-    .ss-card{border:1px solid #e5e7eb;border-radius:12px;padding:16px 18px;background:#fff}
-    .ss-card h3{margin:0 0 10px;font-size:15px;color:#0c2545}
-    .ss-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #f1f5f9;font-size:13.5px}
-    .ss-row:last-child{border-bottom:0}
-    a.ss-row.kpi-link:hover{transform:none;box-shadow:none;background:rgba(148,163,184,.12)}
-    .ss-row .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .ss-check{align-items:flex-start}
-    .ss-check .chk{min-width:0;flex:1;line-height:1.35}
-    .ss-check .chk-name{font-weight:600;color:#0c2545}
-    .ss-check .chk-msg{display:block;font-size:12.5px;color:#475569;margin-top:2px;overflow-wrap:anywhere}
-    .ss-badge{font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap}
-    .ss-ok{background:#dcfce7;color:#166534}
-    .ss-warn{background:#fef9c3;color:#854d0e}
-    .ss-fail{background:#fee2e2;color:#991b1b}
-    .ss-skip{background:#f1f5f9;color:#64748b}
-    .ss-note{font-size:12.5px;color:#64748b;margin:8px 0 0}
-    .ss-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0 4px}
-    .ss-actions form{margin:0}
-    .ss-btn{border:1px solid #1f87cd;background:#1f87cd;color:#fff;font-size:13px;font-weight:600;
-      padding:7px 14px;border-radius:8px;cursor:pointer}
-    .ss-btn:hover{background:#1769a8}
-    .ss-btn.secondary{background:#fff;color:#0c2545;border-color:#cbd5e1}
-    .ss-btn.secondary:hover{background:#f1f5f9}
-    .ss-drift{margin:10px 0 4px;padding:10px 14px;border:1px solid #b91c1c;border-left-width:5px;
-      border-radius:8px;background:#fee2e2;color:#7f1d1d;font-size:13.5px;font-weight:600}
-  
-/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .ss-card{border-color:var(--border);background:var(--surface)}
-body.theme-dark .ss-card h3{color:var(--text)}
-body.theme-dark .ss-row{border-color:var(--border)}
-body.theme-dark .ss-check .chk-name{color:var(--text)}
-body.theme-dark .ss-check .chk-msg{color:var(--text-mid)}
-body.theme-dark .ss-ok{background:rgba(56,161,105,.18);color:#86efac}
-body.theme-dark .ss-warn{background:rgba(214,158,46,.16);color:#fcd34d}
-body.theme-dark .ss-fail{background:rgba(229,62,62,.16);color:#fca5a5}
-body.theme-dark .ss-skip{background:var(--surface-alt,#0f1b2d);color:var(--text-light)}
-body.theme-dark .ss-note{color:var(--text-light)}
-body.theme-dark .ss-btn.secondary{background:var(--surface);color:var(--text);border-color:var(--border)}
-body.theme-dark .ss-btn.secondary:hover{background:var(--surface-alt,#0f1b2d)}
-body.theme-dark .ss-drift{background:rgba(229,62,62,.16);color:#fca5a5}
-</style>
+    .cc-verdetto{display:flex;gap:16px;align-items:flex-start;border:1px solid var(--border);border-left-width:6px;border-radius:var(--radius);padding:14px 18px;background:var(--surface);margin:4px 0 14px}
+    .cc-verdetto.ok{border-left-color:var(--success)}
+    .cc-verdetto.warn{border-left-color:var(--warning)}
+    .cc-verdetto.fail{border-left-color:var(--danger)}
+    .cc-verdetto .ico{font-size:28px;line-height:1}
+    .cc-verdetto h2{margin:0 0 2px;font-size:18px;color:var(--text)}
+    .cc-verdetto .sub{font-size:13px;color:var(--text-mid)}
+    .cc-problemi{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
+    .cc-problemi li{font-size:13.5px;overflow-wrap:anywhere}
+    .cc-problemi li .cc-dot{display:inline-block;margin:0 6px 0 0}
+    .cc-problemi a{color:var(--text);text-decoration:none}
+    .cc-problemi a:hover{text-decoration:underline}
+    .cc-problemi .dove{color:var(--text-mid)}
+    .cc-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}
+    .cc-bar form{margin:0}
+    .cc-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;font-weight:600;padding:7px 13px;border-radius:8px;cursor:pointer;text-decoration:none}
+    .cc-btn.primary{background:var(--primary-mid);border-color:var(--primary-mid);color:#fff}
+    .cc-bar .sep{width:1px;height:24px;background:var(--border);margin:0 4px}
+    .cc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(460px,1fr));gap:14px}
+    .cc-sez{border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);overflow:hidden}
+    .cc-sez header{display:flex;align-items:flex-start;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border)}
+    .cc-sez header h3{margin:0;font-size:15px;color:var(--text)}
+    .cc-sez header p{margin:2px 0 0;font-size:12.5px;color:var(--text-mid)}
+    .cc-sez header .apri{margin-left:auto;font-size:12.5px;white-space:nowrap}
+    .cc-voce{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:10px;align-items:start;padding:9px 16px;border-bottom:1px solid var(--border);color:inherit;text-decoration:none}
+    .cc-voce:last-child{border-bottom:0}
+    a.cc-voce:hover,a.cc-voce.kpi-link:hover{background:var(--surface-alt, var(--bg));transform:none;box-shadow:none}
+    .cc-voce .nome{font-weight:600;font-size:13.5px;color:var(--text)}
+    .cc-voce .spieg{font-size:12px;color:var(--text-mid);margin-top:1px}
+    .cc-voce .val{font-size:13px;color:var(--text);text-align:right;max-width:260px;overflow-wrap:anywhere}
+    .cc-voce.fail .val{color:var(--danger);font-weight:600}
+    .cc-voce.warn .val{color:var(--warning);font-weight:600}
+    .cc-voce.skip .val,.cc-voce.skip .nome{color:var(--text-mid)}
+    .cc-dot{width:10px;height:10px;border-radius:50%;margin-top:5px;background:var(--border)}
+    .cc-dot.ok{background:var(--success)}
+    .cc-dot.warn{background:var(--warning)}
+    .cc-dot.fail{background:var(--danger)}
+    .cc-dot.big{width:14px;height:14px;margin-top:3px}
+    .cc-legenda{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--text-mid);margin:14px 0 0;align-items:center}
+    .cc-legenda span{display:inline-flex;gap:5px;align-items:center}
+    .cc-legenda .cc-dot{margin:0}
+    @media (max-width:700px){.cc-grid{grid-template-columns:1fr}.cc-voce{grid-template-columns:14px 1fr}.cc-voce .val{grid-column:2;text-align:left}}
+  </style>
 
-  <div class="ss-actions">
-    <span style="font-weight:700;color:#0c2545;font-size:13px">Azioni rapide:</span>
+  <div class="cc-verdetto {{ stato }}">
+    <div class="ico">{% if stato == 'ok' %}✅{% elif stato == 'warn' %}⚠️{% else %}⛔{% endif %}</div>
+    <div style="flex:1;min-width:0">
+      <h2>{% if stato == 'ok' %}Tutto regolare{% else %}{{ problemi|length }} cos{{ problemi|length|pluralize:"a,e" }} da guardare{% endif %}</h2>
+      <div class="sub">{% if gravi %}{{ gravi }} in rosso{% if avvisi %}, {% endif %}{% endif %}{% if avvisi %}{{ avvisi }} in giallo{% endif %}{% if stato == 'ok' %}Nessun problema nei controlli qui sotto{% endif %} · aggiornato alle {{ generato|time:"H:i" }}{% if live %} · collegamenti esterni verificati adesso{% else %} · collegamenti esterni non provati (usa «Verifica collegamenti ora»){% endif %}</div>
+      {% if problemi %}
+      <ul class="cc-problemi">
+        {% for sez, v in problemi %}
+        <li><span class="cc-dot {{ v.stato }}"></span>{% if v.url %}<a href="{{ v.url }}">{% else %}<a href="#{{ sez.chiave }}">{% endif %}<strong>{{ v.nome }}</strong></a> <span class="dove">({{ sez.titolo }})</span> — <span title="{{ v.valore }}">{{ v.valore|truncatechars:110 }}</span></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="cc-bar">
+    <a class="cc-btn primary" href="?live=1" title="Prova adesso Microsoft 365, Active Directory, server di posta e certificato https (qualche secondo)">🔌 Verifica collegamenti ora</a>
+    <a class="cc-btn" href="{% url 'monitoring_admin:backup_status' %}">💾 Backup e ripristino</a>
+    <a class="cc-btn" href="{% url 'monitoring_admin:schedule_list' %}">📅 Attività pianificate</a>
+    <a class="cc-btn" href="{% url 'monitoring_admin:server_windows' %}">🖥️ Server Windows</a>
+    <a class="cc-btn" href="{% url 'monitoring_admin:manutenzione_server' %}">🧹 Manutenzione server</a>
+    <a class="cc-btn" href="{% url 'monitoring_admin:issue_list' %}?open_only=1">🐞 Errori aperti</a>
+    <span class="sep"></span>
     {% for value, label in quick_actions %}
       <form method="post" action="{% url 'monitoring_admin:system_action' %}">
         {% csrf_token %}
         <input type="hidden" name="action" value="{{ value }}">
-        <button type="submit" class="ss-btn{% if value == 'register_schedules' %} secondary{% endif %}">{{ label }}</button>
+        <button type="submit" class="cc-btn">{{ label }}</button>
       </form>
     {% endfor %}
-    <a class="ss-btn secondary" style="text-decoration:none" href="{% url 'monitoring_admin:backup_status' %}">💾 Backup e ripristino</a>
   </div>
-  <p class="ss-note">Le azioni lente (verifica/re-index/qualità) si <strong>accodano</strong> al cluster django-q: l'esito appare al refresh. Avvio/arresto del cluster resta nel Server Dashboard.</p>
 
-  {# Build: da quale commit nasce il codice in esecuzione #}
-  {% if build_info %}
-    {% if build_info.malformed %}
-      <div class="ss-drift">BUILD_INFO.json presente ma illeggibile ({{ build_info.path }}): la provenienza di questo pacchetto non e' verificabile.</div>
-    {% elif build_info.has_drift %}
-      <div class="ss-drift">
-        Questo pacchetto NON corrisponde a un commit pulito del branch di release.
-        {% if build_info.dirty %}E' stato costruito dalla cartella di lavoro, con {{ build_info.dirty_count }} file non committati.{% endif %}
-        {% if build_info.delta_vs_export_branch %}Al momento del build esistevano {{ build_info.delta_vs_export_branch }} commit fuori dal branch esportato.{% endif %}
-      </div>
-    {% endif %}
-  {% endif %}
-
-  <div class="ss-grid">
-
-    {# Build #}
-    <div class="ss-card">
-      <h3>Build
-        {% if not build_info %}<span class="ss-badge ss-skip">SVILUPPO</span>
-        {% elif build_info.malformed %}<span class="ss-badge ss-fail">MANIFEST ROTTO</span>
-        {% elif build_info.has_drift %}<span class="ss-badge ss-fail">NON TRACCIABILE</span>
-        {% else %}<span class="ss-badge ss-ok">DA COMMIT</span>{% endif %}
-      </h3>
-      {% if not build_info %}
-        <div class="ss-row"><span class="lbl">Sviluppo — nessun pacchetto</span><span class="ss-badge ss-skip">N/D</span></div>
-        <p class="ss-note">Non stiamo girando da un pacchetto di release: <code>BUILD_INFO.json</code> non esiste.</p>
-      {% elif build_info.malformed %}
-        <p class="ss-note">Il file esiste ma non e' JSON valido. Rigenera il pacchetto.</p>
-      {% else %}
-        <div class="ss-row"><span class="lbl">Commit</span><span>{% if build_info.commit_short %}<code>{{ build_info.commit_short }}</code>{% else %}<span class="ss-badge ss-fail">NESSUNO</span>{% endif %}</span></div>
-        <div class="ss-row"><span class="lbl">Branch</span><span>{{ build_info.branch|default:"—" }}</span></div>
-        <div class="ss-row"><span class="lbl">Sorgente</span><span class="ss-badge {% if build_info.source == 'branch' %}ss-ok{% else %}ss-fail{% endif %}">{{ build_info.source|default:"?"|upper }}</span></div>
-        <div class="ss-row"><span class="lbl">Commit fuori dal branch al build</span>
-          <span class="ss-badge {% if build_info.delta_vs_export_branch is None %}ss-skip{% elif build_info.delta_vs_export_branch %}ss-fail{% else %}ss-ok{% endif %}">{% if build_info.delta_vs_export_branch is None %}N/D{% else %}{{ build_info.delta_vs_export_branch }}{% endif %}</span></div>
-        <div class="ss-row"><span class="lbl">Costruito</span><span style="color:#94a3b8">{{ build_info.built_at|default:"?" }} · {{ build_info.built_by|default:"?" }}</span></div>
-        {% if build_info.dirty_files %}
-          <p class="ss-note">File non committati inclusi nel build: {{ build_info.dirty_count }} (primi 5: {% for f in build_info.dirty_files|slice:":5" %}<code>{{ f }}</code>{% if not forloop.last %}, {% endif %}{% endfor %}).</p>
-        {% endif %}
-      {% endif %}
-    </div>
-
-    {# Servizi (readyz) #}
-    <div class="ss-card">
-      <h3>Servizi · readiness <span class="ss-badge {% if readyz_ok %}ss-ok{% elif readyz.status == 'fail' %}ss-fail{% else %}ss-warn{% endif %}">{{ readyz.status|upper }}</span></h3>
-      {% for c in readyz.checks %}
-        <div class="ss-row ss-check">
-          <span class="chk"><span class="chk-name">{{ c.name }}</span>{% if c.message %}<span class="chk-msg">{{ c.message }}</span>{% endif %}</span>
-          <span class="ss-badge ss-{% if c.status == 'ok' %}ok{% elif c.status == 'warn' %}warn{% elif c.status == 'fail' %}fail{% else %}skip{% endif %}">{{ c.status|upper }}</span>
-        </div>
-      {% empty %}
-        <div class="ss-row"><span class="lbl">Nessun check abilitato</span></div>
+  <div class="cc-grid">
+    {% for sez in sezioni %}
+    <section class="cc-sez" id="{{ sez.chiave }}">
+      <header>
+        <span class="cc-dot big {{ sez.stato }}"></span>
+        <div><h3>{{ sez.titolo }}</h3><p>{{ sez.descrizione }}</p></div>
+        {% if sez.url %}<a class="apri" href="{{ sez.url }}">Apri →</a>{% endif %}
+      </header>
+      {% for v in sez.voci %}
+        {% if v.url %}<a class="cc-voce kpi-link {{ v.stato }}" href="{{ v.url }}"{% if v.tecnico %} title="controllo: {{ v.tecnico }}"{% endif %}>{% else %}<div class="cc-voce {{ v.stato }}"{% if v.tecnico %} title="controllo: {{ v.tecnico }}"{% endif %}>{% endif %}
+          <span class="cc-dot {{ v.stato }}"></span>
+          <div><div class="nome">{{ v.nome }}</div><div class="spieg">{{ v.spiegazione }}</div></div>
+          <div class="val" title="{{ v.valore }}">{{ v.valore|truncatechars:90 }}</div>
+        {% if v.url %}</a>{% else %}</div>{% endif %}
       {% endfor %}
-    </div>
-
-    {# Assistente AI (dalle Issue, no probe in pagina) #}
-    <div class="ss-card">
-      <h3>Assistente AI <span class="ss-badge {% if ai_ok %}ss-ok{% else %}ss-fail{% endif %}">{% if ai_ok %}OPERATIVO{% else %}DEGRADATO{% endif %}</span></h3>
-      {% if ai_ok %}
-        <div class="ss-row"><span class="lbl">Ollama · TEI · RAG SGI</span><span class="ss-badge ss-ok">OK</span></div>
-        <p class="ss-note">Nessun problema aperto. Verifica liveness ogni 15′, qualità RAG ogni notte.</p>
-      {% else %}
-        {% for i in ai_issues %}
-          <div class="ss-row">
-            <a class="lbl" href="{% url 'monitoring_admin:issue_detail' i.id %}">{{ i.title }}</a>
-            <span class="ss-badge {% if i.severity == 'critical' or i.severity == 'high' %}ss-fail{% else %}ss-warn{% endif %}">{{ i.get_severity_display|upper }}</span>
-          </div>
-        {% endfor %}
-        <p class="ss-note">Apri la issue per dettagli/assegnazione. Si risolve da sola al rientro.</p>
-      {% endif %}
-    </div>
-
-    {# Indice documentale (RAG) — sola lettura dello stato salvato all'ultimo build #}
-    <div class="ss-card">
-      <h3>Indice documentale (RAG)
-        {% if rag_status %}<span class="ss-badge {% if rag_status.oversized %}ss-fail{% elif rag_status.embed_enabled and not rag_status.embeddings_ready %}ss-warn{% else %}ss-ok{% endif %}">{% if rag_status.oversized %}CACHE PICCOLA{% elif rag_status.embed_enabled and rag_status.embeddings_ready %}SEMANTICO{% elif rag_status.embed_enabled %}EMBED KO{% else %}BM25{% endif %}</span>{% else %}<span class="ss-badge ss-skip">N/D</span>{% endif %}
-      </h3>
-      {% if rag_status %}
-        <div class="ss-row"><span class="lbl">Chunk totali · di cui SGI</span><span>{{ rag_status.chunks_total }} · {{ rag_status.chunks_sgi }}</span></div>
-        <div class="ss-row"><span class="lbl">Embeddings</span><span class="ss-badge {% if not rag_status.embed_enabled %}ss-skip{% elif rag_status.embeddings_ready %}ss-ok{% else %}ss-warn{% endif %}">{% if not rag_status.embed_enabled %}OFF (BM25){% elif rag_status.embeddings_ready %}{{ rag_status.embed_model }}{% else %}NON PRONTI{% endif %}</span></div>
-        <div class="ss-row"><span class="lbl">Cache MAX_ENTRIES</span><span class="ss-badge {% if rag_status.oversized %}ss-fail{% else %}ss-ok{% endif %}">{{ rag_status.cache_max_entries|default:"?" }}</span></div>
-        <div class="ss-row"><span class="lbl">Ultimo build</span><span style="color:#94a3b8">{{ rag_status.built_at }} · {{ rag_status.elapsed_ms }} ms</span></div>
-        {% if rag_status.oversized %}<p class="ss-note" style="color:#f87171">Chunk &gt; MAX_ENTRIES: gli embedding vengono ricalcolati a ogni rebuild (latenza). Alza <code>DJANGO_CACHE_MAX_ENTRIES</code>.</p>{% endif %}
-      {% else %}
-        <div class="ss-row"><span class="lbl">Indice non ancora costruito in questo processo</span><span class="ss-badge ss-skip">N/D</span></div>
-        <p class="ss-note">Lo stato appare dopo la prima chat o dopo <code>index_sgi_documents</code>.</p>
-      {% endif %}
-    </div>
-
-    {# Automazioni #}
-    <div class="ss-card">
-      <h3>Automazioni</h3>
-      {% url 'monitoring_admin:automation_list' as ss_automation_list_url %}
-      <a class="ss-row kpi-link" href="{{ ss_automation_list_url }}?failed_today=1" title="Apri l'elenco filtrato: job con almeno un'esecuzione fallita oggi"><span class="lbl">Job falliti oggi</span><span class="ss-badge {% if job_failed_today_count %}ss-fail{% else %}ss-ok{% endif %}">{{ job_failed_today_count }}</span></a>
-      <a class="ss-row kpi-link" href="{{ ss_automation_list_url }}?missing=1" title="Apri l'elenco filtrato: job non eseguiti nei tempi attesi"><span class="lbl">Job non eseguiti nei tempi</span><span class="ss-badge {% if job_missing_count %}ss-warn{% else %}ss-ok{% endif %}">{{ job_missing_count }}</span></a>
-      <p class="ss-note">Dettaglio in <a href="{% url 'monitoring_admin:automation_list' %}">Automazioni</a> · gestisci le <a href="{% url 'monitoring_admin:schedule_list' %}">schedule</a>.</p>
-    </div>
-
-    {# Issue per severità #}
-    <div class="ss-card">
-      <h3>Issue aperte per severità</h3>
-      {% url 'monitoring_admin:issue_list' as ss_issue_list_url %}
-      <a class="ss-row kpi-link" href="{{ ss_issue_list_url }}?open_only=1&amp;severity=critical" title="Apri l'elenco filtrato: issue aperte critiche"><span class="lbl">Critiche</span><span class="ss-badge ss-fail">{{ severity_counts.critical|default:0 }}</span></a>
-      <a class="ss-row kpi-link" href="{{ ss_issue_list_url }}?open_only=1&amp;severity=high" title="Apri l'elenco filtrato: issue aperte con severità alta"><span class="lbl">Alte</span><span class="ss-badge ss-fail">{{ severity_counts.high|default:0 }}</span></a>
-      <a class="ss-row kpi-link" href="{{ ss_issue_list_url }}?open_only=1&amp;severity=medium" title="Apri l'elenco filtrato: issue aperte con severità media"><span class="lbl">Medie</span><span class="ss-badge ss-warn">{{ severity_counts.medium|default:0 }}</span></a>
-      <a class="ss-row kpi-link" href="{{ ss_issue_list_url }}?open_only=1&amp;severity=low" title="Apri l'elenco filtrato: issue aperte con severità bassa"><span class="lbl">Basse</span><span class="ss-badge ss-skip">{{ severity_counts.low|default:0 }}</span></a>
-      <a class="ss-row kpi-link" href="{{ ss_issue_list_url }}?open_only=1" title="Apri l'elenco filtrato: tutte le issue aperte"><strong class="lbl">Totale aperte</strong><strong>{{ open_issues_count }}</strong></a>
-    </div>
-
+    </section>
+    {% endfor %}
   </div>
 
-  <p class="ss-note" style="margin-top:14px">Aggiornato: {{ generated_at|date:"d-m-Y H:i:s" }} · le verifiche AI/qualità girano via schedule django-q.</p>
+  <div class="cc-legenda">
+    <span><span class="cc-dot ok"></span>in regola</span>
+    <span><span class="cc-dot warn"></span>da guardare</span>
+    <span><span class="cc-dot fail"></span>non funziona</span>
+    <span><span class="cc-dot skip"></span>spento o non configurato qui</span>
+    <span>· le azioni lente si accodano ai lavori in background: l'esito compare ricaricando la pagina.</span>
+  </div>
 {% endblock %}

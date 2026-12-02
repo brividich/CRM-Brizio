@@ -157,8 +157,17 @@ GUIDA = {
             "id": "monitoring",
             "titolo": "Controllare che il portale stia bene",
             "blocchi": [
+                ("p", "Monitoring → «Centrale di comando». In alto il riepilogo: «Tutto regolare» oppure «N cose da guardare», con l'elenco "
+                      "di ciò che è rosso o giallo; ogni riga apre il dettaglio. Sotto, sei riquadri: Portale, Lavori in background, "
+                      "Raccoglitori e letture, Backup e ripristino, Spazio database e pulizia, Collegamenti esterni. Pallino verde = in regola, "
+                      "giallo = da guardare, rosso = non funziona, grigio = spento o non configurato su questo server."),
+                ("p", "«🖥️ Server Windows» mostra i servizi (IIS, SQL Server, SQL Server Agent), l'esito dell'ultimo giro di ogni attività "
+                      "pianificata di Windows del portale e le righe di errore nei log delle ultime 24 ore. Si aggiorna da sola ogni 10 minuti; "
+                      "«Aggiorna ora» la rilegge subito. «Invii in sospeso» segnala assenze e ticket non scritti su SharePoint, notifiche delle "
+                      "anomalie bloccate e PC dell'officina che non mandano più i contatori."),
+                ("p", "All'apertura la pagina legge solo dati già salvati, quindi è veloce. «🔌 Verifica collegamenti ora» prova davvero "
+                      "Microsoft 365, Active Directory, server di posta e certificato https (qualche secondo)."),
                 ("ul", [
-                    "Monitoring → «Centrale di comando»: versione e commit in esecuzione, migrazioni mancanti, qcluster, lavori falliti, servizi.",
                     "Monitoring → «Salute degli schedule»: ogni lavoro pianificato con l'ultimo esito. Stati: In regola, In ritardo, Ultimo run fallito, Non registrato, Mai eseguito, Disabilitato. «▶ Esegui ora» lo lancia subito.",
                     "Monitoring → segnalazioni: i problemi inviati dagli utenti con «Segnala un problema».",
                 ]),
@@ -176,6 +185,25 @@ GUIDA = {
                     "Hub → «Schema DB»: tutte le tabelle del portale con campi e collegamenti, e le connessioni verso l'esterno. "
                     "Si genera da solo dal codice, quindi è sempre aggiornato.",
                 ]),
+            ],
+        },
+        {
+            "id": "manutenzione-server",
+            "titolo": "Manutenzione server: log e release vecchie",
+            "blocchi": [
+                ("p", "Monitoring → «Centrale di comando» → «🧹 Manutenzione server». Mostra cosa la pulizia tiene e cosa cancella; "
+                      "gira da sola ogni notte alle 05:40 e dopo ogni deploy riuscito, oppure con «Pulisci ora»."),
+                ("def", [
+                    ("Release", "restano l'attiva, le 3 precedenti (per il rollback), le congelate e quelle toccate nelle ultime 24 ore."),
+                    ("Release congelate", "le release dei backup che un test di ripristino riuscito non ha ancora superato: quella del backup provato, "
+                                          "dell'ultima fotografia della macchina prima di quel backup e di tutti i backup successivi. Senza test "
+                                          "riusciti contano tutti i backup. Per congelarne una a mano: un file vuoto CONGELATA nella sua cartella sotto releases. "
+                                          "Se i backup non si leggono, nessuna release viene cancellata."),
+                    ("Copie di «current» e backup degli hotfix", "restano le ultime 3 copie e gli ultimi 5 backup."),
+                    ("Log", "quelli creati a ogni avvio (nome con numero del processo) si cancellano dopo 30 giorni, ma gli ultimi 10 di ogni tipo restano; "
+                            "i log attivi oltre 50 MB si copiano con la data e si svuotano, tenendo 14 copie."),
+                ]),
+                ("p", "Il Gestione Release copia anche il proprio log nella cartella logs dell'ambiente."),
             ],
         },
         {
