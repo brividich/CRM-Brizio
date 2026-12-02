@@ -81,7 +81,7 @@ Il confronto dei titoli è esatto (spazi e maiuscole a parte), senza somiglianze
 | `Iscritto`                               | → lookup `legacy_anagrafica_id`                            |  |
 | `Genere` / `Codice fiscale` / `Rapporto di Lavoro` / `Sede` / `Azienda` | (riferimenti anagrafica)        | Non persistiti in `TrainingLessonAttendance`. |
 | `Nome lezione`                           | `TrainingLesson.argomento`                                 | Snapshot. |
-| `Ha partecipato alla lezione?` (2x)      | `TrainingLessonAttendance.stato_presenza`                  | "Si" → PRESENTE. "No" → ASSENTE_INGIUST. (Si appare 2 volte: testuale + boolean.) |
+| `Ha partecipato alla lezione?` (2x)      | `TrainingLessonAttendance.stato_presenza`                  | "Si" → PRESENTE. "No" → ASSENTE_INGIUST. (Si appare 2 volte: testuale + boolean.) La presenza è collegata all'iscrizione della stessa persona nella stessa edizione, anche quando era già presente invariata (`presenze_collegate_iscrizione`). |
 | `Durata lezione (ore)`                   | (derivato da `TrainingLesson.ora_inizio/ora_fine`)         |  |
 | `Ore frequentate`                        | `TrainingLessonAttendance.ore_effettive`                   |  |
 | `Frequenza` (str "0,00 %")               | (calcolato `ore_eff / durata`)                             | Non persistito direttamente. |

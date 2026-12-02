@@ -526,3 +526,26 @@ class ImportFotografiaAllaDataDiEstrazioneTests(TestCase):
         report = self._run_lezioni([riga_lez])
         self.assertEqual(report["assenze_rimosse_dopo_estrazione"], 0)
         self.assertTrue(TrainingLessonAttendance.objects.exists())
+
+    def test_presenza_invariata_senza_iscrizione_viene_collegata(self):
+        from datetime import timedelta
+
+        from anagrafica.models_formazione import TrainingLessonAttendance
+
+        inizio = self.oggi - timedelta(days=5)
+        self._run([self._riga(inizio, inizio, self.oggi, "Si", "Si")])
+        riga_lez = {
+            "Iscritto": "ROSSI MARIO", "Codice fiscale": "", "Codice corso": "900",
+            "Corso": "Seminario Di Prova", "Inizio corso": inizio, "Data": inizio,
+            "Nome lezione": "Unica", "Ha partecipato alla lezione?": "Si",
+            "Ore frequentate": 4, "Ora di inizio": "09:00", "Ora di fine": "13:00",
+            "Data di estrazione": self.oggi,
+        }
+        self._run_lezioni([riga_lez])
+        TrainingLessonAttendance.objects.update(enrollment=None)  # presenza nata prima dell'iscrizione
+
+        report = self._run_lezioni([riga_lez])
+
+        self.assertEqual(report["presenze_invariate"], 1)
+        self.assertEqual(report["presenze_collegate_iscrizione"], 1)
+        self.assertEqual(TrainingLessonAttendance.objects.get().enrollment, self._iscrizione())
