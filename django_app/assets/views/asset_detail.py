@@ -576,7 +576,7 @@ def asset_detail(request: HttpRequest, id: int | None = None) -> HttpResponse:
                 )
                 messages.success(request, f"Documento \"{doc_label}\" eliminato.")
             return redirect("assets:asset_view", id=asset.id)
-        if action in {"sposta_documenti", "rinomina_cartella_asset", "scadenza_documento"}:
+        if action in {"sposta_documenti", "rinomina_sottocartella", "rinomina_cartella_asset", "scadenza_documento"}:
             if not (_can_manage_asset_document_folders(request) or _can_edit_asset(request, asset.id)):
                 messages.error(request, "Permessi insufficienti per modificare i documenti di questo asset.")
                 return redirect("assets:asset_view", id=asset.id)
@@ -585,16 +585,88 @@ def asset_detail(request: HttpRequest, id: int | None = None) -> HttpResponse:
 
                 destinazione = _clean_string(request.POST.get("destinazione"))[:60]
                 specs_validi = {spec["code"]: spec["label"] for spec in _asset_document_folder_specs(asset)}
-                if destinazione not in specs_validi:
+                ids = request.POST.getlist("document_ids")
+                # Sottocartella: «uguale» (ognuno tiene la sua), «radice», «altra» (scritta).
+                modo = _clean_string(request.POST.get("sottocartella_modo")) or "uguale"
+                sottocartella = None
+                if modo == "radice":
+                    sottocartella = ""
+                elif modo == "altra":
+                    sottocartella = _clean_string(request.POST.get("sottocartella"))
+                    if not sottocartella:
+                        messages.error(request, "Scrivi il nome della sottocartella in cui spostare i file.")
+                        return redirect("assets:asset_view", id=asset.id)
+                # Altro asset: scelto dall'elenco o indicato con il codice.
+                asset_dest = None
+                dest_id = _as_int(request.POST.get("asset_destinazione"), default=0)
+                dest_codice = _clean_string(request.POST.get("asset_codice"))
+                if dest_id and dest_id != asset.id:
+                    asset_dest = Asset.objects.filter(pk=dest_id).first()
+                elif dest_codice:
+                    asset_dest = Asset.objects.filter(asset_tag__iexact=dest_codice).exclude(pk=asset.id).first()
+                if (dest_id and dest_id != asset.id or dest_codice) and asset_dest is None:
+                    messages.error(request, "Asset di destinazione non trovato.")
+                    return redirect("assets:asset_view", id=asset.id)
+                if asset_dest is not None and not (
+                    _can_manage_asset_document_folders(request) or _can_edit_asset(request, asset_dest.id)
+                ):
+                    messages.error(request, f"Non puoi modificare i documenti di «{asset_dest.name}».")
+                    return redirect("assets:asset_view", id=asset.id)
+                if destinazione and destinazione not in specs_validi:
                     messages.error(request, "Scegli la cartella in cui spostare i documenti.")
                     return redirect("assets:asset_view", id=asset.id)
-                ids = request.POST.getlist("document_ids")
+                if not destinazione and sottocartella is None and asset_dest is None:
+                    messages.error(request, "Scegli dove spostare i documenti: cartella, sottocartella o altro asset.")
+                    return redirect("assets:asset_view", id=asset.id)
                 if not ids:
                     messages.error(request, "Seleziona almeno un documento da spostare.")
                     return redirect("assets:asset_view", id=asset.id)
-                n = sposta(asset, ids, destinazione)
-                log_action(request, "sposta_documenti_asset", "assets", {"asset_id": asset.id, "destinazione": destinazione, "spostati": n})
-                messages.success(request, f"{n} documenti spostati in «{specs_validi[destinazione]}».")
+                try:
+                    n = sposta(asset, ids, destinazione, sottocartella=sottocartella, asset_dest=asset_dest)
+                except OSError as exc:
+                    messages.error(request, f"Spostamento interrotto: file non accessibile ({exc.__class__.__name__}).")
+                    return redirect("assets:asset_view", id=asset.id)
+                log_action(
+                    request,
+                    "sposta_documenti_asset",
+                    "assets",
+                    {
+                        "asset_id": asset.id,
+                        "destinazione": destinazione,
+                        "sottocartella": sottocartella,
+                        "asset_destinazione": asset_dest.id if asset_dest else None,
+                        "spostati": n,
+                    },
+                )
+                dove = []
+                if destinazione:
+                    dove.append(f"«{specs_validi[destinazione]}»")
+                if sottocartella == "":
+                    dove.append("fuori dalle sottocartelle")
+                elif sottocartella:
+                    dove.append(f"sottocartella «{sottocartella}»")
+                if asset_dest is not None:
+                    dove.append(f"sull'asset «{asset_dest.name}»")
+                messages.success(request, f"{n} documenti spostati: " + ", ".join(dove) + ".")
+                if asset_dest is not None and request.POST.get("vai_destinazione"):
+                    return redirect("assets:asset_view", id=asset_dest.id)
+            elif action == "rinomina_sottocartella":
+                from ..services.documenti_asset import rinomina_sottocartella
+
+                cartella = _clean_string(request.POST.get("cartella"))[:60]
+                vecchio = _clean_string(request.POST.get("vecchio"))
+                nuovo = _clean_string(request.POST.get("nuovo"))
+                n = rinomina_sottocartella(asset, cartella, vecchio, nuovo) if cartella and vecchio and nuovo else 0
+                if n:
+                    log_action(
+                        request,
+                        "rinomina_sottocartella_asset",
+                        "assets",
+                        {"asset_id": asset.id, "cartella": cartella, "da": vecchio, "a": nuovo, "file": n},
+                    )
+                    messages.success(request, f"Sottocartella «{vecchio}» rinominata in «{nuovo}» ({n} file).")
+                else:
+                    messages.error(request, "Sottocartella o nuovo nome non validi.")
             elif action == "rinomina_cartella_asset":
                 folder = asset.document_folders.filter(id=_as_int(request.POST.get("folder_id"), default=0), is_active=True).first()
                 nome = _clean_string(request.POST.get("folder_name"))[:120]
@@ -660,15 +732,13 @@ def asset_detail(request: HttpRequest, id: int | None = None) -> HttpResponse:
             if not (_can_manage_asset_document_folders(request) or _can_edit_asset(request, asset.id)):
                 messages.error(request, "Permessi insufficienti per gestire le cartelle documento.")
                 return redirect("assets:asset_view", id=asset.id)
+            from ..services.cartelle_asset import conflitto_cartella_asset
+
             raw_name = _clean_string(request.POST.get("folder_name"))[:120]
             slug = slugify(raw_name)[:60]
-            taken = {code.lower() for code, _ in AssetDocument.CATEGORY_CHOICES}
-            if asset.asset_category_id:
-                taken |= set(asset.asset_category.document_folders.values_list("slug", flat=True))
-            if not raw_name or not slug:
-                messages.error(request, "Nome cartella non valido.")
-            elif slug in taken:
-                messages.error(request, "Esiste gia una cartella con questo nome per questo asset.")
+            errore = "Nome cartella non valido." if not raw_name else conflitto_cartella_asset(asset, slug)
+            if errore:
+                messages.error(request, errore)
             elif asset.document_folders.filter(slug=slug).exists():
                 folder = asset.document_folders.get(slug=slug)
                 if folder.is_active:
@@ -697,20 +767,13 @@ def asset_detail(request: HttpRequest, id: int | None = None) -> HttpResponse:
             if category is None:
                 messages.error(request, "Assegna prima una categoria all'asset per aggiungere cartelle documento.")
                 return redirect("assets:asset_view", id=asset.id)
+            from ..services.cartelle_asset import conflitto_cartella_categoria
+
             raw_name = _clean_string(request.POST.get("folder_name"))[:120]
             slug = slugify(raw_name)[:60]
-            base_codes = {code.lower() for code, _ in AssetDocument.CATEGORY_CHOICES}
-            if not raw_name or not slug:
-                messages.error(request, "Nome cartella non valido.")
-            elif slug in base_codes:
-                messages.error(request, "Esiste gia una cartella di base con questo nome.")
-            elif category.document_folders.filter(slug=slug).exists():
-                messages.error(request, "Esiste gia una cartella documento con questo nome per la categoria.")
-            elif AssetDocumentFolder.objects.filter(asset__asset_category=category, slug=slug, is_active=True).exists():
-                messages.error(
-                    request,
-                    "Un asset della categoria ha gia una sua cartella con questo nome: rinominala o scegli un altro nome.",
-                )
+            errore = "Nome cartella non valido." if not raw_name else conflitto_cartella_categoria(category, slug)
+            if errore:
+                messages.error(request, errore)
             else:
                 next_order = (category.document_folders.aggregate(m=Max("order"))["m"] or 0) + 1
                 AssetCategoryDocumentFolder.objects.create(
@@ -1242,6 +1305,28 @@ def asset_detail(request: HttpRequest, id: int | None = None) -> HttpResponse:
         spec["spostabili"] = sum(
             1 for g in documents_by_category.get(spec["code"], []) for d in g["documents"] if d.get("id")
         )
+    from ..services.archivio_documenti import formatta_peso
+
+    sottocartelle_asset: set[str] = set()
+    for spec in doc_category_specs:
+        gruppi = documents_by_category.get(spec["code"], [])
+        spec["peso"] = formatta_peso(sum(d.get("size_bytes") or 0 for g in gruppi for d in g["documents"]))
+        for g in gruppi:
+            g["peso"] = formatta_peso(sum(d.get("size_bytes") or 0 for d in g["documents"]))
+            if g.get("folder"):
+                sottocartelle_asset.add(g["folder"])
+    # Destinazioni per «Sposta su un altro asset»: gli altri asset della stessa
+    # categoria (es. gli altri contatori); per gli altri si scrive il codice.
+    asset_stessa_categoria = (
+        list(
+            Asset.objects.filter(asset_category_id=asset.asset_category_id)
+            .exclude(pk=asset.pk)
+            .order_by("name", "id")
+            .values("id", "name", "asset_tag")[:200]
+        )
+        if asset.asset_category_id
+        else []
+    )
     spostabili_totale = sum(spec["spostabili"] for spec in doc_category_specs)
     for spec in doc_category_specs:
         # «Porta qui file da altre cartelle»: quanti file di altre cartelle si possono portare qui.
@@ -1636,6 +1721,8 @@ def asset_detail(request: HttpRequest, id: int | None = None) -> HttpResponse:
             "document_upload_field_map": doc_upload_field_map,
             "can_manage_doc_folders": can_manage_doc_folders,
             "can_manage_asset_doc_folders": can_manage_asset_doc_folders,
+            "doc_sottocartelle": sorted(sottocartelle_asset, key=str.lower),
+            "doc_asset_stessa_categoria": asset_stessa_categoria,
             "doc_cartelle_nascoste": _asset_document_hidden_category_folders(asset, doc_category_specs),
             "asset_report_pdf_url": _asset_report_pdf_url(asset.id),
             "asset_qr_url": reverse("assets:asset_qr_label", kwargs={"id": asset.id}),

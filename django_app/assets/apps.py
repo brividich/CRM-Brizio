@@ -10,6 +10,16 @@ class AssetsConfig(AppConfig):
         from .services.part145 import collega_segnali
 
         collega_segnali()
+        # Eliminare un documento (anche insieme al suo asset) toglie anche il file
+        # su disco: prima l'eliminazione dell'asset lasciava i file orfani.
+        from django.db.models.signals import post_delete as _post_delete
+
+        from .models import AssetDocument
+        from .services.archivio_documenti import elimina_file_del_documento
+
+        _post_delete.connect(
+            elimina_file_del_documento, sender=AssetDocument, weak=False, dispatch_uid="assets_documento_elimina_file"
+        )
         # Soglia di ritardo degli OdL tenuta 30 s in memoria: si rilegge appena la configurazione cambia.
         try:
             from django.db.models.signals import post_delete, post_save

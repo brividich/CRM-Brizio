@@ -1294,11 +1294,15 @@ def _build_asset_documents_by_category(asset: Asset) -> tuple[dict[str, str], di
             )
 
     for uploaded in asset.documents.all():
-        size_text = ""
-        try:
-            size_text = _format_filesize(uploaded.file.size)
-        except Exception:
-            size_text = ""
+        # Peso reale salvato al caricamento; per i documenti storici lo si ricava
+        # dal file (esatto per i file NCENC2, stimato per i vecchi cifrati).
+        size_bytes = uploaded.size_bytes
+        if size_bytes is None:
+            try:
+                size_bytes = uploaded.file.size
+            except Exception:
+                size_bytes = None
+        size_text = _format_filesize(size_bytes) if size_bytes is not None else ""
         meta_parts = []
         if _clean_string(uploaded.notes):
             meta_parts.append(_clean_string(uploaded.notes))
@@ -1307,6 +1311,7 @@ def _build_asset_documents_by_category(asset: Asset) -> tuple[dict[str, str], di
                 "id": uploaded.id,
                 "name": uploaded.original_name or Path(uploaded.file.name).name,
                 "size": size_text,
+                "size_bytes": size_bytes or 0,
                 "date": uploaded.document_date.strftime("%d-%m-%Y") if uploaded.document_date else uploaded.created_at.strftime("%d-%m-%Y"),
                 "url": reverse("assets:asset_document_download", args=[uploaded.id]),
                 "kind": "uploaded",
@@ -1391,8 +1396,15 @@ def _can_view_workorder(request: HttpRequest, work_order) -> bool:
 def _validate_asset_document_uploads(
     request: HttpRequest, asset: Asset | None = None
 ) -> tuple[dict[str, list], list[str]]:
+    from ..services.archivio_documenti import dove_si_trova, impronta_upload
+
     uploads: dict[str, list] = {}
     errors: list[str] = []
+    # Stesso file già sull'asset (o due volte nello stesso invio): non si ricarica.
+    gia_presenti: dict[str, str] = {}
+    if asset is not None and getattr(asset, "pk", None):
+        for doc in asset.documents.exclude(sha256="").select_related("asset"):
+            gia_presenti.setdefault(doc.sha256, f"«{doc.original_name}» in «{dove_si_trova(doc)}»")
     for spec in _asset_document_folder_specs(asset):
         category = spec["code"]
         field_name = spec["field"]
@@ -1419,6 +1431,11 @@ def _validate_asset_document_uploads(
             except UploadMimeValidationError as exc:
                 errors.append(str(exc))
                 continue
+            sha, _size = impronta_upload(upload)
+            if sha in gia_presenti:
+                errors.append(f"{relative_path or basename}: è già presente come {gia_presenti[sha]}")
+                continue
+            gia_presenti[sha] = f"«{basename}» in questo stesso caricamento"
             upload.name = _sanitize_document_filename(basename)
             upload._document_relative_path = _sanitize_document_relative_path(
                 relative_path,
@@ -1437,6 +1454,8 @@ def _apply_asset_document_changes(
     actor,
 ) -> None:
     """Applica rimozioni e nuovi upload sull'archivio documenti locale dell'asset."""
+    from ..services.archivio_documenti import prepara_upload
+
     if remove_ids:
         for document in asset.documents.filter(id__in=remove_ids):
             document.delete()
@@ -1445,12 +1464,17 @@ def _apply_asset_document_changes(
         for upload in files:
             relative_path = getattr(upload, "_document_relative_path", "")
             relative_folder = "/".join(relative_path.split("/")[:-1]) if "/" in relative_path else ""
+            original_name = _sanitize_document_filename(getattr(upload, "name", ""))[:255]
+            # Foto JPEG grandi ridotte, peso e impronta calcolati una volta qui.
+            contenuto, sha, peso, _ridotta = prepara_upload(upload)
             AssetDocument.objects.create(
                 asset=asset,
                 category=category,
-                file=upload,
-                original_name=_sanitize_document_filename(getattr(upload, "name", ""))[:255],
+                file=contenuto,
+                original_name=original_name,
                 relative_folder=relative_folder[:400],
+                size_bytes=peso,
+                sha256=sha,
                 uploaded_by=actor if getattr(actor, "is_authenticated", False) else None,
             )
 

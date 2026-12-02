@@ -66,7 +66,7 @@ class DocumentiPlusTests(TestCase):
     def test_zip(self):
         r = self.client.get(reverse("assets:asset_document_folder_zip", args=[self.asset.id, "verbali"]))
         self.assertEqual(r.status_code, 200)
-        nomi = sorted(zipfile.ZipFile(io.BytesIO(r.content)).namelist())
+        nomi = sorted(zipfile.ZipFile(io.BytesIO(b"".join(r.streaming_content))).namelist())
         self.assertEqual(nomi, ["2026/b.pdf", "a.pdf"])
         vuota = self.client.get(reverse("assets:asset_document_folder_zip", args=[self.asset.id, "foto"]))
         self.assertEqual(vuota.status_code, 404)

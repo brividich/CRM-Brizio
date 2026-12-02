@@ -532,7 +532,15 @@ body.theme-dark .af-doc-folder-cat select { background: var(--surface-alt); bord
 .af-doc-rinomina > summary::-webkit-details-marker { display: none; }
 .af-doc-rinomina form { display: flex; gap: 6px; margin-top: 6px; }
 .af-doc-rinomina input[type="text"], .af-doc-sposta select { padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: var(--fs-sm); background: var(--surface, #fff); color: var(--text, #0f172a); }
-.af-doc-sposta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: auto; font-size: var(--fs-sm); }
+.af-doc-sposta { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; margin: 4px 0 10px; padding: 8px 10px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; font-size: var(--fs-sm); }
+.af-doc-sposta label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted, #475569); }
+.af-doc-sposta select { width: auto; min-width: 150px; max-width: 300px; padding-right: 32px; }
+.af-doc-sposta .ts-wrapper { min-width: 240px; }
+.af-doc-sposta input[type="text"] { padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: var(--fs-sm); min-width: 160px; }
+.af-doc-sposta-conta { font-weight: 600; color: var(--text, #0f172a); margin-right: auto; }
+.af-doc-sposta [data-sposta-btn][disabled] { opacity: .55; cursor: not-allowed; }
+.af-doc-peso { font-size: var(--fs-sm); color: var(--muted, #475569); margin-right: 4px; }
+.af-doc-group-strumenti { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 6px 2px 4px; font-size: var(--fs-sm); }
 .af-doc-portaqui { margin: 4px 0 8px; }
 .af-doc-portaqui > summary { list-style: none; cursor: pointer; display: inline-block; }
 .af-doc-portaqui > summary::-webkit-details-marker { display: none; }
@@ -552,6 +560,8 @@ body.theme-dark .af-doc-folder-cat select { background: var(--surface-alt); bord
 .af-doc-scad-badge.is-scaduto { background: #fee2e2; color: #991b1b; }
 .af-doc-scad-badge.is-presto { background: #fef3c7; color: #92400e; }
 [data-doc-riga][hidden], details.af-doc-group[hidden] { display: none; }
+body.theme-dark .af-doc-sposta { background: var(--surface-alt); border-color: var(--border); }
+body.theme-dark .af-doc-sposta input[type="text"] { background: var(--surface-alt); border-color: var(--border); color: var(--text); }
 body.theme-dark .af-doc-cerca, body.theme-dark .af-doc-rinomina input[type="text"], body.theme-dark .af-doc-sposta select, body.theme-dark .af-doc-scad input[type="date"] { background: var(--surface-alt); border-color: var(--border); color: var(--text); }
 body.theme-dark .af-doc-tab-n { background: rgba(255, 255, 255, .12); }
 body.theme-dark .af-doc-scad-badge.is-scaduto { background: rgba(153, 27, 27, .35); color: #fca5a5; }

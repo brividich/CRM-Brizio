@@ -319,6 +319,24 @@ GUIDA = {
     ],
     "admin": [
         {
+            "id": "archivio-documenti",
+            "titolo": "Archivio documenti: peso, foto, copie doppie, file orfani",
+            "blocchi": [
+                ("ul", [
+                    "Impostazioni asset → «Archivio documenti»: numero di documenti, peso reale, spazio su disco, sovrappeso "
+                    "della vecchia cifratura e foto JPEG oltre 800 KB.",
+                    "«Avvia ottimizzazione» gira in background a lotti brevi, un documento alla volta: riscrive i file nel "
+                    "formato cifrato nuovo (a blocchi, senza il 33% in più e senza caricare il file intero in memoria), li "
+                    "sposta nella cartella dell'asset su disco, salva peso e impronta. Con «Riduci anche le foto già caricate» "
+                    "riduce le foto come al caricamento: l'originale non si conserva. «Ferma» lo interrompe; il fatto resta.",
+                    "«Copie doppie»: stesso file sullo stesso asset; resta il primo caricato. Si vedono solo i documenti con "
+                    "l'impronta (dopo l'ottimizzazione tutti).",
+                    "«File orfani»: file su disco senza documento, più vecchi di un'ora. Da ora eliminare un documento o un "
+                    "asset toglie anche i file.",
+                ]),
+            ],
+        },
+        {
             "id": "permessi",
             "titolo": "Chi vede cosa: i moduli Assets nei ruoli",
             "blocchi": [
@@ -971,11 +989,26 @@ GUIDA = {
         {
             "sintomo": "Devo spostare, scaricare o far scadere dei documenti dell'asset",
             "fare": [
-                "Spunta i file e usa «Sposta i selezionati in» → cartella → «Sposta».",
+                "Spunta i file (anche un'intera sottocartella con «Seleziona tutti i file di «…»») e nella barra «Sposta» scegli Cartella, Sottocartella (stessa, nessuna, oppure «scegli o crea…») e Asset (questo, un altro della categoria o il codice di un altro asset), poi «Sposta N file».",
+                "«Rinomina sottocartella» nel riquadro della sottocartella; con un nome già usato le due sottocartelle si uniscono.",
                 "Dalla cartella di arrivo (anche vuota, es. una cartella «solo qui» appena creata) usa «Porta qui file da altre cartelle»: spunta i file delle altre cartelle e clicca «Porta in «…»».",
-                "«Scarica ZIP (N)» scarica tutta la cartella in un file solo.",
+                "«Scarica ZIP (N)» scarica tutta la cartella in un file solo (fino a 1 GB; oltre, scarica sottocartelle o file).",
                 "Nella colonna «Scadenza» scegli la data: da 30 giorni prima compare «In scadenza» e il documento entra nello Scadenzario (scheda «Documenti»).",
                 "Per creare un asset simile: «Altro» → «+ Nuovo asset come questo» (categoria, reparto, marca, modello e cartelle, senza i file).",
+            ],
+        },
+        {
+            "sintomo": "Un file non si carica: «è già presente come …»",
+            "fare": [
+                "Lo stesso file (stessa impronta) è già sull'asset: il messaggio dice in quale cartella e sottocartella.",
+                "Se serve anche in un'altra cartella spostalo con la barra «Sposta» invece di ricaricarlo.",
+            ],
+        },
+        {
+            "sintomo": "Le foto caricate pesano meno dell'originale",
+            "fare": [
+                "Le foto JPEG oltre 800 KB si riducono al caricamento a 2560 px di lato lungo, qualità 85, senza posizione GPS: restano leggibili per targhette e particolari.",
+                "Serve l'originale a piena risoluzione? Caricalo come PDF o in uno ZIP.",
             ],
         },
         {

@@ -9458,7 +9458,7 @@ class AssetPrivateMediaStorageWiringTests(TestCase):
             on_disk = Path(private_root) / doc.file.name
             self.assertTrue(on_disk.exists(), "il documento deve stare nell'area privata")
             self.assertFalse((Path(media_root) / doc.file.name).exists(), "non deve stare in MEDIA_ROOT")
-            self.assertTrue(on_disk.read_bytes().startswith(b"NCENC1\n"), "deve essere cifrato at-rest")
+            self.assertTrue(on_disk.read_bytes().startswith((b"NCENC1\n", b"NCENC2\n")), "deve essere cifrato at-rest")
 
             resp = self.client.get(
                 reverse(
@@ -9495,7 +9495,7 @@ class AssetPrivateMediaStorageWiringTests(TestCase):
             on_disk = Path(private_root) / att.file.name
             self.assertTrue(on_disk.exists(), "l'allegato OdL deve stare nell'area privata")
             self.assertFalse((Path(media_root) / att.file.name).exists(), "non deve stare in MEDIA_ROOT")
-            self.assertTrue(on_disk.read_bytes().startswith(b"NCENC1\n"), "deve essere cifrato at-rest")
+            self.assertTrue(on_disk.read_bytes().startswith((b"NCENC1\n", b"NCENC2\n")), "deve essere cifrato at-rest")
             self.assertTrue(att.file.storage.exists(att.file.name))
             with att.file.storage.open(att.file.name, "rb") as fh:
                 self.assertEqual(fh.read(), b"%PDF-1.4 rapporto intervento")

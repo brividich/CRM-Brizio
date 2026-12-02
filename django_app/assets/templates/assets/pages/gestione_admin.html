@@ -462,6 +462,7 @@ body.theme-dark .btn-clear:hover{background:rgba(214,158,46,.16)}
     <a href="?tab=reparti" class="ga-tab {% if tab == 'reparti' %}active{% endif %}">Reparti e capi</a>
     <a href="?tab=guasti" class="ga-tab {% if tab == 'guasti' %}active{% endif %}">Codici guasto</a>
     <a href="?tab=cartelle" class="ga-tab {% if tab == 'cartelle' %}active{% endif %}">Cartelle documento</a>
+    <a href="?tab=archivio" class="ga-tab {% if tab == 'archivio' %}active{% endif %}">Archivio documenti</a>
     <a href="?tab=record" class="ga-tab {% if tab == 'record' %}active{% endif %}">Record</a>
     <a href="?tab=ticket" class="ga-tab {% if tab == 'ticket' %}active{% endif %}">Categorie Ticket</a>
     <a href="?tab=log" class="ga-tab {% if tab == 'log' %}active{% endif %}">Log attivit&agrave;</a>
@@ -1609,6 +1610,99 @@ body.theme-dark .btn-clear:hover{background:rgba(214,158,46,.16)}
       </div>
     {% endfor %}
   </div>
+  {% endif %}
+
+  {% if tab == 'archivio' and archivio %}
+  {% with a=archivio l=archivio_lavoro r=archivio_regole %}
+  <div class="kpi-row">
+    <div class="kpi"><div class="kpi-label">Documenti</div><div class="kpi-val">{{ a.documenti }}</div></div>
+    <div class="kpi" title="Somma dei file come sono stati caricati"><div class="kpi-label">Peso reale</div><div class="kpi-val">{{ a.peso_reale|ga_peso }}</div></div>
+    <div class="kpi" title="Spazio occupato sul disco del server, cifratura compresa"><div class="kpi-label">Su disco</div><div class="kpi-val">{{ a.peso_disco|ga_peso }}</div></div>
+    <div class="kpi" title="Spazio in più dovuto al vecchio formato di cifratura"><div class="kpi-label">Sovrappeso cifratura</div><div class="kpi-val">{{ a.sovrappeso_cifratura|ga_peso }}</div></div>
+    <div class="kpi" title="Foto JPEG oltre {{ r.foto_soglia }}"><div class="kpi-label">Foto da ridurre</div><div class="kpi-val">{{ a.foto_grandi }}</div><div class="muted-note">{{ a.foto_grandi_peso|ga_peso }}</div></div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px;">
+    <div class="card-body">
+      <div class="text-heading" style="font-size:var(--fs-lg);font-weight:800;">Ottimizza archivio</div>
+      {% if a.da_ottimizzare or a.mancanti %}
+      <ul class="muted-note" style="margin:6px 0 10px;padding-left:18px;max-width:900px;">
+        {% if a.formato_vecchio or a.in_chiaro %}<li>{% if a.formato_vecchio %}{{ a.formato_vecchio }} file nel vecchio formato cifrato (+33% di peso){% endif %}{% if a.formato_vecchio and a.in_chiaro %} e {% endif %}{% if a.in_chiaro %}{{ a.in_chiaro }} non cifrati{% endif %}: si riscrivono nel formato nuovo.</li>{% endif %}
+        {% if a.percorso_vecchio %}<li>{{ a.percorso_vecchio }} file in una cartella su disco legata a codice asset e cartella: passano nella cartella dell'asset.</li>{% endif %}
+        {% if a.senza_peso or a.senza_impronta %}<li>{% if a.senza_peso %}{{ a.senza_peso }} senza peso salvato{% endif %}{% if a.senza_peso and a.senza_impronta %}, {% endif %}{% if a.senza_impronta %}{{ a.senza_impronta }} senza impronta (serve a riconoscere le copie doppie){% endif %}.</li>{% endif %}
+        {% if a.mancanti %}<li><strong>{{ a.mancanti }} documenti senza file su disco</strong>: restano come sono.</li>{% endif %}
+      </ul>
+      {% else %}
+      <p class="muted-note">Tutti i file sono nel formato nuovo, nella cartella del loro asset, con peso e impronta.</p>
+      {% endif %}
+      <p class="muted-note" style="max-width:900px;">Le foto nuove si riducono già al caricamento: lato lungo {{ r.foto_lato }} px, qualità {{ r.foto_qualita }}, senza posizione GPS, solo le JPEG oltre {{ r.foto_soglia }} e solo se pesano almeno il 10% in meno. Spuntando la casella lo stesso vale per le foto già caricate: <strong>l'originale non si conserva</strong>.</p>
+      {% if l and l.stato == "in_corso" %}
+        <div class="ga-archivio-lavoro" data-archivio-in-corso>
+          <strong>In corso:</strong> {{ l.fatti }} di {{ l.totale }} documenti · {{ l.riscritti }} riscritti · {{ l.foto_ridotte }} foto ridotte · {{ l.risparmio|ga_peso }} liberati{% if l.errori %} · {{ l.errori }} errori{% endif %}
+          <form method="post" style="display:inline;margin-left:10px;">{% csrf_token %}<input type="hidden" name="action" value="archivio_ferma"><button class="btn btn-secondary btn-sm" type="submit">Ferma</button></form>
+        </div>
+      {% else %}
+        {% if l %}
+          <p class="muted-note"><strong>Ultimo giro {% if l.stato == "finito" %}finito{% else %}fermato{% endif %}</strong> ({{ l.utente }}): {{ l.fatti }} di {{ l.totale }} documenti, {{ l.riscritti }} riscritti, {{ l.foto_ridotte }} foto ridotte, {{ l.risparmio|ga_peso }} liberati{% if l.errori %}, {{ l.errori }} errori: {{ l.ultimi_errori|join:"; " }}{% endif %}.</p>
+        {% endif %}
+        <form method="post" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;" data-hub-confirm="Avviare l'ottimizzazione dell'archivio documenti? Gira in background un documento alla volta.">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="archivio_ottimizza">
+          {% if a.foto_grandi %}<label style="display:inline-flex;align-items:center;gap:6px;margin:0;"><input type="checkbox" name="comprimi_foto" value="1"> Riduci anche le {{ a.foto_grandi }} foto già caricate</label>{% endif %}
+          <button class="btn btn-primary" type="submit"{% if not a.da_ottimizzare and not a.foto_grandi %} disabled{% endif %}>Avvia ottimizzazione</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px;">
+    <div class="card-body">
+      <div class="text-heading" style="font-size:var(--fs-lg);font-weight:800;">Copie doppie ({{ a.copie_doppie }} · {{ a.copie_doppie_peso|ga_peso }})</div>
+      <p class="muted-note">Stesso file caricato più volte sullo stesso asset (stessa impronta). Si tiene il primo caricato; le copie si riconoscono solo sui documenti che hanno l'impronta.</p>
+      {% if a.gruppi_doppie %}
+        <form method="post" data-hub-confirm="Eliminare le copie selezionate? Il file resta nella prima posizione indicata.">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="archivio_elimina_doppie">
+          <table class="fm-table"><thead><tr><th><input type="checkbox" data-ga-tutti="copie" checked aria-label="Seleziona tutte"></th><th>Asset</th><th>File</th><th>Resta in</th><th>Copia in</th><th>Peso</th></tr></thead><tbody>
+          {% for g in a.gruppi_doppie|slice:":100" %}{% for c in g.copie %}
+            <tr><td><input type="checkbox" name="copie" value="{{ c.doc.pk }}" checked></td><td><a href="{% url 'assets:asset_view' g.asset.pk %}">{{ g.asset.name }}</a></td><td>{{ c.doc.original_name }}</td><td>{{ g.tieni.dove }}</td><td>{{ c.dove }}</td><td>{{ c.peso|ga_peso }}</td></tr>
+          {% endfor %}{% endfor %}
+          </tbody></table>
+          {% if a.gruppi_doppie|length > 100 %}<p class="muted-note">Mostrati i primi 100 file con copie su {{ a.gruppi_doppie|length }}: dopo l'eliminazione compaiono gli altri.</p>{% endif %}
+          <button class="btn btn-danger" type="submit" style="margin-top:8px;">Elimina le copie selezionate</button>
+        </form>
+      {% else %}<p class="muted-note">Nessuna copia trovata.</p>{% endif %}
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px;">
+    <div class="card-body">
+      <div class="text-heading" style="font-size:var(--fs-lg);font-weight:800;">File orfani ({{ a.orfani }} · {{ a.orfani_peso|ga_peso }})</div>
+      <p class="muted-note">File rimasti su disco senza più un documento (ad esempio dopo l'eliminazione di un asset). Esclusi quelli scritti nell'ultima {% if r.orfano_ore == 1 %}ora{% else %}{{ r.orfano_ore }} ore{% endif %}.</p>
+      {% if a.lista_orfani %}
+        <form method="post" data-hub-confirm="Eliminare definitivamente i file orfani selezionati dal disco?">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="archivio_elimina_orfani">
+          <table class="fm-table"><thead><tr><th><input type="checkbox" data-ga-tutti="orfani" checked aria-label="Seleziona tutti"></th><th>File su disco</th><th>Peso</th><th>Ultima modifica</th></tr></thead><tbody>
+          {% for o in a.lista_orfani|slice:":200" %}
+            <tr><td><input type="checkbox" name="orfani" value="{{ o.nome }}" checked></td><td><code>{{ o.nome }}</code></td><td>{{ o.peso|ga_peso }}</td><td>{{ o.modificato|date:"d/m/Y H:i" }}</td></tr>
+          {% endfor %}
+          </tbody></table>
+          {% if a.orfani > 200 %}<p class="muted-note">Mostrati i primi 200 file su {{ a.orfani }}.</p>{% endif %}
+          <button class="btn btn-danger" type="submit" style="margin-top:8px;">Elimina i file selezionati</button>
+        </form>
+      {% else %}<p class="muted-note">Nessun file orfano.</p>{% endif %}
+    </div>
+  </div>
+  <script>
+    document.querySelectorAll("[data-ga-tutti]").forEach(function (t) {
+      t.addEventListener("change", function () {
+        t.closest("form").querySelectorAll('input[name="' + t.dataset.gaTutti + '"]').forEach(function (c) { c.checked = t.checked; });
+      });
+    });
+    if (document.querySelector("[data-archivio-in-corso]")) { setTimeout(function () { location.reload(); }, 15000); }
+  </script>
+  {% endwith %}
   {% endif %}
 
   {% if tab == 'cartelle' %}

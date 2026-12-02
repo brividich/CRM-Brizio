@@ -206,7 +206,7 @@ class AutomazioniAuditTests(AuditBase):
                     self.assertEqual(views.allegato_carica(request, esito.audit_id, esito.pk).status_code,302)
                 self.assertEqual(esito.allegati.count(),1)
                 allegato = esito.allegati.get()
-                self.assertTrue(Path(allegato.file.path).read_bytes().startswith(b"NCENC1"))
+                self.assertTrue(Path(allegato.file.path).read_bytes().startswith((b"NCENC1", b"NCENC2")))
                 response = views.allegato_download(_request(self.user, method="get"), esito.audit_id, allegato.pk)
                 self.assertTrue(b"".join(response.streaming_content).startswith(b"%PDF-1.4"))
                 self.assertEqual(response["X-Content-Type-Options"],"nosniff")

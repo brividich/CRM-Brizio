@@ -2296,21 +2296,28 @@ ASSET_DOCUMENT_PATH_MAX_LENGTH = 200
 
 
 def _asset_document_upload_to(instance, filename: str) -> str:
-    asset_tag = instance.asset.asset_tag if instance.asset_id and instance.asset and instance.asset.asset_tag else f"asset-{instance.asset_id or 'tmp'}"
-    asset_tag = str(asset_tag)[:60]
-    category = (instance.category or "SPECIFICHE").lower()[:60]
+    """Percorso su disco di un documento asset: ``assets_documents/<id asset>/...``.
+
+    Dal 02/12/2026 il percorso dipende solo dall'asset (non più da codice asset e
+    cartella): spostare un file tra cartelle o rinominare l'asset non lascia il file
+    in una cartella su disco «sbagliata». I file storici restano dove sono finché
+    «Ottimizza archivio» non li riscrive.
+    """
+    asset_part = str(instance.asset_id or "tmp")
     suffix = Path(filename or "").suffix.lower()[:20]
     stem = slugify(Path(filename or "").stem)[:80] or "documento"
     stamp = timezone.now().strftime("%Y%m%d_%H%M%S")
     token = uuid.uuid4().hex[:8]
-    prefix = f"assets_documents/{asset_tag}/{category}/{stamp}_{token}_"
-    # Le cartelle documento personalizzate hanno slug anche lunghi: senza questo
-    # taglio il percorso supera il max_length del campo e Django, non riuscendo
-    # ad accorciarlo, alza SuspiciousFileOperation (pagina in errore 400).
+    prefix = f"{ASSET_DOCUMENT_DIR}/{asset_part}/{stamp}_{token}_"
+    # Resta sotto il max_length del campo anche con nomi lunghi: altrimenti Django
+    # alza SuspiciousFileOperation (pagina in errore 400).
     budget = ASSET_DOCUMENT_PATH_MAX_LENGTH - len(prefix) - len(suffix)
     if budget < len(stem):
         stem = stem[: max(budget, 0)].rstrip("-") or "doc"
     return f"{prefix}{stem}{suffix}"
+
+
+ASSET_DOCUMENT_DIR = "assets_documents"
 
 
 class AssetDocument(models.Model):
@@ -2340,6 +2347,12 @@ class AssetDocument(models.Model):
         help_text="Percorso relativo della cartella di origine (upload 'Carica cartella'); vuoto per i file singoli.",
     )
     notes = models.CharField(max_length=255, blank=True, default="")
+    # Peso reale del file (in chiaro, non quello cifrato su disco) e impronta
+    # SHA-256 del file come è stato caricato: servono a mostrare il peso giusto,
+    # sommare le cartelle e riconoscere i file caricati due volte. Vuoti sui
+    # documenti storici finché «Ottimizza archivio» non li calcola.
+    size_bytes = models.BigIntegerField(null=True, blank=True)
+    sha256 = models.CharField(max_length=64, blank=True, default="", db_index=True)
     document_date = models.DateField(null=True, blank=True)
     # Scadenza del documento (certificato, verbale di verifica, attestato):
     # compare nella scheda e nello Scadenzario quando si avvicina.
@@ -2364,12 +2377,8 @@ class AssetDocument(models.Model):
             self.original_name = Path(self.file.name).name[:255]
         super().save(*args, **kwargs)
 
-    def delete(self, *args, **kwargs):
-        storage = self.file.storage if self.file else None
-        file_name = self.file.name if self.file else ""
-        super().delete(*args, **kwargs)
-        if storage and file_name and storage.exists(file_name):
-            storage.delete(file_name)
+    # Il file su disco si toglie nel post_delete (anche quando il documento sparisce
+    # insieme al suo asset): ``services.archivio_documenti.elimina_file_del_documento``.
 
 
 class AssetCategoryDocumentFolder(models.Model):
