@@ -2241,6 +2241,15 @@ def api_global_search(request):
     except Exception:
         pass
 
+    # ── Contenuti dei moduli dal registro (corsi, mansioni, fornitori, audit, notizie…) ──
+    # Ogni fonte decide i permessi da sé (core/ricerca_contenuti.py, <app>/ricerca_fonti.py).
+    try:
+        from core import ricerca_contenuti
+
+        results.extend(ricerca_contenuti.cerca(request, q))
+    except Exception:
+        pass
+
     # ── Report: tutti i cataloghi dei report, col permesso della pagina che si apre ──
     try:
         results.extend(_cerca_report(request, q))
