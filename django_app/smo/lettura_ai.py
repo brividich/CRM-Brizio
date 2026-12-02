@@ -25,9 +25,12 @@ from .models import SmoCartacea, SmoImpostazioni
 
 logger = logging.getLogger(__name__)
 
-DPI = 150
-MAX_PAGINE = 2                 # la scheda è una pagina; la seconda a volte è il retro o un allegato
-TIMEOUT_RICHIESTA = 240        # secondi per scheda (in prova ~25 s con il modello 8b)
+DPI = 200
+MAX_PAGINE = 1                 # la scheda è una pagina; la seconda è il retro o un allegato e confonde il modello
+TIMEOUT_RICHIESTA = 300        # secondi per scheda
+# Il contesto di default di Ollama (4096 token) non basta per una pagina a 200 dpi + la risposta: il testo si
+# troncava e le proposte uscivano sbagliate.
+CONTESTO = 16384
 
 # Campi chiesti al modello: (chiave, tipo, lunghezza massima). Tipo: t testo, b sì/no, d data.
 CAMPI = (
@@ -41,11 +44,20 @@ CAMPI = (
     ("data_esecutore", "d", 0), ("firma_esecutore", "b", 0), ("timbro_esecutore", "t", 200),
     ("metodo_controllo", "t", 4000),
     ("data_cqu", "d", 0), ("firma_cqu", "b", 0), ("timbro_cqu", "t", 200),
-    ("revisione_modulo", "t", 60),
+    ("revisione_modulo", "t", 60), ("cliente", "t", 200),
 )
+# Campi di testo che finiscono in ``testo_ai`` (ricerca nell'archivio), nell'ordine in cui si leggono.
+CAMPI_TESTO = ("articolo", "denominazione", "cliente", "redattore", "motivazione", "attrezzatura_utensili", "programma",
+               "ciclo_fasi", "descrizione", "note", "allegati", "metodo_controllo", "timbro_esecutore", "timbro_cqu")
 CHIAVI = tuple(c[0] for c in CAMPI)
 
-PROMPT = """Questa è la scansione di un modulo «Scheda modifica lavorazioni - SMO» (MOD. 003) compilato a mano.
+PROMPT = """Questa è la scansione di un modulo SMO (MOD. 003) di Costruzioni Novicrom compilato a mano. Può essere:
+- la Rev. 3 «Scheda modifica lavorazioni - SMO» (verticale), con i campi che hanno gli stessi nomi delle chiavi sotto;
+- la vecchia Rev. 2 «Scheda di richiesta: 1) modifiche di lavorazione 2) variazione date di consegna»: lì
+  articolo = «Dis. compless.», denominazione = «Denom. compless.», cliente = «Cliente», data_redattore = la «Data»
+  accanto al Redattore, descrizione = il testo di «NOTE», programma = la riga «Programma» della tipologia,
+  data_esecutore e firma_esecutore = la data e la firma scritte come «eseguito» nella colonna «Da apportare»;
+  i campi che la Rev. 2 non ha restano null.
 Trascrivi SOLO quello che leggi con certezza, parola per parola, in maiuscolo come è scritto.
 Se un campo è vuoto metti null. Se è illeggibile metti null e aggiungi la chiave a "incerti". Non indovinare,
 non completare, non correggere. Rispondi solo con un JSON con queste chiavi:
@@ -57,7 +69,7 @@ allegati, note, descrizione (testo di «Descrizione modifica»),
 data_redattore (come scritta, es. 29/01/2020), firma_redattore (true/false: c'è una firma o un timbro),
 data_esecutore, firma_esecutore (true/false), timbro_esecutore (testo del timbro o nome, se leggibile),
 metodo_controllo (testo), data_cqu, firma_cqu (true/false), timbro_cqu (testo del timbro o nome, se leggibile),
-revisione_modulo (il piè di pagina, es. «MOD. 003 – SMO – Rev. 3»),
+revisione_modulo (il piè di pagina, es. «MOD. 003 – SMO – Rev. 3»), cliente (solo Rev. 2),
 incerti (elenco delle chiavi lette con dubbio)."""
 
 
@@ -76,15 +88,22 @@ def attiva() -> bool:
 def _immagini(percorso) -> list[str]:
     import fitz
 
+    out = []
     with fitz.open(str(percorso)) as doc:
-        return [base64.b64encode(doc[i].get_pixmap(dpi=DPI).tobytes("png")).decode()
-                for i in range(min(len(doc), MAX_PAGINE))]
+        for i in range(min(len(doc), MAX_PAGINE)):
+            pg = doc[i]
+            # La vecchia Rev. 2 è scansionata in orizzontale con il testo in verticale: si raddrizza, altrimenti
+            # il modello la legge storta e mette i valori nei campi sbagliati.
+            giro = 90 if pg.rect.width > pg.rect.height else 0
+            pix = pg.get_pixmap(matrix=fitz.Matrix(DPI / 72, DPI / 72).prerotate(giro))
+            out.append(base64.b64encode(pix.tobytes("png")).decode())
+    return out
 
 
 def _chiedi(immagini: list[str]) -> dict:
     corpo = {
         "model": modello(), "stream": False, "format": "json", "keep_alive": "10m",
-        "options": {"temperature": 0},
+        "options": {"temperature": 0, "num_ctx": CONTESTO},
         "messages": [{"role": "user", "content": PROMPT, "images": immagini}],
     }
     req = urllib.request.Request(f"{settings.OLLAMA_BASE_URL.rstrip('/')}/api/chat",
@@ -142,7 +161,25 @@ def normalizza(grezza: dict) -> dict:
         if k in CHIAVI and k not in puliti:
             puliti.append(k)
     out["incerti"] = puliti
+    # Rev. 2: il testo della modifica sta nel riquadro «NOTE», che i modelli mettono in note invece che in descrizione.
+    if "rev. 2" in out.get("revisione_modulo", "").lower().replace("rev.2", "rev. 2") and not out.get("descrizione"):
+        out["descrizione"], out["note"] = out.get("note", ""), ""
+        out["incerti"] = ["descrizione" if k == "note" else k for k in out["incerti"]]
     return out
+
+
+def testo_ricerca(proposta: dict) -> str:
+    """I campi di testo della proposta in una riga, per cercarla nell'archivio prima che qualcuno la trascriva."""
+    return " · ".join(v for k in CAMPI_TESTO if (v := str((proposta or {}).get(k) or "").strip()))[:8000]
+
+
+def estratto(testo: str, q: str, margine: int = 70) -> str:
+    """Il pezzo di ``testo`` intorno a ``q`` (per far vedere perché una scheda è uscita nella ricerca)."""
+    i = (testo or "").lower().find((q or "").lower())
+    if not q or i < 0:
+        return ""
+    a, b = max(0, i - margine), min(len(testo), i + len(q) + margine)
+    return ("…" if a else "") + testo[a:b] + ("…" if b < len(testo) else "")
 
 
 def leggi_una(s: SmoCartacea) -> SmoCartacea:
@@ -155,12 +192,13 @@ def leggi_una(s: SmoCartacea) -> SmoCartacea:
             raise FileNotFoundError("file fuori dalla cartella dell'archivio")
         s.proposta = normalizza(_chiedi(_immagini(p)))
         s.proposta_errore = ""
+        s.testo_ai = testo_ricerca(s.proposta)
     except ServerNonRaggiungibile:
         raise
     except Exception as e:  # file illeggibile, JSON non valido: si segna e si va avanti
         logger.warning("SMO cartacea %s: lettura AI non riuscita", s.pk, exc_info=True)
-        s.proposta, s.proposta_errore = {}, f"{type(e).__name__}: {e}"[:500]
-    s.save(update_fields=["proposta", "proposta_modello", "proposta_il", "proposta_errore"])
+        s.proposta, s.proposta_errore, s.testo_ai = {}, f"{type(e).__name__}: {e}"[:500], ""
+    s.save(update_fields=["proposta", "proposta_modello", "proposta_il", "proposta_errore", "testo_ai"])
     return s
 
 

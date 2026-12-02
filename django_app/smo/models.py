@@ -356,6 +356,8 @@ class SmoCartacea(models.Model):
     proposta_modello = models.CharField(max_length=80, blank=True, default="")
     proposta_il = models.DateTimeField(null=True, blank=True)
     proposta_errore = models.TextField(blank=True, default="")
+    testo_ai = models.TextField("Testo letto dall'AI (non controllato)", blank=True, default="",
+                                help_text="I campi della proposta in una riga, per la ricerca nell'archivio.")
     scheda = models.OneToOneField(SchedaModifica, on_delete=models.SET_NULL, null=True, blank=True,
                                   related_name="cartacea", help_text="La SMO del portale trascritta da questa scansione.")
     trascritta_da = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,

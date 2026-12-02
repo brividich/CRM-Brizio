@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SMO: lettura con l'AI più precisa e testo delle schede ricercabile
+- La pagina del vecchio modulo Rev. 2 (orizzontale) si raddrizza prima di mandarla al modello; contesto a 16384 token (col default 4096 la pagina si troncava); solo la prima pagina, a 200 dpi; il prompt conosce anche il Rev. 2 (Dis./Denom. compless., Cliente, NOTE, «eseguito»).
+- Rev. 2: se il modello mette il riquadro NOTE in note, diventa la descrizione. In prova (6 schede vere, solo lettura) le Rev. 2 passano da campi scambiati a redattore, disegno, cliente, date e testo giusti; resta il modello 8b (il 30b non legge meglio ed è quasi due volte più lento).
+- Nuovo campo `SmoCartacea.testo_ai`: la ricerca dell'archivio trova le parole scritte a mano sulle schede non trascritte, con l'estratto e l'etichetta «letto dall'AI, non controllato».
+- Migrazione `smo 0006_testo_ai_rilettura`: azzera le proposte non trascritte lette col metodo vecchio (da rileggere con «Leggi con l'AI»).
+- File: `smo/lettura_ai.py`, `smo/models.py`, `smo/archivio.py`, `smo/views.py`, `smo/templates/smo/archivio.html`, `smo/templates/smo/_head.html`, `smo/static/smo/css/smo.css`, `smo/migrations/0006_testo_ai_rilettura.py`, `smo/guida.py`, `core/guide_moduli/contenuti/smo.py`, `docs/moduli/smo.md`, `smo/tests.py`.
+
 - `registro_log/raccoglitore.py`: il segnale di vita del raccoglitore parte prima del ricatalogo dall'archivio. Dopo un aggiornamento delle regole il ricatalogo dura fino a mezz'ora e la pagina dava il raccoglitore per spento anche se era acceso.
 
 ### Modelli di report trovati da «Cerca o vai a…» e dall'Assistente AI

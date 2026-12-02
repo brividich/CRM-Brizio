@@ -791,6 +791,10 @@ class TrascrizioneCartaceeTest(ArchivioCartaceoTest):
         self.assertEqual(p["incerti"], ["programma", "data_esecutore"])
         self.assertEqual(lettura_ai._data("31/02/2020"), "")
         self.assertEqual(lettura_ai._data("12/12/2999"), "")
+        # Vecchio modulo Rev. 2: il riquadro NOTE è la descrizione della modifica.
+        p2 = lettura_ai.normalizza({"note": "CORREGGERE PROFILO", "revisione_modulo": "MOD. 003 - SMO - REV.2",
+                                    "incerti": ["note"]})
+        self.assertEqual((p2["descrizione"], p2["note"], p2["incerti"]), ("CORREGGERE PROFILO", "", ["descrizione"]))
 
     def test_lettura_ai_salva_solo_la_proposta(self):
         from .models import SchedaModifica, SmoCartacea
@@ -807,6 +811,42 @@ class TrascrizioneCartaceeTest(ArchivioCartaceoTest):
         n, chiedi = self._leggi_ai()
         self.assertEqual(n["lette"], 0)
         chiedi.assert_not_called()
+
+    def test_testo_letto_dall_ai_si_cerca_nell_archivio(self):
+        from .models import SmoCartacea
+
+        self._leggi()
+        self._leggi_ai()
+        c = SmoCartacea.objects.get(nome_file="DM3-0112-R0-2.pdf")
+        self.assertIn("AGGIUNTO RACCORDO R2", c.testo_ai)
+        self.client.force_login(self.lettore)
+        r = self.client.get(reverse("smo:archivio"), {"q": "raccordo"})
+        self.assertContains(r, "DM3-0112-R0-2.pdf")
+        self.assertContains(r, "letto dall'AI, non controllato")
+        # Trovata dal P/N: il testo dell'AI non serve a spiegarla.
+        SmoCartacea.objects.exclude(pk=c.pk).update(testo_ai="")     # la risposta finta dice PN-A1 per tutte
+        self.assertNotContains(self.client.get(reverse("smo:archivio"), {"q": "pn-a1"}), "non controllato")
+
+    def test_pagina_orizzontale_raddrizzata(self):
+        import base64
+        import os
+        import tempfile
+
+        import fitz
+
+        from . import lettura_ai
+
+        with tempfile.TemporaryDirectory() as d:
+            f = os.path.join(d, "rev2.pdf")
+            doc = fitz.open()
+            doc.new_page(width=842, height=595)
+            doc.new_page(width=842, height=595)       # retro: non si manda
+            doc.save(f)
+            doc.close()
+            imgs = lettura_ai._immagini(f)
+        self.assertEqual(len(imgs), 1)
+        pix = fitz.Pixmap(base64.b64decode(imgs[0]))
+        self.assertGreater(pix.height, pix.width)
 
     def test_server_ai_spento_non_segna_le_schede(self):
         from unittest import mock
