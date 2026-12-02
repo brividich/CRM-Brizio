@@ -2378,6 +2378,8 @@ _FONTE_ETICHETTE = (
     (risorse_rag.PREFISSO_DISPENSA, "Dispensa"),
     (risorse_rag.PREFISSO_SMO_CARTA, "SMO cartacea"),
     (risorse_rag.PREFISSO_SMO, "SMO"),
+    (risorse_rag.PREFISSO_REPORT_CATALOGO, "Report"),
+    (risorse_rag.PREFISSO_REPORT_ASSET, "Report asset"),
     (risorse_rag.PREFISSO_REPORT, "Report"),
 )
 _URL_GUIDA_RE = re.compile(r"(?:Guida completa nel portale|Apri nel portale):\s*(/\S*)")
