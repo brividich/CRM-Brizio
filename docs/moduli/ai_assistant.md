@@ -78,6 +78,7 @@ Dalle valutazioni negative in produzione (6 su 9): due erano elenchi parziali pr
 - `ai_assistant/risorse_rag.py`: ogni risorsa della bacheca (documenti, collegamenti, scorciatoie, sia «Documenti & collegamenti» sia «Risorse self-help») è una fonte `risorsa:<id>` con titolo, categoria, link e, per i documenti, il testo di PDF/Word/txt/md/csv (max `OLLAMA_RAG_RISORSE_MAX_FILE_BYTES` 25 MB e `OLLAMA_RAG_RISORSE_MAX_CHARS` 60000 caratteri); ogni catalogo è `catalogo:<id>` con descrizione e collegamenti; ogni dispensa pubblicata dei corsi è `dispensa:<id>` col testo già estratto (permessi di `anagrafica.services.dispense.visibili`).
 - Permessi per richiesta (`consentite(request)`): stesse regole di bacheca, download e `/sapere/` (ruolo legacy della voce, visibilità del catalogo). Fail-closed: chi non passa le chiavi (brief, FAQ) non vede risorse.
 - La firma dell'indice include risorse e cataloghi: una modifica fa ricostruire l'indice dalla coda. Interruttore `OLLAMA_RAG_RISORSE_ENABLED` (default acceso).
+- Modelli della Reportistica (02/12/2026): fonte `report:<id>` (nome, descrizione, titolo, codice, destinatario, norme, sezioni, link a «Genera»), gate unico `report:*` = `anagrafica.reportistica.view`; i dati restano nel report generato. In Ctrl+K gruppo «Reportistica».
 - Barra «Cerca o vai a…»: gruppo «Sapere» da `/api/search/` (titolo, descrizione, nome file, categoria) e testo dei documenti in «Dalle guide e dai documenti».
 
 ## Hardening ottobre 2026

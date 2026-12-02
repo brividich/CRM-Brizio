@@ -52,6 +52,7 @@
     smo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h9l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="m9 15 6-6 2 2-6 6H9z"/></svg>',
     dpi: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg>',
     sapere: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 0 2 2h13"/><path d="M9 7h6M9 11h4"/></svg>',
+    report: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M8 16v-4M12 16V8M16 16v-6"/></svg>',
     processo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>',
     account_m365: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/><path d="M17 3l4 4"/></svg>',
     gruppo_m365: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M14 20a4.5 4.5 0 0 1 7 0"/></svg>',
@@ -61,7 +62,7 @@
   var LABELS = {
     dipendente: "Dipendenti", asset: "Asset", ticket: "Ticket",
     kickoff: "Kickoff", task: "Attività", op: "Ordini di produzione", fai: "Registro FAI", cmm: "Report CMM", smo: "SMO", procedura: "Procedure", dpi: "DPI",
-    processo: "Processi qualificati", sapere: "Sapere", account_m365: "Account Microsoft 365", gruppo_m365: "Gruppi mail"
+    processo: "Processi qualificati", sapere: "Sapere", report: "Reportistica", account_m365: "Account Microsoft 365", gruppo_m365: "Gruppi mail"
   };
 
   var timer = null, seq = 0, sel = -1, nodes = [];
