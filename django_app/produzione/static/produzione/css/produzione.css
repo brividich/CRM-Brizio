@@ -532,3 +532,14 @@ a.prod-dato:hover{background:var(--tbody-hover)}
 .prot-det-indici small,.prot-indici>div small{display:block;font-size:10.5px;font-weight:600;color:var(--text-mid)}
 .prot-limite{margin:6px 12px;font-size:12px;color:var(--text-mid);caption-side:bottom;text-align:left}
 .prot-limite a{color:inherit;text-decoration:underline}
+
+.prod-vc th.prod-vc-prog{text-transform:none;letter-spacing:0;text-align:center}
+.prod-vc th.prod-vc-prog a{font-family:var(--font-mono,ui-monospace,monospace);color:var(--text)}
+.prod-vc th.prod-vc-prog small{display:block;font-weight:500;color:var(--text-mid)}
+.prod-vc-cella{text-align:center}
+.prod-vc-val{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;text-decoration:none;white-space:nowrap;background:color-mix(in srgb,var(--text-mid) 15%,transparent);color:var(--text-mid)}
+.prod-vc-val.is-fuori{background:var(--danger);color:#fff}
+.prod-vc-val.is-deriva{background:color-mix(in srgb,var(--warning) 20%,transparent);color:var(--warning)}
+.prod-legenda .prod-vc-val{margin:0 4px 0 10px}
+.prod-vc-cpk{display:block;font-size:11px;color:var(--text-mid);margin-top:2px}
+.prod-vc td:first-child{white-space:nowrap}

@@ -56,7 +56,7 @@ Un documento cita l'OP col suo titolo, come anomalie e FAI. FAI, programmi e KIC
 
 - Indirizzo stabile `/produzione/pn/<P/N>/` (nome `produzione:pn`, `services.url_pn(pn, sezione)`); il vecchio `/produzione/pn/scheda/?pn=` reindirizza (301) e resta valido per i link degli altri moduli.
 - Sezioni con `?sez=`: Panoramica (vuota), `op`, `report`, `programmi`, `fai`. Programmi e FAI solo per chi vede i KICK-OFF.
-- Panoramica: striscia del percorso, «Da sistemare sul P/N» (`services.da_fare_pn`: anomalie aperte, OP senza documenti), «Pezzi misurati per mese» (`services.pezzi_per_mese`, report CMM validi degli ultimi 6 mesi), «Quote CMM da guardare, per programma» (`services.quote_per_programma`: un blocco per programma CMM in uso con data dell'ultimo report, quote fuori e le 3 più a rischio col perché; limiti scritti in pagina).
+- Panoramica: striscia del percorso, «Da sistemare sul P/N» (`services.da_fare_pn`: anomalie aperte, OP senza documenti), «Pezzi misurati per mese» (`services.pezzi_per_mese`, report CMM validi degli ultimi 6 mesi), «Quote CMM da guardare, per programma» (`services.quote_per_programma`, `matrice`: righe = quote, colonne = programmi CMM in uso con ultimo report e quote fuori; casella «fuori N/M» + Cpk, «deriva», «Cpk x» o «—»; prime 12 e «Mostra tutte»; limiti scritti in pagina).
 
 ### Report CMM e confronto (26/11/2026)
 

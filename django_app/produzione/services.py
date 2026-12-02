@@ -396,12 +396,15 @@ def da_fare_pn(dati: dict) -> list[dict]:
 
 
 QUOTE_PER_PROGRAMMA = 3
+QUOTE_MATRICE = 12          # righe della matrice visibili prima di «Mostra tutte»
 
 
 def quote_per_programma(pn: str, righe: list[dict], quante: int = QUOTE_PER_PROGRAMMA) -> dict:
     """Le quote da guardare (``spc.da_guardare``) dei programmi CMM in uso, un gruppo per programma: prima i
     programmi con più quote fuori nell'ultimo report, in ogni gruppo le ``quante`` più a rischio (le righe arrivano
-    già ordinate: fuori, poi rischio). Ogni quota dice perché è lì: fuori, in deriva o sotto obiettivo."""
+    già ordinate: fuori, poi rischio). Ogni quota dice perché è lì: fuori, in deriva o sotto obiettivo. ``matrice``:
+    una riga per quota con una casella per programma (``None`` = a posto o non misurata lì), dalla più grave; la
+    Panoramica ne mostra le prime ``QUOTE_MATRICE`` e le altre con «Mostra tutte»."""
     gruppi: dict[str, dict] = {}
     for r in righe:
         if not r.get("attiva", True):
@@ -424,12 +427,23 @@ def quote_per_programma(pn: str, righe: list[dict], quante: int = QUOTE_PER_PROG
         if len(g["quote"]) < quante:
             g["quote"].append(dict(r, motivo=motivo, url=f"{reverse('produzione:pn_quote')}?"
                                    f"{urlencode({'pn': pn, 'prog': r['prog'], 'q': r['quota']['id']})}"))
+        g.setdefault("tutte", []).append(dict(r, motivo=motivo))
     elenco = sorted(gruppi.values(), key=lambda g: (-g["fuori"], -g["n"], g["prog"]))
+    # matrice quota × programma: una riga per quota, una colonna per programma, dalla più grave
+    nomi = {}
+    for k, g in enumerate(elenco):
+        for r in g["tutte"]:
+            riga = nomi.setdefault(r["quota"]["nome"], {"nome": r["quota"]["nome"], "celle": [None] * len(elenco), "peso": 0})
+            riga["celle"][k] = {"motivo": r["motivo"], "n_fuori": r["n_fuori"], "n": r["n"], "cpk": r.get("cpk"),
+                                "url": f"{reverse('produzione:pn_quote')}?{urlencode({'pn': pn, 'prog': r['prog'], 'q': r['quota']['id']})}"}
+            riga["peso"] += {"fuori": 100, "deriva": 10}.get(r["motivo"], 1)
+    matrice = sorted(nomi.values(), key=lambda x: (-x["peso"], x["nome"]))
     for g in elenco:
         g["altre"] = g["n"] - len(g["quote"])
         g["url"] = f"{reverse('produzione:pn_quote')}?{urlencode({'pn': pn, 'prog': g['prog']})}"
     return {"programmi": elenco, "n_quote": sum(g["n"] for g in elenco), "n_fuori": sum(g["fuori"] for g in elenco),
-            "per_programma": quante, "giorni_attivo": report_cmm_indice.giorni_attivo()}
+            "per_programma": quante, "giorni_attivo": report_cmm_indice.giorni_attivo(),
+            "matrice": matrice, "prime": QUOTE_MATRICE}
 
 
 def pezzi_per_mese(pn: str, mesi: int = 6) -> list[dict]:

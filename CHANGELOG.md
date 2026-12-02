@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Controllo dimensionale: quote CMM della Panoramica in matrice quota × programma
+- Al posto dei blocchi per programma, una matrice: una riga per quota, una colonna per programma CMM in uso (ultimo report, quote fuori, quante da guardare). Ogni casella: «fuori 9/9» con il Cpk, «deriva», «Cpk 0,80» o «—»; si vede se la stessa quota va male in più programmi. Prime 12 quote più gravi, «Mostra tutte» per le altre; legenda e limiti in pagina.
+- File: `django_app/produzione/services.py` (`quote_per_programma`: `matrice`, `QUOTE_MATRICE`), `templates/produzione/pn_scheda.html`, `static/produzione/css/produzione.css`, `produzione/guida.py`, `produzione/tests_report_cmm.py`, `docs/moduli/produzione.md`.
+
 ### Pacchetto: wizard ricostruito solo quando cambia
 - `deployment/scripts/package-release.ps1`: `SetupWizard.exe` non si ricostruisce più a ogni pacchetto (~2,5 min). L'exe va in una cache in `%LOCALAPPDATA%\PortaleNovicrom\wizard-cache` (ultime 3 versioni) con chiave sugli input del wizard nel commit esportato; se sono invariati viene riusato. Tolta la copia dell'exe accanto allo zip (`shared\packages\`); il riepilogo indica il percorso dell'exe in cache.
 - `pacchetto.ps1`: se cambia `setup_wizard.py` indica quell'exe; `docs/ai/06_TESTING_AND_QUALITY_GATES.md` aggiornato.
