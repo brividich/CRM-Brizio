@@ -182,6 +182,9 @@
           <label class="fmd-muted" style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;"><input type="checkbox" name="tutti_filtro" value="1" form="ac-massa">oppure su tutti i {{ pagina.paginator.count }} file di questo filtro</label>
         </div>
         <div class="ac-actions ac-riga-form" style="margin-top:8px;">
+          <label>Dipendente
+            <input type="text" name="massa_dipendente" list="ac-persone" placeholder="Cerca per cognome" autocomplete="off" form="ac-massa">
+          </label>
           <label>Corso
             <input type="text" name="massa_corso" list="ac-corsi" placeholder="Cerca il corso" autocomplete="off" form="ac-massa">
           </label>
@@ -194,7 +197,7 @@
               {% for k, etichetta, n in tipi %}<option value="{{ k }}">{{ etichetta }}</option>{% endfor %}
             </select>
           </label>
-          <button class="fmd-btn fmd-btn-primary" form="ac-massa" name="azione" value="assegna" type="submit" title="Applica corso, data e tipo indicati; i campi vuoti non cambiano">Assegna</button>
+          <button class="fmd-btn fmd-btn-primary" form="ac-massa" name="azione" value="assegna" type="submit" title="Applica dipendente, corso, data e tipo indicati; i campi vuoti non cambiano">Assegna</button>
         </div>
         <p class="ac-hint">I campi lasciati vuoti non cambiano. Tipo «Registro o test», «Nomina» o «Altro»: il file esce dal caricamento. I file già caricati non si toccano.</p>
       </div>

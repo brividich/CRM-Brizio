@@ -383,7 +383,7 @@ def _azione(request, lotto):
     return redirect(torna)
 
 def _assegna(request, lotto, torna: str):
-    """Assegna in blocco corso, data e/o tipo ai file scelti; i campi lasciati vuoti non cambiano.
+    """Assegna in blocco dipendente, corso, data e/o tipo ai file scelti; i campi vuoti non cambiano.
 
     Tipo diverso da «Attestato» (registro, nomina, altro): il file esce dal caricamento.
     Corso o data su un file che non era un attestato lo rendono un attestato, come nella
@@ -402,11 +402,19 @@ def _assegna(request, lotto, torna: str):
     tipo = request.POST.get("massa_tipo") or ""
     if tipo not in dict(R.TIPI):
         tipo = ""
+    persona = None
+    if request.POST.get("massa_dipendente"):
+        lid = _id_finale(request.POST.get("massa_dipendente"))
+        an = svc.Anagrafica()
+        persona = an.persone.get(lid) if lid else None
+        if persona is None:
+            messages.error(request, "Dipendente non trovato: sceglilo dall'elenco.")
+            return redirect(torna)
     if request.POST.get("massa_corso") and corso is None:
         messages.error(request, "Corso non trovato: sceglilo dall'elenco.")
         return redirect(torna)
-    if not (corso or d or tipo):
-        messages.error(request, "Indica almeno un corso, una data o un tipo da assegnare.")
+    if not (persona or corso or d or tipo):
+        messages.error(request, "Indica almeno un dipendente, un corso, una data o un tipo da assegnare.")
         return redirect(torna)
     righe = list(_righe_scelte(request, lotto, torna).select_related("corso"))
     if not righe:
@@ -415,13 +423,16 @@ def _assegna(request, lotto, torna: str):
     etichetta_tipo = dict(R.TIPI).get(tipo, "")
     for riga in righe:
         riga.modificata_a_mano = True
+        if persona:
+            riga.legacy_anagrafica_id, riga.persona_nome = persona.id, persona.etichetta[:200]
+            riga.motivo_persona = "assegnato in blocco"
         if corso:
             riga.corso, riga.motivo_corso = corso, "assegnato in blocco"
         if d:
             riga.data_completamento, riga.motivo_data, riga.anno = d, "assegnata in blocco", d.year
         if tipo:
             riga.tipo_documento = tipo
-        elif (corso or d) and riga.tipo_documento != R.ATTESTATO:
+        elif (persona or corso or d) and riga.tipo_documento != R.ATTESTATO:
             riga.tipo_documento = R.ATTESTATO
         if riga.tipo_documento != R.ATTESTATO:
             riga.esito, riga.record = R.ESCLUSO, None
@@ -431,10 +442,11 @@ def _assegna(request, lotto, torna: str):
         riga.save()
     _audit(request, "attestati_cartella_assegna", {
         "lotto_id": lotto.pk, "righe": len(righe), "corso_id": corso.pk if corso else None,
+        "legacy_anagrafica_id": persona.id if persona else None,
         "data": d.isoformat() if d else None, "tipo": tipo or None,
         "tutti_filtro": request.POST.get("tutti_filtro") == "1"})
     cosa = ", ".join(x for x in (
-        f"corso «{corso.titolo}»" if corso else "", f"data {d:%d/%m/%Y}" if d else "",
+        f"dipendente {persona.etichetta}" if persona else "", f"corso «{corso.titolo}»" if corso else "", f"data {d:%d/%m/%Y}" if d else "",
         f"tipo «{etichetta_tipo}»" if tipo else "") if x)
     messages.success(request, f"{len(righe)} file aggiornati: {cosa}.")
     return redirect(torna)
