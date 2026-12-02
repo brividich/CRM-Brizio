@@ -674,6 +674,10 @@ GUIDA = {
                     ("Modalità delle sessioni", "In aula, in azienda · Presso ente esterno · Online in diretta · Online: slide + "
                                                 "test · Misto: aula + test online."),
                     ("Elenco Corsi", "filtri «Come si fa» con i conteggi e «Tipo» (anche «Senza tipo»)."),
+                    ("Cerca nei corsi", "guarda codice, titolo, ente, piano e, dalle edizioni, codice edizione, docente ed ente "
+                                        "docente; i risultati si aggiornano mentre scrivi. La ricerca cerca dentro i «Filtri "
+                                        "attivi»: la × toglie un filtro, ««testo» in tutti i corsi» cerca in tutto il catalogo. "
+                                        "Con il codice esatto di un corso o di un'edizione, Invio o «Filtra» apre la scheda."),
                     ("Tipi di corso", "Formazione → Tipi di corso: tipi e colori, «Tipo per piano» per dare il tipo a tutti i corsi "
                                       "di un piano, «Piani da rivedere» per accorpare i piani doppi (corsi, regole e assegnazioni "
                                       "passano al piano scelto, il vecchio si disattiva) o segnarli «Non sono doppi»."),
@@ -2214,6 +2218,14 @@ GUIDA = {
         },
     ],
     "problemi": [
+        {
+            "sintomo": "Non trovo un corso cercando il codice",
+            "perche": "ci sono filtri attivi (Tipo, Come si fa, Piano…) e la ricerca cerca solo dentro quei filtri.",
+            "fare": [
+                "Nella riga «Filtri attivi» usa la pastiglia «… in tutti i corsi» oppure la × sui filtri.",
+                "Con il codice esatto del corso o dell'edizione premi Invio: si apre direttamente la scheda del corso.",
+            ],
+        },
         {
             "sintomo": "Dopo l'import dei dipendenti mancano titolo di studio o patente",
             "perche": "l'import da Excel (import_dipendenti_xlsx) legge il titolo dalle colonne «Titolo di studio» o «grado-di-istruzione» (una laurea senza livello resta vuota) e la patente solo dalla colonna «Patente di guida B» (conta il Sì). Il report finale, anche in prova (--dry-run), elenca le colonne del file non lette e i valori non riconosciuti. Le schede da completare si trovano col riquadro «Dati incompleti» dell'elenco dipendenti.",
