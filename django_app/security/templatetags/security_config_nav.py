@@ -89,6 +89,7 @@ MENU = [
         ("Utenti", "persone_utenti", ("persone_utenti", "persona_utente"), False),
         ("Gruppi mail", "persone_gruppi", ("persone_gruppi", "persona_gruppo"), False),
         ("Modifiche ai gruppi", "persone_modifiche", ("persone_modifiche",), False),
+        ("MOD.177", "persone_mod177", ("persone_mod177",), False),
     ]),
     # Aree come schede; Elenchi e Controllo hanno le loro pagine in terza riga (GRUPPI),
     # il Catalogo le sue sezioni dentro la pagina (Log accessi, Accessi falliti…).

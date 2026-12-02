@@ -2364,6 +2364,11 @@ class UtenteM365(models.Model):
     inoltri_letti_il = models.DateTimeField(null=True, blank=True)
     # Uscita del dipendente: voci segnate a mano {"voce": {"stato": "fatto"|"non_serve", "da": nome, "il": "gg/mm/aaaa"}}.
     uscita_conferme = models.JSONField(default=dict, blank=True)
+    # MOD.177: la casella (di solito condivisa) compare nel foglio con chi la usa, scelto a mano
+    # (i permessi delle caselle condivise non sono esposti da Graph); quali alias mostrare.
+    nel_mod177 = models.BooleanField(default=False)
+    mod177_usata_da = models.ManyToManyField("self", symmetrical=False, blank=True, related_name="mod177_caselle")
+    mod177_alias = models.JSONField(default=list, blank=True)
     aggiornato_il = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -2452,6 +2457,11 @@ class GruppoM365(models.Model):
     presente = models.BooleanField(default=True, db_index=True)
     visto_il = models.DateTimeField(null=True, blank=True)
     sparito_il = models.DateTimeField(null=True, blank=True)
+    # Indirizzi in più del gruppo (proxyAddresses «smtp:», senza il principale).
+    alias_mail = models.JSONField(default=list, blank=True)
+    # MOD.177 «E-mail gruppi e liste distribuzione»: il gruppo compare nel foglio; quali alias mostrare.
+    nel_mod177 = models.BooleanField(default=False)
+    mod177_alias = models.JSONField(default=list, blank=True)
     aggiornato_il = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -2502,3 +2512,32 @@ class ModificaGruppoM365(models.Model):
 
     def __str__(self):
         return f"{self.nome} {self.get_azione_display().lower()} {self.gruppo}"
+
+
+class PubblicazioneMod177(models.Model):
+    """Ogni controllo del MOD.177 «E-mail gruppi e liste distribuzione»: pubblicato su SharePoint,
+    invariato (stessa impronta dell'ultima pubblicazione) o non riuscito."""
+
+    PUBBLICATO = "pubblicato"
+    INVARIATO = "invariato"
+    ERRORE = "errore"
+    ESITI = [(PUBBLICATO, "Pubblicato"), (INVARIATO, "Nessuna modifica"), (ERRORE, "Non riuscito")]
+
+    quando = models.DateTimeField(default=timezone.now, db_index=True)
+    esito = models.CharField(max_length=12, choices=ESITI)
+    rev = models.PositiveIntegerField(default=1)
+    impronta = models.CharField(max_length=64, blank=True, default="")
+    indirizzi = models.PositiveIntegerField(default=0)
+    nome_file = models.CharField(max_length=255, blank=True, default="")
+    web_url = models.URLField(max_length=1000, blank=True, default="")
+    messaggio = models.TextField(blank=True, default="")
+    manuale = models.BooleanField(default=False)
+    utente = models.CharField(max_length=150, blank=True, default="")
+
+    class Meta:
+        ordering = ["-quando"]
+        verbose_name = "Pubblicazione MOD.177"
+        verbose_name_plural = "Pubblicazioni MOD.177"
+
+    def __str__(self):
+        return f"MOD.177 Rev.{self.rev} {self.get_esito_display().lower()} {self.quando:%d/%m/%Y %H:%M}"
