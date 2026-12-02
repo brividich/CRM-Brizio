@@ -66,3 +66,16 @@ def asset_custom_display(data, field):
     if value in ("", None):
         return "-"
     return value
+
+
+@register.filter
+def ga_peso(value):
+    """Byte → «1,2 MB» (stesso formato dell'archivio documenti)."""
+    from ..services.archivio_documenti import formatta_peso
+
+    if value in (None, ""):
+        return "—"
+    try:
+        return formatta_peso(int(value)) or "0 B"
+    except (TypeError, ValueError):
+        return "—"

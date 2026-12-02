@@ -9,6 +9,17 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Asset › Documenti: spostamenti completi, peso reale, foto ridotte, cifratura a blocchi, pulizia archivio
+- Barra «Sposta» unica per cartella: si spuntano i file (anche intere sottocartelle) e si sceglie cartella, sottocartella (stessa, nessuna, esistente o nuova) e asset (questo, un altro della categoria o per codice). «Rinomina sottocartella». Sull'asset di destinazione la cartella compare da sola.
+- Peso reale per file, cartella e sottocartella (`AssetDocument.size_bytes`, `sha256`, migrazione assets 0178); un file già presente sull'asset non si ricarica.
+- Foto JPEG oltre 800 KB ridotte al caricamento (2560 px, qualità 85, senza GPS).
+- Cifratura dei file privati (tutti i moduli) nel formato `NCENC2`: AES-256-GCM a blocchi, niente +33% del base64, download e upload in streaming; i file `NCENC1` restano leggibili.
+- ZIP della cartella scritto su file temporaneo (prima tutto in memoria), fino a 1 GB.
+- Nuovo percorso su disco `assets_documents/<id asset>/`; eliminare documento o asset toglie anche il file.
+- Impostazioni asset › «Archivio documenti»: stato, «Avvia ottimizzazione» in background (formato nuovo, percorso, peso, impronta, foto già caricate a scelta), copie doppie, file orfani.
+- Regole sui nomi delle cartelle in un solo punto (`cartelle_asset.conflitto_cartella_*`).
+- File: `core/encrypted_storage.py`, `assets/models.py`, `assets/migrations/0178_documento_peso_impronta.py`, `assets/apps.py`, `assets/services/archivio_documenti.py` (nuovo), `assets/services/documenti_asset.py`, `assets/services/cartelle_asset.py`, `assets/views/asset_detail.py`, `assets/views/_helpers.py`, `assets/views/documents.py`, `assets/views/settings_admin.py`, `assets/templatetags/assets_extras.py`, `assets/templates/assets/pages/asset_detail.html`, `assets/templates/assets/pages/gestione_admin.html`, `assets/templates/assets/pages/guida.html`, `assets/static/assets/css/pagine/asset_detail.css`, `core/guide_moduli/contenuti/assets.py`, `assets/tests_archivio_documenti.py` (nuovo), `docs/moduli/assets.md`.
+
 ### Pacchetto: wizard ricostruito solo quando cambia
 - `deployment/scripts/package-release.ps1`: `SetupWizard.exe` non si ricostruisce più a ogni pacchetto (~2,5 min). L'exe va in una cache in `%LOCALAPPDATA%\PortaleNovicrom\wizard-cache` (ultime 3 versioni) con chiave sugli input del wizard nel commit esportato; se sono invariati viene riusato. Tolta la copia dell'exe accanto allo zip (`shared\packages\`); il riepilogo indica il percorso dell'exe in cache.
 - `pacchetto.ps1`: se cambia `setup_wizard.py` indica quell'exe; `docs/ai/06_TESTING_AND_QUALITY_GATES.md` aggiornato.

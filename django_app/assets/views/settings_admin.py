@@ -82,6 +82,57 @@ DOCUMENT_FOLDER_ACTIONS = {
 }
 
 
+ARCHIVIO_ACTIONS = {
+    "archivio_ottimizza",
+    "archivio_ferma",
+    "archivio_elimina_orfani",
+    "archivio_elimina_doppie",
+}
+
+
+def _archivio_regole() -> dict:
+    from ..services import archivio_documenti as ad
+
+    return {
+        "foto_lato": ad.FOTO_LATO_MAX,
+        "foto_qualita": ad.FOTO_QUALITA,
+        "foto_soglia": ad.formatta_peso(ad.FOTO_SOGLIA_BYTES),
+        "zip_max": ad.formatta_peso(ad.ZIP_MAX_BYTES),
+        "orfano_ore": ad.ORFANO_ETA_MINIMA_SECONDI // 3600,
+    }
+
+
+def _handle_archivio_documenti_request(request: HttpRequest, action: str) -> None:
+    """Azioni della scheda «Archivio documenti» (Impostazioni asset)."""
+    from ..services import archivio_documenti as ad
+
+    if action == "archivio_ottimizza":
+        comprimi = request.POST.get("comprimi_foto") == "1"
+        stato = ad.avvia_ottimizzazione(comprimi_foto_esistenti=comprimi, utente=request.user.get_username())
+        log_action(request, "archivio_documenti_ottimizza", "assets", {"comprimi_foto": comprimi, "run_id": stato.get("run_id")})
+        messages.success(request, "Ottimizzazione avviata in background: l'avanzamento si aggiorna in questa pagina.")
+    elif action == "archivio_ferma":
+        ad.ferma_ottimizzazione()
+        log_action(request, "archivio_documenti_ferma", "assets", {})
+        messages.success(request, "Ottimizzazione fermata: quello già fatto resta.")
+    elif action == "archivio_elimina_orfani":
+        nomi = request.POST.getlist("orfani")
+        n, byte = ad.elimina_orfani(nomi)
+        log_action(request, "archivio_documenti_elimina_orfani", "assets", {"file": n, "byte": byte})
+        if n:
+            messages.success(request, f"{n} file orfani eliminati ({ad.formatta_peso(byte)} liberati).")
+        else:
+            messages.error(request, "Nessun file orfano selezionato.")
+    elif action == "archivio_elimina_doppie":
+        ids = [int(i) for i in request.POST.getlist("copie") if str(i).isdigit()]
+        n = ad.elimina_copie_doppie(ids)
+        log_action(request, "archivio_documenti_elimina_doppie", "assets", {"documenti": n, "ids": ids[:200]})
+        if n:
+            messages.success(request, f"{n} copie doppie eliminate: di ogni file resta la prima caricata.")
+        else:
+            messages.error(request, "Nessuna copia selezionata.")
+
+
 def _sidebar_parent_choices() -> list[AssetSidebarButton]:
     return list(
         AssetSidebarButton.objects.filter(parent__isnull=True)
@@ -236,17 +287,13 @@ def _handle_asset_document_folder_request(request: HttpRequest) -> tuple[bool, s
         asset_id = _as_int(request.POST.get("asset_id"), default=0)
         if asset_id:
             return _create_asset_own_document_folder(request, category, asset_id)
+        from ..services.cartelle_asset import conflitto_cartella_categoria
+
         raw_name = _clean_string(request.POST.get("folder_name"))[:120]
         slug = slugify(raw_name)[:60]
-        base_codes = {code.lower() for code, _ in AssetDocument.CATEGORY_CHOICES}
-        if not raw_name or not slug:
-            return False, "Nome cartella non valido."
-        if slug in base_codes:
-            return False, "Esiste gia una cartella di base con questo nome."
-        if category.document_folders.filter(slug=slug).exists():
-            return False, f'La categoria "{category.label}" ha gia una cartella documento con questo nome.'
-        if AssetDocumentFolder.objects.filter(asset__asset_category_id=category.id, slug=slug).exists():
-            return False, "Un asset della categoria ha gia una sua cartella con questo nome: rinominala o scegli un altro nome."
+        errore = "Nome cartella non valido." if not raw_name else conflitto_cartella_categoria(category, slug)
+        if errore:
+            return False, errore
         default_order = (category.document_folders.aggregate(m=Max("order"))["m"] or 0) + 1
         AssetCategoryDocumentFolder.objects.create(
             category=category,
@@ -423,14 +470,13 @@ def _create_asset_own_document_folder(request: HttpRequest, category: AssetCateg
     asset = Asset.objects.filter(pk=asset_id, asset_category_id=category.id).first()
     if not asset:
         return False, f"Asset non trovato nella categoria {category.label}."
+    from ..services.cartelle_asset import conflitto_cartella_asset
+
     raw_name = _clean_string(request.POST.get("folder_name"))[:120]
     slug = slugify(raw_name)[:60]
-    if not raw_name or not slug:
-        return False, "Nome cartella non valido."
-    taken = {code.lower() for code, _ in AssetDocument.CATEGORY_CHOICES}
-    taken |= set(category.document_folders.values_list("slug", flat=True))
-    if slug in taken:
-        return False, "Esiste gia una cartella con questo nome (di base o della categoria)."
+    errore = "Nome cartella non valido." if not raw_name else conflitto_cartella_asset(asset, slug)
+    if errore:
+        return False, errore
     existing = asset.document_folders.filter(slug=slug).first()
     if existing:
         if existing.is_active:
@@ -828,6 +874,10 @@ def gestione_admin(request: HttpRequest) -> HttpResponse:
                 folder_url += f"&cat={folder_focus}#cat-{folder_focus}"
             return redirect(folder_url)
 
+        if action in ARCHIVIO_ACTIONS:
+            _handle_archivio_documenti_request(request, action)
+            return redirect(f"{reverse('assets:gestione_admin')}?tab=archivio")
+
         if action == "add_list_option":
             fk = request.POST.get("field_key", "").strip()
             val = request.POST.get("value", "").strip()
@@ -1047,6 +1097,14 @@ def gestione_admin(request: HttpRequest) -> HttpResponse:
         )
         asset_category_rows = _build_asset_category_admin_rows(asset_categories, request=request)
 
+    archivio = None
+    archivio_lavoro = None
+    if tab == "archivio":
+        from ..services import archivio_documenti
+
+        archivio = archivio_documenti.stato_archivio()
+        archivio_lavoro = archivio_documenti.stato_ottimizzazione()
+
     document_folder_rows = []
     document_folder_categories = []
     if tab == "cartelle":
@@ -1145,6 +1203,9 @@ def gestione_admin(request: HttpRequest) -> HttpResponse:
             "categorie_ticket": categorie_ticket,
             "ticket_tipo_choices": _TipoTicket.choices,
             "document_folder_rows": document_folder_rows,
+            "archivio": archivio,
+            "archivio_lavoro": archivio_lavoro,
+            "archivio_regole": _archivio_regole(),
             "document_folder_categories": document_folder_categories,
             "document_folder_base_labels": [label for _, label in AssetDocument.CATEGORY_CHOICES],
             "document_folder_extra_total": sum(
