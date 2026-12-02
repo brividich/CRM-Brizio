@@ -3,43 +3,88 @@
 {% block page_title %}Report del registro accessi{% endblock %}
 
 {% block soc_content %}
+<nav class="rl-chips" aria-label="Tipo di periodo">
+  {% for codice, etichetta in tipi_periodo %}<a class="rl-chip{% if p.tipo == codice %} attivo{% endif %}" href="?periodo={{ codice }}"{% if p.tipo == codice %} aria-current="true"{% endif %}>{{ etichetta }}</a>{% endfor %}
+</nav>
 <form class="rl-filtri sec-form" method="get" aria-label="Periodo">
+  <input type="hidden" name="periodo" value="{{ p.tipo }}">
+  {% if p.tipo == "mese" %}
+  <p><label for="r-mese">Mese</label><select id="r-mese" name="mese">{% for m in p.scelte_mese %}<option value="{{ m.valore }}"{% if m.valore == p.mese %} selected{% endif %}>{{ m.etichetta|capfirst }}</option>{% endfor %}</select></p>
+  {% elif p.tipo == "trimestre" %}
+  <p><label for="r-trim">Trimestre</label><select id="r-trim" name="trimestre">{% for t in p.scelte_trimestre %}<option value="{{ t.valore }}"{% if t.valore == p.trimestre %} selected{% endif %}>{{ t.etichetta }}</option>{% endfor %}</select></p>
+  {% elif p.tipo == "anno" %}
+  <p><label for="r-anno">Anno</label><select id="r-anno" name="anno">{% for a in p.scelte_anno %}<option value="{{ a }}"{% if a == p.anno %} selected{% endif %}>{{ a }}</option>{% endfor %}</select></p>
+  {% else %}
   <p><label for="r-dal">Dal</label><input id="r-dal" type="date" name="dal" value="{{ dal|date:'Y-m-d' }}" max="{{ oggi|date:'Y-m-d' }}"></p>
   <p><label for="r-al">Al</label><input id="r-al" type="date" name="al" value="{{ al|date:'Y-m-d' }}" max="{{ oggi|date:'Y-m-d' }}"></p>
+  {% endif %}
   <button class="sec-button sec-button-primary" type="submit">Applica</button>
-  <nav class="rl-chips" aria-label="Periodi pronti" style="margin:0">
-    {% for s in scorciatoie %}<a class="rl-chip{% if s.attiva %} attivo{% endif %}" href="?dal={{ s.dal|date:'Y-m-d' }}&amp;al={{ s.al|date:'Y-m-d' }}"{% if s.attiva %} aria-current="true"{% endif %}>{{ s.etichetta }}</a>{% endfor %}
-  </nav>
 </form>
-<p class="sec-muted sec-small">Dal {{ dal|date:"d/m/Y" }} al {{ al|date:"d/m/Y" }} · sigilli: {{ sigilli.giorni }} giorni su {{ sigilli.attesi }}{% if sigilli.non_integri %}, <strong>{{ sigilli.non_integri }} non integri</strong>{% endif %}{% if sigilli.da_verificare %}, {{ sigilli.da_verificare }} da verificare{% endif %} · ogni file ha filtri, stato dei sigilli e impronta SHA-256 in testa · al massimo {{ limite }} righe per report</p>
+<p class="sec-muted sec-small"><strong>{{ p.etichetta|capfirst }}</strong>: dal {{ dal|date:"d/m/Y" }} al {{ al|date:"d/m/Y" }} · al massimo {{ limite }} righe per report · in testa a ogni file periodo e filtri, in fondo sigilli per flusso e impronta SHA-256
+  · sigilli: {{ sigilli.giorni }} giorni su {{ sigilli.attesi }}{% if sigilli_problemi %} · <a href="#sigilli"><strong>{{ sigilli_problemi|length }} flussi da guardare</strong></a>{% endif %}</p>
 
 <section class="sec-panel" id="report">
   <div class="sec-table-wrap"><table class="sec-table sec-table-compact" data-table-enhanced="0">
-    <thead><tr><th>Report</th><th class="sec-num">Righe</th><th><span class="sr-only">Scarica</span></th></tr></thead>
+    <thead><tr><th>Report</th><th class="sec-num">Righe</th><th>Invio programmato</th><th><span class="sr-only">Scarica</span></th></tr></thead>
     <tbody>{% for x in elenco %}<tr>
       <td><strong>{{ x.r.titolo }}</strong><span class="rl-sub">{{ x.r.contenuto }}</span></td>
       <td class="sec-num">{% if x.n is not None %}{{ x.n }}{% else %}—{% endif %}</td>
+      <td>{% if x.invio.attivo %}<span class="sec-badge" title="{{ x.invio.ultimo_esito }}">{{ x.invio.get_frequenza_display|lower }}</span>{% else %}<span class="sec-muted sec-small">spento</span>{% endif %}</td>
       <td class="rl-azioni-riga">{% if not x.permesso %}<span class="sec-muted sec-small">solo chi configura il SOC</span>
-        {% elif x.r.codice == "verifica" %}<a class="sec-button sec-button-small" href="{% url 'security:registro_log_report_scarica' 'verifica' %}?dal={{ dal|date:'Y-m-d' }}&amp;al={{ al|date:'Y-m-d' }}">PDF {{ al|date:"Y" }}</a>
-        {% elif x.r.codice == "pacchetto" %}<a class="sec-button sec-button-small sec-button-primary" href="{% url 'security:registro_log_report_scarica' 'pacchetto' %}?dal={{ dal|date:'Y-m-d' }}&amp;al={{ al|date:'Y-m-d' }}">Zip</a>
-        {% else %}<a class="sec-button sec-button-small" href="{% url 'security:registro_log_report_scarica' x.r.codice %}?dal={{ dal|date:'Y-m-d' }}&amp;al={{ al|date:'Y-m-d' }}">PDF</a>
-          <a class="sec-button sec-button-small" href="{% url 'security:registro_log_report_scarica' x.r.codice %}?dal={{ dal|date:'Y-m-d' }}&amp;al={{ al|date:'Y-m-d' }}&amp;formato=xlsx">Excel</a>{% endif %}</td>
+        {% else %}{% for f in x.r.formati %}<a class="sec-button sec-button-small{% if f == 'zip' %} sec-button-primary{% endif %}" href="{% url 'security:registro_log_report_scarica' x.r.codice %}?{{ p.qs }}&amp;formato={{ f }}">{% if f == "xlsx" %}Excel{% elif f == "zip" %}Zip{% else %}PDF{% endif %}{% if x.r.codice == "verifica" %} {{ al|date:"Y" }}{% endif %}</a> {% endfor %}{% endif %}</td>
     </tr>{% endfor %}</tbody>
   </table></div>
 </section>
 
+<details class="sec-panel rl-pannello-apribile" id="sigilli" style="margin-top:12px"{% if sigilli_problemi %} open{% endif %}>
+  <summary class="sec-section-head"><h2>Sigilli del periodo per flusso</h2><span class="sec-muted sec-small">giorni chiusi, fino a ieri</span></summary>
+  {% if sigilli.per_flusso %}
+  <div class="sec-table-wrap"><table class="sec-table sec-table-compact" data-table-enhanced="0">
+    <thead><tr><th>Flusso</th><th class="sec-num">Sigillati</th><th class="sec-num">Attesi</th><th class="sec-num">Integri</th><th class="sec-num">Non integri</th><th class="sec-num">Da verificare</th><th class="sec-num">File eliminati</th><th class="sec-num">Con chiave</th><th>Esito</th></tr></thead>
+    <tbody>{% for f in sigilli.per_flusso %}<tr>
+      <td>{{ f.etichetta }}</td><td class="sec-num">{{ f.sigilli }}</td><td class="sec-num">{{ f.attesi }}</td><td class="sec-num">{{ f.integri }}</td>
+      <td class="sec-num">{{ f.non_integri }}</td><td class="sec-num">{{ f.da_verificare }}</td><td class="sec-num">{{ f.eliminati }}</td><td class="sec-num">{{ f.con_chiave }}</td>
+      <td>{% if f.ok %}{{ f.esito }}{% else %}<span class="sec-badge {% if f.non_integri %}critical{% else %}warning{% endif %}">{{ f.esito }}</span>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="sec-empty">Nessun sigillo nel periodo.</p>{% endif %}
+</details>
+
+{% if puo_configurare %}
+<details class="sec-panel rl-pannello-apribile" id="invii" style="margin-top:12px"{% if invii_accesi %} open{% endif %}>
+  <summary class="sec-section-head"><h2>Invio programmato</h2><span class="sec-muted sec-small">ogni mattina alle 06:40 l'ultimo periodo chiuso · {{ invii_accesi }} accesi</span></summary>
+  <p class="sec-muted sec-small">Per i report che controllano gli amministratori di sistema i loro indirizzi vengono rifiutati.</p>
+  <div class="sec-table-wrap"><table class="sec-table sec-table-compact" data-table-enhanced="0">
+    <thead><tr><th>Report</th><th>Impostazione</th><th>Ultimo invio</th></tr></thead>
+    <tbody>{% for x in elenco %}<tr>
+      <td><strong>{{ x.r.titolo }}</strong></td>
+      <td><form method="post" action="{% url 'security:registro_log_report_invio' x.r.codice %}" class="rl-form-inline">{% csrf_token %}
+        <label class="sec-small"><input type="checkbox" name="{{ x.r.codice }}-attivo"{% if x.invio.attivo %} checked{% endif %}> Acceso</label>
+        <select name="{{ x.r.codice }}-frequenza" aria-label="Frequenza">{% for v, e in frequenze %}<option value="{{ v }}"{% if v == x.invio.frequenza %} selected{% endif %}>{{ e }}</option>{% endfor %}</select>
+        {% if x.r.formati|length > 1 %}<select name="{{ x.r.codice }}-formato" aria-label="Formato">{% for f in x.r.formati %}<option value="{{ f }}"{% if f == x.invio.formato %} selected{% endif %}>{% if f == "xlsx" %}Excel{% else %}PDF{% endif %}</option>{% endfor %}</select>
+        {% else %}<input type="hidden" name="{{ x.r.codice }}-formato" value="{{ x.r.formati.0 }}">{% endif %}
+        <input type="text" name="{{ x.r.codice }}-destinatari" value="{{ x.invio.destinatari }}" placeholder="indirizzi separati da virgola" aria-label="Destinatari">
+        <button class="sec-button sec-button-small" type="submit">Salva</button>
+      </form></td>
+      <td class="sec-small">{% if x.invio.ultimo_invio_il %}{{ x.invio.ultimo_invio_il|date:"d/m/Y H:i" }}{% endif %}{% if x.invio.ultimo_esito %}<span class="rl-sub">{{ x.invio.ultimo_esito }}</span>{% elif not x.invio.ultimo_invio_il %}<span class="sec-muted">mai</span>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</details>
+{% endif %}
+
 <section class="sec-panel" style="margin-top:12px" id="prodotti">
-  <div class="sec-section-head"><h2>Report prodotti</h2><span class="sec-muted sec-small">ultimi 30 · rigenerando lo stesso periodo l'impronta dice se il contenuto è cambiato</span></div>
+  <div class="sec-section-head"><h2>Report prodotti</h2><span class="sec-muted sec-small">ultimi 30 · file conservati {{ mesi_file }} mesi, poi resta l'impronta</span></div>
   {% if prodotti %}
   <div class="sec-table-wrap"><table class="sec-table sec-table-compact" data-table-enhanced="0">
-    <thead><tr><th>Quando</th><th>Report</th><th>Periodo</th><th class="sec-num">Righe</th><th>Chi</th><th>Impronta</th></tr></thead>
-    <tbody>{% for p in prodotti %}<tr>
-      <td class="sec-nowrap">{{ p.creato_il|date:"d/m/Y H:i" }}</td>
-      <td>{{ p.titolo }} <span class="rl-tag ads">{{ p.formato }}</span></td>
-      <td class="sec-nowrap">{{ p.dal|date:"d/m/Y" }} – {{ p.al|date:"d/m/Y" }}</td>
-      <td class="sec-num">{{ p.righe }}</td>
-      <td>{{ p.creato_da }}</td>
-      <td><code title="{{ p.impronta }}">{{ p.impronta|slice:":16" }}…</code></td>
+    <thead><tr><th>Quando</th><th>Report</th><th>Periodo</th><th class="sec-num">Righe</th><th>Chi</th><th>Impronta del contenuto</th><th><span class="sr-only">File</span></th></tr></thead>
+    <tbody>{% for r in prodotti %}<tr>
+      <td class="sec-nowrap">{{ r.creato_il|date:"d/m/Y H:i" }}</td>
+      <td>{{ r.titolo }} <span class="rl-tag">{{ r.formato }}</span></td>
+      <td class="sec-nowrap">{{ r.dal|date:"d/m/Y" }} – {{ r.al|date:"d/m/Y" }}</td>
+      <td class="sec-num">{{ r.righe }}</td>
+      <td>{{ r.creato_da }}{% if r.origine == "invio" %}<span class="rl-sub" title="{{ r.destinatari }}">a {{ r.destinatari|truncatechars:40 }}</span>{% endif %}</td>
+      <td><code title="{{ r.impronta }}">{{ r.impronta|slice:":16" }}…</code></td>
+      <td class="rl-azioni-riga">{% if r.scaricabile %}<a class="sec-button sec-button-small" href="{% url 'security:registro_log_report_prodotto' r.pk %}" title="Impronta del file {{ r.impronta_file }}">Scarica</a>{% elif r.file %}<span class="sec-muted sec-small">solo chi configura il SOC</span>{% elif r.file_tolto_il %}<span class="sec-muted sec-small" title="Tolto il {{ r.file_tolto_il|date:'d/m/Y' }}">file tolto</span>{% endif %}</td>
     </tr>{% endfor %}</tbody>
   </table></div>
   {% else %}<p class="sec-empty">Nessun report ancora prodotto.</p>{% endif %}

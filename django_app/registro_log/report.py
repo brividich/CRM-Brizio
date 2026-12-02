@@ -223,6 +223,30 @@ def controlli(c: dict) -> list[dict]:
     return [{"voce": v, "ok": ok, "nota": nota} for v, ok, nota in voci]
 
 
+MESI = ("gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre",
+        "novembre", "dicembre")
+
+
+def mesi_dettaglio(c: dict) -> list[dict]:
+    """Da dove vengono i numeri di ogni mese dell'anno: riepilogo dell'archivio (con impronta) o catalogo."""
+    from .models import RiepilogoMese
+
+    riepiloghi = {r.mese: r for r in RiepilogoMese.objects.filter(anno=c["anno"])}
+    out = []
+    for m in sorted(set(c["mesi"]["da_riepilogo"]) | set(c["mesi"]["dal_catalogo"]) | set(c["mesi"]["in_corso"])):
+        r = riepiloghi.get(m) if m in c["mesi"]["da_riepilogo"] else None
+        if r is not None:
+            fonte = (f"riepilogo dell'archivio del {timezone.localtime(r.calcolato_il):%d/%m/%Y}, {r.giorni_letti} giorni letti, "
+                     f"{r.eventi} eventi" + (f", {len(r.giorni_senza_file)} giorni senza file" if r.giorni_senza_file else ""))
+        elif m in c["mesi"]["in_corso"]:
+            fonte = "mese in corso, contato dal catalogo"
+        else:
+            fonte = "contato dal catalogo: riepilogo non ancora calcolato"
+        out.append({"mese": f"{MESI[m - 1]} {c['anno']}", "fonte": fonte, "impronta": r.impronta if r else "",
+                    "da_riepilogo": r is not None})
+    return out
+
+
 def impronta(c: dict) -> str:
     def norm(v):
         if isinstance(v, (datetime, date)):
@@ -272,5 +296,14 @@ def pdf(c: dict, verifica=None) -> bytes:
             [[_dt(i["dal"]), _dt(i["al"]) if i["al"] else "in corso", i["motivo"], i["fonte"], i["durata_min"],
               i["giustificazione"] or "-"] for i in c["interruzioni"]],
             widths=[1.6, 1.6, 2.4, 2.2, 0.9, 4.5], empty="Nessuna interruzione nell'anno.")
+    d.section("Da dove vengono i numeri, mese per mese")
+    d.table(["Mese", "Fonte", "Impronta del riepilogo"], [[m["mese"], m["fonte"], m["impronta"] or "-"] for m in mesi_dettaglio(c)],
+            widths=[1.6, 6, 4.4], empty="Nessun mese.")
+    from . import reportistica
+
+    d.section("Sigilli dell'anno e impronta")
+    d.table(reportistica.COLONNE_SIGILLI, reportistica.righe_sigilli(reportistica.sigilli_per_flusso(
+        date(c["anno"], 1, 1), min(date(c["anno"], 12, 31), timezone.localdate()))),
+        widths=[3, 1.3, 1, 1, 1, 1.2, 1.2, 1.1, 1.8], empty="Nessun sigillo nell'anno.")
     d.para(f"Impronta SHA-256 del riepilogo: {c['impronta']}", "small" if "small" in d.styles else "body")
     return d.build()

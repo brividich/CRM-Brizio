@@ -1062,6 +1062,16 @@ SCHEDULES: list[dict] = [
         "kwargs": {},
     },
     {
+        # Registro accessi — invio programmato dei report (Report › Invio programmato, spento di serie):
+        # l'ultimo periodo chiuso di ogni invio acceso, poi via i file dei report oltre la conservazione.
+        "name": "registro_log_report",
+        "func": "registro_log.tasks.run_report_programmati",
+        "schedule_type": "C",
+        "cron": "40 6 * * *",       # ogni mattina alle 06:40
+        "repeats": -1,
+        "kwargs": {},
+    },
+    {
         # Microsoft Intune — dispositivi gestiti (conformità, cifratura, ultima sync):
         # prima degli avvisi IT delle 07:15, che ne riportano i problemi.
         # Serve il permesso Graph DeviceManagementManagedDevices.Read.All.

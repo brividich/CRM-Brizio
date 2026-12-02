@@ -818,11 +818,22 @@ class ProvaRipristino(models.Model):
         return f"Prova di ripristino del {self.eseguita_il:%d/%m/%Y}"
 
 
-class ReportProdotto(models.Model):
-    """Un report del Registro accessi scaricato: cosa, periodo, filtri e impronta SHA-256 del contenuto (R15).
+def _percorso_report(istanza, nome):
+    return f"registro_log/report/{timezone.now():%Y/%m}/{nome}"
 
-    Il file non si conserva: lo si rigenera dallo stesso periodo e l'impronta dice se il contenuto è lo stesso.
+
+class ReportProdotto(models.Model):
+    """Un report del Registro accessi prodotto: cosa, periodo, filtri, impronta SHA-256 del contenuto (R15).
+
+    Il file resta nello storage privato cifrato (``file``) e si riscarica dalla pagina Report finché dura la
+    conservazione del flusso amministratori; poi resta solo la riga con le impronte (``reportistica.pulisci_file``).
+    ``impronta`` riguarda il contenuto (rigenerando lo stesso periodo torna uguale se nulla è cambiato),
+    ``impronta_file`` i byte del file conservato.
     """
+
+    ORIGINE_PAGINA = "pagina"
+    ORIGINE_INVIO = "invio"
+    ORIGINI = [(ORIGINE_PAGINA, "Scaricato dalla pagina"), (ORIGINE_INVIO, "Invio programmato")]
 
     codice = models.CharField(max_length=32)
     titolo = models.CharField(max_length=200)
@@ -834,6 +845,15 @@ class ReportProdotto(models.Model):
     impronta = models.CharField(max_length=64)
     creato_il = models.DateTimeField(auto_now_add=True)
     creato_da = models.CharField(max_length=150, blank=True, default="")
+    origine = models.CharField(max_length=10, choices=ORIGINI, default=ORIGINE_PAGINA)
+    destinatari = models.CharField(max_length=1000, blank=True, default="")
+    file = models.FileField(
+        upload_to=_percorso_report, blank=True, max_length=500,
+        storage=PrivateAttachmentStorage(download_hint="Scarica dal Registro accessi › Report › Report prodotti."),
+    )
+    impronta_file = models.CharField(max_length=64, blank=True, default="")
+    dimensione = models.IntegerField(default=0)
+    file_tolto_il = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-creato_il", "-id"]
@@ -842,3 +862,34 @@ class ReportProdotto(models.Model):
 
     def __str__(self):
         return f"{self.titolo} {self.dal:%d/%m/%Y}-{self.al:%d/%m/%Y}"
+
+
+class InvioReport(models.Model):
+    """Invio programmato di un report del Registro accessi (spento di serie).
+
+    Ogni mattina ``tasks.run_report_programmati`` manda, per ogni invio acceso, il report dell'ultimo periodo
+    chiuso della sua frequenza (settimana, mese, trimestre, anno) se non è già stato mandato (``ultimo_al``).
+    """
+
+    FREQUENZE = [("settimana", "Ogni settimana"), ("mese", "Ogni mese"), ("trimestre", "Ogni trimestre"),
+                 ("anno", "Ogni anno")]
+    FORMATI = [("pdf", "PDF"), ("xlsx", "Excel"), ("zip", "Zip")]
+
+    codice = models.CharField(max_length=32, unique=True)
+    attivo = models.BooleanField(default=False)
+    frequenza = models.CharField(max_length=10, choices=FREQUENZE, default="mese")
+    formato = models.CharField(max_length=8, choices=FORMATI, default="pdf")
+    destinatari = models.TextField(blank=True, default="")
+    ultimo_al = models.DateField(null=True, blank=True)
+    ultimo_invio_il = models.DateTimeField(null=True, blank=True)
+    ultimo_esito = models.CharField(max_length=500, blank=True, default="")
+    aggiornato_il = models.DateTimeField(auto_now=True)
+    aggiornato_da = models.CharField(max_length=150, blank=True, default="")
+
+    class Meta:
+        ordering = ["codice"]
+        verbose_name = "Invio programmato di un report"
+        verbose_name_plural = "Invii programmati dei report"
+
+    def __str__(self):
+        return f"Invio {self.codice} ({self.get_frequenza_display().lower()})"

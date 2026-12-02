@@ -48,3 +48,13 @@ def run_riepiloghi() -> dict:
     if not Impostazioni.corrente().attivo:
         return {"attivo": False}
     return riepiloghi.calcola_mancanti()
+
+
+def run_report_programmati() -> dict:
+    """``registro_log_report`` (ogni mattina): invii programmati dei report accesi e pulizia dei file vecchi."""
+    from registro_log import reportistica
+    from registro_log.models import Impostazioni
+
+    if not Impostazioni.corrente().attivo:
+        return {"attivo": False}
+    return reportistica.invia_programmati()

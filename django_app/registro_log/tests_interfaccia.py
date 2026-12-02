@@ -15,7 +15,7 @@ from unittest import mock
 from urllib.parse import urlsplit
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -43,6 +43,8 @@ def _utente(nome, **kw):
 class _Base(TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="reglog-ui-"))
+        self._privati = override_settings(PRIVATE_ATTACHMENTS_ROOT=self.tmp / "privati")
+        self._privati.enable()
         imp = Impostazioni.corrente()
         imp.cartella_archivio = str(self.tmp)
         imp.save()
@@ -64,6 +66,7 @@ class _Base(TestCase):
                                       ip_origine="10.9.9.9", descrizione="Accesso al dominio", fonte_id=self.fonte.pk)
 
     def tearDown(self):
+        self._privati.disable()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def pulita(self, r, nome=""):
@@ -203,7 +206,7 @@ class ReportTests(_Base):
         self.assertEqual(len({p.impronta for p in falliti}), 1)  # stesso periodo, stesso contenuto, stessa impronta
         self.assertTrue(ConsultazioneDaArchiviare.objects.filter(azione="registro_log_report").exists())
         v = self.client.get(reverse("security:registro_log_report_scarica", args=["verifica"]), {"al": al})
-        self.assertEqual(v.status_code, 302)
+        self.assertEqual(v["Content-Type"], "application/pdf")
         self.assertEqual(self.client.get(reverse("security:registro_log_report_scarica", args=["nessuno"])).status_code, 404)
 
     def test_pacchetto_per_l_auditor(self):

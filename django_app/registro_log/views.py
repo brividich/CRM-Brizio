@@ -838,68 +838,98 @@ def verifica(request):
 
 
 def report_pagina(request):
-    """Un periodo, nove report: PDF ed Excel con filtri, stato dei sigilli e impronta; archivio dei prodotti."""
+    """Un periodo (mese, trimestre, anno o dal/al), nove report in PDF ed Excel, invio programmato, report prodotti."""
     from . import reportistica
-    from .models import ReportProdotto
+    from .models import InvioReport, ReportProdotto
 
-    dal, al = reportistica.periodo_da(request.GET)
+    p = reportistica.scelta_periodo(request.GET)
+    dal, al = p["dal"], p["al"]
     puo = _puo_configurare(request)
-    oggi = timezone.localdate()
-    inizio_mese = oggi.replace(day=1)
-    fine_mese_scorso = inizio_mese - timedelta(days=1)
-    scorciatoie = [
-        ("Ultimi 30 giorni", oggi - timedelta(days=29), oggi),
-        ("Mese scorso", fine_mese_scorso.replace(day=1), fine_mese_scorso),
-        ("Mese in corso", inizio_mese, oggi),
-        (f"Anno {oggi.year}", date(oggi.year, 1, 1), oggi),
-        (f"Anno {oggi.year - 1}", date(oggi.year - 1, 1, 1), date(oggi.year - 1, 12, 31)),
-    ]
     conteggi = reportistica.conteggi(dal, al)
-    elenco = [{"r": r, "n": conteggi.get(r.codice), "permesso": puo or not r.solo_chi_configura}
+    invii = {i.codice: i for i in reportistica.invii()}
+    elenco = [{"r": r, "n": conteggi.get(r.codice), "permesso": puo or not r.solo_chi_configura, "invio": invii[r.codice]}
               for r in reportistica.REPORT]
+    sigilli = reportistica.sigilli_periodo(dal, al)
+    prodotti = list(ReportProdotto.objects.all()[:30])
+    for rp in prodotti:
+        rep = reportistica.PER_CODICE.get(rp.codice)
+        rp.scaricabile = bool(rp.file) and rep is not None and (puo or not rep.solo_chi_configura)
     return render(request, "registro_log/report.html", {
-        "dal": dal, "al": al, "oggi": oggi, "elenco": elenco, "puo_configurare": puo,
-        "scorciatoie": [{"etichetta": e, "dal": d, "al": a, "attiva": (d, a) == (dal, al)} for e, d, a in scorciatoie],
-        "sigilli": reportistica.sigilli_periodo(dal, al), "prodotti": ReportProdotto.objects.all()[:30],
-        "limite": reportistica.LIMITE,
+        "p": p, "dal": dal, "al": al, "oggi": timezone.localdate(), "tipi_periodo": reportistica.TIPI_PERIODO,
+        "elenco": elenco, "puo_configurare": puo, "sigilli": sigilli,
+        "sigilli_problemi": [x for x in sigilli["per_flusso"] if not x["ok"]],
+        "prodotti": prodotti, "limite": reportistica.LIMITE,
+        "frequenze": InvioReport.FREQUENZE, "invii_accesi": sum(1 for x in elenco if x["invio"].attivo),
+        "mesi_file": reportistica.mesi_file(),
     })
 
 
 def report_scarica(request, codice: str):
+    """Produce il report, lo conserva in :class:`ReportProdotto` (file nello storage privato) e lo scarica."""
     from . import reportistica
-    from .models import ReportProdotto
 
     rep = reportistica.PER_CODICE.get(codice)
     if rep is None:
         raise Http404
     if rep.solo_chi_configura and not _puo_configurare(request):
         return _nego()
-    dal, al = reportistica.periodo_da(request.GET)
+    p = reportistica.scelta_periodo(request.GET)
     utente = _utente(request)
-    nome = f"registro-{codice}-{dal:%Y%m%d}-{al:%Y%m%d}"
-    if codice == "verifica":
-        return redirect(reverse("security:registro_log_verifica") + f"?anno={al.year}&pdf=1")
-    if codice == "pacchetto":
-        dati, impronta, righe = reportistica.pacchetto(dal, al, utente)
-        formato, filtri = "zip", f"Periodo: dal {dal:%d/%m/%Y} al {al:%d/%m/%Y}"
-        resp = HttpResponse(dati, content_type="application/zip")
-        resp["Content-Disposition"] = f'attachment; filename="{nome}.zip"'
-    else:
-        formato = "xlsx" if request.GET.get("formato") == "xlsx" else "pdf"
-        r = reportistica.calcola(codice, dal, al)
-        impronta, righe, filtri = r["impronta"], r["totale"], r["filtri"]
-        if formato == "xlsx":
-            from core.excel_export import XLSX_CONTENT_TYPE
-
-            resp = HttpResponse(reportistica.xlsx(r, utente), content_type=XLSX_CONTENT_TYPE)
-        else:
-            resp = HttpResponse(reportistica.pdf(r, utente), content_type="application/pdf")
-        resp["Content-Disposition"] = f'attachment; filename="{nome}.{formato}"'
-    ReportProdotto.objects.create(codice=codice, titolo=rep.titolo, dal=dal, al=al, formato=formato, righe=righe,
-                                  filtri=filtri[:500], impronta=impronta, creato_da=utente)
-    consultazioni.registra(request, "registro_log_report", {"report": codice, "formato": formato, "dal": str(dal),
-                                                            "al": str(al), "righe": righe, "impronta": impronta})
+    prodotto = reportistica.produci(codice, p["dal"], p["al"], request.GET.get("formato") or rep.formati[0], utente,
+                                    p["etichetta"])
+    rp = reportistica.salva(prodotto, utente)
+    consultazioni.registra(request, "registro_log_report", {
+        "report": codice, "formato": prodotto["formato"], "dal": str(p["dal"]), "al": str(p["al"]),
+        "periodo": p["etichetta"], "righe": prodotto["righe"], "impronta": prodotto["impronta"], "prodotto": rp.pk})
+    resp = HttpResponse(prodotto["dati"], content_type=prodotto["content_type"])
+    resp["Content-Disposition"] = f'attachment; filename="{prodotto["nome"]}"'
     return resp
+
+
+def report_prodotto_scarica(request, pk: int):
+    """Riscarica il file conservato di un report prodotto (stessi permessi del report)."""
+    from . import reportistica
+    from .models import ReportProdotto
+
+    rp = get_object_or_404(ReportProdotto, pk=pk)
+    rep = reportistica.PER_CODICE.get(rp.codice)
+    if rep is None or (rep.solo_chi_configura and not _puo_configurare(request)):
+        return _nego()
+    if not rp.file:
+        raise Http404("Il file di questo report non è più conservato: rigeneralo dallo stesso periodo.")
+    consultazioni.registra(request, "registro_log_report_riscaricato", {
+        "report": rp.codice, "prodotto": rp.pk, "dal": str(rp.dal), "al": str(rp.al), "impronta_file": rp.impronta_file})
+    nome = reportistica.nome_file(rp.codice, rp.dal, rp.al, rp.formato)
+    return FileResponse(rp.file.open("rb"), as_attachment=True, filename=nome,
+                        content_type=reportistica.CONTENT_TYPE.get(rp.formato, "application/octet-stream"))
+
+
+@require_POST
+def report_invio(request, codice: str):
+    """Salva l'invio programmato di un report (solo chi configura il SOC)."""
+    from . import reportistica
+    from .forms import InvioReportForm
+    from .models import InvioReport
+
+    if codice not in reportistica.PER_CODICE:
+        raise Http404
+    if not _puo_configurare(request):
+        return _nego()
+    inv = InvioReport.objects.filter(codice=codice).first() or InvioReport(codice=codice)
+    form = InvioReportForm(request.POST, instance=inv, prefix=codice)
+    titolo = reportistica.PER_CODICE[codice].titolo
+    if form.is_valid():
+        inv = form.save(commit=False)
+        inv.aggiornato_da = _utente(request)
+        inv.save()
+        consultazioni.registra(request, "registro_log_report_invio", {
+            "report": codice, "attivo": inv.attivo, "frequenza": inv.frequenza, "formato": inv.formato,
+            "destinatari": reportistica.destinatari_invio(codice, inv.destinatari)[0]})
+        messages.success(request, f"Invio di «{titolo}» {'acceso' if inv.attivo else 'spento'}.")
+    else:
+        errori = "; ".join(e for lista in form.errors.values() for e in lista)
+        messages.error(request, f"Invio di «{titolo}» non salvato: {errori}")
+    return redirect(reverse("security:registro_log_report") + "#invii")
 
 
 # ── Conformità ───────────────────────────────────────────────────────────────

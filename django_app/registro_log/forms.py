@@ -5,7 +5,16 @@ import ipaddress
 from django import forms
 
 from . import regole
-from .models import AmministratoreSistema, ApparatoInfra, FonteLog, Impostazioni, Indagine, ProvaRipristino, VerificaAnnuale
+from .models import (
+    AmministratoreSistema,
+    ApparatoInfra,
+    FonteLog,
+    Impostazioni,
+    Indagine,
+    InvioReport,
+    ProvaRipristino,
+    VerificaAnnuale,
+)
 
 
 class _Data(forms.DateInput):
@@ -312,3 +321,32 @@ class ProvaRipristinoForm(forms.ModelForm):
         if valore > timezone.localdate():
             raise forms.ValidationError("La data non può essere nel futuro.")
         return valore
+
+
+class InvioReportForm(forms.ModelForm):
+    """Invio programmato di un report: acceso, frequenza, formato, destinatari (Report › Invio programmato)."""
+
+    class Meta:
+        model = InvioReport
+        fields = ["attivo", "frequenza", "formato", "destinatari"]
+        labels = {"attivo": "Acceso", "frequenza": "Frequenza", "formato": "Formato", "destinatari": "Destinatari"}
+
+    def clean_formato(self):
+        from . import reportistica
+
+        formato = self.cleaned_data["formato"]
+        formati = reportistica.PER_CODICE[self.instance.codice].formati
+        return formato if formato in formati else formati[0]
+
+    def clean(self):
+        from . import reportistica
+
+        dati = super().clean()
+        validi, scartati = reportistica.destinatari_invio(self.instance.codice, dati.get("destinatari", ""))
+        if scartati:
+            perche = ("non validi o di amministratori di sistema" if reportistica.PER_CODICE[self.instance.codice].controlla_ads
+                      else "non validi")
+            self.add_error("destinatari", f"Indirizzi {perche}: {', '.join(scartati)}.")
+        if dati.get("attivo") and not validi:
+            self.add_error("destinatari", "Per accendere l'invio serve almeno un destinatario.")
+        return dati

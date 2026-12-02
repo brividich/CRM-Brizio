@@ -355,9 +355,14 @@ def requisiti(f: dict | None = None) -> list[dict]:
                    if sfasati else f"{len(tab)} fonti misurate, tutte entro {orologi.SOGLIA_S} s."),
                   _url("registro_log_conformita", "orologi"))
     ultimo_report = ReportProdotto.objects.order_by("-creato_il").first()
+    from .models import InvioReport
+
+    invii_accesi = InvioReport.objects.filter(attivo=True).count()
     out["R15"] = (OK if ultimo_report and ultimo_report.creato_il >= ora - timedelta(days=365) else INFO,
-                  f"Ultimo report prodotto il {timezone.localtime(ultimo_report.creato_il):%d/%m/%Y}." if ultimo_report
-                  else "Nessun report ancora prodotto.", _url("registro_log_report"))
+                  (f"Ultimo report prodotto il {timezone.localtime(ultimo_report.creato_il):%d/%m/%Y}." if ultimo_report
+                   else "Nessun report ancora prodotto.")
+                  + (f" Invii programmati accesi: {invii_accesi}." if invii_accesi else " Nessun invio programmato acceso."),
+                  _url("registro_log_report"))
     out["R16"] = (OK, "Scheda pronta da riportare nel registro dei trattamenti del titolare.",
                   _url("registro_log_conservazione", "trattamento"))
     bk = backup()

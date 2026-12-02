@@ -1,8 +1,11 @@
 """Report del Registro accessi (PROGETTO §5, R15): un periodo, nove report, PDF ed Excel con impronta.
 
-Ogni report è una funzione ``(dal, al) -> {"colonne", "righe", "note"}``; :func:`calcola` aggiunge filtri,
-stato dei sigilli del periodo e impronta SHA-256 del contenuto, così il PDF, l'Excel e il pacchetto per
-l'auditor portano gli stessi numeri. Ogni download resta in :class:`ReportProdotto` e nelle consultazioni.
+Ogni report tabellare è una funzione ``(dal, al) -> {"colonne", "righe", "note"}``; :func:`calcola` aggiunge
+periodo, filtri, stato dei sigilli del periodo per flusso e impronta SHA-256 del contenuto, così il PDF,
+l'Excel, l'invio programmato e il pacchetto per l'auditor portano gli stessi numeri.
+
+Un solo punto per produrre un file (:func:`produci`) e uno per conservarlo (:func:`salva`): il file resta
+nello storage privato cifrato in :class:`ReportProdotto`. Chi lo produce passa da ``consultazioni.registra``.
 
 I report sugli eventi leggono il catalogo **con** gli eventi silenziati (completezza) e **senza** file,
 stampe e USB (quelli restano nelle indagini); il limite di righe è scritto in testa al file.
@@ -12,13 +15,17 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import logging
 import zipfile
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
+from urllib.parse import urlencode
 
 from django.utils import timezone
 
 from . import archivio, flussi, regole, sezioni
+
+logger = logging.getLogger(__name__)
 
 LIMITE = 5000
 
@@ -29,21 +36,33 @@ class Report:
     titolo: str
     contenuto: str
     solo_chi_configura: bool = False
+    formati: tuple = ("pdf", "xlsx")
+    # Il report controlla gli amministratori: l'invio programmato rifiuta i loro indirizzi.
+    controlla_ads: bool = False
 
 
 REPORT = (
     Report("falliti", "Accessi non riusciti", "Tentativi falliti e account bloccati su dispositivi, server, apparati, SQL Server e Microsoft 365."),
-    Report("ads", "Attività degli amministratori", "Tutto ciò che hanno fatto gli account privilegiati e gli amministratori di sistema nominati."),
-    Report("privilegi", "Modifiche ad account e gruppi privilegiati", "Account creati, eliminati, modificati; gruppi di amministratori, GPO, criteri del dominio."),
+    Report("ads", "Attività degli amministratori", "Tutto ciò che hanno fatto gli account privilegiati e gli amministratori di sistema nominati.", controlla_ads=True),
+    Report("privilegi", "Modifiche ad account e gruppi privilegiati", "Account creati, eliminati, modificati; gruppi di amministratori, GPO, criteri del dominio.", controlla_ads=True),
     Report("share", "Share negate", "Accessi negati alle cartelle condivise, per persona e cartella."),
-    Report("integrita", "Integrità e continuità dell'archivio", "Sigilli per giorno e flusso, verifiche, copie e interruzioni della raccolta."),
-    Report("consultazioni", "Chi ha consultato il registro", "Ricerche, eventi aperti, export, download e modifiche al registro.", True),
+    Report("integrita", "Integrità e continuità dell'archivio", "Sigilli per giorno e flusso, verifiche, copie e interruzioni della raccolta.", controlla_ads=True),
+    Report("consultazioni", "Chi ha consultato il registro", "Ricerche, eventi aperti, export, download e modifiche al registro.", True, controlla_ads=True),
     Report("conservazione", "Conservazione e cancellazioni", "Durata per flusso, giorni eliminati a fine conservazione, operazioni di manutenzione."),
-    Report("verifica", "Verifica annuale degli amministratori", "Verbale del Garante §4.4 per l'anno della fine del periodo."),
-    Report("pacchetto", "Pacchetto per l'auditor (zip)", "Tutti i report del periodo in PDF ed Excel, i sigilli e l'elenco delle impronte.", True),
+    Report("verifica", "Verifica annuale degli amministratori", "Verbale del Garante §4.4 dell'anno in cui finisce il periodo, dai riepiloghi mensili dell'archivio.", controlla_ads=True),
+    Report("pacchetto", "Pacchetto per l'auditor (zip)", "Tutti i report del periodo in PDF ed Excel, i sigilli, l'indice e il file delle impronte.", True, ("zip",), controlla_ads=True),
 )
 PER_CODICE = {r.codice: r for r in REPORT}
 TABELLARI = ("falliti", "ads", "privilegi", "share", "integrita", "consultazioni", "conservazione")
+CONTENT_TYPE = {"pdf": "application/pdf", "zip": "application/zip",
+                "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
+
+
+# ── Periodo ──────────────────────────────────────────────────────────────────
+
+TIPI_PERIODO = (("mese", "Mese"), ("trimestre", "Trimestre"), ("anno", "Anno"), ("personalizzato", "Personalizzato"))
+MESI = ("gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre",
+        "novembre", "dicembre")
 
 
 def limiti(dal: date, al: date) -> tuple[datetime, datetime]:
@@ -51,20 +70,121 @@ def limiti(dal: date, al: date) -> tuple[datetime, datetime]:
     return datetime.combine(dal, time.min, tzinfo=tz), datetime.combine(al + timedelta(days=1), time.min, tzinfo=tz)
 
 
-def periodo_da(get, oggi: date | None = None) -> tuple[date, date]:
-    """Periodo dalla querystring (``dal``/``al`` AAAA-MM-GG), di serie gli ultimi 30 giorni; mai oltre oggi."""
+def _fine_mese(anno: int, mese: int) -> date:
+    return date(anno + (mese == 12), mese % 12 + 1, 1) - timedelta(days=1)
+
+
+def _mese(anno: int, mese: int) -> tuple[date, date, str]:
+    return date(anno, mese, 1), _fine_mese(anno, mese), f"{MESI[mese - 1]} {anno}"
+
+
+def _trimestre(anno: int, t: int) -> tuple[date, date, str]:
+    return date(anno, 3 * t - 2, 1), _fine_mese(anno, 3 * t), f"{t}° trimestre {anno}"
+
+
+def _anno(anno: int) -> tuple[date, date, str]:
+    return date(anno, 1, 1), date(anno, 12, 31), f"anno {anno}"
+
+
+def _ultimi_mesi(oggi: date, quanti: int) -> list[tuple[int, int]]:
+    n = oggi.year * 12 + oggi.month - 1
+    return [((n - i) // 12, (n - i) % 12 + 1) for i in range(quanti)]
+
+
+def _ultimi_trimestri(anno: int, t: int, quanti: int) -> list[tuple[int, int]]:
+    out = []
+    for _ in range(quanti):
+        out.append((anno, t))
+        anno, t = (anno, t - 1) if t > 1 else (anno - 1, 4)
+    return out
+
+
+def scelta_periodo(get, oggi: date | None = None) -> dict:
+    """Il periodo unico della pagina Report: mese, trimestre, anno o dal/al personalizzato.
+
+    Querystring: ``periodo=mese&mese=AAAA-MM`` · ``periodo=trimestre&trimestre=AAAA-T`` · ``periodo=anno&anno=AAAA``
+    · ``periodo=personalizzato&dal=AAAA-MM-GG&al=AAAA-MM-GG`` (solo ``dal``/``al`` vale come personalizzato).
+    Di serie il mese in corso. La fine non va mai oltre oggi; un periodo nel futuro torna a quello in corso.
+    """
     oggi = oggi or timezone.localdate()
+    tipo = get.get("periodo") or ("personalizzato" if (get.get("dal") or get.get("al")) else "mese")
+    if tipo not in dict(TIPI_PERIODO):
+        tipo = "mese"
+    trimestre_oggi = (oggi.month - 1) // 3 + 1
     try:
-        al = date.fromisoformat(get.get("al") or "")
-    except ValueError:
+        if tipo == "mese":
+            a, m = (int(x) for x in (get.get("mese") or "").split("-"))
+            dal, al, etichetta = _mese(a, m)
+        elif tipo == "trimestre":
+            a, t = (int(x) for x in (get.get("trimestre") or "").split("-"))
+            if not 1 <= t <= 4:
+                raise ValueError
+            dal, al, etichetta = _trimestre(a, t)
+        elif tipo == "anno":
+            dal, al, etichetta = _anno(int(get.get("anno") or ""))
+        else:
+            raise ValueError
+        if dal > oggi:
+            raise ValueError
+    except (ValueError, TypeError):
+        if tipo == "mese":
+            dal, al, etichetta = _mese(oggi.year, oggi.month)
+        elif tipo == "trimestre":
+            dal, al, etichetta = _trimestre(oggi.year, trimestre_oggi)
+        elif tipo == "anno":
+            dal, al, etichetta = _anno(oggi.year)
+        else:
+            try:
+                al = date.fromisoformat(get.get("al") or "")
+            except ValueError:
+                al = oggi
+            try:
+                dal = date.fromisoformat(get.get("dal") or "")
+            except ValueError:
+                dal = al - timedelta(days=29)
+            al = min(al, oggi)
+            dal = min(dal, al)
+            etichetta = f"dal {dal:%d/%m/%Y} al {al:%d/%m/%Y}"
+    if al > oggi:
         al = oggi
-    try:
-        dal = date.fromisoformat(get.get("dal") or "")
-    except ValueError:
-        dal = al - timedelta(days=29)
-    al = min(al, oggi)
-    dal = min(dal, al)
-    return dal, al
+        etichetta += f" (fino a oggi, {oggi:%d/%m/%Y})"
+    parametri = {"periodo": tipo}
+    if tipo == "mese":
+        parametri["mese"] = f"{dal:%Y-%m}"
+    elif tipo == "trimestre":
+        parametri["trimestre"] = f"{dal.year}-{(dal.month - 1) // 3 + 1}"
+    elif tipo == "anno":
+        parametri["anno"] = str(dal.year)
+    else:
+        parametri.update(dal=dal.isoformat(), al=al.isoformat())
+    return {
+        **parametri, "tipo": tipo, "dal": dal, "al": al, "etichetta": etichetta, "qs": urlencode(parametri),
+        "scelte_mese": [{"valore": f"{a}-{m:02d}", "etichetta": _mese(a, m)[2]} for a, m in _ultimi_mesi(oggi, 24)],
+        "scelte_trimestre": [{"valore": f"{a}-{t}", "etichetta": _trimestre(a, t)[2]} for a, t in
+                             _ultimi_trimestri(oggi.year, trimestre_oggi, 8)],
+        "scelte_anno": [str(oggi.year - i) for i in range(6)],
+    }
+
+
+def periodo_da(get, oggi: date | None = None) -> tuple[date, date]:
+    """(dal, al) della querystring: vedi :func:`scelta_periodo`."""
+    s = scelta_periodo(get, oggi)
+    return s["dal"], s["al"]
+
+
+def periodo_chiuso(frequenza: str, oggi: date) -> tuple[date, date, str]:
+    """L'ultimo periodo chiuso di una frequenza d'invio: la settimana, il mese, il trimestre o l'anno prima di oggi."""
+    if frequenza == "settimana":
+        al = oggi - timedelta(days=oggi.weekday() + 1)
+        dal = al - timedelta(days=6)
+        return dal, al, f"settimana dal {dal:%d/%m/%Y} al {al:%d/%m/%Y}"
+    if frequenza == "trimestre":
+        t = (oggi.month - 1) // 3 + 1
+        return _trimestre(oggi.year, t - 1) if t > 1 else _trimestre(oggi.year - 1, 4)
+    if frequenza == "anno":
+        return _anno(oggi.year - 1)
+    fine = oggi.replace(day=1) - timedelta(days=1)
+    return _mese(fine.year, fine.month)
 
 
 def _ora(v) -> str:
@@ -173,6 +293,9 @@ FUNZIONI = {"falliti": _r_falliti, "ads": _r_ads, "privilegi": _r_privilegi, "sh
             "integrita": _r_integrita, "consultazioni": _r_consultazioni, "conservazione": _r_conservazione}
 
 
+# ── Sigilli del periodo ──────────────────────────────────────────────────────
+
+
 def sigilli_periodo(dal: date, al: date) -> dict:
     """Stato dei sigilli del periodo: un giorno conta una volta con tutti i suoi flussi (``archivio.stato_giorni``)."""
     from .models import SigilloGiorno
@@ -184,7 +307,61 @@ def sigilli_periodo(dal: date, al: date) -> dict:
         "non_integri": sum(1 for g in giorni.values() if g["ok"] is False),
         "da_verificare": sum(1 for g in giorni.values() if g["ok"] is None),
         "con_chiave": SigilloGiorno.objects.filter(giorno__gte=dal, giorno__lte=al, versione=archivio.VERSIONE_HMAC).exists(),
+        "per_flusso": sigilli_per_flusso(dal, al),
     }
+
+
+def sigilli_per_flusso(dal: date, al: date, oggi: date | None = None) -> list[dict]:
+    """Per ogni flusso: giorni sigillati del periodo su quelli attesi, integri, non integri, da verificare,
+    file già eliminati a fine conservazione, sigilli con chiave.
+
+    Attesi: i giorni chiusi (fino a ieri) dal primo sigillo del flusso; per lo storico fino al suo ultimo sigillo.
+    """
+    from django.db.models import Count, Max, Min, Q
+
+    from .models import SigilloGiorno
+
+    oggi = oggi or timezone.localdate()
+    estremi = {r["flusso"]: (r["primo"], r["ultimo"]) for r in
+               SigilloGiorno.objects.values("flusso").annotate(primo=Min("giorno"), ultimo=Max("giorno"))}
+    conti = {r["flusso"]: r for r in SigilloGiorno.objects.filter(giorno__gte=dal, giorno__lte=al).values("flusso").annotate(
+        sigilli=Count("id"), integri=Count("id", filter=Q(verifica_ok=True)),
+        non_integri=Count("id", filter=Q(verifica_ok=False)), da_verificare=Count("id", filter=Q(verifica_ok__isnull=True)),
+        eliminati=Count("id", filter=Q(eliminato_il__isnull=False)),
+        con_chiave=Count("id", filter=Q(versione=archivio.VERSIONE_HMAC)))}
+    out = []
+    for codice in flussi.TUTTI:
+        if codice not in estremi:
+            continue
+        primo, ultimo = estremi[codice]
+        fine = min(al, ultimo if codice == flussi.TUTTO else oggi - timedelta(days=1))
+        attesi = max(0, (fine - max(dal, primo)).days + 1)
+        c = conti.get(codice, {})
+        if not attesi and not c:
+            continue
+        n = c.get("sigilli", 0)
+        if c.get("non_integri"):
+            esito = "NON integro"
+        elif n < attesi:
+            esito = f"mancano {attesi - n} giorni"
+        elif c.get("da_verificare"):
+            esito = "da verificare"
+        else:
+            esito = "integro"
+        out.append({"flusso": codice, "etichetta": flussi.ETICHETTE.get(codice, codice), "attesi": attesi, "sigilli": n,
+                    "integri": c.get("integri", 0), "non_integri": c.get("non_integri", 0),
+                    "da_verificare": c.get("da_verificare", 0), "eliminati": c.get("eliminati", 0),
+                    "con_chiave": c.get("con_chiave", 0), "esito": esito, "ok": esito == "integro"})
+    return out
+
+
+COLONNE_SIGILLI = ["Flusso", "Giorni sigillati", "Attesi", "Integri", "Non integri", "Da verificare",
+                   "File eliminati", "Con chiave", "Esito"]
+
+
+def righe_sigilli(per_flusso: list[dict]) -> list[list]:
+    return [[x["etichetta"], x["sigilli"], x["attesi"], x["integri"], x["non_integri"], x["da_verificare"],
+             x["eliminati"], x["con_chiave"], x["esito"]] for x in per_flusso]
 
 
 def testo_sigilli(s: dict) -> str:
@@ -198,12 +375,16 @@ def impronta(dati: dict) -> str:
     return hashlib.sha256(testo.encode("utf-8")).hexdigest()
 
 
-def calcola(codice: str, dal: date, al: date) -> dict:
-    """Un report tabellare con filtri, stato dei sigilli e impronta del contenuto."""
+# ── Report tabellari ─────────────────────────────────────────────────────────
+
+
+def calcola(codice: str, dal: date, al: date, etichetta: str = "") -> dict:
+    """Un report tabellare con periodo, filtri, stato dei sigilli per flusso e impronta del contenuto."""
     rep = PER_CODICE[codice]
     dati = FUNZIONI[codice](dal, al)
     totale = dati.get("totale", len(dati["righe"]))
-    filtri = f"Periodo: dal {dal:%d/%m/%Y} al {al:%d/%m/%Y} · {totale} righe"
+    periodo = f"{etichetta} (dal {dal:%d/%m/%Y} al {al:%d/%m/%Y})" if etichetta else f"dal {dal:%d/%m/%Y} al {al:%d/%m/%Y}"
+    filtri = f"{totale} righe"
     if totale > len(dati["righe"]):
         filtri += f" (prime {len(dati['righe'])})"
     if codice in ("falliti", "ads", "privilegi", "share"):
@@ -211,9 +392,10 @@ def calcola(codice: str, dal: date, al: date) -> dict:
     s = sigilli_periodo(dal, al)
     contenuto = {"codice": codice, "dal": dal.isoformat(), "al": al.isoformat(), "colonne": dati["colonne"],
                  "righe": dati["righe"], "note": dati.get("note", [])}
-    return {"report": rep, "codice": codice, "titolo": rep.titolo, "dal": dal, "al": al, "colonne": dati["colonne"],
-            "righe": dati["righe"], "totale": totale, "note": dati.get("note", []), "filtri": filtri, "sigilli": s,
-            "testo_sigilli": testo_sigilli(s), "impronta": impronta(contenuto), "generato_il": timezone.now()}
+    return {"report": rep, "codice": codice, "titolo": rep.titolo, "dal": dal, "al": al, "periodo": periodo,
+            "colonne": dati["colonne"], "righe": dati["righe"], "totale": totale, "note": dati.get("note", []),
+            "filtri": filtri, "sigilli": s, "testo_sigilli": testo_sigilli(s), "impronta": impronta(contenuto),
+            "generato_il": timezone.now()}
 
 
 def conteggi(dal: date, al: date) -> dict:
@@ -235,47 +417,196 @@ def conteggi(dal: date, al: date) -> dict:
     }
 
 
+def _testa(d, r: dict, utente: str) -> None:
+    d.facts([("Periodo", r["periodo"]), ("Filtri", r["filtri"]),
+             ("Generato il", f"{timezone.localtime(r['generato_il']):%d/%m/%Y %H:%M}"), ("Da", utente or "-")])
+
+
+def _piede(d, r: dict) -> None:
+    """In fondo a ogni PDF: sigilli del periodo per flusso e impronta del contenuto."""
+    d.section("Sigilli del periodo e impronta")
+    d.table(COLONNE_SIGILLI, righe_sigilli(r["sigilli"]["per_flusso"]), widths=[3, 1.3, 1, 1, 1, 1.2, 1.2, 1.1, 1.8],
+            empty="Nessun sigillo nel periodo.")
+    d.para(r["testo_sigilli"])
+    d.para(f"Impronta SHA-256 del contenuto: {r['impronta']}")
+
+
 def pdf(r: dict, utente: str = "") -> bytes:
     from security.services.soc_pdf import _Doc
 
-    d = _Doc(f"Registro accessi · {r['titolo']}", f"Dal {r['dal']:%d/%m/%Y} al {r['al']:%d/%m/%Y}", landscape=True)
-    d.facts([("Filtri", r["filtri"]), ("Generato il", f"{timezone.localtime(r['generato_il']):%d/%m/%Y %H:%M}"),
-             ("Da", utente or "-"), ("Sigilli", r["testo_sigilli"])])
+    d = _Doc(f"Registro accessi · {r['titolo']}", r["periodo"], landscape=True)
+    _testa(d, r, utente)
     d.section(r["titolo"])
     d.table(r["colonne"], r["righe"], empty="Nessuna riga nel periodo.")
     if r["note"]:
         d.section("Note")
         for n in r["note"]:
             d.para(n)
-    d.para(f"Impronta SHA-256 del contenuto: {r['impronta']}")
+    _piede(d, r)
     return d.build()
+
+
+def _aggiungi_piede_xlsx(dati: bytes, note: list[str], per_flusso: list[dict], testo: str, impronta_: str) -> bytes:
+    """Sotto la tabella (fuori dal filtro automatico): note, sigilli del periodo per flusso e impronta."""
+    from openpyxl import load_workbook
+    from openpyxl.styles import Font
+
+    from core.excel_export import write_cell, write_row
+
+    wb = load_workbook(io.BytesIO(dati))
+    ws = wb.active
+    r = ws.max_row + 2
+    if note:
+        write_cell(ws, r, 1, "Note").font = Font(bold=True)
+        for n in note:
+            r += 1
+            write_cell(ws, r, 1, n)
+        r += 2
+    write_cell(ws, r, 1, "Sigilli del periodo per flusso").font = Font(bold=True)
+    r += 1
+    for cella in write_row(ws, r, COLONNE_SIGILLI):
+        cella.font = Font(bold=True)
+    for riga in righe_sigilli(per_flusso):
+        r += 1
+        write_row(ws, r, riga)
+    r += 2
+    write_cell(ws, r, 1, testo)
+    write_cell(ws, r + 1, 1, f"Impronta SHA-256 del contenuto: {impronta_}")
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
 
 
 def xlsx(r: dict, utente: str = "") -> bytes:
     from core.excel_export import build_xlsx_bytes
 
-    righe = list(r["righe"])
-    if r["note"]:
-        righe += [[""], ["Note"]] + [[n] for n in r["note"]]
-    righe += [[""], [f"Impronta SHA-256 del contenuto: {r['impronta']}"]]
-    return build_xlsx_bytes(columns=r["colonne"], rows=righe, sheet_title=r["titolo"][:31],
+    dati = build_xlsx_bytes(columns=r["colonne"], rows=r["righe"], sheet_title=r["titolo"][:31],
                             title=f"Registro accessi · {r['titolo']}",
-                            subtitle=f"{r['testo_sigilli']} Generato il {timezone.localtime(r['generato_il']):%d/%m/%Y %H:%M}"
-                                     + (f" da {utente}" if utente else ""),
+                            subtitle=f"Periodo: {r['periodo']} · generato il "
+                                     f"{timezone.localtime(r['generato_il']):%d/%m/%Y %H:%M}" + (f" da {utente}" if utente else ""),
                             filters_label=r["filtri"])
+    return _aggiungi_piede_xlsx(dati, r["note"], r["sigilli"]["per_flusso"], r["testo_sigilli"], r["impronta"])
+
+
+# ── Verifica annuale ─────────────────────────────────────────────────────────
+
+
+def calcola_verifica(al: date) -> tuple[dict, object]:
+    """Riepilogo della verifica annuale dell'anno di ``al`` (somma dei riepiloghi mensili) e verifica registrata."""
+    from . import report
+    from .models import VerificaAnnuale
+
+    return report.riepilogo(al.year), VerificaAnnuale.objects.filter(anno=al.year).first()
 
 
 def verifica_pdf(al: date) -> tuple[bytes, dict]:
     from . import report
-    from .models import VerificaAnnuale
 
-    c = report.riepilogo(al.year)
-    return report.pdf(c, VerificaAnnuale.objects.filter(anno=al.year).first()), c
+    c, v = calcola_verifica(al)
+    return report.pdf(c, v), c
 
 
-def pacchetto(dal: date, al: date, utente: str = "") -> tuple[bytes, str, int]:
-    """Zip per l'auditor: i report tabellari in PDF ed Excel, la verifica annuale, i sigilli del periodo e un
-    MANIFEST con l'impronta di ogni file. Torna (byte, impronta del manifest, righe totali)."""
+def verifica_xlsx(c: dict, utente: str = "") -> bytes:
+    """La verifica annuale in Excel: amministratori nell'anno, poi lista di controllo, mesi, sigilli e impronta."""
+    from core.excel_export import build_xlsx_bytes
+
+    from . import report
+
+    righe = [[x["nome"], x["account"], x["tipo"], x["nominato_il"], x["revocato_il"], "sì" if x["nomina"] else "no",
+              x["accessi"], x["fuori_orario"], x["falliti"], x["modifiche"], x["sistemi"]] for x in c["amministratori"]]
+    dati = build_xlsx_bytes(
+        columns=["Nome", "Account", "Tipo", "Nominato il", "Revocato il", "Nomina", "Accessi", "Fuori orario",
+                 "Non riusciti", "Modifiche", "Sistemi più usati"],
+        rows=righe, sheet_title=f"Verifica {c['anno']}", title=f"Verifica annuale degli amministratori · {c['anno']}",
+        subtitle=f"Generato il {timezone.localtime(c['generato_il']):%d/%m/%Y %H:%M}" + (f" da {utente}" if utente else ""),
+        filters_label=f"Anno {c['anno']} · numeri dai riepiloghi mensili dell'archivio")
+    note = [f"{'OK' if x['ok'] else 'Da vedere'} · {x['voce']}: {x['nota']}" for x in c["controlli"]]
+    note += [f"{m['mese']}: {m['fonte']}" for m in report.mesi_dettaglio(c)]
+    per_flusso = sigilli_per_flusso(date(c["anno"], 1, 1), min(date(c["anno"], 12, 31), timezone.localdate()))
+    s = c["archivio"]
+    testo = f"Archivio: {s['giorni_sigillati']} giorni sigillati su {s['giorni_attesi']}, {s['verificati_ok']} verificati integri."
+    return _aggiungi_piede_xlsx(dati, note, per_flusso, testo, c["impronta"])
+
+
+# ── Produzione, archivio dei report prodotti ────────────────────────────────
+
+
+def nome_file(codice: str, dal: date, al: date, formato: str) -> str:
+    return f"registro-{codice}-{dal:%Y%m%d}-{al:%Y%m%d}.{formato}"
+
+
+def produci(codice: str, dal: date, al: date, formato: str = "pdf", utente: str = "", etichetta: str = "") -> dict:
+    """L'unico punto che costruisce il file di un report: torna byte, nome, tipo, impronta, righe e filtri."""
+    rep = PER_CODICE[codice]
+    if formato not in rep.formati:
+        formato = rep.formati[0]
+    if codice == "pacchetto":
+        dati, impronta_, righe = pacchetto(dal, al, utente, etichetta)
+        filtri = f"Periodo: {etichetta + ' ' if etichetta else ''}dal {dal:%d/%m/%Y} al {al:%d/%m/%Y}"
+    elif codice == "verifica":
+        c, v = calcola_verifica(al)
+        from . import report
+
+        dati = report.pdf(c, v) if formato == "pdf" else verifica_xlsx(c, utente)
+        impronta_, righe = c["impronta"], len(c["amministratori"])
+        filtri = f"Anno {al.year} · numeri dai riepiloghi mensili dell'archivio"
+    else:
+        r = calcola(codice, dal, al, etichetta)
+        dati = xlsx(r, utente) if formato == "xlsx" else pdf(r, utente)
+        impronta_, righe, filtri = r["impronta"], r["totale"], f"Periodo: {r['periodo']} · {r['filtri']}"
+    return {"codice": codice, "titolo": rep.titolo, "dal": dal, "al": al, "formato": formato, "dati": dati,
+            "nome": nome_file(codice, al.replace(month=1, day=1) if codice == "verifica" else dal, al, formato),
+            "content_type": CONTENT_TYPE[formato], "impronta": impronta_, "righe": righe, "filtri": filtri}
+
+
+def salva(p: dict, utente: str = "", origine: str = "pagina", destinatari=()) -> "ReportProdotto":  # noqa: F821
+    """Conserva il report prodotto: riga con le impronte e file nello storage privato cifrato."""
+    from django.core.files.base import ContentFile
+
+    from .models import ReportProdotto
+
+    rp = ReportProdotto(codice=p["codice"], titolo=p["titolo"], dal=p["dal"], al=p["al"], formato=p["formato"],
+                        righe=p["righe"], filtri=p["filtri"][:500], impronta=p["impronta"], creato_da=utente[:150],
+                        origine=origine, destinatari=", ".join(destinatari)[:1000],
+                        impronta_file=hashlib.sha256(p["dati"]).hexdigest(), dimensione=len(p["dati"]))
+    try:
+        rp.file.save(p["nome"], ContentFile(p["dati"]), save=False)
+    except Exception:  # noqa: BLE001 - il download non si ferma: resta la riga con le impronte
+        logger.exception("Registro accessi: file del report %s non salvato", p["nome"])
+    rp.save()
+    return rp
+
+
+def mesi_file(imp=None) -> int:
+    """Per quanti mesi si tengono i file dei report prodotti: quanto il flusso amministratori."""
+    return flussi.mesi(flussi.ADS, imp)
+
+
+def pulisci_file(oggi: date | None = None) -> int:
+    """Toglie i file dei report più vecchi della conservazione del flusso amministratori; righe e impronte restano."""
+    from .models import ReportProdotto
+
+    oggi = oggi or timezone.localdate()
+    limite = flussi.limite(flussi.ADS, oggi)
+    tolti = 0
+    for rp in ReportProdotto.objects.filter(creato_il__date__lt=limite, file_tolto_il__isnull=True).exclude(file=""):
+        try:
+            rp.file.delete(save=False)
+        except Exception:  # noqa: BLE001 - si riprova il giorno dopo
+            logger.exception("Registro accessi: file del report %s non tolto", rp.pk)
+            continue
+        ReportProdotto.objects.filter(pk=rp.pk).update(file="", file_tolto_il=timezone.now())
+        tolti += 1
+    return tolti
+
+
+# ── Pacchetto per l'auditor ──────────────────────────────────────────────────
+
+
+def pacchetto(dal: date, al: date, utente: str = "", etichetta: str = "") -> tuple[bytes, str, int]:
+    """Zip per l'auditor: i report tabellari in PDF ed Excel, la verifica annuale, i sigilli del periodo,
+    l'indice (INDICE.txt), le impronte (SHA256SUMS.txt, formato di ``sha256sum -c``) e MANIFEST.json.
+    Torna (byte, impronta del manifest, righe totali)."""
     from .models import SigilloGiorno
 
     buf = io.BytesIO()
@@ -286,17 +617,111 @@ def pacchetto(dal: date, al: date, utente: str = "") -> tuple[bytes, str, int]:
             manifest.append({"file": nome, "sha256": hashlib.sha256(dati).hexdigest(), "contenuto": descrizione})
 
         for codice in TABELLARI:
-            r = calcola(codice, dal, al)
+            r = calcola(codice, dal, al, etichetta)
             righe += r["totale"]
-            aggiungi(f"{codice}.pdf", pdf(r, utente), f"{r['titolo']} (impronta del contenuto {r['impronta']})")
-            aggiungi(f"{codice}.xlsx", xlsx(r, utente), r["titolo"])
-        dati_verifica, c = verifica_pdf(al)
-        aggiungi(f"verifica-{al.year}.pdf", dati_verifica, f"Verifica annuale {al.year} (impronta {c['impronta']})")
+            aggiungi(f"{codice}.pdf", pdf(r, utente), f"{r['titolo']}, {r['totale']} righe (impronta del contenuto {r['impronta']})")
+            aggiungi(f"{codice}.xlsx", xlsx(r, utente), f"{r['titolo']} in Excel")
+        c, v = calcola_verifica(al)
+        from . import report
+
+        aggiungi(f"verifica-{al.year}.pdf", report.pdf(c, v), f"Verifica annuale {al.year} (impronta {c['impronta']})")
+        aggiungi(f"verifica-{al.year}.xlsx", verifica_xlsx(c, utente), f"Verifica annuale {al.year} in Excel")
         sigilli = [json.loads(archivio.meta_sigillo(s)) for s in
                    SigilloGiorno.objects.filter(giorno__gte=dal, giorno__lte=al).order_by("giorno", "flusso")]
         aggiungi("sigilli.json", json.dumps(sigilli, ensure_ascii=False, indent=2).encode("utf-8"),
                  f"{len(sigilli)} sigilli del periodo, con le regole per verificarli")
-        testo = json.dumps({"periodo": {"dal": dal.isoformat(), "al": al.isoformat()}, "generato_il": timezone.now().isoformat(),
-                            "da": utente, "file": manifest}, ensure_ascii=False, indent=2).encode("utf-8")
+        ora = timezone.localtime()
+        periodo = f"{etichetta + ' ' if etichetta else ''}dal {dal:%d/%m/%Y} al {al:%d/%m/%Y}"
+        indice = ["Registro accessi - pacchetto per l'auditor", f"Periodo: {periodo}",
+                  f"Generato il {ora:%d/%m/%Y %H:%M}" + (f" da {utente}" if utente else ""), "",
+                  "Contenuto:"] + [f"- {m['file']}: {m['contenuto']}" for m in manifest] + [
+                  "", "SHA256SUMS.txt: impronta SHA-256 di ogni file (controllo: sha256sum -c SHA256SUMS.txt).",
+                  "MANIFEST.json: lo stesso elenco in JSON, con periodo e autore.",
+                  "Ogni PDF ed Excel porta in fondo lo stato dei sigilli del periodo per flusso e l'impronta del contenuto."]
+        z.writestr("INDICE.txt", "\n".join(indice) + "\n")
+        z.writestr("SHA256SUMS.txt", "".join(f"{m['sha256']}  {m['file']}\n" for m in manifest))
+        testo = json.dumps({"periodo": {"dal": dal.isoformat(), "al": al.isoformat(), "etichetta": etichetta},
+                            "generato_il": timezone.now().isoformat(), "da": utente, "file": manifest},
+                           ensure_ascii=False, indent=2).encode("utf-8")
         z.writestr("MANIFEST.json", testo)
     return buf.getvalue(), hashlib.sha256(testo).hexdigest(), righe
+
+
+# ── Invio programmato ────────────────────────────────────────────────────────
+
+
+def invii() -> list:
+    """Un invio per ogni report (spento finché non lo si accende), nell'ordine della pagina."""
+    from .models import InvioReport
+
+    esistenti = {i.codice: i for i in InvioReport.objects.all()}
+    return [esistenti.get(r.codice) or InvioReport(codice=r.codice) for r in REPORT]
+
+
+def destinatari_invio(codice: str, testo: str) -> tuple[list[str], list[str]]:
+    """(destinatari validi, scartati). Per i report che controllano gli amministratori i loro indirizzi si scartano."""
+    from . import ricevute
+
+    tutti = ricevute.leggi_indirizzi(testo)
+    scartati = set(ricevute.indirizzi_non_validi(tutti))
+    if PER_CODICE[codice].controlla_ads:
+        scartati |= set(ricevute.indirizzi_di_amministratori(tutti))
+    return [i for i in tutti if i not in scartati], sorted(scartati)
+
+
+def invia(inv, oggi: date | None = None) -> dict:
+    """Manda il report dell'ultimo periodo chiuso della frequenza, se non già mandato. Messaggio costruito qui
+    (non con ``send_hub_mail``): le regole dei flussi mail non devono poter aggiungere destinatari."""
+    from django.conf import settings
+    from django.core.mail import EmailMultiAlternatives
+
+    from core.email_utils import email_facts_table, render_hub_email_html
+
+    from . import consultazioni
+    from .models import InvioReport
+
+    oggi = oggi or timezone.localdate()
+    dal, al, etichetta = periodo_chiuso(inv.frequenza, oggi)
+    if inv.ultimo_al and inv.ultimo_al >= al:
+        return {"codice": inv.codice, "inviato": False, "motivo": "già mandato"}
+    a, scartati = destinatari_invio(inv.codice, inv.destinatari)
+    if not a:
+        InvioReport.objects.filter(pk=inv.pk).update(ultimo_esito="Non inviato: nessun destinatario valido."
+                                                     + (f" Scartati: {', '.join(scartati)}." if scartati else ""))
+        return {"codice": inv.codice, "inviato": False, "motivo": "nessun destinatario valido", "scartati": scartati}
+    p = produci(inv.codice, dal, al, inv.formato, "invio programmato", etichetta)
+    oggetto = f"Registro accessi: {p['titolo']} · {etichetta}"
+    fatti = [("Report", p["titolo"]), ("Periodo", f"{etichetta} (dal {dal:%d/%m/%Y} al {al:%d/%m/%Y})"),
+             ("Righe", str(p["righe"])), ("Impronta SHA-256 del contenuto", p["impronta"])]
+    testo = ("Invio programmato del Registro accessi di NOVICROM HUB.\n\n"
+             + "\n".join(f"{k}: {v}" for k, v in fatti)
+             + "\n\nIl file allegato porta in fondo lo stato dei sigilli del periodo per flusso.")
+    html = render_hub_email_html("<p>Invio programmato del Registro accessi.</p>" + email_facts_table(fatti)
+                                 + "<p>Il file allegato porta in fondo lo stato dei sigilli del periodo per flusso.</p>",
+                                 title=p["titolo"], email_type="Registro accessi")
+    msg = EmailMultiAlternatives(oggetto, testo, getattr(settings, "DEFAULT_FROM_EMAIL", None) or None, a)
+    msg.attach_alternative(html, "text/html")
+    msg.attach(p["nome"], p["dati"], p["content_type"])
+    try:
+        msg.send()
+    except Exception as exc:  # noqa: BLE001 - si riprova il giorno dopo dallo stesso periodo
+        InvioReport.objects.filter(pk=inv.pk).update(ultimo_esito=f"Invio non riuscito: {exc}"[:500])
+        logger.exception("Registro accessi: invio programmato %s non riuscito", inv.codice)
+        return {"codice": inv.codice, "inviato": False, "motivo": str(exc)[:200]}
+    rp = salva(p, "invio programmato", "invio", a)
+    InvioReport.objects.filter(pk=inv.pk).update(
+        ultimo_al=al, ultimo_invio_il=timezone.now(),
+        ultimo_esito=(f"Inviato a {len(a)} destinatari: {etichetta}."
+                      + (f" Scartati: {', '.join(scartati)}." if scartati else ""))[:500])
+    consultazioni.registra(None, "registro_log_report_inviato", {
+        "report": inv.codice, "formato": p["formato"], "dal": dal, "al": al, "righe": p["righe"],
+        "impronta": p["impronta"], "destinatari": a, "scartati": scartati, "prodotto": rp.pk})
+    return {"codice": inv.codice, "inviato": True, "destinatari": a, "scartati": scartati, "impronta": p["impronta"]}
+
+
+def invia_programmati(oggi: date | None = None) -> dict:
+    """``registro_log_report`` (ogni mattina): gli invii accesi, poi la pulizia dei file vecchi dei report."""
+    from .models import InvioReport
+
+    esiti = [invia(inv, oggi) for inv in InvioReport.objects.filter(attivo=True).order_by("codice")]
+    return {"invii": esiti, "file_tolti": pulisci_file(oggi)}
