@@ -22,11 +22,28 @@ class SystemStatusViewTests(TestCase):
     def test_renders_for_admin(self):
         resp = self.client.get(reverse("monitoring_admin:system_status"))
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, "Stato sistema")
-        self.assertContains(resp, "Assistente AI")
-        self.assertContains(resp, "Servizi")
+        self.assertContains(resp, "Centrale di comando")
+        for titolo in ("Portale", "Lavori in background", "Raccoglitori e letture", "Backup e ripristino",
+                       "Spazio, database e pulizia", "Collegamenti esterni"):
+            self.assertContains(resp, titolo)
         # senza Issue AI aperte l'assistente risulta operativo
-        self.assertContains(resp, "OPERATIVO")
+        self.assertContains(resp, "operativo")
+
+    def test_apertura_senza_sonde_di_rete(self):
+        """All'apertura niente Graph/LDAP/SMTP: solo con «Verifica collegamenti ora» (?live=1)."""
+        with mock.patch("monitoring.health.check_smtp") as smtp, mock.patch("monitoring.health.check_ldap") as ldap:
+            resp = self.client.get(reverse("monitoring_admin:system_status"))
+        self.assertEqual(resp.status_code, 200)
+        smtp.assert_not_called()
+        ldap.assert_not_called()
+        self.assertFalse(resp.context["live"])
+        from monitoring.health import CheckResult
+
+        with mock.patch("monitoring.health.check_smtp", return_value=CheckResult("smtp", "fail", 1, message="smtp giù")) as smtp,                 mock.patch("monitoring.health.check_ldap", return_value=CheckResult("ldap", "ok", 1)),                 mock.patch("monitoring.health.check_graph_token", return_value=CheckResult("graph_token", "ok", 1)),                 mock.patch("monitoring.health.check_tls_cert", return_value=CheckResult("tls_cert", "skipped", 1)),                 mock.patch("monitoring.health.check_m365_servizi", return_value=CheckResult("m365_servizi", "skipped", 1)):
+            resp = self.client.get(reverse("monitoring_admin:system_status") + "?live=1")
+        smtp.assert_called_once()
+        self.assertContains(resp, "smtp giù")
+        self.assertIn("Server di posta", [v.nome for _s, v in resp.context["problemi"]])
 
     def test_open_ai_issue_shows_degraded(self):
         Issue.objects.create(
@@ -36,8 +53,8 @@ class SystemStatusViewTests(TestCase):
         )
         resp = self.client.get(reverse("monitoring_admin:system_status"))
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, "DEGRADATO")
-        self.assertContains(resp, "ollama_chat")
+        self.assertContains(resp, "AI · ollama_chat: FAIL")
+        self.assertIn("Assistente AI", [v.nome for _s, v in resp.context["problemi"]])
 
 
 class SystemActionViewTests(TestCase):

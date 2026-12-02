@@ -4,7 +4,7 @@
 > Fonte unica: `django_app/automazioni/schedules.py`. **Non modificare a mano**:
 > si rigenera identico a ogni aggiunta di un'automazione (e a ogni deploy via `setup_q_schedules`).
 
-**Totale automazioni disponibili:** 121
+**Totale automazioni disponibili:** 124
 
 Ogni automazione è un task periodico gestito da django-q2 e può essere **disattivata** dalla Centrale di comando (Monitoring → ScheduleControl) senza toccare il codice.
 
@@ -71,6 +71,12 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Quando gira:** il giorno 1 di gen/apr/lug/ott del mese, alle 08:00
 - **Task eseguito:** `anagrafica.tasks.run_formazione_audit_digest`
 - **Cosa fa:** ANAGRAFICA — digest trimestrale formazione (abilitazioni in scadenza) per audit ISO. NB destinatari placeholder (admin/superuser) finché non si configura una fonte HR/RSPP dedicata.
+
+### `formazione_giorno`
+
+- **Quando gira:** ogni giorno, alle 08:00
+- **Task eseguito:** `anagrafica.tasks.run_formazione_giorno`
+- **Cosa fa:** ANAGRAFICA — «Formazione del giorno» per l'amministrazione: chi ha partecipato a un corso dall'ultimo giorno lavorativo a ieri (corsi online sempre, aula se il corso lo prevede). Nei giorni non lavorativi non parte; solo destinatari del flusso.
 
 ### `formazione_session_reminders`
 
@@ -430,6 +436,12 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Task eseguito:** `core.tasks.run_gdpr_retention`
 - **Cosa fa:** CORE — GDPR: conservazione degli archivi tecnici (monitoring, feedback chat, link e posta di approvazione, posta e AI del SOC, axes, sessioni). Termini in SiteConfig gdpr_ret_<regola>_giorni (core/gdpr_retention.py).
 
+### `manutenzione_server`
+
+- **Quando gira:** ogni giorno, alle 05:40
+- **Task eseguito:** `core.tasks.run_manutenzione_server`
+- **Cosa fa:** Pulizia dei file dell'ambiente sul server: log oltre 30 giorni, rotazione dei log grandi, release vecchie (tiene attiva, 3 precedenti e le congelate per il ripristino).
+
 ### `notifiche_archivio`
 
 - **Quando gira:** ogni giorno, alle 00:55
@@ -725,6 +737,12 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Quando gira:** il giorno 1 del mese, alle 06:30
 - **Task eseguito:** `security.tasks.pacchetto_iso_task`
 - **Cosa fa:** SOC — pacchetto mensile di evidenze ISO/IEC 27001: il giorno 1 alle 06:30 genera il PDF del mese prima (esito dei controlli dell'Annex A, CVE corrette, esposizioni scadute, incidenti con lezioni apprese), lo archivia con l'impronta SHA-256 nell'audit e, se acceso in /soc/impostazioni/, lo copia nella cartella SharePoint dell'audit. Si vede in Letture automatiche e nel Battito del SOC.
+
+### `security_persone_m365`
+
+- **Quando gira:** ogni giorno, alle 06:35
+- **Task eseguito:** `security.tasks.persone_m365_task`
+- **Cosa fa:** SOC — Persone: account di Entra ID (licenze, ultimo accesso, MFA) e gruppi di Exchange/Microsoft 365 con membri, proprietari e storico di chi entra ed esce. Si vede in SOC › Persone e in Letture automatiche. Permessi Graph: User.Read.All, GroupMember.Read.All (+ AuditLog.Read.All per accessi e MFA).
 
 ### `security_software_doppioni`
 
