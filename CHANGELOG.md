@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione: accorpamento dei corsi doppi
+- Nuovo `anagrafica/services/formazione_accorpa.py`: un corso è l'insieme delle edizioni dello stesso corso. I corsi ricreati con il codice del gestionale mentre le loro edizioni stanno già in un corso raggruppato (codice d'origine come prefisso dell'edizione) si accorpano: edizioni spostate nel corso raggruppato, completamenti doppi (stessa persona e data) annullati con il motivo e mai cancellati, edizione gemella rimasta senza completamenti propri «Annullata» (iscritti «Ritirato»), corso doppio «Archiviato», scadenze ricalcolate. Non si toccano i completamenti con attestato e quelli con date diverse (elenco «da controllare»). Senza commit gira in una transazione annullata (prova fedele).
+- Formazione › Integrità dati (`views_formazione_integrita.py`, `formazione_integrita.html`): riquadro «Corsi doppi» con «Prova (non modifica niente)» e «Accorpa i corsi doppi» (registro attività). Comando equivalente `manage.py accorpa_corsi_doppi [--commit]`.
+- `services/formazione_import.py`: il codice di un corso accorpato si risolve nel corso raggruppato (nuovo contatore `corsi_accorpati`, anche nel report di `import_formazione_gestionale`); un'edizione «Annullata» non riceve più iscritti quando ce n'è un'altra della stessa data.
+- Guide: `formazione_guida.html` (Integrità dati), `core/guide_moduli/contenuti/anagrafica.py`; test `anagrafica/tests_formazione_accorpa.py`.
+
 ### Gestione Release: con errori la finestra resta aperta e li mostra
 - Prima, anche quando il deploy si fermava (es. `.env` attivo diverso da `config\.env`), la pagina finale diceva «Release deployata su PROD!» e la finestra si chiudeva da sola dopo 20 secondi. Ora le righe d'errore del log finiscono nella pagina finale («Attenzione: operazione su PROD terminata con N errori», le prime 10 righe e il percorso del log) e la finestra resta aperta. Senza errori resta tutto come prima.
 - File: `deployment/setup_wizard.py` (SetupWizard.exe si rigenera da `pacchetto.ps1`).

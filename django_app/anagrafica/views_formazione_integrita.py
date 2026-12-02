@@ -15,6 +15,7 @@ from django.views.decorators.http import require_POST
 
 from .models_formazione import TrainingEmployeeRecord, TrainingExportLog, TrainingSession
 from .services import formazione_integrita as fi
+from .services.formazione_accorpa import accorpa_corsi_doppi, conta_corsi_doppi
 from .views import (
     _audit_formazione,
     _can_approve_formazione,
@@ -155,6 +156,8 @@ def formazione_integrita(request):
         return redirect("anagrafica:formazione_dashboard")
     if request.method == "POST" and request.POST.get("azione") in ("futuri_data", "futuri_annulla"):
         return _futuri_azione(request)
+    if request.method == "POST" and request.POST.get("azione") in ("accorpa_prova", "accorpa"):
+        return _accorpa_azione(request)
     if request.method == "POST" and request.POST.get("azione") == "correggi":
         fatti = fi.correggi()
         _audit_formazione(request, "integrita_correzioni_automatiche", fatti)
@@ -169,9 +172,31 @@ def formazione_integrita(request):
         "n_anomalie": sum(c.n for c in controlli),
         "n_correggibili": sum(c.n for c in controlli if c.correggibile),
         "futuri": fi.record_futuri(),
+        "n_corsi_doppi": conta_corsi_doppi(),
         "annullati": TrainingEmployeeRecord.tutti.filter(annullato_il__isnull=False)
                      .select_related("corso").order_by("-annullato_il")[:50],
     })
+
+
+def _accorpa_azione(request):
+    """Corsi doppi: prova (nessuna scrittura) o accorpamento nel corso raggruppato."""
+    vero = request.POST.get("azione") == "accorpa"
+    r = accorpa_corsi_doppi(commit=vero, user=request.user)
+    if vero:
+        _audit_formazione(request, "integrita_accorpa_corsi_doppi", {
+            k: r[k] for k in ("coppie", "sessioni_spostate", "sessioni_annullate", "record_spostati",
+                              "record_annullati", "corsi_archiviati")})
+    testo = (f"{'Accorpati' if vero else 'Prova, nessuna modifica: si accorperebbero'} {r['coppie']} corsi: "
+             f"{r['sessioni_spostate']} edizioni spostate nel corso raggruppato, {r['record_spostati']} completamenti "
+             f"spostati, {r['record_annullati']} doppioni annullati con il motivo, {r['sessioni_annullate']} edizioni "
+             f"doppie annullate, {r['corsi_archiviati']} corsi archiviati.")
+    (messages.success if vero else messages.info)(request, testo)
+    if r["da_controllare"]:
+        messages.warning(request, f"Da controllare a mano ({len(r['da_controllare'])}): "
+                         + "; ".join(r["da_controllare"][:10]) + (" …" if len(r["da_controllare"]) > 10 else ""))
+    if r["avvisi"]:
+        messages.warning(request, "Non accorpati: " + "; ".join(r["avvisi"][:10]))
+    return redirect(reverse("anagrafica:formazione_integrita") + "#corsi-doppi")
 
 
 def _futuri_azione(request):
