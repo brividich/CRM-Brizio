@@ -15,13 +15,14 @@ import logging
 import mimetypes
 import re
 from datetime import date
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.db.models import Q
-from django.http import FileResponse, Http404, HttpResponse
+from django.db.models import Count, Q
+from django.http import FileResponse, Http404, HttpResponse, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -109,20 +110,42 @@ def attestati_cartella(request):
     })
 
 
-def _filtra(lotto, request):
+def _filtra(lotto, params):
+    """Righe del lotto secondo i filtri della pagina (``params`` = GET o la query di «torna»)."""
+    from .models import AttestatiCartellaRiga as R
+
     qs = lotto.righe.select_related("corso", "record")
-    esito = request.GET.get("esito") or ""
+    esito = params.get("esito") or ""
     if esito == "attestati":
         qs = qs.filter(tipo_documento="ATTESTATO")
     elif esito:
         qs = qs.filter(esito=esito)
-    sotto = request.GET.get("cartella")
+    tipo = params.get("tipo") or ""
+    if tipo in dict(R.TIPI):
+        qs = qs.filter(tipo_documento=tipo)
+    else:
+        tipo = ""
+    sotto = params.get("cartella")
     if sotto is not None and sotto != "":
         qs = qs.filter(sottocartella=sotto)
-    q = (request.GET.get("q") or "").strip()
+    q = (params.get("q") or "").strip()
     if q:
         qs = qs.filter(Q(percorso__icontains=q) | Q(persona_nome__icontains=q))
-    return qs.order_by("percorso"), esito, sotto or "", q
+    return qs.order_by("percorso"), esito, tipo, sotto or "", q
+
+
+def _righe_scelte(request, lotto, torna: str):
+    """I file su cui agire: quelli spuntati, oppure tutti quelli del filtro se è spuntato
+    «tutti i file del filtro» (la query dei filtri arriva con «torna»). Mai i già caricati."""
+    from .models import AttestatiCartellaRiga as R
+
+    if request.POST.get("tutti_filtro") == "1":
+        query = torna.split("?", 1)[1] if "?" in torna else ""
+        qs = _filtra(lotto, QueryDict(query))[0]
+    else:
+        ids = [int(x) for x in request.POST.getlist("righe") if str(x).isdigit()]
+        qs = lotto.righe.filter(pk__in=ids)
+    return qs.exclude(esito=R.CARICATO)
 
 
 @login_required
@@ -145,7 +168,7 @@ def attestati_cartella_lotto(request, lotto_id: int):
             return redirect(request.get_full_path())
         return _azione(request, lotto)
 
-    qs, esito, sotto, q = _filtra(lotto, request)
+    qs, esito, tipo, sotto, q = _filtra(lotto, request.GET)
     pagina = Paginator(qs, PER_PAGINA).get_page(request.GET.get("p"))
     riep = svc.riepilogo(lotto) if lotto.stato not in (L.IN_CODA,) else {"per_esito": {}, "cartelle": [], "da_caricare": 0}
     corsi = list(TrainingCourse.objects.filter(is_active=True).exclude(stato="ARCHIVIATO").order_by("titolo")
@@ -162,19 +185,21 @@ def attestati_cartella_lotto(request, lotto_id: int):
         an = svc.Anagrafica()
         persone = sorted(({"id": p.id, "nome": p.etichetta} for p in an.persone.values()), key=lambda x: x["nome"].casefold())
     esiti = [(k, v, riep["per_esito"].get(k, 0)) for k, v in R.ESITI]
+    n_tipi = dict(lotto.righe.values_list("tipo_documento").annotate(n=Count("id")).values_list("tipo_documento", "n"))
     return render(request, "anagrafica/pages/formazione_attestati_cartella_lotto.html", {
         "page_title": "Attestati da cartella",
         "lotto": lotto,
         "fermo": svc.lotto_fermo(lotto),
         "puo_modificare": puo,
         "pagina": pagina,
-        "esito": esito, "sotto": sotto, "q": q,
+        "esito": esito, "tipo": tipo, "sotto": sotto, "q": q,
+        "tipi": [(k, v, n_tipi.get(k, 0)) for k, v in R.TIPI],
         "esiti": esiti,
         "n_attestati": sum(c["n"] for c in riep["cartelle"]),
         "riep": riep,
         "corsi": corsi,
         "persone": persone,
-        "filtro_qs": "&".join(f"{k}={v}" for k, v in (("esito", esito), ("cartella", sotto), ("q", q)) if v),
+        "filtro_qs": urlencode([(k, v) for k, v in (("esito", esito), ("tipo", tipo), ("cartella", sotto), ("q", q)) if v]),
     })
 
 
@@ -310,9 +335,11 @@ def _azione(request, lotto):
         messages.success(request, f"{riga.nome_file}: {riga.get_esito_display().lower()}.")
         return redirect(torna)
 
+    if azione == "assegna":
+        return _assegna(request, lotto, torna)
+
     if azione in ("escludi", "includi"):
-        ids = [int(x) for x in request.POST.getlist("righe") if str(x).isdigit()]
-        righe = lotto.righe.filter(pk__in=ids).exclude(esito=R.CARICATO)
+        righe = _righe_scelte(request, lotto, torna)
         n = 0
         for riga in righe:
             if azione == "escludi":
@@ -353,4 +380,61 @@ def _azione(request, lotto):
         return redirect("anagrafica:formazione_attestati_cartella")
 
     messages.error(request, "Azione non riconosciuta.")
+    return redirect(torna)
+
+def _assegna(request, lotto, torna: str):
+    """Assegna in blocco corso, data e/o tipo ai file scelti; i campi lasciati vuoti non cambiano.
+
+    Tipo diverso da «Attestato» (registro, nomina, altro): il file esce dal caricamento.
+    Corso o data su un file che non era un attestato lo rendono un attestato, come nella
+    correzione della singola riga.
+    """
+    from .models import AttestatiCartellaRiga as R
+    from .models_formazione import TrainingCourse
+    from .services import attestati_cartella as svc
+
+    corso_id = _id_finale(request.POST.get("massa_corso"))
+    corso = TrainingCourse.objects.filter(pk=corso_id, is_active=True).first() if corso_id else None
+    d = _data(request.POST.get("massa_data"))
+    if d and d > timezone.localdate():
+        messages.error(request, "La data del corso non può essere nel futuro.")
+        return redirect(torna)
+    tipo = request.POST.get("massa_tipo") or ""
+    if tipo not in dict(R.TIPI):
+        tipo = ""
+    if request.POST.get("massa_corso") and corso is None:
+        messages.error(request, "Corso non trovato: sceglilo dall'elenco.")
+        return redirect(torna)
+    if not (corso or d or tipo):
+        messages.error(request, "Indica almeno un corso, una data o un tipo da assegnare.")
+        return redirect(torna)
+    righe = list(_righe_scelte(request, lotto, torna).select_related("corso"))
+    if not righe:
+        messages.error(request, "Nessun file selezionato.")
+        return redirect(torna)
+    etichetta_tipo = dict(R.TIPI).get(tipo, "")
+    for riga in righe:
+        riga.modificata_a_mano = True
+        if corso:
+            riga.corso, riga.motivo_corso = corso, "assegnato in blocco"
+        if d:
+            riga.data_completamento, riga.motivo_data, riga.anno = d, "assegnata in blocco", d.year
+        if tipo:
+            riga.tipo_documento = tipo
+        elif (corso or d) and riga.tipo_documento != R.ATTESTATO:
+            riga.tipo_documento = R.ATTESTATO
+        if riga.tipo_documento != R.ATTESTATO:
+            riga.esito, riga.record = R.ESCLUSO, None
+            riga.nota = f"Non è un attestato ({etichetta_tipo.lower() or riga.get_tipo_documento_display().lower()}): indicato a mano."
+        else:
+            svc.valuta(riga)
+        riga.save()
+    _audit(request, "attestati_cartella_assegna", {
+        "lotto_id": lotto.pk, "righe": len(righe), "corso_id": corso.pk if corso else None,
+        "data": d.isoformat() if d else None, "tipo": tipo or None,
+        "tutti_filtro": request.POST.get("tutti_filtro") == "1"})
+    cosa = ", ".join(x for x in (
+        f"corso «{corso.titolo}»" if corso else "", f"data {d:%d/%m/%Y}" if d else "",
+        f"tipo «{etichetta_tipo}»" if tipo else "") if x)
+    messages.success(request, f"{len(righe)} file aggiornati: {cosa}.")
     return redirect(torna)

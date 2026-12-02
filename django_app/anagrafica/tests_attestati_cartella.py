@@ -264,3 +264,62 @@ class PagineTests(_Base):
         self.assertFalse(AttestatiCartellaLotto.objects.exists())
         if r.status_code != 403:
             self.assertContains(r, "permesso di modifica")
+
+
+class AzioniInBloccoTests(_Base):
+    """Corso, data e tipo assegnati ai file selezionati o a tutti quelli del filtro."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.user)
+
+    def _lotto(self):
+        self._file("Varie/SINTETICA ANNA_2024.pdf", ["Attestato", "06/06/2024"])
+        self._file("Varie/ESEMPIO MARCO_2023.pdf", ["Attestato", "10/03/2023"])
+        self._file("Varie/elenco presenze.pdf", ["Elenco"])
+        lotto = self._leggi()
+        lotto.stato = AttestatiCartellaLotto.DA_VERIFICARE
+        lotto.save()
+        return lotto, reverse("anagrafica:formazione_attestati_cartella_lotto", args=[lotto.pk])
+
+    def test_corso_a_tutti_i_file_del_filtro_tipo(self):
+        lotto, url = self._lotto()
+        righe = {r.nome_file: r for r in lotto.righe.all()}
+        self.assertEqual(righe["elenco presenze.pdf"].tipo_documento, R.REGISTRO)
+        with _patch_anagrafica():
+            r = self.client.get(url + "?tipo=ATTESTATO")
+            self.assertContains(r, "ESEMPIO MARCO_2023.pdf")
+            self.assertNotContains(r, "elenco presenze.pdf")
+            self.client.post(url, {"azione": "assegna", "tutti_filtro": "1", "torna": url + "?tipo=ATTESTATO",
+                                   "massa_corso": f"PRE · Formazione Preposto · #{self.preposto.pk}"})
+        for nome in ("SINTETICA ANNA_2024.pdf", "ESEMPIO MARCO_2023.pdf"):
+            riga = righe[nome]
+            riga.refresh_from_db()
+            self.assertEqual((riga.corso_id, riga.esito), (self.preposto.pk, R.CREA))
+            self.assertEqual(riga.motivo_corso, "assegnato in blocco")
+        altro = righe["elenco presenze.pdf"]
+        altro.refresh_from_db()
+        self.assertIsNone(altro.corso_id)  # fuori dal filtro: non toccato
+
+    def test_tipo_e_data_ai_selezionati(self):
+        lotto, url = self._lotto()
+        righe = {r.nome_file: r for r in lotto.righe.all()}
+        anna, marco = righe["SINTETICA ANNA_2024.pdf"], righe["ESEMPIO MARCO_2023.pdf"]
+        with _patch_anagrafica():
+            self.client.post(url, {"azione": "assegna", "righe": [anna.pk], "massa_tipo": R.NOMINA})
+            self.client.post(url, {"azione": "assegna", "righe": [marco.pk], "massa_data": "2023-04-04",
+                                   "massa_corso": f"ANT · Addetto antincendio · #{self.antincendio.pk}"})
+            futuro = self.client.post(url, {"azione": "assegna", "righe": [marco.pk], "massa_data": "2999-01-01"},
+                                      follow=True)
+        anna.refresh_from_db()
+        marco.refresh_from_db()
+        self.assertEqual((anna.tipo_documento, anna.esito), (R.NOMINA, R.ESCLUSO))
+        self.assertEqual((marco.data_completamento, marco.corso_id, marco.esito),
+                         (date(2023, 4, 4), self.antincendio.pk, R.CREA))
+        self.assertContains(futuro, "nel futuro")
+
+    def test_voce_in_impostazioni_non_in_formazione(self):
+        r = self.client.get(reverse("anagrafica:impostazioni"))
+        self.assertContains(r, reverse("anagrafica:formazione_attestati_cartella"))
+        r = self.client.get(reverse("anagrafica:formazione_dashboard"))
+        self.assertNotContains(r, reverse("anagrafica:formazione_attestati_cartella"))

@@ -442,7 +442,7 @@
           </td>
           <td data-value="{% if d.attestato_doc_id %}1{% elif d.data_completamento %}0{% endif %}">
             {% if d.attestato_doc_id %}<a class="fm-link" href="{% url 'anagrafica:formazione_attestato_file' d.attestato_record_id %}" target="_blank" rel="noopener">Apri</a>
-            {% elif d.data_completamento %}<span class="fm-pill fm-pill-warning" title="Completamento senza file: caricalo da «Leggi un attestato» o «Attestati da cartella»">Manca</span>
+            {% elif d.data_completamento %}<span class="fm-pill fm-pill-warning" title="Completamento senza file: caricalo da «Leggi un attestato» o da Impostazioni › «Attestati da cartella»">Manca</span>
             {% else %}<span class="muted">—</span>{% endif %}
           </td>
           <td class="nowrap">
