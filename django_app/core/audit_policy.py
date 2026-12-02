@@ -78,6 +78,8 @@ TECHNICAL_EXCLUDED_MODELS: frozenset[str] = frozenset({
     "security.defendervulnerabilita",     # riletto da Defender: cancellato e ricreato a ogni importazione
     "security.posturagiorno",             # fotografia giornaliera calcolata dalla manutenzione del SOC
     "security.securityexternalfeedcache", # copia locale dei feed esterni (KEV, EPSS…), rinnovata dai task
+    "security.membrogruppom365",          # membri dei gruppi Microsoft 365, riletti da Graph a ogni giro
+    "security.modificagruppom365",        # è già il registro di chi entra ed esce dai gruppi
 })
 
 EXCLUDED_MODELS: frozenset[str] = _LEGACY_EXCLUDED_MODELS | TECHNICAL_EXCLUDED_MODELS
@@ -142,6 +144,10 @@ IGNORED_FIELDS: dict[str, frozenset[str]] = {
     }),
     # v4: dati riletti dai collettori a ogni giro; un cambio d'esito o di configurazione resta in audit.
     "registro_log.accountad": frozenset({"visto_il", "ultimo_accesso"}),
+    # Account e gruppi Microsoft 365 (security.services.persone_m365): riletti ogni mattina da Graph.
+    # Tipo, responsabile, etichette, note e abbinamento scelti dal SOC restano in audit.
+    "security.utentem365": frozenset({"visto_il", "ultimo_accesso", "mfa_metodi", "licenze", "alias_mail"}),
+    "security.gruppom365": frozenset({"visto_il", "membri_n", "esterni_n", "proprietari"}),
     "security.watchguardtaskesito": frozenset({"letto_il"}),
     "security.watchguardtask": frozenset({"letto_il"}),
     "assets.indirizzorete": frozenset({"ultima_vista"}),

@@ -212,6 +212,16 @@ def dipendenze_portale_task():
     return letture.esegui("dipendenze_portale")
 
 
+def persone_m365_task():
+    """Account e gruppi di Microsoft 365 (schedule `security_persone_m365`, lettura `persone_m365`).
+
+    Ogni mattina alle 06:35: SOC › Persone (account, licenze, MFA, gruppi di Exchange e Microsoft 365).
+    """
+    from security.services import letture
+
+    return letture.esegui("persone_m365")
+
+
 def suggest_cpe_task(vendor, product):
     """Suggerimenti CPE dal dizionario NVD per un prodotto dell'inventario (accodato dalla pagina Software)."""
     from security.models import SoftwareCpeMapping

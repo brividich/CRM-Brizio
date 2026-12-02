@@ -1,0 +1,310 @@
+{% extends "security/_base_soc.html" %}
+{% load static %}
+
+{% block title %}{{ u.nome|default:u.upn }} | Security Center AI{% endblock %}
+{% block extra_head %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'security/pc-scheda.css' %}?v=20261113b">
+<script src="{% static 'security/pc-scheda.js' %}?v=20261112b" defer></script>
+<link rel="stylesheet" href="{% static 'security/persone.css' %}?v=20261202a">
+{% endblock %}
+{% block page_icon %}U{% endblock %}
+{% block page_marker %}Persone{% endblock %}
+{% block page_title %}Scheda utente{% endblock %}
+
+{% block soc_content %}
+{% with g=s.gruppi a=s.anagrafica ad=s.account_ad %}
+<div class="pcs" data-pcs>
+
+{# ── Testata: chi è, stato dell'account, azioni ─────────────────────────────────────────── #}
+<section class="pcs-hero">
+  <div class="pcs-hero-id">
+    <div class="pcs-mark" aria-hidden="true"><svg class="soc-ico"><use href="#soc-i-user"/></svg><span>{% if u.ospite %}EXT{% elif u.tipo == "persona" %}DIP{% else %}ACC{% endif %}</span></div>
+    <div class="pcs-hero-copy">
+      <div class="pcs-kicker"><a href="{% url 'security:persone_utenti' %}">&larr; Utenti</a> / {{ u.get_tipo_display }}</div>
+      <div class="pcs-host">{{ u.nome|default:u.upn }}</div>
+      <div class="pcs-model">{{ u.qualifica|default:"" }}{% if u.qualifica and u.reparto %} · {% endif %}{{ u.reparto|default:"" }}{% if not u.qualifica and not u.reparto %}Reparto e qualifica non indicati in Microsoft 365{% endif %}</div>
+      <div class="pcs-chips">
+        {% if not u.presente %}<span class="pcs-chip is-critical">Non più in Microsoft 365 dal {{ u.sparito_il|date:"d/m/Y" }}</span>
+        {% elif u.abilitato %}<span class="pcs-chip is-success">Account abilitato</span>{% else %}<span class="pcs-chip is-warning">Account disabilitato</span>{% endif %}
+        {% if u.mfa_registrato %}<span class="pcs-chip is-success" title="{{ u.mfa_metodi|join:', ' }}">MFA registrata</span>{% elif u.mfa_registrato is False %}<span class="pcs-chip is-{% if u.amministratore %}critical{% else %}warning{% endif %}">Senza MFA</span>{% endif %}
+        {% if u.amministratore %}<span class="pcs-chip is-warning">Amministratore</span>{% endif %}
+        {% if u.ospite %}<span class="pcs-chip is-warning">Esterno (ospite)</span>{% endif %}
+        {% if u.da_ad %}<span class="pcs-chip" title="Account sincronizzato da Active Directory">Da Active Directory</span>{% else %}<span class="pcs-chip">Solo cloud</span>{% endif %}
+        {% if u.cessato_il %}<span class="pcs-chip is-{% if u.abilitato %}critical{% else %}muted{% endif %}">Cessato il {{ u.cessato_il|date:"d/m/Y" }}</span>{% endif %}
+        {% for e in u.etichette_lista %}<a class="pcs-chip" href="{% url 'security:persone_utenti' %}?etichetta={{ e|urlencode }}">{{ e }}</a>{% endfor %}
+      </div>
+      <dl class="pcs-tags">
+        <div><dt>Account</dt><dd class="pcs-mono">{{ u.upn }}</dd></div>
+        {% if u.email and u.email|lower != u.upn|lower %}<div><dt>Mail</dt><dd class="pcs-mono">{{ u.email }}</dd></div>{% endif %}
+        {% if u.telefono %}<div><dt>Telefono</dt><dd class="pcs-mono">{{ u.telefono }}</dd></div>{% endif %}
+        {% if u.cellulare %}<div><dt>Cellulare</dt><dd class="pcs-mono">{{ u.cellulare }}</dd></div>{% endif %}
+        {% if u.ad_sam %}<div><dt>Account AD</dt><dd class="pcs-mono">{{ u.ad_sam }}</dd></div>{% endif %}
+        {% if u.sede %}<div><dt>Sede</dt><dd>{{ u.sede }}</dd></div>{% endif %}
+        {% if u.responsabile %}<div><dt>Responsabile</dt><dd>{{ u.responsabile }}</dd></div>{% endif %}
+      </dl>
+    </div>
+  </div>
+  <button type="button" class="pcs-gauge is-{% if s.problemi.0.0 == 'critical' %}critical{% elif s.problemi.0.0 == 'warning' %}warning{% else %}success{% endif %}" style="--pct: {% if s.problemi %}{% if s.problemi.0.0 == 'critical' %}25{% else %}60{% endif %}{% else %}100{% endif %}" data-pcs-go="panoramica" data-pcs-focus="pu-controlli" title="Cose da controllare">
+    <span class="pcs-gauge-ring"><span class="pcs-gauge-val">{{ s.problemi|length }}</span></span>
+    <span class="pcs-gauge-label">Da controllare</span>
+    <strong>{% if not s.problemi %}In regola{% elif s.problemi.0.0 == 'critical' %}Urgente{% else %}Da guardare{% endif %}</strong>
+  </button>
+  <div class="pcs-actions">
+    {% if a %}<a class="pcs-btn pcs-btn-primary" href="{% url 'anagrafica:dipendente_detail' a.p.id %}">Scheda anagrafica</a>{% endif %}
+    <a class="pcs-btn" href="{% url 'security:registro_log_persona' %}?q={{ s.vpn_utente|urlencode }}">Registro accessi</a>
+    <a class="pcs-btn" href="{% url 'security:vpn_history' %}?user={{ s.vpn_utente|urlencode }}&amp;giorni=90&amp;kind=all">Accessi VPN</a>
+    <a class="pcs-btn" href="?formato=pdf">Scarica PDF</a>
+    <a class="pcs-btn" href="?formato=xlsx">Scarica Excel</a>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="ticket"><button type="submit" class="pcs-btn">Apri un ticket per questo account</button></form>
+  </div>
+</section>
+
+{# ── KPI: ognuno apre la sua scheda ─────────────────────────────────────────────────────── #}
+<section class="pcs-kpis" aria-label="Indicatori dell'account">
+  <button type="button" class="pcs-kpi is-{% if not u.abilitato %}muted{% elif u.giorni_senza_accesso is None or u.giorni_senza_accesso > s.inattivo_giorni %}warning{% else %}success{% endif %}" data-pcs-go="accessi">
+    <span>Ultimo accesso</span><strong>{% if u.ultimo_accesso %}{{ u.ultimo_accesso|date:"d/m/Y" }}{% else %}—{% endif %}</strong>
+    <small>{% if u.ultimo_accesso %}{% if u.giorni_senza_accesso == 0 %}oggi{% else %}{{ u.giorni_senza_accesso }} giorni fa{% endif %}{% else %}mai o non letto{% endif %}</small>
+  </button>
+  <button type="button" class="pcs-kpi is-{% if u.licenze %}success{% else %}muted{% endif %}" data-pcs-go="panoramica" data-pcs-focus="pu-licenze">
+    <span>Licenze</span><strong>{{ u.licenze|length }}</strong><small>{{ u.licenze.0|default:"nessuna"|truncatechars:34 }}</small>
+  </button>
+  <button type="button" class="pcs-kpi is-{% if g.diretti or g.ereditati %}success{% else %}muted{% endif %}" data-pcs-go="gruppi">
+    <span>Gruppi</span><strong>{{ g.diretti|length }}</strong><small>{% if g.ereditati %}+{{ g.ereditati|length }} ereditati{% else %}membro diretto{% endif %}{% if g.proprietario %} · proprietario di {{ g.proprietario|length }}{% endif %}</small>
+  </button>
+  <button type="button" class="pcs-kpi is-{% if not s.pc %}muted{% else %}success{% endif %}" data-pcs-go="dispositivi">
+    <span>PC Intune</span><strong>{{ s.pc|length }}</strong><small>{% if s.asset %}{{ s.asset|length }} asset assegnat{{ s.asset|length|pluralize:"o,i" }}{% elif s.pc %}utente principale{% else %}nessuno{% endif %}</small>
+  </button>
+  <button type="button" class="pcs-kpi is-{% if s.vpn_negati %}warning{% elif s.vpn_totale %}success{% else %}muted{% endif %}" data-pcs-go="accessi" data-pcs-focus="pu-vpn">
+    <span>VPN {{ s.vpn_giorni }} g</span><strong>{{ s.vpn_totale }}</strong><small>{% if s.vpn_negati %}{{ s.vpn_negati }} negat{{ s.vpn_negati|pluralize:"o,i" }}{% else %}accessi{% endif %}</small>
+  </button>
+  <button type="button" class="pcs-kpi is-{% if not ad %}muted{% elif ad.abilitato and u.cessato_il %}critical{% elif ad.gruppi_privilegiati %}warning{% else %}success{% endif %}" data-pcs-go="accessi" data-pcs-focus="pu-ad">
+    <span>Active Directory</span><strong>{% if ad %}{% if ad.abilitato %}Abilitato{% else %}Disabilitato{% endif %}{% else %}—{% endif %}</strong>
+    <small>{% if ad %}{% if ad.gruppi_privilegiati %}gruppi privilegiati{% else %}{{ ad.sam }}{% endif %}{% else %}nessun account trovato{% endif %}</small>
+  </button>
+</section>
+
+<nav class="pcs-tabs" role="tablist" aria-label="Sezioni della scheda">
+  <button type="button" role="tab" data-pcs-tab="panoramica">Panoramica</button>
+  <button type="button" role="tab" data-pcs-tab="gruppi">Gruppi <em>{{ g.diretti|length|add:g.ereditati|length }}</em></button>
+  <button type="button" role="tab" data-pcs-tab="dispositivi">Dispositivi e dotazioni <em>{{ s.pc|length|add:s.asset|length }}</em></button>
+  <button type="button" role="tab" data-pcs-tab="accessi">Accessi</button>
+  <button type="button" role="tab" data-pcs-tab="ticket">Ticket <em>{{ s.ticket|length }}</em></button>
+  <button type="button" role="tab" data-pcs-tab="storico">Storico</button>
+  <button type="button" role="tab" data-pcs-tab="gestione">Gestione</button>
+</nav>
+
+{# ── Panoramica ──────────────────────────────────────────────────────────────────────────── #}
+<section class="pcs-pane" data-pcs-pane="panoramica" role="tabpanel">
+  <div class="pcs-grid-2">
+    <div class="pcs-card" id="pu-controlli">
+      <div class="pcs-card-head"><div><span class="pcs-card-kicker">Sicurezza dell'account</span><h2>Cosa controllare</h2></div></div>
+      <ul class="pcs-reasons">
+        {% for tono, testo in s.problemi %}<li><button type="button" data-pcs-go="{% if 'PC' in testo or ':' in testo %}dispositivi{% elif 'accesso' in testo or 'entrato' in testo %}accessi{% else %}panoramica{% endif %}"><b class="is-{{ tono }}">{% if tono == 'critical' %}!{% elif tono == 'warning' %}•{% else %}i{% endif %}</b><span>{{ testo }}</span></button></li>
+        {% empty %}<li class="pcs-empty">Nessun problema noto: account in regola per quello che il SOC vede.</li>{% endfor %}
+      </ul>
+      <p class="pcs-note">Ex dipendenti attivi, MFA, accessi (oltre {{ s.inattivo_giorni }} giorni senza accesso con licenza), password solo cloud ferma da oltre un anno, account non classificato e problemi Intune dei suoi PC.</p>
+    </div>
+    <div class="pcs-card">
+      <div class="pcs-card-head"><div><span class="pcs-card-kicker">Microsoft Entra ID</span><h2>Account</h2></div></div>
+      <dl class="pcs-facts">
+        <div><dt>Nome</dt><dd>{{ u.nome|default:"—" }}</dd></div>
+        <div><dt>Account (UPN)</dt><dd class="pcs-mono">{{ u.upn|default:"—" }}</dd></div>
+        <div><dt>Mail principale</dt><dd class="pcs-mono">{{ u.email|default:"—" }}</dd></div>
+        <div><dt>Altri indirizzi</dt><dd class="pcs-mono">{{ u.alias_mail|join:", "|default:"—" }}</dd></div>
+        <div><dt>Creato il</dt><dd>{{ u.creato_il|date:"d/m/Y"|default:"—" }}</dd></div>
+        <div><dt>Password cambiata il</dt><dd>{{ u.password_cambiata_il|date:"d/m/Y"|default:"—" }}{% if u.da_ad %} <small class="sec-muted">(gestita in AD)</small>{% endif %}</dd></div>
+        <div><dt>MFA</dt><dd>{% if u.mfa_registrato %}{{ u.mfa_metodi|join:", "|default:"registrata" }}{% elif u.mfa_registrato is False %}non registrata{% else %}non letta{% endif %}</dd></div>
+        <div><dt>Azienda</dt><dd>{{ u.azienda|default:"—" }}</dd></div>
+      </dl>
+    </div>
+  </div>
+  <div class="pcs-grid-2">
+    <div class="pcs-card" id="pu-licenze">
+      <div class="pcs-card-head"><div><span class="pcs-card-kicker">Microsoft 365</span><h2>Licenze assegnate</h2></div><a class="pcs-link" href="{% url 'security:persone_utenti' %}?licenza={{ u.licenze.0|urlencode }}">Chi altro ce l'ha</a></div>
+      <ul class="pcs-reasons">{% for l in u.licenze %}<li><a href="{% url 'security:persone_utenti' %}?licenza={{ l|urlencode }}"><span>{{ l }}</span></a></li>{% empty %}<li class="pcs-empty">Nessuna licenza.</li>{% endfor %}</ul>
+    </div>
+    <div class="pcs-card">
+      <div class="pcs-card-head"><div><span class="pcs-card-kicker">Anagrafica del portale</span><h2>Persona</h2></div>{% if a %}<a class="pcs-link" href="{% url 'anagrafica:dipendente_detail' a.p.id %}">Apri</a>{% endif %}</div>
+      {% if a %}
+      <dl class="pcs-facts">
+        <div><dt>Nome</dt><dd>{{ u.anagrafica_nome }}{% if u.abbinamento_manuale %} <small class="sec-muted">(abbinato a mano)</small>{% endif %}</dd></div>
+        <div><dt>Reparto</dt><dd>{{ a.az.area|default:a.p.reparto|default:"—" }}</dd></div>
+        <div><dt>Mansione</dt><dd>{{ a.p.mansione|default:"—" }}</dd></div>
+        <div><dt>Ruolo aziendale</dt><dd>{{ a.az.ruolo_aziendale|default:"—" }}</dd></div>
+        <div><dt>Badge</dt><dd class="pcs-mono">{{ a.az.badge|default:"—" }}</dd></div>
+        <div><dt>Assunto il</dt><dd>{{ a.az.data_assunzione_ultima|default:a.az.data_prima_assunzione|date:"d/m/Y"|default:"—" }}</dd></div>
+        <div><dt>Cessazione</dt><dd>{{ a.az.data_cessazione|date:"d/m/Y"|default:"—" }}</dd></div>
+        <div><dt>Telefono aziendale</dt><dd class="pcs-mono">{{ a.az.telefono_aziendale|default:"—" }}</dd></div>
+      </dl>
+      {% else %}
+        <p class="pcs-empty">Account non collegato a nessuna persona dell'anagrafica.{% if can_manage %} <button type="button" class="pcs-link" data-pcs-go="gestione" data-pcs-focus="gestione">Collegalo dalla Gestione</button>.{% endif %}</p>
+      {% endif %}
+    </div>
+  </div>
+  {% if u.nota %}<div class="pcs-card"><div class="pcs-card-head"><div><span class="pcs-card-kicker">Gestione SOC</span><h2>Note</h2></div></div><p style="white-space:pre-line;margin:0">{{ u.nota }}</p></div>{% endif %}
+</section>
+
+{# ── Gruppi ──────────────────────────────────────────────────────────────────────────────── #}
+<section class="pcs-pane" data-pcs-pane="gruppi" role="tabpanel" id="gruppi">
+  <div class="pcs-card">
+    <div class="pcs-card-head"><div><span class="pcs-card-kicker">Exchange e Microsoft 365</span><h2>Membro diretto di {{ g.diretti|length }} grupp{{ g.diretti|length|pluralize:"o,i" }}</h2></div><a class="pcs-link" href="{% url 'security:persone_gruppi' %}">Tutti i gruppi</a></div>
+    <table class="pcs-table" data-table-enhanced="0">
+      <thead><tr><th>Gruppo</th><th>Indirizzo</th><th>Tipo</th><th>Membri</th><th>Nel gruppo dal</th></tr></thead>
+      <tbody>
+      {% for m in g.diretti %}
+        <tr><td><a href="{% url 'security:persona_gruppo' m.gruppo.pk %}"><strong>{{ m.gruppo.nome }}</strong></a>{% if m.gruppo.team %} <span class="pcs-chip">Team</span>{% endif %}</td><td class="pcs-mono">{{ m.gruppo.email|default:"—" }}</td><td>{{ m.gruppo.get_tipo_display }}{% if m.gruppo.dinamico %} · dinamico{% endif %}</td><td>{{ m.gruppo.membri_n }}</td><td class="pcs-nowrap" title="Prima lettura in cui il SOC l'ha visto nel gruppo">{{ m.visto_dal|date:"d/m/Y" }}</td></tr>
+      {% empty %}<tr><td colspan="5" class="pcs-empty">Non è membro diretto di nessun gruppo (o i gruppi non sono ancora stati letti: serve il permesso GroupMember.Read.All).</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if g.ereditati %}
+  <div class="pcs-card">
+    <div class="pcs-card-head"><div><span class="pcs-card-kicker">Gruppi annidati</span><h2>Ereditati tramite un altro gruppo</h2></div></div>
+    <table class="pcs-table" data-table-enhanced="0">
+      <thead><tr><th>Gruppo</th><th>Indirizzo</th><th>Tipo</th><th>Tramite</th></tr></thead>
+      <tbody>{% for e in g.ereditati %}<tr><td><a href="{% url 'security:persona_gruppo' e.gruppo.pk %}">{{ e.gruppo.nome }}</a></td><td class="pcs-mono">{{ e.gruppo.email|default:"—" }}</td><td>{{ e.gruppo.get_tipo_display }}</td><td><a href="{% url 'security:persona_gruppo' e.tramite.pk %}">{{ e.tramite.nome }}</a></td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {% endif %}
+  {% if g.proprietario %}
+  <div class="pcs-card">
+    <div class="pcs-card-head"><div><span class="pcs-card-kicker">Responsabilità</span><h2>Proprietario di</h2></div></div>
+    <ul class="pcs-reasons">{% for x in g.proprietario %}<li><a href="{% url 'security:persona_gruppo' x.pk %}"><span>{{ x.nome }} <small class="sec-muted">{{ x.get_tipo_display }} · {{ x.membri_n }} membri</small></span></a></li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+  <div class="pcs-card">
+    <div class="pcs-card-head"><div><span class="pcs-card-kicker">Storico</span><h2>Entrate e uscite dai gruppi</h2></div><a class="pcs-link" href="{% url 'security:persone_modifiche' %}?q={{ u.upn|urlencode }}&amp;giorni=365">Tutte</a></div>
+    <ul class="pcs-reasons">{% for m in s.modifiche_gruppi %}<li><a href="{% url 'security:persona_gruppo' m.gruppo.pk %}"><b class="is-{% if m.azione == 'aggiunto' %}success{% else %}warning{% endif %}">{% if m.azione == 'aggiunto' %}+{% else %}−{% endif %}</b><span>{{ m.get_azione_display }} in <strong>{{ m.gruppo.nome }}</strong> · {{ m.quando|date:"d/m/Y H:i" }}</span></a></li>{% empty %}<li class="pcs-empty">Nessuna modifica vista (si registrano dal secondo giro di lettura in poi).</li>{% endfor %}</ul>
+    {% if s.modifiche_gruppi|length == 50 %}<p class="pcs-note">Le 50 più recenti: le altre in «Tutte».</p>{% endif %}
+  </div>
+</section>
+
+{# ── Dispositivi e dotazioni ─────────────────────────────────────────────────────────────── #}
+<section class="pcs-pane" data-pcs-pane="dispositivi" role="tabpanel">
+  <div class="pcs-card">
+    <div class="pcs-card-head"><div><span class="pcs-card-kicker">Microsoft Intune</span><h2>PC di cui è utente principale</h2></div></div>
+    <table class="pcs-table" data-table-enhanced="0">
+      <thead><tr><th>PC</th><th>Modello</th><th>Sistema</th><th>Conformità</th><th>BitLocker</th><th>Ultima sincronizzazione</th><th>Asset</th></tr></thead>
+      <tbody>
+      {% for d in s.pc %}
+        <tr><td><a href="{% url 'security:pc_detail' %}?nome={{ d.nome|urlencode }}"><strong>{{ d.nome }}</strong></a><small class="sec-muted" style="display:block">{{ d.seriale }}</small></td>
+          <td>{{ d.produttore }} {{ d.modello }}</td><td>{{ d.sistema }} <span class="pcs-mono">{{ d.versione_sistema }}</span></td>
+          <td>{% if d.problemi %}{% for p in d.problemi_label %}<span class="pcs-chip is-warning">{{ p }}</span> {% endfor %}{% elif d.conformita == "compliant" %}<span class="pcs-chip is-success">Conforme</span>{% else %}{{ d.conformita|default:"—" }}{% endif %}</td>
+          <td>{% if d.cifrato %}attivo{% elif d.cifrato is False %}<strong>assente</strong>{% else %}—{% endif %}</td>
+          <td class="pcs-nowrap">{{ d.ultima_sync|date:"d/m/Y H:i"|default:"—" }}</td>
+          <td>{% if d.asset_id %}<a href="{% url 'assets:asset_view' d.asset_id %}">apri</a>{% else %}—{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="7" class="pcs-empty">Nessun PC Intune ha questo account come utente principale.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="pcs-grid-2">
+    <div class="pcs-card">
+      <div class="pcs-card-head"><div><span class="pcs-card-kicker">Registro asset</span><h2>Asset assegnati</h2></div></div>
+      <ul class="pcs-reasons">{% for x in s.asset %}<li><a href="{% url 'assets:asset_view' x.pk %}"><span><strong>{{ x.asset_tag }}</strong> · {{ x.name }} <small class="sec-muted">{{ x.get_asset_type_display }}</small></span></a></li>{% empty %}<li class="pcs-empty">Nessun asset assegnato a «{{ u.anagrafica_nome|default:u.nome }}».</li>{% endfor %}</ul>
+      <p class="pcs-note">Asset con assegnatario uguale al nome della persona, dismessi esclusi{% if s.asset|length == 30 %}; i primi 30{% endif %}.</p>
+    </div>
+    <div class="pcs-card">
+      <div class="pcs-card-head"><div><span class="pcs-card-kicker">Licenze software</span><h2>Assegnate alla persona</h2></div></div>
+      <ul class="pcs-reasons">{% for x in s.licenze_sw %}<li><span>{{ x.product_name }} <small class="sec-muted">{{ x.vendor }}{% if x.expiry_date %} · scade il {{ x.expiry_date|date:"d/m/Y" }}{% endif %}</small></span></li>{% empty %}<li class="pcs-empty">Nessuna licenza software assegnata per nome.</li>{% endfor %}</ul>
+    </div>
+  </div>
+</section>
+
+{# ── Accessi ─────────────────────────────────────────────────────────────────────────────── #}
+<section class="pcs-pane" data-pcs-pane="accessi" role="tabpanel">
+  <div class="pcs-grid-2">
+    <div class="pcs-card">
+      <div class="pcs-card-head"><div><span class="pcs-card-kicker">Microsoft 365</span><h2>Accessi al cloud</h2></div></div>
+      <dl class="pcs-facts">
+        <div><dt>Ultimo accesso</dt><dd>{{ u.ultimo_accesso|date:"d/m/Y H:i"|default:"mai o non letto" }}</dd></div>
+        <div><dt>Giorni senza accesso</dt><dd>{{ u.giorni_senza_accesso|default_if_none:"—" }}</dd></div>
+        <div><dt>Account creato il</dt><dd>{{ u.creato_il|date:"d/m/Y"|default:"—" }}</dd></div>
+        <div><dt>Ultima lettura</dt><dd>{{ u.visto_il|date:"d/m/Y H:i"|default:"—" }}</dd></div>
+      </dl>
+    </div>
+    <div class="pcs-card" id="pu-ad">
+      <div class="pcs-card-head"><div><span class="pcs-card-kicker">Dominio</span><h2>Active Directory</h2></div>{% if ad %}<a class="pcs-link" href="{% url 'security:registro_log_account' %}?q={{ ad.sam|urlencode }}">Account AD</a>{% endif %}</div>
+      {% if ad %}
+      <dl class="pcs-facts">
+        <div><dt>Account</dt><dd class="pcs-mono">{{ ad.sam }}</dd></div>
+        <div><dt>Stato</dt><dd>{% if ad.abilitato %}abilitato{% else %}disabilitato{% endif %}{% if ad.sparito_il %} · non più nel dominio{% endif %}</dd></div>
+        <div><dt>Ultimo accesso al dominio</dt><dd>{{ ad.ultimo_accesso|date:"d/m/Y H:i"|default:"—" }}</dd></div>
+        <div><dt>Password cambiata il</dt><dd>{{ ad.password_cambiata_il|date:"d/m/Y"|default:"—" }}{% if ad.password_non_scade %} · <strong>non scade</strong>{% endif %}</dd></div>
+        <div><dt>Gruppi privilegiati</dt><dd>{{ ad.gruppi_privilegiati|join:", "|default:"nessuno" }}</dd></div>
+      </dl>
+      {% else %}<p class="pcs-empty">Nessun account di Active Directory collegato (per nome di accesso o per persona).</p>{% endif %}
+    </div>
+  </div>
+  <div class="pcs-card" id="pu-vpn">
+    <div class="pcs-card-head"><div><span class="pcs-card-kicker">Firewall</span><h2>Accessi VPN degli ultimi {{ s.vpn_giorni }} giorni</h2></div><a class="pcs-link" href="{% url 'security:vpn_history' %}?user={{ s.vpn_utente|urlencode }}&amp;giorni=90&amp;kind=all">Tutti</a></div>
+    <table class="pcs-table" data-table-enhanced="0">
+      <thead><tr><th>Entrata</th><th>Uscita</th><th>IP di origine</th><th>Esito</th></tr></thead>
+      <tbody>{% for v in s.vpn %}<tr><td class="pcs-nowrap">{{ v.login_at|date:"d/m/Y H:i" }}</td><td class="pcs-nowrap">{{ v.logout_at|date:"H:i"|default:"—" }}</td><td class="pcs-mono">{{ v.source_ip }}</td><td>{% if v.action == "denied" %}<span class="pcs-chip is-warning">Negato</span>{% else %}Consentito{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="4" class="pcs-empty">Nessun accesso VPN negli ultimi {{ s.vpn_giorni }} giorni.</td></tr>{% endfor %}</tbody>
+    </table>
+    {% if s.vpn_totale > s.vpn|length %}<p class="pcs-note">I {{ s.vpn|length }} più recenti su {{ s.vpn_totale }}: gli altri in «Tutti».</p>{% endif %}
+  </div>
+</section>
+
+{# ── Ticket ──────────────────────────────────────────────────────────────────────────────── #}
+<section class="pcs-pane" data-pcs-pane="ticket" role="tabpanel">
+  <div class="pcs-card">
+    <div class="pcs-card-head"><div><span class="pcs-card-kicker">SOC</span><h2>Ticket che citano l'account</h2></div></div>
+    <ul class="pcs-reasons">{% for t in s.ticket %}<li><a href="{% url 'security:case_detail' t.pk %}"><span>#{{ t.pk }} · {{ t.title }} <small class="sec-muted">{{ t.get_status_display }} · {{ t.updated_at|date:"d/m/Y" }}</small></span></a></li>{% empty %}<li class="pcs-empty">Nessun ticket del SOC con l'account o il nome nel titolo o nella descrizione.</li>{% endfor %}</ul>
+    {% if s.ticket|length == 10 %}<p class="pcs-note">I 10 più recenti.</p>{% endif %}
+  </div>
+</section>
+
+{# ── Storico delle modifiche nel SOC ─────────────────────────────────────────────────────── #}
+<section class="pcs-pane" data-pcs-pane="storico" role="tabpanel">
+  <div class="pcs-card">
+    <div class="pcs-card-head"><div><span class="pcs-card-kicker">Audit del portale</span><h2>Chi ha guardato o cambiato la scheda</h2></div></div>
+    <table class="pcs-table" data-table-enhanced="0">
+      <thead><tr><th>Quando</th><th>Chi</th><th>Cosa</th></tr></thead>
+      <tbody>{% for x in s.storico %}<tr><td class="pcs-nowrap">{{ x.created_at|date:"d/m/Y H:i" }}</td><td>{{ x.utente_display|default:"—" }}</td><td>{{ x.azione }}</td></tr>
+      {% empty %}<tr><td colspan="3" class="pcs-empty">Nessuna voce.</td></tr>{% endfor %}</tbody>
+    </table>
+    {% if s.storico|length == 30 %}<p class="pcs-note">Le 30 voci più recenti.</p>{% endif %}
+  </div>
+</section>
+
+{# ── Gestione SOC ────────────────────────────────────────────────────────────────────────── #}
+<section class="pcs-pane" data-pcs-pane="gestione" role="tabpanel" id="gestione">
+  <div class="pcs-card">
+    <div class="pcs-card-head"><div><span class="pcs-card-kicker">Gestione del SOC</span><h2>Classificazione, responsabile, note</h2></div></div>
+    {% if can_manage %}
+    <form method="post" class="pu-form">
+      {% csrf_token %}<input type="hidden" name="action" value="gestione">
+      <label>Tipo di account
+        <select name="tipo">
+          <option value="auto"{% if not u.tipo_manuale %} selected{% endif %}>Automatico ({{ u.get_tipo_display }})</option>
+          {% for v, l in tipi %}<option value="{{ v }}"{% if u.tipo_manuale and v == u.tipo %} selected{% endif %}>{{ l }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Persona dell'anagrafica
+        <select name="anagrafica">
+          <option value="auto"{% if not u.abbinamento_manuale %} selected{% endif %}>Automatica (mail o nome di accesso){% if not u.abbinamento_manuale and u.anagrafica_nome %}: {{ u.anagrafica_nome }}{% endif %}</option>
+          <option value="nessuna"{% if u.abbinamento_manuale and not u.anagrafica_id %} selected{% endif %}>Nessuna persona (account non personale)</option>
+          {% for pid, pnome in persone_anagrafica %}<option value="{{ pid }}"{% if u.abbinamento_manuale and pid == u.anagrafica_id %} selected{% endif %}>{{ pnome }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Responsabile <input type="text" name="responsabile" value="{{ u.responsabile }}" maxlength="255" placeholder="Chi risponde dell'account (per caselle condivise e account di servizio)"></label>
+      <label>Etichette <input type="text" name="etichette" value="{{ u.etichette }}" maxlength="255" placeholder="separate da virgola, es. VPN, reparto qualità"></label>
+      <label style="grid-column:1/-1">Note <textarea name="nota" rows="4" maxlength="4000">{{ u.nota }}</textarea></label>
+      <div><button class="sec-button-primary" type="submit">Salva</button></div>
+    </form>
+    <p class="pcs-note">Queste informazioni sono del SOC: la lettura da Microsoft 365 non le cambia. Ogni modifica resta nello storico. Le modifiche all'account in Microsoft 365 (disabilitarlo, cambiare i gruppi) si fanno dall'interfaccia di amministrazione Microsoft.</p>
+    {% else %}
+    <dl class="pcs-facts">
+      <div><dt>Tipo</dt><dd>{{ u.get_tipo_display }}{% if u.tipo_manuale %} (scelto a mano){% endif %}</dd></div>
+      <div><dt>Responsabile</dt><dd>{{ u.responsabile|default:"—" }}</dd></div>
+      <div><dt>Etichette</dt><dd>{{ u.etichette|default:"—" }}</dd></div>
+    </dl>
+    <p class="pcs-note">Per cambiarle serve il permesso di configurazione del Security Center.</p>
+    {% endif %}
+  </div>
+</section>
+
+</div>
+{% endwith %}
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends "security/_base_soc.html" %}
+
+{% block title %}Gruppi mail | Security Center AI{% endblock %}
+{% block page_marker %}Persone{% endblock %}
+{% block page_title %}Gruppi Exchange e Microsoft 365{% endblock %}
+
+{% block soc_content %}
+<section class="sec-panel">
+  <div class="sec-chip-row" aria-label="Quali gruppi">
+    {% for f in filtri %}
+      <a class="sec-chip{% if f.active %} is-active{% endif %}{% if not f.count and f.code != 'tutti' %} is-empty{% endif %}" href="?f={{ f.code }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}"{% if f.active %} aria-current="true"{% endif %}>{{ f.label }} <strong>{{ f.count }}</strong></a>
+    {% endfor %}
+  </div>
+  <form class="sec-filter-bar" method="get">
+    <input type="hidden" name="f" value="{{ codice }}">
+    <label>Cerca <input type="search" name="q" value="{{ q }}" placeholder="nome, indirizzo o descrizione"></label>
+    <button class="sec-button-primary" type="submit">Filtra</button>
+    <a class="sec-button" href="{% url 'security:persone_gruppi' %}">Reimposta</a>
+    <a class="sec-button" href="?f={{ codice }}&amp;q={{ q|urlencode }}&amp;formato=xlsx" title="Un gruppo per riga">Excel</a>
+    <a class="sec-button" href="?f={{ codice }}&amp;q={{ q|urlencode }}&amp;formato=pdf">PDF</a>
+    <a class="sec-button" href="?f={{ codice }}&amp;q={{ q|urlencode }}&amp;formato=csv">CSV</a>
+    <a class="sec-button-primary" href="{% url 'security:persone_gruppi_membri' %}?f={{ codice }}&amp;q={{ q|urlencode }}" title="Una riga per gruppo e membro, per tutti i gruppi del filtro">Report membri (Excel)</a>
+  </form>
+  <p class="sec-muted sec-small" style="margin:8px 0 0">
+    {{ gruppi|length }} gruppi su {{ totale }}{% if q or codice != "tutti" %} (filtrati){% endif %}. «Tutti» esclude i gruppi eliminati da Microsoft 365 (filtro «Non più in Microsoft 365»).
+    Il report si aggiorna da solo ogni mattina alle 06:35{% if lettura %}: ultima lettura il {{ lettura.finita_il|date:"d/m/Y H:i" }}{% endif %}.
+    Le liste di distribuzione dinamiche di Exchange non sono esposte da Microsoft Graph e non compaiono.
+  </p>
+  {% if can_manage %}<form method="post" action="{% url 'security:persone_aggiorna' %}" style="margin-top:8px">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="sec-button" type="submit">Aggiorna ora da Microsoft 365</button></form>{% endif %}
+</section>
+
+<section class="sec-panel" style="margin-top:12px">
+  <div class="sec-table-wrap">
+    <table class="sec-table">
+      <thead><tr><th>Gruppo</th><th>Indirizzo mail</th><th>Tipo</th><th title="Membri diretti">Membri</th><th title="Ospiti e contatti esterni">Esterni</th><th>Proprietari</th><th>Creato il</th></tr></thead>
+      <tbody>
+      {% for g in gruppi %}
+        <tr>
+          <td class="sec-title-cell"><a href="{% url 'security:persona_gruppo' g.pk %}"><strong>{{ g.nome }}</strong></a>{% if g.descrizione %}<small>{{ g.descrizione|truncatechars:90 }}</small>{% endif %}</td>
+          <td class="sec-small">{{ g.email|default:"—" }}</td>
+          <td>{{ g.get_tipo_display }}{% if g.team %} <span class="sec-badge info">Team</span>{% endif %}{% if g.dinamico %} <span class="sec-badge info" title="{{ g.regola }}">dinamico</span>{% endif %}{% if g.da_ad %} <span class="sec-badge info" title="Gestito in Active Directory">AD</span>{% endif %}{% if not g.presente %} <span class="sec-badge medium">eliminato</span>{% endif %}</td>
+          <td>{% if g.membri_letti %}<a href="{% url 'security:persone_utenti' %}?gruppo={{ g.pk }}">{{ g.membri_n }}</a>{% else %}<span class="sec-muted" title="Elenco dei membri non letto per intero">{{ g.membri_n }}?</span>{% endif %}</td>
+          <td>{% if g.esterni_n %}<span class="sec-badge warning">{{ g.esterni_n }}</span>{% else %}<span class="sec-muted">0</span>{% endif %}</td>
+          <td class="sec-small">{% for p in g.proprietari %}{{ p.nome }}{% if not forloop.last %}, {% endif %}{% empty %}{% if g.da_ad or g.tipo == "sicurezza" %}<span class="sec-muted">—</span>{% else %}<span class="sec-badge warning">nessuno</span>{% endif %}{% endfor %}</td>
+          <td class="sec-nowrap">{{ g.creato_il|date:"d/m/Y"|default:"—" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7" class="sec-empty">{% if totale %}Nessun gruppo corrisponde ai filtri.{% else %}Nessun gruppo: la lettura non è ancora stata fatta o manca il permesso GroupMember.Read.All (Impostazioni › Letture automatiche).{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="sec-muted sec-small" style="margin-top:10px">«Senza proprietario»: liste di distribuzione e gruppi Microsoft 365 non gestiti da AD senza nessun proprietario, quindi nessuno li tiene in ordine. «Esterni»: ospiti e contatti fuori dall'azienda che ricevono la posta del gruppo.</p>
+</section>
+{% endblock %}

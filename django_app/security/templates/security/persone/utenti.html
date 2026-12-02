@@ -1,0 +1,95 @@
+{% extends "security/_base_soc.html" %}
+
+{% block title %}Utenti | Security Center AI{% endblock %}
+{% block page_marker %}Persone{% endblock %}
+{% block page_title %}Utenti Microsoft 365{% endblock %}
+
+{% block soc_content %}
+<section class="sec-panel">
+  <div class="sec-chip-row" aria-label="Quali account">
+    {% for f in filtri %}
+      <a class="sec-chip{% if f.active %} is-active{% endif %}{% if not f.count and f.code != 'tutti' %} is-empty{% endif %}" href="?f={{ f.code }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}"{% if f.active %} aria-current="true"{% endif %}>{{ f.label }} <strong>{{ f.count }}</strong></a>
+    {% endfor %}
+  </div>
+  <form class="sec-filter-bar" method="get">
+    <input type="hidden" name="f" value="{{ codice }}">
+    <label>Cerca <input type="search" name="q" value="{{ q }}" placeholder="nome, account, mail, telefono, PC"></label>
+    <label>Reparto <select name="reparto"><option value="">Tutti</option>{% for r in opzioni.reparti %}<option value="{{ r }}"{% if r == reparto %} selected{% endif %}>{{ r }}</option>{% endfor %}</select></label>
+    <label>Licenza <select name="licenza"><option value="">Tutte</option>{% for l in opzioni.licenze %}<option value="{{ l }}"{% if l == licenza %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+    <label>Tipo <select name="tipo"><option value="">Tutti</option>{% for v, l in tipi %}<option value="{{ v }}"{% if v == tipo %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+    {% if opzioni.etichette %}<label>Etichetta <select name="etichetta"><option value="">Tutte</option>{% for e in opzioni.etichette %}<option value="{{ e }}"{% if e == etichetta %} selected{% endif %}>{{ e }}</option>{% endfor %}</select></label>{% endif %}
+    {% if gruppo %}<input type="hidden" name="gruppo" value="{{ gruppo.pk }}">{% endif %}
+    <button class="sec-button-primary" type="submit">Filtra</button>
+    <a class="sec-button" href="{% url 'security:persone_utenti' %}">Reimposta</a>
+    <a class="sec-button" href="?{{ querystring }}&amp;formato=xlsx" title="Le righe del filtro, con le colonne della pagina">Excel</a>
+    <a class="sec-button" href="?{{ querystring }}&amp;formato=pdf">PDF</a>
+    <a class="sec-button" href="?{{ querystring }}&amp;formato=csv">CSV</a>
+  </form>
+  {% if gruppo %}<p class="sec-small" style="margin:8px 0 0">Solo i membri diretti del gruppo <a href="{% url 'security:persona_gruppo' gruppo.pk %}"><strong>{{ gruppo.nome }}</strong></a> · <a href="?f={{ codice }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}">togli il filtro</a></p>{% endif %}
+  <p class="sec-muted sec-small" style="margin:8px 0 0">
+    {{ rows|length }} account su {{ totale }} in Microsoft 365{% if filtri_attivi or codice != "tutti" %} (filtrati){% endif %}.
+    «Tutti» non comprende i {{ spariti }} account non più presenti in Microsoft 365: sono nel filtro «Non più in Microsoft 365».
+    In cima chi ha problemi gravi (ex dipendenti attivi, amministratori senza MFA).
+    {% if lettura %}Dati letti da Microsoft 365 il {{ lettura.finita_il|date:"d/m/Y H:i" }}{% if lettura.stato != "ok" %} · <a href="{% url 'security:letture' %}">ultima lettura con avvisi</a>{% endif %}.{% else %}<strong>Nessuna lettura ancora fatta</strong>: parte ogni mattina alle 06:35 o con «Aggiorna ora».{% endif %}
+  </p>
+  {% if can_manage %}
+  <form method="post" action="{% url 'security:persone_aggiorna' %}" style="margin-top:8px">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="sec-button" type="submit">Aggiorna ora da Microsoft 365</button></form>
+  {% endif %}
+</section>
+
+<section class="sec-panel" style="margin-top:12px">
+  <form method="post" id="persone-bulk" data-bulk>
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <div class="sec-bulk-bar">
+      <span class="sec-bulk-count"><strong data-bulk-count>0</strong> selezionati</span>
+      <input type="text" name="title" placeholder="Titolo del ticket (facoltativo)" aria-label="Titolo del ticket">
+      <button type="submit" name="action" value="ticket" class="sec-button sec-button-primary" data-bulk-go disabled>Apri un ticket</button>
+      {% if can_manage %}
+        <select name="tipo" aria-label="Tipo di account"><option value="">Tipo…</option>{% for v, l in tipi %}<option value="{{ v }}">{{ l }}</option>{% endfor %}<option value="auto">Automatico</option></select>
+        <button type="submit" name="action" value="tipo" class="sec-button">Imposta il tipo</button>
+        <input type="text" name="responsabile" placeholder="Responsabile" aria-label="Responsabile">
+        <button type="submit" name="action" value="responsabile" class="sec-button">Imposta il responsabile</button>
+        <input type="text" name="etichetta" placeholder="Etichetta" aria-label="Etichetta" list="persone-etichette">
+        <datalist id="persone-etichette">{% for e in opzioni.etichette %}<option value="{{ e }}">{% endfor %}</datalist>
+        <button type="submit" name="action" value="etichetta_aggiungi" class="sec-button">Aggiungi etichetta</button>
+        <button type="submit" name="action" value="etichetta_togli" class="sec-button">Togli etichetta</button>
+      {% endif %}
+    </div>
+  </form>
+  <div class="sec-table-wrap">
+    <table class="sec-table">
+      <thead>
+        <tr>
+          <th class="sec-check-col"><input type="checkbox" data-bulk-all form="persone-bulk" aria-label="Seleziona tutti"></th>
+          <th>Utente</th><th>Tipo</th><th>Reparto e qualifica</th><th>Licenze</th>
+          <th title="Ultimo accesso a Microsoft 365 (interattivo o no)">Ultimo accesso</th>
+          <th title="Metodo di autenticazione a più fattori registrato">MFA</th>
+          <th>PC Intune</th><th title="Gruppi di cui è membro diretto">Gruppi</th><th>Da controllare</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for r in rows %}{% with u=r.u %}
+        <tr data-preview="{% url 'security:persona_anteprima' u.pk %}" class="{% if r.gravi %}pcc-warn{% endif %}">
+          <td class="sec-check-col"><input type="checkbox" name="utenti" value="{{ u.pk }}" form="persone-bulk" class="sec-bulk-item" aria-label="Seleziona {{ u.nome }}"></td>
+          <td class="sec-title-cell"><a href="{% url 'security:persona_utente' u.pk %}"><strong>{{ u.nome|default:u.upn }}</strong></a><small>{{ u.upn }}</small>
+            {% if u.etichette_lista %}<small>{% for e in u.etichette_lista %}<a class="sec-badge info" href="?etichetta={{ e|urlencode }}">{{ e }}</a> {% endfor %}</small>{% endif %}</td>
+          <td>{% if not u.presente %}<span class="sec-badge medium">non più in M365</span>{% elif not u.abilitato %}<span class="sec-badge medium">disabilitato</span>{% endif %}
+            <span class="sec-small">{{ u.get_tipo_display }}</span>{% if u.anagrafica_nome and u.anagrafica_nome != u.nome %}<small class="sec-muted" style="display:block">{{ u.anagrafica_nome }}</small>{% endif %}</td>
+          <td>{{ r.reparto|default:"—" }}{% if r.mansione %}<small class="sec-muted" style="display:block">{{ r.mansione }}</small>{% endif %}</td>
+          <td>{% for l in u.licenze %}<span class="sec-small" style="display:block">{{ l }}</span>{% empty %}<span class="sec-muted">—</span>{% endfor %}</td>
+          <td class="sec-nowrap">{% if u.ultimo_accesso %}{{ u.ultimo_accesso|date:"d/m/Y" }}<small class="sec-muted" style="display:block">{{ u.giorni_senza_accesso }} g fa</small>{% else %}<span class="sec-muted">{% if u.abilitato %}mai / n.d.{% else %}—{% endif %}</span>{% endif %}</td>
+          <td>{% if u.mfa_registrato %}<span class="pcc-yes" title="{{ u.mfa_metodi|join:', ' }}">✓</span>{% elif u.mfa_registrato is False %}<span class="pcc-no" title="Nessun metodo registrato">✕</span>{% else %}<span class="sec-muted" title="Dato non letto">—</span>{% endif %}{% if u.amministratore %} <span class="sec-badge warning" title="Ha un ruolo amministrativo in Entra ID">admin</span>{% endif %}</td>
+          <td>{% for d in r.pc %}<a class="sec-small {% if d.problemi %}sec-badge high{% endif %}" style="display:block" href="{% url 'security:pc_detail' %}?nome={{ d.nome|urlencode }}" title="{{ d.problemi_label|join:', '|default:'Nessun problema' }}">{{ d.nome }}</a>{% empty %}<span class="sec-muted">—</span>{% endfor %}</td>
+          <td>{% if r.gruppi %}<a href="{% url 'security:persona_utente' u.pk %}#gruppi">{{ r.gruppi }}</a>{% else %}<span class="sec-muted">0</span>{% endif %}</td>
+          <td>{% for tono, testo in r.problemi|slice:":3" %}<span class="sec-badge {% if tono == 'critical' %}high{% elif tono == 'warning' %}warning{% else %}info{% endif %}" style="display:inline-block;margin:1px 0">{{ testo|truncatechars:60 }}</span> {% empty %}<span class="sec-badge success">In regola</span>{% endfor %}{% if r.problemi|length > 3 %}<small class="sec-muted"> +{{ r.problemi|length|add:"-3" }}</small>{% endif %}</td>
+        </tr>
+      {% endwith %}{% empty %}
+        <tr><td colspan="10" class="sec-empty">{% if totale %}Nessun account corrisponde ai filtri.{% else %}Nessun account: la lettura da Microsoft 365 non è ancora stata fatta o non ha i permessi (Impostazioni › Letture automatiche).{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="sec-muted sec-small" style="margin-top:10px">Clic sulla riga: anteprima a lato. Clic sul nome: scheda completa. «Inattivo»: account abilitato con licenza senza accessi da oltre {{ inattivo_giorni }} giorni. «Ex dipendente attivo»: cessato in anagrafica con l'account ancora abilitato. MFA «—»: dato non letto (serve il permesso AuditLog.Read.All). Tipo, responsabile ed etichette sono del SOC: la lettura da Microsoft non li cambia.</p>
+</section>
+{% endblock %}

@@ -4,7 +4,8 @@ GUIDA = {
     "area": "IT e sicurezza informatica",
     "sintesi": "Allarmi di sicurezza informatica, vulnerabilità, backup e incidenti NIS2, letti dai report che arrivano per mail.",
     "parole": "soc sicurezza informatica alert allarme vulnerabilita cve backup antivirus incidente nis2 "
-              "registro accessi log amministratori di sistema garante 27001 esxi syslog active directory",
+              "registro accessi log amministratori di sistema garante 27001 esxi syslog active directory "
+              "persone utenti account microsoft 365 entra mfa licenze gruppi mail liste di distribuzione exchange",
     "url": "security:dashboard",
     "prefissi": ("/soc/",),
     "dettaglio": [
@@ -13,6 +14,7 @@ GUIDA = {
         ("Risoluzione problemi", "/soc/docs/09-troubleshooting/"),
         ("Registro accessi", "/soc/docs/18-registro-accessi/"),
         ("Conformità ISO 27001", "/soc/docs/19-conformita-iso27001/"),
+        ("Persone: utenti e gruppi", "/soc/docs/20-persone/"),
     ],
     "uso": [
         {
@@ -251,6 +253,31 @@ GUIDA = {
             ],
         },
         {
+            "id": "persone",
+            "titolo": "Persone: scheda utente e gruppi mail di Microsoft 365",
+            "blocchi": [
+                ("p", "Menu del SOC › «Persone». Tutto quello che il portale sa di un account Microsoft 365 in una scheda: "
+                      "Entra ID, anagrafica, PC di Intune, Active Directory, accessi VPN, gruppi, asset, ticket. I dati si "
+                      "rileggono da soli ogni mattina alle 06:35."),
+                ("passi", [
+                    "«Utenti»: filtri rapidi Ex dipendenti attivi, Inattivi da 90 giorni, Senza MFA, Amministratori, Esterni, "
+                    "PC con problemi, Da classificare; menu reparto, licenza, tipo ed etichetta; ricerca per nome, account, mail, telefono o PC. "
+                    "«Tutti» esclude gli account eliminati da Microsoft 365 (filtro «Non più in Microsoft 365»).",
+                    "Clic sulla riga = anteprima a lato; clic sul nome = scheda. Excel, PDF e CSV esportano le righe del filtro.",
+                    "Caselle a sinistra: «Apri un ticket» per gli account scelti; chi configura il SOC imposta tipo e responsabile e aggiunge o toglie etichette.",
+                    "Scheda utente: «Da controllare» (ex dipendente attivo, amministratore senza MFA, nessun accesso da oltre 90 giorni, "
+                    "password solo cloud ferma da oltre un anno, account da classificare, PC non cifrati o non conformi), poi le sezioni "
+                    "Gruppi (diretti, ereditati tramite gruppi annidati, di cui è proprietario), Dispositivi e dotazioni, Accessi, Ticket, Storico, Gestione. "
+                    "«Scarica PDF» ed «Excel» esportano la scheda.",
+                    "«Gruppi mail»: il report dei gruppi (liste di distribuzione, gruppi Microsoft 365, sicurezza) con membri, esterni e proprietari; "
+                    "«Report membri (Excel)» = una riga per gruppo e membro. Filtri «Con esterni» e «Senza proprietario».",
+                    "«Modifiche ai gruppi»: chi è entrato o uscito da un gruppo tra una lettura e l'altra, per 7, 30, 90 o 365 giorni.",
+                    "Alla scheda si arriva anche dal nome dell'utente nella scheda PC e in Dispositivi, dal pannello VPN, da Registro accessi › "
+                    "Persona o PC, dalla scheda del dipendente in Anagrafica e da «Cerca o vai a…» (Ctrl+K).",
+                ]),
+            ],
+        },
+        {
             "id": "iso27001",
             "titolo": "Conformità ISO 27001: controlli verificati dai dati e pacchetto mensile",
             "blocchi": [
@@ -286,6 +313,10 @@ GUIDA = {
                     "configurazione del SOC». «Chiudere / gestire» non la apre più: resta la gestione operativa (CVE, rischi "
                     "accettati, soppressioni dagli alert). La Guida resta visibile a tutti.",
                     "Regole, soglie e AI si configurano nelle Impostazioni del Security Center (capitolo «Impostazioni e AI» della guida completa).",
+                    "SOC › Persone: la lettura «Utenti e gruppi Microsoft 365» (schedule «security_persone_m365», ogni mattina alle 06:35) "
+                    "chiede a Graph User.Read.All, AuditLog.Read.All e GroupMember.Read.All, in sola lettura. Tipo, responsabile, etichette, "
+                    "note e abbinamento all'anagrafica degli account li cambia solo chi ha il permesso di configurazione del SOC; "
+                    "aperture della scheda, modifiche ed export restano nell'audit.",
                     "Le mail di avviso del SOC mandate da un lavoro pianificato o da un flusso si personalizzano anche in Automazioni → «Pianificati» o «Notifiche di sistema» → «Modifica» (indirizzi in più in A o in CC, indirizzi da togliere, oggetto, testo, mail spenta). Chi le riceve di base resta deciso dalle Impostazioni del SOC.",
                     "Le mail dei canali email (alert, ticket, SLA, avvisi programmati) sono il flusso «SOC - avvisi di sicurezza per mail» in Automazioni → Notifiche di sistema: da «Modifica» si spengono o si cambiano destinatari e testo, e «Impostazioni del modulo» mostra i destinatari di ogni canale email, gli stessi delle Impostazioni del SOC. Con il flusso spento il registro del canale segna «Suppressed» con il motivo.",
                     "Alert di Microsoft Defender: Impostazioni › «Alert di Microsoft Defender». Serve il permesso Graph SecurityAlert.Read.All "
@@ -340,6 +371,16 @@ GUIDA = {
         },
     ],
     "problemi": [
+        {
+            "sintomo": "SOC › Persone vuoto, senza MFA o senza gruppi",
+            "perche": "la lettura «Utenti e gruppi Microsoft 365» non è ancora girata o manca un permesso di Microsoft Graph.",
+            "fare": [
+                "Impostazioni › Letture automatiche › «Utenti e gruppi Microsoft 365»: l'esito dice quale permesso manca.",
+                "Account: User.Read.All. Ultimo accesso e MFA: AuditLog.Read.All (con Entra ID P1). Gruppi: GroupMember.Read.All. "
+                "Si aggiungono all'app registrata in Entra con il consenso dell'amministratore.",
+                "Le liste di distribuzione dinamiche di Exchange non sono esposte da Graph: non compaiono.",
+            ],
+        },
         {
             "sintomo": "Un numero del SOC apre gli alert con date o con «Chiusi (non da gestire)»",
             "perche": "ogni numero apre l'elenco con il periodo e lo stato usati per contarlo.",

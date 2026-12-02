@@ -1,0 +1,17 @@
+/* SOC › Persone: elenchi della scheda utente e del gruppo (stessa grafica della scheda PC, pc-scheda.css). */
+.soc-module .pcs-reasons > li > a,
+.soc-module .pcs-reasons > li > span {
+  position: relative; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px;
+  padding: 8px 10px; border-radius: 8px; border: 1px solid var(--pcs-line); background: var(--pcs-card); color: var(--text);
+  text-decoration: none;
+}
+.soc-module .pcs-reasons > li > a:hover { border-color: var(--pcs-accent, var(--pcs-ok)); }
+.soc-module .pcs-reasons > li > a > span:only-child,
+.soc-module .pcs-reasons > li > span:only-child { grid-column: 1 / -1; }
+.soc-module .pcs-reasons b.is-critical { color: var(--pcs-bad); }
+.soc-module .pcs-reasons b.is-warning { color: var(--pcs-warn); }
+.soc-module .pcs-reasons b.is-success { color: var(--pcs-ok); }
+.soc-module .pcs-reasons b.is-info { color: var(--text-muted, #64748b); }
+.soc-module .pu-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.soc-module .pu-form label { display: grid; gap: 4px; font-size: 13px; }
+.soc-module .pu-form input, .soc-module .pu-form select, .soc-module .pu-form textarea { width: 100%; }
