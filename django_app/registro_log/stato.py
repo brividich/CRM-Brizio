@@ -4,7 +4,8 @@
 - :func:`riquadri`: i 6 riquadri della Panoramica, contati con gli stessi filtri della pagina Consulta che aprono;
 - :func:`da_guardare`: un fatto per riga (eventi uguali raggruppati), con il link all'elenco esatto;
 - :func:`requisiti`: la tabella R1-R17 di PROGETTO.md con lo stato calcolato;
-- :func:`trattamento` e :func:`backup`: la scheda per il registro dei trattamenti (R16) e backup/ripristino (R17).
+- :func:`trattamento` e :func:`backup`: la scheda per il registro dei trattamenti (R16) e backup/ripristino (R17);
+- :func:`fonti_salute`: una riga per fonte attiva con «risponde sì/no» (controllo n. 2 e Impostazioni › Salute dei dati).
 """
 from __future__ import annotations
 
@@ -38,6 +39,37 @@ def url_consulta(parametri: dict) -> str:
 # ── Fatti di base (letti una volta, usati da semaforo e requisiti) ───────────
 
 
+def fonte_risponde(f, ora=None) -> bool:
+    """Una fonte risponde se l'ultima lettura è riuscita; un syslog (che non si legge) se ha mandato righe nelle 24 ore."""
+    from .models import FonteLog
+
+    ora = ora or timezone.now()
+    if f.tipo == FonteLog.TIPO_SYSLOG:
+        return bool(f.ultimo_evento_il and f.ultimo_evento_il >= ora - timedelta(hours=24))
+    return f.stato == FonteLog.STATO_OK
+
+
+def fonti_salute(ora=None) -> list[dict]:
+    """Le fonti attive del registro, una riga ciascuna: risponde, ultima lettura, ultimo evento, errore."""
+    from .models import FonteLog
+
+    ora = ora or timezone.now()
+    righe = []
+    for f in FonteLog.objects.filter(attiva=True).order_by("nome"):
+        risponde = fonte_risponde(f, ora)
+        if risponde:
+            frase = "Risponde."
+        elif f.tipo == FonteLog.TIPO_SYSLOG:
+            frase = "Nessuna riga nelle ultime 24 ore."
+        elif f.stato == FonteLog.STATO_MAI:
+            frase = "Mai letta."
+        else:
+            frase = f.ultimo_errore[:300] or "L'ultima lettura non è riuscita."
+        righe.append({"fonte": f, "nome": f.nome, "tipo": f.get_tipo_display(), "risponde": risponde, "frase": frase,
+                      "ultima_lettura": f.ultima_lettura_il, "ultimo_evento": f.ultimo_evento_il})
+    return righe
+
+
 def fatti(imp=None) -> dict:
     from .ciclo import battito
     from .models import AmministratoreSistema, FonteLog, Impostazioni, Interruzione, SigilloGiorno, VerificaAnnuale
@@ -48,8 +80,7 @@ def fatti(imp=None) -> dict:
     oggi = timezone.localdate()
     b = battito()
     attive = FonteLog.objects.filter(attiva=True)
-    fonti_ok = (attive.exclude(tipo=FonteLog.TIPO_SYSLOG).filter(stato=FonteLog.STATO_OK).count()
-                + attive.filter(tipo=FonteLog.TIPO_SYSLOG, ultimo_evento_il__gte=ora - timedelta(hours=24)).count())
+    fonti_ok = sum(1 for r in fonti_salute(ora) if r["risponde"])
     vivi = SigilloGiorno.objects.filter(eliminato_il__isnull=True)
     insiemi = archivio.insiemi_sigilli()
     ads = [a for a in AmministratoreSistema.objects.all() if a.attivo]

@@ -137,3 +137,16 @@ def corrisponde(r, *, categoria: str, account: str, host: str, descrizione: str,
 
 def silenziato(regole, **campi) -> bool:
     return any(corrisponde(r, **campi) for r in regole)
+
+
+def righe_pagina() -> list[dict]:
+    """Le regole di silenzio con l'etichetta della categoria e quanti eventi hanno nascosto negli ultimi 7 giorni.
+
+    Una sola funzione per la pagina «Regole di silenzio» del registro e per Impostazioni › Soppressioni e silenzi.
+    """
+    from . import regole
+    from .models import EventoRegistro, RegolaSilenzio
+
+    settimana = EventoRegistro.objects.filter(quando__gte=timezone.now() - timedelta(days=7))
+    return [{"r": r, "etichetta": regole.CATEGORIE.get(r.categoria, (r.categoria,))[0],
+             "nascosti": settimana.filter(q_regola(r)).count()} for r in RegolaSilenzio.objects.all()]

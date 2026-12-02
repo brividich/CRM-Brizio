@@ -64,7 +64,22 @@ def suppressions_list(request):
         "threshold": soc_settings.value("soppressione.appresa.soglia"),
         "window_days": soc_settings.value("soppressione.appresa.finestra_giorni"),
         "recent_dismissals": SecurityAlertDismissal.objects.select_related("alert", "learned_rule")[:20],
+        **_silenzi_registro(request),
     })
+
+
+def _silenzi_registro(request) -> dict:
+    """Seconda sezione: le regole di silenzio del Registro accessi, solo per chi può consultarlo (R10)."""
+    try:
+        from registro_log import silenzi
+        from registro_log.permessi import puo_configurare, puo_consultare
+
+        if not puo_consultare(request):
+            return {"silenzi_visibili": False}
+        return {"silenzi_visibili": True, "righe": silenzi.righe_pagina(), "puo_configurare": puo_configurare(request.user),
+                "silenzi_next": reverse("security:suppressions") + "#silenzi"}
+    except Exception:  # noqa: BLE001 - senza il modulo del registro la pagina mostra solo le soppressioni
+        return {"silenzi_visibili": False}
 
 
 @require_POST

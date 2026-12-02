@@ -17,6 +17,7 @@ from django.http import FileResponse, Http404, HttpResponse, HttpResponseForbidd
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from . import archivio, consultazioni, flussi, regole
@@ -312,13 +313,12 @@ def silenzi_pagina(request):
             RegolaSilenzio.objects.filter(pk=r.pk).update(attiva=azione == "accendi")
             consultazioni.registra(request, f"registro_log_silenzio_{azione}", {"regola": r.pk})
             messages.success(request, "Regola riaccesa." if azione == "accendi" else "Regola spenta: gli eventi tornano visibili.")
+        # Dalla pagina Impostazioni › Soppressioni e silenzi si torna lì (solo indirizzi interni).
+        dopo = request.POST.get("next", "")
+        if dopo and url_has_allowed_host_and_scheme(dopo, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+            return redirect(dopo)
         return redirect("security:registro_log_silenzi")
-    settimana = EventoRegistro.objects.filter(quando__gte=timezone.now() - timedelta(days=7))
-    righe = []
-    for r in RegolaSilenzio.objects.all():
-        righe.append({"r": r, "etichetta": regole.CATEGORIE.get(r.categoria, (r.categoria,))[0],
-                      "nascosti": settimana.filter(silenzi.q_regola(r)).count()})
-    return render(request, "registro_log/silenzi.html", {"righe": righe, "puo_configurare": puo})
+    return render(request, "registro_log/silenzi.html", {"righe": silenzi.righe_pagina(), "puo_configurare": puo})
 
 
 # ── Persona o PC (ora dentro Consulta) ──────────────────────────────────────

@@ -1,0 +1,36 @@
+{% extends "security/_base_soc.html" %}
+{# Conformità e report › Analisi del periodo: report periodico, KPI e storico con un solo periodo (views_riordino.analisi_periodo). #}
+
+{% block title %}Analisi del periodo | Security Center AI{% endblock %}
+{% block page_marker %}Conformità e report{% endblock %}
+{% block page_title %}Analisi del periodo{% endblock %}
+
+{% block soc_content %}
+<section class="sec-panel">
+  <div class="sec-chip-row" aria-label="Periodo">
+    {% for p in periodi %}<a class="sec-chip{% if p == giorni %} is-active{% endif %}" href="?giorni={{ p }}"{% if p == giorni %} aria-current="true"{% endif %}>Ultimi {{ p }} giorni</a>{% endfor %}
+    <span class="sec-muted sec-small">{{ start|date:"d/m/Y" }} – {{ end|date:"d/m/Y" }}</span>
+    <span class="sec-actions" style="margin-left:auto">
+      <a class="sec-button sec-button-small" href="#report">Report</a>
+      <a class="sec-button sec-button-small" href="#kpi">KPI</a>
+      <a class="sec-button sec-button-small" href="#storico">Storico</a>
+      <a class="sec-button sec-button-small sec-button-primary" href="{% url 'security:report_pdf' %}?{{ pdf_query }}">Scarica il PDF</a>
+    </span>
+  </div>
+</section>
+
+<section id="report" style="margin-top: 16px;">
+  <div class="sec-section-head"><h2>Report</h2><a class="sec-small" href="{% url 'security:report' %}" title="Settimana o mese scorso, intervallo libero">Altri periodi</a></div>
+  {% include "security/partials/report_corpo.html" %}
+</section>
+
+<section id="kpi" style="margin-top: 16px;">
+  <div class="sec-section-head"><h2>KPI</h2><span class="sec-muted sec-small">confronto con i {{ days }} giorni precedenti</span></div>
+  {% include "security/partials/kpi_corpo.html" %}
+</section>
+
+<section id="storico" style="margin-top: 16px;">
+  <div class="sec-section-head"><h2>Storico</h2><span class="sec-muted sec-small">{{ review.alerts_total }} alert, {{ review.closed_total }} chius{{ review.closed_total|pluralize:"o,i" }}, {{ review.false_positive_total }} fals{{ review.false_positive_total|pluralize:"o,i" }} positiv{{ review.false_positive_total|pluralize:"o,i" }}, {{ review.discarded_total }} event{{ review.discarded_total|pluralize:"o,i" }} scartat{{ review.discarded_total|pluralize:"o,i" }}</span></div>
+  {% include "security/partials/storico_corpo.html" %}
+</section>
+{% endblock %}

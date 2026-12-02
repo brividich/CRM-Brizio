@@ -7,7 +7,7 @@ API REST e mailbox-admin restano fuori (arrivano più avanti).
 from django.http import JsonResponse
 from django.urls import path
 
-from . import api, views, views_backup, views_cases, views_events, views_incidents, views_report, views_live, views_automation, views_soc, views_suppressions, views_vuln, views_work, views_persone
+from . import api, views, views_backup, views_cases, views_events, views_incidents, views_report, views_live, views_automation, views_soc, views_suppressions, views_vuln, views_work, views_persone, views_riordino
 
 from .permissions import soc_view_required as _guard
 from registro_log import views as registro_views
@@ -133,6 +133,11 @@ urlpatterns = [
     path("dispositivi/patch/task/", views_work.watchguard_task, name="watchguard_task"),
     path("dispositivi/patch/tempi/", views_work.watchguard_patch_tempi, name="watchguard_patch_tempi"),
     path("dispositivi/librerie-portale/", views_work.dipendenze_portale, name="dipendenze_portale"),
+    # Riordino del menu (PROGETTO.md §6): pagine che accorpano quelle esistenti.
+    path("dispositivi/esposizione/", views_riordino.da_correggere, name="da_correggere"),
+    path("dispositivi/esposizione/tempi/", views_riordino.tempi_correzione, name="tempi_correzione"),
+    path("report/analisi/", views_riordino.analisi_periodo, name="analisi_periodo"),
+    path("impostazioni/salute-dati/", views_riordino.salute_dati, name="salute_dati"),
     path("mio-lavoro/", views_work.my_work, name="my_work"),
     path("segnalazioni/", _guard(views_work.segnalazioni), name="segnalazioni"),
     path("cerca/", views_work.search, name="search"),

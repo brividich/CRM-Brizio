@@ -113,7 +113,7 @@ class MenuTests(_Base):
         with mock.patch("registro_log.permessi.puo_consultare", return_value=False):
             menu = nav.soc_menu({"request": request}, "dashboard")
         self.assertNotIn("Registro accessi", [v["label"] for v in menu["voci"]])
-        persone = next(v for v in menu["voci"] if v["label"] == "Persone")
+        persone = next(v for v in menu["voci"] if v["label"] == "Persone e accessi")
         self.assertNotIn("Account AD", [t["label"] for t in persone["tabs"]])
 
 

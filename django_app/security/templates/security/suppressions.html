@@ -1,12 +1,15 @@
 {% extends "security/_base_soc.html" %}
 
-{% block title %}Soppressioni | Security Center AI{% endblock %}
+{% load static %}
+{% block title %}Soppressioni e silenzi | Security Center AI{% endblock %}
+{% block extra_head %}{{ block.super }}{% if silenzi_visibili %}<link rel="stylesheet" href="{% static 'registro_log/registro_log.css' %}">{% endif %}{% endblock %}
 {% block page_icon %}S{% endblock %}
-{% block page_marker %}Soppressioni{% endblock %}
-{% block page_title %}Soppressioni manuali e apprese{% endblock %}
+{% block page_marker %}Impostazioni{% endblock %}
+{% block page_title %}Soppressioni e silenzi{% endblock %}
 
 {% block soc_content %}
-<section class="sec-panel">
+<section class="sec-panel" id="soppressioni">
+  <div class="sec-section-head"><h2>Soppressioni del SOC</h2>{% if silenzi_visibili %}<a class="sec-small" href="#silenzi">Silenzi del Registro accessi ↓</a>{% endif %}</div>
   <p class="sec-muted sec-small">
     Una soppressione trasforma gli eventi che riconosce in «Eventi soppressi» (registrati, senza alert).
     {% if learning_enabled %}
@@ -109,4 +112,11 @@
     </table>
   </div>
 </section>
+{% if silenzi_visibili %}
+<section class="sec-panel" style="margin-top: 12px;" id="silenzi">
+  <div class="sec-section-head"><h2>Silenzi del Registro accessi</h2><a class="sec-small" href="{% url 'security:registro_log_silenzi' %}">Regole di silenzio</a></div>
+  <p class="sec-muted sec-small">Nascondono eventi del registro dal catalogo, da «Da guardare» e dagli alert; restano nell'archivio sigillato. Si creano con «Silenzia…» nella Consulta. Le categorie critiche e gli amministratori di sistema non si silenziano.</p>
+  {% include "registro_log/_silenzi_tabella.html" %}
+</section>
+{% endif %}
 {% endblock %}
