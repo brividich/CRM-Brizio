@@ -190,7 +190,7 @@ class Command(BaseCommand):
         """Stampa il report di un singolo import. Ritorna il n. di errori."""
         ordine_chiavi = [
             "righe_lette", "dipendenti_non_trovati",
-            "piani_created", "corsi_created", "corsi_accoppiati_per_titolo", "corsi_da_mappa",
+            "piani_created", "corsi_created", "corsi_accoppiati_per_titolo", "corsi_accorpati", "corsi_da_mappa",
             "sessioni_created", "lezioni_created", "tipi_qualifica_created",
             "iscrizioni_created", "iscrizioni_updated", "iscrizioni_invariate",
             "presenze_created", "presenze_updated", "presenze_invariate",
