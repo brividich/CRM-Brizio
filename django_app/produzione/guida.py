@@ -66,9 +66,13 @@ SEZIONI: list[dict] = [
                   "passo: ✓ fatto, numero arancione da fare, giallo in attesa, rosso da sistemare; il titolo apre il passo. "
                   "Sotto, le sezioni:"),
             ("def", [
-                ("Panoramica", "«Da fare», una sola lista dalla più urgente (quote fuori nell'ultimo report, quote in deriva, "
-                 "anomalie aperte, OP senza documenti, ognuna col suo pulsante); «Pezzi misurati per mese» (report CMM validi "
-                 "degli ultimi 6 mesi, in rosso quelli con quote fuori); «Quote da tenere d'occhio» e gli OP."),
+                ("Panoramica", "«Da sistemare sul P/N»: anomalie aperte e OP senza documenti di produzione, ognuna col suo "
+                 "pulsante; «Pezzi misurati per mese» (report CMM validi degli ultimi 6 mesi, in rosso quelli con quote "
+                 "fuori); «Quote CMM da guardare, per programma»: un blocco per ogni programma CMM in uso (report negli "
+                 "ultimi 90 giorni dall'ultimo del P/N) con data dell'ultimo report, quante quote sono fuori e le 3 più a "
+                 "rischio, ognuna col perché (fuori nell'ultimo report, in deriva verso il limite, Cpk sotto 1,33), "
+                 "«Fuori nei report» (in quanti report della finestra era fuori, es. 9 su 9) e «Andamento»; «Altre N "
+                 "quote» e «Analisi del programma» aprono l'analisi di quel programma. Sotto, gli OP."),
                 ("OP", "tutti gli OP con CAR, stato, documenti e anomalie aperte; «Manca» e il numero delle anomalie portano "
                  "alla scheda dell'OP."),
                 ("Report CMM", "i programmi CMM letti (con «Analisi quote») e gli ultimi 60 report, da spuntare per il "
@@ -142,8 +146,8 @@ SEZIONI: list[dict] = [
         "blocchi": [
             ("p", "Il portale legge da solo i report CMM in PDF della cartella Collaudo (una cartella per P/N, dentro una "
                   "per OP) e ne tiene le misure: ogni ora i PDF nuovi o cambiati, senza toccare i file. Nella scheda del "
-                  "P/N il riquadro «Report CMM» mostra «Quote da tenere d'occhio» (sui pezzi della finestra di ogni "
-                  "programma: fuori nell'ultimo report, in deriva o sotto obiettivo) e gli ultimi report; nella scheda dell'OP "
+                  "P/N la Panoramica mostra «Quote CMM da guardare, per programma» (sui pezzi della finestra di "
+                  "ogni programma in uso: fuori nell'ultimo report, in deriva o sotto obiettivo, divise per programma) e gli ultimi report; nella scheda dell'OP "
                   "ci sono i report di quell'OP."),
             ("p", "Si leggono sia i report di oggi sia quelli del formato vecchio (CALYPSO stampato con novaPDF, colonne "
                   "«Aktual», «pos Tol», «neg Tol», «<--|-->», fino al 2024, anche con la testata in italiano «Nome piano», "

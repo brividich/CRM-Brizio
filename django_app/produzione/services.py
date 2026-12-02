@@ -355,8 +355,7 @@ def scheda_pn(request, pn: str) -> dict | None:
         "n_anomalie_aperte": sum(o["n_anomalie_aperte"] for o in ops),
         "senza_documenti": sum(1 for o in ops if not o["n_documenti"]),
         "report_cmm": report_cmm_indice.riepilogo_pn(pn_norm),
-        "quote_critiche": report_cmm_indice.quote_critiche(pn_norm),
-        "quote_critiche_tot": report_cmm_indice.quote_da_guardare_conta(pn_norm),
+        "quote_programmi": quote_per_programma(pn_norm, report_cmm_indice.quote_critiche(pn_norm, quante=10_000)),
         "fai_cmm": next((x for x in (fai_cmm(f.op) for f in fai[:5] if f.op) if x), None) if fai else None,
     }
     collega_programmi_cmm(pn_norm, programmi)
@@ -379,18 +378,10 @@ SEZIONI_PN = (("", "Panoramica"), ("op", "OP"), ("report", "Report CMM"), ("qual
 
 
 def da_fare_pn(dati: dict) -> list[dict]:
-    """Una sola lista per la Panoramica, dalla più urgente: quote fuori nell'ultimo report o in deriva, anomalie
-    aperte, OP senza documenti. I passi del percorso (KICK-OFF, programmi, FAI) stanno nella striscia sopra e non si
-    ripetono qui. Ogni voce: gravità, testo, dove, azione."""
+    """«Da sistemare sul P/N»: anomalie aperte e OP senza documenti di produzione. Le quote CMM hanno il loro
+    riquadro, raggruppato per programma (``quote_per_programma``), e non si ripetono qui; i passi del percorso
+    (KICK-OFF, programmi, FAI) stanno nella striscia sopra. Ogni voce: gravità, testo, dove, azione."""
     voci = []
-    for c in dati.get("quote_critiche") or []:
-        url = (f"{reverse('produzione:pn_quote')}?{urlencode({'pn': dati['pn'], 'prog': c['prog'], 'q': c['quota']['id']})}")
-        if c["fuori_ultimo"]:
-            voci.append({"livello": "allerta", "testo": f"{c['quota']['nome']} fuori nell'ultimo report",
-                         "dove": f"{c['n_fuori']} volte su {c['n']} · {c['prog']}", "azione": "Andamento", "url": url})
-        elif c["deriva"]:
-            voci.append({"livello": "dafare", "testo": f"{c['quota']['nome']} in deriva verso il limite",
-                         "dove": c["prog"], "azione": "Andamento", "url": url})
     if dati["n_anomalie_aperte"]:
         n = dati["n_anomalie_aperte"]
         op = next((o for o in dati["ops"] if o["n_anomalie_aperte"]), None)
@@ -401,9 +392,44 @@ def da_fare_pn(dati: dict) -> list[dict]:
         n = dati["senza_documenti"]
         voci.append({"livello": "attesa", "testo": f"{n} OP senza documenti di produzione", "dove": "sezione OP",
                      "azione": "Vedi", "url": url_pn(dati["pn"], "op")})
-    ordine = {"allerta": 0, "dafare": 1, "attesa": 2}
-    voci.sort(key=lambda v: ordine.get(v["livello"], 3))
     return voci
+
+
+QUOTE_PER_PROGRAMMA = 3
+
+
+def quote_per_programma(pn: str, righe: list[dict], quante: int = QUOTE_PER_PROGRAMMA) -> dict:
+    """Le quote da guardare (``spc.da_guardare``) dei programmi CMM in uso, un gruppo per programma: prima i
+    programmi con più quote fuori nell'ultimo report, in ogni gruppo le ``quante`` più a rischio (le righe arrivano
+    già ordinate: fuori, poi rischio). Ogni quota dice perché è lì: fuori, in deriva o sotto obiettivo."""
+    gruppi: dict[str, dict] = {}
+    for r in righe:
+        if not r.get("attiva", True):
+            continue
+        g = gruppi.setdefault(r["prog"], {"prog": r["prog"], "quote": [], "n": 0, "fuori": 0, "deriva": 0,
+                                          "ultima_data": None})
+        g["n"] += 1
+        if r["fuori_ultimo"]:
+            g["fuori"] += 1
+            motivo = "fuori"
+        elif r.get("deriva"):
+            g["deriva"] += 1
+            motivo = "deriva"
+        else:
+            motivo = "capacita"
+        giorno = r.get("ultima_data")
+        giorno = date.fromisoformat(giorno[:10]) if isinstance(giorno, str) and giorno else giorno
+        if giorno and (g["ultima_data"] is None or giorno > g["ultima_data"]):
+            g["ultima_data"] = giorno
+        if len(g["quote"]) < quante:
+            g["quote"].append(dict(r, motivo=motivo, url=f"{reverse('produzione:pn_quote')}?"
+                                   f"{urlencode({'pn': pn, 'prog': r['prog'], 'q': r['quota']['id']})}"))
+    elenco = sorted(gruppi.values(), key=lambda g: (-g["fuori"], -g["n"], g["prog"]))
+    for g in elenco:
+        g["altre"] = g["n"] - len(g["quote"])
+        g["url"] = f"{reverse('produzione:pn_quote')}?{urlencode({'pn': pn, 'prog': g['prog']})}"
+    return {"programmi": elenco, "n_quote": sum(g["n"] for g in elenco), "n_fuori": sum(g["fuori"] for g in elenco),
+            "per_programma": quante, "giorni_attivo": report_cmm_indice.giorni_attivo()}
 
 
 def pezzi_per_mese(pn: str, mesi: int = 6) -> list[dict]:

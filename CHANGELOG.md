@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Controllo dimensionale: Panoramica del P/N riordinata, quote CMM divise per programma
+- «Da fare» mischiava le quote CMM (le stesse della tabella sotto) con anomalie e OP senza documenti, e il programma si leggeva solo in piccolo: ora si chiama «Da sistemare sul P/N» e tiene solo anomalie aperte e OP senza documenti.
+- Nuovo riquadro «Quote CMM da guardare, per programma» al posto di «Quote da tenere d'occhio»: un blocco per programma CMM in uso (nome, ultimo report, quote fuori, quante da guardare, «Analisi del programma»), le 3 quote più a rischio con il perché (fuori nell'ultimo report / in deriva verso il limite / Cpk sotto 1,33), «Fuori nei report» (es. 9 su 9), «Andamento» e «Altre N quote». Limiti (programmi in uso, finestra di pezzi, 3 per programma) scritti in pagina.
+- File: `django_app/produzione/services.py` (`da_fare_pn`, `quote_per_programma`), `templates/produzione/pn_scheda.html`, `static/produzione/css/produzione.css` (+ versione CSS nei template del modulo), `produzione/guida.py`, `core/guide_moduli/contenuti/produzione.py`, `produzione/tests.py`, `produzione/tests_report_cmm.py`, `docs/moduli/produzione.md`.
+
 ### Fix: «Rivaluta» degli attestati da cartella andava in errore 500
 - Su SQL Server il ciclo con `.iterator()` e `save()` sulle stesse righe rompeva il cursore (`HY010`, «Errore nella sequenza della funzione»): con molti file la pagina della lettura dava errore 500 premendo «Rivaluta». Ora le righe si leggono prima del ciclo, anche nella lettura dei file.
 - File: `django_app/anagrafica/services/attestati_cartella.py`.
