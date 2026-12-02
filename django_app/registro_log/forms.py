@@ -139,14 +139,15 @@ class ImpostazioniForm(forms.ModelForm):
 class FonteForm(forms.ModelForm):
     class Meta:
         model = FonteLog
-        fields = ["nome", "tipo", "ruolo", "host", "ou_pc", "indirizzi_ip", "canali", "eventi", "silenzio_max_ore", "attiva",
-                  "audit_file", "cartelle_file", "audit_stampe", "stampe_nomi", "audit_usb"]
+        fields = ["nome", "tipo", "ruolo", "host", "ou_pc", "indirizzi_ip", "canali", "eventi", "audit_sql", "audit_kerberos",
+                  "silenzio_max_ore", "attiva", "audit_file", "cartelle_file", "audit_stampe", "stampe_nomi", "audit_usb"]
         labels = {
             "nome": "Nome", "tipo": "Come arrivano i log", "ruolo": "Che cos'è", "host": "Server da leggere",
             "ou_pc": "Unità organizzativa dei PC", "indirizzi_ip": "Indirizzi da cui arrivano i messaggi",
             "canali": "Registri da leggere", "eventi": "Cosa leggere", "silenzio_max_ore": "Avvisa se muta per più di (ore)",
             "attiva": "Attiva", "audit_file": "Accessi ai file", "cartelle_file": "Cartelle sorvegliate",
             "audit_stampe": "Stampe", "stampe_nomi": "Registra anche il nome del documento", "audit_usb": "Dispositivi USB",
+            "audit_sql": "Server SQL: accessi a SQL Server", "audit_kerberos": "Biglietti Kerberos rifiutati (4769)",
         }
         help_texts = {
             "host": "Solo per «Server Windows»: nome (es. DC01) o indirizzo IP.",
@@ -163,6 +164,11 @@ class FonteForm(forms.ModelForm):
             "audit_stampe": "Registro PrintService/Operational, evento 307: sul server di stampa e, per le stampanti "
                             "collegate direttamente, sui PC.",
             "stampe_nomi": "Spento = il titolo del documento non viene salvato nemmeno nell'archivio.",
+            "audit_sql": "Legge anche il registro Application: accessi non riusciti (18456, con il motivo), accessi di sa e "
+                         "degli amministratori, SQL Server Audit (33205). Su SQL Server: «Controllo accessi» almeno sugli "
+                         "accessi non riusciti.",
+            "audit_kerberos": "Solo controller di dominio, solo gli errori. Spento di serie: utile per cercare servizi mal "
+                              "configurati o tentativi di attacco ai biglietti, ma rumoroso.",
             "audit_usb": "Chiavette e dischi collegati (6416, Partition/Diagnostic 1006) e file copiati, aperti o "
                          "eliminati sulle unità rimovibili (4663, «Controlla Archivio rimovibile»).",
         }
@@ -184,6 +190,15 @@ class FonteForm(forms.ModelForm):
     def clean(self):
         dati = super().clean()
         tipo = dati.get("tipo")
+        if tipo in FonteLog.TIPI_VIRTUALI:
+            # Microsoft 365 e portale: le righe le porta il portale, niente da leggere né da configurare qui.
+            altra = FonteLog.objects.filter(tipo=tipo).exclude(pk=self.instance.pk).first()
+            if altra:
+                self.add_error("tipo", f"C'è già la fonte «{altra.nome}» di questo tipo: basta una.")
+            for campo in ("audit_file", "audit_stampe", "stampe_nomi", "audit_usb", "audit_sql", "audit_kerberos"):
+                dati[campo] = "" if campo == "audit_file" else False
+            dati["cartelle_file"], dati["host"], dati["indirizzi_ip"] = "", "", ""
+            return dati
         riservati = dati.get("audit_file") or dati.get("audit_stampe") or dati.get("audit_usb")
         if riservati and not Impostazioni.corrente().controlli_lavoratori_ok:
             raise forms.ValidationError(

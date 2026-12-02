@@ -4,7 +4,8 @@ Il raccoglitore classifica ogni riga **prima** di scriverla (:func:`classifica`)
 giorno del suo flusso, con catena e sigillo propri. L'ordine delle regole conta:
 
 1. consultazioni del registro (righe scritte dal portale) → ``consultazioni``;
-2. un account privilegiato in AD o nell'elenco degli amministratori di sistema → ``ads``;
+2. un account privilegiato in AD o nell'elenco degli amministratori di sistema, o un accesso amministrativo
+   per natura (console di un apparato, ``sa`` di SQL Server, amministratore del portale) → ``ads``;
 3. operazioni amministrative (account, gruppi, servizi, audit, registro cancellato, configurazioni) → ``ads``;
 4. file, stampe, USB → ``riservati``;
 5. syslog senza un account riconosciuto → ``apparati``;
@@ -63,6 +64,9 @@ CATEGORIE_ADS = frozenset({
     "accesso_privilegiato", "account_creato", "account_eliminato", "account_modificato", "gruppo_privilegiato",
     "gruppo_modificato", "registro_cancellato", "registro_svuotato", "audit_modificato", "servizio_installato",
     "attivita_pianificata", "ora_modificata", "avvio_arresto", "configurazione", "comando_privilegiato",
+    # PROGETTO §4: Active Directory, GPO, criteri del dominio, credenziali di un amministratore, Microsoft 365, portale
+    "oggetto_ad", "gpo_modificata", "criteri_dominio", "credenziali_esplicite", "m365_criteri", "m365_amministrazione",
+    "hub_amministrazione",
 })
 # Campi degli eventi Windows che portano un account (anche se la riga non entra nel catalogo).
 CAMPI_ACCOUNT = ("TargetUserName", "SubjectUserName", "AccountName", "TargetOutboundUserName")
@@ -97,6 +101,8 @@ def classifica(dati: dict, idx, privilegiati, *, syslog: bool) -> str:
     nomi = {nome_breve(n) for n in nomi} - {"", "-"}
     if privilegiati and nomi & set(privilegiati):
         return ADS
+    if idx is not None and getattr(idx, "amministrativo", False):
+        return ADS  # console di un apparato, sa di SQL Server, amministratore del portale
     categoria = idx.categoria if idx is not None else ""
     if categoria in CATEGORIE_ADS:
         return ADS

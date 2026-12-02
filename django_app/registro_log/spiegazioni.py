@@ -10,6 +10,54 @@ from . import regole
 
 # categoria → (cosa vuol dire, quando è normale, cosa fare)
 SPIEGAZIONI: dict[str, tuple[str, str, str]] = {
+    "share_negata": (
+        "Qualcuno ha provato ad aprire o modificare una cartella condivisa del file server senza averne il permesso.",
+        "Capita qualche volta: un collegamento vecchio, un programma che cerca un file, una cartella appena spostata.",
+        "Molti tentativi sulla stessa cartella in poco tempo vanno guardati: permessi sbagliati da sistemare o "
+        "qualcuno che cerca dati che non gli spettano.",
+    ),
+    "oggetto_ad": (
+        "È stato creato, modificato o eliminato un oggetto di Active Directory (utente, gruppo, unità organizzativa, "
+        "computer).",
+        "Normale quando gli amministratori lavorano sul dominio.",
+        "Controllare che chi l'ha fatto sia un amministratore nominato e che la modifica fosse prevista.",
+    ),
+    "gpo_modificata": (
+        "È stato creato, modificato o eliminato un criterio di gruppo (GPO): regole che valgono per tanti PC o utenti.",
+        "Raro: si fa per cambi programmati.",
+        "Chiedere all'amministratore cosa ha cambiato e perché: una GPO cambiata può spegnere protezioni su tutto il dominio.",
+    ),
+    "criteri_dominio": (
+        "Sono cambiati i criteri del dominio: regole delle password, blocco degli account, biglietti Kerberos.",
+        "Molto raro.",
+        "Verificare subito con l'amministratore: criteri più deboli rendono più facile entrare con password rubate.",
+    ),
+    "credenziali_esplicite": (
+        "Qualcuno ha usato le credenziali di un amministratore scrivendole a mano (esegui come, mappatura di una "
+        "cartella, script).",
+        "Normale per gli amministratori che usano un account separato per le operazioni delicate.",
+        "Se chi l'ha fatto non è l'amministratore titolare dell'account, le credenziali potrebbero essere condivise o rubate.",
+    ),
+    "accesso_insolito": (
+        "Un account ha fatto accesso a Microsoft 365 da un Paese da cui non era mai entrato.",
+        "Può capitare in viaggio o con una connessione mobile che esce da un altro Paese.",
+        "Chiedere alla persona se era lei. Se no, cambiare subito la password e chiudere le sessioni aperte.",
+    ),
+    "m365_criteri": (
+        "È stato cambiato un criterio di Microsoft 365 (accesso condizionale, autenticazione, sicurezza).",
+        "Raro.",
+        "Controllare chi l'ha fatto e cosa cambia: un criterio tolto può lasciare entrare senza verifica in due passaggi.",
+    ),
+    "m365_amministrazione": (
+        "Un'operazione amministrativa in Microsoft 365 (app, dispositivi, impostazioni della directory).",
+        "Normale quando gli amministratori lavorano.",
+        "Guardare le operazioni fatte fuori orario o da account che non amministrano Microsoft 365.",
+    ),
+    "hub_amministrazione": (
+        "Un'operazione amministrativa nel portale NOVICROM HUB: permessi, ruoli, utenti, impostazioni.",
+        "Normale quando gli amministratori del portale lavorano.",
+        "Controllare i cambi di permessi non richiesti o fatti da chi non amministra il portale.",
+    ),
     "accesso": (
         "Una persona è entrata: in un PC del dominio, in un server o in desktop remoto. «Accesso al dominio» è il "
         "controller di dominio che riconosce la persona quando accende o sblocca il PC.",
@@ -140,14 +188,20 @@ SPIEGAZIONI: dict[str, tuple[str, str, str]] = {
 # Una riga per sezione del catalogo, mostrata sopra l'elenco.
 SEZIONI_TESTO = {
     "": "Tutto quello che il registro ha catalogato: accessi, accessi non riusciti, modifiche agli account, eventi dei "
-        "server e degli apparati.",
+        "server, degli apparati, di Microsoft 365 e del portale.",
     "accessi": "Chi è entrato, dove e da dove: accessi al dominio dai PC, accessi ai server e in desktop remoto, sblocchi.",
-    "falliti": "Tentativi di entrare non riusciti e account bloccati, con il motivo. Molti tentativi ravvicinati vanno guardati.",
-    "account": "Account creati, eliminati, bloccati o modificati e cambi ai gruppi. Le aggiunte ai gruppi di "
-               "amministratori sono segnate come critiche.",
+    "falliti": "Tentativi di entrare non riusciti e account bloccati su PC, server, apparati, SQL Server e Microsoft 365, "
+               "con il motivo. Molti tentativi ravvicinati vanno guardati.",
+    "account": "Account, gruppi, oggetti di Active Directory, GPO e criteri del dominio, operazioni amministrative di "
+               "Microsoft 365 e del portale. Le aggiunte ai gruppi di amministratori sono segnate come critiche.",
     "sistema": "Cosa è successo ai server e agli apparati: registri cancellati, criteri di registrazione cambiati, "
                "servizi installati, accensioni e spegnimenti, configurazioni modificate.",
-    "syslog": "Gli eventi riconosciuti dagli apparati di rete e dai server non Windows (ESXi, firewall, switch, NAS, Linux).",
+    "share": "Accessi negati alle cartelle condivise del file server: chi, quale cartella, cosa voleva fare, da quale PC.",
+    "amministratori": "Tutto ciò che hanno fatto gli account privilegiati e gli amministratori di sistema nominati, "
+                      "qualunque sistema e tipo di evento.",
+    "m365": "Modifiche amministrative di Microsoft 365 e accessi non riusciti, degli amministratori o da un Paese nuovo.",
+    "apparati": "Gli eventi riconosciuti dagli apparati di rete e dai server non Windows (vCenter, ESXi, iLO, iDRAC, "
+                "firewall, switch, NAS, Linux).",
 }
 
 # Campi originali di Windows → etichetta in italiano (gli altri restano solo tra i dati tecnici).
@@ -161,6 +215,9 @@ CAMPI = {
     "ServiceFileName": "Programma del servizio", "TaskName": "Attività", "ObjectName": "File o oggetto",
     "AccessMask": "Operazione (codice)", "PrivilegeList": "Privilegi", "TicketEncryptionType": "Cifratura del biglietto",
     "TargetLogonId": "Numero della sessione", "SubjectLogonId": "Numero della sessione di chi l'ha fatto",
+    "ShareName": "Cartella condivisa", "RelativeTargetName": "Percorso nella cartella", "ObjectDN": "Oggetto di Active Directory",
+    "ObjectClass": "Tipo di oggetto", "AttributeLDAPDisplayName": "Attributo cambiato", "TargetServerName": "Server di destinazione",
+    "DomainPolicyChanged": "Criteri cambiati",
 }
 VALORI_SI_NO = {"%%1842": "Sì", "%%1843": "No"}
 CODICI_KERBEROS = {"0x0": "riuscito", **regole.MOTIVI_KERBEROS}
@@ -226,7 +283,8 @@ def frase(ev) -> str:
         return f"L'account {chi} è stato bloccato dopo troppi tentativi sbagliati" + (f", arrivati da {ev.ip_origine}" if ev.ip_origine else "") + "."
     if c in ("account_creato", "account_eliminato", "account_modificato", "gruppo_privilegiato", "gruppo_modificato",
              "audit_modificato", "attivita_pianificata", "ora_modificata", "servizio_installato", "registro_cancellato",
-             "registro_svuotato"):
+             "registro_svuotato", "oggetto_ad", "gpo_modificata", "criteri_dominio", "credenziali_esplicite",
+             "m365_criteri", "m365_amministrazione", "hub_amministrazione", "share_negata", "accesso_insolito"):
         return f"{ev.descrizione} (su {sistema})." if sistema else f"{ev.descrizione}."
     if c == "avvio_arresto":
         return f"{sistema or 'Il sistema'}: {(ev.descrizione or '').lower()}."

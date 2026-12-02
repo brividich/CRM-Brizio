@@ -14,7 +14,8 @@ DURATE = (("", "Sempre"), ("7", "7 giorni"), ("30", "30 giorni"), ("90", "90 gio
 
 # Eventi che nessuno può togliere dalla vista (Garante: inalterabilità; gli amministratori non devono poter
 # nascondere le tracce del proprio operato). Una regola vecchia su queste categorie non ha effetto.
-NON_SILENZIABILI = frozenset({"registro_cancellato", "registro_svuotato", "audit_modificato", "gruppo_privilegiato"})
+NON_SILENZIABILI = frozenset({"registro_cancellato", "registro_svuotato", "audit_modificato", "gruppo_privilegiato",
+                              "criteri_dominio"})
 # Silenziabili solo se non riguardano un amministratore di sistema (né chi agisce né l'account toccato).
 SOLO_SENZA_ADS = frozenset({"account_creato", "account_eliminato"})
 
@@ -40,7 +41,7 @@ def controlla(categoria: str, account: str = "", ads: set[str] | None = None) ->
     if categoria in NON_SILENZIABILI:
         etichetta = regole.CATEGORIE.get(categoria, (categoria,))[0]
         raise NonSilenziabile(f"«{etichetta}» non si può silenziare: è un evento critico che resta sempre in vista "
-                              "(registri cancellati, audit cambiato, gruppi di amministratori).")
+                              "(registri cancellati, audit cambiato, gruppi di amministratori, criteri del dominio).")
     if categoria in SOLO_SENZA_ADS:
         if not account:
             raise NonSilenziabile("Account creati o eliminati: si può silenziare solo un account preciso, e non di un "

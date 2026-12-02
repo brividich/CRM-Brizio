@@ -156,11 +156,9 @@ def _testo_sezione(sezione: str) -> str:
 
 
 def _filtra_sezione(qs, sezione: str):
-    if sezione == "syslog":
-        return qs.filter(fonte_id__in=FonteLog.objects.filter(tipo=FonteLog.TIPO_SYSLOG).values_list("pk", flat=True))
-    if sezione in regole.SEZIONI:
-        return qs.filter(categoria__in=regole.SEZIONI[sezione][1])
-    return qs
+    from . import sezioni
+
+    return sezioni.filtra(qs, sezione)
 
 
 def _kpi_catalogo(periodo) -> dict:
@@ -195,8 +193,9 @@ def eventi(request):
     sezione = request.GET.get("sezione", "")
     if rapido in VISTE_DIVENTATE_SEZIONI:
         sezione, rapido = VISTE_DIVENTATE_SEZIONI[rapido], ""
-    if sezione not in regole.SEZIONI:
-        sezione = ""
+    from . import sezioni as _sezioni
+
+    sezione = _sezioni.codice(sezione)
     qs = _filtra_sezione(periodo, sezione)
     if rapido == "ads":
         qs = qs.filter(privilegiato=True)
@@ -282,7 +281,7 @@ def eventi(request):
         "titolo_sezione": regole.SEZIONI[sezione][0] if sezione else "Tutti gli eventi",
         "categoria": categoria, "categorie": sorted(((k, v) for k, v in regole.CATEGORIE.items()
                                                      if k not in regole.CATEGORIE_RISERVATE
-                                                     and (not sezione or sezione == "syslog" or k in regole.SEZIONI[sezione][1])),
+                                                     and k in _sezioni.categorie(sezione)),
                                                     key=lambda x: x[1][0]),
         "fonte": fonte, "fonti": FonteLog.objects.all(), "q": testo, "account": account, "host": host, "chi": chi,
         "parametri": parametri.urlencode(), "parametri_senza_righe": senza_righe.urlencode(),
@@ -403,9 +402,9 @@ def persona(request):
         giorno = date.fromisoformat(request.GET.get("giorno") or "")
     except ValueError:
         giorno = timezone.localdate()
-    filtro = request.GET.get("filtro", "")
-    if filtro not in regole.SEZIONI:
-        filtro = ""
+    from . import sezioni as _sezioni
+
+    filtro = _sezioni.codice(request.GET.get("filtro", ""))
     base = EventoRegistro.objects.exclude(categoria__in=regole.CATEGORIE_RISERVATE)
     ora = timezone.now()
     ctx = {"q": q, "giorno": giorno, "filtro": filtro, "filtri": FILTRI_PERSONA, "oggi": timezone.localdate(),
@@ -619,6 +618,8 @@ def fonti(request):
             if f.tipo == FonteLog.TIPO_SYSLOG:
                 prova = {"fonte": f, "righe": [f"Indirizzi ammessi: {', '.join(f.lista_ip())}.",
                                                "Il syslog non si prova da qui: guardare «Ultimo messaggio» dopo aver configurato l'apparato."]}
+            elif f.virtuale:
+                prova = {"fonte": f, "righe": _prova_virtuale(f)}
             else:
                 host = "" if f.tipo == FonteLog.TIPO_WEF else f.host
                 canali = ["ForwardedEvents"] if f.tipo == FonteLog.TIPO_WEF else f.lista_canali()
@@ -649,6 +650,24 @@ def fonti(request):
         "puo_configurare": puo, "battito": battito(), "prova": prova, "cartella": archivio.cartella(),
         "sconosciuti": sorted(sconosciuti.items(), key=lambda x: -int(x[1].get("messaggi", 0)))[:20],
     })
+
+
+def _prova_virtuale(f) -> list[str]:
+    """Le fonti Microsoft 365 e NOVICROM HUB non si leggono da qui: si dice da dove arrivano le righe."""
+    from . import esterni
+
+    righe = [f"Righe in attesa di essere scritte nell'archivio: {esterni.in_attesa()}."]
+    if f.tipo == FonteLog.TIPO_M365:
+        from security.services import soc_settings
+
+        audit, accessi = soc_settings.value("entra.audit.attivo"), soc_settings.value("entra.accessi.attivo")
+        righe.append("Modifiche amministrative di Entra: " + ("lette dal SOC ogni 15 minuti." if audit else
+                     "SPENTE. Accenderle in Impostazioni del SOC › Microsoft Entra ID."))
+        righe.append("Accessi a Microsoft 365: " + ("letti dal SOC ogni 15 minuti." if accessi else
+                     "SPENTI. Accenderli in Impostazioni del SOC › Microsoft Entra ID."))
+    else:
+        righe.append("Operazioni amministrative del portale: rilette dall'audit ogni 5 minuti.")
+    return righe
 
 
 def _aggiorna_pc(request, fonte) -> None:

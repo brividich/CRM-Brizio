@@ -83,6 +83,7 @@ def giornaliero(forza: bool = False) -> dict | None:
         "conservazione": archivio.applica_conservazione(),
         "diario": pulisci_diario(),
         "consultazioni": _pulisci_consultazioni(),
+        "esterne": _pulisci_esterne(),
     }
     SiteConfig.objects.update_or_create(chiave=CHIAVE_GIORNALIERO, defaults={"valore": oggi})
     from .raccoglitore import registra_attivita
@@ -101,6 +102,19 @@ def _pulisci_consultazioni() -> int:
     from .consultazioni import pulisci
 
     return pulisci()
+
+
+def _pulisci_esterne() -> int:
+    from .esterni import pulisci
+
+    return pulisci()
+
+
+def _accoda_hub() -> dict:
+    """Operazioni amministrative del portale (core.AuditLog) verso il registro, se c'è la fonte NOVICROM HUB."""
+    from .esterni import accoda_hub
+
+    return {"righe": accoda_hub()}
 
 
 def pulisci_diario() -> int:
@@ -151,7 +165,11 @@ ALERT_CATEGORIE = {
     "account_bloccato": ("registro.alert.account_bloccato", "medium"),
     "servizio_installato": ("registro.alert.servizio_installato", "medium"),
     "configurazione": ("registro.alert.configurazione", "medium"),
+    "criteri_dominio": ("registro.alert.criteri_dominio", "high"),
+    "accesso_insolito": ("registro.alert.accesso_insolito", "medium"),
 }
+# Accessi che contano per «fuori orario» e «senza nomina».
+CATEGORIE_ACCESSO = ("accesso", "accesso_privilegiato")
 
 
 def invia_al_soc() -> dict:
@@ -174,6 +192,11 @@ def invia_al_soc() -> dict:
 
     ads = amministratori() if any(r.categoria in SOLO_SENZA_ADS for r in regole_s) else set()
     server = set(FonteLog.objects.filter(ruolo__in=("dc", "server")).values_list("pk", flat=True))
+    senza_nomina = set()
+    if soc_settings.value("registro.alert.senza_nomina") and any(e.privilegiato for e in nuovi):
+        from .raccoglitore import privilegiati_senza_nomina
+
+        senza_nomina = privilegiati_senza_nomina()
     for ev in nuovi:
         if ev.categoria in regole.CATEGORIE_RISERVATE:
             # Eventi sull'attività delle persone: al SOC va solo la chiavetta su un server, senza dettagli.
@@ -187,8 +210,16 @@ def invia_al_soc() -> dict:
             continue  # silenziato dal Catalogo: nessun alert
         regola = ALERT_CATEGORIE.get(ev.categoria)
         da_mandare = bool(regola and soc_settings.value(regola[0]))
-        if not da_mandare and ev.privilegiato and ev.fuori_orario and ev.categoria in ("accesso", "accesso_privilegiato"):
+        if not da_mandare and ev.privilegiato and ev.fuori_orario and ev.categoria in CATEGORIE_ACCESSO:
             da_mandare, regola = bool(soc_settings.value("registro.alert.fuori_orario")), (None, "low")
+        nome = (ev.account or "").split("\\")[-1].split("@")[0].lower()
+        if ev.privilegiato and ev.categoria in CATEGORIE_ACCESSO and nome in senza_nomina:
+            # Un account nei gruppi privilegiati di AD che entra senza nomina di amministratore di sistema
+            # (Garante §4.3): un alert al giorno per account.
+            creati += _evento_soc(source, "senza_nomina", f"Accesso con privilegi di {ev.account} senza nomina di "
+                                  f"amministratore di sistema ({ev.host or ev.fonte_nome})", Severity.MEDIUM,
+                                  f"nomina|{nome}|{timezone.localtime(ev.quando):%Y%m%d}", ev.quando,
+                                  {"evento_id": ev.pk, "account": ev.account, "host": ev.host, "categoria": ev.categoria})
         if da_mandare:
             from .spiegazioni import frase, spiegazione
 
@@ -213,6 +244,17 @@ def invia_al_soc() -> dict:
             creati += _evento_soc(source, "falliti", f"{r['n']} accessi non riusciti in 15 minuti per l'account {r['account']}",
                                   Severity.MEDIUM, f"raffica|{r['account'].lower()}|{ora:%Y%m%d%H}", timezone.now(),
                                   {"account": r["account"], "tentativi": r["n"]})
+    # Accessi negati a raffica sulla stessa cartella condivisa (ultima ora): permessi sbagliati o qualcuno che prova
+    soglia_share = int(soc_settings.value("registro.alert.share_soglia") or 0)
+    if soglia_share and soc_settings.value("registro.alert.share_negate"):
+        from .sezioni import share_negate_a_raffica
+
+        ora = timezone.localtime()
+        for r in share_negate_a_raffica(soglia_share):
+            creati += _evento_soc(source, "share_negate", f"{r['n']} accessi negati in un'ora alla cartella condivisa "
+                                  f"{r['share']} ({r['persone']} account)", Severity.MEDIUM,
+                                  f"share|{r['share'].lower()}|{ora:%Y%m%d%H}", timezone.now(),
+                                  {"share": r["share"], "tentativi": r["n"], "account": r["persone"]})
     # File eliminati o modificati a raffica dallo stesso account (furto, cancellazione, ransomware)
     soglia_file = int(soc_settings.value("registro.alert.file_soglia") or 0)
     if soglia_file and soc_settings.value("registro.alert.file_massivi"):
@@ -251,7 +293,7 @@ def esegui() -> dict:
     if not Impostazioni.corrente().attivo:
         return {"attivo": False}
     esito: dict = {"attivo": True}
-    for nome, passo in (("raccoglitore", controlla_raccoglitore), ("fonti", controlla_fonti)):
+    for nome, passo in (("raccoglitore", controlla_raccoglitore), ("fonti", controlla_fonti), ("portale", _accoda_hub)):
         try:
             esito[nome] = passo()
         except Exception as exc:  # noqa: BLE001 - i passi sono indipendenti

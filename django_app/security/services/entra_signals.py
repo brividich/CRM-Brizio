@@ -153,6 +153,21 @@ def _chiudi_account_disattivati(source, ancora_attivi: set[str]) -> int:
 # ── 2. Modifiche amministrative ──────────────────────────────────────────────
 
 
+def _al_registro_accessi(cosa: str, righe: list[dict]) -> int:
+    """Le stesse righe lette da Graph passano al Registro accessi (fonte «Microsoft 365»), senza altre chiamate.
+
+    Nulla succede se nel Registro accessi non c'è una fonte Microsoft 365 attiva. Mai un'eccezione verso il SOC.
+    """
+    try:
+        from registro_log import esterni
+
+        return esterni.da_entra_audit(righe) if cosa == "audit" else esterni.da_entra_accessi(righe)
+    except Exception as exc:  # noqa: BLE001 - il registro è un di più per questo passo
+        logger.warning("Entra: righe non passate al Registro accessi: %s", exc)
+        return 0
+
+
+
 def _cursor(now: datetime) -> datetime:
     parsed = parse_datetime(str(_state(CURSOR_KEY, "") or ""))
     if parsed is None:
@@ -205,6 +220,7 @@ def leggi_audit(now: datetime) -> dict:
         AUDIT_URL, permesso="AuditLog.Read.All",
         params={"$filter": f"activityDateTime ge {since}", "$top": "500"}, max_pages=20,
     )
+    al_registro = _al_registro_accessi("audit", righe)
     source = entra_source()
     eventi = 0
     for riga in righe:
@@ -223,7 +239,7 @@ def leggi_audit(now: datetime) -> dict:
         )
         eventi += 1
     _save_state(CURSOR_KEY, now.isoformat())
-    return {"lette": len(righe), "eventi": eventi}
+    return {"lette": len(righe), "eventi": eventi, "registro": al_registro}
 
 
 # ── 3. Accessi sospetti ──────────────────────────────────────────────────────
@@ -288,6 +304,7 @@ def leggi_accessi(now: datetime) -> dict:
         SIGNINS_URL, permesso="AuditLog.Read.All",
         params={"$filter": f"createdDateTime ge {since}", "$top": "1000"}, max_pages=20,
     )
+    al_registro = _al_registro_accessi("accessi", righe)
     anomalie = anomalie_accessi(righe, soglia_falliti=int(soc_settings.value("entra.falliti_soglia")),
                                 paesi=_paesi_ammessi())
     source = entra_source()
@@ -309,7 +326,7 @@ def leggi_accessi(now: datetime) -> dict:
         )
         eventi += 1
     _save_state(CURSOR_ACCESSI_KEY, now.isoformat())
-    return {"letti": len(righe), "anomalie": len(anomalie), "eventi": eventi}
+    return {"letti": len(righe), "anomalie": len(anomalie), "eventi": eventi, "registro": al_registro}
 
 
 # ── Giro ─────────────────────────────────────────────────────────────────────

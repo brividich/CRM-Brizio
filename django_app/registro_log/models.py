@@ -89,6 +89,7 @@ class Impostazioni(models.Model):
 
 CANALE_STAMPE = "Microsoft-Windows-PrintService/Operational"
 CANALE_USB = "Microsoft-Windows-Partition/Diagnostic"
+CANALE_SQL = "Application"
 
 
 class FonteLog(models.Model):
@@ -96,13 +97,19 @@ class FonteLog(models.Model):
     TIPO_WEF = "wef"
     TIPO_SYSLOG = "syslog"
     TIPO_DOMINIO = "dominio"
+    TIPO_M365 = "m365"
+    TIPO_HUB = "hub"
     TIPI = [
         (TIPO_WINDOWS, "Server Windows (lettura diretta del registro eventi)"),
         (TIPO_DOMINIO, "Tutti i PC del dominio (lettura diretta di ogni PC, come BusinessLog)"),
         (TIPO_WEF, "Eventi inoltrati a questo server (Windows Event Forwarding)"),
         (TIPO_SYSLOG, "Syslog (ESXi, switch, firewall, NAS, Linux)"),
+        (TIPO_M365, "Microsoft 365 / Entra ID (dalle letture del SOC)"),
+        (TIPO_HUB, "NOVICROM HUB (operazioni amministrative del portale)"),
     ]
     TIPI_WINDOWS = (TIPO_WINDOWS, TIPO_DOMINIO, TIPO_WEF)
+    # Fonti senza lettura propria: le righe le porta il portale (esterni.py), una sola fonte per tipo.
+    TIPI_VIRTUALI = (TIPO_M365, TIPO_HUB)
     RUOLI = [
         ("dc", "Controller di dominio"),
         ("server", "Server Windows"),
@@ -148,6 +155,10 @@ class FonteLog(models.Model):
     audit_stampe = models.BooleanField(default=False)
     stampe_nomi = models.BooleanField(default=False)
     audit_usb = models.BooleanField(default=False)
+    # Server SQL: anche il registro Application (18456 accessi falliti, 33205 SQL Server Audit, accessi di sa).
+    audit_sql = models.BooleanField(default=False)
+    # Controller di dominio: 4769 non riusciti (biglietti per un servizio rifiutati). Spento di serie: rumoroso.
+    audit_kerberos = models.BooleanField(default=False)
     # Come la tabella «Controllo files» di BusinessLog: una cartella per riga, eventualmente «| letture, scritture,
     # eliminazioni». Vuoto = tutte le cartelle che hanno la voce di controllo, con il livello di «audit_file».
     cartelle_file = models.TextField(blank=True, default="")
@@ -162,7 +173,9 @@ class FonteLog(models.Model):
     giorno_conteggio = models.DateField(null=True, blank=True)
     errori_consecutivi = models.PositiveSmallIntegerField(default=0)
     riprova_dopo = models.DateTimeField(null=True, blank=True)
-    scarto_orologio_s = models.IntegerField(null=True, blank=True)  # syslog: ricevuto - ora del messaggio
+    # Ricezione - ora dell'evento (orologi.py): syslog dall'ultimo messaggio, server Windows mediana delle letture.
+    scarto_orologio_s = models.IntegerField(null=True, blank=True)
+    scarto_orologio_il = models.DateTimeField(null=True, blank=True)
     creata_il = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -175,10 +188,21 @@ class FonteLog(models.Model):
 
     def lista_canali(self) -> list[str]:
         canali = [c.strip() for c in (self.canali or "").split(",") if c.strip()]
-        for extra, acceso in ((CANALE_STAMPE, self.audit_stampe), (CANALE_USB, self.audit_usb)):
+        for extra, acceso in ((CANALE_STAMPE, self.audit_stampe), (CANALE_USB, self.audit_usb),
+                              (CANALE_SQL, self.audit_sql)):
             if acceso and extra.lower() not in {c.lower() for c in canali}:
                 canali.append(extra)
         return canali
+
+    @property
+    def virtuale(self) -> bool:
+        return self.tipo in self.TIPI_VIRTUALI
+
+    @property
+    def orologio_sfasato(self) -> bool:
+        from .orologi import sfasato
+
+        return sfasato(self.scarto_orologio_s)
 
     def lista_ip(self) -> list[str]:
         return [c.strip() for c in (self.indirizzi_ip or "").replace(";", ",").split(",") if c.strip()]
@@ -722,3 +746,50 @@ class RiepilogoMese(models.Model):
 
     def __str__(self):
         return f"Riepilogo {self.mese:02d}/{self.anno}"
+
+
+class RigaEsterna(models.Model):
+    """Una riga per l'archivio che non arriva da un raccoglitore: Microsoft 365 / Entra ID e audit del portale.
+
+    La scrive il portale (``esterni.py``: dalle letture Graph del SOC e da ``core.AuditLog``), che non tocca mai
+    i file dell'archivio; la preleva il raccoglitore, unico scrittore, che la classifica, la scrive nel file del
+    suo flusso e la mette a catalogo. ``chiave`` impedisce i doppioni (id di Graph, id dell'audit). Le righe
+    archiviate restano :data:`GIORNI_TENUTI` giorni, poi le toglie il ciclo.
+    """
+
+    GIORNI_TENUTI = 30
+
+    fonte_id = models.IntegerField(db_index=True)
+    chiave = models.CharField(max_length=120, unique=True)
+    quando = models.DateTimeField()
+    creata_il = models.DateTimeField(default=timezone.now)
+    dati = models.JSONField(default=dict, blank=True)
+    archiviata_il = models.DateTimeField(null=True, blank=True, db_index=True)
+    archivio_giorno = models.DateField(null=True, blank=True)
+    archivio_riga = models.IntegerField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["id"]
+        verbose_name = "Riga da archiviare (Microsoft 365, portale)"
+        verbose_name_plural = "Righe da archiviare (Microsoft 365, portale)"
+
+    def __str__(self):
+        return self.chiave
+
+
+class PaeseAccesso(models.Model):
+    """Paesi da cui un account ha già fatto accesso a Microsoft 365: serve a riconoscere un «Paese nuovo»."""
+
+    account = models.CharField(max_length=255)
+    paese = models.CharField(max_length=8)
+    primo_il = models.DateTimeField(default=timezone.now)
+    ultimo_il = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["account", "paese"]
+        constraints = [models.UniqueConstraint(fields=["account", "paese"], name="reglog_paese_accesso_unico")]
+        verbose_name = "Paese di accesso a Microsoft 365"
+        verbose_name_plural = "Paesi di accesso a Microsoft 365"
+
+    def __str__(self):
+        return f"{self.account} {self.paese}"

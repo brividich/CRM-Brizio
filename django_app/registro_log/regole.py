@@ -44,6 +44,16 @@ CATEGORIE: dict[str, tuple[str, str]] = {
     "usb_file_letto": ("File aperto da un'unità rimovibile", "info"),
     "usb_file_eliminato": ("File eliminato da un'unità rimovibile", "info"),
     "registro_svuotato": ("Registro svuotato da un raccoglitore autorizzato", "info"),
+    # PROGETTO §4: fonti ed eventi nuovi
+    "share_negata": ("Accesso a una cartella condivisa negato", "warning"),
+    "oggetto_ad": ("Oggetto di Active Directory creato, modificato o eliminato", "info"),
+    "gpo_modificata": ("Criterio di gruppo (GPO) creato, modificato o eliminato", "warning"),
+    "criteri_dominio": ("Criteri del dominio cambiati (password, blocco, Kerberos)", "high"),
+    "credenziali_esplicite": ("Credenziali di un amministratore usate esplicitamente", "warning"),
+    "accesso_insolito": ("Accesso da un Paese mai visto per l'account", "warning"),
+    "m365_criteri": ("Criteri di Microsoft 365 modificati", "warning"),
+    "m365_amministrazione": ("Operazione amministrativa in Microsoft 365", "info"),
+    "hub_amministrazione": ("Operazione amministrativa nel portale NOVICROM HUB", "info"),
 }
 # Eventi sull'attività delle persone: archiviati e indicizzati, ma visibili solo dentro un'indagine motivata.
 CATEGORIE_RISERVATE = ("file_letto", "file_modificato", "file_eliminato", "file_permessi", "stampa", "usb_collegato",
@@ -84,35 +94,54 @@ MOTIVI_KERBEROS = {
 
 # Si alza quando cambia cosa entra nell'elenco: all'avvio il raccoglitore ricataloga dall'archivio
 # gli ultimi giorni (vedi ``Raccoglitore.ricataloga_se_serve``).
-VERSIONE_REGOLE = 6
+VERSIONE_REGOLE = 7
 GIORNI_RICATALOGO = 31
 
-# Sezioni dell'elenco, come gli «Archivi log» di BusinessLog: codice → (etichetta, categorie).
-# «syslog» raccoglie tutto ciò che arriva dalle fonti syslog, qualunque sia la categoria.
+# Sezioni dell'elenco (PROGETTO §4): codice → (etichetta, categorie). Le sezioni senza categorie sono
+# viste trasversali: «amministratori» = account privilegiati o con nomina AdS, qualunque categoria
+# (``privilegiato``); «m365» e «apparati» = tutto ciò che arriva da quelle fonti. Il filtro vero è
+# in :func:`registro_log.views._filtra_sezione`.
 SEZIONI = {
-    "accessi": ("Log accessi", ("accesso", "accesso_privilegiato", "uscita")),
-    "falliti": ("Accessi falliti", ("accesso_fallito", "account_bloccato")),
+    "accessi": ("Accessi", ("accesso", "accesso_privilegiato", "uscita", "accesso_insolito")),
+    "falliti": ("Falliti ai dispositivi", ("accesso_fallito", "account_bloccato")),
+    "share": ("Share negate", ("share_negata",)),
+    "amministratori": ("Amministratori di dominio", ()),
     "account": ("Account e gruppi", ("account_creato", "account_eliminato", "account_modificato", "gruppo_privilegiato",
-                                     "gruppo_modificato")),
-    "sistema": ("Eventi di sistema", ("registro_cancellato", "registro_svuotato", "audit_modificato", "servizio_installato",
-                                      "attivita_pianificata", "ora_modificata", "avvio_arresto", "configurazione",
-                                      "comando_privilegiato")),
-    "syslog": ("Syslog", ()),
+                                     "gruppo_modificato", "oggetto_ad", "gpo_modificata", "criteri_dominio",
+                                     "credenziali_esplicite", "m365_criteri", "m365_amministrazione",
+                                     "hub_amministrazione")),
+    "sistema": ("Sistema e log", ("registro_cancellato", "registro_svuotato", "audit_modificato", "servizio_installato",
+                                  "attivita_pianificata", "ora_modificata", "avvio_arresto", "configurazione",
+                                  "comando_privilegiato")),
+    "m365": ("Microsoft 365", ()),
+    "apparati": ("Apparati", ()),
 }
+# Indirizzi vecchi del catalogo (?sezione=syslog) → sezione di oggi.
+SEZIONI_ALIAS = {"syslog": "apparati"}
 
 # Event ID letti in modalità «Accessi e amministrazione», come intervalli per la query XPath
 # di wevtutil (Windows accetta poche condizioni in OR: gli intervalli le tengono sotto il limite).
+# Negli intervalli uniti entrano anche Event ID vicini (4617-4623, 4721, 4730-4731, 4739): Windows
+# non li scrive quasi mai e finiscono solo nell'archivio, tranne quelli che il catalogo riconosce.
 EVENTI_SECURITY = [
-    (1102, 1102), (4616, 4616), (4624, 4625), (4634, 4634), (4647, 4648), (4672, 4672),
-    (4697, 4698), (4719, 4720), (4722, 4726), (4728, 4729), (4732, 4733), (4738, 4738),
-    (4740, 4740), (4756, 4757), (4767, 4768), (4771, 4771), (4776, 4776),
+    (1102, 1102), (4616, 4625), (4634, 4634), (4647, 4648), (4672, 4672), (4697, 4698), (4719, 4726),
+    (4728, 4733), (4738, 4740), (4756, 4757), (4767, 4768), (4771, 4771), (4776, 4776),
+    (5136, 5137), (5141, 5141),
 ]
+# Solo con esito «Errore» (keyword Audit Failure): 5145 = accesso negato a una cartella condivisa,
+# 4769 = biglietto per un servizio rifiutato (solo se acceso sulla fonte, spento di serie).
+KEYWORD_ERRORE = 0x10000000000000
+EVENTI_SOLO_ERRORI = [5145]
+EVENTI_KERBEROS_SERVIZI = [4769]
 EVENTI_SYSTEM = [(104, 104), (6005, 6006), (6008, 6008), (7045, 7045)]
 EVENTI_FILE = [(4663, 4663), (4670, 4670)]
 EVENTI_USB_SECURITY = [(6416, 6416)]
+# SQL Server nel registro Application: 18453/18454 accesso riuscito, 18456 accesso fallito, 33205 SQL Server Audit.
+EVENTI_SQL = [(18453, 18454), (18456, 18456), (33205, 33205)]
 EVENTI_ALTRI_CANALI = {
     "microsoft-windows-printservice/operational": [(307, 307)],
     "microsoft-windows-partition/diagnostic": [(1006, 1006)],
+    "application": EVENTI_SQL,
 }
 
 
@@ -127,8 +156,15 @@ def intervalli(canale: str, *, file: bool = False, usb: bool = False) -> list[tu
     return EVENTI_ALTRI_CANALI.get(c, [])
 
 
+def solo_errori(canale: str, *, kerberos: bool = False) -> list[int]:
+    """Event ID da leggere solo con esito «Errore» (keyword Audit Failure)."""
+    if canale.lower() != "security":
+        return []
+    return EVENTI_SOLO_ERRORI + (EVENTI_KERBEROS_SERVIZI if kerberos else [])
+
+
 def xpath(canale: str, dopo_record: int | None, *, tutto: bool, prima_volta_ms: int = 0,
-          fino_a: int | None = None, file: bool = False, usb: bool = False) -> str:
+          fino_a: int | None = None, file: bool = False, usb: bool = False, kerberos: bool = False) -> str:
     """Filtro XPath per ``wevtutil qe``: solo i record dopo il segnalibro, solo gli Event ID utili."""
     condizioni = []
     if fino_a is not None:
@@ -141,8 +177,17 @@ def xpath(canale: str, dopo_record: int | None, *, tutto: bool, prima_volta_ms: 
         scelti = intervalli(canale, file=file, usb=usb)
         if scelti:
             parti = [f"EventID={a}" if a == b else f"(EventID >= {a} and EventID <= {b})" for a, b in scelti]
+            parti += [f"(EventID={e} and band(Keywords,{KEYWORD_ERRORE}))" for e in solo_errori(canale, kerberos=kerberos)]
             condizioni.append("(" + " or ".join(parti) + ")")
     return "*[System[" + " and ".join(condizioni) + "]]" if condizioni else "*"
+
+
+def esito_errore(d: dict) -> bool:
+    """La riga Windows ha la keyword «Audit Failure»?"""
+    try:
+        return bool(int(str(d.get("kw") or "0"), 16) & KEYWORD_ERRORE)
+    except ValueError:
+        return False
 
 
 # ── Windows ───────────────────────────────────────────────────────────────────
@@ -200,9 +245,12 @@ class Indice:
     dedup: str = ""
     oggetto: str = ""
     quantita: int | None = None
+    # Accesso o operazione amministrativa per natura (console di un apparato, «sa» di SQL Server,
+    # amministratore del portale): va nel flusso degli amministratori anche se l'account non è in AD.
+    amministrativo: bool = False
 
     def campi(self) -> dict:
-        return {k: v for k, v in self.__dict__.items() if k != "dedup"}
+        return {k: v for k, v in self.__dict__.items() if k not in ("dedup", "amministrativo")}
 
 
 def _account_reale(nome: str, dominio: str = "") -> bool:
@@ -218,7 +266,7 @@ def _ip(v: str) -> str:
 
 def classifica_windows(d: dict, privilegiati: set[str] | frozenset = frozenset(), *, livello_file: str = "",
                        usb: bool = False, cartelle: list | None = None,
-                       raccoglitori: set[str] | frozenset = frozenset()) -> Indice | None:
+                       raccoglitori: set[str] | frozenset = frozenset(), kerberos_servizi: bool = False) -> Indice | None:
     """Dati di un evento Windows → voce d'indice, oppure None se basta l'archivio.
 
     ``livello_file``: "" = accessi ai file non indicizzati, "modifiche", "tutto" (anche le letture).
@@ -226,9 +274,22 @@ def classifica_windows(d: dict, privilegiati: set[str] | frozenset = frozenset()
     ``cartelle``: cartelle sorvegliate (vedi :func:`leggi_cartelle`); vuoto = tutte quelle con la voce di controllo.
     ``raccoglitori``: account dei programmi che leggono i registri (questo, BusinessLog): i loro accessi
     restano solo nell'archivio e lo svuotamento del registro fatto da loro non è un allarme.
+    ``kerberos_servizi``: 4769 non riusciti nel catalogo (interruttore della fonte, spento di serie).
     """
     eid, x = d.get("id"), d.get("dati") or {}
     prov = (d.get("prov") or "").lower()
+    if (d.get("canale") or "").lower() == "application" or prov.startswith("mssql"):
+        return _sql_server(eid, x, prov, privilegiati)
+    if eid == 5145:
+        return _share_negata(d, x)
+    if eid in (5136, 5137, 5141):
+        return _oggetto_ad(eid, x)
+    if eid == 4739:
+        return _criteri_dominio(x)
+    if eid == 4648:
+        return _credenziali_esplicite(x, privilegiati)
+    if eid == 4769:
+        return _kerberos_servizio(x) if kerberos_servizi else None
     if eid == 307 and "printservice" in prov:
         return _stampa(x)
     if eid == 1006 and "partition" in prov:
@@ -356,8 +417,6 @@ def classifica_windows(d: dict, privilegiati: set[str] | frozenset = frozenset()
             return None  # attività create da Windows stesso (Defender, aggiornamenti, SoftLanding…)
         return Indice("attivita_pianificata", f"Attività pianificata «{x.get('TaskName', '')}» creata da {soggetto}",
                       soggetto, dom_sogg)
-    if eid == 4648:
-        return None  # solo archivio: troppo frequente, l'accesso vero è già nel 4624
     if eid == 4616:
         if not _account_reale(soggetto, dom_sogg):
             return None
@@ -367,6 +426,215 @@ def classifica_windows(d: dict, privilegiati: set[str] | frozenset = frozenset()
                  6008: "Arresto imprevisto del sistema"}[eid]
         return Indice("avvio_arresto", testo, gravita="warning" if eid == 6008 else "info")
     return None
+
+
+# ── Eventi nuovi (PROGETTO §4): share negate, Active Directory, credenziali, Kerberos, SQL Server ──
+
+# AccessMask del 5145 → cosa si voleva fare (la prima che corrisponde).
+_ACCESSO_RICHIESTO = ((0x10000, "eliminare"), (0x40000 | 0x80000, "cambiare i permessi"), (0x2 | 0x4, "scrivere"),
+                      (0x1 | 0x20, "leggere"), (0x100, "cambiare gli attributi"), (0x80 | 0x20000, "leggere gli attributi"))
+
+
+def accesso_richiesto(maschera) -> str:
+    m = _maschera(maschera)
+    for bit, testo in _ACCESSO_RICHIESTO:
+        if m & bit:
+            return testo
+    return f"accesso {maschera}" if maschera else ""
+
+
+def _share_negata(d: dict, x: dict) -> Indice | None:
+    """5145 con esito Errore: accesso negato a una cartella condivisa (file server)."""
+    if not esito_errore(d):
+        return None  # le aperture riuscite non si catalogano (minimizzazione, PROGETTO §8)
+    utente, dominio = x.get("SubjectUserName", ""), x.get("SubjectDomainName", "")
+    if not _account_reale(utente, dominio):
+        return None
+    share = (x.get("ShareName") or "").strip()
+    relativo = (x.get("RelativeTargetName") or "").strip().strip("\\")
+    if not share:
+        return None
+    vuole = accesso_richiesto(x.get("AccessMask"))
+    dove = f"{relativo} in {share}" if relativo else share
+    idx = Indice("share_negata", f"Accesso negato a {dove}" + (f" (voleva {vuole})" if vuole else ""), utente, dominio,
+                 ip_origine=_ip(x.get("IpAddress", "")), tipo_accesso=vuole[:40], esito="ko",
+                 dedup=f"5145|{utente}|{share}|{relativo}")
+    idx.oggetto = share[:500]  # la share: serve a raggruppare per persona e share e all'alert a raffica
+    return idx
+
+
+CLASSI_GPO = {"grouppolicycontainer"}
+_OPERAZIONE_AD = {5136: "modificato", 5137: "creato", 5141: "eliminato"}
+
+
+def _oggetto_ad(eid: int, x: dict) -> Indice | None:
+    """5136/5137/5141: oggetto di Active Directory modificato, creato o eliminato (serve la SACL sul dominio)."""
+    soggetto, dominio = x.get("SubjectUserName", ""), x.get("SubjectDomainName", "")
+    if not _account_reale(soggetto, dominio):
+        return None  # il DC stesso, replica e servizi
+    dn = (x.get("ObjectDN") or "").strip()
+    classe = (x.get("ObjectClass") or "").strip()
+    nome = dn.split(",")[0].split("=", 1)[-1] if dn else classe
+    gpo = classe.lower() in CLASSI_GPO
+    attributo = (x.get("AttributeLDAPDisplayName") or "").strip()
+    verbo = _OPERAZIONE_AD[eid]
+    if gpo:
+        testo = f"Criterio di gruppo {nome} {verbo} da {soggetto}"
+    else:
+        testo = f"Oggetto {classe or 'di Active Directory'} «{nome}» {verbo} da {soggetto}"
+    if eid == 5136 and attributo:
+        testo += f" (attributo {attributo})"
+    idx = Indice("gpo_modificata" if gpo else "oggetto_ad", testo, soggetto, dominio, account_target=nome[:255],
+                 dedup=f"{eid}|{soggetto}|{dn}|{attributo}" if eid == 5136 else "")
+    idx.oggetto = dn[:500]
+    return idx
+
+
+def _criteri_dominio(x: dict) -> Indice | None:
+    """4739: criteri del dominio cambiati (password, blocco account, Kerberos)."""
+    soggetto, dominio = x.get("SubjectUserName", ""), x.get("SubjectDomainName", "")
+    if not _account_reale(soggetto, dominio):
+        return None  # il DC che riapplica i criteri
+    quali = (x.get("DomainPolicyChanged") or "").strip()
+    cambiati = [k for k, v in x.items() if k not in ("DomainPolicyChanged", "DomainName", "DomainSid", "SubjectUserSid",
+                                                      "SubjectUserName", "SubjectDomainName", "SubjectLogonId",
+                                                      "PrivilegeList") and v not in ("", "-")]
+    testo = f"Criteri del dominio cambiati da {soggetto}" + (f": {quali}" if quali else "")
+    if cambiati:
+        testo += f" ({', '.join(sorted(cambiati)[:6])})"
+    return Indice("criteri_dominio", testo, soggetto, dominio, gravita="high")
+
+
+def _credenziali_esplicite(x: dict, privilegiati) -> Indice | None:
+    """4648 solo se le credenziali usate sono di un account privilegiato (runas, mappature, script)."""
+    target = (x.get("TargetUserName") or "").strip()
+    soggetto = (x.get("SubjectUserName") or "").strip()
+    nome = target.split("\\")[-1].split("@")[0].lower()
+    if not target or nome not in privilegiati or not _account_reale(target, x.get("TargetDomainName", "")):
+        return None
+    if not _account_reale(soggetto, x.get("SubjectDomainName", "")) or soggetto.lower() == nome:
+        return None  # servizi e attività del sistema, o la persona che usa le sue stesse credenziali
+    server = (x.get("TargetServerName") or "").strip()
+    programma = _programma(x)
+    testo = f"Credenziali di {target} usate da {soggetto}" + (f" verso {server}" if server and server != "localhost" else "")
+    if programma:
+        testo += f" ({programma})"
+    return Indice("credenziali_esplicite", testo, target, x.get("TargetDomainName", ""), account_target=soggetto,
+                  ip_origine=_ip(x.get("IpAddress", "")), tipo_accesso="Credenziali esplicite", esito="ok",
+                  dedup=f"4648|{target}|{soggetto}|{server}", amministrativo=True)
+
+
+# 4769: codici che non sono un problema (biglietto scaduto, rinnovo) restano solo nell'archivio.
+KERBEROS_NORMALI = {"0x0", "0", "0x20"}
+MOTIVI_KERBEROS_SERVIZI = {**MOTIVI_KERBEROS, "0x7": "servizio inesistente", "0xd": "opzione non ammessa",
+                           "0xe": "cifratura non supportata", "0x1f": "integrità del biglietto non verificata"}
+
+
+def _kerberos_servizio(x: dict) -> Indice | None:
+    """4769 non riuscito: il DC ha rifiutato il biglietto per un servizio."""
+    stato = (x.get("Status") or "0x0").lower()
+    if stato in KERBEROS_NORMALI:
+        return None
+    nome = x.get("TargetUserName", "")
+    if not _account_reale(nome.split("@")[0]):
+        return None
+    servizio = x.get("ServiceName", "")
+    motivo = MOTIVI_KERBEROS_SERVIZI.get(stato, f"codice {stato}")
+    return Indice("accesso_fallito", f"Accesso al servizio {servizio or '?'} rifiutato (Kerberos): {motivo}", nome,
+                  x.get("TargetDomainName", ""), ip_origine=_ip(x.get("IpAddress", "")),
+                  tipo_accesso="Biglietto di servizio (Kerberos)", esito="ko")
+
+
+# SQL Server (registro Application, provider MSSQLSERVER o MSSQL$ISTANZA)
+MOTIVI_SQL = (
+    ("password did not match", "password sbagliata"),
+    ("could not find a login", "utente inesistente"),
+    ("login is disabled", "account disabilitato"),
+    ("password has expired", "password scaduta"),
+    ("must be changed", "password da cambiare"),
+    ("failed to open the explicitly specified database", "database non accessibile"),
+    ("login-based server access validation failed", "accesso al server non concesso"),
+    ("attempting to use an nt account name with sql server authentication", "account di Windows usato come utente SQL"),
+    ("login is valid, but server access failed", "accesso al server non concesso"),
+)
+AZIONI_SQL = {
+    "LGIS": ("accesso", "Accesso a SQL Server", "ok"),
+    "LGIF": ("accesso_fallito", "Accesso a SQL Server non riuscito", "ko"),
+    "APRL": ("gruppo_modificato", "Membro aggiunto a un ruolo di SQL Server", ""),
+    "DPRL": ("gruppo_modificato", "Membro tolto da un ruolo di SQL Server", ""),
+    "CR": ("configurazione", "Oggetto creato su SQL Server", ""),
+    "AL": ("configurazione", "Oggetto modificato su SQL Server", ""),
+    "DR": ("configurazione", "Oggetto eliminato da SQL Server", ""),
+    "AUSC": ("audit_modificato", "Audit di SQL Server cambiato", ""),
+    "AUSF": ("audit_modificato", "Audit di SQL Server non riuscito", ""),
+}
+RUOLI_SQL_ADMIN = {"sysadmin", "securityadmin", "serveradmin"}
+_CLIENT_SQL = re.compile(r"\[CLIENT:\s*([^\]]+)\]", re.I)
+_UTENTE_SQL = re.compile(r"for user '([^']*)'", re.I)
+
+
+def _sql_admin(nome: str, privilegiati) -> bool:
+    breve = (nome or "").split("\\")[-1].split("@")[0].lower()
+    return breve == "sa" or breve in privilegiati
+
+
+def _sql_testi(x: dict) -> str:
+    return " ".join(str(v) for k, v in sorted(x.items()) if v)
+
+
+def _sql_server(eid, x: dict, prov: str, privilegiati) -> Indice | None:
+    """18453/18454/18456 (accessi) e 33205 (SQL Server Audit). Gli accessi riusciti solo per sa e amministratori."""
+    if not prov.startswith("mssql") and eid not in (18453, 18454, 18456, 33205):
+        return None
+    testi = _sql_testi(x)
+    if eid in (18453, 18454, 18456):
+        utente = (x.get("_0") or "").strip()
+        if not utente:
+            m = _UTENTE_SQL.search(testi)
+            utente = m.group(1) if m else ""
+        m = _CLIENT_SQL.search(testi)
+        ip = _ip(m.group(1).strip()) if m else ""
+        admin = _sql_admin(utente, privilegiati)
+        if eid == 18456:
+            basso = testi.lower()
+            motivo = next((t for frammento, t in MOTIVI_SQL if frammento in basso), "")
+            if not motivo:
+                grezzo = (x.get("_1") or "").strip().removeprefix("Reason:").strip()
+                motivo = grezzo[:120]
+            return Indice("accesso_fallito", "Accesso a SQL Server non riuscito" + (f": {motivo}" if motivo else ""),
+                          utente, ip_origine=ip, tipo_accesso="SQL Server", esito="ko", amministrativo=admin)
+        if not admin:
+            return None  # gli accessi riusciti degli utenti delle applicazioni restano nell'archivio
+        return Indice("accesso", "Accesso a SQL Server con privilegi di amministratore", utente, ip_origine=ip,
+                      tipo_accesso="SQL Server", esito="ok", dedup=f"sql|{utente}|{ip}", amministrativo=True)
+    # 33205: «Audit event: chiave:valore» su più righe
+    campi = {}
+    for riga in re.split(r"[\r\n]+", testi):
+        chiave, sep, valore = riga.partition(":")
+        if sep:
+            campi[chiave.strip().lower().replace("audit event", "").strip() or chiave.strip().lower()] = valore.strip()
+    azione = (campi.get("action_id") or "").strip().upper()
+    if azione not in AZIONI_SQL:
+        return None
+    categoria, testo, esito = AZIONI_SQL[azione]
+    utente = campi.get("server_principal_name") or campi.get("session_server_principal_name") or ""
+    oggetto = campi.get("object_name") or ""
+    admin = _sql_admin(utente, privilegiati)
+    if categoria == "accesso" and not admin:
+        return None
+    if azione == "APRL" and oggetto.lower() in RUOLI_SQL_ADMIN:
+        categoria, gravita = "gruppo_privilegiato", "high"
+    else:
+        gravita = ""
+    destinatario = campi.get("target_server_principal_name") or campi.get("target_database_principal_name") or ""
+    descr = testo + (f": {oggetto}" if oggetto else "") + (f" ({destinatario})" if destinatario else "")
+    if categoria in ("configurazione", "audit_modificato") and campi.get("statement"):
+        descr += f" · {campi['statement'][:150]}"
+    m = _CLIENT_SQL.search(testi)
+    ip = _ip(campi.get("client_ip") or (m.group(1) if m else ""))
+    return Indice(categoria, descr[:400], utente, account_target=destinatario[:255], ip_origine=ip,
+                  tipo_accesso="SQL Server", esito=esito, gravita=gravita,
+                  dedup=f"sql|{utente}|{ip}" if categoria == "accesso" else "", amministrativo=admin or categoria != "accesso_fallito")
 
 
 # ── File, stampe, USB ──────────────────────────────────────────────────────────
@@ -623,37 +891,89 @@ class RegolaSyslog:
     categoria: str
     descrizione: str
     esito: str = ""
+    # Console di gestione di un apparato (NAS, firewall, vCenter, iLO, iDRAC, switch): accesso amministrativo
+    # per natura, va nel flusso degli amministratori (PROGETTO §4).
+    amministrativo: bool = False
 
 
 def _r(pattern):
     return re.compile(pattern, re.I)
 
 
-# Gruppi con nome: utente, ip. L'ordine conta: la prima che corrisponde vince.
+_IP = r"(?P<ip>[\da-f]+(?:[.:]+[\da-f]+)+)"  # finisce con una cifra: niente punto o due punti finali
+
+# Gruppi con nome: utente, ip, cosa (aggiunto alla descrizione), comando. L'ordine conta: la prima che
+# corrisponde vince, quindi le regole dedicate stanno prima di quelle generiche.
 REGOLE_SYSLOG: tuple[RegolaSyslog, ...] = (
+    # VMware vCenter: Single Sign-On (eventi di audit in JSON) e vpxd
+    RegolaSyslog(_r(r'^(?=.*"type"\s*:\s*"com\.vmware\.sso\.LoginSuccess")(?=.*"user"\s*:\s*"(?P<utente>[^"]+)")(?=.*"client"\s*:\s*"(?P<ip>[^"]+)")'),
+                 "accesso", "Accesso a vCenter", "ok", True),
+    RegolaSyslog(_r(r'^(?=.*"type"\s*:\s*"com\.vmware\.sso\.LoginFailure")(?=.*"user"\s*:\s*"(?P<utente>[^"]*)")(?=.*"client"\s*:\s*"(?P<ip>[^"]+)")'),
+                 "accesso_fallito", "Accesso a vCenter non riuscito", "ko", True),
+    RegolaSyslog(_r(r'^(?=.*"type"\s*:\s*"com\.vmware\.sso\.Logout")(?=.*"user"\s*:\s*"(?P<utente>[^"]+)")'),
+                 "uscita", "Uscita da vCenter", "", True),
+    RegolaSyslog(_r(r"(?:Failed to login|Cannot login) user (?P<utente>\S+?)@" + _IP), "accesso_fallito",
+                 "Accesso a vCenter non riuscito", "ko", True),
+    RegolaSyslog(_r(r"\[vim\.event\.(?P<cosa>(?:Permission|Role)(?:Added|Removed|Updated)|VmReconfigured|VmRemoved|HostRemoved|"
+                    r"EnteredMaintenanceMode|ExitMaintenanceMode|AlarmCreated|AlarmRemoved)Event\] \[\w+\] \[(?P<utente>[^\]]*)\]"),
+                 "configurazione", "Modifica su vCenter", "", True),
     # ESXi / vCenter (hostd, vpxa, sshd)
     RegolaSyslog(_r(r"Accepted (?:password|keyboard-interactive/pam|publickey) for (?:user )?(?P<utente>\S+) from (?P<ip>[\d.:a-f]+)"), "accesso", "Accesso SSH", "ok"),
-    RegolaSyslog(_r(r"User (?P<utente>\S+?)@(?P<ip>[\d.:a-f]+) logged in"), "accesso", "Accesso alla console di gestione", "ok"),
-    RegolaSyslog(_r(r"User (?P<utente>\S+?)@(?P<ip>[\d.:a-f]+) logged out"), "uscita", "Uscita dalla console di gestione"),
-    RegolaSyslog(_r(r"Rejected password for user (?P<utente>\S+) from (?P<ip>[\d.:a-f]+)"), "accesso_fallito", "Password rifiutata", "ko"),
+    RegolaSyslog(_r(r"User (?P<utente>\S+?)@(?P<ip>[\d.:a-f]+) logged in"), "accesso", "Accesso alla console di gestione", "ok", True),
+    RegolaSyslog(_r(r"User (?P<utente>\S+?)@(?P<ip>[\d.:a-f]+) logged out"), "uscita", "Uscita dalla console di gestione", "", True),
+    RegolaSyslog(_r(r"Rejected password for user (?P<utente>\S+) from (?P<ip>[\d.:a-f]+)"), "accesso_fallito", "Password rifiutata", "ko", True),
     RegolaSyslog(_r(r"Failed (?:password|keyboard-interactive/pam|publickey) for (?:invalid user )?(?P<utente>\S+) from (?P<ip>[\d.:a-f]+)"), "accesso_fallito", "Accesso SSH non riuscito", "ko"),
     RegolaSyslog(_r(r"Invalid user (?P<utente>\S+) from (?P<ip>[\d.:a-f]+)"), "accesso_fallito", "Accesso SSH con utente inesistente", "ko"),
     RegolaSyslog(_r(r"(?:SSH|ESXi Shell)(?: access| login)? (?:has been |is )?enabled"), "configurazione", "Accesso SSH o shell abilitato sull'host"),
     RegolaSyslog(_r(r"lockdown mode (?:disabled|has been disabled)"), "configurazione", "Modalità lockdown disattivata"),
+    # HPE iLO (registro eventi dell'iLO)
+    RegolaSyslog(_r(r"(?P<cosa>Browser|SSH|Remote Console|XML|RIBCL|Redfish|IPMI|Serial) login: (?P<utente>[^\s-][^\s]*) - " + _IP),
+                 "accesso", "Accesso all'iLO", "ok", True),
+    RegolaSyslog(_r(r"(?P<cosa>Browser|SSH|Remote Console|XML|RIBCL|Redfish|IPMI|Serial) logout: (?P<utente>[^\s-][^\s]*) - " + _IP),
+                 "uscita", "Uscita dall'iLO", "", True),
+    RegolaSyslog(_r(r"(?:Failed|Unsuccessful) (?P<cosa>Browser|SSH|Remote Console|XML|RIBCL|Redfish|IPMI|Serial) login(?: attempt)?"
+                    r"(?:.*?user(?:name)?:? (?P<utente>[^\s,.]+))?(?:.*?IP [Aa]ddress:? " + _IP + r")?"),
+                 "accesso_fallito", "Accesso all'iLO non riuscito", "ko", True),
+    RegolaSyslog(_r(r"(?P<cosa>(?:Added|Modified|Deleted|Removed) (?:user|local user|directory group)[^.]{0,80}?)(?: by (?P<utente>[^\s.]+))?\.?$"),
+                 "account_modificato", "Utenti dell'iLO cambiati", "", True),
+    # Dell iDRAC (Lifecycle Log, USR0030/USR0031/USR0032)
+    RegolaSyslog(_r(r"Successfully logged in using (?P<utente>[^,\s]+), from " + _IP + r" and (?P<cosa>[\w-]+)"),
+                 "accesso", "Accesso all'iDRAC", "ok", True),
+    RegolaSyslog(_r(r"Unable to log in for (?P<utente>\S+) from " + _IP + r"(?: using (?P<cosa>[\w-]+))?"),
+                 "accesso_fallito", "Accesso all'iDRAC non riuscito", "ko", True),
+    RegolaSyslog(_r(r"The session for (?P<utente>\S+) from " + _IP + r" using (?P<cosa>[\w-]+) is logged off"),
+                 "uscita", "Uscita dall'iDRAC", "", True),
+    RegolaSyslog(_r(r"(?P<cosa>(?:iDRAC|BIOS|RAID|NIC|System) (?:configuration|settings?|attributes?) (?:was |were |has been |have been )?"
+                    r"(?:changed|modified|updated|applied))(?:.*?by (?P<utente>[^\s.]+))?"),
+                 "configurazione", "Configurazione dell'iDRAC modificata", "", True),
     # Cisco IOS / Catalyst
-    RegolaSyslog(_r(r"LOGIN_SUCCESS: Login Success \[user: (?P<utente>[^\]]+)\] \[Source: (?P<ip>[^\]]+)\]"), "accesso", "Accesso all'apparato", "ok"),
-    RegolaSyslog(_r(r"LOGIN_FAILED: Login failed \[user: (?P<utente>[^\]]*)\] \[Source: (?P<ip>[^\]]+)\]"), "accesso_fallito", "Accesso all'apparato non riuscito", "ko"),
-    RegolaSyslog(_r(r"CONFIG_I: Configured from \S+ by (?P<utente>\S+?)(?: on \S+)?(?: \((?P<ip>[\d.:a-f]+)\))?$"), "configurazione", "Configurazione dell'apparato modificata"),
+    RegolaSyslog(_r(r"LOGIN_SUCCESS: Login Success \[user: (?P<utente>[^\]]+)\] \[Source: (?P<ip>[^\]]+)\]"), "accesso", "Accesso all'apparato", "ok", True),
+    RegolaSyslog(_r(r"LOGIN_FAILED: Login failed \[user: (?P<utente>[^\]]*)\] \[Source: (?P<ip>[^\]]+)\]"), "accesso_fallito", "Accesso all'apparato non riuscito", "ko", True),
+    RegolaSyslog(_r(r"CONFIG_I: Configured from \S+ by (?P<utente>\S+?)(?: on \S+)?(?: \((?P<ip>[\d.:a-f]+)\))?$"), "configurazione", "Configurazione dell'apparato modificata", "", True),
     # HPE Aruba / ProCurve
-    RegolaSyslog(_r(r"(?:User|Operator|Manager) (?P<utente>\S+)? ?logged in (?:via|from) (?P<ip>\S+)"), "accesso", "Accesso all'apparato", "ok"),
-    RegolaSyslog(_r(r"Invalid (?:user name|username)/password on (?P<ip>\S+)"), "accesso_fallito", "Accesso all'apparato non riuscito", "ko"),
-    # WatchGuard Firebox
+    RegolaSyslog(_r(r"(?:User|Operator|Manager) (?P<utente>\S+)? ?logged in (?:via|from) (?P<ip>\S+)"), "accesso", "Accesso all'apparato", "ok", True),
+    RegolaSyslog(_r(r"Invalid (?:user name|username)/password on (?P<ip>\S+)"), "accesso_fallito", "Accesso all'apparato non riuscito", "ko", True),
+    # WatchGuard Firebox: gestione (Web UI, CLI, WSM) e utenti autenticati
+    RegolaSyslog(_r(r"Management user (?P<utente>[^@\s]+)(?:@\S+)? from (?P<ip>[\d.]+) log(?:ged)? ?in attempt (?:was )?rejected"),
+                 "accesso_fallito", "Accesso alla gestione del firewall rifiutato", "ko", True),
+    RegolaSyslog(_r(r"Management user (?P<utente>[^@\s]+)(?:@\S+)? from (?P<ip>[\d.]+) logged out"),
+                 "uscita", "Uscita dalla gestione del firewall", "", True),
+    RegolaSyslog(_r(r"Management user (?P<utente>[^@\s]+)(?:@\S+)? from (?P<ip>[\d.]+) log(?:ged)? ?in(?:.*?\b(?P<cosa>Web ?UI|CLI|WSM)\b)?"),
+                 "accesso", "Accesso alla gestione del firewall", "ok", True),
+    RegolaSyslog(_r(r"(?P<cosa>(?:Configuration|Policy|Policies|Config file)[^.]{0,40}?(?:saved|changed|modified|updated|uploaded|deleted))"
+                    r" by (?P<utente>[^@\s]+)(?:@\S+)?(?: from (?P<ip>[\d.]+))?"),
+                 "configurazione", "Configurazione del firewall modificata", "", True),
     RegolaSyslog(_r(r"Authentication of \S+ user \[(?P<utente>[^@\]]+)(?:@[^\]]*)?\] from (?P<ip>[\d.]+) was accepted"), "accesso", "Accesso autenticato sul firewall", "ok"),
     RegolaSyslog(_r(r"Authentication of \S+ user \[(?P<utente>[^@\]]+)(?:@[^\]]*)?\] from (?P<ip>[\d.]+) was rejected"), "accesso_fallito", "Accesso al firewall rifiutato", "ko"),
-    RegolaSyslog(_r(r"Management user (?P<utente>\S+?)(?:@\S+)? from (?P<ip>[\d.]+) log(?:ged)? in"), "accesso", "Accesso alla gestione del firewall", "ok"),
-    # Synology DSM / QNAP
-    RegolaSyslog(_r(r"User \[(?P<utente>[^\]]+)\] from \[(?P<ip>[^\]]+)\] signed in to \[[^\]]+\] successfully"), "accesso", "Accesso al NAS", "ok"),
-    RegolaSyslog(_r(r"User \[(?P<utente>[^\]]+)\] from \[(?P<ip>[^\]]+)\] failed to sign in"), "accesso_fallito", "Accesso al NAS non riuscito", "ko"),
+    # Synology DSM (Log Center) / QNAP
+    RegolaSyslog(_r(r"User \[(?P<utente>[^\]]+)\] from \[(?P<ip>[^\]]+)\] signed in to \[(?P<cosa>[^\]]+)\] successfully"), "accesso", "Accesso al NAS", "ok", True),
+    RegolaSyslog(_r(r"User \[(?P<utente>[^\]]+)\] from \[(?P<ip>[^\]]+)\] failed to sign in(?: to \[(?P<cosa>[^\]]+)\])?"), "accesso_fallito", "Accesso al NAS non riuscito", "ko", True),
+    RegolaSyslog(_r(r"User \[(?P<utente>[^\]]+)\] from \[(?P<ip>[^\]]+)\] (?:logged out|signed out)"), "uscita", "Uscita dal NAS", "", True),
+    RegolaSyslog(_r(r"Host \[(?P<ip>[^\]]+)\] was blocked via \[(?P<cosa>[^\]]+)\]"), "accesso_fallito",
+                 "Indirizzo bloccato dal NAS dopo troppi tentativi", "ko", True),
+    RegolaSyslog(_r(r"User \[(?P<utente>[^\]]+)\] (?P<cosa>(?:created|deleted|changed|modified|set|enabled|disabled|updated|added|removed|"
+                    r"applied|restored|installed|uninstalled)\b.{1,150}?)\.?$"),
+                 "configurazione", "Configurazione del NAS modificata", "", True),
     # Linux
     RegolaSyslog(_r(r"^\s*(?P<utente>\S+) : .*COMMAND=(?P<comando>.+)$"), "comando_privilegiato", "Comando eseguito con sudo"),
     RegolaSyslog(_r(r"session opened for user root by (?P<utente>\S+?)\(?"), "accesso_privilegiato", "Sessione da root aperta"),
@@ -674,8 +994,11 @@ def classifica_syslog(d: dict) -> Indice | None:
         descr = regola.descrizione
         if g.get("comando"):
             descr += f": {g['comando'].strip()[:200]}"
+        elif g.get("cosa"):
+            descr += f" ({g['cosa'].strip()[:200]})"
         return Indice(regola.categoria, descr, utente, ip_origine=_ip(g.get("ip") or ""), esito=regola.esito,
-                      dedup=f"sys|{regola.categoria}|{utente}|{g.get('ip') or ''}" if regola.categoria in ("accesso", "uscita") else "")
+                      dedup=f"sys|{regola.categoria}|{utente}|{g.get('ip') or ''}" if regola.categoria in ("accesso", "uscita") else "",
+                      amministrativo=regola.amministrativo)
     return None
 
 
@@ -712,3 +1035,98 @@ def fuori_orario(quando: datetime, inizio: time, fine: time) -> bool:
     if locale.weekday() >= 5:
         return True
     return not (inizio <= locale.time() < fine)
+
+
+# ── Microsoft 365 / Entra ID e portale NOVICROM HUB (righe portate dal portale, vedi esterni.py) ──
+
+ERRORI_ENTRA = {
+    50126: "password sbagliata", 50053: "account bloccato", 50057: "account disabilitato", 50055: "password scaduta",
+    50034: "utente inesistente", 53003: "bloccato dall'accesso condizionale", 500121: "verifica MFA non riuscita",
+    50173: "credenziali non più valide", 50056: "password mancante o non valida", 50144: "password di dominio scaduta",
+}
+# (frammento dell'attività in minuscolo, categoria): la prima che corrisponde vince.
+ATTIVITA_M365 = (
+    ("remove member from role", "gruppo_modificato"), ("remove eligible member from role", "gruppo_modificato"),
+    ("member to role", "gruppo_privilegiato"),
+    ("hard delete user", "account_eliminato"), ("delete user", "account_eliminato"), ("add user", "account_creato"),
+    ("restore user", "account_modificato"), ("reset user password", "account_modificato"),
+    ("change user password", "account_modificato"), ("disable account", "account_modificato"),
+    ("enable account", "account_modificato"), ("update user", "account_modificato"),
+    ("member to group", "gruppo_modificato"), ("member from group", "gruppo_modificato"),
+    ("add group", "gruppo_modificato"), ("delete group", "gruppo_modificato"), ("update group", "gruppo_modificato"),
+    ("conditional access", "m365_criteri"), ("policy", "m365_criteri"),
+)
+
+
+def classifica_m365(d: dict) -> Indice | None:
+    """Riga ``{"m365": "audit"|"signin", ...}`` scritta da :mod:`registro_log.esterni` → voce del catalogo."""
+    tipo = d.get("m365")
+    if tipo == "audit":
+        attivita = str(d.get("attivita") or "")
+        basso = attivita.lower()
+        categoria = next((c for frammento, c in ATTIVITA_M365 if frammento in basso), "")
+        if not categoria:
+            categoria = "m365_criteri" if (d.get("categoria") or "").lower() == "policy" else "m365_amministrazione"
+        target = ", ".join(str(t) for t in (d.get("target") or [])[:3])
+        autore = str(d.get("autore") or "")
+        testo = f"{attivita}" + (f": {target}" if target else "") + (f" (da {autore})" if autore else "")
+        ok = (d.get("esito") or "success").lower() == "success"
+        gravita = "high" if categoria == "gruppo_privilegiato" or d.get("sensibile") else ""
+        return Indice(categoria, testo[:400], autore[:150], account_target=target[:255], tipo_accesso="Microsoft 365",
+                      esito="" if ok else "ko", gravita=gravita, amministrativo=True,
+                      dedup="" if categoria in ("gruppo_privilegiato", "account_creato", "account_eliminato")
+                      else f"m365|{attivita}|{target}|{autore}")
+    if tipo == "signin":
+        upn = str(d.get("upn") or "")
+        app = str(d.get("app") or "")
+        paese = str(d.get("paese") or "")
+        ip = _ip(str(d.get("ip") or ""))
+        admin = bool(d.get("admin"))
+        try:
+            errore = int(d.get("errore") or 0)
+        except (TypeError, ValueError):
+            errore = 0
+        dove = f" da {paese}" if paese else ""
+        if errore:
+            motivo = ERRORI_ENTRA.get(errore) or str(d.get("motivo") or f"codice {errore}")[:120]
+            idx = Indice("accesso_fallito", f"Accesso a Microsoft 365{' (' + app + ')' if app else ''} non riuscito{dove}: {motivo}",
+                         upn, ip_origine=ip, tipo_accesso="Microsoft 365", esito="ko", amministrativo=admin)
+        elif d.get("paese_nuovo"):
+            idx = Indice("accesso_insolito", f"Accesso a Microsoft 365{' (' + app + ')' if app else ''} da un Paese mai visto "
+                         f"per questo account: {paese}" + (f" ({d['citta']})" if d.get("citta") else ""), upn, ip_origine=ip,
+                         tipo_accesso="Microsoft 365", esito="ok", gravita="warning", amministrativo=admin)
+        elif admin:
+            idx = Indice("accesso", f"Accesso a Microsoft 365{' (' + app + ')' if app else ''}{dove}", upn, ip_origine=ip,
+                         tipo_accesso="Microsoft 365", esito="ok", dedup=f"m365|{upn}|{app}|{ip}", amministrativo=True)
+        else:
+            return None
+        idx.oggetto = paese[:500]
+        return idx
+    return None
+
+
+def classifica_hub(d: dict) -> Indice | None:
+    """Riga ``{"hub": azione, ...}`` dall'audit del portale (solo operazioni amministrative) → voce del catalogo."""
+    azione = str(d.get("hub") or "")
+    utente = str(d.get("utente") or "")[:150]
+    ip = _ip(str(d.get("ip") or ""))
+    if azione == "login_ok":
+        return Indice("accesso", "Accesso al portale NOVICROM HUB", utente, ip_origine=ip, tipo_accesso="NOVICROM HUB",
+                      esito="ok", dedup=f"hub|{utente}|{ip}", amministrativo=True)
+    if azione == "login_fallito":
+        return Indice("accesso_fallito", "Accesso al portale NOVICROM HUB non riuscito", utente, ip_origine=ip,
+                      tipo_accesso="NOVICROM HUB", esito="ko", amministrativo=bool(d.get("admin")))
+    if azione == "logout":
+        return None
+    verbo = {"auto_insert": "creato", "auto_update": "modificato", "auto_delete": "eliminato"}.get(azione)
+    modello = str(d.get("modello") or "")
+    oggetto = str(d.get("oggetto") or "")
+    if verbo:
+        testo = f"{modello or 'Dato'} {verbo}" + (f": {oggetto}" if oggetto else "")
+        if d.get("campi"):
+            testo += f" (campi {', '.join(str(c) for c in d['campi'][:6])})"
+    else:
+        testo = azione.replace("_", " ").capitalize() + (f": {oggetto}" if oggetto else "")
+    testo += f" · modulo {d.get('modulo')}" if d.get("modulo") else ""
+    return Indice("hub_amministrazione", testo[:400], utente, ip_origine=ip, tipo_accesso="NOVICROM HUB",
+                  account_target=oggetto[:255], amministrativo=True)

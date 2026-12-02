@@ -110,7 +110,7 @@ class EsitoCanale:
 
 
 def leggi_canale(canale: str, host: str, segnalibro: int | None, *, tutto: bool, file: bool = False,
-                 usb: bool = False) -> EsitoCanale:
+                 usb: bool = False, kerberos: bool = False) -> EsitoCanale:
     """Legge gli eventi nuovi di un registro. Non cambia nulla sul server."""
     esito = EsitoCanale(canale, segnalibro=segnalibro)
     fino_a = ultimo_record(canale, host)
@@ -132,7 +132,7 @@ def leggi_canale(canale: str, host: str, segnalibro: int | None, *, tutto: bool,
     dopo = segnalibro
     for _ in range(PAGINE_PER_GIRO):
         q = regole.xpath(canale, dopo, tutto=tutto, prima_volta_ms=PRIMA_VOLTA_ORE * 3600 * 1000, fino_a=fino_a,
-                         file=file, usb=usb)
+                         file=file, usb=usb, kerberos=kerberos)
         pagina = _eventi(esegui(["qe", canale, f"/q:{q}", "/f:xml", f"/c:{LOTTO}", "/e:Events", *_args_remoto(host)]))
         esito.eventi.extend(pagina)
         if len(pagina) < LOTTO:
