@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+## 1.28.0 - 2026-12-02
+
+### Release: versione 1.28.0
+- Bump di versione 1.27.0 → 1.28.0 con `tools/bump_version.py`. Il tag `prod-v1.28.0` va messo al deploy.
+
 ### SOC e Registro accessi: riordino del menu e registro a norma (Garante AdS, GDPR, ISO 27001)
 - **Progetto**: requisiti R1-R17 con norma, soluzione, verifica e limiti, e stato di realizzazione in `docs/feasibility/soc-registro-accessi/PROGETTO.md`.
 - **Ritocchi visti a video** (`registro_log/views.py` archivio_pagina, `templates/registro_log/archivio.html`, `panoramica.html`, `conformita.html`, `static/registro_log/registro_log.css`, `security/templates/security/dashboard.html`): Archivio e sigilli con una riga per giorno e i flussi in colonna (prima una riga per giorno × flusso), pannelli apribili con «Apri ▾ / Chiudi ▴», 6 riquadri della Panoramica in fila, stati dei requisiti su una riga, «Silenzia…» solo al passaggio del mouse, intestazione «Situazione».
