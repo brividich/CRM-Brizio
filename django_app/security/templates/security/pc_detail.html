@@ -21,7 +21,7 @@
     <div class="pcs-hero-copy">
       <div class="pcs-kicker"><a href="{% url 'security:pc_copertura' %}">&larr; Dispositivi</a>{% if pc.asset_type %} / {{ pc.asset_type }}{% endif %}</div>
       <div class="pcs-host">{{ pc.name }}</div>
-      <div class="pcs-model">{{ pc.produttore_modello|default:"Modello non noto" }}{% if it.utente_nome %} · <span title="{{ it.utente_upn }}">{{ it.utente_nome }}</span>{% endif %}</div>
+      <div class="pcs-model">{{ pc.produttore_modello|default:"Modello non noto" }}{% if it.utente_nome %} · <a href="{% url 'security:persona_da_upn' %}?upn={{ it.utente_upn|urlencode }}" title="Scheda utente di {{ it.utente_upn }}">{{ it.utente_nome }}</a>{% endif %}</div>
       <div class="pcs-chips">
         <span class="pcs-chip is-{{ pc.status.0 }}">{{ pc.status.1 }}</span>
         {% if s %}<button type="button" class="pcs-chip is-{% if s.fuori %}critical{% elif s.in_scadenza %}warning{% else %}success{% endif %}" data-pcs-go="caratteristiche">{{ s.nome }}{% if s.fuori %} · fuori supporto{% elif s.in_scadenza %} · supporto in scadenza{% endif %}</button>{% endif %}
@@ -179,7 +179,7 @@
     <div class="pcs-card">
       <div class="pcs-card-head"><div><span class="pcs-card-kicker">Gestione</span><h2>Utente e registrazione</h2></div></div>
       <dl class="pcs-facts">
-        <div><dt>Utente</dt><dd>{{ it.utente_nome|default:"—" }}</dd></div>
+        <div><dt>Utente</dt><dd>{% if it.utente_upn %}<a href="{% url 'security:persona_da_upn' %}?upn={{ it.utente_upn|urlencode }}">{{ it.utente_nome|default:it.utente_upn }}</a>{% else %}{{ it.utente_nome|default:"—" }}{% endif %}</dd></div>
         <div><dt>Account</dt><dd class="pcs-mono">{{ it.utente_upn|default:"—" }}</dd></div>
         <div><dt>In Intune dal</dt><dd>{{ it.registrato_il|date:"d/m/Y"|default:"—" }}</dd></div>
         <div><dt>Ultima sincronizzazione</dt><dd>{{ it.ultima_sync|date:"d/m/Y H:i"|default:"—" }}</dd></div>

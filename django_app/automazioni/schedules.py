@@ -973,6 +973,17 @@ SCHEDULES: list[dict] = [
         "kwargs": {},
     },
     {
+        # SOC — Persone: account di Entra ID (licenze, ultimo accesso, MFA) e gruppi di Exchange/Microsoft 365
+        # con membri, proprietari e storico di chi entra ed esce. Si vede in SOC › Persone e in Letture automatiche.
+        # Permessi Graph: User.Read.All, GroupMember.Read.All (+ AuditLog.Read.All per accessi e MFA).
+        "name": "security_persone_m365",
+        "func": "security.tasks.persone_m365_task",
+        "schedule_type": "C",       # Schedule.CRON
+        "cron": "35 6 * * *",       # ogni mattina alle 06:35
+        "repeats": -1,
+        "kwargs": {"q_options": {"timeout": 600}},
+    },
+    {
         # Microsoft 365 — abbonamenti (posti, stato, rinnovo) nel modulo Licenze software.
         # Serve il permesso Graph Organization.Read.All (+ LicenseAssignment.Read.All per le date).
         "name": "m365_licenze_sync",

@@ -1,0 +1,15 @@
+<header class="pv-head">
+  <h2>{{ u.nome|default:u.upn }}</h2>
+  <p class="pv-sub">{{ u.upn }} · {{ u.get_tipo_display }}{% if not u.abilitato %} · disabilitato{% endif %}</p>
+</header>
+<dl class="pv-facts">
+  <div><dt>Ultimo accesso</dt><dd>{{ u.ultimo_accesso|date:"d/m/Y"|default:"—" }}</dd></div>
+  <div><dt>MFA</dt><dd>{% if u.mfa_registrato %}sì{% elif u.mfa_registrato is False %}no{% else %}—{% endif %}</dd></div>
+  <div><dt>Licenze</dt><dd>{{ u.licenze|length }}</dd></div>
+  <div><dt>Gruppi</dt><dd>{{ gruppi.diretti|length }}{% if gruppi.ereditati %} <small>+{{ gruppi.ereditati|length }}</small>{% endif %}</dd></div>
+</dl>
+{% if problemi %}<h3 class="pv-h">Da controllare</h3><ul class="pv-list">{% for tono, testo in problemi %}<li><span>{{ testo }}</span><span class="sec-badge {% if tono == 'critical' %}high{% elif tono == 'warning' %}warning{% else %}info{% endif %}">{% if tono == 'critical' %}grave{% elif tono == 'warning' %}attenzione{% else %}info{% endif %}</span></li>{% endfor %}</ul>{% endif %}
+{% if u.reparto or u.qualifica or u.telefono or u.cellulare %}<h3 class="pv-h">Contatti</h3><ul class="pv-list">{% if u.reparto or u.qualifica %}<li><span>{{ u.qualifica }}{% if u.qualifica and u.reparto %} · {% endif %}{{ u.reparto }}</span></li>{% endif %}{% if u.telefono %}<li><span>Telefono</span><small>{{ u.telefono }}</small></li>{% endif %}{% if u.cellulare %}<li><span>Cellulare</span><small>{{ u.cellulare }}</small></li>{% endif %}</ul>{% endif %}
+{% if pc %}<h3 class="pv-h">PC Intune</h3><ul class="pv-list">{% for d in pc %}<li><a href="{% url 'security:pc_detail' %}?nome={{ d.nome|urlencode }}">{{ d.nome }}</a><small>{% if d.problemi %}{{ d.problemi_label|join:", " }}{% else %}nessun problema{% endif %}</small></li>{% endfor %}</ul>{% endif %}
+{% if gruppi.diretti %}<h3 class="pv-h">Gruppi{% if gruppi.diretti|length > 8 %} (8 su {{ gruppi.diretti|length }}){% endif %}</h3><ul class="pv-list">{% for m in gruppi.diretti|slice:":8" %}<li><a href="{% url 'security:persona_gruppo' m.gruppo.pk %}">{{ m.gruppo.nome }}</a><small>{{ m.gruppo.get_tipo_display }}</small></li>{% endfor %}</ul>{% endif %}
+<footer class="pv-foot"><a class="sec-button sec-button-primary" href="{% url 'security:persona_utente' u.pk %}">Apri la scheda</a></footer>

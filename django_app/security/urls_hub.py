@@ -7,7 +7,7 @@ API REST e mailbox-admin restano fuori (arrivano più avanti).
 from django.http import JsonResponse
 from django.urls import path
 
-from . import api, views, views_backup, views_cases, views_events, views_incidents, views_report, views_live, views_automation, views_soc, views_suppressions, views_vuln, views_work
+from . import api, views, views_backup, views_cases, views_events, views_incidents, views_report, views_live, views_automation, views_soc, views_suppressions, views_vuln, views_work, views_persone
 
 from .permissions import soc_view_required as _guard
 from registro_log import views as registro_views
@@ -169,6 +169,16 @@ urlpatterns = [
     path("vulnerabilita/<str:cve_id>/", views_vuln.cve_detail, name="cve_detail"),
     path("assets/", views_soc.assets_list, name="assets"),
     path("vpn/", views_soc.vpn_history, name="vpn_history"),
+    # Persone: account e gruppi di Microsoft 365 (scheda utente).
+    path("persone/", views_persone.persone_utenti, name="persone_utenti"),
+    path("persone/apri/", views_persone.persona_da_upn, name="persona_da_upn"),
+    path("persone/aggiorna/", views_persone.persone_aggiorna, name="persone_aggiorna"),
+    path("persone/<int:pk>/", views_persone.persona_utente, name="persona_utente"),
+    path("persone/<int:pk>/anteprima/", views_persone.persona_anteprima, name="persona_anteprima"),
+    path("persone/gruppi/", views_persone.persone_gruppi, name="persone_gruppi"),
+    path("persone/gruppi/membri/", views_persone.persone_gruppi_membri, name="persone_gruppi_membri"),
+    path("persone/gruppi/<int:pk>/", views_persone.persona_gruppo, name="persona_gruppo"),
+    path("persone/gruppi/modifiche/", views_persone.persone_modifiche, name="persone_modifiche"),
     # B3 — pipeline (esecuzione sincrona via HTMX POST; nessuna coda/Celery)
     path("pipeline/", _guard(views.pipeline_page), name="pipeline"),
     path("pipeline/run/<slug:action>/", _guard(views.pipeline_run), name="pipeline_run"),

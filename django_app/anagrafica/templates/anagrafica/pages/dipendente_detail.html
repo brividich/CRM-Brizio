@@ -466,6 +466,17 @@
   </dialog>
   {% endif %}
 
+  {% if soc_account_m365 %}
+  <!-- ACCOUNT MICROSOFT 365 nel SOC (solo chi vede il Security Center) -->
+  <div class="dp-card" data-tab="anagrafica">
+    <div class="dp-card-title">Account Microsoft 365</div>
+    {% for acc in soc_account_m365 %}
+      <p style="margin:6px 0;font-size:13px"><a href="{% url 'security:persona_utente' acc.pk %}"><strong>{{ acc.upn }}</strong></a> · {% if not acc.presente %}non più in Microsoft 365{% elif acc.abilitato %}abilitato{% else %}disabilitato{% endif %}{% if acc.mfa_registrato is False %} · senza MFA{% endif %} · {{ acc.licenze|length }} licenz{{ acc.licenze|length|pluralize:"a,e" }}</p>
+    {% endfor %}
+    <p style="margin:6px 0 0;font-size:12px;color:#64748b">Gruppi, PC, accessi e sicurezza dell'account nella scheda utente del SOC.</p>
+  </div>
+  {% endif %}
+
   <!-- ACCOUNT PORTALE (collega / scollega, solo amministrazione anagrafica) -->
   {% include "anagrafica/partials/_account_portale_scheda.html" %}
 
