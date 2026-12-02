@@ -121,7 +121,7 @@
       <div class="fmd-empty">
         <span class="fmd-ebadge" style="background:#eef2f7;color:#94a3b8;"><svg class="fmd-ico"><use href="#i-book"/></svg></span>
         <span class="fmd-et">Nessun corso trovato{% if q_search %} per «{{ q_search }}»{% endif %}</span>
-        {% if q_search and filtri_attivi and n_in_tutto %}<span class="fmd-em">Con i filtri attivi non c'è niente, ma in tutto il catalogo ci sono {{ n_in_tutto }} corsi. <a href="?{{ qs_solo_ricerca }}">Cerca «{{ q_search }}» in tutti i corsi</a></span>
+        {% if q_search and filtri_attivi and n_in_tutto %}<span class="fmd-em">Con i filtri attivi non c'è niente, ma in tutto il catalogo {{ n_in_tutto|pluralize:"c'è,ci sono" }} {{ n_in_tutto }} cors{{ n_in_tutto|pluralize:"o,i" }}. <a href="?{{ qs_solo_ricerca }}">Cerca «{{ q_search }}» in tutti i corsi</a></span>
         {% else %}<span class="fmd-em">La ricerca guarda codice, titolo, codice edizione, docente, ente e piano. Modifica i filtri oppure crea un nuovo corso.</span>{% endif %}
       </div>
       {% endif %}
