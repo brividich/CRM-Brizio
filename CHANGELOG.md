@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Gestione Release: con errori la finestra resta aperta e li mostra
+- Prima, anche quando il deploy si fermava (es. `.env` attivo diverso da `config\.env`), la pagina finale diceva «Release deployata su PROD!» e la finestra si chiudeva da sola dopo 20 secondi. Ora le righe d'errore del log finiscono nella pagina finale («Attenzione: operazione su PROD terminata con N errori», le prime 10 righe e il percorso del log) e la finestra resta aperta. Senza errori resta tutto come prima.
+- File: `deployment/setup_wizard.py` (SetupWizard.exe si rigenera da `pacchetto.ps1`).
+
 ### Qualifiche: quelle di un ruolo lasciato non contano più tra le scadute
 - Una qualifica scaduta o in scadenza conta solo se oggi la persona la deve avere (ruolo operativo in essere collegato alla qualifica, Mansionario, processo MOD.128, mansione di rischio). Le altre (es. Preposto di chi non è più preposto) restano nello storico in grigio, «Non richiesta oggi», senza «Rinnova». Vale per home, cruscotto HR, cruscotto qualifiche (anche le schede per tipo) e scadenzario (nuovo filtro «Non richieste oggi (ruolo lasciato)»), dettaglio della qualifica, export, report di conformità, scheda dipendente e libretto.
 - File: `anagrafica/services/requisiti.py` (`qualifica_da_seguire`), `services/cruscotto_hr.py`, `services/libretto_sanitario.py`, `views/qualifiche.py`, `views/dipendenti.py`, `exports_qualifiche.py`, `dashboard/views_home_portale.py`, `report_conformita/reports/persone.py`, template `dipendente_detail.html`, `dipendente_libretto_sanitario.html`, `qualifiche_dashboard.html`, `qualifiche_scadenzario.html`, `tipo_qualifica_detail.html`, guida `formazione_guida.html`, `core/guide_moduli/contenuti/anagrafica.py`, `docs/moduli/anagrafica.md`; test `anagrafica/tests_qualifiche_non_richieste.py` e fixture di 4 test esistenti.
