@@ -379,7 +379,7 @@ def qualifiche_dashboard(request):
         prossime_per_tipo.setdefault(s.tipo_id, s)
     schede = sezioni_c.schede_qualifiche(
         quals, oggi=oggi, soglia_30=soglia_30, soglia_60=soglia_60, prossime_per_tipo=prossime_per_tipo,
-        suffisso=filtro_centro.suffisso,
+        suffisso=filtro_centro.suffisso, serve=serve,
     )
     presenti = {s["tags"] for s in schede}
     copertura_qualifiche = sezioni_c.griglia(

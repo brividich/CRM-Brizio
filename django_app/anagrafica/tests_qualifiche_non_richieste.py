@@ -73,6 +73,8 @@ class QualificheNonRichiesteTests(TestCase):
         r = self.client.get(reverse("anagrafica:qualifiche_dashboard"))
         self.assertEqual(r.context["n_scadute"], 1)
         self.assertEqual(r.context["n_non_richieste"], 1)
+        self.assertContains(r, "1 scaduta")
+        self.assertContains(r, "1 non richiesta oggi")
         r = self.client.get(reverse("anagrafica:tipo_qualifica_detail", args=[self.tipo.pk]))
         self.assertEqual(r.context["n_scaduti"], 1)
         self.assertEqual({h["q"].legacy_anagrafica_id: h["stato"] for h in r.context["holders"]},
