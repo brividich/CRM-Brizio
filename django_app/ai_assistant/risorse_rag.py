@@ -28,7 +28,10 @@ PREFISSO_DISPENSA = "dispensa:"
 PREFISSO_SMO = "smo:"
 PREFISSO_SMO_CARTA = "smocarta:"
 _CHIAVE_SMO = "smo:*"
-_PREFISSI = (PREFISSO_RISORSA, PREFISSO_CATALOGO, PREFISSO_DISPENSA, PREFISSO_SMO, PREFISSO_SMO_CARTA)
+# Modelli della Reportistica di anagrafica. Permesso unico «Reportistica - Consultare».
+PREFISSO_REPORT = "report:"
+_CHIAVE_REPORT = "report:*"
+_PREFISSI = (PREFISSO_RISORSA, PREFISSO_CATALOGO, PREFISSO_DISPENSA, PREFISSO_SMO, PREFISSO_SMO_CARTA, PREFISSO_REPORT)
 _ETICHETTA_LINK = "Apri nel portale:"
 
 _ESTENSIONI_TESTO = (".txt", ".md", ".csv")
@@ -51,6 +54,8 @@ def chunk_consentito(source: str, consentite: frozenset[str] | None) -> bool:
         return True
     if chiave.startswith((PREFISSO_SMO, PREFISSO_SMO_CARTA)):
         return bool(consentite) and _CHIAVE_SMO in consentite
+    if chiave.startswith(PREFISSO_REPORT):
+        return bool(consentite) and _CHIAVE_REPORT in consentite
     return bool(consentite) and chiave in consentite
 
 
@@ -88,6 +93,13 @@ def consentite(request) -> frozenset[str]:
             chiavi.add(_CHIAVE_SMO)
     except Exception:
         logger.warning("ai_assistant: permesso SMO non calcolato", exc_info=True)
+    try:
+        from anagrafica.reportistica.permessi import can_view as puo_vedere_report
+
+        if puo_vedere_report(request):
+            chiavi.add(_CHIAVE_REPORT)
+    except Exception:
+        logger.warning("ai_assistant: permesso Reportistica non calcolato", exc_info=True)
     return frozenset(chiavi)
 
 
@@ -118,6 +130,12 @@ def firma() -> tuple:
 
         parti.append(SchedaModifica.objects.aggregate(n=Count("id"), ultimo=Max("modificata_il")))
         parti.append(SmoCartacea.objects.filter(presente=True).aggregate(n=Count("id"), ultimo=Max("controllata_il")))
+    except Exception:
+        pass
+    try:
+        from anagrafica.models import ReportModello
+
+        parti.append(ReportModello.objects.filter(is_active=True).aggregate(n=Count("id"), ultimo=Max("updated_at")))
     except Exception:
         pass
     return tuple((d["n"] or 0, d["ultimo"].isoformat() if d["ultimo"] else "") for d in parti)
@@ -234,6 +252,51 @@ def carica_chunks(crea: Callable[..., list[Any]]) -> list[Any]:
             continue
     chunks.extend(_chunks_dispense(crea, max_testo))
     chunks.extend(_chunks_smo(crea))
+    chunks.extend(_chunks_report(crea))
+    return chunks
+
+
+def _chunks_report(crea: Callable[..., list[Any]]) -> list[Any]:
+    """Modelli di report attivi: a cosa servono, norme, destinatario e sezioni, con il link per generarli.
+    Solo la descrizione del modello: i dati del report si leggono generandolo, coi permessi di ogni sezione."""
+    try:
+        from django.urls import reverse
+
+        from anagrafica.models import ReportModello
+        from anagrafica.reportistica import sezioni as catalogo_sezioni
+    except Exception:
+        return []
+    try:
+        modelli = list(ReportModello.objects.filter(is_active=True).prefetch_related("blocchi").order_by("nome"))
+    except Exception:
+        return []
+    chunks: list[Any] = []
+    for m in modelli:
+        try:
+            titolo = f"Report · {m.nome}"[:200]
+            testa = "\n".join([
+                titolo,
+                "Modello della Reportistica di Anagrafica (PDF/Excel generato dai dati vivi del portale)",
+                f"{_ETICHETTA_LINK} {reverse('anagrafica:reportistica_genera', args=[m.pk])}",
+            ])
+            sezioni = []
+            for b in m.blocchi.all():
+                sez = catalogo_sezioni.get(b.sezione) if b.sezione else None
+                nome = b.titolo or (sez.titolo if sez else "")
+                if nome and nome not in sezioni:
+                    sezioni.append(nome)
+            righe = [
+                m.descrizione,
+                f"Titolo del documento: {m.titolo_documento}" + (f" – {m.sottotitolo}" if m.sottotitolo else ""),
+                f"Codice: {m.codice_documento}" + (f" rev. {m.revisione}" if m.revisione else "") if m.codice_documento else "",
+                f"Destinatario: {m.destinatario}" if m.destinatario else "",
+                f"Norme: {', '.join(str(n) for n in m.norme)}" if m.norme else "",
+                f"Periodo predefinito: {m.get_periodo_tipo_display()} · Riservatezza: {m.get_riservatezza_display()}",
+                f"Sezioni: {'; '.join(sezioni)}" if sezioni else "",
+            ]
+            chunks.extend(crea(f"{PREFISSO_REPORT}{m.pk}", titolo, testa, "\n".join(r for r in righe if r)))
+        except Exception:
+            continue
     return chunks
 
 
