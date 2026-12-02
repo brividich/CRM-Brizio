@@ -503,7 +503,8 @@ def leggi_blocco(lotto, tempo: float = TEMPO_BLOCCO) -> bool:
     inizio = time.monotonic()
     anagrafica = Anagrafica()
     regole = regole_attive()
-    for riga in lotto.righe.filter(sha256="").order_by("pk").iterator():
+    # Niente .iterator(): su SQL Server il cursore aperto si rompe ai save() nel ciclo (HY010).
+    for riga in list(lotto.righe.filter(sha256="").order_by("pk")):
         if time.monotonic() - inizio > tempo:
             return True
         percorso = dentro(lotto.cartella, riga.percorso)
@@ -545,7 +546,7 @@ def rivaluta(lotto, solo_non_manuali: bool = True) -> int:
     qs = lotto.righe.exclude(esito__in=(R.CARICATO, R.ERRORE)).exclude(sha256="")
     if solo_non_manuali:
         qs = qs.filter(modificata_a_mano=False)
-    for riga in qs.iterator():
+    for riga in list(qs.order_by("pk")):  # niente .iterator(): HY010 su SQL Server coi save()
         corso_id = corso_da_regole(riga.percorso, regole)
         if corso_id:
             riga.corso_id, riga.motivo_corso = corso_id, "regola della sottocartella"
