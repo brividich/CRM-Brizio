@@ -147,3 +147,64 @@ class AccorpaEsitoInPaginaTests(AccorpaCorsiDoppiTests):
         self.h.refresh_from_db()
         self.assertEqual(self.h.stato, "ATTIVO")
         self.assertNotContains(self.client.get(url), "Esito della prova")
+
+
+class FotoERipristinoTests(AccorpaCorsiDoppiTests):
+    """Prima di accorpare si salva una foto; «Ripristina com'era» riporta tutto indietro."""
+
+    def test_ripristina_riporta_tutto_com_era(self):
+        from anagrafica.models_formazione import TrainingSnapshot
+        from anagrafica.services.formazione_accorpa import ripristina_snapshot
+
+        self._iscritto(self.gs, 1)
+        doppio = self._iscritto(self.hs, 1)
+        accorpa_corsi_doppi(commit=True)
+        self.assertEqual(TrainingEmployeeRecord.objects.count(), 1)
+        foto = TrainingSnapshot.objects.get()
+        self.assertGreater(foto.n_righe, 0)
+
+        ripristina_snapshot(foto)
+
+        self.h.refresh_from_db()
+        self.hs.refresh_from_db()
+        doppio = TrainingEmployeeRecord.tutti.get(pk=doppio.pk)
+        self.assertEqual(self.h.stato, "ATTIVO")
+        self.assertEqual(self.hs.corso_id, self.h.pk)
+        self.assertEqual(self.hs.stato, "COMPLETATA")
+        self.assertIsNone(doppio.annullato_il)
+        self.assertEqual(doppio.corso_id, self.h.pk)
+        self.assertIsNotNone(doppio.enrollment_id)
+        self.assertEqual(TrainingEmployeeRecord.objects.count(), 2)
+        foto.refresh_from_db()
+        self.assertIsNotNone(foto.ripristinato_il)
+        with self.assertRaises(ValueError):
+            ripristina_snapshot(foto)
+
+    def test_la_prova_non_salva_foto(self):
+        from anagrafica.models_formazione import TrainingSnapshot
+
+        self._iscritto(self.gs, 1)
+        self._iscritto(self.hs, 1)
+        accorpa_corsi_doppi(commit=False)
+        self.assertFalse(TrainingSnapshot.objects.exists())
+
+    def test_pulsante_ripristina_dalla_pagina(self):
+        from django.contrib.auth import get_user_model
+        from django.urls import reverse
+
+        from anagrafica.models_formazione import TrainingSnapshot
+
+        user = get_user_model().objects.create_superuser("acc_foto", "a@f.t", "pwd12345")
+        self.client.force_login(user)
+        self._iscritto(self.gs, 1)
+        self._iscritto(self.hs, 1)
+        url = reverse("anagrafica:formazione_integrita")
+        r = self.client.post(url, {"azione": "accorpa"}, follow=True)
+        self.assertContains(r, "Ripristina com")
+        foto = TrainingSnapshot.objects.get()
+
+        r = self.client.post(url, {"azione": "ripristina_foto", "foto_id": foto.pk}, follow=True)
+
+        self.assertContains(r, "Ripristinata il")
+        self.h.refresh_from_db()
+        self.assertEqual(self.h.stato, "ATTIVO")

@@ -9,6 +9,8 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+- Formazione › Integrità dati › Corsi doppi, foto e ripristino (`models_formazione.TrainingSnapshot`, migrazione `0285_formazione_snapshot`, `services/formazione_accorpa.py`, `views_formazione_integrita.py`, `formazione_integrita.html`, `core/audit_policy.py` classe C, guide, `hub_tools/schema_db.py`): «Accorpa» salva prima una foto di corsi, edizioni, iscrizioni, completamenti e qualifiche toccati; «Ripristina com'era» li riscrive e ricalcola le scadenze (solo l'ultima foto, una volta, con audit).
+
 - SOC › Persone: **MOD.177 dentro Gruppi mail**. Tolta la voce di menu a sé; in Gruppi mail e nel MOD.177 due schede «Elenco gruppi» e «MOD.177 su SharePoint», e la voce «Gruppi mail» resta accesa anche sul MOD.177. File: `security/templatetags/security_config_nav.py`, `security/templates/security/persone/gruppi.html`, `mod177.html`, `security/guide/20_PERSONE.md`, test.
 
 ### Tutti i report del portale in «Cerca o vai a…» e nell'Assistente AI

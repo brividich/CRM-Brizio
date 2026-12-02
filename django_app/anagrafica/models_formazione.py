@@ -30,6 +30,7 @@ def _nuovo_token() -> str:
 
 __all__ = [
     "AnagraficaFormazionePermission",
+    "TrainingSnapshot",
     "TrainingPlan",
     "TrainingCourseType",
     "TrainingPlanNonDoppio",
@@ -2616,6 +2617,38 @@ class ElearningConfig(models.Model):
     def get_instance(cls) -> "ElearningConfig":
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj
+
+
+class TrainingSnapshot(models.Model):
+    """Foto dei dati formazione presa prima di una correzione in blocco.
+
+    Contiene le righe (serializzate Django JSON) di corsi, edizioni, iscrizioni,
+    completamenti e qualifiche che la correzione tocca: «Ripristina com'era» le
+    riscrive tali e quali. Le correzioni in blocco aggiornano soltanto (non creano
+    né cancellano righe), quindi riscriverle basta per tornare indietro.
+    """
+
+    TIPO_ACCORPA = "ACCORPA_CORSI_DOPPI"
+
+    tipo = models.CharField(max_length=40, db_index=True)
+    descrizione = models.CharField(max_length=255, blank=True, default="")
+    dati = models.TextField(help_text="Righe serializzate (django.core.serializers, json)")
+    n_righe = models.PositiveIntegerField(default=0)
+    persone = models.TextField(blank=True, default="", help_text="legacy_anagrafica_id toccati, separati da virgola")
+    creato_il = models.DateTimeField(default=timezone.now, db_index=True)
+    creato_da = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                                  on_delete=models.SET_NULL, related_name="+")
+    ripristinato_il = models.DateTimeField(null=True, blank=True)
+    ripristinato_da = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                                        on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["-creato_il"]
+        verbose_name = "Foto dati formazione"
+        verbose_name_plural = "Foto dati formazione"
+
+    def __str__(self) -> str:
+        return f"{self.tipo} {self.creato_il:%d/%m/%Y %H:%M}"
 
 
 @receiver(post_delete, sender=TrainingSlide)

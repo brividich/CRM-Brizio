@@ -72,18 +72,31 @@ body.theme-dark .fint-bassa{ background:rgba(224,242,254,.12); color:#7dd3fc; }
       </table>
     </section>
 
-    {% if n_corsi_doppi or accorpa_esito %}
+    {% if n_corsi_doppi or accorpa_esito or foto_accorpa %}
     <section class="fmd-panel" id="corsi-doppi" style="padding:16px 20px;margin-bottom:14px;">
       <h2 style="font-size:16px;margin:0 0 4px;">Corsi doppi <span class="fmd-count">{{ n_corsi_doppi }}</span></h2>
       <p style="margin:0 0 10px;font-size:13px;">Corsi ricreati con il codice del gestionale mentre le loro edizioni stanno già in un corso raggruppato (un corso è l'insieme delle edizioni dello stesso corso). L'accorpamento sposta le edizioni nel corso raggruppato, annulla con il motivo i completamenti doppi (quelli con attestato restano, da controllare), annulla le edizioni rimaste vuote, archivia il corso doppio e ricalcola le scadenze.</p>
       <form method="post" style="display:flex;gap:8px;flex-wrap:wrap;">
         {% csrf_token %}
         <button type="submit" name="azione" value="accorpa_prova" class="fmd-btn fmd-btn-ghost">Prova (non modifica niente)</button>
-        <button type="submit" name="azione" value="accorpa" class="fmd-btn fmd-btn-primary" data-hub-confirm="Accorpare i corsi doppi? I completamenti doppi vengono annullati con il motivo e restano nello storico.">Accorpa i corsi doppi</button>
+        <button type="submit" name="azione" value="accorpa" class="fmd-btn fmd-btn-primary" data-hub-confirm="Accorpare i corsi doppi? Prima il portale salva una foto dei dati: con «Ripristina com'era» si torna indietro.">Accorpa i corsi doppi</button>
       </form>
+      {% if foto_accorpa %}
+      <div style="margin-top:12px;padding:10px 12px;border:1px solid var(--fmd-border,#e5e7eb);border-radius:8px;font-size:13px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+        <span><strong>Foto dei dati</strong> del {{ foto_accorpa.creato_il|date:"d/m/Y H:i" }}{% if foto_accorpa.creato_da %} ({{ foto_accorpa.creato_da.get_full_name|default:foto_accorpa.creato_da.get_username }}){% endif %} · {{ foto_accorpa.descrizione }} · {{ foto_accorpa.n_righe }} righe</span>
+        {% if foto_accorpa.ripristinato_il %}
+          <span class="fmd-muted">Ripristinata il {{ foto_accorpa.ripristinato_il|date:"d/m/Y H:i" }}{% if foto_accorpa.ripristinato_da %} da {{ foto_accorpa.ripristinato_da.get_full_name|default:foto_accorpa.ripristinato_da.get_username }}{% endif %}</span>
+        {% else %}
+          <form method="post" style="margin:0;">{% csrf_token %}<input type="hidden" name="foto_id" value="{{ foto_accorpa.pk }}">
+            <button type="submit" name="azione" value="ripristina_foto" class="fmd-btn fmd-btn-ghost" data-hub-confirm="Riportare corsi, edizioni, iscrizioni e completamenti com'erano il {{ foto_accorpa.creato_il|date:'d/m/Y H:i' }}? Le modifiche fatte a mano su quelle righe dopo quel momento si perdono.">Ripristina com'era</button>
+          </form>
+          <span class="fmd-muted">Riscrive le righe com'erano; le modifiche fatte a mano dopo su quelle righe si perdono.</span>
+        {% endif %}
+      </div>
+      {% endif %}
       {% if accorpa_esito %}{% with e=accorpa_esito %}
       <div style="margin-top:14px;border-top:1px solid var(--fmd-border,#e5e7eb);padding-top:12px;">
-        <h3 style="font-size:15px;margin:0 0 8px;">{% if e.eseguito %}Accorpamento fatto{% else %}Esito della prova — nel database non è cambiato niente{% endif %}</h3>
+        <h3 style="font-size:15px;margin:0 0 8px;">{% if e.eseguito %}Accorpamento fatto (foto dei dati salvata prima){% else %}Esito della prova — nel database non è cambiato niente{% endif %}</h3>
         <div class="fmd-tablewrap" data-fm-table-skip="1"><table class="fmd-table" style="max-width:560px;">
           <tbody>
             <tr><td>Corsi doppi {% if e.eseguito %}accorpati{% else %}da accorpare{% endif %}</td><td class="n"><strong>{{ e.coppie }}</strong></td></tr>
