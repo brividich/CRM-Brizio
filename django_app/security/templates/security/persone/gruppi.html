@@ -19,7 +19,7 @@
     <a class="sec-button" href="?f={{ codice }}&amp;q={{ q|urlencode }}&amp;formato=xlsx" title="Un gruppo per riga">Excel</a>
     <a class="sec-button" href="?f={{ codice }}&amp;q={{ q|urlencode }}&amp;formato=pdf">PDF</a>
     <a class="sec-button" href="?f={{ codice }}&amp;q={{ q|urlencode }}&amp;formato=csv">CSV</a>
-    <a class="sec-button-primary" href="{% url 'security:persone_gruppi_membri' %}?f={{ codice }}&amp;q={{ q|urlencode }}" title="Una riga per gruppo e membro, per tutti i gruppi del filtro">Report membri (Excel)</a>
+    <a class="sec-button" href="{% url 'security:persone_gruppi_membri' %}?f={{ codice }}&amp;q={{ q|urlencode }}" title="Una riga per gruppo e membro, per tutti i gruppi del filtro">Report membri (Excel)</a>
   </form>
   <p class="sec-muted sec-small" style="margin:8px 0 0">
     {{ gruppi|length }} gruppi su {{ totale }}{% if q or codice != "tutti" %} (filtrati){% endif %}. «Tutti» esclude i gruppi eliminati da Microsoft 365 (filtro «Non più in Microsoft 365»).

@@ -59,7 +59,7 @@
   <div class="pcs-card">
     <div class="pcs-card-head"><div><span class="pcs-card-kicker">Gestione del SOC</span><h2>Note</h2></div></div>
     {% if can_manage %}
-      <form method="post" class="pu-form">{% csrf_token %}<label>A cosa serve, chi lo ha chiesto, cosa controllare<textarea name="nota" rows="4" maxlength="4000">{{ g.nota }}</textarea></label><div><button class="sec-button-primary" type="submit">Salva la nota</button></div></form>
+      <form method="post" class="pu-form">{% csrf_token %}<label style="grid-column:1/-1">A cosa serve, chi lo ha chiesto, cosa controllare<textarea name="nota" rows="4" maxlength="4000">{{ g.nota }}</textarea></label><div><button class="sec-button-primary" type="submit">Salva la nota</button></div></form>
     {% else %}<p style="white-space:pre-line;margin:0">{{ g.nota|default:"Nessuna nota." }}</p>{% endif %}
   </div>
 </div>
@@ -70,9 +70,9 @@
     <thead><tr><th>Membro</th><th>Email</th><th>Tipo</th><th>Account</th><th>Nel gruppo dal</th></tr></thead>
     <tbody>
     {% for m in membri %}
-      <tr><td>{% if m.utente %}<a href="{% url 'security:persona_utente' m.utente.pk %}"><strong>{{ m.nome }}</strong></a>{% elif m.tipo_membro == "group" %}<strong>{{ m.nome }}</strong> <span class="pcs-chip">gruppo</span>{% else %}{{ m.nome }}{% endif %}</td>
+      <tr><td>{% if m.utente %}<a href="{% url 'security:persona_utente' m.utente.pk %}"><strong>{{ m.nome }}</strong></a>{% elif m.tipo_membro == "group" %}<strong>{{ m.nome }}</strong>{% else %}{{ m.nome }}{% endif %}</td>
         <td class="pcs-mono">{{ m.email|default:"—" }}</td>
-        <td>{% if m.esterno %}<span class="pcs-chip is-warning">esterno</span>{% elif m.tipo_membro == "user" %}utente{% elif m.tipo_membro == "contact" %}contatto{% elif m.tipo_membro == "device" %}dispositivo{% else %}{{ m.tipo_membro }}{% endif %}</td>
+        <td>{% if m.esterno %}<span class="pcs-chip is-warning">esterno</span>{% elif m.tipo_membro == "user" %}utente{% elif m.tipo_membro == "contact" %}contatto{% elif m.tipo_membro == "group" %}gruppo annidato{% elif m.tipo_membro == "device" %}dispositivo{% else %}{{ m.tipo_membro }}{% endif %}</td>
         <td>{% if m.utente %}{% if not m.utente.abilitato %}<span class="pcs-chip is-warning">disabilitato</span>{% elif m.utente.cessato_il %}<span class="pcs-chip is-critical">cessato il {{ m.utente.cessato_il|date:"d/m/Y" }}</span>{% else %}abilitato{% endif %}{% else %}—{% endif %}</td>
         <td class="pcs-nowrap">{{ m.visto_dal|date:"d/m/Y" }}</td></tr>
     {% empty %}<tr><td colspan="5" class="pcs-empty">{% if g.membri_letti %}Nessun membro.{% else %}Elenco dei membri non letto per intero all'ultima lettura.{% endif %}</td></tr>{% endfor %}

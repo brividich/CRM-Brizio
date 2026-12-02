@@ -265,7 +265,7 @@ def scheda(u) -> dict:
         chiavi_ticket |= Q(title__icontains=nome_persona)
     ticket = list(SecurityRemediationTicket.objects.filter(chiavi_ticket).order_by("-updated_at")[:10])
     storico = list(AuditLog.objects.filter(oggetto_tipo="security.utentem365", oggetto_id=str(u.pk)).order_by("-created_at")[:30])
-    return {
+    out = {
         "u": u, "pc": pcs, "anagrafica": anag, "gruppi": gruppi_utente(u), "problemi": problemi(u, pcs),
         "account_ad": account_ad, "vpn": vpn_lista, "vpn_totale": vpn_tot, "vpn_negati": vpn_negati, "vpn_giorni": VPN_GIORNI,
         "vpn_utente": u.ad_sam or (u.upn or "").split("@")[0],
@@ -273,6 +273,9 @@ def scheda(u) -> dict:
         "modifiche_gruppi": list(ModificaGruppoM365.objects.filter(membro_id=u.entra_id).select_related("gruppo")[:50]),
         "inattivo_giorni": INATTIVO_GIORNI,
     }
+    out["n_gruppi"] = len(out["gruppi"]["diretti"]) + len(out["gruppi"]["ereditati"])
+    out["n_dotazioni"] = len(pcs) + len(asset) + len(licenze_sw)
+    return out
 
 
 def utente_da_upn(upn: str):

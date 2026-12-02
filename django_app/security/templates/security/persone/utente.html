@@ -85,8 +85,8 @@
 
 <nav class="pcs-tabs" role="tablist" aria-label="Sezioni della scheda">
   <button type="button" role="tab" data-pcs-tab="panoramica">Panoramica</button>
-  <button type="button" role="tab" data-pcs-tab="gruppi">Gruppi <em>{{ g.diretti|length|add:g.ereditati|length }}</em></button>
-  <button type="button" role="tab" data-pcs-tab="dispositivi">Dispositivi e dotazioni <em>{{ s.pc|length|add:s.asset|length }}</em></button>
+  <button type="button" role="tab" data-pcs-tab="gruppi">Gruppi <em>{{ s.n_gruppi }}</em></button>
+  <button type="button" role="tab" data-pcs-tab="dispositivi">Dispositivi e dotazioni <em>{{ s.n_dotazioni }}</em></button>
   <button type="button" role="tab" data-pcs-tab="accessi">Accessi</button>
   <button type="button" role="tab" data-pcs-tab="ticket">Ticket <em>{{ s.ticket|length }}</em></button>
   <button type="button" role="tab" data-pcs-tab="storico">Storico</button>
@@ -283,7 +283,7 @@
       </label>
       <label>Persona dell'anagrafica
         <select name="anagrafica">
-          <option value="auto"{% if not u.abbinamento_manuale %} selected{% endif %}>Automatica (mail o nome di accesso){% if not u.abbinamento_manuale and u.anagrafica_nome %}: {{ u.anagrafica_nome }}{% endif %}</option>
+          <option value="auto"{% if not u.abbinamento_manuale %} selected{% endif %}>Automatica{% if not u.abbinamento_manuale and u.anagrafica_nome %}: {{ u.anagrafica_nome }}{% else %} (per mail o nome di accesso){% endif %}</option>
           <option value="nessuna"{% if u.abbinamento_manuale and not u.anagrafica_id %} selected{% endif %}>Nessuna persona (account non personale)</option>
           {% for pid, pnome in persone_anagrafica %}<option value="{{ pid }}"{% if u.abbinamento_manuale and pid == u.anagrafica_id %} selected{% endif %}>{{ pnome }}</option>{% endfor %}
         </select>
