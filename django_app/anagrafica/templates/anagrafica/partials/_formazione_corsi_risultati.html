@@ -22,12 +22,17 @@
         {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
         <label class="fmd-muted" style="display:inline-flex;gap:6px;align-items:center;font-size:12.5px;"><input type="checkbox" class="js-cl-tutti"> Seleziona la pagina</label>
         <span class="fmd-muted js-cl-n" style="font-size:12.5px;">0 selezionati</span>
-        <select name="tipo_id" class="fmd-select" aria-label="Tipo da assegnare"><option value="">Tipo…</option>{% for t in tipi %}<option value="{{ t.pk }}">{{ t.nome }}</option>{% endfor %}<option value="nessuno">— togli il tipo</option></select>
-        <button type="submit" name="azione" value="tipo" class="fmd-btn fmd-btn-ghost">Assegna tipo</button>
-        <span class="fmd-spacer"></span>
-        <label style="display:inline-flex;gap:6px;align-items:center;font-size:12.5px;">Validità <input type="number" name="validita_mesi" min="0" max="240" placeholder="mesi" style="width:80px;" class="fmd-select"></label>
-        <label class="fmd-muted" style="display:inline-flex;gap:6px;align-items:center;font-size:12.5px;" title="Solo i completamenti senza data di scadenza ricevono completamento + validità; le scadenze già scritte (attestato) non cambiano"><input type="checkbox" name="riempi" value="1"> aggiungi la scadenza ai completamenti che non l'hanno</label>
-        <button type="submit" name="azione" value="validita" class="fmd-btn fmd-btn-ghost" data-hub-confirm="Cambiare la validità dei corsi selezionati? 0 = una tantum.">Imposta validità</button>
+        <span class="fmd-muted cl-az-vuoto" style="font-size:12.5px;">· spunta uno o più corsi per cambiare tipo o validità</span>
+        {# Le azioni compaiono solo con almeno un corso spuntato (classe has-sel messa dallo script della pagina). #}
+        <span class="cl-az"><span class="cl-sep" aria-hidden="true"></span>
+          <select name="tipo_id" class="fmd-select cl-sel-tipo" aria-label="Tipo da assegnare"><option value="">Scegli il tipo…</option>{% for t in tipi %}<option value="{{ t.pk }}">{{ t.nome }}</option>{% endfor %}<option value="nessuno">— togli il tipo</option></select>
+          <button type="submit" name="azione" value="tipo" class="fmd-btn fmd-btn-ghost">Assegna tipo</button>
+        </span>
+        <span class="cl-az"><span class="cl-sep" aria-hidden="true"></span>
+          <label style="display:inline-flex;gap:6px;align-items:center;font-size:12.5px;">Validità <input type="number" name="validita_mesi" min="0" max="240" placeholder="mesi" style="width:80px;" class="fmd-select"></label>
+          <label class="fmd-muted" style="display:inline-flex;gap:6px;align-items:center;font-size:12.5px;" title="Solo i completamenti senza data di scadenza ricevono completamento + validità; le scadenze già scritte (attestato) non cambiano"><input type="checkbox" name="riempi" value="1"> aggiungi la scadenza a chi non l'ha</label>
+          <button type="submit" name="azione" value="validita" class="fmd-btn fmd-btn-ghost" data-hub-confirm="Cambiare la validità dei corsi selezionati? 0 = una tantum.">Imposta validità</button>
+        </span>
       </form>
       {% endif %}
       {% if page_obj %}

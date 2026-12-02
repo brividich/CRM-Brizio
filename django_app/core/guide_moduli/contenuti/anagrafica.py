@@ -677,7 +677,7 @@ GUIDA = {
                     ("Cerca nei corsi", "guarda codice, titolo, ente, piano e, dalle edizioni, codice edizione, docente ed ente "
                                         "docente; i risultati si aggiornano mentre scrivi. La ricerca cerca dentro i «Filtri "
                                         "attivi»: la × toglie un filtro, ««testo» in tutti i corsi» cerca in tutto il catalogo. "
-                                        "Con il codice esatto di un corso o di un'edizione, Invio o «Filtra» apre la scheda."),
+                                        "Con il codice esatto di un corso o di un'edizione, Invio o «Cerca» apre la scheda."),
                     ("Tipi di corso", "Formazione → Tipi di corso: tipi e colori, «Tipo per piano» per dare il tipo a tutti i corsi "
                                       "di un piano, «Piani da rivedere» per accorpare i piani doppi (corsi, regole e assegnazioni "
                                       "passano al piano scelto, il vecchio si disattiva) o segnarli «Non sono doppi»."),

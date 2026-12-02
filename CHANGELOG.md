@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione: barra dei filtri dell'elenco corsi ordinata
+- Le tendine Piano, Stato e Obbligo non tagliano più il testo (la freccia copriva la scelta) e si applicano da sole, come la ricerca: aggiornano solo i risultati. Il pulsante «Filtra» diventa «Cerca» (con un codice esatto apre la scheda del corso); «Obbligo: tutti» diventa «Obbligatori e facoltativi».
+- Pastiglie «Come si fa», «Tipo» e «Filtri attivi» allineate al bordo del pannello.
+- Azioni in blocco (tipo, validità) visibili solo con almeno un corso spuntato; prima c'è solo «spunta uno o più corsi…».
+- File: `django_app/anagrafica/templates/anagrafica/pages/formazione_corsi.html`, `partials/_formazione_corsi_risultati.html`, guida `pages/formazione_guida.html`, `core/guide_moduli/contenuti/anagrafica.py`, `docs/moduli/anagrafica.md`, test `anagrafica/tests_formazione_ricerca_corsi.py`.
+
 ### Formazione: ricerca corsi più veloce e chiara
 - Formazione → Corsi (`/anagrafica/formazione/corsi/`): i risultati si aggiornano mentre si scrive (HTMX, 300 ms dopo l'ultima lettera, si ricarica solo l'area dei risultati, nuovo partial `partials/_formazione_corsi_risultati.html`); l'URL si aggiorna, così export e ricarica tengono la ricerca. Mentre cerca compare «Cerco…».
 - Riga «Filtri attivi»: la ricerca cerca dentro i filtri attivi (Come si fa, Tipo, Una tantum da rivedere, Piano, Stato, Obbligo, Solo non disattivati), ognuno mostrato come pastiglia con × che lo toglie tenendo la ricerca. Se i filtri nascondono risultati compare ««testo» in tutti i corsi N» con il link alla ricerca su tutto il catalogo; a elenco vuoto: «Con i filtri attivi non c'è niente, ma in tutto il catalogo ci sono N corsi».
