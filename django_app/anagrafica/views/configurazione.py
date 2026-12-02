@@ -1028,6 +1028,8 @@ def impostazioni(request):
     return render(request, "anagrafica/pages/impostazioni.html", {
         "is_admin": is_admin,
         "rettifiche_aperte": rettifiche_aperte,
+        # «Attestati da cartella» vive qui, non nel menu: strumento di caricamento in blocco
+        "puo_attestati_cartella": _helpers._can_edit_formazione(request),
         "active_tab": active_tab,
         # Mansioni
         "mansioni": mansioni,

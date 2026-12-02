@@ -157,6 +157,12 @@
           <span class="imp-tab-icon"><svg class="imp-i" aria-hidden="true"><use href="#imp-i-wrench"/></svg></span><span class="imp-tab-lbl">Amministrazione e import</span>
           <svg class="imp-i imp-tab-go" aria-hidden="true"><use href="#imp-i-go"/></svg>
         </a>
+        {% if puo_attestati_cartella %}
+        <a class="imp-tab" href="{% url 'anagrafica:formazione_attestati_cartella' %}" data-kw="attestati cartella caricamento blocco corsi nomine formazione share">
+          <span class="imp-tab-icon"><svg class="imp-i" aria-hidden="true"><use href="#imp-i-award"/></svg></span><span class="imp-tab-lbl">Attestati da cartella</span>
+          <svg class="imp-i imp-tab-go" aria-hidden="true"><use href="#imp-i-go"/></svg>
+        </a>
+        {% endif %}
         {% if is_admin %}
         <a class="imp-tab" href="{% url 'anagrafica:retention' %}" data-kw="conservazione dati retention gdpr eliminazione">
           <span class="imp-tab-icon"><svg class="imp-i" aria-hidden="true"><use href="#imp-i-archive"/></svg></span><span class="imp-tab-lbl">Conservazione dei dati</span>

@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione: «Attestati da cartella» in Impostazioni e azioni in blocco
+- Pagina di una lettura (`views_attestati_cartella.py`, `formazione_attestati_cartella_lotto.html`): filtro per tipo (Attestato, Registro o test, Nomina, Altro); «Sui file selezionati» assegna Corso, Data del corso e/o Tipo (azione `assegna`, audit `attestati_cartella_assegna`), anche a «tutti i N file di questo filtro» (`_righe_scelte`, vale anche per Escludi / Rimetti in valutazione). Tipo diverso da Attestato = fuori dal caricamento; data futura rifiutata; i caricati non si toccano.
+- La pagina esce dal menu Competenze › Formazione (migrazione `anagrafica/0283_attestati_cartella_fuori_menu`, spegne la voce della 0278) e dai pulsanti di Dashboard formazione e Attestati sicurezza: si apre da Impostazioni anagrafica › Altre pagine (`impostazioni.html`, `views/configurazione.py`, solo con il permesso di modifica della formazione); «← Impostazioni» nella pagina.
+- Guida Formazione (#attestati-cartella), Centro guide (`core/guide_moduli/contenuti/anagrafica.py`), `docs/moduli/anagrafica.md`, `hub_tools/schema_db.py`, test `AzioniInBloccoTests`.
+
 ### Anagrafica: titoli di studio per livelli e indirizzo
 - Sette livelli in ordine (Licenza media → Qualifica professionale → Diploma → Laurea da precisare → triennale → magistrale → ciclo unico) e nuovo campo «Indirizzo di studio» (`titolo_studio_dettaglio`, migrazione anagrafica `0282`); catalogo `anagrafica/services/titoli_studio.py` che riconduce i testi liberi (HR TOOLS) a livello + indirizzo canonico. File: `anagrafica/models.py`, `services/titoli_studio.py`, `forms.py` (suggerimenti), `views/configurazione.py`, template `dipendente_detail.html` (titolo anche in «In sintesi»), `dipendente_print.html`, `dipendente_create.html`.
 - Elenco dipendenti ed export: i campi a scelta (titolo di studio, tipo contratto) mostravano il codice interno («SECONDO_GRADO», «INDETERMINATO»); ora l'etichetta, ordinata nell'ordine delle scelte; nuova colonna «Indirizzo di studio» (`services/colonne_elenco.py`).

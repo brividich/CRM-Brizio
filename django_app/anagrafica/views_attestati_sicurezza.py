@@ -62,7 +62,6 @@ def attestati_sicurezza(request):
         "criterio": svc.CRITERIO,
         "query": query.urlencode(),
         "max_zip": MAX_ZIP,
-        "puo_caricare": _h()._can_edit_formazione(request),
     })
 
 
