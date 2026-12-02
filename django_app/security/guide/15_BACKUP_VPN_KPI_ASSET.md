@@ -122,7 +122,7 @@ Sotto il nome compare l'**indirizzo IP** letto dal DHCP o dal DNS di Windows Ser
 
 ## Rete (IP)
 
-**Dispositivi › Rete (IP)** è la stessa vista di **Asset › Indirizzi IP**: gli indirizzi della rete letti ogni ora dal DHCP e dal DNS di Windows Server, una riga per IP, incrociati con switch, WatchGuard e Intune. I server DHCP e DNS si configurano solo nella pagina Asset.
+**Dispositivi › Rete e VPN › Indirizzi IP** è la stessa vista di **Asset › Indirizzi IP**: gli indirizzi della rete letti ogni ora dal DHCP e dal DNS di Windows Server, una riga per IP, incrociati con switch, WatchGuard e Intune. I server DHCP e DNS si configurano solo nella pagina Asset.
 
 I riquadri in testa sono anche filtri:
 

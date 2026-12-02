@@ -4,7 +4,7 @@
 > Fonte unica: `django_app/automazioni/schedules.py`. **Non modificare a mano**:
 > si rigenera identico a ogni aggiunta di un'automazione (e a ogni deploy via `setup_q_schedules`).
 
-**Totale automazioni disponibili:** 121
+**Totale automazioni disponibili:** 126
 
 Ogni automazione è un task periodico gestito da django-q2 e può essere **disattivata** dalla Centrale di comando (Monitoring → ScheduleControl) senza toccare il codice.
 
@@ -71,6 +71,12 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Quando gira:** il giorno 1 di gen/apr/lug/ott del mese, alle 08:00
 - **Task eseguito:** `anagrafica.tasks.run_formazione_audit_digest`
 - **Cosa fa:** ANAGRAFICA — digest trimestrale formazione (abilitazioni in scadenza) per audit ISO. NB destinatari placeholder (admin/superuser) finché non si configura una fonte HR/RSPP dedicata.
+
+### `formazione_giorno`
+
+- **Quando gira:** ogni giorno, alle 08:00
+- **Task eseguito:** `anagrafica.tasks.run_formazione_giorno`
+- **Cosa fa:** ANAGRAFICA — «Formazione del giorno» per l'amministrazione: chi ha partecipato a un corso dall'ultimo giorno lavorativo a ieri (corsi online sempre, aula se il corso lo prevede). Nei giorni non lavorativi non parte; solo destinatari del flusso.
 
 ### `formazione_session_reminders`
 
@@ -636,6 +642,24 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Task eseguito:** `registro_log.tasks.run_infra`
 - **Cosa fa:** Registro accessi — stato di ESXi/vCenter e iLO/iDRAC (sola lettura, solo ultima fotografia).
 
+### `registro_log_report`
+
+- **Quando gira:** ogni giorno, alle 06:40
+- **Task eseguito:** `registro_log.tasks.run_report_programmati`
+- **Cosa fa:** Registro accessi — invio programmato dei report (Report › Invio programmato, spento di serie): l'ultimo periodo chiuso di ogni invio acceso, poi via i file dei report oltre la conservazione.
+
+### `registro_log_ricevuta`
+
+- **Quando gira:** ogni lun, alle 07:00
+- **Task eseguito:** `registro_log.tasks.run_ricevuta`
+- **Cosa fa:** Registro accessi — ricevuta settimanale dei sigilli via mail a destinatari che non sono amministratori di sistema (Impostazioni del registro). Senza destinatari non fa nulla.
+
+### `registro_log_riepiloghi`
+
+- **Quando gira:** ogni giorno, alle 03:20
+- **Task eseguito:** `registro_log.tasks.run_riepiloghi`
+- **Cosa fa:** Registro accessi — riepiloghi mensili calcolati dall'archivio sigillato (verifica annuale degli amministratori): i mesi chiusi mancanti, al massimo due per notte.
+
 ### `scadenzario_avvisi_attivita`
 
 - **Quando gira:** ogni giorno, alle 07:15
@@ -725,6 +749,12 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Quando gira:** il giorno 1 del mese, alle 06:30
 - **Task eseguito:** `security.tasks.pacchetto_iso_task`
 - **Cosa fa:** SOC — pacchetto mensile di evidenze ISO/IEC 27001: il giorno 1 alle 06:30 genera il PDF del mese prima (esito dei controlli dell'Annex A, CVE corrette, esposizioni scadute, incidenti con lezioni apprese), lo archivia con l'impronta SHA-256 nell'audit e, se acceso in /soc/impostazioni/, lo copia nella cartella SharePoint dell'audit. Si vede in Letture automatiche e nel Battito del SOC.
+
+### `security_persone_m365`
+
+- **Quando gira:** ogni giorno, alle 06:35
+- **Task eseguito:** `security.tasks.persone_m365_task`
+- **Cosa fa:** SOC — Persone: account di Entra ID (licenze, ultimo accesso, MFA) e gruppi di Exchange/Microsoft 365 con membri, proprietari e storico di chi entra ed esce. Si vede in SOC › Persone e in Letture automatiche. Permessi Graph: User.Read.All, GroupMember.Read.All (+ AuditLog.Read.All per accessi e MFA).
 
 ### `security_software_doppioni`
 

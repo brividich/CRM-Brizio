@@ -63,7 +63,7 @@ SPIEGAZIONI: dict[str, tuple[str, str, str]] = {
         "controller di dominio che riconosce la persona quando accende o sblocca il PC.",
         "Normale durante l'orario di lavoro e dai PC che la persona usa di solito.",
         "Guardare gli accessi fuori orario, da PC o indirizzi insoliti, o di account di persone assenti o cessate. "
-        "La scheda in «Persona o PC» mostra la giornata della persona.",
+        "Cercando l'account in «Consulta» si vede la giornata della persona.",
     ),
     "accesso_privilegiato": (
         "Un account con poteri di amministratore ha iniziato una sessione: può cambiare configurazioni, account e dati.",
