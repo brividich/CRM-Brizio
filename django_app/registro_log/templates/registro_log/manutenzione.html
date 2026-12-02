@@ -18,7 +18,7 @@
   <a class="sec-panel sec-kpi-card sec-card-link kpi-link" href="#rl-archivio-mesi" title="Vai all'archivio per mese: file, dimensione e giorni sigillati">
     <span class="sec-kpi-label">Archivio sigillato</span>
     <strong class="sec-kpi-value">{{ arch.totale_mb|floatformat:1 }} MB</strong>
-    <span class="sec-kpi-delta">{{ arch.file }} file · {{ arch.giorni_sigillati }} giorni sigillati{% if arch.oggi_mb is not None %} · oggi {{ arch.oggi_mb|floatformat:1 }} MB{% endif %}</span>
+    <span class="sec-kpi-delta">{{ arch.file }} file · {{ arch.giorni_sigillati }} giorni sigillati ({{ arch.sigilli }} sigilli, uno per flusso){% if arch.oggi_mb is not None %} · oggi {{ arch.oggi_mb|floatformat:1 }} MB{% endif %}</span>
   </a>
   <div class="sec-panel sec-kpi-card">
     <span class="sec-kpi-label">Spazio libero sul disco dell'archivio</span>
@@ -45,7 +45,7 @@
     </p>
   </section>
   <section class="sec-panel" id="rl-archivio-mesi">
-    <div class="sec-section-head"><h2>Archivio per mese</h2><span class="sec-muted sec-small">conservazione {{ arch.conservazione_mesi }} mesi</span></div>
+    <div class="sec-section-head"><h2>Archivio per mese</h2><span class="sec-muted sec-small">conservazione: {{ arch.conservazione_testo }}</span></div>
     {% if arch.errore %}<p class="sec-muted">{{ arch.errore }}</p>{% endif %}
     {% if arch.mesi %}
     <ul class="rl-elenco">{% for m in arch.mesi %}<li><span>{{ m.mese }}<span class="rl-sub">{{ m.file }} file</span></span><span class="rl-n">{{ m.mb|floatformat:1 }} MB</span></li>{% endfor %}</ul>
@@ -53,9 +53,9 @@
     <p class="sec-small" style="margin-top:10px">
       <strong>Seconda copia:</strong>
       {% if not arch.copia_configurata %}non configurata (Elenchi › Fonti e impostazioni).
-      {% elif arch.da_copiare %}{{ arch.da_copiare }} giorn{{ arch.da_copiare|pluralize:"o,i" }} da copiare{% if arch.ultima_copia %} · ultima copia {{ arch.ultima_copia|date:"d/m/Y H:i" }}{% endif %}.
+      {% elif arch.da_copiare %}{{ arch.da_copiare }} sigill{{ arch.da_copiare|pluralize:"o,i" }} da copiare{% if arch.ultima_copia %} · ultima copia {{ arch.ultima_copia|date:"d/m/Y H:i" }}{% endif %}.
       {% else %}tutti i giorni sigillati sono copiati{% if arch.ultima_copia %} · ultima copia {{ arch.ultima_copia|date:"d/m/Y H:i" }}{% endif %}.{% endif %}
-      {% if arch.oltre_conservazione %}<br><strong>{{ arch.oltre_conservazione }} giorn{{ arch.oltre_conservazione|pluralize:"o,i" }} oltre la conservazione</strong>: verranno eliminati al prossimo giro notturno.{% endif %}
+      {% if arch.oltre_conservazione %}<br><strong>{{ arch.oltre_conservazione }} file oltre la conservazione</strong> ({{ arch.oltre_testo }}): verranno eliminati al prossimo giro notturno.{% endif %}
     </p>
   </section>
 </div>
@@ -71,7 +71,7 @@
       <div><strong>Seconda copia</strong><span class="rl-sub">Copia subito i giorni sigillati non ancora copiati sulla cartella di rete e/o SharePoint (di solito lo fa il giro notturno).</span></div>
       <button class="sec-button" type="submit"{% if not arch.copia_configurata %} disabled{% endif %}>Copia ora</button></form>
     <form method="post" class="rl-azione">{% csrf_token %}<input type="hidden" name="azione" value="conservazione">
-      <div><strong>Conservazione</strong><span class="rl-sub">Elimina subito i file e le voci del catalogo oltre {{ arch.conservazione_mesi }} mesi. I sigilli restano, con la data di eliminazione.</span></div>
+      <div><strong>Conservazione</strong><span class="rl-sub">Elimina subito i file e le voci del catalogo oltre la conservazione del loro flusso ({{ arch.conservazione_testo }}). I sigilli restano, con la data di eliminazione.</span></div>
       <button class="sec-button" type="submit">Applica ora</button></form>
     <form method="post" class="rl-azione">{% csrf_token %}<input type="hidden" name="azione" value="alleggerisci">
       <div><strong>Alleggerisci il catalogo</strong><span class="rl-sub">Toglie dal database le voci più vecchie dei mesi indicati: restano nell'archivio sigillato e nei file scaricabili, ma non nelle ricerche.</span></div>

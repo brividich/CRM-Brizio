@@ -349,6 +349,18 @@ SECTIONS = [
                    "Quanti file eliminati, modificati o copiati su chiavetta dallo stesso account in 10 minuti aprono "
                    "l'alert.", "int",
                    min_value=20, max_value=10000),
+            Option("registro.alert.share_negate", True, "Accessi negati a raffica sulla stessa cartella condivisa",
+                   "Permessi sbagliati da sistemare o qualcuno che cerca dati che non gli spettano. Servono gli eventi "
+                   "5145 «Errore» dei file server (GPO «Condivisione file dettagliata»)."),
+            Option("registro.alert.share_soglia", 5, "Accessi negati in un'ora",
+                   "Oltre quanti accessi negati alla stessa cartella condivisa in un'ora nasce l'alert.", "int",
+                   min_value=1, max_value=1000),
+            Option("registro.alert.senza_nomina", True, "Accesso di un account privilegiato senza nomina",
+                   "Account nei gruppi di amministratori di Active Directory che entra senza essere tra gli amministratori "
+                   "di sistema nominati. Esclusi gli account di servizio e i raccoglitori. Un alert al giorno per account."),
+            Option("registro.alert.criteri_dominio", True, "Criteri del dominio cambiati (password, blocco account, Kerberos)"),
+            Option("registro.alert.accesso_insolito", True, "Accesso a Microsoft 365 da un Paese mai visto per l'account",
+                   "Serve la fonte «Microsoft 365» nel Registro accessi e la lettura degli accessi di Entra qui sotto."),
             Option("registro.alert.usb_server", True, "Dispositivo USB collegato a un server o a un controller di dominio"),
             Option("registro.alert.interruzioni", True, "Raccolta interrotta o archivio non integro",
                    "Raccoglitore fermo, fonte senza messaggi, lettura non riuscita, eventi sovrascritti, verifica dell'archivio fallita."),
@@ -372,7 +384,7 @@ SECTIONS = [
                    "int", min_value=1, max_value=30),
             Option("entra.accessi.attivo", False, "Segnala gli accessi sospetti a Microsoft 365",
                    "Tentativi falliti a raffica, accessi da Paesi non ammessi, accessi con protocolli vecchi (IMAP, POP, SMTP). "
-                   "Un alert al giorno per account e motivo; i singoli accessi non vengono salvati."),
+                   "Un alert al giorno per account e motivo. I singoli accessi (app, Paese, IP, esito) restano 30 giorni per la scheda della persona."),
             Option("entra.paesi_ammessi", "IT", "Paesi ammessi",
                    "Codici a due lettere separati da virgole (es. IT, CH). Un accesso riuscito da un altro Paese apre un alert alto.",
                    "text"),

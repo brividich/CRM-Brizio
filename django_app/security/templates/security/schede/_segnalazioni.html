@@ -1,0 +1,20 @@
+{% load security_i18n %}{% comment %}Alert, ticket e incidenti collegati a un PC o a un account (security/services/segnalazioni_collegate.py).
+Parametri: g (dati), titolo, id_riquadro.{% endcomment %}
+<div class="pcs-card" id="{{ id_riquadro }}">
+  <div class="pcs-card-head"><div><span class="pcs-card-kicker">Alert degli ultimi {{ g.giorni }} giorni, ticket e incidenti collegati</span><h2>{{ titolo }}</h2></div></div>
+  <div class="pcs-checks">
+    <div class="is-{% if g.alert_n %}warning{% else %}muted{% endif %}"><span>Alert</span><strong>{{ g.alert_n }}</strong></div>
+    <div class="is-{% if g.ticket_aperti %}warning{% elif g.ticket_n %}success{% else %}muted{% endif %}"><span>Ticket</span><strong>{{ g.ticket_n }}</strong><small>{{ g.ticket_aperti }} apert{{ g.ticket_aperti|pluralize:"o,i" }}</small></div>
+    <div class="is-{% if g.incidenti_aperti %}critical{% elif g.incidenti_n %}success{% else %}muted{% endif %}"><span>Incidenti</span><strong>{{ g.incidenti_n }}</strong><small>{{ g.incidenti_aperti }} apert{{ g.incidenti_aperti|pluralize:"o,i" }}</small></div>
+  </div>
+  <table class="pcs-table" data-table-enhanced="0">
+    <thead><tr><th>Tipo</th><th>Segnalazione</th><th>Stato</th><th>Quando</th></tr></thead>
+    <tbody>
+      {% for a in g.alert %}<tr><td>Alert</td><td><a href="{% url 'security:alert_detail' a.pk %}">{{ a.title|ui_label|truncatechars:110 }}</a> <span class="pcs-chip is-{% if a.severity == 'critical' or a.severity == 'high' %}critical{% else %}warning{% endif %}">{{ a.severity|ui_label }}</span></td><td>{{ a.status|ui_label }}</td><td class="pcs-nowrap pcs-mono">{{ a.created_at|date:"d/m/Y H:i" }}</td></tr>{% endfor %}
+      {% for t in g.ticket %}<tr><td>Ticket</td><td><a href="{% url 'security:case_detail' t.pk %}">#{{ t.pk }} · {{ t.title|truncatechars:110 }}</a></td><td>{{ t.status|ui_label }}</td><td class="pcs-nowrap pcs-mono">{{ t.updated_at|date:"d/m/Y H:i" }}</td></tr>{% endfor %}
+      {% for i in g.incidenti %}<tr><td>Incidente</td><td><a href="{% url 'security:incident_detail' i.pk %}">{% if i.code %}{{ i.code }} · {% endif %}{{ i.title|truncatechars:110 }}</a></td><td>{{ i.get_status_display }}</td><td class="pcs-nowrap pcs-mono">{{ i.detected_at|date:"d/m/Y H:i" }}</td></tr>{% endfor %}
+      {% if not g.totale %}<tr><td colspan="4" class="pcs-empty">Nessuna segnalazione collegata.</td></tr>{% endif %}
+    </tbody>
+  </table>
+  {% if g.alert_n > g.righe or g.ticket_n > g.righe or g.incidenti_n > g.righe %}<p class="pcs-note">Per ogni tipo i {{ g.righe }} più recenti{% if g.troncato %}; si contano al massimo {{ g.massimo }} per tipo{% endif %}.</p>{% endif %}
+</div>

@@ -1059,6 +1059,36 @@ SCHEDULES: list[dict] = [
         "kwargs": {},
     },
     {
+        # Registro accessi — ricevuta settimanale dei sigilli via mail a destinatari che non sono
+        # amministratori di sistema (Impostazioni del registro). Senza destinatari non fa nulla.
+        "name": "registro_log_ricevuta",
+        "func": "registro_log.tasks.run_ricevuta",
+        "schedule_type": "C",       # Schedule.CRON
+        "cron": "0 7 * * 1",        # lunedì alle 07:00
+        "repeats": -1,
+        "kwargs": {},
+    },
+    {
+        # Registro accessi — riepiloghi mensili calcolati dall'archivio sigillato (verifica annuale
+        # degli amministratori): i mesi chiusi mancanti, al massimo due per notte.
+        "name": "registro_log_riepiloghi",
+        "func": "registro_log.tasks.run_riepiloghi",
+        "schedule_type": "C",
+        "cron": "20 3 * * *",       # ogni notte alle 03:20
+        "repeats": -1,
+        "kwargs": {},
+    },
+    {
+        # Registro accessi — invio programmato dei report (Report › Invio programmato, spento di serie):
+        # l'ultimo periodo chiuso di ogni invio acceso, poi via i file dei report oltre la conservazione.
+        "name": "registro_log_report",
+        "func": "registro_log.tasks.run_report_programmati",
+        "schedule_type": "C",
+        "cron": "40 6 * * *",       # ogni mattina alle 06:40
+        "repeats": -1,
+        "kwargs": {},
+    },
+    {
         # Microsoft Intune — dispositivi gestiti (conformità, cifratura, ultima sync):
         # prima degli avvisi IT delle 07:15, che ne riportano i problemi.
         # Serve il permesso Graph DeviceManagementManagedDevices.Read.All.

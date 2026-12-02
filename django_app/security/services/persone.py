@@ -346,11 +346,49 @@ def _nomi_vpn(u) -> set[str]:
     return {n for n in nomi if n}
 
 
-def scheda(u) -> dict:
-    """Tutto quello che il portale sa di un account: per la scheda e per il suo export."""
+def account_persona(u, account_ad=None) -> list[str]:
+    """Tutti i nomi con cui la persona compare nei log: UPN (e nome prima della @), mail, alias, account AD.
+
+    Degli alias si usa l'indirizzo intero, mai il nome prima della @ (un alias come «info@» non è un account).
+    """
+    nomi = [u.upn, (u.upn or "").split("@")[0], u.email, u.ad_sam, account_ad.sam if account_ad else "", *(u.alias_mail or [])]
+    visti, out = set(), []
+    for n in (str(x or "").strip() for x in nomi):
+        if n and n.casefold() not in visti:
+            visti.add(n.casefold())
+            out.append(n)
+    return out
+
+
+ACCESSI_M365_RIGHE = 50
+
+
+def accessi_m365(u) -> dict:
+    """Accessi a Microsoft 365 della persona negli ultimi 30 giorni (``AccessoM365``): conteggi ed elenco."""
+    from security.models import AccessoM365
+    from security.services import soc_settings
+
+    indirizzi = sorted({str(x).strip().lower() for x in [u.upn, u.email, *(u.alias_mail or [])] if str(x or "").strip()})
+    giorni = AccessoM365.GIORNI_TENUTI
+    qs = AccessoM365.objects.filter(upn__in=indirizzi, quando__gte=timezone.now() - timedelta(days=giorni)) if indirizzi         else AccessoM365.objects.none()
+    conti = qs.aggregate(totale=Count("id"), falliti=Count("id", filter=Q(riuscito=False)),
+                         paesi=Count("paese", distinct=True, filter=~Q(paese="")))
+    paesi = list(qs.exclude(paese="").values("paese").annotate(n=Count("id")).order_by("-n", "paese")[:8]) if conti["totale"] else []
+    return {"giorni": giorni, "righe": ACCESSI_M365_RIGHE, "conti": conti, "paesi": paesi,
+            "elenco": list(qs[:ACCESSI_M365_RIGHE]) if conti["totale"] else [],
+            "letti": bool(soc_settings.value("entra.accessi.attivo"))}
+
+
+def scheda(u, *, vede_registro: bool = False) -> dict:
+    """Tutto quello che il portale sa di un account: per la scheda e per il suo export.
+
+    ``vede_registro`` (``can_view_registro_accessi``): l'elenco degli accessi a Microsoft 365 (ora, IP, città)
+    e gli alert nati da file, stampe e USB sono dati del Registro accessi: senza il permesso l'elenco degli
+    accessi è None e quegli alert non compaiono tra le segnalazioni.
+    """
     from assets.models import DispositivoIntune, SoftwareLicense
     from core.models import AuditLog
-    from security.models import ModificaGruppoM365, SecurityRemediationTicket, SecurityVpnAccess
+    from security.models import ModificaGruppoM365, SecurityVpnAccess
 
     pcs = list(DispositivoIntune.objects.filter(utente_upn__iexact=u.upn, presente=True)) if u.upn else []
     anag = _anagrafica_completa(u)
@@ -365,16 +403,17 @@ def scheda(u) -> dict:
     vpn_tot = vpn.count() if vpn_q is not None else 0
     asset = list(_asset_assegnati(u)[:30])
     licenze_sw = list(SoftwareLicense.objects.filter(assigned_to_display__iexact=nome_persona)[:30]) if nome_persona else []
-    chiavi_ticket = Q(title__icontains=u.upn) | Q(description__icontains=u.upn) if u.upn else Q(pk__in=[])
-    if nome_persona:
-        chiavi_ticket |= Q(title__icontains=nome_persona)
-    ticket = list(SecurityRemediationTicket.objects.filter(chiavi_ticket).order_by("-updated_at")[:10])
+    from security.services import segnalazioni_collegate
+
+    nomi_account = account_persona(u, account_ad)
     storico = list(AuditLog.objects.filter(oggetto_tipo="security.utentem365", oggetto_id=str(u.pk)).order_by("-created_at")[:30])
     out = {
         "u": u, "pc": pcs, "anagrafica": anag, "gruppi": gruppi_utente(u), "problemi": problemi(u, pcs),
         "account_ad": account_ad, "vpn": vpn_lista, "vpn_totale": vpn_tot, "vpn_negati": vpn_negati, "vpn_giorni": VPN_GIORNI,
         "vpn_utente": u.ad_sam or (u.upn or "").split("@")[0],
-        "asset": asset, "licenze_sw": licenze_sw, "ticket": ticket, "storico": storico,
+        "asset": asset, "licenze_sw": licenze_sw, "storico": storico,
+        "account_persona": nomi_account, "segnalazioni": segnalazioni_collegate.per_account(nomi_account, riservati=vede_registro),
+        "accessi_m365": accessi_m365(u) if vede_registro else None,
         "modifiche_gruppi": list(ModificaGruppoM365.objects.filter(membro_id=u.entra_id).select_related("gruppo")[:50]),
         "inattivo_giorni": INATTIVO_GIORNI,
     }

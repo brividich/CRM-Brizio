@@ -1,0 +1,61 @@
+{% extends "security/_base_soc.html" %}
+{# Dispositivi › Esposizione › Tempi di correzione: patch_sla.tempi (patch WatchGuard) e cve_sla.riepilogo (CVE), stesso periodo. #}
+
+{% block title %}Tempi di correzione | Security Center AI{% endblock %}
+{% block page_marker %}Dispositivi{% endblock %}
+{% block page_title %}Tempi di correzione{% endblock %}
+
+{% block soc_content %}
+<section class="sec-panel">
+  <div class="sec-chip-row" aria-label="Periodo">
+    {% for k, v in periodi %}<a class="sec-chip{% if periodo == k %} is-active{% endif %}" href="?periodo={{ k }}"{% if periodo == k %} aria-current="true"{% endif %}>{{ v }}</a>{% endfor %}
+    <span class="sec-muted sec-small" style="margin-left:auto">correzioni {% if dal %}dal {{ dal|date:"d/m/Y" }} {% endif %}al {{ oggi|date:"d/m/Y" }}; mancanti e aperte: adesso</span>
+  </div>
+</section>
+
+<section class="sec-panel" style="margin-top: 12px;" id="patch">
+  <div class="sec-section-head"><h2>Patch</h2><a class="sec-small" href="{% url 'security:watchguard_patch_tempi' %}?periodo={{ periodo }}">Patch ferme e andamento</a></div>
+  <div class="sec-grid sec-kpi-grid">
+    <div class="sec-panel sec-kpi-card"><span class="sec-kpi-label">Installate</span><strong class="sec-kpi-value">{{ patch.installate }}</strong><span class="sec-kpi-delta">{% if patch.giorni_medi is not None %}in media {{ patch.giorni_medi }} giorni{% else %}nessuna nel periodo{% endif %}</span></div>
+    <div class="sec-panel sec-kpi-card"><span class="sec-kpi-label">Entro il termine</span><strong class="sec-kpi-value">{% if patch.in_tempo_pct is not None %}{{ patch.in_tempo_pct }}%{% else %}—{% endif %}</strong><span class="sec-kpi-delta">{{ patch.in_tempo }} su {{ patch.installate }}</span></div>
+    <div class="sec-panel sec-kpi-card"><span class="sec-kpi-label">Mancanti adesso</span><strong class="sec-kpi-value">{{ patch.mancanti }}</strong><span class="sec-kpi-delta">una per patch e PC</span></div>
+    <div class="sec-panel sec-kpi-card"><span class="sec-kpi-label">Oltre il termine adesso</span><strong class="sec-kpi-value{% if patch.oltre_termine %} critical{% endif %}">{{ patch.oltre_termine }}</strong><span class="sec-kpi-delta">{{ patch.oltre_termine_gravi }} KEV o critiche</span></div>
+  </div>
+  <div class="sec-table-wrap">
+    <table class="sec-table sec-table-compact" data-table-enhanced="0">
+      <thead><tr><th>Classe</th><th class="sec-num">Termine</th><th class="sec-num">Installate</th><th class="sec-num">Giorni (mediana)</th><th class="sec-num">Entro il termine</th><th class="sec-num">Mancanti</th><th class="sec-num">Oltre il termine</th></tr></thead>
+      <tbody>{% for c in patch.classi %}<tr>
+        <td>{{ c.etichetta }}</td><td class="sec-num">{{ c.termine_giorni }} giorni</td><td class="sec-num">{{ c.installate }}</td>
+        <td class="sec-num">{{ c.giorni_mediana|default_if_none:"—" }}</td>
+        <td class="sec-num">{% if c.in_tempo_pct is not None %}{{ c.in_tempo_pct }}%{% else %}—{% endif %}</td>
+        <td class="sec-num">{{ c.mancanti }}</td>
+        <td class="sec-num">{% if c.oltre_termine %}<a class="sec-badge {% if c.classe == 'kev' or c.classe == 'critica' %}critical{% else %}high{% endif %}" href="{% url 'security:watchguard_patch_tempi' %}?periodo={{ periodo }}&amp;classe={{ c.classe }}&amp;stato=scadute#patch-ferme">{{ c.oltre_termine }}</a>{% else %}0{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  <p class="sec-muted sec-small">Il termine parte da «pubblicata il»; il tempo di installazione arriva a quando WatchGuard non segnala più la patch.{% if can_edit %} <a href="{% url 'security:soc_settings' %}#patch_termini">Cambia i termini</a>.{% endif %}</p>
+</section>
+
+<section class="sec-panel" style="margin-top: 12px;" id="cve">
+  <div class="sec-section-head"><h2>Vulnerabilità (CVE)</h2><a class="sec-small" href="{% url 'security:cve_correzioni' %}?periodo={{ periodo }}">Correzioni PC per PC</a></div>
+  <div class="sec-grid sec-kpi-grid">
+    <div class="sec-panel sec-kpi-card"><span class="sec-kpi-label">Corrette</span><strong class="sec-kpi-value">{{ cve.corrette }}</strong><span class="sec-kpi-delta">{% if cve.giorni_mediani is not None %}mediana {{ cve.giorni_mediani }} giorni{% else %}nessuna nel periodo{% endif %}</span></div>
+    <div class="sec-panel sec-kpi-card"><span class="sec-kpi-label">Entro il termine</span><strong class="sec-kpi-value">{% if cve.percentuale_in_tempo is not None %}{{ cve.percentuale_in_tempo }}%{% else %}—{% endif %}</strong><span class="sec-kpi-delta">{{ cve.in_tempo }} su {{ cve.corrette }}</span></div>
+    <div class="sec-panel sec-kpi-card"><span class="sec-kpi-label">Aperte adesso</span><strong class="sec-kpi-value">{{ cve.aperte }}</strong><span class="sec-kpi-delta">una per CVE e PC, {{ cve.accettate }} con rischio accettato</span></div>
+    <div class="sec-panel sec-kpi-card"><span class="sec-kpi-label">Oltre il termine adesso</span><strong class="sec-kpi-value{% if cve.aperte_scadute %} critical{% endif %}">{{ cve.aperte_scadute|length }}</strong><span class="sec-kpi-delta">esposizioni</span></div>
+  </div>
+  <div class="sec-table-wrap">
+    <table class="sec-table sec-table-compact" data-table-enhanced="0">
+      <thead><tr><th>Classe</th><th class="sec-num">Termine</th><th class="sec-num">Corrette</th><th class="sec-num">Giorni (mediana)</th><th class="sec-num">Entro il termine</th><th class="sec-num">Aperte</th><th class="sec-num">Oltre il termine</th></tr></thead>
+      <tbody>{% for c in cve.classi %}<tr>
+        <td>{{ c.etichetta }}</td><td class="sec-num">{{ c.giorni }} giorni</td><td class="sec-num">{{ c.corrette }}</td>
+        <td class="sec-num">{{ c.giorni_mediani|default_if_none:"—" }}</td>
+        <td class="sec-num">{% if c.corrette %}{{ c.in_tempo }} su {{ c.corrette }}{% else %}—{% endif %}</td>
+        <td class="sec-num">{{ c.aperte }}</td>
+        <td class="sec-num">{% if c.aperte_scadute %}<span class="sec-badge {% if c.classe == 'kev' or c.classe == 'critica' %}critical{% else %}high{% endif %}">{{ c.aperte_scadute }}</span>{% else %}0{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  <p class="sec-muted sec-small">Il termine parte da quando il PC risulta esposto; la KEV usa la data chiesta da CISA. Conta l'ultima uscita di ogni CVE e PC, solo se il PC non è di nuovo esposto.{% if can_edit %} <a href="{% url 'security:soc_settings' %}">Cambia i termini</a>.{% endif %}</p>
+</section>
+{% endblock %}

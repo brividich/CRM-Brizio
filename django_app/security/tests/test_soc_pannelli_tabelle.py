@@ -168,7 +168,8 @@ class PagineTests(_Base):
     def test_my_work_by_severity_with_panels(self):
         basso = self.alert("Alert basso", severity=Severity.LOW, n=1)
         alto = self.alert("Alert critico", severity=Severity.CRITICAL, n=2)
-        page = self.client.get(reverse("security:my_work"))
+        # «Tutto ciò che è aperto» ora porta a Segnalazioni › Da gestire: stesso ordine per urgenza
+        page = self.client.get(reverse("security:my_work"), follow=True)
         body = page.content.decode()
         self.assertLess(body.index("Alert critico"), body.index("Alert basso"))
         self.assertIn(reverse("security:preview", args=["alert", alto.pk]), body)

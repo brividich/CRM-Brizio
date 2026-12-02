@@ -25,7 +25,7 @@ from django.db import connections, transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
-from . import archivio, regole
+from . import archivio, flussi, orologi, regole
 from .sorgenti import windows
 
 logger = logging.getLogger(__name__)
@@ -63,6 +63,30 @@ def privilegiati() -> set[str]:
     return nomi
 
 
+def nominati() -> set[str]:
+    """Account (nomi brevi minuscoli) degli amministratori di sistema con nomina in vigore."""
+    from .models import AmministratoreSistema
+
+    nomi = set()
+    for ads in AmministratoreSistema.objects.all():
+        if ads.attivo:
+            nomi.update(a.split("\\")[-1].split("@")[0].lower() for a in ads.lista_account())
+    return nomi
+
+
+def privilegiati_senza_nomina() -> set[str]:
+    """Account di persone nei gruppi privilegiati di AD senza una nomina di amministratore di sistema.
+
+    Esclusi gli account di servizio (classificati in Account AD) e i raccoglitori di log autorizzati.
+    """
+    from .models import AccountAD, Impostazioni
+
+    privilegiati_ad = {a.sam.lower(): a.tipo for a in AccountAD.objects.exclude(gruppi_privilegiati=[])
+                       .only("sam", "tipo", "gruppi_privilegiati", "abilitato") if a.gruppi_privilegiati and a.abilitato}
+    esclusi = nominati() | Impostazioni.corrente().lista_raccoglitori()
+    return {n for n, tipo in privilegiati_ad.items() if tipo != AccountAD.TIPO_SERVIZIO and n not in esclusi}
+
+
 class Raccoglitore:
     def __init__(self, *, coda_max: int = 50000):
         self.coda: queue.Queue = queue.Queue(maxsize=coda_max)
@@ -86,6 +110,11 @@ class Raccoglitore:
         self._sessioni: dict[tuple[str, str], str] = {}
         self._nuova_cartella = None
         self.avviato_il = timezone.now()
+        self._consultazioni_in_coda: set[int] = set()  # prelevate, non ancora scritte
+        self._consultazioni_scritte: list[tuple[int, object, int]] = []  # scritte, da segnare al prossimo lotto
+        self._esterne_in_coda: set[int] = set()  # righe di Microsoft 365 e del portale prelevate, non ancora scritte
+        self._esterne_scritte: list[tuple[int, object, int]] = []
+        self.orologi = orologi.Misure()
 
     # ── configurazione ──────────────────────────────────────────────────────
     def carica(self) -> None:
@@ -132,30 +161,56 @@ class Raccoglitore:
         return self.ip_fonte.get(ip)
 
     # ── scrittore ───────────────────────────────────────────────────────────
-    def _indice(self, fonte, dati: dict, giorno, n: int, ricevuto) -> object | None:
-        from .models import EventoRegistro
-
-        if fonte is not None and fonte.tipo == "syslog":
+    def _classifica(self, fonte, dati: dict, ricevuto) -> tuple:
+        """Regole del catalogo su una riga: ``(idx, quando, host, canale, event_id, syslog)``. Senza doppioni né file."""
+        if dati.get("flusso") == flussi.CONSULTAZIONI:
+            return None, ricevuto, "", "", None, False  # consultazioni del registro: solo archivio, mai catalogo
+        if "m365" in dati or "hub" in dati:  # righe portate dal portale (esterni.py)
+            m365 = "m365" in dati
+            idx = regole.classifica_m365(dati) if m365 else regole.classifica_hub(dati)
+            quando = parse_datetime(str(dati.get("t") or "")) or ricevuto
+            if timezone.is_naive(quando):
+                quando = timezone.make_aware(quando)
+            return (idx, quando, "Microsoft 365" if m365 else "NOVICROM HUB",
+                    ("signIns" if dati.get("m365") == "signin" else "directoryAudits") if m365 else "audit", None, False)
+        if (fonte.tipo == "syslog") if fonte is not None else ("raw" in dati):  # senza fonte: dai dati
             quando = regole.quando_syslog(dati, ricevuto)
-            if dati.get("t"):
+            if dati.get("t") and fonte is not None:
                 self._scarti[fonte.pk] = int((ricevuto - quando).total_seconds())
             idx = regole.classifica_syslog(dati)
-            host, canale, event_id = dati.get("host") or dati.get("ip") or "", dati.get("app", "")[:80], None
-        else:
-            host, canale, event_id = dati.get("pc", ""), dati.get("canale", ""), dati.get("id")
-            self._ricorda_sessione(host, dati)
-            idx = regole.classifica_windows(
-                dati, self.privilegiati, livello_file=getattr(fonte, "audit_file", "") or "",
-                usb=bool(getattr(fonte, "audit_usb", False)), cartelle=self.cartelle.get(getattr(fonte, "pk", None)),
-                raccoglitori=self.raccoglitori)
-            quando = regole.quando_windows(dati) or ricevuto
-            if idx is not None and idx.categoria.startswith("file_") and not idx.ip_origine:
-                # Sul file server il 4663 non dice da quale PC: lo dice l'accesso di rete con lo stesso ID di sessione.
-                idx.ip_origine = self._sessioni.get((host.lower(), (dati.get("dati") or {}).get("SubjectLogonId", "")), "")
+            return idx, quando, dati.get("host") or dati.get("ip") or "", dati.get("app", "")[:80], None, True
+        host, canale, event_id = dati.get("pc", ""), dati.get("canale", ""), dati.get("id")
+        self._ricorda_sessione(host, dati)
+        idx = regole.classifica_windows(
+            dati, self.privilegiati, livello_file=getattr(fonte, "audit_file", "") or "",
+            usb=bool(getattr(fonte, "audit_usb", False)), cartelle=self.cartelle.get(getattr(fonte, "pk", None)),
+            raccoglitori=self.raccoglitori, kerberos_servizi=bool(getattr(fonte, "audit_kerberos", False)))
+        quando = regole.quando_windows(dati) or ricevuto
+        if idx is not None and idx.categoria.startswith("file_") and not idx.ip_origine:
+            # Sul file server il 4663 non dice da quale PC: lo dice l'accesso di rete con lo stesso ID di sessione.
+            idx.ip_origine = self._sessioni.get((host.lower(), (dati.get("dati") or {}).get("SubjectLogonId", "")), "")
+        return idx, quando, host, canale, event_id, False
+
+    def flusso_di(self, dati: dict, classificato: tuple) -> str:
+        """Il flusso dell'archivio in cui va scritta la riga (prima della scrittura, sui dati già classificati)."""
+        idx, *_resto, syslog = classificato
+        return flussi.classifica(dati, idx, self.privilegiati, syslog=syslog)
+
+    def _indice(self, fonte, dati: dict, giorno, n: int, ricevuto, flusso: str | None = None,
+                classificato: tuple | None = None) -> object | None:
+        """La voce del catalogo di una riga già scritta (``giorno``, ``n`` nel file del ``flusso``), o None."""
+        from .models import EventoRegistro
+
+        if classificato is None:
+            classificato = self._classifica(fonte, dati, ricevuto)
+        if flusso is None:
+            flusso = self.flusso_di(dati, classificato)
+        idx, quando, host, canale, event_id, _syslog = classificato
         if idx is None:
             return None
         if idx.dedup:
             # Sull'ora dell'evento: recuperando ore di registro in pochi secondi gli accessi restano distinti.
+            # Solo il catalogo: nell'archivio (anche nel flusso degli amministratori) ogni riga resta.
             chiave = f"{fonte.pk if fonte else ''}|{host}|{idx.dedup}".lower()
             ora = quando.timestamp()
             if abs(ora - self._dedup.get(chiave, -1e12)) < DEDUP_MINUTI * 60:
@@ -177,7 +232,7 @@ class Raccoglitore:
             descrizione=(idx.descrizione or etichetta)[:400], privilegiato=nome in self.privilegiati,
             oggetto=(idx.oggetto or "")[:500], quantita=idx.quantita,
             fuori_orario=bool(imp and regole.fuori_orario(quando, imp.orario_inizio, imp.orario_fine)),
-            archivio_giorno=giorno, archivio_riga=n,
+            archivio_giorno=giorno, archivio_riga=n, flusso=flusso,
         )
 
     def _ricorda_sessione(self, host: str, dati: dict) -> None:
@@ -207,9 +262,21 @@ class Raccoglitore:
                 continue
             base = f.righe_oggi if f.giorno_conteggio == oggi else 0
             FonteLog.objects.filter(pk=fonte_id).update(righe_oggi=base + righe, giorno_conteggio=oggi, ultimo_evento_il=ultimo)
-        for fonte_id, scarto in self._scarti.items():
-            FonteLog.objects.filter(pk=fonte_id).update(scarto_orologio_s=scarto)
-        self._scarti = {}
+        scarti, self._scarti = self._scarti, {}
+        for fonte_id, scarto in scarti.items():
+            FonteLog.objects.filter(pk=fonte_id).update(scarto_orologio_s=scarto, scarto_orologio_il=timezone.now())
+        if self._consultazioni_scritte:
+            from .consultazioni import segna_archiviate
+
+            scritte, self._consultazioni_scritte = self._consultazioni_scritte, []
+            segna_archiviate(scritte)
+            self._consultazioni_in_coda.difference_update(pk for pk, _g, _n in scritte)
+        if self._esterne_scritte:
+            from .esterni import segna_archiviate as segna_esterne
+
+            scritte, self._esterne_scritte = self._esterne_scritte, []
+            segna_esterne(scritte)
+            self._esterne_in_coda.difference_update(pk for pk, _g, _n in scritte)
         for tipo, chi, canale, valore in segnalibri:
             modello = Postazione if tipo == "segnalibro_pc" else FonteLog
             attuali = modello.objects.filter(pk=chi).values_list("segnalibri", flat=True).first()
@@ -249,19 +316,39 @@ class Raccoglitore:
                     if tipo in ("segnalibro", "segnalibro_pc"):
                         segnalibri.append(voce)
                         righe_dal_flush = FLUSH_RIGHE  # forza il salvataggio: le righe lette sono su disco
+                    elif tipo == "consultazione":
+                        # ("consultazione", id, dati): nel file del giorno in corso (quello del giorno
+                        # della consultazione potrebbe essere già sigillato); l'ora vera è in dati["quando"].
+                        _, cons_id, dati = voce
+                        giorno, n = self.scrittore.scrivi(None, dati, flusso=flussi.CONSULTAZIONI)
+                        scritta = True
+                        righe_dal_flush += 1
+                        self._consultazioni_scritte.append((cons_id, giorno, n))
                     else:
+                        riga_esterna = None
                         if tipo == "syslog":
                             _, fonte_id, raw, ip, ricevuto = voce
                             dati = regole.parse_syslog(raw, ip)
+                        elif tipo == "esterna":  # ("esterna", id, fonte_id, dati, ricevuto): Microsoft 365, portale
+                            _, riga_esterna, fonte_id, dati, ricevuto = voce
                         else:  # ("windows", fonte_id, dati, ricevuto)
                             _, fonte_id, dati, ricevuto = voce
                         fonte = self.fonti.get(fonte_id) or FonteLog.objects.filter(pk=fonte_id).first()
                         if tipo == "windows":
                             dati = minimizza(dati, fonte)
-                        giorno, n = self.scrittore.scrivi(fonte_id, dati, ricevuto)
+                        # Prima si classifica (il flusso decide il file), poi si scrive, poi si cataloga.
+                        classificato = self._classifica(fonte, dati, ricevuto)
+                        flusso = self.flusso_di(dati, classificato)
+                        # Le righe esterne si scrivono con l'ora di scrittura, come le consultazioni: possono
+                        # essere rimaste in coda oltre la mezzanotte e il giorno di creata_il può essere già
+                        # sigillato. L'ora vera resta nei dati e nel catalogo.
+                        giorno, n = self.scrittore.scrivi(fonte_id, dati, None if tipo == "esterna" else ricevuto,
+                                                          flusso=flusso)
                         scritta = True
                         righe_dal_flush += 1
-                        ev = self._indice(fonte, dati, giorno, n, ricevuto)
+                        if riga_esterna is not None:
+                            self._esterne_scritte.append((riga_esterna, giorno, n))
+                        ev = self._indice(fonte, dati, giorno, n, ricevuto, flusso, classificato)
                         if ev is not None:
                             eventi.append(ev)
                         c = contatori.get(fonte_id, (0, None))
@@ -290,9 +377,37 @@ class Raccoglitore:
                 if self._fermo.is_set() and tentativi > 15:
                     break  # in uscita: le righe non scritte si rileggono dal segnalibro al riavvio
                 time.sleep(2)
-        if eventi or segnalibri or contatori:
+        if eventi or segnalibri or contatori or self._consultazioni_scritte or self._esterne_scritte:
             self._scrivi_lotto(eventi, segnalibri, contatori)
         self.scrittore.chiudi()
+
+    def accoda_consultazioni(self) -> int:
+        """Porta nella coda dello scrittore le consultazioni del registro scritte dal portale."""
+        from .consultazioni import da_archiviare
+
+        messe = 0
+        for c in da_archiviare(escludi=self._consultazioni_in_coda):
+            try:
+                self.coda.put_nowait(("consultazione", c.pk, c.riga()))
+            except queue.Full:
+                break  # coda piena di log: riprova al giro dopo
+            self._consultazioni_in_coda.add(c.pk)
+            messe += 1
+        return messe
+
+    def accoda_esterne(self) -> int:
+        """Porta nella coda dello scrittore le righe di Microsoft 365 e dell'audit del portale scritte dal portale."""
+        from .esterni import da_archiviare
+
+        messe = 0
+        for r in da_archiviare(escludi=self._esterne_in_coda):
+            try:
+                self.coda.put_nowait(("esterna", r.pk, r.fonte_id, r.dati or {}, r.creata_il))
+            except queue.Full:
+                break  # coda piena di log: riprova al giro dopo
+            self._esterne_in_coda.add(r.pk)
+            messe += 1
+        return messe
 
     # ── Windows ─────────────────────────────────────────────────────────────
     def leggi_windows(self) -> None:
@@ -341,11 +456,14 @@ class Raccoglitore:
         for canale in canali:
             try:
                 esito = windows.leggi_canale(canale, host, fresca.get(canale), tutto=tutto,
-                                             file=bool(fonte.audit_file), usb=fonte.audit_usb)
+                                             file=bool(fonte.audit_file), usb=fonte.audit_usb,
+                                             kerberos=bool(getattr(fonte, "audit_kerberos", False)))
             except Exception as exc:  # noqa: BLE001 - errore della fonte, si annota e si va avanti
                 errori.append(f"{canale}: {exc}")
                 continue
             ricevuto = timezone.now()
+            if fonte.tipo == FonteLog.TIPO_WINDOWS and esito.eventi:
+                self.misura_orologio(fonte, esito.eventi, ricevuto)
             for dati in esito.eventi:
                 self.coda.put(("windows", fonte.pk, dati, ricevuto))
             self.coda.put(("segnalibro", fonte.pk, canale, esito.segnalibro))
@@ -363,6 +481,15 @@ class Raccoglitore:
                               esito="errore" if errori else ("avviso" if any("perse" in n.lower() or "sovrascritt" in n.lower()
                                                                              for n in note) else "ok"),
                               messaggio="; ".join(errori + note))
+
+    def misura_orologio(self, fonte, eventi, ricevuto) -> int | None:
+        """Scarto dell'orologio di un server Windows letto in tempo reale (orologi.py): mediana delle letture."""
+        from .models import FonteLog
+
+        valore = self.orologi.aggiungi(fonte.pk, orologi.scarto_lettura(eventi, ricevuto))
+        if valore is not None:
+            FonteLog.objects.filter(pk=fonte.pk).update(scarto_orologio_s=valore, scarto_orologio_il=ricevuto)
+        return valore
 
     # ── PC del dominio ──────────────────────────────────────────────────────
     def leggi_postazioni(self, fonte, ora) -> None:
@@ -405,7 +532,8 @@ class Raccoglitore:
         for canale in fonte.lista_canali():
             try:
                 esito = windows.leggi_canale(canale, pc.host, fresca.get(canale), tutto=fonte.eventi == FonteLog.EVENTI_TUTTO,
-                                             file=bool(fonte.audit_file), usb=fonte.audit_usb)
+                                             file=bool(fonte.audit_file), usb=fonte.audit_usb,
+                                             kerberos=bool(getattr(fonte, "audit_kerberos", False)))
             except Exception as exc:  # noqa: BLE001 - errore del PC, si annota e si va avanti
                 errori.append(f"{canale}: {exc}")
                 continue
@@ -470,6 +598,14 @@ class Raccoglitore:
                 self.battito()
             except Exception:  # noqa: BLE001 - riprova al giro dopo
                 logger.exception("Registro accessi: segnale di vita non scritto")
+            try:
+                self.accoda_consultazioni()
+            except Exception:  # noqa: BLE001 - restano in coda nel database, riprova al giro dopo
+                logger.exception("Registro accessi: consultazioni non prelevate")
+            try:
+                self.accoda_esterne()
+            except Exception:  # noqa: BLE001 - restano in coda nel database, riprova al giro dopo
+                logger.exception("Registro accessi: righe di Microsoft 365 e del portale non prelevate")
             finally:
                 connections.close_all()
             self._fermo.wait(GIRO_SECONDI)
@@ -565,23 +701,25 @@ class Raccoglitore:
         fonti = {f.pk: f for f in FonteLog.objects.all()}
         totale = 0
         for giorno in sorted(set(giorni)):
-            fh = archivio._apri_lettura(giorno, self.scrittore.base)
-            if fh is None:
+            # Storico «tutto» e flussi del giorno; le consultazioni non entrano mai nel catalogo.
+            aperti = archivio.file_del_giorno(giorno, self.scrittore.base, escludi=(flussi.CONSULTAZIONI,))
+            if not aperti:
                 continue
             self._dedup = {}
             nuovi = []
-            with fh:
-                for testo in fh:
-                    try:
-                        riga = json.loads(testo)
-                        dati, fonte = riga.get("d") or {}, fonti.get(riga.get("f"))
-                        ricevuto = parse_datetime(riga.get("r") or "") or timezone.now()
-                        ev = self._indice(fonte, dati, giorno, int(riga.get("n") or 0), ricevuto)
-                    except Exception:  # noqa: BLE001 - una riga illeggibile non ferma il ricatalogo
-                        continue
-                    if ev is not None:
-                        ev.inviato_soc = True  # giorni passati: niente ondata di alert nel SOC
-                        nuovi.append(ev)
+            for flusso, fh in aperti:
+                with fh:
+                    for testo in fh:
+                        try:
+                            riga = json.loads(testo)
+                            dati, fonte = riga.get("d") or {}, fonti.get(riga.get("f"))
+                            ricevuto = parse_datetime(riga.get("r") or "") or timezone.now()
+                            ev = self._indice(fonte, dati, giorno, int(riga.get("n") or 0), ricevuto, flusso)
+                        except Exception:  # noqa: BLE001 - una riga illeggibile non ferma il ricatalogo
+                            continue
+                        if ev is not None:
+                            ev.inviato_soc = True  # giorni passati: niente ondata di alert nel SOC
+                            nuovi.append(ev)
             with transaction.atomic(using=EventoRegistro.objects.db):
                 EventoRegistro.objects.filter(archivio_giorno=giorno).delete()
                 EventoRegistro.objects.bulk_create(nuovi, batch_size=500)

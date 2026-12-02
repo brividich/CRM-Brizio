@@ -15,7 +15,7 @@
         {% if not a.attivo %}<span class="sec-badge">Revocato il {{ a.revocato_il|date:"d/m/Y" }}</span>{% endif %}</td>
       <td>{% for x in a.lista_account %}{{ x }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="sec-badge warning">nessun account</span>{% endfor %}</td>
       <td>{{ a.ambito|default:"—"|linebreaksbr }}</td>
-      <td>{% if a.documento_nomina %}<a href="{% url 'security:registro_log_ads_nomina' a.pk %}">Lettera</a>{% else %}<span class="sec-badge warning">manca</span>{% endif %}{% if a.nominato_il %}<span class="rl-sub">dal {{ a.nominato_il|date:"d/m/Y" }}</span>{% endif %}</td>
+      <td>{% if a.documento_nomina %}{% if puo_configurare %}<a href="{% url 'security:registro_log_ads_nomina' a.pk %}">Lettera</a>{% else %}<span class="sec-badge" title="La lettera si scarica solo con il permesso di configurare il SOC">allegata</span>{% endif %}{% else %}<span class="sec-badge warning">manca</span>{% endif %}{% if a.nominato_il %}<span class="rl-sub">dal {{ a.nominato_il|date:"d/m/Y" }}</span>{% endif %}</td>
       <td>{% if a.revisione_scaduta %}<span class="sec-badge warning">scaduta il {{ a.prossima_revisione|date:"d/m/Y" }}</span>{% elif a.prossima_revisione %}{{ a.prossima_revisione|date:"d/m/Y" }}{% else %}—{% endif %}</td>
       <td>{% if puo_configurare %}<a class="sec-button" href="?modifica={{ a.pk }}#scheda">Modifica</a>{% endif %}</td>
     </tr>{% endfor %}</tbody>

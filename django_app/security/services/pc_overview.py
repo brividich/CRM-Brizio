@@ -153,6 +153,9 @@ def pc_scheda(name, days=90):
         "sistema": sistema,
         "patch": (patch_critiche, len(patch)),
     })
+    from security.services import segnalazioni_collegate
+
+    segnalazioni = segnalazioni_collegate.per_pc(data["name"], data["assets"], _host_registro(data["name"]))
     asset = data["hub_asset"]
     produttore = (intune.produttore if intune else "") or (getattr(asset, "manufacturer", "") or "")
     modello = (intune.modello if intune else "") or (getattr(asset, "model", "") or "")
@@ -185,7 +188,43 @@ def pc_scheda(name, days=90):
         "produttore_modello": " ".join(x for x in (produttore, modello) if x),
         "seriale": (intune.seriale if intune else "") or (getattr(asset, "serial_number", "") or ""),
         "sistema_nome": (intune.sistema if intune else "") or (wg.sistema if wg else ""),
+        "segnalazioni": segnalazioni,
+        "vpn_utente": _ultima_vpn(intune.utente_upn if intune else ""),
     }
+
+
+def _host_registro(name):
+    """Nomi completi (``PC01.dominio.local``) con cui il Registro accessi ha visto il PC negli ultimi 7 giorni.
+
+    Servono solo a riconoscere gli alert nati dal registro: qui non si mostra nessun evento.
+    """
+    from registro_log import schede
+    from registro_log.models import EventoRegistro
+
+    if not (name or "").strip():
+        return []
+    return list(EventoRegistro.objects.filter(quando__gte=timezone.now() - timedelta(days=schede.GIORNI))
+                .filter(schede.condizione_host(name)).values_list("host", flat=True).distinct()[:10])
+
+
+def _ultima_vpn(upn):
+    """Ultimo accesso VPN dell'utente principale del PC (account di Intune), con gli stessi nomi della sua scheda."""
+    from django.db.models import Q
+
+    from security.models import SecurityVpnAccess
+    from security.services import persone
+
+    upn = (upn or "").strip()
+    if not upn:
+        return None
+    utente = persone.utente_da_upn(upn)
+    nomi = persone._nomi_vpn(utente) if utente else {upn, upn.split("@")[0]}
+    q = Q()
+    for n in nomi:
+        q |= Q(username__iexact=n)
+    accesso = SecurityVpnAccess.objects.filter(q).exclude(kind="firewall").order_by("-login_at", "-id").first()
+    return {"accesso": accesso, "upn": upn, "utente": utente,
+            "nome_vpn": (utente.ad_sam if utente and utente.ad_sam else "") or upn.split("@")[0]}
 
 
 def _cve_gravita(impacts, vulns):

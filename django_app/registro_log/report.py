@@ -7,6 +7,9 @@ Il report raccoglie, per l'anno scelto, quello che chi verifica deve guardare:
 3. gli account con privilegi di amministratore senza nomina;
 4. la tenuta dell'archivio: giorni sigillati, verifiche d'integrità, interruzioni della raccolta.
 
+Accessi, falliti e modifiche vengono dai riepiloghi mensili calcolati dall'archivio sigillato
+(:class:`RiepilogoMese`, ``riepiloghi.py``), non dal catalogo che si può alleggerire.
+
 La conclusione (esito, rilievi, azioni) la scrive chi verifica: :class:`VerificaAnnuale`.
 Il PDF porta l'impronta SHA-256 del riepilogo, salvata con la verifica.
 """
@@ -44,20 +47,8 @@ def riepilogo(anno: int) -> dict:
 
     ads = [a for a in AmministratoreSistema.objects.all()
            if (a.nominato_il is None or a.nominato_il <= fine) and (a.revocato_il is None or a.revocato_il >= inizio)]
-    eventi = EventoRegistro.objects.filter(quando__gte=dal, quando__lt=al)
-    per_account = defaultdict(lambda: {"accessi": 0, "fuori_orario": 0, "falliti": 0, "modifiche": 0, "sistemi": Counter()})
-    righe = (eventi.filter(Q(categoria__in=("accesso", "accesso_privilegiato", "accesso_fallito")) | Q(categoria__in=MODIFICHE_SENSIBILI))
-             .exclude(account="").values("account", "categoria", "fuori_orario", "host").annotate(n=Count("id")))
-    for r in righe:
-        a = per_account[_nome_breve(r["account"])]
-        if r["categoria"] in ("accesso", "accesso_privilegiato"):
-            a["accessi"] += r["n"]
-            a["fuori_orario"] += r["n"] if r["fuori_orario"] else 0
-            a["sistemi"][r["host"] or "?"] += r["n"]
-        elif r["categoria"] == "accesso_fallito":
-            a["falliti"] += r["n"]
-        else:
-            a["modifiche"] += r["n"]
+    att = attivita_anno(anno, oggi)
+    per_account = att["per_account"]
 
     elenco = []
     nominati = set()
@@ -84,25 +75,25 @@ def riepilogo(anno: int) -> dict:
         for x in AccountAD.objects.filter(sparito_il__isnull=True, abilitato=True).exclude(gruppi_privilegiati=[])
         if x.gruppi_privilegiati and x.sam.lower() not in nominati and x.sam.lower() != "krbtgt"
     ]
-    modifiche = [
-        {"quando": e.quando, "host": e.host or e.fonte_nome, "descrizione": e.descrizione, "account": e.account}
-        for e in eventi.filter(categoria__in=("gruppo_privilegiato", "audit_modificato", "registro_cancellato")).order_by("quando")[:300]
-    ]
+    modifiche = att["modifiche"][:300]
 
     sigilli = SigilloGiorno.objects.filter(giorno__gte=inizio, giorno__lte=fine)
     # Il conto parte dal primo giorno di raccolta: i giorni prima (anno dell'avvio) li copre il sistema precedente.
     primo_assoluto = SigilloGiorno.objects.order_by("giorno").values_list("giorno", flat=True).first()
     da = max(inizio, primo_assoluto) if primo_assoluto else inizio
     giorni_attesi = (ultimo - da).days + 1 if ultimo >= da else 0
-    s_tot = sigilli.count()
+    # Un giorno conta una volta, con tutti i suoi flussi (archivio.stato_giorni).
+    from . import archivio as _archivio
+
+    per_giorno = _archivio.stato_giorni(sigilli)
     archivio = {
-        "giorni_attesi": giorni_attesi, "giorni_sigillati": s_tot,
-        "verificati_ok": sigilli.filter(verifica_ok=True).count(),
-        "non_integri": list(sigilli.filter(verifica_ok=False).values_list("giorno", flat=True)),
-        "senza_righe": sigilli.filter(righe=0).count(),
-        "righe": sum(sigilli.values_list("righe", flat=True)),
-        "copiati": sigilli.filter(copia_il__isnull=False).count(),
-        "primo": sigilli.order_by("giorno").values_list("giorno", flat=True).first(),
+        "giorni_attesi": giorni_attesi, "giorni_sigillati": len(per_giorno),
+        "verificati_ok": sum(1 for x in per_giorno.values() if x["ok"] is True),
+        "non_integri": sorted(g for g, x in per_giorno.items() if x["ok"] is False),
+        "senza_righe": sum(1 for x in per_giorno.values() if not x["righe"]),
+        "righe": sum(x["righe"] for x in per_giorno.values()),
+        "copiati": sum(1 for x in per_giorno.values() if x["copiato"]),
+        "primo": min(per_giorno, default=None),
     }
     interruzioni = []
     for i in Interruzione.objects.filter(dal__lt=al).filter(Q(al__isnull=True) | Q(al__gte=dal)).order_by("dal"):
@@ -117,12 +108,83 @@ def riepilogo(anno: int) -> dict:
         "anno": anno, "generato_il": timezone.now(), "amministratori": elenco, "senza_nomina": senza_nomina,
         "modifiche_critiche": modifiche, "archivio": archivio, "interruzioni": interruzioni,
         "non_giustificate": len(non_giustificate),
-        "eventi_totali": eventi.count(),
+        "eventi_totali": att["eventi"], "mesi": att["mesi"],
         "indice_da": EventoRegistro.objects.order_by("quando").values_list("quando", flat=True).first(),
     }
     contesto["controlli"] = controlli(contesto)
     contesto["impronta"] = impronta(contesto)
     return contesto
+
+
+def _dal_catalogo(dal: datetime, al: datetime) -> dict:
+    """Stessi conti del riepilogo mensile, ma dal catalogo: solo per il mese in corso o un mese senza riepilogo."""
+    from .models import EventoRegistro
+
+    per_account = defaultdict(lambda: {"accessi": 0, "fuori_orario": 0, "falliti": 0, "modifiche": 0, "sistemi": Counter()})
+    eventi = EventoRegistro.objects.filter(quando__gte=dal, quando__lt=al)
+    righe = (eventi.filter(Q(categoria__in=("accesso", "accesso_privilegiato", "accesso_fallito")) | Q(categoria__in=MODIFICHE_SENSIBILI))
+             .exclude(account="").values("account", "categoria", "fuori_orario", "host").annotate(n=Count("id")))
+    for r in righe:
+        a = per_account[_nome_breve(r["account"])]
+        if r["categoria"] in ("accesso", "accesso_privilegiato"):
+            a["accessi"] += r["n"]
+            a["fuori_orario"] += r["n"] if r["fuori_orario"] else 0
+            a["sistemi"][r["host"] or "?"] += r["n"]
+        elif r["categoria"] == "accesso_fallito":
+            a["falliti"] += r["n"]
+        else:
+            a["modifiche"] += r["n"]
+    modifiche = [{"quando": e.quando, "host": e.host or e.fonte_nome, "descrizione": e.descrizione, "account": e.account}
+                 for e in eventi.filter(categoria__in=("gruppo_privilegiato", "audit_modificato", "registro_cancellato"))
+                 .order_by("quando")[:300]]
+    return {"per_account": per_account, "modifiche": modifiche, "eventi": eventi.count()}
+
+
+def attivita_anno(anno: int, oggi: date | None = None) -> dict:
+    """Accessi, falliti e modifiche per account dell'anno: somma dei :class:`RiepilogoMese` (dall'archivio).
+
+    Il mese in corso e i mesi chiusi ancora senza riepilogo si contano dal catalogo, e lo si dice
+    (``mesi["dal_catalogo"]``): la lista di controllo li segnala.
+    """
+    from django.utils.dateparse import parse_datetime
+
+    from .models import RiepilogoMese
+
+    oggi = oggi or timezone.localdate()
+    tz = timezone.get_current_timezone()
+    per_account = defaultdict(lambda: {"accessi": 0, "fuori_orario": 0, "falliti": 0, "modifiche": 0, "sistemi": Counter()})
+    modifiche, eventi = [], 0
+    mesi = {"da_riepilogo": [], "dal_catalogo": [], "in_corso": [], "giorni_senza_file": []}
+    riepiloghi = {r.mese: r for r in RiepilogoMese.objects.filter(anno=anno)}
+    for mese in range(1, 13):
+        if (anno, mese) > (oggi.year, oggi.month):
+            break
+        r = riepiloghi.get(mese)
+        if r is not None:
+            mesi["da_riepilogo"].append(mese)
+            mesi["giorni_senza_file"].extend(r.giorni_senza_file or [])
+            for acc, x in (r.per_account or {}).items():
+                a = per_account[acc]
+                for k in ("accessi", "fuori_orario", "falliti", "modifiche"):
+                    a[k] += int(x.get(k) or 0)
+                a["sistemi"].update(x.get("sistemi") or {})
+            modifiche.extend({**m, "quando": parse_datetime(m.get("quando") or "") or m.get("quando")}
+                             for m in (r.modifiche or []))
+            eventi += r.eventi
+            continue
+        inizio = datetime(anno, mese, 1, tzinfo=tz)
+        fine_m = datetime(anno + (mese == 12), mese % 12 + 1, 1, tzinfo=tz)
+        mesi["in_corso" if (anno, mese) == (oggi.year, oggi.month) else "dal_catalogo"].append(mese)
+        cat = _dal_catalogo(inizio, fine_m)
+        for acc, x in cat["per_account"].items():
+            a = per_account[acc]
+            for k in ("accessi", "fuori_orario", "falliti", "modifiche"):
+                a[k] += x[k]
+            a["sistemi"].update(x["sistemi"])
+        modifiche.extend(cat["modifiche"])
+        eventi += cat["eventi"]
+    modifiche.sort(key=lambda m: str(m["quando"]))
+    return {"per_account": per_account, "modifiche": modifiche, "eventi": eventi, "mesi": mesi}
 
 
 def controlli(c: dict) -> list[dict]:
@@ -147,11 +209,42 @@ def controlli(c: dict) -> list[dict]:
         ("Interruzioni della raccolta giustificate", c["non_giustificate"] == 0,
          f"{c['non_giustificate']} interruzioni di almeno 30 minuti senza giustificazione." if c["non_giustificate"]
          else f"{len(c['interruzioni'])} interruzioni, tutte brevi o giustificate."),
+        ("Numeri dai riepiloghi mensili dell'archivio", not c["mesi"]["dal_catalogo"] and not c["mesi"]["giorni_senza_file"],
+         (f"Mesi contati dal catalogo (riepilogo non ancora calcolato): {', '.join(f'{m:02d}' for m in c['mesi']['dal_catalogo'])}. "
+          if c["mesi"]["dal_catalogo"] else "")
+         + (f"Giorni con righe ma file non più nell'archivio: {len(c['mesi']['giorni_senza_file'])}. "
+            if c["mesi"]["giorni_senza_file"] else "")
+         + (f"Mesi chiusi da riepilogo: {len(c['mesi']['da_riepilogo'])}." if c["mesi"]["da_riepilogo"] else "Nessun mese chiuso.")
+         + (" Il mese in corso si conta dal catalogo." if c["mesi"]["in_corso"] else "")),
         ("Nessuna cancellazione dei registri né modifica dell'audit", not any(
             "cancellato" in m["descrizione"].lower() or "audit" in m["descrizione"].lower() for m in c["modifiche_critiche"]),
          "Vedi elenco delle modifiche critiche." if c["modifiche_critiche"] else "Nessuna."),
     ]
     return [{"voce": v, "ok": ok, "nota": nota} for v, ok, nota in voci]
+
+
+MESI = ("gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre",
+        "novembre", "dicembre")
+
+
+def mesi_dettaglio(c: dict) -> list[dict]:
+    """Da dove vengono i numeri di ogni mese dell'anno: riepilogo dell'archivio (con impronta) o catalogo."""
+    from .models import RiepilogoMese
+
+    riepiloghi = {r.mese: r for r in RiepilogoMese.objects.filter(anno=c["anno"])}
+    out = []
+    for m in sorted(set(c["mesi"]["da_riepilogo"]) | set(c["mesi"]["dal_catalogo"]) | set(c["mesi"]["in_corso"])):
+        r = riepiloghi.get(m) if m in c["mesi"]["da_riepilogo"] else None
+        if r is not None:
+            fonte = (f"riepilogo dell'archivio del {timezone.localtime(r.calcolato_il):%d/%m/%Y}, {r.giorni_letti} giorni letti, "
+                     f"{r.eventi} eventi" + (f", {len(r.giorni_senza_file)} giorni senza file" if r.giorni_senza_file else ""))
+        elif m in c["mesi"]["in_corso"]:
+            fonte = "mese in corso, contato dal catalogo"
+        else:
+            fonte = "contato dal catalogo: riepilogo non ancora calcolato"
+        out.append({"mese": f"{MESI[m - 1]} {c['anno']}", "fonte": fonte, "impronta": r.impronta if r else "",
+                    "da_riepilogo": r is not None})
+    return out
 
 
 def impronta(c: dict) -> str:
@@ -203,5 +296,14 @@ def pdf(c: dict, verifica=None) -> bytes:
             [[_dt(i["dal"]), _dt(i["al"]) if i["al"] else "in corso", i["motivo"], i["fonte"], i["durata_min"],
               i["giustificazione"] or "-"] for i in c["interruzioni"]],
             widths=[1.6, 1.6, 2.4, 2.2, 0.9, 4.5], empty="Nessuna interruzione nell'anno.")
+    d.section("Da dove vengono i numeri, mese per mese")
+    d.table(["Mese", "Fonte", "Impronta del riepilogo"], [[m["mese"], m["fonte"], m["impronta"] or "-"] for m in mesi_dettaglio(c)],
+            widths=[1.6, 6, 4.4], empty="Nessun mese.")
+    from . import reportistica
+
+    d.section("Sigilli dell'anno e impronta")
+    d.table(reportistica.COLONNE_SIGILLI, reportistica.righe_sigilli(reportistica.sigilli_per_flusso(
+        date(c["anno"], 1, 1), min(date(c["anno"], 12, 31), timezone.localdate()))),
+        widths=[3, 1.3, 1, 1, 1, 1.2, 1.2, 1.1, 1.8], empty="Nessun sigillo nell'anno.")
     d.para(f"Impronta SHA-256 del riepilogo: {c['impronta']}", "small" if "small" in d.styles else "body")
     return d.build()

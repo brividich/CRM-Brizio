@@ -3,7 +3,7 @@
 
 {% block title %}{{ u.nome|default:u.upn }} | Security Center AI{% endblock %}
 {% block extra_head %}{{ block.super }}
-<link rel="stylesheet" href="{% static 'security/pc-scheda.css' %}?v=20261113b">
+<link rel="stylesheet" href="{% static 'security/pc-scheda.css' %}?v=20261202c">
 <script src="{% static 'security/pc-scheda.js' %}?v=20261112b" defer></script>
 <link rel="stylesheet" href="{% static 'security/persone.css' %}?v=20261202b">
 {% endblock %}
@@ -60,7 +60,7 @@
 
 {# ── KPI: ognuno apre la sua scheda ─────────────────────────────────────────────────────── #}
 <section class="pcs-kpis" aria-label="Indicatori dell'account">
-  <button type="button" class="pcs-kpi is-{% if not u.abilitato %}muted{% elif u.giorni_senza_accesso is None or u.giorni_senza_accesso > s.inattivo_giorni %}warning{% else %}success{% endif %}" data-pcs-go="accessi">
+  <button type="button" class="pcs-kpi is-{% if not u.abilitato %}muted{% elif u.giorni_senza_accesso is None or u.giorni_senza_accesso > s.inattivo_giorni %}warning{% else %}success{% endif %}" data-pcs-go="accessi" data-pcs-focus="pu-m365">
     <span>Ultimo accesso</span><strong>{% if u.ultimo_accesso %}{{ u.ultimo_accesso|date:"d/m/Y" }}{% else %}—{% endif %}</strong>
     <small>{% if u.ultimo_accesso %}{% if u.giorni_senza_accesso == 0 %}oggi{% else %}{{ u.giorni_senza_accesso }} giorni fa{% endif %}{% else %}mai o non letto{% endif %}</small>
   </button>
@@ -88,7 +88,7 @@
   <button type="button" role="tab" data-pcs-tab="gruppi">Gruppi <em>{{ s.n_gruppi }}</em></button>
   <button type="button" role="tab" data-pcs-tab="dispositivi">Dispositivi e dotazioni <em>{{ s.n_dotazioni }}</em></button>
   <button type="button" role="tab" data-pcs-tab="accessi">Accessi</button>
-  <button type="button" role="tab" data-pcs-tab="ticket">Ticket <em>{{ s.ticket|length }}</em></button>
+  <button type="button" role="tab" data-pcs-tab="segnalazioni">Segnalazioni <em>{{ s.segnalazioni.totale }}</em></button>
   <button type="button" role="tab" data-pcs-tab="storico">Storico</button>
   <button type="button" role="tab" data-pcs-tab="gestione">Gestione</button>
 </nav>
@@ -263,14 +263,30 @@
 
 {# ── Accessi ─────────────────────────────────────────────────────────────────────────────── #}
 <section class="pcs-pane" data-pcs-pane="accessi" role="tabpanel">
-  <div class="pcs-grid-2">
-    <div class="pcs-card">
-      <div class="pcs-card-head"><div><span class="pcs-card-kicker">Microsoft 365</span><h2>Accessi al cloud</h2></div></div>
-      <dl class="pcs-facts">
-        <div><dt>Ultimo accesso (ora)</dt><dd>{{ u.ultimo_accesso|date:"d/m/Y H:i"|default:"mai o non letto" }}</dd></div>
-        <div><dt>Dati letti il</dt><dd>{{ u.visto_il|date:"d/m/Y H:i"|default:"—" }}</dd></div>
-      </dl>
+  {% if registro %}{% include "security/schede/_registro.html" with r=registro titolo="Dove è entrato" colonna="Sistema" id_riquadro="pu-registro" %}{% endif %}
+  {% with m=s.accessi_m365 %}
+  <div class="pcs-card" id="pu-m365">
+    <div class="pcs-card-head"><div><span class="pcs-card-kicker">Microsoft Entra ID{% if m %} · ultimi {{ m.giorni }} giorni{% endif %}</span><h2>Accessi a Microsoft 365</h2></div></div>
+    <div class="pcs-checks">
+      <div class="is-{% if not u.abilitato %}muted{% elif u.giorni_senza_accesso is None or u.giorni_senza_accesso > s.inattivo_giorni %}warning{% else %}success{% endif %}"><span>Ultimo accesso</span><strong>{{ u.ultimo_accesso|date:"d/m/Y H:i"|default:"mai o non letto" }}</strong><small>letto il {{ u.visto_il|date:"d/m/Y H:i"|default:"—" }}</small></div>
+      {% if m %}<div class="is-{% if m.conti.totale %}success{% else %}muted{% endif %}"><span>Accessi</span><strong>{{ m.conti.totale }}</strong></div>
+      <div class="is-{% if m.conti.falliti %}critical{% else %}muted{% endif %}"><span>Non riusciti</span><strong>{{ m.conti.falliti }}</strong></div>
+      <div class="is-{% if m.conti.paesi > 1 %}warning{% elif m.conti.paesi %}success{% else %}muted{% endif %}"><span>Paesi</span><strong>{{ m.conti.paesi }}</strong><small>{% for p in m.paesi %}{{ p.paese }}{% if not forloop.last %} · {% endif %}{% endfor %}</small></div>{% endif %}
     </div>
+    {% if not m %}<p class="pcs-note">L'elenco dei singoli accessi si vede con il permesso «Consultare il registro accessi».</p>
+    {% elif m.elenco %}
+    <div class="pcs-scroll">
+      <table class="pcs-table" data-table-enhanced="0">
+        <thead><tr><th>Quando</th><th>App</th><th>Da dove</th><th>IP</th><th>Esito</th></tr></thead>
+        <tbody>{% for x in m.elenco %}<tr><td class="pcs-nowrap pcs-mono">{{ x.quando|date:"d/m/Y H:i" }}</td><td>{{ x.app|default:"—" }}{% if x.client %}<small class="pcs-sub">{{ x.client }}</small>{% endif %}</td><td>{{ x.paese|default:"—" }}{% if x.citta %} · {{ x.citta }}{% endif %}</td><td class="pcs-mono">{{ x.ip|default:"—" }}</td><td>{% if x.riuscito %}<span class="pcs-chip is-success">Riuscito</span>{% else %}<span class="pcs-chip is-critical" title="{{ x.errore }}">Non riuscito</span>{% endif %}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+    {% if m.conti.totale > m.elenco|length %}<p class="pcs-note">I {{ m.elenco|length }} più recenti su {{ m.conti.totale }}.</p>{% endif %}
+    {% elif m.letti %}<p class="pcs-empty">Nessun accesso registrato negli ultimi {{ m.giorni }} giorni.</p>
+    {% else %}<p class="pcs-empty">Gli accessi non vengono letti: si accende da Impostazioni › «Segnala gli accessi sospetti a Microsoft 365» (serve AuditLog.Read.All).</p>{% endif %}
+  </div>
+  {% endwith %}
+  <div class="pcs-grid-2">
     <div class="pcs-card" id="pu-ad">
       <div class="pcs-card-head"><div><span class="pcs-card-kicker">Dominio</span><h2>Active Directory</h2></div>{% if ad %}<a class="pcs-link" href="{% url 'security:registro_log_account' %}?q={{ ad.sam|urlencode }}">Account AD</a>{% endif %}</div>
       {% if ad %}
@@ -283,25 +299,21 @@
       </dl>
       {% else %}<p class="pcs-empty">Nessun account di Active Directory collegato (per nome di accesso o per persona).</p>{% endif %}
     </div>
-  </div>
-  <div class="pcs-card" id="pu-vpn">
-    <div class="pcs-card-head"><div><span class="pcs-card-kicker">Firewall</span><h2>Accessi VPN degli ultimi {{ s.vpn_giorni }} giorni</h2></div><a class="pcs-link" href="{% url 'security:vpn_history' %}?user={{ s.vpn_utente|urlencode }}&amp;giorni=90&amp;kind=all">Tutti</a></div>
-    <table class="pcs-table" data-table-enhanced="0">
-      <thead><tr><th>Entrata</th><th>Uscita</th><th>IP di origine</th><th>Esito</th></tr></thead>
-      <tbody>{% for v in s.vpn %}<tr><td class="pcs-nowrap">{{ v.login_at|date:"d/m/Y H:i" }}</td><td class="pcs-nowrap">{{ v.logout_at|date:"H:i"|default:"—" }}</td><td class="pcs-mono">{{ v.source_ip }}</td><td>{% if v.action == "denied" %}<span class="pcs-chip is-warning">Negato</span>{% else %}Consentito{% endif %}</td></tr>
-      {% empty %}<tr><td colspan="4" class="pcs-empty">Nessun accesso VPN negli ultimi {{ s.vpn_giorni }} giorni.</td></tr>{% endfor %}</tbody>
-    </table>
-    {% if s.vpn_totale > s.vpn|length %}<p class="pcs-note">I {{ s.vpn|length }} più recenti su {{ s.vpn_totale }}: gli altri in «Tutti».</p>{% endif %}
+    <div class="pcs-card" id="pu-vpn">
+      <div class="pcs-card-head"><div><span class="pcs-card-kicker">Firewall</span><h2>Accessi VPN degli ultimi {{ s.vpn_giorni }} giorni</h2></div><a class="pcs-link" href="{% url 'security:vpn_history' %}?user={{ s.vpn_utente|urlencode }}&amp;giorni=90&amp;kind=all">Tutti</a></div>
+      <table class="pcs-table" data-table-enhanced="0">
+        <thead><tr><th>Entrata</th><th>Uscita</th><th>IP di origine</th><th>Esito</th></tr></thead>
+        <tbody>{% for v in s.vpn %}<tr><td class="pcs-nowrap">{{ v.login_at|date:"d/m/Y H:i" }}</td><td class="pcs-nowrap">{{ v.logout_at|date:"H:i"|default:"—" }}</td><td class="pcs-mono">{{ v.source_ip }}</td><td>{% if v.action == "denied" %}<span class="pcs-chip is-warning">Negato</span>{% else %}Consentito{% endif %}</td></tr>
+        {% empty %}<tr><td colspan="4" class="pcs-empty">Nessun accesso VPN negli ultimi {{ s.vpn_giorni }} giorni.</td></tr>{% endfor %}</tbody>
+      </table>
+      {% if s.vpn_totale > s.vpn|length %}<p class="pcs-note">I {{ s.vpn|length }} più recenti su {{ s.vpn_totale }}: gli altri in «Tutti».</p>{% endif %}
+    </div>
   </div>
 </section>
 
-{# ── Ticket ──────────────────────────────────────────────────────────────────────────────── #}
-<section class="pcs-pane" data-pcs-pane="ticket" role="tabpanel">
-  <div class="pcs-card">
-    <div class="pcs-card-head"><div><span class="pcs-card-kicker">SOC</span><h2>Ticket che citano l'account</h2></div></div>
-    <ul class="pcs-reasons">{% for t in s.ticket %}<li><a href="{% url 'security:case_detail' t.pk %}"><span>#{{ t.pk }} · {{ t.title }} <small class="sec-muted">{{ t.get_status_display }} · {{ t.updated_at|date:"d/m/Y" }}</small></span></a></li>{% empty %}<li class="pcs-empty">Nessun ticket del SOC con l'account o il nome nel titolo o nella descrizione.</li>{% endfor %}</ul>
-    {% if s.ticket|length == 10 %}<p class="pcs-note">I 10 più recenti.</p>{% endif %}
-  </div>
+{# ── Segnalazioni ────────────────────────────────────────────────────────────────────────── #}
+<section class="pcs-pane" data-pcs-pane="segnalazioni" role="tabpanel">
+  {% include "security/schede/_segnalazioni.html" with g=s.segnalazioni titolo="Segnalazioni che lo riguardano" id_riquadro="pu-segnalazioni" %}
 </section>
 
 {# ── Storico delle modifiche nel SOC ─────────────────────────────────────────────────────── #}

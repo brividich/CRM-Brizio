@@ -5,7 +5,16 @@ import ipaddress
 from django import forms
 
 from . import regole
-from .models import AmministratoreSistema, ApparatoInfra, FonteLog, Impostazioni, Indagine, VerificaAnnuale
+from .models import (
+    AmministratoreSistema,
+    ApparatoInfra,
+    FonteLog,
+    Impostazioni,
+    Indagine,
+    InvioReport,
+    ProvaRipristino,
+    VerificaAnnuale,
+)
 
 
 class _Data(forms.DateInput):
@@ -18,13 +27,19 @@ class _Data(forms.DateInput):
 class ImpostazioniForm(forms.ModelForm):
     class Meta:
         model = Impostazioni
-        fields = ["attivo", "conservazione_mesi", "cartella_archivio", "copia_cartella", "copia_sharepoint",
+        fields = ["attivo", "conservazione_mesi", "conservazione_accessi_mesi", "conservazione_riservati_mesi",
+                  "conservazione_apparati_mesi", "conservazione_consultazioni_mesi", "cartella_archivio", "copia_cartella", "copia_sharepoint",
                   "syslog_attivo", "syslog_indirizzo", "syslog_porta", "syslog_tcp", "orario_inizio", "orario_fine",
-                  "controlli_lavoratori_ok", "controlli_lavoratori_nota", "account_raccoglitori"]
+                  "controlli_lavoratori_ok", "controlli_lavoratori_nota", "account_raccoglitori", "ricevuta_destinatari"]
         labels = {
             "attivo": "Raccolta accesa",
             "account_raccoglitori": "Account dei raccoglitori di log",
-            "conservazione_mesi": "Conservazione (mesi)",
+            "ricevuta_destinatari": "Ricevuta settimanale dei sigilli a",
+            "conservazione_mesi": "Amministratori (mesi)",
+            "conservazione_accessi_mesi": "Accessi (mesi)",
+            "conservazione_riservati_mesi": "Riservati: file, stampe, USB (mesi)",
+            "conservazione_apparati_mesi": "Apparati (mesi)",
+            "conservazione_consultazioni_mesi": "Consultazioni del registro (mesi)",
             "cartella_archivio": "Cartella dell'archivio",
             "copia_cartella": "Seconda copia su cartella di rete",
             "copia_sharepoint": "Seconda copia su SharePoint (cartella dell'audit)",
@@ -38,7 +53,12 @@ class ImpostazioniForm(forms.ModelForm):
             "controlli_lavoratori_nota": "Riferimento (documento, data, chi ha verificato)",
         }
         help_texts = {
-            "conservazione_mesi": "Minimo 6 mesi (Garante). Consigliati 12: coprono la verifica annuale.",
+            "conservazione_mesi": "Accessi e operazioni degli amministratori di sistema. Minimo 6 mesi (Garante), "
+                                  "non riducibile. Consigliati 12: coprono la verifica annuale.",
+            "conservazione_accessi_mesi": "Accessi, uscite e tentativi falliti degli altri utenti. Minimo 1 mese.",
+            "conservazione_riservati_mesi": "Solo per un'indagine su un furto rilevato. Minimo 1 mese.",
+            "conservazione_apparati_mesi": "Syslog degli apparati senza un account riconosciuto. Minimo 1 mese.",
+            "conservazione_consultazioni_mesi": "Chi ha consultato, esportato o configurato il registro. Minimo 12 mesi.",
             "cartella_archivio": "Vuota = cartella privata del portale. Su un altro disco del server, non su una share. "
                                  "Cambiandola, il raccoglitore porta lui i file nella cartella nuova (deve poterci scrivere).",
             "copia_cartella": "Es. \\\\nas\\registro-log. L'account del raccoglitore deve poterci scrivere.",
@@ -47,21 +67,68 @@ class ImpostazioniForm(forms.ModelForm):
                                        "sull'attività dei lavoratori (art. 4 L. 300/1970, GDPR). Verificare con il DPO "
                                        "informativa, regolamento informatico ed eventuale accordo sindacale.",
             "controlli_lavoratori_nota": "Es. «Regolamento IT rev. 3 del 10/11/2026, parere DPO».",
+            "ricevuta_destinatari": "Ogni lunedì l'elenco dei sigilli della settimana: persone che non amministrano i "
+                                    "server (direzione, DPO, RDD), indirizzi separati da virgola. Gli amministratori "
+                                    "di sistema vengono rifiutati.",
             "account_raccoglitori": "Es. svc-businesslog, svc-registro (separati da virgola). Sono i programmi che leggono "
                                     "i registri di tutti i server ogni pochi minuti: i loro accessi restano nell'archivio "
                                     "ma non riempiono gli «accessi degli amministratori», e lo svuotamento del registro fatto "
                                     "da loro non è un allarme. L'account con cui gira questo raccoglitore vale già.",
         }
-        widgets = {"orario_inizio": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
+        widgets = {"ricevuta_destinatari": forms.Textarea(attrs={"rows": 2}),
+                   "orario_inizio": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
                    "orario_fine": forms.TimeInput(attrs={"type": "time"}, format="%H:%M")}
 
-    def clean_conservazione_mesi(self):
-        mesi = self.cleaned_data["conservazione_mesi"]
-        if mesi < 6:
-            raise forms.ValidationError("Il provvedimento del Garante chiede almeno 6 mesi.")
-        if mesi > 120:
-            raise forms.ValidationError("Al massimo 120 mesi.")
+    CAMPI_FLUSSI_FACOLTATIVI = ("conservazione_accessi_mesi", "conservazione_riservati_mesi",
+                                "conservazione_apparati_mesi", "conservazione_consultazioni_mesi")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for nome in self.CAMPI_FLUSSI_FACOLTATIVI:
+            self.fields[nome].required = False  # vuoto = resta il valore salvato
+
+    def _mesi_flusso(self, codice: str) -> int:
+        from . import flussi
+
+        f = flussi.FLUSSI[codice]
+        mesi = self.cleaned_data.get(f.campo)
+        if mesi is None:
+            return getattr(self.instance, f.campo, None) or f.predefinito
+        if mesi < f.minimo:
+            if codice == flussi.ADS:
+                raise forms.ValidationError("Il provvedimento del Garante chiede almeno 6 mesi.")
+            raise forms.ValidationError(f"Almeno {f.minimo} mes{'e' if f.minimo == 1 else 'i'} per questo flusso.")
+        if mesi > flussi.MASSIMO_MESI:
+            raise forms.ValidationError(f"Al massimo {flussi.MASSIMO_MESI} mesi.")
         return mesi
+
+    def clean_conservazione_mesi(self):
+        return self._mesi_flusso("ads")
+
+    def clean_conservazione_accessi_mesi(self):
+        return self._mesi_flusso("accessi")
+
+    def clean_conservazione_riservati_mesi(self):
+        return self._mesi_flusso("riservati")
+
+    def clean_conservazione_apparati_mesi(self):
+        return self._mesi_flusso("apparati")
+
+    def clean_conservazione_consultazioni_mesi(self):
+        return self._mesi_flusso("consultazioni")
+
+    def clean_ricevuta_destinatari(self):
+        from .ricevute import indirizzi_di_amministratori, indirizzi_non_validi, leggi_indirizzi
+
+        indirizzi = leggi_indirizzi(self.cleaned_data.get("ricevuta_destinatari") or "")
+        errati = indirizzi_non_validi(indirizzi)
+        if errati:
+            raise forms.ValidationError(f"Indirizzi non validi: {', '.join(errati)}.")
+        ads = indirizzi_di_amministratori(indirizzi)
+        if ads:
+            raise forms.ValidationError(f"{', '.join(ads)}: sono amministratori di sistema e non possono ricevere la "
+                                        "ricevuta che controlla il loro operato. Scegliere direzione, DPO o RDD.")
+        return ", ".join(indirizzi)
 
     def clean_syslog_indirizzo(self):
         v = (self.cleaned_data.get("syslog_indirizzo") or "0.0.0.0").strip()
@@ -81,14 +148,15 @@ class ImpostazioniForm(forms.ModelForm):
 class FonteForm(forms.ModelForm):
     class Meta:
         model = FonteLog
-        fields = ["nome", "tipo", "ruolo", "host", "ou_pc", "indirizzi_ip", "canali", "eventi", "silenzio_max_ore", "attiva",
-                  "audit_file", "cartelle_file", "audit_stampe", "stampe_nomi", "audit_usb"]
+        fields = ["nome", "tipo", "ruolo", "host", "ou_pc", "indirizzi_ip", "canali", "eventi", "audit_sql", "audit_kerberos",
+                  "silenzio_max_ore", "attiva", "audit_file", "cartelle_file", "audit_stampe", "stampe_nomi", "audit_usb"]
         labels = {
             "nome": "Nome", "tipo": "Come arrivano i log", "ruolo": "Che cos'è", "host": "Server da leggere",
             "ou_pc": "Unità organizzativa dei PC", "indirizzi_ip": "Indirizzi da cui arrivano i messaggi",
             "canali": "Registri da leggere", "eventi": "Cosa leggere", "silenzio_max_ore": "Avvisa se muta per più di (ore)",
             "attiva": "Attiva", "audit_file": "Accessi ai file", "cartelle_file": "Cartelle sorvegliate",
             "audit_stampe": "Stampe", "stampe_nomi": "Registra anche il nome del documento", "audit_usb": "Dispositivi USB",
+            "audit_sql": "Server SQL: accessi a SQL Server", "audit_kerberos": "Biglietti Kerberos rifiutati (4769)",
         }
         help_texts = {
             "host": "Solo per «Server Windows»: nome (es. DC01) o indirizzo IP.",
@@ -105,6 +173,11 @@ class FonteForm(forms.ModelForm):
             "audit_stampe": "Registro PrintService/Operational, evento 307: sul server di stampa e, per le stampanti "
                             "collegate direttamente, sui PC.",
             "stampe_nomi": "Spento = il titolo del documento non viene salvato nemmeno nell'archivio.",
+            "audit_sql": "Legge anche il registro Application: accessi non riusciti (18456, con il motivo), accessi di sa e "
+                         "degli amministratori, SQL Server Audit (33205). Su SQL Server: «Controllo accessi» almeno sugli "
+                         "accessi non riusciti.",
+            "audit_kerberos": "Solo controller di dominio, solo gli errori. Spento di serie: utile per cercare servizi mal "
+                              "configurati o tentativi di attacco ai biglietti, ma rumoroso.",
             "audit_usb": "Chiavette e dischi collegati (6416, Partition/Diagnostic 1006) e file copiati, aperti o "
                          "eliminati sulle unità rimovibili (4663, «Controlla Archivio rimovibile»).",
         }
@@ -126,6 +199,15 @@ class FonteForm(forms.ModelForm):
     def clean(self):
         dati = super().clean()
         tipo = dati.get("tipo")
+        if tipo in FonteLog.TIPI_VIRTUALI:
+            # Microsoft 365 e portale: le righe le porta il portale, niente da leggere né da configurare qui.
+            altra = FonteLog.objects.filter(tipo=tipo).exclude(pk=self.instance.pk).first()
+            if altra:
+                self.add_error("tipo", f"C'è già la fonte «{altra.nome}» di questo tipo: basta una.")
+            for campo in ("audit_file", "audit_stampe", "stampe_nomi", "audit_usb", "audit_sql", "audit_kerberos"):
+                dati[campo] = "" if campo == "audit_file" else False
+            dati["cartelle_file"], dati["host"], dati["indirizzi_ip"] = "", "", ""
+            return dati
         riservati = dati.get("audit_file") or dati.get("audit_stampe") or dati.get("audit_usb")
         if riservati and not Impostazioni.corrente().controlli_lavoratori_ok:
             raise forms.ValidationError(
@@ -221,3 +303,50 @@ class VerificaForm(forms.ModelForm):
         labels = {"eseguita_il": "Verifica eseguita il", "eseguita_da": "Da (nome e ruolo)", "esito": "Esito",
                   "rilievi": "Rilievi", "azioni": "Azioni decise"}
         widgets = {"eseguita_il": _Data(), "rilievi": forms.Textarea(attrs={"rows": 3}), "azioni": forms.Textarea(attrs={"rows": 3})}
+
+
+class ProvaRipristinoForm(forms.ModelForm):
+    class Meta:
+        model = ProvaRipristino
+        fields = ["eseguita_il", "cosa", "esito", "nota"]
+        labels = {"eseguita_il": "Eseguita il", "cosa": "Cosa è stato ripristinato", "esito": "Esito",
+                  "nota": "Come è andata"}
+        widgets = {"eseguita_il": _Data()}
+        help_texts = {"nota": "Es. «giorno 14/10 ripristinato dal NAS in una cartella di prova, verifica del sigillo riuscita»."}
+
+    def clean_eseguita_il(self):
+        from django.utils import timezone
+
+        valore = self.cleaned_data["eseguita_il"]
+        if valore > timezone.localdate():
+            raise forms.ValidationError("La data non può essere nel futuro.")
+        return valore
+
+
+class InvioReportForm(forms.ModelForm):
+    """Invio programmato di un report: acceso, frequenza, formato, destinatari (Report › Invio programmato)."""
+
+    class Meta:
+        model = InvioReport
+        fields = ["attivo", "frequenza", "formato", "destinatari"]
+        labels = {"attivo": "Acceso", "frequenza": "Frequenza", "formato": "Formato", "destinatari": "Destinatari"}
+
+    def clean_formato(self):
+        from . import reportistica
+
+        formato = self.cleaned_data["formato"]
+        formati = reportistica.PER_CODICE[self.instance.codice].formati
+        return formato if formato in formati else formati[0]
+
+    def clean(self):
+        from . import reportistica
+
+        dati = super().clean()
+        validi, scartati = reportistica.destinatari_invio(self.instance.codice, dati.get("destinatari", ""))
+        if scartati:
+            perche = ("non validi o di amministratori di sistema" if reportistica.PER_CODICE[self.instance.codice].controlla_ads
+                      else "non validi")
+            self.add_error("destinatari", f"Indirizzi {perche}: {', '.join(scartati)}.")
+        if dati.get("attivo") and not validi:
+            self.add_error("destinatari", "Per accendere l'invio serve almeno un destinatario.")
+        return dati

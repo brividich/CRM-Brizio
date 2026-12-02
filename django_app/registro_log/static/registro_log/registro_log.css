@@ -151,3 +151,26 @@ body.theme-dark .soc-module .rl-barra.rl-ko .rl-barra-v { background: var(--dang
 .soc-module .rl-filtri select.rl-select-largo { min-width: 220px; }
 .soc-module .rl-percorso { display: block; margin-top: 6px; font-size: var(--fs-xs, 12px); color: var(--text-mid); word-break: break-all; }
 .soc-module .rl-filtri .ts-wrapper { min-width: 220px; }
+/* Consulta (PROGETTO §5): ricerca unica, Indagini a destra, export del risultato */
+.soc-module .rl-consulta-testa { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between; }
+.soc-module .rl-consulta-testa .rl-cerca { flex: 1 1 520px; margin-bottom: 0; }
+.soc-module .rl-scarica { display: inline-flex; gap: 6px; margin-left: auto; align-items: center; }
+.soc-module .rl-filtri-attivi { margin: -4px 0 10px; }
+/* Panoramica: «Il registro è a norma?» su due colonne; «Da guardare» con la spiegazione apribile */
+.soc-module .rl-semaforo { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); column-gap: 24px; }
+.soc-module details.rl-aiuto.rl-fatto { display: inline-block; margin-top: 0; }
+.soc-module details.rl-aiuto.rl-fatto summary { color: var(--text); }
+body.theme-dark .soc-module details.rl-aiuto.rl-fatto summary { color: var(--text); }
+/* Ritocchi visti a video (02/12) */
+.soc-module details.rl-pannello-apribile > summary { position: relative; padding-right: 92px; }
+.soc-module details.rl-pannello-apribile > summary::after { content: "Apri ▾"; position: absolute; right: 0; top: 50%; transform: translateY(-50%); font-size: 12px; font-weight: 600; color: var(--primary-mid); }
+.soc-module details.rl-pannello-apribile[open] > summary::after { content: "Chiudi ▴"; }
+.soc-module details.rl-pannello-apribile > summary:hover::after { text-decoration: underline; }
+.soc-module .rl-requisiti td .sec-badge, .soc-module .sec-badge.rl-nowrap { white-space: nowrap; }
+.soc-module .sec-kpi-grid.rl-kpi-6 { grid-template-columns: repeat(6, minmax(140px, 1fr)); }
+@media (max-width: 1300px) { .soc-module .sec-kpi-grid.rl-kpi-6 { grid-template-columns: repeat(3, minmax(140px, 1fr)); } }
+.soc-module #rl-laterale { align-self: start; }
+@media (hover: hover) {
+  .soc-module .rl-catalogo tbody tr [data-silenzia] { opacity: 0; transition: opacity .12s; }
+  .soc-module .rl-catalogo tbody tr:hover [data-silenzia], .soc-module .rl-catalogo tbody tr:focus-within [data-silenzia] { opacity: 1; }
+}

@@ -112,7 +112,7 @@ def check_registro_log():
         details["spazio_libero_mb"] = spazio
         if spazio < 1024:
             return _result(name, STATUS_FAIL, f"Disco dell'archivio del Registro accessi quasi pieno: {spazio} MB liberi.", details)
-    rotti = SigilloGiorno.objects.filter(verifica_ok=False).count()
+    rotti = SigilloGiorno.objects.filter(verifica_ok=False).values("giorno").distinct().count()
     if rotti:
         return _result(name, STATUS_FAIL, f"Archivio del Registro accessi non integro in {rotti} giorni.", details)
     if b["stato"] and b["stato"].errore:

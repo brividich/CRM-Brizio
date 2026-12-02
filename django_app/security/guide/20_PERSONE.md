@@ -1,10 +1,10 @@
 # Persone: utenti e gruppi di Microsoft 365
 
-La voce **Persone** del SOC raccoglie in una scheda tutto quello che il portale sa di un account: Microsoft 365, anagrafica, PC, accessi, gruppi mail, ticket. Le pagine sono tre: **Utenti**, **Gruppi mail**, **Modifiche ai gruppi**.
+La voce **Persone e accessi** del SOC raccoglie in una scheda tutto quello che il portale sa di un account: Microsoft 365, anagrafica, PC, accessi, gruppi mail, segnalazioni. Le pagine sono **Utenti**, **Gruppi mail** (con le **Modifiche ai gruppi**), **Account AD** (vedi [Registro accessi](/soc/docs/18-registro-accessi/#account-ad)) e la scorciatoia **Accessi VPN**.
 
 ## Da dove arrivano i dati
 
-La lettura automatica **«Utenti e gruppi Microsoft 365»** gira ogni mattina alle **06:35** (Impostazioni › Letture automatiche, dove c'è anche «Esegui ora»). Chi configura il SOC ha il pulsante **«Aggiorna ora da Microsoft 365»** in cima a Utenti e Gruppi mail.
+La lettura automatica **«Utenti e gruppi Microsoft 365»** gira ogni mattina alle **06:35** (Impostazioni › Salute dei dati › Letture automatiche, dove c'è anche «Esegui ora»). Chi configura il SOC ha il pulsante **«Aggiorna ora da Microsoft 365»** in cima a Utenti e Gruppi mail.
 
 Legge da Microsoft Graph, in sola lettura:
 
@@ -40,14 +40,17 @@ Le sezioni:
 - **Uscita** (solo per gli ex dipendenti): i nove controlli dell'uscita, ognuno con la situazione letta dai dati: account Microsoft 365 disabilitato, nessun accesso dopo la cessazione, licenze liberate, tolto dai gruppi, nessun inoltro all'esterno, account di Active Directory disabilitato, nessun accesso VPN dopo la cessazione, PC restituiti (nessun PC Intune a suo nome), asset restituiti. «Fatto» si accende da solo; chi configura il SOC può segnare **Fatto** o **Non serve** per quello che i dati non vedono (per esempio una casella lasciata attiva per il responsabile) e **Riapri**. In Panoramica un avviso dice quanti controlli mancano.
 - **Gruppi**: gruppi di cui è membro diretto, gruppi **ereditati** tramite un gruppo annidato, gruppi di cui è **proprietario**, entrate e uscite dai gruppi.
 - **Dispositivi e dotazioni**: PC di Intune di cui è utente principale (conformità, BitLocker, ultima sincronizzazione), asset assegnati alla persona, licenze software assegnate per nome.
-- **Accessi**: ora esatta dell'ultimo accesso a Microsoft 365 e data della lettura, account di Active Directory (stato, ultimo accesso al dominio, password, gruppi privilegiati), accessi VPN degli ultimi 30 giorni.
-- **Ticket**: ticket del SOC che citano l'account o il nome.
+- **Accessi**:
+  - **Dove è entrato** (dal Registro accessi, ultimi 7 giorni): riquadri **Accessi**, **Con privilegi**, **Fuori orario**, **Non riusciti** e le prime 10 righe per sistema (contati fino a 500), «Apri nel registro». Si cercano tutti gli account della persona: UPN, nome prima della @, mail, alias interi, account AD (i nomi cercati sono scritti sopra i riquadri).
+  - **Accessi a Microsoft 365** (ultimi 30 giorni): **Ultimo accesso** con la data della lettura, **Accessi**, **Non riusciti**, **Paesi**, e l'elenco dei singoli accessi (quando, app, da dove, IP, esito). Gli accessi si salvano solo con **«Segnala gli accessi sospetti a Microsoft 365»** acceso in Impostazioni (serve AuditLog.Read.All) e si tengono 30 giorni.
+  - Account di Active Directory (stato, ultimo accesso al dominio, password, gruppi privilegiati) e accessi VPN degli ultimi 30 giorni.
+- **Segnalazioni**: **Segnalazioni che lo riguardano**, collegate per account o UPN (non più cercate nel testo): riquadri **Alert** (ultimi 180 giorni), **Ticket** e **Incidenti**, i 10 più recenti per tipo (si contano fino a 200 per tipo).
 - **Storico**: chi ha aperto o cambiato la scheda (audit del portale).
 - **Gestione** (chi configura il SOC): tipo di account, persona dell'anagrafica (automatica, nessuna o scelta a mano), responsabile, etichette, note. La lettura da Microsoft non le cambia mai.
 
 Le modifiche all'account in Microsoft 365 (disabilitarlo, cambiare licenze o gruppi) si fanno dall'interfaccia di amministrazione Microsoft: il SOC le legge al giro successivo.
 
-**Si arriva alla scheda anche da**: il nome dell'utente nella scheda PC e nella colonna Utente di Dispositivi, il pannello di un utente negli Accessi VPN, Registro accessi › Persona o PC («Scheda utente»), la scheda del dipendente in Anagrafica (riquadro «Account Microsoft 365»), la ricerca del SOC e «Cerca o vai a…» (Ctrl+K).
+**Si arriva alla scheda anche da**: il nome dell'utente nella scheda PC e nella colonna Utente di Dispositivi, il pannello di un utente negli Accessi VPN, Registro accessi › Consulta («Scheda utente» nella giornata di un account), la scheda del dipendente in Anagrafica (riquadro «Account Microsoft 365»), la ricerca del SOC e «Cerca o vai a…» (Ctrl+K).
 
 ## Gruppi mail
 
@@ -78,4 +81,4 @@ Chi è entrato o uscito da un gruppo, visto confrontando una lettura con la prec
 
 ## Permessi
 
-Vede le pagine chi vede il Security Center. Tipo, responsabile, etichette, note e abbinamento all'anagrafica solo chi ha il permesso di configurazione del SOC. Ogni apertura della scheda, modifica ed export resta nell'audit del portale.
+Vede le pagine chi vede il Security Center. Il riquadro **Dove è entrato**, l'elenco dei singoli **accessi a Microsoft 365** e gli alert su file e chiavette USB della persona si vedono solo con l'azione **«Consultare il registro accessi»**; ogni volta che qualcuno li vede resta tra le consultazioni del Registro accessi (Attività della raccolta › Consultazioni, «Riquadro del registro visto nella scheda PC o persona») e nel flusso sigillato «Consultazioni». Tipo, responsabile, etichette, note e abbinamento all'anagrafica solo chi ha il permesso di configurazione del SOC. Ogni apertura della scheda, modifica ed export resta nell'audit del portale.

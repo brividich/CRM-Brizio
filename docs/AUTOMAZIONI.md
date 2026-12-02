@@ -4,7 +4,7 @@
 > Fonte unica: `django_app/automazioni/schedules.py`. **Non modificare a mano**:
 > si rigenera identico a ogni aggiunta di un'automazione (e a ogni deploy via `setup_q_schedules`).
 
-**Totale automazioni disponibili:** 125
+**Totale automazioni disponibili:** 128
 
 Ogni automazione è un task periodico gestito da django-q2 e può essere **disattivata** dalla Centrale di comando (Monitoring → ScheduleControl) senza toccare il codice.
 
@@ -653,6 +653,24 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Quando gira:** ogni 60 minuti
 - **Task eseguito:** `registro_log.tasks.run_infra`
 - **Cosa fa:** Registro accessi — stato di ESXi/vCenter e iLO/iDRAC (sola lettura, solo ultima fotografia).
+
+### `registro_log_report`
+
+- **Quando gira:** ogni giorno, alle 06:40
+- **Task eseguito:** `registro_log.tasks.run_report_programmati`
+- **Cosa fa:** Registro accessi — invio programmato dei report (Report › Invio programmato, spento di serie): l'ultimo periodo chiuso di ogni invio acceso, poi via i file dei report oltre la conservazione.
+
+### `registro_log_ricevuta`
+
+- **Quando gira:** ogni lun, alle 07:00
+- **Task eseguito:** `registro_log.tasks.run_ricevuta`
+- **Cosa fa:** Registro accessi — ricevuta settimanale dei sigilli via mail a destinatari che non sono amministratori di sistema (Impostazioni del registro). Senza destinatari non fa nulla.
+
+### `registro_log_riepiloghi`
+
+- **Quando gira:** ogni giorno, alle 03:20
+- **Task eseguito:** `registro_log.tasks.run_riepiloghi`
+- **Cosa fa:** Registro accessi — riepiloghi mensili calcolati dall'archivio sigillato (verifica annuale degli amministratori): i mesi chiusi mancanti, al massimo due per notte.
 
 ### `scadenzario_avvisi_attivita`
 

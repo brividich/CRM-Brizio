@@ -527,8 +527,8 @@ def _v_8_15(dal, al):
     ieri = min(al, timezone.localdate() - timedelta(days=1))
     attesi = max(0, (ieri - dal).days + 1)
     sigilli = SigilloGiorno.objects.filter(giorno__range=(dal, ieri))
-    presenti = sigilli.count()
-    rotti = list(sigilli.filter(verifica_ok=False).values_list("giorno", flat=True))
+    presenti = sigilli.values("giorno").distinct().count()  # un giorno = tutti i suoi flussi
+    rotti = sorted(set(sigilli.filter(verifica_ok=False).values_list("giorno", flat=True)))
     da, a = _istanti(dal, al)
     inter = Interruzione.objects.filter(dal__range=(da, a))
     n_inter = inter.count()

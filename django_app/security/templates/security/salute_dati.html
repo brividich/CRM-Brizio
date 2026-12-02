@@ -1,0 +1,40 @@
+{% extends "security/_base_soc.html" %}
+{# Impostazioni › Salute dei dati: services/salute_dati.py. Una riga per fonte: letture, lavori, caselle, carica report, fonti del registro. #}
+
+{% block title %}Salute dei dati | Security Center AI{% endblock %}
+{% block page_marker %}Impostazioni{% endblock %}
+{% block page_title %}Salute dei dati{% endblock %}
+
+{% block soc_content %}
+<section class="sec-grid sec-kpi-grid">
+  <a class="sec-panel sec-kpi-card sec-card-link" href="?filtro=da_guardare"><span class="sec-kpi-label">Da sistemare o guardare</span><strong class="sec-kpi-value{% if conta.ko %} critical{% elif conta.attenzione %} warning{% endif %}">{{ conta.da_guardare }}</strong><span class="sec-kpi-delta">{{ conta.ko }} da sistemare</span></a>
+  <div class="sec-panel sec-kpi-card"><span class="sec-kpi-label">Regolari</span><strong class="sec-kpi-value">{{ conta.ok }}</strong><span class="sec-kpi-delta">su {{ conta.totale }} fonti</span></div>
+  <a class="sec-panel sec-kpi-card sec-card-link" href="?filtro=spenta"><span class="sec-kpi-label">Spente</span><strong class="sec-kpi-value">{{ conta.spenta }}</strong><span class="sec-kpi-delta">si accendono in Avvisi e automatismi</span></a>
+</section>
+
+<section class="sec-panel" style="margin-top: 12px;">
+  <div class="sec-chip-row" aria-label="Quali fonti">
+    {% for chip in chips %}<a class="sec-chip{% if chip.active %} is-active{% endif %}{% if not chip.count %} is-empty{% endif %}" href="{{ chip.url }}"{% if chip.active %} aria-current="true"{% endif %}>{{ chip.label }} <strong>{{ chip.count }}</strong></a>{% endfor %}
+    <span class="sec-muted sec-small" style="margin-left:auto">aggiornata alle {{ ora|time:"H:i" }}{% if not con_registro %} · senza le fonti del Registro accessi (serve il permesso di consultarlo){% endif %}</span>
+  </div>
+  {% if righe %}
+  <div class="sec-table-wrap">
+    <table class="sec-table sec-table-compact">
+      <thead><tr><th>Fonte</th><th>Tipo</th><th>Stato</th><th>Ultimo dato</th><th>Prossimo giro</th></tr></thead>
+      <tbody>
+      {% for r in righe %}
+        <tr>
+          <td class="sec-title-cell">{% if r.url %}<a href="{{ r.url }}"><strong>{{ r.nome }}</strong></a>{% else %}<strong>{{ r.nome }}</strong>{% endif %}<small>{{ r.frase|truncatechars:200 }}</small></td>
+          <td>{{ r.tipo }}{% if r.gruppo %}<small class="sec-muted" style="display:block">{{ r.gruppo }}</small>{% endif %}</td>
+          <td><span class="sec-badge {{ r.badge }}">{{ r.esito_label }}</span></td>
+          <td class="sec-nowrap" data-sort-value="{{ r.ultimo|date:'U' }}">{% if r.ultimo %}<span title="{{ r.ultimo|date:'d/m/Y H:i' }}">{{ r.ultimo|timesince:ora }} fa</span>{% else %}—{% endif %}</td>
+          <td class="sec-nowrap">{% if r.prossimo %}{{ r.prossimo|date:"d/m H:i" }}{% else %}—{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="sec-empty">Nessuna fonte con questo filtro.</p>{% endif %}
+  <p class="sec-muted sec-small" style="margin-top:8px">Il dettaglio di ogni giro e la mappa dei 14 giorni sono in <a href="{% url 'security:battito' %}">Battito del SOC</a>; i giri si fanno ripartire da <a href="{% url 'security:letture' %}">Letture automatiche</a>.</p>
+</section>
+{% endblock %}

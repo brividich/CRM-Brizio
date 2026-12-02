@@ -139,11 +139,13 @@ class WorkPagesTests(_Base):
         SecurityRemediationTicket.objects.create(source=self.source, title="Ticket mio", assignee=self.user, dedup_hash="t1")
         SecurityRemediationTicket.objects.create(source=self.source, title="Ticket di nessuno", dedup_hash="t2")
         inc_svc.create_incident(self.user, title="Incidente mio", owner=self.user, is_significant=True)
-        page = self.client.get(reverse("security:my_work"))
+        # «Tutto ciò che è aperto» ora è Segnalazioni › Da gestire con le aperte: tutto il team, nessun filtro per persona
+        page = self.client.get(reverse("security:my_work"), follow=True)
+        self.assertEqual(page.redirect_chain[0][0], reverse("security:segnalazioni") + "?stato=aperte")
         self.assertContains(page, "Ticket mio")
-        self.assertContains(page, "Ticket di nessuno")  # «Da fare» e' di tutto il team
+        self.assertContains(page, "Ticket di nessuno")
         self.assertContains(page, "Incidente mio")
-        self.assertContains(page, "3 cose da fare")
+        self.assertEqual(page.context["righe_totali"], 3)
 
     def test_search_groups(self):
         SecurityAlert.objects.create(source=self.source, title="Malware su PC-CERCA-01", severity=Severity.HIGH, status=Status.OPEN, dedup_hash="s1")

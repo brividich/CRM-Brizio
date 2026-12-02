@@ -19,27 +19,5 @@
   <span class="sec-muted kpi-period">{{ start|date:"d/m/Y" }} – {{ end|date:"d/m/Y" }} · confronto con i {{ days }} giorni precedenti</span>
 </form>
 
-{% for domain in domains %}
-  <section class="kpi-domain">
-    <div class="sec-section-head"><h2>{{ domain.title }}</h2><span class="sec-badge">{{ domain.tiles|length }}</span></div>
-    <div class="kpi-tiles">
-      {% for t in domain.tiles %}
-        <a class="kpi-tile" href="{% url 'security:kpi_detail' t.name %}?giorni={{ days }}&amp;al={{ end|date:'Y-m-d' }}" title="Apri il dettaglio: andamento e report di origine">
-          <span class="kpi-label">{{ t.name|metric_label }}</span>
-          <strong class="kpi-value">{{ t.value|metric_value:t.name }}</strong>
-          <span class="kpi-delta">{% if t.delta is not None %}{% if t.delta > 0 %}▲{% elif t.delta < 0 %}▼{% endif %} {{ t.delta|metric_delta:t.name }}{% else %}nessun confronto{% endif %}</span>
-          {% if t.spark %}<svg class="kpi-spark" viewBox="0 0 120 32" aria-hidden="true"><polyline points="{{ t.spark }}"></polyline></svg>{% endif %}
-          <span class="kpi-foot">{% if t.last_value %}ultimo valore{% else %}totale del periodo{% endif %}</span>
-        </a>
-      {% endfor %}
-    </div>
-  </section>
-{% empty %}
-  <section class="sec-panel sec-empty">Nessun KPI nel periodo {{ start|date:"d/m/Y" }} – {{ end|date:"d/m/Y" }}: arrivano dai report letti dalle caselle mail.</section>
-{% endfor %}
-
-<section class="sec-panel" style="margin-top: 16px;">
-  <div class="sec-section-head"><h2>Eventi e alert</h2><span class="sec-muted">ultimi {{ trend.days|length }} giorni fino al {{ end|date:"d/m/Y" }}</span></div>
-  {% include "security/partials/trend_chart.html" %}
-</section>
+{% include "security/partials/kpi_corpo.html" %}
 {% endblock %}

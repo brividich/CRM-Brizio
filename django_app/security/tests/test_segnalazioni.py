@@ -69,8 +69,8 @@ class SegnalazioniTests(TestCase):
         self.client.force_login(outsider)
         self.assertNotEqual(self.client.get(reverse("security:segnalazioni")).status_code, 200)
 
-    def test_menu_ha_la_scheda_tutte(self):
+    def test_menu_ha_la_scheda_da_gestire(self):
         page = self.client.get(reverse("security:alerts_list")).content.decode()
         sub = page.split('<nav class="soc-subnav"', 1)[1].split("</nav>", 1)[0]
-        self.assertIn(">Tutte</a>", sub)
+        self.assertIn('aria-current="page">Da gestire</a>', sub)
         self.assertIn(reverse("security:segnalazioni"), sub)

@@ -78,10 +78,19 @@ APP_INFO: dict[str, tuple[str, str, str]] = {
                  "del rischio ISO 27001 8.8 in security_securityaccettazionerischio), incidenti, backup; ISO 27001: riesame "
                  "degli incidenti e azioni correttive (security_securityincidentreview, security_securitycorrectiveaction), catena di custodia "
                  "delle evidenze (security_securityevidencecustody), prove di ripristino dei backup (security_backuprestoretest), "
-                 "pacchetti mensili di evidenze (security_securitypacchettoiso, PDF nello storage privato); aggiornamenti KB installati letti da WatchGuard (security_watchguardaggiornamento) e fotografia notturna dell'indice di postura dei PC (security_posturagiorno)"),
+                 "pacchetti mensili di evidenze (security_securitypacchettoiso, PDF nello storage privato); aggiornamenti KB installati letti da WatchGuard (security_watchguardaggiornamento) e fotografia notturna dell'indice di postura dei PC (security_posturagiorno); "
+                 "account e UPN collegati ai ticket per le segnalazioni della scheda persona (security_soggettoticket) e singoli accessi a "
+                 "Microsoft 365 letti da Graph signIns (security_accessom365: dati personali minimi, app, Paese, città, IP, esito, tenuti 30 giorni, "
+                 "visibili solo con «Consultare il registro accessi»)"),
     "registro_log": ("Sicurezza informatica", "#991b1b", "Registro accessi: log dei server (indice), PC del dominio letti, sigilli giornalieri dell'archivio, "
                      "interruzioni, account AD, amministratori di sistema, verifiche annuali, stato ESXi/iLO, diario della raccolta, "
-                     "operazioni di manutenzione, regole di silenzio del catalogo. "
+                     "operazioni di manutenzione, regole di silenzio del catalogo. Archivio a flussi: registro_log_eventoregistro.flusso, "
+                     "registro_log_sigillogiorno con flusso (unico per giorno e flusso) e ricevuta_il, durate per flusso in "
+                     "registro_log_impostazioni; coda delle consultazioni da scrivere nell'archivio (registro_log_consultazionedaarchiviare), "
+                     "riepiloghi mensili dall'archivio per la verifica annuale (registro_log_riepilogomese), coda delle righe di Microsoft 365 "
+                     "e del portale (registro_log_rigaesterna), Paesi già visti per account (registro_log_paeseaccesso), prove di ripristino "
+                     "(registro_log_provaripristino), report prodotti con impronta e file cifrato in media_private/registro_log/report "
+                     "(registro_log_reportprodotto) e invii programmati dei report (registro_log_invioreport). "
                      "Può stare in un database a parte (REGISTRO_LOG_DB_NAME)"),
     "automazioni": ("Automazioni", "#a78bfa", "Regole, coda eventi, approvazioni, run log, mail inviate"),
 }
@@ -230,7 +239,7 @@ CONNESSIONI_ESTERNE: list[dict] = [
         "chi": "Assenze (lista SharePoint), Ticket MAN (lista «Ticket» del sito CNManutenzioni, in entrambe le direzioni), Rilevazione incidenti (lista SharePoint), KICK-OFF (calendario incontri), Security Center (caselle dei report, "
                "alert di Microsoft Defender con SecurityAlert.Read.All, incidenti con SecurityIncident.Read.All, Secure Score con "
                "SecurityEvents.Read.All, software dei PC dall'API di Defender for Endpoint con Software.Read.All, vulnerabilità per PC con Vulnerability.Read.All e Machine.Read.All (tabella security_defendervulnerabilita); Microsoft Entra ID: account degli ex dipendenti e audit "
-               "amministrativo con User.Read.All e AuditLog.Read.All; SOC › Persone: account, MFA, licenze e gruppi mail con membri e "
+               "amministrativo con User.Read.All e AuditLog.Read.All (directoryAudits e signIns riusati dal Registro accessi, fonte «Microsoft 365 / Entra ID», e salvati 30 giorni in security_accessom365 per la scheda persona); SOC › Persone: account, MFA, licenze e gruppi mail con membri e "
                "proprietari con User.Read.All, AuditLog.Read.All e GroupMember.Read.All, tabelle security_utentem365 e security_gruppom365), Ruoli e permessi (scheda «Account Microsoft 365»), Centrale di comando (stato dei servizi Microsoft 365 con ServiceHealth.Read.All), Scadenzario (calendario Outlook «Scadenze "
                "NOVICROM HUB» delle persone che lo scelgono, Calendars.ReadWrite, tabella core_scadenzaoutlook), Licenze software (abbonamenti "
                "Microsoft 365 con Organization.Read.All e LicenseAssignment.Read.All), Asset IT (PC gestiti da Microsoft Intune con "
@@ -256,12 +265,15 @@ CONNESSIONI_ESTERNE: list[dict] = [
         "cosa": "Il raccoglitore (manage.py registro_log, task RegistroLog_<ambiente>) legge il registro eventi dei server Windows "
                 "con wevtutil (RPC, sola lettura), come BusinessLog anche di tutti i PC del dominio (elenco da AD, tabella "
                 "Postazione), o gli eventi inoltrati (WEF), e riceve syslog in UDP/TCP 514 da ESXi, switch, "
-                "firewall e NAS (solo dagli IP scritti nelle fonti). Tutto in un archivio di file giornalieri sigillati "
+                "firewall, NAS, iLO/iDRAC (solo dagli IP scritti nelle fonti); legge anche il registro Application dei server SQL (se acceso sulla fonte), "
+                "le righe di Microsoft 365 già lette dal SOC da Graph e le operazioni amministrative di core.AuditLog (fonte «NOVICROM HUB»). "
+                "Tutto in un archivio di file giornalieri per flusso (AAAA/MM/<flusso>/), sigillati con HMAC-SHA256 se c'è la chiave "
                 "(cartella privata o scelta nelle impostazioni), copiati su una cartella di rete e/o SharePoint. Ogni 6 ore legge gli "
                 "account di Active Directory via LDAP; ogni ora ESXi/vCenter (pyvmomi) e iLO/iDRAC (Redfish) in sola lettura.",
-        "chi": "SOC → Registro accessi (eventi, amministratori di sistema, account AD, verifica annuale, archivio, server e "
-               "virtualizzazione), alert del SOC «Registro accessi».",
-        "config": "SOC › Registro accessi › «Fonti» (fonti, cartella, conservazione, seconda copia, porta syslog, orario di lavoro); "
+        "chi": "SOC → Registro accessi (Panoramica, Consulta, Report, Conformità), Impostazioni › Raccolta del registro, Persone e accessi › Account AD, "
+               "riquadri delle schede PC e persona, alert del SOC «Registro accessi»; ricevuta settimanale dei sigilli e report programmati via mail.",
+        "config": "SOC › Impostazioni › Raccolta del registro › «Fonti» (fonti, cartella, conservazione per flusso, seconda copia, ricevuta, porta syslog, orario di lavoro); "
+                  "REGISTRO_LOG_CHIAVE_SIGILLO nel config/.env del server (chiave dei sigilli v2, mai nel database); "
                   "apparati ESXi/iLO con password cifrata in «Server e virtualizzazione». Account del raccoglitore nel gruppo "
                   "«Event Log Readers»; porta 514 aperta solo per gli apparati. Facoltativo REGISTRO_LOG_DB_NAME nel .env per il "
                   "database a parte.",

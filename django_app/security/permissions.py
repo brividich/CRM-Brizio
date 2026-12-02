@@ -44,6 +44,17 @@ def can_view_security_center(user):
     return bool(decision.get("allowed"))
 
 
+def can_view_registro_accessi(request):
+    """Chi vede i dati del Registro accessi dentro le schede del SOC (scheda PC, scheda persona).
+
+    Stesso cancello delle pagine del registro: lettura del SOC e, in più, l'azione
+    «Consultare il registro accessi» (``registro_log.permessi.puo_consultare``, R10).
+    """
+    from registro_log.permessi import puo_consultare
+
+    return bool(can_view_security_center(request.user) and puo_consultare(request))
+
+
 def soc_view_required(view):
     """Stesso cancello di lettura dentro la view, per le pagine che si affidavano solo
     all'``ACLMiddleware``: se una rotta /soc/ restasse senza binding o il middleware venisse
