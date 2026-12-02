@@ -62,7 +62,7 @@
   var LABELS = {
     dipendente: "Dipendenti", asset: "Asset", ticket: "Ticket",
     kickoff: "Kickoff", task: "Attività", op: "Ordini di produzione", fai: "Registro FAI", cmm: "Report CMM", smo: "SMO", procedura: "Procedure", dpi: "DPI",
-    processo: "Processi qualificati", sapere: "Sapere", report: "Reportistica", account_m365: "Account Microsoft 365", gruppo_m365: "Gruppi mail"
+    processo: "Processi qualificati", sapere: "Sapere", report: "Report", account_m365: "Account Microsoft 365", gruppo_m365: "Gruppi mail"
   };
 
   var timer = null, seq = 0, sel = -1, nodes = [];
