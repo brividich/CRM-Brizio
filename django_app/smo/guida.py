@@ -146,12 +146,33 @@ SEZIONI: list[dict] = [
         ],
     },
     {
+        "id": "archivio",
+        "titolo": "Archivio cartaceo",
+        "blocchi": [
+            ("p", "Le SMO compilate a mano (MOD.003 scansionati) stanno nella cartella dei disegni: in <P/N>\\SMO (un PDF per "
+                  "scansione, chiamato col programma, es. DM3-0112-R0-2.pdf, le scansioni successive con _1, _2…) e, per le "
+                  "schede più vecchie, come <P/N>_SMO accanto ai disegni. «Archivio cartaceo» le elenca e le apre dal portale."),
+            ("p", "Il portale registra solo quello che è certo: il P/N è il nome della cartella, il programma è il nome del file "
+                  "solo se segue lo schema dei programmi (es. DM3-0112-R0-2) e non ne contiene altri, la data è quella del "
+                  "file sulla share (non la data della SMO), più dimensione e numero di pagine. La scrittura a mano non viene "
+                  "letta: descrizione, firme e date si leggono aprendo il PDF."),
+            ("p", "«Da controllare» raccoglie i file con qualcosa da guardare a mano, con il motivo: nome che non è un "
+                  "programma (programma non assegnato), più programmi nello stesso nome, P/N che il catalogo non conosce, file "
+                  "che non si apre o che non è un PDF/TIF, prima pagina senza l'intestazione stampata «Scheda modifica "
+                  "lavorazioni» (può essere un allegato o una scansione storta), file non più presente nella cartella."),
+            ("p", "Le SMO cartacee compaiono anche nella scheda del P/N (sezione «SMO»), nei suggerimenti del campo Programma "
+                  "della Nuova SMO, in Ctrl+K e nell'assistente AI. La lettura la avvia chi ha «SMO - Impostazioni» con "
+                  "«Leggi l'archivio»: rilegge l'elenco completo, i file nuovi o cambiati li apre (pagine e intestazione)."),
+        ],
+    },
+    {
         "id": "admin",
         "titolo": "Impostazioni e permessi",
         "blocchi": [
             ("def", [
-                ("SMO - Consultare", "tutte le pagine (Da gestire, elenco, scheda, report, PDF). A tutti i ruoli."),
-                ("SMO - Impostazioni", "questa pagina. Solo admin."),
+                ("SMO - Consultare", "tutte le pagine (Da gestire, elenco, scheda, report, PDF, archivio cartaceo). A tutti "
+                                     "i ruoli."),
+                ("SMO - Impostazioni", "questa pagina e «Leggi l'archivio». Solo admin."),
             ]),
             ("p", "Redigere, eseguire e verificare non sono permessi: li decide il ruolo dell'anagrafica. In «Chi firma le "
                   "caselle del MOD.003» si scelgono, per Redattore, Esecutore e CQU, uno o più ruoli del catalogo (accanto "

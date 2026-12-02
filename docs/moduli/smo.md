@@ -30,6 +30,9 @@ Il MOD.003 «Scheda Modifica Lavorazioni» nel portale: chi chiede una modifica 
 | `/smo/<pk>/allegati/…` | `smo:allegato_carica`, `smo:allegato_scarica` | Allegati cifrati (`PRIVATE_ATTACHMENTS_ROOT/smo/`) |
 | `/smo/impostazioni/` | `smo:impostazioni` | Chi esegue, chi verifica, giorni di scadenza, email |
 | `/smo/guida/` | `smo:guida` | Guida (anche PDF) |
+| `/smo/archivio/` | `smo:archivio` | SMO cartacee dell'archivio dei disegni: ricerca (P/N, programma, nome file), tipo, `?vista=controllare` (motivi e file spariti) |
+| `/smo/archivio/<pk>/file/` | `smo:archivio_file` | Il file letto dalla share (PDF inline; TIF convertito in PDF) |
+| `/smo/archivio/leggi/` | `smo:archivio_leggi` | POST, permesso Impostazioni: accoda `smo.tasks.run_leggi_archivio` |
 | `/smo/api/suggerimenti/` | `smo:api_suggerimenti` | JSON per il form: `?campo=pn\|op\|macchina\|programma&q=&pn=` (catalogo `ArticoloPN` + P/N delle SMO, `core.ordini_produzione`, macchine di lavoro/CNC degli Asset, programmi delle SMO del P/N); permesso Redigere, 401/403 in JSON |
 | `/smo/api/pn/` | `smo:api_pn` | JSON `?pn=&smo=`: anagrafica del P/N, attrezzature AT, SMO aperte sullo stesso P/N |
 
@@ -39,8 +42,8 @@ Grafica: stessa dei Ticket. Barra di modulo `.subnav` del portale (`smo/_nav.htm
 
 | Codice | Default | Uso |
 |---|---|---|
-| `smo.schede.view` | tutti i ruoli | tutte le pagine (anche nuova/modifica e le API del form) |
-| `smo.impostazioni.manage` | admin | impostazioni |
+| `smo.schede.view` | tutti i ruoli | tutte le pagine (anche nuova/modifica, le API del form e l'archivio cartaceo) |
+| `smo.impostazioni.manage` | admin | impostazioni e «Leggi l'archivio» |
 
 Redigere, eseguire e verificare **non sono permessi**: li decide il ruolo dell'anagrafica (`RuoloOperativo`) scelto per ogni casella del MOD.003 in `SmoImpostazioni.ruoli_redattore / ruoli_esecutore / ruoli_verificatore` (`smo/firme.py`, `services.permessi`). I permessi `smo.schede.create/esegui/verifica` della 1.25.0 sono disattivati dal bootstrap. Le azioni sono ricontrollate nella vista con `services.azioni_possibili`.
 
@@ -55,6 +58,14 @@ Redigere, eseguire e verificare **non sono permessi**: li decide il ruolo dell'a
 
 - `SchedaModifica`: numero `SMO-AAAA-NNNN` (unico per anno/progressivo), stato, priorità, origine, articolo, tipologie, attrezzatura (FK `attrezzature.Attrezzatura`), programma/revisioni, ciclo, testi, collegamenti (`nc`, `nc_azione` FK verso `anomalie`; `cmm_programma`, `cmm_quota` come le note quota), firme e tempi, `n_respinte`.
 - `SmoEvento` (immutabile), `SmoAllegato`, `SmoFirma` (PROTECT verso la scheda), `SmoImpostazioni` (riga unica: ruoli per casella, scadenze, email). Migrazione `0002_firme_timbri_ruoli`: toglie gli elenchi a mano «Chi esegue/Chi verifica», aggiunge i ruoli (con proposta IN1/Capocommessa, IN2/AIN/CAMM, Operatore Controllo Qualità) e `SmoFirma`.
+
+## Archivio cartaceo
+
+- Fonte: `settings.SMO_ARCHIVIO_CARTACEO_ROOT` (default `\\novisrv\Area Produzione\DISEGNI`, vuota = spenta), una cartella per P/N. Si leggono i file in `<P/N>\SMO\` (tipo `smo`) e quelli `*_SMO.pdf/tif` nella cartella del P/N o nella sottocartella `File` (tipo `storica`). Solo lettura.
+- `smo/archivio.py` → `SmoCartacea` (percorso relativo unico ≤ 440 caratteri): **solo dati certi**. P/N = nome della cartella; programma = nome del file se comincia con un codice `MACCHINA-NUMERO-Rn[-n]` e non ne contiene altri (suffisso `_n` = scansione successiva); data e dimensione del file (non la data della SMO); pagine (PyMuPDF); `intestazione_letta` = l'OCR (`anagrafica.services.referti_ocr`, solo il 30% alto della prima pagina) trova «Modifica lavorazioni». La scrittura a mano non viene letta.
+- Quello che non torna va in `problemi` (un motivo per riga) e nella vista «Da controllare», mai in un campo: nome non programma, più programmi nel nome, P/N fuori dal catalogo `ArticoloPN`, file illeggibile o non PDF/TIF, intestazione non trovata; i file spariti restano con `presente=False`.
+- Lettura: `smo.tasks.run_leggi_archivio` (django-q, timeout 900 s, blocco in cache, 13 minuti di lavoro): elenco completo a ogni giro, pagine/OCR solo per i file nuovi o cambiati (il resto al giro dopo). Esito in `SmoImpostazioni.archivio_letto_il/archivio_esito`.
+- Dove compare: scheda P/N (sezione SMO, `smo.collegamenti.cartacee_pn`), suggerimenti del campo Programma, Ctrl+K (`core.views.api_global_search`, tipo `smo`, anche le SMO del portale), assistente AI (`ai_assistant.risorse_rag`, fonti `smo:<id>` e `smocarta:<id>`, ammesse con `smo.schede.view`).
 
 ## Collegamenti
 
@@ -82,3 +93,5 @@ Sezione «SMO da gestire» (`dashboard/mie_attivita_fonti.smo_da_gestire` → `s
 ## Setup
 
 Nessuna dipendenza nuova. Dopo il deploy: migrazione `smo 0001`, «Sincronizza i permessi delle pagine», assegnare i permessi Redigere/Eseguire/Verificare e compilare le Impostazioni SMO (chi esegue, chi verifica).
+
+Archivio cartaceo: migrazione `smo 0004_archivio_cartaceo`, «Sincronizza i permessi delle pagine» (nuove rotte), lettura della cartella dei disegni per l'utente del portale e di qcluster; poi Impostazioni SMO › «Leggi l'archivio».

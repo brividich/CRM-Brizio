@@ -597,3 +597,153 @@ class AttrezzaturaTest(SmoBase):
         r = self.client.get(reverse("attrezzature:detail", args=[self.att.pk]))
         if r.status_code == 200:
             self.assertContains(r, smo.numero)
+
+class ArchivioCartaceoTest(SmoBase):
+    """Archivio delle SMO cartacee su una cartella temporanea con file sintetici: mai la share vera."""
+
+    def setUp(self):
+        super().setUp()
+        import os
+
+        import fitz
+        from django.test import override_settings
+
+        from produzione.models import ArticoloPN
+
+        self.radice = tempfile.mkdtemp(prefix="smo-archivio-")
+
+        def pdf(*parti, testo="SCHEDA MODIFICA LAVORAZIONI - SMO", pagine=1):
+            p = os.path.join(self.radice, *parti)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            doc = fitz.open()
+            for _ in range(pagine):
+                doc.new_page().insert_text((72, 72), testo)
+            doc.save(p)
+            doc.close()
+            return p
+
+        pdf("PN-A1", "SMO", "DM3-0112-R0-2.pdf")
+        pdf("PN-A1", "SMO", "DM3-0112-R0-2_1.pdf", pagine=3)
+        pdf("PN-A1", "SMO", "FORO NON SEMPRE PASSANTE.pdf")
+        pdf("PN-A1", "SMO", "DM3-0051-R0-2  DM3-0051-R0-4.pdf")
+        pdf("PN-A1", "PN-A1_E0.pdf", testo="disegno")                 # un disegno: non va preso
+        pdf("PN-B2", "PN-B2_SMO.pdf")                                 # scheda storica accanto ai disegni
+        pdf("PN-C3", "File", "PN-C3_SMO.pdf")                         # scheda storica in File
+        with open(os.path.join(self.radice, "PN-A1", "SMO", "note.txt"), "w") as fh:
+            fh.write("x")
+        with open(os.path.join(self.radice, "PN-A1", "SMO", "MK1-0001-R0-1.pdf"), "wb") as fh:
+            fh.write(b"non e' un pdf")
+        ArticoloPN.objects.create(pn="PN-A1")
+        self._impostazioni = override_settings(SMO_ARCHIVIO_CARTACEO_ROOT=self.radice)
+        self._impostazioni.enable()
+
+    def tearDown(self):
+        self._impostazioni.disable()
+        shutil.rmtree(self.radice, ignore_errors=True)
+        super().tearDown()
+
+    def _leggi(self):
+        from . import archivio
+
+        return archivio.leggi(5, ocr=False)
+
+    def test_programma_solo_dal_nome_certo(self):
+        from .archivio import P_NOME, programma_dal_nome
+
+        self.assertEqual(programma_dal_nome("DM3-0112-R0-2"), ("DM3-0112-R0-2", ""))
+        self.assertEqual(programma_dal_nome("DM3-0112-R0-2_1"), ("DM3-0112-R0-2", ""))
+        self.assertEqual(programma_dal_nome("DM3-0132-R0-2-3"), ("DM3-0132-R0-2-3", ""))
+        self.assertEqual(programma_dal_nome("DM7-0053-R0-3 Z632GC111101"), ("DM7-0053-R0-3", ""))
+        self.assertEqual(programma_dal_nome("SMO HT-541-R0-1 288304"), ("HT-541-R0-1", ""))
+        self.assertEqual(programma_dal_nome("DM6-00105-R0-2"), ("DM6-00105-R0-2", ""))
+        self.assertEqual(programma_dal_nome("HH-130-1 -2 1108911P01"), ("", P_NOME))   # senza revisione: non certo
+        self.assertEqual(programma_dal_nome("doc019365"), ("", P_NOME))
+        self.assertEqual(programma_dal_nome("FORO NON SEMPRE PASSANTE"), ("", P_NOME))
+        self.assertEqual(programma_dal_nome("DM3-00510R0-2"), ("", P_NOME))           # refuso: non si indovina
+        self.assertEqual(programma_dal_nome("20230316151533"), ("", P_NOME))
+        prog, problema = programma_dal_nome("DM3-0051-R0-2  DM3-0051-R0-4")
+        self.assertEqual(prog, "")
+        self.assertIn("DM3-0051-R0-2, DM3-0051-R0-4", problema)
+
+    def test_lettura_registra_solo_dati_certi(self):
+        from .models import SmoCartacea
+
+        n = self._leggi()
+        self.assertEqual(n["nuove"], 8)
+        self.assertFalse(SmoCartacea.objects.filter(nome_file="PN-A1_E0.pdf").exists())
+        a = SmoCartacea.objects.get(nome_file="DM3-0112-R0-2_1.pdf")
+        self.assertEqual((a.pn, a.programma, a.tipo, a.pagine, a.problemi), ("PN-A1", "DM3-0112-R0-2", "smo", 3, ""))
+        foro = SmoCartacea.objects.get(nome_file="FORO NON SEMPRE PASSANTE.pdf")
+        self.assertEqual(foro.programma, "")
+        self.assertIn("non è un codice programma", foro.problemi)
+        self.assertIn("più programmi", SmoCartacea.objects.get(nome_file__startswith="DM3-0051").problemi)
+        self.assertIn("Non è un PDF", SmoCartacea.objects.get(nome_file="note.txt").problemi)
+        rotto = SmoCartacea.objects.get(nome_file="MK1-0001-R0-1.pdf")
+        self.assertEqual(rotto.programma, "MK1-0001-R0-1")
+        self.assertIn("non si apre", rotto.problemi)
+        b2 = SmoCartacea.objects.get(nome_file="PN-B2_SMO.pdf")
+        self.assertEqual((b2.tipo, b2.programma), ("storica", ""))
+        self.assertIn("catalogo P/N", b2.problemi)
+        self.assertTrue(SmoCartacea.objects.filter(percorso="PN-C3\\File\\PN-C3_SMO.pdf").exists())
+        self.assertIn("8 file letti", SmoImpostazioni.attuali().archivio_esito)
+
+    def test_seconda_lettura_e_file_sparito(self):
+        import os
+
+        from .models import SmoCartacea
+
+        self._leggi()
+        os.remove(os.path.join(self.radice, "PN-A1", "SMO", "DM3-0112-R0-2.pdf"))
+        n = self._leggi()
+        self.assertEqual((n["nuove"], n["sparite"]), (0, 1))
+        self.assertEqual(SmoCartacea.objects.count(), 8)
+        self.assertFalse(SmoCartacea.objects.get(nome_file="DM3-0112-R0-2.pdf").presente)
+
+    def test_percorso_non_esce_dalla_radice(self):
+        from . import archivio
+        from .models import SmoCartacea
+
+        fuori = SmoCartacea(percorso="..\\..\\Windows\\win.ini", pn="X", nome_file="win.ini")
+        self.assertIsNone(archivio.percorso_file(fuori))
+
+    def test_pagine_permessi_e_collegamenti(self):
+        from unittest import mock
+
+        from . import suggerimenti
+        from .models import SmoCartacea
+
+        self._leggi()
+        self.client.force_login(self.lettore)
+        r = self.client.get(reverse("smo:archivio"))
+        self.assertContains(r, "DM3-0112-R0-2_1.pdf")
+        self.assertNotContains(r, "Il file non c'è più")
+        r = self.client.get(reverse("smo:archivio"), {"vista": "controllare"})
+        self.assertContains(r, "FORO NON SEMPRE PASSANTE.pdf")
+        self.assertNotContains(r, "DM3-0112-R0-2_1.pdf")
+        c = SmoCartacea.objects.get(nome_file="DM3-0112-R0-2.pdf")
+        r = self.client.get(reverse("smo:archivio_file", args=[c.pk]))
+        self.assertEqual((r.status_code, r["Content-Type"]), (200, "application/pdf"))
+        # Leggere tutto chiude il file; niente r.close(): manderebbe request_finished e chiuderebbe il DB dei test.
+        self.assertTrue(b"".join(r.streaming_content).startswith(b"%PDF"))
+        # Leggere l'archivio: solo con «SMO - Impostazioni».
+        self.assertIn(self.client.post(reverse("smo:archivio_leggi")).status_code, (302, 403))
+        self.client.force_login(self.admin)
+        with mock.patch("smo.tasks.accoda_lettura", return_value=True) as accoda:
+            self.assertEqual(self.client.post(reverse("smo:archivio_leggi")).status_code, 302)
+        accoda.assert_called_once()
+        voci = suggerimenti.suggerisci("programma", "", "PN-A1")
+        self.assertIn("DM3-0112-R0-2", [v["valore"] for v in voci])
+        self.client.force_login(self.lettore)
+        dati = self.client.get(reverse("api_global_search"), {"q": "DM3-0112"}).json()
+        self.assertTrue(any(x["tipo"] == "smo" and "SMO cartacea" in x["sub"] for x in dati["results"]))
+
+    def test_assistente_ai_con_permesso(self):
+        from ai_assistant import risorse_rag
+
+        self._leggi()
+        fonti = []
+        risorse_rag._chunks_smo(lambda source, *a: fonti.append(source) or [source])
+        self.assertTrue(any(f.startswith("smocarta:") for f in fonti))
+        self.assertTrue(risorse_rag.chunk_consentito("smocarta:1#0", frozenset({"smo:*"})))
+        self.assertFalse(risorse_rag.chunk_consentito("smocarta:1#0", frozenset({"risorsa:1"})))
+        self.assertFalse(risorse_rag.chunk_consentito("smo:1#0", frozenset()))

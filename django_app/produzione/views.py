@@ -223,6 +223,7 @@ def _smo_pn(request, dati: dict, elenco: bool) -> bool:
         dati["smo_aperte"] = smo_col.conta_aperte_pn(dati["pn"])
         if elenco:
             dati["smo_elenco"] = smo_col.per_pn(dati["pn"])
+            dati["smo_cartacee"] = smo_col.cartacee_pn(dati["pn"])
             dati["smo_puo_creare"] = smo_sv.permessi(request).redige
         return True
     except Exception:

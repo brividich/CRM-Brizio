@@ -23,7 +23,7 @@ from core.acl_bootstrap_base import run_bootstrap
 logger = logging.getLogger(__name__)
 
 MODULE = "smo"
-_BOOTSTRAP_CACHE_KEY = "smo_acl_bootstrap_v4"
+_BOOTSTRAP_CACHE_KEY = "smo_acl_bootstrap_v5"
 
 PERM_VIEW = "smo.schede.view"
 PERM_IMPOSTAZIONI = "smo.impostazioni.manage"
@@ -53,7 +53,10 @@ _ROUTE_BINDINGS = {
     "smo:api_pn": PERM_VIEW,
     "smo:mia_immagine": PERM_VIEW,        # solo le proprie immagini del Registro timbri
     "smo:firma_immagine": PERM_VIEW,
+    "smo:archivio": PERM_VIEW,
+    "smo:archivio_file": PERM_VIEW,
     "smo:impostazioni": PERM_IMPOSTAZIONI,
+    "smo:archivio_leggi": PERM_IMPOSTAZIONI,
 }
 
 _DEFAULT_TUTTI = {
