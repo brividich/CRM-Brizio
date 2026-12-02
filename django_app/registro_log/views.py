@@ -403,10 +403,27 @@ def archivio_pagina(request):
     base = insiemi[filtro_giorni] if filtro_giorni else SigilloGiorno.objects.all()
     if filtro_flusso:
         base = base.filter(flusso=filtro_flusso)
-    sigilli = Paginator(base.order_by("-giorno", "flusso"), 62).get_page(request.GET.get("pagina"))
+    giorni_righe, colonne = [], []
+    if filtro_flusso:
+        sigilli = Paginator(base.order_by("-giorno", "flusso"), 62).get_page(request.GET.get("pagina"))
+    else:
+        # Senza filtro di flusso: una riga per giorno, i flussi in colonna (prima erano 3-6 righe per giorno).
+        sigilli = Paginator(base.order_by("-giorno").values_list("giorno", flat=True).distinct(), 31).get_page(
+            request.GET.get("pagina"))
+        per_giorno: dict = {}
+        for s in base.filter(giorno__in=list(sigilli)):
+            per_giorno.setdefault(s.giorno, {})[s.flusso] = s
+        presenti = {f for d in per_giorno.values() for f in d}
+        colonne = [(c, flussi.ETICHETTE[c]) for c in flussi.CODICI + (flussi.TUTTO,) if c in presenti]
+        for g in sigilli:
+            celle = [per_giorno.get(g, {}).get(c) for c, _e in colonne]
+            con_file = [s for s in celle if s and s.file and not s.eliminato_il]
+            giorni_righe.append({"giorno": g, "celle": celle, "file": len(con_file),
+                                 "copiati": sum(1 for s in con_file if s.copia_il)})
     imp = Impostazioni.corrente()
     return render(request, "registro_log/archivio.html", {
-        "sigilli": sigilli, "interruzioni": Interruzione.objects.order_by("-dal")[:200], "imp": imp,
+        "sigilli": sigilli, "giorni_righe": giorni_righe, "colonne": colonne,
+        "interruzioni": Interruzione.objects.order_by("-dal")[:200], "imp": imp,
         "cartella": archivio.cartella(), "puo_configurare": puo, "come_verificare": archivio.COME_VERIFICARE,
         "filtro_giorni": filtro_giorni, "filtro_flusso": filtro_flusso,
         "filtro_flusso_etichetta": flussi.ETICHETTE.get(filtro_flusso, ""), "con_chiave": bool(archivio.chiave_sigillo()),

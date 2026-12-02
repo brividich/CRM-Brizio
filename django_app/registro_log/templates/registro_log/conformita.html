@@ -7,7 +7,7 @@
   <div class="sec-section-head"><h2>Garante, GDPR e ISO 27001</h2>
     <span>{% if conti.ko %}<span class="sec-badge critical">{{ conti.ko }} da sistemare</span> {% endif %}{% if conti.attenzione %}<span class="sec-badge warning">{{ conti.attenzione }} da guardare</span> {% endif %}<span class="sec-badge info">{{ conti.ok }} a posto</span>{% if conti.info %} <span class="sec-badge">{{ conti.info }} non valutabili</span>{% endif %}</span></div>
   <p class="sec-muted sec-small">Stato calcolato adesso dai dati del registro · O = obbligo di legge, BP = buona pratica</p>
-  <div class="sec-table-wrap"><table class="sec-table sec-table-compact" data-table-enhanced="0">
+  <div class="sec-table-wrap"><table class="sec-table sec-table-compact rl-requisiti" data-table-enhanced="0">
     <thead><tr><th>#</th><th>Requisito</th><th>O/BP</th><th>Stato</th><th>Perché</th><th><span class="sr-only">Prova</span></th></tr></thead>
     <tbody>{% for r in requisiti %}<tr id="{{ r.codice|lower }}">
       <td class="sec-nowrap"><strong>{{ r.codice }}</strong></td>

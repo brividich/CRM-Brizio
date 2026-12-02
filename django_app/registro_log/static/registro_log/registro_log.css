@@ -161,3 +161,16 @@ body.theme-dark .soc-module .rl-barra.rl-ko .rl-barra-v { background: var(--dang
 .soc-module details.rl-aiuto.rl-fatto { display: inline-block; margin-top: 0; }
 .soc-module details.rl-aiuto.rl-fatto summary { color: var(--text); }
 body.theme-dark .soc-module details.rl-aiuto.rl-fatto summary { color: var(--text); }
+/* Ritocchi visti a video (02/12) */
+.soc-module details.rl-pannello-apribile > summary { position: relative; padding-right: 92px; }
+.soc-module details.rl-pannello-apribile > summary::after { content: "Apri ▾"; position: absolute; right: 0; top: 50%; transform: translateY(-50%); font-size: 12px; font-weight: 600; color: var(--primary-mid); }
+.soc-module details.rl-pannello-apribile[open] > summary::after { content: "Chiudi ▴"; }
+.soc-module details.rl-pannello-apribile > summary:hover::after { text-decoration: underline; }
+.soc-module .rl-requisiti td .sec-badge, .soc-module .sec-badge.rl-nowrap { white-space: nowrap; }
+.soc-module .sec-kpi-grid.rl-kpi-6 { grid-template-columns: repeat(6, minmax(140px, 1fr)); }
+@media (max-width: 1300px) { .soc-module .sec-kpi-grid.rl-kpi-6 { grid-template-columns: repeat(3, minmax(140px, 1fr)); } }
+.soc-module #rl-laterale { align-self: start; }
+@media (hover: hover) {
+  .soc-module .rl-catalogo tbody tr [data-silenzia] { opacity: 0; transition: opacity .12s; }
+  .soc-module .rl-catalogo tbody tr:hover [data-silenzia], .soc-module .rl-catalogo tbody tr:focus-within [data-silenzia] { opacity: 1; }
+}
