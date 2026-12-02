@@ -34,6 +34,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ### Schede di sicurezza: «Allinea inventario asset» non faceva niente
 - `schede_sicurezza/templates/schede_sicurezza/pages/prodotto_list.html`: il form del pulsante era annidato nel form dei filtri, il browser lo ignorava e il clic ricaricava la lista senza allineare né mostrare messaggi. Ora il form è fuori dalla barra e il pulsante lo richiama con `form="sds-allinea-form"`. Test in `schede_sicurezza/tests_views.py`.
+### SMO: «Leggi larchivio» non cancella più le proposte dellAI scritte nel frattempo
+- Con le due letture insieme, la rilettura dellarchivio risalvava la proposta vuota letta allinizio del giro: ora la tocca solo se il file è cambiato.
+- La lettura con lAI prende prima lelenco degli id e poi una scheda alla volta: niente query aperta per tutto il giro mentre salva (SQL Server).
+- File: `django_app/smo/archivio.py`, `smo/lettura_ai.py`, `smo/tests.py`.
 
 ### Manutenzione server: log, release vecchie e release congelate per il ripristino
 - Nuova pagina Centrale di comando → «🧹 Manutenzione server» (`/admin-portale/monitoring/manutenzione-server/`, solo amministratori): mostra cosa resta e cosa si cancella, l'ultima pulizia e il pulsante «Pulisci ora». Tessera «Release congelate per il ripristino» nella pagina Backup.
