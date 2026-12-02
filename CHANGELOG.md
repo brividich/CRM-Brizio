@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Asset › Proponi acronimi impara dagli acronimi già salvati
+- Gli asset «Senza proposta» ricevono una proposta dalle regole degli acronimi già salvati: numero interno (Int.C8 → C8), fine del codice asset (IE-UPS → UPS), nome (PCMDEI), prefisso + numero interno o nel nome (CR114, CR205 → CR215). Con almeno 2 esempi nella categoria la riga è spuntata; numero interno e fine codice con almeno 3 esempi altrove valgono anche nelle altre categorie, con l'avviso «Regola di altre categorie: controlla». Mai una sigla già usata. Sotto il campo compare da dove viene la proposta. Sui dati di produzione del 02/12: da 326 senza proposta a 182 (144 proposte, 94 già spuntate).
+- File: `assets/services/acronimi.py`, `assets/templates/assets/pages/acronimi_proponi.html`, `assets/templates/assets/pages/guida.html`, `core/guide_moduli/contenuti/assets.py`, `docs/moduli/assets.md`, test `assets/tests_acronimo.py`.
+
 ### Manutenzione server: log, release vecchie e release congelate per il ripristino
 - Nuova pagina Centrale di comando → «🧹 Manutenzione server» (`/admin-portale/monitoring/manutenzione-server/`, solo amministratori): mostra cosa resta e cosa si cancella, l'ultima pulizia e il pulsante «Pulisci ora». Tessera «Release congelate per il ripristino» nella pagina Backup.
 - Regole (`core/manutenzione_server.py`): restano la release attiva, le 3 precedenti, le congelate e le cartelle toccate nelle ultime 24 ore; gli ultimi 3 `current_dir_backup_*` e 5 `hotfix_backups`. **Congelate**: le release dei backup FULL/HOST non ancora superati da un test di ripristino riuscito (set provato, ultimo HOST prima di quello e tutti i successivi; senza test riusciti tutti i backup), più un file `CONGELATA` messo a mano. Se i backup non si leggono non si cancella nessuna release. Log: i file creati a ogni avvio dopo 30 giorni (restano gli ultimi 10 per tipo), i log attivi oltre 50 MB si ruotano per copia e svuotamento tenendo 14 copie.

@@ -26,7 +26,11 @@ GUIDA = {
                 ("p", "Acronimi in blocco: nell'Inventario il chip «Senza acronimo (N)» apre «Proponi acronimi» (serve il permesso di "
                       "modificare gli asset). La pagina propone la sigla già scritta nel nome o nel tag («DM7 - DMG Mori» → DM7); "
                       "sono spuntate solo le proposte sicure, le altre hanno un avviso («Più sigle possibili», «Stessa sigla su N asset», "
-                      "«Già usato da un altro asset», «Dispositivo IT: controlla»). In «Senza proposta» scrivi la sigla a mano. "
+                      "«Già usato da un altro asset», «Dispositivo IT: controlla»). Se nome e tag non bastano, la pagina ripete le regole "
+                      "degli acronimi già salvati (numero interno, fine del codice asset, nome, prefisso + numero): con almeno 2 esempi "
+                      "nella stessa categoria la riga è spuntata, una regola presa da altre categorie ha l'avviso «Regola di altre "
+                      "categorie: controlla»; sotto il campo c'è da dove viene la proposta. In «Senza proposta» scrivi la sigla a mano: "
+                      "dopo due asset della stessa categoria scritti con la stessa regola, gli altri passano in «Con proposta». "
                       "«Salva gli acronimi spuntati» scrive solo le righe spuntate e non sovrascrive mai un acronimo già inserito."),
                 ("p", "Se l'acronimo che scrivi è già di un altro asset attivo compare l'avviso «Acronimo già usato da…»: puoi "
                       "salvare lo stesso. La sigla compare accanto al nome negli ordini di lavoro e Ctrl+K la trova."),
