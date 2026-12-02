@@ -16,7 +16,22 @@
   <div class="sec-section-head"><h2>Giorni{% if filtro_giorni == "non_integri" %} non integri{% elif filtro_giorni == "da_copiare" %} da copiare{% endif %}{% if filtro_flusso %} · {{ filtro_flusso_etichetta }}{% endif %}{% if filtro_giorni or filtro_flusso %} <a class="rl-chip" href="{% url 'security:registro_log_archivio' %}#giorni">mostra tutti</a>{% endif %}</h2>
     {% if puo_configurare %}<form method="post">{% csrf_token %}<button class="sec-button" name="azione" value="verifica" type="submit">Verifica gli ultimi 2 mesi adesso</button></form>{% endif %}</div>
   <nav class="rl-chips" aria-label="Flusso">{% for codice, etichetta in etichette_flussi.items %}<a class="rl-chip{% if filtro_flusso == codice %} attivo{% endif %}" href="?flusso={{ codice }}{% if filtro_giorni %}&amp;giorni={{ filtro_giorni }}{% endif %}#giorni">{{ etichetta }}</a>{% endfor %}</nav>
-  {% if sigilli %}
+  {% if giorni_righe %}
+  <p class="sec-muted sec-small">Una riga per giorno, un sigillo per flusso. Righe scritte quel giorno; «vuoto» = giorno sigillato senza righe in quel flusso. Per File e Sigillo di un flusso sceglierlo sopra.</p>
+  <div class="sec-table-wrap"><table class="sec-table sec-table-compact" data-table-enhanced="0">
+    <thead><tr><th>Giorno</th>{% for c, etichetta in colonne %}<th>{{ etichetta }}</th>{% endfor %}<th>Seconda copia</th></tr></thead>
+    <tbody>{% for r in giorni_righe %}<tr>
+      <td class="sec-nowrap"><strong>{{ r.giorno|date:"D d/m/Y" }}</strong></td>
+      {% for s in r.celle %}<td class="sec-nowrap">{% if not s %}<span class="sec-muted">—</span>
+        {% elif s.eliminato_il %}<span class="sec-badge" title="File eliminato a fine conservazione">eliminato</span>
+        {% elif s.verifica_ok is False %}<span class="sec-badge critical" title="{{ s.verifica_esito }}">non integro</span>
+        {% elif s.verifica_ok %}{% if s.righe %}<span class="sec-badge info" title="{{ s.versione }} · {{ s.verifica_esito }}{% if s.verificato_il %} · verificato {{ s.verificato_il|date:'d/m H:i' }}{% endif %}">integro</span> <span class="sec-small">{{ s.righe }} rig{{ s.righe|pluralize:"a,he" }}</span>{% else %}<span class="sec-muted sec-small" title="{{ s.verifica_esito }}">vuoto</span>{% endif %}
+        {% else %}<span class="sec-badge warning">da verificare</span>{% endif %}</td>{% endfor %}
+      <td class="sec-nowrap sec-small">{% if not r.file or not imp.copia_cartella and not imp.copia_sharepoint %}<span class="sec-muted">—</span>{% elif r.copiati == r.file %}tutti i {{ r.file }} file{% else %}<span class="sec-badge warning">{{ r.copiati }} di {{ r.file }} file</span>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% if sigilli.has_other_pages %}<nav class="rl-chips" style="margin-top:10px">{% if sigilli.has_previous %}<a class="rl-chip" href="?{% if filtro_giorni %}giorni={{ filtro_giorni }}&amp;{% endif %}pagina={{ sigilli.previous_page_number }}#giorni">&larr; Più recenti</a>{% endif %}{% if sigilli.has_next %}<a class="rl-chip" href="?{% if filtro_giorni %}giorni={{ filtro_giorni }}&amp;{% endif %}pagina={{ sigilli.next_page_number }}#giorni">Meno recenti &rarr;</a>{% endif %}</nav>{% endif %}
+  {% elif sigilli and filtro_flusso %}
   <div class="sec-table-wrap"><table class="sec-table sec-table-compact" data-table-enhanced="0">
     <thead><tr><th>Giorno</th><th>Flusso</th><th>Righe</th><th>Dimensione</th><th>Integrità</th><th>Seconda copia</th><th></th></tr></thead>
     <tbody>{% for s in sigilli %}<tr>
