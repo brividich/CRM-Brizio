@@ -163,6 +163,9 @@ SEZIONI: list[dict] = [
             ("p", "Le SMO cartacee compaiono anche nella scheda del P/N (sezione «SMO»), nei suggerimenti del campo Programma "
                   "della Nuova SMO, in Ctrl+K e nell'assistente AI. La lettura la avvia chi ha «SMO - Impostazioni» con "
                   "«Leggi l'archivio»: rilegge l'elenco completo, i file nuovi o cambiati li apre (pagine e intestazione)."),
+            ("p", "La ricerca trova anche le parole scritte a mano sulle schede non ancora trascritte, lette dall'AI: sotto il "
+                  "file compare il pezzo di testo con l'etichetta «letto dall'AI, non controllato». È solo un aiuto per "
+                  "trovare la scheda: l'AI può sbagliare lettere e cifre, quindi apri il PDF prima di fidarti."),
         ],
     },
     {
@@ -181,9 +184,10 @@ SEZIONI: list[dict] = [
                   "dall'elenco un file che non è una SMO, un doppione o una scansione illeggibile, con il motivo. Dalla SMO "
                   "trascritta, «Correggi la trascrizione» riapre il modulo: la correzione resta nella cronologia."),
             ("p", "La proposta la fa un modello di visione sul server AI interno (le scansioni non escono dall'azienda): "
-                  "Impostazioni › «Leggi con l'AI» legge tutte le schede non trascritte, circa mezzo minuto l'una, e va "
+                  "Impostazioni › «Leggi con l'AI» legge tutte le schede non trascritte, uno o due minuti l'una, e va "
                   "avanti da solo finché ne restano. Nel modulo, «Leggi ora con l'AI» legge solo quella scheda. La proposta "
-                  "non è mai un dato: sbaglia soprattutto correzioni a mano e cifre poco chiare."),
+                  "non è mai un dato: sbaglia soprattutto correzioni a mano e cifre poco chiare. Riconosce sia il modulo Rev. 3 "
+                  "sia il vecchio Rev. 2 (orizzontale, con il cliente), che raddrizza prima di leggerlo."),
         ],
     },
     {

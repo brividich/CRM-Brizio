@@ -57,6 +57,12 @@ GUIDA = {
             ],
         },
         {
+            "sintomo": "Cercando una parola nell'archivio esce una scheda che non la contiene",
+            "perche": "per le schede non trascritte la ricerca usa il testo letto dall'AI («letto dall'AI, non controllato»), "
+                      "che può sbagliare lettere e cifre.",
+            "fare": ["Apri il PDF per controllare; trascrivendo la scheda la ricerca usa il testo controllato."],
+        },
+        {
             "sintomo": "Una SMO cartacea non ha il programma",
             "perche": "il programma si prende solo dal nome del file e solo se segue lo schema (es. DM3-0112-R0-2).",
             "fare": ["La trovi in «Da controllare» con il motivo: rinomina il file sulla share e rileggi l'archivio."],

@@ -18,7 +18,7 @@
       <button class="tk2-tab tk2-tab-sm{% if vista == 'trascrivere' %} on{% endif %}" type="submit" name="vista" value="trascrivere">Da trascrivere <span class="smo-conta">{{ conteggi.trascrivere }}</span></button>
       <button class="tk2-tab tk2-tab-sm{% if vista == 'trascritte' %} on{% endif %}" type="submit" name="vista" value="trascritte">Trascritte <span class="smo-conta">{{ conteggi.trascritte }}</span></button>
       <button class="tk2-tab tk2-tab-sm{% if vista == 'controllare' %} on{% endif %}" type="submit" name="vista" value="controllare">Da controllare <span class="smo-conta">{{ conteggi.controllare }}</span></button>
-      <div class="tk2-search"><input type="search" name="q" value="{{ q }}" placeholder="Cerca P/N, programma, nome del file o testo delle trascritte…" aria-label="Cerca"></div>
+      <div class="tk2-search"><input type="search" name="q" value="{{ q }}" placeholder="Cerca P/N, programma, file o parole scritte sulla scheda…" aria-label="Cerca"></div>
     </div>
     <div class="smo-filtri">
       <select name="tipo" aria-label="Tipo"><option value="">Ogni tipo</option>{% for v, l in tipi %}<option value="{{ v }}"{% if tipo == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
@@ -44,6 +44,7 @@
       <div style="min-width:0">
         {% if s.presente %}<a href="{% url 'smo:archivio_file' s.pk %}" target="_blank" rel="noopener">{{ s.nome_file }}</a>{% else %}<span>{{ s.nome_file }}</span>{% endif %}
         <div class="tk2-sub">{{ s.get_tipo_display }}</div>
+        {% if s.estratto_ai %}<div class="smo-estratto-ai"><span class="smo-tag-ai" title="Letto dall'AI dalla scansione: va confrontato con il PDF">letto dall'AI, non controllato</span> {{ s.estratto_ai }}</div>{% endif %}
         {% if vista == 'controllare' %}
           {% if not s.presente %}<div class="smo-late">Il file non c'è più nella cartella.</div>{% endif %}
           {% for p in s.elenco_problemi %}<div class="smo-late">{{ p }}</div>{% endfor %}
