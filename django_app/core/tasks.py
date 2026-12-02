@@ -130,3 +130,10 @@ def run_db_maintenance(origine: str = "pianificato", max_minutes: int | None = N
     except Exception:
         logger.exception("run_db_maintenance: eccezione inattesa")
         raise
+
+
+def run_manutenzione_server(origine: str = "pianificato") -> dict:
+    """Pulizia notturna di log e release vecchie (``core.manutenzione_server``); le congelate restano."""
+    from core import manutenzione_server
+
+    return manutenzione_server.esegui(applica=True, origine=origine)
