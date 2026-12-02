@@ -146,6 +146,10 @@ class AttestatiCartellaRiga(models.Model):
     numero = models.CharField(max_length=100, blank=True)
     testo_leggibile = models.BooleanField(default=False)
     ocr = models.BooleanField(default=False)
+    testo_letto = models.BooleanField(
+        default=False, help_text="Il file è stato aperto per leggerne il testo (anche se non leggibile).")
+    tipo_dal_testo = models.BooleanField(
+        default=False, help_text="Era «Altro» dal percorso: è diventato attestato per quello che c'è scritto.")
 
     esito = models.CharField(max_length=14, choices=ESITI, default=INCERTO, db_index=True)
     nota = models.CharField(max_length=300, blank=True)
