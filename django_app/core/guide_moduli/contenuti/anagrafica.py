@@ -660,6 +660,10 @@ GUIDA = {
                     "In blocco: filtra per esito, tipo, sottocartella o ricerca, spunta i file (o «tutti i N file di questo filtro») e in "
                     "«Sui file selezionati» assegna Dipendente, Corso, Data del corso e/o Tipo; i campi vuoti non cambiano, un tipo diverso da "
                     "Attestato toglie il file dal caricamento.",
+                    "File «Altro» (il percorso non dice cosa sono): il portale li apre e li considera attestati solo se nel testo "
+                    "c'è «attestato», «si attesta», «certifica che», «ha frequentato» o «ha partecipato» e non c'è «registro presenze», "
+                    "«foglio firme», «questionario», «test di verifica» o «verbale»; filtro «Riconosciuti dal testo». Per le letture "
+                    "vecchie: «Leggi i file «Altro»» nel riquadro sopra i filtri.",
                 ]),
             ],
         },
