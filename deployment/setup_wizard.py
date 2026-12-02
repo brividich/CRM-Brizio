@@ -4870,6 +4870,9 @@ class ReleaseConfig:
         self.hotfix_package = ""    # percorso del pacchetto hotfix .zip (Applica Hotfix)
         self.hotfix_manage  = []    # management command opzionali dopo l'applicazione
         self.hotfix_recycle = True  # riciclo App Pool IIS dopo l'applicazione
+        # Esito dell'operazione per la pagina finale (righe «err» del log + percorso del log).
+        self.errori: list[str] = []
+        self.log_path = ""
 
     @property
     def env_path(self): return Path(self.base_dir) / self.environment
@@ -5549,10 +5552,15 @@ class ReleaseRunPage(Page):
                 self._log_file.write(f"Ambiente: {self.cfg.environment.upper()}\n")
             self._log_file.write("=" * 60 + "\n\n")
             self._log_file.flush()
+            self.cfg.log_path = str(self._log_path)
         except Exception:
             self._log_file = None
 
     def _log_line(self, text, tag=""):
+        # Gli errori finiscono anche nella pagina finale: con errori la finestra resta
+        # aperta e li mostra (prima diceva «Release deployata!» e si chiudeva da sola).
+        if tag == "err" and text.strip():
+            self.cfg.errori.append(text.strip().splitlines()[0][:300])
         if self._log_file:
             try:
                 self._log_file.write(text + "\n")
@@ -6495,6 +6503,9 @@ class ReleaseDonePage(Page):
 
     def on_enter(self):
         for w in self._hints.winfo_children(): w.destroy()
+        if self.cfg.errori:
+            self._mostra_errori()
+            return
         if self.cfg.mode == "create":
             self._msg.configure(text=f"Release salvata in:\n{self.cfg.output_dir}")
             hints = [
@@ -6530,6 +6541,32 @@ class ReleaseDonePage(Page):
                      width=2, pady=4).pack(side="left", padx=(0,12))
             tk.Label(row, text=hint, font=FN, fg=GRAY600, bg="white").pack(side="left")
         self._start_countdown(20)
+
+    def _mostra_errori(self):
+        """Operazione NON riuscita: errori in chiaro, percorso del log, nessuna chiusura automatica."""
+        dove = self.cfg.environment.upper() if self.cfg.mode in ("promote", "hotfix-apply") else ""
+        n = len(self.cfg.errori)
+        self._msg.configure(
+            text=f"Attenzione: operazione{' su ' + dove if dove else ''} terminata con {n} error{'e' if n == 1 else 'i'}",
+            fg="#b91c1c")
+        righe = list(self.cfg.errori[:10])
+        if n > 10:
+            righe.append(f"… e altri {n - 10} (vedi il log)")
+        for i, testo in enumerate(righe, 1):
+            row = frame(self._hints)
+            row.pack(fill="x", pady=3)
+            tk.Label(row, text=str(i), font=(SF,9,"bold"), bg="#b91c1c", fg="white",
+                     width=2, pady=4).pack(side="left", padx=(0,12))
+            tk.Label(row, text=testo, font=FN, fg=GRAY600, bg="white", wraplength=520,
+                     justify="left").pack(side="left")
+        if self.cfg.log_path:
+            tk.Label(self._hints, text=f"Log completo: {self.cfg.log_path}", font=FSM, fg=GRAY600,
+                     bg="white", wraplength=560, justify="left").pack(anchor="w", pady=(10,0))
+        if self.cfg.mode == "promote":
+            tk.Label(self._hints, text="Se l'errore è prima dell'attivazione la produzione resta sulla "
+                     "versione di prima: correggi e rilancia lo stesso pacchetto.", font=FSM, fg=GRAY600,
+                     bg="white", wraplength=560, justify="left").pack(anchor="w", pady=(4,0))
+        self._countdown_lbl.configure(text="La finestra resta aperta: chiudila tu dopo aver letto gli errori.")
 
     def _start_countdown(self, n):
         if n <= 0:
