@@ -63,9 +63,8 @@
     <thead><tr><th>Cosa</th><th>Chi</th><th>Sistema</th><th class="sec-num">Volte</th><th>Ultima</th></tr></thead>
     <tbody>{% for g in da_guardare.righe %}<tr>
       <td>{% if g.critici %}<span class="sec-badge critical">Critico</span>{% endif %}
-        <a class="rl-cat" href="{{ g.url }}" title="Apri questi eventi in Consulta">{{ g.etichetta }}</a>
-        {% if g.fuori %}<span class="rl-tag">fuori orario</span>{% endif %}
-        {% if g.spiegazione %}<details class="rl-aiuto rl-fatto"><summary>Cosa vuol dire</summary><span class="rl-sub">{{ g.spiegazione }}</span></details>{% endif %}</td>
+        <a class="rl-cat" href="{{ g.url }}" title="{% if g.spiegazione %}{{ g.spiegazione }} — {% endif %}Apri questi eventi in Consulta">{{ g.etichetta }}</a>
+        {% if g.fuori %}<span class="rl-tag">fuori orario</span>{% endif %}</td>
       <td>{% if g.account %}<a href="{% url 'security:registro_log_eventi' %}?account={{ g.account|urlencode }}&amp;esatto=1" title="Tutti gli eventi di questo account">{{ g.account }}</a>{% else %}—{% endif %}</td>
       <td>{% if g.host %}<a href="{% url 'security:registro_log_eventi' %}?host={{ g.host|urlencode }}&amp;esatto=1" title="Tutti gli eventi di questo sistema">{{ g.host_breve }}</a>{% else %}—{% endif %}</td>
       <td class="sec-num"><a href="{{ g.url }}" title="Apri questi eventi in Consulta"><strong>{{ g.n }}</strong></a></td>

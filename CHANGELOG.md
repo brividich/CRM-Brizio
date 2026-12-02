@@ -9,7 +9,7 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
-- Registro accessi › Panoramica, «Da guardare»: il nome del fatto apre gli eventi in Consulta (prima apriva solo la spiegazione), Chi e Sistema aprono tutti gli eventi di quell'account o sistema, la spiegazione è sotto «Cosa vuol dire». File: `registro_log/templates/registro_log/panoramica.html`.
+- Registro accessi › Panoramica, «Da guardare»: il nome del fatto apre gli eventi in Consulta (prima apriva solo la spiegazione), Chi e Sistema aprono tutti gli eventi di quell'account o sistema, la spiegazione è nel suggerimento sul nome. File: `registro_log/templates/registro_log/panoramica.html`.
 
 - SOC › Segnalazioni, barra delle azioni in blocco: «Azioni ▾» apre un pannello a tendina (azione, motivo/titolo/stato, «Applica anche a» solo i selezionati, gli alert uguali o simili con il numero contato dal server) al posto della barra con tutti i campi in fila che si sovrapponeva alla tabella. File: `security/services/alert_estendi.py` (nuovo), `security/views_cases.py` (`alerts_bulk` con `includi`/`max_pk`, nuovo `alerts_bulk_estendi`), `security/urls_hub.py` (`/soc/alerts/bulk/estendi/`), `security/views_work.py`, `security/templates/security/segnalazioni.html`, `security/static/security/soc-ui.js`, `security/static/security/soc-live.css`, `security/templates/security/_base_soc.html`, guide `security/guide/13_LAVORO_QUOTIDIANO.md` e `core/guide_moduli/contenuti/security.py`, test `security/tests/test_alert_estendi.py`.
 
