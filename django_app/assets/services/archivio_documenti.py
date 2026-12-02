@@ -186,6 +186,19 @@ def elimina_file_del_documento(sender, instance, **kwargs) -> None:
 
 # ---------------------------------------------------------------- stato
 
+class CopiaNonVerificata(Exception):
+    """La copia riscritta non coincide con l'originale: il vecchio file resta."""
+
+
+def _impronta_su_disco(storage, nome: str) -> str:
+    """SHA-256 del contenuto in chiaro del file, letto di nuovo dal disco a blocchi."""
+    h = hashlib.sha256()
+    with storage.open(nome, "rb") as fh:
+        for blocco in iter(lambda: fh.read(1024 * 1024), b""):
+            h.update(blocco)
+    return h.hexdigest()
+
+
 def _formato_su_disco(path: str) -> str:
     from core.encrypted_storage import file_format
 
@@ -347,6 +360,15 @@ def ottimizza_documento(doc, *, comprimi: bool) -> dict:
             esito["foto_ridotta"] = True
     if formato_da_rifare or not percorso_ok or esito["foto_ridotta"]:
         nuovo_nome = storage.save(_asset_document_upload_to(doc, doc.original_name or Path(nome).name), ContentFile(data))
+        # Il vecchio file si cancella solo se la copia nuova, riletta dal disco,
+        # è identica a quello che si voleva scrivere (share di rete, scritture troncate).
+        try:
+            letta = _impronta_su_disco(storage, nuovo_nome)
+        except Exception:
+            letta = ""
+        if letta != hashlib.sha256(data).hexdigest():
+            storage.delete(nuovo_nome)
+            raise CopiaNonVerificata(f"{nome}: la copia nuova riletta dal disco non coincide, originale lasciato intatto")
         try:
             with transaction.atomic():
                 righe = AssetDocument.objects.filter(pk=doc.pk, file=nome).update(
