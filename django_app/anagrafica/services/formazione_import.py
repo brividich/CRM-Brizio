@@ -1012,6 +1012,7 @@ def import_lezioni_presenze(
         "presenze_invariate": 0,
         "presenze_dopo_estrazione": 0,
         "assenze_rimosse_dopo_estrazione": 0,
+        "presenze_collegate_iscrizione": 0,
         "righe_senza_data": 0,
         "righe_collisione_codice": 0,
         "righe_edizione_mancante": 0,
@@ -1199,6 +1200,18 @@ def import_lezioni_presenze(
                     pres.save()
             else:
                 report["presenze_invariate"] += 1
+                # Presenza scritta prima dell'iscrizione (o da un giro precedente):
+                # si collega anche se stato e ore non cambiano, altrimenti nella scheda
+                # iscritti la persona risulta senza presenze.
+                if not pres.enrollment_id:
+                    enr = TrainingEnrollment.objects.filter(
+                        sessione=sessione, legacy_anagrafica_id=legacy_id
+                    ).first()
+                    if enr is not None:
+                        report["presenze_collegate_iscrizione"] += 1
+                        if commit:
+                            pres.enrollment = enr
+                            pres.save(update_fields=["enrollment"])
 
 
         for i, row in enumerate(rows, start=2):
