@@ -72,6 +72,18 @@ body.theme-dark .fint-bassa{ background:rgba(224,242,254,.12); color:#7dd3fc; }
       </table>
     </section>
 
+    {% if n_corsi_doppi %}
+    <section class="fmd-panel" id="corsi-doppi" style="padding:16px 20px;margin-bottom:14px;">
+      <h2 style="font-size:16px;margin:0 0 4px;">Corsi doppi <span class="fmd-count">{{ n_corsi_doppi }}</span></h2>
+      <p style="margin:0 0 10px;font-size:13px;">Corsi ricreati con il codice del gestionale mentre le loro edizioni stanno già in un corso raggruppato (un corso è l'insieme delle edizioni dello stesso corso). L'accorpamento sposta le edizioni nel corso raggruppato, annulla con il motivo i completamenti doppi (quelli con attestato restano, da controllare), annulla le edizioni rimaste vuote, archivia il corso doppio e ricalcola le scadenze.</p>
+      <form method="post" style="display:flex;gap:8px;flex-wrap:wrap;">
+        {% csrf_token %}
+        <button type="submit" name="azione" value="accorpa_prova" class="fmd-btn fmd-btn-ghost">Prova (non modifica niente)</button>
+        <button type="submit" name="azione" value="accorpa" class="fmd-btn fmd-btn-primary" data-hub-confirm="Accorpare i corsi doppi? I completamenti doppi vengono annullati con il motivo e restano nello storico.">Accorpa i corsi doppi</button>
+      </form>
+    </section>
+    {% endif %}
+
     {% if futuri %}
     <section class="fmd-panel" id="futuri" style="padding:16px 20px;margin-bottom:14px;">
       <h2 style="font-size:16px;margin:0 0 4px;">Completamenti con data futura <span class="fmd-count">{{ futuri|length }}</span></h2>

@@ -54,7 +54,7 @@ _SELECT_UTENTI = (
 )
 _SELECT_GRUPPI = (
     "id,displayName,mail,description,groupTypes,mailEnabled,securityEnabled,membershipRule,visibility,"
-    "onPremisesSyncEnabled,createdDateTime,resourceProvisioningOptions"
+    "onPremisesSyncEnabled,createdDateTime,resourceProvisioningOptions,proxyAddresses"
 )
 _SELECT_MEMBRI = "id,displayName,mail,userPrincipalName,userType"
 
@@ -241,6 +241,8 @@ def salva_gruppo(dati: dict, membri: list[dict] | None, proprietari: list[dict],
     nuovo = g.pk is None
     g.nome = str(dati.get("displayName") or "")[:255]
     g.email = str(dati.get("mail") or "")[:255]
+    g.alias_mail = sorted({p.split(":", 1)[1].lower() for p in dati.get("proxyAddresses") or []
+                           if str(p).lower().startswith("smtp:")} - {g.email.lower()})
     g.descrizione = str(dati.get("description") or "")
     g.tipo = tipo_gruppo(dati)
     g.dinamico = "DynamicMembership" in (dati.get("groupTypes") or [])
@@ -485,4 +487,14 @@ def run() -> dict:
         esito["inoltri"] = leggi_e_salva_inoltri()
     except m365_graph.GraphError as exc:
         esito["errori"].append(f"inoltri non letti: {exc} (serve il permesso {PERMESSO_POSTA})")
+    # MOD.177 su SharePoint: si ripubblica solo se il contenuto dei gruppi scelti è cambiato.
+    try:
+        from security.services import mod177
+
+        esito["mod177"] = mod177.aggiorna_se_cambiato()
+        if esito["mod177"].get("errore"):
+            esito["errori"].append(f"MOD.177 non pubblicato: {esito['mod177']['errore']}"[:300])
+    except Exception as exc:  # noqa: BLE001 - il foglio non ferma la lettura
+        logger.exception("MOD.177 non aggiornato")
+        esito["errori"].append(f"MOD.177 non aggiornato: {exc}"[:300])
     return esito

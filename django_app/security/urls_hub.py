@@ -179,6 +179,8 @@ urlpatterns = [
     path("persone/gruppi/membri/", views_persone.persone_gruppi_membri, name="persone_gruppi_membri"),
     path("persone/gruppi/<int:pk>/", views_persone.persona_gruppo, name="persona_gruppo"),
     path("persone/gruppi/modifiche/", views_persone.persone_modifiche, name="persone_modifiche"),
+    path("persone/mod177/", views_persone.persone_mod177, name="persone_mod177"),
+    path("persone/mod177/anteprima.pdf", views_persone.persone_mod177_pdf, name="persone_mod177_pdf"),
     # B3 — pipeline (esecuzione sincrona via HTMX POST; nessuna coda/Celery)
     path("pipeline/", _guard(views.pipeline_page), name="pipeline"),
     path("pipeline/run/<slug:action>/", _guard(views.pipeline_run), name="pipeline_run"),

@@ -59,6 +59,19 @@ Il **report dei gruppi** si aggiorna da solo ogni mattina. Filtri: liste di dist
 
 - **Report mensile per mail**: in Impostazioni › «Report mensile dei gruppi mail» si accende e si scelgono i canali. Il giorno 1 del mese, dalle 7, parte una volta sola l'Excel dei membri di tutti i gruppi con il riassunto: numero di gruppi per tipo, membri, gruppi con esterni e senza proprietario, entrate e uscite del mese prima.
 
+## MOD.177 «E-mail gruppi e liste distribuzione»
+
+Persone › **MOD.177** (anche dal pulsante «MOD.177» in Gruppi mail): il foglio a schede con un riquadro per indirizzo (lista di distribuzione, casella condivisa, gruppo Microsoft 365) e i suoi membri, la sezione ALIAS e le definizioni. Lo genera il portale dai dati letti ogni mattina e lo pubblica come PDF in una cartella SharePoint.
+
+- **Scelta**: spunta i gruppi, le caselle condivise e gli alias da mettere nel foglio, poi «Salva la scelta». Chi può aprire una casella condivisa non è esposto da Microsoft Graph: in «Chi la usa» scegli tu le persone.
+- **Cartella**: «Cartella, revisione e aggiornamento automatico» › incolla il link della cartella, della raccolta o del file attuale e premi «Imposta cartella».
+- **Aggiornamento automatico** (spento di base): dopo ogni lettura, se in un indirizzo scelto è cambiato qualcosa (membri, nomi, alias, scelta), il portale rigenera il PDF e **sovrascrive** lo stesso file. Se non è cambiato niente il file resta com'era.
+- **Pubblica ora** pubblica subito se qualcosa è cambiato; **Ripubblica comunque** sovrascrive anche senza modifiche. **Anteprima PDF** mostra il foglio senza pubblicarlo.
+- **Revisione**: non avanza da sola. Si cambia a mano solo quando cambia il modello del foglio; la data della revisione si aggiorna con lei. Nel nome del file `{rev}` diventa il numero di revisione: con una revisione nuova nasce un file nuovo e il vecchio resta nella cartella.
+- **Storico**: ogni pubblicazione (automatica o a mano, riuscita, senza modifiche o non riuscita) con file, autore e motivo. Un errore di SharePoint compare anche nell'esito della lettura «Persone».
+
+Serve il permesso Graph `Sites.ReadWrite.All` (o `Sites.Selected` con scrittura sul sito) sull'app del portale.
+
 ## Modifiche ai gruppi
 
 Chi è entrato o uscito da un gruppo, visto confrontando una lettura con la precedente: chi entra ed esce tra due letture non compare, e la prima lettura non registra «entrate». Periodo 7, 30, 90 o 365 giorni, filtro entrate/uscite, ricerca, export. A video le 500 più recenti, l'export le contiene tutte. Lo storico si tiene due anni.

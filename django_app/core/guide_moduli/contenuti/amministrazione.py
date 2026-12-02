@@ -157,8 +157,13 @@ GUIDA = {
             "id": "monitoring",
             "titolo": "Controllare che il portale stia bene",
             "blocchi": [
+                ("p", "Monitoring → «Centrale di comando». In alto il riepilogo: «Tutto regolare» oppure «N cose da guardare», con l'elenco "
+                      "di ciò che è rosso o giallo; ogni riga apre il dettaglio. Sotto, sei riquadri: Portale, Lavori in background, "
+                      "Raccoglitori e letture, Backup e ripristino, Spazio database e pulizia, Collegamenti esterni. Pallino verde = in regola, "
+                      "giallo = da guardare, rosso = non funziona, grigio = spento o non configurato su questo server."),
+                ("p", "All'apertura la pagina legge solo dati già salvati, quindi è veloce. «🔌 Verifica collegamenti ora» prova davvero "
+                      "Microsoft 365, Active Directory, server di posta e certificato https (qualche secondo)."),
                 ("ul", [
-                    "Monitoring → «Centrale di comando»: versione e commit in esecuzione, migrazioni mancanti, qcluster, lavori falliti, servizi.",
                     "Monitoring → «Salute degli schedule»: ogni lavoro pianificato con l'ultimo esito. Stati: In regola, In ritardo, Ultimo run fallito, Non registrato, Mai eseguito, Disabilitato. «▶ Esegui ora» lo lancia subito.",
                     "Monitoring → segnalazioni: i problemi inviati dagli utenti con «Segnala un problema».",
                 ]),

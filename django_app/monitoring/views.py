@@ -183,53 +183,14 @@ def admin_dashboard(request):
 
 @legacy_admin_or_acl_required("monitoring", "system_status")
 def system_status(request):
-    """Centrale di comando: stato a colpo d'occhio di Servizi (readyz), Assistente AI,
-    Automazioni e Issue per severità. Lo stato AI è letto dalle Issue (lo scheduled
-    task le apre/risolve sondando Ollama/TEI/RAG), quindi la pagina NON fa probe di
-    rete verso la GPU."""
-    from monitoring.health import run_readyz_checks
+    """Centrale di comando: il quadro di tutto ciò che gira nel portale e intorno
+    (``monitoring.quadro``). All'apertura legge solo dati salvati; ``?live=1`` («Verifica
+    collegamenti ora») prova anche Microsoft 365, Active Directory, posta e certificato."""
+    from monitoring import quadro
 
-    now = timezone.now()
-    open_filter = Q(status__in=OPEN_ISSUE_STATUSES)
-
-    readyz = run_readyz_checks()
-    ai_issues = list(
-        Issue.objects.filter(open_filter, source=Issue.Source.SYSTEM_WATCHDOG,
-                             current_url__startswith="check:ai_")
-        .order_by("severity", "-last_seen_at")
-    )
-    severity_counts = {
-        # .order_by() azzera il Meta.ordering: senza, il GROUP BY da values()/annotate()
-        # eredita last_seen_at nell'ORDER BY e fallisce su SQL Server (8127).
-        row["severity"]: row["total"]
-        for row in Issue.objects.filter(open_filter).values("severity").annotate(total=Count("id")).order_by()
-    }
-    missing_jobs = detect_missed_jobs(now=now, create_issues=False)
-
-    # Stato indice RAG: SOLO lettura cache (nessun probe/rebuild), fail-safe.
-    try:
-        from ai_assistant.services import rag_index_status
-
-        rag_status = rag_index_status()
-    except Exception:
-        rag_status = None
-
-    # Provenienza del codice in esecuzione: scritta nel pacchetto da package-release.ps1.
-    # Assente = non stiamo girando da un pacchetto (sviluppo locale).
-    from core.build_info import read_build_info
-
+    live = request.GET.get("live") == "1"
     context = {
-        "generated_at": now,
-        "build_info": read_build_info(),
-        "readyz": readyz,
-        "readyz_ok": readyz.status == "ok",
-        "ai_issues": ai_issues,
-        "ai_ok": not ai_issues,
-        "rag_status": rag_status,
-        "severity_counts": severity_counts,
-        "open_issues_count": Issue.objects.filter(open_filter).count(),
-        "job_failed_today_count": len(failed_today_job_ids(now)),
-        "job_missing_count": len(missing_jobs),
+        **quadro.costruisci(live=live),
         "quick_actions": [
             ("ai_verify", "🔎 Verifica AI"),
             ("ai_reindex", "🧠 Re-index SGI"),

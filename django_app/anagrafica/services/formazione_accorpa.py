@@ -1,0 +1,252 @@
+"""Accorpamento dei corsi doppi: un corso è l'insieme delle edizioni dello stesso corso.
+
+La migrazione del 22/05/2026 ha raggruppato per titolo, sotto un corso dell'HUB, le
+edizioni che nel gestionale HR TOOLS hanno codici diversi: l'edizione conserva il
+codice d'origine come prefisso (``23021-20290526`` sotto il corso 172). Import
+successivi hanno ricreato quei corsi con il codice di HR TOOLS e registrato di nuovo
+i completamenti: la stessa persona risulta formata due volte, in due corsi.
+
+``accorpa_corsi_doppi`` riporta nel corso raggruppato (G) le edizioni del corso con il
+codice di HR TOOLS (H):
+
+- ogni edizione di H passa sotto G con iscritti, lezioni, presenze e completamenti;
+- se G ha già un'edizione con la stessa data d'inizio (la gemella) resta quella con più
+  presenze registrate; dall'altra si annullano, con il motivo, i completamenti che la
+  persona ha già nella stessa data, e se non le resta niente di suo diventa «Annullata»;
+- un completamento non si cancella mai: si annulla e resta nello storico;
+- i completamenti con attestato emesso non si annullano: finiscono tra i «da controllare»;
+- le date diverse tra le due copie non si toccano: finiscono tra i «da controllare»;
+- il corso H diventa «Archiviato»; l'import del gestionale riconosce il codice dalle
+  edizioni e scrive nel corso raggruppato;
+- a fine giro si ricalcolano le scadenze delle persone toccate.
+
+Senza ``commit`` tutto gira dentro una transazione annullata: la prova legge e scrive
+esattamente come il giro vero, poi non resta niente.
+"""
+from __future__ import annotations
+
+import logging
+from collections import defaultdict
+
+from django.db import transaction
+from django.db.models import Count
+from django.utils import timezone
+
+logger = logging.getLogger(__name__)
+
+MOTIVO = ("Doppione: il corso {h} (codice del gestionale) è accorpato al corso {g}, "
+          "dove la persona ha già il completamento del {data:%d/%m/%Y}.")
+
+
+def _prefisso(codice_sessione: str) -> str:
+    """Codice del corso d'origine scritto nell'edizione (``23021-20290526`` → ``23021``)."""
+    if "-" not in (codice_sessione or ""):
+        return ""
+    return codice_sessione.split("-", 1)[0]
+
+
+def corso_accorpato(codice: str):
+    """Corso raggruppato che contiene le edizioni di ``codice``, se il corso con quel
+    codice è stato accorpato (archiviato) o non esiste. Usato dall'import."""
+    from anagrafica.models_formazione import TrainingCourse, TrainingSession
+
+    proprio = TrainingCourse.objects.filter(codice=codice).first()
+    if proprio is not None and proprio.stato != "ARCHIVIATO":
+        return None
+    s = (TrainingSession.objects
+         .filter(codice_sessione__startswith=f"{codice}-")
+         .exclude(corso__codice=codice).exclude(corso__stato="ARCHIVIATO")
+         .select_related("corso").order_by("pk").first())
+    return s.corso if s is not None else None
+
+
+def trova_coppie() -> tuple[list[tuple], list[str]]:
+    """``([(H, G)], [avvisi])``: corso col codice del gestionale → corso raggruppato.
+
+    Una coppia vale solo se il corso H non è archiviato, non raggruppa a sua volta
+    altre edizioni e le sue edizioni stanno in un solo corso G."""
+    from anagrafica.models_formazione import TrainingCourse, TrainingSession
+
+    corsi = {c.codice: c for c in TrainingCourse.objects.exclude(stato="ARCHIVIATO")}
+    verso: dict[int, set[int]] = defaultdict(set)
+    raggruppanti: set[int] = set()
+    for s in (TrainingSession.objects.exclude(stato="ANNULLATA")
+              .select_related("corso").only("codice_sessione", "corso__codice", "corso__stato")):
+        p = _prefisso(s.codice_sessione)
+        if not p or p == s.corso.codice or p not in corsi or s.corso.stato == "ARCHIVIATO":
+            continue
+        verso[corsi[p].pk].add(s.corso_id)
+        raggruppanti.add(s.corso_id)
+    per_pk = {c.pk: c for c in corsi.values()}
+    coppie, avvisi = [], []
+    for h_pk, g_pks in sorted(verso.items()):
+        h = per_pk[h_pk]
+        if len(g_pks) > 1:
+            avvisi.append(f"corso {h.codice}: edizioni raggruppate in più corsi "
+                          f"({', '.join(sorted(per_pk[g].codice for g in g_pks if g in per_pk))}): non accorpato")
+            continue
+        if h_pk in raggruppanti:
+            avvisi.append(f"corso {h.codice}: raggruppa a sua volta altre edizioni: non accorpato")
+            continue
+        g = per_pk.get(next(iter(g_pks)))
+        if g is not None:
+            coppie.append((h, g))
+    return coppie, avvisi
+
+
+def _ha_attestato(r) -> bool:
+    from anagrafica.models_formazione import TrainingCertificate
+
+    return bool(r.numero_protocollo) or TrainingCertificate.objects.filter(record=r).exists()
+
+
+def _presenze(sessione) -> int:
+    from anagrafica.models_formazione import TrainingLessonAttendance
+
+    return TrainingLessonAttendance.objects.filter(lezione__sessione=sessione).count()
+
+
+def _annulla(r, tenuto, motivo: str, user, report: dict) -> None:
+    """Annulla ``r`` (doppione di ``tenuto``): l'iscrizione e la qualifica passano al tenuto."""
+    from anagrafica.models import DipendenteQualifica
+
+    iscrizione_id = r.enrollment_id
+    r.annullato_il = timezone.now()
+    r.annullato_da = user if getattr(user, "pk", None) else None
+    r.annullato_da_nome = (user.get_full_name() or user.get_username()) if getattr(user, "pk", None) \
+        else "Accorpamento corsi doppi"
+    r.annullato_motivo = motivo
+    r.enrollment = None
+    r.save(update_fields=["annullato_il", "annullato_da", "annullato_da_nome", "annullato_motivo", "enrollment"])
+    if iscrizione_id and tenuto.enrollment_id is None:
+        tenuto.enrollment_id = iscrizione_id
+        tenuto.save(update_fields=["enrollment"])
+    DipendenteQualifica.objects.filter(record_formazione_id=r.pk).update(record_formazione_id=tenuto.pk)
+    report["record_annullati"] += 1
+
+
+def _scegli_tenuto(records: list):
+    """Tra copie dello stesso completamento resta quella con attestato, poi con iscrizione,
+    poi in un'edizione non annullata, poi la più vecchia."""
+    return sorted(records, key=lambda r: (
+        not _ha_attestato(r), r.enrollment_id is None,
+        bool(r.sessione_id and r.sessione.stato == "ANNULLATA"), r.pk,
+    ))[0]
+
+
+def accorpa_corsi_doppi(commit: bool = False, user=None) -> dict:
+    from anagrafica.models_formazione import (
+        TrainingCourse,
+        TrainingEmployeeRecord,
+        TrainingEnrollment,
+        TrainingSession,
+    )
+
+    report: dict = {
+        "coppie": 0, "sessioni_spostate": 0, "sessioni_gemelle": 0, "sessioni_annullate": 0,
+        "record_spostati": 0, "record_annullati": 0, "corsi_archiviati": 0,
+        "persone_ricalcolate": 0, "dettaglio": [], "da_controllare": [], "avvisi": [],
+    }
+    with transaction.atomic():
+        coppie, report["avvisi"] = trova_coppie()
+        report["coppie"] = len(coppie)
+        persone: set[int] = set()
+        for h, g in coppie:
+            prima = report["record_annullati"]
+            spostati = 0
+            for hs in list(TrainingSession.objects.filter(corso=h).order_by("data_inizio", "pk")):
+                hs.corso = g
+                hs.save(update_fields=["corso"])
+                spostati += TrainingEmployeeRecord.tutti.filter(sessione=hs).update(corso=g)
+                report["sessioni_spostate"] += 1
+                gemella = (TrainingSession.objects.filter(corso=g, data_inizio=hs.data_inizio)
+                           .exclude(pk=hs.pk).exclude(stato="ANNULLATA")
+                           .order_by("pk").first())
+                if gemella is None:
+                    continue
+                report["sessioni_gemelle"] += 1
+                tenuta, altra = sorted([gemella, hs], key=lambda s: (-_presenze(s), s.pk))
+                for r in list(TrainingEmployeeRecord.objects.filter(sessione=altra).select_related("sessione")):
+                    copie = list(TrainingEmployeeRecord.objects.filter(
+                        corso=g, legacy_anagrafica_id=r.legacy_anagrafica_id,
+                        data_completamento=r.data_completamento,
+                    ).exclude(pk=r.pk).select_related("sessione"))
+                    if not copie:
+                        continue
+                    tenuto = _scegli_tenuto(copie + [r])
+                    if tenuto.pk == r.pk:
+                        continue  # la copia buona è questa: la gemella perde l'altra sotto
+                    if _ha_attestato(r):
+                        report["da_controllare"].append(
+                            f"corso {g.codice}, edizione {altra.codice_sessione}: completamento "
+                            f"{r.pk} con attestato, doppione del {tenuto.pk}: non annullato")
+                        continue
+                    _annulla(r, tenuto, MOTIVO.format(h=h.codice, g=g.codice, data=r.data_completamento),
+                             user, report)
+                    persone.add(r.legacy_anagrafica_id)
+                ancora = TrainingEmployeeRecord.objects.filter(sessione=altra).exists()
+                iscritti_altra = set(TrainingEnrollment.objects.filter(sessione=altra)
+                                     .values_list("legacy_anagrafica_id", flat=True))
+                iscritti_tenuta = set(TrainingEnrollment.objects.filter(sessione=tenuta)
+                                      .values_list("legacy_anagrafica_id", flat=True))
+                if not ancora and iscritti_altra <= iscritti_tenuta:
+                    altra.stato = "ANNULLATA"
+                    altra.save(update_fields=["stato"])
+                    TrainingEnrollment.objects.filter(sessione=altra, stato__in=["ISCRITTO", "IN_CORSO", "COMPLETATO"]) \
+                        .update(stato="RITIRATO")
+                    report["sessioni_annullate"] += 1
+            spostati += TrainingEmployeeRecord.tutti.filter(corso=h).update(corso=g)
+            report["record_spostati"] += spostati
+            persone.update(TrainingEmployeeRecord.objects.filter(corso=g).values_list("legacy_anagrafica_id", flat=True))
+            # Stessa persona, stessa data, due copie rimaste in edizioni diverse del corso.
+            doppi = (TrainingEmployeeRecord.objects.filter(corso=g)
+                     .values("legacy_anagrafica_id", "data_completamento").annotate(n=Count("id")).filter(n__gt=1))
+            for d in doppi:
+                copie = list(TrainingEmployeeRecord.objects.filter(
+                    corso=g, legacy_anagrafica_id=d["legacy_anagrafica_id"],
+                    data_completamento=d["data_completamento"]).select_related("sessione"))
+                tenuto = _scegli_tenuto(copie)
+                for r in copie:
+                    if r.pk == tenuto.pk:
+                        continue
+                    if _ha_attestato(r):
+                        report["da_controllare"].append(
+                            f"corso {g.codice}: completamento {r.pk} con attestato, doppione del {tenuto.pk}: non annullato")
+                        continue
+                    _annulla(r, tenuto, MOTIVO.format(h=h.codice, g=g.codice, data=r.data_completamento),
+                             user, report)
+            # Stessa persona con due date diverse tra le copie del gestionale e dell'HUB.
+            for lid in set(TrainingEmployeeRecord.objects.filter(corso=g)
+                           .filter(sessione__codice_sessione__startswith=f"{h.codice}-")
+                           .values_list("legacy_anagrafica_id", flat=True)):
+                date = sorted(set(TrainingEmployeeRecord.objects.filter(corso=g, legacy_anagrafica_id=lid)
+                                  .filter(sessione__codice_sessione__startswith=f"{h.codice}-")
+                                  .values_list("data_completamento", flat=True)))
+                if len(date) > 1:
+                    report["da_controllare"].append(
+                        f"corso {g.codice} (era {h.codice}), persona {lid}: completamenti in date diverse "
+                        f"{', '.join(f'{x:%d/%m/%Y}' for x in date)}: tenuti tutti")
+            h.stato = "ARCHIVIATO"
+            h.save(update_fields=["stato"])
+            report["corsi_archiviati"] += 1
+            report["dettaglio"].append(
+                f"{h.codice} → {g.codice}: {spostati} completamenti spostati, "
+                f"{report['record_annullati'] - prima} doppioni annullati")
+        if commit:
+            from .training_deadline_service import refresh_deadlines
+
+            for lid in sorted(persone):
+                try:
+                    refresh_deadlines(legacy_id=lid)
+                except Exception:
+                    logger.exception("Ricalcolo scadenze dopo accorpamento fallito per %s", lid)
+            report["persone_ricalcolate"] = len(persone)
+        else:
+            report["persone_ricalcolate"] = len(persone)
+            transaction.set_rollback(True)
+    return report
+
+
+def conta_corsi_doppi() -> int:
+    """Numero di corsi col codice del gestionale da accorpare (per la pagina Integrità)."""
+    return len(trova_coppie()[0])
