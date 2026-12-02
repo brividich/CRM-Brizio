@@ -134,3 +134,44 @@ class RisorseSapereTests(TestCase):
         self.assertEqual(fw, [])
         self.assertEqual([r["url"] for r in cat], ["/sapere/benvenuto/"])
         self.assertEqual(chiuso, [])
+
+
+class ModelliReportTests(TestCase):
+    """Modelli della Reportistica: trovati da Ctrl+K e dall'assistente, solo con «Reportistica - Consultare»."""
+
+    def setUp(self):
+        from anagrafica.models import ReportModello
+
+        self.modello = ReportModello.objects.create(
+            nome="Titoli di studio", titolo_documento="Titoli di studio del personale",
+            descrizione="Livelli e indirizzi dei titoli per reparto")
+        ReportModello.objects.create(nome="Vecchio report spento", titolo_documento="X", is_active=False)
+        self.request = RequestFactory().get("/")
+        self.request.user = get_user_model().objects.create_user("lettore_report", password="x")
+
+    def test_ricerca_globale_parole_in_qualunque_ordine_e_permesso(self):
+        from core.views import _cerca_modelli_report
+
+        with patch("anagrafica.reportistica.permessi.can_view", return_value=True):
+            righe = _cerca_modelli_report(self.request, "studio titoli")
+            self.assertEqual([r["label"] for r in righe], ["Titoli di studio"])
+            self.assertEqual(righe[0]["url"], f"/anagrafica/reportistica/modelli/{self.modello.pk}/")
+            self.assertEqual(_cerca_modelli_report(self.request, "spento"), [])
+        with patch("anagrafica.reportistica.permessi.can_view", return_value=False):
+            self.assertEqual(_cerca_modelli_report(self.request, "titoli"), [])
+
+    def test_indice_assistente_con_link_e_gate(self):
+        chunks = risorse_rag._chunks_report(
+            lambda source, title, testa, corpo: [SimpleNamespace(source=source, content=f"{testa}\n{corpo}")])
+        mio = next(c for c in chunks if c.source == f"report:{self.modello.pk}")
+        self.assertNotIn("Vecchio report spento", " ".join(c.content for c in chunks))
+        self.assertIn(f"Apri nel portale: /anagrafica/reportistica/modelli/{self.modello.pk}/", mio.content)
+        self.assertIn("Livelli e indirizzi", mio.content)
+        fonte = f"report:{self.modello.pk}#0"
+        self.assertFalse(risorse_rag.chunk_consentito(fonte, None))
+        self.assertFalse(risorse_rag.chunk_consentito(fonte, frozenset({"smo:*"})))
+        self.assertTrue(risorse_rag.chunk_consentito(fonte, frozenset({"report:*"})))
+        with patch("anagrafica.reportistica.permessi.can_view", return_value=True):
+            self.assertIn("report:*", risorse_rag.consentite(self.request))
+        with patch("anagrafica.reportistica.permessi.can_view", return_value=False):
+            self.assertNotIn("report:*", risorse_rag.consentite(self.request))

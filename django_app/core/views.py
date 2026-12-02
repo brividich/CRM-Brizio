@@ -1870,12 +1870,40 @@ def _cerca_sapere(request, q: str, limite: int = 6) -> list[dict]:
     return righe
 
 
+def _cerca_modelli_report(request, q: str, limite: int = 5) -> list[dict]:
+    """Modelli della Reportistica di anagrafica (nome, descrizione, titolo, codice, destinatario).
+
+    Tutte le parole cercate devono comparire (in qualunque ordine). Solo con il permesso
+    «Reportistica - Consultare»; porta alla pagina «Genera» del modello."""
+    from functools import reduce
+    from operator import or_
+
+    from anagrafica.models import ReportModello
+    from anagrafica.reportistica.permessi import can_view
+
+    if not can_view(request):
+        return []
+    campi = ("nome", "descrizione", "titolo_documento", "sottotitolo", "codice_documento", "destinatario")
+    filtro = Q()
+    for parola in [p for p in q.split() if len(p) >= 2] or [q]:
+        filtro &= reduce(or_, (Q(**{f"{c}__icontains": parola}) for c in campi))
+    righe = []
+    for m in ReportModello.objects.filter(is_active=True).filter(filtro).order_by("nome")[:limite]:
+        righe.append({
+            "tipo": "report",
+            "label": m.nome,
+            "sub": " · ".join(x for x in ("Modello di report", m.codice_documento, m.descrizione or m.titolo_documento) if x),
+            "url": reverse("anagrafica:reportistica_genera", args=[m.pk]),
+        })
+    return righe
+
+
 @login_required
 def api_global_search(request):
     """
     GET /api/search/?q=<query>
     Ricerca globale su Dipendenti, Asset, Ticket, Kickoff/Task, OP, report CMM, SMO (anche cartacee), FAI, Procedure,
-    Processi qualificati, DPI, Sapere,
+    Processi qualificati, DPI, Sapere, modelli della Reportistica,
     account e gruppi Microsoft 365 del SOC.
     Restituisce risultati raggruppati per tipo, max 5 per gruppo.
     Ogni blocco è eseguito solo se l'utente ha accesso ACL al modulo relativo.
@@ -2233,8 +2261,15 @@ def api_global_search(request):
     except Exception:
         pass
 
+    # ── Reportistica: modelli di report (permesso «Reportistica - Consultare») ──
+    try:
+        results.extend(_cerca_modelli_report(request, q))
+    except Exception:
+        pass
+
     module_labels = {
         "sapere": "Sapere",
+        "report": "Reportistica",
         "dipendente": "Anagrafica",
         "asset": "Asset",
         "ticket": "Ticket",

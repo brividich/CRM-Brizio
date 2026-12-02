@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Modelli di report trovati da «Cerca o vai a…» e dall'Assistente AI
+- `core/views.py` (`_cerca_modelli_report`, gruppo «Reportistica» in `/api/search/`), `core/static/core/js/command-palette.js` (icona ed etichetta): i modelli attivi della Reportistica di Anagrafica (es. «Titoli di studio») si trovano per nome, descrizione, titolo, codice o destinatario, parole in qualunque ordine; solo con «Reportistica - Consultare».
+- `ai_assistant/risorse_rag.py` (`_chunks_report`, fonte `report:<id>`, gate `report:*`, firma dell'indice), `ai_assistant/services.py` (etichetta «Report»): l'assistente conosce i modelli e risponde col link a «Genera». Test in `ai_assistant/tests_risorse_sapere.py`.
+- Guide e schede: `core/guide_moduli/contenuti/home.py`, `docs/moduli/core.md`, `docs/moduli/ai_assistant.md`, `docs/moduli/anagrafica.md`. No migrazioni; collectstatic (palette JS).
+
 ## 1.28.0 - 2026-12-02
 
 ### Release: versione 1.28.0
