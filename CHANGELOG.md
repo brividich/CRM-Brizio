@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Pacchetto: wizard ricostruito solo quando cambia
+- `deployment/scripts/package-release.ps1`: `SetupWizard.exe` non si ricostruisce più a ogni pacchetto (~2,5 min). L'exe va in una cache in `%LOCALAPPDATA%\PortaleNovicrom\wizard-cache` (ultime 3 versioni) con chiave sugli input del wizard nel commit esportato; se sono invariati viene riusato. Tolta la copia dell'exe accanto allo zip (`shared\packages\`); il riepilogo indica il percorso dell'exe in cache.
+- `pacchetto.ps1`: se cambia `setup_wizard.py` indica quell'exe; `docs/ai/06_TESTING_AND_QUALITY_GATES.md` aggiornato.
+
 ### Fix: «Rivaluta» degli attestati da cartella andava in errore 500
 - Su SQL Server il ciclo con `.iterator()` e `save()` sulle stesse righe rompeva il cursore (`HY010`, «Errore nella sequenza della funzione»): con molti file la pagina della lettura dava errore 500 premendo «Rivaluta». Ora le righe si leggono prima del ciclo, anche nella lettura dei file.
 - File: `django_app/anagrafica/services/attestati_cartella.py`.

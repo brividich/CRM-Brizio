@@ -100,7 +100,7 @@ $mancano = @()
 $venvPython = Join-Path $script:Repo ".venv\Scripts\python.exe"
 if (-not (Test-Path -LiteralPath $venvPython)) { $mancano += ".venv del progetto ($venvPython)" }
 
-# Il wizard si ricostruisce ogni volta nell'export (che non ha .venv): serve
+# Il wizard si ricostruisce solo se cambiano i suoi input (altrimenti cache): serve
 # PyInstaller nel Python di sistema.
 $pythonSistema = Get-Command python -ErrorAction SilentlyContinue
 if (-not $pythonSistema) {
@@ -247,12 +247,9 @@ if ($base) {
     }
     if ($statici.Count -gt 0) { Write-Avviso "STATIC cambiati ($($statici.Count) file): collectstatic" } else { Write-Nota "Static: invariati" }
     if ($wizard.Count -gt 0) {
-        $wizardExe = $zip -replace '\.zip$', '-SetupWizard.exe'
-        if (Test-Path -LiteralPath $wizardExe) {
-            Write-Avviso "setup_wizard.py cambiato: usa $wizardExe"
-        } else {
-            Write-Avviso "setup_wizard.py cambiato ma SetupWizard.exe non e' accanto allo zip: rigeneralo"
-        }
+        $rigaWizard = @($uscita | ForEach-Object { "$_" } | Where-Object { $_ -match 'Wizard:\s+(\S.*\.exe)\s*$' }) | Select-Object -Last 1
+        $wizardExe = if ($rigaWizard -match 'Wizard:\s+(\S.*\.exe)\s*$') { $Matches[1] } else { "(non trovato)" }
+        Write-Avviso "setup_wizard.py cambiato: usa $wizardExe"
     }
 } else {
     Write-Nota "Commit di produzione non noto: controlla a mano migrazioni e static."
