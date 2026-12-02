@@ -44,6 +44,13 @@
       <button class="tk2-btn" type="submit"{% if archivio_in_corso or not archivio_radice %} disabled{% endif %}>{% if archivio_in_corso %}Lettura in corso…{% else %}Leggi l'archivio{% endif %}</button>
       <a class="tk2-btn" href="{% url 'smo:archivio' %}">Apri l'archivio</a>
     </form>
+    <h3 class="smo-sotto-t">Lettura con l'AI della scrittura a mano</h3>
+    <p class="tk2-note" style="margin:0 0 10px">Il modello di visione <code>{{ ai_modello|default:"(non impostato)" }}</code> sul server AI interno legge le schede non ancora trascritte, dalle più recenti, e propone i campi scritti a mano (circa mezzo minuto a scheda; continua da solo a giri di 13 minuti finché ne restano). È solo una proposta: diventa una SMO quando qualcuno la controlla sul PDF in «Trascrivi». Le scansioni non escono dall'azienda.</p>
+    <p style="margin:0 0 10px">{% if imp.ai_letto_il %}Ultimo giro {{ imp.ai_letto_il|date:"d/m/Y H:i" }}: {{ imp.ai_esito }}{% else %}Mai lette.{% endif %} In attesa di lettura: <b>{{ ai_da_leggere }}</b>.</p>
+    <form method="post" action="{% url 'smo:archivio_ai_leggi' %}">{% csrf_token %}
+      <button class="tk2-btn" type="submit"{% if ai_in_corso or not ai_attiva or not ai_da_leggere %} disabled{% endif %}>{% if ai_in_corso %}Lettura con l'AI in corso…{% else %}Leggi con l'AI{% endif %}</button>
+      <a class="tk2-btn" href="{% url 'smo:archivio' %}?vista=trascrivere">Da trascrivere</a>
+    </form>
   </section>
 </div>
 {% endblock %}

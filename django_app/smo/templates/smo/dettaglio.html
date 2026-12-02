@@ -12,7 +12,7 @@
     <div>
       <div class="tk2-crumb"><a href="{% url 'smo:elenco' %}">Elenco SMO</a><span class="smo-crumb-sep">›</span><span>MOD.003 · Scheda modifica lavorazione</span></div>
       <h1 class="tk2-h1 smo-h1">{{ smo.numero }} {% include "smo/_stato.html" with s=smo %}{% if smo.urgente %}<span class="tk2-pr tk2-pr-URGENTE">Urgente</span>{% endif %}{% if smo.n_respinte %}<span class="tk2-pr smo-resp">Respinta {{ smo.n_respinte }} volt{{ smo.n_respinte|pluralize:"a,e" }} dal CQU</span>{% endif %}</h1>
-      <p class="smo-intesta">P/N <b>{{ smo.pn }}</b>{% if smo.esponente %} · ESP {{ smo.esponente }}{% endif %}{% if smo.denominazione %} · {{ smo.denominazione }}{% endif %} · origine {{ smo.get_origine_display|lower }}</p>
+      <p class="smo-intesta">P/N <b>{{ smo.pn }}</b>{% if smo.esponente %} · ESP {{ smo.esponente }}{% endif %}{% if smo.denominazione %} · {{ smo.denominazione }}{% endif %}{% if not cartacea %} · origine {{ smo.get_origine_display|lower }}{% endif %}</p>
     </div>
     <div class="tk2-actions">
       <a class="tk2-btn" href="{% url 'smo:pdf' smo.pk %}" target="_blank" rel="noopener">PDF MOD.003</a>
@@ -25,11 +25,12 @@
     <div class="tk2-path tk2-path-lg" aria-label="Avanzamento">
       {% for nome, quando, chi, fatto in passi %}
       <div class="tk2-p {% if fatto %}d{% elif forloop.counter0 == passo_corrente %}{% if forloop.counter0 == 2 and smo.n_respinte %}ko{% else %}c{% endif %}{% endif %}"><i></i>{{ nome }}
-        <small>{% if fatto and quando %}{{ quando|date:"d/m/Y H:i" }}{% if chi %} · {{ chi }}{% endif %}{% elif smo.stato == "ANNULLATA" %}—{% else %}da fare{% endif %}</small></div>
+        <small>{% if fatto and quando %}{% if cartacea and not forloop.first %}{{ quando|date:"d/m/Y" }}{% else %}{{ quando|date:"d/m/Y H:i" }}{% endif %}{% if chi %} · {{ chi }}{% endif %}{% elif smo.stato == "ANNULLATA" %}—{% else %}da fare{% endif %}</small></div>
       {% endfor %}
     </div>
   </div>
 
+  {% if cartacea %}<div class="tk2-banner info"><div><b>Trascritta dalla SMO cartacea</b> <a href="{% url 'smo:archivio_file' cartacea.pk %}" target="_blank" rel="noopener">{{ cartacea.nome_file }}</a> (P/N {{ cartacea.pn }}){% if cartacea.trascritta_il %} il {{ cartacea.trascritta_il|date:"d/m/Y" }}{% endif %}. Date e nomi sono quelli scritti sulla scheda; fa fede la scansione.{% if puo_trascrivere %} <a href="{% url 'smo:archivio_trascrivi' cartacea.pk %}">Correggi la trascrizione</a>{% endif %}</div></div>{% endif %}
   {% if smo.stato == "ANNULLATA" %}<div class="tk2-banner warn"><div><b>Annullata.</b> {{ smo.annullata_motivo }}</div></div>{% endif %}
 
   <div class="tk2-grid2">

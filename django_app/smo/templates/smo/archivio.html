@@ -14,9 +14,11 @@
   <form method="get" role="search" style="display:flex;flex-direction:column;gap:10px">
     <button type="submit" name="vista" value="{{ vista }}" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px"></button>
     <div class="tk2-tabs">
-      <button class="tk2-tab tk2-tab-sm{% if vista == 'tutte' %} on{% endif %}" type="submit" name="vista" value="tutte">Tutte <span class="smo-conta">{{ n_tutte }}</span></button>
-      <button class="tk2-tab tk2-tab-sm{% if vista == 'controllare' %} on{% endif %}" type="submit" name="vista" value="controllare">Da controllare <span class="smo-conta">{{ n_controllare }}</span></button>
-      <div class="tk2-search"><input type="search" name="q" value="{{ q }}" placeholder="Cerca P/N, programma o nome del file…" aria-label="Cerca"></div>
+      <button class="tk2-tab tk2-tab-sm{% if vista == 'tutte' %} on{% endif %}" type="submit" name="vista" value="tutte">Tutte <span class="smo-conta">{{ conteggi.tutte }}</span></button>
+      <button class="tk2-tab tk2-tab-sm{% if vista == 'trascrivere' %} on{% endif %}" type="submit" name="vista" value="trascrivere">Da trascrivere <span class="smo-conta">{{ conteggi.trascrivere }}</span></button>
+      <button class="tk2-tab tk2-tab-sm{% if vista == 'trascritte' %} on{% endif %}" type="submit" name="vista" value="trascritte">Trascritte <span class="smo-conta">{{ conteggi.trascritte }}</span></button>
+      <button class="tk2-tab tk2-tab-sm{% if vista == 'controllare' %} on{% endif %}" type="submit" name="vista" value="controllare">Da controllare <span class="smo-conta">{{ conteggi.controllare }}</span></button>
+      <div class="tk2-search"><input type="search" name="q" value="{{ q }}" placeholder="Cerca P/N, programma, nome del file o testo delle trascritte…" aria-label="Cerca"></div>
     </div>
     <div class="smo-filtri">
       <select name="tipo" aria-label="Tipo"><option value="">Ogni tipo</option>{% for v, l in tipi %}<option value="{{ v }}"{% if tipo == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
@@ -27,13 +29,14 @@
   <div class="tk2-note">
     {{ totale }} file{% if q %} con «{{ q }}»{% endif %} · {{ n_pn }} P/N in tutto. Fonte: <code>{{ radice|default:"cartella non impostata" }}</code>, cartelle <code>&lt;P/N&gt;\SMO</code> e file <code>&lt;P/N&gt;_SMO</code>.
     {% if imp.archivio_letto_il %}Letto il {{ imp.archivio_letto_il|date:"d/m/Y H:i" }}.{% else %}Non ancora letto.{% endif %}
-    P/N e programma vengono dalla cartella e dal nome del file; la data è quella del file sulla share, non della SMO. Il contenuto scritto a mano si legge aprendo il PDF.
-    {% if vista == 'controllare' %}<br>Qui i file con qualcosa che non si ricava con certezza, con il motivo, e quelli non più presenti nella cartella.{% endif %}
+    P/N e programma vengono dalla cartella e dal nome del file; la data è quella del file sulla share, non della SMO.
+    {% if vista == 'trascrivere' %}<br>«Trascrivi» apre il PDF accanto al modulo: l'AI propone i campi scritti a mano, chi trascrive li controlla e salva una SMO del portale. Prima quelle con la proposta pronta.
+    {% elif vista == 'controllare' %}<br>Qui i file con qualcosa che non si ricava con certezza, con il motivo, e quelli non più presenti nella cartella.{% endif %}
   </div>
 
   {% if pagina.object_list %}
   <div class="tk2-list">
-    <div class="smo-row smo-row-arch h"><span>P/N</span><span>Programma</span><span>File</span><span>Pagine</span><span>Data del file</span></div>
+    <div class="smo-row smo-row-arch h"><span>P/N</span><span>Programma</span><span>File</span><span>Pagine</span><span>Data del file</span><span>SMO</span></div>
     {% for s in pagina %}
     <div class="smo-row smo-row-arch">
       <div><a href="{% url 'smo:elenco' %}?pn={{ s.pn|urlencode }}&amp;stato=tutte" title="SMO del portale per questo P/N"><b>{{ s.pn }}</b></a></div>
@@ -48,6 +51,12 @@
       </div>
       <div>{{ s.pagine|default:"—" }}</div>
       <div>{{ s.data_file|date:"d/m/Y"|default:"—" }}</div>
+      <div class="smo-arch-smo">
+        {% if s.scheda %}<a class="tk2-num" href="{% url 'smo:dettaglio' s.scheda.pk %}">{{ s.scheda.numero }}</a> {% include "smo/_stato.html" with s=s.scheda %}
+        {% elif s.scartata_motivo %}<span class="tk2-sub" title="{{ s.scartata_motivo }}">Non da trascrivere</span>{% if puo_trascrivere %} <a class="tk2-sub" href="{% url 'smo:archivio_trascrivi' s.pk %}">apri</a>{% endif %}
+        {% elif s.presente and puo_trascrivere %}<a class="tk2-btn tk2-btn-sm{% if s.proposta_il and not s.proposta_errore %} tk2-btn-p{% endif %}" href="{% url 'smo:archivio_trascrivi' s.pk %}">Trascrivi</a>{% if s.proposta_il and not s.proposta_errore %}<div class="tk2-sub">proposta AI pronta</div>{% endif %}
+        {% else %}<span class="tk2-sub">—</span>{% endif %}
+      </div>
     </div>
     {% endfor %}
   </div>
@@ -59,7 +68,7 @@
   </div>
   {% endif %}
   {% else %}
-  <div class="tk2-empty">{% if n_tutte %}Nessun file con questi filtri.{% else %}L'archivio non è ancora stato letto{% if perm.impostazioni %}: Impostazioni › Archivio cartaceo › «Leggi l'archivio»{% endif %}.{% endif %}</div>
+  <div class="tk2-empty">{% if conteggi.tutte %}Nessun file con questi filtri.{% else %}L'archivio non è ancora stato letto{% if perm.impostazioni %}: Impostazioni › Archivio cartaceo › «Leggi l'archivio»{% endif %}.{% endif %}</div>
   {% endif %}
 </div>
 {% endblock %}

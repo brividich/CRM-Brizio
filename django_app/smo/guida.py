@@ -154,8 +154,8 @@ SEZIONI: list[dict] = [
                   "schede più vecchie, come <P/N>_SMO accanto ai disegni. «Archivio cartaceo» le elenca e le apre dal portale."),
             ("p", "Il portale registra solo quello che è certo: il P/N è il nome della cartella, il programma è il nome del file "
                   "solo se segue lo schema dei programmi (es. DM3-0112-R0-2) e non ne contiene altri, la data è quella del "
-                  "file sulla share (non la data della SMO), più dimensione e numero di pagine. La scrittura a mano non viene "
-                  "letta: descrizione, firme e date si leggono aprendo il PDF."),
+                  "file sulla share (non la data della SMO), più dimensione e numero di pagine. Quello scritto a mano diventa un "
+                  "dato solo con la trascrizione (sotto)."),
             ("p", "«Da controllare» raccoglie i file con qualcosa da guardare a mano, con il motivo: nome che non è un "
                   "programma (programma non assegnato), più programmi nello stesso nome, P/N che il catalogo non conosce, file "
                   "che non si apre o che non è un PDF/TIF, prima pagina senza l'intestazione stampata «Scheda modifica "
@@ -166,13 +166,35 @@ SEZIONI: list[dict] = [
         ],
     },
     {
+        "id": "trascrivi",
+        "titolo": "Trascrivere le SMO cartacee",
+        "blocchi": [
+            ("p", "Archivio cartaceo › «Da trascrivere» › «Trascrivi»: a sinistra la scansione, a destra il modulo. I campi "
+                  "verdi vengono dalla cartella e dal nome del file (certi), i gialli sono la proposta dell'AI, gli arancioni "
+                  "quelli di cui l'AI stessa non è sicura. Confronta ogni campo con il PDF, correggi, lascia vuoto quello che "
+                  "non si legge, spunta «Ho confrontato ogni campo con la scansione» e salva."),
+            ("p", "Nasce la SMO SMO-C-<n> collegata alla scansione, con date e nomi come scritti sulla scheda e lo stato "
+                  "scelto: Chiusa (c'è la firma del CQU), Da verificare (eseguita, manca il CQU: entra nella coda del CQU) o "
+                  "Da eseguire (manca l'esecutore: entra nella coda di chi esegue). Non parte nessun avviso. Da lì si cerca "
+                  "come le altre SMO: elenco, Ctrl+K, scheda del P/N, assistente AI."),
+            ("p", "«Salva e passa alla prossima» apre la scheda successiva (prima lo stesso P/N). «Non da trascrivere» toglie "
+                  "dall'elenco un file che non è una SMO, un doppione o una scansione illeggibile, con il motivo. Dalla SMO "
+                  "trascritta, «Correggi la trascrizione» riapre il modulo: la correzione resta nella cronologia."),
+            ("p", "La proposta la fa un modello di visione sul server AI interno (le scansioni non escono dall'azienda): "
+                  "Impostazioni › «Leggi con l'AI» legge tutte le schede non trascritte, circa mezzo minuto l'una, e va "
+                  "avanti da solo finché ne restano. Nel modulo, «Leggi ora con l'AI» legge solo quella scheda. La proposta "
+                  "non è mai un dato: sbaglia soprattutto correzioni a mano e cifre poco chiare."),
+        ],
+    },
+    {
         "id": "admin",
         "titolo": "Impostazioni e permessi",
         "blocchi": [
             ("def", [
                 ("SMO - Consultare", "tutte le pagine (Da gestire, elenco, scheda, report, PDF, archivio cartaceo). A tutti "
                                      "i ruoli."),
-                ("SMO - Impostazioni", "questa pagina e «Leggi l'archivio». Solo admin."),
+                ("SMO - Impostazioni", "questa pagina, «Leggi l'archivio» e «Leggi con l'AI». Solo admin."),
+                ("Trascrivere", "chi ricopre un ruolo della casella Redattore o ha «SMO - Impostazioni»."),
             ]),
             ("p", "Redigere, eseguire e verificare non sono permessi: li decide il ruolo dell'anagrafica. In «Chi firma le "
                   "caselle del MOD.003» si scelgono, per Redattore, Esecutore e CQU, uno o più ruoli del catalogo (accanto "
