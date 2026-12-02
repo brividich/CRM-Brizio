@@ -94,10 +94,7 @@ GUIDA = {
                       "l'anomalia in ogni momento lo decide la tabella «Chi ha in carico l'anomalia» (Configurazione → "
                       "Qualità): per fase, avanzamento qualità, «Aprire RDC», da segnalare / segnalato (cliente, "
                       "terzista, CAR) e avanzamento (le voci della lista «Avanzamenti», anche quelle aggiunte dopo, più «Azione di recupero» e «Apertura ORE/RIPI») si sceglie un ruolo "
-                      "o una persona; vale la prima riga che corrisponde. Prima della tabella vale «Poi passa a» "
-                      "della decisione del capocommessa (accanto ad «Avanzamento»: capocommessa, CAR dell'OP, "
-                      "controllore, qualità o una persona; «Azione di recupero» propone il CAR dell'OP), finché "
-                      "l'avanzamento resta quello: chi viene scelto riceve notifica e mail."),
+                      "o una persona; vale la prima riga che corrisponde."),
                 ("p", "La «Storia» di un'anomalia la vede chi vede l'OP: oltre agli eventi permette «Aggiungi passo» "
                       "(un'attività scritta a mano), «Aggiungi nota» sotto un evento e «Cambia incaricato». Gli eventi "
                       "registrati non cambiano."),
@@ -247,8 +244,6 @@ GUIDA = {
                 "Senza RDC, «In attesa risposta cliente/terzista» la tiene aperta finché non scegli lo stato definitivo.",
                 "Prima decisione «Azione di recupero»: si chiude solo registrando l'azione effettuata in «Tempi ed esiti».",
                 "«Chiudi l'anomalia» con una nota chiede lo stato di avanzamento: non si chiude «In attesa».",
-                "«Chiudi l'anomalia» e «Segnala e chiudi l'anomalia» sono in «Poi passa a» e ci sono solo se in "
-                "Configurazione il capocommessa può chiudere.",
             ],
         },
         {

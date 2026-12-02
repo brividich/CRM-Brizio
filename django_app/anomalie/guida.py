@@ -452,13 +452,8 @@ SEZIONI: list[dict] = [
                 "«Segnala a CAR» con l'anomalia, la decisione e il link, più una notifica nel portale.",
                 "Se servono, carica documenti o foto in «Allegati della decisione» (trascina o «sfoglia»), anche la mail "
                 "salvata (.msg o .eml): restano separati dagli allegati della segnalazione e da quelli della qualità.",
-                "Scegli l'«Avanzamento» e, accanto, «Poi passa a»: chi prende l'anomalia dopo la tua decisione "
-                "(«Capocommessa (resta a me)», «CAR dell'OP», «Controllore», «Qualità», «Una persona precisa…» oppure "
-                "«Chiudi l'anomalia» / «Segnala e chiudi l'anomalia»). Si precompila dall'avanzamento («Azione di "
-                "recupero» propone il CAR dell'OP); «Di serie» lascia decidere la tabella «Chi ha in carico». Chi scegli "
-                "riceve notifica e mail; la qualità resta informata dal riepilogo delle modifiche.",
-                "Scrivi la «Risposta / note per il reparto». Il «Numero RDC» lo scrive la qualità.",
-                "Un riquadro dice cosa succede al salvataggio: «si chiude», «passa a …» o «resta in attesa "
+                "Scegli l'«Avanzamento» e scrivi la «Risposta / note per il reparto». Il «Numero RDC» lo scrive la qualità.",
+                "Un riquadro dice cosa succede al salvataggio: «si chiude», «passa alla qualità» o «resta in attesa "
                 "della risposta».",
                 "Premi «Salva» (Ctrl+S) oppure «Salva e prossima» per passare subito alla successiva.",
             ]),
@@ -469,9 +464,7 @@ SEZIONI: list[dict] = [
                 "nell'RDC). Una richiesta di informazioni aperta o «In attesa di ulteriori informazioni» la tengono "
                 "aperta. Senza spunte chiudono «Accetto lo stato», «Apertura ORE/RIPI» e «Accettato con riserva…», se "
                 "in Configurazione «Il capocommessa può chiudere le anomalie» è acceso (di serie); con lo stesso "
-                "interruttore in «Poi passa a» ci sono «Chiudi l'anomalia» e, con «Segnalare al cliente» o «Segnala a "
-                "terzista» spuntati, «Segnala e chiudi l'anomalia» (registra la segnalazione come fatta e chiude in un "
-                "solo salvataggio). Spento, chiude solo la qualità.",
+                "interruttore c'è «Chiudi l'anomalia». Spento, chiude solo la qualità.",
                 "«Chiudi l'anomalia» con una nota chiede lo stato di avanzamento: non si chiude «In attesa». Quando "
                 "l'anomalia si chiude, le richieste di informazioni ancora aperte si chiudono con lei; se lo stato era "
                 "«In attesa» riprende l'ultima decisione presa.",
@@ -479,10 +472,8 @@ SEZIONI: list[dict] = [
                 "risposta terzista»: l'anomalia resta aperta, in carico a chi ha fatto la segnalazione, le note già "
                 "scritte restano ferme in «Note già inviate» e compare il campo della risposta; poi si sceglie lo stato "
                 "definitivo.",
-                "Se la qualità ti chiede informazioni compare «Richieste della qualità» in cima al blocco del "
-                "capocommessa (una sola volta, con i destinatari: «a capocommessa e controllore»): scrivi la risposta e "
-                "premi «Invia risposta», oppure scrivi nelle note della decisione con «Invia queste note anche come "
-                "risposta alla qualità» spuntato (di serie) e salva; la richiesta si chiude.",
+                "Se la qualità ti chiede informazioni compare «Richieste della qualità» nel tuo blocco: scrivi la "
+                "risposta e premi «Invia risposta»; l'anomalia torna alla qualità.",
                 "Il referente RDC può ancora rispondere con lo stato «In attesa di ulteriori informazioni»: le spunte "
                 "restano, l'anomalia torna in carico al capocommessa e quando lui sceglie un altro stato torna alla "
                 "qualità.",
