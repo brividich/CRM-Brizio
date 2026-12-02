@@ -740,13 +740,16 @@ class Raccoglitore:
             self.allinea_cartella()
         except Exception:  # noqa: BLE001 - i file restano dove sono; si scrive nella cartella scelta
             logger.exception("Registro accessi: spostamento dell'archivio nella cartella nuova non riuscito")
+        # Il segnale di vita parte subito: il ricatalogo dopo un aggiornamento delle regole può durare
+        # mezz'ora e nel frattempo la pagina non deve dare il raccoglitore per spento. Le righe che il
+        # battito preleva restano in coda finché non parte lo scrittore.
+        threading.Thread(target=self.ciclo_battito, name="registro-battito", daemon=True).start()
         try:
             self.ricataloga_se_serve()
         except Exception:  # noqa: BLE001 - senza ricatalogo la raccolta va avanti con le regole nuove
             logger.exception("Registro accessi: ricatalogo dall'archivio non riuscito")
         filo = threading.Thread(target=self.ciclo_scrittore, name="registro-scrittore", daemon=True)
         filo.start()
-        threading.Thread(target=self.ciclo_battito, name="registro-battito", daemon=True).start()
         ultima_ricarica = time.monotonic()
         try:
             while not self._fermo.is_set():
