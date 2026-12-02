@@ -318,6 +318,22 @@ class AzioniInBloccoTests(_Base):
                          (date(2023, 4, 4), self.antincendio.pk, R.CREA))
         self.assertContains(futuro, "nel futuro")
 
+    def test_dipendente_a_piu_file(self):
+        lotto, url = self._lotto()
+        righe = {r.nome_file: r for r in lotto.righe.all()}
+        anna, marco = righe["SINTETICA ANNA_2024.pdf"], righe["ESEMPIO MARCO_2023.pdf"]
+        with _patch_anagrafica():
+            self.client.post(url, {"azione": "assegna", "righe": [anna.pk, marco.pk],
+                                   "massa_dipendente": "PROVA LUCA · #703",
+                                   "massa_corso": f"PRE · Formazione Preposto · #{self.preposto.pk}"})
+            sbagliato = self.client.post(url, {"azione": "assegna", "righe": [anna.pk],
+                                               "massa_dipendente": "nessuno · #999"}, follow=True)
+        for riga in (anna, marco):
+            riga.refresh_from_db()
+            self.assertEqual((riga.legacy_anagrafica_id, riga.corso_id, riga.motivo_persona),
+                             (703, self.preposto.pk, "assegnato in blocco"))
+        self.assertContains(sbagliato, "Dipendente non trovato")
+
     def test_voce_in_impostazioni_non_in_formazione(self):
         r = self.client.get(reverse("anagrafica:impostazioni"))
         self.assertContains(r, reverse("anagrafica:formazione_attestati_cartella"))
