@@ -5,7 +5,8 @@ GUIDA = {
     "sintesi": "Allarmi di sicurezza informatica, vulnerabilità, backup e incidenti NIS2, letti dai report che arrivano per mail.",
     "parole": "soc sicurezza informatica alert allarme vulnerabilita cve backup antivirus incidente nis2 "
               "registro accessi log amministratori di sistema garante 27001 esxi syslog active directory "
-              "persone utenti account microsoft 365 entra mfa licenze gruppi mail liste di distribuzione exchange",
+              "persone utenti account microsoft 365 entra mfa licenze gruppi mail liste di distribuzione exchange "
+              "uscita ex dipendente licenze sprecate inoltro esterno casella piena onedrive report mensile gruppi",
     "url": "security:dashboard",
     "prefissi": ("/soc/",),
     "dettaglio": [
@@ -260,17 +261,23 @@ GUIDA = {
                       "Entra ID, anagrafica, PC di Intune, Active Directory, accessi VPN, gruppi, asset, ticket. I dati si "
                       "rileggono da soli ogni mattina alle 06:35."),
                 ("passi", [
-                    "«Utenti»: filtri rapidi Ex dipendenti attivi, Inattivi da 90 giorni, Senza MFA, Amministratori, Esterni, "
-                    "PC con problemi, Da classificare; menu reparto, licenza, tipo ed etichetta; ricerca per nome, account, mail, telefono o PC. "
+                    "«Utenti»: filtri rapidi Ex dipendenti attivi, Uscite da completare, Inoltri verso l'esterno, Inattivi da 90 giorni, "
+                    "Senza MFA, Amministratori, Esterni, Licenze sprecate, Casella piena oltre il 90%, PC con problemi, Da classificare; menu reparto, licenza, tipo ed etichetta; ricerca per nome, account, mail, telefono o PC. "
                     "«Tutti» esclude gli account eliminati da Microsoft 365 (filtro «Non più in Microsoft 365»).",
                     "Clic sulla riga = anteprima a lato; clic sul nome = scheda. Excel, PDF e CSV esportano le righe del filtro.",
                     "Caselle a sinistra: «Apri un ticket» per gli account scelti; chi configura il SOC imposta tipo e responsabile e aggiunge o toglie etichette.",
-                    "Scheda utente: «Da controllare» (ex dipendente attivo, amministratore senza MFA, nessun accesso da oltre 90 giorni, "
-                    "password solo cloud ferma da oltre un anno, account da classificare, PC non cifrati o non conformi), poi le sezioni "
-                    "Gruppi (diretti, ereditati tramite gruppi annidati, di cui è proprietario), Dispositivi e dotazioni, Accessi, Ticket, Storico, Gestione. "
-                    "«Scarica PDF» ed «Excel» esportano la scheda.",
+                    "Scheda utente: «Da controllare» (ex dipendente attivo, posta inoltrata fuori dall'azienda, amministratore senza MFA, "
+                    "nessun accesso da oltre 90 giorni, licenze da liberare, casella piena oltre il 90%, password solo cloud ferma da oltre "
+                    "un anno, account da classificare, PC non cifrati o non conformi), «Posta e spazio» (casella, OneDrive, regole di inoltro "
+                    "all'esterno), poi le sezioni Gruppi (diretti, ereditati tramite gruppi annidati, di cui è proprietario), Dispositivi e "
+                    "dotazioni, Accessi, Ticket, Storico, Gestione. «Scarica PDF» ed «Excel» esportano la scheda.",
+                    "Ex dipendente: sezione «Uscita» con nove controlli (account disabilitato, nessun accesso dopo la cessazione, licenze "
+                    "liberate, tolto dai gruppi, nessun inoltro, Active Directory disabilitato, nessuna VPN dopo la cessazione, PC e asset "
+                    "restituiti). «Fatto» si accende da solo dai dati; chi configura il SOC segna «Fatto» o «Non serve» per il resto.",
                     "«Gruppi mail»: il report dei gruppi (liste di distribuzione, gruppi Microsoft 365, sicurezza) con membri, esterni e proprietari; "
                     "«Report membri (Excel)» = una riga per gruppo e membro. Filtri «Con esterni» e «Senza proprietario».",
+                    "Report dei gruppi per mail: Impostazioni › «Report mensile dei gruppi mail» (accendi e scegli i canali): "
+                    "il giorno 1 del mese, dalle 7, arriva l'Excel dei membri con entrate e uscite del mese prima.",
                     "«Modifiche ai gruppi»: chi è entrato o uscito da un gruppo tra una lettura e l'altra, per 7, 30, 90 o 365 giorni.",
                     "Alla scheda si arriva anche dal nome dell'utente nella scheda PC e in Dispositivi, dal pannello VPN, da Registro accessi › "
                     "Persona o PC, dalla scheda del dipendente in Anagrafica e da «Cerca o vai a…» (Ctrl+K).",
@@ -314,7 +321,8 @@ GUIDA = {
                     "accettati, soppressioni dagli alert). La Guida resta visibile a tutti.",
                     "Regole, soglie e AI si configurano nelle Impostazioni del Security Center (capitolo «Impostazioni e AI» della guida completa).",
                     "SOC › Persone: la lettura «Utenti e gruppi Microsoft 365» (schedule «security_persone_m365», ogni mattina alle 06:35) "
-                    "chiede a Graph User.Read.All, AuditLog.Read.All e GroupMember.Read.All, in sola lettura. Tipo, responsabile, etichette, "
+                    "chiede a Graph User.Read.All, AuditLog.Read.All, GroupMember.Read.All, Reports.Read.All (spazio di casella e OneDrive) "
+                    "e MailboxSettings.Read (regole di inoltro), in sola lettura. Tipo, responsabile, etichette, "
                     "note e abbinamento all'anagrafica degli account li cambia solo chi ha il permesso di configurazione del SOC; "
                     "aperture della scheda, modifiche ed export restano nell'audit.",
                     "Le mail di avviso del SOC mandate da un lavoro pianificato o da un flusso si personalizzano anche in Automazioni → «Pianificati» o «Notifiche di sistema» → «Modifica» (indirizzi in più in A o in CC, indirizzi da togliere, oggetto, testo, mail spenta). Chi le riceve di base resta deciso dalle Impostazioni del SOC.",
@@ -379,6 +387,17 @@ GUIDA = {
                 "Account: User.Read.All. Ultimo accesso e MFA: AuditLog.Read.All (con Entra ID P1). Gruppi: GroupMember.Read.All. "
                 "Si aggiungono all'app registrata in Entra con il consenso dell'amministratore.",
                 "Le liste di distribuzione dinamiche di Exchange non sono esposte da Graph: non compaiono.",
+            ],
+        },
+        {
+            "sintomo": "SOC › Persone senza spazio di casella e OneDrive o senza inoltri",
+            "perche": "manca il permesso Reports.Read.All o MailboxSettings.Read, oppure i report di Microsoft 365 nascondono i nomi.",
+            "fare": [
+                "Impostazioni › Letture automatiche › «Utenti e gruppi Microsoft 365»: l'esito dice cosa manca.",
+                "Spazio: permesso Reports.Read.All; se l'esito dice «i report nascondono i nomi», nell'interfaccia di amministrazione "
+                "Microsoft 365 › Impostazioni › Impostazioni organizzazione › Report togli «Mostra nomi utente nascosti nei report».",
+                "Inoltri: permesso MailboxSettings.Read. Si leggono solo gli account abilitati con licenza; l'inoltro impostato "
+                "dall'amministratore sulla casella non è visibile da Graph.",
             ],
         },
         {

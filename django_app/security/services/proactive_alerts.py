@@ -25,6 +25,7 @@ logger = logging.getLogger(__name__)
 EVENT_INCIDENT = "incident_deadline"
 EVENT_BACKUP = "backup_attention"
 EVENT_REPORT = "periodic_report"
+EVENT_REPORT_GRUPPI = "groups_monthly_report"
 
 
 def _channels(key):
@@ -184,6 +185,54 @@ def check_report(now=None):
                  subject=f"[SOC] Report {label}", body=body, attachment=pdf)
 
 
+# --- Report mensile dei gruppi mail (SOC › Persone) -----------------------------------------
+
+def check_report_gruppi(now=None):
+    """Il giorno 1 del mese, dalle 7: Excel dei membri di tutti i gruppi + chi è entrato e uscito nel mese prima."""
+    if not soc_settings.value("persone.report_gruppi.attivo"):
+        return 0
+    now = now or timezone.now()
+    locale = timezone.localtime(now)
+    if locale.day != 1 or locale.hour < 7:
+        return 0
+    from core.excel_export import build_xlsx_bytes
+    from security.models import ModificaGruppoM365
+    from security.services import persone
+
+    fine_mese = locale.replace(hour=0, minute=0, second=0, microsecond=0)
+    inizio_mese = (fine_mese - timedelta(days=1)).replace(day=1)
+    etichetta = f"{inizio_mese:%m/%Y}"
+    elenco, conti, _totale = persone.gruppi("tutti")
+    righe = persone.righe_membri(elenco)
+    modifiche = ModificaGruppoM365.objects.filter(quando__gte=inizio_mese, quando__lt=fine_mese)
+    entrati = modifiche.filter(azione=ModificaGruppoM365.AGGIUNTO).count()
+    usciti = modifiche.filter(azione=ModificaGruppoM365.RIMOSSO).count()
+    lettura = persone.ultima_lettura()
+    body = "\n".join([
+        f"Gruppi Microsoft 365 ed Exchange - situazione al {locale:%d/%m/%Y}",
+        "",
+        f"Gruppi                 : {conti['tutti']} (liste di distribuzione {conti['distribuzione']}, Microsoft 365 {conti['m365']}, "
+        f"sicurezza {conti['sicurezza'] + conti['sicurezza_mail']})",
+        f"Membri (righe)         : {len(righe)}",
+        f"Con membri esterni     : {conti['con_esterni']}",
+        f"Senza proprietario     : {conti['senza_proprietario']}",
+        f"Entrati nel mese {etichetta} : {entrati}",
+        f"Usciti nel mese {etichetta}  : {usciti}",
+        f"Dati letti da Microsoft 365 il {timezone.localtime(lettura.finita_il):%d/%m/%Y %H:%M}" if lettura else "Lettura da Microsoft 365 mai fatta.",
+        "",
+        "L'Excel allegato ha una riga per gruppo e membro.",
+        _link("/soc/persone/gruppi/"),
+    ])
+    xlsx = build_xlsx_bytes(columns=persone.INTESTAZIONI_MEMBRI, rows=righe, sheet_title="Membri dei gruppi",
+                            title="Membri dei gruppi Microsoft 365", subtitle=f"Security Center · {locale:%d/%m/%Y %H:%M}",
+                            filters_label="tutti i gruppi presenti in Microsoft 365")
+    allegato = (f"membri-gruppi-m365-{locale:%Y%m}.xlsx", xlsx,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    return _send(_channels("persone.report_gruppi.canali"), event_kind=EVENT_REPORT_GRUPPI, severity=Severity.INFO,
+                 dedup_hash=make_hash("report_gruppi", f"{locale:%Y-%m}"),
+                 subject=f"[SOC] Gruppi mail: report di {locale:%m/%Y}", body=body, attachment=allegato)
+
+
 # --- ISO 27001: presa in carico, riesami, azioni correttive, prove di ripristino -------------
 
 EVENT_TRIAGE = "triage_overdue"
@@ -283,6 +332,7 @@ def run_scheduled_notifications(now=None):
     """Passo del ciclo periodico: ogni controllo è isolato dagli altri."""
     result = {}
     for name, check in (("incidenti", check_incidents), ("backup", check_backups), ("report", check_report),
+                        ("report_gruppi", check_report_gruppi),
                         ("triage", check_triage), ("riesami", check_riesami), ("ripristini", check_ripristini)):
         try:
             result[name] = check(now)

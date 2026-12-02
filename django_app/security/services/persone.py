@@ -7,7 +7,7 @@ licenze assegnati, ticket del SOC. Qui non si chiama Graph: si legge solo il dat
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 from django.db.models import Count, Q
 from django.utils import timezone
@@ -15,6 +15,7 @@ from django.utils import timezone
 INATTIVO_GIORNI = 90
 PASSWORD_VECCHIA_GIORNI = 365
 VPN_GIORNI = 30
+CASELLA_PIENA_PERCENTO = 90
 
 FILTRI = [
     ("tutti", "Tutti"),
@@ -22,11 +23,15 @@ FILTRI = [
     ("da_classificare", "Da classificare"),
     ("esterni", "Esterni"),
     ("cessati_attivi", "Ex dipendenti attivi"),
+    ("uscite_aperte", "Uscite da completare"),
+    ("inoltri_esterni", "Inoltri verso l'esterno"),
     ("inattivi", f"Inattivi da {INATTIVO_GIORNI} giorni"),
     ("senza_mfa", "Senza MFA"),
     ("amministratori", "Amministratori"),
     ("disabilitati", "Disabilitati"),
     ("senza_licenza", "Abilitati senza licenza"),
+    ("licenze_sprecate", "Licenze sprecate"),
+    ("casella_piena", f"Casella piena oltre il {CASELLA_PIENA_PERCENTO}%"),
     ("pc_problemi", "PC con problemi"),
     ("non_presenti", "Non più in Microsoft 365"),
 ]
@@ -49,6 +54,10 @@ def _oggi():
     return timezone.localdate()
 
 
+def _norm(v) -> str:
+    return "".join(str(v or "").split()).casefold()
+
+
 def cessato_attivo(u) -> bool:
     return bool(u.abilitato and u.cessato_il and u.cessato_il <= _oggi())
 
@@ -62,6 +71,18 @@ def inattivo(u) -> bool:
 
 def senza_mfa(u) -> bool:
     return bool(u.abilitato and u.mfa_registrato is False and u.tipo != u.TIPO_CONDIVISA)
+
+
+def licenza_sprecata(u) -> bool:
+    """Licenze assegnate a chi non le usa: account disabilitato, ex dipendente o inattivo."""
+    if not u.licenze or u.ospite:
+        return False
+    return (not u.abilitato) or bool(u.cessato_il and u.cessato_il <= _oggi()) or inattivo(u)
+
+
+def casella_piena(u) -> bool:
+    p = u.casella_percento
+    return p is not None and p >= CASELLA_PIENA_PERCENTO
 
 
 def pc_per_upn() -> dict[str, list]:
@@ -90,6 +111,8 @@ def problemi(u, pcs=()) -> list[tuple[str, str]]:
     out = []
     if cessato_attivo(u):
         out.append(("critical", f"Ex dipendente (cessato il {u.cessato_il:%d/%m/%Y}) con l'account ancora attivo"))
+    for inoltro in u.inoltri_esterni or []:
+        out.append(("critical", f"Posta inoltrata fuori: {', '.join(inoltro['a'])} ({inoltro['azione']}, regola «{inoltro['regola']}»)"))
     if u.amministratore and senza_mfa(u):
         out.append(("critical", "Amministratore senza MFA registrata"))
     elif senza_mfa(u):
@@ -99,6 +122,10 @@ def problemi(u, pcs=()) -> list[tuple[str, str]]:
         out.append(("warning", "Mai entrato" if u.ultimo_accesso is None else f"Nessun accesso da {g} giorni (licenza occupata)"))
     if u.abilitato and not u.licenze and not u.ospite and u.tipo == u.TIPO_PERSONA:
         out.append(("info", "Abilitato senza licenza"))
+    if not u.abilitato and u.licenze and not u.ospite:
+        out.append(("info", f"Account disabilitato con {len(u.licenze)} licenz{'a' if len(u.licenze) == 1 else 'e'} da liberare"))
+    if casella_piena(u):
+        out.append(("warning", f"Casella di posta piena al {u.casella_percento}%"))
     if u.abilitato and u.password_cambiata_il and not u.da_ad:
         giorni = (_oggi() - timezone.localtime(u.password_cambiata_il).date()).days
         if giorni > PASSWORD_VECCHIA_GIORNI:
@@ -125,8 +152,9 @@ def righe_utenti():
         upc = pcs.get((u.upn or "").lower(), [])
         pr = problemi(u, upc)
         a = anag.get(u.anagrafica_id) or {}
+        usc = uscita(u, upc, gruppi.get(u.pk, 0)) if (u.cessato_il and u.presente) else None
         righe.append({
-            "u": u, "pc": upc, "gruppi": gruppi.get(u.pk, 0), "problemi": pr,
+            "u": u, "pc": upc, "gruppi": gruppi.get(u.pk, 0), "problemi": pr, "uscita": usc,
             "reparto": u.reparto or a.get("reparto") or "", "mansione": u.qualifica or a.get("mansione") or "",
             "gravi": sum(1 for t, _ in pr if t == "critical"), "avvisi": sum(1 for t, _ in pr if t == "warning"),
         })
@@ -146,6 +174,10 @@ def _test_filtro(codice):
         "amministratori": lambda r: r["u"].presente and bool(r["u"].amministratore),
         "disabilitati": lambda r: r["u"].presente and not r["u"].abilitato,
         "senza_licenza": lambda r: r["u"].presente and r["u"].abilitato and not r["u"].licenze and not r["u"].ospite,
+        "uscite_aperte": lambda r: r["u"].presente and bool(r.get("uscita") and r["uscita"]["aperte"]),
+        "inoltri_esterni": lambda r: r["u"].presente and bool(r["u"].inoltri_esterni),
+        "licenze_sprecate": lambda r: r["u"].presente and licenza_sprecata(r["u"]),
+        "casella_piena": lambda r: r["u"].presente and casella_piena(r["u"]),
         "pc_problemi": lambda r: r["u"].presente and any(d.problemi for d in r["pc"]),
         "non_presenti": lambda r: not r["u"].presente,
     }[codice]
@@ -185,6 +217,87 @@ def opzioni(righe) -> dict:
         "licenze": sorted({lic for r in righe for lic in (r["u"].licenze or [])}, key=str.casefold),
         "etichette": sorted({e for r in righe for e in r["u"].etichette_lista}, key=str.casefold),
     }
+
+
+# --- Uscita del dipendente ----------------------------------------------------------------------
+
+USCITA_VOCI = [
+    ("account", "Account Microsoft 365 disabilitato"),
+    ("accessi", "Nessun accesso a Microsoft 365 dopo la cessazione"),
+    ("licenze", "Licenze Microsoft 365 liberate"),
+    ("gruppi", "Tolto dai gruppi e dalle liste di distribuzione"),
+    ("inoltri", "Nessun inoltro della posta verso l'esterno"),
+    ("ad", "Account di Active Directory disabilitato"),
+    ("vpn", "Nessun accesso VPN dopo la cessazione"),
+    ("pc", "PC restituiti (nessun PC Intune a suo nome)"),
+    ("asset", "Asset restituiti (nessun asset assegnato)"),
+]
+USCITA_STATI_MANUALI = ("fatto", "non_serve")
+
+
+def _account_ad(u):
+    from registro_log.models import AccountAD
+
+    a = AccountAD.objects.filter(sam__iexact=u.ad_sam).first() if u.ad_sam else None
+    if a is None and u.anagrafica_id:
+        a = AccountAD.objects.filter(anagrafica_id=u.anagrafica_id).order_by("sparito_il").first()
+    return a
+
+
+def _asset_assegnati(u):
+    from assets.models import Asset
+
+    nome = u.anagrafica_nome or u.nome
+    return Asset.objects.filter(assignment_to__iexact=nome).exclude(status=Asset.STATUS_RETIRED) if nome else Asset.objects.none()
+
+
+def _vpn_q(u):
+    nomi = _nomi_vpn(u)
+    q = Q()
+    for n in nomi:
+        q |= Q(username__iexact=n)
+    return q if nomi else None
+
+
+def uscita(u, pcs=None, n_gruppi=None) -> dict | None:
+    """Controlli dell'uscita di un ex dipendente: ognuno «ok» dai dati, «aperta», oppure segnato a mano
+    («fatto» o «non serve») da chi gestisce il SOC. None se l'account non è di un cessato."""
+    if not u.cessato_il:
+        return None
+    from security.models import MembroGruppoM365, SecurityVpnAccess
+
+    if pcs is None:
+        pcs = pc_per_upn().get((u.upn or "").lower(), [])
+    if n_gruppi is None:
+        n_gruppi = MembroGruppoM365.objects.filter(utente=u, gruppo__presente=True).count()
+    ad = _account_ad(u)
+    n_asset = _asset_assegnati(u).count()
+    vpn_q = _vpn_q(u)
+    dopo = timezone.make_aware(datetime.combine(u.cessato_il + timedelta(days=1), time.min))
+    vpn_dopo = SecurityVpnAccess.objects.filter(vpn_q, login_at__gte=dopo).exclude(action=SecurityVpnAccess.ACTION_DENIED).count() if vpn_q else 0
+    accesso_dopo = bool(u.ultimo_accesso and u.ultimo_accesso >= dopo)
+    dati = {
+        "account": (not u.abilitato or not u.presente, "abilitato" if u.abilitato else "disabilitato"),
+        "accessi": (not accesso_dopo, f"ultimo accesso il {timezone.localtime(u.ultimo_accesso):%d/%m/%Y}" if u.ultimo_accesso else "nessun accesso registrato"),
+        "licenze": (not u.licenze, ", ".join(u.licenze) if u.licenze else "nessuna licenza"),
+        "gruppi": (n_gruppi == 0, f"ancora in {n_gruppi} grupp{'o' if n_gruppi == 1 else 'i'}" if n_gruppi else "in nessun gruppo"),
+        "inoltri": (not u.inoltri_esterni, "; ".join(", ".join(i["a"]) for i in u.inoltri_esterni) if u.inoltri_esterni
+                    else ("nessuna regola" if u.inoltri_letti_il else "non letto")),
+        "ad": (ad is None or not ad.abilitato or bool(ad.sparito_il),
+               "nessun account AD collegato" if ad is None else f"{ad.sam}: {'abilitato' if ad.abilitato and not ad.sparito_il else 'disabilitato'}"),
+        "vpn": (vpn_dopo == 0, f"{vpn_dopo} accessi dopo il {u.cessato_il:%d/%m/%Y}" if vpn_dopo else "nessuno"),
+        "pc": (not pcs, ", ".join(d.nome for d in pcs) if pcs else "nessuno"),
+        "asset": (n_asset == 0, f"{n_asset} asset ancora assegnat{'o' if n_asset == 1 else 'i'}" if n_asset else "nessuno"),
+    }
+    voci, aperte = [], 0
+    for codice, etichetta in USCITA_VOCI:
+        ok, dettaglio = dati[codice]
+        manuale = (u.uscita_conferme or {}).get(codice) or {}
+        stato = "ok" if ok else (manuale.get("stato") if manuale.get("stato") in USCITA_STATI_MANUALI else "aperta")
+        aperte += stato == "aperta"
+        voci.append({"codice": codice, "etichetta": etichetta, "stato": stato, "dettaglio": dettaglio,
+                     "da": manuale.get("da", "") if stato in USCITA_STATI_MANUALI else "", "il": manuale.get("il", "") if stato in USCITA_STATI_MANUALI else ""})
+    return {"voci": voci, "aperte": aperte, "totale": len(voci), "fatte": len(voci) - aperte, "cessato_il": u.cessato_il}
 
 
 # --- Scheda utente ------------------------------------------------------------------------------
@@ -235,30 +348,22 @@ def _nomi_vpn(u) -> set[str]:
 
 def scheda(u) -> dict:
     """Tutto quello che il portale sa di un account: per la scheda e per il suo export."""
-    from assets.models import Asset, DispositivoIntune, SoftwareLicense
+    from assets.models import DispositivoIntune, SoftwareLicense
     from core.models import AuditLog
-    from registro_log.models import AccountAD
     from security.models import ModificaGruppoM365, SecurityRemediationTicket, SecurityVpnAccess
 
     pcs = list(DispositivoIntune.objects.filter(utente_upn__iexact=u.upn, presente=True)) if u.upn else []
     anag = _anagrafica_completa(u)
     nome_persona = u.anagrafica_nome or u.nome
-    account_ad = None
-    if u.ad_sam:
-        account_ad = AccountAD.objects.filter(sam__iexact=u.ad_sam).first()
-    if account_ad is None and u.anagrafica_id:
-        account_ad = AccountAD.objects.filter(anagrafica_id=u.anagrafica_id).order_by("sparito_il").first()
-    vpn_nomi = _nomi_vpn(u)
-    vpn_q = Q()
-    for n in vpn_nomi:
-        vpn_q |= Q(username__iexact=n)
+    account_ad = _account_ad(u)
+    vpn_q = _vpn_q(u)
     vpn = SecurityVpnAccess.objects.none()
-    if vpn_nomi:
+    if vpn_q is not None:
         vpn = SecurityVpnAccess.objects.filter(vpn_q, login_at__gte=timezone.now() - timedelta(days=VPN_GIORNI)).order_by("-login_at")
     vpn_lista = list(vpn[:20])
-    vpn_negati = vpn.filter(action=SecurityVpnAccess.ACTION_DENIED).count() if vpn_nomi else 0
-    vpn_tot = vpn.count() if vpn_nomi else 0
-    asset = list(Asset.objects.filter(assignment_to__iexact=nome_persona).exclude(status=Asset.STATUS_RETIRED)[:30]) if nome_persona else []
+    vpn_negati = vpn.filter(action=SecurityVpnAccess.ACTION_DENIED).count() if vpn_q is not None else 0
+    vpn_tot = vpn.count() if vpn_q is not None else 0
+    asset = list(_asset_assegnati(u)[:30])
     licenze_sw = list(SoftwareLicense.objects.filter(assigned_to_display__iexact=nome_persona)[:30]) if nome_persona else []
     chiavi_ticket = Q(title__icontains=u.upn) | Q(description__icontains=u.upn) if u.upn else Q(pk__in=[])
     if nome_persona:
@@ -273,6 +378,18 @@ def scheda(u) -> dict:
         "modifiche_gruppi": list(ModificaGruppoM365.objects.filter(membro_id=u.entra_id).select_related("gruppo")[:50]),
         "inattivo_giorni": INATTIVO_GIORNI,
     }
+    out["uscita"] = uscita(u, pcs, len(out["gruppi"]["diretti"]))
+    out["licenza_sprecata"] = licenza_sprecata(u)
+    out["casella_piena"] = CASELLA_PIENA_PERCENTO
+    # Reparto e telefono: dall'anagrafica e da Microsoft 365; la scheda segnala solo quando non coincidono.
+    anag_reparto, anag_tel = "", ""
+    if anag:
+        az, p = anag["az"], anag["p"]
+        anag_reparto = str((az.area if az else "") or p.reparto or "")  # come la scheda anagrafica: area, poi reparto legacy
+        anag_tel = str(getattr(az, "telefono_aziendale", "") or "") if az else ""
+    out["anag_reparto"] = anag_reparto
+    out["reparto_diverso"] = bool(anag_reparto and u.reparto and _norm(anag_reparto) != _norm(u.reparto))
+    out["telefono_diverso"] = bool(anag_tel and u.telefono and _norm(anag_tel).removeprefix("+39") != _norm(u.telefono).removeprefix("+39"))
     out["n_gruppi"] = len(out["gruppi"]["diretti"]) + len(out["gruppi"]["ereditati"])
     out["n_dotazioni"] = len(pcs) + len(asset) + len(licenze_sw)
     return out
@@ -314,6 +431,24 @@ def gruppi(codice="tutti", q=""):
         out = [g for g in out if n in (g.nome or "").casefold() or n in (g.email or "").casefold() or n in (g.descrizione or "").casefold()]
     conti = {c: sum(1 for g in tutti if _test_gruppo(c)(g)) for c, _ in FILTRI_GRUPPI}
     return out, conti, len(tutti)
+
+
+TIPI_MEMBRO = {"user": "Utente", "group": "Gruppo", "contact": "Contatto esterno", "device": "Dispositivo"}
+INTESTAZIONI_MEMBRI = ["Gruppo", "Indirizzo del gruppo", "Tipo di gruppo", "Membro", "Email", "Tipo di membro", "Esterno", "Visto dal"]
+
+
+def righe_membri(elenco) -> list[list]:
+    """Una riga per gruppo e membro: il «report dei gruppi» (pagina Gruppi e mail mensile)."""
+    from security.models import MembroGruppoM365
+    from security.services import esporta_csv
+
+    righe = []
+    for blocco in esporta_csv.a_blocchi([g.pk for g in elenco]):
+        for m in MembroGruppoM365.objects.filter(gruppo_id__in=blocco).select_related("gruppo"):
+            righe.append([m.gruppo.nome, m.gruppo.email, m.gruppo.get_tipo_display(), m.nome, m.email,
+                          TIPI_MEMBRO.get(m.tipo_membro, m.tipo_membro), esporta_csv.si_no(m.esterno), esporta_csv.data(m.visto_dal)])
+    righe.sort(key=lambda r: (str(r[0]).casefold(), str(r[3]).casefold()))
+    return righe
 
 
 def ultima_lettura():

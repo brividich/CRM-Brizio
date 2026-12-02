@@ -15,3 +15,20 @@
 .soc-module .pu-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
 .soc-module .pu-form label { display: grid; gap: 4px; font-size: 13px; }
 .soc-module .pu-form input, .soc-module .pu-form select, .soc-module .pu-form textarea { width: 100%; }
+
+/* Secondo giro: posta e spazio, uscita del dipendente, avviso in Panoramica. */
+.soc-module .pu-spazio { display: grid; gap: 14px; margin-bottom: 12px; }
+.soc-module .pu-spazio-riga { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; margin-bottom: 4px; }
+.soc-module .pu-barra { height: 8px; border-radius: 999px; background: var(--pcs-line); overflow: hidden; }
+.soc-module .pu-barra > span { display: block; height: 100%; border-radius: inherit; background: var(--pcs-ok); }
+.soc-module .pu-barra.is-warning > span { background: var(--pcs-warn); }
+.soc-module .pu-barra.is-critical > span { background: var(--pcs-bad); }
+.soc-module .pu-sub { font-size: 13px; font-weight: 700; margin: 10px 0 6px; }
+.soc-module .pu-warn { color: var(--pcs-warn); }
+.soc-module .pu-inline { display: inline-flex; gap: 6px; margin: 0; }
+.soc-module .pu-avviso {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; margin-bottom: 12px;
+  padding: 10px 14px; border-radius: 10px; border: 1px solid var(--pcs-warn); background: var(--pcs-card); color: var(--text);
+  font: inherit; font-weight: 600; text-align: left; cursor: pointer;
+}
+.soc-module .pu-avviso span { color: var(--pcs-warn); white-space: nowrap; }

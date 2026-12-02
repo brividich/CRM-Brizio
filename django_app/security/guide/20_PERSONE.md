@@ -11,7 +11,9 @@ Legge da Microsoft Graph, in sola lettura:
 - gli **account** di Entra ID, dipendenti e ospiti: nome, account, mail e altri indirizzi, reparto, qualifica, sede, telefoni, licenze, data di creazione, ultimo cambio password, se arrivano da Active Directory;
 - l'**ultimo accesso** (serve il permesso `AuditLog.Read.All`);
 - la **MFA registrata** e se l'account ha un ruolo di **amministratore** (stesso permesso, con Entra ID P1);
-- i **gruppi**: liste di distribuzione, gruppi Microsoft 365 (Teams, SharePoint), gruppi di sicurezza con e senza mail, con **membri diretti** e **proprietari** (permesso `GroupMember.Read.All`).
+- i **gruppi**: liste di distribuzione, gruppi Microsoft 365 (Teams, SharePoint), gruppi di sicurezza con e senza mail, con **membri diretti** e **proprietari** (permesso `GroupMember.Read.All`);
+- lo **spazio usato** da casella di posta e OneDrive, dai report di utilizzo di Microsoft 365 (permesso `Reports.Read.All`). Se nell'interfaccia di amministrazione è attivo «Mostra nomi utente nascosti nei report» i report arrivano anonimi: la lettura lo scrive nell'esito;
+- le **regole della posta in arrivo che inoltrano fuori dall'azienda** (inoltro, reindirizzamento, inoltro come allegato verso un dominio che non è dell'azienda), solo per gli account abilitati con licenza (permesso `MailboxSettings.Read`). L'inoltro impostato dall'amministratore sulla casella non è esposto da Graph.
 
 Se manca un permesso facoltativo la lettura va avanti senza quel dato e lo scrive nell'esito. Le **liste di distribuzione dinamiche di Exchange** non sono esposte da Graph e non compaiono.
 
@@ -21,22 +23,24 @@ Ogni account si collega da solo alla persona dell'anagrafica per mail aziendale,
 
 Una riga per account. In cima chi ha problemi gravi.
 
-- **Filtri rapidi**: Dipendenti, Da classificare, Esterni, **Ex dipendenti attivi** (cessati in anagrafica con l'account ancora abilitato), **Inattivi da 90 giorni** (abilitati con licenza senza accessi), **Senza MFA**, **Amministratori**, Disabilitati, Abilitati senza licenza, **PC con problemi** (non cifrato, non conforme o che non si sincronizza con Intune), Non più in Microsoft 365. «Tutti» esclude gli account eliminati da Microsoft 365.
+- **Filtri rapidi**: Dipendenti, Da classificare, Esterni, **Ex dipendenti attivi** (cessati in anagrafica con l'account ancora abilitato), **Uscite da completare** (ex dipendenti con almeno un controllo dell'uscita da fare), **Inoltri verso l'esterno**, **Inattivi da 90 giorni** (abilitati con licenza senza accessi), **Senza MFA**, **Amministratori**, Disabilitati, Abilitati senza licenza, **Licenze sprecate** (licenze su account disabilitati, di ex dipendenti o senza accessi da oltre 90 giorni), **Casella piena oltre il 90%** (del limite oltre cui la casella non invia più), **PC con problemi** (non cifrato, non conforme o che non si sincronizza con Intune), Non più in Microsoft 365. «Tutti» esclude gli account eliminati da Microsoft 365.
 - **Menu**: reparto, licenza, tipo, etichetta; la ricerca trova nome, account, mail, alias, telefono, responsabile, etichette, nome del PC.
-- **Esporta**: Excel, PDF o CSV delle righe del filtro, con le colonne della pagina.
+- **Esporta**: Excel, PDF o CSV delle righe del filtro, con le colonne della pagina più spazio di casella e OneDrive, inoltri, data di cessazione e voci dell'uscita ancora aperte.
+- Nella colonna «Da controllare» degli ex dipendenti c'è **Uscita 5/9**: quanti controlli dell'uscita sono fatti; il clic apre la sezione Uscita della scheda.
 - **Clic sulla riga**: anteprima a lato. **Clic sul nome**: scheda completa.
 - **Azioni in blocco** (caselle a sinistra): apri un ticket con un'attività per account; chi configura il SOC imposta anche tipo, responsabile, aggiunge o toglie un'etichetta.
 
 ## Scheda utente
 
-In testata stato dell'account, MFA, amministratore, esterno, cessazione, etichette, contatti, e i pulsanti verso **Scheda anagrafica**, **Registro accessi**, **Accessi VPN**, **Scarica PDF**, **Scarica Excel**, **Apri un ticket**. Il riquadro **Da controllare** conta i problemi trovati.
+In testata chi è e come sta l'account: stato, MFA con i metodi registrati, amministratore, esterno, cessazione, inoltro all'esterno, etichette, account, telefoni, sede, responsabile; i pulsanti **Scheda anagrafica**, **Scarica PDF**, **Scarica Excel**, **Apri un ticket**. Il riquadro **Da controllare** conta i problemi trovati. Sotto, gli indicatori (ultimo accesso, licenze, gruppi, PC, VPN, Active Directory) aprono la sezione che li spiega. Ogni dato compare una volta sola: quello già in testata non si ripete nelle sezioni.
 
 Le sezioni:
 
-- **Panoramica**: cosa controllare (ex dipendente attivo, amministratore senza MFA, senza MFA, nessun accesso da oltre 90 giorni, password solo cloud ferma da oltre un anno, account da classificare, problemi Intune dei suoi PC), dati di Entra ID, licenze, persona dell'anagrafica.
+- **Panoramica**: cosa controllare (ex dipendente attivo, posta inoltrata fuori dall'azienda, amministratore senza MFA, senza MFA, nessun accesso da oltre 90 giorni, account disabilitato con licenze da liberare, casella piena oltre il 90%, password solo cloud ferma da oltre un anno, account da classificare, problemi Intune dei suoi PC); dettagli dell'account (altri indirizzi, creazione, password); licenze, con l'avviso «da liberare» se sono sprecate; **Posta e spazio** (casella e OneDrive con la barra di riempimento, regole di inoltro all'esterno); persona dell'anagrafica, con «diverso da Microsoft 365» quando reparto o telefono non coincidono.
+- **Uscita** (solo per gli ex dipendenti): i nove controlli dell'uscita, ognuno con la situazione letta dai dati: account Microsoft 365 disabilitato, nessun accesso dopo la cessazione, licenze liberate, tolto dai gruppi, nessun inoltro all'esterno, account di Active Directory disabilitato, nessun accesso VPN dopo la cessazione, PC restituiti (nessun PC Intune a suo nome), asset restituiti. «Fatto» si accende da solo; chi configura il SOC può segnare **Fatto** o **Non serve** per quello che i dati non vedono (per esempio una casella lasciata attiva per il responsabile) e **Riapri**. In Panoramica un avviso dice quanti controlli mancano.
 - **Gruppi**: gruppi di cui è membro diretto, gruppi **ereditati** tramite un gruppo annidato, gruppi di cui è **proprietario**, entrate e uscite dai gruppi.
 - **Dispositivi e dotazioni**: PC di Intune di cui è utente principale (conformità, BitLocker, ultima sincronizzazione), asset assegnati alla persona, licenze software assegnate per nome.
-- **Accessi**: ultimo accesso a Microsoft 365, account di Active Directory (stato, ultimo accesso al dominio, password, gruppi privilegiati), accessi VPN degli ultimi 30 giorni.
+- **Accessi**: ora esatta dell'ultimo accesso a Microsoft 365 e data della lettura, account di Active Directory (stato, ultimo accesso al dominio, password, gruppi privilegiati), accessi VPN degli ultimi 30 giorni.
 - **Ticket**: ticket del SOC che citano l'account o il nome.
 - **Storico**: chi ha aperto o cambiato la scheda (audit del portale).
 - **Gestione** (chi configura il SOC): tipo di account, persona dell'anagrafica (automatica, nessuna o scelta a mano), responsabile, etichette, note. La lettura da Microsoft non le cambia mai.
@@ -52,6 +56,8 @@ Il **report dei gruppi** si aggiorna da solo ogni mattina. Filtri: liste di dist
 - **Excel / PDF / CSV**: un gruppo per riga.
 - **Report membri (Excel)**: una riga per gruppo e membro, per tutti i gruppi del filtro.
 - **Scheda del gruppo**: proprietari, membri diretti con stato dell'account (disabilitato, cessato), gruppi che lo contengono, regola dei membri dinamici, nota del SOC, storico di entrate e uscite, export dei membri.
+
+- **Report mensile per mail**: in Impostazioni › «Report mensile dei gruppi mail» si accende e si scelgono i canali. Il giorno 1 del mese, dalle 7, parte una volta sola l'Excel dei membri di tutti i gruppi con il riassunto: numero di gruppi per tipo, membri, gruppi con esterni e senza proprietario, entrate e uscite del mese prima.
 
 ## Modifiche ai gruppi
 

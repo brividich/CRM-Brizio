@@ -179,13 +179,16 @@ def persone_utenti(request):
         return _esporta(
             request, formato, nome="account-m365", titolo="Account Microsoft 365", azione="soc_persone_export", filtri=filtri,
             intestazioni=["Nome", "Account (UPN)", "Email", "Tipo", "Persona in anagrafica", "Reparto", "Qualifica", "Abilitato",
-                          "Licenze", "Ultimo accesso", "MFA", "Amministratore", "Da AD", "PC Intune", "Gruppi", "Responsabile",
-                          "Etichette", "Da controllare"],
+                          "Licenze", "Ultimo accesso", "MFA", "Amministratore", "Da AD", "PC Intune", "Gruppi", "Casella (MB)",
+                          "Casella piena (%)", "OneDrive (MB)", "Inoltri verso l'esterno", "Cessato il", "Uscita (voci aperte)",
+                          "Responsabile", "Etichette", "Da controllare"],
             righe=([r["u"].nome, r["u"].upn, r["u"].email, r["u"].get_tipo_display(), r["u"].anagrafica_nome, r["reparto"], r["mansione"],
                     esporta_csv.si_no(r["u"].abilitato), ", ".join(r["u"].licenze or []), esporta_csv.data_ora(r["u"].ultimo_accesso),
                     "" if r["u"].mfa_registrato is None else esporta_csv.si_no(r["u"].mfa_registrato),
                     "" if r["u"].amministratore is None else esporta_csv.si_no(r["u"].amministratore), esporta_csv.si_no(r["u"].da_ad),
-                    ", ".join(d.nome for d in r["pc"]), r["gruppi"], r["u"].responsabile, r["u"].etichette,
+                    ", ".join(d.nome for d in r["pc"]), r["gruppi"], r["u"].casella_mb, r["u"].casella_percento, r["u"].onedrive_mb,
+                    "; ".join(", ".join(i["a"]) for i in r["u"].inoltri_esterni or []), esporta_csv.data(r["u"].cessato_il),
+                    r["uscita"]["aperte"] if r["uscita"] else "", r["u"].responsabile, r["u"].etichette,
                     " · ".join(t for _, t in r["problemi"])] for r in visibili),
         )
     conti = svc.conteggi(righe)
@@ -226,6 +229,20 @@ def persona_utente(request, pk):
         if not can_manage:
             messages.error(request, "Serve il permesso di configurazione del Security Center.")
             return redirect("security:persona_utente", pk=u.pk)
+        if request.POST.get("action") == "uscita":
+            codice, stato = request.POST.get("voce", ""), request.POST.get("stato", "")
+            if codice in dict(svc.USCITA_VOCI):
+                conferme = dict(u.uscita_conferme or {})
+                if stato in svc.USCITA_STATI_MANUALI:
+                    nome = request.user.get_full_name() or request.user.get_username()
+                    conferme[codice] = {"stato": stato, "da": nome[:120], "il": f"{timezone.localdate():%d/%m/%Y}"}
+                else:
+                    conferme.pop(codice, None)
+                u.uscita_conferme = conferme
+                u.save(update_fields=["uscita_conferme", "aggiornato_il"])
+                _audit(request, "soc_persona_uscita", {"account": u.upn, "voce": dict(svc.USCITA_VOCI)[codice],
+                                                       "stato": stato or "riaperta"}, oggetto=u)
+            return redirect(reverse("security:persona_utente", args=[u.pk]) + "#uscita")
         if request.POST.get("action") == "gestione":
             _applica_gestione(request, [u], {"tipo": request.POST.get("tipo", ""), "responsabile": request.POST.get("responsabile", ""),
                                              "etichette": _etichette(request.POST.get("etichette", ""))})
@@ -278,12 +295,17 @@ def _righe_scheda(s) -> list[list]:
         ["Account", "MFA", "" if u.mfa_registrato is None else (", ".join(u.mfa_metodi) or "registrata") if u.mfa_registrato else "non registrata"],
         ["Account", "Amministratore", "" if u.amministratore is None else esporta_csv.si_no(u.amministratore)],
         ["Account", "Licenze", ", ".join(u.licenze or [])],
+        ["Spazio", "Casella di posta", u.casella_testo], ["Spazio", "OneDrive", u.onedrive_testo],
         ["Contatti", "Reparto", u.reparto], ["Contatti", "Qualifica", u.qualifica], ["Contatti", "Sede", u.sede],
         ["Contatti", "Telefono", u.telefono], ["Contatti", "Cellulare", u.cellulare],
         ["Gestione SOC", "Persona in anagrafica", u.anagrafica_nome], ["Gestione SOC", "Responsabile", u.responsabile],
         ["Gestione SOC", "Etichette", u.etichette], ["Gestione SOC", "Note", u.nota],
     ]
     righe += [["Da controllare", "", t] for _, t in s["problemi"]]
+    if s["uscita"]:
+        stati = {"ok": "ok", "aperta": "DA FARE", "fatto": "fatto (segnato a mano)", "non_serve": "non serve"}
+        righe += [["Uscita", v["etichetta"], f"{stati[v['stato']]} · {v['dettaglio']}" + (f" · {v['da']} {v['il']}" if v["da"] else "")]
+                  for v in s["uscita"]["voci"]]
     righe += [["Gruppi", m.gruppo.get_tipo_display(), f"{m.gruppo.nome} {m.gruppo.email}".strip()] for m in s["gruppi"]["diretti"]]
     righe += [["Gruppi (ereditati)", e["gruppo"].get_tipo_display(), f"{e['gruppo'].nome} · tramite {e['tramite'].nome}"]
               for e in s["gruppi"]["ereditati"]]
@@ -362,21 +384,11 @@ def persone_gruppi_membri(request):
     codice = codice if codice in dict(svc.FILTRI_GRUPPI) else "tutti"
     q = request.GET.get("q", "").strip()[:100]
     elenco, _c, _t = svc.gruppi(codice, q)
-    from .models import MembroGruppoM365
-
-    ids = [g.pk for g in elenco]
-    righe = []
-    for blocco in esporta_csv.a_blocchi(ids):
-        for m in MembroGruppoM365.objects.filter(gruppo_id__in=blocco).select_related("gruppo").order_by("gruppo__nome", "nome"):
-            righe.append([m.gruppo.nome, m.gruppo.email, m.gruppo.get_tipo_display(), m.nome, m.email,
-                          {"user": "Utente", "group": "Gruppo", "contact": "Contatto esterno", "device": "Dispositivo"}.get(m.tipo_membro, m.tipo_membro),
-                          esporta_csv.si_no(m.esterno), esporta_csv.data(m.visto_dal)])
-    righe.sort(key=lambda r: (str(r[0]).casefold(), str(r[3]).casefold()))
+    righe = svc.righe_membri(elenco)
     formato = _formato(request) or "xlsx"
     return _esporta(request, formato, nome="membri-gruppi-m365", titolo="Membri dei gruppi Microsoft 365", azione="soc_gruppi_membri_export",
                     filtri={"filtro": dict(svc.FILTRI_GRUPPI)[codice], "cerca": q},
-                    intestazioni=["Gruppo", "Indirizzo del gruppo", "Tipo di gruppo", "Membro", "Email", "Tipo di membro", "Esterno", "Visto dal"],
-                    righe=righe)
+                    intestazioni=svc.INTESTAZIONI_MEMBRI, righe=righe)
 
 
 def persona_gruppo(request, pk):

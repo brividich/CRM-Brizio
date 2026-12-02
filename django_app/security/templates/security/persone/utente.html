@@ -5,7 +5,7 @@
 {% block extra_head %}{{ block.super }}
 <link rel="stylesheet" href="{% static 'security/pc-scheda.css' %}?v=20261113b">
 <script src="{% static 'security/pc-scheda.js' %}?v=20261112b" defer></script>
-<link rel="stylesheet" href="{% static 'security/persone.css' %}?v=20261202a">
+<link rel="stylesheet" href="{% static 'security/persone.css' %}?v=20261202b">
 {% endblock %}
 {% block page_icon %}U{% endblock %}
 {% block page_marker %}Persone{% endblock %}
@@ -26,11 +26,12 @@
       <div class="pcs-chips">
         {% if not u.presente %}<span class="pcs-chip is-critical">Non più in Microsoft 365 dal {{ u.sparito_il|date:"d/m/Y" }}</span>
         {% elif u.abilitato %}<span class="pcs-chip is-success">Account abilitato</span>{% else %}<span class="pcs-chip is-warning">Account disabilitato</span>{% endif %}
-        {% if u.mfa_registrato %}<span class="pcs-chip is-success" title="{{ u.mfa_metodi|join:', ' }}">MFA registrata</span>{% elif u.mfa_registrato is False %}<span class="pcs-chip is-{% if u.amministratore %}critical{% else %}warning{% endif %}">Senza MFA</span>{% endif %}
+        {% if u.mfa_registrato %}<span class="pcs-chip is-success">MFA{% if u.mfa_metodi %}: {{ u.mfa_metodi|join:", " }}{% else %} registrata{% endif %}</span>{% elif u.mfa_registrato is False %}<span class="pcs-chip is-{% if u.amministratore %}critical{% else %}warning{% endif %}">Senza MFA</span>{% endif %}
         {% if u.amministratore %}<span class="pcs-chip is-warning">Amministratore</span>{% endif %}
         {% if u.ospite %}<span class="pcs-chip is-warning">Esterno (ospite)</span>{% endif %}
         {% if u.da_ad %}<span class="pcs-chip" title="Account sincronizzato da Active Directory">Da Active Directory</span>{% else %}<span class="pcs-chip">Solo cloud</span>{% endif %}
         {% if u.cessato_il %}<span class="pcs-chip is-{% if u.abilitato %}critical{% else %}muted{% endif %}">Cessato il {{ u.cessato_il|date:"d/m/Y" }}</span>{% endif %}
+        {% if u.inoltri_esterni %}<span class="pcs-chip is-critical">Inoltra la posta all'esterno</span>{% endif %}
         {% for e in u.etichette_lista %}<a class="pcs-chip" href="{% url 'security:persone_utenti' %}?etichetta={{ e|urlencode }}">{{ e }}</a>{% endfor %}
       </div>
       <dl class="pcs-tags">
@@ -51,8 +52,6 @@
   </button>
   <div class="pcs-actions">
     {% if a %}<a class="pcs-btn pcs-btn-primary" href="{% url 'anagrafica:dipendente_detail' a.p.id %}">Scheda anagrafica</a>{% endif %}
-    <a class="pcs-btn" href="{% url 'security:registro_log_persona' %}?q={{ s.vpn_utente|urlencode }}">Registro accessi</a>
-    <a class="pcs-btn" href="{% url 'security:vpn_history' %}?user={{ s.vpn_utente|urlencode }}&amp;giorni=90&amp;kind=all">Accessi VPN</a>
     <a class="pcs-btn" href="?formato=pdf">Scarica PDF</a>
     <a class="pcs-btn" href="?formato=xlsx">Scarica Excel</a>
     <form method="post">{% csrf_token %}<input type="hidden" name="action" value="ticket"><button type="submit" class="pcs-btn">Apri un ticket per questo account</button></form>
@@ -85,6 +84,7 @@
 
 <nav class="pcs-tabs" role="tablist" aria-label="Sezioni della scheda">
   <button type="button" role="tab" data-pcs-tab="panoramica">Panoramica</button>
+  {% if s.uscita %}<button type="button" role="tab" data-pcs-tab="uscita">Uscita <em>{% if s.uscita.aperte %}{{ s.uscita.aperte }} da fare{% else %}completa{% endif %}</em></button>{% endif %}
   <button type="button" role="tab" data-pcs-tab="gruppi">Gruppi <em>{{ s.n_gruppi }}</em></button>
   <button type="button" role="tab" data-pcs-tab="dispositivi">Dispositivi e dotazioni <em>{{ s.n_dotazioni }}</em></button>
   <button type="button" role="tab" data-pcs-tab="accessi">Accessi</button>
@@ -95,26 +95,23 @@
 
 {# ── Panoramica ──────────────────────────────────────────────────────────────────────────── #}
 <section class="pcs-pane" data-pcs-pane="panoramica" role="tabpanel">
+  {% if s.uscita.aperte %}<button type="button" class="pu-avviso" data-pcs-go="uscita">Ex dipendente: {{ s.uscita.aperte }} controll{{ s.uscita.aperte|pluralize:"o,i" }} dell'uscita ancora da fare <span>Apri l'uscita &rarr;</span></button>{% endif %}
   <div class="pcs-grid-2">
     <div class="pcs-card" id="pu-controlli">
       <div class="pcs-card-head"><div><span class="pcs-card-kicker">Sicurezza dell'account</span><h2>Cosa controllare</h2></div></div>
       <ul class="pcs-reasons">
-        {% for tono, testo in s.problemi %}<li><button type="button" data-pcs-go="{% if 'PC' in testo or ':' in testo %}dispositivi{% elif 'accesso' in testo or 'entrato' in testo %}accessi{% else %}panoramica{% endif %}"><b class="is-{{ tono }}">{% if tono == 'critical' %}!{% elif tono == 'warning' %}•{% else %}i{% endif %}</b><span>{{ testo }}</span></button></li>
+        {% for tono, testo in s.problemi %}<li><button type="button" data-pcs-go="{% if 'inoltrata' in testo or 'Casella' in testo %}panoramica" data-pcs-focus="pu-posta{% elif 'PC' in testo or ':' in testo %}dispositivi{% elif 'accesso' in testo or 'entrato' in testo %}accessi{% elif 'licenz' in testo %}panoramica" data-pcs-focus="pu-licenze{% else %}panoramica{% endif %}"><b class="is-{{ tono }}">{% if tono == 'critical' %}!{% elif tono == 'warning' %}•{% else %}i{% endif %}</b><span>{{ testo }}</span></button></li>
         {% empty %}<li class="pcs-empty">Nessun problema noto: account in regola per quello che il SOC vede.</li>{% endfor %}
       </ul>
-      <p class="pcs-note">Ex dipendenti attivi, MFA, accessi (oltre {{ s.inattivo_giorni }} giorni senza accesso con licenza), password solo cloud ferma da oltre un anno, account non classificato e problemi Intune dei suoi PC.</p>
+      <p class="pcs-note">Ex dipendenti attivi, inoltri della posta all'esterno, MFA, accessi (oltre {{ s.inattivo_giorni }} giorni senza accesso con licenza), licenze su account disabilitati, casella oltre il {{ s.casella_piena }}%, password solo cloud ferma da oltre un anno, account non classificato e problemi Intune dei suoi PC.</p>
     </div>
     <div class="pcs-card">
-      <div class="pcs-card-head"><div><span class="pcs-card-kicker">Microsoft Entra ID</span><h2>Account</h2></div></div>
+      <div class="pcs-card-head"><div><span class="pcs-card-kicker">Microsoft Entra ID</span><h2>Dettagli dell'account</h2></div></div>
       <dl class="pcs-facts">
-        <div><dt>Nome</dt><dd>{{ u.nome|default:"—" }}</dd></div>
-        <div><dt>Account (UPN)</dt><dd class="pcs-mono">{{ u.upn|default:"—" }}</dd></div>
-        <div><dt>Mail principale</dt><dd class="pcs-mono">{{ u.email|default:"—" }}</dd></div>
         <div><dt>Altri indirizzi</dt><dd class="pcs-mono">{{ u.alias_mail|join:", "|default:"—" }}</dd></div>
         <div><dt>Creato il</dt><dd>{{ u.creato_il|date:"d/m/Y"|default:"—" }}</dd></div>
         <div><dt>Password cambiata il</dt><dd>{{ u.password_cambiata_il|date:"d/m/Y"|default:"—" }}{% if u.da_ad %} <small class="sec-muted">(gestita in AD)</small>{% endif %}</dd></div>
-        <div><dt>MFA</dt><dd>{% if u.mfa_registrato %}{{ u.mfa_metodi|join:", "|default:"registrata" }}{% elif u.mfa_registrato is False %}non registrata{% else %}non letta{% endif %}</dd></div>
-        <div><dt>Azienda</dt><dd>{{ u.azienda|default:"—" }}</dd></div>
+        {% if u.azienda %}<div><dt>Azienda</dt><dd>{{ u.azienda }}</dd></div>{% endif %}
       </dl>
     </div>
   </div>
@@ -122,19 +119,41 @@
     <div class="pcs-card" id="pu-licenze">
       <div class="pcs-card-head"><div><span class="pcs-card-kicker">Microsoft 365</span><h2>Licenze assegnate</h2></div><a class="pcs-link" href="{% url 'security:persone_utenti' %}?licenza={{ u.licenze.0|urlencode }}">Chi altro ce l'ha</a></div>
       <ul class="pcs-reasons">{% for l in u.licenze %}<li><a href="{% url 'security:persone_utenti' %}?licenza={{ l|urlencode }}"><span>{{ l }}</span></a></li>{% empty %}<li class="pcs-empty">Nessuna licenza.</li>{% endfor %}</ul>
+      {% if s.licenza_sprecata %}<p class="pcs-note pu-warn">Licenz{{ u.licenze|length|pluralize:"a,e" }} da liberare: {% if not u.abilitato %}account disabilitato{% elif u.cessato_il %}ex dipendente{% else %}nessun accesso da oltre {{ s.inattivo_giorni }} giorni{% endif %}.</p>{% endif %}
     </div>
+    <div class="pcs-card" id="pu-posta">
+      <div class="pcs-card-head"><div><span class="pcs-card-kicker">Exchange e OneDrive</span><h2>Posta e spazio</h2></div></div>
+      {% if u.casella_mb is not None or u.onedrive_mb is not None %}
+      <div class="pu-spazio">
+        {% if u.casella_mb is not None %}<div><div class="pu-spazio-riga"><span>Casella di posta</span><strong>{{ u.casella_testo }}</strong></div>
+          {% if u.casella_percento is not None %}<div class="pu-barra is-{% if u.casella_percento >= s.casella_piena %}critical{% elif u.casella_percento >= 75 %}warning{% else %}success{% endif %}"><span style="width: {{ u.casella_percento }}%"></span></div>{% endif %}
+          <small class="sec-muted">{{ u.casella_elementi|default_if_none:"—" }} elementi{% if u.casella_percento is not None %} · {{ u.casella_percento }}% del limite di invio{% endif %}</small></div>{% endif %}
+        {% if u.onedrive_mb is not None %}<div><div class="pu-spazio-riga"><span>OneDrive</span><strong>{{ u.onedrive_testo }}</strong></div>
+          {% if u.onedrive_percento is not None %}<div class="pu-barra is-{% if u.onedrive_percento >= 90 %}critical{% elif u.onedrive_percento >= 75 %}warning{% else %}success{% endif %}"><span style="width: {{ u.onedrive_percento }}%"></span></div>{% endif %}
+          <small class="sec-muted">{{ u.onedrive_file|default_if_none:"—" }} file</small></div>{% endif %}
+      </div>
+      {% else %}<p class="pcs-empty">Spazio non letto (serve il permesso Reports.Read.All, o i report di Microsoft 365 nascondono i nomi).</p>{% endif %}
+      <h3 class="pu-sub">Inoltri verso l'esterno</h3>
+      {% if u.inoltri_esterni %}
+        <ul class="pcs-reasons">{% for i in u.inoltri_esterni %}<li><span><b class="is-critical">!</b><span>Regola «{{ i.regola }}»: {{ i.azione }} a <span class="pcs-mono">{{ i.a|join:", " }}</span></span></span></li>{% endfor %}</ul>
+        <p class="pcs-note">Se l'inoltro non è voluto: togli la regola dalla casella (Outlook › Regole) e cambia la password, è il segno tipico di una casella violata.</p>
+      {% elif u.inoltri_letti_il %}<p class="pcs-empty">Nessuna regola inoltra fuori dall'azienda (letto il {{ u.inoltri_letti_il|date:"d/m/Y" }}).</p>
+      {% else %}<p class="pcs-empty">Non letto: serve il permesso MailboxSettings.Read (si leggono solo gli account abilitati con licenza).</p>{% endif %}
+    </div>
+  </div>
+  <div class="pcs-grid-2">
     <div class="pcs-card">
       <div class="pcs-card-head"><div><span class="pcs-card-kicker">Anagrafica del portale</span><h2>Persona</h2></div>{% if a %}<a class="pcs-link" href="{% url 'anagrafica:dipendente_detail' a.p.id %}">Apri</a>{% endif %}</div>
       {% if a %}
       <dl class="pcs-facts">
         <div><dt>Nome</dt><dd>{{ u.anagrafica_nome }}{% if u.abbinamento_manuale %} <small class="sec-muted">(abbinato a mano)</small>{% endif %}</dd></div>
-        <div><dt>Reparto</dt><dd>{{ a.az.area|default:a.p.reparto|default:"—" }}</dd></div>
+        <div><dt>Reparto</dt><dd>{{ s.anag_reparto|default:"—" }}{% if s.reparto_diverso %} <span class="sec-badge warning" title="In Microsoft 365: {{ u.reparto }}">diverso da Microsoft 365</span>{% endif %}</dd></div>
         <div><dt>Mansione</dt><dd>{{ a.p.mansione|default:"—" }}</dd></div>
         <div><dt>Ruolo aziendale</dt><dd>{{ a.az.ruolo_aziendale|default:"—" }}</dd></div>
         <div><dt>Badge</dt><dd class="pcs-mono">{{ a.az.badge|default:"—" }}</dd></div>
         <div><dt>Assunto il</dt><dd>{{ a.az.data_assunzione_ultima|default:a.az.data_prima_assunzione|date:"d/m/Y"|default:"—" }}</dd></div>
         <div><dt>Cessazione</dt><dd>{{ a.az.data_cessazione|date:"d/m/Y"|default:"—" }}</dd></div>
-        <div><dt>Telefono aziendale</dt><dd class="pcs-mono">{{ a.az.telefono_aziendale|default:"—" }}</dd></div>
+        <div><dt>Telefono aziendale</dt><dd class="pcs-mono">{{ a.az.telefono_aziendale|default:"—" }}{% if s.telefono_diverso %} <span class="sec-badge warning" title="In Microsoft 365: {{ u.telefono }}">diverso da Microsoft 365</span>{% endif %}</dd></div>
       </dl>
       {% else %}
         <p class="pcs-empty">Account non collegato a nessuna persona dell'anagrafica.{% if can_manage %} <button type="button" class="pcs-link" data-pcs-go="gestione" data-pcs-focus="gestione">Collegalo dalla Gestione</button>.{% endif %}</p>
@@ -143,6 +162,38 @@
   </div>
   {% if u.nota %}<div class="pcs-card"><div class="pcs-card-head"><div><span class="pcs-card-kicker">Gestione SOC</span><h2>Note</h2></div></div><p style="white-space:pre-line;margin:0">{{ u.nota }}</p></div>{% endif %}
 </section>
+
+{# ── Uscita del dipendente ─────────────────────────────────────────────────────────────── #}
+{% if s.uscita %}
+<section class="pcs-pane" data-pcs-pane="uscita" role="tabpanel" id="uscita">
+  <div class="pcs-card">
+    <div class="pcs-card-head"><div><span class="pcs-card-kicker">Cessato il {{ s.uscita.cessato_il|date:"d/m/Y" }}</span><h2>Uscita del dipendente: {{ s.uscita.fatte }} su {{ s.uscita.totale }}</h2></div>
+      <a class="pcs-link" href="{% url 'security:persone_utenti' %}?f=uscite_aperte">Tutte le uscite da completare</a></div>
+    <div class="pu-barra is-{% if s.uscita.aperte %}warning{% else %}success{% endif %}" style="margin-bottom:12px"><span style="width: {% widthratio s.uscita.fatte s.uscita.totale 100 %}%"></span></div>
+    <table class="pcs-table" data-table-enhanced="0">
+      <thead><tr><th>Controllo</th><th>Situazione</th><th>Esito</th>{% if can_manage %}<th></th>{% endif %}</tr></thead>
+      <tbody>
+      {% for v in s.uscita.voci %}
+        <tr>
+          <td><strong>{{ v.etichetta }}</strong></td>
+          <td class="sec-small">{{ v.dettaglio }}</td>
+          <td>{% if v.stato == "ok" %}<span class="pcs-chip is-success">Fatto</span>{% elif v.stato == "fatto" %}<span class="pcs-chip is-success" title="Segnato da {{ v.da }} il {{ v.il }}">Fatto a mano</span> <small class="sec-muted">{{ v.da }} · {{ v.il }}</small>{% elif v.stato == "non_serve" %}<span class="pcs-chip is-muted" title="Segnato da {{ v.da }} il {{ v.il }}">Non serve</span> <small class="sec-muted">{{ v.da }} · {{ v.il }}</small>{% else %}<span class="pcs-chip is-warning">Da fare</span>{% endif %}</td>
+          {% if can_manage %}<td class="pcs-nowrap">{% if v.stato == "aperta" %}
+            <form method="post" class="pu-inline">{% csrf_token %}<input type="hidden" name="action" value="uscita"><input type="hidden" name="voce" value="{{ v.codice }}">
+              <button class="sec-button" name="stato" value="fatto" type="submit">Fatto</button>
+              <button class="sec-button" name="stato" value="non_serve" type="submit">Non serve</button></form>
+          {% elif v.stato != "ok" %}
+            <form method="post" class="pu-inline">{% csrf_token %}<input type="hidden" name="action" value="uscita"><input type="hidden" name="voce" value="{{ v.codice }}">
+              <button class="sec-button" name="stato" value="" type="submit">Riapri</button></form>
+          {% endif %}</td>{% endif %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p class="pcs-note">«Fatto» si accende da solo quando i dati letti lo confermano (account, licenze, gruppi, AD, PC, asset, VPN e accessi dopo la cessazione). «Fatto a mano» e «Non serve» servono per ciò che i dati non vedono, per esempio una casella lasciata attiva per il responsabile; restano nello storico.</p>
+  </div>
+</section>
+{% endif %}
 
 {# ── Gruppi ──────────────────────────────────────────────────────────────────────────────── #}
 <section class="pcs-pane" data-pcs-pane="gruppi" role="tabpanel" id="gruppi">
@@ -216,10 +267,8 @@
     <div class="pcs-card">
       <div class="pcs-card-head"><div><span class="pcs-card-kicker">Microsoft 365</span><h2>Accessi al cloud</h2></div></div>
       <dl class="pcs-facts">
-        <div><dt>Ultimo accesso</dt><dd>{{ u.ultimo_accesso|date:"d/m/Y H:i"|default:"mai o non letto" }}</dd></div>
-        <div><dt>Giorni senza accesso</dt><dd>{{ u.giorni_senza_accesso|default_if_none:"—" }}</dd></div>
-        <div><dt>Account creato il</dt><dd>{{ u.creato_il|date:"d/m/Y"|default:"—" }}</dd></div>
-        <div><dt>Ultima lettura</dt><dd>{{ u.visto_il|date:"d/m/Y H:i"|default:"—" }}</dd></div>
+        <div><dt>Ultimo accesso (ora)</dt><dd>{{ u.ultimo_accesso|date:"d/m/Y H:i"|default:"mai o non letto" }}</dd></div>
+        <div><dt>Dati letti il</dt><dd>{{ u.visto_il|date:"d/m/Y H:i"|default:"—" }}</dd></div>
       </dl>
     </div>
     <div class="pcs-card" id="pu-ad">
