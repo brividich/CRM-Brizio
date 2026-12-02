@@ -277,6 +277,19 @@
     </table></div>
     <p class="prod-nota" style="margin-top:8px">Dalla più recente{% if smo_elenco|length >= 200 %}, le ultime 200: tutte in Elenco SMO{% endif %}. Le SMO eseguite compaiono anche come linee sui grafici di Analisi quote.</p>
     {% else %}<p class="prod-vuoto">Nessuna SMO per questo P/N.</p>{% endif %}
+    {% if smo_cartacee %}
+    <h3 style="margin:18px 0 8px;font-size:14px">SMO cartacee nell'archivio dei disegni ({{ smo_cartacee|length }})</h3>
+    <div class="prod-scorri"><table class="prod-tab">
+      <thead><tr><th>Programma</th><th>File</th><th>Pagine</th><th>Data del file</th></tr></thead>
+      <tbody>{% for c in smo_cartacee %}<tr>
+        <td>{{ c.programma|default:"—" }}</td>
+        <td><a href="{% url 'smo:archivio_file' c.pk %}" target="_blank" rel="noopener">{{ c.nome_file }}</a></td>
+        <td>{{ c.pagine|default:"—" }}</td>
+        <td>{{ c.data_file|date:"d/m/Y" }}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="prod-nota" style="margin-top:8px">Scansioni dei MOD.003 cartacei nella cartella SMO del P/N (o <code>{{ pn }}_SMO</code>). Programma dal nome del file; la data è quella del file sulla share. <a href="{% url 'smo:archivio' %}?q={{ pn|urlencode }}">Archivio cartaceo</a></p>
+    {% endif %}
   </section>
   {% endif %}
 </div>

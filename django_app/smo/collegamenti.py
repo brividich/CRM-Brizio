@@ -24,3 +24,11 @@ def per_pn(pn: str, limite: int = 200) -> list:
 
 def conta_aperte_pn(pn: str) -> int:
     return SMO.objects.filter(pn=pn, stato__in=SMO.STATI_APERTI).count()
+
+
+def cartacee_pn(pn: str, limite: int = 200) -> list:
+    """SMO cartacee dell'archivio dei disegni per il P/N (stesso nome di cartella, senza distinguere maiuscole)."""
+    from .models import SmoCartacea
+
+    return list(SmoCartacea.objects.filter(pn__iexact=(pn or "").strip(), presente=True)
+                .order_by("programma", "nome_file")[:limite])

@@ -5,6 +5,7 @@
   <a class="sub-a{% if smo_corrente == 'nuova' %} active{% endif %}" href="{% url 'smo:nuova' %}">+ Nuova SMO</a>{% endif %}
   <div class="sub-sep"></div>
   <a class="sub-a{% if smo_corrente == 'report' %} active{% endif %}" href="{% url 'smo:report' %}">Report</a>
+  <a class="sub-a{% if smo_corrente == 'archivio' %} active{% endif %}" href="{% url 'smo:archivio' %}">Archivio cartaceo</a>
   {% if perm.impostazioni %}<div class="sub-sep"></div>
   <a class="sub-a{% if smo_corrente == 'impostazioni' %} active{% endif %}" href="{% url 'smo:impostazioni' %}">Impostazioni</a>{% endif %}
   <div class="sub-sep"></div>

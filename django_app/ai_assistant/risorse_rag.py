@@ -24,7 +24,11 @@ logger = logging.getLogger(__name__)
 PREFISSO_RISORSA = "risorsa:"
 PREFISSO_CATALOGO = "catalogo:"
 PREFISSO_DISPENSA = "dispensa:"
-_PREFISSI = (PREFISSO_RISORSA, PREFISSO_CATALOGO, PREFISSO_DISPENSA)
+# SMO (MOD.003): schede del portale e scansioni dell'archivio cartaceo. Permesso unico «SMO - Consultare».
+PREFISSO_SMO = "smo:"
+PREFISSO_SMO_CARTA = "smocarta:"
+_CHIAVE_SMO = "smo:*"
+_PREFISSI = (PREFISSO_RISORSA, PREFISSO_CATALOGO, PREFISSO_DISPENSA, PREFISSO_SMO, PREFISSO_SMO_CARTA)
 _ETICHETTA_LINK = "Apri nel portale:"
 
 _ESTENSIONI_TESTO = (".txt", ".md", ".csv")
@@ -45,6 +49,8 @@ def chunk_consentito(source: str, consentite: frozenset[str] | None) -> bool:
     chiave = chiave_da_source(source)
     if chiave is None:
         return True
+    if chiave.startswith((PREFISSO_SMO, PREFISSO_SMO_CARTA)):
+        return bool(consentite) and _CHIAVE_SMO in consentite
     return bool(consentite) and chiave in consentite
 
 
@@ -74,6 +80,14 @@ def consentite(request) -> frozenset[str]:
                       for pk in visibili(Contesto.da_request(request)).values_list("pk", flat=True))
     except Exception:
         logger.warning("ai_assistant: permessi delle dispense non calcolati", exc_info=True)
+    try:
+        from core.acl_v2 import request_has_permission_code
+        from smo.acl_bootstrap import PERM_VIEW as PERM_SMO
+
+        if request_has_permission_code(request, PERM_SMO):
+            chiavi.add(_CHIAVE_SMO)
+    except Exception:
+        logger.warning("ai_assistant: permesso SMO non calcolato", exc_info=True)
     return frozenset(chiavi)
 
 
@@ -97,6 +111,13 @@ def firma() -> tuple:
 
         parti.append(base().aggregate(n=Count("id"), ultimo=Max("testo_estratto_il")))
         parti.append(base().aggregate(n=Count("id"), ultimo=Max("created_at")))
+    except Exception:
+        pass
+    try:
+        from smo.models import SchedaModifica, SmoCartacea
+
+        parti.append(SchedaModifica.objects.aggregate(n=Count("id"), ultimo=Max("modificata_il")))
+        parti.append(SmoCartacea.objects.filter(presente=True).aggregate(n=Count("id"), ultimo=Max("controllata_il")))
     except Exception:
         pass
     return tuple((d["n"] or 0, d["ultimo"].isoformat() if d["ultimo"] else "") for d in parti)
@@ -212,6 +233,53 @@ def carica_chunks(crea: Callable[..., list[Any]]) -> list[Any]:
         except Exception:
             continue
     chunks.extend(_chunks_dispense(crea, max_testo))
+    chunks.extend(_chunks_smo(crea))
+    return chunks
+
+
+def _chunks_smo(crea: Callable[..., list[Any]]) -> list[Any]:
+    """SMO del portale (contenuto della scheda, senza nomi di persone) e SMO cartacee (solo P/N, programma e
+    file: la scansione è scritta a mano e non viene letta)."""
+    try:
+        from django.urls import reverse
+
+        from smo.models import SchedaModifica, SmoCartacea
+    except Exception:
+        return []
+    chunks: list[Any] = []
+    try:
+        schede = list(SchedaModifica.objects.order_by("-anno", "-progressivo")[:3000])
+    except Exception:
+        schede = []
+    for s in schede:
+        try:
+            titolo = f"SMO {s.numero} · {s.pn}"[:200]
+            testa = "\n".join([titolo, f"Stato: {s.get_stato_display()} · Tipologia: {', '.join(s.tipologie) or '—'}",
+                               f"{_ETICHETTA_LINK} {reverse('smo:dettaglio', args=[s.pk])}"])
+            righe = [f"P/N {s.pn}" + (f" ({s.denominazione})" if s.denominazione else ""),
+                     f"Programma: {s.programma}" if s.programma else "",
+                     f"Ciclo / fasi: {s.ciclo_fasi}" if s.ciclo_fasi else "",
+                     f"Motivazione: {s.motivazione}", f"Descrizione: {s.descrizione}",
+                     f"Metodo di controllo: {s.metodo_controllo}" if s.metodo_controllo else "",
+                     f"Emessa il {s.emessa_il:%d/%m/%Y}" if s.emessa_il else ""]
+            chunks.extend(crea(f"{PREFISSO_SMO}{s.pk}", titolo, testa, "\n".join(r for r in righe if r)))
+        except Exception:
+            continue
+    try:
+        carte = list(SmoCartacea.objects.filter(presente=True).order_by("pn", "nome_file"))
+    except Exception:
+        carte = []
+    for c in carte:
+        try:
+            titolo = f"SMO cartacea · {c.pn} · {c.programma or c.nome_file}"[:200]
+            testa = f"{titolo}\n{_ETICHETTA_LINK} {reverse('smo:archivio_file', args=[c.pk])}"
+            corpo = (f"Scheda modifica lavorazione (MOD.003) cartacea, scansionata nell'archivio dei disegni. "
+                     f"P/N {c.pn}. " + (f"Programma {c.programma} (dal nome del file). " if c.programma else "")
+                     + f"File {c.nome_file}" + (f", del {c.data_file:%d/%m/%Y}" if c.data_file else "")
+                     + (f", {c.pagine} pagine" if c.pagine else "") + ".")
+            chunks.extend(crea(f"{PREFISSO_SMO_CARTA}{c.pk}", titolo, testa, corpo))
+        except Exception:
+            continue
     return chunks
 
 

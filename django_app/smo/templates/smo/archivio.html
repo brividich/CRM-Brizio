@@ -1,0 +1,65 @@
+{% extends "core/base.html" %}
+{% block title %}Archivio SMO cartacee{% endblock %}
+{% block extra_head %}{% include "smo/_head.html" %}{% endblock %}
+
+{% block content %}
+<div class="tk2 smo">
+  {% include "smo/_nav.html" %}
+
+  <div class="tk2-head">
+    <h1 class="tk2-h1">Archivio cartaceo</h1>
+    {% if perm.impostazioni %}<div class="tk2-actions"><a class="tk2-btn" href="{% url 'smo:impostazioni' %}#archivio">Leggi l'archivio</a></div>{% endif %}
+  </div>
+
+  <form method="get" role="search" style="display:flex;flex-direction:column;gap:10px">
+    <button type="submit" name="vista" value="{{ vista }}" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px"></button>
+    <div class="tk2-tabs">
+      <button class="tk2-tab tk2-tab-sm{% if vista == 'tutte' %} on{% endif %}" type="submit" name="vista" value="tutte">Tutte <span class="smo-conta">{{ n_tutte }}</span></button>
+      <button class="tk2-tab tk2-tab-sm{% if vista == 'controllare' %} on{% endif %}" type="submit" name="vista" value="controllare">Da controllare <span class="smo-conta">{{ n_controllare }}</span></button>
+      <div class="tk2-search"><input type="search" name="q" value="{{ q }}" placeholder="Cerca P/N, programma o nome del file…" aria-label="Cerca"></div>
+    </div>
+    <div class="smo-filtri">
+      <select name="tipo" aria-label="Tipo"><option value="">Ogni tipo</option>{% for v, l in tipi %}<option value="{{ v }}"{% if tipo == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      <button class="tk2-btn tk2-btn-sm tk2-btn-dark" type="submit" name="vista" value="{{ vista }}">Filtra</button>
+      <a class="tk2-btn tk2-btn-sm" href="{% url 'smo:archivio' %}">Togli filtri</a>
+    </div>
+  </form>
+  <div class="tk2-note">
+    {{ totale }} file{% if q %} con «{{ q }}»{% endif %} · {{ n_pn }} P/N in tutto. Fonte: <code>{{ radice|default:"cartella non impostata" }}</code>, cartelle <code>&lt;P/N&gt;\SMO</code> e file <code>&lt;P/N&gt;_SMO</code>.
+    {% if imp.archivio_letto_il %}Letto il {{ imp.archivio_letto_il|date:"d/m/Y H:i" }}.{% else %}Non ancora letto.{% endif %}
+    P/N e programma vengono dalla cartella e dal nome del file; la data è quella del file sulla share, non della SMO. Il contenuto scritto a mano si legge aprendo il PDF.
+    {% if vista == 'controllare' %}<br>Qui i file con qualcosa che non si ricava con certezza, con il motivo, e quelli non più presenti nella cartella.{% endif %}
+  </div>
+
+  {% if pagina.object_list %}
+  <div class="tk2-list">
+    <div class="smo-row smo-row-arch h"><span>P/N</span><span>Programma</span><span>File</span><span>Pagine</span><span>Data del file</span></div>
+    {% for s in pagina %}
+    <div class="smo-row smo-row-arch">
+      <div><a href="{% url 'smo:elenco' %}?pn={{ s.pn|urlencode }}&amp;stato=tutte" title="SMO del portale per questo P/N"><b>{{ s.pn }}</b></a></div>
+      <div>{{ s.programma|default:"—" }}</div>
+      <div style="min-width:0">
+        {% if s.presente %}<a href="{% url 'smo:archivio_file' s.pk %}" target="_blank" rel="noopener">{{ s.nome_file }}</a>{% else %}<span>{{ s.nome_file }}</span>{% endif %}
+        <div class="tk2-sub">{{ s.get_tipo_display }}</div>
+        {% if vista == 'controllare' %}
+          {% if not s.presente %}<div class="smo-late">Il file non c'è più nella cartella.</div>{% endif %}
+          {% for p in s.elenco_problemi %}<div class="smo-late">{{ p }}</div>{% endfor %}
+        {% endif %}
+      </div>
+      <div>{{ s.pagine|default:"—" }}</div>
+      <div>{{ s.data_file|date:"d/m/Y"|default:"—" }}</div>
+    </div>
+    {% endfor %}
+  </div>
+  {% if pagina.has_other_pages %}
+  <div class="smo-pag">
+    <span>Pagina {{ pagina.number }} di {{ pagina.paginator.num_pages }}</span>
+    {% if pagina.has_previous %}<a class="tk2-btn tk2-btn-sm" href="?{{ query }}&amp;page={{ pagina.previous_page_number }}">← Precedenti</a>{% endif %}
+    {% if pagina.has_next %}<a class="tk2-btn tk2-btn-sm" href="?{{ query }}&amp;page={{ pagina.next_page_number }}">Successivi →</a>{% endif %}
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="tk2-empty">{% if n_tutte %}Nessun file con questi filtri.{% else %}L'archivio non è ancora stato letto{% if perm.impostazioni %}: Impostazioni › Archivio cartaceo › «Leggi l'archivio»{% endif %}.{% endif %}</div>
+  {% endif %}
+</div>
+{% endblock %}

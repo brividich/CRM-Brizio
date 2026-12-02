@@ -9,7 +9,8 @@ GUIDA = {
     "sintesi": "Il MOD.003 nel portale: richiesta, esecuzione (CAM specialist) e verifica CQU delle modifiche ad attrezzatura, "
                "programma o ciclo, collegate a NC e quote CMM.",
     "parole": "smo mod003 mod.003 scheda modifica lavorazione modifica programma cam specialist attrezzatura utensili ciclo "
-              "fasi revisione programma cqu verifica da gestire esecutore redattore",
+              "fasi revisione programma cqu verifica da gestire esecutore redattore archivio cartaceo scansioni smo cartacee "
+              "disegni",
     "url": "smo:da_gestire",
     "prefissi": ("/smo/",),
     "dettaglio": [
@@ -18,6 +19,29 @@ GUIDA = {
     "uso": [s for s in _SEZIONI if s["id"] != "admin"],
     "admin": [s for s in _SEZIONI if s["id"] == "admin"],
     "problemi": [
+        {
+            "sintomo": "Non compare «+ Nuova SMO»",
+            "perche": "scrivere una SMO non è un permesso dei ruoli del portale: serve un ruolo dell'anagrafica scelto nella "
+                      "casella Redattore delle Impostazioni SMO.",
+            "fare": [
+                "Impostazioni SMO › Redattore: spunta il ruolo che la persona ricopre in anagrafica.",
+                "Controlla che la scheda dell'anagrafica abbia quel ruolo e sia collegata all'utente con cui la persona entra "
+                "(se esistono due account, solo quello collegato vede il pulsante).",
+            ],
+        },
+        {
+            "sintomo": "Archivio cartaceo vuoto o «Cartella dell'archivio non raggiungibile»",
+            "fare": [
+                "Impostazioni SMO › Archivio cartaceo › «Leggi l'archivio» (dura alcuni minuti; l'esito compare lì).",
+                "L'utente del portale e quello di qcluster devono poter leggere la cartella dei disegni "
+                "(SMO_ARCHIVIO_CARTACEO_ROOT).",
+            ],
+        },
+        {
+            "sintomo": "Una SMO cartacea non ha il programma",
+            "perche": "il programma si prende solo dal nome del file e solo se segue lo schema (es. DM3-0112-R0-2).",
+            "fare": ["La trovi in «Da controllare» con il motivo: rinomina il file sulla share e rileggi l'archivio."],
+        },
         {
             "sintomo": "Il CAM specialist non vede la SMO in «Da gestire»",
             "fare": [

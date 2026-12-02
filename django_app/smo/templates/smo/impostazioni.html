@@ -35,5 +35,15 @@
       <button class="tk2-btn tk2-btn-ok" type="submit">Salva</button>
     </div>
   </form>
+
+  <section class="tk2-box" id="archivio">
+    <h2 class="tk2-box-t">Archivio cartaceo</h2>
+    <p class="tk2-note" style="margin:0 0 10px">Legge in sola lettura <code>{{ archivio_radice|default:"(cartella non impostata)" }}</code>: i file nelle cartelle <code>&lt;P/N&gt;\SMO</code> e le schede storiche <code>&lt;P/N&gt;_SMO</code>. Registra solo P/N (dalla cartella), programma (dal nome del file, se segue lo schema), data e dimensione del file e numero di pagine; il resto va in «Da controllare».</p>
+    <p style="margin:0 0 10px">{% if imp.archivio_letto_il %}Ultima lettura {{ imp.archivio_letto_il|date:"d/m/Y H:i" }}: {{ imp.archivio_esito }}{% else %}Mai letto.{% endif %}</p>
+    <form method="post" action="{% url 'smo:archivio_leggi' %}">{% csrf_token %}
+      <button class="tk2-btn" type="submit"{% if archivio_in_corso or not archivio_radice %} disabled{% endif %}>{% if archivio_in_corso %}Lettura in corso…{% else %}Leggi l'archivio{% endif %}</button>
+      <a class="tk2-btn" href="{% url 'smo:archivio' %}">Apri l'archivio</a>
+    </form>
+  </section>
 </div>
 {% endblock %}
