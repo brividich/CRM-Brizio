@@ -180,6 +180,9 @@ class PagineTests(ArchivioBase):
         gruppi = pagina.context["quote_programmi"]["programmi"]
         self.assertTrue(gruppi and all(q["motivo"] == "fuori" for g in gruppi for q in g["quote"]))
         self.assertFalse(any("fuori nell'ultimo report" in v["testo"] for v in pagina.context["da_fare"]))
+        matrice = pagina.context["quote_programmi"]["matrice"]
+        self.assertEqual({r["nome"] for r in matrice}, {"196,00", "163,00 Dia F"})
+        self.assertTrue(all(len(r["celle"]) == len(gruppi) for r in matrice))
 
     def test_report_fuori_e_link_anomalia(self):
         pagina = self.client.get(reverse("produzione:report_cmm", args=[self.r1.pk]))

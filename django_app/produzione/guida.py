@@ -68,11 +68,13 @@ SEZIONI: list[dict] = [
             ("def", [
                 ("Panoramica", "«Da sistemare sul P/N»: anomalie aperte e OP senza documenti di produzione, ognuna col suo "
                  "pulsante; «Pezzi misurati per mese» (report CMM validi degli ultimi 6 mesi, in rosso quelli con quote "
-                 "fuori); «Quote CMM da guardare, per programma»: un blocco per ogni programma CMM in uso (report negli "
-                 "ultimi 90 giorni dall'ultimo del P/N) con data dell'ultimo report, quante quote sono fuori e le 3 più a "
-                 "rischio, ognuna col perché (fuori nell'ultimo report, in deriva verso il limite, Cpk sotto 1,33), "
-                 "«Fuori nei report» (in quanti report della finestra era fuori, es. 9 su 9) e «Andamento»; «Altre N "
-                 "quote» e «Analisi del programma» aprono l'analisi di quel programma. Sotto, gli OP."),
+                 "fuori); «Quote CMM da guardare, per programma»: una matrice con una riga per quota e una colonna per "
+                 "ogni programma CMM in uso (report negli ultimi 90 giorni dall'ultimo del P/N); in testa alla colonna "
+                 "l'ultimo report, le quote fuori e quante da guardare. Ogni casella dice lo stato della quota in quel "
+                 "programma: «fuori 9/9» (fuori nell'ultimo report, in 9 report su 9 della finestra) con il Cpk, «deriva» "
+                 "(verso il limite), «Cpk 0,80» (sotto 1,33) o «—» (a posto o non misurata lì). Così si vede se la stessa "
+                 "quota va male in più programmi. Quote dalla più grave; se ne vedono 12, «Mostra tutte» apre le altre. "
+                 "Clic sulla casella = andamento, sul programma = sua analisi. Sotto, gli OP."),
                 ("OP", "tutti gli OP con CAR, stato, documenti e anomalie aperte; «Manca» e il numero delle anomalie portano "
                  "alla scheda dell'OP."),
                 ("Report CMM", "i programmi CMM letti (con «Analisi quote») e gli ultimi 60 report, da spuntare per il "
