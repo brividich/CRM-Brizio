@@ -42,7 +42,7 @@
           <a class="ac-chip{% if not esito %} on{% endif %}" href="?">Tutti <strong>{{ lotto.totale_file }}</strong></a>
           <a class="ac-chip{% if esito == 'attestati' %} on{% endif %}" href="?esito=attestati">Attestati <strong>{{ n_attestati }}</strong></a>
           {% for k, etichetta, n in esiti %}{% if n %}
-          <a class="ac-chip{% if esito == k %} on{% endif %}" href="?esito={{ k }}">{{ etichetta }} <strong>{{ n }}</strong></a>
+          <a class="ac-chip{% if esito == k %} on{% endif %}" href="?esito={{ k }}{% if tipo %}&tipo={{ tipo }}{% endif %}">{{ etichetta }} <strong>{{ n }}</strong></a>
           {% endif %}{% endfor %}
         </div>
         {% if puo_modificare %}
@@ -52,6 +52,13 @@
             <svg class="fmd-ico"><use href="#i-award"/></svg>Carica {{ riep.da_caricare }} attestati</button>
         </form>
         {% endif %}
+      </div>
+      <div class="ac-chips" style="margin-top:8px;">
+        <span class="fmd-muted">Tipo:</span>
+        <a class="ac-chip{% if not tipo %} on{% endif %}" href="?{% if esito %}esito={{ esito }}{% endif %}">Tutti</a>
+        {% for k, etichetta, n in tipi %}{% if n %}
+        <a class="ac-chip{% if tipo == k %} on{% endif %}" href="?{% if esito %}esito={{ esito }}&{% endif %}tipo={{ k }}">{{ etichetta }} <strong>{{ n }}</strong></a>
+        {% endif %}{% endfor %}
       </div>
     </div>
 
@@ -96,10 +103,11 @@
       <div class="ac-toolbar">
         <form method="get" class="ac-actions">
           {% if esito %}<input type="hidden" name="esito" value="{{ esito }}">{% endif %}
+          {% if tipo %}<input type="hidden" name="tipo" value="{{ tipo }}">{% endif %}
           {% if sotto %}<input type="hidden" name="cartella" value="{{ sotto }}">{% endif %}
           <input class="ac-input" type="text" name="q" value="{{ q }}" placeholder="Cerca file o persona">
           <button class="fmd-btn" type="submit">Cerca</button>
-          {% if q or sotto %}<a class="fmd-btn" href="?{% if esito %}esito={{ esito }}{% endif %}">Togli filtri</a>{% endif %}
+          {% if q or sotto or tipo %}<a class="fmd-btn" href="?{% if esito %}esito={{ esito }}{% endif %}">Togli filtri</a>{% endif %}
         </form>
         <div class="ac-pag">
           {{ pagina.paginator.count }} file{% if sotto %} in «{{ sotto }}»{% endif %} · 100 per pagina ·
@@ -168,6 +176,28 @@
         </table>
       </div>
       {% if puo_modificare %}
+      <div class="ac-massa" style="margin-top:12px;">
+        <div class="ac-actions">
+          <strong>Sui file selezionati</strong>
+          <label class="fmd-muted" style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;"><input type="checkbox" name="tutti_filtro" value="1" form="ac-massa">oppure su tutti i {{ pagina.paginator.count }} file di questo filtro</label>
+        </div>
+        <div class="ac-actions ac-riga-form" style="margin-top:8px;">
+          <label>Corso
+            <input type="text" name="massa_corso" list="ac-corsi" placeholder="Cerca il corso" autocomplete="off" form="ac-massa">
+          </label>
+          <label>Data del corso
+            <input type="date" name="massa_data" form="ac-massa">
+          </label>
+          <label style="min-width:210px;">Tipo
+            <select name="massa_tipo" form="ac-massa">
+              <option value="">— non cambiare —</option>
+              {% for k, etichetta, n in tipi %}<option value="{{ k }}">{{ etichetta }}</option>{% endfor %}
+            </select>
+          </label>
+          <button class="fmd-btn fmd-btn-primary" form="ac-massa" name="azione" value="assegna" type="submit" title="Applica corso, data e tipo indicati; i campi vuoti non cambiano">Assegna</button>
+        </div>
+        <p class="ac-hint">I campi lasciati vuoti non cambiano. Tipo «Registro o test», «Nomina» o «Altro»: il file esce dal caricamento. I file già caricati non si toccano.</p>
+      </div>
       <div class="ac-actions" style="margin-top:12px;">
         <span class="fmd-muted">Selezionati:</span>
         <button class="fmd-btn" form="ac-massa" name="azione" value="escludi" type="submit">Escludi</button>

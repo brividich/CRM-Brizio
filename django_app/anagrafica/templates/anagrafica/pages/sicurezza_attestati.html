@@ -57,7 +57,6 @@ body.theme-dark .as-manca { color:#fcd34d; }
       {% include "anagrafica/components/_export_menu.html" with export_key="sicurezza_attestati" %}
       <a class="hr-btn hr-btn-outline" href="{% url 'anagrafica:sicurezza_attestati_zip' %}{% if query %}?{{ query }}{% endif %}"
          title="Scarica in un unico ZIP i file degli attestati filtrati (cartella per corso), al massimo {{ max_zip }}">⬇ ZIP attestati ({{ n_con_file }})</a>
-      {% if puo_caricare %}<a class="hr-btn hr-btn-outline" href="{% url 'anagrafica:formazione_attestati_cartella' %}" title="Carica in blocco gli attestati di una cartella di rete">Attestati da cartella</a>{% endif %}
       <a class="hr-btn hr-btn-outline" href="{% url 'guida_modulo' 'anagrafica' %}#attestati-sicurezza" title="Come funziona questa pagina">? Guida</a>
     </div>
   </div>
@@ -144,7 +143,7 @@ body.theme-dark .as-manca { color:#fcd34d; }
             <td>{% firstof r.ente "—" %}{% if r.numero %}<div class="as-sub">N. {{ r.numero }}</div>{% endif %}</td>
             <td data-value="{% if r.doc_id %}1{% else %}0{% endif %}">
               {% if r.doc_id %}<a class="hr-btn hr-btn-sm hr-btn-outline" href="{% url 'anagrafica:formazione_attestato_file' r.record_id %}" target="_blank" rel="noopener">Apri</a>
-              {% else %}<span class="as-manca" title="Completamento senza file: caricalo da «Leggi un attestato» o «Attestati da cartella»">Manca</span>
+              {% else %}<span class="as-manca" title="Completamento senza file: caricalo da «Leggi un attestato» (Dashboard formazione) o da Impostazioni › «Attestati da cartella»">Manca</span>
               <div class="as-sub"><a href="{% url 'anagrafica:attestato_formazione' r.record_id %}" target="_blank" rel="noopener" title="Attestato generato dal portale con i dati del completamento">attestato del portale</a></div>{% endif %}
             </td>
           </tr>

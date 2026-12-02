@@ -104,7 +104,7 @@ CONNESSIONI_ESTERNE: list[dict] = [
     {
         "nome": "Cartella di rete degli attestati (Formazione)",
         "cosa": "Cartella di rete indicata da chi carica (es. l'archivio storico dei corsi sicurezza). L'HUB la legge soltanto, su richiesta: elenca PDF e immagini, ne legge il testo (OCR per le scansioni) e, dopo la conferma, copia i file nel box documenti del dipendente. Tabelle anagrafica_attestaticartellalotto, anagrafica_attestaticartellariga (anteprima) e anagrafica_attestaticartellaregola (sottocartella → corso).",
-        "chi": "Competenze › Formazione › Attestati da cartella.",
+        "chi": "Impostazioni anagrafica › Attestati da cartella.",
         "config": "Nessuna cartella fissa: la scrive chi carica. Solo percorsi UNC, oppure l'elenco ATTESTATI_CARTELLE_CONSENTITE; lettura NTFS+SMB per l'utente di qcluster (lettura e caricamento girano nel worker) e del portale (apertura del singolo file).",
         "controllo": "Lettura in stato «Non riuscito» con «Cartella non raggiungibile dal server del portale»; avanzamento fermo da 10 minuti = qcluster spento («Riprendi»).",
     },

@@ -640,14 +640,15 @@ GUIDA = {
                     ("ZIP attestati", "i file delle righe filtrate in un unico ZIP, una cartella per corso (al massimo 500 file): "
                                       "pronto per un audit."),
                 ]),
-                ("p", "I file mancanti si caricano da Formazione → «Leggi un attestato» (uno alla volta) o «Attestati da cartella» (in blocco)."),
+                ("p", "I file mancanti si caricano da Formazione → «Leggi un attestato» (uno alla volta) o da Impostazioni → «Attestati da cartella» (in blocco)."),
             ],
         },
         {
             "id": "attestati-cartella",
             "titolo": "Caricare in blocco gli attestati di una cartella",
             "blocchi": [
-                ("p", "Formazione → «Attestati da cartella» (serve il permesso di modifica della formazione): scrivi la cartella di rete e "
+                ("p", "Impostazioni anagrafica → Altre pagine → «Attestati da cartella» (serve il permesso di modifica della formazione; "
+                      "non è nel menu): scrivi la cartella di rete e "
                       "premi «Leggi la cartella». Il portale legge PDF e immagini, anche le scansioni, e per ogni file propone dipendente, "
                       "corso e data con l'esito: «Si collega a un completamento», «Crea il completamento», «Da completare», «Già nel portale», "
                       "«Escluso». Abbini ogni sottocartella a un corso («Salva i corsi»), correggi le righe da completare e premi "
@@ -656,6 +657,9 @@ GUIDA = {
                     "Collegamento: stessa persona e stesso corso entro 15 giorni; se il completamento ha già il file, la riga è «Già nel portale».",
                     "Se c'è solo l'anno nel nome del file, vale la data del completamento già registrato in quell'anno; altrimenti la data va indicata.",
                     "«Completamenti senza attestato» (pagina principale) e la colonna «Attestato» nella scheda del corso mostrano i file che mancano.",
+                    "In blocco: filtra per esito, tipo, sottocartella o ricerca, spunta i file (o «tutti i N file di questo filtro») e in "
+                    "«Sui file selezionati» assegna Corso, Data del corso e/o Tipo; i campi vuoti non cambiano, un tipo diverso da "
+                    "Attestato toglie il file dal caricamento.",
                 ]),
             ],
         },
