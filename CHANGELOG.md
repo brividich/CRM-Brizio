@@ -11,7 +11,8 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ### SMO: «Leggi larchivio» non cancella più le proposte dellAI scritte nel frattempo
 - Con le due letture insieme, la rilettura dellarchivio risalvava la proposta vuota letta allinizio del giro: ora la tocca solo se il file è cambiato.
-- File: `django_app/smo/archivio.py`, `smo/tests.py`.
+- La lettura con lAI prende prima lelenco degli id e poi una scheda alla volta: niente query aperta per tutto il giro mentre salva (SQL Server).
+- File: `django_app/smo/archivio.py`, `smo/lettura_ai.py`, `smo/tests.py`.
 
 ### Manutenzione server: log, release vecchie e release congelate per il ripristino
 - Nuova pagina Centrale di comando → «🧹 Manutenzione server» (`/admin-portale/monitoring/manutenzione-server/`, solo amministratori): mostra cosa resta e cosa si cancella, l'ultima pulizia e il pulsante «Pulisci ora». Tessera «Release congelate per il ripristino» nella pagina Backup.

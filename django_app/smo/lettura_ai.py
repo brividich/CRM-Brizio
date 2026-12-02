@@ -176,9 +176,14 @@ def leggi(minuti: int = 13) -> dict:
         n["server"] = "lettura con l'AI spenta (modello o cartella non impostati)"
     else:
         fine = time.monotonic() + minuti * 60
-        for s in da_leggere().iterator(chunk_size=50):
+        # Prima gli id, poi una scheda alla volta: niente query aperta per tutto il giro mentre si salva
+        # (SQL Server: «connessione occupata» / HY010) e niente blocchi lunghi sulla tabella.
+        for pk in list(da_leggere().values_list("pk", flat=True)[:500]):
             if time.monotonic() >= fine:
                 break
+            s = SmoCartacea.objects.filter(pk=pk, proposta_il__isnull=True, scheda__isnull=True).first()
+            if s is None:
+                continue
             try:
                 leggi_una(s)
             except ServerNonRaggiungibile as e:
