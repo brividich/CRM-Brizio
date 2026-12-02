@@ -176,7 +176,10 @@ class PagineTests(ArchivioBase):
         self.assertEqual({c["quota"]["nome"] for c in critiche}, {"196,00", "163,00 Dia F"})
         self.assertTrue(all(c["fuori_ultimo"] for c in critiche))
         pagina = self.client.get(reverse("produzione:pn_scheda"), {"pn": "PN-ALFA-1"}, follow=True)
-        self.assertContains(pagina, "Quote da tenere d", html=False)
+        self.assertContains(pagina, "Quote CMM da guardare, per programma")
+        gruppi = pagina.context["quote_programmi"]["programmi"]
+        self.assertTrue(gruppi and all(q["motivo"] == "fuori" for g in gruppi for q in g["quote"]))
+        self.assertFalse(any("fuori nell'ultimo report" in v["testo"] for v in pagina.context["da_fare"]))
 
     def test_report_fuori_e_link_anomalia(self):
         pagina = self.client.get(reverse("produzione:report_cmm", args=[self.r1.pk]))

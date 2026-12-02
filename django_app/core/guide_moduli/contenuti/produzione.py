@@ -36,8 +36,8 @@ GUIDA = {
                 ("p", "Nella scheda del P/N «Anagrafica» apre il pannello con descrizione, cliente, disegno, revisione, "
                       "materiale, famiglia, stato e note (permesso «Anagrafica P/N»)."),
                 ("p", "La scheda del P/N (indirizzo fisso /produzione/pn/<P/N>/) ha in alto la striscia del percorso "
-                      "(KICK-OFF, programmi CAM e CMM, FAI, OP) e sotto le sezioni Panoramica («Da fare», pezzi misurati per "
-                      "mese, quote da tenere d'occhio, OP), OP, Report CMM, Programmi e FAI."),
+                      "(KICK-OFF, programmi CAM e CMM, FAI, OP) e sotto le sezioni Panoramica («Da sistemare sul P/N», pezzi "
+                      "misurati per mese, «Quote CMM da guardare, per programma», OP), OP, Report CMM, Programmi e FAI."),
             ],
         },
         {
