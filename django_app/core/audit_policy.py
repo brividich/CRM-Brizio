@@ -80,6 +80,7 @@ TECHNICAL_EXCLUDED_MODELS: frozenset[str] = frozenset({
     "security.securityexternalfeedcache", # copia locale dei feed esterni (KEV, EPSS…), rinnovata dai task
     "security.membrogruppom365",          # membri dei gruppi Microsoft 365, riletti da Graph a ogni giro
     "security.modificagruppom365",        # è già il registro di chi entra ed esce dai gruppi
+    "security.accessom365",               # accessi a Microsoft 365 letti da Graph (signIns), tenuti 30 giorni
 })
 
 EXCLUDED_MODELS: frozenset[str] = _LEGACY_EXCLUDED_MODELS | TECHNICAL_EXCLUDED_MODELS

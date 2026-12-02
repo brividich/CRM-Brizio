@@ -122,7 +122,8 @@ def _ticket_account(request, utenti, titolo=""):
     titolo = (titolo or "").strip() or (f"Account da verificare: {nomi[0]}" if len(nomi) == 1 else f"{len(nomi)} account Microsoft 365 da verificare")
     descrizione = "Account selezionati in SOC › Persone:\n" + "\n".join(f"- {u.nome} <{u.upn}>" for u in utenti[:100])
     caso = open_manual_case(source=source, title=titolo, user=request.user, assignee=request.user, description=descrizione,
-                            tasks=[f"Verificare l'account {u.upn or u.nome}" for u in utenti[:100]])
+                            tasks=[f"Verificare l'account {u.upn or u.nome}" for u in utenti[:100]],
+                            soggetti=[("account", u.upn) for u in utenti[:100] if u.upn])
     _audit(request, "soc_persone_ticket", {"ticket": caso.pk, "account": [u.upn for u in utenti[:100]]})
     return caso
 
@@ -278,7 +279,16 @@ def persona_utente(request, pk):
                         intestazioni=["Sezione", "Voce", "Valore"], righe=_righe_scheda(dati), azione="soc_persona_export",
                         filtri={"account": u.upn})
     _audit(request, "soc_persona_vista", {"account": u.upn}, oggetto=u)
-    ctx = {"s": dati, "u": u, "can_manage": can_manage, "tipi": UtenteM365.TIPI}
+    from .permissions import can_view_registro_accessi
+
+    registro = None
+    if can_view_registro_accessi(request.user):
+        from registro_log import schede
+
+        registro = schede.per_account(dati["account_persona"])
+        if registro is not None:
+            schede.registra_consultazione(request, "persona", u.upn)
+    ctx = {"s": dati, "u": u, "can_manage": can_manage, "tipi": UtenteM365.TIPI, "registro": registro}
     if can_manage:
         ctx["persone_anagrafica"] = _persone_anagrafica()
     return render(request, "security/persone/utente.html", ctx)
@@ -318,6 +328,12 @@ def _righe_scheda(s) -> list[list]:
         a = s["account_ad"]
         righe.append(["Active Directory", a.sam, f"{'abilitato' if a.abilitato else 'disabilitato'} · ultimo accesso {d(a.ultimo_accesso)}"])
     righe.append(["Accessi VPN", f"ultimi {s['vpn_giorni']} giorni", f"{s['vpn_totale']} accessi, {s['vpn_negati']} negati"])
+    m = s["accessi_m365"]
+    righe.append(["Accessi a Microsoft 365", f"ultimi {m['giorni']} giorni",
+                  f"{m['conti']['totale']} accessi, {m['conti']['falliti']} non riusciti, {m['conti']['paesi']} Paesi"])
+    g = s["segnalazioni"]
+    righe.append(["Segnalazioni", f"alert degli ultimi {g['giorni']} giorni e collegati",
+                  f"{g['alert_n']} alert, {g['ticket_n']} ticket, {g['incidenti_n']} incidenti"])
     return righe
 
 

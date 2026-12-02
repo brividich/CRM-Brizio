@@ -22,7 +22,7 @@ from django.views.decorators.http import require_POST
 from core.audit import log_action
 from security.services.configuration import can_manage_security_config
 
-from . import archivio, regole
+from . import archivio, regole, schede
 from .forms import AmministratoreForm, ApparatoForm, FonteForm, ImpostazioniForm, IndagineForm, VerificaForm
 from .models import (
     AccountAD,
@@ -210,12 +210,14 @@ def eventi(request):
     fonte = request.GET.get("fonte", "")
     if fonte.isdigit():
         qs = qs.filter(fonte_id=int(fonte))
-    account = (request.GET.get("account") or "").strip()[:150]
-    if account:
-        qs = qs.filter(account__iexact=account)
+    # Stessi filtri dei riquadri delle schede PC e persona (registro_log/schede.py): più account della stessa persona.
+    accounts = [a for a in dict.fromkeys((x or "").strip()[:150] for x in request.GET.getlist("account")[:20]) if a]
+    account = ", ".join(accounts)
+    if accounts:
+        qs = qs.filter(schede.condizione_account(accounts))
     host = (request.GET.get("host") or "").strip()[:255]
     if host:
-        qs = qs.filter(host__iexact=host)
+        qs = qs.filter(schede.condizione_host(host))
     # ?chi= : stessi eventi della scheda Persona (account, PC o IP), per le sue tessere.
     chi = (request.GET.get("chi") or "").strip()[:150]
     if chi:
@@ -281,7 +283,7 @@ def eventi(request):
                                                      if k not in regole.CATEGORIE_RISERVATE
                                                      and (not sezione or sezione == "syslog" or k in regole.SEZIONI[sezione][1])),
                                                     key=lambda x: x[1][0]),
-        "fonte": fonte, "fonti": FonteLog.objects.all(), "q": testo, "account": account, "host": host, "chi": chi,
+        "fonte": fonte, "fonti": FonteLog.objects.all(), "q": testo, "account": account, "accounts": accounts, "host": host, "chi": chi,
         "parametri": parametri.urlencode(), "parametri_senza_righe": senza_righe.urlencode(),
         "etichette": regole.CATEGORIE, "puo_configurare": _puo_configurare(request),
         "durate": silenzi.DURATE,

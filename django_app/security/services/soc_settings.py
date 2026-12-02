@@ -372,7 +372,7 @@ SECTIONS = [
                    "int", min_value=1, max_value=30),
             Option("entra.accessi.attivo", False, "Segnala gli accessi sospetti a Microsoft 365",
                    "Tentativi falliti a raffica, accessi da Paesi non ammessi, accessi con protocolli vecchi (IMAP, POP, SMTP). "
-                   "Un alert al giorno per account e motivo; i singoli accessi non vengono salvati."),
+                   "Un alert al giorno per account e motivo. I singoli accessi (app, Paese, IP, esito) restano 30 giorni per la scheda della persona."),
             Option("entra.paesi_ammessi", "IT", "Paesi ammessi",
                    "Codici a due lettere separati da virgole (es. IT, CH). Un accesso riuscito da un altro Paese apre un alert alto.",
                    "text"),

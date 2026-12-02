@@ -39,7 +39,7 @@
 <form class="rl-filtri sec-form" method="get">
   <input type="hidden" name="sezione" value="{{ sezione }}">
   {% if not raggruppa %}<input type="hidden" name="righe" value="tutte">{% endif %}
-  {% if account %}<input type="hidden" name="account" value="{{ account }}">{% endif %}
+  {% for a in accounts %}<input type="hidden" name="account" value="{{ a }}">{% endfor %}
   {% if host %}<input type="hidden" name="host" value="{{ host }}">{% endif %}
   {% if chi %}<input type="hidden" name="chi" value="{{ chi }}">{% endif %}
   <p><label for="f-giorni">Periodo</label><select id="f-giorni" name="giorni">{% for v, l in periodi %}<option value="{{ v }}"{% if v == giorni %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></p>

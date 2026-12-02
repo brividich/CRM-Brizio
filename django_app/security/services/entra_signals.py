@@ -16,7 +16,8 @@ accendono separatamente da ``/soc/impostazioni/``:
    falliti a raffica sullo stesso account, accessi riusciti da Paesi non ammessi,
    accessi riusciti con protocolli vecchi (IMAP, POP, SMTP autenticato, ActiveSync,
    altri client). Nasce un evento ``entra_accesso`` per anomalia, al massimo uno al
-   giorno per account e motivo; i singoli accessi non vengono salvati.
+   giorno per account e motivo. I singoli accessi si salvano in ``AccessoM365`` con i soli dati della
+   scheda della persona (app, Paese, IP, esito) e restano ``AccessoM365.GIORNI_TENUTI`` giorni.
 
 Dati minimi: chi ha fatto la modifica, su cosa, quando, esito. Permessi
 applicativi: ``User.Read.All`` e ``AuditLog.Read.All`` (consenso amministratore).
@@ -271,6 +272,40 @@ def anomalie_accessi(righe: list[dict], *, soglia_falliti: int, paesi: set[str])
     return out
 
 
+def salva_accessi(righe: list[dict], now: datetime) -> int:
+    """Salva gli accessi letti (solo i dati per la scheda della persona) e toglie quelli oltre la conservazione."""
+    from security.models import AccessoM365
+
+    limite = now - timedelta(days=AccessoM365.GIORNI_TENUTI)
+    nuovi: dict[str, AccessoM365] = {}
+    for r in righe:
+        gid = str(r.get("id") or "")[:64]
+        upn = str(r.get("userPrincipalName") or "").strip().lower()[:255]
+        quando = parse_datetime(str(r.get("createdDateTime") or ""))
+        if not gid or not upn or quando is None:
+            continue
+        if timezone.is_naive(quando):
+            quando = timezone.make_aware(quando, dt_timezone.utc)
+        if quando < limite:
+            continue
+        stato = r.get("status") or {}
+        luogo = r.get("location") or {}
+        codice = int(stato.get("errorCode") or 0)
+        nuovi[gid] = AccessoM365(
+            graph_id=gid, upn=upn, quando=quando, app=str(r.get("appDisplayName") or "")[:120],
+            client=str(r.get("clientAppUsed") or "")[:80], ip=str(r.get("ipAddress") or "")[:64],
+            paese=str(luogo.get("countryOrRegion") or "").upper()[:8], citta=str(luogo.get("city") or "")[:120],
+            riuscito=codice == 0, errore="" if codice == 0 else str(stato.get("failureReason") or f"errore {codice}")[:200],
+        )
+    ids = list(nuovi)
+    gia = set()
+    for i in range(0, len(ids), 500):  # SQL Server: al massimo 2100 parametri per query
+        gia |= set(AccessoM365.objects.filter(graph_id__in=ids[i:i + 500]).values_list("graph_id", flat=True))
+    AccessoM365.objects.bulk_create([a for g, a in nuovi.items() if g not in gia], batch_size=500)
+    AccessoM365.objects.filter(quando__lt=limite).delete()
+    return len(nuovi) - len(gia)
+
+
 MOTIVI = {
     "falliti": "Tentativi di accesso falliti a raffica",
     "estero": "Accesso a Microsoft 365 da un Paese non ammesso",
@@ -288,6 +323,7 @@ def leggi_accessi(now: datetime) -> dict:
         SIGNINS_URL, permesso="AuditLog.Read.All",
         params={"$filter": f"createdDateTime ge {since}", "$top": "1000"}, max_pages=20,
     )
+    salvati = salva_accessi(righe, now)
     anomalie = anomalie_accessi(righe, soglia_falliti=int(soc_settings.value("entra.falliti_soglia")),
                                 paesi=_paesi_ammessi())
     source = entra_source()
@@ -309,7 +345,7 @@ def leggi_accessi(now: datetime) -> dict:
         )
         eventi += 1
     _save_state(CURSOR_ACCESSI_KEY, now.isoformat())
-    return {"letti": len(righe), "anomalie": len(anomalie), "eventi": eventi}
+    return {"letti": len(righe), "salvati": salvati, "anomalie": len(anomalie), "eventi": eventi}
 
 
 # ── Giro ─────────────────────────────────────────────────────────────────────
