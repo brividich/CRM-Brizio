@@ -16,7 +16,7 @@ from datetime import timedelta
 from django.db.models import Q
 from django.utils import timezone
 
-from . import regole, sezioni
+from . import regole, schede, sezioni
 
 PERIODI = (("1", "Ultime 24 ore"), ("7", "7 giorni"), ("30", "30 giorni"), ("90", "90 giorni"), ("365", "Un anno"))
 FILTRI_RAPIDI = (
@@ -41,7 +41,8 @@ class Filtri:
     categoria: str = ""
     fonte: str = ""
     esito: str = ""
-    account: str = ""
+    account: str = ""  # gli account scritti in chiaro, separati da virgola (per la pagina e i file)
+    accounts: list = field(default_factory=list)  # ?account= ripetibile: gli account di una stessa persona
     host: str = ""
     chi: str = ""  # persona, PC o IP individuati dalla ricerca (o dal vecchio ?chi=)
     testo: str = ""  # ricerca libera, quando la casella non individua nessuno
@@ -52,9 +53,11 @@ class Filtri:
     def parametri(self) -> dict:
         """I filtri come parametri dell'indirizzo della pagina Consulta (per i link e per i test)."""
         p = {"giorni": self.giorni}
-        for k in ("sezione", "vista", "categoria", "fonte", "esito", "account", "host"):
+        for k in ("sezione", "vista", "categoria", "fonte", "esito", "host"):
             if getattr(self, k):
                 p[k] = getattr(self, k)
+        if self.accounts:
+            p["account"] = self.accounts[0] if len(self.accounts) == 1 else list(self.accounts)
         if self.chi or self.testo:
             p["q"] = self.chi or self.testo
         if self.silenziati:
@@ -120,7 +123,13 @@ def filtri_da(get) -> Filtri:
     f.fonte = fonte if fonte.isdigit() else ""
     esito = get.get("esito", "") or ""
     f.esito = esito if esito in ("ok", "ko") else ""
-    f.account = (get.get("account") or "").strip()[:150]
+    if hasattr(get, "getlist"):
+        valori = get.getlist("account")
+    else:
+        valori = get.get("account") or []
+        valori = [valori] if isinstance(valori, str) else list(valori)
+    f.accounts = [a for a in dict.fromkeys(str(x or "").strip()[:150] for x in valori[:20]) if a]
+    f.account = ", ".join(f.accounts)
     f.host = (get.get("host") or "").strip()[:255]
     f.silenziati = get.get("silenziati") == "1"
     chi = (get.get("chi") or "").strip()[:150]
@@ -167,10 +176,12 @@ def applica(qs, f: Filtri, *, con_sezione: bool = True):
         qs = qs.filter(fonte_id=int(f.fonte))
     if f.esito:
         qs = qs.filter(esito=f.esito)
-    if f.account:
-        qs = qs.filter(account__iexact=f.account)
+    # Stesse condizioni dei riquadri delle schede PC e persona (registro_log/schede.py):
+    # l'account vale anche come DOMINIO\nome, il sistema anche col nome completo NOME.dominio.
+    if f.accounts:
+        qs = qs.filter(schede.condizione_account(f.accounts))
     if f.host:
-        qs = qs.filter(host__iexact=f.host)
+        qs = qs.filter(schede.condizione_host(f.host))
     if f.chi:
         qs = qs.filter(condizione_chi(f.chi, f.tipo_chi)[2])
     if f.testo:

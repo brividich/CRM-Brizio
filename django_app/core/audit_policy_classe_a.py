@@ -36,7 +36,7 @@ BUSINESS_FULL_MODELS: frozenset[str] = frozenset({
     "security.securityevidenceitem", "security.securityincident", "security.securityincidentlog",
     "security.securityincidentreview", "security.securitynotificationchannel", "security.securitynotificationlog",
     "security.securitypacchettoiso", "security.securityparserconfig", "security.securitypropostaai",
-    "security.securityremediationticket", "security.securitysource", "security.securitysourceconfig",
+    "security.securityremediationticket", "security.soggettoticket", "security.securitysource", "security.securitysourceconfig",
     "security.securityticketconfig", "security.securityvpnaccess", "security.securityvulnerabilityfinding",
     "security.softwarealias", "security.softwarecpemapping", "security.softwareimportpreset",
     "security.softwareinstallation", "security.softwareinventoryimport", "security.softwarenarule",

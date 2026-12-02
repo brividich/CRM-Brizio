@@ -186,6 +186,22 @@ class ConsultaTests(_Base):
             self.pulita(r)
             self.assertNotContains(r, reverse("security:registro_log_indagini"))
 
+    def test_account_ripetuto_e_nome_completo_come_le_schede(self):
+        """?account= ripetibile (anche DOMINIO\\nome) e ?host= col nome completo: stesse righe dei riquadri delle schede."""
+        from . import consulta, schede
+
+        ora = timezone.now()
+        EventoRegistro.objects.create(quando=ora, categoria="accesso", esito="ok", account="SINT\\altro.prova",
+                                      host="PC-PROVA.sint.local", descrizione="Accesso al dominio", fonte_id=self.fonte.pk)
+        url = reverse("security:registro_log_eventi")
+        r = self.client.get(url + "?giorni=7&account=utente.prova&account=altro.prova")
+        self.assertEqual(r.context["totale"], 8)
+        self.assertEqual(consulta.conta({"giorni": "7", "account": ["utente.prova", "altro.prova"]}), 8)
+        self.assertContains(r, 'name="account" value="altro.prova"')
+        r = self.client.get(url, {"giorni": "7", "host": "PC-PROVA"})
+        self.assertEqual(r.context["totale"], 2)
+        self.assertEqual(schede.per_host("PC-PROVA")["conti"]["accessi"], 2)
+
 
 class ReportTests(_Base):
     def test_pagina_e_download_con_impronta(self):

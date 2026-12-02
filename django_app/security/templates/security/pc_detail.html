@@ -3,7 +3,7 @@
 
 {% block title %}{{ pc.name }} | Security Center AI{% endblock %}
 {% block extra_head %}{{ block.super }}
-<link rel="stylesheet" href="{% static 'security/pc-scheda.css' %}?v=20261113b">
+<link rel="stylesheet" href="{% static 'security/pc-scheda.css' %}?v=20261202c">
 <script src="{% static 'security/pc-scheda.js' %}?v=20261112b" defer></script>
 {% endblock %}
 {% block page_icon %}P{% endblock %}
@@ -90,6 +90,8 @@
   <button type="button" role="tab" data-pcs-tab="vulnerabilita">Vulnerabilità e patch{% if pc.cve_uniche or pc.patch_count %} <em>{{ pc.cve_uniche|add:pc.patch_count }}</em>{% endif %}</button>
   <button type="button" role="tab" data-pcs-tab="software">Software <em>{{ pc.software|length }}</em></button>
   <button type="button" role="tab" data-pcs-tab="backup">Backup</button>
+  <button type="button" role="tab" data-pcs-tab="rete">{% if registro %}Accessi e rete{% else %}Rete{% endif %}</button>
+  <button type="button" role="tab" data-pcs-tab="segnalazioni">Segnalazioni <em>{{ pc.segnalazioni.totale }}</em></button>
   <button type="button" role="tab" data-pcs-tab="timeline">Timeline <em>{{ pc.timeline|length }}</em></button>
 </nav>
 
@@ -100,7 +102,7 @@
     <div class="pcs-flow">
       <div class="pcs-flow-col pcs-flow-in">
         {% for f in pc.fonti %}
-          <button type="button" class="pcs-node is-{{ f.tono }}{% if not f.visto %} is-off{% endif %}" data-pcs-go="{% if f.nome == 'Backup' %}backup{% elif f.nome == 'DHCP / DNS' %}caratteristiche{% else %}protezione{% endif %}">
+          <button type="button" class="pcs-node is-{{ f.tono }}{% if not f.visto %} is-off{% endif %}" data-pcs-go="{% if f.nome == 'Backup' %}backup{% elif f.nome == 'DHCP / DNS' %}rete{% else %}protezione{% endif %}">
             <span class="pcs-node-dot"></span><span class="pcs-node-name">{{ f.nome }}</span><small>{{ f.nota|truncatechars:42 }}</small>
           </button>
         {% endfor %}
@@ -186,20 +188,6 @@
         <div><dt>Asset del registro</dt><dd>{% if pc.hub_asset %}<a href="{% url 'assets:asset_view' pc.hub_asset.pk %}">{{ pc.hub_asset.asset_tag }} · {{ pc.hub_asset.name|truncatechars:30 }}</a>{% else %}non collegato{% endif %}</dd></div>
       </dl>
     </div>
-  </div>
-  <div class="pcs-card">
-    <div class="pcs-card-head"><div><span class="pcs-card-kicker">Rete</span><h2>Indirizzi e collegamento</h2></div><a class="pcs-link" href="{% url 'security:rete_indirizzi' %}?q={{ pc.name|urlencode }}">Rete (IP)</a></div>
-    <table class="pcs-table" data-table-enhanced="0">
-      <thead><tr><th>Indirizzo IP</th><th>MAC</th><th>Da</th><th>Switch</th><th>Lease fino al</th></tr></thead>
-      <tbody>
-        {% for x in pc.rete %}
-          <tr><td class="pcs-mono"><a href="{% url 'security:rete_indirizzi' %}?q={{ x.mac|default:x.ip|urlencode }}">{{ x.ip }}</a></td><td class="pcs-mono">{{ x.mac|default:"—" }}</td><td>{% if x.nel_dhcp %}DHCP{% endif %}{% if x.nel_dhcp and x.nel_dns %} + {% endif %}{% if x.nel_dns %}DNS{% endif %}</td><td>{% if x.switch %}{{ x.switch.dispositivo.nome }} · porta {{ x.switch.porta }}{% else %}—{% endif %}</td><td class="pcs-nowrap">{{ x.scadenza_lease|date:"d/m/Y H:i"|default:"—" }}</td></tr>
-        {% empty %}
-          <tr><td colspan="5" class="pcs-empty">Nessun indirizzo attivo nel DHCP/DNS di Windows{% if wg.ip %}; WatchGuard lo vede su <span class="pcs-mono">{{ wg.ip }}</span>{% endif %}.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    {% if pc.mac %}<p class="pcs-note">Schede di rete da Intune: {% for m in pc.mac %}{{ m.1 }} <span class="pcs-mono">{{ m.0 }}</span>{% if not forloop.last %} · {% endif %}{% endfor %}.</p>{% endif %}
   </div>
 </section>
 
@@ -419,6 +407,42 @@
       {% if b.job_level %}<p class="pcs-note">Per i job Synology il report dà l'esito del job intero: il PC lo eredita.</p>{% endif %}
     {% else %}<p class="pcs-empty">Questo dispositivo non compare nei report di backup degli ultimi {{ pc.days }} giorni.</p>{% endif %}
   </div>
+</section>
+
+{# ── Accessi e rete ─────────────────────────────────────────────────────────────────────── #}
+<section class="pcs-pane" data-pcs-pane="rete" role="tabpanel">
+  {% if registro %}{% include "security/schede/_registro.html" with r=registro titolo="Chi ha usato questo PC" colonna="Account" id_riquadro="pcs-registro" %}{% endif %}
+  <div class="pcs-card" id="pcs-rete">
+    <div class="pcs-card-head"><div><span class="pcs-card-kicker">DHCP e DNS di Windows · switch</span><h2>Rete</h2></div><a class="pcs-link" href="{% url 'security:rete_indirizzi' %}?q={{ pc.name|urlencode }}">Rete (IP)</a></div>
+    <table class="pcs-table" data-table-enhanced="0">
+      <thead><tr><th>Indirizzo IP</th><th>MAC</th><th>Da</th><th>Switch</th><th>Lease fino al</th></tr></thead>
+      <tbody>
+        {% for x in pc.rete %}
+          <tr><td class="pcs-mono"><a href="{% url 'security:rete_indirizzi' %}?q={{ x.mac|default:x.ip|urlencode }}">{{ x.ip }}</a></td><td class="pcs-mono">{{ x.mac|default:"—" }}</td><td>{% if x.nel_dhcp %}DHCP{% endif %}{% if x.nel_dhcp and x.nel_dns %} + {% endif %}{% if x.nel_dns %}DNS{% endif %}</td><td>{% if x.switch %}{{ x.switch.dispositivo.nome }} · porta {{ x.switch.porta }}{% else %}—{% endif %}</td><td class="pcs-nowrap">{{ x.scadenza_lease|date:"d/m/Y H:i"|default:"—" }}</td></tr>
+        {% empty %}
+          <tr><td colspan="5" class="pcs-empty">Nessun indirizzo attivo nel DHCP/DNS di Windows{% if wg.ip %}; WatchGuard lo vede su <span class="pcs-mono">{{ wg.ip }}</span>{% endif %}.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if pc.mac %}<p class="pcs-note">Schede di rete da Intune: {% for m in pc.mac %}{{ m.1 }} <span class="pcs-mono">{{ m.0 }}</span>{% if not forloop.last %} · {% endif %}{% endfor %}.</p>{% endif %}
+    {% with v=pc.vpn_utente %}{% if v %}
+    <h3 class="pcs-subhead">Ultima VPN dell'utente principale</h3>
+    <dl class="pcs-facts">
+      <div><dt>Utente</dt><dd>{% if v.utente %}<a href="{% url 'security:persona_utente' v.utente.pk %}">{{ v.utente.nome|default:v.upn }}</a>{% else %}<span class="pcs-mono">{{ v.upn }}</span>{% endif %}</dd></div>
+      {% if v.accesso %}
+      <div><dt>Entrata</dt><dd class="pcs-mono">{{ v.accesso.login_at|date:"d/m/Y H:i"|default:"—" }}{% if v.accesso.logout_at %} → {{ v.accesso.logout_at|date:"H:i" }}{% endif %}</dd></div>
+      <div><dt>IP di origine</dt><dd class="pcs-mono">{{ v.accesso.source_ip|default:"—" }}</dd></div>
+      <div><dt>Esito</dt><dd>{% if v.accesso.action == "denied" %}<span class="pcs-chip is-warning">Negato</span>{% else %}<span class="pcs-chip is-success">Consentito</span>{% endif %}</dd></div>
+      {% else %}<div><dt>Accessi VPN</dt><dd>nessuno registrato</dd></div>{% endif %}
+    </dl>
+    <p class="pcs-note"><a class="pcs-link" href="{% url 'security:vpn_history' %}?user={{ v.nome_vpn|urlencode }}&amp;giorni=90&amp;kind=all">Tutti gli accessi VPN di {{ v.nome_vpn }}</a></p>
+    {% endif %}{% endwith %}
+</div>
+</section>
+
+{# ── Segnalazioni ───────────────────────────────────────────────────────────────────────── #}
+<section class="pcs-pane" data-pcs-pane="segnalazioni" role="tabpanel">
+  {% include "security/schede/_segnalazioni.html" with g=pc.segnalazioni titolo="Segnalazioni su questo PC" id_riquadro="pcs-segnalazioni" %}
 </section>
 
 {# ── Timeline ───────────────────────────────────────────────────────────────────────────── #}

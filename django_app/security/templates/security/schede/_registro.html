@@ -1,0 +1,23 @@
+{% comment %}Riquadro del Registro accessi nelle schede PC e persona. Numeri e link da registro_log/schede.py: ogni numero apre l'elenco con le stesse righe.
+Parametri: r (dati), titolo, colonna (intestazione della prima colonna), id_riquadro.{% endcomment %}
+<div class="pcs-card" id="{{ id_riquadro }}">
+  <div class="pcs-card-head"><div><span class="pcs-card-kicker">Registro accessi · ultimi {{ r.giorni }} giorni</span><h2>{{ titolo }}</h2></div><a class="pcs-link" href="{{ r.url.tutti }}">Apri nel registro</a></div>
+  {% if r.account %}<div class="pcs-chips" title="Nomi cercati negli eventi: account esatto o DOMINIO\nome">{% for a in r.account %}<span class="pcs-chip pcs-mono">{{ a }}</span>{% endfor %}</div>{% endif %}
+  <div class="pcs-checks">
+    <div class="is-{% if r.conti.accessi %}success{% else %}muted{% endif %}"><span>Accessi</span><strong><a href="{{ r.url.accessi }}">{{ r.conti.accessi }}</a></strong></div>
+    <div class="is-{% if r.conti.privilegi %}warning{% else %}muted{% endif %}"><span>Con privilegi</span><strong><a href="{{ r.url.privilegi }}">{{ r.conti.privilegi }}</a></strong></div>
+    <div class="is-{% if r.conti.fuori %}warning{% else %}muted{% endif %}"><span>Fuori orario</span><strong><a href="{{ r.url.fuori }}">{{ r.conti.fuori }}</a></strong></div>
+    <div class="is-{% if r.conti.falliti %}critical{% else %}muted{% endif %}"><span>Non riusciti</span><strong><a href="{{ r.url.falliti }}">{{ r.conti.falliti }}</a></strong></div>
+  </div>
+  <table class="pcs-table" data-table-enhanced="0">
+    <thead><tr><th>{{ colonna }}</th><th class="pcs-num">Eventi</th><th class="pcs-num">Accessi</th><th></th><th>Ultimo</th></tr></thead>
+    <tbody>
+      {% for g in r.gruppi %}
+        <tr><td><a class="pcs-mono" href="{{ g.url }}">{{ g.nome }}</a></td><td class="pcs-num">{{ g.n }}</td><td class="pcs-num">{{ g.accessi }}</td>
+          <td>{% if g.privilegi %}<span class="pcs-chip is-warning">con privilegi</span> {% endif %}{% if g.fuori %}<span class="pcs-chip is-warning">fuori orario</span> {% endif %}{% if g.falliti %}<span class="pcs-chip is-critical">{{ g.falliti }} non riusciti</span>{% endif %}</td>
+          <td class="pcs-nowrap pcs-mono">{{ g.ultimo|date:"d/m H:i" }}</td></tr>
+      {% empty %}<tr><td colspan="5" class="pcs-empty">Nessun evento nel registro negli ultimi {{ r.giorni }} giorni.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% if r.gruppi_n > r.righe %}<p class="pcs-note">I {{ r.righe }} più recenti su {{ r.gruppi_n }}{% if r.gruppi_troncati %} o più{% endif %}: gli altri in «Apri nel registro».</p>{% endif %}
+</div>

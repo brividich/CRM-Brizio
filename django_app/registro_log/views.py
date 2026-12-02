@@ -244,7 +244,7 @@ def eventi(request):
                                                            and k in _sezioni.categorie(filtri.sezione)),
                                                           key=lambda x: x[1][0]),
         "fonte": filtri.fonte, "fonti": FonteLog.objects.all(), "esito": filtri.esito,
-        "account": filtri.account, "host": filtri.host, "con_silenziati": filtri.silenziati,
+        "account": filtri.account, "accounts": filtri.accounts, "host": filtri.host, "con_silenziati": filtri.silenziati,
         "n_silenziati": n_silenziati, "regole_silenzio": len(regole_s),
         "descrizione_filtri": consulta.descrizione(filtri),
         "giornata": _giornata(request, filtri, filtri.sezione) if filtri.chi else None,
@@ -1118,6 +1118,7 @@ ETICHETTE_CONSULTAZIONI = {
     "registro_log_nomina_scaricata": "Lettera di nomina scaricata",
     "registro_log_report": "Report scaricato",
     "registro_log_scheda_trattamento": "Scheda del trattamento scaricata",
+    "registro_log_scheda": "Riquadro del registro visto nella scheda PC o persona",
 }
 
 

@@ -80,6 +80,7 @@ TECHNICAL_EXCLUDED_MODELS: frozenset[str] = frozenset({
     "security.securityexternalfeedcache", # copia locale dei feed esterni (KEV, EPSS…), rinnovata dai task
     "security.membrogruppom365",          # membri dei gruppi Microsoft 365, riletti da Graph a ogni giro
     "security.modificagruppom365",        # è già il registro di chi entra ed esce dai gruppi
+    "security.accessom365",               # accessi a Microsoft 365 letti da Graph (signIns), tenuti 30 giorni
     # v7 (02/12/2026): Registro accessi.
     "registro_log.consultazionedaarchiviare",  # coda verso l'archivio: ogni voce è già nell'audit (log_action)
     "registro_log.riepilogomese",         # calcolato di notte dall'archivio, con la sua impronta

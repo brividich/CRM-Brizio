@@ -451,7 +451,15 @@ def pc_detail(request):
     data = pc_scheda(name)
     if data is None:
         raise Http404("Nessun dato SOC per questo dispositivo.")
-    return render(request, "security/pc_detail.html", {"pc": data})
+    from .permissions import can_view_registro_accessi
+
+    registro = None
+    if can_view_registro_accessi(request):
+        from registro_log import schede
+
+        registro = schede.per_host(data["name"])
+        schede.registra_consultazione(request, "pc", data["name"])
+    return render(request, "security/pc_detail.html", {"pc": data, "registro": registro})
 
 
 FILTRI_SOFTWARE = [
