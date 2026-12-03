@@ -523,6 +523,15 @@ def valuta(riga) -> None:
                          else "Data del corso non trovata: indicala.")
             return
 
+    if not riga.modificata_a_mano:
+        from .formazione_integrita import date_ingresso
+
+        ingresso = date_ingresso([riga.legacy_anagrafica_id]).get(riga.legacy_anagrafica_id)
+        if ingresso and riga.data_completamento < ingresso:
+            riga.esito = R.INCERTO
+            riga.nota = (f"Data del corso ({riga.data_completamento:%d/%m/%Y}) prima dell'assunzione "
+                         f"({ingresso:%d/%m/%Y}): controlla la data, o salva la riga così se è formazione fatta prima.")
+            return
     vicini = sorted(
         (r for r in esistenti if abs((r.data_completamento - riga.data_completamento).days) <= TOLLERANZA_GIORNI),
         key=lambda r: abs((r.data_completamento - riga.data_completamento).days),
