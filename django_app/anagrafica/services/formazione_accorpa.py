@@ -106,9 +106,39 @@ def _presenze(sessione) -> int:
     return TrainingLessonAttendance.objects.filter(lezione__sessione=sessione).count()
 
 
-def _annulla(r, tenuto, motivo: str, user, report: dict) -> None:
+def _data(d) -> str:
+    return f"{d:%d/%m/%Y}" if d else ""
+
+
+def _info_edizione(s, corso_codice: str) -> dict:
+    """Riga «prima → dopo» di un'edizione, letta prima di toccarla (JSON-serializzabile)."""
+    from anagrafica.models_formazione import TrainingEmployeeRecord, TrainingEnrollment
+
+    periodo = _data(s.data_inizio)
+    if s.data_fine and s.data_fine != s.data_inizio:
+        periodo += f" – {_data(s.data_fine)}"
+    return {
+        "id": s.pk, "codice": s.codice_sessione, "date": periodo, "era": corso_codice,
+        "stato": s.get_stato_display(),
+        "iscritti": TrainingEnrollment.objects.filter(sessione=s).count(),
+        "completamenti": TrainingEmployeeRecord.objects.filter(sessione=s).count(),
+        "esito": "Spostata nel corso raggruppato", "annullata": False,
+    }
+
+
+def _annulla(r, tenuto, motivo: str, user, report: dict, coppia=None) -> None:
     """Annulla ``r`` (doppione di ``tenuto``): l'iscrizione e la qualifica passano al tenuto."""
     from anagrafica.models import DipendenteQualifica
+
+    h, g = coppia if coppia else (None, None)
+    report["annullati_righe"].append({
+        "corso": g.codice if g else "", "era": h.codice if h else "",
+        "legacy_id": r.legacy_anagrafica_id, "data": _data(r.data_completamento),
+        "edizione": r.sessione.codice_sessione if r.sessione_id else "",
+        "edizione_id": r.sessione_id,
+        "resta_edizione": tenuto.sessione.codice_sessione if tenuto.sessione_id else "",
+        "resta_edizione_id": tenuto.sessione_id, "resta_data": _data(tenuto.data_completamento),
+    })
 
     iscrizione_id = r.enrollment_id
     r.annullato_il = timezone.now()
@@ -223,7 +253,8 @@ def accorpa_corsi_doppi(commit: bool = False, user=None) -> dict:
         "coppie": 0, "sessioni_spostate": 0, "sessioni_gemelle": 0, "sessioni_annullate": 0,
         "record_spostati": 0, "record_annullati": 0, "corsi_archiviati": 0,
         "persone_ricalcolate": 0, "dettaglio": [], "da_controllare": [], "avvisi": [],
-        "eseguito": commit,
+        "annullati_righe": [], "eseguito": commit,
+        "quando": f"{timezone.localtime():%d/%m/%Y %H:%M}",
     }
     with transaction.atomic():
         coppie, report["avvisi"] = trova_coppie()
@@ -233,8 +264,11 @@ def accorpa_corsi_doppi(commit: bool = False, user=None) -> dict:
         persone: set[int] = set()
         for h, g in coppie:
             prima = report["record_annullati"]
+            prima_casi = len(report["da_controllare"])
             spostati = 0
+            edizioni: dict[int, dict] = {}
             for hs in list(TrainingSession.objects.filter(corso=h).order_by("data_inizio", "pk")):
+                edizioni[hs.pk] = _info_edizione(hs, h.codice)
                 hs.corso = g
                 hs.save(update_fields=["corso"])
                 spostati += TrainingEmployeeRecord.tutti.filter(sessione=hs).update(corso=g)
@@ -246,6 +280,11 @@ def accorpa_corsi_doppi(commit: bool = False, user=None) -> dict:
                     continue
                 report["sessioni_gemelle"] += 1
                 tenuta, altra = sorted([gemella, hs], key=lambda s: (-_presenze(s), s.pk))
+                if gemella.pk not in edizioni:
+                    edizioni[gemella.pk] = _info_edizione(gemella, g.codice)
+                    edizioni[gemella.pk]["esito"] = "Già nel corso raggruppato"
+                edizioni[hs.pk]["esito"] = (f"Spostata · stessa data dell'edizione {gemella.codice_sessione}: "
+                                            f"le copie doppie restano in {tenuta.codice_sessione}")
                 for r in list(TrainingEmployeeRecord.objects.filter(sessione=altra).select_related("sessione")):
                     copie = list(TrainingEmployeeRecord.objects.filter(
                         corso=g, legacy_anagrafica_id=r.legacy_anagrafica_id,
@@ -263,7 +302,7 @@ def accorpa_corsi_doppi(commit: bool = False, user=None) -> dict:
                             r.sessione))
                         continue
                     _annulla(r, tenuto, MOTIVO.format(h=h.codice, g=g.codice, data=r.data_completamento),
-                             user, report)
+                             user, report, (h, g))
                     persone.add(r.legacy_anagrafica_id)
                 ancora = TrainingEmployeeRecord.objects.filter(sessione=altra).exists()
                 iscritti_altra = set(TrainingEnrollment.objects.filter(sessione=altra)
@@ -276,6 +315,9 @@ def accorpa_corsi_doppi(commit: bool = False, user=None) -> dict:
                     TrainingEnrollment.objects.filter(sessione=altra, stato__in=["ISCRITTO", "IN_CORSO", "COMPLETATO"]) \
                         .update(stato="RITIRATO")
                     report["sessioni_annullate"] += 1
+                    edizioni[altra.pk]["annullata"] = True
+                    edizioni[altra.pk]["esito"] = (f"Annullata: doppione di {tenuta.codice_sessione}, "
+                                                   "le persone restano lì")
             spostati += TrainingEmployeeRecord.tutti.filter(corso=h).update(corso=g)
             report["record_spostati"] += spostati
             persone.update(TrainingEmployeeRecord.objects.filter(corso=g).values_list("legacy_anagrafica_id", flat=True))
@@ -297,7 +339,7 @@ def accorpa_corsi_doppi(commit: bool = False, user=None) -> dict:
                             r.sessione))
                         continue
                     _annulla(r, tenuto, MOTIVO.format(h=h.codice, g=g.codice, data=r.data_completamento),
-                             user, report)
+                             user, report, (h, g))
             # Stessa persona con due date diverse tra le copie del gestionale e dell'HUB.
             for lid in set(TrainingEmployeeRecord.objects.filter(corso=g)
                            .filter(sessione__codice_sessione__startswith=f"{h.codice}-")
@@ -314,7 +356,10 @@ def accorpa_corsi_doppi(commit: bool = False, user=None) -> dict:
             report["corsi_archiviati"] += 1
             report["dettaglio"].append({
                 "da": h.codice, "a": g.codice, "corso_id": g.pk, "titolo": g.titolo,
+                "da_id": h.pk, "titolo_da": h.titolo,
                 "spostati": spostati, "annullati": report["record_annullati"] - prima,
+                "da_sistemare": len(report["da_controllare"]) - prima_casi,
+                "edizioni": list(edizioni.values()),
             })
         if commit:
             from .training_deadline_service import refresh_deadlines
@@ -334,3 +379,75 @@ def accorpa_corsi_doppi(commit: bool = False, user=None) -> dict:
 def conta_corsi_doppi() -> int:
     """Numero di corsi col codice del gestionale da accorpare (per la pagina Integrità)."""
     return len(trova_coppie()[0])
+
+
+def esito_xlsx(r: dict) -> bytes:
+    """Excel «prima → dopo» di una prova (o di un accorpamento): corsi, edizioni,
+    completamenti annullati con la copia che resta, casi da sistemare a mano.
+    ``r`` è l'esito con i nomi già risolti (vista Integrità dati)."""
+    from io import BytesIO
+
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
+
+    from core.excel_export import write_cell
+
+    fatto = r.get("eseguito")
+    riepilogo = [
+        ["Esito", "Accorpamento fatto" if fatto else "Prova: nel database non è cambiato niente"],
+        ["Quando", r.get("quando", "")],
+        ["Corsi doppi " + ("accorpati" if fatto else "da accorpare"), r.get("coppie", 0)],
+        ["Edizioni spostate nel corso raggruppato", r.get("sessioni_spostate", 0)],
+        ["Completamenti spostati", r.get("record_spostati", 0)],
+        ["Completamenti doppi annullati (con il motivo)", r.get("record_annullati", 0)],
+        ["Edizioni doppie annullate", r.get("sessioni_annullate", 0)],
+        ["Persone a cui si ricalcolano le scadenze", r.get("persone_ricalcolate", 0)],
+        ["Casi da sistemare a mano", len(r.get("da_controllare", []))],
+    ]
+    fogli = {
+        "Corsi": (["Corso doppio (codice)", "Titolo del corso doppio", "Va nel corso (codice)",
+                   "Titolo del corso raggruppato", "Edizioni", "Completamenti spostati",
+                   "Doppioni annullati", "Da sistemare a mano"],
+                  [[d["da"], d.get("titolo_da", ""), d["a"], d["titolo"], len(d.get("edizioni", [])),
+                    d["spostati"], d["annullati"], d.get("da_sistemare", 0)] for d in r.get("dettaglio", [])]),
+        "Edizioni": (["Corso raggruppato", "Edizione", "Date", "Prima: nel corso", "Stato", "Iscritti",
+                      "Completamenti", "Dopo"],
+                     [[d["a"], e["codice"], e["date"], e["era"], e.get("stato", ""), e["iscritti"],
+                       e["completamenti"], e["esito"]]
+                      for d in r.get("dettaglio", []) for e in d.get("edizioni", [])]),
+        "Completamenti annullati": (["Corso raggruppato", "Era nel corso", "Persona", "Data", "Edizione annullata",
+                                     "Resta la copia dell'edizione", "Data della copia che resta"],
+                                    [[a["corso"], a["era"], a.get("nome", ""), a["data"], a["edizione"],
+                                      a["resta_edizione"], a["resta_data"]] for a in r.get("annullati_righe", [])]),
+        "Da sistemare a mano": (["Corso", "Titolo", "Era nel corso", "Persona", "Edizione", "Date", "Cosa fare"],
+                                [[c["corso"], c["titolo"], c["era"], c.get("nome", ""), c.get("edizione", ""),
+                                  " · ".join(c.get("date", [])), c["cosa"]] for c in r.get("da_controllare", [])]),
+    }
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Riepilogo"
+    for i, (k, v) in enumerate(riepilogo, 1):
+        write_cell(ws, i, 1, k).font = Font(bold=True)
+        write_cell(ws, i, 2, v)
+    ws.column_dimensions["A"].width = 48
+    ws.column_dimensions["B"].width = 50
+    testata = PatternFill("solid", fgColor="1E3A5F")
+    for nome, (colonne, righe) in fogli.items():
+        ws = wb.create_sheet(nome)
+        for j, col in enumerate(colonne, 1):
+            c = write_cell(ws, 1, j, col)
+            c.font = Font(bold=True, color="FFFFFF")
+            c.fill = testata
+            c.alignment = Alignment(vertical="center")
+        for i, riga in enumerate(righe, 2):
+            for j, valore in enumerate(riga, 1):
+                write_cell(ws, i, j, valore)
+        for j, col in enumerate(colonne, 1):
+            lungh = max([len(str(col))] + [len(str(x[j - 1] or "")) for x in righe[:500]])
+            ws.column_dimensions[get_column_letter(j)].width = min(max(lungh + 2, 10), 60)
+        ws.freeze_panes = "A2"
+        ws.auto_filter.ref = f"A1:{get_column_letter(len(colonne))}{max(len(righe) + 1, 2)}"
+    buf = BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
