@@ -20,7 +20,7 @@ from datetime import date
 from django.conf import settings
 from django.utils import timezone
 
-from . import archivio
+from . import archivio, simboli
 from .models import SmoCartacea, SmoImpostazioni
 
 logger = logging.getLogger(__name__)
@@ -67,6 +67,9 @@ PROMPT = """Questa è la scansione di un modulo SMO (MOD. 003) di Costruzioni No
   non ha CQU né metodo di controllo (null). Nella Rev. 1 e nella Rev. 2 se «Dis. compless.» è vuoto
   l'articolo è «Dis. partic.».
 Trascrivi SOLO quello che leggi con certezza, parola per parola, in maiuscolo come è scritto.
+Riporta TUTTI i simboli tecnici con il loro carattere, mai a parole e mai tralasciati: diametro sempre «Ø»
+(anche se è scritto come ⌀, φ o un cerchio barrato), tolleranze «±», gradi «°», raggio «R», e i simboli di
+tolleranza geometrica e finitura: {simboli}. Le tolleranze nei riquadri trascrivile come «⊥ 0,02 A».
 Se un campo è vuoto metti null. Se è illeggibile metti null e aggiungi la chiave a "incerti". Non indovinare,
 non completare, non correggere. Rispondi solo con un JSON con queste chiavi:
 redattore, articolo, denominazione, esp,
@@ -78,7 +81,7 @@ data_redattore (come scritta, es. 29/01/2020), firma_redattore (true/false: c'è
 data_esecutore, firma_esecutore (true/false), timbro_esecutore (testo del timbro o nome, se leggibile),
 metodo_controllo (testo), data_cqu, firma_cqu (true/false), timbro_cqu (testo del timbro o nome, se leggibile),
 revisione_modulo (il piè di pagina, es. «MOD. 003 – SMO – Rev. 3»), cliente (solo Rev. 1 e Rev. 2),
-incerti (elenco delle chiavi lette con dubbio)."""
+incerti (elenco delle chiavi lette con dubbio).""".replace("{simboli}", simboli.per_prompt())
 
 
 class ServerNonRaggiungibile(Exception):
@@ -159,7 +162,7 @@ def normalizza(grezza: dict) -> dict:
             out[chiave] = v[:30]
             out[f"{chiave}_iso"] = _data(v)
         else:
-            out[chiave] = v[:lung]
+            out[chiave] = simboli.normalizza(v)[:lung]
     incerti = grezza.get("incerti") or []
     if isinstance(incerti, str):
         incerti = [incerti]

@@ -289,3 +289,10 @@ body.theme-dark i.smo-da-dubbio, body.theme-dark .smo-form .smo-da-dubbio { back
 /* Ricerca nell'archivio: pezzo del testo letto dall'AI (non controllato) */
 .smo-estratto-ai { margin-top:4px; font-size:12px; color:#475467; line-height:1.4; }
 .smo-tag-ai { display:inline-block; padding:0 6px; border-radius:6px; background:#fff4e5; color:#9a5b00; font-size:11px; font-weight:600; }
+
+/* Barra «Simboli» del modulo Trascrivi (smo/_simboli.html) */
+.smo-simboli { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 8px; margin: 0 0 10px; background: var(--tk2-surface, #fff); border: 1px solid var(--tk2-border, #d9dee5); border-radius: 8px; }
+.smo-simboli-t { font-weight: 600; margin-right: 4px; }
+.smo-simbolo { min-width: 30px; height: 28px; padding: 0 6px; font: 16px/1 "Segoe UI Symbol", "Segoe UI", "DejaVu Sans", sans-serif; background: var(--tk2-bg, #f5f7fa); border: 1px solid var(--tk2-border, #d9dee5); border-radius: 6px; cursor: pointer; }
+.smo-simbolo:hover, .smo-simbolo:focus-visible { border-color: var(--tk2-accent, #1f6feb); }
+.smo-simboli-n { font-size: 12px; color: var(--tk2-muted, #667085); margin-left: 6px; }

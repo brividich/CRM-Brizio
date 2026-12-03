@@ -1042,3 +1042,32 @@ class TrascrizioneCartaceeTest(ArchivioCartaceoTest):
         self._leggi()
         c.refresh_from_db()
         self.assertEqual(c.scheda_id, SchedaModifica.objects.get().pk)
+
+
+class SimboliTest(SmoBase):
+    def test_diametro_e_tolleranze_normalizzati(self):
+        from .lettura_ai import PROMPT, normalizza
+
+        p = normalizza({"descrizione": "FORO φ22 H7 ⌀ 58,84 QUOTA 9,50 +/- 0,05 ⊥ 0,02 A", "articolo": "AB-12"})
+        self.assertEqual(p["descrizione"], "FORO Ø22 H7 Ø 58,84 QUOTA 9,50 ± 0,05 ⊥ 0,02 A")
+        self.assertEqual(p["articolo"], "AB-12")
+        for s in ("Ø", "⊥", "∥", "⌖", "◎", "⏥"):
+            self.assertIn(s, PROMPT)
+
+    def test_pdf_stampa_i_simboli_geometrici(self):
+        from . import pdf
+
+        smo = self._smo()
+        smo.descrizione = "Ø22 ± 0,05 ⊥ 0,02 A ⌖ Ø0,1"
+        smo.denominazione = "FLANGIA Ø40 ⏥"
+        smo.save()
+        dati = pdf.render(smo)
+        self.assertTrue(dati.startswith(b"%PDF"))
+        if pdf.font_simboli():
+            self.assertIn(b"/F3", dati)          # terzo font (simboli) oltre a Helvetica e Helvetica-Bold
+
+    def test_barra_simboli_nel_modulo(self):
+        self.client.force_login(self.redattore)
+        r = self.client.get(reverse("smo:nuova"))
+        self.assertContains(r, 'data-simbolo="⊥"')
+        self.assertContains(r, "smo-simboli.js")

@@ -20,6 +20,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from core.paginazione import pagina_elenco
 
+from .simboli import SIMBOLI
 from . import guida as guida_mod
 from . import report as rep
 from . import services as sv
@@ -36,7 +37,7 @@ MAX_ALLEGATO = 20 * 1024 * 1024
 def _ctx(request, corrente: str, **extra) -> dict:
     p = sv.permessi(request)
     return {"page_title": "SMO", "smo_corrente": corrente, "perm": p,
-            "n_da_gestire": sv.conteggio_da_gestire(request), **extra}
+            "n_da_gestire": sv.conteggio_da_gestire(request), "simboli": SIMBOLI, **extra}
 
 
 # ── Da gestire ──────────────────────────────────────────────────────────────
