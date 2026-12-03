@@ -200,6 +200,35 @@ const shouldAutoClose = (isAprireRdc, avanzamentoValue, numeroRdc = "", segnalar
 };
 const richiestaAperta = (a, ruolo) => (a.richieste_info || []).some(r => r.aperta && (!ruolo || (r.destinatari || []).includes(ruolo)));
 const ruoloSegnalato = (a, chi) => a && a[`segnalato_${chi}`] && a[`segnalato_${chi}`].ruolo || "cc";
+
+// «Poi passa a»: a chi va l'anomalia dopo la decisione (anomalie/passa_a.py).
+// Si precompila dall'avanzamento; "" = la tabella «Chi ha in carico» di Configurazione.
+const PASSA_A_RUOLI = [["ruolo:cc", "Capocommessa (resta a me)"], ["ruolo:car_op", "CAR dell'OP"], ["ruolo:controllore", "Controllore (chi l'ha inserita)"], ["ruolo:qualita", "Qualità"]];
+const propostaPassaA = avanzamentoValue => {
+  const av = normalizeChoice(avanzamentoValue).toLowerCase();
+  if (av === "azione di recupero") return "ruolo:car_op";
+  return "";
+};
+// Richieste uguali (stesso testo, autore e minuto) si mostrano una volta, con tutti i destinatari.
+const raggruppaRichieste = lista => {
+  const out = [];
+  (lista || []).forEach(r => {
+    const g = out.find(x => x.messaggio === r.messaggio && x.da === r.da && x.il === r.il && x.aperta === r.aperta && (x.risposta || "") === (r.risposta || ""));
+    if (g) {
+      g.destinatari = [...new Set([...g.destinatari, ...(r.destinatari || [])])];
+      g.ids.push(r.id);
+    } else out.push({
+      ...r,
+      destinatari: [...(r.destinatari || [])],
+      ids: [r.id]
+    });
+  });
+  return out;
+};
+const NOMI_DESTINATARI = {
+  cc: "capocommessa",
+  controllore: "controllore"
+};
 const NOTA_STATO_MSG = "Hai scritto una nota: scegli anche lo stato di avanzamento, l'anomalia non può restare «In attesa».";
 const RISPOSTA_STATO_MSG = "Hai scritto la risposta: scegli lo stato definitivo (oppure spunta «Chiudi l'anomalia»).";
 
@@ -2170,6 +2199,10 @@ function GestioneAnomalie() {
   });
   // «Chiudi l'anomalia»: chiude al salvataggio anche se mancano i passi.
   const [chiudiManuale, setChiudiManuale] = useState(false);
+  const [passaA, setPassaA] = useState("");
+  const [passaToccato, setPassaToccato] = useState(false);
+  const [personePassa, setPersonePassa] = useState(null);
+  const [notaComeRisposta, setNotaComeRisposta] = useState(true);
   const [versioneEsiti, setVersioneEsiti] = useState(0);
   // «In carico a me»: di serie solo le anomalie che toccano a chi guarda.
   const [mostraTutte, setMostraTutte] = useState(false);
@@ -2321,6 +2354,8 @@ function GestioneAnomalie() {
       terzista: ""
     });
     setChiudiManuale(false);
+    setPassaA("");
+    setPassaToccato(false);
     setCurrentItemId(null);
     setCurrentLocalId(null);
     setAttachments([]);
@@ -2452,6 +2487,55 @@ function GestioneAnomalie() {
   // Dopo «sn» (TDZ): la chiusura con «Segnalare…» dipende da «Segnalato…».
   const chiudereAuto = shouldAutoClose(aprireRdc, avanzamento, rdcNum, segnalare, segnalati.cliente, terzista, segnalati.terzista, richiestaAperta(sn));
   const chiudere = chiudereAuto || chiudiManuale && CC_PUO_CHIUDERE;
+  // La qualità aspetta una risposta dal capocommessa: le note possono valere come risposta.
+  const puoRispondereCc = richiestaAperta(sn, "cc") && (sn.ruoli_risposta || []).includes("cc");
+  const notaRispondeQualita = puoRispondereCc && notaComeRisposta && !!note.trim() && note.trim() !== String(sn.note || "").trim();
+  const etichettaPassa = v => {
+    if (!v) return "";
+    if (v.startsWith("persona:")) {
+      const id = v.slice(8);
+      const p = (personePassa || []).find(x => String(x.id) === id);
+      return p && p.nome || sn.passa_a === v && sn.passa_a_nome || "persona indicata";
+    }
+    if (v === "ruolo:car_op") return `CAR dell'OP${op.car ? ` · ${op.car}` : ""}`;
+    if (v === "ruolo:cc") return `Capocommessa${op.capo ? ` · ${op.capo}` : ""}`;
+    if (v === "ruolo:controllore") return `Controllore${sn.controllo_operatore ? ` · ${sn.controllo_operatore}` : ""}`;
+    return (PASSA_A_RUOLI.find(([k]) => k === v) || [, ""])[1];
+  };
+  const caricaPersonePassa = () => {
+    if (personePassa !== null) return;
+    setPersonePassa([]);
+    fetch(API.incaricato_persone, {
+      credentials: "same-origin"
+    }).then(r => r.json().then(d => {
+      if (!r.ok || d.success === false) throw new Error(d.error || `HTTP ${r.status}`);
+      setPersonePassa(d.persone || []);
+    })).catch(e => {
+      setPersonePassa(null);
+      flash({
+        ok: false,
+        text: "Elenco persone non caricato: " + e.message
+      }, 6000);
+    });
+  };
+  useEffect(() => {
+    if (String(passaA).startsWith("persona:")) caricaPersonePassa();
+  }, [passaA]);
+  // «Chiudi l'anomalia» / «Segnala e chiudi» sono scelte di «Poi passa a».
+  const scegliPassa = v => {
+    setPassaToccato(true);
+    if (v === "chiudi") {
+      setChiudiManuale(true);
+      setSegnalati(prev => ({
+        cliente: prev.cliente || segnalare,
+        terzista: prev.terzista || terzista
+      }));
+      setPassaA("chiudi");
+      return;
+    }
+    if (passaA === "chiudi") setChiudiManuale(false);
+    setPassaA(v);
+  };
   // Decisione qualità: valori dell'anomalia aperta (dopo «sn», TDZ).
   useEffect(() => {
     setQNum(sn.numero_rdc || "");
@@ -2527,9 +2611,10 @@ function GestioneAnomalie() {
       segnalati: {
         cliente: !!sn.segnalato_cliente,
         terzista: !!sn.segnalato_terzista
-      }
+      },
+      passaA: sn.passa_a || ""
     };
-  }, [sn.item_id, sn.desc, sn.note, sn.pezzi_prec, sn.aprire_rdc, sn.numero_rdc, sn.segnalare, sn.segnala_terzista, sn.dove_pezzi, sn.segnala_car, sn.car_segnalati, sn.avanzamento, sn.descrizioni, sn.segnalato_cliente, sn.segnalato_terzista]);
+  }, [sn.passa_a, sn.item_id, sn.desc, sn.note, sn.pezzi_prec, sn.aprire_rdc, sn.numero_rdc, sn.segnalare, sn.segnala_terzista, sn.dove_pezzi, sn.segnala_car, sn.car_segnalati, sn.avanzamento, sn.descrizioni, sn.segnalato_cliente, sn.segnalato_terzista]);
   // In attesa di risposta la nota già mandata resta congelata (anche dal server).
   const notaCongelata = STATI_RISPOSTA.includes(statoCanonico(baseline.avanzamento)) && !!baseline.note.trim();
   useEffect(() => {
@@ -2557,10 +2642,19 @@ function GestioneAnomalie() {
       terzista: ""
     });
     setChiudiManuale(false);
+    setPassaA(baseline.passaA);
+    setPassaToccato(false);
+    setNotaComeRisposta(true);
     resetAmbito();
     setEditDesc(false);
   }, [sn.item_id]);
-  const dirty = !!sn.item_id && canEditSelected && (desc !== baseline.desc || note !== baseline.note || pezziPrec !== baseline.pezziPrec || aprireRdc !== baseline.aprireRdc || segnalare !== baseline.segnalare || terzista !== baseline.terzista || segnalaCar !== baseline.segnalaCar || segnalaCar && carScelti.join("|") !== baseline.carScelti.join("|") || aprireRdc && rdcNum !== baseline.rdcNum || normalizeChoice(avanzamento).toLowerCase() !== normalizeChoice(baseline.avanzamento).toLowerCase() || Object.keys(descrizioneAnswers).some(k => (descrizioneAnswers[k] || "") !== (baseline.risposte[k] || "")) || segnalare && segnalati.cliente !== baseline.segnalati.cliente || terzista && segnalati.terzista !== baseline.segnalati.terzista || DESTINATARI.some(d => !!(risposte[d.chi] || "").trim()) || chiudiManuale);
+  // «Poi passa a» segue l'avanzamento finché non lo si sceglie a mano.
+  useEffect(() => {
+    if (!sn.item_id || passaToccato) return;
+    const comeSalvato = normalizeChoice(avanzamento).toLowerCase() === normalizeChoice(baseline.avanzamento).toLowerCase();
+    setPassaA(comeSalvato ? baseline.passaA : propostaPassaA(avanzamento));
+  }, [avanzamento, sn.item_id, baseline.passaA]);
+  const dirty = !!sn.item_id && canEditSelected && (desc !== baseline.desc || note !== baseline.note || pezziPrec !== baseline.pezziPrec || aprireRdc !== baseline.aprireRdc || segnalare !== baseline.segnalare || terzista !== baseline.terzista || segnalaCar !== baseline.segnalaCar || segnalaCar && carScelti.join("|") !== baseline.carScelti.join("|") || aprireRdc && rdcNum !== baseline.rdcNum || normalizeChoice(avanzamento).toLowerCase() !== normalizeChoice(baseline.avanzamento).toLowerCase() || Object.keys(descrizioneAnswers).some(k => (descrizioneAnswers[k] || "") !== (baseline.risposte[k] || "")) || segnalare && segnalati.cliente !== baseline.segnalati.cliente || terzista && segnalati.terzista !== baseline.segnalati.terzista || DESTINATARI.some(d => !!(risposte[d.chi] || "").trim()) || chiudiManuale || passaA !== "chiudi" && passaA !== baseline.passaA);
 
   // Cambio di anomalia/OP con modifiche non salvate: si chiede cosa fare.
   const guard = action => {
@@ -2915,6 +3009,13 @@ function GestioneAnomalie() {
       }, 7000);
       return false;
     }
+    if (passaA === "persona:") {
+      flash({
+        ok: false,
+        text: "«Poi passa a»: scegli la persona."
+      }, 6000);
+      return false;
+    }
     if (ambito === "mano" && !bersagli.length) {
       flash({
         ok: false,
@@ -2928,6 +3029,9 @@ function GestioneAnomalie() {
       });
       return false;
     }
+    // Le note valgono anche come risposta alla qualità che aspetta (spunta sotto le note).
+    const notaPerQualita = notaRispondeQualita ? note.trim() : "";
+    const passaInvio = passaA === "chiudi" ? "" : passaA;
     setSaving(true);
     let ok = false;
     try {
@@ -2956,7 +3060,8 @@ function GestioneAnomalie() {
           risposta_terzista: terzista ? risposte.terzista.trim() : "",
           chiudi_manuale: chiudiManuale,
           chiudere,
-          avanzamento
+          avanzamento,
+          passa_a: passaInvio
         }),
         credentials: "same-origin"
       });
@@ -2991,6 +3096,8 @@ function GestioneAnomalie() {
         chiudere,
         avanzamento,
         ...segnalatiSalvati(sn),
+        passa_a: chiudere ? "" : passaInvio,
+        passa_a_nome: chiudere ? "" : etichettaPassa(passaInvio),
         descrizioni: (sn.descrizioni || []).map(d => ({
           ...d,
           risposta: descrizioneAnswers[String(d.id)] || ""
@@ -3005,8 +3112,13 @@ function GestioneAnomalie() {
         terzista: ""
       });
       setChiudiManuale(false);
+      setPassaToccato(false);
       setVersioneEsiti(v => v + 1);
       let testo = chiudere ? "Decisione salvata · anomalia chiusa" : "Decisione salvata";
+      if (!chiudere && passaInvio) testo += ` · passa a ${etichettaPassa(passaInvio)}`;
+      if (notaPerQualita) {
+        testo += (await rispondiRichiesta(notaPerQualita, true)) ? " · note inviate anche come risposta alla qualità" : " · risposta alla qualità NON inviata: usa «Invia risposta»";
+      }
       if (bersagli.length) {
         let n = 0;
         const errori = [];
@@ -3033,7 +3145,8 @@ function GestioneAnomalie() {
                 avanzamento,
                 segnalato_cliente: segnalare && segnalati.cliente,
                 segnalato_terzista: terzista && segnalati.terzista,
-                chiudi_manuale: chiudiManuale
+                chiudi_manuale: chiudiManuale,
+                passa_a: passaInvio
               }),
               credentials: "same-origin"
             });
@@ -3422,12 +3535,13 @@ function GestioneAnomalie() {
       } : m);
     }
   };
-  const rispondiRichiesta = async () => {
-    if (!rispInfo.trim() || !sn.local_id) return;
+  const rispondiRichiesta = async (testoDato, silenzioso = false) => {
+    const testo = (typeof testoDato === "string" ? testoDato : rispInfo).trim();
+    if (!testo || !sn.local_id) return false;
     try {
       const d = await postJson(API.qualita_rispondi_info, {
         local_id: sn.local_id,
-        testo: rispInfo.trim()
+        testo
       }, "Risposta alla qualità");
       aggiornaSn({
         richieste_info: d.richieste || [],
@@ -3438,34 +3552,38 @@ function GestioneAnomalie() {
         } : {})
       });
       setRispInfo("");
-      flash({
-        ok: true,
-        text: "Risposta inviata · l'anomalia torna alla qualità"
-      });
-      loadOrdini();
+      if (!silenzioso) {
+        flash({
+          ok: true,
+          text: "Risposta inviata · l'anomalia torna alla qualità"
+        });
+        loadOrdini();
+      }
+      return true;
     } catch (e) {
       flash({
         ok: false,
-        text: "Errore: " + e.message
+        text: "Errore nella risposta alla qualità: " + e.message
       }, 7000);
+      return false;
     }
   };
-  // Riquadro delle richieste della qualità, con la risposta per chi ne ha una aperta.
-  const renderRichieste = ruolo => {
-    const tutte = sn.richieste_info || [];
-    const mie = tutte.filter(r => (r.destinatari || []).includes(ruolo));
+  // Riquadro unico delle richieste della qualità (capocommessa e controllore), in cima
+  // al blocco del capocommessa, con la risposta per chi ne ha una aperta.
+  const renderRichieste = () => {
+    const mie = raggruppaRichieste(sn.richieste_info || []);
     if (!mie.length) return null;
-    const puoRispondere = (sn.ruoli_risposta || []).includes(ruolo) && mie.some(r => r.aperta);
+    const puoRispondere = (sn.ruoli_risposta || []).some(ruolo => mie.some(r => r.aperta && r.destinatari.includes(ruolo)));
     return /*#__PURE__*/React.createElement("div", {
       className: `ga-richieste${mie.some(r => r.aperta) ? " is-aperta" : ""}`
     }, /*#__PURE__*/React.createElement("div", {
       className: "ga-richieste__t"
     }, "Richieste della qualit\xE0"), mie.map(r => /*#__PURE__*/React.createElement("div", {
-      key: r.id,
+      key: r.ids.join("-"),
       className: "ga-richiesta"
     }, /*#__PURE__*/React.createElement("div", {
       className: "ga-hint"
-    }, r.da, " \xB7 ", r.il, r.aperta ? " · in attesa di risposta" : ""), /*#__PURE__*/React.createElement("div", {
+    }, r.da, " \xB7 ", r.il, " \xB7 a ", r.destinatari.map(d => NOMI_DESTINATARI[d] || d).join(" e "), r.aperta ? " · in attesa di risposta" : ""), /*#__PURE__*/React.createElement("div", {
       className: "ga-richiesta__msg"
     }, r.messaggio), !r.aperta && /*#__PURE__*/React.createElement("div", {
       className: "ga-richiesta__risp"
@@ -4743,7 +4861,7 @@ function GestioneAnomalie() {
     className: "ga-ctrl__r"
   }, r)), sn.tipo_difetto && /*#__PURE__*/React.createElement("div", {
     className: "ga-hint"
-  }, "Tipo di difetto: ", sn.tipo_difetto)), renderRichieste("controllore"), /*#__PURE__*/React.createElement("div", {
+  }, "Tipo di difetto: ", sn.tipo_difetto)), /*#__PURE__*/React.createElement("div", {
     className: `ga-att${dropOver ? " is-over" : ""}`,
     tabIndex: canEditCurrentOp ? 0 : -1,
     onDragOver: e => {
@@ -4813,7 +4931,7 @@ function GestioneAnomalie() {
     onToggle: () => toggleSez("cc")
   }, "Capocommessa")), /*#__PURE__*/React.createElement(PercorsoAnomalia, {
     passi: esitiInfo && esitiInfo.local_id === sn.local_id ? esitiInfo.percorso : null
-  }), /*#__PURE__*/React.createElement("div", {
+  }), renderRichieste(), /*#__PURE__*/React.createElement("div", {
     className: "ga-flags"
   }, /*#__PURE__*/React.createElement(FlagToggle, {
     label: "Aprire RDC",
@@ -4876,7 +4994,7 @@ function GestioneAnomalie() {
     if (segnalare && !segnalati.cliente) manca.push("la segnalazione al cliente");
     if (terzista && !segnalati.terzista) manca.push("la segnalazione al terzista");
     const variante = info ? "info" : chiudere ? "ok" : "aperta";
-    const testo = info ? "⏸ Rimandata al capocommessa: servono ulteriori informazioni" : chiudere ? "✓ Al salvataggio l'anomalia si chiude" : attesa ? "Al salvataggio resta in attesa della risposta: la registra chi ha fatto la segnalazione" : richiestaAperta(sn) ? "In attesa dei chiarimenti chiesti dalla qualità" : aprireRdc || segnalare || terzista || segnalaCar || baseline.avanzamento !== DEFAULT_AVANZAMENTO || note.trim() ? "Al salvataggio passa alla qualità" : "";
+    const testo = info ? "⏸ Rimandata al capocommessa: servono ulteriori informazioni" : chiudere ? "✓ Al salvataggio l'anomalia si chiude" : attesa ? "Al salvataggio resta in attesa della risposta: la registra chi ha fatto la segnalazione" : richiestaAperta(sn) && !notaRispondeQualita ? "In attesa dei chiarimenti chiesti dalla qualità: rispondi nel riquadro in alto" : passaA === "persona:" ? "Scegli in «Poi passa a» la persona che prende l'anomalia" : passaA && passaA !== "chiudi" ? `Al salvataggio passa a ${etichettaPassa(passaA)}` : aprireRdc || segnalare || terzista || segnalaCar || baseline.avanzamento !== DEFAULT_AVANZAMENTO || note.trim() ? "Al salvataggio passa alla qualità" : "";
     if (!testo) return null;
     return /*#__PURE__*/React.createElement("div", {
       className: `ga-chiusura ga-chiusura--${variante}`,
@@ -4937,7 +5055,45 @@ function GestioneAnomalie() {
     disabled: !canEditSelected
   }, avanzamentoOptions.map(opt => /*#__PURE__*/React.createElement("option", {
     key: opt
-  }, opt))))), notaCongelata ? /*#__PURE__*/React.createElement("div", {
+  }, opt)))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(FieldLabel, null, "Poi passa a"), chiudereAuto && !sn.chiudere ? /*#__PURE__*/React.createElement("select", {
+    className: "ga-input",
+    disabled: true,
+    value: "auto"
+  }, /*#__PURE__*/React.createElement("option", {
+    value: "auto"
+  }, "Si chiude da sola con questa decisione")) : /*#__PURE__*/React.createElement("select", {
+    className: "ga-input",
+    value: String(passaA).startsWith("persona:") ? "persona:" : passaA,
+    onChange: e => scegliPassa(e.target.value),
+    disabled: !canEditSelected,
+    title: "Chi prende in carico l'anomalia dopo questa decisione: riceve notifica e mail"
+  }, /*#__PURE__*/React.createElement("option", {
+    value: ""
+  }, "Di serie (tabella \xABChi ha in carico\xBB)"), PASSA_A_RUOLI.map(([v]) => /*#__PURE__*/React.createElement("option", {
+    key: v,
+    value: v
+  }, etichettaPassa(v))), /*#__PURE__*/React.createElement("option", {
+    value: "persona:"
+  }, "Una persona precisa\u2026"), CC_PUO_CHIUDERE && /*#__PURE__*/React.createElement("option", {
+    value: "chiudi"
+  }, segnalare || terzista ? "Segnala e chiudi l'anomalia" : "Chiudi l'anomalia")), String(passaA).startsWith("persona:") && !chiudereAuto && /*#__PURE__*/React.createElement("select", {
+    className: `ga-input ga-input--sotto${passaA === "persona:" ? " is-invalid" : ""}`,
+    value: passaA.slice(8),
+    disabled: !canEditSelected || personePassa === null,
+    onChange: e => {
+      setPassaToccato(true);
+      setPassaA(`persona:${e.target.value}`);
+    }
+  }, /*#__PURE__*/React.createElement("option", {
+    value: ""
+  }, personePassa && personePassa.length ? "Scegli la persona…" : "Caricamento…"), sn.passa_a && sn.passa_a.startsWith("persona:") && !(personePassa || []).some(x => `persona:${x.id}` === sn.passa_a) && /*#__PURE__*/React.createElement("option", {
+    value: sn.passa_a.slice(8)
+  }, sn.passa_a_nome || "persona indicata"), (personePassa || []).map(x => /*#__PURE__*/React.createElement("option", {
+    key: x.id,
+    value: String(x.id)
+  }, x.nome))))), passaA === "chiudi" && !chiudereAuto && /*#__PURE__*/React.createElement("div", {
+    className: "ga-hint"
+  }, segnalare || terzista ? "Registra la segnalazione come fatta e chiude l'anomalia al salvataggio." : "Chiude al salvataggio anche se mancano dei passi."), notaCongelata ? /*#__PURE__*/React.createElement("div", {
     className: "ga-nota-ferma"
   }, /*#__PURE__*/React.createElement(FieldLabel, null, "Note gi\xE0 inviate"), /*#__PURE__*/React.createElement("div", {
     className: "ga-nota-ferma__testo"
@@ -4950,6 +5106,11 @@ function GestioneAnomalie() {
     onChange: e => setNote(e.target.value),
     disabled: !canEditSelected,
     placeholder: "Decisione, istruzioni di rilavorazione, riferimenti\u2026"
+  }), canEditSelected && puoRispondereCc && !!note.trim() && note.trim() !== String(sn.note || "").trim() && /*#__PURE__*/React.createElement(FlagToggle, {
+    label: "Invia queste note anche come risposta alla qualit\xE0",
+    checked: notaComeRisposta,
+    hint: "La qualit\xE0 ti ha chiesto informazioni (riquadro in alto): con la spunta la richiesta si chiude al salvataggio",
+    onChange: () => setNotaComeRisposta(!notaComeRisposta)
   })), canEditSelected && notaSenzaStato && /*#__PURE__*/React.createElement("div", {
     className: "ga-note ga-note--warn"
   }, NOTA_STATO_MSG), DESTINATARI.filter(d => (d.chi === "cliente" ? segnalare : terzista) && baseline.segnalati[d.chi] && segnalati[d.chi] && ruoloSegnalato(sn, d.chi) === "cc" && STATI_RISPOSTA.includes(statoCanonico(baseline.avanzamento))).map(d => {
@@ -4980,16 +5141,7 @@ function GestioneAnomalie() {
     }));
   }), canEditSelected && rispostaSenzaStato && /*#__PURE__*/React.createElement("div", {
     className: "ga-note ga-note--warn"
-  }, RISPOSTA_STATO_MSG), renderRichieste("cc"), canEditSelected && !sn.chiudere && CC_PUO_CHIUDERE && /*#__PURE__*/React.createElement("div", {
-    className: "ga-chiudi"
-  }, /*#__PURE__*/React.createElement(FlagToggle, {
-    label: "Chiudi l'anomalia",
-    checked: chiudere,
-    disabled: chiudereAuto,
-    onChange: () => setChiudiManuale(!chiudiManuale)
-  }), /*#__PURE__*/React.createElement("span", {
-    className: "ga-hint"
-  }, chiudereAuto ? "Si chiude da sola con questa decisione." : "Chiude al salvataggio anche se mancano dei passi.")), canEditSelected && chiudere && !sn.chiudere && !aprireRdc && esitiInfo && esitiInfo.serve_azione && /*#__PURE__*/React.createElement("div", {
+  }, RISPOSTA_STATO_MSG), canEditSelected && chiudere && !sn.chiudere && !aprireRdc && esitiInfo && esitiInfo.serve_azione && /*#__PURE__*/React.createElement("div", {
     className: "ga-note ga-note--warn"
   }, "La prima decisione \xE8 stata \xABAzione di recupero\xBB: per chiudere registra l'azione effettuata in \xABTempi ed esiti\xBB."), canEditSelected && (altreAperte.length > 0 || giaDecise > 0) && /*#__PURE__*/React.createElement("div", {
     className: "ga-apply ga-apply--ambito"
