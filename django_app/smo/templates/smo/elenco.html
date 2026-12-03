@@ -33,6 +33,7 @@
       <select name="origine" aria-label="Origine"><option value="">Ogni origine</option>{% for v, l in origini %}<option value="{{ v }}"{% if f.origine == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
       <select name="priorita" aria-label="Priorità"><option value="">Ogni priorità</option>{% for v, l in priorita %}<option value="{{ v }}"{% if f.priorita == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
       <select name="esecutore" aria-label="Esecutore"><option value="">Ogni esecutore</option>{% for u in esecutori %}<option value="{{ u.pk }}"{% if f.esecutore == u.pk|stringformat:"s" %} selected{% endif %}>{{ u.last_name|upper }} {{ u.first_name|upper }}</option>{% endfor %}</select>
+      <input type="search" name="persona" value="{{ f.persona }}" placeholder="Firmata da (redattore, esecutore, CQU)" aria-label="Firmata da" style="min-width:230px">
       <label>Emesse dal <input type="date" name="da" value="{{ f.da }}"></label>
       <label>al <input type="date" name="a" value="{{ f.a }}"></label>
       <label><input type="checkbox" name="scadute" value="1"{% if f.scadute %} checked{% endif %}> Solo scadute</label>
@@ -44,7 +45,7 @@
 
   {% if pagina.object_list %}
   <div class="tk2-list">
-    <div class="smo-row h"><span>SMO</span><span>P/N</span><span>Descrizione</span><span>Tipologia</span><span>Origine</span><span>Esecutore</span><span>Scadenza</span></div>
+    <div class="smo-row h"><span>SMO</span><span>P/N</span><span>Descrizione</span><span>Tipologia</span><span>Origine</span><span>Firme</span><span>Scadenza</span></div>
     {% for s in pagina %}
     <div class="smo-row">
       <div><a class="tk2-num" href="{% url 'smo:dettaglio' s.pk %}">{{ s.numero }}</a><div>{% include "smo/_stato.html" %}{% if s.urgente %} <span class="tk2-pr tk2-pr-URGENTE">Urg.</span>{% endif %}{% if s.n_respinte %} <span class="tk2-pr smo-resp" title="Respinta {{ s.n_respinte }} volt{{ s.n_respinte|pluralize:'a,e' }} dal CQU">↩ {{ s.n_respinte }}</span>{% endif %}</div></div>
@@ -52,7 +53,7 @@
       <div style="min-width:0"><a class="tk2-tit t" style="display:block" href="{% url 'smo:dettaglio' s.pk %}" title="{{ s.descrizione }}">{{ s.descrizione }}</a>{% if s.programma %}<div class="tk2-sub">{{ s.programma }}{% if s.revisione_prima %} rev. {{ s.revisione_prima }}{% endif %}</div>{% endif %}</div>
       <div>{% for t in s.tipologie %}<span class="tk2-ty smo-ty">{{ t }}</span>{% endfor %}</div>
       <div>{{ s.get_origine_display }}{% if s.nc_id %}<div class="tk2-sub">NC {{ s.nc.protocollo }}</div>{% endif %}</div>
-      <div>{{ s.nome_esecutore|default:"—" }}<div class="tk2-sub">red. {{ s.nome_redattore|default:"—" }}</div></div>
+      <div>{% with chi=s.nome_eseguita_da|default:s.nome_esecutore %}{% if chi %}<a class="smo-persona" href="?persona={{ chi|urlencode }}" title="Tutte le SMO di {{ chi }}">{{ chi }}</a>{% else %}—{% endif %}{% endwith %}<div class="tk2-sub">red. {% if s.nome_redattore %}<a class="smo-persona" href="?persona={{ s.nome_redattore|urlencode }}" title="Tutte le SMO di {{ s.nome_redattore }}">{{ s.nome_redattore }}</a>{% else %}—{% endif %}{% if s.nome_verificata_da %} · CQU <a class="smo-persona" href="?persona={{ s.nome_verificata_da|urlencode }}" title="Tutte le SMO di {{ s.nome_verificata_da }}">{{ s.nome_verificata_da }}</a>{% endif %}</div></div>
       <div>{% if s.scadenza %}<span class="{% if s.scaduta %}smo-late{% endif %}">{{ s.scadenza|date:"d/m/Y" }}</span>{% else %}<span class="tk2-note">—</span>{% endif %}</div>
     </div>
     {% endfor %}

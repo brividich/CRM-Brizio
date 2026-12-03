@@ -67,13 +67,15 @@ DA_PROPOSTA = {
 }
 _DATA = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
 _TA = {"rows": 3}
+# Nomi delle firme: suggerisce le persone del portale; scelto un nome esatto, la SMO si collega a quella persona.
+_PERSONA = forms.TextInput(attrs={"data-smo-suggerisci": "persona", "autocomplete": "off"})
 
 
 class TrascrizioneForm(forms.Form):
     pn = forms.CharField(label="Articolo (P/N)", max_length=100)
     esponente = forms.CharField(label="ESP", max_length=20, required=False)
     denominazione = forms.CharField(max_length=200, required=False)
-    redattore_nome = forms.CharField(label="Redattore (come scritto)", max_length=200, required=False)
+    redattore_nome = forms.CharField(label="Redattore (come scritto)", max_length=200, required=False, widget=_PERSONA)
     mod_attrezzatura = forms.BooleanField(label="Attrezzatura / Utensili", required=False)
     mod_programma = forms.BooleanField(label="Programma", required=False)
     mod_ciclo = forms.BooleanField(label="Ciclo – n° fasi", required=False)
@@ -86,9 +88,9 @@ class TrascrizioneForm(forms.Form):
     note = forms.CharField(label="Note e allegati", widget=forms.Textarea(attrs={"rows": 2}), required=False)
     data_redattore = forms.DateField(label="Data redattore", widget=_DATA, required=False)
     data_esecutore = forms.DateField(label="Data esecutore", widget=_DATA, required=False)
-    eseguita_da_nome = forms.CharField(label="Esecutore (timbro o nome, se leggibile)", max_length=200, required=False)
+    eseguita_da_nome = forms.CharField(label="Esecutore (timbro o nome, se leggibile)", max_length=200, required=False, widget=_PERSONA)
     data_cqu = forms.DateField(label="Data CQU", widget=_DATA, required=False)
-    verificata_da_nome = forms.CharField(label="CQU (timbro o nome, se leggibile)", max_length=200, required=False)
+    verificata_da_nome = forms.CharField(label="CQU (timbro o nome, se leggibile)", max_length=200, required=False, widget=_PERSONA)
     stato = forms.ChoiceField(label="Stato sulla carta", choices=STATI)
     controllata = forms.BooleanField(
         label="Ho confrontato ogni campo con la scansione: quello che non si legge l'ho lasciato vuoto",
@@ -224,7 +226,10 @@ def salva(c: SmoCartacea, d: dict, user, *, request=None) -> SMO:
     """Crea (o corregge) la SMO trascritta e la collega alla scansione. Evento e audit come per le altre SMO."""
     from . import services as sv
 
+    from . import persone
+
     campi = _campi(d)
+    campi.update(persone.collega(campi))   # nome scritto → persona del portale, solo se certo
     con_ai = bool(c.proposta)
     with transaction.atomic():
         c = SmoCartacea.objects.select_for_update().get(pk=c.pk)

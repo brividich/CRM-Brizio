@@ -1,4 +1,5 @@
-/* SMO: suggerimenti mentre si scrive nei campi con data-smo-suggerisci (pn, op, macchina, programma).
+/* SMO: suggerimenti mentre si scrive nei campi con data-smo-suggerisci (pn, op, macchina, programma,
+   persona: i nomi delle firme nella trascrizione).
    Il form porta gli indirizzi in data-url-suggerimenti e data-url-pn. Scelto (o scritto) un P/N, chiede al
    portale l'anagrafica: compila Denominazione ed ESP se vuoti, aggiorna le attrezzature AT del P/N e avvisa se
    ci sono già SMO aperte sullo stesso articolo. Frecce, Invio ed Esc come nelle altre ricerche del portale. */

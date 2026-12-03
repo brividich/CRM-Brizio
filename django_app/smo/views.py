@@ -67,12 +67,14 @@ FILTRI_STATO = [("aperte", "Aperte"), ("BOZZA", "Bozza"), ("DA_ESEGUIRE", "Da es
 
 
 def _filtra(request):
+    from . import persone
+
     g = request.GET
     qs = SMO.objects.select_related("redattore", "esecutore", "eseguita_da", "verificata_da", "nc")
     f = {k: (g.get(k) or "").strip() for k in ("q", "stato", "origine", "tipo", "priorita", "esecutore", "da", "a",
-                                                "scadute", "pn", "nc")}
+                                                "scadute", "pn", "nc", "persona")}
     if not f["stato"]:
-        f["stato"] = "tutte" if f["q"] else "aperte"   # chi cerca un testo lo cerca anche nelle chiuse
+        f["stato"] = "tutte" if f["q"] or f["persona"] else "aperte"   # chi cerca un testo lo cerca anche nelle chiuse
     if f["stato"] == "aperte":
         qs = qs.filter(stato__in=SMO.STATI_APERTI)
     elif f["stato"] in S.values:
@@ -81,7 +83,9 @@ def _filtra(request):
         q = f["q"]
         qs = qs.filter(Q(numero__icontains=q) | Q(pn__icontains=q) | Q(denominazione__icontains=q) | Q(programma__icontains=q)
                        | Q(descrizione__icontains=q) | Q(motivazione__icontains=q) | Q(op_titolo__icontains=q)
-                       | Q(macchina__icontains=q))
+                       | Q(macchina__icontains=q) | persone.q_persona(q))
+    if f["persona"]:   # redattore, esecutore o CQU: nome trascritto dalla carta o firma nel portale
+        qs = qs.filter(persone.q_persona(f["persona"]))
     if f["pn"]:
         qs = qs.filter(pn=f["pn"])
     if f["origine"] in SMO.Origine.values:
@@ -107,6 +111,8 @@ def _etichetta_filtri(f) -> str:
     parti = [dict(FILTRI_STATO).get(f["stato"], f["stato"])]
     if f["q"]:
         parti.append(f"ricerca «{f['q']}»")
+    if f["persona"]:
+        parti.append(f"firmate da «{f['persona']}» (redattore, esecutore o CQU)")
     if f["origine"]:
         parti.append(dict(SMO.Origine.choices).get(f["origine"], ""))
     if f["tipo"]:
@@ -477,7 +483,7 @@ def dettaglio(request, pk: int):
 
 
 def _caselle(smo, firmate: dict, *, cartacea: bool = False) -> list:
-    """(nome, firma con timbro o None, testo per le SMO firmate prima delle firme con timbro)."""
+    """(nome, firma con timbro o None, testo per le SMO firmate prima delle firme con timbro, chi ha firmato)."""
     from . import firme
 
     prima = {
@@ -493,7 +499,8 @@ def _caselle(smo, firmate: dict, *, cartacea: bool = False) -> list:
         else:
             pre = (f"{chi} · {timezone.localtime(quando):%d/%m/%Y %H:%M} · firmata nel portale senza timbro"
                    if quando and c.value not in firmate else "")
-        out.append((c.label, firmate.get(c.value), pre))
+        f = firmate.get(c.value)
+        out.append((c.label, f, pre, (f.nome_firmatario if f else chi if pre else "")))
     return out
 
 
@@ -703,6 +710,7 @@ def impostazioni(request):
 @require_GET
 def archivio(request):
     from . import archivio as arch
+    from . import persone
     from .models import SmoCartacea
 
     g = request.GET
@@ -722,7 +730,8 @@ def archivio(request):
     if q:
         qs = qs.filter(Q(pn__icontains=q) | Q(programma__icontains=q) | Q(nome_file__icontains=q)
                        | Q(scheda__descrizione__icontains=q) | Q(scheda__motivazione__icontains=q)
-                       | Q(scheda__denominazione__icontains=q) | Q(testo_ai__icontains=q))
+                       | Q(scheda__denominazione__icontains=q) | Q(testo_ai__icontains=q)
+                       | Q(scheda__in=SMO.objects.filter(persone.q_persona(q))))
     if tipo:
         qs = qs.filter(tipo=tipo)
     if aperte:
@@ -958,13 +967,21 @@ def _api_redattore(request):
 
 @require_GET
 def api_suggerimenti(request):
-    """``?campo=pn|op|macchina|programma&q=…&pn=…`` → ``{"risultati": [{valore, sub, …}]}``."""
+    """``?campo=pn|op|macchina|programma|persona&q=…&pn=…`` → ``{"risultati": [{valore, sub, …}]}``."""
     from . import suggerimenti
 
+    campo = request.GET.get("campo", "")
+    if campo == "persona":   # nomi delle firme nella trascrizione: anche chi gestisce le impostazioni trascrive
+        if not request.user.is_authenticated:
+            return JsonResponse({"errore": "Accesso richiesto."}, status=401)
+        if not _puo_trascrivere(sv.permessi(request)):
+            return JsonResponse({"errore": _testo_ruoli("REDATTORE")}, status=403)
+        from . import persone
+
+        return JsonResponse({"risultati": persone.suggerisci(request.GET.get("q", ""))})
     negata = _api_redattore(request)
     if negata:
         return negata
-    campo = request.GET.get("campo", "")
     if campo not in suggerimenti.CAMPI:
         return JsonResponse({"errore": "Campo non valido."}, status=400)
     return JsonResponse({"risultati": suggerimenti.suggerisci(campo, request.GET.get("q", ""), request.GET.get("pn", ""))})

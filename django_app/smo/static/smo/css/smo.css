@@ -302,3 +302,7 @@ body.theme-dark i.smo-da-dubbio, body.theme-dark .smo-form .smo-da-dubbio { back
 .smo-tag-aperta { background:#e8f1ff; color:#1d4ed8; }
 .smo-tag-doppio { background:#f2f4f7; color:#475467; }
 .smo-check { display:inline-flex; align-items:center; gap:6px; font-size:13px; }
+/* Nomi delle firme: portano a tutte le SMO di quella persona */
+.smo-persona { color:inherit; text-decoration:none; border-bottom:1px dotted currentColor; }
+.smo-persona:hover { color:var(--tk2-accent, #1f4e8c); }
+a.smo-persona.tk2-sub { display:inline-block; margin-top:4px; border-bottom:0; }
