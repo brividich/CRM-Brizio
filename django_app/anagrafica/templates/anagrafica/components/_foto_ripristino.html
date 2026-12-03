@@ -1,0 +1,52 @@
+{# Foto dei dati e ripristino: qualsiasi foto, una parte di un giro o un giro intero. #}
+<section class="fmd-panel" id="foto" style="padding:12px 16px;margin-bottom:14px;">
+  <h2 style="font-size:16px;margin:0 0 2px;">Foto dei dati <span class="fmd-count">{{ foto_giri|length }}</span></h2>
+  <p class="fmd-muted" style="margin:0 0 8px;font-size:12.5px;">Prima di ogni correzione in blocco il portale salva una foto per ogni pezzo che tocca. Puoi ripristinare qualsiasi foto, anche solo alcune di un giro: le righe tornano com'erano e le scadenze si ricalcolano. Le modifiche fatte a mano dopo su quelle righe si perdono; le righe nate dopo restano.</p>
+
+  {% if foto_conferma %}
+  <div class="cdp-conferma">
+    <strong>Per riportare indietro senza lasciare niente a metà vanno ripristinate {{ foto_conferma|length }} foto</strong> — quelle scelte più quelle più recenti che toccano le stesse righe, dalla più recente:
+    <ul>{% for f in foto_conferma %}<li>{{ f.creato_il|date:"d/m/Y H:i" }} · {% if f.persona_nome %}{{ f.persona_nome }} · {% endif %}{{ f.etichetta|default:f.descrizione }} · {{ f.n_righe }} righe</li>{% endfor %}</ul>
+    <form method="post" style="display:flex;gap:8px;margin-top:6px;">{% csrf_token %}
+      {% for f in foto_conferma %}<input type="hidden" name="foto" value="{{ f.pk }}">{% endfor %}
+      <button type="submit" name="azione" value="foto_conferma" class="fmd-btn fmd-btn-primary">Ripristina queste {{ foto_conferma|length }}</button>
+      <a class="fmd-btn fmd-btn-ghost" href="?#foto">Annulla</a>
+    </form>
+  </div>
+  {% endif %}
+
+  {% for g in foto_giri %}
+  <details class="fint-cc"{% if forloop.first and not foto_conferma %} open{% endif %}>
+    <summary>
+      <span><strong>{{ g.creato_il|date:"d/m/Y H:i:s" }}</strong>{% if g.creato_da %} · {{ g.creato_da.get_full_name|default:g.creato_da.get_username }}{% endif %} · {{ g.n }} foto · {{ g.righe }} righe</span>
+      <span class="fint-cc-num">{% if g.ripristinate == g.n %}<span class="cdp-dec">Tutte ripristinate</span>{% elif g.ripristinate %}<span class="fint-badge fint-media">{{ g.ripristinate }} ripristinate</span>{% else %}<span class="cdp-dec cdp-dec-acc">Applicato</span>{% endif %}</span>
+    </summary>
+    <div class="fint-cc-corpo">
+      <form method="post">{% csrf_token %}<input type="hidden" name="giro" value="{{ g.giro }}">
+        <div class="fmd-tablewrap" data-fm-table-skip="1"><table class="fmd-table cdp-mini">
+          <thead><tr><th style="width:28px;"><input type="checkbox" aria-label="Tutte" data-foto-tutte></th><th>Cosa</th><th class="n">Righe</th><th>Stato</th></tr></thead>
+          <tbody>{% for f in g.foto %}<tr>
+            <td>{% if not f.ripristinato_il %}<input type="checkbox" name="foto" value="{{ f.pk }}" aria-label="Scegli">{% endif %}</td>
+            <td>{% if f.persona_nome %}<strong>{{ f.persona_nome }}</strong> · {% endif %}{{ f.etichetta|default:f.descrizione }}</td>
+            <td class="n">{{ f.n_righe }}</td>
+            <td>{% if f.ripristinato_il %}<span class="fmd-muted">Ripristinata il {{ f.ripristinato_il|date:"d/m/Y H:i" }}{% if f.ripristinato_da %} da {{ f.ripristinato_da.get_full_name|default:f.ripristinato_da.get_username }}{% endif %}</span>{% else %}Applicata{% endif %}</td>
+          </tr>{% endfor %}</tbody>
+        </table></div>
+        {% if g.ripristinate < g.n %}
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+          <input type="hidden" name="azione" value="foto_ripristina">
+          <button type="submit" name="sel" value="1" class="fmd-btn fmd-btn-ghost" data-hub-confirm="Ripristinare le foto selezionate? Le righe tornano com'erano; se una foto più recente tocca le stesse righe te lo chiedo prima.">Ripristina le selezionate</button>
+          <button type="submit" name="tutto" value="1" class="fmd-btn fmd-btn-ghost" data-hub-confirm="Ripristinare tutto questo giro ({{ g.n }} foto)?">Ripristina tutto il giro</button>
+        </div>
+        {% endif %}
+      </form>
+    </div>
+  </details>
+  {% empty %}
+  <p class="fmd-muted" style="margin:4px 0;font-size:13px;">Nessuna foto: si salvano da sole alla prima esecuzione.</p>
+  {% endfor %}
+</section>
+<script>
+document.querySelectorAll('[data-foto-tutte]').forEach(function(c){c.addEventListener('change',function(){
+  c.closest('table').querySelectorAll('input[name=foto]').forEach(function(x){x.checked=c.checked;});});});
+</script>

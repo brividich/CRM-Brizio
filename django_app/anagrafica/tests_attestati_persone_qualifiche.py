@@ -137,6 +137,15 @@ class QualificheDoppieTests(TestCase):
         self.assertTrue(TrainingSnapshot.objects.filter(tipo=qualifiche_doppie.TIPO_FOTO, n_righe=2).exists())
         self.assertEqual(qualifiche_doppie.situazione()["copie"], 0)
 
+        # Ripristino di quel gruppo dalla pagina: la copia tolta torna com'era.
+        foto = TrainingSnapshot.objects.get(tipo=qualifiche_doppie.TIPO_FOTO)
+        r = self.client.get(url)
+        self.assertContains(r, "Foto dei dati")
+        self.client.post(url, {"azione": "foto_ripristina", "foto": foto.pk})
+        self.assertTrue(DipendenteQualifica.objects.filter(pk=a.pk).exists())
+        q.refresh_from_db()
+        self.assertEqual(q.note, "seconda")
+
 
 class NuovoCorsoTitoloTests(TestCase):
     def test_titolo_precompilato(self):

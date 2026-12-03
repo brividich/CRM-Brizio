@@ -67,8 +67,6 @@ def unisci(user=None) -> dict:
     from django.core import serializers
 
     from anagrafica.models import DipendenteQualifica
-    from anagrafica.models_formazione import TrainingSnapshot
-
     gruppi = []
     for qs in _gruppi().values():
         per_data = defaultdict(list)
@@ -81,17 +79,25 @@ def unisci(user=None) -> dict:
     collegati = [r for r in DipendenteQualifica._meta.related_objects if r.one_to_many or r.one_to_one]
     persone: set[int] = set()
     tolte = 0
+    from .formazione_foto import crea_foto, nuovo_giro
+
+    giro = nuovo_giro()
+    foto_ids = []
     with transaction.atomic():
-        foto = TrainingSnapshot.objects.create(
-            tipo=TIPO_FOTO, descrizione=f"Qualifiche doppie unite: {len(gruppi)} gruppi",
-            dati=serializers.serialize("json", [q for g in gruppi for q in g]),
-            n_righe=sum(len(g) for g in gruppi),
-            persone=",".join(sorted({str(g[0].legacy_anagrafica_id) for g in gruppi})),
-            creato_da=user,
-        )
         for g in gruppi:
             g.sort(key=_punteggio, reverse=True)
             tiene, altre = g[0], g[1:]
+            # Foto del gruppo prima di toccarlo: le qualifiche e le righe che puntano alle copie.
+            appese = [o for rel in collegati
+                      for o in rel.related_model._base_manager.filter(**{f"{rel.field.name}__in": altre}).order_by("pk")]
+            nome_tipo = tiene.tipo.nome if tiene.tipo_id else "Qualifica"
+            quando = f"{tiene.data_conseguimento:%d/%m/%Y}" if tiene.data_conseguimento else "senza data"
+            foto_ids.append(crea_foto(
+                TIPO_FOTO, list(g) + appese, user=user, giro=giro,
+                etichetta=f"{nome_tipo} · {quando} · {len(altre)} copi{'a' if len(altre) == 1 else 'e'} tolt{'a' if len(altre) == 1 else 'e'}",
+                descrizione=f"Qualifiche doppie unite: persona #{tiene.legacy_anagrafica_id}",
+                persone=[tiene.legacy_anagrafica_id],
+            ).pk)
             for q in altre:
                 for campo in _CAMPI_VUOTI:
                     if not getattr(tiene, campo) and getattr(q, campo):
@@ -122,4 +128,5 @@ def unisci(user=None) -> dict:
         import logging
 
         logging.getLogger(__name__).exception("Qualifiche doppie: ricalcolo scadenze non programmato")
-    return {"unite": len(gruppi), "tolte": tolte, "persone": len(persone), "foto_id": foto.pk}
+    return {"unite": len(gruppi), "tolte": tolte, "persone": len(persone),
+            "foto_id": foto_ids[0] if foto_ids else None, "giro": giro}
