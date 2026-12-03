@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Registro accessi: promemoria dei punti di Conformità rimasti rossi
+
+- **Nuovo** `registro_log/promemoria.py`: i punti di «Il registro è a norma?» che restano rossi (fonti 1 giorno, seconda copia 1 giorno, amministratori 3 giorni; subito chiave, ricevuta e verifica annuale; revisione delle nomine 30 giorni prima) diventano un alert nel SOC che si chiude da solo quando il punto torna verde, una mail una volta per episodio e una voce in «Le mie attività». Calcolo al massimo ogni ora dentro il ciclo del registro (`registro_log/ciclo.py`).
+- `security/services/soc_settings.py`: sezione «Registro accessi: promemoria di Conformità» (interruttore acceso di serie, canali facoltativi).
+- `dashboard/views_mie_attivita.py`: sezione «Registro accessi da mettere a norma» per chi configura il SOC (permesso letto fuori dalla vista personale).
+- Guide: `security/guide/18_REGISTRO_ACCESSI.md`, `core/guide_moduli/contenuti/security.py` e `home.py`, `docs/moduli/registro_log.md`. Test `registro_log/tests_promemoria.py`. Deploy: nessuna migrazione, nessun file statico.
+
 ## 1.29.0 - 2026-12-03
 
 ### Release: versione 1.29.0

@@ -367,6 +367,21 @@ SECTIONS = [
         ],
     },
     {
+        "code": "registro_promemoria",
+        "title": "Registro accessi: promemoria di Conformità",
+        "intro": "I punti di «Il registro è a norma?» che restano rossi diventano un alert del SOC, una mail ai canali qui "
+                 "sotto (una volta per episodio) e una voce in «Le mie attività» di chi configura il SOC. Partono dopo: "
+                 "fonti che non rispondono 1 giorno, seconda copia ferma 1 giorno, amministratori senza nomina o revisione "
+                 "scaduta 3 giorni; subito per sigilli senza chiave, ricevuta settimanale e verifica annuale; 30 giorni prima "
+                 "della revisione di una nomina. L'alert si chiude da solo quando il punto torna verde. Controllo ogni ora. "
+                 "Senza canali restano l'alert e la voce in «Le mie attività».",
+        "channels_optional": True,
+        "options": [
+            Option("registro.promemoria.attivo", True, "Ricorda i punti di Conformità da sistemare"),
+            Option("registro.promemoria.canali", [], "Canali", "Dove mandare la mail dei promemoria.", "channels"),
+        ],
+    },
+    {
         "code": "identita",
         "title": "Registro identità (di chi è ogni account)",
         "intro": "Ogni notte alle 05:50 la lettura «Registro identità» abbina gli account di Active Directory, Microsoft 365, "

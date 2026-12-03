@@ -46,6 +46,8 @@ Otto controlli calcolati adesso, ognuno con il titolo che porta alla prova. Il b
 | Amministratori nominati e rivisti | almeno un amministratore, nomina allegata, revisione non scaduta, nessun account privilegiato senza nomina |
 | Verifica annuale degli amministratori | verifica dell'anno registrata (non valutabile se la raccolta è partita dopo) |
 
+**Promemoria dei punti rossi.** Un punto che resta rosso non si dimentica: diventa un **alert nel SOC** (Segnalazioni), una **mail** ai canali scelti in Impostazioni › Avvisi e automatismi › **«Registro accessi: promemoria di Conformità»** (una volta per episodio) e una voce in **«Le mie attività»** › «Registro accessi da mettere a norma» di chi configura il SOC. Partono dopo: fonti che non rispondono 1 giorno, seconda copia ferma 1 giorno, amministratori senza nomina o con revisione scaduta 3 giorni; subito per sigilli senza chiave, ricevuta settimanale e verifica annuale; 30 giorni prima della revisione di una nomina. Il controllo gira ogni ora; l'alert si chiude da solo quando il punto torna verde. «Raccolta attiva» e «Archivio integro» hanno già i loro alert (interruttore «Raccolta interrotta o archivio non integro»). Senza canali restano l'alert e la voce in «Le mie attività»; l'interruttore «Ricorda i punti di Conformità da sistemare» li spegne.
+
 ### Riquadri e «Da guardare»
 
 Sei riquadri sulle **ultime 24 ore**: **Falliti ai dispositivi**, **Share negate**, **Attività degli amministratori**, **Gruppi privilegiati modificati**, **Eventi critici**, **Accessi fuori orario**. Ogni numero si calcola con lo stesso filtro della Consulta e il clic apre esattamente quelle righe.

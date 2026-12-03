@@ -588,6 +588,17 @@ def _mie_scadenze(request: HttpRequest) -> list[dict]:
     return esito
 
 
+def _registro_conformita(request) -> list[dict] | None:
+    """Punti di Conformità del Registro accessi rimasti rossi: solo per chi configura il SOC."""
+    try:
+        from registro_log.promemoria import voci_mie_attivita
+
+        return voci_mie_attivita(request.user)
+    except Exception:
+        logger.exception("Le mie attività: promemoria del Registro accessi non letti")
+        return None
+
+
 def _segna_urgenze(sections: list[dict]) -> tuple[int, int]:
     """Aggiunge a ogni voce l'urgenza e restituisce quante sono scadute ed entro 7 giorni.
 
@@ -621,11 +632,14 @@ def build_cose_da_gestire(request: HttpRequest) -> dict[str, Any]:
     ciò che potrebbe aprire (vedi :mod:`core.vista_personale`). I permessi delle pagine non cambiano."""
     from core.vista_personale import vista_personale
 
+    # Il Registro accessi è un compito di chi configura il SOC, amministratori compresi: permesso vero,
+    # letto prima della vista personale.
+    registro = _registro_conformita(request)
     with vista_personale(request):
-        return _build_cose_da_gestire(request)
+        return _build_cose_da_gestire(request, registro=registro)
 
 
-def _build_cose_da_gestire(request: HttpRequest) -> dict[str, Any]:
+def _build_cose_da_gestire(request: HttpRequest, registro: list[dict] | None = None) -> dict[str, Any]:
     """Aggrega in un'unica struttura le "cose da gestire" dell'utente corrente,
     attraversando i moduli. Riusato sia dalla pagina dedicata `mie_attivita` sia
     dalla sezione in home. Ogni fonte è difensiva (un errore non rompe il resto).
@@ -827,6 +841,16 @@ def _build_cose_da_gestire(request: HttpRequest) -> dict[str, Any]:
             "nota": smo["nota"],
             "all_url": _safe_url("smo:da_gestire"),
             "empty": "Nessuna scheda modifica lavorazione da eseguire, verificare o emettere.",
+        })
+    if registro is not None:
+        sections.append({
+            "key": "registro_conformita",
+            "label": "Registro accessi da mettere a norma",
+            "tone": "warning",
+            "icon": "🔏",
+            "items": registro,
+            "all_url": _safe_url("security:registro_log_conformita"),
+            "empty": "Tutti i punti di Conformità del Registro accessi sono a posto.",
         })
     chiusura = fonti.chiusura_aziendale(request)
     if chiusura:
