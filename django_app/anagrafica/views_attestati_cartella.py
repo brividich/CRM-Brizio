@@ -184,6 +184,8 @@ def attestati_cartella_lotto(request, lotto_id: int):
             sugg = svc.suggerisci_corso(c["sottocartella"])
             c["proposto"] = sugg.pk if sugg else None
         c["corso"] = nomi_corsi.get(c["corso_id"] or c["proposto"])
+        c["non_torna"] = (svc.cartella_non_torna(f"{c['sottocartella']}/x", c["corso"]["titolo"])
+                          if c["corso"] and c["sottocartella"] else "")
     persone, gruppi_persone = [], []
     if puo and not lotto.in_lavorazione:
         an = svc.Anagrafica()

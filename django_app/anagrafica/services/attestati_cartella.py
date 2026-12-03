@@ -297,6 +297,7 @@ _TEMI_CARTELLA = (
     ("rls", ("rls", "rappresentant")),
     ("dirigent", ("dirigent",)),
     ("dpi", ("dpi", "iii cat", "anticaduta", "otoprotett")),
+    ("pes", ("pes", "pei", "pav", "elettric")),
     ("sicurezza lavoratori", ("lavorator", "sicurezza", "asr", "stato regioni", "stato-regioni")),
 )
 
@@ -308,8 +309,10 @@ def cartella_non_torna(percorso: str, titolo_corso: str) -> str:
     if not cartelle or not titolo:
         return ""
     for tema, alias in _TEMI_CARTELLA:
-        if re.search(r"(?<![a-z])" + re.escape(tema), cartelle):
-            if any(a in titolo for a in alias):
+        if re.search(r"(?<![a-z])" + re.escape(tema) + (r"(?![a-z])" if len(tema) <= 3 else ""), cartelle):
+            # Le sigle corte valgono solo come parola intera: «ple» non è «completa».
+            if any((re.search(r"(?<![a-z])" + re.escape(a) + r"(?![a-z])", titolo) if len(a) <= 3 else a in titolo)
+                   for a in alias):
                 return ""
             return f"la cartella parla di «{tema}» ma il corso è «{titolo_corso}»"
     return ""

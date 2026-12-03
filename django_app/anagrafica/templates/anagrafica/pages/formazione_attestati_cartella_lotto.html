@@ -103,6 +103,7 @@
                   {% for corso in corsi %}<option value="{{ corso.id }}"{% if corso.id == c.corso_id or not c.corso_id and corso.id == c.proposto %} selected{% endif %}>{{ corso.codice }} · {{ corso.titolo }}</option>{% endfor %}
                 </select>
                 {% if not c.corso_id and c.proposto %}<span class="ac-proposto">proposto</span>{% endif %}
+                {% if c.non_torna %}<span class="ac-proposto" style="background:#fef3c7;color:#92400e;" title="Controlla il corso scelto per questa cartella">Non torna: {{ c.non_torna }}</span>{% endif %}
                 {% if not c.corso_id and not c.proposto %}<a class="fmd-data-link ac-nuovo-corso" href="{% url 'anagrafica:formazione_corso_create' %}?titolo={{ c.sottocartella|cut:'_'|urlencode }}" target="_blank" rel="noopener" title="Nessun corso del catalogo somiglia a questa cartella: crealo, poi ricarica questa pagina e sceglilo">+ Crea il corso</a>{% endif %}
                 {% else %}{% if c.corso %}{{ c.corso.codice }} · {{ c.corso.titolo }}{% else %}<span class="fmd-muted">—</span>{% endif %}{% endif %}
               </td>
