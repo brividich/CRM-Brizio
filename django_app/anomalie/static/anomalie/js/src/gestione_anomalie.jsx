@@ -1275,7 +1275,7 @@
       const [passaA, setPassaA] = useState("");
       const [passaToccato, setPassaToccato] = useState(false);
       const [personePassa, setPersonePassa] = useState(null);
-      const [notaComeRisposta, setNotaComeRisposta] = useState(true);
+      const [rispAperta, setRispAperta] = useState(false);
       const [versioneEsiti, setVersioneEsiti] = useState(0);
       // «In carico a me»: di serie solo le anomalie che toccano a chi guarda.
       const [mostraTutte, setMostraTutte] = useState(false);
@@ -1533,7 +1533,6 @@
       const chiudere = chiudereAuto || (chiudiManuale && CC_PUO_CHIUDERE);
       // La qualità aspetta una risposta dal capocommessa: le note possono valere come risposta.
       const puoRispondereCc = richiestaAperta(sn, "cc") && (sn.ruoli_risposta || []).includes("cc");
-      const notaRispondeQualita = puoRispondereCc && notaComeRisposta && !!note.trim() && note.trim() !== String(sn.note || "").trim();
       const etichettaPassa = (v) => {
         if (!v) return "";
         if (v.startsWith("persona:")) {
@@ -1643,7 +1642,7 @@
         setSegnalati(baseline.segnalati);
         setRisposte({ cliente: "", terzista: "" });
         setChiudiManuale(false);
-        setPassaA(baseline.passaA); setPassaToccato(false); setNotaComeRisposta(true);
+        setPassaA(baseline.passaA); setPassaToccato(false); setRispAperta(false);
         resetAmbito();
         setEditDesc(false);
       }, [sn.item_id]);
@@ -1651,7 +1650,7 @@
       useEffect(() => {
         if (!sn.item_id || passaToccato) return;
         const comeSalvato = normalizeChoice(avanzamento).toLowerCase() === normalizeChoice(baseline.avanzamento).toLowerCase();
-        setPassaA(comeSalvato ? baseline.passaA : propostaPassaA(avanzamento));
+        setPassaA(comeSalvato && baseline.passaA ? baseline.passaA : propostaPassaA(avanzamento));
       }, [avanzamento, sn.item_id, baseline.passaA]);
 
       const dirty = !!sn.item_id && canEditSelected && (
@@ -1667,7 +1666,7 @@
         || (terzista && segnalati.terzista !== baseline.segnalati.terzista)
         || DESTINATARI.some((d) => !!(risposte[d.chi] || "").trim())
         || chiudiManuale
-        || (passaA !== "chiudi" && passaA !== baseline.passaA)
+        || (passaToccato && passaA !== "chiudi" && passaA !== baseline.passaA)
       );
 
       // Cambio di anomalia/OP con modifiche non salvate: si chiede cosa fare.
@@ -1895,8 +1894,6 @@
         if (passaA === "persona:") { flash({ ok: false, text: "«Poi passa a»: scegli la persona." }, 6000); return false; }
         if (ambito === "mano" && !bersagli.length) { flash({ ok: false, text: "Scegli almeno un'altra anomalia, oppure «Solo questa»." }, 6000); return false; }
         if (bersagli.length && !confermato) { setRiepilogo({ prossima }); return false; }
-        // Le note valgono anche come risposta alla qualità che aspetta (spunta sotto le note).
-        const notaPerQualita = notaRispondeQualita ? note.trim() : "";
         const passaInvio = passaA === "chiudi" ? "" : passaA;
         setSaving(true);
         let ok = false;
@@ -1941,10 +1938,6 @@
           setVersioneEsiti((v) => v + 1);
           let testo = chiudere ? "Decisione salvata · anomalia chiusa" : "Decisione salvata";
           if (!chiudere && passaInvio) testo += ` · passa a ${etichettaPassa(passaInvio)}`;
-          if (notaPerQualita) {
-            testo += (await rispondiRichiesta(notaPerQualita, true)) ? " · note inviate anche come risposta alla qualità"
-              : " · risposta alla qualità NON inviata: usa «Invia risposta»";
-          }
           if (bersagli.length) {
             let n = 0;
             const errori = [];
@@ -2157,7 +2150,7 @@
           const d = await postJson(API.qualita_rispondi_info, { local_id: sn.local_id, testo }, "Risposta alla qualità");
           aggiornaSn({ richieste_info: d.richieste || [], ruoli_risposta: [], in_carico_a_me: false,
             ...(sn.avanzamento_qualita === AVANZAMENTO_CHIARIMENTI && !(d.richieste || []).some((r) => r.aperta) ? { avanzamento_qualita: "In attesa" } : {}) });
-          setRispInfo("");
+          setRispInfo(""); setRispAperta(false);
           if (!silenzioso) {
             flash({ ok: true, text: "Risposta inviata · l'anomalia torna alla qualità" });
             loadOrdini();
@@ -2174,20 +2167,29 @@
         const mie = raggruppaRichieste(sn.richieste_info || []);
         if (!mie.length) return null;
         const puoRispondere = (sn.ruoli_risposta || []).some((ruolo) => mie.some((r) => r.aperta && r.destinatari.includes(ruolo)));
+        const aperta = mie.some((r) => r.aperta);
         return (
-          <div className={`ga-richieste${mie.some((r) => r.aperta) ? " is-aperta" : ""}`}>
-            <div className="ga-richieste__t">Richieste della qualità</div>
-            {mie.map((r) => (
-              <div key={r.ids.join("-")} className="ga-richiesta">
-                <div className="ga-hint">{r.da} · {r.il} · a {r.destinatari.map((d) => NOMI_DESTINATARI[d] || d).join(" e ")}{r.aperta ? " · in attesa di risposta" : ""}</div>
-                <div className="ga-richiesta__msg">{r.messaggio}</div>
-                {!r.aperta && <div className="ga-richiesta__risp"><span className="ga-hint">Risposta di {r.risposta_da} · {r.risposta_il}</span><div>{r.risposta}</div></div>}
-              </div>
-            ))}
-            {puoRispondere && (
-              <div className="ga-richiesta__form">
-                <textarea className="ga-input" rows={2} value={rispInfo} onChange={(e) => setRispInfo(e.target.value)} placeholder="Scrivi le informazioni richieste…" />
-                <button type="button" className="ga-btn ga-btn--accent ga-btn--sm" disabled={!rispInfo.trim()} onClick={rispondiRichiesta}>Invia risposta</button>
+          <div className={`ga-richieste ga-richieste--riga${aperta ? " is-aperta" : ""}`}>
+            <div className="ga-richieste__corpo">
+              <div className="ga-richieste__t">{aperta ? "La qualità ti chiede" : "Richieste della qualità"}</div>
+              {mie.map((r) => (
+                <div key={r.ids.join("-")} className="ga-richiesta">
+                  <div className="ga-richiesta__msg">{r.messaggio}</div>
+                  <div className="ga-hint">{r.da} · {r.il} · a {r.destinatari.map((d) => NOMI_DESTINATARI[d] || d).join(" e ")}</div>
+                  {!r.aperta && <div className="ga-richiesta__risp"><span className="ga-hint">Risposta di {r.risposta_da} · {r.risposta_il}</span><div>{r.risposta}</div></div>}
+                </div>
+              ))}
+            </div>
+            {puoRispondere && !rispAperta && (
+              <button type="button" className="ga-btn ga-btn--accent ga-btn--xs" onClick={() => setRispAperta(true)}>Rispondi</button>
+            )}
+            {puoRispondere && rispAperta && (
+              <div className="ga-richiesta__form ga-richieste__pieno">
+                <textarea className="ga-input" rows={2} autoFocus value={rispInfo} onChange={(e) => setRispInfo(e.target.value)} placeholder="Scrivi le informazioni richieste…" />
+                <div className="ga-richiesta__azioni">
+                  <button type="button" className="ga-btn ga-btn--ghost-dark ga-btn--xs" onClick={() => { setRispAperta(false); setRispInfo(""); }}>Annulla</button>
+                  <button type="button" className="ga-btn ga-btn--accent ga-btn--xs" disabled={!rispInfo.trim()} onClick={rispondiRichiesta}>Invia risposta</button>
+                </div>
               </div>
             )}
           </div>
@@ -3090,7 +3092,7 @@
                         const testo = info ? "⏸ Rimandata al capocommessa: servono ulteriori informazioni"
                           : chiudere ? "✓ Al salvataggio l'anomalia si chiude"
                           : attesa ? "Al salvataggio resta in attesa della risposta: la registra chi ha fatto la segnalazione"
-                          : (richiestaAperta(sn) && !notaRispondeQualita) ? "In attesa dei chiarimenti chiesti dalla qualità: rispondi nel riquadro in alto"
+                          : richiestaAperta(sn) ? "In attesa dei chiarimenti chiesti dalla qualità: rispondi con «Rispondi» in alto"
                           : passaA === "persona:" ? "Scegli in «Poi passa a» la persona che prende l'anomalia"
                           : (passaA && passaA !== "chiudi") ? `Al salvataggio passa a ${etichettaPassa(passaA)}`
                           : (aprireRdc || segnalare || terzista || segnalaCar || baseline.avanzamento !== DEFAULT_AVANZAMENTO || note.trim())
@@ -3148,35 +3150,49 @@
                             {avanzamentoOptions.map((opt) => <option key={opt}>{opt}</option>)}
                           </select>
                         </div>
+                      </div>
+                      {!sn.chiudere && (
                         <div>
                           <FieldLabel>Poi passa a</FieldLabel>
-                          {chiudereAuto && !sn.chiudere ? (
-                            <select className="ga-input" disabled value="auto"><option value="auto">Si chiude da sola con questa decisione</option></select>
+                          {chiudereAuto ? (
+                            <div className="ga-hint">Con questa decisione l'anomalia si chiude da sola.</div>
                           ) : (
-                            <select className="ga-input" value={String(passaA).startsWith("persona:") ? "persona:" : passaA}
-                              onChange={(e) => scegliPassa(e.target.value)} disabled={!canEditSelected}
-                              title="Chi prende in carico l'anomalia dopo questa decisione: riceve notifica e mail">
-                              <option value="">Di serie (tabella «Chi ha in carico»)</option>
-                              {PASSA_A_RUOLI.map(([v]) => <option key={v} value={v}>{etichettaPassa(v)}</option>)}
-                              <option value="persona:">Una persona precisa…</option>
-                              {CC_PUO_CHIUDERE && <option value="chiudi">{segnalare || terzista ? "Segnala e chiudi l'anomalia" : "Chiudi l'anomalia"}</option>}
-                            </select>
-                          )}
-                          {String(passaA).startsWith("persona:") && !chiudereAuto && (
-                            <select className={`ga-input ga-input--sotto${passaA === "persona:" ? " is-invalid" : ""}`} value={passaA.slice(8)} disabled={!canEditSelected || personePassa === null}
-                              onChange={(e) => { setPassaToccato(true); setPassaA(`persona:${e.target.value}`); }}>
-                              <option value="">{personePassa && personePassa.length ? "Scegli la persona…" : "Caricamento…"}</option>
-                              {sn.passa_a && sn.passa_a.startsWith("persona:") && !(personePassa || []).some((x) => `persona:${x.id}` === sn.passa_a)
-                                && <option value={sn.passa_a.slice(8)}>{sn.passa_a_nome || "persona indicata"}</option>}
-                              {(personePassa || []).map((x) => <option key={x.id} value={String(x.id)}>{x.nome}</option>)}
-                            </select>
+                            <>
+                              <div className="ga-passa">
+                                {PASSA_A_RUOLI.map(([v]) => (
+                                  <button key={v} type="button" className={`ga-chip-opt${passaA === v ? " is-on" : ""}`} disabled={!canEditSelected}
+                                    onClick={() => scegliPassa(passaA === v ? "" : v)}>{etichettaPassa(v)}</button>
+                                ))}
+                                <button type="button" className={`ga-chip-opt${String(passaA).startsWith("persona:") ? " is-on" : ""}`} disabled={!canEditSelected}
+                                  onClick={() => scegliPassa(String(passaA).startsWith("persona:") ? "" : "persona:")}>
+                                  {String(passaA).startsWith("persona:") && passaA !== "persona:" ? `Altra persona · ${etichettaPassa(passaA)}` : "Altra persona…"}
+                                </button>
+                                {CC_PUO_CHIUDERE && <span className="ga-passa__sep" aria-hidden="true" />}
+                                {CC_PUO_CHIUDERE && (
+                                  <button type="button" className={`ga-chip-opt${passaA === "chiudi" ? " is-on" : ""}`} disabled={!canEditSelected}
+                                    onClick={() => scegliPassa(passaA === "chiudi" ? "" : "chiudi")}>
+                                    ✓ {segnalare || terzista ? "Segnala e chiudi l'anomalia" : "Chiudi l'anomalia"}
+                                  </button>
+                                )}
+                              </div>
+                              {String(passaA).startsWith("persona:") && (
+                                <select className={`ga-input ga-input--sotto${passaA === "persona:" ? " is-invalid" : ""}`} value={passaA.slice(8)} disabled={!canEditSelected || personePassa === null}
+                                  onChange={(e) => { setPassaToccato(true); setPassaA(`persona:${e.target.value}`); }}>
+                                  <option value="">{personePassa && personePassa.length ? "Scegli la persona…" : "Caricamento…"}</option>
+                                  {sn.passa_a && sn.passa_a.startsWith("persona:") && !(personePassa || []).some((x) => `persona:${x.id}` === sn.passa_a)
+                                    && <option value={sn.passa_a.slice(8)}>{sn.passa_a_nome || "persona indicata"}</option>}
+                                  {(personePassa || []).map((x) => <option key={x.id} value={String(x.id)}>{x.nome}</option>)}
+                                </select>
+                              )}
+                              <div className="ga-hint ga-passa__hint">
+                                {passaA === "chiudi"
+                                  ? (segnalare || terzista ? "Registra la segnalazione come fatta e chiude l'anomalia al salvataggio." : "Chiude al salvataggio anche se mancano dei passi.")
+                                  : !passaA ? "Nessuna scelta: decide la tabella «Chi ha in carico» di Configurazione (di solito la qualità)."
+                                  : `${passaA === propostaPassaA(avanzamento) ? `Proposto da «${normalizeChoice(avanzamento)}». ` : ""}Riceve notifica e mail; la qualità vede il riepilogo.`}
+                              </div>
+                            </>
                           )}
                         </div>
-                      </div>
-                      {passaA === "chiudi" && !chiudereAuto && (
-                        <div className="ga-hint">{segnalare || terzista
-                          ? "Registra la segnalazione come fatta e chiude l'anomalia al salvataggio."
-                          : "Chiude al salvataggio anche se mancano dei passi."}</div>
                       )}
                       {notaCongelata ? (
                         <div className="ga-nota-ferma">
@@ -3189,11 +3205,6 @@
                           <FieldLabel>Risposta / note per il reparto</FieldLabel>
                           <textarea className="ga-input" rows={3} value={note} onChange={(e) => setNote(e.target.value)} disabled={!canEditSelected}
                             placeholder="Decisione, istruzioni di rilavorazione, riferimenti…" />
-                          {canEditSelected && puoRispondereCc && !!note.trim() && note.trim() !== String(sn.note || "").trim() && (
-                            <FlagToggle label="Invia queste note anche come risposta alla qualità" checked={notaComeRisposta}
-                              hint="La qualità ti ha chiesto informazioni (riquadro in alto): con la spunta la richiesta si chiude al salvataggio"
-                              onChange={() => setNotaComeRisposta(!notaComeRisposta)} />
-                          )}
                         </div>
                       )}
                       {canEditSelected && notaSenzaStato && (

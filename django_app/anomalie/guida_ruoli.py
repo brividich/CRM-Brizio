@@ -185,12 +185,11 @@ SEZIONI_CAPOCOMMESSA: list[dict] = [
                 "Senza RDC «Segnalato» chiude l'anomalia; con RDC passa alla qualità, che la chiude col numero RDC. "
                 "Senza spunte chiudono «Accetto lo stato» e «Apertura ORE/RIPI», se in Configurazione il capocommessa "
                 "può chiudere (allora in «Poi passa a» c'è anche «Chiudi l'anomalia» / «Segnala e chiudi l'anomalia»).",
-                "«Poi passa a», accanto ad «Avanzamento», dice a chi va l'anomalia dopo la tua decisione (CAR dell'OP, "
-                "controllore, qualità, una persona precisa o te stesso): riceve notifica e mail. «Di serie» = tabella "
-                "«Chi ha in carico» (di solito la qualità).",
-                "Se la qualità ti chiede informazioni, in cima al tuo blocco compare «Richieste della qualità»: rispondi "
-                "con «Invia risposta», dal link della mail o con le note della decisione («Invia queste note anche come "
-                "risposta alla qualità»).",
+                "«Poi passa a», sotto «Avanzamento», è una riga di pulsanti: accendi chi prende l'anomalia dopo la tua "
+                "decisione (CAR dell'OP, controllore, qualità, un'altra persona o te stesso): riceve notifica e mail. "
+                "Nessun pulsante acceso = tabella «Chi ha in carico» (di solito la qualità).",
+                "Se la qualità ti chiede informazioni, in cima al tuo blocco compare «La qualità ti chiede»: «Rispondi» "
+                "e «Invia risposta» (o dal link della mail).",
                 "Se il referente RDC risponde «In attesa di ulteriori informazioni» l'anomalia torna a te con le spunte "
                 "aperte: rispondi nelle note e scegli un altro stato, torna al referente.",
                 "Stessa decisione su più anomalie: in «Applica la stessa decisione anche a» scegli stesso blocco, tutte "
