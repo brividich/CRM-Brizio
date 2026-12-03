@@ -95,6 +95,7 @@
                   {% for corso in corsi %}<option value="{{ corso.id }}"{% if corso.id == c.corso_id or not c.corso_id and corso.id == c.proposto %} selected{% endif %}>{{ corso.codice }} · {{ corso.titolo }}</option>{% endfor %}
                 </select>
                 {% if not c.corso_id and c.proposto %}<span class="ac-proposto">proposto</span>{% endif %}
+                {% if not c.corso_id and not c.proposto %}<a class="fmd-data-link ac-nuovo-corso" href="{% url 'anagrafica:formazione_corso_create' %}?titolo={{ c.sottocartella|cut:'_'|urlencode }}" target="_blank" rel="noopener" title="Nessun corso del catalogo somiglia a questa cartella: crealo, poi ricarica questa pagina e sceglilo">+ Crea il corso</a>{% endif %}
                 {% else %}{% if c.corso %}{{ c.corso.codice }} · {{ c.corso.titolo }}{% else %}<span class="fmd-muted">—</span>{% endif %}{% endif %}
               </td>
             </tr>
@@ -105,6 +106,57 @@
         </table>
       </div>
     </form>
+
+    {# ── Persone non riconosciute ── #}
+    {% if gruppi_persone %}
+    <div class="fmd-panel ac-panel">
+      <div class="ac-label">Persone non riconosciute · {{ n_file_persone }} file</div>
+      <p class="ac-hint">File senza un dipendente riconosciuto, raggruppati per il nome letto nel nome del file (senza nome: per cartella). Apri un file per controllare prima di scegliere; se nella riga del file c'è una proposta («È …?»), parti da quella.
+        «Ex dipendente» crea la persona in anagrafica come cessata, senza account{% if not puo_creare_persone %} (serve l'amministrazione dell'anagrafica){% endif %}; «Non è un dipendente» esclude i file.</p>
+      <div class="fmd-tablewrap">
+        <table class="fmd-table ac-persone">
+          <thead><tr><th>Nome letto nel file</th><th class="fmd-r">File</th><th>Cartelle</th><th style="min-width:520px;">Cosa fare</th></tr></thead>
+          <tbody>
+          {% for g in gruppi_persone %}
+            <tr>
+              <td>{% if g.nome %}<strong>{{ g.nome }}</strong>{% else %}<span class="fmd-muted">nome non nel file</span><div class="ac-dir">{{ g.cartella }}</div>{% endif %}
+                {% if g.ultima %}<div class="ac-motivo">ultimo file: {{ g.ultima|date:"Y" }}</div>{% endif %}</td>
+              <td class="fmd-r"><a class="fmd-data-link" href="?esito=INCERTO&q={% if g.nome %}{{ g.nome|urlencode }}{% else %}{{ g.cartella|urlencode }}{% endif %}">{{ g.n }}</a></td>
+              <td class="ac-dir">{{ g.cartelle|join:" · " }}</td>
+              <td>
+                <form method="post" class="ac-riga-form ac-gruppo">
+                  {% csrf_token %}
+                  <input type="hidden" name="azione" value="persona_gruppo">
+                  <input type="hidden" name="torna" value="{{ request.get_full_path }}">
+                  {% for pk in g.righe %}<input type="hidden" name="gruppo_righe" value="{{ pk }}">{% endfor %}
+                  <details>
+                    <summary>È un dipendente</summary>
+                    <div class="ac-gruppo-campi">
+                      <label>Dipendente <input type="text" name="dipendente" list="ac-persone" placeholder="Cerca per cognome" autocomplete="off"></label>
+                      <button class="fmd-btn" name="scelta" value="dipendente" type="submit">Assegna</button>
+                    </div>
+                  </details>
+                  {% if puo_creare_persone %}
+                  <details>
+                    <summary>Ex dipendente</summary>
+                    <div class="ac-gruppo-campi">
+                      <label>Cognome <input type="text" name="cognome" value="{{ g.cognome }}" maxlength="100"></label>
+                      <label>Nome <input type="text" name="nome" value="{{ g.nome_proprio }}" maxlength="100"></label>
+                      <label>Data di cessazione <input type="date" name="data_cessazione" max="{{ oggi|date:'Y-m-d' }}"></label>
+                      <button class="fmd-btn fmd-btn-primary" name="scelta" value="ex" type="submit">Aggiungi in anagrafica</button>
+                    </div>
+                  </details>
+                  {% endif %}
+                  <button class="fmd-btn" name="scelta" value="esterno" type="submit" data-hub-confirm="Escludere {{ g.n }} file? Restano in elenco come «Escluso».">Non è un dipendente</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
 
     {# ── File ── #}
     <div class="fmd-panel ac-panel">
@@ -153,6 +205,16 @@
               <td>
                 <span class="fmd-badge {% if r.esito == 'CARICATO' %}fmd-b-green{% elif r.esito == 'COLLEGA' or r.esito == 'CREA' %}fmd-b-cyan{% elif r.esito == 'INCERTO' %}fmd-b-amber{% elif r.esito == 'ERRORE' %}fmd-b-red{% else %}fmd-b-grey{% endif %}">{{ r.get_esito_display }}</span>
                 {% if r.nota %}<div class="ac-nota">{{ r.nota }}</div>{% endif %}
+                {% if puo_modificare and r.proposte_persona or puo_modificare and r.proposte_data %}
+                <form method="post" class="ac-proposte">
+                  {% csrf_token %}
+                  <input type="hidden" name="azione" value="modifica_riga">
+                  <input type="hidden" name="riga" value="{{ r.pk }}">
+                  <input type="hidden" name="torna" value="{{ request.get_full_path }}">
+                  {% for p in r.proposte_persona %}<button class="ac-chip" name="dipendente" value="{{ p.nome }} · #{{ p.id }}" type="submit" title="Proposta: {{ p.motivo }}. Controlla il file prima di confermare.">È {{ p.nome }}?</button>{% endfor %}
+                  {% for d in r.proposte_data %}<button class="ac-chip" name="data" value="{{ d.data|date:'Y-m-d' }}" type="submit" title="Proposta: in quell'anno il corso risulta fatto il {{ d.data|date:'d/m/Y' }} da {{ d.n }} persone. Controlla il file prima di confermare.">Il {{ d.data|date:"d/m/Y" }}? ({{ d.n }} pers.)</button>{% endfor %}
+                </form>
+                {% endif %}
                 {% if r.esito == "CARICATO" and r.record_id %}<div class="ac-nota"><a class="fmd-data-link" href="{% url 'anagrafica:formazione_corso_detail' r.corso_id %}">apri il corso</a></div>{% endif %}
                 {% if puo_modificare and r.esito != "CARICATO" and persone %}
                 <details class="ac-dett"{% if r.esito == "INCERTO" and pagina.paginator.count <= 20 %} open{% endif %}>

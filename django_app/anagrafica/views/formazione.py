@@ -1489,6 +1489,8 @@ def formazione_corso_create(request):
         initial = {}
         if request.GET.get("piano"):
             initial["piano"] = request.GET.get("piano")
+        if (request.GET.get("titolo") or "").strip():  # es. da «Attestati da cartella» › «+ Crea il corso»
+            initial["titolo"] = request.GET["titolo"].strip()[:200]
         # Preset "nuovo corso e-learning" dal hub di gestione e-learning: applica i
         # default configurati nelle Impostazioni e-learning.
         if request.GET.get("elearning") in ("1", "true", "on"):
