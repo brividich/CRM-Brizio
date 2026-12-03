@@ -196,6 +196,18 @@
     var campo = ev.target.closest && ev.target.closest("[data-pcs-sceglie]");
     if (!campo) return;
     var radio = campo.closest("label") && campo.closest("label").querySelector('input[type="radio"]');
-    if (radio) radio.checked = true;
+    if (radio) { radio.checked = true; radio.dispatchEvent(new Event("change", { bubbles: true })); }
+  });
+  // Tipo di sostituzione: mostra solo le righe che valgono per il tipo scelto (data-pcs-tipo="pc_nuovo riassegnato").
+  function aggiornaTipo(form) {
+    var scelto = form.querySelector('input[name="tipo"]:checked');
+    var tipo = scelto ? scelto.value : "";
+    form.querySelectorAll("[data-pcs-tipo]").forEach(function (el) {
+      el.hidden = el.getAttribute("data-pcs-tipo").split(" ").indexOf(tipo) < 0;
+    });
+  }
+  document.querySelectorAll('form input[name="tipo"]').forEach(function (r) { aggiornaTipo(r.form); });
+  document.addEventListener("change", function (ev) {
+    if (ev.target && ev.target.name === "tipo" && ev.target.form) aggiornaTipo(ev.target.form);
   });
 })();

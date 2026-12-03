@@ -1,0 +1,10 @@
+/* SOC › Dispositivi › Ciclo di vita (pc_ciclo_vita.html) */
+.cv-destino { border: 1px solid var(--sec-border, #d8dee8); border-radius: 8px; padding: 8px 12px; margin-top: 8px; }
+.cv-destino > summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.cv-check { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 4px; }
+.cv-check li { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cv-check li.is-ok > span:first-child { color: var(--sec-ok, #1d7a46); font-weight: 700; }
+.cv-check li.is-ko > span:first-child { color: var(--sec-warn, #b26a00); font-weight: 700; }
+.cv-azioni { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
+.cv-inline { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0; }
+.cv-inline input[type="text"], .cv-inline input[type="date"], .cv-inline select { padding: 3px 6px; font-size: 0.85rem; }
