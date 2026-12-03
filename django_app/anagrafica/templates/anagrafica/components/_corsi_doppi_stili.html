@@ -55,7 +55,15 @@ body.theme-dark .cdp-prop-guardare{ color:#fcd34d; }
 .cdp-col-testa{ font-size:13px; margin:0 0 8px; }
 .cdp-col .cdp-num{ font-size:12.5px; gap:10px; margin:0 0 8px; }
 .cdp-mini{ font-size:12px; }
-.cdp-mini th, .cdp-mini td{ padding:5px 8px !important; }
+.cdp-mini th, .cdp-mini td{ padding:3px 8px !important; line-height:1.35; }
+/* Le caselle del portale hanno 40px minimi (tocco): nelle tabelle compatte tornano piccole. */
+.cdp-tab tbody td{ padding:4px 10px !important; line-height:1.35; white-space:nowrap; vertical-align:middle !important; }
+.cdp-motivo{ font-size:12px; }
+.cdp-n{ font-size:11px; font-weight:700; color:var(--fmd-muted-2,#64748b); background:#eef2f7; border-radius:6px; padding:0 5px; }
+body.theme-dark .cdp-n{ background:rgba(255,255,255,.08); }
+.cdp-tab .cdp-btn-mini{ padding:2px 10px !important; min-height:0 !important; height:auto !important; font-size:12px; }
+.cdp-tab .cdp-dec{ padding-top:1px; padding-bottom:1px; }
+.cdp-mini input[type=checkbox], .cdp-tab input[type=checkbox]{ min-height:0 !important; height:15px !important; width:15px !important; margin:0 !important; vertical-align:middle; }
 .cdp-det{ margin-top:8px; font-size:12.5px; }
 .cdp-det > summary{ cursor:pointer; font-weight:600; }
 .cdp-casi{ margin-top:8px; font-size:12.5px; padding:8px 10px; border-radius:8px; background:#fef3c7; color:#78350f; }

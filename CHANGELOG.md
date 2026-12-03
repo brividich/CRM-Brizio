@@ -21,6 +21,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Template `rete_adesso.html`, `rete_macchine.html`, `rete_vlan.html`, `partials/rete_strumenti.html`, `partials/preview_rete.html`, viste tecniche; `security/static/security/soc-rete-tech.js` (nuovo) e `soc-rete-tech.css` (serve `collectstatic`).
 - Guida `security/guide/15_BACKUP_VPN_KPI_ASSET.md`, Centro guide, `docs/moduli/security.md`, test `assets/tests_rete_presenze.py`.
 
+### Formazione: righe sottili in Corsi doppi, Foto dei dati e Integrità dati
+- Le caselle di spunta delle tabelle compatte non hanno più l'altezza minima di 40px del portale (righe da 56 a 25px); elenco Corsi doppi su una riga (titoli e motivo accorciati con il testo intero al passaggio del mouse, «×N» al posto di «raccoglie N corsi», pulsante più basso). `components/_corsi_doppi_stili.html`, `pages/formazione_corsi_doppi.html`.
+
 ### Contatori IT: sorveglianza degli asset critici con controlli incrociati e avviso immediato
 
 - **Nuova pagina «Asset critici»** (`/contatori/asset-critici/`, voce nella barra di Contatori IT; `contatori/views_sorveglianza.py`, template `sorveglianza.html`, rotte in `contatori/urls.py`): telecamere, NVR e ogni altro asset critico controllati ogni 2 minuti con ping (solo risposte con TTL), porta TCP del servizio (es. 554 RTSP), stato SNMP del Monitor (se letto negli ultimi 15 minuti) e `ifOperStatus`/`ifAdminStatus` della porta dello switch (nome della porta o convenzione dell'inventario A0.1.12). Esito «Non raggiungibile» / «Attenzione» / «Raggiungibile»; cambio di stato dopo N giri di fila (predefinito 3, anche per asset), ripristino immediato; switch muto ≠ caduta.
