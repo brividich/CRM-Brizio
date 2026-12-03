@@ -93,16 +93,17 @@ class AccorpaCorsiDoppiTests(TestCase):
         self.assertEqual(TrainingEmployeeRecord.objects.filter(corso=self.g).count(), 2)
 
     def test_date_diverse_restano_e_si_segnalano(self):
-        gs_2029 = TrainingSession.objects.create(corso=self.g, codice_sessione="900-20290526", stato="COMPLETATA",
-                                                 data_inizio=date(2029, 5, 26), data_fine=date(2029, 5, 26))
+        vicina = date(2023, 6, 15)  # 20 giorni dopo: la stessa partecipazione scritta due volte?
+        gs_2 = TrainingSession.objects.create(corso=self.g, codice_sessione="900-20230615", stato="COMPLETATA",
+                                              data_inizio=vicina, data_fine=vicina)
         self.gs.delete()
-        self._iscritto(gs_2029, 1, data=date(2029, 5, 26))
+        self._iscritto(gs_2, 1, data=vicina)
         self._iscritto(self.hs, 1)
 
         r = accorpa_corsi_doppi(commit=True)
 
         self.assertEqual(r["record_annullati"], 0)
-        self.assertTrue(any("date diverse" in x["cosa"] for x in r["da_controllare"]))
+        self.assertTrue(any("date a meno di" in x["cosa"] for x in r["da_controllare"]))
 
     def test_import_dopo_l_accorpamento_scrive_nel_corso_raggruppato(self):
         self._iscritto(self.gs, 1)
@@ -241,8 +242,27 @@ class PropostaTests(TestCase):
         self.assertEqual(proposta("Formazione Reparto Imballaggio", "Imballaggio")[:2], ("ACCORPA", "simile"))
         self.assertEqual(proposta("OPERATIVITA' PROVA PRESSIONE", "Lavaggio Condotti")[0], "SEPARA")
         self.assertEqual(proposta("ISO 27001:2022 Risk Management", "ISO 27005:2022 Risk Management")[0], "")
-        self.assertEqual(proposta("Formazione Sicurezza Accordo Stato Regioni ASR", "Corso Aggiornamento ASR")[0], "")
-        self.assertEqual(proposta("STRUMENTI DI CONTROLLO E GRIGLIE", "Taratura Strumenti", 18)[0], "")
+        self.assertEqual(proposta("Formazione Sicurezza Accordo Stato Regioni ASR", "Corso Aggiornamento ASR")[0], "SEPARA")
+        self.assertEqual(proposta("STRUMENTI DI CONTROLLO E GRIGLIE", "Taratura Strumenti", 18)[0], "ACCORPA")
+
+    def test_proposte_affinate(self):
+        from anagrafica.services.formazione_accorpa import parole_famiglia, proposta
+
+        # Stesso corso con nomi diversi: il recurrent PART 145 è HF + FOD + PdQ.
+        self.assertEqual(proposta("Corso Recurrent (HF. FOD. PdQ)", "Recurrent Training PART 145")[0], "ACCORPA")
+        # Stesso corso di un altro anno: diventa un'edizione del raggruppato.
+        sc, cl, mot = proposta("Sessioni formative per NC anno 2026", "Sessioni formative per NC Anno 2025")
+        self.assertEqual((sc, cl), ("ACCORPA", "simile"))
+        self.assertIn("altro anno", mot)
+        self.assertEqual(proposta("Parità di Genere UNI PdR 125:2022", "Formazione UNI PdR 125")[0], "ACCORPA")
+        # Famiglia del raggruppato: «griglie» e «controllo» ricorrono nei fratelli.
+        fratelli = ["STRUMENTI DI CONTROLLO", "STRUMENTI DI CONTROLLO E GRIGLIE", "Griglie. Strumenti di Controllo",
+                    "USO STRUMENTI DI CONTROLLO E GRIGLIE", "APPLICAZIONE GRIGLIE DI CONTROLLO", "STRUMENTI DI MISURA"]
+        fam = parole_famiglia(fratelli)
+        self.assertTrue({"strumenti", "controllo", "griglie"} <= fam)
+        self.assertEqual(proposta("APPLICAZIONE GRIGLIE DI CONTROLLO", "Taratura Strumenti", 18, fam)[0], "ACCORPA")
+        # Senza parole in comune né famiglia resta «diverso».
+        self.assertEqual(proposta("Prova Pressione", "Lavaggio Condotti", 8, fam)[0], "SEPARA")
 
 
 class PaginaCorsiDoppiTests(AccorpaCorsiDoppiTests):
@@ -395,3 +415,88 @@ class FotoPerCoppiaTests(AccorpaCorsiDoppiTests):
         h2.refresh_from_db()
         self.assertEqual((self.h.stato, h2.stato), ("ATTIVO", "ATTIVO"))
         self.assertEqual(TrainingSnapshot.objects.filter(ripristinato_il__isnull=True).count(), 0)
+
+
+class PortaDietroTests(AccorpaCorsiDoppiTests):
+    """«Accorpa» porta nel raggruppato le edizioni con lezioni e presenze, unisce le edizioni dello
+    stesso giorno e sposta i contenuti del corso; le date lontane sono rinnovi veri."""
+
+    def test_edizioni_dello_stesso_giorno_si_uniscono_con_lezioni_e_presenze(self):
+        from datetime import time
+
+        from anagrafica.models_formazione import TrainingLesson, TrainingLessonAttendance
+
+        self._iscritto(self.gs, 1)
+        self._iscritto(self.hs, 1)
+        solo_h = self._iscritto(self.hs, 2)  # solo nell'edizione del gestionale
+        l_g = TrainingLesson.objects.create(sessione=self.gs, numero=1, data=D, ora_inizio=time(8), ora_fine=time(12),
+                                            argomento="Mattina")
+        TrainingLessonAttendance.objects.create(lezione=l_g, legacy_anagrafica_id=1)
+        l_h1 = TrainingLesson.objects.create(sessione=self.hs, numero=1, data=D, ora_inizio=time(8), ora_fine=time(12),
+                                             argomento="Mattina")
+        TrainingLessonAttendance.objects.create(lezione=l_h1, legacy_anagrafica_id=1)
+        TrainingLessonAttendance.objects.create(lezione=l_h1, legacy_anagrafica_id=2)
+        l_h2 = TrainingLesson.objects.create(sessione=self.hs, numero=2, data=date(2023, 5, 27), ora_inizio=time(8),
+                                             ora_fine=time(12), argomento="Secondo giorno")
+
+        r = accorpa_corsi_doppi(commit=True)
+
+        # tenuta = quella con più presenze (l'edizione del gestionale, 2 contro 1)
+        self.hs.refresh_from_db()
+        self.gs.refresh_from_db()
+        tenuta, altra = (self.hs, self.gs) if self.hs.stato != "ANNULLATA" else (self.gs, self.hs)
+        self.assertEqual(altra.stato, "ANNULLATA")
+        self.assertEqual(tenuta.corso_id, self.g.pk)
+        self.assertEqual(TrainingLesson.objects.filter(sessione=tenuta).count(), 2)
+        self.assertEqual(set(TrainingLessonAttendance.objects.filter(lezione__sessione=tenuta)
+                             .values_list("legacy_anagrafica_id", flat=True)), {1, 2})
+        solo_h.refresh_from_db()
+        self.assertEqual(solo_h.sessione_id, tenuta.pk)
+        self.assertEqual(TrainingEmployeeRecord.objects.filter(corso=self.g).count(), 2)
+        dett = r["dettaglio"][0]["edizioni"]
+        self.assertTrue(any("Unita a" in e["esito"] for e in dett))
+        self.assertTrue(all("lezioni" in e for e in dett))
+        del l_h2
+
+    def test_contenuti_del_corso_passano_al_raggruppato(self):
+        from anagrafica.models_formazione import TrainingCourseArgomento
+
+        TrainingCourseArgomento.objects.create(corso=self.h, ordine=1, argomento="Uso in sicurezza")
+        self._iscritto(self.gs, 1)
+        self._iscritto(self.hs, 1)
+
+        r = accorpa_corsi_doppi(commit=True)
+
+        self.assertEqual(TrainingCourseArgomento.objects.get().corso_id, self.g.pk)
+        self.assertEqual(r["dettaglio"][0]["contenuti"][0]["spostati"], 1)
+
+    def test_date_lontane_sono_rinnovi_veri(self):
+        s2 = TrainingSession.objects.create(corso=self.g, codice_sessione="900-20250526", stato="COMPLETATA",
+                                            data_inizio=date(2025, 5, 26), data_fine=date(2025, 5, 26))
+        self._iscritto(self.gs, 1)
+        self._iscritto(s2, 1, data=date(2025, 5, 26))
+        self._iscritto(self.hs, 1)
+
+        r = accorpa_corsi_doppi(commit=False)
+
+        self.assertEqual(r["da_controllare"], [])
+        self.assertEqual(r["ripetizioni_vere"], 1)
+
+    def test_foto_e_ripristino_riportano_lezioni_e_contenuti(self):
+        from datetime import time
+
+        from anagrafica.models_formazione import TrainingCourseArgomento, TrainingLesson, TrainingSnapshot
+        from anagrafica.services.formazione_foto import ripristina
+
+        TrainingCourseArgomento.objects.create(corso=self.h, ordine=1, argomento="Programma")
+        self._iscritto(self.gs, 1)
+        self._iscritto(self.hs, 2)
+        TrainingLesson.objects.create(sessione=self.hs, numero=1, data=D, ora_inizio=time(8), ora_fine=time(12),
+                                      argomento="Solo H")
+        accorpa_corsi_doppi(commit=True)
+        ripristina([TrainingSnapshot.objects.get().pk])
+
+        self.assertEqual(TrainingCourseArgomento.objects.get().corso_id, self.h.pk)
+        self.hs.refresh_from_db()
+        self.assertEqual((self.hs.corso_id, self.hs.stato), (self.h.pk, "COMPLETATA"))
+        self.assertEqual(TrainingLesson.objects.get(argomento="Solo H").sessione_id, self.hs.pk)

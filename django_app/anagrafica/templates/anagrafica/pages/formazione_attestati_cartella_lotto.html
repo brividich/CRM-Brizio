@@ -42,6 +42,7 @@
           <a class="ac-chip{% if not esito %} on{% endif %}" href="?">Tutti <strong>{{ lotto.totale_file }}</strong></a>
           <a class="ac-chip{% if esito == 'attestati' %} on{% endif %}" href="?esito=attestati">Attestati <strong>{{ n_attestati }}</strong></a>
           {% if n_dal_testo %}<a class="ac-chip{% if esito == 'dal_testo' %} on{% endif %}" href="?esito=dal_testo" title="Erano «Altro» dal percorso: attestati per quello che c'è scritto">Riconosciuti dal testo <strong>{{ n_dal_testo }}</strong></a>{% endif %}
+          {% if n_cartella %}<a class="ac-chip{% if esito == 'cartella' %} on{% endif %}" href="?esito=cartella" title="La cartella del file parla di un tema (antincendio, RSPP, carrelli…) che non c'entra col corso: anche quelli già caricati, da correggere nel libretto">Cartella ≠ corso <strong>{{ n_cartella }}</strong></a>{% endif %}
           {% for k, etichetta, n in esiti %}{% if n %}
           <a class="ac-chip{% if esito == k %} on{% endif %}" href="?esito={{ k }}{% if tipo %}&tipo={{ tipo }}{% endif %}">{{ etichetta }} <strong>{{ n }}</strong></a>
           {% endif %}{% endfor %}
@@ -54,6 +55,13 @@
         </form>
         {% endif %}
       </div>
+    {% if puo_modificare and not lotto.in_lavorazione and n_ricontrolla %}
+      <form method="post" class="ac-altro" data-hub-confirm="Ricontrollare i file? Le righe con la cartella che non torna col corso e quelle riconosciute dal testo tornano «Da completare»; le righe corrette a mano e quelle già caricate non cambiano.">
+        {% csrf_token %}<input type="hidden" name="torna" value="{{ request.get_full_path }}">
+        <span><strong>{{ n_ricontrolla }} file pronti per «Carica» vanno guardati prima</strong>: hanno la cartella che non torna col corso o sono riconosciuti solo dal testo. «Ricontrolla» li manda in «Da completare» finché non li confermi.</span>
+        <button class="fmd-btn" name="azione" value="ricontrolla" type="submit">Ricontrolla i file</button>
+      </form>
+    {% endif %}
       {% if n_altro_da_leggere %}
       <form method="post" class="ac-altro" data-hub-confirm="Aprire {{ n_altro_da_leggere }} file «Altro»? Diventano attestati solo quelli con «attestato», «si attesta» o «ha frequentato» nel testo; registri, test e verbali restano esclusi.">
         {% csrf_token %}
