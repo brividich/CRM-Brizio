@@ -18,6 +18,7 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - **Guardia**: se i giri si fermano per 10 minuti banner rosso ed email «Sorveglianza asset critici FERMA» (una l'ora), poi «ripartita»; comando `sorveglianza_guardia` (anche `--giro`) da pianificare in Windows, indipendente dal qcluster.
 - Schedule `contatori_sorveglianza` ogni 2 minuti (`automazioni/schedules.py`, `contatori/tasks.py`). Migrazioni `contatori 0053` (modelli `SorveglianzaAsset`, `EventoSorveglianza`, `ImpostazioniSorveglianza`) e `0054` (binding ACL: pagina = consultazione, azioni = gestione). Classi di audit in `core/audit_policy.py` e `core/audit_policy_classe_a.py`. Guide: `contatori/guida.py`, `core/guide_moduli/contenuti/contatori.py`; `hub_tools/schema_db.py`; `docs/moduli/contatori.md`, `docs/moduli/security.md`. Test `contatori/tests_sorveglianza.py`.
 - Deploy: migrazioni + «Sincronizza schedule»; poi «Prova l'allarme».
+- Popup «Modifica» al centro dello schermo e caselle allineate (`sorveglianza.html`).
 
 ### Registro accessi: letture sorvegliate, seconda copia oraria, File degli amministratori con stampe/USB e cartelle sensibili
 
