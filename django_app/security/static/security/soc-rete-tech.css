@@ -129,7 +129,7 @@
 .soc-module .tx-dot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; background: var(--c, #64748b); box-shadow: 0 0 6px var(--c, transparent); vertical-align: -1px; }
 .soc-module .tx-vchip { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; padding: 2px 7px; border-radius: 999px; border: 1px solid #334155; font: 600 10px/1.4 var(--cy-mono); color: #cbd5e1; white-space: nowrap; }
 .soc-module .tx-vchip b { width: 8px; height: 8px; border-radius: 2px; background: #475569; }
-.soc-module .tx-kpis--auto { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.soc-module .tx-kpis--auto { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
 
 /* Filtri */
 .soc-module .tx-filtri { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -139,7 +139,7 @@
 .soc-module .tx-filtri a.is-empty { opacity: 0.45; }
 
 /* Macchine e IoT: parete di schede */
-.soc-module .tx-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.soc-module .tx-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 10px; }
 .soc-module .tx-card { --t: #334155; position: relative; display: grid; gap: 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--t) 60%, #1e293b); background: linear-gradient(180deg, rgba(30, 41, 59, 0.75), rgba(11, 18, 32, 0.9)); overflow: hidden; }
 .soc-module .tx-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--t); box-shadow: 0 0 10px var(--t); }
 .soc-module .tx-card.is-ok { --t: #22c55e; }
@@ -174,7 +174,7 @@
 .soc-module .tx-matrix td.is-zero { color: #334155; font-weight: 400; }
 .soc-module .tx-matrix td.is-prevista { box-shadow: inset 0 0 0 2px rgba(34, 197, 94, 0.6); color: #4ade80; }
 .soc-module .tx-matrix td.is-fuori { box-shadow: inset 0 0 0 2px rgba(239, 68, 68, 0.75); color: #f87171; background: rgba(239, 68, 68, 0.08); }
-.soc-module .tx-segs { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.soc-module .tx-segs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; }
 .soc-module .tx-seg { display: grid; gap: 10px; align-content: start; padding: 12px; border-radius: 12px; border: 1px solid #1e293b; background: rgba(15, 23, 42, 0.6); }
 .soc-module .tx-seg header { display: flex; align-items: center; gap: 8px; font: 700 12px/1 var(--cy-mono); letter-spacing: 1px; text-transform: uppercase; color: #e2e8f0; }
 .soc-module .tx-seg header b { width: 12px; height: 12px; border-radius: 3px; background: #475569; }
@@ -200,3 +200,8 @@
 @media (prefers-reduced-motion: reduce) {
   .soc-module .tx-noc * { animation: none !important; }
 }
+
+/* Pagine di Rete e VPN sul telefono: nessun blocco più largo dello schermo (anche nella vista a tabelle). */
+.soc-module .ri-page { min-width: 0; }
+.soc-module .ri-page > * { min-width: 0; max-width: 100%; }
+.soc-module .ri-page textarea, .soc-module .ri-page input[type="text"] { max-width: 100%; box-sizing: border-box; }
