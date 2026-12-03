@@ -55,18 +55,18 @@
       <tbody>{% for r in righe %}
         <tr id="coppia-{{ r.h.pk }}" class="cdp-riga" data-cdp-apri="{{ r.h.pk }}" tabindex="0">
           <td>{% if r.scelta == "ACCORPA" %}<span class="cdp-dec cdp-dec-acc">Accorpa</span>{% elif r.scelta == "SEPARA" %}<span class="cdp-dec cdp-dec-sep">Tieni separato</span>{% else %}<span class="cdp-dec">Da decidere</span>{% endif %}
-            {% if r.scelta and r.proposta and r.scelta != r.proposta %}<br><span class="fint-badge fint-media" title="La decisione è diversa dalla proposta">≠ proposta</span>{% endif %}</td>
-          <td><strong>{{ r.h.codice }}</strong> · {{ r.h.titolo|truncatechars:70 }}</td>
+            {% if r.scelta and r.proposta and r.scelta != r.proposta %} <span class="fint-badge fint-media" title="La decisione è diversa dalla proposta">≠ proposta</span>{% endif %}</td>
+          <td title="{{ r.h.titolo }}"><strong>{{ r.h.codice }}</strong> · {{ r.h.titolo|truncatechars:40 }}</td>
           <td class="cdp-freccia">⇄</td>
-          <td><strong>{{ r.g.codice }}</strong> · {{ r.g.titolo|truncatechars:70 }}{% if r.n_nel_raggruppato > 1 %}<br><span class="fmd-muted" style="font-size:12px;">raccoglie {{ r.n_nel_raggruppato }} corsi del gestionale</span>{% endif %}</td>
-          <td><span class="cdp-prop cdp-prop-{{ r.classe }}">{% if r.proposta == "ACCORPA" %}Accorpa{% elif r.proposta == "SEPARA" %}Tieni separato{% else %}Da guardare{% endif %}</span><br><span class="fmd-muted" style="font-size:12px;">{{ r.motivo }}</span></td>
+          <td title="{{ r.g.titolo }}{% if r.n_nel_raggruppato > 1 %} — raccoglie {{ r.n_nel_raggruppato }} corsi del gestionale{% endif %}"><strong>{{ r.g.codice }}</strong> · {{ r.g.titolo|truncatechars:32 }}{% if r.n_nel_raggruppato > 1 %} <span class="cdp-n">×{{ r.n_nel_raggruppato }}</span>{% endif %}</td>
+          <td><span class="cdp-prop cdp-prop-{{ r.classe }}">{% if r.proposta == "ACCORPA" %}Accorpa{% elif r.proposta == "SEPARA" %}Tieni separato{% else %}Da guardare{% endif %}</span> <span class="fmd-muted cdp-motivo" title="{{ r.motivo }}">{{ r.motivo|truncatechars:32 }}</span></td>
           <td class="n">{{ r.ed_h }} + {{ r.ed_copie }}</td>
           <td class="n">{{ r.comp_h }} + {{ r.comp_copie }}</td>
           <td class="n"><strong>{{ r.doppi }}</strong></td>
           <td><button type="button" class="fmd-btn fmd-btn-ghost cdp-btn-mini" data-cdp-apri="{{ r.h.pk }}">Prima → dopo</button></td>
         </tr>{% endfor %}</tbody>
     </table></div>
-    <p class="fmd-muted" style="font-size:12px;margin:8px 0 0;">Edizioni e completamenti: «del corso del gestionale + copie nel corso raggruppato». Doppi: stessa persona, stessa data in tutte e due. In cima le coppie con i titoli più diversi.</p>
+    <p class="fmd-muted" style="font-size:12px;margin:8px 0 0;">×N: il corso raggruppato raccoglie N corsi del gestionale. Passa sopra un titolo o un motivo per leggerlo intero. Edizioni e completamenti: «del corso del gestionale + copie nel corso raggruppato». Doppi: stessa persona, stessa data in tutte e due. In cima le coppie con i titoli più diversi.</p>
     {% else %}
     <p class="fmd-muted" style="margin:8px 0;">Nessuna coppia {% if filtro != "tutte" %}in «{% for k, etichetta, n in filtri %}{% if k == filtro %}{{ etichetta }}{% endif %}{% endfor %}»{% endif %}{% if q %} per «{{ q }}»{% endif %}.</p>
     {% endif %}
