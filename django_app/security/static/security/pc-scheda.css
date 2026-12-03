@@ -426,6 +426,9 @@ body.theme-dark .soc-module .pcs-tl-body a, body.theme-dark .soc-module .pcs-tl-
 .soc-module .pcs-field { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .soc-module .pcs-field > span, .soc-module .pcs-field legend { font-weight: 600; padding: 0; margin-bottom: 2px; }
 .soc-module .pcs-field small { color: var(--text-mid); }
+.soc-module .pcs-field input[type="text"] { width: min(100%, 280px); padding: 6px 8px; border-radius: 8px; border: 1px solid var(--pcs-line); background: var(--pcs-card); color: var(--text); font: inherit; }
+.soc-module .pcs-field label input[type="text"] { display: inline-block; width: 200px; margin: 0 4px; padding: 3px 8px; }
+.soc-module .pcs-field label input[type="checkbox"] { width: auto; height: auto; margin: 0; padding: 0; align-self: center; }
 .soc-module .pcs-field input[type="date"] { width: max-content; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--pcs-line); background: var(--pcs-card); color: var(--text); font: inherit; }
 .soc-module .pcs-field label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; min-height: 0; padding: 2px 0; line-height: 1.4; font-weight: 400; cursor: pointer; }
 .soc-module .pcs-field label input[type="radio"] { width: auto; height: auto; margin: 0; padding: 0; align-self: center; }
