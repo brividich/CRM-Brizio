@@ -172,6 +172,15 @@ Sotto la ricerca, i pulsanti **Che cos'è** filtrano per tipo; il riquadro **Tip
 
 Sotto ci sono **Cosa è cambiato oggi** (le 100 voci più recenti) e gli **Switch**: porte con un dispositivo su porte totali (dalla scheda dello switch), VLAN viste e sconosciuti.
 
+
+### Vista tecnica
+
+In alto a destra **Tabelle | Vista tecnica** cambia il modo di vedere la pagina; la scelta resta salvata per te. Dati, numeri e regole sono gli stessi.
+
+- **Armadio di rete**: ogni switch disegnato con le sue porte (dispari sopra, pari sotto; negli stack un pannello per membro). Il LED dice lo stato: azzurro = dispositivo noto, rosso lampeggiante = sconosciuto, arancione = stesso MAC su due porte, giallo = VLAN sbagliata, viola = porta verso altri switch o access point (più di 3 MAC), spento = libera. La barretta sotto la porta ha il colore della VLAN. Passa sopra una porta per vedere chi c'è; il clic apre l'asset oppure Indirizzi IP filtrato su quel MAC.
+- **Flusso**: l'ultima lettura degli switch (SCAN) e i cambiamenti di oggi, dal più recente: NEW = nuovo, MOVE = cambiato porta, DUP = stesso MAC su due porte, LOST = sparito, VLAN = nella VLAN sbagliata. Sono gli stessi della tabella «Cosa è cambiato oggi» (al massimo 100).
+- **Mappa VLAN**: un quadratino per ogni dispositivo collegato, colorato per tipo; lampeggiano gli sconosciuti, i doppi e i fuori VLAN.
+
 ## Macchine e IoT
 
 **Dispositivi › Rete e VPN › Macchine e IoT** elenca macchine di produzione, macchine di misura (CMM), telecamere e lettori badge visti sugli switch negli ultimi **30 giorni** o dichiarati negli asset (punto rete o indirizzo collegato). Il tipo viene da «Che cos'è».

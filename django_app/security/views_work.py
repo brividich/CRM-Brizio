@@ -764,7 +764,25 @@ def rete_adesso(request):
     if request.method == "POST":
         views_rete.azione_riga(request)
         return redirect(request.get_full_path())
-    return render(request, "security/rete_adesso.html", {**pagina_adesso(), **_rete_contesto(request)})
+    vista = _vista_rete_adesso(request)
+    return render(request, "security/rete_adesso.html", {
+        **pagina_adesso(con_tecnica=vista == "tecnica"), **_rete_contesto(request), "vista": vista})
+
+
+def _vista_rete_adesso(request) -> str:
+    """«Tabelle» o «Vista tecnica»: ``?vista=`` la cambia e la ricorda per la persona (``home_prefs``)."""
+    from assets.services.rete_presenze import CHIAVE_VISTA, VISTE_ADESSO
+    from core.models import UserUiPreference
+
+    chiesta = request.GET.get("vista", "")
+    pref = UserUiPreference.objects.filter(user=request.user).first()
+    salvata = ((pref.home_prefs or {}).get(CHIAVE_VISTA) if pref else "") or VISTE_ADESSO[0]
+    if chiesta in VISTE_ADESSO and chiesta != salvata:
+        pref = pref or UserUiPreference(user=request.user)
+        pref.home_prefs = {**(pref.home_prefs or {}), CHIAVE_VISTA: chiesta}
+        pref.save()
+        return chiesta
+    return salvata if salvata in VISTE_ADESSO else VISTE_ADESSO[0]
 
 
 def rete_macchine(request):

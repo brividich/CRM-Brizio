@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC › In rete adesso: Vista tecnica
+- `assets/services/rete_presenze.py`: `vista_tecnica` (armadio di rete con le porte d'accesso per switch e membro dello stack, uplink oltre 3 MAC, colori VLAN, mappa VLAN, flusso SCAN/NEW/MOVE/DUP/LOST/VLAN dagli stessi eventi della tabella), `pagina_adesso(con_tecnica=)`.
+- `security/views_work.py`: interruttore «Tabelle | Vista tecnica» (`?vista=`), scelta salvata per persona in `UserUiPreference.home_prefs`.
+- `security/templates/security/rete_adesso.html`, `partials/rete_tecnica.html`, `partials/rete_tecnica_porta.html`, `security/static/security/soc-rete-tech.css` (nuovo: serve `collectstatic`).
+- Guida `security/guide/15_BACKUP_VPN_KPI_ASSET.md`, Centro guide `core/guide_moduli/contenuti/security.py`, `docs/moduli/security.md`, test `assets/tests_rete_presenze.py`.
+
 ### SOC › Rete e VPN: In rete adesso, Che cos'è, Macchine e IoT, VLAN
 - Nuove pagine in Dispositivi › Rete e VPN (`security/views_work.py`, `security/templates/security/rete_adesso.html`, `rete_macchine.html`, `rete_vlan.html`, `partials/rete_dispositivo.html`, `security/urls_hub.py`, `security/templatetags/security_config_nav.py`, `security_help.py`): chi è collegato alle porte degli switch adesso, nuovi, sconosciuti, cambi di porta, stesso MAC su due porte, macchine sparite; macchine, CMM, telecamere e lettori con stato e VLAN; dispositivi nella VLAN sbagliata con «Dove deve stare ogni tipo». Il portale vede e segnala, non blocca.
 - «Che cos'è» in Indirizzi IP (Asset e SOC): tipo probabile dalla categoria dell'asset, Intune/WatchGuard, produttore del MAC (elenco IEEE nel portale `assets/data/oui.tsv.gz`, senza internet) o MAC privato; filtro, riquadro «Tipo da riconoscere», correzione a mano per MAC (`assets/views_rete.py`, `assets/services/rete_windows.py`, `assets/templates/assets/partials/rete_indirizzi_corpo.html`, `rete_cosa.html`, `rete_stile.html`).

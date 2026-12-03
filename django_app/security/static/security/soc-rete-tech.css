@@ -1,0 +1,139 @@
+/* SOC › In rete adesso › Vista tecnica: armadio di rete, flusso, mappa VLAN.
+   Pannello sempre scuro (come un armadio vero), in tema chiaro e scuro. Token --cy-* da soc-cyber.css. */
+
+.soc-module .tx-vista { display: inline-flex; align-self: flex-end; margin-left: auto; border: 1px solid var(--border, #dbe3ef); border-radius: 999px; overflow: hidden; font: 600 12px/1 var(--cy-mono); }
+.soc-module .tx-vista a { padding: 8px 14px; color: var(--text); text-decoration: none; }
+.soc-module .tx-vista a.is-on { background: #0b1220; color: #22d3ee; }
+.soc-module .tx-vista a:focus-visible { outline: 2px solid var(--cy-cyan); outline-offset: -2px; }
+
+.soc-module .tx-noc {
+  display: grid; gap: 14px; padding: 16px; border-radius: 16px; color: #cbd5e1; border: 1px solid #1e293b;
+  background: radial-gradient(1200px 300px at 20% 0%, rgba(34, 211, 238, 0.10), transparent), linear-gradient(180deg, #0b1220, #060b16);
+}
+.soc-module .tx-noc a { color: inherit; }
+.soc-module .tx-noc, .soc-module .tx-noc section, .soc-module .tx-rack, .soc-module .tx-face, .soc-module .tx-split > * { min-width: 0; max-width: 100%; }
+.soc-module .tx-h { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 10px; font: 700 11px/1.3 var(--cy-mono); letter-spacing: 1.4px; text-transform: uppercase; color: #7dd3fc; }
+.soc-module .tx-h small { color: #64748b; letter-spacing: 0.6px; }
+.soc-module .tx-note { margin: 6px 0 0; font: 11px/1.5 var(--cy-mono); color: #64748b; }
+
+/* Numeri */
+.soc-module .tx-kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.soc-module .tx-kpi { --t: #22d3ee; position: relative; overflow: hidden; padding: 10px 12px; border-radius: 12px; border: 1px solid #1e293b; background: rgba(15, 23, 42, 0.7); }
+.soc-module .tx-kpi::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--t); box-shadow: 0 0 10px var(--t); }
+.soc-module .tx-kpi--warn { --t: #f59e0b; }
+.soc-module .tx-kpi--danger { --t: #ef4444; }
+.soc-module .tx-kpi.is-zero { --t: #475569; }
+.soc-module .tx-kpi b { display: block; font: 700 28px/1 var(--cy-mono); color: var(--t); text-shadow: 0 0 12px color-mix(in srgb, var(--t) 40%, transparent); }
+.soc-module .tx-kpi.is-zero b { color: #94a3b8; text-shadow: none; }
+.soc-module .tx-kpi span { font: 600 10.5px/1.3 var(--cy-mono); text-transform: uppercase; letter-spacing: 0.8px; color: #94a3b8; }
+
+/* Armadio e switch */
+.soc-module .tx-rack { display: grid; gap: 10px; padding: 12px; border-radius: 12px; border: 1px solid #1e293b; background: repeating-linear-gradient(90deg, #0f172a 0 2px, #0b1220 2px 6px); }
+.soc-module .tx-face { position: relative; padding: 12px 24px 10px; border-radius: 10px; border: 1px solid #334155; background: linear-gradient(180deg, #1e293b, #0b1220); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 24px rgba(2, 6, 23, 0.35); }
+.soc-module .tx-face::before, .soc-module .tx-face::after { content: ""; position: absolute; top: 50%; width: 10px; height: 26px; margin-top: -13px; border-radius: 3px; background: #475569; }
+.soc-module .tx-face::before { left: 6px; }
+.soc-module .tx-face::after { right: 6px; }
+.soc-module .tx-face-id { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.soc-module .tx-face-id strong { font: 700 13px/1 var(--cy-mono); color: #f1f5f9; letter-spacing: 0.08em; text-transform: uppercase; }
+.soc-module .tx-face-id small { font: 11px/1 var(--cy-mono); color: #94a3b8; }
+.soc-module .tx-led { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #64748b; }
+.soc-module .tx-led.is-ok { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+.soc-module .tx-led.is-bad { background: #ef4444; box-shadow: 0 0 8px #ef4444; animation: tx-blink 1.2s steps(2, start) infinite; }
+.soc-module .tx-pan { display: flex; gap: 12px; align-items: center; overflow-x: auto; padding-bottom: 4px; }
+.soc-module .tx-pan + .tx-pan { margin-top: 8px; }
+.soc-module .tx-pan-t { flex: none; width: 74px; font: 600 10px/1.3 var(--cy-mono); color: #64748b; }
+.soc-module .tx-ports { display: flex; gap: 5px; }
+.soc-module .tx-col { display: grid; gap: 6px; }
+
+/* Porta: LED, presa, barretta VLAN, numero */
+.soc-module .tx-port { --b: #475569; --l: #1e293b; display: grid; justify-items: center; gap: 2px; width: 27px; text-decoration: none; color: #94a3b8; }
+.soc-module .tx-port i { display: block; font-style: normal; }
+.soc-module .tx-port .led { width: 5px; height: 5px; border-radius: 50%; background: var(--l); }
+.soc-module .tx-port .jack { position: relative; width: 24px; height: 18px; border-radius: 3px; background: #020617; border: 2px solid var(--b); box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.6); transition: transform 0.12s; }
+.soc-module .tx-port .jack::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: -2px; height: 5px; background: #020617; border: 2px solid var(--b); border-top: 0; }
+.soc-module .tx-port .vb { width: 20px; height: 3px; border-radius: 2px; background: #1e293b; }
+.soc-module .tx-port span { font: 600 9px/1 var(--cy-mono); }
+.soc-module .tx-port.is-on { --b: #22d3ee; --l: #22c55e; }
+.soc-module .tx-port.is-ignoto { --b: #ef4444; --l: #ef4444; }
+.soc-module .tx-port.is-doppio { --b: #f97316; --l: #f97316; }
+.soc-module .tx-port.is-fuori { --b: #facc15; --l: #facc15; }
+.soc-module .tx-port.is-uplink { --b: #6366f1; --l: #6366f1; }
+.soc-module .tx-port:not(.is-off) .jack { box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.6), 0 0 10px color-mix(in srgb, var(--b) 55%, transparent); }
+.soc-module .tx-port:not(.is-off) .led { box-shadow: 0 0 6px var(--l); }
+.soc-module .tx-port.is-on .led { animation: tx-blink 1.4s steps(2, start) infinite; }
+.soc-module .tx-port.is-ignoto .led { animation: tx-blink 0.8s steps(2, start) infinite; }
+.soc-module a.tx-port:hover { color: #f8fafc; }
+.soc-module a.tx-port:hover .jack { transform: translateY(-1px); border-color: #e2e8f0; }
+.soc-module a.tx-port:focus-visible { outline: 2px solid #22d3ee; outline-offset: 2px; border-radius: 4px; }
+@keyframes tx-blink { to { opacity: 0.35; } }
+
+/* Colori VLAN (barretta, mappa, legenda) */
+.soc-module .tx-v0 { background: #3b82f6 !important; }
+.soc-module .tx-v1 { background: #a855f7 !important; }
+.soc-module .tx-v2 { background: #14b8a6 !important; }
+.soc-module .tx-v3 { background: #eab308 !important; }
+.soc-module .tx-v4 { background: #ec4899 !important; }
+.soc-module .tx-v5 { background: #84cc16 !important; }
+.soc-module .tx-v6 { background: #f97316 !important; }
+.soc-module .tx-v7 { background: #06b6d4 !important; }
+
+/* Legenda */
+.soc-module .tx-leg { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 10px; font: 600 11px/1.3 var(--cy-mono); color: #94a3b8; }
+.soc-module .tx-leg i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; border-radius: 2px; border: 2px solid #475569; background: #020617; }
+.soc-module .tx-leg i.is-on { border-color: #22d3ee; }
+.soc-module .tx-leg i.is-ignoto { border-color: #ef4444; }
+.soc-module .tx-leg i.is-doppio { border-color: #f97316; }
+.soc-module .tx-leg i.is-fuori { border-color: #facc15; }
+.soc-module .tx-leg i.is-uplink { border-color: #6366f1; }
+.soc-module .tx-leg-vlan { margin-left: auto; }
+.soc-module .tx-leg b { display: inline-block; width: 10px; height: 10px; margin: 0 4px 0 8px; vertical-align: -1px; border-radius: 2px; }
+.soc-module .tx-chip { display: inline-block; padding: 2px 6px; border-radius: 6px; border: 1px solid #334155; color: #cbd5e1; }
+.soc-module .tx-chip--ignoto, .soc-module .tx-chip--doppio { border-color: #ef4444; }
+.soc-module .tx-chip--fuori { border-color: #facc15; }
+
+/* Flusso */
+.soc-module .tx-split { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; }
+.soc-module .tx-term { min-height: 250px; max-height: 440px; overflow: auto; padding: 12px 14px; border-radius: 12px; border: 1px solid #1e293b; background: #020617; font: 12px/1.65 var(--cy-mono); color: #94a3b8; box-shadow: inset 0 0 30px rgba(34, 211, 238, 0.05); }
+.soc-module .tx-term .l { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.soc-module .tx-term .t { color: #475569; }
+.soc-module .tx-term .k { display: inline-block; min-width: 46px; font-weight: 700; }
+.soc-module .tx-term .ok { color: #22c55e; }
+.soc-module .tx-term .warn { color: #f59e0b; }
+.soc-module .tx-term .bad { color: #ef4444; }
+.soc-module .tx-term .cy { color: #22d3ee; }
+.soc-module .tx-term .mu { color: #64748b; }
+.soc-module .tx-term .cur { display: inline-block; width: 8px; height: 14px; vertical-align: -2px; background: #22d3ee; animation: tx-blink 1s steps(2, start) infinite; }
+
+/* Mappa VLAN */
+.soc-module .tx-vlan { display: grid; gap: 10px; }
+.soc-module .tx-vgrp { padding: 10px; border-radius: 12px; border: 1px solid #1e293b; background: rgba(15, 23, 42, 0.6); }
+.soc-module .tx-vgrp h4 { display: flex; gap: 8px; align-items: center; margin: 0 0 8px; font: 700 11px/1 var(--cy-mono); letter-spacing: 1px; text-transform: uppercase; color: #e2e8f0; }
+.soc-module .tx-vgrp h4 b { width: 10px; height: 10px; border-radius: 2px; background: #475569; }
+.soc-module .tx-vgrp h4 small { margin-left: auto; color: #64748b; }
+.soc-module .tx-cells { display: flex; flex-wrap: wrap; gap: 4px; }
+.soc-module .tx-cell { --c: #64748b; width: 16px; height: 16px; border-radius: 3px; background: color-mix(in srgb, var(--c) 30%, #0b1220); border: 1px solid color-mix(in srgb, var(--c) 70%, #0b1220); }
+.soc-module .tx-cell:hover, .soc-module .tx-cell:focus-visible { outline: 2px solid #e2e8f0; outline-offset: 1px; }
+.soc-module .tx-cell.is-bad { --c: #ef4444; box-shadow: 0 0 8px var(--c); animation: cy-breathe 1.6s ease-in-out infinite; }
+.soc-module .tx-cell.is-fuori { --c: #facc15; box-shadow: 0 0 8px var(--c); animation: cy-breathe 1.6s ease-in-out infinite; }
+.soc-module .tx-t-pc, .soc-module .tx-t-server { --c: #38bdf8; }
+.soc-module .tx-t-macchina, .soc-module .tx-t-misura { --c: #a855f7; }
+.soc-module .tx-t-telecamera, .soc-module .tx-t-lettore { --c: #14b8a6; }
+.soc-module .tx-t-stampante { --c: #94a3b8; }
+.soc-module .tx-t-telefono_ip, .soc-module .tx-t-rete, .soc-module .tx-t-mobile, .soc-module .tx-t-altro { --c: #eab308; }
+.soc-module .tx-leg i[class*="tx-t-"] { border-color: var(--c); background: var(--c); }
+.soc-module .tx-vlan .tx-leg i.is-ignoto { background: #ef4444; }
+.soc-module .tx-vlan .tx-leg i.is-fuori { background: #facc15; }
+
+@media (max-width: 1100px) {
+  .soc-module .tx-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .soc-module .tx-split { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .soc-module .tx-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .soc-module .tx-face { padding: 10px 18px 8px; }
+  .soc-module .tx-pan { flex-direction: column; align-items: flex-start; }
+  .soc-module .tx-term .l { white-space: normal; overflow-wrap: anywhere; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .soc-module .tx-noc * { animation: none !important; }
+}
