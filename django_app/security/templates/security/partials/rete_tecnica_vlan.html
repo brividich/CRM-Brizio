@@ -1,0 +1,43 @@
+{% comment %}Vista tecnica di «VLAN»: matrice tipo × VLAN e un segmento per VLAN, stessi dati delle schede.{% endcomment %}
+<div class="tx-noc">
+  {% if matrice %}
+  <section aria-label="Tipi per VLAN">
+    <p class="tx-h">Tipi per VLAN <small>dispositivi collegati ora · bordo verde = VLAN prevista · rosso = fuori posto</small></p>
+    <div class="tx-matrix-wrap"><table class="tx-matrix" data-fm-table-skip="1">
+      <thead><tr><th scope="col">Tipo</th>{% for c in colonne %}<th scope="col"><b class="tx-v{{ c.vc }}"></b>{% if c.vlan is None %}non letta{% else %}{{ c.vlan }}{% endif %}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for r in matrice %}
+        <tr><th scope="row"><span class="tx-dot tx-t-{{ r.tipo }}"></span>{{ r.etichetta }}</th>
+          {% for c in r.celle %}<td class="{% if c.fuori %}is-fuori{% elif c.prevista %}is-prevista{% endif %}{% if not c.n %} is-zero{% endif %}">{% if c.n %}{{ c.n }}{% else %}·{% endif %}</td>{% endfor %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  {% endif %}
+
+  <div class="tx-segs">
+    {% for v in vlan %}
+    <section class="tx-seg" aria-label="VLAN {{ v.numero }}">
+      <header><b class="tx-v{{ v.vc }}"></b><span>{% if v.numero is None %}VLAN non letta{% else %}VLAN {{ v.numero }}{% if v.nome %} · {{ v.nome }}{% endif %}{% endif %}</span><strong>{{ v.n }}</strong></header>
+      <div class="tx-bar" role="img" aria-label="{% for b in v.barra %}{{ b.n }} {{ b.etichetta }}{% if not forloop.last %}, {% endif %}{% endfor %}">
+        {% for b in v.barra %}<i class="tx-t-{{ b.tipo }}" style="width:{{ b.perc|stringformat:'s' }}%" title="{{ b.n }} · {{ b.etichetta }}"></i>{% endfor %}
+      </div>
+      <p class="tx-comp">{% for b in v.barra %}<span><i class="tx-dot tx-t-{{ b.tipo }}"></i>{{ b.n }} {{ b.etichetta }}</span>{% endfor %}</p>
+      <div class="tx-cells">
+        {% for d in v.dispositivi %}<a class="tx-cell tx-t-{{ d.tipo }}{% if d.sconosciuto or d.doppio %} is-bad{% elif d.fuori_posto %} is-fuori{% endif %}" href="{% if d.asset %}{% url 'assets:asset_view' d.asset.pk %}{% else %}{% url 'security:rete_indirizzi' %}?q={{ d.mac }}{% endif %}" title="{{ d.nome|default:d.mac }} · {{ d.etichetta }}{% if d.porta %} · {{ d.switch }} {{ d.porta }}{% endif %}"></a>{% endfor %}
+      </div>
+      <div class="tx-term tx-term--mini">
+        {% for d in v.fuori %}<div class="l"><span class="k bad">VLAN</span> <span class="bad">{{ d.mac }}</span> {% if d.nome %}{{ d.nome }} {% endif %}<span class="mu">[{{ d.etichetta }}]</span> {{ d.switch }} {{ d.porta }} → prevista {{ d.vlan_previste|join:", " }}</div>
+        {% empty %}<div class="l">{% if regole.tipi %}<span class="k ok">OK</span> nessuno fuori posto{% else %}<span class="k mu">OFF</span> nessuna VLAN prevista: controllo spento{% endif %}</div>{% endfor %}
+      </div>
+    </section>
+    {% empty %}
+    <p class="tx-note">Nessuna VLAN: la tabella MAC degli switch non è ancora stata letta o gli switch non danno la VLAN (BRIDGE-MIB classico).</p>
+    {% endfor %}
+  </div>
+  <div class="tx-leg">
+    <span><i class="tx-t-pc"></i>PC e server</span><span><i class="tx-t-macchina"></i>Macchina e CMM</span><span><i class="tx-t-telecamera"></i>Telecamera e lettore</span>
+    <span><i class="tx-t-stampante"></i>Stampante</span><span><i class="tx-t-altro"></i>Altro</span><span><i class="tx-t-sconosciuto"></i>Da riconoscere</span>
+  </div>
+</div>

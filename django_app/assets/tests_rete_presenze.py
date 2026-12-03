@@ -177,6 +177,24 @@ class PagineTests(TestCase):
         self.assertIsNone(resp.context["tecnica"])
         self.assertContains(resp, "Cosa è cambiato oggi")
 
+    def test_vista_tecnica_macchine_e_vlan(self):
+        rp.salva_regole_vlan({"vlan_macchina": "13", "vlan_telecamera": "1", "nomi_vlan": "13 = Produzione"}, self.admin)
+        resp = self.client.get(reverse("security:rete_macchine") + "?vista=tecnica&f=telecamera")
+        self.assertContains(resp, 'class="tx-card is-danger"')  # telecamera in VLAN 23, prevista 1
+        self.assertContains(resp, "&amp;f=telecamera")  # l'interruttore tiene il filtro
+        self.assertEqual([g["tipo"] for g in resp.context["gruppi"]], ["telecamera"])
+        resp = self.client.get(reverse("security:rete_vlan"))  # la scelta vale anche qui
+        self.assertContains(resp, "Tipi per VLAN")
+        self.assertContains(resp, "Dove deve stare ogni tipo")  # le regole restano in tutte e due le viste
+        righe = {r["tipo"]: r for r in resp.context["matrice"]}
+        cella = {c["vlan"]: c for c in righe["telecamera"]["celle"]}[23]
+        self.assertEqual((cella["n"], cella["fuori"], cella["prevista"]), (1, True, False))
+        cella = {c["vlan"]: c for c in righe["macchina"]["celle"]}[13]
+        self.assertEqual((cella["n"], cella["fuori"], cella["prevista"]), (1, False, True))
+        colori = rp.colori_vlan()
+        self.assertEqual(sorted(colori), [1, 13, 23])
+        self.assertEqual({v["numero"]: v["vc"] for v in resp.context["vlan"]}, colori)  # stesso colore ovunque
+
     def test_macchine_e_iot(self):
         resp = self.client.get(reverse("security:rete_macchine"))
         self.assertContains(resp, "Tornio sintetico")

@@ -1,0 +1,5 @@
+{% comment %}Interruttore «Tabelle | Vista tecnica» delle pagine di Rete e VPN (scelta salvata per persona, vale per tutte).{% endcomment %}
+<nav class="tx-vista" aria-label="Come vedere la pagina">
+  <a href="?vista=tabelle{% if filtro and filtro != 'tutte' %}&amp;f={{ filtro }}{% endif %}"{% if vista != "tecnica" %} class="is-on" aria-current="page"{% endif %}>Tabelle</a>
+  <a href="?vista=tecnica{% if filtro and filtro != 'tutte' %}&amp;f={{ filtro }}{% endif %}"{% if vista == "tecnica" %} class="is-on" aria-current="page"{% endif %}>Vista tecnica</a>
+</nav>

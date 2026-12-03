@@ -120,9 +120,72 @@
 .soc-module .tx-t-telecamera, .soc-module .tx-t-lettore { --c: #14b8a6; }
 .soc-module .tx-t-stampante { --c: #94a3b8; }
 .soc-module .tx-t-telefono_ip, .soc-module .tx-t-rete, .soc-module .tx-t-mobile, .soc-module .tx-t-altro { --c: #eab308; }
+.soc-module .tx-t-sconosciuto { --c: #f87171; }
 .soc-module .tx-leg i[class*="tx-t-"] { border-color: var(--c); background: var(--c); }
 .soc-module .tx-vlan .tx-leg i.is-ignoto { background: #ef4444; }
 .soc-module .tx-vlan .tx-leg i.is-fuori { background: #facc15; }
+
+/* Pallino di tipo, chip VLAN */
+.soc-module .tx-dot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; background: var(--c, #64748b); box-shadow: 0 0 6px var(--c, transparent); vertical-align: -1px; }
+.soc-module .tx-vchip { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; padding: 2px 7px; border-radius: 999px; border: 1px solid #334155; font: 600 10px/1.4 var(--cy-mono); color: #cbd5e1; white-space: nowrap; }
+.soc-module .tx-vchip b { width: 8px; height: 8px; border-radius: 2px; background: #475569; }
+.soc-module .tx-kpis--auto { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+
+/* Filtri */
+.soc-module .tx-filtri { display: flex; flex-wrap: wrap; gap: 6px; }
+.soc-module .tx-filtri a { padding: 6px 11px; border-radius: 999px; border: 1px solid #1e293b; background: rgba(15, 23, 42, 0.7); color: #94a3b8; font: 600 11px/1 var(--cy-mono); text-decoration: none; }
+.soc-module .tx-filtri a b { margin-left: 4px; color: #e2e8f0; }
+.soc-module .tx-filtri a.is-on { border-color: #22d3ee; color: #22d3ee; box-shadow: 0 0 10px rgba(34, 211, 238, 0.25); }
+.soc-module .tx-filtri a.is-empty { opacity: 0.45; }
+
+/* Macchine e IoT: parete di schede */
+.soc-module .tx-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.soc-module .tx-card { --t: #334155; position: relative; display: grid; gap: 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--t) 60%, #1e293b); background: linear-gradient(180deg, rgba(30, 41, 59, 0.75), rgba(11, 18, 32, 0.9)); overflow: hidden; }
+.soc-module .tx-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--t); box-shadow: 0 0 10px var(--t); }
+.soc-module .tx-card.is-ok { --t: #22c55e; }
+.soc-module .tx-card.is-warn { --t: #f59e0b; }
+.soc-module .tx-card.is-danger { --t: #ef4444; box-shadow: 0 0 18px rgba(239, 68, 68, 0.18); }
+.soc-module .tx-card.is-muted { --t: #475569; }
+.soc-module .tx-card header { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.soc-module .tx-card header a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
+.soc-module .tx-card header strong { font: 700 12.5px/1.2 var(--cy-mono); color: #f1f5f9; }
+.soc-module .tx-card header a:hover strong { color: #22d3ee; }
+.soc-module .tx-card dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; font: 11px/1.45 var(--cy-mono); }
+.soc-module .tx-card dt { color: #64748b; text-transform: uppercase; font-size: 9.5px; letter-spacing: 0.7px; line-height: 1.75; }
+.soc-module .tx-card dd { margin: 0; color: #cbd5e1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soc-module .tx-card footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-top: 6px; border-top: 1px dashed #1e293b; font: 600 11px/1.3 var(--cy-mono); }
+.soc-module .tx-stato { color: var(--t); }
+.soc-module .tx-card.is-muted .tx-stato { color: #94a3b8; }
+.soc-module .tx-mu { color: #64748b; }
+.soc-module .tx-bad { color: #f87171; }
+.soc-module .tx-btn { margin-left: auto; padding: 4px 9px; border-radius: 7px; border: 1px solid #22d3ee; color: #22d3ee !important; text-decoration: none; }
+.soc-module .tx-btn:hover { background: rgba(34, 211, 238, 0.12); }
+.soc-module .tx-led.is-warn { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
+
+/* VLAN: matrice e segmenti */
+.soc-module .tx-matrix-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid #1e293b; }
+.soc-module .tx-matrix { width: 100%; border-collapse: collapse; font: 12px/1 var(--cy-mono); color: #cbd5e1; background: rgba(2, 6, 23, 0.6); }
+.soc-module .tx-matrix th, .soc-module .tx-matrix td { padding: 8px 10px; border-bottom: 1px solid #111c2e; text-align: center; white-space: nowrap; }
+.soc-module .tx-matrix thead th { color: #7dd3fc; font-size: 10.5px; letter-spacing: 0.8px; text-transform: uppercase; background: rgba(15, 23, 42, 0.9); }
+.soc-module .tx-matrix thead th b { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 2px; background: #475569; vertical-align: -1px; }
+.soc-module .tx-matrix tbody th, .soc-module .tx-matrix thead th:first-child { width: 1%; padding-right: 28px; text-align: left; }
+.soc-module .tx-matrix tbody th { font-weight: 600; color: #e2e8f0; }
+.soc-module .tx-matrix td { font-weight: 700; font-size: 13px; }
+.soc-module .tx-matrix td.is-zero { color: #334155; font-weight: 400; }
+.soc-module .tx-matrix td.is-prevista { box-shadow: inset 0 0 0 2px rgba(34, 197, 94, 0.6); color: #4ade80; }
+.soc-module .tx-matrix td.is-fuori { box-shadow: inset 0 0 0 2px rgba(239, 68, 68, 0.75); color: #f87171; background: rgba(239, 68, 68, 0.08); }
+.soc-module .tx-segs { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.soc-module .tx-seg { display: grid; gap: 10px; align-content: start; padding: 12px; border-radius: 12px; border: 1px solid #1e293b; background: rgba(15, 23, 42, 0.6); }
+.soc-module .tx-seg header { display: flex; align-items: center; gap: 8px; font: 700 12px/1 var(--cy-mono); letter-spacing: 1px; text-transform: uppercase; color: #e2e8f0; }
+.soc-module .tx-seg header b { width: 12px; height: 12px; border-radius: 3px; background: #475569; }
+.soc-module .tx-seg header strong { margin-left: auto; font-size: 24px; letter-spacing: 0; color: #22d3ee; text-shadow: 0 0 12px rgba(34, 211, 238, 0.35); }
+.soc-module .tx-bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: #0b1220; }
+.soc-module .tx-bar i { display: block; height: 100%; background: var(--c); box-shadow: 0 0 8px var(--c); }
+.soc-module .tx-bar i + i { border-left: 1px solid #020617; }
+.soc-module .tx-comp { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; font: 11px/1.3 var(--cy-mono); color: #94a3b8; }
+.soc-module .tx-comp .tx-dot { width: 8px; height: 8px; margin-right: 4px; }
+.soc-module .tx-term--mini { min-height: 0; max-height: 160px; padding: 8px 10px; font-size: 11px; }
+.soc-module .tx-term--mini .l { white-space: normal; overflow-wrap: anywhere; }
 
 @media (max-width: 1100px) {
   .soc-module .tx-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
