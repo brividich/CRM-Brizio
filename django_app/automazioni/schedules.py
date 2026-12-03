@@ -990,6 +990,16 @@ SCHEDULES: list[dict] = [
         "kwargs": {},
     },
     {
+        # SOC — Registro identità: di chi è ogni account (AD, Microsoft 365, VPN, portale, badge) e controlli
+        # (ex dipendenti con account in uso, fornitori senza contratto, VPN senza titolare). SOC › Persone › Account e titolari.
+        "name": "security_identita",
+        "func": "security.tasks.identita_task",
+        "schedule_type": "C",       # Schedule.CRON
+        "cron": "50 5 * * *",       # ogni notte alle 05:50
+        "repeats": -1,
+        "kwargs": {"q_options": {"timeout": 600}},
+    },
+    {
         # SOC — Persone: account di Entra ID (licenze, ultimo accesso, MFA) e gruppi di Exchange/Microsoft 365
         # con membri, proprietari e storico di chi entra ed esce. Si vede in SOC › Persone e in Letture automatiche.
         # Permessi Graph: User.Read.All, GroupMember.Read.All (+ AuditLog.Read.All per accessi e MFA).

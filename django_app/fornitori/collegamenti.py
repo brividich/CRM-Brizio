@@ -33,6 +33,7 @@ SEZIONE_COPIE = "copie"
 SEZIONE_SCADENZE = "scadenze"
 SEZIONE_TECNICI = "tecnici"
 SEZIONE_RIEPILOGO = "riepilogo"
+SEZIONE_ACCESSI_IT = "accessi_it"
 
 CHIUSI_MOSTRATI = 10
 RICAMBI_MOSTRATI = 20
@@ -70,7 +71,70 @@ def sezioni_visibili(request) -> dict[str, bool]:
         SEZIONE_SCADENZE: True,  # ogni voce controlla il proprio modulo in dati_scadenze
         SEZIONE_TECNICI: True,  # il registro segue la scheda; gli ingressi vedi vede_ingressi
         SEZIONE_RIEPILOGO: True,  # ogni blocco controlla il proprio modulo in dati_riepilogo
+        SEZIONE_ACCESSI_IT: _vede_soc(request),  # account e accessi della ditta: dati del Security Center
     }
+
+
+def _vede_soc(request) -> bool:
+    try:
+        from security.permissions import can_view_security_center
+
+        return bool(can_view_security_center(request.user))
+    except Exception:  # noqa: BLE001 - SOC non installato: la scheda non compare
+        return False
+
+
+def dati_accessi_it(fornitore) -> dict:
+    """Account della ditta nei sistemi (Registro identità del SOC), contratto e accessi VPN degli ultimi 30 giorni."""
+    from datetime import timedelta
+
+    from django.db.models import Count, Max, Q
+    from django.utils import timezone
+
+    from security.models import IdentitaAccount, SecurityVpnAccess
+    from security.services import identita
+
+    account = identita.account_di_fornitore(fornitore.pk)
+    dal = timezone.now() - timedelta(days=30)
+    nomi_vpn = [a.chiave for a in account if a.tipo == IdentitaAccount.TIPO_VPN]
+    vpn = {}
+    if nomi_vpn:
+        q = Q()
+        for n in nomi_vpn:
+            q |= Q(username__iexact=n) | Q(username__iendswith="\\" + n)
+        for r in (SecurityVpnAccess.objects.filter(q, login_at__gte=dal).exclude(kind="firewall")
+                  .values("username").annotate(n=Count("id"), negati=Count("id", filter=Q(action=SecurityVpnAccess.ACTION_DENIED)),
+                                               ultimo=Max("login_at"))):
+            k = identita.norm_account(r["username"])
+            prima = vpn.get(k, {"n": 0, "negati": 0, "ultimo": None})
+            vpn[k] = {"n": prima["n"] + r["n"], "negati": prima["negati"] + r["negati"],
+                      "ultimo": max(filter(None, [prima["ultimo"], r["ultimo"]]), default=None)}
+    for a in account:
+        a.vpn_30 = vpn.get(a.chiave)
+    segnalazioni = [v for v in identita.controlli().get("fornitori", []) if v["riga"].fornitore_id == fornitore.pk]
+    return {"account": account, "contratto": identita.contratto_fornitore(fornitore), "segnalazioni": segnalazioni,
+            "attivi": sum(1 for a in account if a.presente and a.abilitato is not False),
+            "domini": fornitore.domini_lista, "software": _software_seguito(fornitore)}
+
+
+SOFTWARE_MOSTRATI = 30
+
+
+def _software_seguito(fornitore) -> list[dict]:
+    """Programmi del Catalogo software di cui la ditta applica gli aggiornamenti, con le CVE che colpiscono oggi."""
+    from urllib.parse import urlencode
+
+    from security.models import SecurityCveImpact
+    from security.services.cve_pannello import _impatti_programma
+
+    righe = []
+    for e in fornitore.software_seguiti.order_by("display_name", "inventory_key")[:SOFTWARE_MOSTRATI]:
+        impatti = [i for i in _impatti_programma(e.inventory_key) if i.outcome == SecurityCveImpact.IMPACTS]
+        righe.append({"nome": e.display_name or e.inventory_key, "versione_minima": e.min_version,
+                      "cve": len({i.cve_id for i in impatti}), "pc": len({i.installation.host for i in impatti}),
+                      "kev": len({i.cve_id for i in impatti if i.cve.kev}),
+                      "url": f"{reverse('assets:software_catalog_detail')}?{urlencode({'k': e.inventory_key})}"})
+    return righe
 
 
 # ---------------------------------------------------------------------------
@@ -304,9 +368,11 @@ def dati_scadenze(request, fornitore, oggi=None) -> dict:
         from assets.services.visibilita import filtra_per_asset
 
         chiave = chiave_ditta(fornitore.ragione_sociale)
-        qs = filtra_per_asset(request, AssetAdministrativeDeadline.objects.filter(is_active=True).exclude(issuer=""), MODULO_VERIFICHE)
+        # La ditta scelta sulla scadenza; per le vecchie righe senza ditta, l'ente con lo stesso nome.
+        qs = filtra_per_asset(request, AssetAdministrativeDeadline.objects.filter(is_active=True)
+                              .filter(Q(fornitore=fornitore) | (Q(fornitore__isnull=True) & ~Q(issuer=""))), MODULO_VERIFICHE)
         for d in qs.select_related("asset").annotate(n_ingressi=Count("ingressi_esterni")):
-            if chiave and chiave_ditta(d.issuer) == chiave:
+            if d.fornitore_id == fornitore.pk or (chiave and chiave_ditta(d.issuer) == chiave):
                 aggiungi(d.due_date, d.get_deadline_type_display(), f"{d.title} — {d.asset.name}",
                          reverse("assets:asset_administrative_deadline_edit", args=[d.pk]), d.n_ingressi)
 
@@ -366,7 +432,7 @@ def collegamenti_del_fornitore(fornitore):
         IngressoIntervento.objects
         .filter(Q(fornitore=fornitore) | Q(ticket__delegato_fornitore=fornitore) | Q(work_order__supplier=fornitore)
                 | Q(occorrenza__supplier=fornitore) | Q(scadenza__fornitore=fornitore)
-                | Q(verifica__supplier=fornitore))
+                | Q(scadenza_asset__fornitore=fornitore) | Q(verifica__supplier=fornitore))
         .select_related("ticket", "work_order", "sessione_formazione", "occorrenza", "occorrenza__plan",
                         "occorrenza__asset", "scadenza_asset", "scadenza_asset__asset", "scadenza", "scadenza__categoria",
                         "verifica", "verifica__check_type", "verifica__check_type__system")
@@ -507,6 +573,10 @@ def dati_riepilogo(request, fornitore, anno=None, oggi=None) -> dict:
             dati["n_fatture_copie"] = Fattura.objects.filter(fornitore__in=codici, data__year=anno).count()
     if vede_ingressi(request):
         dati["presenze"] = _riepilogo_presenze(fornitore, anno, oggi)
+    if apre(request, "rilevazione_incidenti:lista"):
+        # Eventi di sicurezza sul lavoro con la ditta coinvolta (Rilevazione incidenti, archivio locale).
+        dati["eventi_hse"] = list(fornitore.rilevazioni_hse.filter(data_segnalazione__year=anno)
+                                  .order_by("-data_segnalazione").only("id", "tipologia_scheda", "data_segnalazione", "reparto"))
     return dati
 
 

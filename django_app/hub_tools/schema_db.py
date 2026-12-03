@@ -72,7 +72,7 @@ APP_INFO: dict[str, tuple[str, str, str]] = {
     "suggestion_corner": ("Qualità", "#65a30d", "Segnalazioni di miglioramento PDCA"),
     "report_conformita": ("Qualità", "#a16207", "Report per audit (rettifiche)"),
     "glossario_tecnico": ("Qualità", "#ca8a04", "Glossario tecnico"),
-    "security": ("Sicurezza informatica", "#b91c1c", "Security Center: Persone (account Microsoft 365 in security_utentem365, gruppi mail e "
+    "security": ("Sicurezza informatica", "#b91c1c", "Security Center: Registro identità (security_identitaaccount: account AD, M365, VPN, portale e badge con il titolare dipendente, fornitore o servizio); Persone (account Microsoft 365 in security_utentem365, gruppi mail e "
                  "Microsoft 365 in security_gruppom365 con membri in security_membrogruppom365 e storico di entrate/uscite in "
                  "security_modificagruppom365; MOD.177 «E-mail gruppi e liste distribuzione» con lo storico delle pubblicazioni su SharePoint in security_pubblicazionemod177); alert, eventi, vulnerabilità (termini di correzione e accettazioni "
                  "del rischio ISO 27001 8.8 in security_securityaccettazionerischio), incidenti, backup; ISO 27001: riesame "
@@ -144,7 +144,7 @@ CONNESSIONI_ESTERNE: list[dict] = [
     },
     {
         "nome": "Timbrature Solari (SQL Server)",
-        "cosa": "Database del sistema presenze Solari (anagrafico + timbrature). L'HUB legge in sola lettura, al massimo una volta al minuto per tutto il server (cache condivisa), chi è in azienda (ultima timbratura di oggi = entrata) e le giornate con entrata senza uscita. Nessuna copia delle timbrature nel database del portale.",
+        "cosa": "Database del sistema presenze Solari (anagrafico + timbrature). L'HUB legge in sola lettura, al massimo una volta al minuto per tutto il server (cache condivisa), chi è in azienda (ultima timbratura di oggi = entrata) e le giornate con entrata senza uscita. Il Registro identità del SOC legge ogni notte l'ultima timbratura per badge degli ultimi 120 giorni. Nessuna copia delle timbrature nel database del portale.",
         "chi": "Presenti in azienda (lista live, appello di evacuazione, uscite non timbrate, PDF CN-PRESENZE su SharePoint); pallino «In azienda» in elenco e scheda dipendente. Aggancio all'anagrafica per codice fiscale.",
         "config": "SOLARI_DB_SERVER, SOLARI_DB_USER, SOLARI_DB_PASSWORD (login con solo db_datareader), SOLARI_DB_DRIVER, SOLARI_DB_ENCRYPT, SOLARI_DB_TRUST_CERT (con ODBC Driver 18: 1 e 1, certificato autofirmato), SOLARI_DB_ANAGRAFICO, SOLARI_DB_TIMBRATURE, SOLARI_TURNO_NORMALE_ELEM; pubblicazione PDF e avvisi in Presenti › Impostazioni.",
         "controllo": "Pagina Presenti in azienda (rosso = non configurato o DB non risponde); raggiungibilità dell'istanza SQL Solari dal server HUB; Impostazioni › «Ultima pubblicazione» per l'upload su SharePoint.",

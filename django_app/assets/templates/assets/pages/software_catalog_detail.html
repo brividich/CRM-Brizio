@@ -39,13 +39,15 @@
         <select name="licensing" class="sc-input">{% for value, label in licensing_choices %}<option value="{{ value }}" {% if entry.licensing == value or not entry and value == 'da_verificare' %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
       <label style="display:grid;gap:6px;font-weight:700">Versione minima
         <input type="text" name="min_version" value="{{ entry.min_version|default:'' }}" maxlength="120" placeholder="es. 24.07" class="sc-input"></label>
+      <label style="display:grid;gap:6px;font-weight:700">Chi applica gli aggiornamenti
+        <select name="fornitore_patch" class="sc-input"><option value="">Nessuna ditta: lo facciamo noi</option>{% for f in fornitori_patch %}<option value="{{ f.pk }}"{% if entry.fornitore_patch_id == f.pk %} selected{% endif %}>{{ f.ragione_sociale }}</option>{% endfor %}</select></label>
       <label style="display:grid;gap:6px;font-weight:700;grid-column:1/-1">Note
         <textarea name="notes" rows="2" class="sc-input">{{ entry.notes|default:'' }}</textarea></label>
       <div><button type="submit" class="btn btn-primary">Salva</button></div>
     </form>
     <p class="sc-note" style="margin-top:10px">«Non autorizzato» e «Da rimuovere» fanno comparire il software nei controlli del SOC; con la versione minima i PC più vecchi vengono segnalati. Le versioni scritte in modo non confrontabile (es. «2023 R2») non vengono mai contate come vecchie.</p>
     {% else %}
-    <p class="sc-note">Classificazione: <strong>{{ row.classification_label|default:"Da classificare" }}</strong>{% if row.da_regola %} (da regola sul produttore){% endif %} · Licenza: <strong>{{ row.licensing_label|default:"Da verificare" }}</strong>{% if entry.min_version %} · Versione minima: <strong>{{ entry.min_version }}</strong>{% endif %}. Solo gli amministratori del modulo Asset possono cambiarle.</p>
+    <p class="sc-note">Classificazione: <strong>{{ row.classification_label|default:"Da classificare" }}</strong>{% if row.da_regola %} (da regola sul produttore){% endif %} · Licenza: <strong>{{ row.licensing_label|default:"Da verificare" }}</strong>{% if entry.min_version %} · Versione minima: <strong>{{ entry.min_version }}</strong>{% endif %}{% if entry.fornitore_patch_id %} · Aggiornamenti: <a href="{% url 'fornitori:fornitore_detail' entry.fornitore_patch_id %}">{{ entry.fornitore_patch.ragione_sociale }}</a>{% endif %}. Solo gli amministratori del modulo Asset possono cambiarle.</p>
     {% if entry.notes %}<p class="sc-note">{{ entry.notes|linebreaksbr }}</p>{% endif %}
     {% endif %}
     {% if entry.updated_by %}<p class="sc-note" style="margin-top:6px">Ultima modifica: {{ entry.updated_at|date:"d/m/Y H:i" }}, {{ entry.updated_by }}.</p>{% endif %}

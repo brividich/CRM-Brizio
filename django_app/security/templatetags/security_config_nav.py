@@ -48,6 +48,7 @@ MENU = [
         # MOD.177 è un'opzione dei gruppi mail (scheda dentro la pagina), non una voce a sé.
         ("Gruppi mail", "persone_gruppi", ("persone_gruppi", "persona_gruppo", "persone_modifiche", "persone_mod177"),
          False),
+        ("Account e titolari", "identita_account", ("identita_account",), False),
         ("Account AD", "registro_log_account", ("registro_log_account",), False),
         # La pagina VPN vive in Dispositivi › Rete e VPN: qui è una scorciatoia e non accende la voce.
         ("Accessi VPN", "vpn_history", (), False),

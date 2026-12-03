@@ -1,5 +1,5 @@
 {% extends "security/_base_soc.html" %}
-{% load l10n security_i18n %}
+{% load l10n security_i18n identita_tags %}
 
 {% block title %}Accessi VPN | Security Center{% endblock %}
 {% block page_icon %}V{% endblock %}
@@ -138,7 +138,7 @@
       {% for row in page %}
         <tr{% if row.username %} class="sec-row-link" data-preview="{% url 'security:preview_vpn_user' %}?utente={{ row.username|urlencode }}&amp;giorni={{ days }}"{% endif %}>
           <td><span class="sec-badge {% if row.action == 'denied' %}high{% else %}info{% endif %}">{{ row.get_action_display }}</span></td>
-          <td>{{ row.username|default:"—" }}</td>
+          <td>{{ row.username|default:"—" }}{% if row.username %}<span style="display:block">{% identita_chip "vpn" row.username %}</span>{% endif %}</td>
           <td class="sec-nowrap">{{ row.source_ip|default:"—" }}</td>
           <td class="sec-nowrap">{{ row.login_at|date:"d/m/Y H:i"|default:"—" }}</td>
           <td class="sec-nowrap">{{ row.logout_at|date:"d/m/Y H:i"|default:"—" }}</td>

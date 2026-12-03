@@ -155,6 +155,22 @@ SEZIONI = [
         ],
     },
     {
+        "id": "accessi-it",
+        "titolo": "Accessi IT della ditta",
+        "blocchi": [
+            ("p", "Scheda «Accessi IT» (solo per chi vede il Security Center): gli account della ditta in Active Directory, "
+                  "Microsoft 365, VPN, portale e badge dal Registro identità del SOC, il contratto (valido, scaduto o nessuno), "
+                  "gli accessi VPN degli ultimi 30 giorni e il software di cui la ditta applica gli aggiornamenti, con le CVE aperte."),
+            ("def", [
+                ("Domini email", "in «Modifica»: gli account con quel dominio diventano della ditta alla lettura delle 05:50."),
+                ("Alert", "account usato a contratto scaduto, senza contratto o con la ditta disattivata."),
+                ("Chi applica gli aggiornamenti", "si sceglie nel dettaglio del programma, in Asset › Catalogo software."),
+                ("Ditta che se ne occupa", "nuovo campo della scadenza di un asset: la scadenza compare nella scheda Scadenze."),
+                ("Ditta esterna coinvolta", "nuovo campo della rilevazione incidenti: l'evento compare nel Riepilogo annuale."),
+            ]),
+        ],
+    },
+    {
         "id": "permessi",
         "titolo": "Chi vede cosa",
         "blocchi": [

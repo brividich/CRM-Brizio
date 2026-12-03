@@ -376,6 +376,13 @@ body.theme-dark .sic-form-actions{border-color:var(--border)}
               {% endfor %}
             </select>
           </div>
+          <div class="sic-field">
+            <label>Ditta esterna coinvolta</label>
+            <select name="fornitore_id">
+              <option value="">Nessuna</option>
+              {% for fo in fornitori_hse %}<option value="{{ fo.pk }}"{% if form_data.fornitore_id.0 == fo.pk|stringformat:"s" %} selected{% endif %}>{{ fo.ragione_sociale }}</option>{% endfor %}
+            </select>
+          </div>
         </div>
 
         <div class="sic-field">

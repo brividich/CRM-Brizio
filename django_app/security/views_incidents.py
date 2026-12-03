@@ -133,6 +133,23 @@ def incident_from_case(request, case_pk):
     return redirect("security:incident_edit", pk=incident.pk)
 
 
+@require_POST
+def incident_from_alert(request, alert_pk):
+    """«Apri incidente» dalla scheda di un alert: eredita titolo, severità, data e PC coinvolto."""
+    from .models import SecurityAlert
+
+    if not can_view_security_center(request.user):
+        return _denied(request)
+    alert = get_object_or_404(SecurityAlert.objects.select_related("source", "event"), pk=alert_pk)
+    existing = alert.incidents.order_by("-detected_at").first()
+    if existing:
+        messages.info(request, f"L'alert è già collegato all'incidente {existing.code}.")
+        return redirect("security:incident_detail", pk=existing.pk)
+    incident = svc.create_from_alert(alert, request.user)
+    messages.success(request, f"Incidente {incident.code} aperto dall'alert: valuta se è significativo.")
+    return redirect("security:incident_edit", pk=incident.pk)
+
+
 def incident_detail(request, pk):
     if not can_view_security_center(request.user):
         return _denied(request)

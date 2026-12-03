@@ -97,6 +97,28 @@ GUIDA = {
             ],
         },
         {
+            "id": "accessi-it",
+            "titolo": "Accessi IT della ditta: account, contratto, software",
+            "blocchi": [
+                ("p", "Scheda «Accessi IT» del fornitore, visibile a chi vede il Security Center. Elenca gli account della ditta "
+                      "nei nostri sistemi (Active Directory, Microsoft 365, VPN, portale, badge) presi dal Registro identità del SOC, "
+                      "con tecnico, stato, ultimo accesso e accessi VPN degli ultimi 30 giorni; il clic su una riga apre il dettaglio a lato."),
+                ("def", [
+                    ("Domini email", "in «Modifica», separati da virgola (es. ditta.it): ogni account con un indirizzo di quel dominio "
+                                     "viene attribuito alla ditta dalla lettura notturna delle 05:50. Anche l'email dei tecnici vale."),
+                    ("Contratto", "valido, scaduto o nessuno: dai contratti di assistenza attivi degli asset e dai documenti di tipo "
+                                  "Contratto con la scadenza."),
+                    ("Segnalazioni", "un account della ditta usato dopo la scadenza del contratto, con la ditta disattivata o senza "
+                                     "nessun contratto apre un alert nel SOC (Impostazioni del SOC › Registro identità)."),
+                    ("Software di cui applica gli aggiornamenti", "i programmi del Catalogo software in cui è scelta questa ditta in "
+                                     "«Chi applica gli aggiornamenti», con le CVE che oggi colpiscono i PC (in rosso se ce n'è una sfruttata)."),
+                ]),
+                ("p", "Il riepilogo annuale conta anche gli eventi di sicurezza sul lavoro (Rilevazione incidenti) con la ditta coinvolta; "
+                      "la scheda Scadenze mostra le scadenze degli asset con questa ditta in «Ditta che se ne occupa»; la Manutenzione i "
+                      "ticket delegati, anche quelli aperti dal Security Center con «Apri il ticket per la ditta»."),
+            ],
+        },
+        {
             "id": "reception",
             "titolo": "Pannello Reception",
             "blocchi": [

@@ -13,6 +13,7 @@ che l'utente puo' vedere. Ogni riquadro ha un livello: ok / warn / bad / none.
 from __future__ import annotations
 
 from datetime import timedelta
+from urllib.parse import quote
 
 from django.db import DatabaseError
 from django.db.models import Q
@@ -199,9 +200,18 @@ def _soc_tiles(asset, profile, now):
     from security.models import SecurityAlert, SecurityAssetSignal, SecurityEventRecord, SecurityVulnerabilityFinding
     from security.services.alert_lifecycle import ACTIVE_ALERT_STATUSES
 
-    if not asset.security_assets.exists():
+    from assets.models import DispositivoIntune
+    from security.models import SecurityCveImpact, WatchGuardDispositivo
+
+    intune = DispositivoIntune.objects.filter(asset=asset, presente=True).first()
+    collegato = (asset.security_assets.exists() or intune is not None
+                 or WatchGuardDispositivo.objects.filter(hub_asset=asset).exists()
+                 or SecurityCveImpact.objects.filter(hub_asset=asset).exists())
+    if not collegato:
         return [_tile("Sicurezza (SOC)", "Non collegato", "Collega il dispositivo dal SOC", "none", reverse("security:pc_copertura") + "?f=da_collegare")]
     tiles = []
+    if intune is not None:
+        tiles.append(_tile_utente(asset, intune))
     signals = SecurityAssetSignal.objects.filter(asset__hub_asset=asset)
     if profile in ("workstation", "server", "vm"):
         backup = signals.filter(kind=SecurityAssetSignal.KIND_BACKUP).order_by("-occurred_at", "-id").first()
@@ -242,6 +252,19 @@ def _soc_tiles(asset, profile, now):
         tiles.append(_tile("Vulnerabilità aperte", str(total), (f"{critical} critiche" if critical > 1 else "1 critica") if critical else "Nessuna critica",
                            "bad" if critical else ("warn" if total else "ok"), TAB_SECURITY))
     return tiles
+
+
+def _tile_utente(asset, intune):
+    """Chi usa il PC: utente principale di Intune confrontato con l'assegnatario dell'asset (Registro identità)."""
+    from security.services.identita import confronto_pc
+
+    c = confronto_pc(intune.nome, intune=intune)
+    nome = intune.utente_nome or intune.utente_upn or "Nessuno"
+    url = reverse("security:pc_detail") + "?nome=" + quote(intune.nome) + "#pcs-utente"
+    if c["utenti_diversi"]:
+        return _tile("Utente del PC", nome, f"Assegnato a {asset.assignment_to}: fonti in disaccordo", "warn", url)
+    nota = f"Assegnato a {asset.assignment_to}" if asset.assignment_to else "Assegnatario dell'asset non indicato"
+    return _tile("Utente del PC", nome, f"Intune · {nota}", "ok" if asset.assignment_to else "none", url)
 
 
 def device_kpis(request, asset, it_presentation=None) -> dict | None:

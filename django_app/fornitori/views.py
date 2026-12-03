@@ -291,6 +291,8 @@ def fornitore_sezione(request, fornitore_id, sezione):
 
         dati["query_fornitore"] = urlencode([("fornitore", c["codice"]) for c in dati["codici"]])
         dati["apre_macchine"] = col.apre(request, "contatori:macchine")
+    elif sezione == col.SEZIONE_ACCESSI_IT:
+        dati = col.dati_accessi_it(fornitore)
     elif sezione == col.SEZIONE_SCADENZE:
         dati = col.dati_scadenze(request, fornitore)
         # Le tessere «Scadute» / «Entro N giorni» ricaricano la scheda con l'elenco filtrato:

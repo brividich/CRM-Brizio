@@ -7,7 +7,7 @@ API REST e mailbox-admin restano fuori (arrivano più avanti).
 from django.http import JsonResponse
 from django.urls import path
 
-from . import api, views, views_backup, views_cases, views_events, views_incidents, views_report, views_live, views_automation, views_soc, views_suppressions, views_vuln, views_work, views_persone, views_riordino
+from . import api, views, views_backup, views_cases, views_events, views_incidents, views_report, views_live, views_automation, views_soc, views_suppressions, views_vuln, views_work, views_persone, views_riordino, views_identita
 
 from .permissions import soc_view_required as _guard
 from registro_log import views as registro_views
@@ -89,6 +89,7 @@ urlpatterns = [
     path("incidenti/nuovo/", views_incidents.incident_create, name="incident_create"),
     path("incidenti/registro.pdf", views_incidents.incidents_register_pdf, name="incidents_register_pdf"),
     path("incidenti/da-ticket/<int:case_pk>/", views_incidents.incident_from_case, name="incident_from_case"),
+    path("incidenti/da-alert/<int:alert_pk>/", views_incidents.incident_from_alert, name="incident_from_alert"),
     path("incidenti/<int:pk>/", views_incidents.incident_detail, name="incident_detail"),
     path("incidenti/<int:pk>/modifica/", views_incidents.incident_edit, name="incident_edit"),
     path("incidenti/<int:pk>/notifica/<slug:key>/", views_incidents.incident_milestone, name="incident_milestone"),
@@ -142,6 +143,7 @@ urlpatterns = [
     path("segnalazioni/", _guard(views_work.segnalazioni), name="segnalazioni"),
     path("cerca/", views_work.search, name="search"),
     path("pc/", views_work.pc_detail, name="pc_detail"),
+    path("pc/assegna-utente/", views_work.pc_assegna_utente, name="pc_assegna_utente"),
     path("postura/mappa/", views_work.postura_mappa, name="postura_mappa"),
     path("dispositivi/software/", views_work.software_soc, name="software_soc"),
     path("dispositivi/software/pc/", views_work.software_soc_pc, name="software_soc_pc"),
@@ -160,6 +162,7 @@ urlpatterns = [
     path("tickets/<int:pk>/", _guard(views_cases.case_detail), name="case_detail"),
     path("tickets/<int:pk>/status/", _guard(views_cases.case_status), name="case_status"),
     path("tickets/<int:pk>/assign/", _guard(views_cases.case_assign), name="case_assign"),
+    path("tickets/<int:pk>/delega/", _guard(views_cases.case_delega_fornitore), name="case_delega_fornitore"),
     path("tickets/<int:pk>/notes/", _guard(views_cases.case_note), name="case_note"),
     path("tickets/<int:pk>/tasks/", _guard(views_cases.case_task_add), name="case_task_add"),
     path("tickets/<int:pk>/tasks/many/", _guard(views_cases.case_tasks_add_many), name="case_tasks_add_many"),
@@ -190,6 +193,11 @@ urlpatterns = [
     # Persone: account e gruppi di Microsoft 365 (scheda utente).
     path("persone/", views_persone.persone_utenti, name="persone_utenti"),
     path("persone/apri/", views_persone.persona_da_upn, name="persona_da_upn"),
+    # Registro identità: di chi è ogni account (AD, Microsoft 365, VPN, portale, badge).
+    path("persone/account/", views_identita.identita_account, name="identita_account"),
+    path("persone/account/<int:pk>/", views_identita.identita_riga, name="identita_riga"),
+    path("persone/identita/", views_identita.identita_pannello, name="identita_pannello"),
+    path("persone/identita/salva/", views_identita.identita_pannello_salva, name="identita_pannello_salva"),
     path("persone/aggiorna/", views_persone.persone_aggiorna, name="persone_aggiorna"),
     path("persone/<int:pk>/", views_persone.persona_utente, name="persona_utente"),
     path("persone/<int:pk>/anteprima/", views_persone.persona_anteprima, name="persona_anteprima"),

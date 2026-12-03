@@ -929,6 +929,10 @@ class AssetAdministrativeDeadline(models.Model):
     title = models.CharField(max_length=200)
     reference_code = models.CharField(max_length=120, blank=True, default="")
     issuer = models.CharField(max_length=200, blank=True, default="")
+    # Ditta che fa il rinnovo o la verifica: la scadenza compare nella scheda del fornitore.
+    fornitore = models.ForeignKey(
+        "anagrafica.Fornitore", on_delete=models.SET_NULL, null=True, blank=True, related_name="scadenze_asset",
+    )
     issued_on = models.DateField(null=True, blank=True)
     due_date = models.DateField(db_index=True)
     warning_days = models.PositiveIntegerField(default=30)
@@ -1804,6 +1808,10 @@ class SoftwareCatalogEntry(models.Model):
     classification = models.CharField(max_length=20, choices=CLASSIFICATION_CHOICES, default=CLASS_UNREVIEWED, db_index=True)
     licensing = models.CharField(max_length=20, choices=LICENSING_CHOICES, default=LICENSING_UNKNOWN)
     min_version = models.CharField(max_length=120, blank=True, default="")
+    # Chi applica gli aggiornamenti di questo programma (rivenditore o assistenza): la ditta delle CVE.
+    fornitore_patch = models.ForeignKey(
+        "anagrafica.Fornitore", on_delete=models.SET_NULL, null=True, blank=True, related_name="software_seguiti",
+    )
     notes = models.TextField(blank=True, default="")
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     updated_at = models.DateTimeField(auto_now=True)

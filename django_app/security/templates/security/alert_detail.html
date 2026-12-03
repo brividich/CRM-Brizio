@@ -51,6 +51,16 @@
       <div class="sec-fact"><span>Aggiornato il</span><strong>{{ alert.updated_at|date:"d M Y, H:i" }}</strong></div>
     </div>
     {% if alert.status_reason %}<p><strong>Motivo stato:</strong> {{ alert.status_reason }}</p>{% endif %}
+    {% if collegati %}{% with c=collegati %}
+    <h3 class="sec-subhead">Collegato a</h3>
+    <div class="sec-fact-grid">
+      <div class="sec-fact"><span>PC</span><strong>{% if c.pc %}<a href="{% url 'security:pc_detail' %}?nome={{ c.pc|urlencode }}">{{ c.pc }}</a>{% else %}<span class="sec-muted">nessuno</span>{% endif %}</strong></div>
+      <div class="sec-fact"><span>Asset</span><strong>{% if c.asset %}<a href="{% url 'assets:asset_view' c.asset.pk %}">{{ c.asset }}</a>{% else %}<span class="sec-muted">{% if c.pc %}PC non collegato al registro{% else %}—{% endif %}</span>{% endif %}</strong></div>
+      <div class="sec-fact"><span>Persona</span><strong>{% if c.persona_id %}<a href="{% url 'anagrafica:dipendente_detail' c.persona_id %}" data-preview="{% url 'security:identita_pannello' %}?anagrafica={{ c.persona_id }}">{{ c.persona_nome }}</a>{% elif c.persona_nome %}{{ c.persona_nome }}{% elif c.account and not c.fornitore %}<a href="{% url 'security:identita_pannello' %}?nome={{ c.account|urlencode }}" data-preview="{% url 'security:identita_pannello' %}?nome={{ c.account|urlencode }}">{{ c.account }}</a> <span class="sec-badge warning">senza titolare</span>{% else %}<span class="sec-muted">—</span>{% endif %}{% if c.origine_persona %}<small class="sec-muted" style="display:block">da {{ c.origine_persona }}</small>{% endif %}</strong></div>
+      {% if c.fornitore %}<div class="sec-fact"><span>Fornitore</span><strong><a href="{% url 'fornitori:fornitore_detail' c.fornitore.pk %}#tab-accessi-it" data-preview="{% url 'security:identita_pannello' %}?fornitore={{ c.fornitore.pk }}">{{ c.fornitore.ragione_sociale }}</a></strong></div>{% endif %}
+      <div class="sec-fact"><span>Incidente</span><strong>{% for i in c.incidenti %}<a href="{% url 'security:incident_detail' i.pk %}">{{ i.code }}</a>{% if not forloop.last %}, {% endif %}{% empty %}<form method="post" action="{% url 'security:incident_from_alert' alert.pk %}" style="display:inline">{% csrf_token %}<button type="submit" class="sec-button" title="Registro incidenti NIS2/GDPR: eredita titolo, severità, data e PC">Apri incidente</button></form>{% endfor %}</strong></div>
+    </div>
+    {% endwith %}{% endif %}
 
     <h3 class="sec-subhead">Perché è stato generato</h3>
     {% if vulnerability.cve %}

@@ -1,0 +1,82 @@
+{% if persona %}
+<header class="pv-head">
+  <h2>{{ persona.nome|title }} {{ persona.cognome|title }}</h2>
+  <p class="pv-sub">Dipendente{% if persona.reparto %} · {{ persona.reparto }}{% endif %}{% if cessato_il %} · <strong>cessato il {{ cessato_il|date:"d/m/Y" }}</strong>{% endif %}</p>
+</header>
+{% elif fornitore %}
+<header class="pv-head">
+  <h2>{{ fornitore.ragione_sociale }}</h2>
+  <p class="pv-sub">Fornitore{% if fornitore.get_categoria_display %} · {{ fornitore.get_categoria_display }}{% endif %}{% if not fornitore.is_active %} · <strong>disattivato</strong>{% endif %}</p>
+</header>
+<dl class="pv-facts">
+  <div><dt>Contratto</dt><dd>{% if contratto.stato == "valido" %}valido{% if contratto.scadenza %} fino al {{ contratto.scadenza|date:"d/m/Y" }}{% else %}, senza scadenza{% endif %}{% elif contratto.stato == "scaduto" %}<span class="sec-badge high">scaduto il {{ contratto.scadenza|date:"d/m/Y" }}</span>{% else %}<span class="sec-badge warning">nessuno registrato</span>{% endif %}</dd></div>
+  <div><dt>Domini email</dt><dd>{{ fornitore.domini_lista|join:", "|default:"—" }}</dd></div>
+</dl>
+{% elif riga %}
+<header class="pv-head">
+  <h2>{{ riga.nome|default:riga.chiave }}</h2>
+  <p class="pv-sub">{{ riga.get_tipo_display }} · {{ riga.chiave }}</p>
+</header>
+{% else %}
+<header class="pv-head">
+  <h2>{{ nome_cercato|default:"Account" }}</h2>
+  <p class="pv-sub">Nessun titolare noto</p>
+</header>
+<p class="pv-text sec-muted">Questo nome non è ancora nel Registro identità: compare dopo la prossima lettura notturna, se il sistema che lo usa è tra quelli letti (Active Directory, Microsoft 365, VPN, portale, badge).</p>
+{% endif %}
+
+{% if riga %}
+<h3 class="pv-h">Questo account</h3>
+<ul class="pv-list">
+  <li><span>{{ riga.get_tipo_display }}: <strong>{{ riga.chiave }}</strong></span><small>{% if not riga.presente %}sparito dal sistema{% elif riga.abilitato is False %}disabilitato{% elif riga.ultimo_accesso %}ultimo accesso {{ riga.ultimo_accesso|date:"d/m/Y" }}{% else %}—{% endif %}</small></li>
+  <li><span>Titolare: {% if riga.titolare %}<strong>{{ riga.titolare_testo }}</strong>{% else %}<span class="sec-badge medium">nessuno</span>{% endif %}</span><small>{{ riga.get_stato_display }}{% if riga.motivo %} · {{ riga.motivo }}{% endif %}{% if riga.confermato_da %} · {{ riga.confermato_da }} il {{ riga.confermato_il|date:"d/m/Y" }}{% endif %}</small></li>
+  {% for c in riga.candidati %}<li><span>Possibile: {{ c.nome }}</span></li>{% endfor %}
+</ul>
+{% endif %}
+
+{% if account %}
+<h3 class="pv-h">Tutti gli account{% if persona %} della persona{% elif fornitore %} della ditta{% endif %}</h3>
+<ul class="pv-list">
+  {% for a in account %}
+  <li><a href="{% url 'security:identita_pannello' %}?riga={{ a.pk }}" data-drawer-load>{{ a.get_tipo_display }}: {{ a.chiave }}</a><small>{% if a.tecnico_id %}{{ a.tecnico.nome }} · {% endif %}{% if not a.presente %}sparito{% elif a.abilitato is False %}disabilitato{% elif a.ultimo_accesso %}{{ a.ultimo_accesso|date:"d/m/Y" }}{% else %}—{% endif %}{% if a.stato == "proposto" %} · da confermare{% endif %}</small></li>
+  {% endfor %}
+</ul>
+{% elif persona or fornitore %}
+<p class="pv-text sec-muted">Nessun account collegato nel Registro identità.</p>
+{% endif %}
+
+{% if can_manage and riga %}
+<h3 class="pv-h">Titolare</h3>
+<div class="pv-actions">
+  {% if riga.titolare and not riga.manuale %}
+  <form method="post" action="{% url 'security:identita_pannello_salva' %}" data-drawer-form data-drawer-replace>{% csrf_token %}<input type="hidden" name="righe" value="{{ riga.pk }}"><input type="hidden" name="azione" value="conferma"><button type="submit" class="sec-button sec-button-primary">Conferma: {{ riga.titolare_testo }}</button></form>
+  {% endif %}
+  {% if riga.manuale %}
+  <form method="post" action="{% url 'security:identita_pannello_salva' %}" data-drawer-form data-drawer-replace>{% csrf_token %}<input type="hidden" name="righe" value="{{ riga.pk }}"><input type="hidden" name="azione" value="riapri"><button type="submit" class="sec-button" title="Annulla la scelta a mano">Torna automatico</button></form>
+  {% endif %}
+</div>
+<form method="post" action="{% url 'security:identita_pannello_salva' %}" data-drawer-form data-drawer-replace class="pv-reason" style="display:grid;gap:6px;margin-top:8px">{% csrf_token %}
+  <input type="hidden" name="righe" value="{{ riga.pk }}"><input type="hidden" name="azione" value="assegna">
+  <label class="sec-small">È di
+    <select name="titolare">{% for v, l in titolari %}<option value="{{ v }}"{% if riga.titolare == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+  </label>
+  <label class="sec-small">Dipendente
+    <select name="anagrafica_id"><option value="">—</option>{% for p in persone %}<option value="{{ p.id }}"{% if riga.anagrafica_id == p.id %} selected{% endif %}>{{ p.nome }}</option>{% endfor %}</select>
+  </label>
+  <label class="sec-small">Fornitore
+    <select name="fornitore_id"><option value="">—</option>{% for f in fornitori %}<option value="{{ f.pk }}"{% if riga.fornitore_id == f.pk %} selected{% endif %}>{{ f.ragione_sociale }}</option>{% endfor %}</select>
+  </label>
+  <label class="sec-small">Tecnico della ditta (facoltativo)
+    <select name="tecnico_id"><option value="">—</option>{% for t in tecnici %}<option value="{{ t.pk }}"{% if riga.tecnico_id == t.pk %} selected{% endif %}>{{ t.nome }} · {{ t.fornitore.ragione_sociale }}</option>{% endfor %}</select>
+  </label>
+  <button type="submit" class="sec-button">Salva il titolare</button>
+</form>
+{% endif %}
+
+<footer class="pv-foot">
+  {% if persona_id %}<a class="sec-button sec-button-primary" href="{% url 'anagrafica:dipendente_detail' persona_id %}">Scheda anagrafica</a>{% endif %}
+  {% if utente_m365 %}<a class="sec-button" href="{% url 'security:persona_utente' utente_m365.pk %}">Scheda SOC</a>{% endif %}
+  {% if persona %}<a class="sec-button" href="{% url 'security:registro_log_persona' %}?q={{ persona.aliasusername|default:persona|urlencode }}">Registro accessi</a>{% endif %}
+  {% if fornitore %}<a class="sec-button sec-button-primary" href="{% url 'fornitori:fornitore_detail' fornitore.pk %}#tab-accessi-it">Scheda fornitore</a>{% endif %}
+  {% if riga %}<a class="sec-button" href="{% url 'security:identita_riga' riga.pk %}">Nel registro</a>{% endif %}
+</footer>

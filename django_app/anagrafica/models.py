@@ -76,9 +76,23 @@ class Fornitore(models.Model):
         help_text="Appalti, manutenzioni e servizi svolti in azienda: servono i documenti di sicurezza "
                   "(art. 26 D.Lgs. 81/2008) e l'ingresso viene controllato.",
     )
+    domini_email = models.CharField(
+        max_length=500, blank=True, default="", verbose_name="Domini email",
+        help_text="Domini della ditta separati da virgola (es. ditta.it, ditta-service.com): il SOC riconosce "
+                  "così i suoi account ospite di Microsoft 365, gli utenti VPN e gli inoltri della posta.",
+    )
     note = models.TextField(blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    @property
+    def domini_lista(self) -> list[str]:
+        out = []
+        for d in (self.domini_email or "").replace(";", ",").split(","):
+            d = d.strip().lower().lstrip("@")
+            if d and "." in d and d not in out:
+                out.append(d)
+        return out
 
     class Meta:
         ordering = ["ragione_sociale", "id"]

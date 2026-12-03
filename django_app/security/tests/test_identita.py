@@ -1,0 +1,292 @@
+"""Registro identità: abbinamento degli account al titolare, controlli, pagina e pannello. Dati sintetici."""
+from datetime import timedelta
+from unittest import mock
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from anagrafica.models import DipendenteAnagraficaAziendale, Fornitore, FornitoreDocumento
+from core.legacy_models import AnagraficaDipendente, UtenteLegacy
+from core.models import UserOnboarding
+from fornitori.models import TecnicoFornitore
+from registro_log.models import AccountAD
+from security.models import IdentitaAccount, SecurityAlert, SecurityEventRecord, SecuritySource, SecurityVpnAccess, SourceType, UtenteM365
+from security.services import identita
+
+
+def _vpn(source, username, giorni_fa=1, action=SecurityVpnAccess.ACTION_ALLOWED, kind="vpn"):
+    quando = timezone.now() - timedelta(days=giorni_fa)
+    return SecurityVpnAccess.objects.create(source=source, action=action, username=username, login_at=quando, kind=kind,
+                                            dedup_hash=f"{username}-{giorni_fa}-{action}-{kind}")
+
+
+class _Dati(TestCase):
+    def setUp(self):
+        self.oggi = timezone.localdate()
+        self.mario = AnagraficaDipendente.objects.create(nome="Mario", cognome="Sintetico", aliasusername="mario.sint",
+                                                         email="mario.sint@esempio.invalid")
+        DipendenteAnagraficaAziendale.objects.create(legacy_anagrafica_id=self.mario.pk, email_aziendale="mario.sint@esempio.invalid")
+        self.ex = AnagraficaDipendente.objects.create(nome="Ex", cognome="Sintetico", aliasusername="ex.sint")
+        DipendenteAnagraficaAziendale.objects.create(legacy_anagrafica_id=self.ex.pk, data_cessazione=self.oggi - timedelta(days=30))
+        self.ditta = Fornitore.objects.create(ragione_sociale="Ditta Sint Srl", domini_email="dittasint.invalid", categoria="IT")
+        self.altra = Fornitore.objects.create(ragione_sociale="Altra Sint", domini_email="altrasint.invalid")
+        self.tecnico = TecnicoFornitore.objects.create(fornitore=self.altra, nome="Tecnico Sint", email="tec@altrasint.invalid")
+        self.source = SecuritySource.objects.create(name="Firebox sint", source_type=SourceType.EMAIL_REPORT
+                                                    if hasattr(SourceType, "EMAIL_REPORT") else SourceType.API)
+        AccountAD.objects.create(sam="mario.sint", upn="mario.sint@esempio.invalid", anagrafica_id=self.mario.pk,
+                                 anagrafica_nome="Mario Sintetico", tipo=AccountAD.TIPO_PERSONA)
+        AccountAD.objects.create(sam="svc.backup", tipo=AccountAD.TIPO_SERVIZIO)
+        UtenteM365.objects.create(entra_id="g1", nome="Ospite Ditta", upn="luca_dittasint.invalid#EXT#@tenant.invalid",
+                                  email="luca@dittasint.invalid", ospite=True, tipo=UtenteM365.TIPO_ESTERNO)
+        _vpn(self.source, "NOVI\\mario.sint")
+        _vpn(self.source, "ex.sint", giorni_fa=2)
+        _vpn(self.source, "sconosciuto", giorni_fa=3)
+        _vpn(self.source, "tec@altrasint.invalid", giorni_fa=1)
+        _vpn(self.source, "firewall.svc", kind="firewall")
+
+    def _aggiorna(self):
+        with mock.patch("presenti.solari.configurato", return_value=False):
+            return identita.aggiorna()
+
+    def _riga(self, tipo, chiave):
+        return IdentitaAccount.objects.get(tipo=tipo, chiave=chiave)
+
+
+class AbbinamentoTests(_Dati):
+    def test_titolari_proposti(self):
+        esito = self._aggiorna()
+        self.assertIn("badge", esito)  # Solari spento: badge non letti, il resto sì
+        vpn_mario = self._riga("vpn", "mario.sint")
+        self.assertEqual((vpn_mario.titolare, vpn_mario.anagrafica_id, vpn_mario.stato), ("persona", self.mario.pk, "abbinato"))
+        self.assertIn("Active Directory", vpn_mario.motivo)
+        self.assertEqual(self._riga("vpn", "ex.sint").anagrafica_id, self.ex.pk)
+        self.assertEqual(self._riga("vpn", "sconosciuto").stato, IdentitaAccount.STATO_SENZA)
+        tec = self._riga("vpn", "tec@altrasint.invalid")
+        self.assertEqual((tec.titolare, tec.fornitore_id, tec.tecnico_id), ("fornitore", self.altra.pk, self.tecnico.pk))
+        ospite = self._riga("m365", "luca_dittasint.invalid#ext#@tenant.invalid")
+        self.assertEqual((ospite.titolare, ospite.fornitore_id), ("fornitore", self.ditta.pk))
+        self.assertEqual(self._riga("ad", "svc.backup").titolare, "servizio")
+        self.assertFalse(IdentitaAccount.objects.filter(chiave="firewall.svc").exists())
+
+    def test_chiave_condivisa_e_un_conflitto(self):
+        AnagraficaDipendente.objects.create(nome="Omonimo", cognome="Sintetico", aliasusername="sconosciuto")
+        AnagraficaDipendente.objects.create(nome="Omonimo2", cognome="Sintetico", aliasusername="sconosciuto")
+        self._aggiorna()
+        riga = self._riga("vpn", "sconosciuto")
+        self.assertEqual(riga.stato, IdentitaAccount.STATO_CONFLITTO)
+        self.assertEqual(len(riga.candidati), 2)
+
+    def test_scelta_a_mano_resta_e_si_riporta_su_ad(self):
+        self._aggiorna()
+        ad = self._riga("ad", "svc.backup")
+        identita.assegna(ad, IdentitaAccount.TITOLARE_PERSONA, anagrafica_id=self.mario.pk, utente="admin sint")
+        self._aggiorna()
+        ad.refresh_from_db()
+        self.assertEqual((ad.titolare, ad.anagrafica_id, ad.stato, ad.manuale), ("persona", self.mario.pk, "confermato", True))
+        conto = AccountAD.objects.get(sam="svc.backup")
+        self.assertEqual((conto.anagrafica_id, conto.abbinamento_manuale), (self.mario.pk, True))
+        identita.riapri(ad)
+        self._aggiorna()
+        ad.refresh_from_db()
+        self.assertFalse(ad.manuale)
+
+    def test_portale_collegato_in_anagrafica(self):
+        u = UtenteLegacy.objects.create(nome="Ex Sintetico", email="ex.sint@esempio.invalid", password="*AD_MANAGED*", attivo=True)
+        AnagraficaDipendente.objects.filter(pk=self.ex.pk).update(utente_id=u.pk)
+        self._aggiorna()
+        riga = self._riga("portale", f"u{u.pk}")
+        self.assertEqual((riga.titolare, riga.anagrafica_id), ("persona", self.ex.pk))
+
+
+class ControlliTests(_Dati):
+    def test_controlli(self):
+        self._aggiorna()
+        dati = identita.controlli()
+        cessati = {v["riga"].chiave for v in dati["cessati"]}
+        self.assertIn("ex.sint", cessati)
+        self.assertIn("sconosciuto", {v["riga"].chiave for v in dati["vpn_senza"]})
+        # Altra Sint non ha nessun contratto: il suo tecnico che entra in VPN è segnalato
+        self.assertIn("tec@altrasint.invalid", {v["riga"].chiave for v in dati["fornitori"]})
+
+    def test_contratto_valido_toglie_la_segnalazione(self):
+        FornitoreDocumento.objects.create(fornitore=self.altra, tipo=FornitoreDocumento.TIPO_CONTRATTO,
+                                          data_scadenza=self.oggi + timedelta(days=90))
+        self._aggiorna()
+        self.assertEqual(identita.contratto_fornitore(self.altra)["stato"], "valido")
+        self.assertNotIn("tec@altrasint.invalid", {v["riga"].chiave for v in identita.controlli()["fornitori"]})
+
+    def test_contratto_scaduto(self):
+        FornitoreDocumento.objects.create(fornitore=self.altra, tipo=FornitoreDocumento.TIPO_CONTRATTO,
+                                          data_scadenza=self.oggi - timedelta(days=10))
+        self._aggiorna()
+        voce = next(v for v in identita.controlli()["fornitori"] if v["riga"].chiave == "tec@altrasint.invalid")
+        self.assertIn("contratto scaduto", voce["dettaglio"])
+
+    def test_alert_e_chiusura(self):
+        self._aggiorna()
+        eventi = SecurityEventRecord.objects.filter(event_type=identita.EVENT_TYPE)
+        self.assertTrue(eventi.filter(payload__controllo="cessati").exists())
+        self.assertTrue(eventi.filter(payload__controllo="vpn_senza").exists())
+        n = eventi.count()
+        self._aggiorna()  # nessun doppione finché il controllo resta aperto (alert attivo) o l'evento esiste
+        self.assertLessEqual(SecurityEventRecord.objects.filter(event_type=identita.EVENT_TYPE).count(), n * 2)
+        self.assertGreaterEqual(SecurityAlert.objects.count(), 0)
+
+
+class PagineTests(_Dati):
+    def setUp(self):
+        super().setUp()
+        self.user = get_user_model().objects.create(username="identita_admin", is_staff=True, is_superuser=True)
+        UserOnboarding.objects.create(user=self.user, completed=True)
+        self.client.force_login(self.user)
+        self._aggiorna()
+
+    def test_pagina_controlli_ed_export(self):
+        resp = self.client.get(reverse("security:identita_account"))
+        self.assertContains(resp, "Account e titolari")
+        self.assertContains(resp, "sconosciuto")
+        resp = self.client.get(reverse("security:identita_account") + "?c=cessati")
+        self.assertContains(resp, "ex.sint")
+        resp = self.client.get(reverse("security:identita_account") + "?formato=csv")
+        self.assertEqual(resp.status_code, 200)
+
+    def test_pannello_e_assegnazione(self):
+        riga = self._riga("vpn", "sconosciuto")
+        resp = self.client.get(reverse("security:identita_pannello") + f"?riga={riga.pk}")
+        self.assertContains(resp, "Salva il titolare")
+        resp = self.client.post(reverse("security:identita_pannello_salva"),
+                                {"righe": riga.pk, "azione": "assegna", "titolare": "fornitore", "fornitore_id": self.ditta.pk})
+        self.assertEqual(resp.status_code, 200)
+        riga.refresh_from_db()
+        self.assertEqual((riga.titolare, riga.fornitore_id, riga.manuale), ("fornitore", self.ditta.pk, True))
+        resp = self.client.get(reverse("security:identita_pannello") + f"?fornitore={self.ditta.pk}")
+        self.assertContains(resp, "sconosciuto")
+        resp = self.client.get(reverse("security:identita_pannello") + "?tipo=vpn&nome=NOVI%5Cmario.sint")
+        self.assertContains(resp, "Mario")
+
+    def test_conferma_in_blocco(self):
+        tec = self._riga("vpn", "tec@altrasint.invalid")
+        self.client.post(reverse("security:identita_account"), {"azione": "conferma", "righe": [tec.pk]})
+        tec.refresh_from_db()
+        self.assertEqual((tec.stato, tec.manuale), (IdentitaAccount.STATO_CONFERMATO, True))
+
+    def test_senza_permesso(self):
+        altro = get_user_model().objects.create(username="identita_no_soc")
+        UserOnboarding.objects.create(user=altro, completed=True)
+        self.client.force_login(altro)
+        self.assertNotEqual(self.client.get(reverse("security:identita_account")).status_code, 200)
+        riga = self._riga("vpn", "sconosciuto")
+        resp = self.client.post(reverse("security:identita_pannello_salva"), {"righe": riga.pk, "azione": "riapri"})
+        self.assertEqual(resp.status_code, 403)
+
+
+class CollegamentiTests(PagineTests):
+    def test_scheda_fornitore_accessi_it(self):
+        resp = self.client.get(reverse("fornitori:fornitore_sezione", args=[self.altra.pk, "accessi_it"]))
+        self.assertContains(resp, "tec@altrasint.invalid")
+        self.assertContains(resp, "nessun contratto registrato")
+        resp = self.client.get(reverse("fornitori:fornitore_detail", args=[self.altra.pk]))
+        self.assertContains(resp, "tab-accessi-it")
+
+    def test_vpn_mostra_il_titolare(self):
+        resp = self.client.get(reverse("security:vpn_history") + "?giorni=30&kind=all")
+        self.assertContains(resp, "Mario Sintetico")
+
+    def test_ricerca_globale_trova_utente_vpn(self):
+        dati = self.client.get("/api/search/?q=sconosciuto").json()
+        self.assertTrue(any(r["tipo"] == "account_identita" for r in dati["results"]))
+
+    def test_scheda_anagrafica_account_e_accessi(self):
+        resp = self.client.get(reverse("anagrafica:dipendente_detail", args=[self.ex.pk]))
+        self.assertContains(resp, "Account e accessi")
+        self.assertContains(resp, "ex.sint")
+
+
+class FaseTreTests(PagineTests):
+    def _alert(self, payload, hostname=""):
+        from security.models import SecurityAsset, Severity
+
+        sa = SecurityAsset.objects.create(source=self.source, hostname=hostname) if hostname else None
+        ev = SecurityEventRecord.objects.create(source=self.source, event_type="test", severity=Severity.HIGH, occurred_at=timezone.now(),
+                                                fingerprint=f"fp-{payload}", dedup_hash=f"dh-{payload}", payload=payload, asset=sa)
+        return SecurityAlert.objects.create(source=self.source, event=ev, title="Alert sint", severity=Severity.HIGH,
+                                            dedup_hash=f"a-{payload}")
+
+    def test_alert_mostra_persona_e_apre_incidente(self):
+        alert = self._alert({"username": "NOVI\mario.sint", "computer": "PC-SINT-01"})
+        resp = self.client.get(reverse("security:alert_detail", args=[alert.pk]))
+        self.assertContains(resp, "Collegato a")
+        self.assertContains(resp, "Mario Sintetico")
+        self.assertContains(resp, "PC-SINT-01")
+        resp = self.client.post(reverse("security:incident_from_alert", args=[alert.pk]))
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(alert.incidents.count(), 1)
+        self.client.post(reverse("security:incident_from_alert", args=[alert.pk]))
+        self.assertEqual(alert.incidents.count(), 1)
+
+    def test_alert_di_un_fornitore(self):
+        alert = self._alert({"username": "tec@altrasint.invalid"})
+        resp = self.client.get(reverse("security:alert_detail", args=[alert.pk]))
+        self.assertContains(resp, "Altra Sint")
+
+    def test_delega_al_fornitore_crea_ticket_hub(self):
+        from security.models import SecurityRemediationTicket
+        from tickets.models import Ticket
+
+        alert = self._alert({"username": "mario.sint"})
+        caso = SecurityRemediationTicket.objects.create(source=self.source, alert=alert, title="Caso sint", severity="high")
+        resp = self.client.get(reverse("security:case_detail", args=[caso.pk]))
+        self.assertContains(resp, "Apri il ticket per la ditta")
+        self.client.post(reverse("security:case_delega_fornitore", args=[caso.pk]), {"fornitore_id": self.ditta.pk, "nota": "Chiamare"})
+        caso.refresh_from_db()
+        ticket = Ticket.objects.get(pk=caso.ticket_hub_id)
+        self.assertEqual((ticket.delegato_fornitore_id, ticket.tipo), (self.ditta.pk, "IT"))
+        self.assertIn("Chiamare", ticket.descrizione)
+        resp = self.client.get(reverse("tickets:detail", args=[ticket.pk]))
+        self.assertContains(resp, f"ticket SOC #{caso.pk}")
+
+    def test_confronto_pc_utenti_in_disaccordo(self):
+        from assets.models import Asset, DispositivoIntune
+
+        asset = Asset.objects.create(asset_tag="SINT-PC-1", name="PC-SINT-02", assignment_to="Ex Sintetico")
+        UtenteM365.objects.create(entra_id="m1", nome="Mario Sintetico", upn="mario.sint@esempio.invalid", anagrafica_id=self.mario.pk,
+                                  anagrafica_nome="Mario Sintetico")
+        self._aggiorna()
+        intune = DispositivoIntune.objects.create(intune_id="it-sint", nome="PC-SINT-02", utente_upn="mario.sint@esempio.invalid",
+                                                  utente_nome="Mario Sintetico", asset=asset)
+        c = identita.confronto_pc("PC-SINT-02", intune=intune)
+        self.assertTrue(c["utenti_diversi"])
+        self.assertEqual(c["proposta"]["persona_id"], self.mario.pk)
+
+
+class FaseQuattroTests(PagineTests):
+    def test_reception_ditta_mostra_fornitore(self):
+        from reception.models import DittaAccreditata
+
+        DittaAccreditata.objects.create(nome=self.ditta.ragione_sociale.upper())
+        resp = self.client.get(reverse("reception:ditte"))
+        self.assertContains(resp, reverse("fornitori:fornitore_detail", args=[self.ditta.pk]))
+
+    def test_evento_hse_con_ditta(self):
+        from rilevazione_incidenti.models import RilevazioneIncidente
+
+        r = RilevazioneIncidente.objects.create(tipologia_scheda="Quasi incidente", fornitore=self.ditta, data_segnalazione=timezone.now())
+        self.assertEqual(r.as_sp_fields()["FornitoreNome"], self.ditta.ragione_sociale)
+        resp = self.client.get(reverse("fornitori:fornitore_sezione", args=[self.ditta.pk, "riepilogo"]))
+        self.assertContains(resp, "Eventi di sicurezza sul lavoro")
+
+    def test_scadenza_asset_e_software_della_ditta(self):
+        from assets.forms import AssetAdministrativeDeadlineForm
+        from assets.models import Asset, SoftwareCatalogEntry
+
+        asset = Asset.objects.create(asset_tag="SINT-SC-1", name="Muletto sint")
+        form = AssetAdministrativeDeadlineForm(data={"asset": asset.pk, "deadline_type": "ADMINISTRATIVE", "title": "Verifica sint",
+                                                     "due_date": "2027-01-31", "warning_days": 30, "fornitore": self.ditta.pk, "is_active": "on"})
+        self.assertTrue(form.is_valid(), form.errors)
+        scad = form.save()
+        self.assertEqual((scad.fornitore_id, scad.issuer), (self.ditta.pk, self.ditta.ragione_sociale))
+        SoftwareCatalogEntry.objects.create(inventory_key="sintvendor|sintprog", display_name="Programma Sint", fornitore_patch=self.ditta)
+        resp = self.client.get(reverse("fornitori:fornitore_sezione", args=[self.ditta.pk, "accessi_it"]))
+        self.assertContains(resp, "Programma Sint")

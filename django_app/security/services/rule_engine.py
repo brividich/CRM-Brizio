@@ -747,6 +747,23 @@ def _evaluate_m365_account_cessato(event):
     _alert_da_evento(event, f"Account Microsoft 365 attivo di un ex dipendente: {chi}", Severity.HIGH, trace)
 
 
+def _evaluate_identita_controllo(event):
+    """Controllo del Registro identità (``services.identita``): ex dipendente con account in uso, fornitore
+    senza contratto valido, utente VPN senza titolare. Un alert per account e controllo."""
+    payload = event.payload or {}
+    trace = {
+        "decision": "alert",
+        "rule": f"Registro identità: {payload.get('titolo')} => alert",
+        "sistema": payload.get("sistema"),
+        "account": payload.get("account"),
+        "titolare": payload.get("titolare"),
+        "dettaglio": payload.get("dettaglio"),
+    }
+    chi = payload.get("titolare") or payload.get("account")
+    _alert_da_evento(event, f"{payload.get('titolo')}: {chi} ({payload.get('sistema')} {payload.get('account')})",
+                     event.severity, trace)
+
+
 def _evaluate_entra_audit(event):
     """Modifica amministrativa sorvegliata in Entra ID (``entra_signals``): un alert per riga di audit."""
     payload = event.payload or {}
@@ -1226,6 +1243,7 @@ _HANDLERS = {
     "accesso_non_riconosciuto": _evaluate_accesso_non_riconosciuto,
     "m365_account_cessato": _evaluate_m365_account_cessato,
     "entra_audit": _evaluate_entra_audit,
+    "identita_controllo": _evaluate_identita_controllo,
     "entra_accesso": _evaluate_entra_accesso,
     "registro_log": _evaluate_registro_log,
     "apparato_irraggiungibile": _evaluate_apparato_irraggiungibile,

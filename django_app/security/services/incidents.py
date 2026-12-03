@@ -182,17 +182,49 @@ def _assign_code(incident):
 
 
 @transaction.atomic
-def create_incident(user, *, tickets=(), alerts=(), **fields):
+def create_incident(user, *, tickets=(), alerts=(), assets=(), **fields):
     incident = SecurityIncident.objects.create(created_by=user if getattr(user, "pk", None) else None, **fields)
     _assign_code(incident)
     if tickets:
         incident.tickets.add(*tickets)
     if alerts:
         incident.alerts.add(*alerts)
+    assets = list(assets) or assets_degli_alert(alerts)
+    if assets:
+        incident.assets.add(*assets)
     log(incident, "created", actor_name(user), f"Incidente registrato: {incident.title}")
     if incident.is_significant:
         _mark_assessed(incident, user)
     return incident
+
+
+def assets_degli_alert(alerts) -> list:
+    """Asset del registro collegati agli alert (PC dell'evento, collegamento SOC o Intune), senza doppioni."""
+    from security.services.alert_collegamenti import collegati
+
+    out = []
+    for alert in alerts:
+        try:
+            asset = collegati(alert)["asset"]
+        except Exception:  # noqa: BLE001 - un collegamento mancante non ferma l'apertura dell'incidente
+            asset = None
+        if asset is not None and asset not in out:
+            out.append(asset)
+    return out
+
+
+def create_from_alert(alert, user):
+    """Incidente aperto direttamente da un alert: titolo, descrizione e severità dell'alert, PC coinvolto."""
+    return create_incident(
+        user,
+        alerts=[alert],
+        title=alert.title[:255],
+        description=f"Aperto dall'alert #{alert.pk} ({alert.source.name if alert.source_id else 'SOC'}) "
+                    f"del {timezone.localtime(alert.created_at):%d/%m/%Y %H:%M}.",
+        severity=alert.severity,
+        detected_at=alert.created_at,
+        owner=user if getattr(user, "pk", None) else None,
+    )
 
 
 def create_from_case(case, user):

@@ -971,6 +971,7 @@ class AssetAdministrativeDeadlineForm(forms.ModelForm):
             "title",
             "reference_code",
             "issuer",
+            "fornitore",
             "issued_on",
             "due_date",
             "recurrence_months",
@@ -985,6 +986,7 @@ class AssetAdministrativeDeadlineForm(forms.ModelForm):
             "title": "Titolo",
             "reference_code": "Riferimento",
             "issuer": "Ente / Emittente",
+            "fornitore": "Ditta che se ne occupa",
             "issued_on": "Data emissione",
             "due_date": "Data scadenza",
             "warning_days": "Preavviso (giorni)",
@@ -1013,6 +1015,12 @@ class AssetAdministrativeDeadlineForm(forms.ModelForm):
         self.fields["component"].required = False
         self.fields["component"].help_text = "Opzionale: collega la scadenza a un componente dello stesso asset."
         self.fields["warning_days"].help_text = "Numero di giorni usato per evidenziare le scadenze imminenti."
+        from anagrafica.models import Fornitore
+
+        attuale = getattr(self.instance, "fornitore_id", None)
+        self.fields["fornitore"].queryset = Fornitore.objects.filter(Q(is_active=True) | Q(pk=attuale or 0)).order_by("ragione_sociale")
+        self.fields["fornitore"].required = False
+        self.fields["fornitore"].help_text = "Opzionale: la ditta che fa il rinnovo o la verifica. La scadenza compare nella sua scheda fornitore."
         self.fields["recurrence_months"].help_text = (
             "Es. 12 = annuale, 24 = biennale. Vuoto = scadenza unica. Con la periodicita' basta una sola voce: "
             "«Registra» la rinnova da sola, dalla scadenza teorica (31/12 resta 31/12 anche se fatta prima o dopo)."
@@ -1084,6 +1092,8 @@ class AssetAdministrativeDeadlineForm(forms.ModelForm):
             cleaned_data["asset"] = self.locked_asset
         if asset is not None and component is not None and component.asset_id != asset.id:
             self.add_error("component", "Il componente selezionato non appartiene all'asset indicato.")
+        if cleaned_data.get("fornitore") and not cleaned_data.get("issuer"):
+            cleaned_data["issuer"] = cleaned_data["fornitore"].ragione_sociale[:200]
         return cleaned_data
 
 

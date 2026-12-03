@@ -57,6 +57,31 @@
   </div>
 </section>
 
+{% with c=pc.confronto %}{% if c and c.utenti or c.asset_diversi %}
+<section class="pcs-card" id="pcs-utente" style="margin-bottom:12px">
+  <div class="pcs-card-head"><div><span class="pcs-card-kicker">Chi lo usa</span><h2>Utente e asset secondo le fonti</h2></div>{% if c.utenti_diversi or c.asset_diversi %}<span class="pcs-chip is-warning">Fonti in disaccordo</span>{% endif %}</div>
+  <table class="pcs-table" data-table-enhanced="0">
+    <thead><tr><th>Fonte</th><th>Dice</th><th>Persona in anagrafica</th></tr></thead>
+    <tbody>
+      {% for u in c.utenti %}<tr><td>{{ u.fonte }}</td><td>{{ u.nome }}{% if u.account %} <small class="pcs-mono">{{ u.account }}</small>{% endif %}</td><td>{% if u.persona_id %}<a href="{% url 'anagrafica:dipendente_detail' u.persona_id %}" data-preview="{% url 'security:identita_pannello' %}?anagrafica={{ u.persona_id }}">{{ u.persona }}</a>{% else %}<span class="pcs-chip is-warning">non trovata</span>{% endif %}</td></tr>{% endfor %}
+      {% if c.asset_diversi %}{% for fonte, a in c.fonti_asset %}<tr><td>Asset per {{ fonte }}</td><td><a href="{% url 'assets:asset_view' a.pk %}">#{{ a.asset_tag }} {{ a.name }}</a></td><td>{{ a.assignment_to|default:"—" }}</td></tr>{% endfor %}{% endif %}
+    </tbody>
+  </table>
+  {% if c.asset_diversi %}<p class="pcs-note">Le fonti collegano questo PC ad asset diversi del registro: tieni quello giusto dalla scheda dell'asset («Visto da») e scollega gli altri.</p>{% endif %}
+  {% if c.proposta and c.asset and can_assegnare %}
+  <form method="post" action="{% url 'security:pc_assegna_utente' %}" style="margin-top:8px">{% csrf_token %}
+    <input type="hidden" name="nome" value="{{ pc.name }}"><input type="hidden" name="asset_id" value="{{ c.asset.pk }}"><input type="hidden" name="anagrafica_id" value="{{ c.proposta.persona_id }}">
+    <button type="submit" class="pcs-btn" title="Scrive {{ c.proposta.persona }} come assegnatario dell'asset #{{ c.asset.asset_tag }}">Assegna l'asset a {{ c.proposta.persona }} (come in Intune)</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}{% endwith %}
+{% if ticket_hub_pc %}
+<section class="pcs-card" style="margin-bottom:12px">
+  <div class="pcs-card-head"><div><span class="pcs-card-kicker">Modulo Ticket</span><h2>Ticket dell'asset</h2></div><a class="pcs-link" href="{% url 'assets:asset_view' pc.hub_asset.pk %}">Scheda asset</a></div>
+  <ul class="pv-list">{% for t in ticket_hub_pc %}<li><a href="{% url 'tickets:detail' t.pk %}">{{ t.numero_ticket }} · {{ t.titolo|truncatechars:80 }}</a><small>{{ t.get_stato_display }}{% if t.delegato_fornitore_id %} · {{ t.delegato_fornitore.ragione_sociale }}{% endif %} · {{ t.created_at|date:"d/m/Y" }}</small></li>{% endfor %}</ul>
+</section>
+{% endif %}
 {# ── KPI: ognuno apre la sua scheda ─────────────────────────────────────────────────────── #}
 <section class="pcs-kpis" aria-label="Indicatori del dispositivo">
   <button type="button" class="pcs-kpi is-{% if b %}{{ b.last_tone }}{% else %}muted{% endif %}" data-pcs-go="backup">

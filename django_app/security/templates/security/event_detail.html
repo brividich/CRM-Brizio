@@ -21,7 +21,7 @@
       {% if event.summary %}<p><strong>{{ event.summary }}</strong></p>{% endif %}
       <dl class="sec-dl">
         {% for label, value in event.payload|kv_items %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
-        {% if event.asset %}<dt>Dispositivo</dt><dd>{{ event.asset.hostname }}{% if event.asset.ip_address %} · {{ event.asset.ip_address }}{% endif %}</dd>{% endif %}
+        {% if event.asset %}<dt>Dispositivo</dt><dd><a href="{% url 'security:pc_detail' %}?nome={{ event.asset.hostname|urlencode }}">{{ event.asset.hostname }}</a>{% if event.asset.hub_asset_id %} · <a href="{% url 'assets:asset_view' event.asset.hub_asset_id %}">scheda asset</a>{% endif %}{% if event.asset.ip_address %} · {{ event.asset.ip_address }}{% endif %}</dd>{% endif %}
       </dl>
     </section>
 
