@@ -154,3 +154,48 @@ class NuovoCorsoTitoloTests(TestCase):
         self.client.force_login(get_user_model().objects.create_superuser("nc_admin", "nc@example.invalid", "x"))
         r = self.client.get(reverse("anagrafica:formazione_corso_create") + "?titolo=Dirigenti")
         self.assertContains(r, 'value="Dirigenti"')
+
+
+
+class PrimaAssunzioneTests(TestCase):
+    """Integrità dati: completamenti con data precedente all'ingresso in azienda."""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        from anagrafica.models import DipendenteAnagraficaAziendale
+        from anagrafica.models_formazione import TrainingCourse, TrainingPlan
+
+        self.user = get_user_model().objects.create_superuser("pa_admin", "pa@example.invalid", "x")
+        piano = TrainingPlan.objects.create(nome="P", codice="P-PA", categoria="CONSIGLIATA", stato="ATTIVO", is_active=True)
+        self.corso = TrainingCourse.objects.create(piano=piano, codice="PA1", titolo="Corso prova", durata_ore_teorica=4,
+                                                   stato="ATTIVO", is_active=True)
+        DipendenteAnagraficaAziendale.objects.create(legacy_anagrafica_id=901, data_prima_assunzione=date(2022, 3, 1),
+                                                     data_assunzione_ultima=date(2024, 1, 1))
+
+    def _rec(self, d):
+        from anagrafica.models_formazione import TrainingEmployeeRecord
+
+        return TrainingEmployeeRecord.objects.create(corso=self.corso, legacy_anagrafica_id=901, data_completamento=d,
+                                                     ore_frequentate=4, idoneo=True)
+
+    def test_segnala_conferma_e_annulla(self):
+        from anagrafica.models_formazione import TrainingEmployeeRecord
+        from anagrafica.services import formazione_integrita as fi
+
+        prima = self._rec(date(2021, 5, 4))
+        sbagliato = self._rec(date(2020, 1, 10))
+        self._rec(date(2023, 1, 1))  # dopo la prima assunzione: va bene anche se prima dell'ultima
+        g = fi.record_prima_assunzione()
+        self.assertEqual([(x["legacy_id"], x["n"], x["ingresso"]) for x in g], [(901, 2, date(2022, 3, 1))])
+
+        self.client.force_login(self.user)
+        url = reverse("anagrafica:formazione_integrita")
+        self.assertContains(self.client.get(url), "Completamenti prima dell")
+        self.client.post(url, {"azione": "prima_ok", "record_id": [prima.pk], "motivo": "ASR dal datore precedente"})
+        prima.refresh_from_db()
+        self.assertIsNotNone(prima.prima_assunzione_ok_il)
+        self.assertIn("ASR dal datore precedente", prima.note)
+        self.client.post(url, {"azione": "prima_annulla", "record_id": [sbagliato.pk], "motivo": "Data sbagliata"})
+        self.assertIsNotNone(TrainingEmployeeRecord.tutti.get(pk=sbagliato.pk).annullato_il)
+        self.assertEqual(fi.record_prima_assunzione(), [])

@@ -48,6 +48,7 @@ body.theme-dark .fint-bassa{ background:rgba(224,242,254,.12); color:#7dd3fc; }
         {% if n_anomalie %}<strong>{{ n_anomalie }}</strong> anomalie trovate, di cui <strong>{{ n_correggibili }}</strong> correggibili in automatico.
         {% else %}Nessuna anomalia: i dati sono coerenti.{% endif %}
       </p>
+      {% if prima_assunzione %}<p class="fint-avviso" style="margin:0 0 8px;padding:8px 10px;border-radius:8px;background:#fef3c7;color:#78350f;font-size:13px;">Attenzione: <strong>{{ prima_assunzione|length }} persone</strong> hanno corsi con una data precedente all'assunzione. <a class="fmd-data-link" href="#prima-assunzione">Controllali</a>.</p>{% endif %}
       {% if n_correggibili %}
       <form method="post" data-hub-confirm="Applicare le correzioni automatiche? Riguardano solo i controlli marcati «automatica»; l'operazione resta nel registro attività.">
         {% csrf_token %}
@@ -138,6 +139,47 @@ body.theme-dark .fint-bassa{ background:rgba(224,242,254,.12); color:#7dd3fc; }
       <script>
       (function () { var t = document.querySelector(".js-fut-tutti"); if (t) t.addEventListener("change", function () {
         document.querySelectorAll(".js-fut").forEach(function (c) { c.checked = t.checked; }); }); })();
+      </script>
+    </section>
+    {% endif %}
+
+    {% if prima_assunzione %}
+    <section class="fmd-panel" id="prima-assunzione" style="padding:16px 20px;margin-bottom:14px;">
+      <h2 style="font-size:16px;margin:0 0 4px;">Completamenti prima dell'assunzione <span class="fmd-count">{{ prima_assunzione|length }} persone</span></h2>
+      <p class="fmd-muted" style="margin:0 0 10px;font-size:13px;">Corsi con una data precedente al primo ingresso in azienda (la più vecchia tra prima e ultima assunzione della scheda aziendale). In un'edizione interna è impossibile: è sbagliata la data del corso, oppure la data di assunzione (manca la prima assunzione, periodo da somministrato o stage). Senza edizione può essere formazione fatta prima, altrove. Correggi la data di assunzione dalla scheda della persona; per le righe giuste «Va bene così» (non tornano più), per quelle sbagliate «Annulla con motivo».</p>
+      <form method="post">
+        {% csrf_token %}
+        {% for g in prima_assunzione %}
+        <details class="fint-cc"{% if forloop.first %} open{% endif %}>
+          <summary>
+            <span><strong>{{ g.nome }}</strong> · in azienda dal {{ g.ingresso|date:"d/m/Y" }} · {{ g.n }} cors{{ g.n|pluralize:"o,i" }} prima, il primo il {{ g.prima_data|date:"d/m/Y" }}{% if g.con_edizione %} · {{ g.con_edizione }} in edizioni interne{% endif %}</span>
+            <span class="fint-cc-num">{% if g.sospetta_assunzione %}<span class="fint-badge fint-media" title="Molte edizioni interne prima dell'ingresso: probabilmente è sbagliata la data di assunzione">Controlla la data di assunzione</span>{% endif %}</span>
+          </summary>
+          <div class="fint-cc-corpo">
+            <p style="margin:0 0 6px;font-size:12.5px;"><a class="fmd-data-link" href="{% url 'anagrafica:dipendente_detail' g.legacy_id %}" target="_blank" rel="noopener">Scheda della persona (data di assunzione)</a> · <a class="fmd-data-link" href="{% url 'anagrafica:dipendente_libretto_formativo' g.legacy_id %}" target="_blank" rel="noopener">Libretto formativo</a></p>
+            <div class="fmd-tablewrap" data-fm-table-skip="1"><table class="fmd-table cdp-mini">
+              <thead><tr><th style="width:28px;"><input type="checkbox" class="js-pa-tutti" aria-label="Seleziona tutti"></th><th>Corso</th><th>Data</th><th>Prima dell'ingresso</th><th>Edizione</th></tr></thead>
+              <tbody>{% for r in g.righe %}<tr>
+                <td><input type="checkbox" name="record_id" value="{{ r.pk }}" aria-label="Seleziona"></td>
+                <td>{{ r.course_code_snapshot|default:r.corso.codice }} · {{ r.course_title_snapshot|default:r.corso.titolo|truncatechars:60 }}</td>
+                <td>{{ r.data_completamento|date:"d/m/Y" }}</td>
+                <td>{{ r.prima_testo }}</td>
+                <td>{% if r.sessione %}<a class="fmd-data-link" href="{% url 'anagrafica:formazione_sessione_detail' r.sessione.pk %}" target="_blank" rel="noopener">{{ r.sessione.codice_sessione }}</a>{% else %}<span class="fmd-muted">nessuna (fatta altrove?)</span>{% endif %}</td>
+              </tr>{% endfor %}</tbody>
+            </table></div>
+          </div>
+        </details>
+        {% endfor %}
+        <div class="fmd-toolbar" style="margin-top:10px;">
+          <input name="motivo" maxlength="300" placeholder="Nota (facoltativa per «Va bene così», obbligatoria per annullare)" class="fmd-select" style="min-width:380px;">
+          <button type="submit" name="azione" value="prima_ok" class="fmd-btn fmd-btn-ghost">Va bene così</button>
+          <span class="fmd-spacer"></span>
+          <button type="submit" name="azione" value="prima_annulla" class="fmd-btn fmd-btn-ghost" data-hub-confirm="Annullare i completamenti selezionati? Restano nello storico con il motivo.">Annulla con motivo</button>
+        </div>
+      </form>
+      <script>
+      document.querySelectorAll(".js-pa-tutti").forEach(function (t) { t.addEventListener("change", function () {
+        t.closest("table").querySelectorAll("input[name=record_id]").forEach(function (c) { c.checked = t.checked; }); }); });
       </script>
     </section>
     {% endif %}

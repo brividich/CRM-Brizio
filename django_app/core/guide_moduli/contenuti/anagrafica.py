@@ -786,6 +786,9 @@ GUIDA = {
                     "Corsi senza tipo: efficacia dopo 3 mesi (modificabile in Tipi di corso).",
                     "Qualifiche → «Allinea dai corsi fatti»: qualifiche dei completamenti precedenti al collegamento.",
                     "Integrità dati → completamenti con data futura: «Porta alla data reale» o «Annulla con motivo».",
+                    "Integrità dati → «Completamenti prima dell'assunzione»: corsi datati prima del primo ingresso in azienda, "
+                    "per persona, con avviso in cima; correggi la data di assunzione dalla scheda, poi «Va bene così» o "
+                    "«Annulla con motivo». Con 3+ edizioni interne prima dell'ingresso: «Controlla la data di assunzione».",
                     "Integrità dati → «Corsi doppi» apre la pagina Corsi doppi: per ogni corso ricreato col codice del "
                     "gestionale si decide riga per riga «Accorpa» (entra nel corso raggruppato, che lo archivia) o «Tieni "
                     "separato» (le copie tornano nel suo corso); i completamenti doppi si annullano con il motivo. «Accorpa» porta "

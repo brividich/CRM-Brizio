@@ -1588,6 +1588,10 @@ class TrainingEmployeeRecord(models.Model):
     )
     annullato_da_nome = models.CharField(max_length=200, blank=True, default="")
     annullato_motivo = models.TextField(blank=True, default="")
+    # «Prima dell'assunzione» (Integrità dati): chi ha confermato che va bene così
+    # (formazione pregressa portata da fuori, periodo da somministrato o stage).
+    prima_assunzione_ok_il = models.DateTimeField(null=True, blank=True)
+    prima_assunzione_ok_da = models.CharField(max_length=200, blank=True, default="")
 
     # ── Snapshot storici ─────────────────────────────────────
     # Compilare alla creazione del record — non aggiornare mai.
