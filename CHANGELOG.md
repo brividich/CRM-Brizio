@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC › Account e titolari: proposte automatiche e hotspot Wi-Fi fuori dalla VPN
+- `security/services/identita.py`: quando manca una chiave certa la lettura propone il titolare con il motivo scritto: persona da nome e cognome nel login o nel nome visualizzato (anche «adm.» + nome = account amministrativo), tecnico della ditta dal nome, servizio per account di sistema (Exchange/Entra Connect/Windows), password che non scade, casella M365 senza licenza o nome da ufficio, ditta per l'ospite con dominio simile alla ragione sociale. Sempre «Proposta da confermare». Utenti VPN: solo chi è entrato almeno una volta, esclusi `firewall`, `guest` e metodo «Hotspot».
+- `security/parsers/watchguard/firebox_authentication_csv.py`: «Hotspot» è `guest` (Wi-Fi ospiti), non più `other`; migrazione `security` 0054 per le righe già salvate.
+- Testi: `security/templates/security/persone/identita.html`, `security/guide/20_PERSONE.md`, `core/guide_moduli/contenuti/security.py`, `docs/moduli/security.md`. Test `ProposteTests`.
+
 ### SOC › Account e titolari: alert del registro gestibili, «Non segnalare più», utenti del portale senza accessi
 - `security/services/identita.py`: alert del controllo fornitori **uno per ditta** (`CONTROLLI_PER_DITTA`, payload con `account_elenco`); `segnala` rispetta le chiusure a mano (risolto, non rilevante, rischio accettato, falso positivo) finché il problema resta lo stesso e riapre solo dopo che è sparito (`FINE_EPISODIO` nel `decision_trace`); `riallinea()` chiude subito gli alert superati dopo una scelta a mano; «Non segnalare più» (`non_segnalare`, `silenzi_attivi`) come soppressione del SOC (`event_type` `identita_controllo`, motivo, scadenza facoltativa, revoca con motivo) che chiude l'alert aperto come «Rischio accettato»; nuovo controllo `portale_inattivi` (attivi senza accessi da N giorni o mai entrati, esclusi i creati da meno); `alert_delle_righe` per la colonna Alert.
 - `security/services/soc_settings.py`: `identita.portale_inattivi_giorni` (90) e testo del gruppo Registro identità.

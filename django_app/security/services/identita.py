@@ -94,6 +94,30 @@ class Indici:
         self.tecnici: dict[str, list] = defaultdict(list)
         for t in TecnicoFornitore.objects.filter(attivo=True).exclude(email="").select_related("fornitore"):
             self.tecnici[t.email.strip().lower()].append(t)
+        # Nomi per le proposte: «mario.rossi», «rossi.mario», «mrossi», «rossim» → persona (solo proposta).
+        from core.legacy_models import AnagraficaDipendente
+
+        self.per_nome: dict[str, set[int]] = defaultdict(set)
+        for pid, nome, cognome in AnagraficaDipendente.objects.values_list("id", "nome", "cognome"):
+            no, co = _lettere(nome), _lettere(cognome)
+            if len(no) < 2 or len(co) < 2:
+                continue
+            for k in (no + co, co + no, no[0] + co, co + no[0]):
+                if len(k) >= 5:
+                    self.per_nome[k].add(pid)
+        self.tecnici_per_nome: dict[str, list] = defaultdict(list)
+        for t in TecnicoFornitore.objects.filter(attivo=True).select_related("fornitore"):
+            parole = [_lettere(x) for x in (t.nome or "").split() if _lettere(x)]
+            if len(parole) >= 2:
+                for k in (parole[0] + parole[-1], parole[-1] + parole[0]):
+                    self.tecnici_per_nome[k].append(t)
+        self.ditta_token: dict[str, set[int]] = defaultdict(set)
+        for f in self.fornitori.values():
+            if not f.is_active:
+                continue
+            for t in _nome_ditta(f.ragione_sociale).split():
+                if len(t) >= 5 and t not in PAROLE_DITTA_GENERICHE:
+                    self.ditta_token[t].add(f.pk)
 
     def nome_persona(self, pid) -> str:
         p = self.persone.get(pid)
@@ -179,6 +203,124 @@ def _da_fornitore(valori, idx: Indici, *, azienda=""):
     return None
 
 
+# --- Proposte quando non c'è una chiave certa -------------------------------------------------------
+# Solo indizi: lo stato è sempre «Proposta da confermare», col motivo scritto, e si conferma in blocco.
+
+PAROLE_DITTA_GENERICHE = {"service", "services", "sistemi", "impianti", "italia", "group", "gruppo", "costruzioni",
+                          "tecnologie", "solutions", "consulting", "engineering", "industria", "industriale", "meccanica"}
+# Account di sistema creati da Exchange, Entra Connect o Windows: mai di una persona.
+SISTEMA_RE = re.compile(r"^(sm_|healthmailbox|msol_|aad_|sync_|\$)|_[0-9a-f]{6,}", re.I)
+SERVIZIO_PAROLE = {"svc", "service", "servizio", "servizi", "srv", "server", "admin", "administrator", "backup", "scan", "scanner",
+                   "print", "printer", "stampa", "stampante", "sql", "noreply", "test", "prova", "helpdesk", "support",
+                   "sync", "system", "sistema", "info", "ufficio", "amministrazione", "acquisti", "commerciale", "qualita",
+                   "reception", "magazzino", "sala", "meeting", "room", "officina", "produzione", "logistica", "spedizioni",
+                   "paghe", "fatture", "ordini", "tecnico", "segreteria", "direzione", "hr", "it", "cad", "plc", "cnc", "lab"}
+AMMINISTRATIVE = {"adm", "admin", "administrator", "amm", "a"}
+
+
+def _lettere(valore) -> str:
+    import unicodedata
+
+    v = unicodedata.normalize("NFKD", str(valore or "")).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z]", "", v)
+
+
+def _parti_login(valore) -> list[str]:
+    locale = norm_account(valore).split("#ext#")[0].split("@", 1)[0]
+    return [p for p in re.split(r"[._\-\s]+", locale) if p]
+
+
+def _persona_dal_nome(idx: Indici, valori, nome_visualizzato: str = ""):
+    """(persona, come) se login, email o nome visualizzato portano a una sola persona per nome e cognome."""
+    for v in valori:
+        parti = [_lettere(p) for p in _parti_login(v)]
+        parti = [p for p in parti if p]
+        amministrativo = len(parti) >= 2 and (parti[0] in AMMINISTRATIVE or parti[-1] in AMMINISTRATIVE)
+        if amministrativo:
+            parti = parti[1:] if parti[0] in AMMINISTRATIVE else parti[:-1]
+        if not parti:
+            continue
+        chiave = "".join(parti) if len(parti) <= 2 else ""
+        trovati = set(idx.per_nome.get(chiave, set())) if chiave else set()
+        if len(parti) == 2:
+            trovati |= idx.per_nome.get(parti[1] + parti[0], set())
+        if len(trovati) == 1:
+            come = "account amministrativo con il nome di" if amministrativo else "il nome dell'account corrisponde a"
+            return next(iter(trovati)), come
+    if nome_visualizzato:
+        parole = [_lettere(x) for x in nome_visualizzato.split() if _lettere(x)]
+        if len(parole) >= 2:
+            trovati = idx.per_nome.get(parole[0] + parole[-1], set()) | idx.per_nome.get(parole[-1] + parole[0], set())
+            if len(trovati) == 1:
+                return next(iter(trovati)), "il nome visualizzato corrisponde a"
+    return None
+
+
+def _proposta_persona(idx: Indici, valori, nome_visualizzato: str = ""):
+    from security.models import IdentitaAccount as I
+
+    trovato = _persona_dal_nome(idx, valori, nome_visualizzato)
+    if trovato is None:
+        return None
+    pid, come = trovato
+    return _esito(I.STATO_PROPOSTO, I.TITOLARE_PERSONA, anagrafica_id=pid, nome=idx.nome_persona(pid),
+                  motivo=f"{come} {idx.nome_persona(pid)}")
+
+
+def _proposta_tecnico(idx: Indici, valori):
+    from security.models import IdentitaAccount as I
+
+    for v in valori:
+        parti = [_lettere(p) for p in _parti_login(v)]
+        parti = [p for p in parti if p]
+        if len(parti) == 2:
+            trovati = {t.pk: t for k in (parti[0] + parti[1], parti[1] + parti[0]) for t in idx.tecnici_per_nome.get(k, [])}
+            if len(trovati) == 1:
+                t = next(iter(trovati.values()))
+                return _esito(I.STATO_PROPOSTO, I.TITOLARE_FORNITORE, fornitore_id=t.fornitore_id, tecnico_id=t.pk,
+                              motivo=f"il nome dell'account corrisponde al tecnico {t.nome} di {t.fornitore.ragione_sociale}")
+    return None
+
+
+def _motivo_servizio(valori, nome_visualizzato: str = "") -> str:
+    """Perché sembra un account di servizio o una casella condivisa; vuoto se non sembra."""
+    for v in valori:
+        locale = norm_account(v).split("@", 1)[0]
+        if locale and SISTEMA_RE.search(locale):
+            return "account di sistema (Exchange, Entra Connect o Windows)"
+    parole = set()
+    for v in valori:
+        parole |= {_lettere(p) for p in _parti_login(v)}
+    parole |= {_lettere(x) for x in re.split(r"[\s._\-]+", nome_visualizzato or "")}
+    trovate = sorted(p for p in parole if p in SERVIZIO_PAROLE)
+    if trovate:
+        return f"nome da servizio o da ufficio («{trovate[0]}»)"
+    return ""
+
+
+def _proposta_servizio(motivo: str):
+    from security.models import IdentitaAccount as I
+
+    return _esito(I.STATO_PROPOSTO, I.TITOLARE_SERVIZIO, motivo=motivo) if motivo else None
+
+
+def _proposta_ditta_simile(idx: Indici, valori):
+    """Ospite con un dominio che contiene il nome di una sola ditta (es. «rossiimpianti.it» → Rossi Impianti Srl)."""
+    from security.models import IdentitaAccount as I
+
+    for v in valori:
+        d = _dominio(v) if "#ext#" in norm_account(v) else (norm_account(v).split("@", 1)[1] if "@" in norm_account(v) else "")
+        base = _lettere(d.split(".")[0]) if d else ""
+        if len(base) < 5:
+            continue
+        ditte = {fid for t, fids in idx.ditta_token.items() if t in base for fid in fids}
+        if len(ditte) == 1:
+            fid = next(iter(ditte))
+            return _esito(I.STATO_PROPOSTO, I.TITOLARE_FORNITORE, fornitore_id=fid,
+                          motivo=f"il dominio {d} somiglia a {idx.fornitori[fid].ragione_sociale}: confermando, aggiungi il dominio nella scheda")
+    return None
+
+
 # --- Raccolta per sistema -------------------------------------------------------------------------
 
 def _righe_m365(idx: Indici) -> list[dict]:
@@ -200,7 +342,14 @@ def _righe_m365(idx: Indici) -> list[dict]:
         else:
             esterno = u.ospite or u.tipo == u.TIPO_ESTERNO
             persona = None if esterno else _da_persone(idx.persone_da(valori), idx, "stesso indirizzo email o login dell'anagrafica")
-            e = persona or _da_fornitore(valori, idx, azienda=u.azienda if esterno else "") or _senza()
+            e = persona or _da_fornitore(valori, idx, azienda=u.azienda if esterno else "")
+            if e is None and esterno:
+                e = _proposta_ditta_simile(idx, [u.email, u.upn])
+            elif e is None:
+                e = (_proposta_persona(idx, valori, u.nome)
+                     or _proposta_servizio(_motivo_servizio(valori, u.nome)
+                                           or ("casella senza licenza: condivisa, sala o servizio" if not u.licenze else "")))
+            e = e or _senza()
         out.append({**base, **e})
     return out
 
@@ -222,7 +371,11 @@ def _righe_ad(idx: Indici) -> list[dict]:
         else:
             valori = [a.sam, a.upn, a.email]
             e = (_da_persone(idx.persone_da(valori), idx, "stesso login o email dell'anagrafica")
-                 or _da_fornitore([a.upn, a.email], idx) or _senza())
+                 or _da_fornitore([a.upn, a.email], idx)
+                 or _proposta_persona(idx, valori, a.nome)
+                 or _proposta_servizio(_motivo_servizio(valori, a.nome)
+                                       or ("password che non scade e nessun dipendente con questo nome" if a.password_non_scade else ""))
+                 or _senza())
         out.append({**base, **e})
     return out
 
@@ -233,9 +386,13 @@ def _righe_vpn(idx: Indici, gia: dict[tuple[str, str], dict]) -> list[dict]:
     from security.models import IdentitaAccount as I, SecurityVpnAccess
 
     dal = timezone.now() - timedelta(days=VPN_GIORNI_LETTI)
-    qs = (SecurityVpnAccess.objects.filter(login_at__gte=dal).exclude(kind="firewall").exclude(username="")
+    # Solo chi è entrato almeno una volta: i nomi con soli tentativi falliti non sono account (stanno nella
+    # cronologia VPN e nel Registro accessi). Esclusi i login «Firewall» e l'hotspot Wi-Fi degli ospiti.
+    qs = (SecurityVpnAccess.objects.filter(login_at__gte=dal).exclude(kind__in=["firewall", "guest"]).exclude(username="")
+          .exclude(method__icontains="hotspot")
           .values("username").annotate(ultimo=Max("login_at", filter=Q(action=SecurityVpnAccess.ACTION_ALLOWED)),
-                                       visto=Max("login_at")))
+                                       visto=Max("login_at"))
+          .filter(ultimo__isnull=False))
     m365_per_locale: dict[str, list[dict]] = defaultdict(list)
     for (tipo, chiave), r in gia.items():
         if tipo == I.TIPO_M365 and "@" in chiave:
@@ -278,7 +435,11 @@ def _righe_vpn(idx: Indici, gia: dict[tuple[str, str], dict]) -> list[dict]:
             e = _esito(I.STATO_CONFLITTO, motivo="gli account AD e Microsoft 365 con questo nome hanno titolari diversi", candidati=cand)
         else:
             e = (_da_persone(idx.persone_da([chiave]), idx, "stesso login o email dell'anagrafica")
-                 or _da_fornitore([chiave], idx) or _senza())
+                 or _da_fornitore([chiave], idx)
+                 or _proposta_tecnico(idx, [chiave])
+                 or _proposta_persona(idx, [chiave])
+                 or _proposta_servizio(_motivo_servizio([chiave]))
+                 or _senza())
         out.append({**base, **e})
     return out
 
@@ -297,7 +458,10 @@ def _righe_portale(idx: Indici) -> list[dict]:
             e = _esito(I.STATO_ABBINATO, I.TITOLARE_PERSONA, anagrafica_id=pid, nome=idx.nome_persona(pid),
                        motivo="account collegato nella scheda anagrafica")
         else:
-            e = _da_persone(idx.persone_da([u.email]), idx, "stesso login dell'anagrafica", certo=False) or _senza()
+            e = (_da_persone(idx.persone_da([u.email]), idx, "stesso login dell'anagrafica", certo=False)
+                 or _proposta_persona(idx, [u.email], u.nome)
+                 or _proposta_servizio(_motivo_servizio([u.email], u.nome))
+                 or _senza())
         out.append({**base, **e})
     _ultimi_accessi_portale(out)
     return out

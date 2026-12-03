@@ -361,11 +361,11 @@ GUIDA = {
             "titolo": "Account e titolari: chi c'è dietro ogni account",
             "blocchi": [
                 ("p", "Persone e accessi › «Account e titolari». Ogni notte alle 05:50 la lettura «Registro identità» mette in una tabella "
-                      "gli account di Active Directory, Microsoft 365, VPN (ultimo anno, esclusi i login «Firewall»), portale e badge "
+                      "gli account di Active Directory, Microsoft 365, VPN (entrati almeno una volta nell'ultimo anno, esclusi «Firewall» e hotspot Wi-Fi), portale e badge "
                       "(timbrature negli ultimi 120 giorni) e ne trova il titolare: un dipendente, un fornitore, un servizio o nessuno."),
                 ("def", [
                     ("Abbinato in automatico", "chiave certa: stesso indirizzo, login, email del tecnico, dominio della ditta, codice fiscale del badge."),
-                    ("Proposta da confermare", "solo un indizio (es. nome uguale): «Conferma il titolare proposto»."),
+                    ("Proposta da confermare", "solo un indizio, con il motivo scritto: nome e cognome nel login, account «adm.», account di sistema, password che non scade, casella senza licenza, nome da ufficio, dominio simile a una ditta, nome del tecnico. Filtro «Proposte da confermare» e «Conferma il titolare proposto» in blocco."),
                     ("Conflitto", "la chiave porta a più persone: scegli a mano dal pannello."),
                 ]),
                 ("p", "I controlli in cima: ex dipendenti con account attivi o usati, account di fornitori con contratto scaduto o senza "
