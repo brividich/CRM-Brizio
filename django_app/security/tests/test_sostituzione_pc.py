@@ -1,5 +1,6 @@
 """PC sostituiti con lo stesso nome: riconoscimento, conferma, scarto e pagine. Dati sintetici."""
 from datetime import timedelta
+from types import SimpleNamespace
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -103,7 +104,9 @@ class RiconoscimentoTests(_Dati):
         self.sa.save()
         self.intune_vecchio.asset = None
         self.intune_vecchio.save()
-        self.assertEqual(svc.rileva()["tolte"], 1)
+        # Una lettura saltata non la fa sparire subito: resta per qualche ora.
+        self.assertEqual(svc.rileva()["tolte"], 0)
+        self.assertEqual(svc.rileva(ora=timezone.now() + timedelta(hours=7))["tolte"], 1)
         self.assertFalse(SostituzionePc.objects.exists())
 
 
@@ -217,3 +220,171 @@ class PagineTests(_Dati):
         self.assertIn(resp.status_code, (302, 403))
         self.s.refresh_from_db()
         self.assertEqual(self.s.stato, SostituzionePc.PROPOSTA)
+
+
+class CasiRealiTests(_Dati):
+    """Casi della revisione approfondita, su dati sintetici."""
+
+    def test_record_intune_del_pc_vecchio_con_lo_stesso_nome_non_riapre_la_proposta(self):
+        ora = timezone.now()
+        self.intune_nuovo.ultima_sync = ora
+        self.intune_nuovo.save()
+        DispositivoIntune.objects.create(intune_id="i-old-nome", nome="PCSINT01", seriale="OLD-001", asset=self.vecchio,
+                                         ultima_sync=ora - timedelta(days=5))
+        svc.rileva()
+        s = SostituzionePc.objects.get()
+        self.assertEqual(s.seriale_nuovo, "NEW-002")
+        svc.conferma(s, scelta_nuovo=svc.NUOVO_CREA, scelta_vecchio=svc.VECCHIO_LASCIA, dal=None)
+        svc.rileva()
+        self.assertFalse(SostituzionePc.objects.filter(stato=SostituzionePc.PROPOSTA).exists())
+
+    def test_pc_nuovo_non_ancora_in_intune_nessuna_proposta_al_contrario(self):
+        """Il record Intune più recente col nome è ancora quello del PC vecchio: dopo la conferma non è una prova."""
+        self.intune_nuovo.delete()
+        self.intune_vecchio.nome = "PCSINT01"
+        self.intune_vecchio.asset = None
+        self.intune_vecchio.save()
+        s = SostituzionePc.objects.create(host="pcsint01", impronta="x", asset_vecchio=self.vecchio, seriale_vecchio="OLD-001",
+                                          stato=SostituzionePc.PROPOSTA, rilevata_il=timezone.now(), vista_il=timezone.now())
+        svc.conferma(s, scelta_nuovo=svc.NUOVO_CREA, scelta_vecchio=svc.VECCHIO_LASCIA, dal=None)
+        self.intune_vecchio.refresh_from_db()
+        self.assertEqual(self.intune_vecchio.asset, self.vecchio)  # il record del PC vecchio resta al suo asset
+        svc.rileva()
+        self.assertFalse(SostituzionePc.objects.filter(stato=SostituzionePc.PROPOSTA).exists())
+
+    def test_reinstallazione_stesso_seriale_non_e_sostituzione(self):
+        self.intune_nuovo.delete()
+        self.intune_vecchio.nome = "PCSINT01"
+        self.intune_vecchio.save()
+        DispositivoIntune.objects.create(intune_id="i-autopilot", nome="DESKTOP-AB12CD", seriale="OLD-001")
+        svc.rileva()
+        self.assertFalse(SostituzionePc.objects.exists())
+
+    def test_seriale_nuovo_riconosciuto_anche_se_intune_collegato_a_mano_al_vecchio(self):
+        self.intune_nuovo.asset = self.vecchio
+        self.intune_nuovo.save()
+        svc.rileva()
+        s = SostituzionePc.objects.get()
+        self.assertEqual((s.seriale_nuovo, s.nome_vecchio_ora), ("NEW-002", "pcsint01-old"))
+
+    def test_scartata_solo_mac_non_torna_se_i_mac_cambiano(self):
+        DispositivoIntune.objects.all().delete()
+        self.wg_vecchio.delete()
+        svc.rileva()
+        s = SostituzionePc.objects.get()
+        svc.scarta(s)
+        self.wg_nuovo.mac = "cc:cc:cc:00:00:03"
+        self.wg_nuovo.save()
+        self.rete.mac = "cc:cc:cc:00:00:03"
+        self.rete.save()
+        svc.rileva()
+        self.assertEqual(SostituzionePc.objects.count(), 1)
+
+    def test_asset_nuovo_dismesso_o_in_uso_rifiutato(self):
+        svc.rileva()
+        s = SostituzionePc.objects.get()
+        dismesso = Asset.objects.create(name="dismesso", asset_type=Asset.TYPE_PC, status=Asset.STATUS_RETIRED)
+        in_uso = Asset.objects.create(name="pcaltro", asset_type=Asset.TYPE_PC)
+        SecurityAsset.objects.create(source=self.sa.source, hostname="pcaltro", hub_asset=in_uso)
+        for asset in (dismesso, in_uso):
+            with self.assertRaises(ValueError):
+                svc.conferma(s, scelta_nuovo=svc.NUOVO_ESISTENTE, asset_esistente=asset, scelta_vecchio=svc.VECCHIO_LASCIA, dal=None)
+        s.refresh_from_db()
+        self.assertEqual(s.stato, SostituzionePc.PROPOSTA)
+
+    def test_dopo_nessuno_i_programmi_non_tornano_sull_asset_vecchio(self):
+        from security.services.software_inventory import _link_assets
+
+        svc.rileva()
+        svc.conferma(SostituzionePc.objects.get(), scelta_nuovo=svc.NUOVO_NESSUNO, scelta_vecchio=svc.VECCHIO_LASCIA, dal=None)
+        self.assertIsNone(_link_assets("pcsint01")[1])
+
+    def test_seriali_finti_ignorati(self):
+        from assets.services.intune import seriale_valido
+
+        for finto in ("Not Specified", "N/A", "Unknown", "0000000000", "Chassis Serial Number"):
+            self.assertEqual(seriale_valido(finto), "")
+
+
+class ScambioTraDuePcTests(TestCase):
+    """PC di A (seriale A-1) e PC di B (seriale B-2). Dati sintetici."""
+
+    def setUp(self):
+        self.a = Asset.objects.create(name="pcsinta", asset_type=Asset.TYPE_PC, serial_number="A-1")
+        self.b = Asset.objects.create(name="pcsintb", asset_type=Asset.TYPE_PC, serial_number="B-2", assignment_to="Persona B")
+        self.source = SecuritySource.objects.create(name="Sorgente sint", source_type=SourceType.API)
+        self.sa_a = SecurityAsset.objects.create(source=self.source, hostname="pcsinta", hub_asset=self.a)
+
+    def test_intune_fermo_non_crea_la_proposta_doppia(self):
+        """Il PC di B passa ad A col nome «pcsinta»; in Intune resta il vecchio record «PCSINTB», fermo da mesi."""
+        DispositivoIntune.objects.create(intune_id="i-a", nome="PCSINTA", seriale="B-2", asset=self.b, ultima_sync=timezone.now())
+        DispositivoIntune.objects.create(intune_id="i-b", nome="PCSINTB", seriale="B-2", asset=self.b,
+                                         ultima_sync=timezone.now() - timedelta(days=200))
+        svc.rileva()
+        self.assertEqual(list(SostituzionePc.objects.values_list("host", flat=True)), ["pcsinta"])
+
+    def test_conferma_rinomina_entrambi_e_chiude_la_proposta_collegata(self):
+        DispositivoIntune.objects.create(intune_id="i-a", nome="PCSINTA", seriale="B-2", asset=self.b, ultima_sync=timezone.now())
+        # Un'altra macchina usa ancora il nome «pcsintb» (WatchGuard), ma l'asset di B ora si chiama «pcsinta».
+        wg_b = WatchGuardDispositivo.objects.create(device_id="wg-b", host="pcsintb", mac="dd:dd:dd:00:00:04", hub_asset=self.b)
+        sa_b = SecurityAsset.objects.create(source=self.source, hostname="pcsintb", hub_asset=self.b)
+        AssetEndpoint.objects.create(asset=self.b, ip="10.99.0.9", mac="ee:ee:ee:00:00:05")
+        svc.rileva()
+        self.assertEqual(sorted(SostituzionePc.objects.values_list("host", flat=True)), ["pcsinta", "pcsintb"])
+        s = SostituzionePc.objects.get(host="pcsinta")
+        self.assertEqual([c.host for c in svc.collegate(s, self.b, self.a)], ["pcsintb"])
+        esito = svc.conferma(s, scelta_nuovo=svc.NUOVO_ESISTENTE, asset_esistente=self.b, scelta_vecchio=svc.VECCHIO_RINOMINA,
+                             nome_nuovo="PCSINTA", nome_vecchio="pcsint-magazzino", dal=None, utente="sint",
+                             persona=SimpleNamespace(nome="persona", cognome="a", utente_id=None))
+        self.a.refresh_from_db()
+        self.b.refresh_from_db()
+        self.assertEqual((self.b.name, self.a.name), ("PCSINTA", "pcsint-magazzino"))
+        self.assertEqual(self.b.assignment_to, "Persona A")
+        self.assertEqual(esito["proposte_chiuse"], "pcsintb")
+        altra = SostituzionePc.objects.get(host="pcsintb")
+        self.assertEqual((altra.stato, altra.esito), (SostituzionePc.SCARTATA, {"chiusa_con": "pcsinta"}))
+        wg_b.refresh_from_db()
+        sa_b.refresh_from_db()
+        self.assertEqual((wg_b.hub_asset, sa_b.hub_asset), (None, None))  # tornano da collegare, non restano a metà
+
+    def test_scambio_di_nomi_conferma_anche_al_contrario(self):
+        self.sa_b = SecurityAsset.objects.create(source=self.source, hostname="pcsintb", hub_asset=self.b)
+        DispositivoIntune.objects.create(intune_id="i-a", nome="PCSINTA", seriale="B-2", ultima_sync=timezone.now())
+        DispositivoIntune.objects.create(intune_id="i-b", nome="PCSINTB", seriale="A-1", ultima_sync=timezone.now())
+        svc.rileva()
+        self.assertEqual(SostituzionePc.objects.filter(stato=SostituzionePc.PROPOSTA).count(), 2)
+        s = SostituzionePc.objects.get(host="pcsinta")
+        esito = svc.conferma(s, scelta_nuovo=svc.NUOVO_ESISTENTE, asset_esistente=self.b, scelta_vecchio=svc.VECCHIO_RINOMINA,
+                             nome_nuovo="PCSINTA", nome_vecchio="PCSINTB", dal=None)
+        self.assertEqual(esito["scambio_confermato"], "pcsintb")
+        self.sa_a.refresh_from_db()
+        self.sa_b.refresh_from_db()
+        self.assertEqual((self.sa_a.hub_asset, self.sa_b.hub_asset), (self.b, self.a))
+        self.assertEqual(SostituzionePc.objects.get(host="pcsintb").stato, SostituzionePc.CONFERMATA)
+        svc.rileva()
+        self.assertFalse(SostituzionePc.objects.filter(stato=SostituzionePc.PROPOSTA).exists())
+
+    def test_rinomina_senza_nome_o_col_nome_del_pc_nuovo_rifiutata(self):
+        DispositivoIntune.objects.create(intune_id="i-a", nome="PCSINTA", seriale="B-2", asset=self.b, ultima_sync=timezone.now())
+        svc.rileva()
+        s = SostituzionePc.objects.get()
+        for nome in ("", "PCSINTA.dominio"):
+            with self.assertRaises(ValueError):
+                svc.conferma(s, scelta_nuovo=svc.NUOVO_NESSUNO, scelta_vecchio=svc.VECCHIO_RINOMINA, nome_vecchio=nome, dal=None)
+        s.refresh_from_db()
+        self.assertEqual(s.stato, SostituzionePc.PROPOSTA)
+
+    def test_finestra_mostra_nome_rinomina_libera_e_data_non_valida(self):
+        DispositivoIntune.objects.create(intune_id="i-a", nome="PCSINTA", seriale="B-2", asset=self.b, ultima_sync=timezone.now())
+        user = get_user_model().objects.create(username="sost_admin2", is_staff=True, is_superuser=True)
+        UserOnboarding.objects.create(user=user, completed=True)
+        self.client.force_login(user)
+        svc.rileva()
+        resp = self.client.get(reverse("security:pc_detail") + "?nome=pcsinta")
+        self.assertContains(resp, 'name="nome_nuovo"')
+        self.assertContains(resp, "si chiama «pcsintb»")
+        self.assertContains(resp, 'name="nome_vecchio"')
+        s = SostituzionePc.objects.get()
+        self.client.post(reverse("security:pc_sostituzione"), {"id": s.pk, "azione": "conferma", "nuovo": "nessuno", "dal": "31/02/2026"})
+        s.refresh_from_db()
+        self.assertEqual(s.stato, SostituzionePc.PROPOSTA)

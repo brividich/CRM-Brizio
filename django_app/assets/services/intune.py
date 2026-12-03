@@ -37,7 +37,11 @@ _SELECT_BASE = ("id,deviceName,serialNumber,manufacturer,model,operatingSystem,o
 _SELECT = _SELECT_BASE + ",totalStorageSpaceInBytes,freeStorageSpaceInBytes,wiFiMacAddress,ethernetMacAddress"
 RAM_PER_GIRO = 50
 # Seriali di comodo dei produttori: non identificano nessuno.
-_SERIALI_VUOTI = {"", "0", "none", "default string", "to be filled by o.e.m.", "system serial number", "0123456789"}
+_SERIALI_VUOTI = {
+    "", "0", "-", "none", "n/a", "na", "unknown", "invalid", "default string", "to be filled by o.e.m.", "o.e.m.",
+    "system serial number", "chassis serial number", "base board serial number", "not specified", "not applicable",
+    "0123456789", "1234567890", "00000000", "0000000000", "000000000000",
+}
 
 
 def _data(valore):
