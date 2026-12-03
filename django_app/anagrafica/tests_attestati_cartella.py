@@ -40,6 +40,12 @@ class CartellaCorsoTests(SimpleTestCase):
         self.assertEqual(svc.cartella_non_torna("Preposto/ROSSI.pdf", "Refresh Formazione PREPOSTI Sicurezza"), "")
         self.assertEqual(svc.cartella_non_torna("Varie/ROSSI.pdf", "Aggiustaggio"), "")  # cartella senza tema
         self.assertEqual(svc.cartella_non_torna("ROSSI antincendio.pdf", "Aggiustaggio"), "")  # solo il nome file
+        self.assertIn("piattaform", svc.cartella_non_torna("_Piattaforma Aerea_PLE/x.pdf",
+                                                          "La Qualifica Fornitori: completa"))  # «ple» non è «completa»
+        self.assertEqual(svc.cartella_non_torna("_Piattaforma Aerea_PLE/x.pdf", "Addetto PLE"), "")
+        self.assertIn("pes", svc.cartella_non_torna("_PES_PEI/x.pdf", "Reporting di sostenibilità ESRS"))
+        self.assertIn("dpi", svc.cartella_non_torna("_ DPI III° Categoria/Attestati/x.pdf",
+                                                    "Processo Critico in caso di Lavorazioni Meccaniche"))
 
 
 class PercorsiTests(SimpleTestCase):
