@@ -787,7 +787,8 @@ GUIDA = {
                     "gestionale si decide riga per riga «Accorpa» (entra nel corso raggruppato, che lo archivia) o «Tieni "
                     "separato» (le copie tornano nel suo corso); i completamenti doppi si annullano con il motivo. Proposta "
                     "dai titoli con il motivo, scheda laterale con prima e dopo per le due scelte, «Prova le N decise», "
-                    "«Esegui le N decisioni» con foto dei dati e «Ripristina com'era». Le righe degli attestati da cartella "
+                    "«Esegui le N decisioni» con una foto per coppia: da «Foto dei dati» si ripristina qualsiasi coppia o giro "
+                    "(con le foto successive che toccano le stesse righe). Le righe degli attestati da cartella "
                     "passano al corso giusto.",
                     "Copertura: definizione unica di obbligo e schede delle pagine di copertura; soglie 30/90 giorni.",
                 ]),

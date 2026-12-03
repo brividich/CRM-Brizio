@@ -7,6 +7,7 @@
 {% block extra_head %}
 {% include "anagrafica/components/_hr_restyle.html" %}
 <link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">
+{% include "anagrafica/components/_corsi_doppi_stili.html" %}
 <style>
 .fint-tab{ width:100%; border-collapse:collapse; font-size:13px; }
 .fint-tab th, .fint-tab td{ padding:8px 10px; border-bottom:1px solid var(--border,#e2e8f0); text-align:left; vertical-align:top; }
@@ -88,7 +89,7 @@ body.theme-dark .fint-bassa{ background:rgba(224,242,254,.12); color:#7dd3fc; }
     {% if qualifiche_doppie.copie or qualifiche_doppie.da_controllare %}{% with qd=qualifiche_doppie %}
     <section class="fmd-panel" id="qualifiche-doppie" style="padding:16px 20px;margin-bottom:14px;">
       <h2 style="font-size:16px;margin:0 0 4px;">Qualifiche doppie <span class="fmd-count">{{ qd.totale }}</span></h2>
-      <p style="margin:0 0 10px;font-size:13px;">La stessa persona con più qualifiche dello stesso tipo (import ripetuti). Con la <strong>stessa data</strong> sono copie: «Unisci» tiene la più completa (documento, completamento, verifica, numero, ente), le passa i dati che mancano e toglie le altre; le scadenze si ricalcolano. Prima salva una foto delle righe, come traccia (non si ripristina con un clic). Con <strong>date diverse</strong> possono essere conseguimenti veri: restano, da controllare a mano.</p>
+      <p style="margin:0 0 10px;font-size:13px;">La stessa persona con più qualifiche dello stesso tipo (import ripetuti). Con la <strong>stessa data</strong> sono copie: «Unisci» tiene la più completa (documento, completamento, verifica, numero, ente), le passa i dati che mancano e toglie le altre; le scadenze si ricalcolano. Prima salva una foto per ogni gruppo: da «Foto dei dati» si ripristina qualsiasi gruppo, anche uno solo. Con <strong>date diverse</strong> possono essere conseguimenti veri: restano, da controllare a mano.</p>
       {% if qd.copie %}
       <form method="post" style="margin:0 0 10px;">{% csrf_token %}
         <button type="submit" name="azione" value="unisci_qualifiche" class="fmd-btn fmd-btn-primary" data-hub-confirm="Unire le qualifiche doppie con la stessa data? Si tolgono {{ qd.copie }} copie.">Unisci {{ qd.copie }} copi{{ qd.copie|pluralize:"a,e" }}</button>
@@ -109,6 +110,8 @@ body.theme-dark .fint-bassa{ background:rgba(224,242,254,.12); color:#7dd3fc; }
     {% endwith %}{% endif %}
 
     {% if futuri %}
+    {% if foto_giri or foto_conferma %}{% include "anagrafica/components/_foto_ripristino.html" %}{% endif %}
+
     <section class="fmd-panel" id="futuri" style="padding:16px 20px;margin-bottom:14px;">
       <h2 style="font-size:16px;margin:0 0 4px;">Completamenti con data futura <span class="fmd-count">{{ futuri|length }}</span></h2>
       <p class="fmd-muted" style="margin:0 0 10px;font-size:13px;">Un completamento non può essere nel futuro: di solito arriva da un import. «Porta alla data reale» usa la fine dell'edizione, se è già passata, e ricalcola la scadenza; per gli altri (edizione ancora da fare o nessuna edizione) «Annulla con motivo».</p>

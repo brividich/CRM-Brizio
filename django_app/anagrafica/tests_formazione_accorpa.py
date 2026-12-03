@@ -303,7 +303,7 @@ class PaginaCorsiDoppiTests(AccorpaCorsiDoppiTests):
         self.assertContains(r, "Decisioni eseguite")
         self.assertEqual(TrainingSession.objects.filter(corso=self.h).count(), 2)
         foto = TrainingSnapshot.objects.get()
-        r = self.client.post(self._url(), {"azione": "ripristina_foto", "foto_id": foto.pk}, follow=True)
+        r = self.client.post(self._url(), {"azione": "foto_ripristina", "foto": foto.pk}, follow=True)
         self.assertContains(r, "Ripristinata il")
         self.assertEqual(TrainingSession.objects.filter(corso=self.h).count(), 1)
 
@@ -324,3 +324,74 @@ class PaginaCorsiDoppiTests(AccorpaCorsiDoppiTests):
 
         r = self.client.get(reverse("anagrafica:formazione_integrita"))
         self.assertContains(r, "Apri «Corsi doppi»")
+
+
+class FotoPerCoppiaTests(AccorpaCorsiDoppiTests):
+    """Una foto per coppia: si ripristina una sola coppia, o un giro; le foto dopo che toccano
+    le stesse righe si ripristinano insieme."""
+
+    def _seconda_coppia(self, codice="901", g=None):
+        g = g or self.g
+        h2 = TrainingCourse.objects.create(piano=self.piano, codice=codice, titolo="Altro " + codice,
+                                           durata_ore_teorica=4, stato="ATTIVO", is_active=True)
+        gs2 = TrainingSession.objects.create(corso=g, codice_sessione=f"{codice}-20230601", stato="COMPLETATA",
+                                             data_inizio=date(2023, 6, 1), data_fine=date(2023, 6, 1))
+        hs2 = TrainingSession.objects.create(corso=h2, codice_sessione=f"{codice}-20230601-1", stato="COMPLETATA",
+                                             data_inizio=date(2023, 6, 1), data_fine=date(2023, 6, 1))
+        self._iscritto(gs2, 5, data=date(2023, 6, 1))
+        self._iscritto(hs2, 5, data=date(2023, 6, 1))
+        return h2
+
+    def test_un_giro_due_foto_si_ripristina_una_coppia_sola(self):
+        from anagrafica.models_formazione import TrainingSnapshot
+        from anagrafica.services import formazione_foto as ff
+
+        g2 = TrainingCourse.objects.create(piano=self.piano, codice="200", titolo="Altro raggruppato",
+                                           durata_ore_teorica=4, stato="ATTIVO", is_active=True)
+        h2 = self._seconda_coppia(g=g2)
+        self._iscritto(self.gs, 1)
+        self._iscritto(self.hs, 1)
+        r = accorpa_corsi_doppi(commit=True, scelte={self.h.pk: "ACCORPA", h2.pk: "SEPARA"})
+        foto = list(TrainingSnapshot.objects.order_by("pk"))
+        self.assertEqual(len(foto), 2)
+        self.assertEqual({f.giro for f in foto}, {r["giro"]})
+        f_h = next(f for f in foto if f.corso_doppio_id == self.h.pk)
+
+        self.assertEqual([x.pk for x in ff.chiusura([f_h.pk])], [f_h.pk])  # righe diverse: nessuna in più
+        ff.ripristina([f_h.pk])
+
+        self.h.refresh_from_db()
+        self.assertEqual(self.h.stato, "ATTIVO")
+        self.assertEqual(TrainingEmployeeRecord.objects.filter(legacy_anagrafica_id=1).count(), 2)
+        self.assertFalse(TrainingSession.objects.filter(corso=g2, codice_sessione__startswith="901-").exists())
+
+    def test_foto_dopo_sulle_stesse_righe_si_ripristina_insieme(self):
+        from django.urls import reverse
+
+        from anagrafica.models_formazione import TrainingSnapshot
+
+        self._iscritto(self.gs, 1)
+        self._iscritto(self.hs, 1)
+        h2 = self._seconda_coppia()  # stesso corso raggruppato
+        accorpa_corsi_doppi(commit=True, scelte={self.h.pk: "ACCORPA"})
+        accorpa_corsi_doppi(commit=True, scelte={h2.pk: "ACCORPA"})
+        prima, dopo = TrainingSnapshot.objects.order_by("pk")
+        self.assertNotEqual(prima.giro, dopo.giro)
+
+        from django.contrib.auth import get_user_model
+
+        self.client.force_login(get_user_model().objects.create_superuser("foto_u", "f@u.t", "x"))
+        url = reverse("anagrafica:formazione_corsi_doppi")
+        r = self.client.post(url, {"azione": "foto_ripristina", "foto": prima.pk})
+        self.assertIn(f"ripristino={dopo.pk},{prima.pk}", r["Location"])
+        pagina = self.client.get(r["Location"].split("#")[0])
+        self.assertContains(pagina, "vanno ripristinate 2 foto")
+        self.h.refresh_from_db()
+        self.assertEqual(self.h.stato, "ARCHIVIATO")  # niente ancora
+
+        self.client.post(url, {"azione": "foto_conferma", "foto": [dopo.pk, prima.pk]})
+
+        self.h.refresh_from_db()
+        h2.refresh_from_db()
+        self.assertEqual((self.h.stato, h2.stato), ("ATTIVO", "ATTIVO"))
+        self.assertEqual(TrainingSnapshot.objects.filter(ripristinato_il__isnull=True).count(), 0)
