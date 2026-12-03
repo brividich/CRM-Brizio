@@ -9,7 +9,7 @@ form classico con redirect. Contesto: _contesto_gestione() in checklist_operativ
 {% block title %}Checklist chiusura · {{ block.super }}{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'core/css/mie_attivita.css' %}?v=20261105c">
-<link rel="stylesheet" href="{% static 'checklist_operativa/css/checklist.css' %}?v=20261202b">
+<link rel="stylesheet" href="{% static 'checklist_operativa/css/checklist.css' %}?v=20261203a">
 {% endblock %}
 {% block content %}
 <div class="ma co" id="co-main">
@@ -47,6 +47,7 @@ form classico con redirect. Contesto: _contesto_gestione() in checklist_operativ
     </form>
     {% endif %}
     <span class="co-spacer"></span>
+    {% if evento %}<a class="ma-btn" href="{% url 'checklist_operativa:diretta' %}?evento={{ evento.pk }}">● In diretta</a>{% endif %}
     {% if evento and not evento.is_chiusa %}<button type="button" class="ma-btn" data-co-open="co-proposta">+ Proponi una voce</button>{% endif %}
     {% if can_impostazioni and evento %}<a class="ma-btn" href="{% url 'checklist_operativa:evento_detail' evento.pk %}">Avanzamento di tutti</a>{% endif %}
     {% if can_impostazioni %}<a class="ma-btn" href="{% url 'checklist_operativa:configurazione' %}">Configurazione</a>
@@ -63,7 +64,7 @@ form classico con redirect. Contesto: _contesto_gestione() in checklist_operativ
   {% elif not dipendente %}
   <div class="ma-none"><p>Il tuo account non è collegato a una scheda dipendente: non hai voci da confermare.</p></div>
   {% elif not voci %}
-  <div class="ma-done-all"><span aria-hidden="true">✓</span><p>Non hai voci assegnate per questa chiusura.{% if altre_voci %} Qui sotto trovi quelle dei colleghi.{% endif %}</p></div>
+  <div class="ma-done-all"><span aria-hidden="true">✓</span><p>Non hai voci assegnate per questa chiusura. Puoi seguire l'avanzamento <a href="{% url 'checklist_operativa:diretta' %}?evento={{ evento.pk }}">in diretta</a>{% if altre_voci %} o trovare qui sotto le voci dei colleghi{% endif %}.</p></div>
   {% else %}
   <div class="ma-grid">
     <section class="ma-group">

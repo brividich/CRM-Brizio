@@ -21,7 +21,7 @@ from django.db import transaction
 from django.db.models import Count, Q
 from django.utils import timezone
 
-from .models import ChecklistTaskTemplate, ChiusuraEvento, ChiusuraProposta, ChiusuraVoce
+from .models import ChecklistTaskTemplate, ChiusuraEvento, ChiusuraInvio, ChiusuraProposta, ChiusuraVoce
 
 
 def dipendente_di(request):
@@ -452,7 +452,57 @@ def _testo_quando(giorni: int) -> str:
     return f"comincia fra {giorni} giorni,"
 
 
-def sollecita(evento: ChiusuraEvento, responsabile_id: int | None = None) -> dict:
+def _registra_invio(evento, tipo: str, dipendente=None, indirizzo: str = "", esito: str = "",
+                    n_voci: int = 0, user=None) -> None:
+    """Una riga nel registro mail dell'evento. Non deve mai far fallire l'invio."""
+    import logging
+    try:
+        ChiusuraInvio.objects.create(
+            evento=evento, tipo=tipo, destinatario=str(dipendente or "")[:200], indirizzo=(indirizzo or "")[:254],
+            esito=esito or ChiusuraInvio.ESITO_INVIATA, n_voci=n_voci,
+            inviata_da=user if getattr(user, "is_authenticated", False) else None,
+        )
+    except Exception:
+        logging.getLogger(__name__).exception("Checklist: registro mail non scritto (evento %s)", evento.pk)
+
+
+def _indirizzo(dipendente) -> str:
+    """In ``anagrafica_dipendenti`` il campo ``email`` è il login legacy, non un recapito."""
+    return (getattr(dipendente, "email_notifica", "") or "").strip()
+
+
+def _manda(subject: str, body: str, destinatari: list[str], section_label: str, fragment: str,
+           attachments=None) -> str:
+    """Invia e ritorna l'esito per il registro (inviata / errore)."""
+    import logging
+
+    from core.email_utils import send_hub_mail
+    try:
+        send_hub_mail(
+            subject, body, destinatari,
+            email_type="Checklist Operativa",
+            section_label=section_label,
+            body_html_fragment=fragment,
+            attachments=attachments or None,
+            fail_silently=False,
+        )
+    except Exception:
+        # Canale in più: se salta, la notifica in-app è già partita.
+        logging.getLogger(__name__).exception("Checklist: invio email a %s fallito", ", ".join(destinatari))
+        return ChiusuraInvio.ESITO_ERRORE
+    return ChiusuraInvio.ESITO_INVIATA
+
+
+def persone_senza_indirizzo(evento: ChiusuraEvento) -> list:
+    """Responsabili e vice con voci ancora da fare che non hanno un indirizzo per le mail.
+
+    Ricevono solo la campanella del portale: chi gestisce li vede prima di mandare,
+    non dopo nel messaggio a video.
+    """
+    return [p["dipendente"] for p in persone_da_invitare(evento) if not _indirizzo(p["dipendente"])]
+
+
+def sollecita(evento: ChiusuraEvento, responsabile_id: int | None = None, user=None) -> dict:
     """Notifica in-app (una per voce) + una sola email per responsabile con le voci mancanti.
 
     Stessi canali del promemoria automatico, lanciati a mano da chi gestisce.
@@ -483,24 +533,25 @@ def sollecita(evento: ChiusuraEvento, responsabile_id: int | None = None) -> dic
     giorni = (evento.data_inizio - timezone.localdate()).days
     for elenco in per_responsabile.values():
         esito["persone"] += 1
-        if invia_email_promemoria(evento, elenco, giorni):
+        if invia_email_promemoria(evento, elenco, giorni, tipo=ChiusuraInvio.TIPO_SOLLECITO, user=user):
             esito["email"] += 1
         else:
             esito["senza_email"].append(str(elenco[0].responsabile))
     return esito
 
 
-def invia_email_promemoria(evento: ChiusuraEvento, voci: list, giorni_residui: int) -> bool:
-    """Una email al responsabile con tutte le sue voci mancanti. True se partita.
+def invia_email_promemoria(evento: ChiusuraEvento, voci: list, giorni_residui: int,
+                           tipo: str = ChiusuraInvio.TIPO_SOLLECITO, user=None, persona=None) -> bool:
+    """Una email a una persona con tutte le sue voci mancanti. True se partita.
 
-    In ``anagrafica_dipendenti`` il campo ``email`` è il login legacy, non un
-    recapito: si scrive a ``email_notifica``.
+    ``persona`` è il destinatario (di norma il responsabile della prima voce; un
+    vice quando l'evento manda il promemoria anche a loro). Ogni tentativo resta
+    nel registro mail dell'evento, anche quando manca l'indirizzo.
     """
-    import logging
-
-    responsabile = voci[0].responsabile
-    indirizzo = (getattr(responsabile, "email_notifica", "") or "").strip()
+    persona = persona or voci[0].responsabile
+    indirizzo = _indirizzo(persona)
     if not indirizzo:
+        _registra_invio(evento, tipo, persona, "", ChiusuraInvio.ESITO_SENZA_INDIRIZZO, len(voci), user)
         return False
     quando = _testo_quando(giorni_residui)
     elenco = "\n".join(f"- {voce.descrizione}" for voce in voci)
@@ -511,25 +562,89 @@ def invia_email_promemoria(evento: ChiusuraEvento, voci: list, giorni_residui: i
         "Si confermano da «Le mie attività» o dalla pagina Checklist chiusura del portale."
     )
     from core.accounts.portal_links import portal_link
-    from core.email_utils import email_cta, send_hub_mail, text_to_html
+    from core.email_utils import email_cta, text_to_html
 
     fragment = text_to_html(body)
     link = portal_link(f"/checklist-operativa/?evento={evento.pk}")
     if link:
         fragment += email_cta("Apri la checklist", link)
-    try:
-        send_hub_mail(
-            subject, body, [indirizzo],
-            email_type="Checklist Operativa",
-            section_label="Promemoria chiusura aziendale",
-            body_html_fragment=fragment,
-            fail_silently=False,
-        )
-    except Exception:
-        # Canale in più: se salta, la notifica in-app è già partita.
-        logging.getLogger(__name__).exception("Checklist: invio email a %s fallito", indirizzo)
-        return False
-    return True
+    esito = _manda(subject, body, [indirizzo], "Promemoria chiusura aziendale", fragment)
+    _registra_invio(evento, tipo, persona, indirizzo, esito, len(voci), user)
+    return esito == ChiusuraInvio.ESITO_INVIATA
+
+
+def promemoria_gia_partito(evento: ChiusuraEvento, giorno) -> bool:
+    """Il promemoria automatico di quel giorno è già nel registro: non si rimanda."""
+    return evento.invii.filter(tipo=ChiusuraInvio.TIPO_PROMEMORIA, inviata_il__date=giorno).exists()
+
+
+def invia_promemoria_automatici(oggi=None, dry_run: bool = False, solo_notifiche: bool = False, log=None) -> dict:
+    """Promemoria del giorno per tutte le chiusure aperte in arrivo, con le regole di ognuna.
+
+    Soglie, on/off e «anche ai vice» stanno sull'evento (scheda evento › Mail e
+    avvisi). Una notifica in-app per voce, una mail per persona con le sue voci.
+    Il registro mail fa da chiave: se il task gira due volte nello stesso giorno
+    il secondo giro non rimanda niente.
+    """
+    from collections import defaultdict
+
+    from core.notifiche import invia_notifica
+
+    log = log or (lambda _t: None)
+    oggi = oggi or timezone.localdate()
+    esito = {"notifiche": 0, "email": 0, "eventi": 0}
+    eventi = ChiusuraEvento.objects.filter(
+        stato=ChiusuraEvento.STATO_APERTA, data_inizio__gte=oggi, promemoria_attivi=True,
+    )
+    for evento in eventi:
+        giorni = (evento.data_inizio - oggi).days
+        if giorni not in evento.giorni_promemoria:
+            continue
+        if not dry_run and promemoria_gia_partito(evento, oggi):
+            log(f"{evento}: promemoria di oggi già partito")
+            continue
+        esito["eventi"] += 1
+        voci = (ChiusuraVoce.objects.filter(evento=evento, confermato=False, responsabile__isnull=False)
+                .select_related("responsabile").prefetch_related("vice_responsabili").order_by("ordine", "id"))
+        per_persona: dict[int, dict] = defaultdict(lambda: {"persona": None, "voci": []})
+        for voce in voci:
+            destinatari = [voce.responsabile]
+            if evento.promemoria_ai_vice:
+                destinatari += [v for v in voce.vice_responsabili.all() if v.pk != voce.responsabile_id]
+            for persona in destinatari:
+                riga = per_persona[persona.pk]
+                riga["persona"] = persona
+                riga["voci"].append(voce)
+                log(f"[{'DRY-RUN ' if dry_run else ''}gg={giorni}] {persona} -> {voce.descrizione[:80]}")
+                if not dry_run and persona.utente_id:
+                    invia_notifica(
+                        persona.utente_id, "checklist",
+                        f"Checklist chiusura '{evento.nome}' ({evento.data_inizio:%d/%m/%Y}): "
+                        f"manca la conferma per '{voce.descrizione[:80]}'.",
+                        f"/checklist-operativa/?evento={evento.pk}",
+                    )
+                    esito["notifiche"] += 1
+        if solo_notifiche or dry_run:
+            continue
+        for riga in per_persona.values():
+            if invia_email_promemoria(evento, riga["voci"], giorni, tipo=ChiusuraInvio.TIPO_PROMEMORIA,
+                                      persona=riga["persona"]):
+                esito["email"] += 1
+    return esito
+
+
+def prossimo_promemoria(evento: ChiusuraEvento, oggi=None):
+    """La data del prossimo promemoria automatico, o None (spenti, passati, evento chiuso)."""
+    from datetime import timedelta
+
+    if evento.is_chiusa or not evento.promemoria_attivi:
+        return None
+    oggi = oggi or timezone.localdate()
+    date = sorted(evento.data_inizio - timedelta(days=g) for g in evento.giorni_promemoria)
+    for giorno in date:
+        if giorno > oggi or (giorno == oggi and not promemoria_gia_partito(evento, oggi)):
+            return giorno
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -566,7 +681,7 @@ def persone_da_invitare(evento: ChiusuraEvento) -> list[dict]:
     return sorted(persone.values(), key=lambda p: str(p["dipendente"]).lower())
 
 
-def invia_inviti(evento: ChiusuraEvento) -> dict:
+def invia_inviti(evento: ChiusuraEvento, user=None) -> dict:
     """Mail con il link alla propria checklist + notifica nel portale, una per persona.
 
     Va a titolari e vice delle voci ancora da confermare. Ritorna i conteggi per il
@@ -589,21 +704,22 @@ def invia_inviti(evento: ChiusuraEvento) -> dict:
                 path,
             )
             esito["notifiche"] += 1
-        if _invia_email_invito(evento, persona, path):
+        if _invia_email_invito(evento, persona, path, user):
             esito["email"] += 1
         else:
             esito["senza_email"].append(str(dipendente))
     return esito
 
 
-def _invia_email_invito(evento: ChiusuraEvento, persona: dict, path: str) -> bool:
-    import logging
-
+def _invia_email_invito(evento: ChiusuraEvento, persona: dict, path: str, user=None) -> bool:
     from core.accounts.portal_links import portal_link
-    from core.email_utils import email_cta, send_hub_mail, text_to_html
+    from core.email_utils import email_cta, text_to_html
 
-    indirizzo = (getattr(persona["dipendente"], "email_notifica", "") or "").strip()
+    indirizzo = _indirizzo(persona["dipendente"])
+    n_voci = len(persona["proprie"]) + len(persona["vice"])
     if not indirizzo:
+        _registra_invio(evento, ChiusuraInvio.TIPO_INVITO, persona["dipendente"], "",
+                        ChiusuraInvio.ESITO_SENZA_INDIRIZZO, n_voci, user)
         return False
     proprie, vice = persona["proprie"], persona["vice"]
     periodo = f"dal {evento.data_inizio:%d/%m/%Y}" + (f" al {evento.data_fine:%d/%m/%Y}" if evento.data_fine else "")
@@ -626,18 +742,9 @@ def _invia_email_invito(evento: ChiusuraEvento, persona: dict, path: str) -> boo
         body += f"\n\nApri la tua checklist: {link}\n{NOTA_ACCESSO}"
     totale = len(proprie) or len(vice)
     subject = f"Chiusura «{evento.nome}»: la tua checklist ({totale} voc{'e' if totale == 1 else 'i'})"
-    try:
-        send_hub_mail(
-            subject, body, [indirizzo],
-            email_type="Checklist Operativa",
-            section_label="Checklist chiusura aziendale",
-            body_html_fragment=fragment,
-            fail_silently=False,
-        )
-    except Exception:
-        logging.getLogger(__name__).exception("Checklist: invio invito a %s fallito", indirizzo)
-        return False
-    return True
+    esito = _manda(subject, body, [indirizzo], "Checklist chiusura aziendale", fragment)
+    _registra_invio(evento, ChiusuraInvio.TIPO_INVITO, persona["dipendente"], indirizzo, esito, n_voci, user)
+    return esito == ChiusuraInvio.ESITO_INVIATA
 
 
 # ---------------------------------------------------------------------------
@@ -701,7 +808,7 @@ def riepilogo_pdf(evento: ChiusuraEvento) -> tuple[str, bytes]:
 
 
 def destinatari_completamento(evento: ChiusuraEvento) -> list[str]:
-    """Indirizzi della mail di completamento, secondo le due caselle dell'evento."""
+    """Indirizzi della mail di completamento: le due caselle, le altre persone e gli indirizzi liberi."""
     from core.legacy_models import AnagraficaDipendente
 
     indirizzi: list[str] = []
@@ -720,6 +827,10 @@ def destinatari_completamento(evento: ChiusuraEvento) -> list[str]:
         ).distinct()
         for persona in persone:
             _aggiungi(persona.email_notifica)
+    for persona in evento.avvisa_altri.all():
+        _aggiungi(persona.email_notifica)
+    for indirizzo in evento.indirizzi_extra:
+        _aggiungi(indirizzo)
     return indirizzi
 
 
@@ -728,7 +839,7 @@ def invia_mail_completamento(evento_id: int) -> int:
     import logging
 
     from core.accounts.portal_links import portal_link
-    from core.email_utils import email_cta, send_hub_mail, text_to_html
+    from core.email_utils import email_cta, text_to_html
 
     log = logging.getLogger(__name__)
     evento = ChiusuraEvento.objects.select_related("creato_da").get(pk=evento_id)
@@ -759,16 +870,49 @@ def invia_mail_completamento(evento_id: int) -> int:
     if link:
         fragment += email_cta("Apri la checklist", link)
     nome_file, pdf = riepilogo_pdf(evento)
-    try:
-        send_hub_mail(
-            f"Checklist chiusura «{evento.nome}» completata", body, destinatari,
-            email_type="Checklist Operativa",
-            section_label="Checklist chiusura completata",
-            body_html_fragment=fragment,
-            attachments=[(nome_file, pdf, "application/pdf")],
-            fail_silently=False,
-        )
-    except Exception:
-        log.exception("Checklist: mail di completamento non inviata (evento %s)", evento_id)
-        return 0
-    return len(destinatari)
+    esito = _manda(
+        f"Checklist chiusura «{evento.nome}» completata", body, destinatari,
+        "Checklist chiusura completata", fragment, attachments=[(nome_file, pdf, "application/pdf")],
+    )
+    for indirizzo in destinatari:
+        _registra_invio(evento, ChiusuraInvio.TIPO_COMPLETAMENTO, "", indirizzo, esito, totali)
+    return len(destinatari) if esito == ChiusuraInvio.ESITO_INVIATA else 0
+
+
+# ---------------------------------------------------------------------------
+# In diretta: avanzamento della chiusura per chi segue senza incarichi
+# ---------------------------------------------------------------------------
+
+AGGIORNA_DIRETTA = 15  # secondi fra un aggiornamento e l'altro della pagina «In diretta»
+ULTIME_DIRETTA = 8     # righe del riquadro «Ultime conferme»
+
+
+def stato_diretta(evento: ChiusuraEvento) -> dict:
+    """Fotografia dell'avanzamento per la pagina «In diretta» (sola lettura).
+
+    Come l'appello di evacuazione: chi è indietro in cima, numeri grandi, le ultime
+    conferme con chi e quando. Stessi conteggi della scheda evento (stessa query
+    delle voci, ``confermato`` come solo segnale di voce chiusa).
+    """
+    voci = list(
+        evento.voci.select_related("responsabile", "confermato_da")
+        .prefetch_related("vice_responsabili").order_by("ordine", "id")
+    )
+    chiuse = [v for v in voci if v.confermato]
+    ultime = sorted((v for v in chiuse if v.confermato_il), key=lambda v: v.confermato_il, reverse=True)
+    totale = len(voci)
+    return {
+        "evento": evento,
+        # Dentro ogni persona le voci da fare vengono prima (ordinamento stabile: resta l'ordine di checklist).
+        "gruppi": voci_evento_per_responsabile(evento, sorted(voci, key=lambda v: v.confermato)),
+        "n_totale": totale,
+        "n_chiuse": len(chiuse),
+        "n_da_fare": totale - len(chiuse),
+        "n_non_serve": sum(1 for v in chiuse if v.non_serve),
+        "n_persone_indietro": len({v.responsabile_id for v in voci if not v.confermato and v.responsabile_id}),
+        "percentuale": round(len(chiuse) * 100 / totale) if totale else 0,
+        "ultime": ultime[:ULTIME_DIRETTA],
+        "ultime_limite": ULTIME_DIRETTA,
+        "aggiornato_il": timezone.localtime(),
+        "aggiorna_ogni": AGGIORNA_DIRETTA,
+    }

@@ -85,6 +85,26 @@ class ChiusuraEvento(models.Model):
         "Avvisa tutti i responsabili e i vice", default=True,
     )
     completata_il = models.DateTimeField(null=True, blank=True)
+    # Chi altro riceve la mail di completamento: persone dell'anagrafica (direzione,
+    # HSE…) e indirizzi liberi (caselle condivise), oltre alle due caselle sopra.
+    avvisa_altri = models.ManyToManyField(
+        "core.AnagraficaDipendente", blank=True, related_name="checklist_eventi_avvisati",
+        verbose_name="Altre persone da avvisare a checklist completa",
+    )
+    avvisa_indirizzi = models.TextField(
+        "Altri indirizzi email", blank=True, default="",
+        help_text="Caselle condivise o esterne, una per riga o separate da virgola.",
+    )
+    # Promemoria automatici prima dell'inizio: prima le soglie erano fisse nel codice.
+    promemoria_attivi = models.BooleanField("Promemoria automatici", default=True)
+    promemoria_giorni = models.CharField(
+        "Giorni prima dell'inizio", max_length=40, default="7,3,1,0",
+        help_text="Numeri separati da virgola: 0 = il giorno stesso.",
+    )
+    promemoria_ai_vice = models.BooleanField(
+        "Mandali anche ai vice", default=False,
+        help_text="Di norma il promemoria va solo al responsabile.",
+    )
 
     class Meta:
         ordering = ["-data_inizio", "-id"]
@@ -107,6 +127,21 @@ class ChiusuraEvento(models.Model):
     # Le tre proprietà sotto leggono l'annotazione preparata da
     # ``services.eventi_con_progresso`` quando c'è (liste: una query in tutto) e
     # ricadono sul conteggio puntuale quando non c'è (dettaglio, chiamanti terzi).
+
+    @property
+    def giorni_promemoria(self) -> list[int]:
+        """Le soglie del promemoria come numeri, dalla più lontana; le voci non valide si scartano."""
+        giorni = set()
+        for pezzo in (self.promemoria_giorni or "").replace(";", ",").split(","):
+            pezzo = pezzo.strip()
+            if pezzo.isdigit() and int(pezzo) <= 60:
+                giorni.add(int(pezzo))
+        return sorted(giorni, reverse=True)
+
+    @property
+    def indirizzi_extra(self) -> list[str]:
+        import re
+        return [i for i in re.split(r"[\s,;]+", self.avvisa_indirizzi or "") if "@" in i]
 
     @property
     def voci_totali(self) -> int:
@@ -289,3 +324,50 @@ class ChiusuraProposta(models.Model):
 
     def __str__(self) -> str:
         return f"Proposta #{self.pk} ({self.stato}): {self.descrizione[:60]}"
+
+
+class ChiusuraInvio(models.Model):
+    """Registro delle mail partite per una chiusura: chi, quando, perché, com'è andata.
+
+    Prima l'esito restava solo nel messaggio a video di chi premeva il pulsante
+    (e i promemoria automatici non lasciavano traccia visibile): qui chi gestisce
+    vede a chi è arrivato cosa e chi non ha un indirizzo.
+    """
+
+    TIPO_INVITO = "invito"
+    TIPO_SOLLECITO = "sollecito"
+    TIPO_PROMEMORIA = "promemoria"
+    TIPO_COMPLETAMENTO = "completamento"
+    TIPO_CHOICES = [
+        (TIPO_INVITO, "Invito con il link"),
+        (TIPO_SOLLECITO, "Sollecito a mano"),
+        (TIPO_PROMEMORIA, "Promemoria automatico"),
+        (TIPO_COMPLETAMENTO, "Checklist completata"),
+    ]
+    ESITO_INVIATA = "inviata"
+    ESITO_SENZA_INDIRIZZO = "senza_indirizzo"
+    ESITO_ERRORE = "errore"
+    ESITO_CHOICES = [
+        (ESITO_INVIATA, "Inviata"),
+        (ESITO_SENZA_INDIRIZZO, "Senza indirizzo: solo campanella"),
+        (ESITO_ERRORE, "Non partita (errore del server di posta)"),
+    ]
+
+    evento = models.ForeignKey(ChiusuraEvento, on_delete=models.CASCADE, related_name="invii")
+    tipo = models.CharField(max_length=14, choices=TIPO_CHOICES)
+    destinatario = models.CharField(max_length=200, blank=True, default="")
+    indirizzo = models.CharField(max_length=254, blank=True, default="")
+    esito = models.CharField(max_length=16, choices=ESITO_CHOICES, default=ESITO_INVIATA)
+    n_voci = models.PositiveIntegerField(default=0)
+    inviata_il = models.DateTimeField(default=timezone.now, db_index=True)
+    inviata_da = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+    )
+
+    class Meta:
+        ordering = ["-inviata_il", "-id"]
+        verbose_name = "Mail inviata (checklist chiusura)"
+        verbose_name_plural = "Mail inviate (checklist chiusura)"
+
+    def __str__(self) -> str:
+        return f"{self.get_tipo_display()} → {self.destinatario or self.indirizzo} ({self.esito})"

@@ -8,7 +8,7 @@ Contesto: configurazione_evento_detail() in checklist_operativa/views.py.
 {% block title %}{{ evento.nome }} · Checklist chiusura{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'core/css/mie_attivita.css' %}?v=20261105c">
-<link rel="stylesheet" href="{% static 'checklist_operativa/css/checklist.css' %}?v=20261202b">
+<link rel="stylesheet" href="{% static 'checklist_operativa/css/checklist.css' %}?v=20261203a">
 {% endblock %}
 {% block content %}
 <div class="ma co">
@@ -69,15 +69,33 @@ Contesto: configurazione_evento_detail() in checklist_operativa/views.py.
 
   {% if senza_responsabile %}<div class="co-msg co-msg--bad">{{ senza_responsabile }} voc{{ senza_responsabile|pluralize:"e,i" }} senza responsabile: nessuno le riceve né le può confermare. Assegnale da «Modifica».</div>{% endif %}
 
-  {% if not evento.is_chiusa %}
-  <form class="co-avvisi" method="post" action="{% url 'checklist_operativa:evento_avvisi' evento.pk %}">
-    {% csrf_token %}
-    <span class="co-small"><b>A checklist completa</b> si archivia da sola e manda il PDF a:</span>
-    <label><input type="checkbox" name="avvisa_creatore"{% if evento.avvisa_creatore %} checked{% endif %}> chi l'ha creata{% if evento.creato_da %} ({{ evento.creato_da.get_full_name|default:evento.creato_da.username }}){% endif %}</label>
-    <label><input type="checkbox" name="avvisa_coinvolti"{% if evento.avvisa_coinvolti %} checked{% endif %}> tutti i responsabili e i vice</label>
-    <button type="submit" class="ma-btn">Salva</button>
-  </form>
-  {% endif %}
+  <section class="ma-group" id="co-mail-box">
+    <header class="ma-group-h">
+      <span class="ma-toggle"><span class="ma-group-t">Mail e avvisi</span></span>
+      <span class="co-group-actions">
+        {% if n_invii %}<button type="button" class="ma-btn" data-co-open="co-registro">Mail inviate ({{ n_invii }})</button>{% endif %}
+        <button type="button" class="ma-btn" data-co-open="co-mail">Modifica</button>
+      </span>
+    </header>
+    <div class="co-mail">
+      <div class="co-mail-cell">
+        <span class="co-mail-t">Link alla checklist</span>
+        <span class="co-mail-v">{% if ultimo_invito %}Ultimo invio {{ ultimo_invito.inviata_il|date:"d/m/Y H:i" }}{% else %}Mai mandato{% endif %}</span>
+        {% if not evento.is_chiusa %}<span class="co-small">Ognuno riceve solo le sue voci, da «Manda il link a tutti».</span>{% endif %}
+      </div>
+      <div class="co-mail-cell">
+        <span class="co-mail-t">Promemoria automatici</span>
+        <span class="co-mail-v">{% if evento.promemoria_attivi %}{% for g in evento.giorni_promemoria %}{% if g == 0 %}il giorno stesso{% elif g == 1 %}1 giorno prima{% else %}{{ g }} giorni prima{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}Spenti{% endif %}</span>
+        <span class="co-small">{% if evento.promemoria_attivi %}A {% if evento.promemoria_ai_vice %}responsabili e vice{% else %}i soli responsabili{% endif %} con voci da fare · {% if prossimo_promemoria %}prossimo il {{ prossimo_promemoria|date:"d/m/Y" }}{% else %}nessun altro in programma{% endif %}{% else %}Restano i solleciti a mano.{% endif %}</span>
+      </div>
+      <div class="co-mail-cell">
+        <span class="co-mail-t">A checklist completa</span>
+        <span class="co-mail-v">PDF a {{ n_destinatari_completamento }} indirizz{{ n_destinatari_completamento|pluralize:"o,i" }}</span>
+        <span class="co-small">{% if evento.avvisa_creatore %}chi l'ha creata{% endif %}{% if evento.avvisa_coinvolti %}{% if evento.avvisa_creatore %} · {% endif %}responsabili e vice{% endif %}{% for p in altri_avvisati %} · {{ p }}{% endfor %}{% for i in evento.indirizzi_extra %} · {{ i }}{% endfor %}{% if not evento.avvisa_creatore and not evento.avvisa_coinvolti and not altri_avvisati and not evento.indirizzi_extra %}nessuno: non parte nessuna mail{% endif %}</span>
+      </div>
+    </div>
+    {% if senza_indirizzo %}<p class="co-mail-warn">Senza indirizzo email, ricevono solo la campanella del portale: {% for p in senza_indirizzo %}{{ p }}{% if not forloop.last %}, {% endif %}{% endfor %}. L'indirizzo si aggiunge nella scheda della persona in Anagrafica.</p>{% endif %}
+  </section>
 
   <div class="co-filters">
     <div class="ma-chips" role="group" aria-label="Filtra per stato">
@@ -164,4 +182,65 @@ Contesto: configurazione_evento_detail() in checklist_operativa/views.py.
   {% endif %}
 </div>
 {% if not evento.is_chiusa %}{% include "checklist_operativa/partials/_eccezione_modal.html" %}{% endif %}
+
+<div class="co-modal{% if mail_apri %} is-open{% endif %}" id="co-mail" role="dialog" aria-modal="true" aria-labelledby="co-mail-t">
+  <div class="co-modal-card">
+    <div class="co-modal-head"><strong id="co-mail-t">Mail e avvisi · {{ evento.nome }}</strong><button type="button" class="co-modal-close" data-co-close aria-label="Chiudi">&times;</button></div>
+    <form method="post" action="{% url 'checklist_operativa:evento_avvisi' evento.pk %}" class="co-modal-body">
+      {% csrf_token %}
+      <fieldset>
+        <legend>Promemoria automatici prima dell'inizio</legend>
+        <label class="co-check-row">{{ mail_form.promemoria_attivi }} <span>Manda i promemoria a chi ha voci da fare</span></label>
+        <label>{{ mail_form.promemoria_giorni.label }} <small>(0 = il giorno stesso; parte una volta al giorno, al mattino)</small>{{ mail_form.promemoria_giorni }}{% if mail_form.promemoria_giorni.errors %}<span class="co-err">{{ mail_form.promemoria_giorni.errors|striptags }}</span>{% endif %}</label>
+        <label class="co-check-row">{{ mail_form.promemoria_ai_vice }} <span>{{ mail_form.promemoria_ai_vice.label }}<br><small class="co-small">{{ mail_form.promemoria_ai_vice.help_text }}</small></span></label>
+      </fieldset>
+      <fieldset>
+        <legend>A checklist completa: mail con il PDF a</legend>
+        <label class="co-check-row">{{ mail_form.avvisa_creatore }} <span>chi l'ha creata{% if evento.creato_da %} ({{ evento.creato_da.get_full_name|default:evento.creato_da.username }}){% endif %}</span></label>
+        <label class="co-check-row">{{ mail_form.avvisa_coinvolti }} <span>tutti i responsabili e i vice</span></label>
+        <label>Altre persone <small>({{ mail_form.avvisa_altri.help_text }})</small>{{ mail_form.avvisa_altri }}</label>
+        <label>{{ mail_form.avvisa_indirizzi.label }} <small>({{ mail_form.avvisa_indirizzi.help_text }})</small>{{ mail_form.avvisa_indirizzi }}{% if mail_form.avvisa_indirizzi.errors %}<span class="co-err">{{ mail_form.avvisa_indirizzi.errors|striptags }}</span>{% endif %}</label>
+      </fieldset>
+      <p class="co-small" style="margin:0">La prossima chiusura che crei parte con queste stesse regole.</p>
+      <div class="co-modal-foot"><button type="button" class="ma-btn" data-co-close>Annulla</button><button type="submit" class="ma-btn ma-btn--ok">Salva</button></div>
+    </form>
+  </div>
+</div>
+
+{% if n_invii %}
+<div class="co-modal" id="co-registro" role="dialog" aria-modal="true" aria-labelledby="co-registro-t">
+  <div class="co-modal-card" style="width:780px">
+    <div class="co-modal-head"><strong id="co-registro-t">Mail inviate · {{ evento.nome }}</strong><button type="button" class="co-modal-close" data-co-close aria-label="Chiudi">&times;</button></div>
+    <div class="co-table-wrap">
+      <table class="co-table">
+        <thead><tr><th>Quando</th><th>Tipo</th><th>A chi</th><th>Esito</th></tr></thead>
+        <tbody>
+          {% for i in invii %}
+          <tr>
+            <td style="white-space:nowrap">{{ i.inviata_il|date:"d/m/Y H:i" }}</td>
+            <td>{{ i.get_tipo_display }}{% if i.inviata_da %}<br><span class="co-small">da {{ i.inviata_da.get_full_name|default:i.inviata_da.username }}</span>{% endif %}</td>
+            <td>{{ i.destinatario|default:i.indirizzo }}{% if i.destinatario and i.indirizzo %}<br><span class="co-small">{{ i.indirizzo }}</span>{% endif %}{% if i.n_voci %}<br><span class="co-small">{{ i.n_voci }} voc{{ i.n_voci|pluralize:"e,i" }}</span>{% endif %}</td>
+            <td class="{% if i.esito == 'errore' %}co-esito-bad{% elif i.esito == 'senza_indirizzo' %}co-esito-warn{% endif %}">{{ i.get_esito_display }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="co-small" style="margin:0;padding:10px 20px 16px">{% if n_invii > invii|length %}Le {{ invii|length }} più recenti su {{ n_invii }}.{% else %}Tutte le mail di questa chiusura, dalla più recente.{% endif %}</p>
+  </div>
+</div>
+{% endif %}
+<script>
+(function () {
+  document.addEventListener('click', function (e) {
+    var apri = e.target.closest('[data-co-open]');
+    if (apri) { document.getElementById(apri.dataset.coOpen).classList.add('is-open'); return; }
+    var modale = e.target.closest('#co-mail, #co-registro');
+    if (modale && (e.target === modale || e.target.closest('[data-co-close]'))) { modale.classList.remove('is-open'); }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { document.querySelectorAll('#co-mail.is-open, #co-registro.is-open').forEach(function (m) { m.classList.remove('is-open'); }); }
+  });
+})();
+</script>
 {% endblock %}
