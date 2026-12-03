@@ -35,6 +35,8 @@ from django.utils import timezone
 
 logger = logging.getLogger(__name__)
 
+from .formazione_foto import nuovo_giro  # noqa: E402
+
 MOTIVO = ("Doppione: il corso {h} (codice del gestionale) è accorpato al corso {g}, "
           "dove la persona ha già il completamento del {data:%d/%m/%Y}.")
 
@@ -184,53 +186,30 @@ def _righe_toccate(coppie):
     ]
 
 
-def _fotografa(coppie, user):
-    """Foto delle righe prima di accorparle: «Ripristina com'era» le riscrive tali e quali."""
-    from django.core import serializers
-
+def _fotografa_coppia(h, g, scelta: str, user, giro: str):
+    """Foto delle righe di una coppia prima di toccarla: «Ripristina» le riscrive tali e quali."""
     from anagrafica.models_formazione import TrainingEmployeeRecord, TrainingSnapshot
 
-    oggetti = [o for qs in _righe_toccate(coppie) for o in qs.order_by("pk")]
-    corsi = {c.pk for coppia in coppie for c in coppia}
-    persone = sorted(set(TrainingEmployeeRecord.tutti.filter(corso_id__in=corsi)
-                         .values_list("legacy_anagrafica_id", flat=True)) - {None})
-    return TrainingSnapshot.objects.create(
-        tipo=TrainingSnapshot.TIPO_ACCORPA,
-        descrizione=f"Prima di sistemare {len(coppie)} corsi doppi",
-        dati=serializers.serialize("json", oggetti),
-        n_righe=len(oggetti),
-        persone=",".join(str(p) for p in persone),
-        creato_da=user if getattr(user, "pk", None) else None,
+    from .formazione_foto import crea_foto
+
+    oggetti = [o for qs in _righe_toccate([(h, g)]) for o in qs.order_by("pk")]
+    persone = TrainingEmployeeRecord.tutti.filter(corso_id__in=[h.pk, g.pk]).values_list("legacy_anagrafica_id", flat=True)
+    nome = "Accorpa" if scelta == ACCORPA else "Tieni separato"
+    return crea_foto(
+        TrainingSnapshot.TIPO_ACCORPA, oggetti, user=user, giro=giro,
+        etichetta=f"{h.codice} · {h.titolo} ⇄ {g.codice} · {g.titolo} — {nome}",
+        descrizione=f"Corsi doppi: {h.codice} ⇄ {g.codice} ({nome})",
+        persone=set(persone), corso_doppio_id=h.pk, scelta=scelta,
     )
 
 
 def ripristina_snapshot(snapshot, user=None) -> dict:
-    """Riscrive le righe della foto com'erano e ricalcola le scadenze delle persone toccate."""
-    from django.core import serializers
+    """Ripristina una foto (e quelle successive che toccano le stesse righe): vedi ``formazione_foto``."""
+    from .formazione_foto import ripristina
 
     if snapshot.ripristinato_il:
         raise ValueError("Questa foto è già stata ripristinata.")
-    n = 0
-    with transaction.atomic():
-        for d in serializers.deserialize("json", snapshot.dati):
-            d.save()
-            n += 1
-        snapshot.ripristinato_il = timezone.now()
-        snapshot.ripristinato_da = user if getattr(user, "pk", None) else None
-        snapshot.save(update_fields=["ripristinato_il", "ripristinato_da"])
-        # Le decisioni eseguite con questa foto tornano «da eseguire»: le coppie ricompaiono.
-        from anagrafica.models_formazione import TrainingAccorpaDecisione
-
-        TrainingAccorpaDecisione.objects.filter(eseguita_il__gte=snapshot.creato_il).update(eseguita_il=None)
-    from .training_deadline_service import refresh_deadlines
-
-    persone = [int(x) for x in snapshot.persone.split(",") if x.strip().isdigit()]
-    for lid in persone:
-        try:
-            refresh_deadlines(legacy_id=lid)
-        except Exception:
-            logger.exception("Ricalcolo scadenze dopo ripristino fallito per %s", lid)
-    return {"righe": n, "persone": len(persone)}
+    return ripristina([snapshot.pk], user=user)
 
 
 MOTIVO_SEPARA = ("Doppione: le edizioni del corso {h} erano raggruppate per errore nel corso {g} e tornano nel "
@@ -420,11 +399,13 @@ def accorpa_corsi_doppi(commit: bool = False, user=None, scelte: dict | None = N
         if scelte is not None:
             coppie = [(h, g) for h, g in coppie if scelte.get(h.pk) in (ACCORPA, SEPARA)]
         report["coppie"] = len(coppie)
-        if commit and coppie:
-            report["snapshot_id"] = _fotografa(coppie, user).pk
+        giro = nuovo_giro() if commit and coppie else ""
+        report["giro"] = giro
         persone: set[int] = set()
         for h, g in coppie:
             scelta = scelte.get(h.pk, ACCORPA) if scelte is not None else ACCORPA
+            if commit:  # una foto per coppia, presa subito prima di toccarla
+                _fotografa_coppia(h, g, scelta, user, giro)
             _sistema_coppia(h, g, scelta, user, report, persone)
             if scelta == SEPARA:
                 report["corsi_separati"] += 1

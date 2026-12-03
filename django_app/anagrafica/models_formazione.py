@@ -2641,6 +2641,12 @@ class TrainingSnapshot(models.Model):
     ripristinato_il = models.DateTimeField(null=True, blank=True)
     ripristinato_da = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
                                         on_delete=models.SET_NULL, related_name="+")
+    # Una foto per pezzo (coppia di corsi, gruppo di qualifiche): stesso «giro» = stesso lancio.
+    giro = models.CharField(max_length=40, blank=True, default="", db_index=True)
+    etichetta = models.CharField(max_length=255, blank=True, default="")
+    chiavi = models.TextField(blank=True, default="", help_text="Righe contenute: app.modello:pk, una per riga")
+    corso_doppio_id = models.IntegerField(null=True, blank=True, help_text="Corsi doppi: la coppia di questa foto")
+    scelta = models.CharField(max_length=10, blank=True, default="")
 
     class Meta:
         ordering = ["-creato_il"]

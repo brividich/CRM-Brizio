@@ -22,6 +22,7 @@ from django.utils import timezone
 from .models_formazione import TrainingAccorpaDecisione, TrainingSnapshot
 from .services import formazione_accorpa as fa
 from .views import _audit_formazione, _can_edit_formazione
+from .views_formazione_foto import contesto_foto
 
 logger = logging.getLogger(__name__)
 
@@ -143,12 +144,16 @@ def formazione_corsi_doppi(request):
         "n_uguali": len(uguali),
         "n_da_eseguire": len(_scelte_da_eseguire()),
         "esito": esito_con_nomi(request),
-        "foto": TrainingSnapshot.objects.filter(tipo=TrainingSnapshot.TIPO_ACCORPA)
-                .select_related("creato_da", "ripristinato_da").defer("dati").first(),
+        **contesto_foto(request, TrainingSnapshot.TIPO_ACCORPA),
     })
 
 
 def _azione(request, filtro: str, q: str):
+    from .views_formazione_foto import azione_ripristino
+
+    risposta = azione_ripristino(request, _url(f=filtro, q=q), TrainingSnapshot.TIPO_ACCORPA)
+    if risposta is not None:
+        return risposta
     azione = request.POST.get("azione", "")
     if azione == "decidi":
         return _decidi(request, filtro, q)
@@ -177,16 +182,6 @@ def _azione(request, filtro: str, q: str):
         return redirect(_url("#esito", f=filtro, q=q))
     if azione == "chiudi_esito":
         cache.delete(_chiave_esito(request))
-        return redirect(_url(f=filtro, q=q))
-    if azione == "ripristina_foto":
-        ultima = TrainingSnapshot.objects.filter(tipo=TrainingSnapshot.TIPO_ACCORPA).first()
-        if ultima is None or str(ultima.pk) != request.POST.get("foto_id") or ultima.ripristinato_il:
-            messages.error(request, "Si può ripristinare solo l'ultima foto, e una volta sola.")
-            return redirect(_url(f=filtro, q=q))
-        esito = fa.ripristina_snapshot(ultima, user=request.user)
-        _audit_formazione(request, "integrita_ripristina_foto", {"foto_id": ultima.pk, **esito})
-        messages.success(request, f"Dati riportati com'erano il {timezone.localtime(ultima.creato_il):%d/%m/%Y alle %H:%M}: "
-                                  f"{esito['righe']} righe riscritte, scadenze ricalcolate per {esito['persone']} persone.")
         return redirect(_url(f=filtro, q=q))
     return redirect(_url(f=filtro, q=q))
 
