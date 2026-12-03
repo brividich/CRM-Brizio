@@ -361,6 +361,8 @@ SECTIONS = [
             Option("registro.alert.criteri_dominio", True, "Criteri del dominio cambiati (password, blocco account, Kerberos)"),
             Option("registro.alert.accesso_insolito", True, "Accesso a Microsoft 365 da un Paese mai visto per l'account",
                    "Serve la fonte «Microsoft 365» nel Registro accessi e la lettura degli accessi di Entra qui sotto."),
+            Option("registro.alert.cartelle_sensibili", True, "Un amministratore elimina file o cambia permessi in una cartella sensibile",
+                   "Le cartelle sensibili si scrivono in Registro accessi › File degli amministratori. Un alert per operazione."),
             Option("registro.alert.usb_server", True, "Dispositivo USB collegato a un server o a un controller di dominio"),
             Option("registro.alert.interruzioni", True, "Raccolta interrotta o archivio non integro",
                    "Raccoglitore fermo, fonte senza messaggi, lettura non riuscita, eventi sovrascritti, verifica dell'archivio fallita."),
@@ -373,12 +375,16 @@ SECTIONS = [
                  "sotto (una volta per episodio) e una voce in «Le mie attività» di chi configura il SOC. Partono dopo: "
                  "fonti che non rispondono 1 giorno, seconda copia ferma 1 giorno, amministratori senza nomina o revisione "
                  "scaduta 3 giorni; subito per sigilli senza chiave, ricevuta settimanale e verifica annuale; 30 giorni prima "
-                 "della revisione di una nomina. L'alert si chiude da solo quando il punto torna verde. Controllo ogni ora. "
-                 "Senza canali restano l'alert e la voce in «Le mie attività».",
+                 "della revisione di una nomina; subito per le letture ferme o in calo, in ritardo o con il registro del server "
+                 "troppo piccolo. L'alert si chiude da solo quando il punto torna verde. Controllo ogni ora. "
+                 "Senza canali restano l'alert e la voce in «Le mie attività». Il lunedì mattina, ai canali, il riepilogo "
+                 "settimanale dello stato di Conformità.",
         "channels_optional": True,
         "options": [
             Option("registro.promemoria.attivo", True, "Ricorda i punti di Conformità da sistemare"),
-            Option("registro.promemoria.canali", [], "Canali", "Dove mandare la mail dei promemoria.", "channels"),
+            Option("registro.promemoria.riepilogo", True, "Riepilogo settimanale il lunedì",
+                   "Punti di Conformità, letture da sistemare, nomine in scadenza, indagini aperte e interruzioni della settimana."),
+            Option("registro.promemoria.canali", [], "Canali", "Dove mandare la mail dei promemoria e del riepilogo.", "channels"),
         ],
     },
     {

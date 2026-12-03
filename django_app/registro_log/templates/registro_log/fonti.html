@@ -12,6 +12,27 @@
 </section>
 {% endif %}
 
+{% if letture %}
+<section class="sec-panel rl-salute" id="letture" style="margin-bottom:12px" aria-label="Salute delle letture">
+  <div class="sec-section-head"><h2>Le letture funzionano?</h2>
+    <a class="sec-small" href="{% url 'security:registro_log_file_ads' %}#salute">File, stampe e USB</a></div>
+  <div class="sec-table-wrap"><table class="sec-table sec-table-compact" data-table-enhanced="0">
+    <thead><tr><th>Fonte</th><th>Ultima lettura</th><th class="sec-num">Righe ultime {{ letture_cost.ore_confronto }} ore</th><th class="sec-num">Una settimana fa</th><th>Registro Security del server</th><th>Stato</th></tr></thead>
+    <tbody>{% for r in letture %}<tr>
+      <td><strong>{{ r.nome }}</strong><span class="rl-sub">{{ r.tipo }}</span></td>
+      <td class="sec-nowrap">{% if r.ultima_lettura %}{{ r.ultima_lettura|date:"d/m H:i" }}{% if r.ritardo is not None %}<span class="rl-sub">{{ r.ritardo }} min fa</span>{% endif %}{% else %}—{% endif %}</td>
+      <td class="sec-num">{% if r.confronto %}{{ r.confronto.adesso }}{% else %}—{% endif %}</td>
+      <td class="sec-num">{% if r.confronto %}{{ r.confronto.prima }}{% else %}<span class="rl-sub">dati da 7 giorni</span>{% endif %}</td>
+      <td class="sec-small">{% if r.copertura %}{% if r.copertura.ore is not None %}<strong>{{ r.copertura.ore }} ore</strong> · {% endif %}{{ r.copertura.usati_mb }} di {{ r.copertura.max_mb }} MB<span class="rl-sub">misurato {{ r.copertura.misurato|date:"d/m H:i" }}</span>{% elif r.errore_misura %}<span class="rl-sub">non misurato: {{ r.errore_misura|truncatechars:120 }}</span>{% else %}—{% endif %}</td>
+      <td><span class="rl-pallino {% if r.esito == 'ok' %}ok{% elif r.esito == 'attenzione' %}attesa{% else %}ko{% endif %}" aria-hidden="true"></span>
+        <strong>{% if r.esito == "ok" %}Funziona{% elif r.esito == "attenzione" %}Da guardare{% else %}Non risponde{% endif %}</strong>
+        {% if r.avvisi %}{% for a in r.avvisi %}<span class="rl-sub">{{ a }}</span>{% endfor %}{% elif r.esito != "ok" %}<span class="rl-sub">{{ r.frase }}</span>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="sec-muted sec-small">«Da guardare»: righe sotto il {{ letture_cost.calo }}% della stessa ora di una settimana fa (base di almeno {{ letture_cost.base }} righe), ultima lettura oltre {{ letture_cost.minuti_ritardo }} minuti fa, letture che restano indietro, registro Security pieno che copre meno di {{ letture_cost.ore_copertura }} ore. Diventano promemoria di Conformità. Il registro del server si misura ogni 6 ore.</p>
+</section>
+{% endif %}
+
 <section class="sec-panel" id="fonti">
   <div class="sec-section-head"><h2>Fonti</h2>{% if puo_configurare %}<a class="sec-button sec-button-primary" href="?nuova=1#nuova">Aggiungi una fonte</a>{% endif %}</div>
   {% if fonti %}
@@ -148,7 +169,8 @@ Synology DSM:          Centro log › Invio dei log › server syslog</div>
       {% include "registro_log/_campo.html" with f=form_imp.copia_cartella %}
       {% include "registro_log/_campo.html" with f=form_imp.copia_sharepoint %}
       {% include "registro_log/_campo.html" with f=form_imp.ricevuta_destinatari largo=True %}
-    </div>{% if imp.ricevuta_esito %}<p class="sec-muted sec-small">Ultima ricevuta: {{ imp.ricevuta_esito }}{% if imp.ricevuta_inviata_il %} ({{ imp.ricevuta_inviata_il|date:"d/m/Y H:i" }}){% endif %}</p>{% endif %}</fieldset>
+    </div>{% if imp.ricevuta_esito %}<p class="sec-muted sec-small">Ultima ricevuta: {{ imp.ricevuta_esito }}{% if imp.ricevuta_inviata_il %} ({{ imp.ricevuta_inviata_il|date:"d/m/Y H:i" }}){% endif %}</p>{% endif %}
+      {% if puo_configurare %}<p class="sec-small"><button class="sec-button" type="submit" form="rl-prova-ricevuta">Manda una ricevuta di prova</button> <span class="sec-muted">agli indirizzi già salvati: verifica la posta senza aspettare lunedì, non segna nessun sigillo come mandato.</span></p>{% endif %}</fieldset>
     <fieldset class="rl-gruppo"><legend>Syslog</legend><div class="rl-griglia">
       {% include "registro_log/_campo.html" with f=form_imp.syslog_attivo %}
       {% include "registro_log/_campo.html" with f=form_imp.syslog_indirizzo %}
@@ -176,4 +198,5 @@ Synology DSM:          Centro log › Invio dei log › server syslog</div>
   <p class="sec-muted sec-small">Usa lo stesso account del qcluster (con password: aggiungere <em>-Credential (Get-Credential 'DOMINIO\utente')</em>). Log in <em>C:\PortaleNovicrom\prod\logs\registro_log.log</em>. Prova senza archiviare: <em>manage.py registro_log --prova</em>.</p>
 </section>
 {% endif %}
+<form id="rl-prova-ricevuta" method="post" hidden>{% csrf_token %}<input type="hidden" name="azione" value="prova_ricevuta"></form>
 {% endblock %}

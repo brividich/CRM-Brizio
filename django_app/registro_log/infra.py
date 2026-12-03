@@ -317,7 +317,7 @@ def leggi(app, scadenza: float | None = None) -> None:
         stato, problemi = lettore(app, scadenza=scadenza)
     except Exception as exc:  # noqa: BLE001 - errore dell'apparato: si mostra nella pagina
         logger.warning("Registro accessi: lettura di %s non riuscita: %s", app.nome, exc)
-        ApparatoInfra.objects.filter(pk=app.pk).update(errore=f"{type(exc).__name__}: {exc}"[:500], letto_il=ora)
+        ApparatoInfra.objects.filter(pk=app.pk).update(errore=spiega_errore(exc)[:500], letto_il=ora)
         return
     ApparatoInfra.objects.filter(pk=app.pk).update(stato=stato, problemi=problemi, errore="", letto_il=ora)
     app.stato, app.problemi = stato, problemi
@@ -325,6 +325,41 @@ def leggi(app, scadenza: float | None = None) -> None:
         _sincronizza_inventario(app)
     except Exception as exc:  # noqa: BLE001 - l'inventario è un di più: la fotografia resta
         logger.warning("Registro accessi: inventario di %s non aggiornato: %s", app.nome, exc)
+
+
+SECONDI_PROVA = 20
+
+
+def spiega_errore(exc) -> str:
+    """L'errore in parole: «InvalidLogin» di vSphere diventa «utente o password non accettati»."""
+    testo = f"{type(exc).__name__}: {exc}"
+    if "InvalidLogin" in testo or "incorrect user name or password" in testo.lower():
+        return ("Utente o password non accettati dall'apparato (InvalidLogin): correggerli nella scheda e premere "
+                "«Prova connessione».")
+    return testo
+
+
+def prova_connessione(app, password: str = "") -> dict:
+    """«Prova connessione»: legge l'apparato con i dati del modulo (non salvati), al massimo ``SECONDI_PROVA`` secondi.
+
+    Senza password nel modulo usa quella già salvata. Ritorna ``{"ok", "testo"}``; non scrive nulla.
+    """
+    from .models import ApparatoInfra
+
+    if password:
+        app.password_cifrata = cifra(password)
+    if not app.password_cifrata:
+        return {"ok": False, "testo": f"{app.nome or app.indirizzo}: manca la password."}
+    try:
+        lettore = leggi_vsphere if app.tipo == ApparatoInfra.TIPO_VSPHERE else leggi_redfish
+        stato, problemi = lettore(app, scadenza=time.monotonic() + SECONDI_PROVA)
+    except Exception as exc:  # noqa: BLE001 - l'esito va nella pagina
+        testo = spiega_errore(exc)
+        return {"ok": False, "testo": f"{app.nome or app.indirizzo}: connessione non riuscita: {testo}"[:500]}
+    cosa = stato.get("controller") or stato.get("prodotto") or stato.get("versione") or ""
+    return {"ok": True, "testo": f"{app.nome or app.indirizzo}: connessione riuscita, credenziali accettate"
+            + (f" ({cosa})" if cosa else "") + (f"; {len(problemi)} cose da guardare alla prima lettura." if problemi else ".")
+            + " Ricordarsi di salvare."}
 
 
 def aggiorna() -> dict:

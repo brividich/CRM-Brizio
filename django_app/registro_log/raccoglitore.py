@@ -475,6 +475,13 @@ class Raccoglitore:
                 note.append(nota)
                 apri_interruzione(fonte, "eventi_persi", nota, chiudi_subito=True)
         aggiorna_stato_fonte(fonte, errori)
+        if not errori:
+            try:
+                from .letture import misura_copertura
+
+                misura_copertura(fonte)  # ogni poche ore: quanto tiene il registro Security del server
+            except Exception:  # noqa: BLE001 - un di più: mai la lettura
+                logger.exception("Registro accessi: copertura del registro di %s non misurata", fonte)
         if righe or errori:
             registra_attivita("lettura", fonte=fonte, sistema=host or "eventi inoltrati", righe=righe,
                               durata_ms=int((time.monotonic() - inizio) * 1000),

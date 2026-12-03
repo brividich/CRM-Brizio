@@ -505,6 +505,12 @@ GUIDA = {
                     "i file delle altre persone restano solo nelle indagini. In testa «La lettura di file, stampe e USB funziona?»: "
                     "per fonte ultima lettura, ultima riga, righe 24 ore e 7 giorni (solo numeri); oltre 72 ore senza righe nasce un "
                     "promemoria di Conformità.",
+                    "Registro accessi › Fonti › «Le letture funzionano?»: per fonte ultima lettura, righe ultime 2 ore contro "
+                    "una settimana fa, ore coperte dal registro Security del server; «Da guardare» se in calo (sotto il 20%), in "
+                    "ritardo (oltre 15 minuti), arretrata o con registro pieno sotto 72 ore. Diventano promemoria e righe di "
+                    "Salute dei dati, dove compare anche il server dell'assistente AI. Seconda copia ritentata ogni ora; "
+                    "«Manda una ricevuta di prova»; «Prova connessione» per ESXi/iLO; File degli amministratori anche con stampe, "
+                    "chiavette USB e cartelle sensibili (alert su eliminazioni e permessi); riepilogo settimanale il lunedì.",
                     "Promemoria di Conformità: i punti di «Il registro è a norma?» che restano rossi diventano un alert nel SOC (si chiude "
                     "da solo quando il punto torna verde), una mail ai canali di Impostazioni › Avvisi e automatismi › «Registro accessi: "
                     "promemoria di Conformità» e una voce in «Le mie attività» di chi configura il SOC. Partono dopo: "

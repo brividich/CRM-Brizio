@@ -46,7 +46,9 @@ Otto controlli calcolati adesso, ognuno con il titolo che porta alla prova. Il b
 | Amministratori nominati e rivisti | almeno un amministratore, nomina allegata, revisione non scaduta, nessun account privilegiato senza nomina |
 | Verifica annuale degli amministratori | verifica dell'anno registrata (non valutabile se la raccolta è partita dopo) |
 
-**Promemoria dei punti rossi.** Un punto che resta rosso non si dimentica: diventa un **alert nel SOC** (Segnalazioni), una **mail** ai canali scelti in Impostazioni › Avvisi e automatismi › **«Registro accessi: promemoria di Conformità»** (una volta per episodio) e una voce in **«Le mie attività»** › «Registro accessi da mettere a norma» di chi configura il SOC. Partono dopo: fonti che non rispondono 1 giorno, seconda copia ferma 1 giorno, amministratori senza nomina o con revisione scaduta 3 giorni; subito per sigilli senza chiave, ricevuta settimanale e verifica annuale; 30 giorni prima della revisione di una nomina. Il controllo gira ogni ora; l'alert si chiude da solo quando il punto torna verde. «Raccolta attiva» e «Archivio integro» hanno già i loro alert (interruttore «Raccolta interrotta o archivio non integro»). Senza canali restano l'alert e la voce in «Le mie attività»; l'interruttore «Ricorda i punti di Conformità da sistemare» li spegne.
+**Promemoria dei punti rossi.** Un punto che resta rosso non si dimentica: diventa un **alert nel SOC** (Segnalazioni), una **mail** ai canali scelti in Impostazioni › Avvisi e automatismi › **«Registro accessi: promemoria di Conformità»** (una volta per episodio) e una voce in **«Le mie attività»** › «Registro accessi da mettere a norma» di chi configura il SOC. Partono dopo: fonti che non rispondono 1 giorno, seconda copia ferma 1 giorno, amministratori senza nomina o con revisione scaduta 3 giorni; subito per sigilli senza chiave, ricevuta settimanale e verifica annuale; 30 giorni prima della revisione di una nomina; subito per le letture ferme («La lettura di file, stampe e USB funziona?») e per le fonti «Da guardare» in «Le letture funzionano?». Il controllo gira ogni ora; l'alert si chiude da solo quando il punto torna verde. «Raccolta attiva» e «Archivio integro» hanno già i loro alert (interruttore «Raccolta interrotta o archivio non integro»). Senza canali restano l'alert e la voce in «Le mie attività»; l'interruttore «Ricorda i punti di Conformità da sistemare» li spegne.
+
+**Riepilogo settimanale.** Il lunedì dalle 07:00, ai canali dei promemoria, una mail con: controlli a posto su 8 e quelli da sistemare, letture da sistemare, nomine in scadenza, interruzioni degli ultimi 7 giorni, indagini aperte e sigilli ancora da copiare. Si spegne con «Riepilogo settimanale il lunedì».
 
 ### Riquadri e «Da guardare»
 
@@ -201,6 +203,15 @@ Impostazioni › **Raccolta del registro**, terza riga: Fonti, Server e virtuali
 
 ### Fonti
 
+**Le letture funzionano?** In testa alla pagina, una riga per fonte attiva, solo numeri:
+
+- **Ultima lettura** e minuti trascorsi (i server Windows si rileggono ogni minuto);
+- **Righe ultime 2 ore** e **una settimana fa** nelle stesse ore (servono 7 giorni di dati);
+- **Registro Security del server**: quante ore copre, MB usati su massimi, misurato dal raccoglitore ogni 6 ore;
+- **Stato**: **Funziona**, **Da guardare** o **Non risponde**. Da guardare quando: righe sotto il **20%** della settimana prima (con almeno 100 righe di base), ultima lettura oltre **15 minuti** fa, tre letture di fila che lasciano «ancora righe da leggere» (arretrato), registro pieno che copre meno di **72 ore** (con la dimensione consigliata per 7 giorni) o che non sovrascrive.
+
+Con il raccoglitore fermo calo e ritardo non si segnalano: c'è già l'interruzione «Raccoglitore fermo». Le fonti da guardare diventano promemoria di Conformità e righe di Impostazioni › Salute dei dati.
+
 - **Server Windows (lettura diretta)**: il server del portale legge i registri del server indicato, senza agent. Serve l'account del raccoglitore nel gruppo **Event Log Readers** e la regola firewall «Gestione remota registro eventi (RPC)». «Cosa leggere»: **Accessi e amministrazione** (consigliato) o **Tutto il registro**. Due interruttori in più: **Server SQL: accessi a SQL Server** (legge anche il registro Application) e **Biglietti Kerberos rifiutati (4769)** (solo controller di dominio, spento di serie perché rumoroso).
 - **Tutti i PC del dominio**: come BusinessLog, il raccoglitore legge ogni PC (vedi «PC del dominio»).
 - **Eventi inoltrati (WEF)**: una sola fonte per tutti i server che inoltrano a questo.
@@ -212,7 +223,7 @@ Le righe di Microsoft 365 e del portale aspettano in una coda finché il raccogl
 
 **Prova** legge l'ultimo evento di ogni registro senza archiviare nulla. Parte con l'account del portale (app pool di IIS), mentre il raccoglitore usa quello del suo servizio: l'ultima riga della prova dice quali sono. Sotto «Ultimo messaggio»: **nuovo tentativo alle …** (riprova dopo 1, 2, 4, 8, 16 e poi ogni 30 minuti) e **orologio sfasato di N s** (oltre 60 secondi). **Avvisa se muta per più di (ore)**: oltre la soglia nasce l'interruzione «Fonte senza messaggi».
 
-**Impostazioni**: raccolta accesa, **Conservazione per flusso** (Amministratori, Accessi, Riservati, Apparati, Consultazioni del registro, in mesi), cartella dell'archivio, seconda copia (cartella di rete, SharePoint), conferma dei controlli sui lavoratori, account dei raccoglitori di log, **Ricevuta settimanale dei sigilli a**, syslog, orario di lavoro. Le modifiche arrivano al raccoglitore entro 5 minuti. Se cambia la cartella dell'archivio il raccoglitore sposta lui i file.
+**Impostazioni**: raccolta accesa, **Conservazione per flusso** (Amministratori, Accessi, Riservati, Apparati, Consultazioni del registro, in mesi), cartella dell'archivio, seconda copia (cartella di rete, SharePoint), conferma dei controlli sui lavoratori, account dei raccoglitori di log, **Ricevuta settimanale dei sigilli a** (con **Manda una ricevuta di prova**: una mail di prova agli indirizzi già salvati, nessun sigillo segnato come mandato), syslog, orario di lavoro. Le modifiche arrivano al raccoglitore entro 5 minuti. Se cambia la cartella dell'archivio il raccoglitore sposta lui i file.
 
 **Account dei raccoglitori di log**: gli account dei programmi che leggono i registri di tutti i server (es. BusinessLog durante il passaggio). I loro accessi restano nell'archivio ma non riempiono «Attività degli amministratori»; se svuotano un registro compare «Registro svuotato da un raccoglitore autorizzato».
 
@@ -238,6 +249,8 @@ Sui PC servono le regole del firewall «Gestione remota registro eventi» e un a
 
 ### Server e virtualizzazione
 
+**Prova connessione** (nella scheda dell'apparato) prova indirizzo, utente e password scritti nel modulo, senza salvarli, in al massimo 20 secondi: dice se le credenziali sono accettate o perché no. Senza password nel modulo usa quella salvata. L'errore «InvalidLogin» di vSphere compare come «Utente o password non accettati».
+
 vCenter (o i singoli ESXi) e iLO/iDRAC letti ogni ora in sola lettura: host non connessi o con allarmi, **SSH o ESXi Shell accesi**, NTP non configurato, lockdown disattivato, datastore sotto il 15% libero, **snapshot più vecchi di 3 giorni**; salute dell'hardware diversa da «OK», server spento. Le versioni entrano nell'inventario software del SOC e nel calcolo delle CVE.
 
 ### Attività della raccolta
@@ -248,7 +261,7 @@ vCenter (o i singoli ESXi) e iLO/iDRAC letti ogni ora in sola lettura: host non 
 
 ### Spazio e manutenzione
 
-Dimensione del database e dell'archivio, voci nell'elenco, spazio libero (giallo sotto 10 GB, rosso sotto 2 GB), ultimo backup, archivio per mese e per flusso con le durate di ogni flusso. **Interventi** (solo chi configura, uno per tipo alla volta): **Backup del database**, **Copia ora**, **Conservazione** subito, **Alleggerisci il catalogo** (toglie dal database le voci vecchie: restano nell'archivio e i riepiloghi mensili non cambiano), **Rifai il catalogo** degli ultimi giorni (fino a 31). Ogni operazione resta tra le consultazioni.
+**Seconda copia**: se ci sono sigilli da copiare il ciclo ci riprova **ogni ora** (oltre al giro notturno); la riga dice l'ultimo tentativo automatico, quanti sigilli ha copiato e l'eventuale errore. Dimensione del database e dell'archivio, voci nell'elenco, spazio libero (giallo sotto 10 GB, rosso sotto 2 GB), ultimo backup, archivio per mese e per flusso con le durate di ogni flusso. **Interventi** (solo chi configura, uno per tipo alla volta): **Backup del database**, **Copia ora**, **Conservazione** subito, **Alleggerisci il catalogo** (toglie dal database le voci vecchie: restano nell'archivio e i riepiloghi mensili non cambiano), **Rifai il catalogo** degli ultimi giorni (fino a 31). Ogni operazione resta tra le consultazioni.
 
 ## Account AD
 
@@ -256,12 +269,13 @@ In **Persone e accessi › Account AD**: gli account di Active Directory letti v
 
 ## File degli amministratori
 
-Scheda **File degli amministratori** (Registro accessi): cosa hanno fatto sui file gli **account privilegiati** (gruppi di amministratori in Active Directory) e gli **amministratori di sistema nominati**. È sempre consultabile da chi ha «Consultare il registro accessi», perché il provvedimento del Garante chiede di registrare e verificare proprio la loro attività; i file delle altre persone restano nel flusso Riservati e si vedono solo in un'indagine. Solo file: stampe e USB restano nelle indagini.
+Scheda **File degli amministratori** (Registro accessi): cosa hanno fatto su file, stampe e chiavette USB gli **account privilegiati** (gruppi di amministratori in Active Directory) e gli **amministratori di sistema nominati**. È sempre consultabile da chi ha «Consultare il registro accessi», perché il provvedimento del Garante chiede di registrare e verificare proprio la loro attività; i file delle altre persone restano nel flusso Riservati e si vedono solo in un'indagine. 
 
 - **La lettura di file, stampe e USB funziona?** Una riga per fonte con file, stampe o USB accesi: cosa raccoglie, ultima lettura, ultima riga arrivata, righe nelle ultime 24 ore (per tipo) e 7 giorni, stato **Funziona** / **Ferma** (nessuna riga da oltre **72 ore**) / **Mai arrivate righe** (GPO di audit o voci di controllo SACL mancanti) / **Fonte non letta**. Solo numeri di tutte le persone, mai nomi né file. Una fonte Ferma o senza righe diventa un promemoria di Conformità (alert nel SOC, mail, «Le mie attività»). Lo stesso riepilogo è in testa alla pagina Indagini.
-- **Riquadri** Aperti, Modificati o salvati, Eliminati, Permessi cambiati: il clic filtra la tabella, un secondo clic toglie il filtro.
-- **Filtri**: file, cartella o sistema; amministratore; operazione; fonte; periodo (24 ore, 7, 30, 90 giorni: il flusso Riservati si tiene 3 mesi di serie).
+- **Riquadri** Aperti, Modificati o salvati, Eliminati, Permessi cambiati, Stampati, Chiavette USB: il clic filtra la tabella, un secondo clic toglie il filtro.
+- **Filtri**: file, cartella, stampante o sistema; amministratore; operazione; fonte; periodo (24 ore, 7, 30, 90 giorni: il flusso Riservati si tiene 3 mesi di serie).
 - **Tabella**: quando (apre l'evento sigillato), amministratore (filtra), operazione, file o cartella, programma, sistema, PC di provenienza; 100 righe per pagina. **Excel** e **CSV** fino a 20.000 righe con i filtri in testa.
+- **Cartelle sensibili** (riquadro in fondo, le scrive chi configura): una per riga, basta una parte del percorso (es. `\Amministrazione\`). Le righe che le toccano sono evidenziate («cartella sensibile»), si filtrano con **Solo cartelle sensibili** e sono una colonna dell'export. Se un amministratore vi **elimina un file o ne cambia i permessi** nasce un alert nel SOC (interruttore «Un amministratore elimina file o cambia permessi in una cartella sensibile»).
 - Ogni apertura della pagina e ogni file scaricato restano tra le **consultazioni** («File degli amministratori consultati», «… scaricati»).
 
 ## Indagini: file, stampe e USB

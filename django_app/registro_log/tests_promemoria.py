@@ -90,7 +90,7 @@ class SegnalaTests(TestCase):
     def test_spento_salva_ma_non_segnala(self):
         set_setting("registro.promemoria.attivo", False)
         esito = self._esegui(_semaforo(chiave="Manca la chiave"))
-        self.assertEqual(esito, {"attivo": False, "voci": 1})
+        self.assertEqual((esito["attivo"], esito["voci"]), (False, 1))
         self.assertFalse(SecurityAlert.objects.exists())
         self.assertEqual(len(mail.outbox), 0)
 

@@ -9,6 +9,15 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Registro accessi: letture sorvegliate, seconda copia oraria, File degli amministratori con stampe/USB e cartelle sensibili
+
+- **«Le letture funzionano?»** in Fonti (`registro_log/letture.py`, `sorgenti/windows.py` `misura_registro`, `raccoglitore.py`, `ciclo.py`, template `fonti.html`): per fonte ultima lettura, righe delle ultime 2 ore contro la settimana prima, ore coperte dal registro Security del server; «Da guardare» se in calo, in ritardo, arretrata o con registro troppo piccolo (con la dimensione consigliata). Diventano promemoria di Conformità (`promemoria.py`).
+- **Seconda copia ogni ora** se ci sono sigilli da copiare, con esito in Spazio e manutenzione (`ciclo.copia_oraria`, `manutenzione.html`).
+- **Manda una ricevuta di prova** (`ricevute.invia_prova`, Fonti) e **Prova connessione** per ESXi/vCenter/iLO/iDRAC senza salvare (`infra.prova_connessione`, `infra.html`); «InvalidLogin» spiegato in parole.
+- **Riepilogo settimanale** il lunedì ai canali dei promemoria (`promemoria.riepilogo_settimanale`, opzione in `security/services/soc_settings.py`).
+- **File degli amministratori** anche con stampe e chiavette USB e con **cartelle sensibili** evidenziate, filtrabili, nell'export e con alert su eliminazioni e permessi (`file_ads.py`, `views.py`, `ciclo.segnala_cartelle_sensibili`, `models.py` campo `cartelle_sensibili`, migrazione `registro_log 0013`).
+- **Salute dei dati** (`security/services/salute_dati.py`): fonti del registro con calo/ritardo/copertura, lettura di file/stampe/USB e server dell'assistente AI.
+- Guide `18_REGISTRO_ACCESSI.md`, `16_IMPOSTAZIONI_E_AI.md`, `core/guide_moduli/contenuti/security.py`, `docs/moduli/registro_log.md`; test `registro_log/tests_letture.py`. Deploy: migrazione registro_log 0013, collectstatic (CSS del registro), riavviare il raccoglitore (`RegistroLog_PROD`) per la misura del registro dei server.
 ### SOC › Account e titolari: proposte automatiche e hotspot Wi-Fi fuori dalla VPN
 - `security/services/identita.py`: quando manca una chiave certa la lettura propone il titolare con il motivo scritto: persona da nome e cognome nel login o nel nome visualizzato (anche «adm.» + nome = account amministrativo), tecnico della ditta dal nome, servizio per account di sistema (Exchange/Entra Connect/Windows), password che non scade, casella M365 senza licenza o nome da ufficio, ditta per l'ospite con dominio simile alla ragione sociale. Sempre «Proposta da confermare». Utenti VPN: solo chi è entrato almeno una volta, esclusi `firewall`, `guest` e metodo «Hotspot».
 - `security/parsers/watchguard/firebox_authentication_csv.py`: «Hotspot» è `guest` (Wi-Fi ospiti), non più `other`; migrazione `security` 0054 per le righe già salvate.
