@@ -1,0 +1,13 @@
+{% if edizioni %}
+<div class="fmd-tablewrap" data-fm-table-skip="1"><table class="fmd-table cdp-mini">
+  <thead><tr><th>Edizione</th><th>Date</th><th class="n">Iscr.</th><th class="n">Compl.</th>{% if not prima %}<th>Dopo</th>{% endif %}</tr></thead>
+  <tbody>{% for x in edizioni %}<tr>
+    <td style="white-space:nowrap;"><a class="fmd-data-link" href="{% url 'anagrafica:formazione_sessione_detail' x.id %}" target="_blank" rel="noopener">{{ x.codice }}</a>{% if prima and x.stato and x.stato != "Completata" %}<br><span class="fmd-muted" style="font-size:11px;">{{ x.stato }}</span>{% endif %}</td>
+    <td style="white-space:nowrap;">{{ x.date }}</td>
+    <td class="n">{{ x.iscritti }}</td><td class="n">{{ x.completamenti }}</td>
+    {% if not prima %}<td{% if x.annullata %} class="fint-annullata"{% endif %}>{{ x.esito }}</td>{% endif %}
+  </tr>{% endfor %}</tbody>
+</table></div>
+{% else %}
+<p class="fmd-muted cdp-vuoto-mini">Nessuna edizione.</p>
+{% endif %}

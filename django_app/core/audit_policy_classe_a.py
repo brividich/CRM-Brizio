@@ -118,7 +118,7 @@ BUSINESS_FULL_MODELS: frozenset[str] = frozenset({
     "anagrafica.strutturarevisione", "anagrafica.subnavcategoriaanagrafica", "anagrafica.subnavlinkanagrafica",
     "anagrafica.technicalplan", "anagrafica.technicalplanpasso", "anagrafica.technicalplanrevisione",
     "anagrafica.tipologiacontratto", "anagrafica.tipoqualifica", "anagrafica.tipovisitamedica",
-    "anagrafica.trainingassignment", "anagrafica.trainingattachment", "anagrafica.trainingcertificate",
+    "anagrafica.trainingaccorpadecisione", "anagrafica.trainingassignment", "anagrafica.trainingattachment", "anagrafica.trainingcertificate",
     "anagrafica.trainingcompletionrule", "anagrafica.trainingcourse", "anagrafica.trainingcourseargomento",
     "anagrafica.trainingcoursecodecounter", "anagrafica.trainingcoursedependency", "anagrafica.trainingcoursemodule",
     "anagrafica.trainingcoursetype", "anagrafica.trainingcourseversion", "anagrafica.trainingdeadline",
