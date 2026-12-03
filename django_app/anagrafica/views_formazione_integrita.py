@@ -157,6 +157,8 @@ def formazione_integrita(request):
         return redirect("anagrafica:formazione_dashboard")
     if request.method == "POST" and request.POST.get("azione") in ("futuri_data", "futuri_annulla"):
         return _futuri_azione(request)
+    if request.method == "POST" and request.POST.get("azione") in ("prima_ok", "prima_annulla"):
+        return _prima_azione(request)
     if request.method == "POST" and request.POST.get("azione") in ("accorpa_prova", "accorpa", "ripristina_foto"):
         return redirect("anagrafica:formazione_corsi_doppi")  # i corsi doppi si decidono riga per riga
     if request.method == "POST":
@@ -193,6 +195,7 @@ def formazione_integrita(request):
         "n_anomalie": sum(c.n for c in controlli),
         "n_correggibili": sum(c.n for c in controlli if c.correggibile),
         "futuri": fi.record_futuri(),
+        "prima_assunzione": _prima_assunzione(),
         "n_corsi_doppi": conta_corsi_doppi(),
         "annullati": TrainingEmployeeRecord.tutti.filter(annullato_il__isnull=False)
                      .select_related("corso").order_by("-annullato_il")[:50],
@@ -223,6 +226,54 @@ def _qualifiche_doppie():
         for g in q["da_controllare"]:
             g["nome"] = nomi.get(g["legacy_id"]) or nomi.get(str(g["legacy_id"])) or f"#{g['legacy_id']}"
     return q
+
+
+def _prima_assunzione() -> list[dict]:
+    gruppi = fi.record_prima_assunzione()
+    if gruppi:
+        from .exports_hr import _nomi_legacy
+
+        try:
+            nomi = _nomi_legacy({g["legacy_id"] for g in gruppi})
+        except Exception:
+            logger.exception("Prima dell'assunzione: nominativi non risolti")
+            nomi = {}
+        for g in gruppi:
+            g["nome"] = nomi.get(g["legacy_id"]) or nomi.get(str(g["legacy_id"])) or f"#{g['legacy_id']}"
+    return gruppi
+
+
+def _prima_azione(request):
+    """Completamenti prima dell'assunzione selezionati: «va bene così» o annullamento con motivo."""
+    torna = reverse("anagrafica:formazione_integrita") + "#prima-assunzione"
+    azione = request.POST.get("azione")
+    ids = [int(x) for x in request.POST.getlist("record_id") if str(x).isdigit()]
+    if not ids:
+        messages.error(request, "Seleziona almeno un completamento.")
+        return redirect(torna)
+    motivo = (request.POST.get("motivo") or "").strip()
+    if azione == "prima_ok":
+        n = fi.conferma_prima_assunzione(ids, request.user, motivo)
+        _audit_formazione(request, "integrita_prima_assunzione_ok", {"record": ids[:200], "fatti": n, "nota": motivo})
+        messages.success(request, f"{n} completament{'o' if n == 1 else 'i'} confermat{'o' if n == 1 else 'i'}: "
+                                  "non tornano più in questo controllo.")
+        return redirect(torna)
+    if not motivo:
+        messages.error(request, "Scrivi il motivo dell'annullamento.")
+        return redirect(torna)
+    fatti, saltati = 0, []
+    for r in TrainingEmployeeRecord.objects.filter(pk__in=ids).select_related("corso", "sessione"):
+        try:
+            fi.annulla_record(r, request.user, motivo)
+            fatti += 1
+        except (ValueError, fi.EdizioneChiusa) as exc:
+            saltati.append(f"{r.course_code_snapshot or r.pk}: {exc}")
+    _audit_formazione(request, "integrita_prima_assunzione_annulla", {"record": ids[:200], "fatti": fatti, "motivo": motivo})
+    if fatti:
+        messages.success(request, f"{fatti} completament{'o' if fatti == 1 else 'i'} annullat{'o' if fatti == 1 else 'i'}.")
+    if saltati:
+        messages.warning(request, "Non toccati: " + "; ".join(saltati[:8]))
+    return redirect(torna)
 
 
 def _futuri_azione(request):

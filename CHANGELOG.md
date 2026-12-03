@@ -9,6 +9,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione: controllo «Completamenti prima dell'assunzione»
+- Integrità dati: avviso in cima e riquadro per persona con i completamenti datati prima del primo ingresso in azienda (prima/ultima assunzione della scheda aziendale), link a scheda e libretto, «Controlla la data di assunzione» con 3+ edizioni interne; «Va bene così» (non torna più, nota nel completamento) o «Annulla con motivo». Attestati da cartella: data prima dell'assunzione → «Da completare». Migrazione `anagrafica 0290`. `models_formazione.py`, `services/formazione_integrita.py`, `services/attestati_cartella.py`, `views_formazione_integrita.py`, `formazione_integrita.html`, `formazione_guida.html`, `core/guide_moduli/contenuti/anagrafica.py`, test, `docs/moduli/anagrafica.md`.
+
 ### Registro accessi: letture sorvegliate, seconda copia oraria, File degli amministratori con stampe/USB e cartelle sensibili
 
 - **«Le letture funzionano?»** in Fonti (`registro_log/letture.py`, `sorgenti/windows.py` `misura_registro`, `raccoglitore.py`, `ciclo.py`, template `fonti.html`): per fonte ultima lettura, righe delle ultime 2 ore contro la settimana prima, ore coperte dal registro Security del server; «Da guardare» se in calo, in ritardo, arretrata o con registro troppo piccolo (con la dimensione consigliata). Diventano promemoria di Conformità (`promemoria.py`).

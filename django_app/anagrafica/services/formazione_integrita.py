@@ -598,3 +598,72 @@ def porta_alla_data_reale(record, user) -> bool:
     except Exception:  # noqa: BLE001
         logger.exception("Ricalcolo scadenze dopo la correzione della data non riuscito")
     return True
+
+
+# ── Completamenti prima dell'assunzione ──────────────────────────────────────
+
+def date_ingresso(ids=None) -> dict[int, date]:
+    """``legacy_anagrafica_id`` → primo ingresso in azienda (la più vecchia tra prima e ultima
+    assunzione: con una riassunzione vale il primo rapporto)."""
+    from ..models import DipendenteAnagraficaAziendale
+
+    qs = DipendenteAnagraficaAziendale.objects.exclude(legacy_anagrafica_id__isnull=True)
+    if ids is not None:
+        qs = qs.filter(legacy_anagrafica_id__in=list(ids))
+    out: dict[int, date] = {}
+    for lid, prima, ultima in qs.values_list("legacy_anagrafica_id", "data_prima_assunzione", "data_assunzione_ultima"):
+        d = min([x for x in (prima, ultima) if x], default=None)
+        if d:
+            out[int(lid)] = d
+    return out
+
+
+def record_prima_assunzione() -> list[dict]:
+    """Completamenti validi con la data prima dell'ingresso in azienda, raggruppati per persona
+    (le persone con più righe in cima). Esclusi quelli già confermati «va bene così»."""
+    from ..models_formazione import TrainingEmployeeRecord
+
+    ingresso = date_ingresso()
+    if not ingresso:
+        return []
+    persone: dict[int, dict] = {}
+    for r in (TrainingEmployeeRecord.objects.filter(legacy_anagrafica_id__in=list(ingresso),
+                                                    prima_assunzione_ok_il__isnull=True)
+              .select_related("corso", "sessione").order_by("data_completamento", "pk")):
+        d = ingresso[r.legacy_anagrafica_id]
+        if not r.data_completamento or r.data_completamento >= d:
+            continue
+        r.giorni_prima = gg = (d - r.data_completamento).days
+        r.prima_testo = (f"{gg // 365} ann{'o' if gg // 365 == 1 else 'i'}" if gg >= 365 else
+                         f"{gg // 30} mes{'e' if gg // 30 == 1 else 'i'}" if gg >= 60 else
+                         f"{gg} giorn{'o' if gg == 1 else 'i'}")
+        g = persone.setdefault(r.legacy_anagrafica_id, {"legacy_id": r.legacy_anagrafica_id, "ingresso": d,
+                                                        "righe": [], "con_edizione": 0})
+        g["righe"].append(r)
+        if r.sessione_id:
+            g["con_edizione"] += 1
+    out = sorted(persone.values(), key=lambda g: (-len(g["righe"]), g["legacy_id"]))
+    for g in out:
+        g["n"] = len(g["righe"])
+        g["prima_data"] = g["righe"][0].data_completamento
+        # Tutte le righe molto prima dell'ingresso, anche in edizioni interne: più probabile
+        # che sia sbagliata (o incompleta) la data di assunzione che quella dei corsi.
+        g["sospetta_assunzione"] = g["con_edizione"] >= 3
+    return out
+
+
+def conferma_prima_assunzione(ids, user, nota: str = "") -> int:
+    """Segna i completamenti come «va bene così»: non tornano più nel controllo."""
+    from ..models_formazione import TrainingEmployeeRecord
+
+    oggi = timezone.localdate()
+    chi = nome_utente(user)
+    n = 0
+    for r in TrainingEmployeeRecord.objects.filter(pk__in=list(ids), prima_assunzione_ok_il__isnull=True):
+        riga = (f"Data prima dell'assunzione confermata da {chi} il {oggi:%d-%m-%Y}"
+                + (f": {nota}" if nota else "") + ".")
+        TrainingEmployeeRecord.objects.filter(pk=r.pk).update(
+            prima_assunzione_ok_il=timezone.now(), prima_assunzione_ok_da=chi[:200],
+            note=((r.note + "\n") if r.note else "") + riga)
+        n += 1
+    return n
