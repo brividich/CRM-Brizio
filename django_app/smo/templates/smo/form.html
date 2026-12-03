@@ -22,6 +22,7 @@
     {% if da_dove or form.initial.cmm_quota or smo.cmm_quota or nc_id %}
       <div class="tk2-banner info"><div>Collegata a {% if da_dove %}{{ da_dove }}{% elif smo.nc_id %}NC {{ smo.nc.protocollo }}{% endif %}{% if form.cmm_quota.value %}{% if da_dove or nc_id %} · {% endif %}quota CMM <b>{{ form.cmm_quota.value }}</b> del programma {{ form.cmm_programma.value }}{% endif %}: i campi sotto sono già compilati, completali.</div></div>
     {% endif %}
+    {% include "smo/_simboli.html" %}
     {% if form.non_field_errors %}<div class="tk2-banner warn"><div>{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div></div>{% endif %}
 
     <section class="tk2-box">

@@ -44,6 +44,7 @@
         {% if ai_attiva %}<button class="tk2-btn tk2-btn-sm" type="submit" name="azione" value="rileggi" formnovalidate title="Circa un minuto">{% if prop %}Rileggi con l'AI{% else %}Leggi ora con l'AI{% endif %}</button>{% endif %}
       </div>
       {% endif %}
+      {% include "smo/_simboli.html" %}
       {% if discordanze %}<div class="tk2-banner warn"><div>{% for d in discordanze %}{{ d }} {% endfor %}Controlla sul PDF quale è giusto.</div></div>{% endif %}
       {% if form.non_field_errors %}<div class="tk2-banner warn"><div>{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div></div>{% endif %}
 

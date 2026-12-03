@@ -6,6 +6,8 @@ firma redattore, firma esecutore, metodo di controllo, firma CQU. In più il num
 """
 from __future__ import annotations
 
+import os
+from functools import lru_cache
 from io import BytesIO
 
 from django.utils import timezone
@@ -20,6 +22,55 @@ from .models import SchedaModifica as SMO
 
 GRIGIO = HexColor("#555555")
 _ST = ParagraphStyle("smo", fontName="Helvetica", fontSize=9.5, leading=12)
+# Helvetica (WinAnsi) ha Ø ± ° ma non i simboli di tolleranza geometrica (⊥ ∥ ⌖ ◎ …): quelli si stampano con un font
+# che li contiene. Segoe UI Symbol c'è su ogni Windows (server del portale); DejaVu per Linux.
+_FONT_SIMBOLI_CANDIDATI = (
+    os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts", "seguisym.ttf"),
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+)
+
+
+@lru_cache(maxsize=1)
+def font_simboli() -> str:
+    """Nome del font registrato per i simboli, '' se non ce n'è nessuno (i simboli restano in Helvetica)."""
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+
+    for path in _FONT_SIMBOLI_CANDIDATI:
+        if os.path.isfile(path):
+            try:
+                pdfmetrics.registerFont(TTFont("SMOSimboli", path))
+                return "SMOSimboli"
+            except Exception:
+                continue
+    return ""
+
+
+def _fuori_helvetica(ch: str) -> bool:
+    try:
+        ch.encode("cp1252")
+        return False
+    except UnicodeEncodeError:
+        return True
+
+
+def _con_simboli(testo: str) -> str:
+    """Testo già escapato per Paragraph: i caratteri che Helvetica non ha vanno nel font dei simboli."""
+    font = font_simboli()
+    if not font:
+        return testo
+    return "".join(f'<font name="{font}">{ch}</font>' if _fuori_helvetica(ch) else ch for ch in testo)
+
+
+def _scrivi(c, x, y, testo: str, font: str, size: float):
+    """``drawString`` che stampa anche i simboli fuori da Helvetica (denominazione, articolo)."""
+    simboli = font_simboli()
+    for ch in testo:
+        f = simboli if simboli and _fuori_helvetica(ch) else font
+        c.setFont(f, size)
+        c.drawString(x, y, ch)
+        x += c.stringWidth(ch, f, size)
+    c.setFont(font, size)
 
 
 def _dt(v) -> str:
@@ -28,11 +79,16 @@ def _dt(v) -> str:
 
 def _testo(c, x, y, w, testo, max_h):
     """Paragrafo a capo automatico dentro ``w``; ritorna l'altezza usata (al massimo ``max_h``)."""
-    testo = (testo or "").replace("&", "&amp;").replace("<", "&lt;").replace("\n", "<br/>")
-    p = Paragraph(testo or "—", _ST)
+    testo = testo or ""
+
+    def par(t):
+        t = t.replace("&", "&amp;").replace("<", "&lt;").replace("\n", "<br/>")
+        return Paragraph(_con_simboli(t) or "—", _ST)
+
+    p = par(testo)
     _w, h = p.wrap(w, max_h)
     if h > max_h:
-        p = Paragraph((testo[: int(len(testo) * max_h / h) - 3] + "…") if testo else "—", _ST)
+        p = par(testo[: int(len(testo) * max_h / h) - 3] + "…")
         _w, h = p.wrap(w, max_h)
     p.drawOn(c, x, y - h)
     return h
@@ -133,7 +189,7 @@ def render(smo: SMO) -> bytes:
     c.setFont("Helvetica-Bold", 10)
     c.drawString(L + 80 * mm, y - 7 * mm, "Denominazione")
     c.setFont("Helvetica", 10)
-    c.drawString(L + 108 * mm, y - 7 * mm, (smo.denominazione or "")[:28])
+    _scrivi(c, L + 108 * mm, y - 7 * mm, (smo.denominazione or "")[:28], "Helvetica", 10)
     c.setFont("Helvetica-Bold", 10)
     c.drawString(R - 26 * mm, y - 7 * mm, "ESP")
     c.setFont("Helvetica", 10)
