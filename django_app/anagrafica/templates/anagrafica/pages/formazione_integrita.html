@@ -145,6 +145,29 @@ body.theme-dark .fint-bassa{ background:rgba(224,242,254,.12); color:#7dd3fc; }
     </section>
     {% endif %}
 
+    {% if qualifiche_doppie.copie or qualifiche_doppie.da_controllare %}{% with qd=qualifiche_doppie %}
+    <section class="fmd-panel" id="qualifiche-doppie" style="padding:16px 20px;margin-bottom:14px;">
+      <h2 style="font-size:16px;margin:0 0 4px;">Qualifiche doppie <span class="fmd-count">{{ qd.totale }}</span></h2>
+      <p style="margin:0 0 10px;font-size:13px;">La stessa persona con più qualifiche dello stesso tipo (import ripetuti). Con la <strong>stessa data</strong> sono copie: «Unisci» tiene la più completa (documento, completamento, verifica, numero, ente), le passa i dati che mancano e toglie le altre; le scadenze si ricalcolano. Prima salva una foto delle righe, come traccia (non si ripristina con un clic). Con <strong>date diverse</strong> possono essere conseguimenti veri: restano, da controllare a mano.</p>
+      {% if qd.copie %}
+      <form method="post" style="margin:0 0 10px;">{% csrf_token %}
+        <button type="submit" name="azione" value="unisci_qualifiche" class="fmd-btn fmd-btn-primary" data-hub-confirm="Unire le qualifiche doppie con la stessa data? Si tolgono {{ qd.copie }} copie.">Unisci {{ qd.copie }} copi{{ qd.copie|pluralize:"a,e" }}</button>
+      </form>
+      {% endif %}
+      {% if qd.da_controllare %}
+      <h3 style="font-size:15px;margin:12px 0 4px;">Date diverse, da controllare <span class="fmd-count">{{ qd.da_controllare|length }}</span></h3>
+      <div class="fmd-tablewrap" data-fm-table-skip="1"><table class="fmd-table">
+        <thead><tr><th>Persona</th><th>Qualifica</th><th>Date di conseguimento</th></tr></thead>
+        <tbody>{% for g in qd.da_controllare %}<tr>
+          <td><a class="fmd-data-link" href="{% url 'anagrafica:dipendente_libretto_formativo' g.legacy_id %}">{{ g.nome }}</a></td>
+          <td>{{ g.tipo }}</td>
+          <td>{% for d in g.date %}{{ d|date:"d/m/Y" }}{% if not forloop.last %} · {% endif %}{% endfor %}{% if g.senza_data %}{% if g.date %} · {% endif %}senza data{% endif %}</td>
+        </tr>{% endfor %}</tbody>
+      </table></div>
+      {% endif %}
+    </section>
+    {% endwith %}{% endif %}
+
     {% if futuri %}
     <section class="fmd-panel" id="futuri" style="padding:16px 20px;margin-bottom:14px;">
       <h2 style="font-size:16px;margin:0 0 4px;">Completamenti con data futura <span class="fmd-count">{{ futuri|length }}</span></h2>

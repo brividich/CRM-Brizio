@@ -723,6 +723,152 @@ def riepilogo(lotto) -> dict:
             "da_caricare": sum(per_esito.get(e, 0) for e in R.ESITI_DA_CARICARE)}
 
 
+# ── Persone non riconosciute e proposte ─────────────────────────────────────
+
+# Parole dei nomi di file che non sono nomi di persona (corsi, mesi, sigle, articoli).
+_NON_NOME = set("""
+ATTESTATO ATTESTATI ATTESTAZIONE CERTIFICATO CERTIFICATI CORSO CORSI FORMAZIONE AGGIORNAMENTO AGG AGGIORN
+LAVORATORI LAVORATORE RISCHIO ALTO MEDIO BASSO ORE ANTINCENDIO PRIMO SOCCORSO RSPP ASPP RLS BLSD BLS
+PREPOSTO PREPOSTI DIRIGENTE DIRIGENTI DATORE LAVORO MODULO MOD SICUREZZA GENERALE SPECIFICA SPECIFICO
+PARTE DPI III CAT CATEGORIA CARRELLI CARRELLO ELEVATORI ELEVATORE MULETTO MULETTI FUNI CATENE CARROPONTE
+CARROPONTI GRU PLE PIATTAFORME PIATTAFORMA ELEVABILI PES PAV PEI LIVELLO LIV ADDETTO ADDETTI SQUADRA
+EMERGENZA EMERGENZE SCAN SCANSIONE DOC COPIA DEL DELLA DELLO DEI DEGLI DI DA LA LE LO IL GLI PER CON ED AL
+AI ALLA NOVICROM SRL SPA ACCORDO STATO REGIONI ASR ART DLGS GEN FEB MAR APR MAG GIU LUG AGO SET OTT NOV DIC
+GENNAIO FEBBRAIO MARZO APRILE MAGGIO GIUGNO LUGLIO AGOSTO SETTEMBRE OTTOBRE NOVEMBRE DICEMBRE MANDOWN
+AZOTO SPAZI CONFINATI ENERGY MANAGER FORMATORE UNI EX OLD SUPERATO NUOVO VECCHIO FINALE TEST VERIFICA
+PDF JPG JPEG PNG TIF TIFF FRONTE RETRO PAG PAGINA ORIGINALE FIRMATO FIRMA ESAME TEORICO PRATICO PRATICA
+TEORIA ADDESTRAMENTO OPERATORE OPERATORI ELETTRICO ELETTRICI ESPERTA AVVERTITA SALDATORE SALDATURA
+""".split())
+
+
+def nome_dal_file(percorso: str) -> str:
+    """«COGNOME NOME» come si legge nel nome del file, tolte date, numeri e parole dei corsi.
+
+    È solo una lettura del nome del file (da controllare): "" se non resta almeno nome e cognome.
+    """
+    from core.lettura_documenti import normalizza
+
+    parti = _parti(percorso)
+    if not parti:
+        return ""
+    cartelle = set()
+    for c in parti[:-1]:
+        cartelle |= _token(c)
+    base = re.sub(r"\.[a-z0-9]{2,4}$", "", parti[-1], flags=re.I)
+    parole = [t for t in _PAROLA_RE.findall(normalizza(base))
+              if len(t) > 1 and t not in _NON_NOME and t not in cartelle]
+    visti: list[str] = []
+    for t in parole:
+        if t not in visti:
+            visti.append(t)
+    return " ".join(visti[:4]) if len(visti) >= 2 else ""
+
+
+def persone_non_riconosciute(lotto) -> list[dict]:
+    """File «Da completare» senza nessun dipendente possibile, raggruppati per nome letto nel file.
+
+    Senza nome nel file il gruppo è la cartella (es. la formazione di un consulente esterno).
+    """
+    from anagrafica.models import AttestatiCartellaRiga as R
+
+    gruppi: dict[str, dict] = {}
+    righe = (lotto.righe.filter(esito=R.INCERTO, legacy_anagrafica_id__isnull=True, motivo_persona="")
+             .only("pk", "percorso", "data_completamento", "anno", "sottocartella").order_by("percorso"))
+    for r in righe:
+        nome = nome_dal_file(r.percorso)
+        chiave = nome or f"cartella::{r.cartella_relativa}"
+        g = gruppi.setdefault(chiave, {"nome": nome, "cartella": "" if nome else r.cartella_relativa,
+                                       "righe": [], "cartelle": set(), "ultima": None})
+        g["righe"].append(r.pk)
+        g["cartelle"].add(r.sottocartella or "(cartella principale)")
+        d = r.data_completamento or (date(r.anno, 12, 31) if r.anno else None)
+        if d and (g["ultima"] is None or d > g["ultima"]):
+            g["ultima"] = d
+    out = []
+    for g in gruppi.values():
+        parole = g["nome"].split()
+        g["cognome"], g["nome_proprio"] = (parole[0], " ".join(parole[1:])) if parole else ("", "")
+        g["cartelle"] = sorted(g["cartelle"])
+        g["n"] = len(g["righe"])
+        out.append(g)
+    out.sort(key=lambda g: (not g["nome"], -g["n"], g["nome"] or g["cartella"]))
+    return out
+
+
+def proposte_persona(riga, anagrafica: Anagrafica, limite: int = 4) -> list[dict]:
+    """Dipendenti con lo stesso cognome (o quasi) di una parola del nome del file: solo proposte."""
+    import difflib
+
+    if riga.legacy_anagrafica_id:
+        return []
+    parole = [t for t in _token(re.sub(r"\.[a-z0-9]{2,4}$", "", riga.nome_file, flags=re.I))
+              if len(t) >= 3 and t not in _NON_NOME]
+    trovati: dict[int, str] = {}
+    for t in parole:
+        for lid in anagrafica.per_cognome.get(t, []):
+            trovati.setdefault(lid, "stesso cognome nel nome del file")
+    if len(trovati) < limite:
+        cognomi = list(anagrafica.per_cognome)
+        for t in parole:
+            if len(t) < 5:
+                continue
+            for simile in difflib.get_close_matches(t, cognomi, n=2, cutoff=0.85):
+                for lid in anagrafica.per_cognome[simile]:
+                    trovati.setdefault(lid, f"cognome simile («{t.title()}» nel file)")
+    ordine = sorted(trovati, key=lambda i: (anagrafica.persone[i].cessato, anagrafica.persone[i].etichetta))
+    return [{"id": i, "nome": anagrafica.persone[i].etichetta, "motivo": trovati[i]} for i in ordine[:limite]]
+
+
+def proposte_data(riga, massimo: int = 3) -> list[dict]:
+    """Con solo l'anno: le date in cui quel corso risulta fatto in quell'anno (da tutti), se poche."""
+    from django.db.models import Count
+
+    from anagrafica.models_formazione import TrainingEmployeeRecord
+
+    if riga.data_completamento or not riga.anno or not riga.corso_id:
+        return []
+    date_ = list(TrainingEmployeeRecord.objects.filter(corso_id=riga.corso_id, data_completamento__year=riga.anno)
+                 .values("data_completamento").annotate(n=Count("id")).order_by("data_completamento"))
+    if not date_ or len(date_) > massimo:
+        return []
+    return [{"data": d["data_completamento"], "n": d["n"]} for d in date_]
+
+
+def aggiungi_ex_dipendente(cognome: str, nome: str, data_cessazione: date, user) -> int:
+    """Crea la persona in anagrafica come cessata (senza account) e ne restituisce l'id.
+
+    ValueError se in anagrafica c'è già qualcuno con lo stesso nome e cognome: si usa quello.
+    """
+    from anagrafica.models import DipendenteAnagraficaAziendale
+    from core.legacy_anagrafica import generate_username, upsert_anagrafica_dipendente
+
+    cognome, nome = (cognome or "").strip(), (nome or "").strip()
+    if len(cognome) < 2 or len(nome) < 2:
+        raise ValueError("Servono cognome e nome.")
+    chiave = _token(f"{cognome} {nome}")
+    an = Anagrafica()
+    for lid, tok in an.token.items():
+        if tok == chiave:
+            raise ValueError(f"In anagrafica c'è già {an.persone[lid].etichetta}: usa «È un dipendente».")
+    from core.legacy_models import AnagraficaDipendente
+
+    alias_esistenti = set(AnagraficaDipendente.objects.exclude(aliasusername="").exclude(aliasusername__isnull=True)
+                          .values_list("aliasusername", flat=True))
+    with transaction.atomic():
+        riga = upsert_anagrafica_dipendente(
+            aliasusername=generate_username(nome, cognome, alias_esistenti),
+            nome=nome, cognome=cognome, attivo=False, utente_id=None,
+        )
+        lid = int(riga.get("id") or 0)
+        if not lid:
+            raise ValueError("Persona non creata.")
+        az, _ = DipendenteAnagraficaAziendale.objects.get_or_create(legacy_anagrafica_id=lid)
+        az.data_cessazione = data_cessazione
+        az.updated_by = user
+        az.save()
+    return lid
+
+
 def completamenti_senza_attestato(limite: int = 30) -> list[dict]:
     """Per corso: completamenti validi senza file di attestato (i buchi da colmare)."""
     from django.db.models import Count, Q
