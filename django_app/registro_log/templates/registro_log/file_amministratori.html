@@ -1,0 +1,75 @@
+{% extends "registro_log/_base.html" %}
+{% block title %}File degli amministratori | Registro accessi{% endblock %}
+{% block page_title %}File degli amministratori{% endblock %}
+
+{% block soc_content %}
+<p class="rl-intro">Cosa hanno fatto sui file gli <strong>account privilegiati</strong> e gli <strong>amministratori di sistema nominati</strong>, come chiede il provvedimento del Garante. Gli accessi ai file delle altre persone restano nel flusso Riservati e si vedono solo in un'<a href="{% url 'security:registro_log_indagini' %}">indagine</a>. Ogni apertura della pagina e ogni file scaricato restano tra le consultazioni.</p>
+
+<section class="sec-panel rl-salute" id="salute" aria-label="Lettura di file, stampe e USB">
+  <div class="sec-section-head"><h2>La lettura di file, stampe e USB funziona?</h2>
+    {% if salute %}<span class="sec-badge {% if salute_problemi %}critical{% else %}info{% endif %}">{% if salute_problemi %}{{ salute_problemi }} fonte{{ salute_problemi|pluralize:",i" }} da guardare{% else %}tutte le fonti portano righe{% endif %}</span>{% endif %}</div>
+  {% if not imp.controlli_lavoratori_ok %}
+    <p class="sec-callout sec-callout-warning sec-small">Raccolta non attiva: prima va confermata «Informativa ai dipendenti e accordi verificati» in <a href="{% url 'security:registro_log_fonti' %}#impostazioni">Fonti › Impostazioni</a>, poi si accendono file, stampe e USB nella scheda della fonte.</p>
+  {% elif not salute %}
+    <p class="sec-callout sec-callout-warning sec-small">Nessuna fonte attiva raccoglie file, stampe o USB. Si accendono nella scheda della fonte in <a href="{% url 'security:registro_log_fonti' %}#fonti">Fonti</a>.</p>
+  {% else %}
+  <div class="sec-table-wrap"><table class="sec-table sec-table-compact" data-table-enhanced="0">
+    <thead><tr><th>Fonte</th><th>Raccoglie</th><th>Ultima lettura</th><th>Ultima riga</th><th class="sec-num">Righe 24 ore</th><th class="sec-num">Righe 7 giorni</th><th>Stato</th></tr></thead>
+    <tbody>{% for r in salute %}<tr>
+      <td><strong>{{ r.nome }}</strong></td>
+      <td>{{ r.accesi|join:", " }}{% if r.livello_file %}<span class="rl-sub">file: {{ r.livello_file|lower }}</span>{% endif %}</td>
+      <td class="sec-nowrap">{% if r.ultima_lettura %}{{ r.ultima_lettura|date:"d/m H:i" }}{% else %}mai{% endif %}</td>
+      <td class="sec-nowrap">{% if r.ultimo_evento %}{{ r.ultimo_evento|date:"d/m/Y H:i" }}{% else %}nessuna{% endif %}</td>
+      <td class="sec-num">{{ r.n24 }}{% if r.per_gruppo|length > 1 %}<span class="rl-sub">{% for g in r.per_gruppo %}{{ g.etichetta }} {{ g.n24 }}{% if not forloop.last %} · {% endif %}{% endfor %}</span>{% endif %}</td>
+      <td class="sec-num">{{ r.n7 }}</td>
+      <td><span class="rl-pallino {% if r.stato == 'ok' %}ok{% elif r.stato == 'mai' %}attesa{% else %}ko{% endif %}" aria-hidden="true"></span>
+        <strong>{% if r.stato == "ok" %}Funziona{% elif r.stato == "muta" %}Ferma{% elif r.stato == "mai" %}Mai arrivate righe{% else %}Fonte non letta{% endif %}</strong>
+        <span class="rl-sub">{{ r.frase }}</span></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="sec-muted sec-small">Solo numeri di tutte le persone, mai nomi né file. Una fonte che non porta righe da più di {{ ore_silenzio }} ore diventa un promemoria in Conformità, nel SOC e in «Le mie attività».</p>
+  {% endif %}
+</section>
+
+<section class="sec-grid sec-kpi-grid rl-kpi-4" style="margin-top:12px" aria-label="Operazioni sui file">
+  {% for k in riquadri %}
+  <a class="sec-panel sec-kpi-card sec-card-link kpi-link{% if k.attivo %} rl-kpi-attivo{% endif %}" href="?{{ parametri_senza_op }}{% if not k.attivo %}&amp;operazione={{ k.codice }}{% endif %}#elenco" title="{% if k.attivo %}Togli il filtro{% else %}Mostra solo: {{ k.etichetta|lower }}{% endif %}">
+    <span class="sec-kpi-label">{{ k.etichetta }}</span><strong class="sec-kpi-value{% if k.codice == 'file_eliminato' and k.n %} warning{% elif k.codice == 'file_permessi' and k.n %} warning{% endif %}">{{ k.n }}</strong>
+    <span class="sec-kpi-delta">{% if k.attivo %}filtro attivo · clic per toglierlo{% else %}nel periodo scelto{% endif %}</span></a>
+  {% endfor %}
+</section>
+
+<section class="sec-panel" style="margin-top:12px" id="elenco">
+  <form class="sec-form rl-filtri-file" method="get" role="search">
+    <div class="rl-griglia">
+      <div class="rl-campo"><label for="ff-q">File, cartella o sistema</label><input id="ff-q" type="search" name="q" value="{{ f.testo }}" placeholder="es. D:\Dati\Amministrazione"></div>
+      <div class="rl-campo"><label for="ff-acc">Amministratore</label><select id="ff-acc" name="account"><option value="">Tutti</option>{% for a in amministratori %}<option value="{{ a }}"{% if a == f.account %} selected{% endif %}>{{ a }}</option>{% endfor %}{% if f.account and f.account not in amministratori %}<option value="{{ f.account }}" selected>{{ f.account }}</option>{% endif %}</select></div>
+      <div class="rl-campo"><label for="ff-op">Operazione</label><select id="ff-op" name="operazione">{% for c, e in operazioni %}<option value="{{ c }}"{% if c == f.operazione %} selected{% endif %}>{{ e }}</option>{% endfor %}</select></div>
+      <div class="rl-campo"><label for="ff-fonte">Fonte</label><select id="ff-fonte" name="fonte"><option value="">Tutte</option>{% for x in fonti %}<option value="{{ x.pk }}"{% if x.pk|stringformat:"s" == f.fonte %} selected{% endif %}>{{ x.nome }}</option>{% endfor %}</select></div>
+    </div>
+    <nav class="rl-chips" aria-label="Periodo" style="margin-top:10px">{% for c, e in periodi %}<label class="rl-chip{% if c == f.giorni %} attivo{% endif %}"><input class="sr-only" type="radio" name="giorni" value="{{ c }}"{% if c == f.giorni %} checked{% endif %} onchange="this.form.submit()">{{ e }}</label>{% endfor %}</nav>
+    <div class="rl-azioni-form"><button class="sec-button sec-button-primary" type="submit">Filtra</button>
+      {% if f.testo or f.account or f.operazione or f.fonte %}<a class="sec-button" href="?giorni={{ f.giorni }}#elenco">Togli i filtri</a>{% endif %}
+      <span class="rl-spazio"></span>
+      <a class="sec-button" href="?{{ parametri }}&amp;export=xlsx">Excel</a> <a class="sec-button" href="?{{ parametri }}&amp;export=csv">CSV</a></div>
+  </form>
+  <p class="sec-muted sec-small" style="margin-top:8px">{{ totale }} rig{{ totale|pluralize:"a,he" }} · {{ descrizione_filtri }}. File fino a 20.000 righe.</p>
+  {% if pagina %}
+  <div class="sec-table-wrap"><table class="sec-table sec-table-compact" data-table-enhanced="0">
+    <thead><tr><th>Quando</th><th>Amministratore</th><th>Operazione</th><th>File o cartella</th><th>Programma</th><th>Sistema</th><th>Da</th></tr></thead>
+    <tbody>{% for e in pagina %}<tr>
+      <td class="sec-nowrap"><a href="{% url 'security:registro_log_evento' e.pk %}" title="Apri l'evento sigillato">{{ e.quando|date:"d/m/Y H:i:s" }}</a>{% if e.fuori_orario %}<span class="rl-tag">fuori orario</span>{% endif %}</td>
+      <td class="sec-nowrap"><a href="?giorni={{ f.giorni }}&amp;account={{ e.account|urlencode }}#elenco" title="Solo questo amministratore">{{ e.account|default:"—" }}</a></td>
+      <td class="sec-nowrap">{% if e.categoria == "file_eliminato" %}<span class="sec-badge warning">{{ e.operazione }}</span>{% elif e.categoria == "file_permessi" %}<span class="sec-badge warning">{{ e.operazione }}</span>{% else %}{{ e.operazione }}{% endif %}</td>
+      <td class="rl-file-percorso" title="{{ e.oggetto }}">{{ e.oggetto|default:e.descrizione|truncatechars:110 }}</td>
+      <td class="sec-small">{{ e.tipo_accesso|default:"—"|truncatechars:40 }}</td>
+      <td class="sec-nowrap">{{ e.host|default:"—" }}</td>
+      <td class="sec-nowrap">{{ e.ip_origine|default:"—" }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% if pagina.has_other_pages %}<nav class="rl-chips" style="margin-top:10px">{% if pagina.has_previous %}<a class="rl-chip" href="?{{ parametri }}&amp;pagina={{ pagina.previous_page_number }}#elenco">&larr; Più recenti</a>{% endif %}<span class="rl-chip">Pagina {{ pagina.number }} di {{ pagina.paginator.num_pages }}</span>{% if pagina.has_next %}<a class="rl-chip" href="?{{ parametri }}&amp;pagina={{ pagina.next_page_number }}#elenco">Meno recenti &rarr;</a>{% endif %}</nav>{% endif %}
+  {% else %}
+  <p class="sec-empty">Nessun accesso ai file degli amministratori con questi filtri{% if salute_problemi %}: guardare prima se la lettura funziona, qui sopra{% endif %}.</p>
+  {% endif %}
+</section>
+{% endblock %}

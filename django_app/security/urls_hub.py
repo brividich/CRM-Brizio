@@ -48,6 +48,7 @@ urlpatterns = [
     path("registro-log/archivio/<str:giorno>/", _registro(registro_views.archivio_scarica), name="registro_log_archivio_scarica"),
     path("registro-log/fonti/", _registro(registro_views.fonti), name="registro_log_fonti"),
     path("registro-log/fonti/<int:pk>/pc/", _registro(registro_views.postazioni), name="registro_log_postazioni"),
+    path("registro-log/file-amministratori/", _registro(registro_views.file_amministratori), name="registro_log_file_ads"),
     path("registro-log/indagini/", _registro(registro_views.indagini), name="registro_log_indagini"),
     path("registro-log/indagini/<int:pk>/", _registro(registro_views.indagine), name="registro_log_indagine"),
     path("registro-log/server/", _registro(registro_views.infra), name="registro_log_infra"),

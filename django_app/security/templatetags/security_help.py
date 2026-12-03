@@ -108,6 +108,7 @@ PAGE_HELP = {
     "registro_log_postazioni": ("18-registro-accessi", "pc-del-dominio"),
     "registro_log_attivita": ("18-registro-accessi", "attività-della-raccolta"),
     "registro_log_manutenzione": ("18-registro-accessi", "spazio-e-manutenzione"),
+    "registro_log_file_ads": ("18-registro-accessi", "file-degli-amministratori"),
     "registro_log_indagini": ("18-registro-accessi", "indagini-file-stampe-e-usb"),
     "registro_log_indagine": ("18-registro-accessi", "indagini-file-stampe-e-usb"),
 }
