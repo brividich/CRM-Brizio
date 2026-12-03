@@ -10,7 +10,8 @@ GUIDA = {
                "programma o ciclo, collegate a NC e quote CMM.",
     "parole": "smo mod003 mod.003 scheda modifica lavorazione modifica programma cam specialist attrezzatura utensili ciclo "
               "fasi revisione programma cqu verifica da gestire esecutore redattore archivio cartaceo scansioni smo cartacee "
-              "disegni trascrivi trascrizione scrittura a mano ai visione proposta",
+              "disegni trascrivi trascrizione scrittura a mano ai visione proposta chi ha fatto firmata da firme capocommessa "
+              "nome persona",
     "url": "smo:da_gestire",
     "prefissi": ("/smo/",),
     "dettaglio": [
@@ -19,6 +20,15 @@ GUIDA = {
     "uso": [s for s in _SEZIONI if s["id"] != "admin"],
     "admin": [s for s in _SEZIONI if s["id"] == "admin"],
     "problemi": [
+        {
+            "sintomo": "Cerco chi ha fatto una SMO trascritta e non trovo il suo nome tra le persone",
+            "perche": "il nome resta come scritto sulla scheda e si collega alla persona del portale solo se è nome e "
+                      "cognome di una sola persona: sigle, timbri o cognomi da soli non si collegano.",
+            "fare": [
+                "Elenco SMO › «Firmata da»: cerca anche solo il cognome, trova i nomi come scritti sulla carta.",
+                "Per collegarla: «Correggi la trascrizione», scegli il nome tra quelli proposti nel campo e salva.",
+            ],
+        },
         {
             "sintomo": "Non compare «+ Nuova SMO»",
             "perche": "scrivere una SMO non è un permesso dei ruoli del portale: serve un ruolo dell'anagrafica scelto nella "

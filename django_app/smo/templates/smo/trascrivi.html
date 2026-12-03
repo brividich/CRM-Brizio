@@ -1,4 +1,4 @@
-{% extends "core/base.html" %}
+{% extends "core/base.html" %}{% load static %}
 {% block title %}Trascrivi {{ c.nome_file }}{% endblock %}
 {% block extra_head %}{% include "smo/_head.html" %}{% endblock %}
 {% block percorso %}{% include "core/components/percorso.html" with nome="Trascrivi "|add:c.nome_file %}{% endblock %}
@@ -28,7 +28,7 @@
       <iframe src="{% url 'smo:archivio_file' c.pk %}#view=FitH" title="Scansione {{ c.nome_file }}"></iframe>
     </div>
 
-    <form method="post" class="smo-form smo-trascrivi-form" novalidate>{% csrf_token %}
+    <form method="post" class="smo-form smo-trascrivi-form" novalidate data-url-suggerimenti="{% url 'smo:api_suggerimenti' %}">{% csrf_token %}
       {% if not c.scheda %}
       <div class="tk2-note smo-legenda">
         {% if prop %}
@@ -115,4 +115,5 @@
   </details>
   {% endif %}
 </div>
+<script src="{% static 'smo/js/smo-suggerisci.js' %}?v=20261203p" defer></script>
 {% endblock %}

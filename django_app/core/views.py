@@ -2254,16 +2254,19 @@ def api_global_search(request):
         try:
             if not _global_search_module_allowed(request, "/smo/"):
                 raise _ModuleHidden
+            from smo import persone as smo_persone
             from smo.models import SchedaModifica, SmoCartacea
 
             for s in (SchedaModifica.objects
+                      .select_related("redattore", "eseguita_da", "verificata_da", "esecutore")
                       .filter(Q(numero__icontains=q) | Q(pn__icontains=q) | Q(programma__icontains=q)
-                              | Q(descrizione__icontains=q))
+                              | Q(descrizione__icontains=q) | smo_persone.q_persona(q))
                       .order_by("-anno", "-progressivo")[:5]):
                 results.append({
                     "tipo": "smo",
                     "label": f"{s.numero} · {s.pn}",
-                    "sub": " · ".join(filter(None, [s.get_stato_display(), s.programma])),
+                    "sub": " · ".join(filter(None, [s.get_stato_display(), s.programma]
+                                             + [f"{r} {n}" for r, n in smo_persone.nomi(s)])),
                     "preview": (s.descrizione or "")[:160],
                     "url": reverse("smo:dettaglio", args=[s.pk]),
                 })

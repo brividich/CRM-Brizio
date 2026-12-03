@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SMO: chi ha firmato una scheda si cerca e porta a tutte le sue SMO
+
+- Elenco SMO: filtro «Firmata da» (redattore, esecutore o CQU, nomi in qualsiasi ordine) e ricerca anche per nome; colonna «Firme» con redattore, esecutore e CQU, ogni nome porta a tutte le SMO di quella persona. Scheda: «Tutte le SMO firmate da …» sotto ogni casella firma (`smo/views.py`, `smo/templates/smo/elenco.html`, `smo/templates/smo/dettaglio.html`, `smo/static/smo/css/smo.css`).
+- Trascrizione: i campi Redattore, Esecutore e CQU propongono le persone del portale; il nome scritto si collega alla persona solo se è nome e cognome di un solo utente, sigle e timbri restano testo (`smo/persone.py` nuovo, `smo/trascrizione.py`, `smo/templates/smo/trascrivi.html`, `smo/static/smo/js/smo-suggerisci.js`, `api/suggerimenti/?campo=persona`). Migrazione `smo 0010` (solo dati): collega le SMO già trascritte.
+- Archivio cartaceo, Ctrl+K e indice dell'assistente AI trovano le SMO anche per nome di chi ha firmato (`core/views.py`, `ai_assistant/risorse_rag.py`).
+- Guida SMO, Centro guide, `docs/moduli/smo.md`; test `test_firme_trascritte_ricercabili_e_collegate_alla_persona`.
+
 ### Contatori IT: sorveglianza degli asset critici con controlli incrociati e avviso immediato
 
 - **Nuova pagina «Asset critici»** (`/contatori/asset-critici/`, voce nella barra di Contatori IT; `contatori/views_sorveglianza.py`, template `sorveglianza.html`, rotte in `contatori/urls.py`): telecamere, NVR e ogni altro asset critico controllati ogni 2 minuti con ping (solo risposte con TTL), porta TCP del servizio (es. 554 RTSP), stato SNMP del Monitor (se letto negli ultimi 15 minuti) e `ifOperStatus`/`ifAdminStatus` della porta dello switch (nome della porta o convenzione dell'inventario A0.1.12). Esito «Non raggiungibile» / «Attenzione» / «Raggiungibile»; cambio di stato dopo N giri di fila (predefinito 3, anche per asset), ripristino immediato; switch muto ≠ caduta.

@@ -922,6 +922,39 @@ class TrascrizioneCartaceeTest(ArchivioCartaceoTest):
         self.assertEqual((SchedaModifica.objects.count(), smo.descrizione), (1, "AGGIUNTI RACCORDI R2"))
         self.assertTrue(smo.eventi.filter(tipo="MODIFICATA").exists())
 
+    def test_firme_trascritte_ricercabili_e_collegate_alla_persona(self):
+        from .models import SchedaModifica, SmoCartacea
+
+        self._leggi()
+        c = SmoCartacea.objects.get(nome_file="DM3-0112-R0-2.pdf")
+        url = reverse("smo:archivio_trascrivi", args=[c.pk])
+        self.client.force_login(self.redattore)
+        # Il campo propone le persone del portale.
+        r = self.client.get(reverse("smo:api_suggerimenti"), {"campo": "persona", "q": "cam pro"})
+        self.assertIn("CAM PROVA", [v["valore"] for v in r.json()["risultati"]])
+        self.assertContains(self.client.get(url), 'data-smo-suggerisci="persona"')
+        # Nome e cognome di un solo utente (ordine libero) → collegato; sigla o cognome solo → resta testo.
+        self.client.post(url, self._dati(redattore_nome="prova cam", eseguita_da_nome="CNO T000",
+                                         verificata_da_nome="Cqu"))
+        smo = SchedaModifica.objects.get()
+        self.assertEqual((smo.redattore_id, smo.eseguita_da_id, smo.verificata_da_id), (self.cam.pk, None, None))
+        self.assertEqual(smo.verificata_da_nome, "Cqu")
+        # Chi ha fatto la SMO: il nome si cerca in elenco (anche dal filtro «Firmata da»), archivio e dettaglio.
+        self.assertContains(self.client.get(reverse("smo:elenco"), {"q": "cam"}), smo.numero)
+        r = self.client.get(reverse("smo:elenco"), {"persona": "Cqu"})
+        self.assertContains(r, smo.numero)
+        self.assertContains(r, "firmate da «Cqu»")
+        self.assertNotContains(self.client.get(reverse("smo:elenco"), {"persona": "Bianchi"}), smo.numero)
+        self.assertContains(self.client.get(reverse("smo:archivio"), {"vista": "trascritte", "q": "cqu"}), smo.numero)
+        r = self.client.get(reverse("smo:dettaglio", args=[smo.pk]))
+        self.assertContains(r, "Tutte le SMO firmate da prova cam")
+        # Due utenti con lo stesso nome: nessun collegamento.
+        from . import persone
+
+        self.assertIsNone(persone.utente_da_nome("Prova"))
+        self.assertIsNone(persone.utente_da_nome("C. Prova"))
+        self.assertEqual(persone.utente_da_nome("CAM  PROVA"), self.cam)
+
     def test_regole_della_trascrizione(self):
         from .models import SchedaModifica, SmoCartacea
 

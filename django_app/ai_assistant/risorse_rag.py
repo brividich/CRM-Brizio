@@ -309,17 +309,20 @@ def _chunks_report(crea: Callable[..., list[Any]]) -> list[Any]:
 
 
 def _chunks_smo(crea: Callable[..., list[Any]]) -> list[Any]:
-    """SMO del portale (contenuto della scheda, senza nomi di persone) e SMO cartacee (solo P/N, programma e
-    file: la scansione è scritta a mano e non viene letta)."""
+    """SMO del portale (contenuto della scheda e chi l'ha firmata: redattore, esecutore, CQU, per rispondere a «chi
+    ha fatto la SMO X?») e SMO cartacee (solo P/N, programma e file: la scansione è scritta a mano e non viene letta;
+    quando è trascritta i nomi sono nella SMO del portale)."""
     try:
         from django.urls import reverse
 
+        from smo import persone as smo_persone
         from smo.models import SchedaModifica, SmoCartacea
     except Exception:
         return []
     chunks: list[Any] = []
     try:
-        schede = list(SchedaModifica.objects.order_by("-anno", "-progressivo")[:3000])
+        schede = list(SchedaModifica.objects.select_related("redattore", "eseguita_da", "verificata_da")
+                      .order_by("-anno", "-progressivo")[:3000])
     except Exception:
         schede = []
     for s in schede:
@@ -332,7 +335,8 @@ def _chunks_smo(crea: Callable[..., list[Any]]) -> list[Any]:
                      f"Ciclo / fasi: {s.ciclo_fasi}" if s.ciclo_fasi else "",
                      f"Motivazione: {s.motivazione}", f"Descrizione: {s.descrizione}",
                      f"Metodo di controllo: {s.metodo_controllo}" if s.metodo_controllo else "",
-                     f"Emessa il {s.emessa_il:%d/%m/%Y}" if s.emessa_il else ""]
+                     f"Emessa il {s.emessa_il:%d/%m/%Y}" if s.emessa_il else "",
+                     "Firme: " + " · ".join(f"{r} {n}" for r, n in smo_persone.nomi(s)) if smo_persone.nomi(s) else ""]
             chunks.extend(crea(f"{PREFISSO_SMO}{s.pk}", titolo, testa, "\n".join(r for r in righe if r)))
         except Exception:
             continue
