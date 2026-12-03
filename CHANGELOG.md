@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC › Account e titolari: proposte automatiche e hotspot Wi-Fi fuori dalla VPN
+- `security/services/identita.py`: quando manca una chiave certa la lettura propone il titolare con il motivo scritto: persona da nome e cognome nel login o nel nome visualizzato (anche «adm.» + nome = account amministrativo), tecnico della ditta dal nome, servizio per account di sistema (Exchange/Entra Connect/Windows), password che non scade, casella M365 senza licenza o nome da ufficio, ditta per l'ospite con dominio simile alla ragione sociale. Sempre «Proposta da confermare». Utenti VPN: solo chi è entrato almeno una volta, esclusi `firewall`, `guest` e metodo «Hotspot».
+- `security/parsers/watchguard/firebox_authentication_csv.py`: «Hotspot» è `guest` (Wi-Fi ospiti), non più `other`; migrazione `security` 0054 per le righe già salvate.
+- Testi: `security/templates/security/persone/identita.html`, `security/guide/20_PERSONE.md`, `core/guide_moduli/contenuti/security.py`, `docs/moduli/security.md`. Test `ProposteTests`.
+
 ### Formazione: ripristino di qualsiasi foto, anche di una parte di un giro
 - Le correzioni in blocco salvano una foto per pezzo (una per coppia di corsi doppi, una per gruppo di qualifiche doppie, con le righe che puntano alle copie) e le raggruppano per giro. Riquadro «Foto dei dati» in Corsi doppi e in Integrità dati: «Ripristina le selezionate» o «Ripristina tutto il giro», anche per giri vecchi; se una foto più recente tocca le stesse righe il portale le elenca e chiede conferma, poi ripristina dalla più recente. Le coppie ripristinate tornano «da eseguire». Prima si poteva ripristinare solo l'ultima foto dei corsi doppi, e le qualifiche doppie per niente. Migrazione `anagrafica 0289`. `anagrafica/services/formazione_foto.py`, `views_formazione_foto.py`, `components/_foto_ripristino.html` (nuovi), `services/formazione_accorpa.py`, `services/qualifiche_doppie.py`, `models_formazione.py`, `views_formazione_corsi_doppi.py`, `views_formazione_integrita.py`, `formazione_corsi_doppi.html`, `formazione_integrita.html`, `formazione_guida.html`, `core/guide_moduli/contenuti/anagrafica.py`, test, `docs/moduli/anagrafica.md`.
 ### SMO: trascrizione delle cartacee, prima le aperte, doppioni e controlli
