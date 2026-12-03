@@ -3,7 +3,7 @@
 {% block page_title %}File degli amministratori{% endblock %}
 
 {% block soc_content %}
-<p class="rl-intro">Cosa hanno fatto sui file gli <strong>account privilegiati</strong> e gli <strong>amministratori di sistema nominati</strong>, come chiede il provvedimento del Garante. Gli accessi ai file delle altre persone restano nel flusso Riservati e si vedono solo in un'<a href="{% url 'security:registro_log_indagini' %}">indagine</a>. Ogni apertura della pagina e ogni file scaricato restano tra le consultazioni.</p>
+<p class="rl-intro">Cosa hanno fatto su file, stampe e chiavette USB gli <strong>account privilegiati</strong> e gli <strong>amministratori di sistema nominati</strong>, come chiede il provvedimento del Garante. Le attività delle altre persone restano nel flusso Riservati e si vedono solo in un'<a href="{% url 'security:registro_log_indagini' %}">indagine</a>. Ogni apertura della pagina e ogni file scaricato restano tra le consultazioni.</p>
 
 <section class="sec-panel rl-salute" id="salute" aria-label="Lettura di file, stampe e USB">
   <div class="sec-section-head"><h2>La lettura di file, stampe e USB funziona?</h2>
@@ -31,7 +31,7 @@
   {% endif %}
 </section>
 
-<section class="sec-grid sec-kpi-grid rl-kpi-4" style="margin-top:12px" aria-label="Operazioni sui file">
+<section class="sec-grid sec-kpi-grid rl-kpi-6" style="margin-top:12px" aria-label="Operazioni">
   {% for k in riquadri %}
   <a class="sec-panel sec-kpi-card sec-card-link kpi-link{% if k.attivo %} rl-kpi-attivo{% endif %}" href="?{{ parametri_senza_op }}{% if not k.attivo %}&amp;operazione={{ k.codice }}{% endif %}#elenco" title="{% if k.attivo %}Togli il filtro{% else %}Mostra solo: {{ k.etichetta|lower }}{% endif %}">
     <span class="sec-kpi-label">{{ k.etichetta }}</span><strong class="sec-kpi-value{% if k.codice == 'file_eliminato' and k.n %} warning{% elif k.codice == 'file_permessi' and k.n %} warning{% endif %}">{{ k.n }}</strong>
@@ -42,26 +42,27 @@
 <section class="sec-panel" style="margin-top:12px" id="elenco">
   <form class="sec-form rl-filtri-file" method="get" role="search">
     <div class="rl-griglia">
-      <div class="rl-campo"><label for="ff-q">File, cartella o sistema</label><input id="ff-q" type="search" name="q" value="{{ f.testo }}" placeholder="es. D:\Dati\Amministrazione"></div>
+      <div class="rl-campo"><label for="ff-q">File, cartella, stampante o sistema</label><input id="ff-q" type="search" name="q" value="{{ f.testo }}" placeholder="es. D:\Dati\Amministrazione"></div>
       <div class="rl-campo"><label for="ff-acc">Amministratore</label><select id="ff-acc" name="account"><option value="">Tutti</option>{% for a in amministratori %}<option value="{{ a }}"{% if a == f.account %} selected{% endif %}>{{ a }}</option>{% endfor %}{% if f.account and f.account not in amministratori %}<option value="{{ f.account }}" selected>{{ f.account }}</option>{% endif %}</select></div>
       <div class="rl-campo"><label for="ff-op">Operazione</label><select id="ff-op" name="operazione">{% for c, e in operazioni %}<option value="{{ c }}"{% if c == f.operazione %} selected{% endif %}>{{ e }}</option>{% endfor %}</select></div>
       <div class="rl-campo"><label for="ff-fonte">Fonte</label><select id="ff-fonte" name="fonte"><option value="">Tutte</option>{% for x in fonti %}<option value="{{ x.pk }}"{% if x.pk|stringformat:"s" == f.fonte %} selected{% endif %}>{{ x.nome }}</option>{% endfor %}</select></div>
     </div>
+    {% if cartelle %}<label class="rl-check" style="margin-top:10px"><input type="checkbox" name="sensibili" value="1"{% if f.sensibili %} checked{% endif %} onchange="this.form.submit()"> Solo cartelle sensibili</label>{% endif %}
     <nav class="rl-chips" aria-label="Periodo" style="margin-top:10px">{% for c, e in periodi %}<label class="rl-chip{% if c == f.giorni %} attivo{% endif %}"><input class="sr-only" type="radio" name="giorni" value="{{ c }}"{% if c == f.giorni %} checked{% endif %} onchange="this.form.submit()">{{ e }}</label>{% endfor %}</nav>
     <div class="rl-azioni-form"><button class="sec-button sec-button-primary" type="submit">Filtra</button>
-      {% if f.testo or f.account or f.operazione or f.fonte %}<a class="sec-button" href="?giorni={{ f.giorni }}#elenco">Togli i filtri</a>{% endif %}
+      {% if f.testo or f.account or f.operazione or f.fonte or f.sensibili %}<a class="sec-button" href="?giorni={{ f.giorni }}#elenco">Togli i filtri</a>{% endif %}
       <span class="rl-spazio"></span>
       <a class="sec-button" href="?{{ parametri }}&amp;export=xlsx">Excel</a> <a class="sec-button" href="?{{ parametri }}&amp;export=csv">CSV</a></div>
   </form>
   <p class="sec-muted sec-small" style="margin-top:8px">{{ totale }} rig{{ totale|pluralize:"a,he" }} · {{ descrizione_filtri }}. File fino a 20.000 righe.</p>
   {% if pagina %}
   <div class="sec-table-wrap"><table class="sec-table sec-table-compact" data-table-enhanced="0">
-    <thead><tr><th>Quando</th><th>Amministratore</th><th>Operazione</th><th>File o cartella</th><th>Programma</th><th>Sistema</th><th>Da</th></tr></thead>
-    <tbody>{% for e in pagina %}<tr>
+    <thead><tr><th>Quando</th><th>Amministratore</th><th>Operazione</th><th>File, cartella o dispositivo</th><th>Programma</th><th>Sistema</th><th>Da</th></tr></thead>
+    <tbody>{% for e in pagina %}<tr{% if e.sensibile %} class="rl-riga-sensibile"{% endif %}>
       <td class="sec-nowrap"><a href="{% url 'security:registro_log_evento' e.pk %}" title="Apri l'evento sigillato">{{ e.quando|date:"d/m/Y H:i:s" }}</a>{% if e.fuori_orario %}<span class="rl-tag">fuori orario</span>{% endif %}</td>
       <td class="sec-nowrap"><a href="?giorni={{ f.giorni }}&amp;account={{ e.account|urlencode }}#elenco" title="Solo questo amministratore">{{ e.account|default:"—" }}</a></td>
-      <td class="sec-nowrap">{% if e.categoria == "file_eliminato" %}<span class="sec-badge warning">{{ e.operazione }}</span>{% elif e.categoria == "file_permessi" %}<span class="sec-badge warning">{{ e.operazione }}</span>{% else %}{{ e.operazione }}{% endif %}</td>
-      <td class="rl-file-percorso" title="{{ e.oggetto }}">{{ e.oggetto|default:e.descrizione|truncatechars:110 }}</td>
+      <td class="sec-nowrap">{% if e.categoria == "file_eliminato" or e.categoria == "file_permessi" or e.categoria == "usb_file_scritto" %}<span class="sec-badge warning">{{ e.operazione }}</span>{% else %}{{ e.operazione }}{% endif %}</td>
+      <td class="rl-file-percorso" title="{{ e.oggetto }}">{% if e.sensibile %}<span class="rl-tag rl-tag-sensibile">cartella sensibile</span> {% endif %}{{ e.oggetto|default:e.descrizione|truncatechars:110 }}{% if e.quantita and e.categoria == "stampa" %} · {{ e.quantita }} pagin{{ e.quantita|pluralize:"a,e" }}{% endif %}</td>
       <td class="sec-small">{{ e.tipo_accesso|default:"—"|truncatechars:40 }}</td>
       <td class="sec-nowrap">{{ e.host|default:"—" }}</td>
       <td class="sec-nowrap">{{ e.ip_origine|default:"—" }}</td>
@@ -71,5 +72,17 @@
   {% else %}
   <p class="sec-empty">Nessun accesso ai file degli amministratori con questi filtri{% if salute_problemi %}: guardare prima se la lettura funziona, qui sopra{% endif %}.</p>
   {% endif %}
+</section>
+
+<section class="sec-panel" style="margin-top:12px" id="sensibili">
+  <div class="sec-section-head"><h2>Cartelle sensibili</h2>{% if cartelle %}<span class="sec-badge info">{{ cartelle|length }}</span>{% endif %}</div>
+  <p class="sec-muted sec-small">Le righe che toccano queste cartelle sono evidenziate e si filtrano con «Solo cartelle sensibili». Se un amministratore vi elimina un file o ne cambia i permessi nasce un alert nel SOC (interruttore in Impostazioni › Avvisi e automatismi › Registro accessi). Una riga per cartella: basta una parte del percorso, es. <code>\Amministrazione\</code> o <code>D:\Dati\Personale</code>.</p>
+  {% if puo_configurare %}
+  <form method="post" class="sec-form">{% csrf_token %}<input type="hidden" name="azione" value="cartelle">
+    <textarea name="cartelle_sensibili" rows="4" aria-label="Cartelle sensibili" style="width:100%">{{ imp.cartelle_sensibili }}</textarea>
+    <div class="rl-azioni-form" style="margin-top:8px"><button class="sec-button sec-button-primary" type="submit">Salva le cartelle</button></div>
+  </form>
+  {% elif cartelle %}<ul class="sec-small">{% for c in cartelle %}<li><code>{{ c }}</code></li>{% endfor %}</ul>
+  {% else %}<p class="sec-empty">Nessuna cartella sensibile impostata.</p>{% endif %}
 </section>
 {% endblock %}

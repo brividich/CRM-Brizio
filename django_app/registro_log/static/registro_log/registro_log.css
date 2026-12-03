@@ -188,3 +188,8 @@ body.theme-dark .soc-module details.rl-aiuto.rl-fatto summary { color: var(--tex
 .soc-module .rl-salute-righe { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 6px; }
 .soc-module .rl-salute-righe li { font-size: var(--fs-sm); }
 .soc-module .rl-kpi-4 { grid-template-columns: repeat(4, minmax(140px, 1fr)); }
+/* File degli amministratori: 6 riquadri, cartelle sensibili */
+.soc-module .rl-kpi-6 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.soc-module tr.rl-riga-sensibile td { background: var(--warning-bg); }
+.soc-module .rl-tag-sensibile { border-color: var(--warning); color: var(--warning); }
+.soc-module .rl-check { display: inline-flex; align-items: center; gap: 6px; font-size: .85rem; cursor: pointer; }

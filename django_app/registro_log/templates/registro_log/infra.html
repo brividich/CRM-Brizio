@@ -48,7 +48,8 @@
   <form method="post" autocomplete="off" action="{% url 'security:registro_log_infra' %}{% if modifica %}?modifica={{ modifica.pk }}{% endif %}">
     {% csrf_token %}{{ form.non_field_errors }}
     <div class="rl-griglia">{% for f in form %}{% include "registro_log/_campo.html" with f=f %}{% endfor %}</div>
-    <div class="rl-azioni-form" style="margin-top:12px"><button class="sec-button sec-button-primary" type="submit">Salva</button></div>
+    <div class="rl-azioni-form" style="margin-top:12px"><button class="sec-button sec-button-primary" type="submit">Salva</button>
+      <button class="sec-button" type="submit" name="azione" value="prova_connessione" title="Prova indirizzo, utente e password senza salvare">Prova connessione</button></div>
   </form>
   <p class="sec-muted sec-small">Utente consigliato: su vCenter/ESXi un utente con ruolo «Sola lettura»; su iLO/iDRAC un utente con il solo permesso di accesso (Login/ReadOnly). La password è salvata cifrata. Porta 443 per tutti.</p>
 </section>

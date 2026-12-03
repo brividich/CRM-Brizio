@@ -12,7 +12,10 @@ una volta l'ora dentro il ciclo del registro (:func:`registro_log.ciclo.esegui`)
 «Le mie attività» lo legge senza ricalcolare.
 
 In più: una voce per fonte la cui lettura di file, stampe o USB non porta righe da oltre ``file_ads.ORE_SILENZIO``
-ore (pagina File degli amministratori › «La lettura di file, stampe e USB funziona?»).
+ore (pagina File degli amministratori › «La lettura di file, stampe e USB funziona?»), e una per fonte che risponde ma
+legge male (``letture.da_sistemare``: in calo, in ritardo, arretrata o con il registro Security troppo piccolo).
+
+Il lunedì dalle 7 (:func:`riepilogo_settimanale`) parte ai canali un riepilogo dello stato di Conformità, una volta a settimana.
 
 Fuori di proposito: «Raccolta attiva» e «Archivio integro» hanno già i loro alert (interruttore «Raccolta interrotta o
 archivio non integro»); «Sigilli con chiave» e «Verifica annuale» partono subito.
@@ -44,7 +47,9 @@ SOGLIE = {
 }
 # Gravità dell'alert per punto: nessuno è un attacco, sono adempimenti.
 GRAVITA = {"chiave": "high", "copia": "medium", "fonti": "medium", "ricevuta": "medium", "ads": "medium",
-           "verifica": "medium", "ads_revisione": "low", "riservati": "medium"}
+           "verifica": "medium", "ads_revisione": "low", "riservati": "medium", "letture": "medium"}
+CHIAVE_RIEPILOGO = "registro_log.promemoria.riepilogo_settimana"
+ORA_RIEPILOGO = 7
 
 
 def _oggi() -> date:
@@ -108,6 +113,20 @@ def calcola(oggi: date | None = None, semaforo: dict | None = None, rossi_dal: d
         voci.append({"codice": codice, "titolo": f"Lettura di {', '.join(r['accesi']).lower()} ferma: {r['nome']}",
                      "nota": r["frase"], "url": stato._url("registro_log_file_ads", "salute"),
                      "dal": dal.isoformat(), "scadenza": dal.isoformat(), "gravita": GRAVITA["riservati"]})
+    try:
+        from . import letture
+
+        da_guardare = letture.da_sistemare()
+    except Exception:  # noqa: BLE001
+        logger.exception("Promemoria: salute delle letture non calcolata")
+        da_guardare = []
+    for r in da_guardare:
+        codice = f"letture_{r['fonte'].pk}"
+        dal = date.fromisoformat(precedenti.get(codice) or oggi.isoformat())
+        rossi[codice] = dal.isoformat()
+        voci.append({"codice": codice, "titolo": f"Lettura da guardare: {r['nome']}", "nota": " ".join(r["avvisi"])[:400],
+                     "url": stato._url("registro_log_fonti", "letture"), "dal": dal.isoformat(), "scadenza": dal.isoformat(),
+                     "gravita": GRAVITA["letture"]})
     limite = oggi + timedelta(days=GIORNI_REVISIONE)
     for a in AmministratoreSistema.objects.filter(prossima_revisione__isnull=False, prossima_revisione__gte=oggi,
                                                   prossima_revisione__lte=limite).order_by("prossima_revisione"):
@@ -212,9 +231,87 @@ def esegui(forza: bool = False) -> dict | None:
     esito = calcola(rossi_dal=precedente.get("rossi_dal"))
     attivo = bool(soc_settings.value("registro.promemoria.attivo"))
     _salva_stato({"aggiornato": ora.isoformat(), "attivo": attivo, **esito})
+    try:
+        riepilogo = riepilogo_settimanale(ora)
+    except Exception:  # noqa: BLE001
+        logger.exception("Registro accessi: riepilogo settimanale non riuscito")
+        riepilogo = {"errore": True}
     if not attivo:
-        return {"attivo": False, "voci": len(esito["voci"])}
-    return {"attivo": True, "voci": len(esito["voci"]), **segnala(esito["voci"])}
+        return {"attivo": False, "voci": len(esito["voci"]), "riepilogo": riepilogo}
+    return {"attivo": True, "voci": len(esito["voci"]), "riepilogo": riepilogo, **segnala(esito["voci"])}
+
+
+def contenuto_riepilogo(ora=None) -> tuple[str, str]:
+    """Oggetto e testo del riepilogo settimanale: solo numeri e nomi di fonti, account amministratori e scadenze."""
+    from security.services.notifications import _link
+
+    from . import file_ads, letture, stato
+    from .ciclo import leggi_copia
+    from .models import Indagine, Interruzione
+
+    ora = ora or timezone.now()
+    s = stato.semaforo()
+    rossi = [c for c in s["controlli"] if c["ok"] is False]
+    ok = sum(1 for c in s["controlli"] if c["ok"])
+    dati = leggi_stato()
+    righe = [f"Il registro è a norma? {ok} su {len(s['controlli'])} controlli a posto.", ""]
+    if rossi:
+        righe.append("Da sistemare:")
+        righe += [f"  - {c['titolo']}: {c['nota']}" for c in rossi]
+        righe.append("")
+    ferme = file_ads.da_sistemare(ora)
+    guardare = letture.da_sistemare(ora)
+    if ferme or guardare:
+        righe.append("Letture:")
+        righe += [f"  - {r['nome']}: {r['frase']}" for r in ferme]
+        righe += [f"  - {r['nome']}: {' '.join(r['avvisi'])}" for r in guardare]
+        righe.append("")
+    revisioni = [v for v in dati.get("voci", []) if v["codice"].startswith("ads_revisione_")]
+    if revisioni:
+        righe.append("Nomine in scadenza:")
+        righe += [f"  - {v['nota']}" for v in revisioni]
+        righe.append("")
+    settimana = ora - timedelta(days=7)
+    interruzioni = Interruzione.objects.filter(dal__gte=settimana).count()
+    aperte = Indagine.objects.filter(chiusa_il__isnull=True).count()
+    copia = leggi_copia()
+    righe += [f"Interruzioni della raccolta negli ultimi 7 giorni: {interruzioni}.",
+              f"Indagini aperte: {aperte}.",
+              f"Seconda copia: {copia.get('restano', '?')} sigilli da copiare" + (f" (errore: {copia['errore'][:200]})" if copia.get("errore") else "") + ".",
+              "", _link(stato._url("registro_log_conformita"))]
+    oggetto = (f"[Registro accessi] Riepilogo settimanale: {len(rossi)} punti da sistemare" if rossi
+               else "[Registro accessi] Riepilogo settimanale: tutto a posto")
+    return oggetto, chr(10).join(righe)
+
+
+def riepilogo_settimanale(ora=None, forza: bool = False) -> dict | None:
+    """Il lunedì dalle ``ORA_RIEPILOGO``: il riepilogo ai canali dei promemoria, una volta per settimana ISO."""
+    from core.models import SiteConfig
+    from security.models import SecurityNotificationChannel
+    from security.services import soc_settings
+    from security.services.dedup import make_hash
+    from security.services.notifications import deliver_once
+
+    ora = ora or timezone.now()
+    locale = timezone.localtime(ora)
+    anno, sett, _g = locale.isocalendar()
+    chiave = f"{anno}-W{sett:02d}"
+    if not forza and (locale.weekday() != 0 or locale.hour < ORA_RIEPILOGO or SiteConfig.get(CHIAVE_RIEPILOGO, "") == chiave):
+        return None
+    if not soc_settings.value("registro.promemoria.attivo") or not soc_settings.value("registro.promemoria.riepilogo"):
+        return {"attivo": False}
+    ids = soc_settings.value("registro.promemoria.canali") or []
+    canali = list(SecurityNotificationChannel.objects.filter(pk__in=ids, enabled=True)) if ids else []
+    SiteConfig.set(CHIAVE_RIEPILOGO, chiave, "Ultimo riepilogo settimanale del Registro accessi")
+    if not canali:
+        return {"attivo": True, "inviati": 0, "motivo": "nessun canale"}
+    oggetto, corpo = contenuto_riepilogo(ora)
+    inviati = 0
+    for canale in canali:
+        log = deliver_once(canale, event_kind="registro_riepilogo", severity="low",
+                           dedup_hash=make_hash("registro_riepilogo", chiave, canale.pk), subject=oggetto, body=corpo)
+        inviati += bool(log and log.outcome == "sent")
+    return {"attivo": True, "inviati": inviati, "settimana": chiave}
 
 
 def voci_mie_attivita(user) -> list[dict] | None:

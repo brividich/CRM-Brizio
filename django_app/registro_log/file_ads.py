@@ -3,7 +3,11 @@
 **Vista sempre aperta solo sugli amministratori.** Gli accessi ai file restano nel flusso «Riservati» e, per le persone,
 si vedono solo dentro un'indagine. Gli account privilegiati (gruppi di amministratori in AD) e gli amministratori di
 sistema nominati sono un'altra cosa: il provvedimento del Garante sugli AdS chiede proprio di registrare e poter
-verificare la loro attività. Qui si vedono solo le loro righe dei file (non stampe né USB).
+verificare la loro attività. Qui si vedono le loro righe di file, stampe e chiavette USB.
+
+**Cartelle sensibili** (``Impostazioni.cartelle_sensibili``, una per riga): le righe che le toccano sono evidenziate e
+filtrabili; un'eliminazione o un cambio di permessi lì dentro apre un alert del SOC (``ciclo.segnala_cartelle_sensibili``,
+interruttore ``registro.alert.cartelle_sensibili``).
 
 **Salute della lettura.** Per ogni fonte con file, stampe o USB accesi: ultima lettura, ultimo evento raccolto e quante
 righe nelle ultime 24 ore e 7 giorni, **solo numeri, mai nomi né file**. Una fonte accesa che non porta righe da più di
@@ -20,8 +24,17 @@ from django.utils import timezone
 from . import consulta, schede
 
 CATEGORIE_FILE = ("file_letto", "file_modificato", "file_eliminato", "file_permessi")
+CATEGORIE_USB = ("usb_collegato", "usb_file_scritto", "usb_file_letto", "usb_file_eliminato")
+CATEGORIE_ADS = CATEGORIE_FILE + ("stampa",) + CATEGORIE_USB
 OPERAZIONI = (("", "Tutte"), ("file_letto", "Aperti"), ("file_modificato", "Modificati o salvati"),
-              ("file_eliminato", "Eliminati"), ("file_permessi", "Permessi cambiati"))
+              ("file_eliminato", "Eliminati"), ("file_permessi", "Permessi cambiati"), ("stampa", "Stampati"),
+              ("usb", "Chiavette USB"))
+# operazione del filtro → categorie
+CATEGORIE_OPERAZIONE = {**{c: (c,) for c in CATEGORIE_FILE}, "stampa": ("stampa",), "usb": CATEGORIE_USB}
+ETICHETTE = {**dict(OPERAZIONI[1:5]), "stampa": "Stampato", "usb_collegato": "Chiavetta USB collegata",
+             "usb_file_scritto": "Copiato su chiavetta", "usb_file_letto": "Aperto da chiavetta",
+             "usb_file_eliminato": "Eliminato da chiavetta"}
+CATEGORIE_ALLARME_SENSIBILI = ("file_eliminato", "file_permessi")
 GRUPPI_RISERVATI = {
     "file": ("File", CATEGORIE_FILE),
     "stampe": ("Stampe", ("stampa",)),
@@ -39,6 +52,7 @@ class Filtri:
     account: str = ""
     fonte: str = ""
     testo: str = ""
+    sensibili: bool = False
 
     def descrizione(self, righe: int | None = None, limite: int | None = None) -> str:
         from .models import FonteLog
@@ -52,6 +66,8 @@ class Filtri:
             parti.append(f"Fonte: {FonteLog.objects.filter(pk=int(self.fonte)).values_list('nome', flat=True).first() or self.fonte}")
         if self.testo:
             parti.append(f"Testo nel percorso: {self.testo}")
+        if self.sensibili:
+            parti.append("solo cartelle sensibili")
         if righe is not None:
             parti.append(f"{righe} righe" + (f" (prime {limite})" if limite and righe >= limite else ""))
         return " · ".join(parti)
@@ -67,7 +83,28 @@ def filtri_da(get) -> Filtri:
     fonte = get.get("fonte") or ""
     f.fonte = fonte if fonte.isdigit() else ""
     f.testo = (get.get("q") or "").strip()[:200]
+    f.sensibili = get.get("sensibili") == "1"
     return f
+
+
+def cartelle_sensibili() -> list[str]:
+    """Le cartelle sensibili delle Impostazioni, una per riga (parte del percorso, senza distinzione di maiuscole)."""
+    from .models import Impostazioni
+
+    testo = Impostazioni.corrente().cartelle_sensibili or ""
+    return [r.strip() for r in testo.splitlines() if r.strip()][:100]
+
+
+def condizione_sensibili(cartelle):
+    cond = Q(pk__in=[])
+    for c in cartelle:
+        cond |= Q(oggetto__icontains=c)
+    return cond
+
+
+def e_sensibile(oggetto: str, cartelle) -> bool:
+    o = (oggetto or "").lower()
+    return any(c.lower() in o for c in cartelle)
 
 
 def condizione_amministratori():
@@ -88,7 +125,7 @@ def base(f: Filtri):
     """Le righe dei file degli amministratori nel periodo, senza gli altri filtri (per riquadri e scelte)."""
     from .models import EventoRegistro
 
-    return EventoRegistro.objects.filter(categoria__in=CATEGORIE_FILE,
+    return EventoRegistro.objects.filter(categoria__in=CATEGORIE_ADS,
                                          quando__gte=timezone.now() - timedelta(days=int(f.giorni))).filter(
         condizione_amministratori())
 
@@ -96,23 +133,26 @@ def base(f: Filtri):
 def elenco(f: Filtri):
     qs = base(f)
     if f.operazione:
-        qs = qs.filter(categoria=f.operazione)
+        qs = qs.filter(categoria__in=CATEGORIE_OPERAZIONE[f.operazione])
     if f.account:
         qs = qs.filter(schede.condizione_account([f.account]))
     if f.fonte:
         qs = qs.filter(fonte_id=int(f.fonte))
     if f.testo:
         qs = qs.filter(Q(oggetto__icontains=f.testo) | Q(host__icontains=f.testo))
+    if f.sensibili:
+        qs = qs.filter(condizione_sensibili(cartelle_sensibili()))
     return qs
 
 
 def riquadri(f: Filtri) -> list[dict]:
     """Un riquadro per operazione, contato con gli stessi filtri (tranne l'operazione) della tabella che apre."""
-    senza_op = Filtri(giorni=f.giorni, account=f.account, fonte=f.fonte, testo=f.testo)
+    senza_op = Filtri(giorni=f.giorni, account=f.account, fonte=f.fonte, testo=f.testo, sensibili=f.sensibili)
     conti = {r["categoria"]: r["n"] for r in elenco(senza_op).values("categoria").annotate(n=Count("id")).order_by()}
     out = []
     for codice, etichetta in OPERAZIONI[1:]:
-        out.append({"codice": codice, "etichetta": etichetta, "n": conti.get(codice, 0), "attivo": f.operazione == codice})
+        n = sum(conti.get(c, 0) for c in CATEGORIE_OPERAZIONE[codice])
+        out.append({"codice": codice, "etichetta": etichetta, "n": n, "attivo": f.operazione == codice})
     return out
 
 
@@ -120,14 +160,15 @@ def amministratori_visti(f: Filtri) -> list[str]:
     return list(base(f).exclude(account="").values_list("account", flat=True).distinct().order_by("account")[:200])
 
 
-COLONNE_EXPORT = ["Quando", "Amministratore", "Operazione", "File o cartella", "Programma", "Sistema", "Da",
-                  "Fonte", "Giorno archivio", "Riga"]
+COLONNE_EXPORT = ["Quando", "Amministratore", "Operazione", "File, cartella, stampante o dispositivo", "Programma",
+                  "Sistema", "Da", "Cartella sensibile", "Fonte", "Giorno archivio", "Riga"]
 
 
 def righe_export(qs, limite: int = consulta.LIMITE_EXPORT) -> list[list]:
-    etichette = dict(OPERAZIONI)
+    cartelle = cartelle_sensibili()
     return [[timezone.localtime(e.quando).strftime("%d/%m/%Y %H:%M:%S"), e.account,
-             etichette.get(e.categoria, e.categoria), e.oggetto, e.tipo_accesso, e.host, e.ip_origine, e.fonte_nome,
+             ETICHETTE.get(e.categoria, e.categoria), e.oggetto, e.tipo_accesso, e.host, e.ip_origine,
+             "sì" if e_sensibile(e.oggetto, cartelle) else "", e.fonte_nome,
              e.archivio_giorno or "", e.archivio_riga or ""] for e in qs.order_by("-quando", "-id")[:limite]]
 
 

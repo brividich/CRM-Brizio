@@ -510,6 +510,18 @@ def fonti(request):
             consultazioni.registra(request, "registro_log_fonte_spenta", {"fonte": f.pk, "nome": f.nome})
             messages.success(request, f"Fonte «{f.nome}» disattivata. Gli eventi già raccolti restano nell'archivio.")
             return redirect(reverse("security:registro_log_fonti") + "#fonti")
+        elif azione == "prova_ricevuta":
+            from . import ricevute
+
+            esito = ricevute.invia_prova(_utente(request))
+            consultazioni.registra(request, "registro_log_ricevuta_prova", {"inviata": esito["inviata"], "a": len(esito["a"]),
+                                                                          "motivo": esito["motivo"]})
+            if esito["inviata"]:
+                messages.success(request, f"Ricevuta di prova mandata a {', '.join(esito['a'])}."
+                                 + (f" Esclusi: {', '.join(esito['scartati'])}." if esito["scartati"] else ""))
+            else:
+                messages.error(request, f"Ricevuta di prova non mandata: {esito['motivo']}.")
+            return redirect(reverse("security:registro_log_fonti") + "#impostazioni")
         elif azione == "prova":
             from .sorgenti import windows
 
@@ -550,8 +562,22 @@ def fonti(request):
         "imp": imp, "form_imp": form_imp, "form_fonte": form_fonte, "modifica": modifica, "fonti": elenco,
         "modulo_aperto": bool(modifica or not elenco or form_fonte.errors or request.GET.get("nuova")), "ora": timezone.now(),
         "puo_configurare": puo, "battito": battito(), "prova": prova, "cartella": archivio.cartella(),
+        "letture": _letture(), "letture_cost": _letture_costanti(),
         "sconosciuti": sorted(sconosciuti.items(), key=lambda x: -int(x[1].get("messaggi", 0)))[:20],
     })
+
+
+def _letture() -> list[dict]:
+    from . import letture
+
+    return letture.righe()
+
+
+def _letture_costanti() -> dict:
+    from . import letture
+
+    return {"ore_confronto": letture.ORE_CONFRONTO, "minuti_ritardo": letture.MINUTI_RITARDO,
+            "ore_copertura": letture.ORE_COPERTURA_MINIMA, "calo": int(letture.CALO * 100), "base": letture.BASE_MINIMA}
 
 
 def _prova_virtuale(f) -> list[str]:
@@ -721,6 +747,16 @@ def file_amministratori(request):
     """File degli amministratori: sempre consultabile (provvedimento AdS), con la salute della lettura di file/stampe/USB."""
     from . import file_ads
 
+    if request.method == "POST":
+        if not _puo_configurare(request) or request.POST.get("azione") != "cartelle":
+            return _nego()
+        righe_c = [r.strip()[:255] for r in (request.POST.get("cartelle_sensibili") or "").splitlines() if r.strip()][:100]
+        imp = Impostazioni.corrente()
+        imp.cartelle_sensibili = "\n".join(righe_c)
+        imp.save(update_fields=["cartelle_sensibili"])
+        consultazioni.registra(request, "registro_log_cartelle_sensibili", {"cartelle": righe_c})
+        messages.success(request, f"Cartelle sensibili salvate: {len(righe_c)}.")
+        return redirect(reverse("security:registro_log_file_ads") + "#sensibili")
     f = file_ads.filtri_da(request.GET)
     qs = file_ads.elenco(f)
     formato = request.GET.get("export", "")
@@ -757,9 +793,10 @@ def file_amministratori(request):
         # Aprire la pagina è una consultazione dei log degli amministratori: resta tra le consultazioni.
         consultazioni.registra(request, "registro_log_file_ads", {"filtri": f.descrizione()[:500]})
     pagina = Paginator(qs.order_by("-quando", "-id"), 100).get_page(request.GET.get("pagina"))
-    etichette = dict(file_ads.OPERAZIONI)
+    cartelle = file_ads.cartelle_sensibili()
     for e in pagina:
-        e.operazione = etichette.get(e.categoria, e.categoria)
+        e.operazione = file_ads.ETICHETTE.get(e.categoria, e.categoria)
+        e.sensibile = file_ads.e_sensibile(e.oggetto, cartelle)
     parametri = request.GET.copy()
     for k in ("pagina", "export", "operazione"):
         parametri.pop(k, None)
@@ -770,7 +807,8 @@ def file_amministratori(request):
     return render(request, "registro_log/file_amministratori.html", {
         "f": f, "pagina": pagina, "totale": pagina.paginator.count, "riquadri": file_ads.riquadri(f),
         "periodi": file_ads.PERIODI, "operazioni": file_ads.OPERAZIONI, "amministratori": file_ads.amministratori_visti(f),
-        "fonti": FonteLog.objects.filter(attiva=True).exclude(audit_file="").order_by("nome"),
+        "fonti": [x for x in FonteLog.objects.filter(attiva=True).order_by("nome") if x.audit_file or x.audit_stampe or x.audit_usb],
+        "cartelle": cartelle,
         "descrizione_filtri": f.descrizione(), "parametri_senza_op": parametri.urlencode(),
         "parametri": senza_pagina.urlencode(), "salute": salute,
         "salute_problemi": sum(1 for r in salute if r["stato"] != "ok"), "ore_silenzio": file_ads.ORE_SILENZIO,
@@ -1106,6 +1144,13 @@ def infra(request):
                 messages.success(request, f"{app.nome} letto: {len(app.problemi or [])} cose da guardare.")
             return redirect("security:registro_log_infra")
         form = ApparatoForm(request.POST, instance=modifica)
+        if azione == "prova_connessione":
+            if form.is_valid():
+                esito = svc.prova_connessione(form.save(commit=False), form.cleaned_data.get("password") or "")
+                (messages.success if esito["ok"] else messages.error)(request, esito["testo"])
+            return render(request, "registro_log/infra.html", {
+                "apparati": ApparatoInfra.objects.all(), "form": form, "modifica": modifica, "puo_configurare": puo,
+            })
         if form.is_valid():
             obj = form.save(commit=False)
             if form.cleaned_data.get("password"):
@@ -1172,9 +1217,14 @@ def manutenzione(request):
             messages.success(request, f"{AZIONI_MANUTENZIONE[tipo]}: l'esito compare in «Operazioni» qui sotto.")
         return redirect(reverse("security:registro_log_manutenzione") + "#operazioni")
     operazioni = list(OperazioneManutenzione.objects.all()[:40])
+    from .ciclo import leggi_copia
+
+    copia_oraria = leggi_copia()
+    if copia_oraria.get("il"):
+        copia_oraria["quando"] = datetime.fromisoformat(copia_oraria["il"])
     return render(request, "registro_log/manutenzione.html", {
         "db": spazio.database(), "arch": spazio.archivio_info(), "backup": spazio.ultimo_backup(),
-        "operazioni": operazioni, "in_corso": any(o.stato in ("attesa", "in_corso") for o in operazioni),
+        "operazioni": operazioni, "copia_oraria": copia_oraria, "in_corso": any(o.stato in ("attesa", "in_corso") for o in operazioni),
         "puo_configurare": puo, "mesi_minimi": spazio.MESI_MINIMI_CATALOGO, "giorni_massimi": spazio.GIORNI_MASSIMI_RICATALOGO,
     })
 
@@ -1192,6 +1242,8 @@ ETICHETTE_CONSULTAZIONI = {
     "registro_log_eventi_export": "Risultato della Consulta scaricato",
     "registro_log_file_ads": "File degli amministratori consultati",
     "registro_log_file_ads_export": "File degli amministratori scaricati",
+    "registro_log_cartelle_sensibili": "Cartelle sensibili cambiate",
+    "registro_log_ricevuta_prova": "Ricevuta dei sigilli di prova mandata",
     "registro_log_indagine_aperta": "Indagine aperta",
     "registro_log_indagine_consultata": "Indagine consultata",
     "registro_log_indagine_export": "Indagine scaricata (CSV)",
