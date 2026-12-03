@@ -723,7 +723,7 @@ def count_all_pending() -> int:
     return int((rows or [{"n": 0}])[0]["n"])
 
 
-def _load_all_pending(limit: int = 100) -> list[dict]:
+def _load_all_pending(limit: int = 100, *, prima_le_vicine: bool = False) -> list[dict]:
     """Tutte le assenze in attesa (nessun filtro su capo): per AMMINISTRAZIONE.
 
     Stessa coda dei capi: fuori le richieste finite da oltre
@@ -748,7 +748,8 @@ def _load_all_pending(limit: int = 100) -> list[dict]:
         FROM assenze a
         WHERE {coda_sql}
     """
-    sql = _helpers._select_limited(base_sql, "ORDER BY a.data_inizio DESC, a.id DESC", limit)
+    ordine = "ORDER BY a.data_inizio ASC, a.id ASC" if prima_le_vicine else "ORDER BY a.data_inizio DESC, a.id DESC"
+    sql = _helpers._select_limited(base_sql, ordine, limit)
     rows = _helpers._applica_nominativo(_helpers._fetch_all_dict(sql, coda_params))
     out = []
     for row in rows:
@@ -770,6 +771,7 @@ def _load_all_pending(limit: int = 100) -> list[dict]:
                 "data_inizio_raw": row.get("data_inizio"),
                 "data_fine_raw":   row.get("data_fine"),
                 "creata_label": _helpers._dt_label(row.get("created_datetime")),
+                "creata_raw": row.get("created_datetime"),
             }
         )
     _helpers._attach_corsi_conflicts(out)

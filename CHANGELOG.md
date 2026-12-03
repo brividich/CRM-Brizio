@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Assenze › Calendario: riquadro «In attesa» e «Solo in attesa» per l'amministrazione
+- `assenze/views/eventi.py`: `_richieste_in_attesa` (solo `view_scope == "all"`), `_come_data`; la view `calendario` passa `attesa`.
+- `assenze/views/richieste.py`: `_load_all_pending(prima_le_vicine=)` e campo `creata_raw`; il conteggio resta `count_all_pending` (stesso numero di Area HR e Segnalazioni «Tutta l'azienda»).
+- `assenze/templates/assenze/pages/calendario.html`: riquadro laterale «In attesa» in sola lettura (nome, tipo, periodo, chi decide, da quanti giorni aspetta; arancione entro 3 giorni, rosso se già iniziata; clic = il calendario va a quel giorno; prime 100 con avviso e link «Vedi tutte») e pulsante «Solo in attesa» nella testata che filtra il calendario. Tema scuro incluso.
+- Guida `core/guide_moduli/contenuti/assenze.py`, scheda `docs/moduli/assenze.md`, test `assenze/tests_calendario_attesa.py`.
+
 ### SOC › Macchine e IoT e VLAN: Vista tecnica
 - `assets/services/rete_presenze.py`: `colori_vlan` (stesso colore per VLAN in tutte le viste), `pagina_macchine` → `gruppi` per tipo, `pagina_vlan` → `matrice` tipo × VLAN, `barra` di composizione, `dispositivi`.
 - `security/views_work.py`: `rete_macchine` e `rete_vlan` usano la stessa scelta «Tabelle | Vista tecnica» di In rete adesso.
