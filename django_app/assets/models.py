@@ -5981,6 +5981,47 @@ class MacRete(models.Model):
         return self.mac
 
 
+class MacPresenzaGiorno(models.Model):
+    """Un dispositivo, un giorno: in quali ore era sulle porte degli switch, su quali porte e VLAN.
+
+    Scritto da ``assets.services.rete_presenze.aggiorna`` a ogni lettura della tabella MAC; tenuto
+    30 giorni. Serve lo «Storico 7 giorni» della scheda dispositivo (SOC › Rete e VPN).
+    """
+
+    mac = models.CharField(max_length=17)
+    giorno = models.DateField()
+    ore = models.PositiveIntegerField(default=0, help_text="Ore (ora locale) in cui era in rete: bit 0 = 00-01 … bit 23 = 23-24.")
+    porte = models.JSONField(default=list, blank=True, help_text="«switch porta» viste nel giorno, al massimo 5.")
+    vlan = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["mac", "giorno"], name="assets_macpresenza_mac_giorno")]
+        indexes = [models.Index(fields=["giorno"], name="assets_macpres_giorno")]
+        verbose_name = "Presenza in rete per giorno"
+        verbose_name_plural = "Presenze in rete per giorno"
+
+    def __str__(self) -> str:
+        return f"{self.mac} {self.giorno}"
+
+
+class LetturaRete(models.Model):
+    """Una lettura della tabella MAC degli switch: quanti collegati e sconosciuti (andamento in «In rete adesso»)."""
+
+    quando = models.DateTimeField(unique=True)
+    collegati = models.PositiveIntegerField(default=0)
+    sconosciuti = models.PositiveIntegerField(default=0)
+    switch_letti = models.PositiveSmallIntegerField(default=0)
+    switch_totali = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["-quando"]
+        verbose_name = "Lettura degli switch"
+        verbose_name_plural = "Letture degli switch"
+
+    def __str__(self) -> str:
+        return f"{self.quando:%d/%m %H:%M} · {self.collegati}"
+
+
 class RackRete(models.Model):
     """Un rack (armadio di rete): raggruppa gli switch che contiene e i loro punti rete.
 

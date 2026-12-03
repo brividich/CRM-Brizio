@@ -1,0 +1,57 @@
+{% comment %}Pannello laterale di un dispositivo di rete (rete_presenze.scheda_dispositivo): d, storico, fatti.{% endcomment %}
+<header class="pv-head">
+  <div class="pv-badges">
+    <span class="sec-badge sec-badge-muted">{{ d.etichetta }}</span>
+    {% if d.in_rete %}<span class="sec-badge sec-badge-success">In rete</span>{% elif d.sparito %}<span class="sec-badge sec-badge-warning">Non visto da più di 2 ore</span>{% else %}<span class="sec-badge sec-badge-muted">Non in rete</span>{% endif %}
+    {% if d.sconosciuto %}<span class="sec-badge critical">Sconosciuto</span>{% endif %}
+    {% if d.doppio %}<span class="sec-badge critical">Stesso MAC su due porte</span>{% endif %}
+    {% if d.fuori_posto %}<span class="sec-badge high">VLAN sbagliata</span>{% endif %}
+  </div>
+  <h2 class="rh-nome">{% firstof d.nome_breve d.mac %}</h2>
+  <p class="pv-sub rh-mono">{% if d.ip_testo %}{{ d.ip_testo }} · {% endif %}{{ d.mac }}{% if d.produttore %} · {{ d.produttore|truncatechars:40 }}{% endif %}</p>
+</header>
+{% if esito %}<p class="sec-action-result sec-success">{{ esito }}</p>{% endif %}
+<dl class="pv-facts">
+  <div><dt>Dove</dt><dd class="rh-mono">{% if d.switch %}{{ d.switch }} · {{ d.porta }}{% else %}—{% endif %}</dd></div>
+  <div><dt>VLAN</dt><dd>{% if d.vlan is not None %}{{ d.vlan }}{% else %}—{% endif %}{% if d.vlan_previste %} <small>(prevista {{ d.vlan_previste|join:", " }})</small>{% endif %}</dd></div>
+  <div><dt>Ultima volta</dt><dd>{% if d.visto %}{{ d.visto|date:"d/m H:i" }}{% else %}mai sugli switch{% endif %}</dd></div>
+  <div><dt>Nome da</dt><dd>{% if d.fonte_nome %}{{ d.fonte_nome }}{% if d.nome != d.nome_breve %} <small class="rh-mono">{{ d.nome }}</small>{% endif %}{% else %}nessuna fonte{% endif %}</dd></div>
+  <div><dt>Che cos'è</dt><dd>{{ d.etichetta }} <small>({{ d.motivo }})</small></dd></div>
+  <div><dt>Asset</dt><dd>{% if d.asset %}<a href="{% url 'assets:asset_view' d.asset.pk %}">{{ d.asset.asset_tag }}</a>{% else %}non censito{% endif %}</dd></div>
+</dl>
+
+<h3 class="pv-h">Storico 7 giorni <small>{{ storico.giorni_presente }} giorni in rete · ore {{ storico.ore.0 }}–{{ storico.ore|last|add:1 }}</small></h3>
+<div class="rh-storico" role="table" aria-label="Presenza sugli switch negli ultimi 7 giorni, ora per ora">
+  {% for g in storico.giorni %}
+  <div class="rh-giorno" role="row">
+    <span class="rh-data" role="rowheader">{{ g.giorno|date:"D d/m" }}</span>
+    <span class="rh-ore">{% for on in g.ore %}<i class="{% if on %}is-on{% endif %}"></i>{% endfor %}</span>
+    <span class="rh-info">{% if g.presente %}{{ g.n_ore }} h{% if g.vlan %} · VLAN {{ g.vlan|join:", " }}{% endif %}{% else %}—{% endif %}</span>
+    {% if g.cambi %}<span class="rh-cambi">cambiato: {{ g.cambi|join:" · " }}</span>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+<p class="rh-nota">Un quadratino per ora: pieno = visto sulle porte d'accesso in almeno una lettura di quell'ora.{% if not acceso_sempre %} I PC e i telefoni la sera si spengono: i buchi sono normali.{% endif %}</p>
+
+{% if fatti %}
+<h3 class="pv-h">Cosa è successo</h3>
+<ul class="pv-list">{% for testo, quando in fatti %}<li><span>{{ testo }}</span><small>{{ quando|date:"d/m/Y H:i" }}</small></li>{% endfor %}</ul>
+{% endif %}
+
+{% if puo_correggere_tipo %}
+<form method="post" action="{% url 'security:rete_anteprima' %}" class="rh-tipo" data-drawer-form data-drawer-replace>{% csrf_token %}
+  <input type="hidden" name="mac" value="{{ d.mac }}"><input type="hidden" name="azione" value="tipo">
+  <label for="rh-tipo-{{ d.mac|slugify }}">Correggi «Che cos'è»</label>
+  <select id="rh-tipo-{{ d.mac|slugify }}" name="tipo">
+    <option value="auto"{% if not d.memoria.tipo_manuale %} selected{% endif %}>Automatico</option>
+    {% for codice, etichetta in tipi_scelta %}<option value="{{ codice }}"{% if d.memoria.tipo_manuale == codice %} selected{% endif %}>{{ etichetta }}</option>{% endfor %}
+  </select>
+  <button type="submit" class="sec-button" data-busy-label="Salvo…">Salva</button>
+</form>
+{% endif %}
+
+<footer class="pv-foot">
+  {% if d.asset %}<a class="sec-button sec-button-primary" href="{% url 'assets:asset_view' d.asset.pk %}">Apri l'asset</a>{% elif d.ip and puo_creare_asset %}<a class="sec-button sec-button-primary" href="{% url 'assets:asset_create' %}?da_rete={{ d.ip.pk }}">Crea asset</a>{% endif %}
+  <a class="sec-button" href="{% url 'security:rete_indirizzi' %}?q={{ d.mac }}">Indirizzi IP</a>
+  {% if d.in_rete %}<a class="sec-button" href="{% url 'security:rete_adesso' %}?vista=tecnica#porta-{{ d.mac|slugify }}">Vedi la porta</a>{% endif %}
+</footer>

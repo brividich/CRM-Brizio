@@ -245,3 +245,92 @@ class PagineTests(TestCase):
         from automazioni.schedules import spec_by_name
 
         self.assertEqual(spec_by_name("contatori_tabella_mac")["cron"], rp.CRON_TABELLA_MAC)
+
+
+class DatiPulitiEStoricoTests(TestCase):
+    def setUp(self):
+        self.admin = _user("rete.smart", superuser=True)
+        self.client.force_login(self.admin)
+        self.sw = _switch()
+
+    def test_porte_aggregate_non_sono_porte_d_accesso(self):
+        _porta(self.sw, DELL, "Gi1/0/5")
+        _porta(self.sw, AXIS, "Trk1", n=2)
+        _porta(self.sw, DAHUA, "Po2", n=1)
+        self.assertEqual({r.mac for r in rp._righe_accesso()}, {DELL})
+        self.assertTrue(rp.porta_logica("trk 3"))
+        self.assertFalse(rp.porta_logica("Gi1/0/3"))
+
+    def test_nome_e_ip_da_intune_e_watchguard(self):
+        from assets.models import DispositivoIntune
+        from security.models import WatchGuardDispositivo
+
+        DispositivoIntune.objects.create(intune_id="sint-1", nome="PC-SINT-01", mac_ethernet=DELL.upper())
+        WatchGuardDispositivo.objects.create(device_id="wg-1", host="cam-sint", host_display="cam-sint.demo.local",
+                                             ip="10.99.23.5", mac=AXIS, gestito=False)
+        _porta(self.sw, DELL, "Gi1/0/5")
+        _porta(self.sw, AXIS, "Gi1/0/6")
+        stato = {d["mac"]: d for d in rp.stato_dispositivi([DELL, AXIS])}
+        self.assertEqual((stato[DELL]["nome"], stato[DELL]["fonte_nome"]), ("PC-SINT-01", "Intune"))
+        self.assertEqual((stato[AXIS]["nome_breve"], stato[AXIS]["ip_testo"]), ("cam-sint", "10.99.23.5"))
+        self.assertFalse(stato[AXIS]["sconosciuto"])
+        self.assertIn("10.99.23.5", stato[AXIS]["cerca"])
+        self.assertEqual(rp.nome_breve("10.0.0.1"), "10.0.0.1")
+
+    def test_copertura_switch_non_letti(self):
+        _switch(nome="SW-SINT-2", host="10.99.0.2")
+        _porta(self.sw, DELL, "Gi1/0/5")
+        cop = rp.copertura()
+        self.assertEqual((cop["letti"], cop["totali"]), (1, 2))
+        self.assertEqual(cop["mancanti"][0]["disp"].nome, "SW-SINT-2")
+        resp = self.client.get(reverse("security:rete_adesso"))
+        self.assertContains(resp, "Dati parziali: 1 switch letti su 2")
+
+    def test_storico_scritto_a_ogni_lettura(self):
+        from assets.models import LetturaRete, MacPresenzaGiorno
+
+        _porta(self.sw, AXIS, "Gi1/0/2", vlan=23)
+        rp.aggiorna(ORA)
+        rp.aggiorna(ORA + timedelta(minutes=15))
+        p = MacPresenzaGiorno.objects.get(mac=AXIS)
+        self.assertTrue(p.ore >> timezone.localtime(ORA).hour & 1)
+        self.assertEqual((p.porte, p.vlan), (["SW-SINT-1 Gi1/0/2"], [23]))
+        self.assertEqual(LetturaRete.objects.count(), 2)
+        MacPresenzaGiorno.objects.create(mac=AXIS, giorno=timezone.localtime(ORA).date() - timedelta(days=40), ore=1)
+        rp.aggiorna(ORA + timedelta(minutes=30))
+        self.assertEqual(MacPresenzaGiorno.objects.filter(mac=AXIS).count(), 1)  # oltre 30 giorni si cancella
+        st = rp.storico_dispositivo(AXIS, ORA)
+        self.assertEqual(len(st["giorni"]), 7)
+        self.assertTrue(st["giorni"][-1]["presente"])
+
+    def test_pannello_laterale_e_correzione(self):
+        _porta(self.sw, IGNOTO, "Gi1/0/3")
+        rp.aggiorna(ORA)
+        url = reverse("security:rete_anteprima")
+        resp = self.client.get(url, {"mac": IGNOTO})
+        self.assertContains(resp, "Storico 7 giorni")
+        self.assertContains(resp, "Sconosciuto")
+        resp = self.client.post(url, {"mac": IGNOTO, "azione": "tipo", "tipo": "stampante"})
+        self.assertContains(resp, "Tipo salvato")
+        self.assertEqual(MacRete.objects.get(mac=IGNOTO).tipo_manuale, "stampante")
+        self.assertEqual(self.client.get(url, {"mac": "00:00:00:00:00:01"}).status_code, 404)
+
+    def test_versione_in_json_anche_negata(self):
+        _porta(self.sw, DELL, "Gi1/0/5")
+        url = reverse("security:rete_versione")
+        resp = self.client.get(url, HTTP_ACCEPT="application/json")
+        self.assertEqual(resp.json()["versione"], ORA.isoformat())
+        self.client.logout()
+        resp = self.client.get(url, HTTP_ACCEPT="application/json", HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        self.assertIn(resp.status_code, (401, 403))
+        self.assertEqual(resp["Content-Type"].split(";")[0], "application/json")
+
+    def test_filtri_e_ricerca_nel_markup(self):
+        _porta(self.sw, IGNOTO, "Gi1/0/3")
+        rp.aggiorna(ORA)
+        resp = self.client.get(reverse("security:rete_adesso") + "?vista=tecnica")
+        self.assertContains(resp, 'data-rete-filtro="sconosciuto"')
+        self.assertContains(resp, 'data-stato="in_rete sconosciuto non_censita"')
+        self.assertContains(resp, "data-rete-cerca")
+        self.assertContains(resp, "soc-rete-tech.js")
+

@@ -3,7 +3,7 @@
 {% block title %}In rete adesso | Security Center AI{% endblock %}
 {% block page_marker %}Dispositivi{% endblock %}
 {% block page_title %}In rete adesso{% endblock %}
-{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261203c">{% endblock %}
+{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261204"><script src="{% static 'security/soc-rete-tech.js' %}?v=20261204" defer></script>{% endblock %}
 
 {% block soc_content %}
 {% include "assets/partials/rete_stile.html" %}
@@ -14,6 +14,9 @@
   </div>
 
   {% include "security/partials/rete_vista_switch.html" %}
+  {% include "security/partials/rete_strumenti.html" %}
+
+  <div class="tx-corpo" data-rete-live="corpo">
 
   {% if vista == "tecnica" %}
   {% include "security/partials/rete_tecnica.html" with t=tecnica %}
@@ -33,7 +36,7 @@
         <thead><tr><th>Ora</th><th>Cosa</th><th>Dispositivo</th><th>Dove</th></tr></thead>
         <tbody>
         {% for e in eventi %}
-          <tr{% if e.tono == "danger" %} class="ri-alert"{% endif %}>
+          <tr class="sec-row-link{% if e.tono == "danger" %} ri-alert{% endif %}" data-preview="{% url 'security:rete_anteprima' %}?mac={{ e.d.mac }}" data-cerca="{{ e.d.cerca }}" data-stato="{{ e.d.flag }}">
             <td class="ri-mono">{{ e.ora|date:"H:i" }}</td>
             <td><span class="ri-tag ri-tag--{{ e.tono }}">{{ e.cosa }}</span></td>
             <td>{% include "security/partials/rete_dispositivo.html" with d=e.d %}</td>
@@ -68,5 +71,6 @@
     </div>
   </div>
   {% endif %}
+  </div>
 </section>
 {% endblock %}
