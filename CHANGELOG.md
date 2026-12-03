@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Checklist chiusura: Mail e avvisi + pagina «In diretta»
+- Mail e avvisi (`checklist_operativa/models.py` campi `avvisa_altri`, `avvisa_indirizzi`, `promemoria_attivi`, `promemoria_giorni`, `promemoria_ai_vice` e modello `ChiusuraInvio`, mig. 0008; `forms.ChiusuraMailForm`; `services.py` registro invii, `invia_promemoria_automatici`, `prossimo_promemoria`, `persone_senza_indirizzo`; `management/commands/send_checklist_chiusura_reminders.py`; `views.py` `configurazione_evento_avvisi`, `_contesto_mail`; `evento_detail.html`): riquadro con link, promemoria e destinatari, popup di modifica, chi è senza indirizzo, registro «Mail inviate»; promemoria con giorni per evento, anche ai vice, senza doppioni nello stesso giorno; nuove chiusure ereditano le regole.
+- In diretta (`views.diretta`, `diretta_parziale`, `services.stato_diretta`, `pages/diretta.html`, `partials/_diretta.html`, `_diretta_azioni.html`, `urls.py`, `gestione.html`, `static/checklist_operativa/css/checklist.css`): avanzamento in sola lettura aggiornato ogni 15 s per chi ha la pagina anche senza voci.
+- Guida (`core/guide_moduli/contenuti/checklist_operativa.py`), scheda `docs/moduli/checklist_operativa.md`, test `checklist_operativa/tests.py` (`MailEAvvisiTests`, `InDirettaTests`).
+
 ## 1.29.0 - 2026-12-03
 
 ### Release: versione 1.29.0

@@ -104,6 +104,56 @@ class ChiusuraEventoForm(forms.ModelForm):
         return cd
 
 
+class ChiusuraMailForm(forms.ModelForm):
+    """Mail e avvisi di una chiusura (popup «Mail e avvisi» della scheda evento)."""
+
+    class Meta:
+        model = ChiusuraEvento
+        fields = [
+            "promemoria_attivi", "promemoria_giorni", "promemoria_ai_vice",
+            "avvisa_creatore", "avvisa_coinvolti", "avvisa_altri", "avvisa_indirizzi",
+        ]
+        widgets = {
+            "promemoria_giorni": forms.TextInput(attrs={"class": "hub-input", "placeholder": "7,3,1,0"}),
+            "avvisa_indirizzi": forms.Textarea(attrs={
+                "rows": 2, "class": "hub-input", "placeholder": "es. ufficio.tecnico@esempio.it",
+            }),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        campo = self.fields["avvisa_altri"]
+        campo.queryset = _responsabili_queryset()
+        campo.required = False
+        campo.widget.attrs.update({"class": "hub-select co-multi", "size": "5"})
+        campo.help_text = "Es. direzione o HSE. Tieni premuto CTRL per sceglierne più di uno."
+
+    def clean_promemoria_giorni(self):
+        testo = (self.cleaned_data.get("promemoria_giorni") or "").replace(";", ",")
+        pezzi = [p.strip() for p in testo.split(",") if p.strip()]
+        if any(not p.isdigit() or int(p) > 60 for p in pezzi):
+            raise forms.ValidationError("Scrivi solo numeri di giorni fra 0 e 60, separati da virgola (es. 7,3,1,0).")
+        if self.cleaned_data.get("promemoria_attivi") is not False and not pezzi:
+            raise forms.ValidationError("Indica almeno un giorno, oppure spegni i promemoria automatici.")
+        return ",".join(str(g) for g in sorted({int(p) for p in pezzi}, reverse=True))
+
+    def clean_avvisa_indirizzi(self):
+        import re
+
+        from django.core.validators import validate_email
+
+        pezzi = [p for p in re.split(r"[\s,;]+", self.cleaned_data.get("avvisa_indirizzi") or "") if p]
+        sbagliati = []
+        for p in pezzi:
+            try:
+                validate_email(p)
+            except forms.ValidationError:
+                sbagliati.append(p)
+        if sbagliati:
+            raise forms.ValidationError("Indirizzi non validi: " + ", ".join(sbagliati))
+        return "\n".join(dict.fromkeys(pezzi))
+
+
 class ChiusuraVoceForm(forms.ModelForm):
     class Meta:
         model = ChiusuraVoce

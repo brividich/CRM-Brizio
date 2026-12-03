@@ -100,3 +100,30 @@
   .co-side-ecc>*{width:100%}
   .co-side-ecc>.ma-btn{justify-content:center;text-align:center}
 }
+/* In diretta: stesso stile della scheda evento, puntino che pulsa come segnale di pagina viva */
+.co-live-dot{display:inline-block;width:9px;height:9px;margin-right:7px;border-radius:50%;background:#fff;vertical-align:1px;animation:co-live 1.6s ease-in-out infinite}
+@keyframes co-live{0%,100%{opacity:1}50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.co-live-dot{animation:none}}
+.co-live-note{margin:0}
+.co-live-col{display:grid;gap:14px}
+.co-live-grid{grid-template-columns:minmax(0,2fr) minmax(280px,1fr)}
+@media (max-width:900px){.co-live-grid{grid-template-columns:1fr}}
+/* Mail e avvisi della scheda evento */
+.co-mail{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:0}
+.co-mail-cell{padding:12px 14px;border-right:1px solid var(--border);display:grid;gap:4px;align-content:start}
+.co-mail-cell:last-child{border-right:0}
+.co-mail-t{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--text-mid)}
+.co-mail-v{font-size:13px;color:var(--text)}
+.co-mail-warn{margin:0;padding:8px 14px;border-top:1px solid var(--border);font-size:12px;color:var(--warning,#d69e2e);font-weight:600}
+.co-modal-body .co-check-row{display:flex;flex-direction:row;align-items:flex-start;gap:8px;font-size:13px;color:var(--text);font-weight:600}
+.co-modal-body .co-check-row input{width:18px;height:18px;margin:0;flex:none}
+.co-modal-body .hub-input{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:13px}
+.co-modal-body fieldset{border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:0;display:grid;gap:10px}
+.co-modal-body legend{font-size:12px;font-weight:700;color:var(--text-mid);padding:0 4px}
+.co-err{color:var(--danger,#e53e3e);font-weight:600}
+.co-esito-bad{color:var(--danger,#e53e3e);font-weight:600}
+.co-esito-warn{color:var(--warning,#d69e2e);font-weight:600}
+.co-modal-body .co-check-row{align-items:center}
+.co-table td.co-esito-bad{color:var(--danger,#e53e3e)}
+.co-table td.co-esito-warn{color:var(--warning,#d69e2e)}
+.co-live{display:grid;gap:14px;min-width:0}

@@ -1,0 +1,26 @@
+{% extends "core/base.html" %}
+{% load static %}
+{% comment %}
+«In diretta»: l'avanzamento della chiusura per chi segue senza voci assegnate (come
+l'appello di evacuazione in presenti/appello.html). Sola lettura; il corpo #co-diretta si
+riallinea ogni {{ aggiorna_ogni }} s via HTMX da diretta_parziale. Contesto: views.diretta.
+{% endcomment %}
+{% block title %}In diretta · Checklist chiusura{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'core/css/mie_attivita.css' %}?v=20261105c">
+<link rel="stylesheet" href="{% static 'checklist_operativa/css/checklist.css' %}?v=20261203a">
+{% endblock %}
+{% block content %}
+<div class="ma co">
+  {% if evento %}
+  <div id="co-diretta" class="co-live" hx-get="{% url 'checklist_operativa:diretta_parziale' evento.pk %}" hx-trigger="every {{ aggiorna_ogni }}s" hx-swap="innerHTML">
+    {% include "checklist_operativa/partials/_diretta.html" %}
+  </div>
+  {% else %}
+  {% include "checklist_operativa/partials/_diretta_azioni.html" %}
+  <header class="ma-hero"><div class="ma-hero-t"><p class="ma-eyebrow">Checklist di chiusura · In diretta</p><h1>Nessuna chiusura in corso</h1></div></header>
+  <div class="ma-done-all"><span aria-hidden="true">✓</span><p>Nessuna chiusura aziendale aperta al momento.</p></div>
+  {% endif %}
+
+</div>
+{% endblock %}

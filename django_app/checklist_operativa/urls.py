@@ -11,6 +11,8 @@ urlpatterns = [
     path("conferma/<int:voce_id>/", views.gestione_conferma, name="conferma"),
     path("al-posto/<int:voce_id>/", views.gestione_al_posto, name="al_posto"),
     path("proponi/", views.gestione_proposta_nuova, name="proponi"),
+    path("diretta/", views.diretta, name="diretta"),
+    path("diretta/<int:pk>/parziale/", views.diretta_parziale, name="diretta_parziale"),
 
     path("configurazione/", views.configurazione_home, name="configurazione"),
     path("configurazione/task/nuovo/", views.configurazione_task_edit, name="task_nuovo"),

@@ -1,0 +1,75 @@
+{# Corpo della pagina «In diretta», ridisegnato ogni aggiorna_ogni secondi. Contesto: services.stato_diretta. #}
+<header class="ma-hero">
+  <div class="ma-hero-t">
+    <p class="ma-eyebrow"><span class="co-live-dot" aria-hidden="true"></span>In diretta · Checklist di chiusura</p>
+    <h1>{{ evento.nome }}</h1>
+    <p class="ma-lede">
+      Dal {{ evento.data_inizio|date:"d/m/Y" }}{% if evento.data_fine %} al {{ evento.data_fine|date:"d/m/Y" }}{% endif %}
+      {% if evento.is_chiusa %}· <b>completata e archiviata</b>{% if evento.completata_il %} il {{ evento.completata_il|date:"d/m/Y H:i" }}{% endif %}{% endif %}
+      · chiuse <b>{{ n_chiuse }} su {{ n_totale }}</b> ({{ percentuale }}%)
+    </p>
+    <div class="co-progress" aria-hidden="true"><span style="width:{{ percentuale }}%"></span></div>
+  </div>
+  <div class="ma-tiles" aria-label="Avanzamento">
+    <div class="ma-tile{% if n_da_fare %} ma-tile--warn{% endif %}"><span class="ma-tile-n">{{ n_da_fare }}</span><span class="ma-tile-l">Da fare</span></div>
+    <div class="ma-tile"><span class="ma-tile-n">{{ n_chiuse }}</span><span class="ma-tile-l">Chiuse{% if n_non_serve %} ({{ n_non_serve }} non serv{{ n_non_serve|pluralize:"e,ono" }}){% endif %}</span></div>
+    <div class="ma-tile"><span class="ma-tile-n">{{ n_persone_indietro }}</span><span class="ma-tile-l">Persone indietro</span></div>
+  </div>
+</header>
+
+{% include "checklist_operativa/partials/_diretta_azioni.html" %}
+
+<p class="co-small co-live-note">Aggiornato alle <b>{{ aggiornato_il|time:"H:i:s" }}</b> · la pagina si aggiorna da sola ogni {{ aggiorna_ogni }} secondi · sola lettura: le voci si confermano da «Le mie voci».</p>
+
+<div class="ma-grid co-live-grid">
+  <div class="co-live-col">
+    {% for g in gruppi %}
+    <section class="ma-group">
+      <header class="ma-group-h">
+        <div class="co-person">
+          <span class="ma-group-t">{{ g.responsabile|default:"Senza responsabile" }}</span>
+          {% if g.mancanti %}<span class="ma-pill ma-pill--warn">{{ g.mancanti }} da fare</span>{% else %}<span class="ma-pill">tutto fatto</span>{% endif %}
+          <span class="co-progress co-progress--light" aria-hidden="true"><span style="width:{{ g.percentuale }}%"></span></span>
+          <span class="co-person-n">{{ g.fatte }}/{{ g.totale }}</span>
+        </div>
+      </header>
+      <ul class="ma-list">
+        {% for v in g.voci %}
+        <li class="ma-row{% if v.confermato %} co-row--done{% if v.non_serve %} co-row--skip{% endif %}{% endif %}">
+          <div class="ma-row-link">
+            <span class="co-check" aria-hidden="true">{% if v.non_serve %}–{% else %}✓{% endif %}</span>
+            <span class="ma-body">
+              <span class="ma-title">{{ v.descrizione|linebreaksbr }}</span>
+              <span class="ma-meta">{% if v.confermato %}{{ v.descrizione_esito }}{% else %}Da fare{% with vice=v.vice_responsabili.all %}{% if vice %} · vice: {% for p in vice %}{{ p }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}{% endwith %}{% endif %}</span>
+            </span>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% empty %}
+    <div class="ma-none"><p>Questa chiusura non ha ancora voci.</p></div>
+    {% endfor %}
+  </div>
+
+  <section class="ma-group co-live-feed">
+    <header class="ma-group-h"><span class="ma-toggle"><span class="ma-group-t">Ultime conferme</span><span class="ma-count">{{ ultime|length }}</span></span><span class="co-small">le {{ ultime_limite }} più recenti</span></header>
+    {% if ultime %}
+    <ul class="ma-list">
+      {% for v in ultime %}
+      <li class="ma-row co-row--done{% if v.non_serve %} co-row--skip{% endif %}">
+        <div class="ma-row-link">
+          <span class="ma-code">{{ v.confermato_il|time:"H:i" }}</span>
+          <span class="ma-body">
+            <span class="ma-title">{{ v.descrizione|truncatechars:90 }}</span>
+            <span class="ma-meta">{% if v.non_serve %}Non serve · {% elif v.esito == "al_posto" %}Al posto di {{ v.responsabile|default:"nessuno" }} · {% endif %}{{ v.confermato_da|default:"—" }} · {{ v.confermato_il|date:"d/m" }}</span>
+          </span>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="ma-none"><p>Ancora nessuna voce confermata.</p></div>
+    {% endif %}
+  </section>
+</div>
