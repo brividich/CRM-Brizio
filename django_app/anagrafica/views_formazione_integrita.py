@@ -3,10 +3,12 @@ motivata, verifica NC a 6 mesi, annullamento dei completamenti, integrità dati
 e guida in-app. Le regole stanno in ``services.formazione_integrita``."""
 from __future__ import annotations
 
+import copy
 import logging
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.cache import cache
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -16,7 +18,7 @@ from django.views.decorators.http import require_POST
 
 from .models_formazione import TrainingEmployeeRecord, TrainingExportLog, TrainingSession, TrainingSnapshot
 from .services import formazione_integrita as fi
-from .services.formazione_accorpa import accorpa_corsi_doppi, conta_corsi_doppi, ripristina_snapshot
+from .services.formazione_accorpa import accorpa_corsi_doppi, conta_corsi_doppi, esito_xlsx, ripristina_snapshot
 from .views import (
     _audit_formazione,
     _can_approve_formazione,
@@ -159,6 +161,18 @@ def formazione_integrita(request):
         return _futuri_azione(request)
     if request.method == "POST" and request.POST.get("azione") in ("accorpa_prova", "accorpa"):
         return _accorpa_azione(request)
+    if request.method == "POST" and request.POST.get("azione") == "accorpa_chiudi":
+        cache.delete(_chiave_esito(request))
+        return redirect(reverse("anagrafica:formazione_integrita") + "#corsi-doppi")
+    if request.GET.get("scarica") == "accorpa":
+        r = _accorpa_esito(request)
+        if r is None:
+            messages.info(request, "Fai prima la prova: l'Excel riporta il suo esito.")
+            return redirect(reverse("anagrafica:formazione_integrita") + "#corsi-doppi")
+        nome = "accorpamento_corsi_doppi_" + ("fatto" if r["eseguito"] else "prova") +                f"_{timezone.localtime():%Y%m%d_%H%M}.xlsx"
+        resp = HttpResponse(esito_xlsx(r), content_type=XLSX_CONTENT_TYPE)
+        resp["Content-Disposition"] = f'attachment; filename="{nome}"'
+        return resp
     if request.method == "POST" and request.POST.get("azione") == "unisci_qualifiche":
         from .services import qualifiche_doppie
 
@@ -227,7 +241,9 @@ def _accorpa_azione(request):
         _audit_formazione(request, "integrita_accorpa_corsi_doppi", {
             k: r[k] for k in ("coppie", "sessioni_spostate", "sessioni_annullate", "record_spostati",
                               "record_annullati", "corsi_archiviati")})
-    request.session["formazione_accorpa_esito"] = r
+    # In cache (non in sessione): con edizioni e completamenti l'esito pesa centinaia di kB
+    # e la sessione si rilegge a ogni pagina. Resta finché non si rifà la prova.
+    cache.set(_chiave_esito(request), r, ESITO_DURATA)
     return redirect(reverse("anagrafica:formazione_integrita") + "#corsi-doppi")
 
 
@@ -245,22 +261,43 @@ def _ripristina_azione(request):
     return redirect(reverse("anagrafica:formazione_integrita") + "#corsi-doppi")
 
 
+ESITO_DURATA = 14 * 24 * 3600
+XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+def _chiave_esito(request) -> str:
+    return f"formazione:accorpa_esito:{request.user.pk}"
+
+
 def _accorpa_esito(request):
-    """Esito dell'ultima prova/accorpamento, una volta sola, con i nomi delle persone."""
-    r = request.session.pop("formazione_accorpa_esito", None)
+    """Esito dell'ultima prova/accorpamento di chi guarda, con i nomi delle persone.
+
+    Resta finché non si rifà la prova (o si chiude). Ogni corso porta le sue edizioni
+    (com'erano → come diventano) e i completamenti annullati con la copia che resta.
+    """
+    r = cache.get(_chiave_esito(request))
     if not r:
         return None
+    r = copy.deepcopy(r)
+    r.setdefault("annullati_righe", [])
     from .exports_hr import _nomi_legacy
 
-    ids = {c["legacy_id"] for c in r["da_controllare"] if c.get("legacy_id")}
+    ids = {c["legacy_id"] for c in r["da_controllare"] + r["annullati_righe"] if c.get("legacy_id")}
     try:
         nomi = _nomi_legacy(ids) if ids else {}
     except Exception:
         logger.exception("Accorpa corsi doppi: nominativi non risolti")
         nomi = {}
-    for c in r["da_controllare"]:
+    for c in r["da_controllare"] + r["annullati_righe"]:
         c["nome"] = nomi.get(c["legacy_id"]) or nomi.get(str(c["legacy_id"])) or f"#{c['legacy_id']}"
     r["da_controllare"].sort(key=lambda c: (c["corso"], c["nome"]))
+    r["annullati_righe"].sort(key=lambda c: (c["corso"], c["nome"], c["data"]))
+    per_corso: dict = {}
+    for a in r["annullati_righe"]:
+        per_corso.setdefault((a["era"], a["corso"]), []).append(a)
+    for d in r["dettaglio"]:
+        d["annullati_righe"] = per_corso.get((d["da"], d["a"]), [])
+        d.setdefault("edizioni", [])
     r["dettaglio"].sort(key=lambda d: (-d["annullati"], d["da"]))
     return r
 

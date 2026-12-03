@@ -128,6 +128,12 @@ class AccorpaCorsiDoppiTests(TestCase):
 class AccorpaEsitoInPaginaTests(AccorpaCorsiDoppiTests):
     """La prova mostra l'esito come tabella nel riquadro, non come messaggio a comparsa."""
 
+    def setUp(self):
+        from django.core.cache import cache
+
+        super().setUp()
+        cache.clear()
+
     def test_prova_mostra_tabella_con_casi_da_sistemare(self):
         from django.contrib.auth import get_user_model
         from django.urls import reverse
@@ -146,6 +152,9 @@ class AccorpaEsitoInPaginaTests(AccorpaCorsiDoppiTests):
         self.assertNotContains(r, "Da controllare a mano (")
         self.h.refresh_from_db()
         self.assertEqual(self.h.stato, "ATTIVO")
+        # Resta visibile ricaricando la pagina, finché non si chiude o si rifà la prova.
+        self.assertContains(self.client.get(url), "Esito della prova")
+        self.client.post(url, {"azione": "accorpa_chiudi"})
         self.assertNotContains(self.client.get(url), "Esito della prova")
 
 
@@ -208,3 +217,67 @@ class FotoERipristinoTests(AccorpaCorsiDoppiTests):
         self.assertContains(r, "Ripristinata il")
         self.h.refresh_from_db()
         self.assertEqual(self.h.stato, "ATTIVO")
+
+
+class PrimaDopoTests(AccorpaCorsiDoppiTests):
+    """Prima di accorpare si vede corso per corso cosa succede: edizioni e completamenti annullati."""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from django.core.cache import cache
+
+        super().setUp()
+        cache.clear()
+        self.user = get_user_model().objects.create_superuser("acc_pd", "p@d.t", "pwd12345")
+        self.client.force_login(self.user)
+
+    def test_esito_porta_edizioni_e_annullati_per_corso(self):
+        self._iscritto(self.gs, 1)
+        self._iscritto(self.hs, 1)
+
+        r = accorpa_corsi_doppi(commit=False)
+
+        d = r["dettaglio"][0]
+        self.assertEqual((d["da"], d["titolo_da"], d["a"]), ("900", "Corso Gestionale", "100"))
+        codici = {e["codice"]: e for e in d["edizioni"]}
+        self.assertEqual(set(codici), {"900-20230526", "900-20230526-1"})
+        self.assertEqual(codici["900-20230526-1"]["era"], "900")
+        self.assertEqual(codici["900-20230526"]["era"], "100")
+        self.assertEqual(sum(e["annullata"] for e in d["edizioni"]), 1)
+        self.assertEqual(len(r["annullati_righe"]), 1)
+        a = r["annullati_righe"][0]
+        self.assertEqual((a["corso"], a["era"], a["data"]), ("100", "900", "26/05/2023"))
+        self.assertNotEqual(a["edizione"], a["resta_edizione"])
+        import json
+        json.dumps(r)  # va in cache: deve restare serializzabile
+
+    def test_pagina_mostra_prima_dopo_ed_excel(self):
+        from io import BytesIO
+
+        from django.urls import reverse
+        from openpyxl import load_workbook
+
+        self._iscritto(self.gs, 1)
+        self._iscritto(self.hs, 1)
+        url = reverse("anagrafica:formazione_integrita")
+        with patch("anagrafica.exports_hr._nomi_legacy", return_value={1: "Rossi Mario"}):
+            r = self.client.post(url, {"azione": "accorpa_prova"}, follow=True)
+            self.assertContains(r, "Corso per corso: prima → dopo")
+            self.assertContains(r, "900-20230526-1")
+            self.assertContains(r, "Rossi Mario")
+            self.assertContains(r, "Scarica Excel prima → dopo")
+            x = self.client.get(url + "?scarica=accorpa")
+        self.assertEqual(x.status_code, 200)
+        wb = load_workbook(BytesIO(x.content))
+        self.assertEqual(wb.sheetnames, ["Riepilogo", "Corsi", "Edizioni", "Completamenti annullati",
+                                         "Da sistemare a mano"])
+        self.assertEqual(wb["Corsi"]["A2"].value, "900")
+        self.assertEqual(wb["Completamenti annullati"]["C2"].value, "Rossi Mario")
+        self.h.refresh_from_db()
+        self.assertEqual(self.h.stato, "ATTIVO")
+
+    def test_excel_senza_prova_rimanda_alla_pagina(self):
+        from django.urls import reverse
+
+        r = self.client.get(reverse("anagrafica:formazione_integrita") + "?scarica=accorpa")
+        self.assertEqual(r.status_code, 302)
