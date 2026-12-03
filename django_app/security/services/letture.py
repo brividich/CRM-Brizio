@@ -139,6 +139,11 @@ LETTURE = (
             "fornitore o servizio. Segnala ex dipendenti con account in uso, fornitori senza contratto valido, utenti VPN senza titolare.",
             "ogni notte alle 05:50", "security.services.identita:run",
             dati_url="security:identita_account", dati_label="Account e titolari"),
+    Lettura("sostituzioni_pc", "PC sostituiti con lo stesso nome", "Rete",
+            "Confronta seriale e MAC che Intune, WatchGuard e il DHCP vedono oggi con l'asset collegato a ogni PC: se il nome "
+            "è passato a una macchina nuova propone la sostituzione, da confermare nella scheda del PC. Non cambia niente da sola.",
+            "ogni ora", "security.services.sostituzione_pc:run",
+            dati_url="security:pc_copertura", dati_label="Dispositivi"),
     Lettura("registro_ad", "Account di Active Directory", "Registro accessi",
             "Account del dominio via LDAP: chi è amministratore, account di ex dipendenti, password che non scadono, account inattivi.",
             "ogni 6 ore", "registro_log.ad:sincronizza", dati_url="security:registro_log_account", dati_label="Account AD"),

@@ -91,6 +91,11 @@ GUIDA = {
                     "Le sezioni sono Panoramica (flusso fonti → PC → esiti e «Cosa abbassa il punteggio»), Caratteristiche, Protezione, "
                     "Vulnerabilità e patch, Software, Backup, Timeline, «Accessi e rete» (Chi ha usato questo PC dal Registro accessi negli ultimi 7 giorni, solo con «Consultare il registro accessi»; rete DHCP/DNS e switch; ultima VPN dell'utente principale) e «Segnalazioni» (alert degli ultimi 180 giorni, ticket e incidenti collegati al PC, i 10 più recenti per tipo): tutto è cliccabile e filtrabile.",
                     "Sotto il nome c'è l'indirizzo IP letto dal DHCP/DNS e, se noto, lo switch e la porta: un clic apre «Rete e VPN › Indirizzi IP».",
+                    "PC sostituito con lo stesso nome e IP: la striscia «N PC sembrano sostituiti con lo stesso nome» e, nella scheda, il riquadro "
+                    "«Sembra un PC sostituito» con seriale prima e dopo e le prove (Intune: seriale diverso o seriale dell'asset con un altro nome; "
+                    "WatchGuard e DHCP: MAC diversi, servono due indizi). «Sì, è stato sostituito…» sceglie data, asset del PC nuovo (già nel registro "
+                    "col nuovo seriale, nuovo copiato dal vecchio, nessuno) e cosa fare del vecchio (rinomina, dismesso, com'è), poi ricollega scheda SOC, "
+                    "WatchGuard, Intune, IP, programmi e CVE e archiva lo storico del vecchio; «No, è lo stesso PC» non la ripropone.",
                 ]),
             ],
         },
@@ -411,7 +416,7 @@ GUIDA = {
                     "Impostazioni › «Panoramica»: tutte le pagine di configurazione divise per compito (dati, alert, avvisi, controllo), "
                     "ognuna con il suo stato, e in cima «Da sistemare» con le cose da fare.",
                     "Impostazioni › «Letture automatiche»: una scheda per ogni lettura (caselle, Defender, Entra, Secure Score, Intune, "
-                    "licenze M365, WatchGuard, CVE, proposte AI, switch) con ultimo giro, cosa ha letto, errore, storico e «Esegui ora» "
+                    "licenze M365, WatchGuard, CVE, proposte AI, switch, PC sostituiti con lo stesso nome) con ultimo giro, cosa ha letto, errore, storico e «Esegui ora» "
                     "(serve il permesso di configurazione; la pagina si aggiorna da sola finché il giro è in corso).",
                     "Impostazioni › «Battito del SOC»: tutto quello che il SOC fa da solo in una schermata. Coda dei lavori "
                     "(qcluster) viva o ferma, letture in ritardo o in errore con la spiegazione, prossimi giri e mappa degli "
@@ -483,6 +488,17 @@ GUIDA = {
         },
     ],
     "problemi": [
+        {
+            "sintomo": "Un PC nuovo ha preso la scheda, le CVE o l'asset di quello vecchio",
+            "perche": "il portale riconosce i PC dal nome: il PC nuovo con lo stesso nome e IP eredita tutto finché la sostituzione non è confermata.",
+            "fare": [
+                "Apri la scheda del PC: se c'è «Sembra un PC sostituito», premi «Sì, è stato sostituito…» e scegli asset nuovo e destino del vecchio.",
+                "Se il riquadro non c'è: la lettura «PC sostituiti con lo stesso nome» gira ogni ora (Impostazioni › Letture automatiche › «Esegui ora»). "
+                "Serve una prova (seriale diverso in Intune) o due indizi da fonti diverse (MAC in WatchGuard e DHCP); senza Intune né MAC noti dell'asset "
+                "si sistema a mano dalla riconciliazione dispositivi IT.",
+                "Hai premuto «No, è lo stesso PC» per errore: la proposta non torna per quel seriale o MAC; ricollega a mano dalla scheda dell'asset.",
+            ],
+        },
         {
             "sintomo": "SOC › Persone vuoto, senza MFA o senza gruppi",
             "perche": "la lettura «Utenti e gruppi Microsoft 365» non è ancora girata o manca un permesso di Microsoft Graph.",

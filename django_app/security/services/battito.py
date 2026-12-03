@@ -46,6 +46,7 @@ SCHEDULE_DI_LETTURA = {
     "registro_infra": ("registro_log_infra", None),
     "cpe_ai": ("security_ai_cpe", None),
     "software_doppioni": ("security_software_doppioni", None),
+    "sostituzioni_pc": ("security_sostituzioni_pc", None),
     "manutenzione": ("security_manutenzione", None),
     "ai_proposte": ("security_ai_proposte", None),
     "pacchetto_iso": ("security_pacchetto_iso", None),

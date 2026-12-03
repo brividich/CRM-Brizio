@@ -4,7 +4,7 @@
 > Fonte unica: `django_app/automazioni/schedules.py`. **Non modificare a mano**:
 > si rigenera identico a ogni aggiunta di un'automazione (e a ogni deploy via `setup_q_schedules`).
 
-**Totale automazioni disponibili:** 128
+**Totale automazioni disponibili:** 130
 
 Ogni automazione è un task periodico gestito da django-q2 e può essere **disattivata** dalla Centrale di comando (Monitoring → ScheduleControl) senza toccare il codice.
 
@@ -750,6 +750,12 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Task eseguito:** `security.tasks.dipendenze_portale_task`
 - **Cosa fa:** SOC — librerie Python del portale contro il database pubblico OSV (lo stesso di pip-audit): vulnerabilità nuove e risolte in Dispositivi › Librerie del portale, alert per libreria e versione. Spegnibile da /soc/impostazioni/; si vede in Letture automatiche e nel Battito del SOC.
 
+### `security_identita`
+
+- **Quando gira:** ogni giorno, alle 05:50
+- **Task eseguito:** `security.tasks.identita_task`
+- **Cosa fa:** SOC — Registro identità: di chi è ogni account (AD, Microsoft 365, VPN, portale, badge) e controlli (ex dipendenti con account in uso, fornitori senza contratto, VPN senza titolare). SOC › Persone › Account e titolari.
+
 ### `security_manutenzione`
 
 - **Quando gira:** ogni giorno, alle 00:15
@@ -773,6 +779,12 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Quando gira:** ogni 60 minuti
 - **Task eseguito:** `security.tasks.software_doppioni_task`
 - **Cosa fa:** SECURITY CENTER — doppioni software tra WatchGuard e Defender: unioni sicure, poi l'AI per le coppie dal nome simile (alias automatico solo sopra soglia e con versioni coincidenti). Lettura «software_doppioni».
+
+### `security_sostituzioni_pc`
+
+- **Quando gira:** ogni giorno, ogni ora al minuto 20
+- **Task eseguito:** `security.tasks.sostituzioni_pc_task`
+- **Cosa fa:** SOC — PC sostituiti con lo stesso nome: seriale e MAC delle fonti contro l'asset collegato. Solo proposte, da confermare nella scheda del PC (SOC › Dispositivi). Lettura «sostituzioni_pc».
 
 ### `sistema_gestione_car_solleciti`
 

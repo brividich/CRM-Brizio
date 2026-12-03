@@ -160,6 +160,8 @@ IGNORED_FIELDS: dict[str, frozenset[str]] = {
     # Registro identità (security.services.identita): presenza e ultimo accesso riletti a ogni giro;
     # titolare, stato e conferme restano in audit.
     "security.identitaaccount": frozenset({"visto_il", "ultimo_accesso", "abilitato", "presente", "nome"}),
+    # Sostituzioni di PC (security.services.sostituzione_pc): prove e ultima vista riscritte a ogni giro; la decisione resta in audit.
+    "security.sostituzionepc": frozenset({"vista_il", "prove"}),
     "security.watchguardtaskesito": frozenset({"letto_il"}),
     "security.watchguardtask": frozenset({"letto_il"}),
     "assets.indirizzorete": frozenset({"ultima_vista"}),
