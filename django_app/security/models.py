@@ -2727,6 +2727,20 @@ class SostituzionePc(models.Model):
     deciso_il = models.DateTimeField(null=True, blank=True)
     esito = models.JSONField(default=dict, blank=True, help_text="Cosa ha cambiato la conferma.")
 
+    TIPO_PC_NUOVO = "pc_nuovo"
+    TIPO_DISCO_SPOSTATO = "disco_spostato"
+    TIPO_RIASSEGNATO = "riassegnato"
+    TIPI = [
+        (TIPO_PC_NUOVO, "PC nuovo installato da zero"),
+        (TIPO_DISCO_SPOSTATO, "Disco del PC vecchio spostato nel PC nuovo (stessa installazione)"),
+        (TIPO_RIASSEGNATO, "PC usato prima da un'altra persona"),
+    ]
+    tipo = models.CharField(max_length=20, choices=TIPI, blank=True, default="",
+                            help_text="Come è avvenuta la sostituzione: decide CVE, programmi e reinizializzazione.")
+    reinizializzato_il = models.DateField(null=True, blank=True,
+                                          help_text="PC usato prima da un altro: quando è stato reinstallato (IDOR CN 02 §4.3).")
+    reinizializzazione_registrata_da = models.CharField(max_length=150, blank=True, default="")
+
     class Meta:
         ordering = ["-rilevata_il"]
         verbose_name = "Sostituzione di un PC"
@@ -2735,3 +2749,123 @@ class SostituzionePc(models.Model):
 
     def __str__(self):
         return f"{self.host_display or self.host}: {self.get_stato_display()}"
+
+    @property
+    def da_reinizializzare(self) -> bool:
+        return self.stato == self.CONFERMATA and self.tipo == self.TIPO_RIASSEGNATO and self.reinizializzato_il is None
+
+
+class DestinoPc(models.Model):
+    """Destino di un PC (o di un suo disco) che esce dall'uso: dismissione con prova (IDOR CN 02 «Dismissione e
+    acquisizione nuovo Hardware» §4).
+
+    Nasce dalla conferma di una sostituzione o a mano dalla pagina Ciclo di vita. Resta aperto finché i dati non
+    sono cancellati (o il supporto distrutto), il PC non è riassegnato previa reinizializzazione o smaltito RAEE, e
+    la checklist tecnica (Intune/Entra, account AD, licenza EPDR) non è chiusa.
+    """
+
+    IN_ATTESA = "in_attesa"
+    RIUSO = "riuso"
+    CANCELLATO = "cancellato"
+    SMALTITO = "smaltito"
+    STATI = [
+        (IN_ATTESA, "In CED in attesa di cancellazione dei dati"),
+        (RIUSO, "Da riassegnare previa reinizializzazione"),
+        (CANCELLATO, "Dati cancellati o supporto distrutto"),
+        (SMALTITO, "Smaltito RAEE"),
+    ]
+    METODO_SOVRASCRITTURA = "sovrascrittura"
+    METODO_CRITTOGRAFICO = "crittografico"
+    METODO_DISTRUZIONE = "distruzione"
+    METODO_REINSTALLAZIONE = "reinstallazione"
+    METODI = [
+        (METODO_SOVRASCRITTURA, "Sovrascrittura software del disco"),
+        (METODO_CRITTOGRAFICO, "Cancellazione crittografica (disco cifrato BitLocker / secure erase)"),
+        (METODO_DISTRUZIONE, "Distruzione fisica del supporto"),
+        (METODO_REINSTALLAZIONE, "Reinstallazione completa con formattazione (solo riuso interno)"),
+    ]
+    CHECKLIST = [
+        ("intune", "Ritirato da Intune ed Entra ID"),
+        ("ad", "Account computer di Active Directory disabilitato o rimosso"),
+        ("epdr", "Licenza WatchGuard EPDR liberata"),
+    ]
+
+    asset = models.ForeignKey("assets.Asset", on_delete=models.SET_NULL, null=True, blank=True, related_name="destini_pc")
+    descrizione = models.CharField(max_length=255, help_text="Cosa esce dall'uso: il PC o il solo disco.")
+    solo_disco = models.BooleanField(default=False)
+    sostituzione = models.ForeignKey(SostituzionePc, on_delete=models.SET_NULL, null=True, blank=True, related_name="destini")
+    stato = models.CharField(max_length=12, choices=STATI, default=IN_ATTESA, db_index=True)
+    metodo = models.CharField(max_length=16, choices=METODI, blank=True, default="")
+    cancellato_il = models.DateField(null=True, blank=True)
+    cancellato_da = models.CharField(max_length=150, blank=True, default="")
+    raee_formulario = models.CharField(max_length=80, blank=True, default="", help_text="Numero del formulario di identificazione rifiuti.")
+    smaltito_il = models.DateField(null=True, blank=True)
+    checklist = models.JSONField(default=dict, blank=True, help_text='{voce: {"fatto": bool, "il": data, "da": utente, "auto": bool}}')
+    note = models.TextField(blank=True, default="")
+    creato_il = models.DateTimeField(default=timezone.now)
+    creato_da = models.CharField(max_length=150, blank=True, default="")
+    chiuso_il = models.DateTimeField(null=True, blank=True, db_index=True)
+
+    class Meta:
+        ordering = ["chiuso_il", "-creato_il"]
+        verbose_name = "Destino di un PC dismesso"
+        verbose_name_plural = "Destini dei PC dismessi"
+
+    def __str__(self):
+        return f"{self.descrizione}: {self.get_stato_display()}"
+
+
+class ComputerAD(models.Model):
+    """Account computer di Active Directory (fotografia della lettura ``registro_ad``): abilitato, ultimo accesso."""
+
+    nome = models.CharField(max_length=120, unique=True, help_text="Nome normalizzato (minuscolo).")
+    nome_display = models.CharField(max_length=120, blank=True, default="")
+    dn = models.CharField(max_length=500, blank=True, default="")
+    abilitato = models.BooleanField(default=True)
+    sistema = models.CharField(max_length=120, blank=True, default="")
+    ultimo_accesso = models.DateTimeField(null=True, blank=True)
+    creato_ad_il = models.DateTimeField(null=True, blank=True)
+    visto_il = models.DateTimeField(default=timezone.now)
+    sparito_il = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["nome"]
+        verbose_name = "Account computer AD"
+        verbose_name_plural = "Account computer AD"
+
+    def __str__(self):
+        return self.nome_display or self.nome
+
+
+class PcFuoriRete(models.Model):
+    """Asset «in uso» che nessuna fonte vede per scelta (macchine OT, chioschi isolati: MT CN 2716)."""
+
+    asset = models.OneToOneField("assets.Asset", on_delete=models.CASCADE, related_name="fuori_rete")
+    motivo = models.CharField(max_length=255)
+    segnato_da = models.CharField(max_length=150, blank=True, default="")
+    segnato_il = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        verbose_name = "Asset fuori rete per scelta"
+        verbose_name_plural = "Asset fuori rete per scelta"
+
+
+class ImprontaPc(models.Model):
+    """Impronta hardware di un asset vista la prima volta che una fonte lo collega (MAC, modello, seriale).
+
+    Serve a riconoscere le sostituzioni anche quando l'asset non ha MAC scritti: i MAC di WatchGuard collegati
+    all'asset cambiano insieme alla macchina, quindi si confronta con la fotografia, non con il collegamento di oggi.
+    """
+
+    asset = models.OneToOneField("assets.Asset", on_delete=models.CASCADE, related_name="impronta_pc")
+    host = models.CharField(max_length=255, blank=True, default="")
+    macs = models.JSONField(default=list, blank=True)
+    modello = models.CharField(max_length=120, blank=True, default="")
+    seriale = models.CharField(max_length=120, blank=True, default="")
+    rilevata_il = models.DateTimeField(default=timezone.now)
+    origine = models.CharField(max_length=40, blank=True, default="", help_text="prima lettura | conferma sostituzione")
+
+    class Meta:
+        verbose_name = "Impronta hardware di un PC"
+        verbose_name_plural = "Impronte hardware dei PC"
+

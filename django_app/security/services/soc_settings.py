@@ -405,6 +405,26 @@ SECTIONS = [
         ],
     },
     {
+        "code": "ciclo_vita_pc",
+        "title": "Ciclo di vita dei PC (dotazione minima, dismissioni)",
+        "intro": "Ogni ora la lettura «PC sostituiti con lo stesso nome» controlla anche la dotazione minima dei PC in uso "
+                 "(IDOR CN 02 §5, MT CN 279 §7.1). Un alert per PC e controllo, che si chiude da solo quando il problema "
+                 "sparisce dall'elenco SOC › Dispositivi › Ciclo di vita. I controlli girano comunque: qui decidi solo se aprono un alert.",
+        "channels_optional": True,
+        "options": [
+            Option("ciclo_vita.alert.senza_epdr", True, "PC gestito da Intune senza WatchGuard EPDR",
+                   "Il PC si sincronizza con Intune ma l'antivirus non lo vede."),
+            Option("ciclo_vita.alert.non_cifrato", False, "PC con il disco non cifrato (BitLocker)",
+                   "Secondo Intune. Spento di serie: Intune segnala anche dischi secondari e PC in cifratura."),
+            Option("ciclo_vita.alert.sistema_fuori", True, "PC con Windows fuori supporto",
+                   "La versione di Windows non riceve più aggiornamenti di sicurezza."),
+            Option("ciclo_vita.alert.dismissione_ferma", True, "Dismissione ferma",
+                   "PC dismesso con dati non ancora cancellati o checklist aperta da più dei giorni qui sotto."),
+            Option("ciclo_vita.dismissione_giorni", 30, "Dismissione ferma dopo", "Giorni dalla dismissione.",
+                   "int", min_value=7, max_value=365, unit="giorni"),
+        ],
+    },
+    {
         "code": "entra",
         "title": "Microsoft Entra ID (account, modifiche amministrative, accessi)",
         "intro": "Due controlli su Microsoft 365, ciascuno con il suo interruttore. «Account di ex dipendenti»: ogni 6 ore "

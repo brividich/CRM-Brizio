@@ -98,6 +98,15 @@ GUIDA = {
                     "secondo Intune e cosa fare del vecchio («Rinominalo [nome]» libero, dismesso, com'è), poi ricollega scheda SOC, WatchGuard, Intune, IP, "
                     "programmi e CVE e archivia lo storico del vecchio; chiude le proposte sullo stesso cambio e, in uno scambio di nomi, conferma anche "
                     "quella al contrario. «No, è lo stesso PC» non la ripropone.",
+                    "Com'è avvenuta: PC nuovo installato da zero, disco del PC vecchio montato nel PC nuovo (programmi e CVE seguono il disco con le "
+                    "loro date; proposto quando Intune conosce il PC da prima della macchina nuova) o PC usato prima da un'altra persona (data della "
+                    "reinizializzazione, IDOR CN 02 §4.3). «Dismettilo» apre la dismissione del vecchio; il riquadro mostra la dotazione minima del PC "
+                    "nuovo (cifrato, WatchGuard EPDR, conforme in Intune, Windows supportato, nome standard, asset con seriale e assegnatario).",
+                    "Dispositivi › Ciclo di vita: dismissioni aperte con la checklist (Intune/Entra, account computer AD ed EPDR si spuntano da soli; "
+                    "cancellazione dei dati, riuso e smaltimento RAEE con formulario si registrano), PC riassegnati da reinizializzare, PC senza "
+                    "dotazione minima, «Assegna come in Intune» in blocco, persone con più PC, Intune fermi, dispositivi senza asset, PC in uso che "
+                    "nessuna fonte vede (o fuori rete per scelta), account computer AD inattivi, date di acquisto e garanzia da completare con dati "
+                    "certi; Registro sostituzioni e dismissioni in Excel o PDF.",
                 ]),
             ],
         },
@@ -543,6 +552,16 @@ GUIDA = {
                 "Serve una prova (seriale diverso in Intune) o due indizi da fonti diverse (MAC in WatchGuard e DHCP); senza Intune né MAC noti dell'asset "
                 "si sistema a mano dalla riconciliazione dispositivi IT.",
                 "Hai premuto «No, è lo stesso PC» per errore: la proposta non torna per quel seriale o MAC; ricollega a mano dalla scheda dell'asset.",
+            ],
+        },
+        {
+            "sintomo": "Una dismissione del Ciclo di vita non si chiude",
+            "perche": "manca una voce: Intune, account AD o WatchGuard vedono ancora il PC, oppure non sono registrate cancellazione dei dati e destino.",
+            "fare": [
+                "Apri la dismissione: accanto a ogni voce c'è cosa la blocca (es. «ancora in Intune: PC123»). Ritira il dispositivo in Intune/Entra, "
+                "disabilita l'account computer in AD, rimuovi il PC dalla console WatchGuard: alla lettura successiva (ogni ora) si spunta da sola.",
+                "L'account AD si controlla solo dopo la lettura «Account di Active Directory» (ogni 6 ore): prima usa «Fatto a mano».",
+                "Lo smaltimento RAEE chiede prima una cancellazione sicura o la distruzione: la sola reinstallazione vale solo per il riuso interno.",
             ],
         },
         {

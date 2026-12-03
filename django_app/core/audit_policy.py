@@ -162,6 +162,9 @@ IGNORED_FIELDS: dict[str, frozenset[str]] = {
     "security.identitaaccount": frozenset({"visto_il", "ultimo_accesso", "abilitato", "presente", "nome"}),
     # Sostituzioni di PC (security.services.sostituzione_pc): prove e ultima vista riscritte a ogni giro; la decisione resta in audit.
     "security.sostituzionepc": frozenset({"vista_il", "prove"}),
+    # Ciclo di vita dei PC (security.services.ciclo_vita_pc): account computer AD riletti ogni 6 ore.
+    "security.computerad": frozenset({"visto_il", "ultimo_accesso"}),
+    "security.improntapc": frozenset(),
     "security.watchguardtaskesito": frozenset({"letto_il"}),
     "security.watchguardtask": frozenset({"letto_il"}),
     "assets.indirizzorete": frozenset({"ultima_vista"}),

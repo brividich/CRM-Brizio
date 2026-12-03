@@ -531,6 +531,19 @@ def _contesto_sostituzione(request, nome_pc: str) -> dict:
         ctx["sost_collegate"] = [{"p": c, "specchio": svc.e_specchio(s, c, ctx["sost_asset_seriale"])}
                                  for c in svc.collegate(s, ctx["sost_asset_seriale"], s.asset_vecchio)]
         ctx["sost_persona"] = svc.persona_intune(s)
+        ctx["sost_tipo"], ctx["sost_tipo_motivo"] = svc.tipo_proposto(s)
+    elif s.da_reinizializzare:
+        ctx["sost_avviso_intune"] = svc.intune_non_reinstallato(s)
+    try:
+        from .services.ciclo_vita_pc import controllo_ingresso
+
+        ingresso = controllo_ingresso(s.host_display or s.host)
+        if s.stato == s.PROPOSTA:
+            # Finché non è confermata il PC è ancora sull'asset del vecchio: il controllo dell'asset non vale.
+            ingresso = [v for v in ingresso if v["codice"] != "asset"]
+        ctx["sost_ingresso"] = ingresso
+    except Exception:  # noqa: BLE001 - un di più del riquadro
+        logger.exception("Dotazione minima non letta per %s", nome_pc)
     return ctx
 
 
@@ -587,6 +600,17 @@ def pc_sostituzione(request):
     if dal is not None and dal > timezone.localdate():
         messages.error(request, "La data di sostituzione non può essere nel futuro.")
         return torna
+    tipo = request.POST.get("tipo", "")
+    reinizializzato_il = None
+    if tipo == SostituzionePc.TIPO_RIASSEGNATO and request.POST.get("reinizializzato_il"):
+        try:
+            reinizializzato_il = date.fromisoformat(request.POST["reinizializzato_il"])
+        except ValueError:
+            messages.error(request, "La data di reinizializzazione non è valida.")
+            return torna
+        if reinizializzato_il > timezone.localdate():
+            messages.error(request, "La data di reinizializzazione non può essere nel futuro.")
+            return torna
     persona = None
     if scelta_nuovo != svc.NUOVO_NESSUNO and str(request.POST.get("assegna_a", "")).isdigit():
         from core.legacy_models import AnagraficaDipendente
@@ -599,14 +623,16 @@ def pc_sostituzione(request):
         esito = svc.conferma(s, scelta_nuovo=scelta_nuovo, asset_esistente=esistente,
                              scelta_vecchio=request.POST.get("vecchio", svc.VECCHIO_LASCIA), dal=dal, utente=utente,
                              nome_nuovo=request.POST.get("nome_nuovo", ""), nome_vecchio=request.POST.get("nome_vecchio", ""),
-                             persona=persona)
+                             persona=persona, tipo=tipo, destino_vecchio=request.POST.get("destino_vecchio", ""),
+                             disco_da_cancellare=bool(request.POST.get("disco_da_cancellare")), reinizializzato_il=reinizializzato_il)
     except ValueError as exc:
         messages.error(request, str(exc))
         return torna
     try:
         log_action(request, "soc_pc_sostituzione_confermata", "security",
                    {"pc": s.host, "asset_vecchio": getattr(s.asset_vecchio, "asset_tag", ""),
-                    "asset_nuovo": getattr(s.asset_nuovo, "asset_tag", ""), "dal": str(s.sostituito_il), "esito": esito}, oggetto=s)
+                    "asset_nuovo": getattr(s.asset_nuovo, "asset_tag", ""), "dal": str(s.sostituito_il), "tipo": s.tipo,
+                    "reinizializzato_il": str(s.reinizializzato_il or ""), "esito": esito}, oggetto=s)
     except Exception:  # noqa: BLE001 - l'esito resta comunque sulla proposta
         logger.exception("Audit della sostituzione PC %s non scritto", s.host)
     messages.success(request, f"Sostituzione di «{s.host_display or s.host}» confermata: "

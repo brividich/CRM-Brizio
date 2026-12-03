@@ -200,6 +200,14 @@ def sincronizza() -> dict:
     utenti, gruppi = leggi()
     esito = applica(utenti, gruppi, _persone())
     _segnala_cessati()
+    try:
+        # Account computer: servono alla checklist delle dismissioni dei PC (SOC › Dispositivi › Ciclo di vita).
+        from security.services.ciclo_vita_pc import sincronizza_computer_ad
+
+        esito["computer"] = sincronizza_computer_ad()
+    except Exception as exc:  # noqa: BLE001 - gli account delle persone sono già salvati
+        logger.exception("Registro accessi: account computer di AD non letti")
+        esito["computer"] = {"errore": str(exc)[:300]}
     from .models import FonteLog
 
     for fonte in FonteLog.objects.filter(tipo=FonteLog.TIPO_DOMINIO, attiva=True):

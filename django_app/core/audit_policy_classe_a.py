@@ -14,6 +14,8 @@ APPS_DA_CLASSIFICARE: tuple[str, ...] = (
 )
 
 BUSINESS_FULL_MODELS: frozenset[str] = frozenset({
+    "security.destinopc",  # dismissione dei PC (IDOR CN 02 §4): chi ha cancellato, quando, formulario RAEE
+    "security.pcfuorirete",
     # produzione (5)
     "produzione.aliasquotacmm", "produzione.documentoop", "produzione.impostazioniquotecmm",
     "produzione.notaquotacmm", "produzione.tipodocumento",

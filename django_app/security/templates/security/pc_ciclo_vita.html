@@ -1,0 +1,178 @@
+{% extends "security/_base_soc.html" %}
+{% load static %}
+
+{% block title %}Ciclo di vita dei PC | Security Center AI{% endblock %}
+{% block page_marker %}Dispositivi{% endblock %}
+{% block page_title %}Ciclo di vita dei PC{% endblock %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'security/ciclo-vita.css' %}">{% endblock %}
+
+{% block soc_content %}
+<section class="sec-panel">
+  <div class="sec-chip-row" aria-label="Sezioni">
+    <a class="sec-chip{% if not destini %} is-empty{% endif %}" href="#dismissioni">Dismissioni aperte <strong>{{ destini|length }}</strong></a>
+    <a class="sec-chip{% if not da_reinizializzare %} is-empty{% endif %}" href="#reinizializzare">Da reinizializzare <strong>{{ da_reinizializzare|length }}</strong></a>
+    <a class="sec-chip{% if not dotazione %} is-empty{% endif %}" href="#dotazione">Senza dotazione minima <strong>{{ dotazione|length }}</strong></a>
+    <a class="sec-chip{% if not assegna %} is-empty{% endif %}" href="#assegnatari">Senza assegnatario <strong>{{ assegna|length }}</strong></a>
+    <a class="sec-chip{% if not piu_pc %} is-empty{% endif %}" href="#piu-pc">Persone con più PC <strong>{{ piu_pc|length }}</strong></a>
+    <a class="sec-chip{% if not intune_fermi %} is-empty{% endif %}" href="#intune-fermi">Intune fermi <strong>{{ intune_fermi|length }}</strong></a>
+    <a class="sec-chip{% if not senza_asset.intune and not senza_asset.watchguard and not senza_asset.soc %} is-empty{% endif %}" href="#senza-asset">Senza asset <strong>{{ n_senza_asset }}</strong></a>
+    <a class="sec-chip{% if not fantasmi %} is-empty{% endif %}" href="#fantasmi">In uso ma invisibili <strong>{{ fantasmi|length }}</strong></a>
+    <a class="sec-chip{% if not ad_inattivi %} is-empty{% endif %}" href="#ad">Account computer inattivi <strong>{{ ad_inattivi|length }}</strong></a>
+    <a class="sec-chip{% if not date_mancanti %} is-empty{% endif %}" href="#date">Acquisto/garanzia da completare <strong>{{ date_mancanti|length }}</strong></a>
+  </div>
+  <form class="sec-filter-bar" method="get" aria-label="Registro sostituzioni e dismissioni">
+    <strong class="sec-small">Registro sostituzioni e dismissioni</strong>
+    <label>Dal <input type="date" name="dal"></label>
+    <label>Al <input type="date" name="al"></label>
+    <button class="sec-button" type="submit" name="formato" value="xlsx">Excel</button>
+    <button class="sec-button" type="submit" name="formato" value="pdf">PDF</button>
+  </form>
+</section>
+
+<section class="sec-panel" id="dismissioni" style="margin-top:12px">
+  <div class="sec-section-head"><h2>Dismissioni aperte</h2><span class="sec-small sec-muted">IDOR CN 02 §4: dati cancellati o supporto distrutto, poi riuso previa reinizializzazione o RAEE. Intune, AD e EPDR si spuntano da soli.</span></div>
+  {% for d in destini %}
+    <details class="cv-destino"{% if forloop.first %} open{% endif %}>
+      <summary><strong>{{ d.descrizione }}</strong> <span class="sec-badge {% if d.stato == 'in_attesa' %}warning{% else %}medium{% endif %}">{{ d.get_stato_display }}</span>
+        <span class="sec-small sec-muted">aperta il {{ d.creato_il|date:"d/m/Y" }}{% if d.creato_da %} da {{ d.creato_da }}{% endif %}{% if d.sostituzione %} · sostituzione di {{ d.sostituzione.host_display|default:d.sostituzione.host }}{% endif %} · manca: {{ d.mancano|join:", "|lower }}</span></summary>
+      <ul class="cv-check">
+        {% for v in d.voci %}
+          <li class="{% if v.fatto or v.non_serve %}is-ok{% else %}is-ko{% endif %}"><span aria-hidden="true">{% if v.fatto or v.non_serve %}✓{% else %}○{% endif %}</span> {{ v.etichetta }}
+            <span class="sec-small sec-muted">{% if v.non_serve %}non serve: {{ v.nota }}{% elif v.nota %}{{ v.nota }}{% endif %}{% if v.fatto and not v.auto %} · a mano da {{ v.da }}{% endif %}{% if v.fatto and v.il %} · {{ v.il }}{% endif %}</span>
+            {% if can_manage and not v.fatto and not v.non_serve %}<form method="post" class="cv-inline">{% csrf_token %}<input type="hidden" name="azione" value="destino_spunta"><input type="hidden" name="id" value="{{ d.pk }}"><input type="hidden" name="voce" value="{{ v.codice }}"><input type="text" name="nota" placeholder="come (facoltativo)" aria-label="Come è stato fatto"><button class="sec-button sec-small" type="submit">Fatto a mano</button></form>{% endif %}
+          </li>
+        {% endfor %}
+        <li class="{% if d.cancellato_il or d.checklist.dati.non_serve %}is-ok{% else %}is-ko{% endif %}"><span aria-hidden="true">{% if d.cancellato_il or d.checklist.dati.non_serve %}✓{% else %}○{% endif %}</span> Dati cancellati o supporto distrutto
+          <span class="sec-small sec-muted">{% if d.cancellato_il %}{{ d.get_metodo_display }} il {{ d.cancellato_il|date:"d/m/Y" }} ({{ d.cancellato_da }}){% elif d.checklist.dati.non_serve %}non serve: {{ d.checklist.dati.nota }}{% endif %}</span></li>
+      </ul>
+      {% if can_manage %}
+      <div class="cv-azioni">
+        {% if not d.cancellato_il and not d.checklist.dati.non_serve %}
+        <form method="post" class="cv-inline">{% csrf_token %}<input type="hidden" name="azione" value="destino_cancellazione"><input type="hidden" name="id" value="{{ d.pk }}">
+          <label>Cancellazione <select name="metodo" required><option value="">come…</option>{% for k, v in metodi %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+          <label>il <input type="date" name="data" max="{{ oggi|date:'Y-m-d' }}" value="{{ oggi|date:'Y-m-d' }}" required></label>
+          <button class="sec-button-primary sec-small" type="submit">Registra</button></form>
+        {% endif %}
+        {% if d.stato == "in_attesa" %}<form method="post" class="cv-inline">{% csrf_token %}<input type="hidden" name="azione" value="destino_riuso"><input type="hidden" name="id" value="{{ d.pk }}"><button class="sec-button sec-small" type="submit">Da riassegnare</button></form>{% endif %}
+        {% if not d.solo_disco or d.cancellato_il %}
+        <form method="post" class="cv-inline">{% csrf_token %}<input type="hidden" name="azione" value="destino_smaltimento"><input type="hidden" name="id" value="{{ d.pk }}">
+          <label>Smaltito RAEE, formulario <input type="text" name="formulario" maxlength="80" required size="12"></label>
+          <label>il <input type="date" name="data" max="{{ oggi|date:'Y-m-d' }}" value="{{ oggi|date:'Y-m-d' }}" required></label>
+          <button class="sec-button sec-small" type="submit">Registra</button></form>
+        {% endif %}
+      </div>
+      {% endif %}
+      {% if d.note %}<p class="sec-small sec-muted" style="white-space:pre-line">{{ d.note }}</p>{% endif %}
+    </details>
+  {% empty %}
+    <p class="sec-empty">Nessuna dismissione aperta. Si aprono dalla conferma di una sostituzione (scheda del PC) o qui sotto, dagli asset «in uso ma invisibili».</p>
+  {% endfor %}
+  {% if destini_chiusi %}
+    <details style="margin-top:8px"><summary class="sec-small">Ultime {{ destini_chiusi|length }} chiuse</summary>
+      <table class="sec-table"><thead><tr><th>Cosa</th><th>Esito</th><th>Dati</th><th>RAEE</th><th>Chiusa</th></tr></thead><tbody>
+      {% for d in destini_chiusi %}<tr><td>{{ d.descrizione }}</td><td>{{ d.get_stato_display }}</td><td>{% if d.cancellato_il %}{{ d.get_metodo_display }} · {{ d.cancellato_il|date:"d/m/Y" }}{% else %}non serve{% endif %}</td><td>{{ d.raee_formulario|default:"—" }}</td><td>{{ d.chiuso_il|date:"d/m/Y" }}</td></tr>{% endfor %}
+      </tbody></table></details>
+  {% endif %}
+</section>
+
+{% if da_reinizializzare %}
+<section class="sec-panel" id="reinizializzare" style="margin-top:12px">
+  <div class="sec-section-head"><h2>PC riassegnati da reinizializzare</h2><span class="sec-small sec-muted">IDOR CN 02 §4.3: un PC usato da un'altra persona si riassegna solo dopo la reinstallazione.</span></div>
+  <table class="sec-table"><thead><tr><th>PC</th><th>Asset</th><th>Riassegnato il</th><th>Intune</th><th></th></tr></thead><tbody>
+  {% for s in da_reinizializzare %}
+    <tr><td><a href="{% url 'security:pc_detail' %}?nome={{ s.host_display|default:s.host|urlencode }}">{{ s.host_display|default:s.host }}</a></td>
+      <td>{% if s.asset_nuovo %}<a href="{% url 'assets:asset_view' s.asset_nuovo.pk %}">#{{ s.asset_nuovo.asset_tag }}</a>{% else %}—{% endif %}</td>
+      <td>{{ s.sostituito_il|date:"d/m/Y"|default:"—" }}</td>
+      <td>{% if s.avviso_intune %}<span class="sec-badge high" title="{{ s.avviso_intune }}">non reinstallato</span>{% else %}<span class="sec-muted sec-small">nessun indizio</span>{% endif %}</td>
+      <td>{% if can_manage %}<form method="post" class="cv-inline">{% csrf_token %}<input type="hidden" name="azione" value="reinizializzato"><input type="hidden" name="id" value="{{ s.pk }}"><label>Reinizializzato il <input type="date" name="data" max="{{ oggi|date:'Y-m-d' }}" required></label><button class="sec-button sec-small" type="submit">Registra</button></form>{% endif %}</td></tr>
+  {% endfor %}
+  </tbody></table>
+</section>
+{% endif %}
+
+<section class="sec-panel" id="dotazione" style="margin-top:12px">
+  <div class="sec-section-head"><h2>PC senza dotazione minima</h2><span class="sec-small sec-muted">IDOR CN 02 §5 e MT CN 279 §7.1. Solo PC e portatili (gestiti da Intune o registrati come tali); i controlli che non si possono verificare non contano.</span></div>
+  {% if dotazione %}
+  <div class="sec-table-wrap"><table class="sec-table"><thead><tr><th>PC</th><th>Utente</th><th>Cosa manca</th></tr></thead><tbody>
+  {% for x in dotazione %}
+    <tr><td><a href="{{ x.r.url }}">{{ x.r.nome }}</a></td><td>{{ x.r.intune.utente_nome|default:"—" }}</td>
+      <td>{% for v in x.ko %}<span class="sec-badge {% if v.codice == 'epdr' or v.codice == 'sistema' %}high{% else %}warning{% endif %}" title="{{ v.testo }}">{{ v.etichetta }}</span> {% endfor %}</td></tr>
+  {% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="sec-empty">Tutti i PC hanno la dotazione minima.</p>{% endif %}
+</section>
+
+<section class="sec-panel" id="assegnatari" style="margin-top:12px">
+  <div class="sec-section-head"><h2>Asset senza assegnatario</h2><span class="sec-small sec-muted">La persona è quella che Intune indica come utente principale, abbinata dal Registro identità.</span></div>
+  {% if assegna %}
+  <form method="post" data-bulk>{% csrf_token %}<input type="hidden" name="azione" value="assegna">
+    {% if can_manage %}<div class="sec-bulk-bar"><span class="sec-bulk-count"><strong data-bulk-count>0</strong> selezionati</span><button class="sec-button-primary" type="submit" data-bulk-go disabled>Assegna come in Intune</button></div>{% endif %}
+    <table class="sec-table"><thead><tr><th class="sec-check-col"><input type="checkbox" data-bulk-all aria-label="Seleziona tutti"></th><th>PC</th><th>Asset</th><th>Persona in Intune</th></tr></thead><tbody>
+    {% for v in assegna %}<tr><td class="sec-check-col"><input type="checkbox" class="sec-bulk-item" name="asset" value="{{ v.asset.pk }}" aria-label="Seleziona {{ v.r.nome }}"></td><td><a href="{{ v.r.url }}">{{ v.r.nome }}</a></td><td><a href="{% url 'assets:asset_view' v.asset.pk %}">#{{ v.asset.asset_tag }}</a> {{ v.asset.name }}</td><td>{{ v.persona }}</td></tr>{% endfor %}
+    </tbody></table>
+  </form>
+  {% else %}<p class="sec-empty">Nessun asset da assegnare con una persona indicata da Intune.</p>{% endif %}
+</section>
+
+<section class="sec-panel" id="piu-pc" style="margin-top:12px">
+  <div class="sec-section-head"><h2>Persone con più PC Windows attivi</h2><span class="sec-small sec-muted">Secondo Intune, sincronizzati negli ultimi {{ intune_fermo_giorni }} giorni: spesso il PC vecchio non è stato ritirato.</span></div>
+  {% if piu_pc %}
+  <table class="sec-table"><thead><tr><th>Persona</th><th>PC</th></tr></thead><tbody>
+  {% for nome, pcs in piu_pc %}<tr><td>{{ nome }}</td><td>{% for d in pcs %}<a href="{% url 'security:pc_detail' %}?nome={{ d.nome|urlencode }}">{{ d.nome }}</a> <span class="sec-small sec-muted">({{ d.modello|default:"?" }}, sync {{ d.ultima_sync|date:"d/m" }})</span>{% if not forloop.last %} · {% endif %}{% endfor %}</td></tr>{% endfor %}
+  </tbody></table>
+  {% else %}<p class="sec-empty">Nessuna persona con più PC attivi.</p>{% endif %}
+</section>
+
+<section class="sec-panel" id="intune-fermi" style="margin-top:12px">
+  <div class="sec-section-head"><h2>Dispositivi Intune fermi</h2><span class="sec-small sec-muted">Ancora in Intune ma senza sincronizzazione da oltre {{ intune_fermo_giorni }} giorni ({{ intune_fermi_lungo }} da oltre {{ intune_fermo_lungo }}): da ritirare in Intune ed Entra se il PC non c'è più.</span></div>
+  {% if intune_fermi %}
+  <table class="sec-table"><thead><tr><th>Nome</th><th>Seriale</th><th>Utente</th><th>Ultima sincronizzazione</th><th>Asset</th></tr></thead><tbody>
+  {% for d in intune_fermi %}<tr><td>{{ d.nome }}</td><td>{{ d.seriale|default:"—" }}</td><td>{{ d.utente_nome|default:"—" }}</td><td>{{ d.ultima_sync|date:"d/m/Y"|default:"mai" }}</td><td>{% if d.asset %}<a href="{% url 'assets:asset_view' d.asset.pk %}">#{{ d.asset.asset_tag }}</a>{% else %}—{% endif %}</td></tr>{% endfor %}
+  </tbody></table>
+  {% else %}<p class="sec-empty">Nessun dispositivo Intune fermo.</p>{% endif %}
+</section>
+
+<section class="sec-panel" id="senza-asset" style="margin-top:12px">
+  <div class="sec-section-head"><h2>Dispositivi senza asset del registro</h2><span class="sec-small sec-muted">IDOR CN 02 §4.1: ogni dispositivo deve essere nell'inventario. Si collegano dalla <a href="{% url 'assets:it_reconciliation' %}">riconciliazione</a> o dall'<a href="{% url 'security:pc_copertura' %}?f=da_collegare">elenco Dispositivi</a>.</span></div>
+  <p class="sec-small"><strong>Intune ({{ senza_asset.intune|length }}):</strong> {% for d in senza_asset.intune %}<a href="{% url 'security:pc_detail' %}?nome={{ d.nome|urlencode }}">{{ d.nome }}</a>{% if not forloop.last %}, {% endif %}{% empty %}<span class="sec-muted">nessuno</span>{% endfor %}</p>
+  <p class="sec-small"><strong>WatchGuard ({{ senza_asset.watchguard|length }}):</strong> {% for w in senza_asset.watchguard %}<a href="{% url 'security:pc_detail' %}?nome={{ w.host_display|default:w.host|urlencode }}">{{ w.host_display|default:w.host }}</a>{% if not forloop.last %}, {% endif %}{% empty %}<span class="sec-muted">nessuno</span>{% endfor %}</p>
+  {% if senza_asset.soc %}<p class="sec-small"><strong>Solo nei report SOC ({{ senza_asset.soc|length }}):</strong> {% for r in senza_asset.soc %}<a href="{{ r.url }}">{{ r.nome }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+</section>
+
+<section class="sec-panel" id="fantasmi" style="margin-top:12px">
+  <div class="sec-section-head"><h2>PC «in uso» che nessuna fonte vede</h2><span class="sec-small sec-muted">Né Intune, né WatchGuard, né backup, né rete: dismessi senza aggiornare il registro, oppure fuori rete per scelta (es. macchine OT, MT CN 2716).</span></div>
+  {% if fantasmi %}
+  <table class="sec-table"><thead><tr><th>Asset</th><th>Assegnatario</th><th>Reparto</th>{% if can_manage %}<th>Fuori rete per scelta</th><th>Dismissione</th>{% endif %}</tr></thead><tbody>
+  {% for a in fantasmi %}<tr><td><a href="{% url 'assets:asset_view' a.pk %}">#{{ a.asset_tag }}</a> {{ a.name }}</td><td>{{ a.assignment_to|default:"—" }}</td><td>{{ a.reparto|default:"—" }}</td>
+    {% if can_manage %}<td><form method="post" class="cv-inline">{% csrf_token %}<input type="hidden" name="azione" value="fuori_rete"><input type="hidden" name="asset_id" value="{{ a.pk }}"><input type="text" name="motivo" placeholder="perché (es. PC OT isolato)" maxlength="255" required aria-label="Motivo"><button class="sec-button sec-small" type="submit">Segna</button></form></td>
+    <td><form method="post" class="cv-inline">{% csrf_token %}<input type="hidden" name="azione" value="apri_destino"><input type="hidden" name="asset_id" value="{{ a.pk }}"><select name="stato" aria-label="Stato iniziale">{% for k, v in stati_apertura %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select><button class="sec-button sec-small" type="submit">Apri</button></form></td>{% endif %}</tr>{% endfor %}
+  </tbody></table>
+  {% else %}<p class="sec-empty">Tutti i PC in uso sono visti da almeno una fonte.</p>{% endif %}
+  {% if fuori_rete %}
+    <details style="margin-top:8px"><summary class="sec-small">{{ fuori_rete|length }} fuori rete per scelta</summary>
+      <table class="sec-table"><tbody>{% for a in fuori_rete %}<tr><td><a href="{% url 'assets:asset_view' a.pk %}">#{{ a.asset_tag }}</a> {{ a.name }}</td><td class="sec-small">{{ a.fuori_rete_motivo }}</td><td>{% if can_manage %}<form method="post">{% csrf_token %}<input type="hidden" name="azione" value="togli_fuori_rete"><input type="hidden" name="asset_id" value="{{ a.pk }}"><button class="sec-button sec-small" type="submit">Togli</button></form>{% endif %}</td></tr>{% endfor %}</tbody></table>
+    </details>
+  {% endif %}
+</section>
+
+<section class="sec-panel" id="ad" style="margin-top:12px">
+  <div class="sec-section-head"><h2>Account computer di AD inattivi</h2><span class="sec-small sec-muted">Abilitati ma senza accessi da oltre {{ ad_inattivo_giorni }} giorni: PC spariti con l'account ancora valido nel dominio.</span></div>
+  {% if not ad_letto %}<p class="sec-empty">Account computer non ancora letti: arrivano con la lettura «Account di Active Directory» (ogni 6 ore).</p>
+  {% elif ad_inattivi %}
+  <table class="sec-table"><thead><tr><th>Computer</th><th>Sistema</th><th>Ultimo accesso</th></tr></thead><tbody>
+  {% for c in ad_inattivi %}<tr><td>{{ c.nome_display|default:c.nome }}</td><td>{{ c.sistema|default:"—" }}</td><td>{{ c.ultimo_accesso|date:"d/m/Y" }}</td></tr>{% endfor %}
+  </tbody></table>
+  {% else %}<p class="sec-empty">Nessun account computer inattivo.</p>{% endif %}
+</section>
+
+<section class="sec-panel" id="date" style="margin-top:12px">
+  <div class="sec-section-head"><h2>Data di acquisto e fine garanzia da completare</h2><span class="sec-small sec-muted">Solo dati certi (fattura, contratto, portale del produttore): un campo vuoto è meglio di una stima.</span></div>
+  {% if date_mancanti %}
+  <div class="sec-table-wrap"><table class="sec-table"><thead><tr><th>Asset</th><th>Modello</th><th>Seriale</th><th>Acquisto</th><th>Fine garanzia</th><th></th></tr></thead><tbody>
+  {% for a in date_mancanti %}<tr><td><a href="{% url 'assets:asset_view' a.pk %}">#{{ a.asset_tag }}</a> {{ a.name }}</td><td>{{ a.model|default:"—" }}</td><td>{{ a.serial_number|default:"—" }}</td>
+    {% if can_manage %}<td colspan="3"><form method="post" class="cv-inline">{% csrf_token %}<input type="hidden" name="azione" value="date"><input type="hidden" name="torna" value="{% url 'security:pc_ciclo_vita' %}#date"><input type="hidden" name="asset_id" value="{{ a.pk }}"><input type="date" name="purchase_date" value="{{ a.purchase_date|date:'Y-m-d' }}" max="{{ oggi|date:'Y-m-d' }}" aria-label="Data di acquisto"><input type="date" name="warranty_end" value="{{ a.warranty_end|date:'Y-m-d' }}" aria-label="Fine garanzia"><button class="sec-button sec-small" type="submit">Salva</button></form></td>
+    {% else %}<td>{{ a.purchase_date|date:"d/m/Y"|default:"—" }}</td><td>{{ a.warranty_end|date:"d/m/Y"|default:"—" }}</td><td></td>{% endif %}</tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="sec-empty">Tutti i PC in uso hanno data di acquisto e fine garanzia.</p>{% endif %}
+</section>
+{% endblock %}

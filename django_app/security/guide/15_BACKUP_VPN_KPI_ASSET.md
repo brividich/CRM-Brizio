@@ -128,6 +128,32 @@ Un PC solo rinominato (nessuna macchina usa più il nome vecchio) non è una sos
 
 Servono il permesso di configurazione del SOC e quello di modifica dell'asset (per «Crea un asset nuovo» anche quello di creazione degli asset). Tutto resta nel registro delle attività. Un asset **dismesso** non riceve più, per nome, i programmi di un PC che si chiama come lui.
 
+**Com'è avvenuta.** Nella finestra di conferma si sceglie il tipo; il portale propone **Disco del PC vecchio montato nel PC nuovo** quando Intune conosce il PC da più di 14 giorni prima che comparisse la macchina nuova (l'installazione è quella di prima), altrimenti **PC nuovo installato da zero**.
+- **PC nuovo installato da zero**: programmi del vecchio nello storico dell'asset vecchio, CVE dalla data di sostituzione (come sopra).
+- **Disco spostato**: programmi (anche lo storico) e CVE seguono il disco sull'asset del PC nuovo con le loro date, nessuna CVE conta come corretta. Il PC vecchio è un **telaio senza dati**: se lo dismetti la sua dismissione non chiede cancellazione né Intune/AD/EPDR (l'identità è passata con il disco). La casella «Il disco originale del PC nuovo è stato tolto» apre la dismissione di quel disco, che va cancellato.
+- **PC usato prima da un'altra persona**: va reinizializzato prima di passare a un altro (IDOR CN 02 §4.3). Si scrive la data della reinstallazione; senza data il PC resta in **Ciclo di vita › PC riassegnati da reinizializzare**, con l'avviso «non reinstallato» se Intune lo conosce da prima della sostituzione.
+
+**Dismettilo** apre la dismissione del PC vecchio (in CED in attesa di cancellazione, oppure da riassegnare previa reinizializzazione) in **Dispositivi › Ciclo di vita**. Il riquadro mostra anche la **Dotazione minima del PC nuovo**: disco cifrato, WatchGuard EPDR, conforme in Intune, Windows supportato, nome secondo la regola aziendale (non DESKTOP-…, NEW-PC…, WIN-…), asset con seriale e assegnatario. ✓ a posto, ✕ da sistemare, ? non verificabile.
+
+Il riconoscimento usa anche l'**impronta hardware**: la prima volta che un asset è collegato a un PC si fotografano MAC (Intune, WatchGuard), modello e seriale. Se sull'asset non sono scritti MAC, valgono quelli fotografati; un **modello diverso** (Intune vede un altro modello rispetto all'asset) è un indizio. Dopo una conferma l'impronta dell'asset del PC nuovo è rifatta sulla macchina nuova.
+
+### Ciclo di vita dei PC
+
+**Dispositivi › Ciclo di vita** raccoglie ciò che serve per IDOR CN 02 «Dismissione e acquisizione nuovo Hardware». In cima i numeri di ogni sezione (il clic porta alla sezione) e il **Registro sostituzioni e dismissioni** da scaricare in Excel o PDF, con un periodo facoltativo: sostituzioni confermate (tipo, seriali, reinizializzazione) e dismissioni (destino, cancellazione, formulario RAEE). Integra il MOD.167 Asset Inventory.
+
+- **Dismissioni aperte**: per ogni PC o disco che esce dall'uso la checklist. **Ritirato da Intune ed Entra ID**, **Account computer di AD disabilitato** e **Licenza WatchGuard EPDR liberata** si spuntano da sole ogni ora quando le fonti non vedono più il PC (con il nome o il seriale dell'asset; non quello passato al PC nuovo); l'account AD si controlla solo dopo che la lettura «Account di Active Directory» ha letto gli account computer, prima si spunta a mano con **Fatto a mano**. **Cancellazione** registra come (sovrascrittura, cancellazione crittografica, distruzione fisica, oppure reinstallazione completa: vale solo per il riuso interno) e quando; **Da riassegnare** segna il riuso; **Smaltito RAEE** chiede numero del formulario e data, ed è possibile solo dopo una cancellazione sicura o la distruzione. Quando tutto è a posto la dismissione si chiude da sola: smaltito o cancellato → asset dismesso; riuso → asset in magazzino.
+- **PC riassegnati da reinizializzare**: si registra la data della reinstallazione.
+- **PC senza dotazione minima**: i PC e portatili con almeno un controllo ✕ (gli stessi della scheda).
+- **Asset senza assegnatario**: con la persona che Intune indica; si spuntano e **Assegna come in Intune** li assegna tutti insieme (servono i permessi di modifica di ogni asset).
+- **Persone con più PC Windows attivi**, **Dispositivi Intune fermi** (presenti ma senza sincronizzazione da oltre 30 giorni; quanti da oltre 90), **Dispositivi senza asset del registro** (Intune, WatchGuard, solo report SOC).
+- **PC «in uso» che nessuna fonte vede**: **Segna** con un motivo li toglie dall'elenco come fuori rete per scelta (es. PC OT isolati, MT CN 2716); **Apri** apre la loro dismissione.
+- **Account computer di AD inattivi**: abilitati ma senza accessi da oltre 90 giorni.
+- **Data di acquisto e fine garanzia da completare**: si scrivono solo dati certi (fattura, contratto, portale del produttore).
+
+Le azioni chiedono il permesso di configurazione del SOC e quello di modifica dell'asset; tutto resta nel registro delle attività.
+
+**Alert.** In Impostazioni › «Ciclo di vita dei PC» gli interruttori: **PC gestito da Intune senza WatchGuard EPDR** (acceso), **PC con il disco non cifrato** (spento di serie), **PC con Windows fuori supporto** (acceso), **Dismissione ferma** dopo 30 giorni (acceso, soglia modificabile). Un alert per PC e controllo, che si chiude da solo quando il problema sparisce; uno chiuso a mano non si riapre finché il problema resta.
+
 Un clic sulla riga apre l'anteprima; il nome apre la scheda completa del dispositivo. Le pagine **Backup** e **Vulnerabilità** restano per il lavoro trasversale (job di backup e log, CVE per programma), e ogni dispositivo lì porta alla stessa scheda.
 
 **Dispositivi bloccati dalla policy.** In fondo alla pagina, il riquadro (chiuso, si apre col clic) elenca per PC le chiavette USB e gli altri dispositivi fermati da Endpoint Security negli ultimi 30 giorni: dispositivi bloccati, notifiche, giorni con blocchi, ultima. Non aprono alert, salvo la soglia di Impostazioni › «Meno rumore».

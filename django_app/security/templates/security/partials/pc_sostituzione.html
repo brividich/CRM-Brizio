@@ -36,6 +36,15 @@
         <label class="pcs-field"><span>PC nuovo in uso dal</span>
           <input type="date" name="dal" value="{{ sost.sostituito_il|date:'Y-m-d'|default:'' }}" max="{% now 'Y-m-d' %}">
           <small>Lo storico prima di questa data resta al PC vecchio.</small></label>
+        <fieldset class="pcs-field"><legend>Com'è avvenuta</legend>
+          {% if sost_tipo_motivo %}<small>{{ sost_tipo_motivo }}</small>{% endif %}
+          <label><input type="radio" name="tipo" value="pc_nuovo"{% if sost_tipo == "pc_nuovo" %} checked{% endif %}><span>PC nuovo installato da zero</span></label>
+          <label><input type="radio" name="tipo" value="disco_spostato"{% if sost_tipo == "disco_spostato" %} checked{% endif %}><span>Disco del PC vecchio montato nel PC nuovo (stessa installazione)</span></label>
+          <div class="pcs-sost-sub" data-pcs-tipo="disco_spostato"><label><input type="checkbox" name="disco_da_cancellare" value="1" checked><span>Il disco originale del PC nuovo è stato tolto: apri la sua dismissione (cancellazione dei dati)</span></label></div>
+          <label><input type="radio" name="tipo" value="riassegnato"{% if sost_tipo == "riassegnato" %} checked{% endif %}><span>PC usato prima da un'altra persona</span></label>
+          <div class="pcs-sost-sub" data-pcs-tipo="riassegnato">Reinizializzato il <input type="date" name="reinizializzato_il" max="{% now 'Y-m-d' %}" aria-label="Data della reinizializzazione">
+            <small>IDOR CN 02 §4.3: va reinstallato prima di passare a un'altra persona. Senza data resta tra i PC da reinizializzare.</small></div>
+        </fieldset>
         <fieldset class="pcs-field"><legend>Asset del PC nuovo</legend>
           {% if sost_asset_seriale %}<label><input type="radio" name="nuovo" value="esistente" checked><span><a href="{% url 'assets:asset_view' sost_asset_seriale.pk %}" target="_blank" rel="noopener">#{{ sost_asset_seriale.asset_tag }} {{ sost_asset_seriale.name }}</a>, già nel registro con il seriale {{ sost.seriale_nuovo }}</span></label>
           <input type="hidden" name="asset_nuovo_id" value="{{ sost_asset_seriale.pk }}">{% endif %}
@@ -45,6 +54,8 @@
         <label class="pcs-field"><span>Nome dell'asset del PC nuovo</span>
           <input type="text" name="nome_nuovo" value="{{ sost.host_display|default:sost.host }}" maxlength="255" autocomplete="off">
           <small>{% if sost_asset_seriale and sost_asset_seriale.name|lower != sost.host %}Oggi l'asset #{{ sost_asset_seriale.asset_tag }} si chiama «{{ sost_asset_seriale.name }}»: confermando prende questo nome.{% else %}Di solito è il nome del PC.{% endif %}</small></label>
+        {% if sost_ingresso %}<div class="pcs-field"><span>Dotazione minima del PC nuovo <small>(IDOR CN 02 §5)</small></span>
+          <ul class="pcs-ingresso">{% for v in sost_ingresso %}<li class="{% if v.ok is False %}is-ko{% endif %}"><b>{% if v.ok %}✓{% elif v.ok is False %}✕{% else %}?{% endif %}</b>{{ v.etichetta }}{% if v.testo %}<small>{{ v.testo }}</small>{% endif %}</li>{% endfor %}</ul></div>{% endif %}
         {% if sost_persona %}
         <div class="pcs-field"><span>Assegnatario</span>
           <label><input type="checkbox" name="assegna_a" value="{{ sost_persona.0 }}" checked><span>Assegna l'asset del PC nuovo a <strong>{{ sost_persona.1 }}</strong>, l'utente principale in Intune</span></label>
@@ -53,15 +64,22 @@
         {% if sost.asset_vecchio %}
         <fieldset class="pcs-field"><legend>Asset vecchio #{{ sost.asset_vecchio.asset_tag }} «{{ sost.asset_vecchio.name }}»</legend>
           <label><input type="radio" name="vecchio" value="rinomina"{% if sost.nome_vecchio_ora %} checked{% endif %}><span>Rinominalo<input type="text" name="nome_vecchio" value="{{ sost.nome_vecchio_ora }}" maxlength="255" placeholder="nuovo nome" autocomplete="off" data-pcs-sceglie aria-label="Nuovo nome dell'asset vecchio">e lascialo in uso{% if sost.nome_vecchio_ora %} <small>(è il nome che ha ora)</small>{% endif %}</span></label>
-          <label><input type="radio" name="vecchio" value="dismetti"{% if not sost.nome_vecchio_ora %} checked{% endif %}><span>Segnalo come dismesso</span></label>
+          <label><input type="radio" name="vecchio" value="dismetti"{% if not sost.nome_vecchio_ora %} checked{% endif %}><span>Dismettilo:
+            <select name="destino_vecchio" data-pcs-sceglie aria-label="Destino del PC vecchio">
+              <option value="in_attesa">in CED in attesa di cancellazione dei dati</option>
+              <option value="riuso">da riassegnare previa reinizializzazione</option>
+            </select></span></label>
+          <div class="pcs-sost-sub" data-pcs-tipo="disco_spostato">Con il disco spostato il PC vecchio è un telaio senza dati: niente cancellazione.</div>
           <label><input type="radio" name="vecchio" value="lascia"><span>Lascialo com'è</span></label>
         </fieldset>
         {% endif %}
         <div class="pcs-sost-cosa"><strong>Cosa cambia</strong>
           <ul>
             <li>Scheda SOC, WatchGuard, Intune e indirizzo IP di {{ sost.host_display|default:sost.host }} passano all'asset del PC nuovo.</li>
-            <li>I programmi che il PC nuovo non ha, visti prima della data, restano nello storico dell'asset vecchio.</li>
-            <li>Le CVE ripartono dalla data di sostituzione. Quelle sparite con il cambio di macchina non contano come correzioni.</li>
+            <li data-pcs-tipo="pc_nuovo riassegnato">I programmi che il PC nuovo non ha, visti prima della data, restano nello storico dell'asset vecchio.</li>
+            <li data-pcs-tipo="pc_nuovo riassegnato">Le CVE ripartono dalla data di sostituzione. Quelle sparite con il cambio di macchina non contano come correzioni.</li>
+            <li data-pcs-tipo="disco_spostato">Programmi e CVE seguono il disco: passano all'asset del PC nuovo con le loro date, nessuna CVE conta come corretta.</li>
+            <li>Se dismetti il PC vecchio si apre la sua dismissione in Dispositivi › Ciclo di vita: Intune, AD ed EPDR si spuntano da soli, la cancellazione dei dati e lo smaltimento si registrano lì.</li>
             {% if sost.nome_vecchio_ora %}<li>«{{ sost.nome_vecchio_ora }}» (il PC vecchio) viene collegato al suo asset.</li>{% endif %}
             {% for x in sost_collegate %}{% with c=x.p %}{% if x.specchio %}<li>Scambio di nomi: <strong>{{ c.host_display|default:c.host }}</strong> è il PC vecchio, quindi viene confermata anche la sostituzione al contrario ({{ c.host_display|default:c.host }} passa all'asset #{{ sost.asset_vecchio.asset_tag }}) se il PC nuovo resta sull'asset #{{ sost_asset_seriale.asset_tag }}.</li>
             {% else %}<li>Si chiude anche la proposta di <strong>{{ c.host_display|default:c.host }}</strong>, che riguarda lo stesso cambio{% if c.asset_vecchio_id != sost.asset_vecchio_id %} (se il PC nuovo resta sull'asset #{{ sost_asset_seriale.asset_tag }}){% endif %}: le sue righe ancora sull'asset del PC nuovo tornano da collegare.</li>{% endif %}{% endwith %}{% endfor %}
@@ -87,7 +105,12 @@
   </div>
   <p class="pcs-sost-lead">Lo storico prima del {{ sost.sostituito_il|date:"d/m/Y" }} è del PC vecchio
     {% if sost.asset_vecchio %}(asset <a href="{% url 'assets:asset_view' sost.asset_vecchio.pk %}">#{{ sost.asset_vecchio.asset_tag }} {{ sost.asset_vecchio.name }}</a>){% endif %}{% if sost.nome_vecchio_ora %}, che ora si chiama <a class="pcs-mono" href="{% url 'security:pc_detail' %}?nome={{ sost.nome_vecchio_ora|urlencode }}">{{ sost.nome_vecchio_ora }}</a>{% endif %}.
-    {% if sost.asset_nuovo %}Il PC nuovo è l'asset <a href="{% url 'assets:asset_view' sost.asset_nuovo.pk %}">#{{ sost.asset_nuovo.asset_tag }} {{ sost.asset_nuovo.name }}</a>.{% else %}Il PC nuovo non ha ancora un asset.{% endif %}</p>
+    {% if sost.asset_nuovo %}Il PC nuovo è l'asset <a href="{% url 'assets:asset_view' sost.asset_nuovo.pk %}">#{{ sost.asset_nuovo.asset_tag }} {{ sost.asset_nuovo.name }}</a>.{% else %}Il PC nuovo non ha ancora un asset.{% endif %}
+    {% if sost.tipo %}<br><small>{{ sost.get_tipo_display }}{% if sost.reinizializzato_il %} · reinizializzato il {{ sost.reinizializzato_il|date:"d/m/Y" }}{% endif %}</small>{% endif %}</p>
+  {% if sost.da_reinizializzare %}<p class="pcs-note"><span class="pcs-chip is-warning">Da reinizializzare</span> {{ sost_avviso_intune|default:"Era il PC di un'altra persona e la reinstallazione non è registrata." }} <a href="{% url 'security:pc_ciclo_vita' %}#reinizializzare">Registrala nel Ciclo di vita</a>.</p>{% endif %}
+  {% for d in sost.destini.all %}<p class="pcs-note">Dismissione: {{ d.descrizione }} · <strong>{% if d.chiuso_il %}chiusa il {{ d.chiuso_il|date:"d/m/Y" }}{% else %}{{ d.get_stato_display|lower }}{% endif %}</strong> <a href="{% url 'security:pc_ciclo_vita' %}#dismissioni">Ciclo di vita</a></p>{% endfor %}
+  {% if sost_ingresso %}<div class="pcs-field" style="margin-top:8px"><span>Dotazione minima <small>(IDOR CN 02 §5)</small></span>
+          <ul class="pcs-ingresso">{% for v in sost_ingresso %}<li class="{% if v.ok is False %}is-ko{% endif %}"><b>{% if v.ok %}✓{% elif v.ok is False %}✕{% else %}?{% endif %}</b>{{ v.etichetta }}{% if v.testo %}<small>{{ v.testo }}</small>{% endif %}</li>{% endfor %}</ul></div>{% endif %}
   {% if sost_esito %}<details><summary class="pcs-note">Cosa ha cambiato la conferma</summary>
     <ul class="pcs-sost-prove">{% for etichetta, valore in sost_esito %}<li><b>{{ etichetta }}</b> {{ valore }}</li>{% endfor %}</ul></details>{% endif %}
 </section>
