@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Registro accessi: File degli amministratori e salute della lettura di file, stampe e USB
+
+- **Nuova scheda** «File degli amministratori» (`/soc/registro-log/file-amministratori/`, `registro_log/file_ads.py`, `registro_log/views.py`, template `file_amministratori.html`): accessi ai file degli account privilegiati e degli AdS nominati, sempre consultabili, con riquadri-filtro, filtri, Excel/CSV e consultazioni tracciate. I file delle altre persone restano solo nelle indagini.
+- **«La lettura di file, stampe e USB funziona?»**: per fonte ultima lettura, ultima riga, righe 24 ore/7 giorni, stato; solo numeri. Fonte ferma oltre 72 ore o senza righe → promemoria di Conformità (`registro_log/promemoria.py`). Riepilogo anche in Indagini.
+- Menu SOC (`security/templatetags/security_config_nav.py`, `security_help.py`), stili `registro_log.css` (versione nel link), guide `18_REGISTRO_ACCESSI.md` e `core/guide_moduli/contenuti/security.py`, `docs/moduli/registro_log.md`. Test `registro_log/tests_file_ads.py`. Deploy: nessuna migrazione; collectstatic (CSS del registro).
+
 ### Assenze › Calendario: riquadro «In attesa» e «Solo in attesa» per l'amministrazione
 - `assenze/views/eventi.py`: `_richieste_in_attesa` (solo `view_scope == "all"`), `_come_data`; la view `calendario` passa `attesa`.
 - `assenze/views/richieste.py`: `_load_all_pending(prima_le_vicine=)` e campo `creata_raw`; il conteggio resta `count_all_pending` (stesso numero di Area HR e Segnalazioni «Tutta l'azienda»).

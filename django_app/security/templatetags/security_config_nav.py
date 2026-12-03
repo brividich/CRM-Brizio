@@ -59,6 +59,7 @@ MENU = [
         ("Panoramica", "registro_log", ("registro_log",), False),
         ("Consulta", "registro_log_eventi", ("registro_log_eventi", "registro_log_evento", "registro_log_silenzi",
                                              "registro_log_persona", "registro_log_indagini", "registro_log_indagine"), False),
+        ("File degli amministratori", "registro_log_file_ads", ("registro_log_file_ads",), False),
         ("Report", "registro_log_report", ("registro_log_report",), False),
         ("Conformità", "registro_log_conformita", ("registro_log_conformita", "registro_log_ads", "registro_log_archivio",
                                                    "registro_log_verifica", "registro_log_conservazione"), False),
