@@ -159,6 +159,17 @@ def formazione_integrita(request):
         return _futuri_azione(request)
     if request.method == "POST" and request.POST.get("azione") in ("accorpa_prova", "accorpa"):
         return _accorpa_azione(request)
+    if request.method == "POST" and request.POST.get("azione") == "unisci_qualifiche":
+        from .services import qualifiche_doppie
+
+        r = qualifiche_doppie.unisci(user=request.user)
+        _audit_formazione(request, "integrita_unisci_qualifiche_doppie", r)
+        if r["tolte"]:
+            messages.success(request, f"Qualifiche doppie unite: {r['unite']} gruppi, {r['tolte']} copie tolte "
+                                      f"({r['persone']} persone, scadenze ricalcolate).")
+        else:
+            messages.info(request, "Nessuna qualifica doppia con la stessa data da unire.")
+        return redirect(reverse("anagrafica:formazione_integrita") + "#qualifiche-doppie")
     if request.method == "POST" and request.POST.get("azione") == "ripristina_foto":
         return _ripristina_azione(request)
     if request.method == "POST" and request.POST.get("azione") == "correggi":
@@ -170,6 +181,7 @@ def formazione_integrita(request):
         return redirect("anagrafica:formazione_integrita")
     controlli = fi.controlli_integrita()
     return render(request, "anagrafica/pages/formazione_integrita.html", {
+        "qualifiche_doppie": _qualifiche_doppie(),
         "page_title": "Integrità dati formazione",
         "controlli": controlli,
         "n_anomalie": sum(c.n for c in controlli),
@@ -182,6 +194,25 @@ def formazione_integrita(request):
         "annullati": TrainingEmployeeRecord.tutti.filter(annullato_il__isnull=False)
                      .select_related("corso").order_by("-annullato_il")[:50],
     })
+
+
+def _qualifiche_doppie():
+    """Riquadro «Qualifiche doppie»: copie da unire e gruppi con date diverse, con i nomi."""
+    from .services import qualifiche_doppie
+
+    q = qualifiche_doppie.situazione()
+    ids = {g["legacy_id"] for g in q["da_controllare"]}
+    if ids:
+        from .exports_hr import _nomi_legacy
+
+        try:
+            nomi = _nomi_legacy(ids)
+        except Exception:
+            logger.exception("Qualifiche doppie: nominativi non risolti")
+            nomi = {}
+        for g in q["da_controllare"]:
+            g["nome"] = nomi.get(g["legacy_id"]) or nomi.get(str(g["legacy_id"])) or f"#{g['legacy_id']}"
+    return q
 
 
 def _accorpa_azione(request):

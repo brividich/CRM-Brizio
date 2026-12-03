@@ -664,6 +664,11 @@ GUIDA = {
                     "c'è «attestato», «si attesta», «certifica che», «ha frequentato» o «ha partecipato» e non c'è «registro presenze», "
                     "«foglio firme», «questionario», «test di verifica» o «verbale»; filtro «Riconosciuti dal testo». Per le letture "
                     "vecchie: «Leggi i file «Altro»» nel riquadro sopra i filtri.",
+                    "«Persone non riconosciute»: file raggruppati per nome letto nel file; per ogni gruppo «È un dipendente», "
+                    "«Ex dipendente» (cognome, nome, data di cessazione: entra in anagrafica come cessato, senza account; serve "
+                    "l'amministrazione dell'anagrafica) o «Non è un dipendente» (esclusi). Nelle righe, proposte da confermare: "
+                    "«È COGNOME NOME?» (cognome nel nome del file) e «Il gg/mm/aaaa?» (solo l'anno: date in cui il corso risulta fatto).",
+                    "Sottocartella senza corso nel catalogo: «+ Crea il corso» apre il nuovo corso con il nome della cartella.",
                 ]),
             ],
         },
