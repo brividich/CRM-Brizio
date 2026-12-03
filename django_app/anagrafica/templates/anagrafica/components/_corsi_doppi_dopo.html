@@ -1,0 +1,30 @@
+{% with r=v.r d=v.d %}
+<div class="cdp-num">
+  <span><b>{{ d.spostati|default:0 }}</b> completamenti spostati</span>
+  <span><b>{{ d.annullati|default:0 }}</b> doppi annullati</span>
+  <span><b>{{ r.sessioni_annullate }}</b> edizioni annullate</span>
+  {% if d.attestati %}<span><b>{{ d.attestati }}</b> righe attestati da cartella passano a {{ d.dest }}</span>{% endif %}
+  {% if r.attestati_rivalutati %}<span><b>{{ r.attestati_rivalutati }}</b> righe attestati rivalutate</span>{% endif %}
+</div>
+{% include "anagrafica/components/_corsi_doppi_edizioni.html" with edizioni=d.edizioni prima=False %}
+{% if r.annullati_righe %}
+<details class="cdp-det"{% if r.annullati_righe|length <= 12 %} open{% endif %}><summary>Persone a cui si annulla il completamento doppio ({{ r.annullati_righe|length }})</summary>
+<div class="fmd-tablewrap" data-fm-table-skip="1"><table class="fmd-table cdp-mini">
+  <thead><tr><th>Persona</th><th>Data</th><th>Si annulla in</th><th>Resta in</th></tr></thead>
+  <tbody>{% for x in r.annullati_righe %}<tr>
+    <td><a class="fmd-data-link" href="{% url 'anagrafica:dipendente_libretto_formativo' x.legacy_id %}" target="_blank" rel="noopener">{{ x.nome }}</a></td>
+    <td style="white-space:nowrap;">{{ x.data }}</td>
+    <td style="white-space:nowrap;">{{ x.edizione|default:"—" }}</td>
+    <td style="white-space:nowrap;">{{ x.resta_edizione|default:"—" }}</td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+</details>
+{% else %}
+<p class="fmd-muted cdp-vuoto-mini">Nessun completamento annullato.</p>
+{% endif %}
+{% if r.da_controllare %}
+<div class="cdp-casi"><strong>Da sistemare a mano ({{ r.da_controllare|length }})</strong> — non si toccano:
+  <ul>{% for c in r.da_controllare %}<li><a href="{% url 'anagrafica:dipendente_libretto_formativo' c.legacy_id %}" target="_blank" rel="noopener">{{ c.nome }}</a> · {{ c.date|join:" · " }} · {{ c.cosa }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+{% endwith %}

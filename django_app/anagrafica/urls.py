@@ -40,6 +40,7 @@ from . import views_elenco
 from . import views_account
 from . import views_admin_hub
 from . import views_formazione_integrita
+from . import views_formazione_corsi_doppi
 from . import views_ricerca
 from . import views_organigramma_ufficiale as views_org_uff
 from . import views_organigramma_firma as views_org_firma
@@ -878,6 +879,8 @@ urlpatterns = [
     path("formazione/sessioni/<int:sessione_id>/mod040.pdf", views_formazione_integrita.formazione_sessione_mod040, name="formazione_sessione_mod040"),
     path("formazione/completamenti/<int:record_id>/annulla", views_formazione_integrita.formazione_record_annulla, name="formazione_record_annulla"),
     path("formazione/integrita/", views_formazione_integrita.formazione_integrita, name="formazione_integrita"),
+    path("formazione/corsi-doppi/", views_formazione_corsi_doppi.formazione_corsi_doppi, name="formazione_corsi_doppi"),
+    path("formazione/corsi-doppi/<int:corso_id>/scheda/", views_formazione_corsi_doppi.formazione_corsi_doppi_scheda, name="formazione_corsi_doppi_scheda"),
     path("formazione/guida/", views_formazione_integrita.formazione_guida, name="formazione_guida"),
 
     # ── Formazione HR — Scadenzario ─────────────────────────────────────────
