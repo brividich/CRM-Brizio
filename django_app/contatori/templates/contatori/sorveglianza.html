@@ -2,13 +2,15 @@
 {% block title %}Asset critici · Contatori IT{% endblock %}
 {% block modulo %}{% load contatori_acl %}{% puo_gestire as g %}
 <style>
-.sv-dlg{border:0;border-radius:14px;padding:20px 22px;max-width:560px;width:calc(100% - 32px);box-shadow:0 20px 60px rgba(0,0,0,.35);background:var(--surface,#fff);color:inherit}
+.sv-dlg{position:fixed;inset:0;margin:auto;height:fit-content;max-height:calc(100vh - 40px);overflow:auto;border:0;border-radius:14px;padding:20px 22px;max-width:560px;width:calc(100% - 32px);box-shadow:0 20px 60px rgba(0,0,0,.35);background:var(--surface,#fff);color:inherit}
 .sv-dlg::backdrop{background:rgba(10,20,40,.45)}
 .sv-dlg .form-field{margin-bottom:10px}.sv-dlg .form-field input,.sv-dlg .form-field select{width:100%}
 .sv-griglia{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
 .sv-ctrl{display:inline-flex;gap:4px;flex-wrap:wrap}.sv-ctrl .pill{font-size:.78em}
 .sv-azioni{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .sv-riga-spenta td{opacity:.55}
+.sv-dlg hr{border:0;border-top:1px solid rgba(127,127,127,.25);margin:14px 0}
+.sv-dlg .sv-check{display:flex;gap:8px;align-items:center;margin:4px 0}
 </style>
 <section class="hero"><div class="row"><div><div class="eyebrow">Sorveglianza della rete</div><h1>Asset critici</h1>
   <p class="sub">Ogni {{ intervallo }} minuti ogni asset viene controllato in più modi: ping, porta del servizio, SNMP e porta dello switch. Se non risponde per {{ cfg.soglia }} giri di fila (circa {{ soglia_minuti }} minuti) parte l'avviso: email, notifica nel portale e alert nel SOC.</p></div>
@@ -60,8 +62,8 @@
               <div class="form-field"><label>Giri prima dell'avviso</label><input name="soglia" inputmode="numeric" value="{{ s.soglia|default_if_none:'' }}" placeholder="generale: {{ cfg.soglia }}"></div>
               <div class="form-field"><label>Note</label><input name="note" value="{{ s.note }}" maxlength="255"></div>
             </div>
-            <label><input type="checkbox" name="ping" value="1"{% if s.ping %} checked{% endif %}> Controlla con il ping</label><br>
-            <label><input type="checkbox" name="attivo" value="1"{% if s.attivo %} checked{% endif %}> Sorveglianza attiva</label>
+            <label class="sv-check"><input type="checkbox" name="ping" value="1"{% if s.ping %} checked{% endif %}> Controlla con il ping</label>
+            <label class="sv-check"><input type="checkbox" name="attivo" value="1"{% if s.attivo %} checked{% endif %}> Sorveglianza attiva</label>
             <div class="sv-azioni" style="margin-top:12px"><button type="button" class="btn ghost" data-sv-chiudi>Annulla</button><button class="btn">Salva</button></div>
           </form>
           <hr>
