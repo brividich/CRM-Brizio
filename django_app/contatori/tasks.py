@@ -294,3 +294,13 @@ def run_tabella_mac():
 
         return run()
     return letture.esegui("tabella_mac")
+
+
+def run_sorveglianza():
+    """Giro della sorveglianza degli asset critici (schedule ``contatori_sorveglianza``, ogni 2 minuti)."""
+    from .sorveglianza import giro, guardia
+
+    try:
+        return giro()
+    finally:
+        guardia()  # giri che falliscono a ripetizione: avvisa anche se il cluster è vivo

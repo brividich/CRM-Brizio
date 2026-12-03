@@ -506,6 +506,51 @@ def _evaluate_apparato_raggiungibile(event):
     event.save(update_fields=["decision_trace"])
 
 
+def _evaluate_asset_critico_giu(event):
+    """Asset critico non raggiungibile o in «Attenzione» (``contatori.sorveglianza``): un alert per asset.
+
+    Nasce solo al cambio di stato, dopo la soglia di giri: un alert chiuso a mano non si riapre finché
+    l'asset non torna raggiungibile e ricade.
+    """
+    payload = event.payload or {}
+    trace = {
+        "decision": "alert",
+        "rule": "Asset critico: controlli incrociati (ping, porta TCP, SNMP, porta dello switch) falliti => alert",
+        "asset": payload.get("asset"), "ip": payload.get("ip"), "esito": payload.get("esito"),
+        "controlli": payload.get("controlli"),
+    }
+    _alert_da_evento(event, f"Asset critico {str(payload.get('stato_label') or '').lower()}: {payload.get('asset')} "
+                            f"({payload.get('ip') or 'senza IP'})", event.severity, trace)
+
+
+def _evaluate_asset_critico_su(event):
+    """L'asset critico risponde di nuovo: chiude l'alert (stesso dedup)."""
+    from security.services.auto_resolution import resolve_alert
+
+    alert = _active_alert(event.source, event.dedup_hash)
+    trace = {"decision": "resolved_upstream", "reason": "L'asset critico risponde di nuovo a tutti i controlli"}
+    if alert is not None:
+        resolve_alert(alert, f"Di nuovo raggiungibile: {(event.payload or {}).get('esito', '')}".strip(),
+                      evidence_event=event, rule_code="asset_critico_su")
+        trace["alert_id"] = alert.pk
+    event.decision_trace = trace
+    event.save(update_fields=["decision_trace"])
+
+
+def _evaluate_asset_critico_prova(event):
+    """Prova dell'allarme della sorveglianza: l'alert nasce e si chiude subito, così la catena è dimostrata."""
+    from security.services.auto_resolution import resolve_alert
+
+    payload = event.payload or {}
+    trace = {"decision": "alert", "rule": "Prova dell'allarme della sorveglianza asset critici", "utente": payload.get("utente")}
+    _alert_da_evento(event, f"PROVA allarme asset critici ({payload.get('utente') or 'utente'}): {payload.get('asset')}",
+                     event.severity, trace)
+    alert = _active_alert(event.source, event.dedup_hash)
+    if alert is not None:
+        resolve_alert(alert, "Prova dell'allarme arrivata al SOC: chiusa da sola.", evidence_event=event,
+                      rule_code="asset_critico_prova")
+
+
 def _evaluate_backup_repository_space(event):
     """Repository di Veeam sotto la soglia di spazio libero (``veeam_api``): un alert per repository.
 
@@ -1262,6 +1307,9 @@ _HANDLERS = {
     "pc_ciclo_vita": _evaluate_pc_ciclo_vita,
     "apparato_irraggiungibile": _evaluate_apparato_irraggiungibile,
     "apparato_raggiungibile": _evaluate_apparato_raggiungibile,
+    "asset_critico_giu": _evaluate_asset_critico_giu,
+    "asset_critico_su": _evaluate_asset_critico_su,
+    "asset_critico_prova": _evaluate_asset_critico_prova,
     "backup_repository_space": _evaluate_backup_repository_space,
     "cve_sla_scaduta": _evaluate_cve_sla_scaduta,
     "veeam_malware": _evaluate_veeam_malware,

@@ -9,6 +9,16 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Contatori IT: sorveglianza degli asset critici con controlli incrociati e avviso immediato
+
+- **Nuova pagina «Asset critici»** (`/contatori/asset-critici/`, voce nella barra di Contatori IT; `contatori/views_sorveglianza.py`, template `sorveglianza.html`, rotte in `contatori/urls.py`): telecamere, NVR e ogni altro asset critico controllati ogni 2 minuti con ping (solo risposte con TTL), porta TCP del servizio (es. 554 RTSP), stato SNMP del Monitor (se letto negli ultimi 15 minuti) e `ifOperStatus`/`ifAdminStatus` della porta dello switch (nome della porta o convenzione dell'inventario A0.1.12). Esito «Non raggiungibile» / «Attenzione» / «Raggiungibile»; cambio di stato dopo N giri di fila (predefinito 3, anche per asset), ripristino immediato; switch muto ≠ caduta.
+- **Avvisi 24/7** al cambio di stato (`contatori/sorveglianza.py`): email (destinatari propri, vuoto = cascata del monitoraggio IT), notifica `it_monitoraggio` e evento SOC valutato subito (`asset_critico_giu` / `asset_critico_su` / `asset_critico_prova`, nuovi valutatori in `security/services/rule_engine.py`): un alert per asset, chiuso da solo al ripristino. Manutenzione con scadenza e motivo (storico senza avvisi).
+- **«Da mettere sotto sorveglianza»**: telecamere e NVR in inventario non sorvegliati con IP, switch del Monitor SNMP e porta presi dai punti rete (`assets.services.rete_switch`). Modifica in popup, «Togli» con motivo obbligatorio, «Controlla ora», «Prova l'allarme» (email «[PROVA]», notifica, alert SOC chiuso da solo); ogni azione in `log_action` e nello storico.
+- **Storico e disponibilità**: cadute con durata, ripristini, prove, manutenzioni e modifiche (`EventoSorveglianza`); disponibilità a 30 giorni per asset.
+- **Guardia**: se i giri si fermano per 10 minuti banner rosso ed email «Sorveglianza asset critici FERMA» (una l'ora), poi «ripartita»; comando `sorveglianza_guardia` (anche `--giro`) da pianificare in Windows, indipendente dal qcluster.
+- Schedule `contatori_sorveglianza` ogni 2 minuti (`automazioni/schedules.py`, `contatori/tasks.py`). Migrazioni `contatori 0053` (modelli `SorveglianzaAsset`, `EventoSorveglianza`, `ImpostazioniSorveglianza`) e `0054` (binding ACL: pagina = consultazione, azioni = gestione). Classi di audit in `core/audit_policy.py` e `core/audit_policy_classe_a.py`. Guide: `contatori/guida.py`, `core/guide_moduli/contenuti/contatori.py`; `hub_tools/schema_db.py`; `docs/moduli/contatori.md`, `docs/moduli/security.md`. Test `contatori/tests_sorveglianza.py`.
+- Deploy: migrazioni + «Sincronizza schedule»; poi «Prova l'allarme».
+
 ### Registro accessi: letture sorvegliate, seconda copia oraria, File degli amministratori con stampe/USB e cartelle sensibili
 
 - **«Le letture funzionano?»** in Fonti (`registro_log/letture.py`, `sorgenti/windows.py` `misura_registro`, `raccoglitore.py`, `ciclo.py`, template `fonti.html`): per fonte ultima lettura, righe delle ultime 2 ore contro la settimana prima, ore coperte dal registro Security del server; «Da guardare» se in calo, in ritardo, arretrata o con registro troppo piccolo (con la dimensione consigliata). Diventano promemoria di Conformità (`promemoria.py`).

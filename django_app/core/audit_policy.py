@@ -61,6 +61,7 @@ TECHNICAL_EXCLUDED_MODELS: frozenset[str] = frozenset({
     "anagrafica.attestaticartellariga",   # anteprima di lettura di una cartella: l'esito vero è il completamento (classe A)
     "assets.periodostatomacchina",        # derivato dalle letture MTConnect
     "contatori.macportaswitch",           # ricalcolato a ogni lettura degli switch
+    "contatori.eventosorveglianza",       # è già lo storico della sorveglianza degli asset critici (cadute, prove)
     # v4 (12/11/2026): misurati in produzione nell'ultima settimana, nessuna persona dietro.
     "registro_log.statoraccoglitore",     # battito del raccoglitore (10.000 righe a settimana)
     "contatori.valoresnmp",               # letture SNMP, cancellate a ogni giro (7.700 a settimana)
@@ -130,6 +131,14 @@ METADATA_ONLY_MODELS: frozenset[str] = frozenset({
 IGNORED_FIELDS: dict[str, frozenset[str]] = {
     "automazioni.automationrule": frozenset({"last_run_at", "last_test_at", "updated_at"}),
     "automazioni.managedflow": frozenset({"queued_task_id", "running_until", "lease_token"}),
+    "contatori.sorveglianzaasset": frozenset({
+        # scritti a ogni giro della sorveglianza (contatori/sorveglianza.py)
+        "stato", "stato_dal", "esito_in_corso", "giri_esito", "ultimo_controllo", "ultimo_esito", "porta_if_index",
+        "aggiornato_il",
+    }),
+    "contatori.impostazionisorveglianza": frozenset({
+        "ultimo_giro", "durata_giro_ms", "controllati_ultimo_giro", "guardia_avvisata_il",
+    }),
     "contatori.dispositivosnmp": frozenset({
         # scritti a ogni interrogazione SNMP (contatori/services.py)
         "snmp_stato", "snmp_ultimo_controllo", "snmp_tempo_risposta_ms",

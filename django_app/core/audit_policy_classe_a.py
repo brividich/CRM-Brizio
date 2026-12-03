@@ -49,12 +49,12 @@ BUSINESS_FULL_MODELS: frozenset[str] = frozenset({
     "automazioni.automationcooldowngroup", "automazioni.automationdeliveryendpoint",
     "automazioni.automationtableconfig", "automazioni.dashboardmetricvalue", "automazioni.emailinviata",
     "automazioni.scheduledmailtext", "automazioni.teamswebhookpreset",
-    # contatori (15)
+    # contatori (17)
     "contatori.avvisostampante", "contatori.colonnaprofilosnmp", "contatori.communitysnmp",
     "contatori.discoverysnmp", "contatori.fattura", "contatori.firmwaresnmp", "contatori.impostazionisnmp",
     "contatori.letturaconsumabile", "contatori.letturacontatori", "contatori.letturamensilecontatori",
     "contatori.portaapparato", "contatori.profilosnmp", "contatori.rigafattura", "contatori.sondasnmp",
-    "contatori.sostituzioneconsumabile",
+    "contatori.sostituzioneconsumabile", "contatori.sorveglianzaasset", "contatori.impostazionisorveglianza",
     # assets (83)
     "assets.ambitodhcp", "assets.asset", "assets.assetactionbutton", "assets.assetadministrativedeadline",
     "assets.assetadministrativedeadlinecompletion", "assets.assetadministrativedeadlinecompletionattachment",

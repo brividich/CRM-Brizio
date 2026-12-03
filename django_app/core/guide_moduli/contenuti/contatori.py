@@ -70,6 +70,20 @@ GUIDA = {
                 ]),
             ],
         },
+        {
+            "id": "asset-critici",
+            "titolo": "Sapere subito se una telecamera o un asset critico sparisce dalla rete",
+            "blocchi": [
+                ("passi", [
+                    "Contatori IT → «Asset critici».",
+                    "In «Da mettere sotto sorveglianza» spunta telecamere e NVR (IP, switch e porta arrivano dai punti rete), "
+                    "se vuoi indica la porta TCP 554 e premi «Metti sotto sorveglianza». Altri asset: scrivi il codice asset.",
+                    "In «Avvisi» scrivi chi deve ricevere le email e premi «Prova l'allarme»: deve arrivare l'email «[PROVA]».",
+                ]),
+                ("nota", "Ogni 2 minuti: ping, porta TCP, SNMP e porta dello switch. Dopo 3 giri di fila andati male (circa 6 minuti) "
+                         "partono email, notifica e alert SOC, a qualsiasi ora; al ritorno l'alert si chiude da solo."),
+            ],
+        },
     ],
     "admin": [
         {
@@ -131,8 +145,31 @@ GUIDA = {
                          "quando l'ultima MFC viene letta in ritardo."),
             ],
         },
+        {
+            "id": "sorveglianza-guardia",
+            "titolo": "Sorveglianza degli asset critici: attivazione e guardia",
+            "blocchi": [
+                ("passi", [
+                    "Dopo il deploy: migrazioni e «Sincronizza schedule» (nuova schedule contatori_sorveglianza, ogni 2 minuti).",
+                    "Utilità di pianificazione di Windows, ogni 10 minuti, con l'utente del servizio: "
+                    "python django_app\\manage.py sorveglianza_guardia — avvisa se i giri si fermano anche quando il qcluster è spento.",
+                    "In «Asset critici» → «Avvisi»: destinatari e giri prima dell'avviso; poi «Prova l'allarme».",
+                ]),
+                ("nota", "Il server del portale deve poter fare ping e aprire la porta TCP verso le telecamere; la porta dello switch "
+                         "si legge con le credenziali SNMP dello switch già nel Monitor SNMP."),
+            ],
+        },
     ],
     "problemi": [
+        {
+            "sintomo": "Una telecamera è spenta ma non è arrivato nessun avviso",
+            "perche": "solo gli asset in «Asset critici» sono sorvegliati; senza IP né porta dello switch non si possono controllare, e in manutenzione gli avvisi tacciono.",
+            "fare": [
+                "Controlla che sia nell'elenco, «Sorveglianza attiva», con IP o switch e porta, e non in manutenzione.",
+                "Guarda il banner in alto: se la sorveglianza è ferma, va riacceso il servizio delle attività pianificate.",
+                "Premi «Prova l'allarme» e verifica che l'email arrivi ai destinatari indicati.",
+            ],
+        },
         {
             "sintomo": "«Licenze degli apparati» apriva un elenco più lungo del numero",
             "perche": "l'elenco licenze ora si apre con «Solo licenze degli asset collegati ad apparati attivi», la stessa regola del numero.",
