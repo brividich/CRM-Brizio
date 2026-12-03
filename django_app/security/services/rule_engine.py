@@ -760,8 +760,12 @@ def _evaluate_identita_controllo(event):
         "dettaglio": payload.get("dettaglio"),
     }
     chi = payload.get("titolare") or payload.get("account")
-    _alert_da_evento(event, f"{payload.get('titolo')}: {chi} ({payload.get('sistema')} {payload.get('account')})",
-                     event.severity, trace)
+    if payload.get("account_elenco") is not None:
+        # Alert per ditta: il titolo resta la ditta, gli account cambiano tra una lettura e l'altra.
+        title = f"{payload.get('titolo')}: {chi}"
+    else:
+        title = f"{payload.get('titolo')}: {chi} ({payload.get('sistema')} {payload.get('account')})"
+    _alert_da_evento(event, title, event.severity, trace)
 
 
 def _evaluate_entra_audit(event):

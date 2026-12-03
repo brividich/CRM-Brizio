@@ -1,0 +1,52 @@
+{% extends "security/_base_soc.html" %}
+
+{% block title %}Non segnalati | Account e titolari | Security Center AI{% endblock %}
+{% block page_marker %}Persone{% endblock %}
+{% block page_title %}Account e titolari{% endblock %}
+
+{% block soc_content %}
+<section class="sec-panel">
+  <div class="sec-chip-row" aria-label="Da sistemare">
+    <a class="sec-chip" href="{% url 'security:identita_account' %}">Tutti gli account</a>
+    {% for c in controlli %}
+      <a class="sec-chip{% if not c.count %} is-empty{% endif %}" href="{% url 'security:identita_account' %}?c={{ c.code }}">{{ c.label }} <strong{% if c.count and c.tono == 'critical' %} class="sec-badge high"{% elif c.count and c.tono == 'warning' %} class="sec-badge warning"{% endif %}>{{ c.count }}</strong></a>
+    {% endfor %}
+    <a class="sec-chip is-active" href="?c=silenziati" aria-current="true">Non segnalati <strong>{{ n_silenziati }}</strong></a>
+  </div>
+  <p class="sec-muted sec-small" style="margin:8px 0 0">Voci tolte dai controlli con «Non segnalare più»: non aprono alert e non contano. Scadute o riattivate, se il problema c'è ancora tornano alla prossima lettura. Sono anche in <a href="{% url 'security:suppressions' %}">Soppressioni</a>, con il promemoria prima della scadenza; ogni scelta resta nell'audit.</p>
+</section>
+
+<section class="sec-panel" style="margin-top:12px">
+  {% if can_manage %}
+  <form method="post" action="{% url 'security:identita_account' %}" id="silenzi-bulk" data-bulk>
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <div class="sec-bulk-bar">
+      <span class="sec-bulk-count"><strong data-bulk-count>0</strong> selezionati</span>
+      <label class="sec-small">Motivo <input type="text" name="motivo" maxlength="500" placeholder="es. contratto scaduto, va ricontrollato" style="min-width:260px"></label>
+      <button type="submit" name="azione" value="riattiva" class="sec-button sec-button-primary" data-bulk-go disabled>Segnala di nuovo</button>
+    </div>
+  </form>
+  {% endif %}
+  <div class="sec-table-wrap">
+    <table class="sec-table">
+      <thead><tr>{% if can_manage %}<th class="sec-check-col"><input type="checkbox" data-bulk-all form="silenzi-bulk" aria-label="Seleziona tutti"></th>{% endif %}<th>Controllo</th><th>Voce</th><th>Motivo</th><th>Da chi</th><th>Fino al</th><th>Oggi copre</th></tr></thead>
+      <tbody>
+      {% for g in gruppi %}
+        <tr>
+          {% if can_manage %}<td class="sec-check-col"><input type="checkbox" name="regole" value="{{ g.regola.pk }}" form="silenzi-bulk" class="sec-bulk-item" aria-label="Seleziona {{ g.regola.name }}"></td>{% endif %}
+          <td>{{ g.controllo }}</td>
+          <td class="sec-title-cell"><strong>{{ g.voce }}</strong></td>
+          <td>{{ g.regola.reason }}</td>
+          <td class="sec-nowrap">{{ g.regola.owner|default:"—" }}<small class="sec-muted" style="display:block">{{ g.regola.created_at|date:"d/m/Y H:i" }}</small></td>
+          <td class="sec-nowrap">{{ g.regola.expires_at|date:"d/m/Y"|default:"senza scadenza" }}</td>
+          <td>{% for v in g.voci %}<a href="{% url 'security:identita_pannello' %}?riga={{ v.riga.pk }}" data-preview="{% url 'security:identita_pannello' %}?riga={{ v.riga.pk }}">{{ v.riga.get_tipo_display }} {{ v.riga.nome|default:v.riga.chiave }}</a><small class="sec-muted" style="display:block">{{ v.dettaglio }}</small>{% empty %}<span class="sec-muted">niente: il problema oggi non c'è</span>{% endfor %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7" class="sec-empty">Nessuna voce non segnalata.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

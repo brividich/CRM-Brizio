@@ -386,7 +386,9 @@ SECTIONS = [
         "title": "Registro identità (di chi è ogni account)",
         "intro": "Ogni notte alle 05:50 la lettura «Registro identità» abbina gli account di Active Directory, Microsoft 365, "
                  "VPN, portale e badge al loro titolare: un dipendente, un fornitore o un servizio. Le proposte e gli account "
-                 "senza titolare si sistemano in SOC › Persone › Account e titolari. Qui sotto gli alert che nascono dai controlli.",
+                 "senza titolare si sistemano in SOC › Persone › Account e titolari. Qui sotto gli alert che nascono dai controlli: "
+                 "uno per account, uno per ditta per i fornitori. Un alert chiuso a mano non si riapre finché il problema resta lo stesso; "
+                 "«Non segnalare più» nel registro lo spegne con motivo e scadenza (lo trovi anche in Soppressioni).",
         "channels_optional": True,
         "options": [
             Option("identita.alert.cessati", True, "Ex dipendente che usa ancora VPN, portale o badge",
@@ -397,6 +399,9 @@ SECTIONS = [
                    "Account di una ditta usato dopo la scadenza del contratto, con la ditta disattivata o senza nessun contratto registrato."),
             Option("identita.giorni_recenti", 30, "Accessi recenti", "Quanti giorni indietro guardano i controlli.",
                    "int", min_value=1, max_value=365, unit="giorni"),
+            Option("identita.portale_inattivi_giorni", 90, "Utenti del portale senza accessi",
+                   "Attivi ma senza accessi da questi giorni (o mai entrati): compaiono nel controllo «Utenti del portale senza accessi», senza alert.",
+                   "int", min_value=7, max_value=730, unit="giorni"),
         ],
     },
     {

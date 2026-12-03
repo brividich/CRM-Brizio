@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC › Account e titolari: alert del registro gestibili, «Non segnalare più», utenti del portale senza accessi
+- `security/services/identita.py`: alert del controllo fornitori **uno per ditta** (`CONTROLLI_PER_DITTA`, payload con `account_elenco`); `segnala` rispetta le chiusure a mano (risolto, non rilevante, rischio accettato, falso positivo) finché il problema resta lo stesso e riapre solo dopo che è sparito (`FINE_EPISODIO` nel `decision_trace`); `riallinea()` chiude subito gli alert superati dopo una scelta a mano; «Non segnalare più» (`non_segnalare`, `silenzi_attivi`) come soppressione del SOC (`event_type` `identita_controllo`, motivo, scadenza facoltativa, revoca con motivo) che chiude l'alert aperto come «Rischio accettato»; nuovo controllo `portale_inattivi` (attivi senza accessi da N giorni o mai entrati, esclusi i creati da meno); `alert_delle_righe` per la colonna Alert.
+- `security/services/soc_settings.py`: `identita.portale_inattivi_giorni` (90) e testo del gruppo Registro identità.
+- `security/views_identita.py`: azioni `silenzia` e `riattiva` con audit (`non_segnalare`, `riattiva_segnalazione`), riallineamento degli alert dopo conferma/assegna/servizio/nessuno/torna automatico (anche dal pannello), vista `?c=silenziati`.
+- `security/templates/security/persone/identita.html` (chip «Non segnalati», barra «Non segnalare più» con motivo e data, colonna Alert) e nuovo `identita_silenziati.html`.
+- Guide: `security/guide/20_PERSONE.md`, `core/guide_moduli/contenuti/security.py`; scheda `docs/moduli/security.md`. Test `security/tests/test_identita.py` (`GestioneAlertTests`).
+
 ### Registro accessi: File degli amministratori e salute della lettura di file, stampe e USB
 
 - **Nuova scheda** «File degli amministratori» (`/soc/registro-log/file-amministratori/`, `registro_log/file_ads.py`, `registro_log/views.py`, template `file_amministratori.html`): accessi ai file degli account privilegiati e degli AdS nominati, sempre consultabili, con riquadri-filtro, filtri, Excel/CSV e consultazioni tracciate. I file delle altre persone restano solo nelle indagini.

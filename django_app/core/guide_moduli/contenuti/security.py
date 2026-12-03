@@ -370,7 +370,16 @@ GUIDA = {
                 ]),
                 ("p", "I controlli in cima: ex dipendenti con account attivi o usati, account di fornitori con contratto scaduto o senza "
                       "contratto, utenti VPN senza titolare, conflitti, proposte, senza titolare. I primi tre aprono anche un alert "
-                      "(si spengono in Impostazioni › Registro identità, con la finestra in giorni). Excel, PDF e CSV della vista."),
+                      "(si spengono in Impostazioni › Registro identità, con la finestra in giorni): uno per account, uno per ditta per i "
+                      "fornitori. «Utenti del portale senza accessi» elenca gli attivi senza accessi da 90 giorni (o mai entrati), senza alert. "
+                      "Excel, PDF e CSV della vista."),
+                ("def", [
+                    ("Alert chiuso a mano", "non si riapre finché il problema resta lo stesso; se sparisce e poi torna nasce un alert nuovo."),
+                    ("Scelta a mano nel registro", "conferma, titolare, servizio, nessuno: gli alert che non valgono più si chiudono subito, con il motivo."),
+                    ("Non segnalare più", "dentro un controllo, sulle righe scelte: motivo obbligatorio, data «Fino al» facoltativa. Toglie la voce dal "
+                                          "controllo e chiude l'alert come «Rischio accettato»; per i fornitori vale per tutta la ditta. "
+                                          "Le voci stanno in «Non segnalati» (e in Soppressioni) e tornano con «Segnala di nuovo», con motivo."),
+                ]),
                 ("passi", [
                     "Clic su una riga: pannello con il titolare, gli altri suoi account e, per chi configura il SOC, «Salva il titolare».",
                     "La scelta su un account AD o Microsoft 365 vale anche in Utenti e Account AD; «Torna automatico» la annulla.",
