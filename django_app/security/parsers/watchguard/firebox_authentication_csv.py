@@ -22,7 +22,8 @@ def classify_kind(method, reason=""):
         return KIND_VPN
     if "firewall" in text:
         return KIND_FIREWALL
-    if "guest" in text or "portal" in text:
+    if "guest" in text or "portal" in text or "hotspot" in text:
+        # «Hotspot» è il Wi-Fi ospiti del Firebox: non è un accesso VPN.
         return KIND_GUEST
     return KIND_OTHER
 

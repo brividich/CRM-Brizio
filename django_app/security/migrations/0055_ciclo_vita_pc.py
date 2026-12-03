@@ -9,7 +9,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('assets', '0180_mac_rete_presenza_switch'),
-        ('security', '0053_sostituzione_pc'),
+        ('security', '0054_hotspot_ospiti'),
     ]
 
     operations = [

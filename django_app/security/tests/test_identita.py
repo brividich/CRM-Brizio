@@ -382,3 +382,56 @@ class GestioneAlertTests(PagineTests):
         self.assertEqual(voci.get(f"u{u.pk}"), "mai entrato nel portale")
         resp = self.client.get(reverse("security:identita_account") + "?c=portale_inattivi")
         self.assertContains(resp, "u.sint@esempio.invalid")
+
+
+class ProposteTests(_Dati):
+    """Proposte da confermare quando manca una chiave certa. Dati sintetici."""
+
+    def test_account_ad_di_sistema_e_password_che_non_scade(self):
+        AccountAD.objects.create(sam="SM_4f3a9b2c1d", tipo=AccountAD.TIPO_SCONOSCIUTO)
+        AccountAD.objects.create(sam="xqzw", password_non_scade=True, tipo=AccountAD.TIPO_SCONOSCIUTO)
+        self._aggiorna()
+        for sam, parola in (("sm_4f3a9b2c1d", "sistema"), ("xqzw", "password")):
+            r = self._riga("ad", sam)
+            self.assertEqual((r.stato, r.titolare), (IdentitaAccount.STATO_PROPOSTO, IdentitaAccount.TITOLARE_SERVIZIO))
+            self.assertIn(parola, r.motivo)
+
+    def test_account_amministrativo_di_una_persona(self):
+        AccountAD.objects.create(sam="adm.msintetico", tipo=AccountAD.TIPO_SCONOSCIUTO)
+        self._aggiorna()
+        r = self._riga("ad", "adm.msintetico")
+        self.assertEqual((r.stato, r.anagrafica_id), (IdentitaAccount.STATO_PROPOSTO, self.mario.pk))
+        self.assertIn("amministrativo", r.motivo)
+
+    def test_casella_senza_licenza_e_ospite_di_ditta_simile(self):
+        UtenteM365.objects.create(entra_id="c1", nome="Ufficio Tecnico", upn="uff.tecnico@esempio.invalid", licenze=[])
+        Fornitore.objects.create(ragione_sociale="Meccanotest Srl")
+        UtenteM365.objects.create(entra_id="g2", nome="Ospite", upn="anna_meccanotest.invalid#EXT#@tenant.invalid",
+                                  email="anna@meccanotest.invalid", ospite=True, tipo=UtenteM365.TIPO_ESTERNO)
+        self._aggiorna()
+        c = self._riga("m365", "uff.tecnico@esempio.invalid")
+        self.assertEqual((c.stato, c.titolare), (IdentitaAccount.STATO_PROPOSTO, IdentitaAccount.TITOLARE_SERVIZIO))
+        g = IdentitaAccount.objects.get(tipo="m365", chiave__startswith="anna_meccanotest")
+        self.assertEqual((g.stato, g.titolare), (IdentitaAccount.STATO_PROPOSTO, IdentitaAccount.TITOLARE_FORNITORE))
+        self.assertIn("somiglia", g.motivo)
+
+    def test_vpn_nome_del_tecnico_e_solo_chi_e_entrato(self):
+        _vpn(self.source, "tecnico-sint", giorni_fa=2)
+        _vpn(self.source, "solo.tentativi", giorni_fa=2, action=SecurityVpnAccess.ACTION_DENIED)
+        SecurityVpnAccess.objects.create(source=self.source, action=SecurityVpnAccess.ACTION_ALLOWED, username="cn-ospite1",
+                                         login_at=timezone.now(), kind="other", method="Hotspot", dedup_hash="hot-1")
+        self._aggiorna()
+        r = self._riga("vpn", "tecnico-sint")
+        self.assertEqual((r.stato, r.tecnico_id), (IdentitaAccount.STATO_PROPOSTO, self.tecnico.pk))
+        self.assertFalse(IdentitaAccount.objects.filter(tipo="vpn", chiave__in=["solo.tentativi", "cn-ospite1"]).exists())
+
+    def test_utente_portale_per_nome(self):
+        u = UtenteLegacy.objects.create(nome="Mario Sintetico", email="m.sintetico", password="*AD_MANAGED*", attivo=True)
+        self._aggiorna()
+        r = self._riga("portale", f"u{u.pk}")
+        self.assertEqual((r.stato, r.anagrafica_id), (IdentitaAccount.STATO_PROPOSTO, self.mario.pk))
+
+    def test_hotspot_e_ospite_nel_parser(self):
+        from security.parsers.watchguard.firebox_authentication_csv import classify_kind
+
+        self.assertEqual(classify_kind("Hotspot"), "guest")

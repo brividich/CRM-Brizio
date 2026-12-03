@@ -22,6 +22,7 @@
     </div>
     <div class="smo-filtri">
       <select name="tipo" aria-label="Tipo"><option value="">Ogni tipo</option>{% for v, l in tipi %}<option value="{{ v }}"{% if tipo == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      <label class="smo-check" title="Modulo Rev. 3 senza firma del CQU secondo l'AI: trascritte entrano nelle code del portale"><input type="checkbox" name="aperte" value="1"{% if aperte %} checked{% endif %}> Solo aperte sulla carta <span class="smo-conta">{{ n_aperte }}</span></label>
       <button class="tk2-btn tk2-btn-sm tk2-btn-dark" type="submit" name="vista" value="{{ vista }}">Filtra</button>
       <a class="tk2-btn tk2-btn-sm" href="{% url 'smo:archivio' %}">Togli filtri</a>
     </div>
@@ -30,7 +31,7 @@
     {{ totale }} file{% if q %} con «{{ q }}»{% endif %} · {{ n_pn }} P/N in tutto. Fonte: <code>{{ radice|default:"cartella non impostata" }}</code>, cartelle <code>&lt;P/N&gt;\SMO</code> e file <code>&lt;P/N&gt;_SMO</code>.
     {% if imp.archivio_letto_il %}Letto il {{ imp.archivio_letto_il|date:"d/m/Y H:i" }}.{% else %}Non ancora letto.{% endif %}
     P/N e programma vengono dalla cartella e dal nome del file; la data è quella del file sulla share, non della SMO.
-    {% if vista == 'trascrivere' %}<br>«Trascrivi» apre il PDF accanto al modulo: l'AI propone i campi scritti a mano, chi trascrive li controlla e salva una SMO del portale. Prima quelle con la proposta pronta.
+    {% if vista == 'trascrivere' %}<br>«Trascrivi» apre il PDF accanto al modulo: l'AI propone i campi scritti a mano, chi trascrive li controlla e salva una SMO del portale. Prima quelle con la proposta pronta e, tra queste, le aperte sulla carta (Rev. 3 senza firma del CQU secondo l'AI), che trascritte entrano nelle code del portale.
     {% elif vista == 'controllare' %}<br>Qui i file con qualcosa che non si ricava con certezza, con il motivo, e quelli non più presenti nella cartella.{% endif %}
   </div>
 
@@ -44,6 +45,9 @@
       <div style="min-width:0">
         {% if s.presente %}<a href="{% url 'smo:archivio_file' s.pk %}" target="_blank" rel="noopener">{{ s.nome_file }}</a>{% else %}<span>{{ s.nome_file }}</span>{% endif %}
         <div class="tk2-sub">{{ s.get_tipo_display }}</div>
+        {% if s.aperta_carta and not s.scheda %}<span class="smo-tag-aperta" title="Rev. 3 senza firma del CQU secondo l'AI">aperta sulla carta</span>{% endif %}
+        {% if s.doppione_di %}<span class="smo-tag-doppio" title="Altri file da trascrivere con lo stesso P/N e programma: seconda scansione, retro o un'altra SMO sullo stesso programma">possibile doppione ({{ s.doppione_di }} file)</span>{% endif %}
+        {% if s.ai_vuota %}<span class="smo-tag-doppio" title="L'AI non ha letto né articolo, né denominazione, né il testo">l'AI non ha letto quasi niente: guarda il PDF</span>{% endif %}
         {% if s.estratto_ai %}<div class="smo-estratto-ai"><span class="smo-tag-ai" title="Letto dall'AI dalla scansione: va confrontato con il PDF">letto dall'AI, non controllato</span> {{ s.estratto_ai }}</div>{% endif %}
         {% if vista == 'controllare' %}
           {% if not s.presente %}<div class="smo-late">Il file non c'è più nella cartella.</div>{% endif %}

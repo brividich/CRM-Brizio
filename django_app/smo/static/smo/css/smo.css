@@ -296,3 +296,9 @@ body.theme-dark i.smo-da-dubbio, body.theme-dark .smo-form .smo-da-dubbio { back
 .smo-simbolo { min-width: 30px; height: 28px; padding: 0 6px; font: 16px/1 "Segoe UI Symbol", "Segoe UI", "DejaVu Sans", sans-serif; background: var(--tk2-bg, #f5f7fa); border: 1px solid var(--tk2-border, #d9dee5); border-radius: 6px; cursor: pointer; }
 .smo-simbolo:hover, .smo-simbolo:focus-visible { border-color: var(--tk2-accent, #1f6feb); }
 .smo-simboli-n { font-size: 12px; color: var(--tk2-muted, #667085); margin-left: 6px; }
+
+/* Archivio cartaceo: etichette nella riga (aperta sulla carta, possibile doppione, proposta vuota) */
+.smo-tag-aperta, .smo-tag-doppio { display:inline-block; margin:3px 4px 0 0; padding:0 6px; border-radius:6px; font-size:11px; font-weight:600; }
+.smo-tag-aperta { background:#e8f1ff; color:#1d4ed8; }
+.smo-tag-doppio { background:#f2f4f7; color:#475467; }
+.smo-check { display:inline-flex; align-items:center; gap:6px; font-size:13px; }

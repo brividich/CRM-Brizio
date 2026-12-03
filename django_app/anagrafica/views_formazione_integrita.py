@@ -159,6 +159,13 @@ def formazione_integrita(request):
         return _futuri_azione(request)
     if request.method == "POST" and request.POST.get("azione") in ("accorpa_prova", "accorpa", "ripristina_foto"):
         return redirect("anagrafica:formazione_corsi_doppi")  # i corsi doppi si decidono riga per riga
+    if request.method == "POST":
+        from .services.qualifiche_doppie import TIPO_FOTO
+        from .views_formazione_foto import azione_ripristino
+
+        risposta = azione_ripristino(request, reverse("anagrafica:formazione_integrita") + "#foto", TIPO_FOTO)
+        if risposta is not None:
+            return risposta
     if request.method == "POST" and request.POST.get("azione") == "unisci_qualifiche":
         from .services import qualifiche_doppie
 
@@ -180,6 +187,7 @@ def formazione_integrita(request):
     controlli = fi.controlli_integrita()
     return render(request, "anagrafica/pages/formazione_integrita.html", {
         "qualifiche_doppie": _qualifiche_doppie(),
+        **_foto_qualifiche(request),
         "page_title": "Integrità dati formazione",
         "controlli": controlli,
         "n_anomalie": sum(c.n for c in controlli),
@@ -189,6 +197,13 @@ def formazione_integrita(request):
         "annullati": TrainingEmployeeRecord.tutti.filter(annullato_il__isnull=False)
                      .select_related("corso").order_by("-annullato_il")[:50],
     })
+
+
+def _foto_qualifiche(request) -> dict:
+    from .services.qualifiche_doppie import TIPO_FOTO
+    from .views_formazione_foto import contesto_foto
+
+    return contesto_foto(request, TIPO_FOTO)
 
 
 def _qualifiche_doppie():

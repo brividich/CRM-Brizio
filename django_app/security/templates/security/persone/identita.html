@@ -32,7 +32,7 @@
   {% endif %}
   <p class="sec-muted sec-small" style="margin:8px 0 0">
     {% if controllo %}{{ totale }} account in questo controllo.{% else %}{% if totale > righe_max %}Primi {{ righe_max }} account su {{ totale }}: restringi con i filtri.{% else %}{{ totale }} account{% if filtri.presenti %}, solo quelli ancora presenti nei sistemi{% endif %}.{% endif %}{% endif %}
-    Utenti VPN dell'ultimo anno (esclusi i login «Firewall»), badge con timbrature negli ultimi 120 giorni; i controlli guardano gli accessi degli ultimi {{ giorni_recenti }} giorni{% if controllo == "portale_inattivi" %}, gli utenti del portale senza accessi da {{ giorni_portale }} giorni (esclusi quelli creati da meno){% endif %}.
+    Utenti VPN entrati almeno una volta nell'ultimo anno (esclusi i login «Firewall» e l'hotspot Wi-Fi ospiti), badge con timbrature negli ultimi 120 giorni; i controlli guardano gli accessi degli ultimi {{ giorni_recenti }} giorni{% if controllo == "portale_inattivi" %}, gli utenti del portale senza accessi da {{ giorni_portale }} giorni (esclusi quelli creati da meno){% endif %}.
     {% if per_ditta %}Un alert per ditta, con tutti i suoi account.{% endif %}
     Lettura ogni notte alle 05:50{% if lettura %}: ultima il {{ lettura.finita_il|date:"d/m/Y H:i" }}{% endif %}{% if in_corso %} · <strong>lettura in corso</strong>{% endif %}.
   </p>
@@ -87,6 +87,6 @@
       </tbody>
     </table>
   </div>
-  <p class="sec-muted sec-small" style="margin-top:10px">Clic su una riga: il pannello con il titolare, gli altri suoi account e, per chi configura il SOC, la scelta del titolare. «Abbinato in automatico»: chiave certa (stesso indirizzo, login, email del tecnico, dominio della ditta, codice fiscale del badge). «Proposta da confermare»: solo un indizio. La conferma su un account AD o Microsoft 365 vale anche nelle pagine Utenti e Account AD.</p>
+  <p class="sec-muted sec-small" style="margin-top:10px">Clic su una riga: il pannello con il titolare, gli altri suoi account e, per chi configura il SOC, la scelta del titolare. «Abbinato in automatico»: chiave certa (stesso indirizzo, login, email del tecnico, dominio della ditta, codice fiscale del badge). «Proposta da confermare»: solo un indizio, scritto sotto lo stato (nome e cognome nel login, account amministrativo «adm.», account di sistema, password che non scade, casella senza licenza, nome da ufficio, dominio simile a una ditta, nome del tecnico): selezionale e «Conferma il titolare proposto». La conferma su un account AD o Microsoft 365 vale anche nelle pagine Utenti e Account AD.</p>
 </section>
 {% endblock %}

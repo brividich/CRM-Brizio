@@ -174,7 +174,7 @@ SEZIONI: list[dict] = [
         "blocchi": [
             ("p", "Archivio cartaceo › «Da trascrivere» › «Trascrivi»: a sinistra la scansione, a destra il modulo. I campi "
                   "verdi vengono dalla cartella e dal nome del file (certi), i gialli sono la proposta dell'AI, gli arancioni "
-                  "quelli di cui l'AI stessa non è sicura. Confronta ogni campo con il PDF, correggi, lascia vuoto quello che "
+                  "quelli da controllare per primi (l'AI non è sicura, una data dell'esecutore o del CQU viene prima di quella del redattore, o il programma non è nel nome del file e lo dice solo l'AI). Confronta ogni campo con il PDF, correggi, lascia vuoto quello che "
                   "non si legge, spunta «Ho confrontato ogni campo con la scansione» e salva. La barra «Simboli» in alto (Ø ± ° ⊥ ∥ ⌖ ◎ ⏥ "
                   "e gli altri simboli di tolleranza geometrica e finitura) inserisce il simbolo nel campo dove stai "
                   "scrivendo; c'è anche in «+ Nuova SMO»."),
@@ -182,7 +182,11 @@ SEZIONI: list[dict] = [
                   "scelto: Chiusa (c'è la firma del CQU), Da verificare (eseguita, manca il CQU: entra nella coda del CQU) o "
                   "Da eseguire (manca l'esecutore: entra nella coda di chi esegue). Non parte nessun avviso. Da lì si cerca "
                   "come le altre SMO: elenco, Ctrl+K, scheda del P/N, assistente AI."),
-            ("p", "«Salva e passa alla prossima» apre la scheda successiva (prima lo stesso P/N). «Non da trascrivere» toglie "
+            ("p", "«Salva e passa alla prossima» apre la scheda successiva (prima lo stesso P/N). In «Da trascrivere» vengono prima le schede con la proposta pronta e, tra "
+                  "queste, quelle «aperte sulla carta» (modulo Rev. 3 senza firma del CQU secondo l'AI), che trascritte entrano "
+                  "nelle code del portale; il filtro «Solo aperte sulla carta» mostra solo quelle. «Possibile doppione» segna "
+                  "più file con lo stesso P/N e programma (seconda scansione, retro o un'altra SMO sullo stesso programma); "
+                  "«l'AI non ha letto quasi niente» chiede di guardare il PDF. «Non da trascrivere» toglie "
                   "dall'elenco un file che non è una SMO, un doppione o una scansione illeggibile, con il motivo. Dalla SMO "
                   "trascritta, «Correggi la trascrizione» riapre il modulo: la correzione resta nella cronologia."),
             ("p", "La proposta la fa un modello di visione sul server AI interno (le scansioni non escono dall'azienda): "
@@ -192,7 +196,8 @@ SEZIONI: list[dict] = [
                   "non è mai un dato: sbaglia soprattutto correzioni a mano e cifre poco chiare. Riconosce il modulo Rev. 3, "
                   "il vecchio Rev. 2 (orizzontale, con il cliente), che raddrizza prima di leggerlo, e il Rev. 1 (P/N in "
                   "«Dis. partic.»). Il P/N resta quello della cartella: l'avviso «l'AI legge un altro articolo» compare "
-                  "solo se quello letto è diverso per più di due caratteri (una cifra letta male non conta). I simboli tecnici li riporta con il loro carattere: il diametro "
+                  "solo se quello letto è diverso per più di due caratteri (una cifra letta male non conta); quello sul "
+                  "programma solo oltre tre caratteri e se uno non contiene l'altro (R0 letto P0 o RO non conta). I simboli tecnici li riporta con il loro carattere: il diametro "
                   "sempre Ø (anche se scritto φ o ⌀), «+/-» come ±, e i simboli di tolleranza geometrica; il PDF della "
                   "SMO li stampa tutti."),
         ],
