@@ -489,6 +489,11 @@ GUIDA = {
                     "Ricevuta settimanale: Fonti › Impostazioni › «Ricevuta settimanale dei sigilli a» (direzione, DPO, RDD). Parte il lunedì "
                     "alle 07:00 (schedule registro_log_ricevuta) e comprende anche i sigilli nati in ritardo; gli indirizzi degli "
                     "amministratori di sistema, anche la loro casella personale, vengono rifiutati.",
+                    "File degli amministratori (Registro accessi): accessi ai file di account privilegiati e amministratori di "
+                    "sistema nominati, sempre consultabili (provvedimento AdS), con filtri, Excel/CSV e consultazioni tracciate; "
+                    "i file delle altre persone restano solo nelle indagini. In testa «La lettura di file, stampe e USB funziona?»: "
+                    "per fonte ultima lettura, ultima riga, righe 24 ore e 7 giorni (solo numeri); oltre 72 ore senza righe nasce un "
+                    "promemoria di Conformità.",
                     "Promemoria di Conformità: i punti di «Il registro è a norma?» che restano rossi diventano un alert nel SOC (si chiude "
                     "da solo quando il punto torna verde), una mail ai canali di Impostazioni › Avvisi e automatismi › «Registro accessi: "
                     "promemoria di Conformità» e una voce in «Le mie attività» di chi configura il SOC. Partono dopo: "

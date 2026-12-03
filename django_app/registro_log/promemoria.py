@@ -11,6 +11,9 @@ Un punto diventa promemoria quando è rosso da almeno ``SOGLIE[codice]`` giorni 
 una volta l'ora dentro il ciclo del registro (:func:`registro_log.ciclo.esegui`); l'esito resta in ``SiteConfig`` così
 «Le mie attività» lo legge senza ricalcolare.
 
+In più: una voce per fonte la cui lettura di file, stampe o USB non porta righe da oltre ``file_ads.ORE_SILENZIO``
+ore (pagina File degli amministratori › «La lettura di file, stampe e USB funziona?»).
+
 Fuori di proposito: «Raccolta attiva» e «Archivio integro» hanno già i loro alert (interruttore «Raccolta interrotta o
 archivio non integro»); «Sigilli con chiave» e «Verifica annuale» partono subito.
 """
@@ -41,7 +44,7 @@ SOGLIE = {
 }
 # Gravità dell'alert per punto: nessuno è un attacco, sono adempimenti.
 GRAVITA = {"chiave": "high", "copia": "medium", "fonti": "medium", "ricevuta": "medium", "ads": "medium",
-           "verifica": "medium", "ads_revisione": "low"}
+           "verifica": "medium", "ads_revisione": "low", "riservati": "medium"}
 
 
 def _oggi() -> date:
@@ -90,6 +93,21 @@ def calcola(oggi: date | None = None, semaforo: dict | None = None, rossi_dal: d
         if oggi >= scadenza:
             voci.append({"codice": codice, "titolo": c["titolo"], "nota": c["nota"], "url": c["prova"],
                          "dal": dal.isoformat(), "scadenza": scadenza.isoformat(), "gravita": GRAVITA[codice]})
+    # Lettura di file, stampe e USB ferma (soglia di silenzio in file_ads.ORE_SILENZIO): una voce per fonte.
+    try:
+        from . import file_ads
+
+        ferme = file_ads.da_sistemare()
+    except Exception:  # noqa: BLE001 - un promemoria in meno, mai il giro intero
+        logger.exception("Promemoria: salute della lettura di file, stampe e USB non calcolata")
+        ferme = []
+    for r in ferme:
+        codice = f"riservati_{r['fonte'].pk}"
+        dal = date.fromisoformat(precedenti.get(codice) or oggi.isoformat())
+        rossi[codice] = dal.isoformat()
+        voci.append({"codice": codice, "titolo": f"Lettura di {', '.join(r['accesi']).lower()} ferma: {r['nome']}",
+                     "nota": r["frase"], "url": stato._url("registro_log_file_ads", "salute"),
+                     "dal": dal.isoformat(), "scadenza": dal.isoformat(), "gravita": GRAVITA["riservati"]})
     limite = oggi + timedelta(days=GIORNI_REVISIONE)
     for a in AmministratoreSistema.objects.filter(prossima_revisione__isnull=False, prossima_revisione__gte=oggi,
                                                   prossima_revisione__lte=limite).order_by("prossima_revisione"):

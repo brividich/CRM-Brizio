@@ -662,8 +662,11 @@ def indagini(request):
             return redirect("security:registro_log_indagine", pk=ind.pk)
     imp = Impostazioni.corrente()
     raccolti = FonteLog.objects.filter(attiva=True).filter(Q(audit_stampe=True) | Q(audit_usb=True) | ~Q(audit_file=""))
+    from . import file_ads
+
     return render(request, "registro_log/indagini.html", {
         "form": form, "elenco": Indagine.objects.all()[:200], "imp": imp, "fonti_raccolte": raccolti,
+        "salute": file_ads.salute(), "ore_silenzio": file_ads.ORE_SILENZIO,
     })
 
 
@@ -711,6 +714,67 @@ def indagine(request, pk: int):
     return render(request, "registro_log/indagine.html", {
         "ind": ind, "righe": Paginator(righe, 200).get_page(request.GET.get("pagina")), "vista": vista,
         "conteggi": conteggi, "riepilogo": riepilogo,
+    })
+
+
+def file_amministratori(request):
+    """File degli amministratori: sempre consultabile (provvedimento AdS), con la salute della lettura di file/stampe/USB."""
+    from . import file_ads
+
+    f = file_ads.filtri_da(request.GET)
+    qs = file_ads.elenco(f)
+    formato = request.GET.get("export", "")
+    if formato in ("csv", "xlsx"):
+        righe = file_ads.righe_export(qs)
+        from . import consulta
+
+        testo = f.descrizione(righe=len(righe), limite=consulta.LIMITE_EXPORT)
+        adesso = timezone.localtime()
+        nome = f"registro-file-amministratori-{adesso:%Y%m%d-%H%M}"
+        consultazioni.registra(request, "registro_log_file_ads_export", {"formato": formato, "filtri": testo[:500],
+                                                                          "righe": len(righe)})
+        if formato == "xlsx":
+            from core.excel_export import make_xlsx_response
+
+            return make_xlsx_response(filename=f"{nome}.xlsx", columns=file_ads.COLONNE_EXPORT, rows=righe,
+                                      sheet_title="File amministratori", title="Registro accessi · File degli amministratori",
+                                      subtitle=f"Scaricato il {adesso:%d/%m/%Y %H:%M} da {_utente(request)}",
+                                      filters_label=f"Filtri: {testo}")
+        import csv
+        import io
+
+        buf = io.StringIO()
+        w = csv.writer(buf, delimiter=";")
+        w.writerow([f"Registro accessi · File degli amministratori, scaricato il {adesso:%d/%m/%Y %H:%M} da {_utente(request)}"])
+        w.writerow([f"Filtri: {testo}"])
+        w.writerow([])
+        w.writerow([c.lower() for c in file_ads.COLONNE_EXPORT])
+        w.writerows(righe)
+        resp = HttpResponse("﻿" + buf.getvalue(), content_type="text/csv; charset=utf-8")
+        resp["Content-Disposition"] = f'attachment; filename="{nome}.csv"'
+        return resp
+    if not request.GET.get("pagina"):
+        # Aprire la pagina è una consultazione dei log degli amministratori: resta tra le consultazioni.
+        consultazioni.registra(request, "registro_log_file_ads", {"filtri": f.descrizione()[:500]})
+    pagina = Paginator(qs.order_by("-quando", "-id"), 100).get_page(request.GET.get("pagina"))
+    etichette = dict(file_ads.OPERAZIONI)
+    for e in pagina:
+        e.operazione = etichette.get(e.categoria, e.categoria)
+    parametri = request.GET.copy()
+    for k in ("pagina", "export", "operazione"):
+        parametri.pop(k, None)
+    senza_pagina = request.GET.copy()
+    for k in ("pagina", "export"):
+        senza_pagina.pop(k, None)
+    salute = file_ads.salute()
+    return render(request, "registro_log/file_amministratori.html", {
+        "f": f, "pagina": pagina, "totale": pagina.paginator.count, "riquadri": file_ads.riquadri(f),
+        "periodi": file_ads.PERIODI, "operazioni": file_ads.OPERAZIONI, "amministratori": file_ads.amministratori_visti(f),
+        "fonti": FonteLog.objects.filter(attiva=True).exclude(audit_file="").order_by("nome"),
+        "descrizione_filtri": f.descrizione(), "parametri_senza_op": parametri.urlencode(),
+        "parametri": senza_pagina.urlencode(), "salute": salute,
+        "salute_problemi": sum(1 for r in salute if r["stato"] != "ok"), "ore_silenzio": file_ads.ORE_SILENZIO,
+        "imp": Impostazioni.corrente(), "puo_configurare": _puo_configurare(request),
     })
 
 
@@ -1126,6 +1190,8 @@ ETICHETTE_CONSULTAZIONI = {
     "registro_log_verifica_vista": "Verifica annuale consultata",
     "registro_log_consultazioni_viste": "Elenco delle consultazioni guardato",
     "registro_log_eventi_export": "Risultato della Consulta scaricato",
+    "registro_log_file_ads": "File degli amministratori consultati",
+    "registro_log_file_ads_export": "File degli amministratori scaricati",
     "registro_log_indagine_aperta": "Indagine aperta",
     "registro_log_indagine_consultata": "Indagine consultata",
     "registro_log_indagine_export": "Indagine scaricata (CSV)",

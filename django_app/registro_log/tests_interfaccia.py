@@ -82,10 +82,11 @@ class MenuTests(_Base):
     def _nav(self, html, classe):
         return html.split(f'<nav class="{classe}"', 1)[1].split("</nav>", 1)[0] if f'class="{classe}"' in html else ""
 
-    def test_quattro_schede_e_terza_riga_conformita(self):
+    def test_cinque_schede_e_terza_riga_conformita(self):
         html = self.pulita(self.client.get(reverse("security:registro_log_ads")))
         sub = self._nav(html, "soc-subnav")
-        self.assertEqual([x.split(">")[-1] for x in sub.split("</a>")[:-1]], ["Panoramica", "Consulta", "Report", "Conformità"])
+        self.assertEqual([x.split(">")[-1] for x in sub.split("</a>")[:-1]], ["Panoramica", "Consulta",
+                                                                               "File degli amministratori", "Report", "Conformità"])
         self.assertIn('aria-current="page">Conformità', sub)
         terza = self._nav(html, "soc-subsub")
         for etichetta in ("Requisiti", "Amministratori di sistema", "Archivio e sigilli", "Verifica annuale",
