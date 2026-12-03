@@ -487,6 +487,10 @@ GUIDA = {
                     "Ricevuta settimanale: Fonti › Impostazioni › «Ricevuta settimanale dei sigilli a» (direzione, DPO, RDD). Parte il lunedì "
                     "alle 07:00 (schedule registro_log_ricevuta) e comprende anche i sigilli nati in ritardo; gli indirizzi degli "
                     "amministratori di sistema, anche la loro casella personale, vengono rifiutati.",
+                    "Promemoria di Conformità: i punti di «Il registro è a norma?» che restano rossi diventano un alert nel SOC (si chiude "
+                    "da solo quando il punto torna verde), una mail ai canali di Impostazioni › Avvisi e automatismi › «Registro accessi: "
+                    "promemoria di Conformità» e una voce in «Le mie attività» di chi configura il SOC. Partono dopo: "
+                    "fonti che non rispondono 1 giorno, seconda copia ferma 1 giorno, amministratori senza nomina o con revisione scaduta 3 giorni; subito per sigilli senza chiave, ricevuta settimanale e verifica annuale; 30 giorni prima della revisione di una nomina. Controllo ogni ora.",
                     "Conservazione per flusso (Fonti › Impostazioni): Amministratori 12 mesi di serie, minimo 6 non riducibile; Accessi 6 "
                     "(minimo 1); Riservati 3 (minimo 1); Apparati 3 (minimo 1); Consultazioni 24 (minimo 12). Si conta in mesi di "
                     "calendario più un giorno. Al primo giro notturno dopo l'aggiornamento spariscono gli accessi degli utenti non "
