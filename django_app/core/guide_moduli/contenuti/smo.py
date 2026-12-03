@@ -65,6 +65,17 @@ GUIDA = {
             ],
         },
         {
+            "sintomo": "Da quali schede cartacee comincio a trascrivere?",
+            "perche": "sono più di 400: conviene partire da quelle che, trascritte, entrano nelle code del portale.",
+            "fare": [
+                "Archivio cartaceo › «Da trascrivere»: in cima le «aperte sulla carta» (Rev. 3 senza firma del CQU secondo "
+                "l'AI); il filtro «Solo aperte sulla carta» mostra solo quelle.",
+                "Le altre restano comunque ricercabili con il testo letto dall'AI.",
+                "«Possibile doppione»: apri gli altri file con lo stesso P/N e programma e segna «Non da trascrivere» la "
+                "seconda scansione o il retro.",
+            ],
+        },
+        {
             "sintomo": "La lettura con l'AI non va avanti",
             "perche": "un giro è stato interrotto (riavvio del server dei lavori in background) o il server AI non risponde.",
             "fare": [

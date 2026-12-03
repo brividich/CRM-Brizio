@@ -891,7 +891,7 @@ class TrascrizioneCartaceeTest(ArchivioCartaceoTest):
         self.assertNotContains(r, 'value="DM3-0112-PAG.2"')                # il campo resta quello certo
         self.assertContains(r, "smo-da-dubbio")                           # data esecutore incerta per l'AI
         self.assertContains(r, 'value="FLANGIA"')
-        self.assertContains(r, "il nome del file dice «DM3-0112-R0-2»")      # l'AI legge un altro programma
+        self.assertNotContains(r, "il nome del file dice")    # «PAG.2» per «R0-2»: lettura sbagliata, niente avviso
         # Senza la conferma non salva.
         r = self.client.post(url, self._dati(controllata=""))
         self.assertContains(r, "Conferma di aver controllato")
@@ -1013,6 +1013,32 @@ class TrascrizioneCartaceeTest(ArchivioCartaceoTest):
         c.proposta = {"articolo": "109-0407-LL-109"}          # un'altra parte
         self.assertEqual(len(trascrizione.discordanze(c)), 1)
 
+    def test_da_trascrivere_prima_le_aperte_con_doppioni_segnati(self):
+        from .models import SmoCartacea
+
+        self._leggi()
+        righe = list(SmoCartacea.objects.filter(scheda__isnull=True, scartata_motivo="").order_by("pk"))
+        ultima = righe[-1]
+        SmoCartacea.objects.filter(pk__in=[r.pk for r in righe]).update(
+            proposta={"articolo": "X", "revisione_modulo": "Rev. 3", "firma_cqu": True}, proposta_il=ultima.trovata_il)
+        SmoCartacea.objects.filter(pk=ultima.pk).update(
+            aperta_carta=True, proposta={"articolo": "X", "revisione_modulo": "Rev. 3", "firma_esecutore": True})
+        self.client.force_login(self.admin)
+        r = self.client.get(reverse("smo:archivio"), {"vista": "trascrivere"})
+        self.assertEqual(r.context["pagina"].object_list[0].pk, ultima.pk)
+        self.assertContains(r, "aperta sulla carta")
+        r = self.client.get(reverse("smo:archivio"), {"vista": "trascrivere", "aperte": "1"})
+        self.assertEqual([s.pk for s in r.context["pagina"]], [ultima.pk])
+        from . import trascrizione
+
+        self.assertEqual(trascrizione.prossima().pk, ultima.pk)
+        coppie = {}
+        for s in righe:
+            coppie.setdefault((s.pn, s.programma), []).append(s)
+        if any(len(v) > 1 and k[1] for k, v in coppie.items()):
+            r = self.client.get(reverse("smo:archivio"), {"vista": "trascrivere"})
+            self.assertContains(r, "possibile doppione")
+
     def test_rilettura_archivio_non_cancella_la_proposta_scritta_nel_frattempo(self):
         from unittest import mock
 
@@ -1071,3 +1097,38 @@ class SimboliTest(SmoBase):
         r = self.client.get(reverse("smo:nuova"))
         self.assertContains(r, 'data-simbolo="⊥"')
         self.assertContains(r, "smo-simboli.js")
+
+
+class ControlliTrascrizioneTest(SmoBase):
+    def test_avviso_programma_solo_se_davvero_diverso(self):
+        from . import trascrizione
+        from .models import SmoCartacea
+
+        c = SmoCartacea(pn="PN-1", programma="DM5-0026-R0-1")
+        for letto in ("DM5-0026-P0-1", "DM5-0026-RO-1", "Programma: DM5-0026-R0-1", "DM5-0026-R0-1 ; DM5-0026-R0-2"):
+            c.proposta = {"programma": letto}
+            self.assertEqual(trascrizione.discordanze(c), [], letto)
+        c.proposta = {"programma": "HT-382-R0-4"}
+        self.assertEqual(len(trascrizione.discordanze(c)), 1)
+
+    def test_date_incoerenti_e_programma_solo_dall_ai_da_controllare(self):
+        from . import trascrizione
+        from .models import SmoCartacea
+
+        c = SmoCartacea(pn="PN-1", programma="")
+        c.proposta = {"data_redattore_iso": "2025-01-27", "data_esecutore_iso": "2015-12-16",
+                      "data_cqu_iso": "2025-02-01", "programma": "DM1-1-R0-2", "firma_cqu": True}
+        val, fonte = trascrizione.iniziali(c)
+        self.assertEqual(fonte["data_esecutore"], "dubbio")
+        self.assertEqual(fonte["data_cqu"], "ai")
+        self.assertEqual(fonte["programma"], "dubbio")
+        self.assertEqual(val["stato"], SMO.Stato.CHIUSA)
+
+    def test_aperta_sulla_carta_solo_rev3_senza_cqu(self):
+        from .trascrizione import aperta_sulla_carta, quasi_vuota
+
+        self.assertTrue(aperta_sulla_carta({"revisione_modulo": "MOD. 003 – SMO – Rev. 3", "firma_esecutore": True}))
+        self.assertFalse(aperta_sulla_carta({"revisione_modulo": "MOD. 003 – SMO – Rev. 3", "firma_cqu": True}))
+        self.assertFalse(aperta_sulla_carta({"revisione_modulo": "Mod. 003 - SMO - Rev. 1"}))
+        self.assertTrue(quasi_vuota({"revisione_modulo": "Rev. 1", "redattore": "X"}))
+        self.assertFalse(quasi_vuota({"articolo": "PN-1"}))
