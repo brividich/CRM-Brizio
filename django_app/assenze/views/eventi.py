@@ -492,6 +492,56 @@ def menu(request):
     )
 
 
+ATTESA_LIMITE = 100
+ATTESA_URGENTE_GIORNI = 3
+
+
+def _come_data(value):
+    """Data di un valore del DB legacy (datetime su SQL Server, testo su SQLite)."""
+    if not value:
+        return None
+    if isinstance(value, str):
+        try:
+            value = datetime.fromisoformat(value.strip()[:19])
+        except ValueError:
+            return None
+    return value.date() if hasattr(value, "date") else value
+
+
+def _richieste_in_attesa(perms) -> dict | None:
+    """Riquadro «In attesa» del calendario: sola lettura, solo per chi vede tutta l'azienda.
+
+    Stessa coda (e stesso conteggio) di Area HR e Segnalazioni «Tutta l'azienda».
+    """
+    if perms.get("view_scope") != "all":
+        return None
+    from .richieste import _load_all_pending, count_all_pending
+
+    righe = _load_all_pending(limit=ATTESA_LIMITE, prima_le_vicine=True)
+    capi: dict = {}
+    capo_ids = sorted({int(r["capo_reparto_id"]) for r in righe if r.get("capo_reparto_id")})
+    if capo_ids and _helpers._table_exists("capi_reparto"):
+        segnaposti = ", ".join(["%s"] * len(capo_ids))
+        for row in _helpers._fetch_all_dict(
+            f"SELECT id, title FROM capi_reparto WHERE id IN ({segnaposti})", capo_ids
+        ):
+            capi[row.get("id")] = str(row.get("title") or "").strip()
+    oggi = timezone.localdate()
+    for r in righe:
+        inizio = _come_data(r.get("data_inizio_raw"))
+        creata = _come_data(r.get("creata_raw"))
+        r["capo"] = capi.get(r.get("capo_reparto_id")) or ""
+        r["giorni_al_via"] = (inizio - oggi).days if inizio else None
+        r["giorni_attesa"] = max((oggi - creata).days, 0) if creata else None
+        r["data_inizio_iso"] = inizio.isoformat() if inizio else ""
+        r["urgenza"] = (
+            "iniziata" if r["giorni_al_via"] is not None and r["giorni_al_via"] < 0
+            else "vicina" if r["giorni_al_via"] is not None and r["giorni_al_via"] <= ATTESA_URGENTE_GIORNI
+            else ""
+        )
+    return {"righe": righe, "n": count_all_pending(), "limite": ATTESA_LIMITE, "urgente_giorni": ATTESA_URGENTE_GIORNI}
+
+
 @login_required
 @ensure_csrf_cookie
 def calendario(request):
@@ -520,6 +570,7 @@ def calendario(request):
         _helpers.logger.warning("calendario: festività e chiusure non calcolate", exc_info=True)
         giorni_non_lavorativi = []
     return _helpers.render(request, "assenze/pages/calendario.html", {
+        "attesa": _richieste_in_attesa(perms),
         "eventi_preview": eventi_preview,
         "giorni_non_lavorativi": giorni_non_lavorativi,
         **_month_nav_ctx(mese_date),

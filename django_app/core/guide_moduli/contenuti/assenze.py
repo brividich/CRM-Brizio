@@ -3,7 +3,7 @@ GUIDA = {
     "titolo": "Assenze",
     "area": "Persone e HR",
     "sintesi": "Ferie, permessi, malattia e flessibilità: si chiedono qui, il capo le approva, il calendario le mostra.",
-    "parole": "ferie permesso permessi malattia flessibilita calendario approvare capo reparto saldo residuo rol "
+    "parole": "ferie richieste in attesa da decidere permesso permessi malattia flessibilita calendario approvare capo reparto saldo residuo rol "
               "festivita chiusura aziendale contatori assemblea 104 copertura solleciti storico hr",
     "url": "assenze_menu",
     "prefissi": ("/assenze/",),
@@ -175,6 +175,13 @@ GUIDA = {
                     "Cosa vedi dipende dal tuo ruolo: tutta l'azienda, solo il tuo reparto oppure solo le tue richieste.",
                     "Vedere le assenze degli altri non vuol dire poterle approvare.",
                     "Festività (rosa) e chiusure aziendali (grigio) sono colorate sullo sfondo, con il nome.",
+                    "Chi vede tutta l'azienda (per esempio l'amministrazione) ha a destra il riquadro «In attesa»: le richieste "
+                    "ancora da decidere, dalla più vicina, con chi deve decidere e da quanti giorni aspettano. In arancione "
+                    "quelle che iniziano entro 3 giorni, in rosso quelle già iniziate; cliccandone una il calendario va a quel "
+                    "giorno. Il riquadro è in sola lettura: approva o rifiuta il capo indicato. Mostra fino a 100 richieste "
+                    "(il numero accanto al titolo è il totale, lo stesso di Area HR); oltre, c'è il link «Vedi tutte».",
+                    "Il pulsante «Solo in attesa» in alto lascia nel calendario solo le richieste da decidere; cliccalo di "
+                    "nuovo per tornare a vedere tutte le assenze.",
                     "Cliccando una richiesta si apre il dettaglio con lo «Storico della richiesta»: chi l'ha creata, modificata, "
                     "approvata o rifiutata e quando, con i campi cambiati.",
                     "Per modificare una richiesta già approvata serve scrivere il «Motivo della modifica»: finisce nello storico "

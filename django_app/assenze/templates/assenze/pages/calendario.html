@@ -357,6 +357,34 @@
     body.theme-dark .status-chip.in-attesa { background:rgba(29,78,216,.2); border-color:rgba(147,197,253,.3); color:#93c5fd; }
     body.theme-dark .status-chip.rifiutato { background:rgba(185,28,28,.2); border-color:rgba(252,165,165,.3); color:#fca5a5; }
     body.theme-dark .status-chip.altro { background:rgba(255,255,255,.08); border-color:var(--border); color:var(--text-mid); }
+    /* Riquadro «In attesa» (sola lettura, chi vede tutta l'azienda) */
+    .att-side { flex: 0 1 auto; max-height: 46%; min-height: 120px; display: flex; flex-direction: column; }
+    .att-side .abs-panel-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding-top: 12px; padding-bottom: 12px; }
+    .att-list { display: grid; gap: 8px; }
+    .att-item { width: 100%; text-align: left; font: inherit; border: 1px solid #dbe5ef; border-left: 4px solid #3b82f6; border-radius: 12px; padding: 9px 10px 9px 12px; background: #f8fafc; cursor: pointer; }
+    .att-item:hover { background: #f1f5f9; }
+    .att-item.vicina { border-left-color: #d97706; background: #fffbeb; }
+    .att-item.iniziata { border-left-color: #dc2626; background: #fef2f2; }
+    .att-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .att-nome { font-size: 13px; font-weight: 800; color: #0f172a; }
+    .att-quando { font-size: 11px; font-weight: 700; color: #475569; white-space: nowrap; }
+    .att-item.vicina .att-quando { color: #b45309; }
+    .att-item.iniziata .att-quando { color: #b91c1c; }
+    .att-meta { font-size: 11px; color: #64748b; margin-top: 2px; }
+    .att-nota { font-size: 11px; color: #64748b; padding-top: 8px; }
+    .att-ro { font-size: 11px; font-weight: 700; color: #64748b; border: 1px solid #cbd5e1; border-radius: 999px; padding: 2px 8px; background: #fff; }
+    .att-pill { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: 6px; border-radius: 999px; background: #f59e0b; color: #fff; font-size: 11px; font-weight: 800; }
+    .abs-hero-action.att-toggle[aria-pressed="true"] { background: #fff; color: #0f766e; }
+    body.theme-dark .att-item { background: rgba(30,41,59,.6); border-color: rgba(148,163,184,.25); }
+    body.theme-dark .att-item:hover { background: rgba(30,41,59,.9); }
+    body.theme-dark .att-item.vicina { background: rgba(217,119,6,.14); border-left-color: #f59e0b; }
+    body.theme-dark .att-item.iniziata { background: rgba(220,38,38,.14); border-left-color: #f87171; }
+    body.theme-dark .att-nome { color: #e2e8f0; }
+    body.theme-dark .att-meta, body.theme-dark .att-nota, body.theme-dark .att-quando { color: #94a3b8; }
+    body.theme-dark .att-item.vicina .att-quando { color: #fbbf24; }
+    body.theme-dark .att-item.iniziata .att-quando { color: #fca5a5; }
+    body.theme-dark .abs-hero-action.att-toggle[aria-pressed="true"] { background: #ccfbf1; color: #134e4a; border-color: #ccfbf1; }
+    body.theme-dark .att-ro { background: transparent; border-color: rgba(148,163,184,.35); color: #94a3b8; }
   </style>
 {% endblock %}
 
@@ -364,6 +392,12 @@
   <section class="abs-hero cal-hero">
     <h1>Calendario assenze</h1>
     <div class="abs-hero-actions">
+      {% if attesa %}
+      <button type="button" class="abs-hero-action att-toggle" id="attToggle" aria-pressed="false" title="Mostra nel calendario solo le richieste ancora da decidere; clicca di nuovo per vedere tutte le assenze">
+        <svg aria-hidden="true"><use href="#abs-i-hourglass"></use></svg>
+        Solo in attesa<span class="att-pill">{{ attesa.n }}</span>
+      </button>
+      {% endif %}
       <a href="{% url 'assenze_gestione' %}" class="abs-hero-action">
         <svg aria-hidden="true"><use href="#abs-i-clipboard"></use></svg>
         Le mie richieste
@@ -408,6 +442,41 @@
     </section>
 
     <aside class="calendar-side">
+      {% if attesa %}
+      <section class="abs-panel att-side" aria-labelledby="attTitolo">
+        <div class="abs-panel-head">
+          <div class="abs-panel-title-wrap" style="width:100%;">
+            <div class="agenda-head-row">
+              <h2 class="abs-panel-title" id="attTitolo"><svg aria-hidden="true"><use href="#abs-i-hourglass"></use></svg>In attesa<span class="att-pill">{{ attesa.n }}</span></h2>
+              <span class="att-ro" title="Qui si guarda soltanto: decide il capo indicato">Sola lettura</span>
+            </div>
+          </div>
+        </div>
+        <div class="abs-panel-body">
+          {% if attesa.righe %}
+          <div class="att-list">
+            {% for r in attesa.righe %}
+            <button type="button" class="att-item{% if r.urgenza %} {{ r.urgenza }}{% endif %}" data-att-goto="{{ r.data_inizio_iso }}" title="Vai a questo giorno nel calendario">
+              <div class="att-top">
+                <span class="att-nome">{{ r.dipendente }}</span>
+                <span class="att-quando">{% if r.giorni_al_via is None %}—{% elif r.giorni_al_via < 0 %}già iniziata{% elif r.giorni_al_via == 0 %}inizia oggi{% elif r.giorni_al_via == 1 %}inizia domani{% else %}tra {{ r.giorni_al_via }} giorni{% endif %}</span>
+              </div>
+              <div class="att-meta">{{ r.tipo }} · {{ r.inizio_label }} → {{ r.fine_label }}</div>
+              <div class="att-meta">Decide: <strong>{{ r.capo|default:"nessun capo indicato" }}</strong>{% if r.giorni_attesa is not None %} · in attesa {% if r.giorni_attesa == 0 %}da oggi{% elif r.giorni_attesa == 1 %}da 1 giorno{% else %}da {{ r.giorni_attesa }} giorni{% endif %}{% endif %}</div>
+            </button>
+            {% endfor %}
+          </div>
+          <div class="att-nota">
+            {% if attesa.n > attesa.righe|length %}Le prime {{ attesa.righe|length }} su {{ attesa.n }}{% else %}Tutte le {{ attesa.n }}{% endif %} richieste ancora da decidere in azienda, dalla più vicina.
+            Non ci sono quelle finite da oltre 30 giorni e mai decise. In arancione quelle che iniziano entro {{ attesa.urgente_giorni }} giorni, in rosso quelle già iniziate.
+            {% if attesa.n > attesa.righe|length %}<a href="{% url 'assenze_car_dashboard' %}?scope=all#in-attesa">Vedi tutte</a>{% endif %}
+          </div>
+          {% else %}
+          <div class="agenda-empty">Nessuna richiesta in attesa in azienda.</div>
+          {% endif %}
+        </div>
+      </section>
+      {% endif %}
       <section class="abs-panel day-agenda">
         <div class="abs-panel-head">
           <div class="abs-panel-title-wrap" style="width:100%;">
@@ -591,7 +660,8 @@
         eventByUid: {},
         colors: {},
         defaultColors: {},
-        selectedEventUid: null
+        selectedEventUid: null,
+        soloAttesa: false
       };
 
       const dateFmt = new Intl.DateTimeFormat("it-IT", { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
@@ -959,6 +1029,9 @@
         calendar.refetchEvents();
       }
 
+      function eventoInAttesa(ev) {
+        return String((ev.extendedProps && ev.extendedProps.consenso) || "").toLowerCase().includes("attesa");
+      }
       const calendar = new FullCalendar.Calendar(calendarEl, {
         initialView: "dayGridMonth",
         locale: "it",
@@ -1002,7 +1075,7 @@
                 state.eventByUid[uid] = event;
                 return event;
               });
-              successCallback(state.events);
+              successCallback(state.soloAttesa ? state.events.filter(eventoInAttesa) : state.events);
               renderAgenda(state.selectedDate);
             })
             .catch(function(err) {
@@ -1071,6 +1144,22 @@
       const giorniNonLavorativiEl = document.getElementById("abs-giorni-non-lavorativi");
       if (giorniNonLavorativiEl) calendar.addEventSource({ events: JSON.parse(giorniNonLavorativiEl.textContent || "[]") });
       calendar.render();
+
+      const attToggle = document.getElementById("attToggle");
+      if (attToggle) {
+        attToggle.addEventListener("click", function() {
+          state.soloAttesa = attToggle.getAttribute("aria-pressed") !== "true";
+          attToggle.setAttribute("aria-pressed", state.soloAttesa ? "true" : "false");
+          calendar.refetchEvents();
+        });
+      }
+      document.querySelectorAll("[data-att-goto]").forEach(function(btn) {
+        btn.addEventListener("click", function() {
+          if (!btn.dataset.attGoto) return;
+          calendar.gotoDate(btn.dataset.attGoto);
+          renderAgenda(new Date(btn.dataset.attGoto + "T12:00:00"));
+        });
+      });
       renderAgenda(state.selectedDate);
 
       const bgSyncIntervalMs = 5 * 60 * 1000;
