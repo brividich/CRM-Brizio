@@ -2693,3 +2693,45 @@ class IdentitaAccount(models.Model):
         if self.titolare == self.TITOLARE_SERVIZIO:
             return "Servizio o casella condivisa"
         return ""
+
+
+class SostituzionePc(models.Model):
+    """Un PC che sembra sostituito: stesso nome (e spesso stesso IP), macchina diversa.
+
+    Il portale riconosce i PC dal nome, quindi il PC nuovo eredita la scheda, lo storico e l'asset del vecchio.
+    La lettura «sostituzioni_pc» (``services.sostituzione_pc``) confronta seriale e MAC delle fonti con l'asset
+    collegato e scrive qui la proposta con le prove; la conferma a mano ricollega asset, Intune, rete, software e
+    CVE e archiva lo storico del vecchio. «Non è sostituito» la scarta per quel seriale o MAC.
+    """
+
+    PROPOSTA = "proposta"
+    CONFERMATA = "confermata"
+    SCARTATA = "scartata"
+    STATI = [(PROPOSTA, "Da decidere"), (CONFERMATA, "Sostituzione confermata"), (SCARTATA, "Non è sostituito")]
+
+    host = models.CharField(max_length=255, db_index=True, help_text="Nome normalizzato del PC (minuscolo, senza dominio).")
+    host_display = models.CharField(max_length=255, blank=True, default="")
+    asset_vecchio = models.ForeignKey("assets.Asset", on_delete=models.SET_NULL, null=True, blank=True, related_name="sostituzioni_pc")
+    asset_nuovo = models.ForeignKey("assets.Asset", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    seriale_vecchio = models.CharField(max_length=120, blank=True, default="")
+    seriale_nuovo = models.CharField(max_length=120, blank=True, default="")
+    mac_nuovi = models.CharField(max_length=400, blank=True, default="", help_text="MAC del PC nuovo separati da spazio.")
+    nome_vecchio_ora = models.CharField(max_length=255, blank=True, default="", help_text="Come si chiama adesso il PC vecchio, se una fonte lo vede.")
+    impronta = models.CharField(max_length=64, db_index=True, help_text="Nome + asset + seriale o MAC nuovi: una proposta scartata non torna.")
+    prove = models.JSONField(default=list, blank=True)
+    stato = models.CharField(max_length=12, choices=STATI, default=PROPOSTA, db_index=True)
+    rilevata_il = models.DateTimeField(default=timezone.now)
+    vista_il = models.DateTimeField(default=timezone.now)
+    sostituito_il = models.DateField(null=True, blank=True, help_text="Da quando c'è il PC nuovo: lo storico prima di questa data è del vecchio.")
+    deciso_da = models.CharField(max_length=150, blank=True, default="")
+    deciso_il = models.DateTimeField(null=True, blank=True)
+    esito = models.JSONField(default=dict, blank=True, help_text="Cosa ha cambiato la conferma.")
+
+    class Meta:
+        ordering = ["-rilevata_il"]
+        verbose_name = "Sostituzione di un PC"
+        verbose_name_plural = "Sostituzioni di PC"
+        constraints = [models.UniqueConstraint(fields=["impronta"], name="sec_sostituzione_impronta_unica")]
+
+    def __str__(self):
+        return f"{self.host_display or self.host}: {self.get_stato_display()}"
