@@ -1,7 +1,7 @@
 {% comment %}Vista tecnica di «Macchine e IoT»: parete di schede per tipo, stessi dati e filtri della tabella.{% endcomment %}
 <div class="tx-noc">
   <div class="tx-kpis tx-kpis--auto">
-    {% for k in kpi %}<div class="tx-kpi tx-kpi--{{ k.tono|default:'cy' }}{% if not k.n %} is-zero{% endif %}" title="{{ k.testo }}"><b>{{ k.n }}</b><span>{{ k.label }}</span></div>{% endfor %}
+    {% for k in kpi %}<button type="button" class="tx-kpi tx-kpi--{{ k.tono|default:'cy' }}{% if not k.n %} is-zero{% endif %}" title="{{ k.testo }}{% if k.filtro %} · clic per evidenziare solo questi{% endif %}" data-rete-filtro="{{ k.filtro }}" aria-pressed="false"{% if not k.n and k.filtro %} disabled{% endif %}><b>{{ k.n }}</b><span>{{ k.label }}</span></button>{% endfor %}
   </div>
   <nav class="tx-filtri" aria-label="Filtri">
     {% for f in filtri %}<a href="?f={{ f.code }}" class="{% if f.active %}is-on{% endif %}{% if not f.count and f.code != 'tutte' %} is-empty{% endif %}"{% if f.active %} aria-current="page"{% endif %}>{{ f.label }} <b>{{ f.count }}</b></a>{% endfor %}
@@ -11,14 +11,14 @@
     <p class="tx-h"><span class="tx-dot tx-t-{{ g.tipo }}"></span>{{ g.etichetta }} <small>{{ g.righe|length }}</small></p>
     <div class="tx-wall">
       {% for d in g.righe %}
-      <article class="tx-card is-{{ d.tono }}">
+      <article class="tx-card is-{{ d.tono }}" data-preview="{% url 'security:rete_anteprima' %}?mac={{ d.mac }}" data-cerca="{{ d.cerca }}" data-stato="{{ d.flag }}" tabindex="0">
         <header>
           <span class="tx-led is-{% if d.tono == 'ok' %}ok{% elif d.tono == 'danger' %}bad{% elif d.tono == 'warn' %}warn{% else %}mu{% endif %}"></span>
-          {% if d.asset %}<a href="{% url 'assets:asset_view' d.asset.pk %}"><strong>{{ d.nome|default:d.mac }}</strong></a>{% else %}<a href="{% url 'security:rete_indirizzi' %}?q={{ d.mac }}"><strong>{{ d.nome|default:d.mac }}</strong></a>{% endif %}
+          {% if d.asset %}<a href="{% url 'assets:asset_view' d.asset.pk %}"><strong>{% firstof d.nome_breve d.mac %}</strong></a>{% else %}<a href="{% url 'security:rete_indirizzi' %}?q={{ d.mac }}"><strong>{% firstof d.nome_breve d.mac %}</strong></a>{% endif %}
           {% if d.vlan is not None %}<span class="tx-vchip"><b class="tx-v{{ d.vc }}"></b>VLAN {{ d.vlan }}</span>{% endif %}
         </header>
         <dl>
-          <dt>IP</dt><dd>{% if d.ip %}{{ d.ip.ip }}{% else %}—{% endif %}</dd>
+          <dt>IP</dt><dd>{{ d.ip_testo|default:"—" }}</dd>
           <dt>MAC</dt><dd>{{ d.mac }}</dd>
           <dt>Porta</dt><dd>{% if d.switch %}{{ d.switch }} {{ d.porta }}{% else %}—{% endif %}</dd>
           <dt>Visto</dt><dd>{% if d.visto %}{{ d.visto|date:"d/m H:i" }}{% else %}mai{% endif %}</dd>

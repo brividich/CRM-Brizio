@@ -1,8 +1,15 @@
 {% comment %}Vista tecnica di «In rete adesso» (t = rete_presenze.vista_tecnica): armadio di rete, flusso, mappa VLAN. Stessi dati delle tabelle.{% endcomment %}
 <div class="tx-noc">
   <div class="tx-kpis">
-    {% for k in kpi %}<div class="tx-kpi tx-kpi--{{ k.tono|default:'cy' }}{% if not k.n %} is-zero{% endif %}" title="{{ k.testo }}"><b>{{ k.n }}</b><span>{{ k.label }}</span></div>{% endfor %}
+    {% for k in kpi %}<button type="button" class="tx-kpi tx-kpi--{{ k.tono|default:'cy' }}{% if not k.n %} is-zero{% endif %}" title="{{ k.testo }}{% if k.filtro %} · clic per evidenziare solo questi{% endif %}" data-rete-filtro="{{ k.filtro }}" aria-pressed="false"{% if not k.n and k.filtro %} disabled{% endif %}><b>{{ k.n }}</b><span>{{ k.label }}</span></button>{% endfor %}
   </div>
+
+  {% if serie|length > 1 %}
+  <section class="tx-trend" aria-label="Andamento dei collegati">
+    <p class="tx-h">Collegati nelle ultime 24 ore <small>una barra per lettura degli switch · passa sopra per i numeri</small></p>
+    <div class="tx-spark">{% for r in serie %}<i class="{% if r.sconosciuti %}has-bad{% endif %}" style="height:{{ r.perc }}%" title="{{ r.quando|date:'d/m H:i' }} · {{ r.collegati }} collegati · {{ r.sconosciuti }} sconosciuti"></i>{% endfor %}</div>
+  </section>
+  {% endif %}
 
   <section aria-label="Armadio di rete">
     <p class="tx-h">Armadio di rete <small>porte d'accesso · LED = stato · barretta = VLAN · clic su una porta = dispositivo</small></p>
@@ -43,10 +50,10 @@
       <div class="tx-term" role="log">
         {% if t.ultima %}<div class="l"><span class="t">{{ t.ultima|date:"H:i:s" }}</span> <span class="k cy">SCAN</span> {{ t.switch_letti }} switch letti · {{ t.mac_letti }} MAC sulle porte d'accesso</div>{% endif %}
         {% for f in t.flusso %}
-        <div class="l" title="{{ f.e.cosa }}"><span class="t">{{ f.ora|date:"H:i:s" }}</span> <span class="k {{ f.tono }}">{{ f.codice }}</span> <span class="{{ f.tono }}">{{ f.e.d.mac }}</span> {% if f.e.d.nome %}{{ f.e.d.nome }} {% endif %}<span class="mu">[{{ f.e.d.etichetta }}]</span> → {{ f.e.dove }}</div>
+        <div class="l" title="{{ f.e.cosa }}" data-preview="{% url 'security:rete_anteprima' %}?mac={{ f.e.d.mac }}" data-cerca="{{ f.e.d.cerca }}" data-stato="{{ f.e.d.flag }}"><span class="t">{{ f.ora|date:"H:i:s" }}</span> <span class="k {{ f.tono }}">{{ f.codice }}</span> <span class="{{ f.tono }}">{{ f.e.d.mac }}</span> {% if f.e.d.nome %}{{ f.e.d.nome_breve }} {% endif %}<span class="mu">[{{ f.e.d.etichetta }}]</span> → {{ f.e.dove }}</div>
         {% endfor %}
         {% for d in t.fuori %}
-        <div class="l"><span class="t">{{ t.ultima|date:"H:i:s" }}</span> <span class="k bad">VLAN</span> <span class="bad">{{ d.mac }}</span> {% if d.nome %}{{ d.nome }} {% endif %}<span class="mu">[{{ d.etichetta }}]</span> in VLAN {{ d.vlan }} · prevista {{ d.vlan_previste|join:", " }}</div>
+        <div class="l" data-preview="{% url 'security:rete_anteprima' %}?mac={{ d.mac }}" data-cerca="{{ d.cerca }}" data-stato="{{ d.flag }}"><span class="t">{{ t.ultima|date:"H:i:s" }}</span> <span class="k bad">VLAN</span> <span class="bad">{{ d.mac }}</span> {% if d.nome %}{{ d.nome }} {% endif %}<span class="mu">[{{ d.etichetta }}]</span> in VLAN {{ d.vlan }} · prevista {{ d.vlan_previste|join:", " }}</div>
         {% endfor %}
         <div class="l"><span class="k ok">IDLE</span> {% if t.ultima %}letture {{ cadenza }}{% else %}tabella MAC degli switch non ancora letta{% endif %} <span class="cur"></span></div>
       </div>
@@ -60,7 +67,7 @@
         <div class="tx-vgrp">
           <h4><b class="tx-v{{ v.vc }}"></b>{% if v.vlan is not None %}VLAN {{ v.vlan }}{% if v.nome %} · {{ v.nome }}{% endif %}{% else %}VLAN non letta{% endif %}<small>{{ v.dispositivi|length }}</small></h4>
           <div class="tx-cells">
-            {% for d in v.dispositivi %}<a class="tx-cell tx-t-{{ d.tipo }}{% if d.sconosciuto or d.doppio %} is-bad{% elif d.fuori_posto %} is-fuori{% endif %}" href="{% if d.asset %}{% url 'assets:asset_view' d.asset.pk %}{% else %}{% url 'security:rete_indirizzi' %}?q={{ d.mac }}{% endif %}" title="{{ d.nome|default:d.mac }} · {{ d.etichetta }}{% if d.porta %} · {{ d.switch }} {{ d.porta }}{% endif %}"></a>{% endfor %}
+            {% for d in v.dispositivi %}<a data-preview="{% url 'security:rete_anteprima' %}?mac={{ d.mac }}" data-cerca="{{ d.cerca }}" data-stato="{{ d.flag }}" class="tx-cell tx-t-{{ d.tipo }}{% if d.sconosciuto or d.doppio %} is-bad{% elif d.fuori_posto %} is-fuori{% endif %}" href="{% if d.asset %}{% url 'assets:asset_view' d.asset.pk %}{% else %}{% url 'security:rete_indirizzi' %}?q={{ d.mac }}{% endif %}" title="{% firstof d.nome_breve d.mac %} · {{ d.etichetta }}{% if d.porta %} · {{ d.switch }} {{ d.porta }}{% endif %}"></a>{% endfor %}
           </div>
         </div>
         {% empty %}

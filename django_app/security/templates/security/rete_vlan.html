@@ -3,7 +3,7 @@
 {% block title %}VLAN | Security Center AI{% endblock %}
 {% block page_marker %}Dispositivi{% endblock %}
 {% block page_title %}VLAN{% endblock %}
-{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261203c">{% endblock %}
+{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261204"><script src="{% static 'security/soc-rete-tech.js' %}?v=20261204" defer></script>{% endblock %}
 
 {% block soc_content %}
 {% include "assets/partials/rete_stile.html" %}
@@ -14,6 +14,9 @@
   </div>
 
   {% include "security/partials/rete_vista_switch.html" %}
+  {% include "security/partials/rete_strumenti.html" %}
+
+  <div class="tx-corpo" data-rete-live="corpo">
 
   {% if vista == "tecnica" %}
   {% include "security/partials/rete_tecnica_vlan.html" %}
@@ -38,6 +41,7 @@
     {% endfor %}
   </div>
   {% endif %}
+  </div>
 
   <div class="ri-card" id="regole">
     <h2 class="ri-section-title">Dove deve stare ogni tipo</h2>

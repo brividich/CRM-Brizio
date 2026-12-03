@@ -143,6 +143,9 @@ GUIDA = {
                     "clic = asset o Indirizzi IP), flusso SCAN/NEW/MOVE/DUP/LOST/VLAN e mappa VLAN a quadratini. Stessi dati delle tabelle. "
                     "La scelta vale anche per Macchine e IoT (schede per macchina con LED di stato) e VLAN (tabella Tipi per VLAN: bordo verde "
                     "= VLAN prevista, rosso = fuori posto; un riquadro per VLAN con composizione e fuori posto).",
+                    "In tutte e tre: Cerca (tasto /) per nome, MAC, IP, produttore o porta; clic su un numero per evidenziare solo quelli; "
+                    "clic su porta, scheda, quadratino o riga per la scheda laterale con storico 7 giorni (ora per ora, 6-21), fonte del nome "
+                    "e Correggi «Che cos'è». La pagina si aggiorna da sola a ogni lettura degli switch; «Dati parziali» se uno switch non risponde.",
                     "«Macchine e IoT»: macchine di produzione, CMM, telecamere e lettori badge visti negli ultimi 30 giorni o dichiarati negli asset, "
                     "con stato (in rete, non vista, VLAN sbagliata, stesso MAC su due porte) e asset; «Crea asset» sui non censiti.",
                     "«VLAN»: cosa c'è in ogni VLAN e chi è fuori posto. In «Dove deve stare ogni tipo» chi configura il SOC scrive le VLAN previste "
