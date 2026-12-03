@@ -79,6 +79,21 @@ def chiusura(ids) -> list:
     return sorted(dentro.values(), key=lambda f: -f.pk)
 
 
+def _annulla_nuovi(foto, user) -> None:
+    """Righe nate dall'operazione della foto (``nuovo:app.modello:pk`` nelle chiavi): i
+    completamenti si annullano con il motivo, così il ripristino non lascia doppioni."""
+    from anagrafica.models_formazione import TrainingEmployeeRecord
+
+    from .formazione_integrita import annulla_record
+
+    for k in (foto.chiavi or "").split("\n"):
+        if not k.startswith("nuovo:anagrafica.trainingemployeerecord:"):
+            continue
+        r = TrainingEmployeeRecord.objects.filter(pk=int(k.rsplit(":", 1)[1])).first()
+        if r is not None:
+            annulla_record(r, user, "Ripristino della foto: completamento creato dallo spostamento, annullato.")
+
+
 def ripristina(ids, user=None) -> dict:
     """Ripristina le foto ``ids`` e quelle che servono (vedi :func:`chiusura`), in una transazione.
 
@@ -97,6 +112,7 @@ def ripristina(ids, user=None) -> dict:
     with transaction.atomic():
         for f in foto:  # dalla più recente alla più vecchia
             f.refresh_from_db()
+            _annulla_nuovi(f, user)
             for d in serializers.deserialize("json", f.dati):
                 d.save()
                 righe += 1

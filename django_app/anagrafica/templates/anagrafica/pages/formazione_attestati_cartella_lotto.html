@@ -6,6 +6,7 @@
 {% block extra_head %}
 {% include "anagrafica/components/_hr_restyle.html" %}
 <link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">
+{% include "anagrafica/components/_corsi_doppi_stili.html" %}
 {% include "anagrafica/components/_attestati_cartella_stili.html" %}
 {% endblock %}
 
@@ -55,6 +56,23 @@
         </form>
         {% endif %}
       </div>
+    {% if gruppi_sposta %}
+      <form method="post" class="ac-altro" id="sposta" style="display:block;" data-hub-confirm="Spostare gli attestati dei gruppi scelti nel corso della regola? Prima di ognuno il portale salva una foto: da «Foto dei dati» si ripristina.">
+        {% csrf_token %}<input type="hidden" name="torna" value="{{ request.get_full_path }}">
+        <div><strong>Attestati già caricati nel corso sbagliato</strong>: la cartella non torna col corso, ma la regola della sottocartella indica un corso che torna. «Sposta» li porta lì: il completamento giusto si collega se c'è già (stessa data ± 15 giorni) o si crea; l'attestato passa a quello; il completamento sbagliato creato da «Carica» si annulla con il motivo. Al massimo 80 per volta.</div>
+        <div class="fmd-tablewrap" data-fm-table-skip="1" style="margin-top:6px;"><table class="fmd-table cdp-mini">
+          <thead><tr><th style="width:28px;"></th><th>Ora nel corso</th><th>Va nel corso della regola</th><th class="fmd-r">Attestati</th><th>Cartelle</th></tr></thead>
+          <tbody>{% for g in gruppi_sposta %}<tr>
+            <td><input type="checkbox" name="gruppo" value="{{ g.chiave }}" checked aria-label="Scegli"></td>
+            <td>{{ g.da.codice }} · {{ g.da.titolo|truncatechars:50 }}</td>
+            <td><strong>{{ g.a.codice }} · {{ g.a.titolo|truncatechars:50 }}</strong></td>
+            <td class="fmd-r">{{ g.n }}</td>
+            <td class="fmd-muted">{{ g.cartelle|join:" · " }}</td>
+          </tr>{% endfor %}</tbody>
+        </table></div>
+        <button class="fmd-btn fmd-btn-primary" name="azione" value="sposta_regola" type="submit" style="margin-top:8px;">Sposta nel corso della regola</button>
+      </form>
+    {% endif %}
     {% if puo_modificare and not lotto.in_lavorazione and n_ricontrolla %}
       <form method="post" class="ac-altro" data-hub-confirm="Ricontrollare i file? Le righe con la cartella che non torna col corso e quelle riconosciute dal testo tornano «Da completare»; le righe corrette a mano e quelle già caricate non cambiano.">
         {% csrf_token %}<input type="hidden" name="torna" value="{{ request.get_full_path }}">
@@ -294,6 +312,7 @@
     </div>
     {% endif %}
     {% endif %}
+    {% if foto_giri or foto_conferma %}<div style="margin-top:14px;">{% include "anagrafica/components/_foto_ripristino.html" %}</div>{% endif %}
   </div>
 </div>
 {% endblock %}

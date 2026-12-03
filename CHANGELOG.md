@@ -9,6 +9,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Attestati da cartella: «Sposta nel corso della regola» per gli attestati già caricati nel corso sbagliato
+- Riquadro con i gruppi «ora nel corso → corso della regola» (cartella che non torna col corso, regola della sottocartella che torna); «Sposta» (80 per volta) collega il completamento già presente nel corso giusto (± 15 giorni) o lo crea, sposta l'attestato e annulla con il motivo il completamento sbagliato creato da «Carica». Foto per ogni attestato e «Foto dei dati» nella pagina: il ripristino annulla il completamento creato e riporta attestato, completamento e qualifiche. `services/attestati_cartella.py`, `services/formazione_foto.py`, `views_attestati_cartella.py`, `formazione_attestati_cartella_lotto.html`, `formazione_guida.html`, `core/guide_moduli/contenuti/anagrafica.py`, test, `docs/moduli/anagrafica.md`.
+
 ## 1.30.0 - 2026-12-03
 
 ### Release: versione 1.30.0
