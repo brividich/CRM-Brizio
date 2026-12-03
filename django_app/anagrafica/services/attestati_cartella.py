@@ -952,3 +952,114 @@ def completamenti_senza_attestato(limite: int = 30) -> list[dict]:
 
 def lotto_fermo(lotto) -> bool:
     return lotto.in_lavorazione and timezone.now() - lotto.aggiornato_il > FERMO_DOPO
+
+
+# ── Attestati già caricati nel corso sbagliato: spostamento nel corso della regola ──
+
+TIPO_FOTO_SPOSTA = "SPOSTA_ATTESTATI_CORSO"
+MAX_SPOSTA_PER_VOLTA = 80
+
+
+def da_spostare(lotto) -> list[dict]:
+    """Righe caricate con la cartella che non torna col corso, per cui una regola delle
+    sottocartelle indica un corso che invece torna: ``{"riga", "da", "a"}``."""
+    from anagrafica.models import AttestatiCartellaRiga as R
+    from anagrafica.models_formazione import TrainingCourse
+
+    ids = righe_cartella_non_torna(lotto)
+    if not ids:
+        return []
+    regole = regole_attive()
+    righe = list(R.objects.filter(pk__in=ids, esito=R.CARICATO, record__isnull=False)
+                 .select_related("corso").order_by("percorso"))
+    mete = {r.pk: corso_da_regole(r.percorso, regole) for r in righe}
+    corsi = TrainingCourse.objects.in_bulk({c for c in mete.values() if c})
+    out = []
+    for r in righe:
+        meta = corsi.get(mete[r.pk])
+        if meta is None or meta.pk == r.corso_id or cartella_non_torna(r.percorso, meta.titolo):
+            continue
+        out.append({"riga": r, "da": r.corso, "a": meta})
+    return out
+
+
+def gruppi_da_spostare(lotto) -> list[dict]:
+    """:func:`da_spostare` raggruppato per (corso di adesso → corso della regola)."""
+    gruppi: dict[tuple, dict] = {}
+    for x in da_spostare(lotto):
+        g = gruppi.setdefault((x["da"].pk, x["a"].pk), {"da": x["da"], "a": x["a"], "n": 0,
+                                                         "cartelle": set(), "chiave": f"{x['da'].pk}:{x['a'].pk}"})
+        g["n"] += 1
+        g["cartelle"].add("/".join(x["riga"].percorso.replace("\\", "/").split("/")[:-1])[:80])
+    out = sorted(gruppi.values(), key=lambda g: -g["n"])
+    for g in out:
+        g["cartelle"] = sorted(g["cartelle"])[:4]
+    return out
+
+
+def sposta_nel_corso_della_regola(lotto, chiavi, user) -> dict:
+    """Sposta gli attestati dei gruppi ``chiavi`` («da:a») nel corso della regola, al massimo
+    :data:`MAX_SPOSTA_PER_VOLTA` per volta. Per ogni attestato, prima una foto (ripristinabile):
+
+    - il completamento giusto è quello della persona nel corso della regola alla stessa data
+      (± tolleranza), altrimenti si crea come fa «Carica»;
+    - l'attestato (certificato e file) passa al completamento giusto, se non ne ha già uno;
+    - il completamento sbagliato si annulla con il motivo se l'aveva creato «Carica»; se c'era
+      già prima (l'attestato era stato solo collegato) resta, senza l'attestato.
+    """
+    from anagrafica.models import DipendenteQualifica
+    from anagrafica.models_formazione import TrainingCertificate, TrainingEmployeeRecord
+
+    from . import formazione_integrita as fi
+    from .formazione_foto import crea_foto, nuovo_giro
+
+    chiavi = set(chiavi)
+    righe = [x for x in da_spostare(lotto) if f"{x['da'].pk}:{x['a'].pk}" in chiavi]
+    restano = max(0, len(righe) - MAX_SPOSTA_PER_VOLTA)
+    righe = righe[:MAX_SPOSTA_PER_VOLTA]
+    giro = nuovo_giro()
+    esito = {"spostati": 0, "creati": 0, "collegati": 0, "annullati": 0, "restano": restano, "giro": giro}
+    for x in righe:
+        riga, da, meta = x["riga"], x["da"], x["a"]
+        vecchio = riga.record
+        cert = TrainingCertificate.objects.filter(record=vecchio).first()
+        creato_da_carica = (vecchio.sessione_id is None
+                            and (vecchio.note or "").startswith("Storico dalla cartella attestati"))
+        oggetti = [riga, vecchio] + ([cert] if cert else []) + list(
+            DipendenteQualifica.objects.filter(record_formazione=vecchio))
+        with transaction.atomic():
+            foto = crea_foto(
+                TIPO_FOTO_SPOSTA, oggetti, user=user, giro=giro,
+                etichetta=f"{riga.nome_file} · {da.codice} → {meta.codice} · {meta.titolo}"[:255],
+                descrizione=f"Attestato spostato nel corso della regola: {da.codice} → {meta.codice}",
+                persone=[riga.legacy_anagrafica_id],
+            )
+            vicini = sorted(
+                (r for r in TrainingEmployeeRecord.objects.filter(corso=meta, legacy_anagrafica_id=vecchio.legacy_anagrafica_id)
+                 if abs((r.data_completamento - vecchio.data_completamento).days) <= TOLLERANZA_GIORNI),
+                key=lambda r: abs((r.data_completamento - vecchio.data_completamento).days))
+            if vicini:
+                giusto, nuovo = vicini[0], False
+                esito["collegati"] += 1
+            else:
+                riga.corso = meta
+                if riga.data_completamento is None:
+                    riga.data_completamento = vecchio.data_completamento
+                giusto, nuovo = _crea_record(riga, user), True
+                esito["creati"] += 1
+                foto.chiavi = (foto.chiavi + "\n" if foto.chiavi else "") + f"nuovo:anagrafica.trainingemployeerecord:{giusto.pk}"
+                foto.save(update_fields=["chiavi"])
+            if cert and not TrainingCertificate.objects.filter(record=giusto).exists():
+                TrainingCertificate.objects.filter(pk=cert.pk).update(record=giusto)
+            if creato_da_carica:
+                fi.annulla_record(vecchio, user, (
+                    f"Attestato della cartella «{riga.percorso[:120]}» caricato sul corso sbagliato "
+                    f"{da.codice}: spostato nel corso {meta.codice} (regola della sottocartella)."))
+                esito["annullati"] += 1
+            riga.corso, riga.record = meta, giusto
+            riga.motivo_corso = "regola della sottocartella"
+            riga.nota = (f"Spostato dal corso {da.codice} al corso {meta.codice}"
+                         + (" (completamento nuovo)." if nuovo else " (collegato al completamento che c'era).")) [:300]
+            riga.save(update_fields=["corso", "record", "motivo_corso", "nota", "data_completamento"])
+            esito["spostati"] += 1
+    return esito

@@ -216,6 +216,8 @@ def attestati_cartella_lotto(request, lotto_id: int):
         "n_dal_testo": n_dal_testo,
         "n_cartella": n_cartella,
         "n_ricontrolla": n_ricontrolla,
+        "gruppi_sposta": svc.gruppi_da_spostare(lotto) if cartella_ids else [],
+        **_foto_sposta(request),
         "page_title": "Attestati da cartella",
         "lotto": lotto,
         "fermo": svc.lotto_fermo(lotto),
@@ -284,6 +286,13 @@ def _id_finale(raw) -> int:
     return int(m.group(1)) if m else 0
 
 
+def _foto_sposta(request) -> dict:
+    from .services.attestati_cartella import TIPO_FOTO_SPOSTA
+    from .views_formazione_foto import contesto_foto
+
+    return contesto_foto(request, TIPO_FOTO_SPOSTA)
+
+
 def _azione(request, lotto):
     from .models import AttestatiCartellaLotto as L
     from .models import AttestatiCartellaRegola
@@ -296,6 +305,12 @@ def _azione(request, lotto):
     if not torna.startswith("/"):
         torna = reverse("anagrafica:formazione_attestati_cartella_lotto", args=[lotto.pk])
     in_lavoro = lotto.in_lavorazione and not svc.lotto_fermo(lotto)
+
+    from .views_formazione_foto import azione_ripristino
+
+    risposta = azione_ripristino(request, torna.split("#")[0] + "#foto", svc.TIPO_FOTO_SPOSTA)
+    if risposta is not None:
+        return risposta
 
     if azione == "riprendi":
         if not svc.lotto_fermo(lotto):
@@ -363,6 +378,20 @@ def _azione(request, lotto):
         riga.save()
         messages.success(request, f"{riga.nome_file}: {riga.get_esito_display().lower()}.")
         return redirect(torna)
+
+    if azione == "sposta_regola":
+        chiavi = request.POST.getlist("gruppo")
+        if not chiavi:
+            messages.error(request, "Scegli almeno un gruppo da spostare.")
+            return redirect(torna)
+        esito = svc.sposta_nel_corso_della_regola(lotto, chiavi, request.user)
+        _audit(request, "attestati_cartella_sposta_regola", {"lotto_id": lotto.pk, **esito})
+        messages.success(request, (
+            f"{esito['spostati']} attestati spostati nel corso della regola: {esito['creati']} completamenti nuovi, "
+            f"{esito['collegati']} collegati a quelli che c'erano, {esito['annullati']} completamenti sbagliati annullati. "
+            "Da «Foto dei dati» puoi ripristinarli.")
+            + (f" Ne restano {esito['restano']}: premi di nuovo «Sposta»." if esito["restano"] else ""))
+        return redirect(torna.split("#")[0] + "#sposta")
 
     if azione == "ricontrolla":
         rivisti = svc.rivaluta(lotto)

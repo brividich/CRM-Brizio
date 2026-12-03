@@ -428,3 +428,47 @@ class FileAltroTests(_Base):
         self.assertContains(r, "Riconosciuti dal testo")
         self.assertContains(r, "SINTETICA ANNA.pdf")
         self.assertNotContains(r, "elenco partecipanti.pdf")
+
+
+class SpostaNelCorsoDellaRegolaTests(_Base):
+    """Attestati già caricati sul corso sbagliato: «Sposta nel corso della regola» e ripristino."""
+
+    def test_sposta_e_ripristina(self):
+        from anagrafica.models_formazione import TrainingSnapshot
+        from anagrafica.services.formazione_foto import ripristina
+
+        sbagliato = TrainingCourse.objects.create(piano=self.antincendio.piano, codice="AGG", titolo="Aggiustaggio",
+                                                  durata_ore_teorica=4, stato="ATTIVO")
+        self._file("_Antincendio/Attestati/SINTETICA ANNA_2024_8h.pdf",
+                   ["Attestato corso antincendio", "Sintetica Anna nata il 01/01/1980", "svolto il 06/06/2024"])
+        lotto = self._leggi()
+        lotto.righe.update(corso=sbagliato, esito=R.CREA)  # come se il titolo letto avesse scelto il corso sbagliato
+        lotto.stato = AttestatiCartellaLotto.IN_CARICAMENTO
+        lotto.save()
+        with override_settings(ANAGRAFICA_PRIVATE_ROOT=self.priv.name), _patch_anagrafica():
+            while svc.carica_blocco(lotto, self.user):
+                pass
+        vecchio = TrainingEmployeeRecord.objects.get(corso=sbagliato, legacy_anagrafica_id=701)
+        self.assertTrue(TrainingCertificate.objects.filter(record=vecchio).exists())
+
+        gruppi = svc.gruppi_da_spostare(lotto)
+        self.assertEqual([(g["da"].pk, g["a"].pk, g["n"]) for g in gruppi], [(sbagliato.pk, self.antincendio.pk, 1)])
+        self.client.force_login(self.user)
+        url = reverse("anagrafica:formazione_attestati_cartella_lotto", args=[lotto.pk])
+        AttestatiCartellaLotto.objects.filter(pk=lotto.pk).update(stato=AttestatiCartellaLotto.DA_VERIFICARE)
+        self.assertContains(self.client.get(url), "Sposta nel corso della regola")
+        self.client.post(url, {"azione": "sposta_regola", "gruppo": [gruppi[0]["chiave"]]})
+
+        giusto = TrainingEmployeeRecord.objects.get(corso=self.antincendio, legacy_anagrafica_id=701)
+        self.assertEqual((giusto.data_completamento, giusto.data_scadenza), (date(2024, 6, 6), date(2029, 6, 6)))
+        self.assertTrue(TrainingCertificate.objects.filter(record=giusto).exists())
+        self.assertIsNotNone(TrainingEmployeeRecord.tutti.get(pk=vecchio.pk).annullato_il)
+        riga = lotto.righe.get()
+        self.assertEqual((riga.corso_id, riga.record_id), (self.antincendio.pk, giusto.pk))
+        self.assertEqual(svc.gruppi_da_spostare(lotto), [])
+
+        ripristina([TrainingSnapshot.objects.get(tipo=svc.TIPO_FOTO_SPOSTA).pk], self.user)
+        self.assertIsNone(TrainingEmployeeRecord.tutti.get(pk=vecchio.pk).annullato_il)
+        self.assertIsNotNone(TrainingEmployeeRecord.tutti.get(pk=giusto.pk).annullato_il)
+        self.assertTrue(TrainingCertificate.objects.filter(record=vecchio).exists())
+        self.assertEqual(lotto.righe.get().corso_id, sbagliato.pk)

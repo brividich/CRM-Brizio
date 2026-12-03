@@ -665,7 +665,7 @@ GUIDA = {
                     "«foglio firme», «questionario», «test di verifica» o «verbale»; filtro «Riconosciuti dal testo»: restano «Da completare» "
                     "finché non li confermi. Filtro «Cartella ≠ corso»: la cartella parla di un tema (antincendio, primo soccorso, "
                     "RSPP, carrelli, sicurezza lavoratori…) che non c'entra col corso; «Ricontrolla i file» manda in «Da completare» "
-                    "quelli già pronti; i già caricati vanno corretti nel libretto. Per le letture "
+                    "quelli già pronti; i già caricati nel corso sbagliato si spostano con «Sposta nel corso della regola» (foto per attestato, ripristinabile da «Foto dei dati»). Per le letture "
                     "vecchie: «Leggi i file «Altro»» nel riquadro sopra i filtri.",
                     "«Persone non riconosciute»: file raggruppati per nome letto nel file; per ogni gruppo «È un dipendente», "
                     "«Ex dipendente» (cognome, nome, data di cessazione: entra in anagrafica come cessato, senza account; serve "
