@@ -321,4 +321,11 @@ def esegui() -> dict:
     except Exception as exc:  # noqa: BLE001
         logger.exception("Registro accessi: invio al SOC non riuscito")
         esito["soc"] = {"errore": str(exc)[:300]}
+    try:
+        from .promemoria import esegui as promemoria
+
+        esito["promemoria"] = promemoria()
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("Registro accessi: promemoria di Conformità non riusciti")
+        esito["promemoria"] = {"errore": str(exc)[:300]}
     return esito

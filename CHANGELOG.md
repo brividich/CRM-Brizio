@@ -9,6 +9,17 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Registro accessi: promemoria dei punti di Conformità rimasti rossi
+
+- **Nuovo** `registro_log/promemoria.py`: i punti di «Il registro è a norma?» che restano rossi (fonti 1 giorno, seconda copia 1 giorno, amministratori 3 giorni; subito chiave, ricevuta e verifica annuale; revisione delle nomine 30 giorni prima) diventano un alert nel SOC che si chiude da solo quando il punto torna verde, una mail una volta per episodio e una voce in «Le mie attività». Calcolo al massimo ogni ora dentro il ciclo del registro (`registro_log/ciclo.py`).
+- `security/services/soc_settings.py`: sezione «Registro accessi: promemoria di Conformità» (interruttore acceso di serie, canali facoltativi).
+- `dashboard/views_mie_attivita.py`: sezione «Registro accessi da mettere a norma» per chi configura il SOC (permesso letto fuori dalla vista personale).
+- Guide: `security/guide/18_REGISTRO_ACCESSI.md`, `core/guide_moduli/contenuti/security.py` e `home.py`, `docs/moduli/registro_log.md`. Test `registro_log/tests_promemoria.py`. Deploy: nessuna migrazione, nessun file statico.
+
+- Registro accessi › Panoramica, «Da guardare»: il nome del fatto apre gli eventi in Consulta (prima apriva solo la spiegazione), Chi e Sistema aprono tutti gli eventi di quell'account o sistema, la spiegazione è nel suggerimento sul nome. File: `registro_log/templates/registro_log/panoramica.html`.
+
+- SOC › Segnalazioni, barra delle azioni in blocco: «Azioni ▾» apre un pannello a tendina (azione, motivo/titolo/stato, «Applica anche a» solo i selezionati, gli alert uguali o simili con il numero contato dal server) al posto della barra con tutti i campi in fila che si sovrapponeva alla tabella. File: `security/services/alert_estendi.py` (nuovo), `security/views_cases.py` (`alerts_bulk` con `includi`/`max_pk`, nuovo `alerts_bulk_estendi`), `security/urls_hub.py` (`/soc/alerts/bulk/estendi/`), `security/views_work.py`, `security/templates/security/segnalazioni.html`, `security/static/security/soc-ui.js`, `security/static/security/soc-live.css`, `security/templates/security/_base_soc.html`, guide `security/guide/13_LAVORO_QUOTIDIANO.md` e `core/guide_moduli/contenuti/security.py`, test `security/tests/test_alert_estendi.py`.
+
 ### SOC › In rete adesso: Vista tecnica
 - `assets/services/rete_presenze.py`: `vista_tecnica` (armadio di rete con le porte d'accesso per switch e membro dello stack, uplink oltre 3 MAC, colori VLAN, mappa VLAN, flusso SCAN/NEW/MOVE/DUP/LOST/VLAN dagli stessi eventi della tabella), `pagina_adesso(con_tecnica=)`.
 - `security/views_work.py`: interruttore «Tabelle | Vista tecnica» (`?vista=`), scelta salvata per persona in `UserUiPreference.home_prefs`.

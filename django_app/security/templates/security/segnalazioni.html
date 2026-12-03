@@ -64,26 +64,49 @@
       </tbody>
     </table>
   </div>
-  {# Barra delle azioni: compare in basso quando c'è una selezione; le azioni cambiano col tipo selezionato #}
+  {% comment %}Barra delle azioni: compare in basso quando c'è una selezione. «Azioni» apre il pannello a tendina con
+     l'azione, i campi che servono e «Applica anche a» (alert uguali o simili, contati dal server).{% endcomment %}
   <div class="soc-selbar" role="region" aria-label="Azioni sulle righe selezionate">
     <span class="soc-selbar-count"><strong data-bulk-count>0</strong> <span data-bulk-kind-label>selezionati</span></span>
-    <select name="action" aria-label="Azione sulle righe selezionate">
-      <option value="acknowledge" data-kind="alert">Prendi in carico</option>
-      <option value="close" data-kind="alert">Chiudi</option>
-      <option value="false_positive" data-kind="alert">Segna falso positivo</option>
-      <option value="open_case" data-kind="alert">Apri un ticket con i selezionati</option>
-      <option value="assign_me" data-kind="ticket">Assegna a me</option>
-      <option value="status" data-kind="ticket">Cambia stato</option>
-      <option value="owner_me" data-kind="incident">Diventa responsabile</option>
-      <option value="status" data-kind="incident">Cambia stato</option>
-    </select>
-    <input type="text" name="reason" placeholder="Motivo (obbligatorio per falso positivo)" data-show-for="acknowledge close false_positive" data-kind="alert">
-    <input type="text" name="title" placeholder="Titolo del ticket (facoltativo)" data-show-for="open_case" data-kind="alert">
-    <select name="status" aria-label="Nuovo stato del ticket" data-show-for="status" data-kind="ticket">{% for value, label in ticket_stati %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
-    <input type="text" name="reason" placeholder="Esito (obbligatorio per chiudere)" data-show-for="status" data-kind="ticket">
-    <select name="status" aria-label="Nuovo stato dell'incidente" data-show-for="status" data-kind="incident">{% for value, label in incident_stati %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
-    <button type="submit" class="sec-button sec-button-primary" data-bulk-go disabled>Applica</button>
-    <button type="button" class="sec-button" data-bulk-clear>Annulla</button>
+    <div class="soc-selmenu" data-selmenu data-estendi-url="{% url 'security:alerts_bulk_estendi' %}">
+      <button type="button" class="sec-button sec-button-primary" data-selmenu-apri aria-expanded="false" aria-controls="soc-selmenu-pannello">Azioni <span aria-hidden="true">▾</span></button>
+      <div class="soc-selmenu-pannello" id="soc-selmenu-pannello" role="dialog" aria-label="Azione sulle righe selezionate" hidden>
+        <label class="soc-selmenu-campo"><span>Cosa fare</span>
+          <select name="action">
+            <option value="acknowledge" data-kind="alert">Prendi in carico</option>
+            <option value="close" data-kind="alert">Chiudi</option>
+            <option value="false_positive" data-kind="alert">Segna falso positivo</option>
+            <option value="open_case" data-kind="alert">Apri un ticket con i selezionati</option>
+            <option value="assign_me" data-kind="ticket">Assegna a me</option>
+            <option value="status" data-kind="ticket">Cambia stato</option>
+            <option value="owner_me" data-kind="incident">Diventa responsabile</option>
+            <option value="status" data-kind="incident">Cambia stato</option>
+          </select></label>
+        <label class="soc-selmenu-campo" data-show-for="acknowledge close false_positive" data-kind="alert"><span>Motivo <em class="sec-muted">(obbligatorio per falso positivo)</em></span>
+          <input type="text" name="reason" placeholder="Es. software installato dall'IT"></label>
+        <label class="soc-selmenu-campo" data-show-for="open_case" data-kind="alert"><span>Titolo del ticket <em class="sec-muted">(facoltativo)</em></span>
+          <input type="text" name="title"></label>
+        <label class="soc-selmenu-campo" data-show-for="status" data-kind="ticket"><span>Nuovo stato</span>
+          <select name="status">{% for value, label in ticket_stati %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+        <label class="soc-selmenu-campo" data-show-for="status" data-kind="ticket"><span>Esito <em class="sec-muted">(obbligatorio per chiudere)</em></span>
+          <input type="text" name="reason"></label>
+        <label class="soc-selmenu-campo" data-show-for="status" data-kind="incident"><span>Nuovo stato</span>
+          <select name="status">{% for value, label in incident_stati %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+        <fieldset class="soc-selmenu-estendi" data-show-for="acknowledge close false_positive open_case" data-kind="alert">
+          <legend>Applica anche a</legend>
+          <label><input type="radio" name="includi" value="" checked> Solo i selezionati <span class="soc-selmenu-n" data-estendi-n="sel"></span></label>
+          <label><input type="radio" name="includi" value="uguali"> Anche gli alert uguali <span class="soc-selmenu-n" data-estendi-n="uguali">…</span></label>
+          <label><input type="radio" name="includi" value="simili"> Anche gli alert simili <span class="soc-selmenu-n" data-estendi-n="simili">…</span></label>
+          <input type="hidden" name="max_pk" value="" data-estendi-max>
+          <p class="sec-small sec-muted">Uguali: stessa sorgente, stesso tipo e stesso titolo su altri PC o utenti. Simili: stessa sorgente e stesso tipo di evento, qualunque titolo. Contati fra gli ultimi {{ estendi_candidati }} alert attivi; quelli arrivati dopo restano fuori.</p>
+        </fieldset>
+        <div class="soc-selmenu-piede">
+          <button type="button" class="sec-button" data-selmenu-chiudi>Chiudi</button>
+          <button type="submit" class="sec-button sec-button-primary" data-bulk-go disabled>Applica</button>
+        </div>
+      </div>
+    </div>
+    <button type="button" class="sec-button" data-bulk-clear>Annulla selezione</button>
   </div>
   </form>
   {% if page.has_other_pages %}
