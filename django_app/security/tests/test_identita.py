@@ -290,3 +290,95 @@ class FaseQuattroTests(PagineTests):
         SoftwareCatalogEntry.objects.create(inventory_key="sintvendor|sintprog", display_name="Programma Sint", fornitore_patch=self.ditta)
         resp = self.client.get(reverse("fornitori:fornitore_sezione", args=[self.ditta.pk, "accessi_it"]))
         self.assertContains(resp, "Programma Sint")
+
+
+class GestioneAlertTests(PagineTests):
+    """Alert del registro: per ditta, chiusi subito dopo una scelta a mano, chiusure a mano rispettate, «Non segnalare più»."""
+
+    def _alert(self, controllo):
+        from security.services.rule_engine import evaluate_security_rules
+
+        evaluate_security_rules()
+        return SecurityAlert.objects.filter(event__event_type=identita.EVENT_TYPE, event__payload__controllo=controllo)
+
+    def test_fornitori_un_alert_per_ditta(self):
+        # Secondo account della stessa ditta senza contratto: resta un solo alert
+        _vpn(self.source, "tec2@altrasint.invalid", giorni_fa=1)
+        self._aggiorna()
+        alert = self._alert("fornitori")
+        self.assertEqual(alert.count(), 1)
+        p = alert.first().event.payload
+        self.assertEqual(p["fornitore_id"], self.altra.pk)
+        self.assertEqual(len(p["account_elenco"]), 2)
+
+    def test_scelta_a_mano_chiude_subito_l_alert(self):
+        self._aggiorna()
+        alert = self._alert("vpn_senza").get(event__payload__identita_id=self._riga("vpn", "sconosciuto").pk)
+        riga = self._riga("vpn", "sconosciuto")
+        self.client.post(reverse("security:identita_account"), {"azione": "servizio", "righe": [riga.pk]})
+        alert.refresh_from_db()
+        self.assertEqual(alert.status, "resolved")
+        self.assertIn("Sistemato a mano", alert.status_reason)
+
+    def test_chiuso_a_mano_non_si_riapre_finche_il_problema_resta(self):
+        from security.services.alert_lifecycle import close_alert
+
+        self._aggiorna()
+        alert = self._alert("cessati").first()
+        close_alert(alert, actor="identita_admin", reason="verificato con HR", outcome="not_relevant")
+        self._aggiorna()
+        self.assertEqual(self._alert("cessati").count(), 1)
+        # Il problema sparisce (titolare tolto) e poi torna: alert nuovo
+        riga = IdentitaAccount.objects.get(pk=alert.event.payload["identita_id"])
+        identita.assegna(riga, IdentitaAccount.TITOLARE_SERVIZIO, utente="t")
+        identita.segnala()
+        alert.refresh_from_db()
+        self.assertTrue(alert.decision_trace.get(identita.FINE_EPISODIO))
+        identita.riapri(riga)
+        self._aggiorna()
+        self.assertEqual(self._alert("cessati").count(), 2)
+
+    def test_non_segnalare_piu_e_riattiva(self):
+        from security.models import SecurityAlertSuppressionRule
+
+        self._aggiorna()
+        riga = self._riga("vpn", "sconosciuto")
+        alert = self._alert("vpn_senza").get(event__payload__identita_id=riga.pk)
+        url = reverse("security:identita_account")
+        # senza motivo: rifiutato
+        self.client.post(url, {"azione": "silenzia", "controllo": "vpn_senza", "righe": [riga.pk]})
+        self.assertFalse(SecurityAlertSuppressionRule.objects.filter(event_type=identita.EVENT_TYPE).exists())
+        domani = (timezone.localdate() + timedelta(days=30)).isoformat()
+        self.client.post(url, {"azione": "silenzia", "controllo": "vpn_senza", "righe": [riga.pk], "motivo": "utente di prova", "scadenza": domani})
+        regola = SecurityAlertSuppressionRule.objects.get(event_type=identita.EVENT_TYPE)
+        self.assertIsNotNone(regola.expires_at)
+        alert.refresh_from_db()
+        self.assertEqual(alert.status, "closed")
+        self.assertNotIn(riga.pk, {v["riga"].pk for v in identita.controlli()["vpn_senza"]})
+        self._aggiorna()
+        self.assertEqual(self._alert("vpn_senza").filter(event__payload__identita_id=riga.pk).count(), 1)
+        resp = self.client.get(url + "?c=silenziati")
+        self.assertContains(resp, "utente di prova")
+        # Riattiva: il problema c'è ancora, l'alert torna alla lettura successiva
+        self.client.post(url, {"azione": "riattiva", "regole": [regola.pk], "motivo": "ricontrollare"})
+        regola.refresh_from_db()
+        self.assertFalse(regola.is_active)
+        self._aggiorna()
+        self.assertEqual(self._alert("vpn_senza").filter(event__payload__identita_id=riga.pk).count(), 2)
+
+    def test_non_segnalare_fornitore_vale_per_la_ditta(self):
+        _vpn(self.source, "tec2@altrasint.invalid", giorni_fa=1)
+        self._aggiorna()
+        righe = [v["riga"] for v in identita.controlli()["fornitori"]]
+        self.assertEqual(len(righe), 2)
+        regole = identita.non_segnalare("fornitori", righe, "lavori autorizzati", self.user)
+        self.assertEqual(len(regole), 1)
+        self.assertEqual(identita.controlli()["fornitori"], [])
+
+    def test_portale_senza_accessi(self):
+        u = UtenteLegacy.objects.create(nome="Utente Sint", email="u.sint@esempio.invalid", password="*AD_MANAGED*", attivo=True)
+        self._aggiorna()
+        voci = {v["riga"].chiave: v["dettaglio"] for v in identita.controlli()["portale_inattivi"]}
+        self.assertEqual(voci.get(f"u{u.pk}"), "mai entrato nel portale")
+        resp = self.client.get(reverse("security:identita_account") + "?c=portale_inattivi")
+        self.assertContains(resp, "u.sint@esempio.invalid")

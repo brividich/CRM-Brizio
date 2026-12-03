@@ -1,4 +1,5 @@
 {% extends "security/_base_soc.html" %}
+{% load security_i18n %}
 
 {% block title %}Account e titolari | Security Center AI{% endblock %}
 {% block page_marker %}Persone{% endblock %}
@@ -11,6 +12,7 @@
     {% for c in controlli %}
       <a class="sec-chip{% if c.active %} is-active{% endif %}{% if not c.count %} is-empty{% endif %}" href="?c={{ c.code }}"{% if c.active %} aria-current="true"{% endif %}>{{ c.label }} <strong{% if c.count and c.tono == 'critical' %} class="sec-badge high"{% elif c.count and c.tono == 'warning' %} class="sec-badge warning"{% endif %}>{{ c.count }}</strong></a>
     {% endfor %}
+    <a class="sec-chip{% if not n_silenziati %} is-empty{% endif %}" href="?c=silenziati" title="Voci con «Non segnalare più»: motivo, scadenza, riattiva">Non segnalati <strong>{{ n_silenziati }}</strong></a>
   </div>
   {% if not controllo %}
   <form class="sec-filter-bar" method="get">
@@ -30,7 +32,8 @@
   {% endif %}
   <p class="sec-muted sec-small" style="margin:8px 0 0">
     {% if controllo %}{{ totale }} account in questo controllo.{% else %}{% if totale > righe_max %}Primi {{ righe_max }} account su {{ totale }}: restringi con i filtri.{% else %}{{ totale }} account{% if filtri.presenti %}, solo quelli ancora presenti nei sistemi{% endif %}.{% endif %}{% endif %}
-    Utenti VPN dell'ultimo anno (esclusi i login «Firewall»), badge con timbrature negli ultimi 120 giorni; i controlli guardano gli accessi degli ultimi {{ giorni_recenti }} giorni.
+    Utenti VPN dell'ultimo anno (esclusi i login «Firewall»), badge con timbrature negli ultimi 120 giorni; i controlli guardano gli accessi degli ultimi {{ giorni_recenti }} giorni{% if controllo == "portale_inattivi" %}, gli utenti del portale senza accessi da {{ giorni_portale }} giorni (esclusi quelli creati da meno){% endif %}.
+    {% if per_ditta %}Un alert per ditta, con tutti i suoi account.{% endif %}
     Lettura ogni notte alle 05:50{% if lettura %}: ultima il {{ lettura.finita_il|date:"d/m/Y H:i" }}{% endif %}{% if in_corso %} · <strong>lettura in corso</strong>{% endif %}.
   </p>
   {% if can_manage %}<form method="post" style="margin-top:8px">{% csrf_token %}<input type="hidden" name="azione" value="aggiorna"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="sec-button" type="submit"{% if in_corso %} disabled{% endif %}>Aggiorna ora</button></form>{% endif %}
@@ -48,11 +51,20 @@
       <button type="submit" name="azione" value="senza" class="sec-button" data-bulk-go disabled>Nessun titolare</button>
       <button type="submit" name="azione" value="riapri" class="sec-button" data-bulk-go disabled title="Annulla la scelta a mano: torna la proposta automatica">Torna automatico</button>
     </div>
+    {% if controllo %}
+    <div class="sec-bulk-bar" style="margin-top:6px">
+      <input type="hidden" name="controllo" value="{{ controllo }}">
+      <label class="sec-small">Motivo <input type="text" name="motivo" maxlength="1000" placeholder="es. tecnico autorizzato fino a fine lavori" style="min-width:260px"></label>
+      <label class="sec-small">Fino al <input type="date" name="scadenza"></label>
+      <button type="submit" name="azione" value="silenzia" class="sec-button" data-bulk-go disabled title="Esce dal controllo e non apre più alert; chiude l'alert aperto come «Rischio accettato». Si riattiva da «Non segnalati».">Non segnalare più{% if per_ditta %} (tutta la ditta){% endif %}</button>
+      <span class="sec-muted sec-small">Senza data vale finché non lo riattivi.</span>
+    </div>
+    {% endif %}
   </form>
   {% endif %}
   <div class="sec-table-wrap">
     <table class="sec-table">
-      <thead><tr>{% if can_manage %}<th class="sec-check-col"><input type="checkbox" data-bulk-all form="identita-bulk" aria-label="Seleziona tutti"></th>{% endif %}<th>Sistema</th><th>Account</th><th>Titolare</th><th>Stato</th><th>Ultimo accesso</th></tr></thead>
+      <thead><tr>{% if can_manage %}<th class="sec-check-col"><input type="checkbox" data-bulk-all form="identita-bulk" aria-label="Seleziona tutti"></th>{% endif %}<th>Sistema</th><th>Account</th><th>Titolare</th><th>Stato</th><th>Ultimo accesso</th>{% if con_alert %}<th>Alert</th>{% endif %}</tr></thead>
       <tbody>
       {% for r in righe %}
         <tr data-preview="{% url 'security:identita_pannello' %}?riga={{ r.pk }}"{% if r.stato == 'conflitto' or r.stato == 'senza_titolare' %} class="pcc-warn"{% endif %}>
@@ -67,9 +79,10 @@
           </td>
           <td><span class="sec-badge {% if r.stato == 'confermato' or r.stato == 'abbinato' %}info{% elif r.stato == 'proposto' %}warning{% else %}medium{% endif %}">{{ r.get_stato_display }}</span><small class="sec-muted" style="display:block">{% firstof r.dettaglio_controllo r.motivo %}</small></td>
           <td class="sec-nowrap">{{ r.ultimo_accesso|date:"d/m/Y"|default:"—" }}</td>
+          {% if con_alert %}<td class="sec-nowrap">{% if r.alert %}<a href="{% url 'security:alert_detail' r.alert.pk %}">#{{ r.alert.pk }}</a> <span class="sec-badge {% if r.alert.status == 'new' or r.alert.status == 'open' %}high{% else %}info{% endif %}">{{ r.alert.status|ui_label }}</span>{% if r.alert.status in 'closed false_positive suppressed' %}<small class="sec-muted" style="display:block">chiuso a mano: non si riapre finché il problema resta</small>{% endif %}{% else %}<span class="sec-muted">—</span>{% endif %}</td>{% endif %}
         </tr>
       {% empty %}
-        <tr><td colspan="6" class="sec-empty">{% if controllo %}Niente da sistemare in questo controllo.{% else %}Nessun account: la lettura «Registro identità» non è ancora stata fatta o i filtri non trovano niente.{% endif %}</td></tr>
+        <tr><td colspan="7" class="sec-empty">{% if controllo %}Niente da sistemare in questo controllo.{% else %}Nessun account: la lettura «Registro identità» non è ancora stata fatta o i filtri non trovano niente.{% endif %}</td></tr>
       {% endfor %}
       </tbody>
     </table>

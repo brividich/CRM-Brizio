@@ -571,8 +571,20 @@ CONTROLLI = [
     ("vpn_senza", "Utenti VPN senza titolare", "warning"),
     ("conflitti", "Più titolari possibili", "warning"),
     ("proposte", "Proposte da confermare", "info"),
+    ("portale_inattivi", "Utenti del portale senza accessi", "info"),
     ("senza_titolare", "Altri account attivi senza titolare", "info"),
 ]
+
+# Controlli che aprono un alert: impostazione che lo accende, titolo, gravità.
+ALERT_CONTROLLI = {
+    "cessati": ("identita.alert.cessati", "Ex dipendente: account ancora in uso", "high"),
+    "fornitori": ("identita.alert.fornitori", "Accesso di un fornitore senza contratto valido", "high"),
+    "vpn_senza": ("identita.alert.vpn_senza_titolare", "Utente VPN senza titolare", "medium"),
+}
+# Controlli raggruppati per ditta: un alert e un «Non segnalare più» valgono per tutti gli account della ditta.
+CONTROLLI_PER_DITTA = {"fornitori"}
+# Fine dell'episodio su un alert chiuso a mano: il problema è sparito, se torna nasce un alert nuovo.
+FINE_EPISODIO = "identita_fine_episodio"
 
 
 def _giorni_recenti() -> int:
@@ -581,13 +593,42 @@ def _giorni_recenti() -> int:
     return soc_settings.value("identita.giorni_recenti")
 
 
-def controlli(oggi: date | None = None) -> dict[str, list[dict]]:
-    """{codice controllo: [{"riga": IdentitaAccount, "dettaglio": testo}]} dai dati del registro."""
+def _giorni_portale() -> int:
+    from security.services import soc_settings
+
+    return soc_settings.value("identita.portale_inattivi_giorni")
+
+
+def controlli(oggi: date | None = None, silenziati: list | None = None) -> dict[str, list[dict]]:
+    """{codice controllo: [{"riga": IdentitaAccount, "dettaglio": testo}]} dai dati del registro.
+
+    Le voci con un «Non segnalare più» attivo restano fuori; se ``silenziati`` è una lista, ci finiscono
+    come {"codice", "riga", "dettaglio", "regola"}.
+    """
+    grezzi = _controlli_grezzi(oggi)
+    silenzi = silenzi_attivi()
+    if not silenzi:
+        return grezzi
+    out = {}
+    for codice, voci in grezzi.items():
+        out[codice] = []
+        for v in voci:
+            regola = silenzi.get(_chiave_silenzio(codice, v["riga"]))
+            if regola is None:
+                out[codice].append(v)
+            elif silenziati is not None:
+                silenziati.append({"codice": codice, "riga": v["riga"], "dettaglio": v["dettaglio"], "regola": regola})
+    return out
+
+
+def _controlli_grezzi(oggi: date | None = None) -> dict[str, list[dict]]:
     from anagrafica.models import DipendenteAnagraficaAziendale
     from security.models import IdentitaAccount as I
 
     oggi = oggi or timezone.localdate()
     recente = timezone.now() - timedelta(days=_giorni_recenti())
+    limite_portale = timezone.now() - timedelta(days=_giorni_portale())
+    iscritti = _iscrizioni_portale()
     righe = list(I.objects.filter(presente=True).select_related("fornitore", "tecnico"))
     cessazioni = dict(DipendenteAnagraficaAziendale.objects.exclude(data_cessazione=None)
                       .values_list("legacy_anagrafica_id", "data_cessazione"))
@@ -625,7 +666,21 @@ def controlli(oggi: date | None = None) -> dict[str, list[dict]]:
             out["proposte"].append({"riga": r, "dettaglio": f"{r.titolare_testo}: {r.motivo}"})
         elif r.stato == I.STATO_SENZA and r.tipo != I.TIPO_VPN and r.abilitato is not False:
             out["senza_titolare"].append({"riga": r, "dettaglio": r.motivo})
+        if (r.tipo == I.TIPO_PORTALE and r.abilitato and (r.ultimo_accesso is None or r.ultimo_accesso < limite_portale)
+                and not (iscritti.get(r.chiave) and iscritti[r.chiave] >= limite_portale)
+                and not any(v["riga"] is r for v in out["cessati"])):
+            out["portale_inattivi"].append({"riga": r, "dettaglio": (
+                f"ultimo accesso il {timezone.localtime(r.ultimo_accesso):%d/%m/%Y}" if r.ultimo_accesso
+                else "mai entrato nel portale")})
     return out
+
+
+def _iscrizioni_portale() -> dict:
+    """{chiave «u<id legacy>»: data di creazione dell'utente Django}: chi è appena arrivato non conta come inattivo."""
+    from core.models import Profile
+
+    return {f"u{lid}": quando for lid, quando in
+            Profile.objects.exclude(legacy_user_id=None).values_list("legacy_user_id", "user__date_joined") if quando}
 
 
 def conteggi_controlli(dati=None) -> dict[str, int]:
@@ -642,50 +697,213 @@ def _source():
     return source
 
 
-def segnala(ora=None) -> dict:
-    """Un alert per account nei controlli gravi accesi; si chiude da solo quando il controllo torna a posto."""
-    from security.models import SecurityAlert, SecurityEventRecord, Severity
-    from security.services import soc_settings
-    from security.services.auto_resolution import resolve_alert
+def _dedup(source, codice: str, riga) -> str:
     from security.services.dedup import make_hash
-    from security.services.rule_engine import ACTIVE_ALERT_STATUSES, _active_alert
 
-    ora = ora or timezone.now()
-    accesi = {"cessati": soc_settings.value("identita.alert.cessati"),
-              "fornitori": soc_settings.value("identita.alert.fornitori"),
-              "vpn_senza": soc_settings.value("identita.alert.vpn_senza_titolare")}
-    if not any(accesi.values()):
-        return {"spenti": True}
-    source = _source()
-    dati = controlli()
-    titoli = {"cessati": ("Ex dipendente: account ancora in uso", Severity.HIGH),
-              "fornitori": ("Accesso di un fornitore senza contratto valido", Severity.HIGH),
-              "vpn_senza": ("Utente VPN senza titolare", Severity.MEDIUM)}
-    attivi, nuovi = set(), 0
+    if codice in CONTROLLI_PER_DITTA and riga.fornitore_id:
+        return make_hash(source.pk, EVENT_TYPE, codice, "ditta", riga.fornitore_id)
+    return make_hash(source.pk, EVENT_TYPE, codice, riga.tipo, riga.chiave)
+
+
+def _accesi() -> dict:
+    from security.services import soc_settings
+
+    return {c: bool(soc_settings.value(k)) for c, (k, _, _) in ALERT_CONTROLLI.items()}
+
+
+def _attesi(source, dati, accesi) -> dict:
+    """{dedup: (codice, [voci])}: gli alert che oggi devono essere aperti."""
+    out: dict = {}
     for codice, acceso in accesi.items():
         if not acceso:
             continue
-        titolo, gravita = titoli[codice]
-        for voce in dati[codice]:
-            r = voce["riga"]
-            dedup = make_hash(source.pk, EVENT_TYPE, codice, r.tipo, r.chiave)
-            attivi.add(dedup)
-            if _active_alert(source, dedup):
-                continue
-            SecurityEventRecord.objects.create(
-                source=source, event_type=EVENT_TYPE, severity=gravita, occurred_at=ora, fingerprint=dedup, dedup_hash=dedup,
-                payload={"controllo": codice, "titolo": titolo, "sistema": r.get_tipo_display(), "account": r.nome or r.chiave,
-                         "username": r.chiave if r.tipo != r.TIPO_PORTALE else r.nome,
-                         "titolare": r.titolare_testo, "fornitore_id": r.fornitore_id, "anagrafica_id": r.anagrafica_id,
-                         "dettaglio": voce["dettaglio"], "identita_id": r.pk, "alert_candidate": True},
-            )
-            nuovi += 1
+        for voce in dati.get(codice, []):
+            out.setdefault(_dedup(source, codice, voce["riga"]), (codice, []))[1].append(voce)
+    return out
+
+
+def _payload(codice: str, voci: list) -> dict:
+    _, titolo, _ = ALERT_CONTROLLI[codice]
+    r = voci[0]["riga"]
+    if codice in CONTROLLI_PER_DITTA and r.fornitore_id:
+        elenco = [f"{v['riga'].get_tipo_display()} {v['riga'].nome or v['riga'].chiave}" for v in voci]
+        sistemi = sorted({v["riga"].get_tipo_display() for v in voci})
+        return {"controllo": codice, "titolo": titolo, "sistema": ", ".join(sistemi),
+                "account": f"{len(voci)} account" if len(voci) > 1 else (r.nome or r.chiave),
+                "account_elenco": elenco[:30], "titolare": str(r.fornitore), "fornitore_id": r.fornitore_id,
+                "dettaglio": voci[0]["dettaglio"].split(";")[0] + f"; account usati: {', '.join(elenco[:10])}"
+                             + (f" e altri {len(elenco) - 10}" if len(elenco) > 10 else ""),
+                "alert_candidate": True}
+    return {"controllo": codice, "titolo": titolo, "sistema": r.get_tipo_display(), "account": r.nome or r.chiave,
+            "username": r.chiave if r.tipo != r.TIPO_PORTALE else r.nome,
+            "titolare": r.titolare_testo, "fornitore_id": r.fornitore_id, "anagrafica_id": r.anagrafica_id,
+            "dettaglio": voci[0]["dettaglio"], "identita_id": r.pk, "alert_candidate": True}
+
+
+STATI_CHIUSI_A_MANO = ("closed", "false_positive", "suppressed")
+
+
+def _chiusi_a_mano(source, dedups) -> set:
+    """Dedup con un alert chiuso a mano nell'episodio in corso: non si riapre finché il problema non sparisce."""
+    from security.models import SecurityAlert
+
+    if not dedups:
+        return set()
+    return {a.dedup_hash for a in SecurityAlert.objects.filter(source=source, dedup_hash__in=list(dedups),
+                                                                 status__in=STATI_CHIUSI_A_MANO).only("id", "dedup_hash", "decision_trace")
+            if not (a.decision_trace or {}).get(FINE_EPISODIO)}
+
+
+def _segna_fine_episodio(alert) -> None:
+    trace = dict(alert.decision_trace or {})
+    trace[FINE_EPISODIO] = timezone.now().isoformat()
+    alert.decision_trace = trace
+    alert.save(update_fields=["decision_trace"])
+
+
+def _chiudi_superati(source, attesi: set, motivo: str) -> int:
+    """Chiude gli alert aperti che non valgono più; sugli alert chiusi a mano segna la fine dell'episodio."""
+    from security.models import SecurityAlert
+    from security.services.alert_lifecycle import ACTIVE_ALERT_STATUSES
+    from security.services.auto_resolution import resolve_alert
+
     chiusi = 0
     for alert in SecurityAlert.objects.filter(source=source, status__in=ACTIVE_ALERT_STATUSES, event__event_type=EVENT_TYPE):
-        if alert.dedup_hash not in attivi:
-            resolve_alert(alert, "Controllo del Registro identità tornato a posto", rule_code=EVENT_TYPE)
+        if alert.dedup_hash not in attesi:
+            resolve_alert(alert, motivo, rule_code=EVENT_TYPE)
             chiusi += 1
-    return {"eventi": nuovi, "chiusi": chiusi, "aperti": len(attivi)}
+    for alert in (SecurityAlert.objects.filter(source=source, status__in=STATI_CHIUSI_A_MANO, event__event_type=EVENT_TYPE)
+                  .only("id", "dedup_hash", "decision_trace")):
+        if alert.dedup_hash not in attesi and not (alert.decision_trace or {}).get(FINE_EPISODIO):
+            _segna_fine_episodio(alert)
+    return chiusi
+
+
+def segnala(ora=None) -> dict:
+    """Alert dei controlli gravi accesi: uno per account (per ditta nel controllo fornitori).
+
+    Si chiude da solo quando il controllo torna a posto. Un alert chiuso a mano (risolto, non rilevante,
+    rischio accettato, falso positivo) non si riapre finché il problema resta lo stesso; se sparisce e
+    poi torna, nasce un alert nuovo. Le voci con «Non segnalare più» non aprono niente.
+    """
+    from security.models import SecurityEventRecord
+    from security.services.rule_engine import _active_alert
+
+    ora = ora or timezone.now()
+    accesi = _accesi()
+    if not any(accesi.values()):
+        return {"spenti": True}
+    source = _source()
+    attesi = _attesi(source, controlli(), accesi)
+    gia_chiusi = _chiusi_a_mano(source, attesi)
+    nuovi = 0
+    for dedup, (codice, voci) in attesi.items():
+        if dedup in gia_chiusi or _active_alert(source, dedup):
+            continue
+        SecurityEventRecord.objects.create(
+            source=source, event_type=EVENT_TYPE, severity=ALERT_CONTROLLI[codice][2], occurred_at=ora,
+            fingerprint=dedup, dedup_hash=dedup, payload=_payload(codice, voci))
+        nuovi += 1
+    chiusi = _chiudi_superati(source, set(attesi), "Controllo del Registro identità tornato a posto")
+    return {"eventi": nuovi, "chiusi": chiusi, "aperti": len(attesi), "chiusi_a_mano": len(gia_chiusi)}
+
+
+def riallinea(motivo: str) -> int:
+    """Dopo una scelta a mano: chiude subito gli alert che non valgono più, senza aprirne di nuovi."""
+    from security.models import SecuritySource
+
+    source = SecuritySource.objects.filter(name=SOURCE_NAME).first()
+    if source is None:
+        return 0
+    return _chiudi_superati(source, set(_attesi(source, controlli(), _accesi())), motivo)
+
+
+def alert_delle_righe(codice: str, righe) -> dict:
+    """{id riga: ultimo alert (qualunque stato)} per mostrare nel registro l'alert di ogni voce."""
+    from security.models import SecurityAlert, SecuritySource
+
+    if codice not in ALERT_CONTROLLI:
+        return {}
+    source = SecuritySource.objects.filter(name=SOURCE_NAME).first()
+    if source is None:
+        return {}
+    per_dedup = defaultdict(list)
+    for r in righe:
+        per_dedup[_dedup(source, codice, r)].append(r.pk)
+    out = {}
+    for a in SecurityAlert.objects.filter(source=source, dedup_hash__in=list(per_dedup)).order_by("created_at"):
+        for pk in per_dedup[a.dedup_hash]:
+            out[pk] = a
+    return out
+
+
+# --- «Non segnalare più» (soppressioni del SOC con event_type del registro) ----------------------------
+
+def _chiave_silenzio(codice: str, riga) -> tuple:
+    if codice in CONTROLLI_PER_DITTA and riga.fornitore_id:
+        return (codice, "fornitore_id", riga.fornitore_id)
+    return (codice, "identita_id", riga.pk)
+
+
+def _chiave_regola(regola):
+    m = regola.match_payload or {}
+    codice = m.get("controllo")
+    for campo in ("fornitore_id", "identita_id"):
+        if codice and campo in m:
+            return (codice, campo, m[campo])
+    return None
+
+
+def silenzi_attivi() -> dict:
+    """{(controllo, campo, id): regola} dei «Non segnalare più» attivi e non scaduti."""
+    from security.models import SecurityAlertSuppressionRule
+    from security.services import soppressioni_scadenza
+
+    out = {}
+    for regola in SecurityAlertSuppressionRule.objects.filter(soppressioni_scadenza.attive_q(), event_type=EVENT_TYPE).select_related("created_by"):
+        chiave = _chiave_regola(regola)
+        if chiave:
+            out[chiave] = regola
+    return out
+
+
+def non_segnalare(codice: str, righe, motivo: str, user, scadenza=None) -> list:
+    """Crea un «Non segnalare più» per ogni voce (una per ditta nel controllo fornitori) e chiude il suo alert aperto.
+
+    La regola sta tra le soppressioni del SOC (con scadenza, promemoria e revoca con motivo); l'alert chiuso
+    passa a «Rischio accettato» con il motivo, e alla revoca il problema, se c'è ancora, torna a segnalare.
+    """
+    from security.models import SecurityAlert, SecurityAlertSuppressionRule
+    from security.services.alert_lifecycle import ACTIVE_ALERT_STATUSES, close_alert
+
+    etichette = {c: lab for c, lab, _ in CONTROLLI}
+    if codice not in etichette:
+        return []
+    source = _source()
+    attive = silenzi_attivi()
+    actor = user.get_username() if getattr(user, "pk", None) else "ui"
+    create = []
+    for r in righe:
+        chiave = _chiave_silenzio(codice, r)
+        if chiave in attive:
+            continue
+        cosa = str(r.fornitore) if chiave[1] == "fornitore_id" else f"{r.get_tipo_display()} {r.nome or r.chiave}"
+        regola = SecurityAlertSuppressionRule.objects.create(
+            name=f"Registro identità · {etichette[codice]}: {cosa}"[:160], source=source, event_type=EVENT_TYPE,
+            match_payload={"controllo": codice, chiave[1]: chiave[2]}, scope_type="identita", reason=motivo[:1000],
+            owner=actor[:120], created_by=user if getattr(user, "pk", None) else None, expires_at=scadenza)
+        attive[chiave] = regola
+        create.append(regola)
+        if codice in ALERT_CONTROLLI:
+            for alert in SecurityAlert.objects.filter(source=source, dedup_hash=_dedup(source, codice, r), status__in=ACTIVE_ALERT_STATUSES):
+                try:
+                    close_alert(alert, actor=actor, reason=f"Non segnalare più: {motivo}", outcome="accepted_risk", user=user)
+                except Exception:  # noqa: BLE001 - transizione non ammessa: l'alert resta e si chiude alla lettura
+                    logger.exception("Alert %s non chiuso dal «Non segnalare più»", alert.pk)
+                    continue
+                alert.refresh_from_db()
+                _segna_fine_episodio(alert)
+    return create
 
 
 def persona_da_nome(nome: str):

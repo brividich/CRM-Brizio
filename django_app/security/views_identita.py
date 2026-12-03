@@ -105,8 +105,11 @@ def identita_account(request):
             return _denied(request)
         return _azione(request)
     controllo = request.GET.get("c", "")
-    dati = svc.controlli()
+    silenziati: list = []
+    dati = svc.controlli(silenziati=silenziati)
     conti = svc.conteggi_controlli(dati)
+    if controllo == "silenziati":
+        return _pagina_silenziati(request, silenziati, conti, can_manage)
     if controllo in dati:
         voci = dati[controllo]
         righe = [v["riga"] for v in voci]
@@ -130,19 +133,47 @@ def identita_account(request):
                     r.get_stato_display(), dettagli.get(r.pk) or r.motivo,
                     r.ultimo_accesso.strftime("%d/%m/%Y") if r.ultimo_accesso else "", r.confermato_da, r.nota] for r in righe),
         )
+    alert_righe = svc.alert_delle_righe(controllo, righe) if controllo else {}
     for r in righe:
         r.dettaglio_controllo = dettagli.get(r.pk, "")
+        r.alert = alert_righe.get(r.pk)
+    ctx = _ctx_base(request, conti, controllo, can_manage)
+    ctx.update({
+        "righe": righe, "dettagli": dettagli, "totale": totale, "righe_max": RIGHE_MAX, "filtri": filtri,
+        "tipi": IdentitaAccount.TIPI, "titolari": IdentitaAccount.TITOLARI, "stati": STATI_FILTRO,
+        "con_alert": controllo in svc.ALERT_CONTROLLI, "per_ditta": controllo in svc.CONTROLLI_PER_DITTA,
+    })
+    return render(request, "security/persone/identita.html", ctx)
+
+
+def _ctx_base(request, conti, controllo, can_manage) -> dict:
     from .services import letture
 
-    ctx = {
-        "righe": righe, "dettagli": dettagli, "totale": totale, "righe_max": RIGHE_MAX, "controllo": controllo,
+    return {
+        "controllo": controllo, "n_silenziati": len(svc.silenzi_attivi()), "can_manage": can_manage,
         "controlli": [{"code": c, "label": lab, "tono": tono, "count": conti[c], "active": c == controllo} for c, lab, tono in svc.CONTROLLI],
-        "filtri": filtri, "tipi": IdentitaAccount.TIPI, "titolari": IdentitaAccount.TITOLARI, "stati": STATI_FILTRO,
-        "can_manage": can_manage, "giorni_recenti": svc._giorni_recenti(),
+        "giorni_recenti": svc._giorni_recenti(), "giorni_portale": svc._giorni_portale(),
         "lettura": letture.SecurityLetturaLog.objects.filter(codice="identita").exclude(finita_il=None).order_by("-finita_il").first(),
         "in_corso": letture.in_corso("identita"),
     }
-    return render(request, "security/persone/identita.html", ctx)
+
+
+def _pagina_silenziati(request, silenziati, conti, can_manage):
+    """Le voci con «Non segnalare più»: una per regola, con le voci che oggi coprirebbe."""
+    etichette = {c: lab for c, lab, _ in svc.CONTROLLI}
+    regole = {}
+    for v in silenziati:
+        g = regole.setdefault(v["regola"].pk, {"regola": v["regola"], "controllo": etichette.get(v["codice"], v["codice"]), "voci": []})
+        g["voci"].append(v)
+    for regola in svc.silenzi_attivi().values():
+        if regola.pk not in regole:
+            codice = (regola.match_payload or {}).get("controllo", "")
+            regole[regola.pk] = {"regola": regola, "controllo": etichette.get(codice, codice), "voci": []}
+    ctx = _ctx_base(request, conti, "silenziati", can_manage)
+    for g in regole.values():
+        g["voce"] = g["regola"].name.split(": ", 1)[-1]
+    ctx["gruppi"] = sorted(regole.values(), key=lambda g: g["regola"].created_at, reverse=True)
+    return render(request, "security/persone/identita_silenziati.html", ctx)
 
 
 def _azione(request):
@@ -155,11 +186,15 @@ def _azione(request):
         ok, msg = letture.accoda("identita", request.user)
         (messages.success if ok else messages.warning)(request, msg)
         return redirect(torna)
+    if azione == "riattiva":
+        return _riattiva(request, torna)
     ids = [int(x) for x in request.POST.getlist("righe") if str(x).isdigit()]
     righe = list(IdentitaAccount.objects.filter(pk__in=ids).select_related("fornitore", "tecnico"))
     if not righe:
         messages.warning(request, "Nessun account selezionato.")
         return redirect(torna)
+    if azione == "silenzia":
+        return _silenzia(request, righe, torna)
     if azione == "conferma":
         n = 0
         for r in righe:
@@ -197,6 +232,78 @@ def _azione(request):
         messages.success(request, "Nota salvata.")
     else:
         messages.warning(request, "Azione non riconosciuta.")
+        return redirect(torna)
+    _riallinea(request, utente)
+    return redirect(torna)
+
+
+def _riallinea(request, utente) -> None:
+    """Chiude subito gli alert del registro che la scelta a mano ha reso superati (traccia e audit in ``resolve_alert``)."""
+    try:
+        n = svc.riallinea(f"Sistemato a mano nel Registro identità da {utente or 'utente'}")
+    except Exception:  # noqa: BLE001 - la scelta è salvata; gli alert si chiudono comunque alla prossima lettura
+        logger.exception("Riallineamento degli alert del Registro identità non riuscito")
+        return
+    if n:
+        messages.info(request, f"{n} alert chius{'o' if n == 1 else 'i'}: il controllo non vale più.")
+
+
+def _silenzia(request, righe, torna):
+    from datetime import datetime, time
+
+    from django.utils import timezone
+
+    codice = request.POST.get("controllo", "")
+    motivo = request.POST.get("motivo", "").strip()[:1000]
+    if codice not in {c for c, _, _ in svc.CONTROLLI}:
+        messages.error(request, "«Non segnalare più» si usa dentro un controllo.")
+        return redirect(torna)
+    if not motivo:
+        messages.error(request, "Scrivi il motivo: resta nella soppressione e nell'audit.")
+        return redirect(torna)
+    scadenza = None
+    raw = request.POST.get("scadenza", "").strip()
+    if raw:
+        try:
+            giorno = datetime.strptime(raw, "%Y-%m-%d").date()
+        except ValueError:
+            messages.error(request, "Data di scadenza non valida.")
+            return redirect(torna)
+        if giorno <= timezone.localdate():
+            messages.error(request, "La scadenza deve essere dopo oggi.")
+            return redirect(torna)
+        scadenza = timezone.make_aware(datetime.combine(giorno, time(23, 59)))
+    regole = svc.non_segnalare(codice, righe, motivo, request.user, scadenza)
+    for regola in regole:
+        _audit(request, {"azione": "non_segnalare", "controllo": codice, "regola_id": regola.pk, "regola": regola.name,
+                         "motivo": motivo, "scadenza": raw or "nessuna"}, oggetto=regola)
+    n = len(regole)
+    messages.success(request, f"{n} voc{'e' if n == 1 else 'i'} non più segnalat{'a' if n == 1 else 'e'}"
+                     + (f" fino al {scadenza:%d/%m/%Y}" if scadenza else "") + ": le trovi in «Non segnalati»." if n
+                     else "Le voci scelte erano già non segnalate.")
+    return redirect(torna)
+
+
+def _riattiva(request, torna):
+    from .models import SecurityAlertSuppressionRule
+    from .services.learned_suppression import revoke_rule
+
+    motivo = request.POST.get("motivo", "").strip()[:500]
+    ids = [int(x) for x in request.POST.getlist("regole") if str(x).isdigit()]
+    if not ids:
+        messages.warning(request, "Nessuna voce selezionata.")
+        return redirect(torna)
+    if not motivo:
+        messages.error(request, "Scrivi il motivo della riattivazione.")
+        return redirect(torna)
+    utente = request.user.get_username()
+    fatte = 0
+    for regola in SecurityAlertSuppressionRule.objects.filter(pk__in=ids, event_type=svc.EVENT_TYPE):
+        if revoke_rule(regola, user=request.user, reason=f"Riattivata da {utente} nel Registro identità: {motivo}"):
+            _audit(request, {"azione": "riattiva_segnalazione", "regola_id": regola.pk, "regola": regola.name, "motivo": motivo}, oggetto=regola)
+            fatte += 1
+    messages.success(request, f"{fatte} voc{'e' if fatte == 1 else 'i'} di nuovo segnalat{'a' if fatte == 1 else 'e'}: "
+                     "se il problema c'è ancora, l'alert torna alla prossima lettura." if fatte else "Niente da riattivare.")
     return redirect(torna)
 
 
@@ -313,6 +420,11 @@ def identita_pannello_salva(request):
         _audit(request, {"azione": "automatico", "sistema": r.tipo, "account": r.chiave}, oggetto=r)
     elif azione == "assegna":
         errore = _assegna(request, [r], utente)
+    if not errore and azione in ("conferma", "riapri", "assegna"):
+        try:
+            svc.riallinea(f"Sistemato a mano nel Registro identità da {utente or 'utente'}")
+        except Exception:  # noqa: BLE001 - si riallinea alla prossima lettura
+            logger.exception("Riallineamento degli alert del Registro identità non riuscito")
     request.GET = request.GET.copy()
     request.GET["riga"] = str(r.pk)
     resp = identita_pannello(request)
