@@ -2651,6 +2651,36 @@ class TrainingSnapshot(models.Model):
         return f"{self.tipo} {self.creato_il:%d/%m/%Y %H:%M}"
 
 
+class TrainingAccorpaDecisione(models.Model):
+    """Decisione presa riga per riga nella pagina «Corsi doppi».
+
+    Una coppia è «corso col codice del gestionale» (``corso_doppio``) + «corso raggruppato»
+    dove la migrazione del 22/05 aveva copiato le sue edizioni. Con ``ACCORPA`` il corso
+    doppio entra nel raggruppato; con ``SEPARA`` le copie tornano nel corso doppio. La
+    decisione vale solo per quella coppia: se il corso raggruppato cambia, va ripresa.
+    """
+
+    ACCORPA = "ACCORPA"
+    SEPARA = "SEPARA"
+    SCELTE = [(ACCORPA, "Accorpa"), (SEPARA, "Tieni separato")]
+
+    corso_doppio = models.OneToOneField(TrainingCourse, on_delete=models.CASCADE, related_name="decisione_accorpa")
+    corso_raggruppato = models.ForeignKey(TrainingCourse, on_delete=models.CASCADE, related_name="+")
+    scelta = models.CharField(max_length=10, choices=SCELTE)
+    nota = models.CharField(max_length=255, blank=True, default="")
+    deciso_da = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                                  on_delete=models.SET_NULL, related_name="+")
+    deciso_il = models.DateTimeField(default=timezone.now)
+    eseguita_il = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Decisione su corso doppio"
+        verbose_name_plural = "Decisioni sui corsi doppi"
+
+    def __str__(self) -> str:
+        return f"{self.corso_doppio_id} → {self.corso_raggruppato_id}: {self.scelta}"
+
+
 @receiver(post_delete, sender=TrainingSlide)
 def _elimina_file_slide(sender, instance, **kwargs):
     """Rimuove il file immagine dallo storage quando la slide viene eliminata.

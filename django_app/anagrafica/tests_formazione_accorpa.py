@@ -125,39 +125,6 @@ class AccorpaCorsiDoppiTests(TestCase):
         self.assertEqual(TrainingEmployeeRecord.objects.filter(legacy_anagrafica_id=1).count(), 1)
 
 
-class AccorpaEsitoInPaginaTests(AccorpaCorsiDoppiTests):
-    """La prova mostra l'esito come tabella nel riquadro, non come messaggio a comparsa."""
-
-    def setUp(self):
-        from django.core.cache import cache
-
-        super().setUp()
-        cache.clear()
-
-    def test_prova_mostra_tabella_con_casi_da_sistemare(self):
-        from django.contrib.auth import get_user_model
-        from django.urls import reverse
-
-        user = get_user_model().objects.create_superuser("acc_esito", "a@e.t", "pwd12345")
-        self.client.force_login(user)
-        self._iscritto(self.gs, 1)
-        self._iscritto(self.hs, 1, data=date(2023, 6, 1))
-        url = reverse("anagrafica:formazione_integrita")
-
-        r = self.client.post(url, {"azione": "accorpa_prova"}, follow=True)
-
-        self.assertContains(r, "Esito della prova")
-        self.assertContains(r, "Da sistemare a mano")
-        self.assertContains(r, "01/06/2023")
-        self.assertNotContains(r, "Da controllare a mano (")
-        self.h.refresh_from_db()
-        self.assertEqual(self.h.stato, "ATTIVO")
-        # Resta visibile ricaricando la pagina, finché non si chiude o si rifà la prova.
-        self.assertContains(self.client.get(url), "Esito della prova")
-        self.client.post(url, {"azione": "accorpa_chiudi"})
-        self.assertNotContains(self.client.get(url), "Esito della prova")
-
-
 class FotoERipristinoTests(AccorpaCorsiDoppiTests):
     """Prima di accorpare si salva una foto; «Ripristina com'era» riporta tutto indietro."""
 
@@ -197,30 +164,89 @@ class FotoERipristinoTests(AccorpaCorsiDoppiTests):
         accorpa_corsi_doppi(commit=False)
         self.assertFalse(TrainingSnapshot.objects.exists())
 
-    def test_pulsante_ripristina_dalla_pagina(self):
-        from django.contrib.auth import get_user_model
-        from django.urls import reverse
+class SeparaEDecisioniTests(AccorpaCorsiDoppiTests):
+    """«Tieni separato» riporta le copie nel corso del gestionale; si esegue solo il deciso."""
 
-        from anagrafica.models_formazione import TrainingSnapshot
-
-        user = get_user_model().objects.create_superuser("acc_foto", "a@f.t", "pwd12345")
-        self.client.force_login(user)
+    def test_separa_riporta_le_copie_e_annulla_i_doppi(self):
         self._iscritto(self.gs, 1)
         self._iscritto(self.hs, 1)
-        url = reverse("anagrafica:formazione_integrita")
-        r = self.client.post(url, {"azione": "accorpa"}, follow=True)
-        self.assertContains(r, "Ripristina com")
-        foto = TrainingSnapshot.objects.get()
+        solo_g = self._iscritto(self.gs, 2)
 
-        r = self.client.post(url, {"azione": "ripristina_foto", "foto_id": foto.pk}, follow=True)
+        r = accorpa_corsi_doppi(commit=True, scelte={self.h.pk: "SEPARA"})
 
-        self.assertContains(r, "Ripristinata il")
+        self.assertEqual((r["coppie"], r["corsi_separati"], r["corsi_archiviati"]), (1, 1, 0))
         self.h.refresh_from_db()
+        self.gs.refresh_from_db()
         self.assertEqual(self.h.stato, "ATTIVO")
+        self.assertEqual(self.gs.corso_id, self.h.pk)
+        solo_g.refresh_from_db()
+        self.assertEqual(solo_g.corso_id, self.h.pk)
+        self.assertEqual(TrainingEmployeeRecord.objects.filter(corso=self.h, legacy_anagrafica_id=1).count(), 1)
+        annullato = TrainingEmployeeRecord.tutti.get(annullato_il__isnull=False)
+        self.assertIn("tornano nel corso 900", annullato.annullato_motivo)
+        self.assertFalse(TrainingSession.objects.filter(corso=self.g, codice_sessione__startswith="900-").exists())
+        self.assertEqual(conta_corsi_doppi(), 0)
+
+    def test_si_esegue_solo_la_coppia_decisa(self):
+        h2 = TrainingCourse.objects.create(piano=self.piano, codice="901", titolo="Altro",
+                                           durata_ore_teorica=4, stato="ATTIVO", is_active=True)
+        TrainingSession.objects.create(corso=self.g, codice_sessione="901-20230526", stato="COMPLETATA",
+                                       data_inizio=D, data_fine=D)
+        TrainingSession.objects.create(corso=h2, codice_sessione="901-20230526-1", stato="COMPLETATA",
+                                       data_inizio=D, data_fine=D)
+        self.assertEqual(conta_corsi_doppi(), 2)
+
+        accorpa_corsi_doppi(commit=True, scelte={self.h.pk: "ACCORPA"})
+
+        self.h.refresh_from_db()
+        h2.refresh_from_db()
+        self.assertEqual((self.h.stato, h2.stato), ("ARCHIVIATO", "ATTIVO"))
+        self.assertEqual(conta_corsi_doppi(), 1)
+
+    def test_righe_attestati_da_cartella_passano_al_corso_e_tornano_col_ripristino(self):
+        from anagrafica.models import AttestatiCartellaLotto, AttestatiCartellaRegola, AttestatiCartellaRiga
+        from anagrafica.models_formazione import TrainingAccorpaDecisione, TrainingSnapshot
+        from anagrafica.services.formazione_accorpa import ripristina_snapshot
+
+        self._iscritto(self.gs, 1)
+        self._iscritto(self.hs, 1)
+        lotto = AttestatiCartellaLotto.objects.create(cartella="\\\\srv\\corsi", stato="DA_VERIFICARE")
+        riga = AttestatiCartellaRiga.objects.create(
+            lotto=lotto, percorso="Corso/Rossi.pdf", sha256="a" * 64, tipo_documento="ATTESTATO",
+            legacy_anagrafica_id=1, corso=self.h, data_completamento=D, esito="CREA")
+        regola = AttestatiCartellaRegola.objects.create(testo="Corso", corso=self.h)
+        TrainingAccorpaDecisione.objects.create(corso_doppio=self.h, corso_raggruppato=self.g, scelta="ACCORPA")
+
+        r = accorpa_corsi_doppi(commit=True, scelte={self.h.pk: "ACCORPA"})
+
+        riga.refresh_from_db()
+        regola.refresh_from_db()
+        self.assertEqual((riga.corso_id, regola.corso_id), (self.g.pk, self.g.pk))
+        self.assertEqual(r["attestati_spostati"], 1)
+        self.assertEqual(riga.esito, "COLLEGA")  # il completamento c'è già nel corso raggruppato
+        self.assertIsNotNone(TrainingAccorpaDecisione.objects.get().eseguita_il)
+
+        ripristina_snapshot(TrainingSnapshot.objects.get())
+
+        riga.refresh_from_db()
+        self.assertEqual(riga.corso_id, self.h.pk)
+        self.assertIsNone(TrainingAccorpaDecisione.objects.get().eseguita_il)
 
 
-class PrimaDopoTests(AccorpaCorsiDoppiTests):
-    """Prima di accorpare si vede corso per corso cosa succede: edizioni e completamenti annullati."""
+class PropostaTests(TestCase):
+    def test_proposte_dai_titoli(self):
+        from anagrafica.services.formazione_accorpa import proposta
+
+        self.assertEqual(proposta("CALYPSO BASE", "Calypso base")[:2], ("ACCORPA", "uguale"))
+        self.assertEqual(proposta("Formazione Reparto Imballaggio", "Imballaggio")[:2], ("ACCORPA", "simile"))
+        self.assertEqual(proposta("OPERATIVITA' PROVA PRESSIONE", "Lavaggio Condotti")[0], "SEPARA")
+        self.assertEqual(proposta("ISO 27001:2022 Risk Management", "ISO 27005:2022 Risk Management")[0], "")
+        self.assertEqual(proposta("Formazione Sicurezza Accordo Stato Regioni ASR", "Corso Aggiornamento ASR")[0], "")
+        self.assertEqual(proposta("STRUMENTI DI CONTROLLO E GRIGLIE", "Taratura Strumenti", 18)[0], "")
+
+
+class PaginaCorsiDoppiTests(AccorpaCorsiDoppiTests):
+    """Pagina «Corsi doppi»: elenco, scheda laterale prima → dopo, decisione, esecuzione, ripristino."""
 
     def setUp(self):
         from django.contrib.auth import get_user_model
@@ -228,56 +254,73 @@ class PrimaDopoTests(AccorpaCorsiDoppiTests):
 
         super().setUp()
         cache.clear()
-        self.user = get_user_model().objects.create_superuser("acc_pd", "p@d.t", "pwd12345")
+        self.user = get_user_model().objects.create_superuser("acc_cd", "c@d.t", "pwd12345")
         self.client.force_login(self.user)
 
-    def test_esito_porta_edizioni_e_annullati_per_corso(self):
+    def _doppio(self):
         self._iscritto(self.gs, 1)
         self._iscritto(self.hs, 1)
 
-        r = accorpa_corsi_doppi(commit=False)
-
-        d = r["dettaglio"][0]
-        self.assertEqual((d["da"], d["titolo_da"], d["a"]), ("900", "Corso Gestionale", "100"))
-        codici = {e["codice"]: e for e in d["edizioni"]}
-        self.assertEqual(set(codici), {"900-20230526", "900-20230526-1"})
-        self.assertEqual(codici["900-20230526-1"]["era"], "900")
-        self.assertEqual(codici["900-20230526"]["era"], "100")
-        self.assertEqual(sum(e["annullata"] for e in d["edizioni"]), 1)
-        self.assertEqual(len(r["annullati_righe"]), 1)
-        a = r["annullati_righe"][0]
-        self.assertEqual((a["corso"], a["era"], a["data"]), ("100", "900", "26/05/2023"))
-        self.assertNotEqual(a["edizione"], a["resta_edizione"])
-        import json
-        json.dumps(r)  # va in cache: deve restare serializzabile
-
-    def test_pagina_mostra_prima_dopo_ed_excel(self):
-        from io import BytesIO
-
+    def _url(self, *a):
         from django.urls import reverse
-        from openpyxl import load_workbook
 
-        self._iscritto(self.gs, 1)
-        self._iscritto(self.hs, 1)
-        url = reverse("anagrafica:formazione_integrita")
+        return reverse("anagrafica:formazione_corsi_doppi" + ("_scheda" if a else ""), args=a)
+
+    def test_elenco_e_scheda_con_le_due_scelte(self):
+        self._doppio()
+        r = self.client.get(self._url())
+        self.assertContains(r, "Corsi doppi")
+        self.assertContains(r, "Corso Gestionale")
+        self.assertContains(r, "Da decidere")
         with patch("anagrafica.exports_hr._nomi_legacy", return_value={1: "Rossi Mario"}):
-            r = self.client.post(url, {"azione": "accorpa_prova"}, follow=True)
-            self.assertContains(r, "Corso per corso: prima → dopo")
-            self.assertContains(r, "900-20230526-1")
-            self.assertContains(r, "Rossi Mario")
-            self.assertContains(r, "Scarica Excel prima → dopo")
-            x = self.client.get(url + "?scarica=accorpa")
-        self.assertEqual(x.status_code, 200)
-        wb = load_workbook(BytesIO(x.content))
-        self.assertEqual(wb.sheetnames, ["Riepilogo", "Corsi", "Edizioni", "Completamenti annullati",
-                                         "Da sistemare a mano"])
-        self.assertEqual(wb["Corsi"]["A2"].value, "900")
-        self.assertEqual(wb["Completamenti annullati"]["C2"].value, "Rossi Mario")
+            s = self.client.get(self._url(self.h.pk), HTTP_X_REQUESTED_WITH="fetch")
+        self.assertContains(s, "Se accorpi")
+        self.assertContains(s, "Se tieni separato")
+        self.assertContains(s, "900-20230526-1")
+        self.assertContains(s, "Rossi Mario")
         self.h.refresh_from_db()
-        self.assertEqual(self.h.stato, "ATTIVO")
+        self.assertEqual(self.h.stato, "ATTIVO")  # la scheda non modifica niente
+        self.assertEqual(TrainingEmployeeRecord.objects.count(), 2)
 
-    def test_excel_senza_prova_rimanda_alla_pagina(self):
+    def test_decidi_prova_esegui_ripristina(self):
+        self._doppio()
+        from anagrafica.models_formazione import TrainingAccorpaDecisione, TrainingSnapshot
+
+        r = self.client.post(self._url(), {"azione": "esegui"}, follow=True)
+        self.assertContains(r, "Nessuna decisione confermata")
+        self.client.post(self._url(), {"azione": "decidi", "corso": self.h.pk, "scelta": "SEPARA", "nota": "corso diverso"})
+        d = TrainingAccorpaDecisione.objects.get()
+        self.assertEqual((d.scelta, d.corso_raggruppato_id, d.nota), ("SEPARA", self.g.pk, "corso diverso"))
+
+        r = self.client.post(self._url(), {"azione": "prova"}, follow=True)
+        self.assertContains(r, "Esito della prova")
+        self.h.refresh_from_db()
+        self.assertEqual(TrainingSession.objects.filter(corso=self.h).count(), 1)
+        x = self.client.get(self._url() + "?scarica=esito")
+        self.assertEqual(x.status_code, 200)
+
+        r = self.client.post(self._url(), {"azione": "esegui"}, follow=True)
+        self.assertContains(r, "Decisioni eseguite")
+        self.assertEqual(TrainingSession.objects.filter(corso=self.h).count(), 2)
+        foto = TrainingSnapshot.objects.get()
+        r = self.client.post(self._url(), {"azione": "ripristina_foto", "foto_id": foto.pk}, follow=True)
+        self.assertContains(r, "Ripristinata il")
+        self.assertEqual(TrainingSession.objects.filter(corso=self.h).count(), 1)
+
+    def test_conferma_uguali_e_torna_da_decidere(self):
+        self._doppio()
+        from anagrafica.models_formazione import TrainingAccorpaDecisione
+
+        self.g.titolo = "Corso Gestionale"
+        self.g.save(update_fields=["titolo"])
+        self.client.post(self._url(), {"azione": "conferma_uguali"})
+        self.assertEqual(TrainingAccorpaDecisione.objects.get().scelta, "ACCORPA")
+        self.client.post(self._url(), {"azione": "decidi", "corso": self.h.pk, "scelta": ""})
+        self.assertFalse(TrainingAccorpaDecisione.objects.exists())
+
+    def test_integrita_rimanda_alla_pagina(self):
+        self._doppio()
         from django.urls import reverse
 
-        r = self.client.get(reverse("anagrafica:formazione_integrita") + "?scarica=accorpa")
-        self.assertEqual(r.status_code, 302)
+        r = self.client.get(reverse("anagrafica:formazione_integrita"))
+        self.assertContains(r, "Apri «Corsi doppi»")

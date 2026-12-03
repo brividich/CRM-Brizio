@@ -1,0 +1,50 @@
+{# Scheda laterale «Corsi doppi»: prima, dopo per le due scelte, decisione. Dati: prova in transazione annullata. #}
+<div class="cdp-sch-head">
+  <div>
+    <div class="cdp-sch-tipo">Corso doppio{% if riga %} · proposta: <span class="cdp-prop cdp-prop-{{ riga.classe }}">{% if riga.proposta == "ACCORPA" %}Accorpa{% elif riga.proposta == "SEPARA" %}Tieni separato{% else %}Da guardare{% endif %}</span> — {{ riga.motivo }}{% endif %}</div>
+    <h2 class="cdp-sch-titolo">{{ h.codice }} · {{ h.titolo }} <span class="cdp-freccia">⇄</span> {{ g.codice }} · {{ g.titolo }}</h2>
+  </div>
+  <button type="button" class="fmd-btn fmd-btn-ghost" data-cdp-chiudi aria-label="Chiudi">✕</button>
+</div>
+
+<form method="post" action="{% url 'anagrafica:formazione_corsi_doppi' %}" class="cdp-decidi">{% csrf_token %}
+  <input type="hidden" name="azione" value="decidi"><input type="hidden" name="corso" value="{{ h.pk }}">
+  <input type="hidden" name="f" value="{{ filtro }}"><input type="hidden" name="q" value="{{ q }}">
+  <span class="cdp-decidi-ora">Decisione: {% if riga.scelta == "ACCORPA" %}<span class="cdp-dec cdp-dec-acc">Accorpa</span>{% elif riga.scelta == "SEPARA" %}<span class="cdp-dec cdp-dec-sep">Tieni separato</span>{% else %}<span class="cdp-dec">Da decidere</span>{% endif %}
+    {% if riga.decisione %}<span class="fmd-muted" style="font-size:12px;"> · {{ riga.decisione.deciso_da.get_full_name|default:riga.decisione.deciso_da.get_username|default:"" }} {{ riga.decisione.deciso_il|date:"d/m H:i" }}{% if riga.decisione.nota %} · «{{ riga.decisione.nota }}»{% endif %}</span>{% endif %}</span>
+  <input type="text" name="nota" maxlength="255" placeholder="Nota (facoltativa): perché" value="{{ riga.decisione.nota|default:'' }}" class="cdp-nota">
+  <label class="cdp-poi"><input type="checkbox" name="poi" value="prossima" checked> poi la prossima da decidere</label>
+  <button type="submit" name="scelta" value="ACCORPA" class="fmd-btn fmd-btn-primary">Accorpa in {{ g.codice }}</button>
+  <button type="submit" name="scelta" value="SEPARA" class="fmd-btn cdp-btn-sep">Tieni separato ({{ h.codice }} resta)</button>
+  {% if riga.scelta %}<button type="submit" name="scelta" value="" class="fmd-btn fmd-btn-ghost">Torna da decidere</button>{% endif %}
+</form>
+
+<h3 class="cdp-sez">Prima — com'è oggi</h3>
+<div class="cdp-due">
+  <div class="cdp-col">
+    <div class="cdp-col-testa"><strong>{{ h.codice }}</strong> · {{ h.titolo }}<br><span class="fmd-muted">corso del gestionale · {{ h.get_stato_display|default:h.stato }}</span></div>
+    {% include "anagrafica/components/_corsi_doppi_edizioni.html" with edizioni=prima_h prima=True %}
+  </div>
+  <div class="cdp-col">
+    <div class="cdp-col-testa"><strong>{{ g.codice }}</strong> · {{ g.titolo }}<br><span class="fmd-muted">corso raggruppato · {{ riga.ed_g|default:"?" }} edizioni in tutto, qui solo le copie di {{ h.codice }}</span></div>
+    {% include "anagrafica/components/_corsi_doppi_edizioni.html" with edizioni=prima_g prima=True %}
+  </div>
+</div>
+{% if a.uso_h or a.uso_g %}
+<div class="cdp-uso">
+  {% if a.uso_h %}<div><strong>{{ h.codice }} è usato anche da:</strong> {% for nome, n in a.uso_h %}{{ n }} {{ nome }}{% if not forloop.last %} · {% endif %}{% endfor %} <span class="fmd-muted">— se accorpi restano legati al corso archiviato: vanno spostati a mano.</span></div>{% endif %}
+  {% if a.uso_g %}<div><strong>{{ g.codice }} è usato da:</strong> {% for nome, n in a.uso_g %}{{ n }} {{ nome }}{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+</div>
+{% endif %}
+
+<h3 class="cdp-sez">Dopo — le due scelte</h3>
+<div class="cdp-due">
+  <div class="cdp-col cdp-col-acc">
+    <div class="cdp-col-testa"><strong>Se accorpi</strong> in {{ g.codice }}<br><span class="fmd-muted">{{ h.codice }} diventa «Archiviato»; tutte le edizioni stanno in {{ g.codice }}.</span></div>
+    {% include "anagrafica/components/_corsi_doppi_dopo.html" with v=accorpa %}
+  </div>
+  <div class="cdp-col cdp-col-sep">
+    <div class="cdp-col-testa"><strong>Se tieni separato</strong> ({{ h.codice }} resta)<br><span class="fmd-muted">Le copie tornano in {{ h.codice }}; {{ g.codice }} tiene le sue edizioni vere.</span></div>
+    {% include "anagrafica/components/_corsi_doppi_dopo.html" with v=separa %}
+  </div>
+</div>

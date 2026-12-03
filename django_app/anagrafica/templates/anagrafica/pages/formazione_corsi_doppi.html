@@ -1,0 +1,128 @@
+{% extends "core/base.html" %}
+{% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
+{% load static %}
+
+{% block title %}Corsi doppi | Formazione{% endblock %}
+
+{% block extra_head %}
+{% include "anagrafica/components/_hr_restyle.html" %}
+<link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">
+{% include "anagrafica/components/_corsi_doppi_stili.html" %}
+{% endblock %}
+
+{% block content %}
+{% include "anagrafica/components/_fm_icons.html" %}
+<div class="fmd">
+  {% include "anagrafica/components/flash_messages.html" %}
+  <div class="cdp-testa">
+    <div>
+      <a class="fmd-muted" href="{% url 'anagrafica:formazione_integrita' %}" style="font-size:13px;">← Integrità dati</a>
+      <h1 style="margin:2px 0 4px;font-size:22px;">Corsi doppi <span class="fmd-count">{{ conteggi.tutte }}</span></h1>
+      <p class="fmd-muted" style="margin:0;font-size:13px;max-width:900px;">Per ogni corso ricreato col codice del gestionale c'è una copia delle sue edizioni in un corso raggruppato (migrazione del 22/05). Decidi riga per riga: <strong>Accorpa</strong> (il corso doppio entra nel raggruppato) o <strong>Tieni separato</strong> (le copie tornano nel loro corso). In tutti e due i casi i completamenti doppi si annullano con il motivo. La proposta viene dai titoli: si esegue solo quello che confermi.</p>
+    </div>
+    <a class="fmd-btn fmd-btn-ghost" href="{% url 'anagrafica:formazione_guida' %}#integrita">? Guida</a>
+  </div>
+
+  <section class="fmd-panel cdp-esegui">
+    <div class="cdp-esegui-num">
+      <span><b>{{ conteggi.da_decidere }}</b> da decidere</span>
+      <span><b>{{ conteggi.accorpa }}</b> accorpa</span>
+      <span><b>{{ conteggi.separa }}</b> tieni separato</span>
+      <span><b>{{ n_da_eseguire }}</b> decise, da eseguire</span>
+    </div>
+    <form method="post" class="cdp-esegui-az">{% csrf_token %}
+      <input type="hidden" name="f" value="{{ filtro }}"><input type="hidden" name="q" value="{{ q }}">
+      {% if n_uguali %}<button type="submit" name="azione" value="conferma_uguali" class="fmd-btn fmd-btn-ghost" data-hub-confirm="Confermare «Accorpa» per le {{ n_uguali }} coppie con il titolo uguale? Restano modificabili riga per riga fino all'esecuzione.">Conferma «Accorpa» per le {{ n_uguali }} con titolo uguale</button>{% endif %}
+      <button type="submit" name="azione" value="prova" class="fmd-btn fmd-btn-ghost" {% if not n_da_eseguire %}disabled{% endif %}>Prova le {{ n_da_eseguire }} decise (non modifica niente)</button>
+      <button type="submit" name="azione" value="esegui" class="fmd-btn fmd-btn-primary" {% if not n_da_eseguire %}disabled{% endif %} data-hub-confirm="Eseguire le {{ n_da_eseguire }} decisioni? Prima il portale salva una foto dei dati: con «Ripristina com'era» si torna indietro.">Esegui le {{ n_da_eseguire }} decisioni</button>
+    </form>
+    {% if foto %}
+    <div class="cdp-foto">
+      <span><strong>Foto dei dati</strong> del {{ foto.creato_il|date:"d/m/Y H:i" }}{% if foto.creato_da %} ({{ foto.creato_da.get_full_name|default:foto.creato_da.get_username }}){% endif %} · {{ foto.descrizione }} · {{ foto.n_righe }} righe</span>
+      {% if foto.ripristinato_il %}
+        <span class="fmd-muted">Ripristinata il {{ foto.ripristinato_il|date:"d/m/Y H:i" }}{% if foto.ripristinato_da %} da {{ foto.ripristinato_da.get_full_name|default:foto.ripristinato_da.get_username }}{% endif %}</span>
+      {% else %}
+        <form method="post" style="margin:0;">{% csrf_token %}<input type="hidden" name="foto_id" value="{{ foto.pk }}">
+          <button type="submit" name="azione" value="ripristina_foto" class="fmd-btn fmd-btn-ghost" data-hub-confirm="Riportare corsi, edizioni, iscrizioni, completamenti e righe degli attestati da cartella com'erano il {{ foto.creato_il|date:'d/m/Y H:i' }}? Le modifiche fatte a mano su quelle righe dopo quel momento si perdono.">Ripristina com'era</button>
+        </form>
+        <span class="fmd-muted">Solo l'ultima foto, una volta; le modifiche fatte dopo su quelle righe si perdono.</span>
+      {% endif %}
+    </div>
+    {% endif %}
+  </section>
+
+  {% if esito %}{% include "anagrafica/components/_corsi_doppi_esito.html" with e=esito %}{% endif %}
+
+  <section class="fmd-panel" style="padding:12px 16px;">
+    <div class="cdp-filtri">
+      {% for k, etichetta, n in filtri %}
+        <a class="cdp-chip{% if filtro == k %} cdp-chip-on{% endif %}" href="?f={{ k }}{% if q %}&q={{ q|urlencode }}{% endif %}">{{ etichetta }} <span>{{ n }}</span></a>
+      {% endfor %}
+      <form method="get" class="cdp-cerca"><input type="hidden" name="f" value="{{ filtro }}">
+        <input type="search" name="q" value="{{ q }}" placeholder="Cerca codice o titolo…" aria-label="Cerca codice o titolo"></form>
+    </div>
+    {% if righe %}
+    <div class="fmd-tablewrap" data-fm-table-skip="1"><table class="fmd-table cdp-tab">
+      <thead><tr><th>Decisione</th><th>Corso del gestionale</th><th></th><th>Corso raggruppato</th><th>Proposta</th><th class="n">Edizioni</th><th class="n">Completamenti</th><th class="n">Doppi</th><th></th></tr></thead>
+      <tbody>{% for r in righe %}
+        <tr id="coppia-{{ r.h.pk }}" class="cdp-riga" data-cdp-apri="{{ r.h.pk }}" tabindex="0">
+          <td>{% if r.scelta == "ACCORPA" %}<span class="cdp-dec cdp-dec-acc">Accorpa</span>{% elif r.scelta == "SEPARA" %}<span class="cdp-dec cdp-dec-sep">Tieni separato</span>{% else %}<span class="cdp-dec">Da decidere</span>{% endif %}
+            {% if r.scelta and r.proposta and r.scelta != r.proposta %}<br><span class="fint-badge fint-media" title="La decisione è diversa dalla proposta">≠ proposta</span>{% endif %}</td>
+          <td><strong>{{ r.h.codice }}</strong> · {{ r.h.titolo|truncatechars:70 }}</td>
+          <td class="cdp-freccia">⇄</td>
+          <td><strong>{{ r.g.codice }}</strong> · {{ r.g.titolo|truncatechars:70 }}{% if r.n_nel_raggruppato > 1 %}<br><span class="fmd-muted" style="font-size:12px;">raccoglie {{ r.n_nel_raggruppato }} corsi del gestionale</span>{% endif %}</td>
+          <td><span class="cdp-prop cdp-prop-{{ r.classe }}">{% if r.proposta == "ACCORPA" %}Accorpa{% elif r.proposta == "SEPARA" %}Tieni separato{% else %}Da guardare{% endif %}</span><br><span class="fmd-muted" style="font-size:12px;">{{ r.motivo }}</span></td>
+          <td class="n">{{ r.ed_h }} + {{ r.ed_copie }}</td>
+          <td class="n">{{ r.comp_h }} + {{ r.comp_copie }}</td>
+          <td class="n"><strong>{{ r.doppi }}</strong></td>
+          <td><button type="button" class="fmd-btn fmd-btn-ghost cdp-btn-mini" data-cdp-apri="{{ r.h.pk }}">Prima → dopo</button></td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="fmd-muted" style="font-size:12px;margin:8px 0 0;">Edizioni e completamenti: «del corso del gestionale + copie nel corso raggruppato». Doppi: stessa persona, stessa data in tutte e due. In cima le coppie con i titoli più diversi.</p>
+    {% else %}
+    <p class="fmd-muted" style="margin:8px 0;">Nessuna coppia {% if filtro != "tutte" %}in «{% for k, etichetta, n in filtri %}{% if k == filtro %}{{ etichetta }}{% endif %}{% endfor %}»{% endif %}{% if q %} per «{{ q }}»{% endif %}.</p>
+    {% endif %}
+  </section>
+</div>
+
+<div class="cdp-velo" data-cdp-velo hidden></div>
+<aside class="cdp-drawer" data-cdp-drawer aria-label="Prima e dopo" aria-hidden="true" tabindex="-1"
+       data-url="{% url 'anagrafica:formazione_corsi_doppi_scheda' 0 %}" data-filtro="{{ filtro }}" data-q="{{ q }}">
+  <div class="fmd cdp-drawer-body" data-cdp-drawer-body></div>
+</aside>
+
+<script>
+(function(){
+  var dr=document.querySelector('[data-cdp-drawer]'),velo=document.querySelector('[data-cdp-velo]');
+  if(!dr)return;
+  var body=dr.querySelector('[data-cdp-drawer-body]'),ultimo=null;
+  function chiudi(){dr.classList.remove('cdp-drawer-on');dr.setAttribute('aria-hidden','true');velo.hidden=true;
+    if(location.hash.indexOf('#coppia-')===0)history.replaceState(null,'',location.pathname+location.search);
+    if(ultimo)ultimo.focus();}
+  function apri(id,da){
+    ultimo=da||null;body.innerHTML='<p class="cdp-vuoto">Preparo il prima → dopo (prova senza modifiche)…</p>';
+    dr.classList.add('cdp-drawer-on');dr.setAttribute('aria-hidden','false');velo.hidden=false;
+    history.replaceState(null,'','#coppia-'+id);
+    var riga=document.getElementById('coppia-'+id);
+    document.querySelectorAll('.cdp-riga-on').forEach(function(x){x.classList.remove('cdp-riga-on');});
+    if(riga){riga.classList.add('cdp-riga-on');riga.scrollIntoView({block:'nearest'});}
+    var url=dr.dataset.url.replace(/\/0\/scheda\/$/,'/'+id+'/scheda/')+'?f='+encodeURIComponent(dr.dataset.filtro)+'&q='+encodeURIComponent(dr.dataset.q);
+    fetch(url,{headers:{'X-Requested-With':'fetch'},credentials:'same-origin'})
+      .then(function(r){if(!r.ok)throw r;return r.text();})
+      .then(function(h){body.innerHTML=h;dr.scrollTop=0;dr.focus();})
+      .catch(function(){body.innerHTML='<p class="cdp-vuoto">Prima → dopo non disponibile.</p>';});
+  }
+  document.addEventListener('click',function(e){
+    var a=e.target.closest('[data-cdp-apri]');
+    if(a&&!e.target.closest('a,form')){e.preventDefault();apri(a.dataset.cdpApri,a);return;}
+    if(e.target.closest('[data-cdp-chiudi]')||e.target===velo)chiudi();
+  });
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape'&&dr.classList.contains('cdp-drawer-on'))chiudi();
+    if(e.key==='Enter'&&e.target.matches&&e.target.matches('tr[data-cdp-apri]'))apri(e.target.dataset.cdpApri,e.target);
+  });
+  function daHash(){var m=/^#coppia-(\d+)$/.exec(location.hash);if(m)apri(m[1]);}
+  window.addEventListener('hashchange',daHash);daHash();
+})();
+</script>
+{% endblock %}
