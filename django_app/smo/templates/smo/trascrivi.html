@@ -34,7 +34,7 @@
         {% if prop %}
           <span><i class="smo-da-certo"></i>dalla cartella o dal nome del file</span>
           <span><i class="smo-da-ai"></i>proposta dell'AI: controlla</span>
-          <span><i class="smo-da-dubbio"></i>l'AI stessa non è sicura</span>
+          <span><i class="smo-da-dubbio"></i>da controllare: l'AI non è sicura, la data non torna o il programma lo dice solo l'AI</span>
           <span>Letta da {{ c.proposta_modello }} il {{ c.proposta_il|date:"d/m/Y H:i" }}{% if prop.revisione_modulo %} · modulo {{ prop.revisione_modulo }}{% endif %}.</span>
         {% elif c.proposta_errore %}
           <span class="smo-late">L'AI non è riuscita a leggerla: {{ c.proposta_errore }}</span>

@@ -359,6 +359,9 @@ class SmoCartacea(models.Model):
     proposta_modello = models.CharField(max_length=80, blank=True, default="")
     proposta_il = models.DateTimeField(null=True, blank=True)
     proposta_errore = models.TextField(blank=True, default="")
+    aperta_carta = models.BooleanField(
+        "Aperta sulla carta", default=False,
+        help_text="Dalla proposta dell'AI: modulo Rev. 3 senza firma del CQU. In «Da trascrivere» vengono prima.")
     testo_ai = models.TextField("Testo letto dall'AI (non controllato)", blank=True, default="",
                                 help_text="I campi della proposta in una riga, per la ricerca nell'archivio.")
     scheda = models.OneToOneField(SchedaModifica, on_delete=models.SET_NULL, null=True, blank=True,

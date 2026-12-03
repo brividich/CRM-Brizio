@@ -709,6 +709,7 @@ def archivio(request):
     vista = g.get("vista") if g.get("vista") in ("trascrivere", "trascritte", "controllare") else "tutte"
     q = (g.get("q") or "").strip()[:100]
     tipo = g.get("tipo") if g.get("tipo") in SmoCartacea.Tipo.values else ""
+    aperte = g.get("aperte") == "1"
     base = SmoCartacea.objects.select_related("scheda")
     presenti = base.filter(presente=True)
     viste = {
@@ -724,11 +725,14 @@ def archivio(request):
                        | Q(scheda__denominazione__icontains=q) | Q(testo_ai__icontains=q))
     if tipo:
         qs = qs.filter(tipo=tipo)
-    if vista == "trascrivere":   # prima quelle con la proposta dell'AI pronta
+    if aperte:
+        qs = qs.filter(aperta_carta=True)
+    if vista == "trascrivere":   # prima quelle con la proposta pronta, e tra queste le aperte sulla carta
         from django.db.models import Case, IntegerField, Value, When
 
         qs = qs.annotate(_pronta=Case(When(proposta_il__isnull=False, proposta_errore="", then=Value(0)),
-                                      default=Value(1), output_field=IntegerField())).order_by("_pronta", "pn", "nome_file")
+                                      default=Value(1), output_field=IntegerField())).order_by(
+            "_pronta", "-aperta_carta", "pn", "nome_file")
     else:
         qs = qs.order_by("pn", "programma", "nome_file")
     pagina = pagina_elenco(request, qs)
@@ -738,9 +742,26 @@ def archivio(request):
         for s in pagina:
             gia = any(q.lower() in (x or "").lower() for x in (s.pn, s.programma, s.nome_file))
             s.estratto_ai = "" if gia or s.scheda_id else estratto(s.testo_ai, q)
+    # Possibili doppioni: altri file da trascrivere con lo stesso P/N e programma (seconda scansione, retro, oppure
+    # davvero più SMO sullo stesso programma: lo decide chi trascrive, con «Non da trascrivere»).
+    from django.db.models import Count
+
+    from .trascrizione import quasi_vuota
+
+    righe = list(pagina)
+    coppie = {(s.pn, s.programma) for s in righe if s.programma and not s.scheda_id}
+    multipli = {}
+    if coppie:
+        for r in (viste["trascrivere"].filter(pn__in={p for p, _ in coppie}).exclude(programma="")
+                  .values("pn", "programma").annotate(n=Count("pk")).filter(n__gt=1)):
+            multipli[(r["pn"], r["programma"])] = r["n"]
+    for s in righe:
+        s.doppione_di = 0 if s.scheda_id or s.scartata_motivo else multipli.get((s.pn, s.programma), 0)
+        s.ai_vuota = not s.scheda_id and not s.proposta_errore and quasi_vuota(s.proposta or {})
     imp = SmoImpostazioni.attuali()
     return render(request, "smo/archivio.html", _ctx(
         request, "archivio", pagina=pagina, totale=pagina.paginator.count, vista=vista, q=q, tipo=tipo,
+        aperte=aperte, n_aperte=viste["trascrivere"].filter(aperta_carta=True).count(),
         tipi=SmoCartacea.Tipo.choices, conteggi={k: v.count() for k, v in viste.items()},
         n_pn=presenti.values("pn").distinct().count(), puo_trascrivere=_puo_trascrivere(sv.permessi(request)),
         radice=arch.radice(), imp=imp, query=_query_senza(request, "page"),
