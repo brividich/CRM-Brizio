@@ -289,17 +289,19 @@ class DatiPulitiEStoricoTests(TestCase):
     def test_storico_scritto_a_ogni_lettura(self):
         from assets.models import LetturaRete, MacPresenzaGiorno
 
-        _porta(self.sw, AXIS, "Gi1/0/2", vlan=23)
-        rp.aggiorna(ORA)
-        rp.aggiorna(ORA + timedelta(minutes=15))
+        ora = timezone.localtime(ORA).replace(hour=10, minute=0, second=0)  # le tre letture nello stesso giorno
+
+        _porta(self.sw, AXIS, "Gi1/0/2", vlan=23, ora=ora)
+        rp.aggiorna(ora)
+        rp.aggiorna(ora + timedelta(minutes=15))
         p = MacPresenzaGiorno.objects.get(mac=AXIS)
-        self.assertTrue(p.ore >> timezone.localtime(ORA).hour & 1)
+        self.assertTrue(p.ore >> timezone.localtime(ora).hour & 1)
         self.assertEqual((p.porte, p.vlan), (["SW-SINT-1 Gi1/0/2"], [23]))
         self.assertEqual(LetturaRete.objects.count(), 2)
-        MacPresenzaGiorno.objects.create(mac=AXIS, giorno=timezone.localtime(ORA).date() - timedelta(days=40), ore=1)
-        rp.aggiorna(ORA + timedelta(minutes=30))
+        MacPresenzaGiorno.objects.create(mac=AXIS, giorno=timezone.localtime(ora).date() - timedelta(days=40), ore=1)
+        rp.aggiorna(ora + timedelta(minutes=30))
         self.assertEqual(MacPresenzaGiorno.objects.filter(mac=AXIS).count(), 1)  # oltre 30 giorni si cancella
-        st = rp.storico_dispositivo(AXIS, ORA)
+        st = rp.storico_dispositivo(AXIS, ora)
         self.assertEqual(len(st["giorni"]), 7)
         self.assertTrue(st["giorni"][-1]["presente"])
 
