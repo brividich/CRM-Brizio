@@ -20,6 +20,22 @@ body.theme-dark .fint-alta{ background:rgba(254,226,226,.12); color:#fca5a5; }
 body.theme-dark .fint-media{ background:rgba(254,243,199,.12); color:#fcd34d; }
 body.theme-dark .fint-bassa{ background:rgba(224,242,254,.12); color:#7dd3fc; }
 .fint-esempi{ font-size:11.5px; opacity:.75; }
+.fint-esito-testa{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:0 0 8px; }
+.fint-esito-testa h3{ font-size:15px; margin:0; flex:1 1 auto; }
+.fint-esito-testa form{ margin:0; }
+.fint-cc-filtro{ margin:6px 0 8px; padding:6px 10px; width:min(420px,100%); border:1px solid var(--fmd-border,#d1d5db); border-radius:8px; font:inherit; font-size:13px; background:transparent; color:inherit; }
+.fint-cc{ border:1px solid var(--fmd-border,#e5e7eb); border-radius:8px; margin:0 0 6px; }
+.fint-cc > summary{ cursor:pointer; padding:8px 12px; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 14px; align-items:center; font-size:13px; list-style:none; }
+.fint-cc > summary::-webkit-details-marker{ display:none; }
+.fint-cc[open] > summary{ border-bottom:1px solid var(--fmd-border,#e5e7eb); }
+.fint-cc-freccia{ opacity:.55; padding:0 4px; }
+.fint-cc-num{ display:flex; gap:12px; font-size:12px; white-space:nowrap; }
+.fint-cc-num b{ font-size:13px; }
+.fint-cc-corpo{ padding:8px 12px 12px; }
+.fint-cc-corpo h4{ font-size:13px; margin:8px 0 4px; }
+.fint-cc-corpo .fmd-table{ font-size:12.5px; }
+.fint-annullata{ color:#991b1b; font-weight:600; }
+body.theme-dark .fint-annullata{ color:#fca5a5; }
 </style>
 {% endblock %}
 
@@ -96,7 +112,11 @@ body.theme-dark .fint-bassa{ background:rgba(224,242,254,.12); color:#7dd3fc; }
       {% endif %}
       {% if accorpa_esito %}{% with e=accorpa_esito %}
       <div style="margin-top:14px;border-top:1px solid var(--fmd-border,#e5e7eb);padding-top:12px;">
-        <h3 style="font-size:15px;margin:0 0 8px;">{% if e.eseguito %}Accorpamento fatto (foto dei dati salvata prima){% else %}Esito della prova — nel database non è cambiato niente{% endif %}</h3>
+        <div class="fint-esito-testa">
+          <h3>{% if e.eseguito %}Accorpamento fatto (foto dei dati salvata prima){% else %}Esito della prova — nel database non è cambiato niente{% endif %}{% if e.quando %} <span class="fmd-muted" style="font-weight:400;font-size:13px;">· {{ e.quando }}</span>{% endif %}</h3>
+          <a class="fmd-btn fmd-btn-ghost" href="?scarica=accorpa">Scarica Excel prima → dopo</a>
+          <form method="post">{% csrf_token %}<button type="submit" name="azione" value="accorpa_chiudi" class="fmd-btn fmd-btn-ghost">Chiudi l'esito</button></form>
+        </div>
         <div class="fmd-tablewrap" data-fm-table-skip="1"><table class="fmd-table" style="max-width:560px;">
           <tbody>
             <tr><td>Corsi doppi {% if e.eseguito %}accorpati{% else %}da accorpare{% endif %}</td><td class="n"><strong>{{ e.coppie }}</strong></td></tr>
@@ -108,6 +128,64 @@ body.theme-dark .fint-bassa{ background:rgba(224,242,254,.12); color:#7dd3fc; }
             <tr><td>Casi da sistemare a mano (sotto)</td><td class="n"><strong>{{ e.da_controllare|length }}</strong></td></tr>
           </tbody>
         </table></div>
+
+        {% if e.dettaglio %}
+        <h3 style="font-size:15px;margin:16px 0 2px;">Corso per corso: prima → dopo <span class="fmd-count">{{ e.dettaglio|length }}</span></h3>
+        <p class="fmd-muted" style="margin:0;font-size:13px;">Apri un corso per vedere le sue edizioni (in che corso erano, cosa diventano) e le persone a cui si annulla il completamento doppio, con la copia che resta. Prima i corsi con più doppioni.</p>
+        <input type="search" class="fint-cc-filtro" placeholder="Filtra per codice o titolo…" aria-label="Filtra i corsi" data-fint-filtro>
+        <div data-fint-elenco>
+        {% for d in e.dettaglio %}
+        <details class="fint-cc" data-testo="{{ d.da|lower }} {{ d.titolo_da|default:''|lower }} {{ d.a|lower }} {{ d.titolo|lower }}">
+          <summary>
+            <span><strong>{{ d.da }}</strong>{% if d.titolo_da %} · {{ d.titolo_da|truncatechars:60 }}{% endif %} <span class="fint-cc-freccia">→</span> <strong>{{ d.a }}</strong> · {{ d.titolo|truncatechars:60 }}</span>
+            <span class="fint-cc-num"><span><b>{{ d.edizioni|length }}</b> edizion{{ d.edizioni|length|pluralize:"e,i" }}</span><span><b>{{ d.spostati }}</b> spostati</span><span><b>{{ d.annullati }}</b> doppioni annullati</span>{% if d.da_sistemare %}<span class="fint-badge fint-media">{{ d.da_sistemare }} a mano</span>{% endif %}</span>
+          </summary>
+          <div class="fint-cc-corpo">
+            <div class="fmd-muted" style="font-size:12.5px;">Prima: corso <a href="{% url 'anagrafica:formazione_corso_detail' d.da_id|default:d.corso_id %}">{{ d.da }}</a> {% if e.eseguito %}(ora archiviato){% else %}attivo{% endif %} · Dopo: tutto nel corso <a href="{% url 'anagrafica:formazione_corso_detail' d.corso_id %}">{{ d.a }}</a>, il corso {{ d.da }} {% if e.eseguito %}è archiviato{% else %}viene archiviato{% endif %}.</div>
+            {% if d.edizioni %}
+            <h4>Edizioni</h4>
+            <div class="fmd-tablewrap" data-fm-table-skip="1"><table class="fmd-table">
+              <thead><tr><th>Edizione</th><th>Date</th><th>Prima: nel corso</th><th class="n">Iscritti</th><th class="n">Completamenti</th><th>Dopo</th></tr></thead>
+              <tbody>{% for x in d.edizioni %}<tr>
+                <td style="white-space:nowrap;"><a class="fmd-data-link" href="{% url 'anagrafica:formazione_sessione_detail' x.id %}">{{ x.codice }}</a></td>
+                <td style="white-space:nowrap;">{{ x.date }}</td>
+                <td>{{ x.era }}</td>
+                <td class="n">{{ x.iscritti }}</td><td class="n">{{ x.completamenti }}</td>
+                <td{% if x.annullata %} class="fint-annullata"{% endif %}>{{ x.esito }}</td>
+              </tr>{% endfor %}</tbody>
+            </table></div>
+            {% endif %}
+            {% if d.annullati_righe %}
+            <h4>Completamenti doppi annullati <span class="fmd-count">{{ d.annullati_righe|length }}</span></h4>
+            <div class="fmd-tablewrap" data-fm-table-skip="1"><table class="fmd-table">
+              <thead><tr><th>Persona</th><th>Data</th><th>Si annulla la copia dell'edizione</th><th>Resta la copia dell'edizione</th></tr></thead>
+              <tbody>{% for a in d.annullati_righe %}<tr>
+                <td><a class="fmd-data-link" href="{% url 'anagrafica:dipendente_libretto_formativo' a.legacy_id %}">{{ a.nome }}</a></td>
+                <td style="white-space:nowrap;">{{ a.data }}</td>
+                <td style="white-space:nowrap;">{{ a.edizione|default:"—" }}</td>
+                <td>{{ a.resta_edizione|default:"—" }}{% if a.resta_data and a.resta_data != a.data %} ({{ a.resta_data }}){% endif %}</td>
+              </tr>{% endfor %}</tbody>
+            </table></div>
+            {% elif not d.annullati %}
+            <p class="fmd-muted" style="margin:8px 0 0;font-size:12.5px;">Nessun completamento annullato: le persone si spostano e basta.</p>
+            {% endif %}
+          </div>
+        </details>
+        {% endfor %}
+        </div>
+        <script>
+        (function(){
+          var f = document.querySelector('[data-fint-filtro]');
+          if (!f) return;
+          f.addEventListener('input', function(){
+            var q = f.value.trim().toLowerCase();
+            document.querySelectorAll('[data-fint-elenco] .fint-cc').forEach(function(el){
+              el.hidden = q && el.getAttribute('data-testo').indexOf(q) === -1;
+            });
+          });
+        })();
+        </script>
+        {% endif %}
 
         {% if e.da_controllare %}
         <h3 style="font-size:15px;margin:16px 0 4px;">Da sistemare a mano <span class="fmd-count">{{ e.da_controllare|length }}</span></h3>
@@ -128,18 +206,6 @@ body.theme-dark .fint-bassa{ background:rgba(224,242,254,.12); color:#7dd3fc; }
         <ul style="margin:0;font-size:13px;">{% for a in e.avvisi %}<li>{{ a }}</li>{% endfor %}</ul>
         {% endif %}
 
-        {% if e.dettaglio %}
-        <details style="margin-top:14px;"><summary style="cursor:pointer;font-size:14px;">Corso per corso ({{ e.dettaglio|length }})</summary>
-        <div class="fmd-tablewrap" data-fm-table-skip="1"><table class="fmd-table" style="margin-top:8px;">
-          <thead><tr><th>Corso doppio</th><th>Va nel corso</th><th class="n">Completamenti spostati</th><th class="n">Doppioni annullati</th></tr></thead>
-          <tbody>{% for d in e.dettaglio %}<tr>
-            <td>{{ d.da }}</td>
-            <td><a class="fmd-data-link" href="{% url 'anagrafica:formazione_corso_detail' d.corso_id %}">{{ d.a }}</a> · {{ d.titolo|truncatechars:50 }}</td>
-            <td class="n">{{ d.spostati }}</td><td class="n">{{ d.annullati }}</td>
-          </tr>{% endfor %}</tbody>
-        </table></div>
-        </details>
-        {% endif %}
       </div>
       {% endwith %}{% endif %}
     </section>

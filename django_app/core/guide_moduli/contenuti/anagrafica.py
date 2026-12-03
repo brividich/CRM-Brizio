@@ -784,7 +784,9 @@ GUIDA = {
                     "Qualifiche → «Allinea dai corsi fatti»: qualifiche dei completamenti precedenti al collegamento.",
                     "Integrità dati → completamenti con data futura: «Porta alla data reale» o «Annulla con motivo».",
                     "Integrità dati → «Corsi doppi»: corsi ricreati col codice del gestionale mentre le loro edizioni stanno "
-                    "in un corso raggruppato. «Prova» mostra cosa farebbe; «Accorpa i corsi doppi» sposta le edizioni, "
+                    "in un corso raggruppato. «Prova» mostra cosa farebbe, con «Corso per corso: prima → dopo» (edizioni: in che "
+                    "corso erano e cosa diventano; persone a cui si annulla il completamento e copia che resta) e "
+                    "«Scarica Excel prima → dopo»; l'esito resta finché non rifai la prova o lo chiudi. «Accorpa i corsi doppi» sposta le edizioni, "
                     "annulla con il motivo i completamenti doppi (non quelli con attestato), archivia il corso doppio. "
                     "Prima salva una foto dei dati: «Ripristina com'era» riporta tutto indietro (solo l'ultima foto, una volta).",
                     "Copertura: definizione unica di obbligo e schede delle pagine di copertura; soglie 30/90 giorni.",
