@@ -32,6 +32,16 @@ def _patch_anagrafica():
     return patch("core.legacy_anagrafica.fetch_anagrafica_rows", return_value=RIGHE_DIP)
 
 
+class CartellaCorsoTests(SimpleTestCase):
+    def test_cartella_che_non_torna_col_corso(self):
+        self.assertIn("antincendio", svc.cartella_non_torna("_Antincendio/2023/ROSSI.pdf", "Aggiustaggio"))
+        self.assertIn("rspp", svc.cartella_non_torna("RSPP/2022/attestato.pdf", "CQI"))
+        self.assertEqual(svc.cartella_non_torna("_Antincendio/2023/ROSSI.pdf", "Addetto antincendio rischio medio"), "")
+        self.assertEqual(svc.cartella_non_torna("Preposto/ROSSI.pdf", "Refresh Formazione PREPOSTI Sicurezza"), "")
+        self.assertEqual(svc.cartella_non_torna("Varie/ROSSI.pdf", "Aggiustaggio"), "")  # cartella senza tema
+        self.assertEqual(svc.cartella_non_torna("ROSSI antincendio.pdf", "Aggiustaggio"), "")  # solo il nome file
+
+
 class PercorsiTests(SimpleTestCase):
     def test_tipo_documento(self):
         self.assertEqual(svc.tipo_documento("_Antincendio/Attestati/SINTETICA ANNA_2024_8h.pdf"), R.ATTESTATO)
@@ -365,7 +375,8 @@ class FileAltroTests(_Base):
         anna = righe["SINTETICA ANNA.pdf"]
         self.assertTrue(anna.tipo_dal_testo)
         self.assertEqual((anna.tipo_documento, anna.esito, anna.legacy_anagrafica_id, anna.data_completamento),
-                         (R.ATTESTATO, R.CREA, 701, date(2024, 6, 6)))
+                         (R.ATTESTATO, R.INCERTO, 701, date(2024, 6, 6)))
+        self.assertIn("Riconosciuto dal testo", anna.nota)  # da confermare prima di «Carica»
         registro = righe["elenco partecipanti.pdf"]
         self.assertEqual((registro.tipo_documento, registro.esito), (R.ALTRO, R.ESCLUSO))
         self.assertIn("registro presenze", registro.nota)
@@ -402,7 +413,7 @@ class FileAltroTests(_Base):
             while svc.leggi_blocco(lotto):
                 pass
         anna = lotto.righe.get(percorso__endswith="SINTETICA ANNA.pdf")
-        self.assertEqual((anna.tipo_dal_testo, anna.esito), (True, R.CREA))
+        self.assertEqual((anna.tipo_dal_testo, anna.esito), (True, R.INCERTO))
         self.assertEqual(lotto.righe.get(percorso__endswith="dispensa.pdf").sha256 != "", True)
         lotto.stato = AttestatiCartellaLotto.DA_VERIFICARE  # come a fine lettura nel worker
         lotto.save()

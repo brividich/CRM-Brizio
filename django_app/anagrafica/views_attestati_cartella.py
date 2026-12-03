@@ -120,6 +120,8 @@ def _filtra(lotto, params):
         qs = qs.filter(tipo_documento="ATTESTATO")
     elif esito == "dal_testo":
         qs = qs.filter(tipo_dal_testo=True)
+    elif esito == "cartella":
+        qs = qs.filter(pk__in=svc.righe_cartella_non_torna(lotto))
     elif esito:
         qs = qs.filter(esito=esito)
     tipo = params.get("tipo") or ""
@@ -196,6 +198,13 @@ def attestati_cartella_lotto(request, lotto_id: int):
     n_tipi = dict(lotto.righe.values_list("tipo_documento").annotate(n=Count("id")).values_list("tipo_documento", "n"))
     n_altro_da_leggere = len(svc.altro_da_leggere(lotto)) if puo and not lotto.in_lavorazione else 0
     n_dal_testo = lotto.righe.filter(tipo_dal_testo=True).count()
+    cartella_ids = svc.righe_cartella_non_torna(lotto)
+    n_cartella = len(cartella_ids)
+    from django.db.models import Q
+
+    # Pronte per «Carica» ma da guardare: valutate prima dei controlli di oggi.
+    n_ricontrolla = (lotto.righe.filter(esito__in=(R.CREA, R.COLLEGA), modificata_a_mano=False)
+                     .filter(Q(tipo_dal_testo=True) | Q(pk__in=cartella_ids)).count())
     return render(request, "anagrafica/pages/formazione_attestati_cartella_lotto.html", {
         "n_altro_da_leggere": n_altro_da_leggere,
         "gruppi_persone": gruppi_persone,
@@ -203,6 +212,8 @@ def attestati_cartella_lotto(request, lotto_id: int):
         "puo_creare_persone": puo and h._is_anagrafica_admin(request),
         "oggi": timezone.localdate(),
         "n_dal_testo": n_dal_testo,
+        "n_cartella": n_cartella,
+        "n_ricontrolla": n_ricontrolla,
         "page_title": "Attestati da cartella",
         "lotto": lotto,
         "fermo": svc.lotto_fermo(lotto),
@@ -349,6 +360,12 @@ def _azione(request, lotto):
         svc.valuta(riga)
         riga.save()
         messages.success(request, f"{riga.nome_file}: {riga.get_esito_display().lower()}.")
+        return redirect(torna)
+
+    if azione == "ricontrolla":
+        rivisti = svc.rivaluta(lotto)
+        _audit(request, "attestati_cartella_ricontrolla", {"lotto_id": lotto.pk, "righe": rivisti})
+        messages.success(request, f"{rivisti} file ricontrollati (le righe corrette a mano e quelle caricate non cambiano).")
         return redirect(torna)
 
     if azione == "assegna":

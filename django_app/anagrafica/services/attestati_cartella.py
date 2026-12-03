@@ -282,6 +282,46 @@ def regole_attive() -> list[tuple[str, int]]:
     return sorted(regole, key=lambda r: -len(r[0]))
 
 
+# Temi riconoscibili dalle cartelle: se il corso della riga non c'entra col tema, va controllata
+# (attestati antincendio finiti su «Aggiustaggio», RSPP su «CQI»…). Vince il primo tema trovato.
+_TEMI_CARTELLA = (
+    ("antincendio", ("antincendio", "incendi", "emergenz")),
+    ("primo soccorso", ("soccorso", "blsd", "bls")),
+    ("blsd", ("blsd", "bls", "soccorso", "defibrill")),
+    ("carrell", ("carrell", "muletto")),
+    ("carropont", ("carropont", "funi", "gru")),
+    ("piattaform", ("piattaform", "ple", "elevabil")),
+    ("prepost", ("prepost",)),
+    ("aspp", ("aspp", "rspp", "prevenzione e protezione")),
+    ("rspp", ("rspp", "prevenzione e protezione", "datore")),
+    ("rls", ("rls", "rappresentant")),
+    ("dirigent", ("dirigent",)),
+    ("dpi", ("dpi", "iii cat", "anticaduta", "otoprotett")),
+    ("sicurezza lavoratori", ("lavorator", "sicurezza", "asr", "stato regioni", "stato-regioni")),
+)
+
+
+def cartella_non_torna(percorso: str, titolo_corso: str) -> str:
+    """Perché la cartella del file non torna col corso ("" = torna o non si sa)."""
+    cartelle = "/".join((percorso or "").casefold().replace("\\", "/").split("/")[:-1])
+    titolo = (titolo_corso or "").casefold()
+    if not cartelle or not titolo:
+        return ""
+    for tema, alias in _TEMI_CARTELLA:
+        if re.search(r"(?<![a-z])" + re.escape(tema), cartelle):
+            if any(a in titolo for a in alias):
+                return ""
+            return f"la cartella parla di «{tema}» ma il corso è «{titolo_corso}»"
+    return ""
+
+
+def righe_cartella_non_torna(lotto) -> list[int]:
+    """Righe del lotto (anche già caricate) con la cartella che non torna col corso."""
+    return [r.pk for r in lotto.righe.filter(corso__isnull=False, modificata_a_mano=False)
+            .select_related("corso").only("pk", "percorso", "corso__titolo")
+            if cartella_non_torna(r.percorso, r.corso.titolo)]
+
+
 def corso_da_regole(percorso: str, regole: list[tuple[str, int]]) -> int | None:
     p = percorso.casefold().replace("\\", "/")
     for testo, corso_id in regole:
@@ -450,6 +490,20 @@ def valuta(riga) -> None:
     if not riga.corso_id:
         riga.esito, riga.nota = R.INCERTO, "Corso non riconosciuto: assegna la sottocartella a un corso o sceglilo."
         return
+    if not riga.modificata_a_mano:
+        from anagrafica.models_formazione import TrainingCourse
+
+        titolo = TrainingCourse.objects.filter(pk=riga.corso_id).values_list("titolo", flat=True).first() or ""
+        problema = cartella_non_torna(riga.percorso, titolo)
+        if problema:
+            riga.esito = R.INCERTO
+            riga.nota = f"Da controllare: {problema}. Correggi il corso, o salva la riga così per confermarla."[:300]
+            return
+        if riga.tipo_dal_testo:
+            riga.esito = R.INCERTO
+            riga.nota = ("Riconosciuto dal testo (dal percorso non era un attestato): controlla persona, corso e "
+                         "data, poi salva la riga o «Rimetti in valutazione» per confermarla.")
+            return
 
     esistenti = TrainingEmployeeRecord.objects.filter(
         corso_id=riga.corso_id, legacy_anagrafica_id=riga.legacy_anagrafica_id,

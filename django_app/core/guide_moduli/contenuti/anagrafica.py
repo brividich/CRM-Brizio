@@ -662,7 +662,10 @@ GUIDA = {
                     "Attestato toglie il file dal caricamento.",
                     "File «Altro» (il percorso non dice cosa sono): il portale li apre e li considera attestati solo se nel testo "
                     "c'è «attestato», «si attesta», «certifica che», «ha frequentato» o «ha partecipato» e non c'è «registro presenze», "
-                    "«foglio firme», «questionario», «test di verifica» o «verbale»; filtro «Riconosciuti dal testo». Per le letture "
+                    "«foglio firme», «questionario», «test di verifica» o «verbale»; filtro «Riconosciuti dal testo»: restano «Da completare» "
+                    "finché non li confermi. Filtro «Cartella ≠ corso»: la cartella parla di un tema (antincendio, primo soccorso, "
+                    "RSPP, carrelli, sicurezza lavoratori…) che non c'entra col corso; «Ricontrolla i file» manda in «Da completare» "
+                    "quelli già pronti; i già caricati vanno corretti nel libretto. Per le letture "
                     "vecchie: «Leggi i file «Altro»» nel riquadro sopra i filtri.",
                     "«Persone non riconosciute»: file raggruppati per nome letto nel file; per ogni gruppo «È un dipendente», "
                     "«Ex dipendente» (cognome, nome, data di cessazione: entra in anagrafica come cessato, senza account; serve "
@@ -785,7 +788,9 @@ GUIDA = {
                     "Integrità dati → completamenti con data futura: «Porta alla data reale» o «Annulla con motivo».",
                     "Integrità dati → «Corsi doppi» apre la pagina Corsi doppi: per ogni corso ricreato col codice del "
                     "gestionale si decide riga per riga «Accorpa» (entra nel corso raggruppato, che lo archivia) o «Tieni "
-                    "separato» (le copie tornano nel suo corso); i completamenti doppi si annullano con il motivo. Proposta "
+                    "separato» (le copie tornano nel suo corso); i completamenti doppi si annullano con il motivo. «Accorpa» porta "
+                    "le edizioni con lezioni, presenze, fogli firme e documenti, unisce le edizioni dello stesso giorno e sposta "
+                    "i contenuti del corso (programma, quiz, regole, assegnazioni…); date a più di 180 giorni = rinnovi veri. Proposta "
                     "dai titoli con il motivo, scheda laterale con prima e dopo per le due scelte, «Prova le N decise», "
                     "«Esegui le N decisioni» con una foto per coppia: da «Foto dei dati» si ripristina qualsiasi coppia o giro "
                     "(con le foto successive che toccano le stesse righe). Le righe degli attestati da cartella "

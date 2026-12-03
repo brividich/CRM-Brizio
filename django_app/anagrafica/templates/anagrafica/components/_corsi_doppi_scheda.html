@@ -32,7 +32,7 @@
 </div>
 {% if a.uso_h or a.uso_g %}
 <div class="cdp-uso">
-  {% if a.uso_h %}<div><strong>{{ h.codice }} è usato anche da:</strong> {% for nome, n in a.uso_h %}{{ n }} {{ nome }}{% if not forloop.last %} · {% endif %}{% endfor %} <span class="fmd-muted">— se accorpi restano legati al corso archiviato: vanno spostati a mano.</span></div>{% endif %}
+  {% if a.uso_h %}<div><strong>{{ h.codice }} è usato anche da:</strong> {% for nome, n in a.uso_h %}{{ n }} {{ nome }}{% if not forloop.last %} · {% endif %}{% endfor %} <span class="fmd-muted">— se accorpi passano a {{ g.codice }} (se {{ g.codice }} ha già la stessa voce resta sul corso archiviato e te lo dico nel «Dopo»).</span></div>{% endif %}
   {% if a.uso_g %}<div><strong>{{ g.codice }} è usato da:</strong> {% for nome, n in a.uso_g %}{{ n }} {{ nome }}{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
 </div>
 {% endif %}
