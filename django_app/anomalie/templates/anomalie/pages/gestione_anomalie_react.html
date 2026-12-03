@@ -250,6 +250,9 @@
     .ga-flag:focus-within { box-shadow: 0 0 0 3px rgba(249,115,22,.18); }
     .ga-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
     .ga-input--sotto { margin-top: 6px; }
+    .ga-passa { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .ga-passa__sep { width: 1px; align-self: stretch; min-height: 24px; background: var(--border); margin: 0 4px; }
+    .ga-passa__hint { margin-top: 6px; }
     .ga-note { padding: 9px 12px; border-radius: 9px; font-size: var(--fs-sm); font-weight: 600; }
     .ga-note--warn { background: var(--warning-bg); color: var(--warning); border: 1px solid var(--warning); }
     .ga-input.is-invalid { border-color: var(--warning); box-shadow: 0 0 0 2px color-mix(in srgb, var(--warning) 25%, transparent); }
@@ -381,6 +384,10 @@
     .ga-richiesta__msg { white-space: pre-wrap; }
     .ga-richiesta__risp { margin-top: 4px; padding-left: 8px; border-left: 3px solid var(--success); white-space: pre-wrap; }
     .ga-richiesta__form { display: grid; gap: 6px; justify-items: start; }
+    .ga-richieste--riga { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; }
+    .ga-richieste__corpo { display: grid; gap: 6px; }
+    .ga-richieste__pieno { grid-column: 1 / -1; justify-items: stretch; }
+    .ga-richiesta__azioni { display: flex; gap: 6px; justify-content: flex-end; }
     .ga-mostra-tutte { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--text-mid); cursor: pointer; }
     .ga-pill--tocca { background: #ede9fe; color: #5b21b6; }
     body.theme-dark .ga-pill--tocca { background: #3b2a63; color: #ddd6fe; }

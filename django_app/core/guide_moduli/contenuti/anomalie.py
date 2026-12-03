@@ -95,7 +95,7 @@ GUIDA = {
                       "Qualità): per fase, avanzamento qualità, «Aprire RDC», da segnalare / segnalato (cliente, "
                       "terzista, CAR) e avanzamento (le voci della lista «Avanzamenti», anche quelle aggiunte dopo, più «Azione di recupero» e «Apertura ORE/RIPI») si sceglie un ruolo "
                       "o una persona; vale la prima riga che corrisponde. Prima della tabella vale «Poi passa a» "
-                      "della decisione del capocommessa (accanto ad «Avanzamento»: capocommessa, CAR dell'OP, "
+                      "della decisione del capocommessa (pulsanti sotto «Avanzamento»: capocommessa, CAR dell'OP, "
                       "controllore, qualità o una persona; «Azione di recupero» propone il CAR dell'OP), finché "
                       "l'avanzamento resta quello: chi viene scelto riceve notifica e mail."),
                 ("p", "La «Storia» di un'anomalia la vede chi vede l'OP: oltre agli eventi permette «Aggiungi passo» "
