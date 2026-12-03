@@ -954,3 +954,100 @@ class MacPortaSwitch(models.Model):
     @property
     def porta_accesso(self):
         return self.mac_sulla_porta <= 3
+
+
+# --- Sorveglianza degli asset critici --------------------------------------------------------------
+# Ogni 2 minuti più controlli indipendenti sullo stesso asset (ping, porta TCP del servizio, stato SNMP
+# di Contatori, stato della porta dello switch a cui è collegato). Lo stato cambia solo dopo
+# ``soglia`` giri di fila con lo stesso esito; al cambio parte l'avviso (email, notifica, alert SOC).
+
+class SorveglianzaAsset(models.Model):
+    class Stato(models.TextChoices):
+        NUOVO = "NUOVO", "Da verificare"
+        OK = "OK", "Raggiungibile"
+        ATTENZIONE = "ATTENZIONE", "Attenzione: risponde solo in parte"
+        GIU = "GIU", "Non raggiungibile"
+
+    asset = models.OneToOneField("assets.Asset", on_delete=models.CASCADE, related_name="sorveglianza")
+    attivo = models.BooleanField(default=True, help_text="Spento = l'asset resta in elenco ma non viene controllato.")
+    ip = models.CharField(max_length=80, blank=True, default="", help_text="Vuoto = il primo IP dei punti rete dell'asset.")
+    ping = models.BooleanField(default=True, help_text="Risposta al ping (ICMP).")
+    porta_tcp = models.PositiveIntegerField(null=True, blank=True,
+                                            help_text="Porta del servizio da aprire (es. 554 RTSP, 80/443 pagina web). Vuoto = nessuna.")
+    switch = models.ForeignKey(DispositivoSNMP, on_delete=models.SET_NULL, null=True, blank=True, related_name="asset_sorvegliati",
+                               help_text="Switch a cui è collegato (dal Monitor SNMP).")
+    porta_switch = models.CharField(max_length=120, blank=True, default="", help_text="Nome della porta sullo switch (es. Gi1/0/12) o numero.")
+    porta_if_index = models.PositiveIntegerField(null=True, blank=True, help_text="Indice SNMP della porta, trovato dal nome.")
+    soglia = models.PositiveSmallIntegerField(null=True, blank=True, help_text="Giri di fila prima di cambiare stato. Vuoto = impostazione generale.")
+    stato = models.CharField(max_length=12, choices=Stato.choices, default=Stato.NUOVO, db_index=True)
+    stato_dal = models.DateTimeField(null=True, blank=True)
+    esito_in_corso = models.CharField(max_length=12, blank=True, default="", help_text="Esito diverso dallo stato, in attesa della soglia.")
+    giri_esito = models.PositiveSmallIntegerField(default=0)
+    ultimo_controllo = models.DateTimeField(null=True, blank=True)
+    ultimo_esito = models.JSONField(default=dict, blank=True)
+    manutenzione_fino = models.DateTimeField(null=True, blank=True)
+    manutenzione_motivo = models.CharField(max_length=255, blank=True, default="")
+    note = models.CharField(max_length=255, blank=True, default="")
+    creato_da = models.CharField(max_length=150, blank=True, default="")
+    creato_il = models.DateTimeField(auto_now_add=True)
+    aggiornato_il = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Asset critico sorvegliato"
+        verbose_name_plural = "Asset critici sorvegliati"
+
+    def __str__(self):
+        return f"{self.asset} ({self.get_stato_display()})"
+
+    @property
+    def in_manutenzione(self) -> bool:
+        from django.utils import timezone
+
+        return bool(self.manutenzione_fino and self.manutenzione_fino > timezone.now())
+
+
+class EventoSorveglianza(models.Model):
+    """Storico: cadute e ripristini (con durata), prove dell'allarme, manutenzioni e modifiche."""
+
+    class Tipo(models.TextChoices):
+        GIU = "GIU", "Non raggiungibile"
+        ATTENZIONE = "ATTENZIONE", "Attenzione"
+        SU = "SU", "Di nuovo raggiungibile"
+        PROVA = "PROVA", "Prova dell'allarme"
+        MANUTENZIONE = "MANUTENZIONE", "Manutenzione"
+        GUARDIA = "GUARDIA", "Sorveglianza ferma o ripartita"
+        MODIFICA = "MODIFICA", "Modifica"
+
+    sorveglianza = models.ForeignKey(SorveglianzaAsset, on_delete=models.CASCADE, null=True, blank=True, related_name="eventi")
+    tipo = models.CharField(max_length=14, choices=Tipo.choices, db_index=True)
+    inizio = models.DateTimeField(db_index=True)
+    fine = models.DateTimeField(null=True, blank=True)
+    testo = models.CharField(max_length=500, blank=True, default="")
+    dettaglio = models.JSONField(default=dict, blank=True)
+    utente = models.CharField(max_length=150, blank=True, default="")
+    avvisati = models.PositiveSmallIntegerField(default=0, help_text="Destinatari email raggiunti.")
+
+    class Meta:
+        ordering = ["-inizio", "-pk"]
+        verbose_name = "Evento della sorveglianza"
+        verbose_name_plural = "Eventi della sorveglianza"
+
+
+class ImpostazioniSorveglianza(models.Model):
+    """Impostazioni e battito della sorveglianza. Singleton (pk=1)."""
+
+    destinatari = models.TextField(blank=True, default="", help_text="Email separate da virgola. Vuoto = destinatari del monitoraggio IT.")
+    soglia = models.PositiveSmallIntegerField(default=3, help_text="Giri di fila (uno ogni 2 minuti) prima di cambiare stato.")
+    avvisi_attivi = models.BooleanField(default=True)
+    ultimo_giro = models.DateTimeField(null=True, blank=True)
+    durata_giro_ms = models.PositiveIntegerField(default=0)
+    controllati_ultimo_giro = models.PositiveIntegerField(default=0)
+    guardia_avvisata_il = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Impostazioni della sorveglianza"
+
+    @classmethod
+    def get_solo(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj

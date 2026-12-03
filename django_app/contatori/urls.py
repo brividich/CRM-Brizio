@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, views_tabelle, views_verifica_oid, views_wizard
+from . import views, views_sorveglianza, views_tabelle, views_verifica_oid, views_wizard
 
 app_name = "contatori"
 urlpatterns = [
@@ -41,6 +41,14 @@ urlpatterns = [
     path("discovery/", views.discovery, name="discovery"),
     path("discovery/<int:pk>/applica-ip/", views.discovery_applica_ip, name="discovery_applica_ip"),
     path("snmp/", views.snmp_centrale, name="snmp_centrale"),
+    path("asset-critici/", views_sorveglianza.sorveglianza, name="sorveglianza"),
+    path("asset-critici/aggiungi/", views_sorveglianza.sorveglianza_aggiungi, name="sorveglianza_aggiungi"),
+    path("asset-critici/<int:pk>/modifica/", views_sorveglianza.sorveglianza_modifica, name="sorveglianza_modifica"),
+    path("asset-critici/<int:pk>/togli/", views_sorveglianza.sorveglianza_togli, name="sorveglianza_togli"),
+    path("asset-critici/<int:pk>/manutenzione/", views_sorveglianza.sorveglianza_manutenzione, name="sorveglianza_manutenzione"),
+    path("asset-critici/<int:pk>/controlla/", views_sorveglianza.sorveglianza_controlla, name="sorveglianza_controlla"),
+    path("asset-critici/prova/", views_sorveglianza.sorveglianza_prova, name="sorveglianza_prova"),
+    path("asset-critici/impostazioni/", views_sorveglianza.sorveglianza_impostazioni, name="sorveglianza_impostazioni"),
     path("snmp/interroga-tutti/", views.dispositivi_snmp_interroga_tutti,
          name="snmp_interroga_tutti"),
     path("snmp/profili/", views.profili_snmp, name="snmp_profili"),

@@ -4,7 +4,7 @@
 > Fonte unica: `django_app/automazioni/schedules.py`. **Non modificare a mano**:
 > si rigenera identico a ogni aggiunta di un'automazione (e a ogni deploy via `setup_q_schedules`).
 
-**Totale automazioni disponibili:** 131
+**Totale automazioni disponibili:** 132
 
 Ogni automazione è un task periodico gestito da django-q2 e può essere **disattivata** dalla Centrale di comando (Monitoring → ScheduleControl) senza toccare il codice.
 
@@ -569,6 +569,12 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Quando gira:** ogni giorno, alle 00:35
 - **Task eseguito:** `contatori.tasks.pulisci_rilevazioni_tvcc`
 - **Cosa fa:** CONTATORI — retention delle rilevazioni SNMP di NVR e telecamere (TVCC) alle 00:35. Giorni da Impostazioni SNMP (default 14); gli altri dispositivi non vengono toccati.
+
+### `contatori_sorveglianza`
+
+- **Quando gira:** ogni 2 minuti
+- **Task eseguito:** `contatori.tasks.run_sorveglianza`
+- **Cosa fa:** CONTATORI — sorveglianza degli asset critici ogni 2 minuti: ping, porta TCP, SNMP e porta dello switch; al cambio di stato email, notifica e alert SOC. Esegue anche la guardia.
 
 ### `contatori_tabella_mac`
 
