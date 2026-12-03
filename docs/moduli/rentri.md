@@ -98,3 +98,4 @@ Dai log di utilizzo del 11-20/11 (audit `rentri_movimento_*`).
 - Filtro `oltre=1` usato dalle tessere.
 
 **Termine delle annotazioni (audit K2, 23/11/2026):** i 10 giorni lavorativi escludono anche festività nazionali e patrono (`core.calendario_it.festivi_tra(..., chiusure=False)`); le chiusure aziendali non spostano il termine.
+- **Ricerca e Assistente AI** (03/12/2026, `rentri/ricerca_fonti.py`): «Cerca o vai a…» trova un codice EER (anche scritto «150106» o «15 01 06») e un movimento per numero di registrazione, codice, FIR o note; l'Assistente legge ogni voce del catalogo EER (con quanti movimenti validi la usano) e ogni movimento valido con tutti i dati di registro, mai chi l'ha inserito, consolidato o annullato né l'allegato. Solo per chi può aprire le pagine del registro.

@@ -248,6 +248,21 @@ RUNTIME_TOOL_CATALOG: tuple[RuntimeToolSpec, ...] = (
         ),
     ),
     RuntimeToolSpec(
+        key="report_dati",
+        label="Dati dei report (Reportistica)",
+        domain="HR",
+        audit_tool="report_dati",
+        source_prefix="tool:report",
+        status="enabled",
+        sample_prompt="cosa dice il report titoli di studio?",
+        privacy_note=(
+            "Gira quando la domanda nomina per intero un modello di report salvato. Lo compone con il motore "
+            "della pagina Genera e i permessi di chi chiede (anagrafica.reportistica.view + permessi di sezione). "
+            "Fuori dall'AI: sezioni retributive, sezioni con permesso ulteriore (es. sanitari) e colonne "
+            "riservate. Massimo 150 righe per sezione, scritto nel testo. Audit solo metadati."
+        ),
+    ),
+    RuntimeToolSpec(
         key="anagrafica_summary",
         label="Anagrafica HR",
         domain="HR",
@@ -611,6 +626,7 @@ _RUNTIME_PRIORITY_BY_TOOL = {
     "tasks_summary": 70,
     "anomalie_summary": 80,
     "suggestion_summary": 82,
+    "report_dati": 5,
     "anagrafica_summary": 85,
     "skillmatrix": 86,
     "assenze_periodo": 90,
@@ -4957,6 +4973,8 @@ def _rischi_mansione_context(request, prompt: str) -> RuntimeContext:
     return _rischi_build_context(prompt)
 
 
+from .tool_report import report_dati_context as _report_dati_context  # noqa: E402
+
 RUNTIME_TOOLS: tuple[RuntimeTool, ...] = (
     _absence_context,
     _module_catalog_context,
@@ -4977,6 +4995,7 @@ RUNTIME_TOOLS: tuple[RuntimeTool, ...] = (
     _notizie_context,
     _sicurezza_context,
     _rischi_mansione_context,
+    _report_dati_context,
     _unavailable_domain_context,
 )
 
@@ -5004,6 +5023,7 @@ TOOL_MODULI: dict[RuntimeTool, tuple[str, ...]] = {
     _notizie_context: ("notizie",),
     _sicurezza_context: ("diario_preposto", "rilevazione_incidenti"),
     _rischi_mansione_context: ("formazione",),
+    _report_dati_context: ("anagrafica",),
 }
 TOOL_SENZA_DATI_DI_MODULO = (_module_catalog_context, _permessi_context, _unavailable_domain_context)
 
