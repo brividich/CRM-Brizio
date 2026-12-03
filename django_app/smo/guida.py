@@ -184,10 +184,13 @@ SEZIONI: list[dict] = [
                   "dall'elenco un file che non è una SMO, un doppione o una scansione illeggibile, con il motivo. Dalla SMO "
                   "trascritta, «Correggi la trascrizione» riapre il modulo: la correzione resta nella cronologia."),
             ("p", "La proposta la fa un modello di visione sul server AI interno (le scansioni non escono dall'azienda): "
-                  "Impostazioni › «Leggi con l'AI» legge tutte le schede non trascritte, uno o due minuti l'una, e va "
-                  "avanti da solo finché ne restano. Nel modulo, «Leggi ora con l'AI» legge solo quella scheda. La proposta "
-                  "non è mai un dato: sbaglia soprattutto correzioni a mano e cifre poco chiare. Riconosce sia il modulo Rev. 3 "
-                  "sia il vecchio Rev. 2 (orizzontale, con il cliente), che raddrizza prima di leggerlo."),
+                  "Impostazioni › «Leggi con l'AI» legge tutte le schede non trascritte, circa un minuto l'una, e va "
+                  "avanti da solo finché ne restano; se si interrompe (riavvio del server, server AI spento) riparte da "
+                  "solo entro 15 minuti. Nel modulo, «Leggi ora con l'AI» legge solo quella scheda. La proposta "
+                  "non è mai un dato: sbaglia soprattutto correzioni a mano e cifre poco chiare. Riconosce il modulo Rev. 3, "
+                  "il vecchio Rev. 2 (orizzontale, con il cliente), che raddrizza prima di leggerlo, e il Rev. 1 (P/N in "
+                  "«Dis. partic.»). Il P/N resta quello della cartella: l'avviso «l'AI legge un altro articolo» compare "
+                  "solo se quello letto è diverso per più di due caratteri (una cifra letta male non conta)."),
         ],
     },
     {
