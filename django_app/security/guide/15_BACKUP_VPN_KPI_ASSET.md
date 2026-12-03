@@ -197,6 +197,20 @@ In alto a destra **Tabelle | Vista tecnica** cambia il modo di vedere la pagina;
 - **Macchine e IoT**: una scheda per macchina, raggruppate per tipo, con IP, MAC, porta, VLAN e ultima volta vista. La striscia e il LED dicono lo stato: verde = in rete, arancione = non vista da più di 2 ore (entro una settimana), rosso = VLAN sbagliata o stesso MAC su due porte, grigio = non vista da più tempo o mai vista. Filtri e «Crea asset» come nella tabella.
 - **VLAN**: la tabella **Tipi per VLAN** (quanti dispositivi di ogni tipo in ogni VLAN; bordo verde = VLAN prevista per quel tipo, rosso = fuori posto) e un riquadro per VLAN con la barra della composizione, i quadratini dei dispositivi e i fuori posto. «Dove deve stare ogni tipo» resta sotto in tutte e due le viste.
 
+
+### Cercare, filtrare, aprire un dispositivo
+
+Valgono in tutte e tre le pagine, nelle tabelle e nella vista tecnica.
+
+- **Cerca** (tasto **/**): scrivi un pezzo di nome, MAC, IP, produttore, switch o porta (anche «vlan 13»). Restano accesi solo i dispositivi che corrispondono; accanto vedi quanti sono. **Esc** o **Mostra tutti** azzera.
+- **Clic su un numero** (Sconosciuti, Nuovi oggi, Nella VLAN sbagliata…): evidenzia solo quei dispositivi. Un secondo clic toglie il filtro.
+- **Clic su una porta, una scheda, un quadratino o una riga**: si apre di lato la **scheda del dispositivo** (← → passano al successivo, Esc chiude). Ci sono dove sta, la VLAN prevista, da dove viene il nome (asset, DHCP/DNS, Intune, WatchGuard), lo **storico 7 giorni** (un quadratino per ora dalle 6 alle 21: pieno = visto sugli switch in quell'ora; le porte e le VLAN nuove rispetto al giorno prima sono scritte in arancione), cosa è successo e, per chi può, **Correggi «Che cos'è»**. Ctrl+clic apre invece la pagina dell'asset o di Indirizzi IP.
+- **In diretta**: la pagina controlla ogni minuto se è arrivata una lettura nuova degli switch e si aggiorna da sola; i dispositivi cambiati lampeggiano per qualche secondo. Con la scheda laterale aperta o la finestra nascosta il controllo aspetta.
+- **Collegati nelle ultime 24 ore** (vista tecnica di In rete adesso): una barra per lettura; la riga rossa in cima = c'erano sconosciuti.
+- **Dati parziali**: se uno switch non ha dato la tabella MAC (non risponde o lettura vecchia di oltre un'ora), la pagina lo scrive in alto con il nome dello switch: i dispositivi collegati lì non compaiono.
+
+Dati più puliti: i nomi si mostrano senza dominio (il nome intero è nella scheda); nome e IP arrivano anche da Intune e WatchGuard dove il DHCP non li ha; le porte aggregate verso altri switch (Trk, Po, ae, LAG) non contano come porte d'accesso.
+
 ## Macchine e IoT
 
 **Dispositivi › Rete e VPN › Macchine e IoT** elenca macchine di produzione, macchine di misura (CMM), telecamere e lettori badge visti sugli switch negli ultimi **30 giorni** o dichiarati negli asset (punto rete o indirizzo collegato). Il tipo viene da «Che cos'è».

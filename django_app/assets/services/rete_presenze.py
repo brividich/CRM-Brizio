@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import gzip
 import logging
+import re
 from collections import Counter, defaultdict
 from datetime import timedelta
 from functools import lru_cache
@@ -211,13 +212,22 @@ def _vlan_fuori_posto(tipo: str, vlan, regole: dict) -> bool:
 
 # --- Lettura degli switch → memoria dei MAC ----------------------------------------------------
 
+# Porte logiche (aggregati di più cavi verso altri switch: HP/Aruba «Trk1», Cisco «Po1», Juniper «ae0», …):
+# anche con pochi MAC non sono porte d'accesso e non dicono dove sta un dispositivo.
+PORTA_LOGICA = re.compile(r"^\s*(trk|po|port-?channel|ae|lag|bond|bagg|bridge-aggregation)\s*\d+", re.IGNORECASE)
+
+
+def porta_logica(porta: str) -> bool:
+    return bool(PORTA_LOGICA.match(porta or ""))
+
+
 def _righe_accesso():
-    """Righe della tabella MAC sulle porte d'accesso degli switch attivi, con lo switch."""
+    """Righe della tabella MAC sulle porte d'accesso degli switch attivi (senza aggregati), con lo switch."""
     from contatori.models import MacPortaSwitch
     from contatori.tabella_mac import PORTA_ACCESSO_MAX
 
-    return list(MacPortaSwitch.objects.filter(mac_sulla_porta__lte=PORTA_ACCESSO_MAX, dispositivo__attivo=True)
-                .select_related("dispositivo").order_by("dispositivo__nome", "porta"))
+    return [r for r in MacPortaSwitch.objects.filter(mac_sulla_porta__lte=PORTA_ACCESSO_MAX, dispositivo__attivo=True)
+            .select_related("dispositivo").order_by("dispositivo__nome", "porta") if not porta_logica(r.porta)]
 
 
 def _per_mac(righe) -> tuple[dict, set]:
@@ -265,8 +275,121 @@ def aggiorna(ora=None) -> dict:
         da_aggiornare.append(voce)
     MacRete.objects.bulk_create(da_creare, batch_size=200)
     MacRete.objects.bulk_update(da_aggiornare, campi, batch_size=200)
+    _scrivi_storico(per_mac, ora)
     segnalati = _segnala(per_mac, doppi, ora)
     return {"mac": len(per_mac), "nuovi_in_memoria": len(da_creare), "cambi_porta": cambi, "doppi": len(doppi), **segnalati}
+
+
+GIORNI_STORICO = 30   # presenze per giorno e letture tenute
+GIORNI_SCHEDA = 7     # «Storico 7 giorni» nella scheda dispositivo
+ORE_SCHEDA = range(6, 21)  # ore mostrate (le letture girano dalle 6 alle 20)
+PORTE_STORICO_MAX = 5
+
+
+def _scrivi_storico(per_mac: dict, ora) -> None:
+    """Presenza per giorno (ore, porte, VLAN) di ogni MAC in rete e una riga per la lettura; pulizia oltre 30 giorni."""
+    from assets.models import LetturaRete, MacPresenzaGiorno
+
+    locale = timezone.localtime(ora)
+    giorno, bit = locale.date(), 1 << locale.hour
+    esistenti = {}
+    elenco = list(per_mac)
+    for i in range(0, len(elenco), 500):
+        esistenti.update({p.mac: p for p in MacPresenzaGiorno.objects.filter(giorno=giorno, mac__in=elenco[i:i + 500])})
+    nuove, cambiate = [], []
+    for mac, r in per_mac.items():
+        posto = f"{r.dispositivo.nome} {r.porta}"[:120]
+        p = esistenti.get(mac)
+        if p is None:
+            nuove.append(MacPresenzaGiorno(mac=mac, giorno=giorno, ore=bit, porte=[posto], vlan=[r.vlan] if r.vlan is not None else []))
+            continue
+        prima = (p.ore, list(p.porte), list(p.vlan))
+        p.ore |= bit
+        if posto not in p.porte and len(p.porte) < PORTE_STORICO_MAX:
+            p.porte = [*p.porte, posto]
+        if r.vlan is not None and r.vlan not in p.vlan:
+            p.vlan = [*p.vlan, r.vlan]
+        if (p.ore, p.porte, p.vlan) != prima:
+            cambiate.append(p)
+    MacPresenzaGiorno.objects.bulk_create(nuove, batch_size=200)
+    MacPresenzaGiorno.objects.bulk_update(cambiate, ["ore", "porte", "vlan"], batch_size=200)
+    stato = stato_dispositivi(elenco, ora) if elenco else []
+    cop = copertura()
+    LetturaRete.objects.update_or_create(quando=ora.replace(microsecond=0), defaults={
+        "collegati": len(per_mac), "sconosciuti": sum(1 for d in stato if d["sconosciuto"]),
+        "switch_letti": cop["letti"], "switch_totali": cop["totali"]})
+    limite = giorno - timedelta(days=GIORNI_STORICO)
+    MacPresenzaGiorno.objects.filter(giorno__lt=limite).delete()
+    LetturaRete.objects.filter(quando__lt=ora - timedelta(days=GIORNI_STORICO)).delete()
+
+
+def storico_dispositivo(mac: str, ora=None) -> dict:
+    """Ultimi 7 giorni di un MAC: griglia ore × giorni (6-20), porte e VLAN viste, cambi rispetto al giorno prima."""
+    from assets.models import MacPresenzaGiorno
+
+    ora = ora or timezone.now()
+    oggi = timezone.localtime(ora).date()
+    giorni = [oggi - timedelta(days=i) for i in range(GIORNI_SCHEDA - 1, -1, -1)]
+    righe = {p.giorno: p for p in MacPresenzaGiorno.objects.filter(mac=mac, giorno__gte=giorni[0])}
+    out, prima = [], None
+    for g in giorni:
+        p = righe.get(g)
+        ore = p.ore if p else 0
+        porte, vlan = (list(p.porte), list(p.vlan)) if p else ([], [])
+        cambi = []
+        if p and prima:
+            nuove_porte = [x for x in porte if x not in prima.porte]
+            nuove_vlan = [v for v in vlan if v not in prima.vlan]
+            if nuove_porte:
+                cambi.append("porta " + ", ".join(nuove_porte))
+            if nuove_vlan:
+                cambi.append("VLAN " + ", ".join(str(v) for v in nuove_vlan))
+        out.append({"giorno": g, "ore": [bool(ore >> h & 1) for h in ORE_SCHEDA], "presente": bool(ore),
+                    "n_ore": bin(ore).count("1"), "porte": porte, "vlan": vlan, "cambi": cambi})
+        prima = p or prima
+    return {"giorni": out, "ore": list(ORE_SCHEDA), "giorni_presente": sum(1 for g in out if g["presente"])}
+
+
+def serie_letture(ora=None, ore: int = 24) -> list[dict]:
+    """Letture delle ultime ``ore`` (andamento dei collegati in «In rete adesso»), dalla più vecchia."""
+    from assets.models import LetturaRete
+
+    ora = ora or timezone.now()
+    righe = list(LetturaRete.objects.filter(quando__gte=ora - timedelta(hours=ore)).order_by("quando")
+                 .values("quando", "collegati", "sconosciuti"))
+    massimo = max((r["collegati"] for r in righe), default=0) or 1
+    for r in righe:
+        r["perc"] = round(r["collegati"] * 100 / massimo)
+    return righe
+
+
+def versione() -> str:
+    """Firma dell'ultima lettura degli switch: cambia quando arriva una lettura nuova (aggiornamento in diretta)."""
+    ultima = ultima_lettura()
+    return ultima.isoformat() if ultima else ""
+
+
+def scheda_dispositivo(mac: str, ora=None) -> dict | None:
+    """Tutto su un dispositivo per il pannello laterale: chi è, dove sta, storico 7 giorni, cosa è successo."""
+    mac = normalizza_mac(mac)
+    if not mac:
+        return None
+    d = stato_dispositivi([mac], ora)[0]
+    mem = d["memoria"]
+    if mem is None and not d["in_rete"] and d["asset"] is None and d["ip"] is None:
+        return None
+    fatti = []
+    if mem:
+        if mem.prima_vista:
+            fatti.append(("Prima volta in rete", mem.prima_vista))
+        if mem.prima_vista_switch:
+            fatti.append(("Prima volta sugli switch", mem.prima_vista_switch))
+        if mem.cambiato_porta_il:
+            fatti.append((f"Cambiato porta (prima {mem.porta_precedente})", mem.cambiato_porta_il))
+        if mem.doppio_segnalato_il:
+            fatti.append(("Segnalato: stesso MAC su due porte", mem.doppio_segnalato_il))
+    fatti.sort(key=lambda f: f[1], reverse=True)
+    return {"d": d, "storico": storico_dispositivo(mac, ora), "fatti": fatti, "acceso_sempre": TIPI[d["tipo"]][1]}
 
 
 def _segnala(per_mac: dict, doppi: set, ora) -> dict:
@@ -342,15 +465,24 @@ def stato_dispositivi(macs, ora=None) -> list[dict]:
     righe = _righe_accesso()
     per_mac, doppi = _per_mac([r for r in righe if r.mac in set(macs)])
     assets = asset_per_mac(set(macs))
-    intune = set()
-    for wifi, eth in DispositivoIntune.objects.filter(presente=True).values_list("mac_wifi", "mac_ethernet"):
-        intune.update(m for m in (normalizza_mac(wifi), normalizza_mac(eth)) if m)
-    wg = set()
+    # Intune e WatchGuard: oltre a dire «è un PC gestito», danno il nome (e WatchGuard l'IP) dove il DHCP non arriva.
+    intune, nomi_intune = set(), {}
+    for nome_i, wifi, eth in DispositivoIntune.objects.filter(presente=True).values_list("nome", "mac_wifi", "mac_ethernet"):
+        for m in (normalizza_mac(wifi), normalizza_mac(eth)):
+            if m:
+                intune.add(m)
+                nomi_intune.setdefault(m, nome_i)
+    wg, dati_wg = set(), {}
     try:
         from security.models import WatchGuardDispositivo
 
-        for testo in WatchGuardDispositivo.objects.filter(presente=True, gestito=True).values_list("mac", flat=True):
-            wg.update(m for m in (normalizza_mac(x) for x in testo.split()) if m)
+        for testo, gestito, host, ip_wg in WatchGuardDispositivo.objects.filter(presente=True).values_list(
+                "mac", "gestito", "host_display", "ip"):
+            for m in (normalizza_mac(x) for x in testo.split()):
+                if m:
+                    dati_wg.setdefault(m, (host, ip_wg))
+                    if gestito:
+                        wg.add(m)
     except Exception:  # noqa: BLE001 - SOC non installato
         pass
     regole = regole_vlan()
@@ -362,11 +494,16 @@ def stato_dispositivi(macs, ora=None) -> list[dict]:
                        tipo_manuale=mem.tipo_manuale if mem else "")
         visto = riga.letto_il if riga else (mem.visto_switch_il if mem else None)
         vlan = riga.vlan if riga else (mem.vlan if mem else None)
-        nome = (asset.name if asset else "") or (ip.nome if ip else "") or (mem.ultimo_nome if mem else "")
+        host_wg, ip_wg = dati_wg.get(mac, ("", ""))
+        fonti_nome = [("asset", asset.name if asset else ""), ("DHCP/DNS", ip.nome if ip else ""),
+                      ("Intune", nomi_intune.get(mac, "")), ("WatchGuard", host_wg), ("memoria", mem.ultimo_nome if mem else "")]
+        fonte_nome, nome = next(((f, n.strip()) for f, n in fonti_nome if n and n.strip()), ("", ""))
+        ip_testo = (ip.ip if ip else "") or ip_wg or (mem.ultimo_ip if mem else "")
         sparito = (riga is None and TIPI[c["tipo"]][1] and visto is not None and ultima is not None
                    and ultima - timedelta(days=GIORNI_SPARITO) <= visto < ultima - timedelta(hours=ORE_SPARITO))
         out.append({
-            "mac": mac, **c, "nome": nome, "asset": asset, "ip": ip, "memoria": mem,
+            "mac": mac, **c, "nome": nome, "nome_breve": nome_breve(nome), "fonte_nome": fonte_nome,
+            "ip_testo": ip_testo, "asset": asset, "ip": ip, "memoria": mem,
             "in_rete": riga is not None, "doppio": mac in doppi, "visto": visto, "vlan": vlan, "sparito": sparito,
             "switch": riga.dispositivo.nome if riga else (mem.switch_nome if mem else ""),
             "porta": riga.porta if riga else (mem.porta if mem else ""),
@@ -374,7 +511,36 @@ def stato_dispositivi(macs, ora=None) -> list[dict]:
             "vlan_previste": regole["tipi"].get(c["tipo"], []),
             "sconosciuto": asset is None and not nome,
         })
+        d = out[-1]
+        # Gettoni per «Cerca e filtra al volo»: stato (data-stato) e testo cercabile (data-cerca).
+        d["flag"] = " ".join(f for f, si in (("in_rete", d["in_rete"]), ("sconosciuto", d["sconosciuto"]), ("doppio", d["doppio"]),
+                                             ("fuori", d["fuori_posto"]), ("sparito", sparito), ("non_censita", asset is None)) if si)
+        d["cerca"] = " ".join(x for x in (nome, mac, ip_testo, c["produttore"], c["etichetta"], d["switch"], d["porta"],
+                                         f"vlan {vlan}" if vlan is not None else "") if x).lower()
     return out
+
+
+def nome_breve(nome: str) -> str:
+    """Nome da mostrare: senza dominio (``pc-01.azienda.local`` → ``pc-01``); gli IP restano interi."""
+    nome = (nome or "").strip()
+    if not nome or re.fullmatch(r"[\d.]+", nome) or ":" in nome:
+        return nome
+    return nome.split(".", 1)[0]
+
+
+def copertura() -> dict:
+    """Switch di categoria Rete: quanti hanno dato la tabella MAC nell'ultima lettura e quali no (dati parziali)."""
+    from django.db.models import Max
+
+    from contatori.models import DispositivoSNMP, MacPortaSwitch
+
+    switch = list(DispositivoSNMP.objects.filter(attivo=True, categoria=DispositivoSNMP.Categoria.RETE).order_by("nome"))
+    letti = dict(MacPortaSwitch.objects.filter(dispositivo__in=switch).values("dispositivo_id")
+                 .annotate(m=Max("letto_il")).values_list("dispositivo_id", "m"))
+    ultima = max(letti.values(), default=None)
+    mancanti = [{"disp": d, "letto": letti.get(d.pk), "stato": d.snmp_stato} for d in switch
+                if letti.get(d.pk) is None or (ultima and letti[d.pk] < ultima - timedelta(hours=1))]
+    return {"totali": len(switch), "letti": len(switch) - len(mancanti), "mancanti": mancanti}
 
 
 def ultima_lettura():
@@ -456,14 +622,18 @@ def pagina_adesso(ora=None, *, con_tecnica: bool = False) -> dict:
     eventi.sort(key=lambda e: e["ora"] or ora, reverse=True)
 
     in_rete = [stato[m] for m in per_mac if m in stato]
+    for e in eventi:
+        gettone = "nuovo" if e["cosa"].startswith("Nuovo") else "cambio" if e["cosa"] == "Cambiato porta" else ""
+        if gettone and gettone not in e["d"]["flag"].split():
+            e["d"]["flag"] += " " + gettone
     n_nuovi = sum(1 for e in eventi if e["cosa"].startswith("Nuovo"))
     kpi = [
-        {"n": len(in_rete), "label": "Collegati ora", "testo": "dispositivi sulle porte d'accesso degli switch", "tono": ""},
-        {"n": n_nuovi, "label": "Nuovi oggi", "testo": "mai visti prima di oggi", "tono": "warn"},
-        {"n": sum(1 for d in in_rete if d["sconosciuto"]), "label": "Sconosciuti", "testo": "in rete ora, nessun asset né nome noto", "tono": "danger"},
-        {"n": sum(1 for e in eventi if e["cosa"] == "Cambiato porta"), "label": "Hanno cambiato porta", "testo": "oggi, rispetto alla lettura prima", "tono": "warn"},
-        {"n": len(doppi), "label": "Stesso MAC su due porte", "testo": "MAC copiato o cavo doppio: da guardare", "tono": "danger"},
-        {"n": sum(1 for d in stato.values() if d["sparito"]), "label": "Spariti", "testo": f"sempre accesi, non visti da più di {ORE_SPARITO} ore", "tono": ""},
+        {"n": len(in_rete), "filtro": "in_rete", "label": "Collegati ora", "testo": "dispositivi sulle porte d'accesso degli switch", "tono": ""},
+        {"n": n_nuovi, "filtro": "nuovo", "label": "Nuovi oggi", "testo": "mai visti prima di oggi", "tono": "warn"},
+        {"n": sum(1 for d in in_rete if d["sconosciuto"]), "filtro": "sconosciuto", "label": "Sconosciuti", "testo": "in rete ora, nessun asset né nome noto", "tono": "danger"},
+        {"n": sum(1 for e in eventi if e["cosa"] == "Cambiato porta"), "filtro": "cambio", "label": "Hanno cambiato porta", "testo": "oggi, rispetto alla lettura prima", "tono": "warn"},
+        {"n": len(doppi), "filtro": "doppio", "label": "Stesso MAC su due porte", "testo": "MAC copiato o cavo doppio: da guardare", "tono": "danger"},
+        {"n": sum(1 for d in stato.values() if d["sparito"]), "filtro": "sparito", "label": "Spariti", "testo": f"sempre accesi, non visti da più di {ORE_SPARITO} ore", "tono": ""},
     ]
     switch = []
     for disp in DispositivoSNMP.objects.filter(attivo=True, categoria=DispositivoSNMP.Categoria.RETE).order_by("nome"):
@@ -478,7 +648,7 @@ def pagina_adesso(ora=None, *, con_tecnica: bool = False) -> dict:
         })
     prima_lettura_oggi = primo_giro is not None and primo_giro >= oggi
     tecnica = vista_tecnica(righe, stato, doppi, eventi, ultima) if con_tecnica else None
-    return {"tecnica": tecnica, "kpi": kpi, "eventi": eventi[:MAX_EVENTI], "eventi_tot": len(eventi), "max_eventi": MAX_EVENTI,
+    return {"serie": serie_letture(ora) if con_tecnica else [], "tecnica": tecnica, "kpi": kpi, "eventi": eventi[:MAX_EVENTI], "eventi_tot": len(eventi), "max_eventi": MAX_EVENTI,
             "switch": switch, "ultima": ultima, "cadenza": _cadenza(), "ore_sparito": ORE_SPARITO,
             "prima_lettura_oggi": prima_lettura_oggi, "nomi_vlan": regole_vlan()["nomi"]}
 
@@ -540,7 +710,8 @@ def vista_tecnica(righe, stato: dict, doppi: set, eventi: list, ultima) -> dict:
         for r in per_disp.get(disp.pk, []):
             d = stato.get(r.mac)
             porta = {"numero": None, "porta": r.porta, "tono": _tono_porta(d, r.mac, doppi), "vlan": r.vlan, "mac": r.mac,
-                     "nome": (d["nome"] if d else "") or r.mac, "tipo": d["etichetta"] if d else "",
+                     "nome": (d["nome_breve"] if d else "") or r.mac, "tipo": d["etichetta"] if d else "",
+                     "flag": d["flag"] if d else "in_rete sconosciuto", "cerca": d["cerca"] if d else r.mac,
                      "asset_id": d["asset"].pk if d and d["asset"] else None}
             parti = scomponi_porta(r.porta)
             if parti is None:
@@ -561,7 +732,7 @@ def vista_tecnica(righe, stato: dict, doppi: set, eventi: list, ultima) -> dict:
             totale = disp.porte_totali if disp.porte_totali and disp.porte_totali >= massimo else (
                 24 if massimo <= 24 else 48 if massimo <= 48 else massimo + (massimo % 2))
             slot = [porte.get(n) or {"numero": n, "tono": "off"} for n in range(1, totale + 1)]
-            pannelli.append({"titolo": f"{prefisso}/{membro}" if membro else prefisso, "colonne": [slot[i:i + 2] for i in range(0, totale, 2)],
+            pannelli.append({"titolo": f"{prefisso}/{membro}" if membro else (f"Membro {prefisso}" if prefisso.isdigit() else prefisso), "colonne": [slot[i:i + 2] for i in range(0, totale, 2)],
                              "occupate": sum(1 for p in porte.values() if p["tono"] != "uplink"), "totale": totale})
         tutte = [p for pan in membri.values() for p in pan.values()] + altre
         switch.append({"disp": disp, "pannelli": pannelli, "altre": altre,
@@ -636,12 +807,12 @@ def pagina_macchine(filtro: str = "tutte", ora=None) -> dict:
     ordine = {"danger": 0, "warn": 1, "muted": 2, "ok": 3}
     mostrate.sort(key=lambda d: (ordine[d["tono"]], d["etichetta"], d["nome"] or d["mac"]))
     kpi = [
-        {"n": len(righe), "label": "Macchine e dispositivi",
+        {"filtro": "", "n": len(righe), "label": "Macchine e dispositivi",
          "testo": " · ".join(f"{TIPI[t][0]}: {conteggi[t]}" for t in TIPI_MACCHINE if conteggi[t]) or "nessuno riconosciuto", "tono": ""},
-        {"n": sum(1 for d in righe if d["in_rete"]), "label": "In rete ora", "testo": "visti sugli switch nell'ultima lettura", "tono": ""},
-        {"n": sum(1 for d in righe if d["sparito"]), "label": f"Non viste da {ORE_SPARITO} ore", "testo": "erano in rete nell'ultima settimana", "tono": "warn"},
-        {"n": sum(1 for d in righe if d["fuori_posto"]), "label": "Nella VLAN sbagliata", "testo": "VLAN diversa da quella prevista per il tipo", "tono": "danger"},
-        {"n": sum(1 for d in righe if d["asset"] is None), "label": "Non censite", "testo": "riconosciute dal MAC, nessun asset", "tono": "danger"},
+        {"filtro": "in_rete", "n": sum(1 for d in righe if d["in_rete"]), "label": "In rete ora", "testo": "visti sugli switch nell'ultima lettura", "tono": ""},
+        {"filtro": "sparito", "n": sum(1 for d in righe if d["sparito"]), "label": f"Non viste da {ORE_SPARITO} ore", "testo": "erano in rete nell'ultima settimana", "tono": "warn"},
+        {"filtro": "fuori", "n": sum(1 for d in righe if d["fuori_posto"]), "label": "Nella VLAN sbagliata", "testo": "VLAN diversa da quella prevista per il tipo", "tono": "danger"},
+        {"filtro": "non_censita", "n": sum(1 for d in righe if d["asset"] is None), "label": "Non censite", "testo": "riconosciute dal MAC, nessun asset", "tono": "danger"},
     ]
     colori = colori_vlan()
     for d in mostrate:

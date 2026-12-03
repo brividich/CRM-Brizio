@@ -1,0 +1,17 @@
+{% comment %}Barra comune di Rete e VPN: cerca e filtra al volo, stato della diretta, switch non letti (copertura). JS: soc-rete-tech.js.{% endcomment %}
+<div class="tx-tools" data-rete-strumenti data-versione="{{ versione_rete }}" data-versione-url="{% url 'security:rete_versione' %}">
+  <label class="tx-cerca">
+    <span class="sr-only">Cerca un dispositivo</span>
+    <input type="search" data-rete-cerca placeholder="Cerca nome, MAC, IP, produttore, porta…" autocomplete="off" spellcheck="false">
+    <kbd title="Premi / per cercare">/</kbd>
+  </label>
+  <span class="tx-trovati" data-rete-trovati aria-live="polite"></span>
+  <button type="button" class="tx-pulisci" data-rete-pulisci hidden>Mostra tutti</button>
+  <span class="tx-live" data-rete-live-stato title="La pagina controlla ogni minuto se è arrivata una lettura nuova degli switch e si aggiorna da sola.">
+    <i></i><span>In diretta{% if ultima %} · lettura delle {{ ultima|date:"H:i" }}{% endif %}</span>
+  </span>
+</div>
+{% if copertura.mancanti %}
+<p class="tx-copertura" role="status"><strong>Dati parziali: {{ copertura.letti }} switch letti su {{ copertura.totali }}.</strong>
+  Non letti: {% for m in copertura.mancanti %}<a href="{% url 'contatori:snmp_dispositivo' m.disp.pk %}">{{ m.disp.nome }}</a> ({% if m.stato == "ERROR" %}non risponde{% elif m.letto %}ultima tabella {{ m.letto|date:"d/m H:i" }}{% else %}tabella MAC mai letta{% endif %}){% if not forloop.last %}, {% endif %}{% endfor %}. I dispositivi collegati a questi switch qui non compaiono.</p>
+{% endif %}

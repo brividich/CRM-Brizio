@@ -4,7 +4,7 @@ from urllib.parse import quote, urlencode
 
 from django.contrib import messages
 from django.db.models import Q
-from django.http import Http404
+from django.http import Http404, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -841,9 +841,10 @@ def rete_indirizzi(request):
 def _rete_contesto(request) -> dict:
     """Comune alle pagine di Rete e VPN: chi può correggere «Che cos'è» e le regole delle VLAN."""
     from assets import views_rete
-    from assets.services.rete_presenze import TIPI
+    from assets.services.rete_presenze import TIPI, copertura, versione
 
     return {
+        "copertura": copertura(), "versione_rete": versione(),
         "puo_correggere_tipo": views_rete.puo_correggere_tipo(request),
         "puo_regole_vlan": can_manage_security_config(request.user),
         "tipi_scelta": [(c, e) for c, (e, _acceso) in TIPI.items()],
@@ -880,6 +881,38 @@ def _vista_rete_adesso(request) -> str:
         pref.save()
         return chiesta
     return salvata if salvata in VISTE_ADESSO else VISTE_ADESSO[0]
+
+
+def rete_anteprima(request):
+    """Pannello laterale di un dispositivo di rete (``?mac=``): chi è, dove sta, storico 7 giorni, «Che cos'è»."""
+    if not can_view_security_center(request.user):
+        return HttpResponseForbidden("Accesso negato")
+    from assets import views_rete
+    from assets.services.rete_presenze import scheda_dispositivo
+
+    mac = (request.POST.get("mac") if request.method == "POST" else request.GET.get("mac")) or ""
+    esito = ""
+    if request.method == "POST":
+        if not views_rete.puo_correggere_tipo(request):
+            return HttpResponseForbidden("Non hai il permesso di correggere il tipo dei dispositivi.")
+        views_rete._correggi_tipo(request)
+        esito = "Tipo salvato: vale in tutto il portale."
+    scheda = scheda_dispositivo(mac[:40])
+    if scheda is None:
+        raise Http404("Dispositivo non visto in rete.")
+    return render(request, "security/partials/preview_rete.html", {
+        **scheda, **_rete_contesto(request), "esito": esito, "puo_creare_asset": views_rete._puo_creare_asset(request)})
+
+
+def rete_versione(request):
+    """JSON per l'aggiornamento in diretta delle pagine di Rete e VPN: la firma dell'ultima lettura degli switch."""
+    if not request.user.is_authenticated:
+        return JsonResponse({"errore": "login richiesto"}, status=401)
+    if not can_view_security_center(request.user):
+        return JsonResponse({"errore": "accesso negato"}, status=403)
+    from assets.services.rete_presenze import versione
+
+    return JsonResponse({"versione": versione()})
 
 
 def rete_macchine(request):

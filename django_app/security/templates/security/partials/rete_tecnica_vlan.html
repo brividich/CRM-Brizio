@@ -25,10 +25,10 @@
       </div>
       <p class="tx-comp">{% for b in v.barra %}<span><i class="tx-dot tx-t-{{ b.tipo }}"></i>{{ b.n }} {{ b.etichetta }}</span>{% endfor %}</p>
       <div class="tx-cells">
-        {% for d in v.dispositivi %}<a class="tx-cell tx-t-{{ d.tipo }}{% if d.sconosciuto or d.doppio %} is-bad{% elif d.fuori_posto %} is-fuori{% endif %}" href="{% if d.asset %}{% url 'assets:asset_view' d.asset.pk %}{% else %}{% url 'security:rete_indirizzi' %}?q={{ d.mac }}{% endif %}" title="{{ d.nome|default:d.mac }} · {{ d.etichetta }}{% if d.porta %} · {{ d.switch }} {{ d.porta }}{% endif %}"></a>{% endfor %}
+        {% for d in v.dispositivi %}<a data-preview="{% url 'security:rete_anteprima' %}?mac={{ d.mac }}" data-cerca="{{ d.cerca }}" data-stato="{{ d.flag }}" class="tx-cell tx-t-{{ d.tipo }}{% if d.sconosciuto or d.doppio %} is-bad{% elif d.fuori_posto %} is-fuori{% endif %}" href="{% if d.asset %}{% url 'assets:asset_view' d.asset.pk %}{% else %}{% url 'security:rete_indirizzi' %}?q={{ d.mac }}{% endif %}" title="{% firstof d.nome_breve d.mac %} · {{ d.etichetta }}{% if d.porta %} · {{ d.switch }} {{ d.porta }}{% endif %}"></a>{% endfor %}
       </div>
       <div class="tx-term tx-term--mini">
-        {% for d in v.fuori %}<div class="l"><span class="k bad">VLAN</span> <span class="bad">{{ d.mac }}</span> {% if d.nome %}{{ d.nome }} {% endif %}<span class="mu">[{{ d.etichetta }}]</span> {{ d.switch }} {{ d.porta }} → prevista {{ d.vlan_previste|join:", " }}</div>
+        {% for d in v.fuori %}<div class="l" data-preview="{% url 'security:rete_anteprima' %}?mac={{ d.mac }}" data-cerca="{{ d.cerca }}" data-stato="{{ d.flag }}"><span class="k bad">VLAN</span> <span class="bad">{{ d.mac }}</span> {% if d.nome %}{{ d.nome_breve }} {% endif %}<span class="mu">[{{ d.etichetta }}]</span> {{ d.switch }} {{ d.porta }} → prevista {{ d.vlan_previste|join:", " }}</div>
         {% empty %}<div class="l">{% if regole.tipi %}<span class="k ok">OK</span> nessuno fuori posto{% else %}<span class="k mu">OFF</span> nessuna VLAN prevista: controllo spento{% endif %}</div>{% endfor %}
       </div>
     </section>

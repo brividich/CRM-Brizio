@@ -3,7 +3,7 @@
 {% block title %}Macchine e IoT | Security Center AI{% endblock %}
 {% block page_marker %}Dispositivi{% endblock %}
 {% block page_title %}Macchine e IoT{% endblock %}
-{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261203c">{% endblock %}
+{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261204"><script src="{% static 'security/soc-rete-tech.js' %}?v=20261204" defer></script>{% endblock %}
 
 {% block soc_content %}
 {% include "assets/partials/rete_stile.html" %}
@@ -13,6 +13,9 @@
   </div>
 
   {% include "security/partials/rete_vista_switch.html" %}
+  {% include "security/partials/rete_strumenti.html" %}
+
+  <div class="tx-corpo" data-rete-live="corpo">
 
   {% if vista == "tecnica" %}
   {% include "security/partials/rete_tecnica_macchine.html" %}
@@ -33,10 +36,10 @@
       <thead><tr><th>Macchina</th><th>Che cos'è</th><th>Rete</th><th>Dove è collegata</th><th>Ultima volta</th><th>Stato</th><th>Asset</th></tr></thead>
       <tbody>
       {% for d in righe %}
-        <tr{% if d.tono == "danger" %} class="ri-alert"{% endif %}>
+        <tr class="sec-row-link{% if d.tono == "danger" %} ri-alert{% endif %}" data-preview="{% url 'security:rete_anteprima' %}?mac={{ d.mac }}" data-cerca="{{ d.cerca }}" data-stato="{{ d.flag }}">
           <td>{% include "security/partials/rete_dispositivo.html" %}</td>
           <td>{% include "assets/partials/rete_cosa.html" with c=d mac=d.mac %}</td>
-          <td class="ri-mono">{% if d.ip %}{{ d.ip.ip }}{% else %}—{% endif %}{% if d.vlan %}<br><span class="ri-meta">VLAN {{ d.vlan }}</span>{% endif %}</td>
+          <td class="ri-mono">{{ d.ip_testo|default:"—" }}{% if d.vlan %}<br><span class="ri-meta">VLAN {{ d.vlan }}</span>{% endif %}</td>
           <td>{% if d.switch %}{{ d.switch }}<br><span class="ri-meta">porta {{ d.porta }}</span>{% else %}<span class="ri-meta">—</span>{% endif %}</td>
           <td class="ri-meta">{% if d.visto %}{{ d.visto|date:"d/m/Y H:i" }}{% else %}mai{% endif %}</td>
           <td><span class="ri-tag ri-tag--{{ d.tono }}">{{ d.stato }}</span></td>
@@ -50,5 +53,6 @@
     <p class="ri-note ri-legend">Prima le righe da guardare. <strong>Non vista</strong>: assente dagli switch da più di {{ ore_sparito }} ore (arancione se entro una settimana). <strong>VLAN sbagliata</strong>: diversa da quella prevista per il tipo in <a href="{% url 'security:rete_vlan' %}#regole">VLAN › Dove deve stare ogni tipo</a>{% if not regole.tipi %} (nessuna regola scritta: il controllo è spento){% endif %}.</p>
   </div>
   {% endif %}
+  </div>
 </section>
 {% endblock %}
