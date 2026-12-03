@@ -866,7 +866,8 @@ def rete_adesso(request):
 
 
 def _vista_rete_adesso(request) -> str:
-    """«Tabelle» o «Vista tecnica»: ``?vista=`` la cambia e la ricorda per la persona (``home_prefs``)."""
+    """«Tabelle» o «Vista tecnica» (In rete adesso, Macchine e IoT, VLAN): ``?vista=`` la cambia e la ricorda
+    per la persona (``home_prefs``), una scelta per tutte e tre le pagine."""
     from assets.services.rete_presenze import CHIAVE_VISTA, VISTE_ADESSO
     from core.models import UserUiPreference
 
@@ -893,7 +894,8 @@ def rete_macchine(request):
         return redirect(request.get_full_path())
     data = pagina_macchine((request.GET.get("f") or "tutte")[:20])
     return render(request, "security/rete_macchine.html", {
-        **data, **_rete_contesto(request), "puo_creare_asset": views_rete._puo_creare_asset(request)})
+        **data, **_rete_contesto(request), "puo_creare_asset": views_rete._puo_creare_asset(request),
+        "vista": _vista_rete_adesso(request)})
 
 
 def rete_vlan(request):
@@ -915,7 +917,8 @@ def rete_vlan(request):
             log_action(request, "rete_vlan_regole", "security", rete_presenze.regole_vlan())
             messages.success(request, "VLAN previste salvate: i fuori posto si ricalcolano subito, le segnalazioni alla prossima lettura degli switch.")
         return redirect(reverse("security:rete_vlan") + "#regole")
-    return render(request, "security/rete_vlan.html", {**rete_presenze.pagina_vlan(), **_rete_contesto(request)})
+    return render(request, "security/rete_vlan.html", {
+        **rete_presenze.pagina_vlan(), **_rete_contesto(request), "vista": _vista_rete_adesso(request)})
 
 
 @require_POST

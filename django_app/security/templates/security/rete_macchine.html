@@ -3,6 +3,7 @@
 {% block title %}Macchine e IoT | Security Center AI{% endblock %}
 {% block page_marker %}Dispositivi{% endblock %}
 {% block page_title %}Macchine e IoT{% endblock %}
+{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261203b">{% endblock %}
 
 {% block soc_content %}
 {% include "assets/partials/rete_stile.html" %}
@@ -11,6 +12,11 @@
     <p class="ri-note">Macchine di produzione, macchine di misura, telecamere e lettori badge in rete: si vede se una macchina è <strong>sparita</strong>, sta nella <strong>VLAN sbagliata</strong> o non è nel registro asset. Elenco = dispositivi visti sugli switch negli ultimi {{ giorni }} giorni o dichiarati negli asset, riconosciuti come {{ tipi_macchine|join:", "|lower }} dalla categoria dell'asset, dal produttore del MAC o da una correzione a mano. Switch letti {{ cadenza }}{% if ultima %} (ultima {{ ultima|date:"d/m/Y H:i" }}){% endif %}.</p>
   </div>
 
+  {% include "security/partials/rete_vista_switch.html" %}
+
+  {% if vista == "tecnica" %}
+  {% include "security/partials/rete_tecnica_macchine.html" %}
+  {% else %}
   <div class="ri-kpis">
     {% for k in kpi %}
       <div class="ri-kpi{% if k.tono %} ri-kpi--{{ k.tono }}{% endif %}{% if not k.n %} is-zero{% endif %}">
@@ -43,5 +49,6 @@
     </table></div>
     <p class="ri-note ri-legend">Prima le righe da guardare. <strong>Non vista</strong>: assente dagli switch da più di {{ ore_sparito }} ore (arancione se entro una settimana). <strong>VLAN sbagliata</strong>: diversa da quella prevista per il tipo in <a href="{% url 'security:rete_vlan' %}#regole">VLAN › Dove deve stare ogni tipo</a>{% if not regole.tipi %} (nessuna regola scritta: il controllo è spento){% endif %}.</p>
   </div>
+  {% endif %}
 </section>
 {% endblock %}

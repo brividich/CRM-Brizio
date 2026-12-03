@@ -3,6 +3,7 @@
 {% block title %}VLAN | Security Center AI{% endblock %}
 {% block page_marker %}Dispositivi{% endblock %}
 {% block page_title %}VLAN{% endblock %}
+{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261203b">{% endblock %}
 
 {% block soc_content %}
 {% include "assets/partials/rete_stile.html" %}
@@ -12,6 +13,11 @@
     {% if not regole.tipi %}<p class="ri-warn">Nessuna VLAN prevista: scrivila in «Dove deve stare ogni tipo» qui sotto per vedere i fuori posto.</p>{% endif %}
   </div>
 
+  {% include "security/partials/rete_vista_switch.html" %}
+
+  {% if vista == "tecnica" %}
+  {% include "security/partials/rete_tecnica_vlan.html" %}
+  {% else %}
   <div class="nx-grid">
     {% for v in vlan %}
       <div class="nx-vlan">
@@ -31,6 +37,7 @@
       <div class="ri-card"><p class="ri-note">Nessuna VLAN: la tabella MAC degli switch non è ancora stata letta o gli switch non danno la VLAN (BRIDGE-MIB classico).</p></div>
     {% endfor %}
   </div>
+  {% endif %}
 
   <div class="ri-card" id="regole">
     <h2 class="ri-section-title">Dove deve stare ogni tipo</h2>
