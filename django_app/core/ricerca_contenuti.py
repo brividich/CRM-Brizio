@@ -40,6 +40,7 @@ MODULI = (
     "suggestion_corner",
     "diario_preposto",
     "rilevazione_incidenti",
+    "rentri",
 )
 
 ETICHETTA_LINK = "Apri nel portale:"
@@ -169,19 +170,27 @@ def etichette() -> tuple[tuple[str, str], ...]:
 
 # ── usi ──────────────────────────────────────────────────────────────────────
 
+def cerca_fonte(request, q: str, fonte: Fonte) -> list[dict]:
+    """Righe di una fonte, se l'utente la vede (``/api/search/`` le esegue in parallelo)."""
+    righe: list[dict] = []
+    try:
+        if not fonte.puo_vedere(request):
+            return righe
+        for r in fonte.cerca(request, q)[: fonte.limite]:
+            r.setdefault("tipo", fonte.tipo)
+            r.setdefault("module", fonte.etichetta)
+            righe.append(r)
+    except Exception:
+        logger.warning("ricerca_contenuti: ricerca nella fonte %s fallita", fonte.chiave, exc_info=True)
+        return []
+    return righe
+
+
 def cerca(request, q: str) -> list[dict]:
-    """Righe di tutte le fonti visibili all'utente, per ``/api/search/``."""
+    """Righe di tutte le fonti visibili all'utente, una fonte dopo l'altra."""
     righe: list[dict] = []
     for fonte in fonti():
-        try:
-            if not fonte.puo_vedere(request):
-                continue
-            for r in fonte.cerca(request, q)[: fonte.limite]:
-                r.setdefault("tipo", fonte.tipo)
-                r.setdefault("module", fonte.etichetta)
-                righe.append(r)
-        except Exception:
-            logger.warning("ricerca_contenuti: ricerca nella fonte %s fallita", fonte.chiave, exc_info=True)
+        righe.extend(cerca_fonte(request, q, fonte))
     return righe
 
 

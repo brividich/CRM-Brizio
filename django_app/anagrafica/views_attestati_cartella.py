@@ -182,16 +182,26 @@ def attestati_cartella_lotto(request, lotto_id: int):
             sugg = svc.suggerisci_corso(c["sottocartella"])
             c["proposto"] = sugg.pk if sugg else None
         c["corso"] = nomi_corsi.get(c["corso_id"] or c["proposto"])
-    persone = []
+    persone, gruppi_persone = [], []
     if puo and not lotto.in_lavorazione:
         an = svc.Anagrafica()
         persone = sorted(({"id": p.id, "nome": p.etichetta} for p in an.persone.values()), key=lambda x: x["nome"].casefold())
+        gruppi_persone = svc.persone_non_riconosciute(lotto)
+        # Proposte (da confermare a mano) per le righe da completare della pagina
+        for r in pagina:
+            if r.esito == R.INCERTO:
+                r.proposte_persona = svc.proposte_persona(r, an)
+                r.proposte_data = svc.proposte_data(r)
     esiti = [(k, v, riep["per_esito"].get(k, 0)) for k, v in R.ESITI]
     n_tipi = dict(lotto.righe.values_list("tipo_documento").annotate(n=Count("id")).values_list("tipo_documento", "n"))
     n_altro_da_leggere = len(svc.altro_da_leggere(lotto)) if puo and not lotto.in_lavorazione else 0
     n_dal_testo = lotto.righe.filter(tipo_dal_testo=True).count()
     return render(request, "anagrafica/pages/formazione_attestati_cartella_lotto.html", {
         "n_altro_da_leggere": n_altro_da_leggere,
+        "gruppi_persone": gruppi_persone,
+        "n_file_persone": sum(g["n"] for g in gruppi_persone),
+        "puo_creare_persone": puo and h._is_anagrafica_admin(request),
+        "oggi": timezone.localdate(),
         "n_dal_testo": n_dal_testo,
         "page_title": "Attestati da cartella",
         "lotto": lotto,
@@ -359,6 +369,9 @@ def _azione(request, lotto):
         messages.success(request, f"{n} file {'esclusi' if azione == 'escludi' else 'rimessi in valutazione'}.")
         return redirect(torna)
 
+    if azione == "persona_gruppo":
+        return _persona_gruppo(request, lotto, torna)
+
     if azione == "leggi_altro":
         n = svc.rimetti_in_lettura_altro(lotto)
         if not n:
@@ -405,6 +418,66 @@ def _azione(request, lotto):
 
     messages.error(request, "Azione non riconosciuta.")
     return redirect(torna)
+
+def _persona_gruppo(request, lotto, torna: str):
+    """Un gruppo di «Persone non riconosciute»: ex dipendente nuovo, dipendente esistente o esterno."""
+    from .models import AttestatiCartellaRiga as R
+    from .services import attestati_cartella as svc
+
+    ids = [int(x) for x in request.POST.getlist("gruppo_righe") if str(x).isdigit()]
+    righe = list(lotto.righe.filter(pk__in=ids).exclude(esito=R.CARICATO))
+    if not righe:
+        messages.error(request, "Nessun file in questo gruppo.")
+        return redirect(torna)
+    scelta = request.POST.get("scelta") or ""
+
+    if scelta == "esterno":
+        for riga in righe:
+            riga.esito, riga.nota, riga.modificata_a_mano = R.ESCLUSO, "Non è un dipendente (escluso a mano).", True
+            riga.save()
+        _audit(request, "attestati_cartella_esterno", {"lotto_id": lotto.pk, "righe": len(righe)})
+        messages.success(request, f"{len(righe)} file esclusi: non sono di un dipendente.")
+        return redirect(torna)
+
+    if scelta == "dipendente":
+        lid = _id_finale(request.POST.get("dipendente"))
+        an = svc.Anagrafica()
+        if not lid or lid not in an.persone:
+            messages.error(request, "Scegli il dipendente dall'elenco.")
+            return redirect(torna)
+        etichetta = an.persone[lid].etichetta[:200]
+    elif scelta == "ex":
+        if not _helpers()._is_anagrafica_admin(request):
+            messages.error(request, "Per aggiungere una persona in anagrafica serve l'amministrazione dell'anagrafica.")
+            return redirect(torna)
+        d = _data(request.POST.get("data_cessazione"))
+        if d is None or d > timezone.localdate():
+            messages.error(request, "Indica la data di cessazione (non nel futuro).")
+            return redirect(torna)
+        cognome, nome = request.POST.get("cognome") or "", request.POST.get("nome") or ""
+        try:
+            lid = svc.aggiungi_ex_dipendente(cognome, nome, d, request.user)
+        except ValueError as exc:
+            messages.error(request, str(exc))
+            return redirect(torna)
+        from core.naming import nome_completo, normalizza_parte
+
+        etichetta = f"{nome_completo(normalizza_parte(nome), normalizza_parte(cognome))} (cessato)"[:200]
+        _audit(request, "attestati_cartella_ex_dipendente",
+               {"lotto_id": lotto.pk, "legacy_anagrafica_id": lid, "data_cessazione": d.isoformat(), "righe": len(righe)})
+    else:
+        messages.error(request, "Azione non riconosciuta.")
+        return redirect(torna)
+
+    for riga in righe:
+        riga.legacy_anagrafica_id, riga.persona_nome = lid, etichetta
+        riga.motivo_persona = "ex dipendente aggiunto da qui" if scelta == "ex" else "scelto a mano"
+        riga.modificata_a_mano = True
+        svc.valuta(riga)
+        riga.save()
+    messages.success(request, f"{etichetta}: {len(righe)} file assegnati e rivalutati.")
+    return redirect(torna)
+
 
 def _assegna(request, lotto, torna: str):
     """Assegna in blocco dipendente, corso, data e/o tipo ai file scelti; i campi vuoti non cambiano.

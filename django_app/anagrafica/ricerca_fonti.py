@@ -1248,6 +1248,166 @@ class FonteFornitori(Fonte):
             )
 
 
+# ── Catalogo competenze del Mansionario ─────────────────────────────────────
+
+class FonteCompetenze(Fonte):
+    """Le competenze del catalogo unico: quali mansioni le chiedono, a che livello, con quali requisiti.
+
+    Delle persone che le sanno fare si dà solo il numero (le schede nominative restano nel modulo).
+    """
+
+    chiave = "competenza"
+    tipo = "competenza"
+    etichetta = "Competenza (Mansionario)"
+    limite = 5
+
+    def puo_vedere(self, request) -> bool:
+        return _vede_mansionario(request) and _acl(request, reverse("anagrafica:mansionario_competenza", args=[0]))
+
+    def firma(self) -> tuple:
+        return _firma_modelli(("anagrafica.CompetenzaCatalogo", "updated_at"), ("anagrafica.VoceMacchinaCatalogo", ""),
+                              ("anagrafica.AbilitazioneMacchina", ""))
+
+    def cerca(self, request, q: str) -> list[dict]:
+        from .models import CompetenzaCatalogo
+
+        qs = (CompetenzaCatalogo.objects.filter(attiva=True)
+              .filter(q_parole(q, ("nome", "descrizione", "voci__nome", "voci__mansione__display")))
+              .annotate(n_mansioni=Count("voci__mansione", distinct=True)).order_by("nome"))
+        return [{
+            "label": c.nome,
+            "sub": f"chiesta da {c.n_mansioni} mansioni" if c.n_mansioni != 1 else "chiesta da 1 mansione",
+            "preview": (c.descrizione or "")[:160],
+            "url": reverse("anagrafica:mansionario_competenza", args=[c.pk]),
+        } for c in qs[: self.limite]]
+
+    def brani(self):
+        from .models import CompetenzaCatalogo
+        from .models_skillmatrix import AbilitazioneMacchina, LivelloSkm
+
+        etichette_livello = dict(LivelloSkm.choices)
+        abilitati: dict[int, int] = {}
+        for riga_ab in (AbilitazioneMacchina.objects.filter(in_lista=True).values("competenza_id")
+                        .annotate(n=Count("id")).order_by()):
+            abilitati[riga_ab["competenza_id"]] = riga_ab["n"]
+        qs = CompetenzaCatalogo.objects.filter(attiva=True).prefetch_related(
+            Prefetch("voci", queryset=VoceMacchinaCatalogo_attive()),
+        ).order_by("nome")
+        for c in qs:
+            righe = [riga("Competenza", c.nome), riga("Descrizione", c.descrizione)]
+            ruoli: list[str] = []
+            for v in c.voci.all():
+                m = v.mansione
+                requisiti = [x for x in (
+                    f"corso {v.corso.titolo}" if v.corso_id else "",
+                    f"qualifica {v.qualifica.nome}" if v.qualifica_id else "",
+                    f"abilitazione MOD.128 {v.processo_mpq}" if v.processo_mpq_id else "",
+                ) if x]
+                parti = [f"livello minimo {etichette_livello.get(v.livello_minimo, v.livello_minimo)}"]
+                if v.bloccante:
+                    parti.append("bloccante")
+                if requisiti:
+                    parti.append("requisiti: " + ", ".join(requisiti))
+                if m is not None:
+                    parti.append(f"persone nella skill matrix della mansione: {abilitati.get(m.pk, 0)}")
+                    for r in m.ruoli.all():
+                        if str(r) not in ruoli:
+                            ruoli.append(str(r))
+                righe.append(f"Chiesta dalla mansione {getattr(m, 'display', '') or v.nome}: " + "; ".join(parti))
+                if v.descrizione:
+                    righe.append(f"Cosa significa per {getattr(m, 'display', '') or v.nome}: {v.descrizione}")
+            righe.append(riga("Ruoli che passano da queste mansioni", ruoli))
+            yield Brano(
+                chiave=f"competenza:{c.pk}", titolo=f"Competenza {c.nome}",
+                url=reverse("anagrafica:mansionario_competenza", args=[c.pk]),
+                contesto="Anagrafica · Mansionario · catalogo competenze", righe=righe,
+            )
+
+
+def VoceMacchinaCatalogo_attive():  # noqa: N802 - queryset riusato dal Prefetch
+    from .models_skillmatrix import VoceMacchinaCatalogo
+
+    return (VoceMacchinaCatalogo.objects.filter(attiva=True)
+            .select_related("mansione", "corso", "qualifica", "processo_mpq")
+            .prefetch_related("mansione__ruoli").order_by("mansione__display", "ordine"))
+
+
+# ── Posizioni aperte del Recruiting ─────────────────────────────────────────
+
+def _vede_recruiting(request) -> bool:
+    """Come ``recruiting_posizione_detail``: ACL della pagina + ``_can_view_recruiting``."""
+    from . import views_recruiting as vr
+
+    return (_acl(request, reverse("anagrafica:recruiting_posizione_detail", args=[0]))
+            and _sicuro(vr._can_view_recruiting, request))
+
+
+class FontePosizioni(Fonte):
+    """Le richieste di personale: mansione, reparto, posti, motivo, scadenza, stato e avanzamento.
+
+    Dei candidati si danno solo i numeri per fase; mai nomi, CV o punteggi.
+    """
+
+    chiave = "posizione"
+    tipo = "posizione"
+    etichetta = "Posizione aperta (Recruiting)"
+    limite = 5
+    modello_firma = ("anagrafica.PosizioneAperta", "updated_at")
+
+    def puo_vedere(self, request) -> bool:
+        return _vede_recruiting(request)
+
+    def firma(self) -> tuple:
+        return _firma_modelli(("anagrafica.PosizioneAperta", "updated_at"), ("anagrafica.Candidato", "updated_at"))
+
+    def cerca(self, request, q: str) -> list[dict]:
+        from .models_recruiting import PosizioneAperta
+
+        qs = PosizioneAperta.objects.filter(q_parole(q, ("titolo", "mansione", "reparto", "note"))).order_by(
+            "stato", "entro_il", "-data_richiesta")
+        righe = []
+        for p in qs[: self.limite]:
+            sub = [p.get_stato_display(), p.mansione, p.reparto, f"{p.posti} posti" if p.posti != 1 else "1 posto"]
+            if p.entro_il:
+                sub.append("entro il " + p.entro_il.strftime("%d/%m/%Y"))
+            righe.append({
+                "label": p.titolo, "sub": " · ".join(x for x in sub if x),
+                "preview": (p.note or "")[:160],
+                "url": reverse("anagrafica:recruiting_posizione_detail", args=[p.pk]),
+            })
+        return righe
+
+    def brani(self):
+        from .models_recruiting import PosizioneAperta
+        from .services import recruiting as recruiting_service
+
+        posizioni = PosizioneAperta.objects.order_by("-data_richiesta")
+        for r in recruiting_service.righe_posizioni(posizioni):
+            p = r["posizione"]
+            yield Brano(
+                chiave=f"posizione:{p.pk}", titolo=f"Posizione {p.titolo} ({p.get_stato_display()})",
+                url=reverse("anagrafica:recruiting_posizione_detail", args=[p.pk]),
+                contesto="Anagrafica · Recruiting · posizioni",
+                righe=[
+                    riga("Posizione", p.titolo),
+                    riga("Stato", p.get_stato_display()),
+                    riga("Mansione", p.mansione),
+                    riga("Reparto", p.reparto),
+                    riga("Posti richiesti", p.posti),
+                    riga("Motivo", p.get_motivo_display()),
+                    riga("Richiesta il", p.data_richiesta),
+                    riga("Serve entro il", p.entro_il),
+                    "In ritardo: sì" if r["in_ritardo"] else "",
+                    riga("Giorni da quando è aperta", r["giorni_aperta"]),
+                    riga("Chiusa il", p.chiusa_il),
+                    riga("Giorni per coprirla", p.giorni_copertura),
+                    f"Candidati: {r['candidati']} in tutto, {r['in_corso']} in selezione, "
+                    f"{r['offerte']} con offerta, {r['assunti']} assunti",
+                    riga("Note", p.note),
+                ],
+            )
+
+
 FONTI = [
     FonteCorsi(),
     FonteEdizioni(),
@@ -1259,4 +1419,6 @@ FONTI = [
     FonteCentriCosto(),
     FonteQualifiche(),
     FonteFornitori(),
+    FonteCompetenze(),
+    FontePosizioni(),
 ]
