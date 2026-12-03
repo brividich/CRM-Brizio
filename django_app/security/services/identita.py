@@ -1,0 +1,688 @@
+"""Registro identità: di chi è ogni account (``IdentitaAccount``).
+
+Una persona o una ditta compare nei sistemi con nomi diversi: l'account di Active Directory, quello di
+Microsoft 365, l'utente della VPN, l'account del portale, il badge delle presenze. Questa lettura li
+raccoglie in una tabella sola e propone il titolare:
+
+- **dipendente** (id dell'anagrafica): stesse chiavi del riesame degli accessi (``core.account_m365``:
+  email aziendale o di notifica, login AD), oppure l'abbinamento già fatto dal SOC sull'account;
+- **fornitore** (e suo tecnico): email del tecnico registrato nella scheda della ditta, oppure dominio
+  email della ditta (campo «Domini email» del fornitore);
+- **servizio**: account classificati come servizio o casella condivisa in AD o Microsoft 365.
+
+Esiti: ``abbinato`` (chiave certa), ``proposto`` (indizio da confermare), ``conflitto`` (più titolari
+possibili: nessuna scelta silenziosa), ``senza_titolare``. Le righe confermate a mano non si toccano più.
+Una conferma su un account AD o Microsoft 365 viene riportata anche sull'account (``AccountAD`` /
+``UtenteM365``), così le altre pagine del SOC vedono lo stesso titolare.
+
+I controlli (``controlli``) leggono solo questa tabella: ex dipendenti che usano ancora VPN, portale o
+badge, utenti VPN senza titolare, accessi di fornitori senza contratto valido. Gli alert nascono da
+``segnala`` se acceso in Impostazioni › Avvisi e automatismi › Registro identità.
+"""
+from __future__ import annotations
+
+import logging
+import re
+from collections import defaultdict
+from datetime import date, datetime, time, timedelta
+
+from django.db import transaction
+from django.db.models import Max, Q
+from django.utils import timezone
+
+logger = logging.getLogger(__name__)
+
+VPN_GIORNI_LETTI = 365
+BADGE_GIORNI_LETTI = 120
+EVENT_TYPE = "identita_controllo"
+SOURCE_NAME = "Registro identità"
+
+
+# --- Chiavi ---------------------------------------------------------------------------------------
+
+def norm_account(valore) -> str:
+    """Nome account confrontabile: minuscolo, senza «DOMINIO\\» davanti e senza spazi."""
+    v = str(valore or "").strip().lower()
+    if "\\" in v:
+        v = v.rsplit("\\", 1)[1]
+    return "".join(v.split())
+
+
+def _dominio(valore: str) -> str:
+    v = norm_account(valore)
+    if "#ext#" in v:  # ospite di Entra: mario_ditta.it#EXT#@tenant.onmicrosoft.com
+        prima = v.split("#ext#", 1)[0]
+        return prima.rsplit("_", 1)[1] if "_" in prima else ""
+    return v.rsplit("@", 1)[1] if "@" in v else ""
+
+
+def _nome_ditta(v) -> str:
+    v = re.sub(r"[^a-z0-9 ]", " ", str(v or "").lower())
+    parole = [p for p in v.split() if p not in {"srl", "spa", "snc", "sas", "srls", "s", "r", "l", "p", "a"}]
+    return " ".join(parole)
+
+
+# --- Indici dei titolari --------------------------------------------------------------------------
+
+class Indici:
+    """Persone e fornitori con le chiavi di confronto; le chiavi condivise da più titolari sono ambigue."""
+
+    def __init__(self):
+        from anagrafica.models import DipendenteAnagraficaAziendale, Fornitore
+        from core import account_m365
+        from fornitori.models import TecnicoFornitore
+
+        self.persone: dict[int, dict] = {}
+        self.per_chiave: dict[str, set[int]] = defaultdict(set)
+        for p in account_m365.persone_per_confronto():
+            self.persone[p["id"]] = p
+            for k in p["chiavi"]:
+                self.per_chiave[k].add(p["id"])
+        self.cessazioni = {
+            a["legacy_anagrafica_id"]: a["data_cessazione"]
+            for a in DipendenteAnagraficaAziendale.objects.exclude(data_cessazione=None).values("legacy_anagrafica_id", "data_cessazione")
+        }
+        self.fornitori = {f.pk: f for f in Fornitore.objects.all()}
+        self.per_dominio: dict[str, set[int]] = defaultdict(set)
+        self.per_ditta: dict[str, set[int]] = defaultdict(set)
+        for f in self.fornitori.values():
+            for d in f.domini_lista:
+                self.per_dominio[d].add(f.pk)
+            nome = _nome_ditta(f.ragione_sociale)
+            if len(nome) >= 4:
+                self.per_ditta[nome].add(f.pk)
+        self.tecnici: dict[str, list] = defaultdict(list)
+        for t in TecnicoFornitore.objects.filter(attivo=True).exclude(email="").select_related("fornitore"):
+            self.tecnici[t.email.strip().lower()].append(t)
+
+    def nome_persona(self, pid) -> str:
+        p = self.persone.get(pid)
+        return p["nome"] if p else ""
+
+    def persone_da(self, valori) -> set[int]:
+        """Persone che corrispondono a uno dei valori (email intere o login prima della @)."""
+        out: set[int] = set()
+        for v in valori:
+            v = norm_account(v)
+            if not v:
+                continue
+            if "@" in v:
+                out |= self.per_chiave.get(v, set())
+                out |= self.per_chiave.get(f"login:{v.split('@', 1)[0]}", set())
+            else:
+                out |= self.per_chiave.get(f"login:{v}", set())
+        return out
+
+    def tecnico_da(self, valori):
+        for v in valori:
+            trovati = self.tecnici.get(norm_account(v), [])
+            if len(trovati) == 1:
+                return trovati[0]
+        return None
+
+    def fornitori_da_dominio(self, valori) -> set[int]:
+        out: set[int] = set()
+        for v in valori:
+            d = _dominio(v)
+            if d:
+                out |= self.per_dominio.get(d, set())
+        return out
+
+
+# --- Esiti ----------------------------------------------------------------------------------------
+
+def _esito(stato, titolare="", *, anagrafica_id=None, nome="", fornitore_id=None, tecnico_id=None, motivo="", candidati=None):
+    return {"stato": stato, "titolare": titolare, "anagrafica_id": anagrafica_id, "anagrafica_nome": nome,
+            "fornitore_id": fornitore_id, "tecnico_id": tecnico_id, "motivo": motivo[:255], "candidati": candidati or []}
+
+
+def _senza(motivo=""):
+    from security.models import IdentitaAccount as I
+
+    return _esito(I.STATO_SENZA, motivo=motivo)
+
+
+def _da_persone(ids: set[int], idx: Indici, motivo: str, *, certo=True):
+    from security.models import IdentitaAccount as I
+
+    if len(ids) == 1:
+        pid = next(iter(ids))
+        return _esito(I.STATO_ABBINATO if certo else I.STATO_PROPOSTO, I.TITOLARE_PERSONA, anagrafica_id=pid,
+                      nome=idx.nome_persona(pid), motivo=motivo)
+    if len(ids) > 1:
+        cand = sorted(({"anagrafica_id": i, "nome": idx.nome_persona(i)} for i in ids), key=lambda c: c["nome"].casefold())
+        return _esito(I.STATO_CONFLITTO, motivo=f"{motivo}: corrisponde a {len(ids)} persone", candidati=cand)
+    return None
+
+
+def _da_fornitore(valori, idx: Indici, *, azienda=""):
+    """Tecnico registrato (email esatta), poi dominio della ditta, poi nome dell'azienda (solo proposta)."""
+    from security.models import IdentitaAccount as I
+
+    tecnico = idx.tecnico_da(valori)
+    if tecnico is not None:
+        return _esito(I.STATO_ABBINATO, I.TITOLARE_FORNITORE, fornitore_id=tecnico.fornitore_id, tecnico_id=tecnico.pk,
+                      motivo=f"email del tecnico {tecnico.nome} registrato nella scheda della ditta")
+    ditte = idx.fornitori_da_dominio(valori)
+    if len(ditte) == 1:
+        fid = next(iter(ditte))
+        return _esito(I.STATO_ABBINATO, I.TITOLARE_FORNITORE, fornitore_id=fid,
+                      motivo=f"dominio email di {idx.fornitori[fid].ragione_sociale}")
+    if len(ditte) > 1:
+        cand = [{"fornitore_id": f, "nome": idx.fornitori[f].ragione_sociale} for f in sorted(ditte)]
+        return _esito(I.STATO_CONFLITTO, motivo="dominio email registrato su più fornitori", candidati=cand)
+    nome = _nome_ditta(azienda)
+    if nome and len(idx.per_ditta.get(nome, ())) == 1:
+        fid = next(iter(idx.per_ditta[nome]))
+        return _esito(I.STATO_PROPOSTO, I.TITOLARE_FORNITORE, fornitore_id=fid,
+                      motivo=f"azienda «{azienda}» indicata in Microsoft 365")
+    return None
+
+
+# --- Raccolta per sistema -------------------------------------------------------------------------
+
+def _righe_m365(idx: Indici) -> list[dict]:
+    from security.models import IdentitaAccount as I, UtenteM365
+
+    out = []
+    for u in UtenteM365.objects.all():
+        chiave = norm_account(u.upn) or norm_account(u.entra_id)
+        base = {"tipo": I.TIPO_M365, "chiave": chiave, "nome": u.nome or u.upn, "abilitato": u.abilitato,
+                "ultimo_accesso": u.ultimo_accesso, "presente": u.presente}
+        valori = [u.email, u.upn, *(u.alias_mail or [])]
+        if u.anagrafica_id:
+            e = _esito(I.STATO_CONFERMATO if u.abbinamento_manuale else I.STATO_ABBINATO, I.TITOLARE_PERSONA,
+                       anagrafica_id=u.anagrafica_id, nome=u.anagrafica_nome or idx.nome_persona(u.anagrafica_id),
+                       motivo="abbinamento confermato in SOC › Persone" if u.abbinamento_manuale else "stesso indirizzo email o login dell'anagrafica")
+        elif u.tipo in (u.TIPO_SERVIZIO, u.TIPO_CONDIVISA):
+            e = _esito(I.STATO_CONFERMATO if u.tipo_manuale else I.STATO_ABBINATO, I.TITOLARE_SERVIZIO,
+                       motivo=f"classificato «{u.get_tipo_display()}» in SOC › Persone")
+        else:
+            esterno = u.ospite or u.tipo == u.TIPO_ESTERNO
+            persona = None if esterno else _da_persone(idx.persone_da(valori), idx, "stesso indirizzo email o login dell'anagrafica")
+            e = persona or _da_fornitore(valori, idx, azienda=u.azienda if esterno else "") or _senza()
+        out.append({**base, **e})
+    return out
+
+
+def _righe_ad(idx: Indici) -> list[dict]:
+    from registro_log.models import AccountAD
+    from security.models import IdentitaAccount as I
+
+    out = []
+    for a in AccountAD.objects.all():
+        base = {"tipo": I.TIPO_AD, "chiave": norm_account(a.sam), "nome": a.nome or a.sam, "abilitato": a.abilitato,
+                "ultimo_accesso": a.ultimo_accesso, "presente": a.sparito_il is None}
+        if a.anagrafica_id:
+            e = _esito(I.STATO_CONFERMATO if a.abbinamento_manuale else I.STATO_ABBINATO, I.TITOLARE_PERSONA,
+                       anagrafica_id=a.anagrafica_id, nome=a.anagrafica_nome or idx.nome_persona(a.anagrafica_id),
+                       motivo="abbinamento confermato in Account AD" if a.abbinamento_manuale else "stesso login o email dell'anagrafica")
+        elif a.tipo == a.TIPO_SERVIZIO:
+            e = _esito(I.STATO_ABBINATO, I.TITOLARE_SERVIZIO, motivo="classificato «Account di servizio» in Account AD")
+        else:
+            valori = [a.sam, a.upn, a.email]
+            e = (_da_persone(idx.persone_da(valori), idx, "stesso login o email dell'anagrafica")
+                 or _da_fornitore([a.upn, a.email], idx) or _senza())
+        out.append({**base, **e})
+    return out
+
+
+def _righe_vpn(idx: Indici, gia: dict[tuple[str, str], dict]) -> list[dict]:
+    """Utenti VPN dell'ultimo anno: il titolare viene dall'account AD o Microsoft 365 con lo stesso nome,
+    poi dalle chiavi dell'anagrafica e dei fornitori."""
+    from security.models import IdentitaAccount as I, SecurityVpnAccess
+
+    dal = timezone.now() - timedelta(days=VPN_GIORNI_LETTI)
+    qs = (SecurityVpnAccess.objects.filter(login_at__gte=dal).exclude(kind="firewall").exclude(username="")
+          .values("username").annotate(ultimo=Max("login_at", filter=Q(action=SecurityVpnAccess.ACTION_ALLOWED)),
+                                       visto=Max("login_at")))
+    m365_per_locale: dict[str, list[dict]] = defaultdict(list)
+    for (tipo, chiave), r in gia.items():
+        if tipo == I.TIPO_M365 and "@" in chiave:
+            m365_per_locale[chiave.split("@", 1)[0]].append(r)
+    unite: dict[str, dict] = {}
+    for r in qs:
+        chiave = norm_account(r["username"])
+        if not chiave:
+            continue
+        prima = unite.get(chiave)
+        if prima is None:
+            unite[chiave] = {"nome": r["username"], "ultimo": r["ultimo"], "visto": r["visto"]}
+        else:  # «DOMINIO\mario» e «mario» sono lo stesso utente
+            prima["ultimo"] = max(filter(None, [prima["ultimo"], r["ultimo"]]), default=None)
+            prima["visto"] = max(filter(None, [prima["visto"], r["visto"]]), default=None)
+    out = []
+    for chiave, r in unite.items():
+        base = {"tipo": I.TIPO_VPN, "chiave": chiave, "nome": r["nome"], "abilitato": None,
+                "ultimo_accesso": r["ultimo"], "presente": True}
+        locale = chiave.split("@", 1)[0]
+        collegati = [x for x in (gia.get((I.TIPO_AD, locale)), gia.get((I.TIPO_M365, chiave))) if x]
+        if "@" not in chiave:
+            collegati += m365_per_locale.get(locale, [])
+        titolari = {}
+        for x in collegati:
+            if x["titolare"]:
+                k = (x["titolare"], x["anagrafica_id"], x["fornitore_id"])
+                titolari.setdefault(k, x)
+        if len(titolari) == 1:
+            x = next(iter(titolari.values()))
+            sistema = "Active Directory" if x["tipo"] == I.TIPO_AD else "Microsoft 365"
+            e = _esito(I.STATO_ABBINATO if x["stato"] in (I.STATO_ABBINATO, I.STATO_CONFERMATO) else I.STATO_PROPOSTO,
+                       x["titolare"], anagrafica_id=x["anagrafica_id"], nome=x["anagrafica_nome"],
+                       fornitore_id=x["fornitore_id"], tecnico_id=x["tecnico_id"],
+                       motivo=f"stesso nome dell'account {sistema} {x['chiave']}")
+        elif len(titolari) > 1:
+            cand = [{"anagrafica_id": x["anagrafica_id"], "fornitore_id": x["fornitore_id"],
+                     "nome": x["anagrafica_nome"] or (idx.fornitori[x["fornitore_id"]].ragione_sociale if x["fornitore_id"] else x["chiave"])}
+                    for x in titolari.values()]
+            e = _esito(I.STATO_CONFLITTO, motivo="gli account AD e Microsoft 365 con questo nome hanno titolari diversi", candidati=cand)
+        else:
+            e = (_da_persone(idx.persone_da([chiave]), idx, "stesso login o email dell'anagrafica")
+                 or _da_fornitore([chiave], idx) or _senza())
+        out.append({**base, **e})
+    return out
+
+
+def _righe_portale(idx: Indici) -> list[dict]:
+    from core.legacy_models import AnagraficaDipendente, UtenteLegacy
+    from security.models import IdentitaAccount as I
+
+    collegati = dict(AnagraficaDipendente.objects.exclude(utente_id=None).values_list("utente_id", "id"))
+    out = []
+    for u in UtenteLegacy.objects.all().only("id", "nome", "email", "attivo"):
+        base = {"tipo": I.TIPO_PORTALE, "chiave": f"u{u.pk}", "nome": u.email or u.nome or f"utente {u.pk}",
+                "abilitato": bool(u.attivo), "ultimo_accesso": None, "presente": True}
+        pid = collegati.get(u.pk)
+        if pid:
+            e = _esito(I.STATO_ABBINATO, I.TITOLARE_PERSONA, anagrafica_id=pid, nome=idx.nome_persona(pid),
+                       motivo="account collegato nella scheda anagrafica")
+        else:
+            e = _da_persone(idx.persone_da([u.email]), idx, "stesso login dell'anagrafica", certo=False) or _senza()
+        out.append({**base, **e})
+    _ultimi_accessi_portale(out)
+    return out
+
+
+def _ultimi_accessi_portale(righe: list[dict]) -> None:
+    """Ultimo accesso dal profilo Django collegato all'utente legacy (``Profile.legacy_user_id``)."""
+    from core.models import Profile
+
+    per_legacy = dict(Profile.objects.exclude(legacy_user_id=None).values_list("legacy_user_id", "user__last_login"))
+    for r in righe:
+        r["ultimo_accesso"] = per_legacy.get(int(r["chiave"][1:]))
+
+
+def _righe_badge(idx: Indici) -> list[dict] | None:
+    """Badge usati negli ultimi mesi, letti da Solari; None se Solari non è configurato o non risponde."""
+    try:
+        from presenti import solari
+
+        if not solari.configurato():
+            return None
+        usati = solari.leggi_badge_usati(timezone.localdate() - timedelta(days=BADGE_GIORNI_LETTI))
+    except Exception as exc:  # noqa: BLE001 - Solari spento non ferma il resto del registro
+        logger.warning("Registro identità: badge non letti da Solari: %s", exc)
+        return None
+    from anagrafica.models import DipendenteAnagraficaCivile
+    from security.models import IdentitaAccount as I
+
+    per_cf = defaultdict(set)
+    for cf, pid in DipendenteAnagraficaCivile.objects.exclude(codice_fiscale="").values_list("codice_fiscale", "legacy_anagrafica_id"):
+        if pid:
+            per_cf[cf.strip().upper()].add(pid)
+    out = []
+    for b in usati:
+        quando = b["ultima"]
+        if isinstance(quando, datetime) and timezone.is_naive(quando):
+            quando = timezone.make_aware(quando)
+        base = {"tipo": I.TIPO_BADGE, "chiave": norm_account(b["badge"]), "nome": b["badge"], "abilitato": None,
+                "ultimo_accesso": quando, "presente": True}
+        e = _da_persone(per_cf.get(b["codice_fiscale"], set()), idx, "codice fiscale del titolare del badge in Solari") or _senza(
+            "codice fiscale di Solari non trovato in anagrafica")
+        out.append({**base, **e})
+    return out
+
+
+# --- Scrittura ------------------------------------------------------------------------------------
+
+CAMPI_LETTI = ("nome", "abilitato", "ultimo_accesso", "presente")
+CAMPI_ESITO = ("stato", "titolare", "anagrafica_id", "anagrafica_nome", "fornitore_id", "tecnico_id", "motivo", "candidati")
+
+
+def _salva(righe: list[dict], tipo: str, ora) -> dict:
+    from security.models import IdentitaAccount
+
+    esistenti = {r.chiave: r for r in IdentitaAccount.objects.filter(tipo=tipo)}
+    nuovi, cambiati, viste = [], 0, set()
+    for r in righe:
+        if not r["chiave"] or r["chiave"] in viste:
+            continue
+        viste.add(r["chiave"])
+        obj = esistenti.get(r["chiave"])
+        if obj is None:
+            obj = IdentitaAccount(tipo=tipo, chiave=r["chiave"][:255])
+            nuovi.append(obj)
+        prima = (obj.stato, obj.titolare, obj.anagrafica_id, obj.fornitore_id)
+        for c in CAMPI_LETTI:
+            setattr(obj, c, r[c] if c != "nome" else str(r[c] or "")[:255])
+        obj.visto_il = ora
+        if not obj.manuale:
+            for c in CAMPI_ESITO:
+                setattr(obj, c, r[c])
+        if obj.pk:
+            obj.save()
+            cambiati += prima != (obj.stato, obj.titolare, obj.anagrafica_id, obj.fornitore_id)
+    IdentitaAccount.objects.bulk_create(nuovi, batch_size=500)
+    spariti = IdentitaAccount.objects.filter(tipo=tipo, presente=True).exclude(chiave__in=viste) if viste else IdentitaAccount.objects.none()
+    n_spariti = 0
+    for obj in spariti:
+        obj.presente = False
+        obj.save(update_fields=["presente", "aggiornato_il"])
+        n_spariti += 1
+    return {"letti": len(viste), "nuovi": len(nuovi), "cambiati": cambiati, "spariti": n_spariti}
+
+
+def aggiorna() -> dict:
+    """Rilegge tutti i sistemi e aggiorna il registro. Ritorna il riepilogo per Letture automatiche."""
+    from security.models import IdentitaAccount as I
+
+    ora = timezone.now()
+    idx = Indici()
+    riepilogo: dict = {}
+    m365, ad = _righe_m365(idx), _righe_ad(idx)
+    gia = {(r["tipo"], r["chiave"]): r for r in [*m365, *ad]}
+    blocchi = [(I.TIPO_M365, m365), (I.TIPO_AD, ad), (I.TIPO_VPN, _righe_vpn(idx, gia)), (I.TIPO_PORTALE, _righe_portale(idx))]
+    badge = _righe_badge(idx)
+    if badge is not None:
+        blocchi.append((I.TIPO_BADGE, badge))
+    else:
+        riepilogo["badge"] = "Solari non configurato o non raggiungibile: badge non letti"
+    for tipo, righe in blocchi:
+        with transaction.atomic():
+            riepilogo[tipo] = _salva(righe, tipo, ora)
+    try:
+        riepilogo["alert"] = segnala(ora)
+    except Exception as exc:  # noqa: BLE001 - gli alert non fermano la lettura
+        logger.exception("Registro identità: alert non creati")
+        riepilogo["errori"] = [f"alert: {exc}"]
+    return riepilogo
+
+
+def run(**_kwargs) -> dict:
+    """Funzione della lettura ``identita`` (``services.letture``)."""
+    return aggiorna()
+
+
+# --- Assegnazione a mano --------------------------------------------------------------------------
+
+def assegna(obj, titolare: str, *, anagrafica_id=None, fornitore=None, tecnico=None, utente: str = "") -> None:
+    """Conferma o cambia il titolare di un account. Riporta la scelta sull'account AD o Microsoft 365."""
+    from security.models import IdentitaAccount as I
+
+    obj.titolare = titolare if titolare in dict(I.TITOLARI) else I.TITOLARE_NESSUNO
+    obj.anagrafica_id = anagrafica_id if obj.titolare == I.TITOLARE_PERSONA else None
+    obj.anagrafica_nome = ""
+    if obj.anagrafica_id:
+        from core.legacy_models import AnagraficaDipendente
+
+        p = AnagraficaDipendente.objects.filter(pk=obj.anagrafica_id).first()
+        obj.anagrafica_nome = str(p) if p else ""
+    if obj.titolare == I.TITOLARE_FORNITORE:
+        obj.tecnico = tecnico
+        obj.fornitore = tecnico.fornitore if tecnico is not None else fornitore
+    else:
+        obj.fornitore = obj.tecnico = None
+    obj.stato = I.STATO_CONFERMATO if obj.titolare else I.STATO_SENZA
+    obj.manuale = True
+    obj.candidati = []
+    obj.motivo = "scelto a mano" if obj.titolare else "segnato senza titolare a mano"
+    obj.confermato_da = (utente or "")[:150]
+    obj.confermato_il = timezone.now()
+    obj.save()
+    _riporta_su_account(obj)
+
+
+def conferma_proposta(obj, utente: str = "") -> None:
+    """Rende definitiva la proposta automatica così com'è."""
+    from security.models import IdentitaAccount as I
+
+    if obj.stato not in (I.STATO_PROPOSTO, I.STATO_ABBINATO) or not obj.titolare:
+        return
+    assegna(obj, obj.titolare, anagrafica_id=obj.anagrafica_id, fornitore=obj.fornitore, tecnico=obj.tecnico, utente=utente)
+
+
+def riapri(obj) -> None:
+    """Torna alle proposte automatiche: la prossima lettura ricalcola il titolare."""
+    obj.manuale = False
+    obj.confermato_da = ""
+    obj.confermato_il = None
+    obj.save(update_fields=["manuale", "confermato_da", "confermato_il", "aggiornato_il"])
+
+
+def _riporta_su_account(obj) -> None:
+    from registro_log.models import AccountAD
+    from security.models import IdentitaAccount as I, UtenteM365
+
+    if obj.tipo == I.TIPO_M365:
+        u = UtenteM365.objects.filter(upn__iexact=obj.chiave).first() or UtenteM365.objects.filter(entra_id__iexact=obj.chiave).first()
+        if u is None:
+            return
+        u.anagrafica_id = obj.anagrafica_id
+        u.anagrafica_nome = obj.anagrafica_nome
+        u.abbinamento_manuale = True
+        tipo = {I.TITOLARE_PERSONA: u.TIPO_PERSONA, I.TITOLARE_FORNITORE: u.TIPO_ESTERNO,
+                I.TITOLARE_SERVIZIO: u.TIPO_SERVIZIO if u.tipo != u.TIPO_CONDIVISA else u.TIPO_CONDIVISA}.get(obj.titolare)
+        if tipo:
+            u.tipo, u.tipo_manuale = tipo, True
+        if obj.titolare == I.TITOLARE_FORNITORE and obj.fornitore_id and not u.azienda:
+            u.azienda = obj.fornitore.ragione_sociale[:200]
+        u.save()
+    elif obj.tipo == I.TIPO_AD:
+        a = AccountAD.objects.filter(sam__iexact=obj.chiave).first()
+        if a is None:
+            return
+        a.anagrafica_id = obj.anagrafica_id
+        a.anagrafica_nome = obj.anagrafica_nome
+        a.abbinamento_manuale = True
+        if obj.titolare == I.TITOLARE_SERVIZIO:
+            a.tipo = a.TIPO_SERVIZIO
+        elif obj.titolare == I.TITOLARE_PERSONA:
+            a.tipo = a.TIPO_PERSONA
+        a.save()
+
+
+# --- Letture per le altre pagine ------------------------------------------------------------------
+
+def account_di_persona(anagrafica_id) -> list:
+    """Tutti gli account di una persona (scheda anagrafica, scheda SOC)."""
+    from security.models import IdentitaAccount as I
+
+    if not anagrafica_id:
+        return []
+    return list(I.objects.filter(titolare=I.TITOLARE_PERSONA, anagrafica_id=anagrafica_id).order_by("tipo", "chiave"))
+
+
+def account_di_fornitore(fornitore_id) -> list:
+    from security.models import IdentitaAccount as I
+
+    return list(I.objects.filter(titolare=I.TITOLARE_FORNITORE, fornitore_id=fornitore_id)
+                .select_related("tecnico").order_by("-presente", "tipo", "chiave"))
+
+
+def titolare_di(tipo: str, nome: str):
+    """La riga del registro per un account visto in un log (es. utente VPN o account di un alert)."""
+    from security.models import IdentitaAccount as I
+
+    chiave = norm_account(nome)
+    if not chiave:
+        return None
+    return I.objects.filter(tipo=tipo, chiave=chiave).select_related("fornitore", "tecnico").first()
+
+
+def titolare_da_nome(nome: str):
+    """Prima riga con titolare per un nome visto in un log, cercando in tutti i sistemi (AD, M365, VPN)."""
+    from security.models import IdentitaAccount as I
+
+    chiave = norm_account(nome)
+    if not chiave:
+        return None
+    candidati = [chiave]
+    if "@" in chiave:
+        candidati.append(chiave.split("@", 1)[0])
+    righe = list(I.objects.filter(chiave__in=candidati, tipo__in=[I.TIPO_AD, I.TIPO_M365, I.TIPO_VPN])
+                 .exclude(titolare="").select_related("fornitore", "tecnico"))
+    righe.sort(key=lambda r: (r.chiave != chiave, [I.TIPO_AD, I.TIPO_M365, I.TIPO_VPN].index(r.tipo)))
+    return righe[0] if righe else None
+
+
+# --- Contratti dei fornitori ----------------------------------------------------------------------
+
+def contratto_fornitore(fornitore, oggi: date | None = None) -> dict:
+    """Copertura contrattuale di una ditta: il contratto valido con la scadenza più lontana.
+
+    Fonti: contratti di assistenza (``AssistanceContract``) attivi e documenti di tipo Contratto della scheda
+    fornitore. Esiti: ``valido`` (con scadenza o senza), ``scaduto`` (l'ultimo è finito), ``nessuno``.
+    """
+    from anagrafica.models import FornitoreDocumento
+    from assets.models import AssistanceContract
+
+    oggi = oggi or timezone.localdate()
+    voci = []
+    for c in AssistanceContract.objects.filter(supplier=fornitore, is_active=True).only("title", "end_date", "start_date"):
+        voci.append({"titolo": c.title, "scadenza": c.end_date, "fonte": "Contratto di assistenza"})
+    for d in FornitoreDocumento.objects.filter(fornitore=fornitore, tipo=FornitoreDocumento.TIPO_CONTRATTO):
+        voci.append({"titolo": getattr(d, "titolo", "") or getattr(d, "descrizione", "") or "Contratto",
+                     "scadenza": d.data_scadenza, "fonte": "Documento della scheda fornitore"})
+    if not voci:
+        return {"stato": "nessuno", "scadenza": None, "titolo": "", "fonte": ""}
+    validi = [v for v in voci if v["scadenza"] is None or v["scadenza"] >= oggi]
+    if validi:
+        v = max(validi, key=lambda v: v["scadenza"] or date.max)
+        return {"stato": "valido", **v}
+    v = max(voci, key=lambda v: v["scadenza"])
+    return {"stato": "scaduto", **v}
+
+
+# --- Controlli ------------------------------------------------------------------------------------
+
+CONTROLLI = [
+    ("cessati", "Ex dipendenti che usano ancora VPN, portale o badge", "critical"),
+    ("fornitori", "Fornitori senza contratto valido che accedono", "critical"),
+    ("vpn_senza", "Utenti VPN senza titolare", "warning"),
+    ("conflitti", "Più titolari possibili", "warning"),
+    ("proposte", "Proposte da confermare", "info"),
+    ("senza_titolare", "Altri account attivi senza titolare", "info"),
+]
+
+
+def _giorni_recenti() -> int:
+    from security.services import soc_settings
+
+    return soc_settings.value("identita.giorni_recenti")
+
+
+def controlli(oggi: date | None = None) -> dict[str, list[dict]]:
+    """{codice controllo: [{"riga": IdentitaAccount, "dettaglio": testo}]} dai dati del registro."""
+    from anagrafica.models import DipendenteAnagraficaAziendale
+    from security.models import IdentitaAccount as I
+
+    oggi = oggi or timezone.localdate()
+    recente = timezone.now() - timedelta(days=_giorni_recenti())
+    righe = list(I.objects.filter(presente=True).select_related("fornitore", "tecnico"))
+    cessazioni = dict(DipendenteAnagraficaAziendale.objects.exclude(data_cessazione=None)
+                      .values_list("legacy_anagrafica_id", "data_cessazione"))
+    out: dict[str, list[dict]] = {c: [] for c, _, _ in CONTROLLI}
+    contratti: dict[int, dict] = {}
+    for r in righe:
+        if r.titolare == I.TITOLARE_PERSONA and r.anagrafica_id in cessazioni and r.tipo in (I.TIPO_VPN, I.TIPO_PORTALE, I.TIPO_BADGE):
+            cess = cessazioni[r.anagrafica_id]
+            if cess <= oggi:
+                dopo = r.ultimo_accesso and timezone.localtime(r.ultimo_accesso).date() > cess
+                if dopo:
+                    out["cessati"].append({"riga": r, "dettaglio": f"cessato il {cess:%d/%m/%Y}, ultimo uso il {timezone.localtime(r.ultimo_accesso):%d/%m/%Y}"})
+                elif r.tipo == I.TIPO_PORTALE and r.abilitato:
+                    out["cessati"].append({"riga": r, "dettaglio": f"cessato il {cess:%d/%m/%Y}, account del portale ancora attivo"})
+        if r.titolare == I.TITOLARE_FORNITORE and r.fornitore_id and r.ultimo_accesso and r.ultimo_accesso >= recente:
+            if r.fornitore_id not in contratti:
+                contratti[r.fornitore_id] = contratto_fornitore(r.fornitore, oggi)
+            c = contratti[r.fornitore_id]
+            motivo = ""
+            if not r.fornitore.is_active:
+                motivo = "ditta disattivata nell'anagrafica fornitori"
+            elif c["stato"] == "scaduto" and c["scadenza"] and timezone.localtime(r.ultimo_accesso).date() > c["scadenza"]:
+                motivo = f"contratto scaduto il {c['scadenza']:%d/%m/%Y}"
+            elif c["stato"] == "nessuno":
+                motivo = "nessun contratto registrato"
+            elif r.tecnico_id and r.tecnico.attestati_fino_al and r.tecnico.attestati_fino_al < oggi:
+                motivo = f"attestati del tecnico scaduti il {r.tecnico.attestati_fino_al:%d/%m/%Y}"
+            if motivo:
+                out["fornitori"].append({"riga": r, "dettaglio": f"{motivo}; ultimo accesso il {timezone.localtime(r.ultimo_accesso):%d/%m/%Y}"})
+        if r.tipo == I.TIPO_VPN and r.stato == I.STATO_SENZA and r.ultimo_accesso and r.ultimo_accesso >= recente:
+            out["vpn_senza"].append({"riga": r, "dettaglio": f"ultimo accesso il {timezone.localtime(r.ultimo_accesso):%d/%m/%Y}"})
+        if r.stato == I.STATO_CONFLITTO:
+            out["conflitti"].append({"riga": r, "dettaglio": ", ".join(c.get("nome", "") for c in r.candidati or [])})
+        elif r.stato == I.STATO_PROPOSTO:
+            out["proposte"].append({"riga": r, "dettaglio": f"{r.titolare_testo}: {r.motivo}"})
+        elif r.stato == I.STATO_SENZA and r.tipo != I.TIPO_VPN and r.abilitato is not False:
+            out["senza_titolare"].append({"riga": r, "dettaglio": r.motivo})
+    return out
+
+
+def conteggi_controlli(dati=None) -> dict[str, int]:
+    dati = dati if dati is not None else controlli()
+    return {c: len(v) for c, v in dati.items()}
+
+
+# --- Alert ----------------------------------------------------------------------------------------
+
+def _source():
+    from security.models import SecuritySource, SourceType
+
+    source, _ = SecuritySource.objects.get_or_create(name=SOURCE_NAME, defaults={"source_type": SourceType.API, "vendor": "novicrom"})
+    return source
+
+
+def segnala(ora=None) -> dict:
+    """Un alert per account nei controlli gravi accesi; si chiude da solo quando il controllo torna a posto."""
+    from security.models import SecurityAlert, SecurityEventRecord, Severity
+    from security.services import soc_settings
+    from security.services.auto_resolution import resolve_alert
+    from security.services.dedup import make_hash
+    from security.services.rule_engine import ACTIVE_ALERT_STATUSES, _active_alert
+
+    ora = ora or timezone.now()
+    accesi = {"cessati": soc_settings.value("identita.alert.cessati"),
+              "fornitori": soc_settings.value("identita.alert.fornitori"),
+              "vpn_senza": soc_settings.value("identita.alert.vpn_senza_titolare")}
+    if not any(accesi.values()):
+        return {"spenti": True}
+    source = _source()
+    dati = controlli()
+    titoli = {"cessati": ("Ex dipendente: account ancora in uso", Severity.HIGH),
+              "fornitori": ("Accesso di un fornitore senza contratto valido", Severity.HIGH),
+              "vpn_senza": ("Utente VPN senza titolare", Severity.MEDIUM)}
+    attivi, nuovi = set(), 0
+    for codice, acceso in accesi.items():
+        if not acceso:
+            continue
+        titolo, gravita = titoli[codice]
+        for voce in dati[codice]:
+            r = voce["riga"]
+            dedup = make_hash(source.pk, EVENT_TYPE, codice, r.tipo, r.chiave)
+            attivi.add(dedup)
+            if _active_alert(source, dedup):
+                continue
+            SecurityEventRecord.objects.create(
+                source=source, event_type=EVENT_TYPE, severity=gravita, occurred_at=ora, fingerprint=dedup, dedup_hash=dedup,
+                payload={"controllo": codice, "titolo": titolo, "sistema": r.get_tipo_display(), "account": r.nome or r.chiave,
+                         "username": r.chiave if r.tipo != r.TIPO_PORTALE else r.nome,
+                         "titolare": r.titolare_testo, "fornitore_id": r.fornitore_id, "anagrafica_id": r.anagrafica_id,
+                         "dettaglio": voce["dettaglio"], "identita_id": r.pk, "alert_candidate": True},
+            )
+            nuovi += 1
+    chiusi = 0
+    for alert in SecurityAlert.objects.filter(source=source, status__in=ACTIVE_ALERT_STATUSES, event__event_type=EVENT_TYPE):
+        if alert.dedup_hash not in attivi:
+            resolve_alert(alert, "Controllo del Registro identità tornato a posto", rule_code=EVENT_TYPE)
+            chiusi += 1
+    return {"eventi": nuovi, "chiusi": chiusi, "aperti": len(attivi)}

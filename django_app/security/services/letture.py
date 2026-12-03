@@ -134,6 +134,11 @@ LETTURE = (
             "Ambiti, lease e prenotazioni del DHCP e record del DNS: indirizzi IP, dispositivi non censiti, record DNS vecchi.",
             "ogni ora", "assets.tasks:_rete_windows_sync", requisito="rete",
             dati_url="assets:rete_indirizzi", dati_label="Indirizzi IP"),
+    Lettura("identita", "Registro identità", "Registro accessi",
+            "Abbina ogni account (Active Directory, Microsoft 365, VPN, portale, badge Solari) al suo titolare: dipendente, "
+            "fornitore o servizio. Segnala ex dipendenti con account in uso, fornitori senza contratto valido, utenti VPN senza titolare.",
+            "ogni notte alle 05:50", "security.services.identita:run",
+            dati_url="security:identita_account", dati_label="Account e titolari"),
     Lettura("registro_ad", "Account di Active Directory", "Registro accessi",
             "Account del dominio via LDAP: chi è amministratore, account di ex dipendenti, password che non scadono, account inattivi.",
             "ogni 6 ore", "registro_log.ad:sincronizza", dati_url="security:registro_log_account", dati_label="Account AD"),

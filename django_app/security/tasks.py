@@ -222,6 +222,16 @@ def persone_m365_task():
     return letture.esegui("persone_m365")
 
 
+def identita_task():
+    """Registro identità (schedule `security_identita`, lettura `identita`): di chi è ogni account.
+
+    Ogni notte alle 05:50, dopo gli account AD e prima degli utenti Microsoft 365 del mattino.
+    """
+    from security.services import letture
+
+    return letture.esegui("identita")
+
+
 def suggest_cpe_task(vendor, product):
     """Suggerimenti CPE dal dizionario NVD per un prodotto dell'inventario (accodato dalla pagina Software)."""
     from security.models import SoftwareCpeMapping

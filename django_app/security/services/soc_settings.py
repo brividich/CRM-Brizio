@@ -367,6 +367,24 @@ SECTIONS = [
         ],
     },
     {
+        "code": "identita",
+        "title": "Registro identità (di chi è ogni account)",
+        "intro": "Ogni notte alle 05:50 la lettura «Registro identità» abbina gli account di Active Directory, Microsoft 365, "
+                 "VPN, portale e badge al loro titolare: un dipendente, un fornitore o un servizio. Le proposte e gli account "
+                 "senza titolare si sistemano in SOC › Persone › Account e titolari. Qui sotto gli alert che nascono dai controlli.",
+        "channels_optional": True,
+        "options": [
+            Option("identita.alert.cessati", True, "Ex dipendente che usa ancora VPN, portale o badge",
+                   "Un alert per account quando l'ultimo accesso è successivo alla data di cessazione."),
+            Option("identita.alert.vpn_senza_titolare", True, "Utente VPN senza titolare",
+                   "Un alert per utente VPN che è entrato negli ultimi giorni (soglia qui sotto) e non appartiene a nessuno."),
+            Option("identita.alert.fornitori", True, "Accesso di un fornitore senza contratto valido",
+                   "Account di una ditta usato dopo la scadenza del contratto, con la ditta disattivata o senza nessun contratto registrato."),
+            Option("identita.giorni_recenti", 30, "Accessi recenti", "Quanti giorni indietro guardano i controlli.",
+                   "int", min_value=1, max_value=365, unit="giorni"),
+        ],
+    },
+    {
         "code": "entra",
         "title": "Microsoft Entra ID (account, modifiche amministrative, accessi)",
         "intro": "Due controlli su Microsoft 365, ciascuno con il suo interruttore. «Account di ex dipendenti»: ogni 6 ore "

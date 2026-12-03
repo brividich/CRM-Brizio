@@ -1,0 +1,79 @@
+{% extends "security/_base_soc.html" %}
+
+{% block title %}Account e titolari | Security Center AI{% endblock %}
+{% block page_marker %}Persone{% endblock %}
+{% block page_title %}Account e titolari{% endblock %}
+
+{% block soc_content %}
+<section class="sec-panel">
+  <div class="sec-chip-row" aria-label="Da sistemare">
+    <a class="sec-chip{% if not controllo %} is-active{% endif %}" href="{% url 'security:identita_account' %}"{% if not controllo %} aria-current="true"{% endif %}>Tutti gli account</a>
+    {% for c in controlli %}
+      <a class="sec-chip{% if c.active %} is-active{% endif %}{% if not c.count %} is-empty{% endif %}" href="?c={{ c.code }}"{% if c.active %} aria-current="true"{% endif %}>{{ c.label }} <strong{% if c.count and c.tono == 'critical' %} class="sec-badge high"{% elif c.count and c.tono == 'warning' %} class="sec-badge warning"{% endif %}>{{ c.count }}</strong></a>
+    {% endfor %}
+  </div>
+  {% if not controllo %}
+  <form class="sec-filter-bar" method="get">
+    <label>Sistema <select name="tipo"><option value="">Tutti</option>{% for v, l in tipi %}<option value="{{ v }}"{% if filtri.tipo == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+    <label>Titolare <select name="titolare"><option value="-">Tutti</option>{% for v, l in titolari %}<option value="{{ v }}"{% if filtri.titolare == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+    <label>Stato <select name="stato">{% for v, l in stati %}<option value="{{ v }}"{% if filtri.stato == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+    <label>Cerca <input type="search" name="q" value="{{ filtri.q }}" placeholder="account, persona o ditta"></label>
+    <label class="sec-small"><input type="checkbox" name="presenti" value="0"{% if not filtri.presenti %} checked{% endif %}> anche gli account spariti</label>
+    <button class="sec-button-primary" type="submit">Filtra</button>
+    <a class="sec-button" href="{% url 'security:identita_account' %}">Reimposta</a>
+    <a class="sec-button" href="?{{ request.GET.urlencode }}&amp;formato=xlsx">Excel</a>
+    <a class="sec-button" href="?{{ request.GET.urlencode }}&amp;formato=pdf">PDF</a>
+    <a class="sec-button" href="?{{ request.GET.urlencode }}&amp;formato=csv">CSV</a>
+  </form>
+  {% else %}
+  <p class="sec-filter-bar"><a class="sec-button" href="?c={{ controllo }}&amp;formato=xlsx">Excel</a> <a class="sec-button" href="?c={{ controllo }}&amp;formato=pdf">PDF</a> <a class="sec-button" href="?c={{ controllo }}&amp;formato=csv">CSV</a></p>
+  {% endif %}
+  <p class="sec-muted sec-small" style="margin:8px 0 0">
+    {% if controllo %}{{ totale }} account in questo controllo.{% else %}{% if totale > righe_max %}Primi {{ righe_max }} account su {{ totale }}: restringi con i filtri.{% else %}{{ totale }} account{% if filtri.presenti %}, solo quelli ancora presenti nei sistemi{% endif %}.{% endif %}{% endif %}
+    Utenti VPN dell'ultimo anno (esclusi i login «Firewall»), badge con timbrature negli ultimi 120 giorni; i controlli guardano gli accessi degli ultimi {{ giorni_recenti }} giorni.
+    Lettura ogni notte alle 05:50{% if lettura %}: ultima il {{ lettura.finita_il|date:"d/m/Y H:i" }}{% endif %}{% if in_corso %} · <strong>lettura in corso</strong>{% endif %}.
+  </p>
+  {% if can_manage %}<form method="post" style="margin-top:8px">{% csrf_token %}<input type="hidden" name="azione" value="aggiorna"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="sec-button" type="submit"{% if in_corso %} disabled{% endif %}>Aggiorna ora</button></form>{% endif %}
+</section>
+
+<section class="sec-panel" style="margin-top:12px">
+  {% if can_manage %}
+  <form method="post" id="identita-bulk" data-bulk>
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <div class="sec-bulk-bar">
+      <span class="sec-bulk-count"><strong data-bulk-count>0</strong> selezionati</span>
+      <button type="submit" name="azione" value="conferma" class="sec-button sec-button-primary" data-bulk-go disabled title="Rende definitiva la proposta automatica">Conferma il titolare proposto</button>
+      <button type="submit" name="azione" value="servizio" class="sec-button" data-bulk-go disabled>È un servizio o una casella condivisa</button>
+      <button type="submit" name="azione" value="senza" class="sec-button" data-bulk-go disabled>Nessun titolare</button>
+      <button type="submit" name="azione" value="riapri" class="sec-button" data-bulk-go disabled title="Annulla la scelta a mano: torna la proposta automatica">Torna automatico</button>
+    </div>
+  </form>
+  {% endif %}
+  <div class="sec-table-wrap">
+    <table class="sec-table">
+      <thead><tr>{% if can_manage %}<th class="sec-check-col"><input type="checkbox" data-bulk-all form="identita-bulk" aria-label="Seleziona tutti"></th>{% endif %}<th>Sistema</th><th>Account</th><th>Titolare</th><th>Stato</th><th>Ultimo accesso</th></tr></thead>
+      <tbody>
+      {% for r in righe %}
+        <tr data-preview="{% url 'security:identita_pannello' %}?riga={{ r.pk }}"{% if r.stato == 'conflitto' or r.stato == 'senza_titolare' %} class="pcc-warn"{% endif %}>
+          {% if can_manage %}<td class="sec-check-col"><input type="checkbox" name="righe" value="{{ r.pk }}" form="identita-bulk" class="sec-bulk-item" aria-label="Seleziona {{ r.chiave }}"></td>{% endif %}
+          <td class="sec-nowrap">{{ r.get_tipo_display }}{% if not r.presente %} <span class="sec-badge medium">sparito</span>{% elif r.abilitato is False %} <span class="sec-badge medium">disabilitato</span>{% endif %}</td>
+          <td class="sec-title-cell"><strong>{{ r.chiave }}</strong>{% if r.nome and r.nome|lower != r.chiave %}<small>{{ r.nome }}</small>{% endif %}{% if r.nota %}<small class="sec-muted">{{ r.nota }}</small>{% endif %}</td>
+          <td>
+            {% if r.titolare == 'persona' %}<a href="{% url 'anagrafica:dipendente_detail' r.anagrafica_id %}">{{ r.titolare_testo }}</a>
+            {% elif r.titolare == 'fornitore' and r.fornitore_id %}<a href="{% url 'fornitori:fornitore_detail' r.fornitore_id %}">{{ r.titolare_testo }}</a> <span class="sec-badge info">fornitore</span>
+            {% elif r.titolare %}{{ r.titolare_testo }}
+            {% else %}<span class="sec-muted">—</span>{% endif %}
+          </td>
+          <td><span class="sec-badge {% if r.stato == 'confermato' or r.stato == 'abbinato' %}info{% elif r.stato == 'proposto' %}warning{% else %}medium{% endif %}">{{ r.get_stato_display }}</span><small class="sec-muted" style="display:block">{% firstof r.dettaglio_controllo r.motivo %}</small></td>
+          <td class="sec-nowrap">{{ r.ultimo_accesso|date:"d/m/Y"|default:"—" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="sec-empty">{% if controllo %}Niente da sistemare in questo controllo.{% else %}Nessun account: la lettura «Registro identità» non è ancora stata fatta o i filtri non trovano niente.{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="sec-muted sec-small" style="margin-top:10px">Clic su una riga: il pannello con il titolare, gli altri suoi account e, per chi configura il SOC, la scelta del titolare. «Abbinato in automatico»: chiave certa (stesso indirizzo, login, email del tecnico, dominio della ditta, codice fiscale del badge). «Proposta da confermare»: solo un indizio. La conferma su un account AD o Microsoft 365 vale anche nelle pagine Utenti e Account AD.</p>
+</section>
+{% endblock %}

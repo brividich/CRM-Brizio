@@ -157,6 +157,9 @@ IGNORED_FIELDS: dict[str, frozenset[str]] = {
     # Tipo, responsabile, etichette, note e abbinamento scelti dal SOC restano in audit.
     "security.utentem365": frozenset({"visto_il", "ultimo_accesso", "mfa_metodi", "licenze", "alias_mail"}),
     "security.gruppom365": frozenset({"visto_il", "membri_n", "esterni_n", "proprietari", "alias_mail"}),
+    # Registro identità (security.services.identita): presenza e ultimo accesso riletti a ogni giro;
+    # titolare, stato e conferme restano in audit.
+    "security.identitaaccount": frozenset({"visto_il", "ultimo_accesso", "abilitato", "presente", "nome"}),
     "security.watchguardtaskesito": frozenset({"letto_il"}),
     "security.watchguardtask": frozenset({"letto_il"}),
     "assets.indirizzorete": frozenset({"ultima_vista"}),

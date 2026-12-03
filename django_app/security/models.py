@@ -2594,3 +2594,98 @@ class PubblicazioneMod177(models.Model):
 
     def __str__(self):
         return f"MOD.177 Rev.{self.rev} {self.get_esito_display().lower()} {self.quando:%d/%m/%Y %H:%M}"
+
+
+# --- Registro identità: di chi è ogni account (persona, fornitore, servizio) ---------------------
+
+class IdentitaAccount(models.Model):
+    """Un account visto dai sistemi (AD, Microsoft 365, VPN, portale, badge) e il suo titolare.
+
+    È la tabella unica «di chi è questo account»: la riempie la lettura ``identita``
+    (``services.identita``) con le proposte automatiche; chi gestisce il SOC conferma o cambia
+    il titolare dalla pagina SOC › Persone › Account da abbinare. Le righe confermate a mano
+    (``manuale``) non vengono più toccate dalla lettura, che aggiorna solo presenza e ultimo accesso.
+    La persona è l'id dell'anagrafica legacy (``anagrafica_dipendenti.id``): tabella non gestita,
+    quindi un intero e non una FK, come nel resto del portale.
+    """
+
+    TIPO_AD = "ad"
+    TIPO_M365 = "m365"
+    TIPO_VPN = "vpn"
+    TIPO_PORTALE = "portale"
+    TIPO_BADGE = "badge"
+    TIPI = [
+        (TIPO_AD, "Active Directory"),
+        (TIPO_M365, "Microsoft 365"),
+        (TIPO_VPN, "VPN"),
+        (TIPO_PORTALE, "Portale HUB"),
+        (TIPO_BADGE, "Badge presenze"),
+    ]
+
+    TITOLARE_PERSONA = "persona"
+    TITOLARE_FORNITORE = "fornitore"
+    TITOLARE_SERVIZIO = "servizio"
+    TITOLARE_NESSUNO = ""
+    TITOLARI = [
+        (TITOLARE_PERSONA, "Dipendente"),
+        (TITOLARE_FORNITORE, "Fornitore"),
+        (TITOLARE_SERVIZIO, "Servizio o casella condivisa"),
+        (TITOLARE_NESSUNO, "Nessuno"),
+    ]
+
+    STATO_ABBINATO = "abbinato"
+    STATO_CONFERMATO = "confermato"
+    STATO_PROPOSTO = "proposto"
+    STATO_CONFLITTO = "conflitto"
+    STATO_SENZA = "senza_titolare"
+    STATI = [
+        (STATO_ABBINATO, "Abbinato in automatico"),
+        (STATO_CONFERMATO, "Confermato a mano"),
+        (STATO_PROPOSTO, "Proposta da confermare"),
+        (STATO_CONFLITTO, "Più titolari possibili"),
+        (STATO_SENZA, "Senza titolare"),
+    ]
+
+    tipo = models.CharField(max_length=10, choices=TIPI)
+    chiave = models.CharField(max_length=255, help_text="Nome dell'account confrontabile: minuscole, senza dominio NetBIOS.")
+    nome = models.CharField(max_length=255, blank=True, default="", help_text="Come lo mostra il sistema di origine.")
+    titolare = models.CharField(max_length=10, choices=TITOLARI, blank=True, default="")
+    anagrafica_id = models.IntegerField(null=True, blank=True, db_index=True)
+    anagrafica_nome = models.CharField(max_length=255, blank=True, default="")
+    fornitore = models.ForeignKey("anagrafica.Fornitore", null=True, blank=True, on_delete=models.SET_NULL,
+                                  related_name="account_it")
+    tecnico = models.ForeignKey("fornitori.TecnicoFornitore", null=True, blank=True, on_delete=models.SET_NULL,
+                                related_name="account_it")
+    stato = models.CharField(max_length=16, choices=STATI, default=STATO_SENZA, db_index=True)
+    motivo = models.CharField(max_length=255, blank=True, default="")
+    candidati = models.JSONField(default=list, blank=True, help_text="[{\"anagrafica_id\", \"nome\"}] quando i titolari possibili sono più di uno.")
+    manuale = models.BooleanField(default=False)
+    confermato_da = models.CharField(max_length=150, blank=True, default="")
+    confermato_il = models.DateTimeField(null=True, blank=True)
+    abilitato = models.BooleanField(null=True, blank=True)
+    ultimo_accesso = models.DateTimeField(null=True, blank=True)
+    presente = models.BooleanField(default=True, db_index=True)
+    visto_il = models.DateTimeField(null=True, blank=True)
+    nota = models.CharField(max_length=500, blank=True, default="")
+    aggiornato_il = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["tipo", "chiave"]
+        verbose_name = "Account e titolare"
+        verbose_name_plural = "Registro identità"
+        constraints = [models.UniqueConstraint(fields=["tipo", "chiave"], name="sec_identita_tipo_chiave_unica")]
+        indexes = [models.Index(fields=["titolare", "stato"], name="sec_identita_titolare_idx")]
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} {self.nome or self.chiave}"
+
+    @property
+    def titolare_testo(self) -> str:
+        if self.titolare == self.TITOLARE_PERSONA:
+            return self.anagrafica_nome or f"anagrafica {self.anagrafica_id}"
+        if self.titolare == self.TITOLARE_FORNITORE:
+            nome = str(self.fornitore) if self.fornitore_id else "fornitore"
+            return f"{self.tecnico.nome} ({nome})" if self.tecnico_id else nome
+        if self.titolare == self.TITOLARE_SERVIZIO:
+            return "Servizio o casella condivisa"
+        return ""

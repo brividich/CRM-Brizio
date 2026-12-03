@@ -417,3 +417,28 @@ def leggi_matricole() -> dict[str, str]:
     finally:
         conn.close()
     return {_matricola(m).upper(): _pulisci(cf).upper() for m, cf in righe if _pulisci(m)}
+
+
+def leggi_badge_usati(dal: date) -> list[dict]:
+    """Badge con almeno una timbratura dal giorno ``dal``: badge, codice fiscale del titolare in Solari, ultima timbratura.
+
+    Serve al Registro identità del SOC (``security.services.identita``): un badge di un ex dipendente
+    che timbra ancora dopo la cessazione. Sola lettura.
+    """
+    cfg = configurazione()
+    query = f"""
+        SELECT x.BADGE, a.CODFISC, MAX(x.DATAV)
+        FROM [{cfg.db_timbrature}].[dbo].[TIMBRATURE] x
+        INNER JOIN [{cfg.db_anagrafico}].[dbo].[ANAGRAFICO_DATI] a ON a.ID = x.IDDIP
+        WHERE x.BADGE IS NOT NULL AND x.DATAV >= ?
+        GROUP BY x.BADGE, a.CODFISC
+    """
+    conn = _connetti(cfg)
+    try:
+        cur = conn.cursor()
+        cur.execute(query, datetime.combine(dal, datetime.min.time()))
+        righe = cur.fetchall()
+    finally:
+        conn.close()
+    return [{"badge": _pulisci(b), "codice_fiscale": _pulisci(cf).upper(), "ultima": quando}
+            for b, cf, quando in righe if _pulisci(b)]
