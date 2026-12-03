@@ -147,6 +147,7 @@ def righe_utenti():
     gruppi = dict(MembroGruppoM365.objects.filter(utente__isnull=False, gruppo__presente=True)
                   .values("utente").annotate(n=Count("id")).values_list("utente", "n"))
     anag = _anagrafica(u.anagrafica_id for u in utenti)
+    ditte = _ditte_m365()
     righe = []
     for u in utenti:
         upc = pcs.get((u.upn or "").lower(), [])
@@ -157,9 +158,18 @@ def righe_utenti():
             "u": u, "pc": upc, "gruppi": gruppi.get(u.pk, 0), "problemi": pr, "uscita": usc,
             "reparto": u.reparto or a.get("reparto") or "", "mansione": u.qualifica or a.get("mansione") or "",
             "gravi": sum(1 for t, _ in pr if t == "critical"), "avvisi": sum(1 for t, _ in pr if t == "warning"),
+            "ditta": ditte.get((u.upn or u.entra_id or "").strip().lower()),
         })
     righe.sort(key=lambda r: (not r["u"].presente, -r["gravi"], -r["avvisi"], (r["u"].nome or "").casefold()))
     return righe
+
+
+def _ditte_m365() -> dict:
+    """{upn minuscolo: riga del Registro identità} degli account Microsoft 365 che appartengono a un fornitore."""
+    from security.models import IdentitaAccount
+
+    return {r.chiave: r for r in IdentitaAccount.objects.filter(tipo=IdentitaAccount.TIPO_M365, titolare=IdentitaAccount.TITOLARE_FORNITORE)
+            .select_related("fornitore", "tecnico")}
 
 
 def _test_filtro(codice):
@@ -195,7 +205,7 @@ def filtra(righe, codice="tutti", *, q="", reparto="", licenza="", tipo="", etic
         out = [r for r in out if any(n in (v or "").casefold() for v in (
             r["u"].nome, r["u"].upn, r["u"].email, r["u"].anagrafica_nome, r["reparto"], r["mansione"], r["u"].etichette,
             r["u"].responsabile, r["u"].ad_sam, r["u"].telefono, r["u"].cellulare, " ".join(r["u"].alias_mail or []),
-            " ".join(d.nome for d in r["pc"])))]
+            " ".join(d.nome for d in r["pc"]), r["ditta"].fornitore.ragione_sociale if r.get("ditta") and r["ditta"].fornitore_id else ""))]
     if reparto:
         out = [r for r in out if r["reparto"] == reparto]
     if licenza:
@@ -342,7 +352,13 @@ def _anagrafica_completa(u) -> dict | None:
 
 
 def _nomi_vpn(u) -> set[str]:
+    """Nomi VPN della persona: quelli dell'account e gli utenti VPN che il Registro identità le attribuisce."""
     nomi = {u.ad_sam, u.upn, u.email, (u.upn or "").split("@")[0]}
+    if u.anagrafica_id:
+        from security.models import IdentitaAccount
+
+        nomi |= set(IdentitaAccount.objects.filter(tipo=IdentitaAccount.TIPO_VPN, titolare=IdentitaAccount.TITOLARE_PERSONA,
+                                                   anagrafica_id=u.anagrafica_id).values_list("chiave", flat=True))
     return {n for n in nomi if n}
 
 
@@ -416,6 +432,7 @@ def scheda(u, *, vede_registro: bool = False) -> dict:
         "accessi_m365": accessi_m365(u) if vede_registro else None,
         "modifiche_gruppi": list(ModificaGruppoM365.objects.filter(membro_id=u.entra_id).select_related("gruppo")[:50]),
         "inattivo_giorni": INATTIVO_GIORNI,
+        "identita": _identita_account(u),
     }
     out["uscita"] = uscita(u, pcs, len(out["gruppi"]["diretti"]))
     out["licenza_sprecata"] = licenza_sprecata(u)
@@ -432,6 +449,16 @@ def scheda(u, *, vede_registro: bool = False) -> dict:
     out["n_gruppi"] = len(out["gruppi"]["diretti"]) + len(out["gruppi"]["ereditati"])
     out["n_dotazioni"] = len(pcs) + len(asset) + len(licenze_sw)
     return out
+
+
+def _identita_account(u) -> list:
+    """Righe del Registro identità della persona (o, senza persona, dell'account stesso)."""
+    from security.models import IdentitaAccount
+    from security.services import identita
+
+    if u.anagrafica_id:
+        return identita.account_di_persona(u.anagrafica_id)
+    return list(IdentitaAccount.objects.filter(tipo=IdentitaAccount.TIPO_M365, chiave=(u.upn or "").strip().lower()))
 
 
 def utente_da_upn(upn: str):

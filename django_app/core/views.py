@@ -2224,6 +2224,18 @@ def api_global_search(request):
                 "sub": " · ".join(x for x in (u.upn, u.reparto, "" if u.abilitato else "disabilitato") if x),
                 "url": reverse("security:persona_utente", args=[u.pk]),
             })
+        # Registro identità: un account qualunque (login AD, utente VPN, badge, account del portale) porta al titolare.
+        from security.models import IdentitaAccount
+
+        for r in IdentitaAccount.objects.filter(Q(chiave__icontains=q) | Q(nome__icontains=q), presente=True).exclude(
+            tipo=IdentitaAccount.TIPO_M365
+        ).select_related("fornitore", "tecnico").order_by("tipo", "chiave")[:5]:
+            results.append({
+                "tipo": "account_identita",
+                "label": f"{r.get_tipo_display()}: {r.chiave}",
+                "sub": r.titolare_testo or "senza titolare",
+                "url": reverse("security:identita_riga", args=[r.pk]),
+            })
         for g in GruppoM365.objects.filter(Q(nome__icontains=q) | Q(email__icontains=q), presente=True).order_by("nome")[:5]:
             results.append({
                 "tipo": "gruppo_m365",

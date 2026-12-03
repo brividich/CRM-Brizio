@@ -33,6 +33,7 @@ SEZIONE_COPIE = "copie"
 SEZIONE_SCADENZE = "scadenze"
 SEZIONE_TECNICI = "tecnici"
 SEZIONE_RIEPILOGO = "riepilogo"
+SEZIONE_ACCESSI_IT = "accessi_it"
 
 CHIUSI_MOSTRATI = 10
 RICAMBI_MOSTRATI = 20
@@ -70,7 +71,50 @@ def sezioni_visibili(request) -> dict[str, bool]:
         SEZIONE_SCADENZE: True,  # ogni voce controlla il proprio modulo in dati_scadenze
         SEZIONE_TECNICI: True,  # il registro segue la scheda; gli ingressi vedi vede_ingressi
         SEZIONE_RIEPILOGO: True,  # ogni blocco controlla il proprio modulo in dati_riepilogo
+        SEZIONE_ACCESSI_IT: _vede_soc(request),  # account e accessi della ditta: dati del Security Center
     }
+
+
+def _vede_soc(request) -> bool:
+    try:
+        from security.permissions import can_view_security_center
+
+        return bool(can_view_security_center(request.user))
+    except Exception:  # noqa: BLE001 - SOC non installato: la scheda non compare
+        return False
+
+
+def dati_accessi_it(fornitore) -> dict:
+    """Account della ditta nei sistemi (Registro identità del SOC), contratto e accessi VPN degli ultimi 30 giorni."""
+    from datetime import timedelta
+
+    from django.db.models import Count, Max, Q
+    from django.utils import timezone
+
+    from security.models import IdentitaAccount, SecurityVpnAccess
+    from security.services import identita
+
+    account = identita.account_di_fornitore(fornitore.pk)
+    dal = timezone.now() - timedelta(days=30)
+    nomi_vpn = [a.chiave for a in account if a.tipo == IdentitaAccount.TIPO_VPN]
+    vpn = {}
+    if nomi_vpn:
+        q = Q()
+        for n in nomi_vpn:
+            q |= Q(username__iexact=n) | Q(username__iendswith="\\" + n)
+        for r in (SecurityVpnAccess.objects.filter(q, login_at__gte=dal).exclude(kind="firewall")
+                  .values("username").annotate(n=Count("id"), negati=Count("id", filter=Q(action=SecurityVpnAccess.ACTION_DENIED)),
+                                               ultimo=Max("login_at"))):
+            k = identita.norm_account(r["username"])
+            prima = vpn.get(k, {"n": 0, "negati": 0, "ultimo": None})
+            vpn[k] = {"n": prima["n"] + r["n"], "negati": prima["negati"] + r["negati"],
+                      "ultimo": max(filter(None, [prima["ultimo"], r["ultimo"]]), default=None)}
+    for a in account:
+        a.vpn_30 = vpn.get(a.chiave)
+    segnalazioni = [v for v in identita.controlli().get("fornitori", []) if v["riga"].fornitore_id == fornitore.pk]
+    return {"account": account, "contratto": identita.contratto_fornitore(fornitore), "segnalazioni": segnalazioni,
+            "attivi": sum(1 for a in account if a.presente and a.abilitato is not False),
+            "domini": fornitore.domini_lista}
 
 
 # ---------------------------------------------------------------------------

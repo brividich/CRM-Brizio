@@ -80,7 +80,7 @@ class FornitoreForm(forms.ModelForm):
         model = Fornitore
         fields = [
             "ragione_sociale", "piva", "codice_fiscale", "categoria",
-            "telefono", "email", "pec", "website",
+            "telefono", "email", "pec", "website", "domini_email",
             "indirizzo", "citta", "cap", "provincia",
             "is_active", "accede_in_sede", "note",
         ]
@@ -93,6 +93,7 @@ class FornitoreForm(forms.ModelForm):
             "email": forms.EmailInput(attrs={"class": "ana-input"}),
             "pec": forms.EmailInput(attrs={"class": "ana-input"}),
             "website": forms.URLInput(attrs={"class": "ana-input", "placeholder": "https://..."}),
+            "domini_email": forms.TextInput(attrs={"class": "ana-input", "placeholder": "ditta.it, ditta-service.com"}),
             "indirizzo": forms.TextInput(attrs={"class": "ana-input"}),
             "citta": forms.TextInput(attrs={"class": "ana-input"}),
             "cap": forms.TextInput(attrs={"class": "ana-input", "maxlength": 5}),

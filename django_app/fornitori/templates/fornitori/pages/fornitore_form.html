@@ -183,6 +183,15 @@ body.theme-dark .ana-field-error{color:#fca5a5}
             {% endif %}
           </div>
 
+          <div class="ana-field ana-col-2">
+            <label for="id_domini_email">Domini email</label>
+            {{ form.domini_email }}
+            <small style="color:var(--text-mid);font-size:12px">{{ form.domini_email.help_text }}</small>
+            {% if form.domini_email.errors %}
+              <div class="ana-field-error">{{ form.domini_email.errors.as_text }}</div>
+            {% endif %}
+          </div>
+
         </div>
       </div>
 

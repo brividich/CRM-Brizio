@@ -42,7 +42,7 @@
     <thead><tr><th>Account</th><th>Persona</th><th>Stato</th><th>Gruppi di amministratori</th><th>Ultimo accesso</th><th>Password</th>{% if puo_configurare %}<th>Classificazione</th>{% endif %}</tr></thead>
     <tbody>{% for a in account %}<tr>
       <td><strong>{{ a.sam }}</strong><span class="rl-sub">{{ a.nome }}</span></td>
-      <td>{% if a.anagrafica_nome %}{{ a.anagrafica_nome }}{% if a.persona_cessata %} <span class="sec-badge critical">cessato</span>{% endif %}{% else %}<span class="sec-muted">{{ a.get_tipo_display }}</span>{% endif %}
+      <td>{% if a.anagrafica_nome %}{% if a.anagrafica_id %}<a href="{% url 'anagrafica:dipendente_detail' a.anagrafica_id %}" data-preview="{% url 'security:identita_pannello' %}?anagrafica={{ a.anagrafica_id }}" title="Clic: tutti gli account della persona · Ctrl+clic: scheda anagrafica">{{ a.anagrafica_nome }}</a>{% else %}{{ a.anagrafica_nome }}{% endif %}{% if a.persona_cessata %} <span class="sec-badge critical">cessato</span>{% endif %}{% else %}<span class="sec-muted">{{ a.get_tipo_display }}</span>{% endif %}
         {% if a.responsabile %}<span class="rl-sub">responsabile: {{ a.responsabile }}</span>{% endif %}</td>
       <td>{% if a.abilitato %}<span class="sec-badge info">Abilitato</span>{% else %}<span class="sec-badge">Disabilitato</span>{% endif %}</td>
       <td>{{ a.gruppi_privilegiati|join:", "|default:"—" }}{% if a.gruppi_privilegiati and a.sam|lower not in nominati %}<span class="rl-sub"><span class="sec-badge warning">senza nomina</span>{% if puo_configurare %} <a href="{% url 'security:registro_log_ads' %}?account={{ a.sam|urlencode }}&amp;nome={{ a.anagrafica_nome|default:a.nome|urlencode }}#scheda">Aggiungi</a>{% endif %}</span>{% endif %}</td>

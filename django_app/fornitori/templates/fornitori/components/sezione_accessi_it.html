@@ -1,0 +1,37 @@
+<div class="fr-azioni">
+  <a class="ana-btn ana-btn-ghost ana-btn-sm" href="{% url 'guida_modulo' 'fornitori' %}#accessi-it" target="_blank" rel="noopener">? Guida</a>
+  <a class="ana-btn ana-btn-ghost ana-btn-sm" href="{% url 'security:identita_account' %}?titolare=fornitore&amp;q={{ fornitore.ragione_sociale|urlencode }}">Nel Registro identità →</a>
+</div>
+
+{% for s in segnalazioni %}
+<div class="fr-errore">{{ s.riga.get_tipo_display }} <strong>{{ s.riga.chiave }}</strong>: {{ s.dettaglio }}.</div>
+{% endfor %}
+
+<div class="fr-sez">Contratto
+  <small>
+  {% if contratto.stato == "valido" %}<span class="ana-pill ana-pill-green">valido{% if contratto.scadenza %} fino al {{ contratto.scadenza|date:"d-m-Y" }}{% else %}, senza scadenza{% endif %}</span> {{ contratto.fonte }}{% if contratto.titolo %}: {{ contratto.titolo }}{% endif %}
+  {% elif contratto.stato == "scaduto" %}<span class="ana-pill ana-pill-red">scaduto il {{ contratto.scadenza|date:"d-m-Y" }}</span> {{ contratto.fonte }}{% if contratto.titolo %}: {{ contratto.titolo }}{% endif %}
+  {% else %}<span class="ana-pill ana-pill-amber">nessun contratto registrato</span> caricalo in «Documenti» (tipo Contratto, con la scadenza) o tra i contratti di assistenza degli asset
+  {% endif %}
+  </small>
+</div>
+
+<div class="fr-sez">Account nei nostri sistemi <small>{{ attivi }} attiv{{ attivi|pluralize:"o,i" }} · domini email: {% if domini %}{{ domini|join:", " }}{% else %}nessuno (si impostano in «Modifica»){% endif %}</small></div>
+{% if account %}
+<div class="ana-table-wrap"><table class="ana-table">
+  <thead><tr><th>Sistema</th><th>Account</th><th>Tecnico</th><th>Stato</th><th>Ultimo accesso</th><th>VPN ultimi 30 giorni</th></tr></thead>
+  <tbody>{% for a in account %}
+    <tr data-preview="{% url 'security:identita_pannello' %}?riga={{ a.pk }}">
+      <td>{{ a.get_tipo_display }}</td>
+      <td><strong>{{ a.chiave }}</strong>{% if a.nome and a.nome|lower != a.chiave %}<br><small>{{ a.nome }}</small>{% endif %}</td>
+      <td>{% if a.tecnico_id %}{{ a.tecnico.nome }}{% if a.tecnico.attestati_fino_al %}<br><small>attestati fino al {{ a.tecnico.attestati_fino_al|date:"d-m-Y" }}</small>{% endif %}{% else %}—{% endif %}</td>
+      <td>{% if not a.presente %}<span class="ana-pill ana-pill-gray">sparito</span>{% elif a.abilitato is False %}<span class="ana-pill ana-pill-gray">disabilitato</span>{% else %}<span class="ana-pill ana-pill-green">attivo</span>{% endif %}{% if a.stato == "proposto" %} <span class="ana-pill ana-pill-amber">da confermare</span>{% endif %}</td>
+      <td>{{ a.ultimo_accesso|date:"d-m-Y H:i"|default:"—" }}</td>
+      <td>{% if a.vpn_30 %}{{ a.vpn_30.n }} access{{ a.vpn_30.n|pluralize:"o,i" }}{% if a.vpn_30.negati %} · <span class="ana-pill ana-pill-amber">{{ a.vpn_30.negati }} negat{{ a.vpn_30.negati|pluralize:"o,i" }}</span>{% endif %}{% else %}—{% endif %}</td>
+    </tr>{% endfor %}
+  </tbody>
+</table></div>
+<p style="margin:6px 0 0; font-size:12px; color:var(--text-mid);">Clic su una riga per il dettaglio dell'account. Un account della ditta usato dopo la scadenza del contratto, con la ditta disattivata o senza nessun contratto apre un alert nel SOC.</p>
+{% else %}
+<div class="ana-empty">Nessun account di questa ditta nel Registro identità. Imposta i domini email della ditta e l'email dei suoi tecnici: la lettura notturna li riconosce da soli; altrimenti si abbinano a mano in SOC › Persone › Account e titolari.</div>
+{% endif %}

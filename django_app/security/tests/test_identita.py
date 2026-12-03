@@ -180,3 +180,25 @@ class PagineTests(_Dati):
         riga = self._riga("vpn", "sconosciuto")
         resp = self.client.post(reverse("security:identita_pannello_salva"), {"righe": riga.pk, "azione": "riapri"})
         self.assertEqual(resp.status_code, 403)
+
+
+class CollegamentiTests(PagineTests):
+    def test_scheda_fornitore_accessi_it(self):
+        resp = self.client.get(reverse("fornitori:fornitore_sezione", args=[self.altra.pk, "accessi_it"]))
+        self.assertContains(resp, "tec@altrasint.invalid")
+        self.assertContains(resp, "nessun contratto registrato")
+        resp = self.client.get(reverse("fornitori:fornitore_detail", args=[self.altra.pk]))
+        self.assertContains(resp, "tab-accessi-it")
+
+    def test_vpn_mostra_il_titolare(self):
+        resp = self.client.get(reverse("security:vpn_history") + "?giorni=30&kind=all")
+        self.assertContains(resp, "Mario Sintetico")
+
+    def test_ricerca_globale_trova_utente_vpn(self):
+        dati = self.client.get("/api/search/?q=sconosciuto").json()
+        self.assertTrue(any(r["tipo"] == "account_identita" for r in dati["results"]))
+
+    def test_scheda_anagrafica_account_e_accessi(self):
+        resp = self.client.get(reverse("anagrafica:dipendente_detail", args=[self.ex.pk]))
+        self.assertContains(resp, "Account e accessi")
+        self.assertContains(resp, "ex.sint")

@@ -2724,6 +2724,7 @@ def dipendente_detail(request, legacy_id: int):
         "is_admin": is_admin,
         "account_scheda": views_account.contesto_scheda(request, legacy_id) if is_admin else None,
         "soc_account_m365": _soc_account_m365(request, legacy_id),
+        "soc_identita": _soc_identita(request, legacy_id),
         "can_hr": can_hr,
         "civile": civile,
         "civile_foto_url": civile_foto_url,
@@ -6668,6 +6669,19 @@ def onboarding_annulla(request, pratica_id: int):
     })
     messages.success(request, "Pratica onboarding annullata.")
     return redirect("anagrafica:onboarding_detail", pratica_id=pratica_id)
+
+
+def _soc_identita(request, legacy_id):
+    """Tutti gli account della persona nel Registro identità del SOC (AD, VPN, portale, badge), solo per chi vede il SOC."""
+    try:
+        from security.permissions import can_view_security_center
+        from security.services import identita
+
+        if not can_view_security_center(request.user):
+            return None
+        return identita.account_di_persona(legacy_id)
+    except Exception:  # noqa: BLE001 - SOC non installato o tabella non migrata: la scheda si apre lo stesso
+        return None
 
 
 def _soc_account_m365(request, legacy_id):

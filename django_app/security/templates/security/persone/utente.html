@@ -52,6 +52,7 @@
   </button>
   <div class="pcs-actions">
     {% if a %}<a class="pcs-btn pcs-btn-primary" href="{% url 'anagrafica:dipendente_detail' a.p.id %}">Scheda anagrafica</a>{% endif %}
+    <a class="pcs-btn" href="{% url 'security:registro_log_persona' %}?q={% firstof u.ad_sam u.upn %}" title="Accessi, file, stampe e USB della persona nel Registro accessi">Registro accessi</a>
     <a class="pcs-btn" href="?formato=pdf">Scarica PDF</a>
     <a class="pcs-btn" href="?formato=xlsx">Scarica Excel</a>
     <form method="post">{% csrf_token %}<input type="hidden" name="action" value="ticket"><button type="submit" class="pcs-btn">Apri un ticket per questo account</button></form>
@@ -308,6 +309,14 @@
       </table>
       {% if s.vpn_totale > s.vpn|length %}<p class="pcs-note">I {{ s.vpn|length }} più recenti su {{ s.vpn_totale }}: gli altri in «Tutti».</p>{% endif %}
     </div>
+  </div>
+  <div class="pcs-card" id="pu-identita">
+    <div class="pcs-card-head"><div><span class="pcs-card-kicker">Registro identità</span><h2>Tutti gli account della persona</h2></div><a class="pcs-link" href="{% url 'security:identita_account' %}?q={% firstof u.anagrafica_nome u.upn %}">Account e titolari</a></div>
+    <table class="pcs-table" data-table-enhanced="0">
+      <thead><tr><th>Sistema</th><th>Account</th><th>Stato</th><th>Ultimo accesso</th></tr></thead>
+      <tbody>{% for r in s.identita %}<tr data-preview="{% url 'security:identita_pannello' %}?riga={{ r.pk }}"><td>{{ r.get_tipo_display }}</td><td class="pcs-mono">{{ r.chiave }}</td><td>{% if not r.presente %}sparito{% elif r.abilitato is False %}disabilitato{% else %}attivo{% endif %}{% if r.stato == "proposto" %} · <span class="pcs-chip is-warning">da confermare</span>{% endif %}</td><td class="pcs-nowrap">{{ r.ultimo_accesso|date:"d/m/Y"|default:"—" }}</td></tr>
+      {% empty %}<tr><td colspan="4" class="pcs-empty">Nessun account nel Registro identità: compare dopo la lettura notturna, oppure si abbina a mano in Account e titolari.</td></tr>{% endfor %}</tbody>
+    </table>
   </div>
 </section>
 

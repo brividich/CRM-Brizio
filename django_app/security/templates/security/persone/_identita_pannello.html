@@ -78,6 +78,6 @@
   {% if persona_id %}<a class="sec-button sec-button-primary" href="{% url 'anagrafica:dipendente_detail' persona_id %}">Scheda anagrafica</a>{% endif %}
   {% if utente_m365 %}<a class="sec-button" href="{% url 'security:persona_utente' utente_m365.pk %}">Scheda SOC</a>{% endif %}
   {% if persona %}<a class="sec-button" href="{% url 'security:registro_log_persona' %}?q={{ persona.aliasusername|default:persona|urlencode }}">Registro accessi</a>{% endif %}
-  {% if fornitore %}<a class="sec-button sec-button-primary" href="{% url 'fornitori:fornitore_detail' fornitore.pk %}?sezione=accessi_it">Scheda fornitore</a>{% endif %}
+  {% if fornitore %}<a class="sec-button sec-button-primary" href="{% url 'fornitori:fornitore_detail' fornitore.pk %}#tab-accessi-it">Scheda fornitore</a>{% endif %}
   {% if riga %}<a class="sec-button" href="{% url 'security:identita_riga' riga.pk %}">Nel registro</a>{% endif %}
 </footer>

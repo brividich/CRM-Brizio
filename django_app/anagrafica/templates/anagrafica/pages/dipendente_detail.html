@@ -466,14 +466,19 @@
   </dialog>
   {% endif %}
 
-  {% if soc_account_m365 %}
-  <!-- ACCOUNT MICROSOFT 365 nel SOC (solo chi vede il Security Center) -->
+  {% if soc_account_m365 or soc_identita %}
+  <!-- ACCOUNT E ACCESSI nel SOC (solo chi vede il Security Center) -->
   <div class="dp-card" data-tab="anagrafica">
-    <div class="dp-card-title">Account Microsoft 365</div>
+    <div class="dp-card-title">Account e accessi</div>
     {% for acc in soc_account_m365 %}
       <p style="margin:6px 0;font-size:13px"><a href="{% url 'security:persona_utente' acc.pk %}"><strong>{{ acc.upn }}</strong></a> · {% if not acc.presente %}non più in Microsoft 365{% elif acc.abilitato %}abilitato{% else %}disabilitato{% endif %}{% if acc.mfa_registrato is False %} · senza MFA{% endif %} · {{ acc.licenze|length }} licenz{{ acc.licenze|length|pluralize:"a,e" }}</p>
     {% endfor %}
-    <p style="margin:6px 0 0;font-size:12px;color:#64748b">Gruppi, PC, accessi e sicurezza dell'account nella scheda utente del SOC.</p>
+    {% for r in soc_identita %}{% if r.tipo != "m365" %}
+      <p style="margin:6px 0;font-size:13px"><a href="{% url 'security:identita_pannello' %}?riga={{ r.pk }}" data-preview="{% url 'security:identita_pannello' %}?riga={{ r.pk }}">{{ r.get_tipo_display }}: <strong>{{ r.chiave }}</strong></a> · {% if not r.presente %}sparito{% elif r.abilitato is False %}disabilitato{% elif r.ultimo_accesso %}ultimo uso {{ r.ultimo_accesso|date:"d-m-Y" }}{% else %}attivo{% endif %}{% if r.stato == "proposto" %} · da confermare{% endif %}</p>
+    {% endif %}{% endfor %}
+    <p style="margin:6px 0 0;font-size:12px;color:#64748b">Gruppi, PC, accessi e sicurezza dell'account nella scheda utente del SOC; tutti gli account (Active Directory, VPN, portale, badge) dal Registro identità.
+      <a href="{% url 'security:identita_pannello' %}?anagrafica={{ legacy_id }}" data-preview="{% url 'security:identita_pannello' %}?anagrafica={{ legacy_id }}">Tutti gli account</a> ·
+      <a href="{% url 'security:registro_log_persona' %}?q={{ dip.aliasusername|default:''|urlencode }}">Registro accessi</a></p>
   </div>
   {% endif %}
 

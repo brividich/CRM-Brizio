@@ -1,7 +1,7 @@
-{% load security_i18n %}
+{% load security_i18n identita_tags %}
 <header class="pv-head">
   <h2>{{ utente }}</h2>
-  <p class="pv-sub">Accessi VPN degli ultimi {{ days }} giorni</p>
+  <p class="pv-sub">Accessi VPN degli ultimi {{ days }} giorni · titolare: {% identita_chip "vpn" utente %}</p>
 </header>
 <dl class="pv-facts">
   <div><dt>Accessi</dt><dd>{{ summary.total }}</dd></div>
