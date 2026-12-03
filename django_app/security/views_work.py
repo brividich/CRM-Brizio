@@ -496,11 +496,10 @@ def pc_assegna_utente(request):
     if persona is None:
         messages.error(request, "Persona non trovata.")
         return redirect(f"{reverse('security:pc_detail')}?nome={quote(nome_pc)}")
+    from .services.sostituzione_pc import assegna_a_persona
+
     prima = asset.assignment_to
-    asset.assignment_to = (f"{(persona.nome or '').strip().title()} {(persona.cognome or '').strip().title()}".strip() or str(persona))[:200]
-    if persona.utente_id:
-        asset.assigned_legacy_user_id = persona.utente_id
-    asset.save(update_fields=["assignment_to", "assigned_legacy_user_id", "updated_at"])
+    assegna_a_persona(asset, persona)
     from core.audit import log_action
 
     try:
@@ -529,6 +528,9 @@ def _contesto_sostituzione(request, nome_pc: str) -> dict:
         ctx["sost_asset_seriale"] = svc.asset_col_seriale(s.seriale_nuovo)
         if ctx["sost_asset_seriale"] is not None and ctx["sost_asset_seriale"].pk == s.asset_vecchio_id:
             ctx["sost_asset_seriale"] = None
+        ctx["sost_collegate"] = [{"p": c, "specchio": svc.e_specchio(s, c, ctx["sost_asset_seriale"])}
+                                 for c in svc.collegate(s, ctx["sost_asset_seriale"], s.asset_vecchio)]
+        ctx["sost_persona"] = svc.persona_intune(s)
     return ctx
 
 
@@ -571,19 +573,33 @@ def pc_sostituzione(request):
         if esistente is None:
             messages.error(request, "Asset del PC nuovo non trovato.")
             return torna
+        if not _puo_assegnare_asset(request, esistente):
+            messages.error(request, f"Per usare l'asset #{esistente.asset_tag} serve il permesso di modificarlo.")
+            return torna
     elif scelta_nuovo == svc.NUOVO_CREA and not acl_allows_path_for(request, reverse("assets:asset_create")):
         messages.error(request, "Per creare l'asset del PC nuovo serve il permesso di creazione degli asset.")
         return torna
     try:
         dal = date.fromisoformat(request.POST.get("dal", "")) if request.POST.get("dal") else None
     except ValueError:
-        dal = None
+        messages.error(request, "La data di sostituzione non è valida.")
+        return torna
     if dal is not None and dal > timezone.localdate():
         messages.error(request, "La data di sostituzione non può essere nel futuro.")
         return torna
+    persona = None
+    if scelta_nuovo != svc.NUOVO_NESSUNO and str(request.POST.get("assegna_a", "")).isdigit():
+        from core.legacy_models import AnagraficaDipendente
+
+        proposta = svc.persona_intune(s)
+        # solo la persona che Intune indica per il PC nuovo: il modulo non sceglie assegnatari arbitrari
+        if proposta is not None and proposta[0] == int(request.POST["assegna_a"]):
+            persona = AnagraficaDipendente.objects.filter(pk=proposta[0]).first()
     try:
         esito = svc.conferma(s, scelta_nuovo=scelta_nuovo, asset_esistente=esistente,
-                             scelta_vecchio=request.POST.get("vecchio", svc.VECCHIO_LASCIA), dal=dal, utente=utente)
+                             scelta_vecchio=request.POST.get("vecchio", svc.VECCHIO_LASCIA), dal=dal, utente=utente,
+                             nome_nuovo=request.POST.get("nome_nuovo", ""), nome_vecchio=request.POST.get("nome_vecchio", ""),
+                             persona=persona)
     except ValueError as exc:
         messages.error(request, str(exc))
         return torna
@@ -591,8 +607,8 @@ def pc_sostituzione(request):
         log_action(request, "soc_pc_sostituzione_confermata", "security",
                    {"pc": s.host, "asset_vecchio": getattr(s.asset_vecchio, "asset_tag", ""),
                     "asset_nuovo": getattr(s.asset_nuovo, "asset_tag", ""), "dal": str(s.sostituito_il), "esito": esito}, oggetto=s)
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception:  # noqa: BLE001 - l'esito resta comunque sulla proposta
+        logger.exception("Audit della sostituzione PC %s non scritto", s.host)
     messages.success(request, f"Sostituzione di «{s.host_display or s.host}» confermata: "
                               + ", ".join(f"{k.lower()} {v}" for k, v in svc.esito_leggibile(esito)) + ".")
     return torna

@@ -1,0 +1,38 @@
+{# Esito dell'ultima prova / esecuzione delle decisioni sui corsi doppi (resta finché non si chiude). #}
+<section class="fmd-panel" id="esito" style="padding:14px 18px;">
+  <div class="fint-esito-testa">
+    <h3>{% if e.eseguito %}Decisioni eseguite (foto dei dati salvata prima){% else %}Esito della prova — nel database non è cambiato niente{% endif %}{% if e.quando %} <span class="fmd-muted" style="font-weight:400;font-size:13px;">· {{ e.quando }}</span>{% endif %}</h3>
+    <a class="fmd-btn fmd-btn-ghost" href="?scarica=esito">Scarica Excel prima → dopo</a>
+    <form method="post">{% csrf_token %}<button type="submit" name="azione" value="chiudi_esito" class="fmd-btn fmd-btn-ghost">Chiudi l'esito</button></form>
+  </div>
+  <div class="cdp-num" style="margin-bottom:10px;">
+    <span><b>{{ e.coppie }}</b> coppie</span>
+    <span><b>{{ e.corsi_archiviati }}</b> accorpate</span>
+    <span><b>{{ e.corsi_separati|default:0 }}</b> tenute separate</span>
+    <span><b>{{ e.sessioni_spostate }}</b> edizioni spostate</span>
+    <span><b>{{ e.record_spostati }}</b> completamenti spostati</span>
+    <span><b>{{ e.record_annullati }}</b> doppi annullati</span>
+    <span><b>{{ e.sessioni_annullate }}</b> edizioni annullate</span>
+    <span><b>{{ e.persone_ricalcolate }}</b> persone con scadenze ricalcolate</span>
+    <span><b>{{ e.attestati_spostati|default:0 }}</b> righe attestati spostate · <b>{{ e.attestati_rivalutati|default:0 }}</b> rivalutate</span>
+    <span><b>{{ e.da_controllare|length }}</b> da sistemare a mano</span>
+  </div>
+  {% for d in e.dettaglio %}
+  <details class="fint-cc">
+    <summary>
+      <span>{% if d.scelta == "SEPARA" %}<span class="cdp-dec cdp-dec-sep">Separato</span>{% else %}<span class="cdp-dec cdp-dec-acc">Accorpa</span>{% endif %} <strong>{{ d.da }}</strong> · {{ d.titolo_da|truncatechars:50 }} <span class="fint-cc-freccia">⇄</span> <strong>{{ d.a }}</strong> · {{ d.titolo|truncatechars:50 }}</span>
+      <span class="fint-cc-num"><span><b>{{ d.spostati }}</b> spostati</span><span><b>{{ d.annullati }}</b> doppi annullati</span>{% if d.da_sistemare %}<span class="fint-badge fint-media">{{ d.da_sistemare }} a mano</span>{% endif %}</span>
+    </summary>
+    <div class="fint-cc-corpo">
+      {% include "anagrafica/components/_corsi_doppi_edizioni.html" with edizioni=d.edizioni prima=False %}
+      {% if d.annullati_righe %}
+      <div class="fmd-tablewrap" data-fm-table-skip="1"><table class="fmd-table cdp-mini" style="margin-top:6px;">
+        <thead><tr><th>Persona</th><th>Data</th><th>Si annulla in</th><th>Resta in</th></tr></thead>
+        <tbody>{% for a in d.annullati_righe %}<tr><td><a class="fmd-data-link" href="{% url 'anagrafica:dipendente_libretto_formativo' a.legacy_id %}">{{ a.nome }}</a></td><td>{{ a.data }}</td><td>{{ a.edizione|default:"—" }}</td><td>{{ a.resta_edizione|default:"—" }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+      {% endif %}
+      {% for c in d.casi %}<p class="fmd-muted" style="font-size:12.5px;margin:4px 0;">A mano: <a href="{% url 'anagrafica:dipendente_libretto_formativo' c.legacy_id %}">{{ c.nome }}</a> · {{ c.date|join:" · " }} · {{ c.cosa }}</p>{% endfor %}
+    </div>
+  </details>
+  {% endfor %}
+</section>

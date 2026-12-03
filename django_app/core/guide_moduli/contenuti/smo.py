@@ -57,6 +57,14 @@ GUIDA = {
             ],
         },
         {
+            "sintomo": "Nella proposta dell'AI manca un simbolo (Ø, ⊥, ∥, ⌖…)",
+            "perche": "l'AI può non riconoscere un simbolo scritto a mano, soprattutto nelle schede lette prima del 03/12.",
+            "fare": [
+                "Aggiungilo dalla barra «Simboli» del modulo «Trascrivi»: il clic lo inserisce dove stai scrivendo.",
+                "Oppure «Rileggi con l'AI» su quella scheda: dal 03/12 l'AI riporta anche i simboli di tolleranza geometrica.",
+            ],
+        },
+        {
             "sintomo": "La lettura con l'AI non va avanti",
             "perche": "un giro è stato interrotto (riavvio del server dei lavori in background) o il server AI non risponde.",
             "fare": [

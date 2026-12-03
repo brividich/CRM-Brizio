@@ -564,13 +564,18 @@ def _link_assets(host_norm):
     hub = sec.hub_asset if sec else None
     if hub is None:
         from assets.models import Asset
+        from security.models import SostituzionePc
 
+        # PC sostituito con lo stesso nome: l'asset del PC vecchio non riceve più i programmi di quel nome.
+        vecchi = list(SostituzionePc.objects.filter(host=host_norm, stato=SostituzionePc.CONFERMATA, asset_vecchio__isnull=False)
+                      .values_list("asset_vecchio_id", flat=True))
         # Un asset dismesso non riceve i programmi di un PC nuovo con lo stesso nome (sostituzione).
-        hub = Asset.objects.filter(name__iexact=host_norm).exclude(status=Asset.STATUS_RETIRED).first()
-    if hub is None:
-        # Collegato a mano dalla Riconciliazione: anche i programmi nuovi di quel PC vanno sullo stesso asset.
-        riga = SoftwareInstallation.objects.filter(host=host_norm, hub_asset__isnull=False).select_related("hub_asset").first()
-        hub = riga.hub_asset if riga else None
+        hub = Asset.objects.filter(name__iexact=host_norm).exclude(status=Asset.STATUS_RETIRED).exclude(pk__in=vecchi).first()
+        if hub is None:
+            # Collegato a mano dalla Riconciliazione: anche i programmi nuovi di quel PC vanno sullo stesso asset.
+            riga = (SoftwareInstallation.objects.filter(host=host_norm, hub_asset__isnull=False).exclude(hub_asset_id__in=vecchi)
+                    .select_related("hub_asset").first())
+            hub = riga.hub_asset if riga else None
     return sec, hub
 
 

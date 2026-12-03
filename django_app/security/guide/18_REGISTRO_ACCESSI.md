@@ -254,6 +254,16 @@ Dimensione del database e dell'archivio, voci nell'elenco, spazio libero (giallo
 
 In **Persone e accessi › Account AD**: gli account di Active Directory letti via LDAP ogni 6 ore, in sola lettura, abbinati alla persona dell'anagrafica. **Da sistemare**: ex dipendenti con l'account attivo (critico), amministratori senza nomina (anche tramite gruppi annidati), account senza una persona, account di servizio senza responsabile, account non usati da oltre 90 giorni, password che non scadono, password di krbtgt più vecchia di 180 giorni. Chi configura il SOC cambia il tipo e il responsabile; **Aggiungi la nomina** apre la scheda dell'amministratore già compilata.
 
+## File degli amministratori
+
+Scheda **File degli amministratori** (Registro accessi): cosa hanno fatto sui file gli **account privilegiati** (gruppi di amministratori in Active Directory) e gli **amministratori di sistema nominati**. È sempre consultabile da chi ha «Consultare il registro accessi», perché il provvedimento del Garante chiede di registrare e verificare proprio la loro attività; i file delle altre persone restano nel flusso Riservati e si vedono solo in un'indagine. Solo file: stampe e USB restano nelle indagini.
+
+- **La lettura di file, stampe e USB funziona?** Una riga per fonte con file, stampe o USB accesi: cosa raccoglie, ultima lettura, ultima riga arrivata, righe nelle ultime 24 ore (per tipo) e 7 giorni, stato **Funziona** / **Ferma** (nessuna riga da oltre **72 ore**) / **Mai arrivate righe** (GPO di audit o voci di controllo SACL mancanti) / **Fonte non letta**. Solo numeri di tutte le persone, mai nomi né file. Una fonte Ferma o senza righe diventa un promemoria di Conformità (alert nel SOC, mail, «Le mie attività»). Lo stesso riepilogo è in testa alla pagina Indagini.
+- **Riquadri** Aperti, Modificati o salvati, Eliminati, Permessi cambiati: il clic filtra la tabella, un secondo clic toglie il filtro.
+- **Filtri**: file, cartella o sistema; amministratore; operazione; fonte; periodo (24 ore, 7, 30, 90 giorni: il flusso Riservati si tiene 3 mesi di serie).
+- **Tabella**: quando (apre l'evento sigillato), amministratore (filtra), operazione, file o cartella, programma, sistema, PC di provenienza; 100 righe per pagina. **Excel** e **CSV** fino a 20.000 righe con i filtri in testa.
+- Ogni apertura della pagina e ogni file scaricato restano tra le **consultazioni** («File degli amministratori consultati», «… scaricati»).
+
 ## Indagini: file, stampe e USB
 
 Accessi ai file, stampe e dispositivi USB sono **controlli sull'attività delle persone** (art. 4 dello Statuto dei lavoratori, GDPR):

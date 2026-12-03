@@ -1,0 +1,6 @@
+{% load static %}<div class="smo-simboli" data-smo-simboli role="toolbar" aria-label="Simboli tecnici">
+  <span class="smo-simboli-t">Simboli</span>
+  {% for s, nome in simboli %}<button type="button" class="smo-simbolo" data-simbolo="{{ s }}" title="{{ nome }}" aria-label="Inserisci {{ nome }}">{{ s }}</button>{% endfor %}
+  <span class="smo-simboli-n">clic = inserito nel campo dove stai scrivendo</span>
+</div>
+<script src="{% static 'smo/js/smo-simboli.js' %}?v=20261203" defer></script>

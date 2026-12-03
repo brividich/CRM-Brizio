@@ -175,7 +175,9 @@ SEZIONI: list[dict] = [
             ("p", "Archivio cartaceo › «Da trascrivere» › «Trascrivi»: a sinistra la scansione, a destra il modulo. I campi "
                   "verdi vengono dalla cartella e dal nome del file (certi), i gialli sono la proposta dell'AI, gli arancioni "
                   "quelli di cui l'AI stessa non è sicura. Confronta ogni campo con il PDF, correggi, lascia vuoto quello che "
-                  "non si legge, spunta «Ho confrontato ogni campo con la scansione» e salva."),
+                  "non si legge, spunta «Ho confrontato ogni campo con la scansione» e salva. La barra «Simboli» in alto (Ø ± ° ⊥ ∥ ⌖ ◎ ⏥ "
+                  "e gli altri simboli di tolleranza geometrica e finitura) inserisce il simbolo nel campo dove stai "
+                  "scrivendo; c'è anche in «+ Nuova SMO»."),
             ("p", "Nasce la SMO SMO-C-<n> collegata alla scansione, con date e nomi come scritti sulla scheda e lo stato "
                   "scelto: Chiusa (c'è la firma del CQU), Da verificare (eseguita, manca il CQU: entra nella coda del CQU) o "
                   "Da eseguire (manca l'esecutore: entra nella coda di chi esegue). Non parte nessun avviso. Da lì si cerca "
@@ -190,7 +192,9 @@ SEZIONI: list[dict] = [
                   "non è mai un dato: sbaglia soprattutto correzioni a mano e cifre poco chiare. Riconosce il modulo Rev. 3, "
                   "il vecchio Rev. 2 (orizzontale, con il cliente), che raddrizza prima di leggerlo, e il Rev. 1 (P/N in "
                   "«Dis. partic.»). Il P/N resta quello della cartella: l'avviso «l'AI legge un altro articolo» compare "
-                  "solo se quello letto è diverso per più di due caratteri (una cifra letta male non conta)."),
+                  "solo se quello letto è diverso per più di due caratteri (una cifra letta male non conta). I simboli tecnici li riporta con il loro carattere: il diametro "
+                  "sempre Ø (anche se scritto φ o ⌀), «+/-» come ±, e i simboli di tolleranza geometrica; il PDF della "
+                  "SMO li stampa tutti."),
         ],
     },
     {

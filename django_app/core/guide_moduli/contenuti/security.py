@@ -93,9 +93,11 @@ GUIDA = {
                     "Sotto il nome c'è l'indirizzo IP letto dal DHCP/DNS e, se noto, lo switch e la porta: un clic apre «Rete e VPN › Indirizzi IP».",
                     "PC sostituito con lo stesso nome e IP: la striscia «N PC sembrano sostituiti con lo stesso nome» e, nella scheda, il riquadro "
                     "«Sembra un PC sostituito» con seriale prima e dopo e le prove (Intune: seriale diverso o seriale dell'asset con un altro nome; "
-                    "WatchGuard e DHCP: MAC diversi, servono due indizi). «Sì, è stato sostituito…» sceglie data, asset del PC nuovo (già nel registro "
-                    "col nuovo seriale, nuovo copiato dal vecchio, nessuno) e cosa fare del vecchio (rinomina, dismesso, com'è), poi ricollega scheda SOC, "
-                    "WatchGuard, Intune, IP, programmi e CVE e archiva lo storico del vecchio; «No, è lo stesso PC» non la ripropone.",
+                    "WatchGuard e DHCP: MAC diversi, servono due indizi; Intune fermi da oltre 30 giorni non contano). «Sì, è stato sostituito…» sceglie "
+                    "data, asset del PC nuovo (già nel registro col nuovo seriale, nuovo copiato dal vecchio, nessuno) e il suo nome, l'assegnatario "
+                    "secondo Intune e cosa fare del vecchio («Rinominalo [nome]» libero, dismesso, com'è), poi ricollega scheda SOC, WatchGuard, Intune, IP, "
+                    "programmi e CVE e archivia lo storico del vecchio; chiude le proposte sullo stesso cambio e, in uno scambio di nomi, conferma anche "
+                    "quella al contrario. «No, è lo stesso PC» non la ripropone.",
                 ]),
             ],
         },
@@ -498,6 +500,11 @@ GUIDA = {
                     "Ricevuta settimanale: Fonti › Impostazioni › «Ricevuta settimanale dei sigilli a» (direzione, DPO, RDD). Parte il lunedì "
                     "alle 07:00 (schedule registro_log_ricevuta) e comprende anche i sigilli nati in ritardo; gli indirizzi degli "
                     "amministratori di sistema, anche la loro casella personale, vengono rifiutati.",
+                    "File degli amministratori (Registro accessi): accessi ai file di account privilegiati e amministratori di "
+                    "sistema nominati, sempre consultabili (provvedimento AdS), con filtri, Excel/CSV e consultazioni tracciate; "
+                    "i file delle altre persone restano solo nelle indagini. In testa «La lettura di file, stampe e USB funziona?»: "
+                    "per fonte ultima lettura, ultima riga, righe 24 ore e 7 giorni (solo numeri); oltre 72 ore senza righe nasce un "
+                    "promemoria di Conformità.",
                     "Promemoria di Conformità: i punti di «Il registro è a norma?» che restano rossi diventano un alert nel SOC (si chiude "
                     "da solo quando il punto torna verde), una mail ai canali di Impostazioni › Avvisi e automatismi › «Registro accessi: "
                     "promemoria di Conformità» e una voce in «Le mie attività» di chi configura il SOC. Partono dopo: "

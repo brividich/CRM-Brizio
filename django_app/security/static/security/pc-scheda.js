@@ -191,4 +191,11 @@
     // Clic sullo sfondo: chiude.
     if (ev.target.tagName === "DIALOG" && ev.target.classList.contains("pcs-dialog")) ev.target.close();
   });
+  // Un campo di testo dentro una scelta (es. «Rinominalo [nome]»): scriverci seleziona la sua scelta.
+  document.addEventListener("focusin", function (ev) {
+    var campo = ev.target.closest && ev.target.closest("[data-pcs-sceglie]");
+    if (!campo) return;
+    var radio = campo.closest("label") && campo.closest("label").querySelector('input[type="radio"]');
+    if (radio) radio.checked = true;
+  });
 })();
