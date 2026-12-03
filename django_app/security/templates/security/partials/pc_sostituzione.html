@@ -1,0 +1,84 @@
+{# Scheda PC: «Sembra un PC sostituito» (proposta della lettura sostituzioni_pc) o la sostituzione già confermata. #}
+{% if sost.stato == "proposta" %}
+<section class="pcs-card pcs-sost is-warning" id="pcs-sostituzione" style="margin-bottom:12px">
+  <div class="pcs-card-head">
+    <div><span class="pcs-card-kicker">Identità della macchina</span><h2>Sembra un PC sostituito</h2></div>
+    <span class="pcs-chip is-warning">Da decidere</span>
+  </div>
+  <p class="pcs-sost-lead">Il nome <strong class="pcs-mono">{{ sost.host_display|default:sost.host }}</strong> ora è usato da una macchina diversa da quella dell'asset
+    {% if sost.asset_vecchio %}<a href="{% url 'assets:asset_view' sost.asset_vecchio.pk %}">#{{ sost.asset_vecchio.asset_tag }} {{ sost.asset_vecchio.name }}</a>{% endif %}.
+    Finché non confermi, scheda, programmi, CVE e indirizzo IP del PC nuovo restano sull'asset del vecchio.</p>
+  <div class="pcs-sost-cmp">
+    <div><span>PC dell'asset</span><strong class="pcs-mono">{{ sost.seriale_vecchio|default:"seriale non noto" }}</strong>
+      <small>{% if sost.nome_vecchio_ora %}ora si chiama <a class="pcs-mono" href="{% url 'security:pc_detail' %}?nome={{ sost.nome_vecchio_ora|urlencode }}">{{ sost.nome_vecchio_ora }}</a>{% else %}non visto con un altro nome{% endif %}</small></div>
+    <i aria-hidden="true">→</i>
+    <div><span>PC che usa il nome adesso</span><strong class="pcs-mono">{{ sost.seriale_nuovo|default:"seriale non noto" }}</strong>
+      <small>{% if sost.mac_nuovi %}MAC <span class="pcs-mono">{{ sost.mac_nuovi }}</span>{% else %}MAC non noti{% endif %}</small></div>
+  </div>
+  <ul class="pcs-sost-prove">
+    {% for p in sost.prove %}<li class="is-{{ p.forza }}"><b>{{ p.fonte }}</b> {{ p.testo }}{% if p.forza == "forte" %} <span class="pcs-chip is-warning">prova</span>{% endif %}</li>{% endfor %}
+  </ul>
+  <p class="pcs-note">Rilevato il {{ sost.rilevata_il|date:"d/m/Y H:i" }}, ultimo controllo {{ sost.vista_il|date:"d/m/Y H:i" }}. Il portale non cambia niente da solo.</p>
+  {% if sost_puo %}
+  <div class="pcs-sost-azioni">
+    <button type="button" class="pcs-btn pcs-btn-primary" data-pcs-dialog="pcs-sost-dialog">Sì, è stato sostituito…</button>
+    <form method="post" action="{% url 'security:pc_sostituzione' %}">{% csrf_token %}
+      <input type="hidden" name="id" value="{{ sost.pk }}"><input type="hidden" name="azione" value="scarta">
+      <button type="submit" class="pcs-btn" title="Non verrà riproposto per questo seriale o MAC">No, è lo stesso PC</button>
+    </form>
+  </div>
+  <dialog id="pcs-sost-dialog" class="pcs-dialog" aria-labelledby="pcs-sost-dialog-t">
+    <form method="post" action="{% url 'security:pc_sostituzione' %}">{% csrf_token %}
+      <input type="hidden" name="id" value="{{ sost.pk }}"><input type="hidden" name="azione" value="conferma">
+      <div class="pcs-dialog-head"><h2 id="pcs-sost-dialog-t">Conferma la sostituzione di {{ sost.host_display|default:sost.host }}</h2>
+        <button type="button" class="pcs-dialog-x" data-pcs-dialog-chiudi aria-label="Chiudi">✕</button></div>
+      <div class="pcs-dialog-body">
+        <label class="pcs-field"><span>PC nuovo in uso dal</span>
+          <input type="date" name="dal" value="{{ sost.sostituito_il|date:'Y-m-d'|default:'' }}" max="{% now 'Y-m-d' %}">
+          <small>Lo storico prima di questa data resta al PC vecchio.</small></label>
+        <fieldset class="pcs-field"><legend>Asset del PC nuovo</legend>
+          {% if sost_asset_seriale %}<label><input type="radio" name="nuovo" value="esistente" checked><span><a href="{% url 'assets:asset_view' sost_asset_seriale.pk %}" target="_blank" rel="noopener">#{{ sost_asset_seriale.asset_tag }} {{ sost_asset_seriale.name }}</a>, già nel registro con il seriale {{ sost.seriale_nuovo }}</span></label>
+          <input type="hidden" name="asset_nuovo_id" value="{{ sost_asset_seriale.pk }}">{% endif %}
+          <label><input type="radio" name="nuovo" value="crea"{% if not sost_asset_seriale %} checked{% endif %}><span>Crea un asset nuovo: nome {{ sost.host_display|default:sost.host }}{% if sost.seriale_nuovo %}, seriale {{ sost.seriale_nuovo }}{% endif %}; tipo, categoria, reparto e assegnatario copiati dal vecchio</span></label>
+          <label><input type="radio" name="nuovo" value="nessuno"><span>Nessuno per ora: scollega soltanto l'asset vecchio</span></label>
+        </fieldset>
+        {% if sost.asset_vecchio %}
+        <fieldset class="pcs-field"><legend>Asset vecchio #{{ sost.asset_vecchio.asset_tag }}</legend>
+          {% if sost.nome_vecchio_ora %}<label><input type="radio" name="vecchio" value="rinomina" checked><span>Rinominalo «{{ sost.nome_vecchio_ora }}» e lascialo in uso</span></label>{% endif %}
+          <label><input type="radio" name="vecchio" value="dismetti"{% if not sost.nome_vecchio_ora %} checked{% endif %}><span>Segnalo come dismesso</span></label>
+          <label><input type="radio" name="vecchio" value="lascia"><span>Lascialo com'è</span></label>
+        </fieldset>
+        {% endif %}
+        <div class="pcs-sost-cosa"><strong>Cosa cambia</strong>
+          <ul>
+            <li>Scheda SOC, WatchGuard, Intune e indirizzo IP di {{ sost.host_display|default:sost.host }} passano all'asset del PC nuovo.</li>
+            <li>I programmi che il PC nuovo non ha, visti prima della data, restano nello storico dell'asset vecchio.</li>
+            <li>Le CVE ripartono dalla data di sostituzione. Quelle sparite con il cambio di macchina non contano come correzioni.</li>
+            {% if sost.nome_vecchio_ora %}<li>«{{ sost.nome_vecchio_ora }}» (il PC vecchio) viene collegato al suo asset.</li>{% endif %}
+            <li>Resta tutto nel registro delle attività.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="pcs-dialog-foot">
+        <button type="button" class="pcs-btn" data-pcs-dialog-chiudi>Annulla</button>
+        <button type="submit" class="pcs-btn pcs-btn-primary">Conferma la sostituzione</button>
+      </div>
+    </form>
+  </dialog>
+  {% else %}
+  <p class="pcs-note">Per decidere serve il permesso di configurazione del SOC e di modifica dell'asset.</p>
+  {% endif %}
+</section>
+{% elif sost.stato == "confermata" %}
+<section class="pcs-card pcs-sost is-success" id="pcs-sostituzione" style="margin-bottom:12px">
+  <div class="pcs-card-head">
+    <div><span class="pcs-card-kicker">Identità della macchina</span><h2>PC sostituito il {{ sost.sostituito_il|date:"d/m/Y" }}</h2></div>
+    <span class="pcs-chip is-success">Confermata da {{ sost.deciso_da|default:"—" }}</span>
+  </div>
+  <p class="pcs-sost-lead">Lo storico prima del {{ sost.sostituito_il|date:"d/m/Y" }} è del PC vecchio
+    {% if sost.asset_vecchio %}(asset <a href="{% url 'assets:asset_view' sost.asset_vecchio.pk %}">#{{ sost.asset_vecchio.asset_tag }} {{ sost.asset_vecchio.name }}</a>){% endif %}{% if sost.nome_vecchio_ora %}, che ora si chiama <a class="pcs-mono" href="{% url 'security:pc_detail' %}?nome={{ sost.nome_vecchio_ora|urlencode }}">{{ sost.nome_vecchio_ora }}</a>{% endif %}.
+    {% if sost.asset_nuovo %}Il PC nuovo è l'asset <a href="{% url 'assets:asset_view' sost.asset_nuovo.pk %}">#{{ sost.asset_nuovo.asset_tag }}</a>.{% else %}Il PC nuovo non ha ancora un asset.{% endif %}</p>
+  {% if sost_esito %}<details><summary class="pcs-note">Cosa ha cambiato la conferma</summary>
+    <ul class="pcs-sost-prove">{% for etichetta, valore in sost_esito %}<li><b>{{ etichetta }}</b> {{ valore }}</li>{% endfor %}</ul></details>{% endif %}
+</section>
+{% endif %}

@@ -114,6 +114,20 @@ I filtri **Senza asset**, **Backup ko**, **Con CVE**, **Problemi Intune**, **Non
 
 In cima ci sono i dispositivi con backup ko, poi quelli con problemi Intune, poi quelli con CVE gravi, poi quelli visti da meno fonti. Il dispositivo si riconosce dal nome, senza dominio e senza maiuscole: «PC-01.dominio.local» e «pc-01» sono lo stesso. Gli apparati di rete letti via SNMP non compaiono, e nemmeno i dispositivi non più presenti in Intune.
 
+### PC sostituito con lo stesso nome
+
+Il dispositivo si riconosce dal nome: se un PC nuovo prende **nome e IP** di quello vecchio, eredita la sua scheda, lo storico, le CVE e l'asset del registro, e il vecchio (rinominato) compare come un PC nuovo senza asset. Ogni ora la lettura **PC sostituiti con lo stesso nome** confronta ciò che le fonti vedono oggi con l'asset collegato:
+
+- **prova** (basta da sola): Intune vede il PC con un **seriale diverso** da quello dell'asset, oppure il dispositivo Intune con il seriale dell'asset **ora ha un altro nome**;
+- **indizio** (ne servono due da fonti diverse, perché un MAC può essere di una docking o di un adattatore USB): WatchGuard vede il PC con **MAC diversi** da quelli noti dell'asset, il MAC dell'asset ora è su un PC con un altro nome (WatchGuard o DHCP), l'IP dell'asset risponde con un MAC sconosciuto.
+
+Un PC solo rinominato (nessuna macchina usa più il nome vecchio) non è una sostituzione. Se ci sono proposte, in **Dispositivi › Elenco** compare la striscia «N PC sembrano sostituiti con lo stesso nome» con i nomi; nella scheda del PC il riquadro **Sembra un PC sostituito** mostra seriale prima e dopo, come si chiama ora il vecchio e le prove. Il portale non cambia niente da solo:
+
+- **Sì, è stato sostituito…** apre la finestra con la data da cui c'è il PC nuovo (proposta: la registrazione in Intune), l'**asset del PC nuovo** (quello già nel registro con il nuovo seriale, uno nuovo creato copiando tipo, categoria, reparto e assegnatario, oppure nessuno per ora) e cosa fare dell'**asset vecchio** (rinominarlo con il nome nuovo del PC vecchio, segnarlo dismesso, lasciarlo com'è). La conferma ricollega all'asset nuovo scheda SOC, WatchGuard, dispositivo Intune e indirizzo IP; i programmi che il PC nuovo non ha, visti prima della data, restano nello storico dell'asset vecchio; le CVE ripartono dalla data di sostituzione e quelle sparite con il cambio di macchina diventano «PC non più nell'inventario», non correzioni. Il PC vecchio, se una fonte lo vede col nome nuovo, viene collegato al suo asset. Dopo, il riquadro diventa **PC sostituito il …** con «Cosa ha cambiato la conferma».
+- **No, è lo stesso PC** toglie la proposta e non la ripropone per lo stesso seriale o MAC.
+
+Servono il permesso di configurazione del SOC e quello di modifica dell'asset (per «Crea un asset nuovo» anche quello di creazione degli asset). Tutto resta nel registro delle attività. Un asset **dismesso** non riceve più, per nome, i programmi di un PC che si chiama come lui.
+
 Un clic sulla riga apre l'anteprima; il nome apre la scheda completa del dispositivo. Le pagine **Backup** e **Vulnerabilità** restano per il lavoro trasversale (job di backup e log, CVE per programma), e ogni dispositivo lì porta alla stessa scheda.
 
 **Dispositivi bloccati dalla policy.** In fondo alla pagina, il riquadro (chiuso, si apre col clic) elenca per PC le chiavette USB e gli altri dispositivi fermati da Endpoint Security negli ultimi 30 giorni: dispositivi bloccati, notifiche, giorni con blocchi, ultima. Non aprono alert, salvo la soglia di Impostazioni › «Meno rumore».

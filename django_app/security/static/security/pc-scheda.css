@@ -399,3 +399,40 @@ body.theme-dark .soc-module .pcs-tl-body a, body.theme-dark .soc-module .pcs-tl-
 .soc-module .pcs-vstory ol li small { color: var(--text-light); font-size: 10px; }
 .soc-module .pcs-actions form { margin: 0; }
 .soc-module .pcs-actions button.pcs-btn { cursor: pointer; font: inherit; font-weight: 700; }
+
+/* «Sembra un PC sostituito»: proposta della lettura sostituzioni_pc e finestra di conferma */
+.soc-module .pcs-sost { border-left: 4px solid var(--tone, var(--pcs-warn)); }
+.soc-module .pcs-sost-lead { margin: 0 0 10px; color: var(--text); line-height: 1.5; }
+.soc-module .pcs-sost-cmp { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: center; margin-bottom: 10px; }
+.soc-module .pcs-sost-cmp > div { display: grid; gap: 2px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--pcs-line); background: var(--pcs-soft); min-width: 0; }
+.soc-module .pcs-sost-cmp > div span { font: 600 10px/1.3 var(--pcs-mono); text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-mid); }
+.soc-module .pcs-sost-cmp > div small { color: var(--text-mid); overflow-wrap: anywhere; }
+.soc-module .pcs-sost-cmp > i { font-style: normal; font-size: 20px; color: var(--pcs-warn); }
+.soc-module .pcs-sost-prove { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: var(--fs-sm, 13px); }
+.soc-module .pcs-sost-prove li { padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--pcs-mute) 8%, var(--pcs-card)); }
+.soc-module .pcs-sost-prove li.is-forte { background: color-mix(in srgb, var(--pcs-warn) 10%, var(--pcs-card)); }
+.soc-module .pcs-sost-prove b { margin-right: 6px; }
+.soc-module .pcs-sost-azioni { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.soc-module .pcs-sost-azioni > *, .soc-module .pcs-sost-azioni .pcs-btn { flex: 0 0 auto; width: auto; margin: 0; }
+.soc-module .pcs-dialog { position: fixed; inset: 0; margin: auto; height: fit-content; width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 1px solid var(--pcs-line); border-radius: 14px; background: var(--pcs-card); color: var(--text); box-shadow: 0 24px 60px rgba(2, 6, 23, 0.35); }
+.soc-module .pcs-dialog::backdrop { background: rgba(2, 6, 23, 0.55); }
+.soc-module .pcs-dialog form { display: grid; grid-template-rows: auto 1fr auto; max-height: calc(100vh - 50px); margin: 0; }
+.soc-module .pcs-dialog-head, .soc-module .pcs-dialog-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 18px; }
+.soc-module .pcs-dialog-head { border-bottom: 1px solid var(--pcs-line); }
+.soc-module .pcs-dialog-head h2 { margin: 0; font-size: var(--fs-title, 16px); }
+.soc-module .pcs-dialog-foot { border-top: 1px solid var(--pcs-line); justify-content: flex-end; }
+.soc-module .pcs-dialog-x { border: 0; background: none; color: var(--text-mid); font-size: 16px; }
+.soc-module .pcs-dialog-body { overflow: auto; padding: 14px 18px; display: grid; gap: 14px; }
+.soc-module .pcs-field { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.soc-module .pcs-field > span, .soc-module .pcs-field legend { font-weight: 600; padding: 0; margin-bottom: 2px; }
+.soc-module .pcs-field small { color: var(--text-mid); }
+.soc-module .pcs-field input[type="date"] { width: max-content; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--pcs-line); background: var(--pcs-card); color: var(--text); font: inherit; }
+.soc-module .pcs-field label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; min-height: 0; padding: 2px 0; line-height: 1.4; font-weight: 400; cursor: pointer; }
+.soc-module .pcs-field label input[type="radio"] { width: auto; height: auto; margin: 0; padding: 0; align-self: center; }
+.soc-module .pcs-field label + input[type="hidden"] + label, .soc-module .pcs-field label + label { margin-top: 2px; }
+.soc-module .pcs-sost-cosa { padding: 10px 12px; border-radius: 10px; background: var(--pcs-soft); font-size: var(--fs-sm, 13px); }
+.soc-module .pcs-sost-cosa ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 3px; }
+@media (max-width: 640px) {
+  .soc-module .pcs-sost-cmp { grid-template-columns: 1fr; }
+  .soc-module .pcs-sost-cmp > i { transform: rotate(90deg); justify-self: center; }
+}

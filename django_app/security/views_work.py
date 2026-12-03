@@ -276,7 +276,10 @@ def pc_copertura(request):
     from .services import alert_doppioni, windows_lavoro
 
     bloccati = alert_doppioni.dispositivi_bloccati_per_pc(30)
+    from .services import sostituzione_pc
+
     return render(request, "security/pc_copertura.html", {
+        "sostituzioni": sostituzione_pc.da_decidere(),
         "bloccati": bloccati, "bloccati_totale": sum(b["blocchi"] for b in bloccati),
         "bloccati_aperto": request.GET.get("vista") == "bloccati",
         "rows": visibili, "totale": len(rows), "q": q, "codice": codice, "can_manage": can_manage,
@@ -463,7 +466,8 @@ def pc_detail(request):
     if data.get("hub_asset") is not None:
         ticket_hub_pc = list(data["hub_asset"].tickets.select_related("delegato_fornitore").order_by("-created_at")[:8])
     return render(request, "security/pc_detail.html", {"pc": data, "registro": registro, "ticket_hub_pc": ticket_hub_pc,
-                                                       "can_assegnare": _puo_assegnare_asset(request, data.get("hub_asset"))})
+                                                       "can_assegnare": _puo_assegnare_asset(request, data.get("hub_asset")),
+                                                       **_contesto_sostituzione(request, data["name"])})
 
 
 def _puo_assegnare_asset(request, asset) -> bool:
@@ -506,6 +510,98 @@ def pc_assegna_utente(request):
         pass
     messages.success(request, f"Asset #{asset.asset_tag} assegnato a {asset.assignment_to}.")
     return redirect(f"{reverse('security:pc_detail')}?nome={quote(nome_pc)}")
+
+
+def _contesto_sostituzione(request, nome_pc: str) -> dict:
+    """Riquadro «Sembra un PC sostituito» della scheda PC: proposta o ultima conferma, e chi può decidere."""
+    from .services import sostituzione_pc as svc
+
+    try:
+        s = svc.per_pc(nome_pc)
+    except Exception:  # noqa: BLE001 - un di più: la scheda si apre lo stesso
+        logger.exception("Sostituzione PC non letta per %s", nome_pc)
+        return {}
+    if s is None:
+        return {}
+    ctx = {"sost": s, "sost_esito": svc.esito_leggibile(s.esito)}
+    if s.stato == s.PROPOSTA:
+        ctx["sost_puo"] = _puo_assegnare_asset(request, s.asset_vecchio) if s.asset_vecchio_id else can_manage_security_config(request.user)
+        ctx["sost_asset_seriale"] = svc.asset_col_seriale(s.seriale_nuovo)
+        if ctx["sost_asset_seriale"] is not None and ctx["sost_asset_seriale"].pk == s.asset_vecchio_id:
+            ctx["sost_asset_seriale"] = None
+    return ctx
+
+
+@require_POST
+def pc_sostituzione(request):
+    """Conferma o scarta una sostituzione di PC (stesso nome, macchina nuova), con audit."""
+    from datetime import date
+
+    from assets.models import Asset
+
+    from .models import SostituzionePc
+    from .services import sostituzione_pc as svc
+
+    s = SostituzionePc.objects.filter(pk=request.POST.get("id") or 0).select_related("asset_vecchio").first()         if str(request.POST.get("id", "")).isdigit() else None
+    if s is None:
+        raise Http404("Proposta non trovata.")
+    torna = redirect(f"{reverse('security:pc_detail')}?nome={quote(s.host_display or s.host)}")
+    puo = _puo_assegnare_asset(request, s.asset_vecchio) if s.asset_vecchio_id else can_manage_security_config(request.user)
+    if not puo:
+        return _denied(request)
+    if s.stato != SostituzionePc.PROPOSTA:
+        messages.info(request, "Questa sostituzione è già stata decisa.")
+        return torna
+    utente = request.user.get_username()
+    from core.audit import log_action
+
+    if request.POST.get("azione") == "scarta":
+        svc.scarta(s, utente=utente)
+        try:
+            log_action(request, "soc_pc_sostituzione_scartata", "security", {"pc": s.host, "asset": getattr(s.asset_vecchio, "asset_tag", "")},
+                       oggetto=s)
+        except Exception:  # noqa: BLE001
+            pass
+        messages.success(request, f"«{s.host_display or s.host}»: segnato come lo stesso PC. Non verrà riproposto per questo seriale o MAC.")
+        return torna
+    scelta_nuovo = request.POST.get("nuovo", svc.NUOVO_NESSUNO)
+    esistente = None
+    if scelta_nuovo == svc.NUOVO_ESISTENTE:
+        esistente = Asset.objects.filter(pk=request.POST.get("asset_nuovo_id") or 0).first()             if str(request.POST.get("asset_nuovo_id", "")).isdigit() else None
+        if esistente is None:
+            messages.error(request, "Asset del PC nuovo non trovato.")
+            return torna
+    elif scelta_nuovo == svc.NUOVO_CREA and not acl_allows_path_for(request, reverse("assets:asset_create")):
+        messages.error(request, "Per creare l'asset del PC nuovo serve il permesso di creazione degli asset.")
+        return torna
+    try:
+        dal = date.fromisoformat(request.POST.get("dal", "")) if request.POST.get("dal") else None
+    except ValueError:
+        dal = None
+    if dal is not None and dal > timezone.localdate():
+        messages.error(request, "La data di sostituzione non può essere nel futuro.")
+        return torna
+    try:
+        esito = svc.conferma(s, scelta_nuovo=scelta_nuovo, asset_esistente=esistente,
+                             scelta_vecchio=request.POST.get("vecchio", svc.VECCHIO_LASCIA), dal=dal, utente=utente)
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        return torna
+    try:
+        log_action(request, "soc_pc_sostituzione_confermata", "security",
+                   {"pc": s.host, "asset_vecchio": getattr(s.asset_vecchio, "asset_tag", ""),
+                    "asset_nuovo": getattr(s.asset_nuovo, "asset_tag", ""), "dal": str(s.sostituito_il), "esito": esito}, oggetto=s)
+    except Exception:  # noqa: BLE001
+        pass
+    messages.success(request, f"Sostituzione di «{s.host_display or s.host}» confermata: "
+                              + ", ".join(f"{k.lower()} {v}" for k, v in svc.esito_leggibile(esito)) + ".")
+    return torna
+
+
+def acl_allows_path_for(request, path: str) -> bool:
+    from core.middleware import acl_allows_path
+
+    return bool(acl_allows_path(path, django_user=request.user, legacy_user=getattr(request, "legacy_user", None), request=request))
 
 
 FILTRI_SOFTWARE = [

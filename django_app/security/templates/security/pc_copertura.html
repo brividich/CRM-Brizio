@@ -21,6 +21,13 @@
   {% if can_manage and n_proposte %}
     <form method="post" style="margin-top:8px;">{% csrf_token %}<input type="hidden" name="action" value="confirm_all"><button class="sec-button" type="submit" data-hub-confirm="Collegare all’asset proposto tutti i {{ n_proposte }} dispositivi con proposta univoca (IP o nome)?">Conferma le {{ n_proposte }} proposte di collegamento all'asset</button></form>
   {% endif %}
+  {% if sostituzioni %}
+    <div class="sec-strip" id="pc-sostituiti">
+      <div class="sec-strip-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h11l-3-3M20 17H9l3 3"/></svg></div>
+      <div class="sec-strip-body"><strong>{{ sostituzioni|length }} PC sembra{{ sostituzioni|length|pluralize:"no" }} sostituit{{ sostituzioni|length|pluralize:"o,i" }} con lo stesso nome</strong><span class="sec-small sec-muted">Seriale o MAC diversi da quelli dell'asset collegato: finché non decidi, il PC nuovo resta sull'asset del vecchio. Si conferma dalla scheda del PC.</span>
+        <span class="sec-small">{% for s in sostituzioni %}<a class="sec-badge warning" href="{% url 'security:pc_detail' %}?nome={{ s.host_display|default:s.host|urlencode }}#panoramica">{{ s.host_display|default:s.host }}{% if s.asset_vecchio %} · #{{ s.asset_vecchio.asset_tag }}{% endif %}</a> {% endfor %}</span></div>
+    </div>
+  {% endif %}
   {% if windows_lavoro %}
     <div class="sec-strip{% if windows_lavoro.fatti == windows_lavoro.totale %} is-done{% endif %}" id="piano-windows">
       <div class="sec-strip-ico"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 11 4.4v7.1H3zm9-1.3L21 3v8.5h-9zM3 12.5h8v7.1L3 18.5zm9 0h9V21l-9-1.3z"/></svg></div>

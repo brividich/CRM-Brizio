@@ -144,6 +144,7 @@ urlpatterns = [
     path("cerca/", views_work.search, name="search"),
     path("pc/", views_work.pc_detail, name="pc_detail"),
     path("pc/assegna-utente/", views_work.pc_assegna_utente, name="pc_assegna_utente"),
+    path("pc/sostituzione/", views_work.pc_sostituzione, name="pc_sostituzione"),
     path("postura/mappa/", views_work.postura_mappa, name="postura_mappa"),
     path("dispositivi/software/", views_work.software_soc, name="software_soc"),
     path("dispositivi/software/pc/", views_work.software_soc_pc, name="software_soc_pc"),

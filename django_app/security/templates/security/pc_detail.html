@@ -57,6 +57,7 @@
   </div>
 </section>
 
+{% if sost %}{% include "security/partials/pc_sostituzione.html" %}{% endif %}
 {% with c=pc.confronto %}{% if c and c.utenti or c.asset_diversi %}
 <section class="pcs-card" id="pcs-utente" style="margin-bottom:12px">
   <div class="pcs-card-head"><div><span class="pcs-card-kicker">Chi lo usa</span><h2>Utente e asset secondo le fonti</h2></div>{% if c.utenti_diversi or c.asset_diversi %}<span class="pcs-chip is-warning">Fonti in disaccordo</span>{% endif %}</div>

@@ -175,3 +175,20 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
   document.addEventListener("htmx:afterSettle", boot);
 })();
+
+/* Finestre della scheda PC (es. «Sì, è stato sostituito…»): data-pcs-dialog="<id>" apre, data-pcs-dialog-chiudi chiude. */
+(function () {
+  "use strict";
+  document.addEventListener("click", function (ev) {
+    var apri = ev.target.closest("[data-pcs-dialog]");
+    if (apri) {
+      var d = document.getElementById(apri.getAttribute("data-pcs-dialog"));
+      if (d && typeof d.showModal === "function") { ev.preventDefault(); d.showModal(); }
+      return;
+    }
+    var chiudi = ev.target.closest("[data-pcs-dialog-chiudi]");
+    if (chiudi) { var dlg = chiudi.closest("dialog"); if (dlg) dlg.close(); return; }
+    // Clic sullo sfondo: chiude.
+    if (ev.target.tagName === "DIALOG" && ev.target.classList.contains("pcs-dialog")) ev.target.close();
+  });
+})();
