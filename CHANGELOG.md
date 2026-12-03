@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anomalie: «Poi passa a» del capocommessa, richieste della qualità senza doppioni
+- Dopo «Azione di recupero» l'anomalia andava sempre alla qualità: sotto «Avanzamento» c'è «Poi passa a», una riga di pulsanti (capocommessa, CAR dell'OP, controllore, qualità, una persona precisa, «Chiudi l'anomalia» / «Segnala e chiudi l'anomalia»), precompilato dall'avanzamento; chi viene scelto ha l'anomalia in carico e riceve notifica e mail.
+- `anomalie/passa_a.py` (nuovo), `anomalie/quality_models.py` + migrazione `anomalie 0036` (campi `passa_a*` della scheda), `anomalie/decisione_qualita.py` (`ruoli_in_carico`), `anomalie/views.py` (`_salva_passa_a`, elenco con `passa_a`, etichetta `passa_a` in cronologia), `anomalie/registro_views.py` (azione `passa_a`).
+- «Richieste della qualità» una sola volta, in cima al blocco del capocommessa, richieste uguali unite con i destinatari; riga «La qualità ti chiede» con «Rispondi». `anomalie/static/anomalie/js/src/gestione_anomalie.jsx` + bundle, `anomalie/templates/anomalie/pages/gestione_anomalie_react.html`.
+- Guide: `anomalie/guida.py`, `anomalie/guida_ruoli.py`, `core/guide_moduli/contenuti/anomalie.py`, `docs/moduli/anomalie.md`. Test `anomalie/tests_passa_a.py`. Migrazione `anomalie 0036`; collectstatic.
+
 ### «Cerca o vai a…» più veloce
 - `django_app/core/views.py`: `api_global_search` divisa in blocchi (uno per fonte, una attività per ogni fonte del registro) eseguiti in parallelo da un pool di thread condiviso (`_esegui_blocchi_ricerca`: ordine dei risultati invariato, un blocco rotto o oltre l'attesa non toglie gli altri, contesto della richiesta propagato, `close_old_connections` in ogni attività). Stessa domanda della stessa persona: risposta riusata per 30 s (chiave con la versione dei permessi). Misura su sviluppo: da ~370 a ~220 ms a ricerca, risposte ripetute immediate.
 - `django_app/core/ricerca_contenuti.py`: nuova `cerca_fonte` (una fonte), `cerca` la usa.
