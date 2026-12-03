@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+## 1.30.0 - 2026-12-03
+
+### Release: versione 1.30.0
+- Bump di versione 1.29.0 → 1.30.0 con `tools/bump_version.py`. Il tag `prod-v1.30.0` va messo al deploy.
+
 ### SOC › Rete e VPN: pagine interattive e dati puliti
 - `assets/services/rete_presenze.py`: porte aggregate (Trk, Po, ae, LAG) fuori dalle porte d'accesso; nome e IP anche da Intune e WatchGuard, nome senza dominio; `copertura` (switch non letti); storico per giorno e per lettura (`_scrivi_storico`, `storico_dispositivo`, `serie_letture`, `scheda_dispositivo`, `versione`); gettoni di stato e testo cercabile; filtro sui numeri.
 - `assets/models.py` + migrazione `0181_rete_storico_presenze`: `MacPresenzaGiorno`, `LetturaRete` (30 giorni); `core/audit_policy.py` classe B.
