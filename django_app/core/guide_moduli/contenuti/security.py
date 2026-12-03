@@ -108,6 +108,27 @@ GUIDA = {
                 ("p", "Un MAC mai visto prima, senza asset né proposta, apre l'evento «Dispositivo sconosciuto nuovo in rete» "
                       "(esclusi i MAC privati dei telefoni, al massimo 10 per lettura, uno per MAC). L'alert si accende o spegne in "
                       "Impostazioni › Avvisi e automatismi. I server DHCP e DNS si configurano in Asset › Indirizzi IP."),
+                ("p", "Colonna «Che cos'è»: tipo probabile dalla categoria dell'asset, da Intune/WatchGuard, dal produttore del MAC "
+                      "(elenco IEEE tenuto nel portale, senza internet) o dal MAC privato. Filtro per tipo, riquadro «Tipo da riconoscere», "
+                      "«Correggi» per cambiarlo a mano su quel MAC."),
+            ],
+        },
+        {
+            "id": "rete-adesso",
+            "titolo": "Rete e VPN › In rete adesso, Macchine e IoT, VLAN",
+            "blocchi": [
+                ("p", "Tre viste dalla tabella MAC degli switch, letta ogni 15 minuti dalle 6 alle 20 (lunedì-sabato), solo sulle porte "
+                      "d'accesso (al massimo 3 MAC). Il portale vede e segnala, non blocca: per isolare un dispositivo serve un NAC (802.1X/RADIUS)."),
+                ("passi", [
+                    "«In rete adesso»: collegati ora, nuovi oggi, sconosciuti (nessun asset né nome), cambi di porta, stesso MAC su due porte, "
+                    "spariti (solo dispositivi sempre accesi non visti da più di 2 ore: i PC non contano). Sotto «Cosa è cambiato oggi» e gli switch.",
+                    "«Macchine e IoT»: macchine di produzione, CMM, telecamere e lettori badge visti negli ultimi 30 giorni o dichiarati negli asset, "
+                    "con stato (in rete, non vista, VLAN sbagliata, stesso MAC su due porte) e asset; «Crea asset» sui non censiti.",
+                    "«VLAN»: cosa c'è in ogni VLAN e chi è fuori posto. In «Dove deve stare ogni tipo» chi configura il SOC scrive le VLAN previste "
+                    "per tipo (più numeri separati da virgola; vuoto = nessun controllo) e i nomi delle VLAN (13 = Produzione).",
+                ]),
+                ("p", "Due eventi SOC, uno per situazione e al massimo 10 per lettura: «Stesso MAC su due porte degli switch» e "
+                      "«Dispositivo nella VLAN sbagliata» (solo con le VLAN previste scritte). Interruttori in Impostazioni › Avvisi e automatismi."),
             ],
         },
         {

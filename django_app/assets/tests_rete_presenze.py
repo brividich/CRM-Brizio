@@ -1,0 +1,200 @@
+"""SOC › Rete e VPN: chi è in rete, che cos'è, macchine, VLAN (``assets.services.rete_presenze``). Dati sintetici."""
+from __future__ import annotations
+
+from datetime import timedelta
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from assets.models import Asset, IndirizzoRete, MacRete
+from assets.services import rete_presenze as rp
+from contatori.models import DispositivoSNMP, MacPortaSwitch
+from core.models import UserOnboarding
+
+ORA = timezone.now().replace(microsecond=0)
+AXIS = "00:40:8c:00:00:01"      # Axis Communications: telecamera
+DAHUA = "08:ed:ed:00:00:02"     # Zhejiang Dahua: telecamera
+ZEISS = "00:20:0d:00:00:03"     # Carl Zeiss: macchina di misura
+FANUC = "00:e0:e4:00:00:04"     # FANUC: macchina di produzione
+DELL = "00:06:5b:00:00:05"      # Dell: PC
+PRIVATO = "da:a1:19:00:00:06"   # MAC privato: telefono o tablet
+IGNOTO = "a4:5e:60:00:00:07"    # Apple: produttore senza tipo noto
+
+def _user(username, superuser=False):
+    user = get_user_model().objects.create_user(username=username, password="x", is_superuser=superuser, is_staff=superuser)
+    UserOnboarding.objects.update_or_create(user=user, defaults={"completed": True, "completed_at": timezone.now()})
+    return user
+
+def _switch(nome="SW-SINT-1", host="10.99.0.1", porte=24):
+    return DispositivoSNMP.objects.create(nome=nome, host=host, categoria=DispositivoSNMP.Categoria.RETE, porte_totali=porte)
+
+def _porta(sw, mac, porta, vlan=1, n=1, ora=ORA):
+    return MacPortaSwitch.objects.create(dispositivo=sw, mac=mac, porta=porta, vlan=vlan, mac_sulla_porta=n, letto_il=ora)
+
+class ProduttoreETipoTests(TestCase):
+    def test_produttore_dall_elenco_ieee(self):
+        self.assertIn("Axis", rp.produttore(AXIS))
+        self.assertIn("Dell", rp.produttore("00-06-5B-00-00-05"))  # forma qualsiasi
+        self.assertEqual(rp.produttore(PRIVATO), "")
+        self.assertEqual(rp.produttore("non un mac"), "")
+
+    def test_blocco_piccolo_vince_sul_grande(self):
+        # 70:B3:D5 è un blocco IEEE diviso fra molti produttori (MA-S): conta il prefisso lungo.
+        self.assertIn("Hexagon", rp.produttore("70:b3:d5:5e:00:01"))
+
+    def test_ordine_della_classificazione(self):
+        self.assertEqual(rp.classifica(AXIS)["tipo"], "telecamera")
+        self.assertEqual(rp.classifica(DELL)["tipo"], "pc")
+        self.assertEqual(rp.classifica(PRIVATO)["tipo"], "mobile")
+        self.assertEqual(rp.classifica(IGNOTO)["tipo"], "sconosciuto")
+        cnc = Asset(asset_type=Asset.TYPE_CNC)
+        self.assertEqual(rp.classifica(DELL, asset=cnc)["tipo"], "macchina")  # la categoria dell'asset vince
+        self.assertEqual(rp.classifica(IGNOTO, intune=True)["motivo"], "gestito da Intune")
+        self.assertEqual(rp.classifica(AXIS, asset=cnc, tipo_manuale="lettore")["tipo"], "lettore")  # a mano vince tutto
+        macchina = Asset(asset_type=Asset.TYPE_WORK_MACHINE)
+        self.assertEqual(rp.classifica(ZEISS, asset=macchina)["tipo"], "misura")  # CMM: produttore di misura
+
+class AggiornaTests(TestCase):
+    def setUp(self):
+        self.sw = _switch()
+        self.sw2 = _switch("SW-SINT-2", "10.99.0.2")
+
+    def test_prima_lettura_crea_la_memoria_e_non_conta_come_nuovi(self):
+        _porta(self.sw, DELL, "Gi1/0/1")
+        _porta(self.sw, "00:06:5b:00:00:99", "Gi1/0/24", n=12)  # porta verso un altro switch: non conta
+        esito = rp.aggiorna(ORA)
+        self.assertEqual((esito["mac"], esito["nuovi_in_memoria"]), (1, 1))
+        voce = MacRete.objects.get(mac=DELL)
+        self.assertEqual((voce.switch_nome, voce.porta, voce.vlan), ("SW-SINT-1", "Gi1/0/1", 1))
+        pagina = rp.pagina_adesso(ORA)
+        self.assertTrue(pagina["prima_lettura_oggi"])
+        self.assertEqual(next(k["n"] for k in pagina["kpi"] if k["label"] == "Nuovi oggi"), 0)
+
+    def test_cambio_di_porta(self):
+        _porta(self.sw, DELL, "Gi1/0/1")
+        rp.aggiorna(ORA - timedelta(hours=1))
+        MacPortaSwitch.objects.all().delete()
+        _porta(self.sw2, DELL, "Gi1/0/9")
+        self.assertEqual(rp.aggiorna(ORA)["cambi_porta"], 1)
+        voce = MacRete.objects.get(mac=DELL)
+        self.assertEqual(voce.porta_precedente, "SW-SINT-1 Gi1/0/1")
+        eventi = rp.pagina_adesso(ORA)["eventi"]
+        self.assertIn("Cambiato porta", [e["cosa"] for e in eventi])
+
+    def test_stesso_mac_su_due_porte_un_evento_soc(self):
+        from security.models import SecurityEventRecord
+
+        _porta(self.sw, AXIS, "Gi1/0/3")
+        _porta(self.sw2, AXIS, "Gi1/0/4")
+        esito = rp.aggiorna(ORA)
+        self.assertEqual((esito["doppi"], esito["segnalati_doppi"]), (1, 1))
+        self.assertEqual(SecurityEventRecord.objects.filter(event_type="rete_mac_doppio").count(), 1)
+        self.assertEqual(rp.aggiorna(ORA + timedelta(minutes=15))["segnalati_doppi"], 0)  # mai due volte
+        # Un MAC doppio non fa «cambi di porta» a ogni lettura.
+        self.assertEqual(MacRete.objects.get(mac=AXIS).porta_precedente, "")
+
+    def test_vlan_fuori_posto_e_segnalazione(self):
+        from security.models import SecurityEventRecord
+        from security.services.configuration import set_setting
+
+        set_setting(rp.CHIAVE_REGOLE, {"tipi": {"telecamera": [23]}, "nomi": {"23": "Telecamere"}}, actor=None, category="rete")
+        _porta(self.sw, AXIS, "Gi1/0/3", vlan=1)
+        _porta(self.sw, DAHUA, "Gi1/0/5", vlan=23)
+        self.assertEqual(rp.aggiorna(ORA)["segnalati_vlan"], 1)
+        evento = SecurityEventRecord.objects.get(event_type="rete_vlan_fuori_posto")
+        self.assertEqual(evento.payload["dettaglio"]["vlan"], 1)
+        pagina = rp.pagina_vlan(ORA)
+        vlan1 = next(v for v in pagina["vlan"] if v["numero"] == 1)
+        self.assertEqual([d["mac"] for d in vlan1["fuori"]], [AXIS])
+        self.assertEqual(next(v for v in pagina["vlan"] if v["numero"] == 23)["nome"], "Telecamere")
+
+    def test_sparito_solo_se_sempre_acceso(self):
+        _porta(self.sw, FANUC, "Gi1/0/7")
+        _porta(self.sw, DELL, "Gi1/0/8")
+        rp.aggiorna(ORA - timedelta(hours=3))
+        MacPortaSwitch.objects.all().delete()
+        _porta(self.sw, AXIS, "Gi1/0/9")  # la lettura di adesso non vede più CNC e PC
+        rp.aggiorna(ORA)
+        spariti = [e["d"]["mac"] for e in rp.pagina_adesso(ORA)["eventi"] if e["cosa"] == "Sparito"]
+        self.assertEqual(spariti, [FANUC])  # il PC spento non è «sparito»
+
+class RegoleVlanTests(TestCase):
+    def test_salva_e_valida(self):
+        user = _user("rete.regole", superuser=True)
+        self.assertTrue(rp.salva_regole_vlan({"vlan_pc": "1, 2", "nomi_vlan": "1 = Uffici"}, user) == [])
+        self.assertEqual(rp.regole_vlan(), {"tipi": {"pc": [1, 2]}, "nomi": {1: "Uffici"}})
+        errori = rp.salva_regole_vlan({"vlan_pc": "uno", "nomi_vlan": "Uffici"}, user)
+        self.assertEqual(len(errori), 2)
+        self.assertEqual(rp.regole_vlan()["tipi"], {"pc": [1, 2]})  # con errori non si salva niente
+
+class PagineTests(TestCase):
+    def setUp(self):
+        self.admin = _user("rete.adm", superuser=True)
+        self.client.force_login(self.admin)
+        sw = _switch()
+        self.cnc = Asset.objects.create(asset_tag="SINT-CNC-1", name="Tornio sintetico", asset_type=Asset.TYPE_CNC)
+        IndirizzoRete.objects.create(ip="10.99.13.10", mac=FANUC, nel_dhcp=True, nome_dhcp="cnc-sint-1", asset=self.cnc)
+        IndirizzoRete.objects.create(ip="10.99.23.10", mac=AXIS, nel_dhcp=True, nome_dhcp="cam-sint-1")
+        _porta(sw, FANUC, "Gi1/0/1", vlan=13)
+        _porta(sw, AXIS, "Gi1/0/2", vlan=23)
+        _porta(sw, IGNOTO, "Gi1/0/3", vlan=1)
+        rp.aggiorna(ORA)
+
+    def test_in_rete_adesso(self):
+        resp = self.client.get(reverse("security:rete_adesso"))
+        self.assertContains(resp, "Collegati ora")
+        self.assertContains(resp, "SW-SINT-1")
+        self.assertContains(resp, "ogni 15 minuti dalle 6 alle 20")
+
+    def test_macchine_e_iot(self):
+        resp = self.client.get(reverse("security:rete_macchine"))
+        self.assertContains(resp, "Tornio sintetico")
+        self.assertContains(resp, "cam-sint-1")
+        self.assertContains(resp, "non censita")
+        self.assertNotContains(resp, IGNOTO)  # non è una macchina
+        resp = self.client.get(reverse("security:rete_macchine") + "?f=telecamera")
+        self.assertNotContains(resp, "Tornio sintetico")
+
+    def test_vlan_e_salvataggio_regole(self):
+        resp = self.client.get(reverse("security:rete_vlan"))
+        self.assertContains(resp, "Dove deve stare ogni tipo")
+        resp = self.client.post(reverse("security:rete_vlan"), {"vlan_telecamera": "1", "nomi_vlan": "23 = Telecamere"})
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(rp.regole_vlan()["tipi"], {"telecamera": [1]})
+        resp = self.client.get(reverse("security:rete_vlan"))
+        self.assertContains(resp, "prevista VLAN 1")
+
+    def test_regole_vlan_solo_per_chi_configura(self):
+        base = _user("rete.base")
+        self.client.force_login(base)
+        self.client.post(reverse("security:rete_vlan"), {"vlan_pc": "5"})
+        self.assertEqual(rp.regole_vlan()["tipi"], {})
+
+    def test_indirizzi_ip_che_cos_e_e_correzione(self):
+        resp = self.client.get(reverse("security:rete_indirizzi"))
+        self.assertContains(resp, "Che cos'è")
+        self.assertContains(resp, "Telecamera")
+        self.assertContains(resp, "Tipo da riconoscere")
+        resp = self.client.get(reverse("security:rete_indirizzi") + "?tipo=telecamera")
+        self.assertContains(resp, "10.99.23.10")
+        self.assertNotContains(resp, "10.99.13.10")
+        self.client.post(reverse("security:rete_indirizzi"), {"azione": "tipo", "mac": AXIS, "tipo": "lettore"})
+        self.assertEqual(MacRete.objects.get(mac=AXIS).tipo_manuale, "lettore")
+        resp = self.client.get(reverse("assets:rete_indirizzi") + "?tipo=lettore")
+        self.assertContains(resp, "10.99.23.10")
+        self.assertContains(resp, "corretto a mano")
+        self.client.post(reverse("assets:rete_indirizzi"), {"azione": "tipo", "mac": AXIS, "tipo": "auto"})
+        self.assertEqual(MacRete.objects.get(mac=AXIS).tipo_manuale, "")
+
+    def test_correzione_negata_senza_permesso(self):
+        base = _user("rete.base2")
+        self.client.force_login(base)
+        self.client.post(reverse("assets:rete_indirizzi"), {"azione": "tipo", "mac": AXIS, "tipo": "lettore"})
+        self.assertEqual(MacRete.objects.get(mac=AXIS).tipo_manuale, "")
+
+    def test_schedule_ogni_15_minuti(self):
+        from automazioni.schedules import spec_by_name
+
+        self.assertEqual(spec_by_name("contatori_tabella_mac")["cron"], rp.CRON_TABELLA_MAC)

@@ -985,7 +985,7 @@ SCHEDULES: list[dict] = [
         "name": "contatori_tabella_mac",
         "func": "contatori.tasks.run_tabella_mac",
         "schedule_type": "C",       # Schedule.CRON
-        "cron": "30 5 * * *",       # ogni notte alle 05:30
+        "cron": "*/15 6-20 * * 1-6",  # ogni 15 minuti dalle 6 alle 20, lunedì-sabato (SOC › Rete e VPN › In rete adesso)
         "repeats": -1,
         "kwargs": {},
     },
