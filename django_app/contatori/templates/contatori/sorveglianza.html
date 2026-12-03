@@ -7,7 +7,12 @@
 .sv-dlg .form-field{margin-bottom:10px}.sv-dlg .form-field input,.sv-dlg .form-field select{width:100%}
 .sv-griglia{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
 .sv-ctrl{display:inline-flex;gap:4px;flex-wrap:wrap}.sv-ctrl .pill{font-size:.78em}
-.sv-azioni{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.sv-azioni{display:flex;gap:6px;flex-wrap:nowrap;justify-content:flex-end;align-items:center}
+.sv-azioni form{margin:0;display:contents}.sv-azioni .btn{white-space:nowrap}
+.sv-tab tbody td{padding-top:6px!important;padding-bottom:6px!important;line-height:1.3;vertical-align:middle}
+.sv-tab .sv-sub{font-size:.82em;margin-top:1px}
+.sv-tab .sv-uno{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px}
+.sv-tab .sv-stato{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .sv-riga-spenta td{opacity:.55}
 .sv-dlg hr{border:0;border-top:1px solid rgba(127,127,127,.25);margin:14px 0}
 .sv-dlg .sv-check{display:flex;gap:8px;align-items:center;margin:4px 0}
@@ -32,21 +37,18 @@
   <div class="panel-head"><div><h2>Sotto sorveglianza</h2><p>Prima i non raggiungibili. «Disponibilità» = tempo raggiungibile negli ultimi 30 giorni (dal giorno in cui è sorvegliato).</p></div>
   {% if g %}<div class="spacer"></div><form method="post" action="{% url 'contatori:sorveglianza_prova' %}">{% csrf_token %}<button class="btn ghost small" title="Manda un avviso di prova lungo tutta la catena: email, notifica e alert SOC (che si chiude da solo)">Prova l'allarme</button></form>{% endif %}</div>
   {% if sorvegliati %}
-  <div class="table-wrap"><table>
-    <thead><tr><th>Asset</th><th>IP</th><th>Stato</th><th>Controlli dell'ultimo giro</th><th class="num">Disponibilità</th><th>Ultimo controllo</th>{% if g %}<th></th>{% endif %}</tr></thead>
+  <div class="table-wrap"><table class="sv-tab">
+    <thead><tr><th>Asset</th><th>IP</th><th>Stato</th><th>Controlli dell'ultimo giro</th><th class="num">Disponibilità</th>{% if g %}<th></th>{% endif %}</tr></thead>
     <tbody>
     {% for s in sorvegliati %}
       <tr{% if not s.attivo %} class="sv-riga-spenta"{% endif %}>
-        <td><a href="{% url 'assets:asset_view' s.asset_id %}">{{ s.asset.name }}</a><div class="muted mono">{{ s.asset.asset_tag }}{% if s.switch %} · {{ s.switch.nome }} {{ s.porta_switch }}{% endif %}</div>{% if s.note %}<div class="muted">{{ s.note }}</div>{% endif %}</td>
+        <td><a href="{% url 'assets:asset_view' s.asset_id %}">{{ s.asset.name }}</a><div class="muted mono sv-sub sv-uno">{{ s.asset.asset_tag }}{% if s.switch %} · {{ s.switch.nome }} {{ s.porta_switch }}{% endif %}{% if s.note %} · {{ s.note }}{% endif %}</div></td>
         <td class="mono">{{ s.ip_effettivo|default:"—" }}{% if s.porta_tcp %}:{{ s.porta_tcp }}{% endif %}</td>
-        <td>{% if not s.attivo %}<span class="pill">Spento</span>{% else %}<span class="pill {% if s.stato == 'OK' %}ok{% elif s.stato == 'GIU' %}danger{% else %}warn{% endif %}">{{ s.get_stato_display }}</span>{% endif %}
-          {% if s.stato_dal and s.stato != 'NUOVO' %}<div class="muted">dal {{ s.stato_dal|date:"d/m H:i" }}</div>{% endif %}
-          {% if s.esito_in_corso %}<div class="muted">in verifica: {{ s.giri_esito }} gir{{ s.giri_esito|pluralize:"o,i" }} su {% firstof s.soglia cfg.soglia %}</div>{% endif %}
-          {% if s.in_manutenzione %}<div class="muted">manutenzione fino al {{ s.manutenzione_fino|date:"d/m H:i" }}: {{ s.manutenzione_motivo }}</div>{% endif %}</td>
+        <td><div class="sv-stato">{% if not s.attivo %}<span class="pill">Spento</span>{% else %}<span class="pill {% if s.stato == 'OK' %}ok{% elif s.stato == 'GIU' %}danger{% else %}warn{% endif %}">{{ s.get_stato_display }}</span>{% endif %}{% if s.stato_dal and s.stato != 'NUOVO' %}<span class="muted sv-sub">dal {{ s.stato_dal|date:"d/m H:i" }}</span>{% endif %}</div>
+          {% if s.esito_in_corso %}<div class="muted sv-sub">in verifica: {{ s.giri_esito }} gir{{ s.giri_esito|pluralize:"o,i" }} su {% firstof s.soglia cfg.soglia %}</div>{% endif %}{% if s.in_manutenzione %}<div class="muted sv-sub sv-uno" title="{{ s.manutenzione_motivo }}">manutenzione fino al {{ s.manutenzione_fino|date:"d/m H:i" }}: {{ s.manutenzione_motivo }}</div>{% endif %}</td>
         <td><span class="sv-ctrl">{% for etichetta, e in s.controlli %}<span class="pill {% if e.ok %}ok{% elif e.ok is False %}danger{% endif %}" title="{{ e.testo }}">{{ etichetta }}</span>{% empty %}<span class="muted">ancora nessuno</span>{% endfor %}</span>
-          {% if s.ultimo_esito.motivo %}<div class="muted">{{ s.ultimo_esito.motivo }}</div>{% endif %}</td>
+          {% if s.ultimo_esito.motivo %}<div class="muted sv-sub sv-uno" title="{{ s.ultimo_esito.motivo }}">{{ s.ultimo_esito.motivo }}</div>{% endif %}</td>
         <td class="num">{% if s.disp_30 is None %}<span class="muted">—</span>{% else %}<span class="pill {% if s.disp_30 >= 99.5 %}ok{% elif s.disp_30 >= 97 %}warn{% else %}danger{% endif %}">{{ s.disp_30 }}%</span>{% endif %}</td>
-        <td>{{ s.ultimo_controllo|date:"d/m H:i"|default:"—" }}</td>
         {% if g %}<td><div class="sv-azioni">
           <form method="post" action="{% url 'contatori:sorveglianza_controlla' s.pk %}">{% csrf_token %}<button class="btn ghost small" title="Esegue adesso i controlli e mostra l'esito">Controlla ora</button></form>
           <button type="button" class="btn ghost small" data-sv-apri="sv-mod-{{ s.pk }}">Modifica</button>
@@ -96,11 +98,11 @@
   <div class="panel-head"><div><h2>Da mettere sotto sorveglianza</h2><p>Telecamere e NVR in inventario non ancora sorvegliati (prime 200). IP, switch e porta vengono dai punti rete dell'asset; si possono correggere dopo con «Modifica».</p></div></div>
   {% if proposte %}
   <form method="post" action="{% url 'contatori:sorveglianza_aggiungi' %}">{% csrf_token %}
-    <div class="table-wrap"><table>
+    <div class="table-wrap"><table class="sv-tab">
       <thead><tr><th><input type="checkbox" data-sv-tutte title="Seleziona tutte"></th><th>Asset</th><th>IP</th><th>Switch e porta</th></tr></thead>
       <tbody>{% for p in proposte %}<tr>
         <td><input type="checkbox" name="asset" value="{{ p.asset.pk }}"{% if p.ip %} checked{% endif %}></td>
-        <td>{{ p.asset.name }}<div class="muted mono">{{ p.asset.asset_tag }}</div></td>
+        <td>{{ p.asset.name }}<div class="muted mono sv-sub">{{ p.asset.asset_tag }}</div></td>
         <td class="mono">{{ p.ip|default:"—" }}</td>
         <td>{% if p.switch %}{{ p.switch.nome }} · {{ p.porta|default:"porta non indicata" }}{% else %}<span class="muted">switch non nel Monitor SNMP</span>{% endif %}</td>
       </tr>{% endfor %}</tbody>
@@ -135,7 +137,7 @@
   <div class="panel-head"><div><h2>Storico</h2><p>Ultimi 60 eventi: cadute (con la durata alla chiusura), ripristini, prove, manutenzioni{% if vedi == 'tutto' %} e modifiche{% endif %}.</p></div><div class="spacer"></div>
     {% if vedi == 'tutto' %}<a class="btn ghost small" href="?">Nascondi le modifiche</a>{% else %}<a class="btn ghost small" href="?vedi=tutto">Mostra anche le modifiche</a>{% endif %}</div>
   {% if eventi %}
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="sv-tab">
     <thead><tr><th>Quando</th><th>Asset</th><th>Evento</th><th>Dettaglio</th><th>Chi</th><th class="num">Email</th></tr></thead>
     <tbody>{% for e in eventi %}<tr>
       <td>{{ e.inizio|date:"d/m/Y H:i" }}{% if e.fine and e.fine != e.inizio and e.tipo != 'MANUTENZIONE' %}<div class="muted">fino alle {{ e.fine|date:"d/m H:i" }}</div>{% elif e.tipo == 'GIU' and not e.fine %}<div class="muted">ancora in corso</div>{% endif %}</td>
