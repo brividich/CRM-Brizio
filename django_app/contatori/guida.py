@@ -537,7 +537,7 @@ SEZIONI: list[dict] = [
         "id": "porte-switch",
         "titolo": "Chi è collegato alle porte degli switch",
         "blocchi": [
-            ("p", "Ogni notte alle 05:30 il portale legge (solo lettura) la tabella MAC degli apparati di categoria «Rete» "
+            ("p", "Ogni 15 minuti dalle 6 alle 20 (lunedì-sabato) il portale legge (solo lettura) la tabella MAC degli apparati di categoria «Rete» "
                   "attivi e raggiungibili: su quale porta e VLAN sta ogni MAC."),
             ("ul", [
                 "Nella scheda dello switch, riquadro «Chi è collegato alle porte»: porta, VLAN, MAC e l'asset riconosciuto. "

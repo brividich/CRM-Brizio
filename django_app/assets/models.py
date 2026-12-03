@@ -5956,6 +5956,21 @@ class MacRete(models.Model):
     ultimo_ip = models.CharField(max_length=45, blank=True, default="")
     ultimo_nome = models.CharField(max_length=255, blank=True, default="")
     segnalato_il = models.DateTimeField(null=True, blank=True)
+    # Presenza sugli switch (porte d'accesso), aggiornata a ogni lettura della tabella MAC
+    # (``assets.services.rete_presenze.aggiorna``): «In rete adesso», cambi di porta, spariti.
+    prima_vista_switch = models.DateTimeField(null=True, blank=True)
+    visto_switch_il = models.DateTimeField(null=True, blank=True, db_index=True)
+    switch_nome = models.CharField(max_length=100, blank=True, default="")
+    porta = models.CharField(max_length=120, blank=True, default="")
+    vlan = models.PositiveIntegerField(null=True, blank=True)
+    porta_precedente = models.CharField(max_length=230, blank=True, default="")
+    cambiato_porta_il = models.DateTimeField(null=True, blank=True)
+    # «Che cos'è» corretto a mano (codice di ``rete_presenze.TIPI``): vince sul riconoscimento automatico.
+    tipo_manuale = models.CharField(max_length=20, blank=True, default="")
+    tipo_corretto_da = models.CharField(max_length=150, blank=True, default="")
+    # Segnalazioni SOC già mandate (una per situazione): VLAN fuori posto e stesso MAC su due porte.
+    fuori_vlan_segnalato = models.CharField(max_length=40, blank=True, default="")
+    doppio_segnalato_il = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-prima_vista"]

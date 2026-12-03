@@ -699,6 +699,15 @@ def correla(righe) -> None:
         if d.asset_id:
             intune_asset.setdefault(d.asset_id, d)
 
+    from assets.models import MacRete
+
+    from .rete_presenze import classifica
+
+    manuali = {}
+    elenco = [r.mac for r in righe if r.mac]
+    for blocco in _a_blocchi(elenco):
+        manuali.update(MacRete.objects.filter(mac__in=blocco).exclude(tipo_manuale="").values_list("mac", "tipo_manuale"))
+
     tipi_pc = {Asset.TYPE_PC, Asset.TYPE_NOTEBOOK, Asset.TYPE_SERVER, Asset.TYPE_VM}
     pc_ids = {r.asset_id for r in righe if r.asset_id and r.presente and r.asset.asset_type in tipi_pc}
     protetti = _asset_protetti(pc_ids, wg_asset) if pc_ids else set()
@@ -715,6 +724,9 @@ def correla(righe) -> None:
             wg = per_ip if not (r.mac and per_ip.mac.strip()) else None
         r.wg = wg
         r.intune = (intune_mac.get(r.mac) if r.mac else None) or (intune_asset.get(r.asset_id) if r.asset_id else None)
+        # «Che cos'è»: correzione a mano, categoria dell'asset, Intune/WatchGuard, produttore del MAC (rete_presenze).
+        r.cosa = classifica(r.mac or "", asset=r.asset if r.asset_id else None, intune=r.intune is not None,
+                            wg_gestito=bool(wg is not None and wg.gestito), tipo_manuale=manuali.get(r.mac, ""))
         r.senza_protezione = ""
         if r.presente and wg is not None and not wg.gestito:
             r.senza_protezione = "WatchGuard lo vede in rete senza agente"
@@ -755,7 +767,7 @@ def _q_presente():
     return Q(nel_dhcp=True) | Q(nel_dns=True)
 
 
-def pagina(codice="tutti", q="", ambito_id=None, ora=None) -> dict:
+def pagina(codice="tutti", q="", ambito_id=None, ora=None, tipo="") -> dict:
     from assets.models import AmbitoDhcp, IndirizzoRete
 
     ora = ora or timezone.now()
@@ -769,15 +781,22 @@ def pagina(codice="tutti", q="", ambito_id=None, ora=None) -> dict:
     q = (q or "").strip().casefold()
 
     def cerca(r):
-        testi = [r.ip, r.mac, r.nome_dhcp, *r.nomi_dns]
+        testi = [r.ip, r.mac, r.nome_dhcp, *r.nomi_dns, r.cosa["etichetta"], r.cosa["produttore"]]
         if r.asset:
             testi += [r.asset.name, r.asset.asset_tag]
         if r.switch:
             testi.append(r.switch.dispositivo.nome)
         return any(q in (t or "").casefold() for t in testi)
 
+    from collections import Counter
+
+    from .rete_presenze import TIPI
+
+    presenti = [r for r in righe if r.presente]
+    per_tipo = Counter(r.cosa["tipo"] for r in presenti)
+    tipo = tipo if tipo in TIPI else ""
     mostrate = [r for r in righe if _filtro(r, codice, ora) and (ambito_id is None or r.ambito_id == ambito_id)
-                and (not q or cerca(r))]
+                and (not q or cerca(r)) and (not tipo or r.cosa["tipo"] == tipo)]
     giro = ultimo_giro()
     ambiti = list(AmbitoDhcp.objects.filter(presente=True).order_by("server", "scope_id"))
     for a in ambiti:
@@ -790,6 +809,10 @@ def pagina(codice="tutti", q="", ambito_id=None, ora=None) -> dict:
         "kpi": [{"code": c, "label": label, "testo": testo, "tono": tono, "count": conteggi[c], "active": c == codice}
                 for c, label, testo, tono in KPI],
         "ambiti": ambiti,
+        # «Che cos'è» degli indirizzi attivi: filtro per tipo e riquadro «Tipo da riconoscere».
+        "tipi": [{"code": c, "label": e, "count": per_tipo[c], "active": c == tipo} for c, (e, _a) in TIPI.items() if per_tipo[c]],
+        "tipo": tipo,
+        "da_riconoscere": per_tipo["sconosciuto"],
         "soglia_ambito": SOGLIA_AMBITO_PIENO,
         "giorni_dns_vecchio": GIORNI_DNS_VECCHIO,
         "ultimo_giro": giro,
@@ -799,7 +822,7 @@ def pagina(codice="tutti", q="", ambito_id=None, ora=None) -> dict:
     }
 
 
-COLONNE_EXCEL = ["IP", "MAC", "Ambito", "Nome nel DHCP", "Nomi nel DNS", "Tipo", "Switch", "Porta", "VLAN",
+COLONNE_EXCEL = ["IP", "MAC", "Produttore", "Che cos'è", "Ambito", "Nome nel DHCP", "Nomi nel DNS", "Tipo", "Switch", "Porta", "VLAN",
                  "Visto da", "Asset", "Codice asset", "Stato", "Ultima volta"]
 
 
@@ -819,7 +842,8 @@ def righe_excel(righe) -> list[list]:
             stato = f"{stato} · {r.senza_protezione}".strip(" ·")
         sw = getattr(r, "switch", None)
         out.append([
-            r.ip, r.mac, str(r.ambito) if r.ambito else "", r.nome_dhcp, ", ".join(r.nomi_dns), r.get_tipo_display(),
+            r.ip, r.mac, (getattr(r, "cosa", None) or {}).get("produttore", ""), (getattr(r, "cosa", None) or {}).get("etichetta", ""),
+            str(r.ambito) if r.ambito else "", r.nome_dhcp, ", ".join(r.nomi_dns), r.get_tipo_display(),
             sw.dispositivo.nome if sw else "", sw.porta if sw else "", sw.vlan if sw and sw.vlan else "",
             ", ".join(f["nome"] for f in getattr(r, "fonti", [])),
             r.asset.name if r.asset else "", r.asset.asset_tag if r.asset else "", stato,

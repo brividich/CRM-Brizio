@@ -1,0 +1,18 @@
+{% comment %}
+«Che cos'è» di un dispositivo (assets.services.rete_presenze.classifica): etichetta, motivo e, per chi può,
+la correzione a mano. Contesto: c (classifica), mac, puo_correggere_tipo, tipi_scelta.
+{% endcomment %}
+<span class="ri-tag {% if c.tipo == 'sconosciuto' %}ri-tag--danger{% elif c.tipo == 'mobile' %}ri-tag--warn{% else %}ri-tag--ok{% endif %}">{{ c.etichetta }}</span>
+<br><span class="ri-meta">{{ c.motivo }}</span>
+{% if puo_correggere_tipo %}
+<details class="ri-tipo"><summary>Correggi</summary>
+  <form method="post" class="ri-tipo-form">{% csrf_token %}
+    <input type="hidden" name="azione" value="tipo"><input type="hidden" name="mac" value="{{ mac }}">
+    <select name="tipo" aria-label="Che cos'è {{ mac }}">
+      <option value="auto">automatico</option>
+      {% for codice, etichetta in tipi_scelta %}{% if codice != "sconosciuto" %}<option value="{{ codice }}"{% if c.motivo == "corretto a mano" and c.tipo == codice %} selected{% endif %}>{{ etichetta }}</option>{% endif %}{% endfor %}
+    </select>
+    <button class="ri-btn" type="submit">Salva</button>
+  </form>
+</details>
+{% endif %}

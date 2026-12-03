@@ -149,7 +149,9 @@ def leggi_switch(dispositivo, cfg=None, scadenza=None) -> int:
 
 
 def run() -> dict:
-    """Task notturno: tutti gli switch («Rete») attivi e raggiungibili. Mai un'eccezione verso la coda."""
+    """Schedule ``contatori_tabella_mac`` (ogni 15 minuti in orario di lavoro): tutti gli switch («Rete») attivi e
+    raggiungibili, poi la memoria dei MAC per SOC › Rete e VPN (``assets.services.rete_presenze``).
+    Mai un'eccezione verso la coda."""
     try:
         from security.services import soc_settings
 
@@ -181,6 +183,14 @@ def run() -> dict:
             continue
         out["switch"] += 1
         out["mac"] += n
+    if out["switch"]:
+        try:
+            from assets.services.rete_presenze import aggiorna
+
+            out["presenze"] = aggiorna()
+        except Exception as exc:  # noqa: BLE001 - la tabella MAC resta salvata anche se la memoria non si aggiorna
+            logger.warning("Tabella MAC: memoria dei MAC non aggiornata (%s)", type(exc).__name__)
+            out["errori"].append(f"Memoria dei MAC non aggiornata ({type(exc).__name__}).")
     return out
 
 
@@ -223,24 +233,27 @@ def porte_di_asset(asset) -> list[MacPortaSwitch]:
     return out
 
 
-def collegati_allo_switch(dispositivo) -> list[dict]:
-    """Per lo switch: porta → PC riconosciuti (solo porte d'accesso)."""
-    from assets.models import AssetEndpoint, DispositivoIntune, IndirizzoRete
+def asset_per_mac(macs) -> dict:
+    """{mac: Asset} dei MAC dati: punto rete dichiarato, Intune, indirizzi DHCP collegati, WatchGuard."""
+    from assets.models import Asset, AssetEndpoint, DispositivoIntune, IndirizzoRete
     from assets.services.mac import normalizza_mac
 
-    righe = list(MacPortaSwitch.objects.filter(dispositivo=dispositivo, mac_sulla_porta__lte=PORTA_ACCESSO_MAX))
-    macs = {r.mac for r in righe}
-    asset_per_mac = {}
-    for mac, asset_id in AssetEndpoint.objects.filter(mac__in=list(macs)[:2000]).values_list("mac", "asset_id"):
-        asset_per_mac[mac.lower()] = asset_id
+    macs = set(macs)
+    elenco = list(macs)
+    per_mac = {}
+    for i in range(0, len(elenco), 500):  # SQL Server: massimo 2100 parametri per query
+        blocco = elenco[i:i + 500]
+        for mac, asset_id in AssetEndpoint.objects.filter(mac__in=blocco).values_list("mac", "asset_id"):
+            per_mac[mac.lower()] = asset_id
     for wifi, eth, asset_id in DispositivoIntune.objects.filter(asset__isnull=False).values_list(
             "mac_wifi", "mac_ethernet", "asset_id"):
         for m in (normalizza_mac(wifi), normalizza_mac(eth)):
             if m and m in macs:
-                asset_per_mac.setdefault(m, asset_id)
-    for mac, asset_id in IndirizzoRete.objects.filter(asset__isnull=False, mac__in=list(macs)[:2000]).values_list(
-            "mac", "asset_id"):
-        asset_per_mac.setdefault(mac, asset_id)
+                per_mac.setdefault(m, asset_id)
+    for i in range(0, len(elenco), 500):
+        for mac, asset_id in IndirizzoRete.objects.filter(asset__isnull=False, mac__in=elenco[i:i + 500]).values_list(
+                "mac", "asset_id"):
+            per_mac.setdefault(mac, asset_id)
     try:
         from security.models import WatchGuardDispositivo
 
@@ -248,13 +261,18 @@ def collegati_allo_switch(dispositivo) -> list[dict]:
                 "mac", "hub_asset_id"):
             for m in testo.lower().split():
                 if m in macs:
-                    asset_per_mac.setdefault(m, asset_id)
+                    per_mac.setdefault(m, asset_id)
     except Exception:  # noqa: BLE001 - SOC non installato
         pass
-    from assets.models import Asset
+    assets = Asset.objects.in_bulk({a for a in per_mac.values() if a})
+    return {m: assets[a] for m, a in per_mac.items() if a in assets}
 
-    assets = Asset.objects.in_bulk({a for a in asset_per_mac.values() if a})
+
+def collegati_allo_switch(dispositivo) -> list[dict]:
+    """Per lo switch: porta → PC riconosciuti (solo porte d'accesso)."""
+    righe = list(MacPortaSwitch.objects.filter(dispositivo=dispositivo, mac_sulla_porta__lte=PORTA_ACCESSO_MAX))
+    assets = asset_per_mac({r.mac for r in righe})
     out = []
     for r in sorted(righe, key=lambda r: (r.if_index or 0, r.porta)):
-        out.append({"porta": r.porta, "mac": r.mac, "vlan": r.vlan, "asset": assets.get(asset_per_mac.get(r.mac))})
+        out.append({"porta": r.porta, "mac": r.mac, "vlan": r.vlan, "asset": assets.get(r.mac)})
     return out

@@ -17,6 +17,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import timezone
 
 from core.acl import user_can_modulo_action
 from core.audit import log_action
@@ -76,12 +77,50 @@ def _azione(request: HttpRequest) -> None:
         (messages.success if ok else messages.error)(request, f"{testo} L'esito compare in cima a questa pagina.")
 
 
+def puo_correggere_tipo(request) -> bool:
+    """«Che cos'è» corretto a mano: chi modifica gli asset o chi configura il SOC."""
+    if _puo_collegare(request) or _puo_configurare(request):
+        return True
+    try:
+        from security.services.configuration import can_manage_security_config
+
+        return bool(can_manage_security_config(request.user))
+    except Exception:  # noqa: BLE001 - SOC non installato
+        return False
+
+
+def _correggi_tipo(request: HttpRequest) -> None:
+    """Salva (o toglie, con «auto») il tipo scelto a mano per un MAC: vale ovunque nel portale."""
+    from .models import MacRete
+    from .services.mac import normalizza_mac
+    from .services.rete_presenze import TIPI
+
+    if not puo_correggere_tipo(request):
+        messages.error(request, "Non hai il permesso di correggere il tipo dei dispositivi.")
+        return
+    mac = normalizza_mac(request.POST.get("mac"))
+    tipo = request.POST.get("tipo") or ""
+    if not mac or (tipo not in TIPI and tipo != "auto"):
+        messages.error(request, "Dispositivo o tipo non valido: ricarica la pagina.")
+        return
+    ora = timezone.now()
+    voce, _creata = MacRete.objects.get_or_create(mac=mac, defaults={"prima_vista": ora, "ultima_vista": ora})
+    voce.tipo_manuale = "" if tipo == "auto" else tipo
+    voce.tipo_corretto_da = "" if tipo == "auto" else request.user.get_username()[:150]
+    voce.save(update_fields=["tipo_manuale", "tipo_corretto_da"])
+    log_action(request, "rete_tipo_corretto", "assets", {"mac": mac, "tipo": voce.tipo_manuale or "automatico"})
+    messages.success(request, f"{mac}: " + (f"ora è «{TIPI[tipo][0]}»." if tipo != "auto" else "tipo di nuovo automatico."))
+
+
 def azione_riga(request: HttpRequest) -> bool:
-    """«Conferma» o «Scollega» su un indirizzo. Ritorna True se il POST era un'azione di riga."""
+    """«Conferma», «Scollega» o «Che cos'è» su un indirizzo. Ritorna True se il POST era un'azione di riga."""
     from .models import IndirizzoRete
     from .views import AUDIT_OGGETTO_ASSET, _can_edit_asset
 
     azione = request.POST.get("azione") or ""
+    if azione == "tipo":
+        _correggi_tipo(request)
+        return True
     if azione not in {"collega", "scollega"}:
         return False
     riga_id = request.POST.get("riga") or ""
@@ -128,8 +167,13 @@ def contesto_pagina(request: HttpRequest) -> dict:
     q = (request.GET.get("q") or "").strip()[:100]
     ambito_id = request.GET.get("ambito") or ""
     ambito_id = int(ambito_id) if ambito_id.isdigit() and AmbitoDhcp.objects.filter(pk=int(ambito_id)).exists() else None
+    from .services.rete_presenze import TIPI
+
+    tipo = (request.GET.get("tipo") or "")[:20]
     return {
-        **rete_windows.pagina(codice, q, ambito_id),
+        **rete_windows.pagina(codice, q, ambito_id, tipo=tipo),
+        "puo_correggere_tipo": puo_correggere_tipo(request),
+        "tipi_scelta": [(c, e) for c, (e, _acceso) in TIPI.items()],
         "q": q,
         "filter_code": codice,
         "ambito_id": ambito_id,

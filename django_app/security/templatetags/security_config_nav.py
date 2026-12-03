@@ -41,7 +41,7 @@ MENU = [
                                           "cve_correzioni", "accettazioni_rischio", "watchguard_task"), False),
         ("Backup", "backup", ("backup", "backup_device", "backup_log", "backup_ripristini"), False),
         ("Software", "software_soc", ("software_soc",), False),
-        ("Rete e VPN", "rete_indirizzi", ("rete_indirizzi", "vpn_history"), False),
+        ("Rete e VPN", "rete_adesso", ("rete_adesso", "rete_indirizzi", "rete_macchine", "rete_vlan", "vpn_history"), False),
     ]),
     ("Persone e accessi", "persone_utenti", [
         ("Utenti", "persone_utenti", ("persone_utenti", "persona_utente"), False),
@@ -107,7 +107,10 @@ GRUPPI = {
         ("Console WatchGuard", "watchguard_task", ("watchguard_task",)),
     ],
     "Rete e VPN": [
+        ("In rete adesso", "rete_adesso", ("rete_adesso",)),
         ("Indirizzi IP", "rete_indirizzi", ("rete_indirizzi",)),
+        ("Macchine e IoT", "rete_macchine", ("rete_macchine",)),
+        ("VLAN", "rete_vlan", ("rete_vlan",)),
         ("Accessi VPN", "vpn_history", ("vpn_history",)),
     ],
     "Salute dei dati": [
