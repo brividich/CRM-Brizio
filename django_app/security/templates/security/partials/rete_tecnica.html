@@ -1,0 +1,76 @@
+{% comment %}Vista tecnica di «In rete adesso» (t = rete_presenze.vista_tecnica): armadio di rete, flusso, mappa VLAN. Stessi dati delle tabelle.{% endcomment %}
+<div class="tx-noc">
+  <div class="tx-kpis">
+    {% for k in kpi %}<div class="tx-kpi tx-kpi--{{ k.tono|default:'cy' }}{% if not k.n %} is-zero{% endif %}" title="{{ k.testo }}"><b>{{ k.n }}</b><span>{{ k.label }}</span></div>{% endfor %}
+  </div>
+
+  <section aria-label="Armadio di rete">
+    <p class="tx-h">Armadio di rete <small>porte d'accesso · LED = stato · barretta = VLAN · clic su una porta = dispositivo</small></p>
+    <div class="tx-rack">
+      {% for s in t.switch %}
+      <div class="tx-face">
+        <div class="tx-face-id">
+          <span class="tx-led {% if s.allarme %}is-bad{% elif s.letto %}is-ok{% else %}is-mu{% endif %}"></span>
+          <a href="{% url 'contatori:snmp_dispositivo' s.disp.pk %}"><strong>{{ s.disp.nome }}</strong></a>
+          <small>{{ s.disp.host }}{% if s.letto %} · letto {{ s.letto|date:"d/m H:i" }}{% else %} · tabella MAC non letta{% endif %}</small>
+        </div>
+        {% for pan in s.pannelli %}
+        <div class="tx-pan">
+          <span class="tx-pan-t">{% if s.pannelli|length > 1 %}{{ pan.titolo }}<br>{% endif %}{{ pan.occupate }}/{{ pan.totale }} porte</span>
+          <div class="tx-ports">
+            {% for col in pan.colonne %}<div class="tx-col">{% for p in col %}{% include "security/partials/rete_tecnica_porta.html" %}{% endfor %}</div>{% endfor %}
+          </div>
+        </div>
+        {% empty %}
+        <p class="tx-note">Nessun dispositivo sulle porte d'accesso di questo switch.</p>
+        {% endfor %}
+        {% if s.altre %}<p class="tx-note">Altre porte: {% for p in s.altre %}<span class="tx-chip tx-chip--{{ p.tono }}">{{ p.porta }} · {{ p.nome }}</span> {% endfor %}</p>{% endif %}
+      </div>
+      {% empty %}
+      <p class="tx-note">Nessuno switch: gli apparati di categoria «Rete» si aggiungono in Contatori IT › Monitor SNMP.</p>
+      {% endfor %}
+    </div>
+    <div class="tx-leg">
+      <span><i class="is-on"></i>dispositivo noto</span><span><i class="is-ignoto"></i>sconosciuto</span><span><i class="is-doppio"></i>stesso MAC su due porte</span>
+      <span><i class="is-fuori"></i>VLAN sbagliata</span><span><i class="is-uplink"></i>verso altri switch o access point</span><span><i></i>libera</span>
+      {% if t.mappa %}<span class="tx-leg-vlan">VLAN:{% for v in t.mappa %}{% if v.vlan is not None %} <b class="tx-v{{ v.vc }}"></b>{{ v.vlan }}{% if v.nome %} {{ v.nome }}{% endif %}{% endif %}{% endfor %}</span>{% endif %}
+    </div>
+  </section>
+
+  <div class="tx-split">
+    <section aria-label="Flusso">
+      <p class="tx-h">Flusso <small>cosa è cambiato oggi, dal più recente</small></p>
+      <div class="tx-term" role="log">
+        {% if t.ultima %}<div class="l"><span class="t">{{ t.ultima|date:"H:i:s" }}</span> <span class="k cy">SCAN</span> {{ t.switch_letti }} switch letti · {{ t.mac_letti }} MAC sulle porte d'accesso</div>{% endif %}
+        {% for f in t.flusso %}
+        <div class="l" title="{{ f.e.cosa }}"><span class="t">{{ f.ora|date:"H:i:s" }}</span> <span class="k {{ f.tono }}">{{ f.codice }}</span> <span class="{{ f.tono }}">{{ f.e.d.mac }}</span> {% if f.e.d.nome %}{{ f.e.d.nome }} {% endif %}<span class="mu">[{{ f.e.d.etichetta }}]</span> → {{ f.e.dove }}</div>
+        {% endfor %}
+        {% for d in t.fuori %}
+        <div class="l"><span class="t">{{ t.ultima|date:"H:i:s" }}</span> <span class="k bad">VLAN</span> <span class="bad">{{ d.mac }}</span> {% if d.nome %}{{ d.nome }} {% endif %}<span class="mu">[{{ d.etichetta }}]</span> in VLAN {{ d.vlan }} · prevista {{ d.vlan_previste|join:", " }}</div>
+        {% endfor %}
+        <div class="l"><span class="k ok">IDLE</span> {% if t.ultima %}letture {{ cadenza }}{% else %}tabella MAC degli switch non ancora letta{% endif %} <span class="cur"></span></div>
+      </div>
+      {% if eventi_tot > max_eventi %}<p class="tx-note">I {{ max_eventi }} cambiamenti più recenti su {{ eventi_tot }}.</p>{% endif %}
+    </section>
+
+    <section aria-label="Mappa VLAN">
+      <p class="tx-h">Mappa VLAN <small>un quadratino per dispositivo collegato</small></p>
+      <div class="tx-vlan">
+        {% for v in t.mappa %}
+        <div class="tx-vgrp">
+          <h4><b class="tx-v{{ v.vc }}"></b>{% if v.vlan is not None %}VLAN {{ v.vlan }}{% if v.nome %} · {{ v.nome }}{% endif %}{% else %}VLAN non letta{% endif %}<small>{{ v.dispositivi|length }}</small></h4>
+          <div class="tx-cells">
+            {% for d in v.dispositivi %}<a class="tx-cell tx-t-{{ d.tipo }}{% if d.sconosciuto or d.doppio %} is-bad{% elif d.fuori_posto %} is-fuori{% endif %}" href="{% if d.asset %}{% url 'assets:asset_view' d.asset.pk %}{% else %}{% url 'security:rete_indirizzi' %}?q={{ d.mac }}{% endif %}" title="{{ d.nome|default:d.mac }} · {{ d.etichetta }}{% if d.porta %} · {{ d.switch }} {{ d.porta }}{% endif %}"></a>{% endfor %}
+          </div>
+        </div>
+        {% empty %}
+        <p class="tx-note">Nessun dispositivo sulle porte d'accesso.</p>
+        {% endfor %}
+        <div class="tx-leg">
+          <span><i class="tx-t-pc"></i>PC</span><span><i class="tx-t-macchina"></i>Macchina</span><span><i class="tx-t-telecamera"></i>Telecamera</span>
+          <span><i class="tx-t-stampante"></i>Stampante</span><span><i class="tx-t-altro"></i>Altro</span><span><i class="is-ignoto"></i>Sconosciuto o doppio</span><span><i class="is-fuori"></i>Fuori VLAN</span>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

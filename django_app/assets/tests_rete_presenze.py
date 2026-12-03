@@ -148,6 +148,35 @@ class PagineTests(TestCase):
         self.assertContains(resp, "SW-SINT-1")
         self.assertContains(resp, "ogni 15 minuti dalle 6 alle 20")
 
+    def test_vista_tecnica_porte_e_preferenza(self):
+        from core.models import UserUiPreference
+
+        sw = DispositivoSNMP.objects.get(nome="SW-SINT-1")
+        _porta(sw, "00:11:22:00:00:99", "Gi1/0/24", vlan=1, n=12)  # uplink: più di 3 MAC
+        resp = self.client.get(reverse("security:rete_adesso") + "?vista=tecnica")
+        self.assertContains(resp, "Armadio di rete")
+        self.assertContains(resp, 'class="tx-port is-ignoto"')  # Apple senza asset né nome = sconosciuto
+        self.assertContains(resp, "verso altri switch o access point")
+        self.assertContains(resp, reverse("assets:asset_view", args=[self.cnc.pk]))  # porta del tornio → asset
+        self.assertContains(resp, "SCAN")  # prima lettura: niente «nuovi», solo la riga della lettura
+        t = resp.context["tecnica"]
+        porte = {p["numero"]: p for col in t["switch"][0]["pannelli"][0]["colonne"] for p in col}
+        self.assertEqual(len(porte), 24)
+        self.assertEqual(porte[1]["tono"], "on")
+        self.assertEqual(porte[24]["tono"], "uplink")
+        self.assertEqual(porte[5]["tono"], "off")
+        self.assertEqual(sorted(v["vlan"] for v in t["mappa"]), [1, 13, 23])
+        # la scelta resta per la persona, senza toccare le altre preferenze
+        UserUiPreference.objects.filter(user=self.admin).update(home_prefs={"preferiti": ["ticket"], rp.CHIAVE_VISTA: "tecnica"})
+        resp = self.client.get(reverse("security:rete_adesso"))
+        self.assertIsNotNone(resp.context["tecnica"])
+        self.client.get(reverse("security:rete_adesso") + "?vista=tabelle")
+        prefs = UserUiPreference.objects.get(user=self.admin).home_prefs
+        self.assertEqual(prefs, {"preferiti": ["ticket"], rp.CHIAVE_VISTA: "tabelle"})
+        resp = self.client.get(reverse("security:rete_adesso") + "?vista=altro")
+        self.assertIsNone(resp.context["tecnica"])
+        self.assertContains(resp, "Cosa è cambiato oggi")
+
     def test_macchine_e_iot(self):
         resp = self.client.get(reverse("security:rete_macchine"))
         self.assertContains(resp, "Tornio sintetico")

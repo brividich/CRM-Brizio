@@ -127,6 +127,9 @@ GUIDA = {
                 ("passi", [
                     "«In rete adesso»: collegati ora, nuovi oggi, sconosciuti (nessun asset né nome), cambi di porta, stesso MAC su due porte, "
                     "spariti (solo dispositivi sempre accesi non visti da più di 2 ore: i PC non contano). Sotto «Cosa è cambiato oggi» e gli switch.",
+                    "«Tabelle | Vista tecnica» in alto a destra (scelta salvata per persona): armadio di rete con le porte degli switch "
+                    "(LED azzurro noto, rosso sconosciuto, arancione MAC doppio, giallo VLAN sbagliata, viola verso altri switch; barretta = VLAN; "
+                    "clic = asset o Indirizzi IP), flusso SCAN/NEW/MOVE/DUP/LOST/VLAN e mappa VLAN a quadratini. Stessi dati delle tabelle.",
                     "«Macchine e IoT»: macchine di produzione, CMM, telecamere e lettori badge visti negli ultimi 30 giorni o dichiarati negli asset, "
                     "con stato (in rete, non vista, VLAN sbagliata, stesso MAC su due porte) e asset; «Crea asset» sui non censiti.",
                     "«VLAN»: cosa c'è in ogni VLAN e chi è fuori posto. In «Dove deve stare ogni tipo» chi configura il SOC scrive le VLAN previste "
