@@ -408,8 +408,8 @@ CRON_TABELLA_MAC = "*/15 6-20 * * 1-6"
 
 # --- Pagine ------------------------------------------------------------------------------------
 
-def pagina_adesso(ora=None) -> dict:
-    """In rete adesso: numeri, cosa è cambiato oggi, switch."""
+def pagina_adesso(ora=None, *, con_tecnica: bool = False) -> dict:
+    """In rete adesso: numeri, cosa è cambiato oggi, switch (e la vista tecnica, se chiesta)."""
     from assets.models import MacRete
     from contatori.models import DispositivoSNMP
     from django.db.models import Min
@@ -477,9 +477,107 @@ def pagina_adesso(ora=None) -> dict:
             "sconosciuti": sum(1 for m in macs if stato.get(m, {}).get("sconosciuto")),
         })
     prima_lettura_oggi = primo_giro is not None and primo_giro >= oggi
-    return {"kpi": kpi, "eventi": eventi[:MAX_EVENTI], "eventi_tot": len(eventi), "max_eventi": MAX_EVENTI,
+    tecnica = vista_tecnica(righe, stato, doppi, eventi, ultima) if con_tecnica else None
+    return {"tecnica": tecnica, "kpi": kpi, "eventi": eventi[:MAX_EVENTI], "eventi_tot": len(eventi), "max_eventi": MAX_EVENTI,
             "switch": switch, "ultima": ultima, "cadenza": _cadenza(), "ore_sparito": ORE_SPARITO,
             "prima_lettura_oggi": prima_lettura_oggi, "nomi_vlan": regole_vlan()["nomi"]}
+
+
+# --- Vista tecnica di «In rete adesso» -----------------------------------------------------------
+
+VISTE_ADESSO = ("tabelle", "tecnica")
+COLORI_VLAN = 8  # colori delle VLAN nella vista tecnica (tx-v0 … tx-v7), poi si ripetono
+CHIAVE_VISTA = "soc_rete_vista"  # in UserUiPreference.home_prefs: la vista scelta resta per persona
+# Codice del flusso per ogni evento di pagina_adesso (stessi eventi della tabella «Cosa è cambiato oggi»).
+CODICI_FLUSSO = {"Nuovo sconosciuto": ("NEW", "bad"), "Nuovo": ("NEW", "warn"), "Cambiato porta": ("MOVE", "warn"),
+                 "Stesso MAC su due porte": ("DUP", "bad"), "Sparito": ("LOST", "mu")}
+
+
+def _tono_porta(d: dict | None, mac: str, doppi: set) -> str:
+    if mac in doppi:
+        return "doppio"
+    if d and d["fuori_posto"]:
+        return "fuori"
+    if d is None or d["sconosciuto"]:
+        return "ignoto"
+    return "on"
+
+
+def vista_tecnica(righe, stato: dict, doppi: set, eventi: list, ultima) -> dict:
+    """Armadio di rete (porte d'accesso per switch e membro), mappa VLAN e flusso: stessi dati delle tabelle.
+
+    Le porte con più di 3 MAC (verso altri switch o access point) sono mostrate come «uplink»:
+    non dicono dove sta un dispositivo. Le porte che non seguono la convenzione ``Gi1/0/12``
+    finiscono in «altre porte» sotto lo switch.
+    """
+    from contatori.models import DispositivoSNMP, MacPortaSwitch
+    from contatori.tabella_mac import PORTA_ACCESSO_MAX
+
+    from .rete_switch import scomponi_porta
+
+    uplink = defaultdict(set)
+    for disp_id, porta in (MacPortaSwitch.objects.filter(mac_sulla_porta__gt=PORTA_ACCESSO_MAX, dispositivo__attivo=True)
+                           .values_list("dispositivo_id", "porta").distinct()):
+        uplink[disp_id].add(porta)
+    per_disp = defaultdict(list)
+    for r in righe:
+        per_disp[r.dispositivo_id].append(r)
+    switch = []
+    for disp in DispositivoSNMP.objects.filter(attivo=True, categoria=DispositivoSNMP.Categoria.RETE).order_by("nome"):
+        membri: dict[tuple[str, str], dict[int, dict]] = defaultdict(dict)
+        altre = []
+        for r in per_disp.get(disp.pk, []):
+            d = stato.get(r.mac)
+            porta = {"numero": None, "porta": r.porta, "tono": _tono_porta(d, r.mac, doppi), "vlan": r.vlan, "mac": r.mac,
+                     "nome": (d["nome"] if d else "") or r.mac, "tipo": d["etichetta"] if d else "",
+                     "asset_id": d["asset"].pk if d and d["asset"] else None}
+            parti = scomponi_porta(r.porta)
+            if parti is None:
+                altre.append(porta)
+                continue
+            prefisso, membro, numero = parti
+            porta["numero"] = numero
+            gia = membri[(prefisso, membro)].get(numero)
+            if gia is None or gia["tono"] == "on":  # su una porta con più MAC vince quello da guardare
+                membri[(prefisso, membro)][numero] = porta
+        for porta in uplink.get(disp.pk, ()):
+            parti = scomponi_porta(porta)
+            if parti and parti[2] not in membri[(parti[0], parti[1])]:
+                membri[(parti[0], parti[1])][parti[2]] = {"numero": parti[2], "porta": porta, "tono": "uplink", "vlan": None}
+        pannelli = []
+        for (prefisso, membro), porte in sorted(membri.items()):
+            massimo = max(porte)
+            totale = disp.porte_totali if disp.porte_totali and disp.porte_totali >= massimo else (
+                24 if massimo <= 24 else 48 if massimo <= 48 else massimo + (massimo % 2))
+            slot = [porte.get(n) or {"numero": n, "tono": "off"} for n in range(1, totale + 1)]
+            pannelli.append({"titolo": f"{prefisso}/{membro}" if membro else prefisso, "colonne": [slot[i:i + 2] for i in range(0, totale, 2)],
+                             "occupate": sum(1 for p in porte.values() if p["tono"] != "uplink"), "totale": totale})
+        tutte = [p for pan in membri.values() for p in pan.values()] + altre
+        switch.append({"disp": disp, "pannelli": pannelli, "altre": altre,
+                       "letto": max((r.letto_il for r in per_disp.get(disp.pk, [])), default=None),
+                       "allarme": any(p["tono"] in ("ignoto", "doppio") for p in tutte)})
+    vlan = defaultdict(list)
+    for d in stato.values():
+        if d["in_rete"]:
+            vlan[d["vlan"]].append(d)
+    ordine = sorted(set(vlan) | {r.vlan for r in righe}, key=lambda v: (v is None, v or 0))
+    colori = {v: i % COLORI_VLAN for i, v in enumerate(v for v in ordine if v is not None)}
+    for s in switch:
+        for pan in s["pannelli"]:
+            for col in pan["colonne"]:
+                for p in col:
+                    p["vc"] = colori.get(p.get("vlan"))
+        for p in s["altre"]:
+            p["vc"] = colori.get(p.get("vlan"))
+    nomi = regole_vlan()["nomi"]
+    mappa = [{"vlan": v, "nome": nomi.get(v, ""), "vc": colori.get(v),
+              "dispositivi": sorted(vlan.get(v, []), key=lambda d: (d["tipo"], d["nome"] or d["mac"]))}
+             for v in ordine if vlan.get(v)]
+    flusso = [{"ora": e["ora"], "codice": CODICI_FLUSSO.get(e["cosa"], ("INFO", "cy"))[0],
+               "tono": CODICI_FLUSSO.get(e["cosa"], ("INFO", "cy"))[1], "e": e} for e in eventi[:MAX_EVENTI]]
+    fuori = sorted((d for d in stato.values() if d["fuori_posto"]), key=lambda d: d["nome"] or d["mac"])
+    return {"switch": switch, "mappa": mappa, "flusso": flusso, "fuori": fuori, "ultima": ultima,
+            "mac_letti": len({r.mac for r in righe}), "switch_letti": len(per_disp)}
 
 
 def _macs_macchine(ora) -> set:

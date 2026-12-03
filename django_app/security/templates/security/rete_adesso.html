@@ -3,6 +3,7 @@
 {% block title %}In rete adesso | Security Center AI{% endblock %}
 {% block page_marker %}Dispositivi{% endblock %}
 {% block page_title %}In rete adesso{% endblock %}
+{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261203">{% endblock %}
 
 {% block soc_content %}
 {% include "assets/partials/rete_stile.html" %}
@@ -12,6 +13,14 @@
     {% if prima_lettura_oggi %}<p class="ri-warn">La prima lettura degli switch è di oggi: i «Nuovi oggi» si contano da domani.</p>{% endif %}
   </div>
 
+  <nav class="tx-vista" aria-label="Come vedere la pagina">
+    <a href="?vista=tabelle"{% if vista != "tecnica" %} class="is-on" aria-current="page"{% endif %}>Tabelle</a>
+    <a href="?vista=tecnica"{% if vista == "tecnica" %} class="is-on" aria-current="page"{% endif %}>Vista tecnica</a>
+  </nav>
+
+  {% if vista == "tecnica" %}
+  {% include "security/partials/rete_tecnica.html" with t=tecnica %}
+  {% else %}
   <div class="ri-kpis">
     {% for k in kpi %}
       <div class="ri-kpi{% if k.tono %} ri-kpi--{{ k.tono }}{% endif %}{% if not k.n %} is-zero{% endif %}">
@@ -61,5 +70,6 @@
       <p class="ri-note ri-legend">Le porte totali vengono dalla scheda dello switch (pannello frontale); «Sconosciuti» = nessun asset né nome noto.</p>
     </div>
   </div>
+  {% endif %}
 </section>
 {% endblock %}
