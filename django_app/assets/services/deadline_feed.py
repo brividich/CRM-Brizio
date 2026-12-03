@@ -541,7 +541,7 @@ def _legacy_deadlines(start: date | None, end: date | None, filters: FeedFilters
             title=deadline.title,
             due_date=deadline.due_date,
             state=_simple_state(deadline.due_date, today, int(deadline.warning_days)),
-            supplier=deadline.issuer or (check_type.performer_label if check_type is not None else ""),
+            supplier=(deadline.fornitore.ragione_sociale if deadline.fornitore_id else "") or deadline.issuer or (check_type.performer_label if check_type is not None else ""),
             detail_url=edit_url,
             actions=actions,
             **_asset_fields(deadline.asset),

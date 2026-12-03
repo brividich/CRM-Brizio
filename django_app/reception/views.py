@@ -444,11 +444,36 @@ def ditte(request):
                 except IntegrityError:
                     messages.error(request, "Questa ditta c'è già.")
         return redirect("reception:ditte")
+    righe = list(DittaAccreditata.objects.prefetch_related("contatti"))
+    _fornitori_delle_ditte(righe)
     return render(request, "reception/ditte.html", _ctx(
-        request, "ditte", righe=DittaAccreditata.objects.prefetch_related("contatti"),
+        request, "ditte", righe=righe,
         referente_predefinito=SiteConfig.get(chiosco.CHIAVE_REFERENTE_REGISTRATO, "") or "",
         email_referenti=Referente.objects.filter(attivo=True).exclude(email="").values_list("email", flat=True),
     ))
+
+
+def _fornitori_delle_ditte(righe) -> None:
+    """Fornitore HUB di ogni ditta accreditata: abbinamento della ditta GuestPortal (stesso id), altrimenti
+    la ragione sociale uguale a meno di maiuscole, punteggiatura e forma giuridica (``fornitori.ingressi``)."""
+    try:
+        from anagrafica.models import Fornitore
+        from fornitori.nomi import chiave_ditta, unico
+        from fornitori.models import DittaGuestPortal
+    except Exception:  # noqa: BLE001 - modulo fornitori assente
+        return
+    abbinate = {a.ditta_gp_id: a.fornitore for a in DittaGuestPortal.objects.select_related("fornitore")}
+    attivi = list(Fornitore.objects.filter(is_active=True).values_list("pk", "ragione_sociale"))
+    per_pk = {}
+    for d in righe:
+        f = abbinate.get(d.pk)
+        d.fornitore_abbinato = f is not None
+        if f is None:
+            pk = unico(chiave_ditta(d.nome), attivi)
+            if pk:
+                f = per_pk.get(pk) or Fornitore.objects.filter(pk=pk).first()
+                per_pk[pk] = f
+        d.fornitore = f
 
 
 def _qr_data_uri(testo: str) -> str:

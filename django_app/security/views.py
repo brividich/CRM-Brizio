@@ -279,6 +279,15 @@ def alert_detail(request, pk, ai=None, ai_risoluzione=None):
     from security.services.ai_proposte import proposta_aperta
 
     context["proposta_ai"] = proposta_aperta(alert)
+    try:
+        from security.services.alert_collegamenti import collegati
+
+        context["collegati"] = collegati(alert)
+    except Exception:  # noqa: BLE001 - i collegamenti sono un di più: la scheda si apre lo stesso
+        import logging
+
+        logging.getLogger(__name__).exception("Collegamenti dell'alert %s non calcolati", alert.pk)
+        context["collegati"] = None
     from security.services.investigation import playbook, precedents, related_facts
 
     context.update({"facts": related_facts(alert), "history": precedents(alert), "book": playbook(alert)})

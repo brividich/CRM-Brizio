@@ -324,6 +324,33 @@ GUIDA = {
             ],
         },
         {
+            "id": "account-e-titolari",
+            "titolo": "Account e titolari: chi c'è dietro ogni account",
+            "blocchi": [
+                ("p", "Persone e accessi › «Account e titolari». Ogni notte alle 05:50 la lettura «Registro identità» mette in una tabella "
+                      "gli account di Active Directory, Microsoft 365, VPN (ultimo anno, esclusi i login «Firewall»), portale e badge "
+                      "(timbrature negli ultimi 120 giorni) e ne trova il titolare: un dipendente, un fornitore, un servizio o nessuno."),
+                ("def", [
+                    ("Abbinato in automatico", "chiave certa: stesso indirizzo, login, email del tecnico, dominio della ditta, codice fiscale del badge."),
+                    ("Proposta da confermare", "solo un indizio (es. nome uguale): «Conferma il titolare proposto»."),
+                    ("Conflitto", "la chiave porta a più persone: scegli a mano dal pannello."),
+                ]),
+                ("p", "I controlli in cima: ex dipendenti con account attivi o usati, account di fornitori con contratto scaduto o senza "
+                      "contratto, utenti VPN senza titolare, conflitti, proposte, senza titolare. I primi tre aprono anche un alert "
+                      "(si spengono in Impostazioni › Registro identità, con la finestra in giorni). Excel, PDF e CSV della vista."),
+                ("passi", [
+                    "Clic su una riga: pannello con il titolare, gli altri suoi account e, per chi configura il SOC, «Salva il titolare».",
+                    "La scelta su un account AD o Microsoft 365 vale anche in Utenti e Account AD; «Torna automatico» la annulla.",
+                    "Il nome di una persona o di un account VPN è cliccabile anche nella cronologia VPN, nel Registro accessi e nella scheda "
+                    "del dipendente («Account e accessi»); lo trovi anche con Ctrl+K.",
+                ]),
+                ("p", "Collegamenti: la scheda dell'alert mostra «Collegato a» (PC, asset, persona, fornitore) e «Apri incidente»; "
+                      "l'incidente elenca i PC coinvolti; la scheda PC confronta l'utente di Intune con l'assegnatario dell'asset "
+                      "(«Fonti in disaccordo», «Assegna l'asset a …») e mostra i ticket dell'asset; il ticket SOC ha «Apri il ticket "
+                      "per la ditta», che crea il ticket nel modulo Ticket delegato al fornitore e li collega."),
+            ],
+        },
+        {
             "id": "iso27001",
             "titolo": "Conformità ISO 27001: controlli verificati dai dati e pacchetto mensile",
             "blocchi": [

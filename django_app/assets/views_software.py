@@ -36,6 +36,14 @@ FILTERS = [
 ]
 
 
+def _fornitori_patch(entry):
+    from anagrafica.models import Fornitore
+    from django.db.models import Q
+
+    attuale = getattr(entry, "fornitore_patch_id", None) or 0
+    return list(Fornitore.objects.filter(Q(is_active=True) | Q(pk=attuale)).order_by("ragione_sociale").only("id", "ragione_sociale"))
+
+
 def _can_edit(request: HttpRequest) -> bool:
     from .views import _is_assets_admin
 
@@ -439,6 +447,8 @@ def software_catalog_detail(request: HttpRequest) -> HttpResponse:
         entry.licensing = licensing
         entry.min_version = (request.POST.get("min_version") or "").strip()[:120]
         entry.notes = (request.POST.get("notes") or "").strip()[:4000]
+        fid = str(request.POST.get("fornitore_patch") or "")
+        entry.fornitore_patch_id = int(fid) if fid.isdigit() else None
         if row:
             entry.display_name = entry.display_name or row["name"]
             entry.vendor_name = entry.vendor_name or (row["vendor"] or "")
@@ -497,6 +507,7 @@ def software_catalog_detail(request: HttpRequest) -> HttpResponse:
         "vendor_label": (row or {}).get("vendor") or (entry.vendor_name if entry else ""),
         "row": row,
         "entry": entry,
+        "fornitori_patch": _fornitori_patch(entry) if can_edit else [],
         "key": key,
         "hosts": [{"install": i, "outdated": i.pk in outdated} for i in hosts],
         "version_rows": version_rows,

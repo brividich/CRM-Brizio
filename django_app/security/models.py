@@ -786,6 +786,8 @@ class SecurityRemediationTicket(models.Model):
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="security_cases_created"
     )
+    # Lavoro passato a una ditta esterna: il ticket HUB (modulo Ticket) con il fornitore delegato.
+    ticket_hub = models.ForeignKey("tickets.Ticket", on_delete=models.SET_NULL, null=True, blank=True, related_name="casi_soc")
     closed_at = models.DateTimeField(null=True, blank=True)
     resolution = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
@@ -1300,6 +1302,8 @@ class SecurityIncident(models.Model):
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     tickets = models.ManyToManyField(SecurityRemediationTicket, blank=True, related_name="incidents")
     alerts = models.ManyToManyField(SecurityAlert, blank=True, related_name="incidents")
+    # PC e macchine coinvolti (asset del registro HUB): dagli alert collegati o scelti a mano.
+    assets = models.ManyToManyField("assets.Asset", blank=True, related_name="incidenti_soc")
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)
 

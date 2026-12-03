@@ -459,7 +459,53 @@ def pc_detail(request):
 
         registro = schede.per_host(data["name"])
         schede.registra_consultazione(request, "pc", data["name"])
-    return render(request, "security/pc_detail.html", {"pc": data, "registro": registro})
+    ticket_hub_pc = []
+    if data.get("hub_asset") is not None:
+        ticket_hub_pc = list(data["hub_asset"].tickets.select_related("delegato_fornitore").order_by("-created_at")[:8])
+    return render(request, "security/pc_detail.html", {"pc": data, "registro": registro, "ticket_hub_pc": ticket_hub_pc,
+                                                       "can_assegnare": _puo_assegnare_asset(request, data.get("hub_asset"))})
+
+
+def _puo_assegnare_asset(request, asset) -> bool:
+    """Cambiare l'assegnatario dell'asset dalla scheda PC: chi configura il SOC e può aprire la modifica dell'asset."""
+    if asset is None or not can_manage_security_config(request.user):
+        return False
+    from django.urls import reverse
+
+    from core.middleware import acl_allows_path
+
+    return bool(acl_allows_path(reverse("assets:asset_edit", args=[asset.pk]), django_user=request.user,
+                                legacy_user=getattr(request, "legacy_user", None), request=request))
+
+
+@require_POST
+def pc_assegna_utente(request):
+    """«Assegna l'asset a … (come in Intune)»: scrive la persona come assegnatario dell'asset, con audit."""
+    from assets.models import Asset
+    from core.legacy_models import AnagraficaDipendente
+
+    asset = Asset.objects.filter(pk=request.POST.get("asset_id") or 0).first() if str(request.POST.get("asset_id", "")).isdigit() else None
+    nome_pc = request.POST.get("nome", "").strip()[:200]
+    if not _puo_assegnare_asset(request, asset):
+        return _denied(request)
+    persona = AnagraficaDipendente.objects.filter(pk=request.POST.get("anagrafica_id") or 0).first()         if str(request.POST.get("anagrafica_id", "")).isdigit() else None
+    if persona is None:
+        messages.error(request, "Persona non trovata.")
+        return redirect(f"{reverse('security:pc_detail')}?nome={quote(nome_pc)}")
+    prima = asset.assignment_to
+    asset.assignment_to = str(persona)[:200]
+    if persona.utente_id:
+        asset.assigned_legacy_user_id = persona.utente_id
+    asset.save(update_fields=["assignment_to", "assigned_legacy_user_id", "updated_at"])
+    from core.audit import log_action
+
+    try:
+        log_action(request, "soc_pc_assegnatario", "security", {"pc": nome_pc, "asset": asset.asset_tag, "prima": prima,
+                                                                "dopo": asset.assignment_to}, oggetto=asset)
+    except Exception:  # noqa: BLE001
+        pass
+    messages.success(request, f"Asset #{asset.asset_tag} assegnato a {asset.assignment_to}.")
+    return redirect(f"{reverse('security:pc_detail')}?nome={quote(nome_pc)}")
 
 
 FILTRI_SOFTWARE = [

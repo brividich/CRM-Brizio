@@ -57,6 +57,25 @@
       {% endfor %}
     </div>
 
+    <div style="margin-top: 14px;">
+      {% if ticket_hub %}
+        <p class="sec-small">Delegato a <strong>{{ ticket_hub.delegato_fornitore.ragione_sociale|default:"una ditta" }}</strong>:
+          <a href="{% url 'tickets:detail' ticket_hub.pk %}">ticket {{ ticket_hub.numero_ticket }}</a> · {{ ticket_hub.get_stato_display }}</p>
+      {% elif fornitori_delega %}
+        <form class="sec-grid" method="post" action="{% url 'security:case_delega_fornitore' case.pk %}">
+          {% csrf_token %}
+          <label>Delega al fornitore
+            <select name="fornitore_id" required>
+              <option value="">Scegli la ditta…</option>
+              {% for f in fornitori_delega %}<option value="{{ f.pk }}"{% if fornitore_supporto and f.pk == fornitore_supporto.pk %} selected{% endif %}>{{ f.ragione_sociale }}{% if fornitore_supporto and f.pk == fornitore_supporto.pk %} (fornitore IT di supporto){% endif %}</option>{% endfor %}
+            </select>
+          </label>
+          <label>Nota per la ditta <input type="text" name="nota" maxlength="1000" placeholder="facoltativa"></label>
+          <button type="submit" title="Apre un ticket nel modulo Ticket assegnato alla ditta, con il PC coinvolto, e lo collega a questo">Apri il ticket per la ditta</button>
+        </form>
+      {% endif %}
+    </div>
+
     <form class="inv-ai-inline" style="margin-top: 14px;" method="post" action="{% url 'security:case_ai_resolution' case.pk %}" hx-post="{% url 'security:case_ai_resolution' case.pk %}" hx-target="#case-reason">
       {% csrf_token %}<button type="submit" class="sec-btn-link" data-busy-label="L'AI sta scrivendo l'esito…">Scrivi l'esito con l'AI</button>
     </form>
@@ -85,7 +104,7 @@
           <form class="sec-inline" method="post" action="{% url 'security:case_task_toggle' case.pk task.pk %}">{% csrf_token %}
             <button type="submit" class="sec-task-check" aria-label="{% if task.done %}Segna da fare{% else %}Segna fatta{% endif %}">{% if task.done %}&#10003;{% endif %}</button>
           </form>
-          <span class="sec-task-title">{{ task.title }}{% if task.done and task.done_by %}<small>fatta da {{ task.done_by.username }} il {{ task.done_at|date:"d/m H:i" }}</small>{% endif %}</span>
+          <span class="sec-task-title">{{ task.title }}{% if task.cve_host %} <a class="sec-small" href="{% url 'security:pc_detail' %}?nome={{ task.cve_host|urlencode }}">scheda PC {{ task.cve_host }}</a>{% endif %}{% if task.done and task.done_by %}<small>fatta da {{ task.done_by.username }} il {{ task.done_at|date:"d/m H:i" }}</small>{% endif %}</span>
           <form class="sec-inline" method="post" action="{% url 'security:case_task_delete' case.pk task.pk %}">{% csrf_token %}<button type="submit" class="sec-btn-link" aria-label="Elimina attività">Elimina</button></form>
         </li>
       {% empty %}

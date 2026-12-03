@@ -202,3 +202,91 @@ class CollegamentiTests(PagineTests):
         resp = self.client.get(reverse("anagrafica:dipendente_detail", args=[self.ex.pk]))
         self.assertContains(resp, "Account e accessi")
         self.assertContains(resp, "ex.sint")
+
+
+class FaseTreTests(PagineTests):
+    def _alert(self, payload, hostname=""):
+        from security.models import SecurityAsset, Severity
+
+        sa = SecurityAsset.objects.create(source=self.source, hostname=hostname) if hostname else None
+        ev = SecurityEventRecord.objects.create(source=self.source, event_type="test", severity=Severity.HIGH, occurred_at=timezone.now(),
+                                                fingerprint=f"fp-{payload}", dedup_hash=f"dh-{payload}", payload=payload, asset=sa)
+        return SecurityAlert.objects.create(source=self.source, event=ev, title="Alert sint", severity=Severity.HIGH,
+                                            dedup_hash=f"a-{payload}")
+
+    def test_alert_mostra_persona_e_apre_incidente(self):
+        alert = self._alert({"username": "NOVI\mario.sint", "computer": "PC-SINT-01"})
+        resp = self.client.get(reverse("security:alert_detail", args=[alert.pk]))
+        self.assertContains(resp, "Collegato a")
+        self.assertContains(resp, "Mario Sintetico")
+        self.assertContains(resp, "PC-SINT-01")
+        resp = self.client.post(reverse("security:incident_from_alert", args=[alert.pk]))
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(alert.incidents.count(), 1)
+        self.client.post(reverse("security:incident_from_alert", args=[alert.pk]))
+        self.assertEqual(alert.incidents.count(), 1)
+
+    def test_alert_di_un_fornitore(self):
+        alert = self._alert({"username": "tec@altrasint.invalid"})
+        resp = self.client.get(reverse("security:alert_detail", args=[alert.pk]))
+        self.assertContains(resp, "Altra Sint")
+
+    def test_delega_al_fornitore_crea_ticket_hub(self):
+        from security.models import SecurityRemediationTicket
+        from tickets.models import Ticket
+
+        alert = self._alert({"username": "mario.sint"})
+        caso = SecurityRemediationTicket.objects.create(source=self.source, alert=alert, title="Caso sint", severity="high")
+        resp = self.client.get(reverse("security:case_detail", args=[caso.pk]))
+        self.assertContains(resp, "Apri il ticket per la ditta")
+        self.client.post(reverse("security:case_delega_fornitore", args=[caso.pk]), {"fornitore_id": self.ditta.pk, "nota": "Chiamare"})
+        caso.refresh_from_db()
+        ticket = Ticket.objects.get(pk=caso.ticket_hub_id)
+        self.assertEqual((ticket.delegato_fornitore_id, ticket.tipo), (self.ditta.pk, "IT"))
+        self.assertIn("Chiamare", ticket.descrizione)
+        resp = self.client.get(reverse("tickets:detail", args=[ticket.pk]))
+        self.assertContains(resp, f"ticket SOC #{caso.pk}")
+
+    def test_confronto_pc_utenti_in_disaccordo(self):
+        from assets.models import Asset, DispositivoIntune
+
+        asset = Asset.objects.create(asset_tag="SINT-PC-1", name="PC-SINT-02", assignment_to="Ex Sintetico")
+        UtenteM365.objects.create(entra_id="m1", nome="Mario Sintetico", upn="mario.sint@esempio.invalid", anagrafica_id=self.mario.pk,
+                                  anagrafica_nome="Mario Sintetico")
+        self._aggiorna()
+        intune = DispositivoIntune.objects.create(intune_id="it-sint", nome="PC-SINT-02", utente_upn="mario.sint@esempio.invalid",
+                                                  utente_nome="Mario Sintetico", asset=asset)
+        c = identita.confronto_pc("PC-SINT-02", intune=intune)
+        self.assertTrue(c["utenti_diversi"])
+        self.assertEqual(c["proposta"]["persona_id"], self.mario.pk)
+
+
+class FaseQuattroTests(PagineTests):
+    def test_reception_ditta_mostra_fornitore(self):
+        from reception.models import DittaAccreditata
+
+        DittaAccreditata.objects.create(nome=self.ditta.ragione_sociale.upper())
+        resp = self.client.get(reverse("reception:ditte"))
+        self.assertContains(resp, reverse("fornitori:fornitore_detail", args=[self.ditta.pk]))
+
+    def test_evento_hse_con_ditta(self):
+        from rilevazione_incidenti.models import RilevazioneIncidente
+
+        r = RilevazioneIncidente.objects.create(tipologia_scheda="Quasi incidente", fornitore=self.ditta, data_segnalazione=timezone.now())
+        self.assertEqual(r.as_sp_fields()["FornitoreNome"], self.ditta.ragione_sociale)
+        resp = self.client.get(reverse("fornitori:fornitore_sezione", args=[self.ditta.pk, "riepilogo"]))
+        self.assertContains(resp, "Eventi di sicurezza sul lavoro")
+
+    def test_scadenza_asset_e_software_della_ditta(self):
+        from assets.forms import AssetAdministrativeDeadlineForm
+        from assets.models import Asset, SoftwareCatalogEntry
+
+        asset = Asset.objects.create(asset_tag="SINT-SC-1", name="Muletto sint")
+        form = AssetAdministrativeDeadlineForm(data={"asset": asset.pk, "deadline_type": "ADMINISTRATIVE", "title": "Verifica sint",
+                                                     "due_date": "2027-01-31", "warning_days": 30, "fornitore": self.ditta.pk, "is_active": "on"})
+        self.assertTrue(form.is_valid(), form.errors)
+        scad = form.save()
+        self.assertEqual((scad.fornitore_id, scad.issuer), (self.ditta.pk, self.ditta.ragione_sociale))
+        SoftwareCatalogEntry.objects.create(inventory_key="sintvendor|sintprog", display_name="Programma Sint", fornitore_patch=self.ditta)
+        resp = self.client.get(reverse("fornitori:fornitore_sezione", args=[self.ditta.pk, "accessi_it"]))
+        self.assertContains(resp, "Programma Sint")

@@ -9,6 +9,8 @@ Area **Operations** · URL `/fornitori/` · codice [`django_app/fornitori/`](../
 
 **Anagrafica Fornitori** (modulo e permessi ACL separati da Anagrafica HR): dashboard KPI spesa/ordini/asset, lista filtrabile, scheda fornitore con documenti / ordini / valutazioni qualità / asset assegnati. I modelli restano in `anagrafica.models` per compatibilità con le FK storiche di assets
 
+**Accessi IT e collegamenti (03/12/2026)**: campo «Domini email»; scheda «Accessi IT» (chi vede il SOC) con account dal Registro identità, VPN 30 giorni, contratto e software di cui la ditta applica gli aggiornamenti (CVE aperte); scadenze asset con «Ditta che se ne occupa» (`AssetAdministrativeDeadline.fornitore`), eventi HSE con «Ditta esterna coinvolta» (`RilevazioneIncidente.fornitore`, rilevazione_incidenti 0010) nel riepilogo annuale; reception › Ditte mostra il fornitore abbinato (GuestPortal o stesso nome); ticket delegati anche dal Security Center.
+
 ## Dettaglio
 
 Modulo dedicato all'anagrafica fornitori, scorporato da `anagrafica` per separare nettamente la gestione HR da quella commerciale/operativa. URL prefix `/fornitori/` con namespace `fornitori:*`; nel catalogo permessi admin usa il modulo `fornitori` separato da `anagrafica` e binding ACL v2 compatibili con i permessi legacy `legacy.fornitori.*`.

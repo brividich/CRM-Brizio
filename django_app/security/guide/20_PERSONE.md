@@ -79,6 +79,21 @@ Serve il permesso Graph `Sites.ReadWrite.All` (o `Sites.Selected` con scrittura 
 
 Chi è entrato o uscito da un gruppo, visto confrontando una lettura con la precedente: chi entra ed esce tra due letture non compare, e la prima lettura non registra «entrate». Periodo 7, 30, 90 o 365 giorni, filtro entrate/uscite, ricerca, export. A video le 500 più recenti, l'export le contiene tutte. Lo storico si tiene due anni.
 
+## Account e titolari
+
+**Persone e accessi › Account e titolari** è il registro di tutti gli account dell'azienda: Active Directory, Microsoft 365, VPN (ultimo anno, esclusi i login «Firewall»), portale e badge (timbrature negli ultimi 120 giorni). La lettura **«Registro identità»** gira ogni notte alle **05:50** («Aggiorna ora» per chi configura il SOC) e per ogni account trova il titolare: dipendente, fornitore, servizio o nessuno.
+
+- **Abbinato in automatico**: chiave certa (stesso indirizzo, login, email del tecnico, dominio della ditta impostato nel fornitore, codice fiscale del badge). **Proposta da confermare**: solo un indizio. **Conflitto**: la chiave porta a più persone.
+- **Controlli** in cima: ex dipendenti con account attivi o usati, account di fornitori a contratto scaduto o senza contratto, utenti VPN senza titolare, conflitti, proposte, senza titolare. I primi tre aprono un alert (Impostazioni › Registro identità; la finestra degli accessi recenti è di 30 giorni, modificabile).
+- **Clic sulla riga**: pannello a lato con titolare, altri account della stessa persona o ditta e la scelta del titolare. La scelta su AD o Microsoft 365 vale anche in Utenti e Account AD; **Torna automatico** la annulla. Azioni in blocco: conferma, servizio, nessun titolare, torna automatico. Excel, PDF e CSV.
+- Lo stesso pannello si apre dal nome nella cronologia VPN, nel Registro accessi, nella scheda del dipendente (**Account e accessi**), nella scheda del fornitore (**Accessi IT**) e da Ctrl+K.
+
+**Collegamenti nel resto del SOC**
+
+- **Alert**: riquadro **Collegato a** con PC, asset, persona (dall'account o dall'utente principale del PC in Intune) e fornitore; **Apri incidente** registra l'incidente con gli asset coinvolti.
+- **Scheda PC**: **Utente e asset secondo le fonti** confronta l'utente principale di Intune con l'assegnatario dell'asset; se non coincidono compare **Fonti in disaccordo** e, a chi configura il SOC e può modificare l'asset, **Assegna l'asset a … (come in Intune)**. Sotto, i ticket dell'asset dal modulo Ticket.
+- **Ticket SOC**: **Apri il ticket per la ditta** crea il ticket nel modulo Ticket delegato al fornitore scelto (proposto il «Fornitore IT di supporto» delle Impostazioni ISO), con il PC coinvolto; i due ticket restano collegati.
+
 ## Permessi
 
 Vede le pagine chi vede il Security Center. Il riquadro **Dove è entrato**, l'elenco dei singoli **accessi a Microsoft 365** e gli alert su file e chiavette USB della persona si vedono solo con l'azione **«Consultare il registro accessi»**; ogni volta che qualcuno li vede resta tra le consultazioni del Registro accessi (Attività della raccolta › Consultazioni, «Riquadro del registro visto nella scheda PC o persona») e nel flusso sigillato «Consultazioni». Tipo, responsabile, etichette, note e abbinamento all'anagrafica solo chi ha il permesso di configurazione del SOC. Ogni apertura della scheda, modifica ed export resta nell'audit del portale.

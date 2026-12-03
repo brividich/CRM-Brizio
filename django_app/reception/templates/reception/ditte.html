@@ -16,7 +16,9 @@
 {% for d in righe %}
 <div class="rc-card">
   <div class="rc-card-head" style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
-    <span>{{ d.nome }} {% if not d.attiva %}<span class="rc-pill">Non attiva</span>{% endif %}{% if d.note %} <span class="rc-muted">· {{ d.note }}</span>{% endif %}</span>
+    <span>{{ d.nome }} {% if not d.attiva %}<span class="rc-pill">Non attiva</span>{% endif %}{% if d.note %} <span class="rc-muted">· {{ d.note }}</span>{% endif %}
+      {% if d.fornitore %}<span class="rc-muted">· fornitore <a href="{% url 'fornitori:fornitore_detail' d.fornitore.pk %}">{{ d.fornitore.ragione_sociale }}</a>{% if not d.fornitore_abbinato %} (stesso nome){% endif %}</span>
+      {% elif d.fornitore is None and d.fornitore_abbinato is not None %}<span class="rc-muted">· nessun fornitore in anagrafica: <a href="{% url 'fornitori:guestportal_ditte' %}">abbinala</a></span>{% endif %}</span>
     <form class="rc-inline" method="post">{% csrf_token %}<input type="hidden" name="pk" value="{{ d.pk }}"><button class="rc-btn rc-btn-g" name="azione" value="ditta_stato">{% if d.attiva %}Disattiva{% else %}Riattiva{% endif %}</button></form>
   </div>
   <div class="rc-body">

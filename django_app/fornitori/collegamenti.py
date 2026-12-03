@@ -114,7 +114,27 @@ def dati_accessi_it(fornitore) -> dict:
     segnalazioni = [v for v in identita.controlli().get("fornitori", []) if v["riga"].fornitore_id == fornitore.pk]
     return {"account": account, "contratto": identita.contratto_fornitore(fornitore), "segnalazioni": segnalazioni,
             "attivi": sum(1 for a in account if a.presente and a.abilitato is not False),
-            "domini": fornitore.domini_lista}
+            "domini": fornitore.domini_lista, "software": _software_seguito(fornitore)}
+
+
+SOFTWARE_MOSTRATI = 30
+
+
+def _software_seguito(fornitore) -> list[dict]:
+    """Programmi del Catalogo software di cui la ditta applica gli aggiornamenti, con le CVE che colpiscono oggi."""
+    from urllib.parse import urlencode
+
+    from security.models import SecurityCveImpact
+    from security.services.cve_pannello import _impatti_programma
+
+    righe = []
+    for e in fornitore.software_seguiti.order_by("display_name", "inventory_key")[:SOFTWARE_MOSTRATI]:
+        impatti = [i for i in _impatti_programma(e.inventory_key) if i.outcome == SecurityCveImpact.IMPACTS]
+        righe.append({"nome": e.display_name or e.inventory_key, "versione_minima": e.min_version,
+                      "cve": len({i.cve_id for i in impatti}), "pc": len({i.installation.host for i in impatti}),
+                      "kev": len({i.cve_id for i in impatti if i.cve.kev}),
+                      "url": f"{reverse('assets:software_catalog_detail')}?{urlencode({'k': e.inventory_key})}"})
+    return righe
 
 
 # ---------------------------------------------------------------------------
@@ -348,9 +368,11 @@ def dati_scadenze(request, fornitore, oggi=None) -> dict:
         from assets.services.visibilita import filtra_per_asset
 
         chiave = chiave_ditta(fornitore.ragione_sociale)
-        qs = filtra_per_asset(request, AssetAdministrativeDeadline.objects.filter(is_active=True).exclude(issuer=""), MODULO_VERIFICHE)
+        # La ditta scelta sulla scadenza; per le vecchie righe senza ditta, l'ente con lo stesso nome.
+        qs = filtra_per_asset(request, AssetAdministrativeDeadline.objects.filter(is_active=True)
+                              .filter(Q(fornitore=fornitore) | (Q(fornitore__isnull=True) & ~Q(issuer=""))), MODULO_VERIFICHE)
         for d in qs.select_related("asset").annotate(n_ingressi=Count("ingressi_esterni")):
-            if chiave and chiave_ditta(d.issuer) == chiave:
+            if d.fornitore_id == fornitore.pk or (chiave and chiave_ditta(d.issuer) == chiave):
                 aggiungi(d.due_date, d.get_deadline_type_display(), f"{d.title} — {d.asset.name}",
                          reverse("assets:asset_administrative_deadline_edit", args=[d.pk]), d.n_ingressi)
 
@@ -410,7 +432,7 @@ def collegamenti_del_fornitore(fornitore):
         IngressoIntervento.objects
         .filter(Q(fornitore=fornitore) | Q(ticket__delegato_fornitore=fornitore) | Q(work_order__supplier=fornitore)
                 | Q(occorrenza__supplier=fornitore) | Q(scadenza__fornitore=fornitore)
-                | Q(verifica__supplier=fornitore))
+                | Q(scadenza_asset__fornitore=fornitore) | Q(verifica__supplier=fornitore))
         .select_related("ticket", "work_order", "sessione_formazione", "occorrenza", "occorrenza__plan",
                         "occorrenza__asset", "scadenza_asset", "scadenza_asset__asset", "scadenza", "scadenza__categoria",
                         "verifica", "verifica__check_type", "verifica__check_type__system")
@@ -551,6 +573,10 @@ def dati_riepilogo(request, fornitore, anno=None, oggi=None) -> dict:
             dati["n_fatture_copie"] = Fattura.objects.filter(fornitore__in=codici, data__year=anno).count()
     if vede_ingressi(request):
         dati["presenze"] = _riepilogo_presenze(fornitore, anno, oggi)
+    if apre(request, "rilevazione_incidenti:lista"):
+        # Eventi di sicurezza sul lavoro con la ditta coinvolta (Rilevazione incidenti, archivio locale).
+        dati["eventi_hse"] = list(fornitore.rilevazioni_hse.filter(data_segnalazione__year=anno)
+                                  .order_by("-data_segnalazione").only("id", "tipologia_scheda", "data_segnalazione", "reparto"))
     return dati
 
 

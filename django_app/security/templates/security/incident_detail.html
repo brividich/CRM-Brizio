@@ -126,6 +126,12 @@
         {% for alert in alerts %}<li data-preview="{% url 'security:preview' 'alert' alert.pk %}"><a href="{% url 'security:alert_detail' alert.pk %}">{{ alert.title|truncatechars:90 }}</a> <small class="sec-muted">{{ alert.created_at|date:"d/m H:i" }}</small></li>{% endfor %}
       </ul>
     {% endif %}
+    {% with coinvolti=incident.assets.all %}{% if coinvolti %}
+      <h3 class="sec-subhead">PC e macchine coinvolti ({{ coinvolti|length }})</h3>
+      <ul class="sec-mini-list">
+        {% for a in coinvolti %}<li><a href="{% url 'assets:asset_view' a.pk %}">{{ a }}</a> · <a href="{% url 'security:pc_detail' %}?nome={{ a.name|urlencode }}" class="sec-small">scheda PC</a></li>{% endfor %}
+      </ul>
+    {% endif %}{% endwith %}
   </div>
 </section>
 

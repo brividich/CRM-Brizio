@@ -106,6 +106,12 @@ body.theme-dark .dps-ev-chiusura .dps-dot { background:#0fa596; border-color:#0f
           <label>Persone coinvolte</label>
           <div class="val">{{ f.Persone_x0020_coinvolte|default:"-" }}</div>
         </div>
+        {% if f.FornitoreNome %}
+        <div class="dp-field">
+          <label>Ditta esterna coinvolta</label>
+          <div class="val"><a href="{% url 'fornitori:fornitore_detail' f.FornitoreId %}">{{ f.FornitoreNome }}</a></div>
+        </div>
+        {% endif %}
         <div class="dp-field">
           <label>Utilizzo DPI previsti</label>
           <div class="val">{% if f.Utilizzo_x0020_DPI_x0020_previsti %}Sì{% else %}No{% endif %}</div>

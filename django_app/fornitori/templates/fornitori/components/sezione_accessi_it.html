@@ -35,3 +35,11 @@
 {% else %}
 <div class="ana-empty">Nessun account di questa ditta nel Registro identità. Imposta i domini email della ditta e l'email dei suoi tecnici: la lettura notturna li riconosce da soli; altrimenti si abbinano a mano in SOC › Persone › Account e titolari.</div>
 {% endif %}
+
+{% if software %}
+<div class="fr-sez">Software di cui applica gli aggiornamenti <small>dal Catalogo software (scelta «Chi applica gli aggiornamenti»){% if software|length >= 30 %}, primi 30{% endif %}</small></div>
+<div class="ana-table-wrap"><table class="ana-table">
+  <thead><tr><th>Programma</th><th>Versione minima</th><th>CVE che colpiscono oggi</th><th>PC colpiti</th></tr></thead>
+  <tbody>{% for s in software %}<tr><td><a href="{{ s.url }}">{{ s.nome }}</a></td><td>{{ s.versione_minima|default:"—" }}</td><td>{% if s.cve %}<span class="ana-pill {% if s.kev %}ana-pill-red{% else %}ana-pill-amber{% endif %}">{{ s.cve }}{% if s.kev %} · {{ s.kev }} sfruttat{{ s.kev|pluralize:"a,e" }}{% endif %}</span>{% else %}0{% endif %}</td><td>{{ s.pc }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}

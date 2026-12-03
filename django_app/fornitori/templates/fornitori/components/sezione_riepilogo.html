@@ -39,6 +39,11 @@
   {% endif %}
 </div>
 
+{% if eventi_hse is not None %}
+<div class="fr-sez">Eventi di sicurezza sul lavoro con la ditta coinvolta <small>{{ eventi_hse|length }} nel {{ anno }}</small></div>
+{% if eventi_hse %}<ul class="fr-lista">{% for e in eventi_hse %}<li><a href="{% url 'rilevazione_incidenti:dettaglio' e.pk %}">{{ e.data_segnalazione|date:"d-m-Y" }} · {{ e.tipologia_scheda }}</a>{% if e.reparto %} <small>{{ e.reparto }}</small>{% endif %}</li>{% endfor %}</ul>{% endif %}
+{% endif %}
+
 {% if requisiti.esito != "non_richiesto" %}
 <p class="fr-nota"><strong>Documenti di sicurezza, oggi:</strong> {{ requisiti.etichetta }}{% if requisiti.riassunto %} ({{ requisiti.riassunto }}){% endif %}.</p>
 {% endif %}

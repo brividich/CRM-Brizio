@@ -453,12 +453,23 @@ def _enrich_event_fields(fields: dict) -> dict:
     return fields
 
 
+def _fornitori_options():
+    """Ditte attive per «Ditta esterna coinvolta» (solo archivio locale)."""
+    try:
+        from anagrafica.models import Fornitore
+
+        return list(Fornitore.objects.filter(is_active=True).order_by("ragione_sociale").only("id", "ragione_sociale"))
+    except Exception:  # noqa: BLE001
+        return []
+
+
 def _add_local_only_fields(fields: dict, post) -> dict:
     tipo_evento = post.get("tipo_evento") or normalize_tipo_evento(post.get("Tipologia_scheda", ""))
     fields["Tipo_evento"] = normalize_tipo_evento(tipo_evento)
     area_id = (post.get("planimetria_area_id") or "").strip()
     fields["PlanimetriaAreaId"] = area_id
     fields["PlanimetriaPunto"] = (post.get("planimetria_punto") or "").strip()
+    fields["FornitoreId"] = (post.get("fornitore_id") or "").strip()
     return fields
 
 
@@ -583,6 +594,9 @@ def _sp_fields_to_kwargs(sp_fields: dict) -> dict:
             result["planimetria_layout_id"], result["planimetria_x"], result["planimetria_y"] = punto
         else:
             result["planimetria_layout_id"] = result["planimetria_x"] = result["planimetria_y"] = None
+    if "FornitoreId" in sp_fields:
+        fid = str(sp_fields.get("FornitoreId") or "")
+        result["fornitore_id"] = int(fid) if fid.isdigit() else None
     if "PlanimetriaAreaId" in sp_fields:
         area_id = sp_fields.get("PlanimetriaAreaId")
         try:
@@ -596,7 +610,7 @@ def _sp_fields_to_kwargs(sp_fields: dict) -> dict:
 def _fetch_items_local(*, archiviate: bool = False) -> list[dict]:
     qs = RilevazioneIncidente.tutte.filter(archiviata_il__isnull=False) if archiviate else RilevazioneIncidente.objects.all()
     # Area e punto della planimetria in una sola query, non riga per riga (audit P7).
-    qs = qs.select_related("planimetria_area", "planimetria_layout")
+    qs = qs.select_related("planimetria_area", "planimetria_layout", "fornitore")
     items = []
     for inst in qs:
         items.append({"id": str(inst.pk), "fields": inst.as_sp_fields()})
@@ -819,6 +833,7 @@ def nuovo(request):
         "planimetria_aree": _planimetria_area_options(),
         "planimetria_layouts": _planimetria_layout_options(),
         "persone_coinvolte_choices": PERSONE_COINVOLTE_CHOICES,
+        "fornitori_hse": _fornitori_options(),
         "error": error,
         "form_data": form_data,
         "nome_utente": name,
@@ -1089,6 +1104,7 @@ def modifica(request, sp_id):
         "planimetria_aree": _planimetria_area_options(),
         "planimetria_layouts": _planimetria_layout_options(),
         "persone_coinvolte_choices": PERSONE_COINVOLTE_CHOICES,
+        "fornitori_hse": _fornitori_options(),
         "approvazione_rls_choices": APPROVAZIONE_RLS_CHOICES,
     })
 

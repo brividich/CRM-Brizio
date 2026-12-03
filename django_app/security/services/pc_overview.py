@@ -72,9 +72,19 @@ def pc_overview(name, days=90):
         "rete": _rete(name, hub_asset),
         "intune": intune,
         "assets": assets,
+        "confronto": _confronto(name, assets, backup, intune),
         "cve_all": cve_impacts,
         "open_vulns_all": open_vulns,
     }
+
+
+def _confronto(name, assets, backup, intune):
+    try:
+        from security.services.identita import confronto_pc
+
+        return confronto_pc(name, sec_assets=assets, backup=backup, intune=intune)
+    except Exception:  # noqa: BLE001 - il confronto è un di più: la scheda si apre lo stesso
+        return None
 
 
 PATCH_IN_SCHEDA = 25

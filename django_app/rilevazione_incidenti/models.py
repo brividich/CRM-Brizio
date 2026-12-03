@@ -51,6 +51,14 @@ class RilevazioneIncidente(models.Model):
         related_name="rilevazioni_incidenti",
         help_text="Asset coinvolto nell'evento (opzionale)",
     )
+    fornitore = models.ForeignKey(
+        "anagrafica.Fornitore",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="rilevazioni_hse",
+        help_text="Ditta esterna coinvolta nell'evento (opzionale): compare nella scheda del fornitore",
+    )
     planimetria_area = models.ForeignKey(
         "assets.PlantLayoutArea",
         on_delete=models.SET_NULL,
@@ -153,6 +161,8 @@ class RilevazioneIncidente(models.Model):
             "Tipologia_scheda": self.tipologia_scheda,
             "Tipo_evento": self.tipo_evento,
             "Tipo_evento_label": self.get_tipo_evento_display(),
+            "FornitoreId": self.fornitore_id or "",
+            "FornitoreNome": self.fornitore.ragione_sociale if self.fornitore_id else "",
             "PlanimetriaAreaId": self.planimetria_area_id or "",
             "PlanimetriaAreaNome": self.planimetria_area.name if self.planimetria_area_id else "",
             "PlanimetriaPunto": self.planimetria_punto,

@@ -686,3 +686,53 @@ def segnala(ora=None) -> dict:
             resolve_alert(alert, "Controllo del Registro identità tornato a posto", rule_code=EVENT_TYPE)
             chiusi += 1
     return {"eventi": nuovi, "chiusi": chiusi, "aperti": len(attivi)}
+
+
+def persona_da_nome(nome: str):
+    """(id, nome) della persona dell'anagrafica con questo nome e cognome (in qualunque ordine), o None se nessuna o più di una."""
+    from core.legacy_models import AnagraficaDipendente
+
+    parole = sorted(_nome_ditta(nome).split()) if nome else []
+    if len(parole) < 2:
+        return None
+    trovati = [p for p in AnagraficaDipendente.objects.only("id", "nome", "cognome", "aliasusername")
+               if sorted(_nome_ditta(f"{p.nome or ''} {p.cognome or ''}").split()) == parole]
+    return (trovati[0].pk, str(trovati[0])) if len(trovati) == 1 else None
+
+
+def confronto_pc(nome_pc: str, *, sec_assets=(), backup=None, intune=None) -> dict:
+    """Scheda PC: asset del registro e utente secondo ogni fonte, con i disaccordi.
+
+    Asset: collegamento del SOC (``SecurityAsset.hub_asset``), backup, Intune. Utente: utente principale di
+    Intune (UPN → titolare nel Registro identità), assegnatario dell'asset (nome → anagrafica).
+    """
+    from security.models import IdentitaAccount as I
+
+    fonti_asset = []
+    for a in sec_assets:
+        if getattr(a, "hub_asset_id", None):
+            fonti_asset.append(("SOC", a.hub_asset))
+    if backup and backup.get("asset"):
+        fonti_asset.append(("Backup", backup["asset"]))
+    if intune is not None and intune.asset_id:
+        fonti_asset.append(("Intune", intune.asset))
+    diversi = {a.pk for _, a in fonti_asset}
+    asset = fonti_asset[0][1] if fonti_asset else None
+
+    utenti = []
+    if intune is not None and (intune.utente_upn or intune.utente_nome):
+        r = titolare_di(I.TIPO_M365, intune.utente_upn) if intune.utente_upn else None
+        pid = r.anagrafica_id if r is not None and r.titolare == I.TITOLARE_PERSONA else None
+        utenti.append({"fonte": "Intune (utente principale)", "nome": intune.utente_nome or intune.utente_upn,
+                       "account": intune.utente_upn, "persona_id": pid, "persona": r.titolare_testo if pid else ""})
+    if asset is not None and asset.assignment_to:
+        trovata = persona_da_nome(asset.assignment_to)
+        utenti.append({"fonte": "Assegnatario dell'asset", "nome": asset.assignment_to, "account": "",
+                       "persona_id": trovata[0] if trovata else None, "persona": trovata[1] if trovata else ""})
+    persone = {u["persona_id"] for u in utenti if u["persona_id"]}
+    nomi = {_nome_ditta(u["persona"] or u["nome"]) for u in utenti}
+    disaccordo = len(utenti) > 1 and (len(persone) > 1 or (not persone and len(nomi) > 1)
+                                      or (len(persone) == 1 and any(not u["persona_id"] for u in utenti) and len(nomi) > 1))
+    proposta = next((u for u in utenti if u["fonte"].startswith("Intune") and u["persona_id"]), None)
+    return {"fonti_asset": fonti_asset, "asset_diversi": len(diversi) > 1, "utenti": utenti,
+            "utenti_diversi": disaccordo, "asset": asset, "proposta": proposta if disaccordo else None}

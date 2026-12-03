@@ -6,6 +6,7 @@ from django.contrib.auth import get_user_model
 from django.db.models import Count, Q
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
@@ -152,8 +153,45 @@ def case_detail(request, pk):
             "closed_statuses": CLOSED_CASE_STATUSES,
             "users": _assignable_users(),
             "book": book,
+            **_delega_ctx(case),
         },
     )
+
+
+def _delega_ctx(case) -> dict:
+    """Ditte proposte per «Delega al fornitore» (solo finché il ticket non è già delegato)."""
+    if case.ticket_hub_id:
+        return {"ticket_hub": case.ticket_hub}
+    try:
+        from security.services.delega_fornitore import fornitori_proposti
+
+        elenco, supporto = fornitori_proposti()
+        return {"ticket_hub": None, "fornitori_delega": elenco, "fornitore_supporto": supporto}
+    except Exception:  # noqa: BLE001 - modulo fornitori assente: niente delega
+        return {"ticket_hub": None, "fornitori_delega": []}
+
+
+@require_POST
+def case_delega_fornitore(request, pk):
+    """Crea il ticket HUB per la ditta esterna e lo collega a questo ticket SOC."""
+    from anagrafica.models import Fornitore
+    from core.audit import log_action
+    from security.services.delega_fornitore import delega
+
+    case = get_object_or_404(SecurityRemediationTicket, pk=pk)
+    fornitore = Fornitore.objects.filter(pk=request.POST.get("fornitore_id") or 0, is_active=True).first()         if str(request.POST.get("fornitore_id", "")).isdigit() else None
+    if fornitore is None:
+        messages.error(request, "Scegli la ditta a cui delegare il lavoro.")
+        return redirect("security:case_detail", pk=case.pk)
+    ticket = delega(case, fornitore, request.user, nota=request.POST.get("nota", "").strip()[:1000],
+                    url_soc=request.build_absolute_uri(reverse("security:case_detail", args=[case.pk])))
+    try:
+        log_action(request, "soc_ticket_delegato", "security", {"ticket_soc": case.pk, "ticket_hub": ticket.numero_ticket,
+                                                                 "fornitore": fornitore.ragione_sociale}, oggetto=case)
+    except Exception:  # noqa: BLE001 - l'audit non blocca
+        pass
+    messages.success(request, f"Ticket {ticket.numero_ticket} aperto per {fornitore.ragione_sociale} e collegato a questo ticket.")
+    return redirect("security:case_detail", pk=case.pk)
 
 
 @require_POST
