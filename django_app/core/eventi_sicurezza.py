@@ -60,6 +60,12 @@ CATALOGO: tuple[TipoEvento, ...] = (
     TipoEvento("rete_dispositivo_nuovo", "Dispositivo sconosciuto nuovo in rete", "warning", True,
                "Un MAC mai visto prima ha preso un indirizzo dal DHCP e nessun asset del registro lo spiega "
                "(Asset › Indirizzi IP). Esclusi i MAC privati dei telefoni; al massimo 10 per lettura, uno per MAC."),
+    TipoEvento("rete_mac_doppio", "Stesso MAC su due porte degli switch", "warning", True,
+               "Lo stesso MAC compare su due porte d'accesso (1-3 MAC) nella stessa lettura della tabella MAC: "
+               "MAC copiato o cavo doppio (SOC › Rete e VPN › In rete adesso). Uno per MAC, al massimo 10 per lettura."),
+    TipoEvento("rete_vlan_fuori_posto", "Dispositivo nella VLAN sbagliata", "warning", True,
+               "Un dispositivo è in una VLAN diversa da quella prevista per il suo tipo (SOC › Rete e VPN › VLAN, "
+               "«Dove deve stare ogni tipo»). Uno per dispositivo e VLAN, al massimo 10 per lettura."),
 )
 TIPI: dict[str, TipoEvento] = {t.codice: t for t in CATALOGO}
 

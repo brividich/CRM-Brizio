@@ -168,7 +168,7 @@ GUIDA = {
         },
         {
             "sintomo": "La scheda dello switch non dice chi è collegato alle porte",
-            "perche": "la tabella MAC si legge ogni notte alle 05:30 solo dagli apparati di categoria «Rete» attivi e raggiungibili.",
+            "perche": "la tabella MAC si legge ogni 15 minuti dalle 6 alle 20 (lunedì-sabato) solo dagli apparati di categoria «Rete» attivi e raggiungibili.",
             "fare": [
                 "Controlla che lo switch sia di categoria «Rete» e risponda via SNMP.",
                 "L'interruttore è nel SOC: «Impostazioni» → «Apparati di rete» → «Leggi la tabella MAC degli switch». A mano: manage.py soc_api_sync --solo switch.",

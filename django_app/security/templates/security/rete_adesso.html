@@ -1,0 +1,65 @@
+{% extends "security/_base_soc.html" %}
+
+{% block title %}In rete adesso | Security Center AI{% endblock %}
+{% block page_marker %}Dispositivi{% endblock %}
+{% block page_title %}In rete adesso{% endblock %}
+
+{% block soc_content %}
+{% include "assets/partials/rete_stile.html" %}
+<section class="ri-page">
+  <div class="ri-card">
+    <p class="ri-note">Chi è collegato alle porte degli switch e cosa è cambiato oggi. Fonte: tabella MAC degli switch, letta {{ cadenza }}{% if ultima %} (ultima {{ ultima|date:"d/m/Y H:i" }}){% else %}: non ancora letta (interruttore in Impostazioni › Avvisi e automatismi › Apparati di rete){% endif %}. Contano solo le porte d'accesso (al massimo 3 MAC): quelle verso altri switch o access point non dicono dove sta un dispositivo. «Spariti» = macchine, telecamere, stampanti e altri dispositivi sempre accesi non visti da più di {{ ore_sparito }} ore; i PC non contano perché la sera si spengono.</p>
+    {% if prima_lettura_oggi %}<p class="ri-warn">La prima lettura degli switch è di oggi: i «Nuovi oggi» si contano da domani.</p>{% endif %}
+  </div>
+
+  <div class="ri-kpis">
+    {% for k in kpi %}
+      <div class="ri-kpi{% if k.tono %} ri-kpi--{{ k.tono }}{% endif %}{% if not k.n %} is-zero{% endif %}">
+        <span class="ri-kpi-n">{{ k.n }}</span><span class="ri-kpi-l">{{ k.label }}</span><small>{{ k.testo }}</small>
+      </div>
+    {% endfor %}
+  </div>
+
+  <div class="nx-split">
+    <div class="ri-card">
+      <h2 class="ri-section-title">Cosa è cambiato oggi</h2>
+      <div class="ri-table-wrap"><table class="ri-table" data-fm-table-skip="1">
+        <thead><tr><th>Ora</th><th>Cosa</th><th>Dispositivo</th><th>Dove</th></tr></thead>
+        <tbody>
+        {% for e in eventi %}
+          <tr{% if e.tono == "danger" %} class="ri-alert"{% endif %}>
+            <td class="ri-mono">{{ e.ora|date:"H:i" }}</td>
+            <td><span class="ri-tag ri-tag--{{ e.tono }}">{{ e.cosa }}</span></td>
+            <td>{% include "security/partials/rete_dispositivo.html" with d=e.d %}</td>
+            <td>{{ e.dove }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="4" class="ri-meta">{% if ultima %}Niente di nuovo oggi: nessun dispositivo nuovo, spostato, doppio o sparito.{% else %}La tabella MAC degli switch non è ancora stata letta.{% endif %}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      {% if eventi_tot > max_eventi %}<p class="ri-note ri-legend">Le {{ max_eventi }} più recenti su {{ eventi_tot }}.</p>{% endif %}
+    </div>
+
+    <div class="ri-card">
+      <h2 class="ri-section-title">Switch</h2>
+      <div class="ri-table-wrap"><table class="ri-table" data-fm-table-skip="1">
+        <thead><tr><th>Switch</th><th>Porte con un dispositivo</th><th>VLAN</th><th>Sconosciuti</th></tr></thead>
+        <tbody>
+        {% for s in switch %}
+          <tr>
+            <td><a href="{% url 'contatori:snmp_dispositivo' s.disp.pk %}"><strong>{{ s.disp.nome }}</strong></a><br><span class="ri-meta">{% if s.letto %}letto {{ s.letto|date:"d/m H:i" }}{% else %}tabella MAC non letta{% endif %}</span></td>
+            <td>{% if s.perc is not None %}<div class="nx-bar" title="{{ s.porte }} porte su {{ s.totali }}"><span style="width:{{ s.perc }}%"></span></div><span class="ri-meta">{{ s.porte }} su {{ s.totali }}</span>{% else %}{{ s.porte }}<br><span class="ri-meta">porte totali non indicate</span>{% endif %}</td>
+            <td>{% for v in s.vlan %}<span class="ri-tag ri-tag--muted">{{ v }}{% for n, nome in nomi_vlan.items %}{% if n == v %} {{ nome }}{% endif %}{% endfor %}</span> {% empty %}<span class="ri-meta">—</span>{% endfor %}</td>
+            <td><span class="ri-tag {% if s.sconosciuti %}ri-tag--danger{% else %}ri-tag--ok{% endif %}">{{ s.sconosciuti }}</span></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="4" class="ri-meta">Nessuno switch: gli apparati di categoria «Rete» si aggiungono in Contatori IT › Monitor SNMP.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      <p class="ri-note ri-legend">Le porte totali vengono dalla scheda dello switch (pannello frontale); «Sconosciuti» = nessun asset né nome noto.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}

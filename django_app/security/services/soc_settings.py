@@ -426,7 +426,8 @@ SECTIONS = [
             Option("apparati.irraggiungibile.controlli", 2, "Controlli senza risposta",
                    "Quante interrogazioni consecutive fallite fanno una caduta.", "int", min_value=1, max_value=12, unit="controlli"),
             Option("apparati.tabella_mac.attivo", True, "Leggi la tabella MAC degli switch",
-                   "Ogni notte alle 05:30 legge (solo lettura) su quale porta di ogni switch «Rete» sta ogni MAC: la scheda del PC "
+                   "Ogni 15 minuti dalle 6 alle 20 (lunedì-sabato) legge (solo lettura) su quale porta di ogni switch «Rete» sta ogni MAC: "
+                   "SOC › Rete e VPN (In rete adesso, Macchine e IoT, VLAN), la scheda del PC "
                    "dice a quale switch e porta è collegato, la scheda dello switch quali PC ha sulle porte."),
         ],
     },

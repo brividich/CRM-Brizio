@@ -146,6 +146,46 @@ Quando un MAC **mai visto prima** prende un indirizzo dal DHCP e nessun asset lo
 
 L'alert si accende o spegne in **Impostazioni › Avvisi e automatismi**, sezione «Eventi di sicurezza del portale».
 
+### Che cos'è
+
+La colonna **Che cos'è** dice il tipo probabile di ogni dispositivo e da dove viene, in quest'ordine:
+
+1. **corretto a mano** con «Correggi» (vale per quel MAC in tutto il portale; «automatico» lo riporta al calcolo);
+2. **categoria dell'asset** collegato (PC, server, stampante, CNC, macchina di lavoro, TVCC, fonia); una macchina di un produttore di strumenti di misura diventa **Macchina di misura (CMM)**;
+3. **Intune** o **agente WatchGuard**: è un PC;
+4. **produttore del MAC**, dall'elenco IEEE tenuto nel portale (nessuna richiesta su internet): telecamere, macchine e PLC, CMM, lettori badge, telefoni IP, stampanti, apparati di rete, server e NAS, PC. HP e Apple non danno un tipo: fanno sia PC sia altro;
+5. **MAC privato**: telefono o tablet;
+6. altrimenti **Da riconoscere**.
+
+Sotto la ricerca, i pulsanti **Che cos'è** filtrano per tipo; il riquadro **Tipo da riconoscere** conta i dispositivi attivi senza indizi. «Correggi» lo può usare chi modifica gli asset o configura il SOC.
+
+## In rete adesso
+
+**Dispositivi › Rete e VPN › In rete adesso** dice chi è collegato alle porte degli switch e cosa è cambiato oggi. La fonte è la tabella MAC degli switch, letta **ogni 15 minuti dalle 6 alle 20, dal lunedì al sabato**; contano solo le **porte d'accesso** (al massimo 3 MAC), perché quelle verso altri switch o access point non dicono dove sta un dispositivo.
+
+- **Collegati ora**: dispositivi sulle porte d'accesso nell'ultima lettura di ogni switch.
+- **Nuovi oggi**: MAC mai visti prima di oggi (dal DHCP o dagli switch). Il giorno della prima lettura degli switch non si contano.
+- **Sconosciuti**: in rete ora, senza asset e senza nome DHCP o DNS.
+- **Hanno cambiato porta**: stesso dispositivo su una porta diversa dalla lettura precedente (non vale per i MAC doppi).
+- **Stesso MAC su due porte**: lo stesso MAC su due porte d'accesso nella stessa lettura, cioè MAC copiato o cavo doppio. Diventa l'evento SOC **Stesso MAC su due porte degli switch**, uno per MAC.
+- **Spariti**: dispositivi **sempre accesi** (macchine, CMM, telecamere, lettori, stampanti, telefoni IP, server, apparati di rete) non visti da più di **2 ore** e visti nell'ultima settimana. I PC e i telefoni non contano: la sera si spengono.
+
+Sotto ci sono **Cosa è cambiato oggi** (le 100 voci più recenti) e gli **Switch**: porte con un dispositivo su porte totali (dalla scheda dello switch), VLAN viste e sconosciuti.
+
+## Macchine e IoT
+
+**Dispositivi › Rete e VPN › Macchine e IoT** elenca macchine di produzione, macchine di misura (CMM), telecamere e lettori badge visti sugli switch negli ultimi **30 giorni** o dichiarati negli asset (punto rete o indirizzo collegato). Il tipo viene da «Che cos'è».
+
+Lo **Stato** dice, in ordine di gravità: **Stesso MAC su due porte**, **VLAN sbagliata** (con la VLAN prevista), **Non vista da …** (arancione se entro una settimana), **Mai vista sugli switch**, **In rete**. Le righe da guardare stanno in cima; il filtro **Da guardare** comprende anche le macchine **non censite**, che hanno il pulsante **Crea asset**.
+
+## VLAN
+
+**Dispositivi › Rete e VPN › VLAN** mostra ogni VLAN con i dispositivi collegati adesso, divisi per tipo, e quelli **fuori posto**: di un tipo che dovrebbe stare in un'altra VLAN, per esempio un PC nella rete delle macchine.
+
+In **Dove deve stare ogni tipo** chi configura il SOC scrive per ogni tipo le **VLAN previste** (più numeri separati da virgola; vuoto = nessun controllo) e i **nomi delle VLAN** (una riga per VLAN, `13 = Produzione`). Senza regole la pagina non giudica. Un dispositivo fuori posto diventa l'evento SOC **Dispositivo nella VLAN sbagliata** alla lettura degli switch, uno per dispositivo e VLAN e al massimo 10 per lettura.
+
+Il portale **vede e segnala, non blocca**: per spostare o isolare un dispositivo in automatico serve un NAC con 802.1X/RADIUS sugli switch.
+
 ## Stato elaborazione
 
 **Elaborazione** (voce **Impostazioni**) dice se i dati stanno arrivando. Il SOC lavora da solo: ogni 15 minuti legge le caselle mail, riconosce i report, applica le regole e calcola i KPI. Di solito non c'è niente da premere.

@@ -314,6 +314,10 @@ GUIDA = {
                     "«Da collegare»: il portale propone l'asset (con il motivo); premi «Conferma» sulla riga. «Scollega» lo stacca.",
                     "«Senza antivirus»: WatchGuard lo vede senza agente, o è un PC del registro assente da WatchGuard e Defender.",
                     "La colonna «Switch» dice switch, porta e VLAN dove si vede il MAC: serve a trovare fisicamente un dispositivo.",
+                    "La colonna «Che cos'è» dice il tipo probabile (PC, stampante, macchina, telecamera, telefono…) e da dove viene: "
+                    "categoria dell'asset, Intune o WatchGuard, produttore del MAC (elenco IEEE nel portale) o MAC privato. "
+                    "I pulsanti «Che cos'è» sotto la ricerca filtrano per tipo; il riquadro «Tipo da riconoscere» conta quelli senza indizi. "
+                    "«Correggi» cambia il tipo a mano per quel MAC (chi modifica gli asset o configura il SOC); «automatico» lo riporta al calcolo.",
                 ]),
                 ("p", "Il riconoscimento usa il MAC del punto rete dell'asset, i MAC di Intune e WatchGuard, l'IP e il nome (anche se lo "
                       "stesso nome è già collegato in Intune, WatchGuard o nel SOC). Un indirizzo collegato compare nella riga «Visto da» "

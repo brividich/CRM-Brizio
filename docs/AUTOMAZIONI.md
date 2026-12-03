@@ -4,7 +4,7 @@
 > Fonte unica: `django_app/automazioni/schedules.py`. **Non modificare a mano**:
 > si rigenera identico a ogni aggiunta di un'automazione (e a ogni deploy via `setup_q_schedules`).
 
-**Totale automazioni disponibili:** 128
+**Totale automazioni disponibili:** 129
 
 Ogni automazione è un task periodico gestito da django-q2 e può essere **disattivata** dalla Centrale di comando (Monitoring → ScheduleControl) senza toccare il codice.
 
@@ -572,7 +572,7 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 
 ### `contatori_tabella_mac`
 
-- **Quando gira:** ogni giorno, alle 05:30
+- **Quando gira:** da lun a sab, (*/15 6-20)
 - **Task eseguito:** `contatori.tasks.run_tabella_mac`
 - **Cosa fa:** CONTATORI — tabella MAC degli switch «Rete» (sola lettura): a quale porta è collegato ogni PC.
 
@@ -749,6 +749,12 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Quando gira:** ogni giorno, alle 06:50
 - **Task eseguito:** `security.tasks.dipendenze_portale_task`
 - **Cosa fa:** SOC — librerie Python del portale contro il database pubblico OSV (lo stesso di pip-audit): vulnerabilità nuove e risolte in Dispositivi › Librerie del portale, alert per libreria e versione. Spegnibile da /soc/impostazioni/; si vede in Letture automatiche e nel Battito del SOC.
+
+### `security_identita`
+
+- **Quando gira:** ogni giorno, alle 05:50
+- **Task eseguito:** `security.tasks.identita_task`
+- **Cosa fa:** SOC — Registro identità: di chi è ogni account (AD, Microsoft 365, VPN, portale, badge) e controlli (ex dipendenti con account in uso, fornitori senza contratto, VPN senza titolare). SOC › Persone › Account e titolari.
 
 ### `security_manutenzione`
 

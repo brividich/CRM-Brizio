@@ -1,0 +1,3 @@
+{% comment %}Nome, MAC e «Che cos'è» di un dispositivo di rete (d = una voce di rete_presenze.stato_dispositivi).{% endcomment %}
+{% if d.asset %}<a href="{% url 'assets:asset_view' d.asset.pk %}"><strong>{{ d.nome }}</strong></a>{% elif d.nome %}<strong>{{ d.nome }}</strong>{% else %}<strong class="ri-mono">{{ d.mac }}</strong>{% endif %}
+<br><span class="ri-meta">{{ d.etichetta }}{% if d.nome %} · <span class="ri-mono">{{ d.mac }}</span>{% endif %}{% if d.produttore %} · {{ d.produttore|truncatechars:30 }}{% endif %}</span>

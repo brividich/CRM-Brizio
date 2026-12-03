@@ -742,6 +742,68 @@ def rete_indirizzi(request):
     })
 
 
+def _rete_contesto(request) -> dict:
+    """Comune alle pagine di Rete e VPN: chi può correggere «Che cos'è» e le regole delle VLAN."""
+    from assets import views_rete
+    from assets.services.rete_presenze import TIPI
+
+    return {
+        "puo_correggere_tipo": views_rete.puo_correggere_tipo(request),
+        "puo_regole_vlan": can_manage_security_config(request.user),
+        "tipi_scelta": [(c, e) for c, (e, _acceso) in TIPI.items()],
+    }
+
+
+def rete_adesso(request):
+    """In rete adesso: chi è sulle porte degli switch, cosa è cambiato oggi (``assets.services.rete_presenze``)."""
+    if not can_view_security_center(request.user):
+        return _denied(request)
+    from assets import views_rete
+    from assets.services.rete_presenze import pagina_adesso
+
+    if request.method == "POST":
+        views_rete.azione_riga(request)
+        return redirect(request.get_full_path())
+    return render(request, "security/rete_adesso.html", {**pagina_adesso(), **_rete_contesto(request)})
+
+
+def rete_macchine(request):
+    """Macchine e IoT: CNC, CMM, telecamere e lettori in rete, spariti, nella VLAN sbagliata o non censiti."""
+    if not can_view_security_center(request.user):
+        return _denied(request)
+    from assets import views_rete
+    from assets.services.rete_presenze import pagina_macchine
+
+    if request.method == "POST":
+        views_rete.azione_riga(request)
+        return redirect(request.get_full_path())
+    data = pagina_macchine((request.GET.get("f") or "tutte")[:20])
+    return render(request, "security/rete_macchine.html", {
+        **data, **_rete_contesto(request), "puo_creare_asset": views_rete._puo_creare_asset(request)})
+
+
+def rete_vlan(request):
+    """VLAN: cosa c'è in ogni VLAN, dispositivi fuori posto e «Dove deve stare ogni tipo»."""
+    if not can_view_security_center(request.user):
+        return _denied(request)
+    from assets.services import rete_presenze
+
+    if request.method == "POST":
+        if not can_manage_security_config(request.user):
+            messages.error(request, "Solo chi configura il SOC può cambiare le VLAN previste.")
+            return redirect("security:rete_vlan")
+        errori = rete_presenze.salva_regole_vlan(request.POST, request.user)
+        if errori:
+            messages.error(request, " ".join(errori))
+        else:
+            from core.audit import log_action
+
+            log_action(request, "rete_vlan_regole", "security", rete_presenze.regole_vlan())
+            messages.success(request, "VLAN previste salvate: i fuori posto si ricalcolano subito, le segnalazioni alla prossima lettura degli switch.")
+        return redirect(reverse("security:rete_vlan") + "#regole")
+    return render(request, "security/rete_vlan.html", {**rete_presenze.pagina_vlan(), **_rete_contesto(request)})
+
+
 @require_POST
 def watchguard_patch_ai(request):
     """Spiegazione di una patch mancante dall'AI locale (con i problemi noti dal web se chiesti)."""

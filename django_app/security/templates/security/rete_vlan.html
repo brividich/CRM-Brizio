@@ -1,0 +1,59 @@
+{% extends "security/_base_soc.html" %}
+
+{% block title %}VLAN | Security Center AI{% endblock %}
+{% block page_marker %}Dispositivi{% endblock %}
+{% block page_title %}VLAN{% endblock %}
+
+{% block soc_content %}
+{% include "assets/partials/rete_stile.html" %}
+<section class="ri-page">
+  <div class="ri-card">
+    <p class="ri-note">Ogni VLAN con i dispositivi collegati adesso alle porte d'accesso degli switch e quelli <strong>fuori posto</strong>, cioè di un tipo che dovrebbe stare in un'altra VLAN. Il portale <strong>vede e segnala, non blocca</strong>: per spostare o isolare un dispositivo in automatico serve un NAC con 802.1X/RADIUS sugli switch. Switch letti {{ cadenza }}{% if ultima %} (ultima {{ ultima|date:"d/m/Y H:i" }}){% endif %}.</p>
+    {% if not regole.tipi %}<p class="ri-warn">Nessuna VLAN prevista: scrivila in «Dove deve stare ogni tipo» qui sotto per vedere i fuori posto.</p>{% endif %}
+  </div>
+
+  <div class="nx-grid">
+    {% for v in vlan %}
+      <div class="nx-vlan">
+        <h3 style="margin:0;font-size:15px">{% if v.numero is None %}VLAN non letta{% else %}VLAN {{ v.numero }}{% if v.nome %} · {{ v.nome }}{% endif %}{% endif %}</h3>
+        <span class="ri-kpi-n" style="font-size:22px">{{ v.n }}</span>
+        <span class="ri-meta">dispositivi collegati ora</span>
+        <div class="ri-pills">{% for etichetta, n in v.composizione %}<span class="ri-tag ri-tag--muted">{{ n }} · {{ etichetta }}</span>{% endfor %}</div>
+        <div class="nx-out">
+          {% for d in v.fuori %}
+            <div><span class="ri-tag ri-tag--danger">{{ d.etichetta }}</span> <strong>{% firstof d.nome d.mac %}</strong> <span class="ri-meta">{{ d.switch }} {{ d.porta }} → prevista VLAN {{ d.vlan_previste|join:", " }}</span></div>
+          {% empty %}
+            {% if regole.tipi %}<span class="ri-tag ri-tag--ok">Nessuno fuori posto</span>{% else %}<span class="ri-meta">Fuori posto: nessuna regola scritta</span>{% endif %}
+          {% endfor %}
+        </div>
+      </div>
+    {% empty %}
+      <div class="ri-card"><p class="ri-note">Nessuna VLAN: la tabella MAC degli switch non è ancora stata letta o gli switch non danno la VLAN (BRIDGE-MIB classico).</p></div>
+    {% endfor %}
+  </div>
+
+  <div class="ri-card" id="regole">
+    <h2 class="ri-section-title">Dove deve stare ogni tipo</h2>
+    {% if puo_regole_vlan %}<form method="post" class="nx-regole">{% csrf_token %}{% endif %}
+    <div class="ri-table-wrap"><table class="ri-table" data-fm-table-skip="1">
+      <thead><tr><th>Tipo di dispositivo</th><th>VLAN prevista</th><th>Ora fuori posto</th></tr></thead>
+      <tbody>
+      {% for t in tabella %}
+        <tr>
+          <td>{{ t.etichetta }}</td>
+          <td>{% if puo_regole_vlan %}<input type="text" name="vlan_{{ t.codice }}" value="{{ t.vlan|join:', ' }}" placeholder="nessun controllo" aria-label="VLAN prevista per {{ t.etichetta }}">{% elif t.vlan %}{% for n in t.vlan %}<span class="ri-tag ri-tag--muted">{{ n }}</span> {% endfor %}{% else %}<span class="ri-meta">nessun controllo</span>{% endif %}</td>
+          <td>{% if t.vlan %}<span class="ri-tag {% if t.fuori %}ri-tag--danger{% else %}ri-tag--ok{% endif %}">{{ t.fuori }}</span>{% else %}<span class="ri-meta">—</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% if puo_regole_vlan %}
+      <p style="margin:12px 0 4px"><label for="nomi_vlan"><strong>Nomi delle VLAN</strong></label> <span class="ri-meta">una per riga, numero = nome (es. 13 = Produzione)</span></p>
+      <textarea id="nomi_vlan" name="nomi_vlan">{{ nomi_testo }}</textarea>
+      <p style="margin-top:10px"><button class="ri-btn ri-btn--primary" type="submit">Salva</button></p>
+    </form>
+    {% endif %}
+    <p class="ri-note ri-legend">Più VLAN per tipo separate da virgola; vuoto = nessun controllo per quel tipo. Il tipo viene dalla categoria dell'asset, da Intune/WatchGuard o dal produttore del MAC (correggibile in Indirizzi IP e Macchine e IoT). Un dispositivo fuori posto diventa una segnalazione del SOC alla lettura degli switch: una per dispositivo e VLAN (interruttore in Impostazioni › Avvisi e automatismi).{% if not puo_regole_vlan %} Le VLAN previste le cambia chi configura il SOC.{% endif %}</p>
+  </div>
+</section>
+{% endblock %}
