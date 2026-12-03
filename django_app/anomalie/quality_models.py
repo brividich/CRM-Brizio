@@ -189,15 +189,6 @@ class AnomaliaSchedaQualita(models.Model):
     segnala_car = models.BooleanField(default=False)
     car_segnalati = models.CharField(max_length=500, blank=True, default="")
     car_segnalati_il = models.DateTimeField(null=True, blank=True)
-    # «Poi passa a» della decisione del capocommessa (anomalie/passa_a.py): a chi
-    # tocca l'anomalia dopo la sua scelta, nel formato di regole_carico
-    # («ruolo:car_op», «persona:42»). Vale finché l'avanzamento resta
-    # ``passa_a_avanzamento``; cambiato l'avanzamento, decide di nuovo la tabella.
-    passa_a = models.CharField(max_length=40, blank=True, default="")
-    passa_a_nome = models.CharField(max_length=200, blank=True, default="")
-    passa_a_avanzamento = models.CharField(max_length=100, blank=True, default="")
-    passa_a_il = models.DateTimeField(null=True, blank=True)
-    passa_a_da = models.CharField(max_length=200, blank=True, default="")
     # «Segnalato»: il capocommessa registra di aver già avvisato cliente / terzista
     # (a mano, fuori dal portale). Solo registro: nessuna mail di aggiornamento.
     segnalato_cliente_il = models.DateTimeField(null=True, blank=True)

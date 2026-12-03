@@ -2196,32 +2196,6 @@ def _salva_dove_pezzi_terzista(request, scheda, data: dict) -> None:
         _programma_mail_segnala_car(request, scheda, data, da_avvisare)
 
 
-def _salva_passa_a(request, scheda, data: dict, local_id) -> None:
-    """«Poi passa a» della decisione (anomalie/passa_a.py): solo chi modifica l'OP e
-    solo se il payload lo manda. Chi riceve l'anomalia è avvisato dopo il commit."""
-    if scheda is None or "passa_a" not in data:
-        return
-    if not _can_edit_anomalie_for_op(request, _safe_text(data.get("op_id"), 100)):
-        return
-    from anomalie import passa_a
-    from anomalie.qualita_views import _chi, _riga
-
-    row = _riga(int(local_id)) or {}
-    chi = _chi(request)
-    dest = passa_a.salva(scheda, data, avanzamento=str(row.get("avanzamento") or ""),
-                         chiusa=bool(row.get("chiudere")), chi=chi)
-    if not dest:
-        return
-    from anomalie.qualita_views import _timeline
-
-    _timeline(request, int(local_id), str(row.get("ex_op_nominativo") or "").strip(), "passa_a",
-              note=f"Passa a {passa_a.etichetta(dest, scheda.passa_a_nome)}", new=str(row.get("avanzamento") or ""))
-    nota = _safe_text(data.get("note"), 300) or ""
-    legacy = getattr(request, "legacy_user", None) or get_legacy_user(request.user)
-    io_id = int(legacy.id) if legacy else None
-    transaction.on_commit(lambda: passa_a.avvisa(local_id=int(local_id), dest=dest, chi=chi, nota=nota, escludi=io_id))
-
-
 def _programma_mail_segnala_car(request, scheda, data: dict, car: list[str]) -> None:
     """Mail «Segnala a CAR» dopo il commit del salvataggio (mai bloccante)."""
     from anomalie.automazioni_service import _etichetta_decisione, invia_segnalazione_car
@@ -2657,16 +2631,14 @@ def _segna_qualita_e_carico(request, rows: list[dict], raw_by_id: dict, op_title
     for r in rows:
         r.update({"avanzamento_qualita": "", "note_qualita": "", "qualita_da": "", "qualita_il": "",
                   "richieste_info": [], "in_carico_a_me": False, "ruoli_in_carico": [], "ruoli_risposta": [],
-                  "segnalato_car": None, "incaricati": {}, "puo_cambiare_incaricato": False,
-                  "passa_a": "", "passa_a_nome": "", "passa_a_da": ""})
+                  "segnalato_car": None, "incaricati": {}, "puo_cambiare_incaricato": False})
     ids = [int(r["local_id"]) for r in rows if r.get("local_id")]
     if not ids:
         return
     try:
         schede = {s["anomalia_id"]: s for s in AnomaliaSchedaQualita.objects.filter(anomalia_id__in=ids).values(
             "anomalia_id", "avanzamento_qualita", "note_qualita", "qualita_da", "qualita_il", "segnala_car",
-            "car_segnalati_il", "segnalato_cliente_ruolo", "segnalato_terzista_ruolo", "passa_a", "passa_a_nome",
-            "passa_a_avanzamento", "passa_a_da", "passa_a_il")}
+            "car_segnalati_il", "segnalato_cliente_ruolo", "segnalato_terzista_ruolo")}
         richieste: dict[int, list] = {}
         for q in AnomaliaRichiestaInfo.objects.filter(anomalia_id__in=ids):
             richieste.setdefault(q.anomalia_id, []).append({
@@ -2705,13 +2677,6 @@ def _segna_qualita_e_carico(request, rows: list[dict], raw_by_id: dict, op_title
                 "segnalare_cliente": raw.get("segnalare_cliente"), "aprire_rdc": raw.get("aprire_rdc"),
                 "avanzamento": raw.get("avanzamento")}
         r["ruoli_in_carico"] = sorted(dq.ruoli_in_carico(riga, info.get(aid)))
-        # «Poi passa a» del capocommessa, se vale ancora con l'avanzamento attuale.
-        from anomalie.passa_a import etichetta, scelta_attiva
-
-        scelta = scelta_attiva(riga, {"passa_a": sc.get("passa_a"), "passa_a_avanzamento": sc.get("passa_a_avanzamento")})
-        r["passa_a"] = scelta
-        r["passa_a_nome"] = etichetta(scelta, sc.get("passa_a_nome") or "") if scelta else ""
-        r["passa_a_da"] = (sc.get("passa_a_da") or "") if scelta else ""
         r["in_carico_a_me"] = dq.in_carico_a_me(io, riga, info.get(aid))
         r["incaricati"] = (info.get(aid) or {}).get("incaricati") or {}
         r["qualita_mia"] = inc.e_incaricato(info.get(aid), "qualita", io.get("legacy_id"))
@@ -2720,8 +2685,6 @@ def _segna_qualita_e_carico(request, rows: list[dict], raw_by_id: dict, op_title
             from anomalie.regole_carico import nomi_persone
 
             nomi = nomi_persone()
-            if r["passa_a"].startswith("persona:"):
-                nomi = {**nomi, r["passa_a"][8:]: r["passa_a_nome"]}
             r["persone_in_carico"] = {p: nomi.get(p) or f"utente {p}" for p in persone}
         r["puo_cambiare_incaricato"] = not raw.get("chiudere") and (
             cambia_su_op or inc.puo_cambiare_su_anomalia(request, info.get(aid)))
@@ -4475,7 +4438,6 @@ def api_salva(request):
             with transaction.atomic():
                 scheda = sync_da_anomalia(local_id)
                 _salva_dove_pezzi_terzista(request, scheda, data)
-                _salva_passa_a(request, scheda, data, local_id)
                 meta = AnomaliaSegnalazioneMeta.objects.filter(anomalia_id=local_id).first()
                 if meta is None and fase_segnalazione:
                     meta = AnomaliaSegnalazioneMeta.objects.create(anomalia_id=local_id, fase=fase_segnalazione)
@@ -5503,7 +5465,6 @@ _TIMELINE_ACTION_LABELS = {
     "richiedi_modifica": "Richiesta modifica",
     "visualizza": "Visualizzata",
     "incaricato": "Incaricato cambiato",
-    "passa_a": "Incarico passato (decisione del capocommessa)",
     "capo_op": "Capocommessa di tutto l'OP cambiato",
     "allegato": "Allegati aggiunti",
     "allegato_tolto": "Allegato tolto",
