@@ -48,6 +48,10 @@ def collegati(alert) -> dict:
         persona_id, persona_nome, origine_persona = riga.anagrafica_id, riga.titolare_testo, f"account {riga.chiave}"
     elif payload.get("anagrafica_id"):
         persona_id, persona_nome, origine_persona = payload["anagrafica_id"], payload.get("titolare") or payload.get("persona", ""), "segnalazione"
+    elif riga is not None and riga.titolare == IdentitaAccount.TITOLARE_FORNITORE:
+        # Account di una ditta: la persona è il suo tecnico, non chi usa di solito il PC.
+        persona_nome = riga.tecnico.nome if riga.tecnico_id else ""
+        origine_persona = f"tecnico della ditta, account {riga.chiave}" if persona_nome else ""
     elif intune is not None and intune.utente_upn:
         r = identita.titolare_di(IdentitaAccount.TIPO_M365, intune.utente_upn)
         if r is not None and r.titolare == IdentitaAccount.TITOLARE_PERSONA:

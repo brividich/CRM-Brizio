@@ -60,7 +60,8 @@ def _persone_scelta():
     """Persone dell'anagrafica per la scelta del titolare (nome e id), in ordine alfabetico."""
     from core.legacy_models import AnagraficaDipendente
 
-    out = [{"id": p.pk, "nome": str(p)} for p in AnagraficaDipendente.objects.all().only("id", "nome", "cognome", "aliasusername")]
+    out = [{"id": p.pk, "nome": f"{(p.cognome or '').strip().title()} {(p.nome or '').strip().title()}".strip() or str(p)}
+           for p in AnagraficaDipendente.objects.all().only("id", "nome", "cognome", "aliasusername")]
     return sorted(out, key=lambda p: p["nome"].casefold())
 
 

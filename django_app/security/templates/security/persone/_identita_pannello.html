@@ -1,6 +1,6 @@
 {% if persona %}
 <header class="pv-head">
-  <h2>{{ persona }}</h2>
+  <h2>{{ persona.nome|title }} {{ persona.cognome|title }}</h2>
   <p class="pv-sub">Dipendente{% if persona.reparto %} · {{ persona.reparto }}{% endif %}{% if cessato_il %} · <strong>cessato il {{ cessato_il|date:"d/m/Y" }}</strong>{% endif %}</p>
 </header>
 {% elif fornitore %}
@@ -61,8 +61,7 @@
     <select name="titolare">{% for v, l in titolari %}<option value="{{ v }}"{% if riga.titolare == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
   </label>
   <label class="sec-small">Dipendente
-    <input name="anagrafica_id" list="identita-persone-{{ riga.pk }}" placeholder="id o scegli dall'elenco" value="{{ riga.anagrafica_id|default:'' }}">
-    <datalist id="identita-persone-{{ riga.pk }}">{% for p in persone %}<option value="{{ p.id }}">{{ p.nome }}</option>{% endfor %}</datalist>
+    <select name="anagrafica_id"><option value="">—</option>{% for p in persone %}<option value="{{ p.id }}"{% if riga.anagrafica_id == p.id %} selected{% endif %}>{{ p.nome }}</option>{% endfor %}</select>
   </label>
   <label class="sec-small">Fornitore
     <select name="fornitore_id"><option value="">—</option>{% for f in fornitori %}<option value="{{ f.pk }}"{% if riga.fornitore_id == f.pk %} selected{% endif %}>{{ f.ragione_sociale }}</option>{% endfor %}</select>

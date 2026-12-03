@@ -493,7 +493,7 @@ def pc_assegna_utente(request):
         messages.error(request, "Persona non trovata.")
         return redirect(f"{reverse('security:pc_detail')}?nome={quote(nome_pc)}")
     prima = asset.assignment_to
-    asset.assignment_to = str(persona)[:200]
+    asset.assignment_to = (f"{(persona.nome or '').strip().title()} {(persona.cognome or '').strip().title()}".strip() or str(persona))[:200]
     if persona.utente_id:
         asset.assigned_legacy_user_id = persona.utente_id
     asset.save(update_fields=["assignment_to", "assigned_legacy_user_id", "updated_at"])

@@ -697,7 +697,10 @@ def persona_da_nome(nome: str):
         return None
     trovati = [p for p in AnagraficaDipendente.objects.only("id", "nome", "cognome", "aliasusername")
                if sorted(_nome_ditta(f"{p.nome or ''} {p.cognome or ''}").split()) == parole]
-    return (trovati[0].pk, str(trovati[0])) if len(trovati) == 1 else None
+    if len(trovati) != 1:
+        return None
+    p = trovati[0]
+    return p.pk, f"{(p.nome or '').strip().title()} {(p.cognome or '').strip().title()}".strip() or str(p)
 
 
 def confronto_pc(nome_pc: str, *, sec_assets=(), backup=None, intune=None) -> dict:
