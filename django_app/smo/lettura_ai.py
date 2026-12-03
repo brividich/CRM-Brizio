@@ -204,12 +204,16 @@ def leggi_una(s: SmoCartacea) -> SmoCartacea:
         s.proposta = normalizza(_chiedi(_immagini(p)))
         s.proposta_errore = ""
         s.testo_ai = testo_ricerca(s.proposta)
+        from .trascrizione import aperta_sulla_carta
+
+        s.aperta_carta = aperta_sulla_carta(s.proposta)
     except ServerNonRaggiungibile:
         raise
     except Exception as e:  # file illeggibile, JSON non valido: si segna e si va avanti
         logger.warning("SMO cartacea %s: lettura AI non riuscita", s.pk, exc_info=True)
         s.proposta, s.proposta_errore, s.testo_ai = {}, f"{type(e).__name__}: {e}"[:500], ""
-    s.save(update_fields=["proposta", "proposta_modello", "proposta_il", "proposta_errore", "testo_ai"])
+        s.aperta_carta = False
+    s.save(update_fields=["proposta", "proposta_modello", "proposta_il", "proposta_errore", "testo_ai", "aperta_carta"])
     return s
 
 

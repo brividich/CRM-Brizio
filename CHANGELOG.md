@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SMO: trascrizione delle cartacee, prima le aperte, doppioni e controlli
+- «Da trascrivere» prima le aperte sulla carta (`SmoCartacea.aperta_carta`, mig. `smo` 0009; `smo/trascrizione.py` `aperta_sulla_carta`/`stato_proposto`, `prossima`; `smo/lettura_ai.py`, `smo/archivio.py`, `smo/views.py` `archivio`): Rev. 3 senza firma del CQU secondo l'AI, filtro «Solo aperte sulla carta».
+- Etichette nell'elenco (`smo/templates/smo/archivio.html`, `smo.css`, `_head.html` v=20261203t): «possibile doppione (N file)» per stesso P/N e programma, «l'AI non ha letto quasi niente» (`quasi_vuota`).
+- Trascrivi (`smo/trascrizione.py` `iniziali`, `discordanze`; `trascrivi.html`): date dell'esecutore o del CQU prima di quella del redattore e programma non presente nel nome del file in arancione («da controllare»); avviso sul programma solo oltre 3 caratteri e se nessuno contiene l'altro (198 avvisi su 279 erano R0 letto P0/RO).
+- Guida in-app (`smo/guida.py`), Centro guide (`core/guide_moduli/contenuti/smo.py`), `docs/moduli/smo.md`, test in `smo/tests.py`.
+
 ### SOC › Account e titolari: alert del registro gestibili, «Non segnalare più», utenti del portale senza accessi
 - `security/services/identita.py`: alert del controllo fornitori **uno per ditta** (`CONTROLLI_PER_DITTA`, payload con `account_elenco`); `segnala` rispetta le chiusure a mano (risolto, non rilevante, rischio accettato, falso positivo) finché il problema resta lo stesso e riapre solo dopo che è sparito (`FINE_EPISODIO` nel `decision_trace`); `riallinea()` chiude subito gli alert superati dopo una scelta a mano; «Non segnalare più» (`non_segnalare`, `silenzi_attivi`) come soppressione del SOC (`event_type` `identita_controllo`, motivo, scadenza facoltativa, revoca con motivo) che chiude l'alert aperto come «Rischio accettato»; nuovo controllo `portale_inattivi` (attivi senza accessi da N giorni o mai entrati, esclusi i creati da meno); `alert_delle_righe` per la colonna Alert.
 - `security/services/soc_settings.py`: `identita.portale_inattivi_giorni` (90) e testo del gruppo Registro identità.
