@@ -804,6 +804,15 @@ def _evaluate_entra_accesso(event):
     _alert_da_evento(event, title, event.severity, trace)
 
 
+def _evaluate_pc_ciclo_vita(event):
+    """Controllo del ciclo di vita dei PC (``services.ciclo_vita_pc``): un alert per PC e controllo, già filtrato
+    dagli interruttori di /soc/impostazioni/ (Ciclo di vita dei PC)."""
+    payload = event.payload or {}
+    trace = {"decision": "alert", "rule": f"Ciclo di vita PC: {payload.get('controllo')} => alert",
+             "pc": payload.get("pc"), "dettaglio": payload.get("dettaglio")}
+    _alert_da_evento(event, payload.get("titolo") or "Ciclo di vita PC", event.severity, trace)
+
+
 def _evaluate_registro_log(event):
     """Evento del Registro accessi (``registro_log.ciclo``): un alert per evento, già filtrato dagli interruttori."""
     payload = event.payload or {}
@@ -1250,6 +1259,7 @@ _HANDLERS = {
     "identita_controllo": _evaluate_identita_controllo,
     "entra_accesso": _evaluate_entra_accesso,
     "registro_log": _evaluate_registro_log,
+    "pc_ciclo_vita": _evaluate_pc_ciclo_vita,
     "apparato_irraggiungibile": _evaluate_apparato_irraggiungibile,
     "apparato_raggiungibile": _evaluate_apparato_raggiungibile,
     "backup_repository_space": _evaluate_backup_repository_space,

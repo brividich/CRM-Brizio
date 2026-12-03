@@ -1,0 +1,231 @@
+"""SOC › Dispositivi › Ciclo di vita: dismissioni con prova, dotazione minima, anomalie d'inventario
+(``services.ciclo_vita_pc``, IDOR CN 02 «Dismissione e acquisizione nuovo Hardware»).
+
+Lettura per chi vede il Security Center; le azioni per chi configura il SOC e, quando toccano un asset del
+registro, può modificarlo. Ogni azione resta nell'audit del portale (azioni ``soc_ciclo_vita_*``).
+"""
+from __future__ import annotations
+
+import logging
+from datetime import date
+
+from django.contrib import messages
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.utils import timezone
+
+from .permissions import can_view_security_center
+from .services import ciclo_vita_pc as svc
+from .services.configuration import can_manage_security_config
+
+logger = logging.getLogger(__name__)
+
+
+def _denied(request):
+    from security.views import _security_center_denied
+
+    return _security_center_denied(request)
+
+
+def _audit(request, azione: str, dettagli: dict, oggetto=None) -> None:
+    from core.audit import log_action
+
+    try:
+        log_action(request, azione, "security", dettagli, oggetto=oggetto)
+    except Exception:  # noqa: BLE001 - l'azione è fatta, l'audit non la annulla
+        logger.exception("Audit %s non scritto", azione)
+
+
+def _asset(request, campo="asset_id"):
+    from assets.models import Asset
+
+    v = str(request.POST.get(campo, ""))
+    return Asset.objects.filter(pk=int(v)).first() if v.isdigit() else None
+
+
+def _data_opzionale(valore: str):
+    valore = (valore or "").strip()
+    if not valore:
+        return None
+    v = date.fromisoformat(valore)
+    return v
+
+
+def _post(request):
+    from core.legacy_models import AnagraficaDipendente
+
+    from .models import DestinoPc, PcFuoriRete, SostituzionePc
+    from .services.sostituzione_pc import assegna_a_persona
+    from .views_work import _puo_assegnare_asset
+
+    azione = request.POST.get("azione", "")
+    utente = request.user.get_username()
+    if azione.startswith("destino_"):
+        d = DestinoPc.objects.filter(pk=request.POST.get("id") or 0).select_related("asset", "sostituzione").first() \
+            if str(request.POST.get("id", "")).isdigit() else None
+        if d is None:
+            messages.error(request, "Dismissione non trovata.")
+            return
+        if d.asset is not None and not _puo_assegnare_asset(request, d.asset):
+            messages.error(request, f"Per registrare la dismissione dell'asset #{d.asset.asset_tag} serve il permesso di modificarlo.")
+            return
+        try:
+            msg = svc.registra(d, azione.removeprefix("destino_"), request.POST, utente)
+        except ValueError as exc:
+            messages.error(request, str(exc))
+            return
+        _audit(request, "soc_ciclo_vita_dismissione", {"dismissione": d.descrizione, "azione": azione, "stato": d.stato,
+                                                       "metodo": d.metodo, "formulario": d.raee_formulario,
+                                                       "chiusa": bool(d.chiuso_il)}, oggetto=d)
+        messages.success(request, f"{d.descrizione}: {msg}")
+    elif azione == "apri_destino":
+        a = _asset(request)
+        if not _puo_assegnare_asset(request, a):
+            messages.error(request, "Asset non trovato o senza il permesso di modificarlo.")
+            return
+        try:
+            d = svc.apri_a_mano(a, stato=request.POST.get("stato", DestinoPc.IN_ATTESA), utente=utente)
+        except ValueError as exc:
+            messages.error(request, str(exc))
+            return
+        _audit(request, "soc_ciclo_vita_dismissione", {"dismissione": d.descrizione, "azione": "aperta"}, oggetto=d)
+        messages.success(request, f"Dismissione aperta per #{a.asset_tag}.")
+    elif azione == "assegna":
+        # Solo gli asset che il quadro propone, con la persona che Intune indica: il modulo non sceglie assegnatari.
+        scelti = {int(x) for x in request.POST.getlist("asset") if str(x).isdigit()}
+        fatti, saltati = [], 0
+        for v in svc.quadro()["assegna"]:
+            a = v["asset"]
+            if a.pk not in scelti:
+                continue
+            persona = AnagraficaDipendente.objects.filter(pk=v["persona_id"]).first()
+            if persona is None or not _puo_assegnare_asset(request, a):
+                saltati += 1
+                continue
+            assegna_a_persona(a, persona)
+            fatti.append(f"#{a.asset_tag} → {a.assignment_to}")
+        if fatti:
+            _audit(request, "soc_ciclo_vita_assegnatari", {"assegnati": fatti})
+            messages.success(request, f"{len(fatti)} asset assegnat{'o' if len(fatti) == 1 else 'i'} come in Intune.")
+        if saltati or len(scelti) > len(fatti) + saltati:
+            messages.warning(request, f"{len(scelti) - len(fatti)} dei selezionati lasciati com'erano (permesso mancante o proposta cambiata).")
+    elif azione in ("fuori_rete", "togli_fuori_rete"):
+        a = _asset(request)
+        if not _puo_assegnare_asset(request, a):
+            messages.error(request, "Asset non trovato o senza il permesso di modificarlo.")
+            return
+        if azione == "togli_fuori_rete":
+            PcFuoriRete.objects.filter(asset=a).delete()
+            messages.success(request, f"#{a.asset_tag}: torna tra gli asset da verificare.")
+        else:
+            motivo = request.POST.get("motivo", "").strip()[:255]
+            if not motivo:
+                messages.error(request, "Scrivi perché nessuna fonte lo vede (es. macchina OT isolata).")
+                return
+            PcFuoriRete.objects.update_or_create(asset=a, defaults={"motivo": motivo, "segnato_da": utente[:150], "segnato_il": timezone.now()})
+            messages.success(request, f"#{a.asset_tag}: segnato fuori rete per scelta.")
+        _audit(request, "soc_ciclo_vita_fuori_rete", {"asset": a.asset_tag, "azione": azione, "motivo": request.POST.get("motivo", "")[:255]}, oggetto=a)
+    elif azione == "reinizializzato":
+        s = SostituzionePc.objects.filter(pk=request.POST.get("id") or 0, stato=SostituzionePc.CONFERMATA).select_related("asset_nuovo").first() \
+            if str(request.POST.get("id", "")).isdigit() else None
+        if s is None or not (s.asset_nuovo is None and can_manage_security_config(request.user) or _puo_assegnare_asset(request, s.asset_nuovo)):
+            messages.error(request, "Sostituzione non trovata o senza il permesso.")
+            return
+        try:
+            quando = _data_opzionale(request.POST.get("data"))
+        except ValueError:
+            quando = None
+        if quando is None or quando > timezone.localdate():
+            messages.error(request, "Indica la data della reinizializzazione (non nel futuro).")
+            return
+        s.reinizializzato_il, s.reinizializzazione_registrata_da = quando, utente[:150]
+        s.save(update_fields=["reinizializzato_il", "reinizializzazione_registrata_da"])
+        _audit(request, "soc_ciclo_vita_reinizializzato", {"pc": s.host, "data": str(quando)}, oggetto=s)
+        messages.success(request, f"«{s.host_display or s.host}»: reinizializzazione del {quando:%d/%m/%Y} registrata.")
+    elif azione == "date":
+        a = _asset(request)
+        if not _puo_assegnare_asset(request, a):
+            messages.error(request, "Asset non trovato o senza il permesso di modificarlo.")
+            return
+        try:
+            acquisto = _data_opzionale(request.POST.get("purchase_date"))
+            garanzia = _data_opzionale(request.POST.get("warranty_end"))
+        except ValueError:
+            messages.error(request, "Data non valida.")
+            return
+        if acquisto and acquisto > timezone.localdate():
+            messages.error(request, "La data di acquisto non può essere nel futuro.")
+            return
+        if acquisto and garanzia and garanzia < acquisto:
+            messages.error(request, "La fine della garanzia è prima dell'acquisto.")
+            return
+        campi, prima = [], {"acquisto": str(a.purchase_date or ""), "garanzia": str(a.warranty_end or "")}
+        if acquisto and acquisto != a.purchase_date:
+            a.purchase_date = acquisto
+            campi.append("purchase_date")
+        if garanzia and garanzia != a.warranty_end:
+            a.warranty_end = garanzia
+            campi.append("warranty_end")
+        if not campi:
+            messages.info(request, "Nessuna data cambiata.")
+            return
+        a.save(update_fields=[*campi, "updated_at"])
+        _audit(request, "soc_ciclo_vita_date", {"asset": a.asset_tag, "prima": prima,
+                                                "dopo": {"acquisto": str(a.purchase_date or ""), "garanzia": str(a.warranty_end or "")}}, oggetto=a)
+        messages.success(request, f"#{a.asset_tag}: date salvate.")
+    else:
+        messages.error(request, "Azione non valida.")
+
+
+def _registro(request):
+    from core.excel_export import make_xlsx_response
+
+    try:
+        dal = _data_opzionale(request.GET.get("dal"))
+        al = _data_opzionale(request.GET.get("al"))
+    except ValueError:
+        dal = al = None
+    righe = [[(c.strftime("%d/%m/%Y") if isinstance(c, date) else (c or "")) for c in r] for r in svc.registro(dal, al)]
+    periodo = " · ".join(x for x in (f"dal {dal:%d/%m/%Y}" if dal else "", f"al {al:%d/%m/%Y}" if al else "") if x) or "tutto lo storico"
+    _audit(request, "soc_ciclo_vita_registro", {"formato": request.GET.get("formato"), "periodo": periodo, "righe": len(righe)})
+    nome = f"registro_sostituzioni_dismissioni_pc_{timezone.localdate():%Y%m%d}"
+    titolo = "Registro sostituzioni e dismissioni dei PC"
+    sotto = f"IDOR CN 02 · integra MOD.167 Asset Inventory · {periodo}"
+    if request.GET.get("formato") == "pdf":
+        from django.http import HttpResponse
+
+        from core.table_pdf import render_table_pdf
+
+        risposta = HttpResponse(render_table_pdf(title=titolo, headers=svc.REGISTRO_COLONNE, rows=righe, subtitle=sotto),
+                                content_type="application/pdf")
+        risposta["Content-Disposition"] = f'attachment; filename="{nome}.pdf"'
+        return risposta
+    return make_xlsx_response(filename=f"{nome}.xlsx", columns=svc.REGISTRO_COLONNE, rows=righe,
+                              sheet_title="Registro", title=titolo, subtitle=sotto)
+
+
+def pc_ciclo_vita(request):
+    if not can_view_security_center(request.user):
+        return _denied(request)
+    can_manage = can_manage_security_config(request.user)
+    if request.method == "POST":
+        if not can_manage:
+            messages.error(request, "Serve il permesso di configurazione del Security Center.")
+        else:
+            _post(request)
+        from django.utils.http import url_has_allowed_host_and_scheme
+
+        torna = request.POST.get("torna", "")
+        if not url_has_allowed_host_and_scheme(torna, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+            torna = reverse("security:pc_ciclo_vita")
+        return redirect(torna)
+    if request.GET.get("formato") in ("xlsx", "pdf"):
+        return _registro(request)
+    from .models import DestinoPc
+
+    q = svc.quadro()
+    return render(request, "security/pc_ciclo_vita.html", {
+        **q, "can_manage": can_manage, "n_senza_asset": len(q["senza_asset"]["intune"]) + len(q["senza_asset"]["watchguard"]) + len(q["senza_asset"]["soc"]), "metodi": DestinoPc.METODI, "oggi": timezone.localdate(),
+        "intune_fermo_giorni": 30, "intune_fermo_lungo": svc.INTUNE_FERMO_LUNGO_GIORNI, "ad_inattivo_giorni": svc.AD_INATTIVO_GIORNI,
+        "stati_apertura": [(DestinoPc.IN_ATTESA, "In CED in attesa di cancellazione"), (DestinoPc.RIUSO, "Da riassegnare previa reinizializzazione")],
+    })

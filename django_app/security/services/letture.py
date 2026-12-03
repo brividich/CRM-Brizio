@@ -141,11 +141,13 @@ LETTURE = (
             dati_url="security:identita_account", dati_label="Account e titolari"),
     Lettura("sostituzioni_pc", "PC sostituiti con lo stesso nome", "Rete",
             "Confronta seriale e MAC che Intune, WatchGuard e il DHCP vedono oggi con l'asset collegato a ogni PC: se il nome "
-            "è passato a una macchina nuova propone la sostituzione, da confermare nella scheda del PC. Non cambia niente da sola.",
+            "è passato a una macchina nuova propone la sostituzione, da confermare nella scheda del PC. Non cambia niente da sola. "
+            "Poi aggiorna la checklist delle dismissioni e gli alert di dotazione minima (EPDR, cifratura, Windows supportato).",
             "ogni ora", "security.services.sostituzione_pc:run",
-            dati_url="security:pc_copertura", dati_label="Dispositivi"),
+            dati_url="security:pc_ciclo_vita", dati_label="Ciclo di vita"),
     Lettura("registro_ad", "Account di Active Directory", "Registro accessi",
-            "Account del dominio via LDAP: chi è amministratore, account di ex dipendenti, password che non scadono, account inattivi.",
+            "Account del dominio via LDAP: chi è amministratore, account di ex dipendenti, password che non scadono, account inattivi; "
+            "anche gli account computer, per le dismissioni dei PC.",
             "ogni 6 ore", "registro_log.ad:sincronizza", dati_url="security:registro_log_account", dati_label="Account AD"),
     Lettura("registro_infra", "ESXi, vCenter, iLO e iDRAC", "Registro accessi",
             "Versione e configurazione degli host di virtualizzazione e salute dell'hardware dei server (sola lettura).",

@@ -7,7 +7,7 @@ API REST e mailbox-admin restano fuori (arrivano più avanti).
 from django.http import JsonResponse
 from django.urls import path
 
-from . import api, views, views_backup, views_cases, views_events, views_incidents, views_report, views_live, views_automation, views_soc, views_suppressions, views_vuln, views_work, views_persone, views_riordino, views_identita
+from . import api, views, views_backup, views_cases, views_events, views_incidents, views_report, views_live, views_automation, views_soc, views_suppressions, views_vuln, views_work, views_persone, views_riordino, views_identita, views_ciclo_vita
 
 from .permissions import soc_view_required as _guard
 from registro_log import views as registro_views
@@ -152,6 +152,7 @@ urlpatterns = [
     path("dispositivi/software/pc/", views_work.software_soc_pc, name="software_soc_pc"),
     path("dispositivi/software/doppioni/<int:pk>/", views_work.software_doppione, name="software_doppione"),
     path("dispositivi/pc/", views_work.pc_copertura, name="pc_copertura"),
+    path("dispositivi/ciclo-vita/", views_ciclo_vita.pc_ciclo_vita, name="pc_ciclo_vita"),
     path("dispositivi/rete/", views_work.rete_indirizzi, name="rete_indirizzi"),
     path("dispositivi/rete/adesso/", views_work.rete_adesso, name="rete_adesso"),
     path("dispositivi/rete/macchine/", views_work.rete_macchine, name="rete_macchine"),

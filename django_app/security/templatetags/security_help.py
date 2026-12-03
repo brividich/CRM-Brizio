@@ -11,6 +11,7 @@ PAGE_HELP = {
     "security_dashboard": ("13-lavoro-quotidiano", "da-dove-partire"),
     "my_work": ("13-lavoro-quotidiano", "da-dove-partire"),
     "pc_copertura": ("15-backup-vpn-kpi-asset", "dispositivi"),
+    "pc_ciclo_vita": ("15-backup-vpn-kpi-asset", "ciclo-di-vita-dei-pc"),
     "watchguard_pc": ("12-automatismi-e-vulnerabilita", "patch-e-protezione-watchguard"),
     "watchguard_patch_installate": ("12-automatismi-e-vulnerabilita", "patch-installate"),
     "watchguard_task": ("12-automatismi-e-vulnerabilita", "installazioni-da-console"),

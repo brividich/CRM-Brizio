@@ -435,6 +435,13 @@ body.theme-dark .soc-module .pcs-tl-body a, body.theme-dark .soc-module .pcs-tl-
 .soc-module .pcs-field label + input[type="hidden"] + label, .soc-module .pcs-field label + label { margin-top: 2px; }
 .soc-module .pcs-sost-cosa { padding: 10px 12px; border-radius: 10px; background: var(--pcs-soft); font-size: var(--fs-sm, 13px); }
 .soc-module .pcs-sost-cosa ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 3px; }
+.soc-module .pcs-sost-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 6px 26px; font-size: var(--fs-sm, 13px); color: var(--text-mid); }
+.soc-module .pcs-sost-sub[hidden] { display: none; }
+.soc-module .pcs-ingresso { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px; font-size: var(--fs-sm, 13px); }
+.soc-module .pcs-ingresso li { padding: 5px 9px; border-radius: 8px; background: var(--pcs-soft); }
+.soc-module .pcs-ingresso li.is-ko { background: color-mix(in srgb, var(--pcs-warn) 12%, var(--pcs-card)); }
+.soc-module .pcs-ingresso li b { margin-right: 4px; }
+.soc-module .pcs-ingresso li small { display: block; color: var(--text-mid); }
 @media (max-width: 640px) {
   .soc-module .pcs-sost-cmp { grid-template-columns: 1fr; }
   .soc-module .pcs-sost-cmp > i { transform: rotate(90deg); justify-self: center; }

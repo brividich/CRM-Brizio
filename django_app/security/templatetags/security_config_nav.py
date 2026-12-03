@@ -35,6 +35,7 @@ MENU = [
     ]),
     ("Dispositivi", "pc_copertura", [
         ("Elenco", "pc_copertura", ("pc_copertura", "pc_detail", "assets"), False),
+        ("Ciclo di vita", "pc_ciclo_vita", ("pc_ciclo_vita",), False),
         # Pagine accorpate: la voce si accende su tutte, le pagine del gruppo stanno in una terza riga (GRUPPI).
         ("Esposizione", "da_correggere", ("da_correggere", "watchguard_pc", "vulnerabilities", "cve_detail",
                                           "watchguard_patch_installate", "tempi_correzione", "watchguard_patch_tempi",

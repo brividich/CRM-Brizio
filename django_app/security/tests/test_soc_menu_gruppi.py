@@ -20,10 +20,10 @@ class MenuGruppiTests(TestCase):
         terza = html.split('class="soc-subsub"', 1)[1].split("</nav>", 1)[0] if 'class="soc-subsub"' in html else ""
         return sub, terza
 
-    def test_dispositivi_cinque_voci(self):
+    def test_dispositivi_sei_voci(self):
         sub, terza = self._sottomenu("pc_copertura")
-        self.assertEqual(sub.count("<a "), 5)
-        for voce in ("Elenco", "Esposizione", "Backup", "Software", "Rete e VPN"):
+        self.assertEqual(sub.count("<a "), 6)
+        for voce in ("Elenco", "Ciclo di vita", "Esposizione", "Backup", "Software", "Rete e VPN"):
             self.assertIn(f">{voce}</a>", sub)
         for vecchia in ("Patch", "Vulnerabilità", "Rete (IP)", "Accessi VPN"):
             self.assertNotIn(f">{vecchia}</a>", sub)
