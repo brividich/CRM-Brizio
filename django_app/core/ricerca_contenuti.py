@@ -40,6 +40,7 @@ MODULI = (
     "suggestion_corner",
     "diario_preposto",
     "rilevazione_incidenti",
+    "rentri",
 )
 
 ETICHETTA_LINK = "Apri nel portale:"
