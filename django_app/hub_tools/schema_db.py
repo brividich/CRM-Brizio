@@ -125,7 +125,7 @@ CONNESSIONI_ESTERNE: list[dict] = [
         "nome": "Server AI interno: lettura delle SMO cartacee scritte a mano",
         "cosa": "Il modello di visione su Ollama (rete interna) guarda la scansione di ogni SMO cartacea non trascritta e propone i campi del MOD.003 (smo_smocartacea.proposta). È solo una proposta: diventa una SMO (smo_schedamodifica SMO-C-…, collegata da smo_smocartacea.scheda) quando una persona la confronta con il PDF e salva. Le immagini non escono dall'azienda.",
         "chi": "SMO → Archivio cartaceo › Da trascrivere › Trascrivi; Impostazioni SMO › Lettura con l'AI.",
-        "config": "OLLAMA_BASE_URL, SMO_AI_MODELLO_VISIONE (default qwen3-vl:8b-instruct; vuoto = spenta); lavoro django-q smo.tasks.run_leggi_ai dal pulsante «Leggi con l'AI» (giri di 13 minuti, si riaccoda finché ne restano).",
+        "config": "OLLAMA_BASE_URL, SMO_AI_MODELLO_VISIONE (default qwen3-vl:8b-instruct; vuoto = spenta); lavoro django-q smo.tasks.run_leggi_ai dal pulsante «Leggi con l'AI» (giri di 9 minuti, si riaccoda finché ne restano; schedule smo_lettura_ai_ripresa ogni 15 minuti fa ripartire un giro interrotto).",
         "controllo": "Impostazioni SMO › Lettura con l'AI: esito dell'ultimo giro («server AI non raggiungibile» se Ollama non risponde).",
     },
     {

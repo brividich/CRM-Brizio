@@ -57,7 +57,15 @@ PROMPT = """Questa è la scansione di un modulo SMO (MOD. 003) di Costruzioni No
   articolo = «Dis. compless.», denominazione = «Denom. compless.», cliente = «Cliente», data_redattore = la «Data»
   accanto al Redattore, descrizione = il testo di «NOTE», programma = la riga «Programma» della tipologia,
   data_esecutore e firma_esecutore = la data e la firma scritte come «eseguito» nella colonna «Da apportare»;
-  i campi che la Rev. 2 non ha restano null.
+  i campi che la Rev. 2 non ha restano null;
+- la vecchissima Rev. 1 «Scheda modifica lavorazioni» (verticale, «Su richiesta del Cliente», «Accettazione cliente»
+  in fondo): lì articolo = «Dis. partic.» (o «Dis. compless.» se è quello scritto), denominazione = «Denom. partic.»
+  (o «Denom. compless.»), cliente = «Su richiesta del Cliente», esp = il numero dopo «a Esp.» della riga «Disegno»,
+  programma, attrezzatura e ciclo = le righe della «Tipologia modifica» (spuntata = casella segnata con X),
+  descrizione = «Variazioni quote» e le righe scritte sotto, note = «Note», data_redattore e firma_redattore =
+  «Data» e «Firma» in basso, data_esecutore e firma_esecutore = firma/data nelle colonne «Da apportare»;
+  non ha CQU né metodo di controllo (null). Nella Rev. 1 e nella Rev. 2 se «Dis. compless.» è vuoto
+  l'articolo è «Dis. partic.».
 Trascrivi SOLO quello che leggi con certezza, parola per parola, in maiuscolo come è scritto.
 Se un campo è vuoto metti null. Se è illeggibile metti null e aggiungi la chiave a "incerti". Non indovinare,
 non completare, non correggere. Rispondi solo con un JSON con queste chiavi:
@@ -69,7 +77,7 @@ allegati, note, descrizione (testo di «Descrizione modifica»),
 data_redattore (come scritta, es. 29/01/2020), firma_redattore (true/false: c'è una firma o un timbro),
 data_esecutore, firma_esecutore (true/false), timbro_esecutore (testo del timbro o nome, se leggibile),
 metodo_controllo (testo), data_cqu, firma_cqu (true/false), timbro_cqu (testo del timbro o nome, se leggibile),
-revisione_modulo (il piè di pagina, es. «MOD. 003 – SMO – Rev. 3»), cliente (solo Rev. 2),
+revisione_modulo (il piè di pagina, es. «MOD. 003 – SMO – Rev. 3»), cliente (solo Rev. 1 e Rev. 2),
 incerti (elenco delle chiavi lette con dubbio)."""
 
 
@@ -238,5 +246,7 @@ def leggi(minuti: int = 13) -> dict:
         + (f"; ne restano {n['rimaste']}" if n["rimaste"] else "; nessuna in attesa")
         + (f". Fermata: {n['server']}." if n["server"] else ".")
     )
-    imp.save(update_fields=["ai_letto_il", "ai_esito"])
+    # Resta «avviata» finché ci sono schede: se il server AI non risponde la ripresa automatica riprova dopo.
+    imp.ai_continua = bool(n["rimaste"]) and attiva()
+    imp.save(update_fields=["ai_letto_il", "ai_esito", "ai_continua"])
     return n

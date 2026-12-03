@@ -258,6 +258,9 @@ class SmoImpostazioni(models.Model):
     # Ultima lettura con l'AI delle schede cartacee (``smo/lettura_ai.py``).
     ai_letto_il = models.DateTimeField(null=True, blank=True, editable=False)
     ai_esito = models.TextField(blank=True, default="", editable=False)
+    # Acceso da «Leggi con l'AI», spento quando non restano schede: la ripresa ogni 15 minuti (``smo.tasks.riprendi_ai``)
+    # fa ripartire un giro interrotto.
+    ai_continua = models.BooleanField(default=False, editable=False)
 
     class Meta:
         verbose_name = "Impostazioni SMO"

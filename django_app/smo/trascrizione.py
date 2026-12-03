@@ -117,11 +117,27 @@ def _norm(v: str) -> str:
     return "".join(ch for ch in (v or "").upper() if ch.isalnum())
 
 
+def _distanza(a: str, b: str) -> int:
+    """Caratteri da cambiare, aggiungere o togliere per passare da ``a`` a ``b`` (Levenshtein)."""
+    prima = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        riga = [i]
+        for j, y in enumerate(b, 1):
+            riga.append(min(prima[j] + 1, riga[j - 1] + 1, prima[j - 1] + (x != y)))
+        prima = riga
+    return prima[-1]
+
+
+# Sulla calligrafia l'AI sbaglia spesso una o due cifre del P/N (4 letto 6, 1 letto 7): sotto questa soglia non è
+# un'altra parte ma una lettura sbagliata, e l'avviso era solo rumore. Il P/N della cartella resta quello certo.
+MAX_CIFRE_DIVERSE_PN = 2
+
+
 def discordanze(c: SmoCartacea) -> list[str]:
     """Dove quello che l'AI legge sulla scheda non coincide con cartella o nome del file: lo decide chi trascrive."""
     p = c.proposta or {}
     out = []
-    if p.get("articolo") and _norm(p["articolo"]) != _norm(c.pn):
+    if p.get("articolo") and _distanza(_norm(p["articolo"]), _norm(c.pn)) > MAX_CIFRE_DIVERSE_PN:
         out.append(f"Sulla scheda l'AI legge l'articolo «{p['articolo']}», la cartella è «{c.pn}».")
     if p.get("programma") and c.programma and _norm(p["programma"]) != _norm(c.programma):
         out.append(f"Sulla scheda l'AI legge il programma «{p['programma']}», il nome del file dice «{c.programma}».")
