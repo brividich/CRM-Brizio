@@ -1,0 +1,15 @@
+{# Barra azioni della pagina «In diretta» (dentro il corpo che si aggiorna, sotto il riquadro in alto). #}
+<div class="co-actions">
+  {% if altri_eventi|length > 1 %}
+  <form class="co-switch" method="get" action="{% url 'checklist_operativa:diretta' %}">
+    <label for="co-evento">Chiusura</label>
+    <select id="co-evento" name="evento" onchange="this.form.submit()">
+      {% for e in altri_eventi %}<option value="{{ e.pk }}"{% if evento and evento.pk == e.pk %} selected{% endif %}>{{ e.nome }} ({{ e.data_inizio|date:"d/m/Y" }})</option>{% endfor %}
+    </select>
+  </form>
+  {% endif %}
+  <span class="co-spacer"></span>
+  <a class="ma-btn" href="{% url 'checklist_operativa:gestione' %}{% if evento %}?evento={{ evento.pk }}{% endif %}">Le mie voci</a>
+  {% if can_impostazioni and evento %}<a class="ma-btn" href="{% url 'checklist_operativa:evento_detail' evento.pk %}">Gestisci la chiusura</a>{% endif %}
+  <a class="ma-btn" href="{% url 'guida_modulo' 'checklist_operativa' %}">? Guida</a>
+</div>

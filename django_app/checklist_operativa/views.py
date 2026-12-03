@@ -9,7 +9,7 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from core.acl_v2 import request_has_permission_code
 from core.audit import log_action
@@ -21,6 +21,7 @@ from .acl_bootstrap import PERM_CONFIGURAZIONE_MANAGE
 from .forms import (
     ChecklistTaskTemplateForm,
     ChiusuraEventoForm,
+    ChiusuraMailForm,
     ChiusuraPropostaDecisioneForm,
     ChiusuraPropostaForm,
     ChiusuraVoceForm,
@@ -37,11 +38,14 @@ from .services import (
     eventi_con_progresso,
     invia_inviti,
     persone_da_invitare,
+    persone_senza_indirizzo,
+    prossimo_promemoria,
     riapri_evento,
     riepilogo_pdf,
     salva_voce,
     segna_eccezione,
     sollecita,
+    stato_diretta,
     voci_evento_per_responsabile,
 )
 
@@ -326,6 +330,46 @@ def gestione_proposta_nuova(request):
 
 
 # ---------------------------------------------------------------------------
+# In diretta — chi ha la pagina segue l'avanzamento anche senza voci assegnate
+# ---------------------------------------------------------------------------
+
+@login_required
+@require_GET
+def diretta(request):
+    """Avanzamento della chiusura che si aggiorna da solo, in sola lettura.
+
+    Come la lista dell'appello di evacuazione: serve a chi coordina o segue la
+    chiusura senza avere voci (direzione, reception, HSE). Il permesso è quello
+    della pagina del modulo; niente pulsanti di scrittura.
+    """
+    evento = _evento_corrente(request.GET.get("evento"))
+    ctx = _contesto_diretta(request, evento)
+    if evento:
+        ctx.update(stato_diretta(evento))
+    return render(request, "checklist_operativa/pages/diretta.html", ctx)
+
+
+def _contesto_diretta(request, evento) -> dict:
+    return {
+        "evento": evento,
+        "altri_eventi": list(
+            ChiusuraEvento.objects.filter(stato=ChiusuraEvento.STATO_APERTA).order_by("-data_inizio")
+        ),
+        "can_impostazioni": impostazioni_o(request, "checklist_operativa", _can_configure),
+    }
+
+
+@login_required
+@require_GET
+def diretta_parziale(request, pk: int):
+    evento = get_object_or_404(ChiusuraEvento, pk=pk)
+    return render(
+        request, "checklist_operativa/partials/_diretta.html",
+        {**_contesto_diretta(request, evento), **stato_diretta(evento)},
+    )
+
+
+# ---------------------------------------------------------------------------
 # Configurazione — riservata via ACL
 # ---------------------------------------------------------------------------
 
@@ -395,10 +439,21 @@ def configurazione_evento_nuovo(request):
     if request.method == "POST":
         form = ChiusuraEventoForm(request.POST)
         if form.is_valid():
-            evento, count = crea_evento_con_voci(form.save(commit=False), user=request.user)
+            precedente = ChiusuraEvento.objects.order_by("-creato_il", "-id").first()
+            nuovo = form.save(commit=False)
+            if precedente:
+                # Promemoria e destinatari extra si ereditano dall'ultima chiusura:
+                # si impostano una volta, poi si cambiano solo se serve.
+                nuovo.promemoria_attivi = precedente.promemoria_attivi
+                nuovo.promemoria_giorni = precedente.promemoria_giorni
+                nuovo.promemoria_ai_vice = precedente.promemoria_ai_vice
+                nuovo.avvisa_indirizzi = precedente.avvisa_indirizzi
+            evento, count = crea_evento_con_voci(nuovo, user=request.user)
+            if precedente:
+                evento.avvisa_altri.set(precedente.avvisa_altri.all())
             messages.success(request, f"Evento creato con {count} mansioni generate dal template.")
             if form.cleaned_data.get("invia_invito"):
-                esito = invia_inviti(evento)
+                esito = invia_inviti(evento, user=request.user)
                 _log_inviti(request, evento, esito)
                 _messaggio_inviti(request, esito)
             return redirect("checklist_operativa:evento_detail", pk=evento.pk)
@@ -449,8 +504,28 @@ def configurazione_evento_detail(request, pk: int):
         "giorni": _giorni_mancanti(evento),
         "proposte": evento.proposte.select_related("proposto_da").order_by("-proposto_il"),
         "n_da_invitare": len(persone_da_invitare(evento)) if not evento.is_chiusa else 0,
+        **_contesto_mail(evento, getattr(request, "_co_mail_form", None)),
     }
     return render(request, "checklist_operativa/pages/evento_detail.html", context)
+
+
+def _contesto_mail(evento, form=None) -> dict:
+    """Riquadro «Mail e avvisi» della scheda evento: regole, chi resta senza mail, registro."""
+    from .models import ChiusuraInvio
+    from .services import destinatari_completamento
+
+    invii = list(evento.invii.select_related("inviata_da")[:40])
+    return {
+        "mail_form": form or ChiusuraMailForm(instance=evento),
+        "mail_apri": form is not None,
+        "invii": invii,
+        "n_invii": evento.invii.count(),
+        "ultimo_invito": next((i for i in invii if i.tipo == ChiusuraInvio.TIPO_INVITO), None),
+        "senza_indirizzo": persone_senza_indirizzo(evento) if not evento.is_chiusa else [],
+        "prossimo_promemoria": prossimo_promemoria(evento),
+        "n_destinatari_completamento": len(destinatari_completamento(evento)),
+        "altri_avvisati": list(evento.avvisa_altri.all()),
+    }
 
 
 @impostazioni_required
@@ -463,7 +538,7 @@ def configurazione_evento_sollecita(request, pk: int):
         messages.error(request, "Richiesta non valida.")
         return redirect("checklist_operativa:evento_detail", pk=evento.pk)
     try:
-        esito = sollecita(evento, int(responsabile) if responsabile else None)
+        esito = sollecita(evento, int(responsabile) if responsabile else None, user=request.user)
     except ChecklistStatoError as exc:
         messages.error(request, str(exc))
         return redirect("checklist_operativa:evento_detail", pk=evento.pk)
@@ -512,7 +587,7 @@ def configurazione_evento_invita(request, pk: int):
     """Mail con il link alla propria checklist a titolari e vice con voci da confermare."""
     evento = get_object_or_404(ChiusuraEvento, pk=pk)
     try:
-        esito = invia_inviti(evento)
+        esito = invia_inviti(evento, user=request.user)
     except ChecklistStatoError as exc:
         messages.error(request, str(exc))
         return redirect("checklist_operativa:evento_detail", pk=evento.pk)
@@ -524,17 +599,24 @@ def configurazione_evento_invita(request, pk: int):
 @impostazioni_required
 @require_POST
 def configurazione_evento_avvisi(request, pk: int):
-    """Chi riceve la mail di completamento (le due caselle della scheda evento)."""
+    """Mail e avvisi della chiusura: promemoria automatici e destinatari della mail di completamento."""
     evento = get_object_or_404(ChiusuraEvento, pk=pk)
-    evento.avvisa_creatore = request.POST.get("avvisa_creatore") == "on"
-    evento.avvisa_coinvolti = request.POST.get("avvisa_coinvolti") == "on"
-    evento.save(update_fields=["avvisa_creatore", "avvisa_coinvolti"])
+    form = ChiusuraMailForm(request.POST, instance=evento)
+    if not form.is_valid():
+        # Si torna sulla scheda con il popup aperto e gli errori accanto ai campi.
+        messages.error(request, "Mail e avvisi non salvati: correggi i campi segnati.")
+        request._co_mail_form = form
+        return configurazione_evento_detail(request, evento.pk)
+    form.save()
     log_action(
         request, "checklist_avvisi_completamento", "checklist_operativa",
-        {"evento": evento.nome, "creatore": evento.avvisa_creatore, "coinvolti": evento.avvisa_coinvolti},
+        {"evento": evento.nome, "creatore": evento.avvisa_creatore, "coinvolti": evento.avvisa_coinvolti,
+         "altri": [str(p) for p in evento.avvisa_altri.all()], "indirizzi": evento.indirizzi_extra,
+         "promemoria": evento.promemoria_attivi, "giorni": evento.promemoria_giorni,
+         "ai_vice": evento.promemoria_ai_vice},
         oggetto=evento,
     )
-    messages.success(request, "Destinatari della mail di completamento salvati.")
+    messages.success(request, "Mail e avvisi salvati.")
     return redirect("checklist_operativa:evento_detail", pk=evento.pk)
 
 

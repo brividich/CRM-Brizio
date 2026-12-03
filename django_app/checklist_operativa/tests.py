@@ -1064,7 +1064,8 @@ class ChiusuraAutomaticaTests(TestCase):
 
     def test_salva_destinatari_dalla_scheda(self):
         self.client.force_login(self.admin)
-        self.client.post(reverse("checklist_operativa:evento_avvisi", args=[self.evento.pk]), {"avvisa_creatore": "on"})
+        self.client.post(reverse("checklist_operativa:evento_avvisi", args=[self.evento.pk]),
+                         {"avvisa_creatore": "on", "promemoria_attivi": "on", "promemoria_giorni": "7,3,1,0"})
         self.evento.refresh_from_db()
         self.assertTrue(self.evento.avvisa_creatore)
         self.assertFalse(self.evento.avvisa_coinvolti)
@@ -1249,3 +1250,166 @@ class EccezioniVoceTests(TestCase):
         self.assertTrue(self.evento.is_chiusa)
         _, pdf = riepilogo_pdf(self.evento)
         self.assertTrue(pdf.startswith(b"%PDF"))
+
+
+@override_settings(LEGACY_AUTH_ENABLED=False, SECURE_SSL_REDIRECT=False)
+class MailEAvvisiTests(TestCase):
+    """Popup «Mail e avvisi»: promemoria per evento, destinatari in più, registro delle mail."""
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser("co-mail-admin", "creatore@example.local", "pass12345")
+        UserOnboarding.objects.create(user=self.admin, completed=True)
+        self.u_mario, self.mario = _crea_utente_con_dipendente("co-mail-m", "Mario", "Rossi")
+        self.mario.email_notifica = "mario@example.local"
+        self.mario.save()
+        _, self.anna = _crea_utente_con_dipendente("co-mail-a", "Anna", "Bianchi")  # senza indirizzo
+        _, self.elena = _crea_utente_con_dipendente("co-mail-e", "Elena", "Conti")
+        self.elena.email_notifica = "elena@example.local"
+        self.elena.save()
+        self.evento = ChiusuraEvento.objects.create(
+            nome="Natale 2026", data_inizio=timezone.localdate() + timedelta(days=2), creato_da=self.admin,
+        )
+        self.v1 = ChiusuraVoce.objects.create(evento=self.evento, ordine=1, descrizione="Caldaia", responsabile=self.mario)
+        self.v1.vice_responsabili.add(self.anna)
+
+    def _salva(self, **dati):
+        self.client.force_login(self.admin)
+        base = {"promemoria_attivi": "on", "promemoria_giorni": "7,3,1,0", "avvisa_creatore": "on"}
+        base.update(dati)
+        return self.client.post(reverse("checklist_operativa:evento_avvisi", args=[self.evento.pk]), base)
+
+    def test_salva_soglie_altri_e_indirizzi(self):
+        r = self._salva(promemoria_giorni="1; 5 ,2", avvisa_altri=[self.elena.pk],
+                        avvisa_indirizzi="tecnico@example.local, tecnico@example.local")
+        self.assertEqual(r.status_code, 302)
+        self.evento.refresh_from_db()
+        self.assertEqual(self.evento.promemoria_giorni, "5,2,1")
+        self.assertEqual(self.evento.indirizzi_extra, ["tecnico@example.local"])
+        from .services import destinatari_completamento
+        self.assertEqual(
+            destinatari_completamento(self.evento),
+            ["creatore@example.local", "elena@example.local", "tecnico@example.local"],
+        )
+
+    def test_dati_sbagliati_riaprono_il_popup_senza_salvare(self):
+        r = self._salva(promemoria_giorni="tre", avvisa_indirizzi="non-una-mail")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Scrivi solo numeri")
+        self.assertContains(r, "Indirizzi non validi: non-una-mail")
+        self.evento.refresh_from_db()
+        self.assertEqual(self.evento.promemoria_giorni, "7,3,1,0")
+
+    def test_promemoria_rispetta_le_soglie_dell_evento(self):
+        from .services import invia_promemoria_automatici
+        self.evento.promemoria_giorni = "5"
+        self.evento.save()
+        self.assertEqual(invia_promemoria_automatici()["email"], 0)
+        self.evento.promemoria_giorni = "2"
+        self.evento.save()
+        self.assertEqual(invia_promemoria_automatici()["email"], 1)
+        self.assertEqual(mail.outbox[0].to, ["mario@example.local"])
+
+    def test_promemoria_spenti_non_partono(self):
+        from .services import invia_promemoria_automatici
+        self.evento.promemoria_attivi = False
+        self.evento.promemoria_giorni = "2"
+        self.evento.save()
+        self.assertEqual(invia_promemoria_automatici(), {"notifiche": 0, "email": 0, "eventi": 0})
+
+    def test_promemoria_ai_vice_e_registro_senza_indirizzo(self):
+        from .models import ChiusuraInvio
+        from .services import invia_promemoria_automatici
+        self.evento.promemoria_giorni = "2"
+        self.evento.promemoria_ai_vice = True
+        self.evento.save()
+        invia_promemoria_automatici()
+        righe = {(i.destinatario, i.esito) for i in self.evento.invii.filter(tipo=ChiusuraInvio.TIPO_PROMEMORIA)}
+        self.assertEqual(righe, {(str(self.mario), "inviata"), (str(self.anna), "senza_indirizzo")})
+
+    def test_promemoria_non_si_ripete_nello_stesso_giorno(self):
+        from .services import invia_promemoria_automatici
+        self.evento.promemoria_giorni = "2"
+        self.evento.save()
+        invia_promemoria_automatici()
+        invia_promemoria_automatici()
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_invito_scrive_il_registro_con_chi_ha_mandato(self):
+        self.client.force_login(self.admin)
+        self.client.post(reverse("checklist_operativa:evento_invita", args=[self.evento.pk]))
+        invii = list(self.evento.invii.order_by("destinatario"))
+        self.assertEqual([(i.destinatario, i.esito) for i in invii],
+                         [(str(self.anna), "senza_indirizzo"), (str(self.mario), "inviata")])
+        self.assertTrue(all(i.inviata_da_id == self.admin.pk for i in invii))
+
+    def test_scheda_evento_mostra_chi_e_senza_indirizzo(self):
+        self.client.force_login(self.admin)
+        r = self.client.get(reverse("checklist_operativa:evento_detail", args=[self.evento.pk]))
+        self.assertContains(r, "Senza indirizzo email")
+        self.assertContains(r, str(self.anna))
+
+    def test_nuova_chiusura_eredita_le_regole_mail(self):
+        self.evento.promemoria_giorni = "10,1"
+        self.evento.avvisa_indirizzi = "tecnico@example.local"
+        self.evento.save()
+        self.evento.avvisa_altri.add(self.elena)
+        self.client.force_login(self.admin)
+        self.client.post(reverse("checklist_operativa:evento_nuovo"),
+                         {"nome": "Ferie 2027", "data_inizio": "2027-08-09", "note": ""})
+        nuovo = ChiusuraEvento.objects.get(nome="Ferie 2027")
+        self.assertEqual(nuovo.promemoria_giorni, "10,1")
+        self.assertEqual(nuovo.indirizzi_extra, ["tecnico@example.local"])
+        self.assertEqual(list(nuovo.avvisa_altri.all()), [self.elena])
+
+    def test_mail_e_avvisi_negato_a_chi_non_gestisce(self):
+        self.client.force_login(self.u_mario)
+        r = self.client.post(reverse("checklist_operativa:evento_avvisi", args=[self.evento.pk]),
+                             {"promemoria_giorni": "1"})
+        self.assertEqual(r.status_code, 403)
+
+
+@override_settings(LEGACY_AUTH_ENABLED=False, SECURE_SSL_REDIRECT=False)
+class InDirettaTests(TestCase):
+    """«In diretta»: chi ha la pagina segue l'avanzamento anche senza voci, in sola lettura."""
+
+    def setUp(self):
+        self.u_mario, self.mario = _crea_utente_con_dipendente("co-live-m", "Mario", "Rossi")
+        self.u_ospite, _ = _crea_utente_con_dipendente("co-live-o", "Ospite", "Senza")
+        for u in (self.u_mario, self.u_ospite):
+            UserOnboarding.objects.update_or_create(user=u, defaults={"completed": True})
+        self.evento = ChiusuraEvento.objects.create(nome="Natale 2026", data_inizio=timezone.localdate() + timedelta(days=4))
+        self.v1 = ChiusuraVoce.objects.create(evento=self.evento, ordine=1, descrizione="Caldaia", responsabile=self.mario)
+        self.v2 = ChiusuraVoce.objects.create(evento=self.evento, ordine=2, descrizione="Acqua", responsabile=self.mario)
+        self.v2.conferma(self.mario)
+
+    def test_chi_non_ha_voci_vede_l_avanzamento(self):
+        self.client.force_login(self.u_ospite)
+        r = self.client.get(reverse("checklist_operativa:diretta"))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "chiuse <b>1 su 2</b>")
+        self.assertContains(r, "Caldaia")
+        self.assertContains(r, 'hx-trigger="every 15s"')
+        self.assertNotContains(r, "Conferma per conto")
+        self.assertNotContains(r, "Gestisci la chiusura")
+
+    def test_parziale_si_aggiorna(self):
+        self.client.force_login(self.u_ospite)
+        self.v1.conferma(self.mario)
+        r = self.client.get(reverse("checklist_operativa:diretta_parziale", args=[self.evento.pk]))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "chiuse <b>2 su 2</b>")
+        self.assertContains(r, "Ultime conferme")
+
+    def test_da_fare_in_cima_nella_persona(self):
+        from .services import stato_diretta
+        gruppi = stato_diretta(self.evento)["gruppi"]
+        self.assertEqual([v.descrizione for v in gruppi[0]["voci"]], ["Caldaia", "Acqua"])
+
+    def test_anonimo_va_al_login(self):
+        r = self.client.get(reverse("checklist_operativa:diretta"))
+        self.assertEqual(r.status_code, 302)
+
+    def test_pagina_compiti_rimanda_alla_diretta(self):
+        self.client.force_login(self.u_ospite)
+        r = self.client.get(reverse("checklist_operativa:gestione"))
+        self.assertContains(r, reverse("checklist_operativa:diretta"))
