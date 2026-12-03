@@ -493,6 +493,17 @@ CODICI_FLUSSO = {"Nuovo sconosciuto": ("NEW", "bad"), "Nuovo": ("NEW", "warn"), 
                  "Stesso MAC su due porte": ("DUP", "bad"), "Sparito": ("LOST", "mu")}
 
 
+def colori_vlan() -> dict:
+    """VLAN → indice colore (tx-v0…): stesso colore per la stessa VLAN in tutte le viste tecniche."""
+    from contatori.models import MacPortaSwitch
+    from contatori.tabella_mac import PORTA_ACCESSO_MAX
+
+    vlan = set(MacPortaSwitch.objects.filter(mac_sulla_porta__lte=PORTA_ACCESSO_MAX, vlan__isnull=False)
+               .values_list("vlan", flat=True).distinct())
+    vlan.update(regole_vlan()["nomi"])
+    return {v: i % COLORI_VLAN for i, v in enumerate(sorted(vlan))}
+
+
 def _tono_porta(d: dict | None, mac: str, doppi: set) -> str:
     if mac in doppi:
         return "doppio"
@@ -561,7 +572,7 @@ def vista_tecnica(righe, stato: dict, doppi: set, eventi: list, ultima) -> dict:
         if d["in_rete"]:
             vlan[d["vlan"]].append(d)
     ordine = sorted(set(vlan) | {r.vlan for r in righe}, key=lambda v: (v is None, v or 0))
-    colori = {v: i % COLORI_VLAN for i, v in enumerate(v for v in ordine if v is not None)}
+    colori = colori_vlan()
     for s in switch:
         for pan in s["pannelli"]:
             for col in pan["colonne"]:
@@ -632,7 +643,11 @@ def pagina_macchine(filtro: str = "tutte", ora=None) -> dict:
         {"n": sum(1 for d in righe if d["fuori_posto"]), "label": "Nella VLAN sbagliata", "testo": "VLAN diversa da quella prevista per il tipo", "tono": "danger"},
         {"n": sum(1 for d in righe if d["asset"] is None), "label": "Non censite", "testo": "riconosciute dal MAC, nessun asset", "tono": "danger"},
     ]
-    return {"righe": mostrate, "filtri": filtri, "filtro": filtro, "kpi": kpi, "ultima": ultima_lettura(),
+    colori = colori_vlan()
+    for d in mostrate:
+        d["vc"] = colori.get(d["vlan"])
+    gruppi = [{"tipo": t, "etichetta": TIPI[t][0], "righe": [d for d in mostrate if d["tipo"] == t]} for t in TIPI_MACCHINE]
+    return {"gruppi": [g for g in gruppi if g["righe"]], "righe": mostrate, "filtri": filtri, "filtro": filtro, "kpi": kpi, "ultima": ultima_lettura(),
             "cadenza": _cadenza(), "giorni": GIORNI_MACCHINE, "ore_sparito": ORE_SPARITO,
             "regole": regole_vlan(), "tipi_macchine": [TIPI[t][0] for t in TIPI_MACCHINE]}
 
@@ -655,16 +670,32 @@ def pagina_vlan(ora=None) -> dict:
     gruppi = defaultdict(list)
     for d in stato:
         gruppi[d["vlan"]].append(d)
+    colori = colori_vlan()
     vlan = []
     for numero in sorted(gruppi, key=lambda v: (v is None, v or 0)):
         ds = gruppi[numero]
         comp = Counter(d["etichetta"] for d in ds)
+        per_tipo = Counter(d["tipo"] for d in ds)
         vlan.append({"numero": numero, "nome": regole["nomi"].get(numero, "") if numero is not None else "",
-                     "n": len(ds), "composizione": comp.most_common(),
+                     "n": len(ds), "composizione": comp.most_common(), "vc": colori.get(numero),
+                     "barra": [{"tipo": t, "etichetta": TIPI[t][0], "n": n, "perc": round(n * 100 / len(ds), 1)}
+                               for t, n in per_tipo.most_common()],
+                     "dispositivi": sorted(ds, key=lambda d: (d["tipo"], d["nome"] or d["mac"])),
                      "fuori": sorted((d for d in ds if d["fuori_posto"]), key=lambda d: d["nome"] or d["mac"])})
+    # Matrice tipo × VLAN: quanti dispositivi di ogni tipo in ogni VLAN; «prevista» se la regola la elenca.
+    colonne = [v["numero"] for v in vlan]
+    conta = Counter((d["tipo"], d["vlan"]) for d in stato)
+    matrice = []
+    for t in TIPI:
+        if not any(conta[(t, c)] for c in colonne):
+            continue
+        attese = regole["tipi"].get(t, [])
+        matrice.append({"etichetta": TIPI[t][0], "tipo": t, "celle": [
+            {"vlan": c, "n": conta[(t, c)], "prevista": c in attese,
+             "fuori": bool(attese) and c is not None and c not in attese and conta[(t, c)] > 0} for c in colonne]})
     fuori_per_tipo = Counter(d["tipo"] for d in stato if d["fuori_posto"])
     tabella = [{"codice": t, "etichetta": TIPI[t][0], "vlan": regole["tipi"].get(t, []), "fuori": fuori_per_tipo[t]}
                for t in TIPI if t != "sconosciuto"]
-    return {"vlan": vlan, "tabella": tabella, "regole": regole, "ultima": ultima_lettura(), "cadenza": _cadenza(),
+    return {"matrice": matrice, "colonne": [{"vlan": v["numero"], "vc": v["vc"]} for v in vlan], "vlan": vlan, "tabella": tabella, "regole": regole, "ultima": ultima_lettura(), "cadenza": _cadenza(),
             "nomi_testo": "\n".join(f"{k} = {v}" for k, v in sorted(regole["nomi"].items())),
             "fuori_tot": sum(fuori_per_tipo.values())}

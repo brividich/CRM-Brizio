@@ -189,11 +189,13 @@ Sotto ci sono **Cosa è cambiato oggi** (le 100 voci più recenti) e gli **Switc
 
 ### Vista tecnica
 
-In alto a destra **Tabelle | Vista tecnica** cambia il modo di vedere la pagina; la scelta resta salvata per te. Dati, numeri e regole sono gli stessi.
+In alto a destra **Tabelle | Vista tecnica** cambia il modo di vedere la pagina; la scelta resta salvata per te e vale per In rete adesso, Macchine e IoT e VLAN. Dati, numeri e regole sono gli stessi; ogni VLAN ha lo stesso colore in tutte e tre.
 
 - **Armadio di rete**: ogni switch disegnato con le sue porte (dispari sopra, pari sotto; negli stack un pannello per membro). Il LED dice lo stato: azzurro = dispositivo noto, rosso lampeggiante = sconosciuto, arancione = stesso MAC su due porte, giallo = VLAN sbagliata, viola = porta verso altri switch o access point (più di 3 MAC), spento = libera. La barretta sotto la porta ha il colore della VLAN. Passa sopra una porta per vedere chi c'è; il clic apre l'asset oppure Indirizzi IP filtrato su quel MAC.
 - **Flusso**: l'ultima lettura degli switch (SCAN) e i cambiamenti di oggi, dal più recente: NEW = nuovo, MOVE = cambiato porta, DUP = stesso MAC su due porte, LOST = sparito, VLAN = nella VLAN sbagliata. Sono gli stessi della tabella «Cosa è cambiato oggi» (al massimo 100).
 - **Mappa VLAN**: un quadratino per ogni dispositivo collegato, colorato per tipo; lampeggiano gli sconosciuti, i doppi e i fuori VLAN.
+- **Macchine e IoT**: una scheda per macchina, raggruppate per tipo, con IP, MAC, porta, VLAN e ultima volta vista. La striscia e il LED dicono lo stato: verde = in rete, arancione = non vista da più di 2 ore (entro una settimana), rosso = VLAN sbagliata o stesso MAC su due porte, grigio = non vista da più tempo o mai vista. Filtri e «Crea asset» come nella tabella.
+- **VLAN**: la tabella **Tipi per VLAN** (quanti dispositivi di ogni tipo in ogni VLAN; bordo verde = VLAN prevista per quel tipo, rosso = fuori posto) e un riquadro per VLAN con la barra della composizione, i quadratini dei dispositivi e i fuori posto. «Dove deve stare ogni tipo» resta sotto in tutte e due le viste.
 
 ## Macchine e IoT
 

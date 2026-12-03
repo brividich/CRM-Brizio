@@ -1,0 +1,38 @@
+{% comment %}Vista tecnica di «Macchine e IoT»: parete di schede per tipo, stessi dati e filtri della tabella.{% endcomment %}
+<div class="tx-noc">
+  <div class="tx-kpis tx-kpis--auto">
+    {% for k in kpi %}<div class="tx-kpi tx-kpi--{{ k.tono|default:'cy' }}{% if not k.n %} is-zero{% endif %}" title="{{ k.testo }}"><b>{{ k.n }}</b><span>{{ k.label }}</span></div>{% endfor %}
+  </div>
+  <nav class="tx-filtri" aria-label="Filtri">
+    {% for f in filtri %}<a href="?f={{ f.code }}" class="{% if f.active %}is-on{% endif %}{% if not f.count and f.code != 'tutte' %} is-empty{% endif %}"{% if f.active %} aria-current="page"{% endif %}>{{ f.label }} <b>{{ f.count }}</b></a>{% endfor %}
+  </nav>
+  {% for g in gruppi %}
+  <section aria-label="{{ g.etichetta }}">
+    <p class="tx-h"><span class="tx-dot tx-t-{{ g.tipo }}"></span>{{ g.etichetta }} <small>{{ g.righe|length }}</small></p>
+    <div class="tx-wall">
+      {% for d in g.righe %}
+      <article class="tx-card is-{{ d.tono }}">
+        <header>
+          <span class="tx-led is-{% if d.tono == 'ok' %}ok{% elif d.tono == 'danger' %}bad{% elif d.tono == 'warn' %}warn{% else %}mu{% endif %}"></span>
+          {% if d.asset %}<a href="{% url 'assets:asset_view' d.asset.pk %}"><strong>{{ d.nome|default:d.mac }}</strong></a>{% else %}<a href="{% url 'security:rete_indirizzi' %}?q={{ d.mac }}"><strong>{{ d.nome|default:d.mac }}</strong></a>{% endif %}
+          {% if d.vlan is not None %}<span class="tx-vchip"><b class="tx-v{{ d.vc }}"></b>VLAN {{ d.vlan }}</span>{% endif %}
+        </header>
+        <dl>
+          <dt>IP</dt><dd>{% if d.ip %}{{ d.ip.ip }}{% else %}—{% endif %}</dd>
+          <dt>MAC</dt><dd>{{ d.mac }}</dd>
+          <dt>Porta</dt><dd>{% if d.switch %}{{ d.switch }} {{ d.porta }}{% else %}—{% endif %}</dd>
+          <dt>Visto</dt><dd>{% if d.visto %}{{ d.visto|date:"d/m H:i" }}{% else %}mai{% endif %}</dd>
+        </dl>
+        <footer>
+          <span class="tx-stato">{{ d.stato }}</span>
+          {% if d.asset %}<span class="tx-mu">{{ d.asset.asset_tag }}</span>{% else %}<span class="tx-bad">non censita</span>{% if d.ip and puo_creare_asset %} <a class="tx-btn" href="{% url 'assets:asset_create' %}?da_rete={{ d.ip.pk }}" title="Nuovo asset con nome, IP, MAC e porta già compilati">Crea asset</a>{% endif %}{% endif %}
+        </footer>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+  {% empty %}
+  <p class="tx-note">{% if filtro != "tutte" %}Nessuna macchina con questo filtro.{% else %}Nessuna macchina riconosciuta: compaiono quando gli asset hanno la categoria giusta (CNC, macchina di lavoro, TVCC) o quando il produttore del MAC lo dice.{% endif %}</p>
+  {% endfor %}
+  <p class="tx-note">Prima le schede da guardare. LED verde = in rete, arancione = non vista da più di {{ ore_sparito }} ore (entro una settimana), rosso = VLAN sbagliata o stesso MAC su due porte, grigio = non vista da più tempo o mai vista.{% if not regole.tipi %} Nessuna VLAN prevista: il controllo della VLAN è spento.{% endif %}</p>
+</div>

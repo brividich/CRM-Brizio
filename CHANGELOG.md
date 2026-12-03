@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC › Macchine e IoT e VLAN: Vista tecnica
+- `assets/services/rete_presenze.py`: `colori_vlan` (stesso colore per VLAN in tutte le viste), `pagina_macchine` → `gruppi` per tipo, `pagina_vlan` → `matrice` tipo × VLAN, `barra` di composizione, `dispositivi`.
+- `security/views_work.py`: `rete_macchine` e `rete_vlan` usano la stessa scelta «Tabelle | Vista tecnica» di In rete adesso.
+- Template `security/rete_macchine.html`, `rete_vlan.html`, `rete_adesso.html`, nuovi `partials/rete_vista_switch.html`, `partials/rete_tecnica_macchine.html`, `partials/rete_tecnica_vlan.html`; CSS `security/static/security/soc-rete-tech.css` (serve `collectstatic`).
+- Guida `security/guide/15_BACKUP_VPN_KPI_ASSET.md`, Centro guide `core/guide_moduli/contenuti/security.py`, `docs/moduli/security.md`, test `assets/tests_rete_presenze.py`.
+
 ### Registro accessi: promemoria dei punti di Conformità rimasti rossi
 
 - **Nuovo** `registro_log/promemoria.py`: i punti di «Il registro è a norma?» che restano rossi (fonti 1 giorno, seconda copia 1 giorno, amministratori 3 giorni; subito chiave, ricevuta e verifica annuale; revisione delle nomine 30 giorni prima) diventano un alert nel SOC che si chiude da solo quando il punto torna verde, una mail una volta per episodio e una voce in «Le mie attività». Calcolo al massimo ogni ora dentro il ciclo del registro (`registro_log/ciclo.py`).
