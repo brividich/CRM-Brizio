@@ -163,7 +163,7 @@
 
       <section class="tk2-box" id="firme">
         <h2 class="tk2-box-t">Firme MOD.003</h2>
-        {% for nome, f, pre in caselle_mod003 %}
+        {% for nome, f, pre, chi in caselle_mod003 %}
         <div class="smo-casella{% if f %} is-firmata{% endif %}">
           <div class="smo-casella-h"><b>{{ nome }}</b>{% if f %}<span class="tk2-when">{{ f.firmata_il|date:"d/m/Y H:i" }}</span>{% elif pre %}<span class="tk2-when">firmata</span>{% else %}<span class="tk2-when">da firmare</span>{% endif %}</div>
           {% if f %}
@@ -171,6 +171,7 @@
           <div class="tk2-sub">{{ f.nome_firmatario }}{% if f.ruolo_etichetta %} · {{ f.ruolo_etichetta }}{% endif %}{% if f.codice_timbro %} · timbro {{ f.codice_timbro }}{% endif %}</div>
           {% elif pre %}<div class="smo-casella-pre">{{ pre }}</div>
           {% endif %}
+          {% if chi %}<a class="smo-persona tk2-sub" href="{% url 'smo:elenco' %}?persona={{ chi|urlencode }}">Tutte le SMO firmate da {{ chi }} →</a>{% endif %}
         </div>
         {% endfor %}
         {% if firme_storico|length > firme_caselle|length %}<div class="tk2-note" style="margin-top:6px">Firme precedenti (prima di un respingimento del CQU) nella cronologia.</div>{% endif %}

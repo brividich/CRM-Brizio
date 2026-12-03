@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SMO: chi ha firmato una scheda si cerca e porta a tutte le sue SMO
+
+- Elenco SMO: filtro «Firmata da» (redattore, esecutore o CQU, nomi in qualsiasi ordine) e ricerca anche per nome; colonna «Firme» con redattore, esecutore e CQU, ogni nome porta a tutte le SMO di quella persona. Scheda: «Tutte le SMO firmate da …» sotto ogni casella firma (`smo/views.py`, `smo/templates/smo/elenco.html`, `smo/templates/smo/dettaglio.html`, `smo/static/smo/css/smo.css`).
+- Trascrizione: i campi Redattore, Esecutore e CQU propongono le persone del portale; il nome scritto si collega alla persona solo se è nome e cognome di un solo utente, sigle e timbri restano testo (`smo/persone.py` nuovo, `smo/trascrizione.py`, `smo/templates/smo/trascrivi.html`, `smo/static/smo/js/smo-suggerisci.js`, `api/suggerimenti/?campo=persona`). Migrazione `smo 0010` (solo dati): collega le SMO già trascritte.
+- Archivio cartaceo, Ctrl+K e indice dell'assistente AI trovano le SMO anche per nome di chi ha firmato (`core/views.py`, `ai_assistant/risorse_rag.py`).
+- Guida SMO, Centro guide, `docs/moduli/smo.md`; test `test_firme_trascritte_ricercabili_e_collegate_alla_persona`.
+
 ### Attestati da cartella: «Sposta nel corso della regola» per gli attestati già caricati nel corso sbagliato
 - Riquadro con i gruppi «ora nel corso → corso della regola» (cartella che non torna col corso, regola della sottocartella che torna); «Sposta» (80 per volta) collega il completamento già presente nel corso giusto (± 15 giorni) o lo crea, sposta l'attestato e annulla con il motivo il completamento sbagliato creato da «Carica». Foto per ogni attestato e «Foto dei dati» nella pagina: il ripristino annulla il completamento creato e riporta attestato, completamento e qualifiche. `services/attestati_cartella.py`, `services/formazione_foto.py`, `views_attestati_cartella.py`, `formazione_attestati_cartella_lotto.html`, `formazione_guida.html`, `core/guide_moduli/contenuti/anagrafica.py`, test, `docs/moduli/anagrafica.md`.
 

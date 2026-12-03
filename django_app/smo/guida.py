@@ -134,9 +134,14 @@ SEZIONI: list[dict] = [
         "id": "elenco-report",
         "titolo": "Elenco e report",
         "blocchi": [
-            ("p", "Elenco: ricerca (n° SMO, P/N, programma, OP, macchina, descrizione) e filtri per stato (di default le "
-                  "aperte), tipologia, origine, priorità, esecutore, data di emissione e «solo scadute». Excel e PDF esportano "
+            ("p", "Elenco: ricerca (n° SMO, P/N, programma, OP, macchina, descrizione, nomi di chi ha firmato) e filtri per stato (di default le "
+                  "aperte), tipologia, origine, priorità, esecutore, «Firmata da», data di emissione e «solo scadute». Excel e PDF esportano "
                   "le stesse righe, al massimo 5000."),
+            ("p", "Chi ha fatto una SMO: la colonna «Firme» dell'elenco e il riquadro «Firme MOD.003» della scheda mostrano "
+                  "redattore, esecutore e CQU; ogni nome porta a tutte le SMO firmate da quella persona. «Firmata da» cerca "
+                  "il nome in tutte e tre le caselle, sia nelle SMO del portale sia in quelle trascritte dalla carta, in "
+                  "qualsiasi ordine (VERDI MARIO o MARIO VERDI). I nomi si trovano anche con Ctrl+K e li conosce "
+                  "l'assistente AI («chi ha fatto la SMO X?»)."),
             ("p", "Report: periodo a scelta (di default gli ultimi 12 mesi). Emesse e chiuse nel periodo; aperte, scadute e "
                   "urgenti adesso; giorni medi emissione → esecuzione, esecuzione → verifica, emissione → chiusura; quota "
                   "eseguita entro la scadenza; quota respinta almeno una volta dal CQU; SMO nate da NC o da quote CMM; "
@@ -182,6 +187,10 @@ SEZIONI: list[dict] = [
                   "scelto: Chiusa (c'è la firma del CQU), Da verificare (eseguita, manca il CQU: entra nella coda del CQU) o "
                   "Da eseguire (manca l'esecutore: entra nella coda di chi esegue). Non parte nessun avviso. Da lì si cerca "
                   "come le altre SMO: elenco, Ctrl+K, scheda del P/N, assistente AI."),
+            ("p", "Redattore, Esecutore e CQU: scrivendo il nome il campo propone le persone del portale; scegline una. "
+                  "Se il nome scritto è nome e cognome di una sola persona del portale (in qualsiasi ordine) la SMO si "
+                  "collega a lei. Sigle, timbri e cognomi da soli restano come scritti: si trovano cercando, ma non sono "
+                  "collegati a nessuno."),
             ("p", "«Salva e passa alla prossima» apre la scheda successiva (prima lo stesso P/N). In «Da trascrivere» vengono prima le schede con la proposta pronta e, tra "
                   "queste, quelle «aperte sulla carta» (modulo Rev. 3 senza firma del CQU secondo l'AI), che trascritte entrano "
                   "nelle code del portale; il filtro «Solo aperte sulla carta» mostra solo quelle. «Possibile doppione» segna "
