@@ -32,7 +32,7 @@ MAX_PERCORSO = 440                        # SmoCartacea.percorso
 CAMPI_LETTURA = ["pn", "nome_file", "tipo", "presente", "dimensione", "data_file", "programma", "pagine",
                  "intestazione_letta", "problemi", "controllata_il"]
 # Solo quando il file è cambiato: altrimenti la proposta l'ha scritta (forse proprio ora) la lettura con l'AI.
-CAMPI_PROPOSTA = ["proposta", "proposta_modello", "proposta_il", "proposta_errore", "testo_ai"]
+CAMPI_PROPOSTA = ["proposta", "proposta_modello", "proposta_il", "proposta_errore", "testo_ai", "aperta_carta"]
 # Codice programma: macchina-numero-revisione[-n...], es. DM3-0112-R0-2, MK3-0394-R0-1, DM3-0132-R0-2-3.
 PROGRAMMA = re.compile(r"(?<![A-Z0-9])([A-Z]{1,5}\d{0,2}-\d{1,5}-[A-Z]\d+(?:-\d+)*)(?![A-Z0-9])", re.I)
 SCANSIONE = re.compile(r"_\d+$")          # DM3-0112-R0-2_1 = seconda scansione della stessa SMO
@@ -180,6 +180,7 @@ def leggi(minuti: int = 13, ocr: bool | None = None) -> dict:
         if rifatto:
             # Scansione rifatta: la proposta dell'AI era sul file di prima (la SMO trascritta resta).
             s.proposta, s.proposta_modello, s.proposta_il, s.proposta_errore, s.testo_ai = {}, "", None, "", ""
+            s.aperta_carta = False
         stem, ext = os.path.splitext(path.name)
         s.pn, s.nome_file, s.tipo, s.presente = pn[:100], path.name[:255], tipo, True
         s.dimensione, s.data_file = st.st_size, data

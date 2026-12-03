@@ -7,6 +7,7 @@ modulo, senza avvisi né passaggi sull'attrezzatura: è la registrazione di una 
 """
 from __future__ import annotations
 
+import re
 from datetime import datetime, time
 
 from django import forms
@@ -23,6 +24,37 @@ STATI = [
     (S.DA_VERIFICARE, "Da verificare — eseguita, manca la firma del CQU (entra nella coda del CQU)"),
     (S.DA_ESEGUIRE, "Da eseguire — manca la firma dell'esecutore (entra nella coda di chi esegue)"),
 ]
+
+_REV3 = re.compile(r"rev\.?\s*3\b", re.IGNORECASE)
+
+
+def stato_proposto(p: dict) -> str:
+    """Lo stato che la scheda ha sulla carta, dalle firme lette dall'AI."""
+    return S.CHIUSA if p.get("firma_cqu") else S.DA_VERIFICARE if p.get("firma_esecutore") else S.DA_ESEGUIRE
+
+
+def aperta_sulla_carta(p: dict) -> bool:
+    """Modulo Rev. 3 (quello con il CQU) senza la firma del CQU: trascritta entra nelle code del portale, va fatta
+    per prima. Le Rev. 1 e Rev. 2 non hanno la casella CQU: sono moduli superati, non contano come aperte."""
+    return bool(p) and bool(_REV3.search(p.get("revisione_modulo") or "")) and stato_proposto(p) != S.CHIUSA
+
+
+def quasi_vuota(p: dict) -> bool:
+    """L'AI non ha letto né articolo, né denominazione, né il testo: scansione da guardare a mano."""
+    return bool(p) and not any(p.get(k) for k in ("articolo", "denominazione", "descrizione", "motivazione"))
+
+
+def date_incoerenti(p: dict) -> set[str]:
+    """Campi data del modulo da controllare: esecuzione prima della redazione, CQU prima dell'esecuzione.
+    L'AI non segnala da sola i dubbi: una data che non torna è quasi sempre una cifra letta male."""
+    r, e, q = p.get("data_redattore_iso"), p.get("data_esecutore_iso"), p.get("data_cqu_iso")
+    out = set()
+    if r and e and e < r:
+        out.add("data_esecutore")
+    if q and ((e and q < e) or (r and q < r)):
+        out.add("data_cqu")
+    return out
+
 
 # Campo del modulo ← chiave della proposta AI.
 DA_PROPOSTA = {
@@ -105,11 +137,16 @@ def iniziali(c: SmoCartacea) -> tuple[dict, dict]:
     if note:
         val["note"] = "\n".join(note)
         fonte["note"] = "dubbio" if {"note", "allegati"} & dubbi else "ai"
+    for campo in date_incoerenti(p):
+        if campo in val:
+            fonte[campo] = "dubbio"
     val["pn"], fonte["pn"] = c.pn, "certo"
     if c.programma:
         val["programma"], fonte["programma"] = c.programma, "certo"
         val["mod_programma"] = True
-    val["stato"] = S.CHIUSA if p.get("firma_cqu") else S.DA_VERIFICARE if p.get("firma_esecutore") else S.DA_ESEGUIRE
+    elif val.get("programma"):
+        fonte["programma"] = "dubbio"      # non c'è nel nome del file: lo dice solo l'AI
+    val["stato"] = stato_proposto(p)
     return val, fonte
 
 
@@ -133,13 +170,23 @@ def _distanza(a: str, b: str) -> int:
 MAX_CIFRE_DIVERSE_PN = 2
 
 
+# Programma: l'AI confonde spesso R/P e 0/O («R0» letto «P0» o «RO»): fino a 3 caratteri è una lettura sbagliata.
+# Se uno contiene l'altro (più programmi scritti, o «Programma: …») non è un'altra scheda.
+MAX_CARATTERI_DIVERSI_PROGRAMMA = 3
+
+
+def _programma_diverso(letto: str, file: str) -> bool:
+    return (letto != file and file not in letto and letto not in file
+            and _distanza(letto, file) > MAX_CARATTERI_DIVERSI_PROGRAMMA)
+
+
 def discordanze(c: SmoCartacea) -> list[str]:
     """Dove quello che l'AI legge sulla scheda non coincide con cartella o nome del file: lo decide chi trascrive."""
     p = c.proposta or {}
     out = []
     if p.get("articolo") and _distanza(_norm(p["articolo"]), _norm(c.pn)) > MAX_CIFRE_DIVERSE_PN:
         out.append(f"Sulla scheda l'AI legge l'articolo «{p['articolo']}», la cartella è «{c.pn}».")
-    if p.get("programma") and c.programma and _norm(p["programma"]) != _norm(c.programma):
+    if p.get("programma") and c.programma and _programma_diverso(_norm(p["programma"]), _norm(c.programma)):
         out.append(f"Sulla scheda l'AI legge il programma «{p['programma']}», il nome del file dice «{c.programma}».")
     return out
 
@@ -204,12 +251,14 @@ def salva(c: SmoCartacea, d: dict, user, *, request=None) -> SMO:
 
 
 def prossima(dopo: SmoCartacea | None = None):
-    """La prossima scheda da trascrivere: prima quelle con la proposta pronta, dello stesso P/N, poi le altre."""
+    """La prossima scheda da trascrivere: dello stesso P/N, poi le aperte sulla carta con la proposta pronta, poi le
+    altre pronte, poi il resto."""
     qs = SmoCartacea.objects.filter(presente=True, scheda__isnull=True, scartata_motivo="")
     if dopo is not None:
         qs = qs.exclude(pk=dopo.pk)
         stesso = qs.filter(pn=dopo.pn).order_by("nome_file").first()
         if stesso:
             return stesso
-    return (qs.filter(proposta_il__isnull=False, proposta_errore="").order_by("pn", "nome_file").first()
-            or qs.order_by("pn", "nome_file").first())
+    pronte = qs.filter(proposta_il__isnull=False, proposta_errore="")
+    return (pronte.filter(aperta_carta=True).order_by("pn", "nome_file").first()
+            or pronte.order_by("pn", "nome_file").first() or qs.order_by("pn", "nome_file").first())
