@@ -222,6 +222,13 @@ def persone_m365_task():
     return letture.esegui("persone_m365")
 
 
+def sostituzioni_pc_task():
+    """PC sostituiti con lo stesso nome (schedule `security_sostituzioni_pc`, lettura `sostituzioni_pc`): solo proposte."""
+    from security.services import letture
+
+    return letture.esegui("sostituzioni_pc")
+
+
 def identita_task():
     """Registro identità (schedule `security_identita`, lettura `identita`): di chi è ogni account.
 

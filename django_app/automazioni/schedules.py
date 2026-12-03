@@ -1001,6 +1001,16 @@ SCHEDULES: list[dict] = [
         "kwargs": {},
     },
     {
+        # SOC — PC sostituiti con lo stesso nome: seriale e MAC delle fonti contro l'asset collegato. Solo proposte,
+        # da confermare nella scheda del PC (SOC › Dispositivi). Lettura «sostituzioni_pc».
+        "name": "security_sostituzioni_pc",
+        "func": "security.tasks.sostituzioni_pc_task",
+        "schedule_type": "C",       # Schedule.CRON
+        "cron": "20 * * * *",       # ogni ora ai 20 minuti (dopo DHCP/DNS e le letture del mattino)
+        "repeats": -1,
+        "kwargs": {},
+    },
+    {
         # SOC — Registro identità: di chi è ogni account (AD, Microsoft 365, VPN, portale, badge) e controlli
         # (ex dipendenti con account in uso, fornitori senza contratto, VPN senza titolare). SOC › Persone › Account e titolari.
         "name": "security_identita",

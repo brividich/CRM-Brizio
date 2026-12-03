@@ -4,7 +4,7 @@
 > Fonte unica: `django_app/automazioni/schedules.py`. **Non modificare a mano**:
 > si rigenera identico a ogni aggiunta di un'automazione (e a ogni deploy via `setup_q_schedules`).
 
-**Totale automazioni disponibili:** 129
+**Totale automazioni disponibili:** 131
 
 Ogni automazione è un task periodico gestito da django-q2 e può essere **disattivata** dalla Centrale di comando (Monitoring → ScheduleControl) senza toccare il codice.
 
@@ -780,6 +780,12 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Task eseguito:** `security.tasks.software_doppioni_task`
 - **Cosa fa:** SECURITY CENTER — doppioni software tra WatchGuard e Defender: unioni sicure, poi l'AI per le coppie dal nome simile (alias automatico solo sopra soglia e con versioni coincidenti). Lettura «software_doppioni».
 
+### `security_sostituzioni_pc`
+
+- **Quando gira:** ogni giorno, ogni ora al minuto 20
+- **Task eseguito:** `security.tasks.sostituzioni_pc_task`
+- **Cosa fa:** SOC — PC sostituiti con lo stesso nome: seriale e MAC delle fonti contro l'asset collegato. Solo proposte, da confermare nella scheda del PC (SOC › Dispositivi). Lettura «sostituzioni_pc».
+
 ### `sistema_gestione_car_solleciti`
 
 - **Quando gira:** da lun a ven, alle 07:15
@@ -791,6 +797,12 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Quando gira:** ogni lun, alle 07:30
 - **Task eseguito:** `sistema_gestione.tasks.run_scadenze_audit_esterni`
 - **Cosa fa:** CERTIFICAZIONI E AUDIT ESTERNI — certificati scaduti/in scadenza (90 gg), sorveglianze entro 30 giorni, piani azioni da inviare all'ente: un riepilogo settimanale a RSGI.
+
+### `smo_lettura_ai_ripresa`
+
+- **Quando gira:** ogni 15 minuti
+- **Task eseguito:** `smo.tasks.riprendi_ai`
+- **Cosa fa:** SMO — ripresa della lettura con l'AI delle schede cartacee: se è stata avviata da «Leggi con l'AI», restano schede e non gira niente (giro interrotto da un riavvio o server AI spento), la fa ripartire. Non fa niente se la lettura non è stata avviata o è finita.
 
 ### `suggestion_corner_reminders`
 
