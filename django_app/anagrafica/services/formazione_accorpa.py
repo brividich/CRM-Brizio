@@ -120,11 +120,16 @@ def _info_edizione(s, corso_codice: str) -> dict:
     periodo = _data(s.data_inizio)
     if s.data_fine and s.data_fine != s.data_inizio:
         periodo += f" – {_data(s.data_fine)}"
+    from anagrafica.models_formazione import TrainingAttachment, TrainingLesson
+
     return {
         "id": s.pk, "codice": s.codice_sessione, "date": periodo, "era": corso_codice,
         "stato": s.get_stato_display(),
         "iscritti": TrainingEnrollment.objects.filter(sessione=s).count(),
         "completamenti": TrainingEmployeeRecord.objects.filter(sessione=s).count(),
+        "lezioni": TrainingLesson.objects.filter(sessione=s).count(),
+        "presenze": _presenze(s),
+        "documenti": TrainingAttachment.objects.filter(sessione=s).count(),
         "esito": "Spostata nel corso raggruppato", "annullata": False,
     }
 
@@ -159,6 +164,154 @@ def _annulla(r, tenuto, motivo: str, user, report: dict, coppia=None) -> None:
     report["record_annullati"] += 1
 
 
+# Relazioni col corso che l'accorpamento gestisce a parte (o che si ricalcolano da sole).
+_GESTITE = {"trainingsession", "trainingemployeerecord", "trainingaccorpadecisione", "trainingdeadline",
+            "attestaticartellariga", "attestaticartellaregola"}
+
+
+def _relazioni_contenuti():
+    """Le relazioni «contenuto del corso»: programma, argomenti, slide, quiz, e-learning, regole
+    d'obbligo, assegnazioni, prerequisiti, competenze, macchine, processi…"""
+    from anagrafica.models_formazione import TrainingCourse
+
+    return [r for r in TrainingCourse._meta.related_objects if r.related_model._meta.model_name not in _GESTITE]
+
+
+def _porta_contenuti(h, g) -> list[dict]:
+    """Sposta su ``g`` tutto quello che punta ancora a ``h``. Se ``g`` ha già la stessa cosa
+    (stesso vincolo di unicità) o lo spostamento farebbe puntare il corso a se stesso, resta su
+    ``h`` e lo si dice."""
+    from django.db import IntegrityError
+
+    from anagrafica.models_formazione import TrainingCourse
+
+    out = []
+    for rel in _relazioni_contenuti():
+        M, campo = rel.related_model, rel.field.name
+        spostati = restano = 0
+        perche = ""
+        if rel.many_to_many:
+            for obj in M._base_manager.filter(**{campo: h}):
+                getattr(obj, campo).add(g)
+                getattr(obj, campo).remove(h)
+                spostati += 1
+        else:
+            altri = [f for f in M._meta.concrete_fields
+                     if f.is_relation and f.related_model is TrainingCourse and f.name != campo]
+            for obj in M._base_manager.filter(**{campo: h}).order_by("pk"):
+                if any(getattr(obj, f.attname) == g.pk for f in altri):
+                    restano += 1
+                    perche = f"punterebbe da {g.codice} a {g.codice} stesso"
+                    continue
+                try:
+                    with transaction.atomic():
+                        M._base_manager.filter(pk=obj.pk).update(**{campo: g})
+                    spostati += 1
+                except IntegrityError:
+                    restano += 1
+                    perche = f"{g.codice} ha già la stessa voce"
+        if spostati or restano:
+            out.append({"cosa": str(M._meta.verbose_name_plural), "spostati": spostati,
+                        "restano": restano, "perche": perche})
+    return out
+
+
+def _unisci_edizione(altra, tenuta) -> dict:
+    """Due edizioni dello stesso giorno nello stesso corso: tutto quello che c'è solo in ``altra``
+    passa in ``tenuta`` (persone iscritte, completamenti rimasti, lezioni con presenze e fogli
+    firme, documenti). Le lezioni dello stesso giorno si fondono: le presenze che mancano passano
+    nella lezione tenuta."""
+    from django.db import IntegrityError
+    from django.db.models import Max
+
+    from anagrafica.models_formazione import (
+        TrainingAttachment,
+        TrainingEmployeeRecord,
+        TrainingEnrollment,
+        TrainingEnrollmentLesson,
+        TrainingLesson,
+        TrainingLessonAttendance,
+        TrainingSignatureSheet,
+    )
+
+    out = {"persone": 0, "completamenti": 0, "lezioni": 0, "presenze": 0, "documenti": 0}
+    iscr_t = {e.legacy_anagrafica_id: e.pk for e in TrainingEnrollment.objects.filter(sessione=tenuta)}
+    mappa: dict[int, int] = {}  # iscrizione di «altra» -> iscrizione della stessa persona in «tenuta»
+    for e in TrainingEnrollment.objects.filter(sessione=altra).order_by("pk"):
+        if e.legacy_anagrafica_id in iscr_t:
+            mappa[e.pk] = iscr_t[e.legacy_anagrafica_id]
+        else:
+            TrainingEnrollment.objects.filter(pk=e.pk).update(sessione=tenuta)
+            iscr_t[e.legacy_anagrafica_id] = e.pk
+            out["persone"] += 1
+    for r in TrainingEmployeeRecord.objects.filter(sessione=altra).order_by("pk"):  # gli annullati restano lì
+        TrainingEmployeeRecord.tutti.filter(pk=r.pk).update(sessione=tenuta)
+        if r.enrollment_id in mappa:
+            try:
+                with transaction.atomic():
+                    TrainingEmployeeRecord.tutti.filter(pk=r.pk).update(enrollment_id=mappa[r.enrollment_id])
+            except IntegrityError:
+                pass  # l'iscrizione in «tenuta» ha già il suo completamento: questo resta senza
+        out["completamenti"] += 1
+
+    def _ripunta(qs_el):
+        for el in qs_el:
+            if el.enrollment_id in mappa:
+                try:
+                    with transaction.atomic():
+                        TrainingEnrollmentLesson.objects.filter(pk=el.pk).update(enrollment_id=mappa[el.enrollment_id])
+                except IntegrityError:
+                    pass
+
+    numero = TrainingLesson.objects.filter(sessione=tenuta).aggregate(m=Max("numero"))["m"] or 0
+    lez_t = list(TrainingLesson.objects.filter(sessione=tenuta))
+    for lez in TrainingLesson.objects.filter(sessione=altra).order_by("data", "ora_inizio", "pk"):
+        stessa = next((x for x in lez_t if x.data == lez.data), None)
+        if stessa is None:
+            numero += 1
+            TrainingLesson.objects.filter(pk=lez.pk).update(sessione=tenuta, numero=numero)
+            TrainingLessonAttendance.objects.filter(lezione=lez, enrollment_id__in=list(mappa)).update(
+                enrollment_id=None)
+            for a in TrainingLessonAttendance.objects.filter(lezione=lez, enrollment_id__isnull=True):
+                e = iscr_t.get(a.legacy_anagrafica_id)
+                if e:
+                    TrainingLessonAttendance.objects.filter(pk=a.pk).update(enrollment_id=e)
+            _ripunta(list(TrainingEnrollmentLesson.objects.filter(lezione=lez)))
+            TrainingAttachment.objects.filter(lezione=lez).update(sessione=tenuta)
+            out["lezioni"] += 1
+            continue
+        gia = set(TrainingLessonAttendance.objects.filter(lezione=stessa).values_list("legacy_anagrafica_id", flat=True))
+        for a in TrainingLessonAttendance.objects.filter(lezione=lez).exclude(legacy_anagrafica_id__in=gia):
+            TrainingLessonAttendance.objects.filter(pk=a.pk).update(
+                lezione=stessa, enrollment_id=iscr_t.get(a.legacy_anagrafica_id, a.enrollment_id))
+            out["presenze"] += 1
+        for el in TrainingEnrollmentLesson.objects.filter(lezione=lez):
+            e = mappa.get(el.enrollment_id, el.enrollment_id)
+            try:
+                with transaction.atomic():
+                    TrainingEnrollmentLesson.objects.filter(pk=el.pk).update(lezione=stessa, enrollment_id=e)
+            except IntegrityError:
+                pass
+        TrainingSignatureSheet.objects.filter(lezione=lez).update(lezione=stessa)
+        TrainingAttachment.objects.filter(lezione=lez).update(lezione=stessa, sessione=tenuta)
+    out["documenti"] = TrainingAttachment.objects.filter(sessione=altra).update(sessione=tenuta)
+    return out
+
+
+def _soglia_ripetizione(corso) -> int:
+    """Giorni sotto i quali due date della stessa persona nello stesso corso sono sospette (la
+    stessa partecipazione scritta due volte); sopra sono ripetizioni vere (rinnovi, recurrent)."""
+    if corso.validita_mesi:
+        return min(180, corso.validita_mesi * 15)
+    return 180
+
+
+def _aggiungi_caso(report: dict, caso: dict) -> None:
+    chiave = (caso["coppia"], caso["legacy_id"], tuple(caso["date"]), caso["cosa"])
+    if not any((c["coppia"], c["legacy_id"], tuple(c["date"]), c["cosa"]) == chiave for c in report["da_controllare"]):
+        report["da_controllare"].append(caso)
+
+
 def _righe_toccate(coppie):
     """Querysets di tutte le righe che l'accorpamento può modificare."""
     from anagrafica.models import DipendenteQualifica
@@ -174,10 +327,32 @@ def _righe_toccate(coppie):
     record = TrainingEmployeeRecord.tutti.filter(corso_id__in=corsi)
     from anagrafica.models import AttestatiCartellaRegola, AttestatiCartellaRiga
 
+    from anagrafica.models_formazione import (
+        TrainingAttachment,
+        TrainingEnrollmentLesson,
+        TrainingLesson,
+        TrainingLessonAttendance,
+        TrainingSignatureSheet,
+    )
+
+    lezioni = TrainingLesson.objects.filter(sessione__in=sessioni)
+    contenuti = []
+    for rel in _relazioni_contenuti():
+        if rel.many_to_many:
+            through = rel.field.remote_field.through
+            contenuti.append(through._base_manager.filter(**{f"{rel.field.m2m_reverse_field_name()}__in": corsi}))
+        else:
+            contenuti.append(rel.related_model._base_manager.filter(**{f"{rel.field.name}__in": corsi}))
     return [
         TrainingCourse.objects.filter(pk__in=corsi),
         sessioni,
         TrainingEnrollment.objects.filter(sessione__in=sessioni),
+        lezioni,
+        TrainingLessonAttendance.objects.filter(lezione__in=lezioni),
+        TrainingEnrollmentLesson.objects.filter(lezione__in=lezioni),
+        TrainingSignatureSheet.objects.filter(lezione__in=lezioni),
+        TrainingAttachment.objects.filter(sessione__in=sessioni),
+        *contenuti,
         record,
         DipendenteQualifica.objects.filter(record_formazione_id__in=record.values("pk")),
         # Le righe della lettura «Attestati da cartella» puntano al corso: passano con lui.
@@ -281,8 +456,7 @@ def _sistema_coppia(h, g, scelta: str, user, report: dict, persone: set) -> None
         if gemella.pk not in edizioni:
             edizioni[gemella.pk] = _info_edizione(gemella, dest.codice)
             edizioni[gemella.pk]["esito"] = f"Resta nel corso {dest.codice}"
-        edizioni[hs.pk]["esito"] = (f"{etichetta} · stessa data dell'edizione {gemella.codice_sessione}: "
-                                    f"le copie doppie restano in {tenuta.codice_sessione}")
+        edizioni[hs.pk]["esito"] = f"{etichetta} · stesso giorno di {gemella.codice_sessione}: si uniscono"
         for r in list(TrainingEmployeeRecord.objects.filter(sessione=altra).select_related("sessione")):
             copie = list(TrainingEmployeeRecord.objects.filter(
                 corso=dest, legacy_anagrafica_id=r.legacy_anagrafica_id,
@@ -290,31 +464,35 @@ def _sistema_coppia(h, g, scelta: str, user, report: dict, persone: set) -> None
             ).exclude(pk=r.pk).select_related("sessione"))
             if not copie:
                 continue
-            tenuto = _scegli_tenuto(copie + [r])
+            # Le due edizioni si uniscono in «tenuta»: a parità di attestato resta la copia che è già lì.
+            tenuto = sorted(copie + [r], key=lambda x: (
+                not _ha_attestato(x), x.sessione_id != tenuta.pk, x.enrollment_id is None, x.pk))[0]
             if tenuto.pk == r.pk:
-                continue  # la copia buona è questa: la gemella perde l'altra sotto
+                continue  # la copia buona è questa: passa in «tenuta», l'altra si annulla sotto
             if _ha_attestato(r):
-                report["da_controllare"].append(_caso(
+                _aggiungi_caso(report, _caso(
                     dest, altro, h, r.legacy_anagrafica_id, [r.data_completamento],
                     "Ha l'attestato ma è un doppione: decidere quale copia tenere", r.sessione))
                 continue
             _annulla(r, tenuto, motivo.format(h=h.codice, g=g.codice, data=r.data_completamento),
                      user, report, (h, dest, altro))
             persone.add(r.legacy_anagrafica_id)
-        ancora = TrainingEmployeeRecord.objects.filter(sessione=altra).exists()
-        iscritti_altra = set(TrainingEnrollment.objects.filter(sessione=altra)
-                             .values_list("legacy_anagrafica_id", flat=True))
-        iscritti_tenuta = set(TrainingEnrollment.objects.filter(sessione=tenuta)
-                              .values_list("legacy_anagrafica_id", flat=True))
-        if not ancora and iscritti_altra <= iscritti_tenuta:
+        unite = _unisci_edizione(altra, tenuta)
+        for k, v in unite.items():
+            report["unite"][k] += v
+        if not TrainingEmployeeRecord.objects.filter(sessione=altra).exists():
             altra.stato = "ANNULLATA"
             altra.save(update_fields=["stato"])
             TrainingEnrollment.objects.filter(sessione=altra, stato__in=["ISCRITTO", "IN_CORSO", "COMPLETATO"]) \
                 .update(stato="RITIRATO")
             report["sessioni_annullate"] += 1
             edizioni[altra.pk]["annullata"] = True
-            edizioni[altra.pk]["esito"] = (f"Annullata: doppione di {tenuta.codice_sessione}, "
-                                           "le persone restano lì")
+            portate = [f"{n} {nome}" for nome, n in (
+                ("persone", unite["persone"]), ("completamenti", unite["completamenti"]),
+                ("lezioni", unite["lezioni"]), ("presenze", unite["presenze"]),
+                ("documenti", unite["documenti"])) if n]
+            edizioni[altra.pk]["esito"] = (f"Unita a {tenuta.codice_sessione} e annullata"
+                                           + (f": passano {', '.join(portate)}" if portate else ": c'era già tutto"))
     if scelta == ACCORPA:
         spostati += TrainingEmployeeRecord.tutti.filter(corso=h).update(corso=g)
     report["record_spostati"] += spostati
@@ -331,7 +509,7 @@ def _sistema_coppia(h, g, scelta: str, user, report: dict, persone: set) -> None
             if r.pk == tenuto.pk:
                 continue
             if _ha_attestato(r):
-                report["da_controllare"].append(_caso(
+                _aggiungi_caso(report, _caso(
                     dest, altro, h, r.legacy_anagrafica_id, [r.data_completamento],
                     "Ha l'attestato ma è un doppione: decidere quale copia tenere", r.sessione))
                 continue
@@ -344,13 +522,23 @@ def _sistema_coppia(h, g, scelta: str, user, report: dict, persone: set) -> None
         date = sorted(set(TrainingEmployeeRecord.objects.filter(corso=dest, legacy_anagrafica_id=lid)
                           .filter(sessione__codice_sessione__startswith=f"{h.codice}-")
                           .values_list("data_completamento", flat=True)))
-        if len(date) > 1:
-            report["da_controllare"].append(_caso(
-                dest, altro, h, lid, date, "Il gestionale ha date diverse: tenere quella vera, annullare le altre"))
+        date = [d for d in date if d]
+        if len(date) < 2:
+            continue
+        soglia = _soglia_ripetizione(dest)
+        vicine = sorted({d for a, b in zip(date, date[1:]) if (b - a).days < soglia for d in (a, b)})
+        if vicine:
+            _aggiungi_caso(report, _caso(
+                dest, altro, h, lid, vicine,
+                f"Il gestionale ha date a meno di {soglia} giorni: tenere quella vera, annullare le altre"))
+        else:
+            report["ripetizioni_vere"] += 1  # date lontane: rinnovi veri, restano tutti
     attestati = 0
+    contenuti: list[dict] = []
     if scelta == ACCORPA:
         from anagrafica.models import AttestatiCartellaRegola, AttestatiCartellaRiga
 
+        contenuti = _porta_contenuti(h, g)
         h.stato = "ARCHIVIATO"
         h.save(update_fields=["stato"])
         report["corsi_archiviati"] += 1
@@ -362,7 +550,7 @@ def _sistema_coppia(h, g, scelta: str, user, report: dict, persone: set) -> None
         "da_id": h.pk, "titolo_da": h.titolo, "dest": dest.codice, "dest_id": dest.pk,
         "spostati": spostati, "annullati": report["record_annullati"] - prima,
         "da_sistemare": len(report["da_controllare"]) - prima_casi,
-        "attestati": attestati,
+        "attestati": attestati, "contenuti": contenuti,
         "edizioni": sorted(edizioni.values(), key=lambda e: (e["date"][6:10], e["date"][3:5], e["date"][:2], e["codice"])),
     })
 
@@ -389,7 +577,8 @@ def accorpa_corsi_doppi(commit: bool = False, user=None, scelte: dict | None = N
     report: dict = {
         "coppie": 0, "sessioni_spostate": 0, "sessioni_gemelle": 0, "sessioni_annullate": 0,
         "record_spostati": 0, "record_annullati": 0, "corsi_archiviati": 0, "corsi_separati": 0,
-        "attestati_spostati": 0, "attestati_rivalutati": 0,
+        "attestati_spostati": 0, "attestati_rivalutati": 0, "ripetizioni_vere": 0,
+        "unite": {"persone": 0, "completamenti": 0, "lezioni": 0, "presenze": 0, "documenti": 0},
         "persone_ricalcolate": 0, "dettaglio": [], "da_controllare": [], "avvisi": [],
         "annullati_righe": [], "eseguito": commit,
         "quando": f"{timezone.localtime():%d/%m/%Y %H:%M}",
@@ -441,11 +630,32 @@ _VUOTE = {"corso", "formazione", "base", "reparto", "di", "per", "training", "il
 _AGGIORNA = {"aggiornamento", "refresh", "recurrent"}
 
 
+# Nomi diversi dello stesso corso: il recurrent PART 145 è «Human Factor + FOD + Piano della Qualità».
+_SINONIMI = (
+    (re.compile(r"\b(?:hf|fod|pdq|human factors?|part\s*145|piano della qualita)\b"), " part145 "),
+)
+_ANNO_RE = re.compile(r"^(?:19|20)\d\d$")
+
+
 def _parole(t: str) -> list[str]:
     import unicodedata
 
     t = unicodedata.normalize("NFKD", t or "").encode("ascii", "ignore").decode().lower().replace("'", " ")
+    for regex, al_posto in _SINONIMI:
+        t = regex.sub(al_posto, t)
     return [w for w in re.findall(r"[a-z0-9]+", t) if w not in _VUOTE]
+
+
+def parole_famiglia(titoli) -> set[str]:
+    """Le parole che ricorrono nei titoli dei corsi finiti nello stesso raggruppato (almeno 3 e
+    almeno un terzo dei titoli): «strumenti», «controllo», «griglie» per Taratura Strumenti."""
+    from collections import Counter
+
+    titoli = list(titoli)
+    conta = Counter(w for t in titoli for w in set(_parole(t)) - _AGGIORNA
+                    if len(w) >= 4 and not w.isdigit())
+    soglia = max(3, len(titoli) // 3)
+    return {w for w, n in conta.items() if n >= soglia}
 
 
 def _letterale(t: str) -> str:
@@ -463,9 +673,11 @@ def _parole_tutte(t: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", t)
 
 
-def proposta(titolo_h: str, titolo_g: str, n_nel_raggruppato: int = 1) -> tuple[str, str, str]:
+def proposta(titolo_h: str, titolo_g: str, n_nel_raggruppato: int = 1,
+             famiglia: set[str] | None = None) -> tuple[str, str, str]:
     """``(scelta proposta, classe, motivo)`` dai titoli. Scelta "" = da guardare.
 
+    ``famiglia``: parole ricorrenti nei corsi dello stesso raggruppato (:func:`parole_famiglia`).
     Solo una proposta: vale quando chi gestisce la formazione la conferma."""
     import difflib
 
@@ -473,24 +685,38 @@ def proposta(titolo_h: str, titolo_g: str, n_nel_raggruppato: int = 1) -> tuple[
     sa, sb = set(a) - _AGGIORNA, set(b) - _AGGIORNA
     if not sa or not sb:
         return "", "guardare", "Titolo troppo corto per dire se è lo stesso corso"
-    if sa == sb and (set(a) & _AGGIORNA) == (set(b) & _AGGIORNA):
+    agg_a, agg_b = bool(set(a) & _AGGIORNA), bool(set(b) & _AGGIORNA)
+    if sa == sb and agg_a == agg_b:
         if _letterale(titolo_h) == _letterale(titolo_g):
             return ACCORPA, "uguale", "Titolo uguale"
         return ACCORPA, "simile", "Stesso titolo a meno di parole come «corso», «reparto», «formazione»"
+    if agg_a != agg_b and ({"asr", "sicurezza", "lavoratori", "stato", "regioni"} & (sa | sb)):
+        return SEPARA, "diverso", "Uno è la formazione, l'altro l'aggiornamento: per l'Accordo Stato-Regioni sono corsi diversi"
+    anni_a = {w for w in sa if _ANNO_RE.match(w)}
+    anni_b = {w for w in sb if _ANNO_RE.match(w)}
+    sa, sb = sa - anni_a, sb - anni_b
     numeri_a = {w for w in sa if w.isdigit()}
     numeri_b = {w for w in sb if w.isdigit()}
     if numeri_a and numeri_b and numeri_a != numeri_b:
-        return "", "guardare", "Numeri diversi nei titoli (norma, anno o revisione)"
-    if bool(set(a) & _AGGIORNA) != bool(set(b) & _AGGIORNA) and ("asr" in sa | sb or "sicurezza" in sa | sb):
-        return "", "guardare", "Uno è formazione, l'altro aggiornamento"
+        return "", "guardare", "Numeri diversi nei titoli (norma o revisione)"
+    if anni_a != anni_b and sa and sa == sb:
+        return ACCORPA, "simile", "Stesso corso di un altro anno: le sue edizioni diventano edizioni del raggruppato"
+    if not sa or not sb:
+        return "", "guardare", "Titolo troppo corto per dire se è lo stesso corso"
     comuni = sa & sb
-    if not comuni:
-        return SEPARA, "diverso", "Titoli senza parole in comune"
-    if n_nel_raggruppato >= 5 and not (sa <= sb or sb <= sa):
-        return "", "guardare", f"Il corso raggruppato raccoglie {n_nel_raggruppato} corsi diversi"
-    rapporto = difflib.SequenceMatcher(None, " ".join(sorted(sa)), " ".join(sorted(sb))).ratio()
+    fam = (famiglia or set()) & sa
     if sa <= sb or sb <= sa:
         return ACCORPA, "simile", "Un titolo contiene l'altro"
+    if n_nel_raggruppato >= 3 and fam:
+        return ACCORPA, "simile", (f"Stessa famiglia dei {n_nel_raggruppato} corsi del raggruppato "
+                                   f"({', '.join(sorted(fam)[:3])})")
+    if not comuni:
+        return SEPARA, "diverso", "Titoli senza parole in comune"
+    if n_nel_raggruppato >= 3 and any(len(w) >= 4 and not w.isdigit() for w in comuni):
+        return ACCORPA, "simile", f"Stessa parola chiave del raggruppato ({', '.join(sorted(comuni)[:3])})"
+    if n_nel_raggruppato >= 5:
+        return "", "guardare", f"Il corso raggruppato raccoglie {n_nel_raggruppato} corsi diversi"
+    rapporto = difflib.SequenceMatcher(None, " ".join(sorted(sa)), " ".join(sorted(sb))).ratio()
     if rapporto >= 0.75 or len(comuni) / len(sa | sb) >= 0.6:
         return ACCORPA, "simile", "Titoli quasi uguali"
     return "", "guardare", "Titoli in parte diversi"
@@ -506,6 +732,10 @@ def elenco_coppie() -> list[dict]:
     if not coppie:
         return []
     per_g = Counter(g.pk for _, g in coppie)
+    titoli_g: dict[int, list[str]] = defaultdict(list)
+    for h, g in coppie:
+        titoli_g[g.pk].append(h.titolo)
+    famiglie = {gk: parole_famiglia(t) for gk, t in titoli_g.items()}
     corsi = {c.pk for coppia in coppie for c in coppia}
     sessioni: dict[int, list] = {}
     for s in TrainingSession.objects.filter(corso_id__in=corsi).values("corso_id", "codice_sessione"):
@@ -522,7 +752,7 @@ def elenco_coppie() -> list[dict]:
         rec_h = record.get(h.pk, [])
         copie = [r for r in record.get(g.pk, []) if (r["sessione__codice_sessione"] or "").startswith(pref)]
         chiavi_h = {(r["legacy_anagrafica_id"], r["data_completamento"]) for r in rec_h}
-        scelta, classe, motivo = proposta(h.titolo, g.titolo, per_g[g.pk])
+        scelta, classe, motivo = proposta(h.titolo, g.titolo, per_g[g.pk], famiglie.get(g.pk))
         d = decisioni.get(h.pk)
         if d is not None and d.corso_raggruppato_id != g.pk:
             d = None  # decisione presa su un'altra coppia: non vale più
@@ -545,7 +775,8 @@ def uso_del_corso(corso) -> list[tuple[str, int]]:
     """Cosa punta ancora a questo corso, oltre a edizioni e completamenti (regole d'obbligo,
     competenze, qualifiche, attestati da cartella…): resta legato al corso scelto."""
     # Edizioni e completamenti li sposta la scelta; le scadenze si ricalcolano da sole.
-    saltati = {"trainingsession", "trainingemployeerecord", "trainingaccorpadecisione", "trainingdeadline"}
+    saltati = {"trainingsession", "trainingemployeerecord", "trainingaccorpadecisione", "trainingdeadline",
+               "attestaticartellariga"}
     uso = []
     for rel in corso._meta.related_objects:
         if rel.related_model._meta.model_name in saltati:
