@@ -602,6 +602,43 @@ SEZIONI: list[dict] = [
         ],
     },
     {
+        "id": "asset-critici",
+        "titolo": "Asset critici: avviso se spariscono dalla rete",
+        "blocchi": [
+            ("p", "«Asset critici» (barra del modulo) sorveglia telecamere, NVR e ogni altro asset che non può spegnersi senza che "
+                  "l'IT lo sappia. Ogni 2 minuti ogni asset viene controllato in più modi, indipendenti tra loro:"),
+            ("ul", [
+                "Ping: risposta vera dall'IP (un «host irraggiungibile» del router non conta). L'IP è quello scritto nella riga "
+                "o, se vuoto, il primo IP dei punti rete dell'asset.",
+                "Porta TCP del servizio, se indicata: per le telecamere 554 (video RTSP), per una pagina web 80 o 443.",
+                "SNMP: lo stato dell'apparato nel Monitor SNMP, se l'asset vi è collegato e letto negli ultimi 15 minuti.",
+                "Porta dello switch: lo stato della porta a cui è collegato, letto sullo switch (nome come Gi1/0/12 o come "
+                "nell'inventario, A0.1.12). Porta senza collegamento = cavo staccato, alimentazione PoE assente o apparato spento.",
+            ]),
+            ("p", "Esito di ogni giro: «Non raggiungibile» se la porta dello switch è spenta o se falliscono tutti gli altri "
+                  "controlli; «Attenzione: risponde solo in parte» se ne falliscono alcuni; «Raggiungibile» se rispondono tutti. "
+                  "Uno switch che non risponde non fa cadere l'asset. Lo stato cambia solo dopo 3 giri di fila con lo stesso "
+                  "esito (circa 6 minuti, modificabile in «Avvisi» o per singolo asset); il ritorno a «Raggiungibile» è subito."),
+            ("ul", [
+                "Al cambio di stato parte l'avviso a qualsiasi ora: email ai destinatari (vuoto = destinatari del monitoraggio IT), "
+                "notifica nel portale e alert nel SOC con i controlli falliti. Al ripristino l'alert si chiude da solo e la caduta "
+                "nello storico prende la durata.",
+                "«Da mettere sotto sorveglianza»: telecamere e NVR in inventario non ancora sorvegliati, con IP, switch e porta già "
+                "presi dai punti rete; spunta e «Metti sotto sorveglianza». Per altri asset (server, firewall, UPS) scrivi il codice asset.",
+                "«Modifica» (popup): IP, porta TCP, switch e porta, giri prima dell'avviso, ping sì/no, sorveglianza attiva; "
+                "«Metti in manutenzione» fino a una data con il motivo (i cambi restano nello storico ma senza avvisi); "
+                "«Togli» chiede il motivo. Ogni modifica finisce nello storico («Mostra anche le modifiche») e nell'audit.",
+                "«Controlla ora» esegue i controlli subito e mostra l'esito; lo stato lo cambiano solo i giri automatici.",
+                "«Prova l'allarme» manda un avviso di prova per tutta la catena: email con «[PROVA]», notifica e alert SOC che si "
+                "chiude da solo. Usala dopo ogni cambio di destinatari e periodicamente per dimostrare che funziona.",
+                "Disponibilità: tempo raggiungibile negli ultimi 30 giorni dalle cadute registrate (verde da 99,5%, arancione da 97%).",
+                "Sorveglianza ferma: se i giri non partono per 10 minuti la pagina lo dice in rosso e parte l'email «Sorveglianza asset "
+                "critici FERMA» (al massimo una l'ora), poi «ripartita». Per un controllo indipendente dal servizio delle attività "
+                "pianificate, l'IT pianifica in Windows ogni 10 minuti il comando sorveglianza_guardia.",
+            ]),
+        ],
+    },
+    {
         "id": "nuovo-apparato",
         "titolo": "Aggiungere un apparato (MFC o dispositivo SNMP)",
         "blocchi": [

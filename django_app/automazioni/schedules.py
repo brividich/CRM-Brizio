@@ -61,6 +61,16 @@ SCHEDULES: list[dict] = [
         "kwargs": {},
     },
     {
+        # CONTATORI — sorveglianza degli asset critici ogni 2 minuti: ping, porta TCP, SNMP e porta
+        # dello switch; al cambio di stato email, notifica e alert SOC. Esegue anche la guardia.
+        "name": "contatori_sorveglianza",
+        "func": "contatori.tasks.run_sorveglianza",
+        "schedule_type": "I",
+        "minutes": 2,
+        "repeats": -1,
+        "kwargs": {},
+    },
+    {
         # CONTATORI — retention delle rilevazioni SNMP di NVR e telecamere (TVCC) alle 00:35.
         # Giorni da Impostazioni SNMP (default 14); gli altri dispositivi non vengono toccati.
         "name": "contatori_pulizia_tvcc",
