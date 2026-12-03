@@ -61,6 +61,8 @@ class Impostazioni(models.Model):
     # Ricevuta settimanale dei sigilli (Garante §4.5, inalterabilità): va a persone che non sono
     # amministratori di sistema, fuori dal server. Indirizzi separati da virgola o a capo.
     ricevuta_destinatari = models.TextField(blank=True, default="")
+    # File degli amministratori: parti di percorso da evidenziare (una per riga); eliminazioni e permessi lì → alert.
+    cartelle_sensibili = models.TextField(blank=True, default="")
     ricevuta_fino_al = models.DateField(null=True, blank=True)  # ultimo giorno già mandato
     ricevuta_inviata_il = models.DateTimeField(null=True, blank=True)
     ricevuta_esito = models.CharField(max_length=500, blank=True, default="")

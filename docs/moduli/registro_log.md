@@ -51,6 +51,18 @@ Azione propria `registro_accessi` («Consultare il registro accessi») del modul
 
 ## Servizi, numeri e report
 
+- `registro_log/letture.py`: «Le letture funzionano?» (Fonti, `#letture`) e righe di Salute dei dati. Calo (righe orarie da
+  `righe_oggi` salvate dal ciclo in SiteConfig `registro_log.letture.orarie`, 8 giorni; ultime 2 ore < 20% della settimana
+  prima con base ≥ 100), ritardo (> 15 min dall'ultima lettura Windows/WEF), arretrato (3 letture con «ancora righe da
+  leggere»), copertura del registro Security (`sorgenti.windows.misura_registro`, dal raccoglitore ogni 6 ore, SiteConfig
+  `registro_log.copertura.<pk>`; pieno e < 72 h → dimensione consigliata per 7 giorni). `da_sistemare()` → promemoria `letture_<fonte>`.
+- `ciclo.copia_oraria()` (seconda copia ogni ora se c'è da copiare, esito in SiteConfig `registro_log.copia.ultimo_giro`,
+  mostrato in Spazio e manutenzione); `ciclo.segnala_cartelle_sensibili()` (alert `cartella_sensibile`, interruttore
+  `registro.alert.cartelle_sensibili`, campo `Impostazioni.cartelle_sensibili`, migrazione 0013).
+- `ricevute.invia_prova()` (Fonti › «Manda una ricevuta di prova», azione `prova_ricevuta`); `infra.prova_connessione()`
+  (Server e virtualizzazione › «Prova connessione», azione `prova_connessione`, non salva); `promemoria.riepilogo_settimanale()`
+  (lunedì dalle 7, opzione `registro.promemoria.riepilogo`).
+- `security/services/salute_dati.py`: righe da `letture.righe()`, lettura di file/stampe/USB e server AI (`ai_raggiungibile`, cache 5 min).
 - `registro_log/file_ads.py` + vista `file_amministratori` (`/soc/registro-log/file-amministratori/`, nome `registro_log_file_ads`, scheda «File degli amministratori»): righe `file_*` con `privilegiato=True` o di un account oggi privilegiato/nominato; riquadri per operazione, filtri, export CSV/Excel (20.000), consultazioni `registro_log_file_ads` e `registro_log_file_ads_export`. `salute()`: per fonte con file/stampe/USB accesi ultima lettura, ultima riga, righe 24 h/7 g, stato ok/muta (>72 h)/mai/lettura; `da_sistemare()` alimenta i promemoria (`riservati_<fonte>`). Riepilogo anche in Indagini.
 - `registro_log/promemoria.py`: punti rossi di Conformità → alert del SOC (evento `registro_log`, motivo `promemoria`, chiuso da solo quando il punto torna verde), mail con `deliver_once` ai canali `registro.promemoria.canali` (una volta per episodio) e voce in «Le mie attività» per chi configura il SOC. Soglie in `SOGLIE` (fonti 1 g, copia 1 g, ads 3 g, chiave/ricevuta/verifica subito) più revisione delle nomine entro 30 giorni; al massimo un calcolo l'ora dentro `ciclo.esegui`, esito in `SiteConfig` `registro_log.promemoria.stato`.
 - `registro_log/stato.py`: semaforo «Il registro è a norma?» (8 controlli, ricevuta entro 8 giorni), riquadri, «Da guardare» (7 giorni, 15 fatti), requisiti R1-R17, scheda del trattamento (R16), backup e prove di ripristino (R17, prova riuscita entro 12 mesi). `registro_log/consulta.py`: filtri e conteggi della Consulta, export (20.000 righe; PDF 2000).

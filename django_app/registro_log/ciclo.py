@@ -287,6 +287,92 @@ def invia_al_soc() -> dict:
     return {"eventi_soc": creati}
 
 
+CHIAVE_COPIA = "registro_log.copia.ultimo_giro"
+MINUTI_COPIA = 60
+
+
+def leggi_copia() -> dict:
+    """Ultimo tentativo di seconda copia: ``{"il", "copiati", "errori", "restano", "errore"}`` (vuoto se mai)."""
+    import json
+
+    from core.models import SiteConfig
+
+    try:
+        return json.loads(SiteConfig.get(CHIAVE_COPIA, "") or "{}")
+    except (TypeError, ValueError):
+        return {}
+
+
+def copia_oraria(forza: bool = False) -> dict | None:
+    """Ogni ora, se ci sono sigilli da copiare: copia nella seconda destinazione e salva l'esito per le pagine.
+
+    Il giro notturno resta; qui si evita che un giorno non copiato aspetti la notte dopo.
+    """
+    import json
+
+    from core.models import SiteConfig
+
+    from .models import SigilloGiorno
+
+    ora = timezone.now()
+    precedente = leggi_copia()
+    if not forza and precedente.get("il"):
+        from datetime import datetime
+
+        try:
+            if ora - datetime.fromisoformat(precedente["il"]) < timedelta(minutes=MINUTI_COPIA):
+                return None
+        except ValueError:
+            pass
+    coda = archivio.insiemi_sigilli()["da_copiare"]
+    esito = archivio.copia_mancanti() if coda.exists() else {"copiati": 0, "errori": 0, "configurato": True}
+    primo = SigilloGiorno.objects.filter(copia_il__isnull=True, eliminato_il__isnull=True).order_by("giorno", "flusso").first()
+    dati = {"il": ora.isoformat(), "copiati": esito.get("copiati", 0), "errori": esito.get("errori", 0),
+            "configurato": esito.get("configurato", True), "restano": coda.count(),
+            "errore": (primo.copia_esito if primo and esito.get("errori") else "")[:500]}
+    SiteConfig.set(CHIAVE_COPIA, json.dumps(dati, ensure_ascii=False), "Ultimo tentativo di seconda copia del Registro accessi")
+    if dati["copiati"] or dati["errori"]:
+        from .raccoglitore import registra_attivita
+
+        registra_attivita("giornaliero", esito="errore" if dati["errori"] else "ok",
+                          messaggio=f"Seconda copia (giro orario): copiati {dati['copiati']}, restano {dati['restano']}"
+                                    + (f"; errore: {dati['errore'][:300]}" if dati["errore"] else "."))
+    return dati
+
+
+def segnala_cartelle_sensibili() -> dict:
+    """Un amministratore che elimina file o cambia permessi in una cartella sensibile → alert del SOC (uno per evento)."""
+    from core.models import SiteConfig
+    from security.models import Severity
+    from security.services import soc_settings
+
+    from . import file_ads
+    from .models import EventoRegistro
+
+    chiave = "registro_log.cartelle_sensibili.ultimo_id"
+    cartelle = file_ads.cartelle_sensibili()
+    ultimo = EventoRegistro.objects.order_by("-id").values_list("id", flat=True).first() or 0
+    grezzo = SiteConfig.get(chiave, "")  # vuoto = primo giro: si parte da adesso, niente alert sul passato
+    dal = int(grezzo) if grezzo.isdigit() else None
+    SiteConfig.set(chiave, str(ultimo), "Ultimo evento guardato per le cartelle sensibili del Registro accessi")
+    if dal is None or not cartelle or not soc_settings.value("registro.alert.attivo")             or not soc_settings.value("registro.alert.cartelle_sensibili"):
+        return {"attivo": bool(cartelle), "alert": 0}
+    qs = EventoRegistro.objects.filter(id__gt=dal, id__lte=ultimo, categoria__in=file_ads.CATEGORIE_ALLARME_SENSIBILI).filter(
+        file_ads.condizione_amministratori()).filter(file_ads.condizione_sensibili(cartelle))
+    source = _soc_source()
+    creati = 0
+    for ev in qs.order_by("id")[:500]:
+        cosa = "ha eliminato" if ev.categoria == "file_eliminato" else "ha cambiato i permessi di"
+        creati += _evento_soc(source, "cartella_sensibile", f"{ev.account} {cosa} {ev.oggetto} (cartella sensibile, {ev.host})",
+                              Severity.MEDIUM, f"sens|{ev.pk}", ev.quando,
+                              {"evento_id": ev.pk, "account": ev.account, "host": ev.host, "categoria": ev.categoria})
+    if creati:
+        from security.services.rule_engine import evaluate_security_rules
+
+        evaluate_security_rules()
+    return {"attivo": True, "alert": creati}
+
+
 def esegui() -> dict:
     from .models import Impostazioni
 
@@ -321,6 +407,23 @@ def esegui() -> dict:
     except Exception as exc:  # noqa: BLE001
         logger.exception("Registro accessi: invio al SOC non riuscito")
         esito["soc"] = {"errore": str(exc)[:300]}
+    try:
+        from .letture import registra_ora
+
+        esito["righe_orarie"] = registra_ora()
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("Registro accessi: righe orarie delle fonti non salvate")
+        esito["righe_orarie"] = {"errore": str(exc)[:300]}
+    try:
+        esito["copia_oraria"] = copia_oraria()
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("Registro accessi: copia oraria non riuscita")
+        esito["copia_oraria"] = {"errore": str(exc)[:300]}
+    try:
+        esito["cartelle_sensibili"] = segnala_cartelle_sensibili()
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("Registro accessi: controllo delle cartelle sensibili non riuscito")
+        esito["cartelle_sensibili"] = {"errore": str(exc)[:300]}
     try:
         from .promemoria import esegui as promemoria
 

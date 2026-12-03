@@ -178,3 +178,35 @@ def invia(oggi: date | None = None) -> dict:
         "destinatari": a,
         "impronta": dati["impronta"], "scartati": scartati})
     return {"inviata": True, "giorni": len({x.giorno for x in sigilli}), "sigilli": len(sigilli), "destinatari": a, "scartati": scartati, "impronta": dati["impronta"]}
+
+
+def invia_prova(chi: str = "") -> dict:
+    """«Manda una ricevuta di prova»: stessi destinatari e stesso mittente della ricevuta vera, nessun sigillo segnato.
+
+    Serve a verificare subito indirizzi e posta senza aspettare il lunedì. Ritorna ``{"inviata", "a", "scartati", "motivo"}``.
+    """
+    from django.conf import settings
+    from django.core.mail import EmailMultiAlternatives
+
+    from core.email_utils import render_hub_email_html
+
+    from .models import Impostazioni
+
+    imp = Impostazioni.corrente()
+    a, scartati = destinatari_validi(imp)
+    if not a:
+        return {"inviata": False, "a": [], "scartati": scartati,
+                "motivo": "nessun destinatario valido (salvare prima gli indirizzi; gli amministratori sono esclusi)"}
+    testo = ("Prova della ricevuta settimanale dei sigilli del Registro accessi"
+             + (f", mandata da {chi}" if chi else "") + ".\n"
+             "Se la leggete, il lunedì riceverete qui la ricevuta vera: conservatela.")
+    html = render_hub_email_html("<p>" + testo.replace("\n", "<br>") + "</p>", title="Ricevuta dei sigilli: prova",
+                                 email_type="Registro accessi")
+    msg = EmailMultiAlternatives("Registro accessi: prova della ricevuta dei sigilli", testo,
+                                 getattr(settings, "DEFAULT_FROM_EMAIL", None) or None, a)
+    msg.attach_alternative(html, "text/html")
+    try:
+        msg.send()
+    except Exception as exc:  # noqa: BLE001 - l'errore si mostra nella pagina
+        return {"inviata": False, "a": a, "scartati": scartati, "motivo": f"invio non riuscito: {exc}"[:300]}
+    return {"inviata": True, "a": a, "scartati": scartati, "motivo": ""}

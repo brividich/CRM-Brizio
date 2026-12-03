@@ -86,12 +86,12 @@ Come si comportano:
 
 ## Salute dei dati
 
-**Impostazioni › Salute dei dati** dice in una tabella, una riga per fonte, se i dati del SOC stanno arrivando: la coda dei lavori (qcluster), il raccoglitore del Registro accessi, le letture automatiche e i lavori pianificati, le caselle mail, «Carica report» e le fonti del Registro accessi. Ogni riga ha uno di quattro esiti: **Da sistemare**, **Da guardare**, **Regolare**, **Spenta**, con una frase che dice perché, l'ultimo dato e il prossimo giro.
+**Impostazioni › Salute dei dati** dice in una tabella, una riga per fonte, se i dati del SOC stanno arrivando: la coda dei lavori (qcluster), il raccoglitore del Registro accessi, le letture automatiche e i lavori pianificati, le caselle mail, «Carica report», il **server dell'assistente AI** (risponde sì/no, prova di 3 secondi tenuta 5 minuti), le fonti del Registro accessi (anche «Da guardare» se in calo, in ritardo o con il registro del server troppo piccolo) e la lettura di file, stampe e USB (solo numeri). Ogni riga ha uno di quattro esiti: **Da sistemare**, **Da guardare**, **Regolare**, **Spenta**, con una frase che dice perché, l'ultimo dato e il prossimo giro.
 
 - Riquadri: **Da sistemare o guardare** (con quante da sistemare), **Regolari** (su quante fonti), **Spente** (si accendono in Avvisi e automatismi).
 - Chip: **Tutte**, **Da sistemare o guardare**, **Spente**.
 - La riga di **Carica report** guarda i file non letti negli **ultimi 7 giorni**.
-- Le fonti del Registro accessi compaiono solo a chi ha l'azione «Consultare il registro accessi»; per gli altri la riga in alto lo scrive.
+- Le fonti del Registro accessi e la lettura di file, stampe e USB compaiono solo a chi ha l'azione «Consultare il registro accessi»; per gli altri la riga in alto lo scrive.
 
 Il dettaglio di ogni giro e la mappa dei 14 giorni restano in **Battito del SOC**, i giri si fanno ripartire da **Letture automatiche**, i report a mano da **Carica report**: sono le altre pagine della terza riga.
 

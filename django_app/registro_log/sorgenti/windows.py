@@ -214,3 +214,24 @@ def prova(host: str, canali: list[str], timeout: int = 25) -> list[str]:
         except ErroreLettura as exc:
             righe.append(f"{canale}: {exc}")
     return righe
+
+
+def misura_registro(canale: str, host: str, timeout: int = 60) -> dict:
+    """Quanto tiene un registro sul server: dimensione massima e usata, numero di record e ora del più vecchio.
+
+    Solo lettura (``wevtutil gl``/``gli`` e il primo evento). Serve a capire se il registro si sovrascrive prima che
+    il raccoglitore lo legga (pagina Fonti › «Le letture funzionano?»).
+    """
+    conf = esegui(["gl", canale, *_args_remoto(host)], timeout=timeout)
+    info = esegui(["gli", canale, *_args_remoto(host)], timeout=timeout)
+
+    def numero(testo, chiave):
+        m = re.search(rf"{chiave}:\s*(\d+)", testo)
+        return int(m.group(1)) if m else None
+
+    m = re.search(r"retention:\s*(\w+)", conf)
+    primo = _eventi(esegui(["qe", canale, "/rd:false", "/c:1", "/f:xml", "/e:Events", *_args_remoto(host)], timeout=timeout))
+    piu_vecchio = regole.quando_windows(primo[0]) if primo else None
+    return {"max_byte": numero(conf, "maxSize"), "usati_byte": numero(info, "fileSize"),
+            "record": numero(info, "numberOfLogRecords"), "conserva": bool(m and m.group(1).lower() == "true"),
+            "piu_vecchio": piu_vecchio.isoformat() if piu_vecchio else None}
