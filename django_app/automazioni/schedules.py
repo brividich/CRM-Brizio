@@ -305,6 +305,17 @@ SCHEDULES: list[dict] = [
         "kwargs": {},
     },
     {
+        # SMO — ripresa della lettura con l'AI delle schede cartacee: se è stata avviata da «Leggi con l'AI»,
+        # restano schede e non gira niente (giro interrotto da un riavvio o server AI spento), la fa ripartire.
+        # Non fa niente se la lettura non è stata avviata o è finita.
+        "name": "smo_lettura_ai_ripresa",
+        "func": "smo.tasks.riprendi_ai",
+        "schedule_type": "I",
+        "minutes": 15,
+        "repeats": -1,
+        "kwargs": {},
+    },
+    {
         # Certificati di idoneità depositati dalla fotocopiatrice in una cartella
         # di rete. Qui non c'è nessun QR: il dipendente si riconosce dal blocco
         # anagrafico e si conferma sulla data di nascita, quindi l'esito normale

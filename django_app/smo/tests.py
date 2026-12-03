@@ -973,7 +973,45 @@ class TrascrizioneCartaceeTest(ArchivioCartaceoTest):
                 mock.patch("smo.tasks.accoda_ai", return_value=True) as accoda:
             self.assertEqual(self.client.post(reverse("smo:archivio_ai_leggi")).status_code, 302)
         accoda.assert_called_once()
+        from .models import SmoImpostazioni
+
+        self.assertTrue(SmoImpostazioni.attuali().ai_continua)
         self.assertContains(self.client.get(reverse("smo:impostazioni")), "Lettura con l'AI della scrittura a mano")
+
+    def test_ripresa_automatica_della_lettura_ai(self):
+        from unittest import mock
+
+        from django.core.cache import cache
+        from django.test import override_settings
+
+        from . import tasks
+        from .models import SmoCartacea, SmoImpostazioni
+
+        self._leggi()
+        with override_settings(SMO_AI_MODELLO_VISIONE="m", OLLAMA_BASE_URL="http://ai.invalid"),                 mock.patch("smo.tasks.accoda_ai", return_value=True) as accoda:
+            self.assertIn("saltato", tasks.riprendi_ai())        # mai avviata: non parte da sola
+            SmoImpostazioni.attuali()
+            SmoImpostazioni.objects.update(ai_continua=True)
+            cache.set(tasks._BLOCCO_AI, 1, 60)
+            self.assertIn("saltato", tasks.riprendi_ai())        # giro in corso
+            cache.delete(tasks._BLOCCO_AI)
+            self.assertEqual(tasks.riprendi_ai(), {"ripresa": True})  # giro interrotto: riparte
+            accoda.assert_called_once()
+            SmoCartacea.objects.update(proposta_il=self.admin.date_joined)
+            self.assertIn("saltato", tasks.riprendi_ai())        # finite: si spegne
+        self.assertFalse(SmoImpostazioni.attuali().ai_continua)
+        self.assertLess(tasks._DURATA_BLOCCO, 3600)
+        self.assertLess(tasks.MINUTI * 60 + 300, tasks.TIMEOUT)
+
+    def test_avviso_articolo_solo_se_davvero_diverso(self):
+        from . import trascrizione
+        from .models import SmoCartacea
+
+        c = SmoCartacea(pn="129-0402-51-121", programma="")
+        c.proposta = {"articolo": "129-0602-51-121"}          # un 4 letto 6: lettura sbagliata, nessun avviso
+        self.assertEqual(trascrizione.discordanze(c), [])
+        c.proposta = {"articolo": "109-0407-LL-109"}          # un'altra parte
+        self.assertEqual(len(trascrizione.discordanze(c)), 1)
 
     def test_rilettura_archivio_non_cancella_la_proposta_scritta_nel_frattempo(self):
         from unittest import mock

@@ -819,11 +819,17 @@ def archivio_ai_leggi(request):
     if not lettura_ai.attiva():
         messages.error(request, "Lettura con l'AI spenta: servono la cartella dell'archivio e il modello "
                                 "(SMO_AI_MODELLO_VISIONE).")
-    elif smo_tasks.accoda_ai():
-        messages.success(request, "Lettura con l'AI avviata: circa mezzo minuto per scheda, continua da sola fino "
-                                  "alla fine. Le proposte compaiono in «Da trascrivere» man mano.")
     else:
-        messages.info(request, "La lettura con l'AI è già in corso.")
+        from .models import SmoImpostazioni
+
+        SmoImpostazioni.attuali()
+        SmoImpostazioni.objects.update(ai_continua=True)
+        if smo_tasks.accoda_ai():
+            messages.success(request, "Lettura con l'AI avviata: circa un minuto per scheda, continua da sola fino "
+                                      "alla fine (se si interrompe riparte entro 15 minuti). Le proposte compaiono "
+                                      "in «Da trascrivere» man mano.")
+        else:
+            messages.info(request, "La lettura con l'AI è già in corso.")
     return redirect(reverse("smo:impostazioni") + "#archivio")
 
 
