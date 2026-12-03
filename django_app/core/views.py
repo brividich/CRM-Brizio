@@ -1,4 +1,6 @@
 import json
+import logging
+import threading
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from zoneinfo import ZoneInfo
@@ -1878,6 +1880,79 @@ def _cerca_report(request, q: str, limite: int = 8) -> list[dict]:
     return report_ricerca.cerca(request, q, puo_aprire=_global_search_module_allowed, limite=limite)
 
 
+_GS_ESECUTORE = None
+_GS_ESECUTORE_LOCK = threading.Lock()
+_GS_RISULTATI: dict = {}
+
+
+def _gs_esecutore():
+    global _GS_ESECUTORE
+    if _GS_ESECUTORE is None:
+        with _GS_ESECUTORE_LOCK:
+            if _GS_ESECUTORE is None:
+                from concurrent.futures import ThreadPoolExecutor
+
+                n = max(1, int(getattr(settings, "GLOBAL_SEARCH_WORKERS", 8) or 8))
+                _GS_ESECUTORE = ThreadPoolExecutor(max_workers=n, thread_name_prefix="ricerca")
+    return _GS_ESECUTORE
+
+
+def _gs_in_thread(blocco):
+    """Un blocco della ricerca in un thread dell'esecutore, con le sue connessioni al database."""
+    from django.db import close_old_connections
+
+    close_old_connections()  # scadute (CONN_MAX_AGE) o rotte da un errore precedente
+    out: list = []
+    try:
+        blocco(out)
+    except Exception:
+        logging.getLogger(__name__).warning("ricerca globale: blocco fallito", exc_info=True)
+    return out
+
+
+def _esegui_blocchi_ricerca(blocchi) -> list:
+    """Esegue i blocchi della ricerca e unisce i risultati nell'ordine dei blocchi.
+
+    Ogni blocco aspetta il database (decine di LIKE su SQL Server): in parallelo il tempo è quello del
+    blocco più lento, non la somma. ``GLOBAL_SEARCH_PARALLEL = False`` (test) li esegue uno dopo l'altro.
+    Un blocco che fallisce o supera ``GLOBAL_SEARCH_TIMEOUT_SECONDS`` non toglie i risultati degli altri.
+    """
+    if not getattr(settings, "GLOBAL_SEARCH_PARALLEL", True) or len(blocchi) < 2:
+        risultati: list = []
+        for blocco in blocchi:
+            parziale: list = []
+            try:
+                blocco(parziale)
+            except Exception:
+                logging.getLogger(__name__).warning("ricerca globale: blocco fallito", exc_info=True)
+            risultati.extend(parziale)
+        return risultati
+    from concurrent.futures import wait
+
+    attesa = float(getattr(settings, "GLOBAL_SEARCH_TIMEOUT_SECONDS", 8) or 8)
+    import contextvars
+
+    # Ogni attività porta con sé il contesto della richiesta (memoria dei permessi e simili).
+    futuri = [_gs_esecutore().submit(contextvars.copy_context().run, _gs_in_thread, b) for b in blocchi]
+    wait(futuri, timeout=attesa)
+    risultati = []
+    for f in futuri:
+        if f.done() and not f.cancelled() and f.exception() is None:
+            risultati.extend(f.result())
+        else:
+            f.cancel()
+    return risultati
+
+
+def _gs_chiave_cache(request, q: str):
+    durata = int(getattr(settings, "GLOBAL_SEARCH_RESULT_CACHE_SECONDS", 30) or 0)
+    if durata <= 0 or not getattr(request.user, "pk", None):
+        return None, 0
+    from core.permessi.cache import versione_permessi
+
+    return (request.user.pk, versione_permessi(), q.casefold(), (request.GET.get("module") or "").strip().lower()), durata
+
+
 @login_required
 def api_global_search(request):
     """
@@ -1892,369 +1967,416 @@ def api_global_search(request):
     if len(q) < 2:
         return JsonResponse({"results": [], "query": q})
 
-    results = []
+    # Stessa domanda della stessa persona negli ultimi secondi (cancella e riscrivi, palette riaperta):
+    # risposta già pronta. La chiave contiene la versione dei permessi: un permesso cambiato la invalida.
+    import time as _time
+
+    try:
+        chiave_cache, durata_cache = _gs_chiave_cache(request, q)
+    except Exception:
+        chiave_cache, durata_cache = None, 0
+    pronta = _GS_RISULTATI.get(chiave_cache) if chiave_cache else None
+    if pronta is not None and pronta[1] > _time.monotonic():
+        return JsonResponse({"results": pronta[0], "query": q})
 
     # ── Pagine dei sottomenu dei moduli (es. «Recruiting» dentro Anagrafica) ──
     # La palette conosce solo il menu principale e il sottomenu della pagina corrente.
-    try:
-        from core.ricerca_pagine import cerca_pagine
+    def _blocco_01(results):
+        try:
+            from core.ricerca_pagine import cerca_pagine
 
-        for voce in cerca_pagine(request, q, puo_aprire=_global_search_module_allowed):
-            voce["module"] = voce.get("sub") or ""
-            results.append(voce)
-    except Exception:
-        import logging
+            for voce in cerca_pagine(request, q, puo_aprire=_global_search_module_allowed):
+                voce["module"] = voce.get("sub") or ""
+                results.append(voce)
+        except Exception:
+            import logging
 
-        logging.getLogger(__name__).warning("ricerca globale: pagine dei moduli non disponibili", exc_info=True)
+            logging.getLogger(__name__).warning("ricerca globale: pagine dei moduli non disponibili", exc_info=True)
 
     # ── Dipendenti ──────────────────────────────────────────────────────────
-    try:
-        if not _global_search_module_allowed(request, "/anagrafica/dipendenti/"):
-            raise _ModuleHidden
-        dips = AnagraficaDipendente.objects.filter(
-            Q(nome__icontains=q)
-            | Q(cognome__icontains=q)
-            | naming.q_persona(q, "nome", "cognome")
-            | Q(aliasusername__icontains=q)
-            | Q(email__icontains=q)
-            | Q(mansione__icontains=q)
-            | Q(reparto__icontains=q)
-        ).order_by("cognome", "nome")[:5]
-        # Pallino «In azienda»: solo la fotografia già in cache, la ricerca non aspetta mai Solari.
-        # None = Solari non configurato/non risponde o modulo non visibile: nessun pallino.
-        presenti_ids = None
-        if dips and _global_search_module_allowed(request, "/presenti/"):
-            try:
-                from presenti.services import ids_presenti
+    def _blocco_02(results):
+        try:
+            if not _global_search_module_allowed(request, "/anagrafica/dipendenti/"):
+                raise _ModuleHidden
+            dips = AnagraficaDipendente.objects.filter(
+                Q(nome__icontains=q)
+                | Q(cognome__icontains=q)
+                | naming.q_persona(q, "nome", "cognome")
+                | Q(aliasusername__icontains=q)
+                | Q(email__icontains=q)
+                | Q(mansione__icontains=q)
+                | Q(reparto__icontains=q)
+            ).order_by("cognome", "nome")[:5]
+            # Pallino «In azienda»: solo la fotografia già in cache, la ricerca non aspetta mai Solari.
+            # None = Solari non configurato/non risponde o modulo non visibile: nessun pallino.
+            presenti_ids = None
+            if dips and _global_search_module_allowed(request, "/presenti/"):
+                try:
+                    from presenti.services import ids_presenti
 
-                presenti_ids = ids_presenti(attendi=False)
-            except Exception:
-                presenti_ids = None
-        for d in dips:
-            try:
-                url = reverse("anagrafica:dipendente_detail", args=[d.id])
-            except Exception:
-                url = "/anagrafica/dipendenti/"
-            results.append({
-                "tipo": "dipendente",
-                "label": naming.nome_completo(d.nome, d.cognome),
-                "sub": d.mansione or d.reparto or "",
-                "url": url,
-                "presenza": None if presenti_ids is None else (d.id in presenti_ids),
-            })
-    except Exception:
-        pass
+                    presenti_ids = ids_presenti(attendi=False)
+                except Exception:
+                    presenti_ids = None
+            for d in dips:
+                try:
+                    url = reverse("anagrafica:dipendente_detail", args=[d.id])
+                except Exception:
+                    url = "/anagrafica/dipendenti/"
+                results.append({
+                    "tipo": "dipendente",
+                    "label": naming.nome_completo(d.nome, d.cognome),
+                    "sub": d.mansione or d.reparto or "",
+                    "url": url,
+                    "presenza": None if presenti_ids is None else (d.id in presenti_ids),
+                })
+        except Exception:
+            pass
 
     # ── Asset ────────────────────────────────────────────────────────────────
-    try:
-        if not _global_search_module_allowed(request, "/assets/lista/"):
-            raise _ModuleHidden
-        from assets.models import Asset as AssetModel
-        assets_qs = AssetModel.objects.filter(
-            Q(name__icontains=q)
-            | Q(acronimo__icontains=q)
-            | Q(asset_tag__icontains=q)
-            | Q(serial_number__icontains=q)
-            | Q(manufacturer__icontains=q)
-            | Q(model__icontains=q)
-        ).order_by("name")[:5]
-        for a in assets_qs:
-            try:
-                url = reverse("assets:asset_view", args=[a.id])
-            except Exception:
-                url = "/assets/lista/"
-            results.append({
-                "tipo": "asset",
-                "label": (f"{a.acronimo} · {a.name}" if a.acronimo else a.name) or a.asset_tag,
-                "sub": f"{a.asset_tag} ·{a.get_asset_type_display() if hasattr(a, 'get_asset_type_display') else ''}".strip(" ·"),
-                "url": url,
-            })
-    except Exception:
-        pass
+    def _blocco_03(results):
+        try:
+            if not _global_search_module_allowed(request, "/assets/lista/"):
+                raise _ModuleHidden
+            from assets.models import Asset as AssetModel
+            assets_qs = AssetModel.objects.filter(
+                Q(name__icontains=q)
+                | Q(acronimo__icontains=q)
+                | Q(asset_tag__icontains=q)
+                | Q(serial_number__icontains=q)
+                | Q(manufacturer__icontains=q)
+                | Q(model__icontains=q)
+            ).order_by("name")[:5]
+            for a in assets_qs:
+                try:
+                    url = reverse("assets:asset_view", args=[a.id])
+                except Exception:
+                    url = "/assets/lista/"
+                results.append({
+                    "tipo": "asset",
+                    "label": (f"{a.acronimo} · {a.name}" if a.acronimo else a.name) or a.asset_tag,
+                    "sub": f"{a.asset_tag} ·{a.get_asset_type_display() if hasattr(a, 'get_asset_type_display') else ''}".strip(" ·"),
+                    "url": url,
+                })
+        except Exception:
+            pass
 
     # ── Ticket ───────────────────────────────────────────────────────────────
-    try:
-        if not _global_search_module_allowed(request, "/tickets/"):
-            raise _ModuleHidden
-        from tickets.models import Ticket
-        from tickets.views import ticket_visibili_queryset
+    def _blocco_04(results):
+        try:
+            if not _global_search_module_allowed(request, "/tickets/"):
+                raise _ModuleHidden
+            from tickets.models import Ticket
+            from tickets.views import ticket_visibili_queryset
 
-        # Stessa visibilita' della lista ticket: avere accesso al modulo non
-        # vuol dire vedere i ticket degli altri.
-        tickets_qs = ticket_visibili_queryset(request, Ticket.objects.all()).filter(
-            Q(numero_ticket__icontains=q)
-            | Q(titolo__icontains=q)
-            | Q(descrizione__icontains=q)
-            | Q(richiedente_nome__icontains=q)
-        ).order_by("-data_apertura")[:5]
-        for t in tickets_qs:
-            try:
-                url = reverse("tickets:detail", args=[t.pk])
-            except Exception:
-                url = "/tickets/"
-            results.append({
-                "tipo": "ticket",
-                "label": t.titolo or t.numero_ticket,
-                "sub": f"{t.numero_ticket} · {t.get_stato_display() if hasattr(t, 'get_stato_display') else t.stato}",
-                "url": url,
-            })
-    except Exception:
-        pass
+            # Stessa visibilita' della lista ticket: avere accesso al modulo non
+            # vuol dire vedere i ticket degli altri.
+            tickets_qs = ticket_visibili_queryset(request, Ticket.objects.all()).filter(
+                Q(numero_ticket__icontains=q)
+                | Q(titolo__icontains=q)
+                | Q(descrizione__icontains=q)
+                | Q(richiedente_nome__icontains=q)
+            ).order_by("-data_apertura")[:5]
+            for t in tickets_qs:
+                try:
+                    url = reverse("tickets:detail", args=[t.pk])
+                except Exception:
+                    url = "/tickets/"
+                results.append({
+                    "tipo": "ticket",
+                    "label": t.titolo or t.numero_ticket,
+                    "sub": f"{t.numero_ticket} · {t.get_stato_display() if hasattr(t, 'get_stato_display') else t.stato}",
+                    "url": url,
+                })
+        except Exception:
+            pass
 
     # ── Kickoff / Progetto ───────────────────────────────────────────────────
-    try:
-        if not _global_search_module_allowed(request, "/tasks/projects/"):
-            raise _ModuleHidden
-        from tasks.models import Project
-        projects_qs = Project.objects.filter(
-            Q(name__icontains=q)
-            | Q(part_number__icontains=q)
-            | Q(client_name__icontains=q)
-            | Q(description__icontains=q)
-            | Q(vrf_description__icontains=q)
-        ).order_by("-id")[:5]
-        for p in projects_qs:
-            url = reverse("tasks:project_overview", args=[p.id])
-            results.append({
-                "tipo": "kickoff",
-                "label": p.name or f"KICK-OFF {p.kickoff_number}",
-                "sub": " · ".join(filter(None, [p.part_number, p.client_name])),
-                "url": url,
-            })
-    except Exception:
-        pass
+    def _blocco_05(results):
+        try:
+            if not _global_search_module_allowed(request, "/tasks/projects/"):
+                raise _ModuleHidden
+            from tasks.models import Project
+            projects_qs = Project.objects.filter(
+                Q(name__icontains=q)
+                | Q(part_number__icontains=q)
+                | Q(client_name__icontains=q)
+                | Q(description__icontains=q)
+                | Q(vrf_description__icontains=q)
+            ).order_by("-id")[:5]
+            for p in projects_qs:
+                url = reverse("tasks:project_overview", args=[p.id])
+                results.append({
+                    "tipo": "kickoff",
+                    "label": p.name or f"KICK-OFF {p.kickoff_number}",
+                    "sub": " · ".join(filter(None, [p.part_number, p.client_name])),
+                    "url": url,
+                })
+        except Exception:
+            pass
 
     # ── Task / Attività ──────────────────────────────────────────────────────
-    try:
-        if not _global_search_module_allowed(request, "/tasks/projects/"):
-            raise _ModuleHidden
-        from tasks.models import Task
-        tasks_qs = Task.objects.filter(
-            Q(title__icontains=q)
-            | Q(description__icontains=q)
-            | Q(tags__icontains=q)
-        ).select_related("project").order_by("-id")[:5]
-        for t in tasks_qs:
-            try:
-                url = reverse("tasks:detail", args=[t.pk])
-            except Exception:
-                url = "/tasks/"
-            results.append({
-                "tipo": "task",
-                "label": t.title,
-                "sub": t.project.name if t.project else "",
-                "url": url,
-            })
-    except Exception:
-        pass
+    def _blocco_06(results):
+        try:
+            if not _global_search_module_allowed(request, "/tasks/projects/"):
+                raise _ModuleHidden
+            from tasks.models import Task
+            tasks_qs = Task.objects.filter(
+                Q(title__icontains=q)
+                | Q(description__icontains=q)
+                | Q(tags__icontains=q)
+            ).select_related("project").order_by("-id")[:5]
+            for t in tasks_qs:
+                try:
+                    url = reverse("tasks:detail", args=[t.pk])
+                except Exception:
+                    url = "/tasks/"
+                results.append({
+                    "tipo": "task",
+                    "label": t.title,
+                    "sub": t.project.name if t.project else "",
+                    "url": url,
+                })
+        except Exception:
+            pass
 
     # ── Procedure / Documenti ────────────────────────────────────────────────
-    try:
-        # CN-SGI: la scheda nella libreria, solo i documenti che l'utente può vedere.
-        if not _global_search_module_allowed(request, "/procedure-refresh/"):
-            raise _ModuleHidden
-        # Stessa ricerca flessibile della libreria (parole in qualunque ordine, radici,
-        # numeri senza zeri), qui solo su codice e titolo.
-        from procedure_refresh import libreria as cnsgi
-        from procedure_refresh.libreria import etichetta_sezione, identita_da_cartella
-        vis = cnsgi.Visibilita(request)
-        visibili = vis.filtra(cnsgi.documenti_in_vigore_memo())
-        trovati = 0
-        trovate = cnsgi.cerca(q, visibili, campo="titolo")
-        for r in ([] if trovate.approssimati else trovate):
-            d = r.doc
-            results.append({
-                "tipo": "procedura",
-                "label": f"{d.code} · {d.title}",
-                "sub": " › ".join(x for x in (identita_da_cartella(d.category)["nome"], etichetta_sezione(d.sezione)) if x),
-                "url": reverse("procedure_refresh:libreria_documento", args=[d.pk]),
-            })
-            trovati += 1
-            if trovati >= 5:
-                break
-    except Exception:
-        pass
+    def _blocco_07(results):
+        try:
+            # CN-SGI: la scheda nella libreria, solo i documenti che l'utente può vedere.
+            if not _global_search_module_allowed(request, "/procedure-refresh/"):
+                raise _ModuleHidden
+            # Stessa ricerca flessibile della libreria (parole in qualunque ordine, radici,
+            # numeri senza zeri), qui solo su codice e titolo.
+            from procedure_refresh import libreria as cnsgi
+            from procedure_refresh.libreria import etichetta_sezione, identita_da_cartella
+            vis = cnsgi.Visibilita(request)
+            visibili = vis.filtra(cnsgi.documenti_in_vigore_memo())
+            trovati = 0
+            trovate = cnsgi.cerca(q, visibili, campo="titolo")
+            for r in ([] if trovate.approssimati else trovate):
+                d = r.doc
+                results.append({
+                    "tipo": "procedura",
+                    "label": f"{d.code} · {d.title}",
+                    "sub": " › ".join(x for x in (identita_da_cartella(d.category)["nome"], etichetta_sezione(d.sezione)) if x),
+                    "url": reverse("procedure_refresh:libreria_documento", args=[d.pk]),
+                })
+                trovati += 1
+                if trovati >= 5:
+                    break
+        except Exception:
+            pass
 
     # ── Processi qualificati (MOD.128) e loro sezioni dedicate ───────────────
-    try:
-        if not _global_search_module_allowed(request, "/anagrafica/mod128/"):
-            raise _ModuleHidden
-        from anagrafica.views_mpq import _check_mpq_permission
+    def _blocco_08(results):
+        try:
+            if not _global_search_module_allowed(request, "/anagrafica/mod128/"):
+                raise _ModuleHidden
+            from anagrafica.views_mpq import _check_mpq_permission
 
-        if not _check_mpq_permission(request):
-            raise _ModuleHidden
-        results.extend(_cerca_processi_qualificati(request, q))
-    except Exception:
-        pass
+            if not _check_mpq_permission(request):
+                raise _ModuleHidden
+            results.extend(_cerca_processi_qualificati(request, q))
+        except Exception:
+            pass
 
-    # DPI / Richieste
-    try:
-        if not _global_search_module_allowed(request, "/dpi/gestione/"):
-            raise _ModuleHidden
-        from dpi.models import RichiestaDPI
-        dpi_qs = RichiestaDPI.objects.filter(
-            Q(numero__icontains=q)
-            | Q(richiedente_nome__icontains=q)
-            | Q(richiedente_reparto__icontains=q)
-            | Q(motivazione__icontains=q)
-            | Q(categoria__nome__icontains=q)
-        ).select_related("categoria").order_by("-created_at")[:5]
-        for r in dpi_qs:
-            try:
-                url = reverse("dpi:gestione_detail", args=[r.pk])
-            except Exception:
-                url = "/dpi/gestione/"
-            results.append({
-                "tipo": "dpi",
-                "label": r.numero or str(r),
-                "sub": f"{(r.richiedente_nome or '').upper()} - {r.label_stato}",
-                "preview": " - ".join(filter(None, [
-                    r.categoria.nome if r.categoria_id else "",
-                    r.richiedente_reparto,
-                    r.motivazione,
-                ]))[:220],
-                "url": url,
-            })
-    except Exception:
-        pass
+        # DPI / Richieste
+        try:
+            if not _global_search_module_allowed(request, "/dpi/gestione/"):
+                raise _ModuleHidden
+            from dpi.models import RichiestaDPI
+            dpi_qs = RichiestaDPI.objects.filter(
+                Q(numero__icontains=q)
+                | Q(richiedente_nome__icontains=q)
+                | Q(richiedente_reparto__icontains=q)
+                | Q(motivazione__icontains=q)
+                | Q(categoria__nome__icontains=q)
+            ).select_related("categoria").order_by("-created_at")[:5]
+            for r in dpi_qs:
+                try:
+                    url = reverse("dpi:gestione_detail", args=[r.pk])
+                except Exception:
+                    url = "/dpi/gestione/"
+                results.append({
+                    "tipo": "dpi",
+                    "label": r.numero or str(r),
+                    "sub": f"{(r.richiedente_nome or '').upper()} - {r.label_stato}",
+                    "preview": " - ".join(filter(None, [
+                        r.categoria.nome if r.categoria_id else "",
+                        r.richiedente_reparto,
+                        r.motivazione,
+                    ]))[:220],
+                    "url": url,
+                })
+        except Exception:
+            pass
 
     # ── Ordini di produzione (tabella legacy ordini_produzione) ──────────────
-    try:
-        if not _global_search_module_allowed(request, "/produzione/"):
-            raise _ModuleHidden
-        from core import ordini_produzione
+    def _blocco_09(results):
+        try:
+            if not _global_search_module_allowed(request, "/produzione/"):
+                raise _ModuleHidden
+            from core import ordini_produzione
 
-        for o in ordini_produzione.cerca(q, limite=5):
-            results.append({
-                "tipo": "op",
-                "label": o["op"],
-                "sub": " · ".join(filter(None, [o.get("pn"), o.get("capocommessa"), o.get("stato")])),
-                "url": reverse("produzione:scheda", args=[o["id"]]),
-            })
-    except Exception:
-        pass
+            for o in ordini_produzione.cerca(q, limite=5):
+                results.append({
+                    "tipo": "op",
+                    "label": o["op"],
+                    "sub": " · ".join(filter(None, [o.get("pn"), o.get("capocommessa"), o.get("stato")])),
+                    "url": reverse("produzione:scheda", args=[o["id"]]),
+                })
+        except Exception:
+            pass
 
     # ── Report CMM (archivio letto dalla share Collaudo): per S/N, P/N o OP ──
-    try:
-        if not _global_search_module_allowed(request, "/produzione/"):
-            raise _ModuleHidden
-        from produzione.models import ReportCMM
+    def _blocco_10(results):
+        try:
+            if not _global_search_module_allowed(request, "/produzione/"):
+                raise _ModuleHidden
+            from produzione.models import ReportCMM
 
-        for r in (ReportCMM.objects.filter(righe__gt=0)
-                  .filter(Q(seriale__icontains=q) | Q(pn__icontains=q) | Q(op__icontains=q) | Q(file__icontains=q))
-                  .order_by("-data", "-id")[:5]):
-            results.append({
-                "tipo": "cmm",
-                "label": r.seriale or r.file,
-                "sub": " · ".join(filter(None, [r.pn, r.op, r.data.strftime("%d/%m/%Y") if r.data else "",
-                                                f"{r.fuori} fuori" if r.fuori else "in tolleranza"])),
-                "preview": r.programma,
-                "url": reverse("produzione:report_cmm", args=[r.pk]),
-            })
-    except Exception:
-        pass
+            for r in (ReportCMM.objects.filter(righe__gt=0)
+                      .filter(Q(seriale__icontains=q) | Q(pn__icontains=q) | Q(op__icontains=q) | Q(file__icontains=q))
+                      .order_by("-data", "-id")[:5]):
+                results.append({
+                    "tipo": "cmm",
+                    "label": r.seriale or r.file,
+                    "sub": " · ".join(filter(None, [r.pn, r.op, r.data.strftime("%d/%m/%Y") if r.data else "",
+                                                    f"{r.fuori} fuori" if r.fuori else "in tolleranza"])),
+                    "preview": r.programma,
+                    "url": reverse("produzione:report_cmm", args=[r.pk]),
+                })
+        except Exception:
+            pass
 
     # ── SMO (MOD.003): schede del portale e scansioni dell'archivio cartaceo ──
-    try:
-        if not _global_search_module_allowed(request, "/smo/"):
-            raise _ModuleHidden
-        from smo.models import SchedaModifica, SmoCartacea
+    def _blocco_11(results):
+        try:
+            if not _global_search_module_allowed(request, "/smo/"):
+                raise _ModuleHidden
+            from smo.models import SchedaModifica, SmoCartacea
 
-        for s in (SchedaModifica.objects
-                  .filter(Q(numero__icontains=q) | Q(pn__icontains=q) | Q(programma__icontains=q)
-                          | Q(descrizione__icontains=q))
-                  .order_by("-anno", "-progressivo")[:5]):
-            results.append({
-                "tipo": "smo",
-                "label": f"{s.numero} · {s.pn}",
-                "sub": " · ".join(filter(None, [s.get_stato_display(), s.programma])),
-                "preview": (s.descrizione or "")[:160],
-                "url": reverse("smo:dettaglio", args=[s.pk]),
-            })
-        for c in (SmoCartacea.objects.filter(presente=True)
-                  .filter(Q(pn__icontains=q) | Q(programma__icontains=q) | Q(nome_file__icontains=q))
-                  .order_by("pn", "programma", "nome_file")[:5]):
-            results.append({
-                "tipo": "smo",
-                "label": f"{c.pn} · {c.programma or c.nome_file}",
-                "sub": "SMO cartacea" + (f" · file del {c.data_file:%d/%m/%Y}" if c.data_file else ""),
-                "url": reverse("smo:archivio_file", args=[c.pk]),
-            })
-    except Exception:
-        pass
+            for s in (SchedaModifica.objects
+                      .filter(Q(numero__icontains=q) | Q(pn__icontains=q) | Q(programma__icontains=q)
+                              | Q(descrizione__icontains=q))
+                      .order_by("-anno", "-progressivo")[:5]):
+                results.append({
+                    "tipo": "smo",
+                    "label": f"{s.numero} · {s.pn}",
+                    "sub": " · ".join(filter(None, [s.get_stato_display(), s.programma])),
+                    "preview": (s.descrizione or "")[:160],
+                    "url": reverse("smo:dettaglio", args=[s.pk]),
+                })
+            for c in (SmoCartacea.objects.filter(presente=True)
+                      .filter(Q(pn__icontains=q) | Q(programma__icontains=q) | Q(nome_file__icontains=q))
+                      .order_by("pn", "programma", "nome_file")[:5]):
+                results.append({
+                    "tipo": "smo",
+                    "label": f"{c.pn} · {c.programma or c.nome_file}",
+                    "sub": "SMO cartacea" + (f" · file del {c.data_file:%d/%m/%Y}" if c.data_file else ""),
+                    "url": reverse("smo:archivio_file", args=[c.pk]),
+                })
+        except Exception:
+            pass
 
     # ── FAI (Registro FAI, solo quelli che l'utente vede) ────────────────────
-    try:
-        if not _global_search_module_allowed(request, "/tasks/fai/"):
-            raise _ModuleHidden
-        from tasks.views.fai import _fai_visibili
+    def _blocco_12(results):
+        try:
+            if not _global_search_module_allowed(request, "/tasks/fai/"):
+                raise _ModuleHidden
+            from tasks.views.fai import _fai_visibili
 
-        fai_qs = _fai_visibili(request).filter(
-            Q(piano_numero__icontains=q)
-            | Q(op__icontains=q)
-            | Q(articolo__part_number__icontains=q)
-            | Q(articolo__client_name__icontains=q)
-        ).select_related("articolo", "stato").order_by("-id")[:5]
-        for f in fai_qs:
-            results.append({
-                "tipo": "fai",
-                "label": f.piano_numero or f"FAI {f.articolo.part_number}",
-                "sub": " · ".join(filter(None, [f.articolo.part_number, f.op, f.stato.etichetta if f.stato_id else ""])),
-                "url": reverse("tasks:fai_scheda", args=[f.id]),
-            })
-    except Exception:
-        pass
+            fai_qs = _fai_visibili(request).filter(
+                Q(piano_numero__icontains=q)
+                | Q(op__icontains=q)
+                | Q(articolo__part_number__icontains=q)
+                | Q(articolo__client_name__icontains=q)
+            ).select_related("articolo", "stato").order_by("-id")[:5]
+            for f in fai_qs:
+                results.append({
+                    "tipo": "fai",
+                    "label": f.piano_numero or f"FAI {f.articolo.part_number}",
+                    "sub": " · ".join(filter(None, [f.articolo.part_number, f.op, f.stato.etichetta if f.stato_id else ""])),
+                    "url": reverse("tasks:fai_scheda", args=[f.id]),
+                })
+        except Exception:
+            pass
 
     # ── SOC › Persone: account e gruppi di Microsoft 365 ──────────────────────
     # Stesso cancello delle pagine /soc/ (ACL del percorso + lettura del Security Center).
-    try:
-        if not _global_search_module_allowed(request, "/soc/persone/"):
-            raise _ModuleHidden
-        from security.models import GruppoM365, UtenteM365
-        from security.permissions import can_view_security_center
+    def _blocco_13(results):
+        try:
+            if not _global_search_module_allowed(request, "/soc/persone/"):
+                raise _ModuleHidden
+            from security.models import GruppoM365, UtenteM365
+            from security.permissions import can_view_security_center
 
-        if not can_view_security_center(request.user):
-            raise _ModuleHidden
-        for u in UtenteM365.objects.filter(
-            Q(nome__icontains=q) | Q(upn__icontains=q) | Q(email__icontains=q) | Q(anagrafica_nome__icontains=q)
-        ).order_by("-presente", "nome")[:5]:
-            results.append({
-                "tipo": "account_m365",
-                "label": u.nome or u.upn,
-                "sub": " · ".join(x for x in (u.upn, u.reparto, "" if u.abilitato else "disabilitato") if x),
-                "url": reverse("security:persona_utente", args=[u.pk]),
-            })
-        for g in GruppoM365.objects.filter(Q(nome__icontains=q) | Q(email__icontains=q), presente=True).order_by("nome")[:5]:
-            results.append({
-                "tipo": "gruppo_m365",
-                "label": g.nome,
-                "sub": " · ".join(x for x in (g.email, g.get_tipo_display(), f"{g.membri_n} membri") if x),
-                "url": reverse("security:persona_gruppo", args=[g.pk]),
-            })
-    except Exception:
-        pass
+            if not can_view_security_center(request.user):
+                raise _ModuleHidden
+            for u in UtenteM365.objects.filter(
+                Q(nome__icontains=q) | Q(upn__icontains=q) | Q(email__icontains=q) | Q(anagrafica_nome__icontains=q)
+            ).order_by("-presente", "nome")[:5]:
+                results.append({
+                    "tipo": "account_m365",
+                    "label": u.nome or u.upn,
+                    "sub": " · ".join(x for x in (u.upn, u.reparto, "" if u.abilitato else "disabilitato") if x),
+                    "url": reverse("security:persona_utente", args=[u.pk]),
+                })
+            for g in GruppoM365.objects.filter(Q(nome__icontains=q) | Q(email__icontains=q), presente=True).order_by("nome")[:5]:
+                results.append({
+                    "tipo": "gruppo_m365",
+                    "label": g.nome,
+                    "sub": " · ".join(x for x in (g.email, g.get_tipo_display(), f"{g.membri_n} membri") if x),
+                    "url": reverse("security:persona_gruppo", args=[g.pk]),
+                })
+        except Exception:
+            pass
 
     # ── Sapere: risorse della bacheca (documenti e self-help) e cataloghi ────
     # Stesse regole di bacheca, download e pagine /sapere/ (ruolo legacy della voce).
-    try:
-        results.extend(_cerca_sapere(request, q))
-    except Exception:
-        pass
+    def _blocco_14(results):
+        try:
+            results.extend(_cerca_sapere(request, q))
+        except Exception:
+            pass
 
     # ── Contenuti dei moduli dal registro (corsi, mansioni, fornitori, audit, notizie…) ──
     # Ogni fonte decide i permessi da sé (core/ricerca_contenuti.py, <app>/ricerca_fonti.py).
-    try:
-        from core import ricerca_contenuti
+    # Una attività per fonte: girano in parallelo con gli altri blocchi.
+    def _blocchi_registro():
+        try:
+            from core import ricerca_contenuti
 
-        results.extend(ricerca_contenuti.cerca(request, q))
-    except Exception:
-        pass
+            return [(lambda results, f=f: results.extend(ricerca_contenuti.cerca_fonte(request, q, f)))
+                    for f in ricerca_contenuti.fonti()]
+        except Exception:
+            return []
 
     # ── Report: tutti i cataloghi dei report, col permesso della pagina che si apre ──
-    try:
-        results.extend(_cerca_report(request, q))
-    except Exception:
-        pass
+    def _blocco_16(results):
+        try:
+            results.extend(_cerca_report(request, q))
+        except Exception:
+            pass
+
+    results = _esegui_blocchi_ricerca([
+        _blocco_01,
+        _blocco_02,
+        _blocco_03,
+        _blocco_04,
+        _blocco_05,
+        _blocco_06,
+        _blocco_07,
+        _blocco_08,
+        _blocco_09,
+        _blocco_10,
+        _blocco_11,
+        _blocco_12,
+        _blocco_13,
+        _blocco_14,
+        *_blocchi_registro(),
+        _blocco_16,
+    ])
 
     module_labels = {
         "sapere": "Sapere",
@@ -2284,4 +2406,12 @@ def api_global_search(request):
         item.setdefault("preview", item.get("sub") or "")
         enriched.append(item)
 
+    if chiave_cache:
+        adesso = _time.monotonic()
+        if len(_GS_RISULTATI) > 2000:
+            for k in [k for k, v in list(_GS_RISULTATI.items()) if v[1] <= adesso]:
+                _GS_RISULTATI.pop(k, None)
+            if len(_GS_RISULTATI) > 2000:
+                _GS_RISULTATI.clear()
+        _GS_RISULTATI[chiave_cache] = (enriched, adesso + durata_cache)
     return JsonResponse({"results": enriched, "query": q})

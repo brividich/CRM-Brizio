@@ -17,6 +17,7 @@ from __future__ import annotations
 import logging
 import unicodedata
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Callable, Iterable
 
 from django.urls import NoReverseMatch, reverse
@@ -49,11 +50,17 @@ def _parole(q: str) -> list[str]:
     return parole or [_norm(q).strip()]
 
 
-def corrisponde(report: ReportTrovabile, q: str) -> bool:
+@lru_cache(maxsize=4096)
+def _testo_cercabile(report: ReportTrovabile) -> str:
+    """Nome, descrizione, modulo e dettagli senza accenti: calcolato una volta per report, non a ogni tasto."""
+    return _norm(" ".join((report.nome, report.descrizione, report.modulo, *report.dettagli)))
+
+
+def corrisponde(report: ReportTrovabile, q: str, parole: list[str] | None = None) -> bool:
     """Tutte le parole cercate compaiono (in qualunque ordine, senza accenti) in nome, descrizione,
     modulo o dettagli."""
-    testo = _norm(" ".join((report.nome, report.descrizione, report.modulo, *report.dettagli)))
-    return all(p in testo for p in _parole(q))
+    testo = _testo_cercabile(report)
+    return all(p in testo for p in (parole if parole is not None else _parole(q)))
 
 
 def _da_catalogo_centro() -> list[ReportTrovabile]:
@@ -137,8 +144,44 @@ def _da_modelli_reportistica() -> list[ReportTrovabile]:
     return righe
 
 
+_MEMO_TUTTI: dict = {}
+
+
+def _firma_modelli() -> tuple:
+    from django.db.models import Count, Max
+
+    from anagrafica.models import ReportModello
+
+    dati = ReportModello.objects.aggregate(n=Count("pk"), u=Max("updated_at"))
+    return (dati["n"] or 0, str(dati["u"] or ""))
+
+
 def tutti() -> list[ReportTrovabile]:
-    """Tutti i report del portale, senza filtri di permesso (per l'indice AI condiviso)."""
+    """Tutti i report del portale, senza filtri di permesso.
+
+    La ricerca parte a ogni tasto: l'elenco resta in memoria ``REPORT_RICERCA_CACHE_SECONDS`` (60) e si
+    ricostruisce prima se cambia un modello della Reportistica (un modello appena creato si trova subito).
+    """
+    import time
+
+    from django.conf import settings
+
+    durata = int(getattr(settings, "REPORT_RICERCA_CACHE_SECONDS", 60) or 0)
+    if durata <= 0:
+        return _tutti()
+    try:
+        firma = _firma_modelli()
+    except Exception:
+        return _tutti()
+    memo = _MEMO_TUTTI.get("v")
+    if memo and memo[0] == firma and memo[1] > time.monotonic():
+        return list(memo[2])
+    righe = _tutti()
+    _MEMO_TUTTI["v"] = (firma, time.monotonic() + durata, tuple(righe))
+    return righe
+
+
+def _tutti() -> list[ReportTrovabile]:
     righe: list[ReportTrovabile] = []
     for fonte in (_da_modelli_reportistica, _da_catalogo_centro, _da_catalogo_asset):
         try:
@@ -207,7 +250,8 @@ def visibili(request, righe: Iterable[ReportTrovabile], puo_aprire: Callable | N
 
 def cerca(request, q: str, *, puo_aprire: Callable | None = None, limite: int = 8) -> list[dict]:
     """Righe per ``/api/search/``: prima il testo, poi i permessi (solo sui report che corrispondono)."""
-    trovati = visibili(request, [r for r in tutti() if corrisponde(r, q)], puo_aprire)
+    parole = _parole(q)
+    trovati = visibili(request, [r for r in tutti() if corrisponde(r, q, parole)], puo_aprire)
     righe = [{
         "tipo": "report",
         "label": r.nome,

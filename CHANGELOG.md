@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### «Cerca o vai a…» più veloce
+- `django_app/core/views.py`: `api_global_search` divisa in blocchi (uno per fonte, una attività per ogni fonte del registro) eseguiti in parallelo da un pool di thread condiviso (`_esegui_blocchi_ricerca`: ordine dei risultati invariato, un blocco rotto o oltre l'attesa non toglie gli altri, contesto della richiesta propagato, `close_old_connections` in ogni attività). Stessa domanda della stessa persona: risposta riusata per 30 s (chiave con la versione dei permessi). Misura su sviluppo: da ~370 a ~220 ms a ricerca, risposte ripetute immediate.
+- `django_app/core/ricerca_contenuti.py`: nuova `cerca_fonte` (una fonte), `cerca` la usa.
+- `django_app/core/report_ricerca.py`: elenco dei report in memoria 60 s (si rifà subito se cambia un modello della Reportistica); testo cercabile di ogni report calcolato una volta sola.
+- `django_app/config/settings/base.py`: `GLOBAL_SEARCH_PARALLEL` (1), `GLOBAL_SEARCH_WORKERS` (8), `GLOBAL_SEARCH_TIMEOUT_SECONDS` (8), `GLOBAL_SEARCH_RESULT_CACHE_SECONDS` (30), facoltativi da `.env`; `config/settings/test.py` li spegne. Test `core/tests_ricerca_parallela.py`.
+
 ### Assistente AI: risponde con i dati dei report; Ricerca e AI anche su codici EER, registro rifiuti, competenze e posizioni aperte
 - `django_app/ai_assistant/tool_report.py` (nuovo), registrato in `ai_assistant/tools.py` (`RUNTIME_TOOLS`, `TOOL_MODULI` → anagrafica, catalogo «Dati dei report (Reportistica)», priorità alta): quando la domanda nomina per intero un modello della Reportistica (es. «titoli di studio»), il tool lo compone con il motore della pagina Genera e i permessi di chi chiede (`anagrafica.reportistica.view` + permessi di sezione) e passa all'AI periodo, perimetro, indicatori, tabella (max 150 righe per sezione, scritto) e note, con il link. Fuori dall'AI: sezioni retributive (`in_chat=False`), sezioni con permesso ulteriore (es. sanitari) e colonne riservate; audit solo metadati. Test `ai_assistant/tests_tool_report.py`.
 - `django_app/rentri/ricerca_fonti.py` (nuovo, `rentri` aggiunto a `core/ricerca_contenuti.MODULI`): fonti `eer` (catalogo europeo dei rifiuti con i movimenti validi che lo usano) e `rifiuto` (movimenti del registro, annullati esclusi dai brani; mai chi ha inserito/consolidato/annullato né l'allegato). Permesso = ACL di `/rentri/elenco/` e `/rentri/<id>/`. Test `rentri/tests_ricerca_fonti.py`.
