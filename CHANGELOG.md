@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SMO: simboli geometrici nella lettura con l'AI, nel modulo e nel PDF
+- Lettura con l'AI (`smo/simboli.py`, `smo/lettura_ai.py`): il prompt chiede di riportare con il loro carattere Ø ± ° R e i simboli di tolleranza geometrica e finitura (⊥ ∥ ∠ ⌖ ◎ ⌯ ⏥ ○ ⌭ ⌒ ⌓ ↗ ⌰ √ ⌴ ⌵ ↧); il diametro scritto φ/⌀/∅ diventa Ø e «+/-» diventa ±. Mig. `smo` 0008: stessa pulizia sulle proposte già lette.
+- Barra «Simboli» in «Trascrivi» e nel modulo SMO (`smo/templates/smo/_simboli.html`, `smo/static/smo/js/smo-simboli.js`, `smo.css`, `_head.html` v=20261203s, `smo/views.py` `_ctx`): il clic inserisce il simbolo nel campo dove si sta scrivendo.
+- PDF della SMO (`smo/pdf.py`): i caratteri che Helvetica non ha (⊥ ∥ ⌖ …) si stampano con Segoe UI Symbol; prima uscivano vuoti.
+- Guida in-app (`smo/guida.py`), Centro guide (`core/guide_moduli/contenuti/smo.py`), `docs/moduli/smo.md`, test `SimboliTest` in `smo/tests.py`.
+
 ### Assenze › Calendario: riquadro «In attesa» e «Solo in attesa» per l'amministrazione
 - `assenze/views/eventi.py`: `_richieste_in_attesa` (solo `view_scope == "all"`), `_come_data`; la view `calendario` passa `attesa`.
 - `assenze/views/richieste.py`: `_load_all_pending(prima_le_vicine=)` e campo `creata_raw`; il conteggio resta `count_all_pending` (stesso numero di Area HR e Segnalazioni «Tutta l'azienda»).
