@@ -93,9 +93,11 @@ GUIDA = {
                     "Sotto il nome c'è l'indirizzo IP letto dal DHCP/DNS e, se noto, lo switch e la porta: un clic apre «Rete e VPN › Indirizzi IP».",
                     "PC sostituito con lo stesso nome e IP: la striscia «N PC sembrano sostituiti con lo stesso nome» e, nella scheda, il riquadro "
                     "«Sembra un PC sostituito» con seriale prima e dopo e le prove (Intune: seriale diverso o seriale dell'asset con un altro nome; "
-                    "WatchGuard e DHCP: MAC diversi, servono due indizi). «Sì, è stato sostituito…» sceglie data, asset del PC nuovo (già nel registro "
-                    "col nuovo seriale, nuovo copiato dal vecchio, nessuno) e cosa fare del vecchio (rinomina, dismesso, com'è), poi ricollega scheda SOC, "
-                    "WatchGuard, Intune, IP, programmi e CVE e archiva lo storico del vecchio; «No, è lo stesso PC» non la ripropone.",
+                    "WatchGuard e DHCP: MAC diversi, servono due indizi; Intune fermi da oltre 30 giorni non contano). «Sì, è stato sostituito…» sceglie "
+                    "data, asset del PC nuovo (già nel registro col nuovo seriale, nuovo copiato dal vecchio, nessuno) e il suo nome, l'assegnatario "
+                    "secondo Intune e cosa fare del vecchio («Rinominalo [nome]» libero, dismesso, com'è), poi ricollega scheda SOC, WatchGuard, Intune, IP, "
+                    "programmi e CVE e archivia lo storico del vecchio; chiude le proposte sullo stesso cambio e, in uno scambio di nomi, conferma anche "
+                    "quella al contrario. «No, è lo stesso PC» non la ripropone.",
                 ]),
             ],
         },

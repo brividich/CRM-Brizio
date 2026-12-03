@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 
 from django.db import transaction
 from django.utils import timezone
@@ -30,6 +30,16 @@ logger = logging.getLogger(__name__)
 
 FORTE = "forte"
 INDIZIO = "indizio"
+INTUNE_FERMO_GIORNI = 30  # un dispositivo Intune che non si sincronizza da più giorni è un record rimasto, non un PC in uso
+
+
+def intune_attivo(d, ora=None) -> bool:
+    """Il record Intune è di una macchina in uso: presente e sincronizzato negli ultimi ``INTUNE_FERMO_GIORNI``."""
+    if not d.presente:
+        return False
+    if d.ultima_sync is None:
+        return True
+    return d.ultima_sync >= (ora or timezone.now()) - timedelta(days=INTUNE_FERMO_GIORNI)
 
 
 def norm(nome) -> str:
@@ -54,20 +64,26 @@ def _seriale(s) -> str:
     return seriale_valido(s).upper()
 
 
-def _impronta(host: str, asset_id, seriale: str, macs) -> str:
-    seme = "|".join([host, str(asset_id or ""), seriale or " ".join(sorted(macs))])
+def _impronta(host: str, asset_id, identita: str) -> str:
+    """Chiave stabile della proposta: PC, asset e identità della macchina nuova (seriale, dispositivo Intune, o
+    «indizi» se ci sono solo MAC visti in rete, che cambiano con docking e adattatori)."""
+    seme = "|".join([host, str(asset_id or ""), identita or "indizi"])
     return hashlib.sha256(seme.encode()).hexdigest()
+
+
+ATTESA_PRIMA_DI_TOGLIERE = timedelta(hours=6)  # una lettura saltata non fa sparire le proposte
 
 
 # --- Riconoscimento -------------------------------------------------------------------------------
 
 class _Dati:
-    """Tutto ciò che serve al confronto, letto una volta per giro."""
+    """Tutto ciò che serve al confronto, letto e indicizzato una volta per giro (niente scansioni per ogni PC)."""
 
-    def __init__(self):
+    def __init__(self, ora=None):
         from assets.models import Asset, AssetEndpoint, DispositivoIntune, IndirizzoRete
-        from security.models import SecurityAsset, WatchGuardDispositivo
+        from security.models import SecurityAsset, SostituzionePc, WatchGuardDispositivo
 
+        ora = ora or timezone.now()
         self.collegati: dict[str, object] = {}
         self.display: dict[str, str] = {}
         for sa in SecurityAsset.objects.filter(hub_asset__isnull=False).select_related("hub_asset").order_by("id"):
@@ -75,29 +91,81 @@ class _Dati:
             if h and not h.replace(".", "").isdigit():
                 self.collegati.setdefault(h, sa.hub_asset)
                 self.display.setdefault(h, sa.hostname.split(".")[0])
-        self.intune = list(DispositivoIntune.objects.all())
+
+        # Sostituzioni già confermate: il PC vecchio (seriali, asset) non è più una prova contro quel nome.
+        self.confermate: dict[str, tuple[set[str], int | None]] = {}
+        for c in SostituzionePc.objects.filter(stato=SostituzionePc.CONFERMATA).only("host", "seriale_vecchio", "asset_vecchio_id"):
+            ser, _aid = self.confermate.get(c.host, (set(), None))
+            ser |= {_seriale(x) for x in c.seriale_vecchio.split(",") if _seriale(x)}
+            self.confermate[c.host] = (ser, c.asset_vecchio_id)
+
+        # Intune: solo i dispositivi in uso; per ogni nome il più recente (il record del PC vecchio con lo stesso
+        # nome resta in Intune per settimane). Ordine fisso: le proposte non cambiano da un giro all'altro.
+        attivi = sorted((d for d in DispositivoIntune.objects.select_related("asset") if intune_attivo(d, ora)),
+                        key=lambda d: (-(d.ultima_sync.timestamp() if d.ultima_sync else 0), d.intune_id))
+        self.intune, self.intune_nome = [], {}
+        for d in attivi:
+            n = norm(d.nome)
+            if n and n in self.intune_nome:
+                continue
+            if n:
+                self.intune_nome[n] = d
+            self.intune.append(d)
+        self.intune_seriale: dict[str, list] = {}
+        self.intune_asset: dict[int, list] = {}
         for d in self.intune:
-            if d.presente and d.asset_id and norm(d.nome):
-                self.collegati.setdefault(norm(d.nome), d.asset)
-                self.display.setdefault(norm(d.nome), d.nome)
+            d.s_norm = _seriale(d.seriale)
+            d.macs = _mac_set(d.mac_wifi, d.mac_ethernet)
+            if d.s_norm:
+                self.intune_seriale.setdefault(d.s_norm, []).append(d)
+            if d.asset_id:
+                self.intune_asset.setdefault(d.asset_id, []).append(d)
+                n = norm(d.nome)
+                vecchio_di = self.confermate.get(n, (set(), None))
+                if n and d.asset_id != vecchio_di[1] and d.s_norm not in vecchio_di[0]:
+                    self.collegati.setdefault(n, d.asset)
+                    self.display.setdefault(n, d.nome)
         self.collegati = {h: a for h, a in self.collegati.items() if a.status != Asset.STATUS_RETIRED}
         ids = {a.pk for a in self.collegati.values()}
+
+        # Identità dell'asset: il seriale scritto sull'asset; quelli dei dispositivi Intune collegati solo se manca
+        # (un dispositivo collegato a mano all'asset sbagliato non deve nascondere la sostituzione).
         self.seriali: dict[int, set[str]] = {}
         self.macs: dict[int, set[str]] = {}
         for a in self.collegati.values():
             s = _seriale(a.serial_number)
-            self.seriali.setdefault(a.pk, set()).update({s} if s else set())
+            if s:
+                self.seriali[a.pk] = {s}
         for e in AssetEndpoint.objects.filter(asset_id__in=ids).exclude(mac="").only("asset_id", "mac"):
             self.macs.setdefault(e.asset_id, set()).update(_mac_set(e.mac))
-        for d in self.intune:
-            if d.asset_id in ids:
-                s = _seriale(d.seriale)
-                if s:
-                    self.seriali.setdefault(d.asset_id, set()).add(s)
-                self.macs.setdefault(d.asset_id, set()).update(_mac_set(d.mac_wifi, d.mac_ethernet))
-        self.wg = list(WatchGuardDispositivo.objects.filter(presente=True, gestito=True).only("host", "host_display", "mac", "ip", "letto_il"))
-        self.rete = list(IndirizzoRete.objects.exclude(mac="").only("ip", "mac", "nome_dhcp", "nomi_dns", "asset_id", "prima_vista"))
+        con_seriale = set(self.seriali)
+        for aid in ids:
+            for d in self.intune_asset.get(aid, []):
+                if d.s_norm and aid not in con_seriale:
+                    self.seriali.setdefault(aid, set()).add(d.s_norm)
+                self.macs.setdefault(aid, set()).update(d.macs)
 
+        self.wg = list(WatchGuardDispositivo.objects.filter(presente=True, gestito=True).only("host", "host_display", "mac", "ip", "letto_il"))
+        self.wg_host: dict[str, list] = {}
+        self.wg_mac: dict[str, list] = {}
+        for w in self.wg:
+            w.macs = _mac_set(w.mac)
+            self.wg_host.setdefault(w.host, []).append(w)
+            for m in w.macs:
+                self.wg_mac.setdefault(m, []).append(w)
+        self.rete = list(IndirizzoRete.objects.exclude(mac="").only("ip", "mac", "nome_dhcp", "nomi_dns", "asset_id", "prima_vista"))
+        self.rete_nome: dict[str, list] = {}
+        self.rete_mac: dict[str, list] = {}
+        self.rete_asset: dict[int, list] = {}
+        for r in self.rete:
+            r.mac_norm = next(iter(_mac_set(r.mac)), "")
+            r.nome_norm = _nome_rete(r)
+            if r.nome_norm:
+                self.rete_nome.setdefault(r.nome_norm, []).append(r)
+            if r.mac_norm:
+                self.rete_mac.setdefault(r.mac_norm, []).append(r)
+            if r.asset_id:
+                self.rete_asset.setdefault(r.asset_id, []).append(r)
 
 def _nome_rete(r) -> str:
     return norm(r.nome_dhcp or (r.nomi_dns[0] if r.nomi_dns else ""))
@@ -107,57 +175,65 @@ def prove_per(host: str, asset, dati: _Dati) -> dict | None:
     """Prove che il PC «host» non è più la macchina dell'asset; None se non bastano."""
     seriali_a = dati.seriali.get(asset.pk, set())
     macs_a = dati.macs.get(asset.pk, set())
-    prove, seriale_nuovo, macs_nuovi, vecchio_ora, dal = [], "", set(), "", None
-    for d in dati.intune:
-        if not d.presente:
-            continue
-        s = _seriale(d.seriale)
-        if norm(d.nome) == host:
-            if s and seriali_a and s not in seriali_a:
+    ser_confermati, asset_confermato = dati.confermate.get(host, (set(), None))
+    prove, seriale_nuovo, intune_nuovo, macs_nuovi, vecchio_ora, dal = [], "", "", set(), "", None
+
+    d = dati.intune_nome.get(host)
+    if d is not None and (d.s_norm in ser_confermati or (d.asset_id and d.asset_id == asset_confermato)):
+        d = None  # è il PC vecchio di una sostituzione già confermata
+    # Reinstallazione: il PC che usa il nome è ancora la macchina dell'asset.
+    stessa_macchina = d is not None and bool(d.s_norm) and d.s_norm in seriali_a
+    if d is not None and d.s_norm and seriali_a and not stessa_macchina:
+        prove.append({"fonte": "Intune", "forza": FORTE,
+                      "testo": f"«{d.nome}» ha il seriale {d.s_norm}; l'asset #{asset.asset_tag} ha {', '.join(sorted(seriali_a))}."})
+        seriale_nuovo, intune_nuovo = d.s_norm, d.intune_id
+        macs_nuovi |= d.macs
+        dal = d.registrato_il
+    if not stessa_macchina:
+        altri = {x.pk: x for s in seriali_a for x in dati.intune_seriale.get(s, [])}
+        altri.update({x.pk: x for x in dati.intune_asset.get(asset.pk, []) if not seriali_a})
+        for x in sorted(altri.values(), key=lambda x: x.intune_id):
+            if norm(x.nome) and norm(x.nome) != host:
+                quale = x.s_norm or "collegato all'asset"
                 prove.append({"fonte": "Intune", "forza": FORTE,
-                              "testo": f"«{d.nome}» ha il seriale {s}; l'asset #{asset.asset_tag} ha {', '.join(sorted(seriali_a))}."})
-                seriale_nuovo = s
-                macs_nuovi |= _mac_set(d.mac_wifi, d.mac_ethernet)
-                dal = d.registrato_il or dal
-        elif (d.asset_id == asset.pk or (s and s in seriali_a)) and norm(d.nome):
-            quale = s or "collegato all'asset"
-            prove.append({"fonte": "Intune", "forza": FORTE,
-                          "testo": f"Il dispositivo con il seriale dell'asset ({quale}) ora si chiama «{d.nome}»."})
-            vecchio_ora = vecchio_ora or d.nome
-    for w in dati.wg:
-        macs_w = _mac_set(w.mac)
-        if not macs_w or not macs_a:
-            continue
-        if w.host == host and not (macs_w & macs_a):
-            prove.append({"fonte": "WatchGuard", "forza": INDIZIO,
-                          "testo": f"«{w.host_display or w.host}» ha MAC {', '.join(sorted(macs_w))}, diversi da quelli noti dell'asset."})
-            macs_nuovi |= macs_w
-        elif w.host != host and macs_w & macs_a:
-            prove.append({"fonte": "WatchGuard", "forza": INDIZIO,
-                          "testo": f"Il MAC dell'asset {', '.join(sorted(macs_w & macs_a))} ora è su «{w.host_display or w.host}»."})
-            vecchio_ora = vecchio_ora or (w.host_display or w.host)
-    for r in dati.rete:
-        mac = next(iter(_mac_set(r.mac)), "")
-        if not mac or not macs_a:
-            continue
-        nome = _nome_rete(r)
-        if r.asset_id == asset.pk and nome == host and mac not in macs_a:
-            prove.append({"fonte": "DHCP", "forza": INDIZIO,
-                          "testo": f"L'IP {r.ip} dell'asset ora risponde con il MAC {mac}, che l'asset non ha."})
-            macs_nuovi.add(mac)
-            dal = dal or r.prima_vista
-        elif mac in macs_a and nome and nome != host:
-            prove.append({"fonte": "DHCP", "forza": INDIZIO, "testo": f"Il MAC dell'asset {mac} ora ha l'IP {r.ip} con il nome «{nome}»."})
+                              "testo": f"Il dispositivo con il seriale dell'asset ({quale}) ora si chiama «{x.nome}»."})
+                vecchio_ora = vecchio_ora or x.nome
+    if macs_a and not stessa_macchina:
+        for w in dati.wg_host.get(host, []):
+            if w.macs and not (w.macs & macs_a):
+                prove.append({"fonte": "WatchGuard", "forza": INDIZIO,
+                              "testo": f"«{w.host_display or w.host}» ha MAC {', '.join(sorted(w.macs))}, diversi da quelli noti dell'asset."})
+                macs_nuovi |= w.macs
+        visti = set()
+        for m in sorted(macs_a):
+            for w in dati.wg_mac.get(m, []):
+                if w.host != host and id(w) not in visti:
+                    visti.add(id(w))
+                    prove.append({"fonte": "WatchGuard", "forza": INDIZIO,
+                                  "testo": f"Il MAC dell'asset {', '.join(sorted(w.macs & macs_a))} ora è su «{w.host_display or w.host}»."})
+                    vecchio_ora = vecchio_ora or (w.host_display or w.host)
+        for r in dati.rete_asset.get(asset.pk, []):
+            if r.nome_norm == host and r.mac_norm and r.mac_norm not in macs_a:
+                prove.append({"fonte": "DHCP", "forza": INDIZIO,
+                              "testo": f"L'IP {r.ip} dell'asset ora risponde con il MAC {r.mac_norm}, che l'asset non ha."})
+                macs_nuovi.add(r.mac_norm)
+                dal = dal or r.prima_vista
+        for m in sorted(macs_a):
+            for r in dati.rete_mac.get(m, []):
+                if r.nome_norm and r.nome_norm != host:
+                    prove.append({"fonte": "DHCP", "forza": INDIZIO, "testo": f"Il MAC dell'asset {m} ora ha l'IP {r.ip} con il nome «{r.nome_norm}»."})
     forti = any(p["forza"] == FORTE for p in prove)
     fonti_indizi = {p["fonte"] for p in prove if p["forza"] == INDIZIO}
     if not forti and len(fonti_indizi) < 2:
         return None
-    vivo = (any(d.presente and norm(d.nome) == host for d in dati.intune) or any(w.host == host for w in dati.wg)
-            or any(_nome_rete(r) == host for r in dati.rete))
+    vivo = d is not None or bool(dati.wg_host.get(host)) or bool(dati.rete_nome.get(host))
     if not (seriale_nuovo or macs_nuovi or vivo):
         return None  # nessuna macchina usa più questo nome: il PC è solo stato rinominato, non sostituito
+    identita = seriale_nuovo or (f"intune:{intune_nuovo}" if intune_nuovo else "")
+    if not identita and d is not None:
+        identita = f"intune:{d.intune_id}"
     return {"prove": prove, "seriale_nuovo": seriale_nuovo, "mac_nuovi": macs_nuovi, "nome_vecchio_ora": vecchio_ora,
-            "seriale_vecchio": ", ".join(sorted(seriali_a)), "dal": dal}
+            "seriale_vecchio": ", ".join(sorted(seriali_a)), "dal": dal, "identita": identita}
 
 
 def rileva(ora=None) -> dict:
@@ -165,17 +241,23 @@ def rileva(ora=None) -> dict:
     from security.models import SostituzionePc as S
 
     ora = ora or timezone.now()
-    dati = _Dati()
+    dati = _Dati(ora)
     viste, nuove = set(), 0
     for host, asset in dati.collegati.items():
         esito = prove_per(host, asset, dati)
         if esito is None:
             continue
-        imp = _impronta(host, asset.pk, esito["seriale_nuovo"], esito["mac_nuovi"])
+        imp = _impronta(host, asset.pk, esito["identita"])
         viste.add(imp)
         riga = S.objects.filter(impronta=imp).first()
         if riga is not None and riga.stato != S.PROPOSTA:
             continue
+        if riga is None:
+            # Una sola proposta per PC e asset: se la macchina nuova ora si riconosce meglio (es. arriva il seriale),
+            # si aggiorna quella che c'è invece di aprirne un'altra.
+            riga = S.objects.filter(stato=S.PROPOSTA, host=host, asset_vecchio=asset).first()
+            if riga is not None:
+                riga.impronta = imp
         dal = esito["dal"]
         campi = {"host_display": dati.display.get(host, host)[:255], "asset_vecchio": asset, "prove": esito["prove"],
                  "seriale_nuovo": esito["seriale_nuovo"][:120], "seriale_vecchio": esito["seriale_vecchio"][:120],
@@ -189,7 +271,8 @@ def rileva(ora=None) -> dict:
             for k, v in campi.items():
                 setattr(riga, k, v)
             riga.save()
-    tolte, _ = S.objects.filter(stato=S.PROPOSTA).exclude(impronta__in=viste).delete()
+    # Tolte solo se non reggono più da qualche ora: una lettura Intune o WatchGuard saltata non le fa sparire.
+    tolte, _ = S.objects.filter(stato=S.PROPOSTA, vista_il__lt=ora - ATTESA_PRIMA_DI_TOGLIERE).exclude(impronta__in=viste).delete()
     return {"pc_controllati": len(dati.collegati), "nuove": nuove, "da_decidere": S.objects.filter(stato=S.PROPOSTA).count(),
             "tolte": tolte}
 
@@ -223,6 +306,71 @@ def asset_col_seriale(seriale: str):
     return trovati[0] if len(trovati) == 1 else None
 
 
+def collegate(s, *assets) -> list:
+    """Altre proposte da decidere sullo stesso cambio: il loro asset «vecchio» è uno degli asset di questa.
+
+    Es. il PC di B passa ad A e prende il nome di A: c'è la proposta «A» (asset di A → asset di B) e la proposta
+    «B» (il seriale dell'asset di B ora si chiama A). Confermando la prima, la seconda non ha più senso.
+    """
+    from security.models import SostituzionePc as S
+
+    ids = {a.pk for a in assets if a is not None}
+    if not ids:
+        return []
+    return list(S.objects.filter(stato=S.PROPOSTA, asset_vecchio_id__in=ids).exclude(pk=s.pk).order_by("host"))
+
+
+def e_specchio(s, altra, asset_nuovo, nome_vecchio: str = "") -> bool:
+    """Scambio di nomi: il PC vecchio di «s» ora usa il nome di «altra» e la macchina dell'asset di «altra» ora si
+    chiama come «s». Confermata «s», «altra» è la stessa sostituzione al contrario."""
+    return (asset_nuovo is not None and altra.asset_vecchio_id == asset_nuovo.pk
+            and altra.host in {norm(nome_vecchio), norm(s.nome_vecchio_ora)} - {""}
+            and norm(altra.nome_vecchio_ora) == s.host)
+
+
+def asset_occupato(s, asset) -> str:
+    """Nome di un altro PC in uso che è già collegato all'asset (scheda SOC o dispositivo Intune attivo); "" se libero.
+    Non contano il PC della proposta, i PC delle proposte collegate e i record Intune fermi."""
+    from assets.models import DispositivoIntune
+    from security.models import SecurityAsset
+
+    liberi = {s.host} | {c.host for c in collegate(s, asset, s.asset_vecchio)}
+    for h in SecurityAsset.objects.filter(hub_asset=asset).values_list("hostname", flat=True):
+        if norm(h) and norm(h) not in liberi:
+            return h
+    for d in DispositivoIntune.objects.filter(asset=asset, presente=True):
+        if norm(d.nome) and norm(d.nome) not in liberi and intune_attivo(d):
+            return d.nome
+    return ""
+
+
+def persona_intune(s):
+    """Utente principale in Intune del PC nuovo, se il Registro identità lo abbina a una persona: (id, nome) o None."""
+    from assets.models import DispositivoIntune
+    from security.models import IdentitaAccount as I
+
+    from .identita import titolare_di
+
+    qs = DispositivoIntune.objects.filter(presente=True, nome__iexact=s.host).exclude(utente_upn="").order_by("-ultima_sync")
+    for d in qs:
+        if (s.seriale_nuovo and _seriale(d.seriale) != s.seriale_nuovo) or not intune_attivo(d):
+            continue
+        r = titolare_di(I.TIPO_M365, d.utente_upn)
+        if r is not None and r.titolare == I.TITOLARE_PERSONA and r.anagrafica_id:
+            return r.anagrafica_id, r.titolare_testo or d.utente_nome
+    return None
+
+
+def assegna_a_persona(asset, persona) -> str:
+    """Scrive la persona dell'anagrafica come assegnatario dell'asset; ritorna il nome scritto."""
+    asset.assignment_to = (f"{(persona.nome or '').strip().title()} {(persona.cognome or '').strip().title()}".strip()
+                           or str(persona))[:200]
+    if persona.utente_id:
+        asset.assigned_legacy_user_id = persona.utente_id
+    asset.save(update_fields=["assignment_to", "assigned_legacy_user_id", "updated_at"])
+    return asset.assignment_to
+
+
 # --- Decisione ------------------------------------------------------------------------------------
 
 NUOVO_ESISTENTE = "esistente"
@@ -233,12 +381,12 @@ VECCHIO_DISMETTI = "dismetti"
 VECCHIO_LASCIA = "lascia"
 
 
-def _crea_asset(s, vecchio):
+def _crea_asset(s, vecchio, nome: str = ""):
     from assets.models import Asset, DispositivoIntune
 
     d = next((x for x in DispositivoIntune.objects.filter(presente=True) if norm(x.nome) == s.host
               and _seriale(x.seriale) == s.seriale_nuovo), None) if s.seriale_nuovo else None
-    nuovo = Asset(name=(s.host_display or s.host)[:255], status=Asset.STATUS_IN_USE,
+    nuovo = Asset(name=(nome or s.host_display or s.host)[:255], status=Asset.STATUS_IN_USE,
                   asset_type=vecchio.asset_type if vecchio else Asset.TYPE_PC,
                   asset_category=vecchio.asset_category if vecchio else None, reparto=vecchio.reparto if vecchio else "",
                   manufacturer=(d.produttore if d else "") or None, model=(d.modello if d else "") or None,
@@ -251,8 +399,14 @@ def _crea_asset(s, vecchio):
     return nuovo
 
 
-def conferma(s, *, scelta_nuovo: str, asset_esistente=None, scelta_vecchio: str, dal: date | None, utente: str = "") -> dict:
-    """Conferma la sostituzione: ricollega tutto al PC giusto e archiva lo storico del vecchio. Ritorna cosa ha cambiato."""
+def conferma(s, *, scelta_nuovo: str, asset_esistente=None, scelta_vecchio: str, dal: date | None, utente: str = "",
+             nome_nuovo: str = "", nome_vecchio: str = "", persona=None, _specchio: bool = False) -> dict:
+    """Conferma la sostituzione: ricollega tutto al PC giusto e archivia lo storico del vecchio. Ritorna cosa ha cambiato.
+
+    ``nome_nuovo``: nome da dare all'asset del PC nuovo (vuoto = invariato; per uno da creare, il nome del PC).
+    ``nome_vecchio``: con «rinomina», il nuovo nome dell'asset vecchio (vuoto = quello visto dalle fonti).
+    ``persona``: AnagraficaDipendente da scrivere come assegnatario dell'asset del PC nuovo.
+    """
     from assets.models import Asset, DispositivoIntune, IndirizzoRete
     from security.models import (
         SecurityAsset,
@@ -268,14 +422,29 @@ def conferma(s, *, scelta_nuovo: str, asset_esistente=None, scelta_vecchio: str,
     vecchio = s.asset_vecchio
     dal = dal or s.sostituito_il or timezone.localdate()
     inizio = timezone.make_aware(datetime.combine(dal, time.min))
-    host, vecchio_ora = s.host, norm(s.nome_vecchio_ora)
+    host = s.host
+    nome_nuovo, nome_vecchio = (nome_nuovo or "").strip()[:255], (nome_vecchio or s.nome_vecchio_ora or "").strip()[:255]
+    if scelta_vecchio == VECCHIO_RINOMINA and vecchio is not None:
+        if not nome_vecchio:
+            raise ValueError("Scrivi il nuovo nome dell'asset vecchio.")
+        if norm(nome_vecchio) == host:
+            raise ValueError(f"Il nome «{s.host_display or host}» passa al PC nuovo: scegli un altro nome per l'asset vecchio.")
+    vecchio_ora = norm(nome_vecchio) if scelta_vecchio == VECCHIO_RINOMINA else norm(s.nome_vecchio_ora)
     macs_nuovi = set(s.mac_nuovi.split())
     esito: dict = {}
     with transaction.atomic():
+        # Blocca la riga: due conferme insieme (doppio clic, due persone) non creano due asset.
+        if SostituzionePc.objects.select_for_update().filter(pk=s.pk).values_list("stato", flat=True).first() != SostituzionePc.PROPOSTA:
+            raise ValueError("Questa sostituzione è già stata decisa.")
         if scelta_nuovo == NUOVO_ESISTENTE and asset_esistente is not None:
             nuovo = asset_esistente
+            if nuovo.status == Asset.STATUS_RETIRED:
+                raise ValueError(f"L'asset #{nuovo.asset_tag} è dismesso: scegline un altro o creane uno nuovo.")
+            occupato = "" if _specchio else asset_occupato(s, nuovo)
+            if occupato:
+                raise ValueError(f"L'asset #{nuovo.asset_tag} è già collegato al PC «{occupato}», che è in uso.")
         elif scelta_nuovo == NUOVO_CREA:
-            nuovo = _crea_asset(s, vecchio)
+            nuovo = _crea_asset(s, vecchio, nome_nuovo)
             esito["asset_creato"] = nuovo.asset_tag
         else:
             nuovo = None
@@ -286,14 +455,18 @@ def conferma(s, *, scelta_nuovo: str, asset_esistente=None, scelta_vecchio: str,
         esito["schede_soc"] = sa.update(hub_asset=nuovo)
         esito["watchguard"] = WatchGuardDispositivo.objects.filter(host=host).update(hub_asset=nuovo)
         intune_nuovi = intune_vecchi = 0
-        seriali_vecchi = {x.strip() for x in s.seriale_vecchio.split(",") if x.strip()}
-        for d in DispositivoIntune.objects.all():
-            if norm(d.nome) == host and d.presente and d.asset_id in (None, getattr(vecchio, "pk", None)):
+        seriali_vecchi = {_seriale(x) for x in s.seriale_vecchio.split(",") if _seriale(x)}
+        candidati = DispositivoIntune.objects.filter(nome__iexact=host)
+        if seriali_vecchi:
+            candidati = candidati | DispositivoIntune.objects.filter(seriale__in=seriali_vecchi)
+        for d in candidati:
+            if (norm(d.nome) == host and d.presente and d.asset_id in (None, getattr(vecchio, "pk", None))
+                    and _seriale(d.seriale) not in seriali_vecchi):
                 if (s.seriale_nuovo and _seriale(d.seriale) == s.seriale_nuovo) or not s.seriale_nuovo:
                     d.asset = nuovo
                     d.save(update_fields=["asset", "aggiornato_il"])
                     intune_nuovi += 1
-            elif vecchio is not None and norm(d.nome) != host and _seriale(d.seriale) in seriali_vecchi and d.asset_id is None:
+            elif vecchio is not None and _seriale(d.seriale) in seriali_vecchi and d.asset_id is None:
                 d.asset = vecchio
                 d.save(update_fields=["asset", "aggiornato_il"])
                 intune_vecchi += 1
@@ -318,7 +491,8 @@ def conferma(s, *, scelta_nuovo: str, asset_esistente=None, scelta_vecchio: str,
         ).update(come=SecurityCveRisoluzione.PC_ASSENTE, hub_asset=vecchio)
         if vecchio is not None and vecchio_ora and vecchio_ora != host:
             esito["pc_vecchio_ricollegato"] = (
-                SecurityAsset.objects.filter(hostname__iexact=vecchio_ora, hub_asset__isnull=True).update(hub_asset=vecchio)
+                (SecurityAsset.objects.filter(hostname__iexact=vecchio_ora, hub_asset__isnull=True)
+                 | SecurityAsset.objects.filter(hostname__istartswith=f"{vecchio_ora}.", hub_asset__isnull=True)).update(hub_asset=vecchio)
                 + WatchGuardDispositivo.objects.filter(host=vecchio_ora).update(hub_asset=vecchio)
                 + SoftwareInstallation.objects.filter(host=vecchio_ora, hub_asset__isnull=True).update(hub_asset=vecchio)
             )
@@ -328,10 +502,11 @@ def conferma(s, *, scelta_nuovo: str, asset_esistente=None, scelta_vecchio: str,
             nota += f" dall'asset #{nuovo.asset_tag}" if nuovo is not None else ""
             nota += f" (il nome «{s.host_display or host}» resta al PC nuovo)."
             campi = ["notes", "updated_at"]
-            if scelta_vecchio == VECCHIO_RINOMINA and s.nome_vecchio_ora:
-                esito["asset_vecchio_rinominato"] = f"{vecchio.name} → {s.nome_vecchio_ora}"
-                vecchio.name = s.nome_vecchio_ora[:255]
-                campi.append("name")
+            if scelta_vecchio == VECCHIO_RINOMINA:
+                if vecchio.name != nome_vecchio:
+                    esito["asset_vecchio_rinominato"] = f"{vecchio.name} → {nome_vecchio}"
+                    vecchio.name = nome_vecchio
+                    campi.append("name")
             elif scelta_vecchio == VECCHIO_DISMETTI:
                 vecchio.status = Asset.STATUS_RETIRED
                 campi.append("status")
@@ -339,9 +514,49 @@ def conferma(s, *, scelta_nuovo: str, asset_esistente=None, scelta_vecchio: str,
             vecchio.notes = f"{vecchio.notes.rstrip()}\n{nota}".strip()
             vecchio.save(update_fields=campi)
 
+        if nuovo is not None:
+            if scelta_nuovo == NUOVO_ESISTENTE and nome_nuovo and nuovo.name != nome_nuovo:
+                esito["asset_nuovo_rinominato"] = f"{nuovo.name} → {nome_nuovo}"
+                nuovo.name = nome_nuovo
+                nuovo.save(update_fields=["name", "updated_at"])
+            if persona is not None:
+                prima = nuovo.assignment_to
+                dopo = assegna_a_persona(nuovo, persona)
+                if dopo != prima:
+                    esito["asset_nuovo_assegnato"] = dopo
+
+        altre = collegate(s, nuovo, vecchio)
         s.stato, s.asset_nuovo, s.sostituito_il = SostituzionePc.CONFERMATA, nuovo, dal
         s.deciso_da, s.deciso_il, s.esito = (utente or "")[:150], timezone.now(), esito
         s.save()
+
+        specchi, chiuse = [], []
+        for altra in altre:
+            if vecchio is not None and e_specchio(s, altra, nuovo, nome_vecchio):
+                # Scambio di nomi: l'altra è la stessa sostituzione al contrario, confermata con gli asset invertiti.
+                conferma(altra, scelta_nuovo=NUOVO_ESISTENTE, asset_esistente=vecchio, scelta_vecchio=VECCHIO_LASCIA,
+                         dal=dal, utente=utente, _specchio=True)
+                specchi.append(altra)
+                continue
+            # Stesso cambio visto dall'altro nome: le righe di quel nome restavano sull'asset che ora è del PC nuovo.
+            # Si scollegano (tornano «da collegare» nella riconciliazione) invece di lasciarle a metà.
+            if nuovo is not None:
+                sa_altra = (SecurityAsset.objects.filter(hostname__iexact=altra.host, hub_asset=nuovo)
+                            | SecurityAsset.objects.filter(hostname__istartswith=f"{altra.host}.", hub_asset=nuovo))
+                sa_altra.update(hub_asset=None)
+                WatchGuardDispositivo.objects.filter(host=altra.host, hub_asset=nuovo).update(hub_asset=None)
+                SoftwareInstallation.objects.filter(host=altra.host, hub_asset=nuovo).update(hub_asset=None)
+            altra.stato, altra.deciso_da, altra.deciso_il = SostituzionePc.SCARTATA, (utente or "")[:150], timezone.now()
+            altra.esito = {"chiusa_con": s.host_display or host}
+            altra.save(update_fields=["stato", "deciso_da", "deciso_il", "esito"])
+            chiuse.append(altra)
+        if specchi:
+            esito["scambio_confermato"] = ", ".join(a.host_display or a.host for a in specchi)
+        if chiuse:
+            esito["proposte_chiuse"] = ", ".join(a.host_display or a.host for a in chiuse)
+        if specchi or chiuse:
+            s.esito = esito
+            s.save(update_fields=["esito"])
     return esito
 
 
@@ -367,6 +582,10 @@ ETICHETTE_ESITO = {
     "pc_vecchio_ricollegato": "Righe del PC vecchio (nome nuovo) ricollegate al suo asset",
     "asset_vecchio_rinominato": "Asset vecchio rinominato",
     "asset_vecchio_dismesso": "Asset vecchio dismesso",
+    "asset_nuovo_rinominato": "Asset del PC nuovo rinominato",
+    "asset_nuovo_assegnato": "Asset del PC nuovo assegnato a",
+    "proposte_chiuse": "Proposte sullo stesso cambio chiuse",
+    "scambio_confermato": "Scambio di nomi: confermata anche la sostituzione al contrario di",
 }
 
 
