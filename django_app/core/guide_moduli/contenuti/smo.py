@@ -57,6 +57,15 @@ GUIDA = {
             ],
         },
         {
+            "sintomo": "La lettura con l'AI non va avanti",
+            "perche": "un giro è stato interrotto (riavvio del server dei lavori in background) o il server AI non risponde.",
+            "fare": [
+                "Aspetta 15 minuti: la ripresa automatica fa ripartire la lettura avviata finché restano schede.",
+                "Se l'esito in Impostazioni SMO dice «server AI non raggiungibile», controlla il server AI; poi riparte da sola.",
+                "Se non riparte, controlla che lo schedule «smo_lettura_ai_ripresa» sia attivo (Sincronizza schedule).",
+            ],
+        },
+        {
             "sintomo": "Cercando una parola nell'archivio esce una scheda che non la contiene",
             "perche": "per le schede non trascritte la ricerca usa il testo letto dall'AI («letto dall'AI, non controllato»), "
                       "che può sbagliare lettere e cifre.",
