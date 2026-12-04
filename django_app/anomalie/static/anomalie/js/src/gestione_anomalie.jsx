@@ -2299,8 +2299,11 @@
         }
       };
       const campoModOp = (campo, valore) => setModOp((p) => (p ? { ...p, dati: { ...p.dati, [campo]: valore }, err: "" } : p));
+      // Cambiato = un campo toccato, oppure il numero composto è diverso dal titolo attuale: per un numero fuori
+      // schema causale/anno/numero arrivano già proposti e, senza toccarli, il pulsante restava spento.
       const modOpCambiato = !!(modOp && modOp.dati && modOp.iniz
-        && ["causale", "anno", "numero", "pn", "capocommessa", "car", "fase", "note", "benestare"].some((k) => String(modOp.dati[k] ?? "").trim() !== String(modOp.iniz[k] ?? "").trim()));
+        && (["causale", "anno", "numero", "pn", "capocommessa", "car", "fase", "note", "benestare"].some((k) => String(modOp.dati[k] ?? "").trim() !== String(modOp.iniz[k] ?? "").trim())
+          || `${modOp.dati.causale}/${modOp.dati.anno}/${modOp.dati.numero}` !== modOp.dati.op_id));
       const salvaModificaOp = async () => {
         if (!modOp || !modOp.dati) return;
         if (!modOpCambiato) { setModOp({ ...modOp, err: "Non hai cambiato nessun dato." }); return; }
@@ -3599,6 +3602,9 @@
                   <>
                     {modOp.dati.numero_da_correggere && (
                       <div className="ga-note ga-note--warn">Il numero «{modOp.dati.op_id}» non segue lo schema causale/anno/numero (es. OP/2026/1729): correggilo qui sotto.</div>
+                    )}
+                    {modOp.dati.numero_gia_usato && `${modOp.dati.causale}/${modOp.dati.anno}/${modOp.dati.numero}` === `${modOp.iniz.causale}/${modOp.iniz.anno}/${modOp.iniz.numero}` && (
+                      <div className="ga-note ga-note--warn">{modOp.dati.causale}/{modOp.dati.anno}/{modOp.dati.numero}: {modOp.dati.numero_gia_usato}. È un doppione: chiudi qui e sposta le anomalie su quell'OP con «✂ Taglia».</div>
                     )}
                     <div className="ga-modop__grid ga-modop__grid--num">
                       <label className="ga-field"><span>Causale *</span>
