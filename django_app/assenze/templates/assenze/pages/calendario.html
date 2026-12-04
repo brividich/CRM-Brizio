@@ -462,8 +462,8 @@
 
     <aside class="calendar-side{% if attesa %} con-attesa{% endif %}">
       {% if attesa %}
-      <details class="abs-panel att-side" id="attPanel" open>
-        <summary class="abs-panel-head" title="Clicca per chiudere o riaprire il riquadro">
+      <details class="abs-panel att-side" id="attPanel">
+        <summary class="abs-panel-head" title="Clicca per aprire o chiudere l'elenco delle richieste in attesa">
           <div class="abs-panel-title-wrap" style="width:100%;">
             <div class="agenda-head-row">
               <h2 class="abs-panel-title"><svg aria-hidden="true"><use href="#abs-i-hourglass"></use></svg>In attesa<span class="att-pill">{{ attesa.n }}</span><span class="color-panel-chevron" aria-hidden="true">&#9660;</span></h2>
@@ -1206,9 +1206,9 @@
       }
       const attPanel = document.getElementById("attPanel");
       if (attPanel) {
-        try { if (localStorage.getItem("assenze_att_chiuso") === "1") attPanel.open = false; } catch (e) {}
+        try { if (localStorage.getItem("assenze_att_aperto") === "1") attPanel.open = true; } catch (e) {}
         attPanel.addEventListener("toggle", function() {
-          try { localStorage.setItem("assenze_att_chiuso", attPanel.open ? "0" : "1"); } catch (e) {}
+          try { localStorage.setItem("assenze_att_aperto", attPanel.open ? "1" : "0"); } catch (e) {}
         });
       }
       const attModal = document.getElementById("attModalBackdrop");

@@ -10,7 +10,7 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 ## [Unreleased]
 
 ### Assenze › Calendario: riquadro «In attesa» più leggibile
-- `assenze/templates/assenze/pages/calendario.html`: colonna laterale a 380 px; il riquadro prende metà colonna e si chiude cliccando il titolo (scelta ricordata nel browser); righe su due linee con periodo breve; piede «Tutte le N, dalla più vicina» + «Apri elenco completo» (popup centrale con tabella: dipendente, tipo, dal, al, inizia, decide, in attesa da). Tema scuro incluso.
+- `assenze/templates/assenze/pages/calendario.html`: colonna laterale a 380 px; il riquadro parte chiuso (si vede titolo e numero), si apre cliccando il titolo a metà colonna (scelta ricordata nel browser); righe su due linee con periodo breve; piede «Tutte le N, dalla più vicina» + «Apri elenco completo» (popup centrale con tabella: dipendente, tipo, dal, al, inizia, decide, in attesa da). Tema scuro incluso.
 - `assenze/views/eventi.py`: campo `periodo_breve` (es. «07/12 → 11/12», «05/12 14:00–17:00»).
 - Guida `core/guide_moduli/contenuti/assenze.py`, scheda `docs/moduli/assenze.md`, test `assenze/tests_calendario_attesa.py`.
 

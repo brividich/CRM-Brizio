@@ -178,8 +178,8 @@ GUIDA = {
                     "Chi vede tutta l'azienda (per esempio l'amministrazione) ha a destra il riquadro «In attesa»: le richieste "
                     "ancora da decidere, dalla più vicina, con chi deve decidere e da quanti giorni aspettano. In arancione "
                     "quelle che iniziano entro 3 giorni, in rosso quelle già iniziate; cliccandone una il calendario va a quel "
-                    "giorno. Il riquadro è in sola lettura: approva o rifiuta il capo indicato. Occupa metà della colonna; "
-                    "cliccando sul titolo «In attesa» si chiude (e l'elenco del giorno prende tutto lo spazio) e il portale "
+                    "giorno. Il riquadro è in sola lettura: approva o rifiuta il capo indicato. Parte chiuso: "
+                    "cliccando sul titolo «In attesa» si apre a metà colonna (e si richiude allo stesso modo); il portale "
                     "ricorda la scelta. «Apri elenco completo» mostra le stesse richieste in una tabella grande, con date, "
                     "chi decide e da quanti giorni aspettano. Mostra fino a 100 richieste (il numero accanto al titolo è il "
                     "totale, lo stesso di Area HR); oltre, c'è il link «Vedi tutte».",
