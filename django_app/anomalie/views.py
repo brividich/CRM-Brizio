@@ -3580,7 +3580,12 @@ def api_op_modifica(request):
         return _json_error("Modificano l'OP il controllore che l'ha inserito dal portale, il capocommessa e chi ha "
                            "i permessi in Configurazione liste", status=403)
     if request.method == "GET":
-        return JsonResponse({"success": True, "op": mo.dati_modulo(row), "causali": mo.causali_ammesse()})
+        op = mo.dati_modulo(row)
+        if op["numero_da_correggere"] and op["numero"]:
+            # Il numero proposto è già di un altro OP (doppione): lo dice subito, il rinomino verrebbe rifiutato.
+            proposto = f"{op['causale']}/{op['anno']}/{op['numero']}"
+            op["numero_gia_usato"] = mo.numero_usato(proposto, escludi_item=op["item_id"])
+        return JsonResponse({"success": True, "op": op, "causali": mo.causali_ammesse()})
 
     try:
         esito = mo.applica(request, row, data)
