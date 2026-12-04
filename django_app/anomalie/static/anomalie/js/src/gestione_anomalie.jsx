@@ -2293,26 +2293,29 @@
         try {
           const r = await fetch(`${API.op_modifica}?item_id=${encodeURIComponent(o.item_id)}`, { credentials: "same-origin" });
           const d = await readJsonOrThrow(r, "Modifica OP");
-          setModOp({ titolo: o.id, dati: { ...d.op }, iniz: { ...d.op }, motivo: "", busy: false, err: "" });
+          setModOp({ titolo: o.id, dati: { ...d.op }, iniz: { ...d.op }, causali: d.causali || [], motivo: "", busy: false, err: "" });
         } catch (e) {
           setModOp({ titolo: o.id, dati: null, iniz: null, motivo: "", busy: false, err: e.message });
         }
       };
       const campoModOp = (campo, valore) => setModOp((p) => (p ? { ...p, dati: { ...p.dati, [campo]: valore }, err: "" } : p));
       const modOpCambiato = !!(modOp && modOp.dati && modOp.iniz
-        && ["pn", "capocommessa", "car", "fase", "note", "benestare"].some((k) => String(modOp.dati[k] ?? "").trim() !== String(modOp.iniz[k] ?? "").trim()));
+        && ["causale", "anno", "numero", "pn", "capocommessa", "car", "fase", "note", "benestare"].some((k) => String(modOp.dati[k] ?? "").trim() !== String(modOp.iniz[k] ?? "").trim()));
       const salvaModificaOp = async () => {
         if (!modOp || !modOp.dati) return;
         if (!modOpCambiato) { setModOp({ ...modOp, err: "Non hai cambiato nessun dato." }); return; }
         if (String(modOp.motivo || "").trim().length < 5) { setModOp({ ...modOp, err: "Scrivi il motivo della modifica." }); return; }
         setModOp({ ...modOp, busy: true, err: "" });
         try {
-          const { item_id, pn, capocommessa, car, fase, note: noteOp, benestare } = modOp.dati;
+          const { item_id, causale, anno, numero, pn, capocommessa, car, fase, note: noteOp, benestare } = modOp.dati;
           const data = await postAzione(API.op_modifica, {
-            item_id, pn, capocommessa, car, fase, note: noteOp, benestare, motivazione: modOp.motivo,
+            item_id, causale, anno, numero, pn, capocommessa, car, fase, note: noteOp, benestare, motivazione: modOp.motivo,
           }, "Modifica OP");
           setModOp(null);
-          flash({ ok: true, text: `${modOp.titolo}: ${(data.modifiche || []).map((m) => m.etichetta).join(", ") || "dati"} modificati` }, 5000);
+          const nuovoId = data.op && data.op.id;
+          flash({ ok: true, text: nuovoId && nuovoId !== modOp.titolo
+            ? `OP ${modOp.titolo} rinominato in ${nuovoId}: anomalie, controlli e cronologia seguono il nuovo numero`
+            : `${modOp.titolo}: ${(data.modifiche || []).map((m) => m.etichetta).join(", ") || "dati"} modificati` }, 6000);
           loadOrdini();
         } catch (e) {
           setModOp((p) => (p ? { ...p, busy: false, err: e.message } : p));
@@ -2783,7 +2786,7 @@
                       {op.pn && op.pn !== "—" && <span className="ga-opsheet__pn">{op.pn}</span>}
                       <span className="ga-opsheet__acts">
                         {op.can_modifica_op && (
-                          <button type="button" className="ga-op__clona" title="Correggi i dati dell'OP che hai inserito tu" onClick={() => apriModificaOp(op)}>
+                          <button type="button" className="ga-op__clona" title="Correggi il numero o i dati dell'OP inserito dal portale" onClick={() => apriModificaOp(op)}>
                             {Ico.edit}<span>Modifica OP</span>
                           </button>
                         )}
@@ -3594,9 +3597,32 @@
                   <div className="ga-hint">{modOp.busy ? "Caricamento…" : ""}</div>
                 ) : (
                   <>
+                    {modOp.dati.numero_da_correggere && (
+                      <div className="ga-note ga-note--warn">Il numero «{modOp.dati.op_id}» non segue lo schema causale/anno/numero (es. OP/2026/1729): correggilo qui sotto.</div>
+                    )}
+                    <div className="ga-modop__grid ga-modop__grid--num">
+                      <label className="ga-field"><span>Causale *</span>
+                        <select className="ga-input" value={modOp.dati.causale} disabled={modOp.busy}
+                          onChange={(e) => campoModOp("causale", e.target.value)}>
+                          {!(modOp.causali || []).includes(modOp.dati.causale) && <option value={modOp.dati.causale}>{modOp.dati.causale || "—"}</option>}
+                          {(modOp.causali || []).map((c) => <option key={c} value={c}>{c}</option>)}
+                        </select>
+                      </label>
+                      <label className="ga-field"><span>Anno *</span>
+                        <input className="ga-input" inputMode="numeric" maxLength={4} value={modOp.dati.anno} disabled={modOp.busy}
+                          onChange={(e) => campoModOp("anno", e.target.value.replace(/\D/g, ""))} />
+                      </label>
+                      <label className="ga-field"><span>Numero *</span>
+                        <input className="ga-input" inputMode="numeric" maxLength={6} value={modOp.dati.numero} disabled={modOp.busy}
+                          placeholder="1729" onChange={(e) => campoModOp("numero", e.target.value.replace(/\D/g, ""))} />
+                      </label>
+                    </div>
+                    {`${modOp.dati.causale}/${modOp.dati.anno}/${modOp.dati.numero}` !== modOp.dati.op_id && (
+                      <div className="ga-hint">Diventa <b>{modOp.dati.causale}/{modOp.dati.anno}/{modOp.dati.numero}</b>: anomalie, controlli, NC, incarichi e cronologia passano sul nuovo numero.</div>
+                    )}
                     <div className="ga-modop__grid">
                       <label className="ga-field"><span>P/N *</span>
-                        <input className="ga-input" value={modOp.dati.pn} disabled={modOp.busy} autoFocus
+                        <input className="ga-input" value={modOp.dati.pn} disabled={modOp.busy}
                           onChange={(e) => campoModOp("pn", e.target.value)} />
                       </label>
                       <label className="ga-field"><span>Fase</span>
@@ -3627,10 +3653,10 @@
                     )}
                     <label className="ga-field"><span>Motivo della modifica *</span>
                       <textarea className="ga-input" rows={2} value={modOp.motivo} maxLength={500} disabled={modOp.busy}
-                        placeholder="Es. P/N scritto male in apertura"
+                        placeholder="Es. numero OP scritto male in apertura"
                         onChange={(e) => setModOp({ ...modOp, motivo: e.target.value, err: "" })} />
                     </label>
-                    <div className="ga-hint">Il numero dell'OP non si cambia: per un OP sbagliato usa «Taglia». La modifica resta nella cronologia dell'OP.</div>
+                    <div className="ga-hint">Se è proprio un altro OP (anomalie finite sull'OP sbagliato) usa «Taglia» sulle anomalie. La modifica resta nella cronologia dell'OP.</div>
                   </>
                 )}
                 {modOp.err && <div className="ga-note ga-note--warn">{modOp.err}</div>}

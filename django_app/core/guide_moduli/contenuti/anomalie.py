@@ -38,10 +38,11 @@ GUIDA = {
                       "la sposta su un altro S/N dello stesso OP o di un altro OP (anche chi può modificare l'OP). "
                       "Si fanno dal controllo (anomalia aperta nel blocco) o dalla card «Segnalazione» di Gestione "
                       "anomalie, e si può solo finché nessuno ci ha lavorato: niente decisione del capocommessa, niente presa in carico dal link della mail, niente risposte del cliente o azioni registrate."),
-                ("p", "Dati dell'OP scritti male (P/N, fase, capocommessa, CAR, note, collaudo di benestare)? In "
-                      "Gestione anomalie, nella scheda dell'OP in cima alla colonna Anomalie, «Modifica OP» apre una finestra per correggerli: il "
-                      "pulsante c'è solo per il controllore che ha creato l'OP dal portale e chiede il «Motivo della "
-                      "modifica». Il numero dell'OP non si cambia (per un OP sbagliato c'è «✂ Taglia»); la modifica "
+                ("p", "Numero o dati dell'OP scritti male (numero, P/N, fase, capocommessa, CAR, note, collaudo di "
+                      "benestare)? In Gestione anomalie, nella scheda dell'OP in cima alla colonna Anomalie, «Modifica OP» "
+                      "apre una finestra per correggerli. C'è per gli OP creati dal portale e la vedono il controllore che "
+                      "l'ha creato, il capocommessa dell'OP e chi ha i permessi in Configurazione liste; chiede il «Motivo "
+                      "della modifica». Con il numero nuovo passano anomalie, controlli, NC e cronologia; la modifica "
                       "resta nella «Cronologia azioni» dell'OP."),
                 ("p", "Guide rapide con le immagini delle pagine, da scaricare in PDF: dal pulsante «? Guida» di "
                       "qualunque pagina Anomalie scegli «Guida del controllore» o «Guida del capocommessa / CAR»."),
@@ -263,10 +264,23 @@ GUIDA = {
         {
             "sintomo": "Nella scheda dell'OP non compare «Modifica OP»",
             "fare": [
-                "Il pulsante c'è solo per chi ha creato l'OP dal portale («+ Nuovo OP»): gli OP del gestionale non "
-                "si modificano da qui, li corregge chi gestisce il gestionale.",
+                "Il pulsante c'è per gli OP creati dal portale («+ Nuovo OP») e lo vedono il controllore che l'ha "
+                "creato, il capocommessa dell'OP e chi ha i permessi in Configurazione liste (anche gli «Utenti extra "
+                "autorizzati modifica»). Gli OP del gestionale non si modificano da qui, li corregge chi gestisce il "
+                "gestionale.",
                 "Il pulsante è nella scheda dell'OP in cima alla colonna Anomalie, accanto a «Clona», non sulla riga a sinistra.",
-                "Il numero dell'OP non si cambia: per anomalie sull'OP sbagliato usa «✂ Taglia».",
+                "Per anomalie finite sull'OP sbagliato usa «✂ Taglia»; «Modifica OP» serve se è sbagliato il numero "
+                "dell'OP stesso.",
+            ],
+        },
+        {
+            "sintomo": "«+ Nuovo OP» rifiuta il numero",
+            "perche": "dal 04/12/2026 il numero segue lo schema causale/anno/numero: causale fra quelle della "
+                      "Configurazione liste («Causali doc.»), anno a quattro cifre, numero solo cifre. Prima passava "
+                      "qualsiasi testo e sono nati OP come «OP/2026/1729/2026/AW5025».",
+            "fare": [
+                "Nel campo Numero scrivi solo il numero dell'OP (es. 1729): niente anno, P/N o codice cliente.",
+                "Una causale nuova la aggiunge chi gestisce la Configurazione liste.",
             ],
         },
         {

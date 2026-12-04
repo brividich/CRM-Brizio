@@ -3796,6 +3796,7 @@ function GestioneAnomalie() {
         iniz: {
           ...d.op
         },
+        causali: d.causali || [],
         motivo: "",
         busy: false,
         err: ""
@@ -3819,7 +3820,7 @@ function GestioneAnomalie() {
     },
     err: ""
   } : p);
-  const modOpCambiato = !!(modOp && modOp.dati && modOp.iniz && ["pn", "capocommessa", "car", "fase", "note", "benestare"].some(k => String(modOp.dati[k] ?? "").trim() !== String(modOp.iniz[k] ?? "").trim()));
+  const modOpCambiato = !!(modOp && modOp.dati && modOp.iniz && ["causale", "anno", "numero", "pn", "capocommessa", "car", "fase", "note", "benestare"].some(k => String(modOp.dati[k] ?? "").trim() !== String(modOp.iniz[k] ?? "").trim()));
   const salvaModificaOp = async () => {
     if (!modOp || !modOp.dati) return;
     if (!modOpCambiato) {
@@ -3844,6 +3845,9 @@ function GestioneAnomalie() {
     try {
       const {
         item_id,
+        causale,
+        anno,
+        numero,
         pn,
         capocommessa,
         car,
@@ -3853,6 +3857,9 @@ function GestioneAnomalie() {
       } = modOp.dati;
       const data = await postAzione(API.op_modifica, {
         item_id,
+        causale,
+        anno,
+        numero,
         pn,
         capocommessa,
         car,
@@ -3862,10 +3869,11 @@ function GestioneAnomalie() {
         motivazione: modOp.motivo
       }, "Modifica OP");
       setModOp(null);
+      const nuovoId = data.op && data.op.id;
       flash({
         ok: true,
-        text: `${modOp.titolo}: ${(data.modifiche || []).map(m => m.etichetta).join(", ") || "dati"} modificati`
-      }, 5000);
+        text: nuovoId && nuovoId !== modOp.titolo ? `OP ${modOp.titolo} rinominato in ${nuovoId}: anomalie, controlli e cronologia seguono il nuovo numero` : `${modOp.titolo}: ${(data.modifiche || []).map(m => m.etichetta).join(", ") || "dati"} modificati`
+      }, 6000);
       loadOrdini();
     } catch (e) {
       setModOp(p => p ? {
@@ -4582,7 +4590,7 @@ function GestioneAnomalie() {
     }, op.can_modifica_op && /*#__PURE__*/React.createElement("button", {
       type: "button",
       className: "ga-op__clona",
-      title: "Correggi i dati dell'OP che hai inserito tu",
+      title: "Correggi il numero o i dati dell'OP inserito dal portale",
       onClick: () => apriModificaOp(op)
     }, Ico.edit, /*#__PURE__*/React.createElement("span", null, "Modifica OP")), tot > 0 && /*#__PURE__*/React.createElement("button", {
       type: "button",
@@ -5735,7 +5743,44 @@ function GestioneAnomalie() {
     id: "ga-modop-t"
   }, "Modifica OP ", modOp.titolo), !modOp.dati ? /*#__PURE__*/React.createElement("div", {
     className: "ga-hint"
-  }, modOp.busy ? "Caricamento…" : "") : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+  }, modOp.busy ? "Caricamento…" : "") : /*#__PURE__*/React.createElement(React.Fragment, null, modOp.dati.numero_da_correggere && /*#__PURE__*/React.createElement("div", {
+    className: "ga-note ga-note--warn"
+  }, "Il numero \xAB", modOp.dati.op_id, "\xBB non segue lo schema causale/anno/numero (es. OP/2026/1729): correggilo qui sotto."), /*#__PURE__*/React.createElement("div", {
+    className: "ga-modop__grid ga-modop__grid--num"
+  }, /*#__PURE__*/React.createElement("label", {
+    className: "ga-field"
+  }, /*#__PURE__*/React.createElement("span", null, "Causale *"), /*#__PURE__*/React.createElement("select", {
+    className: "ga-input",
+    value: modOp.dati.causale,
+    disabled: modOp.busy,
+    onChange: e => campoModOp("causale", e.target.value)
+  }, !(modOp.causali || []).includes(modOp.dati.causale) && /*#__PURE__*/React.createElement("option", {
+    value: modOp.dati.causale
+  }, modOp.dati.causale || "—"), (modOp.causali || []).map(c => /*#__PURE__*/React.createElement("option", {
+    key: c,
+    value: c
+  }, c)))), /*#__PURE__*/React.createElement("label", {
+    className: "ga-field"
+  }, /*#__PURE__*/React.createElement("span", null, "Anno *"), /*#__PURE__*/React.createElement("input", {
+    className: "ga-input",
+    inputMode: "numeric",
+    maxLength: 4,
+    value: modOp.dati.anno,
+    disabled: modOp.busy,
+    onChange: e => campoModOp("anno", e.target.value.replace(/\D/g, ""))
+  })), /*#__PURE__*/React.createElement("label", {
+    className: "ga-field"
+  }, /*#__PURE__*/React.createElement("span", null, "Numero *"), /*#__PURE__*/React.createElement("input", {
+    className: "ga-input",
+    inputMode: "numeric",
+    maxLength: 6,
+    value: modOp.dati.numero,
+    disabled: modOp.busy,
+    placeholder: "1729",
+    onChange: e => campoModOp("numero", e.target.value.replace(/\D/g, ""))
+  }))), `${modOp.dati.causale}/${modOp.dati.anno}/${modOp.dati.numero}` !== modOp.dati.op_id && /*#__PURE__*/React.createElement("div", {
+    className: "ga-hint"
+  }, "Diventa ", /*#__PURE__*/React.createElement("b", null, modOp.dati.causale, "/", modOp.dati.anno, "/", modOp.dati.numero), ": anomalie, controlli, NC, incarichi e cronologia passano sul nuovo numero."), /*#__PURE__*/React.createElement("div", {
     className: "ga-modop__grid"
   }, /*#__PURE__*/React.createElement("label", {
     className: "ga-field"
@@ -5743,7 +5788,6 @@ function GestioneAnomalie() {
     className: "ga-input",
     value: modOp.dati.pn,
     disabled: modOp.busy,
-    autoFocus: true,
     onChange: e => campoModOp("pn", e.target.value)
   })), /*#__PURE__*/React.createElement("label", {
     className: "ga-field"
@@ -5801,7 +5845,7 @@ function GestioneAnomalie() {
     value: modOp.motivo,
     maxLength: 500,
     disabled: modOp.busy,
-    placeholder: "Es. P/N scritto male in apertura",
+    placeholder: "Es. numero OP scritto male in apertura",
     onChange: e => setModOp({
       ...modOp,
       motivo: e.target.value,
@@ -5809,7 +5853,7 @@ function GestioneAnomalie() {
     })
   })), /*#__PURE__*/React.createElement("div", {
     className: "ga-hint"
-  }, "Il numero dell'OP non si cambia: per un OP sbagliato usa \xABTaglia\xBB. La modifica resta nella cronologia dell'OP.")), modOp.err && /*#__PURE__*/React.createElement("div", {
+  }, "Se \xE8 proprio un altro OP (anomalie finite sull'OP sbagliato) usa \xABTaglia\xBB sulle anomalie. La modifica resta nella cronologia dell'OP.")), modOp.err && /*#__PURE__*/React.createElement("div", {
     className: "ga-note ga-note--warn"
   }, modOp.err), /*#__PURE__*/React.createElement("div", {
     className: "ga-modal__acts"

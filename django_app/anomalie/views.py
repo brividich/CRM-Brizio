@@ -2035,6 +2035,51 @@ def _vede_op_ruoli(request, capocommessa, incaricato, creatori) -> bool:
     )
 
 
+def _in_autorizzati_modifica(request) -> bool:
+    """Chi è in «Utenti extra autorizzati modifica» della Configurazione liste (nome o email)."""
+    lists = _load_anomalie_lists()
+    elenco = lists.get("autorizzati_modifica", []) if isinstance(lists, dict) else []
+    if not elenco:
+        return False
+    nomi = set(_current_user_name_norms(request))
+    identity = _current_user_identity(request)
+    if identity.get("name_norm"):
+        nomi.add(identity["name_norm"])
+    email = str(getattr(request.user, "email", "") or "").strip()
+    if email:
+        nomi.add(_normalize_identity_text(email))
+    return bool(nomi & {_normalize_identity_text(v) for v in elenco})
+
+
+def _modifica_op_extra(request) -> bool:
+    """«Modifica OP» su ogni OP del portale: Configurazione liste (gestione o utenti extra autorizzati)."""
+    return _can_manage_anomalie_config(request) or _in_autorizzati_modifica(request)
+
+
+def _puo_modifica_op(request, row: dict | None, *, extra: bool | None = None, affidati: set | None = None) -> bool:
+    """«Modifica OP» (dati e numero) di un OP creato dal portale: il controllore che l'ha inserito, il
+    capocommessa dell'OP (anche affidato con «Cambia capocommessa») e chi ha i permessi in Configurazione liste."""
+    from . import modifica_op as mo
+
+    if not row or not mo.is_op_locale(row.get(OP_ITEM_ID_COL, row.get("item_id"))):
+        return False
+    if mo.puo_modificare(request, row):
+        return True
+    if extra if extra is not None else _modifica_op_extra(request):
+        return True
+    if AnomalieRoleType.CAPO_COMMESSA in _op_role_codes_da_persone(request, _row_capocommessa(row), row.get("incaricato")):
+        return True
+    titolo = str(row.get("title") or row.get("op_title") or "").strip().lower()
+    if affidati is None:
+        try:
+            from .incaricati import op_incaricato
+
+            affidati = op_incaricato(request, ruoli={"cc"})
+        except Exception:
+            affidati = set()
+    return bool(titolo) and titolo in affidati
+
+
 def _modifica_op_ruoli(request, capocommessa, incaricato, creatori) -> bool:
     """Modifica delle anomalie di un OP con il sistema dei ruoli."""
     ruoli = _op_role_codes_da_persone(request, capocommessa, incaricato)
@@ -3415,13 +3460,16 @@ def _ordini_payload(request, *, per_apertura: bool):
         except Exception:
             logger.warning("anomalie: autori delle anomalie per OP non letti", exc_info=True)
 
-    # «Modifica OP»: OP creati dal portale da chi guarda (solo in Gestione).
+    # «Modifica OP»: OP creati dal portale da chi guarda, o di cui è capocommessa, o tutti per chi ha i
+    # permessi in Configurazione liste (solo in Gestione).
     modificabili: set[str] = set()
+    modifica_extra = False
     if not per_apertura:
         try:
             from .modifica_op import op_modificabili_da
 
             modificabili = op_modificabili_da(request)
+            modifica_extra = _modifica_op_extra(request)
         except Exception:
             logger.warning("anomalie: OP modificabili non letti", exc_info=True)
 
@@ -3488,7 +3536,10 @@ def _ordini_payload(request, *, per_apertura: bool):
         elif vede_rdc or titolo_l in op_affidati_a_me:
             item["can_edit"] = True
         if not per_apertura:
-            item["can_modifica_op"] = str(r.get("item_id") or "").strip() in modificabili
+            item_id_s = str(r.get("item_id") or "").strip()
+            item["can_modifica_op"] = item_id_s in modificabili or _puo_modifica_op(
+                request, {"item_id": item_id_s, "title": r.get("op_title"), "capocomessa": capo, "incaricato": car},
+                extra=modifica_extra, affidati=op_affidati_a_me)
         result.append(item)
     return result
 
@@ -3497,7 +3548,8 @@ def _ordini_payload(request, *, per_apertura: bool):
 def api_op_modifica(request):
     """«Modifica OP»: GET legge i dati, POST li corregge con una motivazione.
 
-    Solo il controllore che ha creato l'OP dal portale (vedi ``modifica_op``).
+    Solo OP creati dal portale: il controllore che l'ha inserito, il capocommessa, chi ha i permessi in
+    Configurazione liste (``_puo_modifica_op``). Si può cambiare anche il numero (causale/anno/numero).
     """
     from . import modifica_op as mo
 
@@ -3524,10 +3576,11 @@ def api_op_modifica(request):
         return _json_error(str(exc), status=500)
     if row is None:
         return _json_error("OP non trovato", status=404)
-    if not mo.puo_modificare(request, row):
-        return _json_error("Modifica l'OP solo il controllore che l'ha inserito dal portale", status=403)
+    if not _puo_modifica_op(request, row):
+        return _json_error("Modificano l'OP il controllore che l'ha inserito dal portale, il capocommessa e chi ha "
+                           "i permessi in Configurazione liste", status=403)
     if request.method == "GET":
-        return JsonResponse({"success": True, "op": mo.dati_modulo(row)})
+        return JsonResponse({"success": True, "op": mo.dati_modulo(row), "causali": mo.causali_ammesse()})
 
     try:
         esito = mo.applica(request, row, data)
@@ -3537,10 +3590,11 @@ def api_op_modifica(request):
         logger.exception("api_op_modifica: item_id=%s", item_id)
         return _json_error(f"Modifica non riuscita: {exc}", status=500)
 
-    op_title = str(row.get("title") or "")
+    op_title = esito["dopo"]["op_id"] or str(row.get("title") or "")
     cambi = mo.testo_modifiche(esito["modifiche"])
     log_action(request, "op_modificato", "anomalie", {
-        "op_id": op_title, "item_id": esito["prima"]["item_id"], "motivazione": esito["motivazione"],
+        "op_id": op_title, "op_id_prima": esito["prima"]["op_id"], "collegati_rinominati": esito.get("collegati") or {},
+        "item_id": esito["prima"]["item_id"], "motivazione": esito["motivazione"],
         "modifiche": esito["modifiche"], "prima": esito["prima"], "dopo": esito["dopo"],
     }, oggetto_tipo="ordini_produzione", oggetto_id=str(row.get("id") or esito["prima"]["item_id"]))
     try:
@@ -3562,6 +3616,7 @@ def api_op_modifica(request):
     return JsonResponse({
         "success": True,
         "modifiche": esito["modifiche"],
+        "collegati": esito.get("collegati") or {},
         "op": {"item_id": dopo["item_id"], "id": op_title, "pn": dopo["pn"], "capo": dopo["capocommessa"],
                "car": dopo["car"], "stato": esito["stato"]},
     })
@@ -3618,6 +3673,15 @@ def _crea_op_response(request, data: dict):
     causale_doc = (_safe_text(data.get("causale_doc"), 20) or "OP").upper()
     anno = _safe_text(data.get("anno"), 10)
     numero = _safe_text(data.get("numero"), 30)
+    if anno and numero:
+        # Stesse regole di «Modifica OP»: causale delle liste, anno a 4 cifre, numero solo cifre. Prima passava
+        # qualsiasi testo (es. «OP/2026/1729/2026/AW5025», «OP-2026-1491/2026/LCN60004»).
+        from .modifica_op import valida_numero
+
+        try:
+            valida_numero(causale_doc, anno, numero)
+        except ValueError as exc:
+            return _json_error(str(exc), status=400)
     fase = _safe_text(data.get("fase"), 30)
     pn = _safe_text(data.get("pn"), 200)
     capocommessa = _safe_text(data.get("capocommessa"), 255)
