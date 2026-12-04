@@ -331,17 +331,17 @@
 
                     <div className="field-group">
                       <label className="field-label">Causale doc.</label>
-                      <input
+                      {/* Solo le causali della Configurazione liste: prima era testo libero e passavano
+                          numeri come «OP-2026-1491/2026/LCN60004». Il server controlla lo stesso. */}
+                      <select
                         className="text-input"
-                        type="text"
                         value={newOp.causale_doc}
                         onChange={e => updateNewOp('causale_doc', e.target.value)}
-                        list="causale-doc-options"
                         disabled={!opUnlocked}
-                      />
-                      <datalist id="causale-doc-options">
-                        {CFG_CAUSALI_DOC.map(v => <option key={v} value={v} />)}
-                      </datalist>
+                      >
+                        {!CFG_CAUSALI_DOC.includes(newOp.causale_doc) && <option value={newOp.causale_doc}>{newOp.causale_doc || '—'}</option>}
+                        {CFG_CAUSALI_DOC.map(v => <option key={v} value={v}>{v}</option>)}
+                      </select>
                     </div>
 
                     <div className="field-group">
@@ -352,7 +352,8 @@
                         inputMode="numeric"
                         placeholder="2026"
                         value={newOp.anno}
-                        onChange={e => updateNewOp('anno', e.target.value)}
+                        maxLength={4}
+                        onChange={e => updateNewOp('anno', e.target.value.replace(/\D/g, ''))}
                         disabled={!opUnlocked}
                       />
                     </div>
@@ -362,9 +363,12 @@
                       <input
                         className="text-input"
                         type="text"
+                        inputMode="numeric"
+                        maxLength={6}
                         placeholder="123"
+                        title="Solo il numero, senza anno, P/N o codice cliente"
                         value={newOp.numero}
-                        onChange={e => updateNewOp('numero', e.target.value)}
+                        onChange={e => updateNewOp('numero', e.target.value.replace(/\D/g, ''))}
                         disabled={!opUnlocked}
                       />
                     </div>

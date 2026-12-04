@@ -1,4 +1,7 @@
-"""«Modifica OP»: il controllore corregge i dati di un OP che ha inserito lui.
+"""«Modifica OP»: correggere i dati di un OP inserito dal portale.
+
+Lo correggono il controllore che l'ha inserito, il capocommessa dell'OP (anche quello a cui è stato affidato) e
+chi è in «Utenti extra autorizzati modifica» o gestisce la Configurazione liste (``views._puo_modifica_op``).
 
 Vale solo per gli OP creati dal portale («+ Nuovo OP» o al primo salvataggio di
 un controllo): hanno ``sharepoint_item_id`` negativo e ``created_by`` = nome di
@@ -6,9 +9,11 @@ chi li ha creati, scritto da ``views._crea_op_response`` con la stessa regola di
 :func:`nome_autore`. Gli OP del gestionale/SharePoint restano fuori: una
 sincronizzazione riscriverebbe la correzione.
 
-Si correggono P/N, capocommessa, CAR, fase, collaudo di benestare e note. Il
-numero dell'OP no: anomalie, controlli, NC e code di notifica sono agganciati al
-titolo; per un OP sbagliato c'è «Taglia» o «Cambia OP» del controllo.
+Si correggono P/N, capocommessa, CAR, fase, collaudo di benestare, note e il
+numero dell'OP (causale/anno/numero, stesse regole di «+ Nuovo OP»: ``valida_numero``).
+Anomalie, controlli, NC, incarichi, code di notifica, link delle mail e cronologia
+sono agganciati al titolo: ``_rinomina_collegati`` li porta tutti sul numero nuovo,
+nella stessa transazione. Un numero già usato da un altro OP è rifiutato.
 
 Ogni modifica chiede una motivazione e finisce nell'AuditLog (prima/dopo) e
 nella «Cronologia azioni» dell'OP (``AnomaliaActionLog`` con ``anomalia_id=0``).
@@ -16,8 +21,10 @@ nella «Cronologia azioni» dell'OP (``AnomaliaActionLog`` con ``anomalia_id=0``
 from __future__ import annotations
 
 import logging
+import re
 
 from django.db import connections, transaction
+from django.utils import timezone
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +38,48 @@ CAMPI = {
     "car": ("incaricato", "CAR", 255),
 }
 STATI_BENESTARE = {"aperto": "Aperto", "benestare": "Benestare"}
+NUMERO_MAX_CIFRE = 6
+_PROPOSTA = re.compile(r"^\s*([A-Za-z]{1,4})\s*[-/ ]\s*(\d{4})\s*[-/ ]\s*(\d{1,%d})" % NUMERO_MAX_CIFRE)
+
+
+def causali_ammesse() -> list[str]:
+    """Causali della Configurazione liste («Causali doc.»), in maiuscolo."""
+    try:
+        from .views import _load_anomalie_lists
+
+        voci = (_load_anomalie_lists() or {}).get("causali_doc") or []
+    except Exception:
+        voci = []
+    return [str(v).strip().upper() for v in voci if str(v).strip()] or ["OP", "OG"]
+
+
+def valida_numero(causale, anno, numero) -> str:
+    """Titolo ``CAUSALE/ANNO/NUMERO`` o ``ValueError`` con il motivo.
+
+    La causale è una di quelle della Configurazione liste, l'anno quattro cifre plausibili, il numero solo cifre:
+    niente P/N, codici cliente o un secondo anno dentro il numero (es. «1729/2026/AW5025»).
+    """
+    causale = str(causale or "").strip().upper()
+    anno = str(anno or "").strip()
+    numero = str(numero or "").strip()
+    ammesse = causali_ammesse()
+    if causale not in ammesse:
+        raise ValueError(f"Causale «{causale or '—'}» non prevista: scegli fra {', '.join(ammesse)} (Configurazione liste)")
+    oggi = timezone.localdate().year
+    if not (re.fullmatch(r"\d{4}", anno) and 2000 <= int(anno) <= oggi + 1):
+        raise ValueError(f"Anno «{anno or '—'}» non valido: quattro cifre, fra 2000 e {oggi + 1}")
+    if not re.fullmatch(r"\d{1,%d}" % NUMERO_MAX_CIFRE, numero):
+        raise ValueError(f"Numero «{numero or '—'}» non valido: solo cifre (al massimo {NUMERO_MAX_CIFRE}), "
+                         "senza anno, P/N o codice cliente")
+    return f"{causale}/{anno}/{numero}"
+
+
+def proposta_numero(titolo: str) -> dict:
+    """Causale/anno/numero letti dal titolo, anche se scritto male («OP-2026-1491/2026/LCN60004» → OP, 2026, 1491)."""
+    m = _PROPOSTA.match(str(titolo or ""))
+    if not m:
+        return {"causale": "", "anno": "", "numero": ""}
+    return {"causale": m.group(1).upper(), "anno": m.group(2), "numero": m.group(3)}
 
 
 def _txt(value, limit: int) -> str:
@@ -118,9 +167,16 @@ def dati_modulo(row: dict) -> dict:
     """Valori correnti dell'OP come li mostra il popup."""
     info = leggi_info(row.get("in1text") or "")
     stato = str(row.get("stato") or "").strip()
+    titolo = str(row.get("title") or "")
+    numero = proposta_numero(titolo)
     return {
         "item_id": str(row.get(OP_ITEM_ID_COL) or ""),
-        "op_id": row.get("title") or "",
+        "op_id": titolo,
+        "causale": numero["causale"],
+        "anno": numero["anno"],
+        "numero": numero["numero"],
+        # Il titolo com'è non segue lo schema CAUSALE/ANNO/NUMERO: il popup lo segnala.
+        "numero_da_correggere": f"{numero['causale']}/{numero['anno']}/{numero['numero']}" != titolo,
         "pn": row.get("part_number") or "",
         "capocommessa": row.get("capocomessa") or "",
         "car": row.get("incaricato") or "",
@@ -159,8 +215,17 @@ def applica(request, row: dict, dati: dict) -> dict:
         dopo["note"] = _txt(dati.get("note"), 180)
     if "benestare" in dati and prima["benestare_modificabile"]:
         dopo["benestare"] = bool(dati.get("benestare"))
+    titolo_nuovo = prima["op_id"]
+    if any(k in dati for k in ("causale", "anno", "numero")):
+        candidato = valida_numero(dati.get("causale"), dati.get("anno"), dati.get("numero"))
+        if candidato != prima["op_id"]:
+            titolo_nuovo = candidato
+            gia = numero_usato(candidato, escludi_item=prima["item_id"])
+            if gia:
+                raise ValueError(f"Il numero {candidato} è già usato ({gia}): scegli un altro numero")
+    dopo["op_id"] = titolo_nuovo
 
-    etichette = {"pn": "P/N", "capocommessa": "Capocommessa", "car": "CAR", "fase": "Fase", "note": "Note",
+    etichette = {"op_id": "Numero OP", "pn": "P/N", "capocommessa": "Capocommessa", "car": "CAR", "fase": "Fase", "note": "Note",
                  "benestare": "Collaudo di benestare"}
     modifiche = []
     for campo, etichetta in etichette.items():
@@ -175,6 +240,8 @@ def applica(request, row: dict, dati: dict) -> dict:
 
     cols = legacy_table_columns("ordini_produzione") or set()
     valori = {col: dopo[campo] for campo, (col, _e, _l) in CAMPI.items()}
+    if titolo_nuovo != prima["op_id"]:
+        valori["title"] = titolo_nuovo
     valori["in1text"] = componi_info(dopo["fase"], dopo["benestare"], dopo["note"])
     if prima["benestare_modificabile"] and prima["benestare"] != dopo["benestare"]:
         valori["stato"] = "Benestare" if dopo["benestare"] else "Aperto"
@@ -192,8 +259,61 @@ def applica(request, row: dict, dati: dict) -> dict:
                 f"UPDATE ordini_produzione SET {', '.join(set_sql)} WHERE {OP_ITEM_ID_COL} = %s",
                 params + [prima["item_id"]],
             )
-    return {"modifiche": modifiche, "motivazione": motivazione, "prima": prima, "dopo": dopo, "stato": stato}
+        collegati = _rinomina_collegati(prima["op_id"], titolo_nuovo) if titolo_nuovo != prima["op_id"] else {}
+    return {"collegati": collegati, "modifiche": modifiche, "motivazione": motivazione, "prima": prima, "dopo": dopo, "stato": stato}
 
 
 def testo_modifiche(modifiche: list[dict]) -> str:
     return "; ".join(f"{m['etichetta']}: {m['da']} → {m['a']}" for m in modifiche)
+
+
+def numero_usato(titolo: str, *, escludi_item: str = "") -> str:
+    """Dove il titolo è già usato da un altro OP ("" se libero): ordini, anomalie, controlli."""
+    from .quality_models import AnomaliaControllo
+
+    with connections["default"].cursor() as cur:
+        cur.execute(f"SELECT COUNT(*) FROM ordini_produzione WHERE UPPER(title) = UPPER(%s) AND {OP_ITEM_ID_COL} <> %s",
+                    [titolo, str(escludi_item)])
+        if cur.fetchone()[0]:
+            return "c'è già un OP con questo numero"
+        cur.execute("SELECT COUNT(*) FROM anomalie WHERE UPPER(ex_op_nominativo) = UPPER(%s)", [titolo])
+        if cur.fetchone()[0]:
+            return "ci sono anomalie registrate su questo numero"
+    if AnomaliaControllo.objects.filter(op_id__iexact=titolo).exists():
+        return "c'è un controllo aperto su questo numero"
+    from .mail_action_models import AnomaliaPendingNotification
+
+    if AnomaliaPendingNotification.objects.filter(op_id__iexact=titolo).exists():
+        return "c'è un riepilogo mail in coda su questo numero"
+    return ""
+
+
+def _rinomina_collegati(vecchio: str, nuovo: str) -> dict:
+    """Porta sul numero nuovo tutto ciò che è agganciato al titolo dell'OP. ``{tabella: righe}``.
+
+    Va chiamata dentro la transazione dell'UPDATE di ``ordini_produzione``.
+    """
+    from .mail_action_models import (AnomaliaActionLog, AnomaliaMailActionToken, AnomaliaOpSilenziata,
+                                     AnomaliaPendingNotification)
+    from .mail_log_models import AnomalieEmailLog
+    from .quality_models import AnomaliaControllo, AnomaliaNC, AnomaliaOpIncaricato, AnomaliaSchedaQualita
+
+    out = {}
+    with connections["default"].cursor() as cur:
+        cur.execute("UPDATE anomalie SET ex_op_nominativo = %s WHERE UPPER(ex_op_nominativo) = UPPER(%s)", [nuovo, vecchio])
+        out["anomalie"] = cur.rowcount
+    for nome, qs, campi in (
+        ("nc", AnomaliaNC.objects.filter(op_titolo__iexact=vecchio), {"op_titolo": nuovo}),
+        ("schede_qualita", AnomaliaSchedaQualita.objects.filter(op_titolo__iexact=vecchio), {"op_titolo": nuovo}),
+        ("controlli", AnomaliaControllo.objects.filter(op_id__iexact=vecchio), {"op_id": nuovo}),
+        ("incaricati", AnomaliaOpIncaricato.objects.filter(op_id__iexact=vecchio), {"op_id": nuovo}),
+        ("cronologia", AnomaliaActionLog.objects.filter(op_id__iexact=vecchio), {"op_id": nuovo}),
+        ("silenziati", AnomaliaOpSilenziata.objects.filter(op_id__iexact=vecchio), {"op_id": nuovo}),
+        ("mail_inviate", AnomalieEmailLog.objects.filter(op_id__iexact=vecchio), {"op_id": nuovo}),
+    ):
+        out[nome] = qs.update(**campi)
+    for nome, model in (("link_mail", AnomaliaMailActionToken), ("riepiloghi", AnomaliaPendingNotification)):
+        n = model.objects.filter(op_id__iexact=vecchio).update(op_id=nuovo)
+        model.objects.filter(op_nominativo__iexact=vecchio).update(op_nominativo=nuovo)
+        out[nome] = n
+    return {k: v for k, v in out.items() if v}
