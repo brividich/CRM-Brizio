@@ -1,4 +1,4 @@
-"""Guardia della sorveglianza degli asset critici, indipendente dal cluster delle attività.
+r"""Guardia della sorveglianza degli asset critici, indipendente dal cluster delle attività.
 
 Da pianificare nell'Utilità di pianificazione di Windows ogni 10 minuti::
 

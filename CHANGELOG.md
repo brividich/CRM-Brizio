@@ -9,6 +9,8 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+- `contatori/management/commands/sorveglianza_guardia.py`: docstring raw, niente più `SyntaxWarning: invalid escape sequence '\m'` all'avvio del comando di guardia.
+
 ### Anomalie: «Modifica OP» si salva anche con il numero proposto
 
 - Per un OP con il numero fuori schema causale, anno e numero arrivano già proposti: senza toccarli «Salva modifica» restava spento. Ora conta come cambio anche il numero composto diverso dal titolo. Se il numero proposto è già di un altro OP (doppione) la finestra lo dice subito e indica «✂ Taglia» (`anomalie/static/anomalie/js/src/gestione_anomalie.jsx` + bundle, `anomalie/views.py`, `anomalie/tests_modifica_op.py`).
