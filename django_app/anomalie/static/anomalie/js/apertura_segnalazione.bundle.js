@@ -1,26 +1,53 @@
+/* eslint-disable */
+/* GENERATO da tools/build_anomalie_apertura.js da src/apertura_segnalazione.jsx: non modificare a mano. */
+"use strict";
+
+var _excluded = ["key"];
 function _extends() { return _extends = Object.assign ? Object.assign.bind() : function (n) { for (var e = 1; e < arguments.length; e++) { var t = arguments[e]; for (var r in t) ({}).hasOwnProperty.call(t, r) && (n[r] = t[r]); } return n; }, _extends.apply(null, arguments); }
+function _createForOfIteratorHelper(r, e) { var t = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (!t) { if (Array.isArray(r) || (t = _unsupportedIterableToArray(r)) || e && r && "number" == typeof r.length) { t && (r = t); var _n = 0, F = function F() {}; return { s: F, n: function n() { return _n >= r.length ? { done: !0 } : { done: !1, value: r[_n++] }; }, e: function e(r) { throw r; }, f: F }; } throw new TypeError("Invalid attempt to iterate non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); } var o, a = !0, u = !1; return { s: function s() { t = t.call(r); }, n: function n() { var r = t.next(); return a = r.done, r; }, e: function e(r) { u = !0, o = r; }, f: function f() { try { a || null == t["return"] || t["return"](); } finally { if (u) throw o; } } }; }
+function _objectWithoutProperties(e, t) { if (null == e) return {}; var o, r, i = _objectWithoutPropertiesLoose(e, t); if (Object.getOwnPropertySymbols) { var n = Object.getOwnPropertySymbols(e); for (r = 0; r < n.length; r++) o = n[r], -1 === t.indexOf(o) && {}.propertyIsEnumerable.call(e, o) && (i[o] = e[o]); } return i; }
+function _objectWithoutPropertiesLoose(r, e) { if (null == r) return {}; var t = {}; for (var n in r) if ({}.hasOwnProperty.call(r, n)) { if (-1 !== e.indexOf(n)) continue; t[n] = r[n]; } return t; }
+function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
+function _toConsumableArray(r) { return _arrayWithoutHoles(r) || _iterableToArray(r) || _unsupportedIterableToArray(r) || _nonIterableSpread(); }
+function _nonIterableSpread() { throw new TypeError("Invalid attempt to spread non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
+function _iterableToArray(r) { if ("undefined" != typeof Symbol && null != r[Symbol.iterator] || null != r["@@iterator"]) return Array.from(r); }
+function _arrayWithoutHoles(r) { if (Array.isArray(r)) return _arrayLikeToArray(r); }
+function _slicedToArray(r, e) { return _arrayWithHoles(r) || _iterableToArrayLimit(r, e) || _unsupportedIterableToArray(r, e) || _nonIterableRest(); }
+function _nonIterableRest() { throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
+function _unsupportedIterableToArray(r, a) { if (r) { if ("string" == typeof r) return _arrayLikeToArray(r, a); var t = {}.toString.call(r).slice(8, -1); return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray(r, a) : void 0; } }
+function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length); for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e]; return n; }
+function _iterableToArrayLimit(r, l) { var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (null != t) { var e, n, i, u, a = [], f = !0, o = !1; try { if (i = (t = t.call(r)).next, 0 === l) { if (Object(t) !== t) return; f = !1; } else for (; !(f = (e = i.call(t)).done) && (a.push(e.value), a.length !== l); f = !0); } catch (r) { o = !0, n = r; } finally { try { if (!f && null != t["return"] && (u = t["return"](), Object(u) !== u)) return; } finally { if (o) throw n; } } return a; } }
+function _arrayWithHoles(r) { if (Array.isArray(r)) return r; }
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+function _objectSpread(e) { for (var r = 1; r < arguments.length; r++) { var t = null != arguments[r] ? arguments[r] : {}; r % 2 ? ownKeys(Object(t), !0).forEach(function (r) { _defineProperty(e, r, t[r]); }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(t)) : ownKeys(Object(t)).forEach(function (r) { Object.defineProperty(e, r, Object.getOwnPropertyDescriptor(t, r)); }); } return e; }
+function _defineProperty(e, r, t) { return (r = _toPropertyKey(r)) in e ? Object.defineProperty(e, r, { value: t, enumerable: !0, configurable: !0, writable: !0 }) : e[r] = t, e; }
+function _toPropertyKey(t) { var i = _toPrimitive(t, "string"); return "symbol" == _typeof(i) ? i : i + ""; }
+function _toPrimitive(t, r) { if ("object" != _typeof(t) || !t) return t; var e = t[Symbol.toPrimitive]; if (void 0 !== e) { var i = e.call(t, r || "default"); if ("object" != _typeof(i)) return i; throw new TypeError("@@toPrimitive must return a primitive value."); } return ("string" === r ? String : Number)(t); }
+function _regenerator() { /*! regenerator-runtime -- Copyright (c) 2014-present, Facebook, Inc. -- license (MIT): https://github.com/babel/babel/blob/main/packages/babel-helpers/LICENSE */ var e, t, r = "function" == typeof Symbol ? Symbol : {}, n = r.iterator || "@@iterator", o = r.toStringTag || "@@toStringTag"; function i(r, n, o, i) { var c = n && n.prototype instanceof Generator ? n : Generator, u = Object.create(c.prototype); return _regeneratorDefine2(u, "_invoke", function (r, n, o) { var i, c, u, f = 0, p = o || [], y = !1, G = { p: 0, n: 0, v: e, a: d, f: d.bind(e, 4), d: function d(t, r) { return i = t, c = 0, u = e, G.n = r, a; } }; function d(r, n) { for (c = r, u = n, t = 0; !y && f && !o && t < p.length; t++) { var o, i = p[t], d = G.p, l = i[2]; r > 3 ? (o = l === n) && (u = i[(c = i[4]) ? 5 : (c = 3, 3)], i[4] = i[5] = e) : i[0] <= d && ((o = r < 2 && d < i[1]) ? (c = 0, G.v = n, G.n = i[1]) : d < l && (o = r < 3 || i[0] > n || n > l) && (i[4] = r, i[5] = n, G.n = l, c = 0)); } if (o || r > 1) return a; throw y = !0, n; } return function (o, p, l) { if (f > 1) throw TypeError("Generator is already running"); for (y && 1 === p && d(p, l), c = p, u = l; (t = c < 2 ? e : u) || !y;) { i || (c ? c < 3 ? (c > 1 && (G.n = -1), d(c, u)) : G.n = u : G.v = u); try { if (f = 2, i) { if (c || (o = "next"), t = i[o]) { if (!(t = t.call(i, u))) throw TypeError("iterator result is not an object"); if (!t.done) return t; u = t.value, c < 2 && (c = 0); } else 1 === c && (t = i["return"]) && t.call(i), c < 2 && (u = TypeError("The iterator does not provide a '" + o + "' method"), c = 1); i = e; } else if ((t = (y = G.n < 0) ? u : r.call(n, G)) !== a) break; } catch (t) { i = e, c = 1, u = t; } finally { f = 1; } } return { value: t, done: y }; }; }(r, o, i), !0), u; } var a = {}; function Generator() {} function GeneratorFunction() {} function GeneratorFunctionPrototype() {} t = Object.getPrototypeOf; var c = [][n] ? t(t([][n]())) : (_regeneratorDefine2(t = {}, n, function () { return this; }), t), u = GeneratorFunctionPrototype.prototype = Generator.prototype = Object.create(c); function f(e) { return Object.setPrototypeOf ? Object.setPrototypeOf(e, GeneratorFunctionPrototype) : (e.__proto__ = GeneratorFunctionPrototype, _regeneratorDefine2(e, o, "GeneratorFunction")), e.prototype = Object.create(u), e; } return GeneratorFunction.prototype = GeneratorFunctionPrototype, _regeneratorDefine2(u, "constructor", GeneratorFunctionPrototype), _regeneratorDefine2(GeneratorFunctionPrototype, "constructor", GeneratorFunction), GeneratorFunction.displayName = "GeneratorFunction", _regeneratorDefine2(GeneratorFunctionPrototype, o, "GeneratorFunction"), _regeneratorDefine2(u), _regeneratorDefine2(u, o, "Generator"), _regeneratorDefine2(u, n, function () { return this; }), _regeneratorDefine2(u, "toString", function () { return "[object Generator]"; }), (_regenerator = function _regenerator() { return { w: i, m: f }; })(); }
+function _regeneratorDefine2(e, r, n, t) { var i = Object.defineProperty; try { i({}, "", {}); } catch (e) { i = 0; } _regeneratorDefine2 = function _regeneratorDefine(e, r, n, t) { function o(r, n) { _regeneratorDefine2(e, r, function (e) { return this._invoke(r, n, e); }); } r ? i ? i(e, r, { value: n, enumerable: !t, configurable: !t, writable: !t }) : e[r] = n : (o("next", 0), o("throw", 1), o("return", 2)); }, _regeneratorDefine2(e, r, n, t); }
+function asyncGeneratorStep(n, t, e, r, o, a, c) { try { var i = n[a](c), u = i.value; } catch (n) { return void e(n); } i.done ? t(u) : Promise.resolve(u).then(r, o); }
+function _asyncToGenerator(n) { return function () { var t = this, e = arguments; return new Promise(function (r, o) { var a = n.apply(t, e); function _next(n) { asyncGeneratorStep(a, r, o, _next, _throw, "next", n); } function _throw(n) { asyncGeneratorStep(a, r, o, _next, _throw, "throw", n); } _next(void 0); }); }; }
 /* eslint-disable */
 /* SORGENTE del bundle UI «Controllo anomalie» (apertura_segnalazione).
    Estratto dallo <script type="text/babel"> inline (prima Babel nel browser a ogni apertura)
    e transpilato offline (solo JSX) con tools/build_anomalie_ui.ps1 in
    anomalie/static/anomalie/js/apertura_segnalazione.bundle.js. Modificare QUI, poi ricompilare. */
-const {
-  useState,
-  useEffect,
-  useRef
-} = React;
+var _React = React,
+  useState = _React.useState,
+  useEffect = _React.useEffect,
+  useRef = _React.useRef;
 
 /* Percorso del portale (core/components/percorso.html con variante="testata"): la barra sta
    nella pagina fuori da React; qui la si sposta dentro la testata e la si rimette a posto
    quando il componente sparisce. Finché il percorso non c'è resta il link «indietro». */
 function PercorsoHub() {
-  const ref = useRef(null);
-  useEffect(() => {
-    const nav = document.querySelector("[data-hub-percorso]");
-    const casa = document.querySelector("[data-hub-percorso-casa]");
+  var ref = useRef(null);
+  useEffect(function () {
+    var nav = document.querySelector("[data-hub-percorso]");
+    var casa = document.querySelector("[data-hub-percorso-casa]");
     if (!nav || !ref.current) return undefined;
     ref.current.appendChild(nav);
-    return () => {
+    return function () {
       if (casa) casa.appendChild(nav);
     };
   }, []);
@@ -30,11 +57,11 @@ function PercorsoHub() {
   });
 }
 // Codice dell'anomalia («AN-00123»), stesso di mail e link (anomalie/codice.py).
-const codiceAnomalia = id => {
-  const n = parseInt(String(id || "").split(":").pop(), 10);
-  return n > 0 ? `AN-${String(n).padStart(5, "0")}` : "";
+var codiceAnomalia = function codiceAnomalia(id) {
+  var n = parseInt(String(id || "").split(":").pop(), 10);
+  return n > 0 ? "AN-".concat(String(n).padStart(5, "0")) : "";
 };
-const API = window._AP_API || {
+var API = window._AP_API || {
   db_ordini: '/api/anomalie/db/ordini',
   db_ordini_crea: '/api/anomalie/db/ordini/crea',
   salva: '/api/anomalie/salva',
@@ -63,178 +90,288 @@ const API = window._AP_API || {
 };
 
 /* Clonazione da Gestione anomalie: ?clona_da=<OP>&anomalie=<id,id,…> */
-const CLONA_PARAMS = (() => {
-  const q = new URLSearchParams(window.location.search);
-  const da = (q.get('clona_da') || '').trim();
-  const ids = (q.get('anomalie') || '').split(',').map(x => x.trim()).filter(x => /^\d+$/.test(x));
+var CLONA_PARAMS = function () {
+  var q = new URLSearchParams(window.location.search);
+  var da = (q.get('clona_da') || '').trim();
+  var ids = (q.get('anomalie') || '').split(',').map(function (x) {
+    return x.trim();
+  }).filter(function (x) {
+    return /^\d+$/.test(x);
+  });
   return da && ids.length ? {
-    da,
-    ids
+    da: da,
+    ids: ids
   } : null;
-})();
+}();
 /* Da Ordini di produzione › Report CMM: ?op_id=<id>&report_cmm=<id> apre il pannello del report
    già letto dalla share, appena si arriva all'elenco delle anomalie. Vale una volta sola. */
-const REPORT_DA_URL = (() => {
-  const v = new URLSearchParams(window.location.search).get('report_cmm') || '';
+var REPORT_DA_URL = function () {
+  var v = new URLSearchParams(window.location.search).get('report_cmm') || '';
   return /^\d+$/.test(v) ? {
     id: v,
     usato: false
   } : null;
-})();
-const ApriReportDaUrl = ({
-  onApri
-}) => {
-  useEffect(() => {
+}();
+var ApriReportDaUrl = function ApriReportDaUrl(_ref) {
+  var onApri = _ref.onApri;
+  useEffect(function () {
     if (REPORT_DA_URL && !REPORT_DA_URL.usato) onApri();
   }, []);
   return null;
 };
-const contaClona = c => c ? c.blocchi.reduce((n, b) => n + b.anomalie.length, 0) : 0;
-const cfgLists = window._AP_CONFIG_LISTS || {};
-const CFG_CAPI_REPARTO = Array.isArray(cfgLists.capi_reparto) ? cfgLists.capi_reparto : [];
-const CFG_CAPI_COMMESSA = Array.isArray(cfgLists.capi_commessa) ? cfgLists.capi_commessa : [];
-const CFG_CAUSALI_DOC = Array.isArray(cfgLists.causali_doc) && cfgLists.causali_doc.length ? cfgLists.causali_doc : ['OP', 'OG'];
-const CFG_STATI_SUPERFICIE = Array.isArray(cfgLists.stati_superficie) && cfgLists.stati_superficie.length ? cfgLists.stati_superficie : ['Finito macchinato', 'Con sovrametallo', 'Finito trattato'];
+var contaClona = function contaClona(c) {
+  return c ? c.blocchi.reduce(function (n, b) {
+    return n + b.anomalie.length;
+  }, 0) : 0;
+};
+var cfgLists = window._AP_CONFIG_LISTS || {};
+var CFG_CAPI_REPARTO = Array.isArray(cfgLists.capi_reparto) ? cfgLists.capi_reparto : [];
+var CFG_CAPI_COMMESSA = Array.isArray(cfgLists.capi_commessa) ? cfgLists.capi_commessa : [];
+var CFG_CAUSALI_DOC = Array.isArray(cfgLists.causali_doc) && cfgLists.causali_doc.length ? cfgLists.causali_doc : ['OP', 'OG'];
+var CFG_STATI_SUPERFICIE = Array.isArray(cfgLists.stati_superficie) && cfgLists.stati_superficie.length ? cfgLists.stati_superficie : ['Finito macchinato', 'Con sovrametallo', 'Finito trattato'];
 
 /* ── CSRF ── */
-const getCsrf = () => (document.cookie.split(';').find(c => c.trim().startsWith('csrftoken=')) || '').split('=')[1] || '';
-const parseJsonSafe = async (resp, fallback = null) => {
-  try {
-    return await resp.json();
-  } catch (_) {
-    return fallback;
-  }
+var getCsrf = function getCsrf() {
+  return (document.cookie.split(';').find(function (c) {
+    return c.trim().startsWith('csrftoken=');
+  }) || '').split('=')[1] || '';
 };
-const parseJsonStrict = async (resp, context) => {
-  const ct = String(resp.headers.get('content-type') || '').toLowerCase();
-  if (!ct.includes('application/json')) {
-    const txt = await resp.text();
-    if (/<!doctype html/i.test(txt || '')) {
-      throw new Error(`${context}: risposta HTML (login/sessione/404)`);
-    }
-    throw new Error(`${context}: risposta non JSON (HTTP ${resp.status})`);
-  }
-  try {
-    return await resp.json();
-  } catch (_) {
-    throw new Error(`${context}: JSON non valido`);
-  }
-};
-const formatBytes = value => {
-  const bytes = Number(value || 0);
+var parseJsonSafe = /*#__PURE__*/function () {
+  var _ref2 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee(resp) {
+    var fallback,
+      _args = arguments,
+      _t;
+    return _regenerator().w(function (_context) {
+      while (1) switch (_context.p = _context.n) {
+        case 0:
+          fallback = _args.length > 1 && _args[1] !== undefined ? _args[1] : null;
+          _context.p = 1;
+          _context.n = 2;
+          return resp.json();
+        case 2:
+          return _context.a(2, _context.v);
+        case 3:
+          _context.p = 3;
+          _t = _context.v;
+          return _context.a(2, fallback);
+      }
+    }, _callee, null, [[1, 3]]);
+  }));
+  return function parseJsonSafe(_x) {
+    return _ref2.apply(this, arguments);
+  };
+}();
+var parseJsonStrict = /*#__PURE__*/function () {
+  var _ref3 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee2(resp, context) {
+    var ct, txt, _t2;
+    return _regenerator().w(function (_context2) {
+      while (1) switch (_context2.p = _context2.n) {
+        case 0:
+          ct = String(resp.headers.get('content-type') || '').toLowerCase();
+          if (ct.includes('application/json')) {
+            _context2.n = 3;
+            break;
+          }
+          _context2.n = 1;
+          return resp.text();
+        case 1:
+          txt = _context2.v;
+          if (!/<!doctype html/i.test(txt || '')) {
+            _context2.n = 2;
+            break;
+          }
+          throw new Error("".concat(context, ": risposta HTML (login/sessione/404)"));
+        case 2:
+          throw new Error("".concat(context, ": risposta non JSON (HTTP ").concat(resp.status, ")"));
+        case 3:
+          _context2.p = 3;
+          _context2.n = 4;
+          return resp.json();
+        case 4:
+          return _context2.a(2, _context2.v);
+        case 5:
+          _context2.p = 5;
+          _t2 = _context2.v;
+          throw new Error("".concat(context, ": JSON non valido"));
+        case 6:
+          return _context2.a(2);
+      }
+    }, _callee2, null, [[3, 5]]);
+  }));
+  return function parseJsonStrict(_x2, _x3) {
+    return _ref3.apply(this, arguments);
+  };
+}();
+var formatBytes = function formatBytes(value) {
+  var bytes = Number(value || 0);
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
-  const units = ['B', 'KB', 'MB', 'GB'];
-  let idx = 0;
-  let n = bytes;
+  var units = ['B', 'KB', 'MB', 'GB'];
+  var idx = 0;
+  var n = bytes;
   while (n >= 1024 && idx < units.length - 1) {
     n /= 1024;
     idx += 1;
   }
-  return `${n.toFixed(n >= 10 || idx === 0 ? 0 : 1)} ${units[idx]}`;
+  return "".concat(n.toFixed(n >= 10 || idx === 0 ? 0 : 1), " ").concat(units[idx]);
 };
-const ALLEGATI_ALLOWED_EXT = new Set(['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp', '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.xlsm', '.csv']);
-const ALLEGATI_MAX_MB = window._AP_UPLOAD_MAX_MB || 100;
-const ALLEGATI_MAX_SIZE = ALLEGATI_MAX_MB * 1024 * 1024;
+var ALLEGATI_ALLOWED_EXT = new Set(['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp', '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.xlsm', '.csv']);
+var ALLEGATI_MAX_MB = window._AP_UPLOAD_MAX_MB || 100;
+var ALLEGATI_MAX_SIZE = ALLEGATI_MAX_MB * 1024 * 1024;
 
 /* ── Step 1: Selezione OP ── */
-const makeNewOpDraft = () => ({
-  causale_doc: CFG_CAUSALI_DOC[0] || 'OP',
-  anno: String(new Date().getFullYear()),
-  numero: '',
-  fase: '',
-  pn: '',
-  capocommessa: '',
-  car: '',
-  collaudo_benestare: false,
-  note: ''
-});
+var makeNewOpDraft = function makeNewOpDraft() {
+  return {
+    causale_doc: CFG_CAUSALI_DOC[0] || 'OP',
+    anno: String(new Date().getFullYear()),
+    numero: '',
+    fase: '',
+    pn: '',
+    capocommessa: '',
+    car: '',
+    collaudo_benestare: false,
+    note: ''
+  };
+};
 
 /* Bozza del nuovo OP dai dati dell'OP clonato: resta da scrivere il numero. */
-const newOpDaClona = c => {
-  const base = makeNewOpDraft();
+var newOpDaClona = function newOpDaClona(c) {
+  var base = makeNewOpDraft();
   if (!c) return base;
-  const parti = String(c.op.id || '').split('/');
-  return {
-    ...base,
+  var parti = String(c.op.id || '').split('/');
+  return _objectSpread(_objectSpread({}, base), {}, {
     causale_doc: parti.length === 3 && parti[0] ? parti[0] : base.causale_doc,
     pn: c.op.pn || '',
     capocommessa: c.op.capo || '',
     car: c.op.car || '',
     collaudo_benestare: String(c.op.stato || '').toLowerCase().includes('benestare')
-  };
+  });
 };
-const ClonaBanner = ({
-  clona,
-  children
-}) => /*#__PURE__*/React.createElement("div", {
-  className: "clona-banner"
-}, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, "Copia da ", clona.op.id), clona.op.pn ? ` · P/N ${clona.op.pn}` : '', ": ", contaClona(clona), " anomali", contaClona(clona) === 1 ? 'a' : 'e', " in ", clona.blocchi.length, " blocch", clona.blocchi.length === 1 ? 'o' : 'i', "."), children && /*#__PURE__*/React.createElement("div", {
-  className: "field-hint"
-}, children));
-const Step1SelectOP = ({
-  onSelect,
-  clona
-}) => {
-  const [ordini, setOrdini] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [err, setErr] = useState('');
-  const [search, setSearch] = useState('');
-  const [showCreate, setShowCreate] = useState(!!clona);
-  const [creating, setCreating] = useState(false);
-  const [createErr, setCreateErr] = useState('');
-  const [newOp, setNewOp] = useState(() => newOpDaClona(clona));
-  const loadOrdini = () => {
+var ClonaBanner = function ClonaBanner(_ref4) {
+  var clona = _ref4.clona,
+    children = _ref4.children;
+  return /*#__PURE__*/React.createElement("div", {
+    className: "clona-banner"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, "Copia da ", clona.op.id), clona.op.pn ? " \xB7 P/N ".concat(clona.op.pn) : '', ": ", contaClona(clona), " anomali", contaClona(clona) === 1 ? 'a' : 'e', " in ", clona.blocchi.length, " blocch", clona.blocchi.length === 1 ? 'o' : 'i', "."), children && /*#__PURE__*/React.createElement("div", {
+    className: "field-hint"
+  }, children));
+};
+var Step1SelectOP = function Step1SelectOP(_ref5) {
+  var onSelect = _ref5.onSelect,
+    clona = _ref5.clona;
+  var _useState = useState([]),
+    _useState2 = _slicedToArray(_useState, 2),
+    ordini = _useState2[0],
+    setOrdini = _useState2[1];
+  var _useState3 = useState(true),
+    _useState4 = _slicedToArray(_useState3, 2),
+    loading = _useState4[0],
+    setLoading = _useState4[1];
+  var _useState5 = useState(''),
+    _useState6 = _slicedToArray(_useState5, 2),
+    err = _useState6[0],
+    setErr = _useState6[1];
+  var _useState7 = useState(''),
+    _useState8 = _slicedToArray(_useState7, 2),
+    search = _useState8[0],
+    setSearch = _useState8[1];
+  var _useState9 = useState(!!clona),
+    _useState0 = _slicedToArray(_useState9, 2),
+    showCreate = _useState0[0],
+    setShowCreate = _useState0[1];
+  var _useState1 = useState(false),
+    _useState10 = _slicedToArray(_useState1, 2),
+    creating = _useState10[0],
+    setCreating = _useState10[1];
+  var _useState11 = useState(''),
+    _useState12 = _slicedToArray(_useState11, 2),
+    createErr = _useState12[0],
+    setCreateErr = _useState12[1];
+  var _useState13 = useState(function () {
+      return newOpDaClona(clona);
+    }),
+    _useState14 = _slicedToArray(_useState13, 2),
+    newOp = _useState14[0],
+    setNewOp = _useState14[1];
+  var loadOrdini = function loadOrdini() {
     setLoading(true);
     setErr('');
     fetch(API.db_ordini, {
       credentials: 'same-origin'
-    }).then(async r => {
-      const data = await parseJsonSafe(r, []);
-      if (!r.ok) throw new Error(data && data.error || 'HTTP ' + r.status);
-      return data;
-    }).then(data => {
+    }).then(/*#__PURE__*/function () {
+      var _ref6 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee3(r) {
+        var data;
+        return _regenerator().w(function (_context3) {
+          while (1) switch (_context3.n) {
+            case 0:
+              _context3.n = 1;
+              return parseJsonSafe(r, []);
+            case 1:
+              data = _context3.v;
+              if (r.ok) {
+                _context3.n = 2;
+                break;
+              }
+              throw new Error(data && data.error || 'HTTP ' + r.status);
+            case 2:
+              return _context3.a(2, data);
+          }
+        }, _callee3);
+      }));
+      return function (_x4) {
+        return _ref6.apply(this, arguments);
+      };
+    }()).then(function (data) {
       setOrdini(Array.isArray(data) ? data : []);
       setLoading(false);
-    }).catch(e => {
+    })["catch"](function (e) {
       setErr(e.message || 'Errore caricamento ordini');
       setLoading(false);
     });
   };
-  useEffect(() => {
+  useEffect(function () {
     loadOrdini();
   }, []);
-  const filtered = ordini.filter(op => {
+  var filtered = ordini.filter(function (op) {
     if (!search.trim()) return true;
-    const q = search.toLowerCase();
+    var q = search.toLowerCase();
     return (op.id || '').toLowerCase().includes(q) || (op.pn || '').toLowerCase().includes(q) || (op.capo || '').toLowerCase().includes(q) || (op.car || '').toLowerCase().includes(q);
   });
 
   // Una persona una volta sola anche se gli OP la scrivono in un altro ordine
   // («Mario Rossi» / «ROSSI MARIO»): vince la scrittura della Configurazione.
-  const chiavePersona = v => String(v || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').trim().toLowerCase().split(/\s+/).filter(Boolean).sort().join(' ');
-  const senzaDoppioni = valori => {
-    const visti = new Set();
-    return valori.filter(v => {
-      const k = chiavePersona(v);
+  var chiavePersona = function chiavePersona(v) {
+    return String(v || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').trim().toLowerCase().split(/\s+/).filter(Boolean).sort().join(' ');
+  };
+  var senzaDoppioni = function senzaDoppioni(valori) {
+    var visti = new Set();
+    return valori.filter(function (v) {
+      var k = chiavePersona(v);
       if (!k || visti.has(k)) return false;
       visti.add(k);
       return true;
     });
   };
-  const capocommessaOptions = senzaDoppioni([...CFG_CAPI_COMMESSA, ...ordini.map(op => String(op.capo || '').trim()).filter(v => v && v !== '—')]);
-  const carOptions = senzaDoppioni([...CFG_CAPI_REPARTO, ...ordini.map(op => String(op.car || '').trim()).filter(v => v && v !== '—')]);
-  const updateNewOp = (field, value) => {
-    setNewOp(prev => ({
-      ...prev,
-      [field]: value
-    }));
+  var capocommessaOptions = senzaDoppioni([].concat(_toConsumableArray(CFG_CAPI_COMMESSA), _toConsumableArray(ordini.map(function (op) {
+    return String(op.capo || '').trim();
+  }).filter(function (v) {
+    return v && v !== '—';
+  }))));
+  var carOptions = senzaDoppioni([].concat(_toConsumableArray(CFG_CAPI_REPARTO), _toConsumableArray(ordini.map(function (op) {
+    return String(op.car || '').trim();
+  }).filter(function (v) {
+    return v && v !== '—';
+  }))));
+  var updateNewOp = function updateNewOp(field, value) {
+    setNewOp(function (prev) {
+      return _objectSpread(_objectSpread({}, prev), {}, _defineProperty({}, field, value));
+    });
   };
 
   // Sblocco progressivo: P/N -> dati OP (anno/numero/fase) -> Capocommessa/CAR.
-  const opUnlocked = !!newOp.pn.trim();
-  const ccCarUnlocked = opUnlocked && !!newOp.anno.trim() && !!newOp.numero.trim();
-  const newOpValid = ccCarUnlocked && !!newOp.capocommessa.trim() && !!newOp.car.trim();
-  const validateNewOp = () => {
+  var opUnlocked = !!newOp.pn.trim();
+  var ccCarUnlocked = opUnlocked && !!newOp.anno.trim() && !!newOp.numero.trim();
+  var newOpValid = ccCarUnlocked && !!newOp.capocommessa.trim() && !!newOp.car.trim();
+  var validateNewOp = function validateNewOp() {
     if (!newOp.pn.trim()) return 'P/N obbligatorio.';
     if (!newOp.anno.trim()) return 'Anno obbligatorio.';
     if (!newOp.numero.trim()) return 'Numero obbligatorio.';
@@ -242,50 +379,80 @@ const Step1SelectOP = ({
     if (!newOp.car.trim()) return 'CAR obbligatorio.';
     return '';
   };
-  const handleCreateOp = async () => {
-    const vErr = validateNewOp();
-    if (vErr) {
-      setCreateErr(vErr);
-      return;
-    }
-    setCreateErr('');
-    setCreating(true);
-    try {
-      const csrf = getCsrf();
-      // Solo verifica: l'OP si crea davvero al primo «Salva blocco» (Step 2).
-      const r = await fetch(API.db_ordini_crea, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-CSRFToken': csrf
-        },
-        body: JSON.stringify({
-          ...newOp,
-          verifica: true
-        }),
-        credentials: 'same-origin'
-      });
-      const j = await parseJsonSafe(r, {});
-      if (!r.ok || !j.success) {
-        throw new Error(j.error || 'Errore verifica OP (HTTP ' + r.status + ')');
-      }
-      if (!j.op || !j.op.id) throw new Error('Risposta verifica OP non valida.');
-      setShowCreate(false);
-      setNewOp(newOpDaClona(clona));
-      onSelect({
-        ...j.op,
-        item_id: null,
-        daCreare: {
-          ...newOp
+  var handleCreateOp = /*#__PURE__*/function () {
+    var _ref7 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee4() {
+      var vErr, csrf, r, j, _t3;
+      return _regenerator().w(function (_context4) {
+        while (1) switch (_context4.p = _context4.n) {
+          case 0:
+            vErr = validateNewOp();
+            if (!vErr) {
+              _context4.n = 1;
+              break;
+            }
+            setCreateErr(vErr);
+            return _context4.a(2);
+          case 1:
+            setCreateErr('');
+            setCreating(true);
+            _context4.p = 2;
+            csrf = getCsrf(); // Solo verifica: l'OP si crea davvero al primo «Salva blocco» (Step 2).
+            _context4.n = 3;
+            return fetch(API.db_ordini_crea, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrf
+              },
+              body: JSON.stringify(_objectSpread(_objectSpread({}, newOp), {}, {
+                verifica: true
+              })),
+              credentials: 'same-origin'
+            });
+          case 3:
+            r = _context4.v;
+            _context4.n = 4;
+            return parseJsonSafe(r, {});
+          case 4:
+            j = _context4.v;
+            if (!(!r.ok || !j.success)) {
+              _context4.n = 5;
+              break;
+            }
+            throw new Error(j.error || 'Errore verifica OP (HTTP ' + r.status + ')');
+          case 5:
+            if (!(!j.op || !j.op.id)) {
+              _context4.n = 6;
+              break;
+            }
+            throw new Error('Risposta verifica OP non valida.');
+          case 6:
+            setShowCreate(false);
+            setNewOp(newOpDaClona(clona));
+            onSelect(_objectSpread(_objectSpread({}, j.op), {}, {
+              item_id: null,
+              daCreare: _objectSpread({}, newOp)
+            }));
+            _context4.n = 8;
+            break;
+          case 7:
+            _context4.p = 7;
+            _t3 = _context4.v;
+            setCreateErr(_t3.message || 'Errore creazione OP');
+          case 8:
+            _context4.p = 8;
+            setCreating(false);
+            return _context4.f(8);
+          case 9:
+            return _context4.a(2);
         }
-      });
-    } catch (e) {
-      setCreateErr(e.message || 'Errore creazione OP');
-    } finally {
-      setCreating(false);
-    }
-  };
-  const handleCancelCreate = () => {
+      }, _callee4, null, [[2, 7, 8, 9]]);
+    }));
+    return function handleCreateOp() {
+      return _ref7.apply(this, arguments);
+    };
+  }();
+  var handleCancelCreate = function handleCancelCreate() {
     if (creating) return;
     setShowCreate(false);
     setCreateErr('');
@@ -313,8 +480,10 @@ const Step1SelectOP = ({
     className: "create-op-wrap"
   }, /*#__PURE__*/React.createElement("button", {
     className: "btn-primary create-op-btn",
-    onClick: () => {
-      setShowCreate(v => !v);
+    onClick: function onClick() {
+      setShowCreate(function (v) {
+        return !v;
+      });
       setCreateErr('');
     },
     disabled: creating
@@ -335,25 +504,29 @@ const Step1SelectOP = ({
     type: "text",
     placeholder: "Part number",
     value: newOp.pn,
-    onChange: e => updateNewOp('pn', e.target.value),
+    onChange: function onChange(e) {
+      return updateNewOp('pn', e.target.value);
+    },
     autoFocus: !clona
   })), /*#__PURE__*/React.createElement("div", {
     className: "field-group"
   }, /*#__PURE__*/React.createElement("label", {
     className: "field-label"
-  }, "Causale doc."), /*#__PURE__*/React.createElement("input", {
+  }, "Causale doc."), /*#__PURE__*/React.createElement("select", {
     className: "text-input",
-    type: "text",
     value: newOp.causale_doc,
-    onChange: e => updateNewOp('causale_doc', e.target.value),
-    list: "causale-doc-options",
+    onChange: function onChange(e) {
+      return updateNewOp('causale_doc', e.target.value);
+    },
     disabled: !opUnlocked
-  }), /*#__PURE__*/React.createElement("datalist", {
-    id: "causale-doc-options"
-  }, CFG_CAUSALI_DOC.map(v => /*#__PURE__*/React.createElement("option", {
-    key: v,
-    value: v
-  })))), /*#__PURE__*/React.createElement("div", {
+  }, !CFG_CAUSALI_DOC.includes(newOp.causale_doc) && /*#__PURE__*/React.createElement("option", {
+    value: newOp.causale_doc
+  }, newOp.causale_doc || '—'), CFG_CAUSALI_DOC.map(function (v) {
+    return /*#__PURE__*/React.createElement("option", {
+      key: v,
+      value: v
+    }, v);
+  }))), /*#__PURE__*/React.createElement("div", {
     className: "field-group"
   }, /*#__PURE__*/React.createElement("label", {
     className: "field-label"
@@ -365,7 +538,10 @@ const Step1SelectOP = ({
     inputMode: "numeric",
     placeholder: "2026",
     value: newOp.anno,
-    onChange: e => updateNewOp('anno', e.target.value),
+    maxLength: 4,
+    onChange: function onChange(e) {
+      return updateNewOp('anno', e.target.value.replace(/\D/g, ''));
+    },
     disabled: !opUnlocked
   })), /*#__PURE__*/React.createElement("div", {
     className: "field-group"
@@ -376,9 +552,14 @@ const Step1SelectOP = ({
   }, "*")), /*#__PURE__*/React.createElement("input", {
     className: "text-input",
     type: "text",
+    inputMode: "numeric",
+    maxLength: 6,
     placeholder: "123",
+    title: "Solo il numero, senza anno, P/N o codice cliente",
     value: newOp.numero,
-    onChange: e => updateNewOp('numero', e.target.value),
+    onChange: function onChange(e) {
+      return updateNewOp('numero', e.target.value.replace(/\D/g, ''));
+    },
     disabled: !opUnlocked
   })), /*#__PURE__*/React.createElement("div", {
     className: "field-group"
@@ -389,7 +570,9 @@ const Step1SelectOP = ({
     type: "text",
     placeholder: "Opzionale",
     value: newOp.fase,
-    onChange: e => updateNewOp('fase', e.target.value),
+    onChange: function onChange(e) {
+      return updateNewOp('fase', e.target.value);
+    },
     disabled: !opUnlocked
   })), /*#__PURE__*/React.createElement("div", {
     className: "field-group"
@@ -401,15 +584,19 @@ const Step1SelectOP = ({
     className: "text-input",
     type: "text",
     value: newOp.capocommessa,
-    onChange: e => updateNewOp('capocommessa', e.target.value),
+    onChange: function onChange(e) {
+      return updateNewOp('capocommessa', e.target.value);
+    },
     list: "capocommessa-options",
     disabled: !ccCarUnlocked
   }), /*#__PURE__*/React.createElement("datalist", {
     id: "capocommessa-options"
-  }, capocommessaOptions.map(v => /*#__PURE__*/React.createElement("option", {
-    key: v,
-    value: v
-  })))), /*#__PURE__*/React.createElement("div", {
+  }, capocommessaOptions.map(function (v) {
+    return /*#__PURE__*/React.createElement("option", {
+      key: v,
+      value: v
+    });
+  }))), /*#__PURE__*/React.createElement("div", {
     className: "field-group"
   }, /*#__PURE__*/React.createElement("label", {
     className: "field-label"
@@ -419,22 +606,28 @@ const Step1SelectOP = ({
     className: "text-input",
     type: "text",
     value: newOp.car,
-    onChange: e => updateNewOp('car', e.target.value),
+    onChange: function onChange(e) {
+      return updateNewOp('car', e.target.value);
+    },
     list: "car-options",
     disabled: !ccCarUnlocked
   }), /*#__PURE__*/React.createElement("datalist", {
     id: "car-options"
-  }, carOptions.map(v => /*#__PURE__*/React.createElement("option", {
-    key: v,
-    value: v
-  })))), /*#__PURE__*/React.createElement("div", {
+  }, carOptions.map(function (v) {
+    return /*#__PURE__*/React.createElement("option", {
+      key: v,
+      value: v
+    });
+  }))), /*#__PURE__*/React.createElement("div", {
     className: "field-group full"
   }, /*#__PURE__*/React.createElement("label", {
     className: "create-op-checkbox"
   }, /*#__PURE__*/React.createElement("input", {
     type: "checkbox",
     checked: newOp.collaudo_benestare,
-    onChange: e => updateNewOp('collaudo_benestare', e.target.checked),
+    onChange: function onChange(e) {
+      return updateNewOp('collaudo_benestare', e.target.checked);
+    },
     disabled: !ccCarUnlocked
   }), /*#__PURE__*/React.createElement("span", null, "Collaudo di benestare"))), /*#__PURE__*/React.createElement("div", {
     className: "field-group full"
@@ -445,7 +638,9 @@ const Step1SelectOP = ({
     rows: 2,
     placeholder: "Note opzionali OP",
     value: newOp.note,
-    onChange: e => updateNewOp('note', e.target.value),
+    onChange: function onChange(e) {
+      return updateNewOp('note', e.target.value);
+    },
     disabled: !ccCarUnlocked
   }))), createErr && /*#__PURE__*/React.createElement("div", {
     className: "error-msg"
@@ -466,7 +661,9 @@ const Step1SelectOP = ({
     type: "text",
     placeholder: "Cerca per titolo OP, P/N, capocommessa, CAR...",
     value: search,
-    onChange: e => setSearch(e.target.value),
+    onChange: function onChange(e) {
+      return setSearch(e.target.value);
+    },
     autoFocus: true
   })), loading && /*#__PURE__*/React.createElement("div", {
     className: "loading-msg"
@@ -480,111 +677,164 @@ const Step1SelectOP = ({
     className: "empty-msg"
   }, "Nessun ordine trovato."), !loading && !err && filtered.length > 0 && /*#__PURE__*/React.createElement("div", {
     className: "op-list"
-  }, filtered.map((op, idx) => /*#__PURE__*/React.createElement("div", {
-    key: op.item_id ?? idx,
-    className: "op-row",
-    onClick: () => onSelect(op)
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "op-row-title"
-  }, op.id || '—'), /*#__PURE__*/React.createElement("div", {
-    className: "op-row-meta"
-  }, op.pn && /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("span", {
-    className: "meta-label"
-  }, "P/N"), op.pn), op.capo && /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("span", {
-    className: "meta-label"
-  }, "Capo"), op.capo), op.car && /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("span", {
-    className: "meta-label"
-  }, "CAR"), op.car), op.anomalie_count > 0 && /*#__PURE__*/React.createElement("span", {
-    className: "badge"
-  }, op.anomalie_count, " anomali", op.anomalie_count === 1 ? 'a' : 'e')))))));
+  }, filtered.map(function (op, idx) {
+    var _op$item_id;
+    return /*#__PURE__*/React.createElement("div", {
+      key: (_op$item_id = op.item_id) !== null && _op$item_id !== void 0 ? _op$item_id : idx,
+      className: "op-row",
+      onClick: function onClick() {
+        return onSelect(op);
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "op-row-title"
+    }, op.id || '—'), /*#__PURE__*/React.createElement("div", {
+      className: "op-row-meta"
+    }, op.pn && /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("span", {
+      className: "meta-label"
+    }, "P/N"), op.pn), op.capo && /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("span", {
+      className: "meta-label"
+    }, "Capo"), op.capo), op.car && /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("span", {
+      className: "meta-label"
+    }, "CAR"), op.car), op.anomalie_count > 0 && /*#__PURE__*/React.createElement("span", {
+      className: "badge"
+    }, op.anomalie_count, " anomali", op.anomalie_count === 1 ? 'a' : 'e')));
+  }))));
 };
 
 /* ── Step 2: controllo dell'OP a blocchi di seriali ──
    Un blocco = un gruppo di seriali (singoli, liste, range) con una o più anomalie.
    Ogni anomalia diventa una riga a sé: il capocommessa decide su ciascuna. */
-const STATI_SUPERFICIE = CFG_STATI_SUPERFICIE;
-const MSG_SUP = 'Indica lo stato superficie del blocco.';
-const MSG_SN_ANOM = 'Scegli su quali seriali è presente l’anomalia';
-const SN_PATTERN = /^[A-Za-z]{3}\d{5}$/;
-const MAX_RANGE = 1000;
+var STATI_SUPERFICIE = CFG_STATI_SUPERFICIE;
+var MSG_SUP = 'Indica lo stato superficie del blocco.';
+var MSG_SN_ANOM = 'Scegli su quali seriali è presente l’anomalia';
+var SN_PATTERN = /^[A-Za-z]{3}\d{5}$/;
+var MAX_RANGE = 1000;
 // La mail al capocommessa parte solo con «Termina controllo»; dopo 15 minuti dall'ultimo
 // salvataggio senza invio arriva un promemoria al controllore, dopo 4 ore parte da sola.
 // I due tempi si impostano in Configurazione → Notifiche.
-const TEMPI = window._AP_TEMPI || {
+var TEMPI = window._AP_TEMPI || {
   promemoria: 15,
   invio_auto: 60
 };
-const durata = min => {
-  const h = Math.floor(min / 60),
+var durata = function durata(min) {
+  var h = Math.floor(min / 60),
     m = min % 60;
-  const parti = [];
-  if (h) parti.push(`${h} or${h === 1 ? 'a' : 'e'}`);
-  if (m || !h) parti.push(`${m} minut${m === 1 ? 'o' : 'i'}`);
+  var parti = [];
+  if (h) parti.push("".concat(h, " or").concat(h === 1 ? 'a' : 'e'));
+  if (m || !h) parti.push("".concat(m, " minut").concat(m === 1 ? 'o' : 'i'));
   return parti.join(' e ');
 };
-const MAIL_FINE_HINT = `La mail parte quando premi «Termina controllo». Se ${durata(TEMPI.promemoria)} dopo l’ultimo salvataggio non è ancora partita ricevi un promemoria per inviarla; dopo ${durata(TEMPI.invio_auto)} parte da sola.`;
-const urlFor = (tpl, id) => String(tpl).replace('/controlli/0', `/controlli/${id}`);
-const postJson = async (url, body, context) => {
-  const r = await fetch(url, {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-CSRFToken': getCsrf()
-    },
-    body: JSON.stringify(body || {})
-  });
-  const j = await parseJsonStrict(r, context);
-  if (!r.ok && r.status !== 207) {
-    const err = new Error(j.error || `${context}: HTTP ${r.status}`);
-    err.data = j;
-    throw err;
-  }
-  return j;
+var MAIL_FINE_HINT = "La mail parte quando premi \xABTermina controllo\xBB. Se ".concat(durata(TEMPI.promemoria), " dopo l\u2019ultimo salvataggio non \xE8 ancora partita ricevi un promemoria per inviarla; dopo ").concat(durata(TEMPI.invio_auto), " parte da sola.");
+var urlFor = function urlFor(tpl, id) {
+  return String(tpl).replace('/controlli/0', "/controlli/".concat(id));
 };
-const getJson = async (url, context) => {
-  const r = await fetch(url, {
-    credentials: 'same-origin'
-  });
-  const j = await parseJsonStrict(r, context);
-  if (!r.ok) throw new Error(j.error || `${context}: HTTP ${r.status}`);
-  return j;
-};
+var postJson = /*#__PURE__*/function () {
+  var _ref8 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee5(url, body, context) {
+    var r, j, err;
+    return _regenerator().w(function (_context5) {
+      while (1) switch (_context5.n) {
+        case 0:
+          _context5.n = 1;
+          return fetch(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRFToken': getCsrf()
+            },
+            body: JSON.stringify(body || {})
+          });
+        case 1:
+          r = _context5.v;
+          _context5.n = 2;
+          return parseJsonStrict(r, context);
+        case 2:
+          j = _context5.v;
+          if (!(!r.ok && r.status !== 207)) {
+            _context5.n = 3;
+            break;
+          }
+          err = new Error(j.error || "".concat(context, ": HTTP ").concat(r.status));
+          err.data = j;
+          throw err;
+        case 3:
+          return _context5.a(2, j);
+      }
+    }, _callee5);
+  }));
+  return function postJson(_x5, _x6, _x7) {
+    return _ref8.apply(this, arguments);
+  };
+}();
+var getJson = /*#__PURE__*/function () {
+  var _ref9 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee6(url, context) {
+    var r, j;
+    return _regenerator().w(function (_context6) {
+      while (1) switch (_context6.n) {
+        case 0:
+          _context6.n = 1;
+          return fetch(url, {
+            credentials: 'same-origin'
+          });
+        case 1:
+          r = _context6.v;
+          _context6.n = 2;
+          return parseJsonStrict(r, context);
+        case 2:
+          j = _context6.v;
+          if (r.ok) {
+            _context6.n = 3;
+            break;
+          }
+          throw new Error(j.error || "".concat(context, ": HTTP ").concat(r.status));
+        case 3:
+          return _context6.a(2, j);
+      }
+    }, _callee6);
+  }));
+  return function getJson(_x8, _x9) {
+    return _ref9.apply(this, arguments);
+  };
+}();
 
 /* Seriali: stessa logica di anomalie/seriali.py */
-const parseVoce = raw => {
-  const voce = String(raw || '').trim().replace(/\s*-\s*/g, '-');
+var parseVoce = function parseVoce(raw) {
+  var voce = String(raw || '').trim().replace(/\s*-\s*/g, '-');
   if (!voce) return null;
-  const m = voce.match(/^(.*?)(\d+)-(.*?)(\d+)$/);
+  var m = voce.match(/^(.*?)(\d+)-(.*?)(\d+)$/);
   if (m && (!m[3] || m[3].toLowerCase() === m[1].toLowerCase())) {
-    const a = parseInt(m[2], 10),
+    var a = parseInt(m[2], 10),
       b = parseInt(m[4], 10);
     if (a <= b && b - a <= MAX_RANGE) {
-      const tokens = [];
-      for (let i = a; i <= b; i += 1) tokens.push(`${m[1]}${String(i).padStart(m[2].length, '0')}`);
+      var tokens = [];
+      for (var i = a; i <= b; i += 1) tokens.push("".concat(m[1]).concat(String(i).padStart(m[2].length, '0')));
       return {
-        voce,
+        voce: voce,
         range: true,
         da: tokens[0],
         a: tokens[tokens.length - 1],
-        tokens
+        tokens: tokens
       };
     }
   }
   return {
-    voce,
+    voce: voce,
     range: false,
     tokens: [voce]
   };
 };
-const splitSerialText = text => String(text || '').replace(/\s*-\s*/g, '-').split(/[\s,;]+/).map(v => v.trim()).filter(Boolean);
-const tokensOf = voci => {
-  const seen = new Set();
-  const out = [];
-  (voci || []).forEach(v => {
-    const p = parseVoce(v);
-    (p ? p.tokens : []).forEach(t => {
-      const k = t.toLowerCase();
+var splitSerialText = function splitSerialText(text) {
+  return String(text || '').replace(/\s*-\s*/g, '-').split(/[\s,;]+/).map(function (v) {
+    return v.trim();
+  }).filter(Boolean);
+};
+var tokensOf = function tokensOf(voci) {
+  var seen = new Set();
+  var out = [];
+  (voci || []).forEach(function (v) {
+    var p = parseVoce(v);
+    (p ? p.tokens : []).forEach(function (t) {
+      var k = t.toLowerCase();
       if (!seen.has(k)) {
         seen.add(k);
         out.push(t);
@@ -593,153 +843,185 @@ const tokensOf = voci => {
   });
   return out;
 };
-const labelVoci = voci => {
-  const n = tokensOf(voci).length;
-  const txt = (voci || []).join(', ');
-  return n > 1 ? `${txt} (${n} pezzi)` : txt;
+var labelVoci = function labelVoci(voci) {
+  var n = tokensOf(voci).length;
+  var txt = (voci || []).join(', ');
+  return n > 1 ? "".concat(txt, " (").concat(n, " pezzi)") : txt;
 };
-const fileExt = name => {
-  const dot = String(name || '').lastIndexOf('.');
+var fileExt = function fileExt(name) {
+  var dot = String(name || '').lastIndexOf('.');
   return dot >= 0 ? String(name).slice(dot).toLowerCase() : '';
 };
-const isImageFile = f => /^image\//.test(String(f.type || '')) || ['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp'].includes(fileExt(f.name));
-const stamp = () => {
-  const d = new Date();
-  const p = n => String(n).padStart(2, '0');
-  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+var isImageFile = function isImageFile(f) {
+  return /^image\//.test(String(f.type || '')) || ['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp'].includes(fileExt(f.name));
+};
+var stamp = function stamp() {
+  var d = new Date();
+  var p = function p(n) {
+    return String(n).padStart(2, '0');
+  };
+  return "".concat(d.getFullYear()).concat(p(d.getMonth() + 1)).concat(p(d.getDate()), "-").concat(p(d.getHours())).concat(p(d.getMinutes())).concat(p(d.getSeconds()));
 };
 /* Le immagini incollate dagli appunti arrivano come "image.png": nome leggibile e univoco. */
-const nameClipboardFiles = files => files.map((f, i) => {
-  const ext = fileExt(f.name) || (String(f.type || '').split('/')[1] ? `.${String(f.type).split('/')[1]}` : '.png');
-  if (f.name && !/^image\.\w+$/i.test(f.name)) return f;
-  try {
-    return new File([f], `appunti-${stamp()}-${i + 1}${ext === '.jpeg' ? '.jpg' : ext}`, {
-      type: f.type || 'image/png'
-    });
-  } catch (_) {
-    return f;
-  }
-});
-const validateFiles = files => {
-  const ok = [];
-  const errors = [];
-  files.forEach(f => {
-    if (!ALLEGATI_ALLOWED_EXT.has(fileExt(f.name))) errors.push(`${f.name || 'file'}: formato non supportato`);else if (Number(f.size || 0) <= 0) errors.push(`${f.name || 'file'}: file vuoto`);else if (Number(f.size || 0) > ALLEGATI_MAX_SIZE) errors.push(`${f.name || 'file'}: supera ${ALLEGATI_MAX_MB} MB`);else ok.push(f);
+var nameClipboardFiles = function nameClipboardFiles(files) {
+  return files.map(function (f, i) {
+    var ext = fileExt(f.name) || (String(f.type || '').split('/')[1] ? ".".concat(String(f.type).split('/')[1]) : '.png');
+    if (f.name && !/^image\.\w+$/i.test(f.name)) return f;
+    try {
+      return new File([f], "appunti-".concat(stamp(), "-").concat(i + 1).concat(ext === '.jpeg' ? '.jpg' : ext), {
+        type: f.type || 'image/png'
+      });
+    } catch (_) {
+      return f;
+    }
+  });
+};
+var validateFiles = function validateFiles(files) {
+  var ok = [];
+  var errors = [];
+  files.forEach(function (f) {
+    if (!ALLEGATI_ALLOWED_EXT.has(fileExt(f.name))) errors.push("".concat(f.name || 'file', ": formato non supportato"));else if (Number(f.size || 0) <= 0) errors.push("".concat(f.name || 'file', ": file vuoto"));else if (Number(f.size || 0) > ALLEGATI_MAX_SIZE) errors.push("".concat(f.name || 'file', ": supera ").concat(ALLEGATI_MAX_MB, " MB"));else ok.push(f);
   });
   return {
-    ok,
-    errors
+    ok: ok,
+    errors: errors
   };
 };
-let _uid = 0;
-const uid = () => `n${Date.now()}_${_uid += 1}`;
+var _uid = 0;
+var uid = function uid() {
+  return "n".concat(Date.now(), "_").concat(_uid += 1);
+};
 
 /* Dati strutturati facoltativi dell'anomalia: stessa logica di anomalie/dettaglio_controllo.py. */
-const DETT = window._AP_DETTAGLIO || {};
-const CARATT = DETT.caratteristiche || [];
-const CARATT_BY = Object.fromEntries(CARATT.map(c => [c.codice, c]));
-const GENERI = DETT.generi || [];
-const GENERI_BY = Object.fromEntries(GENERI.map(g => [g.codice, g]));
-const DOC_LIST = DETT.documenti || [];
-const TIPI_DIFETTO = DETT.tipi_difetto || [];
+var DETT = window._AP_DETTAGLIO || {};
+var CARATT = DETT.caratteristiche || [];
+var CARATT_BY = Object.fromEntries(CARATT.map(function (c) {
+  return [c.codice, c];
+}));
+var GENERI = DETT.generi || [];
+var GENERI_BY = Object.fromEntries(GENERI.map(function (g) {
+  return [g.codice, g];
+}));
+var DOC_LIST = DETT.documenti || [];
+var TIPI_DIFETTO = DETT.tipi_difetto || [];
 // Parti accese da Configurazione → «Campi del blocco del controllore» (di serie tutte).
 // Regole «Visibile se» (Configurazione → «Campi del blocco del controllore»): persone e ruoli
 // li valuta il server; fase del controllo e tipo di difetto dell'anomalia si valutano qui.
-const CAMPI = window._AP_CAMPI || {};
+var CAMPI = window._AP_CAMPI || {};
 // ignoraTipi: per i campi usati per compilare la misura stessa (il tipo proposto cambia con le righe aggiunte).
-const campoVisibile = (chiave, ctx = {}, ignoraTipi = false) => {
-  const r = CAMPI[chiave];
+var campoVisibile = function campoVisibile(chiave) {
+  var ctx = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+  var ignoraTipi = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : false;
+  var r = CAMPI[chiave];
   if (!r) return true;
   if (!r.visibile) return false;
-  const fase = String(ctx.fase || '').toLowerCase();
-  if ((r.fasi || []).length && !r.fasi.some(f => fase.includes(String(f).toLowerCase()))) return false;
+  var fase = String(ctx.fase || '').toLowerCase();
+  if ((r.fasi || []).length && !r.fasi.some(function (f) {
+    return fase.includes(String(f).toLowerCase());
+  })) return false;
   if (!ignoraTipi && (r.tipi || []).length && !r.tipi.includes(ctx.tipo || '')) return false;
   return true;
 };
-const TUTTI_I_CASI = [['misura', 'Misura fuori tolleranza'], ['difetto', 'Difetto sul pezzo'], ['documenti', 'Marcatura / documenti']];
-const casiVisibili = ctx => campoVisibile('caso', ctx) ? TUTTI_I_CASI.filter(([k]) => campoVisibile(`caso_${k}`, ctx)) : [];
+var TUTTI_I_CASI = [['misura', 'Misura fuori tolleranza'], ['difetto', 'Difetto sul pezzo'], ['documenti', 'Marcatura / documenti']];
+var casiVisibili = function casiVisibili(ctx) {
+  return campoVisibile('caso', ctx) ? TUTTI_I_CASI.filter(function (_ref0) {
+    var _ref1 = _slicedToArray(_ref0, 1),
+      k = _ref1[0];
+    return campoVisibile("caso_".concat(k), ctx);
+  }) : [];
+};
 // Tipo di difetto dell'anomalia per le regole: quello scelto, altrimenti quello proposto.
-const codiceTipoAnomalia = (d, testo) => {
-  const scelto = d && d.tipoDifettoId ? TIPI_DIFETTO.find(t => t.id === d.tipoDifettoId) : null;
+var codiceTipoAnomalia = function codiceTipoAnomalia(d, testo) {
+  var scelto = d && d.tipoDifettoId ? TIPI_DIFETTO.find(function (t) {
+    return t.id === d.tipoDifettoId;
+  }) : null;
   return scelto ? scelto.codice : codiceSuggerito(d, testo);
 };
-const SIMBOLI = ['Ø', '±', '°', '⊥', '∥', '◎', '⌖', '⌯', '⏥', '○', '⌒', '↗', '≤', '≥', 'µm', 'Ra'];
-const emptyMisura = () => ({
-  key: uid(),
-  car: 'diametro',
-  nome: '',
-  modo: 'minmax',
-  nom: '',
-  a: '',
-  b: '',
-  ril: '',
-  dove: ''
-});
-const emptyDett = () => ({
-  tipo: '',
-  misure: [],
-  difetto: {},
-  documenti: {
-    docs: []
-  },
-  rif: {},
-  rifAperto: false,
-  tipoDifettoId: null
-});
-const dettDaServer = (d, tipoDifettoId) => {
-  const x = d && typeof d === 'object' ? d : {};
-  const rif = x.rif || {};
+var SIMBOLI = ['Ø', '±', '°', '⊥', '∥', '◎', '⌖', '⌯', '⏥', '○', '⌒', '↗', '≤', '≥', 'µm', 'Ra'];
+var emptyMisura = function emptyMisura() {
+  return {
+    key: uid(),
+    car: 'diametro',
+    nome: '',
+    modo: 'minmax',
+    nom: '',
+    a: '',
+    b: '',
+    ril: '',
+    dove: ''
+  };
+};
+var emptyDett = function emptyDett() {
+  return {
+    tipo: '',
+    misure: [],
+    difetto: {},
+    documenti: {
+      docs: []
+    },
+    rif: {},
+    rifAperto: false,
+    tipoDifettoId: null
+  };
+};
+var dettDaServer = function dettDaServer(d, tipoDifettoId) {
+  var x = d && _typeof(d) === 'object' ? d : {};
+  var rif = x.rif || {};
   return {
     tipo: x.tipo || '',
-    misure: (x.misure || []).map(m => ({
-      ...emptyMisura(),
-      ...m,
-      key: uid()
-    })),
+    misure: (x.misure || []).map(function (m) {
+      return _objectSpread(_objectSpread(_objectSpread({}, emptyMisura()), m), {}, {
+        key: uid()
+      });
+    }),
     difetto: x.difetto || {},
-    documenti: {
-      docs: [],
-      ...(x.documenti || {})
-    },
-    rif,
+    documenti: _objectSpread({
+      docs: []
+    }, x.documenti || {}),
+    rif: rif,
     rifAperto: !!(rif.disegno || rif.sezione || rif.fase),
     tipoDifettoId: tipoDifettoId || null
   };
 };
-const dettPayload = d => {
+var dettPayload = function dettPayload(d) {
   if (!d) return {};
-  const out = {};
+  var out = {};
   if (d.tipo) out.tipo = d.tipo;
-  if (d.tipo === 'misura') out.misure = (d.misure || []).map(({
-    key,
-    ...m
-  }) => m);
+  if (d.tipo === 'misura') out.misure = (d.misure || []).map(function (_ref10) {
+    var key = _ref10.key,
+      m = _objectWithoutProperties(_ref10, _excluded);
+    return m;
+  });
   if (d.tipo === 'difetto') out.difetto = d.difetto || {};
   if (d.tipo === 'documenti') out.documenti = d.documenti || {};
   if (d.rif && (d.rif.disegno || d.rif.sezione || d.rif.fase)) out.rif = d.rif;
   return out;
 };
-const numero = v => {
-  const t = String(v == null ? '' : v).trim().replace(',', '.').replace('−', '-').replace('±', '');
+var numero = function numero(v) {
+  var t = String(v == null ? '' : v).trim().replace(',', '.').replace('−', '-').replace('±', '');
   if (!t) return null;
-  const n = Number(t);
+  var n = Number(t);
   return Number.isFinite(n) ? n : null;
 };
-const fmtNum = v => {
-  const t = (Math.round(v * 10000) / 10000).toString();
+var fmtNum = function fmtNum(v) {
+  var t = (Math.round(v * 10000) / 10000).toString();
   return t === '-0' ? '0' : t;
 };
-const esitoMisura = m => {
-  const ril = numero(m.ril),
+var esitoMisura = function esitoMisura(m) {
+  var ril = numero(m.ril),
     nom = numero(m.nom),
     a = numero(m.a),
     b = numero(m.b);
-  let lo = null,
+  var lo = null,
     hi = null;
   if (m.modo === 'minmax') {
     lo = a;
     hi = b;
-    if (lo != null && hi != null && lo > hi) [lo, hi] = [hi, lo];
+    if (lo != null && hi != null && lo > hi) {
+      var _ref11 = [hi, lo];
+      lo = _ref11[0];
+      hi = _ref11[1];
+    }
   } else if (m.modo === 'pm' && nom != null && a != null) {
     lo = nom - Math.abs(a);
     hi = nom + Math.abs(b != null ? b : a);
@@ -763,69 +1045,88 @@ const esitoMisura = m => {
     scarto: 0
   };
 };
-const fraseMisura = m => {
-  const c = CARATT_BY[m.car] || {
+var fraseMisura = function fraseMisura(m) {
+  var c = CARATT_BY[m.car] || {
     simbolo: '',
     nome: 'Misura'
   };
-  const nome = m.nome || c.nome;
-  const testa = (c.simbolo === 'Ø' || c.simbolo === 'R') && !m.nome ? c.simbolo : `${c.simbolo || ''} ${nome}`.trim();
-  let tol;
-  if (m.modo === 'minmax') tol = `${m.a || '?'}/${m.b || '?'}`;else if (m.modo === 'pm') tol = !m.b || m.b === m.a ? `${m.nom || '?'} ±${m.a || '?'}` : `${m.nom || '?'} −${m.a}/+${m.b}`;else tol = `max ${m.a || '?'}`;
-  const parti = [`${testa} ${tol}`.trim()];
-  if (m.ril) parti.push(`rilevato ${m.ril}`);
-  const e = esitoMisura(m);
-  if (e.fuori) parti.push(`(${e.scarto > 0 ? '+' : '−'}${fmtNum(Math.abs(e.scarto))})`);
-  return parti.join(' ') + (m.dove ? ` · ${m.dove}` : '');
+  var nome = m.nome || c.nome;
+  var testa = (c.simbolo === 'Ø' || c.simbolo === 'R') && !m.nome ? c.simbolo : "".concat(c.simbolo || '', " ").concat(nome).trim();
+  var tol;
+  if (m.modo === 'minmax') tol = "".concat(m.a || '?', "/").concat(m.b || '?');else if (m.modo === 'pm') tol = !m.b || m.b === m.a ? "".concat(m.nom || '?', " \xB1").concat(m.a || '?') : "".concat(m.nom || '?', " \u2212").concat(m.a, "/+").concat(m.b);else tol = "max ".concat(m.a || '?');
+  var parti = ["".concat(testa, " ").concat(tol).trim()];
+  if (m.ril) parti.push("rilevato ".concat(m.ril));
+  var e = esitoMisura(m);
+  if (e.fuori) parti.push("(".concat(e.scarto > 0 ? '+' : '−').concat(fmtNum(Math.abs(e.scarto)), ")"));
+  return parti.join(' ') + (m.dove ? " \xB7 ".concat(m.dove) : '');
 };
-const misuraUtile = m => !!(m.nom || m.a || m.b || m.ril || m.dove || m.nome);
-const frasiDett = d => {
+var misuraUtile = function misuraUtile(m) {
+  return !!(m.nom || m.a || m.b || m.ril || m.dove || m.nome);
+};
+var frasiDett = function frasiDett(d) {
   if (!d) return [];
-  const out = [];
-  if (d.tipo === 'misura') (d.misure || []).filter(misuraUtile).forEach(m => out.push(fraseMisura(m)));else if (d.tipo === 'difetto') {
-    const x = d.difetto || {};
+  var out = [];
+  if (d.tipo === 'misura') (d.misure || []).filter(misuraUtile).forEach(function (m) {
+    return out.push(fraseMisura(m));
+  });else if (d.tipo === 'difetto') {
+    var x = d.difetto || {};
     if (x.genere || x.dove || x.lung || x.larg || x.prof || x.est) {
-      const dim = [['lung', 'lunghezza'], ['larg', 'larghezza/altezza'], ['prof', 'profondità'], ['est', 'estensione']].filter(([k]) => x[k]).map(([k, l]) => `${l} ${x[k]}`);
-      out.push(((GENERI_BY[x.genere] || {}).nome || 'Difetto') + (x.dove ? ` · ${x.dove}` : '') + (dim.length ? ` · ${dim.join(', ')}` : ''));
+      var dim = [['lung', 'lunghezza'], ['larg', 'larghezza/altezza'], ['prof', 'profondità'], ['est', 'estensione']].filter(function (_ref12) {
+        var _ref13 = _slicedToArray(_ref12, 1),
+          k = _ref13[0];
+        return x[k];
+      }).map(function (_ref14) {
+        var _ref15 = _slicedToArray(_ref14, 2),
+          k = _ref15[0],
+          l = _ref15[1];
+        return "".concat(l, " ").concat(x[k]);
+      });
+      out.push(((GENERI_BY[x.genere] || {}).nome || 'Difetto') + (x.dove ? " \xB7 ".concat(x.dove) : '') + (dim.length ? " \xB7 ".concat(dim.join(', ')) : ''));
     }
   } else if (d.tipo === 'documenti') {
-    const x = d.documenti || {};
-    const parti = [];
-    if (x.trovato) parti.push(`sul pezzo ${x.trovato}`);
-    if (x.atteso) parti.push(`atteso ${x.atteso}`);
-    if ((x.docs || []).length) parti.push(`documenti: ${x.docs.join(', ')}`);
+    var _x0 = d.documenti || {};
+    var parti = [];
+    if (_x0.trovato) parti.push("sul pezzo ".concat(_x0.trovato));
+    if (_x0.atteso) parti.push("atteso ".concat(_x0.atteso));
+    if ((_x0.docs || []).length) parti.push("documenti: ".concat(_x0.docs.join(', ')));
     if (parti.length) out.push('Marcatura/documenti non coincidenti · ' + parti.join(' · '));
   }
-  const r = d.rif || {};
-  const pezzi = [r.disegno, r.sezione ? `sez. ${r.sezione}` : '', r.fase].filter(Boolean);
+  var r = d.rif || {};
+  var pezzi = [r.disegno, r.sezione ? "sez. ".concat(r.sezione) : '', r.fase].filter(Boolean);
   if (pezzi.length) out.push('Rif.: ' + pezzi.join(' · '));
   return out;
 };
-const PAROLE = [[/\bbav[ae]\b|spigol/i, 'bave-spigoli'], [/marcat|ddt|cartellino/i, 'marcatura-documenti'], [/concentricit|simmetri|posizione|planarit|perpendicolar|parallelis|circolarit|oscillazion/i, 'geometria'], [/filett/i, 'filettatura'], [/rugosit|\bRa\b/i, 'rugosita'], [/testimone|porosit|fusione|graff|ammacc|impront/i, 'difetto-superficiale'], [/Ø|diametr|quota|lunghezz|smusso|\bOT\b|fuori toll|rilevat|risulta/i, 'fuori-tolleranza']];
-const codiceSuggerito = (d, testo) => {
+var PAROLE = [[/\bbav[ae]\b|spigol/i, 'bave-spigoli'], [/marcat|ddt|cartellino/i, 'marcatura-documenti'], [/concentricit|simmetri|posizione|planarit|perpendicolar|parallelis|circolarit|oscillazion/i, 'geometria'], [/filett/i, 'filettatura'], [/rugosit|\bRa\b/i, 'rugosita'], [/testimone|porosit|fusione|graff|ammacc|impront/i, 'difetto-superficiale'], [/Ø|diametr|quota|lunghezz|smusso|\bOT\b|fuori toll|rilevat|risulta/i, 'fuori-tolleranza']];
+var codiceSuggerito = function codiceSuggerito(d, testo) {
   if (d && d.tipo === 'misura') {
-    const m = (d.misure || [])[0];
+    var m = (d.misure || [])[0];
     return m ? (CARATT_BY[m.car] || {}).famiglia || 'fuori-tolleranza' : 'fuori-tolleranza';
   }
   if (d && d.tipo === 'difetto') return (GENERI_BY[(d.difetto || {}).genere] || {}).famiglia || 'difetto-superficiale';
   if (d && d.tipo === 'documenti') return 'marcatura-documenti';
-  const hit = PAROLE.find(([re]) => re.test(testo || ''));
+  var hit = PAROLE.find(function (_ref16) {
+    var _ref17 = _slicedToArray(_ref16, 1),
+      re = _ref17[0];
+    return re.test(testo || '');
+  });
   return hit ? hit[1] : '';
 };
 /* Testo effettivo dell'anomalia: la descrizione o, se vuota, le frasi dei dati strutturati. */
-const testoAnomalia = a => (a.testo || '').trim() || frasiDett(a.dett).join('\n');
+var testoAnomalia = function testoAnomalia(a) {
+  return (a.testo || '').trim() || frasiDett(a.dett).join('\n');
+};
 /* Inserisce un simbolo nel campo di testo attivo (React: setter nativo + evento input). */
-const inserisciNelCampo = (el, testo) => {
+var inserisciNelCampo = function inserisciNelCampo(el, testo) {
   if (!el || !('value' in el) || el.disabled || el.readOnly) return false;
-  const start = el.selectionStart != null ? el.selectionStart : el.value.length;
-  const end = el.selectionEnd != null ? el.selectionEnd : el.value.length;
-  const nuovo = el.value.slice(0, start) + testo + el.value.slice(end);
-  const proto = el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
+  var start = el.selectionStart != null ? el.selectionStart : el.value.length;
+  var end = el.selectionEnd != null ? el.selectionEnd : el.value.length;
+  var nuovo = el.value.slice(0, start) + testo + el.value.slice(end);
+  var proto = el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
   Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, nuovo);
   el.dispatchEvent(new Event('input', {
     bubbles: true
   }));
-  const pos = start + testo.length;
+  var pos = start + testo.length;
   try {
     el.setSelectionRange(pos, pos);
   } catch (e) {/* input number */}
@@ -833,116 +1134,185 @@ const inserisciNelCampo = (el, testo) => {
 };
 
 /* Pulsanti dei simboli: scrivono nel campo dove si trova il cursore (di serie la descrizione). */
-const BarraSimboli = ({
-  disabled,
-  fallbackRef
-}) => /*#__PURE__*/React.createElement("div", {
-  className: "sym-bar",
-  role: "group",
-  "aria-label": "Simboli"
-}, /*#__PURE__*/React.createElement("span", {
-  className: "sym-bar__lbl"
-}, "Simboli:"), SIMBOLI.map(sym => /*#__PURE__*/React.createElement("button", {
-  key: sym,
-  type: "button",
-  className: "sym-btn",
-  disabled: disabled,
-  title: `Inserisci ${sym}`,
-  onMouseDown: e => e.preventDefault(),
-  onClick: () => {
-    const el = document.activeElement;
-    const card = fallbackRef.current && fallbackRef.current.closest('.anom-card');
-    const target = el && card && card.contains(el) && ['TEXTAREA', 'INPUT'].includes(el.tagName) && el.type !== 'checkbox' ? el : fallbackRef.current;
-    if (target) {
-      target.focus();
-      inserisciNelCampo(target, sym);
-    }
-  }
-}, sym)));
+var BarraSimboli = function BarraSimboli(_ref18) {
+  var disabled = _ref18.disabled,
+    fallbackRef = _ref18.fallbackRef;
+  return /*#__PURE__*/React.createElement("div", {
+    className: "sym-bar",
+    role: "group",
+    "aria-label": "Simboli"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "sym-bar__lbl"
+  }, "Simboli:"), SIMBOLI.map(function (sym) {
+    return /*#__PURE__*/React.createElement("button", {
+      key: sym,
+      type: "button",
+      className: "sym-btn",
+      disabled: disabled,
+      title: "Inserisci ".concat(sym),
+      onMouseDown: function onMouseDown(e) {
+        return e.preventDefault();
+      },
+      onClick: function onClick() {
+        var el = document.activeElement;
+        var card = fallbackRef.current && fallbackRef.current.closest('.anom-card');
+        var target = el && card && card.contains(el) && ['TEXTAREA', 'INPUT'].includes(el.tagName) && el.type !== 'checkbox' ? el : fallbackRef.current;
+        if (target) {
+          target.focus();
+          inserisciNelCampo(target, sym);
+        }
+      }
+    }, sym);
+  }));
+};
 
 /* «Incolla dal report ZEISS»: screenshot di righe del protocollo -> misure proposte da confermare.
    L'immagine va solo alla lettura (OCR sul server) e non diventa un allegato. */
-const LetturaReport = ({
-  opId,
-  disabled,
-  onAggiungi
-}) => {
-  const [stato, setStato] = useState(''); // '' | 'lettura' | errore
-  const [proposte, setProposte] = useState(null);
-  const [testoLetto, setTestoLetto] = useState([]);
-  const [scelte, setScelte] = useState({});
-  const [over, setOver] = useState(false);
-  const fileRef = useRef(null);
-  const leggi = async file => {
-    if (!file || disabled) return;
-    if (!/^image\//.test(file.type || '')) {
-      setStato('Serve un\'immagine: cattura le righe del report e incollale qui.');
-      return;
-    }
-    setStato('lettura');
-    setProposte(null);
-    try {
-      const form = new FormData();
-      form.append('op_id', opId || '');
-      form.append('immagine', file, file.name || 'report.png');
-      const r = await fetch(API.report_cmm, {
-        method: 'POST',
-        headers: {
-          'X-CSRFToken': getCsrf()
-        },
-        body: form,
-        credentials: 'same-origin'
-      });
-      const j = await parseJsonStrict(r, 'Lettura del report');
-      if (!r.ok || !j.success) throw new Error(j.error || `HTTP ${r.status}`);
-      const righe = j.righe || [];
-      setTestoLetto(j.testo || []);
-      if (!righe.length) {
-        setStato('Nessuna riga di misura riconosciuta: cattura le righe con valori (Actual, Nominal, tolleranze) e riprova, magari ingrandendo il PDF.');
-        return;
-      }
-      setProposte(righe);
-      setScelte(Object.fromEntries(righe.map((x, i) => [i, !!x.fuori])));
-      setStato('');
-    } catch (e) {
-      setStato(e.message);
-    }
-  };
-  const onPaste = e => {
-    const items = Array.from(e.clipboardData && e.clipboardData.items || []);
-    const file = items.filter(it => it.kind === 'file').map(it => it.getAsFile()).find(Boolean);
+var LetturaReport = function LetturaReport(_ref19) {
+  var opId = _ref19.opId,
+    disabled = _ref19.disabled,
+    onAggiungi = _ref19.onAggiungi;
+  var _useState15 = useState(''),
+    _useState16 = _slicedToArray(_useState15, 2),
+    stato = _useState16[0],
+    setStato = _useState16[1]; // '' | 'lettura' | errore
+  var _useState17 = useState(null),
+    _useState18 = _slicedToArray(_useState17, 2),
+    proposte = _useState18[0],
+    setProposte = _useState18[1];
+  var _useState19 = useState([]),
+    _useState20 = _slicedToArray(_useState19, 2),
+    testoLetto = _useState20[0],
+    setTestoLetto = _useState20[1];
+  var _useState21 = useState({}),
+    _useState22 = _slicedToArray(_useState21, 2),
+    scelte = _useState22[0],
+    setScelte = _useState22[1];
+  var _useState23 = useState(false),
+    _useState24 = _slicedToArray(_useState23, 2),
+    over = _useState24[0],
+    setOver = _useState24[1];
+  var fileRef = useRef(null);
+  var leggi = /*#__PURE__*/function () {
+    var _ref20 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee7(file) {
+      var form, r, j, righe, _t4;
+      return _regenerator().w(function (_context7) {
+        while (1) switch (_context7.p = _context7.n) {
+          case 0:
+            if (!(!file || disabled)) {
+              _context7.n = 1;
+              break;
+            }
+            return _context7.a(2);
+          case 1:
+            if (/^image\//.test(file.type || '')) {
+              _context7.n = 2;
+              break;
+            }
+            setStato('Serve un\'immagine: cattura le righe del report e incollale qui.');
+            return _context7.a(2);
+          case 2:
+            setStato('lettura');
+            setProposte(null);
+            _context7.p = 3;
+            form = new FormData();
+            form.append('op_id', opId || '');
+            form.append('immagine', file, file.name || 'report.png');
+            _context7.n = 4;
+            return fetch(API.report_cmm, {
+              method: 'POST',
+              headers: {
+                'X-CSRFToken': getCsrf()
+              },
+              body: form,
+              credentials: 'same-origin'
+            });
+          case 4:
+            r = _context7.v;
+            _context7.n = 5;
+            return parseJsonStrict(r, 'Lettura del report');
+          case 5:
+            j = _context7.v;
+            if (!(!r.ok || !j.success)) {
+              _context7.n = 6;
+              break;
+            }
+            throw new Error(j.error || "HTTP ".concat(r.status));
+          case 6:
+            righe = j.righe || [];
+            setTestoLetto(j.testo || []);
+            if (righe.length) {
+              _context7.n = 7;
+              break;
+            }
+            setStato('Nessuna riga di misura riconosciuta: cattura le righe con valori (Actual, Nominal, tolleranze) e riprova, magari ingrandendo il PDF.');
+            return _context7.a(2);
+          case 7:
+            setProposte(righe);
+            setScelte(Object.fromEntries(righe.map(function (x, i) {
+              return [i, !!x.fuori];
+            })));
+            setStato('');
+            _context7.n = 9;
+            break;
+          case 8:
+            _context7.p = 8;
+            _t4 = _context7.v;
+            setStato(_t4.message);
+          case 9:
+            return _context7.a(2);
+        }
+      }, _callee7, null, [[3, 8]]);
+    }));
+    return function leggi(_x1) {
+      return _ref20.apply(this, arguments);
+    };
+  }();
+  var onPaste = function onPaste(e) {
+    var items = Array.from(e.clipboardData && e.clipboardData.items || []);
+    var file = items.filter(function (it) {
+      return it.kind === 'file';
+    }).map(function (it) {
+      return it.getAsFile();
+    }).find(Boolean);
     if (!file) return;
     e.preventDefault();
     e.stopPropagation();
     leggi(file);
   };
-  const nScelte = proposte ? proposte.filter((_, i) => scelte[i]).length : 0;
+  var nScelte = proposte ? proposte.filter(function (_, i) {
+    return scelte[i];
+  }).length : 0;
   return /*#__PURE__*/React.createElement("div", {
     className: "dett"
   }, /*#__PURE__*/React.createElement("div", {
-    className: `cmm-box${over ? ' is-over' : ''}`,
+    className: "cmm-box".concat(over ? ' is-over' : ''),
     tabIndex: disabled ? -1 : 0,
     onPaste: onPaste,
-    onDragOver: e => {
+    onDragOver: function onDragOver(e) {
       e.preventDefault();
       setOver(true);
     },
-    onDragLeave: () => setOver(false),
-    onDrop: e => {
+    onDragLeave: function onDragLeave() {
+      return setOver(false);
+    },
+    onDrop: function onDrop(e) {
       e.preventDefault();
       e.stopPropagation();
       setOver(false);
       leggi((e.dataTransfer.files || [])[0]);
     },
-    onClick: e => e.currentTarget.focus(),
+    onClick: function onClick(e) {
+      return e.currentTarget.focus();
+    },
     "aria-label": "Incolla qui lo screenshot del report ZEISS"
   }, /*#__PURE__*/React.createElement("input", {
     ref: fileRef,
     type: "file",
     accept: "image/*",
     hidden: true,
-    onChange: e => {
-      const f = (e.target.files || [])[0];
+    onChange: function onChange(e) {
+      var f = (e.target.files || [])[0];
       e.target.value = '';
       leggi(f);
     }
@@ -952,7 +1322,7 @@ const LetturaReport = ({
     type: "button",
     className: "link-btn",
     disabled: disabled,
-    onClick: e => {
+    onClick: function onClick(e) {
       e.stopPropagation();
       fileRef.current && fileRef.current.click();
     }
@@ -966,17 +1336,18 @@ const LetturaReport = ({
     className: "dett-panel__head"
   }, "Righe lette dal report ", /*#__PURE__*/React.createElement("small", null, "\u2014 spunta quelle da aggiungere (gi\xE0 spuntate le fuori tolleranza)")), /*#__PURE__*/React.createElement("div", {
     className: "cmm-prop"
-  }, proposte.map((p, i) => {
-    const e = esitoMisura(p);
+  }, proposte.map(function (p, i) {
+    var e = esitoMisura(p);
     return /*#__PURE__*/React.createElement("label", {
       key: i
     }, /*#__PURE__*/React.createElement("input", {
       type: "checkbox",
       checked: !!scelte[i],
-      onChange: ev => setScelte(prev => ({
-        ...prev,
-        [i]: ev.target.checked
-      }))
+      onChange: function onChange(ev) {
+        return setScelte(function (prev) {
+          return _objectSpread(_objectSpread({}, prev), {}, _defineProperty({}, i, ev.target.checked));
+        });
+      }
     }), e.fuori === true ? /*#__PURE__*/React.createElement("span", {
       className: "mis-esito is-ko"
     }, "Fuori ", e.scarto > 0 ? '+' : '−', fmtNum(Math.abs(e.scarto))) : e.fuori === false ? /*#__PURE__*/React.createElement("span", {
@@ -1001,14 +1372,18 @@ const LetturaReport = ({
     type: "button",
     className: "btn-outline",
     disabled: !nScelte,
-    onClick: () => {
-      onAggiungi(proposte.filter((_, i) => scelte[i]));
+    onClick: function onClick() {
+      onAggiungi(proposte.filter(function (_, i) {
+        return scelte[i];
+      }));
       setProposte(null);
     }
   }, "Aggiungi ", nScelte, " misur", nScelte === 1 ? 'a' : 'e'), /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "link-btn",
-    onClick: () => setProposte(null)
+    onClick: function onClick() {
+      return setProposte(null);
+    }
   }, "Annulla"), /*#__PURE__*/React.createElement("span", {
     className: "field-hint"
   }, "I valori restano modificabili nelle righe qui sopra: controllali sul report."))));
@@ -1017,112 +1392,255 @@ const LetturaReport = ({
 /* «Report CMM (PDF)»: pannello laterale con tutte le righe dei report completi caricati.
    Il PDF si legge sul server dal testo (niente OCR) e non diventa un allegato; ogni riga
    spuntata diventa un'anomalia sul S/N scritto nel report. */
-const soloCifre = v => String(v || '').replace(/\D/g, '');
+var soloCifre = function soloCifre(v) {
+  return String(v || '').replace(/\D/g, '');
+};
 // P/N confrontati senza spazi, trattini e maiuscole: «ec6510d503 043» = «EC6510D503-043».
-const soloCodice = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-const ReportPdfPannello = ({
-  opId,
-  opPn,
-  onInserisci,
-  onChiudi
-}) => {
-  const [report, setReport] = useState([]); // [{id, file, intestazione, righe, pagine, metodo}]
-  const [scelte, setScelte] = useState({}); // "idReport:indice" -> bool
-  const [stato, setStato] = useState('');
-  const [soloFuori, setSoloFuori] = useState(true);
-  const [over, setOver] = useState(false);
-  const fileRef = useRef(null);
-  useEffect(() => {
-    const onKey = e => {
+var soloCodice = function soloCodice(v) {
+  return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+};
+var ReportPdfPannello = function ReportPdfPannello(_ref21) {
+  var opId = _ref21.opId,
+    opPn = _ref21.opPn,
+    onInserisci = _ref21.onInserisci,
+    onChiudi = _ref21.onChiudi;
+  var _useState25 = useState([]),
+    _useState26 = _slicedToArray(_useState25, 2),
+    report = _useState26[0],
+    setReport = _useState26[1]; // [{id, file, intestazione, righe, pagine, metodo}]
+  var _useState27 = useState({}),
+    _useState28 = _slicedToArray(_useState27, 2),
+    scelte = _useState28[0],
+    setScelte = _useState28[1]; // "idReport:indice" -> bool
+  var _useState29 = useState(''),
+    _useState30 = _slicedToArray(_useState29, 2),
+    stato = _useState30[0],
+    setStato = _useState30[1];
+  var _useState31 = useState(true),
+    _useState32 = _slicedToArray(_useState31, 2),
+    soloFuori = _useState32[0],
+    setSoloFuori = _useState32[1];
+  var _useState33 = useState(false),
+    _useState34 = _slicedToArray(_useState33, 2),
+    over = _useState34[0],
+    setOver = _useState34[1];
+  var fileRef = useRef(null);
+  useEffect(function () {
+    var onKey = function onKey(e) {
       if (e.key === 'Escape') onChiudi();
     };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    return function () {
+      return document.removeEventListener('keydown', onKey);
+    };
   }, []);
-  const leggiUno = async (form, nome) => {
-    form.append('op_id', opId || '');
-    const r = await fetch(API.report_cmm, {
-      method: 'POST',
-      headers: {
-        'X-CSRFToken': getCsrf()
-      },
-      body: form,
-      credentials: 'same-origin'
-    });
-    const j = await parseJsonStrict(r, 'Lettura del report');
-    if (!r.ok || !j.success) throw new Error(j.error || `HTTP ${r.status}`);
-    if (!(j.righe || []).length) throw new Error('nessuna riga di misura trovata: è il report CMM esportato in PDF?');
-    const id = uid();
-    setReport(prev => [...prev.filter(x => x.file !== (j.file || nome)), {
-      id,
-      file: j.file || nome,
-      intestazione: j.intestazione || {},
-      righe: j.righe,
-      pagine: j.pagine,
-      metodo: j.metodo
-    }]);
-    setScelte(prev => ({
-      ...prev,
-      ...Object.fromEntries(j.righe.map(x => [`${id}:${x.indice}`, !!x.fuori]))
+  var leggiUno = /*#__PURE__*/function () {
+    var _ref22 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee8(form, nome) {
+      var r, j, id;
+      return _regenerator().w(function (_context8) {
+        while (1) switch (_context8.n) {
+          case 0:
+            form.append('op_id', opId || '');
+            _context8.n = 1;
+            return fetch(API.report_cmm, {
+              method: 'POST',
+              headers: {
+                'X-CSRFToken': getCsrf()
+              },
+              body: form,
+              credentials: 'same-origin'
+            });
+          case 1:
+            r = _context8.v;
+            _context8.n = 2;
+            return parseJsonStrict(r, 'Lettura del report');
+          case 2:
+            j = _context8.v;
+            if (!(!r.ok || !j.success)) {
+              _context8.n = 3;
+              break;
+            }
+            throw new Error(j.error || "HTTP ".concat(r.status));
+          case 3:
+            if ((j.righe || []).length) {
+              _context8.n = 4;
+              break;
+            }
+            throw new Error('nessuna riga di misura trovata: è il report CMM esportato in PDF?');
+          case 4:
+            id = uid();
+            setReport(function (prev) {
+              return [].concat(_toConsumableArray(prev.filter(function (x) {
+                return x.file !== (j.file || nome);
+              })), [{
+                id: id,
+                file: j.file || nome,
+                intestazione: j.intestazione || {},
+                righe: j.righe,
+                pagine: j.pagine,
+                metodo: j.metodo
+              }]);
+            });
+            setScelte(function (prev) {
+              return _objectSpread(_objectSpread({}, prev), Object.fromEntries(j.righe.map(function (x) {
+                return ["".concat(id, ":").concat(x.indice), !!x.fuori];
+              })));
+            });
+          case 5:
+            return _context8.a(2);
+        }
+      }, _callee8);
     }));
-  };
-  const leggi = async lista => {
-    const files = Array.from(lista || []).filter(f => /\.pdf$/i.test(f.name || '') || f.type === 'application/pdf');
-    if (!files.length) {
-      setStato('Scegli uno o più report in PDF.');
-      return;
-    }
-    const errori = [];
-    for (const file of files) {
-      setStato(`Lettura di ${file.name}…`);
-      try {
-        const form = new FormData();
-        form.append('pdf', file, file.name || 'report.pdf');
-        await leggiUno(form, file.name);
-      } catch (e) {
-        errori.push(`${file.name}: ${e.message}`);
-      }
-    }
-    setStato(errori.join(' · '));
-  };
+    return function leggiUno(_x10, _x11) {
+      return _ref22.apply(this, arguments);
+    };
+  }();
+  var leggi = /*#__PURE__*/function () {
+    var _ref23 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee9(lista) {
+      var files, errori, _iterator, _step, file, form, _t5, _t6;
+      return _regenerator().w(function (_context9) {
+        while (1) switch (_context9.p = _context9.n) {
+          case 0:
+            files = Array.from(lista || []).filter(function (f) {
+              return /\.pdf$/i.test(f.name || '') || f.type === 'application/pdf';
+            });
+            if (files.length) {
+              _context9.n = 1;
+              break;
+            }
+            setStato('Scegli uno o più report in PDF.');
+            return _context9.a(2);
+          case 1:
+            errori = [];
+            _iterator = _createForOfIteratorHelper(files);
+            _context9.p = 2;
+            _iterator.s();
+          case 3:
+            if ((_step = _iterator.n()).done) {
+              _context9.n = 8;
+              break;
+            }
+            file = _step.value;
+            setStato("Lettura di ".concat(file.name, "\u2026"));
+            _context9.p = 4;
+            form = new FormData();
+            form.append('pdf', file, file.name || 'report.pdf');
+            _context9.n = 5;
+            return leggiUno(form, file.name);
+          case 5:
+            _context9.n = 7;
+            break;
+          case 6:
+            _context9.p = 6;
+            _t5 = _context9.v;
+            errori.push("".concat(file.name, ": ").concat(_t5.message));
+          case 7:
+            _context9.n = 3;
+            break;
+          case 8:
+            _context9.n = 10;
+            break;
+          case 9:
+            _context9.p = 9;
+            _t6 = _context9.v;
+            _iterator.e(_t6);
+          case 10:
+            _context9.p = 10;
+            _iterator.f();
+            return _context9.f(10);
+          case 11:
+            setStato(errori.join(' · '));
+          case 12:
+            return _context9.a(2);
+        }
+      }, _callee9, null, [[4, 6], [2, 9, 10, 11]]);
+    }));
+    return function leggi(_x12) {
+      return _ref23.apply(this, arguments);
+    };
+  }();
   // Report dell'OP già letti dalla cartella Collaudo (Ordini di produzione): si scelgono senza caricare il file.
-  const [archivio, setArchivio] = useState([]);
-  useEffect(() => {
+  var _useState35 = useState([]),
+    _useState36 = _slicedToArray(_useState35, 2),
+    archivio = _useState36[0],
+    setArchivio = _useState36[1];
+  useEffect(function () {
     if (!opId) return;
-    getJson(`${API.report_cmm_archivio}?op_id=${encodeURIComponent(opId)}`, 'Report della cartella').then(j => setArchivio(Array.isArray(j.report) ? j.report : [])).catch(() => setArchivio([]));
+    getJson("".concat(API.report_cmm_archivio, "?op_id=").concat(encodeURIComponent(opId)), 'Report della cartella').then(function (j) {
+      return setArchivio(Array.isArray(j.report) ? j.report : []);
+    })["catch"](function () {
+      return setArchivio([]);
+    });
   }, [opId]);
-  const leggiArchivio = async a => {
-    setStato(`Lettura di ${a.file}…`);
-    try {
-      const form = new FormData();
-      form.append('report_cmm', String(a.id));
-      await leggiUno(form, a.file);
-      setStato('');
-    } catch (e) {
-      setStato(`${a.file}: ${e.message}`);
-    }
-  };
+  var leggiArchivio = /*#__PURE__*/function () {
+    var _ref24 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee0(a) {
+      var form, _t7;
+      return _regenerator().w(function (_context0) {
+        while (1) switch (_context0.p = _context0.n) {
+          case 0:
+            setStato("Lettura di ".concat(a.file, "\u2026"));
+            _context0.p = 1;
+            form = new FormData();
+            form.append('report_cmm', String(a.id));
+            _context0.n = 2;
+            return leggiUno(form, a.file);
+          case 2:
+            setStato('');
+            _context0.n = 4;
+            break;
+          case 3:
+            _context0.p = 3;
+            _t7 = _context0.v;
+            setStato("".concat(a.file, ": ").concat(_t7.message));
+          case 4:
+            return _context0.a(2);
+        }
+      }, _callee0, null, [[1, 3]]);
+    }));
+    return function leggiArchivio(_x13) {
+      return _ref24.apply(this, arguments);
+    };
+  }();
   // Report già letto dalla share (link da Ordini di produzione).
-  useEffect(() => {
+  useEffect(function () {
     if (!REPORT_DA_URL || REPORT_DA_URL.usato) return;
     REPORT_DA_URL.usato = true;
     setStato('Lettura del report dalla cartella dei report CMM…');
-    const form = new FormData();
+    var form = new FormData();
     form.append('report_cmm', REPORT_DA_URL.id);
-    leggiUno(form, 'report').then(() => setStato('')).catch(e => setStato(`Report dalla cartella: ${e.message}`));
+    leggiUno(form, 'report').then(function () {
+      return setStato('');
+    })["catch"](function (e) {
+      return setStato("Report dalla cartella: ".concat(e.message));
+    });
   }, []);
-  const scelteRighe = report.flatMap(rep => rep.righe.filter(x => scelte[`${rep.id}:${x.indice}`]).map(x => ({
-    rep,
-    x
-  })));
-  const imposta = (rep, righe, valore) => setScelte(prev => ({
-    ...prev,
-    ...Object.fromEntries(righe.map(x => [`${rep.id}:${x.indice}`, valore]))
-  }));
-  const nFuori = report.reduce((n, rep) => n + rep.righe.filter(x => x.fuori).length, 0);
-  const nTutte = report.reduce((n, rep) => n + rep.righe.length, 0);
-  const opNum = soloCifre(opId);
-  const pnOp = soloCodice(opPn);
+  var scelteRighe = report.flatMap(function (rep) {
+    return rep.righe.filter(function (x) {
+      return scelte["".concat(rep.id, ":").concat(x.indice)];
+    }).map(function (x) {
+      return {
+        rep: rep,
+        x: x
+      };
+    });
+  });
+  var imposta = function imposta(rep, righe, valore) {
+    return setScelte(function (prev) {
+      return _objectSpread(_objectSpread({}, prev), Object.fromEntries(righe.map(function (x) {
+        return ["".concat(rep.id, ":").concat(x.indice), valore];
+      })));
+    });
+  };
+  var nFuori = report.reduce(function (n, rep) {
+    return n + rep.righe.filter(function (x) {
+      return x.fuori;
+    }).length;
+  }, 0);
+  var nTutte = report.reduce(function (n, rep) {
+    return n + rep.righe.length;
+  }, 0);
+  var opNum = soloCifre(opId);
+  var pnOp = soloCodice(opPn);
   return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     className: "cmm-velo",
     onClick: onChiudi
@@ -1141,13 +1659,15 @@ const ReportPdfPannello = ({
   }, "\xD7")), /*#__PURE__*/React.createElement("div", {
     className: "cmm-side__body"
   }, /*#__PURE__*/React.createElement("div", {
-    className: `cmm-box${over ? ' is-over' : ''}`,
-    onDragOver: e => {
+    className: "cmm-box".concat(over ? ' is-over' : ''),
+    onDragOver: function onDragOver(e) {
       e.preventDefault();
       setOver(true);
     },
-    onDragLeave: () => setOver(false),
-    onDrop: e => {
+    onDragLeave: function onDragLeave() {
+      return setOver(false);
+    },
+    onDrop: function onDrop(e) {
       e.preventDefault();
       e.stopPropagation();
       setOver(false);
@@ -1159,8 +1679,8 @@ const ReportPdfPannello = ({
     accept: "application/pdf,.pdf",
     multiple: true,
     hidden: true,
-    onChange: e => {
-      const f = e.target.files;
+    onChange: function onChange(e) {
+      var f = e.target.files;
       leggi(Array.from(f || []));
       e.target.value = '';
     }
@@ -1169,7 +1689,9 @@ const ReportPdfPannello = ({
   }, "Trascina qui i report PDF completi (uno per S/N) oppure ", /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "link-btn",
-    onClick: () => fileRef.current && fileRef.current.click()
+    onClick: function onClick() {
+      return fileRef.current && fileRef.current.click();
+    }
   }, "scegli i file"), ".", /*#__PURE__*/React.createElement("span", null, "Il PDF non viene allegato: serve solo a leggere le righe.")), stato && /*#__PURE__*/React.createElement("div", {
     className: stato.startsWith('Lettura') ? 'field-hint' : 'error-msg'
   }, stato)), archivio.length > 0 && /*#__PURE__*/React.createElement("div", {
@@ -1178,14 +1700,18 @@ const ReportPdfPannello = ({
     className: "field-hint"
   }, "Report di questo OP nella cartella Collaudo:"), /*#__PURE__*/React.createElement("div", {
     className: "cmm-archivio__lista"
-  }, archivio.map(a => {
-    const letto = report.some(x => x.file === a.file);
+  }, archivio.map(function (a) {
+    var letto = report.some(function (x) {
+      return x.file === a.file;
+    });
     return /*#__PURE__*/React.createElement("button", {
       type: "button",
       key: a.id,
-      className: `cmm-archivio__voce${letto ? ' is-letto' : ''}`,
+      className: "cmm-archivio__voce".concat(letto ? ' is-letto' : ''),
       disabled: letto,
-      onClick: () => leggiArchivio(a),
+      onClick: function onClick() {
+        return leggiArchivio(a);
+      },
       title: a.programma || a.file
     }, /*#__PURE__*/React.createElement("strong", null, a.seriale), " ", a.data, a.fuori ? /*#__PURE__*/React.createElement("em", null, " \xB7 ", a.fuori, " fuori") : ' · ok');
   }))), nTutte > 0 && /*#__PURE__*/React.createElement("div", {
@@ -1195,17 +1721,23 @@ const ReportPdfPannello = ({
   }, /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: soloFuori ? 'is-on' : '',
-    onClick: () => setSoloFuori(true)
+    onClick: function onClick() {
+      return setSoloFuori(true);
+    }
   }, "Solo fuori tolleranza (", nFuori, ")"), /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: !soloFuori ? 'is-on' : '',
-    onClick: () => setSoloFuori(false)
-  }, "Tutte le righe (", nTutte, ")")), report.map(rep => {
-    const t = rep.intestazione;
-    const righe = rep.righe.filter(x => !soloFuori || x.fuori || scelte[`${rep.id}:${x.indice}`]);
-    const altroOp = opNum && t.odl && soloCifre(t.odl) !== opNum;
-    const altroPn = pnOp && t.part_number && soloCodice(t.part_number) !== pnOp;
-    let sezione = null;
+    onClick: function onClick() {
+      return setSoloFuori(false);
+    }
+  }, "Tutte le righe (", nTutte, ")")), report.map(function (rep) {
+    var t = rep.intestazione;
+    var righe = rep.righe.filter(function (x) {
+      return !soloFuori || x.fuori || scelte["".concat(rep.id, ":").concat(x.indice)];
+    });
+    var altroOp = opNum && t.odl && soloCifre(t.odl) !== opNum;
+    var altroPn = pnOp && t.part_number && soloCodice(t.part_number) !== pnOp;
+    var sezione = null;
     return /*#__PURE__*/React.createElement("div", {
       className: "cmm-rep",
       key: rep.id
@@ -1214,8 +1746,12 @@ const ReportPdfPannello = ({
     }, /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("strong", null, "S/N ", t.seriale || '—'), " \xB7 ", [t.programma, t.data, t.ispettore].filter(Boolean).join(' · ') || rep.file), /*#__PURE__*/React.createElement("button", {
       type: "button",
       className: "link-btn",
-      onClick: () => {
-        setReport(prev => prev.filter(x => x.id !== rep.id));
+      onClick: function onClick() {
+        setReport(function (prev) {
+          return prev.filter(function (x) {
+            return x.id !== rep.id;
+          });
+        });
       }
     }, "Togli")), !t.seriale && /*#__PURE__*/React.createElement("div", {
       className: "sn-warn"
@@ -1232,13 +1768,17 @@ const ReportPdfPannello = ({
     }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, /*#__PURE__*/React.createElement("input", {
       type: "checkbox",
       "aria-label": "Tutte le righe mostrate",
-      checked: righe.every(x => scelte[`${rep.id}:${x.indice}`]),
-      onChange: e => imposta(rep, righe, e.target.checked)
-    })), /*#__PURE__*/React.createElement("th", null, "Car."), /*#__PURE__*/React.createElement("th", null, "Tipo"), /*#__PURE__*/React.createElement("th", null, "Rilevato"), /*#__PURE__*/React.createElement("th", null, "Nominale"), /*#__PURE__*/React.createElement("th", null, "Toll."), /*#__PURE__*/React.createElement("th", null, "Esito"))), /*#__PURE__*/React.createElement("tbody", null, righe.map(x => {
-      const k = `${rep.id}:${x.indice}`;
-      const testa = x.sezione !== sezione ? (sezione = x.sezione, x.sezione) : null;
-      const inf = x.tol_inf_limite != null ? x.tol_inf_limite : x.tol_inf <= 0 ? x.tol_inf : -x.tol_inf;
-      const di = x.fuori_di != null && x.fuori_di !== 0 ? x.fuori_di : x.eccedenza != null && x.eccedenza !== 0 ? x.eccedenza : x.scostamento;
+      checked: righe.every(function (x) {
+        return scelte["".concat(rep.id, ":").concat(x.indice)];
+      }),
+      onChange: function onChange(e) {
+        return imposta(rep, righe, e.target.checked);
+      }
+    })), /*#__PURE__*/React.createElement("th", null, "Car."), /*#__PURE__*/React.createElement("th", null, "Tipo"), /*#__PURE__*/React.createElement("th", null, "Rilevato"), /*#__PURE__*/React.createElement("th", null, "Nominale"), /*#__PURE__*/React.createElement("th", null, "Toll."), /*#__PURE__*/React.createElement("th", null, "Esito"))), /*#__PURE__*/React.createElement("tbody", null, righe.map(function (x) {
+      var k = "".concat(rep.id, ":").concat(x.indice);
+      var testa = x.sezione !== sezione ? (sezione = x.sezione, x.sezione) : null;
+      var inf = x.tol_inf_limite != null ? x.tol_inf_limite : x.tol_inf <= 0 ? x.tol_inf : -x.tol_inf;
+      var di = x.fuori_di != null && x.fuori_di !== 0 ? x.fuori_di : x.eccedenza != null && x.eccedenza !== 0 ? x.eccedenza : x.scostamento;
       return /*#__PURE__*/React.createElement(React.Fragment, {
         key: k
       }, testa && /*#__PURE__*/React.createElement("tr", {
@@ -1246,21 +1786,21 @@ const ReportPdfPannello = ({
       }, /*#__PURE__*/React.createElement("td", {
         colSpan: 7
       }, testa)), /*#__PURE__*/React.createElement("tr", {
-        className: `${x.fuori ? 'is-ko' : ''}${scelte[k] ? ' is-sel' : ''}`,
-        onClick: e => {
-          if (e.target.tagName !== 'INPUT') setScelte(prev => ({
-            ...prev,
-            [k]: !prev[k]
-          }));
+        className: "".concat(x.fuori ? 'is-ko' : '').concat(scelte[k] ? ' is-sel' : ''),
+        onClick: function onClick(e) {
+          if (e.target.tagName !== 'INPUT') setScelte(function (prev) {
+            return _objectSpread(_objectSpread({}, prev), {}, _defineProperty({}, k, !prev[k]));
+          });
         }
       }, /*#__PURE__*/React.createElement("td", null, /*#__PURE__*/React.createElement("input", {
         type: "checkbox",
         checked: !!scelte[k],
-        onChange: e => setScelte(prev => ({
-          ...prev,
-          [k]: e.target.checked
-        })),
-        "aria-label": `Riga ${x.caratteristica}`
+        onChange: function onChange(e) {
+          return setScelte(function (prev) {
+            return _objectSpread(_objectSpread({}, prev), {}, _defineProperty({}, k, e.target.checked));
+          });
+        },
+        "aria-label": "Riga ".concat(x.caratteristica)
       })), /*#__PURE__*/React.createElement("td", null, x.caratteristica || '—'), /*#__PURE__*/React.createElement("td", null, (CARATT_BY[x.car] || {}).nome || x.tipo_zeiss || '—'), /*#__PURE__*/React.createElement("td", {
         className: "num"
       }, fmtNum(x.misurato)), /*#__PURE__*/React.createElement("td", {
@@ -1282,13 +1822,16 @@ const ReportPdfPannello = ({
     type: "button",
     className: "btn-primary",
     disabled: !scelteRighe.length,
-    onClick: () => onInserisci(scelteRighe.map(({
-      rep,
-      x
-    }) => ({
-      seriale: rep.intestazione.seriale || '',
-      misura: x
-    })))
+    onClick: function onClick() {
+      return onInserisci(scelteRighe.map(function (_ref25) {
+        var rep = _ref25.rep,
+          x = _ref25.x;
+        return {
+          seriale: rep.intestazione.seriale || '',
+          misura: x
+        };
+      }));
+    }
   }, "Inserisci ", scelteRighe.length, " anomali", scelteRighe.length === 1 ? 'a' : 'e'), /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "link-btn",
@@ -1299,18 +1842,19 @@ const ReportPdfPannello = ({
 };
 
 /* Pannello laterale generico (stesso aspetto di «Report CMM»): Esc o velo chiudono. */
-const PannelloLaterale = ({
-  titolo,
-  onChiudi,
-  piede,
-  children
-}) => {
-  useEffect(() => {
-    const onKey = e => {
+var PannelloLaterale = function PannelloLaterale(_ref26) {
+  var titolo = _ref26.titolo,
+    onChiudi = _ref26.onChiudi,
+    piede = _ref26.piede,
+    children = _ref26.children;
+  useEffect(function () {
+    var onKey = function onKey(e) {
       if (e.key === 'Escape') onChiudi();
     };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    return function () {
+      return document.removeEventListener('keydown', onKey);
+    };
   }, []);
   return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     className: "cmm-velo",
@@ -1335,37 +1879,86 @@ const PannelloLaterale = ({
 };
 
 /* «Da elenco»: un file di testo o righe incollate, una riga = un'anomalia distinta. */
-const righeElenco = testo => String(testo || '').split(/\r?\n/).map(r => r.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim()).filter(Boolean).slice(0, 200);
-const ElencoPannello = ({
-  onInserisci,
-  onChiudi
-}) => {
-  const [testo, setTesto] = useState('');
-  const [tolte, setTolte] = useState({}); // indice -> true se tolta la spunta
-  const [stato, setStato] = useState('');
-  const [over, setOver] = useState(false);
-  const fileRef = useRef(null);
-  const righe = righeElenco(testo);
-  const scelte = righe.filter((_, i) => !tolte[i]);
-  const leggiFile = async file => {
-    if (!file) return;
-    if (file.size > 1024 * 1024) {
-      setStato('Il file è troppo grande: serve un elenco di testo.');
-      return;
-    }
-    try {
-      const t = await file.text();
-      if (/[\u0000-\u0008]/.test(t.slice(0, 2000))) {
-        setStato('Il file non è di testo: salvalo come .txt (una anomalia per riga).');
-        return;
-      }
-      setTesto(prev => [prev.trim(), t.trim()].filter(Boolean).join('\n'));
-      setTolte({});
-      setStato('');
-    } catch (e) {
-      setStato(e.message);
-    }
-  };
+var righeElenco = function righeElenco(testo) {
+  return String(testo || '').split(/\r?\n/).map(function (r) {
+    return r.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim();
+  }).filter(Boolean).slice(0, 200);
+};
+var ElencoPannello = function ElencoPannello(_ref27) {
+  var onInserisci = _ref27.onInserisci,
+    onChiudi = _ref27.onChiudi;
+  var _useState37 = useState(''),
+    _useState38 = _slicedToArray(_useState37, 2),
+    testo = _useState38[0],
+    setTesto = _useState38[1];
+  var _useState39 = useState({}),
+    _useState40 = _slicedToArray(_useState39, 2),
+    tolte = _useState40[0],
+    setTolte = _useState40[1]; // indice -> true se tolta la spunta
+  var _useState41 = useState(''),
+    _useState42 = _slicedToArray(_useState41, 2),
+    stato = _useState42[0],
+    setStato = _useState42[1];
+  var _useState43 = useState(false),
+    _useState44 = _slicedToArray(_useState43, 2),
+    over = _useState44[0],
+    setOver = _useState44[1];
+  var fileRef = useRef(null);
+  var righe = righeElenco(testo);
+  var scelte = righe.filter(function (_, i) {
+    return !tolte[i];
+  });
+  var leggiFile = /*#__PURE__*/function () {
+    var _ref28 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee1(file) {
+      var t, _t8;
+      return _regenerator().w(function (_context1) {
+        while (1) switch (_context1.p = _context1.n) {
+          case 0:
+            if (file) {
+              _context1.n = 1;
+              break;
+            }
+            return _context1.a(2);
+          case 1:
+            if (!(file.size > 1024 * 1024)) {
+              _context1.n = 2;
+              break;
+            }
+            setStato('Il file è troppo grande: serve un elenco di testo.');
+            return _context1.a(2);
+          case 2:
+            _context1.p = 2;
+            _context1.n = 3;
+            return file.text();
+          case 3:
+            t = _context1.v;
+            if (!/[\u0000-\u0008]/.test(t.slice(0, 2000))) {
+              _context1.n = 4;
+              break;
+            }
+            setStato('Il file non è di testo: salvalo come .txt (una anomalia per riga).');
+            return _context1.a(2);
+          case 4:
+            setTesto(function (prev) {
+              return [prev.trim(), t.trim()].filter(Boolean).join('\n');
+            });
+            setTolte({});
+            setStato('');
+            _context1.n = 6;
+            break;
+          case 5:
+            _context1.p = 5;
+            _t8 = _context1.v;
+            setStato(_t8.message);
+          case 6:
+            return _context1.a(2);
+        }
+      }, _callee1, null, [[2, 5]]);
+    }));
+    return function leggiFile(_x14) {
+      return _ref28.apply(this, arguments);
+    };
+  }();
   return /*#__PURE__*/React.createElement(PannelloLaterale, {
     titolo: "\uD83D\uDCDD Anomalie da elenco",
     onChiudi: onChiudi,
@@ -1373,7 +1966,9 @@ const ElencoPannello = ({
       type: "button",
       className: "btn-primary",
       disabled: !scelte.length,
-      onClick: () => onInserisci(scelte)
+      onClick: function onClick() {
+        return onInserisci(scelte);
+      }
     }, "Inserisci ", scelte.length, " anomali", scelte.length === 1 ? 'a' : 'e'), /*#__PURE__*/React.createElement("button", {
       type: "button",
       className: "link-btn",
@@ -1382,13 +1977,15 @@ const ElencoPannello = ({
       className: "field-hint"
     }, "Ogni riga diventa un\u2019anomalia su tutti i seriali del blocco: poi puoi sceglierne i S/N."))
   }, /*#__PURE__*/React.createElement("div", {
-    className: `cmm-box${over ? ' is-over' : ''}`,
-    onDragOver: e => {
+    className: "cmm-box".concat(over ? ' is-over' : ''),
+    onDragOver: function onDragOver(e) {
       e.preventDefault();
       setOver(true);
     },
-    onDragLeave: () => setOver(false),
-    onDrop: e => {
+    onDragLeave: function onDragLeave() {
+      return setOver(false);
+    },
+    onDrop: function onDrop(e) {
       e.preventDefault();
       e.stopPropagation();
       setOver(false);
@@ -1399,8 +1996,8 @@ const ElencoPannello = ({
     type: "file",
     accept: ".txt,.csv,text/plain",
     hidden: true,
-    onChange: e => {
-      const f = (e.target.files || [])[0];
+    onChange: function onChange(e) {
+      var f = (e.target.files || [])[0];
       e.target.value = '';
       leggiFile(f);
     }
@@ -1409,7 +2006,9 @@ const ElencoPannello = ({
   }, "Trascina qui un file di testo (.txt) oppure ", /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "link-btn",
-    onClick: () => fileRef.current && fileRef.current.click()
+    onClick: function onClick() {
+      return fileRef.current && fileRef.current.click();
+    }
   }, "scegli il file"), ", o scrivi/incolla qui sotto.", /*#__PURE__*/React.createElement("span", null, "Una riga = una anomalia; le righe vuote si saltano.")), stato && /*#__PURE__*/React.createElement("div", {
     className: "error-msg"
   }, stato)), /*#__PURE__*/React.createElement("textarea", {
@@ -1417,43 +2016,66 @@ const ElencoPannello = ({
     rows: 6,
     value: testo,
     placeholder: 'Bava sullo spigolo del piano B\nGraffio sul diametro F\n…',
-    onChange: e => {
+    onChange: function onChange(e) {
       setTesto(e.target.value);
       setTolte({});
     }
   }), righe.length > 0 && /*#__PURE__*/React.createElement("div", {
     className: "cmm-prop"
-  }, righe.map((r, i) => /*#__PURE__*/React.createElement("label", {
-    key: i
-  }, /*#__PURE__*/React.createElement("input", {
-    type: "checkbox",
-    checked: !tolte[i],
-    onChange: e => setTolte(prev => ({
-      ...prev,
-      [i]: !e.target.checked
-    }))
-  }), /*#__PURE__*/React.createElement("span", null, r)))));
+  }, righe.map(function (r, i) {
+    return /*#__PURE__*/React.createElement("label", {
+      key: i
+    }, /*#__PURE__*/React.createElement("input", {
+      type: "checkbox",
+      checked: !tolte[i],
+      onChange: function onChange(e) {
+        return setTolte(function (prev) {
+          return _objectSpread(_objectSpread({}, prev), {}, _defineProperty({}, i, !e.target.checked));
+        });
+      }
+    }), /*#__PURE__*/React.createElement("span", null, r));
+  })));
 };
 
 /* «Copia difetti da un S/N»: le anomalie di un S/N (del blocco in scrittura o di un blocco
    già salvato del controllo) valgono anche per altri S/N. Nel blocco in scrittura si
    aggiungono i S/N all'anomalia; da un blocco salvato si creano anomalie nuove uguali. */
-const CopiaDifettiPannello = ({
-  fonti,
-  tokensBlocco,
-  onCopia,
-  onChiudi
-}) => {
-  const [da, setDa] = useState(fonti.length ? fonti[0].sn : '');
-  const fonte = fonti.find(f => f.sn === da) || null;
-  const [tolte, setTolte] = useState({});
-  const [verso, setVerso] = useState(() => tokensBlocco.filter(t => !fonti.length || t.toLowerCase() !== fonti[0].sn.toLowerCase()).join(', '));
-  const destinazioni = tokensOf(splitSerialText(verso)).filter(t => !da || t.toLowerCase() !== da.toLowerCase());
-  const scelte = fonte ? fonte.anomalie.filter((_, i) => !tolte[i]) : [];
-  const cambiaDa = sn => {
+var CopiaDifettiPannello = function CopiaDifettiPannello(_ref29) {
+  var fonti = _ref29.fonti,
+    tokensBlocco = _ref29.tokensBlocco,
+    onCopia = _ref29.onCopia,
+    onChiudi = _ref29.onChiudi;
+  var _useState45 = useState(fonti.length ? fonti[0].sn : ''),
+    _useState46 = _slicedToArray(_useState45, 2),
+    da = _useState46[0],
+    setDa = _useState46[1];
+  var fonte = fonti.find(function (f) {
+    return f.sn === da;
+  }) || null;
+  var _useState47 = useState({}),
+    _useState48 = _slicedToArray(_useState47, 2),
+    tolte = _useState48[0],
+    setTolte = _useState48[1];
+  var _useState49 = useState(function () {
+      return tokensBlocco.filter(function (t) {
+        return !fonti.length || t.toLowerCase() !== fonti[0].sn.toLowerCase();
+      }).join(', ');
+    }),
+    _useState50 = _slicedToArray(_useState49, 2),
+    verso = _useState50[0],
+    setVerso = _useState50[1];
+  var destinazioni = tokensOf(splitSerialText(verso)).filter(function (t) {
+    return !da || t.toLowerCase() !== da.toLowerCase();
+  });
+  var scelte = fonte ? fonte.anomalie.filter(function (_, i) {
+    return !tolte[i];
+  }) : [];
+  var cambiaDa = function cambiaDa(sn) {
     setDa(sn);
     setTolte({});
-    setVerso(tokensBlocco.filter(t => t.toLowerCase() !== sn.toLowerCase()).join(', '));
+    setVerso(tokensBlocco.filter(function (t) {
+      return t.toLowerCase() !== sn.toLowerCase();
+    }).join(', '));
   };
   return /*#__PURE__*/React.createElement(PannelloLaterale, {
     titolo: "\uD83D\uDCCB Copia difetti da un S/N",
@@ -1462,7 +2084,9 @@ const CopiaDifettiPannello = ({
       type: "button",
       className: "btn-primary",
       disabled: !scelte.length || !destinazioni.length,
-      onClick: () => onCopia(scelte, destinazioni)
+      onClick: function onClick() {
+        return onCopia(scelte, destinazioni);
+      }
     }, "Copia ", scelte.length, " anomali", scelte.length === 1 ? 'a' : 'e', " su ", destinazioni.length, " S/N"), /*#__PURE__*/React.createElement("button", {
       type: "button",
       className: "link-btn",
@@ -1475,27 +2099,36 @@ const CopiaDifettiPannello = ({
   }, /*#__PURE__*/React.createElement("span", null, "Da quale S/N"), /*#__PURE__*/React.createElement("select", {
     className: "text-input",
     value: da,
-    onChange: e => cambiaDa(e.target.value)
-  }, fonti.map(f => /*#__PURE__*/React.createElement("option", {
-    key: f.sn,
-    value: f.sn
-  }, f.sn, " \u2014 ", f.anomalie.length, " anomali", f.anomalie.length === 1 ? 'a' : 'e', f.blocco ? ` (blocco ${f.blocco})` : ' (questo blocco)')))), fonte && /*#__PURE__*/React.createElement("div", {
+    onChange: function onChange(e) {
+      return cambiaDa(e.target.value);
+    }
+  }, fonti.map(function (f) {
+    return /*#__PURE__*/React.createElement("option", {
+      key: f.sn,
+      value: f.sn
+    }, f.sn, " \u2014 ", f.anomalie.length, " anomali", f.anomalie.length === 1 ? 'a' : 'e', f.blocco ? " (blocco ".concat(f.blocco, ")") : ' (questo blocco)');
+  }))), fonte && /*#__PURE__*/React.createElement("div", {
     className: "cmm-prop"
-  }, fonte.anomalie.map((a, i) => /*#__PURE__*/React.createElement("label", {
-    key: i
-  }, /*#__PURE__*/React.createElement("input", {
-    type: "checkbox",
-    checked: !tolte[i],
-    onChange: e => setTolte(prev => ({
-      ...prev,
-      [i]: !e.target.checked
-    }))
-  }), /*#__PURE__*/React.createElement("span", null, a.titolo || /*#__PURE__*/React.createElement("em", null, "Anomalia senza descrizione"))))), /*#__PURE__*/React.createElement("label", {
+  }, fonte.anomalie.map(function (a, i) {
+    return /*#__PURE__*/React.createElement("label", {
+      key: i
+    }, /*#__PURE__*/React.createElement("input", {
+      type: "checkbox",
+      checked: !tolte[i],
+      onChange: function onChange(e) {
+        return setTolte(function (prev) {
+          return _objectSpread(_objectSpread({}, prev), {}, _defineProperty({}, i, !e.target.checked));
+        });
+      }
+    }), /*#__PURE__*/React.createElement("span", null, a.titolo || /*#__PURE__*/React.createElement("em", null, "Anomalia senza descrizione")));
+  })), /*#__PURE__*/React.createElement("label", {
     className: "dett-f"
   }, /*#__PURE__*/React.createElement("span", null, "Su quali S/N"), /*#__PURE__*/React.createElement("input", {
     className: "text-input",
     value: verso,
-    onChange: e => setVerso(e.target.value),
+    onChange: function onChange(e) {
+      return setVerso(e.target.value);
+    },
     placeholder: "Es. LCN00049, LCN00050-LCN00052"
   })), /*#__PURE__*/React.createElement("div", {
     className: "field-hint"
@@ -1503,87 +2136,122 @@ const CopiaDifettiPannello = ({
 };
 
 /* «Che cosa hai trovato?»: una scelta facoltativa apre solo i campi di quel caso. */
-const DettaglioAnomalia = ({
-  dett,
-  testo,
-  disabled,
-  onChange,
-  onCopiaNelTesto,
-  opId,
-  fase
-}) => {
-  const d = dett || emptyDett();
-  const upd = patch => onChange({
-    ...d,
-    ...patch
-  });
-  const scegli = tipo => {
+var DettaglioAnomalia = function DettaglioAnomalia(_ref30) {
+  var dett = _ref30.dett,
+    testo = _ref30.testo,
+    disabled = _ref30.disabled,
+    onChange = _ref30.onChange,
+    onCopiaNelTesto = _ref30.onCopiaNelTesto,
+    opId = _ref30.opId,
+    fase = _ref30.fase;
+  var d = dett || emptyDett();
+  var upd = function upd(patch) {
+    return onChange(_objectSpread(_objectSpread({}, d), patch));
+  };
+  var scegli = function scegli(tipo) {
     if (d.tipo === tipo) {
       upd({
         tipo: ''
       });
       return;
     }
-    const patch = {
-      tipo
+    var patch = {
+      tipo: tipo
     };
     if (tipo === 'misura' && !(d.misure || []).length) patch.misure = [emptyMisura()];
     upd(patch);
   };
-  const updMisura = (k, patch) => upd({
-    misure: d.misure.map(m => m.key === k ? {
-      ...m,
-      ...patch
-    } : m)
-  });
-  const dif = d.difetto || {};
-  const doc = d.documenti || {
+  var updMisura = function updMisura(k, patch) {
+    return upd({
+      misure: d.misure.map(function (m) {
+        return m.key === k ? _objectSpread(_objectSpread({}, m), patch) : m;
+      })
+    });
+  };
+  var dif = d.difetto || {};
+  var doc = d.documenti || {
     docs: []
   };
-  const rif = d.rif || {};
-  const frasi = frasiDett(d);
-  const ctx = {
-    fase,
+  var rif = d.rif || {};
+  var frasi = frasiDett(d);
+  var ctx = {
+    fase: fase,
     tipo: codiceTipoAnomalia(d, testo)
   };
   // Il tipo di difetto delle regole cambia mentre si scrive (è proposto dal testo e dalle misure):
   // un caso già scelto, con i suoi campi, resta visibile anche se la regola ora lo nasconderebbe.
-  const visibili = casiVisibili(ctx);
-  const DETT_TIPI = d.tipo && !visibili.some(([k]) => k === d.tipo) ? TUTTI_I_CASI.filter(([k]) => k === d.tipo || visibili.some(([v]) => v === k)) : visibili;
-  const casoAcceso = tipo => DETT_TIPI.some(([k]) => k === tipo);
-  const vede = chiave => campoVisibile(chiave, ctx);
-  const suggerito = codiceSuggerito(d, testo);
-  const tipoSugg = TIPI_DIFETTO.find(t => t.codice === suggerito);
-  const tipoSel = d.tipoDifettoId ? TIPI_DIFETTO.find(t => t.id === d.tipoDifettoId) : null;
-  const f = (label, value, onCh, extra = {}) => /*#__PURE__*/React.createElement("label", {
-    className: "dett-f"
-  }, /*#__PURE__*/React.createElement("span", null, label), /*#__PURE__*/React.createElement("input", _extends({
-    className: "text-input",
-    value: value || '',
-    disabled: disabled,
-    spellCheck: true,
-    lang: "it",
-    onChange: e => onCh(e.target.value)
-  }, extra)));
+  var visibili = casiVisibili(ctx);
+  var DETT_TIPI = d.tipo && !visibili.some(function (_ref31) {
+    var _ref32 = _slicedToArray(_ref31, 1),
+      k = _ref32[0];
+    return k === d.tipo;
+  }) ? TUTTI_I_CASI.filter(function (_ref33) {
+    var _ref34 = _slicedToArray(_ref33, 1),
+      k = _ref34[0];
+    return k === d.tipo || visibili.some(function (_ref35) {
+      var _ref36 = _slicedToArray(_ref35, 1),
+        v = _ref36[0];
+      return v === k;
+    });
+  }) : visibili;
+  var casoAcceso = function casoAcceso(tipo) {
+    return DETT_TIPI.some(function (_ref37) {
+      var _ref38 = _slicedToArray(_ref37, 1),
+        k = _ref38[0];
+      return k === tipo;
+    });
+  };
+  var vede = function vede(chiave) {
+    return campoVisibile(chiave, ctx);
+  };
+  var suggerito = codiceSuggerito(d, testo);
+  var tipoSugg = TIPI_DIFETTO.find(function (t) {
+    return t.codice === suggerito;
+  });
+  var tipoSel = d.tipoDifettoId ? TIPI_DIFETTO.find(function (t) {
+    return t.id === d.tipoDifettoId;
+  }) : null;
+  var f = function f(label, value, onCh) {
+    var extra = arguments.length > 3 && arguments[3] !== undefined ? arguments[3] : {};
+    return /*#__PURE__*/React.createElement("label", {
+      className: "dett-f"
+    }, /*#__PURE__*/React.createElement("span", null, label), /*#__PURE__*/React.createElement("input", _extends({
+      className: "text-input",
+      value: value || '',
+      disabled: disabled,
+      spellCheck: true,
+      lang: "it",
+      onChange: function onChange(e) {
+        return onCh(e.target.value);
+      }
+    }, extra)));
+  };
   return /*#__PURE__*/React.createElement("div", {
     className: "dett"
   }, DETT_TIPI.length > 0 && /*#__PURE__*/React.createElement("div", {
     className: "dett-ask"
   }, /*#__PURE__*/React.createElement("strong", null, "Che cosa hai trovato?"), /*#__PURE__*/React.createElement("span", null, "(facoltativo: apre i campi giusti)"), /*#__PURE__*/React.createElement("div", {
     className: "sup-chips"
-  }, DETT_TIPI.map(([k, l]) => /*#__PURE__*/React.createElement("button", {
-    key: k,
-    type: "button",
-    className: `sup-chip${d.tipo === k ? ' is-on' : ''}`,
-    "aria-pressed": d.tipo === k,
-    disabled: disabled,
-    onClick: () => scegli(k)
-  }, d.tipo === k ? '✓ ' : '', l)))), d.tipo === 'misura' && casoAcceso('misura') && /*#__PURE__*/React.createElement("div", {
+  }, DETT_TIPI.map(function (_ref39) {
+    var _ref40 = _slicedToArray(_ref39, 2),
+      k = _ref40[0],
+      l = _ref40[1];
+    return /*#__PURE__*/React.createElement("button", {
+      key: k,
+      type: "button",
+      className: "sup-chip".concat(d.tipo === k ? ' is-on' : ''),
+      "aria-pressed": d.tipo === k,
+      disabled: disabled,
+      onClick: function onClick() {
+        return scegli(k);
+      }
+    }, d.tipo === k ? '✓ ' : '', l);
+  }))), d.tipo === 'misura' && casoAcceso('misura') && /*#__PURE__*/React.createElement("div", {
     className: "dett-panel"
   }, /*#__PURE__*/React.createElement("div", {
     className: "dett-panel__head"
-  }, "\uD83D\uDCCF Misure fuori tolleranza ", /*#__PURE__*/React.createElement("small", null, "\u2014 una riga per misura")), (d.misure || []).map((m, mi) => {
-    const e = esitoMisura(m);
+  }, "\uD83D\uDCCF Misure fuori tolleranza ", /*#__PURE__*/React.createElement("small", null, "\u2014 una riga per misura")), (d.misure || []).map(function (m, mi) {
+    var e = esitoMisura(m);
     return /*#__PURE__*/React.createElement(React.Fragment, {
       key: m.key
     }, mi > 0 && /*#__PURE__*/React.createElement("hr", {
@@ -1596,35 +2264,48 @@ const DettaglioAnomalia = ({
       className: "text-input",
       value: m.car,
       disabled: disabled,
-      onChange: ev => updMisura(m.key, {
-        car: ev.target.value,
-        modo: (CARATT_BY[ev.target.value] || {}).famiglia === 'geometria' || ev.target.value === 'rugosita' ? 'max' : m.modo === 'max' ? 'minmax' : m.modo
-      })
-    }, CARATT.map(c => /*#__PURE__*/React.createElement("option", {
-      key: c.codice,
-      value: c.codice
-    }, c.simbolo ? `${c.simbolo} ` : '', c.nome))), m.car === 'altro' && /*#__PURE__*/React.createElement("input", {
+      onChange: function onChange(ev) {
+        return updMisura(m.key, {
+          car: ev.target.value,
+          modo: (CARATT_BY[ev.target.value] || {}).famiglia === 'geometria' || ev.target.value === 'rugosita' ? 'max' : m.modo === 'max' ? 'minmax' : m.modo
+        });
+      }
+    }, CARATT.map(function (c) {
+      return /*#__PURE__*/React.createElement("option", {
+        key: c.codice,
+        value: c.codice
+      }, c.simbolo ? "".concat(c.simbolo, " ") : '', c.nome);
+    })), m.car === 'altro' && /*#__PURE__*/React.createElement("input", {
       className: "text-input",
       value: m.nome || '',
       disabled: disabled,
       placeholder: "Che misura?",
       "aria-label": "Che misura",
-      onChange: ev => updMisura(m.key, {
-        nome: ev.target.value
-      })
+      onChange: function onChange(ev) {
+        return updMisura(m.key, {
+          nome: ev.target.value
+        });
+      }
     })), /*#__PURE__*/React.createElement("label", {
       className: "dett-f"
     }, /*#__PURE__*/React.createElement("span", null, "Tolleranza", /*#__PURE__*/React.createElement("span", {
       className: "seg-mini"
-    }, [['minmax', 'min/max'], ['pm', '±'], ['max', 'max']].map(([k, l]) => /*#__PURE__*/React.createElement("button", {
-      key: k,
-      type: "button",
-      className: m.modo === k ? 'is-on' : '',
-      disabled: disabled,
-      onClick: () => updMisura(m.key, {
-        modo: k
-      })
-    }, l)))), /*#__PURE__*/React.createElement("div", {
+    }, [['minmax', 'min/max'], ['pm', '±'], ['max', 'max']].map(function (_ref41) {
+      var _ref42 = _slicedToArray(_ref41, 2),
+        k = _ref42[0],
+        l = _ref42[1];
+      return /*#__PURE__*/React.createElement("button", {
+        key: k,
+        type: "button",
+        className: m.modo === k ? 'is-on' : '',
+        disabled: disabled,
+        onClick: function onClick() {
+          return updMisura(m.key, {
+            modo: k
+          });
+        }
+      }, l);
+    }))), /*#__PURE__*/React.createElement("div", {
       className: "dett-tol"
     }, m.modo === 'pm' && /*#__PURE__*/React.createElement("input", {
       className: "text-input",
@@ -1633,9 +2314,11 @@ const DettaglioAnomalia = ({
       value: m.nom || '',
       placeholder: "nominale",
       "aria-label": "Nominale",
-      onChange: ev => updMisura(m.key, {
-        nom: ev.target.value
-      })
+      onChange: function onChange(ev) {
+        return updMisura(m.key, {
+          nom: ev.target.value
+        });
+      }
     }), /*#__PURE__*/React.createElement("input", {
       className: "text-input",
       inputMode: "decimal",
@@ -1643,9 +2326,11 @@ const DettaglioAnomalia = ({
       value: m.a || '',
       placeholder: m.modo === 'minmax' ? 'min' : m.modo === 'pm' ? '±' : 'max',
       "aria-label": "Tolleranza",
-      onChange: ev => updMisura(m.key, {
-        a: ev.target.value
-      })
+      onChange: function onChange(ev) {
+        return updMisura(m.key, {
+          a: ev.target.value
+        });
+      }
     }), m.modo !== 'max' && /*#__PURE__*/React.createElement("input", {
       className: "text-input",
       inputMode: "decimal",
@@ -1653,25 +2338,35 @@ const DettaglioAnomalia = ({
       value: m.b || '',
       placeholder: m.modo === 'minmax' ? 'max' : '+ (se diverso)',
       "aria-label": "Tolleranza superiore",
-      onChange: ev => updMisura(m.key, {
-        b: ev.target.value
-      })
-    }))), f('Rilevato', m.ril, v => updMisura(m.key, {
-      ril: v
-    }), {
+      onChange: function onChange(ev) {
+        return updMisura(m.key, {
+          b: ev.target.value
+        });
+      }
+    }))), f('Rilevato', m.ril, function (v) {
+      return updMisura(m.key, {
+        ril: v
+      });
+    }, {
       inputMode: 'decimal'
-    }), f('Dove (quota / zona)', m.dove, v => updMisura(m.key, {
-      dove: v
-    }), {
+    }), f('Dove (quota / zona)', m.dove, function (v) {
+      return updMisura(m.key, {
+        dove: v
+      });
+    }, {
       placeholder: 'Es. sez. H-H, lato piano M'
     }), /*#__PURE__*/React.createElement("button", {
       type: "button",
       className: "dett-x",
       title: "Togli misura",
       disabled: disabled,
-      onClick: () => upd({
-        misure: d.misure.filter(x => x.key !== m.key)
-      })
+      onClick: function onClick() {
+        return upd({
+          misure: d.misure.filter(function (x) {
+            return x.key !== m.key;
+          })
+        });
+      }
     }, "\xD7")), misuraUtile(m) && /*#__PURE__*/React.createElement("div", {
       className: "mis-out"
     }, e.fuori === true && /*#__PURE__*/React.createElement("span", {
@@ -1687,36 +2382,38 @@ const DettaglioAnomalia = ({
     type: "button",
     className: "link-btn",
     disabled: disabled,
-    onClick: () => upd({
-      misure: [...(d.misure || []), emptyMisura()]
-    })
+    onClick: function onClick() {
+      return upd({
+        misure: [].concat(_toConsumableArray(d.misure || []), [emptyMisura()])
+      });
+    }
   }, "+ Aggiungi misura")), !disabled && campoVisibile('report_zeiss', ctx, true) && /*#__PURE__*/React.createElement(LetturaReport, {
     opId: opId,
     disabled: disabled,
-    onAggiungi: righe => {
-      const nuove = righe.map(({
-        car,
-        nome,
-        modo,
-        nom,
-        a,
-        b,
-        ril,
-        dove
-      }) => ({
-        ...emptyMisura(),
-        car,
-        nome,
-        modo,
-        nom,
-        a,
-        b,
-        ril,
-        dove
-      }));
-      const tenute = (d.misure || []).filter(misuraUtile);
+    onAggiungi: function onAggiungi(righe) {
+      var nuove = righe.map(function (_ref43) {
+        var car = _ref43.car,
+          nome = _ref43.nome,
+          modo = _ref43.modo,
+          nom = _ref43.nom,
+          a = _ref43.a,
+          b = _ref43.b,
+          ril = _ref43.ril,
+          dove = _ref43.dove;
+        return _objectSpread(_objectSpread({}, emptyMisura()), {}, {
+          car: car,
+          nome: nome,
+          modo: modo,
+          nom: nom,
+          a: a,
+          b: b,
+          ril: ril,
+          dove: dove
+        });
+      });
+      var tenute = (d.misure || []).filter(misuraUtile);
       upd({
-        misure: [...tenute, ...nuove]
+        misure: [].concat(_toConsumableArray(tenute), _toConsumableArray(nuove))
       });
     }
   })), d.tipo === 'difetto' && casoAcceso('difetto') && /*#__PURE__*/React.createElement("div", {
@@ -1731,47 +2428,55 @@ const DettaglioAnomalia = ({
     className: "text-input",
     value: dif.genere || '',
     disabled: disabled,
-    onChange: ev => upd({
-      difetto: {
-        ...dif,
-        genere: ev.target.value
-      }
-    })
+    onChange: function onChange(ev) {
+      return upd({
+        difetto: _objectSpread(_objectSpread({}, dif), {}, {
+          genere: ev.target.value
+        })
+      });
+    }
   }, /*#__PURE__*/React.createElement("option", {
     value: ""
-  }, "\u2014 scegli \u2014"), GENERI.map(g => /*#__PURE__*/React.createElement("option", {
-    key: g.codice,
-    value: g.codice
-  }, g.nome)))), f('Dove sul pezzo', dif.dove, v => upd({
-    difetto: {
-      ...dif,
-      dove: v
-    }
-  }), {
+  }, "\u2014 scegli \u2014"), GENERI.map(function (g) {
+    return /*#__PURE__*/React.createElement("option", {
+      key: g.codice,
+      value: g.codice
+    }, g.nome);
+  }))), f('Dove sul pezzo', dif.dove, function (v) {
+    return upd({
+      difetto: _objectSpread(_objectSpread({}, dif), {}, {
+        dove: v
+      })
+    });
+  }, {
     placeholder: 'Es. smusso adiacente piano B, diametro AY sez. S17'
   })), /*#__PURE__*/React.createElement("div", {
     className: "dett-grid dett-grid--dim"
-  }, f('Lunghezza', dif.lung, v => upd({
-    difetto: {
-      ...dif,
-      lung: v
-    }
-  })), f('Larghezza / altezza', dif.larg, v => upd({
-    difetto: {
-      ...dif,
-      larg: v
-    }
-  })), f('Profondità', dif.prof, v => upd({
-    difetto: {
-      ...dif,
-      prof: v
-    }
-  })), f('Estensione', dif.est, v => upd({
-    difetto: {
-      ...dif,
-      est: v
-    }
-  }), {
+  }, f('Lunghezza', dif.lung, function (v) {
+    return upd({
+      difetto: _objectSpread(_objectSpread({}, dif), {}, {
+        lung: v
+      })
+    });
+  }), f('Larghezza / altezza', dif.larg, function (v) {
+    return upd({
+      difetto: _objectSpread(_objectSpread({}, dif), {}, {
+        larg: v
+      })
+    });
+  }), f('Profondità', dif.prof, function (v) {
+    return upd({
+      difetto: _objectSpread(_objectSpread({}, dif), {}, {
+        prof: v
+      })
+    });
+  }), f('Estensione', dif.est, function (v) {
+    return upd({
+      difetto: _objectSpread(_objectSpread({}, dif), {}, {
+        est: v
+      })
+    });
+  }, {
     placeholder: 'Es. 45°'
   }))), d.tipo === 'documenti' && casoAcceso('documenti') && /*#__PURE__*/React.createElement("div", {
     className: "dett-panel"
@@ -1779,63 +2484,73 @@ const DettaglioAnomalia = ({
     className: "dett-panel__head"
   }, "\uD83C\uDFF7\uFE0F Marcatura / documenti che non coincidono"), /*#__PURE__*/React.createElement("div", {
     className: "dett-grid dett-grid--doc"
-  }, f('Sul pezzo c’è', doc.trovato, v => upd({
-    documenti: {
-      ...doc,
-      trovato: v
-    }
-  }), {
+  }, f('Sul pezzo c’è', doc.trovato, function (v) {
+    return upd({
+      documenti: _objectSpread(_objectSpread({}, doc), {}, {
+        trovato: v
+      })
+    });
+  }, {
     placeholder: 'Es. marcato AW340'
-  }), f('Atteso (documenti)', doc.atteso, v => upd({
-    documenti: {
-      ...doc,
-      atteso: v
-    }
-  }), {
+  }), f('Atteso (documenti)', doc.atteso, function (v) {
+    return upd({
+      documenti: _objectSpread(_objectSpread({}, doc), {}, {
+        atteso: v
+      })
+    });
+  }, {
     placeholder: 'Es. AW341'
   })), /*#__PURE__*/React.createElement("div", {
     className: "dett-ask"
   }, /*#__PURE__*/React.createElement("span", null, "Documenti coinvolti:"), /*#__PURE__*/React.createElement("div", {
     className: "doc-chips"
-  }, DOC_LIST.map(x => {
-    const on = (doc.docs || []).includes(x);
+  }, DOC_LIST.map(function (x) {
+    var on = (doc.docs || []).includes(x);
     return /*#__PURE__*/React.createElement("button", {
       key: x,
       type: "button",
-      className: `anom-sn__chip${on ? ' is-on' : ''}`,
+      className: "anom-sn__chip".concat(on ? ' is-on' : ''),
       disabled: disabled,
-      onClick: () => upd({
-        documenti: {
-          ...doc,
-          docs: on ? doc.docs.filter(y => y !== x) : [...(doc.docs || []), x]
-        }
-      })
+      onClick: function onClick() {
+        return upd({
+          documenti: _objectSpread(_objectSpread({}, doc), {}, {
+            docs: on ? doc.docs.filter(function (y) {
+              return y !== x;
+            }) : [].concat(_toConsumableArray(doc.docs || []), [x])
+          })
+        });
+      }
     }, x);
   })))), !vede('riferimento') ? null : d.rifAperto || rif.disegno || rif.sezione || rif.fase ? /*#__PURE__*/React.createElement("div", {
     className: "dett-grid dett-grid--rif"
-  }, f('Disegno / revisione', rif.disegno, v => upd({
-    rif: {
-      ...rif,
-      disegno: v
-    }
-  })), f('Sezione / vista', rif.sezione, v => upd({
-    rif: {
-      ...rif,
-      sezione: v
-    }
-  })), f('Fase del ciclo / F.OP', rif.fase, v => upd({
-    rif: {
-      ...rif,
-      fase: v
-    }
-  }), {
+  }, f('Disegno / revisione', rif.disegno, function (v) {
+    return upd({
+      rif: _objectSpread(_objectSpread({}, rif), {}, {
+        disegno: v
+      })
+    });
+  }), f('Sezione / vista', rif.sezione, function (v) {
+    return upd({
+      rif: _objectSpread(_objectSpread({}, rif), {}, {
+        sezione: v
+      })
+    });
+  }), f('Fase del ciclo / F.OP', rif.fase, function (v) {
+    return upd({
+      rif: _objectSpread(_objectSpread({}, rif), {}, {
+        fase: v
+      })
+    });
+  }, {
     placeholder: 'Es. Fase 80, pag. 1/1'
   })) : !disabled && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "link-btn",
-    onClick: () => upd({
-      rifAperto: true
-    })
+    onClick: function onClick() {
+      return upd({
+        rifAperto: true
+      });
+    }
   }, "+ Riferimento (disegno, sezione, fase del ciclo)")), vede('tipo_difetto') && d.tipo && casoAcceso(d.tipo) && TIPI_DIFETTO.length > 0 && /*#__PURE__*/React.createElement("div", {
     className: "dett-tipo"
   }, /*#__PURE__*/React.createElement("span", {
@@ -1844,169 +2559,208 @@ const DettaglioAnomalia = ({
     className: "text-input",
     disabled: disabled,
     value: d.tipoDifettoId || (tipoSugg ? tipoSugg.id : ''),
-    onChange: ev => upd({
-      tipoDifettoId: ev.target.value ? Number(ev.target.value) : null
-    })
+    onChange: function onChange(ev) {
+      return upd({
+        tipoDifettoId: ev.target.value ? Number(ev.target.value) : null
+      });
+    }
   }, /*#__PURE__*/React.createElement("option", {
     value: ""
-  }, "\u2014 non indicato \u2014"), TIPI_DIFETTO.map(t => /*#__PURE__*/React.createElement("option", {
-    key: t.id,
-    value: t.id
-  }, t.nome))), !tipoSel && tipoSugg && /*#__PURE__*/React.createElement("span", {
+  }, "\u2014 non indicato \u2014"), TIPI_DIFETTO.map(function (t) {
+    return /*#__PURE__*/React.createElement("option", {
+      key: t.id,
+      value: t.id
+    }, t.nome);
+  })), !tipoSel && tipoSugg && /*#__PURE__*/React.createElement("span", {
     className: "pill-auto"
   }, "proposto")), vede('copia_testo') && frasi.length > 0 && !disabled && /*#__PURE__*/React.createElement("div", {
     className: "dett-actions"
   }, /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "link-btn",
-    onClick: () => onCopiaNelTesto(frasi)
+    onClick: function onClick() {
+      return onCopiaNelTesto(frasi);
+    }
   }, "\u2193 Copia nella descrizione"), /*#__PURE__*/React.createElement("span", {
     className: "field-hint"
   }, "Se lasci vuota la descrizione, al salvataggio si usano queste righe.")));
 };
 
 // tutti: l'anomalia vale per tutti i seriali del blocco (default); altrimenti sel = S/N scelti.
-const newAnomalia = () => ({
-  key: uid(),
-  localId: null,
-  testo: '',
-  files: [],
-  existing: [],
-  gestita: false,
-  avanzamento: '',
-  tutti: true,
-  sel: [],
-  dett: emptyDett()
-});
-// confermaScoperti: S/N senza anomalia già confermati dall'operatore (chiave = elenco), vale solo se l'elenco non cambia.
-const newEditor = () => ({
-  bloccoId: null,
-  voci: [],
-  stati: [],
-  dovePezzi: '',
-  anomalie: [newAnomalia()],
-  attiva: 0,
-  bloccato: false,
-  confermaRipetuti: false,
-  confermaScoperti: ''
-});
-const editorFromBlocco = b => ({
-  bloccoId: b.id,
-  voci: [...(b.seriali || [])],
-  stati: [...(b.stato_superficie || [])],
-  dovePezzi: b.dove_pezzi || '',
-  anomalie: (b.anomalie || []).map(a => ({
-    key: `s${a.local_id}`,
-    localId: a.local_id,
-    testo: a.testo || '',
+var newAnomalia = function newAnomalia() {
+  return {
+    key: uid(),
+    localId: null,
+    testo: '',
     files: [],
-    existing: a.allegati || [],
-    gestita: !!a.gestita,
-    avanzamento: a.avanzamento || '',
-    autoreId: a.autore_id || null,
-    modificabile: a.modificabile !== false,
-    tutti: a.tutti !== false,
-    sel: a.tutti === false ? tokensOf(a.seriali) : [],
-    dett: dettDaServer(a.dettaglio, a.tipo_difetto_id)
-  })),
-  attiva: -1,
-  bloccato: !!b.bloccato,
-  confermaRipetuti: false,
-  confermaScoperti: ''
-});
+    existing: [],
+    gestita: false,
+    avanzamento: '',
+    tutti: true,
+    sel: [],
+    dett: emptyDett()
+  };
+};
+// confermaScoperti: S/N senza anomalia già confermati dall'operatore (chiave = elenco), vale solo se l'elenco non cambia.
+var newEditor = function newEditor() {
+  return {
+    bloccoId: null,
+    voci: [],
+    stati: [],
+    dovePezzi: '',
+    anomalie: [newAnomalia()],
+    attiva: 0,
+    bloccato: false,
+    confermaRipetuti: false,
+    confermaScoperti: ''
+  };
+};
+var editorFromBlocco = function editorFromBlocco(b) {
+  return {
+    bloccoId: b.id,
+    voci: _toConsumableArray(b.seriali || []),
+    stati: _toConsumableArray(b.stato_superficie || []),
+    dovePezzi: b.dove_pezzi || '',
+    anomalie: (b.anomalie || []).map(function (a) {
+      return {
+        key: "s".concat(a.local_id),
+        localId: a.local_id,
+        testo: a.testo || '',
+        files: [],
+        existing: a.allegati || [],
+        gestita: !!a.gestita,
+        avanzamento: a.avanzamento || '',
+        autoreId: a.autore_id || null,
+        modificabile: a.modificabile !== false,
+        tutti: a.tutti !== false,
+        sel: a.tutti === false ? tokensOf(a.seriali) : [],
+        dett: dettDaServer(a.dettaglio, a.tipo_difetto_id)
+      };
+    }),
+    attiva: -1,
+    bloccato: !!b.bloccato,
+    confermaRipetuti: false,
+    confermaScoperti: ''
+  };
+};
 /* Bozza del blocco in scrittura, salvata in automatico sul server (senza gli allegati). */
-const bozzaDa = ed => ({
-  bloccoId: ed.bloccoId,
-  voci: ed.voci,
-  stati: ed.stati,
-  dovePezzi: ed.dovePezzi || '',
-  anomalie: ed.anomalie.filter(a => a.localId || testoAnomalia(a) || a.files.length || a.dett && a.dett.tipo).map(a => ({
-    localId: a.localId,
-    testo: a.testo,
-    tutti: a.tutti,
-    sel: a.sel,
-    allegati: a.files.length,
-    dett: a.dett ? {
-      ...dettPayload(a.dett),
-      tipoDifettoId: a.dett.tipoDifettoId || null
-    } : null,
-    origineId: a.origineId || null,
-    allegatiOrigine: a.allegatiOrigine || 0,
-    copiaAllegati: !!a.copiaAllegati
-  })),
-  daClona: !!ed.daClona
-});
-const bozzaPiena = bz => !!bz && ((bz.voci || []).length > 0 || (bz.stati || []).length > 0 || (bz.anomalie || []).length > 0 || !!bz.bloccoId);
+var bozzaDa = function bozzaDa(ed) {
+  return {
+    bloccoId: ed.bloccoId,
+    voci: ed.voci,
+    stati: ed.stati,
+    dovePezzi: ed.dovePezzi || '',
+    anomalie: ed.anomalie.filter(function (a) {
+      return a.localId || testoAnomalia(a) || a.files.length || a.dett && a.dett.tipo;
+    }).map(function (a) {
+      return {
+        localId: a.localId,
+        testo: a.testo,
+        tutti: a.tutti,
+        sel: a.sel,
+        allegati: a.files.length,
+        dett: a.dett ? _objectSpread(_objectSpread({}, dettPayload(a.dett)), {}, {
+          tipoDifettoId: a.dett.tipoDifettoId || null
+        }) : null,
+        origineId: a.origineId || null,
+        allegatiOrigine: a.allegatiOrigine || 0,
+        copiaAllegati: !!a.copiaAllegati
+      };
+    }),
+    daClona: !!ed.daClona
+  };
+};
+var bozzaPiena = function bozzaPiena(bz) {
+  return !!bz && ((bz.voci || []).length > 0 || (bz.stati || []).length > 0 || (bz.anomalie || []).length > 0 || !!bz.bloccoId);
+};
 // Anomalie del controllo non ancora chiuse: un controllo terminato si riapre solo se ce n'è almeno una.
-const anomalieAperte = c => (c.blocchi || []).reduce((n, b) => n + (b.anomalie || []).filter(a => !a.chiusa).length, 0);
-const editorDaBozza = (bz, blocchi) => {
-  const blocco = bz.bloccoId ? (blocchi || []).find(b => b.id === bz.bloccoId) : null;
+var anomalieAperte = function anomalieAperte(c) {
+  return (c.blocchi || []).reduce(function (n, b) {
+    return n + (b.anomalie || []).filter(function (a) {
+      return !a.chiusa;
+    }).length;
+  }, 0);
+};
+var editorDaBozza = function editorDaBozza(bz, blocchi) {
+  var blocco = bz.bloccoId ? (blocchi || []).find(function (b) {
+    return b.id === bz.bloccoId;
+  }) : null;
   if (bz.bloccoId && !blocco) return newEditor();
-  const base = blocco ? editorFromBlocco(blocco) : newEditor();
-  const daBozza = bz.anomalie || [];
-  const perId = {};
-  daBozza.forEach(a => {
+  var base = blocco ? editorFromBlocco(blocco) : newEditor();
+  var daBozza = bz.anomalie || [];
+  var perId = {};
+  daBozza.forEach(function (a) {
     if (a.localId) perId[a.localId] = a;
   });
-  const esistenti = blocco ? base.anomalie.map(a => {
-    const b = perId[a.localId];
-    return b && !a.gestita ? {
-      ...a,
+  var esistenti = blocco ? base.anomalie.map(function (a) {
+    var b = perId[a.localId];
+    return b && !a.gestita ? _objectSpread(_objectSpread({}, a), {}, {
       testo: b.testo || '',
       tutti: b.tutti !== false,
       sel: b.sel || [],
       dett: b.dett ? dettDaServer(b.dett, b.dett.tipoDifettoId) : a.dett
-    } : a;
+    }) : a;
   }) : [];
-  const nuove = daBozza.filter(a => !a.localId).map(a => ({
-    ...newAnomalia(),
-    testo: a.testo || '',
-    tutti: a.tutti !== false,
-    sel: a.sel || [],
-    dett: a.dett ? dettDaServer(a.dett, a.dett.tipoDifettoId) : emptyDett(),
-    ...(a.origineId ? {
+  var nuove = daBozza.filter(function (a) {
+    return !a.localId;
+  }).map(function (a) {
+    return _objectSpread(_objectSpread({}, newAnomalia()), {}, {
+      testo: a.testo || '',
+      tutti: a.tutti !== false,
+      sel: a.sel || [],
+      dett: a.dett ? dettDaServer(a.dett, a.dett.tipoDifettoId) : emptyDett()
+    }, a.origineId ? {
       origineId: a.origineId,
       allegatiOrigine: a.allegatiOrigine || 0,
       copiaAllegati: !!a.copiaAllegati
-    } : {})
-  }));
-  const anomalie = [...esistenti, ...nuove];
-  return {
-    ...base,
-    voci: base.bloccato ? base.voci : [...(bz.voci || [])],
-    stati: [...(bz.stati || base.stati)],
+    } : {});
+  });
+  var anomalie = [].concat(_toConsumableArray(esistenti), _toConsumableArray(nuove));
+  return _objectSpread(_objectSpread({}, base), {}, {
+    voci: base.bloccato ? base.voci : _toConsumableArray(bz.voci || []),
+    stati: _toConsumableArray(bz.stati || base.stati),
     dovePezzi: bz.dovePezzi != null ? bz.dovePezzi : base.dovePezzi || '',
     anomalie: anomalie.length ? anomalie : [newAnomalia()],
     attiva: anomalie.length ? anomalie.length - 1 : 0,
     daClona: !!bz.daClona
-  };
+  });
 };
 /* S/N del blocco senza nessuna anomalia (stessa regola di controllo_service.seriali_senza_anomalia). */
-const serialiScoperti = (tokens, anomalie) => {
-  const piene = (anomalie || []).filter(a => a.localId || a.testo.trim() || a.files.length);
-  if (tokens.length <= 1 || !piene.length || piene.some(a => a.tutti)) return [];
-  const coperti = new Set();
-  piene.forEach(a => a.sel.forEach(t => coperti.add(t.toLowerCase())));
-  return tokens.filter(t => !coperti.has(t.toLowerCase()));
+var serialiScoperti = function serialiScoperti(tokens, anomalie) {
+  var piene = (anomalie || []).filter(function (a) {
+    return a.localId || a.testo.trim() || a.files.length;
+  });
+  if (tokens.length <= 1 || !piene.length || piene.some(function (a) {
+    return a.tutti;
+  })) return [];
+  var coperti = new Set();
+  piene.forEach(function (a) {
+    return a.sel.forEach(function (t) {
+      return coperti.add(t.toLowerCase());
+    });
+  });
+  return tokens.filter(function (t) {
+    return !coperti.has(t.toLowerCase());
+  });
 };
 /* Singoli S/N -> voci, con i consecutivi in range (come seriali.comprimi_seriali). */
-const comprimiTokens = tokens => {
-  const out = [];
-  let run = null;
-  const chiudi = () => {
+var comprimiTokens = function comprimiTokens(tokens) {
+  var out = [];
+  var run = null;
+  var chiudi = function chiudi() {
     if (!run) return;
-    const da = `${run.p}${String(run.a).padStart(run.w, '0')}`;
-    out.push(run.a === run.b ? da : `${da}-${run.p}${String(run.b).padStart(run.w, '0')}`);
+    var da = "".concat(run.p).concat(String(run.a).padStart(run.w, '0'));
+    out.push(run.a === run.b ? da : "".concat(da, "-").concat(run.p).concat(String(run.b).padStart(run.w, '0')));
     run = null;
   };
-  tokens.forEach(t => {
-    const m = String(t).match(/^(.*?)(\d+)$/);
+  tokens.forEach(function (t) {
+    var m = String(t).match(/^(.*?)(\d+)$/);
     if (!m) {
       chiudi();
       out.push(t);
       return;
     }
-    const n = parseInt(m[2], 10);
+    var n = parseInt(m[2], 10);
     if (run && run.p.toLowerCase() === m[1].toLowerCase() && run.w === m[2].length && n === run.b + 1) {
       run.b = n;
       return;
@@ -2022,10 +2776,13 @@ const comprimiTokens = tokens => {
   chiudi();
   return out;
 };
-const editorDirty = ed => !!ed && (ed.bloccoId !== null || ed.voci.length > 0 || ed.stati.length > 0 || ed.anomalie.some(a => a.testo.trim() || a.files.length));
-const StatoPill = ({
-  a
-}) => {
+var editorDirty = function editorDirty(ed) {
+  return !!ed && (ed.bloccoId !== null || ed.voci.length > 0 || ed.stati.length > 0 || ed.anomalie.some(function (a) {
+    return a.testo.trim() || a.files.length;
+  }));
+};
+var StatoPill = function StatoPill(_ref44) {
+  var a = _ref44.a;
   if (a.chiusa) return /*#__PURE__*/React.createElement("span", {
     className: "pill pill-ok"
   }, "Chiusa");
@@ -2038,35 +2795,41 @@ const StatoPill = ({
 };
 
 /* Campo seriali a «chip»: Invio, virgola o spazio confermano; si incollano anche elenchi. */
-const SerialInput = ({
-  voci,
-  onChange,
-  disabled,
-  inputRef
-}) => {
-  const [text, setText] = useState('');
-  const add = parts => {
+var SerialInput = function SerialInput(_ref45) {
+  var voci = _ref45.voci,
+    onChange = _ref45.onChange,
+    disabled = _ref45.disabled,
+    inputRef = _ref45.inputRef;
+  var _useState51 = useState(''),
+    _useState52 = _slicedToArray(_useState51, 2),
+    text = _useState52[0],
+    setText = _useState52[1];
+  var add = function add(parts) {
     if (!parts.length) return;
-    const next = [...voci];
-    parts.forEach(p => {
-      const v = p.replace(/\s*-\s*/g, '-');
-      if (!next.some(x => x.toLowerCase() === v.toLowerCase())) next.push(v);
+    var next = _toConsumableArray(voci);
+    parts.forEach(function (p) {
+      var v = p.replace(/\s*-\s*/g, '-');
+      if (!next.some(function (x) {
+        return x.toLowerCase() === v.toLowerCase();
+      })) next.push(v);
     });
     onChange(next);
   };
-  const commit = () => {
-    const parts = splitSerialText(text);
+  var commit = function commit() {
+    var parts = splitSerialText(text);
     setText('');
     add(parts);
   };
   return /*#__PURE__*/React.createElement("div", {
-    className: `sn-field${disabled ? ' is-disabled' : ''}`,
-    onClick: () => inputRef && inputRef.current && inputRef.current.focus()
-  }, voci.map(v => {
-    const p = parseVoce(v);
+    className: "sn-field".concat(disabled ? ' is-disabled' : ''),
+    onClick: function onClick() {
+      return inputRef && inputRef.current && inputRef.current.focus();
+    }
+  }, voci.map(function (v) {
+    var p = parseVoce(v);
     return /*#__PURE__*/React.createElement("span", {
       key: v,
-      className: `sn-chip${p && p.range ? ' is-range' : ''}`
+      className: "sn-chip".concat(p && p.range ? ' is-range' : '')
     }, p && p.range ? /*#__PURE__*/React.createElement(React.Fragment, null, p.da, /*#__PURE__*/React.createElement("span", {
       className: "sn-chip__arrow"
     }, "\u2192"), p.a, /*#__PURE__*/React.createElement("span", {
@@ -2074,10 +2837,12 @@ const SerialInput = ({
     }, p.tokens.length, " pz")) : v, !disabled && /*#__PURE__*/React.createElement("button", {
       type: "button",
       className: "sn-chip__x",
-      "aria-label": `Rimuovi ${v}`,
-      onClick: e => {
+      "aria-label": "Rimuovi ".concat(v),
+      onClick: function onClick(e) {
         e.stopPropagation();
-        onChange(voci.filter(x => x !== v));
+        onChange(voci.filter(function (x) {
+          return x !== v;
+        }));
       }
     }, "\xD7"));
   }), !disabled && /*#__PURE__*/React.createElement("input", {
@@ -2086,8 +2851,10 @@ const SerialInput = ({
     type: "text",
     value: text,
     placeholder: voci.length ? 'Aggiungi altri seriali…' : 'Es. LCN00001 · LCN00005-LCN00010 · più seriali separati da virgola',
-    onChange: e => setText(e.target.value),
-    onKeyDown: e => {
+    onChange: function onChange(e) {
+      return setText(e.target.value);
+    },
+    onKeyDown: function onKeyDown(e) {
       if (e.key === 'Enter' || e.key === ',' || e.key === ';' || e.key === ' ' && !/-\s*$/.test(text)) {
         if (text.trim()) {
           e.preventDefault();
@@ -2098,8 +2865,8 @@ const SerialInput = ({
       }
     },
     onBlur: commit,
-    onPaste: e => {
-      const t = e.clipboardData ? e.clipboardData.getData('text') : '';
+    onPaste: function onPaste(e) {
+      var t = e.clipboardData ? e.clipboardData.getData('text') : '';
       if (t && /[\s,;]/.test(t.trim())) {
         e.preventDefault();
         add(splitSerialText(t));
@@ -2107,28 +2874,42 @@ const SerialInput = ({
     }
   }));
 };
-let ORDINI_CACHE = null;
+var ORDINI_CACHE = null;
 /* Cambio OP dalla pagina di inserimento: si clicca su OP o P/N in alto. */
-const CambiaOpPanel = ({
-  opAttuale,
-  nSalvate,
-  busy,
-  err,
-  onScegli,
-  onCancel
-}) => {
-  const [ordini, setOrdini] = useState(ORDINI_CACHE || []);
-  const [q, setQ] = useState('');
-  const [sel, setSel] = useState(null);
-  useEffect(() => {
+var CambiaOpPanel = function CambiaOpPanel(_ref46) {
+  var opAttuale = _ref46.opAttuale,
+    nSalvate = _ref46.nSalvate,
+    busy = _ref46.busy,
+    err = _ref46.err,
+    onScegli = _ref46.onScegli,
+    onCancel = _ref46.onCancel;
+  var _useState53 = useState(ORDINI_CACHE || []),
+    _useState54 = _slicedToArray(_useState53, 2),
+    ordini = _useState54[0],
+    setOrdini = _useState54[1];
+  var _useState55 = useState(''),
+    _useState56 = _slicedToArray(_useState55, 2),
+    q = _useState56[0],
+    setQ = _useState56[1];
+  var _useState57 = useState(null),
+    _useState58 = _slicedToArray(_useState57, 2),
+    sel = _useState58[0],
+    setSel = _useState58[1];
+  useEffect(function () {
     if (ORDINI_CACHE) return;
-    getJson(API.db_ordini, 'Elenco OP').then(d => {
+    getJson(API.db_ordini, 'Elenco OP').then(function (d) {
       ORDINI_CACHE = Array.isArray(d) ? d : [];
       setOrdini(ORDINI_CACHE);
-    }).catch(() => {});
+    })["catch"](function () {});
   }, []);
-  const t = q.trim().toLowerCase();
-  const lista = ordini.filter(o => String(o.id || '') !== String(opAttuale || '')).filter(o => !t || [o.id, o.pn, o.capo, o.car].some(v => String(v || '').toLowerCase().includes(t))).slice(0, 30);
+  var t = q.trim().toLowerCase();
+  var lista = ordini.filter(function (o) {
+    return String(o.id || '') !== String(opAttuale || '');
+  }).filter(function (o) {
+    return !t || [o.id, o.pn, o.capo, o.car].some(function (v) {
+      return String(v || '').toLowerCase().includes(t);
+    });
+  }).slice(0, 30);
   return /*#__PURE__*/React.createElement("div", {
     className: "cambia-op"
   }, /*#__PURE__*/React.createElement("div", {
@@ -2139,23 +2920,30 @@ const CambiaOpPanel = ({
     value: q,
     disabled: busy,
     placeholder: "Cerca per OP, P/N, capocommessa o CAR\u2026",
-    onChange: e => {
+    onChange: function onChange(e) {
       setQ(e.target.value);
       setSel(null);
     }
   }), /*#__PURE__*/React.createElement("div", {
     className: "cambia-op__list"
-  }, !ordini.length && /*#__PURE__*/React.createElement("small", null, "Caricamento degli OP\u2026"), ordini.length > 0 && !lista.length && /*#__PURE__*/React.createElement("small", null, "Nessun OP trovato."), lista.map(o => /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    key: o.item_id ?? o.id,
-    className: `cambia-op__row${sel && sel.id === o.id ? ' is-sel' : ''}`,
-    disabled: busy,
-    onClick: () => setSel(o)
-  }, /*#__PURE__*/React.createElement("strong", null, o.id), /*#__PURE__*/React.createElement("span", null, "P/N ", o.pn || '—'), /*#__PURE__*/React.createElement("small", null, [o.capo, o.car].filter(v => v && v !== '—').join(' · '))))), err && /*#__PURE__*/React.createElement("div", {
+  }, !ordini.length && /*#__PURE__*/React.createElement("small", null, "Caricamento degli OP\u2026"), ordini.length > 0 && !lista.length && /*#__PURE__*/React.createElement("small", null, "Nessun OP trovato."), lista.map(function (o) {
+    var _o$item_id;
+    return /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      key: (_o$item_id = o.item_id) !== null && _o$item_id !== void 0 ? _o$item_id : o.id,
+      className: "cambia-op__row".concat(sel && sel.id === o.id ? ' is-sel' : ''),
+      disabled: busy,
+      onClick: function onClick() {
+        return setSel(o);
+      }
+    }, /*#__PURE__*/React.createElement("strong", null, o.id), /*#__PURE__*/React.createElement("span", null, "P/N ", o.pn || '—'), /*#__PURE__*/React.createElement("small", null, [o.capo, o.car].filter(function (v) {
+      return v && v !== '—';
+    }).join(' · ')));
+  })), err && /*#__PURE__*/React.createElement("div", {
     className: "error-msg"
   }, err), /*#__PURE__*/React.createElement("div", {
     className: "cambia-op__foot"
-  }, /*#__PURE__*/React.createElement("span", null, nSalvate ? `${nSalvate === 1 ? "L'anomalia già salvata passa" : `Le ${nSalvate} anomalie già salvate passano`} all'OP scelto (solo se nessuna è stata ancora gestita); il blocco che stai scrivendo resta com'è.` : 'Il controllo prosegue sull’OP scelto; quello che stai scrivendo resta com’è.'), /*#__PURE__*/React.createElement("button", {
+  }, /*#__PURE__*/React.createElement("span", null, nSalvate ? "".concat(nSalvate === 1 ? "L'anomalia già salvata passa" : "Le ".concat(nSalvate, " anomalie gi\xE0 salvate passano"), " all'OP scelto (solo se nessuna \xE8 stata ancora gestita); il blocco che stai scrivendo resta com'\xE8.") : 'Il controllo prosegue sull’OP scelto; quello che stai scrivendo resta com’è.'), /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "btn-secondary",
     disabled: busy,
@@ -2164,65 +2952,115 @@ const CambiaOpPanel = ({
     type: "button",
     className: "btn-primary",
     disabled: busy || !sel,
-    onClick: () => onScegli(sel)
-  }, busy ? 'Sposto…' : sel ? `Passa a ${sel.id}` : 'Scegli un OP')));
+    onClick: function onClick() {
+      return onScegli(sel);
+    }
+  }, busy ? 'Sposto…' : sel ? "Passa a ".concat(sel.id) : 'Scegli un OP')));
 };
 
 /* «Taglia»: sposta un'anomalia salvata su un altro S/N (stesso OP o un altro OP). */
-const TagliaPanel = ({
-  anomalia,
-  opCorrente,
-  onDone,
-  onCancel
-}) => {
-  const [opId, setOpId] = useState(opCorrente || '');
-  const [sn, setSn] = useState('');
-  const [ordini, setOrdini] = useState(ORDINI_CACHE || []);
-  const [seriali, setSeriali] = useState([]);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  useEffect(() => {
+var TagliaPanel = function TagliaPanel(_ref47) {
+  var anomalia = _ref47.anomalia,
+    opCorrente = _ref47.opCorrente,
+    onDone = _ref47.onDone,
+    onCancel = _ref47.onCancel;
+  var _useState59 = useState(opCorrente || ''),
+    _useState60 = _slicedToArray(_useState59, 2),
+    opId = _useState60[0],
+    setOpId = _useState60[1];
+  var _useState61 = useState(''),
+    _useState62 = _slicedToArray(_useState61, 2),
+    sn = _useState62[0],
+    setSn = _useState62[1];
+  var _useState63 = useState(ORDINI_CACHE || []),
+    _useState64 = _slicedToArray(_useState63, 2),
+    ordini = _useState64[0],
+    setOrdini = _useState64[1];
+  var _useState65 = useState([]),
+    _useState66 = _slicedToArray(_useState65, 2),
+    seriali = _useState66[0],
+    setSeriali = _useState66[1];
+  var _useState67 = useState(false),
+    _useState68 = _slicedToArray(_useState67, 2),
+    busy = _useState68[0],
+    setBusy = _useState68[1];
+  var _useState69 = useState(''),
+    _useState70 = _slicedToArray(_useState69, 2),
+    err = _useState70[0],
+    setErr = _useState70[1];
+  useEffect(function () {
     if (ORDINI_CACHE) return;
-    getJson(API.db_ordini, 'Elenco OP').then(d => {
+    getJson(API.db_ordini, 'Elenco OP').then(function (d) {
       ORDINI_CACHE = Array.isArray(d) ? d : [];
       setOrdini(ORDINI_CACHE);
-    }).catch(() => {});
+    })["catch"](function () {});
   }, []);
-  useEffect(() => {
-    const op = opId.trim();
+  useEffect(function () {
+    var op = opId.trim();
     setSeriali([]);
     if (!op) return undefined;
-    const t = setTimeout(() => {
-      getJson(`${API.seriali_op}?op_id=${encodeURIComponent(op)}`, 'Seriali OP').then(d => setSeriali(Array.isArray(d.seriali) ? d.seriali : [])).catch(() => {});
+    var t = setTimeout(function () {
+      getJson("".concat(API.seriali_op, "?op_id=").concat(encodeURIComponent(op)), 'Seriali OP').then(function (d) {
+        return setSeriali(Array.isArray(d.seriali) ? d.seriali : []);
+      })["catch"](function () {});
     }, 300);
-    return () => clearTimeout(t);
+    return function () {
+      return clearTimeout(t);
+    };
   }, [opId]);
-  const altroOp = opId.trim().toLowerCase() !== String(opCorrente || '').toLowerCase();
-  const conferma = async () => {
-    if (!opId.trim()) {
-      setErr('Indica l’OP.');
-      return;
-    }
-    if (!sn.trim()) {
-      setErr('Indica il S/N di destinazione.');
-      return;
-    }
-    const sel = ordini.find(o => String(o.id || '').toLowerCase() === opId.trim().toLowerCase());
-    setBusy(true);
-    setErr('');
-    try {
-      const j = await postJson(API.sposta, {
-        local_id: anomalia.localId,
-        op_id: opId.trim(),
-        op_item_id: sel ? sel.item_id : null,
-        seriali: splitSerialText(sn)
-      }, 'Taglia');
-      onDone(j);
-    } catch (e) {
-      setErr(e.message);
-      setBusy(false);
-    }
-  };
+  var altroOp = opId.trim().toLowerCase() !== String(opCorrente || '').toLowerCase();
+  var conferma = /*#__PURE__*/function () {
+    var _ref48 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee10() {
+      var sel, j, _t9;
+      return _regenerator().w(function (_context10) {
+        while (1) switch (_context10.p = _context10.n) {
+          case 0:
+            if (opId.trim()) {
+              _context10.n = 1;
+              break;
+            }
+            setErr('Indica l’OP.');
+            return _context10.a(2);
+          case 1:
+            if (sn.trim()) {
+              _context10.n = 2;
+              break;
+            }
+            setErr('Indica il S/N di destinazione.');
+            return _context10.a(2);
+          case 2:
+            sel = ordini.find(function (o) {
+              return String(o.id || '').toLowerCase() === opId.trim().toLowerCase();
+            });
+            setBusy(true);
+            setErr('');
+            _context10.p = 3;
+            _context10.n = 4;
+            return postJson(API.sposta, {
+              local_id: anomalia.localId,
+              op_id: opId.trim(),
+              op_item_id: sel ? sel.item_id : null,
+              seriali: splitSerialText(sn)
+            }, 'Taglia');
+          case 4:
+            j = _context10.v;
+            onDone(j);
+            _context10.n = 6;
+            break;
+          case 5:
+            _context10.p = 5;
+            _t9 = _context10.v;
+            setErr(_t9.message);
+            setBusy(false);
+          case 6:
+            return _context10.a(2);
+        }
+      }, _callee10, null, [[3, 5]]);
+    }));
+    return function conferma() {
+      return _ref48.apply(this, arguments);
+    };
+  }();
   return /*#__PURE__*/React.createElement("div", {
     className: "anom-taglia"
   }, /*#__PURE__*/React.createElement("div", {
@@ -2234,22 +3072,29 @@ const TagliaPanel = ({
     list: "taglia-op",
     value: opId,
     disabled: busy,
-    onChange: e => setOpId(e.target.value),
+    onChange: function onChange(e) {
+      return setOpId(e.target.value);
+    },
     placeholder: "Stesso OP o un altro"
   }), /*#__PURE__*/React.createElement("datalist", {
     id: "taglia-op"
-  }, ordini.slice(0, 500).map(o => /*#__PURE__*/React.createElement("option", {
-    key: o.item_id ?? o.id,
-    value: o.id
-  })))), /*#__PURE__*/React.createElement("label", null, "S/N di destinazione", /*#__PURE__*/React.createElement("input", {
+  }, ordini.slice(0, 500).map(function (o) {
+    var _o$item_id2;
+    return /*#__PURE__*/React.createElement("option", {
+      key: (_o$item_id2 = o.item_id) !== null && _o$item_id2 !== void 0 ? _o$item_id2 : o.id,
+      value: o.id
+    });
+  }))), /*#__PURE__*/React.createElement("label", null, "S/N di destinazione", /*#__PURE__*/React.createElement("input", {
     className: "text-input",
     list: "taglia-sn",
     value: sn,
     disabled: busy,
     autoFocus: true,
-    onChange: e => setSn(e.target.value),
+    onChange: function onChange(e) {
+      return setSn(e.target.value);
+    },
     placeholder: "Es. LCN00012 o LCN00012-LCN00015",
-    onKeyDown: e => {
+    onKeyDown: function onKeyDown(e) {
       if (e.key === 'Enter') {
         e.preventDefault();
         conferma();
@@ -2257,10 +3102,12 @@ const TagliaPanel = ({
     }
   }), /*#__PURE__*/React.createElement("datalist", {
     id: "taglia-sn"
-  }, seriali.slice(0, 500).map(s => /*#__PURE__*/React.createElement("option", {
-    key: s,
-    value: s
-  }))))), err && /*#__PURE__*/React.createElement("div", {
+  }, seriali.slice(0, 500).map(function (s) {
+    return /*#__PURE__*/React.createElement("option", {
+      key: s,
+      value: s
+    });
+  })))), err && /*#__PURE__*/React.createElement("div", {
     className: "error-msg",
     role: "alert"
   }, err), /*#__PURE__*/React.createElement("div", {
@@ -2279,26 +3126,40 @@ const TagliaPanel = ({
 };
 
 /* Allegati di una anomalia: trascina, sfoglia o incolla (Ctrl+V) dagli appunti. */
-const AttachmentZone = ({
-  files,
-  existing,
-  onAdd,
-  onRemove,
-  disabled
-}) => {
-  const [over, setOver] = useState(false);
-  const inputRef = useRef(null);
-  const previews = React.useMemo(() => files.map(f => isImageFile(f) ? URL.createObjectURL(f) : ''), [files]);
-  useEffect(() => () => previews.forEach(u => u && URL.revokeObjectURL(u)), [previews]);
+var AttachmentZone = function AttachmentZone(_ref49) {
+  var files = _ref49.files,
+    existing = _ref49.existing,
+    onAdd = _ref49.onAdd,
+    onRemove = _ref49.onRemove,
+    disabled = _ref49.disabled;
+  var _useState71 = useState(false),
+    _useState72 = _slicedToArray(_useState71, 2),
+    over = _useState72[0],
+    setOver = _useState72[1];
+  var inputRef = useRef(null);
+  var previews = React.useMemo(function () {
+    return files.map(function (f) {
+      return isImageFile(f) ? URL.createObjectURL(f) : '';
+    });
+  }, [files]);
+  useEffect(function () {
+    return function () {
+      return previews.forEach(function (u) {
+        return u && URL.revokeObjectURL(u);
+      });
+    };
+  }, [previews]);
   return /*#__PURE__*/React.createElement("div", {
-    className: `drop-zone${over ? ' is-over' : ''}${disabled ? ' is-disabled' : ''}`,
-    onDragOver: e => {
+    className: "drop-zone".concat(over ? ' is-over' : '').concat(disabled ? ' is-disabled' : ''),
+    onDragOver: function onDragOver(e) {
       if (disabled) return;
       e.preventDefault();
       setOver(true);
     },
-    onDragLeave: () => setOver(false),
-    onDrop: e => {
+    onDragLeave: function onDragLeave() {
+      return setOver(false);
+    },
+    onDrop: function onDrop(e) {
       if (disabled) return;
       e.preventDefault();
       setOver(false);
@@ -2310,8 +3171,8 @@ const AttachmentZone = ({
     multiple: true,
     hidden: true,
     accept: ".jpg,.jpeg,.png,.gif,.bmp,.webp,.pdf,.doc,.docx,.xls,.xlsx,.xlsm,.csv",
-    onChange: e => {
-      const sel = Array.from(e.target.files || []);
+    onChange: function onChange(e) {
+      var sel = Array.from(e.target.files || []);
       e.target.value = '';
       onAdd(sel);
     }
@@ -2339,44 +3200,54 @@ const AttachmentZone = ({
   })), /*#__PURE__*/React.createElement("span", null, "Trascina qui foto e documenti, ", /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "link-btn",
-    onClick: () => inputRef.current && inputRef.current.click()
+    onClick: function onClick() {
+      return inputRef.current && inputRef.current.click();
+    }
   }, "sfoglia"), " oppure incolla con ", /*#__PURE__*/React.createElement("kbd", null, "Ctrl"), "+", /*#__PURE__*/React.createElement("kbd", null, "V"))), (existing.length > 0 || files.length > 0) && /*#__PURE__*/React.createElement("div", {
     className: "thumbs"
-  }, existing.map(f => /*#__PURE__*/React.createElement("div", {
-    key: f.file_id,
-    className: "thumb is-saved",
-    title: `${f.name} · già caricato`
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "thumb__ext"
-  }, fileExt(f.name).replace('.', '').toUpperCase() || 'FILE'), /*#__PURE__*/React.createElement("span", {
-    className: "thumb__name"
-  }, f.name))), files.map((f, i) => /*#__PURE__*/React.createElement("div", {
-    key: `${f.name}-${f.size}-${i}`,
-    className: "thumb",
-    title: `${f.name} · ${formatBytes(f.size)}`
-  }, previews[i] ? /*#__PURE__*/React.createElement("img", {
-    src: previews[i],
-    alt: ""
-  }) : /*#__PURE__*/React.createElement("span", {
-    className: "thumb__ext"
-  }, fileExt(f.name).replace('.', '').toUpperCase() || 'FILE'), /*#__PURE__*/React.createElement("span", {
-    className: "thumb__name"
-  }, f.name), !disabled && /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    className: "thumb__x",
-    "aria-label": `Rimuovi ${f.name}`,
-    onClick: () => onRemove(i)
-  }, "\xD7")))));
+  }, existing.map(function (f) {
+    return /*#__PURE__*/React.createElement("div", {
+      key: f.file_id,
+      className: "thumb is-saved",
+      title: "".concat(f.name, " \xB7 gi\xE0 caricato")
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "thumb__ext"
+    }, fileExt(f.name).replace('.', '').toUpperCase() || 'FILE'), /*#__PURE__*/React.createElement("span", {
+      className: "thumb__name"
+    }, f.name));
+  }), files.map(function (f, i) {
+    return /*#__PURE__*/React.createElement("div", {
+      key: "".concat(f.name, "-").concat(f.size, "-").concat(i),
+      className: "thumb",
+      title: "".concat(f.name, " \xB7 ").concat(formatBytes(f.size))
+    }, previews[i] ? /*#__PURE__*/React.createElement("img", {
+      src: previews[i],
+      alt: ""
+    }) : /*#__PURE__*/React.createElement("span", {
+      className: "thumb__ext"
+    }, fileExt(f.name).replace('.', '').toUpperCase() || 'FILE'), /*#__PURE__*/React.createElement("span", {
+      className: "thumb__name"
+    }, f.name), !disabled && /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: "thumb__x",
+      "aria-label": "Rimuovi ".concat(f.name),
+      onClick: function onClick() {
+        return onRemove(i);
+      }
+    }, "\xD7"));
+  })));
 };
 
 /* Blocco già salvato: sola lettura, compatto. */
-const BloccoCongelato = ({
-  b,
-  index,
-  onEdit,
-  canEdit
-}) => {
-  const [open, setOpen] = useState(false);
+var BloccoCongelato = function BloccoCongelato(_ref50) {
+  var b = _ref50.b,
+    index = _ref50.index,
+    onEdit = _ref50.onEdit,
+    canEdit = _ref50.canEdit;
+  var _useState73 = useState(false),
+    _useState74 = _slicedToArray(_useState73, 2),
+    open = _useState74[0],
+    setOpen = _useState74[1];
   return /*#__PURE__*/React.createElement("div", {
     className: "blk is-frozen"
   }, /*#__PURE__*/React.createElement("div", {
@@ -2389,13 +3260,15 @@ const BloccoCongelato = ({
     className: "blk-sn"
   }, b.seriale_label), /*#__PURE__*/React.createElement("div", {
     className: "blk-meta"
-  }, "Fase ", b.fase, " \xB7 ", tokensOf(b.seriali).length, " pezz", tokensOf(b.seriali).length === 1 ? 'o' : 'i', " \xB7 ", b.anomalie.length, " anomali", b.anomalie.length === 1 ? 'a' : 'e', b.creato_da ? ` · di ${b.creato_da}` : '', b.stato_superficie.map(s => /*#__PURE__*/React.createElement("span", {
-    key: s,
-    className: "pill pill-sup",
-    style: {
-      marginLeft: 6
-    }
-  }, s)))), /*#__PURE__*/React.createElement("span", {
+  }, "Fase ", b.fase, " \xB7 ", tokensOf(b.seriali).length, " pezz", tokensOf(b.seriali).length === 1 ? 'o' : 'i', " \xB7 ", b.anomalie.length, " anomali", b.anomalie.length === 1 ? 'a' : 'e', b.creato_da ? " \xB7 di ".concat(b.creato_da) : '', b.stato_superficie.map(function (s) {
+    return /*#__PURE__*/React.createElement("span", {
+      key: s,
+      className: "pill pill-sup",
+      style: {
+        marginLeft: 6
+      }
+    }, s);
+  }))), /*#__PURE__*/React.createElement("span", {
     className: "blk-lock",
     title: "Blocco salvato"
   }, /*#__PURE__*/React.createElement("svg", {
@@ -2418,28 +3291,32 @@ const BloccoCongelato = ({
     d: "M7 11V7a5 5 0 0 1 10 0v4"
   })), "Salvato")), /*#__PURE__*/React.createElement("ol", {
     className: "blk-list"
-  }, b.anomalie.map((a, i) => /*#__PURE__*/React.createElement("li", {
-    key: a.local_id,
-    className: "blk-item"
-  }, /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    className: "blk-item__btn",
-    onClick: () => setOpen(open === a.local_id ? false : a.local_id),
-    "aria-expanded": open === a.local_id
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "blk-item__n"
-  }, i + 1), /*#__PURE__*/React.createElement("span", {
-    className: `blk-item__txt${open === a.local_id ? ' is-open' : ''}`
-  }, a.testo), a.tutti === false && /*#__PURE__*/React.createElement("span", {
-    className: "pill pill-parz",
-    title: `Solo sui S/N: ${a.seriale_label}`
-  }, "Solo ", a.seriale_label), a.allegati.length > 0 && /*#__PURE__*/React.createElement("span", {
-    className: "blk-item__att"
-  }, "\uD83D\uDCCE ", a.allegati.length), /*#__PURE__*/React.createElement(StatoPill, {
-    a: a
-  })), open === a.local_id && a.note_capocommessa && /*#__PURE__*/React.createElement("div", {
-    className: "blk-item__note"
-  }, /*#__PURE__*/React.createElement("strong", null, "Capocommessa:"), " ", a.note_capocommessa)))), (b.seriali_scoperti || []).length > 0 && /*#__PURE__*/React.createElement("div", {
+  }, b.anomalie.map(function (a, i) {
+    return /*#__PURE__*/React.createElement("li", {
+      key: a.local_id,
+      className: "blk-item"
+    }, /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: "blk-item__btn",
+      onClick: function onClick() {
+        return setOpen(open === a.local_id ? false : a.local_id);
+      },
+      "aria-expanded": open === a.local_id
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "blk-item__n"
+    }, i + 1), /*#__PURE__*/React.createElement("span", {
+      className: "blk-item__txt".concat(open === a.local_id ? ' is-open' : '')
+    }, a.testo), a.tutti === false && /*#__PURE__*/React.createElement("span", {
+      className: "pill pill-parz",
+      title: "Solo sui S/N: ".concat(a.seriale_label)
+    }, "Solo ", a.seriale_label), a.allegati.length > 0 && /*#__PURE__*/React.createElement("span", {
+      className: "blk-item__att"
+    }, "\uD83D\uDCCE ", a.allegati.length), /*#__PURE__*/React.createElement(StatoPill, {
+      a: a
+    })), open === a.local_id && a.note_capocommessa && /*#__PURE__*/React.createElement("div", {
+      className: "blk-item__note"
+    }, /*#__PURE__*/React.createElement("strong", null, "Capocommessa:"), " ", a.note_capocommessa));
+  })), (b.seriali_scoperti || []).length > 0 && /*#__PURE__*/React.createElement("div", {
     className: "sn-warn"
   }, "\u26A0 S/N senza anomalia: ", comprimiTokens(b.seriali_scoperti).join(', ')), canEdit && /*#__PURE__*/React.createElement("div", {
     className: "blk-foot"
@@ -2451,110 +3328,149 @@ const BloccoCongelato = ({
 };
 
 /* S/N presenti in più blocchi dello stesso controllo. */
-const serialiMultiBlocco = blocchi => {
-  const map = {};
-  (blocchi || []).forEach((b, i) => tokensOf(b.seriali).forEach(t => {
-    const k = t.toLowerCase();
-    (map[k] = map[k] || {
-      token: t,
-      blocchi: []
-    }).blocchi.push(i + 1);
-  }));
-  return Object.values(map).filter(x => x.blocchi.length > 1);
+var serialiMultiBlocco = function serialiMultiBlocco(blocchi) {
+  var map = {};
+  (blocchi || []).forEach(function (b, i) {
+    return tokensOf(b.seriali).forEach(function (t) {
+      var k = t.toLowerCase();
+      (map[k] = map[k] || {
+        token: t,
+        blocchi: []
+      }).blocchi.push(i + 1);
+    });
+  });
+  return Object.values(map).filter(function (x) {
+    return x.blocchi.length > 1;
+  });
 };
 
 /* Riepilogo del controllo: prima di terminare (da confermare) e dopo (da stampare). */
 /* Destinatari della mail: capocommessa/CAR risolti dall'OP + persone aggiunte in copia.
    Si aggiungono solo persone dell'anagrafica (ricerca per nome o email): il server
    rifiuta gli indirizzi non collegati a nessuno, perché la mail porta il link di decisione. */
-const DestinatariMail = ({
-  destinatari,
-  extra,
-  onChange,
-  disabled,
-  compact
-}) => {
-  const [aperto, setAperto] = useState(false); // false | 'persona' | 'capo'
-  const [capi, setCapi] = useState(null);
-  const [q, setQ] = useState('');
-  const [sug, setSug] = useState([]);
-  const [hi, setHi] = useState(0);
-  const [msg, setMsg] = useState('');
-  const lista = extra || [];
-  const gia = new Set([destinatari && destinatari.to_email, destinatari && destinatari.cc_email, ...lista.map(d => d.email)].filter(Boolean).map(e => e.toLowerCase()));
-  useEffect(() => {
+var DestinatariMail = function DestinatariMail(_ref51) {
+  var destinatari = _ref51.destinatari,
+    extra = _ref51.extra,
+    onChange = _ref51.onChange,
+    disabled = _ref51.disabled,
+    compact = _ref51.compact;
+  var _useState75 = useState(false),
+    _useState76 = _slicedToArray(_useState75, 2),
+    aperto = _useState76[0],
+    setAperto = _useState76[1]; // false | 'persona' | 'capo'
+  var _useState77 = useState(null),
+    _useState78 = _slicedToArray(_useState77, 2),
+    capi = _useState78[0],
+    setCapi = _useState78[1];
+  var _useState79 = useState(''),
+    _useState80 = _slicedToArray(_useState79, 2),
+    q = _useState80[0],
+    setQ = _useState80[1];
+  var _useState81 = useState([]),
+    _useState82 = _slicedToArray(_useState81, 2),
+    sug = _useState82[0],
+    setSug = _useState82[1];
+  var _useState83 = useState(0),
+    _useState84 = _slicedToArray(_useState83, 2),
+    hi = _useState84[0],
+    setHi = _useState84[1];
+  var _useState85 = useState(''),
+    _useState86 = _slicedToArray(_useState85, 2),
+    msg = _useState86[0],
+    setMsg = _useState86[1];
+  var lista = extra || [];
+  var gia = new Set([destinatari && destinatari.to_email, destinatari && destinatari.cc_email].concat(_toConsumableArray(lista.map(function (d) {
+    return d.email;
+  }))).filter(Boolean).map(function (e) {
+    return e.toLowerCase();
+  }));
+  useEffect(function () {
     if (aperto !== 'capo' || capi) return undefined;
-    let alive = true;
-    getJson(`${API.controllo_persone}?ruolo=capocommessa`, 'Capicommessa').then(j => alive && setCapi(j.results || [])).catch(e => {
+    var alive = true;
+    getJson("".concat(API.controllo_persone, "?ruolo=capocommessa"), 'Capicommessa').then(function (j) {
+      return alive && setCapi(j.results || []);
+    })["catch"](function (e) {
       if (alive) {
         setCapi([]);
         setMsg(e.message);
       }
     });
-    return () => {
+    return function () {
       alive = false;
     };
   }, [aperto]);
-  useEffect(() => {
+  useEffect(function () {
     if (aperto !== 'capo') return;
-    const t = q.trim().toLowerCase();
-    setSug((capi || []).filter(p => !gia.has(p.email.toLowerCase()) && (!t || p.nome.toLowerCase().includes(t) || p.email.toLowerCase().includes(t))));
+    var t = q.trim().toLowerCase();
+    setSug((capi || []).filter(function (p) {
+      return !gia.has(p.email.toLowerCase()) && (!t || p.nome.toLowerCase().includes(t) || p.email.toLowerCase().includes(t));
+    }));
     setHi(0);
   }, [aperto, capi, q, extra]);
-  useEffect(() => {
+  useEffect(function () {
     if (aperto !== 'persona') return undefined;
-    const testo = q.trim();
+    var testo = q.trim();
     if (testo.length < 2) {
       setSug([]);
       return undefined;
     }
-    let alive = true;
-    const t = setTimeout(() => {
-      getJson(`${API.controllo_persone}?q=${encodeURIComponent(testo)}`, 'Ricerca persone').then(j => {
+    var alive = true;
+    var t = setTimeout(function () {
+      getJson("".concat(API.controllo_persone, "?q=").concat(encodeURIComponent(testo)), 'Ricerca persone').then(function (j) {
         if (!alive) return;
-        setSug((j.results || []).filter(p => !gia.has(p.email.toLowerCase())));
+        setSug((j.results || []).filter(function (p) {
+          return !gia.has(p.email.toLowerCase());
+        }));
         setHi(0);
         setMsg('');
-      }).catch(e => alive && setMsg(e.message));
+      })["catch"](function (e) {
+        return alive && setMsg(e.message);
+      });
     }, 220);
-    return () => {
+    return function () {
       alive = false;
       clearTimeout(t);
     };
   }, [q, aperto]);
-  const chiudi = () => {
+  var chiudi = function chiudi() {
     setAperto(false);
     setQ('');
     setSug([]);
     setMsg('');
   };
-  const aggiungi = p => {
+  var aggiungi = function aggiungi(p) {
     if (!p || gia.has(p.email.toLowerCase())) return;
-    onChange([...lista, {
+    onChange([].concat(_toConsumableArray(lista), [{
       email: p.email,
       nome: p.nome
-    }]);
+    }]));
     chiudi();
   };
-  const onKey = e => {
+  var onKey = function onKey(e) {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setHi(h => Math.min(h + 1, sug.length - 1));
+      setHi(function (h) {
+        return Math.min(h + 1, sug.length - 1);
+      });
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setHi(h => Math.max(h - 1, 0));
+      setHi(function (h) {
+        return Math.max(h - 1, 0);
+      });
     } else if (e.key === 'Escape') chiudi();else if (e.key === 'Enter') {
       e.preventDefault();
       if (sug[hi]) aggiungi(sug[hi]);else if (aperto === 'persona' && q.includes('@')) setMsg('Nessuna persona in anagrafica con questo indirizzo: si possono aggiungere solo persone collegate a un utente.');
     }
   };
-  const chip = (nome, email, key) => /*#__PURE__*/React.createElement("span", {
-    key: key,
-    className: "dest-chip",
-    title: email
-  }, nome);
+  var chip = function chip(nome, email, key) {
+    return /*#__PURE__*/React.createElement("span", {
+      key: key,
+      className: "dest-chip",
+      title: email
+    }, nome);
+  };
   return /*#__PURE__*/React.createElement("div", {
-    className: `dest-mail${compact ? ' dest-mail--compact' : ''}`,
+    className: "dest-mail".concat(compact ? ' dest-mail--compact' : ''),
     "aria-label": "Destinatari della mail"
   }, /*#__PURE__*/React.createElement("div", {
     className: "dest-mail__row"
@@ -2566,37 +3482,51 @@ const DestinatariMail = ({
     className: "dest-mail__row"
   }, /*#__PURE__*/React.createElement("span", {
     className: "dest-mail__lbl"
-  }, "In copia"), destinatari && destinatari.cc && chip(destinatari.cc, destinatari.cc_email), lista.map(d => /*#__PURE__*/React.createElement("span", {
-    key: d.email,
-    className: "dest-chip is-extra",
-    title: d.email
-  }, d.nome || d.email, /*#__PURE__*/React.createElement("small", null, d.email), !disabled && /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    "aria-label": `Togli ${d.nome || d.email}`,
-    onClick: () => onChange(lista.filter(x => x.email !== d.email))
-  }, "\xD7"))), !(destinatari && destinatari.cc) && !lista.length && /*#__PURE__*/React.createElement("span", {
+  }, "In copia"), destinatari && destinatari.cc && chip(destinatari.cc, destinatari.cc_email), lista.map(function (d) {
+    return /*#__PURE__*/React.createElement("span", {
+      key: d.email,
+      className: "dest-chip is-extra",
+      title: d.email
+    }, d.nome || d.email, /*#__PURE__*/React.createElement("small", null, d.email), !disabled && /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      "aria-label": "Togli ".concat(d.nome || d.email),
+      onClick: function onClick() {
+        return onChange(lista.filter(function (x) {
+          return x.email !== d.email;
+        }));
+      }
+    }, "\xD7"));
+  }), !(destinatari && destinatari.cc) && !lista.length && /*#__PURE__*/React.createElement("span", {
     className: "field-hint"
   }, "nessuno"), !disabled && !aperto && lista.length < 10 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "link-btn",
-    onClick: () => setAperto('capo')
+    onClick: function onClick() {
+      return setAperto('capo');
+    }
   }, "+ Aggiungi altro capocommessa"), /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "link-btn",
-    onClick: () => setAperto('persona')
+    onClick: function onClick() {
+      return setAperto('persona');
+    }
   }, "+ Aggiungi persona"))), destinatari && (destinatari.riepilogo || []).length > 0 && /*#__PURE__*/React.createElement("div", {
     className: "dest-mail__row",
     title: "Lista \xABRiepilogo modifiche\xBB di Configurazione \u2192 Notifiche"
   }, /*#__PURE__*/React.createElement("span", {
     className: "dest-mail__lbl"
-  }, "Riepilogo"), destinatari.riepilogo.map(d => chip(d.nome || d.email, d.email, d.email)), /*#__PURE__*/React.createElement("span", {
+  }, "Riepilogo"), destinatari.riepilogo.map(function (d) {
+    return chip(d.nome || d.email, d.email, d.email);
+  }), /*#__PURE__*/React.createElement("span", {
     className: "dest-mail__note"
   }, "riepilogo senza link, da Configurazione")), destinatari && (destinatari.riepilogo_rdc || []).length > 0 && /*#__PURE__*/React.createElement("div", {
     className: "dest-mail__row",
     title: "Lista \xABRDC / segnalazione cliente\xBB di Configurazione \u2192 Notifiche"
   }, /*#__PURE__*/React.createElement("span", {
     className: "dest-mail__lbl"
-  }, "Se RDC"), destinatari.riepilogo_rdc.map(d => chip(d.nome || d.email, d.email, d.email)), /*#__PURE__*/React.createElement("span", {
+  }, "Se RDC"), destinatari.riepilogo_rdc.map(function (d) {
+    return chip(d.nome || d.email, d.email, d.email);
+  }), /*#__PURE__*/React.createElement("span", {
     className: "dest-mail__note"
   }, "solo se un\u2019anomalia \xE8 da aprire RDC o da segnalare al cliente")), aperto && !disabled && /*#__PURE__*/React.createElement("div", {
     className: "dest-add"
@@ -2606,8 +3536,12 @@ const DestinatariMail = ({
     autoFocus: true,
     value: q,
     placeholder: aperto === 'capo' ? 'Filtra i capicommessa…' : 'Nome, cognome o email…',
-    onFocus: () => aperto === 'capo' && setHi(0),
-    onChange: e => setQ(e.target.value),
+    onFocus: function onFocus() {
+      return aperto === 'capo' && setHi(0);
+    },
+    onChange: function onChange(e) {
+      return setQ(e.target.value);
+    },
     onKeyDown: onKey,
     "aria-label": aperto === 'capo' ? 'Scegli il capocommessa da aggiungere in copia' : 'Cerca persona da aggiungere in copia'
   }), /*#__PURE__*/React.createElement("button", {
@@ -2617,16 +3551,18 @@ const DestinatariMail = ({
   }, "Chiudi"), sug.length > 0 && /*#__PURE__*/React.createElement("ul", {
     className: "dest-sug",
     role: "listbox"
-  }, sug.map((p, i) => /*#__PURE__*/React.createElement("li", {
-    key: p.email
-  }, /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    className: i === hi ? 'is-hi' : '',
-    onMouseDown: e => {
-      e.preventDefault();
-      aggiungi(p);
-    }
-  }, /*#__PURE__*/React.createElement("strong", null, p.nome), /*#__PURE__*/React.createElement("small", null, p.email))))), aperto === 'capo' && capi === null && /*#__PURE__*/React.createElement("span", {
+  }, sug.map(function (p, i) {
+    return /*#__PURE__*/React.createElement("li", {
+      key: p.email
+    }, /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: i === hi ? 'is-hi' : '',
+      onMouseDown: function onMouseDown(e) {
+        e.preventDefault();
+        aggiungi(p);
+      }
+    }, /*#__PURE__*/React.createElement("strong", null, p.nome), /*#__PURE__*/React.createElement("small", null, p.email)));
+  })), aperto === 'capo' && capi === null && /*#__PURE__*/React.createElement("span", {
     className: "field-hint"
   }, "Carico i capicommessa\u2026"), aperto === 'capo' && capi !== null && !sug.length && !msg && /*#__PURE__*/React.createElement("span", {
     className: "field-hint"
@@ -2636,23 +3572,40 @@ const DestinatariMail = ({
     className: "copilot-err"
   }, msg));
 };
-const RiepilogoControllo = ({
-  op,
-  controllo,
-  destinatari,
-  onChangeExtra
-}) => {
-  const blocchi = controllo.blocchi || [];
-  const pezzi = new Set();
-  blocchi.forEach(b => tokensOf(b.seriali).forEach(t => pezzi.add(t.toLowerCase())));
-  const nAnom = blocchi.reduce((n, b) => n + b.anomalie.length, 0);
-  const nAll = blocchi.reduce((n, b) => n + b.anomalie.reduce((m, a) => m + (a.allegati || []).length, 0), 0);
-  const ripetuti = serialiMultiBlocco(blocchi);
-  const senzaSup = STATI_SUPERFICIE.length ? blocchi.filter(b => !(b.stato_superficie || []).length).map((b, i) => b.ordine || i + 1) : [];
-  const scoperti = blocchi.map((b, i) => ({
-    n: i + 1,
-    sn: b.seriali_scoperti || []
-  })).filter(x => x.sn.length);
+var RiepilogoControllo = function RiepilogoControllo(_ref52) {
+  var op = _ref52.op,
+    controllo = _ref52.controllo,
+    destinatari = _ref52.destinatari,
+    onChangeExtra = _ref52.onChangeExtra;
+  var blocchi = controllo.blocchi || [];
+  var pezzi = new Set();
+  blocchi.forEach(function (b) {
+    return tokensOf(b.seriali).forEach(function (t) {
+      return pezzi.add(t.toLowerCase());
+    });
+  });
+  var nAnom = blocchi.reduce(function (n, b) {
+    return n + b.anomalie.length;
+  }, 0);
+  var nAll = blocchi.reduce(function (n, b) {
+    return n + b.anomalie.reduce(function (m, a) {
+      return m + (a.allegati || []).length;
+    }, 0);
+  }, 0);
+  var ripetuti = serialiMultiBlocco(blocchi);
+  var senzaSup = STATI_SUPERFICIE.length ? blocchi.filter(function (b) {
+    return !(b.stato_superficie || []).length;
+  }).map(function (b, i) {
+    return b.ordine || i + 1;
+  }) : [];
+  var scoperti = blocchi.map(function (b, i) {
+    return {
+      n: i + 1,
+      sn: b.seriali_scoperti || []
+    };
+  }).filter(function (x) {
+    return x.sn.length;
+  });
   return /*#__PURE__*/React.createElement("div", {
     className: "riep"
   }, /*#__PURE__*/React.createElement("div", {
@@ -2666,100 +3619,133 @@ const RiepilogoControllo = ({
   }, "Mail al capocommessa con il link di decisione"), /*#__PURE__*/React.createElement(DestinatariMail, {
     destinatari: destinatari,
     extra: controllo.destinatari_extra || [],
-    onChange: onChangeExtra || (() => {}),
+    onChange: onChangeExtra || function () {},
     disabled: !onChangeExtra
   })), ripetuti.length > 0 && /*#__PURE__*/React.createElement("div", {
     className: "riep-warn"
-  }, "S/N in pi\xF9 blocchi (confermato in inserimento): ", ripetuti.slice(0, 10).map(r => `${r.token} → blocchi ${r.blocchi.join(', ')}`).join(' · '), ripetuti.length > 10 ? '…' : ''), senzaSup.length > 0 && /*#__PURE__*/React.createElement("div", {
+  }, "S/N in pi\xF9 blocchi (confermato in inserimento): ", ripetuti.slice(0, 10).map(function (r) {
+    return "".concat(r.token, " \u2192 blocchi ").concat(r.blocchi.join(', '));
+  }).join(' · '), ripetuti.length > 10 ? '…' : ''), senzaSup.length > 0 && /*#__PURE__*/React.createElement("div", {
     className: "riep-warn"
   }, "Stato superficie non indicato nei blocchi ", senzaSup.join(', '), "."), scoperti.length > 0 && /*#__PURE__*/React.createElement("div", {
     className: "riep-warn"
-  }, "S/N senza nessuna anomalia (confermato in inserimento): ", scoperti.map(x => `blocco ${x.n} → ${comprimiTokens(x.sn).join(', ')}`).join(' · ')), blocchi.map((b, i) => /*#__PURE__*/React.createElement("div", {
-    className: "riep-blk",
-    key: b.id
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "riep-blk__head"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "blk-num"
-  }, i + 1), /*#__PURE__*/React.createElement("div", {
-    className: "blk-sn"
-  }, b.seriale_label), (b.stato_superficie || []).map(s => /*#__PURE__*/React.createElement("span", {
-    key: s,
-    className: "pill pill-sup"
-  }, s)), /*#__PURE__*/React.createElement("span", {
-    className: "blk-meta"
-  }, "Fase ", b.fase)), /*#__PURE__*/React.createElement("ol", {
-    className: "riep-list"
-  }, b.anomalie.map((a, j) => /*#__PURE__*/React.createElement("li", {
-    key: a.local_id
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "blk-item__n"
-  }, j + 1), /*#__PURE__*/React.createElement("span", {
-    className: "riep-list__txt"
-  }, a.testo), /*#__PURE__*/React.createElement("span", {
-    className: "riep-list__side"
-  }, a.tutti === false && /*#__PURE__*/React.createElement("span", {
-    className: "pill pill-parz",
-    title: `Solo sui S/N: ${a.seriale_label}`
-  }, "Solo ", a.seriale_label), /*#__PURE__*/React.createElement("span", {
-    className: "blk-meta"
-  }, codiceAnomalia(a.local_id)), (a.allegati || []).length > 0 && /*#__PURE__*/React.createElement("span", {
-    className: "blk-item__att"
-  }, "\uD83D\uDCCE ", a.allegati.length), /*#__PURE__*/React.createElement(StatoPill, {
-    a: a
-  }))))))));
+  }, "S/N senza nessuna anomalia (confermato in inserimento): ", scoperti.map(function (x) {
+    return "blocco ".concat(x.n, " \u2192 ").concat(comprimiTokens(x.sn).join(', '));
+  }).join(' · ')), blocchi.map(function (b, i) {
+    return /*#__PURE__*/React.createElement("div", {
+      className: "riep-blk",
+      key: b.id
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "riep-blk__head"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "blk-num"
+    }, i + 1), /*#__PURE__*/React.createElement("div", {
+      className: "blk-sn"
+    }, b.seriale_label), (b.stato_superficie || []).map(function (s) {
+      return /*#__PURE__*/React.createElement("span", {
+        key: s,
+        className: "pill pill-sup"
+      }, s);
+    }), /*#__PURE__*/React.createElement("span", {
+      className: "blk-meta"
+    }, "Fase ", b.fase)), /*#__PURE__*/React.createElement("ol", {
+      className: "riep-list"
+    }, b.anomalie.map(function (a, j) {
+      return /*#__PURE__*/React.createElement("li", {
+        key: a.local_id
+      }, /*#__PURE__*/React.createElement("span", {
+        className: "blk-item__n"
+      }, j + 1), /*#__PURE__*/React.createElement("span", {
+        className: "riep-list__txt"
+      }, a.testo), /*#__PURE__*/React.createElement("span", {
+        className: "riep-list__side"
+      }, a.tutti === false && /*#__PURE__*/React.createElement("span", {
+        className: "pill pill-parz",
+        title: "Solo sui S/N: ".concat(a.seriale_label)
+      }, "Solo ", a.seriale_label), /*#__PURE__*/React.createElement("span", {
+        className: "blk-meta"
+      }, codiceAnomalia(a.local_id)), (a.allegati || []).length > 0 && /*#__PURE__*/React.createElement("span", {
+        className: "blk-item__att"
+      }, "\uD83D\uDCCE ", a.allegati.length), /*#__PURE__*/React.createElement(StatoPill, {
+        a: a
+      })));
+    })));
+  }));
 };
 
 /* Blocco copiato da un altro OP -> editor: stessi S/N, stato superficie e testi. */
-const editorDaClona = b => ({
-  ...newEditor(),
-  voci: [...(b.seriali || [])],
-  stati: (b.stato_superficie || []).filter(st => STATI_SUPERFICIE.includes(st)),
-  anomalie: (b.anomalie || []).map(a => ({
-    ...newAnomalia(),
-    testo: a.testo || '',
-    tutti: a.tutti !== false,
-    sel: a.tutti === false ? tokensOf(a.seriali || []) : [],
-    origineId: a.origine_id,
-    allegatiOrigine: a.allegati || 0,
-    copiaAllegati: false,
-    dett: dettDaServer(a.dettaglio, a.tipo_difetto_id)
-  })),
-  attiva: -1,
-  daClona: true
-});
-const editorCorrenteBlocco = ed => ({
-  seriali: ed.voci,
-  stato_superficie: ed.stati,
-  anomalie: ed.anomalie.filter(a => a.testo.trim() || a.origineId).map(a => ({
-    origine_id: a.origineId,
-    testo: a.testo,
-    tutti: a.tutti,
-    seriali: a.sel,
-    allegati: a.allegatiOrigine || 0,
-    dettaglio: dettPayload(a.dett),
-    tipo_difetto_id: a.dett ? a.dett.tipoDifettoId : null
-  }))
-});
+var editorDaClona = function editorDaClona(b) {
+  return _objectSpread(_objectSpread({}, newEditor()), {}, {
+    voci: _toConsumableArray(b.seriali || []),
+    stati: (b.stato_superficie || []).filter(function (st) {
+      return STATI_SUPERFICIE.includes(st);
+    }),
+    anomalie: (b.anomalie || []).map(function (a) {
+      return _objectSpread(_objectSpread({}, newAnomalia()), {}, {
+        testo: a.testo || '',
+        tutti: a.tutti !== false,
+        sel: a.tutti === false ? tokensOf(a.seriali || []) : [],
+        origineId: a.origine_id,
+        allegatiOrigine: a.allegati || 0,
+        copiaAllegati: false,
+        dett: dettDaServer(a.dettaglio, a.tipo_difetto_id)
+      });
+    }),
+    attiva: -1,
+    daClona: true
+  });
+};
+var editorCorrenteBlocco = function editorCorrenteBlocco(ed) {
+  return {
+    seriali: ed.voci,
+    stato_superficie: ed.stati,
+    anomalie: ed.anomalie.filter(function (a) {
+      return a.testo.trim() || a.origineId;
+    }).map(function (a) {
+      return {
+        origine_id: a.origineId,
+        testo: a.testo,
+        tutti: a.tutti,
+        seriali: a.sel,
+        allegati: a.allegatiOrigine || 0,
+        dettaglio: dettPayload(a.dett),
+        tipo_difetto_id: a.dett ? a.dett.tipoDifettoId : null
+      };
+    })
+  };
+};
 
 /* «Controlli da riprendere» su tutti gli OP, prima di scegliere l'OP: aperti (anche già
    salvati) e terminati da meno di 7 giorni con anomalie aperte, di chiunque, sugli OP
    dove puoi aprire segnalazioni. Controllo condiviso: con «Partecipa» lavorate insieme. */
-const ControlliSospesi = () => {
-  const [righe, setRighe] = useState([]);
-  useEffect(() => {
-    getJson(API.controlli_sospesi, 'Controlli da riprendere').then(j => setRighe(j.controlli || [])).catch(() => {});
+var ControlliSospesi = function ControlliSospesi() {
+  var _useState87 = useState([]),
+    _useState88 = _slicedToArray(_useState87, 2),
+    righe = _useState88[0],
+    setRighe = _useState88[1];
+  useEffect(function () {
+    getJson(API.controlli_sospesi, 'Controlli da riprendere').then(function (j) {
+      return setRighe(j.controlli || []);
+    })["catch"](function () {});
   }, []);
   if (!righe.length) return null;
-  const quando = iso => iso ? new Date(iso).toLocaleString('it-IT', {
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  }) : '';
-  const plur = (n, s, p) => `${n} ${n === 1 ? s : p}`;
-  const cosa = r => [r.terminato ? `terminato · ${plur(r.anomalie_aperte, 'anomalia aperta', 'anomalie aperte')}` : '', r.blocchi ? plur(r.blocchi, 'blocco salvato', 'blocchi salvati') : 'nessun blocco salvato', r.anomalie_in_bozza ? `${plur(r.anomalie_in_bozza, 'anomalia scritta', 'anomalie scritte')} da salvare` : '', r.blocchi_da_copiare ? plur(r.blocchi_da_copiare, 'blocco da copiare', 'blocchi da copiare') : '', r.da_notificare ? `${plur(r.da_notificare, 'anomalia', 'anomalie')} non ancora comunicat${r.da_notificare === 1 ? 'a' : 'e'}` : ''].filter(Boolean).join(' · ');
-  const etichetta = r => r.terminato ? 'Riapri' : r.partecipo ? 'Riprendi' : 'Partecipa';
+  var quando = function quando(iso) {
+    return iso ? new Date(iso).toLocaleString('it-IT', {
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit'
+    }) : '';
+  };
+  var plur = function plur(n, s, p) {
+    return "".concat(n, " ").concat(n === 1 ? s : p);
+  };
+  var cosa = function cosa(r) {
+    return [r.terminato ? "terminato \xB7 ".concat(plur(r.anomalie_aperte, 'anomalia aperta', 'anomalie aperte')) : '', r.blocchi ? plur(r.blocchi, 'blocco salvato', 'blocchi salvati') : 'nessun blocco salvato', r.anomalie_in_bozza ? "".concat(plur(r.anomalie_in_bozza, 'anomalia scritta', 'anomalie scritte'), " da salvare") : '', r.blocchi_da_copiare ? plur(r.blocchi_da_copiare, 'blocco da copiare', 'blocchi da copiare') : '', r.da_notificare ? "".concat(plur(r.da_notificare, 'anomalia', 'anomalie'), " non ancora comunicat").concat(r.da_notificare === 1 ? 'a' : 'e') : ''].filter(Boolean).join(' · ');
+  };
+  var etichetta = function etichetta(r) {
+    return r.terminato ? 'Riapri' : r.partecipo ? 'Riprendi' : 'Partecipa';
+  };
   return /*#__PURE__*/React.createElement("div", {
     className: "step-card sospesi-card"
   }, /*#__PURE__*/React.createElement("div", {
@@ -2768,895 +3754,1344 @@ const ControlliSospesi = () => {
     className: "field-label"
   }, "Controlli da riprendere"), /*#__PURE__*/React.createElement("div", {
     className: "field-hint"
-  }, "Su tutti gli OP dove puoi aprire segnalazioni. Con \xABPartecipa\xBB lavori insieme a chi c\u2019\xE8 gi\xE0: ognuno scrive il suo blocco di S/N e i blocchi salvati compaiono a tutti."), righe.map(r => /*#__PURE__*/React.createElement("div", {
-    key: r.id,
-    className: "resume-row"
-  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, "OP ", r.op_id), r.op_nuovo ? ' (nuovo, in creazione)' : '', " \xB7 fase ", r.fase, /*#__PURE__*/React.createElement("div", {
-    className: "sospesi-meta"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "sospesi-chi"
-  }, (r.persone || []).filter(Boolean).join(', ') || r.operatore), " \xB7 ", cosa(r), " \xB7 ultimo aggiornamento ", quando(r.ultimo_at), r.mia_bozza ? ' · hai un blocco in scrittura' : '')), /*#__PURE__*/React.createElement("a", {
-    className: "btn-outline",
-    href: `${window.location.pathname}?controllo=${r.id}`
-  }, etichetta(r))))));
+  }, "Su tutti gli OP dove puoi aprire segnalazioni. Con \xABPartecipa\xBB lavori insieme a chi c\u2019\xE8 gi\xE0: ognuno scrive il suo blocco di S/N e i blocchi salvati compaiono a tutti."), righe.map(function (r) {
+    return /*#__PURE__*/React.createElement("div", {
+      key: r.id,
+      className: "resume-row"
+    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, "OP ", r.op_id), r.op_nuovo ? ' (nuovo, in creazione)' : '', " \xB7 fase ", r.fase, /*#__PURE__*/React.createElement("div", {
+      className: "sospesi-meta"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "sospesi-chi"
+    }, (r.persone || []).filter(Boolean).join(', ') || r.operatore), " \xB7 ", cosa(r), " \xB7 ultimo aggiornamento ", quando(r.ultimo_at), r.mia_bozza ? ' · hai un blocco in scrittura' : '')), /*#__PURE__*/React.createElement("a", {
+      className: "btn-outline",
+      href: "".concat(window.location.pathname, "?controllo=").concat(r.id)
+    }, etichetta(r)));
+  })));
 };
 
 /* Chi lavora sul controllo condiviso: presente adesso, sta scrivendo un blocco. */
-const Partecipanti = ({
-  lista
-}) => {
-  const persone = (lista || []).filter(p => p.nome || p.mio);
+var Partecipanti = function Partecipanti(_ref53) {
+  var lista = _ref53.lista;
+  var persone = (lista || []).filter(function (p) {
+    return p.nome || p.mio;
+  });
   if (persone.length < 2) return null;
   return /*#__PURE__*/React.createElement("div", {
     className: "ctl-persone",
     "aria-label": "Chi lavora su questo controllo"
   }, /*#__PURE__*/React.createElement("span", {
     className: "field-label"
-  }, "Insieme a te"), persone.filter(p => !p.mio).map((p, i) => /*#__PURE__*/React.createElement("span", {
-    key: i,
-    className: `ctl-persona${p.presente ? ' is-on' : ''}`,
-    title: p.scrive && p.seriali.length ? `Sta scrivendo un blocco con: ${p.seriali.join(', ')}` : p.presente ? 'Ha la pagina aperta' : 'Non collegato adesso'
-  }, /*#__PURE__*/React.createElement("i", {
-    "aria-hidden": "true"
-  }), p.nome, p.scrive ? ' · scrive' : '')));
+  }, "Insieme a te"), persone.filter(function (p) {
+    return !p.mio;
+  }).map(function (p, i) {
+    return /*#__PURE__*/React.createElement("span", {
+      key: i,
+      className: "ctl-persona".concat(p.presente ? ' is-on' : ''),
+      title: p.scrive && p.seriali.length ? "Sta scrivendo un blocco con: ".concat(p.seriali.join(', ')) : p.presente ? 'Ha la pagina aperta' : 'Non collegato adesso'
+    }, /*#__PURE__*/React.createElement("i", {
+      "aria-hidden": "true"
+    }), p.nome, p.scrive ? ' · scrive' : '');
+  }));
 };
-const Step2Controllo = ({
-  op,
-  onBack,
-  onDone,
-  clona,
-  onOpCreato,
-  riprendiId,
-  onCambiaOp
-}) => {
+var Step2Controllo = function Step2Controllo(_ref54) {
+  var op = _ref54.op,
+    onBack = _ref54.onBack,
+    onDone = _ref54.onDone,
+    clona = _ref54.clona,
+    onOpCreato = _ref54.onOpCreato,
+    riprendiId = _ref54.riprendiId,
+    onCambiaOp = _ref54.onCambiaOp;
   // OP nuovo non ancora creato: nasce con il primo «Salva blocco»; uscendo prima non resta niente.
-  const opRef = useRef(op);
-  const daCreare = !!op.daCreare;
-  const [loading, setLoading] = useState(true);
-  const [controllo, setControllo] = useState(null);
-  const [riprendibili, setRiprendibili] = useState([]);
+  var opRef = useRef(op);
+  var daCreare = !!op.daCreare;
+  var _useState89 = useState(true),
+    _useState90 = _slicedToArray(_useState89, 2),
+    loading = _useState90[0],
+    setLoading = _useState90[1];
+  var _useState91 = useState(null),
+    _useState92 = _slicedToArray(_useState91, 2),
+    controllo = _useState92[0],
+    setControllo = _useState92[1];
+  var _useState93 = useState([]),
+    _useState94 = _slicedToArray(_useState93, 2),
+    riprendibili = _useState94[0],
+    setRiprendibili = _useState94[1];
   // Controllo di un collega del gruppo qualità aperto in lettura: si prosegue solo
   // dopo «Prendi in carico» (mai in automatico: il link del promemoria non lo ruba).
-  const [daPrendere, setDaPrendere] = useState(null);
-  const [fasiNote, setFasiNote] = useState([]);
-  const [fase, setFase] = useState(clona ? clona.fase || '' : '');
+  var _useState95 = useState(null),
+    _useState96 = _slicedToArray(_useState95, 2),
+    daPrendere = _useState96[0],
+    setDaPrendere = _useState96[1];
+  var _useState97 = useState([]),
+    _useState98 = _slicedToArray(_useState97, 2),
+    fasiNote = _useState98[0],
+    setFasiNote = _useState98[1];
+  var _useState99 = useState(clona ? clona.fase || '' : ''),
+    _useState100 = _slicedToArray(_useState99, 2),
+    fase = _useState100[0],
+    setFase = _useState100[1];
   // Blocchi copiati non ancora caricati nell'editor (in ordine).
-  const [coda, setCoda] = useState(clona ? clona.blocchi : []);
-  const editorDopo = codaAttuale => {
+  var _useState101 = useState(clona ? clona.blocchi : []),
+    _useState102 = _slicedToArray(_useState101, 2),
+    coda = _useState102[0],
+    setCoda = _useState102[1];
+  var editorDopo = function editorDopo(codaAttuale) {
     if (!codaAttuale.length) return newEditor();
     setCoda(codaAttuale.slice(1));
     return editorDaClona(codaAttuale[0]);
   };
-  const [editingFase, setEditingFase] = useState(false);
-  const [editor, setEditor] = useState(newEditor());
-  const [saving, setSaving] = useState(false);
+  var _useState103 = useState(false),
+    _useState104 = _slicedToArray(_useState103, 2),
+    editingFase = _useState104[0],
+    setEditingFase = _useState104[1];
+  var _useState105 = useState(newEditor()),
+    _useState106 = _slicedToArray(_useState105, 2),
+    editor = _useState106[0],
+    setEditor = _useState106[1];
+  var _useState107 = useState(false),
+    _useState108 = _slicedToArray(_useState107, 2),
+    saving = _useState108[0],
+    setSaving = _useState108[1];
   // Cambio OP dalla barra in alto: null | { busy, err }.
-  const [cambioOp, setCambioOp] = useState(null);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  const [attachErr, setAttachErr] = useState('');
-  const [confirmTermina, setConfirmTermina] = useState(false);
-  const [esito, setEsito] = useState(null);
-  const [riepilogo, setRiepilogo] = useState(false);
-  const [destinatari, setDestinatari] = useState(null);
-  const [extraAvvio, setExtraAvvio] = useState([]);
-  const [bozzaAt, setBozzaAt] = useState('');
-  const bozzaRef = useRef({
+  var _useState109 = useState(null),
+    _useState110 = _slicedToArray(_useState109, 2),
+    cambioOp = _useState110[0],
+    setCambioOp = _useState110[1];
+  var _useState111 = useState(''),
+    _useState112 = _slicedToArray(_useState111, 2),
+    error = _useState112[0],
+    setError = _useState112[1];
+  var _useState113 = useState(''),
+    _useState114 = _slicedToArray(_useState113, 2),
+    notice = _useState114[0],
+    setNotice = _useState114[1];
+  var _useState115 = useState(''),
+    _useState116 = _slicedToArray(_useState115, 2),
+    attachErr = _useState116[0],
+    setAttachErr = _useState116[1];
+  var _useState117 = useState(false),
+    _useState118 = _slicedToArray(_useState117, 2),
+    confirmTermina = _useState118[0],
+    setConfirmTermina = _useState118[1];
+  var _useState119 = useState(null),
+    _useState120 = _slicedToArray(_useState119, 2),
+    esito = _useState120[0],
+    setEsito = _useState120[1];
+  var _useState121 = useState(false),
+    _useState122 = _slicedToArray(_useState121, 2),
+    riepilogo = _useState122[0],
+    setRiepilogo = _useState122[1];
+  var _useState123 = useState(null),
+    _useState124 = _slicedToArray(_useState123, 2),
+    destinatari = _useState124[0],
+    setDestinatari = _useState124[1];
+  var _useState125 = useState([]),
+    _useState126 = _slicedToArray(_useState125, 2),
+    extraAvvio = _useState126[0],
+    setExtraAvvio = _useState126[1];
+  var _useState127 = useState(''),
+    _useState128 = _slicedToArray(_useState127, 2),
+    bozzaAt = _useState128[0],
+    setBozzaAt = _useState128[1];
+  var bozzaRef = useRef({
     salvata: false,
     pending: null
   });
-  const [confirmRipetuti, setConfirmRipetuti] = useState(null);
-  const [serialiAperti, setSerialiAperti] = useState({
-    seriali: [],
-    dettagli: {}
-  });
-  const [copilot, setCopilot] = useState({
-    key: '',
-    loading: false,
-    sug: null,
-    err: ''
-  });
-  const snRef = useRef(null);
+  var _useState129 = useState(null),
+    _useState130 = _slicedToArray(_useState129, 2),
+    confirmRipetuti = _useState130[0],
+    setConfirmRipetuti = _useState130[1];
+  var _useState131 = useState({
+      seriali: [],
+      dettagli: {}
+    }),
+    _useState132 = _slicedToArray(_useState131, 2),
+    serialiAperti = _useState132[0],
+    setSerialiAperti = _useState132[1];
+  var _useState133 = useState({
+      key: '',
+      loading: false,
+      sug: null,
+      err: ''
+    }),
+    _useState134 = _slicedToArray(_useState133, 2),
+    copilot = _useState134[0],
+    setCopilot = _useState134[1];
+  var snRef = useRef(null);
   // Selezione dei S/N di un'anomalia trascinando sui chip: { anomalia, mode, last }.
-  const snDragRef = useRef(null);
-  useEffect(() => {
-    const fine = () => {
+  var snDragRef = useRef(null);
+  useEffect(function () {
+    var fine = function fine() {
       snDragRef.current = null;
     };
     window.addEventListener('pointerup', fine);
     window.addEventListener('pointercancel', fine);
-    return () => {
+    return function () {
       window.removeEventListener('pointerup', fine);
       window.removeEventListener('pointercancel', fine);
     };
   }, []);
-  const impostaSeriali = (i, lista, accendi) => setEditor(prev => ({
-    ...prev,
-    anomalie: prev.anomalie.map((x, idx) => {
-      if (idx !== i) return x;
-      const chiavi = new Set(lista.map(t => t.toLowerCase()));
-      const resto = x.sel.filter(s => !chiavi.has(s.toLowerCase()));
-      return {
-        ...x,
-        sel: accendi ? [...resto, ...lista] : resto
-      };
-    })
-  }));
-  const isBenestare = String(op.stato || '').toLowerCase().includes('benestare');
-  const loadSerialiAperti = () => {
-    if (!op || !op.id || opRef.current.daCreare) return;
-    fetch(`${API.seriali_op}?op_id=${encodeURIComponent(op.id)}`, {
-      credentials: 'same-origin'
-    }).then(r => r.ok ? r.json() : {
-      seriali: [],
-      dettagli: {}
-    }).then(d => setSerialiAperti({
-      seriali: Array.isArray(d.seriali) ? d.seriali : [],
-      dettagli: d.dettagli || {}
-    })).catch(() => {});
+  var impostaSeriali = function impostaSeriali(i, lista, accendi) {
+    return setEditor(function (prev) {
+      return _objectSpread(_objectSpread({}, prev), {}, {
+        anomalie: prev.anomalie.map(function (x, idx) {
+          if (idx !== i) return x;
+          var chiavi = new Set(lista.map(function (t) {
+            return t.toLowerCase();
+          }));
+          var resto = x.sel.filter(function (s) {
+            return !chiavi.has(s.toLowerCase());
+          });
+          return _objectSpread(_objectSpread({}, x), {}, {
+            sel: accendi ? [].concat(_toConsumableArray(resto), _toConsumableArray(lista)) : resto
+          });
+        })
+      });
+    });
   };
-  useEffect(() => {
+  var isBenestare = String(op.stato || '').toLowerCase().includes('benestare');
+  var loadSerialiAperti = function loadSerialiAperti() {
+    if (!op || !op.id || opRef.current.daCreare) return;
+    fetch("".concat(API.seriali_op, "?op_id=").concat(encodeURIComponent(op.id)), {
+      credentials: 'same-origin'
+    }).then(function (r) {
+      return r.ok ? r.json() : {
+        seriali: [],
+        dettagli: {}
+      };
+    }).then(function (d) {
+      return setSerialiAperti({
+        seriali: Array.isArray(d.seriali) ? d.seriali : [],
+        dettagli: d.dettagli || {}
+      });
+    })["catch"](function () {});
+  };
+  useEffect(function () {
     if (riprendiId) riprendi({
       id: riprendiId
     });
     if (opRef.current.daCreare) {
       // OP non ancora creato: destinatari dai nomi scritti, e i controlli lasciati in
       // bozza sullo stesso OP nuovo (per «Riprendi»).
-      const benestare = !!opRef.current.daCreare.collaudo_benestare;
+      var benestare = !!opRef.current.daCreare.collaudo_benestare;
       setDestinatari({
         to: benestare ? op.car : op.capo,
         cc: benestare ? op.capo : op.car
       });
-      let vivo = true;
-      getJson(`${API.controlli}?op_id=${encodeURIComponent(op.id)}`, 'Controlli in corso').then(j => {
+      var vivo = true;
+      getJson("".concat(API.controlli, "?op_id=").concat(encodeURIComponent(op.id)), 'Controlli in corso').then(function (j) {
         if (vivo) {
           setRiprendibili(j.controlli || []);
           setFasiNote(j.fasi || []);
         }
-      }).catch(() => {}).finally(() => vivo && setLoading(false));
-      return () => {
+      })["catch"](function () {})["finally"](function () {
+        return vivo && setLoading(false);
+      });
+      return function () {
         vivo = false;
       };
     }
-    let alive = true;
-    getJson(`${API.controlli}?op_id=${encodeURIComponent(op.id)}`, 'Controlli in corso').then(j => {
+    var alive = true;
+    getJson("".concat(API.controlli, "?op_id=").concat(encodeURIComponent(op.id)), 'Controlli in corso').then(function (j) {
       if (!alive) return;
       setRiprendibili(j.controlli || []);
       setFasiNote(j.fasi || []);
-    }).catch(e => alive && setError(e.message)).finally(() => alive && setLoading(false));
-    getJson(`${API.controllo_destinatari}?op_id=${encodeURIComponent(op.id)}`, 'Destinatari mail').then(j => alive && setDestinatari(j.destinatari || {
-      to: '',
-      cc: ''
-    })).catch(() => alive && setDestinatari({
-      to: '',
-      cc: ''
-    }));
+    })["catch"](function (e) {
+      return alive && setError(e.message);
+    })["finally"](function () {
+      return alive && setLoading(false);
+    });
+    getJson("".concat(API.controllo_destinatari, "?op_id=").concat(encodeURIComponent(op.id)), 'Destinatari mail').then(function (j) {
+      return alive && setDestinatari(j.destinatari || {
+        to: '',
+        cc: ''
+      });
+    })["catch"](function () {
+      return alive && setDestinatari({
+        to: '',
+        cc: ''
+      });
+    });
     loadSerialiAperti();
-    return () => {
+    return function () {
       alive = false;
     };
   }, [op.id]);
 
   // Avviso se si chiude la pagina con un blocco non salvato o una mail «a fine controllo» in sospeso.
-  useEffect(() => {
-    const handler = e => {
-      const pendingMail = controllo && controllo.mail_mode === 'fine' && controllo.da_notificare > 0 && !controllo.terminato;
+  useEffect(function () {
+    var handler = function handler(e) {
+      var pendingMail = controllo && controllo.mail_mode === 'fine' && controllo.da_notificare > 0 && !controllo.terminato;
       if (editorDirty(editor) || pendingMail) {
         e.preventDefault();
         e.returnValue = '';
       }
     };
     window.addEventListener('beforeunload', handler);
-    return () => window.removeEventListener('beforeunload', handler);
+    return function () {
+      return window.removeEventListener('beforeunload', handler);
+    };
   }, [editor, controllo]);
-  const addFiles = (index, rawFiles, fromClipboard) => {
-    const named = fromClipboard ? nameClipboardFiles(rawFiles) : rawFiles;
-    const {
-      ok,
-      errors
-    } = validateFiles(named);
+  var addFiles = function addFiles(index, rawFiles, fromClipboard) {
+    var named = fromClipboard ? nameClipboardFiles(rawFiles) : rawFiles;
+    var _validateFiles = validateFiles(named),
+      ok = _validateFiles.ok,
+      errors = _validateFiles.errors;
     setAttachErr(errors.join(' · '));
     if (!ok.length) return;
-    setEditor(prev => {
+    setEditor(function (prev) {
       // Incolla senza un'anomalia aperta: va all'ultima ancora modificabile.
-      let idx = index === null ? prev.attiva : index;
-      if (idx < 0) idx = prev.anomalie.map(a => !a.gestita).lastIndexOf(true);
+      var idx = index === null ? prev.attiva : index;
+      if (idx < 0) idx = prev.anomalie.map(function (a) {
+        return !a.gestita;
+      }).lastIndexOf(true);
       if (idx < 0 || !prev.anomalie[idx] || prev.anomalie[idx].gestita) return prev;
-      return {
-        ...prev,
+      return _objectSpread(_objectSpread({}, prev), {}, {
         attiva: idx,
-        anomalie: prev.anomalie.map((a, i) => {
+        anomalie: prev.anomalie.map(function (a, i) {
           if (i !== idx) return a;
-          const next = [...a.files];
-          ok.forEach(f => {
-            if (!next.some(x => x.name === f.name && x.size === f.size && x.lastModified === f.lastModified)) next.push(f);
+          var next = _toConsumableArray(a.files);
+          ok.forEach(function (f) {
+            if (!next.some(function (x) {
+              return x.name === f.name && x.size === f.size && x.lastModified === f.lastModified;
+            })) next.push(f);
           });
-          return {
-            ...a,
+          return _objectSpread(_objectSpread({}, a), {}, {
             files: next
-          };
+          });
         })
-      };
+      });
     });
   };
 
   // Ctrl+V di immagini (screenshot, foto copiate) ovunque nella pagina: va all'anomalia aperta.
-  useEffect(() => {
+  useEffect(function () {
     if (!controllo) return undefined;
-    const onPaste = e => {
+    var onPaste = function onPaste(e) {
       if (e.defaultPrevented) return; // già gestito (es. riquadro «Incolla dal report»)
-      const items = Array.from(e.clipboardData && e.clipboardData.items || []);
-      const files = items.filter(it => it.kind === 'file').map(it => it.getAsFile()).filter(Boolean);
+      var items = Array.from(e.clipboardData && e.clipboardData.items || []);
+      var files = items.filter(function (it) {
+        return it.kind === 'file';
+      }).map(function (it) {
+        return it.getAsFile();
+      }).filter(Boolean);
       if (!files.length) return;
       // Testo copiato da Word/Outlook porta con sé anche un'immagine: in un campo di
       // testo vince il testo.
-      const inText = e.target && /^(TEXTAREA|INPUT)$/.test(e.target.tagName);
-      if (inText && items.some(it => it.kind === 'string' && it.type === 'text/plain')) return;
+      var inText = e.target && /^(TEXTAREA|INPUT)$/.test(e.target.tagName);
+      if (inText && items.some(function (it) {
+        return it.kind === 'string' && it.type === 'text/plain';
+      })) return;
       e.preventDefault();
       addFiles(null, files, true);
     };
     document.addEventListener('paste', onPaste);
-    return () => document.removeEventListener('paste', onPaste);
+    return function () {
+      return document.removeEventListener('paste', onPaste);
+    };
   }, [controllo]);
 
   // Fase scritta a mano uguale a una proposta (maiuscole/spazi a parte): si salva con la grafia proposta.
-  const faseNormale = t => {
-    const v = String(t || '').trim().replace(/\s+/g, ' ');
-    const k = v.toLowerCase();
-    return fasiNote.find(f => String(f).trim().replace(/\s+/g, ' ').toLowerCase() === k) || v;
+  var faseNormale = function faseNormale(t) {
+    var v = String(t || '').trim().replace(/\s+/g, ' ');
+    var k = v.toLowerCase();
+    return fasiNote.find(function (f) {
+      return String(f).trim().replace(/\s+/g, ' ').toLowerCase() === k;
+    }) || v;
   };
-  const apriControllo = async () => {
-    if (!fase.trim()) {
-      setError('Indica la fase del controllo.');
-      return;
-    }
-    setError('');
-    setSaving(true);
-    try {
-      // OP da creare: il controllo nasce subito (bozza e promemoria funzionano), l'OP
-      // vero lo crea il server al primo «Salva blocco».
-      const j = await postJson(API.controllo_apri, opRef.current.daCreare ? {
-        op_id: op.id,
-        op_nuovo: opRef.current.daCreare,
-        fase: faseNormale(fase),
-        mail_mode: 'fine',
-        destinatari_extra: extraAvvio
-      } : {
-        op_id: op.id,
-        op_item_id: op.item_id,
-        fase: faseNormale(fase),
-        mail_mode: 'fine',
-        destinatari_extra: extraAvvio
-      }, 'Avvio controllo');
-      setControllo(j.controllo);
-      setEditor(editorDopo(coda));
-      if (coda.length) setNotice(`Caricato il primo dei ${coda.length} blocchi copiati: controlla S/N e testi, poi «Salva blocco».`);
-      setTimeout(() => snRef.current && snRef.current.focus(), 50);
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setSaving(false);
-    }
-  };
-  const riprendi = async c => {
-    setSaving(true);
-    setError('');
-    try {
-      const j = await getJson(urlFor(API.controllo_dettaglio, c.id), 'Ripresa controllo');
-      // Di un collega, o terminato con anomalie aperte (si riapre): prima la conferma nel riquadro.
-      const daRiaprire = j.controllo.terminato && anomalieAperte(j.controllo) > 0;
-      if (j.controllo.terminato && !daRiaprire && j.mio === false) {
-        setError('Il controllo è terminato e tutte le sue anomalie sono chiuse: apri un controllo nuovo.');
-        return;
-      }
-      if (j.mio === false || daRiaprire) {
-        setDaPrendere({
-          ...j.controllo,
-          mio: j.mio !== false
-        });
-        return;
-      }
-      applicaRipresa(j);
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setSaving(false);
-    }
-  };
-  const prendiInCarico = async () => {
-    if (!daPrendere) return;
-    setSaving(true);
-    setError('');
-    try {
-      const j = await postJson(urlFor(API.controllo_prendi, daPrendere.id), {}, 'Presa in carico');
-      setDaPrendere(null);
-      applicaRipresa(j);
-      const msg = daPrendere.terminato ? 'Controllo riaperto: aggiungi i seriali rimasti con un blocco nuovo, poi «Termina controllo».' : `Partecipi al controllo di ${daPrendere.operatore}: scrivi il tuo blocco di S/N, i blocchi salvati compaiono a tutti.`;
-      setNotice(prev => `${msg} ${prev || ''}`.trim());
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setSaving(false);
-    }
-  };
-  const applicaRipresa = j => {
+  var apriControllo = /*#__PURE__*/function () {
+    var _ref55 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee11() {
+      var j, _t0;
+      return _regenerator().w(function (_context11) {
+        while (1) switch (_context11.p = _context11.n) {
+          case 0:
+            if (fase.trim()) {
+              _context11.n = 1;
+              break;
+            }
+            setError('Indica la fase del controllo.');
+            return _context11.a(2);
+          case 1:
+            setError('');
+            setSaving(true);
+            _context11.p = 2;
+            _context11.n = 3;
+            return postJson(API.controllo_apri, opRef.current.daCreare ? {
+              op_id: op.id,
+              op_nuovo: opRef.current.daCreare,
+              fase: faseNormale(fase),
+              mail_mode: 'fine',
+              destinatari_extra: extraAvvio
+            } : {
+              op_id: op.id,
+              op_item_id: op.item_id,
+              fase: faseNormale(fase),
+              mail_mode: 'fine',
+              destinatari_extra: extraAvvio
+            }, 'Avvio controllo');
+          case 3:
+            j = _context11.v;
+            setControllo(j.controllo);
+            setEditor(editorDopo(coda));
+            if (coda.length) setNotice("Caricato il primo dei ".concat(coda.length, " blocchi copiati: controlla S/N e testi, poi \xABSalva blocco\xBB."));
+            setTimeout(function () {
+              return snRef.current && snRef.current.focus();
+            }, 50);
+            _context11.n = 5;
+            break;
+          case 4:
+            _context11.p = 4;
+            _t0 = _context11.v;
+            setError(_t0.message);
+          case 5:
+            _context11.p = 5;
+            setSaving(false);
+            return _context11.f(5);
+          case 6:
+            return _context11.a(2);
+        }
+      }, _callee11, null, [[2, 4, 5, 6]]);
+    }));
+    return function apriControllo() {
+      return _ref55.apply(this, arguments);
+    };
+  }();
+  var riprendi = /*#__PURE__*/function () {
+    var _ref56 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee12(c) {
+      var j, daRiaprire, _t1;
+      return _regenerator().w(function (_context12) {
+        while (1) switch (_context12.p = _context12.n) {
+          case 0:
+            setSaving(true);
+            setError('');
+            _context12.p = 1;
+            _context12.n = 2;
+            return getJson(urlFor(API.controllo_dettaglio, c.id), 'Ripresa controllo');
+          case 2:
+            j = _context12.v;
+            // Di un collega, o terminato con anomalie aperte (si riapre): prima la conferma nel riquadro.
+            daRiaprire = j.controllo.terminato && anomalieAperte(j.controllo) > 0;
+            if (!(j.controllo.terminato && !daRiaprire && j.mio === false)) {
+              _context12.n = 3;
+              break;
+            }
+            setError('Il controllo è terminato e tutte le sue anomalie sono chiuse: apri un controllo nuovo.');
+            return _context12.a(2);
+          case 3:
+            if (!(j.mio === false || daRiaprire)) {
+              _context12.n = 4;
+              break;
+            }
+            setDaPrendere(_objectSpread(_objectSpread({}, j.controllo), {}, {
+              mio: j.mio !== false
+            }));
+            return _context12.a(2);
+          case 4:
+            applicaRipresa(j);
+            _context12.n = 6;
+            break;
+          case 5:
+            _context12.p = 5;
+            _t1 = _context12.v;
+            setError(_t1.message);
+          case 6:
+            _context12.p = 6;
+            setSaving(false);
+            return _context12.f(6);
+          case 7:
+            return _context12.a(2);
+        }
+      }, _callee12, null, [[1, 5, 6, 7]]);
+    }));
+    return function riprendi(_x15) {
+      return _ref56.apply(this, arguments);
+    };
+  }();
+  var prendiInCarico = /*#__PURE__*/function () {
+    var _ref57 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee13() {
+      var j, msg, _t10;
+      return _regenerator().w(function (_context13) {
+        while (1) switch (_context13.p = _context13.n) {
+          case 0:
+            if (daPrendere) {
+              _context13.n = 1;
+              break;
+            }
+            return _context13.a(2);
+          case 1:
+            setSaving(true);
+            setError('');
+            _context13.p = 2;
+            _context13.n = 3;
+            return postJson(urlFor(API.controllo_prendi, daPrendere.id), {}, 'Presa in carico');
+          case 3:
+            j = _context13.v;
+            setDaPrendere(null);
+            applicaRipresa(j);
+            msg = daPrendere.terminato ? 'Controllo riaperto: aggiungi i seriali rimasti con un blocco nuovo, poi «Termina controllo».' : "Partecipi al controllo di ".concat(daPrendere.operatore, ": scrivi il tuo blocco di S/N, i blocchi salvati compaiono a tutti.");
+            setNotice(function (prev) {
+              return "".concat(msg, " ").concat(prev || '').trim();
+            });
+            _context13.n = 5;
+            break;
+          case 4:
+            _context13.p = 4;
+            _t10 = _context13.v;
+            setError(_t10.message);
+          case 5:
+            _context13.p = 5;
+            setSaving(false);
+            return _context13.f(5);
+          case 6:
+            return _context13.a(2);
+        }
+      }, _callee13, null, [[2, 4, 5, 6]]);
+    }));
+    return function prendiInCarico() {
+      return _ref57.apply(this, arguments);
+    };
+  }();
+  var applicaRipresa = function applicaRipresa(j) {
     {
       setControllo(j.controllo);
       setDestinatari(j.destinatari || null);
       setFase(j.controllo.fase);
-      const bz = j.controllo.bozza;
+      var bz = j.controllo.bozza;
       // Blocchi copiati ancora da caricare: tornano in coda come erano.
-      const codaBozza = bz && Array.isArray(bz.coda) ? bz.coda : null;
+      var codaBozza = bz && Array.isArray(bz.coda) ? bz.coda : null;
       if (codaBozza) setCoda(codaBozza);
       if (bozzaPiena(bz)) {
         setEditor(editorDaBozza(bz, j.controllo.blocchi));
         bozzaRef.current.salvata = true;
         setBozzaAt(j.controllo.bozza_at || '');
-        const allegati = (bz.anomalie || []).reduce((n, a) => n + (a.allegati || 0), 0);
-        setNotice('Ripristinato il blocco in scrittura (salvato in automatico).' + (allegati ? ` Gli allegati non si salvano in bozza: ricarica ${allegati === 1 ? 'il file' : `i ${allegati} file`}.` : ''));
+        var allegati = (bz.anomalie || []).reduce(function (n, a) {
+          return n + (a.allegati || 0);
+        }, 0);
+        setNotice('Ripristinato il blocco in scrittura (salvato in automatico).' + (allegati ? " Gli allegati non si salvano in bozza: ricarica ".concat(allegati === 1 ? 'il file' : "i ".concat(allegati, " file"), ".") : ''));
       } else {
         setEditor(editorDopo(codaBozza || coda));
-        if (codaBozza && codaBozza.length) setNotice(`Ripresi i blocchi copiati: ${codaBozza.length === 1 ? 'ne resta 1' : `ne restano ${codaBozza.length}`} da caricare.`);
+        if (codaBozza && codaBozza.length) setNotice("Ripresi i blocchi copiati: ".concat(codaBozza.length === 1 ? 'ne resta 1' : "ne restano ".concat(codaBozza.length), " da caricare."));
       }
     }
   };
 
   // Salvataggio automatico del blocco in scrittura: 1,5 s dopo l'ultima modifica.
   // Un blocco vuoto cancella la bozza; il salvataggio del blocco la svuota lato server.
-  const inviaBozza = (body, keepalive) => fetch(urlFor(API.controllo_bozza, controllo.id), {
-    method: 'POST',
-    credentials: 'same-origin',
-    keepalive: !!keepalive,
-    headers: {
-      'Content-Type': 'application/json',
-      'X-CSRFToken': getCsrf()
-    },
-    body: JSON.stringify(body)
-  });
-  useEffect(() => {
+  var inviaBozza = function inviaBozza(body, keepalive) {
+    return fetch(urlFor(API.controllo_bozza, controllo.id), {
+      method: 'POST',
+      credentials: 'same-origin',
+      keepalive: !!keepalive,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCsrf()
+      },
+      body: JSON.stringify(body)
+    });
+  };
+  useEffect(function () {
     if (!controllo || !controllo.id || controllo.terminato || riepilogo || saving) return undefined;
-    const dirty = editorDirty(editor) || coda.length > 0;
+    var dirty = editorDirty(editor) || coda.length > 0;
     if (!dirty && !bozzaRef.current.salvata) {
       bozzaRef.current.pending = null;
       return undefined;
     }
-    const body = {
-      bozza: dirty ? {
-        ...(editorDirty(editor) ? bozzaDa(editor) : {}),
-        ...(coda.length ? {
-          coda
-        } : {})
-      } : {}
+    var body = {
+      bozza: dirty ? _objectSpread(_objectSpread({}, editorDirty(editor) ? bozzaDa(editor) : {}), coda.length ? {
+        coda: coda
+      } : {}) : {}
     };
     bozzaRef.current.pending = body;
-    const t = setTimeout(() => {
-      inviaBozza(body).then(r => r.ok ? r.json() : null).then(j => {
+    var t = setTimeout(function () {
+      inviaBozza(body).then(function (r) {
+        return r.ok ? r.json() : null;
+      }).then(function (j) {
         if (!j) return;
         bozzaRef.current.salvata = dirty;
         if (bozzaRef.current.pending === body) bozzaRef.current.pending = null;
         setBozzaAt(dirty ? j.bozza_at || '' : '');
-      }).catch(() => {});
+      })["catch"](function () {});
     }, 1500);
-    return () => clearTimeout(t);
+    return function () {
+      return clearTimeout(t);
+    };
   }, [editor, coda, controllo && controllo.id, riepilogo, saving]);
   // Chiudendo la pagina prima dei 1,5 s parte comunque l'ultima bozza.
-  useEffect(() => {
+  useEffect(function () {
     if (!controllo) return undefined;
-    const flush = () => {
-      const b = bozzaRef.current.pending;
+    var flush = function flush() {
+      var b = bozzaRef.current.pending;
       if (b) {
         bozzaRef.current.pending = null;
-        inviaBozza(b, true).catch(() => {});
+        inviaBozza(b, true)["catch"](function () {});
       }
     };
     window.addEventListener('pagehide', flush);
-    return () => window.removeEventListener('pagehide', flush);
+    return function () {
+      return window.removeEventListener('pagehide', flush);
+    };
   }, [controllo && controllo.id]);
 
   // Controllo condiviso: ogni 8 s si rileggono i blocchi salvati dagli altri e chi sta
   // scrivendo. Il blocco in scrittura non si tocca mai.
-  const terminatoVisto = useRef(false);
-  useEffect(() => {
+  var terminatoVisto = useRef(false);
+  useEffect(function () {
     if (!controllo || !controllo.id || controllo.terminato || riepilogo) return undefined;
-    let vivo = true;
-    const t = setInterval(() => {
+    var vivo = true;
+    var t = setInterval(function () {
       if (document.hidden) return;
-      getJson(`${urlFor(API.controllo_dettaglio, controllo.id)}?vivo=1`, 'Aggiornamento controllo').then(j => {
+      getJson("".concat(urlFor(API.controllo_dettaglio, controllo.id), "?vivo=1"), 'Aggiornamento controllo').then(function (j) {
         if (!vivo || !j || !j.controllo) return;
-        const c = j.controllo;
-        setControllo(prev => prev && prev.id === c.id ? {
-          ...prev,
-          blocchi: c.blocchi,
-          partecipanti: c.partecipanti,
-          terminato: c.terminato,
-          da_notificare: c.da_notificare,
-          fase: c.fase,
-          ultima_mail_at: c.ultima_mail_at
-        } : prev);
+        var c = j.controllo;
+        setControllo(function (prev) {
+          return prev && prev.id === c.id ? _objectSpread(_objectSpread({}, prev), {}, {
+            blocchi: c.blocchi,
+            partecipanti: c.partecipanti,
+            terminato: c.terminato,
+            da_notificare: c.da_notificare,
+            fase: c.fase,
+            ultima_mail_at: c.ultima_mail_at
+          }) : prev;
+        });
         if (c.terminato && !terminatoVisto.current) {
           terminatoVisto.current = true;
           setNotice('Un altro partecipante ha terminato il controllo e la mail al capocommessa è partita. Se avevi un blocco non salvato resta in bozza: riapri il controllo dall’OP per salvarlo.');
         }
-      }).catch(() => {});
+      })["catch"](function () {});
     }, 8000);
-    return () => {
+    return function () {
       vivo = false;
       clearInterval(t);
     };
   }, [controllo && controllo.id, controllo && controllo.terminato, riepilogo]);
-  const salvaImpostazioni = async patch => {
-    setError('');
-    try {
-      const j = await postJson(urlFor(API.controllo_impostazioni, controllo.id), patch, 'Impostazioni controllo');
-      setControllo(prev => ({
-        ...prev,
-        fase: j.controllo.fase,
-        mail_mode: j.controllo.mail_mode,
-        destinatari_extra: j.controllo.destinatari_extra || []
-      }));
-      if (patch.fase) setEditingFase(false);
-    } catch (e) {
-      setError(e.message);
-    }
-  };
+  var salvaImpostazioni = /*#__PURE__*/function () {
+    var _ref58 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee14(patch) {
+      var j, _t11;
+      return _regenerator().w(function (_context14) {
+        while (1) switch (_context14.p = _context14.n) {
+          case 0:
+            setError('');
+            _context14.p = 1;
+            _context14.n = 2;
+            return postJson(urlFor(API.controllo_impostazioni, controllo.id), patch, 'Impostazioni controllo');
+          case 2:
+            j = _context14.v;
+            setControllo(function (prev) {
+              return _objectSpread(_objectSpread({}, prev), {}, {
+                fase: j.controllo.fase,
+                mail_mode: j.controllo.mail_mode,
+                destinatari_extra: j.controllo.destinatari_extra || []
+              });
+            });
+            if (patch.fase) setEditingFase(false);
+            _context14.n = 4;
+            break;
+          case 3:
+            _context14.p = 3;
+            _t11 = _context14.v;
+            setError(_t11.message);
+          case 4:
+            return _context14.a(2);
+        }
+      }, _callee14, null, [[1, 3]]);
+    }));
+    return function salvaImpostazioni(_x16) {
+      return _ref58.apply(this, arguments);
+    };
+  }();
 
   // Descrizione dell'anomalia aperta: i simboli finiscono qui se nessun altro campo ha il cursore.
-  const testoRef = useRef(null);
-  const updAnomalia = (i, patch) => setEditor(prev => ({
-    ...prev,
-    anomalie: prev.anomalie.map((a, idx) => idx === i ? {
-      ...a,
-      ...patch
-    } : a)
-  }));
-  const nuovaAnomalia = () => setEditor(prev => {
-    // L'ultima anomalia vuota si riusa invece di aggiungerne un'altra.
-    const last = prev.anomalie[prev.anomalie.length - 1];
-    if (last && !last.localId && !last.testo.trim() && !last.files.length) return {
-      ...prev,
-      attiva: prev.anomalie.length - 1
-    };
-    return {
-      ...prev,
-      anomalie: [...prev.anomalie, newAnomalia()],
-      attiva: prev.anomalie.length
-    };
-  });
+  var testoRef = useRef(null);
+  var updAnomalia = function updAnomalia(i, patch) {
+    return setEditor(function (prev) {
+      return _objectSpread(_objectSpread({}, prev), {}, {
+        anomalie: prev.anomalie.map(function (a, idx) {
+          return idx === i ? _objectSpread(_objectSpread({}, a), patch) : a;
+        })
+      });
+    });
+  };
+  var nuovaAnomalia = function nuovaAnomalia() {
+    return setEditor(function (prev) {
+      // L'ultima anomalia vuota si riusa invece di aggiungerne un'altra.
+      var last = prev.anomalie[prev.anomalie.length - 1];
+      if (last && !last.localId && !last.testo.trim() && !last.files.length) return _objectSpread(_objectSpread({}, prev), {}, {
+        attiva: prev.anomalie.length - 1
+      });
+      return _objectSpread(_objectSpread({}, prev), {}, {
+        anomalie: [].concat(_toConsumableArray(prev.anomalie), [newAnomalia()]),
+        attiva: prev.anomalie.length
+      });
+    });
+  };
 
   // Elimina / Taglia su un'anomalia già salvata: {key, tipo: 'elimina'|'taglia', busy, err}.
-  const [azAnom, setAzAnom] = useState(null);
-  const puoAgireSu = a => !!(a.localId && !a.gestita && a.modificabile && window._AP_ME && a.autoreId === window._AP_ME);
-  const dopoAzioneAnom = async (a, messaggio) => {
-    const fresh = await getJson(urlFor(API.controllo_dettaglio, controllo.id), 'Aggiornamento controllo');
-    setControllo(fresh.controllo);
-    const fb = (fresh.controllo.blocchi || []).find(b => b.id === editor.bloccoId);
-    setEditor(prev => {
-      if (!fb) return newEditor();
-      const fa = (fb.anomalie || []).find(x => x.local_id === a.localId);
-      const anomalie = fa ? prev.anomalie.map(x => x.key === a.key ? {
-        ...x,
-        tutti: fa.tutti !== false,
-        sel: fa.tutti === false ? tokensOf(fa.seriali) : []
-      } : x) : prev.anomalie.filter(x => x.key !== a.key);
-      return {
-        ...prev,
-        anomalie: anomalie.length ? anomalie : [newAnomalia()],
-        attiva: -1
-      };
-    });
-    setAzAnom(null);
-    setNotice(messaggio);
+  var _useState135 = useState(null),
+    _useState136 = _slicedToArray(_useState135, 2),
+    azAnom = _useState136[0],
+    setAzAnom = _useState136[1];
+  var puoAgireSu = function puoAgireSu(a) {
+    return !!(a.localId && !a.gestita && a.modificabile && window._AP_ME && a.autoreId === window._AP_ME);
   };
-  const eliminaAnomalia = async a => {
-    setAzAnom({
-      key: a.key,
-      tipo: 'elimina',
-      busy: true,
-      err: ''
-    });
-    try {
-      await postJson(API.elimina, {
-        local_id: a.localId
-      }, 'Elimina anomalia');
-      await dopoAzioneAnom(a, `Anomalia ${codiceAnomalia(a.localId)} eliminata.`);
-    } catch (e) {
-      setAzAnom({
-        key: a.key,
-        tipo: 'elimina',
-        busy: false,
-        err: e.message
-      });
-    }
-  };
-  const tagliaFatta = async (a, j) => {
-    try {
-      await dopoAzioneAnom(a, `Anomalia ${codiceAnomalia(a.localId)}: ${j.nota || 'spostata'}.`);
-    } catch (e) {
-      setAzAnom(null);
-      setError(e.message);
-    }
-  };
+  var dopoAzioneAnom = /*#__PURE__*/function () {
+    var _ref59 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee15(a, messaggio) {
+      var fresh, fb;
+      return _regenerator().w(function (_context15) {
+        while (1) switch (_context15.n) {
+          case 0:
+            _context15.n = 1;
+            return getJson(urlFor(API.controllo_dettaglio, controllo.id), 'Aggiornamento controllo');
+          case 1:
+            fresh = _context15.v;
+            setControllo(fresh.controllo);
+            fb = (fresh.controllo.blocchi || []).find(function (b) {
+              return b.id === editor.bloccoId;
+            });
+            setEditor(function (prev) {
+              if (!fb) return newEditor();
+              var fa = (fb.anomalie || []).find(function (x) {
+                return x.local_id === a.localId;
+              });
+              var anomalie = fa ? prev.anomalie.map(function (x) {
+                return x.key === a.key ? _objectSpread(_objectSpread({}, x), {}, {
+                  tutti: fa.tutti !== false,
+                  sel: fa.tutti === false ? tokensOf(fa.seriali) : []
+                }) : x;
+              }) : prev.anomalie.filter(function (x) {
+                return x.key !== a.key;
+              });
+              return _objectSpread(_objectSpread({}, prev), {}, {
+                anomalie: anomalie.length ? anomalie : [newAnomalia()],
+                attiva: -1
+              });
+            });
+            setAzAnom(null);
+            setNotice(messaggio);
+          case 2:
+            return _context15.a(2);
+        }
+      }, _callee15);
+    }));
+    return function dopoAzioneAnom(_x17, _x18) {
+      return _ref59.apply(this, arguments);
+    };
+  }();
+  var eliminaAnomalia = /*#__PURE__*/function () {
+    var _ref60 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee16(a) {
+      var _t12;
+      return _regenerator().w(function (_context16) {
+        while (1) switch (_context16.p = _context16.n) {
+          case 0:
+            setAzAnom({
+              key: a.key,
+              tipo: 'elimina',
+              busy: true,
+              err: ''
+            });
+            _context16.p = 1;
+            _context16.n = 2;
+            return postJson(API.elimina, {
+              local_id: a.localId
+            }, 'Elimina anomalia');
+          case 2:
+            _context16.n = 3;
+            return dopoAzioneAnom(a, "Anomalia ".concat(codiceAnomalia(a.localId), " eliminata."));
+          case 3:
+            _context16.n = 5;
+            break;
+          case 4:
+            _context16.p = 4;
+            _t12 = _context16.v;
+            setAzAnom({
+              key: a.key,
+              tipo: 'elimina',
+              busy: false,
+              err: _t12.message
+            });
+          case 5:
+            return _context16.a(2);
+        }
+      }, _callee16, null, [[1, 4]]);
+    }));
+    return function eliminaAnomalia(_x19) {
+      return _ref60.apply(this, arguments);
+    };
+  }();
+  var tagliaFatta = /*#__PURE__*/function () {
+    var _ref61 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee17(a, j) {
+      var _t13;
+      return _regenerator().w(function (_context17) {
+        while (1) switch (_context17.p = _context17.n) {
+          case 0:
+            _context17.p = 0;
+            _context17.n = 1;
+            return dopoAzioneAnom(a, "Anomalia ".concat(codiceAnomalia(a.localId), ": ").concat(j.nota || 'spostata', "."));
+          case 1:
+            _context17.n = 3;
+            break;
+          case 2:
+            _context17.p = 2;
+            _t13 = _context17.v;
+            setAzAnom(null);
+            setError(_t13.message);
+          case 3:
+            return _context17.a(2);
+        }
+      }, _callee17, null, [[0, 2]]);
+    }));
+    return function tagliaFatta(_x20, _x21) {
+      return _ref61.apply(this, arguments);
+    };
+  }();
 
   /* Righe spuntate nel pannello del report CMM -> un'anomalia ciascuna, sul S/N del report
      (aggiunto al blocco se manca). Le anomalie già scritte restano sui seriali di prima. */
-  const [reportPdfAperto, setReportPdfAperto] = useState(false);
-  const inserisciDaReport = scelte => {
-    setEditor(prev => {
-      const tok = tokensOf(prev.voci);
-      const perChiave = new Map(tok.map(t => [t.toLowerCase(), t]));
-      const nuoviSn = [];
-      scelte.forEach(s => {
-        const k = String(s.seriale || '').trim().toLowerCase();
+  var _useState137 = useState(false),
+    _useState138 = _slicedToArray(_useState137, 2),
+    reportPdfAperto = _useState138[0],
+    setReportPdfAperto = _useState138[1];
+  var inserisciDaReport = function inserisciDaReport(scelte) {
+    setEditor(function (prev) {
+      var tok = tokensOf(prev.voci);
+      var perChiave = new Map(tok.map(function (t) {
+        return [t.toLowerCase(), t];
+      }));
+      var nuoviSn = [];
+      scelte.forEach(function (s) {
+        var k = String(s.seriale || '').trim().toLowerCase();
         if (k && !perChiave.has(k)) {
           perChiave.set(k, s.seriale.trim());
           nuoviSn.push(s.seriale.trim());
         }
       });
-      const totale = tok.length + nuoviSn.length;
-      const tenute = prev.anomalie.filter(a => a.localId || a.origineId || a.testo.trim() || a.files.length || frasiDett(a.dett).length).map(a => nuoviSn.length && tok.length && a.tutti && !a.gestita ? {
-        ...a,
-        tutti: false,
-        sel: [...tok]
-      } : a);
-      const nuove = scelte.map(({
-        seriale,
-        misura
-      }) => {
-        const sn = perChiave.get(String(seriale || '').trim().toLowerCase());
-        const {
-          car,
-          nome,
-          modo,
-          nom,
-          a,
-          b,
-          ril,
-          dove
-        } = misura;
-        return {
-          ...newAnomalia(),
+      var totale = tok.length + nuoviSn.length;
+      var tenute = prev.anomalie.filter(function (a) {
+        return a.localId || a.origineId || a.testo.trim() || a.files.length || frasiDett(a.dett).length;
+      }).map(function (a) {
+        return nuoviSn.length && tok.length && a.tutti && !a.gestita ? _objectSpread(_objectSpread({}, a), {}, {
+          tutti: false,
+          sel: _toConsumableArray(tok)
+        }) : a;
+      });
+      var nuove = scelte.map(function (_ref62) {
+        var seriale = _ref62.seriale,
+          misura = _ref62.misura;
+        var sn = perChiave.get(String(seriale || '').trim().toLowerCase());
+        var car = misura.car,
+          nome = misura.nome,
+          modo = misura.modo,
+          nom = misura.nom,
+          a = misura.a,
+          b = misura.b,
+          ril = misura.ril,
+          dove = misura.dove;
+        return _objectSpread(_objectSpread({}, newAnomalia()), {}, {
           tutti: !sn || totale <= 1,
           sel: sn && totale > 1 ? [sn] : [],
-          dett: {
-            ...emptyDett(),
+          dett: _objectSpread(_objectSpread({}, emptyDett()), {}, {
             tipo: 'misura',
-            misure: [{
-              ...emptyMisura(),
-              car,
-              nome,
-              modo,
-              nom,
-              a,
-              b,
-              ril,
-              dove
-            }]
-          }
-        };
+            misure: [_objectSpread(_objectSpread({}, emptyMisura()), {}, {
+              car: car,
+              nome: nome,
+              modo: modo,
+              nom: nom,
+              a: a,
+              b: b,
+              ril: ril,
+              dove: dove
+            })]
+          })
+        });
       });
-      return {
-        ...prev,
-        voci: [...prev.voci, ...nuoviSn],
-        anomalie: [...tenute, ...nuove],
+      return _objectSpread(_objectSpread({}, prev), {}, {
+        voci: [].concat(_toConsumableArray(prev.voci), nuoviSn),
+        anomalie: [].concat(_toConsumableArray(tenute), _toConsumableArray(nuove)),
         attiva: -1,
         confermaScoperti: ''
-      };
+      });
     });
     setReportPdfAperto(false);
-    setNotice(`Inserite ${scelte.length} anomali${scelte.length === 1 ? 'a' : 'e'} dal report CMM: controllale e salva il blocco.`);
+    setNotice("Inserite ".concat(scelte.length, " anomali").concat(scelte.length === 1 ? 'a' : 'e', " dal report CMM: controllale e salva il blocco."));
   };
 
   // Anomalia con qualcosa dentro (le vuote si sostituiscono con quelle importate o copiate).
-  const anomaliaPiena = a => !!(a.localId || a.origineId || a.testo.trim() || a.files.length || frasiDett(a.dett).length);
+  var anomaliaPiena = function anomaliaPiena(a) {
+    return !!(a.localId || a.origineId || a.testo.trim() || a.files.length || frasiDett(a.dett).length);
+  };
 
   /* «Da elenco»: una riga = un'anomalia su tutti i seriali del blocco. */
-  const [elencoAperto, setElencoAperto] = useState(false);
-  const inserisciElenco = righe => {
-    setEditor(prev => ({
-      ...prev,
-      anomalie: [...prev.anomalie.filter(anomaliaPiena), ...righe.map(testo => ({
-        ...newAnomalia(),
-        testo
-      }))],
-      attiva: -1
-    }));
+  var _useState139 = useState(false),
+    _useState140 = _slicedToArray(_useState139, 2),
+    elencoAperto = _useState140[0],
+    setElencoAperto = _useState140[1];
+  var inserisciElenco = function inserisciElenco(righe) {
+    setEditor(function (prev) {
+      return _objectSpread(_objectSpread({}, prev), {}, {
+        anomalie: [].concat(_toConsumableArray(prev.anomalie.filter(anomaliaPiena)), _toConsumableArray(righe.map(function (testo) {
+          return _objectSpread(_objectSpread({}, newAnomalia()), {}, {
+            testo: testo
+          });
+        }))),
+        attiva: -1
+      });
+    });
     setElencoAperto(false);
-    setNotice(`Inserite ${righe.length} anomali${righe.length === 1 ? 'a' : 'e'} dall’elenco: controllale e salva il blocco.`);
+    setNotice("Inserite ".concat(righe.length, " anomali").concat(righe.length === 1 ? 'a' : 'e', " dall\u2019elenco: controllale e salva il blocco."));
   };
 
   /* «Copia difetti da un S/N». Fonti: i S/N con anomalie del blocco in scrittura e dei blocchi salvati. */
-  const [copiaAperta, setCopiaAperta] = useState(false);
-  const fontiCopia = () => {
-    const fonti = new Map();
-    const aggiungi = (sn, blocco, voce) => {
-      const k = `${sn.toLowerCase()}|${blocco || ''}`;
+  var _useState141 = useState(false),
+    _useState142 = _slicedToArray(_useState141, 2),
+    copiaAperta = _useState142[0],
+    setCopiaAperta = _useState142[1];
+  var fontiCopia = function fontiCopia() {
+    var fonti = new Map();
+    var aggiungi = function aggiungi(sn, blocco, voce) {
+      var k = "".concat(sn.toLowerCase(), "|").concat(blocco || '');
       if (!fonti.has(k)) fonti.set(k, {
-        sn,
-        blocco,
+        sn: sn,
+        blocco: blocco,
         anomalie: []
       });
       fonti.get(k).anomalie.push(voce);
     };
-    const edTok = tokensOf(editor.voci);
-    editor.anomalie.filter(anomaliaPiena).forEach(a => {
-      const sel = new Set(a.sel.map(t => t.toLowerCase()));
-      (a.tutti ? edTok : edTok.filter(t => sel.has(t.toLowerCase()))).forEach(sn => aggiungi(sn, null, {
-        titolo: testoAnomalia(a).split('\n')[0],
-        key: a.key
+    var edTok = tokensOf(editor.voci);
+    editor.anomalie.filter(anomaliaPiena).forEach(function (a) {
+      var sel = new Set(a.sel.map(function (t) {
+        return t.toLowerCase();
       }));
+      (a.tutti ? edTok : edTok.filter(function (t) {
+        return sel.has(t.toLowerCase());
+      })).forEach(function (sn) {
+        return aggiungi(sn, null, {
+          titolo: testoAnomalia(a).split('\n')[0],
+          key: a.key
+        });
+      });
     });
-    (controllo && controllo.blocchi || []).forEach((b, bi) => {
+    (controllo && controllo.blocchi || []).forEach(function (b, bi) {
       if (b.id === editor.bloccoId) return;
-      const bt = tokensOf(b.seriali);
-      (b.anomalie || []).forEach(a => {
-        const titolo = (a.testo || '').trim().split('\n')[0] || frasiDett(dettDaServer(a.dettaglio, a.tipo_difetto_id))[0] || '';
-        (a.tutti !== false ? bt : tokensOf(a.seriali)).forEach(sn => aggiungi(sn, bi + 1, {
-          titolo,
-          server: a
-        }));
+      var bt = tokensOf(b.seriali);
+      (b.anomalie || []).forEach(function (a) {
+        var titolo = (a.testo || '').trim().split('\n')[0] || frasiDett(dettDaServer(a.dettaglio, a.tipo_difetto_id))[0] || '';
+        (a.tutti !== false ? bt : tokensOf(a.seriali)).forEach(function (sn) {
+          return aggiungi(sn, bi + 1, {
+            titolo: titolo,
+            server: a
+          });
+        });
       });
     });
     // Prima i S/N del blocco in scrittura, poi i blocchi salvati in ordine.
-    return [...fonti.values()].sort((x, y) => (x.blocco || 0) - (y.blocco || 0));
+    return _toConsumableArray(fonti.values()).sort(function (x, y) {
+      return (x.blocco || 0) - (y.blocco || 0);
+    });
   };
-  const copiaDifetti = (scelte, destinazioni) => {
-    const giaNelBlocco = new Set(tokensOf(editor.voci).map(t => t.toLowerCase()));
-    if (editor.bloccato && !destinazioni.some(t => giaNelBlocco.has(t.toLowerCase()))) {
+  var copiaDifetti = function copiaDifetti(scelte, destinazioni) {
+    var giaNelBlocco = new Set(tokensOf(editor.voci).map(function (t) {
+      return t.toLowerCase();
+    }));
+    if (editor.bloccato && !destinazioni.some(function (t) {
+      return giaNelBlocco.has(t.toLowerCase());
+    })) {
       setError('Il blocco ha anomalie già gestite: non si possono aggiungere S/N, copia su S/N già nel blocco.');
       return;
     }
-    setEditor(prev => {
-      const tok = tokensOf(prev.voci);
-      const perChiave = new Map(tok.map(t => [t.toLowerCase(), t]));
-      const nuoviSn = [];
-      destinazioni.forEach(t => {
-        const k = t.toLowerCase();
+    setEditor(function (prev) {
+      var tok = tokensOf(prev.voci);
+      var perChiave = new Map(tok.map(function (t) {
+        return [t.toLowerCase(), t];
+      }));
+      var nuoviSn = [];
+      destinazioni.forEach(function (t) {
+        var k = t.toLowerCase();
         if (!perChiave.has(k) && !prev.bloccato) {
           perChiave.set(k, t);
           nuoviSn.push(t);
         }
       });
-      const dest = destinazioni.map(t => perChiave.get(t.toLowerCase())).filter(Boolean);
+      var dest = destinazioni.map(function (t) {
+        return perChiave.get(t.toLowerCase());
+      }).filter(Boolean);
       if (!dest.length) return prev;
-      const totale = tok.length + nuoviSn.length;
-      const chiavi = new Set(scelte.filter(s => s.key).map(s => s.key));
-      const anomalie = prev.anomalie.filter(anomaliaPiena).map(a => {
+      var totale = tok.length + nuoviSn.length;
+      var chiavi = new Set(scelte.filter(function (s) {
+        return s.key;
+      }).map(function (s) {
+        return s.key;
+      }));
+      var anomalie = prev.anomalie.filter(anomaliaPiena).map(function (a) {
         if (a.gestita) return a;
         if (chiavi.has(a.key)) {
           if (a.tutti && !nuoviSn.length) return a;
-          const base = a.tutti ? tok : a.sel;
-          const gia = new Set(base.map(x => x.toLowerCase()));
-          return {
-            ...a,
+          var base = a.tutti ? tok : a.sel;
+          var gia = new Set(base.map(function (x) {
+            return x.toLowerCase();
+          }));
+          return _objectSpread(_objectSpread({}, a), {}, {
             tutti: false,
-            sel: [...base, ...dest.filter(x => !gia.has(x.toLowerCase()))]
-          };
+            sel: [].concat(_toConsumableArray(base), _toConsumableArray(dest.filter(function (x) {
+              return !gia.has(x.toLowerCase());
+            })))
+          });
         }
         // Le altre anomalie «su tutti» non devono estendersi ai S/N appena aggiunti.
-        return nuoviSn.length && tok.length && a.tutti ? {
-          ...a,
+        return nuoviSn.length && tok.length && a.tutti ? _objectSpread(_objectSpread({}, a), {}, {
           tutti: false,
-          sel: [...tok]
-        } : a;
+          sel: _toConsumableArray(tok)
+        }) : a;
       });
-      const nuove = scelte.filter(s => s.server).map(s => ({
-        ...newAnomalia(),
-        testo: s.server.testo || '',
-        tutti: totale <= 1,
-        sel: totale > 1 ? [...dest] : [],
-        dett: dettDaServer(s.server.dettaglio, s.server.tipo_difetto_id)
-      }));
-      return {
-        ...prev,
-        voci: [...prev.voci, ...nuoviSn],
-        anomalie: [...anomalie, ...nuove],
+      var nuove = scelte.filter(function (s) {
+        return s.server;
+      }).map(function (s) {
+        return _objectSpread(_objectSpread({}, newAnomalia()), {}, {
+          testo: s.server.testo || '',
+          tutti: totale <= 1,
+          sel: totale > 1 ? _toConsumableArray(dest) : [],
+          dett: dettDaServer(s.server.dettaglio, s.server.tipo_difetto_id)
+        });
+      });
+      return _objectSpread(_objectSpread({}, prev), {}, {
+        voci: [].concat(_toConsumableArray(prev.voci), nuoviSn),
+        anomalie: [].concat(_toConsumableArray(anomalie), _toConsumableArray(nuove)),
         attiva: -1,
         confermaScoperti: ''
-      };
+      });
     });
     setCopiaAperta(false);
-    setNotice(`Copiate ${scelte.length} anomali${scelte.length === 1 ? 'a' : 'e'} su ${destinazioni.length} S/N: controlla e salva il blocco.`);
+    setNotice("Copiate ".concat(scelte.length, " anomali").concat(scelte.length === 1 ? 'a' : 'e', " su ").concat(destinazioni.length, " S/N: controlla e salva il blocco."));
   };
-  const rimuoviAnomalia = i => setEditor(prev => {
-    const anomalie = prev.anomalie.filter((_, idx) => idx !== i);
-    return {
-      ...prev,
-      anomalie: anomalie.length ? anomalie : [newAnomalia()],
-      attiva: Math.max(0, Math.min(prev.attiva, anomalie.length - 1))
-    };
-  });
-  const uploadFiles = async (localId, files) => {
-    const form = new FormData();
-    form.append('local_id', String(localId));
-    files.forEach(f => form.append('files', f));
-    const r = await fetch(API.allegati_upload, {
-      method: 'POST',
-      headers: {
-        'X-CSRFToken': getCsrf()
-      },
-      body: form,
-      credentials: 'same-origin'
+  var rimuoviAnomalia = function rimuoviAnomalia(i) {
+    return setEditor(function (prev) {
+      var anomalie = prev.anomalie.filter(function (_, idx) {
+        return idx !== i;
+      });
+      return _objectSpread(_objectSpread({}, prev), {}, {
+        anomalie: anomalie.length ? anomalie : [newAnomalia()],
+        attiva: Math.max(0, Math.min(prev.attiva, anomalie.length - 1))
+      });
     });
-    const j = await parseJsonStrict(r, 'Caricamento allegati');
-    if (Array.isArray(j.errors) && j.errors.length) throw new Error(j.errors.join(' · '));
-    if (!r.ok) throw new Error(j.error || `Caricamento allegati: HTTP ${r.status}`);
   };
-  const opNuovoAperto = !!(controllo && controllo.op_nuovo && Object.keys(controllo.op_nuovo).length);
-  const salvaBlocco = async () => {
-    const ed = editor;
-    const anomalie = ed.anomalie.filter(a => a.localId || testoAnomalia(a) || a.files.length);
-    if (!ed.voci.length) {
-      setError('Inserisci almeno un seriale (premi Invio dopo averlo scritto).');
-      snRef.current && snRef.current.focus();
-      return false;
-    }
-    if (!anomalie.length) {
-      setError('Descrivi almeno un’anomalia.');
-      return false;
-    }
-    if (STATI_SUPERFICIE.length && !ed.stati.length && !ed.bloccato) {
-      setError(MSG_SUP);
-      return false;
-    }
-    if (ripetutiEditor.length && !ed.confermaRipetuti) {
-      setError('');
-      setConfirmRipetuti(ripetutiEditor.map(r => ({
-        seriale: r.token,
-        blocco: r.blocco
-      })));
-      return false;
-    }
-    const vuota = ed.anomalie.findIndex(a => (a.files.length || a.localId) && !testoAnomalia(a));
-    if (vuota >= 0) {
-      setError(`L’anomalia ${vuota + 1} ha allegati ma nessuna descrizione.`);
-      setEditor(prev => ({
-        ...prev,
-        attiva: vuota
-      }));
-      return false;
-    }
-    const edTokens = tokensOf(ed.voci);
-    const selDi = a => {
-      const k = new Set(a.sel.map(t => t.toLowerCase()));
-      return edTokens.filter(t => k.has(t.toLowerCase()));
+  var uploadFiles = /*#__PURE__*/function () {
+    var _ref63 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee18(localId, files) {
+      var form, r, j;
+      return _regenerator().w(function (_context18) {
+        while (1) switch (_context18.n) {
+          case 0:
+            form = new FormData();
+            form.append('local_id', String(localId));
+            files.forEach(function (f) {
+              return form.append('files', f);
+            });
+            _context18.n = 1;
+            return fetch(API.allegati_upload, {
+              method: 'POST',
+              headers: {
+                'X-CSRFToken': getCsrf()
+              },
+              body: form,
+              credentials: 'same-origin'
+            });
+          case 1:
+            r = _context18.v;
+            _context18.n = 2;
+            return parseJsonStrict(r, 'Caricamento allegati');
+          case 2:
+            j = _context18.v;
+            if (!(Array.isArray(j.errors) && j.errors.length)) {
+              _context18.n = 3;
+              break;
+            }
+            throw new Error(j.errors.join(' · '));
+          case 3:
+            if (r.ok) {
+              _context18.n = 4;
+              break;
+            }
+            throw new Error(j.error || "Caricamento allegati: HTTP ".concat(r.status));
+          case 4:
+            return _context18.a(2);
+        }
+      }, _callee18);
+    }));
+    return function uploadFiles(_x22, _x23) {
+      return _ref63.apply(this, arguments);
     };
-    const parzialeVuota = ed.anomalie.findIndex(a => !a.gestita && (a.localId || a.testo.trim() || a.files.length) && !a.tutti && edTokens.length > 1 && !selDi(a).length);
-    if (parzialeVuota >= 0) {
-      setError(`${MSG_SN_ANOM} (anomalia ${parzialeVuota + 1}).`);
-      setEditor(prev => ({
-        ...prev,
-        attiva: parzialeVuota
-      }));
-      return false;
-    }
-    const scoperti = serialiScoperti(edTokens, ed.anomalie);
-    const scopertiOk = !scoperti.length || ed.confermaScoperti === scoperti.join('|');
-    if (!scopertiOk) {
-      setError('');
-      setConfirmScoperti(scoperti);
-      return false;
-    }
-    setError('');
-    setNotice('');
-    setSaving(true);
-    try {
-      const opNuovo = opNuovoAperto;
-      const cid = controllo.id;
-      const j = await postJson(urlFor(API.controllo_blocco, cid), {
-        blocco_id: ed.bloccoId,
-        seriali: ed.voci,
-        stato_superficie: ed.stati,
-        ...(campoVisibile('dove_pezzi', {
-          fase: controllo && controllo.fase
-        }) ? {
-          dove_pezzi: (ed.dovePezzi || '').trim()
-        } : {}),
-        conferma_seriali_ripetuti: !!ed.confermaRipetuti,
-        conferma_seriali_scoperti: scoperti.length > 0 && scopertiOk,
-        anomalie: anomalie.map(a => {
-          const tutti = a.tutti || edTokens.length <= 1;
-          return {
-            local_id: a.localId,
-            testo: testoAnomalia(a),
-            tutti,
-            seriali: tutti ? [] : selDi(a),
-            dettaglio: dettPayload(a.dett),
-            tipo_difetto_id: a.dett ? a.dett.tipoDifettoId : null,
-            ...(a.origineId && !a.localId ? {
-              clonata_da: a.origineId
-            } : {})
-          };
-        })
-      }, 'Salvataggio blocco');
-      // Primo blocco su un OP nuovo: il server ha creato l'OP.
-      if (j.op_creato) {
-        opRef.current = j.op_creato;
-        if (onOpCreato) onOpCreato(j.op_creato);
-      }
-      const risultati = j.risultati || [];
-      const uploadErrors = [];
-      for (let i = 0; i < anomalie.length; i += 1) {
-        const res = risultati[i];
-        if (res && res.ok && res.local_id && anomalie[i].files.length) {
-          try {
-            await uploadFiles(res.local_id, anomalie[i].files);
-          } catch (e) {
-            uploadErrors.push(`anomalia ${i + 1}: ${e.message}`);
-          }
-        }
-      }
-      // Allegati dell'anomalia di origine, se scelto di copiarli.
-      for (let i = 0; i < anomalie.length; i += 1) {
-        const res = risultati[i];
-        if (res && res.ok && res.local_id && anomalie[i].origineId && anomalie[i].copiaAllegati) {
-          try {
-            await postJson(API.allegati_copia, {
-              da: anomalie[i].origineId,
-              a: res.local_id
+  }();
+  var opNuovoAperto = !!(controllo && controllo.op_nuovo && Object.keys(controllo.op_nuovo).length);
+  var salvaBlocco = /*#__PURE__*/function () {
+    var _ref64 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee19() {
+      var ed, anomalie, vuota, edTokens, selDi, parzialeVuota, scoperti, scopertiOk, opNuovo, cid, j, risultati, uploadErrors, i, res, _i, _res, byKey, fresh, n, restanti, _t14, _t15, _t16;
+      return _regenerator().w(function (_context19) {
+        while (1) switch (_context19.p = _context19.n) {
+          case 0:
+            ed = editor;
+            anomalie = ed.anomalie.filter(function (a) {
+              return a.localId || testoAnomalia(a) || a.files.length;
+            });
+            if (ed.voci.length) {
+              _context19.n = 1;
+              break;
+            }
+            setError('Inserisci almeno un seriale (premi Invio dopo averlo scritto).');
+            snRef.current && snRef.current.focus();
+            return _context19.a(2, false);
+          case 1:
+            if (anomalie.length) {
+              _context19.n = 2;
+              break;
+            }
+            setError('Descrivi almeno un’anomalia.');
+            return _context19.a(2, false);
+          case 2:
+            if (!(STATI_SUPERFICIE.length && !ed.stati.length && !ed.bloccato)) {
+              _context19.n = 3;
+              break;
+            }
+            setError(MSG_SUP);
+            return _context19.a(2, false);
+          case 3:
+            if (!(ripetutiEditor.length && !ed.confermaRipetuti)) {
+              _context19.n = 4;
+              break;
+            }
+            setError('');
+            setConfirmRipetuti(ripetutiEditor.map(function (r) {
+              return {
+                seriale: r.token,
+                blocco: r.blocco
+              };
+            }));
+            return _context19.a(2, false);
+          case 4:
+            vuota = ed.anomalie.findIndex(function (a) {
+              return (a.files.length || a.localId) && !testoAnomalia(a);
+            });
+            if (!(vuota >= 0)) {
+              _context19.n = 5;
+              break;
+            }
+            setError("L\u2019anomalia ".concat(vuota + 1, " ha allegati ma nessuna descrizione."));
+            setEditor(function (prev) {
+              return _objectSpread(_objectSpread({}, prev), {}, {
+                attiva: vuota
+              });
+            });
+            return _context19.a(2, false);
+          case 5:
+            edTokens = tokensOf(ed.voci);
+            selDi = function selDi(a) {
+              var k = new Set(a.sel.map(function (t) {
+                return t.toLowerCase();
+              }));
+              return edTokens.filter(function (t) {
+                return k.has(t.toLowerCase());
+              });
+            };
+            parzialeVuota = ed.anomalie.findIndex(function (a) {
+              return !a.gestita && (a.localId || a.testo.trim() || a.files.length) && !a.tutti && edTokens.length > 1 && !selDi(a).length;
+            });
+            if (!(parzialeVuota >= 0)) {
+              _context19.n = 6;
+              break;
+            }
+            setError("".concat(MSG_SN_ANOM, " (anomalia ").concat(parzialeVuota + 1, ")."));
+            setEditor(function (prev) {
+              return _objectSpread(_objectSpread({}, prev), {}, {
+                attiva: parzialeVuota
+              });
+            });
+            return _context19.a(2, false);
+          case 6:
+            scoperti = serialiScoperti(edTokens, ed.anomalie);
+            scopertiOk = !scoperti.length || ed.confermaScoperti === scoperti.join('|');
+            if (scopertiOk) {
+              _context19.n = 7;
+              break;
+            }
+            setError('');
+            setConfirmScoperti(scoperti);
+            return _context19.a(2, false);
+          case 7:
+            setError('');
+            setNotice('');
+            setSaving(true);
+            _context19.p = 8;
+            opNuovo = opNuovoAperto;
+            cid = controllo.id;
+            _context19.n = 9;
+            return postJson(urlFor(API.controllo_blocco, cid), _objectSpread(_objectSpread({
+              blocco_id: ed.bloccoId,
+              seriali: ed.voci,
+              stato_superficie: ed.stati
+            }, campoVisibile('dove_pezzi', {
+              fase: controllo && controllo.fase
+            }) ? {
+              dove_pezzi: (ed.dovePezzi || '').trim()
+            } : {}), {}, {
+              conferma_seriali_ripetuti: !!ed.confermaRipetuti,
+              conferma_seriali_scoperti: scoperti.length > 0 && scopertiOk,
+              anomalie: anomalie.map(function (a) {
+                var tutti = a.tutti || edTokens.length <= 1;
+                return _objectSpread({
+                  local_id: a.localId,
+                  testo: testoAnomalia(a),
+                  tutti: tutti,
+                  seriali: tutti ? [] : selDi(a),
+                  dettaglio: dettPayload(a.dett),
+                  tipo_difetto_id: a.dett ? a.dett.tipoDifettoId : null
+                }, a.origineId && !a.localId ? {
+                  clonata_da: a.origineId
+                } : {});
+              })
+            }), 'Salvataggio blocco');
+          case 9:
+            j = _context19.v;
+            // Primo blocco su un OP nuovo: il server ha creato l'OP.
+            if (j.op_creato) {
+              opRef.current = j.op_creato;
+              if (onOpCreato) onOpCreato(j.op_creato);
+            }
+            risultati = j.risultati || [];
+            uploadErrors = [];
+            i = 0;
+          case 10:
+            if (!(i < anomalie.length)) {
+              _context19.n = 15;
+              break;
+            }
+            res = risultati[i];
+            if (!(res && res.ok && res.local_id && anomalie[i].files.length)) {
+              _context19.n = 14;
+              break;
+            }
+            _context19.p = 11;
+            _context19.n = 12;
+            return uploadFiles(res.local_id, anomalie[i].files);
+          case 12:
+            _context19.n = 14;
+            break;
+          case 13:
+            _context19.p = 13;
+            _t14 = _context19.v;
+            uploadErrors.push("anomalia ".concat(i + 1, ": ").concat(_t14.message));
+          case 14:
+            i += 1;
+            _context19.n = 10;
+            break;
+          case 15:
+            _i = 0;
+          case 16:
+            if (!(_i < anomalie.length)) {
+              _context19.n = 21;
+              break;
+            }
+            _res = risultati[_i];
+            if (!(_res && _res.ok && _res.local_id && anomalie[_i].origineId && anomalie[_i].copiaAllegati)) {
+              _context19.n = 20;
+              break;
+            }
+            _context19.p = 17;
+            _context19.n = 18;
+            return postJson(API.allegati_copia, {
+              da: anomalie[_i].origineId,
+              a: _res.local_id
             }, 'Copia allegati');
-          } catch (e) {
-            uploadErrors.push(`anomalia ${i + 1}: ${e.message}`);
-          }
+          case 18:
+            _context19.n = 20;
+            break;
+          case 19:
+            _context19.p = 19;
+            _t15 = _context19.v;
+            uploadErrors.push("anomalia ".concat(_i + 1, ": ").concat(_t15.message));
+          case 20:
+            _i += 1;
+            _context19.n = 16;
+            break;
+          case 21:
+            if (j.success) {
+              _context19.n = 22;
+              break;
+            }
+            // Salvataggio parziale: le anomalie riuscite tengono il loro id, così un nuovo
+            // tentativo le aggiorna invece di duplicarle.
+            byKey = {};
+            anomalie.forEach(function (a, i) {
+              if (risultati[i] && risultati[i].ok) byKey[a.key] = risultati[i].local_id;
+            });
+            setEditor(function (prev) {
+              return _objectSpread(_objectSpread({}, prev), {}, {
+                bloccoId: j.blocco_id || prev.bloccoId,
+                anomalie: prev.anomalie.map(function (a) {
+                  return byKey[a.key] ? _objectSpread(_objectSpread({}, a), {}, {
+                    localId: byKey[a.key],
+                    files: []
+                  }) : a;
+                })
+              });
+            });
+            setControllo(j.controllo);
+            setError("Blocco salvato solo in parte: ".concat(j.error));
+            return _context19.a(2, false);
+          case 22:
+            _context19.n = 23;
+            return getJson(urlFor(API.controllo_dettaglio, cid), 'Aggiornamento controllo');
+          case 23:
+            fresh = _context19.v;
+            setControllo(fresh.controllo);
+            setDestinatari(fresh.destinatari || null);
+            setEditor(ed.bloccoId === null ? editorDopo(coda) : newEditor());
+            setConfirmRipetuti(null);
+            setConfirmScoperti(null);
+            loadSerialiAperti();
+            n = anomalie.length;
+            restanti = ed.bloccoId === null ? coda.length : 0;
+            setNotice((opNuovo ? "Creato l\u2019OP ".concat(opRef.current.id, ". ") : '') + "Salvato: ".concat(n, " anomali").concat(n === 1 ? 'a' : 'e', " su ").concat(labelVoci(ed.voci), ".") + (ed.daClona ? restanti ? " Caricato il prossimo blocco copiato (".concat(restanti === 1 ? 'ne resta 1' : "ne restano ".concat(restanti), ").") : ' Copiati tutti i blocchi: controlla e premi «Termina controllo».' : '') + (uploadErrors.length ? " Attenzione, allegati non caricati (".concat(uploadErrors.join('; '), "): riapri il blocco con \xABModifica\xBB e riallegali.") : ''));
+            setTimeout(function () {
+              return snRef.current && snRef.current.focus();
+            }, 50);
+            return _context19.a(2, true);
+          case 24:
+            _context19.p = 24;
+            _t16 = _context19.v;
+            if (_t16.data && _t16.data.code === 'seriali_ripetuti') {
+              setConfirmRipetuti(_t16.data.seriali_ripetuti || []);
+              setError('');
+            } else if (_t16.data && _t16.data.code === 'seriali_scoperti') {
+              setConfirmScoperti(_t16.data.seriali_scoperti || []);
+              setError('');
+            } else setError(_t16.message);
+            return _context19.a(2, false);
+          case 25:
+            _context19.p = 25;
+            setSaving(false);
+            return _context19.f(25);
+          case 26:
+            return _context19.a(2);
         }
-      }
-      if (!j.success) {
-        // Salvataggio parziale: le anomalie riuscite tengono il loro id, così un nuovo
-        // tentativo le aggiorna invece di duplicarle.
-        const byKey = {};
-        anomalie.forEach((a, i) => {
-          if (risultati[i] && risultati[i].ok) byKey[a.key] = risultati[i].local_id;
-        });
-        setEditor(prev => ({
-          ...prev,
-          bloccoId: j.blocco_id || prev.bloccoId,
-          anomalie: prev.anomalie.map(a => byKey[a.key] ? {
-            ...a,
-            localId: byKey[a.key],
-            files: []
-          } : a)
-        }));
-        setControllo(j.controllo);
-        setError(`Blocco salvato solo in parte: ${j.error}`);
-        return false;
-      }
-      const fresh = await getJson(urlFor(API.controllo_dettaglio, cid), 'Aggiornamento controllo');
-      setControllo(fresh.controllo);
-      setDestinatari(fresh.destinatari || null);
-      setEditor(ed.bloccoId === null ? editorDopo(coda) : newEditor());
-      setConfirmRipetuti(null);
-      setConfirmScoperti(null);
-      loadSerialiAperti();
-      const n = anomalie.length;
-      const restanti = ed.bloccoId === null ? coda.length : 0;
-      setNotice((opNuovo ? `Creato l’OP ${opRef.current.id}. ` : '') + `Salvato: ${n} anomali${n === 1 ? 'a' : 'e'} su ${labelVoci(ed.voci)}.` + (ed.daClona ? restanti ? ` Caricato il prossimo blocco copiato (${restanti === 1 ? 'ne resta 1' : `ne restano ${restanti}`}).` : ' Copiati tutti i blocchi: controlla e premi «Termina controllo».' : '') + (uploadErrors.length ? ` Attenzione, allegati non caricati (${uploadErrors.join('; ')}): riapri il blocco con «Modifica» e riallegali.` : ''));
-      setTimeout(() => snRef.current && snRef.current.focus(), 50);
-      return true;
-    } catch (e) {
-      if (e.data && e.data.code === 'seriali_ripetuti') {
-        setConfirmRipetuti(e.data.seriali_ripetuti || []);
-        setError('');
-      } else if (e.data && e.data.code === 'seriali_scoperti') {
-        setConfirmScoperti(e.data.seriali_scoperti || []);
-        setError('');
-      } else setError(e.message);
-      return false;
-    } finally {
-      setSaving(false);
-    }
-  };
+      }, _callee19, null, [[17, 19], [11, 13], [8, 24, 25, 26]]);
+    }));
+    return function salvaBlocco() {
+      return _ref64.apply(this, arguments);
+    };
+  }();
 
   // Stesso S/N in un altro blocco: ammesso (es. altra fase o altro stato superficie),
   // ma va confermato esplicitamente; poi si risalva con la conferma.
-  const [salvaDopoConferma, setSalvaDopoConferma] = useState(false);
-  const confermaESalva = () => {
-    setEditor(prev => ({
-      ...prev,
-      confermaRipetuti: true
-    }));
+  var _useState143 = useState(false),
+    _useState144 = _slicedToArray(_useState143, 2),
+    salvaDopoConferma = _useState144[0],
+    setSalvaDopoConferma = _useState144[1];
+  var confermaESalva = function confermaESalva() {
+    setEditor(function (prev) {
+      return _objectSpread(_objectSpread({}, prev), {}, {
+        confermaRipetuti: true
+      });
+    });
     setConfirmRipetuti(null);
     setSalvaDopoConferma(true);
   };
-  useEffect(() => {
+  useEffect(function () {
     if (salvaDopoConferma && editor.confermaRipetuti) {
       setSalvaDopoConferma(false);
       salvaBlocco();
@@ -3665,28 +5100,40 @@ const Step2Controllo = ({
 
   // S/N del blocco senza nessuna anomalia: si salva solo dopo conferma, oppure
   // togliendoli dal blocco (non se il capocommessa ha già deciso: i seriali sono fermi).
-  const [confirmScoperti, setConfirmScoperti] = useState(null);
-  const [salvaDopoScoperti, setSalvaDopoScoperti] = useState(false);
-  const confermaScopertiESalva = () => {
-    const chiave = (confirmScoperti || []).join('|');
-    setEditor(prev => ({
-      ...prev,
-      confermaScoperti: chiave
-    }));
+  var _useState145 = useState(null),
+    _useState146 = _slicedToArray(_useState145, 2),
+    confirmScoperti = _useState146[0],
+    setConfirmScoperti = _useState146[1];
+  var _useState147 = useState(false),
+    _useState148 = _slicedToArray(_useState147, 2),
+    salvaDopoScoperti = _useState148[0],
+    setSalvaDopoScoperti = _useState148[1];
+  var confermaScopertiESalva = function confermaScopertiESalva() {
+    var chiave = (confirmScoperti || []).join('|');
+    setEditor(function (prev) {
+      return _objectSpread(_objectSpread({}, prev), {}, {
+        confermaScoperti: chiave
+      });
+    });
     setConfirmScoperti(null);
     setSalvaDopoScoperti(true);
   };
-  const togliScopertiESalva = () => {
-    const via = new Set((confirmScoperti || []).map(t => t.toLowerCase()));
-    setEditor(prev => ({
-      ...prev,
-      voci: comprimiTokens(tokensOf(prev.voci).filter(t => !via.has(t.toLowerCase()))),
-      confermaScoperti: ''
+  var togliScopertiESalva = function togliScopertiESalva() {
+    var via = new Set((confirmScoperti || []).map(function (t) {
+      return t.toLowerCase();
     }));
+    setEditor(function (prev) {
+      return _objectSpread(_objectSpread({}, prev), {}, {
+        voci: comprimiTokens(tokensOf(prev.voci).filter(function (t) {
+          return !via.has(t.toLowerCase());
+        })),
+        confermaScoperti: ''
+      });
+    });
     setConfirmScoperti(null);
     setSalvaDopoScoperti(true);
   };
-  useEffect(() => {
+  useEffect(function () {
     if (salvaDopoScoperti) {
       setSalvaDopoScoperti(false);
       salvaBlocco();
@@ -3694,202 +5141,338 @@ const Step2Controllo = ({
   }, [salvaDopoScoperti]);
 
   // «Termina controllo» passa sempre dal riepilogo: l'operatore vede tutto prima della mail.
-  const apriRiepilogo = async salvaPrima => {
-    if (salvaPrima && !(await salvaBlocco())) {
-      setConfirmTermina(false);
-      return;
-    }
-    if (!salvaPrima && opNuovoAperto && !(controllo && controllo.blocchi || []).length) {
-      // Nessun blocco salvato su un OP nuovo: non c'è niente da comunicare né da creare.
-      setConfirmTermina(false);
-      setEditor(newEditor());
-      setNotice('Blocco scartato: l’OP non è stato creato.');
-      return;
-    }
-    setConfirmTermina(false);
-    setSaving(true);
-    setError('');
-    try {
-      const fresh = await getJson(urlFor(API.controllo_dettaglio, controllo.id), 'Riepilogo controllo');
-      setControllo(fresh.controllo);
-      setDestinatari(fresh.destinatari || null);
-      setEditor(newEditor());
-      setRiepilogo(true);
-      window.scrollTo(0, 0);
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setSaving(false);
-    }
-  };
-  const termina = async () => {
-    setConfirmTermina(false);
-    setSaving(true);
-    setError('');
-    try {
-      const j = await postJson(urlFor(API.controllo_termina, controllo.id), {}, 'Termina controllo');
-      setControllo(j.controllo);
-      setEditor(newEditor());
-      setRiepilogo(false);
-      setEsito(j.mail || {});
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setSaving(false);
-    }
-  };
-  const proponiCopilota = async a => {
-    if (!a.testo.trim()) {
-      setCopilot({
-        key: a.key,
-        loading: false,
-        sug: null,
-        err: 'Scrivi prima la descrizione.'
-      });
-      return;
-    }
-    setCopilot({
-      key: a.key,
-      loading: true,
-      sug: null,
-      err: ''
-    });
-    try {
-      const r = await fetch(API.copilota, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-CSRFToken': getCsrf()
-        },
-        body: JSON.stringify({
-          descrizione: a.testo
-        })
-      });
-      const d = await parseJsonSafe(r, {});
-      if (!r.ok || !d.success) setCopilot({
-        key: a.key,
-        loading: false,
-        sug: null,
-        err: d && d.error || 'Suggerimento non disponibile.'
-      });else if (!d.proposta || !d.proposta.ai_disponibile) setCopilot({
-        key: a.key,
-        loading: false,
-        sug: null,
-        err: 'AI non disponibile al momento.'
-      });else setCopilot({
-        key: a.key,
-        loading: false,
-        sug: d.proposta,
-        err: ''
-      });
-    } catch (_) {
-      setCopilot({
-        key: a.key,
-        loading: false,
-        sug: null,
-        err: 'Errore di rete.'
-      });
-    }
-  };
+  var apriRiepilogo = /*#__PURE__*/function () {
+    var _ref65 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee20(salvaPrima) {
+      var fresh, _t17, _t18;
+      return _regenerator().w(function (_context20) {
+        while (1) switch (_context20.p = _context20.n) {
+          case 0:
+            _t17 = salvaPrima;
+            if (!_t17) {
+              _context20.n = 2;
+              break;
+            }
+            _context20.n = 1;
+            return salvaBlocco();
+          case 1:
+            _t17 = !_context20.v;
+          case 2:
+            if (!_t17) {
+              _context20.n = 3;
+              break;
+            }
+            setConfirmTermina(false);
+            return _context20.a(2);
+          case 3:
+            if (!(!salvaPrima && opNuovoAperto && !(controllo && controllo.blocchi || []).length)) {
+              _context20.n = 4;
+              break;
+            }
+            // Nessun blocco salvato su un OP nuovo: non c'è niente da comunicare né da creare.
+            setConfirmTermina(false);
+            setEditor(newEditor());
+            setNotice('Blocco scartato: l’OP non è stato creato.');
+            return _context20.a(2);
+          case 4:
+            setConfirmTermina(false);
+            setSaving(true);
+            setError('');
+            _context20.p = 5;
+            _context20.n = 6;
+            return getJson(urlFor(API.controllo_dettaglio, controllo.id), 'Riepilogo controllo');
+          case 6:
+            fresh = _context20.v;
+            setControllo(fresh.controllo);
+            setDestinatari(fresh.destinatari || null);
+            setEditor(newEditor());
+            setRiepilogo(true);
+            window.scrollTo(0, 0);
+            _context20.n = 8;
+            break;
+          case 7:
+            _context20.p = 7;
+            _t18 = _context20.v;
+            setError(_t18.message);
+          case 8:
+            _context20.p = 8;
+            setSaving(false);
+            return _context20.f(8);
+          case 9:
+            return _context20.a(2);
+        }
+      }, _callee20, null, [[5, 7, 8, 9]]);
+    }));
+    return function apriRiepilogo(_x24) {
+      return _ref65.apply(this, arguments);
+    };
+  }();
+  var termina = /*#__PURE__*/function () {
+    var _ref66 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee21() {
+      var j, _t19;
+      return _regenerator().w(function (_context21) {
+        while (1) switch (_context21.p = _context21.n) {
+          case 0:
+            setConfirmTermina(false);
+            setSaving(true);
+            setError('');
+            _context21.p = 1;
+            _context21.n = 2;
+            return postJson(urlFor(API.controllo_termina, controllo.id), {}, 'Termina controllo');
+          case 2:
+            j = _context21.v;
+            setControllo(j.controllo);
+            setEditor(newEditor());
+            setRiepilogo(false);
+            setEsito(j.mail || {});
+            _context21.n = 4;
+            break;
+          case 3:
+            _context21.p = 3;
+            _t19 = _context21.v;
+            setError(_t19.message);
+          case 4:
+            _context21.p = 4;
+            setSaving(false);
+            return _context21.f(4);
+          case 5:
+            return _context21.a(2);
+        }
+      }, _callee21, null, [[1, 3, 4, 5]]);
+    }));
+    return function termina() {
+      return _ref66.apply(this, arguments);
+    };
+  }();
+  var proponiCopilota = /*#__PURE__*/function () {
+    var _ref67 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee22(a) {
+      var r, d, _t20;
+      return _regenerator().w(function (_context22) {
+        while (1) switch (_context22.p = _context22.n) {
+          case 0:
+            if (a.testo.trim()) {
+              _context22.n = 1;
+              break;
+            }
+            setCopilot({
+              key: a.key,
+              loading: false,
+              sug: null,
+              err: 'Scrivi prima la descrizione.'
+            });
+            return _context22.a(2);
+          case 1:
+            setCopilot({
+              key: a.key,
+              loading: true,
+              sug: null,
+              err: ''
+            });
+            _context22.p = 2;
+            _context22.n = 3;
+            return fetch(API.copilota, {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCsrf()
+              },
+              body: JSON.stringify({
+                descrizione: a.testo
+              })
+            });
+          case 3:
+            r = _context22.v;
+            _context22.n = 4;
+            return parseJsonSafe(r, {});
+          case 4:
+            d = _context22.v;
+            if (!r.ok || !d.success) setCopilot({
+              key: a.key,
+              loading: false,
+              sug: null,
+              err: d && d.error || 'Suggerimento non disponibile.'
+            });else if (!d.proposta || !d.proposta.ai_disponibile) setCopilot({
+              key: a.key,
+              loading: false,
+              sug: null,
+              err: 'AI non disponibile al momento.'
+            });else setCopilot({
+              key: a.key,
+              loading: false,
+              sug: d.proposta,
+              err: ''
+            });
+            _context22.n = 6;
+            break;
+          case 5:
+            _context22.p = 5;
+            _t20 = _context22.v;
+            setCopilot({
+              key: a.key,
+              loading: false,
+              sug: null,
+              err: 'Errore di rete.'
+            });
+          case 6:
+            return _context22.a(2);
+        }
+      }, _callee22, null, [[2, 5]]);
+    }));
+    return function proponiCopilota(_x25) {
+      return _ref67.apply(this, arguments);
+    };
+  }();
 
   /* Avvisi sui seriali digitati: formato, prefisso diverso, anomalie già aperte. */
   // Token dei blocchi già salvati (escluso quello riaperto) → numero del blocco.
-  const controlloTokens = React.useMemo(() => {
-    const own = new Map();
-    (controllo && controllo.blocchi || []).forEach((b, i) => {
+  var controlloTokens = React.useMemo(function () {
+    var own = new Map();
+    (controllo && controllo.blocchi || []).forEach(function (b, i) {
       if (b.id === editor.bloccoId) return;
-      tokensOf(b.seriali).forEach(t => {
+      tokensOf(b.seriali).forEach(function (t) {
         if (!own.has(t.toLowerCase())) own.set(t.toLowerCase(), i + 1);
       });
     });
     return own;
   }, [controllo, editor.bloccoId]);
-  const tokens = tokensOf(editor.voci);
-  const fuoriFormato = tokens.filter(t => !SN_PATTERN.test(t));
-  const primo = tokens.find(t => SN_PATTERN.test(t));
-  const prefissoDiverso = primo ? tokens.filter(t => SN_PATTERN.test(t) && t.slice(0, 3).toUpperCase() !== primo.slice(0, 3).toUpperCase()) : [];
-  const ripetutiEditor = tokens.filter(t => controlloTokens.has(t.toLowerCase())).map(t => ({
-    token: t,
-    blocco: controlloTokens.get(t.toLowerCase())
-  }));
+  var tokens = tokensOf(editor.voci);
+  var fuoriFormato = tokens.filter(function (t) {
+    return !SN_PATTERN.test(t);
+  });
+  var primo = tokens.find(function (t) {
+    return SN_PATTERN.test(t);
+  });
+  var prefissoDiverso = primo ? tokens.filter(function (t) {
+    return SN_PATTERN.test(t) && t.slice(0, 3).toUpperCase() !== primo.slice(0, 3).toUpperCase();
+  }) : [];
+  var ripetutiEditor = tokens.filter(function (t) {
+    return controlloTokens.has(t.toLowerCase());
+  }).map(function (t) {
+    return {
+      token: t,
+      blocco: controlloTokens.get(t.toLowerCase())
+    };
+  });
   // Controllo condiviso: S/N che un collega sta scrivendo adesso in un suo blocco.
-  const inScritturaAltrui = new Map();
-  (controllo && controllo.partecipanti || []).filter(p => !p.mio && p.scrive).forEach(p => {
-    tokensOf(p.seriali || []).forEach(t => {
+  var inScritturaAltrui = new Map();
+  (controllo && controllo.partecipanti || []).filter(function (p) {
+    return !p.mio && p.scrive;
+  }).forEach(function (p) {
+    tokensOf(p.seriali || []).forEach(function (t) {
       if (!inScritturaAltrui.has(t.toLowerCase())) inScritturaAltrui.set(t.toLowerCase(), p.nome);
     });
   });
-  const giaDaAltri = tokens.filter(t => inScritturaAltrui.has(t.toLowerCase())).map(t => ({
-    token: t,
-    chi: inScritturaAltrui.get(t.toLowerCase())
-  }));
-  const scopertiEditor = serialiScoperti(tokens, editor.anomalie);
-  const duplicati = (() => {
-    const exist = new Set((serialiAperti.seriali || []).map(x => x.toLowerCase()));
-    const out = [];
-    tokens.forEach(t => {
-      const k = t.toLowerCase();
+  var giaDaAltri = tokens.filter(function (t) {
+    return inScritturaAltrui.has(t.toLowerCase());
+  }).map(function (t) {
+    return {
+      token: t,
+      chi: inScritturaAltrui.get(t.toLowerCase())
+    };
+  });
+  var scopertiEditor = serialiScoperti(tokens, editor.anomalie);
+  var duplicati = function () {
+    var exist = new Set((serialiAperti.seriali || []).map(function (x) {
+      return x.toLowerCase();
+    }));
+    var out = [];
+    tokens.forEach(function (t) {
+      var k = t.toLowerCase();
       if (!exist.has(k) || controlloTokens.has(k)) return;
-      const info = serialiAperti.dettagli[k] || {};
-      out.push({
-        token: t,
-        ...info
-      });
+      var info = serialiAperti.dettagli[k] || {};
+      out.push(_objectSpread({
+        token: t
+      }, info));
     });
     return out.slice(0, 6);
-  })();
-  const blocchi = controllo && controllo.blocchi || [];
-  const dirty = editorDirty(editor);
-  const nPezzi = (() => {
-    const set = new Set();
-    blocchi.forEach(b => tokensOf(b.seriali).forEach(t => set.add(t.toLowerCase())));
+  }();
+  var blocchi = controllo && controllo.blocchi || [];
+  var dirty = editorDirty(editor);
+  var nPezzi = function () {
+    var set = new Set();
+    blocchi.forEach(function (b) {
+      return tokensOf(b.seriali).forEach(function (t) {
+        return set.add(t.toLowerCase());
+      });
+    });
     return set.size;
-  })();
-  const nAnomalie = blocchi.reduce((n, b) => n + b.anomalie.length, 0);
+  }();
+  var nAnomalie = blocchi.reduce(function (n, b) {
+    return n + b.anomalie.length;
+  }, 0);
   if (loading) return /*#__PURE__*/React.createElement("div", {
     className: "step-card"
   }, /*#__PURE__*/React.createElement("div", {
     className: "loading-msg"
   }, "Caricamento\u2026"));
-  const cambiaOp = async nuovo => {
-    if (!nuovo || !onCambiaOp) return;
-    if (!controllo || !controllo.id) {
-      onCambiaOp(nuovo, null);
-      return;
-    }
-    setCambioOp({
-      busy: true,
-      err: ''
-    });
-    try {
-      // L'ultima bozza va sul server prima: il controllo si riapre sul nuovo OP.
-      const b = bozzaRef.current.pending;
-      if (b) {
-        bozzaRef.current.pending = null;
-        await inviaBozza(b);
-      }
-      await postJson(urlFor(API.controllo_cambia_op, controllo.id), {
-        op_id: nuovo.id,
-        op_item_id: nuovo.item_id
-      }, 'Cambio OP');
-      onCambiaOp(nuovo, controllo.id);
-    } catch (e) {
-      setCambioOp({
-        busy: false,
-        err: e.message
-      });
-    }
-  };
-  const puoCambiareOp = !!onCambiaOp && !saving && !riepilogo && !(controllo && controllo.terminato);
-  const apriCambioOp = () => {
+  var cambiaOp = /*#__PURE__*/function () {
+    var _ref68 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee23(nuovo) {
+      var b, _t21;
+      return _regenerator().w(function (_context23) {
+        while (1) switch (_context23.p = _context23.n) {
+          case 0:
+            if (!(!nuovo || !onCambiaOp)) {
+              _context23.n = 1;
+              break;
+            }
+            return _context23.a(2);
+          case 1:
+            if (!(!controllo || !controllo.id)) {
+              _context23.n = 2;
+              break;
+            }
+            onCambiaOp(nuovo, null);
+            return _context23.a(2);
+          case 2:
+            setCambioOp({
+              busy: true,
+              err: ''
+            });
+            _context23.p = 3;
+            // L'ultima bozza va sul server prima: il controllo si riapre sul nuovo OP.
+            b = bozzaRef.current.pending;
+            if (!b) {
+              _context23.n = 4;
+              break;
+            }
+            bozzaRef.current.pending = null;
+            _context23.n = 4;
+            return inviaBozza(b);
+          case 4:
+            _context23.n = 5;
+            return postJson(urlFor(API.controllo_cambia_op, controllo.id), {
+              op_id: nuovo.id,
+              op_item_id: nuovo.item_id
+            }, 'Cambio OP');
+          case 5:
+            onCambiaOp(nuovo, controllo.id);
+            _context23.n = 7;
+            break;
+          case 6:
+            _context23.p = 6;
+            _t21 = _context23.v;
+            setCambioOp({
+              busy: false,
+              err: _t21.message
+            });
+          case 7:
+            return _context23.a(2);
+        }
+      }, _callee23, null, [[3, 6]]);
+    }));
+    return function cambiaOp(_x26) {
+      return _ref68.apply(this, arguments);
+    };
+  }();
+  var puoCambiareOp = !!onCambiaOp && !saving && !riepilogo && !(controllo && controllo.terminato);
+  var apriCambioOp = function apriCambioOp() {
     if (puoCambiareOp) setCambioOp({
       busy: false,
       err: ''
     });
   };
-  const titoloCambio = puoCambiareOp ? 'Clicca per cambiare OP / P/N' : '';
-  const opBar = /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+  var titoloCambio = puoCambiareOp ? 'Clicca per cambiare OP / P/N' : '';
+  var opBar = /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     className: "op-info-bar"
   }, /*#__PURE__*/React.createElement("button", {
     className: "op-info-back",
@@ -3922,14 +5505,16 @@ const Step2Controllo = ({
   }, /*#__PURE__*/React.createElement("strong", null, "Capocommessa"), " ", op.capo), op.car && op.car !== '—' && /*#__PURE__*/React.createElement("div", {
     className: "op-info-chip"
   }, /*#__PURE__*/React.createElement("strong", null, "CAR"), " ", op.car), /*#__PURE__*/React.createElement("div", {
-    className: `op-info-chip ${isBenestare ? 'is-benestare' : ''}`
+    className: "op-info-chip ".concat(isBenestare ? 'is-benestare' : '')
   }, isBenestare ? 'Collaudo di benestare' : 'Altro controllo'))), cambioOp && /*#__PURE__*/React.createElement(CambiaOpPanel, {
     opAttuale: op.id,
     nSalvate: nAnomalie,
     busy: cambioOp.busy,
     err: cambioOp.err,
     onScegli: cambiaOp,
-    onCancel: () => setCambioOp(null)
+    onCancel: function onCancel() {
+      return setCambioOp(null);
+    }
   }));
 
   /* Esito di fine controllo */
@@ -3942,9 +5527,11 @@ const Step2Controllo = ({
       className: "esito-card"
     }, /*#__PURE__*/React.createElement("div", {
       className: "esito-card__icon"
-    }, "\u2713"), /*#__PURE__*/React.createElement("h2", null, "Controllo terminato"), /*#__PURE__*/React.createElement("p", null, blocchi.length, " blocch", blocchi.length === 1 ? 'o' : 'i', " di seriali, ", blocchi.reduce((n, b) => n + b.anomalie.length, 0), " anomalie registrate sull\u2019OP ", op.id, "."), esito.sent && /*#__PURE__*/React.createElement("p", {
+    }, "\u2713"), /*#__PURE__*/React.createElement("h2", null, "Controllo terminato"), /*#__PURE__*/React.createElement("p", null, blocchi.length, " blocch", blocchi.length === 1 ? 'o' : 'i', " di seriali, ", blocchi.reduce(function (n, b) {
+      return n + b.anomalie.length;
+    }, 0), " anomalie registrate sull\u2019OP ", op.id, "."), esito.sent && /*#__PURE__*/React.createElement("p", {
       className: "esito-ok"
-    }, "Mail con il link di decisione inviata a ", /*#__PURE__*/React.createElement("strong", null, esito.to), [esito.cc, ...(esito.extra || [])].filter(Boolean).length ? /*#__PURE__*/React.createElement(React.Fragment, null, " (in copia ", [esito.cc, ...(esito.extra || [])].filter(Boolean).join(', '), ")") : null, "."), !esito.sent && esito.reason === 'nessuna_anomalia' && /*#__PURE__*/React.createElement("p", {
+    }, "Mail con il link di decisione inviata a ", /*#__PURE__*/React.createElement("strong", null, esito.to), [esito.cc].concat(_toConsumableArray(esito.extra || [])).filter(Boolean).length ? /*#__PURE__*/React.createElement(React.Fragment, null, " (in copia ", [esito.cc].concat(_toConsumableArray(esito.extra || [])).filter(Boolean).join(', '), ")") : null, "."), !esito.sent && esito.reason === 'nessuna_anomalia' && /*#__PURE__*/React.createElement("p", {
       className: "esito-muted"
     }, "Nessuna mail da inviare ora: le anomalie erano gi\xE0 state comunicate al capocommessa."), !esito.sent && esito.reason === 'errore' && /*#__PURE__*/React.createElement("p", {
       className: "error-msg"
@@ -3958,16 +5545,24 @@ const Step2Controllo = ({
       className: "action-bar"
     }, blocchi.length > 0 && /*#__PURE__*/React.createElement("button", {
       className: "btn-outline",
-      onClick: () => window.print()
+      onClick: function onClick() {
+        return window.print();
+      }
     }, "Stampa riepilogo"), /*#__PURE__*/React.createElement("button", {
       className: "btn-secondary",
-      onClick: () => onDone('menu')
+      onClick: function onClick() {
+        return onDone('menu');
+      }
     }, "Torna al menu"), /*#__PURE__*/React.createElement("button", {
       className: "btn-outline",
-      onClick: () => onDone('altro_op')
+      onClick: function onClick() {
+        return onDone('altro_op');
+      }
     }, "Controlla un altro OP"), /*#__PURE__*/React.createElement("button", {
       className: "btn-primary",
-      onClick: () => onDone('stesso_op')
+      onClick: function onClick() {
+        return onDone('stesso_op');
+      }
     }, "Nuovo controllo su questo OP")))));
   }
 
@@ -3989,16 +5584,20 @@ const Step2Controllo = ({
       op: op,
       controllo: controllo,
       destinatari: destinatari,
-      onChangeExtra: saving ? null : lista => salvaImpostazioni({
-        destinatari_extra: lista
-      })
+      onChangeExtra: saving ? null : function (lista) {
+        return salvaImpostazioni({
+          destinatari_extra: lista
+        });
+      }
     }), error && /*#__PURE__*/React.createElement("div", {
       className: "error-msg"
     }, error), /*#__PURE__*/React.createElement("div", {
       className: "riep-actions"
     }, /*#__PURE__*/React.createElement("button", {
       className: "btn-secondary",
-      onClick: () => setRiepilogo(false),
+      onClick: function onClick() {
+        return setRiepilogo(false);
+      },
       disabled: saving
     }, "\u2190 Torna al controllo"), /*#__PURE__*/React.createElement("button", {
       className: "btn-primary",
@@ -4019,14 +5618,14 @@ const Step2Controllo = ({
       className: "form-body"
     }, clona && coda.length > 0 && /*#__PURE__*/React.createElement(ClonaBanner, {
       clona: clona
-    }, "Conferma la fase", clona.fasi && clona.fasi.length > 1 ? ` (sull’OP di origine: ${clona.fasi.join(', ')})` : '', " e premi \xABInizia controllo\xBB: i blocchi copiati si caricano uno alla volta, pronti da salvare."), daPrendere && /*#__PURE__*/React.createElement("div", {
+    }, "Conferma la fase", clona.fasi && clona.fasi.length > 1 ? " (sull\u2019OP di origine: ".concat(clona.fasi.join(', '), ")") : '', " e premi \xABInizia controllo\xBB: i blocchi copiati si caricano uno alla volta, pronti da salvare."), daPrendere && /*#__PURE__*/React.createElement("div", {
       className: "prendi-box",
       role: "alert"
     }, /*#__PURE__*/React.createElement("div", {
       className: "field-label"
-    }, daPrendere.terminato ? `Controllo terminato${daPrendere.mio ? '' : ` di ${daPrendere.operatore}`}` : `Controllo di ${daPrendere.operatore}`), /*#__PURE__*/React.createElement("div", null, "Fase ", daPrendere.fase, " \xB7 ", daPrendere.blocchi.length, " blocch", daPrendere.blocchi.length === 1 ? 'o' : 'i', " salvat", daPrendere.blocchi.length === 1 ? 'o' : 'i', daPrendere.terminato ? ` · ${anomalieAperte(daPrendere)} anomalie ancora aperte` : '', bozzaPiena(daPrendere.bozza) ? ` · ${(daPrendere.bozza.anomalie || []).length} anomalie scritte da salvare` : '', daPrendere.da_notificare ? ` · ${daPrendere.da_notificare} non ancora comunicate` : ''), /*#__PURE__*/React.createElement("div", {
+    }, daPrendere.terminato ? "Controllo terminato".concat(daPrendere.mio ? '' : " di ".concat(daPrendere.operatore)) : "Controllo di ".concat(daPrendere.operatore)), /*#__PURE__*/React.createElement("div", null, "Fase ", daPrendere.fase, " \xB7 ", daPrendere.blocchi.length, " blocch", daPrendere.blocchi.length === 1 ? 'o' : 'i', " salvat", daPrendere.blocchi.length === 1 ? 'o' : 'i', daPrendere.terminato ? " \xB7 ".concat(anomalieAperte(daPrendere), " anomalie ancora aperte") : '', bozzaPiena(daPrendere.bozza) ? " \xB7 ".concat((daPrendere.bozza.anomalie || []).length, " anomalie scritte da salvare") : '', daPrendere.da_notificare ? " \xB7 ".concat(daPrendere.da_notificare, " non ancora comunicate") : ''), /*#__PURE__*/React.createElement("div", {
       className: "field-hint"
-    }, daPrendere.terminato ? /*#__PURE__*/React.createElement(React.Fragment, null, "Riaprendolo aggiungi i seriali rimasti allo stesso controllo: i blocchi gi\xE0 salvati restano com\u2019erano e a \xABTermina controllo\xBB la mail riporta solo le anomalie nuove.", daPrendere.mio ? '' : ` Partecipi al controllo insieme a ${daPrendere.operatore}, che riceve un avviso nel portale.`, " La riapertura resta registrata.") : /*#__PURE__*/React.createElement(React.Fragment, null, "Partecipando lavori sullo stesso controllo insieme a ", daPrendere.operatore, ": ognuno scrive il suo blocco di S/N, i blocchi salvati compaiono a tutti in pochi secondi e la mail al capocommessa resta una sola. \xABTermina controllo\xBB lo pu\xF2 premere chiunque: lo chiude per tutti.")), /*#__PURE__*/React.createElement("div", {
+    }, daPrendere.terminato ? /*#__PURE__*/React.createElement(React.Fragment, null, "Riaprendolo aggiungi i seriali rimasti allo stesso controllo: i blocchi gi\xE0 salvati restano com\u2019erano e a \xABTermina controllo\xBB la mail riporta solo le anomalie nuove.", daPrendere.mio ? '' : " Partecipi al controllo insieme a ".concat(daPrendere.operatore, ", che riceve un avviso nel portale."), " La riapertura resta registrata.") : /*#__PURE__*/React.createElement(React.Fragment, null, "Partecipando lavori sullo stesso controllo insieme a ", daPrendere.operatore, ": ognuno scrive il suo blocco di S/N, i blocchi salvati compaiono a tutti in pochi secondi e la mail al capocommessa resta una sola. \xABTermina controllo\xBB lo pu\xF2 premere chiunque: lo chiude per tutti.")), /*#__PURE__*/React.createElement("div", {
       style: {
         display: 'flex',
         gap: 8,
@@ -4038,27 +5637,35 @@ const Step2Controllo = ({
       disabled: saving
     }, saving ? daPrendere.terminato ? 'Riapertura…' : 'Un momento…' : daPrendere.terminato ? 'Riapri e prosegui' : 'Partecipa e prosegui'), /*#__PURE__*/React.createElement("button", {
       className: "btn-secondary",
-      onClick: () => setDaPrendere(null),
+      onClick: function onClick() {
+        return setDaPrendere(null);
+      },
       disabled: saving
     }, "Annulla"))), riprendibili.length > 0 && /*#__PURE__*/React.createElement("div", {
       className: "resume-box"
     }, /*#__PURE__*/React.createElement("div", {
       className: "field-label"
-    }, riprendibili.some(c => c.mio === false || c.terminato) ? 'Controlli da riprendere su questo OP' : 'Hai un controllo ancora aperto su questo OP'), riprendibili.map(c => /*#__PURE__*/React.createElement("div", {
-      key: c.id,
-      className: "resume-row"
-    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, "Fase ", c.fase), c.mio === false ? ` · di ${c.operatore}` : '', " \xB7 ", new Date(c.created_at).toLocaleString('it-IT', {
-      day: '2-digit',
-      month: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit'
+    }, riprendibili.some(function (c) {
+      return c.mio === false || c.terminato;
+    }) ? 'Controlli da riprendere su questo OP' : 'Hai un controllo ancora aperto su questo OP'), riprendibili.map(function (c) {
+      return /*#__PURE__*/React.createElement("div", {
+        key: c.id,
+        className: "resume-row"
+      }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, "Fase ", c.fase), c.mio === false ? " \xB7 di ".concat(c.operatore) : '', " \xB7 ", new Date(c.created_at).toLocaleString('it-IT', {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+      }), /*#__PURE__*/React.createElement("div", {
+        className: "field-hint"
+      }, c.terminato ? 'Terminato · ' : '', c.blocchi.length, " blocch", c.blocchi.length === 1 ? 'o' : 'i', " salvat", c.blocchi.length === 1 ? 'o' : 'i', c.terminato ? " \xB7 ".concat(c.anomalie_aperte, " anomalie ancora aperte") : '', c.da_notificare ? " \xB7 ".concat(c.da_notificare, " anomalie non ancora comunicate") : '')), /*#__PURE__*/React.createElement("button", {
+        className: "btn-outline",
+        onClick: function onClick() {
+          return riprendi(c);
+        },
+        disabled: saving
+      }, c.terminato ? 'Riapri' : c.mio === false ? 'Partecipa' : 'Riprendi'));
     }), /*#__PURE__*/React.createElement("div", {
-      className: "field-hint"
-    }, c.terminato ? 'Terminato · ' : '', c.blocchi.length, " blocch", c.blocchi.length === 1 ? 'o' : 'i', " salvat", c.blocchi.length === 1 ? 'o' : 'i', c.terminato ? ` · ${c.anomalie_aperte} anomalie ancora aperte` : '', c.da_notificare ? ` · ${c.da_notificare} anomalie non ancora comunicate` : '')), /*#__PURE__*/React.createElement("button", {
-      className: "btn-outline",
-      onClick: () => riprendi(c),
-      disabled: saving
-    }, c.terminato ? 'Riapri' : c.mio === false ? 'Partecipa' : 'Riprendi'))), /*#__PURE__*/React.createElement("div", {
       className: "field-hint"
     }, "Riprendi il tuo, partecipa a quello di un collega (lavorate insieme, ognuno col suo blocco) o riapri quello terminato per aggiungere i seriali rimasti, invece di aprirne un altro; per un controllo nuovo scrivi la fase qui sotto. I controlli rimasti vuoti si chiudono da soli dopo 24 ore.")), /*#__PURE__*/React.createElement("div", {
       className: "field-group"
@@ -4076,16 +5683,20 @@ const Step2Controllo = ({
       autoFocus: true,
       placeholder: "Es. accettazione materiale, lavorazione, collaudo finale\u2026",
       value: fase,
-      onChange: e => setFase(e.target.value),
-      onKeyDown: e => {
+      onChange: function onChange(e) {
+        return setFase(e.target.value);
+      },
+      onKeyDown: function onKeyDown(e) {
         if (e.key === 'Enter') apriControllo();
       }
     }), /*#__PURE__*/React.createElement("datalist", {
       id: "fasi-op"
-    }, fasiNote.map(f => /*#__PURE__*/React.createElement("option", {
-      key: f,
-      value: f
-    }))), /*#__PURE__*/React.createElement("div", {
+    }, fasiNote.map(function (f) {
+      return /*#__PURE__*/React.createElement("option", {
+        key: f,
+        value: f
+      });
+    })), /*#__PURE__*/React.createElement("div", {
       className: "field-hint"
     }, "Scegli fra le fasi proposte (scrivendo si filtrano) o scrivine una nuova. Vale per tutti i blocchi che salverai; la puoi cambiare durante il controllo.")), /*#__PURE__*/React.createElement("div", {
       className: "field-group"
@@ -4104,7 +5715,9 @@ const Step2Controllo = ({
       className: "action-bar"
     }, /*#__PURE__*/React.createElement("button", {
       className: "btn-secondary",
-      onClick: () => onDone('menu'),
+      onClick: function onClick() {
+        return onDone('menu');
+      },
       disabled: saving
     }, "Esci"), /*#__PURE__*/React.createElement("button", {
       className: "btn-primary",
@@ -4112,23 +5725,25 @@ const Step2Controllo = ({
       disabled: saving || !fase.trim()
     }, saving ? 'Avvio…' : 'Inizia controllo'))));
   }
-  const editorCard = /*#__PURE__*/React.createElement("div", {
-    className: `blk is-editing${editor.bloccoId ? ' is-reopened' : ''}`,
+  var editorCard = /*#__PURE__*/React.createElement("div", {
+    className: "blk is-editing".concat(editor.bloccoId ? ' is-reopened' : ''),
     key: "editor"
   }, /*#__PURE__*/React.createElement("div", {
     className: "blk-head"
   }, /*#__PURE__*/React.createElement("div", {
     className: "blk-num is-active"
-  }, editor.bloccoId ? blocchi.findIndex(b => b.id === editor.bloccoId) + 1 : blocchi.length + 1), /*#__PURE__*/React.createElement("div", {
+  }, editor.bloccoId ? blocchi.findIndex(function (b) {
+    return b.id === editor.bloccoId;
+  }) + 1 : blocchi.length + 1), /*#__PURE__*/React.createElement("div", {
     className: "blk-head__main"
   }, /*#__PURE__*/React.createElement("div", {
     className: "blk-title"
-  }, editor.bloccoId ? 'Modifica blocco' : editor.daClona ? `Blocco copiato da ${clona ? clona.op.id : 'altro OP'}` : 'Nuovo blocco di seriali'), /*#__PURE__*/React.createElement("div", {
+  }, editor.bloccoId ? 'Modifica blocco' : editor.daClona ? "Blocco copiato da ".concat(clona ? clona.op.id : 'altro OP') : 'Nuovo blocco di seriali'), /*#__PURE__*/React.createElement("div", {
     className: "blk-meta"
-  }, "Fase ", controllo.fase, bozzaAt ? ` · salvato in automatico alle ${new Date(bozzaAt).toLocaleTimeString('it-IT', {
+  }, "Fase ", controllo.fase, bozzaAt ? " \xB7 salvato in automatico alle ".concat(new Date(bozzaAt).toLocaleTimeString('it-IT', {
     hour: '2-digit',
     minute: '2-digit'
-  })}` : ''))), /*#__PURE__*/React.createElement("div", {
+  })) : ''))), /*#__PURE__*/React.createElement("div", {
     className: "field-group"
   }, /*#__PURE__*/React.createElement("label", {
     className: "field-label"
@@ -4138,17 +5753,24 @@ const Step2Controllo = ({
     voci: editor.voci,
     disabled: editor.bloccato,
     inputRef: snRef,
-    onChange: voci => setEditor(prev => ({
-      ...prev,
-      voci
-    }))
+    onChange: function onChange(voci) {
+      return setEditor(function (prev) {
+        return _objectSpread(_objectSpread({}, prev), {}, {
+          voci: voci
+        });
+      });
+    }
   }), editor.bloccato ? /*#__PURE__*/React.createElement("div", {
     className: "field-hint"
   }, "Il capocommessa ha gi\xE0 deciso su almeno un\u2019anomalia: i seriali non si possono pi\xF9 cambiare. Puoi aggiungere nuove anomalie.") : /*#__PURE__*/React.createElement("div", {
     className: "field-hint"
   }, "Un seriale, un range (", /*#__PURE__*/React.createElement("code", null, "LCN00005-LCN00010"), ") o pi\xF9 seriali separati da virgola; Invio per confermare.", tokens.length > 1 && /*#__PURE__*/React.createElement(React.Fragment, null, " Totale: ", /*#__PURE__*/React.createElement("strong", null, tokens.length, " pezzi"), ".")), (fuoriFormato.length > 0 || prefissoDiverso.length > 0 || ripetutiEditor.length > 0 || giaDaAltri.length > 0) && /*#__PURE__*/React.createElement("div", {
     className: "sn-warn"
-  }, giaDaAltri.length > 0 && /*#__PURE__*/React.createElement("div", null, "\u26A0 Li sta scrivendo adesso un collega: ", giaDaAltri.slice(0, 8).map(r => `${r.token} (${r.chi})`).join(', '), giaDaAltri.length > 8 ? '…' : '', ". Mettetevi d\u2019accordo prima di salvare."), fuoriFormato.length > 0 && /*#__PURE__*/React.createElement("div", null, "\u26A0 Formato atteso \xABAAA00000\xBB: ", fuoriFormato.slice(0, 8).join(', '), fuoriFormato.length > 8 ? '…' : ''), prefissoDiverso.length > 0 && /*#__PURE__*/React.createElement("div", null, "\u26A0 Prefisso diverso da \xAB", primo.slice(0, 3).toUpperCase(), "\xBB: ", prefissoDiverso.slice(0, 8).join(', ')), ripetutiEditor.length > 0 && /*#__PURE__*/React.createElement("div", null, "\u26A0 Gi\xE0 in un altro blocco di questo controllo: ", ripetutiEditor.slice(0, 8).map(r => `${r.token} (blocco ${r.blocco})`).join(', '), ripetutiEditor.length > 8 ? '…' : '', ".", editor.confermaRipetuti ? ' Confermato: è voluto.' : ' Se è voluto (altra fase o altro stato superficie) puoi salvare: ti chiederò conferma. Altrimenti usa «Modifica» sul blocco esistente.')), duplicati.length > 0 && /*#__PURE__*/React.createElement("div", {
+  }, giaDaAltri.length > 0 && /*#__PURE__*/React.createElement("div", null, "\u26A0 Li sta scrivendo adesso un collega: ", giaDaAltri.slice(0, 8).map(function (r) {
+    return "".concat(r.token, " (").concat(r.chi, ")");
+  }).join(', '), giaDaAltri.length > 8 ? '…' : '', ". Mettetevi d\u2019accordo prima di salvare."), fuoriFormato.length > 0 && /*#__PURE__*/React.createElement("div", null, "\u26A0 Formato atteso \xABAAA00000\xBB: ", fuoriFormato.slice(0, 8).join(', '), fuoriFormato.length > 8 ? '…' : ''), prefissoDiverso.length > 0 && /*#__PURE__*/React.createElement("div", null, "\u26A0 Prefisso diverso da \xAB", primo.slice(0, 3).toUpperCase(), "\xBB: ", prefissoDiverso.slice(0, 8).join(', ')), ripetutiEditor.length > 0 && /*#__PURE__*/React.createElement("div", null, "\u26A0 Gi\xE0 in un altro blocco di questo controllo: ", ripetutiEditor.slice(0, 8).map(function (r) {
+    return "".concat(r.token, " (blocco ").concat(r.blocco, ")");
+  }).join(', '), ripetutiEditor.length > 8 ? '…' : '', ".", editor.confermaRipetuti ? ' Confermato: è voluto.' : ' Se è voluto (altra fase o altro stato superficie) puoi salvare: ti chiederò conferma. Altrimenti usa «Modifica» sul blocco esistente.')), duplicati.length > 0 && /*#__PURE__*/React.createElement("div", {
     className: "sn-dup-pop",
     role: "status",
     "aria-live": "polite"
@@ -4156,20 +5778,22 @@ const Step2Controllo = ({
     className: "sn-dup-pop__head"
   }, /*#__PURE__*/React.createElement("span", {
     className: "sn-dup-pop__icon"
-  }, "!"), duplicati.length === 1 ? 'Questo S/N ha già un’anomalia aperta' : 'Questi S/N hanno già anomalie aperte'), duplicati.map(d => /*#__PURE__*/React.createElement("div", {
-    className: "sn-dup-card",
-    key: d.token
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "sn-dup-card__top"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "sn-dup-card__sn"
-  }, d.token), d.avanzamento && /*#__PURE__*/React.createElement("span", {
-    className: "sn-dup-card__stato"
-  }, d.avanzamento)), /*#__PURE__*/React.createElement("div", {
-    className: "sn-dup-card__desc"
-  }, d.descrizione || /*#__PURE__*/React.createElement("em", null, "(nessuna descrizione registrata)")), d.autore && /*#__PURE__*/React.createElement("div", {
-    className: "sn-dup-card__meta"
-  }, "Inserita da ", /*#__PURE__*/React.createElement("strong", null, d.autore)))))), STATI_SUPERFICIE.length > 0 && /*#__PURE__*/React.createElement("div", {
+  }, "!"), duplicati.length === 1 ? 'Questo S/N ha già un’anomalia aperta' : 'Questi S/N hanno già anomalie aperte'), duplicati.map(function (d) {
+    return /*#__PURE__*/React.createElement("div", {
+      className: "sn-dup-card",
+      key: d.token
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sn-dup-card__top"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "sn-dup-card__sn"
+    }, d.token), d.avanzamento && /*#__PURE__*/React.createElement("span", {
+      className: "sn-dup-card__stato"
+    }, d.avanzamento)), /*#__PURE__*/React.createElement("div", {
+      className: "sn-dup-card__desc"
+    }, d.descrizione || /*#__PURE__*/React.createElement("em", null, "(nessuna descrizione registrata)")), d.autore && /*#__PURE__*/React.createElement("div", {
+      className: "sn-dup-card__meta"
+    }, "Inserita da ", /*#__PURE__*/React.createElement("strong", null, d.autore)));
+  }))), STATI_SUPERFICIE.length > 0 && /*#__PURE__*/React.createElement("div", {
     className: "field-group"
   }, /*#__PURE__*/React.createElement("div", {
     className: "field-label",
@@ -4177,23 +5801,26 @@ const Step2Controllo = ({
   }, "Stato superficie del blocco ", !editor.bloccato && /*#__PURE__*/React.createElement("span", {
     className: "req"
   }, "*")), /*#__PURE__*/React.createElement("div", {
-    className: `sup-chips${!editor.bloccato && !editor.stati.length && error === MSG_SUP ? ' is-missing' : ''}`,
+    className: "sup-chips".concat(!editor.bloccato && !editor.stati.length && error === MSG_SUP ? ' is-missing' : ''),
     role: "group",
     "aria-labelledby": "sup-label"
-  }, STATI_SUPERFICIE.map(s => {
-    const on = editor.stati.includes(s);
+  }, STATI_SUPERFICIE.map(function (s) {
+    var on = editor.stati.includes(s);
     return /*#__PURE__*/React.createElement("button", {
       key: s,
       type: "button",
-      className: `sup-chip${on ? ' is-on' : ''}`,
+      className: "sup-chip".concat(on ? ' is-on' : ''),
       "aria-pressed": on,
       disabled: editor.bloccato,
-      onClick: () => {
+      onClick: function onClick() {
         if (error === MSG_SUP) setError('');
-        setEditor(prev => ({
-          ...prev,
-          stati: prev.stati.includes(s) ? prev.stati.filter(x => x !== s) : [...prev.stati, s]
-        }));
+        setEditor(function (prev) {
+          return _objectSpread(_objectSpread({}, prev), {}, {
+            stati: prev.stati.includes(s) ? prev.stati.filter(function (x) {
+              return x !== s;
+            }) : [].concat(_toConsumableArray(prev.stati), [s])
+          });
+        });
       }
     }, on ? '✓ ' : '', s);
   })), /*#__PURE__*/React.createElement("div", {
@@ -4213,12 +5840,13 @@ const Step2Controllo = ({
     lang: "it",
     value: editor.dovePezzi || '',
     placeholder: "Es. area pezzi non conformi, reparto rettifica, carrello del collaudo\u2026",
-    onChange: e => {
-      const v = e.target.value;
-      setEditor(prev => ({
-        ...prev,
-        dovePezzi: v
-      }));
+    onChange: function onChange(e) {
+      var v = e.target.value;
+      setEditor(function (prev) {
+        return _objectSpread(_objectSpread({}, prev), {}, {
+          dovePezzi: v
+        });
+      });
     }
   }), /*#__PURE__*/React.createElement("div", {
     className: "field-hint"
@@ -4230,29 +5858,36 @@ const Step2Controllo = ({
     className: "req"
   }, "*")), /*#__PURE__*/React.createElement("div", {
     className: "anom-list"
-  }, editor.anomalie.map((a, i) => {
-    const attiva = editor.attiva === i;
-    const nAll = a.files.length + a.existing.length;
+  }, editor.anomalie.map(function (a, i) {
+    var attiva = editor.attiva === i;
+    var nAll = a.files.length + a.existing.length;
     if (!attiva) {
       return /*#__PURE__*/React.createElement("button", {
         type: "button",
         key: a.key,
-        className: `anom-card is-collapsed${a.gestita ? ' is-gestita' : ''}`,
-        onClick: () => setEditor(prev => ({
-          ...prev,
-          attiva: i
-        }))
+        className: "anom-card is-collapsed".concat(a.gestita ? ' is-gestita' : ''),
+        onClick: function onClick() {
+          return setEditor(function (prev) {
+            return _objectSpread(_objectSpread({}, prev), {}, {
+              attiva: i
+            });
+          });
+        }
       }, /*#__PURE__*/React.createElement("span", {
         className: "anom-card__n"
       }, i + 1), /*#__PURE__*/React.createElement("span", {
         className: "anom-card__txt"
       }, testoAnomalia(a) || /*#__PURE__*/React.createElement("em", null, "Anomalia senza descrizione")), !a.tutti && tokens.length > 1 && /*#__PURE__*/React.createElement("span", {
         className: "pill pill-parz"
-      }, "Su ", tokens.filter(t => a.sel.some(x => x.toLowerCase() === t.toLowerCase())).length, " di ", tokens.length, " S/N"), nAll > 0 && /*#__PURE__*/React.createElement("span", {
+      }, "Su ", tokens.filter(function (t) {
+        return a.sel.some(function (x) {
+          return x.toLowerCase() === t.toLowerCase();
+        });
+      }).length, " di ", tokens.length, " S/N"), nAll > 0 && /*#__PURE__*/React.createElement("span", {
         className: "anom-card__att"
       }, "\uD83D\uDCCE ", nAll), a.origineId && /*#__PURE__*/React.createElement("span", {
         className: "pill pill-info"
-      }, "da #", a.origineId, a.copiaAllegati && a.allegatiOrigine ? ` · 📎 ${a.allegatiOrigine}` : ''), a.gestita && /*#__PURE__*/React.createElement("span", {
+      }, "da #", a.origineId, a.copiaAllegati && a.allegatiOrigine ? " \xB7 \uD83D\uDCCE ".concat(a.allegatiOrigine) : ''), a.gestita && /*#__PURE__*/React.createElement("span", {
         className: "pill pill-info"
       }, a.avanzamento || 'Gestita'), /*#__PURE__*/React.createElement("span", {
         className: "anom-card__edit"
@@ -4260,47 +5895,56 @@ const Step2Controllo = ({
     }
     return /*#__PURE__*/React.createElement("div", {
       key: a.key,
-      className: `anom-card is-active${a.gestita ? ' is-gestita' : ''}`
+      className: "anom-card is-active".concat(a.gestita ? ' is-gestita' : '')
     }, /*#__PURE__*/React.createElement("div", {
       className: "anom-card__head"
     }, /*#__PURE__*/React.createElement("span", {
       className: "anom-card__n"
     }, i + 1), /*#__PURE__*/React.createElement("span", {
       className: "anom-card__title"
-    }, "Anomalia ", i + 1, a.localId ? ` · ${codiceAnomalia(a.localId)}` : ''), a.gestita && /*#__PURE__*/React.createElement("span", {
+    }, "Anomalia ", i + 1, a.localId ? " \xB7 ".concat(codiceAnomalia(a.localId)) : ''), a.gestita && /*#__PURE__*/React.createElement("span", {
       className: "pill pill-info"
     }, "Gestita dal capocommessa: ", a.avanzamento || 'decisione presa'), a.origineId && /*#__PURE__*/React.createElement("span", {
       className: "pill pill-info"
     }, "Copiata da #", a.origineId), !a.localId && editor.anomalie.length > 1 && /*#__PURE__*/React.createElement("button", {
       type: "button",
       className: "link-btn link-btn--danger",
-      onClick: () => rimuoviAnomalia(i)
+      onClick: function onClick() {
+        return rimuoviAnomalia(i);
+      }
     }, "Rimuovi"), puoAgireSu(a) && !azAnom && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("button", {
       type: "button",
       className: "link-btn",
       title: "Sposta su un altro S/N dello stesso OP o di un altro OP",
-      onClick: () => setAzAnom({
-        key: a.key,
-        tipo: 'taglia',
-        busy: false,
-        err: ''
-      })
+      onClick: function onClick() {
+        return setAzAnom({
+          key: a.key,
+          tipo: 'taglia',
+          busy: false,
+          err: ''
+        });
+      }
     }, "\u2702 Taglia"), /*#__PURE__*/React.createElement("button", {
       type: "button",
       className: "link-btn link-btn--danger",
-      onClick: () => setAzAnom({
-        key: a.key,
-        tipo: 'elimina',
-        busy: false,
-        err: ''
-      })
+      onClick: function onClick() {
+        return setAzAnom({
+          key: a.key,
+          tipo: 'elimina',
+          busy: false,
+          err: ''
+        });
+      }
     }, "Elimina")), /*#__PURE__*/React.createElement("button", {
       type: "button",
       className: "link-btn",
-      onClick: () => setEditor(prev => ({
-        ...prev,
-        attiva: -1
-      }))
+      onClick: function onClick() {
+        return setEditor(function (prev) {
+          return _objectSpread(_objectSpread({}, prev), {}, {
+            attiva: -1
+          });
+        });
+      }
     }, "Comprimi")), azAnom && azAnom.key === a.key && azAnom.tipo === 'elimina' && /*#__PURE__*/React.createElement("div", {
       className: "error-msg",
       role: "alert"
@@ -4317,7 +5961,9 @@ const Step2Controllo = ({
       type: "button",
       className: "btn-secondary",
       disabled: azAnom.busy,
-      onClick: () => setAzAnom(null)
+      onClick: function onClick() {
+        return setAzAnom(null);
+      }
     }, "Annulla"), /*#__PURE__*/React.createElement("button", {
       type: "button",
       className: "btn-primary",
@@ -4325,12 +5971,18 @@ const Step2Controllo = ({
         background: 'var(--danger)'
       },
       disabled: azAnom.busy,
-      onClick: () => eliminaAnomalia(a)
+      onClick: function onClick() {
+        return eliminaAnomalia(a);
+      }
     }, azAnom.busy ? 'Elimino…' : 'Elimina'))), azAnom && azAnom.key === a.key && azAnom.tipo === 'taglia' && /*#__PURE__*/React.createElement(TagliaPanel, {
       anomalia: a,
       opCorrente: controllo ? controllo.op_id : '',
-      onCancel: () => setAzAnom(null),
-      onDone: j => tagliaFatta(a, j)
+      onCancel: function onCancel() {
+        return setAzAnom(null);
+      },
+      onDone: function onDone(j) {
+        return tagliaFatta(a, j);
+      }
     }), campoVisibile('simboli', {
       fase: controllo && controllo.fase,
       tipo: codiceTipoAnomalia(a.dett, a.testo)
@@ -4345,37 +5997,47 @@ const Step2Controllo = ({
       disabled: a.gestita,
       spellCheck: true,
       lang: "it",
-      "aria-label": `Descrizione anomalia ${i + 1}`,
+      "aria-label": "Descrizione anomalia ".concat(i + 1),
       placeholder: "Cosa hai rilevato, dove si trova sul pezzo, misura rilevata e tolleranza\u2026",
       value: a.testo,
-      onChange: e => updAnomalia(i, {
-        testo: e.target.value
-      })
+      onChange: function onChange(e) {
+        return updAnomalia(i, {
+          testo: e.target.value
+        });
+      }
     }), /*#__PURE__*/React.createElement(DettaglioAnomalia, {
       dett: a.dett,
       testo: a.testo,
       disabled: a.gestita,
       opId: controllo ? controllo.op_id : '',
       fase: controllo ? controllo.fase : '',
-      onChange: dett => updAnomalia(i, {
-        dett
-      }),
-      onCopiaNelTesto: righe => updAnomalia(i, {
-        testo: [a.testo.trim(), ...righe].filter(Boolean).join('\n')
-      })
-    }), tokens.length > 1 && (() => {
-      const selSet = new Set(a.sel.map(t => t.toLowerCase()));
-      const nSel = tokens.filter(t => selSet.has(t.toLowerCase())).length;
-      const missing = !a.tutti && !nSel && error.startsWith(MSG_SN_ANOM);
+      onChange: function onChange(dett) {
+        return updAnomalia(i, {
+          dett: dett
+        });
+      },
+      onCopiaNelTesto: function onCopiaNelTesto(righe) {
+        return updAnomalia(i, {
+          testo: [a.testo.trim()].concat(_toConsumableArray(righe)).filter(Boolean).join('\n')
+        });
+      }
+    }), tokens.length > 1 && function () {
+      var selSet = new Set(a.sel.map(function (t) {
+        return t.toLowerCase();
+      }));
+      var nSel = tokens.filter(function (t) {
+        return selSet.has(t.toLowerCase());
+      }).length;
+      var missing = !a.tutti && !nSel && error.startsWith(MSG_SN_ANOM);
       return /*#__PURE__*/React.createElement("div", {
-        className: `anom-sn${a.tutti ? '' : ' is-parziale'}${missing ? ' is-missing' : ''}`
+        className: "anom-sn".concat(a.tutti ? '' : ' is-parziale').concat(missing ? ' is-missing' : '')
       }, /*#__PURE__*/React.createElement("label", {
-        className: `anom-sn__toggle${a.gestita ? ' is-disabled' : ''}`
+        className: "anom-sn__toggle".concat(a.gestita ? ' is-disabled' : '')
       }, /*#__PURE__*/React.createElement("input", {
         type: "checkbox",
         checked: a.tutti,
         disabled: a.gestita,
-        onChange: e => {
+        onChange: function onChange(e) {
           if (error.startsWith(MSG_SN_ANOM)) setError('');
           updAnomalia(i, {
             tutti: e.target.checked
@@ -4384,30 +6046,33 @@ const Step2Controllo = ({
       }), /*#__PURE__*/React.createElement("span", null, "Presente su tutti i ", tokens.length, " seriali del blocco")), !a.tutti && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
         className: "anom-sn__chips",
         role: "group",
-        "aria-label": `Seriali con l’anomalia ${i + 1}`,
-        onPointerMove: e => {
-          const d = snDragRef.current;
+        "aria-label": "Seriali con l\u2019anomalia ".concat(i + 1),
+        onPointerMove: function onPointerMove(e) {
+          var d = snDragRef.current;
           if (!d || d.anomalia !== i) return;
-          const el = document.elementFromPoint(e.clientX, e.clientY);
-          const chip = el && el.closest ? el.closest('[data-sn-idx]') : null;
+          var el = document.elementFromPoint(e.clientX, e.clientY);
+          var chip = el && el.closest ? el.closest('[data-sn-idx]') : null;
           if (!chip || !e.currentTarget.contains(chip)) return;
-          const idx = Number(chip.getAttribute('data-sn-idx'));
+          var idx = Number(chip.getAttribute('data-sn-idx'));
           if (idx === d.last) return;
           // Anche i chip saltati con un movimento veloce: tutto il tratto fra l'ultimo e questo.
-          const [da, a2] = idx > d.last ? [d.last, idx] : [idx, d.last];
+          var _ref69 = idx > d.last ? [d.last, idx] : [idx, d.last],
+            _ref70 = _slicedToArray(_ref69, 2),
+            da = _ref70[0],
+            a2 = _ref70[1];
           impostaSeriali(i, tokens.slice(da, a2 + 1), d.mode);
           d.last = idx;
         }
-      }, tokens.map((t, ti) => {
-        const on = selSet.has(t.toLowerCase());
+      }, tokens.map(function (t, ti) {
+        var on = selSet.has(t.toLowerCase());
         return /*#__PURE__*/React.createElement("button", {
           key: t,
           type: "button",
-          className: `anom-sn__chip${on ? ' is-on' : ''}`,
+          className: "anom-sn__chip".concat(on ? ' is-on' : ''),
           "aria-pressed": on,
           disabled: a.gestita,
           "data-sn-idx": ti,
-          onPointerDown: e => {
+          onPointerDown: function onPointerDown(e) {
             if (e.button !== 0 || a.gestita) return;
             e.preventDefault();
             // Il primo chip decide: spento → si accende tutto il tratto, acceso → si spegne.
@@ -4419,7 +6084,7 @@ const Step2Controllo = ({
             if (error.startsWith(MSG_SN_ANOM)) setError('');
             impostaSeriali(i, [t], !on);
           },
-          onClick: e => {
+          onClick: function onClick(e) {
             // Mouse e tocco passano da onPointerDown; qui solo la tastiera (Invio/Spazio).
             if (e.detail !== 0) return;
             if (error.startsWith(MSG_SN_ANOM)) setError('');
@@ -4434,38 +6099,52 @@ const Step2Controllo = ({
       }, /*#__PURE__*/React.createElement("span", null, nSel ? /*#__PURE__*/React.createElement(React.Fragment, null, "Selezionati ", /*#__PURE__*/React.createElement("strong", null, nSel), " di ", tokens.length) : 'Tocca i seriali su cui hai trovato questa anomalia, oppure trascina per sceglierne più di fila.'), !a.gestita && nSel < tokens.length && /*#__PURE__*/React.createElement("button", {
         type: "button",
         className: "link-btn",
-        onClick: () => updAnomalia(i, {
-          sel: [...tokens]
-        })
+        onClick: function onClick() {
+          return updAnomalia(i, {
+            sel: _toConsumableArray(tokens)
+          });
+        }
       }, "Seleziona tutti"), !a.gestita && nSel > 0 && /*#__PURE__*/React.createElement("button", {
         type: "button",
         className: "link-btn",
-        onClick: () => updAnomalia(i, {
-          sel: []
-        })
+        onClick: function onClick() {
+          return updAnomalia(i, {
+            sel: []
+          });
+        }
       }, "Nessuno"))));
-    })(), a.origineId && a.allegatiOrigine > 0 && !a.localId && /*#__PURE__*/React.createElement("label", {
+    }(), a.origineId && a.allegatiOrigine > 0 && !a.localId && /*#__PURE__*/React.createElement("label", {
       className: "clona-att"
     }, /*#__PURE__*/React.createElement("input", {
       type: "checkbox",
       checked: !!a.copiaAllegati,
-      onChange: e => updAnomalia(i, {
-        copiaAllegati: e.target.checked
-      })
-    }), /*#__PURE__*/React.createElement("span", null, "Copia anche ", a.allegatiOrigine === 1 ? 'l’allegato' : `i ${a.allegatiOrigine} allegati`, " dell\u2019anomalia #", a.origineId)), /*#__PURE__*/React.createElement(AttachmentZone, {
+      onChange: function onChange(e) {
+        return updAnomalia(i, {
+          copiaAllegati: e.target.checked
+        });
+      }
+    }), /*#__PURE__*/React.createElement("span", null, "Copia anche ", a.allegatiOrigine === 1 ? 'l’allegato' : "i ".concat(a.allegatiOrigine, " allegati"), " dell\u2019anomalia #", a.origineId)), /*#__PURE__*/React.createElement(AttachmentZone, {
       files: a.files,
       existing: a.existing,
       disabled: a.gestita,
-      onAdd: files => addFiles(i, files, false),
-      onRemove: fi => updAnomalia(i, {
-        files: a.files.filter((_, idx) => idx !== fi)
-      })
+      onAdd: function onAdd(files) {
+        return addFiles(i, files, false);
+      },
+      onRemove: function onRemove(fi) {
+        return updAnomalia(i, {
+          files: a.files.filter(function (_, idx) {
+            return idx !== fi;
+          })
+        });
+      }
     }), !a.gestita && /*#__PURE__*/React.createElement("div", {
       className: "copilot-inline"
     }, /*#__PURE__*/React.createElement("button", {
       type: "button",
       className: "link-btn",
-      onClick: () => proponiCopilota(a),
+      onClick: function onClick() {
+        return proponiCopilota(a);
+      },
       disabled: copilot.loading
     }, copilot.loading && copilot.key === a.key ? 'Analisi…' : 'Suggerimento AI sul triage'), copilot.key === a.key && copilot.err && /*#__PURE__*/React.createElement("span", {
       className: "copilot-err"
@@ -4488,33 +6167,47 @@ const Step2Controllo = ({
   }, true) && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "btn-outline anom-add",
-    onClick: () => setReportPdfAperto(true),
+    onClick: function onClick() {
+      return setReportPdfAperto(true);
+    },
     disabled: saving
   }, "\uD83D\uDCC4 Dal report CMM (PDF)"), /*#__PURE__*/React.createElement(ApriReportDaUrl, {
-    onApri: () => setReportPdfAperto(true)
+    onApri: function onApri() {
+      return setReportPdfAperto(true);
+    }
   })), /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "btn-outline anom-add",
-    onClick: () => setElencoAperto(true),
+    onClick: function onClick() {
+      return setElencoAperto(true);
+    },
     disabled: saving
   }, "\uD83D\uDCDD Da elenco"), /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "btn-outline anom-add",
-    onClick: () => setCopiaAperta(true),
+    onClick: function onClick() {
+      return setCopiaAperta(true);
+    },
     disabled: saving
   }, "\uD83D\uDCCB Copia difetti da un S/N")), elencoAperto && /*#__PURE__*/React.createElement(ElencoPannello, {
     onInserisci: inserisciElenco,
-    onChiudi: () => setElencoAperto(false)
+    onChiudi: function onChiudi() {
+      return setElencoAperto(false);
+    }
   }), copiaAperta && /*#__PURE__*/React.createElement(CopiaDifettiPannello, {
     fonti: fontiCopia(),
     tokensBlocco: tokens,
     onCopia: copiaDifetti,
-    onChiudi: () => setCopiaAperta(false)
+    onChiudi: function onChiudi() {
+      return setCopiaAperta(false);
+    }
   }), reportPdfAperto && /*#__PURE__*/React.createElement(ReportPdfPannello, {
     opId: controllo ? controllo.op_id : '',
     opPn: op && op.pn !== '—' ? op.pn : '',
     onInserisci: inserisciDaReport,
-    onChiudi: () => setReportPdfAperto(false)
+    onChiudi: function onChiudi() {
+      return setReportPdfAperto(false);
+    }
   }), scopertiEditor.length > 0 && /*#__PURE__*/React.createElement("div", {
     className: "sn-warn",
     role: "status"
@@ -4524,12 +6217,14 @@ const Step2Controllo = ({
     className: "confirm-box",
     role: "alertdialog",
     "aria-label": "Seriali senza anomalia"
-  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, confirmScoperti.length === 1 ? 'Questo seriale del blocco non ha' : `Questi ${confirmScoperti.length} seriali del blocco non hanno`, " nessuna anomalia:"), " ", comprimiTokens(confirmScoperti).slice(0, 10).join(', '), comprimiTokens(confirmScoperti).length > 10 ? '…' : '', "."), /*#__PURE__*/React.createElement("div", null, "Ogni S/N del blocco dovrebbe avere almeno un\u2019anomalia. Hai dimenticato di selezionarli in un\u2019anomalia, oppure sono pezzi buoni da togliere dal blocco?"), /*#__PURE__*/React.createElement("div", {
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, confirmScoperti.length === 1 ? 'Questo seriale del blocco non ha' : "Questi ".concat(confirmScoperti.length, " seriali del blocco non hanno"), " nessuna anomalia:"), " ", comprimiTokens(confirmScoperti).slice(0, 10).join(', '), comprimiTokens(confirmScoperti).length > 10 ? '…' : '', "."), /*#__PURE__*/React.createElement("div", null, "Ogni S/N del blocco dovrebbe avere almeno un\u2019anomalia. Hai dimenticato di selezionarli in un\u2019anomalia, oppure sono pezzi buoni da togliere dal blocco?"), /*#__PURE__*/React.createElement("div", {
     className: "action-bar"
   }, /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "btn-secondary",
-    onClick: () => setConfirmScoperti(null)
+    onClick: function onClick() {
+      return setConfirmScoperti(null);
+    }
   }, "Annulla, correggo"), !editor.bloccato && /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "btn-secondary",
@@ -4544,12 +6239,16 @@ const Step2Controllo = ({
     className: "confirm-box",
     role: "alertdialog",
     "aria-label": "Seriali gi\xE0 in un altro blocco"
-  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, "Questi seriali sono gi\xE0 in un altro blocco del controllo:"), " ", confirmRipetuti.slice(0, 10).map(r => `${r.seriale} (blocco ${r.blocco})`).join(', '), confirmRipetuti.length > 10 ? '…' : '', "."), /*#__PURE__*/React.createElement("div", null, "\xC8 voluto? Per esempio lo stesso pezzo in un\u2019altra fase o con un altro stato superficie. Se invece vuoi aggiungere anomalie a quei pezzi, annulla e usa \xABModifica\xBB sul blocco esistente."), /*#__PURE__*/React.createElement("div", {
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, "Questi seriali sono gi\xE0 in un altro blocco del controllo:"), " ", confirmRipetuti.slice(0, 10).map(function (r) {
+    return "".concat(r.seriale, " (blocco ").concat(r.blocco, ")");
+  }).join(', '), confirmRipetuti.length > 10 ? '…' : '', "."), /*#__PURE__*/React.createElement("div", null, "\xC8 voluto? Per esempio lo stesso pezzo in un\u2019altra fase o con un altro stato superficie. Se invece vuoi aggiungere anomalie a quei pezzi, annulla e usa \xABModifica\xBB sul blocco esistente."), /*#__PURE__*/React.createElement("div", {
     className: "action-bar"
   }, /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "btn-secondary",
-    onClick: () => setConfirmRipetuti(null)
+    onClick: function onClick() {
+      return setConfirmRipetuti(null);
+    }
   }, "Annulla, correggo"), /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "btn-primary",
@@ -4560,7 +6259,7 @@ const Step2Controllo = ({
   }, editor.bloccoId !== null && /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "btn-secondary",
-    onClick: () => {
+    onClick: function onClick() {
       setEditor(newEditor());
       setError('');
     },
@@ -4568,7 +6267,7 @@ const Step2Controllo = ({
   }, "Annulla modifiche"), editor.bloccoId === null && editor.daClona && /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "btn-secondary",
-    onClick: () => {
+    onClick: function onClick() {
       setEditor(editorDopo(coda));
       setError('');
       setNotice('');
@@ -4577,7 +6276,7 @@ const Step2Controllo = ({
   }, "Salta questo blocco"), editor.bloccoId === null && dirty && !editor.daClona && /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "btn-secondary",
-    onClick: () => {
+    onClick: function onClick() {
       setEditor(newEditor());
       setError('');
     },
@@ -4585,7 +6284,9 @@ const Step2Controllo = ({
   }, "Svuota"), /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "btn-primary",
-    onClick: () => salvaBlocco(),
+    onClick: function onClick() {
+      return salvaBlocco();
+    },
     disabled: saving
   }, saving ? 'Salvataggio…' : editor.bloccoId ? 'Salva modifiche' : 'Salva blocco')));
   return /*#__PURE__*/React.createElement("div", {
@@ -4605,26 +6306,32 @@ const Step2Controllo = ({
     maxLength: 100,
     value: fase,
     autoFocus: true,
-    onChange: e => setFase(e.target.value),
-    onKeyDown: e => {
+    onChange: function onChange(e) {
+      return setFase(e.target.value);
+    },
+    onKeyDown: function onKeyDown(e) {
       if (e.key === 'Enter') salvaImpostazioni({
         fase: faseNormale(fase)
       });
     }
   }), /*#__PURE__*/React.createElement("datalist", {
     id: "fasi-op"
-  }, fasiNote.map(f => /*#__PURE__*/React.createElement("option", {
-    key: f,
-    value: f
-  }))), /*#__PURE__*/React.createElement("button", {
+  }, fasiNote.map(function (f) {
+    return /*#__PURE__*/React.createElement("option", {
+      key: f,
+      value: f
+    });
+  })), /*#__PURE__*/React.createElement("button", {
     className: "btn-primary btn-sm",
-    onClick: () => salvaImpostazioni({
-      fase: faseNormale(fase)
-    }),
+    onClick: function onClick() {
+      return salvaImpostazioni({
+        fase: faseNormale(fase)
+      });
+    },
     disabled: !fase.trim()
   }, "OK"), /*#__PURE__*/React.createElement("button", {
     className: "btn-secondary btn-sm",
-    onClick: () => {
+    onClick: function onClick() {
       setFase(controllo.fase);
       setEditingFase(false);
     }
@@ -4633,7 +6340,9 @@ const Step2Controllo = ({
   }, controllo.fase, " ", /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "link-btn",
-    onClick: () => setEditingFase(true)
+    onClick: function onClick() {
+      return setEditingFase(true);
+    }
   }, "Cambia"))), blocchi.length > 0 && /*#__PURE__*/React.createElement("div", {
     className: "ctl-stats",
     "aria-label": "Avanzamento del controllo"
@@ -4655,48 +6364,58 @@ const Step2Controllo = ({
     destinatari: destinatari,
     extra: controllo.destinatari_extra || [],
     disabled: saving,
-    onChange: lista => salvaImpostazioni({
-      destinatari_extra: lista
-    })
+    onChange: function onChange(lista) {
+      return salvaImpostazioni({
+        destinatari_extra: lista
+      });
+    }
   })), /*#__PURE__*/React.createElement(Partecipanti, {
     lista: controllo.partecipanti
   }), /*#__PURE__*/React.createElement("div", {
     className: "form-body"
-  }, blocchi.map((b, i) => editor.bloccoId === b.id ? /*#__PURE__*/React.createElement(React.Fragment, {
-    key: b.id
-  }, editorCard) : /*#__PURE__*/React.createElement(BloccoCongelato, {
-    key: b.id,
-    b: b,
-    index: i,
-    canEdit: !dirty && !saving,
-    onEdit: () => {
-      setEditor(editorFromBlocco(b));
-      setError('');
-      setNotice('');
-    }
-  })), editor.bloccoId === null && editorCard, coda.length > 0 && /*#__PURE__*/React.createElement("div", {
+  }, blocchi.map(function (b, i) {
+    return editor.bloccoId === b.id ? /*#__PURE__*/React.createElement(React.Fragment, {
+      key: b.id
+    }, editorCard) : /*#__PURE__*/React.createElement(BloccoCongelato, {
+      key: b.id,
+      b: b,
+      index: i,
+      canEdit: !dirty && !saving,
+      onEdit: function onEdit() {
+        setEditor(editorFromBlocco(b));
+        setError('');
+        setNotice('');
+      }
+    });
+  }), editor.bloccoId === null && editorCard, coda.length > 0 && /*#__PURE__*/React.createElement("div", {
     className: "clona-coda"
   }, /*#__PURE__*/React.createElement("div", {
     className: "field-label"
-  }, "Da copiare ancora (", coda.length, ")"), coda.map((b, i) => /*#__PURE__*/React.createElement("div", {
-    key: i,
-    className: "clona-coda__row"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "clona-coda__sn"
-  }, labelVoci(b.seriali)), /*#__PURE__*/React.createElement("span", {
-    className: "clona-coda__txt"
-  }, b.anomalie.length, " anomali", b.anomalie.length === 1 ? 'a' : 'e', " \xB7 ", b.anomalie.map(a => a.testo).filter(Boolean).join(' · ')), /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    className: "link-btn",
-    disabled: saving || dirty && !editor.daClona || editor.bloccoId !== null,
-    title: "Carica ora questo blocco (quello in scrittura torna in coda)",
-    onClick: () => {
-      const resto = coda.filter((_, idx) => idx !== i);
-      setCoda(editor.daClona && editorCorrenteBlocco(editor) ? [editorCorrenteBlocco(editor), ...resto] : resto);
-      setEditor(editorDaClona(b));
-      setError('');
-    }
-  }, "Carica ora")))), notice && /*#__PURE__*/React.createElement("div", {
+  }, "Da copiare ancora (", coda.length, ")"), coda.map(function (b, i) {
+    return /*#__PURE__*/React.createElement("div", {
+      key: i,
+      className: "clona-coda__row"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "clona-coda__sn"
+    }, labelVoci(b.seriali)), /*#__PURE__*/React.createElement("span", {
+      className: "clona-coda__txt"
+    }, b.anomalie.length, " anomali", b.anomalie.length === 1 ? 'a' : 'e', " \xB7 ", b.anomalie.map(function (a) {
+      return a.testo;
+    }).filter(Boolean).join(' · ')), /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: "link-btn",
+      disabled: saving || dirty && !editor.daClona || editor.bloccoId !== null,
+      title: "Carica ora questo blocco (quello in scrittura torna in coda)",
+      onClick: function onClick() {
+        var resto = coda.filter(function (_, idx) {
+          return idx !== i;
+        });
+        setCoda(editor.daClona && editorCorrenteBlocco(editor) ? [editorCorrenteBlocco(editor)].concat(_toConsumableArray(resto)) : resto);
+        setEditor(editorDaClona(b));
+        setError('');
+      }
+    }, "Carica ora"));
+  })), notice && /*#__PURE__*/React.createElement("div", {
     className: "info-msg"
   }, notice), error && /*#__PURE__*/React.createElement("div", {
     className: "error-msg"
@@ -4706,36 +6425,59 @@ const Step2Controllo = ({
     className: "action-bar"
   }, /*#__PURE__*/React.createElement("button", {
     className: "btn-secondary",
-    onClick: () => setConfirmTermina(false)
+    onClick: function onClick() {
+      return setConfirmTermina(false);
+    }
   }, "Annulla"), /*#__PURE__*/React.createElement("button", {
     className: "btn-outline",
-    onClick: () => apriRiepilogo(false)
+    onClick: function onClick() {
+      return apriRiepilogo(false);
+    }
   }, "Scarta il blocco"), /*#__PURE__*/React.createElement("button", {
     className: "btn-primary",
-    onClick: () => apriRiepilogo(true)
+    onClick: function onClick() {
+      return apriRiepilogo(true);
+    }
   }, "Salva e vai al riepilogo"))), /*#__PURE__*/React.createElement("div", {
     className: "ctl-footer"
   }, /*#__PURE__*/React.createElement("div", {
     className: "field-hint"
-  }, controllo.mail_mode === 'fine' ? controllo.da_notificare ? `${controllo.da_notificare === 1 ? '1 anomalia in attesa: partirà' : `${controllo.da_notificare} anomalie in attesa: partiranno`} in un’unica mail con «Termina controllo». Se ti fermi, fra ${durata(TEMPI.promemoria)} ricevi un promemoria.` : 'La mail partirà con «Termina controllo».' : controllo.da_notificare ? `${controllo.da_notificare} anomalie in coda: la mail parte pochi minuti dopo l’ultimo salvataggio.` : 'Ogni blocco salvato viene comunicato al capocommessa.', controllo.mail_errore && /*#__PURE__*/React.createElement("div", {
+  }, controllo.mail_mode === 'fine' ? controllo.da_notificare ? "".concat(controllo.da_notificare === 1 ? '1 anomalia in attesa: partirà' : "".concat(controllo.da_notificare, " anomalie in attesa: partiranno"), " in un\u2019unica mail con \xABTermina controllo\xBB. Se ti fermi, fra ").concat(durata(TEMPI.promemoria), " ricevi un promemoria.") : 'La mail partirà con «Termina controllo».' : controllo.da_notificare ? "".concat(controllo.da_notificare, " anomalie in coda: la mail parte pochi minuti dopo l\u2019ultimo salvataggio.") : 'Ogni blocco salvato viene comunicato al capocommessa.', controllo.mail_errore && /*#__PURE__*/React.createElement("div", {
     className: "copilot-err"
   }, "Ultimo invio non riuscito: ", controllo.mail_errore)), /*#__PURE__*/React.createElement("button", {
     className: "btn-primary btn-termina",
-    onClick: () => dirty ? setConfirmTermina(true) : apriRiepilogo(false),
+    onClick: function onClick() {
+      return dirty ? setConfirmTermina(true) : apriRiepilogo(false);
+    },
     disabled: saving || !blocchi.length && !dirty
   }, "Termina controllo\u2026"))));
 };
 
 /* ── App Root ── */
-const AperturaSegnalazione = () => {
-  const [step, setStep] = useState(1);
-  const [selectedOp, setSelectedOp] = useState(null);
-  const [formKey, setFormKey] = useState(0);
-  const [clona, setClona] = useState(null);
-  const [clonaStato, setClonaStato] = useState(CLONA_PARAMS ? 'loading' : '');
-  useEffect(() => {
+var AperturaSegnalazione = function AperturaSegnalazione() {
+  var _useState149 = useState(1),
+    _useState150 = _slicedToArray(_useState149, 2),
+    step = _useState150[0],
+    setStep = _useState150[1];
+  var _useState151 = useState(null),
+    _useState152 = _slicedToArray(_useState151, 2),
+    selectedOp = _useState152[0],
+    setSelectedOp = _useState152[1];
+  var _useState153 = useState(0),
+    _useState154 = _slicedToArray(_useState153, 2),
+    formKey = _useState154[0],
+    setFormKey = _useState154[1];
+  var _useState155 = useState(null),
+    _useState156 = _slicedToArray(_useState155, 2),
+    clona = _useState156[0],
+    setClona = _useState156[1];
+  var _useState157 = useState(CLONA_PARAMS ? 'loading' : ''),
+    _useState158 = _slicedToArray(_useState157, 2),
+    clonaStato = _useState158[0],
+    setClonaStato = _useState158[1];
+  useEffect(function () {
     if (!CLONA_PARAMS) return;
-    getJson(`${API.clona}?op_id=${encodeURIComponent(CLONA_PARAMS.da)}&anomalie=${CLONA_PARAMS.ids.join(',')}`, 'Anomalie da copiare').then(j => {
+    getJson("".concat(API.clona, "?op_id=").concat(encodeURIComponent(CLONA_PARAMS.da), "&anomalie=").concat(CLONA_PARAMS.ids.join(',')), 'Anomalie da copiare').then(function (j) {
       if (!j.blocchi || !j.blocchi.length) {
         setClonaStato('Nessuna delle anomalie scelte è stata trovata su questo OP.');
         return;
@@ -4744,23 +6486,31 @@ const AperturaSegnalazione = () => {
       setClonaStato('');
       // Un ricaricamento non deve ricopiare tutto da capo (OP e blocchi doppi).
       window.history.replaceState(null, '', window.location.pathname);
-    }).catch(e => setClonaStato(e.message || 'Errore nel caricare le anomalie da copiare'));
+    })["catch"](function (e) {
+      return setClonaStato(e.message || 'Errore nel caricare le anomalie da copiare');
+    });
   }, []);
-  const handleSelectOp = op => {
+  var handleSelectOp = function handleSelectOp(op) {
     setSelectedOp(op);
     setStep(2);
-    setFormKey(k => k + 1);
+    setFormKey(function (k) {
+      return k + 1;
+    });
   };
   // OP nuovo creato al primo salvataggio: da qui in poi si lavora sull'OP vero.
-  const handleOpCreato = op => setSelectedOp(op);
+  var handleOpCreato = function handleOpCreato(op) {
+    return setSelectedOp(op);
+  };
   // Cambio OP dalla barra in alto: il controllo (se c'è) è già stato spostato dal server e si riapre.
-  const handleCambiaOp = (op, controlloId) => {
+  var handleCambiaOp = function handleCambiaOp(op, controlloId) {
     setSelectedOp(op);
     setRiprendiId(controlloId || null);
-    setFormKey(k => k + 1);
+    setFormKey(function (k) {
+      return k + 1;
+    });
     if (window.location.search) window.history.replaceState(null, '', window.location.pathname);
   };
-  const handleBack = () => {
+  var handleBack = function handleBack() {
     setStep(1);
     setSelectedOp(null);
     setRiprendiId(null);
@@ -4768,59 +6518,98 @@ const AperturaSegnalazione = () => {
 
   // Link del promemoria (?controllo=<id>): riapre quel controllo; per un OP nuovo
   // non ancora creato l'OP si ricostruisce dai dati salvati nel controllo.
-  const [riprendiId, setRiprendiId] = useState(null);
-  useEffect(() => {
-    const cid = new URLSearchParams(window.location.search).get('controllo');
+  var _useState159 = useState(null),
+    _useState160 = _slicedToArray(_useState159, 2),
+    riprendiId = _useState160[0],
+    setRiprendiId = _useState160[1];
+  useEffect(function () {
+    var cid = new URLSearchParams(window.location.search).get('controllo');
     if (!cid || !/^\d+$/.test(cid)) return;
-    getJson(urlFor(API.controllo_dettaglio, cid), 'Ripresa controllo').then(async j => {
-      const c = j.controllo || {};
-      const nuovo = c.op_nuovo && Object.keys(c.op_nuovo).length ? c.op_nuovo : null;
-      let opSel = null;
-      if (nuovo) {
-        opSel = {
-          id: c.op_id,
-          item_id: null,
-          pn: nuovo.pn || '—',
-          capo: nuovo.capocommessa || '—',
-          car: nuovo.car || '—',
-          stato: nuovo.collaudo_benestare ? 'Benestare' : 'Aperto',
-          daCreare: nuovo
-        };
-      } else {
-        const list = await getJson(API.db_ordini, 'Ordini').catch(() => []);
-        opSel = (Array.isArray(list) ? list : []).find(o => String(o.id) === String(c.op_id)) || null;
-      }
-      if (!opSel) return;
-      window.history.replaceState(null, '', window.location.pathname);
-      setRiprendiId(Number(cid));
-      setSelectedOp(opSel);
-      setStep(2);
-      setFormKey(k => k + 1);
-    }).catch(() => {});
+    getJson(urlFor(API.controllo_dettaglio, cid), 'Ripresa controllo').then(/*#__PURE__*/function () {
+      var _ref71 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee24(j) {
+        var c, nuovo, opSel, list;
+        return _regenerator().w(function (_context24) {
+          while (1) switch (_context24.n) {
+            case 0:
+              c = j.controllo || {};
+              nuovo = c.op_nuovo && Object.keys(c.op_nuovo).length ? c.op_nuovo : null;
+              opSel = null;
+              if (!nuovo) {
+                _context24.n = 1;
+                break;
+              }
+              opSel = {
+                id: c.op_id,
+                item_id: null,
+                pn: nuovo.pn || '—',
+                capo: nuovo.capocommessa || '—',
+                car: nuovo.car || '—',
+                stato: nuovo.collaudo_benestare ? 'Benestare' : 'Aperto',
+                daCreare: nuovo
+              };
+              _context24.n = 3;
+              break;
+            case 1:
+              _context24.n = 2;
+              return getJson(API.db_ordini, 'Ordini')["catch"](function () {
+                return [];
+              });
+            case 2:
+              list = _context24.v;
+              opSel = (Array.isArray(list) ? list : []).find(function (o) {
+                return String(o.id) === String(c.op_id);
+              }) || null;
+            case 3:
+              if (opSel) {
+                _context24.n = 4;
+                break;
+              }
+              return _context24.a(2);
+            case 4:
+              window.history.replaceState(null, '', window.location.pathname);
+              setRiprendiId(Number(cid));
+              setSelectedOp(opSel);
+              setStep(2);
+              setFormKey(function (k) {
+                return k + 1;
+              });
+            case 5:
+              return _context24.a(2);
+          }
+        }, _callee24);
+      }));
+      return function (_x27) {
+        return _ref71.apply(this, arguments);
+      };
+    }())["catch"](function () {});
   }, []);
 
   // Preselezione OP da query string (?op_id=...): salta direttamente allo Step 2.
-  useEffect(() => {
-    const qs = new URLSearchParams(window.location.search);
-    const preId = qs.get('op_id');
+  useEffect(function () {
+    var qs = new URLSearchParams(window.location.search);
+    var preId = qs.get('op_id');
     if (!preId || qs.get('controllo')) return;
-    let alive = true;
+    var alive = true;
     fetch(API.db_ordini, {
       credentials: 'same-origin'
-    }).then(r => r.ok ? r.json() : []).then(list => {
+    }).then(function (r) {
+      return r.ok ? r.json() : [];
+    }).then(function (list) {
       if (!alive) return;
-      const arr = Array.isArray(list) ? list : [];
-      const found = arr.find(o => String(o.id) === String(preId));
+      var arr = Array.isArray(list) ? list : [];
+      var found = arr.find(function (o) {
+        return String(o.id) === String(preId);
+      });
       if (found) {
         setSelectedOp(found);
         setStep(2);
       }
-    }).catch(() => {});
-    return () => {
+    })["catch"](function () {});
+    return function () {
       alive = false;
     };
   }, []);
-  const handleDone = action => {
+  var handleDone = function handleDone(action) {
     if (action === 'menu') {
       window.location.href = '/anomalie-menu';
       return;
@@ -4830,7 +6619,9 @@ const AperturaSegnalazione = () => {
       handleBack();
       return;
     }
-    setFormKey(k => k + 1);
+    setFormKey(function (k) {
+      return k + 1;
+    });
   };
   return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
     className: "topbar"
@@ -4876,5 +6667,5 @@ const AperturaSegnalazione = () => {
     onCambiaOp: clona ? null : handleCambiaOp
   })));
 };
-const root = ReactDOM.createRoot(document.getElementById('root'));
+var root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(React.createElement(AperturaSegnalazione));

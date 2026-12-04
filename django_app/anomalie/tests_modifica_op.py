@@ -1,5 +1,5 @@
-"""«Modifica OP» da Gestione anomalie: solo il controllore che ha creato l'OP dal portale,
-con motivazione, AuditLog e cronologia dell'OP. Tabella legacy in SQLite, dati sintetici.
+"""«Modifica OP» da Gestione anomalie: il controllore che ha creato l'OP dal portale, il capocommessa e chi ha
+i permessi in Configurazione liste, con motivazione, AuditLog e cronologia dell'OP; cambio del numero a cascata. Tabella legacy in SQLite, dati sintetici.
 """
 from __future__ import annotations
 
@@ -38,8 +38,15 @@ class ModificaOpTests(TestCase):
                     "INSERT INTO ordini_produzione (title, sharepoint_item_id, part_number, capocomessa, incaricato, "
                     "stato, in1text, created_by) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)", list(r)
                 )
+            cur.execute("CREATE TABLE anomalie (id INTEGER PRIMARY KEY AUTOINCREMENT, ex_op_nominativo TEXT, seriale TEXT)")
+            cur.execute("INSERT INTO anomalie (ex_op_nominativo, seriale) VALUES ('OP/2026/0901', 'SN1'), "
+                        "('op/2026/0901', 'SN2'), ('OP/2026/0902', 'SN3')")
         legacy_table_columns.cache_clear()
         self.addCleanup(legacy_table_columns.cache_clear)
+        # Il superuser gestisce la Configurazione liste: qui si prova la regola del controllore autore.
+        self.extra = patch("anomalie.views._modifica_op_extra", return_value=False)
+        self.extra.start()
+        self.addCleanup(patch.stopall)
         self.user = User.objects.create_superuser(username="ctl-modop", password="pass12345",
                                                   email="ctl@example.local", first_name="Dario", last_name="Verdi")
         self.client.force_login(self.user)
@@ -47,6 +54,7 @@ class ModificaOpTests(TestCase):
     def tearDown(self):
         with connection.cursor() as cur:
             cur.execute("DROP TABLE ordini_produzione")
+            cur.execute("DROP TABLE anomalie")
 
     def url(self):
         return reverse("api_anomalie_op_modifica")
@@ -121,3 +129,79 @@ class ModificaOpTests(TestCase):
         self.assertEqual(r.status_code, 200)
         flag = {o["id"]: o.get("can_modifica_op") for o in r.json()}
         self.assertEqual(flag, {"OP/2026/0901": True, "OP/2026/0902": False, "OP/2026/0903": False})
+
+    # ── Numero dell'OP ────────────────────────────────────────────────────────
+
+    def test_valida_numero(self):
+        self.assertEqual(mo.valida_numero("op", "2026", "1729"), "OP/2026/1729")
+        for causale, anno, numero in (("OP", "2026", "1729/2026/AW5025"), ("OP-2026-1491", "2026", "LCN60004"),
+                                      ("OP", "26", "1"), ("OP", "1999", "1"), ("ZZ", "2026", "1"), ("OP", "2026", "")):
+            with self.assertRaises(ValueError, msg=(causale, anno, numero)):
+                mo.valida_numero(causale, anno, numero)
+        self.assertEqual(mo.proposta_numero("OP-2026-1491/2026/LCN60004"), {"causale": "OP", "anno": "2026", "numero": "1491"})
+        self.assertEqual(mo.proposta_numero("OP/2026/1729/2026/AW5025")["numero"], "1729")
+
+    def test_get_segnala_numero_da_correggere(self):
+        with connection.cursor() as cur:
+            cur.execute("UPDATE ordini_produzione SET title = 'OP/2026/0901/2026/AW1' WHERE sharepoint_item_id = '-1'")
+        op = self.client.get(self.url(), {"item_id": "-1"}).json()["op"]
+        self.assertEqual((op["causale"], op["anno"], op["numero"], op["numero_da_correggere"]), ("OP", "2026", "0901", True))
+
+    def test_cambio_numero_porta_tutto_sul_nuovo(self):
+        from anomalie.quality_models import AnomaliaControllo
+
+        AnomaliaActionLog.objects.create(anomalia_id=0, op_id="OP/2026/0901", action="op_modificato", note="prima")
+        AnomaliaControllo.objects.create(op_id="OP/2026/0901")
+        r = self.post({"item_id": "-1", "causale": "OP", "anno": "2026", "numero": "1729",
+                       "motivazione": "numero scritto male in apertura"})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["op"]["id"], "OP/2026/1729")
+        self.assertEqual(self.riga("-1")["title"], "OP/2026/1729")
+        with connection.cursor() as cur:
+            cur.execute("SELECT seriale, ex_op_nominativo FROM anomalie ORDER BY id")
+            self.assertEqual(cur.fetchall(), [("SN1", "OP/2026/1729"), ("SN2", "OP/2026/1729"), ("SN3", "OP/2026/0902")])
+        self.assertFalse(AnomaliaActionLog.objects.filter(op_id="OP/2026/0901").exists())
+        self.assertEqual(AnomaliaControllo.objects.get().op_id, "OP/2026/1729")
+        log = AnomaliaActionLog.objects.filter(action="op_modificato").latest("id")
+        self.assertIn("Numero OP: OP/2026/0901 → OP/2026/1729", log.note)
+        audit = AuditLog.objects.filter(azione="op_modificato").latest("id")
+        self.assertEqual(audit.dettaglio["op_id_prima"], "OP/2026/0901")
+
+    def test_numero_non_valido_o_gia_usato(self):
+        r = self.post({"item_id": "-1", "causale": "OP", "anno": "2026", "numero": "0901/2026/AW5025",
+                       "motivazione": "prova numero"})
+        self.assertEqual(r.status_code, 400)
+        r = self.post({"item_id": "-1", "causale": "OP", "anno": "2026", "numero": "0902", "motivazione": "prova numero"})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("già usato", r.json()["error"])
+        self.assertEqual(self.riga("-1")["title"], "OP/2026/0901")
+
+    def test_capocommessa_e_configurazione_liste(self):
+        capo = User.objects.create_superuser(username="cc-modop", password="pass12345", email="cc@example.local",
+                                             first_name="Mario", last_name="Rossi")
+        self.client.force_login(capo)
+        self.assertEqual(self.client.get(self.url(), {"item_id": "-2"}).status_code, 200)   # capocommessa dell'OP
+        self.assertEqual(self.client.get(self.url(), {"item_id": "77"}).status_code, 403)   # OP del gestionale mai
+        altro = User.objects.create_superuser(username="x-modop", password="pass12345", email="x@example.local",
+                                              first_name="Ugo", last_name="Blu")
+        self.client.force_login(altro)
+        self.assertEqual(self.client.get(self.url(), {"item_id": "-2"}).status_code, 403)
+        with patch("anomalie.views._modifica_op_extra", return_value=True):
+            self.assertEqual(self.client.get(self.url(), {"item_id": "-2"}).status_code, 200)
+
+    def test_in_autorizzati_modifica(self):
+        from anomalie import views
+
+        req = RequestFactory().get("/")
+        req.user = self.user
+        with patch("anomalie.views._load_anomalie_lists", return_value={"autorizzati_modifica": ["ctl@example.local"]}):
+            self.assertTrue(views._in_autorizzati_modifica(req))
+        with patch("anomalie.views._load_anomalie_lists", return_value={"autorizzati_modifica": ["Altro Nome"]}):
+            self.assertFalse(views._in_autorizzati_modifica(req))
+
+    def test_nuovo_op_rifiuta_numero_fuori_schema(self):
+        r = self.client.post(reverse("api_anomalie_db_ordini_crea"), data=json.dumps({
+            "causale_doc": "OP", "anno": "2026", "numero": "1729/2026/AW5025", "pn": "PN-9",
+            "capocommessa": "Mario Rossi", "car": "Anna Neri"}), content_type="application/json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("solo cifre", r.json()["error"])

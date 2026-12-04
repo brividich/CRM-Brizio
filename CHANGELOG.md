@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anomalie: numero dell'OP controllato alla creazione e correggibile in «Modifica OP»
+
+- «+ Nuovo OP»: causale solo dall'elenco della Configurazione liste, anno a quattro cifre, numero solo cifre; il server rifiuta il resto (prima passavano numeri come «OP/2026/1729/2026/AW5025») (`anomalie/views.py`, `anomalie/modifica_op.py`, `anomalie/static/anomalie/js/src/apertura_segnalazione.jsx` + bundle).
+- «Modifica OP»: si corregge anche il numero (causale, anno, numero, proposti dal titolo se scritto male); anomalie, controlli, NC, incarichi, link delle mail, riepiloghi e cronologia passano sul nuovo numero nella stessa transazione; numero già usato rifiutato. Il pulsante ora c'è anche per il capocommessa dell'OP e per chi ha i permessi in Configurazione liste, oltre al controllore che l'ha creato (`anomalie/modifica_op.py`, `anomalie/views.py`, `anomalie/static/anomalie/js/src/gestione_anomalie.jsx` + bundle, `gestione_anomalie_react.html`).
+- Guida, Centro guide, `docs/moduli/anomalie.md`; test in `anomalie/tests_modifica_op.py`.
+
 ### SMO: chi ha firmato una scheda si cerca e porta a tutte le sue SMO
 
 - Elenco SMO: filtro «Firmata da» (redattore, esecutore o CQU, nomi in qualsiasi ordine) e ricerca anche per nome; colonna «Firme» con redattore, esecutore e CQU, ogni nome porta a tutte le SMO di quella persona. Scheda: «Tutte le SMO firmate da …» sotto ogni casella firma (`smo/views.py`, `smo/templates/smo/elenco.html`, `smo/templates/smo/dettaglio.html`, `smo/static/smo/css/smo.css`).

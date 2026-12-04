@@ -96,7 +96,8 @@ SEZIONI: list[dict] = [
             ("passi", [
                 "Dal menu premi «Apertura Segnalazione».",
                 "Cerca l'OP per titolo, P/N, capocommessa o CAR e cliccalo. Se l'OP non esiste ancora, «+ Nuovo OP»: "
-                "compila P/N, poi anno e numero, infine capocommessa e CAR (i campi si sbloccano in ordine) e premi "
+                "compila P/N, poi causale (dall'elenco), anno e numero (solo cifre, es. 1729: niente anno, P/N o codice "
+                "cliente nel numero), infine capocommessa e CAR (i campi si sbloccano in ordine) e premi "
                 "«Continua». L'OP si crea solo quando salvi il primo blocco di anomalie (in alto c'è «Nuovo · si crea "
                 "al primo salvataggio»); quello che scrivi prima si salva comunque in bozza. Se l'OP esiste già la "
                 "pagina lo dice: sceglilo dall'elenco.",
@@ -500,11 +501,16 @@ SEZIONI: list[dict] = [
                 "o su un altro OP (scrivi OP e S/N; i S/N noti dell'OP vengono proposti). Su un altro OP passa alla sua "
                 "NC e il suo capocommessa la trova nel riepilogo delle modifiche. Entrambe le azioni si può solo finché nessuno ci ha lavorato: niente decisione del capocommessa, niente presa in carico dal link della mail, niente risposte del cliente o azioni registrate; "
                 "lo spostamento resta nella «Cronologia azioni».",
-                "«Modifica OP» nella scheda dell'OP in cima alla colonna Anomalie, accanto a «Clona»: c'è solo "
-                "per il controllore che ha creato l'OP dal portale («+ Nuovo OP»), non per gli OP che arrivano dal "
-                "gestionale. Corregge P/N, fase, capocommessa, CAR, note e «Collaudo di benestare»; il «Motivo della "
-                "modifica» è obbligatorio. Il numero dell'OP non si cambia: per un OP sbagliato usa «✂ Taglia». La "
-                "modifica (prima → dopo e motivo) resta nella «Cronologia azioni» dell'OP.",
+                "«Modifica OP» nella scheda dell'OP in cima alla colonna Anomalie, accanto a «Clona»: c'è per gli OP "
+                "creati dal portale («+ Nuovo OP»), non per quelli che arrivano dal gestionale. Lo vedono il "
+                "controllore che ha creato l'OP, il capocommessa dell'OP (anche quello affidato con «Cambia "
+                "capocommessa») e chi ha i permessi in Configurazione liste (chi la gestisce e gli «Utenti extra "
+                "autorizzati modifica»). Corregge il numero (causale, anno, numero), P/N, fase, capocommessa, CAR, note "
+                "e «Collaudo di benestare»; il «Motivo della modifica» è obbligatorio. Se il numero non segue lo schema "
+                "(es. «OP/2026/1729/2026/AW5025») la finestra lo segnala e propone causale, anno e numero letti dal "
+                "titolo. Con il numero nuovo passano anomalie, controlli, NC, incarichi, link delle mail e cronologia; "
+                "un numero già usato da un altro OP viene rifiutato. Se sono proprio anomalie finite sull'OP sbagliato "
+                "usa «✂ Taglia». La modifica (prima → dopo e motivo) resta nella «Cronologia azioni» dell'OP.",
                 "«Applica la stessa decisione anche a» copia la decisione (avanzamento, RDC, cliente, note) su altre "
                 "anomalie aperte: «Solo questa» (di serie), «Stesso blocco di seriali», «Tutte le aperte dell'OP» o "
                 "«Scelte a mano» (spunte raggruppate per S/N, con «Tutte» e «Nessuna»). Le anomalie già decise restano "
