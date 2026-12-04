@@ -67,3 +67,15 @@ class CalendarioAttesaTests(TestCase):
         self.assertEqual(eventi._come_data(datetime(2026, 12, 3, 8)), datetime(2026, 12, 3).date())
         self.assertIsNone(eventi._come_data(""))
         self.assertIsNone(eventi._come_data("non una data"))
+
+    def test_periodo_breve(self):
+        self.insert(1, "Piu giorni", giorni_al_via=3)
+        with connection.cursor() as c:
+            c.execute("UPDATE assenze SET data_fine = %s WHERE id = 1", [self.oggi + timedelta(days=5, hours=9)])
+        self.insert(2, "Stesso giorno", giorni_al_via=4)
+        righe = {r["dipendente"]: r for r in eventi._richieste_in_attesa({"view_scope": "all"})["righe"]}
+        inizio = (self.oggi + timedelta(days=3)).date()
+        fine = (self.oggi + timedelta(days=5)).date()
+        self.assertEqual(righe["PIU GIORNI"]["periodo_breve"], f"{inizio:%d/%m} → {fine:%d/%m}")
+        giorno = (self.oggi + timedelta(days=4)).date()
+        self.assertEqual(righe["STESSO GIORNO"]["periodo_breve"], f"{giorno:%d/%m} 08:00–17:00")

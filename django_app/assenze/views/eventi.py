@@ -534,6 +534,15 @@ def _richieste_in_attesa(perms) -> dict | None:
         r["giorni_al_via"] = (inizio - oggi).days if inizio else None
         r["giorni_attesa"] = max((oggi - creata).days, 0) if creata else None
         r["data_inizio_iso"] = inizio.isoformat() if inizio else ""
+        fine = _come_data(r.get("data_fine_raw"))
+        if inizio and fine and fine != inizio:
+            r["periodo_breve"] = f"{inizio:%d/%m} → {fine:%d/%m}"
+        elif inizio:
+            ore = [str(r.get(k) or "")[-5:] for k in ("inizio_label", "fine_label")]
+            orario = f" {ore[0]}–{ore[1]}" if all(":" in o for o in ore) and ore != ["00:00", "23:59"] else ""
+            r["periodo_breve"] = f"{inizio:%d/%m}{orario}"
+        else:
+            r["periodo_breve"] = ""
         r["urgenza"] = (
             "iniziata" if r["giorni_al_via"] is not None and r["giorni_al_via"] < 0
             else "vicina" if r["giorni_al_via"] is not None and r["giorni_al_via"] <= ATTESA_URGENTE_GIORNI
