@@ -358,10 +358,26 @@
     body.theme-dark .status-chip.rifiutato { background:rgba(185,28,28,.2); border-color:rgba(252,165,165,.3); color:#fca5a5; }
     body.theme-dark .status-chip.altro { background:rgba(255,255,255,.08); border-color:var(--border); color:var(--text-mid); }
     /* Riquadro «In attesa» (sola lettura, chi vede tutta l'azienda) */
-    .att-side { flex: 0 1 auto; max-height: 46%; min-height: 120px; display: flex; flex-direction: column; }
-    .att-side .abs-panel-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding-top: 12px; padding-bottom: 12px; }
-    .att-list { display: grid; gap: 8px; }
-    .att-item { width: 100%; text-align: left; font: inherit; border: 1px solid #dbe5ef; border-left: 4px solid #3b82f6; border-radius: 12px; padding: 9px 10px 9px 12px; background: #f8fafc; cursor: pointer; }
+    .calendar-layout.con-attesa { grid-template-columns: minmax(0, 1fr) 380px; }
+    .calendar-side.con-attesa .day-agenda { flex: 1 1 0; min-height: 140px; }
+    .att-side { flex: 0 0 auto; }
+    .att-side > summary { list-style: none; cursor: pointer; }
+    .att-side > summary::-webkit-details-marker { display: none; }
+    .att-side:not([open]) > summary { border-bottom: 0; }
+    /* Metà della colonna (alta 100vh - 86px) meno testata e piede del riquadro */
+    .att-side .abs-panel-body { max-height: calc((100 * var(--vh, 1vh) - 86px) / 2 - 100px); min-height: 120px; overflow: auto; padding-top: 10px; padding-bottom: 10px; }
+    .att-side .color-panel-chevron { margin-left: 6px; }
+    .att-side[open] .color-panel-chevron { transform: rotate(180deg); }
+    .att-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; border-top: 1px solid #e5edf5; }
+    .att-foot .att-nota { padding: 0; }
+    .att-side:not([open]) .att-foot { display: none; }
+    .att-modal { width: min(1100px, 96vw); }
+    .att-modal .abs-table td, .att-modal .abs-table th { white-space: nowrap; }
+    .att-chip { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .att-chip.vicina { background: #fef3c7; color: #92400e; }
+    .att-chip.iniziata { background: #fee2e2; color: #991b1b; }
+    .att-list { display: grid; gap: 6px; }
+    .att-item { width: 100%; text-align: left; font: inherit; border: 1px solid #dbe5ef; border-left: 4px solid #3b82f6; border-radius: 10px; padding: 7px 10px 7px 11px; background: #f8fafc; cursor: pointer; }
     .att-item:hover { background: #f1f5f9; }
     .att-item.vicina { border-left-color: #d97706; background: #fffbeb; }
     .att-item.iniziata { border-left-color: #dc2626; background: #fef2f2; }
@@ -384,6 +400,9 @@
     body.theme-dark .att-item.vicina .att-quando { color: #fbbf24; }
     body.theme-dark .att-item.iniziata .att-quando { color: #fca5a5; }
     body.theme-dark .abs-hero-action.att-toggle[aria-pressed="true"] { background: #ccfbf1; color: #134e4a; border-color: #ccfbf1; }
+    body.theme-dark .att-foot { border-color: var(--border); }
+    body.theme-dark .att-chip.vicina { background: rgba(217,119,6,.2); color: #fbbf24; }
+    body.theme-dark .att-chip.iniziata { background: rgba(220,38,38,.2); color: #fca5a5; }
     body.theme-dark .att-ro { background: transparent; border-color: rgba(148,163,184,.35); color: #94a3b8; }
   </style>
 {% endblock %}
@@ -434,48 +453,48 @@
   </nav>
 
   <div id="calendario-body">
-  <div class="calendar-layout">
+  <div class="calendar-layout{% if attesa %} con-attesa{% endif %}">
     <section class="abs-panel calendar-shell">
       <div class="abs-panel-body">
         <div id="assenzeCalendar"></div>
       </div>
     </section>
 
-    <aside class="calendar-side">
+    <aside class="calendar-side{% if attesa %} con-attesa{% endif %}">
       {% if attesa %}
-      <section class="abs-panel att-side" aria-labelledby="attTitolo">
-        <div class="abs-panel-head">
+      <details class="abs-panel att-side" id="attPanel">
+        <summary class="abs-panel-head" title="Clicca per aprire o chiudere l'elenco delle richieste in attesa">
           <div class="abs-panel-title-wrap" style="width:100%;">
             <div class="agenda-head-row">
-              <h2 class="abs-panel-title" id="attTitolo"><svg aria-hidden="true"><use href="#abs-i-hourglass"></use></svg>In attesa<span class="att-pill">{{ attesa.n }}</span></h2>
+              <h2 class="abs-panel-title"><svg aria-hidden="true"><use href="#abs-i-hourglass"></use></svg>In attesa<span class="att-pill">{{ attesa.n }}</span><span class="color-panel-chevron" aria-hidden="true">&#9660;</span></h2>
               <span class="att-ro" title="Qui si guarda soltanto: decide il capo indicato">Sola lettura</span>
             </div>
           </div>
-        </div>
+        </summary>
         <div class="abs-panel-body">
           {% if attesa.righe %}
           <div class="att-list">
             {% for r in attesa.righe %}
-            <button type="button" class="att-item{% if r.urgenza %} {{ r.urgenza }}{% endif %}" data-att-goto="{{ r.data_inizio_iso }}" title="Vai a questo giorno nel calendario">
+            <button type="button" class="att-item{% if r.urgenza %} {{ r.urgenza }}{% endif %}" data-att-goto="{{ r.data_inizio_iso }}" title="{{ r.tipo }} · {{ r.inizio_label }} → {{ r.fine_label }} — clic: vai a questo giorno">
               <div class="att-top">
                 <span class="att-nome">{{ r.dipendente }}</span>
-                <span class="att-quando">{% if r.giorni_al_via is None %}—{% elif r.giorni_al_via < 0 %}già iniziata{% elif r.giorni_al_via == 0 %}inizia oggi{% elif r.giorni_al_via == 1 %}inizia domani{% else %}tra {{ r.giorni_al_via }} giorni{% endif %}</span>
+                <span class="att-quando">{% if r.giorni_al_via is None %}—{% elif r.giorni_al_via < 0 %}già iniziata{% elif r.giorni_al_via == 0 %}oggi{% elif r.giorni_al_via == 1 %}domani{% else %}tra {{ r.giorni_al_via }} g{% endif %}</span>
               </div>
-              <div class="att-meta">{{ r.tipo }} · {{ r.inizio_label }} → {{ r.fine_label }}</div>
-              <div class="att-meta">Decide: <strong>{{ r.capo|default:"nessun capo indicato" }}</strong>{% if r.giorni_attesa is not None %} · in attesa {% if r.giorni_attesa == 0 %}da oggi{% elif r.giorni_attesa == 1 %}da 1 giorno{% else %}da {{ r.giorni_attesa }} giorni{% endif %}{% endif %}</div>
+              <div class="att-meta">{{ r.tipo }} · {{ r.periodo_breve }} · <strong>{{ r.capo|default:"nessun capo" }}</strong>{% if r.giorni_attesa %} · attende da {{ r.giorni_attesa }} g{% endif %}</div>
             </button>
             {% endfor %}
-          </div>
-          <div class="att-nota">
-            {% if attesa.n > attesa.righe|length %}Le prime {{ attesa.righe|length }} su {{ attesa.n }}{% else %}Tutte le {{ attesa.n }}{% endif %} richieste ancora da decidere in azienda, dalla più vicina.
-            Non ci sono quelle finite da oltre 30 giorni e mai decise. In arancione quelle che iniziano entro {{ attesa.urgente_giorni }} giorni, in rosso quelle già iniziate.
-            {% if attesa.n > attesa.righe|length %}<a href="{% url 'assenze_car_dashboard' %}?scope=all#in-attesa">Vedi tutte</a>{% endif %}
           </div>
           {% else %}
           <div class="agenda-empty">Nessuna richiesta in attesa in azienda.</div>
           {% endif %}
         </div>
-      </section>
+        {% if attesa.righe %}
+        <div class="att-foot">
+          <span class="att-nota">{% if attesa.n > attesa.righe|length %}Le prime {{ attesa.righe|length }} su {{ attesa.n }}{% else %}Tutte le {{ attesa.n }}{% endif %}, dalla più vicina</span>
+          <button type="button" class="btn btn-sm btn-secondary" id="attApriElenco">Apri elenco completo</button>
+        </div>
+        {% endif %}
+      </details>
       {% endif %}
       <section class="abs-panel day-agenda">
         <div class="abs-panel-head">
@@ -516,6 +535,38 @@
     </aside>
   </div>
   </div>{# /calendario-body #}
+
+  {% if attesa and attesa.righe %}
+  <div class="event-modal-backdrop" id="attModalBackdrop" hidden>
+    <div class="event-modal att-modal" role="dialog" aria-modal="true" aria-labelledby="attModalTitle">
+      <div class="event-modal-head">
+        <div class="event-modal-title" id="attModalTitle">Richieste in attesa · {{ attesa.n }}</div>
+        <button class="event-modal-close" type="button" id="attModalClose" aria-label="Chiudi">&times;</button>
+      </div>
+      <div class="event-modal-body">
+        <div class="abs-table-wrap">
+          <table class="abs-table">
+            <thead><tr><th>Dipendente</th><th>Tipo</th><th>Dal</th><th>Al</th><th>Inizia</th><th>Decide</th><th>In attesa da</th></tr></thead>
+            <tbody>
+              {% for r in attesa.righe %}
+              <tr>
+                <td>{{ r.dipendente }}</td><td>{{ r.tipo }}</td><td>{{ r.inizio_label }}</td><td>{{ r.fine_label }}</td>
+                <td>{% if r.giorni_al_via is None %}—{% elif r.giorni_al_via < 0 %}<span class="att-chip iniziata">già iniziata</span>{% elif r.giorni_al_via == 0 %}<span class="att-chip vicina">oggi</span>{% elif r.urgenza == "vicina" %}<span class="att-chip vicina">tra {{ r.giorni_al_via }} giorni</span>{% else %}tra {{ r.giorni_al_via }} giorni{% endif %}</td>
+                <td>{{ r.capo|default:"nessun capo indicato" }}</td>
+                <td>{% if r.giorni_attesa is None %}—{% elif r.giorni_attesa == 0 %}oggi{% elif r.giorni_attesa == 1 %}1 giorno{% else %}{{ r.giorni_attesa }} giorni{% endif %}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="att-nota">
+          {% if attesa.n > attesa.righe|length %}Le prime {{ attesa.righe|length }} su {{ attesa.n }} (<a href="{% url 'assenze_car_dashboard' %}?scope=all#in-attesa">vedi tutte</a>){% else %}Tutte le {{ attesa.n }} richieste{% endif %} ancora da decidere in azienda, dalla più vicina.
+          Non ci sono quelle finite da oltre 30 giorni e mai decise. Sola lettura: approva o rifiuta il capo indicato.
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
 
   <div class="event-modal-backdrop" id="eventModalBackdrop" hidden>
     <div class="event-modal" role="dialog" aria-modal="true" aria-labelledby="eventModalTitle">
@@ -1152,6 +1203,20 @@
           attToggle.setAttribute("aria-pressed", state.soloAttesa ? "true" : "false");
           calendar.refetchEvents();
         });
+      }
+      const attPanel = document.getElementById("attPanel");
+      if (attPanel) {
+        try { if (localStorage.getItem("assenze_att_aperto") === "1") attPanel.open = true; } catch (e) {}
+        attPanel.addEventListener("toggle", function() {
+          try { localStorage.setItem("assenze_att_aperto", attPanel.open ? "1" : "0"); } catch (e) {}
+        });
+      }
+      const attModal = document.getElementById("attModalBackdrop");
+      if (attModal) {
+        document.getElementById("attApriElenco").addEventListener("click", function() { attModal.hidden = false; });
+        document.getElementById("attModalClose").addEventListener("click", function() { attModal.hidden = true; });
+        attModal.addEventListener("click", function(evt) { if (evt.target === attModal) attModal.hidden = true; });
+        document.addEventListener("keydown", function(evt) { if (evt.key === "Escape") attModal.hidden = true; });
       }
       document.querySelectorAll("[data-att-goto]").forEach(function(btn) {
         btn.addEventListener("click", function() {
