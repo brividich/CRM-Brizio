@@ -3820,7 +3820,9 @@ function GestioneAnomalie() {
     },
     err: ""
   } : p);
-  const modOpCambiato = !!(modOp && modOp.dati && modOp.iniz && ["causale", "anno", "numero", "pn", "capocommessa", "car", "fase", "note", "benestare"].some(k => String(modOp.dati[k] ?? "").trim() !== String(modOp.iniz[k] ?? "").trim()));
+  // Cambiato = un campo toccato, oppure il numero composto è diverso dal titolo attuale: per un numero fuori
+  // schema causale/anno/numero arrivano già proposti e, senza toccarli, il pulsante restava spento.
+  const modOpCambiato = !!(modOp && modOp.dati && modOp.iniz && (["causale", "anno", "numero", "pn", "capocommessa", "car", "fase", "note", "benestare"].some(k => String(modOp.dati[k] ?? "").trim() !== String(modOp.iniz[k] ?? "").trim()) || `${modOp.dati.causale}/${modOp.dati.anno}/${modOp.dati.numero}` !== modOp.dati.op_id));
   const salvaModificaOp = async () => {
     if (!modOp || !modOp.dati) return;
     if (!modOpCambiato) {
@@ -5745,7 +5747,9 @@ function GestioneAnomalie() {
     className: "ga-hint"
   }, modOp.busy ? "Caricamento…" : "") : /*#__PURE__*/React.createElement(React.Fragment, null, modOp.dati.numero_da_correggere && /*#__PURE__*/React.createElement("div", {
     className: "ga-note ga-note--warn"
-  }, "Il numero \xAB", modOp.dati.op_id, "\xBB non segue lo schema causale/anno/numero (es. OP/2026/1729): correggilo qui sotto."), /*#__PURE__*/React.createElement("div", {
+  }, "Il numero \xAB", modOp.dati.op_id, "\xBB non segue lo schema causale/anno/numero (es. OP/2026/1729): correggilo qui sotto."), modOp.dati.numero_gia_usato && `${modOp.dati.causale}/${modOp.dati.anno}/${modOp.dati.numero}` === `${modOp.iniz.causale}/${modOp.iniz.anno}/${modOp.iniz.numero}` && /*#__PURE__*/React.createElement("div", {
+    className: "ga-note ga-note--warn"
+  }, modOp.dati.causale, "/", modOp.dati.anno, "/", modOp.dati.numero, ": ", modOp.dati.numero_gia_usato, ". \xC8 un doppione: chiudi qui e sposta le anomalie su quell'OP con \xAB\u2702 Taglia\xBB."), /*#__PURE__*/React.createElement("div", {
     className: "ga-modop__grid ga-modop__grid--num"
   }, /*#__PURE__*/React.createElement("label", {
     className: "ga-field"

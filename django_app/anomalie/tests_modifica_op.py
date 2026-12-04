@@ -144,8 +144,14 @@ class ModificaOpTests(TestCase):
     def test_get_segnala_numero_da_correggere(self):
         with connection.cursor() as cur:
             cur.execute("UPDATE ordini_produzione SET title = 'OP/2026/0901/2026/AW1' WHERE sharepoint_item_id = '-1'")
+            cur.execute("UPDATE anomalie SET ex_op_nominativo = 'OP/2026/0901/2026/AW1' WHERE seriale IN ('SN1', 'SN2')")
         op = self.client.get(self.url(), {"item_id": "-1"}).json()["op"]
         self.assertEqual((op["causale"], op["anno"], op["numero"], op["numero_da_correggere"]), ("OP", "2026", "0901", True))
+        self.assertEqual(op["numero_gia_usato"], "")
+        with connection.cursor() as cur:   # doppione: il numero giusto è già di un altro OP
+            cur.execute("UPDATE ordini_produzione SET title = 'OP/2026/0901' WHERE sharepoint_item_id = '-2'")
+        op = self.client.get(self.url(), {"item_id": "-1"}).json()["op"]
+        self.assertIn("già un OP", op["numero_gia_usato"])
 
     def test_cambio_numero_porta_tutto_sul_nuovo(self):
         from anomalie.quality_models import AnomaliaControllo

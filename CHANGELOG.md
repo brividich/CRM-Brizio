@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anomalie: «Modifica OP» si salva anche con il numero proposto
+
+- Per un OP con il numero fuori schema causale, anno e numero arrivano già proposti: senza toccarli «Salva modifica» restava spento. Ora conta come cambio anche il numero composto diverso dal titolo. Se il numero proposto è già di un altro OP (doppione) la finestra lo dice subito e indica «✂ Taglia» (`anomalie/static/anomalie/js/src/gestione_anomalie.jsx` + bundle, `anomalie/views.py`, `anomalie/tests_modifica_op.py`).
+
 ### Anomalie: numero dell'OP controllato alla creazione e correggibile in «Modifica OP»
 
 - «+ Nuovo OP»: causale solo dall'elenco della Configurazione liste, anno a quattro cifre, numero solo cifre; il server rifiuta il resto (prima passavano numeri come «OP/2026/1729/2026/AW5025») (`anomalie/views.py`, `anomalie/modifica_op.py`, `anomalie/static/anomalie/js/src/apertura_segnalazione.jsx` + bundle).
