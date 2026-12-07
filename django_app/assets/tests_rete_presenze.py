@@ -1,10 +1,10 @@
 """SOC › Rete e VPN: chi è in rete, che cos'è, macchine, VLAN (``assets.services.rete_presenze``). Dati sintetici."""
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
@@ -211,7 +211,7 @@ class PagineTests(TestCase):
         self.assertEqual(resp.status_code, 302)
         self.assertEqual(rp.regole_vlan()["tipi"], {"telecamera": [1]})
         resp = self.client.get(reverse("security:rete_vlan"))
-        self.assertContains(resp, "prevista VLAN 1")
+        self.assertContains(resp, "va in VLAN 1")
 
     def test_regole_vlan_solo_per_chi_configura(self):
         base = _user("rete.base")
@@ -336,3 +336,36 @@ class DatiPulitiEStoricoTests(TestCase):
         self.assertContains(resp, "data-rete-cerca")
         self.assertContains(resp, "soc-rete-tech.js")
 
+
+
+class InfoGraficheTests(SimpleTestCase):
+    """rete_grafici: colori fissi per tipo, barra per tipo, grafico delle 24 ore interrotto dove mancano letture."""
+
+    def test_colore_fisso_e_altro(self):
+        from assets.services import rete_grafici as g
+
+        self.assertEqual(g.classe_tipo("pc"), "g-s1")
+        self.assertEqual(g.classe_tipo("telecamera"), "g-s3")
+        self.assertEqual(g.classe_tipo("mobile"), "g-altro")
+        self.assertEqual(g.classe_tipo("sconosciuto"), "g-ignoto")
+
+    def test_composizione_ordine_e_porte_libere(self):
+        from assets.services import rete_grafici as g
+
+        ds = [{"tipo": t} for t in ("sconosciuto", "telecamera", "pc", "pc", "mobile")]
+        seg = g.composizione(ds, totale=10)
+        self.assertEqual([s["chiave"] for s in seg], ["pc", "telecamera", "altro", "sconosciuto"])
+        self.assertEqual(seg[0]["n"], 2)
+        self.assertEqual(sum(s["perc"] for s in seg), 50)  # metà porte libere
+
+    def test_linea_con_pausa_notturna(self):
+        from assets.services import rete_grafici as g
+
+        t = timezone.make_aware(datetime(2026, 12, 4, 18, 0))
+        serie = [{"quando": t + timedelta(minutes=15 * i), "collegati": 10 + i, "sconosciuti": 0} for i in range(3)]
+        serie.append({"quando": t + timedelta(hours=12), "collegati": 8, "sconosciuti": 1})
+        gr = g.grafico_linea(serie)
+        self.assertEqual(len(gr["pause"]), 1)
+        self.assertEqual(gr["linea"].count("M"), 2)
+        self.assertEqual((gr["massimo"], gr["minimo"], gr["ultimo"]["n"], gr["con_sconosciuti"]), (12, 8, 8, 1))
+        self.assertIsNone(g.grafico_linea(serie[:1]))

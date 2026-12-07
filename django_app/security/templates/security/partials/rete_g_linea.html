@@ -1,0 +1,24 @@
+{% comment %}Andamento dei collegati nelle ultime 24 ore (rete_grafici.grafico_linea): g.{% endcomment %}
+{% if g %}
+<figure class="g-linea" data-g-linea>
+  <svg viewBox="0 0 {{ g.larghezza }} {{ g.altezza }}" preserveAspectRatio="none" role="img" aria-label="Collegati nelle ultime 24 ore: da {{ g.minimo }} a {{ g.massimo }}, ora {{ g.ultimo.n }}">
+    <defs><linearGradient id="g-sfuma" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="g-sfuma-a"/><stop offset="1" class="g-sfuma-b"/></linearGradient></defs>
+    <line class="g-griglia" x1="0" x2="{{ g.larghezza }}" y1="6" y2="6"/>
+    {% widthratio g.altezza 2 1 as meta %}<line class="g-griglia g-griglia--fine" x1="0" x2="{{ g.larghezza }}" y1="{{ meta }}" y2="{{ meta }}"/>
+    <line class="g-base" x1="0" x2="{{ g.larghezza }}" y1="{{ g.altezza }}" y2="{{ g.altezza }}"/>
+    {% for z in g.pause %}<rect class="g-pausa" x="{{ z.x }}" y="0" width="{{ z.w }}" height="{{ g.altezza }}"/>{% endfor %}
+    <path class="g-area" d="{{ g.area }}"/>
+    <path class="g-tratto" d="{{ g.linea }}" vector-effect="non-scaling-stroke"/>
+    {% for p in g.punti %}{% if p.sc %}<rect class="g-allarme" x="{{ p.x }}" y="0" width="3" height="4"/>{% endif %}{% endfor %}
+    <line class="g-croce" x1="0" x2="0" y1="0" y2="{{ g.altezza }}" vector-effect="non-scaling-stroke" hidden/>
+  </svg>
+  <span class="g-punto" hidden></span>
+  <span class="g-ora-viva" style="left:100%;top:{% widthratio g.ultimo.y g.altezza 104 %}px" aria-hidden="true"></span>
+  <span class="g-max">{{ g.massimo }}</span>
+  <div class="g-tacche">{% for t in g.tacche %}<span style="left:{% widthratio t.x g.larghezza 100 %}%">{{ t.testo }}</span>{% endfor %}</div>
+  <script type="application/json" data-g-punti>[{% for p in g.punti %}{"x":{{ p.x|stringformat:"s" }},"y":{{ p.y|stringformat:"s" }},"n":{{ p.n }},"sc":{{ p.sc }},"t":"{{ p.quando|date:'H:i' }}"}{% if not forloop.last %},{% endif %}{% endfor %}]</script>
+</figure>
+<p class="g-nota">Collegati a ogni lettura delle ultime 24 ore{% if g.pause %} · <i class="g-key-pausa"></i> niente letture (fuori orario){% endif %}{% if g.con_sconosciuti %} · <i class="g-key-allarme"></i> c'erano sconosciuti{% endif %} · passa sopra per i numeri</p>
+{% else %}
+<p class="g-nota g-nota--vuota">L'andamento delle 24 ore compare dopo due letture degli switch.</p>
+{% endif %}
