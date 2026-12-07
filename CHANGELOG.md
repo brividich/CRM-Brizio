@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC › Rete e VPN: avvisi sugli asset (spostati, dismessi, VLAN/porta diverse, spariti in orario)
+- Nuovo `assets/services/rete_avvisi.py`, chiamato da `rete_presenze.aggiorna` a ogni lettura: `rete_asset_critico_spostato` (asset in sorveglianza, spostamento confermato), `rete_dismesso_in_rete`, `rete_vlan_diversa_dichiarata`, `rete_non_dove_dichiarato` (solo a spostamento confermato e non annunciato), `rete_sparito_in_orario` (sempre accesi visti oggi e spariti da più di 2 ore; non quelli spenti la sera prima). Uno per situazione, massimo 10 per tipo e lettura.
+- `core/eventi_sicurezza.py`: i 5 tipi nel catalogo (interruttore «Alert» in /soc/impostazioni/). `security/services/soc_settings.py`: «Avvisa anche il capo reparto» (notifica nel portale a capo e co-capi per macchine e impianti, `responsabile_asset.utenti_responsabili`) e «Avvisi di rete in pausa fino a» (manutenzione).
+- Guide (`security/guide/15_BACKUP_VPN_KPI_ASSET.md`, Centro guide `security.py`, `assets/pages/guida.html`), `docs/moduli/security.md`, test `AvvisiReteAssetTests`.
+
 ### Contatori IT › Asset critici: testata compatta
 - `contatori/templates/contatori/sorveglianza.html`: tolta la testata scura grande; titolo con una riga di stato (ultimo giro, ultima prova confermata) e pulsanti Semaforo, Mappa, Rapporto, Prova l'allarme a destra; riquadri Non raggiungibili, In attenzione, Raggiungibili, Sorvegliati in una riga (come Consumabili); restano solo i banner di avviso.
 

@@ -66,6 +66,21 @@ CATALOGO: tuple[TipoEvento, ...] = (
     TipoEvento("rete_vlan_fuori_posto", "Dispositivo nella VLAN sbagliata", "warning", True,
                "Un dispositivo è in una VLAN diversa da quella prevista per il suo tipo (SOC › Rete e VPN › VLAN, "
                "«Dove deve stare ogni tipo»). Uno per dispositivo e VLAN, al massimo 10 per lettura."),
+    TipoEvento("rete_asset_critico_spostato", "Asset critico spostato su un'altra porta", "warning", True,
+               "Un asset in sorveglianza (Contatori › Asset critici) è passato a un'altra porta degli switch, confermato da due "
+               "letture. Uno per spostamento; avvisato anche il capo reparto per le macchine."),
+    TipoEvento("rete_dismesso_in_rete", "Asset dismesso di nuovo in rete", "high", True,
+               "Un MAC di un asset in stato «Dismesso» è collegato a uno switch: asset riusato senza aggiornare il registro, "
+               "o rimesso in rete per errore. Uno per asset e MAC."),
+    TipoEvento("rete_vlan_diversa_dichiarata", "Asset in una VLAN diversa da quella dichiarata", "warning", True,
+               "La VLAN vista dagli switch non è fra quelle dei punti rete dell'asset (scheda asset › Tecnica e rete). "
+               "Uno per asset e VLAN, al massimo 10 per lettura."),
+    TipoEvento("rete_non_dove_dichiarato", "Asset non collegato alla porta dichiarata", "info", True,
+               "La porta vista dagli switch è diversa da quella del punto rete (es. A0.2.37) e nessuno l'ha cambiata a mano "
+               "negli ultimi 3 giorni. Uno per asset e porta, al massimo 10 per lettura."),
+    TipoEvento("rete_sparito_in_orario", "Dispositivo sempre acceso sparito in orario di lavoro", "warning", True,
+               "Macchine, telecamere, stampanti e apparati visti oggi e poi non più negli switch da più di 2 ore. Non contano "
+               "quelli spenti la sera prima. Uno per sparizione, al massimo 10 per lettura."),
 )
 TIPI: dict[str, TipoEvento] = {t.codice: t for t in CATALOGO}
 
