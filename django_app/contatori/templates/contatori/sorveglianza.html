@@ -35,31 +35,31 @@
 .sv-heat span{color:var(--muted,#64748b);white-space:nowrap}
 @media (max-width:900px){.sv-imp,.sv-griglia3,.sv-ctl{grid-template-columns:1fr}}
 </style>
-<section class="hero"><div class="row"><div><div class="eyebrow">Sorveglianza della rete</div><h1>Asset critici</h1>
-  <p class="sub">Ogni {{ intervallo }} minuti ogni asset viene controllato in più modi: ping, porta del servizio, SNMP, porta dello switch e, se indicati, controlli SNMP in più (dischi, archivio), immagine della telecamera e UPS. Se non risponde per {{ cfg.soglia }} giri di fila (circa {{ soglia_minuti }} minuti) parte l'avviso: email, notifica nel portale e alert nel SOC.</p></div>
-  <div class="cards">
-    <div class="card"><div class="k">Sorvegliati</div><div class="v">{{ riepilogo.attivi }}</div><div class="meta">{{ riepilogo.totale }} in elenco</div></div>
-    <div class="card"><div class="k">Non raggiungibili</div><div class="v {% if riepilogo.giu %}health-error{% else %}health-ok{% endif %}">{{ riepilogo.giu }}</div><div class="meta">{{ riepilogo.attenzione }} in attenzione</div></div>
-    <div class="card"><div class="k">Raggiungibili</div><div class="v health-ok">{{ riepilogo.ok }}</div><div class="meta">{{ riepilogo.manutenzione }} in manutenzione</div></div>
-  </div></div></section>
+<div class="row"><div><h1>Asset critici</h1>
+<p class="sub">Controllati ogni {{ intervallo }} minuti; dopo {{ cfg.soglia }} giri andati male (circa {{ soglia_minuti }} minuti) parte l'avviso.{% if not guardia.ferma and not guardia.nessuno %} Ultimo giro {{ guardia.ultimo_giro|date:"H:i" }} su {{ cfg.controllati_ultimo_giro }} asset.{% endif %}{% if prova.confermata_il %} Ultima prova dell'allarme {{ prova.inizio|date:"d/m" }} ricevuta da {{ prova.confermata_da }}.{% endif %}</p></div><div class="spacer"></div>
+<div class="actions">
+  <a class="btn ghost" href="{% url 'contatori:sorveglianza_semaforo' %}" title="Pagina di sola lettura per reception e sicurezza">Semaforo</a>
+  {% if ha_mappa %}<a class="btn ghost" href="{% url 'contatori:sorveglianza_mappa' %}" title="Gli asset critici sulle planimetrie">Mappa</a>{% endif %}
+  <a class="btn ghost" href="{% url 'contatori:sorveglianza_rapporto' %}?mese={{ mese_scorso }}" title="Disponibilità, cadute e tempi di ripristino del mese scorso">Rapporto {{ mese_scorso }}</a>
+  {% if g %}<form method="post" action="{% url 'contatori:sorveglianza_prova' %}" style="display:contents">{% csrf_token %}<button class="btn ghost" title="Avviso di prova lungo tutta la catena: email con «Ho ricevuto», notifica, Teams e alert SOC">Prova l'allarme</button></form>{% endif %}
+</div></div>
+<div class="cards kpi-cards">
+  <div class="card"><div class="k">Non raggiungibili</div><div class="v {% if riepilogo.giu %}health-error{% else %}health-ok{% endif %}">{{ riepilogo.giu }}</div><div class="meta">avviso già partito</div></div>
+  <div class="card"><div class="k">In attenzione</div><div class="v {% if riepilogo.attenzione %}health-warning{% endif %}">{{ riepilogo.attenzione }}</div><div class="meta">rispondono solo in parte</div></div>
+  <div class="card"><div class="k">Raggiungibili</div><div class="v health-ok">{{ riepilogo.ok }}</div><div class="meta">{{ riepilogo.manutenzione }} in manutenzione</div></div>
+  <div class="card"><div class="k">Sorvegliati</div><div class="v">{{ riepilogo.attivi }}</div><div class="meta">{{ riepilogo.totale }} in elenco</div></div>
+</div>
 
 {% if guardia.ferma %}
 <div class="banner danger"><strong>La sorveglianza è ferma.</strong> {% if guardia.ultimo_giro %}Ultimo giro {{ guardia.ultimo_giro|date:"d/m H:i" }} ({{ guardia.minuti }} minuti fa){% else %}Nessun giro ancora eseguito{% endif %}: nessun asset viene controllato. Verifica che il servizio delle attività pianificate (qcluster) sia acceso e che la schedule «contatori_sorveglianza» sia sincronizzata.</div>
-{% elif not guardia.nessuno %}
-<div class="banner clean">Sorveglianza in funzione: ultimo giro {{ guardia.ultimo_giro|date:"d/m H:i" }} su {{ cfg.controllati_ultimo_giro }} asset in {{ cfg.durata_giro_ms }} ms. Se i giri si fermano per {{ guardia_minuti }} minuti parte l'email «Sorveglianza ferma».</div>
 {% endif %}
-{% if prova %}{% if prova.confermata_il %}<div class="banner clean">Ultima prova dell'allarme {{ prova.inizio|date:"d/m/Y H:i" }}: ricevuta da {{ prova.confermata_da }}.</div>{% else %}<div class="banner warn"><strong>Prova dell'allarme del {{ prova.inizio|date:"d/m/Y H:i" }} non ancora confermata.</strong> Chi l'ha ricevuta preme «Ho ricevuto la prova» nell'email{% if cfg.prova_sollecito_ore %}; dopo {{ cfg.prova_sollecito_ore }} ore senza conferma parte il sollecito{% endif %}.</div>{% endif %}{% endif %}
+{% if prova and not prova.confermata_il %}<div class="banner warn"><strong>Prova dell'allarme del {{ prova.inizio|date:"d/m/Y H:i" }} non ancora confermata.</strong> Chi l'ha ricevuta preme «Ho ricevuto la prova» nell'email{% if cfg.prova_sollecito_ore %}; dopo {{ cfg.prova_sollecito_ore }} ore senza conferma parte il sollecito{% endif %}.</div>{% endif %}
 {% if not cfg.avvisi_attivi %}<div class="banner warn">Avvisi spenti: i cambi di stato restano nello storico ma non partono email, notifiche né alert SOC.</div>{% endif %}
 {% if riepilogo.non_coperti %}<div class="banner warn">{{ riepilogo.non_coperti }} asset senza IP né porta dello switch: non possono essere controllati. Completa IP o switch con «Modifica».</div>{% endif %}
 
 <section class="panel">
   <div class="panel-head"><div><h2>Sotto sorveglianza</h2><p>Prima i non raggiungibili. «Disponibilità» = tempo raggiungibile negli ultimi 30 giorni (dal giorno in cui è sorvegliato); sotto, un trattino per giorno: verde sempre raggiungibile, giallo giù meno di un'ora, rosso un'ora o più.</p></div>
-  <div class="spacer"></div><div class="sv-azioni">
-    <a class="btn ghost small" href="{% url 'contatori:sorveglianza_semaforo' %}" title="Pagina di sola lettura per reception e sicurezza">Semaforo</a>
-    {% if ha_mappa %}<a class="btn ghost small" href="{% url 'contatori:sorveglianza_mappa' %}" title="Gli asset critici sulle planimetrie">Mappa</a>{% endif %}
-    <a class="btn ghost small" href="{% url 'contatori:sorveglianza_rapporto' %}?mese={{ mese_scorso }}" title="Disponibilità, cadute e tempi di ripristino del mese scorso">Rapporto {{ mese_scorso }}</a>
-    {% if g %}<form method="post" action="{% url 'contatori:sorveglianza_prova' %}">{% csrf_token %}<button class="btn ghost small" title="Manda un avviso di prova lungo tutta la catena: email, notifica e alert SOC (che si chiude da solo)">Prova l'allarme</button></form>{% endif %}
-  </div></div>
+</div>
   {% if sorvegliati %}
   <div class="table-wrap"><table class="sv-tab">
     <thead><tr><th>Asset</th><th>Stato</th><th>Controlli dell'ultimo giro</th><th class="num">Disponibilità</th>{% if g %}<th></th>{% endif %}</tr></thead>
