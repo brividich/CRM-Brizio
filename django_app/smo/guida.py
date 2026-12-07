@@ -107,6 +107,12 @@ SEZIONI: list[dict] = [
                   "compaiono sotto l'azione con numero e stato."),
             ("p", "Quando il CQU chiude la SMO come conforme può segnare, con la casella proposta, l'azione correttiva come "
                   "«Fatta» (solo se ha il permesso di modificare la NC)."),
+            ("p", "Dall'anomalia stessa, nel blocco «Capocommessa», «＋ Crea SMO» apre la finestra «Nuova SMO»: P/N, OP e "
+                  "motivazione (il testo dell'anomalia) sono già compilati; una SMO può valere per più anomalie aperte dello "
+                  "stesso OP. Nasce in bozza, origine «Anomalia / NC»; si firma qui con il timbro. In questa scheda il "
+                  "riquadro «Nata da … anomalie» mostra codice, S/N e testo (il testo solo a chi vede le anomalie dell'OP) e "
+                  "«Apri in Gestione anomalie». Alla chiusura conforme del CQU, nelle anomalie aperte si registra l'azione "
+                  "effettuata e il capocommessa riceve la notifica per chiuderle: le anomalie non si chiudono da sole."),
         ],
     },
     {

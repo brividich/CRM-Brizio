@@ -35,14 +35,16 @@
 
   <div class="tk2-grid2">
     <div class="tk2-col">
-      {% if request.GET.smo_demo %}{# PROPOSTA: SMO nata da anomalie (bozza per screenshot) #}
-      <section class="tk2-box">
-        <div class="tk2-head" style="margin-bottom:10px"><h2 class="tk2-box-t" style="margin:0">Nata da 2 anomalie · OP OP-DEMO-2611</h2><a class="tk2-btn tk2-btn-sm" href="#">Apri in Gestione anomalie</a></div>
-        <div class="tk2-kv"><span><a class="tk2-num" href="#">AN-00001</a><div class="tk2-sub">S/N SN-0412</div></span><span>Quota Ø 24,00 H7 fuori tolleranza: misurato 24,035 (CMM, programma DM3-0112). Deriva costante sugli ultimi 3 pezzi.<div class="tk2-sub">Controllore VERDI GIULIA · 06/12 16:20 · 2 foto, report CMM · decisa da BIANCHI MARCO il 07/12 09:12</div></span></div>
-        <div class="tk2-kv"><span><a class="tk2-num" href="#">AN-00002</a><div class="tk2-sub">S/N SN-0413</div></span><span>Quota Ø 24,00 H7 fuori tolleranza: misurato 24,031. Stesso difetto di SN-0412.<div class="tk2-sub">Controllore VERDI GIULIA · 06/12 16:24 · 1 foto</div></span></div>
-        <div class="tk2-note" style="margin-top:8px">Le anomalie restano aperte «In attesa SMO»: alla chiusura conforme il capocommessa riceve l'avviso e nelle anomalie si registra da sola l'azione effettuata.</div>
+      {% if da_anomalie %}
+      <section class="tk2-box" id="anomalie">
+        <div class="tk2-head" style="margin-bottom:10px"><h2 class="tk2-box-t" style="margin:0">Nata da {{ da_anomalie.righe|length }} anomali{{ da_anomalie.righe|length|pluralize:"a,e" }} · OP {{ da_anomalie.op }}</h2>{% if da_anomalie.url %}<a class="tk2-btn tk2-btn-sm" href="{{ da_anomalie.url }}">Apri in Gestione anomalie</a>{% endif %}</div>
+        {% for a in da_anomalie.righe %}
+        <div class="tk2-kv"><span><b>{{ a.codice }}</b>{% if a.seriale %}<div class="tk2-sub">S/N {{ a.seriale }}</div>{% endif %}</span><span>{% if da_anomalie.vede %}{% if a.esistente %}{{ a.descrizione|default:"(nessuna descrizione)" }}<div class="tk2-sub">{% if a.chiusa %}Anomalia chiusa{% else %}Anomalia aperta{% endif %}</div>{% else %}<span class="tk2-note">Anomalia non più presente (eliminata o spostata).</span>{% endif %}{% else %}<span class="tk2-note">Testo visibile a chi vede le anomalie dell'OP.</span>{% endif %}</span></div>
+        {% endfor %}
+        {% if smo.aperta %}<div class="tk2-note" style="margin-top:8px">Alla chiusura conforme del CQU nelle anomalie aperte si registra l'azione effettuata e il capocommessa riceve l'avviso per chiuderle.</div>{% endif %}
       </section>
       {% endif %}
+
       <section class="tk2-box">
         <h2 class="tk2-box-t">Modifica · priorità {{ smo.get_priorita_display|lower }}</h2>
         <div class="smo-tipologie">
@@ -189,10 +191,10 @@
         <h2 class="tk2-box-t">Collegamenti</h2>
         {% if url_pn %}<div class="tk2-kv"><span>P/N</span><span><a class="tk2-num" href="{{ url_pn }}">{{ smo.pn }}</a><div class="tk2-sub">Controllo dimensionale</div></span></div>{% endif %}
         {% if smo.nc_id %}<div class="tk2-kv"><span>Non conformità</span><span><a class="tk2-num" href="{% url 'anomalie_nc_dettaglio' smo.nc_id %}#azioni">{{ smo.nc.protocollo }}</a>{% if smo.nc_azione_id %}<div class="tk2-sub">{{ smo.nc_azione.descrizione|truncatechars:60 }} · {{ smo.nc_azione.get_stato_display }}</div>{% endif %}</span></div>{% endif %}
-        {% if request.GET.smo_demo %}<div class="tk2-kv"><span>Anomalie</span><span><a class="tk2-num" href="#">AN-00001</a> · <a class="tk2-num" href="#">AN-00002</a><div class="tk2-sub">OP OP-DEMO-2611 · In attesa SMO</div></span></div>{% endif %}
+        {% if da_anomalie %}<div class="tk2-kv"><span>Anomalie</span><span><a class="tk2-num" href="#anomalie">{% for a in da_anomalie.righe %}{{ a.codice }}{% if not forloop.last %} · {% endif %}{% endfor %}</a><div class="tk2-sub">OP {{ da_anomalie.op }}</div></span></div>{% endif %}
         {% if smo.cmm_quota %}<div class="tk2-kv"><span>Quota CMM</span><span><a class="tk2-num" href="#confronto">{{ smo.cmm_quota }}</a><div class="tk2-sub">programma {{ smo.cmm_programma }}</div></span></div>{% endif %}
         {% if smo.attrezzatura_id %}<div class="tk2-kv"><span>Attrezzatura</span><span>{{ smo.attrezzatura.codice }}</span></div>{% endif %}
-        {% if not url_pn and not smo.nc_id and not smo.cmm_quota and not smo.attrezzatura_id %}<div class="tk2-note">Nessun collegamento.</div>{% endif %}
+        {% if not url_pn and not smo.nc_id and not smo.cmm_quota and not smo.attrezzatura_id and not da_anomalie %}<div class="tk2-note">Nessun collegamento.</div>{% endif %}
       </section>
 
       {% if altre %}

@@ -79,6 +79,11 @@ Segnalazione e gestione anomalie rilevate in produzione dagli operatori.
 - **Export CSV** tracciato in AuditLog
 - **ACL**: il launcher resta accessibile ai ruoli con almeno un permesso operativo (`anomalie_aperte` o `inserimento_anomalie`) anche senza grant del contenitore
 
+## «＋ Crea SMO» dall'anomalia (07/12/2026)
+
+- Blocco Capocommessa: «＋ Crea SMO» apre la finestra «Nuova SMO» (dati da `GET /smo/api/da-anomalia/`), crea la SMO in bozza collegata a una o più anomalie aperte dello stesso OP («Vale anche per»); «Crea e firma» porta alla scheda SMO per la firma con il timbro. Attivo solo con un ruolo Redattore SMO (`ANOMALIE_ACCESS.smo_redige`).
+- `api_anomalie` aggiunge `smo` a ogni riga (`smo.anomalie_link.per_anomalie`, in try/except): riquadro con percorso nel blocco Capocommessa ed etichetta nell'elenco. Chiusa conforme dal CQU: azione effettuata registrata negli esiti, notifica al capocommessa, l'anomalia resta da chiudere a mano. Dettagli in `docs/moduli/smo.md`.
+
 ## Viste, Registro attività e incaricato (13/11/2026)
 
 - **Viste**: menu «Vista» sulle colonne Ordini (Elenco, Coda di lavoro, Per capocommessa, Tabella) e Anomalie (Per S/N, Per stato, Per fase, Per ruolo, Tabella, Pezzi); scelta in `localStorage`. L'elenco OP espone `ferma_da_giorni`.

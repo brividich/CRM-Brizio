@@ -374,132 +374,67 @@ const FieldLabel = ({
 // ─── Percorso dell'anomalia: eventi veri con le date (api/anomalie/esiti) ───
 // Segnalata → Decisa → (cliente) → (azione effettuata) → Chiusa; i passi che non
 // riguardano l'anomalia non compaiono. Il primo passo senza data è quello in corso.
-// ─── PROPOSTA: SMO decisa dal capocommessa dentro l'anomalia (bozza per screenshot) ───
-const SMO_DEMO = new URLSearchParams(window.location.search).get("smo_demo") || "";
-const SMO_ESECUTORI = [["FERRI LUCA", "CAM specialist"], ["CONTI SARA", "Tooling specialist"]];
-const SmoForm = ({
-  sn,
-  anomalie
+// ─── SMO nate dall'anomalia («+ Crea SMO», smo/anomalie_link.py) ───
+const SMO_REDIGE = ACCESS_CONTEXT.smo_redige === true;
+const API_SMO = "/smo/api/da-anomalia/";
+const SMO_TIPOLOGIE = [["attrezzatura", "Attrezzatura / utensili"], ["programma", "Programma"], ["ciclo", "Ciclo – n° fasi"]];
+const etichettaSmo = s => `${s.numero} · ${s.conforme ? "chiusa" : String(s.stato_label || "").toLowerCase()}`;
+const SmoCollegate = ({
+  lista,
+  anomaliaChiusa
 }) => {
-  const [tip, setTip] = useState({
-    attrezzatura: false,
-    programma: true,
-    ciclo: false
-  });
-  const [prio, setPrio] = useState("NORMALE");
-  const [esec, setEsec] = useState("FERRI LUCA");
-  const altre = (anomalie || []).filter(a => a.local_id !== sn.local_id && !a.chiudere);
-  const [anche, setAnche] = useState(() => altre.filter(a => /Ø 24,00/.test(a.testo || a.desc || "")).map(a => a.local_id));
-  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+  if (!Array.isArray(lista) || !lista.length) return null;
+  const quando = iso => iso ? new Date(iso).toLocaleString("it-IT", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit"
+  }) : "";
+  return lista.map(s => /*#__PURE__*/React.createElement("div", {
+    key: s.id,
+    className: "ga-att ga-att--dec"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "ga-att__head"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "ga-card__sub"
+  }, s.numero, " \xB7 ", s.conforme ? "Chiusa · conforme" : s.stato_label, s.programma ? ` · Programma ${s.programma}` : (s.tipologie || []).length ? ` · ${s.tipologie.join(", ")}` : ""), /*#__PURE__*/React.createElement("span", {
     className: "ga-hint"
-  }, "Precompilata dall'anomalia: P/N ", /*#__PURE__*/React.createElement("b", null, "PN-DEMO-4471"), " \xB7 OP ", /*#__PURE__*/React.createElement("b", null, "OP-DEMO-2611"), " \xB7 ESP C \xB7 macchina ", /*#__PURE__*/React.createElement("b", null, "DMU 65 (CN-07)"), " \xB7 motivazione = testo della segnalazione ", codiceAnomalia(sn.local_id), "."), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(FieldLabel, {
-    required: true
-  }, "Cosa va modificato"), /*#__PURE__*/React.createElement("div", {
-    className: "ga-passa"
-  }, [["attrezzatura", "Attrezzatura / utensili"], ["programma", "Programma"], ["ciclo", "Ciclo – n° fasi"]].map(([k, l]) => /*#__PURE__*/React.createElement("button", {
-    key: k,
-    type: "button",
-    className: `ga-chip-opt${tip[k] ? " is-on" : ""}`,
-    onClick: () => setTip({
-      ...tip,
-      [k]: !tip[k]
-    })
-  }, tip[k] ? "✓ " : "", l)))), tip.programma && /*#__PURE__*/React.createElement("div", {
-    className: "ga-grid2"
-  }, /*#__PURE__*/React.createElement("label", {
-    className: "ga-field"
-  }, /*#__PURE__*/React.createElement("span", null, "Programma"), /*#__PURE__*/React.createElement("input", {
-    className: "ga-input",
-    defaultValue: "DM3-0112-R0-2"
-  })), /*#__PURE__*/React.createElement("label", {
-    className: "ga-field"
-  }, /*#__PURE__*/React.createElement("span", null, "Revisione attuale"), /*#__PURE__*/React.createElement("input", {
-    className: "ga-input",
-    defaultValue: "R0"
-  }))), /*#__PURE__*/React.createElement("label", {
-    className: "ga-field"
-  }, /*#__PURE__*/React.createElement("span", null, "Cosa cambiare"), /*#__PURE__*/React.createElement("textarea", {
-    className: "ga-input",
-    rows: 2,
-    defaultValue: "Correggere la compensazione raggio dell'alesatore T14 sul \xD8 24 H7 (\u22120,015) e aggiungere la misura in macchina dopo la finitura."
-  })), /*#__PURE__*/React.createElement("div", {
-    className: "ga-grid2"
-  }, /*#__PURE__*/React.createElement("label", {
-    className: "ga-field"
-  }, /*#__PURE__*/React.createElement("span", null, "Chi esegue"), /*#__PURE__*/React.createElement("select", {
-    className: "ga-input",
-    value: esec,
-    onChange: e => setEsec(e.target.value)
-  }, SMO_ESECUTORI.map(([n, r]) => /*#__PURE__*/React.createElement("option", {
-    key: n,
-    value: n
-  }, n, " \xB7 ", r)), /*#__PURE__*/React.createElement("option", {
-    value: ""
-  }, "Nessuno: la prende chi \xE8 libero"))), /*#__PURE__*/React.createElement("div", {
-    className: "ga-field"
-  }, /*#__PURE__*/React.createElement("span", null, "Priorit\xE0 ed entro"), /*#__PURE__*/React.createElement("div", {
-    className: "ga-passa"
-  }, [["NORMALE", "Normale · entro 14/12"], ["URGENTE", "Urgente · entro 09/12"]].map(([k, l]) => /*#__PURE__*/React.createElement("button", {
-    key: k,
-    type: "button",
-    className: `ga-chip-opt${prio === k ? " is-on" : ""}`,
-    onClick: () => setPrio(k)
-  }, l))))), /*#__PURE__*/React.createElement("label", {
-    className: "ga-field"
-  }, /*#__PURE__*/React.createElement("span", null, "Metodo di controllo"), /*#__PURE__*/React.createElement("input", {
-    className: "ga-input",
-    defaultValue: "CMM programma DM3-0112 sulla quota \xD8 24 H7 sui primi 3 pezzi dopo la modifica"
-  })), /*#__PURE__*/React.createElement("div", {
-    className: "ga-chiusura ga-chiusura--info",
+  }, /*#__PURE__*/React.createElement("a", {
+    className: "ga-link",
+    href: s.url
+  }, "Apri la SMO"), " \xB7 ", /*#__PURE__*/React.createElement("a", {
+    className: "ga-link",
+    href: `${s.url}pdf/`,
+    target: "_blank",
+    rel: "noopener"
+  }, "PDF MOD.003"))), /*#__PURE__*/React.createElement("ol", {
+    className: "ga-percorso",
+    "aria-label": `Percorso della ${s.numero}`
+  }, (s.passi || []).map((p, i) => /*#__PURE__*/React.createElement("li", {
+    key: p.chiave,
+    className: `ga-percorso__passo is-${p.stato}`
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "ga-percorso__dot"
+  }, p.stato === "fatto" ? Ico.check : i + 1), /*#__PURE__*/React.createElement("span", {
+    className: "ga-percorso__label"
+  }, p.label), p.dettaglio ? /*#__PURE__*/React.createElement("span", {
+    className: "ga-percorso__det"
+  }, p.dettaglio) : null, /*#__PURE__*/React.createElement("span", {
+    className: "ga-percorso__data"
+  }, p.data ? quando(p.data) : p.stato === "attuale" ? "in corso" : "")))), /*#__PURE__*/React.createElement("div", {
+    className: "ga-hint"
+  }, (s.anomalie || []).length > 1 ? `Vale per ${s.anomalie.join(", ")}. ` : "", s.stato === "BOZZA" ? /*#__PURE__*/React.createElement(React.Fragment, null, "In bozza: ", /*#__PURE__*/React.createElement("a", {
+    className: "ga-link",
+    href: `${s.url}#azione`
+  }, "firmala con il tuo timbro"), " per mandarla all'esecutore.") : `${s.esecutore ? `Esecutore ${s.esecutore}` : "Esecutore: chi è libero"}${s.scadenza ? `, entro il ${s.scadenza}` : ""}${s.scaduta ? " (scaduta)" : ""}.`), s.conforme && !anomaliaChiusa && /*#__PURE__*/React.createElement("div", {
+    className: "ga-chiusura ga-chiusura--ok",
     role: "status"
   }, /*#__PURE__*/React.createElement("div", {
     className: "ga-chiusura__t"
-  }, "Al salvataggio nasce la SMO e va a ", esec || "chi è libero fra gli esecutori", prio === "URGENTE" ? " (urgente, entro 09/12)" : " entro il 14/12"), /*#__PURE__*/React.createElement("div", {
+  }, "\u2713 SMO chiusa conforme dal CQU: puoi chiudere l'anomalia"), /*#__PURE__*/React.createElement("div", {
     className: "ga-chiusura__d"
-  }, "Firmi tu come redattore con il tuo timbro. L'anomalia resta aperta in \xABIn attesa SMO\xBB (con \xABApplica la stessa decisione anche a\xBB la stessa SMO vale per pi\xF9 anomalie dell'OP): quando il CQU chiude la SMO ti arriva l'avviso per chiuderla.")));
+  }, "L'azione effettuata \xE8 gi\xE0 registrata negli esiti. Scegli \xABChiudi l'anomalia\xBB in \xABPoi passa a\xBB e salva."))));
 };
-const SmoPercorso = ({
-  chiusa
-}) => /*#__PURE__*/React.createElement("ol", {
-  className: "ga-percorso",
-  "aria-label": "Percorso della SMO"
-}, [["Emessa", "BIANCHI MARCO", "07/12 09:12", "fatto"], ["Eseguita", "FERRI LUCA · CAM", chiusa ? "09/12 15:40" : "", chiusa ? "fatto" : "attuale"], ["Verificata CQU", chiusa ? "GALLI PAOLO · conforme" : "", chiusa ? "10/12 10:05" : "", chiusa ? "fatto" : "da_fare"]].map(([l, d, t, st], i) => /*#__PURE__*/React.createElement("li", {
-  key: l,
-  className: `ga-percorso__passo is-${st}`
-}, /*#__PURE__*/React.createElement("span", {
-  className: "ga-percorso__dot"
-}, st === "fatto" ? Ico.check : i + 1), /*#__PURE__*/React.createElement("span", {
-  className: "ga-percorso__label"
-}, l), d ? /*#__PURE__*/React.createElement("span", {
-  className: "ga-percorso__det"
-}, d) : null, /*#__PURE__*/React.createElement("span", {
-  className: "ga-percorso__data"
-}, t || (st === "attuale" ? "in corso" : "")))));
-const SmoCollegata = ({
-  chiusa
-}) => /*#__PURE__*/React.createElement("div", {
-  className: "ga-att ga-att--dec"
-}, /*#__PURE__*/React.createElement("div", {
-  className: "ga-att__head"
-}, /*#__PURE__*/React.createElement("span", {
-  className: "ga-card__sub"
-}, "SMO 2026-015 \xB7 ", chiusa ? "Chiusa · conforme" : "Da eseguire", " \xB7 Programma DM3-0112-R0-2"), /*#__PURE__*/React.createElement("span", {
-  className: "ga-hint"
-}, /*#__PURE__*/React.createElement("a", {
-  className: "ga-link",
-  href: "#"
-}, "Apri la SMO"), " \xB7 PDF MOD.003")), /*#__PURE__*/React.createElement(SmoPercorso, {
-  chiusa: chiusa
-}), /*#__PURE__*/React.createElement("div", {
-  className: "ga-hint"
-}, "Vale per AN-00001 (S/N SN-0412) e AN-00002 (S/N SN-0413). Esecutore FERRI LUCA, entro il 14/12."), chiusa && /*#__PURE__*/React.createElement("div", {
-  className: "ga-chiusura ga-chiusura--ok",
-  role: "status"
-}, /*#__PURE__*/React.createElement("div", {
-  className: "ga-chiusura__t"
-}, "\u2713 SMO chiusa conforme dal CQU: puoi chiudere l'anomalia"), /*#__PURE__*/React.createElement("div", {
-  className: "ga-chiusura__d"
-}, "Registrata da sola l'azione effettuata \xABModifica programma \xB7 SMO 2026-015\xBB con il controllo CMM allegato. Scegli \xABChiudi l'anomalia\xBB qui sotto e salva.")));
 const PercorsoAnomalia = ({
   passi
 }) => {
@@ -2425,6 +2360,7 @@ function GestioneAnomalie() {
   const avanzamentoOptions = useMemo(() => buildAvanzamentoOptions(aprireRdc, aprireRdc || segnalare, terzista), [aprireRdc, segnalare, terzista]);
   // Tempi ed esiti dell'anomalia aperta: «serve_azione» blocca la chiusura senza azione effettuata.
   const [esitiInfo, setEsitiInfo] = useState(null);
+  const [smoModal, setSmoModal] = useState(null);
   // Una risposta scritta nelle note non può lasciare l'anomalia «In attesa», tranne
   // quando aspetta una segnalazione (RDC, cliente, terzista) e non si chiude a mano.
   const notaSenzaStato = !!note.trim() && (chiudiManuale || !(aprireRdc || segnalare || terzista)) && ["", "in attesa"].includes(normalizeChoice(avanzamento).toLowerCase());
@@ -3781,6 +3717,122 @@ function GestioneAnomalie() {
     }
     setSaving(false);
   };
+
+  // «+ Crea SMO»: la finestra legge i dati proposti, poi crea la SMO in bozza collegata all'anomalia.
+  const apriSmo = async () => {
+    if (!sn.local_id) return;
+    setSmoModal({
+      loading: true
+    });
+    try {
+      const r = await fetch(`${API_SMO}?anomalia=${encodeURIComponent(sn.local_id)}`, {
+        credentials: "same-origin"
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        setSmoModal(null);
+        flash({
+          ok: false,
+          text: d.errore || "SMO: dati non letti."
+        }, 7000);
+        return;
+      }
+      setSmoModal({
+        dati: d,
+        tipologie: [],
+        programma: "",
+        revisione_prima: "",
+        utensili: "",
+        ciclo_fasi: "",
+        descrizione: "",
+        metodo_controllo: "",
+        esecutore: d.esecutori.length === 1 ? String(d.esecutori[0].id) : "",
+        priorita: "NORMALE",
+        anche: [],
+        err: "",
+        busy: false
+      });
+    } catch (e) {
+      setSmoModal(null);
+      flash({
+        ok: false,
+        text: "SMO: " + e.message
+      }, 7000);
+    }
+  };
+  const creaSmo = async firma => {
+    const m = smoModal;
+    if (!m || !m.dati) return;
+    if (!m.tipologie.length) {
+      setSmoModal({
+        ...m,
+        err: "Scegli cosa va modificato."
+      });
+      return;
+    }
+    if (!m.descrizione.trim()) {
+      setSmoModal({
+        ...m,
+        err: "Scrivi cosa cambiare."
+      });
+      return;
+    }
+    setSmoModal({
+      ...m,
+      busy: true,
+      err: ""
+    });
+    try {
+      const r = await fetch(API_SMO, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": getCsrfToken()
+        },
+        body: JSON.stringify({
+          anomalia: m.dati.anomalia.id,
+          anche: m.anche,
+          tipologie: m.tipologie,
+          programma: m.programma,
+          revisione_prima: m.revisione_prima,
+          utensili: m.utensili,
+          ciclo_fasi: m.ciclo_fasi,
+          descrizione: m.descrizione,
+          metodo_controllo: m.metodo_controllo,
+          esecutore: m.esecutore,
+          priorita: m.priorita,
+          esponente: m.dati.esponente,
+          denominazione: m.dati.denominazione
+        })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        setSmoModal({
+          ...m,
+          busy: false,
+          err: d.errore || "SMO non creata."
+        });
+        return;
+      }
+      if (firma) {
+        window.location.href = d.url_firma;
+        return;
+      }
+      setSmoModal(null);
+      flash({
+        ok: true,
+        text: `${d.numero} salvata in bozza: firmala dalla scheda SMO per mandarla all'esecutore.`
+      }, 7000);
+      ricaricaAnomalie().catch(() => {});
+    } catch (e) {
+      setSmoModal({
+        ...m,
+        busy: false,
+        err: e.message
+      });
+    }
+  };
   const ricaricaAnomalie = async () => {
     if (!op || !op.item_id) return;
     const r = await fetch(`${API.anomalie}?op_item_id=${encodeURIComponent(op.item_id)}&op_id=${encodeURIComponent(op.id || "")}`, {
@@ -4096,10 +4148,11 @@ function GestioneAnomalie() {
     }, a.chiudere || a.segnalato_terzista ? "Terzista" : "Terzista · da segnalare"), a.avanzamento_qualita && !a.chiudere && /*#__PURE__*/React.createElement("span", {
       className: "ga-pill ga-pill--muted",
       title: "Avanzamento qualit\xE0"
-    }, "Qualit\xE0 \xB7 ", a.avanzamento_qualita), (SMO_DEMO === "dopo" || SMO_DEMO === "chiusa") && (a.local_id === 1 || a.local_id === 2) && /*#__PURE__*/React.createElement("span", {
+    }, "Qualit\xE0 \xB7 ", a.avanzamento_qualita), (a.smo || []).map(s => /*#__PURE__*/React.createElement("span", {
+      key: s.id,
       className: "ga-pill ga-pill--cli",
       title: "Scheda modifica lavorazione"
-    }, SMO_DEMO === "chiusa" ? "SMO 2026-015 · chiusa" : "SMO 2026-015 · da eseguire"), a.in_carico_a_me && pageFilter !== "in_carico" && /*#__PURE__*/React.createElement("span", {
+    }, etichettaSmo(s))), a.in_carico_a_me && pageFilter !== "in_carico" && /*#__PURE__*/React.createElement("span", {
       className: "ga-pill ga-pill--tocca"
     }, "Tocca a te"), a.seriali_parziali && /*#__PURE__*/React.createElement("span", {
       className: "ga-pill ga-pill--muted",
@@ -5110,14 +5163,12 @@ function GestioneAnomalie() {
     checked: pezziPrec,
     disabled: !canEditSelected,
     onChange: () => setPezziPrec(!pezziPrec)
-  }), (SMO_DEMO === "a" || SMO_DEMO === "firma") && /*#__PURE__*/React.createElement(FlagToggle, {
-    label: "Serve una SMO",
-    hint: "Scheda modifica lavorazione (MOD.003): attrezzatura, programma o ciclo",
-    checked: true,
-    onChange: () => {}
-  }), SMO_DEMO === "b" && /*#__PURE__*/React.createElement("button", {
+  }), sn.local_id && !sn.chiudere && /*#__PURE__*/React.createElement("button", {
     type: "button",
-    className: "ga-chip-opt"
+    className: "ga-chip-opt",
+    onClick: apriSmo,
+    disabled: !SMO_REDIGE || !canEditSelected,
+    title: SMO_REDIGE ? "Scheda modifica lavorazione (MOD.003): attrezzatura, programma o ciclo" : "Serve un ruolo della casella Redattore nelle Impostazioni SMO"
   }, "\uFF0B Crea SMO")), (segnalare || terzista || segnalaCar) && /*#__PURE__*/React.createElement("div", {
     className: "ga-segnalati-riga"
   }, /*#__PURE__*/React.createElement("span", {
@@ -5144,20 +5195,10 @@ function GestioneAnomalie() {
     onChange: () => {}
   }), /*#__PURE__*/React.createElement("span", {
     className: "ga-hint"
-  }, sn.segnalato_car ? `il ${sn.segnalato_car.il} · mail dal portale` : "si spunta da solo quando parte la mail ai CAR scelti"))), (SMO_DEMO === "a" || SMO_DEMO === "firma") && sn.local_id === 1 && /*#__PURE__*/React.createElement("div", {
-    className: "ga-att ga-att--dec"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "ga-att__head"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "ga-card__sub"
-  }, "Scheda modifica lavorazione (SMO) \xB7 MOD.003"), /*#__PURE__*/React.createElement("span", {
-    className: "ga-hint"
-  }, "nuova")), /*#__PURE__*/React.createElement(SmoForm, {
-    sn: sn,
-    anomalie: anomalie
-  })), (SMO_DEMO === "dopo" || SMO_DEMO === "chiusa") && (sn.local_id === 1 || sn.local_id === 2) && /*#__PURE__*/React.createElement(SmoCollegata, {
-    chiusa: SMO_DEMO === "chiusa"
-  }), !(SMO_DEMO && sn.local_id === 1) && !sn.chiudere && sn.item_id && (() => {
+  }, sn.segnalato_car ? `il ${sn.segnalato_car.il} · mail dal portale` : "si spunta da solo quando parte la mail ai CAR scelti"))), /*#__PURE__*/React.createElement(SmoCollegate, {
+    lista: sn.smo,
+    anomaliaChiusa: !!sn.chiudere
+  }), !sn.chiudere && sn.item_id && (() => {
     // Cosa succede al salvataggio della decisione del capocommessa.
     const info = normalizeChoice(avanzamento) === AVANZAMENTO_INFO_RICHIESTE;
     const attesa = STATI_RISPOSTA.includes(statoCanonico(avanzamento));
@@ -5225,16 +5266,13 @@ function GestioneAnomalie() {
     value: avanzamento,
     onChange: e => setAvanzamento(e.target.value),
     disabled: !canEditSelected
-  }, SMO_DEMO && SMO_DEMO !== "b" && sn.local_id === 1 ? /*#__PURE__*/React.createElement("option", null, "In attesa SMO") : avanzamentoOptions.map(opt => /*#__PURE__*/React.createElement("option", {
+  }, avanzamentoOptions.map(opt => /*#__PURE__*/React.createElement("option", {
     key: opt
   }, opt))))), !sn.chiudere && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(FieldLabel, null, "Poi passa a"), chiudereAuto ? /*#__PURE__*/React.createElement("div", {
     className: "ga-hint"
   }, "Con questa decisione l'anomalia si chiude da sola.") : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     className: "ga-passa"
-  }, SMO_DEMO && SMO_DEMO !== "b" && sn.local_id === 1 && /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    className: `ga-chip-opt${SMO_DEMO === "chiusa" ? "" : " is-on"}`
-  }, "Esecutore SMO \xB7 FERRI LUCA"), PASSA_A_RUOLI.map(([v]) => /*#__PURE__*/React.createElement("button", {
+  }, PASSA_A_RUOLI.map(([v]) => /*#__PURE__*/React.createElement("button", {
     key: v,
     type: "button",
     className: `ga-chip-opt${passaA === v ? " is-on" : ""}`,
@@ -5250,7 +5288,7 @@ function GestioneAnomalie() {
     "aria-hidden": "true"
   }), CC_PUO_CHIUDERE && /*#__PURE__*/React.createElement("button", {
     type: "button",
-    className: `ga-chip-opt${passaA === "chiudi" || SMO_DEMO === "chiusa" && sn.local_id === 1 ? " is-on" : ""}`,
+    className: `ga-chip-opt${passaA === "chiudi" ? " is-on" : ""}`,
     disabled: !canEditSelected,
     onClick: () => scegliPassa(passaA === "chiudi" ? "" : "chiudi")
   }, "\u2713 ", segnalare || terzista ? "Segnala e chiudi l'anomalia" : "Chiudi l'anomalia")), String(passaA).startsWith("persona:") && /*#__PURE__*/React.createElement("select", {
@@ -5270,7 +5308,7 @@ function GestioneAnomalie() {
     value: String(x.id)
   }, x.nome))), /*#__PURE__*/React.createElement("div", {
     className: "ga-hint ga-passa__hint"
-  }, SMO_DEMO === "chiusa" && sn.local_id === 1 ? "SMO chiusa: «Chiudi l'anomalia» chiude anche AN-00002 (stessa SMO)." : SMO_DEMO && SMO_DEMO !== "b" && sn.local_id === 1 ? "Proposto da «Serve una SMO»: l'anomalia la segue l'esecutore finché la SMO non è chiusa; tu e la qualità vedete l'avanzamento." : passaA === "chiudi" ? segnalare || terzista ? "Registra la segnalazione come fatta e chiude l'anomalia al salvataggio." : "Chiude al salvataggio anche se mancano dei passi." : !passaA ? "Nessuna scelta: decide la tabella «Chi ha in carico» di Configurazione (di solito la qualità)." : `${passaA === propostaPassaA(avanzamento) ? `Proposto da «${normalizeChoice(avanzamento)}». ` : ""}Riceve notifica e mail; la qualità vede il riepilogo.`))), notaCongelata ? /*#__PURE__*/React.createElement("div", {
+  }, passaA === "chiudi" ? segnalare || terzista ? "Registra la segnalazione come fatta e chiude l'anomalia al salvataggio." : "Chiude al salvataggio anche se mancano dei passi." : !passaA ? "Nessuna scelta: decide la tabella «Chi ha in carico» di Configurazione (di solito la qualità)." : `${passaA === propostaPassaA(avanzamento) ? `Proposto da «${normalizeChoice(avanzamento)}». ` : ""}Riceve notifica e mail; la qualità vede il riepilogo.`))), notaCongelata ? /*#__PURE__*/React.createElement("div", {
     className: "ga-nota-ferma"
   }, /*#__PURE__*/React.createElement(FieldLabel, null, "Note gi\xE0 inviate"), /*#__PURE__*/React.createElement("div", {
     className: "ga-nota-ferma__testo"
@@ -5645,63 +5683,179 @@ function GestioneAnomalie() {
     className: `ga-btn ${azAnom.tipo === "elimina" ? "ga-btn--danger" : "ga-btn--accent"}`,
     disabled: azAnom.busy,
     onClick: confermaAzione
-  }, azAnom.busy ? "Attendere…" : azAnom.tipo === "elimina" ? "Elimina" : "Sposta qui")))), SMO_DEMO === "b" && sn.local_id === 1 && /*#__PURE__*/React.createElement("div", {
+  }, azAnom.busy ? "Attendere…" : azAnom.tipo === "elimina" ? "Elimina" : "Sposta qui")))), smoModal && /*#__PURE__*/React.createElement("div", {
     className: "ga-modal",
     role: "dialog",
-    "aria-modal": "true"
+    "aria-modal": "true",
+    "aria-labelledby": "ga-smo-t"
   }, /*#__PURE__*/React.createElement("div", {
     className: "ga-modal__box",
     style: {
       maxWidth: 760
     }
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "ga-modal__title"
-  }, "Nuova SMO da ", codiceAnomalia(sn.local_id), " \xB7 S/N ", sn.sn), /*#__PURE__*/React.createElement(SmoForm, {
-    sn: sn,
-    anomalie: anomalie
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "ga-modal__acts"
-  }, /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    className: "ga-btn ga-btn--ghost-dark"
-  }, "Annulla"), /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    className: "ga-btn ga-btn--outline"
-  }, "Salva come bozza"), /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    className: "ga-btn ga-btn--accent"
-  }, "Firma ed emetti")))), SMO_DEMO === "firma" && sn.local_id === 1 && /*#__PURE__*/React.createElement("div", {
-    className: "ga-modal",
-    role: "dialog",
-    "aria-modal": "true"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "ga-modal__box"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "ga-modal__title"
-  }, "Salvi la decisione ed emetti la SMO 2026-015?"), /*#__PURE__*/React.createElement("div", {
-    className: "ga-carico"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "ga-carico__t"
-  }, "Redattore"), /*#__PURE__*/React.createElement("span", {
-    className: "ga-carico__p"
-  }, /*#__PURE__*/React.createElement("b", null, "BIANCHI MARCO"), " \xB7 Capocommessa \xB7 timbro CC-07 del Registro timbri")), /*#__PURE__*/React.createElement("ul", {
-    className: "ga-hint",
-    style: {
-      margin: 0,
-      paddingLeft: 18
-    }
-  }, /*#__PURE__*/React.createElement("li", null, "SMO 2026-015 \xB7 Programma DM3-0112-R0-2 \xB7 P/N PN-DEMO-4471 \xB7 OP OP-DEMO-2611"), /*#__PURE__*/React.createElement("li", null, "Va a ", /*#__PURE__*/React.createElement("b", null, "FERRI LUCA"), " (CAM) entro il 14/12: notifica e mail"), /*#__PURE__*/React.createElement("li", null, "AN-00001 e AN-00002 passano a \xABIn attesa SMO\xBB")), /*#__PURE__*/React.createElement("div", {
-    className: "ga-modal__acts"
-  }, /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    className: "ga-btn ga-btn--ghost-dark"
-  }, "Annulla"), /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    className: "ga-btn ga-btn--outline"
-  }, "Salva, SMO in bozza"), /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    className: "ga-btn ga-btn--accent"
-  }, "Firma con il mio timbro ed emetti")))), infoModal && /*#__PURE__*/React.createElement("div", {
+  }, smoModal.loading || !smoModal.dati ? /*#__PURE__*/React.createElement("div", {
+    className: "ga-hint"
+  }, "Caricamento\u2026") : (() => {
+    const m = smoModal,
+      d = m.dati,
+      set = campi => setSmoModal({
+        ...m,
+        ...campi,
+        err: ""
+      });
+    const tip = k => m.tipologie.includes(k);
+    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+      className: "ga-modal__title",
+      id: "ga-smo-t"
+    }, "Nuova SMO da ", d.anomalia.codice, d.anomalia.seriale ? ` · S/N ${d.anomalia.seriale}` : ""), /*#__PURE__*/React.createElement("div", {
+      className: "ga-hint"
+    }, "P/N ", /*#__PURE__*/React.createElement("b", null, d.pn), d.esponente ? ` · ESP ${d.esponente}` : "", d.denominazione ? ` · ${d.denominazione}` : "", " \xB7 OP ", /*#__PURE__*/React.createElement("b", null, d.op), ". Motivazione: il testo ", m.anche.length ? "delle anomalie" : "dell'anomalia", "."), d.smo_aperte_pn.length > 0 && /*#__PURE__*/React.createElement("div", {
+      className: "ga-note ga-note--warn"
+    }, "SMO gi\xE0 aperte sullo stesso P/N: ", d.smo_aperte_pn.map((s, i) => /*#__PURE__*/React.createElement("span", {
+      key: s.numero
+    }, i ? " · " : "", /*#__PURE__*/React.createElement("a", {
+      className: "ga-link",
+      href: s.url
+    }, s.numero), " (", s.stato.toLowerCase(), ")"))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(FieldLabel, {
+      required: true
+    }, "Cosa va modificato"), /*#__PURE__*/React.createElement("div", {
+      className: "ga-passa"
+    }, SMO_TIPOLOGIE.map(([k, l]) => /*#__PURE__*/React.createElement("button", {
+      key: k,
+      type: "button",
+      className: `ga-chip-opt${tip(k) ? " is-on" : ""}`,
+      disabled: m.busy,
+      onClick: () => set({
+        tipologie: tip(k) ? m.tipologie.filter(x => x !== k) : [...m.tipologie, k]
+      })
+    }, tip(k) ? "✓ " : "", l)))), tip("programma") && /*#__PURE__*/React.createElement("div", {
+      className: "ga-grid2"
+    }, /*#__PURE__*/React.createElement("label", {
+      className: "ga-field"
+    }, /*#__PURE__*/React.createElement("span", null, "Programma"), /*#__PURE__*/React.createElement("input", {
+      className: "ga-input",
+      list: "ga-smo-prog",
+      value: m.programma,
+      disabled: m.busy,
+      onChange: e => set({
+        programma: e.target.value
+      })
+    }), /*#__PURE__*/React.createElement("datalist", {
+      id: "ga-smo-prog"
+    }, d.programmi.map(p => /*#__PURE__*/React.createElement("option", {
+      key: p,
+      value: p
+    })))), /*#__PURE__*/React.createElement("label", {
+      className: "ga-field"
+    }, /*#__PURE__*/React.createElement("span", null, "Revisione attuale"), /*#__PURE__*/React.createElement("input", {
+      className: "ga-input",
+      value: m.revisione_prima,
+      disabled: m.busy,
+      onChange: e => set({
+        revisione_prima: e.target.value
+      })
+    }))), tip("attrezzatura") && /*#__PURE__*/React.createElement("label", {
+      className: "ga-field"
+    }, /*#__PURE__*/React.createElement("span", null, "Attrezzatura / utensili"), /*#__PURE__*/React.createElement("input", {
+      className: "ga-input",
+      value: m.utensili,
+      disabled: m.busy,
+      placeholder: "Es. AT-0123, alesatore T14",
+      onChange: e => set({
+        utensili: e.target.value
+      })
+    })), tip("ciclo") && /*#__PURE__*/React.createElement("label", {
+      className: "ga-field"
+    }, /*#__PURE__*/React.createElement("span", null, "Ciclo \u2013 n\xB0 fasi"), /*#__PURE__*/React.createElement("input", {
+      className: "ga-input",
+      value: m.ciclo_fasi,
+      disabled: m.busy,
+      onChange: e => set({
+        ciclo_fasi: e.target.value
+      })
+    })), /*#__PURE__*/React.createElement("label", {
+      className: "ga-field"
+    }, /*#__PURE__*/React.createElement("span", null, "Cosa cambiare"), /*#__PURE__*/React.createElement("textarea", {
+      className: "ga-input",
+      rows: 3,
+      value: m.descrizione,
+      disabled: m.busy,
+      placeholder: "Cosa modificare, nel dettaglio",
+      onChange: e => set({
+        descrizione: e.target.value
+      })
+    })), /*#__PURE__*/React.createElement("div", {
+      className: "ga-grid2"
+    }, /*#__PURE__*/React.createElement("label", {
+      className: "ga-field"
+    }, /*#__PURE__*/React.createElement("span", null, "Chi esegue"), /*#__PURE__*/React.createElement("select", {
+      className: "ga-input",
+      value: m.esecutore,
+      disabled: m.busy,
+      onChange: e => set({
+        esecutore: e.target.value
+      })
+    }, /*#__PURE__*/React.createElement("option", {
+      value: ""
+    }, "Nessuno: la prende chi \xE8 libero"), d.esecutori.map(u => /*#__PURE__*/React.createElement("option", {
+      key: u.id,
+      value: String(u.id)
+    }, u.nome)))), /*#__PURE__*/React.createElement("div", {
+      className: "ga-field"
+    }, /*#__PURE__*/React.createElement("span", null, "Priorit\xE0"), /*#__PURE__*/React.createElement("div", {
+      className: "ga-passa"
+    }, [["NORMALE", "Normale"], ["URGENTE", "Urgente"]].map(([k, l]) => /*#__PURE__*/React.createElement("button", {
+      key: k,
+      type: "button",
+      className: `ga-chip-opt${m.priorita === k ? " is-on" : ""}`,
+      disabled: m.busy,
+      onClick: () => set({
+        priorita: k
+      })
+    }, l, " \xB7 entro ", d.scadenze[k]))))), /*#__PURE__*/React.createElement("label", {
+      className: "ga-field"
+    }, /*#__PURE__*/React.createElement("span", null, "Metodo di controllo"), /*#__PURE__*/React.createElement("input", {
+      className: "ga-input",
+      value: m.metodo_controllo,
+      disabled: m.busy,
+      placeholder: "Es. CMM sulla quota sui primi 3 pezzi dopo la modifica",
+      onChange: e => set({
+        metodo_controllo: e.target.value
+      })
+    })), d.altre.length > 0 && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(FieldLabel, null, "Vale anche per le altre anomalie aperte dell'OP"), /*#__PURE__*/React.createElement("div", {
+      className: "ga-flags"
+    }, d.altre.map(a => /*#__PURE__*/React.createElement(FlagToggle, {
+      key: a.id,
+      label: `${a.codice}${a.seriale ? ` · S/N ${a.seriale}` : ""}`,
+      hint: a.descrizione,
+      disabled: m.busy,
+      checked: m.anche.includes(a.id),
+      onChange: () => set({
+        anche: m.anche.includes(a.id) ? m.anche.filter(x => x !== a.id) : [...m.anche, a.id]
+      })
+    })))), /*#__PURE__*/React.createElement("div", {
+      className: "ga-hint"
+    }, "La SMO nasce in bozza; \xABCrea e firma\xBB apre la scheda SMO per la firma con il tuo timbro, che la manda all'esecutore. Quando il CQU la chiude conforme, ti arriva l'avviso per chiudere l'anomalia."), m.err && /*#__PURE__*/React.createElement("div", {
+      className: "ga-note ga-note--warn"
+    }, m.err), /*#__PURE__*/React.createElement("div", {
+      className: "ga-modal__acts"
+    }, /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: "ga-btn ga-btn--ghost-dark",
+      disabled: m.busy,
+      onClick: () => setSmoModal(null)
+    }, "Annulla"), /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: "ga-btn ga-btn--outline",
+      disabled: m.busy,
+      onClick: () => creaSmo(false)
+    }, "Salva in bozza"), /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: "ga-btn ga-btn--accent",
+      disabled: m.busy,
+      onClick: () => creaSmo(true)
+    }, m.busy ? "Salvataggio…" : "Crea e firma")));
+  })())), infoModal && /*#__PURE__*/React.createElement("div", {
     className: "ga-modal",
     role: "dialog",
     "aria-modal": "true",

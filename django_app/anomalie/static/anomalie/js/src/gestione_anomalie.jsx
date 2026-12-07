@@ -317,85 +317,44 @@
     // ─── Percorso dell'anomalia: eventi veri con le date (api/anomalie/esiti) ───
     // Segnalata → Decisa → (cliente) → (azione effettuata) → Chiusa; i passi che non
     // riguardano l'anomalia non compaiono. Il primo passo senza data è quello in corso.
-    // ─── PROPOSTA: SMO decisa dal capocommessa dentro l'anomalia (bozza per screenshot) ───
-    const SMO_DEMO = new URLSearchParams(window.location.search).get("smo_demo") || "";
-    const SMO_ESECUTORI = [["FERRI LUCA", "CAM specialist"], ["CONTI SARA", "Tooling specialist"]];
-    const SmoForm = ({ sn, anomalie }) => {
-      const [tip, setTip] = useState({ attrezzatura: false, programma: true, ciclo: false });
-      const [prio, setPrio] = useState("NORMALE");
-      const [esec, setEsec] = useState("FERRI LUCA");
-      const altre = (anomalie || []).filter((a) => a.local_id !== sn.local_id && !a.chiudere);
-      const [anche, setAnche] = useState(() => altre.filter((a) => /Ø 24,00/.test(a.testo || a.desc || "")).map((a) => a.local_id));
-      return (
-        <>
-          <div className="ga-hint">Precompilata dall'anomalia: P/N <b>PN-DEMO-4471</b> · OP <b>OP-DEMO-2611</b> · ESP C · macchina <b>DMU 65 (CN-07)</b> · motivazione = testo della segnalazione {codiceAnomalia(sn.local_id)}.</div>
-          <div>
-            <FieldLabel required>Cosa va modificato</FieldLabel>
-            <div className="ga-passa">
-              {[["attrezzatura", "Attrezzatura / utensili"], ["programma", "Programma"], ["ciclo", "Ciclo – n° fasi"]].map(([k, l]) => (
-                <button key={k} type="button" className={`ga-chip-opt${tip[k] ? " is-on" : ""}`} onClick={() => setTip({ ...tip, [k]: !tip[k] })}>{tip[k] ? "✓ " : ""}{l}</button>
-              ))}
-            </div>
+    // ─── SMO nate dall'anomalia («+ Crea SMO», smo/anomalie_link.py) ───
+    const SMO_REDIGE = ACCESS_CONTEXT.smo_redige === true;
+    const API_SMO = "/smo/api/da-anomalia/";
+    const SMO_TIPOLOGIE = [["attrezzatura", "Attrezzatura / utensili"], ["programma", "Programma"], ["ciclo", "Ciclo – n° fasi"]];
+    const etichettaSmo = (s) => `${s.numero} · ${s.conforme ? "chiusa" : String(s.stato_label || "").toLowerCase()}`;
+    const SmoCollegate = ({ lista, anomaliaChiusa }) => {
+      if (!Array.isArray(lista) || !lista.length) return null;
+      const quando = (iso) => (iso ? new Date(iso).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
+      return lista.map((s) => (
+        <div key={s.id} className="ga-att ga-att--dec">
+          <div className="ga-att__head">
+            <span className="ga-card__sub">{s.numero} · {s.conforme ? "Chiusa · conforme" : s.stato_label}{s.programma ? ` · Programma ${s.programma}` : (s.tipologie || []).length ? ` · ${s.tipologie.join(", ")}` : ""}</span>
+            <span className="ga-hint"><a className="ga-link" href={s.url}>Apri la SMO</a> · <a className="ga-link" href={`${s.url}pdf/`} target="_blank" rel="noopener">PDF MOD.003</a></span>
           </div>
-          {tip.programma && (
-            <div className="ga-grid2">
-              <label className="ga-field"><span>Programma</span><input className="ga-input" defaultValue="DM3-0112-R0-2" /></label>
-              <label className="ga-field"><span>Revisione attuale</span><input className="ga-input" defaultValue="R0" /></label>
+          <ol className="ga-percorso" aria-label={`Percorso della ${s.numero}`}>
+            {(s.passi || []).map((p, i) => (
+              <li key={p.chiave} className={`ga-percorso__passo is-${p.stato}`}>
+                <span className="ga-percorso__dot">{p.stato === "fatto" ? Ico.check : i + 1}</span>
+                <span className="ga-percorso__label">{p.label}</span>
+                {p.dettaglio ? <span className="ga-percorso__det">{p.dettaglio}</span> : null}
+                <span className="ga-percorso__data">{p.data ? quando(p.data) : (p.stato === "attuale" ? "in corso" : "")}</span>
+              </li>
+            ))}
+          </ol>
+          <div className="ga-hint">
+            {(s.anomalie || []).length > 1 ? `Vale per ${s.anomalie.join(", ")}. ` : ""}
+            {s.stato === "BOZZA" ? <>In bozza: <a className="ga-link" href={`${s.url}#azione`}>firmala con il tuo timbro</a> per mandarla all'esecutore.</>
+              : `${s.esecutore ? `Esecutore ${s.esecutore}` : "Esecutore: chi è libero"}${s.scadenza ? `, entro il ${s.scadenza}` : ""}${s.scaduta ? " (scaduta)" : ""}.`}
+          </div>
+          {s.conforme && !anomaliaChiusa && (
+            <div className="ga-chiusura ga-chiusura--ok" role="status">
+              <div className="ga-chiusura__t">✓ SMO chiusa conforme dal CQU: puoi chiudere l'anomalia</div>
+              <div className="ga-chiusura__d">L'azione effettuata è già registrata negli esiti. Scegli «Chiudi l'anomalia» in «Poi passa a» e salva.</div>
             </div>
           )}
-          <label className="ga-field"><span>Cosa cambiare</span>
-            <textarea className="ga-input" rows={2} defaultValue="Correggere la compensazione raggio dell'alesatore T14 sul Ø 24 H7 (−0,015) e aggiungere la misura in macchina dopo la finitura." /></label>
-          <div className="ga-grid2">
-            <label className="ga-field"><span>Chi esegue</span>
-              <select className="ga-input" value={esec} onChange={(e) => setEsec(e.target.value)}>
-                {SMO_ESECUTORI.map(([n, r]) => <option key={n} value={n}>{n} · {r}</option>)}
-                <option value="">Nessuno: la prende chi è libero</option>
-              </select></label>
-            <div className="ga-field"><span>Priorità ed entro</span>
-              <div className="ga-passa">
-                {[["NORMALE", "Normale · entro 14/12"], ["URGENTE", "Urgente · entro 09/12"]].map(([k, l]) => (
-                  <button key={k} type="button" className={`ga-chip-opt${prio === k ? " is-on" : ""}`} onClick={() => setPrio(k)}>{l}</button>
-                ))}
-              </div></div>
-          </div>
-          <label className="ga-field"><span>Metodo di controllo</span>
-            <input className="ga-input" defaultValue="CMM programma DM3-0112 sulla quota Ø 24 H7 sui primi 3 pezzi dopo la modifica" /></label>
-          <div className="ga-chiusura ga-chiusura--info" role="status">
-            <div className="ga-chiusura__t">Al salvataggio nasce la SMO e va a {esec || "chi è libero fra gli esecutori"}{prio === "URGENTE" ? " (urgente, entro 09/12)" : " entro il 14/12"}</div>
-            <div className="ga-chiusura__d">Firmi tu come redattore con il tuo timbro. L'anomalia resta aperta in «In attesa SMO» (con «Applica la stessa decisione anche a» la stessa SMO vale per più anomalie dell'OP): quando il CQU chiude la SMO ti arriva l'avviso per chiuderla.</div>
-          </div>
-        </>
-      );
-    };
-    const SmoPercorso = ({ chiusa }) => (
-      <ol className="ga-percorso" aria-label="Percorso della SMO">
-        {[["Emessa", "BIANCHI MARCO", "07/12 09:12", "fatto"], ["Eseguita", "FERRI LUCA · CAM", chiusa ? "09/12 15:40" : "", chiusa ? "fatto" : "attuale"],
-          ["Verificata CQU", chiusa ? "GALLI PAOLO · conforme" : "", chiusa ? "10/12 10:05" : "", chiusa ? "fatto" : "da_fare"]].map(([l, d, t, st], i) => (
-          <li key={l} className={`ga-percorso__passo is-${st}`}>
-            <span className="ga-percorso__dot">{st === "fatto" ? Ico.check : i + 1}</span>
-            <span className="ga-percorso__label">{l}</span>
-            {d ? <span className="ga-percorso__det">{d}</span> : null}
-            <span className="ga-percorso__data">{t || (st === "attuale" ? "in corso" : "")}</span>
-          </li>
-        ))}
-      </ol>
-    );
-    const SmoCollegata = ({ chiusa }) => (
-      <div className="ga-att ga-att--dec">
-        <div className="ga-att__head">
-          <span className="ga-card__sub">SMO 2026-015 · {chiusa ? "Chiusa · conforme" : "Da eseguire"} · Programma DM3-0112-R0-2</span>
-          <span className="ga-hint"><a className="ga-link" href="#">Apri la SMO</a> · PDF MOD.003</span>
         </div>
-        <SmoPercorso chiusa={chiusa} />
-        <div className="ga-hint">Vale per AN-00001 (S/N SN-0412) e AN-00002 (S/N SN-0413). Esecutore FERRI LUCA, entro il 14/12.</div>
-        {chiusa && (
-          <div className="ga-chiusura ga-chiusura--ok" role="status">
-            <div className="ga-chiusura__t">✓ SMO chiusa conforme dal CQU: puoi chiudere l'anomalia</div>
-            <div className="ga-chiusura__d">Registrata da sola l'azione effettuata «Modifica programma · SMO 2026-015» con il controllo CMM allegato. Scegli «Chiudi l'anomalia» qui sotto e salva.</div>
-          </div>
-        )}
-      </div>
-    );
+      ));
+    };
 
     const PercorsoAnomalia = ({ passi }) => {
       if (!Array.isArray(passi) || !passi.length) return null;
@@ -1429,6 +1388,7 @@
       const avanzamentoOptions = useMemo(() => buildAvanzamentoOptions(aprireRdc, aprireRdc || segnalare, terzista), [aprireRdc, segnalare, terzista]);
       // Tempi ed esiti dell'anomalia aperta: «serve_azione» blocca la chiusura senza azione effettuata.
       const [esitiInfo, setEsitiInfo] = useState(null);
+      const [smoModal, setSmoModal] = useState(null);
       // Una risposta scritta nelle note non può lasciare l'anomalia «In attesa», tranne
       // quando aspetta una segnalazione (RDC, cliente, terzista) e non si chiude a mano.
       const notaSenzaStato = !!note.trim() && (chiudiManuale || !(aprireRdc || segnalare || terzista))
@@ -2300,6 +2260,41 @@
         setSaving(false);
       };
 
+      // «+ Crea SMO»: la finestra legge i dati proposti, poi crea la SMO in bozza collegata all'anomalia.
+      const apriSmo = async () => {
+        if (!sn.local_id) return;
+        setSmoModal({ loading: true });
+        try {
+          const r = await fetch(`${API_SMO}?anomalia=${encodeURIComponent(sn.local_id)}`, { credentials: "same-origin" });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) { setSmoModal(null); flash({ ok: false, text: d.errore || "SMO: dati non letti." }, 7000); return; }
+          setSmoModal({ dati: d, tipologie: [], programma: "", revisione_prima: "", utensili: "", ciclo_fasi: "", descrizione: "",
+            metodo_controllo: "", esecutore: d.esecutori.length === 1 ? String(d.esecutori[0].id) : "", priorita: "NORMALE",
+            anche: [], err: "", busy: false });
+        } catch (e) { setSmoModal(null); flash({ ok: false, text: "SMO: " + e.message }, 7000); }
+      };
+      const creaSmo = async (firma) => {
+        const m = smoModal;
+        if (!m || !m.dati) return;
+        if (!m.tipologie.length) { setSmoModal({ ...m, err: "Scegli cosa va modificato." }); return; }
+        if (!m.descrizione.trim()) { setSmoModal({ ...m, err: "Scrivi cosa cambiare." }); return; }
+        setSmoModal({ ...m, busy: true, err: "" });
+        try {
+          const r = await fetch(API_SMO, { method: "POST", credentials: "same-origin",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": getCsrfToken() },
+            body: JSON.stringify({ anomalia: m.dati.anomalia.id, anche: m.anche, tipologie: m.tipologie, programma: m.programma,
+              revisione_prima: m.revisione_prima, utensili: m.utensili, ciclo_fasi: m.ciclo_fasi, descrizione: m.descrizione,
+              metodo_controllo: m.metodo_controllo, esecutore: m.esecutore, priorita: m.priorita,
+              esponente: m.dati.esponente, denominazione: m.dati.denominazione }) });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) { setSmoModal({ ...m, busy: false, err: d.errore || "SMO non creata." }); return; }
+          if (firma) { window.location.href = d.url_firma; return; }
+          setSmoModal(null);
+          flash({ ok: true, text: `${d.numero} salvata in bozza: firmala dalla scheda SMO per mandarla all'esecutore.` }, 7000);
+          ricaricaAnomalie().catch(() => {});
+        } catch (e) { setSmoModal({ ...m, busy: false, err: e.message }); }
+      };
+
       const ricaricaAnomalie = async () => {
         if (!op || !op.item_id) return;
         const r = await fetch(`${API.anomalie}?op_item_id=${encodeURIComponent(op.item_id)}&op_id=${encodeURIComponent(op.id || "")}`, { credentials: "same-origin" });
@@ -2472,7 +2467,7 @@
                 {a.segnalare && <span className="ga-pill ga-pill--cli">{a.chiudere || a.segnalato_cliente ? "Cliente" : "Cliente · da segnalare"}</span>}
                 {a.segnala_terzista && <span className="ga-pill ga-pill--ter">{a.chiudere || a.segnalato_terzista ? "Terzista" : "Terzista · da segnalare"}</span>}
                 {a.avanzamento_qualita && !a.chiudere && <span className="ga-pill ga-pill--muted" title="Avanzamento qualità">Qualità · {a.avanzamento_qualita}</span>}
-                {(SMO_DEMO === "dopo" || SMO_DEMO === "chiusa") && (a.local_id === 1 || a.local_id === 2) && <span className="ga-pill ga-pill--cli" title="Scheda modifica lavorazione">{SMO_DEMO === "chiusa" ? "SMO 2026-015 · chiusa" : "SMO 2026-015 · da eseguire"}</span>}
+                {(a.smo || []).map((s) => <span key={s.id} className="ga-pill ga-pill--cli" title="Scheda modifica lavorazione">{etichettaSmo(s)}</span>)}
                 {a.in_carico_a_me && pageFilter !== "in_carico" && <span className="ga-pill ga-pill--tocca">Tocca a te</span>}
                 {a.seriali_parziali && <span className="ga-pill ga-pill--muted" title={`Solo sui S/N: ${a.seriali_parziali}`}>Solo {a.seriali_parziali}</span>}
                 {!a.blocco_id && (a.testo || a.desc) && <span className="ga-an__sub">{a.testo || a.desc}</span>}
@@ -3145,8 +3140,10 @@
                         <FlagToggle label="Segnala a terzista" checked={terzista} disabled={!canEditSelected} onChange={toggleTerzista} />
                         <FlagToggle label="Segnala a CAR" hint="I CAR scelti ricevono una mail con questa anomalia" checked={segnalaCar} disabled={!canEditSelected} onChange={toggleSegnalaCar} />
                         <FlagToggle label="Pezzi precedenti al benestare" checked={pezziPrec} disabled={!canEditSelected} onChange={() => setPezziPrec(!pezziPrec)} />
-                        {(SMO_DEMO === "a" || SMO_DEMO === "firma") && <FlagToggle label="Serve una SMO" hint="Scheda modifica lavorazione (MOD.003): attrezzatura, programma o ciclo" checked={true} onChange={() => {}} />}
-                        {SMO_DEMO === "b" && <button type="button" className="ga-chip-opt">＋ Crea SMO</button>}
+                        {sn.local_id && !sn.chiudere && (
+                          <button type="button" className="ga-chip-opt" onClick={apriSmo} disabled={!SMO_REDIGE || !canEditSelected}
+                            title={SMO_REDIGE ? "Scheda modifica lavorazione (MOD.003): attrezzatura, programma o ciclo" : "Serve un ruolo della casella Redattore nelle Impostazioni SMO"}>＋ Crea SMO</button>
+                        )}
                       </div>
                       {(segnalare || terzista || segnalaCar) && (
                         <div className="ga-segnalati-riga">
@@ -3169,11 +3166,8 @@
                           )}
                         </div>
                       )}
-                      {(SMO_DEMO === "a" || SMO_DEMO === "firma") && sn.local_id === 1 && (
-                        <div className="ga-att ga-att--dec"><div className="ga-att__head"><span className="ga-card__sub">Scheda modifica lavorazione (SMO) · MOD.003</span><span className="ga-hint">nuova</span></div><SmoForm sn={sn} anomalie={anomalie} /></div>
-                      )}
-                      {(SMO_DEMO === "dopo" || SMO_DEMO === "chiusa") && (sn.local_id === 1 || sn.local_id === 2) && <SmoCollegata chiusa={SMO_DEMO === "chiusa"} />}
-                      {!(SMO_DEMO && sn.local_id === 1) && !sn.chiudere && sn.item_id && (() => {
+                      <SmoCollegate lista={sn.smo} anomaliaChiusa={!!sn.chiudere} />
+                      {!sn.chiudere && sn.item_id && (() => {
                         // Cosa succede al salvataggio della decisione del capocommessa.
                         const info = normalizeChoice(avanzamento) === AVANZAMENTO_INFO_RICHIESTE;
                         const attesa = STATI_RISPOSTA.includes(statoCanonico(avanzamento));
@@ -3240,7 +3234,7 @@
                         <div>
                           <FieldLabel>Avanzamento</FieldLabel>
                           <select className={`ga-input${canEditSelected && (notaSenzaStato || rispostaSenzaStato) ? " is-invalid" : ""}`} value={avanzamento} onChange={(e) => setAvanzamento(e.target.value)} disabled={!canEditSelected}>
-                            {SMO_DEMO && SMO_DEMO !== "b" && sn.local_id === 1 ? <option>In attesa SMO</option> : avanzamentoOptions.map((opt) => <option key={opt}>{opt}</option>)}
+                            {avanzamentoOptions.map((opt) => <option key={opt}>{opt}</option>)}
                           </select>
                         </div>
                       </div>
@@ -3252,7 +3246,6 @@
                           ) : (
                             <>
                               <div className="ga-passa">
-                                {SMO_DEMO && SMO_DEMO !== "b" && sn.local_id === 1 && <button type="button" className={`ga-chip-opt${SMO_DEMO === "chiusa" ? "" : " is-on"}`}>Esecutore SMO · FERRI LUCA</button>}
                                 {PASSA_A_RUOLI.map(([v]) => (
                                   <button key={v} type="button" className={`ga-chip-opt${passaA === v ? " is-on" : ""}`} disabled={!canEditSelected}
                                     onClick={() => scegliPassa(passaA === v ? "" : v)}>{etichettaPassa(v)}</button>
@@ -3263,7 +3256,7 @@
                                 </button>
                                 {CC_PUO_CHIUDERE && <span className="ga-passa__sep" aria-hidden="true" />}
                                 {CC_PUO_CHIUDERE && (
-                                  <button type="button" className={`ga-chip-opt${passaA === "chiudi" || (SMO_DEMO === "chiusa" && sn.local_id === 1) ? " is-on" : ""}`} disabled={!canEditSelected}
+                                  <button type="button" className={`ga-chip-opt${passaA === "chiudi" ? " is-on" : ""}`} disabled={!canEditSelected}
                                     onClick={() => scegliPassa(passaA === "chiudi" ? "" : "chiudi")}>
                                     ✓ {segnalare || terzista ? "Segnala e chiudi l'anomalia" : "Chiudi l'anomalia"}
                                   </button>
@@ -3279,7 +3272,7 @@
                                 </select>
                               )}
                               <div className="ga-hint ga-passa__hint">
-                                {SMO_DEMO === "chiusa" && sn.local_id === 1 ? "SMO chiusa: «Chiudi l'anomalia» chiude anche AN-00002 (stessa SMO)." : SMO_DEMO && SMO_DEMO !== "b" && sn.local_id === 1 ? "Proposto da «Serve una SMO»: l'anomalia la segue l'esecutore finché la SMO non è chiusa; tu e la qualità vedete l'avanzamento." : passaA === "chiudi"
+                                {passaA === "chiudi"
                                   ? (segnalare || terzista ? "Registra la segnalazione come fatta e chiude l'anomalia al salvataggio." : "Chiude al salvataggio anche se mancano dei passi.")
                                   : !passaA ? "Nessuna scelta: decide la tabella «Chi ha in carico» di Configurazione (di solito la qualità)."
                                   : `${passaA === propostaPassaA(avanzamento) ? `Proposto da «${normalizeChoice(avanzamento)}». ` : ""}Riceve notifica e mail; la qualità vede il riepilogo.`}
@@ -3552,37 +3545,89 @@
             </div>
           )}
 
-          {SMO_DEMO === "b" && sn.local_id === 1 && (
-            <div className="ga-modal" role="dialog" aria-modal="true">
+          {/* Nuova SMO dall'anomalia */}
+          {smoModal && (
+            <div className="ga-modal" role="dialog" aria-modal="true" aria-labelledby="ga-smo-t">
               <div className="ga-modal__box" style={{ maxWidth: 760 }}>
-                <div className="ga-modal__title">Nuova SMO da {codiceAnomalia(sn.local_id)} · S/N {sn.sn}</div>
-                <SmoForm sn={sn} anomalie={anomalie} />
-                <div className="ga-modal__acts">
-                  <button type="button" className="ga-btn ga-btn--ghost-dark">Annulla</button>
-                  <button type="button" className="ga-btn ga-btn--outline">Salva come bozza</button>
-                  <button type="button" className="ga-btn ga-btn--accent">Firma ed emetti</button>
-                </div>
+                {smoModal.loading || !smoModal.dati ? <div className="ga-hint">Caricamento…</div> : (() => {
+                  const m = smoModal, d = m.dati, set = (campi) => setSmoModal({ ...m, ...campi, err: "" });
+                  const tip = (k) => m.tipologie.includes(k);
+                  return (
+                    <>
+                      <div className="ga-modal__title" id="ga-smo-t">Nuova SMO da {d.anomalia.codice}{d.anomalia.seriale ? ` · S/N ${d.anomalia.seriale}` : ""}</div>
+                      <div className="ga-hint">P/N <b>{d.pn}</b>{d.esponente ? ` · ESP ${d.esponente}` : ""}{d.denominazione ? ` · ${d.denominazione}` : ""} · OP <b>{d.op}</b>. Motivazione: il testo {m.anche.length ? "delle anomalie" : "dell'anomalia"}.</div>
+                      {d.smo_aperte_pn.length > 0 && (
+                        <div className="ga-note ga-note--warn">SMO già aperte sullo stesso P/N: {d.smo_aperte_pn.map((s, i) => <span key={s.numero}>{i ? " · " : ""}<a className="ga-link" href={s.url}>{s.numero}</a> ({s.stato.toLowerCase()})</span>)}</div>
+                      )}
+                      <div>
+                        <FieldLabel required>Cosa va modificato</FieldLabel>
+                        <div className="ga-passa">
+                          {SMO_TIPOLOGIE.map(([k, l]) => (
+                            <button key={k} type="button" className={`ga-chip-opt${tip(k) ? " is-on" : ""}`} disabled={m.busy}
+                              onClick={() => set({ tipologie: tip(k) ? m.tipologie.filter((x) => x !== k) : [...m.tipologie, k] })}>{tip(k) ? "✓ " : ""}{l}</button>
+                          ))}
+                        </div>
+                      </div>
+                      {tip("programma") && (
+                        <div className="ga-grid2">
+                          <label className="ga-field"><span>Programma</span>
+                            <input className="ga-input" list="ga-smo-prog" value={m.programma} disabled={m.busy} onChange={(e) => set({ programma: e.target.value })} />
+                            <datalist id="ga-smo-prog">{d.programmi.map((p) => <option key={p} value={p} />)}</datalist></label>
+                          <label className="ga-field"><span>Revisione attuale</span>
+                            <input className="ga-input" value={m.revisione_prima} disabled={m.busy} onChange={(e) => set({ revisione_prima: e.target.value })} /></label>
+                        </div>
+                      )}
+                      {tip("attrezzatura") && (
+                        <label className="ga-field"><span>Attrezzatura / utensili</span>
+                          <input className="ga-input" value={m.utensili} disabled={m.busy} placeholder="Es. AT-0123, alesatore T14" onChange={(e) => set({ utensili: e.target.value })} /></label>
+                      )}
+                      {tip("ciclo") && (
+                        <label className="ga-field"><span>Ciclo – n° fasi</span>
+                          <input className="ga-input" value={m.ciclo_fasi} disabled={m.busy} onChange={(e) => set({ ciclo_fasi: e.target.value })} /></label>
+                      )}
+                      <label className="ga-field"><span>Cosa cambiare</span>
+                        <textarea className="ga-input" rows={3} value={m.descrizione} disabled={m.busy} placeholder="Cosa modificare, nel dettaglio" onChange={(e) => set({ descrizione: e.target.value })} /></label>
+                      <div className="ga-grid2">
+                        <label className="ga-field"><span>Chi esegue</span>
+                          <select className="ga-input" value={m.esecutore} disabled={m.busy} onChange={(e) => set({ esecutore: e.target.value })}>
+                            <option value="">Nessuno: la prende chi è libero</option>
+                            {d.esecutori.map((u) => <option key={u.id} value={String(u.id)}>{u.nome}</option>)}
+                          </select></label>
+                        <div className="ga-field"><span>Priorità</span>
+                          <div className="ga-passa">
+                            {[["NORMALE", "Normale"], ["URGENTE", "Urgente"]].map(([k, l]) => (
+                              <button key={k} type="button" className={`ga-chip-opt${m.priorita === k ? " is-on" : ""}`} disabled={m.busy}
+                                onClick={() => set({ priorita: k })}>{l} · entro {d.scadenze[k]}</button>
+                            ))}
+                          </div></div>
+                      </div>
+                      <label className="ga-field"><span>Metodo di controllo</span>
+                        <input className="ga-input" value={m.metodo_controllo} disabled={m.busy} placeholder="Es. CMM sulla quota sui primi 3 pezzi dopo la modifica" onChange={(e) => set({ metodo_controllo: e.target.value })} /></label>
+                      {d.altre.length > 0 && (
+                        <div>
+                          <FieldLabel>Vale anche per le altre anomalie aperte dell'OP</FieldLabel>
+                          <div className="ga-flags">
+                            {d.altre.map((a) => (
+                              <FlagToggle key={a.id} label={`${a.codice}${a.seriale ? ` · S/N ${a.seriale}` : ""}`} hint={a.descrizione} disabled={m.busy}
+                                checked={m.anche.includes(a.id)} onChange={() => set({ anche: m.anche.includes(a.id) ? m.anche.filter((x) => x !== a.id) : [...m.anche, a.id] })} />
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      <div className="ga-hint">La SMO nasce in bozza; «Crea e firma» apre la scheda SMO per la firma con il tuo timbro, che la manda all'esecutore. Quando il CQU la chiude conforme, ti arriva l'avviso per chiudere l'anomalia.</div>
+                      {m.err && <div className="ga-note ga-note--warn">{m.err}</div>}
+                      <div className="ga-modal__acts">
+                        <button type="button" className="ga-btn ga-btn--ghost-dark" disabled={m.busy} onClick={() => setSmoModal(null)}>Annulla</button>
+                        <button type="button" className="ga-btn ga-btn--outline" disabled={m.busy} onClick={() => creaSmo(false)}>Salva in bozza</button>
+                        <button type="button" className="ga-btn ga-btn--accent" disabled={m.busy} onClick={() => creaSmo(true)}>{m.busy ? "Salvataggio…" : "Crea e firma"}</button>
+                      </div>
+                    </>
+                  );
+                })()}
               </div>
             </div>
           )}
-          {SMO_DEMO === "firma" && sn.local_id === 1 && (
-            <div className="ga-modal" role="dialog" aria-modal="true">
-              <div className="ga-modal__box">
-                <div className="ga-modal__title">Salvi la decisione ed emetti la SMO 2026-015?</div>
-                <div className="ga-carico"><span className="ga-carico__t">Redattore</span><span className="ga-carico__p"><b>BIANCHI MARCO</b> · Capocommessa · timbro CC-07 del Registro timbri</span></div>
-                <ul className="ga-hint" style={{ margin: 0, paddingLeft: 18 }}>
-                  <li>SMO 2026-015 · Programma DM3-0112-R0-2 · P/N PN-DEMO-4471 · OP OP-DEMO-2611</li>
-                  <li>Va a <b>FERRI LUCA</b> (CAM) entro il 14/12: notifica e mail</li>
-                  <li>AN-00001 e AN-00002 passano a «In attesa SMO»</li>
-                </ul>
-                <div className="ga-modal__acts">
-                  <button type="button" className="ga-btn ga-btn--ghost-dark">Annulla</button>
-                  <button type="button" className="ga-btn ga-btn--outline">Salva, SMO in bozza</button>
-                  <button type="button" className="ga-btn ga-btn--accent">Firma con il mio timbro ed emetti</button>
-                </div>
-              </div>
-            </div>
-          )}
+
           {/* Richiedi info aggiuntive (qualità) */}
           {infoModal && (
             <div className="ga-modal" role="dialog" aria-modal="true" aria-labelledby="ga-info-t">

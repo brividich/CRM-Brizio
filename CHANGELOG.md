@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Gestione anomalie → SMO: «＋ Crea SMO» dall'anomalia
+
+- Blocco «Capocommessa» dell'anomalia: «＋ Crea SMO» apre una finestra già compilata (P/N, OP, motivazione dal testo dell'anomalia) per scegliere tipologia, cosa cambiare, chi esegue, priorità, metodo di controllo e altre anomalie aperte dello stesso OP; la SMO nasce in bozza, «Crea e firma» porta alla firma con il timbro. Solo per chi ricopre un ruolo Redattore SMO e può modificare l'OP (`anomalie/static/anomalie/js/src/gestione_anomalie.jsx` + bundle, `anomalie/views.py`).
+- Riquadro delle SMO dell'anomalia con percorso Emessa/Eseguita/Verificata CQU ed etichetta nell'elenco; alla chiusura conforme del CQU si registra l'azione effettuata negli esiti e il capocommessa riceve la notifica «SMO chiusa: anomalia da chiudere» (l'anomalia non si chiude da sola) (`smo/anomalie_link.py`, `smo/services.py`, `core/notifiche_meta.py`).
+- Scheda SMO: riquadro «Nata da … anomalie» (testo solo a chi vede le anomalie dell'OP) e riga «Anomalie» nei collegamenti (`smo/templates/smo/dettaglio.html`, `smo/views.py`).
+- Nuova tabella `smo_smoanomalia` (migrazione `smo 0011`), API `smo:api_da_anomalia` (`smo/urls.py`, `smo/acl_bootstrap.py`); guide (`anomalie/guida.py`, `smo/guida.py`, Centro guide), `docs/moduli/smo.md`, `docs/moduli/anomalie.md`, `hub_tools/schema_db.py`; test `smo/tests_anomalie.py`.
+
 - `contatori/management/commands/sorveglianza_guardia.py`: docstring raw, niente più `SyntaxWarning: invalid escape sequence '\m'` all'avvio del comando di guardia.
 
 ### Anomalie: «Modifica OP» si salva anche con il numero proposto

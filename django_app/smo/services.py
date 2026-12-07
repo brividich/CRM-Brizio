@@ -294,6 +294,7 @@ def verifica(smo: SMO, user, *, conforme: bool, note: str = "", request=None) ->
         _attrezzatura(smo, "chiusa", user)
         avvisa([smo.redattore, smo.eseguita_da], "smo_chiusa", smo, f"{smo.numero} verificata e chiusa: P/N {smo.pn}",
                escludi=user)
+        transaction.on_commit(lambda: _anomalie_alla_chiusura(smo.pk))
     else:
         smo.esito_verifica = SMO.Esito.NON_CONFORME
         smo.n_respinte += 1
@@ -321,6 +322,16 @@ def annulla(smo: SMO, user, *, motivo: str, request=None) -> None:
     _audit(request, "smo_annullata", smo, motivo=motivo[:200])
     if era_emessa:
         _attrezzatura(smo, "annullata", user)
+
+
+def _anomalie_alla_chiusura(smo_id: int) -> None:
+    """Gestione anomalie: azione effettuata nelle anomalie collegate e avviso al capocommessa. Mai bloccante."""
+    try:
+        from .anomalie_link import alla_chiusura
+
+        alla_chiusura(smo_id)
+    except Exception:
+        logger.warning("SMO %s: anomalie collegate non aggiornate alla chiusura", smo_id, exc_info=True)
 
 
 def _attrezzatura(smo: SMO, passaggio: str, user, **kw) -> None:

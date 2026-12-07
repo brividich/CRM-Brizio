@@ -451,6 +451,17 @@ SEZIONI: list[dict] = [
                 "dell'OP è indicato con «· CAR dell'OP» e riceve comunque il riepilogo delle modifiche; le altre scelte "
                 "vengono dai capi reparto di Configurazione). Al salvataggio solo i CAR appena scelti ricevono la mail "
                 "«Segnala a CAR» con l'anomalia, la decisione e il link, più una notifica nel portale.",
+                "Se serve una modifica ad attrezzatura/utensili, programma o ciclo, «＋ Crea SMO» (accanto ai flag) apre la "
+                "finestra «Nuova SMO» già compilata con P/N, OP e il testo dell'anomalia come motivazione: scegli cosa va "
+                "modificato, cosa cambiare, chi esegue, la priorità (con la scadenza proposta), il metodo di controllo e, "
+                "se vale per altre anomalie aperte dello stesso OP, spuntale in «Vale anche per». «Salva in bozza» la lascia "
+                "da firmare; «Crea e firma» apre la scheda SMO per la firma con il tuo timbro, che la manda all'esecutore. "
+                "Il pulsante è attivo solo per chi ricopre un ruolo della casella Redattore (Impostazioni SMO).",
+                "Le SMO dell'anomalia compaiono nel blocco «Capocommessa» con numero, stato e percorso (Emessa, Eseguita, "
+                "Verificata CQU), e come etichetta nell'elenco. Quando il CQU la chiude conforme, negli esiti dell'anomalia "
+                "si registra da sola l'azione effettuata («Modifica … · SMO-…»), ricevi la notifica «SMO chiusa: anomalia "
+                "da chiudere» e compare «SMO chiusa conforme dal CQU: puoi chiudere l'anomalia». L'anomalia non si chiude "
+                "da sola: la chiudi tu con «Chiudi l'anomalia».",
                 "Se servono, carica documenti o foto in «Allegati della decisione» (trascina o «sfoglia»), anche la mail "
                 "salvata (.msg o .eml): restano separati dagli allegati della segnalazione e da quelli della qualità.",
                 "Scegli l'«Avanzamento» e, sotto, «Poi passa a»: un pulsante per chi prende l'anomalia dopo la tua "
