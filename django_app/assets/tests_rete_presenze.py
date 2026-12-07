@@ -555,3 +555,59 @@ class PrivacyReteAssetTests(TestCase):
         self.assertFalse(rp.vede_rete_asset(utente, pc))
         self.assertTrue(rp.vede_rete_asset(utente, cnc))
         self.assertTrue(rp.vede_rete_asset(_user("soc.super", superuser=True), pc))
+
+
+class PortaDichiarataTests(TestCase):
+    """Punto rete «A1.9» (prefisso del rack + porta) confrontato con la porta vista «Gi1/0/9» dello switch del rack."""
+
+    def setUp(self):
+        from assets.models import AssetEndpoint, RackRete
+
+        rack = RackRete.objects.create(codice="RK-SINT", nome="Rack sintetico", prefisso_porte="A1")
+        self.sw_asset = Asset.objects.create(name="Switch sintetico", asset_tag="SINT-SW-1", asset_type="HW", rack=rack)
+        self.sw = DispositivoSNMP.objects.create(nome="SW-DICH", host="10.99.0.6", categoria=DispositivoSNMP.Categoria.RETE,
+                                                 porte_totali=24, asset=self.sw_asset)
+        self.asset = Asset.objects.create(name="Telecamera sintetica", asset_tag="SINT-CAM-1", asset_type="CCTV")
+        self.ep = AssetEndpoint.objects.create(asset=self.asset, endpoint_name="Collegamento principale", mac=AXIS,
+                                               ip="10.99.23.1", vlan=23, switch_port="A1.9")
+        self.riga = _porta(self.sw, AXIS, "Gi1/0/9", vlan=23)
+        rp.aggiorna(ORA)
+
+    def _dich(self):
+        return rp.rete_asset(self.asset, ora=ORA)["dispositivi"][0]["dichiarata"]
+
+    def test_uguale_e_diversa(self):
+        self.assertEqual(self._dich()["esito"], "uguale")
+        MacPortaSwitch.objects.filter(pk=self.riga.pk).update(porta="Gi1/0/12")
+        rp.aggiorna(ORA + timedelta(minutes=15))
+        d = rp.rete_asset(self.asset, ora=ORA + timedelta(minutes=15))["dispositivi"][0]["dichiarata"]
+        self.assertEqual((d["esito"], d["come_punto"], d["annunciato"]), ("diversa", "A1.12", None))
+
+    def test_porta_verso_altri_switch_non_si_confronta(self):
+        self.assertIsNone(rp.confronta_dichiarata(self.ep, self.sw_asset, "SW-DICH", "Trk1"))
+        self.assertIsNone(rp.confronta_dichiarata(self.ep, self.sw_asset, "SW-SENZA-ASSET", "Gi1/0/9"))
+
+    def test_aggiorna_con_la_porta_vista_e_annuncio(self):
+        from assets.models import AssetFieldHistory
+        from assets.services import storico_asset
+
+        MacPortaSwitch.objects.filter(pk=self.riga.pk).update(porta="Gi1/0/12")
+        rp.aggiorna(ORA + timedelta(minutes=15))
+        self.client.force_login(_user("dich.admin", superuser=True))
+        url = reverse("assets:asset_rete_porta_vista", args=[self.asset.pk])
+        self.client.post(url, {"endpoint": self.ep.pk, "porta": "A1.99"})  # porta che non è quella vista: niente
+        self.ep.refresh_from_db()
+        self.assertEqual(self.ep.switch_port, "A1.9")
+        self.client.post(url, {"endpoint": self.ep.pk, "porta": "A1.12"})
+        self.ep.refresh_from_db()
+        self.assertEqual(self.ep.switch_port, "A1.12")
+        self.assertTrue(AssetFieldHistory.objects.filter(asset=self.asset, campo="endpoint.switch_port").exists())
+        # Spostamento annunciato: porta cambiata a mano prima che lo switch lo veda lì.
+        with storico_asset.traccia([self.asset.id], fonte=AssetFieldHistory.FONTE_FORM, dettaglio="prova"):
+            self.ep.switch_port = "A1.20"
+            self.ep.save(update_fields=["switch_port"])
+        d = rp.rete_asset(self.asset)["dispositivi"][0]["dichiarata"]
+        self.assertEqual(d["esito"], "diversa")
+        self.assertIsNotNone(d["annunciato"])
+        page = self.client.get(reverse("assets:asset_view", args=[self.asset.pk]))
+        self.assertContains(page, "Spostamento annunciato")

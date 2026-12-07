@@ -102,6 +102,9 @@ GUIDA = {
                       "o la più vista in 2 settimane), VLAN vista e dichiarata, presenza 7 giorni per macchine e telecamere (per PC e "
                       "portatili solo a chi vede il SOC) e gli spostamenti confermati da due letture (tenuti 2 anni, anche nello storico). "
                       "«Collega MAC» compare quando la tabella ARP degli switch vede l'IP di un punto rete senza MAC."),
+                ("p", "Porta del punto rete (es. A0.2.37) confrontata con quella vista: «Collegato dove dichiarato», «Non è dove "
+                      "dichiarato» con «Aggiorna con la porta vista», oppure «Spostamento annunciato» se l'hai cambiata a mano negli "
+                      "ultimi 3 giorni (per spostare: prima «Modifica rete», poi l'avviso diventa verde all'arrivo)."),
             ],
         },
         {

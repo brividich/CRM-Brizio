@@ -249,3 +249,36 @@ def asset_rete_collega_mac(request: HttpRequest, id: int) -> HttpResponse:
     log_action(request, "asset_rete_mac_collegato", "assets", {"asset": asset.id, "endpoint": ep.pk, "ip": ep.ip})
     messages.success(request, f"MAC {mac} collegato a «{ep.endpoint_name or ep.ip}». Da ora l'asset si vede negli switch.")
     return redirect(f"{reverse('assets:asset_view', args=[asset.id])}#asset-in-rete")
+
+
+@login_required
+@require_POST
+def asset_rete_porta_vista(request: HttpRequest, id: int) -> HttpResponse:
+    """«Aggiorna con la porta vista»: scrive sul punto rete la porta in cui gli switch vedono adesso l'asset.
+
+    Ricalcola il confronto al momento: se l'asset si è spostato di nuovo, o la porta non è più diversa, non scrive.
+    """
+    from core.audit import log_action
+
+    from .services.rete_presenze import rete_asset
+
+    asset = get_object_or_404(Asset, pk=id)
+    if not _can_edit(request, asset):
+        return HttpResponseForbidden("Non hai il permesso di modificare questo asset.")
+    endpoint_id, porta = request.POST.get("endpoint", ""), (request.POST.get("porta") or "").strip()
+    vista = rete_asset(asset) or {}
+    trovato = next((x["dichiarata"] for x in vista.get("dispositivi", []) if x.get("dichiarata")
+                    and str(x["dichiarata"]["endpoint"].pk) == endpoint_id and x["dichiarata"]["esito"] == "diversa"
+                    and x["dichiarata"]["come_punto"] == porta), None)
+    if trovato is None:
+        messages.error(request, "La porta vista è cambiata o coincide già con quella dichiarata. Ricarica la pagina.")
+        return redirect(f"{reverse('assets:asset_view', args=[asset.id])}#asset-in-rete")
+    ep = trovato["endpoint"]
+    prima = ep.switch_port
+    with storico_asset.traccia([asset.id], fonte=AssetFieldHistory.FONTE_FORM, utente=request.user,
+                               dettaglio="Porta aggiornata con quella vista dagli switch"):
+        ep.switch_port = porta
+        ep.save(update_fields=["switch_port"])
+    log_action(request, "asset_rete_porta_da_switch", "assets", {"asset": asset.id, "endpoint": ep.pk, "prima": prima, "dopo": porta})
+    messages.success(request, f"Porta del punto rete aggiornata: {prima or '—'} → {porta}.")
+    return redirect(f"{reverse('assets:asset_view', args=[asset.id])}#asset-in-rete")

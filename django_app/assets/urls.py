@@ -155,6 +155,7 @@ urlpatterns = [
     path("assets/edit/<int:id>/rete/", views_asset_rete.asset_rete_edit, name="asset_rete_edit"),
     path("assets/edit/<int:id>/rete/prefisso/", views_asset_rete.asset_rete_prefisso, name="asset_rete_prefisso"),
     path("assets/edit/<int:id>/rete/collega-mac/", views_asset_rete.asset_rete_collega_mac, name="asset_rete_collega_mac"),
+    path("assets/edit/<int:id>/rete/porta-vista/", views_asset_rete.asset_rete_porta_vista, name="asset_rete_porta_vista"),
     # Sotto il prefisso di modifica: stessi permessi di chi modifica l'asset.
     path("assets/edit/<int:id>/immagine/", views.asset_image_upload, name="asset_image_upload"),
     path("assets/assign/", views.assignment_set, name="asset_assign"),
@@ -410,7 +411,7 @@ urlpatterns = [
 _PAGINE_ASSET_PER_ID = {
     "asset_view", "asset_edit", "work_machine_edit", "chemical_edit", "asset_detail_export_xlsx",
     "asset_report_pdf", "asset_qr_label", "asset_qr_image", "asset_qr_panel", "asset_qr_public_link",
-    "asset_field_history", "asset_rete_edit", "asset_rete_prefisso", "asset_rete_collega_mac", "asset_image_upload",
+    "asset_field_history", "asset_rete_edit", "asset_rete_prefisso", "asset_rete_collega_mac", "asset_rete_porta_vista", "asset_image_upload",
     "asset_assign", "asset_calendar_json", "asset_document_folder_zip",
 }
 

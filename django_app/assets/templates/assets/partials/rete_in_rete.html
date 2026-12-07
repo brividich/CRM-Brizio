@@ -24,6 +24,19 @@
         <div><span class="af-it-label">VLAN</span><strong>{{ x.d.vlan|default:"—" }}</strong>
           <span>{% if x.vlan_diversa %}<b class="af-inrete-warn">Dichiarata {{ in_rete.vlan_dichiarate|join:", " }}</b>{% elif in_rete.vlan_dichiarate %}Come dichiarata nei punti rete{% else %}Nessuna VLAN dichiarata{% endif %}</span></div>
       </div>
+      {% with dc=x.dichiarata %}{% if dc %}
+      {% if dc.esito == "uguale" %}
+      <p class="af-inrete-esito is-ok">✓ Collegato dove dichiarato: punto rete «{{ dc.endpoint.endpoint_name|default:dc.endpoint.ip }}», porta {{ dc.dichiarata }} ({{ dc.switch_dichiarato }}).</p>
+      {% elif dc.annunciato %}
+      <p class="af-inrete-esito is-info">Spostamento annunciato il {{ dc.annunciato|date:"d/m H:i" }}: dichiarata la porta {{ dc.dichiarata }}, gli switch lo vedono ancora su {{ x.qui }}. Quando arriva lì questo avviso diventa verde.</p>
+      {% else %}
+      <form method="post" action="{% url 'assets:asset_rete_porta_vista' asset.id %}" class="af-inrete-esito is-warn">{% csrf_token %}
+        <input type="hidden" name="endpoint" value="{{ dc.endpoint.pk }}"><input type="hidden" name="porta" value="{{ dc.come_punto }}">
+        <span><strong>Non è dove dichiarato.</strong> Nel punto rete «{{ dc.endpoint.endpoint_name|default:dc.endpoint.ip }}» c'è la porta {{ dc.dichiarata }} ({{ dc.switch_dichiarato }}), gli switch lo vedono su {{ x.qui }}{% if dc.come_punto %} = {{ dc.come_punto }}{% endif %}.</span>
+        {% if rete_can_edit and dc.come_punto %}<button type="submit" class="btn btn-secondary btn-sm">Aggiorna con la porta vista</button>{% endif %}
+      </form>
+      {% endif %}
+      {% endif %}{% endwith %}
       {% if x.storico %}
       <div class="af-inrete-ore" role="table" aria-label="Presenza sugli switch negli ultimi 7 giorni, ora per ora dalle 6 alle 21">
         <div class="af-inrete-riga is-testa" role="row"><span role="columnheader"></span>{% for h in x.storico.ore %}<i role="columnheader">{% if forloop.first or h|divisibleby:3 %}{{ h }}{% endif %}</i>{% endfor %}</div>

@@ -1030,6 +1030,11 @@ def rete_asset(asset, *, presenza: bool = True, ora=None) -> dict | None:
     vlan_dichiarate = sorted({ep.vlan for ep in asset.endpoints.all() if ep.vlan})
     sorv = getattr(asset, "sorveglianza", None) if hasattr(asset, "sorveglianza") else None
     attesa_sorv = f"{sorv.switch.nome} {sorv.porta_switch}" if sorv and sorv.switch_id and sorv.porta_switch else ""
+    from .rete_switch import collegamenti
+
+    endpoints = [ep for ep in asset.endpoints.all()]
+    switch_dich = {k: c.switch for k, c in collegamenti(endpoints).items()}
+    con_porta = [ep for ep in endpoints if ep.switch_port]
     dispositivi = []
     for mac in macs:
         s = scheda_dispositivo(mac, ora)
@@ -1039,10 +1044,19 @@ def rete_asset(asset, *, presenza: bool = True, ora=None) -> dict | None:
         qui = f"{d['switch']} {d['porta']}" if d.get("switch") and d.get("porta") else ""
         abituale = posizione_abituale(mac, ora)
         attesa = attesa_sorv or (abituale["porta"] if abituale and abituale["giorni"] >= 3 else "")
+        # Punto rete di questo MAC (o l'unico con una porta): porta dichiarata nell'inventario.
+        ep = next((e for e in con_porta if (e.mac or "").lower() == mac), None) or (con_porta[0] if len(con_porta) == 1 else None)
+        dichiarata = None
+        if ep is not None and qui:
+            dichiarata = confronta_dichiarata(ep, switch_dich.get(ep.pk), d["switch"], d["porta"])
+            if dichiarata:
+                dichiarata["endpoint"] = ep
+                dichiarata["annunciato"] = annuncio_recente(ep, ora) if dichiarata["esito"] == "diversa" else None
         dispositivi.append({
             "mac": mac, "d": d, "qui": qui, "abituale": abituale,
             "attesa": attesa, "attesa_da": "sorveglianza" if attesa_sorv else ("abitudine" if attesa else ""),
             "fuori_posto": bool(qui and attesa and qui != attesa),
+            "dichiarata": dichiarata,
             "vlan_diversa": bool(d.get("vlan") is not None and vlan_dichiarate and d["vlan"] not in vlan_dichiarate),
             "in_attesa": mem.cambio_da if mem and mem.cambio_da else "",
             "storico": s["storico"] if presenza else None,
@@ -1050,3 +1064,69 @@ def rete_asset(asset, *, presenza: bool = True, ora=None) -> dict | None:
     spostamenti = list(SpostamentoRete.objects.filter(Q(asset=asset) | Q(mac__in=macs)).order_by("-confermato_il")[:8])
     return {"dispositivi": dispositivi, "proposte": proposte, "spostamenti": spostamenti, "vlan_dichiarate": vlan_dichiarate,
             "sorveglianza": sorv, "presenza": presenza}
+
+
+# --- Porta dichiarata nei punti rete ↔ porta vista dagli switch -------------------------------------
+
+GIORNI_ANNUNCIO = 3  # porta cambiata a mano da poco: «spostamento annunciato», non un allarme
+
+
+def _numeri_porta(porta: str) -> tuple[str, int] | None:
+    """(membro, numero) di una porta letta dallo switch: «Gi2/0/37» → ("2", 37), «1/19» → ("1", 19), «19» → ("", 19).
+    Le porte verso altri switch («Trk1») non si confrontano."""
+    import re
+
+    if not porta or porta.lower().startswith(("trk", "po", "port-channel", "lag")):
+        return None
+    numeri = re.findall(r"\d+", porta)
+    if not numeri:
+        return None
+    return (numeri[0] if len(numeri) >= 2 else ""), int(numeri[-1])
+
+
+def confronta_dichiarata(endpoint, switch_dich, switch_visto: str, porta_vista: str) -> dict | None:
+    """Confronta il punto rete (switch trovato da prefisso/membro e numero di porta) con switch e porta visti.
+
+    Esito ``uguale``/``diversa`` oppure None se non si può dire (porta dichiarata fuori convenzione, switch
+    visto senza asset collegato, porta verso altri switch). Torna anche la porta vista scritta come nei punti rete.
+    """
+    from contatori.models import DispositivoSNMP
+
+    from .rete_switch import prefisso_effettivo, scomponi_porta
+
+    parti = scomponi_porta(endpoint.switch_port or "")
+    vista = _numeri_porta(porta_vista)
+    disp = DispositivoSNMP.objects.filter(nome=switch_visto).select_related("asset", "asset__rack").first() if switch_visto else None
+    sw_visto = disp.asset if disp else None
+    if not parti or switch_dich is None or vista is None or sw_visto is None:
+        return None
+    _, membro_dich, numero_dich = parti
+    membro_dich = membro_dich or (switch_dich.switch_membro or "")
+    membro_visto, numero_visto = vista
+    stesso_switch = sw_visto.pk == switch_dich.pk or bool(
+        sw_visto.rack_id and sw_visto.rack_id == switch_dich.rack_id)  # stack: un solo apparato SNMP, più membri
+    stesso_membro = not membro_dich or not membro_visto or membro_dich == membro_visto
+    uguale = stesso_switch and numero_dich == numero_visto and stesso_membro
+    prefisso = prefisso_effettivo(sw_visto)
+    come_punto = ""
+    if prefisso:
+        come_punto = f"{prefisso}.{membro_visto}.{numero_visto}" if membro_visto and _stack(sw_visto) else f"{prefisso}.{numero_visto}"
+    return {"esito": "uguale" if uguale else "diversa", "dichiarata": endpoint.switch_port,
+            "switch_dichiarato": str(switch_dich.asset_tag or switch_dich.name), "come_punto": come_punto}
+
+
+def _stack(switch) -> bool:
+    """Lo switch fa parte di uno stack (porte con il membro: A0.2.37)?"""
+    from assets.models import Asset
+
+    return bool(switch.rack_id) and Asset.objects.filter(rack_id=switch.rack_id).exclude(switch_membro="").exists()
+
+
+def annuncio_recente(endpoint, ora=None):
+    """Quando la porta del punto rete è stata cambiata a mano negli ultimi giorni (spostamento annunciato), o None."""
+    from assets.models import AssetFieldHistory
+
+    ora = ora or timezone.now()
+    return (AssetFieldHistory.objects.filter(asset_id=endpoint.asset_id, endpoint_id=endpoint.pk, campo="endpoint.switch_port",
+                                             cambiato_il__gte=ora - timedelta(days=GIORNI_ANNUNCIO))
+            .exclude(fonte=AssetFieldHistory.FONTE_RETE).order_by("-cambiato_il").values_list("cambiato_il", flat=True).first())
