@@ -210,6 +210,7 @@ urlpatterns = [
         name="asset_qr_ticket_upload",
     ),
     path("assets/qr/pub/<str:public_qr_token>/", views.asset_qr_public_landing, name="asset_qr_public_landing"),
+    path("assets/qr/id/<int:pk>/", views.asset_qr_landing_id, name="asset_qr_landing_id"),
     path("assets/qr/<str:asset_tag>/", views.asset_qr_landing, name="asset_qr_landing"),
     path("assets/reports/", views.reports_dashboard, name="reports"),
     path("assets/reports/manage/", views.report_template_admin, name="report_template_admin"),

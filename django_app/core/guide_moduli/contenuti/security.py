@@ -99,13 +99,17 @@ GUIDA = {
                     "programmi e CVE e archivia lo storico del vecchio; chiude le proposte sullo stesso cambio e, in uno scambio di nomi, conferma anche "
                     "quella al contrario. «No, è lo stesso PC» non la ripropone.",
                     "Com'è avvenuta: PC nuovo installato da zero, disco del PC vecchio montato nel PC nuovo (programmi e CVE seguono il disco con le "
-                    "loro date; proposto quando Intune conosce il PC da prima della macchina nuova) o PC usato prima da un'altra persona (data della "
+                    "loro date) o PC usato prima da un'altra persona (data della "
                     "reinizializzazione, IDOR CN 02 §4.3). «Dismettilo» apre la dismissione del vecchio; il riquadro mostra la dotazione minima del PC "
-                    "nuovo (cifrato, WatchGuard EPDR, conforme in Intune, Windows supportato, nome standard, asset con seriale e assegnatario).",
-                    "Dispositivi › Ciclo di vita: dismissioni aperte con la checklist (Intune/Entra, account computer AD ed EPDR si spuntano da soli; "
-                    "cancellazione dei dati, riuso e smaltimento RAEE con formulario si registrano), PC riassegnati da reinizializzare, PC senza "
+                    "nuovo (cifrato, chiave BitLocker in Entra, WatchGuard EPDR, conforme in Intune, Windows supportato, nome standard, asset con "
+                    "seriale e assegnatario). La scelta proposta viene da dati certi quando ci sono: lo stesso dispositivo Intune che cambia seriale, "
+                    "o l'ID del dispositivo in Entra (cambia solo reinstallando Windows) uguale a quello del PC vecchio o di un altro asset; "
+                    "altrimenti è una stima (Intune registrato più di 14 giorni prima della macchina nuova).",
+                    "Dispositivi › Ciclo di vita: dismissioni aperte con la checklist (Intune, Entra, account computer AD ed EPDR si spuntano da soli; "
+                    "cancellazione dei dati, riuso e smaltimento RAEE con formulario si registrano; «Allega» aggiunge certificato di cancellazione, "
+                    "formulario RAEE, verbale o foto con l'impronta SHA-256, anche a dismissione chiusa), PC riassegnati da reinizializzare, PC senza "
                     "dotazione minima, «Assegna come in Intune» in blocco, persone con più PC, Intune fermi, dispositivi senza asset, PC in uso che "
-                    "nessuna fonte vede (o fuori rete per scelta), account computer AD inattivi, date di acquisto e garanzia da completare con dati "
+                    "nessuna fonte vede (o fuori rete per scelta), account computer AD e dispositivi Entra inattivi, date di acquisto e garanzia da completare con dati "
                     "certi; Registro sostituzioni e dismissioni in Excel o PDF.",
                 ]),
             ],
@@ -143,6 +147,9 @@ GUIDA = {
                     "clic = asset o Indirizzi IP), flusso SCAN/NEW/MOVE/DUP/LOST/VLAN e mappa VLAN a quadratini. Stessi dati delle tabelle. "
                     "La scelta vale anche per Macchine e IoT (schede per macchina con LED di stato) e VLAN (tabella Tipi per VLAN: bordo verde "
                     "= VLAN prevista, rosso = fuori posto; un riquadro per VLAN con composizione e fuori posto).",
+                    "«Esporta ▾»: PDF o Excel della pagina, «Come vedi ora» (con ricerca e numero cliccato) o «Tutto», generato al momento "
+                    "dall'ultima lettura (Excel su più fogli con grafici); invio pianificato da Centro report › Rete e VPN. "
+                    "PDF ed Excel della scheda asset mostrano switch, porta, VLAN e presenza 7 giorni.",
                     "Vista Tabelle con info grafiche: andamento 24 ore dei collegati, barre per tipo (colori fissi: PC blu, macchina arancione, "
                     "telecamera verde acqua…), riquadri con icona, stato delle macchine, porte occupate per switch. "
                     "In tutte e tre: Cerca (tasto /) per nome, MAC, IP, produttore o porta; clic su un numero per evidenziare solo quelli; "
@@ -572,7 +579,20 @@ GUIDA = {
                 "Apri la dismissione: accanto a ogni voce c'è cosa la blocca (es. «ancora in Intune: PC123»). Ritira il dispositivo in Intune/Entra, "
                 "disabilita l'account computer in AD, rimuovi il PC dalla console WatchGuard: alla lettura successiva (ogni ora) si spunta da sola.",
                 "L'account AD si controlla solo dopo la lettura «Account di Active Directory» (ogni 6 ore): prima usa «Fatto a mano».",
+                "La voce Entra conta solo dopo la lettura «Dispositivi e chiavi BitLocker di Entra»: se la pagina dice che manca il permesso "
+                "Device.Read.All, aggiungilo all'app Graph del portale con consenso amministratore, oppure usa «Fatto a mano».",
                 "Lo smaltimento RAEE chiede prima una cancellazione sicura o la distruzione: la sola reinstallazione vale solo per il riuso interno.",
+            ],
+        },
+        {
+            "sintomo": "«Chiave BitLocker salvata in Entra» sempre «?» o alert «PC cifrato senza chiave BitLocker in Entra»",
+            "perche": "«?»: l'elenco delle chiavi non è ancora letto o manca il permesso Graph BitlockerKey.ReadBasic.All, oppure Intune non dà "
+                      "l'ID Entra del PC. Alert: Intune vede il disco cifrato ma in Entra non c'è la chiave del disco di sistema.",
+            "fare": [
+                "Impostazioni › Letture automatiche › «Dispositivi e chiavi BitLocker di Entra»: l'esito dice quale permesso manca. Il permesso "
+                "legge solo l'elenco delle chiavi, mai il contenuto.",
+                "Per l'alert: sul PC, da amministratore, salva la chiave in Entra (es. BackupToAAD-BitLockerKeyProtector, o la policy BitLocker "
+                "di Intune con il salvataggio obbligatorio). Alla lettura successiva l'alert si chiude da solo.",
             ],
         },
         {

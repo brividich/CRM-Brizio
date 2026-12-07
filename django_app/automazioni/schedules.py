@@ -1021,6 +1021,17 @@ SCHEDULES: list[dict] = [
         "kwargs": {},
     },
     {
+        # SOC — Dispositivi di Entra ID ed elenco delle chiavi BitLocker salvate (mai il contenuto): dismissioni dei PC,
+        # dispositivi vecchi, PC cifrati senza chiave in Entra. Lettura «entra_dispositivi». Permessi Graph
+        # Device.Read.All e BitlockerKey.ReadBasic.All (senza, la lettura dice quale manca).
+        "name": "security_entra_dispositivi",
+        "func": "security.tasks.entra_dispositivi_task",
+        "schedule_type": "C",       # Schedule.CRON
+        "cron": "5 6,12,18 * * *",  # alle 6:05, 12:05 e 18:05, prima del giro dei PC delle 6:20
+        "repeats": -1,
+        "kwargs": {},
+    },
+    {
         # SOC — Registro identità: di chi è ogni account (AD, Microsoft 365, VPN, portale, badge) e controlli
         # (ex dipendenti con account in uso, fornitori senza contratto, VPN senza titolare). SOC › Persone › Account e titolari.
         "name": "security_identita",

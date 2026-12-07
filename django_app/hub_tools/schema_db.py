@@ -72,7 +72,7 @@ APP_INFO: dict[str, tuple[str, str, str]] = {
     "suggestion_corner": ("Qualità", "#65a30d", "Segnalazioni di miglioramento PDCA"),
     "report_conformita": ("Qualità", "#a16207", "Report per audit (rettifiche)"),
     "glossario_tecnico": ("Qualità", "#ca8a04", "Glossario tecnico"),
-    "security": ("Sicurezza informatica", "#b91c1c", "Security Center: PC sostituiti con lo stesso nome (security_sostituzionepc: proposta con prove seriale/MAC, conferma o scarto, tipo pc nuovo/disco spostato/riassegnato, esito); Ciclo di vita dei PC (security_destinopc: dismissioni con checklist Intune/AD/EPDR, cancellazione dati e RAEE; security_computerad: account computer di AD; security_improntapc: MAC e modello fotografati per asset; security_pcfuorirete: asset fuori rete per scelta); Registro identità (security_identitaaccount: account AD, M365, VPN, portale e badge con il titolare dipendente, fornitore o servizio); Persone (account Microsoft 365 in security_utentem365, gruppi mail e "
+    "security": ("Sicurezza informatica", "#b91c1c", "Security Center: PC sostituiti con lo stesso nome (security_sostituzionepc: proposta con prove seriale/MAC, conferma o scarto, tipo pc nuovo/disco spostato/riassegnato, esito); Ciclo di vita dei PC (security_destinopc: dismissioni con checklist Intune/AD/EPDR, cancellazione dati e RAEE; security_computerad: account computer di AD; security_improntapc: MAC e modello fotografati per asset; security_pcfuorirete: asset fuori rete per scelta; security_allegatodestino: prove allegate alle dismissioni con impronta SHA-256; security_dispositivoentra: dispositivi di Entra ID; security_chiavebitlocker: elenco delle chiavi BitLocker in Entra, senza contenuto); Registro identità (security_identitaaccount: account AD, M365, VPN, portale e badge con il titolare dipendente, fornitore o servizio); Persone (account Microsoft 365 in security_utentem365, gruppi mail e "
                  "Microsoft 365 in security_gruppom365 con membri in security_membrogruppom365 e storico di entrate/uscite in "
                  "security_modificagruppom365; MOD.177 «E-mail gruppi e liste distribuzione» con lo storico delle pubblicazioni su SharePoint in security_pubblicazionemod177); alert, eventi, vulnerabilità (termini di correzione e accettazioni "
                  "del rischio ISO 27001 8.8 in security_securityaccettazionerischio), incidenti, backup; ISO 27001: riesame "
@@ -243,7 +243,9 @@ CONNESSIONI_ESTERNE: list[dict] = [
                "proprietari con User.Read.All, AuditLog.Read.All e GroupMember.Read.All, tabelle security_utentem365 e security_gruppom365), Ruoli e permessi (scheda «Account Microsoft 365»), Centrale di comando (stato dei servizi Microsoft 365 con ServiceHealth.Read.All), Scadenzario (calendario Outlook «Scadenze "
                "NOVICROM HUB» delle persone che lo scelgono, Calendars.ReadWrite, tabella core_scadenzaoutlook), Licenze software (abbonamenti "
                "Microsoft 365 con Organization.Read.All e LicenseAssignment.Read.All), Asset IT (PC gestiti da Microsoft Intune con "
-               "DeviceManagementManagedDevices.Read.All, tabella assets_dispositivointune), "
+               "DeviceManagementManagedDevices.Read.All, tabella assets_dispositivointune, con azureADDeviceId e il seriale precedente), "
+               "Ciclo di vita dei PC (dispositivi di Entra ID con Device.Read.All, tabella security_dispositivoentra; elenco delle chiavi "
+               "BitLocker salvate in Entra, mai il contenuto, con BitlockerKey.ReadBasic.All, tabella security_chiavebitlocker), "
                "Automazioni (lettura risposte di approvazione), "
                "Audit sigillato (export mensile su SharePoint: SiteConfig audit_export_sp_drive_id / audit_export_sp_cartella).",
         "config": "GRAPH_TENANT_ID, GRAPH_CLIENT_ID, GRAPH_CLIENT_SECRET e gli ID delle liste (Setup Wizard → Microsoft Graph / SharePoint)",

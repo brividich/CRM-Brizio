@@ -118,6 +118,15 @@
     campo.addEventListener("input", function () { testo = campo.value; applica(); });
     campo.addEventListener("keydown", function (ev) { if (ev.key === "Escape") { azzera(); campo.blur(); } });
     pulisci.addEventListener("click", azzera);
+    // «Esporta › Come vedi ora»: il report usa lo stesso testo cercato e lo stesso numero cliccato.
+    document.addEventListener("click", function (ev) {
+      var a = ev.target.closest && ev.target.closest("[data-rete-esporta='filtrato']");
+      if (!a) return;
+      var url = new URL(a.getAttribute("href"), location.href);
+      if (testo.trim()) url.searchParams.set("q", testo.trim()); else url.searchParams.delete("q");
+      if (filtro) url.searchParams.set("stato", filtro); else url.searchParams.delete("stato");
+      a.setAttribute("href", url.pathname + url.search);
+    }, true);
     document.addEventListener("click", function (ev) {
       var b = ev.target.closest("[data-rete-filtro]");
       if (!b || b.disabled) return;

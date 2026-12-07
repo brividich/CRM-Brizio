@@ -18,6 +18,7 @@
     <a class="sec-chip{% if not senza_asset.intune and not senza_asset.watchguard and not senza_asset.soc %} is-empty{% endif %}" href="#senza-asset">Senza asset <strong>{{ n_senza_asset }}</strong></a>
     <a class="sec-chip{% if not fantasmi %} is-empty{% endif %}" href="#fantasmi">In uso ma invisibili <strong>{{ fantasmi|length }}</strong></a>
     <a class="sec-chip{% if not ad_inattivi %} is-empty{% endif %}" href="#ad">Account computer inattivi <strong>{{ ad_inattivi|length }}</strong></a>
+    <a class="sec-chip{% if not entra_inattivi %} is-empty{% endif %}" href="#entra">Dispositivi Entra inattivi <strong>{{ entra_inattivi|length }}</strong></a>
     <a class="sec-chip{% if not date_mancanti %} is-empty{% endif %}" href="#date">Acquisto/garanzia da completare <strong>{{ date_mancanti|length }}</strong></a>
   </div>
   <form class="sec-filter-bar" method="get" aria-label="Registro sostituzioni e dismissioni">
@@ -30,7 +31,7 @@
 </section>
 
 <section class="sec-panel" id="dismissioni" style="margin-top:12px">
-  <div class="sec-section-head"><h2>Dismissioni aperte</h2><span class="sec-small sec-muted">IDOR CN 02 §4: dati cancellati o supporto distrutto, poi riuso previa reinizializzazione o RAEE. Intune, AD e EPDR si spuntano da soli.</span></div>
+  <div class="sec-section-head"><h2>Dismissioni aperte</h2><span class="sec-small sec-muted">IDOR CN 02 §4: dati cancellati o supporto distrutto, poi riuso previa reinizializzazione o RAEE. Intune, Entra, AD e EPDR si spuntano da soli. Allega il certificato di cancellazione e il formulario RAEE: resta l'impronta del file.</span></div>
   {% for d in destini %}
     <details class="cv-destino"{% if forloop.first %} open{% endif %}>
       <summary><strong>{{ d.descrizione }}</strong> <span class="sec-badge {% if d.stato == 'in_attesa' %}warning{% else %}medium{% endif %}">{{ d.get_stato_display }}</span>
@@ -38,7 +39,7 @@
       <ul class="cv-check">
         {% for v in d.voci %}
           <li class="{% if v.fatto or v.non_serve %}is-ok{% else %}is-ko{% endif %}"><span aria-hidden="true">{% if v.fatto or v.non_serve %}✓{% else %}○{% endif %}</span> {{ v.etichetta }}
-            <span class="sec-small sec-muted">{% if v.non_serve %}non serve: {{ v.nota }}{% elif v.nota %}{{ v.nota }}{% endif %}{% if v.fatto and not v.auto %} · a mano da {{ v.da }}{% endif %}{% if v.fatto and v.il %} · {{ v.il }}{% endif %}</span>
+            <span class="sec-small sec-muted">{% if v.non_serve %}non serve: {{ v.nota }}{% elif v.nota %}{{ v.nota }}{% elif v.codice == "entra" and entra.dispositivi is not True %}non conta finché i dispositivi di Entra non sono letti{% endif %}{% if v.fatto and not v.auto %} · a mano da {{ v.da }}{% endif %}{% if v.fatto and v.il %} · {{ v.il }}{% endif %}</span>
             {% if can_manage and not v.fatto and not v.non_serve %}<form method="post" class="cv-inline">{% csrf_token %}<input type="hidden" name="azione" value="destino_spunta"><input type="hidden" name="id" value="{{ d.pk }}"><input type="hidden" name="voce" value="{{ v.codice }}"><input type="text" name="nota" placeholder="come (facoltativo)" aria-label="Come è stato fatto"><button class="sec-button sec-small" type="submit">Fatto a mano</button></form>{% endif %}
           </li>
         {% endfor %}
@@ -62,6 +63,7 @@
         {% endif %}
       </div>
       {% endif %}
+      {% include "security/partials/cv_allegati.html" %}
       {% if d.note %}<p class="sec-small sec-muted" style="white-space:pre-line">{{ d.note }}</p>{% endif %}
     </details>
   {% empty %}
@@ -69,8 +71,8 @@
   {% endfor %}
   {% if destini_chiusi %}
     <details style="margin-top:8px"><summary class="sec-small">Ultime {{ destini_chiusi|length }} chiuse</summary>
-      <table class="sec-table"><thead><tr><th>Cosa</th><th>Esito</th><th>Dati</th><th>RAEE</th><th>Chiusa</th></tr></thead><tbody>
-      {% for d in destini_chiusi %}<tr><td>{{ d.descrizione }}</td><td>{{ d.get_stato_display }}</td><td>{% if d.cancellato_il %}{{ d.get_metodo_display }} · {{ d.cancellato_il|date:"d/m/Y" }}{% else %}non serve{% endif %}</td><td>{{ d.raee_formulario|default:"—" }}</td><td>{{ d.chiuso_il|date:"d/m/Y" }}</td></tr>{% endfor %}
+      <table class="sec-table"><thead><tr><th>Cosa</th><th>Esito</th><th>Dati</th><th>RAEE</th><th>Chiusa</th><th>Prove</th></tr></thead><tbody>
+      {% for d in destini_chiusi %}<tr><td>{{ d.descrizione }}</td><td>{{ d.get_stato_display }}</td><td>{% if d.cancellato_il %}{{ d.get_metodo_display }} · {{ d.cancellato_il|date:"d/m/Y" }}{% else %}non serve{% endif %}</td><td>{{ d.raee_formulario|default:"—" }}</td><td>{{ d.chiuso_il|date:"d/m/Y" }}</td><td>{% include "security/partials/cv_allegati.html" %}</td></tr>{% endfor %}
       </tbody></table></details>
   {% endif %}
 </section>
@@ -92,6 +94,8 @@
 
 <section class="sec-panel" id="dotazione" style="margin-top:12px">
   <div class="sec-section-head"><h2>PC senza dotazione minima</h2><span class="sec-small sec-muted">IDOR CN 02 §5 e MT CN 279 §7.1. Solo PC e portatili (gestiti da Intune o registrati come tali); i controlli che non si possono verificare non contano.</span></div>
+  {% if entra.chiavi is False %}<p class="cv-avviso">La chiave BitLocker in Entra non si controlla: manca il permesso Graph <code>{{ entra.permesso_chiavi }}</code> (applicazione, con consenso amministratore). Legge solo l'elenco delle chiavi, mai il contenuto.</p>
+  {% elif entra.chiavi is None %}<p class="sec-small sec-muted">La chiave BitLocker in Entra si controlla dopo la prima lettura «Dispositivi e chiavi BitLocker di Entra».</p>{% endif %}
   {% if dotazione %}
   <div class="sec-table-wrap"><table class="sec-table"><thead><tr><th>PC</th><th>Utente</th><th>Cosa manca</th></tr></thead><tbody>
   {% for x in dotazione %}
@@ -163,6 +167,17 @@
   {% for c in ad_inattivi %}<tr><td>{{ c.nome_display|default:c.nome }}</td><td>{{ c.sistema|default:"—" }}</td><td>{{ c.ultimo_accesso|date:"d/m/Y" }}</td></tr>{% endfor %}
   </tbody></table>
   {% else %}<p class="sec-empty">Nessun account computer inattivo.</p>{% endif %}
+</section>
+
+<section class="sec-panel" id="entra" style="margin-top:12px">
+  <div class="sec-section-head"><h2>Dispositivi di Entra ID inattivi</h2><span class="sec-small sec-muted">Abilitati ma senza accessi da oltre {{ entra_inattivo_giorni }} giorni: da disabilitare in Entra se il PC non c'è più.</span></div>
+  {% if entra.dispositivi is False %}<p class="cv-avviso">Dispositivi di Entra non letti: manca il permesso Graph <code>{{ entra.permesso_dispositivi }}</code> (applicazione, con consenso amministratore). Finché manca, la voce «Entra» delle dismissioni non conta.</p>
+  {% elif entra.dispositivi is None %}<p class="sec-empty">Dispositivi non ancora letti: arrivano con la lettura «Dispositivi e chiavi BitLocker di Entra» (alle 6:05, 12:05 e 18:05).</p>
+  {% elif entra_inattivi %}
+  <table class="sec-table"><thead><tr><th>Dispositivo</th><th>Sistema</th><th>Tipo</th><th>Ultimo accesso</th></tr></thead><tbody>
+  {% for e in entra_inattivi %}<tr><td>{{ e.nome|default:e.device_id }}</td><td>{{ e.sistema|default:"—" }} {{ e.versione_sistema }}</td><td>{{ e.tipo_join|default:"—" }}</td><td>{{ e.ultimo_accesso|date:"d/m/Y" }}</td></tr>{% endfor %}
+  </tbody></table>
+  {% else %}<p class="sec-empty">Nessun dispositivo di Entra inattivo.</p>{% endif %}
 </section>
 
 <section class="sec-panel" id="date" style="margin-top:12px">

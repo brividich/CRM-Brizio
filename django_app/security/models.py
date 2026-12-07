@@ -2785,7 +2785,8 @@ class DestinoPc(models.Model):
         (METODO_REINSTALLAZIONE, "Reinstallazione completa con formattazione (solo riuso interno)"),
     ]
     CHECKLIST = [
-        ("intune", "Ritirato da Intune ed Entra ID"),
+        ("intune", "Ritirato da Intune"),
+        ("entra", "Dispositivo di Entra ID disabilitato o rimosso"),
         ("ad", "Account computer di Active Directory disabilitato o rimosso"),
         ("epdr", "Licenza WatchGuard EPDR liberata"),
     ]
@@ -2862,6 +2863,8 @@ class ImprontaPc(models.Model):
     macs = models.JSONField(default=list, blank=True)
     modello = models.CharField(max_length=120, blank=True, default="")
     seriale = models.CharField(max_length=120, blank=True, default="")
+    entra_device_id = models.CharField(max_length=64, blank=True, default="",
+                                       help_text="ID Entra dell'installazione di Windows di allora (azureADDeviceId).")
     rilevata_il = models.DateTimeField(default=timezone.now)
     origine = models.CharField(max_length=40, blank=True, default="", help_text="prima lettura | conferma sostituzione")
 
@@ -2869,3 +2872,89 @@ class ImprontaPc(models.Model):
         verbose_name = "Impronta hardware di un PC"
         verbose_name_plural = "Impronte hardware dei PC"
 
+
+class DispositivoEntra(models.Model):
+    """Dispositivo registrato in Microsoft Entra ID (Graph ``/devices``, permesso ``Device.Read.All``).
+
+    Fotografia della lettura «Dispositivi e chiavi BitLocker di Entra»: abilitato, ultimo accesso, tipo di join.
+    Serve alla checklist delle dismissioni (voce «Entra») e alla lista dei dispositivi vecchi da disabilitare.
+    """
+
+    device_id = models.CharField(max_length=64, unique=True, help_text="deviceId: lo stesso di azureADDeviceId in Intune.")
+    nome = models.CharField(max_length=200, blank=True, default="")
+    abilitato = models.BooleanField(default=True)
+    ultimo_accesso = models.DateTimeField(null=True, blank=True)
+    tipo_join = models.CharField(max_length=30, blank=True, default="", help_text="AzureAd | ServerAd (ibrido) | Workplace")
+    sistema = models.CharField(max_length=60, blank=True, default="")
+    versione_sistema = models.CharField(max_length=60, blank=True, default="")
+    registrato_il = models.DateTimeField(null=True, blank=True)
+    visto_il = models.DateTimeField(default=timezone.now)
+    sparito_il = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["nome"]
+        verbose_name = "Dispositivo Entra ID"
+        verbose_name_plural = "Dispositivi Entra ID"
+
+    def __str__(self):
+        return self.nome or self.device_id
+
+
+class ChiaveBitLocker(models.Model):
+    """Chiave di ripristino BitLocker salvata in Entra ID: solo l'elenco (id, dispositivo, volume, data).
+
+    Il contenuto della chiave non si legge né si salva mai (permesso ``BitlockerKey.ReadBasic.All``).
+    """
+
+    chiave_id = models.CharField(max_length=64, unique=True)
+    device_id = models.CharField(max_length=64, blank=True, default="", db_index=True)
+    volume = models.CharField(max_length=40, blank=True, default="", help_text="operatingSystemVolume | fixedDataVolume | removableDataVolume")
+    creata_il = models.DateTimeField(null=True, blank=True)
+    visto_il = models.DateTimeField(default=timezone.now)
+    sparita_il = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Chiave BitLocker in Entra (solo elenco)"
+        verbose_name_plural = "Chiavi BitLocker in Entra (solo elenco)"
+
+    VOLUME_SISTEMA = "operatingSystemVolume"
+
+
+def _percorso_allegato_destino(instance, filename):
+    return f"security/dismissioni/{timezone.localdate():%Y}/{filename}"
+
+
+class AllegatoDestino(models.Model):
+    """Prova allegata a una dismissione (certificato di cancellazione, formulario RAEE…) con la sua impronta SHA-256:
+    il file conservato si può confrontare con quello caricato (IDOR CN 02 §4, ISO 27001 A.7.14)."""
+
+    CERTIFICATO = "certificato"
+    FORMULARIO = "formulario"
+    VERBALE = "verbale"
+    FOTO = "foto"
+    ALTRO = "altro"
+    TIPI = [
+        (CERTIFICATO, "Certificato di cancellazione dei dati"),
+        (FORMULARIO, "Formulario RAEE"),
+        (VERBALE, "Verbale di distruzione o di consegna"),
+        (FOTO, "Foto del supporto distrutto"),
+        (ALTRO, "Altro"),
+    ]
+
+    destino = models.ForeignKey(DestinoPc, on_delete=models.CASCADE, related_name="allegati")
+    tipo = models.CharField(max_length=12, choices=TIPI, default=CERTIFICATO)
+    file = models.FileField(upload_to=_percorso_allegato_destino, max_length=500,
+                            storage=PrivateAttachmentStorage(download_hint="Scarica da SOC › Dispositivi › Ciclo di vita."))
+    nome_originale = models.CharField(max_length=255)
+    sha256 = models.CharField(max_length=64)
+    dimensione = models.PositiveIntegerField(default=0)
+    caricato_il = models.DateTimeField(default=timezone.now)
+    caricato_da = models.CharField(max_length=150, blank=True, default="")
+
+    class Meta:
+        ordering = ["caricato_il"]
+        verbose_name = "Allegato di una dismissione"
+        verbose_name_plural = "Allegati delle dismissioni"
+
+    def __str__(self):
+        return f"{self.get_tipo_display()}: {self.nome_originale}"

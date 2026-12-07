@@ -177,6 +177,8 @@ IGNORED_FIELDS: dict[str, frozenset[str]] = {
     # Ciclo di vita dei PC (security.services.ciclo_vita_pc): account computer AD riletti ogni 6 ore.
     "security.computerad": frozenset({"visto_il", "ultimo_accesso"}),
     "security.improntapc": frozenset(),
+    "security.dispositivoentra": frozenset({"visto_il", "ultimo_accesso"}),
+    "security.chiavebitlocker": frozenset({"visto_il"}),
     "security.watchguardtaskesito": frozenset({"letto_il"}),
     "security.watchguardtask": frozenset({"letto_il"}),
     "assets.indirizzorete": frozenset({"ultima_vista"}),

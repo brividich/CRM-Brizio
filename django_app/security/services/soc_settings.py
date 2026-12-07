@@ -422,6 +422,9 @@ SECTIONS = [
                    "Il PC si sincronizza con Intune ma l'antivirus non lo vede."),
             Option("ciclo_vita.alert.non_cifrato", False, "PC con il disco non cifrato (BitLocker)",
                    "Secondo Intune. Spento di serie: Intune segnala anche dischi secondari e PC in cifratura."),
+            Option("ciclo_vita.alert.senza_chiave", True, "PC cifrato senza chiave BitLocker in Entra",
+                   "Intune lo vede cifrato ma in Entra non c'è la chiave di ripristino del disco di sistema: se il disco passa "
+                   "su un'altra macchina o cambia la scheda madre, i dati sono persi. Serve il permesso BitlockerKey.ReadBasic.All."),
             Option("ciclo_vita.alert.sistema_fuori", True, "PC con Windows fuori supporto",
                    "La versione di Windows non riceve più aggiornamenti di sicurezza."),
             Option("ciclo_vita.alert.dismissione_ferma", True, "Dismissione ferma",

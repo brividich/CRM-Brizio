@@ -30,6 +30,7 @@ EVENT_TYPE = "pc_ciclo_vita"
 SOURCE_NAME = "Ciclo di vita dei PC"
 INTUNE_FERMO_LUNGO_GIORNI = 90
 AD_INATTIVO_GIORNI = 90
+INATTIVO_ENTRA_GIORNI = 90
 # Nomi dati da Windows o dall'installazione, non dalla regola aziendale.
 NOME_NON_STANDARD = re.compile(r"^(desktop|laptop|notebook|win|minint|new-?pc|pc-?nuovo|user-?pc|computer)([-_]|\d|$)", re.I)
 
@@ -37,6 +38,7 @@ ALERT_CONTROLLI = {
     # codice → (interruttore, titolo, severità)
     "senza_epdr": ("ciclo_vita.alert.senza_epdr", "PC senza antivirus WatchGuard EPDR", "high"),
     "non_cifrato": ("ciclo_vita.alert.non_cifrato", "PC con il disco non cifrato", "medium"),
+    "senza_chiave": ("ciclo_vita.alert.senza_chiave", "PC cifrato senza chiave BitLocker in Entra", "high"),
     "sistema_fuori": ("ciclo_vita.alert.sistema_fuori", "PC con Windows fuori supporto", "high"),
     "dismissione_ferma": ("ciclo_vita.alert.dismissione_ferma", "Dismissione di un PC ferma", "medium"),
 }
@@ -58,8 +60,33 @@ def _voce(codice, etichetta, ok, testo="") -> dict:
     return {"codice": codice, "etichetta": etichetta, "ok": ok, "testo": testo}
 
 
-def dotazione(r: dict) -> list[dict]:
-    """Controlli di dotazione minima su una riga di ``pc_copertura.righe``: ok True/False, None = non si sa."""
+def chiavi_bitlocker():
+    """ID Entra dei dispositivi con la chiave del disco di sistema in Entra; None se l'elenco non è mai stato letto."""
+    from .entra_dispositivi import chiavi_lette, device_con_chiave_sistema
+
+    return device_con_chiave_sistema() if chiavi_lette() else None
+
+
+_DA_LEGGERE = object()
+
+
+def voce_chiave(d, chiavi) -> dict | None:
+    """«Chiave BitLocker salvata in Entra» per un PC che Intune vede cifrato; None se il controllo non si applica."""
+    if d is None or d.cifrato is not True:
+        return None
+    etichetta = "Chiave BitLocker salvata in Entra"
+    if chiavi is None:
+        return _voce("chiave", etichetta, None, "elenco delle chiavi non letto (permesso Graph BitlockerKey.ReadBasic.All)")
+    if not d.entra_device_id:
+        return _voce("chiave", etichetta, None, "Intune non dà l'ID Entra del dispositivo")
+    if d.entra_device_id in chiavi:
+        return _voce("chiave", etichetta, True)
+    return _voce("chiave", etichetta, False, "nessuna chiave del disco di sistema in Entra: se il disco cambia macchina i dati sono persi")
+
+
+def dotazione(r: dict, chiavi=_DA_LEGGERE) -> list[dict]:
+    """Controlli di dotazione minima su una riga di ``pc_copertura.righe``: ok True/False, None = non si sa.
+    ``chiavi``: risultato di ``chiavi_bitlocker()``, da passare quando si controllano molti PC."""
     d, asset = r.get("intune"), r.get("asset")
     voci = []
     if d is None:
@@ -67,6 +94,9 @@ def dotazione(r: dict) -> list[dict]:
     else:
         voci.append(_voce("cifrato", "Disco cifrato (BitLocker)", d.cifrato if d.cifrato is not None else None,
                           {True: "", False: "Intune lo vede non cifrato", None: "Intune non lo dice"}[d.cifrato]))
+        v = voce_chiave(d, chiavi_bitlocker() if chiavi is _DA_LEGGERE else chiavi)
+        if v is not None:
+            voci.append(v)
     voci.append(_voce("epdr", "Antivirus WatchGuard EPDR", bool(r.get("watchguard")),
                       "" if r.get("watchguard") else "WatchGuard non lo vede"))
     if d is None:
@@ -153,8 +183,9 @@ def _nomi_del_pc(d) -> set[str]:
 def aggiorna(d, ora=None) -> bool:
     """Rilegge la checklist dalle fonti e chiude la dismissione se è completa. True se è cambiato qualcosa."""
     from assets.models import DispositivoIntune
-    from security.models import ComputerAD, WatchGuardDispositivo
+    from security.models import ComputerAD, DispositivoEntra, WatchGuardDispositivo
 
+    from .entra_dispositivi import dispositivi_letti
     from .sostituzione_pc import _seriale, intune_attivo
 
     if d.chiuso_il is not None:
@@ -178,6 +209,13 @@ def aggiorna(d, ora=None) -> bool:
                   if intune_attivo(x, ora) and ((d.asset_id and x.asset_id == d.asset_id) or _seriale(x.seriale) in seriali
                                                 or norm(x.nome) in nomi)]
         auto("intune", not attivi, f"ancora in Intune: {', '.join(sorted(x.nome for x in attivi))}" if attivi else "non più in Intune")
+        if dispositivi_letti():
+            ids = {x.entra_device_id for x in DispositivoIntune.objects.exclude(entra_device_id="")
+                   if (d.asset_id and x.asset_id == d.asset_id) or _seriale(x.seriale) in seriali or norm(x.nome) in nomi}
+            entra = [e for e in DispositivoEntra.objects.filter(abilitato=True, sparito_il__isnull=True)
+                     if e.device_id in ids or norm(e.nome) in nomi]
+            auto("entra", not entra, f"ancora abilitato in Entra: {', '.join(sorted(e.nome for e in entra))}" if entra
+                 else "nessun dispositivo abilitato in Entra")
         if ComputerAD.objects.exists():
             abil = list(ComputerAD.objects.filter(nome__in=nomi, abilitato=True, sparito_il__isnull=True).values_list("nome_display", flat=True))
             auto("ad", not abil, f"account abilitato: {', '.join(abil)}" if abil else "nessun account computer abilitato")
@@ -195,14 +233,21 @@ def aggiorna(d, ora=None) -> bool:
     return cambiato
 
 
-def mancanti(d) -> list[str]:
-    """Cosa manca per chiudere la dismissione (vuoto = completa)."""
+def mancanti(d, entra_letto: bool | None = None) -> list[str]:
+    """Cosa manca per chiudere la dismissione (vuoto = completa). La voce «Entra» conta solo se i dispositivi di Entra
+    sono stati letti almeno una volta: senza il permesso Graph non deve bloccare le dismissioni."""
     from security.models import DestinoPc as D
 
+    from .entra_dispositivi import dispositivi_letti
+
+    if entra_letto is None:
+        entra_letto = dispositivi_letti()
     out = []
     voci = dict(D.CHECKLIST, dati="Dati cancellati o supporto distrutto")
     for k, etichetta in voci.items():
         v = (d.checklist or {}).get(k) or {}
+        if k == "entra" and not entra_letto and not v.get("fatto"):
+            continue
         if k == "dati":
             if not (v.get("non_serve") or v.get("fatto") or d.cancellato_il):
                 out.append(etichetta)
@@ -291,6 +336,37 @@ def registra(d, azione: str, valori: dict, utente: str = "") -> str:
     if d.chiuso_il:
         msg += " Dismissione completa: chiusa."
     return msg
+
+
+ALLEGATO_ESTENSIONI = {".pdf", ".png", ".jpg", ".jpeg"}
+ALLEGATO_MAX_BYTES = 15 * 1024 * 1024
+
+
+def allega(d, file, tipo: str, utente: str = ""):
+    """Prova allegata a una dismissione, anche già chiusa (il formulario RAEE torna dopo settimane), con l'impronta
+    SHA-256 del contenuto. Il file va già validato (estensione, tipo vero, dimensione) da chi lo riceve."""
+    import hashlib
+    import os
+
+    from django.core.files.base import ContentFile
+
+    from security.models import AllegatoDestino as A
+
+    if tipo not in dict(A.TIPI):
+        raise ValueError("Scegli che cos'è il file allegato.")
+    file.seek(0)
+    contenuto = file.read()
+    if not contenuto:
+        raise ValueError("Il file è vuoto.")
+    sha = hashlib.sha256(contenuto).hexdigest()
+    if A.objects.filter(destino=d, sha256=sha).exists():
+        raise ValueError("Questo file è già allegato alla dismissione.")
+    originale = os.path.basename(str(getattr(file, "name", "") or "allegato"))[:255]
+    estensione = os.path.splitext(originale)[1].lower()
+    a = A(destino=d, tipo=tipo, nome_originale=originale, sha256=sha, dimensione=len(contenuto), caricato_da=(utente or "")[:150])
+    a.file.save(f"dismissione{d.pk}_{tipo}_{sha[:16]}{estensione}", ContentFile(contenuto), save=False)
+    a.save()
+    return a
 
 
 def apri_a_mano(asset, *, stato: str, utente: str = "") -> object:
@@ -398,12 +474,18 @@ def quadro(ora=None) -> dict:
     righe = pc_copertura.righe(proposte=False)
     out: dict = {}
 
-    destini = list(DestinoPc.objects.filter(chiuso_il__isnull=True).select_related("asset", "sostituzione"))
+    from .entra_dispositivi import stato_permessi
+
+    out["entra"] = stato_permessi()
+    chiavi = chiavi_bitlocker()
+    destini = list(DestinoPc.objects.filter(chiuso_il__isnull=True).select_related("asset", "sostituzione")
+                   .prefetch_related("allegati"))
     for d in destini:
-        d.mancano = mancanti(d)
+        d.mancano = mancanti(d, entra_letto=out["entra"]["dispositivi"] is True)
         d.voci = [{"codice": k, "etichetta": e, **((d.checklist or {}).get(k) or {})} for k, e in DestinoPc.CHECKLIST]
     out["destini"] = destini
-    out["destini_chiusi"] = list(DestinoPc.objects.filter(chiuso_il__isnull=False).select_related("asset").order_by("-chiuso_il")[:20])
+    out["destini_chiusi"] = list(DestinoPc.objects.filter(chiuso_il__isnull=False).select_related("asset")
+                                 .prefetch_related("allegati").order_by("-chiuso_il")[:20])
 
     riass = []
     for s in SostituzionePc.objects.filter(stato=SostituzionePc.CONFERMATA, tipo=SostituzionePc.TIPO_RIASSEGNATO,
@@ -418,7 +500,7 @@ def quadro(ora=None) -> dict:
     for r in righe:
         if not (r["intune"] or (r["asset"] and r["asset"].asset_type in tipi)):
             continue
-        ko = [v for v in dotazione(r) if v["ok"] is False]
+        ko = [v for v in dotazione(r, chiavi) if v["ok"] is False]
         if ko:
             dot.append({"r": r, "ko": ko})
     out["dotazione"] = dot
@@ -471,6 +553,11 @@ def quadro(ora=None) -> dict:
     out["ad_inattivi"] = list(ComputerAD.objects.filter(abilitato=True, sparito_il__isnull=True, ultimo_accesso__lt=limite_ad)
                               .order_by("ultimo_accesso"))
 
+    from security.models import DispositivoEntra
+
+    out["entra_inattivi"] = list(DispositivoEntra.objects.filter(abilitato=True, sparito_il__isnull=True,
+                                                                 ultimo_accesso__lt=ora - timedelta(days=INATTIVO_ENTRA_GIORNI))
+                                 .order_by("ultimo_accesso"))
     out["date_mancanti"] = list(Asset.objects.filter(status=Asset.STATUS_IN_USE, asset_type__in=tipi)
                                 .filter(purchase_date__isnull=True) | Asset.objects.filter(
                                     status=Asset.STATUS_IN_USE, asset_type__in=tipi, warranty_end__isnull=True))
@@ -497,10 +584,13 @@ def registro(dal: date | None = None, al: date | None = None) -> list[list]:
             tipo += f" · reinizializzato il {s.reinizializzato_il:%d/%m/%Y}" if s.reinizializzato_il else " · reinizializzazione non registrata"
         righe.append([quando, "Sostituzione", s.host_display or s.host, f"{vecchio} → {nuovo}",
                       f"{s.seriale_vecchio or '—'} → {s.seriale_nuovo or '—'}", tipo, "", "", s.deciso_da, "Confermata"])
-    for d in DestinoPc.objects.select_related("asset"):
+    for d in DestinoPc.objects.select_related("asset").prefetch_related("allegati"):
         quando = timezone.localtime(d.creato_il).date()
         dati = (f"{d.get_metodo_display()} il {d.cancellato_il:%d/%m/%Y} ({d.cancellato_da})" if d.cancellato_il
                 else ("non serve" if ((d.checklist or {}).get("dati") or {}).get("non_serve") else "da fare"))
+        allegati = list(d.allegati.all())
+        if allegati:
+            dati += " · allegati: " + "; ".join(f"{a.get_tipo_display()} (SHA-256 {a.sha256})" for a in allegati)
         raee = f"{d.raee_formulario} del {d.smaltito_il:%d/%m/%Y}" if d.smaltito_il else ""
         righe.append([quando, "Dismissione", d.descrizione, f"#{d.asset.asset_tag}" if d.asset else "—",
                       (d.asset.serial_number or "—") if d.asset else "—", d.get_stato_display(), dati, raee, d.creato_da,
@@ -528,6 +618,7 @@ def controlli(ora=None) -> dict[str, list[dict]]:
     ora = ora or timezone.now()
     out = {c: [] for c in ALERT_CONTROLLI}
     tipi = _tipi_pc()
+    chiavi = chiavi_bitlocker()
     for r in pc_copertura.righe(proposte=False):
         d = r["intune"]
         client = d is not None or (r["asset"] is not None and r["asset"].asset_type in tipi)
@@ -537,6 +628,10 @@ def controlli(ora=None) -> dict[str, list[dict]]:
             out["senza_epdr"].append({"chiave": r["key"], "pc": r["nome"], "dettaglio": "Gestito da Intune ma WatchGuard EPDR non lo vede."})
         if d is not None and d.cifrato is False:
             out["non_cifrato"].append({"chiave": r["key"], "pc": r["nome"], "dettaglio": "Intune segnala il disco non cifrato (BitLocker)."})
+        v = voce_chiave(d, chiavi)
+        if v is not None and v["ok"] is False:
+            out["senza_chiave"].append({"chiave": r["key"], "pc": r["nome"],
+                                        "dettaglio": "Intune lo vede cifrato ma in Entra non c'è la chiave di ripristino del disco di sistema."})
         if r.get("sistema") and r["sistema"]["fuori"]:
             out["sistema_fuori"].append({"chiave": r["key"], "pc": r["nome"], "dettaglio": f"{r['sistema']['nome']} non riceve più aggiornamenti."})
     giorni = int(soc_settings.value("ciclo_vita.dismissione_giorni") or 30)
