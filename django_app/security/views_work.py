@@ -532,6 +532,13 @@ def _contesto_sostituzione(request, nome_pc: str) -> dict:
                                  for c in svc.collegate(s, ctx["sost_asset_seriale"], s.asset_vecchio)]
         ctx["sost_persona"] = svc.persona_intune(s)
         ctx["sost_tipo"], ctx["sost_tipo_motivo"] = svc.tipo_proposto(s)
+        # «Dato certo di Intune: …» / «Stima: …» → etichetta a parte e testo senza il prefisso.
+        motivo = ctx["sost_tipo_motivo"]
+        ctx["sost_tipo_certo"] = motivo.startswith("Dato certo")
+        prefisso, _, resto = motivo.partition(":")
+        etichettato = motivo.startswith(("Dato certo", "Stima")) and resto
+        ctx["sost_tipo_etichetta"] = prefisso if etichettato else ("Dato certo" if ctx["sost_tipo_certo"] else "Stima")
+        ctx["sost_tipo_motivo_testo"] = resto.strip() if etichettato else motivo
     elif s.da_reinizializzare:
         ctx["sost_avviso_intune"] = svc.intune_non_reinstallato(s)
     try:

@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC › scheda PC: finestra «Conferma la sostituzione» ridisegnata
+
+- `security/templates/security/partials/pc_sostituzione.html`, `static/security/pc-scheda.css` (classi `pcs-sd-*`, `pcs-choice`, `pcs-btn-ghost`): intestazione scura con nome del PC e seriali vecchio → nuovo, tre passi numerati (Com'è avvenuta, PC nuovo, PC vecchio), scelte a schede, etichetta «Dato certo» verde o «Stima» arancione, dotazione minima a tessere colorate, «Cosa cambia» richiudibile. `security/views_work.py`: `sost_tipo_certo`, `sost_tipo_etichetta`, `sost_tipo_motivo_testo`. Stessi campi e stesse azioni.
+
 ### SOC › Ciclo di vita dei PC: dati certi da Intune/Entra, chiavi BitLocker, prove allegate; QR degli asset
 
 - Disco spostato riconosciuto con certezza: `assets/services/intune.py` legge `azureADDeviceId` e tiene il seriale precedente con la data del cambio quando lo stesso dispositivo Intune passa su un'altra macchina (`DispositivoIntune.entra_device_id`, `seriale_precedente`, `seriale_cambiato_il`, migrazione assets 0182). `security/services/sostituzione_pc.py`: `tipo_proposto` usa prima i dati certi (cambio di seriale; ID Entra uguale al PC vecchio, di un altro asset o diverso) e solo dopo la stima dei 14 giorni; nuova prova «stesso dispositivo Intune»; l'impronta tiene l'ID Entra (`ImprontaPc.entra_device_id`) e il suo seriale vale per gli asset senza seriale.

@@ -27,68 +27,79 @@
       <button type="submit" class="pcs-btn" title="Non verrà riproposto per questo seriale o MAC">No, è lo stesso PC</button>
     </form>
   </div>
-  <dialog id="pcs-sost-dialog" class="pcs-dialog" aria-labelledby="pcs-sost-dialog-t">
+  <dialog id="pcs-sost-dialog" class="pcs-dialog pcs-sd" aria-labelledby="pcs-sost-dialog-t">
     <form method="post" action="{% url 'security:pc_sostituzione' %}">{% csrf_token %}
       <input type="hidden" name="id" value="{{ sost.pk }}"><input type="hidden" name="azione" value="conferma">
-      <div class="pcs-dialog-head"><h2 id="pcs-sost-dialog-t">Conferma la sostituzione di {{ sost.host_display|default:sost.host }}</h2>
+      <div class="pcs-dialog-head pcs-sd-head">
+        <div><span class="pcs-sd-kicker">Conferma la sostituzione</span>
+          <h2 id="pcs-sost-dialog-t"><span class="pcs-mono">{{ sost.host_display|default:sost.host }}</span></h2>
+          <span class="pcs-sd-swap">{% if sost.seriale_vecchio %}<span class="pcs-mono">{{ sost.seriale_vecchio }}</span>{% else %}PC vecchio{% endif %} <i aria-hidden="true">→</i> {% if sost.seriale_nuovo %}<span class="pcs-mono">{{ sost.seriale_nuovo }}</span>{% else %}PC nuovo{% endif %}</span></div>
         <button type="button" class="pcs-dialog-x" data-pcs-dialog-chiudi aria-label="Chiudi">✕</button></div>
-      <div class="pcs-dialog-body">
-        <label class="pcs-field"><span>PC nuovo in uso dal</span>
-          <input type="date" name="dal" value="{{ sost.sostituito_il|date:'Y-m-d'|default:'' }}" max="{% now 'Y-m-d' %}">
-          <small>Lo storico prima di questa data resta al PC vecchio.</small></label>
-        <fieldset class="pcs-field"><legend>Com'è avvenuta</legend>
-          {% if sost_tipo_motivo %}<small>{{ sost_tipo_motivo }}</small>{% endif %}
-          <label><input type="radio" name="tipo" value="pc_nuovo"{% if sost_tipo == "pc_nuovo" %} checked{% endif %}><span>PC nuovo installato da zero</span></label>
-          <label><input type="radio" name="tipo" value="disco_spostato"{% if sost_tipo == "disco_spostato" %} checked{% endif %}><span>Disco del PC vecchio montato nel PC nuovo (stessa installazione)</span></label>
-          <div class="pcs-sost-sub" data-pcs-tipo="disco_spostato"><label><input type="checkbox" name="disco_da_cancellare" value="1" checked><span>Il disco originale del PC nuovo è stato tolto: apri la sua dismissione (cancellazione dei dati)</span></label></div>
-          <label><input type="radio" name="tipo" value="riassegnato"{% if sost_tipo == "riassegnato" %} checked{% endif %}><span>PC usato prima da un'altra persona</span></label>
-          <div class="pcs-sost-sub" data-pcs-tipo="riassegnato">Reinizializzato il <input type="date" name="reinizializzato_il" max="{% now 'Y-m-d' %}" aria-label="Data della reinizializzazione">
+      <div class="pcs-dialog-body pcs-sd-body">
+
+        <section class="pcs-sd-step"><h3><em>1</em>Com'è avvenuta</h3>
+          {% if sost_tipo_motivo %}<p class="pcs-sd-motivo {% if sost_tipo_certo %}is-certo{% else %}is-stima{% endif %}"><b>{{ sost_tipo_etichetta }}</b>{{ sost_tipo_motivo_testo }}</p>{% endif %}
+          <div class="pcs-sd-choices" role="radiogroup" aria-label="Com'è avvenuta">
+            <div class="pcs-choice"><label><input type="radio" name="tipo" value="pc_nuovo"{% if sost_tipo == "pc_nuovo" %} checked{% endif %}><span><b>PC nuovo</b><small>Installato da zero</small></span></label></div>
+            <div class="pcs-choice"><label><input type="radio" name="tipo" value="disco_spostato"{% if sost_tipo == "disco_spostato" %} checked{% endif %}><span><b>Disco spostato</b><small>Disco del PC vecchio montato nel PC nuovo: stessa installazione</small></span></label></div>
+            <div class="pcs-choice"><label><input type="radio" name="tipo" value="riassegnato"{% if sost_tipo == "riassegnato" %} checked{% endif %}><span><b>PC di un altro</b><small>Usato prima da un'altra persona</small></span></label></div>
+          </div>
+          <div class="pcs-sost-sub pcs-sd-sub" data-pcs-tipo="disco_spostato"><label><input type="checkbox" name="disco_da_cancellare" value="1" checked><span>Il disco originale del PC nuovo è stato tolto: apri la sua dismissione (cancellazione dei dati)</span></label></div>
+          <div class="pcs-sost-sub pcs-sd-sub" data-pcs-tipo="riassegnato"><label class="pcs-sd-inline">Reinizializzato il <input type="date" name="reinizializzato_il" max="{% now 'Y-m-d' %}" aria-label="Data della reinizializzazione"></label>
             <small>IDOR CN 02 §4.3: va reinstallato prima di passare a un'altra persona. Senza data resta tra i PC da reinizializzare.</small></div>
-        </fieldset>
-        <fieldset class="pcs-field"><legend>Asset del PC nuovo</legend>
-          {% if sost_asset_seriale %}<label><input type="radio" name="nuovo" value="esistente" checked><span><a href="{% url 'assets:asset_view' sost_asset_seriale.pk %}" target="_blank" rel="noopener">#{{ sost_asset_seriale.asset_tag }} {{ sost_asset_seriale.name }}</a>, già nel registro con il seriale {{ sost.seriale_nuovo }}</span></label>
-          <input type="hidden" name="asset_nuovo_id" value="{{ sost_asset_seriale.pk }}">{% endif %}
-          <label><input type="radio" name="nuovo" value="crea"{% if not sost_asset_seriale %} checked{% endif %}><span>Crea un asset nuovo{% if sost.seriale_nuovo %} con il seriale {{ sost.seriale_nuovo }}{% endif %}: tipo, categoria, reparto e assegnatario copiati dal vecchio</span></label>
-          <label><input type="radio" name="nuovo" value="nessuno"><span>Nessuno per ora: scollega soltanto l'asset vecchio</span></label>
-        </fieldset>
-        <label class="pcs-field"><span>Nome dell'asset del PC nuovo</span>
-          <input type="text" name="nome_nuovo" value="{{ sost.host_display|default:sost.host }}" maxlength="255" autocomplete="off">
-          <small>{% if sost_asset_seriale and sost_asset_seriale.name|lower != sost.host %}Oggi l'asset #{{ sost_asset_seriale.asset_tag }} si chiama «{{ sost_asset_seriale.name }}»: confermando prende questo nome.{% else %}Di solito è il nome del PC.{% endif %}</small></label>
-        {% if sost_ingresso %}<div class="pcs-field"><span>Dotazione minima del PC nuovo <small>(IDOR CN 02 §5)</small></span>
-          <ul class="pcs-ingresso">{% for v in sost_ingresso %}<li class="{% if v.ok is False %}is-ko{% endif %}"><b>{% if v.ok %}✓{% elif v.ok is False %}✕{% else %}?{% endif %}</b>{{ v.etichetta }}{% if v.testo %}<small>{{ v.testo }}</small>{% endif %}</li>{% endfor %}</ul></div>{% endif %}
-        {% if sost_persona %}
-        <div class="pcs-field"><span>Assegnatario</span>
-          <label><input type="checkbox" name="assegna_a" value="{{ sost_persona.0 }}" checked><span>Assegna l'asset del PC nuovo a <strong>{{ sost_persona.1 }}</strong>, l'utente principale in Intune</span></label>
-        </div>
-        {% endif %}
+          <label class="pcs-sd-inline pcs-sd-data">PC nuovo in uso dal <input type="date" name="dal" value="{{ sost.sostituito_il|date:'Y-m-d'|default:'' }}" max="{% now 'Y-m-d' %}">
+            <small>lo storico prima di questa data resta al PC vecchio</small></label>
+        </section>
+
+        <section class="pcs-sd-step"><h3><em>2</em>PC nuovo</h3>
+          <div class="pcs-sd-list">
+            {% if sost_asset_seriale %}<div class="pcs-choice"><label><input type="radio" name="nuovo" value="esistente" checked><span><b><a href="{% url 'assets:asset_view' sost_asset_seriale.pk %}" target="_blank" rel="noopener">#{{ sost_asset_seriale.asset_tag }} {{ sost_asset_seriale.name }}</a></b><small>Già nel registro con il seriale {{ sost.seriale_nuovo }}</small></span></label></div>
+            <input type="hidden" name="asset_nuovo_id" value="{{ sost_asset_seriale.pk }}">{% endif %}
+            <div class="pcs-choice"><label><input type="radio" name="nuovo" value="crea"{% if not sost_asset_seriale %} checked{% endif %}><span><b>Crea un asset nuovo{% if sost.seriale_nuovo %} <span class="pcs-mono">{{ sost.seriale_nuovo }}</span>{% endif %}</b><small>Tipo, categoria, reparto e assegnatario copiati dal vecchio</small></span></label></div>
+            <div class="pcs-choice"><label><input type="radio" name="nuovo" value="nessuno"><span><b>Nessuno per ora</b><small>Scollega soltanto l'asset vecchio</small></span></label></div>
+          </div>
+          <div class="pcs-sd-row">
+            <label class="pcs-sd-campo"><span>Nome dell'asset</span>
+              <input type="text" name="nome_nuovo" value="{{ sost.host_display|default:sost.host }}" maxlength="255" autocomplete="off">
+              <small>{% if sost_asset_seriale and sost_asset_seriale.name|lower != sost.host %}Oggi si chiama «{{ sost_asset_seriale.name }}»: confermando prende questo nome.{% else %}Di solito è il nome del PC.{% endif %}</small></label>
+            {% if sost_persona %}<label class="pcs-sd-check"><input type="checkbox" name="assegna_a" value="{{ sost_persona.0 }}" checked><span>Assegna a <strong>{{ sost_persona.1 }}</strong><small>utente principale in Intune</small></span></label>{% endif %}
+          </div>
+          {% if sost_ingresso %}<div class="pcs-sd-dotazione"><span class="pcs-sd-mini">Dotazione minima del PC nuovo · IDOR CN 02 §5</span>
+            <ul class="pcs-ingresso">{% for v in sost_ingresso %}<li class="{% if v.ok %}is-ok{% elif v.ok is False %}is-ko{% else %}is-boh{% endif %}"><b aria-hidden="true">{% if v.ok %}✓{% elif v.ok is False %}✕{% else %}?{% endif %}</b><span>{{ v.etichetta }}{% if v.testo %}<small>{{ v.testo }}</small>{% endif %}</span></li>{% endfor %}</ul></div>{% endif %}
+        </section>
+
         {% if sost.asset_vecchio %}
-        <fieldset class="pcs-field"><legend>Asset vecchio #{{ sost.asset_vecchio.asset_tag }} «{{ sost.asset_vecchio.name }}»</legend>
-          <label><input type="radio" name="vecchio" value="rinomina"{% if sost.nome_vecchio_ora %} checked{% endif %}><span>Rinominalo<input type="text" name="nome_vecchio" value="{{ sost.nome_vecchio_ora }}" maxlength="255" placeholder="nuovo nome" autocomplete="off" data-pcs-sceglie aria-label="Nuovo nome dell'asset vecchio">e lascialo in uso{% if sost.nome_vecchio_ora %} <small>(è il nome che ha ora)</small>{% endif %}</span></label>
-          <label><input type="radio" name="vecchio" value="dismetti"{% if not sost.nome_vecchio_ora %} checked{% endif %}><span>Dismettilo:
-            <select name="destino_vecchio" data-pcs-sceglie aria-label="Destino del PC vecchio">
-              <option value="in_attesa">in CED in attesa di cancellazione dei dati</option>
-              <option value="riuso">da riassegnare previa reinizializzazione</option>
-            </select></span></label>
-          <div class="pcs-sost-sub" data-pcs-tipo="disco_spostato">Con il disco spostato il PC vecchio è un telaio senza dati: niente cancellazione.</div>
-          <label><input type="radio" name="vecchio" value="lascia"><span>Lascialo com'è</span></label>
-        </fieldset>
+        <section class="pcs-sd-step"><h3><em>3</em>PC vecchio <span class="pcs-sd-h-sub">#{{ sost.asset_vecchio.asset_tag }} «{{ sost.asset_vecchio.name }}»</span></h3>
+          <div class="pcs-sd-list">
+            <div class="pcs-choice"><label><input type="radio" name="vecchio" value="rinomina"{% if sost.nome_vecchio_ora %} checked{% endif %}><span><b>Rinominalo e lascialo in uso</b>
+              <span class="pcs-sd-inline"><input type="text" name="nome_vecchio" value="{{ sost.nome_vecchio_ora }}" maxlength="255" placeholder="nuovo nome" autocomplete="off" data-pcs-sceglie aria-label="Nuovo nome dell'asset vecchio">{% if sost.nome_vecchio_ora %}<small>è il nome che ha ora</small>{% endif %}</span></span></label></div>
+            <div class="pcs-choice"><label><input type="radio" name="vecchio" value="dismetti"{% if not sost.nome_vecchio_ora %} checked{% endif %}><span><b>Dismettilo</b>
+              <select name="destino_vecchio" data-pcs-sceglie aria-label="Destino del PC vecchio">
+                <option value="in_attesa">in CED in attesa di cancellazione dei dati</option>
+                <option value="riuso">da riassegnare previa reinizializzazione</option>
+              </select>
+              <small data-pcs-tipo="disco_spostato">Con il disco spostato è un telaio senza dati: niente cancellazione.</small></span></label></div>
+            <div class="pcs-choice"><label><input type="radio" name="vecchio" value="lascia"><span><b>Lascialo com'è</b></span></label></div>
+          </div>
+        </section>
         {% endif %}
-        <div class="pcs-sost-cosa"><strong>Cosa cambia</strong>
+
+        <details class="pcs-sd-cosa"><summary>Cosa cambia confermando</summary>
           <ul>
             <li>Scheda SOC, WatchGuard, Intune e indirizzo IP di {{ sost.host_display|default:sost.host }} passano all'asset del PC nuovo.</li>
             <li data-pcs-tipo="pc_nuovo riassegnato">I programmi che il PC nuovo non ha, visti prima della data, restano nello storico dell'asset vecchio.</li>
             <li data-pcs-tipo="pc_nuovo riassegnato">Le CVE ripartono dalla data di sostituzione. Quelle sparite con il cambio di macchina non contano come correzioni.</li>
             <li data-pcs-tipo="disco_spostato">Programmi e CVE seguono il disco: passano all'asset del PC nuovo con le loro date, nessuna CVE conta come corretta.</li>
-            <li>Se dismetti il PC vecchio si apre la sua dismissione in Dispositivi › Ciclo di vita: Intune, AD ed EPDR si spuntano da soli, la cancellazione dei dati e lo smaltimento si registrano lì.</li>
+            <li>Se dismetti il PC vecchio si apre la sua dismissione in Dispositivi › Ciclo di vita: Intune, Entra, AD ed EPDR si spuntano da soli, la cancellazione dei dati e lo smaltimento si registrano lì.</li>
             {% if sost.nome_vecchio_ora %}<li>«{{ sost.nome_vecchio_ora }}» (il PC vecchio) viene collegato al suo asset.</li>{% endif %}
             {% for x in sost_collegate %}{% with c=x.p %}{% if x.specchio %}<li>Scambio di nomi: <strong>{{ c.host_display|default:c.host }}</strong> è il PC vecchio, quindi viene confermata anche la sostituzione al contrario ({{ c.host_display|default:c.host }} passa all'asset #{{ sost.asset_vecchio.asset_tag }}) se il PC nuovo resta sull'asset #{{ sost_asset_seriale.asset_tag }}.</li>
             {% else %}<li>Si chiude anche la proposta di <strong>{{ c.host_display|default:c.host }}</strong>, che riguarda lo stesso cambio{% if c.asset_vecchio_id != sost.asset_vecchio_id %} (se il PC nuovo resta sull'asset #{{ sost_asset_seriale.asset_tag }}){% endif %}: le sue righe ancora sull'asset del PC nuovo tornano da collegare.</li>{% endif %}{% endwith %}{% endfor %}
             <li>Resta tutto nel registro delle attività.</li>
           </ul>
-        </div>
+        </details>
       </div>
-      <div class="pcs-dialog-foot">
-        <button type="button" class="pcs-btn" data-pcs-dialog-chiudi>Annulla</button>
+      <div class="pcs-dialog-foot pcs-sd-foot">
+        <button type="button" class="pcs-btn pcs-btn-ghost" data-pcs-dialog-chiudi>Annulla</button>
         <button type="submit" class="pcs-btn pcs-btn-primary">Conferma la sostituzione</button>
       </div>
     </form>
