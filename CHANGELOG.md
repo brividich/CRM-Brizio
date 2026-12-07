@@ -16,6 +16,7 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - `assets/views_asset_rete.py` `asset_rete_collega_mac` (`/assets/edit/<id>/rete/collega-mac/`, permesso di modifica dell'asset, proposta ricontrollata, storico + audit `asset_rete_mac_collegato`); `assets/views/asset_detail.py` + nuovo `partials/rete_in_rete.html` + stili in `asset-it.css`: riquadro «In rete».
 - Privacy: per PC e portatili riquadro e sezione rete di PDF/Excel della scheda solo a chi vede il SOC (gli orari di presenza sono quelli della persona); `assets/views/exports.py`.
 - `core/audit_policy.py`: `assets.spostamentorete` fra i dati tecnici scritti dal giro. Guide (`assets/pages/guida.html`, Centro guide `assets.py`), `hub_tools/schema_db.py`, test `SpostamentiTests`, `ArpEProposteTests`, `PrivacyReteAssetTests`.
+
 ### Gestione anomalie → SMO: «＋ Crea SMO» dall'anomalia
 
 - Blocco «Capocommessa» dell'anomalia: «＋ Crea SMO» apre una finestra già compilata (P/N, OP, motivazione dal testo dell'anomalia) per scegliere tipologia, cosa cambiare, chi esegue, priorità, metodo di controllo e altre anomalie aperte dello stesso OP; la SMO nasce in bozza, «Crea e firma» porta alla firma con il timbro. Solo per chi ricopre un ruolo Redattore SMO e può modificare l'OP (`anomalie/static/anomalie/js/src/gestione_anomalie.jsx` + bundle, `anomalie/views.py`).
