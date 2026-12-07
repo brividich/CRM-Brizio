@@ -1777,8 +1777,36 @@ def _anomalie_frontend_access_context(request) -> dict:
         "global_level": global_level,
         "can_edit_all": _access_level_at_least(global_level, AnomalieAccessLevel.EDIT_ALL),
         "role_access": role_access,
+        "smo_redige": _smo_redige(request),
         **_contesto_decisione_qualita(request),
     }
+
+
+def _segna_smo(payload_rows: list[dict]) -> None:
+    """SMO nate da ogni anomalia («+ Crea SMO»): ``smo`` = elenco per il riquadro e le etichette. Mai bloccante."""
+    try:
+        from smo.anomalie_link import per_anomalie
+
+        dati = per_anomalie([r.get("local_id") for r in payload_rows])
+    except Exception:
+        logger.warning("anomalie: SMO collegate non lette", exc_info=True)
+        return
+    for r in payload_rows:
+        try:
+            r["smo"] = dati.get(int(r.get("local_id") or 0), [])
+        except (TypeError, ValueError):
+            r["smo"] = []
+
+
+def _smo_redige(request) -> bool:
+    """Chi ricopre un ruolo Redattore SMO vede attivo «+ Crea SMO»."""
+    try:
+        from smo.services import permessi
+
+        return bool(permessi(request).redige)
+    except Exception:
+        logger.warning("anomalie: ruolo Redattore SMO non letto", exc_info=True)
+        return False
 
 
 def _contesto_decisione_qualita(request) -> dict:
@@ -4002,6 +4030,7 @@ def api_anomalie(request):
         _segna_dove_pezzi_terzista(payload_rows)
         _segna_eliminabili(request, payload_rows, {r.get("id"): r for r in unique_rows}, autori, op_title)
         _segna_qualita_e_carico(request, payload_rows, {r.get("id"): r for r in unique_rows}, op_title)
+        _segna_smo(payload_rows)
         return JsonResponse(payload_rows, safe=False)
     except DatabaseError as exc:
         return _json_error(str(exc), status=500)

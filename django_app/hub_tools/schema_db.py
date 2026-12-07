@@ -40,7 +40,7 @@ APP_INFO: dict[str, tuple[str, str, str]] = {
     "smo": ("Operations", "#ea580c", "SMO - Schede modifica lavorazione (MOD.003): scheda con articolo, tipologia (attrezzatura, programma, ciclo), "
             "motivazione, descrizione, metodo di controllo, tre firme (redattore, esecutore, CQU) e collegamenti a NC/azioni correttive "
             "di Gestione anomalie e a quote CMM; eventi immutabili, allegati cifrati, firme con le immagini del Registro timbri "
-            "(SmoFirma), impostazioni (ruoli dell'anagrafica che firmano ogni casella, scadenze); archivio delle SMO cartacee "
+            "(SmoFirma), anomalie di Gestione anomalie da cui nasce la SMO (SmoAnomalia), impostazioni (ruoli dell'anagrafica che firmano ogni casella, scadenze); archivio delle SMO cartacee "
             "scansionate letto dalla cartella dei disegni (SmoCartacea: P/N, programma dal nome del file, data e pagine del file, "
             "motivi da controllare)"),
     "presenti": ("Persone e HR", "#16a34a", "Presenti in azienda dalle timbrature Solari e esterni dal GuestPortal (letti, non copiati): "

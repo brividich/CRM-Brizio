@@ -4,6 +4,7 @@
     <div><span class="tk2-ico smo-ico">{% if s.mod_programma %}PRG{% elif s.mod_attrezzatura %}ATT{% else %}CIC{% endif %}</span>
       <div style="min-width:0"><a class="tk2-tit" href="{{ u_s }}" title="{{ s.descrizione }}">{{ s.descrizione }}</a>
         <div class="tk2-sub"><a class="tk2-num" href="{{ u_s }}">{{ s.numero }}</a> · P/N <b>{{ s.pn }}</b>{% if s.esponente %} ESP {{ s.esponente }}{% endif %}{% if s.programma %} · {{ s.programma }}{% if s.revisione_prima %} rev. {{ s.revisione_prima }}{% endif %}{% endif %}</div>
+        {% if s.da_anomalie %}<div class="tk2-sub">Da anomalie {{ s.da_anomalie.testo }}</div>{% endif %}
         <div class="tk2-sub" style="margin-top:5px">{% for t in s.tipologie %}<span class="tk2-ty smo-ty">{{ t }}</span>{% endfor %}</div></div></div>
     <span class="smo-badges">{% if s.urgente %}<span class="tk2-pr tk2-pr-URGENTE">Urgente</span>{% endif %}{% if s.n_respinte and s.stato == "DA_ESEGUIRE" %}<span class="tk2-pr smo-resp" title="Il controllo qualità l'ha respinta {{ s.n_respinte }} volt{{ s.n_respinte|pluralize:'a,e' }}">Respinta dal CQU</span>{% endif %}</span>
   </div>
