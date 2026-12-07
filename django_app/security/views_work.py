@@ -893,10 +893,33 @@ def _rete_contesto(request) -> dict:
     }
 
 
+def _rete_esporta(request, pagina: str):
+    """``?export=pdf|xlsx`` sulle pagine di Rete e VPN: report generato adesso, con i filtri della pagina
+    (``q`` = Cerca, ``stato`` = numero cliccato, ``f`` = elenco di Macchine e IoT). Stesso permesso della pagina."""
+    from django.http import HttpResponse
+
+    from assets.services import rete_report
+    from core.audit import log_action
+
+    formato = request.GET.get("export", "")
+    dati = rete_report.dati_report(pagina, q=request.GET.get("q", ""), stato=request.GET.get("stato", ""),
+                                   f=(request.GET.get("f") or "tutte")[:20])
+    contenuto = rete_report.pdf(dati) if formato == "pdf" else rete_report.excel(dati)
+    tipo = "application/pdf" if formato == "pdf" else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    resp = HttpResponse(contenuto, content_type=tipo)
+    resp["Content-Disposition"] = f'attachment; filename="{rete_report.nome_file(dati, formato)}"'
+    resp["Cache-Control"] = "no-store"
+    log_action(request, f"soc_rete_{pagina}_export", "security",
+               {"formato": formato, "filtro": dati["filtro"], "righe": sum(len(x["righe"]) for x in dati["sezioni"])})
+    return resp
+
+
 def rete_adesso(request):
     """In rete adesso: chi è sulle porte degli switch, cosa è cambiato oggi (``assets.services.rete_presenze``)."""
     if not can_view_security_center(request.user):
         return _denied(request)
+    if request.GET.get("export") in ("pdf", "xlsx"):
+        return _rete_esporta(request, "adesso")
     from assets import views_rete
     from assets.services.rete_presenze import pagina_adesso
 
@@ -961,6 +984,8 @@ def rete_macchine(request):
     """Macchine e IoT: CNC, CMM, telecamere e lettori in rete, spariti, nella VLAN sbagliata o non censiti."""
     if not can_view_security_center(request.user):
         return _denied(request)
+    if request.GET.get("export") in ("pdf", "xlsx"):
+        return _rete_esporta(request, "macchine")
     from assets import views_rete
     from assets.services.rete_presenze import pagina_macchine
 
@@ -977,6 +1002,8 @@ def rete_vlan(request):
     """VLAN: cosa c'è in ogni VLAN, dispositivi fuori posto e «Dove deve stare ogni tipo»."""
     if not can_view_security_center(request.user):
         return _denied(request)
+    if request.method == "GET" and request.GET.get("export") in ("pdf", "xlsx"):
+        return _rete_esporta(request, "vlan")
     from assets.services import rete_presenze
 
     if request.method == "POST":

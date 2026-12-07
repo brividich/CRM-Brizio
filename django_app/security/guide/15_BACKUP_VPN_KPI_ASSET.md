@@ -219,6 +219,8 @@ Sotto ci sono **Cosa è cambiato oggi** (le 100 voci più recenti, un'icona per 
 
 ### Vista tecnica
 
+**Esporta ▾** (accanto a Cerca) scarica la pagina in **PDF** o **Excel**: «Come vedi ora» tiene la ricerca e il numero cliccato, «Tutto» prende tutti i dispositivi. Il file si genera al momento dall'ultima lettura degli switch: numeri, grafici (andamento 24 ore, per tipo, stati, VLAN) e tabelle; l'Excel ha un foglio per tabella con i filtri. Per riceverlo ogni giorno o settimana per mail: **Centro report › Rete e VPN › Pianifica**. Anche il PDF e l'Excel della scheda di un asset ora riportano dove è collegato (switch, porta, VLAN), la presenza degli ultimi 7 giorni e cosa è successo in rete.
+
 In alto a destra **Tabelle | Vista tecnica** cambia il modo di vedere la pagina; la scelta resta salvata per te e vale per In rete adesso, Macchine e IoT e VLAN. Dati, numeri e regole sono gli stessi; ogni VLAN ha lo stesso colore in tutte e tre.
 
 - **Armadio di rete**: ogni switch disegnato con le sue porte (dispari sopra, pari sotto; negli stack un pannello per membro). Il LED dice lo stato: azzurro = dispositivo noto, rosso lampeggiante = sconosciuto, arancione = stesso MAC su due porte, giallo = VLAN sbagliata, viola = porta verso altri switch o access point (più di 3 MAC), spento = libera. La barretta sotto la porta ha il colore della VLAN. Passa sopra una porta per vedere chi c'è; il clic apre l'asset oppure Indirizzi IP filtrato su quel MAC.

@@ -143,6 +143,9 @@ GUIDA = {
                     "clic = asset o Indirizzi IP), flusso SCAN/NEW/MOVE/DUP/LOST/VLAN e mappa VLAN a quadratini. Stessi dati delle tabelle. "
                     "La scelta vale anche per Macchine e IoT (schede per macchina con LED di stato) e VLAN (tabella Tipi per VLAN: bordo verde "
                     "= VLAN prevista, rosso = fuori posto; un riquadro per VLAN con composizione e fuori posto).",
+                    "«Esporta ▾»: PDF o Excel della pagina, «Come vedi ora» (con ricerca e numero cliccato) o «Tutto», generato al momento "
+                    "dall'ultima lettura (Excel su più fogli con grafici); invio pianificato da Centro report › Rete e VPN. "
+                    "PDF ed Excel della scheda asset mostrano switch, porta, VLAN e presenza 7 giorni.",
                     "Vista Tabelle con info grafiche: andamento 24 ore dei collegati, barre per tipo (colori fissi: PC blu, macchina arancione, "
                     "telecamera verde acqua…), riquadri con icona, stato delle macchine, porte occupate per switch. "
                     "In tutte e tre: Cerca (tasto /) per nome, MAC, IP, produttore o porta; clic su un numero per evidenziare solo quelli; "

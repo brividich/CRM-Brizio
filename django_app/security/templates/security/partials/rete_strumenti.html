@@ -7,6 +7,20 @@
   </label>
   <span class="tx-trovati" data-rete-trovati aria-live="polite"></span>
   <button type="button" class="tx-pulisci" data-rete-pulisci hidden>Mostra tutti</button>
+  <details class="tx-esporta">
+    <summary>Esporta <span aria-hidden="true">▾</span></summary>
+    <div class="tx-esporta-menu" role="menu">
+      {% with f=request.GET.f|default:"" %}
+      <p>Come vedi ora <small>(Cerca e numero cliccato)</small></p>
+      <a role="menuitem" href="?export=pdf{% if f %}&amp;f={{ f|urlencode }}{% endif %}" data-rete-esporta="filtrato">PDF</a>
+      <a role="menuitem" href="?export=xlsx{% if f %}&amp;f={{ f|urlencode }}{% endif %}" data-rete-esporta="filtrato">Excel</a>
+      <p>Tutto</p>
+      <a role="menuitem" href="?export=pdf">PDF</a>
+      <a role="menuitem" href="?export=xlsx">Excel</a>
+      <p class="tx-esporta-nota">Generato adesso dall'ultima lettura degli switch. Per riceverlo ogni giorno o settimana: Centro report › Pianifica.</p>
+      {% endwith %}
+    </div>
+  </details>
   <span class="tx-live" data-rete-live-stato title="La pagina controlla ogni minuto se è arrivata una lettura nuova degli switch e si aggiorna da sola.">
     <i></i><span>In diretta{% if ultima %} · lettura delle {{ ultima|date:"H:i" }}{% endif %}</span>
   </span>

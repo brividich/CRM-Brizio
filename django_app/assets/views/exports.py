@@ -84,7 +84,7 @@ def render_asset_report_pdf(asset: Asset, snapshot: dict[str, object], *, templa
     from reportlab.lib import colors as _colors
     from reportlab.lib.styles import ParagraphStyle as _ParagraphStyle
     from reportlab.lib.units import mm as _mm
-    from reportlab.platypus import Paragraph as _Paragraph, Spacer as _Spacer, Table as _Table, TableStyle as _TableStyle
+    from reportlab.platypus import CondPageBreak as _CondPageBreak, Paragraph as _Paragraph, Spacer as _Spacer, Table as _Table, TableStyle as _TableStyle
 
     from core.pdf import build_styles, data_table, header_footer_callback, make_document, section_heading
 
@@ -143,6 +143,7 @@ def render_asset_report_pdf(asset: Asset, snapshot: dict[str, object], *, templa
         rows = list(rows or [])
         if not rows:
             return
+        story.append(_CondPageBreak(35 * _mm))
         story.extend(section_heading(title, theme, styles))
         col_w = page_w / max(1, len(headers))
         table_rows = [[_Paragraph(_escape(str(h)), styles["table_header"]) for h in headers]]
@@ -159,6 +160,10 @@ def render_asset_report_pdf(asset: Asset, snapshot: dict[str, object], *, templa
     list_section("Work order recenti", ["Data", "Tipo", "Titolo", "Stato"], snapshot.get("workorder_rows"))
     list_section("Ticket collegati", ["Ticket", "Tipo", "Titolo", "Stato"], snapshot.get("ticket_rows"))
     list_section("Manutenzione periodica", ["Piano", "Prossima data", "Fornitore"], snapshot.get("periodic_rows"))
+    rete = snapshot.get("rete") or {}
+    list_section("In rete (switch)", rete.get("colonne", []), rete.get("righe"))
+    list_section("Presenza sugli switch, ultimi 7 giorni", rete.get("colonne_presenza", []), rete.get("presenza"))
+    list_section("Cosa è successo in rete", rete.get("colonne_fatti", []), rete.get("fatti"))
 
     if not story:
         story.append(_Paragraph("Nessun dato disponibile per questo asset.", styles["body"]))
@@ -562,6 +567,19 @@ def work_machine_export_excel(request: HttpRequest) -> HttpResponse:
     return response
 
 
+def _rete_scheda(asset) -> dict:
+    """Sezione rete della scheda asset (porta, VLAN, presenza 7 giorni): mai bloccante per il report."""
+    try:
+        from assets.services.rete_report import rete_di_asset
+
+        return rete_di_asset(asset)
+    except Exception:
+        import logging
+
+        logging.getLogger(__name__).warning("Sezione rete della scheda asset non calcolata", exc_info=True)
+        return {}
+
+
 @login_required
 def asset_report_pdf(request: HttpRequest, id: int | None = None) -> HttpResponse:
     if id is None:
@@ -580,6 +598,7 @@ def asset_report_pdf(request: HttpRequest, id: int | None = None) -> HttpRespons
     )
     active_template = _active_asset_report_template(AssetReportTemplate.REPORT_ASSET_DETAIL)
     snapshot = _build_asset_report_snapshot(asset)
+    snapshot["rete"] = _rete_scheda(asset)
     pdf_bytes = render_asset_report_pdf(
         asset,
         snapshot,
@@ -602,18 +621,24 @@ def asset_detail_export_xlsx(request: HttpRequest, id: int) -> HttpResponse:
         pk=id,
     )
 
+    from openpyxl.utils import get_column_letter
+
+    from core.excel_export import _brand_header
+
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "Scheda asset"
+    generato = timezone.localtime().strftime("%d/%m/%Y %H:%M")
 
-    hfill = xlst.PatternFill(fill_type="solid", fgColor="2563EB")
+    hfill = xlst.PatternFill(fill_type="solid", fgColor="0C2545")
     hfont = xlst.Font(bold=True, color="FFFFFF", name="Calibri", size=10)
     sfill = xlst.PatternFill(fill_type="solid", fgColor="EFF6FF")
     sfont = xlst.Font(bold=True, name="Calibri", size=9)
     kfont = xlst.Font(bold=True, name="Calibri", size=9)
     vfont = xlst.Font(name="Calibri", size=9)
 
-    r = 1
+    r = _brand_header(ws, title=f"Scheda asset {asset.asset_tag or ''} · {asset.name or ''}".strip(),
+                      subtitle=f"Generato {generato}", filters_label="", logo=True)
     for ci, h in enumerate(["Attributo", "Valore"], 1):
         cell = write_cell(ws, r, ci, h)
         cell.fill = hfill
@@ -665,6 +690,27 @@ def asset_detail_export_xlsx(request: HttpRequest, id: int) -> HttpResponse:
 
     ws.column_dimensions["A"].width = 28
     ws.column_dimensions["B"].width = 55
+
+    rete = _rete_scheda(asset)
+    for titolo, colonne, righe in (("Rete", rete.get("colonne"), rete.get("righe")),
+                                   ("Presenza 7 giorni", rete.get("colonne_presenza"), rete.get("presenza")),
+                                   ("Cosa è successo", rete.get("colonne_fatti"), rete.get("fatti"))):
+        if not righe:
+            continue
+        wsr = wb.create_sheet(titolo)
+        hr = _brand_header(wsr, title=f"{asset.asset_tag or ''} · {titolo}", subtitle=f"Dalla tabella MAC degli switch · generato {generato}",
+                           filters_label="", logo=True)
+        for ci, h in enumerate(colonne, 1):
+            cell = write_cell(wsr, hr, ci, h)
+            cell.fill = hfill
+            cell.font = hfont
+        for ri, riga in enumerate(righe, hr + 1):
+            for ci, v in enumerate(riga, 1):
+                write_cell(wsr, ri, ci, v).font = vfont
+        for ci, h in enumerate(colonne, 1):
+            larga = max([len(str(h))] + [len(str(x[ci - 1])) for x in righe])
+            wsr.column_dimensions[get_column_letter(ci)].width = min(45, max(10, larga + 2))
+        wsr.freeze_panes = wsr.cell(row=hr + 1, column=1)
 
     buf = io.BytesIO()
     wb.save(buf)
