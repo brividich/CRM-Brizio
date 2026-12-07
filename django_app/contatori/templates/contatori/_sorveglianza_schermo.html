@@ -1,0 +1,32 @@
+{# Schermo intero per reception/portineria: aggiorna #sem-corpo ogni minuto senza ricaricare (il suono resta attivo) e suona quando aumentano i rossi. #}
+<script>
+(function(){
+  var corpo=document.getElementById('sem-corpo'); if(!corpo) return;
+  var schermo={{ schermo|yesno:"true,false" }};
+  var bSuono=document.querySelector('[data-sem-suono]'), bIntero=document.querySelector('[data-sem-intero]'), stato=document.querySelector('[data-sem-stato]');
+  var ctx=null, suono=localStorage.getItem('hub-sem-suono')==='1';
+  function etichetta(){ if(bSuono) bSuono.textContent= suono ? 'Suono attivo' : 'Attiva il suono'; }
+  function bip(){
+    if(!suono) return;
+    try{ ctx=ctx||new (window.AudioContext||window.webkitAudioContext)(); if(ctx.state==='suspended') ctx.resume();
+      [0,0.35,0.7].forEach(function(t){ var o=ctx.createOscillator(), g=ctx.createGain(); o.frequency.value=880; o.connect(g); g.connect(ctx.destination);
+        g.gain.setValueAtTime(0.25,ctx.currentTime+t); g.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+t+0.3); o.start(ctx.currentTime+t); o.stop(ctx.currentTime+t+0.3); });
+    }catch(e){}
+  }
+  etichetta();
+  if(bSuono) bSuono.addEventListener('click',function(){ suono=!suono; localStorage.setItem('hub-sem-suono',suono?'1':'0'); etichetta(); if(suono){ bip(); } });
+  if(bIntero) bIntero.addEventListener('click',function(){ var d=document.documentElement; if(document.fullscreenElement){ document.exitFullscreen(); } else if(d.requestFullscreen){ d.requestFullscreen(); } });
+  var rossi=parseInt(corpo.getAttribute('data-rossi')||'0',10);
+  if(!schermo) return;
+  setInterval(function(){
+    fetch(location.href,{credentials:'same-origin',headers:{'X-Requested-With':'fetch'}}).then(function(r){ return r.text(); }).then(function(html){
+      var nuovo=new DOMParser().parseFromString(html,'text/html').getElementById('sem-corpo');
+      if(!nuovo){ location.reload(); return; }
+      corpo.innerHTML=nuovo.innerHTML;
+      var n=parseInt(nuovo.getAttribute('data-rossi')||'0',10); corpo.setAttribute('data-rossi',n);
+      if(n>rossi) bip(); rossi=n;
+      if(stato) stato.textContent='Aggiornato alle '+new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
+    }).catch(function(){ if(stato) stato.textContent='Connessione persa: riprovo tra un minuto'; });
+  },60000);
+})();
+</script>

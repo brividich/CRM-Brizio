@@ -55,7 +55,7 @@ BUSINESS_FULL_MODELS: frozenset[str] = frozenset({
     "contatori.discoverysnmp", "contatori.fattura", "contatori.firmwaresnmp", "contatori.impostazionisnmp",
     "contatori.letturaconsumabile", "contatori.letturacontatori", "contatori.letturamensilecontatori",
     "contatori.portaapparato", "contatori.profilosnmp", "contatori.rigafattura", "contatori.sondasnmp",
-    "contatori.sostituzioneconsumabile", "contatori.sorveglianzaasset", "contatori.impostazionisorveglianza",
+    "contatori.sostituzioneconsumabile", "contatori.sorveglianzaasset", "contatori.impostazionisorveglianza", "contatori.controllosnmp",
     # assets (83)
     "assets.ambitodhcp", "assets.asset", "assets.assetactionbutton", "assets.assetadministrativedeadline",
     "assets.assetadministrativedeadlinecompletion", "assets.assetadministrativedeadlinecompletionattachment",

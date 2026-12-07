@@ -1,0 +1,17 @@
+{% extends "core/base.html" %}
+{% block title %}Prova dell'allarme{% endblock %}
+{% block content %}
+<section class="panel" style="max-width:620px;margin:24px auto">
+  <div class="panel-head"><div><h2>Prova dell'allarme del {{ evento.inizio|date:"d/m/Y H:i" }}</h2>
+    <p>Asset critici: la prova serve a dimostrare che gli avvisi arrivano davvero a chi deve intervenire.</p></div></div>
+  {% if gia %}
+  <div class="banner clean">Hai già confermato di averla ricevuta. Grazie.</div>
+  {% else %}
+  <form method="post">{% csrf_token %}
+    <p>Confermi di aver ricevuto l'avviso di prova{% if evento.sorveglianza %} (asset usato: {{ evento.sorveglianza.asset.name }}){% endif %}?</p>
+    <button class="btn">Ho ricevuto la prova</button>
+  </form>
+  {% endif %}
+  {% if evento.confermata_da %}<p class="muted" style="margin-top:12px">Già confermata da: {{ evento.confermata_da }}.</p>{% endif %}
+</section>
+{% endblock %}

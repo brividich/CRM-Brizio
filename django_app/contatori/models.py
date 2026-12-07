@@ -5,6 +5,7 @@ from datetime import datetime, time, timedelta
 
 from django.conf import settings
 from django.core.validators import MinValueValidator, RegexValidator
+from core.campi_cifrati import CampoCifrato
 from django.db import models
 from django.utils import timezone
 
@@ -987,11 +988,23 @@ class SorveglianzaAsset(models.Model):
     ultimo_esito = models.JSONField(default=dict, blank=True)
     manutenzione_fino = models.DateTimeField(null=True, blank=True)
     manutenzione_motivo = models.CharField(max_length=255, blank=True, default="")
-    # Controllo SNMP in più sull'apparato stesso (es. canali di un NVR): OID letto con le credenziali del
-    # Monitor SNMP dell'asset; il valore letto deve essere uguale a quello atteso.
-    oid_extra = models.CharField(max_length=200, blank=True, default="", help_text="OID da leggere sull'apparato (es. stato registrazione NVR).")
-    oid_extra_atteso = models.CharField(max_length=80, blank=True, default="", help_text="Valore che indica «funziona».")
-    oid_extra_etichetta = models.CharField(max_length=60, blank=True, default="", help_text="Nome del controllo (es. Registrazione).")
+    # Immagine della telecamera: un fotogramma (JPEG) ogni tot minuti; ferma (sempre uguale) o nera = «Attenzione».
+    # Si tengono solo impronta e luminosità, mai l'immagine.
+    snapshot_url = models.CharField(max_length=300, blank=True, default="", help_text="Indirizzo del fotogramma JPEG della telecamera (HTTP).")
+    snapshot_utente = models.CharField(max_length=120, blank=True, default="")
+    snapshot_password = CampoCifrato(blank=True, default="", riga_singola=True)
+    immagine_hash = models.CharField(max_length=64, blank=True, default="")
+    immagine_hash_dal = models.DateTimeField(null=True, blank=True, help_text="Da quando il fotogramma è identico.")
+    immagine_controllata_il = models.DateTimeField(null=True, blank=True)
+    # UPS che alimenta l'asset (dal Monitor SNMP): se è a batteria, la causa probabile di una caduta è la corrente.
+    ups = models.ForeignKey(DispositivoSNMP, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+                            help_text="UPS che alimenta l'asset (Monitor SNMP, UPS-MIB).")
+    # Manutenzione che si ripete (es. riavvio NVR la domenica alle 3): niente avvisi in quella finestra.
+    manut_giorni = models.CharField(max_length=20, blank=True, default="", help_text="Giorni della settimana, 0=lunedì … 6=domenica, separati da virgola.")
+    manut_dalle = models.TimeField(null=True, blank=True)
+    manut_alle = models.TimeField(null=True, blank=True)
+    manut_motivo_ricorrente = models.CharField(max_length=120, blank=True, default="")
+    escalato_il = models.DateTimeField(null=True, blank=True, help_text="Avviso al secondo livello per la caduta in corso.")
     # Presa in carico di una caduta: ferma i promemoria fino al ripristino.
     preso_in_carico_da = models.CharField(max_length=150, blank=True, default="")
     preso_in_carico_il = models.DateTimeField(null=True, blank=True)
@@ -1014,7 +1027,51 @@ class SorveglianzaAsset(models.Model):
     def in_manutenzione(self) -> bool:
         from django.utils import timezone
 
-        return bool(self.manutenzione_fino and self.manutenzione_fino > timezone.now())
+        return bool(self.manutenzione_fino and self.manutenzione_fino > timezone.now()) or self.in_manutenzione_ricorrente()
+
+    def giorni_manutenzione(self) -> list[int]:
+        return sorted({int(x) for x in (self.manut_giorni or "").split(",") if x.strip().isdigit() and 0 <= int(x) <= 6})
+
+    def in_manutenzione_ricorrente(self, quando=None) -> bool:
+        """Dentro la finestra che si ripete (anche a cavallo della mezzanotte: dalle 23 alle 2)."""
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        giorni = self.giorni_manutenzione()
+        if not giorni or self.manut_dalle is None or self.manut_alle is None:
+            return False
+        ora = timezone.localtime(quando or timezone.now())
+        if self.manut_dalle <= self.manut_alle:
+            return ora.weekday() in giorni and self.manut_dalle <= ora.time() < self.manut_alle
+        if ora.time() >= self.manut_dalle:
+            return ora.weekday() in giorni
+        return (ora - timedelta(days=1)).weekday() in giorni and ora.time() < self.manut_alle
+
+
+class ControlloSNMP(models.Model):
+    """Controllo SNMP in più sull'apparato sorvegliato (es. dischi, giorni di archivio, canali di un NVR):
+    OID letto con le credenziali del Monitor SNMP dell'asset e confrontato con un valore."""
+
+    class Confronto(models.TextChoices):
+        UGUALE = "UGUALE", "uguale a"
+        ALMENO = "ALMENO", "almeno"
+        AL_MASSIMO = "AL_MASSIMO", "al massimo"
+
+    sorveglianza = models.ForeignKey(SorveglianzaAsset, on_delete=models.CASCADE, related_name="controlli_snmp")
+    etichetta = models.CharField(max_length=60, help_text="Nome del controllo (es. Disco 1, Giorni di archivio).")
+    oid = models.CharField(max_length=200)
+    confronto = models.CharField(max_length=10, choices=Confronto.choices, default=Confronto.UGUALE)
+    valore = models.CharField(max_length=80, help_text="Valore che vuol dire «funziona».")
+    ordine = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["ordine", "pk"]
+        verbose_name = "Controllo SNMP di un asset critico"
+        verbose_name_plural = "Controlli SNMP degli asset critici"
+
+    def __str__(self):
+        return f"{self.etichetta}: {self.get_confronto_display()} {self.valore}"
 
 
 class EventoSorveglianza(models.Model):
@@ -1032,6 +1089,8 @@ class EventoSorveglianza(models.Model):
         PROMEMORIA = "PROMEMORIA", "Avviso ripetuto"
         TICKET = "TICKET", "Ticket"
         RAPPORTO = "RAPPORTO", "Rapporto mensile"
+        ESCALATION = "ESCALATION", "Secondo livello"
+        SOLLECITO = "SOLLECITO", "Prova non confermata"
 
     sorveglianza = models.ForeignKey(SorveglianzaAsset, on_delete=models.CASCADE, null=True, blank=True, related_name="eventi")
     tipo = models.CharField(max_length=14, choices=Tipo.choices, db_index=True)
@@ -1041,6 +1100,8 @@ class EventoSorveglianza(models.Model):
     dettaglio = models.JSONField(default=dict, blank=True)
     utente = models.CharField(max_length=150, blank=True, default="")
     avvisati = models.PositiveSmallIntegerField(default=0, help_text="Destinatari email raggiunti.")
+    confermata_da = models.CharField(max_length=300, blank=True, default="", help_text="Prova dell'allarme: chi ha confermato di averla ricevuta.")
+    confermata_il = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-inizio", "-pk"]
@@ -1065,6 +1126,14 @@ class ImpostazioniSorveglianza(models.Model):
     nuovi_dal = models.DateTimeField(null=True, blank=True, help_text="Solo gli asset creati da questo momento entrano da soli.")
     rapporto_mensile = models.BooleanField(default=True, help_text="Il primo del mese manda ai destinatari il rapporto PDF del mese prima.")
     rapporto_inviato = models.CharField(max_length=7, blank=True, default="", help_text="Ultimo mese (AAAA-MM) del rapporto inviato.")
+    immagine_ogni_minuti = models.PositiveSmallIntegerField(default=10, help_text="Ogni quanti minuti scaricare il fotogramma delle telecamere.")
+    immagine_ferma_minuti = models.PositiveSmallIntegerField(default=60, help_text="Fotogramma identico per tanti minuti = immagine ferma.")
+    escalation_minuti = models.PositiveSmallIntegerField(default=30, help_text="Senza «Me ne occupo» dopo tanti minuti avvisa il secondo livello. 0 = mai.")
+    escalation_destinatari = models.TextField(blank=True, default="", help_text="Email del secondo livello, separate da virgola. Vuoto = nessuna escalation.")
+    teams_endpoint = models.ForeignKey("automazioni.AutomationDeliveryEndpoint", on_delete=models.SET_NULL, null=True, blank=True,
+                                       related_name="+", help_text="Flusso Teams (Automazioni) per i messaggi di caduta ed escalation.")
+    prova_mensile = models.BooleanField(default=True, help_text="Il primo giorno feriale del mese, dalle 9, prova dell'allarme automatica con conferma.")
+    prova_sollecito_ore = models.PositiveSmallIntegerField(default=24, help_text="Prova non confermata dopo tante ore = sollecito.")
 
     class Meta:
         verbose_name = "Impostazioni della sorveglianza"
