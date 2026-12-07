@@ -139,7 +139,7 @@ IGNORED_FIELDS: dict[str, frozenset[str]] = {
     "contatori.sorveglianzaasset": frozenset({
         # scritti a ogni giro della sorveglianza (contatori/sorveglianza.py)
         "stato", "stato_dal", "esito_in_corso", "giri_esito", "ultimo_controllo", "ultimo_esito", "porta_if_index",
-        "aggiornato_il", "ultimo_promemoria",
+        "aggiornato_il", "ultimo_promemoria", "immagine_hash", "immagine_hash_dal", "immagine_controllata_il", "escalato_il",
     }),
     "contatori.impostazionisorveglianza": frozenset({
         "ultimo_giro", "durata_giro_ms", "controllati_ultimo_giro", "guardia_avvisata_il", "rapporto_inviato", "nuovi_dal",

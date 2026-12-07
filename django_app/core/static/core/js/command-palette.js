@@ -68,6 +68,7 @@
     scadenza: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>',
     segnalazione: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h10l-1 4h5v8h-9l1-4H5"/></svg>',
     rifiuto: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+    assetcritico: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h12v8H3zM15 11l6-3v8l-6-3"/></svg>',
     competenza: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg>',
     posizione: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="4"/><path d="M3 21c0-4 3-6 7-6M17 14v6M14 17h6"/></svg>',
     processo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>',
@@ -80,7 +81,7 @@
   var LABELS = {
     dipendente: "Dipendenti", asset: "Asset", ticket: "Ticket",
     kickoff: "Kickoff", task: "Attività", op: "Ordini di produzione", fai: "Registro FAI", cmm: "Report CMM", smo: "SMO", procedura: "Procedure", dpi: "DPI",
-    processo: "Processi qualificati", sapere: "Sapere", report: "Report", corso: "Corsi di formazione", mansione: "Mansioni", organizzazione: "Organizzazione", qualifica: "Qualifiche", fornitore: "Fornitori e ditte", specifica: "Specifiche cliente", sds: "Schede di sicurezza", glossario: "Glossario", attrezzatura: "Attrezzature", articolo: "Articoli P/N", audit: "Sistema di gestione", notizia: "Notizie", scadenza: "Scadenze", segnalazione: "Segnalazioni", rifiuto: "Registro rifiuti", competenza: "Competenze", posizione: "Posizioni aperte", account_m365: "Account Microsoft 365", account_identita: "Account (AD, VPN, portale, badge)", gruppo_m365: "Gruppi mail"
+    processo: "Processi qualificati", sapere: "Sapere", report: "Report", corso: "Corsi di formazione", mansione: "Mansioni", organizzazione: "Organizzazione", qualifica: "Qualifiche", fornitore: "Fornitori e ditte", specifica: "Specifiche cliente", sds: "Schede di sicurezza", glossario: "Glossario", attrezzatura: "Attrezzature", articolo: "Articoli P/N", audit: "Sistema di gestione", notizia: "Notizie", scadenza: "Scadenze", segnalazione: "Segnalazioni", rifiuto: "Registro rifiuti", assetcritico: "Asset critici", competenza: "Competenze", posizione: "Posizioni aperte", account_m365: "Account Microsoft 365", account_identita: "Account (AD, VPN, portale, badge)", gruppo_m365: "Gruppi mail"
   };
 
   var timer = null, seq = 0, sel = -1, nodes = [];

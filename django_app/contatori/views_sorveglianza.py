@@ -15,7 +15,7 @@ from django.views.decorators.http import require_POST
 from core.audit import log_action
 
 from . import sorveglianza as sv
-from .models import DispositivoSNMP, EventoSorveglianza, SorveglianzaAsset
+from .models import ControlloSNMP, DispositivoSNMP, EventoSorveglianza, SorveglianzaAsset
 from .permessi import puo_gestire, richiede_gestione
 
 CATEGORIE_SWITCH = (DispositivoSNMP.Categoria.RETE, DispositivoSNMP.Categoria.FIREWALL)
@@ -32,12 +32,16 @@ def _storico(s, request, testo):
 
 def sorveglianza(request):
     cfg = sv.impostazioni()
-    sorvegliati = list(SorveglianzaAsset.objects.select_related("asset", "switch").order_by("asset__name"))
+    sorvegliati = list(SorveglianzaAsset.objects.select_related("asset", "switch", "ups").prefetch_related("controlli_snmp")
+                       .order_by("asset__name"))
     ordine = {SorveglianzaAsset.Stato.GIU: 0, SorveglianzaAsset.Stato.ATTENZIONE: 1, SorveglianzaAsset.Stato.NUOVO: 2,
               SorveglianzaAsset.Stato.OK: 3}
     sorvegliati.sort(key=lambda s: (not s.attivo, ordine.get(s.stato, 9), s.asset.name.lower()))
     gestione = puo_gestire(request)
+    barre = sv.storico_barre(sorvegliati)
     for s in sorvegliati:
+        s.barre = barre.get(s.pk, {}).get("giorni", [])
+        s.cadute_30 = barre.get(s.pk, {}).get("cadute", 0)
         s.ip_effettivo = sv.ip_di(s)
         s.disp_30 = sv.disponibilita(s, 30)
         s.controlli = sv.controlli_di(s.ultimo_esito or {})
@@ -57,7 +61,59 @@ def sorveglianza(request):
         "intervallo": sv.INTERVALLO_MINUTI, "guardia_minuti": sv.GUARDIA_MINUTI,
         "tipi": [(k, v, k in scelti) for k, v in tipi.items()], "tipi_scelti": ", ".join(tipi.get(k, k) for k in scelti),
         "mese_scorso": sv.mese_di("scorso")[0], "mese_corrente": sv.mese_di("corrente")[0],
+        "ups": DispositivoSNMP.objects.filter(categoria=DispositivoSNMP.Categoria.UPS, attivo=True).order_by("nome"),
+        "giorni_settimana": GIORNI, "confronti": ControlloSNMP.Confronto.choices, "teams": _endpoint_teams(),
+        "prova": sv.ultima_prova(), "ha_mappa": sv.ha_mappa(),
     })
+
+
+GIORNI = (("0", "lun"), ("1", "mar"), ("2", "mer"), ("3", "gio"), ("4", "ven"), ("5", "sab"), ("6", "dom"))
+
+
+def _endpoint_teams():
+    try:
+        from automazioni.models import list_teams_flow_endpoints
+
+        return list_teams_flow_endpoints(active_only=True)[0]
+    except Exception:  # noqa: BLE001 - Automazioni non disponibile: niente Teams
+        return []
+
+
+def _ora(testo):
+    try:
+        return datetime.strptime((testo or "").strip(), "%H:%M").time()
+    except ValueError:
+        return None
+
+
+def _salva_controlli(s, p) -> tuple[list[str], str]:
+    """Righe ``ctl_etichetta/ctl_oid/ctl_confronto/ctl_valore`` del popup → ControlloSNMP. (descrizioni, errore)."""
+    righe = list(zip(p.getlist("ctl_etichetta"), p.getlist("ctl_oid"), p.getlist("ctl_confronto"), p.getlist("ctl_valore")))
+    nuovi = []
+    validi = {k for k, _ in ControlloSNMP.Confronto.choices}
+    for etichetta, oid, confronto, valore in righe:
+        etichetta, oid, valore = etichetta.strip()[:60], oid.strip().lstrip(".")[:200], valore.strip()[:80]
+        if not (etichetta or oid or valore):
+            continue
+        if not oid or not valore:
+            return [], "ogni controllo SNMP in più vuole l'OID e il valore"
+        if not all(c.isdigit() or c == "." for c in oid):
+            return [], f"OID non valido: {oid}"
+        confronto = confronto if confronto in validi else ControlloSNMP.Confronto.UGUALE
+        if confronto != ControlloSNMP.Confronto.UGUALE:
+            try:
+                float(valore)
+            except ValueError:
+                return [], f"«{etichetta or oid}»: con «almeno» o «al massimo» il valore è un numero"
+        nuovi.append(ControlloSNMP(sorveglianza=s, etichetta=etichetta or "Controllo SNMP", oid=oid, confronto=confronto,
+                                   valore=valore, ordine=len(nuovi)))
+    prima = [str(c) for c in s.controlli_snmp.all()]
+    dopo = [str(c) for c in nuovi]
+    if prima != dopo:
+        s.controlli_snmp.all().delete()
+        ControlloSNMP.objects.bulk_create(nuovi)
+        return dopo, ""
+    return None, ""
 
 
 @require_POST
@@ -89,8 +145,8 @@ def sorveglianza_aggiungi(request):
 @richiede_gestione
 def sorveglianza_modifica(request, pk):
     s = get_object_or_404(SorveglianzaAsset.objects.select_related("asset"), pk=pk)
-    campi = ("ip", "ping", "porta_tcp", "switch_id", "porta_switch", "soglia", "attivo", "note",
-             "oid_extra", "oid_extra_atteso", "oid_extra_etichetta")
+    campi = ("ip", "ping", "porta_tcp", "switch_id", "porta_switch", "soglia", "attivo", "note", "snapshot_url",
+             "snapshot_utente", "ups_id", "manut_giorni", "manut_dalle", "manut_alle", "manut_motivo_ricorrente")
     prima = {k: getattr(s, k) for k in campi}
     p = request.POST
     s.ip = (p.get("ip") or "").strip()[:80]
@@ -104,11 +160,34 @@ def sorveglianza_modifica(request, pk):
     s.soglia = min(30, max(1, int(soglia))) if soglia.isdigit() else None
     s.attivo = p.get("attivo") == "1"
     s.note = (p.get("note") or "").strip()[:255]
-    s.oid_extra = (p.get("oid_extra") or "").strip().lstrip(".")[:200]
-    s.oid_extra_atteso = (p.get("oid_extra_atteso") or "").strip()[:80]
-    s.oid_extra_etichetta = (p.get("oid_extra_etichetta") or "").strip()[:60]
-    if s.oid_extra and not s.oid_extra_atteso:
-        messages.error(request, "Per il controllo SNMP in più servono l'OID e il valore atteso.")
+    url = (p.get("snapshot_url") or "").strip()[:300]
+    if url and not url.lower().startswith(("http://", "https://")):
+        messages.error(request, "L'indirizzo del fotogramma deve iniziare con http:// o https://.")
+        return redirect("contatori:sorveglianza")
+    if url != s.snapshot_url:
+        s.immagine_hash, s.immagine_hash_dal, s.immagine_controllata_il = "", None, None
+    s.snapshot_url = url
+    s.snapshot_utente = (p.get("snapshot_utente") or "").strip()[:120] if url else ""
+    password_cambiata = False
+    if not url:
+        password_cambiata = bool(s.snapshot_password)
+        s.snapshot_password = ""
+    elif p.get("snapshot_password"):
+        s.snapshot_password, password_cambiata = p["snapshot_password"][:200], True
+    ups = (p.get("ups") or "").strip()
+    s.ups = DispositivoSNMP.objects.filter(pk=int(ups), categoria=DispositivoSNMP.Categoria.UPS).first() if ups.isdigit() else None
+    s.manut_giorni = ",".join(g for g, _ in GIORNI if g in p.getlist("manut_giorni"))
+    s.manut_dalle, s.manut_alle = _ora(p.get("manut_dalle")), _ora(p.get("manut_alle"))
+    s.manut_motivo_ricorrente = (p.get("manut_motivo_ricorrente") or "").strip()[:120]
+    if s.manut_giorni and (s.manut_dalle is None or s.manut_alle is None or s.manut_dalle == s.manut_alle):
+        messages.error(request, "Per la manutenzione che si ripete servono i giorni, l'ora di inizio e quella di fine (diverse).")
+        return redirect("contatori:sorveglianza")
+    if not s.manut_giorni:
+        s.manut_dalle = s.manut_alle = None
+        s.manut_motivo_ricorrente = ""
+    controlli, errore = _salva_controlli(s, p)
+    if errore:
+        messages.error(request, f"Non salvato: {errore}.")
         return redirect("contatori:sorveglianza")
     rete_cambiata = (prima["switch_id"], prima["porta_switch"]) != (s.switch_id, s.porta_switch)
     if rete_cambiata:
@@ -117,7 +196,11 @@ def sorveglianza_modifica(request, pk):
         s.esito_in_corso, s.giri_esito = "", 0
     s.save()
     dopo = {k: getattr(s, k) for k in campi}
-    cambi = {k.removesuffix("_id"): [prima[k], dopo[k]] for k in campi if prima[k] != dopo[k]}
+    cambi = {k.removesuffix("_id"): [str(prima[k] or ""), str(dopo[k] or "")] for k in campi if prima[k] != dopo[k]}
+    if controlli is not None:
+        cambi["controlli_snmp"] = controlli
+    if password_cambiata:
+        cambi["snapshot_password"] = ["***", "***"]   # mai la password nell'audit
     scritto = sv.scrivi_su_asset(s) if rete_cambiata else ""
     if cambi:
         log_action(request, "sorveglianza_asset_modificato", "contatori", {"cambi": cambi, "scheda_asset": scritto}, oggetto=s)
@@ -210,7 +293,8 @@ def sorveglianza_prova(request):
 def sorveglianza_impostazioni(request):
     cfg = sv.impostazioni()
     campi = ("destinatari", "soglia", "avvisi_attivi", "ripeti_ore", "ticket_automatico", "tipi_proposti", "aggiungi_nuovi",
-             "rapporto_mensile")
+             "rapporto_mensile", "immagine_ogni_minuti", "immagine_ferma_minuti", "escalation_minuti", "escalation_destinatari",
+             "teams_endpoint_id", "prova_mensile", "prova_sollecito_ore")
     prima = {k: getattr(cfg, k) for k in campi}
     voci = [x.strip() for x in (request.POST.get("destinatari") or "").replace(";", ",").replace("\n", ",").split(",") if x.strip()]
     sbagliate = [x for x in voci if "@" not in x or " " in x]
@@ -218,6 +302,24 @@ def sorveglianza_impostazioni(request):
         messages.error(request, "Indirizzi non validi: " + ", ".join(sbagliate[:5]))
         return redirect("contatori:sorveglianza")
     cfg.destinatari = ", ".join(voci)
+    secondo = [x.strip() for x in (request.POST.get("escalation_destinatari") or "").replace(";", ",").replace("\n", ",").split(",") if x.strip()]
+    sbagliate = [x for x in secondo if "@" not in x or " " in x]
+    if sbagliate:
+        messages.error(request, "Indirizzi del secondo livello non validi: " + ", ".join(sbagliate[:5]))
+        return redirect("contatori:sorveglianza")
+    cfg.escalation_destinatari = ", ".join(secondo)
+
+    def numero(nome, minimo, massimo, attuale):
+        v = request.POST.get(nome) or ""
+        return min(massimo, max(minimo, int(v))) if v.isdigit() else attuale
+
+    cfg.immagine_ogni_minuti = numero("immagine_ogni_minuti", 2, 240, cfg.immagine_ogni_minuti)
+    cfg.immagine_ferma_minuti = numero("immagine_ferma_minuti", 10, 1440, cfg.immagine_ferma_minuti)
+    cfg.escalation_minuti = numero("escalation_minuti", 0, 1440, cfg.escalation_minuti)
+    cfg.prova_sollecito_ore = numero("prova_sollecito_ore", 1, 168, cfg.prova_sollecito_ore)
+    cfg.prova_mensile = request.POST.get("prova_mensile") == "1"
+    teams = (request.POST.get("teams_endpoint") or "").strip()
+    cfg.teams_endpoint_id = next((e.pk for e in _endpoint_teams() if str(e.pk) == teams), None)
     soglia = request.POST.get("soglia") or ""
     cfg.soglia = min(30, max(1, int(soglia))) if soglia.isdigit() else cfg.soglia
     cfg.avvisi_attivi = request.POST.get("avvisi_attivi") == "1"
@@ -232,13 +334,15 @@ def sorveglianza_impostazioni(request):
         cfg.nuovi_dal = timezone.now()  # riacceso: entrano solo gli asset creati da adesso
     cfg.aggiungi_nuovi = nuovi
     cfg.rapporto_mensile = request.POST.get("rapporto_mensile") == "1"
-    cfg.save(update_fields=[*campi, "nuovi_dal"])
+    cfg.save(update_fields=[*(c.removesuffix("_id") for c in campi), "nuovi_dal"])
     dopo = {k: getattr(cfg, k) for k in campi}
-    cambi = {k: [prima[k], dopo[k]] for k in campi if prima[k] != dopo[k]}
+    cambi = {k.removesuffix("_id"): [prima[k], dopo[k]] for k in campi if prima[k] != dopo[k]}
     if cambi:
         log_action(request, "sorveglianza_impostazioni", "contatori", {"cambi": cambi})
         EventoSorveglianza.objects.create(tipo=EventoSorveglianza.Tipo.MODIFICA, inizio=timezone.now(), utente=_utente(request),
                                           testo="impostazioni: " + ", ".join(cambi))
+    if cfg.escalation_minuti and not cfg.escalation_destinatari:
+        messages.info(request, "Escalation senza destinatari del secondo livello: non partirà finché non li indichi.")
     messages.success(request, "Impostazioni della sorveglianza salvate.")
     return redirect("contatori:sorveglianza")
 
@@ -335,5 +439,30 @@ def sorveglianza_semaforo(request):
     return render(request, "contatori/sorveglianza_semaforo.html", {
         "voci": voci, "rossi": sum(1 for v in voci if v["colore"] == "rosso"),
         "gialli": sum(1 for v in voci if v["colore"] == "giallo"), "guardia": sv.stato_guardia(),
-        "ora": timezone.localtime(),
+        "ora": timezone.localtime(), "schermo": request.GET.get("schermo") == "1", "ha_mappa": sv.ha_mappa(),
+    })
+
+
+def sorveglianza_conferma(request, pk):
+    """«Ho ricevuto la prova»: dal pulsante dell'email. GET mostra la conferma, POST la registra."""
+    evento = get_object_or_404(EventoSorveglianza.objects.select_related("sorveglianza__asset"), pk=pk,
+                               tipo=EventoSorveglianza.Tipo.PROVA)
+    utente = (request.user.get_full_name() or _utente(request)) if request.user.is_authenticated else _utente(request)
+    if request.method == "POST":
+        if sv.conferma_prova(evento, utente[:120]):
+            log_action(request, "sorveglianza_prova_confermata", "contatori", {"evento": evento.pk}, oggetto=evento)
+            messages.success(request, "Grazie: la prova dell'allarme risulta ricevuta.")
+        else:
+            messages.info(request, "L'avevi già confermata.")
+        return redirect("contatori:sorveglianza_conferma", pk=pk)
+    gia = utente in [x.strip() for x in (evento.confermata_da or "").split(",")]
+    return render(request, "contatori/sorveglianza_conferma.html", {"evento": evento, "gia": gia})
+
+
+def sorveglianza_mappa(request):
+    """Asset critici sulle planimetrie, colorati come nel Semaforo. Si aggiorna da sola ogni minuto."""
+    piante = sv.mappa()
+    return render(request, "contatori/sorveglianza_mappa.html", {
+        "piante": piante, "rossi": sum(p["rossi"] for p in piante), "ora": timezone.localtime(),
+        "schermo": request.GET.get("schermo") == "1",
     })

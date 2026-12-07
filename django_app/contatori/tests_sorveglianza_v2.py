@@ -34,10 +34,10 @@ def _switch(tag="SW-T-1", ip="192.0.2.2", nel_monitor=True):
 
 class VerdettoExtraTests(TestCase):
     def test_controllo_in_piu_sbagliato_porta_ad_attenzione(self):
-        stato, motivo = sv.verdetto({"ping": OK, "extra": {"ok": False, "testo": "Registrazione: 0 invece di 1"}})
+        stato, motivo = sv.verdetto({"ping": OK, "extra": [{"ok": False, "testo": "Registrazione: 0 invece di 1"}]})
         self.assertEqual(stato, S.ATTENZIONE)
         self.assertIn("Registrazione", motivo)
-        self.assertEqual(sv.verdetto({"ping": OK, "extra": {"ok": None, "testo": "non letto"}})[0], S.OK)
+        self.assertEqual(sv.verdetto({"ping": OK, "extra": [{"ok": None, "testo": "non letto"}]})[0], S.OK)
         self.assertTrue(sv._valore_uguale("1", "1.0"))
         self.assertTrue(sv._valore_uguale('"recording"', "Recording"))
 
