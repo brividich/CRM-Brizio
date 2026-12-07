@@ -9,6 +9,17 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC › Ciclo di vita dei dispositivi verso ISO 27001: restituzioni, smarriti o rubati, riesame, quattro occhi, LAPS, telefoni
+- **Restituzione all'uscita** (A.5.11): sezione «Restituzioni da fare» (ex dipendenti con un PC assegnato o un dispositivo Intune attivo), «Registra la riconsegna» con verbale PDF da firmare, asset senza assegnatario e in magazzino/riuso/dismissione; alert «Ex dipendente con un dispositivo assegnato».
+- **Smarrito o rubato** (A.8.1, A.5.24-26): pulsante nella scheda PC e nella pagina; apre un incidente del SOC (evento fisico, gravità alta se il disco non risulta cifrato), fotografa cifratura e chiave BitLocker in Entra, checklist di contenimento automatica (Entra, AD, Intune) e chiusura ritrovato/non ritrovato.
+- **LAPS**: la lettura `entra_dispositivi` legge anche l'elenco dei PC con la password LAPS salvata (`DeviceLocalCredential.ReadBasic.All`, mai la password); voce della dotazione minima e alert «PC senza password LAPS in Entra».
+- **Windows aggiornato** nella dotazione minima (indietro di più di un aggiornamento cumulativo rispetto agli altri PC dello stesso ramo) e alert facoltativo (spento di serie).
+- **Telefoni e tablet di Intune**: entrano nella dotazione minima con cifratura, conformità e asset (niente EPDR, nome o versione di Windows).
+- **Quattro occhi, fornitore, RENTRI** (A.5.3, A.5.19-22): una dismissione cancellata per l'uscita o smaltita si chiude solo dopo «Ho verificato» di una seconda persona; cancellazione e smaltimento indicano il fornitore, rifiutato senza contratto valido; il formulario RAEE è cercato nel registro RENTRI.
+- **Riesame dell'inventario** ogni 92 giorni (A.5.9) con esito, fotografia dei numeri, SHA-256, verbale PDF e alert di scadenza.
+- **Conformità ISO 27001**: nuovi controlli 5.9, 5.11 e 8.1 (area «Asset e dispositivi») e Allegato D «Ciclo di vita degli asset» nel pacchetto mensile; restituzioni e perdite nel registro Excel/PDF.
+- File: `security/models.py`, `security/migrations/0057_pc_iso27001.py`, `security/services/ciclo_vita_iso.py` (nuovo), `ciclo_vita_pc.py`, `entra_dispositivi.py`, `iso27001.py`, `iso_pacchetto.py`, `soc_pdf.py`, `soc_settings.py`, `letture.py`, `security/views_ciclo_vita.py`, `templates/security/pc_ciclo_vita.html`, `pc_detail.html`, `partials/pc_perso.html`, `partials/cv_fornitore.html`, `static/security/ciclo-vita.css`, `pc-scheda.css`, `core/audit_policy.py`, `core/audit_policy_classe_a.py`, guida 15, Centro guide, `docs/moduli/security.md`, `hub_tools/schema_db.py`, test `test_pc_iso27001.py` (+ `test_ciclo_vita_pc.py` aggiornato).
+- Al deploy: migrazione security 0057, collectstatic, consenso Graph per `DeviceLocalCredential.ReadBasic.All` (facoltativo: senza, LAPS non si controlla).
 ### Contatori IT › Asset critici: testata compatta
 - `contatori/templates/contatori/sorveglianza.html`: tolta la testata scura grande; titolo con una riga di stato (ultimo giro, ultima prova confermata) e pulsanti Semaforo, Mappa, Rapporto, Prova l'allarme a destra; riquadri Non raggiungibili, In attenzione, Raggiungibili, Sorvegliati in una riga (come Consumabili); restano solo i banner di avviso.
 

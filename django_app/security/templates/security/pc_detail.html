@@ -54,8 +54,10 @@
       {% csrf_token %}<input type="hidden" name="devices" value="{{ pc.name }}"><input type="hidden" name="pagina" value="Scheda PC"><input type="hidden" name="action" value="case">
       <button type="submit" class="pcs-btn">Apri un ticket per questo PC</button>
     </form>
+    {% if can_assegnare and pc.hub_asset %}<button type="button" class="pcs-btn pcs-btn-warn" data-pcs-dialog="pcs-perso-dialog">Smarrito o rubato</button>{% endif %}
   </div>
 </section>
+{% if can_assegnare and pc.hub_asset %}{% include "security/partials/pc_perso.html" %}{% endif %}
 
 {% if sost %}{% include "security/partials/pc_sostituzione.html" %}{% endif %}
 {% with c=pc.confronto %}{% if c and c.utenti or c.asset_diversi %}

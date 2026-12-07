@@ -16,6 +16,9 @@ APPS_DA_CLASSIFICARE: tuple[str, ...] = (
 BUSINESS_FULL_MODELS: frozenset[str] = frozenset({
     "security.destinopc",  # dismissione dei PC (IDOR CN 02 §4): chi ha cancellato, quando, formulario RAEE
     "security.pcfuorirete",
+    "security.restituzionepc",  # riconsegna dei dispositivi (ISO 27001 A.5.11)
+    "security.pcperso",  # dispositivi smarriti o rubati con l'incidente collegato
+    "security.riesameinventario",  # riesame periodico dell'inventario con impronta
     "security.allegatodestino",  # prova allegata alla dismissione (certificato, formulario RAEE) con impronta SHA-256
     # produzione (5)
     "produzione.aliasquotacmm", "produzione.documentoop", "produzione.impostazioniquotecmm",

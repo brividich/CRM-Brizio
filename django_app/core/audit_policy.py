@@ -181,6 +181,7 @@ IGNORED_FIELDS: dict[str, frozenset[str]] = {
     "security.improntapc": frozenset(),
     "security.dispositivoentra": frozenset({"visto_il", "ultimo_accesso"}),
     "security.chiavebitlocker": frozenset({"visto_il"}),
+    "security.credenzialelaps": frozenset({"visto_il", "ultimo_backup"}),
     "security.watchguardtaskesito": frozenset({"letto_il"}),
     "security.watchguardtask": frozenset({"letto_il"}),
     "assets.indirizzorete": frozenset({"ultima_vista"}),
