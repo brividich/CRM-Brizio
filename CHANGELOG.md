@@ -9,6 +9,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Contatori IT › Asset critici: testata compatta
+- `contatori/templates/contatori/sorveglianza.html`: tolta la testata scura grande; titolo con una riga di stato (ultimo giro, ultima prova confermata) e pulsanti Semaforo, Mappa, Rapporto, Prova l'allarme a destra; riquadri Non raggiungibili, In attenzione, Raggiungibili, Sorvegliati in una riga (come Consumabili); restano solo i banner di avviso.
+
 ### Asset: «Non è dove dichiarato», «Aggiorna con la porta vista», spostamento annunciato
 - `assets/services/rete_presenze.py`: `confronta_dichiarata` traduce la porta del punto rete (prefisso del rack/switch + membro + numero, es. `A0.2.37`) nello switch e la confronta con quella vista (`Gi2/0/37`, `2/37`); porte verso altri switch e switch senza asset non si confrontano. `annuncio_recente`: porta cambiata a mano negli ultimi 3 giorni = spostamento annunciato, non un allarme. Riquadro «In rete»: verde «Collegato dove dichiarato», blu «Spostamento annunciato», giallo «Non è dove dichiarato».
 - `assets/views_asset_rete.py` `asset_rete_porta_vista` (`/assets/edit/<id>/rete/porta-vista/`, permesso di modifica, confronto ricalcolato, storico + audit `asset_rete_porta_da_switch`); `partials/rete_in_rete.html`, `asset-it.css`.
