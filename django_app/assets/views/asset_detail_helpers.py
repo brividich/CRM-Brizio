@@ -597,7 +597,9 @@ def _default_action_buttons(asset: Asset, *, create_workorder_url: str = "") -> 
     except NoReverseMatch:
         qr_url = ""
     try:
-        qr_landing_url = reverse("assets:asset_qr_landing", kwargs={"asset_tag": asset.asset_tag})
+        from assets.services.asset_qr import path_landing_interna
+
+        qr_landing_url = path_landing_interna(asset)
     except NoReverseMatch:
         qr_landing_url = ""
 

@@ -229,6 +229,13 @@ def sostituzioni_pc_task():
     return letture.esegui("sostituzioni_pc")
 
 
+def entra_dispositivi_task():
+    """Dispositivi e chiavi BitLocker di Entra (schedule `security_entra_dispositivi`, lettura `entra_dispositivi`)."""
+    from security.services import letture
+
+    return letture.esegui("entra_dispositivi")
+
+
 def identita_task():
     """Registro identità (schedule `security_identita`, lettura `identita`): di chi è ogni account.
 

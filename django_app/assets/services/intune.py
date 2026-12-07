@@ -6,6 +6,8 @@ Ogni mattina (schedule ``intune_sync``, prima degli avvisi IT delle 07:15) legge
 - identità del dispositivo (nome, seriale, produttore, modello), Windows/versione,
   conformità ai criteri, cifratura del disco, ultima sincronizzazione, utente
   principale;
+- l'ID del dispositivo in Entra (``azureADDeviceId``) e, se lo stesso dispositivo Intune cambia seriale (disco
+  montato su un'altra macchina), il seriale di prima con la data del cambio;
 - hardware: disco (totale/libero), MAC Wi-Fi ed Ethernet e RAM. La RAM Intune la dà
   solo leggendo il singolo dispositivo: si legge per chi non ce l'ha ancora, al massimo
   ``RAM_PER_GIRO`` dispositivi al giorno. Il processore Graph v1.0 non lo espone;
@@ -33,7 +35,7 @@ PERMESSO = "DeviceManagementManagedDevices.Read.All"
 URL = "https://graph.microsoft.com/v1.0/deviceManagement/managedDevices"
 NON_SINCRONIZZA_GIORNI = 30
 _SELECT_BASE = ("id,deviceName,serialNumber,manufacturer,model,operatingSystem,osVersion,complianceState,"
-                "isEncrypted,lastSyncDateTime,enrolledDateTime,userPrincipalName,userDisplayName")
+                "isEncrypted,lastSyncDateTime,enrolledDateTime,userPrincipalName,userDisplayName,azureADDeviceId")
 _SELECT = _SELECT_BASE + ",totalStorageSpaceInBytes,freeStorageSpaceInBytes,wiFiMacAddress,ethernetMacAddress"
 RAM_PER_GIRO = 50
 # Seriali di comodo dei produttori: non identificano nessuno.
@@ -107,7 +109,25 @@ def normalizza(device: dict) -> dict:
         "registrato_il": _data(device.get("enrolledDateTime")),
         "utente_upn": str(device.get("userPrincipalName") or "")[:200],
         "utente_nome": str(device.get("userDisplayName") or "")[:200],
+        "entra_device_id": _guid(device.get("azureADDeviceId")),
     }
+
+
+def _guid(valore) -> str:
+    """ID Entra del dispositivo; Intune scrive 00000000-… quando non è registrato in Entra."""
+    v = str(valore or "").strip().lower()[:64]
+    return "" if not v.strip("0-") else v
+
+
+def nota_cambio_seriale(disp, nuovo: str, now) -> bool:
+    """Lo stesso dispositivo Intune (stessa iscrizione, stessa installazione di Windows) con un seriale diverso: il disco
+    è passato su un'altra macchina. Si tiene il seriale di prima e quando è cambiato. True se è cambiato ora."""
+    vecchio = seriale_valido(disp.seriale) if disp.pk else ""
+    if not vecchio or not nuovo or vecchio.upper() == nuovo.upper():
+        return False
+    disp.seriale_precedente, disp.seriale_cambiato_il = vecchio[:120], now
+    logger.info("Intune: %s ha cambiato seriale %s → %s", disp.nome, vecchio, nuovo)
+    return True
 
 
 def completa_asset(disp) -> list[str]:
@@ -171,7 +191,7 @@ def sincronizza(now=None, *, devices: list[dict] | None = None, dettaglio=None) 
         devices = leggi_dispositivi()
         dettaglio = dettaglio or ram_da_graph
     visti = set()
-    creati = aggiornati = completati = 0
+    creati = aggiornati = completati = cambi_seriale = 0
     ram_lette = 0
     for raw in devices:
         intune_id = str(raw.get("id") or "")
@@ -188,6 +208,9 @@ def sincronizza(now=None, *, devices: list[dict] | None = None, dettaglio=None) 
             aggiornati += 1
         if sorted(disp.problemi or []) != sorted(problemi):
             disp.problemi_dal = now if problemi else None
+        cambi_seriale += int(nota_cambio_seriale(disp, dati["seriale"], now))
+        if not dati["entra_device_id"] and raw.get("azureADDeviceId") is None:
+            dati.pop("entra_device_id")  # lettura senza il campo (Graph l'ha rifiutato): resta quello di prima
         for campo, valore in dati.items():
             setattr(disp, campo, valore)
         disp.problemi = problemi
@@ -201,7 +224,8 @@ def sincronizza(now=None, *, devices: list[dict] | None = None, dettaglio=None) 
     from core import m365_graph
 
     esito = {"letti": len(devices), "creati": creati, "aggiornati": aggiornati,
-             "usciti": 0, "asset_completati": completati, "ram_lette": ram_lette}
+             "usciti": 0, "asset_completati": completati, "ram_lette": ram_lette,
+             "seriali_cambiati": cambi_seriale}
     if m365_graph.troncata(devices):
         # Elenco parziale: i dispositivi non letti non sono «usciti» da Intune.
         logger.warning("Intune: lettura troncata (%s dispositivi), nessuno segnato come uscito", len(devices))

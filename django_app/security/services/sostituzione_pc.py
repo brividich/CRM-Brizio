@@ -138,17 +138,21 @@ class _Dati:
                 self.seriali[a.pk] = {s}
         for e in AssetEndpoint.objects.filter(asset_id__in=ids).exclude(mac="").only("asset_id", "mac"):
             self.macs.setdefault(e.asset_id, set()).update(_mac_set(e.mac))
+        # Impronta hardware fotografata la prima volta (ImprontaPc): il seriale e i MAC della macchina di allora valgono
+        # come identità dell'asset se sull'asset non ci sono (in prod nessun asset ha MAC scritti). Il seriale
+        # dell'impronta viene prima di quello del dispositivo Intune collegato, che cambia se il disco passa su un'altra macchina.
+        from security.models import ImprontaPc
+
+        self.impronte = {i.asset_id: i for i in ImprontaPc.objects.filter(asset_id__in=ids)}
+        for aid, imp in self.impronte.items():
+            if aid not in self.seriali and _seriale(imp.seriale):
+                self.seriali[aid] = {_seriale(imp.seriale)}
         con_seriale = set(self.seriali)
         for aid in ids:
             for d in self.intune_asset.get(aid, []):
                 if d.s_norm and aid not in con_seriale:
                     self.seriali.setdefault(aid, set()).add(d.s_norm)
                 self.macs.setdefault(aid, set()).update(d.macs)
-        # Impronta hardware fotografata la prima volta (ImprontaPc): i MAC della macchina di allora valgono come MAC
-        # noti dell'asset se sull'asset non ce ne sono (in prod nessun asset ha MAC scritti).
-        from security.models import ImprontaPc
-
-        self.impronte = {i.asset_id: i for i in ImprontaPc.objects.filter(asset_id__in=ids)}
         for aid, imp in self.impronte.items():
             if not self.macs.get(aid) and imp.macs:
                 self.macs[aid] = _mac_set(*imp.macs)
@@ -201,7 +205,8 @@ def fotografa(dati: _Dati, ora=None, salta: set | None = None) -> int:
             continue
         dati.impronte[asset.pk] = ImprontaPc.objects.create(
             asset=asset, host=host[:255], macs=sorted(macs), modello=(d.modello if d else "")[:120],
-            seriale=(d.s_norm if d else "")[:120], rilevata_il=ora or timezone.now(), origine="prima lettura")
+            seriale=(d.s_norm if d else "")[:120], entra_device_id=(getattr(d, "entra_device_id", "") or "")[:64],
+            rilevata_il=ora or timezone.now(), origine="prima lettura")
         nuove += 1
     return nuove
 
@@ -217,7 +222,8 @@ def rifotografa(asset, host: str) -> None:
         macs |= w.macs
     ImprontaPc.objects.update_or_create(asset=asset, defaults={
         "host": host[:255], "macs": sorted(macs), "modello": (d.modello if d else "")[:120],
-        "seriale": (d.s_norm if d else "")[:120], "rilevata_il": timezone.now(), "origine": "conferma sostituzione"})
+        "seriale": (d.s_norm if d else "")[:120], "entra_device_id": (getattr(d, "entra_device_id", "") or "")[:64],
+        "rilevata_il": timezone.now(), "origine": "conferma sostituzione"})
 
 
 def _nome_rete(r) -> str:
@@ -242,6 +248,12 @@ def prove_per(host: str, asset, dati: _Dati) -> dict | None:
         seriale_nuovo, intune_nuovo = d.s_norm, d.intune_id
         macs_nuovi |= d.macs
         dal = d.registrato_il
+        if _seriale(d.seriale_precedente) in seriali_a and d.seriale_cambiato_il:
+            prove.append({"fonte": "Intune", "forza": FORTE,
+                          "testo": f"Lo stesso dispositivo Intune «{d.nome}» aveva il seriale {_seriale(d.seriale_precedente)} e dal "
+                                   f"{timezone.localtime(d.seriale_cambiato_il):%d/%m/%Y} ha {d.s_norm}: l'installazione di Windows "
+                                   "è passata su un'altra macchina (disco spostato)."})
+            dal = d.seriale_cambiato_il
     if not stessa_macchina:
         altri = {x.pk: x for s in seriali_a for x in dati.intune_seriale.get(s, [])}
         altri.update({x.pk: x for x in dati.intune_asset.get(asset.pk, []) if not seriali_a})
@@ -467,16 +479,62 @@ def _crea_asset(s, vecchio, nome: str = ""):
 DISCO_SPOSTATO_DOPO_GIORNI = 14  # Intune registrato da più giorni prima del cambio: l'installazione è quella di prima
 
 
-def tipo_proposto(s) -> tuple[str, str]:
-    """Come sembra avvenuta la sostituzione: (tipo, perché). Con il disco spostato l'installazione resta la stessa,
-    quindi il dispositivo Intune del nome era registrato ben prima che comparisse la macchina nuova."""
+def _intune_del_pc_nuovo(s):
     from assets.models import DispositivoIntune
+
+    return next((x for x in DispositivoIntune.objects.filter(presente=True, nome__iexact=s.host).order_by("-ultima_sync")
+                 if intune_attivo(x) and (not s.seriale_nuovo or _seriale(x.seriale) == s.seriale_nuovo)), None)
+
+
+def _installazione_di_altro_asset(d, escluso_id):
+    """Asset (diverso da ``escluso_id``) la cui impronta ha lo stesso ID Entra del dispositivo: la stessa installazione
+    di Windows era su quella macchina."""
+    from security.models import ImprontaPc
+
+    if not d.entra_device_id:
+        return None
+    imp = ImprontaPc.objects.filter(entra_device_id=d.entra_device_id).exclude(asset_id=escluso_id).select_related("asset").first()
+    return imp.asset if imp is not None else None
+
+
+def tipo_proposto(s) -> tuple[str, str]:
+    """Come è avvenuta la sostituzione: (tipo, perché). Prima i dati certi di Intune ed Entra, poi la stima.
+
+    * Certo, disco spostato: lo stesso dispositivo Intune ha cambiato seriale passando da quello del PC vecchio a
+      quello nuovo, oppure l'ID Entra (che cambia solo reinstallando Windows) è quello fotografato sul PC vecchio.
+    * Certo, installazione di un altro PC: l'ID Entra è quello fotografato su un altro asset.
+    * Certo, installazione nuova: l'ID Entra è diverso da quello fotografato sul PC vecchio.
+    * Stima (PC senza ID Entra o senza impronta): Intune registrato più di ``DISCO_SPOSTATO_DOPO_GIORNI`` giorni
+      prima della macchina nuova."""
+    from security.models import ImprontaPc
     from security.models import SostituzionePc as S
 
-    d = next((x for x in DispositivoIntune.objects.filter(presente=True, nome__iexact=s.host).order_by("-ultima_sync")
-              if intune_attivo(x) and (not s.seriale_nuovo or _seriale(x.seriale) == s.seriale_nuovo)), None)
-    if d is not None and d.registrato_il and s.rilevata_il and d.registrato_il < s.rilevata_il - timedelta(days=DISCO_SPOSTATO_DOPO_GIORNI):
-        return S.TIPO_DISCO_SPOSTATO, (f"Intune conosce «{d.nome}» dal {timezone.localtime(d.registrato_il):%d/%m/%Y}, ben prima "
+    d = _intune_del_pc_nuovo(s)
+    if d is None:
+        return S.TIPO_PC_NUOVO, ""
+    vecchi = {_seriale(x) for x in (s.seriale_vecchio or "").split(",")} - {""}
+    imp_vecchio = ImprontaPc.objects.filter(asset_id=s.asset_vecchio_id).first() if s.asset_vecchio_id else None
+    if imp_vecchio is not None and _seriale(imp_vecchio.seriale):
+        vecchi.add(_seriale(imp_vecchio.seriale))
+    if _seriale(d.seriale_precedente) in vecchi and d.seriale_cambiato_il:
+        return S.TIPO_DISCO_SPOSTATO, (
+            f"Dato certo di Intune: «{d.nome}» è lo stesso dispositivo (stessa installazione di Windows); fino al "
+            f"{timezone.localtime(d.seriale_cambiato_il):%d/%m/%Y} aveva il seriale {_seriale(d.seriale_precedente)} del PC vecchio, ora {_seriale(d.seriale)}.")
+    if d.entra_device_id and imp_vecchio is not None and imp_vecchio.entra_device_id:
+        if imp_vecchio.entra_device_id == d.entra_device_id:
+            return S.TIPO_DISCO_SPOSTATO, (
+                f"Dato certo di Entra: «{d.nome}» ha lo stesso ID dispositivo che aveva il PC vecchio. L'ID cambia solo "
+                "reinstallando Windows: il disco del PC vecchio è nel PC nuovo.")
+        altro = _installazione_di_altro_asset(d, s.asset_vecchio_id)
+        if altro is not None:
+            return S.TIPO_RIASSEGNATO, (
+                f"Dato certo di Entra: l'installazione di Windows di «{d.nome}» è quella dell'asset #{altro.asset_tag} {altro.name}: "
+                "PC (o disco) di un altro, non reinstallato.")
+        return S.TIPO_PC_NUOVO, (
+            f"Dato certo di Entra: «{d.nome}» ha un ID dispositivo diverso da quello del PC vecchio, quindi Windows è stato "
+            "installato da capo (PC nuovo, o PC di un altro reinstallato).")
+    if d.registrato_il and s.rilevata_il and d.registrato_il < s.rilevata_il - timedelta(days=DISCO_SPOSTATO_DOPO_GIORNI):
+        return S.TIPO_DISCO_SPOSTATO, (f"Stima: Intune conosce «{d.nome}» dal {timezone.localtime(d.registrato_il):%d/%m/%Y}, ben prima "
                                        "della macchina nuova: l'installazione sembra quella del PC vecchio (disco spostato), "
                                        "oppure un PC di un altro non reinstallato.")
     return S.TIPO_PC_NUOVO, ""
@@ -486,6 +544,11 @@ def intune_non_reinstallato(s) -> str:
     """PC riassegnato: se Intune lo conosce da prima della sostituzione, non è stato reinstallato. Testo o ""."""
     from assets.models import DispositivoIntune
 
+    d = _intune_del_pc_nuovo(s)
+    altro = _installazione_di_altro_asset(d, s.asset_nuovo_id) if d is not None else None
+    if altro is not None and altro.pk != s.asset_vecchio_id:
+        return (f"Entra: l'installazione di Windows di «{d.nome}» è ancora quella dell'asset #{altro.asset_tag} {altro.name} "
+                "(stesso ID dispositivo): il PC non risulta reinstallato.")
     if not s.sostituito_il:
         return ""
     for d in DispositivoIntune.objects.filter(presente=True, nome__iexact=s.host).order_by("-ultima_sync"):

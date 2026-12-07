@@ -60,7 +60,9 @@ def _post(request):
 
     azione = request.POST.get("azione", "")
     utente = request.user.get_username()
-    if azione.startswith("destino_"):
+    if azione == "allega":
+        _allega(request, utente)
+    elif azione.startswith("destino_"):
         d = DestinoPc.objects.filter(pk=request.POST.get("id") or 0).select_related("asset", "sostituzione").first() \
             if str(request.POST.get("id", "")).isdigit() else None
         if d is None:
@@ -177,6 +179,54 @@ def _post(request):
         messages.error(request, "Azione non valida.")
 
 
+def _allega(request, utente: str) -> None:
+    from core.upload_mime import UploadMimeValidationError, valida_per_estensione
+
+    from .models import DestinoPc
+    from .views_work import _puo_assegnare_asset
+
+    d = DestinoPc.objects.filter(pk=int(request.POST["id"])).select_related("asset").first()         if str(request.POST.get("id", "")).isdigit() else None
+    if d is None:
+        messages.error(request, "Dismissione non trovata.")
+        return
+    if d.asset is not None and not _puo_assegnare_asset(request, d.asset):
+        messages.error(request, f"Per allegare prove alla dismissione dell'asset #{d.asset.asset_tag} serve il permesso di modificarlo.")
+        return
+    file = request.FILES.get("file")
+    if file is None:
+        messages.error(request, "Scegli il file da allegare.")
+        return
+    try:
+        valida_per_estensione(file, svc.ALLEGATO_ESTENSIONI, max_bytes=svc.ALLEGATO_MAX_BYTES, label="Allegato")
+        a = svc.allega(d, file, request.POST.get("tipo", ""), utente)
+    except UploadMimeValidationError as exc:
+        messages.error(request, f"{exc} Ammessi: PDF o foto PNG/JPG, fino a 15 MB.")
+        return
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        return
+    _audit(request, "soc_ciclo_vita_allegato", {"dismissione": d.descrizione, "tipo": a.tipo, "file": a.nome_originale,
+                                                "sha256": a.sha256, "byte": a.dimensione}, oggetto=d)
+    messages.success(request, f"{d.descrizione}: allegato «{a.nome_originale}» (SHA-256 {a.sha256[:16]}…).")
+
+
+def pc_ciclo_vita_allegato(request, pk: int):
+    """Scarica una prova allegata a una dismissione (storage privato). Il download resta nell'audit."""
+    if not can_view_security_center(request.user):
+        return _denied(request)
+    from django.http import FileResponse, Http404
+    from django.shortcuts import get_object_or_404
+
+    from .models import AllegatoDestino
+
+    a = get_object_or_404(AllegatoDestino.objects.select_related("destino"), pk=pk)
+    if not a.file:
+        raise Http404
+    _audit(request, "soc_ciclo_vita_allegato_scaricato", {"dismissione": a.destino.descrizione, "file": a.nome_originale,
+                                                          "sha256": a.sha256}, oggetto=a.destino)
+    return FileResponse(a.file.open("rb"), as_attachment=True, filename=a.nome_originale)
+
+
 def _registro(request):
     from core.excel_export import make_xlsx_response
 
@@ -221,11 +271,12 @@ def pc_ciclo_vita(request):
         return redirect(torna)
     if request.GET.get("formato") in ("xlsx", "pdf"):
         return _registro(request)
-    from .models import DestinoPc
+    from .models import AllegatoDestino, DestinoPc
 
     q = svc.quadro()
     return render(request, "security/pc_ciclo_vita.html", {
         **q, "can_manage": can_manage, "n_senza_asset": len(q["senza_asset"]["intune"]) + len(q["senza_asset"]["watchguard"]) + len(q["senza_asset"]["soc"]), "metodi": DestinoPc.METODI, "oggi": timezone.localdate(),
-        "intune_fermo_giorni": 30, "intune_fermo_lungo": svc.INTUNE_FERMO_LUNGO_GIORNI, "ad_inattivo_giorni": svc.AD_INATTIVO_GIORNI,
+        "intune_fermo_giorni": 30, "intune_fermo_lungo": svc.INTUNE_FERMO_LUNGO_GIORNI, "ad_inattivo_giorni": svc.AD_INATTIVO_GIORNI, "entra_inattivo_giorni": svc.INATTIVO_ENTRA_GIORNI,
+        "tipi_allegato": AllegatoDestino.TIPI,
         "stati_apertura": [(DestinoPc.IN_ATTESA, "In CED in attesa di cancellazione"), (DestinoPc.RIUSO, "Da riassegnare previa reinizializzazione")],
     })
