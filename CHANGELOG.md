@@ -9,6 +9,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Corretto
+- Gestione anomalie, finestra «Nuova SMO»: con molte anomalie aperte sull'OP (es. 49 caratteristiche dello stesso S/N) la finestra usciva dallo schermo e i pulsanti «Salva in bozza» / «Crea e firma» non si raggiungevano. Ora la finestra è larga fino a 760 px, alta al massimo quanto lo schermo, con il contenuto a scorrimento e i pulsanti sempre visibili; oltre 6 anomalie l'elenco «Vale anche per» resta chiuso («Scegli una per una» lo apre in un riquadro a scorrimento, una riga per anomalia con S/N e testo) e accanto c'è sempre «La SMO vale per N anomalie». Tutte le finestre di Gestione anomalie non superano più l'altezza dello schermo. File: `anomalie/static/anomalie/js/src/gestione_anomalie.jsx` + bundle, `anomalie/templates/anomalie/pages/gestione_anomalie_react.html`, `anomalie/guida.py`, `docs/moduli/anomalie.md`.
+
 ## 1.31.0 - 2026-12-07
 
 ### Release: versione 1.31.0

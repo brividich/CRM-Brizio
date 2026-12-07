@@ -455,7 +455,8 @@ SEZIONI: list[dict] = [
                 "finestra «Nuova SMO» già compilata con P/N, OP e il testo dell'anomalia come motivazione: scegli cosa va "
                 "modificato, cosa cambiare, chi esegue, la priorità (con la scadenza proposta), il metodo di controllo e, "
                 "se vale per altre anomalie aperte dello stesso OP, spuntale in «Vale anche per» («Tutte le aperte dell'OP» le "
-                "prende tutte). Se sull'OP c'è già una SMO aperta per la stessa modifica, «SMO già aperte su questo OP» › "
+                "prende tutte; con più di 6 anomalie l'elenco si apre con «Scegli una per una», e accanto c'è sempre per "
+                "quante anomalie vale la SMO). Se sull'OP c'è già una SMO aperta per la stessa modifica, «SMO già aperte su questo OP» › "
                 "«Collega» aggiunge l'anomalia a quella invece di crearne un'altra. «Salva in bozza» la lascia "
                 "da firmare; «Crea e firma» apre la scheda SMO per la firma con il tuo timbro, che la manda all'esecutore. "
                 "Il pulsante è attivo solo per chi ricopre un ruolo della casella Redattore (Impostazioni SMO).",

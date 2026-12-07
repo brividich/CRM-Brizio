@@ -3563,7 +3563,7 @@
           {/* Nuova SMO dall'anomalia */}
           {smoModal && (
             <div className="ga-modal" role="dialog" aria-modal="true" aria-labelledby="ga-smo-t">
-              <div className="ga-modal__box" style={{ maxWidth: 760 }}>
+              <div className="ga-modal__box ga-modal__box--smo">
                 {smoModal.loading || !smoModal.dati ? <div className="ga-hint">Caricamento…</div> : (() => {
                   const m = smoModal, d = m.dati, set = (campi) => setSmoModal({ ...m, ...campi, err: "" });
                   const tip = (k) => m.tipologie.includes(k);
@@ -3571,6 +3571,7 @@
                     <>
                       <div className="ga-modal__title" id="ga-smo-t">Nuova SMO da {d.anomalia.codice}{d.anomalia.seriale ? ` · S/N ${d.anomalia.seriale}` : ""}</div>
                       <div className="ga-hint">P/N <b>{d.pn}</b>{d.esponente ? ` · ESP ${d.esponente}` : ""}{d.denominazione ? ` · ${d.denominazione}` : ""} · OP <b>{d.op}</b>. Motivazione: il testo {m.anche.length ? "delle anomalie" : "dell'anomalia"}.</div>
+                      <div className="ga-smo-body">
                       {(d.smo_aperte_op || []).length > 0 && (
                         <div className="ga-att ga-att--dec">
                           <div className="ga-att__head"><span className="ga-card__sub">SMO già aperte su questo OP</span><span className="ga-hint">se la modifica è la stessa, collega l'anomalia invece di crearne un'altra</span></div>
@@ -3631,21 +3632,41 @@
                       </div>
                       <label className="ga-field"><span>Metodo di controllo</span>
                         <input className="ga-input" value={m.metodo_controllo} disabled={m.busy} placeholder="Es. CMM sulla quota sui primi 3 pezzi dopo la modifica" onChange={(e) => set({ metodo_controllo: e.target.value })} /></label>
-                      {d.altre.length > 0 && (
-                        <div>
-                          <FieldLabel>Vale anche per le altre anomalie aperte dell'OP</FieldLabel>
-                          <div className="ga-flags">
-                            <button type="button" className={`ga-chip-opt${m.anche.length === d.altre.length ? " is-on" : ""}`} disabled={m.busy}
-                              onClick={() => set({ anche: m.anche.length === d.altre.length ? [] : d.altre.map((a) => a.id) })}>
-                              {m.anche.length === d.altre.length ? "✓ " : ""}Tutte le aperte dell'OP ({d.altre.length + 1})</button>
-                            {d.altre.map((a) => (
-                              <FlagToggle key={a.id} label={`${a.codice}${a.seriale ? ` · S/N ${a.seriale}` : ""}`} hint={a.descrizione} disabled={m.busy}
-                                checked={m.anche.includes(a.id)} onChange={() => set({ anche: m.anche.includes(a.id) ? m.anche.filter((x) => x !== a.id) : [...m.anche, a.id] })} />
-                            ))}
+                      {d.altre.length > 0 && (() => {
+                        const tutte = m.anche.length === d.altre.length;
+                        const aperto = m.scegli || d.altre.length <= 6;
+                        const toggle = (id) => set({ anche: m.anche.includes(id) ? m.anche.filter((x) => x !== id) : [...m.anche, id] });
+                        return (
+                          <div>
+                            <FieldLabel>Vale anche per le altre anomalie aperte dell'OP</FieldLabel>
+                            <div className="ga-flags">
+                              <button type="button" className={`ga-chip-opt${tutte ? " is-on" : ""}`} disabled={m.busy}
+                                onClick={() => set({ anche: tutte ? [] : d.altre.map((a) => a.id) })}>
+                                {tutte ? "✓ " : ""}Tutte le aperte dell'OP ({d.altre.length + 1})</button>
+                              {d.altre.length > 6 && (
+                                <button type="button" className="ga-chip-opt" disabled={m.busy} onClick={() => set({ scegli: !m.scegli })}>
+                                  {m.scegli ? "Chiudi l'elenco" : "Scegli una per una"}</button>
+                              )}
+                              <span className="ga-hint ga-smo-conta">{m.anche.length
+                                ? `La SMO vale per ${m.anche.length + 1} anomalie: ${d.anomalia.codice} e altre ${m.anche.length}`
+                                : `La SMO vale solo per ${d.anomalia.codice}`}</span>
+                            </div>
+                            {aperto && (
+                              <div className="ga-smo-altre">
+                                {d.altre.map((a) => (
+                                  <label key={a.id} className={`ga-smo-altra${m.anche.includes(a.id) ? " is-on" : ""}`}>
+                                    <input type="checkbox" checked={m.anche.includes(a.id)} disabled={m.busy} onChange={() => toggle(a.id)} />
+                                    <b>{a.codice}</b>{a.seriale ? <span className="ga-hint">S/N {a.seriale}</span> : null}
+                                    <span className="ga-smo-altra__d" title={a.descrizione}>{a.descrizione}</span>
+                                  </label>
+                                ))}
+                              </div>
+                            )}
                           </div>
-                        </div>
-                      )}
+                        );
+                      })()}
                       <div className="ga-hint">La SMO nasce in bozza; «Crea e firma» apre la scheda SMO per la firma con il tuo timbro, che la manda all'esecutore. Quando il CQU la chiude conforme, ti arriva l'avviso per chiudere l'anomalia.</div>
+                      </div>
                       {m.err && <div className="ga-note ga-note--warn">{m.err}</div>}
                       <div className="ga-modal__acts">
                         <button type="button" className="ga-btn ga-btn--ghost-dark" disabled={m.busy} onClick={() => setSmoModal(null)}>Annulla</button>
