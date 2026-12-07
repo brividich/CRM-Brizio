@@ -1,0 +1,2 @@
+{# Fornitore che ha cancellato o smaltito: solo ditte attive; il contratto valido si verifica al salvataggio (ciclo_vita_pc._fornitore). #}
+<label>da <select name="fornitore" aria-label="Chi l'ha fatto"><option value="">noi (interno)</option>{% for f in fornitori %}<option value="{{ f.pk }}"{% if d.fornitore_id == f.pk %} selected{% endif %}>{{ f.ragione_sociale }}</option>{% endfor %}</select></label>

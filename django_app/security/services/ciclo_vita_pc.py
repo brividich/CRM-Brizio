@@ -41,6 +41,10 @@ ALERT_CONTROLLI = {
     "senza_chiave": ("ciclo_vita.alert.senza_chiave", "PC cifrato senza chiave BitLocker in Entra", "high"),
     "sistema_fuori": ("ciclo_vita.alert.sistema_fuori", "PC con Windows fuori supporto", "high"),
     "dismissione_ferma": ("ciclo_vita.alert.dismissione_ferma", "Dismissione di un PC ferma", "medium"),
+    "senza_laps": ("ciclo_vita.alert.senza_laps", "PC senza password LAPS in Entra", "medium"),
+    "windows_indietro": ("ciclo_vita.alert.windows_indietro", "PC con Windows non aggiornato", "medium"),
+    "restituzione": ("ciclo_vita.alert.restituzione", "Ex dipendente con un dispositivo assegnato", "high"),
+    "riesame": ("ciclo_vita.alert.riesame", "Riesame dell'inventario dei dispositivi scaduto", "medium"),
 }
 
 
@@ -67,7 +71,39 @@ def chiavi_bitlocker():
     return device_con_chiave_sistema() if chiavi_lette() else None
 
 
-_DA_LEGGERE = object()
+SISTEMI_MOBILI = ("ios", "ipados", "android")
+
+
+def categoria(r: dict) -> str:
+    """«mobile» (telefono o tablet in Intune), «windows» (PC Windows o asset PC/portatile) o «altro» (es. macOS)."""
+    d = r.get("intune")
+    sistema = str(getattr(d, "sistema", "") or "").lower()
+    if any(sistema.startswith(x) for x in SISTEMI_MOBILI):
+        return "mobile"
+    if d is None or not sistema or "windows" in sistema:
+        return "windows"
+    return "altro"
+
+
+def revisioni_seconde() -> dict:
+    """{build: seconda revisione più alta vista sui PC Windows presenti in Intune}. Un PC sotto questa è indietro di
+    più di un aggiornamento cumulativo: subito dopo il rilascio mensile chi non l'ha ancora installato non conta."""
+    from assets.models import DispositivoIntune
+    from assets.services.intune import build_windows
+
+    viste: dict = {}
+    for versione in DispositivoIntune.objects.filter(presente=True, sistema__iexact="Windows").values_list("versione_sistema", flat=True):
+        b = build_windows(versione)
+        if b:
+            viste.setdefault(b[0], set()).add(b[1])
+    return {build: sorted(rev)[-2] for build, rev in viste.items() if len(rev) > 1}
+
+
+def contesto_dotazione() -> dict:
+    """Ciò che la dotazione legge una volta sola quando controlla molti PC."""
+    from .entra_dispositivi import device_con_laps
+
+    return {"chiavi": chiavi_bitlocker(), "laps": device_con_laps(), "revisioni": revisioni_seconde()}
 
 
 def voce_chiave(d, chiavi) -> dict | None:
@@ -84,36 +120,73 @@ def voce_chiave(d, chiavi) -> dict | None:
     return _voce("chiave", etichetta, False, "nessuna chiave del disco di sistema in Entra: se il disco cambia macchina i dati sono persi")
 
 
-def dotazione(r: dict, chiavi=_DA_LEGGERE) -> list[dict]:
+def voce_laps(d, laps) -> dict | None:
+    """«Password LAPS dell'amministratore locale salvata»: solo se LAPS è in uso (almeno un PC la salva)."""
+    if d is None or laps is None:
+        return None
+    etichetta = "Password dell'amministratore locale gestita da LAPS"
+    if not d.entra_device_id:
+        return _voce("laps", etichetta, None, "Intune non dà l'ID Entra del dispositivo")
+    if d.entra_device_id in laps:
+        return _voce("laps", etichetta, True)
+    return _voce("laps", etichetta, False, "nessuna password LAPS salvata in Entra: la password dell'amministratore locale non ruota")
+
+
+def voce_aggiornato(d, revisioni) -> dict | None:
+    """«Windows aggiornato»: indietro se sotto la seconda revisione più alta del suo ramo in azienda."""
+    from assets.services.intune import RAMI_WINDOWS, build_windows
+
+    b = build_windows(getattr(d, "versione_sistema", "")) if d is not None else None
+    if b is None:
+        return None
+    etichetta = "Windows aggiornato"
+    seconda = (revisioni or {}).get(b[0])
+    if seconda is None or b[1] >= seconda:
+        return _voce("aggiornato", etichetta, True, f"{b[0]}.{b[1]}")
+    return _voce("aggiornato", etichetta, False, f"{RAMI_WINDOWS.get(b[0], 'build ' + str(b[0]))} {b[0]}.{b[1]}: indietro di più di un "
+                                                 f"aggiornamento cumulativo (altri PC sono già a {b[0]}.{max(seconda, b[1])} o oltre)")
+
+
+def dotazione(r: dict, ctx: dict | None = None) -> list[dict]:
     """Controlli di dotazione minima su una riga di ``pc_copertura.righe``: ok True/False, None = non si sa.
-    ``chiavi``: risultato di ``chiavi_bitlocker()``, da passare quando si controllano molti PC."""
+    I telefoni e tablet di Intune hanno solo i controlli che valgono per loro (cifratura, conformità, asset).
+    ``ctx``: ``contesto_dotazione()``, da passare quando si controllano molti dispositivi."""
     d, asset = r.get("intune"), r.get("asset")
+    tipo = categoria(r)
+    ctx = ctx if ctx is not None else contesto_dotazione()
     voci = []
     if d is None:
         voci.append(_voce("cifrato", "Disco cifrato (BitLocker)", None, "non gestito da Intune: non si sa"))
     else:
-        voci.append(_voce("cifrato", "Disco cifrato (BitLocker)", d.cifrato if d.cifrato is not None else None,
+        etichetta = "Dispositivo cifrato" if tipo == "mobile" else "Disco cifrato (BitLocker)"
+        voci.append(_voce("cifrato", etichetta, d.cifrato if d.cifrato is not None else None,
                           {True: "", False: "Intune lo vede non cifrato", None: "Intune non lo dice"}[d.cifrato]))
-        v = voce_chiave(d, chiavi_bitlocker() if chiavi is _DA_LEGGERE else chiavi)
-        if v is not None:
-            voci.append(v)
-    voci.append(_voce("epdr", "Antivirus WatchGuard EPDR", bool(r.get("watchguard")),
-                      "" if r.get("watchguard") else "WatchGuard non lo vede"))
+        if tipo == "windows":
+            for v in (voce_chiave(d, ctx.get("chiavi")), voce_laps(d, ctx.get("laps"))):
+                if v is not None:
+                    voci.append(v)
+    if tipo == "windows":
+        voci.append(_voce("epdr", "Antivirus WatchGuard EPDR", bool(r.get("watchguard")),
+                          "" if r.get("watchguard") else "WatchGuard non lo vede"))
     if d is None:
         voci.append(_voce("intune", "Gestito e conforme in Intune", False, "non gestito da Intune"))
     else:
         conforme = str(d.conformita or "").lower()
         voci.append(_voce("intune", "Gestito e conforme in Intune", True if conforme == "compliant" else (False if conforme == "noncompliant" else None),
                           {"compliant": "", "noncompliant": "non conforme"}.get(conforme, f"conformità «{d.conformita or 'non indicata'}»")))
-    s = r.get("sistema")
-    if s:
-        voci.append(_voce("sistema", "Windows supportato", not s["fuori"],
-                          f"{s['nome']} fuori supporto" if s["fuori"] else s["nome"]))
-    else:
-        voci.append(_voce("sistema", "Windows supportato", None, "versione non nota"))
-    nome = r.get("nome") or ""
-    standard = not NOME_NON_STANDARD.match(nome)
-    voci.append(_voce("nome", "Nome secondo la regola aziendale", standard, "" if standard else f"«{nome}» è un nome dato da Windows"))
+    if tipo == "windows":
+        s = r.get("sistema")
+        if s:
+            voci.append(_voce("sistema", "Windows supportato", not s["fuori"],
+                              f"{s['nome']} fuori supporto" if s["fuori"] else s["nome"]))
+        else:
+            voci.append(_voce("sistema", "Windows supportato", None, "versione non nota"))
+        v = voce_aggiornato(d, ctx.get("revisioni"))
+        if v is not None:
+            voci.append(v)
+        nome = r.get("nome") or ""
+        standard = not NOME_NON_STANDARD.match(nome)
+        voci.append(_voce("nome", "Nome secondo la regola aziendale", standard, "" if standard else f"«{nome}» è un nome dato da Windows"))
     if asset is None:
         voci.append(_voce("asset", "Asset con seriale e assegnatario", False, "non collegato a un asset del registro"))
     else:
@@ -257,7 +330,36 @@ def mancanti(d, entra_letto: bool | None = None) -> list[str]:
         out.append("Destino: riuso, dati cancellati o smaltimento")
     if d.stato == D.SMALTITO and not (d.raee_formulario and d.smaltito_il):
         out.append("Numero del formulario RAEE e data")
+    if serve_approvazione(d) and not d.approvato_il:
+        out.append("Verifica di una seconda persona (quattro occhi)")
     return out
+
+
+def serve_approvazione(d) -> bool:
+    """Quattro occhi (A.5.3): i dati escono dall'azienda (cancellati per la vendita/donazione o smaltiti)."""
+    from security.models import DestinoPc as D
+
+    from . import soc_settings
+
+    return d.stato in (D.SMALTITO, D.CANCELLATO) and not d.solo_disco and bool(soc_settings.value("ciclo_vita.quattro_occhi"))
+
+
+def _fornitore(valori: dict):
+    """Fornitore scelto nel modulo (vuoto = fatto all'interno); rifiutato se non ha un contratto valido (A.5.19-22)."""
+    from anagrafica.models import Fornitore
+
+    from .ciclo_vita_iso import fornitore_valido
+
+    fid = str(valori.get("fornitore") or "").strip()
+    if not fid:
+        return None
+    f = Fornitore.objects.filter(pk=int(fid) if fid.isdigit() else -1, is_active=True).first()
+    if f is None:
+        raise ValueError("Fornitore non trovato.")
+    v = fornitore_valido(f)
+    if not v["ok"]:
+        raise ValueError(f"{f.ragione_sociale}: {v['testo']}. Registra il contratto nella scheda del fornitore prima di affidargli i dati.")
+    return f
 
 
 def _chiudi_asset(d) -> None:
@@ -298,6 +400,9 @@ def registra(d, azione: str, valori: dict, utente: str = "") -> str:
         if metodo not in dict(D.METODI):
             raise ValueError("Scegli come sono stati cancellati i dati.")
         d.metodo, d.cancellato_il, d.cancellato_da = metodo, _data(valori.get("data")), utente
+        f = _fornitore(valori)
+        if f is not None:
+            d.fornitore = f
         c["dati"] = _spunta(True, auto=False, da=utente, nota=d.get_metodo_display())
         c["dati"]["il"] = d.cancellato_il.isoformat()
         if metodo == D.METODO_REINSTALLAZIONE:
@@ -317,8 +422,21 @@ def registra(d, azione: str, valori: dict, utente: str = "") -> str:
         formulario = str(valori.get("formulario") or "").strip()[:80]
         if not formulario:
             raise ValueError("Scrivi il numero del formulario RAEE.")
-        d.stato, d.raee_formulario, d.smaltito_il = D.SMALTITO, formulario, _data(valori.get("data"))
+        f = _fornitore(valori)
+        d.stato, d.raee_formulario, d.smaltito_il, d.smaltito_da = D.SMALTITO, formulario, _data(valori.get("data")), utente
+        if f is not None:
+            d.fornitore = f
         msg = f"Smaltimento RAEE registrato (formulario {formulario})."
+    elif azione == "approva":
+        if not serve_approvazione(d):
+            raise ValueError("Questa dismissione non richiede la verifica di una seconda persona.")
+        if d.stato == D.SMALTITO and not (d.raee_formulario and d.smaltito_il):
+            raise ValueError("Prima registra lo smaltimento con il formulario RAEE.")
+        chi = {x.casefold() for x in (d.cancellato_da, d.smaltito_da) if x}
+        if utente.casefold() in chi:
+            raise ValueError("La verifica va fatta da una persona diversa da chi ha registrato cancellazione o smaltimento.")
+        d.approvato_da, d.approvato_il = utente, timezone.now()
+        msg = "Verifica registrata: cancellazione e destino controllati da una seconda persona."
     elif azione == "spunta":
         voce = valori.get("voce", "")
         if voce not in dict(D.CHECKLIST):
@@ -477,15 +595,32 @@ def quadro(ora=None) -> dict:
     from .entra_dispositivi import stato_permessi
 
     out["entra"] = stato_permessi()
-    chiavi = chiavi_bitlocker()
+    ctx = contesto_dotazione()
     destini = list(DestinoPc.objects.filter(chiuso_il__isnull=True).select_related("asset", "sostituzione")
                    .prefetch_related("allegati"))
+    from .ciclo_vita_iso import da_restituire, fornitore_valido, mancanti_perso, rentri_formulario, stato_riesame
+
     for d in destini:
         d.mancano = mancanti(d, entra_letto=out["entra"]["dispositivi"] is True)
         d.voci = [{"codice": k, "etichetta": e, **((d.checklist or {}).get(k) or {})} for k, e in DestinoPc.CHECKLIST]
+        d.serve_approvazione = serve_approvazione(d)
+        d.rentri = rentri_formulario(d.raee_formulario) if d.raee_formulario else []
+        d.fornitore_stato = fornitore_valido(d.fornitore) if d.fornitore_id else None
     out["destini"] = destini
-    out["destini_chiusi"] = list(DestinoPc.objects.filter(chiuso_il__isnull=False).select_related("asset")
+    out["destini_chiusi"] = list(DestinoPc.objects.filter(chiuso_il__isnull=False).select_related("asset", "fornitore")
                                  .prefetch_related("allegati").order_by("-chiuso_il")[:20])
+
+    from security.models import PcPerso, RestituzionePc
+
+    out["restituzioni"] = da_restituire()
+    out["restituzioni_fatte"] = list(RestituzionePc.objects.select_related("asset")[:10])
+    persi = list(PcPerso.objects.filter(chiuso_il__isnull=True).select_related("asset", "incidente"))
+    for p in persi:
+        p.mancano = mancanti_perso(p)
+        p.voci = [{"codice": k, "etichetta": e, **((p.checklist or {}).get(k) or {})} for k, e in PcPerso.CHECKLIST]
+    out["persi"] = persi
+    out["persi_chiusi"] = list(PcPerso.objects.filter(chiuso_il__isnull=False).select_related("asset", "incidente").order_by("-chiuso_il")[:10])
+    out["riesame"] = stato_riesame()
 
     riass = []
     for s in SostituzionePc.objects.filter(stato=SostituzionePc.CONFERMATA, tipo=SostituzionePc.TIPO_RIASSEGNATO,
@@ -500,7 +635,7 @@ def quadro(ora=None) -> dict:
     for r in righe:
         if not (r["intune"] or (r["asset"] and r["asset"].asset_type in tipi)):
             continue
-        ko = [v for v in dotazione(r, chiavi) if v["ok"] is False]
+        ko = [v for v in dotazione(r, ctx) if v["ok"] is False]
         if ko:
             dot.append({"r": r, "ko": ko})
     out["dotazione"] = dot
@@ -521,6 +656,7 @@ def quadro(ora=None) -> dict:
     for d in attivi:
         if d.utente_upn and "windows" in (d.sistema or "").lower():
             per_utente.setdefault(d.utente_upn.lower(), []).append(d)
+    out["mobili"] = sum(1 for r in righe if r["intune"] is not None and categoria(r) == "mobile")
     out["piu_pc"] = sorted(([v[0].utente_nome or k, sorted(v, key=lambda x: x.nome.lower())] for k, v in per_utente.items() if len(v) > 1),
                            key=lambda x: x[0].lower())
 
@@ -584,17 +720,34 @@ def registro(dal: date | None = None, al: date | None = None) -> list[list]:
             tipo += f" · reinizializzato il {s.reinizializzato_il:%d/%m/%Y}" if s.reinizializzato_il else " · reinizializzazione non registrata"
         righe.append([quando, "Sostituzione", s.host_display or s.host, f"{vecchio} → {nuovo}",
                       f"{s.seriale_vecchio or '—'} → {s.seriale_nuovo or '—'}", tipo, "", "", s.deciso_da, "Confermata"])
-    for d in DestinoPc.objects.select_related("asset").prefetch_related("allegati"):
+    for d in DestinoPc.objects.select_related("asset", "fornitore").prefetch_related("allegati"):
         quando = timezone.localtime(d.creato_il).date()
         dati = (f"{d.get_metodo_display()} il {d.cancellato_il:%d/%m/%Y} ({d.cancellato_da})" if d.cancellato_il
                 else ("non serve" if ((d.checklist or {}).get("dati") or {}).get("non_serve") else "da fare"))
         allegati = list(d.allegati.all())
         if allegati:
             dati += " · allegati: " + "; ".join(f"{a.get_tipo_display()} (SHA-256 {a.sha256})" for a in allegati)
+        if d.fornitore_id:
+            dati += f" · fornitore: {d.fornitore.ragione_sociale}"
+        if d.approvato_il:
+            dati += f" · verificato da {d.approvato_da} il {timezone.localtime(d.approvato_il):%d/%m/%Y}"
         raee = f"{d.raee_formulario} del {d.smaltito_il:%d/%m/%Y}" if d.smaltito_il else ""
         righe.append([quando, "Dismissione", d.descrizione, f"#{d.asset.asset_tag}" if d.asset else "—",
                       (d.asset.serial_number or "—") if d.asset else "—", d.get_stato_display(), dati, raee, d.creato_da,
                       "Chiusa il " + timezone.localtime(d.chiuso_il).strftime("%d/%m/%Y") if d.chiuso_il else "Aperta"])
+    from security.models import PcPerso, RestituzionePc
+
+    for x in RestituzionePc.objects.select_related("asset"):
+        righe.append([x.restituito_il, "Restituzione", x.persona, f"#{x.asset.asset_tag}" if x.asset else "—",
+                      (x.asset.serial_number or "—") if x.asset else "—", x.get_poi_display(), x.condizioni or "—", "",
+                      f"ricevuto da {x.ricevuto_da}", "Registrata"])
+    for x in PcPerso.objects.select_related("asset", "incidente"):
+        inc = f"incidente {x.incidente.code or x.incidente_id}" if x.incidente_id else "—"
+        cifr = {True: "disco cifrato", False: "disco NON cifrato", None: "cifratura non nota"}[x.cifrato]
+        stato = ("Ritrovato il " + x.ritrovato_il.strftime("%d/%m/%Y") if x.ritrovato_il else
+                 "Chiusa il " + timezone.localtime(x.chiuso_il).strftime("%d/%m/%Y") if x.chiuso_il else "Aperta")
+        righe.append([x.avvenuto_il, x.get_tipo_display(), x.descrizione, f"#{x.asset.asset_tag}" if x.asset else "—",
+                      (x.asset.serial_number or "—") if x.asset else "—", inc, cifr, "", x.segnalato_da, stato])
     righe = [r for r in righe if (dal is None or (r[0] and r[0] >= dal)) and (al is None or (r[0] and r[0] <= al))]
     righe.sort(key=lambda r: r[0] or date.min, reverse=True)
     return righe
@@ -618,17 +771,27 @@ def controlli(ora=None) -> dict[str, list[dict]]:
     ora = ora or timezone.now()
     out = {c: [] for c in ALERT_CONTROLLI}
     tipi = _tipi_pc()
-    chiavi = chiavi_bitlocker()
+    ctx = contesto_dotazione()
     for r in pc_copertura.righe(proposte=False):
         d = r["intune"]
         client = d is not None or (r["asset"] is not None and r["asset"].asset_type in tipi)
         if not client:
             continue
+        if categoria(r) == "mobile":
+            if d.cifrato is False:
+                out["non_cifrato"].append({"chiave": r["key"], "pc": r["nome"], "dettaglio": "Intune segnala il dispositivo mobile non cifrato."})
+            continue
         if d is not None and not r["watchguard"]:
             out["senza_epdr"].append({"chiave": r["key"], "pc": r["nome"], "dettaglio": "Gestito da Intune ma WatchGuard EPDR non lo vede."})
         if d is not None and d.cifrato is False:
             out["non_cifrato"].append({"chiave": r["key"], "pc": r["nome"], "dettaglio": "Intune segnala il disco non cifrato (BitLocker)."})
-        v = voce_chiave(d, chiavi)
+        v = voce_laps(d, ctx["laps"])
+        if v is not None and v["ok"] is False:
+            out["senza_laps"].append({"chiave": r["key"], "pc": r["nome"], "dettaglio": "LAPS è in uso ma per questo PC in Entra non c'è la password dell'amministratore locale."})
+        v = voce_aggiornato(d, ctx["revisioni"])
+        if v is not None and v["ok"] is False:
+            out["windows_indietro"].append({"chiave": r["key"], "pc": r["nome"], "dettaglio": v["testo"] + "."})
+        v = voce_chiave(d, ctx["chiavi"])
         if v is not None and v["ok"] is False:
             out["senza_chiave"].append({"chiave": r["key"], "pc": r["nome"],
                                         "dettaglio": "Intune lo vede cifrato ma in Entra non c'è la chiave di ripristino del disco di sistema."})
@@ -638,6 +801,17 @@ def controlli(ora=None) -> dict[str, list[dict]]:
     for d in DestinoPc.objects.filter(chiuso_il__isnull=True, creato_il__lt=ora - timedelta(days=giorni)):
         out["dismissione_ferma"].append({"chiave": f"destino{d.pk}", "pc": d.descrizione,
                                          "dettaglio": f"Aperta dal {timezone.localtime(d.creato_il):%d/%m/%Y}: manca {', '.join(mancanti(d)).lower()}."})
+    from .ciclo_vita_iso import da_restituire, stato_riesame
+
+    for x in da_restituire():
+        cosa = f"#{x['asset'].asset_tag} {x['asset'].name}" if x["asset"] is not None else x["intune"].nome
+        out["restituzione"].append({"chiave": f"rest-{x['chiave']}-{x['persona_id']}", "pc": cosa,
+                                    "dettaglio": f"{x['persona']} ha lasciato l'azienda il {x['cessato_il']:%d/%m/%Y} e ha ancora {cosa} ({x['fonte']})."})
+    rs = stato_riesame()
+    if rs["scaduto"]:
+        quando = f"l'ultimo è del {timezone.localtime(rs['ultimo'].eseguito_il):%d/%m/%Y}" if rs["ultimo"] else "mai fatto"
+        out["riesame"].append({"chiave": "riesame", "pc": "Inventario dei dispositivi",
+                               "dettaglio": f"Riesame dell'inventario da fare ogni {rs['ogni_giorni']} giorni: {quando}."})
     return out
 
 
@@ -692,7 +866,9 @@ def segnala(ora=None) -> dict:
 def giro(ora=None) -> dict:
     """Parte della lettura oraria «PC sostituiti con lo stesso nome»: dismissioni e alert. Un errore non ferma l'altro."""
     esito = {}
-    for nome, f in (("dismissioni", aggiorna_tutti), ("alert", segnala)):
+    from .ciclo_vita_iso import aggiorna_persi
+
+    for nome, f in (("dismissioni", aggiorna_tutti), ("persi", aggiorna_persi), ("alert", segnala)):
         try:
             esito.update(f(ora))
         except Exception as exc:  # noqa: BLE001

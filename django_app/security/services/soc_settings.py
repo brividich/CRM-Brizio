@@ -429,8 +429,22 @@ SECTIONS = [
                    "La versione di Windows non riceve più aggiornamenti di sicurezza."),
             Option("ciclo_vita.alert.dismissione_ferma", True, "Dismissione ferma",
                    "PC dismesso con dati non ancora cancellati o checklist aperta da più dei giorni qui sotto."),
+            Option("ciclo_vita.alert.senza_laps", True, "PC senza password LAPS in Entra",
+                   "Solo se LAPS è in uso (almeno un PC salva la password in Entra): la password dell'amministratore locale "
+                   "di quel PC non ruota. Serve il permesso DeviceLocalCredential.ReadBasic.All."),
+            Option("ciclo_vita.alert.windows_indietro", False, "PC con Windows non aggiornato",
+                   "Indietro di più di un aggiornamento cumulativo rispetto agli altri PC con la stessa versione. Spento di serie: "
+                   "il dato si vede comunque nella dotazione minima."),
+            Option("ciclo_vita.alert.restituzione", True, "Ex dipendente con un dispositivo assegnato",
+                   "La persona ha la data di cessazione passata ma nel registro ha ancora un PC assegnato o un dispositivo "
+                   "Intune attivo a suo nome (ISO 27001 A.5.11)."),
+            Option("ciclo_vita.alert.riesame", True, "Riesame dell'inventario scaduto",
+                   "Nessun riesame dell'inventario dei dispositivi negli ultimi 3 mesi (ISO 27001 A.5.9)."),
             Option("ciclo_vita.dismissione_giorni", 30, "Dismissione ferma dopo", "Giorni dalla dismissione.",
                    "int", min_value=7, max_value=365, unit="giorni"),
+            Option("ciclo_vita.quattro_occhi", True, "Quattro occhi su cancellazione e smaltimento",
+                   "Una dismissione con dati cancellati o smaltita si chiude solo dopo la verifica di una seconda persona, "
+                   "diversa da chi ha registrato cancellazione e smaltimento (ISO 27001 A.5.3)."),
         ],
     },
     {

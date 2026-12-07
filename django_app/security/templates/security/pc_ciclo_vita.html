@@ -1,14 +1,18 @@
 {% extends "security/_base_soc.html" %}
 {% load static %}
 
-{% block title %}Ciclo di vita dei PC | Security Center AI{% endblock %}
+{% block title %}Ciclo di vita dei dispositivi | Security Center AI{% endblock %}
 {% block page_marker %}Dispositivi{% endblock %}
-{% block page_title %}Ciclo di vita dei PC{% endblock %}
-{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'security/ciclo-vita.css' %}">{% endblock %}
+{% block page_title %}Ciclo di vita dei dispositivi{% endblock %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'security/pc-scheda.css' %}"><link rel="stylesheet" href="{% static 'security/ciclo-vita.css' %}">
+<script src="{% static 'security/ciclo-vita.js' %}" defer></script>{% endblock %}
 
 {% block soc_content %}
 <section class="sec-panel">
   <div class="sec-chip-row" aria-label="Sezioni">
+    <a class="sec-chip{% if not riesame.scaduto %} is-empty{% endif %}" href="#riesame">Riesame {% if riesame.scaduto %}<strong>da fare</strong>{% else %}entro il {{ riesame.entro|date:"d/m" }}{% endif %}</a>
+    <a class="sec-chip{% if not restituzioni %} is-empty{% endif %}" href="#restituzioni">Restituzioni da fare <strong>{{ restituzioni|length }}</strong></a>
+    <a class="sec-chip{% if not persi %} is-empty{% endif %}" href="#persi">Smarriti o rubati <strong>{{ persi|length }}</strong></a>
     <a class="sec-chip{% if not destini %} is-empty{% endif %}" href="#dismissioni">Dismissioni aperte <strong>{{ destini|length }}</strong></a>
     <a class="sec-chip{% if not da_reinizializzare %} is-empty{% endif %}" href="#reinizializzare">Da reinizializzare <strong>{{ da_reinizializzare|length }}</strong></a>
     <a class="sec-chip{% if not dotazione %} is-empty{% endif %}" href="#dotazione">Senza dotazione minima <strong>{{ dotazione|length }}</strong></a>
@@ -22,12 +26,146 @@
     <a class="sec-chip{% if not date_mancanti %} is-empty{% endif %}" href="#date">Acquisto/garanzia da completare <strong>{{ date_mancanti|length }}</strong></a>
   </div>
   <form class="sec-filter-bar" method="get" aria-label="Registro sostituzioni e dismissioni">
-    <strong class="sec-small">Registro sostituzioni e dismissioni</strong>
+    <strong class="sec-small">Registro sostituzioni, dismissioni, restituzioni e perdite</strong>
     <label>Dal <input type="date" name="dal"></label>
     <label>Al <input type="date" name="al"></label>
     <button class="sec-button" type="submit" name="formato" value="xlsx">Excel</button>
     <button class="sec-button" type="submit" name="formato" value="pdf">PDF</button>
   </form>
+</section>
+
+<section class="sec-panel cv-riesame{% if riesame.scaduto %} is-scaduto{% endif %}" id="riesame" style="margin-top:12px">
+  <div class="sec-section-head"><h2>Riesame dell'inventario</h2><span class="sec-small sec-muted">ISO 27001 A.5.9: ogni {{ riesame.ogni_giorni }} giorni chi è responsabile dei dispositivi guarda le anomalie di questa pagina, scrive cosa ha verificato e firma il verbale. Resta la fotografia dei numeri con l'impronta SHA-256.</span></div>
+  <p class="cv-riesame-stato">{% if riesame.ultimo %}Ultimo riesame il <strong>{{ riesame.ultimo.eseguito_il|date:"d/m/Y" }}</strong> da {{ riesame.ultimo.eseguito_da }} · {% if riesame.scaduto %}<span class="sec-badge high">scaduto il {{ riesame.entro|date:"d/m/Y" }}</span>{% else %}prossimo entro il <strong>{{ riesame.entro|date:"d/m/Y" }}</strong> ({{ riesame.giorni }} giorni){% endif %}{% else %}<span class="sec-badge high">Mai fatto</span>{% endif %}</p>
+  {% if can_manage %}
+  <details class="cv-riesame-form"{% if riesame.scaduto %} open{% endif %}><summary class="cv-riesame-apri">Registra il riesame di oggi</summary>
+    <form method="post">{% csrf_token %}<input type="hidden" name="azione" value="riesame">
+      <div class="cv-riesame-numeri">{% for codice, etichetta, n in riesame_ora %}<span{% if n %} class="is-aperto"{% endif %}>{{ etichetta }} <strong>{{ n }}</strong></span>{% endfor %}</div>
+      <p class="sec-small sec-muted">Questi numeri, con i nomi di ogni sezione, vengono fotografati al salvataggio.</p>
+      <label class="cv-campo">Esito del riesame e azioni decise
+        <textarea name="esito" rows="3" required minlength="20" placeholder="Es. verificate le 3 dismissioni ferme: 2 in attesa del ritiro RAEE del 15/01; PCDEMO03 da ricollegare all'asset…"></textarea></label>
+      <button class="sec-button-primary sec-small" type="submit">Salva e firma il verbale</button>
+    </form></details>
+  {% endif %}
+  {% if riesami %}<table class="sec-table cv-mini"><thead><tr><th>Data</th><th>Chi</th><th>Esito</th><th>Impronta</th><th></th></tr></thead><tbody>
+    {% for r in riesami %}<tr><td>{{ r.eseguito_il|date:"d/m/Y H:i" }}</td><td>{{ r.eseguito_da }}</td><td>{{ r.esito|truncatechars:90 }}</td><td><code title="{{ r.sha256 }}">{{ r.sha256|slice:":12" }}…</code></td><td><a class="sec-button sec-small" href="?verbale=riesame&id={{ r.pk }}">Verbale PDF</a></td></tr>{% endfor %}
+  </tbody></table>{% endif %}
+</section>
+
+<section class="sec-panel" id="restituzioni" style="margin-top:12px">
+  <div class="sec-section-head"><h2>Restituzioni da fare</h2><span class="sec-small sec-muted">ISO 27001 A.5.11: chi ha lasciato l'azienda (data di cessazione nell'anagrafica) e ha ancora un PC assegnato nel registro o un dispositivo Intune attivo a suo nome. Registra la riconsegna: l'asset torna senza assegnatario e si scarica il verbale da firmare.</span></div>
+  {% if restituzioni %}
+  <div class="sec-table-wrap"><table class="sec-table"><thead><tr><th>Persona</th><th>Cessata il</th><th>Dispositivo</th><th>Da dove</th><th>{% if can_manage %}Riconsegna{% endif %}</th></tr></thead><tbody>
+  {% for x in restituzioni %}
+    <tr><td><strong>{{ x.persona }}</strong></td><td>{{ x.cessato_il|date:"d/m/Y" }} <span class="sec-badge {% if x.giorni > 7 %}high{% else %}warning{% endif %}">{{ x.giorni }} gg</span></td>
+      <td>{% if x.asset %}<a href="{% url 'assets:asset_view' x.asset.pk %}">#{{ x.asset.asset_tag }} {{ x.asset.name }}</a>{% else %}{{ x.intune.nome }} <span class="sec-small sec-muted">(nessun asset collegato)</span>{% endif %}</td>
+      <td class="sec-small sec-muted">{{ x.fonte }}</td>
+      <td>{% if can_manage and x.asset %}
+        <button type="button" class="sec-button sec-small" data-cv-dialog="cv-rest-dialog" data-cv-asset_id="{{ x.asset.pk }}" data-cv-persona="{{ x.persona }}" data-cv-cosa="#{{ x.asset.asset_tag }} {{ x.asset.name }}" data-cv-cessato="{{ x.cessato_il|date:'d/m/Y' }}">Registra la riconsegna</button>
+      {% elif not x.asset %}<span class="sec-small sec-muted">collega prima l'asset</span>{% endif %}</td></tr>
+  {% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="sec-empty">Nessun dispositivo assegnato a chi ha lasciato l'azienda.</p>{% endif %}
+  {% if can_manage %}
+  <dialog id="cv-rest-dialog" class="pcs pcs-dialog pcs-sd" aria-labelledby="cv-rest-dialog-t">
+    <form method="post">{% csrf_token %}<input type="hidden" name="azione" value="restituzione"><input type="hidden" name="asset_id" value="">
+      <div class="pcs-dialog-head pcs-sd-head">
+        <div><span class="pcs-sd-kicker">Riconsegna di un dispositivo · ISO 27001 A.5.11</span>
+          <h2 id="cv-rest-dialog-t"><span class="pcs-mono" data-cv-testo="cosa"></span></h2>
+          <span class="pcs-sd-swap"><span data-cv-testo="persona"></span> · cessato il <span data-cv-testo="cessato"></span></span></div>
+        <button type="button" class="pcs-dialog-x" data-pcs-dialog-chiudi aria-label="Chiudi">✕</button></div>
+      <div class="pcs-dialog-body pcs-sd-body">
+        <section class="pcs-sd-step"><h3><em>1</em>Riconsegna</h3>
+          <div class="pcs-sd-row">
+            <label class="pcs-sd-campo"><span>Riconsegnato il</span><input type="date" name="data" max="{{ oggi|date:'Y-m-d' }}" value="{{ oggi|date:'Y-m-d' }}" required></label>
+            <label class="pcs-sd-campo"><span>Ricevuto da</span><input type="text" name="ricevuto_da" maxlength="150" value="{{ request.user.get_full_name|default:request.user.get_username }}" required></label>
+          </div>
+          <label class="pcs-sd-campo"><span>Stato e accessori riconsegnati</span><input type="text" name="condizioni" maxlength="500" placeholder="es. integro, con alimentatore e borsa"></label>
+        </section>
+        <section class="pcs-sd-step"><h3><em>2</em>Poi il dispositivo va</h3>
+          <div class="pcs-sd-choices" role="radiogroup" aria-label="Dove va">
+            {% for k, v in poi_restituzione %}<div class="pcs-choice"><label><input type="radio" name="poi" value="{{ k }}"{% if forloop.first %} checked{% endif %}><span><b>{{ v|cut:": in CED in attesa di cancellazione dei dati"|cut:" previa reinizializzazione" }}</b><small>{% if k == "magazzino" %}Senza assegnatario, pronto da riassegnare dopo la reinstallazione{% elif k == "riuso" %}Si apre la dismissione «da riassegnare previa reinizializzazione»{% else %}Si apre la dismissione: cancellazione dei dati, poi riuso o RAEE{% endif %}</small></span></label></div>{% endfor %}
+          </div>
+        </section>
+        <p class="pcs-note">L'asset resta senza assegnatario. Dalle «Ultime riconsegne» si scarica il verbale PDF da far firmare a chi riconsegna e a chi riceve.</p>
+      </div>
+      <div class="pcs-dialog-foot pcs-sd-foot">
+        <button type="button" class="pcs-btn pcs-btn-ghost" data-pcs-dialog-chiudi>Annulla</button>
+        <button type="submit" class="pcs-btn pcs-btn-primary">Registra la riconsegna</button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
+  {% if restituzioni_fatte %}
+    <details style="margin-top:8px"><summary class="sec-small">Ultime {{ restituzioni_fatte|length }} riconsegne</summary>
+      <table class="sec-table cv-mini"><thead><tr><th>Data</th><th>Dispositivo</th><th>Da</th><th>Ricevuto da</th><th>Poi</th><th></th></tr></thead><tbody>
+      {% for r in restituzioni_fatte %}<tr><td>{{ r.restituito_il|date:"d/m/Y" }}</td><td>{{ r.descrizione }}</td><td>{{ r.persona }}</td><td>{{ r.ricevuto_da }}</td><td>{{ r.get_poi_display }}</td><td><a class="sec-button sec-small" href="?verbale=restituzione&id={{ r.pk }}">Verbale PDF</a></td></tr>{% endfor %}
+      </tbody></table></details>
+  {% endif %}
+</section>
+
+<section class="sec-panel" id="persi" style="margin-top:12px">
+  <div class="sec-section-head"><h2>Smarriti o rubati</h2><span class="sec-small sec-muted">ISO 27001 A.8.1 e A.5.24-26: la segnalazione apre un incidente del SOC e fotografa se il disco era cifrato e se la chiave BitLocker era in Entra (se i dati sono leggibili, va valutata la violazione di dati personali). Entra, AD e Intune si spuntano da soli.</span></div>
+  {% for p in persi %}
+    <details class="cv-destino cv-perso" open>
+      <summary><strong>{{ p.descrizione }}</strong> <span class="sec-badge high">{{ p.get_tipo_display }}</span>
+        <span class="sec-small sec-muted">il {{ p.avvenuto_il|date:"d/m/Y" }}{% if p.dove %} · {{ p.dove }}{% endif %} · {% if p.cifrato %}disco cifrato{% if p.chiave_in_entra %}, chiave in Entra{% elif p.chiave_in_entra is False %}, chiave NON in Entra{% endif %}{% elif p.cifrato is False %}<strong>disco NON cifrato</strong>{% else %}cifratura non nota{% endif %}
+        {% if p.incidente %} · <a href="{% url 'security:incident_detail' p.incidente.pk %}">incidente {{ p.incidente.code|default:p.incidente.pk }}</a>{% endif %}</span></summary>
+      <ul class="cv-check">
+        {% for v in p.voci %}
+          <li class="{% if v.fatto %}is-ok{% else %}is-ko{% endif %}"><span aria-hidden="true">{% if v.fatto %}✓{% else %}○{% endif %}</span> {{ v.etichetta }}
+            <span class="sec-small sec-muted">{{ v.nota }}{% if v.fatto and not v.auto %} · a mano da {{ v.da }}{% endif %}</span>
+            {% if can_manage and not v.fatto %}<form method="post" class="cv-inline">{% csrf_token %}<input type="hidden" name="azione" value="perso_spunta"><input type="hidden" name="id" value="{{ p.pk }}"><input type="hidden" name="voce" value="{{ v.codice }}"><input type="text" name="nota" placeholder="come (facoltativo)" aria-label="Come è stato fatto"><button class="sec-button sec-small" type="submit">Fatto a mano</button></form>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+      {% if can_manage %}<div class="cv-azioni">
+        <form method="post" class="cv-inline">{% csrf_token %}<input type="hidden" name="azione" value="perso_chiudi"><input type="hidden" name="id" value="{{ p.pk }}"><input type="hidden" name="esito" value="ritrovato">
+          <label>Ritrovato il <input type="date" name="data" max="{{ oggi|date:'Y-m-d' }}" value="{{ oggi|date:'Y-m-d' }}"></label><button class="sec-button sec-small" type="submit">Chiudi: ritrovato</button></form>
+        <form method="post" class="cv-inline">{% csrf_token %}<input type="hidden" name="azione" value="perso_chiudi"><input type="hidden" name="id" value="{{ p.pk }}"><input type="hidden" name="esito" value="perso">
+          <button class="sec-button sec-small" type="submit"{% if p.mancano %} disabled title="Prima: {{ p.mancano|join:', '|lower }}"{% endif %}>Chiudi: non ritrovato (asset dismesso)</button></form>
+      </div>{% endif %}
+    </details>
+  {% empty %}
+    <p class="sec-empty">Nessun dispositivo smarrito o rubato da gestire.</p>
+  {% endfor %}
+  {% if can_manage %}
+  <button type="button" class="sec-button sec-small" style="margin-top:8px" data-cv-dialog="cv-perso-dialog">Segnala un dispositivo smarrito o rubato</button>
+  <dialog id="cv-perso-dialog" class="pcs pcs-dialog pcs-sd" aria-labelledby="cv-perso-dialog-t">
+    <form method="post">{% csrf_token %}<input type="hidden" name="azione" value="perso">
+      <div class="pcs-dialog-head pcs-sd-head">
+        <div><span class="pcs-sd-kicker">ISO 27001 A.8.1 · A.5.24-26</span><h2 id="cv-perso-dialog-t">Dispositivo smarrito o rubato</h2></div>
+        <button type="button" class="pcs-dialog-x" data-pcs-dialog-chiudi aria-label="Chiudi">✕</button></div>
+      <div class="pcs-dialog-body pcs-sd-body">
+        <section class="pcs-sd-step"><h3><em>1</em>Quale dispositivo</h3>
+          <label class="pcs-sd-campo"><span>Asset</span><select name="asset_id" required><option value="">scegli…</option>{% for a in asset_in_uso %}<option value="{{ a.pk }}">#{{ a.asset_tag }} {{ a.name }}</option>{% endfor %}</select></label>
+        </section>
+        <section class="pcs-sd-step"><h3><em>2</em>Cosa è successo</h3>
+          <div class="pcs-sd-choices" role="radiogroup" aria-label="Cosa è successo">
+            <div class="pcs-choice"><label><input type="radio" name="tipo" value="smarrito" checked><span><b>Smarrito</b><small>Perso, non si sa dove sia</small></span></label></div>
+            <div class="pcs-choice"><label><input type="radio" name="tipo" value="rubato"><span><b>Rubato</b><small>Furto: allega la denuncia all'incidente</small></span></label></div>
+          </div>
+          <div class="pcs-sd-row">
+            <label class="pcs-sd-campo"><span>Quando</span><input type="date" name="data" max="{{ oggi|date:'Y-m-d' }}" value="{{ oggi|date:'Y-m-d' }}" required></label>
+            <label class="pcs-sd-campo"><span>Dove</span><input type="text" name="dove" maxlength="255" placeholder="es. in treno, auto aziendale"></label>
+          </div>
+          <label class="pcs-sd-campo"><span>Note</span><input type="text" name="note" maxlength="500" placeholder="denuncia, testimoni, ultimo uso…"></label>
+        </section>
+        <p class="pcs-note">Si apre un incidente del SOC; se il disco non risulta cifrato nasce con gravità alta, da valutare come violazione di dati personali (GDPR art. 33, 72 ore).</p>
+      </div>
+      <div class="pcs-dialog-foot pcs-sd-foot">
+        <button type="button" class="pcs-btn pcs-btn-ghost" data-pcs-dialog-chiudi>Annulla</button>
+        <button type="submit" class="pcs-btn pcs-btn-danger">Apri l'incidente</button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
+  {% if persi_chiusi %}
+    <details style="margin-top:8px"><summary class="sec-small">Ultime {{ persi_chiusi|length }} chiuse</summary>
+      <table class="sec-table cv-mini"><thead><tr><th>Dispositivo</th><th>Cosa</th><th>Il</th><th>Esito</th><th>Incidente</th></tr></thead><tbody>
+      {% for p in persi_chiusi %}<tr><td>{{ p.descrizione }}</td><td>{{ p.get_tipo_display }}</td><td>{{ p.avvenuto_il|date:"d/m/Y" }}</td><td>{% if p.ritrovato_il %}ritrovato il {{ p.ritrovato_il|date:"d/m/Y" }}{% else %}non ritrovato{% endif %}</td><td>{% if p.incidente %}<a href="{% url 'security:incident_detail' p.incidente.pk %}">{{ p.incidente.code|default:p.incidente.pk }}</a>{% else %}—{% endif %}</td></tr>{% endfor %}
+      </tbody></table></details>
+  {% endif %}
 </section>
 
 <section class="sec-panel" id="dismissioni" style="margin-top:12px">
@@ -44,7 +182,12 @@
           </li>
         {% endfor %}
         <li class="{% if d.cancellato_il or d.checklist.dati.non_serve %}is-ok{% else %}is-ko{% endif %}"><span aria-hidden="true">{% if d.cancellato_il or d.checklist.dati.non_serve %}✓{% else %}○{% endif %}</span> Dati cancellati o supporto distrutto
-          <span class="sec-small sec-muted">{% if d.cancellato_il %}{{ d.get_metodo_display }} il {{ d.cancellato_il|date:"d/m/Y" }} ({{ d.cancellato_da }}){% elif d.checklist.dati.non_serve %}non serve: {{ d.checklist.dati.nota }}{% endif %}</span></li>
+          <span class="sec-small sec-muted">{% if d.cancellato_il %}{{ d.get_metodo_display }} il {{ d.cancellato_il|date:"d/m/Y" }} ({{ d.cancellato_da }}){% elif d.checklist.dati.non_serve %}non serve: {{ d.checklist.dati.nota }}{% endif %}{% if d.fornitore %} · fornitore {{ d.fornitore.ragione_sociale }}{% if d.fornitore_stato %} <span class="sec-badge {% if d.fornitore_stato.ok %}low{% else %}high{% endif %}">{{ d.fornitore_stato.testo }}</span>{% endif %}{% endif %}</span></li>
+        {% if d.raee_formulario %}<li class="{% if d.rentri %}is-ok{% else %}is-ko{% endif %}"><span aria-hidden="true">{% if d.rentri %}✓{% else %}○{% endif %}</span> Formulario {{ d.raee_formulario }} nel registro RENTRI
+          <span class="sec-small sec-muted">{% if d.rentri %}{% for r in d.rentri %}{{ r.get_tipo_display }} del {{ r.data|date:"d/m/Y" }}{% if r.codice %} · EER {{ r.codice }}{% endif %}{% if not forloop.last %}; {% endif %}{% endfor %}{% else %}non ancora registrato in <a href="{% url 'rentri_elenco' %}?q={{ d.raee_formulario|urlencode }}">RENTRI</a>: non blocca la chiusura{% endif %}</span></li>{% endif %}
+        {% if d.serve_approvazione %}<li class="{% if d.approvato_il %}is-ok{% else %}is-ko{% endif %}"><span aria-hidden="true">{% if d.approvato_il %}✓{% else %}○{% endif %}</span> Verifica di una seconda persona (quattro occhi)
+          <span class="sec-small sec-muted">{% if d.approvato_il %}{{ d.approvato_da }} il {{ d.approvato_il|date:"d/m/Y H:i" }}{% else %}una persona diversa da {{ d.cancellato_da|default:"—" }}{% if d.smaltito_da and d.smaltito_da != d.cancellato_da %} e {{ d.smaltito_da }}{% endif %} controlla certificato, formulario e checklist{% endif %}</span>
+          {% if can_manage and not d.approvato_il %}<form method="post" class="cv-inline">{% csrf_token %}<input type="hidden" name="azione" value="destino_approva"><input type="hidden" name="id" value="{{ d.pk }}"><button class="sec-button-primary sec-small" type="submit">Ho verificato</button></form>{% endif %}</li>{% endif %}
       </ul>
       {% if can_manage %}
       <div class="cv-azioni">
@@ -52,6 +195,7 @@
         <form method="post" class="cv-inline">{% csrf_token %}<input type="hidden" name="azione" value="destino_cancellazione"><input type="hidden" name="id" value="{{ d.pk }}">
           <label>Cancellazione <select name="metodo" required><option value="">come…</option>{% for k, v in metodi %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
           <label>il <input type="date" name="data" max="{{ oggi|date:'Y-m-d' }}" value="{{ oggi|date:'Y-m-d' }}" required></label>
+          {% include "security/partials/cv_fornitore.html" %}
           <button class="sec-button-primary sec-small" type="submit">Registra</button></form>
         {% endif %}
         {% if d.stato == "in_attesa" %}<form method="post" class="cv-inline">{% csrf_token %}<input type="hidden" name="azione" value="destino_riuso"><input type="hidden" name="id" value="{{ d.pk }}"><button class="sec-button sec-small" type="submit">Da riassegnare</button></form>{% endif %}
@@ -59,6 +203,7 @@
         <form method="post" class="cv-inline">{% csrf_token %}<input type="hidden" name="azione" value="destino_smaltimento"><input type="hidden" name="id" value="{{ d.pk }}">
           <label>Smaltito RAEE, formulario <input type="text" name="formulario" maxlength="80" required size="12"></label>
           <label>il <input type="date" name="data" max="{{ oggi|date:'Y-m-d' }}" value="{{ oggi|date:'Y-m-d' }}" required></label>
+          {% include "security/partials/cv_fornitore.html" %}
           <button class="sec-button sec-small" type="submit">Registra</button></form>
         {% endif %}
       </div>
@@ -72,7 +217,7 @@
   {% if destini_chiusi %}
     <details style="margin-top:8px"><summary class="sec-small">Ultime {{ destini_chiusi|length }} chiuse</summary>
       <table class="sec-table"><thead><tr><th>Cosa</th><th>Esito</th><th>Dati</th><th>RAEE</th><th>Chiusa</th><th>Prove</th></tr></thead><tbody>
-      {% for d in destini_chiusi %}<tr><td>{{ d.descrizione }}</td><td>{{ d.get_stato_display }}</td><td>{% if d.cancellato_il %}{{ d.get_metodo_display }} · {{ d.cancellato_il|date:"d/m/Y" }}{% else %}non serve{% endif %}</td><td>{{ d.raee_formulario|default:"—" }}</td><td>{{ d.chiuso_il|date:"d/m/Y" }}</td><td>{% include "security/partials/cv_allegati.html" %}</td></tr>{% endfor %}
+      {% for d in destini_chiusi %}<tr><td>{{ d.descrizione }}{% if d.approvato_da %}<br><span class="sec-small sec-muted">verificato da {{ d.approvato_da }}</span>{% endif %}</td><td>{{ d.get_stato_display }}</td><td>{% if d.cancellato_il %}{{ d.get_metodo_display }} · {{ d.cancellato_il|date:"d/m/Y" }}{% else %}non serve{% endif %}</td><td>{{ d.raee_formulario|default:"—" }}</td><td>{{ d.chiuso_il|date:"d/m/Y" }}</td><td>{% include "security/partials/cv_allegati.html" %}</td></tr>{% endfor %}
       </tbody></table></details>
   {% endif %}
 </section>
@@ -93,13 +238,14 @@
 {% endif %}
 
 <section class="sec-panel" id="dotazione" style="margin-top:12px">
-  <div class="sec-section-head"><h2>PC senza dotazione minima</h2><span class="sec-small sec-muted">IDOR CN 02 §5 e MT CN 279 §7.1. Solo PC e portatili (gestiti da Intune o registrati come tali); i controlli che non si possono verificare non contano.</span></div>
+  <div class="sec-section-head"><h2>Dispositivi senza dotazione minima</h2><span class="sec-small sec-muted">IDOR CN 02 §5 e MT CN 279 §7.1. PC e portatili (gestiti da Intune o registrati come tali){% if mobili %} e {{ mobili }} telefoni o tablet di Intune (solo cifratura, conformità e asset){% endif %}. «Windows aggiornato» = non più indietro di un aggiornamento cumulativo rispetto agli altri PC con la stessa versione. I controlli che non si possono verificare non contano.</span></div>
+  {% if entra.laps is False %}<p class="cv-avviso">La password LAPS in Entra non si controlla: manca il permesso Graph <code>{{ entra.permesso_laps }}</code>. Legge solo l'elenco dei PC con la password salvata, mai la password.</p>{% endif %}
   {% if entra.chiavi is False %}<p class="cv-avviso">La chiave BitLocker in Entra non si controlla: manca il permesso Graph <code>{{ entra.permesso_chiavi }}</code> (applicazione, con consenso amministratore). Legge solo l'elenco delle chiavi, mai il contenuto.</p>
   {% elif entra.chiavi is None %}<p class="sec-small sec-muted">La chiave BitLocker in Entra si controlla dopo la prima lettura «Dispositivi e chiavi BitLocker di Entra».</p>{% endif %}
   {% if dotazione %}
   <div class="sec-table-wrap"><table class="sec-table"><thead><tr><th>PC</th><th>Utente</th><th>Cosa manca</th></tr></thead><tbody>
   {% for x in dotazione %}
-    <tr><td><a href="{{ x.r.url }}">{{ x.r.nome }}</a></td><td>{{ x.r.intune.utente_nome|default:"—" }}</td>
+    <tr><td><a href="{{ x.r.url }}">{{ x.r.nome }}</a>{% if x.r.intune and x.r.intune.sistema %} <span class="sec-small sec-muted">{{ x.r.intune.sistema }}</span>{% endif %}</td><td>{{ x.r.intune.utente_nome|default:"—" }}</td>
       <td>{% for v in x.ko %}<span class="sec-badge {% if v.codice == 'epdr' or v.codice == 'sistema' %}high{% else %}warning{% endif %}" title="{{ v.testo }}">{{ v.etichetta }}</span> {% endfor %}</td></tr>
   {% endfor %}
   </tbody></table></div>

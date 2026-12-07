@@ -97,7 +97,38 @@ def dati(dal: date, al: date) -> dict:
         "dal": dal, "al": al, "etichetta": iso27001.etichetta_mese(dal, al), "generato_il": timezone.now(),
         "valutazione": iso27001.valuta(dal, al), "correzioni": correzioni(dal, al),
         "esposizioni_scadute": esposizioni_scadute(dal, al), "incidenti": incidenti(dal, al),
+        "ciclo_vita": ciclo_vita(dal, al),
     }
+
+
+CICLO_VITA_ETICHETTE = [
+    ("dispositivi", "Dispositivi nel perimetro (PC e mobili)"),
+    ("dispositivi_mobili", "di cui telefoni e tablet"),
+    ("dotazione_completa_pct", "Dotazione minima completa (%)"),
+    ("cifrati_pct", "Dispositivi cifrati (%)"),
+    ("chiave_bitlocker_pct", "PC cifrati con la chiave BitLocker in Entra (%)"),
+    ("laps_pct", "PC con la password LAPS in Entra (%)"),
+    ("windows_aggiornato_pct", "PC con Windows aggiornato (%)"),
+    ("asset_senza_assegnatario", "Asset senza assegnatario"),
+    ("dismissioni_aperte", "Dismissioni aperte"),
+    ("dismissioni_ferme_oltre_30gg", "Dismissioni aperte da oltre 30 giorni"),
+    ("dismissioni_chiuse_nel_periodo", "Dismissioni chiuse nel periodo"),
+    ("restituzioni_da_fare", "Restituzioni da registrare (ex dipendenti)"),
+    ("restituzioni_in_ritardo", "Restituzioni in ritardo"),
+    ("smarriti_rubati_nel_periodo", "Dispositivi smarriti o rubati nel periodo"),
+    ("smarriti_rubati_aperti", "Smarriti o rubati ancora aperti"),
+    ("ultimo_riesame_inventario", "Ultimo riesame dell'inventario"),
+]
+
+
+def ciclo_vita(dal: date, al: date) -> list[list] | None:
+    """Righe [indicatore, valore] della sezione «Ciclo di vita degli asset»; None se non calcolabile."""
+    try:
+        k = iso27001.indicatori_ciclo_vita(dal, al)
+    except Exception:  # noqa: BLE001 - la sezione manca, il pacchetto si genera lo stesso
+        logger.exception("Pacchetto ISO: indicatori del ciclo di vita non calcolati")
+        return None
+    return [[etichetta, "—" if k.get(codice) is None else str(k[codice])] for codice, etichetta in CICLO_VITA_ETICHETTE if codice in k]
 
 
 def _copia_sharepoint(pacchetto, contenuto: bytes) -> str:

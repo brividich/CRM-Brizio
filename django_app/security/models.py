@@ -2801,6 +2801,12 @@ class DestinoPc(models.Model):
     cancellato_da = models.CharField(max_length=150, blank=True, default="")
     raee_formulario = models.CharField(max_length=80, blank=True, default="", help_text="Numero del formulario di identificazione rifiuti.")
     smaltito_il = models.DateField(null=True, blank=True)
+    smaltito_da = models.CharField(max_length=150, blank=True, default="")
+    fornitore = models.ForeignKey("anagrafica.Fornitore", on_delete=models.SET_NULL, null=True, blank=True, related_name="dismissioni_pc",
+                                  help_text="Ditta che ha cancellato i dati o smaltito il PC (con contratto valido); vuoto = fatto all'interno.")
+    approvato_da = models.CharField(max_length=150, blank=True, default="",
+                                    help_text="Seconda persona che ha verificato cancellazione e destino (quattro occhi, ISO 27001 A.5.3).")
+    approvato_il = models.DateTimeField(null=True, blank=True)
     checklist = models.JSONField(default=dict, blank=True, help_text='{voce: {"fatto": bool, "il": data, "da": utente, "auto": bool}}')
     note = models.TextField(blank=True, default="")
     creato_il = models.DateTimeField(default=timezone.now)
@@ -2958,3 +2964,110 @@ class AllegatoDestino(models.Model):
 
     def __str__(self):
         return f"{self.get_tipo_display()}: {self.nome_originale}"
+
+
+class CredenzialeLaps(models.Model):
+    """Password dell'amministratore locale salvata da Windows LAPS in Entra: solo l'elenco (dispositivo, ultimo
+    salvataggio), mai la password (permesso ``DeviceLocalCredential.ReadBasic.All``)."""
+
+    device_id = models.CharField(max_length=64, unique=True)
+    nome = models.CharField(max_length=200, blank=True, default="")
+    ultimo_backup = models.DateTimeField(null=True, blank=True)
+    visto_il = models.DateTimeField(default=timezone.now)
+    sparita_il = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Password LAPS in Entra (solo elenco)"
+        verbose_name_plural = "Password LAPS in Entra (solo elenco)"
+
+
+class RestituzionePc(models.Model):
+    """Riconsegna di un dispositivo da parte di chi lascia l'azienda o cambia ruolo (ISO 27001 A.5.11), con il verbale."""
+
+    POI_MAGAZZINO = "magazzino"
+    POI_RIUSO = "riuso"
+    POI_CANCELLAZIONE = "in_attesa"
+    POI = [
+        (POI_MAGAZZINO, "In magazzino"),
+        (POI_RIUSO, "Da riassegnare previa reinizializzazione"),
+        (POI_CANCELLAZIONE, "Dismissione: in CED in attesa di cancellazione dei dati"),
+    ]
+
+    asset = models.ForeignKey("assets.Asset", on_delete=models.SET_NULL, null=True, blank=True, related_name="restituzioni_pc")
+    descrizione = models.CharField(max_length=255)
+    persona_id = models.IntegerField(null=True, blank=True, help_text="AnagraficaDipendente di chi ha restituito.")
+    persona = models.CharField(max_length=200)
+    cessato_il = models.DateField(null=True, blank=True)
+    restituito_il = models.DateField()
+    ricevuto_da = models.CharField(max_length=150)
+    condizioni = models.TextField(blank=True, default="", help_text="Stato del dispositivo e accessori riconsegnati.")
+    poi = models.CharField(max_length=12, choices=POI, default=POI_MAGAZZINO)
+    destino = models.ForeignKey(DestinoPc, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    registrato_da = models.CharField(max_length=150, blank=True, default="")
+    registrato_il = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-restituito_il", "-id"]
+        verbose_name = "Restituzione di un dispositivo"
+        verbose_name_plural = "Restituzioni dei dispositivi"
+
+    def __str__(self):
+        return f"{self.descrizione}: {self.persona} il {self.restituito_il:%d/%m/%Y}"
+
+
+class PcPerso(models.Model):
+    """Dispositivo smarrito o rubato (ISO 27001 A.8.1, A.5.24-26): incidente collegato e checklist di contenimento
+    (Entra e AD disabilitati, cancellazione remota da Intune, chiave BitLocker al sicuro)."""
+
+    SMARRITO = "smarrito"
+    RUBATO = "rubato"
+    TIPI = [(SMARRITO, "Smarrito"), (RUBATO, "Rubato")]
+    CHECKLIST = [
+        ("entra", "Dispositivo di Entra ID disabilitato"),
+        ("ad", "Account computer di Active Directory disabilitato"),
+        ("intune", "Cancellazione remota (Wipe) o ritiro da Intune inviati"),
+        ("password", "Password dell'utente cambiata e sessioni revocate"),
+    ]
+
+    asset = models.ForeignKey("assets.Asset", on_delete=models.SET_NULL, null=True, blank=True, related_name="perdite_pc")
+    descrizione = models.CharField(max_length=255)
+    tipo = models.CharField(max_length=10, choices=TIPI, default=SMARRITO)
+    avvenuto_il = models.DateField()
+    dove = models.CharField(max_length=255, blank=True, default="")
+    note = models.TextField(blank=True, default="")
+    cifrato = models.BooleanField(null=True, blank=True, help_text="Disco cifrato secondo Intune al momento della segnalazione.")
+    chiave_in_entra = models.BooleanField(null=True, blank=True, help_text="Chiave BitLocker del disco di sistema in Entra al momento della segnalazione.")
+    incidente = models.ForeignKey(SecurityIncident, on_delete=models.SET_NULL, null=True, blank=True, related_name="pc_persi")
+    checklist = models.JSONField(default=dict, blank=True)
+    segnalato_da = models.CharField(max_length=150, blank=True, default="")
+    segnalato_il = models.DateTimeField(default=timezone.now)
+    ritrovato_il = models.DateField(null=True, blank=True)
+    chiuso_il = models.DateTimeField(null=True, blank=True, db_index=True)
+
+    class Meta:
+        ordering = ["chiuso_il", "-segnalato_il"]
+        verbose_name = "Dispositivo smarrito o rubato"
+        verbose_name_plural = "Dispositivi smarriti o rubati"
+
+    def __str__(self):
+        return f"{self.descrizione} ({self.get_tipo_display().lower()})"
+
+
+class RiesameInventario(models.Model):
+    """Riesame periodico dell'inventario dei dispositivi (ISO 27001 A.5.9): fotografia delle anomalie del Ciclo di vita,
+    esito scritto da chi lo fa, impronta SHA-256 della fotografia."""
+
+    eseguito_il = models.DateTimeField(default=timezone.now, db_index=True)
+    eseguito_da = models.CharField(max_length=150)
+    conteggi = models.JSONField(default=dict, blank=True)
+    voci = models.JSONField(default=dict, blank=True, help_text="Per sezione, gli elementi visti (nomi) al momento del riesame.")
+    esito = models.TextField(help_text="Cosa è stato verificato e le azioni decise.")
+    sha256 = models.CharField(max_length=64)
+
+    class Meta:
+        ordering = ["-eseguito_il"]
+        verbose_name = "Riesame dell'inventario dei dispositivi"
+        verbose_name_plural = "Riesami dell'inventario dei dispositivi"
+
+    def __str__(self):
+        return f"Riesame inventario {timezone.localtime(self.eseguito_il):%d/%m/%Y} ({self.eseguito_da})"

@@ -105,6 +105,12 @@ GUIDA = {
                     "seriale e assegnatario). La scelta proposta viene da dati certi quando ci sono: lo stesso dispositivo Intune che cambia seriale, "
                     "o l'ID del dispositivo in Entra (cambia solo reinstallando Windows) uguale a quello del PC vecchio o di un altro asset; "
                     "altrimenti è una stima (Intune registrato più di 14 giorni prima della macchina nuova).",
+                    "Dispositivi › Ciclo di vita (ISO 27001): riesame dell'inventario ogni 92 giorni con esito scritto, impronta SHA-256 e "
+                    "verbale PDF; restituzioni da fare (ex dipendenti con un PC assegnato o un dispositivo Intune attivo) con «Registra la "
+                    "riconsegna» e verbale da firmare; smarriti o rubati (anche dal pulsante «Smarrito o rubato» della scheda PC) con incidente "
+                    "del SOC, cifratura e chiave BitLocker fotografate e checklist di contenimento; nelle dismissioni il fornitore con contratto "
+                    "valido, «Ho verificato» di una seconda persona per cancellazione e smaltimento e il formulario RAEE cercato in RENTRI; nella "
+                    "dotazione minima LAPS e Windows aggiornato; telefoni e tablet di Intune con cifratura, conformità e asset.",
                     "Dispositivi › Ciclo di vita: dismissioni aperte con la checklist (Intune, Entra, account computer AD ed EPDR si spuntano da soli; "
                     "cancellazione dei dati, riuso e smaltimento RAEE con formulario si registrano; «Allega» aggiunge certificato di cancellazione, "
                     "formulario RAEE, verbale o foto con l'impronta SHA-256, anche a dismissione chiusa), PC riassegnati da reinizializzare, PC senza "
@@ -596,6 +602,28 @@ GUIDA = {
                 "legge solo l'elenco delle chiavi, mai il contenuto.",
                 "Per l'alert: sul PC, da amministratore, salva la chiave in Entra (es. BackupToAAD-BitLockerKeyProtector, o la policy BitLocker "
                 "di Intune con il salvataggio obbligatorio). Alla lettura successiva l'alert si chiude da solo.",
+            ],
+        },
+        {
+            "sintomo": "Una dismissione cancellata o smaltita resta aperta con «Verifica di una seconda persona»",
+            "perche": "quattro occhi (ISO 27001 A.5.3): chi ha registrato cancellazione o smaltimento non può anche verificarli.",
+            "fare": [
+                "Un'altra persona con il permesso di configurazione del SOC apre la dismissione, controlla certificato, formulario e checklist "
+                "e preme «Ho verificato».",
+                "Se in azienda c'è una sola persona che se ne occupa, l'interruttore «Quattro occhi su cancellazione e smaltimento» è in "
+                "Impostazioni › Ciclo di vita dei PC.",
+                "«Fornitore … nessun contratto registrato»: registra il contratto nella scheda del fornitore (contratto di assistenza o "
+                "documento di tipo Contratto) prima di affidargli i dati.",
+            ],
+        },
+        {
+            "sintomo": "Restituzioni da fare: c'è una persona che ha già riconsegnato, o ne manca una",
+            "perche": "l'elenco nasce dalla data di cessazione nell'anagrafica aziendale e dall'assegnatario dell'asset (utente o nome uguale) o "
+                      "dall'utente principale di un dispositivo Intune attivo.",
+            "fare": [
+                "Già riconsegnato: «Registra la riconsegna» con la data vera; l'asset resta senza assegnatario.",
+                "Manca: controlla la data di cessazione in anagrafica e l'assegnatario dell'asset (un nome scritto diversamente non si abbina).",
+                "Dispositivo solo in Intune senza asset: collegalo prima all'asset dalla riconciliazione dispositivi IT.",
             ],
         },
         {
