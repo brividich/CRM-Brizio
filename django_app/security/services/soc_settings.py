@@ -478,6 +478,12 @@ SECTIONS = [
                    "Ogni 15 minuti dalle 6 alle 20 (lunedì-sabato) legge (solo lettura) su quale porta di ogni switch «Rete» sta ogni MAC: "
                    "SOC › Rete e VPN (In rete adesso, Macchine e IoT, VLAN), la scheda del PC "
                    "dice a quale switch e porta è collegato, la scheda dello switch quali PC ha sulle porte."),
+            Option("rete.avvisi.reparto", True, "Avvisa anche il capo reparto",
+                   "Per gli avvisi di rete su macchine e impianti (asset critico spostato, dismesso in rete, VLAN o porta diversa "
+                   "da quella dichiarata, sparito in orario): notifica nel portale a capo e co-capi del reparto dell'asset."),
+            Option("rete.avvisi.pausa_fino", "", "Avvisi di rete in pausa fino a",
+                   "Manutenzione o traslochi: «AAAA-MM-GG HH:MM». Fino a quell'ora gli avvisi di rete sugli asset non partono "
+                   "(i dati e lo storico continuano). Vuoto = nessuna pausa.", "text"),
         ],
     },
     {
