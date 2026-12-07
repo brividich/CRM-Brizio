@@ -1,0 +1,31 @@
+{% extends "core/base.html" %}
+{% block title %}Mappa asset critici{% endblock %}
+{% block extra_head %}{% if not schermo %}<meta http-equiv="refresh" content="60">{% endif %}{% endblock %}
+{% block layout_sidebar %}{% if not schermo %}{{ block.super }}{% endif %}{% endblock %}
+{% block layout_header %}{% if not schermo %}{{ block.super }}{% endif %}{% endblock %}
+{% block subnav %}{% if not schermo %}{{ block.super }}{% endif %}{% endblock %}
+{% block notify_banner %}{% if not schermo %}{{ block.super }}{% endif %}{% endblock %}
+{% block percorso %}{% if not schermo %}{{ block.super }}{% endif %}{% endblock %}
+{% block content %}
+{% include "contatori/_sorveglianza_semaforo_stile.html" %}
+<div class="sem-head"><h1>Mappa asset critici</h1>
+  <span class="muted" data-sem-stato>Aggiornato alle {{ ora|date:"H:i" }}, si aggiorna da solo ogni minuto.</span>
+  <span class="sem-spazio"></span>
+  <a class="btn ghost small" href="{% url 'contatori:sorveglianza_semaforo' %}{% if schermo %}?schermo=1{% endif %}">Semaforo</a>
+  {% if schermo %}<button type="button" class="btn ghost small" data-sem-suono>Attiva il suono</button><button type="button" class="btn ghost small" data-sem-intero>Schermo intero</button><a class="btn ghost small" href="?">Esci</a>
+  {% else %}<a class="btn ghost small" href="?schermo=1">Modalità monitor</a>{% endif %}
+</div>
+<div id="sem-corpo" data-rossi="{{ rossi }}">
+{% if rossi %}<div class="sem-banner rosso"><strong>{{ rossi }} non funzion{{ rossi|pluralize:"a,ano" }}</strong> (punti rossi). L'IT è già stato avvisato in automatico.</div>
+{% elif piante %}<div class="sem-banner verde">Funziona tutto.</div>{% endif %}
+{% for p in piante %}
+<div class="sem-pianta-box"><h2>{{ p.nome }}</h2>
+  <div class="sem-pianta"><img src="{{ p.immagine }}" alt="Planimetria {{ p.nome }}">
+    {% for m in p.punti %}<span class="sem-punto {{ m.colore }}" style="left:{{ m.x|stringformat:'.2f' }}%;top:{{ m.y|stringformat:'.2f' }}%" title="{{ m.nome }}: {{ m.testo }}{% if m.dove %} · {{ m.dove }}{% endif %}"></span>{% endfor %}
+  </div></div>
+{% empty %}
+<p class="empty">Nessun asset sorvegliato è collocato su una planimetria attiva. Si collocano da Asset › Planimetrie.</p>
+{% endfor %}
+</div>
+{% include "contatori/_sorveglianza_schermo.html" %}
+{% endblock %}

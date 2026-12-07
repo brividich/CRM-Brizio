@@ -41,6 +41,7 @@ MODULI = (
     "diario_preposto",
     "rilevazione_incidenti",
     "rentri",
+    "contatori",
 )
 
 ETICHETTA_LINK = "Apri nel portale:"

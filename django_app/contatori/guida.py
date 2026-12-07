@@ -614,9 +614,16 @@ SEZIONI: list[dict] = [
                 "SNMP: lo stato dell'apparato nel Monitor SNMP, se l'asset vi è collegato e letto negli ultimi 15 minuti.",
                 "Porta dello switch: lo stato della porta a cui è collegato, letto sullo switch (nome come Gi1/0/12 o come "
                 "nell'inventario, A0.1.12). Porta senza collegamento = cavo staccato, alimentazione PoE assente o apparato spento.",
-                "Controllo SNMP in più (facoltativo, in «Modifica»): un OID letto sull'apparato stesso con le credenziali del "
-                "suo Monitor SNMP, con il valore che vuol dire «funziona» (es. stato della registrazione di un NVR, dal manuale "
-                "MIB del produttore). Valore diverso = «Attenzione», anche se l'apparato risponde al ping.",
+                "Controlli SNMP in più (facoltativi, in «Modifica», quanti ne servono): ognuno è un OID letto sull'apparato con le "
+                "credenziali del suo Monitor SNMP e un confronto «uguale a», «almeno» o «al massimo» (es. stato del disco 1 uguale "
+                "a 1, giorni di archivio almeno 30, dal manuale MIB del produttore). Fuori soglia = «Attenzione», anche se "
+                "l'apparato risponde al ping. «+ riga» aggiunge un controllo; per toglierlo si svuota la riga.",
+                "Immagine (facoltativa, telecamere): indirizzo del fotogramma JPEG con utente e password (cifrata). Ogni 10 minuti "
+                "(Impostazioni › «Fotogramma delle telecamere ogni») il portale lo scarica e lo confronta col precedente: identico da "
+                "60 minuti (Impostazioni › «Immagine ferma dopo») = «immagine ferma», tutto nero (luminosità sotto 8 su 255) = "
+                "«immagine nera»; in entrambi i casi «Attenzione». Il fotogramma non si salva: solo l'impronta.",
+                "UPS (facoltativo): l'UPS del Monitor SNMP che alimenta l'asset. Se quando l'asset cade l'UPS è a batteria, "
+                "l'avviso dice «causa probabile: mancanza corrente».",
             ]),
             ("p", "Esito di ogni giro: «Non raggiungibile» se la porta dello switch è spenta o se falliscono tutti gli altri "
                   "controlli; «Attenzione: risponde solo in parte» se ne falliscono alcuni; «Raggiungibile» se rispondono tutti. "
@@ -628,6 +635,14 @@ SEZIONI: list[dict] = [
                 "nello storico prende la durata.",
                 "Più asset dello stesso switch caduti nello stesso giro = una sola email «Switch X: N asset critici NON "
                 "RAGGIUNGIBILI», con la probabile causa comune; nel SOC resta un alert per asset.",
+                "Causa principale: se lo switch dell'asset non risponde, o il suo UPS è a batteria, la riga e l'avviso dicono "
+                "«causa probabile: lo switch X non risponde» o «mancanza corrente» e gli asset con la stessa causa finiscono in "
+                "un'unica email.",
+                "Escalation (Impostazioni › «Secondo livello» e «Avvisa il secondo livello dopo», predefinito 30 minuti): se nessuno "
+                "preme «Me ne occupo» entro quel tempo, l'avviso va anche al secondo livello, una volta per caduta (evento «Secondo "
+                "livello» nello storico). Senza indirizzi del secondo livello l'escalation non parte.",
+                "Teams (Impostazioni › «Messaggio Teams»): scegliendo un flusso Teams di Automazioni, cadute, ripristini ed "
+                "escalation arrivano anche in chat a ogni destinatario, oltre all'email.",
                 "«Me ne occupo» (sulla riga di un asset non raggiungibile o in attenzione): dice agli altri destinatari chi se ne "
                 "occupa e ferma gli avvisi ripetuti. Senza presa in carico l'avviso si ripete ogni 4 ore (Impostazioni › «Ripeti "
                 "l'avviso ogni», 0 = mai), in una sola email per tutte le cadute in corso. Al ripristino la presa in carico si azzera.",
@@ -647,19 +662,34 @@ SEZIONI: list[dict] = [
                 "«Switch non nel Monitor SNMP»: switch dell'inventario a cui sono collegati asset sorvegliati o proposti ma che non "
                 "sono nel Monitor, quindi la porta non si può controllare. «Aggiungi al Monitor» lo crea come bozza (community "
                 "globale, verificata alla prima lettura SNMP) e collega da solo gli asset sorvegliati attaccati a lui.",
-                "«Modifica» (popup): IP, porta TCP, switch e porta, giri prima dell'avviso, controllo SNMP in più, ping sì/no, "
-                "sorveglianza attiva; «Metti in manutenzione» fino a una data con il motivo (i cambi restano nello storico ma senza "
-                "avvisi); «Togli» chiede il motivo. Ogni modifica finisce nello storico («Mostra anche le modifiche») e nell'audit.",
+                "«Modifica» (popup): IP, porta TCP, switch e porta, giri prima dell'avviso, controlli SNMP in più, immagine, UPS, "
+                "manutenzione ricorrente, ping sì/no, sorveglianza attiva; «Metti in manutenzione» fino a una data con il motivo (i "
+                "cambi restano nello storico ma senza avvisi); «Togli» chiede il motivo.",
+                "Manutenzione ricorrente: giorni della settimana, dalle-alle e motivo (es. riavvio dell'NVR la domenica dalle 3 alle "
+                "4). In quella finestra, ogni settimana, niente avvisi; vale anche a cavallo della mezzanotte (dalle 23 alle 2).",
+                "Storico: sotto la disponibilità un trattino per ognuno degli ultimi 30 giorni (verde sempre raggiungibile, giallo giù "
+                "meno di un'ora, rosso un'ora o più); in «Modifica» la griglia «Ultimi 30 giorni, ora per ora». Ogni modifica finisce nello storico («Mostra anche le modifiche») e nell'audit.",
                 "«Controlla ora» esegue i controlli subito e mostra l'esito; lo stato lo cambiano solo i giri automatici.",
-                "«Prova l'allarme» manda un avviso di prova per tutta la catena: email con «[PROVA]», notifica e alert SOC che si "
-                "chiude da solo. Usala dopo ogni cambio di destinatari e periodicamente per dimostrare che funziona.",
+                "«Prova l'allarme» manda un avviso di prova per tutta la catena: email con «[PROVA]» e il pulsante «Ho ricevuto la "
+                "prova», notifica, Teams se impostato e alert SOC che si chiude da solo. Chi la riceve preme il pulsante: la pagina "
+                "mostra chi l'ha confermata. Usala dopo ogni cambio di destinatari.",
+                "Prova automatica (Impostazioni, attiva): il primo giorno feriale del mese, dalle 9, parte da sola (dal mese dopo la "
+                "messa in funzione). Se nessuno conferma entro 24 ore (Impostazioni › «sollecito dopo») parte l'email «Prova "
+                "dell'allarme NON confermata» a destinatari e secondo livello: è la prova documentata che gli avvisi arrivano.",
                 "Disponibilità: tempo raggiungibile negli ultimi 30 giorni dalle cadute registrate (verde da 99,5%, arancione da 97%).",
                 "«Rapporto AAAA-MM»: PDF del mese scorso con disponibilità, cadute, tempo giù, caduta più lunga e tempo medio di "
                 "ripristino di ogni asset, più l'elenco delle cadute. Il primo del mese dalle 7 parte da solo ai destinatari "
                 "(Impostazioni, si spegne); è anche nel Centro report, pianificabile.",
                 "«Semaforo»: pagina di sola lettura per reception e sicurezza (voce di menu «Semaforo asset critici», permesso "
                 "«Contatori - Semaforo asset critici»): verde funziona, giallo in parte, rosso non funziona, grigio in manutenzione; "
-                "niente IP né dettagli tecnici, si aggiorna da sola ogni minuto.",
+                "niente IP né dettagli tecnici, si aggiorna da sola ogni minuto. «Modalità monitor» la mostra senza menu per uno "
+                "schermo in reception o portineria: «Schermo intero» e «Attiva il suono» (tre bip quando aumentano i rossi; il suono "
+                "si attiva con un clic, poi resta attivo perché la pagina si aggiorna senza ricaricarsi).",
+                "«Mappa»: gli asset sorvegliati collocati sulle planimetrie degli asset, come punti verdi, gialli, rossi (lampeggianti) "
+                "o grigi; stessa modalità monitor. Compare se almeno un asset sorvegliato è su una planimetria attiva.",
+                "Ricerca e Assistente: gli asset critici si trovano con «Cerca o vai a…» (Ctrl+K) e l'Assistente AI risponde a "
+                "domande come «quali telecamere sono giù?» o «quante cadute ha avuto la telecamera del cancello a novembre?» "
+                "(stato, motivo, chi se ne occupa, cadute degli ultimi tre mesi).",
                 "Sorveglianza ferma: se i giri non partono per 10 minuti la pagina lo dice in rosso e parte l'email «Sorveglianza asset "
                 "critici FERMA» (al massimo una l'ora), poi «ripartita». Per un controllo indipendente dal servizio delle attività "
                 "pianificate, l'IT pianifica in Windows ogni 10 minuti il comando sorveglianza_guardia.",
