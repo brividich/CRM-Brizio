@@ -1,0 +1,5 @@
+{% comment %}Barra composta per tipo (rete_grafici.composizione): seg, etichetta (aria), legenda (si/no), vuoto (testo se nessun segmento).{% endcomment %}
+<div class="g-barra{% if sottile %} g-barra--sottile{% endif %}" role="img" aria-label="{{ etichetta }}: {% for s in seg %}{{ s.etichetta }} {{ s.n }}{% if not forloop.last %}, {% endif %}{% endfor %}">
+  {% for s in seg %}<span class="g-seg {{ s.classe }}" style="width:{{ s.perc|stringformat:'s' }}%" data-g-tip="{{ s.etichetta }}: {{ s.n }}"></span>{% empty %}<span class="g-vuoto">{{ vuoto|default:"nessun dispositivo" }}</span>{% endfor %}
+</div>
+{% if legenda != "no" and seg %}<ul class="g-legenda">{% for s in seg %}<li><i class="{{ s.classe }}"></i>{{ s.etichetta }} <b>{{ s.n }}</b></li>{% endfor %}</ul>{% endif %}

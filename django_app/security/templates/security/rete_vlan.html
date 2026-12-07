@@ -3,7 +3,7 @@
 {% block title %}VLAN | Security Center AI{% endblock %}
 {% block page_marker %}Dispositivi{% endblock %}
 {% block page_title %}VLAN{% endblock %}
-{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261204"><script src="{% static 'security/soc-rete-tech.js' %}?v=20261204" defer></script>{% endblock %}
+{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261207b"><script src="{% static 'security/soc-rete-tech.js' %}?v=20261207b" defer></script>{% endblock %}
 
 {% block soc_content %}
 {% include "assets/partials/rete_stile.html" %}
@@ -21,43 +21,46 @@
   {% if vista == "tecnica" %}
   {% include "security/partials/rete_tecnica_vlan.html" %}
   {% else %}
-  <div class="nx-grid">
+  <div class="g-vlan-griglia">
     {% for v in vlan %}
-      <div class="nx-vlan">
-        <h3 style="margin:0;font-size:15px">{% if v.numero is None %}VLAN non letta{% else %}VLAN {{ v.numero }}{% if v.nome %} · {{ v.nome }}{% endif %}{% endif %}</h3>
-        <span class="ri-kpi-n" style="font-size:22px">{{ v.n }}</span>
-        <span class="ri-meta">dispositivi collegati ora</span>
-        <div class="ri-pills">{% for etichetta, n in v.composizione %}<span class="ri-tag ri-tag--muted">{{ n }} · {{ etichetta }}</span>{% endfor %}</div>
-        <div class="nx-out">
+      <section class="g-card g-vlan{% if v.fuori %} has-fuori{% endif %}" aria-label="{% if v.numero is None %}VLAN non letta{% else %}VLAN {{ v.numero }}{% endif %}">
+        <div class="g-vlan-top">
+          <span class="g-vlan-num">{% if v.numero is None %}?{% else %}{{ v.numero }}{% endif %}</span>
+          <span class="g-vlan-nome"><b>{% if v.numero is None %}VLAN non letta{% else %}{{ v.nome|default:"VLAN senza nome" }}{% endif %}</b><small>VLAN {% firstof v.numero "—" %}</small></span>
+          <span class="g-vlan-n"><b>{{ v.n }}</b><small>collegati</small></span>
+        </div>
+        {% include "security/partials/rete_g_barra.html" with seg=v.segmenti etichetta="Dispositivi per tipo" %}
+        <div class="g-vlan-fuori">
           {% for d in v.fuori %}
-            <div><span class="ri-tag ri-tag--danger">{{ d.etichetta }}</span> <strong>{% firstof d.nome d.mac %}</strong> <span class="ri-meta">{{ d.switch }} {{ d.porta }} → prevista VLAN {{ d.vlan_previste|join:", " }}</span></div>
+            <div class="g-fuori sec-row-link" data-preview="{% url 'security:rete_anteprima' %}?mac={{ d.mac }}" data-cerca="{{ d.cerca }}" data-stato="{{ d.flag }}" tabindex="0">
+              <span class="g-fuori-ico">{% include "security/partials/rete_g_icona.html" with nome="fuori" %}</span>
+              <span><b>{% firstof d.nome_breve d.mac %}</b> <small>{{ d.etichetta }} · {{ d.switch }} {{ d.porta }}</small></span>
+              <span class="g-chip g-chip--bad">va in VLAN {{ d.vlan_previste|join:", " }}</span>
+            </div>
           {% empty %}
-            {% if regole.tipi %}<span class="ri-tag ri-tag--ok">Nessuno fuori posto</span>{% else %}<span class="ri-meta">Fuori posto: nessuna regola scritta</span>{% endif %}
+            {% if regole.tipi %}<span class="g-stato g-stato--ok"><i></i>Nessuno fuori posto</span>{% else %}<span class="ri-meta">Fuori posto: nessuna regola scritta</span>{% endif %}
           {% endfor %}
         </div>
-      </div>
+      </section>
     {% empty %}
-      <div class="ri-card"><p class="ri-note">Nessuna VLAN: la tabella MAC degli switch non è ancora stata letta o gli switch non danno la VLAN (BRIDGE-MIB classico).</p></div>
+      <div class="g-card"><p class="ri-note">Nessuna VLAN: la tabella MAC degli switch non è ancora stata letta o gli switch non danno la VLAN (BRIDGE-MIB classico).</p></div>
     {% endfor %}
   </div>
   {% endif %}
   </div>
 
-  <div class="ri-card" id="regole">
-    <h2 class="ri-section-title">Dove deve stare ogni tipo</h2>
+  <div class="g-card" id="regole">
+    <h2 class="g-titolo"><span class="g-titolo-pre" aria-hidden="true">//</span>Dove deve stare ogni tipo</h2>
     {% if puo_regole_vlan %}<form method="post" class="nx-regole">{% csrf_token %}{% endif %}
-    <div class="ri-table-wrap"><table class="ri-table" data-fm-table-skip="1">
-      <thead><tr><th>Tipo di dispositivo</th><th>VLAN prevista</th><th>Ora fuori posto</th></tr></thead>
-      <tbody>
+    <div class="g-regole">
       {% for t in tabella %}
-        <tr>
-          <td>{{ t.etichetta }}</td>
-          <td>{% if puo_regole_vlan %}<input type="text" name="vlan_{{ t.codice }}" value="{{ t.vlan|join:', ' }}" placeholder="nessun controllo" aria-label="VLAN prevista per {{ t.etichetta }}">{% elif t.vlan %}{% for n in t.vlan %}<span class="ri-tag ri-tag--muted">{{ n }}</span> {% endfor %}{% else %}<span class="ri-meta">nessun controllo</span>{% endif %}</td>
-          <td>{% if t.vlan %}<span class="ri-tag {% if t.fuori %}ri-tag--danger{% else %}ri-tag--ok{% endif %}">{{ t.fuori }}</span>{% else %}<span class="ri-meta">—</span>{% endif %}</td>
-        </tr>
+        <div class="g-regola{% if t.fuori %} has-fuori{% endif %}">
+          <span class="g-regola-tipo"><i class="g-dot {{ t.classe }}"></i>{{ t.etichetta }}</span>
+          {% if puo_regole_vlan %}<input type="text" name="vlan_{{ t.codice }}" value="{{ t.vlan|join:', ' }}" placeholder="nessuno" title="Vuoto = nessun controllo" inputmode="numeric" aria-label="VLAN prevista per {{ t.etichetta }}">{% elif t.vlan %}<span>{% for n in t.vlan %}<span class="g-chip">{{ n }}</span> {% endfor %}</span>{% else %}<span class="ri-meta">nessun controllo</span>{% endif %}
+          <span class="g-regola-esito">{% if t.vlan %}{% if t.fuori %}<span class="g-chip g-chip--bad">{{ t.fuori }} fuori posto</span>{% else %}<span class="g-stato g-stato--ok"><i></i>ok</span>{% endif %}{% endif %}</span>
+        </div>
       {% endfor %}
-      </tbody>
-    </table></div>
+    </div>
     {% if puo_regole_vlan %}
       <p style="margin:12px 0 4px"><label for="nomi_vlan"><strong>Nomi delle VLAN</strong></label> <span class="ri-meta">una per riga, numero = nome (es. 13 = Produzione)</span></p>
       <textarea id="nomi_vlan" name="nomi_vlan">{{ nomi_testo }}</textarea>
