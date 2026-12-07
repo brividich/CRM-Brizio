@@ -30,3 +30,14 @@
   background: var(--surface-2, rgba(100, 116, 139, .08)); }
 .soc-module .cv-form label { display: grid; gap: 3px; font-size: .8rem; }
 .soc-module .cv-perso { border-left: 4px solid #dc2626; }
+.soc-module .cv-riesame-form form > button { justify-self: start; width: auto; padding-inline: 18px; }
+.soc-module .cv-form select { min-width: 220px; }
+.soc-module .cv-form input[type=text] { min-width: 200px; }
+.soc-module .cv-riesame-apri { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 10px; font-weight: 700;
+  font-size: .85rem; color: #fff; background: var(--primary, #0b2a5b); cursor: pointer; list-style: none; }
+.soc-module .cv-riesame-apri::-webkit-details-marker { display: none; }
+.soc-module .cv-riesame-numeri span.is-aperto { background: rgba(217, 119, 6, .14); color: #92400e; }
+.soc-module .cv-inline select { min-width: 150px; }
+/* Finestre con lo stile della scheda PC: .pcs dà le variabili, ma non il suo layout. */
+.soc-module dialog.pcs.pcs-dialog { display: block; gap: 0; margin: auto; }
+.soc-module dialog.pcs.pcs-dialog:not([open]) { display: none; }

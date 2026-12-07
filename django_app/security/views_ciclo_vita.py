@@ -360,12 +360,14 @@ def pc_ciclo_vita(request):
     from .services import ciclo_vita_iso as iso
 
     q = svc.quadro()
+    conteggi = iso.fotografia(q)[0]
     return render(request, "security/pc_ciclo_vita.html", {
         **q, "can_manage": can_manage, "n_senza_asset": len(q["senza_asset"]["intune"]) + len(q["senza_asset"]["watchguard"]) + len(q["senza_asset"]["soc"]), "metodi": DestinoPc.METODI, "oggi": timezone.localdate(),
         "intune_fermo_giorni": 30, "intune_fermo_lungo": svc.INTUNE_FERMO_LUNGO_GIORNI, "ad_inattivo_giorni": svc.AD_INATTIVO_GIORNI, "entra_inattivo_giorni": svc.INATTIVO_ENTRA_GIORNI,
         "tipi_allegato": AllegatoDestino.TIPI, "poi_restituzione": RestituzionePc.POI, "tipi_perso": PcPerso.TIPI,
         "voci_perso": PcPerso.CHECKLIST, "fornitori": iso.fornitori_attivi(), "sezioni_riesame": iso.SEZIONI_RIESAME,
         "riesami": list(RiesameInventario.objects.all()[:5]),
+        "riesame_ora": [(c, e, conteggi.get(c, 0)) for c, e in iso.SEZIONI_RIESAME] if can_manage else [],
         "asset_in_uso": list(Asset.objects.filter(status=Asset.STATUS_IN_USE, asset_type__in=svc._tipi_pc())
                              .exclude(pk__in=PcPerso.objects.filter(chiuso_il__isnull=True).exclude(asset_id=None).values("asset_id"))
                              .order_by("name").only("id", "asset_tag", "name")),
