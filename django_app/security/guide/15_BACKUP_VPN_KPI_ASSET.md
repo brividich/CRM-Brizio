@@ -210,7 +210,11 @@ Sotto la ricerca, i pulsanti **Che cos'è** filtrano per tipo; il riquadro **Tip
 - **Stesso MAC su due porte**: lo stesso MAC su due porte d'accesso nella stessa lettura, cioè MAC copiato o cavo doppio. Diventa l'evento SOC **Stesso MAC su due porte degli switch**, uno per MAC.
 - **Spariti**: dispositivi **sempre accesi** (macchine, CMM, telecamere, lettori, stampanti, telefoni IP, server, apparati di rete) non visti da più di **2 ore** e visti nell'ultima settimana. I PC e i telefoni non contano: la sera si spengono.
 
-Sotto ci sono **Cosa è cambiato oggi** (le 100 voci più recenti) e gli **Switch**: porte con un dispositivo su porte totali (dalla scheda dello switch), VLAN viste e sconosciuti.
+Nella vista **Tabelle** il numero grande **Collegati ora** ha sotto l'**andamento delle ultime 24 ore** (una linea, una lettura ogni 15 minuti; passa sopra per il numero e l'ora; la fascia grigia = niente letture fuori orario, la tacca rossa in cima = c'erano sconosciuti) e la barra **Che cosa è collegato** (quanti per tipo). Gli altri numeri sono riquadri con un'icona: un clic evidenzia solo quei dispositivi.
+
+Sotto ci sono **Cosa è cambiato oggi** (le 100 voci più recenti, un'icona per tipo di evento: clic per la scheda) e gli **Switch**: porte occupate su porte totali (dalla scheda dello switch) con una barra colorata per tipo (grigio = porte libere), VLAN viste e sconosciuti. Uno switch che non risponde è bordato di arancione.
+
+**Colori per tipo**, uguali in tutte le pagine: PC blu, macchina di produzione arancione, telecamera verde acqua, stampante giallo, macchina di misura rosa, telefono IP verde, server viola, Altro grigio, Da riconoscere rosso. Ogni colore ha accanto il nome e il numero, mai da solo.
 
 
 ### Vista tecnica
@@ -220,8 +224,10 @@ In alto a destra **Tabelle | Vista tecnica** cambia il modo di vedere la pagina;
 - **Armadio di rete**: ogni switch disegnato con le sue porte (dispari sopra, pari sotto; negli stack un pannello per membro). Il LED dice lo stato: azzurro = dispositivo noto, rosso lampeggiante = sconosciuto, arancione = stesso MAC su due porte, giallo = VLAN sbagliata, viola = porta verso altri switch o access point (più di 3 MAC), spento = libera. La barretta sotto la porta ha il colore della VLAN. Passa sopra una porta per vedere chi c'è; il clic apre l'asset oppure Indirizzi IP filtrato su quel MAC.
 - **Flusso**: l'ultima lettura degli switch (SCAN) e i cambiamenti di oggi, dal più recente: NEW = nuovo, MOVE = cambiato porta, DUP = stesso MAC su due porte, LOST = sparito, VLAN = nella VLAN sbagliata. Sono gli stessi della tabella «Cosa è cambiato oggi» (al massimo 100).
 - **Mappa VLAN**: un quadratino per ogni dispositivo collegato, colorato per tipo; lampeggiano gli sconosciuti, i doppi e i fuori VLAN.
-- **Macchine e IoT**: una scheda per macchina, raggruppate per tipo, con IP, MAC, porta, VLAN e ultima volta vista. La striscia e il LED dicono lo stato: verde = in rete, arancione = non vista da più di 2 ore (entro una settimana), rosso = VLAN sbagliata o stesso MAC su due porte, grigio = non vista da più tempo o mai vista. Filtri e «Crea asset» come nella tabella.
-- **VLAN**: la tabella **Tipi per VLAN** (quanti dispositivi di ogni tipo in ogni VLAN; bordo verde = VLAN prevista per quel tipo, rosso = fuori posto) e un riquadro per VLAN con la barra della composizione, i quadratini dei dispositivi e i fuori posto. «Dove deve stare ogni tipo» resta sotto in tutte e due le viste.
+- **Macchine e IoT** (Tabelle): il numero delle macchine con la barra **Come stanno** (verde in rete, giallo non viste da più di 2 ore, rosso da guardare subito, grigio ferme da più di una settimana o mai viste) e la barra **Che cosa sono**; nella tabella pallino del tipo, stato con il pallino colorato, IP e VLAN, porta. «Correggi Che cos'è» è nella scheda laterale (clic sulla riga).
+- **VLAN** (Tabelle): un riquadro per VLAN con numero, nome, collegati, barra per tipo e i fuori posto («va in VLAN …», clic per la scheda); «Dove deve stare ogni tipo» è una griglia di caselle, bordata di rosso dove ci sono fuori posto.
+- **Macchine e IoT** (Vista tecnica): una scheda per macchina, raggruppate per tipo, con IP, MAC, porta, VLAN e ultima volta vista. La striscia e il LED dicono lo stato: verde = in rete, arancione = non vista da più di 2 ore (entro una settimana), rosso = VLAN sbagliata o stesso MAC su due porte, grigio = non vista da più tempo o mai vista. Filtri e «Crea asset» come nella tabella.
+- **VLAN** (Vista tecnica): la tabella **Tipi per VLAN** (quanti dispositivi di ogni tipo in ogni VLAN; bordo verde = VLAN prevista per quel tipo, rosso = fuori posto) e un riquadro per VLAN con la barra della composizione, i quadratini dei dispositivi e i fuori posto. «Dove deve stare ogni tipo» resta sotto in tutte e due le viste.
 
 
 ### Cercare, filtrare, aprire un dispositivo
