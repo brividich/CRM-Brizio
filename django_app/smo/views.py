@@ -80,10 +80,18 @@ def _filtra(request):
     elif f["stato"] in S.values:
         qs = qs.filter(stato=f["stato"])
     if f["q"]:
+        import re
+
         q = f["q"]
-        qs = qs.filter(Q(numero__icontains=q) | Q(pn__icontains=q) | Q(denominazione__icontains=q) | Q(programma__icontains=q)
-                       | Q(descrizione__icontains=q) | Q(motivazione__icontains=q) | Q(op_titolo__icontains=q)
-                       | Q(macchina__icontains=q) | persone.q_persona(q))
+        cond = (Q(numero__icontains=q) | Q(pn__icontains=q) | Q(denominazione__icontains=q) | Q(programma__icontains=q)
+                | Q(descrizione__icontains=q) | Q(motivazione__icontains=q) | Q(op_titolo__icontains=q)
+                | Q(macchina__icontains=q) | persone.q_persona(q))
+        m = re.fullmatch(r"(?i)an-?0*(\d+)", q)
+        if m:   # codice di un'anomalia (AN-00042): le SMO nate da lei
+            from .models import SmoAnomalia
+
+            cond |= Q(pk__in=SmoAnomalia.objects.filter(anomalia_id=int(m.group(1))).values("smo_id"))
+        qs = qs.filter(cond)
     if f["persona"]:   # redattore, esecutore o CQU: nome trascritto dalla carta o firma nel portale
         qs = qs.filter(persone.q_persona(f["persona"]))
     if f["pn"]:
@@ -156,6 +164,12 @@ def elenco(request):
         resp["Content-Disposition"] = f'attachment; filename="{nome}.pdf"'
         return resp
     pagina = pagina_elenco(request, qs)
+    try:
+        from .anomalie_link import segna
+
+        segna(pagina.object_list)
+    except Exception:
+        logger.warning("SMO: anomalie di origine non lette per l'elenco", exc_info=True)
     esecutori = get_user_model().objects.filter(
         pk__in=SMO.objects.exclude(esecutore=None).values("esecutore")).order_by("last_name", "first_name")
     return render(request, "smo/elenco.html", _ctx(
@@ -469,12 +483,19 @@ def dettaglio(request, pk: int):
 
     firma_serve = azioni["emetti"] or azioni["esegui"] or azioni["verifica"]
     firme_caselle = firme.ultime(smo)
+    try:
+        from .anomalie_link import per_scheda
+
+        da_anomalie = per_scheda(request, smo)
+    except Exception:
+        logger.warning("SMO %s: anomalie di origine non lette", smo.pk, exc_info=True)
+        da_anomalie = None
     return render(request, "smo/dettaglio.html", _ctx(
         request, "dettaglio", smo=smo, azioni=azioni, esecutori=sv.esecutori_possibili(), confronto=confronto,
         eventi=list(smo.eventi.select_related("utente")[:60]), allegati=list(smo.allegati.select_related("caricato_da")),
         passi=passi, passo_corrente={S.BOZZA: 1, S.DA_ESEGUIRE: 2, S.DA_VERIFICARE: 3}.get(smo.stato, -1),
         puo_segnare_azione=puo_segnare_azione, altre=altre, oggi=timezone.localdate(),
-        url_pn=_url_pn(smo.pn), cartacea=cartacea,
+        url_pn=_url_pn(smo.pn), cartacea=cartacea, da_anomalie=da_anomalie,
         puo_trascrivere=_puo_trascrivere(p),
         opzioni_firma=firme.opzioni(request.user) if firma_serve else [], usa_totp=usa_totp(request.user),
         firme_caselle=firme_caselle, caselle_mod003=_caselle(smo, firme_caselle, cartacea=bool(cartacea)),
@@ -1003,3 +1024,36 @@ def api_pn(request):
     for s in dati["smo_aperte"]:
         s["url"] = reverse("smo:dettaglio", args=[s.pop("pk")])
     return JsonResponse(dati)
+
+# ── SMO dalla Gestione anomalie («+ Crea SMO») ───────────────────────────────
+
+def api_da_anomalia(request):
+    """GET ``?anomalia=<id>`` → dati per la finestra «Nuova SMO»; POST JSON → crea la SMO in bozza.
+
+    Solo chi ricopre un ruolo Redattore e può modificare l'OP in Gestione anomalie (``smo/anomalie_link.py``).
+    """
+    import json
+
+    from . import anomalie_link as al
+
+    if not request.user.is_authenticated:
+        return JsonResponse({"errore": "Accesso richiesto."}, status=401)
+    try:
+        if request.method == "GET":
+            return JsonResponse(al.prepara(request, request.GET.get("anomalia") or 0))
+        if request.method != "POST":
+            return JsonResponse({"errore": "Metodo non consentito."}, status=405)
+        try:
+            dati = json.loads(request.body.decode("utf-8") or "{}")
+        except (ValueError, UnicodeDecodeError):
+            return JsonResponse({"errore": "Richiesta non valida."}, status=400)
+        if dati.get("collega"):
+            smo = al.collega(request, dati.get("collega"), [dati.get("anomalia")] + list(dati.get("anche") or []))
+        else:
+            smo = al.crea(request, dati)
+    except al.Errore as e:
+        return JsonResponse({"errore": str(e)}, status=e.status)
+    except sv.ErroreFlusso as e:
+        return JsonResponse({"errore": str(e)}, status=400)
+    url = reverse("smo:dettaglio", args=[smo.pk])
+    return JsonResponse({"ok": True, "id": smo.pk, "numero": smo.numero, "url": url, "url_firma": f"{url}#azione"})

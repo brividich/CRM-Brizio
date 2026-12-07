@@ -9,6 +9,15 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Gestione anomalie → SMO: «＋ Crea SMO» dall'anomalia
+
+- Blocco «Capocommessa» dell'anomalia: «＋ Crea SMO» apre una finestra già compilata (P/N, OP, motivazione dal testo dell'anomalia) per scegliere tipologia, cosa cambiare, chi esegue, priorità, metodo di controllo e altre anomalie aperte dello stesso OP; la SMO nasce in bozza, «Crea e firma» porta alla firma con il timbro. Solo per chi ricopre un ruolo Redattore SMO e può modificare l'OP (`anomalie/static/anomalie/js/src/gestione_anomalie.jsx` + bundle, `anomalie/views.py`).
+- Riquadro delle SMO dell'anomalia con percorso Emessa/Eseguita/Verificata CQU ed etichetta nell'elenco; alla chiusura conforme del CQU si registra l'azione effettuata negli esiti e il capocommessa riceve la notifica «SMO chiusa: anomalia da chiudere» (l'anomalia non si chiude da sola) (`smo/anomalie_link.py`, `smo/services.py`, `core/notifiche_meta.py`).
+- Una SMO vale per tutto il lotto: «Tutte le aperte dell'OP» nella finestra e «Collega» per aggiungere le anomalie arrivate dopo a una SMO ancora aperta dello stesso OP (`smo/anomalie_link.py`).
+- Gestione SMO e «Le mie attività»: «Da anomalie AN-… · OP …» in «Da gestire», nell'elenco (colonna Origine, ricerca per codice AN-…) e nelle voci personali (`smo/services.py`, `smo/views.py`, `smo/templates/smo/_voce.html`, `smo/templates/smo/elenco.html`).
+- Scheda SMO: riquadro «Nata da … anomalie» (testo solo a chi vede le anomalie dell'OP) e riga «Anomalie» nei collegamenti (`smo/templates/smo/dettaglio.html`, `smo/views.py`).
+- Nuova tabella `smo_smoanomalia` (migrazione `smo 0011`), API `smo:api_da_anomalia` (`smo/urls.py`, `smo/acl_bootstrap.py`); guide (`anomalie/guida.py`, `smo/guida.py`, Centro guide), `docs/moduli/smo.md`, `docs/moduli/anomalie.md`, `hub_tools/schema_db.py`; test `smo/tests_anomalie.py`.
+
 ### SOC › scheda PC: finestra «Conferma la sostituzione» ridisegnata
 
 - `security/templates/security/partials/pc_sostituzione.html`, `static/security/pc-scheda.css` (classi `pcs-sd-*`, `pcs-choice`, `pcs-btn-ghost`): intestazione scura con nome del PC e seriali vecchio → nuovo, tre passi numerati (Com'è avvenuta, PC nuovo, PC vecchio), scelte a schede, etichetta «Dato certo» verde o «Stima» arancione, dotazione minima a tessere colorate, «Cosa cambia» richiudibile. `security/views_work.py`: `sost_tipo_certo`, `sost_tipo_etichetta`, `sost_tipo_motivo_testo`. Stessi campi e stesse azioni.

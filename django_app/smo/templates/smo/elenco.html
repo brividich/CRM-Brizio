@@ -20,7 +20,7 @@
     <button type="submit" name="stato" value="{{ f.stato }}" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px"></button>
     <div class="tk2-tabs">
       {% for v, l in filtri_stato %}<button class="tk2-tab tk2-tab-sm{% if f.stato == v %} on{% endif %}" type="submit" name="stato" value="{{ v }}">{{ l }}</button>{% endfor %}
-      <div class="tk2-search"><input type="search" name="q" value="{{ f.q }}" placeholder="Cerca n° SMO, P/N, programma, OP, macchina, descrizione…" aria-label="Cerca"></div>
+      <div class="tk2-search"><input type="search" name="q" value="{{ f.q }}" placeholder="Cerca n° SMO, P/N, programma, OP, macchina, descrizione, AN-…" aria-label="Cerca"></div>
     </div>
     <div class="smo-filtri">
       {% if f.pn %}<input type="hidden" name="pn" value="{{ f.pn }}">{% endif %}
@@ -52,7 +52,7 @@
       <div><b>{{ s.pn }}</b>{% if s.esponente %}<div class="tk2-sub">ESP {{ s.esponente }}</div>{% endif %}</div>
       <div style="min-width:0"><a class="tk2-tit t" style="display:block" href="{% url 'smo:dettaglio' s.pk %}" title="{{ s.descrizione }}">{{ s.descrizione }}</a>{% if s.programma %}<div class="tk2-sub">{{ s.programma }}{% if s.revisione_prima %} rev. {{ s.revisione_prima }}{% endif %}</div>{% endif %}</div>
       <div>{% for t in s.tipologie %}<span class="tk2-ty smo-ty">{{ t }}</span>{% endfor %}</div>
-      <div>{{ s.get_origine_display }}{% if s.nc_id %}<div class="tk2-sub">NC {{ s.nc.protocollo }}</div>{% endif %}</div>
+      <div>{{ s.get_origine_display }}{% if s.da_anomalie %}<div class="tk2-sub" title="{{ s.da_anomalie.codici|join:', ' }}">{{ s.da_anomalie.testo }}</div>{% endif %}{% if s.nc_id %}<div class="tk2-sub">NC {{ s.nc.protocollo }}</div>{% endif %}</div>
       <div>{% with chi=s.nome_eseguita_da|default:s.nome_esecutore %}{% if chi %}<a class="smo-persona" href="?persona={{ chi|urlencode }}" title="Tutte le SMO di {{ chi }}">{{ chi }}</a>{% else %}—{% endif %}{% endwith %}<div class="tk2-sub">red. {% if s.nome_redattore %}<a class="smo-persona" href="?persona={{ s.nome_redattore|urlencode }}" title="Tutte le SMO di {{ s.nome_redattore }}">{{ s.nome_redattore }}</a>{% else %}—{% endif %}{% if s.nome_verificata_da %} · CQU <a class="smo-persona" href="?persona={{ s.nome_verificata_da|urlencode }}" title="Tutte le SMO di {{ s.nome_verificata_da }}">{{ s.nome_verificata_da }}</a>{% endif %}</div></div>
       <div>{% if s.scadenza %}<span class="{% if s.scaduta %}smo-late{% endif %}">{{ s.scadenza|date:"d/m/Y" }}</span>{% else %}<span class="tk2-note">—</span>{% endif %}</div>
     </div>

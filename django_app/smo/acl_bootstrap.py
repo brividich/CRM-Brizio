@@ -51,6 +51,7 @@ _ROUTE_BINDINGS = {
     "smo:modifica": PERM_VIEW,            # idem
     "smo:api_suggerimenti": PERM_VIEW,    # idem, con JSON 401/403
     "smo:api_pn": PERM_VIEW,
+    "smo:api_da_anomalia": PERM_VIEW,     # la vista chiede il ruolo Redattore e la modifica dell'OP, JSON 401/403
     "smo:mia_immagine": PERM_VIEW,        # solo le proprie immagini del Registro timbri
     "smo:firma_immagine": PERM_VIEW,
     "smo:archivio": PERM_VIEW,
