@@ -109,7 +109,10 @@ SEZIONI: list[dict] = [
                   "«Fatta» (solo se ha il permesso di modificare la NC)."),
             ("p", "Dall'anomalia stessa, nel blocco «Capocommessa», «＋ Crea SMO» apre la finestra «Nuova SMO»: P/N, OP e "
                   "motivazione (il testo dell'anomalia) sono già compilati; una SMO può valere per più anomalie aperte dello "
-                  "stesso OP. Nasce in bozza, origine «Anomalia / NC»; si firma qui con il timbro. In questa scheda il "
+                  "stesso OP («Tutte le aperte dell'OP»), e le anomalie arrivate dopo si collegano a una SMO ancora aperta di "
+                  "quell'OP («Collega»). Nasce in bozza, origine «Anomalia / NC»; si firma qui con il timbro. «Da gestire», "
+                  "l'elenco e «Le mie attività» indicano «Da anomalie AN-… · OP …»; nell'elenco si cerca anche per codice "
+                  "anomalia (AN-00042). In questa scheda il "
                   "riquadro «Nata da … anomalie» mostra codice, S/N e testo (il testo solo a chi vede le anomalie dell'OP) e "
                   "«Apri in Gestione anomalie». Alla chiusura conforme del CQU, nelle anomalie aperte si registra l'azione "
                   "effettuata e il capocommessa riceve la notifica per chiuderle: le anomalie non si chiudono da sole."),

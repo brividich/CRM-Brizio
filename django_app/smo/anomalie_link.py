@@ -146,6 +146,8 @@ def prepara(request, anomalia_id) -> dict:
         "scadenze": {k: sv.scadenza_proposta(k).strftime("%d/%m") for k in SMO.Priorita.values},
         "altre": [a for a in aperte_dell_op(op) if a["id"] != riga["id"]],
         "smo_aperte_pn": scheda.get("smo_aperte", []),
+        # Senza quelle a cui l'anomalia è già collegata.
+        "smo_aperte_op": [x for x in aperte_op(op) if codice(riga["id"]) not in x["anomalie"]],
     }
 
 
@@ -367,3 +369,75 @@ def per_scheda(request, smo: SMO) -> dict | None:
                    "chiusa": (trovate.get(l.anomalia_id) or {}).get("chiusa", False),
                    "esistente": l.anomalia_id in trovate} for l in legami],
     }
+
+
+# ── Etichette per Gestione SMO e «Le mie attività» ──────────────────────────
+
+def etichetta(codici: list[str], op: str) -> str:
+    """«AN-00001, AN-00002 · OP X» (oltre tre codici: «AN-00001 e altre 4»)."""
+    if not codici:
+        return ""
+    testo = ", ".join(codici) if len(codici) <= 3 else f"{codici[0]} e altre {len(codici) - 1}"
+    return f"{testo} · OP {op}" if op else testo
+
+
+def segna(schede) -> list:
+    """Aggiunge a ogni SMO ``da_anomalie`` = {"codici", "op", "testo"} (None se non nasce da anomalie). Una query."""
+    schede = list(schede)
+    if not schede:
+        return schede
+    per: dict[int, list] = {}
+    for smo_id, aid, op in (SmoAnomalia.objects.filter(smo_id__in=[s.pk for s in schede])
+                            .order_by("anomalia_id").values_list("smo_id", "anomalia_id", "op_titolo")):
+        per.setdefault(smo_id, []).append((aid, op))
+    for s in schede:
+        righe_s = per.get(s.pk)
+        if righe_s:
+            codici, op = [codice(a) for a, _ in righe_s], righe_s[0][1]
+            s.da_anomalie = {"codici": codici, "op": op, "testo": etichetta(codici, op)}
+        else:
+            s.da_anomalie = None
+    return schede
+
+
+# ── Collegare un'anomalia a una SMO già aperta dello stesso OP ──────────────
+
+def aperte_op(op: str) -> list[dict]:
+    """SMO aperte (bozza, da eseguire, da verificare) già nate da anomalie dello stesso OP."""
+    if not op:
+        return []
+    qs = (SMO.objects.filter(anomalie__op_titolo__iexact=op, stato__in=SMO.STATI_APERTI).distinct()
+          .select_related("esecutore").order_by("-anno", "-progressivo")[:20])
+    out = []
+    for s in segna(qs):
+        out.append({"id": s.pk, "numero": s.numero, "stato_label": s.get_stato_display(), "tipologie": s.tipologie,
+                    "programma": s.programma, "descrizione": s.descrizione[:120],
+                    "anomalie": s.da_anomalie["codici"] if s.da_anomalie else [],
+                    "url": reverse("smo:dettaglio", args=[s.pk])})
+    return out
+
+
+def collega(request, smo_id, ids) -> SMO:
+    """Aggiunge anomalie aperte dello stesso OP a una SMO aperta nata da anomalie di quell'OP."""
+    from . import services as sv
+
+    op, trovate = _controlla(request, ids)
+    smo = SMO.objects.filter(pk=smo_id).first() if str(smo_id).isdigit() else None
+    if smo is None:
+        raise Errore("SMO non trovata.", 404)
+    if smo.stato not in SMO.STATI_APERTI:
+        raise Errore(f"{smo.numero} è {smo.get_stato_display().lower()}: si collegano solo SMO aperte.")
+    if not SmoAnomalia.objects.filter(smo=smo, op_titolo__iexact=op).exists():
+        raise Errore(f"{smo.numero} non nasce da anomalie dell'OP {op}.")
+    gia = set(SmoAnomalia.objects.filter(smo=smo).values_list("anomalia_id", flat=True))
+    nuove = {i: r for i, r in trovate.items() if i not in gia}
+    if not nuove:
+        raise Errore(f"Già collegata a {smo.numero}.")
+    with transaction.atomic():
+        for i, r in nuove.items():
+            SmoAnomalia.objects.create(smo=smo, anomalia_id=i, op_titolo=r["op"][:100], seriale=r["seriale"][:200],
+                                       collegata_da=request.user)
+        sv.evento(smo, SmoEvento.Tipo.MODIFICATA, request.user,
+                  f"Collegata anche a {', '.join(codice(i) for i in nuove)} (Gestione anomalie).")
+    _registro(request, smo, nuove, op)
+    return smo

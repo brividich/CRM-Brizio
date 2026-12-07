@@ -2273,6 +2273,21 @@
             anche: [], err: "", busy: false });
         } catch (e) { setSmoModal(null); flash({ ok: false, text: "SMO: " + e.message }, 7000); }
       };
+      const collegaSmo = async (smoId, numero) => {
+        const m = smoModal;
+        if (!m || !m.dati) return;
+        setSmoModal({ ...m, busy: true, err: "" });
+        try {
+          const r = await fetch(API_SMO, { method: "POST", credentials: "same-origin",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": getCsrfToken() },
+            body: JSON.stringify({ collega: smoId, anomalia: m.dati.anomalia.id, anche: m.anche }) });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) { setSmoModal({ ...m, busy: false, err: d.errore || "Collegamento non riuscito." }); return; }
+          setSmoModal(null);
+          flash({ ok: true, text: `Collegata a ${numero}.` }, 5000);
+          ricaricaAnomalie().catch(() => {});
+        } catch (e) { setSmoModal({ ...m, busy: false, err: e.message }); }
+      };
       const creaSmo = async (firma) => {
         const m = smoModal;
         if (!m || !m.dati) return;
@@ -3556,6 +3571,19 @@
                     <>
                       <div className="ga-modal__title" id="ga-smo-t">Nuova SMO da {d.anomalia.codice}{d.anomalia.seriale ? ` · S/N ${d.anomalia.seriale}` : ""}</div>
                       <div className="ga-hint">P/N <b>{d.pn}</b>{d.esponente ? ` · ESP ${d.esponente}` : ""}{d.denominazione ? ` · ${d.denominazione}` : ""} · OP <b>{d.op}</b>. Motivazione: il testo {m.anche.length ? "delle anomalie" : "dell'anomalia"}.</div>
+                      {(d.smo_aperte_op || []).length > 0 && (
+                        <div className="ga-att ga-att--dec">
+                          <div className="ga-att__head"><span className="ga-card__sub">SMO già aperte su questo OP</span><span className="ga-hint">se la modifica è la stessa, collega l'anomalia invece di crearne un'altra</span></div>
+                          {d.smo_aperte_op.map((s) => (
+                            <div key={s.id} className="ga-segnalati-riga">
+                              <span><a className="ga-link" href={s.url}><b>{s.numero}</b></a> · {s.stato_label.toLowerCase()} · {s.programma || s.tipologie.join(", ")} — {s.descrizione}
+                                <span className="ga-hint"> (vale per {s.anomalie.join(", ")})</span></span>
+                              <button type="button" className="ga-chip-opt" disabled={m.busy} onClick={() => collegaSmo(s.id, s.numero)}>
+                                Collega {m.anche.length ? `${1 + m.anche.length} anomalie` : d.anomalia.codice}</button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                       {d.smo_aperte_pn.length > 0 && (
                         <div className="ga-note ga-note--warn">SMO già aperte sullo stesso P/N: {d.smo_aperte_pn.map((s, i) => <span key={s.numero}>{i ? " · " : ""}<a className="ga-link" href={s.url}>{s.numero}</a> ({s.stato.toLowerCase()})</span>)}</div>
                       )}
@@ -3607,6 +3635,9 @@
                         <div>
                           <FieldLabel>Vale anche per le altre anomalie aperte dell'OP</FieldLabel>
                           <div className="ga-flags">
+                            <button type="button" className={`ga-chip-opt${m.anche.length === d.altre.length ? " is-on" : ""}`} disabled={m.busy}
+                              onClick={() => set({ anche: m.anche.length === d.altre.length ? [] : d.altre.map((a) => a.id) })}>
+                              {m.anche.length === d.altre.length ? "✓ " : ""}Tutte le aperte dell'OP ({d.altre.length + 1})</button>
                             {d.altre.map((a) => (
                               <FlagToggle key={a.id} label={`${a.codice}${a.seriale ? ` · S/N ${a.seriale}` : ""}`} hint={a.descrizione} disabled={m.busy}
                                 checked={m.anche.includes(a.id)} onChange={() => set({ anche: m.anche.includes(a.id) ? m.anche.filter((x) => x !== a.id) : [...m.anche, a.id] })} />

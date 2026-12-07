@@ -416,6 +416,12 @@ def coda(request) -> list[dict]:
             "righe": list(_ordina(base.filter(stato__in=(S.DA_ESEGUIRE, S.DA_VERIFICARE), redattore=u))),
             "azione": "",
         })
+    try:
+        from .anomalie_link import segna
+
+        segna([s for sez in sezioni for s in sez["righe"]])
+    except Exception:
+        logger.warning("SMO: anomalie di origine non lette per «Da gestire»", exc_info=True)
     return sezioni
 
 
@@ -466,6 +472,7 @@ def sezione_mie_attivita(request, limite: int = 30) -> dict | None:
                     _RUOLO_SEZIONE[sez["chiave"]],
                     "respinta dal CQU" if smo.n_respinte and smo.stato == S.DA_ESEGUIRE else "",
                     f"redattore {smo.nome_redattore}" if smo.nome_redattore else "",
+                    f"da {smo.da_anomalie['testo']}" if getattr(smo, "da_anomalie", None) else "",
                 ] if x),
                 "status": smo.get_stato_display(),
                 "priority": "URGENTE" if smo.urgente else "",

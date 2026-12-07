@@ -80,10 +80,18 @@ def _filtra(request):
     elif f["stato"] in S.values:
         qs = qs.filter(stato=f["stato"])
     if f["q"]:
+        import re
+
         q = f["q"]
-        qs = qs.filter(Q(numero__icontains=q) | Q(pn__icontains=q) | Q(denominazione__icontains=q) | Q(programma__icontains=q)
-                       | Q(descrizione__icontains=q) | Q(motivazione__icontains=q) | Q(op_titolo__icontains=q)
-                       | Q(macchina__icontains=q) | persone.q_persona(q))
+        cond = (Q(numero__icontains=q) | Q(pn__icontains=q) | Q(denominazione__icontains=q) | Q(programma__icontains=q)
+                | Q(descrizione__icontains=q) | Q(motivazione__icontains=q) | Q(op_titolo__icontains=q)
+                | Q(macchina__icontains=q) | persone.q_persona(q))
+        m = re.fullmatch(r"(?i)an-?0*(\d+)", q)
+        if m:   # codice di un'anomalia (AN-00042): le SMO nate da lei
+            from .models import SmoAnomalia
+
+            cond |= Q(pk__in=SmoAnomalia.objects.filter(anomalia_id=int(m.group(1))).values("smo_id"))
+        qs = qs.filter(cond)
     if f["persona"]:   # redattore, esecutore o CQU: nome trascritto dalla carta o firma nel portale
         qs = qs.filter(persone.q_persona(f["persona"]))
     if f["pn"]:
@@ -156,6 +164,12 @@ def elenco(request):
         resp["Content-Disposition"] = f'attachment; filename="{nome}.pdf"'
         return resp
     pagina = pagina_elenco(request, qs)
+    try:
+        from .anomalie_link import segna
+
+        segna(pagina.object_list)
+    except Exception:
+        logger.warning("SMO: anomalie di origine non lette per l'elenco", exc_info=True)
     esecutori = get_user_model().objects.filter(
         pk__in=SMO.objects.exclude(esecutore=None).values("esecutore")).order_by("last_name", "first_name")
     return render(request, "smo/elenco.html", _ctx(
@@ -1033,7 +1047,10 @@ def api_da_anomalia(request):
             dati = json.loads(request.body.decode("utf-8") or "{}")
         except (ValueError, UnicodeDecodeError):
             return JsonResponse({"errore": "Richiesta non valida."}, status=400)
-        smo = al.crea(request, dati)
+        if dati.get("collega"):
+            smo = al.collega(request, dati.get("collega"), [dati.get("anomalia")] + list(dati.get("anche") or []))
+        else:
+            smo = al.crea(request, dati)
     except al.Errore as e:
         return JsonResponse({"errore": str(e)}, status=e.status)
     except sv.ErroreFlusso as e:

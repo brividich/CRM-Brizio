@@ -152,3 +152,36 @@ class VisteTest(SmoDaAnomaliaBase):
         self.assertIn("AN-00001", html)
         self.assertIn("Testo visibile a chi vede le anomalie dell'OP", html)
         self.assertNotIn("Gestione anomalie</a>", html)
+
+
+class LottoEGestioneSmoTest(SmoDaAnomaliaBase):
+    def test_collega_anomalia_a_smo_aperta_dello_stesso_op(self):
+        self.client.force_login(self.redattore)
+        smo = SMO.objects.get(pk=self._post().json()["id"])
+        self.assertEqual([s["numero"] for s in self.client.get(URL, {"anomalia": 2}).json()["smo_aperte_op"]], [smo.numero])
+        self.assertEqual(self.client.get(URL, {"anomalia": 1}).json()["smo_aperte_op"], [])   # già sua: non la propone
+        r = self.client.post(URL, json.dumps({"collega": smo.pk, "anomalia": 2}), content_type="application/json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(sorted(smo.anomalie.values_list("anomalia_id", flat=True)), [1, 2])
+        doppia = self.client.post(URL, json.dumps({"collega": smo.pk, "anomalia": 2}), content_type="application/json")
+        self.assertIn("Già collegata", doppia.json()["errore"])
+        altro_op = self.client.post(URL, json.dumps({"collega": smo.pk, "anomalia": 4}), content_type="application/json")
+        self.assertEqual(altro_op.status_code, 400)
+        sv.annulla(smo, self.redattore, motivo="prova")
+        chiusa = self.client.post(URL, json.dumps({"collega": smo.pk, "anomalia": 1}), content_type="application/json")
+        self.assertIn("aperte", chiusa.json()["errore"])
+
+    def test_etichetta_in_da_gestire_elenco_mie_attivita_e_ricerca(self):
+        self.client.force_login(self.redattore)
+        smo = SMO.objects.get(pk=self._post(anche=[2]).json()["id"])
+        self.assertIn("Da anomalie AN-00001, AN-00002 · OP OP-T-1", self.client.get(reverse("smo:da_gestire")).content.decode())
+        html = self.client.get(reverse("smo:elenco"), {"q": "AN-00002"}).content.decode()
+        self.assertIn(smo.numero, html)
+        self.assertIn("AN-00001, AN-00002 · OP OP-T-1", html)
+        self.assertNotIn(smo.numero, self.client.get(reverse("smo:elenco"), {"q": "AN-00003"}).content.decode())
+        from django.test import RequestFactory
+
+        req = RequestFactory().get("/")
+        req.user = self.redattore
+        voce = sv.sezione_mie_attivita(req)["items"][0]
+        self.assertIn("da AN-00001, AN-00002 · OP OP-T-1", voce["meta"])
