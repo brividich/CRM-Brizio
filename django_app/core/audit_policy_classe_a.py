@@ -18,7 +18,8 @@ BUSINESS_FULL_MODELS: frozenset[str] = frozenset({
     "security.pcfuorirete",
     "security.restituzionepc",  # riconsegna dei dispositivi (ISO 27001 A.5.11)
     "security.pcperso",  # dispositivi smarriti o rubati con l'incidente collegato
-    "security.riesameinventario",  # riesame periodico dell'inventario con impronta
+    "security.riesameinventario",
+    "security.consegnapc",  # consegna dei dispositivi con presa visione del regolamento (ISO 27001 A.5.10)  # riesame periodico dell'inventario con impronta
     "security.allegatodestino",  # prova allegata alla dismissione (certificato, formulario RAEE) con impronta SHA-256
     # produzione (5)
     "produzione.aliasquotacmm", "produzione.documentoop", "produzione.impostazioniquotecmm",

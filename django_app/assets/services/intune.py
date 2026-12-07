@@ -13,7 +13,8 @@ Ogni mattina (schedule ``intune_sync``, prima degli avvisi IT delle 07:15) legge
   ``RAM_PER_GIRO`` dispositivi al giorno. Il processore Graph v1.0 non lo espone;
 - i problemi aperti: disco non cifrato, non conforme, nessuna sincronizzazione da
   oltre ``NON_SINCRONIZZA_GIORNI`` giorni. ``problemi_dal`` cambia solo quando cambia
-  l'insieme, così gli avvisi IT notificano solo i problemi nuovi;
+  l'insieme, così gli avvisi IT notificano solo i problemi nuovi; ``non_conforme_dal`` dice da
+  quando il dispositivo è non conforme ai criteri (alert del Ciclo di vita dopo N giorni);
 - sugli asset già collegati riempie i dati di inventario ancora vuoti (produttore,
   modello, seriale, sistema operativo, RAM, disco): mai sovrascritti.
 
@@ -208,6 +209,10 @@ def sincronizza(now=None, *, devices: list[dict] | None = None, dettaglio=None) 
             aggiornati += 1
         if sorted(disp.problemi or []) != sorted(problemi):
             disp.problemi_dal = now if problemi else None
+        if str(dati.get("conformita") or "").lower() != "noncompliant":
+            disp.non_conforme_dal = None
+        elif disp.non_conforme_dal is None:
+            disp.non_conforme_dal = now
         cambi_seriale += int(nota_cambio_seriale(disp, dati["seriale"], now))
         if not dati["entra_device_id"] and raw.get("azureADDeviceId") is None:
             dati.pop("entra_device_id")  # lettura senza il campo (Graph l'ha rifiutato): resta quello di prima

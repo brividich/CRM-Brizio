@@ -10,12 +10,20 @@
   lo fa e l'impronta SHA-256; scade dopo ``RIESAME_GIORNI``.
 * **RENTRI**: il formulario RAEE di una dismissione cercato nel registro dei rifiuti (carichi/scarichi non annullati).
 * **Fornitori**: chi cancella i dati o smaltisce per conto dell'azienda deve avere un contratto valido (A.5.19-22).
+* **Consegna** (A.5.10, A.6.2): verbale con la presa visione del regolamento sull'uso degli strumenti informatici.
+* **Amministratori locali** (A.8.2): chi è stato aggiunto al gruppo Administrators di un PC (eventi 4732/4733 del
+  Registro accessi) fuori dall'elenco degli ammessi.
+* **Supporti rimovibili** (A.7.10): criterio dichiarato, chiavette cifrate in Entra, numero dei PC con chiavette
+  (mai quali: gli eventi USB sono dati riservati del Registro accessi).
+* **OneDrive** (A.8.13): i dati dell'utente principale del PC sono su OneDrive (report di utilizzo di Microsoft 365).
+* **Conservazione**: le registrazioni chiuse si eliminano dopo ``ciclo_vita.conservazione_mesi`` (12 di serie).
 """
 from __future__ import annotations
 
 import hashlib
 import json
 import logging
+import re
 from datetime import date, timedelta
 
 from django.utils import timezone
@@ -317,9 +325,11 @@ def aggiorna_persi(ora=None) -> dict:
 SEZIONI_RIESAME = [
     ("destini", "Dismissioni aperte"),
     ("restituzioni", "Restituzioni da fare"),
+    ("consegne_mancanti", "Dispositivi assegnati senza verbale di consegna"),
     ("persi", "Smarriti o rubati aperti"),
     ("da_reinizializzare", "PC riassegnati da reinizializzare"),
     ("dotazione", "Dispositivi senza dotazione minima"),
+    ("non_conformi", "Dispositivi non conformi in Intune"),
     ("assegna", "Asset senza assegnatario"),
     ("piu_pc", "Persone con più PC"),
     ("intune_fermi", "Dispositivi Intune fermi"),
@@ -424,3 +434,281 @@ def fornitori_attivi():
     from anagrafica.models import Fornitore
 
     return list(Fornitore.objects.filter(is_active=True).order_by("ragione_sociale").only("id", "ragione_sociale"))
+
+
+# --- Consegna con presa visione del regolamento (A.5.10, A.6.2) -----------------------------------
+
+REGOLAMENTO_PREDEFINITO = "Regolamento per l'uso degli strumenti informatici aziendali"
+IMPEGNI_CONSEGNA = [
+    "uso il dispositivo per lavoro, secondo il regolamento che ho letto e accettato;",
+    "non installo programmi non autorizzati e non disattivo antivirus, cifratura o aggiornamenti;",
+    "custodisco il dispositivo e non comunico a nessuno le mie credenziali;",
+    "segnalo subito all'IT smarrimento, furto o sospetto di compromissione;",
+    "riconsegno il dispositivo e gli accessori quando lascio l'azienda o cambio ruolo.",
+]
+
+
+def regolamento() -> str:
+    from . import soc_settings
+
+    return str(soc_settings.value("ciclo_vita.regolamento") or "").strip() or REGOLAMENTO_PREDEFINITO
+
+
+def _consegnato_a(asset, consegne: dict) -> bool:
+    """Vero se l'ultima consegna dell'asset è all'assegnatario di oggi e nessuna riconsegna la segue."""
+    c = consegne.get(asset.pk)
+    return c is not None and _norm_nome(c["persona"]) == _norm_nome(asset.assignment_to)
+
+
+def senza_consegna() -> list:
+    """PC e portatili in uso con un assegnatario ma senza il verbale di consegna a quella persona (dopo l'ultima riconsegna)."""
+    from assets.models import Asset
+    from security.models import ConsegnaPc, RestituzionePc
+
+    consegne: dict[int, dict] = {}
+    for c in ConsegnaPc.objects.exclude(asset_id=None).order_by("consegnato_il", "id").values("asset_id", "persona", "consegnato_il"):
+        consegne[c["asset_id"]] = c
+    for r in RestituzionePc.objects.exclude(asset_id=None).values("asset_id", "restituito_il"):
+        c = consegne.get(r["asset_id"])
+        if c is not None and r["restituito_il"] > c["consegnato_il"]:
+            consegne.pop(r["asset_id"])
+    out = []
+    for a in Asset.objects.filter(status=Asset.STATUS_IN_USE, asset_type__in=_tipi_dispositivo()).exclude(assignment_to="").order_by("name"):
+        if (a.assignment_to or "").strip() and not _consegnato_a(a, consegne):
+            out.append(a)
+    return out
+
+
+def registra_consegna(asset, *, persona, consegnato_il: date, consegnato_da: str, accessori: str = "", presa_visione: bool,
+                      utente: str = ""):
+    """Consegna di un dispositivo a una persona dell'anagrafica: verbale, assegnatario dell'asset, stato «in uso»."""
+    from assets.models import Asset
+    from security.models import ConsegnaPc
+
+    from .sostituzione_pc import assegna_a_persona
+
+    if asset is None:
+        raise ValueError("Scegli il dispositivo.")
+    if persona is None:
+        raise ValueError("Scegli la persona che riceve il dispositivo.")
+    if not presa_visione:
+        raise ValueError("Conferma che la persona ha letto e accettato il regolamento.")
+    if not (consegnato_da or "").strip():
+        raise ValueError("Scrivi chi consegna il dispositivo.")
+    if consegnato_il > timezone.localdate():
+        raise ValueError("La data della consegna non può essere nel futuro.")
+    nome = assegna_a_persona(asset, persona)
+    if asset.status != Asset.STATUS_IN_USE:
+        asset.status = Asset.STATUS_IN_USE
+        asset.save(update_fields=["status", "updated_at"])
+    return ConsegnaPc.objects.create(
+        asset=asset, descrizione=f"#{asset.asset_tag} {asset.name}"[:255], persona_id=persona.pk, persona=nome[:200],
+        consegnato_il=consegnato_il, consegnato_da=consegnato_da.strip()[:150], regolamento=regolamento()[:255],
+        accessori=(accessori or "").strip()[:2000], registrato_da=(utente or "")[:150])
+
+
+def verbale_consegna_pdf(c) -> bytes:
+    from core.table_pdf import render_table_pdf
+
+    a = c.asset
+    righe = [
+        ["Dispositivo", c.descrizione],
+        ["Seriale", (a.serial_number or "—") if a else "—"],
+        ["Modello", (" ".join(x for x in ((a.manufacturer or ""), (a.model or "")) if x) or "—") if a else "—"],
+        ["Consegnato a", c.persona],
+        ["Consegnato da", c.consegnato_da],
+        ["Data della consegna", f"{c.consegnato_il:%d/%m/%Y}"],
+        ["Stato e accessori", c.accessori or "—"],
+        ["Regolamento letto e accettato", c.regolamento],
+        ["Mi impegno a", "\n".join(f"• {x}" for x in IMPEGNI_CONSEGNA)],
+        ["Registrato nel portale", f"{timezone.localtime(c.registrato_il):%d/%m/%Y %H:%M} da {c.registrato_da or '—'}"],
+        ["Firma di chi riceve", "\n\n______________________________"],
+        ["Firma di chi consegna", "\n\n______________________________"],
+    ]
+    return render_table_pdf(title="Verbale di consegna di un dispositivo aziendale", headers=["Voce", "Valore"], rows=righe,
+                            subtitle="ISO/IEC 27001:2022 A.5.10 · A.6.2 · IDOR CN 02 · NOVICROM HUB")
+
+
+# --- Amministratori locali dei PC (A.8.2) ---------------------------------------------------------
+
+GRUPPI_ADMIN_LOCALI = {"administrators", "amministratori", "administratoren", "administrateurs", "administradores"}
+ADMIN_LOCALI_GIORNI = 365
+_GRUPPO = re.compile(r"gruppo «([^»]+)»")
+
+
+def _ammessi() -> set[str]:
+    from . import soc_settings
+
+    testo = str(soc_settings.value("ciclo_vita.admin_locali_ammessi") or "")
+    return {x.strip().casefold() for x in re.split(r"[,;\n]", testo) if x.strip()}
+
+
+def _ammesso(membro: str, ammessi: set[str]) -> bool:
+    m = membro.strip().casefold()
+    return m in ammessi or m.rsplit("\\", 1)[-1] in ammessi
+
+
+def admin_locali(host_client: set[str] | None = None, ora=None) -> dict[str, list[dict]]:
+    """{nome PC: [{"membro", "aggiunto_il", "da"}]}: chi è stato aggiunto al gruppo Administrators locale di un PC
+    (evento 4732 del Registro accessi) e non ne è stato tolto dopo (4733), escluse le voci ammesse nelle impostazioni.
+    Vede solo i cambi raccolti dalla fonte «Tutti i PC del dominio», non chi era già nel gruppo prima.
+    ``host_client``: solo questi PC (nomi normalizzati), così i controller di dominio restano fuori."""
+    try:
+        from registro_log.models import EventoRegistro
+    except Exception:  # noqa: BLE001 - modulo Registro accessi assente
+        return {}
+    from . import ciclo_vita_pc as cv
+
+    ora = ora or timezone.now()
+    ammessi = _ammessi()
+    stato: dict[tuple[str, str], dict | None] = {}
+    eventi = (EventoRegistro.objects.filter(event_id__in=(4732, 4733), quando__gte=ora - timedelta(days=ADMIN_LOCALI_GIORNI))
+              .order_by("quando", "id").values("host", "event_id", "descrizione", "account_target", "account", "quando"))
+    for e in eventi.iterator():
+        g = _GRUPPO.search(e["descrizione"] or "")
+        host = cv.norm(e["host"])
+        if not g or g.group(1).strip().casefold() not in GRUPPI_ADMIN_LOCALI or not host:
+            continue
+        if host_client is not None and host not in host_client:
+            continue
+        membro = (e["account_target"] or "").strip()
+        if not membro or _ammesso(membro, ammessi):
+            continue
+        chiave = (host, membro.casefold())
+        stato[chiave] = {"membro": membro, "aggiunto_il": e["quando"], "da": e["account"]} if e["event_id"] == 4732 else None
+    out: dict[str, list[dict]] = {}
+    for (host, _m), v in stato.items():
+        if v is not None:
+            out.setdefault(host, []).append(v)
+    return out
+
+
+# --- Supporti rimovibili (A.7.10) -----------------------------------------------------------------
+
+CRITERI_USB = (("non_deciso", "Non ancora deciso"), ("bloccate", "Chiavette e dischi esterni bloccati"),
+               ("solo_cifrate", "Ammessi solo se cifrati (BitLocker To Go)"), ("libere", "Ammessi senza vincoli"))
+USB_GIORNI = 30
+
+
+def supporti_rimovibili(ora=None) -> dict:
+    """Criterio dichiarato, chiavi BitLocker To Go salvate in Entra, blocchi di WatchGuard Endpoint Security (la prova
+    che il blocco funziona) e quanti PC hanno visto una chiavetta negli ultimi
+    ``USB_GIORNI`` giorni. Gli eventi USB sono dati riservati del Registro accessi (art. 4 L. 300/1970): qui solo il
+    numero dei PC, mai chi né quale PC; il dettaglio resta nelle indagini del Registro."""
+    from security.models import ChiaveBitLocker
+
+    from . import soc_settings
+
+    ora = ora or timezone.now()
+    criterio = str(soc_settings.value("ciclo_vita.usb_criterio") or "non_deciso")
+    pc_usb = None
+    try:
+        from registro_log.models import EventoRegistro
+
+        pc_usb = (EventoRegistro.objects.filter(categoria="usb_collegato", quando__gte=ora - timedelta(days=USB_GIORNI))
+                  .exclude(host="").values("host").distinct().count())
+    except Exception:  # noqa: BLE001 - Registro accessi assente
+        pass
+    cifrate = ChiaveBitLocker.objects.filter(sparita_il__isnull=True, volume="removableDataVolume").count()
+    try:
+        from .alert_doppioni import dispositivi_bloccati_per_pc
+
+        bloccati = dispositivi_bloccati_per_pc(USB_GIORNI)
+    except Exception:  # noqa: BLE001
+        logger.exception("Dispositivi bloccati da Endpoint Security non letti")
+        bloccati = []
+    return {"criterio": criterio, "criterio_testo": dict(CRITERI_USB).get(criterio, criterio), "pc_con_usb": pc_usb,
+            "chiavette_cifrate": cifrate, "giorni": USB_GIORNI,
+            "pc_con_blocchi": len(bloccati), "blocchi": sum(r["blocchi"] for r in bloccati),
+            "violazione": criterio == "bloccate" and bool(pc_usb)}
+
+
+# --- Copia dei dati dell'utente su OneDrive (A.8.13) ----------------------------------------------
+
+ONEDRIVE_GIORNI = 14
+
+
+def onedrive_per_upn() -> dict[str, object] | None:
+    """{upn: UtenteM365} con il report di OneDrive letto; None se il report non è mai stato letto."""
+    from security.models import UtenteM365
+
+    utenti = {(u.upn or "").lower(): u for u in UtenteM365.objects.filter(presente=True, spazio_letto_il__isnull=False)
+              .only("upn", "onedrive_file", "onedrive_attivita_il", "spazio_letto_il")}
+    return utenti or None
+
+
+# --- Conservazione delle prove (12 mesi di serie) -------------------------------------------------
+
+def mesi_conservazione() -> int:
+    from . import soc_settings
+
+    return max(12, int(soc_settings.value("ciclo_vita.conservazione_mesi") or 12))
+
+
+def limite_conservazione(oggi: date | None = None) -> date:
+    oggi = oggi or timezone.localdate()
+    mesi = mesi_conservazione()
+    anno, mese = divmod(oggi.month - 1 - mesi, 12)
+    anno, mese = oggi.year + anno, mese + 1
+    import calendar
+
+    return date(anno, mese, min(oggi.day, calendar.monthrange(anno, mese)[1]))
+
+
+def da_eliminare(oggi: date | None = None) -> dict:
+    """Registrazioni chiuse da oltre i mesi di conservazione: {sezione: queryset}. Non si toccano le pratiche aperte,
+    l'ultimo riesame né i pacchetti ISO mensili già emessi (che conservano la loro fotografia)."""
+    from datetime import datetime, time
+
+    from assets.models import Asset
+    from security.models import ConsegnaPc, DestinoPc, PcPerso, RestituzionePc, RiesameInventario
+
+    limite = limite_conservazione(oggi)
+    istante = timezone.make_aware(datetime.combine(limite, time.min))
+    ultimo = RiesameInventario.objects.order_by("-eseguito_il").values_list("pk", flat=True).first()
+    consegne = ConsegnaPc.objects.filter(consegnato_il__lt=limite)
+    superate = [c.pk for c in consegne.select_related("asset")
+                if c.asset is None or c.asset.status == Asset.STATUS_RETIRED
+                or ConsegnaPc.objects.filter(asset_id=c.asset_id, consegnato_il__gt=c.consegnato_il).exists()
+                or RestituzionePc.objects.filter(asset_id=c.asset_id, restituito_il__gte=c.consegnato_il).exists()]
+    return {
+        "dismissioni": DestinoPc.objects.filter(chiuso_il__lt=istante),
+        "restituzioni": RestituzionePc.objects.filter(restituito_il__lt=limite),
+        "consegne": ConsegnaPc.objects.filter(pk__in=superate),
+        "persi": PcPerso.objects.filter(chiuso_il__lt=istante),
+        "riesami": RiesameInventario.objects.filter(eseguito_il__lt=istante).exclude(pk=ultimo),
+    }
+
+
+ETICHETTE_CONSERVAZIONE = {"dismissioni": "dismissioni chiuse", "restituzioni": "restituzioni", "consegne": "consegne superate",
+                           "persi": "smarriti o rubati chiusi", "riesami": "riesami vecchi"}
+
+
+def stato_conservazione(oggi: date | None = None) -> dict:
+    conteggi = {k: q.count() for k, q in da_eliminare(oggi).items()}
+    return {"mesi": mesi_conservazione(), "limite": limite_conservazione(oggi), "conteggi": conteggi,
+            "totale": sum(conteggi.values()),
+            "testo": ", ".join(f"{n} {ETICHETTE_CONSERVAZIONE[k]}" for k, n in conteggi.items() if n)}
+
+
+def pulizia(ora=None) -> dict:
+    """Elimina le registrazioni oltre la conservazione, con i file allegati alle dismissioni. Ogni cancellazione resta
+    nell'audit del portale (classe A). Un file che non si cancella non ferma il resto."""
+    from security.models import AllegatoDestino
+
+    oggi = timezone.localtime(ora).date() if ora else None
+    gruppi = da_eliminare(oggi)
+    out = {}
+    for a in AllegatoDestino.objects.filter(destino__in=gruppi["dismissioni"]):
+        try:
+            if a.file:
+                a.file.delete(save=False)
+        except Exception:  # noqa: BLE001
+            logger.exception("Allegato %s non cancellato dallo storage", a.pk)
+    for k, q in gruppi.items():
+        n = q.count()
+        if n:
+            for x in q:
+                x.delete()  # uno per uno: l'audit registra ogni cancellazione
+        out[f"eliminati_{k}"] = n
+    return {k: v for k, v in out.items() if v}

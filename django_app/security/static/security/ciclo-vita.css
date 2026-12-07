@@ -41,3 +41,15 @@
 /* Finestre con lo stile della scheda PC: .pcs dà le variabili, ma non il suo layout. */
 .soc-module dialog.pcs.pcs-dialog { display: block; gap: 0; margin: auto; }
 .soc-module dialog.pcs.pcs-dialog:not([open]) { display: none; }
+
+/* Consegne, amministratori locali, chiavette e conservazione (ISO 27001 A.5.10, A.8.2, A.7.10) */
+.soc-module .cv-scroll { max-height: 360px; overflow: auto; }
+.soc-module .cv-tre { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.soc-module .cv-scheda { border: 1px solid var(--border, #e2e8f0); border-left: 4px solid #16a34a; border-radius: 10px; padding: 10px 12px; }
+.soc-module .cv-scheda.is-ko { border-left-color: #d97706; }
+.soc-module .cv-scheda h3 { margin: 0 0 6px; font-size: .95rem; display: flex; justify-content: space-between; gap: 8px; }
+.soc-module .cv-scheda p { margin: 4px 0; }
+.soc-module .cv-elenco { margin: 4px 0; padding-left: 18px; display: grid; gap: 4px; }
+.soc-module .cv-spunta { display: flex; gap: 8px; align-items: flex-start; font-size: .88rem; line-height: 1.4; }
+.soc-module .cv-spunta input { margin-top: 3px; }
+.soc-module dialog.pcs-dialog select { width: 100%; }

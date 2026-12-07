@@ -45,6 +45,11 @@ ALERT_CONTROLLI = {
     "windows_indietro": ("ciclo_vita.alert.windows_indietro", "PC con Windows non aggiornato", "medium"),
     "restituzione": ("ciclo_vita.alert.restituzione", "Ex dipendente con un dispositivo assegnato", "high"),
     "riesame": ("ciclo_vita.alert.riesame", "Riesame dell'inventario dei dispositivi scaduto", "medium"),
+    "non_conforme": ("ciclo_vita.alert.non_conforme", "Dispositivo non conforme in Intune da giorni", "medium"),
+    "admin_locale": ("ciclo_vita.alert.admin_locale", "Amministratore locale aggiunto a un PC", "high"),
+    "senza_onedrive": ("ciclo_vita.alert.senza_onedrive", "PC con i dati dell'utente fuori da OneDrive", "low"),
+    "consegna": ("ciclo_vita.alert.consegna", "Dispositivo assegnato senza verbale di consegna", "low"),
+    "usb_vietata": ("ciclo_vita.alert.usb_vietata", "Chiavette USB collegate dove sono bloccate", "medium"),
 }
 
 
@@ -99,11 +104,25 @@ def revisioni_seconde() -> dict:
     return {build: sorted(rev)[-2] for build, rev in viste.items() if len(rev) > 1}
 
 
+def postazioni_lette() -> set[str]:
+    """PC di cui il Registro accessi legge il registro eventi (fonte «Tutti i PC del dominio»): solo per loro
+    «nessun amministratore aggiunto» vuol dire qualcosa."""
+    try:
+        from registro_log.models import Postazione
+
+        return {norm(n) for n in Postazione.objects.filter(ultima_lettura_il__isnull=False, esclusa=False).values_list("nome", flat=True)}
+    except Exception:  # noqa: BLE001 - Registro accessi assente
+        return set()
+
+
 def contesto_dotazione() -> dict:
     """Ciò che la dotazione legge una volta sola quando controlla molti PC."""
+    from .ciclo_vita_iso import admin_locali, onedrive_per_upn
     from .entra_dispositivi import device_con_laps
 
-    return {"chiavi": chiavi_bitlocker(), "laps": device_con_laps(), "revisioni": revisioni_seconde()}
+    lette = postazioni_lette()
+    return {"chiavi": chiavi_bitlocker(), "laps": device_con_laps(), "revisioni": revisioni_seconde(),
+            "onedrive": onedrive_per_upn(), "postazioni": lette, "admin": admin_locali(lette) if lette else {}}
 
 
 def voce_chiave(d, chiavi) -> dict | None:
@@ -147,6 +166,38 @@ def voce_aggiornato(d, revisioni) -> dict | None:
                                                  f"aggiornamento cumulativo (altri PC sono già a {b[0]}.{max(seconda, b[1])} o oltre)")
 
 
+def voce_onedrive(d, onedrive) -> dict | None:
+    """«Dati dell'utente su OneDrive»: l'utente principale del PC in Intune usa OneDrive (file presenti e attività
+    negli ultimi giorni del report). None se il PC non ha un utente principale o il report non è mai stato letto."""
+    from .ciclo_vita_iso import ONEDRIVE_GIORNI
+
+    if d is None or onedrive is None or not d.utente_upn:
+        return None
+    etichetta = "Dati dell'utente su OneDrive"
+    u = onedrive.get(d.utente_upn.lower())
+    if u is None:
+        return _voce("onedrive", etichetta, None, f"{d.utente_upn} non compare nel report di OneDrive")
+    if not u.onedrive_file:
+        return _voce("onedrive", etichetta, False, f"OneDrive di {d.utente_upn} vuoto: i file restano solo sul PC")
+    riferimento = timezone.localtime(u.spazio_letto_il).date()
+    if u.onedrive_attivita_il is None or (riferimento - u.onedrive_attivita_il).days > ONEDRIVE_GIORNI:
+        quando = f"dal {u.onedrive_attivita_il:%d/%m/%Y}" if u.onedrive_attivita_il else "da prima del report"
+        return _voce("onedrive", etichetta, False, f"OneDrive di {d.utente_upn} fermo {quando}: i file nuovi restano sul PC")
+    return _voce("onedrive", etichetta, True, f"{u.onedrive_file} file, attivo il {u.onedrive_attivita_il:%d/%m/%Y}")
+
+
+def voce_admin(chiave: str, ctx: dict) -> dict | None:
+    """«Nessun amministratore locale in più»: solo per i PC di cui il Registro accessi legge gli eventi."""
+    if chiave not in (ctx.get("postazioni") or set()):
+        return None
+    etichetta = "Nessun amministratore locale fuori elenco"
+    extra = (ctx.get("admin") or {}).get(chiave) or []
+    if not extra:
+        return _voce("admin", etichetta, True)
+    return _voce("admin", etichetta, False, "aggiunt" + ("o" if len(extra) == 1 else "i") + " al gruppo Administrators: " + ", ".join(
+        f"{x['membro']} ({timezone.localtime(x['aggiunto_il']):%d/%m/%Y}, da {x['da'] or '—'})" for x in extra))
+
+
 def dotazione(r: dict, ctx: dict | None = None) -> list[dict]:
     """Controlli di dotazione minima su una riga di ``pc_copertura.righe``: ok True/False, None = non si sa.
     I telefoni e tablet di Intune hanno solo i controlli che valgono per loro (cifratura, conformità, asset).
@@ -184,6 +235,9 @@ def dotazione(r: dict, ctx: dict | None = None) -> list[dict]:
         v = voce_aggiornato(d, ctx.get("revisioni"))
         if v is not None:
             voci.append(v)
+        for v in (voce_onedrive(d, ctx.get("onedrive")), voce_admin(r.get("key") or "", ctx)):
+            if v is not None:
+                voci.append(v)
         nome = r.get("nome") or ""
         standard = not NOME_NON_STANDARD.match(nome)
         voci.append(_voce("nome", "Nome secondo la regola aziendale", standard, "" if standard else f"«{nome}» è un nome dato da Windows"))
@@ -622,6 +676,16 @@ def quadro(ora=None) -> dict:
     out["persi_chiusi"] = list(PcPerso.objects.filter(chiuso_il__isnull=False).select_related("asset", "incidente").order_by("-chiuso_il")[:10])
     out["riesame"] = stato_riesame()
 
+    from security.models import ConsegnaPc
+
+    from .ciclo_vita_iso import senza_consegna, stato_conservazione, supporti_rimovibili
+
+    out["consegne_mancanti"] = senza_consegna()
+    out["consegne"] = list(ConsegnaPc.objects.select_related("asset")[:10])
+    out["usb"] = supporti_rimovibili(ora)
+    out["conservazione"] = stato_conservazione()
+    out["postazioni_lette"] = len(ctx["postazioni"])
+
     riass = []
     for s in SostituzionePc.objects.filter(stato=SostituzionePc.CONFERMATA, tipo=SostituzionePc.TIPO_RIASSEGNATO,
                                            reinizializzato_il__isnull=True).select_related("asset_nuovo"):
@@ -639,6 +703,9 @@ def quadro(ora=None) -> dict:
         if ko:
             dot.append({"r": r, "ko": ko})
     out["dotazione"] = dot
+    out["admin_extra"] = [{"r": x["r"], "voce": v} for x in dot for v in x["ko"] if v["codice"] == "admin"]
+    out["non_conformi"] = sorted((r["intune"] for r in righe if r["intune"] is not None and r["intune"].non_conforme_dal),
+                                 key=lambda d: d.non_conforme_dal)
 
     # Assegnatari: asset dei PC senza assegnatario, con la persona che Intune indica.
     assegna = []
@@ -741,6 +808,12 @@ def registro(dal: date | None = None, al: date | None = None) -> list[list]:
         righe.append([x.restituito_il, "Restituzione", x.persona, f"#{x.asset.asset_tag}" if x.asset else "—",
                       (x.asset.serial_number or "—") if x.asset else "—", x.get_poi_display(), x.condizioni or "—", "",
                       f"ricevuto da {x.ricevuto_da}", "Registrata"])
+    from security.models import ConsegnaPc
+
+    for x in ConsegnaPc.objects.select_related("asset"):
+        righe.append([x.consegnato_il, "Consegna", x.persona, f"#{x.asset.asset_tag}" if x.asset else "—",
+                      (x.asset.serial_number or "—") if x.asset else "—", f"presa visione: {x.regolamento}", x.accessori or "—", "",
+                      f"consegnato da {x.consegnato_da}", "Registrata"])
     for x in PcPerso.objects.select_related("asset", "incidente"):
         inc = f"incidente {x.incidente.code or x.incidente_id}" if x.incidente_id else "—"
         cifr = {True: "disco cifrato", False: "disco NON cifrato", None: "cifratura non nota"}[x.cifrato]
@@ -772,12 +845,16 @@ def controlli(ora=None) -> dict[str, list[dict]]:
     out = {c: [] for c in ALERT_CONTROLLI}
     tipi = _tipi_pc()
     ctx = contesto_dotazione()
+    giorni_nc = int(soc_settings.value("ciclo_vita.non_conforme_giorni") or 7)
     for r in pc_copertura.righe(proposte=False):
         d = r["intune"]
         client = d is not None or (r["asset"] is not None and r["asset"].asset_type in tipi)
         if not client:
             continue
         if categoria(r) == "mobile":
+            if d.non_conforme_dal and d.non_conforme_dal < ora - timedelta(days=giorni_nc):
+                out["non_conforme"].append({"chiave": r["key"], "pc": r["nome"],
+                                            "dettaglio": f"Non conforme ai criteri di Intune dal {timezone.localtime(d.non_conforme_dal):%d/%m/%Y}."})
             if d.cifrato is False:
                 out["non_cifrato"].append({"chiave": r["key"], "pc": r["nome"], "dettaglio": "Intune segnala il dispositivo mobile non cifrato."})
             continue
@@ -795,14 +872,35 @@ def controlli(ora=None) -> dict[str, list[dict]]:
         if v is not None and v["ok"] is False:
             out["senza_chiave"].append({"chiave": r["key"], "pc": r["nome"],
                                         "dettaglio": "Intune lo vede cifrato ma in Entra non c'è la chiave di ripristino del disco di sistema."})
+        if d is not None and d.non_conforme_dal and d.non_conforme_dal < ora - timedelta(days=giorni_nc):
+            out["non_conforme"].append({"chiave": r["key"], "pc": r["nome"],
+                                        "dettaglio": f"Non conforme ai criteri di Intune dal {timezone.localtime(d.non_conforme_dal):%d/%m/%Y}."})
+        v = voce_admin(r["key"], ctx)
+        if v is not None and v["ok"] is False:
+            for x in ctx["admin"].get(r["key"], []):
+                out["admin_locale"].append({"chiave": f"{r['key']}|{x['membro'].casefold()}", "pc": r["nome"],
+                                            "dettaglio": f"{x['membro']} aggiunto al gruppo Administrators il "
+                                                         f"{timezone.localtime(x['aggiunto_il']):%d/%m/%Y %H:%M} da {x['da'] or '—'} e non più tolto."})
+        v = voce_onedrive(d, ctx["onedrive"])
+        if v is not None and v["ok"] is False:
+            out["senza_onedrive"].append({"chiave": r["key"], "pc": r["nome"], "dettaglio": v["testo"] + "."})
         if r.get("sistema") and r["sistema"]["fuori"]:
             out["sistema_fuori"].append({"chiave": r["key"], "pc": r["nome"], "dettaglio": f"{r['sistema']['nome']} non riceve più aggiornamenti."})
     giorni = int(soc_settings.value("ciclo_vita.dismissione_giorni") or 30)
     for d in DestinoPc.objects.filter(chiuso_il__isnull=True, creato_il__lt=ora - timedelta(days=giorni)):
         out["dismissione_ferma"].append({"chiave": f"destino{d.pk}", "pc": d.descrizione,
                                          "dettaglio": f"Aperta dal {timezone.localtime(d.creato_il):%d/%m/%Y}: manca {', '.join(mancanti(d)).lower()}."})
-    from .ciclo_vita_iso import da_restituire, stato_riesame
+    from .ciclo_vita_iso import da_restituire, senza_consegna, stato_riesame, supporti_rimovibili
 
+    for a in senza_consegna():
+        out["consegna"].append({"chiave": f"consegna{a.pk}-{norm(a.assignment_to)}", "pc": f"#{a.asset_tag} {a.name}",
+                                "dettaglio": f"Assegnato a {a.assignment_to} senza il verbale di consegna con la presa visione del regolamento."})
+    usb = supporti_rimovibili(ora)
+    if usb["violazione"]:
+        out["usb_vietata"].append({"chiave": "usb", "pc": f"{usb['pc_con_usb']} PC",
+                                   "dettaglio": f"Le chiavette sono bloccate per criterio, ma negli ultimi {usb['giorni']} giorni "
+                                                f"{usb['pc_con_usb']} PC ne hanno vista una. Il dettaglio si apre solo con un'indagine "
+                                                "del Registro accessi (dati riservati, art. 4 L. 300/1970)."})
     for x in da_restituire():
         cosa = f"#{x['asset'].asset_tag} {x['asset'].name}" if x["asset"] is not None else x["intune"].nome
         out["restituzione"].append({"chiave": f"rest-{x['chiave']}-{x['persona_id']}", "pc": cosa,
@@ -866,9 +964,9 @@ def segnala(ora=None) -> dict:
 def giro(ora=None) -> dict:
     """Parte della lettura oraria «PC sostituiti con lo stesso nome»: dismissioni e alert. Un errore non ferma l'altro."""
     esito = {}
-    from .ciclo_vita_iso import aggiorna_persi
+    from .ciclo_vita_iso import aggiorna_persi, pulizia
 
-    for nome, f in (("dismissioni", aggiorna_tutti), ("persi", aggiorna_persi), ("alert", segnala)):
+    for nome, f in (("dismissioni", aggiorna_tutti), ("persi", aggiorna_persi), ("conservazione", pulizia), ("alert", segnala)):
         try:
             esito.update(f(ora))
         except Exception as exc:  # noqa: BLE001
