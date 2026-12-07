@@ -1,7 +1,7 @@
 {% comment %}Pannello laterale di un dispositivo di rete (rete_presenze.scheda_dispositivo): d, storico, fatti.{% endcomment %}
 <header class="pv-head">
   <div class="pv-badges">
-    <span class="sec-badge sec-badge-muted">{{ d.etichetta }}</span>
+    <span class="rh-tipo-badge"><i class="g-dot {{ d.classe_tipo }}"></i>{{ d.etichetta }}</span>
     {% if d.in_rete %}<span class="sec-badge sec-badge-success">In rete</span>{% elif d.sparito %}<span class="sec-badge sec-badge-warning">Non visto da più di 2 ore</span>{% else %}<span class="sec-badge sec-badge-muted">Non in rete</span>{% endif %}
     {% if d.sconosciuto %}<span class="sec-badge critical">Sconosciuto</span>{% endif %}
     {% if d.doppio %}<span class="sec-badge critical">Stesso MAC su due porte</span>{% endif %}
@@ -22,6 +22,7 @@
 
 <h3 class="pv-h">Storico 7 giorni <small>{{ storico.giorni_presente }} giorni in rete · ore {{ storico.ore.0 }}–{{ storico.ore|last|add:1 }}</small></h3>
 <div class="rh-storico" role="table" aria-label="Presenza sugli switch negli ultimi 7 giorni, ora per ora">
+  <div class="rh-giorno rh-intestazione" aria-hidden="true"><span class="rh-data"></span><span class="rh-ore">{% for h in storico.ore %}<b>{% if h|divisibleby:3 %}{{ h }}{% endif %}</b>{% endfor %}</span><span class="rh-info"></span></div>
   {% for g in storico.giorni %}
   <div class="rh-giorno" role="row">
     <span class="rh-data" role="rowheader">{{ g.giorno|date:"D d/m" }}</span>
@@ -35,7 +36,7 @@
 
 {% if fatti %}
 <h3 class="pv-h">Cosa è successo</h3>
-<ul class="pv-list">{% for testo, quando in fatti %}<li><span>{{ testo }}</span><small>{{ quando|date:"d/m/Y H:i" }}</small></li>{% endfor %}</ul>
+<ol class="rh-linea">{% for testo, quando in fatti %}<li><time>{{ quando|date:"d/m/Y H:i" }}</time><span>{{ testo }}</span></li>{% endfor %}</ol>
 {% endif %}
 
 {% if puo_correggere_tipo %}
