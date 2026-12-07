@@ -14,4 +14,9 @@ VOCI = [
     voce("riconciliazione", "Riconciliazione fattura",
          "Excel della riconciliazione trimestrale tra letture e fattura del fornitore.",
          "xlsx", route="contatori:export_riconciliazione", pagina="contatori:riconciliazione", layout=LAYOUT_EXCEL),
+    voce("asset_critici", "Asset critici: rapporto di disponibilità",
+         "PDF del mese: disponibilità di ogni asset sorvegliato, cadute, tempo giù, caduta più lunga e tempo medio di "
+         "ripristino. Parte anche da solo il primo del mese verso i destinatari della sorveglianza.",
+         "pdf", route="contatori:sorveglianza_rapporto", pagina="contatori:sorveglianza",
+         pianificabile=(("mese_scorso", "Mese scorso", "contatori:sorveglianza_rapporto", {"mese": "scorso"}),)),
 ]

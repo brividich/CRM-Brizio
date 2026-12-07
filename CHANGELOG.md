@@ -9,6 +9,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Asset critici: dodici miglioramenti alla sorveglianza
+- `contatori/sorveglianza.py`, `contatori/views_sorveglianza.py`, `contatori/urls.py`, `contatori/templates/contatori/sorveglianza.html`: switch e porta salvati in «Modifica» anche nel punto rete della scheda asset; suggerimento «Dal punto rete / Dal tabella MAC … Usa» sotto il nome; in aggiunta, senza punto rete, porta dalla tabella MAC degli switch; sezione «Switch non nel Monitor SNMP» con «Aggiungi al Monitor» (bozza da verificare) che collega i sorvegliati; controllo SNMP in più per asset (OID + valore atteso, es. registrazione NVR: diverso = «Attenzione»).
+- Avvisi: una sola email per più asset dello stesso switch caduti nello stesso giro; avviso ripetuto ogni 4 ore (impostabile, 0 = mai) finché nessuno preme «Me ne occupo»; «Me ne occupo» avvisa gli altri e si azzera al ripristino; ticket IT della caduta («Apri ticket» o automatico da Impostazioni) che passa a «Risolto» da solo al ripristino.
+- Impostazioni: tipi di asset da proporre (predefinito Videosorveglianza), nuovi asset in automatico (solo quelli creati dopo l'attivazione, con un IP, con email), rapporto mensile.
+- Rapporto PDF del mese (disponibilità, cadute, tempo giù, caduta più lunga, ripristino medio) da pagina e dal Centro report (`core/report_centro/contenuti/contatori.py`, pianificabile), inviato da solo il primo del mese.
+- `contatori/templates/contatori/sorveglianza_semaforo.html`: «Semaforo asset critici», sola lettura per reception e sicurezza (verde/giallo/rosso/grigio, senza IP, refresh ogni minuto), permesso nuovo «Contatori - Semaforo asset critici».
+- `contatori/models.py`, migrazioni `contatori 0055_sorveglianza_v2` e `0056_acl_sorveglianza_v2` (binding, permesso ereditato da `contatori.modulo.view`, voce di menu); `core/audit_policy.py` (campi tecnici ignorati); guide `contatori/guida.py`, `core/guide_moduli/contenuti/contatori.py`; `docs/moduli/contatori.md`; `hub_tools/schema_db.py`; test `contatori/tests_sorveglianza_v2.py`, `contatori/tests_permessi.py`.
+
 - `contatori/management/commands/sorveglianza_guardia.py`: docstring raw, niente più `SyntaxWarning: invalid escape sequence '\m'` all'avvio del comando di guardia.
 
 ### Anomalie: «Modifica OP» si salva anche con il numero proposto

@@ -1,0 +1,31 @@
+{% extends "core/base.html" %}
+{% block title %}Semaforo asset critici{% endblock %}
+{% block extra_head %}<meta http-equiv="refresh" content="60">{% endblock %}
+{% block content %}
+<style>
+.sem-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:6px 0 14px}
+.sem-head h1{margin:0}
+.sem-griglia{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.sem-voce{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:var(--surface,#fff);border:1px solid rgba(127,127,127,.22)}
+.sem-luce{flex:0 0 18px;height:18px;border-radius:50%;margin-top:2px;box-shadow:0 0 0 3px rgba(127,127,127,.12)}
+.sem-verde .sem-luce{background:#16a34a}.sem-rosso .sem-luce{background:#dc2626;box-shadow:0 0 0 4px rgba(220,38,38,.25)}
+.sem-giallo .sem-luce{background:#f59e0b}.sem-grigio .sem-luce{background:#9ca3af}
+.sem-rosso{border-color:#dc2626}.sem-giallo{border-color:#f59e0b}
+.sem-banner{padding:10px 14px;border-radius:10px;margin:0 0 14px;border:1px solid}
+.sem-banner.rosso{background:#fef2f2;border-color:#fca5a5;color:#991b1b}.sem-banner.verde{background:#f0fdf4;border-color:#86efac;color:#166534}
+.sem-nome{font-weight:600;line-height:1.25}.sem-meta{font-size:.84em;opacity:.75;margin-top:2px}
+</style>
+<div class="sem-head"><h1>Semaforo asset critici</h1>
+  <span class="muted">Aggiornato alle {{ ora|date:"H:i" }}, si aggiorna da solo ogni minuto.</span></div>
+{% if guardia.ferma %}<div class="sem-banner rosso"><strong>La sorveglianza è ferma</strong>: i colori qui sotto potrebbero non essere aggiornati. Avvisa l'IT.</div>
+{% elif rossi %}<div class="sem-banner rosso"><strong>{{ rossi }} non funzion{{ rossi|pluralize:"a,ano" }}.</strong> L'IT è già stato avvisato in automatico.</div>
+{% elif voci %}<div class="sem-banner verde">Funziona tutto{% if gialli %}, {{ gialli }} solo in parte{% endif %}.</div>{% endif %}
+{% if voci %}
+<div class="sem-griglia">{% for v in voci %}
+  <div class="sem-voce sem-{{ v.colore }}"><span class="sem-luce" aria-hidden="true"></span>
+    <div><div class="sem-nome">{{ v.nome }}</div>
+      <div class="sem-meta">{{ v.testo }}{% if v.dal %} dal {{ v.dal|date:"d/m H:i" }}{% endif %}{% if v.dove %} · {{ v.dove }}{% endif %}</div>
+      {% if v.preso %}<div class="sem-meta">Se ne occupa {{ v.preso }}</div>{% endif %}</div></div>
+{% endfor %}</div>
+{% else %}<p class="empty">Nessun asset sotto sorveglianza.</p>{% endif %}
+{% endblock %}

@@ -76,12 +76,19 @@ GUIDA = {
             "blocchi": [
                 ("passi", [
                     "Contatori IT → «Asset critici».",
-                    "In «Da mettere sotto sorveglianza» spunta telecamere e NVR (IP, switch e porta arrivano dai punti rete), "
-                    "se vuoi indica la porta TCP 554 e premi «Metti sotto sorveglianza». Altri asset: scrivi il codice asset.",
-                    "In «Avvisi» scrivi chi deve ricevere le email e premi «Prova l'allarme»: deve arrivare l'email «[PROVA]».",
+                    "In «Da mettere sotto sorveglianza» spunta gli asset (IP, switch e porta arrivano dal punto rete o dalla tabella "
+                    "MAC degli switch), se vuoi indica la porta TCP 554 e premi «Metti sotto sorveglianza». Altri tipi: Impostazioni › "
+                    "«Tipi di asset da proporre» o il codice asset.",
+                    "Se compare «Switch non nel Monitor SNMP», premi «Aggiungi al Monitor»: senza, la porta dello switch non si controlla.",
+                    "In «Impostazioni» scrivi chi deve ricevere le email e premi «Prova l'allarme»: deve arrivare l'email «[PROVA]».",
+                    "Quando arriva un avviso: «Me ne occupo» sulla riga ferma gli avvisi ripetuti e lo dice agli altri; «Modifica» › "
+                    "«Apri ticket» apre il ticket IT già compilato.",
                 ]),
-                ("nota", "Ogni 2 minuti: ping, porta TCP, SNMP e porta dello switch. Dopo 3 giri di fila andati male (circa 6 minuti) "
-                         "partono email, notifica e alert SOC, a qualsiasi ora; al ritorno l'alert si chiude da solo."),
+                ("nota", "Ogni 2 minuti: ping, porta TCP, SNMP, porta dello switch e un eventuale controllo SNMP in più (es. "
+                         "registrazione NVR). Dopo 3 giri di fila andati male (circa 6 minuti) partono email (una sola per più asset "
+                         "dello stesso switch), notifica e alert SOC, a qualsiasi ora; senza presa in carico l'avviso si ripete ogni 4 ore. "
+                         "Al ritorno l'alert si chiude da solo e l'eventuale ticket passa a «Risolto». Il primo del mese arriva il "
+                         "rapporto PDF; reception e sicurezza vedono il «Semaforo asset critici»."),
             ],
         },
     ],
@@ -153,7 +160,10 @@ GUIDA = {
                     "Dopo il deploy: migrazioni e «Sincronizza schedule» (nuova schedule contatori_sorveglianza, ogni 2 minuti).",
                     "Utilità di pianificazione di Windows, ogni 10 minuti, con l'utente del servizio: "
                     "python django_app\\manage.py sorveglianza_guardia — avvisa se i giri si fermano anche quando il qcluster è spento.",
-                    "In «Asset critici» → «Avvisi»: destinatari e giri prima dell'avviso; poi «Prova l'allarme».",
+                    "In «Asset critici» → «Impostazioni»: destinatari, giri prima dell'avviso, ripetizione, ticket automatico, "
+                    "tipi proposti, nuovi asset in automatico, rapporto mensile; poi «Prova l'allarme».",
+                    "Reception e sicurezza: assegna il permesso «Contatori - Semaforo asset critici» (voce di menu «Semaforo asset "
+                    "critici», sola lettura, senza IP). All'installazione lo ricevono solo i ruoli che hanno già la consultazione di Contatori.",
                 ]),
                 ("nota", "Il server del portale deve poter fare ping e aprire la porta TCP verso le telecamere; la porta dello switch "
                          "si legge con le credenziali SNMP dello switch già nel Monitor SNMP."),
@@ -168,6 +178,14 @@ GUIDA = {
                 "Controlla che sia nell'elenco, «Sorveglianza attiva», con IP o switch e porta, e non in manutenzione.",
                 "Guarda il banner in alto: se la sorveglianza è ferma, va riacceso il servizio delle attività pianificate.",
                 "Premi «Prova l'allarme» e verifica che l'email arrivi ai destinatari indicati.",
+            ],
+        },
+        {
+            "sintomo": "Nella riga dell'asset compare «switch non indicato» o la porta dello switch non viene mai controllata",
+            "perche": "lo switch non è nel Monitor SNMP, oppure il punto rete dell'asset non dice a quale switch e porta è collegato.",
+            "fare": [
+                "In «Switch non nel Monitor SNMP» premi «Aggiungi al Monitor» (serve l'IP nella scheda dello switch).",
+                "Se sotto il nome compare «Dal tabella MAC: …» premi «Usa»; altrimenti indica switch e porta in «Modifica»: finiscono anche nella scheda asset.",
             ],
         },
         {
