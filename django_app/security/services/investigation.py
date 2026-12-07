@@ -336,7 +336,8 @@ def same_family(alert, candidates):
     for other in candidates:
         if other.pk == alert.pk:
             continue
-        other_type = ((other.event.payload if other.event_id else None) or {}).get("type")
+        # Il payload dell'evento si legge solo se c'è un tipo del parser da confrontare.
+        other_type = ((other.event.payload if other.event_id else None) or {}).get("type") if kind_type else None
         if (kind_type and other_type == kind_type) or other.title == alert.title or (alert.dedup_hash and other.dedup_hash == alert.dedup_hash):
             family.append(other)
     return family
@@ -367,8 +368,16 @@ def _discarded_events(alert, since):
 def precedents(alert, days=180):
     """Cosa e' gia' successo per questo tipo di alert: quante volte, come e' finito, perche'."""
     since = timezone.now() - timedelta(days=days)
-    candidates = SecurityAlert.objects.filter(created_at__gte=since).select_related("event").order_by("-created_at")[:1000]
-    family = same_family(alert, candidates)
+    # Solo le colonne usate qui sotto (prime 1000 righe): senza `decision_trace` e, se non c'è un tipo
+    # del parser da confrontare, senza nemmeno il payload dell'evento. Era la seconda query più
+    # costosa in produzione (07/12/2026).
+    campi = ("id", "title", "dedup_hash", "status", "status_reason", "updated_at", "created_at", "event_id")
+    candidates = SecurityAlert.objects.filter(created_at__gte=since).order_by("-created_at")
+    if _payload(alert).get("type"):
+        candidates = candidates.select_related("event").only(*campi, "event__id", "event__payload")
+    else:
+        candidates = candidates.only(*campi)
+    family = same_family(alert, candidates[:1000])
     suppressed, kpi_only = _discarded_events(alert, since)
     discarded = []
     if suppressed:
