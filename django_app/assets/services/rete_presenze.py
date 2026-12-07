@@ -243,42 +243,116 @@ def _per_mac(righe) -> tuple[dict, set]:
     return per_mac, {m for m, p in posti.items() if len(p) > 1}
 
 
-def aggiorna(ora=None) -> dict:
+def aggiorna(ora=None, *, arp: dict | None = None) -> dict:
     """Dopo ogni lettura della tabella MAC: aggiorna la memoria dei MAC e manda al SOC le situazioni nuove.
 
     Alla prima lettura in assoluto i MAC creati qui non contano come «nuovi oggi» (la base si forma).
+    Un cambio di porta resta «in attesa» finché la lettura dopo non lo conferma: solo allora diventa uno
+    ``SpostamentoRete`` (e una riga nello storico dell'asset). Chi torna subito dov'era non lascia traccia.
+    ``arp`` = {mac: ip} dalla tabella ARP degli switch (IP fissi).
     """
-    from assets.models import MacRete
+    from assets.models import MacRete, SpostamentoRete
 
     ora = ora or timezone.now()
+    arp = arp or {}
     righe = _righe_accesso()
     per_mac, doppi = _per_mac(righe)
     noti = {}
     elenco = list(per_mac)
     for i in range(0, len(elenco), 500):  # SQL Server: massimo 2100 parametri per query
         noti.update({m.mac: m for m in MacRete.objects.filter(mac__in=elenco[i:i + 500])})
-    da_creare, da_aggiornare, cambi = [], [], 0
-    campi = ["visto_switch_il", "prima_vista_switch", "switch_nome", "porta", "vlan", "porta_precedente", "cambiato_porta_il"]
+    da_creare, da_aggiornare, cambi, spostamenti = [], [], 0, []
+    campi = ["visto_switch_il", "prima_vista_switch", "switch_nome", "porta", "vlan", "porta_precedente", "cambiato_porta_il",
+             "cambio_da", "cambio_da_vlan", "cambio_il", "ip_arp", "ip_arp_il"]
     for mac, r in per_mac.items():
         voce = noti.get(mac)
         sw = r.dispositivo.nome[:100]
         if voce is None:
-            da_creare.append(MacRete(mac=mac, prima_vista=ora, ultima_vista=ora, prima_vista_switch=ora, visto_switch_il=ora,
-                                     switch_nome=sw, porta=r.porta[:120], vlan=r.vlan))
+            voce = MacRete(mac=mac, prima_vista=ora, ultima_vista=ora, prima_vista_switch=ora, visto_switch_il=ora,
+                           switch_nome=sw, porta=r.porta[:120], vlan=r.vlan)
+            if arp.get(mac):
+                voce.ip_arp, voce.ip_arp_il = arp[mac], ora
+            da_creare.append(voce)
             continue
-        if (voce.switch_nome and voce.porta and (voce.switch_nome, voce.porta) != (sw, r.porta[:120])
-                and mac not in doppi and voce.visto_switch_il and voce.visto_switch_il >= ora - timedelta(days=GIORNI_SPARITO)):
-            voce.porta_precedente = f"{voce.switch_nome} {voce.porta}"[:230]
-            voce.cambiato_porta_il = ora
-            cambi += 1
+        qui = f"{sw} {r.porta[:120]}"[:230]
+        prima = f"{voce.switch_nome} {voce.porta}"[:230] if voce.switch_nome and voce.porta else ""
+        recente = voce.visto_switch_il and voce.visto_switch_il >= ora - timedelta(days=GIORNI_SPARITO)
+        if mac not in doppi and prima and prima != qui:
+            if recente:
+                voce.porta_precedente = prima
+                voce.cambiato_porta_il = ora
+                cambi += 1
+                if voce.cambio_da == qui:  # tornato dov'era prima della lettura scorsa: niente spostamento
+                    voce.cambio_da, voce.cambio_da_vlan, voce.cambio_il = "", None, None
+                else:
+                    if not voce.cambio_da:
+                        voce.cambio_da, voce.cambio_da_vlan = prima, voce.vlan
+                    voce.cambio_il = ora
+            else:  # assente da più di una settimana, ora è altrove: non serve una seconda lettura
+                spostamenti.append(SpostamentoRete(mac=mac, tipo=SpostamentoRete.TIPO_RICOMPARSO, da=prima, a=qui,
+                                                   vlan_da=voce.vlan, vlan_a=r.vlan, visto_il=ora, confermato_il=ora))
+                voce.cambio_da, voce.cambio_da_vlan, voce.cambio_il = "", None, None
+        elif mac not in doppi and voce.cambio_da and voce.cambio_il and voce.cambio_il < ora:
+            # Seconda lettura nello stesso posto: lo spostamento è confermato.
+            if voce.cambio_da != qui:
+                spostamenti.append(SpostamentoRete(mac=mac, da=voce.cambio_da, a=qui, vlan_da=voce.cambio_da_vlan,
+                                                   vlan_a=r.vlan, visto_il=voce.cambio_il, confermato_il=ora))
+            voce.cambio_da, voce.cambio_da_vlan, voce.cambio_il = "", None, None
+        if arp.get(mac):
+            voce.ip_arp, voce.ip_arp_il = arp[mac], ora
         voce.prima_vista_switch = voce.prima_vista_switch or ora
         voce.visto_switch_il, voce.switch_nome, voce.porta, voce.vlan = ora, sw, r.porta[:120], r.vlan
         da_aggiornare.append(voce)
     MacRete.objects.bulk_create(da_creare, batch_size=200)
     MacRete.objects.bulk_update(da_aggiornare, campi, batch_size=200)
+    _arp_fuori_accesso(arp, set(per_mac), ora)
+    _registra_spostamenti(spostamenti, ora)
     _scrivi_storico(per_mac, ora)
     segnalati = _segnala(per_mac, doppi, ora)
-    return {"mac": len(per_mac), "nuovi_in_memoria": len(da_creare), "cambi_porta": cambi, "doppi": len(doppi), **segnalati}
+    return {"mac": len(per_mac), "nuovi_in_memoria": len(da_creare), "cambi_porta": cambi, "doppi": len(doppi),
+            "spostamenti": len(spostamenti), "arp": len(arp), **segnalati}
+
+
+GIORNI_SPOSTAMENTI = 730  # registro degli spostamenti: 2 anni
+DETTAGLIO_SPOSTAMENTO = "Visto dagli switch, confermato da due letture"
+
+
+def _arp_fuori_accesso(arp: dict, gia: set, ora) -> None:
+    """IP della tabella ARP anche per i MAC già in memoria che non stanno su una porta d'accesso."""
+    from assets.models import MacRete
+
+    resto = [m for m in arp if m not in gia]
+    for i in range(0, len(resto), 500):
+        voci = list(MacRete.objects.filter(mac__in=resto[i:i + 500]))
+        for v in voci:
+            v.ip_arp, v.ip_arp_il = arp[v.mac], ora
+        MacRete.objects.bulk_update(voci, ["ip_arp", "ip_arp_il"], batch_size=200)
+
+
+def _registra_spostamenti(spostamenti: list, ora) -> None:
+    """Salva gli spostamenti confermati con l'asset del MAC, li scrive nello storico dell'asset, pulisce i vecchi."""
+    from assets.models import AssetFieldHistory, SpostamentoRete
+
+    SpostamentoRete.objects.filter(confermato_il__lt=ora - timedelta(days=GIORNI_SPOSTAMENTI)).delete()
+    if not spostamenti:
+        return
+    from contatori.tabella_mac import asset_per_mac
+
+    per_mac = asset_per_mac({s.mac for s in spostamenti})
+    storico = []
+    for s in spostamenti:
+        a = per_mac.get(s.mac)
+        s.asset_id = a if isinstance(a, int) else getattr(a, "pk", None)
+        if s.asset_id:
+            testo = DETTAGLIO_SPOSTAMENTO if s.tipo == SpostamentoRete.TIPO_SPOSTATO else "Ricomparso altrove dopo più di una settimana"
+            storico.append(AssetFieldHistory(asset_id=s.asset_id, campo=CAMPO_STORICO_POSIZIONE, valore_prima=s.da, valore_dopo=s.a,
+                                             fonte=AssetFieldHistory.FONTE_RETE, autore_display="Switch", dettaglio=testo,
+                                             cambiato_il=ora))
+    SpostamentoRete.objects.bulk_create(spostamenti, batch_size=200)
+    AssetFieldHistory.objects.bulk_create(storico, batch_size=200)
+
+
+CAMPO_STORICO_POSIZIONE = "rete.posizione"
 
 
 GIORNI_STORICO = 30   # presenze per giorno e letture tenute
@@ -499,7 +573,7 @@ def stato_dispositivi(macs, ora=None) -> list[dict]:
         fonti_nome = [("asset", asset.name if asset else ""), ("DHCP/DNS", ip.nome if ip else ""),
                       ("Intune", nomi_intune.get(mac, "")), ("WatchGuard", host_wg), ("memoria", mem.ultimo_nome if mem else "")]
         fonte_nome, nome = next(((f, n.strip()) for f, n in fonti_nome if n and n.strip()), ("", ""))
-        ip_testo = (ip.ip if ip else "") or ip_wg or (mem.ultimo_ip if mem else "")
+        ip_testo = (ip.ip if ip else "") or ip_wg or (mem.ultimo_ip if mem else "") or (mem.ip_arp if mem else "")
         sparito = (riga is None and TIPI[c["tipo"]][1] and visto is not None and ultima is not None
                    and ultima - timedelta(days=GIORNI_SPARITO) <= visto < ultima - timedelta(hours=ORE_SPARITO))
         out.append({
@@ -889,3 +963,90 @@ def pagina_vlan(ora=None) -> dict:
     return {"matrice": matrice, "colonne": [{"vlan": v["numero"], "vc": v["vc"]} for v in vlan], "vlan": vlan, "tabella": tabella, "regole": regole, "ultima": ultima_lettura(), "cadenza": _cadenza(),
             "nomi_testo": "\n".join(f"{k} = {v}" for k, v in sorted(regole["nomi"].items())),
             "fuori_tot": sum(fuori_per_tipo.values())}
+
+
+# --- Rete nella scheda asset -----------------------------------------------------------------------
+
+GIORNI_ABITUALE = 14
+TIPI_ASSET_PERSONALI = ("PC", "NOTEBOOK")  # orari di presenza = orari di lavoro della persona: solo al SOC
+
+
+def vede_rete_asset(user, asset) -> bool:
+    """Chi vede porta, spostamenti e presenza di un asset: il SOC sempre; gli altri solo per asset non personali."""
+    if asset.asset_type not in TIPI_ASSET_PERSONALI:
+        return True
+    try:
+        from security.permissions import can_view_security_center
+
+        return bool(can_view_security_center(user))
+    except Exception:  # noqa: BLE001 - SOC non installato
+        return bool(getattr(user, "is_superuser", False))
+
+
+def posizione_abituale(mac: str, ora=None) -> dict | None:
+    """La porta in cui il MAC è stato visto più giorni nelle ultime due settimane (presenze per giorno)."""
+    from collections import Counter
+
+    from assets.models import MacPresenzaGiorno
+
+    oggi = timezone.localtime(ora or timezone.now()).date()
+    giorni = list(MacPresenzaGiorno.objects.filter(mac=mac, giorno__gte=oggi - timedelta(days=GIORNI_ABITUALE))
+                  .values_list("porte", flat=True))
+    conta = Counter(p for porte in giorni for p in set(porte or []))
+    if not conta:
+        return None
+    porta, n = conta.most_common(1)[0]
+    return {"porta": porta, "giorni": n, "su": len(giorni)}
+
+
+def proposte_mac(asset, ora=None) -> list[dict]:
+    """Punti rete senza MAC il cui IP compare nella tabella ARP degli switch (ultimi 7 giorni): MAC da collegare."""
+    from assets.models import MacRete
+
+    ora = ora or timezone.now()
+    punti = {(ep.ip or "").strip(): ep for ep in asset.endpoints.all() if not ep.mac and (ep.ip or "").strip()}
+    if not punti:
+        return []
+    out = []
+    for m in MacRete.objects.filter(ip_arp__in=list(punti), ip_arp_il__gte=ora - timedelta(days=GIORNI_SPARITO)):
+        ep = punti[m.ip_arp]
+        out.append({"endpoint": ep, "mac": m.mac, "dove": f"{m.switch_nome} {m.porta}".strip(), "visto": m.ip_arp_il})
+    return out
+
+
+def rete_asset(asset, *, presenza: bool = True, ora=None) -> dict | None:
+    """Riquadro «In rete» della scheda asset: per ogni MAC stato, porta adesso e abituale, VLAN vista e dichiarata,
+    cambio in attesa, presenza 7 giorni (``presenza``), spostamenti; più i MAC proposti dalla tabella ARP."""
+    from django.db.models import Q
+
+    from assets.models import SpostamentoRete
+    from contatori.tabella_mac import mac_di_asset
+
+    ora = ora or timezone.now()
+    macs = sorted(mac_di_asset(asset))[:5]
+    proposte = proposte_mac(asset, ora)
+    if not macs and not proposte:
+        return None
+    vlan_dichiarate = sorted({ep.vlan for ep in asset.endpoints.all() if ep.vlan})
+    sorv = getattr(asset, "sorveglianza", None) if hasattr(asset, "sorveglianza") else None
+    attesa_sorv = f"{sorv.switch.nome} {sorv.porta_switch}" if sorv and sorv.switch_id and sorv.porta_switch else ""
+    dispositivi = []
+    for mac in macs:
+        s = scheda_dispositivo(mac, ora)
+        if s is None:
+            continue
+        d, mem = s["d"], s["d"]["memoria"]
+        qui = f"{d['switch']} {d['porta']}" if d.get("switch") and d.get("porta") else ""
+        abituale = posizione_abituale(mac, ora)
+        attesa = attesa_sorv or (abituale["porta"] if abituale and abituale["giorni"] >= 3 else "")
+        dispositivi.append({
+            "mac": mac, "d": d, "qui": qui, "abituale": abituale,
+            "attesa": attesa, "attesa_da": "sorveglianza" if attesa_sorv else ("abitudine" if attesa else ""),
+            "fuori_posto": bool(qui and attesa and qui != attesa),
+            "vlan_diversa": bool(d.get("vlan") is not None and vlan_dichiarate and d["vlan"] not in vlan_dichiarate),
+            "in_attesa": mem.cambio_da if mem and mem.cambio_da else "",
+            "storico": s["storico"] if presenza else None,
+        })
+    spostamenti = list(SpostamentoRete.objects.filter(Q(asset=asset) | Q(mac__in=macs)).order_by("-confermato_il")[:8])
+    return {"dispositivi": dispositivi, "proposte": proposte, "spostamenti": spostamenti, "vlan_dichiarate": vlan_dichiarate,
+            "sorveglianza": sorv, "presenza": presenza}

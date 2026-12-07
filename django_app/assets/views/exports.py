@@ -567,11 +567,17 @@ def work_machine_export_excel(request: HttpRequest) -> HttpResponse:
     return response
 
 
-def _rete_scheda(asset) -> dict:
-    """Sezione rete della scheda asset (porta, VLAN, presenza 7 giorni): mai bloccante per il report."""
+def _rete_scheda(request, asset) -> dict:
+    """Sezione rete della scheda asset (porta, VLAN, presenza 7 giorni): mai bloccante per il report.
+
+    PC e portatili: gli orari di presenza sono quelli della persona, quindi solo per chi vede il SOC.
+    """
     try:
+        from assets.services.rete_presenze import vede_rete_asset
         from assets.services.rete_report import rete_di_asset
 
+        if not vede_rete_asset(request.user, asset):
+            return {}
         return rete_di_asset(asset)
     except Exception:
         import logging
@@ -598,7 +604,7 @@ def asset_report_pdf(request: HttpRequest, id: int | None = None) -> HttpRespons
     )
     active_template = _active_asset_report_template(AssetReportTemplate.REPORT_ASSET_DETAIL)
     snapshot = _build_asset_report_snapshot(asset)
-    snapshot["rete"] = _rete_scheda(asset)
+    snapshot["rete"] = _rete_scheda(request, asset)
     pdf_bytes = render_asset_report_pdf(
         asset,
         snapshot,
@@ -691,7 +697,7 @@ def asset_detail_export_xlsx(request: HttpRequest, id: int) -> HttpResponse:
     ws.column_dimensions["A"].width = 28
     ws.column_dimensions["B"].width = 55
 
-    rete = _rete_scheda(asset)
+    rete = _rete_scheda(request, asset)
     for titolo, colonne, righe in (("Rete", rete.get("colonne"), rete.get("righe")),
                                    ("Presenza 7 giorni", rete.get("colonne_presenza"), rete.get("presenza")),
                                    ("Cosa è successo", rete.get("colonne_fatti"), rete.get("fatti"))):

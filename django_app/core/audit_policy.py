@@ -92,6 +92,8 @@ TECHNICAL_EXCLUDED_MODELS: frozenset[str] = frozenset({
     # 03/12/2026: storico di Rete e VPN, scritto a ogni lettura degli switch (ogni 15 minuti), tenuto 30 giorni.
     "assets.macpresenzagiorno",           # ore, porte e VLAN di ogni MAC per giorno
     "assets.letturarete",                 # una riga per lettura degli switch (andamento dei collegati)
+    # 07/12/2026: registro degli spostamenti visti dagli switch (2 anni); scritto dal giro, già nello storico dell'asset.
+    "assets.spostamentorete",
 })
 
 EXCLUDED_MODELS: frozenset[str] = _LEGACY_EXCLUDED_MODELS | TECHNICAL_EXCLUDED_MODELS

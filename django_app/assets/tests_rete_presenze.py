@@ -458,3 +458,100 @@ class SchedaAssetReteTests(TestCase):
         resp = self.client.get(reverse("assets:asset_detail_export_xlsx", args=[asset.pk]))
         wb = load_workbook(BytesIO(resp.content))
         self.assertIn("Rete", wb.sheetnames)
+
+
+class SpostamentiTests(TestCase):
+    """Un cambio di porta diventa spostamento solo alla seconda lettura; chi torna subito indietro non lascia traccia."""
+
+    def setUp(self):
+        self.sw = _switch("SW-SPOST", "10.99.0.4")
+        self.riga = _porta(self.sw, FANUC, "Gi1/0/1", vlan=13)
+        rp.aggiorna(ORA)
+
+    def _sposta(self, porta, minuti, vlan=13):
+        MacPortaSwitch.objects.filter(pk=self.riga.pk).update(porta=porta, vlan=vlan, letto_il=ORA + timedelta(minutes=minuti))
+        return rp.aggiorna(ORA + timedelta(minutes=minuti))
+
+    def test_confermato_alla_seconda_lettura_e_nello_storico(self):
+        from assets.models import AssetEndpoint, AssetFieldHistory, SpostamentoRete
+
+        asset = Asset.objects.create(name="Centro di lavoro sintetico", asset_tag="SINT-CNC-1", asset_type="CNC")
+        AssetEndpoint.objects.create(asset=asset, mac=FANUC, ip="10.99.13.1", vlan=13)
+        self.assertEqual(self._sposta("Gi1/0/9", 15)["spostamenti"], 0)
+        self.assertEqual(MacRete.objects.get(mac=FANUC).cambio_da, "SW-SPOST Gi1/0/1")
+        self.assertEqual(self._sposta("Gi1/0/9", 30)["spostamenti"], 1)
+        s = SpostamentoRete.objects.get()
+        self.assertEqual((s.da, s.a, s.asset_id), ("SW-SPOST Gi1/0/1", "SW-SPOST Gi1/0/9", asset.pk))
+        h = AssetFieldHistory.objects.get(asset=asset, campo=rp.CAMPO_STORICO_POSIZIONE)
+        self.assertEqual((h.fonte, h.valore_dopo), (AssetFieldHistory.FONTE_RETE, "SW-SPOST Gi1/0/9"))
+        self.assertEqual(MacRete.objects.get(mac=FANUC).cambio_da, "")
+
+    def test_andata_e_ritorno_non_e_uno_spostamento(self):
+        from assets.models import SpostamentoRete
+
+        self._sposta("Gi1/0/9", 15)
+        self._sposta("Gi1/0/1", 30)
+        self._sposta("Gi1/0/1", 45)
+        self.assertFalse(SpostamentoRete.objects.exists())
+
+    def test_ricomparso_dopo_una_settimana(self):
+        from assets.models import SpostamentoRete
+
+        MacRete.objects.filter(mac=FANUC).update(visto_switch_il=ORA - timedelta(days=10))
+        self._sposta("Gi1/0/20", 15)
+        self.assertEqual(SpostamentoRete.objects.get().tipo, SpostamentoRete.TIPO_RICOMPARSO)
+
+    def test_registro_tenuto_due_anni(self):
+        from assets.models import SpostamentoRete
+
+        vecchio = ORA - timedelta(days=rp.GIORNI_SPOSTAMENTI + 1)
+        SpostamentoRete.objects.create(mac=DELL, da="x", a="y", visto_il=vecchio, confermato_il=vecchio)
+        rp.aggiorna(ORA + timedelta(minutes=15))
+        self.assertFalse(SpostamentoRete.objects.exists())
+
+
+class ArpEProposteTests(TestCase):
+    def test_tabella_arp_letta_dai_record(self):
+        from types import SimpleNamespace
+
+        from contatori.tabella_mac import ARP_MAC, arp_da_record
+
+        rec = [SimpleNamespace(oid=f"{ARP_MAC}.12.10.99.13.1", tag="4x", value="00e0e4000004"),
+               SimpleNamespace(oid=f"{ARP_MAC}.12.10.99.13.2", tag="4x", value="01005e000001"),  # multicast
+               SimpleNamespace(oid=f"{ARP_MAC}.12.10.99.13.3", tag="4x", value="000000000000")]
+        self.assertEqual(arp_da_record(rec), {FANUC: "10.99.13.1"})
+
+    def test_proposta_e_collega_mac(self):
+        from assets.models import AssetEndpoint, AssetFieldHistory
+
+        sw = _switch("SW-ARP", "10.99.0.5")
+        _porta(sw, FANUC, "Gi1/0/3", vlan=13)
+        rp.aggiorna(ORA, arp={FANUC: "10.99.13.7"})
+        self.assertEqual(MacRete.objects.get(mac=FANUC).ip_arp, "10.99.13.7")
+        asset = Asset.objects.create(name="Macchina IP fisso", asset_tag="SINT-CNC-2", asset_type="CNC")
+        ep = AssetEndpoint.objects.create(asset=asset, ip="10.99.13.7", vlan=13)
+        self.assertEqual([p["mac"] for p in rp.proposte_mac(asset)], [FANUC])
+        self.client.force_login(_user("arp.admin", superuser=True))
+        page = self.client.get(reverse("assets:asset_view", args=[asset.pk]))
+        self.assertContains(page, "Collega MAC")
+        resp = self.client.post(reverse("assets:asset_rete_collega_mac", args=[asset.pk]), {"endpoint": ep.pk, "mac": FANUC})
+        self.assertEqual(resp.status_code, 302)
+        ep.refresh_from_db()
+        self.assertEqual(ep.mac, FANUC)
+        self.assertTrue(AssetFieldHistory.objects.filter(asset=asset, campo="endpoint.mac").exists())
+        # proposta non più valida (MAC diverso): niente scrittura
+        resp = self.client.post(reverse("assets:asset_rete_collega_mac", args=[asset.pk]), {"endpoint": ep.pk, "mac": DELL})
+        ep.refresh_from_db()
+        self.assertEqual(ep.mac, FANUC)
+
+
+class PrivacyReteAssetTests(TestCase):
+    """Orari di presenza di un PC = orari della persona: solo chi vede il SOC."""
+
+    def test_pc_solo_al_soc_macchina_a_tutti(self):
+        pc = Asset(asset_type="PC")
+        cnc = Asset(asset_type="CNC")
+        utente = _user("solo.asset")
+        self.assertFalse(rp.vede_rete_asset(utente, pc))
+        self.assertTrue(rp.vede_rete_asset(utente, cnc))
+        self.assertTrue(rp.vede_rete_asset(_user("soc.super", superuser=True), pc))

@@ -9,6 +9,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Asset e Rete e VPN: spostamenti visti dagli switch, riquadro «In rete», «Collega MAC» dalla tabella ARP
+- `assets/models.py` + migrazione `assets 0183`: `SpostamentoRete` (registro spostamenti, 2 anni), su `MacRete` IP della tabella ARP (`ip_arp`, `ip_arp_il`) e cambio in attesa (`cambio_da`, `cambio_da_vlan`, `cambio_il`); fonte storico «Rilevato in rete».
+- `contatori/tabella_mac.py`: lettura facoltativa della tabella ARP degli switch (`ipNetToMediaPhysAddress`, `arp_da_record`, `leggi_arp`) passata a `rete_presenze.aggiorna(arp=…)`.
+- `assets/services/rete_presenze.py`: cambio di porta confermato dalla lettura successiva (andata e ritorno ignorati, «ricomparso altrove» dopo più di 7 giorni), spostamenti nello storico dell'asset (`rete.posizione`), pulizia oltre 2 anni; `posizione_abituale`, `proposte_mac`, `rete_asset`, `vede_rete_asset`; IP della tabella ARP come ultima fonte dell'IP mostrato.
+- `assets/views_asset_rete.py` `asset_rete_collega_mac` (`/assets/edit/<id>/rete/collega-mac/`, permesso di modifica dell'asset, proposta ricontrollata, storico + audit `asset_rete_mac_collegato`); `assets/views/asset_detail.py` + nuovo `partials/rete_in_rete.html` + stili in `asset-it.css`: riquadro «In rete».
+- Privacy: per PC e portatili riquadro e sezione rete di PDF/Excel della scheda solo a chi vede il SOC (gli orari di presenza sono quelli della persona); `assets/views/exports.py`.
+- `core/audit_policy.py`: `assets.spostamentorete` fra i dati tecnici scritti dal giro. Guide (`assets/pages/guida.html`, Centro guide `assets.py`), `hub_tools/schema_db.py`, test `SpostamentiTests`, `ArpEProposteTests`, `PrivacyReteAssetTests`.
+
 ### SOC › Ciclo di vita dei PC: dati certi da Intune/Entra, chiavi BitLocker, prove allegate; QR degli asset
 
 - Disco spostato riconosciuto con certezza: `assets/services/intune.py` legge `azureADDeviceId` e tiene il seriale precedente con la data del cambio quando lo stesso dispositivo Intune passa su un'altra macchina (`DispositivoIntune.entra_device_id`, `seriale_precedente`, `seriale_cambiato_il`, migrazione assets 0182). `security/services/sostituzione_pc.py`: `tipo_proposto` usa prima i dati certi (cambio di seriale; ID Entra uguale al PC vecchio, di un altro asset o diverso) e solo dopo la stima dei 14 giorni; nuova prova «stesso dispositivo Intune»; l'impronta tiene l'ID Entra (`ImprontaPc.entra_device_id`) e il suo seriale vale per gli asset senza seriale.
