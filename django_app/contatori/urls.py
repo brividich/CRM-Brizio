@@ -55,6 +55,8 @@ urlpatterns = [
     path("asset-critici/switch-nel-monitor/", views_sorveglianza.sorveglianza_switch_monitor, name="sorveglianza_switch_monitor"),
     path("asset-critici/rapporto/", views_sorveglianza.sorveglianza_rapporto, name="sorveglianza_rapporto"),
     path("asset-critici/semaforo/", views_sorveglianza.sorveglianza_semaforo, name="sorveglianza_semaforo"),
+    path("asset-critici/mappa/", views_sorveglianza.sorveglianza_mappa, name="sorveglianza_mappa"),
+    path("asset-critici/prova/<int:pk>/conferma/", views_sorveglianza.sorveglianza_conferma, name="sorveglianza_conferma"),
     path("snmp/interroga-tutti/", views.dispositivi_snmp_interroga_tutti,
          name="snmp_interroga_tutti"),
     path("snmp/profili/", views.profili_snmp, name="snmp_profili"),

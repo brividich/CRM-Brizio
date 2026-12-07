@@ -2,13 +2,13 @@
 {% block title %}Asset critici · Contatori IT{% endblock %}
 {% block modulo %}{% load contatori_acl %}{% puo_gestire as g %}
 <style>
-.sv-dlg{position:fixed;inset:0;margin:auto;height:fit-content;max-height:calc(100vh - 40px);overflow:auto;border:0;border-radius:14px;padding:20px 22px;max-width:600px;width:calc(100% - 32px);box-shadow:0 20px 60px rgba(0,0,0,.35);background:var(--surface,#fff);color:inherit}
+.sv-dlg{position:fixed;inset:0;margin:auto;height:fit-content;max-height:calc(100vh - 40px);overflow:auto;border:0;border-radius:14px;padding:20px 22px;max-width:680px;width:calc(100% - 32px);box-shadow:0 20px 60px rgba(0,0,0,.35);background:var(--surface,#fff);color:inherit}
 .sv-dlg::backdrop{background:rgba(10,20,40,.45)}
 .sv-dlg .form-field{margin-bottom:10px}.sv-dlg .form-field input,.sv-dlg .form-field select{width:100%}
 .sv-dlg h4{margin:4px 0 8px;font-size:.92em}
 .sv-griglia{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
 .sv-griglia3{display:grid;grid-template-columns:2fr 1fr 1fr;gap:0 14px}
-.sv-ctrl{display:inline-flex;gap:4px;flex-wrap:wrap}.sv-ctrl .pill{font-size:.78em}
+.sv-ctrl{display:inline-flex;gap:4px;flex-wrap:wrap;max-width:250px}.sv-ctrl .pill{font-size:.78em}
 .sv-azioni{display:flex;gap:6px;flex-wrap:nowrap;justify-content:flex-end;align-items:center}
 .sv-azioni form{margin:0;display:contents}.sv-azioni .btn{white-space:nowrap}
 .sv-tab tbody td{padding-top:6px!important;padding-bottom:6px!important;line-height:1.3;vertical-align:middle}
@@ -24,10 +24,19 @@
 .sv-tipi{display:flex;flex-wrap:wrap;gap:4px 14px;margin:2px 0 10px}
 .sv-tipi label{display:flex;gap:6px;align-items:center;font-weight:400}
 .sv-imp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 18px}
-@media (max-width:900px){.sv-imp,.sv-griglia3{grid-template-columns:1fr}}
+.sv-ctl{display:grid;grid-template-columns:1.3fr 2fr 1fr 1fr;gap:0 8px}
+.sv-giorni{display:flex;gap:4px 12px;flex-wrap:wrap;margin:2px 0 8px}.sv-giorni label{display:flex;gap:4px;align-items:center;font-weight:400}
+.sv-barre{display:inline-flex;gap:1px;margin-top:4px;vertical-align:middle}
+.sv-barre i{display:block;width:4px;height:12px;border-radius:1px;background:#16a34a}
+.sv-barre i.giallo,.sv-heat i.giallo{background:#f59e0b}.sv-barre i.rosso,.sv-heat i.rosso{background:#dc2626}
+.sv-barre i.vuoto,.sv-heat i.vuoto{background:rgba(127,127,127,.2)}
+.sv-heat{display:grid;grid-template-columns:42px repeat(24,1fr);gap:1px;font-size:.7em;align-items:center}
+.sv-heat i{display:block;height:9px;border-radius:1px;background:#16a34a}
+.sv-heat span{color:var(--muted,#64748b);white-space:nowrap}
+@media (max-width:900px){.sv-imp,.sv-griglia3,.sv-ctl{grid-template-columns:1fr}}
 </style>
 <section class="hero"><div class="row"><div><div class="eyebrow">Sorveglianza della rete</div><h1>Asset critici</h1>
-  <p class="sub">Ogni {{ intervallo }} minuti ogni asset viene controllato in più modi: ping, porta del servizio, SNMP, porta dello switch e, se indicato, un controllo SNMP in più. Se non risponde per {{ cfg.soglia }} giri di fila (circa {{ soglia_minuti }} minuti) parte l'avviso: email, notifica nel portale e alert nel SOC.</p></div>
+  <p class="sub">Ogni {{ intervallo }} minuti ogni asset viene controllato in più modi: ping, porta del servizio, SNMP, porta dello switch e, se indicati, controlli SNMP in più (dischi, archivio), immagine della telecamera e UPS. Se non risponde per {{ cfg.soglia }} giri di fila (circa {{ soglia_minuti }} minuti) parte l'avviso: email, notifica nel portale e alert nel SOC.</p></div>
   <div class="cards">
     <div class="card"><div class="k">Sorvegliati</div><div class="v">{{ riepilogo.attivi }}</div><div class="meta">{{ riepilogo.totale }} in elenco</div></div>
     <div class="card"><div class="k">Non raggiungibili</div><div class="v {% if riepilogo.giu %}health-error{% else %}health-ok{% endif %}">{{ riepilogo.giu }}</div><div class="meta">{{ riepilogo.attenzione }} in attenzione</div></div>
@@ -39,33 +48,36 @@
 {% elif not guardia.nessuno %}
 <div class="banner clean">Sorveglianza in funzione: ultimo giro {{ guardia.ultimo_giro|date:"d/m H:i" }} su {{ cfg.controllati_ultimo_giro }} asset in {{ cfg.durata_giro_ms }} ms. Se i giri si fermano per {{ guardia_minuti }} minuti parte l'email «Sorveglianza ferma».</div>
 {% endif %}
+{% if prova %}{% if prova.confermata_il %}<div class="banner clean">Ultima prova dell'allarme {{ prova.inizio|date:"d/m/Y H:i" }}: ricevuta da {{ prova.confermata_da }}.</div>{% else %}<div class="banner warn"><strong>Prova dell'allarme del {{ prova.inizio|date:"d/m/Y H:i" }} non ancora confermata.</strong> Chi l'ha ricevuta preme «Ho ricevuto la prova» nell'email{% if cfg.prova_sollecito_ore %}; dopo {{ cfg.prova_sollecito_ore }} ore senza conferma parte il sollecito{% endif %}.</div>{% endif %}{% endif %}
 {% if not cfg.avvisi_attivi %}<div class="banner warn">Avvisi spenti: i cambi di stato restano nello storico ma non partono email, notifiche né alert SOC.</div>{% endif %}
 {% if riepilogo.non_coperti %}<div class="banner warn">{{ riepilogo.non_coperti }} asset senza IP né porta dello switch: non possono essere controllati. Completa IP o switch con «Modifica».</div>{% endif %}
 
 <section class="panel">
-  <div class="panel-head"><div><h2>Sotto sorveglianza</h2><p>Prima i non raggiungibili. «Disponibilità» = tempo raggiungibile negli ultimi 30 giorni (dal giorno in cui è sorvegliato).</p></div>
+  <div class="panel-head"><div><h2>Sotto sorveglianza</h2><p>Prima i non raggiungibili. «Disponibilità» = tempo raggiungibile negli ultimi 30 giorni (dal giorno in cui è sorvegliato); sotto, un trattino per giorno: verde sempre raggiungibile, giallo giù meno di un'ora, rosso un'ora o più.</p></div>
   <div class="spacer"></div><div class="sv-azioni">
     <a class="btn ghost small" href="{% url 'contatori:sorveglianza_semaforo' %}" title="Pagina di sola lettura per reception e sicurezza">Semaforo</a>
+    {% if ha_mappa %}<a class="btn ghost small" href="{% url 'contatori:sorveglianza_mappa' %}" title="Gli asset critici sulle planimetrie">Mappa</a>{% endif %}
     <a class="btn ghost small" href="{% url 'contatori:sorveglianza_rapporto' %}?mese={{ mese_scorso }}" title="Disponibilità, cadute e tempi di ripristino del mese scorso">Rapporto {{ mese_scorso }}</a>
     {% if g %}<form method="post" action="{% url 'contatori:sorveglianza_prova' %}">{% csrf_token %}<button class="btn ghost small" title="Manda un avviso di prova lungo tutta la catena: email, notifica e alert SOC (che si chiude da solo)">Prova l'allarme</button></form>{% endif %}
   </div></div>
   {% if sorvegliati %}
   <div class="table-wrap"><table class="sv-tab">
-    <thead><tr><th>Asset</th><th>IP</th><th>Stato</th><th>Controlli dell'ultimo giro</th><th class="num">Disponibilità</th>{% if g %}<th></th>{% endif %}</tr></thead>
+    <thead><tr><th>Asset</th><th>Stato</th><th>Controlli dell'ultimo giro</th><th class="num">Disponibilità</th>{% if g %}<th></th>{% endif %}</tr></thead>
     <tbody>
     {% for s in sorvegliati %}
       <tr{% if not s.attivo %} class="sv-riga-spenta"{% endif %}>
-        <td><a href="{% url 'assets:asset_view' s.asset_id %}">{{ s.asset.name }}</a><div class="muted mono sv-sub sv-uno">{{ s.asset.asset_tag }}{% if s.switch %} · {{ s.switch.nome }} {{ s.porta_switch|default:"porta ?" }}{% else %} · switch non indicato{% endif %}{% if s.note %} · {{ s.note }}{% endif %}</div>
+        <td><a href="{% url 'assets:asset_view' s.asset_id %}">{{ s.asset.name }}</a><div class="muted mono sv-sub sv-uno" title="{{ s.ip_effettivo|default:'senza IP' }} · {{ s.asset.asset_tag }}{% if s.switch %} · {{ s.switch.nome }} {{ s.porta_switch }}{% endif %}">{{ s.ip_effettivo|default:"senza IP" }}{% if s.porta_tcp %}:{{ s.porta_tcp }}{% endif %} · {{ s.asset.asset_tag }}{% if s.switch %} · {{ s.switch.nome }} {{ s.porta_switch|default:"porta ?" }}{% else %} · switch non indicato{% endif %}{% if s.note %} · {{ s.note }}{% endif %}</div>
           {% if s.sugg %}<div class="sv-sugg"><span class="muted" title="Visto il {{ s.sugg.visto|date:'d/m H:i' }}">Dal {{ s.sugg.fonte }}: <strong>{{ s.sugg.switch.nome }} {{ s.sugg.porta }}</strong></span><form method="post" action="{% url 'contatori:sorveglianza_suggerimento' s.pk %}">{% csrf_token %}<button class="btn ghost small" title="Usa questo switch e questa porta (li scrive anche nel punto rete dell'asset)">Usa</button></form></div>{% endif %}</td>
-        <td class="mono">{{ s.ip_effettivo|default:"—" }}{% if s.porta_tcp %}:{{ s.porta_tcp }}{% endif %}</td>
         <td><div class="sv-stato">{% if not s.attivo %}<span class="pill">Spento</span>{% else %}<span class="pill {% if s.stato == 'OK' %}ok{% elif s.stato == 'GIU' %}danger{% else %}warn{% endif %}">{{ s.get_stato_display }}</span>{% endif %}{% if s.stato_dal and s.stato != 'NUOVO' %}<span class="muted sv-sub">dal {{ s.stato_dal|date:"d/m H:i" }}</span>{% endif %}</div>
           {% if s.esito_in_corso %}<div class="muted sv-sub">in verifica: {{ s.giri_esito }} gir{{ s.giri_esito|pluralize:"o,i" }} su {% firstof s.soglia cfg.soglia %}</div>{% endif %}
           {% if s.preso_in_carico_da %}<div class="sv-sub">se ne occupa <strong>{{ s.preso_in_carico_da }}</strong></div>{% endif %}
           {% if s.ticket %}<div class="sv-sub"><a href="{% url 'tickets:detail' s.ticket_id %}">ticket {{ s.ticket.numero_ticket }}</a></div>{% endif %}
-          {% if s.in_manutenzione %}<div class="muted sv-sub sv-uno" title="{{ s.manutenzione_motivo }}">manutenzione fino al {{ s.manutenzione_fino|date:"d/m H:i" }}: {{ s.manutenzione_motivo }}</div>{% endif %}</td>
+          {% if s.manutenzione_fino and s.in_manutenzione %}<div class="muted sv-sub sv-uno" title="{{ s.manutenzione_motivo }}">manutenzione fino al {{ s.manutenzione_fino|date:"d/m H:i" }}: {{ s.manutenzione_motivo }}</div>{% elif s.in_manutenzione %}<div class="muted sv-sub sv-uno">manutenzione ricorrente: {{ s.manut_motivo_ricorrente|default:"in corso" }}</div>{% endif %}
+          {% if s.ultimo_esito.causa %}<div class="sv-sub sv-uno" style="max-width:210px" title="Causa probabile: {{ s.ultimo_esito.causa }}"><strong>causa:</strong> {{ s.ultimo_esito.causa }}</div>{% endif %}</td>
         <td><span class="sv-ctrl">{% for nome, e in s.controlli %}<span class="pill {% if e.ok %}ok{% elif e.ok is False %}danger{% endif %}" title="{{ e.testo }}">{{ nome }}</span>{% empty %}<span class="muted">ancora nessuno</span>{% endfor %}</span>
-          {% if s.ultimo_esito.motivo %}<div class="muted sv-sub sv-uno" title="{{ s.ultimo_esito.motivo }}">{{ s.ultimo_esito.motivo }}</div>{% endif %}</td>
-        <td class="num">{% if s.disp_30 is None %}<span class="muted">—</span>{% else %}<span class="pill {% if s.disp_30 >= 99.5 %}ok{% elif s.disp_30 >= 97 %}warn{% else %}danger{% endif %}">{{ s.disp_30 }}%</span>{% endif %}</td>
+          {% if s.ultimo_esito.motivo %}<div class="muted sv-sub sv-uno" style="max-width:250px" title="{{ s.ultimo_esito.motivo }}">{{ s.ultimo_esito.motivo }}</div>{% endif %}</td>
+        <td class="num">{% if s.disp_30 is None %}<span class="muted">—</span>{% else %}<span class="pill {% if s.disp_30 >= 99.5 %}ok{% elif s.disp_30 >= 97 %}warn{% else %}danger{% endif %}">{{ s.disp_30 }}%</span>{% endif %}
+          {% if s.barre %}<div><span class="sv-barre" title="Ultimi 30 giorni: {{ s.cadute_30 }} cadut{{ s.cadute_30|pluralize:'a,e' }}">{% for d in s.barre %}<i class="{{ d.colore }}" title="{{ d.giorno|date:'d/m' }}: {% if d.colore == 'vuoto' %}non ancora sorvegliato{% elif d.minuti %}giù {{ d.minuti }} min{% else %}sempre raggiungibile{% endif %}"></i>{% endfor %}</span></div>{% endif %}</td>
         {% if g %}<td><div class="sv-azioni">
           {% if s.attivo and s.stato == 'GIU' or s.attivo and s.stato == 'ATTENZIONE' %}{% if not s.preso_in_carico_da %}<form method="post" action="{% url 'contatori:sorveglianza_presa' s.pk %}">{% csrf_token %}<button class="btn small" title="Ferma gli avvisi ripetuti e dice agli altri che te ne occupi tu">Me ne occupo</button></form>{% endif %}{% endif %}
           <form method="post" action="{% url 'contatori:sorveglianza_controlla' s.pk %}">{% csrf_token %}<button class="btn ghost small" title="Esegue adesso i controlli e mostra l'esito">Controlla ora</button></form>
@@ -85,17 +97,37 @@
               <div class="form-field"><label>Giri prima dell'avviso</label><input name="soglia" inputmode="numeric" value="{{ s.soglia|default_if_none:'' }}" placeholder="generale: {{ cfg.soglia }}"></div>
               <div class="form-field"><label>Note</label><input name="note" value="{{ s.note }}" maxlength="255"></div>
             </div>
-            <h4>Controllo SNMP in più (facoltativo, es. registrazione di un NVR)</h4>
-            <div class="sv-griglia3">
-              <div class="form-field"><label>OID</label><input name="oid_extra" value="{{ s.oid_extra }}" placeholder="dal manuale MIB dell'apparato"></div>
-              <div class="form-field"><label>Valore atteso</label><input name="oid_extra_atteso" value="{{ s.oid_extra_atteso }}" placeholder="es. 1"></div>
-              <div class="form-field"><label>Nome</label><input name="oid_extra_etichetta" value="{{ s.oid_extra_etichetta }}" placeholder="es. Registrazione"></div>
+            <h4>Controlli SNMP in più (facoltativi: dischi, giorni di archivio, canali di un NVR)</h4>
+            <div class="sv-ctl" data-sv-righe>
+              {% for c in s.controlli_snmp.all %}<div class="form-field"><input name="ctl_etichetta" value="{{ c.etichetta }}" placeholder="Nome"></div><div class="form-field"><input name="ctl_oid" value="{{ c.oid }}" placeholder="OID"></div><div class="form-field"><select name="ctl_confronto">{% for k, n in confronti %}<option value="{{ k }}"{% if k == c.confronto %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></div><div class="form-field"><input name="ctl_valore" value="{{ c.valore }}" placeholder="Valore"></div>{% endfor %}
+              <div class="form-field"><input name="ctl_etichetta" placeholder="es. Giorni di archivio"></div><div class="form-field"><input name="ctl_oid" placeholder="OID dal manuale MIB"></div><div class="form-field"><select name="ctl_confronto">{% for k, n in confronti %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></div><div class="form-field"><input name="ctl_valore" placeholder="es. 30"></div>
             </div>
-            <p class="muted sv-sub" style="margin:-4px 0 10px">Letto con le credenziali dell'asset nel Monitor SNMP. Un valore diverso porta lo stato ad «Attenzione».</p>
+            <p class="muted sv-sub" style="margin:-4px 0 10px">Letti con le credenziali dell'asset nel Monitor SNMP. Un valore fuori soglia porta lo stato ad «Attenzione». Per togliere un controllo svuota la riga. <button type="button" class="btn ghost small" data-sv-riga>+ riga</button></p>
+            <h4>Immagine della telecamera (facoltativa)</h4>
+            <div class="form-field"><label>Indirizzo del fotogramma JPEG</label><input name="snapshot_url" value="{{ s.snapshot_url }}" placeholder="es. http://10.0.0.21/ISAPI/Streaming/channels/101/picture"></div>
+            <div class="sv-griglia">
+              <div class="form-field"><label>Utente</label><input name="snapshot_utente" value="{{ s.snapshot_utente }}" autocomplete="off"></div>
+              <div class="form-field"><label>Password</label><input type="password" name="snapshot_password" autocomplete="new-password" placeholder="{% if s.snapshot_password %}salvata: lascia vuoto per non cambiarla{% endif %}"></div>
+            </div>
+            <p class="muted sv-sub" style="margin:-4px 0 10px">Ogni {{ cfg.immagine_ogni_minuti }} minuti il portale scarica il fotogramma: se è identico da {{ cfg.immagine_ferma_minuti }} minuti (immagine ferma) o è nero, lo stato va ad «Attenzione». L'immagine non si salva; la password è cifrata.</p>
+            <h4>Alimentazione e manutenzione ricorrente</h4>
+            <div class="sv-griglia">
+              <div class="form-field"><label>UPS che lo alimenta</label><select name="ups"><option value="">— nessuno —</option>{% for u in ups %}<option value="{{ u.pk }}"{% if u.pk == s.ups_id %} selected{% endif %}>{{ u.nome }} ({{ u.host }})</option>{% endfor %}</select></div>
+              <div class="form-field"><label>Motivo della manutenzione ricorrente</label><input name="manut_motivo_ricorrente" value="{{ s.manut_motivo_ricorrente }}" maxlength="120" placeholder="es. riavvio settimanale NVR"></div>
+            </div>
+            <div class="sv-giorni">{% for k, n in giorni_settimana %}<label><input type="checkbox" name="manut_giorni" value="{{ k }}"{% if k in s.manut_giorni %} checked{% endif %}> {{ n }}</label>{% endfor %}</div>
+            <div class="sv-griglia">
+              <div class="form-field"><label>Dalle</label><input type="time" name="manut_dalle" value="{{ s.manut_dalle|time:'H:i' }}"></div>
+              <div class="form-field"><label>Alle</label><input type="time" name="manut_alle" value="{{ s.manut_alle|time:'H:i' }}"></div>
+            </div>
+            <p class="muted sv-sub" style="margin:-4px 0 10px">Se l'UPS è a batteria quando l'asset cade, l'avviso dice «mancanza corrente». Nella finestra ricorrente (anche a cavallo della mezzanotte) non partono avvisi.</p>
             <label class="sv-check"><input type="checkbox" name="ping" value="1"{% if s.ping %} checked{% endif %}> Controlla con il ping</label>
             <label class="sv-check"><input type="checkbox" name="attivo" value="1"{% if s.attivo %} checked{% endif %}> Sorveglianza attiva</label>
             <div class="sv-azioni" style="margin-top:12px"><button type="button" class="btn ghost" data-sv-chiudi>Annulla</button><button class="btn">Salva</button></div>
           </form>
+          {% if s.barre %}<hr><h4>Ultimi 30 giorni, ora per ora</h4>
+          <div class="sv-heat"><span></span>{% for h in "x"|rjust:24 %}<span style="text-align:center">{% if forloop.counter0|divisibleby:6 %}{{ forloop.counter0 }}{% endif %}</span>{% endfor %}
+            {% for d in s.barre %}<span>{{ d.giorno|date:"d/m" }}</span>{% for o in d.ore %}<i class="{{ o.colore }}" title="{{ d.giorno|date:'d/m' }} ore {{ o.ora }}: {% if o.minuti %}giù {{ o.minuti }} min{% else %}raggiungibile{% endif %}"></i>{% endfor %}{% endfor %}</div>{% endif %}
           {% if s.stato == 'GIU' and not s.ticket_id %}<hr>
           <form method="post" action="{% url 'contatori:sorveglianza_ticket' s.pk %}" class="sv-azioni" style="justify-content:space-between">{% csrf_token %}<span class="muted sv-sub">Ticket IT già compilato; si risolve da solo quando l'asset torna raggiungibile.</span><button class="btn ghost small">Apri ticket</button></form>{% endif %}
           <hr>
@@ -178,6 +210,16 @@
     <label class="sv-check"><input type="checkbox" name="ticket_automatico" value="1"{% if cfg.ticket_automatico %} checked{% endif %}> Apri da solo un ticket IT quando un asset non è raggiungibile (altrimenti «Apri ticket» in «Modifica»)</label>
     <label class="sv-check"><input type="checkbox" name="aggiungi_nuovi" value="1"{% if cfg.aggiungi_nuovi %} checked{% endif %}> Nuovi asset in automatico: quelli dei tipi scelti, creati in inventario con un IP, entrano da soli (con email)</label>
     <label class="sv-check"><input type="checkbox" name="rapporto_mensile" value="1"{% if cfg.rapporto_mensile %} checked{% endif %}> Il primo del mese manda ai destinatari il rapporto PDF del mese prima</label>
+    <label class="sv-check"><input type="checkbox" name="prova_mensile" value="1"{% if cfg.prova_mensile %} checked{% endif %}> Prova dell'allarme automatica il primo giorno feriale del mese (dalle 9), con «Ho ricevuto» nell'email</label>
+    <div style="margin:14px 0 6px;font-weight:700">Escalation, Teams e immagini</div>
+    <div class="sv-imp">
+      <div class="form-field"><label for="sv-esc">Secondo livello: email (separate da virgola)</label><input id="sv-esc" name="escalation_destinatari" value="{{ cfg.escalation_destinatari }}" placeholder="es. responsabile IT, sicurezza"></div>
+      <div class="form-field"><label for="sv-escm">Avvisa il secondo livello dopo (minuti senza «Me ne occupo», 0 = mai)</label><input id="sv-escm" name="escalation_minuti" inputmode="numeric" value="{{ cfg.escalation_minuti }}"></div>
+      <div class="form-field"><label for="sv-teams">Messaggio Teams (flusso di Automazioni)</label><select id="sv-teams" name="teams_endpoint"><option value="">— solo email —</option>{% for e in teams %}<option value="{{ e.pk }}"{% if e.pk == cfg.teams_endpoint_id %} selected{% endif %}>{{ e.name }}</option>{% endfor %}</select></div>
+      <div class="form-field"><label for="sv-imgm">Fotogramma delle telecamere ogni (minuti)</label><input id="sv-imgm" name="immagine_ogni_minuti" inputmode="numeric" value="{{ cfg.immagine_ogni_minuti }}"></div>
+      <div class="form-field"><label for="sv-imgf">Immagine ferma dopo (minuti identica)</label><input id="sv-imgf" name="immagine_ferma_minuti" inputmode="numeric" value="{{ cfg.immagine_ferma_minuti }}"></div>
+      <div class="form-field"><label for="sv-sol">Prova non confermata: sollecito dopo (ore)</label><input id="sv-sol" name="prova_sollecito_ore" inputmode="numeric" value="{{ cfg.prova_sollecito_ore }}"></div>
+    </div>
     <div class="form-field" style="margin-top:10px"><label>Tipi di asset da proporre</label>
       <div class="sv-tipi">{% for k, nome, scelto in tipi %}<label><input type="checkbox" name="tipi" value="{{ k }}"{% if scelto %} checked{% endif %}> {{ nome }}</label>{% endfor %}</div></div>
     <button class="btn">Salva</button>
@@ -194,8 +236,8 @@
     <tbody>{% for e in eventi %}<tr>
       <td>{{ e.inizio|date:"d/m/Y H:i" }}{% if e.fine and e.fine != e.inizio and e.tipo != 'MANUTENZIONE' %}<div class="muted sv-sub">fino alle {{ e.fine|date:"d/m H:i" }}</div>{% elif e.tipo == 'GIU' and not e.fine %}<div class="muted sv-sub">ancora in corso</div>{% endif %}</td>
       <td>{{ e.sorveglianza.asset.name|default:"—" }}</td>
-      <td><span class="pill {% if e.tipo == 'GIU' or e.tipo == 'GUARDIA' %}danger{% elif e.tipo == 'SU' %}ok{% elif e.tipo == 'ATTENZIONE' or e.tipo == 'PROMEMORIA' %}warn{% endif %}">{{ e.get_tipo_display }}</span></td>
-      <td><div class="sv-uno" title="{{ e.testo }}" style="max-width:460px">{{ e.testo }}</div></td><td>{{ e.utente|default:"automatico" }}</td><td class="num">{{ e.avvisati|default:"" }}</td>
+      <td><span class="pill {% if e.tipo == 'GIU' or e.tipo == 'GUARDIA' or e.tipo == 'ESCALATION' or e.tipo == 'SOLLECITO' %}danger{% elif e.tipo == 'SU' %}ok{% elif e.tipo == 'ATTENZIONE' or e.tipo == 'PROMEMORIA' %}warn{% endif %}">{{ e.get_tipo_display }}</span></td>
+      <td><div class="sv-uno" title="{{ e.testo }}" style="max-width:460px">{{ e.testo }}</div>{% if e.confermata_da %}<div class="muted sv-sub sv-uno">ricevuta da {{ e.confermata_da }}</div>{% endif %}</td><td>{{ e.utente|default:"automatico" }}</td><td class="num">{{ e.avvisati|default:"" }}</td>
     </tr>{% endfor %}</tbody>
   </table></div>
   {% else %}<p class="empty">Ancora nessun evento.</p>{% endif %}
@@ -206,6 +248,12 @@
     b.addEventListener('click',function(){var d=document.getElementById(b.getAttribute('data-sv-apri')); if(d&&d.showModal) d.showModal(); else if(d) d.setAttribute('open','');});
   });
   document.querySelectorAll('[data-sv-chiudi]').forEach(function(b){ b.addEventListener('click',function(){ b.closest('dialog').close(); }); });
+  document.querySelectorAll('[data-sv-riga]').forEach(function(b){
+    b.addEventListener('click',function(){
+      var g=b.closest('form').querySelector('[data-sv-righe]'); var ultimi=Array.prototype.slice.call(g.children,-4);
+      ultimi.forEach(function(c){ var n=c.cloneNode(true); n.querySelectorAll('input').forEach(function(i){i.value='';}); g.appendChild(n); });
+    });
+  });
   var t=document.querySelector('[data-sv-tutte]');
   if(t) t.addEventListener('change',function(){ document.querySelectorAll('input[name=asset]').forEach(function(c){ c.checked=t.checked; }); });
 })();

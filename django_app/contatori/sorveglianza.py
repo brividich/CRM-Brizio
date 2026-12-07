@@ -60,8 +60,13 @@ EVENTO_GIU = "asset_critico_giu"
 EVENTO_SU = "asset_critico_su"
 EVENTO_PROVA = "asset_critico_prova"
 
-ETICHETTE = {"ping": "Ping", "tcp": "Porta TCP", "snmp": "SNMP", "porta": "Porta dello switch", "extra": "Controllo SNMP in più"}
-CONTROLLI = ("ping", "tcp", "snmp", "porta", "extra")
+ETICHETTE = {"ping": "Ping", "tcp": "Porta TCP", "snmp": "SNMP", "porta": "Porta dello switch", "extra": "Controllo SNMP in più",
+             "immagine": "Immagine", "ups": "UPS"}
+CONTROLLI = ("ping", "tcp", "snmp", "porta", "extra", "immagine", "ups")
+UPS_OUTPUT_SOURCE = "1.3.6.1.2.1.33.1.4.1.0"   # UPS-MIB upsOutputSource: 3 rete, 4 bypass, 5 batteria
+IMMAGINE_MAX_BYTE = 5 * 1024 * 1024
+IMMAGINE_TIMEOUT_S = 8
+IMMAGINE_NERA = 8                              # luminosità media (0-255) sotto cui l'immagine è nera
 UTENTE_AUTO = "Sorveglianza asset critici"
 
 
@@ -71,8 +76,15 @@ def etichetta(k: str, e: dict | None = None) -> str:
 
 
 def controlli_di(esiti: dict) -> list[tuple[str, dict]]:
-    """[(etichetta, esito)] dei controlli presenti, nell'ordine fisso."""
-    return [(etichetta(k, esiti[k]), esiti[k]) for k in CONTROLLI if isinstance(esiti.get(k), dict)]
+    """[(etichetta, esito)] dei controlli presenti, nell'ordine fisso (i controlli SNMP in più uno per uno)."""
+    out = []
+    for k in CONTROLLI:
+        v = esiti.get(k)
+        if isinstance(v, dict):
+            out.append((etichetta(k, v), v))
+        elif k == "extra" and isinstance(v, list):
+            out += [(e.get("etichetta") or ETICHETTE["extra"], e) for e in v if isinstance(e, dict)]
+    return out
 
 
 # --- Impostazioni e destinatari -------------------------------------------------------------------
@@ -264,27 +276,133 @@ def _valore_uguale(letto, atteso: str) -> bool:
         return a == b
 
 
-def controlla_oid_extra(s: SorveglianzaAsset) -> tuple[bool | None, str]:
-    """OID in più letto sull'apparato con le credenziali del suo Monitor SNMP. None se non si può leggere."""
-    nome = s.oid_extra_etichetta or ETICHETTE["extra"]
+def _confronta(letto, confronto: str, atteso: str) -> bool:
+    if confronto == "UGUALE":
+        return _valore_uguale(letto, atteso)
+    try:
+        x, y = float(str(letto).strip().strip('"')), float(str(atteso).strip())
+    except ValueError:
+        return False
+    return x >= y if confronto == "ALMENO" else x <= y
+
+
+SIMBOLI = {"UGUALE": "=", "ALMENO": "≥", "AL_MASSIMO": "≤"}
+
+
+def controlla_snmp_extra(s: SorveglianzaAsset) -> list[dict]:
+    """Controlli SNMP in più letti sull'apparato con le credenziali del suo Monitor SNMP (una sola richiesta)."""
+    controlli = getattr(s, "_controlli", [])
+    if not controlli:
+        return []
     dati = getattr(s, "_extra", None)
     if not dati:
-        return None, f"{nome}: l'asset non è nel Monitor SNMP (servono le sue credenziali)"
+        return [{"ok": None, "etichetta": c["etichetta"], "testo": f"{c['etichetta']}: l'asset non è nel Monitor SNMP"} for c in controlli]
     host, (community, porta, timeout, versione) = dati
     from .snmp import leggi_oids
 
-    oid = s.oid_extra.strip().lstrip(".")
     try:
-        valori, _ = leggi_oids(host, [oid], community=community, port=porta, timeout=timeout, version=versione,
-                               max_duration=SNMP_TIMEOUT_S * 2)
+        valori, _ = leggi_oids(host, [c["oid"] for c in controlli], community=community, port=porta, timeout=timeout,
+                               version=versione, max_duration=SNMP_TIMEOUT_S * 2)
     except Exception as exc:  # noqa: BLE001 - apparato muto: lo dicono già ping e SNMP
-        return None, f"{nome}: non letto ({exc.__class__.__name__})"
-    letto = valori.get(oid)
-    if letto is None:
-        return None, f"{nome}: OID {oid} senza valore"
-    if _valore_uguale(letto, s.oid_extra_atteso):
-        return True, f"{nome}: {letto}"
-    return False, f"{nome}: {letto} invece di {s.oid_extra_atteso}"
+        return [{"ok": None, "etichetta": c["etichetta"], "testo": f"{c['etichetta']}: non letto ({exc.__class__.__name__})"} for c in controlli]
+    out = []
+    for c in controlli:
+        letto = valori.get(c["oid"])
+        if letto is None:
+            out.append({"ok": None, "etichetta": c["etichetta"], "testo": f"{c['etichetta']}: OID senza valore"})
+        elif _confronta(letto, c["confronto"], c["valore"]):
+            out.append({"ok": True, "etichetta": c["etichetta"], "testo": f"{c['etichetta']}: {letto}"})
+        else:
+            out.append({"ok": False, "etichetta": c["etichetta"],
+                        "testo": f"{c['etichetta']}: {letto} (atteso {SIMBOLI.get(c['confronto'], '=')} {c['valore']})"})
+    return out
+
+
+def controlla_ups(s: SorveglianzaAsset) -> dict | None:
+    """L'UPS che alimenta l'asset è a batteria? (UPS-MIB upsOutputSource). None se non indicato."""
+    dati = getattr(s, "_ups", None)
+    if not dati:
+        return None
+    nome, host, (community, porta, timeout, versione) = dati
+    from .snmp import leggi_oids
+
+    try:
+        valori, _ = leggi_oids(host, [UPS_OUTPUT_SOURCE], community=community, port=porta, timeout=timeout, version=versione,
+                               max_duration=SNMP_TIMEOUT_S * 2)
+        sorgente = int(valori.get(UPS_OUTPUT_SOURCE))
+    except Exception:  # noqa: BLE001 - UPS muto o senza UPS-MIB
+        return {"ok": None, "testo": f"{nome}: stato dell'alimentazione non letto (serve UPS-MIB)"}
+    if sorgente == 5:
+        return {"ok": False, "testo": f"{nome}: a batteria (manca la corrente)"}
+    return {"ok": True, "testo": f"{nome}: {'da rete' if sorgente == 3 else f'uscita {sorgente}'}"}
+
+
+def scarica_fotogramma(url: str, utente: str = "", password: str = "") -> tuple[str, int]:
+    """(impronta SHA-256, luminosità media 0-255) del fotogramma JPEG. Solleva un'eccezione se non scaricato.
+    L'immagine resta in memoria il tempo del calcolo: non si salva."""
+    import hashlib
+    import io
+    import urllib.request
+
+    from PIL import Image
+
+    handlers = []
+    if utente:
+        gestore = urllib.request.HTTPPasswordMgrWithDefaultRealm()
+        gestore.add_password(None, url, utente, password)
+        handlers += [urllib.request.HTTPDigestAuthHandler(gestore), urllib.request.HTTPBasicAuthHandler(gestore)]
+    apri = urllib.request.build_opener(*handlers)
+    with apri.open(url, timeout=IMMAGINE_TIMEOUT_S) as r:
+        dati = r.read(IMMAGINE_MAX_BYTE + 1)
+    if len(dati) > IMMAGINE_MAX_BYTE:
+        raise ValueError("fotogramma troppo grande")
+    img = Image.open(io.BytesIO(dati)).convert("L")
+    img.thumbnail((64, 64))
+    pixel = list(img.getdata())
+    return hashlib.sha256(dati).hexdigest(), int(sum(pixel) / max(1, len(pixel)))
+
+
+def controlla_immagine(s: SorveglianzaAsset) -> dict | None:
+    """Scarica il fotogramma se è ora (o se forzato). Il giudizio (ferma / nera) lo dà ``valuta_immagine`` con il DB."""
+    if not s.snapshot_url:
+        return None
+    if not getattr(s, "_immagine_dovuta", True):
+        return {"_saltato": True}
+    try:
+        impronta, luce = scarica_fotogramma(s.snapshot_url, s.snapshot_utente, getattr(s, "_snapshot_password", ""))
+    except Exception as exc:  # noqa: BLE001 - telecamera muta: lo dicono già ping e porta
+        return {"ok": None, "testo": f"fotogramma non scaricato ({exc.__class__.__name__})"}
+    return {"_hash": impronta, "_luce": luce}
+
+
+def valuta_immagine(s: SorveglianzaAsset, esiti: dict, ora, cfg) -> None:
+    """Dal fotogramma appena scaricato: nera, ferma da troppo, oppure va bene. Nei giri senza fotogramma resta
+    l'ultimo giudizio."""
+    e = esiti.get("immagine")
+    if e is None:
+        esiti.pop("immagine", None)
+        return
+    if e.get("_saltato"):
+        precedente = (s.ultimo_esito or {}).get("immagine")
+        if isinstance(precedente, dict):
+            esiti["immagine"] = precedente
+        else:
+            esiti.pop("immagine")
+        return
+    if "_hash" not in e:
+        s.immagine_controllata_il = ora
+        return
+    impronta, luce = e["_hash"], e["_luce"]
+    s.immagine_controllata_il = ora
+    if impronta != s.immagine_hash:
+        s.immagine_hash, s.immagine_hash_dal = impronta, ora
+    fermo = int((ora - (s.immagine_hash_dal or ora)).total_seconds() // 60)
+    if luce < IMMAGINE_NERA:
+        esiti["immagine"] = {"ok": False, "testo": f"immagine nera (luminosità {luce} su 255)"}
+    elif fermo >= cfg.immagine_ferma_minuti:
+        esiti["immagine"] = {"ok": False, "testo": f"immagine ferma da {_durata(s.immagine_hash_dal, ora)}"}
+    else:
+        esiti["immagine"] = {"ok": True, "testo": "immagine in movimento"}
 
 
 def prepara(s: SorveglianzaAsset) -> SorveglianzaAsset:
@@ -292,10 +410,18 @@ def prepara(s: SorveglianzaAsset) -> SorveglianzaAsset:
     s._ip = ip_di(s)
     s._snmp = controlla_snmp(s)
     s._extra = None
-    if s.oid_extra and s.oid_extra_atteso:
+    s._controlli = [{"etichetta": c.etichetta, "oid": c.oid.strip().lstrip("."), "confronto": c.confronto, "valore": c.valore}
+                    for c in s.controlli_snmp.all()]
+    if s._controlli:
         d = DispositivoSNMP.objects.filter(asset_id=s.asset_id, attivo=True).order_by("pk").first()
         if d is not None:
             s._extra = (d.host, _credenziali_switch(d))
+    s._ups = (s.ups.nome, s.ups.host, _credenziali_switch(s.ups)) if s.ups_id and s.ups.attivo else None
+    if s.snapshot_url:
+        s._snapshot_password = s.snapshot_password or ""
+        cfg = impostazioni()
+        s._immagine_dovuta = getattr(s, "_forza_immagine", False) or not s.immagine_controllata_il or \
+            s.immagine_controllata_il <= timezone.now() - timedelta(minutes=cfg.immagine_ogni_minuti) + timedelta(seconds=30)
     s._cred = None
     if s.switch_id and s.porta_switch:
         s._cred = _credenziali_switch(s.switch)
@@ -322,9 +448,15 @@ def esegui_controlli(s: SorveglianzaAsset) -> dict:
         ok, testo, idx = controlla_porta_switch(s)
         esiti["porta"] = {"ok": ok, "testo": testo}
         esiti["_if_index"] = idx
-    if s.oid_extra and s.oid_extra_atteso:
-        ok, testo = controlla_oid_extra(s)
-        esiti["extra"] = {"ok": ok, "testo": testo, "etichetta": s.oid_extra_etichetta or ETICHETTE["extra"]}
+    extra = controlla_snmp_extra(s)
+    if extra:
+        esiti["extra"] = extra
+    immagine = controlla_immagine(s)
+    if immagine is not None:
+        esiti["immagine"] = immagine
+    ups = controlla_ups(s)
+    if ups is not None:
+        esiti["ups"] = ups
     return esiti
 
 
@@ -335,8 +467,10 @@ def verdetto(esiti: dict) -> tuple[str, str]:
     if porta is False:
         return S.GIU, esiti["porta"]["testo"]
     raggiungibilita = {k: esiti[k]["ok"] for k in ("ping", "tcp", "snmp") if k in esiti and esiti[k]["ok"] is not None}
-    extra = esiti.get("extra") or {}
-    if not raggiungibilita and porta is None and extra.get("ok") is None:
+    funzionali = [e for e in (esiti.get("extra") or []) if isinstance(e, dict)]
+    if isinstance(esiti.get("immagine"), dict) and "ok" in esiti["immagine"]:
+        funzionali.append(esiti["immagine"])
+    if not raggiungibilita and porta is None and all(e.get("ok") is None for e in funzionali):
         return "", "nessun controllo valutabile (manca l'IP o lo switch non risponde)"
     falliti = [k for k, ok in raggiungibilita.items() if not ok]
     if raggiungibilita and len(falliti) == len(raggiungibilita):
@@ -344,9 +478,21 @@ def verdetto(esiti: dict) -> tuple[str, str]:
     if falliti:
         return S.ATTENZIONE, "non risponde a: " + ", ".join(ETICHETTE[k].lower() for k in falliti) + \
             "; risponde a: " + ", ".join(ETICHETTE[k].lower() for k, ok in raggiungibilita.items() if ok)
-    if extra.get("ok") is False:
-        return S.ATTENZIONE, f"raggiungibile, ma {extra.get('testo', '')}"
+    guasti = [e.get("testo", "") for e in funzionali if e.get("ok") is False]
+    if guasti:
+        return S.ATTENZIONE, "raggiungibile, ma " + "; ".join(guasti)
     return S.OK, "risponde a tutti i controlli"
+
+
+def causa(s: SorveglianzaAsset, esiti: dict) -> str:
+    """Causa probabile di una caduta: corrente (UPS a batteria) o switch che non risponde."""
+    ups = esiti.get("ups") or {}
+    if ups.get("ok") is False:
+        return f"mancanza corrente: {ups.get('testo', '')}"
+    porta = esiti.get("porta") or {}
+    if porta.get("ok") is None and "non risponde" in (porta.get("testo") or "") and s.switch_id:
+        return f"lo switch {s.switch.nome} non risponde"
+    return ""
 
 
 # --- Giro -----------------------------------------------------------------------------------------
@@ -375,6 +521,9 @@ def giro(ora=None) -> dict:
         _passo("avvisi", spedisci, coda, cfg)
         promemoria_inviati = _passo("promemoria", promemoria, cfg, ora) or 0
         _passo("rapporto mensile", invia_rapporto_mensile, cfg, ora)
+        _passo("escalation", escalation, cfg, ora)
+        _passo("prova mensile", prova_automatica, cfg, ora)
+        _passo("sollecito prova", sollecito_prova, cfg, ora)
         cfg.ultimo_giro = ora
         cfg.durata_giro_ms = int((perf_counter() - inizio) * 1000)
         cfg.controllati_ultimo_giro = len(sorvegliati)
@@ -404,7 +553,8 @@ def _controlli_protetti(s):
 
 
 CAMPI_GIRO = ["ultimo_controllo", "ultimo_esito", "porta_if_index", "esito_in_corso", "giri_esito", "stato", "stato_dal",
-              "preso_in_carico_da", "preso_in_carico_il", "ultimo_promemoria", "ticket"]
+              "preso_in_carico_da", "preso_in_carico_il", "ultimo_promemoria", "ticket", "escalato_il",
+              "immagine_hash", "immagine_hash_dal", "immagine_controllata_il"]
 
 
 def applica(s: SorveglianzaAsset, esiti: dict, ora, cfg=None, *, coda: list | None = None) -> bool:
@@ -417,9 +567,14 @@ def applica(s: SorveglianzaAsset, esiti: dict, ora, cfg=None, *, coda: list | No
     idx = esiti.pop("_if_index", None)
     if idx and idx != s.porta_if_index:
         s.porta_if_index = idx
+    if "errore" not in esiti:
+        valuta_immagine(s, esiti, ora, cfg)
     esito, motivo = verdetto(esiti) if "errore" not in esiti else ("", esiti["errore"])
+    perche = causa(s, esiti) if esito == S.GIU else ""
+    if perche:
+        motivo = f"causa probabile: {perche} · {motivo}"
     s.ultimo_controllo = ora
-    s.ultimo_esito = {**esiti, "esito": esito, "motivo": motivo}
+    s.ultimo_esito = {**esiti, "esito": esito, "motivo": motivo, "causa": perche}
     cambiato = False
     if not esito:
         pass  # nessun controllo valutabile: lo stato resta
@@ -449,7 +604,7 @@ def _cambia(s: SorveglianzaAsset, nuovo: str, motivo: str, esiti: dict, ora, cfg
         aperto.save(update_fields=["fine"])
     s.stato, s.stato_dal, s.esito_in_corso, s.giri_esito = nuovo, ora, "", 0
     # Una caduta nuova o un ripristino ripartono da zero: nessuno se ne occupa ancora, nessun promemoria.
-    s.preso_in_carico_da, s.preso_in_carico_il, s.ultimo_promemoria = "", None, None
+    s.preso_in_carico_da, s.preso_in_carico_il, s.ultimo_promemoria, s.escalato_il = "", None, None, None
     manutenzione = s.in_manutenzione
     dettaglio = {k: v for k, v in esiti.items() if isinstance(v, dict)}
     if nuovo == S.OK:
@@ -467,7 +622,7 @@ def _cambia(s: SorveglianzaAsset, nuovo: str, motivo: str, esiti: dict, ora, cfg
         return
     if not cfg.avvisi_attivi or vecchio == S.NUOVO and nuovo == S.OK:
         return
-    avviso = {"s": s, "nuovo": nuovo, "testo": testo, "esiti": esiti, "evento": evento}
+    avviso = {"s": s, "nuovo": nuovo, "testo": testo, "esiti": esiti, "evento": evento, "causa": (s.ultimo_esito or {}).get("causa", "")}
     if coda is None:
         _spedisci_uno(avviso, cfg)
     else:
@@ -507,16 +662,39 @@ def _righe_controlli(esiti: dict) -> list[str]:
 ETICHETTE_STATO = {"GIU": "NON RAGGIUNGIBILE", "ATTENZIONE": "ATTENZIONE", "OK": "di nuovo raggiungibile"}
 
 
-def _manda(oggetto: str, corpo: str, cfg, *, allegati=None) -> int:
-    """Email ai destinatari e notifica nel portale. Ritorna quanti destinatari email."""
-    from core.email_utils import send_hub_mail
+def link(path: str) -> str:
+    """Indirizzo completo del portale per le email (relativo se non configurato)."""
+    try:
+        from core.accounts.portal_links import portal_link
+
+        return portal_link(path) or path
+    except Exception:  # noqa: BLE001
+        return path
+
+
+def _elenco(testo: str) -> list[str]:
+    return [x.strip() for x in (testo or "").replace(";", ",").replace(chr(10), ",").split(",") if "@" in x]
+
+
+def _manda(oggetto: str, corpo: str, cfg, *, allegati=None, a=None, pulsante: tuple[str, str] | None = None,
+           teams: bool = False) -> int:
+    """Email (ai destinatari o ad ``a``) e notifica nel portale; con ``teams`` anche il flusso Teams impostato.
+    ``pulsante`` = (testo, percorso) aggiunge un pulsante. Ritorna quanti destinatari email."""
+    import html
+
+    from core.email_utils import email_cta, send_hub_mail
     from core.notifiche import invia_notifica_email
 
     url = reverse("contatori:sorveglianza")
-    elenco = destinatari(cfg)
+    elenco = list(a) if a is not None else destinatari(cfg)
+    corpo_html = "".join(f'<p style="margin:0 0 10px;line-height:1.6;">{html.escape(r) or "&nbsp;"}</p>' for r in corpo.split("\n"))
+    if pulsante:
+        corpo_html += email_cta(pulsante[0], link(pulsante[1]))
+        corpo += f"\n\n{pulsante[0]}: {link(pulsante[1])}"
     try:
         if elenco:
-            send_hub_mail(oggetto, corpo, elenco, title=oggetto, email_type="Monitoraggio IT", attachments=allegati)
+            send_hub_mail(oggetto, corpo, elenco, title=oggetto, email_type="Monitoraggio IT", attachments=allegati,
+                          body_html_fragment=corpo_html)
     except Exception:  # noqa: BLE001 - l'evento resta nello storico anche se la posta non parte
         logger.exception("Email della sorveglianza non inviata (%s)", oggetto)
         elenco = []
@@ -525,10 +703,36 @@ def _manda(oggetto: str, corpo: str, cfg, *, allegati=None) -> int:
             invia_notifica_email(email, "it_monitoraggio", oggetto, url)
         except Exception:  # noqa: BLE001
             logger.exception("Notifica della sorveglianza non creata")
+    if teams:
+        manda_teams(oggetto, corpo, cfg, a=elenco)
     return len(elenco)
 
 
-def _avvisa(s: SorveglianzaAsset, nuovo: str, testo: str, esiti: dict, cfg, *, prova: bool = False) -> int:
+def manda_teams(oggetto: str, corpo: str, cfg, *, a=None) -> int:
+    """Messaggio sul flusso Teams di Automazioni (stesso schema dei messaggi di approvazione: un invio per destinatario)."""
+    ep = cfg.teams_endpoint if cfg.teams_endpoint_id else None
+    if ep is None or not ep.is_active or not ep.endpoint_url:
+        return 0
+    from automazioni.services import _http_response_error, _perform_http_request
+
+    pagina = link(reverse("contatori:sorveglianza"))
+    inviati = 0
+    for email in (a if a is not None else destinatari(cfg)):
+        try:
+            risposta = _perform_http_request(method="POST", url=ep.endpoint_url, headers={"Content-Type": "application/json"},
+                                             body={"recipient_email": email, "subject": oggetto[:200], "message": corpo[:3000],
+                                                   "approve_url": pagina, "reject_url": pagina, "approval_id": "", "token": "",
+                                                   "expires_at": "", "facts": []}, timeout_seconds=10)
+            if _http_response_error(risposta, ep.endpoint_url, label="Teams sorveglianza"):
+                raise ValueError(f"HTTP {getattr(risposta, 'status_code', '?')}")
+            inviati += 1
+        except Exception:  # noqa: BLE001 - Teams è un canale in più: l'email è già partita
+            logger.warning("Messaggio Teams della sorveglianza non inviato", exc_info=True)
+    return inviati
+
+
+def _avvisa(s: SorveglianzaAsset, nuovo: str, testo: str, esiti: dict, cfg, *, prova: bool = False,
+            pulsante: tuple[str, str] | None = None) -> int:
     """Avviso di un solo asset. Ritorna quanti destinatari email."""
     oggetto = f"{'[PROVA] ' if prova else ''}Asset critico {ETICHETTE_STATO.get(nuovo, nuovo)}: {s.asset.name}"
     corpo = "\n".join([
@@ -536,9 +740,9 @@ def _avvisa(s: SorveglianzaAsset, nuovo: str, testo: str, esiti: dict, cfg, *, p
         f"Rilevato il {timezone.localtime(timezone.now()):%d/%m/%Y alle %H:%M}", "", "Controlli:", *_righe_controlli(esiti), "",
         *([f"Ticket: {s.ticket.numero_ticket}", ""] if s.ticket_id and s.ticket else []),
         f"Dettaglio, «Me ne occupo» e storico: Contatori IT › Asset critici ({reverse('contatori:sorveglianza')}).",
-        *(["", "Questa è una prova dell'allarme: nessun asset è caduto."] if prova else []),
+        *(["", "Questa è una prova dell'allarme: nessun asset è caduto. Conferma di averla ricevuta con il pulsante."] if prova else []),
     ])
-    return _manda(oggetto, corpo, cfg)
+    return _manda(oggetto, corpo, cfg, teams=True, pulsante=pulsante)
 
 
 def _spedisci_uno(avviso: dict, cfg) -> None:
@@ -551,26 +755,38 @@ def spedisci(coda: list, cfg) -> None:
     """Spedisce gli avvisi del giro: più asset dello stesso switch con lo stesso cambio = una sola email."""
     gruppi: dict[tuple, list] = {}
     for a in coda:
-        chiave = (a["nuovo"], a["s"].switch_id) if a["s"].switch_id else (a["nuovo"], f"solo-{a['s'].pk}")
+        if a.get("causa"):
+            chiave = (a["nuovo"], f"causa-{a['causa']}")
+        elif a["s"].switch_id:
+            chiave = (a["nuovo"], a["s"].switch_id)
+        else:
+            chiave = (a["nuovo"], f"solo-{a['s'].pk}")
         gruppi.setdefault(chiave, []).append(a)
     for (nuovo, _), avvisi in gruppi.items():
         if len(avvisi) == 1:
             _spedisci_uno(avvisi[0], cfg)
             continue
         sw = avvisi[0]["s"].switch
-        oggetto = f"Switch {sw.nome}: {len(avvisi)} asset critici {ETICHETTE_STATO.get(nuovo, nuovo)}"
-        causa = ("Probabile causa comune: lo switch, la sua alimentazione o il collegamento verso di lui."
-                 if nuovo != SorveglianzaAsset.Stato.OK else "Sono tornati raggiungibili insieme.")
-        righe = [f"{len(avvisi)} asset collegati allo switch {sw.nome} ({sw.host}) hanno cambiato stato nello stesso giro.",
-                 causa, ""]
+        comune = avvisi[0].get("causa", "")
+        nome_gruppo = comune[:1].upper() + comune[1:] if comune else f"Switch {sw.nome}"
+        oggetto = f"{nome_gruppo}: {len(avvisi)} asset critici {ETICHETTE_STATO.get(nuovo, nuovo)}"
+        if comune:
+            spiegazione = f"Causa probabile comune: {comune}."
+        elif nuovo != SorveglianzaAsset.Stato.OK:
+            spiegazione = "Probabile causa comune: lo switch, la sua alimentazione o il collegamento verso di lui."
+        else:
+            spiegazione = "Sono tornati raggiungibili insieme."
+        intro = (f"{len(avvisi)} asset critici hanno cambiato stato nello stesso giro." if comune else
+                 f"{len(avvisi)} asset collegati allo switch {sw.nome} ({sw.host}) hanno cambiato stato nello stesso giro.")
+        righe = [intro, spiegazione, ""]
         for a in avvisi:
             s = a["s"]
             righe.append(f"- {_descrizione(s)} · porta {s.porta_switch or '—'} · {a['testo']}")
         righe += ["", f"Dettaglio, «Me ne occupo» e storico: Contatori IT › Asset critici ({reverse('contatori:sorveglianza')})."]
-        n = _manda(oggetto, "\n".join(righe), cfg)
+        n = _manda(oggetto, "\n".join(righe), cfg, teams=True)
         for a in avvisi:
             a["evento"].avvisati = n
-            a["evento"].testo = (a["evento"].testo + f" · avviso unico per lo switch {sw.nome} ({len(avvisi)} asset)")[:500]
+            a["evento"].testo = (a["evento"].testo + f" · avviso unico per {comune or f'lo switch {sw.nome}'} ({len(avvisi)} asset)")[:500]
             a["evento"].save(update_fields=["avvisati", "testo"])
 
 
@@ -724,19 +940,104 @@ def _evento_soc(s: SorveglianzaAsset, nuovo: str, testo: str, esiti: dict, *, pr
 # --- Prova, manutenzione, guardia -----------------------------------------------------------------
 
 def prova_allarme(utente: str, s: SorveglianzaAsset | None = None) -> EventoSorveglianza:
-    """Fa partire un avviso di prova lungo tutta la catena (email, notifica, SOC) e lo registra."""
+    """Avviso di prova lungo tutta la catena (email con «Ho ricevuto», notifica, Teams, SOC), registrato nello storico."""
     cfg = impostazioni()
     s = s or SorveglianzaAsset.objects.select_related("asset").order_by("pk").first()
-    esiti = esegui_controlli(s) if s else {}
+    if utente == "automatica":   # dentro il giro: niente controlli in più, vale l'ultimo esito
+        esiti = {k: v for k, v in (s.ultimo_esito or {}).items() if isinstance(v, (dict, list))} if s else {}
+    else:
+        esiti = esegui_controlli(s) if s else {}
+    ora = timezone.now()
+    evento = EventoSorveglianza.objects.create(sorveglianza=s, tipo=EventoSorveglianza.Tipo.PROVA, inizio=ora, fine=ora,
+                                               testo="prova dell'allarme", utente=utente,
+                                               dettaglio={k: v for k, v in esiti.items() if isinstance(v, dict)})
     avvisati = 0
     if s is not None:
-        avvisati = _avvisa(s, SorveglianzaAsset.Stato.GIU, "prova dell'allarme", esiti, cfg, prova=True)
+        avvisati = _avvisa(s, SorveglianzaAsset.Stato.GIU, "prova dell'allarme", esiti, cfg, prova=True,
+                           pulsante=("Ho ricevuto la prova", reverse("contatori:sorveglianza_conferma", args=[evento.pk])))
         _evento_soc(s, SorveglianzaAsset.Stato.GIU, "prova dell'allarme", esiti, prova=True, utente=utente)
-    ora = timezone.now()
-    return EventoSorveglianza.objects.create(sorveglianza=s, tipo=EventoSorveglianza.Tipo.PROVA, inizio=ora, fine=ora,
-                                             testo=f"prova dell'allarme: email a {avvisati} destinatar{'io' if avvisati == 1 else 'i'}, notifica e SOC",
-                                             utente=utente, avvisati=avvisati,
-                                             dettaglio={k: v for k, v in esiti.items() if isinstance(v, dict)})
+    evento.avvisati = avvisati
+    evento.testo = (f"prova dell'allarme: email a {avvisati} destinatar{'io' if avvisati == 1 else 'i'}, notifica e SOC; "
+                    "in attesa di conferma")
+    evento.save(update_fields=["avvisati", "testo"])
+    return evento
+
+
+def conferma_prova(evento: EventoSorveglianza, utente: str) -> bool:
+    """«Ho ricevuto la prova»: aggiunge chi conferma. False se l'aveva già confermata."""
+    gia = [x.strip() for x in (evento.confermata_da or "").split(",") if x.strip()]
+    if utente in gia:
+        return False
+    evento.confermata_da = ", ".join([*gia, utente])[:300]
+    evento.confermata_il = evento.confermata_il or timezone.now()
+    evento.testo = evento.testo.replace("in attesa di conferma", "confermata")[:500]
+    evento.save(update_fields=["confermata_da", "confermata_il", "testo"])
+    return True
+
+
+def ultima_prova():
+    return EventoSorveglianza.objects.filter(tipo=EventoSorveglianza.Tipo.PROVA).order_by("-inizio").first()
+
+
+def prova_automatica(cfg, ora) -> EventoSorveglianza | None:
+    """Il primo giorno feriale del mese dalle 9 (o dopo, se il server era spento): prova con richiesta di conferma."""
+    if not cfg.prova_mensile or not SorveglianzaAsset.objects.filter(attivo=True).exists():
+        return None
+    locale = timezone.localtime(ora)
+    if locale.weekday() >= 5 or locale.hour < 9:
+        return None
+    inizio_mese = locale.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    if not destinatari(cfg) or not SorveglianzaAsset.objects.filter(attivo=True, creato_il__lt=inizio_mese).exists():
+        return None   # la prima prova automatica è il mese dopo la messa in funzione
+    if EventoSorveglianza.objects.filter(tipo=EventoSorveglianza.Tipo.PROVA, inizio__gte=inizio_mese, utente="automatica").exists():
+        return None
+    return prova_allarme("automatica")
+
+
+def sollecito_prova(cfg, ora) -> int:
+    """Prove non confermate da ``prova_sollecito_ore``: avviso a destinatari e secondo livello (una volta per prova)."""
+    limite = ora - timedelta(hours=cfg.prova_sollecito_ore or 24)
+    aperte = [e for e in EventoSorveglianza.objects.filter(tipo=EventoSorveglianza.Tipo.PROVA, confermata_il=None,
+                                                           inizio__lte=limite, inizio__gte=ora - timedelta(days=31))
+              if not (e.dettaglio or {}).get("sollecitata")]
+    for e in aperte:
+        a = list(dict.fromkeys(destinatari(cfg) + _elenco(cfg.escalation_destinatari)))
+        n = _manda("Prova dell'allarme NON confermata",
+                   f"La prova dell'allarme del {timezone.localtime(e.inizio):%d/%m/%Y alle %H:%M} non è stata confermata da nessuno "
+                   f"in {cfg.prova_sollecito_ore} ore: gli avvisi potrebbero non arrivare (posta, filtri, destinatari sbagliati). "
+                   "Controlla i destinatari in Contatori IT › Asset critici e rifai la prova.", cfg, a=a,
+                   pulsante=("Apri Asset critici", reverse("contatori:sorveglianza")))
+        e.dettaglio = {**(e.dettaglio or {}), "sollecitata": ora.isoformat()}
+        e.save(update_fields=["dettaglio"])
+        EventoSorveglianza.objects.create(tipo=EventoSorveglianza.Tipo.SOLLECITO, inizio=ora, avvisati=n,
+                                          testo=f"prova del {timezone.localtime(e.inizio):%d/%m %H:%M} non confermata: avvisati destinatari e secondo livello")
+    return len(aperte)
+
+
+def escalation(cfg, ora) -> int:
+    """Cadute senza «Me ne occupo» da ``escalation_minuti``: email (e Teams) al secondo livello, una volta per caduta."""
+    a = _elenco(cfg.escalation_destinatari)
+    if not cfg.avvisi_attivi or not cfg.escalation_minuti or not a:
+        return 0
+    limite = ora - timedelta(minutes=cfg.escalation_minuti)
+    dovuti = [s for s in SorveglianzaAsset.objects.filter(attivo=True, stato=SorveglianzaAsset.Stato.GIU, preso_in_carico_il=None,
+                                                         escalato_il=None, stato_dal__lte=limite).select_related("asset", "ticket")
+              if not s.in_manutenzione]
+    if not dovuti:
+        return 0
+    righe = [f"Nessuno ha preso in carico queste cadute da più di {cfg.escalation_minuti} minuti:", ""]
+    for s in dovuti:
+        righe.append(f"- {_descrizione(s)} · giù da {_durata(s.stato_dal or ora, ora)} · {(s.ultimo_esito or {}).get('motivo', '')}"
+                     f"{f' · ticket {s.ticket.numero_ticket}' if s.ticket_id and s.ticket else ''}")
+    oggetto = (f"ESCALATION · asset critico non raggiungibile: {dovuti[0].asset.name}" if len(dovuti) == 1
+               else f"ESCALATION · {len(dovuti)} asset critici non raggiungibili")
+    n = _manda(oggetto, "\n".join(righe), cfg, a=a, teams=True, pulsante=("Apri Asset critici", reverse("contatori:sorveglianza")))
+    for s in dovuti:
+        s.escalato_il = ora
+        s.save(update_fields=["escalato_il"])
+        EventoSorveglianza.objects.create(sorveglianza=s, tipo=EventoSorveglianza.Tipo.ESCALATION, inizio=ora, avvisati=n,
+                                          testo=f"nessuna presa in carico in {cfg.escalation_minuti} minuti: avvisato il secondo livello")
+    return len(dovuti)
 
 
 def stato_guardia(cfg=None, ora=None) -> dict:
@@ -1055,11 +1356,88 @@ def semaforo() -> list[dict]:
         else:
             colore, testo = "grigio", "Da verificare"
         a = s.asset
-        out.append({"nome": a.name, "dove": a.assignment_location or a.reparto or "", "colore": colore, "testo": testo,
+        out.append({"asset_id": a.pk, "nome": a.name, "dove": a.assignment_location or a.reparto or "", "colore": colore, "testo": testo,
                     "dal": s.stato_dal if colore in ("rosso", "giallo") else None,
                     "preso": s.preso_in_carico_da if colore == "rosso" else ""})
     ordine = {"rosso": 0, "giallo": 1, "grigio": 2, "verde": 3}
     out.sort(key=lambda v: (ordine[v["colore"]], v["nome"].lower()))
+    return out
+
+
+def storico_barre(sorvegliati, giorni: int = 30, ora=None) -> dict[int, dict]:
+    """Per ogni sorvegliato: ``giorni`` (colore e minuti giù per giorno, il più vecchio prima) e ``ore`` (giorni × 24,
+    minuti giù per ora) dalle cadute registrate, con una sola query."""
+    ora = ora or timezone.now()
+    oggi = timezone.localtime(ora).replace(hour=0, minute=0, second=0, microsecond=0)
+    da = oggi - timedelta(days=giorni - 1)
+    ids = [s.pk for s in sorvegliati]
+    cadute: dict[int, list] = {}
+    for e in EventoSorveglianza.objects.filter(sorveglianza_id__in=ids, tipo=EventoSorveglianza.Tipo.GIU, inizio__lt=ora).filter(
+            Q(fine__isnull=True) | Q(fine__gt=da)).only("sorveglianza_id", "inizio", "fine"):
+        cadute.setdefault(e.sorveglianza_id, []).append((max(e.inizio, da), min(e.fine or ora, ora)))
+    out = {}
+    for s in sorvegliati:
+        ore = [[0] * 24 for _ in range(giorni)]
+        for inizio, fine in cadute.get(s.pk, []):
+            cur = inizio
+            while cur < fine:
+                locale = timezone.localtime(cur)
+                fine_ora = locale.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+                pezzo = min(fine, fine_ora)
+                g = (locale.date() - da.date()).days
+                if 0 <= g < giorni:
+                    ore[g][locale.hour] += int((pezzo - cur).total_seconds() // 60)
+                cur = pezzo
+        prima = timezone.localtime(s.creato_il).date() if s.creato_il else da.date()
+        righe = []
+        for g in range(giorni):
+            giorno = (da + timedelta(days=g)).date()
+            minuti = min(1440, sum(ore[g]))
+            if giorno < prima:
+                colore = "vuoto"
+            elif minuti == 0:
+                colore = "verde"
+            elif minuti < 60:
+                colore = "giallo"
+            else:
+                colore = "rosso"
+            righe.append({"giorno": giorno, "minuti": minuti, "colore": colore,
+                          "ore": [{"ora": h, "minuti": min(60, m), "colore": "vuoto" if giorno < prima else
+                                   ("verde" if m == 0 else ("giallo" if m < 15 else "rosso"))} for h, m in enumerate(ore[g])]})
+        out[s.pk] = {"giorni": righe, "cadute": len(cadute.get(s.pk, []))}
+    return out
+
+
+def ha_mappa() -> bool:
+    from assets.models import PlantLayoutMarker
+
+    return PlantLayoutMarker.objects.filter(layout__is_active=True, is_visible=True,
+                                            asset_id__in=SorveglianzaAsset.objects.filter(attivo=True).values("asset_id")).exists()
+
+
+def mappa() -> list[dict]:
+    """Planimetrie attive con gli asset sorvegliati collocati, colorati come nel Semaforo (per ``json_script``)."""
+    from assets.models import PlantLayout
+    from assets.services.plant_layout_image import marker_is_unplaced
+
+    colori = {v["asset_id"]: v for v in semaforo()}
+    if not colori:
+        return []
+    out = []
+    for layout in PlantLayout.objects.filter(is_active=True, markers__asset_id__in=list(colori)).distinct().order_by("category", "name"):
+        if not layout.image:
+            continue
+        punti = []
+        for m in layout.markers.filter(asset_id__in=list(colori), is_visible=True).order_by("sort_order", "pk"):
+            if marker_is_unplaced(m):
+                continue
+            v = colori[m.asset_id]
+            punti.append({"x": float(m.x_percent), "y": float(m.y_percent), "nome": v["nome"], "colore": v["colore"],
+                          "testo": v["testo"], "dove": v["dove"]})
+        if punti:
+            out.append({"id": layout.pk, "nome": layout.name, "immagine": layout.image.url, "punti": punti,
+                        "rossi": sum(1 for p in punti if p["colore"] == "rosso")})
+    out.sort(key=lambda l: -l["rossi"])
     return out
 
 

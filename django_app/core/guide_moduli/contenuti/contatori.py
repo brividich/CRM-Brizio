@@ -84,8 +84,10 @@ GUIDA = {
                     "Quando arriva un avviso: «Me ne occupo» sulla riga ferma gli avvisi ripetuti e lo dice agli altri; «Modifica» › "
                     "«Apri ticket» apre il ticket IT già compilato.",
                 ]),
-                ("nota", "Ogni 2 minuti: ping, porta TCP, SNMP, porta dello switch e un eventuale controllo SNMP in più (es. "
-                         "registrazione NVR). Dopo 3 giri di fila andati male (circa 6 minuti) partono email (una sola per più asset "
+                ("nota", "Ogni 2 minuti: ping, porta TCP, SNMP, porta dello switch e, se indicati, controlli SNMP in più (dischi, "
+                         "giorni di archivio dell'NVR), immagine ferma o nera della telecamera e UPS a batteria (causa «mancanza "
+                         "corrente»). Senza «Me ne occupo» entro 30 minuti l'avviso va al secondo livello, anche su Teams; il primo "
+                         "giorno feriale del mese parte la prova dell'allarme da confermare con «Ho ricevuto». Dopo 3 giri di fila andati male (circa 6 minuti) partono email (una sola per più asset "
                          "dello stesso switch), notifica e alert SOC, a qualsiasi ora; senza presa in carico l'avviso si ripete ogni 4 ore. "
                          "Al ritorno l'alert si chiude da solo e l'eventuale ticket passa a «Risolto». Il primo del mese arriva il "
                          "rapporto PDF; reception e sicurezza vedono il «Semaforo asset critici»."),
@@ -161,7 +163,11 @@ GUIDA = {
                     "Utilità di pianificazione di Windows, ogni 10 minuti, con l'utente del servizio: "
                     "python django_app\\manage.py sorveglianza_guardia — avvisa se i giri si fermano anche quando il qcluster è spento.",
                     "In «Asset critici» → «Impostazioni»: destinatari, giri prima dell'avviso, ripetizione, ticket automatico, "
-                    "tipi proposti, nuovi asset in automatico, rapporto mensile; poi «Prova l'allarme».",
+                    "tipi proposti, nuovi asset in automatico, rapporto mensile, secondo livello e minuti dell'escalation, flusso "
+                    "Teams (da Automazioni), fotogrammi, prova mensile; poi «Prova l'allarme».",
+                    "Per l'immagine delle telecamere: in «Modifica» l'indirizzo del fotogramma JPEG (dal manuale della telecamera) con "
+                    "un utente di sola visione; il server del portale deve raggiungere la telecamera in HTTP.",
+                    "Monitor in reception: apri «Semaforo» › «Modalità monitor», poi «Schermo intero» e «Attiva il suono».",
                     "Reception e sicurezza: assegna il permesso «Contatori - Semaforo asset critici» (voce di menu «Semaforo asset "
                     "critici», sola lettura, senza IP). All'installazione lo ricevono solo i ruoli che hanno già la consultazione di Contatori.",
                 ]),
@@ -171,6 +177,22 @@ GUIDA = {
         },
     ],
     "problemi": [
+        {
+            "sintomo": "Una telecamera è in «Attenzione» con «immagine ferma» ma sembra funzionare",
+            "perche": "il fotogramma è identico da più del tempo impostato: telecamera bloccata, oppure inquadra una scena davvero immobile (es. di notte con poca luce).",
+            "fare": [
+                "Apri la telecamera e guarda se l'orologio sull'immagine avanza: se è fermo, riavviala.",
+                "Se la scena è immobile per natura, alza Impostazioni › «Immagine ferma dopo» o togli l'indirizzo del fotogramma.",
+            ],
+        },
+        {
+            "sintomo": "La prova dell'allarme risulta «non confermata»",
+            "perche": "nessuno ha premuto «Ho ricevuto la prova» nell'email: l'email non è arrivata, è finita nella posta indesiderata o nessuno l'ha letta.",
+            "fare": [
+                "Controlla i destinatari in Impostazioni e la posta indesiderata, poi rifai «Prova l'allarme».",
+                "Chi riceve l'email deve avere il permesso «Contatori - Semaforo asset critici» per aprire la pagina di conferma.",
+            ],
+        },
         {
             "sintomo": "Una telecamera è spenta ma non è arrivato nessun avviso",
             "perche": "solo gli asset in «Asset critici» sono sorvegliati; senza IP né porta dello switch non si possono controllare, e in manutenzione gli avvisi tacciono.",

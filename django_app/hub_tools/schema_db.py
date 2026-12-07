@@ -56,7 +56,7 @@ APP_INFO: dict[str, tuple[str, str, str]] = {
     "anomalie": ("Operations", "#eab308", "Anomalie per OP e seriali"),
     "gestione_carichi_macchina": ("Operations", "#0891b2", "Pianificazione carichi macchina"),
     "checklist_operativa": ("Operations", "#0d9488", "Checklist di chiusura aziendale"),
-    "contatori": ("Operations", "#7c3aed", "Contatori IT: MFC e monitor SNMP; porte di firewall e switch descritte a mano per la topologia (contatori_portaapparato); sorveglianza degli asset critici con controlli incrociati, presa in carico, ticket della caduta, rapporto mensile e storico delle cadute (contatori_sorveglianzaasset, contatori_eventosorveglianza, contatori_impostazionisorveglianza; collegamento a tickets_ticket)"),
+    "contatori": ("Operations", "#7c3aed", "Contatori IT: MFC e monitor SNMP; porte di firewall e switch descritte a mano per la topologia (contatori_portaapparato); sorveglianza degli asset critici con controlli incrociati, presa in carico, ticket della caduta, rapporto mensile e storico delle cadute (contatori_sorveglianzaasset, contatori_eventosorveglianza, contatori_impostazionisorveglianza, contatori_controllosnmp; collegamento a tickets_ticket e al flusso Teams di automazioni)"),
     "planimetria": ("Operations", "#a3a3a3", "Ponte verso le planimetrie di assets"),
     "diario_preposto": ("Sicurezza sul lavoro", "#ef4444", "Diario del preposto e ispezioni"),
     "rilevazione_incidenti": ("Sicurezza sul lavoro", "#f43f5e", "Incidenti, near miss, situazioni pericolose"),
@@ -364,6 +364,13 @@ CONNESSIONI_ESTERNE: list[dict] = [
         "chi": "Contatori MFC e SNMP; asset collegati; Security Center (firmware e vulnerabilità).",
         "config": "Community o utenti SNMPv3 nel catalogo cifrato del modulo Contatori",
         "controllo": "Codici di errore SNMP-001…008 nella scheda dell'apparato.",
+    },
+    {
+        "nome": "Telecamere IP (fotogramma per gli asset critici)",
+        "cosa": "Ogni N minuti la sorveglianza degli asset critici scarica in HTTP un fotogramma JPEG dalle telecamere che hanno l'indirizzo indicato e ne calcola impronta e luminosità (immagine ferma o nera). L'immagine non si salva.",
+        "chi": "Contatori IT › Asset critici (controllo «Immagine»).",
+        "config": "Per asset: indirizzo del fotogramma, utente e password (cifrata in contatori_sorveglianzaasset.snapshot_password); frequenza e soglia in Impostazioni della pagina. Il server del portale (qcluster) deve raggiungere la telecamera in HTTP.",
+        "controllo": "Controllo «Immagine» sulla riga: «fotogramma non scaricato (…)» se la telecamera non risponde o le credenziali sono sbagliate.",
     },
     {
         "nome": "Server AI (Ollama e indice)",
