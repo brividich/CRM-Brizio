@@ -9,6 +9,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC › scheda PC: finestra «Conferma la sostituzione» ridisegnata
+
+- `security/templates/security/partials/pc_sostituzione.html`, `static/security/pc-scheda.css` (classi `pcs-sd-*`, `pcs-choice`, `pcs-btn-ghost`): intestazione scura con nome del PC e seriali vecchio → nuovo, tre passi numerati (Com'è avvenuta, PC nuovo, PC vecchio), scelte a schede, etichetta «Dato certo» verde o «Stima» arancione, dotazione minima a tessere colorate, «Cosa cambia» richiudibile. `security/views_work.py`: `sost_tipo_certo`, `sost_tipo_etichetta`, `sost_tipo_motivo_testo`. Stessi campi e stesse azioni.
 ### Asset critici: dodici miglioramenti alla sorveglianza
 - `contatori/sorveglianza.py`, `contatori/views_sorveglianza.py`, `contatori/urls.py`, `contatori/templates/contatori/sorveglianza.html`: switch e porta salvati in «Modifica» anche nel punto rete della scheda asset; suggerimento «Dal punto rete / Dal tabella MAC … Usa» sotto il nome; in aggiunta, senza punto rete, porta dalla tabella MAC degli switch; sezione «Switch non nel Monitor SNMP» con «Aggiungi al Monitor» (bozza da verificare) che collega i sorvegliati; controllo SNMP in più per asset (OID + valore atteso, es. registrazione NVR: diverso = «Attenzione»).
 - Avvisi: una sola email per più asset dello stesso switch caduti nello stesso giro; avviso ripetuto ogni 4 ore (impostabile, 0 = mai) finché nessuno preme «Me ne occupo»; «Me ne occupo» avvisa gli altri e si azzera al ripristino; ticket IT della caduta («Apri ticket» o automatico da Impostazioni) che passa a «Risolto» da solo al ripristino.
