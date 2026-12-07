@@ -56,11 +56,12 @@ ETICHETTE = {
     **CAMPI_ASSET,
     **{f"endpoint.{k}": v for k, v in CAMPI_ENDPOINT.items()},
     CAMPO_ENDPOINT_PRESENZA: "Punto rete",
+    "rete.posizione": "Posizione in rete (switch e porta)",
 }
 GRUPPI = {
     "stato": ["status"],
     "assegnazione": ["reparto", "assigned_legacy_user_id", "assignment_to", "assignment_reparto", "assignment_location"],
-    "rete": [CAMPO_ENDPOINT_PRESENZA, "switch_prefisso_porte", "rack__codice", "switch_membro"] + [f"endpoint.{k}" for k in CAMPI_ENDPOINT],
+    "rete": [CAMPO_ENDPOINT_PRESENZA, "rete.posizione", "switch_prefisso_porte", "rack__codice", "switch_membro"] + [f"endpoint.{k}" for k in CAMPI_ENDPOINT],
 }
 
 

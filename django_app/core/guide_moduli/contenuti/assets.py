@@ -98,6 +98,10 @@ GUIDA = {
                       "Per collegarlo alle sue porte scegli il «Rack», scrivi il «Membro dello stack» (2 per le porte A0.2.x; vuoto se "
                       "nel rack c'è un solo switch) e premi «Salva collocazione»: le porte senza switch indicato, anche quelle censite dopo, "
                       "vanno allo switch giusto. Il «Prefisso porte proprio» serve solo se diverso da quello del rack."),
+                ("p", "Il riquadro «In rete» mostra cosa vedono gli switch: stato, porta adesso, «Di solito» (porta della sorveglianza "
+                      "o la più vista in 2 settimane), VLAN vista e dichiarata, presenza 7 giorni per macchine e telecamere (per PC e "
+                      "portatili solo a chi vede il SOC) e gli spostamenti confermati da due letture (tenuti 2 anni, anche nello storico). "
+                      "«Collega MAC» compare quando la tabella ARP degli switch vede l'IP di un punto rete senza MAC."),
             ],
         },
         {

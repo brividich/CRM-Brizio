@@ -19,7 +19,7 @@
 {% endblock %}
 
 {% block assets_shell_content %}
-{% if it_presentation or switch_mappa or it_monitoring %}<link rel="stylesheet" href="{% static 'assets/asset-it.css' %}">{% endif %}
+{% if it_presentation or switch_mappa or it_monitoring or in_rete %}<link rel="stylesheet" href="{% static 'assets/asset-it.css' %}">{% endif %}
 <link rel="stylesheet" href="{% static 'assets/css/pagine/asset_detail-3.css' %}?v=20261117">
 <section class="af-page{% if it_presentation %} af-it-page{% endif %}">
   <div class="af-header">
@@ -165,6 +165,7 @@
   {% if it_presentation %}{% include "assets/partials/it_overview.html" %}{% elif switch_mappa %}
   <section class="af-card af-span-full" data-af-tab="Tecnica e rete"><div class="af-card-head"><div><div class="af-card-kicker">DATI DI INVENTARIO</div><h2 class="af-card-title">Rete</h2></div></div><div class="af-it-body">{% include "assets/partials/rete_switch_mappa.html" %}</div></section>
   {% endif %}
+  {% if in_rete %}{% include "assets/partials/rete_in_rete.html" %}{% endif %}
   {% if asset_status_band %}
     <section class="af-statusband" data-af-tab="Panoramica">
       {% with c=asset_status_band.coverage %}

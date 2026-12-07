@@ -30,6 +30,7 @@ Q_FDB_PORT = "1.3.6.1.2.1.17.7.1.2.2.1.2"
 FDB_PORT = "1.3.6.1.2.1.17.4.3.1.2"
 BASE_PORT_IFINDEX = "1.3.6.1.2.1.17.1.4.1.2"
 IF_NAME = "1.3.6.1.2.1.31.1.1.1.1"
+ARP_MAC = "1.3.6.1.2.1.4.22.1.2"  # ipNetToMediaPhysAddress: IP → MAC visti dallo switch (tabella ARP)
 MAX_RIGHE = 20_000
 MAX_DURATA = 60.0
 PORTA_ACCESSO_MAX = 3
@@ -64,7 +65,7 @@ def _testo(record):
 
 
 _NOMI_COLONNE = {Q_FDB_PORT: "tabella MAC (Q-BRIDGE)", FDB_PORT: "tabella MAC (BRIDGE)",
-                 BASE_PORT_IFINDEX: "porte del bridge", IF_NAME: "nomi delle porte"}
+                 BASE_PORT_IFINDEX: "porte del bridge", IF_NAME: "nomi delle porte", ARP_MAC: "tabella ARP"}
 
 
 def _walk(host, credenziali, radice, *, port, timeout, versione, scadenza=None):
@@ -148,6 +149,39 @@ def leggi_switch(dispositivo, cfg=None, scadenza=None) -> int:
     return salva(dispositivo, righe)
 
 
+def arp_da_record(records) -> dict[str, str]:
+    """{mac: ip} dalla tabella ARP (indice = ifIndex.a.b.c.d, valore = MAC); niente multicast né MAC vuoti."""
+    from .snmp_capture import to_bytes
+
+    out = {}
+    for r in records:
+        idx = _indice(r.oid, ARP_MAC)
+        dati = to_bytes(r)
+        if len(idx) < 5 or not dati or len(dati) != 6 or any(o > 255 for o in idx[-4:]):
+            continue
+        if dati == bytes(6) or dati[0] & 1:
+            continue
+        out[":".join(f"{b:02x}" for b in dati)] = ".".join(str(o) for o in idx[-4:])
+    return out
+
+
+def leggi_arp(dispositivo, cfg=None, scadenza=None) -> dict[str, str]:
+    """Tabella ARP dello switch (solo gli switch che instradano ne hanno una utile). Facoltativa: se non risponde
+    o non arriva in fondo resta vuota e la lettura della tabella MAC vale comunque."""
+    from .services import _community_snmp, _parametri_snmp
+    from .snmp import costruisci_credenziali
+
+    cfg = cfg or ImpostazioniSNMP.get_solo()
+    porta, timeout, versione = _parametri_snmp(dispositivo, cfg)
+    cred = costruisci_credenziali(_community_snmp(dispositivo, cfg), versione)
+    try:
+        return arp_da_record(_walk(dispositivo.host, cred, ARP_MAC, port=porta, timeout=timeout, versione=versione,
+                                   scadenza=scadenza))
+    except Exception as exc:  # noqa: BLE001 - la tabella ARP è un di più
+        logger.info("Tabella ARP %s non letta (%s)", dispositivo.host, type(exc).__name__)
+        return {}
+
+
 def run() -> dict:
     """Schedule ``contatori_tabella_mac`` (ogni 15 minuti in orario di lavoro): tutti gli switch («Rete») attivi e
     raggiungibili, poi la memoria dei MAC per SOC › Rete e VPN (``assets.services.rete_presenze``).
@@ -161,6 +195,7 @@ def run() -> dict:
         pass
     cfg = ImpostazioniSNMP.get_solo()
     out = {"switch": 0, "mac": 0, "errori": [], "parziali": [], "rimandati": []}
+    arp: dict[str, str] = {}
     fine_giro = monotonic() + BUDGET_GIRO_SECONDI
     # Prima gli switch mai letti o letti da più tempo: chi resta fuori dal budget passa avanti al giro dopo.
     switch = (DispositivoSNMP.objects.filter(attivo=True, categoria=DispositivoSNMP.Categoria.RETE)
@@ -183,11 +218,14 @@ def run() -> dict:
             continue
         out["switch"] += 1
         out["mac"] += n
+        if n and fine_giro - monotonic() >= MINIMO_PER_SWITCH_SECONDI:
+            arp.update(leggi_arp(disp, cfg, scadenza=fine_giro))
     if out["switch"]:
         try:
             from assets.services.rete_presenze import aggiorna
 
-            out["presenze"] = aggiorna()
+            out["arp"] = len(arp)
+            out["presenze"] = aggiorna(arp=arp)
         except Exception as exc:  # noqa: BLE001 - la tabella MAC resta salvata anche se la memoria non si aggiorna
             logger.warning("Tabella MAC: memoria dei MAC non aggiornata (%s)", type(exc).__name__)
             out["errori"].append(f"Memoria dei MAC non aggiornata ({type(exc).__name__}).")

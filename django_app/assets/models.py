@@ -5149,6 +5149,7 @@ class AssetFieldHistory(models.Model):
     FONTE_API = "api"
     FONTE_JOB = "job"
     FONTE_BASELINE = "baseline"
+    FONTE_RETE = "rete"
     FONTE_CHOICES = [
         (FONTE_FORM, "Utente (scheda)"),
         (FONTE_BULK, "Modifica in blocco"),
@@ -5157,6 +5158,7 @@ class AssetFieldHistory(models.Model):
         (FONTE_API, "Integrazione"),
         (FONTE_JOB, "Job automatico"),
         (FONTE_BASELINE, "Stato iniziale"),
+        (FONTE_RETE, "Rilevato in rete"),
     ]
 
     asset = models.ForeignKey(Asset, on_delete=models.CASCADE, related_name="field_history")
@@ -5978,6 +5980,14 @@ class MacRete(models.Model):
     # Segnalazioni SOC già mandate (una per situazione): VLAN fuori posto e stesso MAC su due porte.
     fuori_vlan_segnalato = models.CharField(max_length=40, blank=True, default="")
     doppio_segnalato_il = models.DateTimeField(null=True, blank=True)
+    # IP letto dalla tabella ARP degli switch (IP fissi di macchine e telecamere, che il DHCP non conosce).
+    ip_arp = models.CharField(max_length=45, blank=True, default="", db_index=True)
+    ip_arp_il = models.DateTimeField(null=True, blank=True)
+    # Cambio di porta in attesa della seconda lettura: diventa uno spostamento solo se confermato
+    # (un PC che passa avanti e indietro fra dock e presa non fa rumore).
+    cambio_da = models.CharField(max_length=230, blank=True, default="")
+    cambio_da_vlan = models.PositiveIntegerField(null=True, blank=True)
+    cambio_il = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-prima_vista"]
@@ -6027,6 +6037,37 @@ class LetturaRete(models.Model):
 
     def __str__(self) -> str:
         return f"{self.quando:%d/%m %H:%M} · {self.collegati}"
+
+
+class SpostamentoRete(models.Model):
+    """Uno spostamento visto dagli switch: il MAC è passato da una porta a un'altra (confermato da due letture).
+
+    Scritto da ``rete_presenze.aggiorna``; tenuto ``GIORNI_SPOSTAMENTI`` (2 anni). ``asset`` = asset del MAC
+    al momento dello spostamento (resta anche se poi il MAC cambia asset).
+    """
+
+    TIPO_SPOSTATO = "spostato"
+    TIPO_RICOMPARSO = "ricomparso"
+    TIPO_CHOICES = [(TIPO_SPOSTATO, "Spostato"), (TIPO_RICOMPARSO, "Ricomparso altrove")]
+
+    mac = models.CharField(max_length=17, db_index=True)
+    asset = models.ForeignKey(Asset, on_delete=models.SET_NULL, null=True, blank=True, related_name="spostamenti_rete")
+    tipo = models.CharField(max_length=12, choices=TIPO_CHOICES, default=TIPO_SPOSTATO)
+    da = models.CharField(max_length=230, blank=True, default="")
+    a = models.CharField(max_length=230, blank=True, default="")
+    vlan_da = models.PositiveIntegerField(null=True, blank=True)
+    vlan_a = models.PositiveIntegerField(null=True, blank=True)
+    visto_il = models.DateTimeField(help_text="Prima lettura nel posto nuovo.")
+    confermato_il = models.DateTimeField(db_index=True)
+
+    class Meta:
+        ordering = ["-confermato_il"]
+        indexes = [models.Index(fields=["asset", "confermato_il"], name="assets_spost_asset_quando")]
+        verbose_name = "Spostamento in rete"
+        verbose_name_plural = "Spostamenti in rete"
+
+    def __str__(self) -> str:
+        return f"{self.mac} {self.da} → {self.a}"
 
 
 class RackRete(models.Model):

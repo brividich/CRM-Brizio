@@ -1647,6 +1647,16 @@ def asset_detail(request: HttpRequest, id: int | None = None) -> HttpResponse:
     can_edit_asset = _can_edit_asset(request, asset.id)
     rete_ctx = rete_context(request, asset, can_edit=can_edit_asset) if it_presentation is not None else {}
     switch_mappa = switch_context(request, asset, can_edit=can_edit_asset)
+    in_rete = None
+    try:
+        from ..services import rete_presenze as _rp
+
+        if _rp.vede_rete_asset(request.user, asset):
+            in_rete = _rp.rete_asset(asset)
+    except Exception:  # noqa: BLE001 - il riquadro rete non deve mai rompere la scheda
+        import logging
+
+        logging.getLogger(__name__).warning("Riquadro «In rete» non calcolato per l'asset %s", asset.pk, exc_info=True)
     return render(
         request,
         "assets/pages/asset_detail.html",
@@ -1680,6 +1690,8 @@ def asset_detail(request: HttpRequest, id: int | None = None) -> HttpResponse:
             "it_presentation": it_presentation,
             **rete_ctx,
             "switch_mappa": switch_mappa,
+            "in_rete": in_rete,
+            "rete_can_edit": can_edit_asset,
             "processi_qualificati_asset": _processi_qualificati(asset),
             "abilitati_asset": _abilitati(asset),
             "operatori_abilitati": _operatori_abilitati(request, asset),

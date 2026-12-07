@@ -220,3 +220,32 @@ def asset_rete_prefisso(request: HttpRequest, id: int) -> HttpResponse:
         else:
             messages.success(request, "Collocazione dello switch tolta.")
     return torna
+
+
+@login_required
+@require_POST
+def asset_rete_collega_mac(request: HttpRequest, id: int) -> HttpResponse:
+    """«Collega MAC»: scrive sul punto rete il MAC che la tabella ARP degli switch vede con il suo IP.
+
+    Ricontrolla la proposta al momento (l'IP può essere passato a un altro dispositivo) e lascia traccia nello storico.
+    """
+    from core.audit import log_action
+
+    from .services.rete_presenze import proposte_mac
+
+    asset = get_object_or_404(Asset, pk=id)
+    if not _can_edit(request, asset):
+        return HttpResponseForbidden("Non hai il permesso di modificare questo asset.")
+    endpoint_id, mac = request.POST.get("endpoint", ""), (request.POST.get("mac") or "").lower()
+    proposta = next((p for p in proposte_mac(asset) if str(p["endpoint"].pk) == endpoint_id and p["mac"] == mac), None)
+    if proposta is None:
+        messages.error(request, "Proposta non più valida: l'IP non è più visto con quel MAC. Ricarica la pagina.")
+        return redirect("assets:asset_view", id=asset.id)
+    ep = proposta["endpoint"]
+    with storico_asset.traccia([asset.id], fonte=AssetFieldHistory.FONTE_FORM, utente=request.user,
+                               dettaglio="MAC collegato dalla tabella ARP degli switch"):
+        ep.mac = mac
+        ep.save(update_fields=["mac"])
+    log_action(request, "asset_rete_mac_collegato", "assets", {"asset": asset.id, "endpoint": ep.pk, "ip": ep.ip})
+    messages.success(request, f"MAC {mac} collegato a «{ep.endpoint_name or ep.ip}». Da ora l'asset si vede negli switch.")
+    return redirect(f"{reverse('assets:asset_view', args=[asset.id])}#asset-in-rete")

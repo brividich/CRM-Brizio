@@ -1,0 +1,43 @@
+{% comment %}Riquadro «In rete»: dove gli switch vedono l'asset, dove sta di solito, spostamenti confermati e MAC da collegare.{% endcomment %}
+<section class="af-card af-span-full af-inrete" id="asset-in-rete" data-af-tab="Tecnica e rete" aria-labelledby="asset-in-rete-title">
+  <div class="af-card-head"><div><div class="af-card-kicker">VISTO DAGLI SWITCH</div><h2 class="af-card-title" id="asset-in-rete-title">In rete</h2></div>
+    {% if in_rete.sorveglianza %}<a class="af-inrete-link" href="{% url 'contatori:sorveglianza' %}">Sorveglianza: {{ in_rete.sorveglianza.get_stato_display }}</a>{% endif %}
+  </div>
+  <div class="af-it-body">
+    {% for p in in_rete.proposte %}
+    <form method="post" action="{% url 'assets:asset_rete_collega_mac' asset.id %}" class="af-inrete-proposta">{% csrf_token %}
+      <input type="hidden" name="endpoint" value="{{ p.endpoint.pk }}"><input type="hidden" name="mac" value="{{ p.mac }}">
+      <span><strong>MAC trovato per {{ p.endpoint.ip }}</strong> — la tabella ARP degli switch vede questo IP con <code>{{ p.mac }}</code>{% if p.dove %} su {{ p.dove }}{% endif %} ({{ p.visto|date:"d/m H:i" }}). Collegandolo, l'asset compare in Rete e VPN e i suoi spostamenti vengono registrati.</span>
+      {% if rete_can_edit %}<button type="submit" class="btn btn-primary btn-sm">Collega MAC</button>{% endif %}
+    </form>
+    {% endfor %}
+    {% for x in in_rete.dispositivi %}
+    <div class="af-inrete-dev">
+      <div class="af-it-summary">
+        <div><span class="af-it-label">Stato</span>
+          <strong><span class="af-inrete-led is-{% if x.d.in_rete %}ok{% elif x.d.sparito %}bad{% else %}mu{% endif %}" aria-hidden="true"></span>{% if x.d.in_rete %}In rete{% elif x.d.sparito %}Non visto da più di 2 ore{% else %}Non in rete{% endif %}</strong>
+          <span><code>{{ x.mac }}</code> · ultima volta {{ x.d.visto|date:"d/m H:i"|default:"mai" }}</span></div>
+        <div><span class="af-it-label">Porta adesso</span><strong>{{ x.qui|default:"—" }}</strong>
+          <span>{% if x.in_attesa %}Appena arrivato da {{ x.in_attesa }}: si conferma alla prossima lettura{% elif x.fuori_posto %}<b class="af-inrete-warn">Non è dove sta di solito</b>{% else %}{{ x.d.ip_testo|default:"IP non noto" }}{% endif %}</span></div>
+        <div><span class="af-it-label">Di solito</span><strong>{{ x.attesa|default:"—" }}</strong>
+          <span>{% if x.attesa_da == "sorveglianza" %}Porta impostata nella sorveglianza{% elif x.abituale %}{{ x.abituale.giorni }} giorni su {{ x.abituale.su }} nelle ultime 2 settimane{% else %}Ancora pochi giorni di letture{% endif %}</span></div>
+        <div><span class="af-it-label">VLAN</span><strong>{{ x.d.vlan|default:"—" }}</strong>
+          <span>{% if x.vlan_diversa %}<b class="af-inrete-warn">Dichiarata {{ in_rete.vlan_dichiarate|join:", " }}</b>{% elif in_rete.vlan_dichiarate %}Come dichiarata nei punti rete{% else %}Nessuna VLAN dichiarata{% endif %}</span></div>
+      </div>
+      {% if x.storico %}
+      <div class="af-inrete-ore" role="table" aria-label="Presenza sugli switch negli ultimi 7 giorni, ora per ora dalle 6 alle 21">
+        <div class="af-inrete-riga is-testa" role="row"><span role="columnheader"></span>{% for h in x.storico.ore %}<i role="columnheader">{% if forloop.first or h|divisibleby:3 %}{{ h }}{% endif %}</i>{% endfor %}</div>
+        {% for g in x.storico.giorni %}<div class="af-inrete-riga" role="row"><span role="rowheader">{{ g.giorno|date:"D d/m" }}</span>{% for o in g.ore %}<i class="{% if o %}is-on{% endif %}" role="cell" title="{{ g.giorno|date:'d/m' }} {% if o %}in rete{% else %}non visto{% endif %}"></i>{% endfor %}{% if g.cambi %}<em>{{ g.cambi|join:" · " }}</em>{% endif %}</div>{% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    {% empty %}{% if not in_rete.proposte %}<p class="af-note">I MAC di questo asset non sono mai stati visti sugli switch.</p>{% endif %}
+    {% endfor %}
+    <h3 class="af-inrete-h">Spostamenti</h3>
+    {% if in_rete.spostamenti %}
+    <table class="af-table af-inrete-tab" data-fm-hide-controls="1" data-fm-hide-search="1"><thead><tr><th>Quando</th><th>Da</th><th>A</th><th>VLAN</th><th></th></tr></thead><tbody>
+      {% for s in in_rete.spostamenti %}<tr><td>{{ s.confermato_il|date:"d/m/Y H:i" }}</td><td>{{ s.da|default:"—" }}</td><td><strong>{{ s.a }}</strong></td><td>{{ s.vlan_da|default:"—" }}{% if s.vlan_da != s.vlan_a %} → {{ s.vlan_a|default:"—" }}{% endif %}</td><td>{{ s.get_tipo_display }}</td></tr>{% endfor %}
+    </tbody></table>
+    {% else %}<p class="af-note">Nessuno spostamento registrato. Conta solo un cambio di porta confermato da due letture di fila.</p>{% endif %}
+  </div>
+</section>
