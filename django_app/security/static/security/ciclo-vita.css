@@ -8,3 +8,6 @@
 .cv-azioni { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
 .cv-inline { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0; }
 .cv-inline input[type="text"], .cv-inline input[type="date"], .cv-inline select { padding: 3px 6px; font-size: 0.85rem; }
+.cv-allegati { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 6px; }
+.cv-allegato { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: baseline; }
+.cv-avviso { border-left: 3px solid var(--sec-warn, #b26a00); padding: 6px 10px; margin: 6px 0; font-size: 0.88rem; background: color-mix(in srgb, var(--sec-warn, #b26a00) 8%, transparent); }

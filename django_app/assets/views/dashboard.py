@@ -218,8 +218,10 @@ def asset_quick_report(request: HttpRequest) -> HttpResponse:
                 )
                 success_ticket = ticket
 
+    from assets.services.asset_qr import path_landing_interna
+
     landing_url = (
-        reverse("assets:asset_qr_landing", kwargs={"asset_tag": fixed_asset.asset_tag}) if fixed_asset is not None else ""
+        path_landing_interna(fixed_asset) if fixed_asset is not None else ""
     )
     again_url = reverse("assets:asset_quick_report")
     if fixed_asset is not None:

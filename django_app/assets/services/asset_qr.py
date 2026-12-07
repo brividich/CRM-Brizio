@@ -47,12 +47,21 @@ def url_assoluto(request, path: str) -> str:
     return request.build_absolute_uri(path)
 
 
+def path_landing_interna(asset) -> str:
+    """Percorso della landing interna: per codice asset, oppure per id se il codice non sta in un URL (vuoto o con «/»,
+    es. codici importati): prima davano errore 500 sull'immagine del QR."""
+    tag = str(asset.asset_tag or "").strip()
+    if tag and "/" not in tag and tag == asset.asset_tag:
+        return reverse("assets:asset_qr_landing", kwargs={"asset_tag": tag})
+    return reverse("assets:asset_qr_landing_id", kwargs={"pk": asset.pk})
+
+
 def destinazione(request, asset) -> QrDestinazione:
     """Landing pubblica se il link e' stato abilitato, altrimenti landing interna (login)."""
     if link_pubblico_attivo(asset):
         path = reverse("assets:asset_qr_public_landing", kwargs={"public_qr_token": asset.public_qr_token})
         return QrDestinazione(DEST_PUBLIC, url_assoluto(request, path), "Landing QR pubblica")
-    path = reverse("assets:asset_qr_landing", kwargs={"asset_tag": asset.asset_tag})
+    path = path_landing_interna(asset)
     return QrDestinazione(DEST_INTERNAL, url_assoluto(request, path), "Landing mobile QR")
 
 
