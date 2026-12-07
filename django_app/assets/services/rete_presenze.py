@@ -309,6 +309,12 @@ def aggiorna(ora=None, *, arp: dict | None = None) -> dict:
     _registra_spostamenti(spostamenti, ora)
     _scrivi_storico(per_mac, ora)
     segnalati = _segnala(per_mac, doppi, ora)
+    try:
+        from .rete_avvisi import valuta
+
+        segnalati["avvisi"] = valuta(per_mac, spostamenti, ora)
+    except Exception:  # noqa: BLE001 - la memoria dei MAC è salvata anche se gli avvisi non partono
+        logger.exception("Avvisi di rete non valutati")
     return {"mac": len(per_mac), "nuovi_in_memoria": len(da_creare), "cambi_porta": cambi, "doppi": len(doppi),
             "spostamenti": len(spostamenti), "arp": len(arp), **segnalati}
 

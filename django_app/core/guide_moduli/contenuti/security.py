@@ -153,6 +153,9 @@ GUIDA = {
                     "clic = asset o Indirizzi IP), flusso SCAN/NEW/MOVE/DUP/LOST/VLAN e mappa VLAN a quadratini. Stessi dati delle tabelle. "
                     "La scelta vale anche per Macchine e IoT (schede per macchina con LED di stato) e VLAN (tabella Tipi per VLAN: bordo verde "
                     "= VLAN prevista, rosso = fuori posto; un riquadro per VLAN con composizione e fuori posto).",
+                    "Avvisi sugli asset a ogni lettura: asset critico spostato, dismesso di nuovo in rete, VLAN o porta diversa da "
+                    "quella dichiarata, sempre acceso sparito in orario (visto oggi, assente da più di 2 ore). Interruttori in "
+                    "Impostazioni SOC; «Avvisa anche il capo reparto» e «Avvisi di rete in pausa fino a» in Apparati di rete.",
                     "«Esporta ▾»: PDF o Excel della pagina, «Come vedi ora» (con ricerca e numero cliccato) o «Tutto», generato al momento "
                     "dall'ultima lettura (Excel su più fogli con grafici); invio pianificato da Centro report › Rete e VPN. "
                     "PDF ed Excel della scheda asset mostrano switch, porta, VLAN e presenza 7 giorni.",

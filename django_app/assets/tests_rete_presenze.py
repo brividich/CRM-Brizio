@@ -611,3 +611,72 @@ class PortaDichiarataTests(TestCase):
         self.assertIsNotNone(d["annunciato"])
         page = self.client.get(reverse("assets:asset_view", args=[self.asset.pk]))
         self.assertContains(page, "Spostamento annunciato")
+
+
+class AvvisiReteAssetTests(TestCase):
+    """Avvisi di rete sugli asset: evento SOC una volta per situazione, notifica al reparto, pausa."""
+
+    def setUp(self):
+        from assets.models import AssetEndpoint, RackRete
+
+        rack = RackRete.objects.create(codice="RK-AVV", nome="Rack avvisi", prefisso_porte="A1")
+        sw_asset = Asset.objects.create(name="Switch avvisi", asset_tag="SINT-SW-2", asset_type="HW", rack=rack)
+        self.sw = DispositivoSNMP.objects.create(nome="SW-AVV", host="10.99.0.7", categoria=DispositivoSNMP.Categoria.RETE,
+                                                 porte_totali=24, asset=sw_asset)
+        self.asset = Asset.objects.create(name="Centro di lavoro avvisi", asset_tag="SINT-CNC-9", asset_type="CNC", reparto="Officina")
+        self.ep = AssetEndpoint.objects.create(asset=self.asset, mac=FANUC, ip="10.99.13.9", vlan=13, switch_port="A1.5")
+        self.riga = _porta(self.sw, FANUC, "Gi1/0/5", vlan=13)
+
+    def _eventi(self, codice):
+        from security.models import SecurityEventRecord
+
+        return SecurityEventRecord.objects.filter(event_type=codice).count()
+
+    def test_dismesso_e_vlan_diversa_una_volta(self):
+        Asset.objects.filter(pk=self.asset.pk).update(status=Asset.STATUS_RETIRED)
+        MacPortaSwitch.objects.filter(pk=self.riga.pk).update(vlan=23)
+        rp.aggiorna(ORA)
+        rp.aggiorna(ORA + timedelta(minutes=15))
+        self.assertEqual(self._eventi("rete_dismesso_in_rete"), 1)
+        self.assertEqual(self._eventi("rete_vlan_diversa_dichiarata"), 1)
+        self.assertEqual(self._eventi("rete_non_dove_dichiarato"), 0)
+
+    def test_porta_diversa_solo_a_spostamento_confermato_e_non_annunciato(self):
+        from contatori.models import SorveglianzaAsset
+
+        SorveglianzaAsset.objects.create(asset=self.asset)
+        rp.aggiorna(ORA)
+        MacPortaSwitch.objects.filter(pk=self.riga.pk).update(porta="Gi1/0/8")
+        rp.aggiorna(ORA + timedelta(minutes=15))
+        self.assertEqual(self._eventi("rete_non_dove_dichiarato"), 0)  # in attesa della seconda lettura
+        from unittest import mock
+
+        with mock.patch("assets.services.responsabile_asset.utenti_responsabili", return_value={77}), \
+                mock.patch("core.notifiche.invia_notifica") as notifica:
+            rp.aggiorna(ORA + timedelta(minutes=30))
+        self.assertEqual(self._eventi("rete_non_dove_dichiarato"), 1)
+        self.assertEqual(self._eventi("rete_asset_critico_spostato"), 1)
+        self.assertTrue(any(c.args[0] == 77 for c in notifica.call_args_list))
+
+    def test_pausa_per_manutenzione(self):
+        from unittest import mock
+
+        from assets.services import rete_avvisi
+
+        Asset.objects.filter(pk=self.asset.pk).update(status=Asset.STATUS_RETIRED)
+        fine = (timezone.localtime(ORA) + timedelta(hours=2)).strftime("%Y-%m-%d %H:%M")
+        with mock.patch.object(rete_avvisi, "_opzione", side_effect=lambda k, d=None: fine if k == "rete.avvisi.pausa_fino" else d):
+            rp.aggiorna(ORA)
+        self.assertEqual(self._eventi("rete_dismesso_in_rete"), 0)
+
+    def test_sparito_in_orario_non_quelli_spenti_ieri(self):
+        oggi15 = timezone.localtime(ORA).replace(hour=15, minute=0, second=0, microsecond=0)
+        MacPortaSwitch.objects.filter(pk=self.riga.pk).update(letto_il=oggi15)
+        MacRete.objects.create(mac=AXIS, prima_vista=oggi15 - timedelta(days=3), ultima_vista=oggi15 - timedelta(hours=5),
+                               prima_vista_switch=oggi15 - timedelta(days=3), visto_switch_il=oggi15 - timedelta(hours=5),
+                               switch_nome="SW-AVV", porta="Gi1/0/6", vlan=23)
+        MacRete.objects.create(mac=DAHUA, prima_vista=oggi15 - timedelta(days=3), ultima_vista=oggi15 - timedelta(hours=20),
+                               prima_vista_switch=oggi15 - timedelta(days=3), visto_switch_il=oggi15 - timedelta(hours=20),
+                               switch_nome="SW-AVV", porta="Gi1/0/7", vlan=23)
+        rp.aggiorna(oggi15)
+        self.assertEqual(self._eventi("rete_sparito_in_orario"), 1)
