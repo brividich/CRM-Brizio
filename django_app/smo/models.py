@@ -383,3 +383,29 @@ class SmoCartacea(models.Model):
     @property
     def elenco_problemi(self) -> list[str]:
         return [r for r in self.problemi.splitlines() if r.strip()]
+
+class SmoAnomalia(models.Model):
+    """Anomalia (riga legacy ``anomalie``, niente FK: tabella non gestita da Django) da cui nasce la SMO.
+
+    Una SMO può valere per più anomalie dello stesso OP (stesso difetto su più S/N). OP e S/N sono fissati
+    alla creazione: restano anche se l'anomalia viene poi spostata o tagliata.
+    """
+
+    smo = models.ForeignKey(SchedaModifica, on_delete=models.CASCADE, related_name="anomalie")
+    anomalia_id = models.IntegerField(db_index=True)
+    op_titolo = models.CharField(max_length=100, blank=True, default="")
+    seriale = models.CharField(max_length=200, blank=True, default="")
+    collegata_il = models.DateTimeField(auto_now_add=True)
+    collegata_da = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                     related_name="+")
+    # Quando, alla chiusura conforme, è stata registrata nell'anomalia l'azione effettuata e avvisato il capocommessa.
+    chiusura_registrata_il = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["anomalia_id"]
+        constraints = [models.UniqueConstraint(fields=["smo", "anomalia_id"], name="smo_anomalia_unica")]
+        verbose_name = "Anomalia della SMO"
+        verbose_name_plural = "Anomalie delle SMO"
+
+    def __str__(self) -> str:
+        return f"{self.smo_id} ← anomalia {self.anomalia_id}"

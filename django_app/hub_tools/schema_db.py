@@ -40,7 +40,7 @@ APP_INFO: dict[str, tuple[str, str, str]] = {
     "smo": ("Operations", "#ea580c", "SMO - Schede modifica lavorazione (MOD.003): scheda con articolo, tipologia (attrezzatura, programma, ciclo), "
             "motivazione, descrizione, metodo di controllo, tre firme (redattore, esecutore, CQU) e collegamenti a NC/azioni correttive "
             "di Gestione anomalie e a quote CMM; eventi immutabili, allegati cifrati, firme con le immagini del Registro timbri "
-            "(SmoFirma), impostazioni (ruoli dell'anagrafica che firmano ogni casella, scadenze); archivio delle SMO cartacee "
+            "(SmoFirma), anomalie di Gestione anomalie da cui nasce la SMO (SmoAnomalia), impostazioni (ruoli dell'anagrafica che firmano ogni casella, scadenze); archivio delle SMO cartacee "
             "scansionate letto dalla cartella dei disegni (SmoCartacea: P/N, programma dal nome del file, data e pagine del file, "
             "motivi da controllare)"),
     "presenti": ("Persone e HR", "#16a34a", "Presenti in azienda dalle timbrature Solari e esterni dal GuestPortal (letti, non copiati): "
@@ -56,7 +56,7 @@ APP_INFO: dict[str, tuple[str, str, str]] = {
     "anomalie": ("Operations", "#eab308", "Anomalie per OP e seriali"),
     "gestione_carichi_macchina": ("Operations", "#0891b2", "Pianificazione carichi macchina"),
     "checklist_operativa": ("Operations", "#0d9488", "Checklist di chiusura aziendale"),
-    "contatori": ("Operations", "#7c3aed", "Contatori IT: MFC e monitor SNMP; porte di firewall e switch descritte a mano per la topologia (contatori_portaapparato); sorveglianza degli asset critici con controlli incrociati e storico delle cadute (contatori_sorveglianzaasset, contatori_eventosorveglianza, contatori_impostazionisorveglianza)"),
+    "contatori": ("Operations", "#7c3aed", "Contatori IT: MFC e monitor SNMP; porte di firewall e switch descritte a mano per la topologia (contatori_portaapparato); sorveglianza degli asset critici con controlli incrociati, presa in carico, ticket della caduta, rapporto mensile e storico delle cadute (contatori_sorveglianzaasset, contatori_eventosorveglianza, contatori_impostazionisorveglianza; collegamento a tickets_ticket)"),
     "planimetria": ("Operations", "#a3a3a3", "Ponte verso le planimetrie di assets"),
     "diario_preposto": ("Sicurezza sul lavoro", "#ef4444", "Diario del preposto e ispezioni"),
     "rilevazione_incidenti": ("Sicurezza sul lavoro", "#f43f5e", "Incidenti, near miss, situazioni pericolose"),

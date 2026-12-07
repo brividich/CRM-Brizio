@@ -19,6 +19,7 @@ urlpatterns = [
     path("archivio/leggi-ai/", views.archivio_ai_leggi, name="archivio_ai_leggi"),
     path("api/suggerimenti/", views.api_suggerimenti, name="api_suggerimenti"),
     path("api/pn/", views.api_pn, name="api_pn"),
+    path("api/da-anomalia/", views.api_da_anomalia, name="api_da_anomalia"),
     path("timbri/<int:img_id>/", views.mia_immagine, name="mia_immagine"),
     path("firme/<int:firma_id>/<str:tipo>/", views.firma_immagine, name="firma_immagine"),
     path("<int:pk>/", views.dettaglio, name="dettaglio"),

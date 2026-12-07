@@ -446,3 +446,76 @@ body.theme-dark .soc-module .pcs-tl-body a, body.theme-dark .soc-module .pcs-tl-
   .soc-module .pcs-sost-cmp { grid-template-columns: 1fr; }
   .soc-module .pcs-sost-cmp > i { transform: rotate(90deg); justify-self: center; }
 }
+
+/* Finestra «Conferma la sostituzione» (pcs-sd): passi numerati, scelte a schede, dotazione a tessere. */
+.soc-module .pcs-sd { width: min(760px, calc(100vw - 32px)); border: 0; border-radius: 16px; overflow: hidden; }
+.soc-module .pcs-sd-head { align-items: flex-start; padding: 18px 22px 16px; border-bottom: 0; color: #e0f2fe;
+  background: radial-gradient(120% 140% at 0% 0%, rgba(34, 211, 238, 0.22), transparent 55%), linear-gradient(135deg, #0b1f3f, #0a2a55 60%, #0b3b74); }
+.soc-module .pcs-sd-head h2 { margin: 2px 0 6px; font-size: 22px; color: #fff; text-shadow: 0 0 12px rgba(34, 211, 238, 0.35); }
+.soc-module .pcs-sd-head .pcs-dialog-x { color: #bae6fd; font-size: 18px; padding: 4px 8px; border-radius: 8px; }
+.soc-module .pcs-sd-head .pcs-dialog-x:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.soc-module .pcs-sd-kicker { font: 600 11px/1.2 var(--pcs-mono); text-transform: uppercase; letter-spacing: 1.2px; color: #7dd3fc; }
+.soc-module .pcs-sd-swap { display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px; border-radius: 999px; font-size: 12px;
+  background: rgba(34, 211, 238, 0.1); border: 1px solid rgba(34, 211, 238, 0.4); color: #e0f2fe; }
+.soc-module .pcs-sd-swap i { font-style: normal; color: var(--pcs-cyan); }
+.soc-module .pcs-sd-body { padding: 18px 22px; gap: 18px; background: color-mix(in srgb, var(--pcs-card) 96%, var(--pcs-cyan)); }
+.soc-module .pcs-sd-step { display: grid; gap: 10px; padding: 14px 16px; border-radius: 12px; background: var(--pcs-card); border: 1px solid var(--pcs-line); }
+.soc-module .pcs-sd-step h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 700; }
+.soc-module .pcs-sd-step h3 em { font-style: normal; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  font: 700 12px/1 var(--pcs-mono); color: #fff; background: linear-gradient(135deg, #0891b2, #2563eb); }
+.soc-module .pcs-sd-h-sub { font-weight: 400; color: var(--text-mid); font-size: 13px; }
+.soc-module .pcs-sd-motivo { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; margin: 0; padding: 8px 12px; border-radius: 10px; font-size: 13px; line-height: 1.45;
+  border: 1px solid color-mix(in srgb, var(--tone) 40%, var(--pcs-line)); background: color-mix(in srgb, var(--tone) 8%, var(--pcs-card)); }
+.soc-module .pcs-sd-motivo.is-certo { --tone: var(--pcs-ok); }
+.soc-module .pcs-sd-motivo.is-stima { --tone: var(--pcs-warn); }
+.soc-module .pcs-sd-motivo b { font: 700 10px/1.6 var(--pcs-mono); text-transform: uppercase; letter-spacing: 0.8px; padding: 1px 8px; border-radius: 999px; color: #fff; background: var(--tone); }
+.soc-module .pcs-sd-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.soc-module .pcs-sd-list { display: grid; gap: 6px; }
+.soc-module .pcs-choice { border: 1px solid var(--pcs-line); border-radius: 10px; background: var(--pcs-card); transition: border-color 0.15s, box-shadow 0.15s, background 0.15s; }
+.soc-module .pcs-choice:hover { border-color: color-mix(in srgb, var(--pcs-cyan) 60%, var(--pcs-line)); }
+.soc-module .pcs-choice:has(> label > input:checked) { border-color: #0891b2; background: color-mix(in srgb, var(--pcs-cyan) 8%, var(--pcs-card)); box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.18); }
+.soc-module .pcs-sd .pcs-choice > label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 10px 12px; margin: 0; cursor: pointer; font-weight: 400; line-height: 1.35; }
+.soc-module .pcs-sd .pcs-choice > label > input[type="radio"] { width: 16px; height: 16px; margin: 2px 0 0; accent-color: #0891b2; }
+.soc-module .pcs-choice > label > span { display: grid; gap: 3px; min-width: 0; }
+.soc-module .pcs-choice b { font-weight: 600; }
+.soc-module .pcs-choice small { color: var(--text-mid); font-size: 12px; }
+.soc-module .pcs-choice select, .soc-module .pcs-sd input[type="text"], .soc-module .pcs-sd input[type="date"] {
+  padding: 6px 9px; border-radius: 8px; border: 1px solid var(--pcs-line); background: var(--pcs-card); color: var(--text); font: inherit; font-size: 13px; max-width: 100%; }
+.soc-module .pcs-sd input:focus-visible, .soc-module .pcs-sd select:focus-visible { outline: 2px solid var(--pcs-cyan); outline-offset: 1px; }
+.soc-module .pcs-sd-inline { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 13px; }
+.soc-module .pcs-sd-inline input[type="text"] { width: 220px; }
+.soc-module .pcs-sd-data { color: var(--text-mid); padding-top: 4px; border-top: 1px dashed var(--pcs-line); }
+.soc-module .pcs-sd-data small { color: var(--text-mid); }
+.soc-module .pcs-sd-sub { margin: 0; padding: 8px 12px; border-radius: 10px; border-left: 3px solid #0891b2; background: color-mix(in srgb, var(--pcs-cyan) 6%, var(--pcs-card)); color: var(--text); }
+.soc-module .pcs-sd-sub label { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-weight: 400; cursor: pointer; }
+.soc-module .pcs-sd-sub small { display: block; width: 100%; color: var(--text-mid); }
+.soc-module .pcs-sd-row { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: flex-end; }
+.soc-module .pcs-sd-campo { display: grid; gap: 4px; margin: 0; font-weight: 400; }
+.soc-module .pcs-sd-campo > span { font-size: 12px; font-weight: 600; color: var(--text-mid); }
+.soc-module .pcs-sd-campo input[type="text"] { width: 260px; font-family: var(--pcs-mono); }
+.soc-module .pcs-sd-campo small { color: var(--text-mid); font-size: 12px; }
+.soc-module .pcs-sd-check { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 18px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--pcs-line); font-weight: 400; cursor: pointer; }
+.soc-module .pcs-sd-check span { display: grid; gap: 1px; }
+.soc-module .pcs-sd-check small { color: var(--text-mid); font-size: 12px; }
+.soc-module .pcs-sd-mini { font: 600 10px/1.3 var(--pcs-mono); text-transform: uppercase; letter-spacing: 1px; color: #0891b2; }
+.soc-module .pcs-sd-dotazione { display: grid; gap: 6px; padding-top: 10px; border-top: 1px dashed var(--pcs-line); }
+.soc-module .pcs-sd .pcs-ingresso { margin: 0; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; }
+.soc-module .pcs-sd .pcs-ingresso li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: start; padding: 7px 10px; border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--tone, var(--pcs-mute)) 30%, var(--pcs-line)); background: color-mix(in srgb, var(--tone, var(--pcs-mute)) 6%, var(--pcs-card)); }
+.soc-module .pcs-sd .pcs-ingresso li.is-ok { --tone: var(--pcs-ok); }
+.soc-module .pcs-sd .pcs-ingresso li.is-ko { --tone: var(--pcs-bad); }
+.soc-module .pcs-sd .pcs-ingresso li.is-boh { --tone: var(--pcs-mute); }
+.soc-module .pcs-sd .pcs-ingresso li b { display: inline-grid; place-items: center; width: 20px; height: 20px; margin: 0; border-radius: 50%; font-size: 11px; color: #fff; background: var(--tone); }
+.soc-module .pcs-sd-cosa { border-radius: 12px; border: 1px solid var(--pcs-line); background: var(--pcs-card); font-size: 13px; }
+.soc-module .pcs-sd-cosa summary { cursor: pointer; padding: 10px 16px; font-weight: 600; }
+.soc-module .pcs-sd-cosa ul { margin: 0; padding: 0 16px 12px 34px; display: grid; gap: 4px; color: var(--text-mid); }
+.soc-module .pcs-sd [hidden] { display: none !important; }
+.soc-module .pcs-sd-foot { padding: 14px 22px; background: var(--pcs-card); }
+.soc-module .pcs-btn-ghost { background: transparent; color: var(--text); border: 1px solid var(--pcs-line); }
+.soc-module .pcs-btn-ghost:hover { background: var(--pcs-soft); }
+.soc-module .pcs-sd-foot .pcs-btn { min-width: 150px; justify-content: center; }
+@media (max-width: 640px) { .soc-module .pcs-sd-choices { grid-template-columns: 1fr; } }
+.soc-module .pcs-sd-foot .pcs-btn { display: inline-flex; width: auto; }
+.soc-module .pcs-sd .pcs-choice > label { min-height: 0; height: auto; }
+.soc-module .pcs-sd .pcs-choice > label > input[type="radio"] { align-self: start; }
+.soc-module .pcs-sd input[type="radio"], .soc-module .pcs-sd input[type="checkbox"] { width: 16px !important; height: 16px !important; min-height: 0 !important; padding: 0 !important; flex: 0 0 auto; }

@@ -253,6 +253,15 @@ GUIDA = {
             ],
         },
         {
+            "sintomo": "«＋ Crea SMO» è grigio o non c'è",
+            "perche": "lo usa solo chi ricopre un ruolo della casella Redattore (Impostazioni SMO) e può modificare l'OP; "
+                      "non c'è sulle anomalie chiuse.",
+            "fare": [
+                "Impostazioni SMO › Redattore: spunta il ruolo che la persona ricopre in anagrafica (es. Capocommessa).",
+                "Un'anomalia chiusa va riaperta prima di collegarla a una SMO.",
+            ],
+        },
+        {
             "sintomo": "Dal report CMM (PDF) una riga è nel gruppo sbagliato o ha «da verificare»",
             "fare": [
                 "Confronta la riga con il PDF: il portale usa i titoli del report, e un testo senza misure allineato ai "

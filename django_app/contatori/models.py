@@ -987,6 +987,17 @@ class SorveglianzaAsset(models.Model):
     ultimo_esito = models.JSONField(default=dict, blank=True)
     manutenzione_fino = models.DateTimeField(null=True, blank=True)
     manutenzione_motivo = models.CharField(max_length=255, blank=True, default="")
+    # Controllo SNMP in più sull'apparato stesso (es. canali di un NVR): OID letto con le credenziali del
+    # Monitor SNMP dell'asset; il valore letto deve essere uguale a quello atteso.
+    oid_extra = models.CharField(max_length=200, blank=True, default="", help_text="OID da leggere sull'apparato (es. stato registrazione NVR).")
+    oid_extra_atteso = models.CharField(max_length=80, blank=True, default="", help_text="Valore che indica «funziona».")
+    oid_extra_etichetta = models.CharField(max_length=60, blank=True, default="", help_text="Nome del controllo (es. Registrazione).")
+    # Presa in carico di una caduta: ferma i promemoria fino al ripristino.
+    preso_in_carico_da = models.CharField(max_length=150, blank=True, default="")
+    preso_in_carico_il = models.DateTimeField(null=True, blank=True)
+    ultimo_promemoria = models.DateTimeField(null=True, blank=True, help_text="Ultimo avviso ripetuto per una caduta ancora in corso.")
+    ticket = models.ForeignKey("tickets.Ticket", on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+                               help_text="Ticket IT della caduta in corso.")
     note = models.CharField(max_length=255, blank=True, default="")
     creato_da = models.CharField(max_length=150, blank=True, default="")
     creato_il = models.DateTimeField(auto_now_add=True)
@@ -1017,6 +1028,10 @@ class EventoSorveglianza(models.Model):
         MANUTENZIONE = "MANUTENZIONE", "Manutenzione"
         GUARDIA = "GUARDIA", "Sorveglianza ferma o ripartita"
         MODIFICA = "MODIFICA", "Modifica"
+        PRESA = "PRESA", "Presa in carico"
+        PROMEMORIA = "PROMEMORIA", "Avviso ripetuto"
+        TICKET = "TICKET", "Ticket"
+        RAPPORTO = "RAPPORTO", "Rapporto mensile"
 
     sorveglianza = models.ForeignKey(SorveglianzaAsset, on_delete=models.CASCADE, null=True, blank=True, related_name="eventi")
     tipo = models.CharField(max_length=14, choices=Tipo.choices, db_index=True)
@@ -1043,6 +1058,13 @@ class ImpostazioniSorveglianza(models.Model):
     durata_giro_ms = models.PositiveIntegerField(default=0)
     controllati_ultimo_giro = models.PositiveIntegerField(default=0)
     guardia_avvisata_il = models.DateTimeField(null=True, blank=True)
+    ripeti_ore = models.PositiveSmallIntegerField(default=4, help_text="Ripeti l'avviso di una caduta non presa in carico ogni N ore. 0 = mai.")
+    ticket_automatico = models.BooleanField(default=False, help_text="Apri da solo un ticket IT quando un asset non è raggiungibile.")
+    tipi_proposti = models.CharField(max_length=200, default="CCTV", help_text="Tipi di asset proposti, separati da virgola (codici Asset.asset_type).")
+    aggiungi_nuovi = models.BooleanField(default=True, help_text="Metti sotto sorveglianza da soli i nuovi asset dei tipi proposti, con un IP.")
+    nuovi_dal = models.DateTimeField(null=True, blank=True, help_text="Solo gli asset creati da questo momento entrano da soli.")
+    rapporto_mensile = models.BooleanField(default=True, help_text="Il primo del mese manda ai destinatari il rapporto PDF del mese prima.")
+    rapporto_inviato = models.CharField(max_length=7, blank=True, default="", help_text="Ultimo mese (AAAA-MM) del rapporto inviato.")
 
     class Meta:
         verbose_name = "Impostazioni della sorveglianza"

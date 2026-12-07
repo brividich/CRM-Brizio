@@ -5,16 +5,21 @@ Ogni giro (schedule ``contatori_sorveglianza``, ogni 2 minuti) controlla ogni as
 - **ping**: risposta ICMP vera (riga con «TTL=»: un «host irraggiungibile» del router non conta);
 - **porta TCP** del servizio, se indicata (es. 554 RTSP delle telecamere, 80/443);
 - **SNMP**: lo stato dell'apparato nel Monitor SNMP di Contatori, se l'asset vi è collegato e letto da poco;
-- **porta dello switch**: ``ifOperStatus`` della porta a cui è collegato, letto sullo switch.
+- **porta dello switch**: ``ifOperStatus`` della porta a cui è collegato, letto sullo switch;
+- **controllo SNMP in più** sull'apparato stesso, se indicato (es. stato della registrazione di un NVR).
 
 Esito del giro: «Non raggiungibile» se la porta dello switch è spenta o se tutti i controlli di
-raggiungibilità falliscono; «Attenzione» se ne falliscono solo alcuni; «Raggiungibile» se rispondono tutti.
-Lo stato cambia dopo ``soglia`` giri di fila con lo stesso esito (contro i falsi allarmi); il ritorno a
-«Raggiungibile» è immediato. Al cambio: evento nello storico, email ai destinatari, notifica nel portale
-e evento per il SOC (alert che si chiude da solo al ripristino). In manutenzione si registra, senza avvisi.
+raggiungibilità falliscono; «Attenzione» se ne falliscono solo alcuni o se il controllo in più non dà il valore
+atteso; «Raggiungibile» se rispondono tutti. Lo stato cambia dopo ``soglia`` giri di fila con lo stesso esito
+(contro i falsi allarmi); il ritorno a «Raggiungibile» è immediato. Al cambio: evento nello storico, email ai
+destinatari (una sola per più asset dello stesso switch caduti insieme), notifica nel portale, evento per il SOC
+(alert che si chiude da solo al ripristino) e, se impostato, ticket IT (risolto da solo al ripristino).
+In manutenzione si registra, senza avvisi. Una caduta non presa in carico («Me ne occupo») viene ricordata ogni
+``ripeti_ore`` ore.
 
-La guardia (``guardia``) avvisa se i giri si fermano: gira nel cluster e, indipendente da esso, dal comando
-``sorveglianza_guardia`` (Utilità di pianificazione di Windows).
+Ogni giro fa anche: nuovi asset dei tipi proposti sotto sorveglianza da soli (se attivo), rapporto mensile PDF
+il primo del mese. La guardia (``guardia``) avvisa se i giri si fermano: gira nel cluster e, indipendente da
+esso, dal comando ``sorveglianza_guardia`` (Utilità di pianificazione di Windows).
 """
 from __future__ import annotations
 
@@ -55,7 +60,19 @@ EVENTO_GIU = "asset_critico_giu"
 EVENTO_SU = "asset_critico_su"
 EVENTO_PROVA = "asset_critico_prova"
 
-ETICHETTE = {"ping": "Ping", "tcp": "Porta TCP", "snmp": "SNMP", "porta": "Porta dello switch"}
+ETICHETTE = {"ping": "Ping", "tcp": "Porta TCP", "snmp": "SNMP", "porta": "Porta dello switch", "extra": "Controllo SNMP in più"}
+CONTROLLI = ("ping", "tcp", "snmp", "porta", "extra")
+UTENTE_AUTO = "Sorveglianza asset critici"
+
+
+def etichetta(k: str, e: dict | None = None) -> str:
+    """Nome del controllo: quello scritto per il controllo in più, altrimenti il nome fisso."""
+    return ((e or {}).get("etichetta") or ETICHETTE.get(k, k)) if k == "extra" else ETICHETTE.get(k, k)
+
+
+def controlli_di(esiti: dict) -> list[tuple[str, dict]]:
+    """[(etichetta, esito)] dei controlli presenti, nell'ordine fisso."""
+    return [(etichetta(k, esiti[k]), esiti[k]) for k in CONTROLLI if isinstance(esiti.get(k), dict)]
 
 
 # --- Impostazioni e destinatari -------------------------------------------------------------------
@@ -78,6 +95,23 @@ def destinatari(cfg=None) -> list[str]:
     from assets.management.commands.notify_it_monitoring import _recipients
 
     return list(_recipients(None))
+
+
+TIPI_ESCLUSI = ("PRODOTTO_CHIMICO",)
+
+
+def tipi_scelta() -> list[tuple[str, str]]:
+    """Tipi di asset che si possono proporre (tutti tranne quelli che non stanno in rete)."""
+    from assets.models import Asset
+
+    return [(k, v) for k, v in Asset.TYPE_CHOICES if k not in TIPI_ESCLUSI]
+
+
+def tipi_proposti(cfg=None) -> list[str]:
+    cfg = cfg or impostazioni()
+    validi = {k for k, _ in tipi_scelta()}
+    scelti = [x.strip() for x in (cfg.tipi_proposti or "").split(",") if x.strip() in validi]
+    return scelti or ["CCTV"]
 
 
 def ip_di(s: SorveglianzaAsset) -> str:
@@ -222,10 +256,46 @@ def controlla_porta_switch(s: SorveglianzaAsset) -> tuple[bool | None, str, int 
     return False, f"porta {s.porta_switch} di {s.switch.nome} {perche}", idx
 
 
+def _valore_uguale(letto, atteso: str) -> bool:
+    a, b = str(letto).strip().strip('"').lower(), (atteso or "").strip().strip('"').lower()
+    try:
+        return float(a) == float(b)
+    except ValueError:
+        return a == b
+
+
+def controlla_oid_extra(s: SorveglianzaAsset) -> tuple[bool | None, str]:
+    """OID in più letto sull'apparato con le credenziali del suo Monitor SNMP. None se non si può leggere."""
+    nome = s.oid_extra_etichetta or ETICHETTE["extra"]
+    dati = getattr(s, "_extra", None)
+    if not dati:
+        return None, f"{nome}: l'asset non è nel Monitor SNMP (servono le sue credenziali)"
+    host, (community, porta, timeout, versione) = dati
+    from .snmp import leggi_oids
+
+    oid = s.oid_extra.strip().lstrip(".")
+    try:
+        valori, _ = leggi_oids(host, [oid], community=community, port=porta, timeout=timeout, version=versione,
+                               max_duration=SNMP_TIMEOUT_S * 2)
+    except Exception as exc:  # noqa: BLE001 - apparato muto: lo dicono già ping e SNMP
+        return None, f"{nome}: non letto ({exc.__class__.__name__})"
+    letto = valori.get(oid)
+    if letto is None:
+        return None, f"{nome}: OID {oid} senza valore"
+    if _valore_uguale(letto, s.oid_extra_atteso):
+        return True, f"{nome}: {letto}"
+    return False, f"{nome}: {letto} invece di {s.oid_extra_atteso}"
+
+
 def prepara(s: SorveglianzaAsset) -> SorveglianzaAsset:
     """Legge dal DB tutto quello che serve ai controlli, così i controlli di rete girano in parallelo senza DB."""
     s._ip = ip_di(s)
     s._snmp = controlla_snmp(s)
+    s._extra = None
+    if s.oid_extra and s.oid_extra_atteso:
+        d = DispositivoSNMP.objects.filter(asset_id=s.asset_id, attivo=True).order_by("pk").first()
+        if d is not None:
+            s._extra = (d.host, _credenziali_switch(d))
     s._cred = None
     if s.switch_id and s.porta_switch:
         s._cred = _credenziali_switch(s.switch)
@@ -252,6 +322,9 @@ def esegui_controlli(s: SorveglianzaAsset) -> dict:
         ok, testo, idx = controlla_porta_switch(s)
         esiti["porta"] = {"ok": ok, "testo": testo}
         esiti["_if_index"] = idx
+    if s.oid_extra and s.oid_extra_atteso:
+        ok, testo = controlla_oid_extra(s)
+        esiti["extra"] = {"ok": ok, "testo": testo, "etichetta": s.oid_extra_etichetta or ETICHETTE["extra"]}
     return esiti
 
 
@@ -262,7 +335,8 @@ def verdetto(esiti: dict) -> tuple[str, str]:
     if porta is False:
         return S.GIU, esiti["porta"]["testo"]
     raggiungibilita = {k: esiti[k]["ok"] for k in ("ping", "tcp", "snmp") if k in esiti and esiti[k]["ok"] is not None}
-    if not raggiungibilita and porta is None:
+    extra = esiti.get("extra") or {}
+    if not raggiungibilita and porta is None and extra.get("ok") is None:
         return "", "nessun controllo valutabile (manca l'IP o lo switch non risponde)"
     falliti = [k for k, ok in raggiungibilita.items() if not ok]
     if raggiungibilita and len(falliti) == len(raggiungibilita):
@@ -270,6 +344,8 @@ def verdetto(esiti: dict) -> tuple[str, str]:
     if falliti:
         return S.ATTENZIONE, "non risponde a: " + ", ".join(ETICHETTE[k].lower() for k in falliti) + \
             "; risponde a: " + ", ".join(ETICHETTE[k].lower() for k, ok in raggiungibilita.items() if ok)
+    if extra.get("ok") is False:
+        return S.ATTENZIONE, f"raggiungibile, ma {extra.get('testo', '')}"
     return S.OK, "risponde a tutti i controlli"
 
 
@@ -282,27 +358,41 @@ def giro(ora=None) -> dict:
     inizio = perf_counter()
     try:
         cfg = impostazioni()
+        ora = ora or timezone.now()
+        nuovi = _passo("nuovi asset", aggiungi_nuovi, cfg, ora) or []
         sorvegliati = list(SorveglianzaAsset.objects.filter(attivo=True).select_related("asset", "switch"))
         for s in sorvegliati:
             try:
                 prepara(s)
             except Exception:  # noqa: BLE001
                 logger.exception("Preparazione dei controlli fallita sull'asset critico %s", s.pk)
-                s._ip, s._snmp, s._cred = "", (None, "non letto"), None
+                s._ip, s._snmp, s._cred, s._extra = "", (None, "non letto"), None, None
         with ThreadPoolExecutor(max_workers=PARALLELI) as pool:
             risultati = list(pool.map(_controlli_protetti, sorvegliati))
-        ora = ora or timezone.now()
-        cambi = 0
+        cambi, coda = 0, []
         for s, esiti in zip(sorvegliati, risultati):
-            cambi += int(applica(s, esiti, ora, cfg))
+            cambi += int(applica(s, esiti, ora, cfg, coda=coda))
+        _passo("avvisi", spedisci, coda, cfg)
+        promemoria_inviati = _passo("promemoria", promemoria, cfg, ora) or 0
+        _passo("rapporto mensile", invia_rapporto_mensile, cfg, ora)
         cfg.ultimo_giro = ora
         cfg.durata_giro_ms = int((perf_counter() - inizio) * 1000)
         cfg.controllati_ultimo_giro = len(sorvegliati)
         cfg.save(update_fields=["ultimo_giro", "durata_giro_ms", "controllati_ultimo_giro"])
         _ripartita_se_ferma(cfg)
-        return {"controllati": len(sorvegliati), "cambi": cambi, "ms": cfg.durata_giro_ms}
+        return {"controllati": len(sorvegliati), "cambi": cambi, "ms": cfg.durata_giro_ms, "nuovi": len(nuovi),
+                "promemoria": promemoria_inviati}
     finally:
         cache.delete(LOCK)
+
+
+def _passo(nome, funzione, *args):
+    """Un passo accessorio del giro: se fallisce lo si registra e il giro continua."""
+    try:
+        return funzione(*args)
+    except Exception:  # noqa: BLE001
+        logger.exception("Sorveglianza: passo «%s» non eseguito", nome)
+        return None
 
 
 def _controlli_protetti(s):
@@ -313,8 +403,15 @@ def _controlli_protetti(s):
         return {"errore": str(exc)[:200]}
 
 
-def applica(s: SorveglianzaAsset, esiti: dict, ora, cfg=None) -> bool:
-    """Aggiorna lo stato con la soglia; True se lo stato è cambiato."""
+CAMPI_GIRO = ["ultimo_controllo", "ultimo_esito", "porta_if_index", "esito_in_corso", "giri_esito", "stato", "stato_dal",
+              "preso_in_carico_da", "preso_in_carico_il", "ultimo_promemoria", "ticket"]
+
+
+def applica(s: SorveglianzaAsset, esiti: dict, ora, cfg=None, *, coda: list | None = None) -> bool:
+    """Aggiorna lo stato con la soglia; True se lo stato è cambiato.
+
+    Con ``coda`` gli avvisi email del cambio si accodano (il giro li spedisce raggruppati per switch);
+    senza, partono subito."""
     S = SorveglianzaAsset.Stato
     cfg = cfg or impostazioni()
     idx = esiti.pop("_if_index", None)
@@ -323,7 +420,6 @@ def applica(s: SorveglianzaAsset, esiti: dict, ora, cfg=None) -> bool:
     esito, motivo = verdetto(esiti) if "errore" not in esiti else ("", esiti["errore"])
     s.ultimo_controllo = ora
     s.ultimo_esito = {**esiti, "esito": esito, "motivo": motivo}
-    campi = ["ultimo_controllo", "ultimo_esito", "porta_if_index", "esito_in_corso", "giri_esito", "stato", "stato_dal"]
     cambiato = False
     if not esito:
         pass  # nessun controllo valutabile: lo stato resta
@@ -332,19 +428,19 @@ def applica(s: SorveglianzaAsset, esiti: dict, ora, cfg=None) -> bool:
     elif esito == s.stato:
         s.esito_in_corso, s.giri_esito = "", 0
     elif esito == S.OK:
-        _cambia(s, S.OK, motivo, esiti, ora, cfg)
+        _cambia(s, S.OK, motivo, esiti, ora, cfg, coda)
         cambiato = True
     else:
         s.giri_esito = s.giri_esito + 1 if s.esito_in_corso == esito else 1
         s.esito_in_corso = esito
         if s.giri_esito >= soglia_di(s, cfg):
-            _cambia(s, esito, motivo, esiti, ora, cfg)
+            _cambia(s, esito, motivo, esiti, ora, cfg, coda)
             cambiato = True
-    s.save(update_fields=campi)
+    s.save(update_fields=CAMPI_GIRO)
     return cambiato
 
 
-def _cambia(s: SorveglianzaAsset, nuovo: str, motivo: str, esiti: dict, ora, cfg) -> None:
+def _cambia(s: SorveglianzaAsset, nuovo: str, motivo: str, esiti: dict, ora, cfg, coda: list | None = None) -> None:
     S = SorveglianzaAsset.Stato
     vecchio = s.stato
     aperto = s.eventi.filter(tipo__in=[EventoSorveglianza.Tipo.GIU, EventoSorveglianza.Tipo.ATTENZIONE], fine=None).first()
@@ -352,6 +448,8 @@ def _cambia(s: SorveglianzaAsset, nuovo: str, motivo: str, esiti: dict, ora, cfg
         aperto.fine = ora
         aperto.save(update_fields=["fine"])
     s.stato, s.stato_dal, s.esito_in_corso, s.giri_esito = nuovo, ora, "", 0
+    # Una caduta nuova o un ripristino ripartono da zero: nessuno se ne occupa ancora, nessun promemoria.
+    s.preso_in_carico_da, s.preso_in_carico_il, s.ultimo_promemoria = "", None, None
     manutenzione = s.in_manutenzione
     dettaglio = {k: v for k, v in esiti.items() if isinstance(v, dict)}
     if nuovo == S.OK:
@@ -359,6 +457,7 @@ def _cambia(s: SorveglianzaAsset, nuovo: str, motivo: str, esiti: dict, ora, cfg
         testo = f"di nuovo raggiungibile{f' dopo {durata}' if durata else ''}"
         evento = EventoSorveglianza.objects.create(sorveglianza=s, tipo=EventoSorveglianza.Tipo.SU, inizio=ora, fine=ora,
                                                    testo=testo, dettaglio=dettaglio)
+        _chiudi_ticket(s, testo)
     else:
         testo = motivo
         evento = EventoSorveglianza.objects.create(sorveglianza=s, tipo=nuovo, inizio=ora, testo=motivo, dettaglio=dettaglio)
@@ -368,9 +467,17 @@ def _cambia(s: SorveglianzaAsset, nuovo: str, motivo: str, esiti: dict, ora, cfg
         return
     if not cfg.avvisi_attivi or vecchio == S.NUOVO and nuovo == S.OK:
         return
-    evento.avvisati = _avvisa(s, nuovo, testo, esiti, cfg)
-    evento.save(update_fields=["avvisati"])
+    avviso = {"s": s, "nuovo": nuovo, "testo": testo, "esiti": esiti, "evento": evento}
+    if coda is None:
+        _spedisci_uno(avviso, cfg)
+    else:
+        coda.append(avviso)
     _evento_soc(s, nuovo, testo, esiti)
+    if nuovo == S.GIU and cfg.ticket_automatico and s.ticket_id is None:
+        try:
+            apri_ticket(s, UTENTE_AUTO)
+        except Exception:  # noqa: BLE001 - senza ticket restano email, SOC e storico
+            logger.exception("Ticket della caduta non aperto (asset critico %s)", s.pk)
 
 
 def _durata(da, a) -> str:
@@ -391,33 +498,25 @@ def _descrizione(s: SorveglianzaAsset) -> str:
 
 def _righe_controlli(esiti: dict) -> list[str]:
     out = []
-    for k in ("ping", "tcp", "snmp", "porta"):
-        e = esiti.get(k)
-        if isinstance(e, dict):
-            simbolo = "OK" if e.get("ok") else ("NO" if e.get("ok") is False else "—")
-            out.append(f"  {ETICHETTE[k]}: {simbolo} · {e.get('testo', '')}")
+    for nome, e in controlli_di(esiti):
+        simbolo = "OK" if e.get("ok") else ("NO" if e.get("ok") is False else "—")
+        out.append(f"  {nome}: {simbolo} · {e.get('testo', '')}")
     return out
 
 
-def _avvisa(s: SorveglianzaAsset, nuovo: str, testo: str, esiti: dict, cfg, *, prova: bool = False) -> int:
+ETICHETTE_STATO = {"GIU": "NON RAGGIUNGIBILE", "ATTENZIONE": "ATTENZIONE", "OK": "di nuovo raggiungibile"}
+
+
+def _manda(oggetto: str, corpo: str, cfg, *, allegati=None) -> int:
     """Email ai destinatari e notifica nel portale. Ritorna quanti destinatari email."""
     from core.email_utils import send_hub_mail
     from core.notifiche import invia_notifica_email
 
-    S = SorveglianzaAsset.Stato
-    etichetta = {S.GIU: "NON RAGGIUNGIBILE", S.ATTENZIONE: "ATTENZIONE", S.OK: "di nuovo raggiungibile"}.get(nuovo, nuovo)
-    oggetto = f"{'[PROVA] ' if prova else ''}Asset critico {etichetta}: {s.asset.name}"
     url = reverse("contatori:sorveglianza")
-    corpo = "\n".join([
-        f"{_descrizione(s)}", f"IP: {esiti.get('ip') or ip_di(s) or '—'}", f"Esito: {testo}",
-        f"Rilevato il {timezone.localtime(timezone.now()):%d/%m/%Y alle %H:%M}", "", "Controlli:", *_righe_controlli(esiti), "",
-        f"Dettaglio e storico: Contatori IT › Asset critici ({url}).",
-        *(["", "Questa è una prova dell'allarme: nessun asset è caduto."] if prova else []),
-    ])
     elenco = destinatari(cfg)
     try:
         if elenco:
-            send_hub_mail(oggetto, corpo, elenco, title=oggetto, email_type="Monitoraggio IT")
+            send_hub_mail(oggetto, corpo, elenco, title=oggetto, email_type="Monitoraggio IT", attachments=allegati)
     except Exception:  # noqa: BLE001 - l'evento resta nello storico anche se la posta non parte
         logger.exception("Email della sorveglianza non inviata (%s)", oggetto)
         elenco = []
@@ -427,6 +526,161 @@ def _avvisa(s: SorveglianzaAsset, nuovo: str, testo: str, esiti: dict, cfg, *, p
         except Exception:  # noqa: BLE001
             logger.exception("Notifica della sorveglianza non creata")
     return len(elenco)
+
+
+def _avvisa(s: SorveglianzaAsset, nuovo: str, testo: str, esiti: dict, cfg, *, prova: bool = False) -> int:
+    """Avviso di un solo asset. Ritorna quanti destinatari email."""
+    oggetto = f"{'[PROVA] ' if prova else ''}Asset critico {ETICHETTE_STATO.get(nuovo, nuovo)}: {s.asset.name}"
+    corpo = "\n".join([
+        f"{_descrizione(s)}", f"IP: {esiti.get('ip') or ip_di(s) or '—'}", f"Esito: {testo}",
+        f"Rilevato il {timezone.localtime(timezone.now()):%d/%m/%Y alle %H:%M}", "", "Controlli:", *_righe_controlli(esiti), "",
+        *([f"Ticket: {s.ticket.numero_ticket}", ""] if s.ticket_id and s.ticket else []),
+        f"Dettaglio, «Me ne occupo» e storico: Contatori IT › Asset critici ({reverse('contatori:sorveglianza')}).",
+        *(["", "Questa è una prova dell'allarme: nessun asset è caduto."] if prova else []),
+    ])
+    return _manda(oggetto, corpo, cfg)
+
+
+def _spedisci_uno(avviso: dict, cfg) -> None:
+    ev = avviso["evento"]
+    ev.avvisati = _avvisa(avviso["s"], avviso["nuovo"], avviso["testo"], avviso["esiti"], cfg)
+    ev.save(update_fields=["avvisati"])
+
+
+def spedisci(coda: list, cfg) -> None:
+    """Spedisce gli avvisi del giro: più asset dello stesso switch con lo stesso cambio = una sola email."""
+    gruppi: dict[tuple, list] = {}
+    for a in coda:
+        chiave = (a["nuovo"], a["s"].switch_id) if a["s"].switch_id else (a["nuovo"], f"solo-{a['s'].pk}")
+        gruppi.setdefault(chiave, []).append(a)
+    for (nuovo, _), avvisi in gruppi.items():
+        if len(avvisi) == 1:
+            _spedisci_uno(avvisi[0], cfg)
+            continue
+        sw = avvisi[0]["s"].switch
+        oggetto = f"Switch {sw.nome}: {len(avvisi)} asset critici {ETICHETTE_STATO.get(nuovo, nuovo)}"
+        causa = ("Probabile causa comune: lo switch, la sua alimentazione o il collegamento verso di lui."
+                 if nuovo != SorveglianzaAsset.Stato.OK else "Sono tornati raggiungibili insieme.")
+        righe = [f"{len(avvisi)} asset collegati allo switch {sw.nome} ({sw.host}) hanno cambiato stato nello stesso giro.",
+                 causa, ""]
+        for a in avvisi:
+            s = a["s"]
+            righe.append(f"- {_descrizione(s)} · porta {s.porta_switch or '—'} · {a['testo']}")
+        righe += ["", f"Dettaglio, «Me ne occupo» e storico: Contatori IT › Asset critici ({reverse('contatori:sorveglianza')})."]
+        n = _manda(oggetto, "\n".join(righe), cfg)
+        for a in avvisi:
+            a["evento"].avvisati = n
+            a["evento"].testo = (a["evento"].testo + f" · avviso unico per lo switch {sw.nome} ({len(avvisi)} asset)")[:500]
+            a["evento"].save(update_fields=["avvisati", "testo"])
+
+
+def promemoria(cfg, ora) -> int:
+    """Ricorda le cadute ancora in corso, non prese in carico, ogni ``ripeti_ore`` ore (una email per tutte)."""
+    if not cfg.avvisi_attivi or not cfg.ripeti_ore:
+        return 0
+    limite = ora - timedelta(hours=cfg.ripeti_ore)
+    dovuti = [s for s in SorveglianzaAsset.objects.filter(attivo=True, stato=SorveglianzaAsset.Stato.GIU, preso_in_carico_il=None)
+              .select_related("asset", "ticket")
+              if not s.in_manutenzione and (s.ultimo_promemoria or s.stato_dal or ora) <= limite]
+    if not dovuti:
+        return 0
+    righe = [f"Asset critici ancora non raggiungibili e senza nessuno che se ne occupa (avviso ripetuto ogni {cfg.ripeti_ore} ore):", ""]
+    for s in dovuti:
+        righe.append(f"- {_descrizione(s)} · giù da {_durata(s.stato_dal or ora, ora)}"
+                     f"{f' · ticket {s.ticket.numero_ticket}' if s.ticket_id and s.ticket else ''}")
+    righe += ["", "Premi «Me ne occupo» in Contatori IT › Asset critici per fermare questi avvisi "
+                  f"({reverse('contatori:sorveglianza')})."]
+    oggetto = (f"Ancora non raggiungibile: {dovuti[0].asset.name}" if len(dovuti) == 1
+               else f"Ancora non raggiungibili: {len(dovuti)} asset critici")
+    n = _manda(oggetto, "\n".join(righe), cfg)
+    for s in dovuti:
+        s.ultimo_promemoria = ora
+        s.save(update_fields=["ultimo_promemoria"])
+        EventoSorveglianza.objects.create(sorveglianza=s, tipo=EventoSorveglianza.Tipo.PROMEMORIA, inizio=ora, avvisati=n,
+                                          testo=f"ancora non raggiungibile da {_durata(s.stato_dal or ora, ora)}: avviso ripetuto")
+    return len(dovuti)
+
+
+# --- Presa in carico e ticket ---------------------------------------------------------------------
+
+def prendi_in_carico(s: SorveglianzaAsset, utente: str, cfg=None) -> None:
+    """«Me ne occupo»: ferma i promemoria fino al ripristino e lo dice agli altri destinatari."""
+    cfg = cfg or impostazioni()
+    ora = timezone.now()
+    s.preso_in_carico_da, s.preso_in_carico_il = utente[:150], ora
+    s.save(update_fields=["preso_in_carico_da", "preso_in_carico_il", "aggiornato_il"])
+    n = 0
+    if cfg.avvisi_attivi:
+        n = _manda(f"{utente} si occupa di {s.asset.name}",
+                   f"{utente} ha preso in carico {_descrizione(s)} ({s.get_stato_display().lower()} dal "
+                   f"{timezone.localtime(s.stato_dal or ora):%d/%m alle %H:%M}). Gli avvisi ripetuti si fermano fino al ripristino.",
+                   cfg)
+    EventoSorveglianza.objects.create(sorveglianza=s, tipo=EventoSorveglianza.Tipo.PRESA, inizio=ora, utente=utente[:150],
+                                      avvisati=n, testo="preso in carico: avvisi ripetuti fermi fino al ripristino")
+
+
+def _categoria_ticket() -> str:
+    from tickets.models import CategoriaTicket, TipoTicket
+
+    attive = CategoriaTicket.objects.filter(tipo=TipoTicket.IT, attivo=True)
+    for codice in ("RETE", "SERVER", "ALTRO_IT"):
+        if attive.filter(codice=codice).exists():
+            return codice
+    prima = attive.order_by("ordine", "etichetta").values_list("codice", flat=True).first()
+    return prima or "RETE"
+
+
+def apri_ticket(s: SorveglianzaAsset, utente: str, *, django_user=None):
+    """Ticket IT della caduta in corso (uno solo per caduta). Si risolve da solo al ripristino."""
+    from tickets.models import PrioritaTicket, Ticket, TipoTicket
+
+    if s.ticket_id:
+        return s.ticket
+    esiti = s.ultimo_esito or {}
+    descrizione = "\n".join([
+        f"{_descrizione(s)} non è raggiungibile dal {timezone.localtime(s.stato_dal or timezone.now()):%d/%m/%Y alle %H:%M}.",
+        f"IP: {esiti.get('ip') or ip_di(s) or '—'}", f"Esito: {esiti.get('motivo', '')}", "", "Controlli dell'ultimo giro:",
+        *_righe_controlli(esiti), "",
+        "Aperto dalla sorveglianza degli asset critici (Contatori IT › Asset critici): "
+        "quando l'asset torna raggiungibile il ticket passa da solo a «Risolto».",
+    ])
+    ticket = Ticket.objects.create(
+        tipo=TipoTicket.IT, titolo=f"Asset critico non raggiungibile: {s.asset.name}"[:300], descrizione=descrizione,
+        categoria=_categoria_ticket(), priorita=PrioritaTicket.ALTA, asset=s.asset,
+        richiedente_nome=(utente or UTENTE_AUTO)[:200], richiedente_email=(getattr(django_user, "email", "") or "")[:200],
+        richiedente_user=django_user if getattr(django_user, "pk", None) else None,
+    )
+    s.ticket = ticket
+    s.save(update_fields=["ticket", "aggiornato_il"])
+    EventoSorveglianza.objects.create(sorveglianza=s, tipo=EventoSorveglianza.Tipo.TICKET, inizio=timezone.now(),
+                                      utente="" if utente == UTENTE_AUTO else utente[:150],
+                                      testo=f"aperto il ticket {ticket.numero_ticket}")
+    try:
+        from tickets.services import avvisi as avvisi_ticket
+
+        avvisi_ticket.nuovo(ticket)
+    except Exception:  # noqa: BLE001 - l'avviso del ticket è un di più
+        logger.exception("Avviso del ticket %s non inviato", ticket.pk)
+    return ticket
+
+
+def _chiudi_ticket(s: SorveglianzaAsset, testo: str) -> None:
+    """Al ripristino: il ticket della caduta, se ancora aperto, passa a «Risolto» con una nota."""
+    if not s.ticket_id:
+        return
+    from tickets.models import StatoTicket
+    from tickets.services.stato import cambia_stato_ticket
+
+    ticket = s.ticket
+    s.ticket = None
+    try:
+        if ticket is not None and ticket.stato in (StatoTicket.APERTA, StatoTicket.IN_CARICO, StatoTicket.IN_ATTESA):
+            cambia_stato_ticket(ticket, StatoTicket.RISOLTO, utente_nome=UTENTE_AUTO,
+                                nota=f"L'asset è {testo} (rilevato dalla sorveglianza degli asset critici).")
+            EventoSorveglianza.objects.create(sorveglianza=s, tipo=EventoSorveglianza.Tipo.TICKET, inizio=timezone.now(),
+                                              testo=f"ticket {ticket.numero_ticket} risolto da solo: asset {testo}")
+    except Exception:  # noqa: BLE001 - il ripristino resta registrato anche se il ticket non si aggiorna
+        logger.exception("Ticket %s non risolto al ripristino", getattr(ticket, "pk", None))
 
 
 # --- SOC ------------------------------------------------------------------------------------------
@@ -452,7 +706,7 @@ def _evento_soc(s: SorveglianzaAsset, nuovo: str, testo: str, esiti: dict, *, pr
         payload = {
             "asset": s.asset.name, "asset_tag": getattr(s.asset, "asset_tag", ""), "stato": nuovo,
             "stato_label": dict(S.choices).get(nuovo, nuovo), "ip": esiti.get("ip") or ip_di(s), "esito": testo,
-            "controlli": {ETICHETTE[k]: esiti[k] for k in ("ping", "tcp", "snmp", "porta") if isinstance(esiti.get(k), dict)},
+            "controlli": dict(controlli_di(esiti)),
             "url": reverse("contatori:sorveglianza"), "asset_url": reverse("assets:asset_view", args=[s.asset_id]),
             "prova": prova, "utente": utente, "alert_candidate": nuovo != S.OK or prova,
         }
@@ -539,7 +793,7 @@ def _ripartita_se_ferma(cfg) -> None:
     cfg.save(update_fields=["guardia_avvisata_il"])
 
 
-# --- Aggiunta guidata ----------------------------------------------------------------------------
+# --- Collegamento allo switch: punto rete dell'asset, tabella MAC, Monitor SNMP ---------------------
 
 def collegamento_rete(asset) -> dict:
     """IP, switch del Monitor SNMP e porta dai punti rete dell'asset (inventario rete)."""
@@ -559,42 +813,216 @@ def collegamento_rete(asset) -> dict:
     return {"ip": ip or "", "switch": switch, "porta": porta}
 
 
+def porta_da_mac(asset) -> dict | None:
+    """Dove la tabella MAC degli switch vede l'asset: la prima porta d'accesso (pochi MAC) di uno switch del Monitor."""
+    from .tabella_mac import porte_di_asset
+
+    for r in porte_di_asset(asset):
+        if r.porta_accesso and r.dispositivo.attivo and r.porta:
+            return {"switch": r.dispositivo, "porta": r.porta, "if_index": r.if_index,
+                    "visto": r.letto_il, "fonte": "tabella MAC"}
+    return None
+
+
+def suggerimento(s: SorveglianzaAsset) -> dict | None:
+    """Switch e porta diversi da quelli della sorveglianza, trovati nel punto rete dell'asset o nella tabella MAC."""
+    attuale = (s.switch_id, (s.porta_switch or "").strip().lower())
+    rete = collegamento_rete(s.asset)
+    if rete["switch"] and rete["porta"] and (rete["switch"].pk, rete["porta"].strip().lower()) != attuale:
+        return {"switch": rete["switch"], "porta": rete["porta"], "if_index": None, "fonte": "punto rete dell'asset"}
+    mac = porta_da_mac(s.asset)
+    if mac and (mac["switch"].pk, mac["porta"].strip().lower()) != attuale:
+        return mac
+    return None
+
+
+def usa_suggerimento(s: SorveglianzaAsset, utente: str) -> dict | None:
+    """Applica il suggerimento (switch e porta) e lo scrive anche nel punto rete dell'asset."""
+    sug = suggerimento(s)
+    if sug is None:
+        return None
+    s.switch, s.porta_switch, s.porta_if_index = sug["switch"], sug["porta"][:120], sug.get("if_index")
+    s.save(update_fields=["switch", "porta_switch", "porta_if_index", "aggiornato_il"])
+    scritto = scrivi_su_asset(s)
+    EventoSorveglianza.objects.create(sorveglianza=s, tipo=EventoSorveglianza.Tipo.MODIFICA, inizio=timezone.now(), utente=utente[:150],
+                                      testo=f"switch {sug['switch'].nome}, porta {sug['porta']} (da {sug['fonte']})"
+                                            + (f"; {scritto}" if scritto else ""))
+    return sug
+
+
+def scrivi_su_asset(s: SorveglianzaAsset) -> str:
+    """Switch e porta della sorveglianza anche nel punto rete dell'asset (scheda asset › Rete). Ritorna cosa ha fatto."""
+    from assets.models import AssetEndpoint
+
+    if not s.switch_id or not s.porta_switch:
+        return ""
+    sw = s.switch
+    nome_switch = (sw.asset.asset_tag if sw.asset_id and sw.asset.asset_tag else sw.nome)[:120]
+    endpoints = list(AssetEndpoint.objects.filter(asset_id=s.asset_id).order_by("pk"))
+    ip = ip_di(s)
+    ep = (next((e for e in endpoints if (e.ip or "").split("/")[0].strip() == ip and ip), None)
+          or next((e for e in endpoints if not e.switch_name and not e.switch_port), None)
+          or (endpoints[0] if endpoints else None))
+    if ep is None:
+        ep = AssetEndpoint.objects.create(asset_id=s.asset_id, ip=ip or None, switch_name=nome_switch, switch_port=s.porta_switch[:120])
+        return f"creato il punto rete dell'asset con switch {nome_switch} porta {s.porta_switch}"
+    if (ep.switch_name, ep.switch_port) == (nome_switch, s.porta_switch):
+        return ""
+    ep.switch_name, ep.switch_port = nome_switch, s.porta_switch[:120]
+    ep.save(update_fields=["switch_name", "switch_port"])
+    return f"aggiornato il punto rete dell'asset{f' {ep.ip}' if ep.ip else ''}: switch {nome_switch} porta {s.porta_switch}"
+
+
+def _ip_valido(testo) -> str:
+    c = (testo or "").strip().split("/")[0]
+    try:
+        ipaddress.ip_address(c)
+        return c
+    except ValueError:
+        return ""
+
+
+def switch_da_aggiungere() -> list[dict]:
+    """Switch dell'inventario a cui sono collegati asset sorvegliati o proposti, ma che non sono nel Monitor SNMP:
+    senza Monitor la porta dello switch non si può controllare."""
+    from assets.models import Asset, AssetEndpoint
+    from assets.services.rete_switch import collegamenti
+
+    asset_ids = set(SorveglianzaAsset.objects.values_list("asset_id", flat=True))
+    asset_ids |= set(Asset.objects.filter(asset_type__in=tipi_proposti()).exclude(status=Asset.STATUS_RETIRED)
+                     .values_list("pk", flat=True)[:500])
+    endpoints = list(AssetEndpoint.objects.filter(asset_id__in=asset_ids).exclude(switch_name="", switch_port="")
+                     .select_related("asset"))
+    nel_monitor = set(DispositivoSNMP.objects.filter(attivo=True).exclude(asset=None).values_list("asset_id", flat=True))
+    per_switch: dict[int, dict] = {}
+    for ep_id, c in collegamenti(endpoints).items():
+        if c.switch is None or c.switch.pk in nel_monitor:
+            continue
+        ep = next(e for e in endpoints if e.id == ep_id)
+        voce = per_switch.setdefault(c.switch.pk, {"asset": c.switch, "collegati": []})
+        voce["collegati"].append(ep.asset.name)
+    out = []
+    for voce in per_switch.values():
+        sw = voce["asset"]
+        ip = next((v for v in (_ip_valido(x) for x in sw.endpoints.values_list("ip", flat=True)) if v), "")
+        gia = DispositivoSNMP.objects.filter(host=ip).first() if ip else None
+        out.append({**voce, "ip": ip, "gia": gia, "collegati": sorted(set(voce["collegati"]))})
+    out.sort(key=lambda v: (-len(v["collegati"]), v["asset"].name))
+    return out
+
+
+def aggiungi_switch_al_monitor(sw_asset, utente: str) -> tuple[DispositivoSNMP, int]:
+    """Mette lo switch nel Monitor SNMP (bozza da verificare alla prima lettura, community globale) e collega
+    gli asset sorvegliati che il loro punto rete dice attaccati a lui. ValueError se manca l'IP."""
+    from assets.services.rete_switch import collegamenti
+
+    ip = next((v for v in (_ip_valido(x) for x in sw_asset.endpoints.values_list("ip", flat=True)) if v), "")
+    if not ip:
+        raise ValueError(f"lo switch {sw_asset.name} non ha un IP nei suoi punti rete: aggiungilo nella scheda asset")
+    disp = DispositivoSNMP.objects.filter(host=ip).first()
+    if disp is None:
+        disp = DispositivoSNMP.objects.create(
+            nome=(sw_asset.name or sw_asset.asset_tag)[:100], categoria=DispositivoSNMP.Categoria.RETE, host=ip,
+            asset=sw_asset, verificato=False, note=f"Aggiunto da Asset critici ({utente}): da verificare alla prima lettura SNMP.")
+    elif disp.asset_id is None:
+        disp.asset = sw_asset
+        disp.save(update_fields=["asset", "aggiornato_il"])
+    elif disp.asset_id != sw_asset.pk:
+        raise ValueError(f"l'IP {ip} è già nel Monitor come «{disp.nome}», collegato a un altro asset")
+    collegati = 0
+    for s in SorveglianzaAsset.objects.filter(switch=None).select_related("asset"):
+        eps = [e for e in s.asset.endpoints.all() if e.switch_name or e.switch_port]
+        for ep_id, c in collegamenti(eps).items():
+            if c.switch is not None and c.switch.pk == sw_asset.pk:
+                ep = next(e for e in eps if e.id == ep_id)
+                s.switch, s.porta_switch, s.porta_if_index = disp, (ep.switch_port or "")[:120], None
+                s.save(update_fields=["switch", "porta_switch", "porta_if_index", "aggiornato_il"])
+                EventoSorveglianza.objects.create(sorveglianza=s, tipo=EventoSorveglianza.Tipo.MODIFICA, inizio=timezone.now(),
+                                                  utente=utente[:150],
+                                                  testo=f"switch {disp.nome} aggiunto al Monitor SNMP: porta {s.porta_switch} sorvegliata")
+                collegati += 1
+                break
+    return disp, collegati
+
+
+# --- Aggiunta: proposte, a mano, nuovi asset in automatico ----------------------------------------
+
 def proposte(limite: int = 200) -> list[dict]:
-    """Telecamere e NVR in uso non ancora sorvegliati, con quello che si sa già del collegamento."""
+    """Asset dei tipi proposti (Impostazioni), in uso, non ancora sorvegliati, con quello che si sa del collegamento."""
     from assets.models import Asset
 
     gia = SorveglianzaAsset.objects.values_list("asset_id", flat=True)
-    qs = (Asset.objects.filter(asset_type="CCTV").exclude(pk__in=gia).exclude(status=Asset.STATUS_RETIRED)
-          .prefetch_related("endpoints").order_by("name")[:limite])
+    qs = (Asset.objects.filter(asset_type__in=tipi_proposti()).exclude(pk__in=gia).exclude(status=Asset.STATUS_RETIRED)
+          .prefetch_related("endpoints").order_by("asset_type", "name")[:limite])
     return [{"asset": a, **collegamento_rete(a)} for a in qs]
 
 
 def aggiungi(asset, utente: str, *, porta_tcp=None) -> SorveglianzaAsset:
     rete = collegamento_rete(asset)
+    switch, porta, fonte = rete["switch"], rete["porta"] if rete["switch"] else "", "punto rete"
+    if not (switch and porta):
+        mac = porta_da_mac(asset)
+        if mac:
+            switch, porta, fonte = mac["switch"], mac["porta"], "tabella MAC"
     s, creato = SorveglianzaAsset.objects.get_or_create(asset=asset, defaults={
-        "switch": rete["switch"], "porta_switch": rete["porta"] if rete["switch"] else "", "porta_tcp": porta_tcp,
-        "creato_da": utente,
+        "switch": switch, "porta_switch": porta if switch else "", "porta_tcp": porta_tcp, "creato_da": utente,
     })
     if creato:
         EventoSorveglianza.objects.create(sorveglianza=s, tipo=EventoSorveglianza.Tipo.MODIFICA, inizio=timezone.now(), utente=utente,
-                                          testo="messo sotto sorveglianza" + (f" (switch {rete['switch'].nome}, porta {rete['porta']})"
-                                                                              if rete["switch"] and rete["porta"] else ""))
+                                          testo="messo sotto sorveglianza" + (f" (switch {switch.nome}, porta {porta}, da {fonte})"
+                                                                              if switch and porta else ""))
+        if fonte == "tabella MAC" and switch and porta:
+            scrivi_su_asset(s)
     return s
+
+
+def aggiungi_nuovi(cfg, ora) -> list[SorveglianzaAsset]:
+    """Asset dei tipi proposti creati dopo ``nuovi_dal``, con un IP: sotto sorveglianza da soli, con email."""
+    from assets.models import Asset
+
+    if not cfg.aggiungi_nuovi:
+        return []
+    if cfg.nuovi_dal is None:
+        cfg.nuovi_dal = ora
+        cfg.save(update_fields=["nuovi_dal"])
+        return []
+    gia = SorveglianzaAsset.objects.values_list("asset_id", flat=True)
+    candidati = (Asset.objects.filter(asset_type__in=tipi_proposti(cfg), created_at__gte=cfg.nuovi_dal)
+                 .exclude(pk__in=gia).exclude(status=Asset.STATUS_RETIRED).prefetch_related("endpoints")[:50])
+    aggiunti = [aggiungi(a, "automatico") for a in candidati if any(_ip_valido(e.ip) for e in a.endpoints.all())]
+    if aggiunti and cfg.avvisi_attivi:
+        righe = ["Nuovi asset in inventario messi sotto sorveglianza da soli:", ""]
+        righe += [f"- {_descrizione(s)}{f' · switch {s.switch.nome} porta {s.porta_switch}' if s.switch_id else ' · switch non indicato'}"
+                  for s in aggiunti]
+        righe += ["", f"Controlla porta TCP, switch e porta in Contatori IT › Asset critici ({reverse('contatori:sorveglianza')}). "
+                      "Si spegne in Impostazioni › «Nuovi asset in automatico»."]
+        _manda(f"{len(aggiunti)} nuov{'o asset' if len(aggiunti) == 1 else 'i asset'} sotto sorveglianza", "\n".join(righe), cfg)
+    return aggiunti
 
 
 # --- Lettura per la pagina ------------------------------------------------------------------------
 
+def disponibilita_periodo(s: SorveglianzaAsset, da, a) -> dict:
+    """Nel periodo [da, a) dal giorno in cui è sorvegliato: percentuale raggiungibile, cadute, tempo giù, caduta
+    più lunga e tempo medio di ripristino (minuti). ``percentuale`` None se sorvegliato da meno di un giorno."""
+    inizio = max(da, s.creato_il)
+    totale = (a - inizio).total_seconds()
+    cadute = list(s.eventi.filter(tipo=EventoSorveglianza.Tipo.GIU).filter(Q(fine__isnull=True) | Q(fine__gt=inizio), inizio__lt=a))
+    durate = [((e.fine or a) - max(e.inizio, inizio)).total_seconds() for e in cadute]
+    giu = sum(min(d, totale) for d in durate) if totale > 0 else 0
+    chiuse = [(e.fine - e.inizio).total_seconds() for e in cadute if e.fine]
+    return {
+        "percentuale": round(max(0.0, 100 * (1 - giu / totale)), 2) if totale >= 86400 else None,
+        "cadute": len(cadute), "minuti_giu": int(giu // 60),
+        "piu_lunga": int(max(durate) // 60) if durate else 0,
+        "ripristino_medio": int(sum(chiuse) / len(chiuse) // 60) if chiuse else None,
+    }
+
+
 def disponibilita(s: SorveglianzaAsset, giorni: int = 30, ora=None) -> float | None:
     """Percentuale di tempo raggiungibile negli ultimi ``giorni`` (dalle cadute registrate); None se sorvegliato da meno di un giorno."""
     ora = ora or timezone.now()
-    da = max(ora - timedelta(days=giorni), s.creato_il)
-    totale = (ora - da).total_seconds()
-    if totale < 86400:
-        return None
-    giu = 0.0
-    for e in s.eventi.filter(tipo=EventoSorveglianza.Tipo.GIU).filter(Q(fine__isnull=True) | Q(fine__gt=da), inizio__lt=ora):
-        giu += ((e.fine or ora) - max(e.inizio, da)).total_seconds()
-    return round(max(0.0, 100 * (1 - giu / totale)), 2)
+    return disponibilita_periodo(s, ora - timedelta(days=giorni), ora)["percentuale"]
 
 
 def riepilogo() -> dict:
@@ -609,3 +1037,135 @@ def riepilogo() -> dict:
         "manutenzione": sum(1 for s in attivi if s.in_manutenzione),
         "non_coperti": sum(1 for s in attivi if not ip_di(s) and not (s.switch_id and s.porta_switch)),
     }
+
+
+def semaforo() -> list[dict]:
+    """Per la pagina di sola lettura: nome, dove, colore. Niente IP, porte o dettagli tecnici."""
+    S = SorveglianzaAsset.Stato
+    out = []
+    for s in SorveglianzaAsset.objects.filter(attivo=True).select_related("asset"):
+        if s.in_manutenzione:
+            colore, testo = "grigio", "In manutenzione"
+        elif s.stato == S.GIU:
+            colore, testo = "rosso", "Non funziona"
+        elif s.stato == S.ATTENZIONE:
+            colore, testo = "giallo", "Funziona in parte"
+        elif s.stato == S.OK:
+            colore, testo = "verde", "Funziona"
+        else:
+            colore, testo = "grigio", "Da verificare"
+        a = s.asset
+        out.append({"nome": a.name, "dove": a.assignment_location or a.reparto or "", "colore": colore, "testo": testo,
+                    "dal": s.stato_dal if colore in ("rosso", "giallo") else None,
+                    "preso": s.preso_in_carico_da if colore == "rosso" else ""})
+    ordine = {"rosso": 0, "giallo": 1, "grigio": 2, "verde": 3}
+    out.sort(key=lambda v: (ordine[v["colore"]], v["nome"].lower()))
+    return out
+
+
+# --- Rapporto mensile -----------------------------------------------------------------------------
+
+def mese_di(testo: str, ora=None) -> tuple[str, object, object]:
+    """(«AAAA-MM», inizio, fine) del mese chiesto: «scorso», «corrente» o AAAA-MM. ValueError se non valido."""
+    from datetime import datetime
+
+    oggi = timezone.localtime(ora or timezone.now()).date()
+    if testo in ("", "scorso"):
+        primo = oggi.replace(day=1) - timedelta(days=1)
+        anno, mese = primo.year, primo.month
+    elif testo == "corrente":
+        anno, mese = oggi.year, oggi.month
+    else:
+        d = datetime.strptime(testo, "%Y-%m")
+        anno, mese = d.year, d.month
+    inizio = timezone.make_aware(datetime(anno, mese, 1))
+    fine = timezone.make_aware(datetime(anno + (mese == 12), mese % 12 + 1, 1))
+    return f"{anno:04d}-{mese:02d}", inizio, min(fine, timezone.now())
+
+
+MESI = ("gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre",
+        "novembre", "dicembre")
+
+
+def rapporto(da, a) -> dict:
+    righe = []
+    for s in SorveglianzaAsset.objects.filter(creato_il__lt=a).select_related("asset").order_by("asset__name"):
+        righe.append({"s": s, **disponibilita_periodo(s, da, a)})
+    eventi = list(EventoSorveglianza.objects.filter(inizio__gte=da, inizio__lt=a,
+                                                    tipo__in=[EventoSorveglianza.Tipo.GIU, EventoSorveglianza.Tipo.ATTENZIONE,
+                                                              EventoSorveglianza.Tipo.GUARDIA])
+                  .select_related("sorveglianza__asset").order_by("inizio"))
+    valide = [r["percentuale"] for r in righe if r["percentuale"] is not None]
+    return {"righe": righe, "eventi": eventi, "cadute": sum(r["cadute"] for r in righe),
+            "media": round(sum(valide) / len(valide), 2) if valide else None}
+
+
+def rapporto_pdf(mese: str = "scorso") -> tuple[str, bytes]:
+    """(nome file, PDF) del rapporto del mese con il template PDF del portale."""
+    from io import BytesIO
+
+    from reportlab.platypus import Paragraph, Spacer
+
+    from core.pdf import PdfTheme, build_styles, data_table, header_footer_callback, make_document, section_heading
+
+    chiave, da, a = mese_di(mese)
+    dati = rapporto(da, a)
+    titolo = "Asset critici: rapporto di disponibilità"
+    sottotitolo = f"{MESI[da.month - 1]} {da.year}"
+    theme = PdfTheme.from_branding()
+    st = build_styles(theme)
+    P = Paragraph
+    buf = BytesIO()
+    doc = make_document(buf, title=f"{titolo} - {sottotitolo}", landscape=True)
+    ore = lambda m: "—" if m is None else (f"{m} min" if m < 60 else f"{m // 60} h {m % 60} min")  # noqa: E731
+    story = [P(titolo, st["title"]),
+             P(f"{sottotitolo.capitalize()} · {len(dati['righe'])} asset · {dati['cadute']} cadute · disponibilità media "
+               f"{dati['media'] if dati['media'] is not None else '—'}%", st["subtitle"]), Spacer(1, 8)]
+    story += section_heading("Disponibilità per asset", theme, st)
+    righe = [["Asset", "Codice", "Disponibilità", "Cadute", "Tempo giù", "Più lunga", "Ripristino medio"]]
+    for r in dati["righe"]:
+        righe.append([P(r["s"].asset.name, st["cell"]), r["s"].asset.asset_tag or "",
+                      "—" if r["percentuale"] is None else f"{r['percentuale']}%", str(r["cadute"]),
+                      ore(r["minuti_giu"]), ore(r["piu_lunga"]), ore(r["ripristino_medio"])])
+    if len(righe) == 1:
+        story.append(P("Nessun asset sorvegliato nel mese.", st["body"]))
+    else:
+        story.append(data_table(righe, theme, col_widths=[None, 90, 75, 50, 75, 75, 90], repeat_rows=1))
+    story += [Spacer(1, 10)] + section_heading("Cadute e avvisi del mese", theme, st)
+    if dati["eventi"]:
+        ev = [["Inizio", "Fine", "Asset", "Evento"]]
+        for e in dati["eventi"]:
+            ev.append([timezone.localtime(e.inizio).strftime("%d/%m %H:%M"),
+                       timezone.localtime(e.fine).strftime("%d/%m %H:%M") if e.fine else "in corso",
+                       P(e.sorveglianza.asset.name if e.sorveglianza_id else "—", st["cell"]), P(e.testo, st["cell"])])
+        story.append(data_table(ev, theme, col_widths=[70, 70, 170, None], repeat_rows=1))
+    else:
+        story.append(P("Nessuna caduta nel mese.", st["body"]))
+    story.append(Spacer(1, 8))
+    story.append(P("Disponibilità = tempo raggiungibile sul tempo sorvegliato nel mese, dalle cadute registrate "
+                   "(stato «Non raggiungibile»). «Attenzione» non conta come tempo giù.", st["body"]))
+    draw = header_footer_callback(theme, title=titolo, subtitle=sottotitolo)
+    doc.build(story, onFirstPage=draw, onLaterPages=draw)
+    return f"asset_critici_{chiave}.pdf", buf.getvalue()
+
+
+def invia_rapporto_mensile(cfg, ora) -> bool:
+    """Dal primo del mese, dalle 7: rapporto del mese prima ai destinatari, una volta sola."""
+    if not cfg.rapporto_mensile:
+        return False
+    locale = timezone.localtime(ora)
+    if locale.hour < 7:
+        return False
+    chiave, da, a = mese_di("scorso", ora)
+    if cfg.rapporto_inviato == chiave or not SorveglianzaAsset.objects.filter(creato_il__lt=a).exists():
+        return False
+    nome, pdf = rapporto_pdf(chiave)
+    n = _manda(f"Asset critici: rapporto di {MESI[da.month - 1]} {da.year}",
+               f"In allegato il rapporto di disponibilità degli asset critici di {MESI[da.month - 1]} {da.year}. "
+               f"Si scarica anche da Contatori IT › Asset critici e dal Centro report.", cfg,
+               allegati=[(nome, pdf, "application/pdf")])
+    cfg.rapporto_inviato = chiave
+    cfg.save(update_fields=["rapporto_inviato"])
+    EventoSorveglianza.objects.create(tipo=EventoSorveglianza.Tipo.RAPPORTO, inizio=ora, avvisati=n,
+                                      testo=f"rapporto di {MESI[da.month - 1]} {da.year} inviato")
+    return True

@@ -40,6 +40,12 @@ GUIDA = {
             ],
         },
         {
+            "sintomo": "La SMO creata dall'anomalia è chiusa ma l'anomalia è ancora aperta",
+            "perche": "è voluto: alla chiusura conforme si registra l'azione effettuata e il capocommessa riceve la notifica, "
+                      "ma l'anomalia la chiude lui.",
+            "fare": ["Gestione anomalie › anomalia › «Poi passa a» › «Chiudi l'anomalia» e salva."],
+        },
+        {
             "sintomo": "Archivio cartaceo vuoto o «Cartella dell'archivio non raggiungibile»",
             "fare": [
                 "Impostazioni SMO › Archivio cartaceo › «Leggi l'archivio» (dura alcuni minuti; l'esito compare lì).",
