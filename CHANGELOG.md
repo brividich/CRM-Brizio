@@ -9,6 +9,17 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC › scheda PC: finestra «Conferma la sostituzione» ridisegnata
+
+- `security/templates/security/partials/pc_sostituzione.html`, `static/security/pc-scheda.css` (classi `pcs-sd-*`, `pcs-choice`, `pcs-btn-ghost`): intestazione scura con nome del PC e seriali vecchio → nuovo, tre passi numerati (Com'è avvenuta, PC nuovo, PC vecchio), scelte a schede, etichetta «Dato certo» verde o «Stima» arancione, dotazione minima a tessere colorate, «Cosa cambia» richiudibile. `security/views_work.py`: `sost_tipo_certo`, `sost_tipo_etichetta`, `sost_tipo_motivo_testo`. Stessi campi e stesse azioni.
+### Asset critici: dodici miglioramenti alla sorveglianza
+- `contatori/sorveglianza.py`, `contatori/views_sorveglianza.py`, `contatori/urls.py`, `contatori/templates/contatori/sorveglianza.html`: switch e porta salvati in «Modifica» anche nel punto rete della scheda asset; suggerimento «Dal punto rete / Dal tabella MAC … Usa» sotto il nome; in aggiunta, senza punto rete, porta dalla tabella MAC degli switch; sezione «Switch non nel Monitor SNMP» con «Aggiungi al Monitor» (bozza da verificare) che collega i sorvegliati; controllo SNMP in più per asset (OID + valore atteso, es. registrazione NVR: diverso = «Attenzione»).
+- Avvisi: una sola email per più asset dello stesso switch caduti nello stesso giro; avviso ripetuto ogni 4 ore (impostabile, 0 = mai) finché nessuno preme «Me ne occupo»; «Me ne occupo» avvisa gli altri e si azzera al ripristino; ticket IT della caduta («Apri ticket» o automatico da Impostazioni) che passa a «Risolto» da solo al ripristino.
+- Impostazioni: tipi di asset da proporre (predefinito Videosorveglianza), nuovi asset in automatico (solo quelli creati dopo l'attivazione, con un IP, con email), rapporto mensile.
+- Rapporto PDF del mese (disponibilità, cadute, tempo giù, caduta più lunga, ripristino medio) da pagina e dal Centro report (`core/report_centro/contenuti/contatori.py`, pianificabile), inviato da solo il primo del mese.
+- `contatori/templates/contatori/sorveglianza_semaforo.html`: «Semaforo asset critici», sola lettura per reception e sicurezza (verde/giallo/rosso/grigio, senza IP, refresh ogni minuto), permesso nuovo «Contatori - Semaforo asset critici».
+- `contatori/models.py`, migrazioni `contatori 0055_sorveglianza_v2` e `0056_acl_sorveglianza_v2` (binding, permesso ereditato da `contatori.modulo.view`, voce di menu); `core/audit_policy.py` (campi tecnici ignorati); guide `contatori/guida.py`, `core/guide_moduli/contenuti/contatori.py`; `docs/moduli/contatori.md`; `hub_tools/schema_db.py`; test `contatori/tests_sorveglianza_v2.py`, `contatori/tests_permessi.py`.
+
 ### SOC › Ciclo di vita dei PC: dati certi da Intune/Entra, chiavi BitLocker, prove allegate; QR degli asset
 
 - Disco spostato riconosciuto con certezza: `assets/services/intune.py` legge `azureADDeviceId` e tiene il seriale precedente con la data del cambio quando lo stesso dispositivo Intune passa su un'altra macchina (`DispositivoIntune.entra_device_id`, `seriale_precedente`, `seriale_cambiato_il`, migrazione assets 0182). `security/services/sostituzione_pc.py`: `tipo_proposto` usa prima i dati certi (cambio di seriale; ID Entra uguale al PC vecchio, di un altro asset o diverso) e solo dopo la stima dei 14 giorni; nuova prova «stesso dispositivo Intune»; l'impronta tiene l'ID Entra (`ImprontaPc.entra_device_id`) e il suo seriale vale per gli asset senza seriale.
