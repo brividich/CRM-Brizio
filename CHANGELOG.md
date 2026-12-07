@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+## 1.31.0 - 2026-12-07
+
+### Release: versione 1.31.0
+- Bump di versione 1.30.0 → 1.31.0 con `tools/bump_version.py`. Il tag `prod-v1.31.0` va messo al deploy.
+
 ### SOC › Ciclo di vita dei dispositivi verso ISO 27001: restituzioni, smarriti o rubati, riesame, quattro occhi, LAPS, telefoni
 - **Restituzione all'uscita** (A.5.11): sezione «Restituzioni da fare» (ex dipendenti con un PC assegnato o un dispositivo Intune attivo), «Registra la riconsegna» con verbale PDF da firmare, asset senza assegnatario e in magazzino/riuso/dismissione; alert «Ex dipendente con un dispositivo assegnato».
 - **Smarrito o rubato** (A.8.1, A.5.24-26): pulsante nella scheda PC e nella pagina; apre un incidente del SOC (evento fisico, gravità alta se il disco non risulta cifrato), fotografa cifratura e chiave BitLocker in Entra, checklist di contenimento automatica (Entra, AD, Intune) e chiusura ritrovato/non ritrovato.
