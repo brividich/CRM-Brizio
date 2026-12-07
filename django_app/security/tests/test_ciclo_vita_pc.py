@@ -116,7 +116,9 @@ class DismissioneTests(_Dati):
         cv.registra(self.d, "cancellazione", {"metodo": DestinoPc.METODO_CRITTOGRAFICO, "data": str(timezone.localdate())}, "tecnico")
         self.assertEqual(self.d.stato, DestinoPc.CANCELLATO)
         self.assertIsNone(self.d.chiuso_il)  # manca ancora l'account AD
-        msg = cv.registra(self.d, "spunta", {"voce": "ad", "nota": "rimosso da ADUC"}, "tecnico")
+        cv.registra(self.d, "spunta", {"voce": "ad", "nota": "rimosso da ADUC"}, "tecnico")
+        self.assertIsNone(self.d.chiuso_il)  # dati usciti dall'azienda: serve la verifica di una seconda persona
+        msg = cv.registra(self.d, "approva", {}, "responsabile")
         self.assertIn("chiusa", msg)
         self.assertIsNotNone(self.d.chiuso_il)
         self.vecchio.refresh_from_db()
@@ -201,8 +203,7 @@ class DotazioneEAlertTests(TestCase):
 
     def test_alert_senza_epdr_si_apre_e_si_chiude(self):
         cv.segnala()
-        alert = SecurityAlert.objects.get(source__name=cv.SOURCE_NAME)
-        self.assertIn("WatchGuard", alert.title)
+        alert = SecurityAlert.objects.get(source__name=cv.SOURCE_NAME, title__icontains="WatchGuard")
         WatchGuardDispositivo.objects.create(device_id="wg-1", host="desktop-ab12cd")
         SoftwareInstallation.objects.create(dedup_key="k1", source_kind="watchguard", host="desktop-ab12cd", product="x",
                                             still_detected=True, fonti=["watchguard"])

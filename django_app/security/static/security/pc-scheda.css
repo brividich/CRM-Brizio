@@ -519,3 +519,10 @@ body.theme-dark .soc-module .pcs-tl-body a, body.theme-dark .soc-module .pcs-tl-
 .soc-module .pcs-sd .pcs-choice > label { min-height: 0; height: auto; }
 .soc-module .pcs-sd .pcs-choice > label > input[type="radio"] { align-self: start; }
 .soc-module .pcs-sd input[type="radio"], .soc-module .pcs-sd input[type="checkbox"] { width: 16px !important; height: 16px !important; min-height: 0 !important; padding: 0 !important; flex: 0 0 auto; }
+
+/* Smarrito o rubato (partials/pc_perso.html) */
+.soc-module .pcs-btn-warn { color: #b45309; border-color: rgba(217, 119, 6, .45); }
+.soc-module .pcs-btn-warn:hover { background: rgba(217, 119, 6, .08); }
+.soc-module .pcs-btn-danger { background: linear-gradient(135deg, #dc2626, #b91c1c); border-color: transparent; color: #fff; }
+.soc-module .pcs-sd-elenco { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: .9rem; line-height: 1.45; }
+.soc-module .pcs-sd-elenco li { list-style: disc; }

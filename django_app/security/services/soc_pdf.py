@@ -397,4 +397,12 @@ def render_pacchetto_iso_pdf(dati) -> bytes:
               [[i["codice"], i["titolo"], i["categoria"], i["stato"], i["rilevato_il"], i["risolto_il"], i["nis2"], i["dati_personali"],
                 i["riesame"], i["lezioni"] or "—"] for i in dati["incidenti"]],
               widths=[1.6, 3.2, 2, 1.2, 1.6, 1.6, 0.7, 0.9, 1.4, 3.5], empty="Nessun incidente rilevato o chiuso nel periodo.")
+
+    pdf.section("Allegato D · Ciclo di vita degli asset")
+    pdf.para("Indicatori dei dispositivi alla data di generazione (controlli 5.9, 5.11 e 8.1), dalla pagina SOC › Dispositivi › "
+             "Ciclo di vita: dotazione minima, dismissioni, restituzioni, smarrimenti e riesame dell'inventario.", "label")
+    if dati.get("ciclo_vita") is None:
+        pdf.para("Dato non disponibile: indicatori non calcolati.")
+    else:
+        pdf.table(["Indicatore", "Valore"], dati["ciclo_vita"], widths=[6, 2], empty="Nessun dispositivo.")
     return pdf.build()

@@ -11,3 +11,22 @@
 .cv-allegati { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 6px; }
 .cv-allegato { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: baseline; }
 .cv-avviso { border-left: 3px solid var(--sec-warn, #b26a00); padding: 6px 10px; margin: 6px 0; font-size: 0.88rem; background: color-mix(in srgb, var(--sec-warn, #b26a00) 8%, transparent); }
+
+/* Riesame, restituzioni, smarriti o rubati (ISO 27001 A.5.9, A.5.11, A.8.1) */
+.soc-module .cv-riesame { border-left: 4px solid #16a34a; }
+.soc-module .cv-riesame.is-scaduto { border-left-color: #dc2626; }
+.soc-module .cv-riesame-stato { margin: 4px 0 10px; }
+.soc-module .cv-riesame-form > summary { display: inline-flex; cursor: pointer; list-style: none; }
+.soc-module .cv-riesame-form > summary::-webkit-details-marker { display: none; }
+.soc-module .cv-riesame-form form { margin-top: 10px; display: grid; gap: 8px; max-width: 900px; }
+.soc-module .cv-riesame-numeri { display: flex; flex-wrap: wrap; gap: 6px; }
+.soc-module .cv-riesame-numeri span { font-size: .78rem; padding: 2px 8px; border-radius: 999px; background: var(--surface-2, rgba(100, 116, 139, .12)); }
+.soc-module .cv-campo { display: grid; gap: 4px; font-size: .85rem; font-weight: 600; }
+.soc-module .cv-campo textarea { font: inherit; font-weight: 400; padding: 8px; border-radius: 8px; border: 1px solid var(--border, #cbd5e1); }
+.soc-module .cv-mini { margin-top: 10px; font-size: .85rem; }
+.soc-module .cv-pop > summary { display: inline-flex; cursor: pointer; list-style: none; }
+.soc-module .cv-pop > summary::-webkit-details-marker { display: none; }
+.soc-module .cv-form { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; margin-top: 8px; padding: 10px; border-radius: 10px;
+  background: var(--surface-2, rgba(100, 116, 139, .08)); }
+.soc-module .cv-form label { display: grid; gap: 3px; font-size: .8rem; }
+.soc-module .cv-perso { border-left: 4px solid #dc2626; }

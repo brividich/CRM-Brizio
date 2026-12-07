@@ -62,6 +62,8 @@ def _post(request):
     utente = request.user.get_username()
     if azione == "allega":
         _allega(request, utente)
+    elif azione in ("restituzione", "perso", "perso_spunta", "perso_chiudi", "riesame"):
+        _post_iso(request, azione, utente)
     elif azione.startswith("destino_"):
         d = DestinoPc.objects.filter(pk=request.POST.get("id") or 0).select_related("asset", "sostituzione").first() \
             if str(request.POST.get("id", "")).isdigit() else None
@@ -179,6 +181,85 @@ def _post(request):
         messages.error(request, "Azione non valida.")
 
 
+def _post_iso(request, azione: str, utente: str) -> None:
+    """Restituzioni, smarriti/rubati e riesame dell'inventario (``services.ciclo_vita_iso``)."""
+    from .models import PcPerso
+    from .services import ciclo_vita_iso as iso
+    from .views_work import _puo_assegnare_asset
+
+    try:
+        if azione == "restituzione":
+            a = _asset(request)
+            if not _puo_assegnare_asset(request, a):
+                raise ValueError("Asset non trovato o senza il permesso di modificarlo.")
+            voce = next((x for x in iso.da_restituire() if x["asset"] is not None and x["asset"].pk == a.pk), None)
+            quando = _data_opzionale(request.POST.get("data")) or timezone.localdate()
+            r = iso.registra_restituzione(
+                a, persona_id=voce["persona_id"] if voce else None, persona=voce["persona"] if voce else (a.assignment_to or "—"),
+                cessato_il=voce["cessato_il"] if voce else None, restituito_il=quando, ricevuto_da=request.POST.get("ricevuto_da", ""),
+                condizioni=request.POST.get("condizioni", ""), poi=request.POST.get("poi", ""), utente=utente)
+            _audit(request, "soc_ciclo_vita_restituzione", {"asset": a.asset_tag, "persona": r.persona, "data": str(quando), "poi": r.poi}, oggetto=r)
+            messages.success(request, f"#{a.asset_tag}: riconsegna registrata. Scarica il verbale da firmare dalla sezione Restituzioni.")
+        elif azione == "perso":
+            a = _asset(request)
+            if not _puo_assegnare_asset(request, a):
+                raise ValueError("Asset non trovato o senza il permesso di modificarlo.")
+            quando = _data_opzionale(request.POST.get("data")) or timezone.localdate()
+            p = iso.segnala_perso(a, tipo=request.POST.get("tipo", ""), avvenuto_il=quando, dove=request.POST.get("dove", "").strip(),
+                                  note=request.POST.get("note", "").strip()[:2000], user=request.user, utente=utente)
+            _audit(request, "soc_ciclo_vita_perso", {"asset": a.asset_tag, "tipo": p.tipo, "incidente": p.incidente_id,
+                                                     "cifrato": p.cifrato, "chiave_in_entra": p.chiave_in_entra}, oggetto=p)
+            messages.success(request, f"#{a.asset_tag}: segnalato come {p.get_tipo_display().lower()}, aperto l'incidente "
+                                      f"{p.incidente.code or p.incidente_id}. Segui la checklist di contenimento.")
+        elif azione in ("perso_spunta", "perso_chiudi"):
+            pid = str(request.POST.get("id", ""))
+            p = PcPerso.objects.filter(pk=int(pid)).select_related("asset", "incidente").first() if pid.isdigit() else None
+            if p is None or (p.asset is not None and not _puo_assegnare_asset(request, p.asset)):
+                raise ValueError("Segnalazione non trovata o senza il permesso.")
+            if azione == "perso_spunta":
+                msg = iso.spunta_perso(p, request.POST.get("voce", ""), request.POST.get("nota", ""), utente)
+            else:
+                ritrovato = request.POST.get("esito") == "ritrovato"
+                msg = iso.chiudi_perso(p, ritrovato=ritrovato, quando=_data_opzionale(request.POST.get("data")), utente=utente, user=request.user)
+            _audit(request, "soc_ciclo_vita_perso", {"descrizione": p.descrizione, "azione": azione, "voce": request.POST.get("voce", ""),
+                                                     "esito": request.POST.get("esito", "")}, oggetto=p)
+            messages.success(request, f"{p.descrizione}: {msg}")
+        else:
+            r = iso.esegui_riesame(svc.quadro(), esito=request.POST.get("esito", ""), utente=utente)
+            _audit(request, "soc_ciclo_vita_riesame", {"conteggi": r.conteggi, "sha256": r.sha256}, oggetto=r)
+            messages.success(request, f"Riesame dell'inventario registrato (SHA-256 {r.sha256[:16]}…). Scarica il verbale da firmare.")
+    except ValueError as exc:
+        messages.error(request, str(exc) if "isoformat" not in str(exc) else "Data non valida.")
+
+
+def _verbale(request):
+    """PDF del verbale di riconsegna (``?verbale=restituzione&id=``) o del riesame (``?verbale=riesame&id=``)."""
+    from django.http import Http404, HttpResponse
+
+    from .models import RestituzionePc, RiesameInventario
+    from .services import ciclo_vita_iso as iso
+
+    tipo, pk = request.GET.get("verbale"), str(request.GET.get("id", ""))
+    if not pk.isdigit():
+        raise Http404
+    if tipo == "restituzione":
+        r = RestituzionePc.objects.select_related("asset").filter(pk=int(pk)).first()
+        contenuto = iso.verbale_restituzione_pdf(r) if r else None
+        nome = f"verbale_riconsegna_{r.restituito_il:%Y%m%d}_{r.pk}" if r else ""
+    elif tipo == "riesame":
+        r = RiesameInventario.objects.filter(pk=int(pk)).first()
+        contenuto = iso.verbale_riesame_pdf(r) if r else None
+        nome = f"riesame_inventario_{timezone.localtime(r.eseguito_il):%Y%m%d}" if r else ""
+    else:
+        contenuto = None
+    if contenuto is None:
+        raise Http404
+    _audit(request, "soc_ciclo_vita_verbale", {"tipo": tipo, "id": int(pk)}, oggetto=r)
+    risposta = HttpResponse(contenuto, content_type="application/pdf")
+    risposta["Content-Disposition"] = f'attachment; filename="{nome}.pdf"'
+    return risposta
+
+
 def _allega(request, utente: str) -> None:
     from core.upload_mime import UploadMimeValidationError, valida_per_estensione
 
@@ -271,12 +352,22 @@ def pc_ciclo_vita(request):
         return redirect(torna)
     if request.GET.get("formato") in ("xlsx", "pdf"):
         return _registro(request)
-    from .models import AllegatoDestino, DestinoPc
+    if request.GET.get("verbale"):
+        return _verbale(request)
+    from assets.models import Asset
+
+    from .models import AllegatoDestino, DestinoPc, PcPerso, RestituzionePc, RiesameInventario
+    from .services import ciclo_vita_iso as iso
 
     q = svc.quadro()
     return render(request, "security/pc_ciclo_vita.html", {
         **q, "can_manage": can_manage, "n_senza_asset": len(q["senza_asset"]["intune"]) + len(q["senza_asset"]["watchguard"]) + len(q["senza_asset"]["soc"]), "metodi": DestinoPc.METODI, "oggi": timezone.localdate(),
         "intune_fermo_giorni": 30, "intune_fermo_lungo": svc.INTUNE_FERMO_LUNGO_GIORNI, "ad_inattivo_giorni": svc.AD_INATTIVO_GIORNI, "entra_inattivo_giorni": svc.INATTIVO_ENTRA_GIORNI,
-        "tipi_allegato": AllegatoDestino.TIPI,
+        "tipi_allegato": AllegatoDestino.TIPI, "poi_restituzione": RestituzionePc.POI, "tipi_perso": PcPerso.TIPI,
+        "voci_perso": PcPerso.CHECKLIST, "fornitori": iso.fornitori_attivi(), "sezioni_riesame": iso.SEZIONI_RIESAME,
+        "riesami": list(RiesameInventario.objects.all()[:5]),
+        "asset_in_uso": list(Asset.objects.filter(status=Asset.STATUS_IN_USE, asset_type__in=svc._tipi_pc())
+                             .exclude(pk__in=PcPerso.objects.filter(chiuso_il__isnull=True).exclude(asset_id=None).values("asset_id"))
+                             .order_by("name").only("id", "asset_tag", "name")),
         "stati_apertura": [(DestinoPc.IN_ATTESA, "In CED in attesa di cancellazione"), (DestinoPc.RIUSO, "Da riassegnare previa reinizializzazione")],
     })

@@ -650,6 +650,111 @@ def _v_9_1(dal, al):
     return _esito(OK, f"Pacchetti mensili degli ultimi {MESI_PACCHETTI} mesi archiviati ({totale} in tutto).", numeri, ev)
 
 
+def indicatori_ciclo_vita(dal=None, al=None) -> dict:
+    """KPI del ciclo di vita dei dispositivi (pacchetto mensile e controlli 5.9, 5.11, 8.1): stessa fonte della pagina
+    SOC › Dispositivi › Ciclo di vita."""
+    from security.models import DestinoPc, PcPerso
+    from security.services import ciclo_vita_iso as cvi
+    from security.services import ciclo_vita_pc as cv
+    from security.services import pc_copertura
+
+    ctx = cv.contesto_dotazione()
+    tipi = cv._tipi_pc()
+    righe = [r for r in pc_copertura.righe(proposte=False) if r["intune"] or (r["asset"] and r["asset"].asset_type in tipi)]
+    voci = {r["key"]: cv.dotazione(r, ctx) for r in righe}
+
+    def quota(codice):
+        valutati = [v for vv in voci.values() for v in vv if v["codice"] == codice and v["ok"] is not None]
+        return _pct(sum(1 for v in valutati if v["ok"]), len(valutati)), len(valutati)
+
+    completi = sum(1 for vv in voci.values() if not any(v["ok"] is False for v in vv))
+    ora = timezone.now()
+    giorni = 30
+    aperte = DestinoPc.objects.filter(chiuso_il__isnull=True)
+    out = {
+        "dispositivi": len(righe),
+        "dispositivi_mobili": sum(1 for r in righe if r["intune"] is not None and cv.categoria(r) == "mobile"),
+        "dotazione_completa_pct": _pct(completi, len(righe)),
+        "cifrati_pct": quota("cifrato")[0],
+        "chiave_bitlocker_pct": quota("chiave")[0],
+        "laps_pct": quota("laps")[0],
+        "windows_aggiornato_pct": quota("aggiornato")[0],
+        "dismissioni_aperte": aperte.count(),
+        "dismissioni_ferme_oltre_30gg": aperte.filter(creato_il__lt=ora - timedelta(days=giorni)).count(),
+        "asset_senza_assegnatario": sum(1 for vv in voci.values() for v in vv if v["codice"] == "asset" and v["ok"] is False),
+        "restituzioni_da_fare": len(cvi.da_restituire()),
+        "restituzioni_in_ritardo": sum(1 for x in cvi.da_restituire() if x["giorni"] > cvi.RESTITUZIONE_TOLLERANZA_GIORNI),
+        "smarriti_rubati_aperti": PcPerso.objects.filter(chiuso_il__isnull=True).count(),
+    }
+    if dal and al:
+        da, a = _istanti(dal, al)
+        out["dismissioni_chiuse_nel_periodo"] = DestinoPc.objects.filter(chiuso_il__range=(da, a)).count()
+        out["smarriti_rubati_nel_periodo"] = PcPerso.objects.filter(segnalato_il__range=(da, a)).count()
+    rs = cvi.stato_riesame()
+    out["ultimo_riesame_inventario"] = timezone.localtime(rs["ultimo"].eseguito_il).strftime("%d/%m/%Y") if rs["ultimo"] else "mai"
+    return out
+
+
+def _v_5_9(dal, al):
+    """Inventario: riesame periodico fatto e anomalie del Ciclo di vita."""
+    from security.services import ciclo_vita_iso as cvi
+
+    ev = [_evidenza("Ciclo di vita dei dispositivi", "security:pc_ciclo_vita")]
+    rs = cvi.stato_riesame()
+    k = indicatori_ciclo_vita(dal, al)
+    numeri = {"dispositivi": k["dispositivi"], "dotazione_completa_pct": k["dotazione_completa_pct"],
+              "asset_senza_assegnatario": k["asset_senza_assegnatario"], "dismissioni_ferme_oltre_30gg": k["dismissioni_ferme_oltre_30gg"],
+              "ultimo_riesame": k["ultimo_riesame_inventario"]}
+    if rs["ultimo"] is None:
+        return _esito(NON_CONFORME, "L'inventario dei dispositivi non è mai stato riesaminato.", numeri, ev,
+                      ["Aprire Ciclo di vita › Riesame dell'inventario e registrare il primo riesame."])
+    if rs["scaduto"]:
+        return _esito(NON_CONFORME, f"Riesame dell'inventario scaduto: l'ultimo è del {k['ultimo_riesame_inventario']}.", numeri, ev,
+                      ["Registrare il riesame trimestrale in Ciclo di vita."])
+    if k["dismissioni_ferme_oltre_30gg"] or k["asset_senza_assegnatario"]:
+        return _esito(ATTENZIONE, f"Riesame del {k['ultimo_riesame_inventario']} valido; {k['asset_senza_assegnatario']} asset senza assegnatario, "
+                                  f"{k['dismissioni_ferme_oltre_30gg']} dismissioni ferme da oltre 30 giorni.", numeri, ev)
+    return _esito(OK, f"Riesame del {k['ultimo_riesame_inventario']} valido; inventario senza anomalie aperte.", numeri, ev)
+
+
+def _v_5_11(dal, al):
+    """Restituzione dei beni: ex dipendenti con dispositivi ancora assegnati."""
+    from security.services import ciclo_vita_iso as cvi
+
+    ev = [_evidenza("Restituzioni da fare", "security:pc_ciclo_vita")]
+    x = cvi.da_restituire()
+    ritardo = [r for r in x if r["giorni"] > cvi.RESTITUZIONE_TOLLERANZA_GIORNI]
+    numeri = {"da_restituire": len(x), "in_ritardo": len(ritardo)}
+    if ritardo:
+        return _esito(NON_CONFORME, f"{_plurale(len(ritardo), 'dispositivo', 'dispositivi')} ancora assegnati a ex dipendenti da oltre "
+                                    f"{cvi.RESTITUZIONE_TOLLERANZA_GIORNI} giorni.", numeri, ev,
+                      ["Registrare la riconsegna con il verbale in Ciclo di vita › Restituzioni, o correggere l'assegnatario."])
+    if x:
+        return _esito(ATTENZIONE, f"{_plurale(len(x), 'restituzione', 'restituzioni')} da registrare, entro i termini.", numeri, ev)
+    return _esito(OK, "Nessun dispositivo assegnato a chi ha lasciato l'azienda.", numeri, ev)
+
+
+def _v_8_1(dal, al):
+    """Dispositivi degli utenti: dotazione minima (cifratura, chiave, LAPS, Windows aggiornato) e smarriti/rubati."""
+    ev = [_evidenza("Dotazione minima", "security:pc_ciclo_vita")]
+    k = indicatori_ciclo_vita(dal, al)
+    if not k["dispositivi"]:
+        return _non_disponibile("Nessun dispositivo letto da Intune o dal registro asset.", evidenze=ev)
+    numeri = {x: k[x] for x in ("dispositivi", "dispositivi_mobili", "dotazione_completa_pct", "cifrati_pct", "chiave_bitlocker_pct",
+                                "laps_pct", "windows_aggiornato_pct", "smarriti_rubati_aperti")}
+    pct = k["dotazione_completa_pct"] or 0
+    frase = f"Dotazione minima completa sul {pct}% dei {k['dispositivi']} dispositivi"
+    if k["cifrati_pct"] is not None:
+        frase += f"; cifrati {k['cifrati_pct']}%"
+    if k["smarriti_rubati_aperti"]:
+        frase += f"; {k['smarriti_rubati_aperti']} smarriti o rubati da chiudere"
+    if pct < 80 or (k["cifrati_pct"] is not None and k["cifrati_pct"] < 90):
+        return _esito(NON_CONFORME, frase + ".", numeri, ev, ["Aprire Ciclo di vita › Dotazione minima e sistemare i dispositivi segnati ✕."])
+    if pct < 100 or k["smarriti_rubati_aperti"]:
+        return _esito(ATTENZIONE, frase + ".", numeri, ev)
+    return _esito(OK, frase + ".", numeri, ev)
+
+
 # --- Registro --------------------------------------------------------------------------------
 
 @dataclass(frozen=True)
@@ -676,6 +781,9 @@ CONTROLLI = (
     Controllo("8.15", "Registrazione degli eventi (logging)", "I log dei server sono raccolti, sigillati ogni giorno, integri; le interruzioni sono spiegate.", _v_8_15, "Log e monitoraggio"),
     Controllo("8.16", "Attività di monitoraggio", "Le letture automatiche del SOC girano quando devono e i problemi si vedono subito.", _v_8_16, "Log e monitoraggio"),
     Controllo("8.17", "Sincronizzazione degli orologi", "Gli orologi dei sistemi che producono log sono allineati a una fonte comune.", _v_8_17, "Log e monitoraggio"),
+    Controllo("5.9", "Inventario delle informazioni e degli asset", "L'inventario dei dispositivi è riesaminato ogni trimestre e le anomalie hanno un responsabile.", _v_5_9, "Asset e dispositivi"),
+    Controllo("5.11", "Restituzione degli asset", "Chi lascia l'azienda riconsegna i dispositivi, con verbale, entro pochi giorni.", _v_5_11, "Asset e dispositivi"),
+    Controllo("8.1", "Dispositivi degli utenti", "PC, telefoni e tablet hanno la dotazione minima (cifratura, gestione, aggiornamenti) e le perdite sono gestite.", _v_8_1, "Asset e dispositivi"),
     Controllo("9.1", "Monitoraggio, misurazione, analisi e valutazione", "Le misure del SOC sono raccolte ogni mese in un pacchetto di evidenze conservato.", _v_9_1, "Riesame"),
 )
 PER_CODICE = {c.codice: c for c in CONTROLLI}

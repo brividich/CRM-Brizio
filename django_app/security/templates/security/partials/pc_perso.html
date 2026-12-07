@@ -1,0 +1,36 @@
+{# Scheda PC › «Smarrito o rubato» (ISO 27001 A.8.1, A.5.24-26): apre l'incidente e la checklist in Ciclo di vita (ciclo_vita_iso.segnala_perso). #}
+<dialog id="pcs-perso-dialog" class="pcs-dialog pcs-sd" aria-labelledby="pcs-perso-dialog-t">
+  <form method="post" action="{% url 'security:pc_ciclo_vita' %}">{% csrf_token %}
+    <input type="hidden" name="azione" value="perso"><input type="hidden" name="asset_id" value="{{ pc.hub_asset.pk }}">
+    <input type="hidden" name="torna" value="{% url 'security:pc_ciclo_vita' %}#persi">
+    <div class="pcs-dialog-head pcs-sd-head">
+      <div><span class="pcs-sd-kicker">Dispositivo smarrito o rubato</span>
+        <h2 id="pcs-perso-dialog-t"><span class="pcs-mono">{{ pc.name }}</span></h2>
+        <span class="pcs-sd-swap">#{{ pc.hub_asset.asset_tag }}{% if pc.hub_asset.assignment_to %} · {{ pc.hub_asset.assignment_to }}{% endif %}</span></div>
+      <button type="button" class="pcs-dialog-x" data-pcs-dialog-chiudi aria-label="Chiudi">✕</button></div>
+    <div class="pcs-dialog-body pcs-sd-body">
+      <section class="pcs-sd-step"><h3><em>1</em>Cosa è successo</h3>
+        <div class="pcs-sd-choices" role="radiogroup" aria-label="Cosa è successo">
+          <div class="pcs-choice"><label><input type="radio" name="tipo" value="smarrito" checked><span><b>Smarrito</b><small>Perso, non si sa dove sia</small></span></label></div>
+          <div class="pcs-choice"><label><input type="radio" name="tipo" value="rubato"><span><b>Rubato</b><small>Furto: allega la denuncia all'incidente</small></span></label></div>
+        </div>
+        <div class="pcs-sd-row">
+          <label class="pcs-sd-campo"><span>Quando</span><input type="date" name="data" max="{% now 'Y-m-d' %}" value="{% now 'Y-m-d' %}" required></label>
+          <label class="pcs-sd-campo"><span>Dove</span><input type="text" name="dove" maxlength="255" placeholder="es. in treno, auto aziendale"></label>
+        </div>
+        <label class="pcs-sd-campo"><span>Note</span><input type="text" name="note" maxlength="500" placeholder="denuncia, testimoni, ultimo uso…"></label>
+      </section>
+      <section class="pcs-sd-step"><h3><em>2</em>Cosa fa il portale</h3>
+        <ul class="pcs-sd-list pcs-sd-elenco">
+          <li>Apre un <b>incidente del SOC</b> (evento fisico) collegato all'asset.</li>
+          <li>Fotografa se il disco è <b>cifrato</b> e se la <b>chiave BitLocker</b> è in Entra: se i dati sono leggibili l'incidente nasce con gravità alta, da valutare come violazione di dati personali (GDPR art. 33, 72 ore).</li>
+          <li>Apre la checklist di contenimento in <b>Ciclo di vita › Smarriti o rubati</b>: Entra e AD disabilitati, cancellazione remota da Intune, password dell'utente cambiata.</li>
+        </ul>
+      </section>
+    </div>
+    <div class="pcs-dialog-foot pcs-sd-foot">
+      <button type="button" class="pcs-btn pcs-btn-ghost" data-pcs-dialog-chiudi>Annulla</button>
+      <button type="submit" class="pcs-btn pcs-btn-danger">Apri l'incidente</button>
+    </div>
+  </form>
+</dialog>
