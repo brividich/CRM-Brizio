@@ -446,3 +446,54 @@ body.theme-dark .soc-module .g-stato--danger { color: #fca5a5; }
   .soc-module .g-regola { grid-template-columns: minmax(0, 1fr) 90px; }
   .soc-module .g-regola-esito { grid-column: 1 / -1; text-align: left; }
 }
+
+
+/* ── Tocco cyber (vista Tabelle): angoli, griglia, mono, LED. I dati restano nei colori per tipo. ─────── */
+.soc-module { --g-neon: #0891b2; --g-neon-soft: rgba(8, 145, 178, .14); }
+body.theme-dark .soc-module { --g-neon: #22d3ee; --g-neon-soft: rgba(34, 211, 238, .16); --g-linea: #22d3ee; }
+.soc-module { --g-linea: #0891b2; }
+.soc-module .g-card, .soc-module .g-tile { position: relative; }
+.soc-module .g-card::before { content: ""; position: absolute; inset: -1px -1px auto -1px; height: 2px; border-radius: 16px 16px 0 0; background: linear-gradient(90deg, var(--g-neon), transparent 55%); opacity: .55; pointer-events: none; }
+.soc-module .g-cyber::after { content: ""; position: absolute; right: 10px; bottom: 10px; width: 14px; height: 14px; border-right: 2px solid var(--g-neon); border-bottom: 2px solid var(--g-neon); opacity: .5; pointer-events: none; }
+.soc-module .g-cyber { background:
+    linear-gradient(var(--surface, #fff), var(--surface, #fff)) padding-box,
+    linear-gradient(135deg, color-mix(in srgb, var(--g-neon) 45%, var(--border, #e2e8f0)), var(--border, #e2e8f0) 40%) border-box;
+  border: 1px solid transparent; }
+.soc-module .g-cyber .g-linea { background-image: linear-gradient(var(--g-griglia-c, rgba(8, 145, 178, .07)) 1px, transparent 1px), linear-gradient(90deg, var(--g-griglia-c, rgba(8, 145, 178, .07)) 1px, transparent 1px); background-size: 24px 24px; background-position: 0 0; border-radius: 8px; padding: 0 0 18px; }
+body.theme-dark .soc-module { --g-griglia-c: rgba(34, 211, 238, .07); }
+.soc-module .g-eyebrow, .soc-module .g-h { font-family: var(--cy-mono, monospace); letter-spacing: .12em; text-transform: uppercase; font-size: 11px; }
+.soc-module .g-eyebrow { color: var(--g-neon); }
+.soc-module .g-h { color: var(--g-neon); }
+.soc-module .g-h::before { content: "▸ "; }
+.soc-module .g-big, .soc-module .g-tile-n, .soc-module .g-vlan-n b, .soc-module .g-sw-num b { font-family: var(--cy-mono, monospace); letter-spacing: -.03em; }
+.soc-module .g-big { font-weight: 700; }
+body.theme-dark .soc-module .g-big { text-shadow: 0 0 18px rgba(34, 211, 238, .35); }
+.soc-module .g-titolo-pre { font-family: var(--cy-mono, monospace); color: var(--g-neon); font-weight: 700; margin-right: -2px; }
+.soc-module .g-titolo small { font-family: var(--cy-mono, monospace); }
+.soc-module .g-sfuma-a { stop-color: var(--g-linea); stop-opacity: .28; }
+.soc-module .g-sfuma-b { stop-color: var(--g-linea); stop-opacity: 0; }
+.soc-module .g-area { fill: url(#g-sfuma); }
+.soc-module .g-tratto { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--g-linea) 55%, transparent)); }
+.soc-module .g-griglia--fine { stroke-dasharray: 2 6; opacity: .7; }
+.soc-module .g-ora-viva { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--g-linea); box-shadow: 0 0 0 0 var(--g-linea); animation: g-ping 2.4s ease-out infinite; pointer-events: none; }
+@keyframes g-ping { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--g-linea) 60%, transparent); } 80%, 100% { box-shadow: 0 0 0 10px transparent; } }
+.soc-module .g-tile-ico, .soc-module .g-evento-ico { border: 1px solid color-mix(in srgb, var(--t) 35%, transparent); }
+body.theme-dark .soc-module .g-tile--danger:not(.is-zero) .g-tile-ico { box-shadow: 0 0 14px color-mix(in srgb, var(--g-bad) 45%, transparent); }
+.soc-module .g-tile::after { content: ""; position: absolute; top: 8px; right: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--t); opacity: .9; box-shadow: 0 0 6px var(--t); }
+.soc-module .g-tile.is-zero::after { opacity: .35; box-shadow: none; }
+.soc-module .g-tile--danger:not(.is-zero)::after { animation: g-led 1.6s ease-in-out infinite; }
+@keyframes g-led { 50% { opacity: .25; } }
+.soc-module .g-stato-dot.is-ok { box-shadow: 0 0 6px var(--g-ok); }
+.soc-module .g-stato-dot.is-bad { box-shadow: 0 0 6px var(--g-bad); animation: g-led 1.6s ease-in-out infinite; }
+.soc-module .g-stato--danger i { animation: g-led 1.6s ease-in-out infinite; }
+.soc-module .g-seg { background-image: linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 60%); }
+.soc-module .g-evento-ora, .soc-module .g-sw-meta, .soc-module .g-tacche, .soc-module .g-vlan-nome small { font-family: var(--cy-mono, monospace); }
+.soc-module .g-evento-ora::before { content: "› "; color: var(--g-neon); }
+.soc-module .g-sw-nome, .soc-module .g-vlan-num { font-family: var(--cy-mono, monospace); letter-spacing: .02em; }
+.soc-module .g-vlan-num { border: 1px solid color-mix(in srgb, var(--g-neon) 40%, transparent); color: var(--g-neon); background: var(--g-neon-soft); }
+body.theme-dark .soc-module .g-vlan-num { color: var(--g-neon); background: var(--g-neon-soft); }
+.soc-module .g-evento:hover, .soc-module .g-fuori:hover { box-shadow: inset 2px 0 0 var(--g-neon); }
+.rh-storico .rh-ore i.is-on { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25); }
+@media (prefers-reduced-motion: reduce) {
+  .soc-module .g-ora-viva, .soc-module .g-tile::after, .soc-module .g-stato-dot.is-bad, .soc-module .g-stato--danger i { animation: none; }
+}

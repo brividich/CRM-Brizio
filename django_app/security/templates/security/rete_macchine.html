@@ -3,7 +3,7 @@
 {% block title %}Macchine e IoT | Security Center AI{% endblock %}
 {% block page_marker %}Dispositivi{% endblock %}
 {% block page_title %}Macchine e IoT{% endblock %}
-{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261207"><script src="{% static 'security/soc-rete-tech.js' %}?v=20261207" defer></script>{% endblock %}
+{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261207b"><script src="{% static 'security/soc-rete-tech.js' %}?v=20261207b" defer></script>{% endblock %}
 
 {% block soc_content %}
 {% include "assets/partials/rete_stile.html" %}
@@ -22,7 +22,7 @@
   {% else %}
   {% with k0=kpi.0 %}
   <div class="g-cruscotto">
-    <section class="g-card g-hero" aria-label="Macchine e dispositivi">
+    <section class="g-card g-hero g-cyber" aria-label="Macchine e dispositivi">
       <div class="g-hero-top">
         <button type="button" class="g-hero-n" data-rete-filtro="" title="Mostra tutte">
           <span class="g-eyebrow">{% include "security/partials/rete_g_icona.html" with nome="macchina" %} {{ k0.label }}</span>
