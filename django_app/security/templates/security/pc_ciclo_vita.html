@@ -135,10 +135,10 @@
             <label class="pcs-sd-campo"><span>Consegnato il</span><input type="date" name="data" max="{{ oggi|date:'Y-m-d' }}" value="{{ oggi|date:'Y-m-d' }}" required></label>
             <label class="pcs-sd-campo"><span>Consegnato da</span><input type="text" name="consegnato_da" maxlength="150" value="{{ request.user.get_full_name|default:request.user.get_username }}" required></label>
           </div>
-          <label class="pcs-sd-campo"><span>Stato e accessori consegnati</span><input type="text" name="accessori" maxlength="500" placeholder="es. nuovo, con alimentatore, borsa e mouse"></label>
+          <label class="pcs-sd-campo"><span>Stato e accessori consegnati</span><input type="text" name="accessori" class="cv-largo" maxlength="500" placeholder="es. nuovo, con alimentatore, borsa e mouse"></label>
         </section>
         <section class="pcs-sd-step"><h3><em>3</em>Presa visione</h3>
-          <label class="cv-spunta"><input type="checkbox" name="presa_visione" value="1" required> La persona ha letto e accettato il <strong>{{ regolamento }}</strong> e firma il verbale con gli impegni d'uso.</label>
+          <label class="cv-spunta"><input type="checkbox" name="presa_visione" value="1" required><span>La persona ha letto e accettato il <strong>{{ regolamento }}</strong> e firma il verbale con gli impegni d'uso.</span></label>
         </section>
         <p class="pcs-note">L'asset passa «in uso» con questa persona come assegnatario. Dalle «Ultime consegne» si scarica il verbale PDF da firmare.</p>
       </div>
@@ -150,7 +150,7 @@
   </dialog>
   {% endif %}
   {% if consegne %}
-    <details style="margin-top:8px"><summary class="sec-small">Ultime {{ consegne|length }} consegne</summary>
+    <details style="margin-top:8px"><summary class="sec-small">Ultime consegne ({{ consegne|length }})</summary>
       <table class="sec-table cv-mini"><thead><tr><th>Data</th><th>Dispositivo</th><th>A</th><th>Da</th><th>Regolamento</th><th></th></tr></thead><tbody>
       {% for c in consegne %}<tr><td>{{ c.consegnato_il|date:"d/m/Y" }}</td><td>{{ c.descrizione }}</td><td>{{ c.persona }}</td><td>{{ c.consegnato_da }}</td><td class="sec-small sec-muted">{{ c.regolamento }}</td><td><a class="sec-button sec-small" href="?verbale=consegna&id={{ c.pk }}">Verbale PDF</a></td></tr>{% endfor %}
       </tbody></table></details>

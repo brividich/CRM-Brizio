@@ -743,7 +743,7 @@ def _v_5_11(dal, al):
     ritardo = [r for r in x if r["giorni"] > cvi.RESTITUZIONE_TOLLERANZA_GIORNI]
     numeri = {"da_restituire": len(x), "in_ritardo": len(ritardo)}
     if ritardo:
-        return _esito(NON_CONFORME, f"{_plurale(len(ritardo), 'dispositivo', 'dispositivi')} ancora assegnati a ex dipendenti da oltre "
+        return _esito(NON_CONFORME, f"{_plurale(len(ritardo), 'dispositivo ancora assegnato', 'dispositivi ancora assegnati')} a ex dipendenti da oltre "
                                     f"{cvi.RESTITUZIONE_TOLLERANZA_GIORNI} giorni.", numeri, ev,
                       ["Registrare la riconsegna con il verbale in Ciclo di vita › Restituzioni, o correggere l'assegnatario."])
     if x:
@@ -851,11 +851,11 @@ CONTROLLI = (
     Controllo("8.16", "Attività di monitoraggio", "Le letture automatiche del SOC girano quando devono e i problemi si vedono subito.", _v_8_16, "Log e monitoraggio"),
     Controllo("8.17", "Sincronizzazione degli orologi", "Gli orologi dei sistemi che producono log sono allineati a una fonte comune.", _v_8_17, "Log e monitoraggio"),
     Controllo("5.9", "Inventario delle informazioni e degli asset", "L'inventario dei dispositivi è riesaminato ogni trimestre e le anomalie hanno un responsabile.", _v_5_9, "Asset e dispositivi"),
-    Controllo("5.11", "Restituzione degli asset", "Chi lascia l'azienda riconsegna i dispositivi, con verbale, entro pochi giorni.", _v_5_11, "Asset e dispositivi"),
     Controllo("5.10", "Utilizzo accettabile delle informazioni e degli asset", "Chi riceve un dispositivo firma il verbale con la presa visione del regolamento.", _v_5_10, "Asset e dispositivi"),
+    Controllo("5.11", "Restituzione degli asset", "Chi lascia l'azienda riconsegna i dispositivi, con verbale, entro pochi giorni.", _v_5_11, "Asset e dispositivi"),
     Controllo("7.10", "Supporti di memorizzazione", "Esiste un criterio su chiavette e dischi esterni e viene rispettato.", _v_7_10, "Asset e dispositivi"),
-    Controllo("8.2", "Diritti di accesso privilegiati", "Sui PC sono amministratori locali solo gli account ammessi; la password dell'admin locale ruota (LAPS).", _v_8_2, "Asset e dispositivi"),
     Controllo("8.1", "Dispositivi degli utenti", "PC, telefoni e tablet hanno la dotazione minima (cifratura, gestione, aggiornamenti) e le perdite sono gestite.", _v_8_1, "Asset e dispositivi"),
+    Controllo("8.2", "Diritti di accesso privilegiati", "Sui PC sono amministratori locali solo gli account ammessi; la password dell'admin locale ruota (LAPS).", _v_8_2, "Asset e dispositivi"),
     Controllo("9.1", "Monitoraggio, misurazione, analisi e valutazione", "Le misure del SOC sono raccolte ogni mese in un pacchetto di evidenze conservato.", _v_9_1, "Riesame"),
 )
 PER_CODICE = {c.codice: c for c in CONTROLLI}

@@ -53,3 +53,4 @@
 .soc-module .cv-spunta { display: flex; gap: 8px; align-items: flex-start; font-size: .88rem; line-height: 1.4; }
 .soc-module .cv-spunta input { margin-top: 3px; }
 .soc-module dialog.pcs-dialog select { width: 100%; }
+.soc-module dialog.pcs-dialog .cv-largo { width: 100%; box-sizing: border-box; }

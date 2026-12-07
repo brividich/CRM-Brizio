@@ -461,7 +461,8 @@ def _consegnato_a(asset, consegne: dict) -> bool:
 
 
 def senza_consegna() -> list:
-    """PC e portatili in uso con un assegnatario ma senza il verbale di consegna a quella persona (dopo l'ultima riconsegna)."""
+    """PC e portatili in uso con un assegnatario ma senza il verbale di consegna a quella persona (dopo l'ultima riconsegna).
+    Non quelli di chi ha lasciato l'azienda: sono nelle restituzioni da fare."""
     from assets.models import Asset
     from security.models import ConsegnaPc, RestituzionePc
 
@@ -472,9 +473,10 @@ def senza_consegna() -> list:
         c = consegne.get(r["asset_id"])
         if c is not None and r["restituito_il"] > c["consegnato_il"]:
             consegne.pop(r["asset_id"])
+    usciti = {x["asset"].pk for x in da_restituire() if x["asset"] is not None}
     out = []
     for a in Asset.objects.filter(status=Asset.STATUS_IN_USE, asset_type__in=_tipi_dispositivo()).exclude(assignment_to="").order_by("name"):
-        if (a.assignment_to or "").strip() and not _consegnato_a(a, consegne):
+        if (a.assignment_to or "").strip() and a.pk not in usciti and not _consegnato_a(a, consegne):
             out.append(a)
     return out
 
@@ -680,15 +682,16 @@ def da_eliminare(oggi: date | None = None) -> dict:
     }
 
 
-ETICHETTE_CONSERVAZIONE = {"dismissioni": "dismissioni chiuse", "restituzioni": "restituzioni", "consegne": "consegne superate",
-                           "persi": "smarriti o rubati chiusi", "riesami": "riesami vecchi"}
+ETICHETTE_CONSERVAZIONE = {"dismissioni": ("dismissione chiusa", "dismissioni chiuse"), "restituzioni": ("restituzione", "restituzioni"),
+                           "consegne": ("consegna superata", "consegne superate"),
+                           "persi": ("smarrito o rubato chiuso", "smarriti o rubati chiusi"), "riesami": ("riesame vecchio", "riesami vecchi")}
 
 
 def stato_conservazione(oggi: date | None = None) -> dict:
     conteggi = {k: q.count() for k, q in da_eliminare(oggi).items()}
     return {"mesi": mesi_conservazione(), "limite": limite_conservazione(oggi), "conteggi": conteggi,
             "totale": sum(conteggi.values()),
-            "testo": ", ".join(f"{n} {ETICHETTE_CONSERVAZIONE[k]}" for k, n in conteggi.items() if n)}
+            "testo": ", ".join(f"{n} {ETICHETTE_CONSERVAZIONE[k][n != 1]}" for k, n in conteggi.items() if n)}
 
 
 def pulizia(ora=None) -> dict:
