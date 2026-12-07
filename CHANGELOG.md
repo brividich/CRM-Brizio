@@ -9,6 +9,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC › Rete e VPN: report PDF ed Excel sempre aggiornati + rete nella scheda asset
+- `assets/services/rete_report.py` (nuovo): dati dei report di In rete adesso, Macchine e IoT e VLAN con gli stessi filtri della pagina (Cerca, numero cliccato, `f`); Excel su più fogli (Riepilogo con numeri e grafici per tipo/stato/VLAN, «Andamento 24 ore» con grafico a linea, un foglio per tabella con filtri e intestazione fissa, celle sempre testo); PDF orizzontale con riquadri, andamento 24 ore con le pause, barre per tipo e tabelle. Avviso «Dati parziali» se uno switch non risponde. `rete_di_asset`: porta, VLAN, presenza 7 giorni e fatti di rete dei MAC di un asset.
+- `security/views_work.py`: `?export=pdf|xlsx` su `rete_adesso`, `rete_macchine`, `rete_vlan` (stesso permesso della pagina, `no-store`, audit `soc_rete_<pagina>_export`); `rete_presenze.pagina_adesso` restituisce anche i dispositivi.
+- `partials/rete_strumenti.html`, `soc-rete-tech.js/.css`: menu «Esporta ▾» con «Come vedi ora» e «Tutto» (PDF/Excel).
+- `core/report_centro/contenuti/security.py`: voce «Rete e VPN» nel Centro report, pianificabile per mail (In rete adesso PDF/Excel, Macchine Excel, Macchine da guardare PDF, VLAN PDF).
+- `assets/views/exports.py`: PDF della scheda asset con sezioni «In rete (switch)», «Presenza sugli switch, ultimi 7 giorni», «Cosa è successo in rete»; Excel della scheda con intestazione del portale e fogli Rete, Presenza 7 giorni, Cosa è successo.
+- Test `ReportReteTests`, `SchedaAssetReteTests` in `assets/tests_rete_presenze.py`.
+
 ### SOC › Rete e VPN: interfaccia e info grafiche più leggibili
 - `assets/services/rete_grafici.py` (nuovo): colori fissi per tipo, barre per tipo, grafico delle 24 ore interrotto dove mancano letture; `rete_presenze.py`: dati per i grafici (serie anche in vista Tabelle, porte per tipo negli switch, barra degli stati delle macchine, colore del tipo).
 - Template `rete_adesso.html`, `rete_macchine.html`, `rete_vlan.html`, `partials/preview_rete.html`, nuovi `partials/rete_g_barra.html`, `rete_g_linea.html`, `rete_g_icona.html`: cruscotto con numero grande e andamento, riquadri con icona, eventi con icona, switch con barra, tabella macchine compatta, riquadri VLAN e griglia delle regole; storico della scheda in chiaro con le ore.

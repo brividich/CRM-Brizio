@@ -656,7 +656,8 @@ def pagina_adesso(ora=None, *, con_tecnica: bool = False) -> dict:
     tecnica = vista_tecnica(righe, stato, doppi, eventi, ultima) if con_tecnica else None
     serie = serie_letture(ora)
     return {"serie": serie, "grafico": rete_grafici.grafico_linea(serie), "per_tipo": rete_grafici.composizione(in_rete),
-            "tecnica": tecnica, "kpi": kpi, "eventi": eventi[:MAX_EVENTI], "eventi_tot": len(eventi), "max_eventi": MAX_EVENTI,
+            "tecnica": tecnica, "kpi": kpi,
+            "dispositivi": sorted(in_rete, key=lambda d: (d["switch"] or "", d["porta"] or "", d["mac"])), "eventi": eventi[:MAX_EVENTI], "eventi_tot": len(eventi), "max_eventi": MAX_EVENTI,
             "switch": switch, "ultima": ultima, "cadenza": _cadenza(), "ore_sparito": ORE_SPARITO,
             "prima_lettura_oggi": prima_lettura_oggi, "nomi_vlan": regole_vlan()["nomi"]}
 
