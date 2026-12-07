@@ -32,6 +32,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - `core/report_centro/contenuti/security.py`: voce «Rete e VPN» nel Centro report, pianificabile per mail (In rete adesso PDF/Excel, Macchine Excel, Macchine da guardare PDF, VLAN PDF).
 - `assets/views/exports.py`: PDF della scheda asset con sezioni «In rete (switch)», «Presenza sugli switch, ultimi 7 giorni», «Cosa è successo in rete»; Excel della scheda con intestazione del portale e fogli Rete, Presenza 7 giorni, Cosa è successo.
 - Test `ReportReteTests`, `SchedaAssetReteTests` in `assets/tests_rete_presenze.py`.
+### Prestazioni: le due query più costose in produzione (analisi del 07/12)
+- `automazioni/models.py` + migrazione `automazioni/0044_indice_runlog_ultima_esecuzione`: indice `(rule, -started_at)` su `AutomationRunLog`; l'ultima esecuzione di una regola (pagina Pianificazioni, `schedules.py`) costava 87.000 letture a chiamata.
+- `security/services/investigation.py`: i precedenti di un avviso leggono solo le colonne usate (prime 1000 righe), senza `decision_trace` e senza il payload dell'evento quando non c'è un tipo del parser da confrontare. Stesso risultato a video.
 
 ### SOC › Rete e VPN: interfaccia e info grafiche più leggibili
 - `assets/services/rete_grafici.py` (nuovo): colori fissi per tipo, barre per tipo, grafico delle 24 ore interrotto dove mancano letture; `rete_presenze.py`: dati per i grafici (serie anche in vista Tabelle, porte per tipo negli switch, barra degli stati delle macchine, colore del tipo).
