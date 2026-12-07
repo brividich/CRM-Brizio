@@ -5802,6 +5802,13 @@ class DispositivoIntune(models.Model):
     disco_libero_bytes = models.BigIntegerField(null=True, blank=True)
     mac_wifi = models.CharField(max_length=32, blank=True, default="")
     mac_ethernet = models.CharField(max_length=32, blank=True, default="")
+    entra_device_id = models.CharField(
+        max_length=64, blank=True, default="", db_index=True,
+        help_text="ID del dispositivo in Entra (azureADDeviceId): resta lo stesso finché Windows non viene reinstallato.")
+    seriale_precedente = models.CharField(
+        max_length=120, blank=True, default="",
+        help_text="Seriale che lo stesso dispositivo Intune aveva prima: cambia se il disco passa su un'altra macchina.")
+    seriale_cambiato_il = models.DateTimeField(null=True, blank=True)
     presente = models.BooleanField(default=True, help_text="Ancora presente in Intune all'ultima lettura.")
     problemi = models.JSONField(default=list, blank=True)
     problemi_dal = models.DateTimeField(null=True, blank=True)

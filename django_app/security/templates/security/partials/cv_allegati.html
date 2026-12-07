@@ -1,0 +1,15 @@
+{# Prove allegate a una dismissione (pc_ciclo_vita.html): elenco con impronta SHA-256 e caricamento. Contesto: d, can_manage, tipi_allegato. #}
+<div class="cv-allegati">
+  {% for a in d.allegati.all %}
+    <span class="cv-allegato"><a href="{% url 'security:pc_ciclo_vita_allegato' a.pk %}">{{ a.get_tipo_display }}: {{ a.nome_originale }}</a>
+      <span class="sec-small sec-muted" title="SHA-256 {{ a.sha256 }}">SHA-256 {{ a.sha256|slice:":12" }}… · {{ a.caricato_il|date:"d/m/Y" }}{% if a.caricato_da %} · {{ a.caricato_da }}{% endif %}</span></span>
+  {% empty %}
+    <span class="sec-small sec-muted">Nessuna prova allegata.</span>
+  {% endfor %}
+  {% if can_manage %}
+  <form method="post" enctype="multipart/form-data" class="cv-inline">{% csrf_token %}<input type="hidden" name="azione" value="allega"><input type="hidden" name="id" value="{{ d.pk }}">
+    <select name="tipo" aria-label="Che cos'è">{% for k, v in tipi_allegato %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+    <input type="file" name="file" accept=".pdf,.png,.jpg,.jpeg" required aria-label="File da allegare">
+    <button class="sec-button sec-small" type="submit">Allega</button></form>
+  {% endif %}
+</div>

@@ -145,6 +145,12 @@ LETTURE = (
             "Poi aggiorna la checklist delle dismissioni e gli alert di dotazione minima (EPDR, cifratura, Windows supportato).",
             "ogni ora", "security.services.sostituzione_pc:run",
             dati_url="security:pc_ciclo_vita", dati_label="Ciclo di vita"),
+    Lettura("entra_dispositivi", "Dispositivi e chiavi BitLocker di Entra", "Microsoft 365",
+            "Dispositivi registrati in Entra ID (abilitato, ultimo accesso) e l'elenco delle chiavi di ripristino BitLocker "
+            "salvate in Entra, senza mai leggerne il contenuto: dismissioni dei PC, dispositivi vecchi da disabilitare, PC cifrati "
+            "senza chiave al sicuro. Permessi Graph Device.Read.All e BitlockerKey.ReadBasic.All.",
+            "alle 6:05, 12:05 e 18:05", "security.services.entra_dispositivi:run", requisito="graph",
+            dati_url="security:pc_ciclo_vita", dati_label="Ciclo di vita"),
     Lettura("registro_ad", "Account di Active Directory", "Registro accessi",
             "Account del dominio via LDAP: chi è amministratore, account di ex dipendenti, password che non scadono, account inattivi; "
             "anche gli account computer, per le dismissioni dei PC.",

@@ -434,6 +434,13 @@ def asset_qr_landing(request: HttpRequest, asset_tag: str) -> HttpResponse:
     return _render_asset_qr_landing(request, asset, public=False)
 
 
+@login_required
+def asset_qr_landing_id(request: HttpRequest, pk: int) -> HttpResponse:
+    """Landing interna per id: per gli asset il cui codice non sta in un URL (vuoto o con «/»)."""
+    asset = get_object_or_404(Asset.objects.select_related("asset_category"), pk=pk)
+    return _render_asset_qr_landing(request, asset, public=False)
+
+
 @risposta_pubblica
 def asset_qr_public_landing(request: HttpRequest, public_qr_token: str) -> HttpResponse:
     """Landing QR pubblica (token opaco): consultabile senza login da tecnici/ispettori esterni.

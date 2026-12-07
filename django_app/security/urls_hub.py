@@ -153,6 +153,7 @@ urlpatterns = [
     path("dispositivi/software/doppioni/<int:pk>/", views_work.software_doppione, name="software_doppione"),
     path("dispositivi/pc/", views_work.pc_copertura, name="pc_copertura"),
     path("dispositivi/ciclo-vita/", views_ciclo_vita.pc_ciclo_vita, name="pc_ciclo_vita"),
+    path("dispositivi/ciclo-vita/allegati/<int:pk>/", views_ciclo_vita.pc_ciclo_vita_allegato, name="pc_ciclo_vita_allegato"),
     path("dispositivi/rete/", views_work.rete_indirizzi, name="rete_indirizzi"),
     path("dispositivi/rete/adesso/", views_work.rete_adesso, name="rete_adesso"),
     path("dispositivi/rete/macchine/", views_work.rete_macchine, name="rete_macchine"),

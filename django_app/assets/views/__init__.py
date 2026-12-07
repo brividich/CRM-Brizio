@@ -88,6 +88,7 @@ from .qr_labels import (  # noqa: F401
     asset_label_designer,
     asset_qr_label,
     asset_qr_landing,
+    asset_qr_landing_id,
     asset_qr_public_landing,
     asset_qr_ticket_upload,
 )
