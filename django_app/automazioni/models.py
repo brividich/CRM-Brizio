@@ -297,6 +297,9 @@ class AutomationRunLog(models.Model):
             # Chiesto da SQL Server in produzione (12/11/2026): esecuzioni per stato, fuori dai test, per data.
             models.Index(fields=["status", "is_test", "started_at"], name="automrunlog_stato_test_idx"),
             models.Index(fields=["source_code", "operation_type"], name="automrunlog_src_optype_idx"),
+            # Ultima esecuzione di una regola (pagina Pianificazioni): senza questo indice era la query
+            # più costosa in produzione, 87.000 letture a chiamata (07/12/2026).
+            models.Index(fields=["rule", "-started_at"], name="automrunlog_rule_recenti_idx"),
         ]
 
     def __str__(self) -> str:
