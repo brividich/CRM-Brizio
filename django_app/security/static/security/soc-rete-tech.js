@@ -118,6 +118,15 @@
     campo.addEventListener("input", function () { testo = campo.value; applica(); });
     campo.addEventListener("keydown", function (ev) { if (ev.key === "Escape") { azzera(); campo.blur(); } });
     pulisci.addEventListener("click", azzera);
+    // «Esporta › Come vedi ora»: il report usa lo stesso testo cercato e lo stesso numero cliccato.
+    document.addEventListener("click", function (ev) {
+      var a = ev.target.closest && ev.target.closest("[data-rete-esporta='filtrato']");
+      if (!a) return;
+      var url = new URL(a.getAttribute("href"), location.href);
+      if (testo.trim()) url.searchParams.set("q", testo.trim()); else url.searchParams.delete("q");
+      if (filtro) url.searchParams.set("stato", filtro); else url.searchParams.delete("stato");
+      a.setAttribute("href", url.pathname + url.search);
+    }, true);
     document.addEventListener("click", function (ev) {
       var b = ev.target.closest("[data-rete-filtro]");
       if (!b || b.disabled) return;
@@ -135,13 +144,55 @@
     // Le schede delle macchine si aprono anche da tastiera.
     document.addEventListener("keydown", function (ev) {
       if (ev.key !== "Enter") return;
-      var card = ev.target.closest && ev.target.closest(".tx-card[data-preview]");
+      var card = ev.target.closest && ev.target.closest(".tx-card[data-preview], .g-evento[data-preview], .g-fuori[data-preview]");
       if (card && ev.target === card) card.click();
     });
     applica();
     if (barra.getAttribute("data-versione-url")) setInterval(controlla, OGNI_MS);
     document.addEventListener("visibilitychange", function () { if (!document.hidden) controlla(); });
   }
+
+  // --- Info grafiche: suggerimento sulle barre ([data-g-tip]) e numeri del grafico 24 ore al passaggio del mouse.
+  var tip;
+  function mostraTip(testo, sotto, x, y) {
+    if (!tip) { tip = document.createElement("div"); tip.className = "g-tip"; tip.setAttribute("role", "status"); document.body.appendChild(tip); }
+    tip.textContent = testo;
+    if (sotto) { var s = document.createElement("small"); s.textContent = sotto; tip.appendChild(s); }
+    tip.style.left = x + "px"; tip.style.top = y + "px"; tip.hidden = false;
+  }
+  function nascondiTip() { if (tip) tip.hidden = true; }
+  document.addEventListener("mouseover", function (ev) {
+    var el = ev.target.closest && ev.target.closest("[data-g-tip]");
+    if (!el) return;
+    var r = el.getBoundingClientRect();
+    mostraTip(el.getAttribute("data-g-tip"), "", r.left + r.width / 2, r.top);
+  });
+  document.addEventListener("mouseout", function (ev) { if (ev.target.closest && ev.target.closest("[data-g-tip]")) nascondiTip(); });
+  document.addEventListener("mousemove", function (ev) {
+    var fig = ev.target.closest && ev.target.closest("[data-g-linea]");
+    if (!fig) return;
+    var svg = fig.querySelector("svg"), dati = fig.querySelector("[data-g-punti]");
+    if (!svg || !dati) return;
+    var punti = fig._punti || (fig._punti = JSON.parse(dati.textContent || "[]"));
+    if (!punti.length) return;
+    var r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal;
+    var x = (ev.clientX - r.left) / r.width * vb.width, vicino = punti[0];
+    punti.forEach(function (p) { if (Math.abs(p.x - x) < Math.abs(vicino.x - x)) vicino = p; });
+    var px = r.left + vicino.x / vb.width * r.width, py = r.top + vicino.y / vb.height * r.height;
+    var croce = svg.querySelector(".g-croce"), punto = fig.querySelector(".g-punto"), fr = fig.getBoundingClientRect();
+    if (croce) { croce.setAttribute("x1", vicino.x); croce.setAttribute("x2", vicino.x); croce.hidden = false; croce.removeAttribute("hidden"); }
+    if (punto) { punto.hidden = false; punto.style.left = (px - fr.left) + "px"; punto.style.top = (py - fr.top) + "px"; }
+    mostraTip(vicino.n + " collegati", "ore " + vicino.t + (vicino.sc ? " · " + vicino.sc + " sconosciut" + (vicino.sc === 1 ? "o" : "i") : ""), px, py - 6);
+  });
+  document.addEventListener("mouseleave", function () { nascondiTip(); }, true);
+  document.addEventListener("mouseout", function (ev) {
+    var fig = ev.target.closest && ev.target.closest("[data-g-linea]");
+    if (!fig || (ev.relatedTarget && fig.contains(ev.relatedTarget))) return;
+    nascondiTip();
+    var croce = fig.querySelector(".g-croce"), punto = fig.querySelector(".g-punto");
+    if (croce) croce.setAttribute("hidden", "");
+    if (punto) punto.hidden = true;
+  });
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", avvia);
   else avvia();

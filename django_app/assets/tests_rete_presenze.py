@@ -1,10 +1,10 @@
 """SOC › Rete e VPN: chi è in rete, che cos'è, macchine, VLAN (``assets.services.rete_presenze``). Dati sintetici."""
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
@@ -211,7 +211,7 @@ class PagineTests(TestCase):
         self.assertEqual(resp.status_code, 302)
         self.assertEqual(rp.regole_vlan()["tipi"], {"telecamera": [1]})
         resp = self.client.get(reverse("security:rete_vlan"))
-        self.assertContains(resp, "prevista VLAN 1")
+        self.assertContains(resp, "va in VLAN 1")
 
     def test_regole_vlan_solo_per_chi_configura(self):
         base = _user("rete.base")
@@ -336,3 +336,125 @@ class DatiPulitiEStoricoTests(TestCase):
         self.assertContains(resp, "data-rete-cerca")
         self.assertContains(resp, "soc-rete-tech.js")
 
+
+
+class InfoGraficheTests(SimpleTestCase):
+    """rete_grafici: colori fissi per tipo, barra per tipo, grafico delle 24 ore interrotto dove mancano letture."""
+
+    def test_colore_fisso_e_altro(self):
+        from assets.services import rete_grafici as g
+
+        self.assertEqual(g.classe_tipo("pc"), "g-s1")
+        self.assertEqual(g.classe_tipo("telecamera"), "g-s3")
+        self.assertEqual(g.classe_tipo("mobile"), "g-altro")
+        self.assertEqual(g.classe_tipo("sconosciuto"), "g-ignoto")
+
+    def test_composizione_ordine_e_porte_libere(self):
+        from assets.services import rete_grafici as g
+
+        ds = [{"tipo": t} for t in ("sconosciuto", "telecamera", "pc", "pc", "mobile")]
+        seg = g.composizione(ds, totale=10)
+        self.assertEqual([s["chiave"] for s in seg], ["pc", "telecamera", "altro", "sconosciuto"])
+        self.assertEqual(seg[0]["n"], 2)
+        self.assertEqual(sum(s["perc"] for s in seg), 50)  # metà porte libere
+
+    def test_linea_con_pausa_notturna(self):
+        from assets.services import rete_grafici as g
+
+        t = timezone.make_aware(datetime(2026, 12, 4, 18, 0))
+        serie = [{"quando": t + timedelta(minutes=15 * i), "collegati": 10 + i, "sconosciuti": 0} for i in range(3)]
+        serie.append({"quando": t + timedelta(hours=12), "collegati": 8, "sconosciuti": 1})
+        gr = g.grafico_linea(serie)
+        self.assertEqual(len(gr["pause"]), 1)
+        self.assertEqual(gr["linea"].count("M"), 2)
+        self.assertEqual((gr["massimo"], gr["minimo"], gr["ultimo"]["n"], gr["con_sconosciuti"]), (12, 8, 8, 1))
+        self.assertIsNone(g.grafico_linea(serie[:1]))
+
+
+class ReportReteTests(TestCase):
+    """Report PDF ed Excel di Rete e VPN: stessi numeri della pagina, filtri come «Cerca», permesso della pagina."""
+
+    def setUp(self):
+        self.sw = DispositivoSNMP.objects.create(nome="SW-REPORT", host="10.99.0.2", categoria=DispositivoSNMP.Categoria.RETE, porte_totali=24)
+        _porta(self.sw, AXIS, "Gi1/0/2", vlan=23)
+        _porta(self.sw, "02:00:5e:10:20:30", "Gi1/0/3", vlan=1)
+        rp.aggiorna(ORA)
+
+    def test_dati_filtrati_come_la_pagina(self):
+        from assets.services import rete_report
+
+        tutto = rete_report.dati_report("adesso", ora=ORA)
+        self.assertEqual(dict(tutto["riepilogo"])["Collegati ora"], 2)
+        self.assertEqual(len(tutto["sezioni"][0]["righe"]), 2)
+        solo = rete_report.dati_report("adesso", q="gi1/0/2", ora=ORA)
+        self.assertEqual(len(solo["sezioni"][0]["righe"]), 1)
+        self.assertIn("cerca «gi1/0/2»", solo["filtro"])
+        ignoti = rete_report.dati_report("adesso", stato="sconosciuto", ora=ORA)
+        self.assertTrue(all("Sconosciuti" in r[8] for r in ignoti["sezioni"][0]["righe"]))
+        self.assertEqual(rete_report.dati_report("vlan", stato="inventato", ora=ORA)["filtro"], "Tutti i dispositivi (nessun filtro)")
+
+    def test_file_validi_e_formula_disinnescata(self):
+        from io import BytesIO
+
+        from openpyxl import load_workbook
+
+        from assets.services import rete_report
+
+        for pagina in rete_report.PAGINE:
+            r = rete_report.dati_report(pagina, ora=ORA)
+            self.assertTrue(rete_report.pdf(r).startswith(b"%PDF"))
+            wb = load_workbook(BytesIO(rete_report.excel(r)))
+            self.assertEqual(wb.sheetnames[0], "Riepilogo")
+            self.assertEqual(len(wb.sheetnames), 1 + len(r["sezioni"]) + (1 if "serie" in r["grafici"] else 0))
+        r = rete_report.dati_report("adesso", ora=ORA)
+        r["sezioni"][0]["righe"][0][0] = "=HYPERLINK(\"x\")"
+        wb = load_workbook(BytesIO(rete_report.excel(r)))
+        cella = next(c for row in wb["Collegati"].iter_rows() for c in row if c.value == "=HYPERLINK(\"x\")")
+        self.assertEqual(cella.data_type, "s")  # testo, mai formula viva
+
+    def test_download_dalla_pagina_e_permesso(self):
+        utente = get_user_model().objects.create_user("soc.report", password="x", is_superuser=True, is_staff=True)
+        UserOnboarding.objects.update_or_create(user=utente, defaults={"completed": True})
+        self.client.force_login(utente)
+        resp = self.client.get(reverse("security:rete_adesso") + "?export=xlsx&q=gi1")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("attachment", resp["Content-Disposition"])
+        self.assertEqual(resp["Cache-Control"], "no-store")
+        resp = self.client.get(reverse("security:rete_vlan") + "?export=pdf")
+        self.assertEqual(resp["Content-Type"], "application/pdf")
+        page = self.client.get(reverse("security:rete_macchine"))
+        self.assertContains(page, "data-rete-esporta")
+        nessuno = get_user_model().objects.create_user("nessuno.report", password="x")
+        UserOnboarding.objects.update_or_create(user=nessuno, defaults={"completed": True})
+        self.client.force_login(nessuno)
+        resp = self.client.get(reverse("security:rete_adesso") + "?export=pdf")
+        self.assertNotEqual(resp.get("Content-Type"), "application/pdf")
+
+
+class SchedaAssetReteTests(TestCase):
+    """PDF ed Excel della scheda asset: la sezione rete compare quando il MAC dell'asset è sugli switch."""
+
+    def test_sezione_rete_nel_pdf_e_nell_excel(self):
+        from io import BytesIO
+
+        from openpyxl import load_workbook
+
+        from assets.models import Asset, AssetEndpoint
+
+        sw = DispositivoSNMP.objects.create(nome="SW-SCHEDA", host="10.99.0.3", categoria=DispositivoSNMP.Categoria.RETE, porte_totali=24)
+        asset = Asset.objects.create(name="Telecamera prova", asset_tag="PROVA-CAM-1")
+        AssetEndpoint.objects.create(asset=asset, mac=AXIS)
+        _porta(sw, AXIS, "Gi1/0/9", vlan=23)
+        rp.aggiorna(ORA)
+        from assets.services.rete_report import rete_di_asset
+
+        rete = rete_di_asset(asset, ORA)
+        self.assertEqual(rete["righe"][0][2:4], ["SW-SCHEDA", "Gi1/0/9"])
+        utente = get_user_model().objects.create_user("scheda.rete", password="x", is_superuser=True, is_staff=True)
+        UserOnboarding.objects.update_or_create(user=utente, defaults={"completed": True})
+        self.client.force_login(utente)
+        resp = self.client.get(reverse("assets:asset_report_pdf", args=[asset.pk]))
+        self.assertTrue(resp.content.startswith(b"%PDF"))
+        resp = self.client.get(reverse("assets:asset_detail_export_xlsx", args=[asset.pk]))
+        wb = load_workbook(BytesIO(resp.content))
+        self.assertIn("Rete", wb.sheetnames)

@@ -26,6 +26,7 @@ from pathlib import Path
 
 from django.utils import timezone
 
+from . import rete_grafici
 from .mac import normalizza_mac
 from .rete_windows import mac_casuale
 
@@ -517,6 +518,7 @@ def stato_dispositivi(macs, ora=None) -> list[dict]:
                                              ("fuori", d["fuori_posto"]), ("sparito", sparito), ("non_censita", asset is None)) if si)
         d["cerca"] = " ".join(x for x in (nome, mac, ip_testo, c["produttore"], c["etichetta"], d["switch"], d["porta"],
                                          f"vlan {vlan}" if vlan is not None else "") if x).lower()
+        d["classe_tipo"] = rete_grafici.classe_tipo(d["tipo"])  # colore del tipo nelle info grafiche
     return out
 
 
@@ -645,10 +647,17 @@ def pagina_adesso(ora=None, *, con_tecnica: bool = False) -> dict:
             "perc": round(len({r.porta for r in sue}) * 100 / disp.porte_totali) if disp.porte_totali else None,
             "vlan": sorted({r.vlan for r in sue if r.vlan is not None}),
             "sconosciuti": sum(1 for m in macs if stato.get(m, {}).get("sconosciuto")),
+            # Una porta = un dispositivo (il primo MAC della porta): barra per tipo sulle porte totali.
+            "segmenti": rete_grafici.composizione(
+                [stato[m] for m in {r.porta: r.mac for r in sorted(sue, key=lambda r: r.mac, reverse=True)}.values() if m in stato],
+                totale=max(disp.porte_totali or 0, len({r.porta for r in sue})) or None),
         })
     prima_lettura_oggi = primo_giro is not None and primo_giro >= oggi
     tecnica = vista_tecnica(righe, stato, doppi, eventi, ultima) if con_tecnica else None
-    return {"serie": serie_letture(ora) if con_tecnica else [], "tecnica": tecnica, "kpi": kpi, "eventi": eventi[:MAX_EVENTI], "eventi_tot": len(eventi), "max_eventi": MAX_EVENTI,
+    serie = serie_letture(ora)
+    return {"serie": serie, "grafico": rete_grafici.grafico_linea(serie), "per_tipo": rete_grafici.composizione(in_rete),
+            "tecnica": tecnica, "kpi": kpi,
+            "dispositivi": sorted(in_rete, key=lambda d: (d["switch"] or "", d["porta"] or "", d["mac"])), "eventi": eventi[:MAX_EVENTI], "eventi_tot": len(eventi), "max_eventi": MAX_EVENTI,
             "switch": switch, "ultima": ultima, "cadenza": _cadenza(), "ore_sparito": ORE_SPARITO,
             "prima_lettura_oggi": prima_lettura_oggi, "nomi_vlan": regole_vlan()["nomi"]}
 
@@ -817,8 +826,16 @@ def pagina_macchine(filtro: str = "tutte", ora=None) -> dict:
     colori = colori_vlan()
     for d in mostrate:
         d["vc"] = colori.get(d["vlan"])
+    # Barra degli stati (colori di stato, non di tipo): quante in rete, da guardare, ferme.
+    stati = Counter("bad" if d["tono"] == "danger" else "warn" if d["tono"] == "warn" else "ok" if d["tono"] == "ok" else "mu"
+                    for d in righe)
+    etichette_stati = {"ok": "In rete", "warn": f"Non viste da più di {ORE_SPARITO} ore", "bad": "Da guardare subito",
+                       "mu": "Ferme da più di una settimana o mai viste"}
+    barra_stati = [{"chiave": k, "etichetta": etichette_stati[k], "n": stati[k], "perc": round(stati[k] * 100 / (len(righe) or 1), 2)}
+                   for k in ("ok", "warn", "bad", "mu") if stati[k]]
     gruppi = [{"tipo": t, "etichetta": TIPI[t][0], "righe": [d for d in mostrate if d["tipo"] == t]} for t in TIPI_MACCHINE]
-    return {"gruppi": [g for g in gruppi if g["righe"]], "righe": mostrate, "filtri": filtri, "filtro": filtro, "kpi": kpi, "ultima": ultima_lettura(),
+    return {"barra_stati": barra_stati, "per_tipo": rete_grafici.composizione(righe),
+            "gruppi": [g for g in gruppi if g["righe"]], "righe": mostrate, "filtri": filtri, "filtro": filtro, "kpi": kpi, "ultima": ultima_lettura(),
             "cadenza": _cadenza(), "giorni": GIORNI_MACCHINE, "ore_sparito": ORE_SPARITO,
             "regole": regole_vlan(), "tipi_macchine": [TIPI[t][0] for t in TIPI_MACCHINE]}
 
@@ -849,6 +866,7 @@ def pagina_vlan(ora=None) -> dict:
         per_tipo = Counter(d["tipo"] for d in ds)
         vlan.append({"numero": numero, "nome": regole["nomi"].get(numero, "") if numero is not None else "",
                      "n": len(ds), "composizione": comp.most_common(), "vc": colori.get(numero),
+                     "segmenti": rete_grafici.composizione(ds),
                      "barra": [{"tipo": t, "etichetta": TIPI[t][0], "n": n, "perc": round(n * 100 / len(ds), 1)}
                                for t, n in per_tipo.most_common()],
                      "dispositivi": sorted(ds, key=lambda d: (d["tipo"], d["nome"] or d["mac"])),
@@ -865,7 +883,8 @@ def pagina_vlan(ora=None) -> dict:
             {"vlan": c, "n": conta[(t, c)], "prevista": c in attese,
              "fuori": bool(attese) and c is not None and c not in attese and conta[(t, c)] > 0} for c in colonne]})
     fuori_per_tipo = Counter(d["tipo"] for d in stato if d["fuori_posto"])
-    tabella = [{"codice": t, "etichetta": TIPI[t][0], "vlan": regole["tipi"].get(t, []), "fuori": fuori_per_tipo[t]}
+    tabella = [{"codice": t, "etichetta": TIPI[t][0], "vlan": regole["tipi"].get(t, []), "fuori": fuori_per_tipo[t],
+                "classe": rete_grafici.classe_tipo(t)}
                for t in TIPI if t != "sconosciuto"]
     return {"matrice": matrice, "colonne": [{"vlan": v["numero"], "vc": v["vc"]} for v in vlan], "vlan": vlan, "tabella": tabella, "regole": regole, "ultima": ultima_lettura(), "cadenza": _cadenza(),
             "nomi_testo": "\n".join(f"{k} = {v}" for k, v in sorted(regole["nomi"].items())),

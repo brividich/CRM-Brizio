@@ -3,7 +3,7 @@
 {% block title %}In rete adesso | Security Center AI{% endblock %}
 {% block page_marker %}Dispositivi{% endblock %}
 {% block page_title %}In rete adesso{% endblock %}
-{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261204"><script src="{% static 'security/soc-rete-tech.js' %}?v=20261204" defer></script>{% endblock %}
+{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261207c"><script src="{% static 'security/soc-rete-tech.js' %}?v=20261207c" defer></script>{% endblock %}
 
 {% block soc_content %}
 {% include "assets/partials/rete_stile.html" %}
@@ -21,54 +21,77 @@
   {% if vista == "tecnica" %}
   {% include "security/partials/rete_tecnica.html" with t=tecnica %}
   {% else %}
-  <div class="ri-kpis">
-    {% for k in kpi %}
-      <div class="ri-kpi{% if k.tono %} ri-kpi--{{ k.tono }}{% endif %}{% if not k.n %} is-zero{% endif %}">
-        <span class="ri-kpi-n">{{ k.n }}</span><span class="ri-kpi-l">{{ k.label }}</span><small>{{ k.testo }}</small>
+  {% with k0=kpi.0 %}
+  <div class="g-cruscotto">
+    <section class="g-card g-hero g-cyber" aria-label="Collegati ora">
+      <div class="g-hero-top">
+        <button type="button" class="g-hero-n" data-rete-filtro="{{ k0.filtro }}" title="Evidenzia solo i collegati">
+          <span class="g-eyebrow">{% include "security/partials/rete_g_icona.html" with nome="rete" %} {{ k0.label }}</span>
+          <span class="g-big">{{ k0.n }}</span>
+        </button>
+        <p class="g-hero-sub">{{ k0.testo }}{% if grafico %}<br>nelle ultime 24 ore da <b>{{ grafico.minimo }}</b> a <b>{{ grafico.massimo }}</b>{% endif %}</p>
       </div>
-    {% endfor %}
+      {% include "security/partials/rete_g_linea.html" with g=grafico %}
+      <h3 class="g-h">Che cosa è collegato</h3>
+      {% include "security/partials/rete_g_barra.html" with seg=per_tipo etichetta="Collegati per tipo" %}
+    </section>
+    <div class="g-tiles">
+      {% for k in kpi|slice:"1:" %}
+      <button type="button" class="g-tile g-tile--{{ k.tono|default:'mu' }}{% if not k.n %} is-zero{% endif %}" data-rete-filtro="{{ k.filtro }}" title="Clic: evidenzia solo questi">
+        <span class="g-tile-ico">{% include "security/partials/rete_g_icona.html" with nome=k.filtro %}</span>
+        <span class="g-tile-n">{{ k.n }}</span>
+        <span class="g-tile-l">{{ k.label }}</span>
+        <small>{{ k.testo }}</small>
+      </button>
+      {% endfor %}
+    </div>
   </div>
+  {% endwith %}
 
-  <div class="nx-split">
-    <div class="ri-card">
-      <h2 class="ri-section-title">Cosa è cambiato oggi</h2>
-      <div class="ri-table-wrap"><table class="ri-table" data-fm-table-skip="1">
-        <thead><tr><th>Ora</th><th>Cosa</th><th>Dispositivo</th><th>Dove</th></tr></thead>
-        <tbody>
+  <div class="g-due">
+    <section class="g-card" aria-label="Cosa è cambiato oggi">
+      <h2 class="g-titolo"><span class="g-titolo-pre" aria-hidden="true">//</span>Cosa è cambiato oggi <small>{{ eventi_tot }}</small></h2>
+      <ol class="g-eventi">
         {% for e in eventi %}
-          <tr class="sec-row-link{% if e.tono == "danger" %} ri-alert{% endif %}" data-preview="{% url 'security:rete_anteprima' %}?mac={{ e.d.mac }}" data-cerca="{{ e.d.cerca }}" data-stato="{{ e.d.flag }}">
-            <td class="ri-mono">{{ e.ora|date:"H:i" }}</td>
-            <td><span class="ri-tag ri-tag--{{ e.tono }}">{{ e.cosa }}</span></td>
-            <td>{% include "security/partials/rete_dispositivo.html" with d=e.d %}</td>
-            <td>{{ e.dove }}</td>
-          </tr>
+        <li class="g-evento g-evento--{{ e.tono }} sec-row-link" data-preview="{% url 'security:rete_anteprima' %}?mac={{ e.d.mac }}" data-cerca="{{ e.d.cerca }}" data-stato="{{ e.d.flag }}" tabindex="0">
+          <span class="g-evento-ico">{% if e.cosa == "Nuovo sconosciuto" %}{% include "security/partials/rete_g_icona.html" with nome="ignoto" %}{% elif e.cosa == "Nuovo" %}{% include "security/partials/rete_g_icona.html" with nome="nuovo" %}{% elif e.cosa == "Cambiato porta" %}{% include "security/partials/rete_g_icona.html" with nome="cambio" %}{% elif e.cosa == "Stesso MAC su due porte" %}{% include "security/partials/rete_g_icona.html" with nome="doppio" %}{% else %}{% include "security/partials/rete_g_icona.html" with nome="sparito" %}{% endif %}</span>
+          <span class="g-evento-corpo">
+            <span class="g-evento-riga"><b>{% firstof e.d.nome_breve e.d.mac %}</b> <span class="g-evento-cosa">{{ e.cosa }}</span></span>
+            <span class="g-evento-meta"><i class="g-dot {{ e.d.classe_tipo }}"></i>{{ e.d.etichetta }} · {{ e.dove }}</span>
+          </span>
+          <time class="g-evento-ora">{{ e.ora|date:"H:i" }}</time>
+        </li>
         {% empty %}
-          <tr><td colspan="4" class="ri-meta">{% if ultima %}Niente di nuovo oggi: nessun dispositivo nuovo, spostato, doppio o sparito.{% else %}La tabella MAC degli switch non è ancora stata letta.{% endif %}</td></tr>
+        <li class="g-vuoto-lista">{% include "security/partials/rete_g_icona.html" with nome="ok" %} {% if ultima %}Niente di nuovo oggi: nessun dispositivo nuovo, spostato, doppio o sparito.{% else %}La tabella MAC degli switch non è ancora stata letta.{% endif %}</li>
         {% endfor %}
-        </tbody>
-      </table></div>
-      {% if eventi_tot > max_eventi %}<p class="ri-note ri-legend">Le {{ max_eventi }} più recenti su {{ eventi_tot }}.</p>{% endif %}
-    </div>
+      </ol>
+      {% if eventi_tot > max_eventi %}<p class="g-nota">Le {{ max_eventi }} più recenti su {{ eventi_tot }}.</p>{% endif %}
+    </section>
 
-    <div class="ri-card">
-      <h2 class="ri-section-title">Switch</h2>
-      <div class="ri-table-wrap"><table class="ri-table" data-fm-table-skip="1">
-        <thead><tr><th>Switch</th><th>Porte con un dispositivo</th><th>VLAN</th><th>Sconosciuti</th></tr></thead>
-        <tbody>
+    <section class="g-card" aria-label="Switch">
+      <h2 class="g-titolo"><span class="g-titolo-pre" aria-hidden="true">//</span>Switch <small>{{ switch|length }}</small></h2>
+      <div class="g-switch">
         {% for s in switch %}
-          <tr>
-            <td><a href="{% url 'contatori:snmp_dispositivo' s.disp.pk %}"><strong>{{ s.disp.nome }}</strong></a><br><span class="ri-meta">{% if s.letto %}letto {{ s.letto|date:"d/m H:i" }}{% else %}tabella MAC non letta{% endif %}</span></td>
-            <td>{% if s.perc is not None %}<div class="nx-bar" title="{{ s.porte }} porte su {{ s.totali }}"><span style="width:{{ s.perc }}%"></span></div><span class="ri-meta">{{ s.porte }} su {{ s.totali }}</span>{% else %}{{ s.porte }}<br><span class="ri-meta">porte totali non indicate</span>{% endif %}</td>
-            <td>{% for v in s.vlan %}<span class="ri-tag ri-tag--muted">{{ v }}{% for n, nome in nomi_vlan.items %}{% if n == v %} {{ nome }}{% endif %}{% endfor %}</span> {% empty %}<span class="ri-meta">—</span>{% endfor %}</td>
-            <td><span class="ri-tag {% if s.sconosciuti %}ri-tag--danger{% else %}ri-tag--ok{% endif %}">{{ s.sconosciuti }}</span></td>
-          </tr>
+        <div class="g-sw{% if not s.letto %} is-spento{% endif %}">
+          <div class="g-sw-top">
+            <span class="g-stato-dot {% if not s.letto %}is-mu{% elif s.sconosciuti %}is-bad{% else %}is-ok{% endif %}" aria-hidden="true"></span>
+            <a href="{% url 'contatori:snmp_dispositivo' s.disp.pk %}" class="g-sw-nome">{{ s.disp.nome }}</a>
+            {% if s.sconosciuti %}<span class="g-chip g-chip--bad">{{ s.sconosciuti }} sconosciut{{ s.sconosciuti|pluralize:"o,i" }}</span>{% endif %}
+            <span class="g-sw-num">{% if s.totali %}<b>{{ s.porte }}</b>/{{ s.totali }} porte{% else %}<b>{{ s.porte }}</b> porte{% endif %}</span>
+          </div>
+          {% if s.letto %}
+          {% include "security/partials/rete_g_barra.html" with seg=s.segmenti etichetta="Porte occupate per tipo" legenda="no" sottile=1 %}
+          <p class="g-sw-meta">letto {{ s.letto|date:"d/m H:i" }}{% if s.vlan %} · VLAN {% for v in s.vlan %}{{ v }}{% for n, nome in nomi_vlan.items %}{% if n == v %} {{ nome }}{% endif %}{% endfor %}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}</p>
+          {% else %}
+          <p class="g-sw-meta g-sw-meta--ko">Tabella MAC non letta: i dispositivi collegati qui non compaiono.</p>
+          {% endif %}
+        </div>
         {% empty %}
-          <tr><td colspan="4" class="ri-meta">Nessuno switch: gli apparati di categoria «Rete» si aggiungono in Contatori IT › Monitor SNMP.</td></tr>
+        <p class="g-nota">Nessuno switch: gli apparati di categoria «Rete» si aggiungono in Contatori IT › Monitor SNMP.</p>
         {% endfor %}
-        </tbody>
-      </table></div>
-      <p class="ri-note ri-legend">Le porte totali vengono dalla scheda dello switch (pannello frontale); «Sconosciuti» = nessun asset né nome noto.</p>
-    </div>
+      </div>
+      <p class="g-nota">Barra = porte dello switch: colorato = occupato (colore del tipo), grigio = libero. Colori come in «Che cosa è collegato».</p>
+    </section>
   </div>
   {% endif %}
   </div>

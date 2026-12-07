@@ -3,7 +3,7 @@
 {% block title %}Macchine e IoT | Security Center AI{% endblock %}
 {% block page_marker %}Dispositivi{% endblock %}
 {% block page_title %}Macchine e IoT{% endblock %}
-{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261204"><script src="{% static 'security/soc-rete-tech.js' %}?v=20261204" defer></script>{% endblock %}
+{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261207c"><script src="{% static 'security/soc-rete-tech.js' %}?v=20261207c" defer></script>{% endblock %}
 
 {% block soc_content %}
 {% include "assets/partials/rete_stile.html" %}
@@ -20,37 +20,59 @@
   {% if vista == "tecnica" %}
   {% include "security/partials/rete_tecnica_macchine.html" %}
   {% else %}
-  <div class="ri-kpis">
-    {% for k in kpi %}
-      <div class="ri-kpi{% if k.tono %} ri-kpi--{{ k.tono }}{% endif %}{% if not k.n %} is-zero{% endif %}">
-        <span class="ri-kpi-n">{{ k.n }}</span><span class="ri-kpi-l">{{ k.label }}</span><small>{{ k.testo }}</small>
+  {% with k0=kpi.0 %}
+  <div class="g-cruscotto">
+    <section class="g-card g-hero g-cyber" aria-label="Macchine e dispositivi">
+      <div class="g-hero-top">
+        <button type="button" class="g-hero-n" data-rete-filtro="" title="Mostra tutte">
+          <span class="g-eyebrow">{% include "security/partials/rete_g_icona.html" with nome="macchina" %} {{ k0.label }}</span>
+          <span class="g-big">{{ k0.n }}</span>
+        </button>
+        <p class="g-hero-sub">viste sugli switch negli ultimi {{ giorni }} giorni o dichiarate negli asset</p>
       </div>
-    {% endfor %}
+      <h3 class="g-h">Come stanno</h3>
+      <div class="g-barra" role="img" aria-label="Stato: {% for s in barra_stati %}{{ s.etichetta }} {{ s.n }}{% if not forloop.last %}, {% endif %}{% endfor %}">
+        {% for s in barra_stati %}<span class="g-seg g-st-{{ s.chiave }}" style="width:{{ s.perc|stringformat:'s' }}%" data-g-tip="{{ s.etichetta }}: {{ s.n }}"></span>{% empty %}<span class="g-vuoto">nessuna macchina</span>{% endfor %}
+      </div>
+      <ul class="g-legenda">{% for s in barra_stati %}<li><i class="g-st-{{ s.chiave }}"></i>{{ s.etichetta }} <b>{{ s.n }}</b></li>{% endfor %}</ul>
+      <h3 class="g-h">Che cosa sono</h3>
+      {% include "security/partials/rete_g_barra.html" with seg=per_tipo etichetta="Macchine per tipo" sottile=1 %}
+    </section>
+    <div class="g-tiles g-tiles--4">
+      {% for k in kpi|slice:"1:" %}
+      <button type="button" class="g-tile g-tile--{{ k.tono|default:'ok' }}{% if not k.n %} is-zero{% endif %}" data-rete-filtro="{{ k.filtro }}" title="Clic: evidenzia solo queste">
+        <span class="g-tile-ico">{% include "security/partials/rete_g_icona.html" with nome=k.filtro %}</span>
+        <span class="g-tile-n">{{ k.n }}</span>
+        <span class="g-tile-l">{{ k.label }}</span>
+        <small>{{ k.testo }}</small>
+      </button>
+      {% endfor %}
+    </div>
   </div>
+  {% endwith %}
 
-  <div class="ri-card">
+  <div class="g-card">
     <nav class="ri-filters" aria-label="Filtri" style="margin-bottom:10px">
       {% for f in filtri %}<a href="?f={{ f.code }}" class="{% if f.active %}active{% endif %}{% if not f.count and f.code != 'tutte' %} is-empty{% endif %}"{% if f.active %} aria-current="page"{% endif %}>{{ f.label }}<span>{{ f.count }}</span></a>{% endfor %}
     </nav>
-    <div class="ri-table-wrap"><table class="ri-table" data-table-id="rete-macchine">
-      <thead><tr><th>Macchina</th><th>Che cos'è</th><th>Rete</th><th>Dove è collegata</th><th>Ultima volta</th><th>Stato</th><th>Asset</th></tr></thead>
+    <div class="ri-table-wrap"><table class="ri-table g-tabella" data-table-id="rete-macchine">
+      <thead><tr><th>Macchina</th><th>Stato</th><th>Rete</th><th>Dove è collegata</th><th>Ultima volta</th><th>Asset</th></tr></thead>
       <tbody>
       {% for d in righe %}
         <tr class="sec-row-link{% if d.tono == "danger" %} ri-alert{% endif %}" data-preview="{% url 'security:rete_anteprima' %}?mac={{ d.mac }}" data-cerca="{{ d.cerca }}" data-stato="{{ d.flag }}">
-          <td>{% include "security/partials/rete_dispositivo.html" %}</td>
-          <td>{% include "assets/partials/rete_cosa.html" with c=d mac=d.mac %}</td>
-          <td class="ri-mono">{{ d.ip_testo|default:"—" }}{% if d.vlan %}<br><span class="ri-meta">VLAN {{ d.vlan }}</span>{% endif %}</td>
-          <td>{% if d.switch %}{{ d.switch }}<br><span class="ri-meta">porta {{ d.porta }}</span>{% else %}<span class="ri-meta">—</span>{% endif %}</td>
-          <td class="ri-meta">{% if d.visto %}{{ d.visto|date:"d/m/Y H:i" }}{% else %}mai{% endif %}</td>
-          <td><span class="ri-tag ri-tag--{{ d.tono }}">{{ d.stato }}</span></td>
-          <td>{% if d.asset %}<a href="{% url 'assets:asset_view' d.asset.pk %}">{{ d.asset.name }}</a><br><span class="ri-meta">{{ d.asset.asset_tag }}</span>{% else %}<span class="ri-tag ri-tag--danger">non censita</span>{% if d.ip and puo_creare_asset %} <a class="ri-btn ri-btn--primary" href="{% url 'assets:asset_create' %}?da_rete={{ d.ip.pk }}" title="Nuovo asset con nome, IP, MAC e porta già compilati">Crea asset</a>{% endif %}{% endif %}</td>
+          <td><span class="g-chi"><i class="g-dot {{ d.classe_tipo }}"></i><span><b>{% firstof d.nome_breve d.mac %}</b><small>{{ d.etichetta }}{% if d.produttore %} · {{ d.produttore|truncatechars:28 }}{% endif %}</small></span></span></td>
+          <td><span class="g-stato g-stato--{{ d.tono }}"><i></i>{{ d.stato }}</span></td>
+          <td class="ri-mono">{{ d.ip_testo|default:"—" }}{% if d.vlan %} <span class="g-chip">VLAN {{ d.vlan }}</span>{% endif %}</td>
+          <td>{% if d.switch %}{{ d.switch }} <span class="ri-meta ri-mono">{{ d.porta }}</span>{% else %}<span class="ri-meta">—</span>{% endif %}</td>
+          <td class="ri-meta">{% if d.visto %}{{ d.visto|date:"d/m H:i" }}{% else %}mai{% endif %}</td>
+          <td>{% if d.asset %}<a href="{% url 'assets:asset_view' d.asset.pk %}">{{ d.asset.asset_tag }}</a>{% else %}<span class="g-stato g-stato--danger"><i></i>non censita</span>{% if d.ip and puo_creare_asset %} <a class="ri-btn ri-btn--primary" href="{% url 'assets:asset_create' %}?da_rete={{ d.ip.pk }}" title="Nuovo asset con nome, IP, MAC e porta già compilati">Crea asset</a>{% endif %}{% endif %}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="7" class="ri-meta">{% if filtro != "tutte" %}Nessuna macchina con questo filtro.{% else %}Nessuna macchina riconosciuta: compaiono quando gli asset hanno la categoria giusta (CNC, macchina di lavoro, TVCC) o quando il produttore del MAC lo dice.{% endif %}</td></tr>
+        <tr><td colspan="6" class="ri-meta">{% if filtro != "tutte" %}Nessuna macchina con questo filtro.{% else %}Nessuna macchina riconosciuta: compaiono quando gli asset hanno la categoria giusta (CNC, macchina di lavoro, TVCC) o quando il produttore del MAC lo dice.{% endif %}</td></tr>
       {% endfor %}
       </tbody>
     </table></div>
-    <p class="ri-note ri-legend">Prima le righe da guardare. <strong>Non vista</strong>: assente dagli switch da più di {{ ore_sparito }} ore (arancione se entro una settimana). <strong>VLAN sbagliata</strong>: diversa da quella prevista per il tipo in <a href="{% url 'security:rete_vlan' %}#regole">VLAN › Dove deve stare ogni tipo</a>{% if not regole.tipi %} (nessuna regola scritta: il controllo è spento){% endif %}.</p>
+    <p class="ri-note ri-legend">Prima le righe da guardare; clic su una riga per la scheda (con «Correggi Che cos'è»). <strong>Non vista</strong>: assente dagli switch da più di {{ ore_sparito }} ore (arancione se entro una settimana). <strong>VLAN sbagliata</strong>: diversa da quella prevista per il tipo in <a href="{% url 'security:rete_vlan' %}#regole">VLAN › Dove deve stare ogni tipo</a>{% if not regole.tipi %} (nessuna regola scritta: il controllo è spento){% endif %}.</p>
   </div>
   {% endif %}
   </div>
