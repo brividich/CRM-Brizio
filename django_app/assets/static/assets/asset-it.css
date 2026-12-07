@@ -223,3 +223,11 @@ body.theme-dark .af-inrete-riga.is-testa > i { background: none; color: var(--te
 body.theme-dark .af-inrete-riga > i.is-on { background: #60a5fa; }
 body.theme-dark .af-inrete-dev + .af-inrete-dev { border-color: rgba(148, 163, 184, .2); }
 @media (max-width: 600px) { .af-inrete-proposta { flex-direction: column; align-items: stretch; } .af-inrete-riga { grid-template-columns: 54px repeat(15, minmax(10px, 1fr)); } .af-inrete-riga > em { display: none; } }
+.af-inrete-esito { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin: 12px 0 0; padding: 9px 12px; border-radius: 8px; font-size: 13px; border-left: 4px solid; }
+.af-inrete-esito.is-ok { background: #f0fdf4; border-color: #16a34a; color: #14532d; }
+.af-inrete-esito.is-info { background: #eff6ff; border-color: #2563eb; color: #1e3a8a; }
+.af-inrete-esito.is-warn { background: #fffbeb; border-color: #d97706; color: #78350f; }
+body.theme-dark .af-inrete-esito.is-ok { background: rgba(22, 163, 74, .12); color: #bbf7d0; }
+body.theme-dark .af-inrete-esito.is-info { background: rgba(37, 99, 235, .12); color: #bfdbfe; }
+body.theme-dark .af-inrete-esito.is-warn { background: rgba(217, 119, 6, .14); color: #fde68a; }
+@media (max-width: 600px) { .af-inrete-esito { flex-direction: column; align-items: stretch; } }
