@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Prestazioni: le due query più costose in produzione (analisi del 07/12)
+- `automazioni/models.py` + migrazione `automazioni/0044_indice_runlog_ultima_esecuzione`: indice `(rule, -started_at)` su `AutomationRunLog`; l'ultima esecuzione di una regola (pagina Pianificazioni, `schedules.py`) costava 87.000 letture a chiamata.
+- `security/services/investigation.py`: i precedenti di un avviso leggono solo le colonne usate (prime 1000 righe), senza `decision_trace` e senza il payload dell'evento quando non c'è un tipo del parser da confrontare. Stesso risultato a video.
+
 ### SOC › Rete e VPN: interfaccia e info grafiche più leggibili
 - `assets/services/rete_grafici.py` (nuovo): colori fissi per tipo, barre per tipo, grafico delle 24 ore interrotto dove mancano letture; `rete_presenze.py`: dati per i grafici (serie anche in vista Tabelle, porte per tipo negli switch, barra degli stati delle macchine, colore del tipo).
 - Template `rete_adesso.html`, `rete_macchine.html`, `rete_vlan.html`, `partials/preview_rete.html`, nuovi `partials/rete_g_barra.html`, `rete_g_linea.html`, `rete_g_icona.html`: cruscotto con numero grande e andamento, riquadri con icona, eventi con icona, switch con barra, tabella macchine compatta, riquadri VLAN e griglia delle regole; storico della scheda in chiaro con le ore.
