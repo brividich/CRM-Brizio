@@ -165,7 +165,12 @@ GUIDA = {
                     "Impostazioni SOC; «Avvisa anche il capo reparto» e «Avvisi di rete in pausa fino a» in Apparati di rete.",
                     "«Esporta ▾»: PDF o Excel della pagina, «Come vedi ora» (con ricerca e numero cliccato) o «Tutto», generato al momento "
                     "dall'ultima lettura (Excel su più fogli con grafici); invio pianificato da Centro report › Rete e VPN. "
-                    "PDF ed Excel della scheda asset mostrano switch, porta, VLAN e presenza 7 giorni.",
+                    "PDF ed Excel della scheda asset mostrano switch, porta, VLAN e presenza 7 giorni. "
+                    "Il report di In rete adesso ha anche i fogli «30 giorni» e «12 mesi» (collegati massimi e medi, sconosciuti, "
+                    "dispositivi diversi, spostamenti): il riassunto giornaliero è tenuto 13 mesi, il filtro della pagina non si applica.",
+                    "Accessi VPN: «PDF» ed «Excel» accanto a «Scarica CSV» scaricano il report con i filtri e il periodo scelti (anche il giorno "
+                    "cliccato): numeri, accessi per giorno, segnali, utenti, IP di origine, accessi per ora e l'elenco (Excel 5000 più recenti, "
+                    "PDF 1000; per tutti usa CSV). Indirizzi IP: «PDF» accanto a «Excel», con gli ambiti DHCP.",
                     "Vista Tabelle con info grafiche: andamento 24 ore dei collegati, barre per tipo (colori fissi: PC blu, macchina arancione, "
                     "telecamera verde acqua…), riquadri con icona, stato delle macchine, porte occupate per switch. "
                     "In tutte e tre: Cerca (tasto /) per nome, MAC, IP, produttore o porta; clic su un numero per evidenziare solo quelli; "

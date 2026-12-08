@@ -27,6 +27,11 @@ COLORI_STATO = {"ok": "0AAC23", "warn": "FBB315", "bad": "DC3C3D", "mu": "94A3B8
 
 # --- Filtro (stessa regola di soc-rete-tech.js) ---------------------------------------------------
 
+GIORNI_BREVI = ("lun", "mar", "mer", "gio", "ven", "sab", "dom")
+MESI = ("gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre",
+        "novembre", "dicembre")
+
+
 def _passa(d: dict, parole: list[str], stato: str) -> bool:
     cerca = d.get("cerca") or ""
     flag = f" {d.get('flag') or ''} "
@@ -102,6 +107,25 @@ def dati_report(pagina: str, *, q: str = "", stato: str = "", f: str = "tutte", 
         ]
         if p["eventi_tot"] > p["max_eventi"]:
             out["sezioni"][1]["nota"] = f"Le {p['max_eventi']} più recenti su {p['eventi_tot']}."
+        lungo = rp.storico_lungo(ora)
+        out["grafici"]["giorni"] = lungo["giorni"]
+        nota = "Conteggi di tutta la rete: il filtro non si applica." if out["filtrato"] else ""
+        out["sezioni"] += [
+            {"titolo": "Ultimi 30 giorni", "foglio": "30 giorni", "nota": nota, "grafico": ("Collegati al giorno (massimo e media)", 2, 3),
+             "colonne": ["Giorno", "Collegati (max)", "Collegati (media)", "Sconosciuti (max)", "Dispositivi diversi",
+                         "Spostamenti", "Letture", "Switch letti"],
+             "righe": [[f"{GIORNI_BREVI[g.giorno.weekday()]} {g.giorno:%d/%m/%Y}", g.collegati_max, g.collegati_medi,
+                        g.sconosciuti_max, g.dispositivi, g.spostamenti, g.letture,
+                        f"{g.switch_letti_min} su {g.switch_totali}" if g.switch_totali else ""] for g in lungo["giorni"]],
+             "larghezze": [2.6, 2, 2, 2, 2, 1.8, 1.4, 1.8]},
+            {"titolo": "Ultimi 12 mesi", "foglio": "12 mesi", "nota": nota or "Il riassunto giornaliero è tenuto 13 mesi.",
+             "grafico": ("Collegati al mese (massimo e media)", 3, 4),
+             "colonne": ["Mese", "Giorni con letture", "Collegati (max)", "Collegati (media)", "Sconosciuti (max)",
+                         "Dispositivi diversi (max al giorno)", "Spostamenti"],
+             "righe": [[f"{MESI[m['mese'] - 1]} {m['anno']}", m["giorni"], m["collegati_max"], m["collegati_medi"],
+                        m["sconosciuti_max"], m["dispositivi_max"], m["spostamenti"]] for m in lungo["mesi"]],
+             "larghezze": [2.6, 2, 2, 2, 2, 3, 1.8]},
+        ]
     elif pagina == "macchine":
         p = rp.pagina_macchine(f, ora)
         righe = [d for d in p["righe"] if _passa(d, parole, stato)]
@@ -239,6 +263,8 @@ def excel(r: dict) -> bytes:
         tabella_grafico("Come stanno", [(s["etichetta"], s["n"], COLORI_STATO.get(s["chiave"])) for s in g["stati"]])
     if g.get("vlan"):
         tabella_grafico("Collegati per VLAN", [(v["etichetta"], v["n"], None) for v in g["vlan"]], "Collegati")
+    for b in g.get("barre", []):  # report di altre pagine (VPN, Indirizzi IP): {"titolo", "voci": [(etichetta, n, colore)]}
+        tabella_grafico(b["titolo"], b["voci"], b.get("colonna", "Quanti"))
     ws.page_setup.orientation = "landscape"
     ws.page_setup.fitToWidth = 1
     ws.sheet_properties.pageSetUpPr.fitToPage = True
@@ -307,6 +333,23 @@ def excel(r: dict) -> bytes:
         wsx.sheet_properties.pageSetUpPr.fitToPage = True
         if sez.get("nota"):
             write_cell(wsx, hr + len(sez["righe"]) + 2, 1, sez["nota"]).font = Font(italic=True, color=grigio)
+        grafico = sez.get("grafico")  # (titolo, prima colonna, ultima colonna): linee sulle righe del foglio
+        if grafico and len(sez["righe"]) >= 2:
+            lc = LineChart()
+            lc.title = grafico[0]
+            lc.height, lc.width = 8, 20
+            lc.y_axis.title = "dispositivi"
+            lc.x_axis.delete = False
+            lc.y_axis.delete = False
+            ultima_riga = hr + len(sez["righe"])
+            lc.add_data(Reference(wsx, min_col=grafico[1], max_col=grafico[2], min_row=hr, max_row=ultima_riga), titles_from_data=True)
+            lc.set_categories(Reference(wsx, min_col=1, min_row=hr + 1, max_row=ultima_riga))
+            for serie_l, colore in zip(lc.series, sez.get("colori_grafico") or ("0891B2", "94A3B8")):
+                serie_l.graphicalProperties.line.solidFill = colore
+                serie_l.graphicalProperties.line.width = 22000
+                serie_l.smooth = False
+                serie_l.marker.symbol = "none"
+            wsx.add_chart(lc, f"{get_column_letter(len(sez['colonne']) + 2)}{hr}")
     buf = BytesIO()
     wb.save(buf)
     return buf.getvalue()
@@ -356,6 +399,23 @@ def _barra(segmenti, larghezza, colori, altezza=12, chiave="classe"):
         cx, cy = (i % 4) * passo, y0 - 13 - (i // 4) * 13
         d.add(Rect(cx, cy + 1, 7, 7, fillColor=colors.HexColor("#" + colori.get(s[chiave], "94A3B8")), strokeColor=None, rx=1.5, ry=1.5))
         d.add(String(cx + 11, cy + 1.5, f"{s['etichetta']} {s['n']}"[:42], fontName="Helvetica", fontSize=7.5, fillColor=colors.HexColor("#334155")))
+    return d
+
+
+def _barre_orizzontali(voci, larghezza, passo=14):
+    """Classifica: etichetta a sinistra, barra proporzionale e numero (prima voce in alto)."""
+    from reportlab.graphics.shapes import Drawing, Rect, String
+    from reportlab.lib import colors
+
+    massimo = max(n for _e, n, _c in voci) or 1
+    colonna = min(170, larghezza * 0.3)
+    d = Drawing(larghezza, passo * len(voci) + 2)
+    for i, (etichetta, n, colore) in enumerate(voci):
+        y = passo * (len(voci) - 1 - i) + 2
+        d.add(String(0, y + 2, str(etichetta)[:34], fontName="Helvetica", fontSize=7.5, fillColor=colors.HexColor("#334155")))
+        w = max(2, n / massimo * (larghezza - colonna - 40))
+        d.add(Rect(colonna, y, w, passo - 5, fillColor=colors.HexColor("#" + (colore or "2563EB")), strokeColor=None, rx=2, ry=2))
+        d.add(String(colonna + w + 4, y + 2, str(n), fontName="Helvetica-Bold", fontSize=7.5, fillColor=colors.HexColor("#334155")))
     return d
 
 
@@ -421,6 +481,16 @@ def pdf(r: dict) -> bytes:
                                    + [_barra(g["per_tipo"], larghezza - 8, COLORI_CLASSE)]))
     if g.get("stati"):
         storia.append(KeepTogether(section_heading("Come stanno", theme, styles) + [_barra(g["stati"], larghezza - 8, COLORI_STATO, chiave="chiave")]))
+    for b in g.get("barre", []):
+        voci = [(e, n, c) for e, n, c in b["voci"] if n]
+        if not voci:
+            continue
+        if all(c for _e, _n, c in voci):  # parti di un tutto (es. consentiti/negati): una barra composta
+            segmenti = [{"etichetta": e, "n": n, "classe": c} for e, n, c in voci]
+            grafico = _barra(segmenti, larghezza - 8, {c: c for _e, _n, c in voci})
+        else:  # classifica: una barra per voce
+            grafico = _barre_orizzontali(voci, larghezza - 8)
+        storia.append(KeepTogether(section_heading(b["titolo"], theme, styles) + [grafico]))
     for v in g.get("vlan", []):
         storia.append(KeepTogether([_p(f"{v['etichetta']} · {v['n']} collegati", styles["label"]), _barra(v["segmenti"], larghezza - 8, COLORI_CLASSE, altezza=10), Spacer(1, 2 * mm)]))
     from reportlab.lib.styles import ParagraphStyle
@@ -445,13 +515,12 @@ def pdf(r: dict) -> bytes:
 
 
 def nome_file(r: dict, formato: str) -> str:
-    return f"rete-{r['pagina']}-{timezone.localtime(r['generato']).strftime('%Y%m%d-%H%M')}.{formato}"
+    return f"{r.get('prefisso_file', 'rete')}-{r['pagina']}-{timezone.localtime(r['generato']).strftime('%Y%m%d-%H%M')}.{formato}"
 
 
 # --- Rete nella scheda asset (PDF ed Excel della scheda) ------------------------------------------
 
 MAX_MAC_ASSET = 5
-GIORNI_BREVI = ("lun", "mar", "mer", "gio", "ven", "sab", "dom")
 
 
 def rete_di_asset(asset, ora=None) -> dict:

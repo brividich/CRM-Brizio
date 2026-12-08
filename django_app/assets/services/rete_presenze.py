@@ -402,6 +402,78 @@ def _scrivi_storico(per_mac: dict, ora) -> None:
     limite = giorno - timedelta(days=GIORNI_STORICO)
     MacPresenzaGiorno.objects.filter(giorno__lt=limite).delete()
     LetturaRete.objects.filter(quando__lt=ora - timedelta(days=GIORNI_STORICO)).delete()
+    riassumi_giorno(giorno)
+    riassumi_mancanti(giorno)
+
+
+GIORNI_RIASSUNTO = 400  # riassunto giornaliero: 13 mesi, per i report mensili e annuali
+
+
+def _limiti_giorno(giorno):
+    from datetime import datetime, time
+
+    inizio = timezone.make_aware(datetime.combine(giorno, time.min))
+    return inizio, inizio + timedelta(days=1)
+
+
+def riassumi_giorno(giorno):
+    """Scrive (o aggiorna) il riassunto del giorno da letture, presenze e spostamenti già salvati."""
+    from django.db.models import Avg, Count, Max, Min
+
+    from assets.models import LetturaRete, MacPresenzaGiorno, ReteGiorno, SpostamentoRete
+
+    inizio, fine = _limiti_giorno(giorno)
+    letture = LetturaRete.objects.filter(quando__gte=inizio, quando__lt=fine)
+    agg = letture.aggregate(n=Count("id"), cmax=Max("collegati"), cmed=Avg("collegati"),
+                            smax=Max("sconosciuti"), swmin=Min("switch_letti"), swtot=Max("switch_totali"))
+    if not agg["n"]:
+        return None
+    riga, _ = ReteGiorno.objects.update_or_create(giorno=giorno, defaults={
+        "letture": agg["n"], "collegati_max": agg["cmax"] or 0, "collegati_medi": round(agg["cmed"] or 0),
+        "sconosciuti_max": agg["smax"] or 0, "switch_letti_min": agg["swmin"] or 0, "switch_totali": agg["swtot"] or 0,
+        "dispositivi": MacPresenzaGiorno.objects.filter(giorno=giorno).count(),
+        "spostamenti": SpostamentoRete.objects.filter(confermato_il__gte=inizio, confermato_il__lt=fine).count(),
+    })
+    return riga
+
+
+def riassumi_mancanti(oggi) -> int:
+    """Riassume i giorni passati che hanno letture ma non ancora il riassunto (primo avvio, letture saltate); pulizia oltre 13 mesi."""
+    from assets.models import LetturaRete, ReteGiorno
+
+    ReteGiorno.objects.filter(giorno__lt=oggi - timedelta(days=GIORNI_RIASSUNTO)).delete()
+    fatti = set(ReteGiorno.objects.filter(giorno__gte=oggi - timedelta(days=GIORNI_STORICO)).values_list("giorno", flat=True))
+    con_letture = {timezone.localtime(q).date() for q in LetturaRete.objects.values_list("quando", flat=True)}
+    mancanti = sorted(g for g in con_letture if g < oggi and g not in fatti)
+    for g in mancanti:
+        riassumi_giorno(g)
+    return len(mancanti)
+
+
+def storico_lungo(ora=None) -> dict:
+    """Ultimi 30 giorni (una riga al giorno) e ultimi 12 mesi (una riga al mese) dal riassunto giornaliero."""
+    from collections import OrderedDict
+
+    from assets.models import ReteGiorno
+
+    oggi = timezone.localtime(ora or timezone.now()).date()
+    giorni = list(ReteGiorno.objects.filter(giorno__gt=oggi - timedelta(days=30)).order_by("giorno"))
+    anno, mese = divmod(oggi.year * 12 + oggi.month - 1 - 11, 12)  # mese in corso + gli 11 precedenti
+    primo_mese = oggi.replace(year=anno, month=mese + 1, day=1)
+    mesi = OrderedDict()
+    for r in ReteGiorno.objects.filter(giorno__gte=primo_mese).order_by("giorno"):
+        m = mesi.setdefault((r.giorno.year, r.giorno.month), {"anno": r.giorno.year, "mese": r.giorno.month, "giorni": 0,
+                                                             "collegati_max": 0, "somma_medi": 0, "sconosciuti_max": 0,
+                                                             "dispositivi_max": 0, "spostamenti": 0})
+        m["giorni"] += 1
+        m["collegati_max"] = max(m["collegati_max"], r.collegati_max)
+        m["somma_medi"] += r.collegati_medi
+        m["sconosciuti_max"] = max(m["sconosciuti_max"], r.sconosciuti_max)
+        m["dispositivi_max"] = max(m["dispositivi_max"], r.dispositivi)
+        m["spostamenti"] += r.spostamenti
+    for m in mesi.values():
+        m["collegati_medi"] = round(m.pop("somma_medi") / m["giorni"]) if m["giorni"] else 0
+    return {"giorni": giorni, "mesi": list(mesi.values())}
 
 
 def storico_dispositivo(mac: str, ora=None) -> dict:
@@ -1068,8 +1140,11 @@ def rete_asset(asset, *, presenza: bool = True, ora=None) -> dict | None:
             "storico": s["storico"] if presenza else None,
         })
     spostamenti = list(SpostamentoRete.objects.filter(Q(asset=asset) | Q(mac__in=macs)).order_by("-confermato_il")[:8])
+    from .storico_asset import dismissione
+
+    dism = dismissione(asset) if any(x["d"].get("in_rete") for x in dispositivi) else None
     return {"dispositivi": dispositivi, "proposte": proposte, "spostamenti": spostamenti, "vlan_dichiarate": vlan_dichiarate,
-            "sorveglianza": sorv, "presenza": presenza}
+            "sorveglianza": sorv, "presenza": presenza, "dismissione": dism}
 
 
 # --- Porta dichiarata nei punti rete ↔ porta vista dagli switch -------------------------------------

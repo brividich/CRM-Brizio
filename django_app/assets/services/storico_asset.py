@@ -263,3 +263,34 @@ def applica_retention(ora=None) -> int:
               .annotate(ultimo=Max("id")).order_by().values_list("ultimo", flat=True))
     eliminate, _ = AssetFieldHistory.objects.filter(cambiato_il__lt=limite).exclude(id__in=ultime).delete()
     return eliminate
+
+
+def dismissione(asset) -> dict | None:
+    """Quando e come è stato dismesso un asset, senza campi nuovi: dallo storico dello stato o, per i PC,
+    dal «Destino di un PC dismesso» del SOC (ciclo di vita). ``None`` se l'asset non è dismesso.
+
+    Ritorna ``{"il": datetime|date|None, "fonte": testo, "dettaglio": testo}``: ``il`` è None per un asset
+    dismesso prima che lo storico esistesse e senza pratica SOC.
+    """
+    from assets.models import Asset, AssetFieldHistory
+
+    if asset.status != Asset.STATUS_RETIRED:
+        return None
+    riga = (AssetFieldHistory.objects.filter(asset=asset, campo="status", valore_dopo=Asset.STATUS_RETIRED)
+            .order_by("-cambiato_il").first())
+    try:
+        from security.models import DestinoPc
+
+        destino = DestinoPc.objects.filter(asset=asset).order_by("-creato_il").first()
+    except Exception:  # noqa: BLE001 - SOC non installato
+        destino = None
+    if destino and (not riga or (destino.chiuso_il or destino.creato_il) <= riga.cambiato_il):
+        dettaglio = destino.get_stato_display()
+        if destino.smaltito_il:
+            dettaglio = f"smaltito il {destino.smaltito_il:%d/%m/%Y}"
+        elif destino.cancellato_il:
+            dettaglio = f"dati cancellati il {destino.cancellato_il:%d/%m/%Y}"
+        return {"il": destino.chiuso_il or destino.creato_il, "fonte": "Ciclo di vita SOC", "dettaglio": dettaglio}
+    if riga:
+        return {"il": riga.cambiato_il, "fonte": riga.get_fonte_display(), "dettaglio": riga.autore_display or ""}
+    return {"il": None, "fonte": "", "dettaglio": "data non registrata"}
