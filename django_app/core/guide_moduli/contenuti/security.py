@@ -111,6 +111,13 @@ GUIDA = {
                     "del SOC, cifratura e chiave BitLocker fotografate e checklist di contenimento; nelle dismissioni il fornitore con contratto "
                     "valido, «Ho verificato» di una seconda persona per cancellazione e smaltimento e il formulario RAEE cercato in RENTRI; nella "
                     "dotazione minima LAPS e Windows aggiornato; telefoni e tablet di Intune con cifratura, conformità e asset.",
+                    "Dispositivi › Ciclo di vita, secondo giro ISO 27001: «Consegne» con il verbale di consegna e la presa visione del regolamento "
+                    "sull'uso degli strumenti informatici (titolo nelle impostazioni del SOC); «Non conformi in Intune» con la data da cui lo sono "
+                    "(alert dopo 7 giorni); nella dotazione minima «Dati dell'utente su OneDrive» (file presenti e attività negli ultimi 14 giorni) "
+                    "e «Nessun amministratore locale fuori elenco» (eventi 4732/4733 dei PC letti dal Registro accessi, ammessi nelle impostazioni); "
+                    "riquadro «Chiavette e dischi esterni» con il criterio scelto, le chiavette cifrate in Entra, i blocchi di Endpoint Security e "
+                    "il solo numero dei PC che hanno visto una chiavetta; «Conservazione»: le registrazioni chiuse si eliminano dopo 12 mesi con i "
+                    "file allegati (restano le pratiche aperte, l'ultimo riesame e i pacchetti ISO). Controlli ISO 5.10, 7.10 e 8.2.",
                     "Dispositivi › Ciclo di vita: dismissioni aperte con la checklist (Intune, Entra, account computer AD ed EPDR si spuntano da soli; "
                     "cancellazione dei dati, riuso e smaltimento RAEE con formulario si registrano; «Allega» aggiunge certificato di cancellazione, "
                     "formulario RAEE, verbale o foto con l'impronta SHA-256, anche a dismissione chiusa), PC riassegnati da reinizializzare, PC senza "

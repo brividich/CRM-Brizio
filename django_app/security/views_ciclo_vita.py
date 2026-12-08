@@ -7,7 +7,7 @@ registro, può modificarlo. Ogni azione resta nell'audit del portale (azioni ``s
 from __future__ import annotations
 
 import logging
-from datetime import date
+from datetime import date, timedelta
 
 from django.contrib import messages
 from django.shortcuts import redirect, render
@@ -62,7 +62,7 @@ def _post(request):
     utente = request.user.get_username()
     if azione == "allega":
         _allega(request, utente)
-    elif azione in ("restituzione", "perso", "perso_spunta", "perso_chiudi", "riesame"):
+    elif azione in ("restituzione", "consegna", "perso", "perso_spunta", "perso_chiudi", "riesame"):
         _post_iso(request, azione, utente)
     elif azione.startswith("destino_"):
         d = DestinoPc.objects.filter(pk=request.POST.get("id") or 0).select_related("asset", "sostituzione").first() \
@@ -200,6 +200,21 @@ def _post_iso(request, azione: str, utente: str) -> None:
                 condizioni=request.POST.get("condizioni", ""), poi=request.POST.get("poi", ""), utente=utente)
             _audit(request, "soc_ciclo_vita_restituzione", {"asset": a.asset_tag, "persona": r.persona, "data": str(quando), "poi": r.poi}, oggetto=r)
             messages.success(request, f"#{a.asset_tag}: riconsegna registrata. Scarica il verbale da firmare dalla sezione Restituzioni.")
+        elif azione == "consegna":
+            from core.legacy_models import AnagraficaDipendente
+
+            a = _asset(request)
+            if not _puo_assegnare_asset(request, a):
+                raise ValueError("Asset non trovato o senza il permesso di modificarlo.")
+            pid = str(request.POST.get("persona_id", ""))
+            persona = AnagraficaDipendente.objects.filter(pk=int(pid)).first() if pid.isdigit() else None
+            quando = _data_opzionale(request.POST.get("data")) or timezone.localdate()
+            c = iso.registra_consegna(a, persona=persona, consegnato_il=quando, consegnato_da=request.POST.get("consegnato_da", ""),
+                                      accessori=request.POST.get("accessori", ""), presa_visione=request.POST.get("presa_visione") == "1",
+                                      utente=utente)
+            _audit(request, "soc_ciclo_vita_consegna", {"asset": a.asset_tag, "persona": c.persona, "data": str(quando),
+                                                        "regolamento": c.regolamento}, oggetto=c)
+            messages.success(request, f"#{a.asset_tag}: consegna a {c.persona} registrata. Scarica il verbale da firmare dalla sezione Consegne.")
         elif azione == "perso":
             a = _asset(request)
             if not _puo_assegnare_asset(request, a):
@@ -233,10 +248,10 @@ def _post_iso(request, azione: str, utente: str) -> None:
 
 
 def _verbale(request):
-    """PDF del verbale di riconsegna (``?verbale=restituzione&id=``) o del riesame (``?verbale=riesame&id=``)."""
+    """PDF del verbale di riconsegna (``?verbale=restituzione&id=``), di consegna (``consegna``) o del riesame (``riesame``)."""
     from django.http import Http404, HttpResponse
 
-    from .models import RestituzionePc, RiesameInventario
+    from .models import ConsegnaPc, RestituzionePc, RiesameInventario
     from .services import ciclo_vita_iso as iso
 
     tipo, pk = request.GET.get("verbale"), str(request.GET.get("id", ""))
@@ -246,6 +261,10 @@ def _verbale(request):
         r = RestituzionePc.objects.select_related("asset").filter(pk=int(pk)).first()
         contenuto = iso.verbale_restituzione_pdf(r) if r else None
         nome = f"verbale_riconsegna_{r.restituito_il:%Y%m%d}_{r.pk}" if r else ""
+    elif tipo == "consegna":
+        r = ConsegnaPc.objects.select_related("asset").filter(pk=int(pk)).first()
+        contenuto = iso.verbale_consegna_pdf(r) if r else None
+        nome = f"verbale_consegna_{r.consegnato_il:%Y%m%d}_{r.pk}" if r else ""
     elif tipo == "riesame":
         r = RiesameInventario.objects.filter(pk=int(pk)).first()
         contenuto = iso.verbale_riesame_pdf(r) if r else None
@@ -335,6 +354,33 @@ def _registro(request):
                               sheet_title="Registro", title=titolo, subtitle=sotto)
 
 
+def _contesto_consegne(q: dict, can_manage: bool) -> dict:
+    """Persone e dispositivi per la finestra «Consegna» (solo a chi può registrare)."""
+    if not can_manage:
+        return {"persone": [], "asset_consegnabili": [], "regolamento": ""}
+    from assets.models import Asset
+    from core.legacy_models import AnagraficaDipendente
+
+    from .services import ciclo_vita_iso as iso
+
+    usciti = set(iso.cessati())
+    persone, per_nome = [], {}
+    for p in AnagraficaDipendente.objects.exclude(pk__in=usciti).only("id", "nome", "cognome"):
+        nome, cognome = (p.nome or "").strip().title(), (p.cognome or "").strip().title()
+        if not (nome or cognome):
+            continue
+        persone.append((p.pk, f"{cognome} {nome}".strip()))
+        for chiave in {iso._norm_nome(f"{nome} {cognome}"), iso._norm_nome(f"{cognome} {nome}")}:
+            per_nome.setdefault(chiave, []).append(p.pk)
+    persone.sort(key=lambda x: x[1].casefold())
+    for a in q.get("consegne_mancanti", []):
+        trovati = per_nome.get(iso._norm_nome(a.assignment_to), [])
+        a.persona_id = trovati[0] if len(set(trovati)) == 1 else ""
+    return {"persone": persone, "regolamento": iso.regolamento(),
+            "asset_consegnabili": list(Asset.objects.filter(status__in=(Asset.STATUS_IN_USE, Asset.STATUS_IN_STOCK),
+                                                            asset_type__in=svc._tipi_pc()).order_by("name").only("id", "asset_tag", "name"))}
+
+
 def pc_ciclo_vita(request):
     if not can_view_security_center(request.user):
         return _denied(request)
@@ -359,8 +405,11 @@ def pc_ciclo_vita(request):
     from .models import AllegatoDestino, DestinoPc, PcPerso, RestituzionePc, RiesameInventario
     from .services import ciclo_vita_iso as iso
 
+    from .services import soc_settings
+
     q = svc.quadro()
     conteggi = iso.fotografia(q)[0]
+    giorni_nc = int(soc_settings.value("ciclo_vita.non_conforme_giorni") or 7)
     return render(request, "security/pc_ciclo_vita.html", {
         **q, "can_manage": can_manage, "n_senza_asset": len(q["senza_asset"]["intune"]) + len(q["senza_asset"]["watchguard"]) + len(q["senza_asset"]["soc"]), "metodi": DestinoPc.METODI, "oggi": timezone.localdate(),
         "intune_fermo_giorni": 30, "intune_fermo_lungo": svc.INTUNE_FERMO_LUNGO_GIORNI, "ad_inattivo_giorni": svc.AD_INATTIVO_GIORNI, "entra_inattivo_giorni": svc.INATTIVO_ENTRA_GIORNI,
@@ -371,5 +420,7 @@ def pc_ciclo_vita(request):
         "asset_in_uso": list(Asset.objects.filter(status=Asset.STATUS_IN_USE, asset_type__in=svc._tipi_pc())
                              .exclude(pk__in=PcPerso.objects.filter(chiuso_il__isnull=True).exclude(asset_id=None).values("asset_id"))
                              .order_by("name").only("id", "asset_tag", "name")),
+        **_contesto_consegne(q, can_manage),
+        "non_conforme_giorni": giorni_nc, "soglia_non_conforme": timezone.now() - timedelta(days=giorni_nc), "now_dt": timezone.now(),
         "stati_apertura": [(DestinoPc.IN_ATTESA, "In CED in attesa di cancellazione"), (DestinoPc.RIUSO, "Da riassegnare previa reinizializzazione")],
     })

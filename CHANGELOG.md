@@ -9,6 +9,17 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC › Ciclo di vita dei dispositivi: secondo giro ISO 27001
+
+- Consegne con presa visione del regolamento e verbale PDF (A.5.10, A.6.2): modello `ConsegnaPc`, sezione «Consegne» con finestra centrale, righe nel registro Excel/PDF.
+- Conformità Intune con la data di inizio (`DispositivoIntune.non_conforme_dal`, migrazione assets 0184) e alert dopo N giorni (A.8.1).
+- Amministratori locali fuori elenco dagli eventi 4732/4733 del Registro accessi (A.8.2), con elenco degli ammessi nelle impostazioni.
+- Chiavette e dischi esterni (A.7.10): criterio dichiarato, chiavette cifrate in Entra, blocchi di Endpoint Security, solo il numero dei PC con eventi USB (dati riservati).
+- Dati dell'utente su OneDrive nella dotazione minima (A.8.13): `UtenteM365.onedrive_attivita_il` (migrazione security 0058).
+- Conservazione delle registrazioni chiuse: 12 mesi, poi eliminazione automatica con i file allegati (restano pratiche aperte, ultimo riesame, pacchetti ISO).
+- Controlli ISO 5.10, 7.10, 8.2 e nuovi indicatori nell'Allegato D del pacchetto mensile.
+- File: `security/models.py`, `security/migrations/0058_pc_iso27001_consegne.py`, `assets/models.py`, `assets/migrations/0184_intune_non_conforme_dal.py`, `assets/services/intune.py`, `security/services/ciclo_vita_iso.py`, `security/services/ciclo_vita_pc.py`, `security/services/persone_m365.py`, `security/services/iso27001.py`, `security/services/iso_pacchetto.py`, `security/services/soc_settings.py`, `security/views_ciclo_vita.py`, `security/templates/security/pc_ciclo_vita.html`, `security/static/security/ciclo-vita.css`, `core/audit_policy.py`, `core/audit_policy_classe_a.py`, guida 15, Centro guide, `docs/moduli/security.md`, `hub_tools/schema_db.py`, test `security/tests/test_pc_iso27001_2.py`.
+
 ## 1.31.0 - 2026-12-07
 
 ### Release: versione 1.31.0

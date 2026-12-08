@@ -12,10 +12,13 @@
   <div class="sec-chip-row" aria-label="Sezioni">
     <a class="sec-chip{% if not riesame.scaduto %} is-empty{% endif %}" href="#riesame">Riesame {% if riesame.scaduto %}<strong>da fare</strong>{% else %}entro il {{ riesame.entro|date:"d/m" }}{% endif %}</a>
     <a class="sec-chip{% if not restituzioni %} is-empty{% endif %}" href="#restituzioni">Restituzioni da fare <strong>{{ restituzioni|length }}</strong></a>
+    <a class="sec-chip{% if not consegne_mancanti %} is-empty{% endif %}" href="#consegne">Senza verbale di consegna <strong>{{ consegne_mancanti|length }}</strong></a>
     <a class="sec-chip{% if not persi %} is-empty{% endif %}" href="#persi">Smarriti o rubati <strong>{{ persi|length }}</strong></a>
     <a class="sec-chip{% if not destini %} is-empty{% endif %}" href="#dismissioni">Dismissioni aperte <strong>{{ destini|length }}</strong></a>
     <a class="sec-chip{% if not da_reinizializzare %} is-empty{% endif %}" href="#reinizializzare">Da reinizializzare <strong>{{ da_reinizializzare|length }}</strong></a>
     <a class="sec-chip{% if not dotazione %} is-empty{% endif %}" href="#dotazione">Senza dotazione minima <strong>{{ dotazione|length }}</strong></a>
+    <a class="sec-chip{% if not non_conformi %} is-empty{% endif %}" href="#non-conformi">Non conformi in Intune <strong>{{ non_conformi|length }}</strong></a>
+    <a class="sec-chip{% if not admin_extra and not usb.violazione %} is-empty{% endif %}" href="#privilegi">Admin locali e chiavette <strong>{{ admin_extra|length }}</strong></a>
     <a class="sec-chip{% if not assegna %} is-empty{% endif %}" href="#assegnatari">Senza assegnatario <strong>{{ assegna|length }}</strong></a>
     <a class="sec-chip{% if not piu_pc %} is-empty{% endif %}" href="#piu-pc">Persone con più PC <strong>{{ piu_pc|length }}</strong></a>
     <a class="sec-chip{% if not intune_fermi %} is-empty{% endif %}" href="#intune-fermi">Intune fermi <strong>{{ intune_fermi|length }}</strong></a>
@@ -100,6 +103,56 @@
     <details style="margin-top:8px"><summary class="sec-small">Ultime {{ restituzioni_fatte|length }} riconsegne</summary>
       <table class="sec-table cv-mini"><thead><tr><th>Data</th><th>Dispositivo</th><th>Da</th><th>Ricevuto da</th><th>Poi</th><th></th></tr></thead><tbody>
       {% for r in restituzioni_fatte %}<tr><td>{{ r.restituito_il|date:"d/m/Y" }}</td><td>{{ r.descrizione }}</td><td>{{ r.persona }}</td><td>{{ r.ricevuto_da }}</td><td>{{ r.get_poi_display }}</td><td><a class="sec-button sec-small" href="?verbale=restituzione&id={{ r.pk }}">Verbale PDF</a></td></tr>{% endfor %}
+      </tbody></table></details>
+  {% endif %}
+</section>
+
+<section class="sec-panel" id="consegne" style="margin-top:12px">
+  <div class="sec-section-head"><h2>Consegne</h2><span class="sec-small sec-muted">ISO 27001 A.5.10 e A.6.2: chi riceve un dispositivo firma il verbale con la presa visione del «{{ regolamento|default:"regolamento sull'uso degli strumenti informatici" }}» e gli impegni d'uso. Qui i PC in uso assegnati a una persona senza il verbale a suo nome.</span></div>
+  {% if consegne_mancanti %}
+  <div class="sec-table-wrap cv-scroll"><table class="sec-table"><thead><tr><th>Dispositivo</th><th>Assegnato a</th><th>{% if can_manage %}Consegna{% endif %}</th></tr></thead><tbody>
+  {% for a in consegne_mancanti %}
+    <tr><td><a href="{% url 'assets:asset_view' a.pk %}">#{{ a.asset_tag }} {{ a.name }}</a></td><td>{{ a.assignment_to }}</td>
+      <td>{% if can_manage %}<button type="button" class="sec-button sec-small" data-cv-dialog="cv-cons-dialog" data-cv-asset_id="{{ a.pk }}" data-cv-persona_id="{{ a.persona_id }}" data-cv-cosa="#{{ a.asset_tag }} {{ a.name }}">Registra la consegna</button>{% endif %}</td></tr>
+  {% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="sec-empty">Ogni PC assegnato ha il verbale di consegna.</p>{% endif %}
+  {% if can_manage %}
+  <button type="button" class="sec-button sec-small" style="margin-top:8px" data-cv-dialog="cv-cons-dialog" data-cv-cosa="Nuova consegna" data-cv-asset_id="" data-cv-persona_id="">Consegna un dispositivo</button>
+  <dialog id="cv-cons-dialog" class="pcs pcs-dialog pcs-sd" aria-labelledby="cv-cons-dialog-t">
+    <form method="post">{% csrf_token %}<input type="hidden" name="azione" value="consegna">
+      <div class="pcs-dialog-head pcs-sd-head">
+        <div><span class="pcs-sd-kicker">Consegna di un dispositivo · ISO 27001 A.5.10</span>
+          <h2 id="cv-cons-dialog-t"><span class="pcs-mono" data-cv-testo="cosa"></span></h2></div>
+        <button type="button" class="pcs-dialog-x" data-pcs-dialog-chiudi aria-label="Chiudi">✕</button></div>
+      <div class="pcs-dialog-body pcs-sd-body">
+        <section class="pcs-sd-step"><h3><em>1</em>Cosa e a chi</h3>
+          <label class="pcs-sd-campo"><span>Dispositivo</span><select name="asset_id" required><option value="">Scegli…</option>{% for a in asset_consegnabili %}<option value="{{ a.pk }}">#{{ a.asset_tag }} {{ a.name }}</option>{% endfor %}</select></label>
+          <label class="pcs-sd-campo"><span>Consegnato a</span><select name="persona_id" required><option value="">Scegli la persona…</option>{% for pid, nome in persone %}<option value="{{ pid }}">{{ nome }}</option>{% endfor %}</select></label>
+        </section>
+        <section class="pcs-sd-step"><h3><em>2</em>Consegna</h3>
+          <div class="pcs-sd-row">
+            <label class="pcs-sd-campo"><span>Consegnato il</span><input type="date" name="data" max="{{ oggi|date:'Y-m-d' }}" value="{{ oggi|date:'Y-m-d' }}" required></label>
+            <label class="pcs-sd-campo"><span>Consegnato da</span><input type="text" name="consegnato_da" maxlength="150" value="{{ request.user.get_full_name|default:request.user.get_username }}" required></label>
+          </div>
+          <label class="pcs-sd-campo"><span>Stato e accessori consegnati</span><input type="text" name="accessori" class="cv-largo" maxlength="500" placeholder="es. nuovo, con alimentatore, borsa e mouse"></label>
+        </section>
+        <section class="pcs-sd-step"><h3><em>3</em>Presa visione</h3>
+          <label class="cv-spunta"><input type="checkbox" name="presa_visione" value="1" required><span>La persona ha letto e accettato il <strong>{{ regolamento }}</strong> e firma il verbale con gli impegni d'uso.</span></label>
+        </section>
+        <p class="pcs-note">L'asset passa «in uso» con questa persona come assegnatario. Dalle «Ultime consegne» si scarica il verbale PDF da firmare.</p>
+      </div>
+      <div class="pcs-dialog-foot pcs-sd-foot">
+        <button type="button" class="pcs-btn pcs-btn-ghost" data-pcs-dialog-chiudi>Annulla</button>
+        <button type="submit" class="pcs-btn pcs-btn-primary">Registra la consegna</button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
+  {% if consegne %}
+    <details style="margin-top:8px"><summary class="sec-small">Ultime consegne ({{ consegne|length }})</summary>
+      <table class="sec-table cv-mini"><thead><tr><th>Data</th><th>Dispositivo</th><th>A</th><th>Da</th><th>Regolamento</th><th></th></tr></thead><tbody>
+      {% for c in consegne %}<tr><td>{{ c.consegnato_il|date:"d/m/Y" }}</td><td>{{ c.descrizione }}</td><td>{{ c.persona }}</td><td>{{ c.consegnato_da }}</td><td class="sec-small sec-muted">{{ c.regolamento }}</td><td><a class="sec-button sec-small" href="?verbale=consegna&id={{ c.pk }}">Verbale PDF</a></td></tr>{% endfor %}
       </tbody></table></details>
   {% endif %}
 </section>
@@ -250,6 +303,35 @@
   {% endfor %}
   </tbody></table></div>
   {% else %}<p class="sec-empty">Tutti i PC hanno la dotazione minima.</p>{% endif %}
+</section>
+
+<section class="sec-panel" id="non-conformi" style="margin-top:12px">
+  <div class="sec-section-head"><h2>Non conformi in Intune</h2><span class="sec-small sec-muted">ISO 27001 A.8.1: dispositivi che non rispettano i criteri di conformità di Intune, con la data da cui lo sono. L'alert parte dopo {{ non_conforme_giorni }} giorni.</span></div>
+  {% if non_conformi %}
+  <div class="sec-table-wrap"><table class="sec-table"><thead><tr><th>Dispositivo</th><th>Utente</th><th>Sistema</th><th>Non conforme dal</th></tr></thead><tbody>
+  {% for d in non_conformi %}<tr><td>{{ d.nome }}</td><td>{{ d.utente_nome|default:"—" }}</td><td class="sec-small sec-muted">{{ d.sistema }} {{ d.versione_sistema }}</td><td>{{ d.non_conforme_dal|date:"d/m/Y" }} <span class="sec-badge {% if d.non_conforme_dal < soglia_non_conforme %}high{% else %}warning{% endif %}">{{ d.non_conforme_dal|timesince:now_dt|cut:"," }}</span></td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="sec-empty">Nessun dispositivo non conforme.</p>{% endif %}
+</section>
+
+<section class="sec-panel" id="privilegi" style="margin-top:12px">
+  <div class="sec-section-head"><h2>Amministratori locali, chiavette e conservazione</h2></div>
+  <div class="cv-tre">
+    <article class="cv-scheda{% if admin_extra %} is-ko{% endif %}"><h3>Amministratori locali <span class="sec-small sec-muted">A.8.2</span></h3>
+      {% if not postazioni_lette %}<p class="sec-small">Il Registro accessi non legge gli eventi dei PC: accendi la fonte «Tutti i PC del dominio» per vedere chi viene aggiunto al gruppo Administrators.</p>
+      {% elif admin_extra %}<ul class="cv-elenco">{% for x in admin_extra %}<li><a href="{{ x.r.url }}">{{ x.r.nome }}</a> <span class="sec-small">{{ x.voce.testo }}</span></li>{% endfor %}</ul>
+      {% else %}<p class="sec-small">Nessun account aggiunto fuori elenco sui {{ postazioni_lette }} PC letti.</p>{% endif %}
+      <p class="sec-small sec-muted">Eventi 4732/4733 degli ultimi 12 mesi. Gli ammessi (es. l'account LAPS, il gruppo IT) si scrivono nelle impostazioni del SOC.</p></article>
+    <article class="cv-scheda{% if usb.violazione or usb.criterio == 'non_deciso' %} is-ko{% endif %}"><h3>Chiavette e dischi esterni <span class="sec-small sec-muted">A.7.10</span></h3>
+      <p class="sec-small">Criterio: <strong>{{ usb.criterio_testo }}</strong></p>
+      <p class="sec-small">{% if usb.pc_con_usb is None %}Il Registro accessi non raccoglie gli eventi USB.{% else %}PC che hanno visto una chiavetta negli ultimi {{ usb.giorni }} giorni: <strong>{{ usb.pc_con_usb }}</strong>{% endif %} · chiavette cifrate con la chiave in Entra: <strong>{{ usb.chiavette_cifrate }}</strong></p>
+      <p class="sec-small">Bloccate da WatchGuard Endpoint Security negli ultimi {{ usb.giorni }} giorni: <strong>{{ usb.blocchi }}</strong> su <strong>{{ usb.pc_con_blocchi }}</strong> PC <span class="sec-muted">(elenco per PC in Dispositivi › «Dispositivi bloccati dalla policy»)</span></p>
+      <p class="sec-small sec-muted">Solo il numero: quali PC e chi si vedono soltanto in un'indagine del Registro accessi (dati riservati, art. 4 L. 300/1970).</p></article>
+    <article class="cv-scheda"><h3>Conservazione <span class="sec-small sec-muted">{{ conservazione.mesi }} mesi</span></h3>
+      <p class="sec-small">Le registrazioni chiuse prima del <strong>{{ conservazione.limite|date:"d/m/Y" }}</strong> si eliminano da sole, con i file allegati.</p>
+      <p class="sec-small">{% if conservazione.totale %}Al prossimo giro: {{ conservazione.testo }}.{% else %}Niente da eliminare al prossimo giro.{% endif %}</p>
+      <p class="sec-small sec-muted">Restano sempre le pratiche aperte, l'ultimo riesame e i pacchetti ISO mensili già emessi.</p></article>
+  </div>
 </section>
 
 <section class="sec-panel" id="assegnatari" style="margin-top:12px">

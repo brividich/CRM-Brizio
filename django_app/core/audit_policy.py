@@ -169,7 +169,7 @@ IGNORED_FIELDS: dict[str, frozenset[str]] = {
     "registro_log.accountad": frozenset({"visto_il", "ultimo_accesso"}),
     # Account e gruppi Microsoft 365 (security.services.persone_m365): riletti ogni mattina da Graph.
     # Tipo, responsabile, etichette, note e abbinamento scelti dal SOC restano in audit.
-    "security.utentem365": frozenset({"visto_il", "ultimo_accesso", "mfa_metodi", "licenze", "alias_mail"}),
+    "security.utentem365": frozenset({"visto_il", "ultimo_accesso", "mfa_metodi", "licenze", "alias_mail", "onedrive_attivita_il"}),
     "security.gruppom365": frozenset({"visto_il", "membri_n", "esterni_n", "proprietari", "alias_mail"}),
     # Registro identità (security.services.identita): presenza e ultimo accesso riletti a ogni giro;
     # titolare, stato e conferme restano in audit.

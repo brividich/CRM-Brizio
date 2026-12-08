@@ -692,6 +692,23 @@ def indicatori_ciclo_vita(dal=None, al=None) -> dict:
         out["smarriti_rubati_nel_periodo"] = PcPerso.objects.filter(segnalato_il__range=(da, a)).count()
     rs = cvi.stato_riesame()
     out["ultimo_riesame_inventario"] = timezone.localtime(rs["ultimo"].eseguito_il).strftime("%d/%m/%Y") if rs["ultimo"] else "mai"
+    out["non_conformi_intune"] = sum(1 for r in righe if r["intune"] is not None and str(r["intune"].conformita or "").lower() == "noncompliant")
+    out["onedrive_pct"] = quota("onedrive")[0]
+    out["pc_postazioni_lette"] = sum(1 for r in righe if r["key"] in ctx["postazioni"])
+    out["pc_admin_locali_extra"] = sum(1 for vv in voci.values() for v in vv if v["codice"] == "admin" and v["ok"] is False)
+    out["assegnati_senza_consegna"] = len(cvi.senza_consegna())
+    from security.models import ConsegnaPc
+
+    out["consegne_registrate"] = ConsegnaPc.objects.count()
+    if dal and al:
+        out["consegne_nel_periodo"] = ConsegnaPc.objects.filter(consegnato_il__range=(dal, al)).count()
+    usb = cvi.supporti_rimovibili()
+    out["usb_criterio"] = usb["criterio_testo"]
+    out["usb_criterio_codice"] = usb["criterio"]
+    out["pc_con_usb_30gg"] = usb["pc_con_usb"]
+    out["chiavette_cifrate_in_entra"] = usb["chiavette_cifrate"]
+    out["pc_con_blocchi_usb_30gg"] = usb["pc_con_blocchi"]
+    out["conservazione_mesi"] = cvi.mesi_conservazione()
     return out
 
 
@@ -726,7 +743,7 @@ def _v_5_11(dal, al):
     ritardo = [r for r in x if r["giorni"] > cvi.RESTITUZIONE_TOLLERANZA_GIORNI]
     numeri = {"da_restituire": len(x), "in_ritardo": len(ritardo)}
     if ritardo:
-        return _esito(NON_CONFORME, f"{_plurale(len(ritardo), 'dispositivo', 'dispositivi')} ancora assegnati a ex dipendenti da oltre "
+        return _esito(NON_CONFORME, f"{_plurale(len(ritardo), 'dispositivo ancora assegnato', 'dispositivi ancora assegnati')} a ex dipendenti da oltre "
                                     f"{cvi.RESTITUZIONE_TOLLERANZA_GIORNI} giorni.", numeri, ev,
                       ["Registrare la riconsegna con il verbale in Ciclo di vita › Restituzioni, o correggere l'assegnatario."])
     if x:
@@ -741,7 +758,7 @@ def _v_8_1(dal, al):
     if not k["dispositivi"]:
         return _non_disponibile("Nessun dispositivo letto da Intune o dal registro asset.", evidenze=ev)
     numeri = {x: k[x] for x in ("dispositivi", "dispositivi_mobili", "dotazione_completa_pct", "cifrati_pct", "chiave_bitlocker_pct",
-                                "laps_pct", "windows_aggiornato_pct", "smarriti_rubati_aperti")}
+                                "laps_pct", "windows_aggiornato_pct", "smarriti_rubati_aperti", "non_conformi_intune", "onedrive_pct")}
     pct = k["dotazione_completa_pct"] or 0
     frase = f"Dotazione minima completa sul {pct}% dei {k['dispositivi']} dispositivi"
     if k["cifrati_pct"] is not None:
@@ -752,6 +769,58 @@ def _v_8_1(dal, al):
         return _esito(NON_CONFORME, frase + ".", numeri, ev, ["Aprire Ciclo di vita › Dotazione minima e sistemare i dispositivi segnati ✕."])
     if pct < 100 or k["smarriti_rubati_aperti"]:
         return _esito(ATTENZIONE, frase + ".", numeri, ev)
+    return _esito(OK, frase + ".", numeri, ev)
+
+
+def _v_5_10(dal, al):
+    """Utilizzo accettabile: chi riceve un dispositivo firma il verbale con la presa visione del regolamento."""
+    ev = [_evidenza("Consegne dei dispositivi", "security:pc_ciclo_vita")]
+    k = indicatori_ciclo_vita(dal, al)
+    numeri = {x: k.get(x) for x in ("assegnati_senza_consegna", "consegne_registrate", "consegne_nel_periodo")}
+    if not k["consegne_registrate"] and k["assegnati_senza_consegna"]:
+        return _esito(NON_CONFORME, "Nessun verbale di consegna registrato: non c'è prova che chi usa i dispositivi abbia letto il regolamento.",
+                      numeri, ev, ["Registrare le consegne in Ciclo di vita › Consegne e far firmare il verbale."])
+    if k["assegnati_senza_consegna"]:
+        return _esito(ATTENZIONE, f"{_plurale(k['assegnati_senza_consegna'], 'dispositivo assegnato', 'dispositivi assegnati')} senza verbale di consegna.",
+                      numeri, ev, ["Completare i verbali dei dispositivi già in uso, partendo dai portatili."])
+    return _esito(OK, "Ogni dispositivo assegnato ha il verbale di consegna con la presa visione del regolamento.", numeri, ev)
+
+
+def _v_7_10(dal, al):
+    """Supporti di memorizzazione: criterio dichiarato sulle chiavette e rispetto (numero dei PC, mai quali)."""
+    ev = [_evidenza("Criterio sui supporti rimovibili", "security:soc_settings")]
+    k = indicatori_ciclo_vita(dal, al)
+    numeri = {"criterio": k["usb_criterio"], "pc_con_usb_30gg": k["pc_con_usb_30gg"], "chiavette_cifrate_in_entra": k["chiavette_cifrate_in_entra"],
+              "pc_con_blocchi_endpoint_security_30gg": k["pc_con_blocchi_usb_30gg"]}
+    if k["usb_criterio_codice"] == "non_deciso":
+        return _esito(NON_CONFORME, "Nessun criterio dichiarato su chiavette e dischi esterni.", numeri, ev,
+                      ["Scegliere il criterio in Impostazioni del SOC › Ciclo di vita dei PC e applicarlo con Intune."])
+    if k["usb_criterio_codice"] == "bloccate" and k["pc_con_usb_30gg"]:
+        return _esito(NON_CONFORME, f"Chiavette bloccate per criterio, ma {_plurale(k['pc_con_usb_30gg'], 'PC ne ha vista una', 'PC ne hanno vista una')} "
+                                    "negli ultimi 30 giorni.", numeri, ev,
+                      ["Verificare il criterio di Intune; per i dettagli aprire un'indagine nel Registro accessi."])
+    frase = f"Criterio: {k['usb_criterio'].lower()}"
+    if k["usb_criterio_codice"] == "bloccate" and k["pc_con_blocchi_usb_30gg"]:
+        frase += f"; Endpoint Security ha bloccato chiavette su {k['pc_con_blocchi_usb_30gg']} PC negli ultimi 30 giorni"
+    if k["usb_criterio_codice"] == "solo_cifrate":
+        frase += f"; {k['chiavette_cifrate_in_entra']} chiavette cifrate con la chiave in Entra"
+    return _esito(OK, frase + ".", numeri, ev)
+
+
+def _v_8_2(dal, al):
+    """Diritti privilegiati sui PC: amministratori locali fuori elenco (eventi del Registro accessi) e LAPS."""
+    ev = [_evidenza("Dotazione minima", "security:pc_ciclo_vita")]
+    k = indicatori_ciclo_vita(dal, al)
+    numeri = {"pc_postazioni_lette": k["pc_postazioni_lette"], "pc_admin_locali_extra": k["pc_admin_locali_extra"], "laps_pct": k["laps_pct"]}
+    if not k["pc_postazioni_lette"]:
+        return _non_disponibile("Il Registro accessi non legge gli eventi dei PC: gli amministratori locali aggiunti non si vedono.",
+                                ["Accendere la fonte «Tutti i PC del dominio» nel Registro accessi."], evidenze=ev)
+    if k["pc_admin_locali_extra"]:
+        return _esito(NON_CONFORME, f"{_plurale(k['pc_admin_locali_extra'], 'PC ha', 'PC hanno')} un amministratore locale fuori elenco.", numeri, ev,
+                      ["Togliere l'account dal gruppo Administrators o aggiungerlo agli ammessi nelle impostazioni, con il motivo."])
+    frase = f"Nessun amministratore locale fuori elenco sui {k['pc_postazioni_lette']} PC letti"
+    if k["laps_pct"] is not None and k["laps_pct"] < 100:
+        return _esito(ATTENZIONE, frase + f"; LAPS sul {k['laps_pct']}% dei PC.", numeri, ev)
     return _esito(OK, frase + ".", numeri, ev)
 
 
@@ -782,8 +851,11 @@ CONTROLLI = (
     Controllo("8.16", "Attività di monitoraggio", "Le letture automatiche del SOC girano quando devono e i problemi si vedono subito.", _v_8_16, "Log e monitoraggio"),
     Controllo("8.17", "Sincronizzazione degli orologi", "Gli orologi dei sistemi che producono log sono allineati a una fonte comune.", _v_8_17, "Log e monitoraggio"),
     Controllo("5.9", "Inventario delle informazioni e degli asset", "L'inventario dei dispositivi è riesaminato ogni trimestre e le anomalie hanno un responsabile.", _v_5_9, "Asset e dispositivi"),
+    Controllo("5.10", "Utilizzo accettabile delle informazioni e degli asset", "Chi riceve un dispositivo firma il verbale con la presa visione del regolamento.", _v_5_10, "Asset e dispositivi"),
     Controllo("5.11", "Restituzione degli asset", "Chi lascia l'azienda riconsegna i dispositivi, con verbale, entro pochi giorni.", _v_5_11, "Asset e dispositivi"),
+    Controllo("7.10", "Supporti di memorizzazione", "Esiste un criterio su chiavette e dischi esterni e viene rispettato.", _v_7_10, "Asset e dispositivi"),
     Controllo("8.1", "Dispositivi degli utenti", "PC, telefoni e tablet hanno la dotazione minima (cifratura, gestione, aggiornamenti) e le perdite sono gestite.", _v_8_1, "Asset e dispositivi"),
+    Controllo("8.2", "Diritti di accesso privilegiati", "Sui PC sono amministratori locali solo gli account ammessi; la password dell'admin locale ruota (LAPS).", _v_8_2, "Asset e dispositivi"),
     Controllo("9.1", "Monitoraggio, misurazione, analisi e valutazione", "Le misure del SOC sono raccolte ogni mese in un pacchetto di evidenze conservato.", _v_9_1, "Riesame"),
 )
 PER_CODICE = {c.codice: c for c in CONTROLLI}

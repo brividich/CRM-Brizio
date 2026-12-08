@@ -118,6 +118,15 @@ CICLO_VITA_ETICHETTE = [
     ("smarriti_rubati_nel_periodo", "Dispositivi smarriti o rubati nel periodo"),
     ("smarriti_rubati_aperti", "Smarriti o rubati ancora aperti"),
     ("ultimo_riesame_inventario", "Ultimo riesame dell'inventario"),
+    ("non_conformi_intune", "Dispositivi non conformi in Intune"),
+    ("onedrive_pct", "PC con i dati dell'utente su OneDrive (%)"),
+    ("pc_admin_locali_extra", "PC con amministratori locali fuori elenco"),
+    ("assegnati_senza_consegna", "Dispositivi assegnati senza verbale di consegna"),
+    ("consegne_nel_periodo", "Consegne con presa visione nel periodo"),
+    ("usb_criterio", "Criterio su chiavette e dischi esterni"),
+    ("pc_con_usb_30gg", "PC che hanno visto una chiavetta (30 giorni)"),
+    ("pc_con_blocchi_usb_30gg", "PC con chiavette bloccate da Endpoint Security (30 giorni)"),
+    ("conservazione_mesi", "Conservazione delle registrazioni chiuse (mesi)"),
 ]
 
 
