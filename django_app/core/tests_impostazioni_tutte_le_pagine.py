@@ -43,6 +43,21 @@ ESCLUSE = {
     "assets:assets_meters_api:ingest_config": "API dei dispositivi di lettura contatori",
     "api_employee_board_widget_config": "disposizione personale della bacheca",
     "api_anomalie_controllo_impostazioni": "impostazioni del singolo controllo, nella pagina della segnalazione",
+    # Azioni e API dentro pagine di configurazione già in tabella (non pagine a sé).
+    "api_anomalie_op_silenziato_riattiva": "azione «Riattiva» di un OP silenziato, dentro le impostazioni Anomalie",
+    "api_anomalie_config_campi_controllo": "API dei campi di controllo, dentro le impostazioni Anomalie",
+    "anagrafica:mpq_guida_pdf": "PDF della guida alla configurazione del MOD.128, non una pagina di impostazioni",
+    "anagrafica:sessione_online_impostazioni": "POST delle impostazioni di una singola sessione online, dalla sua pagina",
+    "checklist_operativa:evento_sollecita": "azione su un evento (sollecito), non configurazione",
+    "checklist_operativa:evento_avvisi": "avvisi di un evento, azione dalla pagina dell'evento",
+    "checklist_operativa:evento_invita": "invito su un evento, azione dalla pagina dell'evento",
+    "checklist_operativa:voce_per_conto": "spunta di una voce per conto di un altro, azione dalla pagina dell'evento",
+    "contatori:sorveglianza_impostazioni": "POST del riquadro impostazioni di Asset critici, gate @richiede_gestione della pagina",
+    # Pagine con un permesso proprio: legarle alla tabella cambierebbe chi le apre (da decidere col modulo).
+    "presenti:impostazioni": "gate proprio del modulo Presenti in azienda",
+    "smo:impostazioni": "gate proprio SMO (permessi(request).impostazioni)",
+    "procedure_refresh:refresh_impostazioni": "gate proprio Refresh procedure (puo_gestire)",
+    "security:salute_dati": "pagina SOC con gate can_view_security_center (salute delle letture), non impostazioni",
 }
 # Moduli interi di amministrazione (solo amministratore) o tecnici: fuori dalla tabella.
 PREFISSI_ESCLUSI = ("admin_portale:", "admin:", "hub_tools:", "setup_wizard:", "monitoring_admin:")
