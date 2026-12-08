@@ -47,6 +47,7 @@ SCHEDULES: list[dict] = [
         "func": "assets.services.storico_asset.applica_retention",
         "schedule_type": "C",
         "cron": "45 0 * * *",
+        "cron_precedenti": ["15 3 * * *"],  # orario di prima: riallineato al deploy
         "repeats": -1,
         "kwargs": {},
     },
@@ -77,6 +78,7 @@ SCHEDULES: list[dict] = [
         "func": "contatori.tasks.pulisci_rilevazioni_tvcc",
         "schedule_type": "C",
         "cron": "35 0 * * *",
+        "cron_precedenti": ["40 3 * * *"],  # orario di prima: riallineato al deploy
         "repeats": -1,
         "kwargs": {},
     },
@@ -202,6 +204,7 @@ SCHEDULES: list[dict] = [
         "func": "security.tasks.manutenzione_task",
         "schedule_type": "C",       # Schedule.CRON
         "cron": "15 0 * * *",       # ogni notte alle 00:15
+        "cron_precedenti": ["30 2 * * *"],  # orario di prima: riallineato al deploy
         "repeats": -1,
         "kwargs": {"q_options": {"timeout": 600}},
     },
@@ -298,6 +301,7 @@ SCHEDULES: list[dict] = [
         "func": "anagrafica.tasks.run_archivia_attestati_mancanti",
         "schedule_type": "C",       # Schedule.CRON
         "cron": "15 1 * * *",       # ogni notte alle 01:15
+        "cron_precedenti": ["15 2 * * *"],  # orario di prima: riallineato al deploy
         "repeats": -1,
         "kwargs": {},
     },
@@ -400,6 +404,7 @@ SCHEDULES: list[dict] = [
         "func": "automazioni.tasks.run_cleanup_run_logs",
         "schedule_type": "C",       # Schedule.CRON
         "cron": "25 0 * * *",       # ogni notte alle 00:25
+        "cron_precedenti": ["30 3 * * *"],  # orario di prima: riallineato al deploy
         "repeats": -1,
         "kwargs": {},
     },
@@ -411,6 +416,7 @@ SCHEDULES: list[dict] = [
         "func": "anomalie.tasks.run_anomalie_cleanup_allegati",
         "schedule_type": "C",       # Schedule.CRON
         "cron": "20 1 * * *",       # ogni notte alle 01:20
+        "cron_precedenti": ["45 3 * * *"],  # orario di prima: riallineato al deploy
         "repeats": -1,
         "kwargs": {"older_than_days": 30, "limit": 500},
     },
@@ -476,6 +482,7 @@ SCHEDULES: list[dict] = [
         "func": "ai_assistant.tasks.run_pulisci_conversazioni",
         "schedule_type": "C",   # Schedule.CRON
         "cron": "10 1 * * *",   # ogni notte alle 01:10
+        "cron_precedenti": ["15 2 * * *"],  # orario di prima: riallineato al deploy
         "repeats": -1,
         "kwargs": {},
     },
@@ -527,6 +534,7 @@ SCHEDULES: list[dict] = [
         "func": "procedure_refresh.tasks.run_sgi_controllo_orario",
         "schedule_type": "C",   # Schedule.CRON
         "cron": "*/15 * * * *",  # ogni 15 minuti (solo elenco e date dei file: leggero)
+        "cron_precedenti": ["10 * * * *"],  # orario di prima: riallineato al deploy
         "repeats": -1,
         "kwargs": {},
     },
@@ -785,6 +793,7 @@ SCHEDULES: list[dict] = [
         "func": "core.tasks.run_notifiche_archivio",
         "schedule_type": "C",       # Schedule.CRON
         "cron": "55 0 * * *",       # ogni notte alle 00:55
+        "cron_precedenti": ["30 2 * * *"],  # orario di prima: riallineato al deploy
         "repeats": -1,
         "kwargs": {},
     },
@@ -796,6 +805,7 @@ SCHEDULES: list[dict] = [
         "func": "core.tasks.run_gdpr_retention",
         "schedule_type": "C",       # Schedule.CRON
         "cron": "10 0 * * *",       # ogni notte alle 00:10
+        "cron_precedenti": ["15 3 * * *"],  # orario di prima: riallineato al deploy
         "repeats": -1,
         "kwargs": {},
     },
@@ -818,6 +828,7 @@ SCHEDULES: list[dict] = [
         "func": "core.tasks.run_report_emissioni_pulizia",
         "schedule_type": "C",       # Schedule.CRON
         "cron": "0 1 * * *",       # ogni notte alle 01:00
+        "cron_precedenti": ["45 2 * * *"],  # orario di prima: riallineato al deploy
         "repeats": -1,
         "kwargs": {},
     },
@@ -1181,6 +1192,7 @@ SCHEDULES: list[dict] = [
         "func": "core.tasks.run_audit_sigilli",
         "schedule_type": "C",       # Schedule.CRON
         "cron": "30 1 1,2 * *",     # giorni 1 e 2 del mese alle 01:30
+        "cron_precedenti": ["40 3 1,2 * *"],  # orario di prima: riallineato al deploy
         "repeats": -1,
         "kwargs": {},
     },
@@ -1402,6 +1414,7 @@ SCHEDULES: list[dict] = [
         "name": "reception_pulizia",
         "func": "reception.tasks.run_pulizia",
         "schedule_type": "C", "cron": "25 1 * * *", "repeats": -1, "kwargs": {},
+        "cron_precedenti": ["40 3 * * *"],  # orario di prima: riallineato al deploy
     },
     {
         # FORNITORI — a fine giornata, chi risulta ancora dentro: notifica ai ruoli configurati (per ora IT).
@@ -1769,6 +1782,26 @@ def _schedule_defaults(spec: dict) -> dict:
     return defaults
 
 
+def riallinea_orario_precedente(binding, spec: dict) -> bool:
+    """Porta il flusso gestito all'orario del codice se ha ancora un orario di prima (``cron_precedenti``).
+
+    Il flusso copia l'orario una volta sola, all'installazione, e da lì vince (si cambia dalla pagina):
+    un orario cambiato nel codice non arrivava mai in produzione. Si aggiorna solo se il valore salvato
+    è uno di quelli che il codice aveva prima, quindi un orario scelto a mano dall'utente resta com'è.
+    """
+    precedenti = spec.get("cron_precedenti") or ()
+    if (spec.get("schedule_type") != "C" or binding.schedule_type != "C" or binding.cron == spec.get("cron")
+            or binding.cron not in precedenti):
+        return False
+    import logging
+
+    vecchio = binding.cron
+    binding.cron = spec["cron"]
+    binding.save(update_fields=["cron"])
+    logging.getLogger(__name__).info("Flusso %s: orario riallineato al codice (%s -> %s)", binding.code, vecchio, binding.cron)
+    return True
+
+
 def register_schedule(spec: dict):
     """Crea/aggiorna lo Schedule django-q allo stato del codice. Ritorna (obj, created)."""
     import json
@@ -1780,6 +1813,7 @@ def register_schedule(spec: dict):
     binding = ManagedFlow.objects.select_related("rule").filter(code=spec["name"], kind="schedule").first()
     defaults = _schedule_defaults(spec)
     if binding:
+        riallinea_orario_precedente(binding, spec)
         if not binding.rule.is_active or binding.rule.is_draft:
             delete_schedule(binding.code)
             return None, False
