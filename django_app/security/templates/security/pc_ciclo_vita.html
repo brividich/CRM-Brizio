@@ -13,6 +13,7 @@
     <a class="sec-chip{% if not riesame.scaduto %} is-empty{% endif %}" href="#riesame">Riesame {% if riesame.scaduto %}<strong>da fare</strong>{% else %}entro il {{ riesame.entro|date:"d/m" }}{% endif %}</a>
     <a class="sec-chip{% if not restituzioni %} is-empty{% endif %}" href="#restituzioni">Restituzioni da fare <strong>{{ restituzioni|length }}</strong></a>
     <a class="sec-chip{% if not consegne_mancanti %} is-empty{% endif %}" href="#consegne">Senza verbale di consegna <strong>{{ consegne_mancanti|length }}</strong></a>
+    <a class="sec-chip{% if not verbali_da_firmare %} is-empty{% endif %}" href="#da-firmare">Verbali da firmare <strong>{{ verbali_da_firmare|length }}</strong></a>
     <a class="sec-chip{% if not persi %} is-empty{% endif %}" href="#persi">Smarriti o rubati <strong>{{ persi|length }}</strong></a>
     <a class="sec-chip{% if not destini %} is-empty{% endif %}" href="#dismissioni">Dismissioni aperte <strong>{{ destini|length }}</strong></a>
     <a class="sec-chip{% if not da_reinizializzare %} is-empty{% endif %}" href="#reinizializzare">Da reinizializzare <strong>{{ da_reinizializzare|length }}</strong></a>
@@ -24,8 +25,10 @@
     <a class="sec-chip{% if not intune_fermi %} is-empty{% endif %}" href="#intune-fermi">Intune fermi <strong>{{ intune_fermi|length }}</strong></a>
     <a class="sec-chip{% if not senza_asset.intune and not senza_asset.watchguard and not senza_asset.soc %} is-empty{% endif %}" href="#senza-asset">Senza asset <strong>{{ n_senza_asset }}</strong></a>
     <a class="sec-chip{% if not fantasmi %} is-empty{% endif %}" href="#fantasmi">In uso ma invisibili <strong>{{ fantasmi|length }}</strong></a>
+    <a class="sec-chip{% if not pc_fermi %} is-empty{% endif %}" href="#fermi">Fermi da {{ pc_fermo_giorni }} giorni <strong>{{ pc_fermi|length }}</strong></a>
     <a class="sec-chip{% if not ad_inattivi %} is-empty{% endif %}" href="#ad">Account computer inattivi <strong>{{ ad_inattivi|length }}</strong></a>
     <a class="sec-chip{% if not entra_inattivi %} is-empty{% endif %}" href="#entra">Dispositivi Entra inattivi <strong>{{ entra_inattivi|length }}</strong></a>
+    <a class="sec-chip{% if not fine_vita %} is-empty{% endif %}" href="#fine-vita">Fine vita e garanzia <strong>{{ fine_vita|length }}</strong></a>
     <a class="sec-chip{% if not date_mancanti %} is-empty{% endif %}" href="#date">Acquisto/garanzia da completare <strong>{{ date_mancanti|length }}</strong></a>
   </div>
   <form class="sec-filter-bar" method="get" aria-label="Registro sostituzioni e dismissioni">
@@ -149,10 +152,22 @@
     </form>
   </dialog>
   {% endif %}
+  <div class="cv-sotto" id="da-firmare"><strong>Verbali da firmare</strong><span class="sec-small sec-muted">Consegne valide senza la scansione del verbale firmato: stampa il PDF, fallo firmare e carica la scansione (PDF o foto, resta l'impronta SHA-256).</span></div>
+  {% if verbali_da_firmare %}
+  <div class="sec-table-wrap cv-scroll"><table class="sec-table"><thead><tr><th>Consegnato il</th><th>Dispositivo</th><th>A</th><th>Verbale</th>{% if can_manage %}<th>Scansione firmata</th>{% endif %}</tr></thead><tbody>
+  {% for c in verbali_da_firmare %}
+    <tr><td>{{ c.consegnato_il|date:"d/m/Y" }} {% if c.giorni > verbale_firmato_giorni %}<span class="sec-badge warning">da {{ c.giorni }} giorni</span>{% endif %}</td><td>{{ c.descrizione }}</td><td>{{ c.persona }}</td>
+      <td><a class="sec-button sec-small" href="?verbale=consegna&id={{ c.pk }}">Verbale PDF</a></td>
+      {% if can_manage %}<td><form method="post" enctype="multipart/form-data" class="cv-inline">{% csrf_token %}<input type="hidden" name="azione" value="consegna_firmata"><input type="hidden" name="id" value="{{ c.pk }}"><input type="hidden" name="torna" value="{% url 'security:pc_ciclo_vita' %}#da-firmare">
+        <input type="file" name="file" accept=".pdf,.png,.jpg,.jpeg" required aria-label="Scansione firmata di {{ c.descrizione }}"><button class="sec-button sec-small" type="submit">Carica</button></form></td>{% endif %}</tr>
+  {% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="sec-empty">Ogni consegna valida ha il verbale firmato.</p>{% endif %}
   {% if consegne %}
     <details style="margin-top:8px"><summary class="sec-small">Ultime consegne ({{ consegne|length }})</summary>
-      <table class="sec-table cv-mini"><thead><tr><th>Data</th><th>Dispositivo</th><th>A</th><th>Da</th><th>Regolamento</th><th></th></tr></thead><tbody>
-      {% for c in consegne %}<tr><td>{{ c.consegnato_il|date:"d/m/Y" }}</td><td>{{ c.descrizione }}</td><td>{{ c.persona }}</td><td>{{ c.consegnato_da }}</td><td class="sec-small sec-muted">{{ c.regolamento }}</td><td><a class="sec-button sec-small" href="?verbale=consegna&id={{ c.pk }}">Verbale PDF</a></td></tr>{% endfor %}
+      <table class="sec-table cv-mini"><thead><tr><th>Data</th><th>Dispositivo</th><th>A</th><th>Da</th><th>Regolamento</th><th>Verbale</th><th>Firmato</th></tr></thead><tbody>
+      {% for c in consegne %}<tr><td>{{ c.consegnato_il|date:"d/m/Y" }}</td><td>{{ c.descrizione }}</td><td>{{ c.persona }}</td><td>{{ c.consegnato_da }}</td><td class="sec-small sec-muted">{{ c.regolamento }}</td><td><a class="sec-button sec-small" href="?verbale=consegna&id={{ c.pk }}">PDF</a></td>
+        <td>{% if c.firmato %}<a href="?verbale=consegna_firmata&id={{ c.pk }}">{{ c.firmato_nome }}</a> <span class="sec-small sec-muted" title="SHA-256 {{ c.firmato_sha256 }}">SHA-256 {{ c.firmato_sha256|slice:":12" }}… · {{ c.firmato_il|date:"d/m/Y" }}</span>{% else %}<span class="sec-badge warning">da firmare</span>{% endif %}</td></tr>{% endfor %}
       </tbody></table></details>
   {% endif %}
 </section>
@@ -291,7 +306,8 @@
 {% endif %}
 
 <section class="sec-panel" id="dotazione" style="margin-top:12px">
-  <div class="sec-section-head"><h2>Dispositivi senza dotazione minima</h2><span class="sec-small sec-muted">IDOR CN 02 §5 e MT CN 279 §7.1. PC e portatili (gestiti da Intune o registrati come tali){% if mobili %} e {{ mobili }} telefoni o tablet di Intune (solo cifratura, conformità e asset){% endif %}. «Windows aggiornato» = non più indietro di un aggiornamento cumulativo rispetto agli altri PC con la stessa versione. I controlli che non si possono verificare non contano.</span></div>
+  <div class="sec-section-head"><h2>Dispositivi senza dotazione minima</h2><span class="sec-small sec-muted">IDOR CN 02 §5 e MT CN 279 §7.1. PC e portatili (gestiti da Intune o registrati come tali){% if mobili %} e {{ mobili }} telefoni o tablet di Intune (solo cifratura, conformità e asset){% endif %}. «Windows aggiornato» = non più indietro di un aggiornamento cumulativo rispetto agli altri PC con la stessa versione. «Antivirus attivo» = protezione attiva nella console WatchGuard e un contatto negli ultimi giorni. «Impostazioni di sicurezza di Intune» = nessun profilo di configurazione in errore o in conflitto. I controlli che non si possono verificare non contano.</span></div>
+  {% if entra.configurazioni is False %}<p class="cv-avviso">Le impostazioni di sicurezza di Intune non si controllano: manca il permesso Graph facoltativo <code>{{ entra.permesso_configurazioni }}</code> (applicazione, con consenso amministratore). Legge solo lo stato dei profili di configurazione sui PC.</p>{% endif %}
   {% if entra.laps is False %}<p class="cv-avviso">La password LAPS in Entra non si controlla: manca il permesso Graph <code>{{ entra.permesso_laps }}</code>. Legge solo l'elenco dei PC con la password salvata, mai la password.</p>{% endif %}
   {% if entra.chiavi is False %}<p class="cv-avviso">La chiave BitLocker in Entra non si controlla: manca il permesso Graph <code>{{ entra.permesso_chiavi }}</code> (applicazione, con consenso amministratore). Legge solo l'elenco delle chiavi, mai il contenuto.</p>
   {% elif entra.chiavi is None %}<p class="sec-small sec-muted">La chiave BitLocker in Entra si controlla dopo la prima lettura «Dispositivi e chiavi BitLocker di Entra».</p>{% endif %}
@@ -387,6 +403,16 @@
   {% endif %}
 </section>
 
+<section class="sec-panel" id="fermi" style="margin-top:12px">
+  <div class="sec-section-head"><h2>PC assegnati fermi da oltre {{ pc_fermo_giorni }} giorni</h2><span class="sec-small sec-muted">In uso e assegnati, ma né Intune, né WatchGuard, né Entra, né AD li vedono da oltre {{ pc_fermo_giorni }} giorni: quasi sempre persi, dimenticati in un cassetto o da restituire. Chiedi all'assegnatario; se non c'è più, segnalalo smarrito o aprine la dismissione.</span></div>
+  {% if pc_fermi %}
+  <div class="sec-table-wrap"><table class="sec-table"><thead><tr><th>Asset</th><th>Assegnato a</th><th>Ultimo contatto</th><th>Per fonte</th></tr></thead><tbody>
+  {% for x in pc_fermi %}<tr><td><a href="{% url 'assets:asset_view' x.asset.pk %}">#{{ x.asset.asset_tag }}</a> {{ x.asset.name }}</td><td>{{ x.asset.assignment_to }}</td>
+    <td>{{ x.ultimo|date:"d/m/Y" }} <span class="sec-badge {% if x.giorni > 90 %}high{% else %}warning{% endif %}">{{ x.giorni }} giorni fa</span></td><td class="sec-small sec-muted">{{ x.fonti }}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="sec-empty">Tutti i PC assegnati si sono fatti vedere negli ultimi {{ pc_fermo_giorni }} giorni.</p>{% endif %}
+</section>
+
 <section class="sec-panel" id="ad" style="margin-top:12px">
   <div class="sec-section-head"><h2>Account computer di AD inattivi</h2><span class="sec-small sec-muted">Abilitati ma senza accessi da oltre {{ ad_inattivo_giorni }} giorni: PC spariti con l'account ancora valido nel dominio.</span></div>
   {% if not ad_letto %}<p class="sec-empty">Account computer non ancora letti: arrivano con la lettura «Account di Active Directory» (ogni 6 ore).</p>
@@ -406,6 +432,24 @@
   {% for e in entra_inattivi %}<tr><td>{{ e.nome|default:e.device_id }}</td><td>{{ e.sistema|default:"—" }} {{ e.versione_sistema }}</td><td>{{ e.tipo_join|default:"—" }}</td><td>{{ e.ultimo_accesso|date:"d/m/Y" }}</td></tr>{% endfor %}
   </tbody></table>
   {% else %}<p class="sec-empty">Nessun dispositivo di Entra inattivo.</p>{% endif %}
+</section>
+
+<section class="sec-panel" id="fine-vita" style="margin-top:12px">
+  <div class="sec-section-head"><h2>Fine vita e garanzia</h2><span class="sec-small sec-muted">PC e portatili in uso oltre i {{ fine_vita_stato.anni }} anni di vita utile dalla data di acquisto, che ci arrivano nei prossimi 12 mesi o con la garanzia scaduta: per pianificare sostituzioni e budget. La vita utile si cambia nelle impostazioni del SOC.</span></div>
+  <div class="cv-numeri">
+    <span><strong>{{ fine_vita_stato.oltre }}</strong> oltre la vita utile</span>
+    <span><strong>{{ fine_vita_stato.entro_12_mesi }}</strong> a fine vita entro 12 mesi</span>
+    <span><strong>{{ fine_vita_stato.garanzia_scaduta }}</strong> con la garanzia scaduta</span>
+    {% if fine_vita_stato.per_anno %}<span class="cv-anni">A fine vita per anno: {% for anno, n in fine_vita_stato.per_anno %}<strong>{{ anno }}</strong> {{ n }}{% if anno == fine_vita_stato.oggi_anno %} <span class="sec-muted">(con quelli già oltre)</span>{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</span>{% endif %}
+    {% if fine_vita_stato.senza_data %}<a href="#date" class="sec-small">{{ fine_vita_stato.senza_data }} senza data di acquisto</a>{% endif %}
+  </div>
+  {% if fine_vita %}
+  <div class="sec-table-wrap cv-scroll"><table class="sec-table"><thead><tr><th>Asset</th><th>Modello</th><th>Assegnato a</th><th>Acquisto</th><th>Età</th><th>Perché</th></tr></thead><tbody>
+  {% for x in fine_vita %}<tr><td><a href="{% url 'assets:asset_view' x.asset.pk %}">#{{ x.asset.asset_tag }}</a> {{ x.asset.name }}</td><td class="sec-small">{{ x.asset.model|default:"—" }}</td><td>{{ x.asset.assignment_to|default:"—" }}</td>
+    <td>{{ x.asset.purchase_date|date:"d/m/Y"|default:"—" }}</td><td>{% if x.eta is not None %}{{ x.eta }} ann{{ x.eta|pluralize:"o,i" }}{% else %}—{% endif %}</td>
+    <td>{% for m in x.motivi %}<span class="sec-badge {% if x.oltre and forloop.first %}high{% else %}warning{% endif %}">{{ m }}</span> {% endfor %}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="sec-empty">Nessun PC oltre la vita utile, vicino a fine vita o con la garanzia scaduta.</p>{% endif %}
 </section>
 
 <section class="sec-panel" id="date" style="margin-top:12px">

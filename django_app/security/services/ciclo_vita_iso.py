@@ -10,12 +10,15 @@
   lo fa e l'impronta SHA-256; scade dopo ``RIESAME_GIORNI``.
 * **RENTRI**: il formulario RAEE di una dismissione cercato nel registro dei rifiuti (carichi/scarichi non annullati).
 * **Fornitori**: chi cancella i dati o smaltisce per conto dell'azienda deve avere un contratto valido (A.5.19-22).
-* **Consegna** (A.5.10, A.6.2): verbale con la presa visione del regolamento sull'uso degli strumenti informatici.
+* **Consegna** (A.5.10, A.6.2): verbale con la presa visione del regolamento sull'uso degli strumenti informatici;
+  la scansione del verbale firmato si carica con l'impronta SHA-256 e finché manca la consegna è «da firmare».
 * **Amministratori locali** (A.8.2): chi è stato aggiunto al gruppo Administrators di un PC (eventi 4732/4733 del
   Registro accessi) fuori dall'elenco degli ammessi.
 * **Supporti rimovibili** (A.7.10): criterio dichiarato, chiavette cifrate in Entra, numero dei PC con chiavette
   (mai quali: gli eventi USB sono dati riservati del Registro accessi).
 * **OneDrive** (A.8.13): i dati dell'utente principale del PC sono su OneDrive (report di utilizzo di Microsoft 365).
+* **Fine vita** (A.7.13, riesame): PC oltre la vita utile (``ciclo_vita.vita_utile_anni`` dalla data di acquisto), con
+  la garanzia scaduta e quanti arrivano a fine vita anno per anno, per pianificare sostituzioni e budget.
 * **Conservazione**: le registrazioni chiuse si eliminano dopo ``ciclo_vita.conservazione_mesi`` (12 di serie).
 """
 from __future__ import annotations
@@ -338,6 +341,9 @@ SEZIONI_RIESAME = [
     ("ad_inattivi", "Account computer AD inattivi"),
     ("entra_inattivi", "Dispositivi Entra inattivi"),
     ("date_mancanti", "Acquisto e garanzia da completare"),
+    ("verbali_da_firmare", "Consegne con il verbale firmato da caricare"),
+    ("pc_fermi", "PC assegnati che nessuna fonte vede da giorni"),
+    ("fine_vita", "PC oltre la vita utile o con la garanzia scaduta"),
 ]
 
 
@@ -507,6 +513,52 @@ def registra_consegna(asset, *, persona, consegnato_il: date, consegnato_da: str
         asset=asset, descrizione=f"#{asset.asset_tag} {asset.name}"[:255], persona_id=persona.pk, persona=nome[:200],
         consegnato_il=consegnato_il, consegnato_da=consegnato_da.strip()[:150], regolamento=regolamento()[:255],
         accessori=(accessori or "").strip()[:2000], registrato_da=(utente or "")[:150])
+
+
+VERBALE_FIRMATO_GIORNI = 14  # oltre, l'alert «verbale da firmare» (se acceso)
+
+
+def consegne_correnti() -> dict:
+    """{asset_id: ConsegnaPc}: l'ultima consegna di ogni asset ancora valida (nessuna riconsegna dopo, asset non dismesso)."""
+    from assets.models import Asset
+    from security.models import ConsegnaPc, RestituzionePc
+
+    correnti: dict = {}
+    for c in ConsegnaPc.objects.exclude(asset_id=None).select_related("asset").order_by("consegnato_il", "id"):
+        correnti[c.asset_id] = c
+    for r in RestituzionePc.objects.exclude(asset_id=None).values("asset_id", "restituito_il"):
+        c = correnti.get(r["asset_id"])
+        if c is not None and r["restituito_il"] >= c.consegnato_il:
+            correnti.pop(r["asset_id"])
+    return {k: c for k, c in correnti.items() if c.asset.status != Asset.STATUS_RETIRED}
+
+
+def verbali_da_firmare() -> list:
+    """Consegne valide senza la scansione del verbale firmato, dalla più vecchia."""
+    return sorted((c for c in consegne_correnti().values() if not c.firmato), key=lambda c: (c.consegnato_il, c.pk))
+
+
+def carica_verbale_firmato(c, file, utente: str = ""):
+    """Scansione del verbale di consegna firmato, con l'impronta SHA-256. Non si sostituisce: il primo caricato fa fede.
+    Il file va già validato (estensione, tipo vero, dimensione) da chi lo riceve."""
+    import os
+
+    from django.core.files.base import ContentFile
+
+    if c.firmato:
+        raise ValueError(f"Il verbale firmato della consegna «{c.descrizione}» è già caricato (SHA-256 {c.firmato_sha256[:16]}…).")
+    file.seek(0)
+    contenuto = file.read()
+    if not contenuto:
+        raise ValueError("Il file è vuoto.")
+    sha = hashlib.sha256(contenuto).hexdigest()
+    originale = os.path.basename(str(getattr(file, "name", "") or "verbale"))[:255]
+    estensione = os.path.splitext(originale)[1].lower()
+    c.firmato.save(f"consegna{c.pk}_{sha[:16]}{estensione}", ContentFile(contenuto), save=False)
+    c.firmato_nome, c.firmato_sha256 = originale, sha
+    c.firmato_il, c.firmato_da = timezone.now(), (utente or "")[:150]
+    c.save(update_fields=["firmato", "firmato_nome", "firmato_sha256", "firmato_il", "firmato_da"])
+    return c
 
 
 def verbale_consegna_pdf(c) -> bytes:
@@ -695,7 +747,7 @@ def stato_conservazione(oggi: date | None = None) -> dict:
 
 
 def pulizia(ora=None) -> dict:
-    """Elimina le registrazioni oltre la conservazione, con i file allegati alle dismissioni. Ogni cancellazione resta
+    """Elimina le registrazioni oltre la conservazione, con i file allegati alle dismissioni e i verbali firmati. Ogni cancellazione resta
     nell'audit del portale (classe A). Un file che non si cancella non ferma il resto."""
     from security.models import AllegatoDestino
 
@@ -708,6 +760,12 @@ def pulizia(ora=None) -> dict:
                 a.file.delete(save=False)
         except Exception:  # noqa: BLE001
             logger.exception("Allegato %s non cancellato dallo storage", a.pk)
+    for c in gruppi["consegne"]:
+        try:
+            if c.firmato:
+                c.firmato.delete(save=False)
+        except Exception:  # noqa: BLE001
+            logger.exception("Verbale firmato della consegna %s non cancellato dallo storage", c.pk)
     for k, q in gruppi.items():
         n = q.count()
         if n:
@@ -715,3 +773,58 @@ def pulizia(ora=None) -> dict:
                 x.delete()  # uno per uno: l'audit registra ogni cancellazione
         out[f"eliminati_{k}"] = n
     return {k: v for k, v in out.items() if v}
+
+
+# --- Fine vita dell'hardware (A.7.13, riesame) ----------------------------------------------------
+
+VITA_UTILE_PREDEFINITA = 5
+
+
+def vita_utile_anni() -> int:
+    from . import soc_settings
+
+    try:
+        return max(1, int(soc_settings.value("ciclo_vita.vita_utile_anni") or VITA_UTILE_PREDEFINITA))
+    except (TypeError, ValueError):
+        return VITA_UTILE_PREDEFINITA
+
+
+def _piu_anni(d: date, anni: int) -> date:
+    try:
+        return d.replace(year=d.year + anni)
+    except ValueError:  # 29 febbraio
+        return d.replace(year=d.year + anni, day=28)
+
+
+def fine_vita(oggi: date | None = None) -> dict:
+    """PC e portatili in uso: chi ha superato la vita utile (dalla data di acquisto), chi la supera nei prossimi 12 mesi,
+    chi ha la garanzia scaduta, e quanti arrivano a fine vita anno per anno. Solo date certe dell'asset, mai stime."""
+    from assets.models import Asset
+
+    oggi = oggi or timezone.localdate()
+    anni = vita_utile_anni()
+    tra_un_anno = _piu_anni(oggi, 1)
+    righe, per_anno, senza_data = [], {}, 0
+    oltre = entro = garanzia = 0
+    for a in Asset.objects.filter(status=Asset.STATUS_IN_USE, asset_type__in=_tipi_dispositivo()).order_by("purchase_date", "name"):
+        motivi = []
+        fine = _piu_anni(a.purchase_date, anni) if a.purchase_date else None
+        if fine is None:
+            senza_data += 1
+        else:
+            per_anno[max(fine.year, oggi.year)] = per_anno.get(max(fine.year, oggi.year), 0) + 1
+            if fine <= oggi:
+                motivi.append(f"oltre i {anni} anni di vita utile dal {fine:%d/%m/%Y}")
+                oltre += 1
+            elif fine <= tra_un_anno:
+                motivi.append(f"arriva a {anni} anni il {fine:%d/%m/%Y}")
+                entro += 1
+        if a.warranty_end and a.warranty_end < oggi:
+            motivi.append(f"garanzia scaduta il {a.warranty_end:%d/%m/%Y}")
+            garanzia += 1
+        if motivi:
+            eta = (oggi - a.purchase_date).days // 365 if a.purchase_date else None
+            righe.append({"asset": a, "fine": fine, "eta": eta, "motivi": motivi, "oltre": bool(fine and fine <= oggi)})
+    righe.sort(key=lambda x: (not x["oltre"], x["fine"] or date.max, x["asset"].name.casefold()))
+    return {"anni": anni, "righe": righe, "oltre": oltre, "entro_12_mesi": entro, "garanzia_scaduta": garanzia,
+            "senza_data": senza_data, "per_anno": sorted(per_anno.items())[:4], "oggi_anno": oggi.year}

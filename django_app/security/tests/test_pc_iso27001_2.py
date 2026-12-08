@@ -57,7 +57,7 @@ class ConsegnaTests(TestCase):
         self.assertEqual(e["stato"], iso27001.NON_CONFORME)
         iso.registra_consegna(self.pc, persona=self.mario, consegnato_il=oggi, consegnato_da="IT", presa_visione=True)
         e = iso27001.verifica_controllo(iso27001.PER_CODICE["5.10"], oggi - timedelta(days=30), oggi)
-        self.assertEqual(e["stato"], iso27001.OK)
+        self.assertEqual(e["stato"], iso27001.ATTENZIONE)  # manca la scansione del verbale firmato (terzo giro)
 
 
 class NonConformeTests(TestCase):
