@@ -197,6 +197,49 @@ def export_excel(request: HttpRequest, data: dict) -> HttpResponse:
     )
 
 
+COLONNE_PDF = ("IP", "MAC", "Che cos'è", "Nome nel DHCP", "Nomi nel DNS", "Switch", "Porta", "VLAN", "Asset", "Stato", "Ultima volta")
+
+
+def dati_report_pdf(data: dict) -> dict:
+    """Stessi numeri e stesse righe della pagina (e dell'Excel) nel formato dei report di Rete e VPN."""
+    from .services.rete_presenze import TIPI
+
+    filtro = dict(rete_windows.FILTRI).get(data["filter_code"], "Tutti")
+    etichetta = filtro + (f" · «{data['q']}»" if data["q"] else "")
+    if data.get("tipo") in TIPI:
+        etichetta += f" · {TIPI[data['tipo']][0]}"
+    indici = [rete_windows.COLONNE_EXCEL.index(c) for c in COLONNE_PDF]
+    righe = [[r[i] for i in indici] for r in rete_windows.righe_excel(data["righe"])]
+    ora = timezone.now()
+    giro = data.get("ultimo_giro_at") or "mai"
+    return {
+        "pagina": "indirizzi", "prefisso_file": "ip", "titolo": "Indirizzi IP", "generato": ora, "filtro": etichetta,
+        "sottotitolo": f"DHCP e DNS di Windows Server · ultima lettura {giro} · generato {timezone.localtime(ora):%d/%m/%Y %H:%M}",
+        "copertura": {"mancanti": []}, "filtrato": etichetta != "Tutti",
+        "riepilogo": [(k["label"], k["count"]) for k in data["kpi"]],
+        "grafici": {"barre": [{"titolo": "Che cosa sono (indirizzi attivi)", "voci": [(t["label"], t["count"], None) for t in sorted(data["tipi"], key=lambda x: -x["count"])]}]},
+        "sezioni": [
+            {"titolo": "Indirizzi", "foglio": "Indirizzi", "colonne": list(COLONNE_PDF), "righe": righe,
+             "larghezze": [2, 2.5, 1.8, 2.7, 2.7, 2.7, 1.2, 1.2, 2.5, 2.1, 2]},
+            {"titolo": "Ambiti DHCP", "foglio": "Ambiti", "colonne": ["Server", "Ambito", "Nome", "Stato", "In uso", "Liberi", "% uso"],
+             "righe": [[a.server, a.scope_id, a.nome, a.stato_label, a.in_uso, a.liberi,
+                        f"{a.percentuale_uso:.0f}%" + (" · quasi pieno" if a.pieno else "") if a.percentuale_uso is not None else ""]
+                       for a in data["ambiti"]], "larghezze": [2.4, 2, 3, 1.6, 1.2, 1.2, 2]},
+        ],
+    }
+
+
+def export_pdf(request: HttpRequest, data: dict) -> HttpResponse:
+    from .services import rete_report
+
+    dati = dati_report_pdf(data)
+    resp = HttpResponse(rete_report.pdf(dati), content_type="application/pdf")
+    resp["Content-Disposition"] = f'attachment; filename="{rete_report.nome_file(dati, "pdf")}"'
+    resp["Cache-Control"] = "no-store"
+    log_action(request, "rete_indirizzi_export", "assets", {"formato": "pdf", "filtro": data["filter_code"], "righe": len(data["righe"])})
+    return resp
+
+
 @login_required
 def rete_indirizzi(request: HttpRequest) -> HttpResponse:
     from .views import _assets_shell_context
@@ -214,6 +257,8 @@ def rete_indirizzi(request: HttpRequest) -> HttpResponse:
     data = contesto_pagina(request)
     if request.GET.get("export") == "xlsx":
         return export_excel(request, data)
+    if request.GET.get("export") == "pdf":
+        return export_pdf(request, data)
     return render(request, "assets/pages/rete_indirizzi.html", {
         **_assets_shell_context(request, search_placeholder="Cerca IP, MAC o nome"),
         "page_title": "Indirizzi IP",

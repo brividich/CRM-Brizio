@@ -4,6 +4,9 @@
     {% if in_rete.sorveglianza %}<a class="af-inrete-link" href="{% url 'contatori:sorveglianza' %}">Sorveglianza: {{ in_rete.sorveglianza.get_stato_display }}</a>{% endif %}
   </div>
   <div class="af-it-body">
+    {% if in_rete.dismissione %}
+    <p class="af-inrete-esito is-warn"><span><strong>Dismesso ma ancora in rete.</strong> {% if in_rete.dismissione.il %}Dismesso il {{ in_rete.dismissione.il|date:"d/m/Y" }} ({{ in_rete.dismissione.fonte }}{% if in_rete.dismissione.dettaglio %}, {{ in_rete.dismissione.dettaglio }}{% endif %}){% else %}Data di dismissione non registrata{% endif %}: va scollegato o rimesso in uso.</span></p>
+    {% endif %}
     {% for p in in_rete.proposte %}
     <form method="post" action="{% url 'assets:asset_rete_collega_mac' asset.id %}" class="af-inrete-proposta">{% csrf_token %}
       <input type="hidden" name="endpoint" value="{{ p.endpoint.pk }}"><input type="hidden" name="mac" value="{{ p.mac }}">

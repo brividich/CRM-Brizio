@@ -9,6 +9,15 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC › Rete e VPN: storico 13 mesi, PDF/Excel di Accessi VPN, PDF di Indirizzi IP, data di dismissione
+
+- Riassunto giornaliero della rete (`assets.ReteGiorno`, migrazione `assets 0185`, `rete_presenze.riassumi_giorno`/`riassumi_mancanti`/`storico_lungo`), tenuto 13 mesi; fogli «30 giorni» e «12 mesi» con grafico nel report di In rete adesso (`assets/services/rete_report.py`). Audit classe tecnica in `core/audit_policy.py`.
+- Accessi VPN: pulsanti «PDF» ed «Excel» con i filtri della pagina (`security/services/vpn_report.py`, `security/views_soc.py`, `security/templates/security/vpn_history.html`, audit `soc_vpn_report`).
+- Indirizzi IP: pulsante «PDF» (`assets/views_rete.py` `export_pdf`, `security/views_work.py`, `assets/templates/assets/partials/rete_indirizzi_corpo.html`).
+- `rete_report.excel/pdf` riusabili: `grafici.barre`, `sezione.grafico`, `colori_grafico`, `prefisso_file`.
+- Data di dismissione senza campi nuovi (`assets/services/storico_asset.py` `dismissione`): nell'avviso «Asset dismesso di nuovo in rete» (`assets/services/rete_avvisi.py`) e nel riquadro «In rete» (`rete_in_rete.html`).
+- Test in `assets/tests_rete_presenze.py` e `security/tests/test_esporta_csv.py`; docs `docs/moduli/security.md`, `docs/moduli/assets.md`; guide `security/guide/15_BACKUP_VPN_KPI_ASSET.md`, Centro guide security e assets, guida Asset; `hub_tools/schema_db.py`.
+
 ### Automazioni: orari cambiati nel codice arrivano ai flussi già installati
 
 - `automazioni/schedules.py`: nuova chiave `cron_precedenti` nelle spec e `riallinea_orario_precedente`, chiamata da `register_schedule` (quindi da `setup_q_schedules` al deploy). Un flusso gestito che ha ancora un orario che il codice aveva prima passa a quello nuovo; un orario scelto a mano resta. Censite le 13 spec rimaste indietro in produzione: 12 lavori notturni spostati il 30/11 fuori dalla manutenzione del DB (`ai_pulisci_conversazioni`, `anomalie_cleanup_allegati`, `archivia_attestati_mancanti`, `assets_storico_retention`, `audit_sigilli`, `cleanup_run_logs`, `contatori_pulizia_tvcc`, `gdpr_retention`, `notifiche_archivio`, `reception_pulizia`, `report_emissioni_pulizia`, `security_manutenzione`) e `pr_sgi_controllo_orario` (ogni ora → ogni 15 minuti). `infra_health_alert` (orario scelto a mano, spento) non si tocca.

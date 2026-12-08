@@ -876,6 +876,8 @@ def rete_indirizzi(request):
     data = views_rete.contesto_pagina(request)
     if request.GET.get("export") == "xlsx":
         return views_rete.export_excel(request, data)
+    if request.GET.get("export") == "pdf":
+        return views_rete.export_pdf(request, data)
     from core.middleware import acl_allows_path
 
     asset_url = reverse("assets:rete_indirizzi")

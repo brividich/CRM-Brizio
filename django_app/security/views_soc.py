@@ -128,6 +128,25 @@ def _vpn_csv(request, qs, filters, day_from, day_to):
     )
 
 
+def _vpn_report(request, qs, filters, day_from, day_to):
+    """``?export=pdf|xlsx``: report con gli stessi filtri e periodo della pagina (anche il giorno cliccato)."""
+    from django.http import HttpResponse
+
+    from assets.services import rete_report
+    from core.audit import log_action
+    from security.services import vpn_report
+
+    formato = request.GET["export"]
+    dati = vpn_report.dati_report(qs, filters, day_from, day_to, max_accessi=1000 if formato == "pdf" else vpn_report.MAX_ACCESSI)
+    contenuto = rete_report.pdf(dati) if formato == "pdf" else rete_report.excel(dati)
+    tipo = "application/pdf" if formato == "pdf" else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    resp = HttpResponse(contenuto, content_type=tipo)
+    resp["Content-Disposition"] = f'attachment; filename="{rete_report.nome_file(dati, formato)}"'
+    resp["Cache-Control"] = "no-store"
+    log_action(request, "soc_vpn_report", "security", {"formato": formato, "filtro": dati["filtro"], "accessi": dict(dati["riepilogo"])["Accessi"]})
+    return resp
+
+
 def vpn_history(request):
     """Storico accessi VPN (consentiti/negati) letto dai report Firebox, con filtri e classifiche."""
     if not can_view_security_center(request.user):
@@ -179,6 +198,8 @@ def vpn_history(request):
 
     if esporta_csv.vuole_csv(request):
         return _vpn_csv(request, qs, filters, day_from_eff, day_to_eff)
+    if request.GET.get("export") in ("pdf", "xlsx"):
+        return _vpn_report(request, qs, filters, day_from_eff, day_to_eff)
     previous = None
     if day_from_eff and day_to_eff:
         span = (day_to_eff - day_from_eff).days + 1

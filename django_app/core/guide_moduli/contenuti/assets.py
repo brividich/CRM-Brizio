@@ -328,7 +328,7 @@ GUIDA = {
                 ]),
                 ("p", "Il riconoscimento usa il MAC del punto rete dell'asset, i MAC di Intune e WatchGuard, l'IP e il nome (anche se lo "
                       "stesso nome è già collegato in Intune, WatchGuard o nel SOC). Un indirizzo collegato compare nella riga «Visto da» "
-                      "della scheda asset come fonte «Rete» e fa trovare la porta dello switch. Il pulsante «Excel» scarica le righe mostrate."),
+                      "della scheda asset come fonte «Rete» e fa trovare la porta dello switch. I pulsanti «Excel» e «PDF» scaricano le righe mostrate; il PDF ha in cima i numeri e in fondo gli ambiti DHCP."),
             ],
         },
     ],
