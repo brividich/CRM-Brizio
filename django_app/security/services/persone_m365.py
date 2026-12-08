@@ -349,6 +349,16 @@ def _intero(valore):
         return None
 
 
+def _giorno(valore):
+    """«AAAA-MM-GG» del report di utilizzo; None se vuoto o non valido."""
+    from datetime import date
+
+    try:
+        return date.fromisoformat(str(valore or "").strip()[:10])
+    except ValueError:
+        return None
+
+
 def salva_spazio(caselle: list[dict], onedrive: list[dict]) -> dict:
     """Spazio di casella e OneDrive per UPN. Chi non compare nel report resta com'era."""
     from security.models import UtenteM365
@@ -371,12 +381,13 @@ def salva_spazio(caselle: list[dict], onedrive: list[dict]) -> dict:
         u.onedrive_mb = _mb(r.get("Storage Used (Byte)"))
         u.onedrive_limite_mb = _mb(r.get("Storage Allocated (Byte)"))
         u.onedrive_file = _intero(r.get("File Count"))
+        u.onedrive_attivita_il = _giorno(r.get("Last Activity Date"))
         abbinati.add(u.pk)
     for u in per_upn.values():
         if u.pk in abbinati:
             u.spazio_letto_il = ora
             u.save(update_fields=["casella_mb", "casella_limite_mb", "casella_elementi", "onedrive_mb", "onedrive_limite_mb",
-                                  "onedrive_file", "spazio_letto_il", "aggiornato_il"])
+                                  "onedrive_file", "onedrive_attivita_il", "spazio_letto_il", "aggiornato_il"])
     righe = len(caselle) + len(onedrive)
     return {"account": len(abbinati), "anonimi": bool(righe) and not abbinati}
 

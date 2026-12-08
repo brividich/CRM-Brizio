@@ -2361,6 +2361,7 @@ class UtenteM365(models.Model):
     onedrive_mb = models.FloatField(null=True, blank=True)
     onedrive_limite_mb = models.FloatField(null=True, blank=True)
     onedrive_file = models.IntegerField(null=True, blank=True)
+    onedrive_attivita_il = models.DateField(null=True, blank=True, help_text="Ultima attività su OneDrive (report di utilizzo).")
     spazio_letto_il = models.DateTimeField(null=True, blank=True)
     # Regole della posta in arrivo che inoltrano fuori dall'azienda (MailboxSettings.Read):
     # [{"regola": nome, "azione": "inoltro"|"reindirizzamento"|"inoltro come allegato", "a": [indirizzi esterni]}].
@@ -3071,3 +3072,27 @@ class RiesameInventario(models.Model):
 
     def __str__(self):
         return f"Riesame inventario {timezone.localtime(self.eseguito_il):%d/%m/%Y} ({self.eseguito_da})"
+
+
+class ConsegnaPc(models.Model):
+    """Consegna di un dispositivo a una persona con la presa visione del regolamento sull'uso degli strumenti
+    informatici (ISO 27001 A.5.10 utilizzo accettabile, A.6.2 termini e condizioni d'impiego), con il verbale."""
+
+    asset = models.ForeignKey("assets.Asset", on_delete=models.SET_NULL, null=True, blank=True, related_name="consegne_pc")
+    descrizione = models.CharField(max_length=255)
+    persona_id = models.IntegerField(null=True, blank=True, help_text="AnagraficaDipendente di chi riceve.")
+    persona = models.CharField(max_length=200)
+    consegnato_il = models.DateField()
+    consegnato_da = models.CharField(max_length=150)
+    regolamento = models.CharField(max_length=255, help_text="Documento letto e accettato (titolo e revisione).")
+    accessori = models.TextField(blank=True, default="", help_text="Stato del dispositivo e accessori consegnati.")
+    registrato_da = models.CharField(max_length=150, blank=True, default="")
+    registrato_il = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-consegnato_il", "-id"]
+        verbose_name = "Consegna di un dispositivo"
+        verbose_name_plural = "Consegne dei dispositivi"
+
+    def __str__(self):
+        return f"{self.descrizione}: a {self.persona} il {self.consegnato_il:%d/%m/%Y}"

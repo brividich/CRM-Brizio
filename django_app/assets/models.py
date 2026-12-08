@@ -5814,6 +5814,7 @@ class DispositivoIntune(models.Model):
     presente = models.BooleanField(default=True, help_text="Ancora presente in Intune all'ultima lettura.")
     problemi = models.JSONField(default=list, blank=True)
     problemi_dal = models.DateTimeField(null=True, blank=True)
+    non_conforme_dal = models.DateTimeField(null=True, blank=True, help_text="Da quando Intune lo vede non conforme ai criteri.")
     asset = models.ForeignKey(Asset, null=True, blank=True, on_delete=models.SET_NULL, related_name="dispositivi_intune")
     aggiornato_il = models.DateTimeField(auto_now=True)
 

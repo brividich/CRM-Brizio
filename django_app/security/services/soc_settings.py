@@ -440,8 +440,38 @@ SECTIONS = [
                    "Intune attivo a suo nome (ISO 27001 A.5.11)."),
             Option("ciclo_vita.alert.riesame", True, "Riesame dell'inventario scaduto",
                    "Nessun riesame dell'inventario dei dispositivi negli ultimi 3 mesi (ISO 27001 A.5.9)."),
+            Option("ciclo_vita.alert.non_conforme", True, "Dispositivo non conforme in Intune da giorni",
+                   "PC, telefono o tablet che Intune vede non conforme ai criteri da più dei giorni qui sotto (ISO 27001 A.8.1)."),
+            Option("ciclo_vita.alert.admin_locale", True, "Amministratore locale aggiunto a un PC",
+                   "Un account aggiunto al gruppo Administrators di un PC e non più tolto, fuori dall'elenco degli ammessi "
+                   "(ISO 27001 A.8.2). Serve la fonte «Tutti i PC del dominio» del Registro accessi."),
+            Option("ciclo_vita.alert.senza_onedrive", False, "PC con i dati dell'utente fuori da OneDrive",
+                   "L'utente principale del PC ha OneDrive vuoto o fermo da oltre 14 giorni: un PC perso o guasto porta via "
+                   "i file (ISO 27001 A.8.13). Spento di serie: il dato si vede comunque nella dotazione minima."),
+            Option("ciclo_vita.alert.consegna", False, "Dispositivo assegnato senza verbale di consegna",
+                   "PC assegnato a una persona senza il verbale con la presa visione del regolamento (ISO 27001 A.5.10). "
+                   "Spento di serie: all'inizio riguarda tutti i PC già consegnati."),
+            Option("ciclo_vita.alert.usb_vietata", True, "Chiavette USB collegate dove sono bloccate",
+                   "Solo con il criterio «bloccati»: un alert unico con il numero dei PC che hanno visto una chiavetta "
+                   "negli ultimi 30 giorni, senza nomi (dati riservati del Registro accessi)."),
             Option("ciclo_vita.dismissione_giorni", 30, "Dismissione ferma dopo", "Giorni dalla dismissione.",
                    "int", min_value=7, max_value=365, unit="giorni"),
+            Option("ciclo_vita.non_conforme_giorni", 7, "Non conforme in Intune dopo", "Giorni di non conformità prima dell'alert.",
+                   "int", min_value=1, max_value=90, unit="giorni"),
+            Option("ciclo_vita.regolamento", "", "Regolamento sull'uso degli strumenti informatici",
+                   "Titolo e revisione del documento che chi riceve un dispositivo dichiara di aver letto (scritto nel verbale "
+                   "di consegna). Vuoto: «Regolamento per l'uso degli strumenti informatici aziendali».", "text"),
+            Option("ciclo_vita.admin_locali_ammessi", "", "Amministratori locali ammessi",
+                   "Account o gruppi che possono stare nel gruppo Administrators dei PC (es. l'account gestito da LAPS, il "
+                   "gruppo degli amministratori IT), separati da virgola.", "text"),
+            Option("ciclo_vita.usb_criterio", "non_deciso", "Chiavette USB e dischi esterni",
+                   "Il criterio aziendale sui supporti rimovibili (ISO 27001 A.7.10), riportato nel controllo ISO e nel pacchetto mensile.",
+                   "choice", choices=(("non_deciso", "Non ancora deciso"), ("bloccate", "Bloccati"),
+                                      ("solo_cifrate", "Ammessi solo se cifrati (BitLocker To Go)"), ("libere", "Ammessi senza vincoli"))),
+            Option("ciclo_vita.conservazione_mesi", 12, "Conservazione delle registrazioni chiuse",
+                   "Dismissioni e smarriti chiusi, restituzioni, consegne superate e riesami vecchi (non l'ultimo) si eliminano "
+                   "dopo questi mesi, con i file allegati. I pacchetti ISO mensili già emessi restano.",
+                   "int", min_value=12, max_value=120, unit="mesi"),
             Option("ciclo_vita.quattro_occhi", True, "Quattro occhi su cancellazione e smaltimento",
                    "Una dismissione con dati cancellati o smaltita si chiude solo dopo la verifica di una seconda persona, "
                    "diversa da chi ha registrato cancellazione e smaltimento (ISO 27001 A.5.3)."),
