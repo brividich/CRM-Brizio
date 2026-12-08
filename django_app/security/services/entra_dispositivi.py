@@ -10,7 +10,11 @@
 * ``/directory/deviceLocalCredentials`` (``DeviceLocalCredential.ReadBasic.All``): solo l'elenco dei PC con la
   password dell'amministratore locale salvata da Windows LAPS e la data dell'ultimo salvataggio, mai la password.
 
-Le parti sono indipendenti: senza uno dei due permessi l'altra si legge lo stesso e il giro dice quale manca.
+* ``/deviceManagement/deviceConfigurations`` e i loro ``deviceStatuses`` (``DeviceManagementConfiguration.Read.All``,
+  facoltativo): per ogni PC lo stato dei profili di configurazione classici di Intune (applicato, in errore, in
+  conflitto). Graph v1.0 non dà i profili del catalogo impostazioni né le baseline di sicurezza: restano fuori.
+
+Le parti sono indipendenti: senza uno dei permessi l'altra si legge lo stesso e il giro dice quale manca.
 Una lettura parziale (troncata) non segna niente come sparito. Sola lettura.
 """
 from __future__ import annotations
@@ -28,6 +32,8 @@ URL_DISPOSITIVI = "https://graph.microsoft.com/v1.0/devices"
 URL_CHIAVI = "https://graph.microsoft.com/v1.0/informationProtection/bitlocker/recoveryKeys"
 PERMESSO_LAPS = "DeviceLocalCredential.ReadBasic.All"
 URL_LAPS = "https://graph.microsoft.com/v1.0/directory/deviceLocalCredentials"
+PERMESSO_CONFIGURAZIONI = "DeviceManagementConfiguration.Read.All"
+URL_CONFIGURAZIONI = "https://graph.microsoft.com/v1.0/deviceManagement/deviceConfigurations"
 _SELECT_DISPOSITIVI = ("id,deviceId,displayName,accountEnabled,approximateLastSignInDateTime,trustType,"
                        "operatingSystem,operatingSystemVersion,registrationDateTime")
 INATTIVO_GIORNI = 90
@@ -119,6 +125,71 @@ def applica_laps(credenziali: list[dict], ora=None, *, completa: bool = True) ->
     return {"pc_con_laps": len(visti), "nuovi": nuove, "spariti": sparite}
 
 
+def applica_configurazioni(stati: list[dict], ora=None, *, completa: bool = True) -> dict:
+    """Stati (profilo, dispositivo) letti: aggiorna i presenti e, con la lettura completa, toglie gli altri."""
+    from security.models import ConfigurazioneIntunePc as C
+
+    from .ciclo_vita_pc import norm
+
+    ora = ora or timezone.now()
+    esistenti = {(c.profilo_id, c.dispositivo): c for c in C.objects.all()}
+    visti = set()
+    for raw in stati:
+        pid, nome = _id(raw.get("profilo_id")), norm(raw.get("deviceDisplayName"))
+        if not pid or not nome or (pid, nome) in visti:
+            continue
+        visti.add((pid, nome))
+        c = esistenti.get((pid, nome)) or C(profilo_id=pid, dispositivo=nome)
+        c.profilo_nome = str(raw.get("profilo_nome") or "")[:255]
+        c.dispositivo_display = str(raw.get("deviceDisplayName") or "")[:200]
+        c.utente_upn = str(raw.get("userPrincipalName") or "")[:255]
+        c.stato = str(raw.get("status") or "")[:30]
+        c.segnalato_il = _data(raw.get("lastReportedDateTime"))
+        c.visto_il = ora
+        c.save()
+    tolti = 0
+    if completa:
+        vecchi = [c.pk for k, c in esistenti.items() if k not in visti]
+        tolti = len(vecchi)
+        if vecchi:
+            C.objects.filter(pk__in=vecchi).delete()
+    return {"stati": len(visti), "in_errore": sum(1 for x in stati if str(x.get("status") or "") in C.STATI_KO), "tolti": tolti}
+
+
+def _parte_configurazioni(ora) -> dict:
+    """Profili di configurazione e, per ognuno, lo stato sui dispositivi. Un profilo che non si legge rende la
+    lettura parziale: niente viene tolto."""
+    from core import m365_graph
+
+    try:
+        profili = m365_graph.get_all(URL_CONFIGURAZIONI, permesso=PERMESSO_CONFIGURAZIONI, params={"$select": "id,displayName"})
+    except m365_graph.GraphError as exc:
+        out = {"errore": str(exc)[:500]}
+        if exc.status == 403:
+            out["da_autorizzare"] = PERMESSO_CONFIGURAZIONI
+        return out
+    parziale, errori, stati = m365_graph.troncata(profili), 0, []
+    for p in profili:
+        pid = _id(p.get("id"))
+        if not pid:
+            continue
+        try:
+            elenco = m365_graph.get_all(f"{URL_CONFIGURAZIONI}/{pid}/deviceStatuses", permesso=PERMESSO_CONFIGURAZIONI)
+        except m365_graph.GraphError:
+            logger.warning("Stati del profilo Intune %s non letti", pid, exc_info=True)
+            parziale, errori = True, errori + 1
+            continue
+        parziale = parziale or m365_graph.troncata(elenco)
+        stati += [{**x, "profilo_id": pid, "profilo_nome": p.get("displayName") or ""} for x in elenco]
+    out = applica_configurazioni(stati, ora, completa=not parziale)
+    out["profili"] = len(profili)
+    if errori:
+        out["profili_non_letti"] = errori
+    if parziale:
+        out["saltato_sparite"] = "lettura parziale: niente tolto"
+    return out
+
+
 def _parte(url: str, permesso: str, params: dict | None, applica, ora) -> dict:
     from core import m365_graph
 
@@ -148,18 +219,19 @@ def run(**_kwargs) -> dict:
                               applica_dispositivi, ora),
         "chiavi_bitlocker": _parte(URL_CHIAVI, PERMESSO_CHIAVI, None, applica_chiavi, ora),
         "laps": _parte(URL_LAPS, PERMESSO_LAPS, None, applica_laps, ora),
+        "configurazioni": _parte_configurazioni(ora),
     }
 
 
 def stato_permessi() -> dict:
     """{"dispositivi": True/False/None, "chiavi": …}: letti almeno una volta, rifiutati (da autorizzare) o mai provati."""
-    from security.models import ChiaveBitLocker, CredenzialeLaps, DispositivoEntra, SecurityLetturaLog
+    from security.models import ChiaveBitLocker, ConfigurazioneIntunePc, CredenzialeLaps, DispositivoEntra, SecurityLetturaLog
 
     ultimo = SecurityLetturaLog.objects.filter(codice="entra_dispositivi", finita_il__isnull=False).order_by("-avviata_il").first()
     r = (ultimo.riepilogo or {}) if ultimo else {}
     out = {}
     for chiave, parte, modello in (("dispositivi", "dispositivi", DispositivoEntra), ("chiavi", "chiavi_bitlocker", ChiaveBitLocker),
-                                   ("laps", "laps", CredenzialeLaps)):
+                                   ("laps", "laps", CredenzialeLaps), ("configurazioni", "configurazioni", ConfigurazioneIntunePc)):
         esito = r.get(parte) if isinstance(r.get(parte), dict) else {}
         if esito.get("da_autorizzare"):
             out[chiave] = False
@@ -168,6 +240,7 @@ def stato_permessi() -> dict:
         else:
             out[chiave] = None
     out["permesso_dispositivi"], out["permesso_chiavi"], out["permesso_laps"] = PERMESSO_DISPOSITIVI, PERMESSO_CHIAVI, PERMESSO_LAPS
+    out["permesso_configurazioni"] = PERMESSO_CONFIGURAZIONI
     return out
 
 
@@ -197,3 +270,15 @@ def device_con_laps():
         return None
     ids = set(CredenzialeLaps.objects.filter(sparita_il__isnull=True).values_list("device_id", flat=True))
     return ids or None
+
+
+def configurazioni_per_pc() -> dict[str, list] | None:
+    """{nome PC normalizzato: [ConfigurazioneIntunePc]}; None se i profili non sono mai stati letti."""
+    from security.models import ConfigurazioneIntunePc
+
+    if stato_permessi()["configurazioni"] is not True:
+        return None
+    out: dict[str, list] = {}
+    for c in ConfigurazioneIntunePc.objects.exclude(stato__in=("notApplicable", "notAssigned")).order_by("profilo_nome"):
+        out.setdefault(c.dispositivo, []).append(c)
+    return out

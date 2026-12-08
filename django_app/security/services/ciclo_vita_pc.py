@@ -50,6 +50,10 @@ ALERT_CONTROLLI = {
     "senza_onedrive": ("ciclo_vita.alert.senza_onedrive", "PC con i dati dell'utente fuori da OneDrive", "low"),
     "consegna": ("ciclo_vita.alert.consegna", "Dispositivo assegnato senza verbale di consegna", "low"),
     "usb_vietata": ("ciclo_vita.alert.usb_vietata", "Chiavette USB collegate dove sono bloccate", "medium"),
+    "epdr_ko": ("ciclo_vita.alert.epdr_ko", "PC con l'antivirus non attivo o che non si collega", "high"),
+    "configurazione": ("ciclo_vita.alert.configurazione", "PC con impostazioni di sicurezza di Intune in errore", "medium"),
+    "pc_fermo": ("ciclo_vita.alert.pc_fermo", "PC assegnato che nessuna fonte vede da giorni", "medium"),
+    "verbale_da_firmare": ("ciclo_vita.alert.verbale_da_firmare", "Consegna senza il verbale firmato", "low"),
 }
 
 
@@ -120,9 +124,19 @@ def contesto_dotazione() -> dict:
     from .ciclo_vita_iso import admin_locali, onedrive_per_upn
     from .entra_dispositivi import device_con_laps
 
+    from security.models import WatchGuardDispositivo
+
+    from . import soc_settings
+    from .entra_dispositivi import configurazioni_per_pc
+
     lette = postazioni_lette()
+    wg = {}
+    for w in WatchGuardDispositivo.objects.filter(presente=True, gestito=True).order_by("letto_il"):
+        wg[norm(w.host)] = w
     return {"chiavi": chiavi_bitlocker(), "laps": device_con_laps(), "revisioni": revisioni_seconde(),
-            "onedrive": onedrive_per_upn(), "postazioni": lette, "admin": admin_locali(lette) if lette else {}}
+            "onedrive": onedrive_per_upn(), "postazioni": lette, "admin": admin_locali(lette) if lette else {},
+            "wg": wg, "epdr_giorni": int(soc_settings.value("ciclo_vita.epdr_giorni") or 7),
+            "configurazioni": configurazioni_per_pc()}
 
 
 def voce_chiave(d, chiavi) -> dict | None:
@@ -186,6 +200,45 @@ def voce_onedrive(d, onedrive) -> dict | None:
     return _voce("onedrive", etichetta, True, f"{u.onedrive_file} file, attivo il {u.onedrive_attivita_il:%d/%m/%Y}")
 
 
+def voce_epdr(r: dict, ctx: dict, ora=None) -> dict:
+    """«Antivirus WatchGuard EPDR attivo»: il PC è nell'elenco dei PC di WatchGuard con la protezione attiva, il motore
+    aggiornato e un contatto negli ultimi giorni. Senza l'elenco dell'API vale la sola presenza nell'inventario."""
+    etichetta = "Antivirus WatchGuard EPDR attivo"
+    w = (ctx.get("wg") or {}).get(r.get("key") or "")
+    if w is None:
+        return _voce("epdr", etichetta, bool(r.get("watchguard")), "" if r.get("watchguard") else "WatchGuard non lo vede")
+    if w.protezione is None:
+        return _voce("epdr", etichetta, None, "WatchGuard non dice lo stato della protezione")
+    if w.protezione != 1:
+        return _voce("epdr", etichetta, False, f"protezione «{w.protezione_label.lower()}» nella console WatchGuard")
+    if w.motore_aggiornato is False:
+        return _voce("epdr", etichetta, False, "motore antivirus non aggiornato")
+    giorni = int(ctx.get("epdr_giorni") or 7)
+    if w.ultima_connessione and w.ultima_connessione < (ora or timezone.now()) - timedelta(days=giorni):
+        return _voce("epdr", etichetta, False, f"non si collega a WatchGuard dal {timezone.localtime(w.ultima_connessione):%d/%m/%Y}: "
+                                               "la protezione non riceve aggiornamenti né criteri")
+    return _voce("epdr", etichetta, True, "protezione attiva")
+
+
+STATI_CONFIGURAZIONE = {"error": "in errore", "conflict": "in conflitto con un altro profilo", "nonCompliant": "non applicato"}
+
+
+def voce_configurazione(chiave: str, ctx: dict) -> dict | None:
+    """«Impostazioni di sicurezza di Intune applicate»: nessun profilo di configurazione in errore o in conflitto.
+    None se i profili non sono mai stati letti (permesso facoltativo)."""
+    conf = ctx.get("configurazioni")
+    if conf is None:
+        return None
+    etichetta = "Impostazioni di sicurezza di Intune applicate"
+    voci = conf.get(chiave) or []
+    if not voci:
+        return _voce("configurazione", etichetta, None, "nessun profilo di configurazione segnalato per questo PC")
+    ko = [c for c in voci if c.in_errore]
+    if ko:
+        return _voce("configurazione", etichetta, False, "; ".join(f"«{c.profilo_nome}» {STATI_CONFIGURAZIONE.get(c.stato, c.stato)}" for c in ko))
+    return _voce("configurazione", etichetta, True, f"{len(voci)} profil{'o' if len(voci) == 1 else 'i'} senza errori")
+
+
 def voce_admin(chiave: str, ctx: dict) -> dict | None:
     """«Nessun amministratore locale in più»: solo per i PC di cui il Registro accessi legge gli eventi."""
     if chiave not in (ctx.get("postazioni") or set()):
@@ -217,8 +270,7 @@ def dotazione(r: dict, ctx: dict | None = None) -> list[dict]:
                 if v is not None:
                     voci.append(v)
     if tipo == "windows":
-        voci.append(_voce("epdr", "Antivirus WatchGuard EPDR", bool(r.get("watchguard")),
-                          "" if r.get("watchguard") else "WatchGuard non lo vede"))
+        voci.append(voce_epdr(r, ctx))
     if d is None:
         voci.append(_voce("intune", "Gestito e conforme in Intune", False, "non gestito da Intune"))
     else:
@@ -235,7 +287,7 @@ def dotazione(r: dict, ctx: dict | None = None) -> list[dict]:
         v = voce_aggiornato(d, ctx.get("revisioni"))
         if v is not None:
             voci.append(v)
-        for v in (voce_onedrive(d, ctx.get("onedrive")), voce_admin(r.get("key") or "", ctx)):
+        for v in (voce_configurazione(r.get("key") or "", ctx), voce_onedrive(d, ctx.get("onedrive")), voce_admin(r.get("key") or "", ctx)):
             if v is not None:
                 voci.append(v)
         nome = r.get("nome") or ""
@@ -634,6 +686,52 @@ def _persona_da_upn(upn: str):
     return None
 
 
+PC_FERMO_GIORNI = 30
+
+
+def pc_fermi(ora=None, ctx: dict | None = None, righe: list | None = None) -> list[dict]:
+    """PC e portatili in uso con un assegnatario che nessuna fonte con data (Intune, WatchGuard, Entra, AD) vede da più di
+    ``ciclo_vita.pc_fermo_giorni``. Quelli mai visti sono già tra i «PC in uso che nessuna fonte vede»; fuori quelli
+    fuori rete per scelta e quelli già segnalati smarriti o in dismissione."""
+    from assets.models import Asset
+    from security.models import ComputerAD, DestinoPc, DispositivoEntra, PcFuoriRete, PcPerso
+
+    from . import pc_copertura, soc_settings
+
+    ora = ora or timezone.now()
+    giorni = int(soc_settings.value("ciclo_vita.pc_fermo_giorni") or PC_FERMO_GIORNI)
+    limite = ora - timedelta(days=giorni)
+    ctx = ctx if ctx is not None else contesto_dotazione()
+    righe = righe if righe is not None else pc_copertura.righe(proposte=False)
+    per_asset = {r["asset"].pk: r for r in righe if r["asset"] is not None}
+    esclusi = set(PcFuoriRete.objects.values_list("asset_id", flat=True))
+    esclusi |= set(PcPerso.objects.filter(chiuso_il__isnull=True).exclude(asset_id=None).values_list("asset_id", flat=True))
+    esclusi |= set(DestinoPc.objects.filter(chiuso_il__isnull=True).exclude(asset_id=None).values_list("asset_id", flat=True))
+    entra_id = {e.device_id: e.ultimo_accesso for e in DispositivoEntra.objects.filter(sparito_il__isnull=True).only("device_id", "ultimo_accesso")}
+    entra_nome = {norm(e.nome): e.ultimo_accesso for e in DispositivoEntra.objects.filter(sparito_il__isnull=True).only("nome", "ultimo_accesso")}
+    ad = {c.nome: c.ultimo_accesso for c in ComputerAD.objects.filter(sparito_il__isnull=True).only("nome", "ultimo_accesso")}
+    out = []
+    for a in Asset.objects.filter(status=Asset.STATUS_IN_USE, asset_type__in=_tipi_pc()).exclude(assignment_to="").order_by("name"):
+        if a.pk in esclusi or not (a.assignment_to or "").strip():
+            continue
+        r = per_asset.get(a.pk)
+        chiave = r["key"] if r else norm(a.name)
+        d = r["intune"] if r else None
+        w = (ctx.get("wg") or {}).get(chiave)
+        contatti = [("Intune", d.ultima_sync if d else None), ("WatchGuard", w.ultima_connessione if w else None),
+                    ("Entra", entra_id.get(d.entra_device_id) if d is not None and d.entra_device_id else entra_nome.get(chiave)),
+                    ("AD", ad.get(chiave))]
+        contatti = [(f, q) for f, q in contatti if q]
+        if not contatti:
+            continue
+        ultimo = max(q for _f, q in contatti)
+        if ultimo < limite:
+            out.append({"asset": a, "ultimo": ultimo, "giorni": (ora - ultimo).days,
+                        "fonti": ", ".join(f"{f} {timezone.localtime(q):%d/%m/%Y}" for f, q in sorted(contatti, key=lambda x: x[1], reverse=True))})
+    out.sort(key=lambda x: x["ultimo"])
+    return out
+
+
 def quadro(ora=None) -> dict:
     """Tutto ciò che la pagina Ciclo di vita mostra, in un giro di letture."""
     from assets.models import Asset, DispositivoIntune
@@ -682,6 +780,19 @@ def quadro(ora=None) -> dict:
 
     out["consegne_mancanti"] = senza_consegna()
     out["consegne"] = list(ConsegnaPc.objects.select_related("asset")[:10])
+    from .ciclo_vita_iso import fine_vita, verbali_da_firmare
+
+    out["verbali_da_firmare"] = verbali_da_firmare()
+    for c in out["verbali_da_firmare"]:
+        c.giorni = (timezone.localtime(ora).date() - c.consegnato_il).days
+    out["fine_vita_stato"] = fine_vita(timezone.localtime(ora).date())
+    out["fine_vita"] = out["fine_vita_stato"]["righe"]
+    out["pc_fermi"] = pc_fermi(ora, ctx=ctx, righe=righe)
+    from . import soc_settings
+
+    out["pc_fermo_giorni"] = int(soc_settings.value("ciclo_vita.pc_fermo_giorni") or PC_FERMO_GIORNI)
+    out["configurazioni_ko"] = [] if ctx["configurazioni"] is None else sorted(
+        ((k, [c for c in v if c.in_errore]) for k, v in ctx["configurazioni"].items() if any(c.in_errore for c in v)), key=lambda x: x[0])
     out["usb"] = supporti_rimovibili(ora)
     out["conservazione"] = stato_conservazione()
     out["postazioni_lette"] = len(ctx["postazioni"])
@@ -812,7 +923,8 @@ def registro(dal: date | None = None, al: date | None = None) -> list[list]:
 
     for x in ConsegnaPc.objects.select_related("asset"):
         righe.append([x.consegnato_il, "Consegna", x.persona, f"#{x.asset.asset_tag}" if x.asset else "—",
-                      (x.asset.serial_number or "—") if x.asset else "—", f"presa visione: {x.regolamento}", x.accessori or "—", "",
+                      (x.asset.serial_number or "—") if x.asset else "—", f"presa visione: {x.regolamento}",
+                      (x.accessori or "—") + (f" · verbale firmato (SHA-256 {x.firmato_sha256})" if x.firmato else " · verbale firmato da caricare"), "",
                       f"consegnato da {x.consegnato_da}", "Registrata"])
     for x in PcPerso.objects.select_related("asset", "incidente"):
         inc = f"incidente {x.incidente.code or x.incidente_id}" if x.incidente_id else "—"
@@ -858,7 +970,10 @@ def controlli(ora=None) -> dict[str, list[dict]]:
             if d.cifrato is False:
                 out["non_cifrato"].append({"chiave": r["key"], "pc": r["nome"], "dettaglio": "Intune segnala il dispositivo mobile non cifrato."})
             continue
-        if d is not None and not r["watchguard"]:
+        v = voce_epdr(r, ctx, ora)
+        if v["ok"] is False and r["key"] in ctx["wg"]:
+            out["epdr_ko"].append({"chiave": r["key"], "pc": r["nome"], "dettaglio": v["testo"][:1].upper() + v["testo"][1:] + "."})
+        if d is not None and not r["watchguard"] and r["key"] not in ctx["wg"]:
             out["senza_epdr"].append({"chiave": r["key"], "pc": r["nome"], "dettaglio": "Gestito da Intune ma WatchGuard EPDR non lo vede."})
         if d is not None and d.cifrato is False:
             out["non_cifrato"].append({"chiave": r["key"], "pc": r["nome"], "dettaglio": "Intune segnala il disco non cifrato (BitLocker)."})
@@ -881,6 +996,9 @@ def controlli(ora=None) -> dict[str, list[dict]]:
                 out["admin_locale"].append({"chiave": f"{r['key']}|{x['membro'].casefold()}", "pc": r["nome"],
                                             "dettaglio": f"{x['membro']} aggiunto al gruppo Administrators il "
                                                          f"{timezone.localtime(x['aggiunto_il']):%d/%m/%Y %H:%M} da {x['da'] or '—'} e non più tolto."})
+        v = voce_configurazione(r["key"], ctx)
+        if v is not None and v["ok"] is False:
+            out["configurazione"].append({"chiave": r["key"], "pc": r["nome"], "dettaglio": "Profili di configurazione di Intune: " + v["testo"] + "."})
         v = voce_onedrive(d, ctx["onedrive"])
         if v is not None and v["ok"] is False:
             out["senza_onedrive"].append({"chiave": r["key"], "pc": r["nome"], "dettaglio": v["testo"] + "."})
@@ -890,8 +1008,17 @@ def controlli(ora=None) -> dict[str, list[dict]]:
     for d in DestinoPc.objects.filter(chiuso_il__isnull=True, creato_il__lt=ora - timedelta(days=giorni)):
         out["dismissione_ferma"].append({"chiave": f"destino{d.pk}", "pc": d.descrizione,
                                          "dettaglio": f"Aperta dal {timezone.localtime(d.creato_il):%d/%m/%Y}: manca {', '.join(mancanti(d)).lower()}."})
-    from .ciclo_vita_iso import da_restituire, senza_consegna, stato_riesame, supporti_rimovibili
+    from .ciclo_vita_iso import VERBALE_FIRMATO_GIORNI, da_restituire, senza_consegna, stato_riesame, supporti_rimovibili, verbali_da_firmare
 
+    oggi = timezone.localtime(ora).date()
+    for c in verbali_da_firmare():
+        if (oggi - c.consegnato_il).days > VERBALE_FIRMATO_GIORNI:
+            out["verbale_da_firmare"].append({"chiave": f"firma{c.pk}", "pc": c.descrizione,
+                                              "dettaglio": f"Consegnato a {c.persona} il {c.consegnato_il:%d/%m/%Y}: la scansione del verbale firmato non è ancora caricata."})
+    for x in pc_fermi(ora, ctx=ctx):
+        out["pc_fermo"].append({"chiave": f"fermo{x['asset'].pk}", "pc": f"#{x['asset'].asset_tag} {x['asset'].name}",
+                                "dettaglio": f"Assegnato a {x['asset'].assignment_to}, ultimo contatto il {timezone.localtime(x['ultimo']):%d/%m/%Y} "
+                                             f"({x['fonti']}): perso, dimenticato o da restituire?"})
     for a in senza_consegna():
         out["consegna"].append({"chiave": f"consegna{a.pk}-{norm(a.assignment_to)}", "pc": f"#{a.asset_tag} {a.name}",
                                 "dettaglio": f"Assegnato a {a.assignment_to} senza il verbale di consegna con la presa visione del regolamento."})

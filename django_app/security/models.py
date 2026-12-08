@@ -3074,6 +3074,10 @@ class RiesameInventario(models.Model):
         return f"Riesame inventario {timezone.localtime(self.eseguito_il):%d/%m/%Y} ({self.eseguito_da})"
 
 
+def _percorso_verbale_firmato(instance, filename):
+    return f"security/consegne/{timezone.localdate():%Y}/{filename}"
+
+
 class ConsegnaPc(models.Model):
     """Consegna di un dispositivo a una persona con la presa visione del regolamento sull'uso degli strumenti
     informatici (ISO 27001 A.5.10 utilizzo accettabile, A.6.2 termini e condizioni d'impiego), con il verbale."""
@@ -3088,6 +3092,13 @@ class ConsegnaPc(models.Model):
     accessori = models.TextField(blank=True, default="", help_text="Stato del dispositivo e accessori consegnati.")
     registrato_da = models.CharField(max_length=150, blank=True, default="")
     registrato_il = models.DateTimeField(default=timezone.now)
+    firmato = models.FileField(upload_to=_percorso_verbale_firmato, max_length=500, blank=True, default="",
+                               storage=PrivateAttachmentStorage(download_hint="Scarica da SOC › Dispositivi › Ciclo di vita."),
+                               help_text="Scansione del verbale firmato da chi riceve e da chi consegna.")
+    firmato_nome = models.CharField(max_length=255, blank=True, default="")
+    firmato_sha256 = models.CharField(max_length=64, blank=True, default="")
+    firmato_il = models.DateTimeField(null=True, blank=True)
+    firmato_da = models.CharField(max_length=150, blank=True, default="", help_text="Chi ha caricato la scansione.")
 
     class Meta:
         ordering = ["-consegnato_il", "-id"]
@@ -3096,3 +3107,33 @@ class ConsegnaPc(models.Model):
 
     def __str__(self):
         return f"{self.descrizione}: a {self.persona} il {self.consegnato_il:%d/%m/%Y}"
+
+
+class ConfigurazioneIntunePc(models.Model):
+    """Stato di un profilo di configurazione di Intune su un dispositivo (``deviceConfigurations/{id}/deviceStatuses``,
+    permesso facoltativo ``DeviceManagementConfiguration.Read.All``): impostazioni di sicurezza applicate o in errore
+    (ISO 27001 A.8.9). Graph non dà l'ID del dispositivo: si abbina per nome, come il resto del portale."""
+
+    STATI_KO = ("error", "conflict", "nonCompliant")
+
+    profilo_id = models.CharField(max_length=64)
+    profilo_nome = models.CharField(max_length=255, blank=True, default="")
+    dispositivo = models.CharField(max_length=200, db_index=True, help_text="Nome normalizzato (minuscolo, senza dominio).")
+    dispositivo_display = models.CharField(max_length=200, blank=True, default="")
+    utente_upn = models.CharField(max_length=255, blank=True, default="")
+    stato = models.CharField(max_length=30, blank=True, default="", help_text="unknown, notApplicable, compliant, remediated, "
+                                                                               "nonCompliant, error, conflict, notAssigned")
+    segnalato_il = models.DateTimeField(null=True, blank=True)
+    visto_il = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        unique_together = [("profilo_id", "dispositivo")]
+        verbose_name = "Profilo di configurazione Intune su un dispositivo"
+        verbose_name_plural = "Profili di configurazione Intune sui dispositivi"
+
+    def __str__(self):
+        return f"{self.profilo_nome} su {self.dispositivo_display or self.dispositivo}: {self.stato}"
+
+    @property
+    def in_errore(self):
+        return self.stato in self.STATI_KO

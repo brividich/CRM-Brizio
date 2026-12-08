@@ -148,8 +148,9 @@ LETTURE = (
     Lettura("entra_dispositivi", "Dispositivi e chiavi BitLocker di Entra", "Microsoft 365",
             "Dispositivi registrati in Entra ID (abilitato, ultimo accesso) e l'elenco delle chiavi di ripristino BitLocker "
             "salvate in Entra, senza mai leggerne il contenuto: dismissioni dei PC, dispositivi vecchi da disabilitare, PC cifrati "
-            "senza chiave al sicuro; anche i PC con la password LAPS salvata (mai la password). Permessi Graph Device.Read.All, "
-            "BitlockerKey.ReadBasic.All e DeviceLocalCredential.ReadBasic.All.",
+            "senza chiave al sicuro; anche i PC con la password LAPS salvata (mai la password) e lo stato dei profili di "
+            "configurazione di Intune su ogni PC. Permessi Graph Device.Read.All, BitlockerKey.ReadBasic.All, "
+            "DeviceLocalCredential.ReadBasic.All e DeviceManagementConfiguration.Read.All (gli ultimi due facoltativi).",
             "alle 6:05, 12:05 e 18:05", "security.services.entra_dispositivi:run", requisito="graph",
             dati_url="security:pc_ciclo_vita", dati_label="Ciclo di vita"),
     Lettura("registro_ad", "Account di Active Directory", "Registro accessi",

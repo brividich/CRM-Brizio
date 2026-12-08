@@ -62,6 +62,8 @@ def _post(request):
     utente = request.user.get_username()
     if azione == "allega":
         _allega(request, utente)
+    elif azione == "consegna_firmata":
+        _carica_firmato(request, utente)
     elif azione in ("restituzione", "consegna", "perso", "perso_spunta", "perso_chiudi", "riesame"):
         _post_iso(request, azione, utente)
     elif azione.startswith("destino_"):
@@ -248,7 +250,8 @@ def _post_iso(request, azione: str, utente: str) -> None:
 
 
 def _verbale(request):
-    """PDF del verbale di riconsegna (``?verbale=restituzione&id=``), di consegna (``consegna``) o del riesame (``riesame``)."""
+    """PDF del verbale di riconsegna (``?verbale=restituzione&id=``), di consegna (``consegna``) o del riesame (``riesame``);
+    ``consegna_firmata`` scarica la scansione firmata caricata."""
     from django.http import Http404, HttpResponse
 
     from .models import ConsegnaPc, RestituzionePc, RiesameInventario
@@ -257,6 +260,14 @@ def _verbale(request):
     tipo, pk = request.GET.get("verbale"), str(request.GET.get("id", ""))
     if not pk.isdigit():
         raise Http404
+    if tipo == "consegna_firmata":
+        from django.http import FileResponse
+
+        c = ConsegnaPc.objects.filter(pk=int(pk)).first()
+        if c is None or not c.firmato:
+            raise Http404
+        _audit(request, "soc_ciclo_vita_verbale_firmato_scaricato", {"consegna": c.descrizione, "sha256": c.firmato_sha256}, oggetto=c)
+        return FileResponse(c.firmato.open("rb"), as_attachment=True, filename=c.firmato_nome or f"verbale_firmato_{c.pk}")
     if tipo == "restituzione":
         r = RestituzionePc.objects.select_related("asset").filter(pk=int(pk)).first()
         contenuto = iso.verbale_restituzione_pdf(r) if r else None
@@ -308,6 +319,37 @@ def _allega(request, utente: str) -> None:
     _audit(request, "soc_ciclo_vita_allegato", {"dismissione": d.descrizione, "tipo": a.tipo, "file": a.nome_originale,
                                                 "sha256": a.sha256, "byte": a.dimensione}, oggetto=d)
     messages.success(request, f"{d.descrizione}: allegato «{a.nome_originale}» (SHA-256 {a.sha256[:16]}…).")
+
+
+def _carica_firmato(request, utente: str) -> None:
+    """Scansione del verbale di consegna firmato (PDF o foto), con l'impronta SHA-256."""
+    from core.upload_mime import UploadMimeValidationError, valida_per_estensione
+
+    from .models import ConsegnaPc
+    from .services import ciclo_vita_iso as iso
+    from .views_work import _puo_assegnare_asset
+
+    pk = str(request.POST.get("id", ""))
+    c = ConsegnaPc.objects.select_related("asset").filter(pk=int(pk)).first() if pk.isdigit() else None
+    if c is None or (c.asset is not None and not _puo_assegnare_asset(request, c.asset)):
+        messages.error(request, "Consegna non trovata o senza il permesso di modificare l'asset.")
+        return
+    file = request.FILES.get("file")
+    if file is None:
+        messages.error(request, "Scegli la scansione del verbale firmato.")
+        return
+    try:
+        valida_per_estensione(file, svc.ALLEGATO_ESTENSIONI, max_bytes=svc.ALLEGATO_MAX_BYTES, label="Verbale firmato")
+        iso.carica_verbale_firmato(c, file, utente)
+    except UploadMimeValidationError as exc:
+        messages.error(request, f"{exc} Ammessi: PDF o foto PNG/JPG, fino a 15 MB.")
+        return
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        return
+    _audit(request, "soc_ciclo_vita_verbale_firmato", {"consegna": c.descrizione, "persona": c.persona, "file": c.firmato_nome,
+                                                       "sha256": c.firmato_sha256}, oggetto=c)
+    messages.success(request, f"{c.descrizione}: verbale firmato caricato (SHA-256 {c.firmato_sha256[:16]}…).")
 
 
 def pc_ciclo_vita_allegato(request, pk: int):
@@ -422,5 +464,6 @@ def pc_ciclo_vita(request):
                              .order_by("name").only("id", "asset_tag", "name")),
         **_contesto_consegne(q, can_manage),
         "non_conforme_giorni": giorni_nc, "soglia_non_conforme": timezone.now() - timedelta(days=giorni_nc), "now_dt": timezone.now(),
+        "verbale_firmato_giorni": iso.VERBALE_FIRMATO_GIORNI,
         "stati_apertura": [(DestinoPc.IN_ATTESA, "In CED in attesa di cancellazione"), (DestinoPc.RIUSO, "Da riassegnare previa reinizializzazione")],
     })
