@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Test: i quattro test rossi su main tornano verdi
+
+- `core/audit_policy_classe_a.py`: `contatori.sorveglianzaasset` e `contatori.impostazionisorveglianza` tolti dalla classe A, dove erano doppi (sono già in `IGNORED_FIELDS`: audit pieno meno i campi scritti a ogni giro). Nessun cambio a cosa viene registrato.
+- `core/tests_impostazioni_tutte_le_pagine.py`: 13 rotte sotto «impostazioni/configurazione» messe fra le eccezioni con il motivo (azioni e API dentro pagine già in tabella; Presenti, SMO, Refresh procedure e Salute dei dati hanno un gate proprio). Nessun permesso cambiato: legarle alla tabella cambierebbe chi le apre.
+- `core/tests_report_centro.py`: persona di prova con la convenzione del portale (`first_name` = cognome).
+- `security/tests/test_iso27001.py`: chiude il file del PDF scaricato (su Windows la cartella temporanea non si cancellava).
+
 ### SOC › Rete e VPN: storico 13 mesi, PDF/Excel di Accessi VPN, PDF di Indirizzi IP, data di dismissione
 
 - Riassunto giornaliero della rete (`assets.ReteGiorno`, migrazione `assets 0185`, `rete_presenze.riassumi_giorno`/`riassumi_mancanti`/`storico_lungo`), tenuto 13 mesi; fogli «30 giorni» e «12 mesi» con grafico nel report di In rete adesso (`assets/services/rete_report.py`). Audit classe tecnica in `core/audit_policy.py`.
