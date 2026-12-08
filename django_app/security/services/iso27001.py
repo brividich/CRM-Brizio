@@ -332,18 +332,30 @@ def _v_8_7(dal, al):
     wg = WatchGuardDispositivo.objects.filter(presente=True, gestito=True)
     wg_tot = wg.count()
     wg_ko = [d.host_display or d.host for d in wg if not d.protetto]
+    from security.services import soc_settings
+
+    giorni_wg = int(soc_settings.value("ciclo_vita.epdr_giorni") or 7)
+    soglia_wg = timezone.now() - timedelta(days=giorni_wg)
+    wg_fermi = [d.host_display or d.host for d in wg if d.protetto and d.ultima_connessione and d.ultima_connessione < soglia_wg]
     pct = _pct(coperti, totale)
     numeri = {"dispositivi": totale, "con_antimalware": coperti, "senza_antimalware": len(scoperti), "copertura_pct": pct,
-              "watchguard_gestiti": wg_tot, "watchguard_protezione_non_attiva": len(wg_ko)}
+              "watchguard_gestiti": wg_tot, "watchguard_protezione_non_attiva": len(wg_ko),
+              f"watchguard_senza_contatto_oltre_{giorni_wg}gg": len(wg_fermi)}
     azioni = []
     if scoperti:
         azioni.append("Installare l'agente su: " + ", ".join(scoperti[:8]) + (" …" if len(scoperti) > 8 else "") + ", oppure segnare il dispositivo come fuori perimetro.")
     if wg_ko:
         azioni.append("Protezione non attiva o motore vecchio su: " + ", ".join(wg_ko[:8]) + (" …" if len(wg_ko) > 8 else "") + " (console WatchGuard).")
+    if wg_fermi:
+        azioni.append(f"Non si collegano a WatchGuard da oltre {giorni_wg} giorni: " + ", ".join(wg_fermi[:8]) + (" …" if len(wg_fermi) > 8 else "")
+                      + " (accesi? agente fermo?).")
     if pct < SOGLIA_COPERTURA_MIN:
         return _esito(NON_CONFORME, f"Solo {pct}% dei dispositivi ha un antimalware ({coperti} su {totale}).", numeri, ev, azioni)
-    if pct < SOGLIA_COPERTURA_OK or wg_ko:
-        return _esito(ATTENZIONE, f"{coperti} dispositivi su {totale} con antimalware ({pct}%); {len(wg_ko)} con protezione non attiva.", numeri, ev, azioni)
+    if pct < SOGLIA_COPERTURA_OK or wg_ko or wg_fermi:
+        frase = f"{coperti} dispositivi su {totale} con antimalware ({pct}%); {len(wg_ko)} con protezione non attiva"
+        if wg_fermi:
+            frase += f", {len(wg_fermi)} senza contatto da oltre {giorni_wg} giorni"
+        return _esito(ATTENZIONE, frase + ".", numeri, ev, azioni)
     return _esito(OK, f"Tutti i {totale} dispositivi hanno un antimalware attivo.", numeri, ev)
 
 
@@ -709,6 +721,17 @@ def indicatori_ciclo_vita(dal=None, al=None) -> dict:
     out["chiavette_cifrate_in_entra"] = usb["chiavette_cifrate"]
     out["pc_con_blocchi_usb_30gg"] = usb["pc_con_blocchi"]
     out["conservazione_mesi"] = cvi.mesi_conservazione()
+    out["verbali_firmati_da_caricare"] = len(cvi.verbali_da_firmare())
+    out["epdr_attivo_pct"] = quota("epdr")[0]
+    out["configurazioni_lette"] = ctx["configurazioni"] is not None
+    out["configurazione_ok_pct"], out["pc_configurazione_valutati"] = quota("configurazione")
+    out["pc_configurazione_in_errore"] = sum(1 for vv in voci.values() for v in vv if v["codice"] == "configurazione" and v["ok"] is False)
+    out["pc_fermi"] = len(cv.pc_fermi(ora, ctx=ctx, righe=righe))
+    fv = cvi.fine_vita()
+    out["vita_utile_anni"] = fv["anni"]
+    out["pc_oltre_vita_utile"] = fv["oltre"]
+    out["pc_fine_vita_12_mesi"] = fv["entro_12_mesi"]
+    out["pc_garanzia_scaduta"] = fv["garanzia_scaduta"]
     return out
 
 
@@ -758,7 +781,8 @@ def _v_8_1(dal, al):
     if not k["dispositivi"]:
         return _non_disponibile("Nessun dispositivo letto da Intune o dal registro asset.", evidenze=ev)
     numeri = {x: k[x] for x in ("dispositivi", "dispositivi_mobili", "dotazione_completa_pct", "cifrati_pct", "chiave_bitlocker_pct",
-                                "laps_pct", "windows_aggiornato_pct", "smarriti_rubati_aperti", "non_conformi_intune", "onedrive_pct")}
+                                "laps_pct", "windows_aggiornato_pct", "smarriti_rubati_aperti", "non_conformi_intune", "onedrive_pct",
+                                "epdr_attivo_pct", "pc_fermi")}
     pct = k["dotazione_completa_pct"] or 0
     frase = f"Dotazione minima completa sul {pct}% dei {k['dispositivi']} dispositivi"
     if k["cifrati_pct"] is not None:
@@ -776,14 +800,37 @@ def _v_5_10(dal, al):
     """Utilizzo accettabile: chi riceve un dispositivo firma il verbale con la presa visione del regolamento."""
     ev = [_evidenza("Consegne dei dispositivi", "security:pc_ciclo_vita")]
     k = indicatori_ciclo_vita(dal, al)
-    numeri = {x: k.get(x) for x in ("assegnati_senza_consegna", "consegne_registrate", "consegne_nel_periodo")}
+    numeri = {x: k.get(x) for x in ("assegnati_senza_consegna", "consegne_registrate", "consegne_nel_periodo", "verbali_firmati_da_caricare")}
     if not k["consegne_registrate"] and k["assegnati_senza_consegna"]:
         return _esito(NON_CONFORME, "Nessun verbale di consegna registrato: non c'è prova che chi usa i dispositivi abbia letto il regolamento.",
                       numeri, ev, ["Registrare le consegne in Ciclo di vita › Consegne e far firmare il verbale."])
     if k["assegnati_senza_consegna"]:
         return _esito(ATTENZIONE, f"{_plurale(k['assegnati_senza_consegna'], 'dispositivo assegnato', 'dispositivi assegnati')} senza verbale di consegna.",
                       numeri, ev, ["Completare i verbali dei dispositivi già in uso, partendo dai portatili."])
-    return _esito(OK, "Ogni dispositivo assegnato ha il verbale di consegna con la presa visione del regolamento.", numeri, ev)
+    if k["verbali_firmati_da_caricare"]:
+        return _esito(ATTENZIONE, f"{_plurale(k['verbali_firmati_da_caricare'], 'consegna', 'consegne')} senza la scansione del verbale firmato.",
+                      numeri, ev, ["Caricare le scansioni firmate in Ciclo di vita › Consegne › Verbali da firmare."])
+    return _esito(OK, "Ogni dispositivo assegnato ha il verbale di consegna firmato con la presa visione del regolamento.", numeri, ev)
+
+
+def _v_8_9(dal, al):
+    """Gestione della configurazione: i profili di configurazione di Intune sono applicati senza errori sui PC."""
+    ev = [_evidenza("Dotazione minima", "security:pc_ciclo_vita")]
+    k = indicatori_ciclo_vita(dal, al)
+    numeri = {x: k.get(x) for x in ("pc_configurazione_valutati", "configurazione_ok_pct", "pc_configurazione_in_errore")}
+    if not k["configurazioni_lette"]:
+        return _non_disponibile("Profili di configurazione di Intune non letti.",
+                                ["Dare il consenso al permesso Graph DeviceManagementConfiguration.Read.All (applicazione) e attendere la "
+                                 "lettura «Dispositivi e chiavi BitLocker di Entra»."], ev)
+    if not k["pc_configurazione_valutati"]:
+        return _non_disponibile("Nessun PC ha profili di configurazione di Intune assegnati.",
+                                ["Assegnare ai PC i profili con le impostazioni di sicurezza aziendali."], ev)
+    if k["pc_configurazione_in_errore"]:
+        stato = NON_CONFORME if (k["configurazione_ok_pct"] or 0) < 80 else ATTENZIONE
+        return _esito(stato, f"{_plurale(k['pc_configurazione_in_errore'], 'PC ha', 'PC hanno')} profili di configurazione in errore o in conflitto "
+                             f"({k['configurazione_ok_pct']}% senza errori).", numeri, ev,
+                      ["Aprire Ciclo di vita › Dotazione minima e correggere in Intune i profili segnati in errore."])
+    return _esito(OK, f"I profili di configurazione di Intune sono applicati senza errori sui {k['pc_configurazione_valutati']} PC.", numeri, ev)
 
 
 def _v_7_10(dal, al):
@@ -856,6 +903,7 @@ CONTROLLI = (
     Controllo("7.10", "Supporti di memorizzazione", "Esiste un criterio su chiavette e dischi esterni e viene rispettato.", _v_7_10, "Asset e dispositivi"),
     Controllo("8.1", "Dispositivi degli utenti", "PC, telefoni e tablet hanno la dotazione minima (cifratura, gestione, aggiornamenti) e le perdite sono gestite.", _v_8_1, "Asset e dispositivi"),
     Controllo("8.2", "Diritti di accesso privilegiati", "Sui PC sono amministratori locali solo gli account ammessi; la password dell'admin locale ruota (LAPS).", _v_8_2, "Asset e dispositivi"),
+    Controllo("8.9", "Gestione della configurazione", "Le impostazioni di sicurezza dei PC sono distribuite da Intune e applicate senza errori.", _v_8_9, "Asset e dispositivi"),
     Controllo("9.1", "Monitoraggio, misurazione, analisi e valutazione", "Le misure del SOC sono raccolte ogni mese in un pacchetto di evidenze conservato.", _v_9_1, "Riesame"),
 )
 PER_CODICE = {c.codice: c for c in CONTROLLI}

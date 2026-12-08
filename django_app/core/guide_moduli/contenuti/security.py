@@ -118,6 +118,11 @@ GUIDA = {
                     "riquadro «Chiavette e dischi esterni» con il criterio scelto, le chiavette cifrate in Entra, i blocchi di Endpoint Security e "
                     "il solo numero dei PC che hanno visto una chiavetta; «Conservazione»: le registrazioni chiuse si eliminano dopo 12 mesi con i "
                     "file allegati (restano le pratiche aperte, l'ultimo riesame e i pacchetti ISO). Controlli ISO 5.10, 7.10 e 8.2.",
+                    "Dispositivi › Ciclo di vita, terzo giro ISO 27001: «Verbali da firmare» dentro Consegne (carica la scansione firmata, PDF o "
+                    "foto, con l'impronta SHA-256; non si sostituisce); «PC assegnati fermi» da oltre 30 giorni per Intune, WatchGuard, Entra e "
+                    "AD; «Fine vita e garanzia» (vita utile 5 anni dall'acquisto, garanzia scaduta, quanti per anno); nella dotazione minima "
+                    "l'antivirus attivo e collegato negli ultimi 7 giorni e «Impostazioni di sicurezza di Intune applicate» (permesso Graph "
+                    "facoltativo DeviceManagementConfiguration.Read.All). Controllo ISO 8.9; il 5.10 chiede anche il verbale firmato.",
                     "Dispositivi › Ciclo di vita: dismissioni aperte con la checklist (Intune, Entra, account computer AD ed EPDR si spuntano da soli; "
                     "cancellazione dei dati, riuso e smaltimento RAEE con formulario si registrano; «Allega» aggiunge certificato di cancellazione, "
                     "formulario RAEE, verbale o foto con l'impronta SHA-256, anche a dismissione chiusa), PC riassegnati da reinizializzare, PC senza "

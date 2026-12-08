@@ -182,6 +182,8 @@ IGNORED_FIELDS: dict[str, frozenset[str]] = {
     "security.dispositivoentra": frozenset({"visto_il", "ultimo_accesso"}),
     "security.chiavebitlocker": frozenset({"visto_il"}),
     "security.credenzialelaps": frozenset({"visto_il", "ultimo_backup"}),
+    # Stato dei profili di configurazione di Intune per PC: riletto tre volte al giorno, cambia a ogni segnalazione.
+    "security.configurazioneintunepc": frozenset({"visto_il", "segnalato_il", "stato", "profilo_nome", "dispositivo_display", "utente_upn"}),
     "security.watchguardtaskesito": frozenset({"letto_il"}),
     "security.watchguardtask": frozenset({"letto_il"}),
     "assets.indirizzorete": frozenset({"ultima_vista"}),
