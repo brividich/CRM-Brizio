@@ -184,6 +184,16 @@ GUIDA = {
     ],
     "problemi": [
         {
+            "sintomo": "Un lavoro pianificato gira ancora all'orario di prima dopo un aggiornamento",
+            "perche": "il flusso tiene l'orario che aveva quando è stato installato, così un orario scelto dalla "
+                      "pagina non viene sovrascritto. Dal 08/12/2026 al deploy si riallineano da soli i flussi rimasti "
+                      "all'orario che il programma aveva prima.",
+            "fare": [
+                "Dopo il deploy apri Automazioni › Pianificati e controlla la colonna dell'orario.",
+                "Se l'orario l'avevi scelto tu resta com'è: cambialo dal flusso, passaggio «Ricorrenza».",
+            ],
+        },
+        {
             "sintomo": "Dopo aver approvato dalla mail compariva «Richiesta già Elaborata»",
             "perche": "fino al 02/11/2026 il secondo invio della conferma (doppio clic) o la riapertura del link mostravano "
                       "«già gestita» anche a chi aveva appena deciso; la decisione era comunque registrata.",
