@@ -207,6 +207,8 @@ def voce_epdr(r: dict, ctx: dict, ora=None) -> dict:
     w = (ctx.get("wg") or {}).get(r.get("key") or "")
     if w is None:
         return _voce("epdr", etichetta, bool(r.get("watchguard")), "" if r.get("watchguard") else "WatchGuard non lo vede")
+    if w.protezione is None:
+        return _voce("epdr", etichetta, None, "WatchGuard non dice lo stato della protezione")
     if w.protezione != 1:
         return _voce("epdr", etichetta, False, f"protezione «{w.protezione_label.lower()}» nella console WatchGuard")
     if w.motore_aggiornato is False:

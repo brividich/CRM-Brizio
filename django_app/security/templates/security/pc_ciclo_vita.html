@@ -152,7 +152,7 @@
     </form>
   </dialog>
   {% endif %}
-  <h3 class="cv-sotto" id="da-firmare">Verbali da firmare <span class="sec-small sec-muted">consegne valide senza la scansione del verbale firmato: stampa il PDF, fallo firmare e carica la scansione (PDF o foto, resta l'impronta SHA-256)</span></h3>
+  <div class="cv-sotto" id="da-firmare"><strong>Verbali da firmare</strong><span class="sec-small sec-muted">Consegne valide senza la scansione del verbale firmato: stampa il PDF, fallo firmare e carica la scansione (PDF o foto, resta l'impronta SHA-256).</span></div>
   {% if verbali_da_firmare %}
   <div class="sec-table-wrap cv-scroll"><table class="sec-table"><thead><tr><th>Consegnato il</th><th>Dispositivo</th><th>A</th><th>Verbale</th>{% if can_manage %}<th>Scansione firmata</th>{% endif %}</tr></thead><tbody>
   {% for c in verbali_da_firmare %}
