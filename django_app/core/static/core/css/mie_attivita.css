@@ -78,4 +78,5 @@ body.theme-dark .ma-tile.is-on{background:#e5e7eb}
   .ma-row{flex-wrap:wrap;padding:0 12px 10px 0}.ma-side{width:100%;padding-left:11px;justify-content:flex-start}
   .ma-row-link{flex-basis:100%}
 }
+@media (max-width:768px){.ma-search{font-size:16px}.ma-toggle{min-height:40px}.ma-chip{min-height:36px}}
 @media (prefers-reduced-motion:reduce){.ma *{transition:none!important}}

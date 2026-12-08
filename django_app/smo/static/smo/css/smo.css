@@ -330,4 +330,19 @@ body.theme-dark .smo-scelte > div[id] label { color:var(--text); }
   .tk2.smo .tk2-head { flex-wrap:wrap; gap:10px; }
   .tk2.smo .tk2-actions { flex-wrap:wrap; }
   .tk2.smo .smo-filtri .ts-wrapper, .tk2.smo .smo-filtri select { min-width:0; width:100%; }
+  .tk2.smo .smo-filtri input[type=search] { min-width:0 !important; width:100%; flex:1 1 100%; }
+  .tk2.smo .smo-filtri label:has(input[type=date]) { flex:1 1 calc(50% - 4px); display:grid; gap:4px; }
+  .tk2.smo .smo-filtri label:has(input[type=date]) input { width:100%; }
+  .tk2.smo .smo-filtri .tk2-btn { flex:1 1 auto; justify-content:center; }
+}
+
+/* Telefono e tablet: pulsanti, schede e simboli da toccare (40 px), campi a 16 px (niente zoom su iPhone) */
+@media (max-width:768px) {
+  .tk2.smo .tk2-btn, .tk2.smo .tk2-btn-sm, .tk2.smo .tk2-tab { min-height:40px; }
+  .tk2.smo .tk2-btn-sm { padding-left:14px; padding-right:14px; }
+  .tk2.smo .smo-simbolo { min-width:38px; height:38px; }
+  .tk2.smo input:not([type=checkbox]):not([type=radio]):not([type=file]), .tk2.smo select, .tk2.smo textarea, .tk2.smo .ts-wrapper .ts-control, .tk2.smo .ts-wrapper .ts-control input { font-size:16px !important; }
+  .tk2.smo .smo-filtri input[type=date], .tk2.smo .smo-filtri select, .tk2.smo .smo-filtri .ts-wrapper .ts-control { height:auto; min-height:42px !important; }
+  .tk2.smo .smo-check, .tk2.smo .smo-scelte > div[id] label { min-height:36px; }
+  .tk2.smo .ts-dropdown .option { padding-top:10px; padding-bottom:10px; font-size:15px; }
 }

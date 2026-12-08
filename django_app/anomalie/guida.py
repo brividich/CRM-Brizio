@@ -280,7 +280,8 @@ SEZIONI: list[dict] = [
         "titolo": "Gestione anomalie: trovare l'OP e l'anomalia",
         "blocchi": [
             ("p", "La pagina ha tre colonne: ordini di produzione, anomalie dell'OP scelto, dettaglio dell'anomalia. "
-                  "Da telefono e da tablet in verticale (schermo sotto i 1024 px) le tre colonne diventano le schede Ordini, Anomalie e Dettaglio in basso."),
+                  "Da telefono e da tablet in verticale (schermo sotto i 1024 px) le tre colonne diventano le schede Ordini, Anomalie e Dettaglio in basso; "
+                  "le tabelle diventano schede (la Tabella degli OP si ordina con «Ordina per»), «Pezzi» mostra un riquadro per S/N e «Per fase» scorre di lato."),
             ("ul", [
                 "Ordini: i filtri «Con aperte» (quello di partenza: gli OP con anomalie ancora aperte), «In carico a me» "
                 "e «Tutti» (anche gli OP con sole anomalie chiuse), con i conteggi. «In carico a me» guarda ogni "

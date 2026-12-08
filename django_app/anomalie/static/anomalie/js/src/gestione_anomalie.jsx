@@ -2629,17 +2629,17 @@
         if (raggruppa === "tabella") {
           const righe = [...lista].sort((x, y) => (giorniDa(y.modified) ?? -1) - (giorniDa(x.modified) ?? -1));
           return (
-            <div className="ga-tabwrap"><table className="ga-tab ga-tab--compatta">
+            <div className="ga-tabwrap"><table className="ga-tab ga-tab--compatta ga-tab--anomalie">
               <thead><tr><th>Codice</th><th>S/N</th><th>Anomalia</th><th>Stato</th><th>In carico a</th><th className="r">Ferma da</th></tr></thead>
               <tbody>{righe.map((a) => {
                 const st = statoAnomalia(a);
                 return (
                   <tr key={a.item_id} className={a.item_id === sn.item_id ? "is-sel" : ""} onClick={() => selectSn(a)}>
-                    <td className="ga-kcard__cod">{codiceAnomalia(a.local_id)}</td><td>{a.sn}</td><td className="ga-tab__txt">{a.testo || a.desc || "—"}</td>
-                    <td><span className={`ga-pill ga-pill--${st.variant}`}>{st.text}</span>
+                    <td className="ga-kcard__cod">{codiceAnomalia(a.local_id)}</td><td data-l="S/N">{a.sn}</td><td className="ga-tab__txt ga-tab__lungo">{a.testo || a.desc || "—"}</td>
+                    <td className="ga-tab__stato"><span className={`ga-pill ga-pill--${st.variant}`}>{st.text}</span>
                       {a.avanzamento_qualita && !a.chiudere && <div className="ga-hint">Qualità · {a.avanzamento_qualita}</div>}</td>
-                    <td className="ga-tab__txt ga-tab__txt--stretto">{a.in_carico_a_me ? <b>Tu</b> : inCaricoTesto(a)}</td>
-                    <td className="r">{a.chiudere ? "—" : `${giorniDa(a.modified) ?? "—"} gg`}</td>
+                    <td className="ga-tab__txt ga-tab__txt--stretto" data-l="In carico a">{a.in_carico_a_me ? <b>Tu</b> : inCaricoTesto(a)}</td>
+                    <td className="r" data-l="Ferma da">{a.chiudere ? "—" : `${giorniDa(a.modified) ?? "—"} gg`}</td>
                   </tr>
                 );
               })}</tbody>
@@ -2650,6 +2650,27 @@
           const tipi = [...new Set(lista.map((a) => a.tipo_difetto || "Senza tipo"))];
           const seriali = [...new Set(lista.map((a) => a.sn || "—"))].sort();
           const classe = (a) => (a.chiudere ? "ok" : isDaDecidere(a) ? "dec" : "corso");
+          const pezzo = (a) => (
+            <button type="button" key={a.item_id} className={`ga-pezzo ga-pezzo--${classe(a)}${a.item_id === sn.item_id ? " is-sel" : ""}`}
+              title={a.testo || a.desc || ""} onClick={() => selectSn(a)}>{codiceAnomalia(a.local_id)}</button>
+          );
+          if (isMobile) {
+            // Da telefono: un riquadro per S/N, i tipi di difetto uno sotto l'altro, i codici vanno a capo.
+            return (
+              <div className="ga-pezzi-m">{seriali.map((s2) => (
+                <div key={s2} className="ga-pezzi-m__sn">
+                  <div className="ga-kcard__cod ga-pezzi__sn">{s2}</div>
+                  {tipi.map((t) => {
+                    const qui = lista.filter((a) => (a.sn || "—") === s2 && (a.tipo_difetto || "Senza tipo") === t);
+                    return qui.length ? (
+                      <div key={t} className="ga-pezzi-m__tipo"><span className="ga-pezzi__h">{t} · {qui.length}</span>
+                        <div className="ga-pezzi-m__codici">{qui.map(pezzo)}</div></div>
+                    ) : null;
+                  })}
+                </div>
+              ))}</div>
+            );
+          }
           return (
             <div className="ga-tabwrap"><div className="ga-pezzi" style={{ gridTemplateColumns: `120px repeat(${tipi.length}, minmax(110px, 1fr))` }}>
               <span className="ga-pezzi__h">S/N</span>{tipi.map((t) => <span key={t} className="ga-pezzi__h">{t}</span>)}
@@ -2660,10 +2681,7 @@
                     const qui = lista.filter((a) => (a.sn || "—") === s2 && (a.tipo_difetto || "Senza tipo") === t);
                     return (
                       <span key={t} className="ga-pezzi__cella">
-                        {qui.length ? qui.map((a) => (
-                          <button type="button" key={a.item_id} className={`ga-pezzo ga-pezzo--${classe(a)}${a.item_id === sn.item_id ? " is-sel" : ""}`}
-                            title={a.testo || a.desc || ""} onClick={() => selectSn(a)}>{codiceAnomalia(a.local_id)}</button>
-                        )) : <span className="ga-hint">—</span>}
+                        {qui.length ? qui.map(pezzo) : <span className="ga-hint">—</span>}
                       </span>
                     );
                   })}
@@ -2730,18 +2748,29 @@
             <th className={r ? "r" : ""}><button type="button" className="ga-tab__sort" onClick={() => setOrdineTab((p) => ({ k, desc: p.k === k ? !p.desc : true }))}>
               {l}{ordineTab.k === k ? (ordineTab.desc ? " ↓" : " ↑") : ""}</button></th>
           );
+          const ORDINA = [["ferma", "Ferma da"], ["dec", "Da decidere"], ["tue", "Tue"], ["corso", "In corso"], ["chiuse", "Chiuse"], ["op", "OP"], ["pn", "P/N"], ["capo", "Capocommessa"], ["car", "CAR"]];
           return (
-            <div className="ga-tabwrap"><table className="ga-tab">
+            <div className="ga-tabwrap">
+              {isMobile && (
+                <div className="ga-ordina">
+                  <label><span>Ordina per</span>
+                    <select className="ga-input" value={ordineTab.k} onChange={(e) => setOrdineTab((p) => ({ ...p, k: e.target.value }))}>
+                      {ORDINA.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                    </select></label>
+                  <button type="button" className="ga-chip-opt" onClick={() => setOrdineTab((p) => ({ ...p, desc: !p.desc }))}>{ordineTab.desc ? "↓ Decrescente" : "↑ Crescente"}</button>
+                </div>
+              )}
+              <table className="ga-tab ga-tab--op">
               <thead><tr>{th("op", "OP")}{th("pn", "P/N")}{th("capo", "Capocommessa")}{th("car", "CAR")}{th("dec", "Da decidere", 1)}{th("corso", "In corso", 1)}{th("chiuse", "Chiuse", 1)}{th("tue", "Tue", 1)}{th("ferma", "Ferma da", 1)}</tr></thead>
               <tbody>{lista.map((o) => {
                 const { sel, daDec, inCorso } = rigaOp(o);
                 return (
                   <tr key={opKey(o)} className={sel ? "is-sel" : ""} onClick={() => { selectOp(o); setVistaOp("elenco"); }} title="Apri l'OP">
-                    <td><b>{o.id}</b></td><td>{o.pn}</td><td>{o.capo}</td><td>{o.car}</td>
-                    <td className="r">{daDec ? <span className="ga-cnt ga-cnt--dec">{daDec}</span> : "—"}</td>
-                    <td className="r">{inCorso || "—"}</td><td className="r">{(Number(o.anomalie_count || 0) - apertiDi(o)) || "—"}</td>
-                    <td className="r">{o.anomalie_in_carico_count || "—"}</td>
-                    <td className="r">{o.anomalie_in_carico_count && o.ferma_da_giorni != null ? `${o.ferma_da_giorni} gg` : "—"}</td>
+                    <td className="ga-tab__op"><b>{o.id}</b></td><td className="ga-tab__pn">{o.pn}</td><td data-l="Capocommessa">{o.capo}</td><td data-l="CAR">{o.car}</td>
+                    <td className="r" data-l="Da decidere">{daDec ? <span className="ga-cnt ga-cnt--dec">{daDec}</span> : "—"}</td>
+                    <td className="r" data-l="In corso">{inCorso || "—"}</td><td className="r" data-l="Chiuse">{(Number(o.anomalie_count || 0) - apertiDi(o)) || "—"}</td>
+                    <td className="r" data-l="Tue">{o.anomalie_in_carico_count || "—"}</td>
+                    <td className="r" data-l="Ferma da">{o.anomalie_in_carico_count && o.ferma_da_giorni != null ? `${o.ferma_da_giorni} gg` : "—"}</td>
                   </tr>
                 );
               })}</tbody>
@@ -2899,7 +2928,7 @@
                         <b>Capocommessa</b> {op.capo || "—"}{op.capo_affidato ? ` · al posto di ${op.capo_di_serie}` : ""}
                         {anomalie.some((a) => a.puo_cambiare_capo_op) && (
                           <button type="button" className="ga-link" title="Cambia il capocommessa di tutto l'OP (o solo di alcune anomalie)"
-                            onClick={() => apriCambiaCapo(sn.local_id && !sn.chiudere ? [sn.local_id] : [])}> Cambia</button>
+                            onClick={() => apriCambiaCapo(sn.local_id && !sn.chiudere ? [sn.local_id] : [])} style={{ marginLeft: 8 }}>Cambia</button>
                         )}
                       </span>
                       <span><b>CAR</b> {op.car || "—"}</span>
