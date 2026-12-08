@@ -1281,13 +1281,15 @@
       const [confirmDelete, setConfirmDelete] = useState(null);
 
       // ── Mobile / tablet ──
-      const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
-      const [isTablet, setIsTablet] = useState(window.innerWidth >= 768 && window.innerWidth < 1180);
+      // Sotto i 1024 px (telefono e tablet in verticale) tre colonne lasciano il dettaglio troppo stretto: vista a schede.
+      const LARGH_SCHEDE = 1024, LARGH_TABLET = 1280;
+      const [isMobile, setIsMobile] = useState(window.innerWidth < LARGH_SCHEDE);
+      const [isTablet, setIsTablet] = useState(window.innerWidth >= LARGH_SCHEDE && window.innerWidth < LARGH_TABLET);
       const [mobilePanel, setMobilePanel] = useState("ordini"); // "ordini" | "serie" | "dettaglio"
       useEffect(() => {
         const onResize = () => {
-          setIsMobile(window.innerWidth < 768);
-          setIsTablet(window.innerWidth >= 768 && window.innerWidth < 1180);
+          setIsMobile(window.innerWidth < LARGH_SCHEDE);
+          setIsTablet(window.innerWidth >= LARGH_SCHEDE && window.innerWidth < LARGH_TABLET);
         };
         window.addEventListener("resize", onResize);
         return () => window.removeEventListener("resize", onResize);

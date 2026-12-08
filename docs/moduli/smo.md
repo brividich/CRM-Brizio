@@ -38,7 +38,7 @@ Il MOD.003 «Scheda Modifica Lavorazioni» nel portale: chi chiede una modifica 
 | `/smo/api/suggerimenti/` | `smo:api_suggerimenti` | JSON per il form: `?campo=pn\|op\|macchina\|programma&q=&pn=` (catalogo `ArticoloPN` + P/N delle SMO, `core.ordini_produzione`, macchine di lavoro/CNC degli Asset, programmi delle SMO del P/N); permesso Redigere, 401/403 in JSON |
 | `/smo/api/pn/` | `smo:api_pn` | JSON `?pn=&smo=`: anagrafica del P/N, attrezzature AT, SMO aperte sullo stesso P/N |
 
-Grafica: stessa dei Ticket. Barra di modulo `.subnav` del portale (`smo/_nav.html`) e componenti `tk2` di `tickets/css/tk2.css`; `smo/css/smo.css` aggiunge solo stati, coda a colonne, righe dell'elenco, form e report, con il gemello scuro. Voce di menu nello stesso gruppo di `produzione_op` (in produzione «Produzione»); il bootstrap sposta la voce lasciata in «Manutenzione» dalla 1.25.0.
+Grafica: stessa dei Ticket. Barra di modulo `.subnav` del portale (`smo/_nav.html`) e componenti `tk2` di `tickets/css/tk2.css`; `smo/css/smo.css` aggiunge solo stati, coda a colonne, righe dell'elenco, form e report, con il gemello scuro. Barra di modulo `subnav-wrap` (va a capo sopra i 700 px). Sotto i 560 px l'elenco ha righe impilate, la Guida definizioni una sotto l'altra e i filtri a tutta larghezza; le caselle dei ruoli in Impostazioni sono stilate sul widget Django 5 (`.smo-scelte > div[id]`). Voce di menu nello stesso gruppo di `produzione_op` (in produzione «Produzione»); il bootstrap sposta la voce lasciata in «Manutenzione» dalla 1.25.0.
 
 ## Permessi (ACL v2)
 

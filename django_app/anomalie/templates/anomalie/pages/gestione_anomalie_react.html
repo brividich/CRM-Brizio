@@ -480,6 +480,7 @@
     .ga-smo-altra.is-on { background: color-mix(in srgb, var(--accent, #f97316) 8%, transparent); }
     .ga-smo-altra__d { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-mid); }
     .ga-modal__title { font-size: var(--fs-lg); font-weight: 800; }
+    @media (max-width: 480px) { .ga-modal { padding: 8px; } .ga-modal__box { padding: 16px; border-radius: 14px; max-height: calc(100dvh - 16px); } .ga-modal__acts > .ga-btn { flex: 1 1 auto; } }
     .ga-link + .ga-link { margin-left: 14px; }
     .ga-link--danger { color: var(--danger, #dc2626); }
     .ga-btn--danger { background: var(--danger, #dc2626); color: #fff; border-color: var(--danger, #dc2626); }
