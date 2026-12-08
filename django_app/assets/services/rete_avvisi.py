@@ -113,15 +113,21 @@ def _dismessi(per_mac, spostamenti, ora, out):
     from contatori.tabella_mac import asset_per_mac
 
     from ..models import Asset
+    from .storico_asset import dismissione
 
     for mac, a in asset_per_mac(set(per_mac)).items():
         if a.status != Asset.STATUS_RETIRED or out["rete_dismesso_in_rete"] >= MAX_PER_GIRO:
             continue
         r = per_mac[mac]
         dove = f"{r.dispositivo.nome} {r.porta}"
+        dism = dismissione(a) or {}
+        il = dism.get("il")
+        il = timezone.localtime(il).date() if isinstance(il, datetime) else il
+        quando = f" (dismesso il {il:%d/%m/%Y})" if il else ""
         if _avvisa("rete_dismesso_in_rete", a, chiave=(a.pk, mac),
-                   titolo=f"Asset dismesso di nuovo in rete: {a.asset_tag} {a.name} su {dove}",
-                   dettaglio={"mac": mac, "switch": r.dispositivo.nome, "porta": r.porta, "vlan": r.vlan}):
+                   titolo=f"Asset dismesso di nuovo in rete: {a.asset_tag} {a.name} su {dove}{quando}",
+                   dettaglio={"mac": mac, "switch": r.dispositivo.nome, "porta": r.porta, "vlan": r.vlan,
+                              "dismesso_il": il.isoformat() if il else "", "dismissione": dism.get("fonte", "")}):
             out["rete_dismesso_in_rete"] += 1
 
 

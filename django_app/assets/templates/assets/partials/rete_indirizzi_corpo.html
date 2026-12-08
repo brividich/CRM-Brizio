@@ -63,6 +63,7 @@ Contesto: assets.views_rete.contesto_pagina + guida_url. I moduli delle azioni d
         {% if q or ambito_id %}<a class="ri-btn" href="?f={{ filter_code }}">Mostra tutti</a>{% endif %}
         {% if tipo %}<input type="hidden" name="tipo" value="{{ tipo }}">{% endif %}
         <a class="ri-btn" href="?f={{ filter_code }}{% if ambito_id %}&amp;ambito={{ ambito_id }}{% endif %}{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if tipo %}&amp;tipo={{ tipo }}{% endif %}&amp;export=xlsx" title="Le righe mostrate, in un file Excel">Excel</a>
+        <a class="ri-btn" href="?f={{ filter_code }}{% if ambito_id %}&amp;ambito={{ ambito_id }}{% endif %}{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if tipo %}&amp;tipo={{ tipo }}{% endif %}&amp;export=pdf" title="Le righe mostrate, con i numeri in cima e gli ambiti DHCP, in un PDF">PDF</a>
       </form>
     </div>
     {% if tipi %}

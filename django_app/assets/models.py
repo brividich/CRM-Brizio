@@ -6071,6 +6071,33 @@ class SpostamentoRete(models.Model):
         return f"{self.mac} {self.da} → {self.a}"
 
 
+class ReteGiorno(models.Model):
+    """Riassunto di un giorno di letture degli switch: per i report mensili e annuali di SOC › Rete e VPN.
+
+    Scritto da ``rete_presenze.riassumi_giorno`` a ogni lettura (il giorno in corso si aggiorna); tenuto
+    ``GIORNI_RIASSUNTO`` (13 mesi), mentre letture e presenze per MAC durano 30 giorni. Solo conteggi:
+    nessun MAC né orario di una persona.
+    """
+
+    giorno = models.DateField(unique=True)
+    letture = models.PositiveIntegerField(default=0)
+    collegati_max = models.PositiveIntegerField(default=0)
+    collegati_medi = models.PositiveIntegerField(default=0)
+    sconosciuti_max = models.PositiveIntegerField(default=0)
+    dispositivi = models.PositiveIntegerField(default=0, help_text="Dispositivi diversi visti nel giorno.")
+    spostamenti = models.PositiveIntegerField(default=0)
+    switch_letti_min = models.PositiveSmallIntegerField(default=0)
+    switch_totali = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["-giorno"]
+        verbose_name = "Riassunto giornaliero della rete"
+        verbose_name_plural = "Riassunti giornalieri della rete"
+
+    def __str__(self) -> str:
+        return f"{self.giorno} · max {self.collegati_max}"
+
+
 class RackRete(models.Model):
     """Un rack (armadio di rete): raggruppa gli switch che contiene e i loro punti rete.
 

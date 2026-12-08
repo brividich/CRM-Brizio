@@ -51,6 +51,8 @@
   <button class="sec-button-primary" type="submit">Filtra</button>
   <a class="sec-button" href="{% url 'security:vpn_history' %}">Reimposta</a>
   <a class="sec-button" href="{% querystring formato='csv' page=None %}">Scarica CSV</a>
+  <a class="sec-button" href="{% querystring export='pdf' page=None %}" title="Report con i filtri e il periodo di adesso: numeri, giorni, utenti, IP, segnali">PDF</a>
+  <a class="sec-button" href="{% querystring export='xlsx' page=None %}" title="Report con i filtri e il periodo di adesso, un foglio per tabella">Excel</a>
 </form>
 
 <section class="vpn-row">

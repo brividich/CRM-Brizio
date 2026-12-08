@@ -226,6 +226,17 @@ class PagineTests(TestCase):
         self.assertContains(resp, "Tipo da riconoscere")
         resp = self.client.get(reverse("security:rete_indirizzi") + "?tipo=telecamera")
         self.assertContains(resp, "10.99.23.10")
+        pdf = self.client.get(reverse("assets:rete_indirizzi") + "?tipo=telecamera&export=pdf")
+        self.assertEqual(pdf["Content-Type"], "application/pdf")
+        self.assertTrue(pdf.content.startswith(b"%PDF"))
+        from assets.views_rete import contesto_pagina, dati_report_pdf
+        from django.test import RequestFactory
+
+        rq = RequestFactory().get("/", {"tipo": "telecamera"})
+        rq.user = self.client.session and get_user_model().objects.get(pk=self.client.session["_auth_user_id"])
+        dati = dati_report_pdf(contesto_pagina(rq))
+        self.assertEqual([r[0] for r in dati["sezioni"][0]["righe"]], ["10.99.23.10"])
+        self.assertIn("Telecamera", dati["filtro"])
         self.assertNotContains(resp, "10.99.13.10")
         self.client.post(reverse("security:rete_indirizzi"), {"azione": "tipo", "mac": AXIS, "tipo": "lettore"})
         self.assertEqual(MacRete.objects.get(mac=AXIS).tipo_manuale, "lettore")
@@ -429,6 +440,50 @@ class ReportReteTests(TestCase):
         self.client.force_login(nessuno)
         resp = self.client.get(reverse("security:rete_adesso") + "?export=pdf")
         self.assertNotEqual(resp.get("Content-Type"), "application/pdf")
+
+
+class StoricoLungoTests(TestCase):
+    """Riassunto giornaliero (13 mesi) e fogli «30 giorni» / «12 mesi» del report In rete adesso."""
+
+    def setUp(self):
+        from assets.models import LetturaRete
+
+        self.oggi = timezone.localtime(ORA).date()
+        ieri = timezone.make_aware(datetime.combine(self.oggi - timedelta(days=1), datetime.min.time())) + timedelta(hours=10)
+        for i, (n, sc) in enumerate([(10, 1), (20, 3), (30, 2)]):
+            LetturaRete.objects.create(quando=ieri + timedelta(minutes=15 * i), collegati=n, sconosciuti=sc, switch_letti=2, switch_totali=3)
+
+    def test_riassunto_dei_giorni_mancanti_e_pulizia(self):
+        from assets.models import ReteGiorno
+
+        vecchio = ReteGiorno.objects.create(giorno=self.oggi - timedelta(days=rp.GIORNI_RIASSUNTO + 1), letture=1)
+        self.assertEqual(rp.riassumi_mancanti(self.oggi), 1)
+        r = ReteGiorno.objects.get(giorno=self.oggi - timedelta(days=1))
+        self.assertEqual((r.letture, r.collegati_max, r.collegati_medi, r.sconosciuti_max, r.switch_letti_min), (3, 30, 20, 3, 2))
+        self.assertFalse(ReteGiorno.objects.filter(pk=vecchio.pk).exists())
+        self.assertEqual(rp.riassumi_mancanti(self.oggi), 0)  # già fatto: niente da rifare
+
+    def test_mesi_e_fogli_del_report(self):
+        from io import BytesIO
+
+        from openpyxl import load_workbook
+
+        from assets.models import ReteGiorno
+        from assets.services import rete_report
+
+        rp.riassumi_mancanti(self.oggi)
+        un_mese_fa = (self.oggi.replace(day=1) - timedelta(days=1)).replace(day=10)
+        ReteGiorno.objects.create(giorno=un_mese_fa, letture=40, collegati_max=50, collegati_medi=40, spostamenti=2)
+        ReteGiorno.objects.create(giorno=un_mese_fa + timedelta(days=1), letture=40, collegati_max=60, collegati_medi=30, spostamenti=1)
+        lungo = rp.storico_lungo(ORA)
+        mese = next(m for m in lungo["mesi"] if m["mese"] == un_mese_fa.month)
+        self.assertEqual((mese["giorni"], mese["collegati_max"], mese["collegati_medi"], mese["spostamenti"]), (2, 60, 35, 3))
+        r = rete_report.dati_report("adesso", ora=ORA)
+        wb = load_workbook(BytesIO(rete_report.excel(r)))
+        self.assertIn("30 giorni", wb.sheetnames)
+        self.assertIn("12 mesi", wb.sheetnames)
+        self.assertTrue(wb["12 mesi"]._charts)
+        self.assertTrue(rete_report.pdf(r).startswith(b"%PDF"))
 
 
 class SchedaAssetReteTests(TestCase):
@@ -640,6 +695,24 @@ class AvvisiReteAssetTests(TestCase):
         self.assertEqual(self._eventi("rete_dismesso_in_rete"), 1)
         self.assertEqual(self._eventi("rete_vlan_diversa_dichiarata"), 1)
         self.assertEqual(self._eventi("rete_non_dove_dichiarato"), 0)
+
+    def test_data_di_dismissione_dallo_storico(self):
+        from assets.models import AssetFieldHistory
+        from assets.services import storico_asset
+        from security.models import SecurityEventRecord
+
+        self.assertIsNone(storico_asset.dismissione(self.asset))
+        Asset.objects.filter(pk=self.asset.pk).update(status=Asset.STATUS_RETIRED)
+        self.asset.refresh_from_db()
+        self.assertEqual(storico_asset.dismissione(self.asset)["dettaglio"], "data non registrata")
+        quando = ORA - timedelta(days=40)
+        AssetFieldHistory.objects.create(asset=self.asset, campo="status", valore_prima="ACTIVE", valore_dopo=Asset.STATUS_RETIRED,
+                                         fonte=AssetFieldHistory.FONTE_FORM, cambiato_il=quando)
+        self.assertEqual(storico_asset.dismissione(self.asset)["il"], quando)
+        rp.aggiorna(ORA)
+        ev = SecurityEventRecord.objects.get(event_type="rete_dismesso_in_rete")
+        self.assertIn(f"dismesso il {timezone.localtime(quando):%d/%m/%Y}", ev.payload["titolo"])
+        self.assertEqual(rp.rete_asset(self.asset)["dismissione"]["il"], quando)
 
     def test_porta_diversa_solo_a_spostamento_confermato_e_non_annunciato(self):
         from contatori.models import SorveglianzaAsset

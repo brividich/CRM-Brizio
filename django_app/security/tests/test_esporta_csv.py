@@ -114,6 +114,35 @@ class EsportaCsvTests(TestCase):
         self.assertNotIn("altro.csv", testo)
         self._negato("vpn_history")
 
+    def test_vpn_report_pdf_excel_con_i_filtri_della_pagina(self):
+        from io import BytesIO
+
+        from openpyxl import load_workbook
+
+        now = timezone.now()
+        SecurityVpnAccess.objects.create(source=self.source, action="denied", username="=utente.sint", source_ip="10.0.0.1", login_at=now,
+                                         kind="vpn", dedup_hash="r1")
+        SecurityVpnAccess.objects.create(source=self.source, action="allowed", username="altro.sint", source_ip="10.0.0.2", login_at=now,
+                                         kind="vpn", dedup_hash="r2", duration_seconds=3700)
+        self.client.force_login(self.admin)
+        risposta = self.client.get(reverse("security:vpn_history"), {"export": "xlsx", "action": "denied"})
+        self.assertEqual(risposta.status_code, 200)
+        self.assertEqual(risposta["Cache-Control"], "no-store")
+        wb = load_workbook(BytesIO(risposta.content))
+        self.assertEqual(wb.sheetnames[:3], ["Riepilogo", "Per giorno", "Segnali"])
+        valori = [c.value for row in wb["Accessi"].iter_rows() for c in row]
+        self.assertIn("=utente.sint", valori)
+        self.assertNotIn("altro.sint", valori)
+        cella = next(c for row in wb["Accessi"].iter_rows() for c in row if c.value == "=utente.sint")
+        self.assertEqual(cella.data_type, "s")
+        risposta = self.client.get(reverse("security:vpn_history"), {"export": "pdf"})
+        self.assertEqual(risposta["Content-Type"], "application/pdf")
+        self.assertTrue(risposta.content.startswith(b"%PDF"))
+        self.assertTrue(AuditLog.objects.filter(azione="soc_vpn_report").exists())
+        self.client.force_login(self.estraneo)
+        risposta = self.client.get(reverse("security:vpn_history"), {"export": "pdf"})
+        self.assertNotEqual(risposta.get("Content-Type"), "application/pdf")
+
     def test_segnalazioni_oltre_il_taglio_per_tipo(self):
         from security.services import segnalazioni
 
