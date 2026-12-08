@@ -46,15 +46,23 @@ def sorveglianza(request):
         s.disp_30 = sv.disponibilita(s, 30)
         s.controlli = sv.controlli_di(s.ultimo_esito or {})
         s.sugg = sv.suggerimento(s) if gestione else None
+        s.azione = _azione_riga(s) if gestione else None
+        s.cosa = sv.cosa_controllare(s) if s.azione and s.azione[0] == "cosa" else []
     vedi = request.GET.get("vedi", "")
     eventi = EventoSorveglianza.objects.select_related("sorveglianza__asset")
     if vedi != "tutto":
         eventi = eventi.exclude(tipo=EventoSorveglianza.Tipo.MODIFICA)
     tipi = dict(sv.tipi_scelta())
     scelti = sv.tipi_proposti(cfg)
+    switch_mancanti = sv.switch_da_aggiungere() if gestione else []
+    passi = sv.messa_a_punto(cfg, sorvegliati) if gestione else []
+    fatti = sum(1 for p in passi if p["fatto"])
     return render(request, "contatori/sorveglianza.html", {
         "cfg": cfg, "sorvegliati": sorvegliati, "riepilogo": sv.riepilogo(), "guardia": sv.stato_guardia(cfg),
-        "proposte": sv.proposte() if gestione else [], "switch_mancanti": sv.switch_da_aggiungere() if gestione else [],
+        "proposte": sv.proposte() if gestione else [], "switch_mancanti": switch_mancanti,
+        "da_fare": sv.da_fare(cfg, sorvegliati, gestione=gestione, switch_mancanti=switch_mancanti),
+        "passi": passi, "passi_fatti": fatti, "passi_pct": int(100 * fatti / len(passi)) if passi else 100,
+        "prossimo": next((p for p in passi if not p["fatto"]), None),
         "eventi": eventi[:60], "vedi": vedi,
         "switch": DispositivoSNMP.objects.filter(categoria__in=CATEGORIE_SWITCH, attivo=True).order_by("nome"),
         "destinatari": sv.destinatari(cfg), "soglia_minuti": cfg.soglia * sv.INTERVALLO_MINUTI,
@@ -65,6 +73,24 @@ def sorveglianza(request):
         "giorni_settimana": GIORNI, "confronti": ControlloSNMP.Confronto.choices, "teams": _endpoint_teams(),
         "prova": sv.ultima_prova(), "ha_mappa": sv.ha_mappa(),
     })
+
+
+def _azione_riga(s):
+    """(tipo, etichetta) del pulsante che serve su questa riga, o None."""
+    S = SorveglianzaAsset.Stato
+    if not s.attivo:
+        return None
+    if s.stato == S.GIU and not s.in_manutenzione:
+        return ("cosa", "Cosa controllare")
+    if s.stato == S.ATTENZIONE and not s.in_manutenzione:
+        return ("cosa", "Perché?")
+    if s.manutenzione_fino and s.in_manutenzione:
+        return ("fine", "Termina ora")
+    if not s.ip_effettivo and not (s.switch_id and s.porta_switch):
+        return ("ip", "Completa l'IP")
+    if not (s.switch_id and s.porta_switch) and not s.sugg:
+        return ("switch", "Indica lo switch")
+    return None
 
 
 GIORNI = (("0", "lun"), ("1", "mar"), ("2", "mer"), ("3", "gio"), ("4", "ven"), ("5", "sab"), ("6", "dom"))
@@ -259,6 +285,11 @@ def sorveglianza_manutenzione(request, pk):
 @richiede_gestione
 def sorveglianza_controlla(request, pk):
     s = get_object_or_404(SorveglianzaAsset.objects.select_related("asset", "switch"), pk=pk)
+    _controlla_e_dimmi(request, s)
+    return redirect("contatori:sorveglianza")
+
+
+def _controlla_e_dimmi(request, s):
     esiti = sv.esegui_controlli(s)
     stato, motivo = sv.verdetto(dict(esiti))
     log_action(request, "sorveglianza_controllo_manuale", "contatori", {"esito": stato, "motivo": motivo}, oggetto=s)
@@ -266,7 +297,6 @@ def sorveglianza_controlla(request, pk):
     etichetta = dict(SorveglianzaAsset.Stato.choices).get(stato, "non valutabile")
     (messages.success if stato == SorveglianzaAsset.Stato.OK else messages.warning)(
         request, f"{s.asset.name}: {etichetta} ({motivo}). {righe}. Lo stato cambia solo con i giri automatici.")
-    return redirect("contatori:sorveglianza")
 
 
 @require_POST
@@ -294,7 +324,7 @@ def sorveglianza_impostazioni(request):
     cfg = sv.impostazioni()
     campi = ("destinatari", "soglia", "avvisi_attivi", "ripeti_ore", "ticket_automatico", "tipi_proposti", "aggiungi_nuovi",
              "rapporto_mensile", "immagine_ogni_minuti", "immagine_ferma_minuti", "escalation_minuti", "escalation_destinatari",
-             "teams_endpoint_id", "prova_mensile", "prova_sollecito_ore")
+             "teams_endpoint_id", "prova_mensile", "prova_sollecito_ore", "istruzioni_semaforo")
     prima = {k: getattr(cfg, k) for k in campi}
     voci = [x.strip() for x in (request.POST.get("destinatari") or "").replace(";", ",").replace("\n", ",").split(",") if x.strip()]
     sbagliate = [x for x in voci if "@" not in x or " " in x]
@@ -318,6 +348,8 @@ def sorveglianza_impostazioni(request):
     cfg.escalation_minuti = numero("escalation_minuti", 0, 1440, cfg.escalation_minuti)
     cfg.prova_sollecito_ore = numero("prova_sollecito_ore", 1, 168, cfg.prova_sollecito_ore)
     cfg.prova_mensile = request.POST.get("prova_mensile") == "1"
+    if "istruzioni_semaforo" in request.POST:
+        cfg.istruzioni_semaforo = " ".join((request.POST.get("istruzioni_semaforo") or "").split())[:300]
     teams = (request.POST.get("teams_endpoint") or "").strip()
     cfg.teams_endpoint_id = next((e.pk for e in _endpoint_teams() if str(e.pk) == teams), None)
     soglia = request.POST.get("soglia") or ""
@@ -397,6 +429,52 @@ def sorveglianza_suggerimento(request, pk):
 
 @require_POST
 @richiede_gestione
+def sorveglianza_suggerimenti(request):
+    """«Usa i suggerimenti» del riquadro Da fare: switch e porta per tutti gli asset che non li hanno."""
+    fatti = sv.usa_tutti_i_suggerimenti(_utente(request))
+    if not fatti:
+        messages.info(request, "Nessun suggerimento da usare: switch e porta vanno indicati a mano in «Modifica».")
+        return redirect("contatori:sorveglianza")
+    log_action(request, "sorveglianza_suggerimenti_usati", "contatori",
+               {"asset": [s.asset_id for s, _ in fatti], "switch": [sug["switch"].pk for _, sug in fatti]})
+    elenco = ", ".join(f"{s.asset.name} → {sug['switch'].nome} {sug['porta']}" for s, sug in fatti[:5])
+    messages.success(request, f"Switch e porta indicati per {len(fatti)} asset: {elenco}{'…' if len(fatti) > 5 else ''}.")
+    return redirect("contatori:sorveglianza")
+
+
+@require_POST
+@richiede_gestione
+def sorveglianza_verifica(request, pk):
+    """«Cosa controllare»: registra le verifiche fatte sul posto e poi, a scelta, prende in carico, apre il ticket o
+    ricontrolla subito."""
+    s = get_object_or_404(SorveglianzaAsset.objects.select_related("asset", "switch", "ticket"), pk=pk)
+    fatti = [" ".join(x.split())[:200] for x in request.POST.getlist("fatto") if x.strip()][:12]
+    nota = " ".join((request.POST.get("nota") or "").split())[:300]
+    poi = request.POST.get("poi") or ""
+    utente = (request.user.get_full_name() or _utente(request)) if request.user.is_authenticated else _utente(request)
+    if fatti or nota:
+        evento = sv.registra_verifica(s, utente, fatti, nota)
+        log_action(request, "sorveglianza_verifica", "contatori", {"fatti": len(fatti), "poi": poi}, oggetto=evento)
+    in_corso = s.stato in (SorveglianzaAsset.Stato.GIU, SorveglianzaAsset.Stato.ATTENZIONE)
+    if poi == "occupo" and in_corso and not s.preso_in_carico_da:
+        sv.prendi_in_carico(s, utente)
+        log_action(request, "sorveglianza_presa_in_carico", "contatori", {"stato": s.stato}, oggetto=s)
+        messages.success(request, f"{s.asset.name}: te ne occupi tu. Gli avvisi ripetuti si fermano fino al ripristino.")
+    elif poi == "ticket" and s.stato == SorveglianzaAsset.Stato.GIU and not s.ticket_id:
+        ticket = sv.apri_ticket(s, utente, django_user=request.user if request.user.is_authenticated else None)
+        log_action(request, "sorveglianza_ticket_aperto", "contatori", {"ticket": ticket.numero_ticket}, oggetto=s)
+        messages.success(request, f"{s.asset.name}: aperto il ticket {ticket.numero_ticket}; le verifiche sono nello storico.")
+    elif poi == "ricontrolla":
+        _controlla_e_dimmi(request, s)
+    elif fatti or nota:
+        messages.success(request, f"{s.asset.name}: verifiche salvate nello storico.")
+    else:
+        messages.info(request, "Niente da salvare: spunta quello che hai controllato o scrivi una nota.")
+    return redirect("contatori:sorveglianza")
+
+
+@require_POST
+@richiede_gestione
 def sorveglianza_switch_monitor(request):
     """Mette nel Monitor SNMP uno switch dell'inventario a cui sono collegati asset critici."""
     from assets.models import Asset
@@ -440,6 +518,7 @@ def sorveglianza_semaforo(request):
         "voci": voci, "rossi": sum(1 for v in voci if v["colore"] == "rosso"),
         "gialli": sum(1 for v in voci if v["colore"] == "giallo"), "guardia": sv.stato_guardia(),
         "ora": timezone.localtime(), "schermo": request.GET.get("schermo") == "1", "ha_mappa": sv.ha_mappa(),
+        "istruzioni": sv.impostazioni().istruzioni_semaforo,
     })
 
 

@@ -13,6 +13,15 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 - `automazioni/schedules.py`: nuova chiave `cron_precedenti` nelle spec e `riallinea_orario_precedente`, chiamata da `register_schedule` (quindi da `setup_q_schedules` al deploy). Un flusso gestito che ha ancora un orario che il codice aveva prima passa a quello nuovo; un orario scelto a mano resta. Censite le 13 spec rimaste indietro in produzione: 12 lavori notturni spostati il 30/11 fuori dalla manutenzione del DB (`ai_pulisci_conversazioni`, `anomalie_cleanup_allegati`, `archivia_attestati_mancanti`, `assets_storico_retention`, `audit_sigilli`, `cleanup_run_logs`, `contatori_pulizia_tvcc`, `gdpr_retention`, `notifiche_archivio`, `reception_pulizia`, `report_emissioni_pulizia`, `security_manutenzione`) e `pr_sgi_controllo_orario` (ogni ora → ogni 15 minuti). `infra_health_alert` (orario scelto a mano, spento) non si tocca.
 - Test in `automazioni/tests_managed_flows.py`; docs `docs/moduli/automazioni.md`, Centro guide `core/guide_moduli/contenuti/automazioni.py`.
+### Contatori › Asset critici: pulsanti che dicono cosa fare
+
+- **Da fare adesso** (`contatori/sorveglianza.py` `da_fare`, `messa_a_punto`, `guardia_windows`): riquadro in cima con le cose da fare dalla più urgente, ognuna con il suo pulsante, «Prossimo passo» e barra «Messa a punto N di 7»; sostituisce i banner di avviso.
+- **Pulsante giusto sulla riga** (`views_sorveglianza.py` `_azione_riga`): «Cosa controllare», «Perché?», «Termina ora», «Completa l'IP», «Indica lo switch» (apre «Modifica» sul campo evidenziato).
+- **Cosa controllare** (`cosa_controllare`, `registra_verifica`, vista `sorveglianza_verifica`): lista di verifiche dagli esiti dei controlli, spunte e nota nello storico (evento «Verifiche sul posto»), poi «Salva e me ne occupo», «Salva e apri il ticket» o «Salva e ricontrolla ora».
+- **Usa i suggerimenti** in blocco (`usa_tutti_i_suggerimenti`, vista `sorveglianza_suggerimenti`).
+- **«?» spiegati** accanto a colonne e campi tecnici (`templates/contatori/sorveglianza.html`, `_sorveglianza_pulsante.html`); il clic non ordina la colonna.
+- **Frase del Semaforo** (`istruzioni_semaforo`) e **battito della guardia di Windows** (`guardia_vista_il`, scritto da `sorveglianza_guardia`).
+- Migrazione `contatori 0059_sorveglianza_aiuti` (campi, tipo evento VERIFICA, binding ACL delle due viste); `core/audit_policy.py` ignora `guardia_vista_il`; guide `contatori/guida.py`, `core/guide_moduli/contenuti/contatori.py`; `docs/moduli/contatori.md`; test `contatori/tests_sorveglianza_aiuti.py`, `tests_permessi.py`.
 
 ### SOC › Ciclo di vita dei dispositivi: secondo giro ISO 27001
 
