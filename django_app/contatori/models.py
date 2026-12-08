@@ -1091,6 +1091,7 @@ class EventoSorveglianza(models.Model):
         RAPPORTO = "RAPPORTO", "Rapporto mensile"
         ESCALATION = "ESCALATION", "Secondo livello"
         SOLLECITO = "SOLLECITO", "Prova non confermata"
+        VERIFICA = "VERIFICA", "Verifiche sul posto"
 
     sorveglianza = models.ForeignKey(SorveglianzaAsset, on_delete=models.CASCADE, null=True, blank=True, related_name="eventi")
     tipo = models.CharField(max_length=14, choices=Tipo.choices, db_index=True)
@@ -1134,6 +1135,10 @@ class ImpostazioniSorveglianza(models.Model):
                                        related_name="+", help_text="Flusso Teams (Automazioni) per i messaggi di caduta ed escalation.")
     prova_mensile = models.BooleanField(default=True, help_text="Il primo giorno feriale del mese, dalle 9, prova dell'allarme automatica con conferma.")
     prova_sollecito_ore = models.PositiveSmallIntegerField(default=24, help_text="Prova non confermata dopo tante ore = sollecito.")
+    istruzioni_semaforo = models.CharField(
+        max_length=300, blank=True, default="Se un riquadro diventa rosso l'IT è già stato avvisato. Se serve subito, chiama l'IT.",
+        help_text="Frase in evidenza sul Semaforo: cosa deve fare chi lo guarda (reception, sicurezza).")
+    guardia_vista_il = models.DateTimeField(null=True, blank=True, help_text="Ultima volta che la guardia di Windows (sorveglianza_guardia) è passata.")
 
     class Meta:
         verbose_name = "Impostazioni della sorveglianza"

@@ -23,4 +23,5 @@ class Command(BaseCommand):
         if opts["giro"]:
             self.stdout.write(f"Giro: {sorveglianza.giro()}")
         esito = sorveglianza.guardia()
+        sorveglianza.segna_guardia_windows()
         self.stdout.write(f"Guardia: {esito}")

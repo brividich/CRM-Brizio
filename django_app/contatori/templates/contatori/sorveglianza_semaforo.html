@@ -19,6 +19,7 @@
 {% if guardia.ferma %}<div class="sem-banner rosso"><strong>La sorveglianza è ferma</strong>: i colori qui sotto potrebbero non essere aggiornati. Avvisa l'IT.</div>
 {% elif rossi %}<div class="sem-banner rosso"><strong>{{ rossi }} non funzion{{ rossi|pluralize:"a,ano" }}.</strong> L'IT è già stato avvisato in automatico.</div>
 {% elif voci %}<div class="sem-banner verde">Funziona tutto{% if gialli %}, {{ gialli }} solo in parte{% endif %}.</div>{% endif %}
+{% if istruzioni %}<div class="sem-istruzioni"><strong>Cosa fare:</strong> {{ istruzioni }}</div>{% endif %}
 {% if voci %}
 <div class="sem-griglia">{% for v in voci %}
   <div class="sem-voce sem-{{ v.colore }}"><span class="sem-luce" aria-hidden="true"></span>

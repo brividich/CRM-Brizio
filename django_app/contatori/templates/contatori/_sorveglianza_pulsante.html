@@ -1,0 +1,5 @@
+{% if v.azione == "ancora" %}<a class="btn small{% if v.livello != 'danger' %} ghost{% endif %}" href="#{{ v.bersaglio }}" data-sv-vai="{{ v.bersaglio }}"{% if v.campo %} data-sv-campo="{{ v.campo }}"{% endif %}>{{ v.pulsante }}</a>
+{% elif v.azione == "dialogo" %}<button type="button" class="btn small{% if v.livello != 'danger' %} ghost{% endif %}" data-sv-apri="{{ v.bersaglio }}"{% if v.campo %} data-sv-campo="{{ v.campo }}"{% endif %}>{{ v.pulsante }}</button>
+{% elif v.azione == "post" %}<form method="post" action="{% url v.bersaglio %}" style="margin:0">{% csrf_token %}<button class="btn small{% if v.livello != 'danger' %} ghost{% endif %}">{{ v.pulsante }}</button></form>
+{% elif v.azione == "url" %}<a class="btn small{% if v.livello != 'danger' %} ghost{% endif %}" href="{{ v.bersaglio }}">{{ v.pulsante }}</a>
+{% elif v.azione == "link" %}<a class="btn ghost small" href="{% url 'contatori:guida' %}#asset-critici" target="_blank" rel="noopener">{{ v.pulsante }}</a>{% endif %}

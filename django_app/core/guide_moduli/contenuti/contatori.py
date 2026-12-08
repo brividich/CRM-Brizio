@@ -75,14 +75,18 @@ GUIDA = {
             "titolo": "Sapere subito se una telecamera o un asset critico sparisce dalla rete",
             "blocchi": [
                 ("passi", [
-                    "Contatori IT → «Asset critici».",
+                    "Contatori IT → «Asset critici». In alto «Da fare adesso» dice cosa serve, dalla cosa più urgente, ognuna con "
+                    "il suo pulsante; con la barra «Messa a punto N di 7» e «Tutti i passi della messa a punto» segui la configurazione.",
                     "In «Da mettere sotto sorveglianza» spunta gli asset (IP, switch e porta arrivano dal punto rete o dalla tabella "
                     "MAC degli switch), se vuoi indica la porta TCP 554 e premi «Metti sotto sorveglianza». Altri tipi: Impostazioni › "
                     "«Tipi di asset da proporre» o il codice asset.",
                     "Se compare «Switch non nel Monitor SNMP», premi «Aggiungi al Monitor»: senza, la porta dello switch non si controlla.",
                     "In «Impostazioni» scrivi chi deve ricevere le email e premi «Prova l'allarme»: deve arrivare l'email «[PROVA]».",
-                    "Quando arriva un avviso: «Me ne occupo» sulla riga ferma gli avvisi ripetuti e lo dice agli altri; «Modifica» › "
-                    "«Apri ticket» apre il ticket IT già compilato.",
+                    "Quando arriva un avviso: «Cosa controllare» (o «Perché?» per un asset in attenzione) sulla riga apre la lista "
+                    "di verifiche presa dai controlli falliti; spunta quello che hai visto, scrivi cosa hai trovato e scegli «Salva e me ne "
+                    "occupo», «Salva e apri il ticket» o «Salva e ricontrolla ora». Le spunte restano nello storico («Verifiche sul posto»).",
+                    "Il pulsante a destra di ogni riga cambia con lo stato: «Termina ora» per una manutenzione, «Completa l'IP» o «Indica "
+                    "lo switch» se mancano. Il «?» accanto a colonne e campi spiega con un esempio cosa vuol dire o cosa scrivere.",
                 ]),
                 ("nota", "Ogni 2 minuti: ping, porta TCP, SNMP, porta dello switch e, se indicati, controlli SNMP in più (dischi, "
                          "giorni di archivio dell'NVR), immagine ferma o nera della telecamera e UPS a batteria (causa «mancanza "
@@ -167,7 +171,8 @@ GUIDA = {
                     "Teams (da Automazioni), fotogrammi, prova mensile; poi «Prova l'allarme».",
                     "Per l'immagine delle telecamere: in «Modifica» l'indirizzo del fotogramma JPEG (dal manuale della telecamera) con "
                     "un utente di sola visione; il server del portale deve raggiungere la telecamera in HTTP.",
-                    "Monitor in reception: apri «Semaforo» › «Modalità monitor», poi «Schermo intero» e «Attiva il suono».",
+                    "Monitor in reception: apri «Semaforo» › «Modalità monitor», poi «Schermo intero» e «Attiva il suono». In "
+                    "Impostazioni › «Frase per chi guarda il Semaforo» scrivi cosa deve fare chi vede un rosso (chi chiamare, a che numero).",
                     "Reception e sicurezza: assegna il permesso «Contatori - Semaforo asset critici» (voce di menu «Semaforo asset "
                     "critici», sola lettura, senza IP). All'installazione lo ricevono solo i ruoli che hanno già la consultazione di Contatori.",
                 ]),
@@ -183,6 +188,14 @@ GUIDA = {
             "fare": [
                 "Apri la telecamera e guarda se l'orologio sull'immagine avanza: se è fermo, riavviala.",
                 "Se la scena è immobile per natura, alza Impostazioni › «Immagine ferma dopo» o togli l'indirizzo del fotogramma.",
+            ],
+        },
+        {
+            "sintomo": "«Da fare adesso» dice «Pianifica la guardia in Windows» o «La guardia di Windows non si vede da…»",
+            "perche": "il comando sorveglianza_guardia non è passato negli ultimi 30 minuti: attività non pianificata, disattivata o che fallisce (utente, cartella o Python sbagliati).",
+            "fare": [
+                "Sul server apri l'Utilità di pianificazione e controlla l'attività ogni 10 minuti con il comando python django_app\\manage.py sorveglianza_guardia: ultima esecuzione e risultato (0 = riuscita).",
+                "Dopo la prossima esecuzione riuscita la voce sparisce da sola.",
             ],
         },
         {

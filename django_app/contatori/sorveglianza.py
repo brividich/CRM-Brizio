@@ -1094,6 +1094,176 @@ def _ripartita_se_ferma(cfg) -> None:
     cfg.save(update_fields=["guardia_avvisata_il"])
 
 
+# --- Aiuti: messa a punto, «Da fare adesso», «Cosa controllare» ------------------------------------
+
+GUARDIA_WINDOWS_MINUTI = 30      # la guardia di Windows gira ogni 10 minuti: non vista da 30 = non pianificata o ferma
+
+
+def guardia_windows(cfg=None, ora=None) -> dict:
+    """La guardia pianificata in Windows (comando sorveglianza_guardia) si è fatta vedere di recente?"""
+    cfg = cfg or impostazioni()
+    ora = ora or timezone.now()
+    vista = cfg.guardia_vista_il
+    minuti = int((ora - vista).total_seconds() // 60) if vista else None
+    return {"vista": vista, "minuti": minuti, "ok": minuti is not None and minuti < GUARDIA_WINDOWS_MINUTI}
+
+
+def segna_guardia_windows(ora=None) -> None:
+    ImpostazioniSorveglianza.objects.filter(pk=impostazioni().pk).update(guardia_vista_il=ora or timezone.now())
+
+
+def _senza_switch(attivi) -> list:
+    return [s for s in attivi if not (s.switch_id and s.porta_switch)]
+
+
+def _telecamere_senza_fotogramma(attivi) -> list:
+    return [s for s in attivi if getattr(s.asset, "asset_type", "") == "CCTV" and not s.snapshot_url]
+
+
+def messa_a_punto(cfg, sorvegliati, *, ora=None) -> list[dict]:
+    """Passi della configurazione, nell'ordine in cui conviene farli. Ogni passo: chiave, fatto, testo, aiuto,
+    azione (cosa fa il pulsante: ancora, dialogo, post o link) e il bersaglio. ``sorvegliati`` già con ``.sugg``."""
+    attivi = [s for s in sorvegliati if s.attivo]
+    prova = ultima_prova()
+    senza_sw = _senza_switch(attivi)
+    con_sugg = [s for s in senza_sw if getattr(s, "sugg", None)]
+    foto = _telecamere_senza_fotogramma(attivi)
+    gw = guardia_windows(cfg, ora)
+    passi = [
+        {"chiave": "asset", "fatto": bool(attivi), "testo": "Metti sotto sorveglianza gli asset critici",
+         "aiuto": "Spunta le telecamere e gli altri asset in «Da mettere sotto sorveglianza».",
+         "azione": "ancora", "bersaglio": "sv-proposte", "pulsante": "Scegli gli asset"},
+        {"chiave": "destinatari", "fatto": bool(destinatari(cfg)), "testo": "Indica chi riceve gli avvisi",
+         "aiuto": "Senza destinatari le cadute restano nello storico ma nessuno le sa.",
+         "azione": "ancora", "bersaglio": "sv-impostazioni", "campo": "sv-dest", "pulsante": "Imposta i destinatari"},
+        {"chiave": "switch", "fatto": bool(attivi) and not senza_sw,
+         "testo": (f"Indica lo switch per {len(senza_sw)} asset" if senza_sw else "Switch e porta indicati per tutti"),
+         "aiuto": "Con la porta dello switch si capisce se è il cavo o l'apparato, e la caduta si vede anche senza ping.",
+         **({"azione": "post", "bersaglio": "contatori:sorveglianza_suggerimenti",
+             "pulsante": f"Usa i {len(con_sugg)} suggerimenti" if len(con_sugg) > 1 else "Usa il suggerimento"} if con_sugg else
+            {"azione": "dialogo", "bersaglio": f"sv-mod-{senza_sw[0].pk}", "campo": "switch", "pulsante": "Indica lo switch"}
+            if senza_sw else {"azione": "", "pulsante": ""})},
+        {"chiave": "prova", "fatto": bool(prova and prova.confermata_il),
+         "testo": "Prova l'allarme e fatti confermare che è arrivato" if not prova or prova.confermata_il else
+                  f"Aspetta la conferma della prova del {timezone.localtime(prova.inizio):%d/%m}",
+         "aiuto": "La prova passa da email, notifica, Teams e SOC: chi la riceve preme «Ho ricevuto la prova».",
+         "azione": "post" if not prova or prova.confermata_il else "", "bersaglio": "contatori:sorveglianza_prova",
+         "pulsante": "Prova l'allarme"},
+        {"chiave": "secondo", "fatto": bool((cfg.escalation_destinatari or "").strip() or cfg.teams_endpoint_id),
+         "testo": "Indica il secondo livello o il canale Teams",
+         "aiuto": f"Se nessuno preme «Me ne occupo» entro {cfg.escalation_minuti or 30} minuti, avvisa il responsabile.",
+         "azione": "ancora", "bersaglio": "sv-impostazioni", "campo": "sv-esc", "pulsante": "Imposta"},
+        {"chiave": "fotogramma", "fatto": not foto,
+         "testo": (f"Metti l'indirizzo del fotogramma a {len(foto)} telecamer{'a' if len(foto) == 1 else 'e'}" if foto else
+                   "Immagine controllata su tutte le telecamere"),
+         "aiuto": "Così si accorge anche dell'immagine ferma o nera, quando la telecamera risponde ma non riprende.",
+         "azione": "dialogo" if foto else "", "bersaglio": f"sv-mod-{foto[0].pk}" if foto else "", "campo": "snapshot_url",
+         "pulsante": "Inizia dalla prima"},
+        {"chiave": "guardia", "fatto": gw["ok"],
+         "testo": "Pianifica la guardia in Windows" if not gw["vista"] else f"La guardia di Windows non si vede da {_durata(gw['vista'], ora or timezone.now())}",
+         "aiuto": "Avvisa se la sorveglianza stessa si ferma (servizio delle attività spento): comando sorveglianza_guardia ogni 10 minuti.",
+         "azione": "link", "bersaglio": "guida", "pulsante": "Come si fa"},
+    ]
+    return passi
+
+
+def da_fare(cfg, sorvegliati, *, gestione: bool, ora=None, switch_mancanti=None) -> list[dict]:
+    """Le cose da fare adesso, dalla più urgente. Livello: danger, warn, info. Chi non gestisce vede solo quelle
+    che lo riguardano (sorveglianza ferma, cadute, prova da confermare)."""
+    S = SorveglianzaAsset.Stato
+    ora = ora or timezone.now()
+    attivi = [s for s in sorvegliati if s.attivo]
+    out = []
+    st = stato_guardia(cfg, ora)
+    if st["ferma"]:
+        quando = f"dall'ultimo giro delle {timezone.localtime(st['ultimo_giro']):%H:%M del %d/%m}" if st["ultimo_giro"] else "nessun giro ancora"
+        out.append({"livello": "danger", "testo": f"La sorveglianza è ferma ({quando}): nessun asset viene controllato.",
+                    "aiuto": "Controlla che il servizio delle attività pianificate (qcluster) sia acceso e che la schedule "
+                             "«contatori_sorveglianza» sia sincronizzata." if gestione else "Avvisa l'IT.",
+                    "azione": "link" if gestione else "", "bersaglio": "guida", "pulsante": "Come si fa ripartire"})
+    giu = [s for s in attivi if s.stato == S.GIU and not s.in_manutenzione]
+    liberi = [s for s in giu if not s.preso_in_carico_da]
+    if liberi:
+        n = len(liberi)
+        out.append({"livello": "danger",
+                    "testo": f"{n} asset non raggiungibil{'e' if n == 1 else 'i'} e nessuno se ne occupa: {', '.join(s.asset.name for s in liberi[:3])}{'…' if n > 3 else ''}.",
+                    "aiuto": "Apri «Cosa controllare», segui la lista e premi «Me ne occupo»." if gestione else "L'IT è già stato avvisato.",
+                    "azione": "dialogo" if gestione else "", "bersaglio": f"sv-cc-{liberi[0].pk}", "pulsante": "Cosa controllare"})
+    attenzione = [s for s in attivi if s.stato == S.ATTENZIONE and not s.in_manutenzione and not s.preso_in_carico_da]
+    if attenzione and gestione:
+        n = len(attenzione)
+        out.append({"livello": "warn", "testo": f"{n} asset in attenzione: rispond{'e' if n == 1 else 'ono'} solo in parte ({attenzione[0].asset.name}{'…' if n > 1 else ''}).",
+                    "aiuto": "Di solito è un servizio bloccato, un disco o l'immagine ferma.",
+                    "azione": "dialogo", "bersaglio": f"sv-cc-{attenzione[0].pk}", "pulsante": "Perché?"})
+    prova = ultima_prova()
+    if prova and not prova.confermata_il:
+        out.append({"livello": "warn", "testo": f"La prova dell'allarme del {timezone.localtime(prova.inizio):%d/%m %H:%M} non è ancora confermata.",
+                    "aiuto": "Se l'hai ricevuta, conferma: serve a dimostrare che gli avvisi arrivano davvero.",
+                    "azione": "url", "bersaglio": reverse("contatori:sorveglianza_conferma", args=[prova.pk]), "pulsante": "Ho ricevuto la prova"})
+    if not gestione:
+        return out
+    if not cfg.avvisi_attivi:
+        out.append({"livello": "warn", "testo": "Avvisi spenti: le cadute finiscono nello storico ma non parte nessuna email, notifica o alert SOC.",
+                    "aiuto": "Riaccendili appena finito il lavoro che li ha fatti spegnere.",
+                    "azione": "ancora", "bersaglio": "sv-impostazioni", "campo": "sv-avvisi", "pulsante": "Riaccendi gli avvisi"})
+    scoperti = [s for s in attivi if not ip_di(s) and not (s.switch_id and s.porta_switch)]
+    if scoperti:
+        n = len(scoperti)
+        out.append({"livello": "warn", "testo": f"{n} asset senza IP né porta dello switch: non vengono controllati.",
+                    "aiuto": "Scrivi l'IP o indica switch e porta.", "azione": "dialogo", "bersaglio": f"sv-mod-{scoperti[0].pk}",
+                    "campo": "ip", "pulsante": "Completa il primo"})
+    if cfg.escalation_minuti and not (cfg.escalation_destinatari or "").strip() and not cfg.teams_endpoint_id:
+        out.append({"livello": "info", "testo": "Escalation impostata ma senza secondo livello: non avvisa nessuno.",
+                    "aiuto": "Indica le email del responsabile o scegli il flusso Teams.",
+                    "azione": "ancora", "bersaglio": "sv-impostazioni", "campo": "sv-esc", "pulsante": "Indica il secondo livello"})
+    if switch_mancanti:
+        n = len(switch_mancanti)
+        out.append({"livello": "info", "testo": f"{n} switch con asset critici non {'è' if n == 1 else 'sono'} nel Monitor SNMP: la loro porta non si controlla.",
+                    "aiuto": "«Aggiungi al Monitor» lo crea come bozza con la community globale.",
+                    "azione": "ancora", "bersaglio": "sv-switch", "pulsante": "Vedi gli switch"})
+    return out
+
+
+def cosa_controllare(s: SorveglianzaAsset) -> list[str]:
+    """Lista di controllo per chi va a vedere un asset giù o in attenzione, dagli esiti dell'ultimo giro."""
+    esiti = s.ultimo_esito or {}
+    ok = {k: (esiti.get(k) or {}).get("ok") for k in ("ping", "tcp", "snmp", "porta", "ups", "immagine")
+          if isinstance(esiti.get(k), dict)}
+    testo = {k: (esiti.get(k) or {}).get("testo", "") for k in ok}
+    voci = []
+    if ok.get("ups") is False:
+        nome = s.ups.nome if s.ups_id else "l'UPS"
+        voci.append(f"Manca la corrente: {nome} va a batteria. Controlla il quadro elettrico della zona e quanto dura ancora l'UPS.")
+    porta = esiti.get("porta") or {}
+    if porta.get("ok") is None and "non risponde" in (porta.get("testo") or "") and s.switch_id:
+        voci.append(f"Lo switch {s.switch.nome} non risponde: verifica che sia acceso e collegato. Cadono anche gli altri asset collegati a lui.")
+    elif ok.get("porta") is False:
+        if "disattivata" in testo.get("porta", ""):
+            voci.append(f"La {testo['porta']}: qualcuno l'ha spenta. Riattivala o chiedi a chi gestisce la rete.")
+        else:
+            voci.append(f"La porta {s.porta_switch} dello switch è senza collegamento: controlla il cavo, la presa a muro e che lo switch "
+                        "dia ancora corrente PoE.")
+    elif ok.get("porta") is True and ok.get("ping") is False:
+        voci.append("Il cavo è collegato ma l'asset non risponde: riavvialo togliendo e rimettendo l'alimentazione (o il PoE dallo switch).")
+    if ok.get("ping") is False and ok.get("porta") is None and not porta:
+        voci.append("Non risponde al ping: controlla alimentazione e cavo, e che l'indirizzo IP non sia cambiato.")
+    if ok.get("ping") is True and ok.get("tcp") is False:
+        voci.append(f"È acceso ma il servizio sulla porta {s.porta_tcp} non risponde: il software è bloccato, riavvialo.")
+    if ok.get("snmp") is False and (ok.get("ping") is True):
+        voci.append("Risponde al ping ma non a SNMP: verifica che SNMP sia attivo e la community non sia cambiata.")
+    for e in esiti.get("extra") or []:
+        if isinstance(e, dict) and e.get("ok") is False:
+            voci.append(f"{e.get('testo', '')}: controlla sull'apparato (disco pieno o guasto, registrazione ferma, canale perso).")
+    if ok.get("immagine") is False:
+        if "nera" in testo.get("immagine", ""):
+            voci.append("L'immagine è nera: obiettivo coperto, illuminatore IR guasto o luce della zona spenta.")
+        else:
+            voci.append(f"L'{testo.get('immagine', 'immagine è ferma')}: la telecamera risponde ma il video è bloccato. Riavviala.")
+    if not voci:
+        voci.append("Controlla che l'asset sia acceso e collegato alla rete, poi premi «Ricontrolla ora».")
+    return voci
+
+
 # --- Collegamento allo switch: punto rete dell'asset, tabella MAC, Monitor SNMP ---------------------
 
 def collegamento_rete(asset) -> dict:
@@ -1149,6 +1319,25 @@ def usa_suggerimento(s: SorveglianzaAsset, utente: str) -> dict | None:
                                       testo=f"switch {sug['switch'].nome}, porta {sug['porta']} (da {sug['fonte']})"
                                             + (f"; {scritto}" if scritto else ""))
     return sug
+
+
+def usa_tutti_i_suggerimenti(utente: str) -> list[tuple[SorveglianzaAsset, dict]]:
+    """«Usa i suggerimenti» del riquadro Da fare: solo sugli asset attivi che non hanno ancora switch e porta."""
+    fatti = []
+    for s in SorveglianzaAsset.objects.filter(attivo=True).select_related("asset", "switch").order_by("asset__name"):
+        if s.switch_id and s.porta_switch:
+            continue
+        sug = usa_suggerimento(s, utente)
+        if sug is not None:
+            fatti.append((s, sug))
+    return fatti
+
+
+def registra_verifica(s: SorveglianzaAsset, utente: str, fatti: list[str], nota: str = "") -> EventoSorveglianza:
+    """Le voci di «Cosa controllare» spuntate da chi è andato a vedere, nello storico della caduta."""
+    testo = "verificato: " + ("; ".join(fatti) if fatti else "nessuna voce spuntata") + (f" · nota: {nota}" if nota else "")
+    return EventoSorveglianza.objects.create(sorveglianza=s, tipo=EventoSorveglianza.Tipo.VERIFICA, inizio=timezone.now(),
+                                             utente=utente[:150], testo=testo[:500], dettaglio={"fatti": fatti, "nota": nota})
 
 
 def scrivi_su_asset(s: SorveglianzaAsset) -> str:

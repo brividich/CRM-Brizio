@@ -690,6 +690,21 @@ SEZIONI: list[dict] = [
                 "Ricerca e Assistente: gli asset critici si trovano con «Cerca o vai a…» (Ctrl+K) e l'Assistente AI risponde a "
                 "domande come «quali telecamere sono giù?» o «quante cadute ha avuto la telecamera del cancello a novembre?» "
                 "(stato, motivo, chi se ne occupa, cadute degli ultimi tre mesi).",
+                "«Da fare adesso» (in alto): le cose da fare, dalla più urgente, ognuna con il suo pulsante. Sorveglianza ferma; "
+                "asset non raggiungibili di cui nessuno si occupa («Cosa controllare»); asset in attenzione («Perché?»); prova "
+                "dell'allarme da confermare («Ho ricevuto la prova»); avvisi spenti; asset senza IP né porta dello switch; escalation "
+                "senza secondo livello; switch non nel Monitor SNMP. Chi ha solo la consultazione vede le prime voci, senza pulsanti "
+                "di gestione. Sotto, «Prossimo passo» e la barra «Messa a punto N di 7»: asset sotto sorveglianza, destinatari, switch "
+                "e porta per tutti («Usa i suggerimenti» li prende in blocco da punto rete e tabella MAC), prova confermata, secondo "
+                "livello o Teams, fotogramma per le telecamere, guardia di Windows vista negli ultimi 30 minuti.",
+                "Pulsante della riga: «Cosa controllare» (non raggiungibile) o «Perché?» (attenzione) apre una lista di verifiche "
+                "presa dai controlli falliti (corrente e UPS, switch muto, porta senza collegamento o disattivata, servizio bloccato, "
+                "SNMP, controlli in più, immagine ferma o nera). Si spunta quello che si è controllato, si scrive cosa si è trovato e "
+                "si sceglie «Salva e me ne occupo», «Salva e apri il ticket» o «Salva e ricontrolla ora»: tutto finisce nello storico "
+                "come «Verifiche sul posto». Negli altri casi: «Termina ora» (manutenzione), «Completa l'IP», «Indica lo switch» "
+                "(apre «Modifica» sul campo giusto). Il «?» accanto a colonne e campi spiega con un esempio.",
+                "Frase del Semaforo (Impostazioni › «Frase per chi guarda il Semaforo»): compare in evidenza sul Semaforo, per dire "
+                "a reception e sicurezza cosa fare quando vedono un rosso.",
                 "Sorveglianza ferma: se i giri non partono per 10 minuti la pagina lo dice in rosso e parte l'email «Sorveglianza asset "
                 "critici FERMA» (al massimo una l'ora), poi «ripartita». Per un controllo indipendente dal servizio delle attività "
                 "pianificate, l'IT pianifica in Windows ogni 10 minuti il comando sorveglianza_guardia.",
