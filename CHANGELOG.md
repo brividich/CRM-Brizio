@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Automazioni: orari cambiati nel codice arrivano ai flussi già installati
+
+- `automazioni/schedules.py`: nuova chiave `cron_precedenti` nelle spec e `riallinea_orario_precedente`, chiamata da `register_schedule` (quindi da `setup_q_schedules` al deploy). Un flusso gestito che ha ancora un orario che il codice aveva prima passa a quello nuovo; un orario scelto a mano resta. Censite le 13 spec rimaste indietro in produzione: 12 lavori notturni spostati il 30/11 fuori dalla manutenzione del DB (`ai_pulisci_conversazioni`, `anomalie_cleanup_allegati`, `archivia_attestati_mancanti`, `assets_storico_retention`, `audit_sigilli`, `cleanup_run_logs`, `contatori_pulizia_tvcc`, `gdpr_retention`, `notifiche_archivio`, `reception_pulizia`, `report_emissioni_pulizia`, `security_manutenzione`) e `pr_sgi_controllo_orario` (ogni ora → ogni 15 minuti). `infra_health_alert` (orario scelto a mano, spento) non si tocca.
+- Test in `automazioni/tests_managed_flows.py`; docs `docs/moduli/automazioni.md`, Centro guide `core/guide_moduli/contenuti/automazioni.py`.
+
 ### SOC › Ciclo di vita dei dispositivi: secondo giro ISO 27001
 
 - Consegne con presa visione del regolamento e verbale PDF (A.5.10, A.6.2): modello `ConsegnaPc`, sezione «Consegne» con finestra centrale, righe nel registro Excel/PDF.

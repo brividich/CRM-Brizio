@@ -63,6 +63,34 @@ class ManagedFlowsTests(TestCase):
         self.assertFalse(self.binding.rule.is_active)
         self.assertFalse(Schedule.objects.filter(name=self.binding.code).exists())
 
+    def test_orario_di_prima_riallineato_orario_scelto_a_mano_resta(self):
+        # Il flusso aveva copiato l'orario del codice di prima: al deploy passa al nuovo.
+        spec = spec_by_name("gdpr_retention")
+        flusso = ManagedFlow.objects.get(code="gdpr_retention")
+        flusso.schedule_type, flusso.cron = "C", spec["cron_precedenti"][0]
+        flusso.save()
+        register_schedule(spec)
+        flusso.refresh_from_db()
+        self.assertEqual(flusso.cron, spec["cron"])
+        self.assertEqual(Schedule.objects.get(name="gdpr_retention").cron, spec["cron"])
+        # Un orario scelto dall'utente (mai stato nel codice) non si tocca.
+        flusso.cron = "5 22 * * *"
+        flusso.save()
+        register_schedule(spec)
+        flusso.refresh_from_db()
+        self.assertEqual(flusso.cron, "5 22 * * *")
+
+    def test_cron_precedenti_validi_e_diversi_da_quello_attuale(self):
+        from croniter import croniter
+
+        from .schedules import SCHEDULES
+
+        for spec in SCHEDULES:
+            for vecchio in spec.get("cron_precedenti", ()):
+                self.assertEqual(spec["schedule_type"], "C", spec["name"])
+                self.assertTrue(croniter.is_valid(vecchio), spec["name"])
+                self.assertNotEqual(vecchio, spec["cron"], spec["name"])
+
     def test_designer_lists_and_saves_managed_schedule(self):
         from django.contrib.auth import get_user_model
         from django.urls import reverse
