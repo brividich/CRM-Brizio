@@ -380,7 +380,7 @@ class PianificazioneTests(TestCase):
         from core.models import ReportPianificazione
 
         self.proprietario = User.objects.create_superuser(username="proprietario", email="prop@example.com", password="x")
-        self.ammesso = User.objects.create_user(username="ammesso", email="ammesso@example.com", first_name="Anna", last_name="Neri")
+        self.ammesso = User.objects.create_user(username="ammesso", email="ammesso@example.com", first_name="Neri", last_name="Anna")  # convenzione del portale: first_name = COGNOME
         self.escluso = User.objects.create_user(username="escluso", email="escluso@example.com")
         self.voce = catalogo.ReportVoce(
             chiave="admin_portale.registro_emissioni", nome="Registro emissioni report", descrizione="",

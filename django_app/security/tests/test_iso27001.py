@@ -239,6 +239,8 @@ class PacchettoTests(TestCase):
         r = self.client.get(reverse("security:iso27001_pacchetto", args=[p.pk]))
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r["Content-Type"], "application/pdf")
+        for chiudi in r._resource_closers:  # FileResponse: chiude il file senza il segnale di fine richiesta; su Windows la cartella temporanea non si cancella con il file aperto
+            chiudi()
         self.assertTrue(AuditLog.objects.filter(azione="pacchetto_iso_scaricato").exists())
         utente = get_user_model().objects.create(username="iso_semplice")
         self.client.force_login(utente)
