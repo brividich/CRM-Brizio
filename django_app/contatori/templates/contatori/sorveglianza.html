@@ -33,6 +33,30 @@
 .sv-heat{display:grid;grid-template-columns:42px repeat(24,1fr);gap:1px;font-size:.7em;align-items:center}
 .sv-heat i{display:block;height:9px;border-radius:1px;background:#16a34a}
 .sv-heat span{color:var(--muted,#64748b);white-space:nowrap}
+.sv-fare .panel-head{align-items:center}
+.sv-avanz{display:flex;gap:8px;align-items:center;font-size:.85em;white-space:nowrap}
+.sv-avanz b{display:block;width:140px;height:8px;border-radius:4px;background:rgba(127,127,127,.2);overflow:hidden}
+.sv-avanz b i{display:block;height:100%;background:#16a34a}
+.sv-lista{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.sv-lista>li{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:8px 12px;border-radius:10px;border-left:4px solid #64748b;background:rgba(127,127,127,.07)}
+.sv-lista>li.sv-danger{border-left-color:#dc2626;background:rgba(220,38,38,.07)}
+.sv-lista>li.sv-warn{border-left-color:#f59e0b;background:rgba(245,158,11,.08)}
+.sv-lista>li.sv-info{border-left-color:#2563eb}
+.sv-lista>li .btn{white-space:nowrap}
+.sv-passi{margin-top:10px;font-size:.9em}.sv-passi summary{cursor:pointer;color:var(--muted,#64748b)}
+.sv-passi ol{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:4px}
+.sv-passi li{display:flex;gap:10px;align-items:center}.sv-passi li .sv-segno{width:18px;text-align:center;font-weight:700;color:#64748b}
+.sv-passi li.fatto .sv-segno{color:#16a34a}.sv-passi li.fatto .sv-ptesto{color:var(--muted,#64748b);text-decoration:line-through}
+.sv-passi li .btn{padding:1px 8px}
+.sv-ok-riga{margin:0;color:#16a34a;font-weight:600}
+.sv-q{display:inline-block;position:relative;margin-left:4px;vertical-align:middle;font-weight:400;text-transform:none;letter-spacing:0}
+.sv-q>summary{list-style:none;cursor:pointer;width:16px;height:16px;border-radius:50%;background:rgba(127,127,127,.2);font-size:11px;line-height:16px;text-align:center;font-weight:700;color:inherit}
+.sv-q>summary::-webkit-details-marker{display:none}
+.sv-q>div{position:absolute;z-index:30;top:20px;left:-12px;width:280px;padding:9px 11px;border-radius:9px;background:var(--surface,#fff);color:inherit;box-shadow:0 10px 30px rgba(0,0,0,.22);font-size:.82rem;line-height:1.4;white-space:normal;text-align:left;color:var(--text,#0f172a);font-weight:400;cursor:auto}
+.sv-q>div strong{color:inherit}
+th.num .sv-q>div{left:auto;right:-12px}
+.sv-voce{align-items:flex-start!important;padding:6px 0;border-bottom:1px solid rgba(127,127,127,.15)}.sv-voce input{margin-top:3px}
+.sv-evidenzia{outline:3px solid #f59e0b;outline-offset:2px;border-radius:6px;transition:outline-color 1.5s}
 @media (max-width:900px){.sv-imp,.sv-griglia3,.sv-ctl{grid-template-columns:1fr}}
 </style>
 <div class="row"><div><h1>Asset critici</h1>
@@ -50,19 +74,27 @@
   <div class="card"><div class="k">Sorvegliati</div><div class="v">{{ riepilogo.attivi }}</div><div class="meta">{{ riepilogo.totale }} in elenco</div></div>
 </div>
 
-{% if guardia.ferma %}
-<div class="banner danger"><strong>La sorveglianza è ferma.</strong> {% if guardia.ultimo_giro %}Ultimo giro {{ guardia.ultimo_giro|date:"d/m H:i" }} ({{ guardia.minuti }} minuti fa){% else %}Nessun giro ancora eseguito{% endif %}: nessun asset viene controllato. Verifica che il servizio delle attività pianificate (qcluster) sia acceso e che la schedule «contatori_sorveglianza» sia sincronizzata.</div>
+{% if da_fare or prossimo %}
+<section class="panel sv-fare">
+  <div class="panel-head"><div><h2>Da fare adesso</h2></div><div class="spacer"></div>
+    {% if passi and prossimo %}<div class="sv-avanz" title="Passi della messa a punto già fatti"><span>Messa a punto {{ passi_fatti }} di {{ passi|length }}</span><b><i style="width:{{ passi_pct }}%"></i></b></div>{% endif %}</div>
+  <ul class="sv-lista">
+    {% for v in da_fare %}<li class="sv-{{ v.livello }}"><div><strong>{{ v.testo }}</strong>{% if v.aiuto %}<div class="muted sv-sub">{{ v.aiuto }}</div>{% endif %}</div>{% include "contatori/_sorveglianza_pulsante.html" with v=v %}</li>{% endfor %}
+    {% if prossimo %}<li class="sv-info"><div><strong>Prossimo passo: {{ prossimo.testo|lower|capfirst }}.</strong><div class="muted sv-sub">{{ prossimo.aiuto }}</div></div>{% include "contatori/_sorveglianza_pulsante.html" with v=prossimo %}</li>{% endif %}
+  </ul>
+  {% if passi and prossimo %}<details class="sv-passi"><summary>Tutti i passi della messa a punto</summary><ol>
+    {% for p in passi %}<li class="{% if p.fatto %}fatto{% endif %}"><span class="sv-segno">{% if p.fatto %}✓{% else %}{{ forloop.counter }}{% endif %}</span><span class="sv-ptesto">{{ p.testo }}</span>{% if not p.fatto and p.azione %}{% include "contatori/_sorveglianza_pulsante.html" with v=p %}{% endif %}</li>{% endfor %}
+  </ol></details>{% endif %}
+</section>
+{% elif g %}<p class="sv-ok-riga">✓ Niente da fare: messa a punto completa e nessun asset da sistemare.</p>
 {% endif %}
-{% if prova and not prova.confermata_il %}<div class="banner warn"><strong>Prova dell'allarme del {{ prova.inizio|date:"d/m/Y H:i" }} non ancora confermata.</strong> Chi l'ha ricevuta preme «Ho ricevuto la prova» nell'email{% if cfg.prova_sollecito_ore %}; dopo {{ cfg.prova_sollecito_ore }} ore senza conferma parte il sollecito{% endif %}.</div>{% endif %}
-{% if not cfg.avvisi_attivi %}<div class="banner warn">Avvisi spenti: i cambi di stato restano nello storico ma non partono email, notifiche né alert SOC.</div>{% endif %}
-{% if riepilogo.non_coperti %}<div class="banner warn">{{ riepilogo.non_coperti }} asset senza IP né porta dello switch: non possono essere controllati. Completa IP o switch con «Modifica».</div>{% endif %}
 
 <section class="panel">
-  <div class="panel-head"><div><h2>Sotto sorveglianza</h2><p>Prima i non raggiungibili. «Disponibilità» = tempo raggiungibile negli ultimi 30 giorni (dal giorno in cui è sorvegliato); sotto, un trattino per giorno: verde sempre raggiungibile, giallo giù meno di un'ora, rosso un'ora o più.</p></div>
+  <div class="panel-head"><div><h2>Sotto sorveglianza</h2><p>Prima i non raggiungibili. Il pulsante a destra di ogni riga dice cosa serve adesso.</p></div>
 </div>
   {% if sorvegliati %}
   <div class="table-wrap"><table class="sv-tab">
-    <thead><tr><th>Asset</th><th>Stato</th><th>Controlli dell'ultimo giro</th><th class="num">Disponibilità</th>{% if g %}<th></th>{% endif %}</tr></thead>
+    <thead><tr><th>Asset</th><th>Stato<details class="sv-q"><summary aria-label="Cosa vuol dire">?</summary><div><strong>Raggiungibile</strong>: risponde a tutti i controlli. <strong>In attenzione</strong>: risponde solo in parte (es. ping sì, video no) o un controllo è fuori soglia (disco, immagine ferma). <strong>Non raggiungibile</strong>: non risponde a niente o la porta dello switch è giù, per {{ cfg.soglia }} giri di fila (circa {{ soglia_minuti }} minuti). La <strong>causa</strong> compare quando si capisce: UPS a batteria o switch muto.</div></details></th><th>Controlli dell'ultimo giro<details class="sv-q"><summary aria-label="Cosa vuol dire">?</summary><div>Verde riuscito, rosso fallito, grigio non valutabile (es. switch che non risponde). Passa il mouse su un controllo per leggere il dettaglio. Sotto, il motivo dell'ultimo esito.</div></details></th><th class="num">Disponibilità<details class="sv-q"><summary aria-label="Cosa vuol dire">?</summary><div>Tempo raggiungibile negli ultimi 30 giorni (dal giorno in cui è sorvegliato); le manutenzioni non contano. Sotto, un trattino per giorno: verde sempre raggiungibile, giallo giù meno di un'ora, rosso un'ora o più. Il dettaglio ora per ora è in «Modifica».</div></details></th>{% if g %}<th></th>{% endif %}</tr></thead>
     <tbody>
     {% for s in sorvegliati %}
       <tr{% if not s.attivo %} class="sv-riga-spenta"{% endif %}>
@@ -79,32 +111,52 @@
         <td class="num">{% if s.disp_30 is None %}<span class="muted">—</span>{% else %}<span class="pill {% if s.disp_30 >= 99.5 %}ok{% elif s.disp_30 >= 97 %}warn{% else %}danger{% endif %}">{{ s.disp_30 }}%</span>{% endif %}
           {% if s.barre %}<div><span class="sv-barre" title="Ultimi 30 giorni: {{ s.cadute_30 }} cadut{{ s.cadute_30|pluralize:'a,e' }}">{% for d in s.barre %}<i class="{{ d.colore }}" title="{{ d.giorno|date:'d/m' }}: {% if d.colore == 'vuoto' %}non ancora sorvegliato{% elif d.minuti %}giù {{ d.minuti }} min{% else %}sempre raggiungibile{% endif %}"></i>{% endfor %}</span></div>{% endif %}</td>
         {% if g %}<td><div class="sv-azioni">
-          {% if s.attivo and s.stato == 'GIU' or s.attivo and s.stato == 'ATTENZIONE' %}{% if not s.preso_in_carico_da %}<form method="post" action="{% url 'contatori:sorveglianza_presa' s.pk %}">{% csrf_token %}<button class="btn small" title="Ferma gli avvisi ripetuti e dice agli altri che te ne occupi tu">Me ne occupo</button></form>{% endif %}{% endif %}
-          <form method="post" action="{% url 'contatori:sorveglianza_controlla' s.pk %}">{% csrf_token %}<button class="btn ghost small" title="Esegue adesso i controlli e mostra l'esito">Controlla ora</button></form>
+          {% if s.attivo and s.stato == 'GIU' or s.attivo and s.stato == 'ATTENZIONE' %}{% if not s.preso_in_carico_da %}<form method="post" action="{% url 'contatori:sorveglianza_presa' s.pk %}">{% csrf_token %}<button class="btn ghost small" title="Ferma gli avvisi ripetuti e dice agli altri che te ne occupi tu">Me ne occupo</button></form>{% endif %}{% endif %}
+          {% if s.azione.0 == 'cosa' %}<button type="button" class="btn small{% if s.stato != 'GIU' %} ghost{% endif %}" data-sv-apri="sv-cc-{{ s.pk }}" title="Lista di cose da controllare sul posto, presa dall'esito dei controlli">{{ s.azione.1 }}</button>
+          {% elif s.azione.0 == 'fine' %}<form method="post" action="{% url 'contatori:sorveglianza_manutenzione' s.pk %}">{% csrf_token %}<input type="hidden" name="fine" value="1"><button class="btn ghost small" title="Finisce la manutenzione adesso: gli avvisi ripartono">Termina ora</button></form>
+          {% elif s.azione.0 == 'ip' %}<button type="button" class="btn small" data-sv-apri="sv-mod-{{ s.pk }}" data-sv-campo="ip" title="Senza IP né porta dello switch l'asset non si controlla">{{ s.azione.1 }}</button>
+          {% elif s.azione.0 == 'switch' %}<button type="button" class="btn ghost small" data-sv-apri="sv-mod-{{ s.pk }}" data-sv-campo="switch" title="Con la porta dello switch si capisce se è il cavo o l'apparato">{{ s.azione.1 }}</button>{% endif %}
+          {% if s.azione.0 != 'cosa' %}<form method="post" action="{% url 'contatori:sorveglianza_controlla' s.pk %}">{% csrf_token %}<button class="btn ghost small" title="Esegue adesso i controlli e mostra l'esito">Controlla ora</button></form>{% endif %}
           <button type="button" class="btn ghost small" data-sv-apri="sv-mod-{{ s.pk }}">Modifica</button>
         </div>
+        {% if s.cosa %}<dialog class="sv-dlg" id="sv-cc-{{ s.pk }}">
+          <h3 style="margin:0 0 4px">{{ s.asset.name }}: {% if s.stato == 'GIU' %}cosa controllare{% else %}perché è in attenzione{% endif %}</h3>
+          <p class="muted sv-sub" style="margin:0 0 10px">{% if s.asset.assignment_location %}{{ s.asset.assignment_location }} · {% endif %}{{ s.ip_effettivo|default:"senza IP" }}{% if s.switch %} · {{ s.switch.nome }} porta {{ s.porta_switch }}{% endif %} · {{ s.get_stato_display|lower }} dal {{ s.stato_dal|date:"d/m H:i" }}{% if s.ultimo_esito.motivo %}<br>{{ s.ultimo_esito.motivo }}{% endif %}</p>
+          <form method="post" action="{% url 'contatori:sorveglianza_verifica' s.pk %}">{% csrf_token %}
+            <h4>Spunta quello che hai controllato, nell'ordine</h4>
+            {% for v in s.cosa %}<label class="sv-check sv-voce"><input type="checkbox" name="fatto" value="{{ v }}"> <span>{{ v }}</span></label>{% endfor %}
+            <div class="form-field" style="margin-top:10px"><label>Cosa hai trovato o fatto (facoltativo)</label><input name="nota" maxlength="300" placeholder="es. cavo staccato dalla presa B12, rimesso"></div>
+            <p class="muted sv-sub" style="margin:-4px 0 10px">Le spunte e la nota restano nello storico della caduta{% if s.stato == 'GIU' and not s.ticket_id %} e servono a chi apre il ticket{% endif %}.</p>
+            <div class="sv-azioni" style="flex-wrap:wrap">
+              <button type="button" class="btn ghost" data-sv-chiudi>Annulla</button>
+              {% if not s.preso_in_carico_da %}<button class="btn ghost" name="poi" value="occupo" title="Ferma gli avvisi ripetuti e dice agli altri che te ne occupi tu">Salva e me ne occupo</button>{% endif %}
+              {% if s.stato == 'GIU' and not s.ticket_id %}<button class="btn ghost" name="poi" value="ticket" title="Ticket IT già compilato; si risolve da solo al ripristino">Salva e apri il ticket</button>{% endif %}
+              <button class="btn" name="poi" value="ricontrolla" title="Dopo l'intervento: esegue subito i controlli e mostra l'esito">Salva e ricontrolla ora</button>
+            </div>
+          </form>
+        </dialog>{% endif %}
         <dialog class="sv-dlg" id="sv-mod-{{ s.pk }}">
           <h3 style="margin:0 0 10px">{{ s.asset.name }}</h3>
           <form method="post" action="{% url 'contatori:sorveglianza_modifica' s.pk %}">{% csrf_token %}
             <div class="sv-griglia">
               <div class="form-field"><label>IP</label><input name="ip" value="{{ s.ip }}" placeholder="{{ s.ip_effettivo|default:'dal punto rete' }}"></div>
-              <div class="form-field"><label>Porta TCP del servizio</label><input name="porta_tcp" inputmode="numeric" value="{{ s.porta_tcp|default_if_none:'' }}" placeholder="es. 554 telecamere, 80"></div>
+              <div class="form-field"><label>Porta TCP del servizio<details class="sv-q"><summary aria-label="Cosa scrivere">?</summary><div>La porta del servizio che deve rispondere: <strong>554</strong> per il video delle telecamere (RTSP), <strong>80</strong> o <strong>443</strong> per l'interfaccia web, <strong>3389</strong> per un server Windows. Vuoto = non controllata. Se il ping risponde ma questa porta no, lo stato va in «Attenzione».</div></details></label><input name="porta_tcp" inputmode="numeric" value="{{ s.porta_tcp|default_if_none:'' }}" placeholder="es. 554 telecamere, 80"></div>
               <div class="form-field"><label>Switch</label><select name="switch"><option value="">— nessuno —</option>{% for sw in switch %}<option value="{{ sw.pk }}"{% if sw.pk == s.switch_id %} selected{% endif %}>{{ sw.nome }} ({{ sw.host }})</option>{% endfor %}</select></div>
-              <div class="form-field"><label>Porta dello switch</label><input name="porta_switch" value="{{ s.porta_switch }}" placeholder="es. Gi1/0/12 o A0.1.12"></div>
+              <div class="form-field"><label>Porta dello switch<details class="sv-q"><summary aria-label="Cosa scrivere">?</summary><div>Il nome della porta come lo mostra lo switch: <strong>Gi1/0/12</strong> (Cisco), <strong>1/12</strong> o <strong>A0.1.12</strong> come nel punto rete dell'inventario. Se l'asset compare nella tabella MAC dello switch, «Usa» la scrive da sola.</div></details></label><input name="porta_switch" value="{{ s.porta_switch }}" placeholder="es. Gi1/0/12 o A0.1.12"></div>
             </div>
             <p class="muted sv-sub" style="margin:-4px 0 10px">Switch e porta vengono scritti anche nel punto rete della scheda asset. Nell'elenco ci sono solo gli switch del Monitor SNMP.</p>
             <div class="sv-griglia">
-              <div class="form-field"><label>Giri prima dell'avviso</label><input name="soglia" inputmode="numeric" value="{{ s.soglia|default_if_none:'' }}" placeholder="generale: {{ cfg.soglia }}"></div>
+              <div class="form-field"><label>Giri prima dell'avviso<details class="sv-q"><summary aria-label="Cosa scrivere">?</summary><div>Un giro ogni {{ intervallo }} minuti: con 3 giri l'avviso parte dopo circa {{ soglia_minuti }} minuti. Alzalo solo per un apparato che si riavvia spesso da solo; vuoto = valore generale ({{ cfg.soglia }}).</div></details></label><input name="soglia" inputmode="numeric" value="{{ s.soglia|default_if_none:'' }}" placeholder="generale: {{ cfg.soglia }}"></div>
               <div class="form-field"><label>Note</label><input name="note" value="{{ s.note }}" maxlength="255"></div>
             </div>
-            <h4>Controlli SNMP in più (facoltativi: dischi, giorni di archivio, canali di un NVR)</h4>
+            <h4>Controlli SNMP in più (facoltativi: dischi, giorni di archivio, canali di un NVR)<details class="sv-q"><summary aria-label="Come si compila">?</summary><div><strong>Nome</strong>: come lo vuoi leggere (es. «Giorni di archivio»). <strong>OID</strong>: il codice numerico del valore, dal manuale MIB del produttore (es. 1.3.6.1.4.1.…). <strong>Confronto e valore</strong>: «almeno 30» va in Attenzione sotto i 30 giorni; «uguale 1» per uno stato che deve valere 1. Prova l'OID con «Verifica OID» nel Monitor SNMP prima di salvarlo.</div></details></h4>
             <div class="sv-ctl" data-sv-righe>
               {% for c in s.controlli_snmp.all %}<div class="form-field"><input name="ctl_etichetta" value="{{ c.etichetta }}" placeholder="Nome"></div><div class="form-field"><input name="ctl_oid" value="{{ c.oid }}" placeholder="OID"></div><div class="form-field"><select name="ctl_confronto">{% for k, n in confronti %}<option value="{{ k }}"{% if k == c.confronto %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></div><div class="form-field"><input name="ctl_valore" value="{{ c.valore }}" placeholder="Valore"></div>{% endfor %}
               <div class="form-field"><input name="ctl_etichetta" placeholder="es. Giorni di archivio"></div><div class="form-field"><input name="ctl_oid" placeholder="OID dal manuale MIB"></div><div class="form-field"><select name="ctl_confronto">{% for k, n in confronti %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></div><div class="form-field"><input name="ctl_valore" placeholder="es. 30"></div>
             </div>
             <p class="muted sv-sub" style="margin:-4px 0 10px">Letti con le credenziali dell'asset nel Monitor SNMP. Un valore fuori soglia porta lo stato ad «Attenzione». Per togliere un controllo svuota la riga. <button type="button" class="btn ghost small" data-sv-riga>+ riga</button></p>
             <h4>Immagine della telecamera (facoltativa)</h4>
-            <div class="form-field"><label>Indirizzo del fotogramma JPEG</label><input name="snapshot_url" value="{{ s.snapshot_url }}" placeholder="es. http://10.0.0.21/ISAPI/Streaming/channels/101/picture"></div>
+            <div class="form-field"><label>Indirizzo del fotogramma JPEG<details class="sv-q"><summary aria-label="Cosa scrivere">?</summary><div>L'indirizzo che, aperto nel browser, mostra una foto della telecamera. Esempi: Hikvision <span class="mono">/ISAPI/Streaming/channels/101/picture</span>, Dahua <span class="mono">/cgi-bin/snapshot.cgi</span>; per le altre marche cerca «snapshot» nel manuale. Usa un utente che può solo guardare.</div></details></label><input name="snapshot_url" value="{{ s.snapshot_url }}" placeholder="es. http://10.0.0.21/ISAPI/Streaming/channels/101/picture"></div>
             <div class="sv-griglia">
               <div class="form-field"><label>Utente</label><input name="snapshot_utente" value="{{ s.snapshot_utente }}" autocomplete="off"></div>
               <div class="form-field"><label>Password</label><input type="password" name="snapshot_password" autocomplete="new-password" placeholder="{% if s.snapshot_password %}salvata: lascia vuoto per non cambiarla{% endif %}"></div>
@@ -157,7 +209,7 @@
 
 {% if g %}
 {% if switch_mancanti %}
-<section class="panel">
+<section class="panel" id="sv-switch">
   <div class="panel-head"><div><h2>Switch non nel Monitor SNMP</h2><p>Gli asset qui sotto sono collegati a questi switch, ma lo switch non è nel Monitor SNMP: la porta dello switch non si può controllare. «Aggiungi al Monitor» lo crea come bozza con la community globale, verificata alla prima lettura.</p></div></div>
   <div class="table-wrap"><table class="sv-tab">
     <thead><tr><th>Switch</th><th>IP</th><th>Asset collegati</th><th></th></tr></thead>
@@ -171,7 +223,7 @@
 </section>
 {% endif %}
 
-<section class="panel">
+<section class="panel" id="sv-proposte">
   <div class="panel-head"><div><h2>Da mettere sotto sorveglianza</h2><p>Asset in inventario non ancora sorvegliati, dei tipi scelti in «Impostazioni» (oggi: {{ tipi_scelti }}; prime 200). Switch e porta vengono dal punto rete dell'asset o, se manca, dalla tabella MAC degli switch.</p></div></div>
   {% if proposte %}
   <form method="post" action="{% url 'contatori:sorveglianza_aggiungi' %}">{% csrf_token %}
@@ -197,7 +249,7 @@
   </form>
 </section>
 
-<section class="panel">
+<section class="panel" id="sv-impostazioni">
   <div class="panel-head"><div><h2>Impostazioni</h2><p>Gli avvisi partono a qualsiasi ora, anche di notte e nei festivi.</p></div></div>
   <form method="post" action="{% url 'contatori:sorveglianza_impostazioni' %}">{% csrf_token %}
     <div class="sv-imp">
@@ -206,7 +258,7 @@
       <div class="form-field"><label for="sv-ripeti">Ripeti l'avviso ogni (ore, 0 = mai)</label><input id="sv-ripeti" name="ripeti_ore" inputmode="numeric" value="{{ cfg.ripeti_ore }}"></div>
     </div>
     <p class="muted" style="margin:0 0 10px">Ricevono oggi: {% if destinatari %}{{ destinatari|join:", " }}{% else %}<strong>nessuno</strong>: imposta almeno un indirizzo{% endif %}.</p>
-    <label class="sv-check"><input type="checkbox" name="avvisi_attivi" value="1"{% if cfg.avvisi_attivi %} checked{% endif %}> Avvisi attivi</label>
+    <label class="sv-check"><input type="checkbox" id="sv-avvisi" name="avvisi_attivi" value="1"{% if cfg.avvisi_attivi %} checked{% endif %}> Avvisi attivi</label>
     <label class="sv-check"><input type="checkbox" name="ticket_automatico" value="1"{% if cfg.ticket_automatico %} checked{% endif %}> Apri da solo un ticket IT quando un asset non è raggiungibile (altrimenti «Apri ticket» in «Modifica»)</label>
     <label class="sv-check"><input type="checkbox" name="aggiungi_nuovi" value="1"{% if cfg.aggiungi_nuovi %} checked{% endif %}> Nuovi asset in automatico: quelli dei tipi scelti, creati in inventario con un IP, entrano da soli (con email)</label>
     <label class="sv-check"><input type="checkbox" name="rapporto_mensile" value="1"{% if cfg.rapporto_mensile %} checked{% endif %}> Il primo del mese manda ai destinatari il rapporto PDF del mese prima</label>
@@ -214,12 +266,13 @@
     <div style="margin:14px 0 6px;font-weight:700">Escalation, Teams e immagini</div>
     <div class="sv-imp">
       <div class="form-field"><label for="sv-esc">Secondo livello: email (separate da virgola)</label><input id="sv-esc" name="escalation_destinatari" value="{{ cfg.escalation_destinatari }}" placeholder="es. responsabile IT, sicurezza"></div>
-      <div class="form-field"><label for="sv-escm">Avvisa il secondo livello dopo (minuti senza «Me ne occupo», 0 = mai)</label><input id="sv-escm" name="escalation_minuti" inputmode="numeric" value="{{ cfg.escalation_minuti }}"></div>
+      <div class="form-field"><label for="sv-escm">Avvisa il secondo livello dopo (minuti senza «Me ne occupo», 0 = mai)<details class="sv-q"><summary aria-label="Come funziona">?</summary><div>Se un asset è non raggiungibile e per tanti minuti nessuno preme «Me ne occupo», parte un'email al secondo livello (e il messaggio Teams, se scelto). Parte una volta sola per caduta.</div></details></label><input id="sv-escm" name="escalation_minuti" inputmode="numeric" value="{{ cfg.escalation_minuti }}"></div>
       <div class="form-field"><label for="sv-teams">Messaggio Teams (flusso di Automazioni)</label><select id="sv-teams" name="teams_endpoint"><option value="">— solo email —</option>{% for e in teams %}<option value="{{ e.pk }}"{% if e.pk == cfg.teams_endpoint_id %} selected{% endif %}>{{ e.name }}</option>{% endfor %}</select></div>
       <div class="form-field"><label for="sv-imgm">Fotogramma delle telecamere ogni (minuti)</label><input id="sv-imgm" name="immagine_ogni_minuti" inputmode="numeric" value="{{ cfg.immagine_ogni_minuti }}"></div>
       <div class="form-field"><label for="sv-imgf">Immagine ferma dopo (minuti identica)</label><input id="sv-imgf" name="immagine_ferma_minuti" inputmode="numeric" value="{{ cfg.immagine_ferma_minuti }}"></div>
       <div class="form-field"><label for="sv-sol">Prova non confermata: sollecito dopo (ore)</label><input id="sv-sol" name="prova_sollecito_ore" inputmode="numeric" value="{{ cfg.prova_sollecito_ore }}"></div>
     </div>
+    <div class="form-field" style="margin-top:10px"><label for="sv-istr">Frase per chi guarda il Semaforo (reception, sicurezza)<details class="sv-q"><summary aria-label="A cosa serve">?</summary><div>Compare in evidenza sul Semaforo: scrivi cosa deve fare chi vede un rosso, per esempio chi chiamare e a che numero.</div></details></label><input id="sv-istr" name="istruzioni_semaforo" maxlength="300" value="{{ cfg.istruzioni_semaforo }}" placeholder="es. Se vedi rosso chiama l'IT all'interno …"></div>
     <div class="form-field" style="margin-top:10px"><label>Tipi di asset da proporre</label>
       <div class="sv-tipi">{% for k, nome, scelto in tipi %}<label><input type="checkbox" name="tipi" value="{{ k }}"{% if scelto %} checked{% endif %}> {{ nome }}</label>{% endfor %}</div></div>
     <button class="btn">Salva</button>
@@ -244,9 +297,32 @@
 </section>
 <script>
 (function(){
+  function evidenzia(contenitore, campo){
+    if(!contenitore||!campo) return;
+    var c=contenitore.querySelector('[name="'+campo+'"]')||document.getElementById(campo);
+    if(!c) return;
+    c.scrollIntoView({block:'center'}); c.focus({preventScroll:true});
+    var f=c.closest('.form-field')||c.closest('label')||c; f.classList.add('sv-evidenzia');
+    setTimeout(function(){ f.classList.remove('sv-evidenzia'); }, 2500);
+  }
   document.querySelectorAll('[data-sv-apri]').forEach(function(b){
-    b.addEventListener('click',function(){var d=document.getElementById(b.getAttribute('data-sv-apri')); if(d&&d.showModal) d.showModal(); else if(d) d.setAttribute('open','');});
+    b.addEventListener('click',function(){var d=document.getElementById(b.getAttribute('data-sv-apri')); if(!d) return;
+      if(d.showModal) d.showModal(); else d.setAttribute('open','');
+      evidenzia(d, b.getAttribute('data-sv-campo'));});
   });
+  document.querySelectorAll('[data-sv-vai]').forEach(function(a){
+    a.addEventListener('click',function(ev){var s=document.getElementById(a.getAttribute('data-sv-vai')); if(!s) return;
+      ev.preventDefault(); s.scrollIntoView({behavior:'smooth',block:'start'});
+      var campo=a.getAttribute('data-sv-campo'); if(campo) setTimeout(function(){ evidenzia(s, campo); }, 400);});
+  });
+  function chiudiAiuti(tranne){ document.querySelectorAll('details.sv-q[open]').forEach(function(d){ if(d!==tranne) d.removeAttribute('open'); }); }
+  // In cattura e delegato: le intestazioni delle tabelle vengono ricostruite dal componente delle tabelle, e il clic
+  // sul «?» non deve ordinare la colonna (il fermo della propagazione non blocca l'apertura del <details>).
+  document.addEventListener('click',function(ev){
+    var d=ev.target.closest && ev.target.closest('details.sv-q');
+    chiudiAiuti(d);
+    if(d) ev.stopPropagation();
+  }, true);
   document.querySelectorAll('[data-sv-chiudi]').forEach(function(b){ b.addEventListener('click',function(){ b.closest('dialog').close(); }); });
   document.querySelectorAll('[data-sv-riga]').forEach(function(b){
     b.addEventListener('click',function(){

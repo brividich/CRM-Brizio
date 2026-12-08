@@ -9,6 +9,16 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Contatori › Asset critici: pulsanti che dicono cosa fare
+
+- **Da fare adesso** (`contatori/sorveglianza.py` `da_fare`, `messa_a_punto`, `guardia_windows`): riquadro in cima con le cose da fare dalla più urgente, ognuna con il suo pulsante, «Prossimo passo» e barra «Messa a punto N di 7»; sostituisce i banner di avviso.
+- **Pulsante giusto sulla riga** (`views_sorveglianza.py` `_azione_riga`): «Cosa controllare», «Perché?», «Termina ora», «Completa l'IP», «Indica lo switch» (apre «Modifica» sul campo evidenziato).
+- **Cosa controllare** (`cosa_controllare`, `registra_verifica`, vista `sorveglianza_verifica`): lista di verifiche dagli esiti dei controlli, spunte e nota nello storico (evento «Verifiche sul posto»), poi «Salva e me ne occupo», «Salva e apri il ticket» o «Salva e ricontrolla ora».
+- **Usa i suggerimenti** in blocco (`usa_tutti_i_suggerimenti`, vista `sorveglianza_suggerimenti`).
+- **«?» spiegati** accanto a colonne e campi tecnici (`templates/contatori/sorveglianza.html`, `_sorveglianza_pulsante.html`); il clic non ordina la colonna.
+- **Frase del Semaforo** (`istruzioni_semaforo`) e **battito della guardia di Windows** (`guardia_vista_il`, scritto da `sorveglianza_guardia`).
+- Migrazione `contatori 0059_sorveglianza_aiuti` (campi, tipo evento VERIFICA, binding ACL delle due viste); `core/audit_policy.py` ignora `guardia_vista_il`; guide `contatori/guida.py`, `core/guide_moduli/contenuti/contatori.py`; `docs/moduli/contatori.md`; test `contatori/tests_sorveglianza_aiuti.py`, `tests_permessi.py`.
+
 ### SOC › Ciclo di vita dei dispositivi: secondo giro ISO 27001
 
 - Consegne con presa visione del regolamento e verbale PDF (A.5.10, A.6.2): modello `ConsegnaPc`, sezione «Consegne» con finestra centrale, righe nel registro Excel/PDF.
