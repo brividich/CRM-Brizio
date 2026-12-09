@@ -38,6 +38,30 @@ def _recipients(override):
     return resolve_reminder_recipients(config_key="assets_reminder_emails", override=override or None)
 
 
+def collect_rete(now=None) -> list[dict]:
+    """Avvisi di rete (SOC › Rete e VPN: asset critico spostato, dismesso in rete, VLAN o porta diverse dal
+    dichiarato, sparito in orario) delle ultime 24 ore, per il digest. Niente notifica in app: quella va già al
+    responsabile dell'asset quando l'avviso nasce."""
+    try:
+        from security.models import SecurityEventRecord
+    except ImportError:
+        return []
+    now = now or timezone.now()
+    eventi = (SecurityEventRecord.objects.filter(event_type__startswith="rete_", occurred_at__gte=now - NEW_WINDOW)
+              .order_by("occurred_at")[:200])
+    righe = []
+    for ev in eventi:
+        payload = ev.payload or {}
+        asset_id = (payload.get("dettaglio") or {}).get("asset")
+        righe.append({
+            "kind": "rete", "title": payload.get("titolo") or payload.get("etichetta") or ev.event_type,
+            "detail": f"{timezone.localtime(ev.occurred_at):%d/%m %H:%M}",
+            "url": reverse("assets:asset_view", args=[asset_id]) if asset_id else "",
+            "new": False,
+        })
+    return righe
+
+
 def collect_problems(now=None) -> list[dict]:
     """``[{"kind", "title", "detail", "url", "new"}]`` con i problemi aperti."""
     from contatori.models import DispositivoSNMP, LetturaConsumabile, Macchina, RilevazioneSNMP
@@ -99,18 +123,22 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         problems = collect_problems()
+        rete = collect_rete()
         recipients = _recipients(options.get("recipients") or [])
         new = [p for p in problems if p["new"]]
         lines = [f"Problemi aperti nel monitoraggio IT: {len(problems)} (nuovi: {len(new)})", ""]
         for p in problems:
             lines.append(f"  {'[NUOVO] ' if p['new'] else ''}{p['title']}" + (f" — {p['detail']}" if p["detail"] else ""))
+        if rete:
+            lines += ["", f"Avvisi di rete delle ultime 24 ore: {len(rete)}", ""]
+            lines += [f"  {r['detail']}  {r['title']}" for r in rete]
         body = "\n".join(lines)
         if options.get("dry_run"):
             self.stdout.write(f"Destinatari: {recipients}")
             self.stdout.write(body)
             return
-        if not problems:
-            self.stdout.write("Nessun problema aperto: nessun invio.")
+        if not problems and not rete:
+            self.stdout.write("Nessun problema aperto e nessun avviso di rete: nessun invio.")
             return
         if not recipients:
             self.stdout.write(self.style.ERROR("Nessun destinatario configurato (SiteConfig 'assets_it_monitoring_emails')."))
@@ -119,7 +147,8 @@ class Command(BaseCommand):
         from core.notifiche import invia_notifica_email
 
         send_hub_mail(
-            f"[Monitoraggio IT] {len(problems)} problemi aperti — {timezone.localdate():%d-%m-%Y}",
+            f"[Monitoraggio IT] {len(problems)} problemi aperti"
+            + (f", {len(rete)} avvisi di rete" if rete else "") + f" — {timezone.localdate():%d-%m-%Y}",
             body, recipients, email_type="Assets", section_label="Monitoraggio IT", fail_silently=False,
         )
         notified = 0

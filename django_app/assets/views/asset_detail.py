@@ -1099,6 +1099,9 @@ def asset_detail(request: HttpRequest, id: int | None = None) -> HttpResponse:
     from ..services.it_timeline import monitoring_timeline_events
 
     timeline_events.extend(monitoring_timeline_events(request, asset))
+    from ..services.avvisi_asset import avvisi_asset as _avvisi_asset
+
+    avvisi_asset = _avvisi_asset(request, asset)
     hidden_auto_keys = _asset_timeline_hidden_keys(asset)
     if hidden_auto_keys:
         # Gli eventi automatici rimossi restano fuori dalla timeline: la riga di
@@ -1708,6 +1711,7 @@ def asset_detail(request: HttpRequest, id: int | None = None) -> HttpResponse:
             "assignment_rows": assignment_rows,
             "detail_assignment_title": detail_assignment_title,
             "timeline_events": timeline_events,
+            "avvisi_asset": avvisi_asset,
             "detail_timeline_title": detail_timeline_title,
             "can_manage_asset_timeline": can_manage_asset_timeline,
             "can_edit_asset_image": _can_edit_asset(request, asset.id),

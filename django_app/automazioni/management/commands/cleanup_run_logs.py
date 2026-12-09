@@ -58,6 +58,8 @@ class Command(BaseCommand):
 
         self._cleanup_queue(days=days, apply=apply)
         self._cleanup_mail_inviate(cutoff=cutoff, days=days, apply=apply)
+        if days_opt is None:
+            self._cleanup_flussi(apply=apply, batch_size=batch_size)
 
         base_qs = AutomationRunLog.objects.filter(started_at__lt=cutoff)
         total = base_qs.count()
@@ -87,6 +89,30 @@ class Command(BaseCommand):
 
         logger.info("cleanup_run_logs: eliminati %s RunLog oltre %s giorni", deleted_total, days)
         self.stdout.write(self.style.SUCCESS(f"Completato: {deleted_total} RunLog eliminati."))
+
+    def _cleanup_flussi(self, *, apply: bool, batch_size: int) -> None:
+        """Giri riusciti o saltati dei lavori pianificati oltre la loro finestra breve (default 30 giorni)."""
+        from automazioni.models import AutomationRunLog
+        from automazioni.runlog_retention import STATI_FLUSSI_BREVI, get_flussi_retention_days
+
+        giorni = get_flussi_retention_days()
+        limite = timezone.now() - timedelta(days=giorni)
+        qs = AutomationRunLog.objects.filter(source_code="managed_flows", status__in=STATI_FLUSSI_BREVI,
+                                             started_at__lt=limite)
+        try:
+            totale = qs.count()
+            eliminati = 0
+            while apply:
+                ids = list(qs.values_list("id", flat=True)[:batch_size])
+                if not ids:
+                    break
+                AutomationRunLog.objects.filter(id__in=ids).delete()
+                eliminati += len(ids)
+        except Exception:
+            logger.exception("cleanup_run_logs: pulizia giri dei lavori pianificati non riuscita")
+            return
+        verbo = f"eliminati {eliminati}" if apply else f"candidati {totale}"
+        self.stdout.write(f"Lavori pianificati: giri riusciti oltre {giorni} giorni {verbo}")
 
     def _cleanup_mail_inviate(self, *, cutoff, days: int, apply: bool) -> None:
         """Stessa retention per il registro «Mail inviate» (destinatari = dati personali)."""
