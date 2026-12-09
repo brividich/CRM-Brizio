@@ -281,3 +281,7 @@ Incontri «da gestire»: le tre categorie si leggono intere, il totale (badge) n
 ## Gantt fluido e cascata all'approvazione (22/11/2026)
 
 - Approvare uno spostamento (`spostamenti.decidi`) sposta in avanti le successive collegate con `propaga_dipendenze`, nella stessa transazione; `anteprima_cascata` calcola senza salvare e si vede in «Richiesta di spostamento» (scheda attività) e «Spostamenti da decidere». Gantt: `project_gantt_shift_task` risponde in JSON con `attivita`, `righe`, `finestra`, `numeri` e lo script aggiorna sul posto (Pointer Events, anteprima delle barre collegate, toast `hubFlash`); l'incaricato senza permesso di modifica trascina la sua barra e nasce la richiesta. Nessun URL nuovo, nessuna migrazione.
+
+## Guida dinamica «Cosa faccio qui?» (09/12/2026)
+
+`tasks/guida_dinamica.py`: stato della pagina (solo conteggi e numeri, mai nomi o testi liberi), passi con il pulsante vero della pagina, stati e soglie lette dal codice e dalle impostazioni; domande «come faccio a…» in chat con il pulsante esatto. Casi golden in `ai_assistant/eval/golden_guida_tasks.jsonl` (gate `ai_eval --guida` nel release guard). Vedi [ai_assistant.md](ai_assistant.md#guida-dinamica-cosa-faccio-qui-09122026).

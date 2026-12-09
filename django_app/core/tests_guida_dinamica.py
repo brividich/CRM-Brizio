@@ -195,7 +195,7 @@ class ComandiTests(SimpleTestCase):
     def test_domande_di_altri_moduli_senza_pulsanti_veri(self):
         request = _request()
         with patch.object(gd, "percorso_consentito", return_value=True):
-            for domanda in ("Come inserisco un nuovo timbro?", "come creo un nuovo fornitore?",
+            for domanda in ("Come inserisco un nuovo timbro?", "come creo una nuova bolla di trasporto?",
                             "come apro una nuova commessa?", "come faccio a vedere chi è presente oggi?"):
                 self.assertEqual(gd.comandi_per(request, domanda), [], domanda)
 

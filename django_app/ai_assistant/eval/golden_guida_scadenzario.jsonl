@@ -1,0 +1,10 @@
+{"tipo": "pagina", "modulo": "scadenzario", "rotta": "scadenzario:elenco", "scenario": "elenco_scaduta", "pulsante": "✓ Rinnovato oggi", "azione": "url"}
+{"tipo": "pagina", "modulo": "scadenzario", "rotta": "scadenzario:scadenza_dettaglio", "scenario": "attivita_scaduta", "pulsante": "✓ Rinnovato oggi", "azione": "ancora"}
+{"tipo": "pagina", "modulo": "scadenzario", "rotta": "scadenzario:scadenza_dettaglio", "scenario": "attivita_in_regola", "passi": 0, "pulsante": "", "azione": ""}
+{"tipo": "pagina", "modulo": "scadenzario", "rotta": "scadenzario:gestione", "scenario": "categoria_senza_destinatari", "pulsante": "Categorie senza destinatari del riepilogo", "azione": "url"}
+{"tipo": "comando", "modulo": "scadenzario", "q": "come inserisco una nuova scadenza per un certificato?", "pulsante": "+ Nuova attività", "url_name": "scadenzario:scadenza_nuova"}
+{"tipo": "comando", "modulo": "scadenzario", "q": "ho fatto il controllo oggi, come segno l'attività come rinnovata?", "pulsante": "✓ Rinnovato oggi", "url_name": "scadenzario:elenco"}
+{"tipo": "comando", "modulo": "scadenzario", "q": "come assegno il responsabile a più attività insieme?", "pulsante": "Assegna il responsabile", "url_name": "scadenzario:elenco"}
+{"tipo": "comando", "modulo": "scadenzario", "q": "come aggiungo i destinatari degli avvisi email di una scadenza?", "pulsante": "Aggiungi destinatari degli avvisi", "url_name": "scadenzario:elenco"}
+{"tipo": "comando", "modulo": "scadenzario", "q": "come esporto le scadenze generiche in excel?", "pulsante": "Excel", "url_name": "scadenzario:elenco"}
+{"tipo": "spiega", "modulo": "scadenzario", "q": "cosa vuol dire unita al modulo nello scadenzario?", "termine": "unita al modulo"}
