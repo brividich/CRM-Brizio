@@ -24,6 +24,10 @@ Uso: {% include "anomalie/partials/_guida_btn.html" with sezione="gestione" %}{%
   .ag-help-btn { bottom: 76px; padding: 6px; }
   .ag-help-btn__t { display: none; }
 }
+/* Gestione a schede (fino a 1023 px): sopra la barra in basso, solo «?». Nascosto con una finestra aperta. */
+body:has(.ga--mobile) .ag-help-btn { bottom: 76px; padding: 6px; }
+body:has(.ga--mobile) .ag-help-btn__t { display: none; }
+body:has(.ga-modal) .ag-help-btn { display: none; }
 @media print { .ag-help-btn { display: none !important; } }
   
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */

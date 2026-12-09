@@ -2224,13 +2224,16 @@ function GestioneAnomalie() {
   const [confirmDelete, setConfirmDelete] = useState(null);
 
   // ── Mobile / tablet ──
-  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
-  const [isTablet, setIsTablet] = useState(window.innerWidth >= 768 && window.innerWidth < 1180);
+  // Sotto i 1024 px (telefono e tablet in verticale) tre colonne lasciano il dettaglio troppo stretto: vista a schede.
+  const LARGH_SCHEDE = 1024,
+    LARGH_TABLET = 1280;
+  const [isMobile, setIsMobile] = useState(window.innerWidth < LARGH_SCHEDE);
+  const [isTablet, setIsTablet] = useState(window.innerWidth >= LARGH_SCHEDE && window.innerWidth < LARGH_TABLET);
   const [mobilePanel, setMobilePanel] = useState("ordini"); // "ordini" | "serie" | "dettaglio"
   useEffect(() => {
     const onResize = () => {
-      setIsMobile(window.innerWidth < 768);
-      setIsTablet(window.innerWidth >= 768 && window.innerWidth < 1180);
+      setIsMobile(window.innerWidth < LARGH_SCHEDE);
+      setIsTablet(window.innerWidth >= LARGH_SCHEDE && window.innerWidth < LARGH_TABLET);
     };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
@@ -4402,7 +4405,7 @@ function GestioneAnomalie() {
       return /*#__PURE__*/React.createElement("div", {
         className: "ga-tabwrap"
       }, /*#__PURE__*/React.createElement("table", {
-        className: "ga-tab ga-tab--compatta"
+        className: "ga-tab ga-tab--compatta ga-tab--anomalie"
       }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "Codice"), /*#__PURE__*/React.createElement("th", null, "S/N"), /*#__PURE__*/React.createElement("th", null, "Anomalia"), /*#__PURE__*/React.createElement("th", null, "Stato"), /*#__PURE__*/React.createElement("th", null, "In carico a"), /*#__PURE__*/React.createElement("th", {
         className: "r"
       }, "Ferma da"))), /*#__PURE__*/React.createElement("tbody", null, righe.map(a => {
@@ -4413,16 +4416,22 @@ function GestioneAnomalie() {
           onClick: () => selectSn(a)
         }, /*#__PURE__*/React.createElement("td", {
           className: "ga-kcard__cod"
-        }, codiceAnomalia(a.local_id)), /*#__PURE__*/React.createElement("td", null, a.sn), /*#__PURE__*/React.createElement("td", {
-          className: "ga-tab__txt"
-        }, a.testo || a.desc || "—"), /*#__PURE__*/React.createElement("td", null, /*#__PURE__*/React.createElement("span", {
+        }, codiceAnomalia(a.local_id)), /*#__PURE__*/React.createElement("td", {
+          "data-l": "S/N"
+        }, a.sn), /*#__PURE__*/React.createElement("td", {
+          className: "ga-tab__txt ga-tab__lungo"
+        }, a.testo || a.desc || "—"), /*#__PURE__*/React.createElement("td", {
+          className: "ga-tab__stato"
+        }, /*#__PURE__*/React.createElement("span", {
           className: `ga-pill ga-pill--${st.variant}`
         }, st.text), a.avanzamento_qualita && !a.chiudere && /*#__PURE__*/React.createElement("div", {
           className: "ga-hint"
         }, "Qualit\xE0 \xB7 ", a.avanzamento_qualita)), /*#__PURE__*/React.createElement("td", {
-          className: "ga-tab__txt ga-tab__txt--stretto"
+          className: "ga-tab__txt ga-tab__txt--stretto",
+          "data-l": "In carico a"
         }, a.in_carico_a_me ? /*#__PURE__*/React.createElement("b", null, "Tu") : inCaricoTesto(a)), /*#__PURE__*/React.createElement("td", {
-          className: "r"
+          className: "r",
+          "data-l": "Ferma da"
         }, a.chiudere ? "—" : `${giorniDa(a.modified) ?? "—"} gg`));
       }))));
     }
@@ -4430,6 +4439,34 @@ function GestioneAnomalie() {
       const tipi = [...new Set(lista.map(a => a.tipo_difetto || "Senza tipo"))];
       const seriali = [...new Set(lista.map(a => a.sn || "—"))].sort();
       const classe = a => a.chiudere ? "ok" : isDaDecidere(a) ? "dec" : "corso";
+      const pezzo = a => /*#__PURE__*/React.createElement("button", {
+        type: "button",
+        key: a.item_id,
+        className: `ga-pezzo ga-pezzo--${classe(a)}${a.item_id === sn.item_id ? " is-sel" : ""}`,
+        title: a.testo || a.desc || "",
+        onClick: () => selectSn(a)
+      }, codiceAnomalia(a.local_id));
+      if (isMobile) {
+        // Da telefono: un riquadro per S/N, i tipi di difetto uno sotto l'altro, i codici vanno a capo.
+        return /*#__PURE__*/React.createElement("div", {
+          className: "ga-pezzi-m"
+        }, seriali.map(s2 => /*#__PURE__*/React.createElement("div", {
+          key: s2,
+          className: "ga-pezzi-m__sn"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "ga-kcard__cod ga-pezzi__sn"
+        }, s2), tipi.map(t => {
+          const qui = lista.filter(a => (a.sn || "—") === s2 && (a.tipo_difetto || "Senza tipo") === t);
+          return qui.length ? /*#__PURE__*/React.createElement("div", {
+            key: t,
+            className: "ga-pezzi-m__tipo"
+          }, /*#__PURE__*/React.createElement("span", {
+            className: "ga-pezzi__h"
+          }, t, " \xB7 ", qui.length), /*#__PURE__*/React.createElement("div", {
+            className: "ga-pezzi-m__codici"
+          }, qui.map(pezzo))) : null;
+        }))));
+      }
       return /*#__PURE__*/React.createElement("div", {
         className: "ga-tabwrap"
       }, /*#__PURE__*/React.createElement("div", {
@@ -4451,13 +4488,7 @@ function GestioneAnomalie() {
         return /*#__PURE__*/React.createElement("span", {
           key: t,
           className: "ga-pezzi__cella"
-        }, qui.length ? qui.map(a => /*#__PURE__*/React.createElement("button", {
-          type: "button",
-          key: a.item_id,
-          className: `ga-pezzo ga-pezzo--${classe(a)}${a.item_id === sn.item_id ? " is-sel" : ""}`,
-          title: a.testo || a.desc || "",
-          onClick: () => selectSn(a)
-        }, codiceAnomalia(a.local_id))) : /*#__PURE__*/React.createElement("span", {
+        }, qui.length ? qui.map(pezzo) : /*#__PURE__*/React.createElement("span", {
           className: "ga-hint"
         }, "\u2014"));
       })))));
@@ -4568,10 +4599,30 @@ function GestioneAnomalie() {
           desc: p.k === k ? !p.desc : true
         }))
       }, l, ordineTab.k === k ? ordineTab.desc ? " ↓" : " ↑" : ""));
+      const ORDINA = [["ferma", "Ferma da"], ["dec", "Da decidere"], ["tue", "Tue"], ["corso", "In corso"], ["chiuse", "Chiuse"], ["op", "OP"], ["pn", "P/N"], ["capo", "Capocommessa"], ["car", "CAR"]];
       return /*#__PURE__*/React.createElement("div", {
         className: "ga-tabwrap"
-      }, /*#__PURE__*/React.createElement("table", {
-        className: "ga-tab"
+      }, isMobile && /*#__PURE__*/React.createElement("div", {
+        className: "ga-ordina"
+      }, /*#__PURE__*/React.createElement("label", null, /*#__PURE__*/React.createElement("span", null, "Ordina per"), /*#__PURE__*/React.createElement("select", {
+        className: "ga-input",
+        value: ordineTab.k,
+        onChange: e => setOrdineTab(p => ({
+          ...p,
+          k: e.target.value
+        }))
+      }, ORDINA.map(([k, l]) => /*#__PURE__*/React.createElement("option", {
+        key: k,
+        value: k
+      }, l)))), /*#__PURE__*/React.createElement("button", {
+        type: "button",
+        className: "ga-chip-opt",
+        onClick: () => setOrdineTab(p => ({
+          ...p,
+          desc: !p.desc
+        }))
+      }, ordineTab.desc ? "↓ Decrescente" : "↑ Crescente")), /*#__PURE__*/React.createElement("table", {
+        className: "ga-tab ga-tab--op"
       }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, th("op", "OP"), th("pn", "P/N"), th("capo", "Capocommessa"), th("car", "CAR"), th("dec", "Da decidere", 1), th("corso", "In corso", 1), th("chiuse", "Chiuse", 1), th("tue", "Tue", 1), th("ferma", "Ferma da", 1))), /*#__PURE__*/React.createElement("tbody", null, lista.map(o => {
         const {
           sel,
@@ -4586,18 +4637,31 @@ function GestioneAnomalie() {
             setVistaOp("elenco");
           },
           title: "Apri l'OP"
-        }, /*#__PURE__*/React.createElement("td", null, /*#__PURE__*/React.createElement("b", null, o.id)), /*#__PURE__*/React.createElement("td", null, o.pn), /*#__PURE__*/React.createElement("td", null, o.capo), /*#__PURE__*/React.createElement("td", null, o.car), /*#__PURE__*/React.createElement("td", {
-          className: "r"
+        }, /*#__PURE__*/React.createElement("td", {
+          className: "ga-tab__op"
+        }, /*#__PURE__*/React.createElement("b", null, o.id)), /*#__PURE__*/React.createElement("td", {
+          className: "ga-tab__pn"
+        }, o.pn), /*#__PURE__*/React.createElement("td", {
+          "data-l": "Capocommessa"
+        }, o.capo), /*#__PURE__*/React.createElement("td", {
+          "data-l": "CAR"
+        }, o.car), /*#__PURE__*/React.createElement("td", {
+          className: "r",
+          "data-l": "Da decidere"
         }, daDec ? /*#__PURE__*/React.createElement("span", {
           className: "ga-cnt ga-cnt--dec"
         }, daDec) : "—"), /*#__PURE__*/React.createElement("td", {
-          className: "r"
+          className: "r",
+          "data-l": "In corso"
         }, inCorso || "—"), /*#__PURE__*/React.createElement("td", {
-          className: "r"
+          className: "r",
+          "data-l": "Chiuse"
         }, Number(o.anomalie_count || 0) - apertiDi(o) || "—"), /*#__PURE__*/React.createElement("td", {
-          className: "r"
+          className: "r",
+          "data-l": "Tue"
         }, o.anomalie_in_carico_count || "—"), /*#__PURE__*/React.createElement("td", {
-          className: "r"
+          className: "r",
+          "data-l": "Ferma da"
         }, o.anomalie_in_carico_count && o.ferma_da_giorni != null ? `${o.ferma_da_giorni} gg` : "—"));
       }))));
     }
@@ -4834,8 +4898,11 @@ function GestioneAnomalie() {
       type: "button",
       className: "ga-link",
       title: "Cambia il capocommessa di tutto l'OP (o solo di alcune anomalie)",
-      onClick: () => apriCambiaCapo(sn.local_id && !sn.chiudere ? [sn.local_id] : [])
-    }, " Cambia")), /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, "CAR"), " ", op.car || "—")), tot > 0 ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+      onClick: () => apriCambiaCapo(sn.local_id && !sn.chiudere ? [sn.local_id] : []),
+      style: {
+        marginLeft: 8
+      }
+    }, "Cambia")), /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, "CAR"), " ", op.car || "—")), tot > 0 ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
       className: "ga-seg",
       role: "img",
       "aria-label": `${daDec} da decidere, ${inCorso} in corso, ${chiuse} chiuse`
@@ -5734,10 +5801,7 @@ function GestioneAnomalie() {
     "aria-modal": "true",
     "aria-labelledby": "ga-smo-t"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "ga-modal__box",
-    style: {
-      maxWidth: 760
-    }
+    className: "ga-modal__box ga-modal__box--smo"
   }, smoModal.loading || !smoModal.dati ? /*#__PURE__*/React.createElement("div", {
     className: "ga-hint"
   }, "Caricamento\u2026") : (() => {
@@ -5754,7 +5818,9 @@ function GestioneAnomalie() {
       id: "ga-smo-t"
     }, "Nuova SMO da ", d.anomalia.codice, d.anomalia.seriale ? ` · S/N ${d.anomalia.seriale}` : ""), /*#__PURE__*/React.createElement("div", {
       className: "ga-hint"
-    }, "P/N ", /*#__PURE__*/React.createElement("b", null, d.pn), d.esponente ? ` · ESP ${d.esponente}` : "", d.denominazione ? ` · ${d.denominazione}` : "", " \xB7 OP ", /*#__PURE__*/React.createElement("b", null, d.op), ". Motivazione: il testo ", m.anche.length ? "delle anomalie" : "dell'anomalia", "."), (d.smo_aperte_op || []).length > 0 && /*#__PURE__*/React.createElement("div", {
+    }, "P/N ", /*#__PURE__*/React.createElement("b", null, d.pn), d.esponente ? ` · ESP ${d.esponente}` : "", d.denominazione ? ` · ${d.denominazione}` : "", " \xB7 OP ", /*#__PURE__*/React.createElement("b", null, d.op), ". Motivazione: il testo ", m.anche.length ? "delle anomalie" : "dell'anomalia", "."), /*#__PURE__*/React.createElement("div", {
+      className: "ga-smo-body"
+    }, (d.smo_aperte_op || []).length > 0 && /*#__PURE__*/React.createElement("div", {
       className: "ga-att ga-att--dec"
     }, /*#__PURE__*/React.createElement("div", {
       className: "ga-att__head"
@@ -5888,27 +5954,49 @@ function GestioneAnomalie() {
       onChange: e => set({
         metodo_controllo: e.target.value
       })
-    })), d.altre.length > 0 && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(FieldLabel, null, "Vale anche per le altre anomalie aperte dell'OP"), /*#__PURE__*/React.createElement("div", {
-      className: "ga-flags"
-    }, /*#__PURE__*/React.createElement("button", {
-      type: "button",
-      className: `ga-chip-opt${m.anche.length === d.altre.length ? " is-on" : ""}`,
-      disabled: m.busy,
-      onClick: () => set({
-        anche: m.anche.length === d.altre.length ? [] : d.altre.map(a => a.id)
-      })
-    }, m.anche.length === d.altre.length ? "✓ " : "", "Tutte le aperte dell'OP (", d.altre.length + 1, ")"), d.altre.map(a => /*#__PURE__*/React.createElement(FlagToggle, {
-      key: a.id,
-      label: `${a.codice}${a.seriale ? ` · S/N ${a.seriale}` : ""}`,
-      hint: a.descrizione,
-      disabled: m.busy,
-      checked: m.anche.includes(a.id),
-      onChange: () => set({
-        anche: m.anche.includes(a.id) ? m.anche.filter(x => x !== a.id) : [...m.anche, a.id]
-      })
-    })))), /*#__PURE__*/React.createElement("div", {
+    })), d.altre.length > 0 && (() => {
+      const tutte = m.anche.length === d.altre.length;
+      const aperto = m.scegli || d.altre.length <= 6;
+      const toggle = id => set({
+        anche: m.anche.includes(id) ? m.anche.filter(x => x !== id) : [...m.anche, id]
+      });
+      return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(FieldLabel, null, "Vale anche per le altre anomalie aperte dell'OP"), /*#__PURE__*/React.createElement("div", {
+        className: "ga-flags"
+      }, /*#__PURE__*/React.createElement("button", {
+        type: "button",
+        className: `ga-chip-opt${tutte ? " is-on" : ""}`,
+        disabled: m.busy,
+        onClick: () => set({
+          anche: tutte ? [] : d.altre.map(a => a.id)
+        })
+      }, tutte ? "✓ " : "", "Tutte le aperte dell'OP (", d.altre.length + 1, ")"), d.altre.length > 6 && /*#__PURE__*/React.createElement("button", {
+        type: "button",
+        className: "ga-chip-opt",
+        disabled: m.busy,
+        onClick: () => set({
+          scegli: !m.scegli
+        })
+      }, m.scegli ? "Chiudi l'elenco" : "Scegli una per una"), /*#__PURE__*/React.createElement("span", {
+        className: "ga-hint ga-smo-conta"
+      }, m.anche.length ? `La SMO vale per ${m.anche.length + 1} anomalie: ${d.anomalia.codice} e altre ${m.anche.length}` : `La SMO vale solo per ${d.anomalia.codice}`)), aperto && /*#__PURE__*/React.createElement("div", {
+        className: "ga-smo-altre"
+      }, d.altre.map(a => /*#__PURE__*/React.createElement("label", {
+        key: a.id,
+        className: `ga-smo-altra${m.anche.includes(a.id) ? " is-on" : ""}`
+      }, /*#__PURE__*/React.createElement("input", {
+        type: "checkbox",
+        checked: m.anche.includes(a.id),
+        disabled: m.busy,
+        onChange: () => toggle(a.id)
+      }), /*#__PURE__*/React.createElement("b", null, a.codice), a.seriale ? /*#__PURE__*/React.createElement("span", {
+        className: "ga-hint"
+      }, "S/N ", a.seriale) : null, /*#__PURE__*/React.createElement("span", {
+        className: "ga-smo-altra__d",
+        title: a.descrizione
+      }, a.descrizione)))));
+    })(), /*#__PURE__*/React.createElement("div", {
       className: "ga-hint"
-    }, "La SMO nasce in bozza; \xABCrea e firma\xBB apre la scheda SMO per la firma con il tuo timbro, che la manda all'esecutore. Quando il CQU la chiude conforme, ti arriva l'avviso per chiudere l'anomalia."), m.err && /*#__PURE__*/React.createElement("div", {
+    }, "La SMO nasce in bozza; \xABCrea e firma\xBB apre la scheda SMO per la firma con il tuo timbro, che la manda all'esecutore. Quando il CQU la chiude conforme, ti arriva l'avviso per chiudere l'anomalia.")), m.err && /*#__PURE__*/React.createElement("div", {
       className: "ga-note ga-note--warn"
     }, m.err), /*#__PURE__*/React.createElement("div", {
       className: "ga-modal__acts"

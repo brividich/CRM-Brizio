@@ -1,4 +1,4 @@
-<div class="subnav" aria-label="Menu SMO">
+<div class="subnav subnav-wrap" aria-label="Menu SMO">
   <a class="sub-a{% if smo_corrente == 'da_gestire' %} active{% endif %}" href="{% url 'smo:da_gestire' %}">Da gestire{% if n_da_gestire %}<span class="smo-conta">{{ n_da_gestire }}</span>{% endif %}</a>
   <a class="sub-a{% if smo_corrente == 'elenco' or smo_corrente == 'dettaglio' %} active{% endif %}" href="{% url 'smo:elenco' %}">Elenco SMO</a>
   {% if perm.redige %}<div class="sub-sep"></div>
