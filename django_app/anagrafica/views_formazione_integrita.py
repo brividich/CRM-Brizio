@@ -187,7 +187,16 @@ def formazione_integrita(request):
                                   f"({fatti['iscrizioni_ricalcolate']} iscrizioni ricalcolate).")
         return redirect("anagrafica:formazione_integrita")
     controlli = fi.controlli_integrita()
+    prima_tutti = _prima_assunzione()
+    prima_cause = fi.cause_prima_assunzione(prima_tutti)
+    prima_causa = (request.GET.get("causa") or "").strip()
+    if prima_causa not in {c["chiave"] for c in prima_cause}:
+        prima_causa = ""
     return render(request, "anagrafica/pages/formazione_integrita.html", {
+        "prima_cause": prima_cause,
+        "prima_causa": prima_causa,
+        "prima_n_persone": len(prima_tutti),
+        "prima_n_righe": sum(g["n"] for g in prima_tutti),
         "qualifiche_doppie": _qualifiche_doppie(),
         **_foto_qualifiche(request),
         "page_title": "Integrità dati formazione",
@@ -195,7 +204,7 @@ def formazione_integrita(request):
         "n_anomalie": sum(c.n for c in controlli),
         "n_correggibili": sum(c.n for c in controlli if c.correggibile),
         "futuri": fi.record_futuri(),
-        "prima_assunzione": _prima_assunzione(),
+        "prima_assunzione": [g for g in prima_tutti if not prima_causa or g["causa"] == prima_causa],
         "n_corsi_doppi": conta_corsi_doppi(),
         "annullati": TrainingEmployeeRecord.tutti.filter(annullato_il__isnull=False)
                      .select_related("corso").order_by("-annullato_il")[:50],
@@ -214,7 +223,7 @@ def _qualifiche_doppie():
     from .services import qualifiche_doppie
 
     q = qualifiche_doppie.situazione()
-    ids = {g["legacy_id"] for g in q["da_controllare"]}
+    ids = {g["legacy_id"] for g in q["da_controllare"]} | {g["legacy_id"] for g in q["gruppi_copie"]}
     if ids:
         from .exports_hr import _nomi_legacy
 
@@ -223,7 +232,7 @@ def _qualifiche_doppie():
         except Exception:
             logger.exception("Qualifiche doppie: nominativi non risolti")
             nomi = {}
-        for g in q["da_controllare"]:
+        for g in q["da_controllare"] + q["gruppi_copie"]:
             g["nome"] = nomi.get(g["legacy_id"]) or nomi.get(str(g["legacy_id"])) or f"#{g['legacy_id']}"
     return q
 

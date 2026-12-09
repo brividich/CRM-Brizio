@@ -57,13 +57,14 @@ def esito_con_nomi(request):
     r.setdefault("annullati_righe", [])
     from .exports_hr import _nomi_legacy
 
-    ids = {c["legacy_id"] for c in r["da_controllare"] + r["annullati_righe"] if c.get("legacy_id")}
+    persone = [p for d in r["dettaglio"] for p in d.get("persone", [])]
+    ids = {c["legacy_id"] for c in r["da_controllare"] + r["annullati_righe"] + persone if c.get("legacy_id")}
     try:
         nomi = _nomi_legacy(ids) if ids else {}
     except Exception:
         logger.exception("Corsi doppi: nominativi non risolti")
         nomi = {}
-    for c in r["da_controllare"] + r["annullati_righe"]:
+    for c in r["da_controllare"] + r["annullati_righe"] + persone:
         c["nome"] = nomi.get(c["legacy_id"]) or nomi.get(str(c["legacy_id"])) or f"#{c['legacy_id']}"
     r["da_controllare"].sort(key=lambda c: (c["corso"], c["nome"]))
     r["annullati_righe"].sort(key=lambda c: (c["corso"], c["nome"], c["data"]))
@@ -242,16 +243,20 @@ def formazione_corsi_doppi_scheda(request, corso_id: int):
     riga = next((r for r in fa.elenco_coppie() if r["h"].pk == corso_id), None)
     from .exports_hr import _nomi_legacy
 
-    ids = {x["legacy_id"] for e in a["esiti"].values() for x in e["annullati_righe"] + e["da_controllare"]
-           if x.get("legacy_id")}
+    def _tutte(e):
+        return e["annullati_righe"] + e["da_controllare"] + [p for d in e["dettaglio"] for p in d.get("persone", [])]
+
+    ids = {x["legacy_id"] for e in a["esiti"].values() for x in _tutte(e) if x.get("legacy_id")}
     try:
         nomi = _nomi_legacy(ids) if ids else {}
     except Exception:
         nomi = {}
     viste = {}
     for scelta, e in a["esiti"].items():
-        for x in e["annullati_righe"] + e["da_controllare"]:
-            x["nome"] = nomi.get(x["legacy_id"]) or f"#{x['legacy_id']}"
+        for x in _tutte(e):
+            x["nome"] = nomi.get(x["legacy_id"]) or nomi.get(str(x["legacy_id"])) or f"#{x['legacy_id']}"
+        for d in e["dettaglio"]:
+            d.get("persone", []).sort(key=lambda p: (-p["annullati"], p["nome"]))
         e["annullati_righe"].sort(key=lambda x: (x["nome"], x["data"]))
         d = e["dettaglio"][0] if e["dettaglio"] else {}
         viste[scelta] = {"r": e, "d": d}

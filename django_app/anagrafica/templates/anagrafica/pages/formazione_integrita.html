@@ -24,6 +24,21 @@ body.theme-dark .fint-bassa{ background:rgba(224,242,254,.12); color:#7dd3fc; }
 .fint-esito-testa{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:0 0 8px; }
 .fint-esito-testa h3{ font-size:15px; margin:0; flex:1 1 auto; }
 .fint-esito-testa form{ margin:0; }
+.fint-esempio{ margin:0 0 10px; border:1px solid var(--border,#e2e8f0); border-radius:10px; padding:6px 12px; font-size:13px; }
+.fint-esempio > summary{ cursor:pointer; font-weight:700; color:#1f5f99; }
+.fint-esempio-corpo{ padding:6px 0 4px; overflow-x:auto; }
+.fint-esempio-corpo p{ margin:6px 0; }
+.fint-esempio-corpo .fint-tab{ width:auto; min-width:min(520px,100%); }
+.fint-esempio-corpo tr.fint-dopo td{ background:#f0fdf4; }
+body.theme-dark .fint-esempio-corpo tr.fint-dopo td{ background:rgba(187,247,208,.08); }
+.fint-prima-dopo td{ vertical-align:top; font-size:12.5px; }
+.fint-righe{ margin:2px 0 0; padding-left:18px; }
+.fint-perche{ margin:0 0 12px; overflow-x:auto; }
+.fint-perche h3{ font-size:13.5px; margin:0 0 4px; }
+.fint-perche .fint-tab td{ font-size:12.5px; }
+.fint-perche .fint-tab td:first-child{ white-space:nowrap; }
+.fint-perche tr.fint-sel td{ background:#fffbeb; }
+body.theme-dark .fint-perche tr.fint-sel td{ background:rgba(254,243,199,.08); }
 </style>
 {% endblock %}
 
@@ -48,7 +63,7 @@ body.theme-dark .fint-bassa{ background:rgba(224,242,254,.12); color:#7dd3fc; }
         {% if n_anomalie %}<strong>{{ n_anomalie }}</strong> anomalie trovate, di cui <strong>{{ n_correggibili }}</strong> correggibili in automatico.
         {% else %}Nessuna anomalia: i dati sono coerenti.{% endif %}
       </p>
-      {% if prima_assunzione %}<p class="fint-avviso" style="margin:0 0 8px;padding:8px 10px;border-radius:8px;background:#fef3c7;color:#78350f;font-size:13px;">Attenzione: <strong>{{ prima_assunzione|length }} persone</strong> hanno corsi con una data precedente all'assunzione. <a class="fmd-data-link" href="#prima-assunzione">Controllali</a>.</p>{% endif %}
+      {% if prima_n_persone %}<p class="fint-avviso" style="margin:0 0 8px;padding:8px 10px;border-radius:8px;background:#fef3c7;color:#78350f;font-size:13px;">Attenzione: <strong>{{ prima_n_persone }} person{{ prima_n_persone|pluralize:"a,e" }}</strong> ha{{ prima_n_persone|pluralize:",nno" }} corsi con una data precedente all'ingresso in azienda{% for c in prima_cause %}{% if forloop.first %} ({% endif %}{{ c.persone }} «{{ c.titolo|lower }}»{% if forloop.last %}){% else %}, {% endif %}{% endfor %}. <a class="fmd-data-link" href="#prima-assunzione">Vedi perché e cosa fare</a>.</p>{% endif %}
       {% if n_correggibili %}
       <form method="post" data-hub-confirm="Applicare le correzioni automatiche? Riguardano solo i controlli marcati «automatica»; l'operazione resta nel registro attività.">
         {% csrf_token %}
@@ -90,14 +105,45 @@ body.theme-dark .fint-bassa{ background:rgba(224,242,254,.12); color:#7dd3fc; }
     {% if qualifiche_doppie.copie or qualifiche_doppie.da_controllare %}{% with qd=qualifiche_doppie %}
     <section class="fmd-panel" id="qualifiche-doppie" style="padding:16px 20px;margin-bottom:14px;">
       <h2 style="font-size:16px;margin:0 0 4px;">Qualifiche doppie <span class="fmd-count">{{ qd.totale }}</span></h2>
-      <p style="margin:0 0 10px;font-size:13px;">La stessa persona con più qualifiche dello stesso tipo (import ripetuti). Con la <strong>stessa data</strong> sono copie: «Unisci» tiene la più completa (documento, completamento, verifica, numero, ente), le passa i dati che mancano e toglie le altre; le scadenze si ricalcolano. Prima salva una foto per ogni gruppo: da «Foto dei dati» si ripristina qualsiasi gruppo, anche uno solo. Con <strong>date diverse</strong> possono essere conseguimenti veri: restano, da controllare a mano.</p>
-      {% if qd.copie %}
-      <form method="post" style="margin:0 0 10px;">{% csrf_token %}
-        <button type="submit" name="azione" value="unisci_qualifiche" class="fmd-btn fmd-btn-primary" data-hub-confirm="Unire le qualifiche doppie con la stessa data? Si tolgono {{ qd.copie }} copie.">Unisci {{ qd.copie }} copi{{ qd.copie|pluralize:"a,e" }}</button>
+      <p style="margin:0 0 8px;font-size:13px;">Una persona ha la stessa qualifica scritta due o più volte, perché è stata caricata da più importazioni. Il portale guarda la <strong>data di conseguimento</strong>: se è la stessa, è una copia e si può unire; se è diversa, possono essere due conseguimenti veri (il corso e il rinnovo) e non si tocca niente.</p>
+      <details class="fint-esempio"{% if not qd.gruppi_copie %} open{% endif %}>
+        <summary>Un esempio</summary>
+        <div class="fint-esempio-corpo">
+          <p><strong>Stessa data → copia, si unisce.</strong> Mario Rossi ha due «Preposto» del 12/03/2024:</p>
+          <table class="fint-tab">
+            <thead><tr><th></th><th>Numero</th><th>Ente</th><th>Attestato</th><th>Scadenza</th></tr></thead>
+            <tbody>
+              <tr><td>Riga A</td><td>—</td><td>—</td><td>PDF allegato</td><td>—</td></tr>
+              <tr><td>Riga B</td><td>ATT-118</td><td>Ente Esempio</td><td>—</td><td>12/03/2029</td></tr>
+              <tr class="fint-dopo"><td><strong>Dopo «Unisci»</strong></td><td>ATT-118</td><td>Ente Esempio</td><td>PDF allegato</td><td>12/03/2029</td></tr>
+            </tbody>
+          </table>
+          <p>Resta la riga A (ha l'attestato: è la più completa), riceve dalla B numero, ente e scadenza, e la B viene tolta. Nello scadenzario e nel libretto la persona ha una sola riga, completa. Niente si perde: prima di toccare il gruppo si salva una foto, e da «Foto dei dati» si torna indietro anche per un gruppo solo.</p>
+          <p style="margin-bottom:0;"><strong>Date diverse → non si tocca.</strong> Se le due righe sono del 12/03/2019 e del 12/03/2024 sono il primo corso e l'aggiornamento: restano tutte e due, e compaiono sotto in «Date diverse, da controllare» solo perché tu possa verificare che una non sia un errore di data.</p>
+        </div>
+      </details>
+      {% if qd.gruppi_copie %}
+      <h3 style="font-size:15px;margin:12px 0 4px;">Copie con la stessa data: cosa fa «Unisci», riga per riga <span class="fmd-count">{{ qd.gruppi_copie|length }} grupp{{ qd.gruppi_copie|length|pluralize:"o,i" }} · {{ qd.copie }} copi{{ qd.copie|pluralize:"a,e" }} da togliere</span></h3>
+      <div class="fmd-tablewrap" data-fm-table-skip="1"><table class="fmd-table fint-prima-dopo">
+        <thead><tr><th>Persona</th><th>Qualifica</th><th>Data</th><th>Oggi</th><th>Resta</th><th>Riceve dalle copie</th><th>Dopo</th></tr></thead>
+        <tbody>{% for g in qd.gruppi_copie %}<tr>
+          <td><a class="fmd-data-link" href="{% url 'anagrafica:dipendente_libretto_formativo' g.legacy_id %}" target="_blank" rel="noopener">{{ g.nome }}</a></td>
+          <td>{{ g.tipo }}</td>
+          <td style="white-space:nowrap;">{% if g.data %}{{ g.data|date:"d/m/Y" }}{% else %}senza data{% endif %}</td>
+          <td>{{ g.n_copie }} righe:<ol class="fint-righe">{% for testo in g.prima %}<li>{{ testo }}</li>{% endfor %}</ol></td>
+          <td>la riga 1: {{ g.resta_perche }}</td>
+          <td>{% if g.riceve %}{{ g.riceve|join:", " }}{% else %}<span class="fmd-muted">niente: le copie non hanno dati in più</span>{% endif %}</td>
+          <td><strong>1 riga:</strong> {{ g.dopo }}<br><span class="fmd-muted">{{ g.tolte }} tolt{{ g.tolte|pluralize:"a,e" }}</span></td>
+        </tr>{% endfor %}</tbody>
+      </table></div>
+      <form method="post" style="margin:10px 0;">{% csrf_token %}
+        <button type="submit" name="azione" value="unisci_qualifiche" class="fmd-btn fmd-btn-primary" data-hub-confirm="Unire le qualifiche doppie con la stessa data? Si tolgono {{ qd.copie }} copie in {{ qd.gruppi_copie|length }} gruppi, come nella tabella. Prima si salva una foto per ogni gruppo.">Unisci {{ qd.copie }} copi{{ qd.copie|pluralize:"a,e" }}</button>
+        <span class="fmd-muted" style="font-size:12.5px;margin-left:8px;">Fa esattamente quello che vedi nella tabella. Si annulla da «Foto dei dati».</span>
       </form>
       {% endif %}
       {% if qd.da_controllare %}
       <h3 style="font-size:15px;margin:12px 0 4px;">Date diverse, da controllare <span class="fmd-count">{{ qd.da_controllare|length }}</span></h3>
+      <p class="fmd-muted" style="margin:0 0 6px;font-size:12.5px;">«Unisci» non le tocca. Apri il libretto della persona: se una delle due date è sbagliata, correggila o elimina quella riga dalla scheda della qualifica; se sono due conseguimenti veri, va bene così.</p>
       <div class="fmd-tablewrap" data-fm-table-skip="1"><table class="fmd-table">
         <thead><tr><th>Persona</th><th>Qualifica</th><th>Date di conseguimento</th></tr></thead>
         <tbody>{% for g in qd.da_controllare %}<tr>
@@ -110,8 +156,9 @@ body.theme-dark .fint-bassa{ background:rgba(224,242,254,.12); color:#7dd3fc; }
     </section>
     {% endwith %}{% endif %}
 
-    {% if futuri %}
     {% if foto_giri or foto_conferma %}{% include "anagrafica/components/_foto_ripristino.html" %}{% endif %}
+
+    {% if futuri %}
 
     <section class="fmd-panel" id="futuri" style="padding:16px 20px;margin-bottom:14px;">
       <h2 style="font-size:16px;margin:0 0 4px;">Completamenti con data futura <span class="fmd-count">{{ futuri|length }}</span></h2>
@@ -143,27 +190,44 @@ body.theme-dark .fint-bassa{ background:rgba(224,242,254,.12); color:#7dd3fc; }
     </section>
     {% endif %}
 
-    {% if prima_assunzione %}
+    {% if prima_n_persone %}
     <section class="fmd-panel" id="prima-assunzione" style="padding:16px 20px;margin-bottom:14px;">
-      <h2 style="font-size:16px;margin:0 0 4px;">Completamenti prima dell'assunzione <span class="fmd-count">{{ prima_assunzione|length }} persone</span></h2>
-      <p class="fmd-muted" style="margin:0 0 10px;font-size:13px;">Corsi con una data precedente al primo ingresso in azienda (la più vecchia tra prima e ultima assunzione della scheda aziendale). In un'edizione interna è impossibile: è sbagliata la data del corso, oppure la data di assunzione (manca la prima assunzione, periodo da somministrato o stage). Senza edizione può essere formazione fatta prima, altrove. Correggi la data di assunzione dalla scheda della persona; per le righe giuste «Va bene così» (non tornano più), per quelle sbagliate «Annulla con motivo».</p>
+      <h2 style="font-size:16px;margin:0 0 4px;">Completamenti prima dell'assunzione <span class="fmd-count">{{ prima_n_persone }} person{{ prima_n_persone|pluralize:"a,e" }} · {{ prima_n_righe }} cors{{ prima_n_righe|pluralize:"o,i" }}</span></h2>
+      <p class="fmd-muted" style="margin:0 0 8px;font-size:13px;">Corsi con una data precedente all'ingresso in azienda. L'ingresso è la data più vecchia tra «Prima assunzione», «Assunzione corrente» e il primo contratto dello storico contratti (somministrazione, stage e tempi determinati precedenti compresi).</p>
+      <div class="fint-perche">
+        <h3>Perché succede</h3>
+        <table class="fint-tab">
+          <thead><tr><th>Causa</th><th class="n">Persone</th><th class="n">Corsi</th><th>Cosa vuol dire</th><th>Cosa fare</th></tr></thead>
+          <tbody>
+          {% for c in prima_cause %}
+            <tr{% if prima_causa == c.chiave %} class="fint-sel"{% endif %}>
+              <td><a class="fmd-data-link" href="?causa={{ c.chiave }}#prima-assunzione" title="Mostra solo queste persone"><strong>{{ c.titolo }}</strong></a></td>
+              <td class="n">{{ c.persone }}</td><td class="n">{{ c.righe }}</td>
+              <td>{{ c.testo }}</td><td>{{ c.cosa_fare }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        <p class="fmd-muted" style="margin:6px 0 0;font-size:12.5px;">Ogni persona sta in una sola riga (la causa più certa). Le persone sono {{ prima_n_persone }} in tutto{% if prima_causa %}: qui sotto solo le <strong>{{ prima_assunzione|length }}</strong> della causa scelta · <a class="fmd-data-link" href="{% url 'anagrafica:formazione_integrita' %}#prima-assunzione">mostra tutte</a>{% endif %}.</p>
+      </div>
       <form method="post">
         {% csrf_token %}
         {% for g in prima_assunzione %}
         <details class="fint-cc"{% if forloop.first %} open{% endif %}>
           <summary>
-            <span><strong>{{ g.nome }}</strong> · in azienda dal {{ g.ingresso|date:"d/m/Y" }} · {{ g.n }} cors{{ g.n|pluralize:"o,i" }} prima, il primo il {{ g.prima_data|date:"d/m/Y" }}{% if g.con_edizione %} · {{ g.con_edizione }} in edizioni interne{% endif %}</span>
-            <span class="fint-cc-num">{% if g.sospetta_assunzione %}<span class="fint-badge fint-media" title="Molte edizioni interne prima dell'ingresso: probabilmente è sbagliata la data di assunzione">Controlla la data di assunzione</span>{% endif %}</span>
+            <span><strong>{{ g.nome }}</strong> · in azienda dal {{ g.ingresso|date:"d/m/Y" }} <span class="fmd-muted">({{ g.ingresso_fonte }})</span> · {{ g.n }} cors{{ g.n|pluralize:"o,i" }} prima, il primo il {{ g.prima_data|date:"d/m/Y" }}{% if g.con_edizione %} · {{ g.con_edizione }} in edizioni interne{% endif %}</span>
+            <span class="fint-cc-num"><span class="fint-badge {% if g.causa == 'eta' %}fint-alta{% elif g.causa == 'altrove' %}fint-bassa{% else %}fint-media{% endif %}" title="{{ g.causa_testo }}">{{ g.causa_titolo }}</span></span>
           </summary>
           <div class="fint-cc-corpo">
-            <p style="margin:0 0 6px;font-size:12.5px;"><a class="fmd-data-link" href="{% url 'anagrafica:dipendente_detail' g.legacy_id %}" target="_blank" rel="noopener">Scheda della persona (data di assunzione)</a> · <a class="fmd-data-link" href="{% url 'anagrafica:dipendente_libretto_formativo' g.legacy_id %}" target="_blank" rel="noopener">Libretto formativo</a></p>
+            <p style="margin:0 0 6px;font-size:12.5px;"><strong>Cosa fare:</strong> {{ g.causa_cosa_fare }}</p>
+            <p style="margin:0 0 6px;font-size:12.5px;"><a class="fmd-data-link" href="{% url 'anagrafica:dipendente_detail' g.legacy_id %}" target="_blank" rel="noopener">Scheda della persona (prima assunzione e storico contratti)</a> · <a class="fmd-data-link" href="{% url 'anagrafica:dipendente_libretto_formativo' g.legacy_id %}" target="_blank" rel="noopener">Libretto formativo</a></p>
             <div class="fmd-tablewrap" data-fm-table-skip="1"><table class="fmd-table cdp-mini">
               <thead><tr><th style="width:28px;"><input type="checkbox" class="js-pa-tutti" aria-label="Seleziona tutti"></th><th>Corso</th><th>Data</th><th>Prima dell'ingresso</th><th>Edizione</th></tr></thead>
               <tbody>{% for r in g.righe %}<tr>
                 <td><input type="checkbox" name="record_id" value="{{ r.pk }}" aria-label="Seleziona"></td>
                 <td>{{ r.course_code_snapshot|default:r.corso.codice }} · {{ r.course_title_snapshot|default:r.corso.titolo|truncatechars:60 }}</td>
                 <td>{{ r.data_completamento|date:"d/m/Y" }}</td>
-                <td>{{ r.prima_testo }}</td>
+                <td>{{ r.prima_testo }}{% if r.troppo_giovane %} <span class="fint-badge fint-alta" title="Sotto i 15 anni un corso in azienda non può essere della persona">aveva {{ r.eta }} anni</span>{% endif %}</td>
                 <td>{% if r.sessione %}<a class="fmd-data-link" href="{% url 'anagrafica:formazione_sessione_detail' r.sessione.pk %}" target="_blank" rel="noopener">{{ r.sessione.codice_sessione }}</a>{% else %}<span class="fmd-muted">nessuna (fatta altrove?)</span>{% endif %}</td>
               </tr>{% endfor %}</tbody>
             </table></div>

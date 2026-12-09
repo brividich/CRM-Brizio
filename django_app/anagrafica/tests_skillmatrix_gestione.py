@@ -137,3 +137,67 @@ class SkillMatrixGestioneTests(TestCase):
             doc = fitz.open(stream=self.client.get(self.url, {"format": formato}).content, filetype="pdf")
             self.assertEqual(doc.page_count, 1, formato)
             self.assertEqual((round(doc[0].rect.width), round(doc[0].rect.height)), (1191, 842), formato)
+
+    # ── La Skill Matrix di una sola macchina (?colonna= / ?macchina=) ─────────
+    def test_una_sola_macchina_dalla_colonna_e_dall_asset(self):
+        m10, m3 = self.macchine
+        # Le intestazioni della matrice intera aprono la colonna.
+        r = self.client.get(self.url)
+        self.assertContains(r, f'href="?colonna={m3.pk}&amp;data=')
+        self.assertIsNone(r.context["colonna_sel"])
+        for parametri in ({"colonna": m3.pk}, {"macchina": m3.asset_id}):
+            r = self.client.get(self.url, parametri)
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual([c["nome"] for c in r.context["macchine"]], ["DM3 - DMC 85"])
+            self.assertEqual([x["lid"] for x in r.context["righe"]], [self.op.pk])
+            info = r.context["colonna_sel"]
+            self.assertEqual((info["in_lista"], info["operativi"]), (1, 0))
+            self.assertContains(r, "Solo DM3 - DMC 85")
+            self.assertContains(r, "mostra tutta la matrice")
+            self.assertContains(r, "Prossima rivalutazione")
+            self.assertContains(r, "In addestramento")
+            self.assertContains(r, "da rivalutare")
+            self.assertNotContains(r, f'data-lid="{self.car.pk}"')
+            # La cella apre la stessa scheda della matrice intera.
+            self.assertContains(r, f'data-k="{self.op.pk}-{m3.pk}"')
+
+    def test_una_sola_colonna_vale_anche_per_un_processo_e_per_l_export(self):
+        r = self.client.get(self.url, {"colonna": self.proc.pk})
+        self.assertEqual([x["lid"] for x in r.context["righe"]], [self.car.pk])
+        self.assertContains(r, "Solo Presetting")
+        r = self.client.get(self.url, {"colonna": self.proc.pk, "format": "csv"})
+        testo = r.content.decode("utf-8-sig")
+        self.assertIn("Presetting", testo)
+        self.assertNotIn("DM3", testo)
+
+    def test_macchina_senza_nessuno_in_lista_e_macchina_non_abbinata(self):
+        vuota = Asset.objects.create(asset_tag="SKG-VUO", name="DM20 - vuota", asset_type="CNC", reparto="CN5G")
+        col = CompetenzaSkm.objects.create(competenza_key="skg_vuota", display="DM20 - vuota", tipo="macchina", asset=vuota)
+        r = self.client.get(self.url, {"macchina": vuota.pk})
+        self.assertEqual(r.context["colonna_sel"]["id"], col.pk)
+        self.assertContains(r, "Nessuno è in lista su DM20 - vuota")
+        fuori = Asset.objects.create(asset_tag="SKG-FUO", name="Carrello non abbinato", asset_type="CNC")
+        r = self.client.get(self.url, {"macchina": fuori.pk})
+        self.assertIsNone(r.context["colonna_sel"])
+        self.assertContains(r, "non è una colonna della Skill Matrix")
+        # Parametri sporchi: la pagina resta quella intera.
+        self.assertEqual(self.client.get(self.url, {"colonna": "abc", "macchina": "99999999"}).status_code, 200)
+
+    def test_scheda_macchina_conta_come_la_matrice(self):
+        """Riquadro «Operatori abilitati» dell'asset = colonna della matrice: conta anche chi è in
+        lista solo sulla mansione della macchina (senza ``asset``) e salta i cessati."""
+        from .services import struttura_macchina
+
+        m10, m3 = self.macchine
+        nuovo = AnagraficaDipendente.objects.create(cognome="NUOVO", nome="CARLO", aliasusername="skg.nuovo")
+        AbilitazioneMacchina.objects.create(legacy_anagrafica_id=nuovo.pk, competenza=m3, livello="U")
+        AbilitazioneMacchina.objects.filter(legacy_anagrafica_id=nuovo.pk).update(asset=None)
+        dati = struttura_macchina.operatori(m3.asset, con_nomi=True, apri_matrice=True)
+        self.assertEqual({p["legacy_id"] for p in dati["persone"]}, {self.op.pk, nuovo.pk})
+        self.assertEqual((dati["n_operativi"], dati["n_addestramento"]), (1, 1))
+        self.assertIn(f"?macchina={m3.asset_id}", dati["url_matrice"])
+        colonna = vista.costruisci(colonne_ids={m3.pk})["colonne"][0]
+        self.assertEqual((colonna["totale"], colonna["operativi"]), (2, dati["n_operativi"]))
+        self.assertEqual(struttura_macchina.operatori(m3.asset, con_nomi=True)["url_matrice"], "")
+        r = self.client.get(reverse("assets:asset_view", args=[m3.asset_id]))
+        self.assertContains(r, "Apri la Skill Matrix della macchina")
