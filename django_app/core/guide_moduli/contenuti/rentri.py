@@ -279,6 +279,20 @@ GUIDA = {
             ],
         },
         {
+            "id": "mail-carico",
+            "titolo": "Mail a ogni nuovo carico",
+            "blocchi": [
+                ("p", "Quando si salva un nuovo carico (tipo C) parte la mail «[RENTRI] Nuovo carico …» ai «Referenti operativi» "
+                      "e all'«Email responsabile» di RENTRI → «Impostazioni», letti al momento dell'invio. Contiene numero di "
+                      "registrazione, data, codice EER con la descrizione del catalogo, quantità con unità, chi l'ha inserito e il "
+                      "link al movimento. Scarichi e rettifiche non mandano mail."),
+                ("p", "È la regola «Nuovo carico RENTRI - email referenti» in Automazioni → «Regole»: lì si cambiano testo, "
+                      "destinatari in più (A/CC) o si spegne. Le mail partite si vedono in Automazioni → «Mail inviate»."),
+                ("nota", "Senza nessun indirizzo nelle Impostazioni RENTRI la mail non parte e il registro della regola segna "
+                         "l'errore «send_email richiede almeno un destinatario»."),
+            ],
+        },
+        {
             "id": "import",
             "titolo": "Importare lo storico",
             "blocchi": [

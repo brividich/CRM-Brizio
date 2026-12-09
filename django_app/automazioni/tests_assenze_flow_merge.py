@@ -33,11 +33,11 @@ class AbsenceFlowMergeTests(TestCase):
             AutomationAction.objects.create(rule=rule, order=1, action_type=action_type, config_json=config)
 
     def test_merge_uses_single_active_rule_keeps_originals_and_is_idempotent(self):
-        originals = list(AutomationAction.objects.values_list("config_json", flat=True))
+        originals = list(AutomationAction.objects.filter(rule__code__in=[LEGACY, BRANCHED]).values_list("config_json", flat=True))
         self.assertTrue(merge_flows()["preview"])
-        self.assertEqual(AutomationRule.objects.count(), 2)
+        self.assertEqual(AutomationRule.objects.filter(source_code="assenze").count(), 2)
         self.assertTrue(merge_flows(apply=True)["created"])
-        self.assertEqual(list(AutomationRule.objects.filter(is_active=True).values_list("code", flat=True)), [MERGED])
+        self.assertEqual(list(AutomationRule.objects.filter(source_code="assenze", is_active=True).values_list("code", flat=True)), [MERGED])
         self.assertEqual(list(AutomationAction.objects.filter(rule__code__in=[LEGACY, BRANCHED]).values_list("config_json", flat=True)), originals)
         self.assertFalse(merge_flows(apply=True)["created"])
 
@@ -68,18 +68,18 @@ class AbsenceFlowMergeTests(TestCase):
         from importlib import import_module
         migration = import_module("automazioni.migrations.0030_unisci_flussi_assenze")
         migration.unisci(global_apps, None)
-        self.assertEqual(list(AutomationRule.objects.filter(is_active=True).values_list("code", flat=True)), [MERGED])
+        self.assertEqual(list(AutomationRule.objects.filter(source_code="assenze", is_active=True).values_list("code", flat=True)), [MERGED])
         # Second run (or unknown state) must not raise nor change anything.
         AutomationRule.objects.filter(code=LEGACY).update(is_active=True)
         migration.unisci(global_apps, None)
-        self.assertEqual(AutomationRule.objects.filter(is_active=True).count(), 2)
+        self.assertEqual(AutomationRule.objects.filter(source_code="assenze", is_active=True).count(), 2)
 
     def test_unknown_customizations_fail_without_mutations(self):
         branch = AutomationRule.objects.get(code=BRANCHED)
         branch.actions.update(config_json={"unexpected": True})
         with self.assertRaises(ValueError):
             merge_flows(apply=True)
-        self.assertEqual(AutomationRule.objects.filter(is_active=True).count(), 2)
+        self.assertEqual(AutomationRule.objects.filter(source_code="assenze", is_active=True).count(), 2)
 
     def test_approval_resume_stops_on_error_and_does_not_report_success(self):
         rule = AutomationRule.objects.get(code=LEGACY)
