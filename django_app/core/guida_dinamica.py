@@ -43,6 +43,10 @@ MODULI = (
     "assets",
     "dpi",
     "checklist_operativa",
+    "smo",
+    "tasks",
+    "scadenzario",
+    "fornitori",
 )
 
 # Percorsi che non hanno mai uno stato letto dall'assistente (revisione privacy non fatta).

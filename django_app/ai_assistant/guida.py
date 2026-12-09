@@ -81,7 +81,8 @@ def sezioni() -> list[dict]:
                 ]),
                 ("nota", "Il riquadro non usa il modello di linguaggio: stato e passi li calcola il portale, quindi "
                          "funziona anche quando l'assistente è spento. Pagine con guida dinamica oggi: Contatori IT › Asset "
-                         "critici, Ticket, Assenze, Gestione anomalie, Asset e manutenzione, DPI, Checklist operativa. "
+                         "critici, Ticket, Assenze, Gestione anomalie, Asset e manutenzione, DPI, Checklist operativa, SMO, "
+                         "Task, Scadenzario e Fornitori. "
                          "Timbri e Presenti sono esclusi."),
                 ("p", "Quando chiedi «come faccio a…» nella chat, sotto la risposta compare il riquadro con la pagina e il "
                       "nome esatto del pulsante e «Apri la pagina». Se non hai il permesso lo dice e indica a chi chiederlo. "

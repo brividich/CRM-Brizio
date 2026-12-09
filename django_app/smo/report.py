@@ -25,7 +25,10 @@ def periodo_da_richiesta(get) -> tuple[date, date]:
     try:
         da = date.fromisoformat(get.get("da") or "")
     except ValueError:
-        da = (a.replace(day=1) - timedelta(days=335)).replace(day=1)
+        # Primo giorno di 11 mesi prima: 12 mesi di calendario compreso quello corrente.
+        # (Con «- 335 giorni» da un mese di 31 giorni si tornava indietro di 12 mesi: 13 in tutto.)
+        mese = a.year * 12 + a.month - 1 - 11
+        da = date(mese // 12, mese % 12 + 1, 1)
     if da > a:
         da, a = a, da
     return da, a

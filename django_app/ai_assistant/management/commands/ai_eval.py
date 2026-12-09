@@ -77,6 +77,34 @@ _GOLDEN: tuple[tuple[str, set[str]], ...] = (
     ("ci sono notizie obbligatorie da confermare?", {"notizie"}),
     ("kpi di sicurezza near miss e incidenti", {"sicurezza"}),
     ("quali moduli posso usare nel portale?", {"modules"}),
+    # Allargamento 09/12/2026: altre forme delle stesse domande sui dati.
+    ("quanti ticket ho aperti?", {"tickets"}),
+    ("i miei ticket chiusi", {"tickets"}),
+    ("chi e' in malattia oggi?", {"absence"}),
+    ("chi e' assente oggi in amministrazione", {"absence"}),
+    ("quanti giorni di ferie mi restano?", {"anagrafica"}),
+    ("elenco dipendenti del reparto produzione", {"anagrafica"}),
+    ("quali asset sono in scadenza di manutenzione?", {"assets"}),
+    ("ci sono anomalie da chiudere?", {"anomalie"}),
+    ("attivita' assegnate a me in ritardo", {"tasks"}),
+    ("progetti in ritardo", {"tasks"}),
+    ("devo leggere qualche procedura?", {"procedure"}),
+    ("quali dpi devo ancora ritirare", {"dpi"}),
+    ("near miss del mese", {"sicurezza"}),
+    ("infortuni dell'anno", {"sicurezza"}),
+    ("che moduli ci sono?", {"modules"}),
+)
+
+# Domande su COME si usa il portale o sulla pagina aperta: le gestiscono la guida dinamica
+# e le guide d'uso (tool:portale:azioni, tool:pagina:<rotta>), quindi nessun tool di dati
+# deve attivarsi. Un dominio attivato qui e' un falso positivo che porta righe inutili nel prompt.
+_GOLDEN_NESSUNO: tuple[str, ...] = (
+    "come faccio ad aprire un ticket?",
+    "come si chiede un paio di scarpe antinfortunistiche?",
+    "cosa significa il riquadro rosso?",
+    "a cosa serve questa pagina?",
+    "come segnalo un'anomalia?",
+    "dove si cambia la password?",
 )
 
 
@@ -270,29 +298,37 @@ class Command(BaseCommand):
         embeddings_on = bool(getattr(settings, "OLLAMA_EMBED_ENABLED", False))
 
         if custom:
-            cases = [(q, set()) for q in custom]
+            cases = [(q, set(), False) for q in custom]
         else:
-            cases = list(_GOLDEN)
+            cases = [(q, e, False) for q, e in _GOLDEN] + [(q, set(), True) for q in _GOLDEN_NESSUNO]
 
         results = []
         hits = 0
         extras_total = 0
-        for query, expected in cases:
+        for query, expected, nessuno in cases:
             keyword_active = {d for d, gate in _KEYWORD_GATES.items() if gate(query)}
             ranked = tools._rank_domains(query)
             semantic_active = tools._active_from_ranked(ranked)
             final = keyword_active | semantic_active
 
-            recall_ok = expected.issubset(final) if expected else None
-            extras = sorted(final - expected) if expected else sorted(final)
-            if expected:
-                if recall_ok:
-                    hits += 1
-                extras_total += len(final - expected)
+            if nessuno:
+                # Atteso: nessun dominio. Ogni dominio attivato conta come extra.
+                recall_ok = not final
+                extras = sorted(final)
+                hits += int(recall_ok)
+                extras_total += len(final)
+            else:
+                recall_ok = expected.issubset(final) if expected else None
+                extras = sorted(final - expected) if expected else sorted(final)
+                if expected:
+                    if recall_ok:
+                        hits += 1
+                    extras_total += len(final - expected)
 
             results.append(
                 {
                     "query": query,
+                    "nessuno": nessuno,
                     "expected": sorted(expected),
                     "keyword": sorted(keyword_active),
                     "semantic": sorted(semantic_active),
@@ -309,6 +345,7 @@ class Command(BaseCommand):
             "margin": margin,
             "top_k": top_k,
             "cases": len(cases),
+            "nessuno_cases": sum(1 for c in cases if c[2]),
             "recall_hits": hits if not custom else None,
             "extras_total": extras_total if not custom else None,
         }
@@ -334,7 +371,9 @@ class Command(BaseCommand):
             if row["top_scores"]:
                 scores = ", ".join(f"{d}:{s}" for d, s in row["top_scores"].items())
                 self.stdout.write(f"      top: {scores}")
-            if row["recall_ok"] is False:
+            if row["recall_ok"] is False and row.get("nessuno"):
+                self.stdout.write(self.style.ERROR(f"      FALSO POSITIVO: atteso nessun tool di dati -> {row['final']}"))
+            elif row["recall_ok"] is False:
                 self.stdout.write(self.style.ERROR(f"      MISS: atteso non attivato -> {row['expected']}"))
             elif row["extras"] and row["expected"]:
                 self.stdout.write(f"      extra attivati: {row['extras']}")

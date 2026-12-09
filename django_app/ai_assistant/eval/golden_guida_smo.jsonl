@@ -1,0 +1,10 @@
+{"tipo": "pagina", "modulo": "smo", "rotta": "smo:da_gestire", "scenario": "bozza_in_coda", "pulsante": "Completa ed emetti", "azione": "ancora"}
+{"tipo": "pagina", "modulo": "smo", "rotta": "smo:da_gestire", "scenario": "niente_da_gestire", "passi": 0, "pulsante": "", "azione": ""}
+{"tipo": "pagina", "modulo": "smo", "rotta": "smo:dettaglio", "scenario": "bozza_scheda", "pulsante": "Modifica", "azione": "url"}
+{"tipo": "pagina", "modulo": "smo", "rotta": "smo:dettaglio", "scenario": "chiusa_scheda", "passi": 0, "pulsante": "", "azione": ""}
+{"tipo": "comando", "modulo": "smo", "q": "come emetto una bozza di SMO?", "pulsante": "Completa ed emetti", "url_name": "smo:da_gestire"}
+{"tipo": "comando", "modulo": "smo", "q": "come esporto l'elenco delle SMO in Excel?", "pulsante": "Excel", "url_name": "smo:elenco"}
+{"tipo": "comando", "modulo": "smo", "q": "come trovo le SMO scadute?", "pulsante": "Solo scadute", "url_name": "smo:elenco"}
+{"tipo": "comando", "modulo": "smo", "q": "dove vedo il report delle SMO con i tempi medi?", "pulsante": "Report", "url_name": "smo:report"}
+{"tipo": "comando", "modulo": "smo", "q": "dove trovo le vecchie SMO cartacee?", "pulsante": "Archivio cartaceo", "url_name": "smo:archivio"}
+{"tipo": "spiega", "modulo": "smo", "q": "cosa significa Respinta dal CQU in una SMO?", "termine": "Respinta dal CQU"}

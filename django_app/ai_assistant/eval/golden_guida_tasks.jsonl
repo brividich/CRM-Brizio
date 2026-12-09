@@ -1,0 +1,8 @@
+{"tipo": "pagina", "modulo": "tasks", "rotta": "tasks:mie_azioni", "scenario": "attivita_scaduta", "pulsante": "Completata", "azione": "url"}
+{"tipo": "pagina", "modulo": "tasks", "rotta": "tasks:mie_azioni", "scenario": "attivita_in_regola", "passi": 0, "pulsante": "", "azione": ""}
+{"tipo": "pagina", "modulo": "tasks", "rotta": "tasks:list", "scenario": "attivita_scaduta", "pulsante": "Scadute", "azione": "url"}
+{"tipo": "comando", "modulo": "tasks", "q": "come creo un nuovo kickoff per una commessa?", "pulsante": "+ Nuovo kickoff", "url_name": "tasks:project_create"}
+{"tipo": "comando", "modulo": "tasks", "q": "come approvo una richiesta di spostamento delle date?", "pulsante": "Approva", "url_name": "tasks:mie_azioni"}
+{"tipo": "comando", "modulo": "tasks", "q": "devo rinviare un'attività, come chiedo lo spostamento?", "pulsante": "Chiedi", "url_name": "tasks:mie_azioni"}
+{"tipo": "comando", "modulo": "tasks", "q": "come chiudo come fatta un'attività d'incontro?", "pulsante": "Fatta", "url_name": "tasks:mie_azioni"}
+{"tipo": "spiega", "modulo": "tasks", "q": "cosa vuol dire Spostamenti da decidere nelle mie attività?", "termine": "Spostamenti da decidere"}
