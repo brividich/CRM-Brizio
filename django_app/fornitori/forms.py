@@ -17,6 +17,7 @@ from core.upload_mime import (
     validate_extension_and_mime,
 )
 from core.upload_limits import DOCUMENT_MAX_BYTES
+from core.upload_mime import VIDEO_MP4_MIMES
 
 
 from .models import TecnicoFornitore  # noqa: E402
@@ -33,8 +34,10 @@ FORNITORE_DOC_EXTENSIONS = {
     ".xls",
     ".xlsx",
     ".txt",
+    ".mp4",
 }
 FORNITORE_DOC_MIMES = {
+    *VIDEO_MP4_MIMES,
     "application/pdf",
     "image/png",
     "image/jpeg",

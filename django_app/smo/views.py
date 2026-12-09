@@ -30,7 +30,7 @@ from .models import SchedaModifica as SMO, SmoAllegato, SmoEvento, SmoImpostazio
 logger = logging.getLogger(__name__)
 S = SMO.Stato
 
-ESTENSIONI_ALLEGATI = {".pdf", ".png", ".jpg", ".jpeg", ".xlsx", ".xls", ".docx", ".doc", ".txt", ".csv", ".zip"}
+ESTENSIONI_ALLEGATI = {".pdf", ".png", ".jpg", ".jpeg", ".xlsx", ".xls", ".docx", ".doc", ".txt", ".csv", ".zip", ".mp4"}
 MAX_ALLEGATO = 20 * 1024 * 1024
 
 

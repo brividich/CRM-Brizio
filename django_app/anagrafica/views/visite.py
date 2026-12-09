@@ -650,7 +650,7 @@ def referto_gestione(request, doc_id: int):
                 messages.error(request, "Seleziona il file del nuovo referto.")
             else:
                 suffix = Path(uploaded.name or "").suffix.lower()
-                if suffix not in _helpers._ALLOWED_DOC_EXTENSIONS:
+                if suffix not in _helpers._ALLOWED_REFERTO_EXTENSIONS:
                     messages.error(
                         request,
                         f"Formato non consentito ({suffix}). Ammessi: PDF, DOC, DOCX, "

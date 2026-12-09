@@ -29,6 +29,7 @@ from config.env_config import get_first_env_value
 from core import naming
 from core.acl import user_can_modulo_action
 from core.upload_limits import DOCUMENT_MAX_BYTES
+from core.upload_mime import VIDEO_MP4_MIMES
 
 # Etichetta con cui le voci di audit si agganciano all'asset: e' la stessa che
 # `core.audit.storico_oggetto` usa per ripescarle sulla scheda. Costante e non
@@ -83,6 +84,7 @@ ASSET_DOCUMENT_ALLOWED_EXTENSIONS = {
     ".webp",
     ".msg",
     ".avi",
+    ".mp4",
 }
 ASSET_DOCUMENT_ALLOWED_MIMES = {
     "application/pdf",
@@ -107,6 +109,7 @@ ASSET_DOCUMENT_ALLOWED_MIMES = {
     "video/avi",
     "video/msvideo",
     "video/vnd.avi",
+    *VIDEO_MP4_MIMES,
 }
 # File di sistema da ignorare silenziosamente negli upload di intere cartelle.
 ASSET_DOCUMENT_IGNORED_FILENAMES = {"thumbs.db", "desktop.ini", ".ds_store"}
