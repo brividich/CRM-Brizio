@@ -785,6 +785,16 @@ _SOURCE_REGISTRY: dict[str, dict[str, object]] = {
             _field(name="arrivo_fir", label="Arrivo FIR", data_type="string", description="Riferimento al Formulario Identificazione Rifiuti di arrivo.", aliases=["fir_reference"]),
             _field(name="rif_op", label="Riferimento operativo", data_type="string", description="Riferimento operativo interno (OdP, ordine, ecc.).", aliases=["op_ref", "order_reference"]),
             _field(name="note_rentri", label="Note RENTRI", data_type="string", description="Note operative per la trasmissione RENTRI.", aliases=["rentri_notes", "note"]),
+            _field(name="unita", label="Unità di misura", data_type="string", description="Unità della quantità (kg, l, m3...), letta dal movimento.", is_virtual=True, aliases=["um"]),
+            _field(name="descrizione_eer", label="Descrizione EER", data_type="string", description="Descrizione del codice rifiuto dal catalogo EER caricato nelle Impostazioni RENTRI.", is_virtual=True, aliases=["descrizione_cer"]),
+            _field(
+                name="referenti_rentri_email",
+                label="Email referenti RENTRI",
+                data_type="string",
+                description="Email dei Referenti e del Responsabile indicati in Impostazioni RENTRI, lette al momento dell'invio.",
+                is_virtual=True,
+                aliases=["referenti_email", "responsabili_rentri"],
+            ),
             _field(name="salva", label="Salvato definitivo", data_type="bool", description="Flag: il record e' stato consolidato definitivamente.", aliases=["confirmed", "definitive"]),
             _field(
                 name="inserito_da",

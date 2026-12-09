@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### RENTRI › mail ai referenti a ogni nuovo carico
+- `automazioni/migrations/0045_rentri_mail_nuovo_carico.py` (nuovo): regola `rentri-carico-email-referenti` attiva (sorgente `rentri`, insert, condizione `tipo = C`) con mail «[RENTRI] Nuovo carico {id_registrazione} - {codice}»; non creata se c'è già una regola RENTRI di inserimento con mail. Prima nessuna mail partiva al carico: esisteva solo il preset nel designer.
+- `automazioni/services.py`: `_enrich_rentri_payload` aggiunge `{referenti_rentri_email}` (Referenti + Email responsabile di Impostazioni RENTRI, letti all'invio), `{unita}`, `{descrizione_eer}`; `{object_url}` → `/rentri/<id>/`. `automazioni/source_registry.py`: i tre campi virtuali nel designer.
+- `automazioni/tests.py`, `automazioni/tests_assenze_flow_merge.py`: i conteggi non danno più per scontato un database senza regole (la 0045 ne crea una).
+- `automazioni/tests_rentri_mail_carico.py` (nuovo), `core/guide_moduli/contenuti/rentri.py` (sezione «Mail a ogni nuovo carico»), `docs/moduli/rentri.md`.
+
 ### Assets › tab «Avvisi» nella scheda asset; avvisi di rete nella mail del mattino; Automazioni › giri dei lavori pianificati tenuti 30 giorni
 - `assets/services/avvisi_asset.py` (nuovo), `assets/templates/assets/partials/avvisi_asset.html` (nuovo), `assets/views/asset_detail.py`, `assets/templates/assets/pages/asset_detail.html`: tab «Avvisi» con gli avvisi aperti (sempre) e i chiusi negli ultimi 7 giorni da Manutenzione (scadenze aperte passate), Rete (asset critico spostato, dismesso in rete, VLAN/porta diverse dal dichiarato, sparito in orario), SOC (alert sui PC collegati) e Sorveglianza (non raggiungibile/attenzione con durata). Ricalcolati all'apertura, nessuna migrazione; Rete e SOC solo con accesso al SOC, Sorveglianza con l'ACL di Asset critici.
 - `assets/management/commands/notify_it_monitoring.py`: `collect_rete` mette in coda al digest «[Monitoraggio IT]» delle 7:15 gli avvisi di rete delle ultime 24 ore (oggetto «…, N avvisi di rete»); la mail parte anche se ci sono solo quelli; nessuna notifica in app in più.
