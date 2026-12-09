@@ -2810,6 +2810,8 @@ class AutomationPackageImportTests(TestCase):
         analysis = analyze_package_dict(package, filename="tasks.automation_package.json")
         original_create_imported_rule = package_importer._create_imported_rule
         call_state = {"count": 0}
+        # Le migrazioni dati creano regole di serie (es. 0045 RENTRI): conta solo quelle in più.
+        prima = (AutomationRule.objects.count(), AutomationCondition.objects.count(), AutomationAction.objects.count())
 
         def flaky_create_imported_rule(*args, **kwargs):
             call_state["count"] += 1
@@ -2821,9 +2823,10 @@ class AutomationPackageImportTests(TestCase):
             with self.assertRaises(RuntimeError):
                 import_analyzed_package(analysis, created_by=self.user)
 
-        self.assertEqual(AutomationRule.objects.count(), 0)
-        self.assertEqual(AutomationCondition.objects.count(), 0)
-        self.assertEqual(AutomationAction.objects.count(), 0)
+        self.assertEqual(
+            (AutomationRule.objects.count(), AutomationCondition.objects.count(), AutomationAction.objects.count()),
+            prima,
+        )
 
     def test_unsupported_actions_are_skipped_and_reported(self):
         package = self._base_package(

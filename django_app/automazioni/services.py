@@ -647,6 +647,40 @@ def _enrich_diario_preposto_payload(payload: Any) -> Any:
     return enriched
 
 
+def _referenti_rentri_email() -> str:
+    """Email dei referenti di Impostazioni RENTRI (Referenti + Email responsabile), letta a ogni invio."""
+    from rentri.models import RentriImpostazioni
+
+    cfg = RentriImpostazioni.get_singleton()
+    email = [str(p.get("email") or "").strip().lower() for p in (cfg.responsabili or []) if isinstance(p, dict)]
+    email.append((cfg.responsabile_email or "").strip().lower())
+    return ", ".join(dict.fromkeys(e for e in email if e))
+
+
+def _enrich_rentri_payload(payload: Any) -> Any:
+    """{referenti_rentri_email} dalle Impostazioni RENTRI; unità e descrizione EER dal record e dal catalogo."""
+    if not isinstance(payload, dict):
+        return payload
+    enriched = dict(payload)
+    try:
+        enriched.setdefault("referenti_rentri_email", _referenti_rentri_email())
+    except Exception:
+        logger.warning("enrich rentri: referenti non letti", exc_info=True)
+    try:
+        from rentri import catalogo
+        from rentri.models import RegistroRifiuti
+
+        if payload.get("id") and enriched.get("unita") in (None, ""):
+            enriched["unita"] = (
+                RegistroRifiuti.objects.filter(pk=payload["id"]).values_list("unita", flat=True).first() or ""
+            )
+        if payload.get("codice") and enriched.get("descrizione_eer") in (None, ""):
+            enriched["descrizione_eer"] = catalogo.confronta(payload["codice"]).get("descrizione") or ""
+    except Exception:
+        logger.debug("enrich rentri: record %s non letto", payload.get("id"), exc_info=True)
+    return enriched
+
+
 def _enrich_rilevazione_incidenti_payload(payload: Any) -> Any:
     """Il trigger SQL porta solo i campi di stato: nominativo e descrizione si leggono dal record.
 
@@ -781,7 +815,7 @@ def _enrich_anomalie_payload(payload: Any) -> Any:
 # Mappa sorgente -> template di path (relativo a SITE_URL) per il link al record nel
 # portale. SOLO sorgenti con una URL di dettaglio per-record affidabile basata sulla PK
 # (`id`) presente nel payload. Le altre sorgenti (anomalie non ha una detail per-record;
-# assenze/anagrafica/rentri/notizie/procedure non hanno una vista di dettaglio stabile)
+# assenze/anagrafica/notizie/procedure non hanno una vista di dettaglio stabile)
 # restano fuori: per loro {object_url} sara' vuoto e nei template il link semplicemente
 # non comparira'. Meglio nessun link che un link rotto.
 # rilevazione_incidenti: il dettaglio prende l'id SharePoint, che con l'archivio locale e'
@@ -792,6 +826,7 @@ _OBJECT_URL_PATH_BY_SOURCE = {
     "assets": "/assets/view/{id}/",
     "diario_preposto": "/diario-preposto/{id}/",
     "rilevazione_incidenti": "/rilevazione-incidenti/{id}/",
+    "rentri": "/rentri/{id}/",
 }
 
 
@@ -825,6 +860,8 @@ def _enrich_payload_for_source(source_code: str | None, payload: Any) -> Any:
         enriched = _enrich_diario_preposto_payload(payload)
     elif normalized_source == "rilevazione_incidenti":
         enriched = _enrich_rilevazione_incidenti_payload(payload)
+    elif normalized_source == "rentri":
+        enriched = _enrich_rentri_payload(payload)
     else:
         enriched = payload
 

@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### RENTRI › mail ai referenti a ogni nuovo carico
+- `automazioni/migrations/0045_rentri_mail_nuovo_carico.py` (nuovo): regola `rentri-carico-email-referenti` attiva (sorgente `rentri`, insert, condizione `tipo = C`) con mail «[RENTRI] Nuovo carico {id_registrazione} - {codice}»; non creata se c'è già una regola RENTRI di inserimento con mail. Prima nessuna mail partiva al carico: esisteva solo il preset nel designer.
+- `automazioni/services.py`: `_enrich_rentri_payload` aggiunge `{referenti_rentri_email}` (Referenti + Email responsabile di Impostazioni RENTRI, letti all'invio), `{unita}`, `{descrizione_eer}`; `{object_url}` → `/rentri/<id>/`. `automazioni/source_registry.py`: i tre campi virtuali nel designer.
+- `automazioni/tests.py`, `automazioni/tests_assenze_flow_merge.py`: i conteggi non danno più per scontato un database senza regole (la 0045 ne crea una).
+- `automazioni/tests_rentri_mail_carico.py` (nuovo), `core/guide_moduli/contenuti/rentri.py` (sezione «Mail a ogni nuovo carico»), `docs/moduli/rentri.md`.
+
 ### Assistente AI: guida dinamica in SMO, Task, Scadenzario e Fornitori, gate nel release guard, golden di routing allargato
 
 - **«Cosa faccio qui?» in altri quattro moduli**: `smo/guida_dinamica.py` (SMO da gestire, Elenco, Scheda MOD.003), `tasks/guida_dinamica.py`, `scadenzario/guida_dinamica.py` (Scadenze generiche, scheda attività, Avvisi, Gestione), `fornitori/guida_dinamica.py` (Anagrafica, Elenco, Scheda fornitore; «Accessi esterni» escluso perché mostra presenze di persone), registrati in `core/guida_dinamica.py::MODULI`, con golden `ai_assistant/eval/golden_guida_{smo,tasks,scadenzario,fornitori}.jsonl` e test `scadenzario/tests_guida_dinamica.py`, `fornitori/tests_guida_dinamica.py`. Stato solo con conteggi e numeri (mai ragione sociale, titoli, nomi). Scheda attività dello Scadenzario: id `sz-rinnova` e `sz-registra` in `scadenza_dettaglio.html` per portare il pulsante al punto giusto. Fornitori risponde anche a «come creo un nuovo fornitore?» (`core/tests_guida_dinamica.py` usa ora un esempio di modulo senza registro).
