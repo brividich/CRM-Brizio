@@ -68,7 +68,9 @@ GUIDA = {
                     "Apri un'esecuzione: vedi per ogni azione l'esito e l'eventuale errore.",
                     "«Ripeti» riapre il test della regola con gli stessi dati, per riprovare dopo aver corretto.",
                 ]),
-                ("p", "I run log più vecchi di 90 giorni si cancellano da soli (dati personali)."),
+                ("p", "I run log più vecchi di 90 giorni si cancellano da soli (dati personali). I giri riusciti o saltati dei "
+                      "lavori pianificati (Automazioni › Flussi) restano 30 giorni; quelli in errore 90. Le due finestre si "
+                      "cambiano in Impostazioni automazioni › «Conservazione log esecuzioni»."),
             ],
         },
         {

@@ -86,6 +86,21 @@ GUIDA = {
             ],
         },
         {
+            "id": "avvisi-asset",
+            "titolo": "Vedere tutti gli avvisi di un asset",
+            "blocchi": [
+                ("passi", [
+                    "Apri la scheda dell'asset, tab «Avvisi».",
+                    "In cima ci sono gli avvisi aperti, sotto «Chiusi negli ultimi 7 giorni».",
+                    "«Apri» porta all'alert del SOC, agli Asset critici o alla scheda lavoro della manutenzione.",
+                ]),
+                ("p", "Fonti: Manutenzione (scadenze aperte già passate), Rete (asset critico spostato, dismesso di nuovo in rete, "
+                      "VLAN o porta diverse dal dichiarato, sparito in orario), SOC (alert sui PC collegati), Sorveglianza (non "
+                      "raggiungibile o attenzione). Rete e SOC li vede solo chi ha accesso al SOC; la Sorveglianza chi apre Asset critici. "
+                      "Gli avvisi di rete delle ultime 24 ore arrivano anche nella mail del mattino «[Monitoraggio IT]» delle 7:15."),
+            ],
+        },
+        {
             "id": "rete",
             "titolo": "Correggere IP, switch e porta di un PC; vedere chi è collegato a uno switch",
             "blocchi": [

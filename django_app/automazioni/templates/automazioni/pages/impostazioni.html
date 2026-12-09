@@ -298,6 +298,18 @@ body.theme-dark .ms-checkbox{color:var(--text)}
                 </span>
               </div>
 
+              <div class="ms-field">
+                <label for="runlog_flussi_days">Giri riusciti dei lavori pianificati</label>
+                <input id="runlog_flussi_days" type="number"
+                       min="{{ runlog_retention_min }}" max="{{ runlog_retention_max }}"
+                       name="runlog_flussi_days" value="{{ runlog_flussi_days }}">
+                <span class="ms-field-help">
+                  Giorni per i giri riusciti o saltati dei flussi pianificati (Automazioni › Flussi), che girano anche
+                  ogni 5-15 minuti: default {{ runlog_flussi_default }}, mai oltre la finestra qui sopra.
+                  I giri in errore restano per la finestra generale.
+                </span>
+              </div>
+
               <div class="ms-form-actions">
                 <button type="submit" class="btn btn-primary">Salva retention</button>
                 <button type="submit" class="btn btn-secondary"
