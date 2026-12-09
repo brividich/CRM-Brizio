@@ -112,9 +112,118 @@ def dati_accessi_it(fornitore) -> dict:
     for a in account:
         a.vpn_30 = vpn.get(a.chiave)
     segnalazioni = [v for v in identita.controlli().get("fornitori", []) if v["riga"].fornitore_id == fornitore.pk]
-    return {"account": account, "contratto": identita.contratto_fornitore(fornitore), "segnalazioni": segnalazioni,
+    dati = {"account": account, "contratto": identita.contratto_fornitore(fornitore), "segnalazioni": segnalazioni,
             "attivi": sum(1 for a in account if a.presente and a.abilitato is not False),
             "domini": fornitore.domini_lista, "software": _software_seguito(fornitore)}
+    dati["controllo"] = controllo_accessi_it(fornitore, dati)
+    return dati
+
+
+#: Domini di posta pubblica: messi tra i domini di una ditta le darebbero gli account di chiunque.
+DOMINI_PUBBLICI = {
+    "gmail.com", "googlemail.com", "outlook.com", "outlook.it", "hotmail.com", "hotmail.it", "live.com", "live.it",
+    "msn.com", "yahoo.com", "yahoo.it", "icloud.com", "me.com", "libero.it", "virgilio.it", "alice.it", "tim.it",
+    "tiscali.it", "fastwebnet.it", "email.it", "inwind.it", "aruba.it", "pec.it", "legalmail.it", "postecert.it",
+}
+#: Contratto in scadenza entro questi giorni: avviso giallo.
+GIORNI_CONTRATTO = 30
+#: Registro identità non letto da più di tanti giorni: la lettura delle 05:50 non gira.
+GIORNI_LETTURA = 2
+
+
+def controllo_accessi_it(fornitore, dati: dict) -> dict:
+    """«È tutto a posto?» per la scheda Accessi IT: semaforo e cosa fare, dai dati già letti.
+
+    Livelli: ``ok`` (verde), ``attenzione`` (giallo), ``problema`` (rosso). Nessuna scrittura.
+    """
+    from datetime import timedelta
+
+    from django.db.models import Max
+
+    from anagrafica.models import Fornitore
+    from security.models import IdentitaAccount as I
+    from security.services.identita import _dominio
+
+    voci: list[dict] = []
+
+    def voce(livello, titolo, testo, cosa_fare=""):
+        voci.append({"livello": livello, "titolo": titolo, "testo": testo, "cosa_fare": cosa_fare})
+
+    domini = dati["domini"]
+    account = dati["account"]
+    # Domini: ci sono, non sono pubblici, non stanno anche su un'altra ditta, trovano account.
+    if not domini:
+        voce("attenzione", "Nessun dominio email",
+             "Senza domini gli account della ditta (ospiti Microsoft 365, utenti VPN con l'email) non si collegano da soli.",
+             "In «Modifica» scrivi i domini della ditta, separati da virgola (es. ditta.it).")
+    pubblici = [d for d in domini if d in DOMINI_PUBBLICI]
+    if pubblici:
+        voce("problema", "Dominio di posta pubblica", f"{', '.join(pubblici)}: tutti gli account con questo dominio "
+             "verrebbero attribuiti alla ditta, anche quelli di altre persone.",
+             "Togli il dominio in «Modifica» e registra l'email dei tecnici nella scheda Tecnici.")
+    if domini:
+        altri: dict[str, list[str]] = {}
+        for f in Fornitore.objects.exclude(pk=fornitore.pk).exclude(domini_email="").only("pk", "ragione_sociale",
+                                                                                         "domini_email"):
+            for d in set(f.domini_lista) & set(domini):
+                altri.setdefault(d, []).append(f.ragione_sociale)
+        for d, nomi in sorted(altri.items()):
+            voce("problema", f"Dominio {d} anche su un'altra ditta", f"È scritto anche su {', '.join(sorted(nomi))}: "
+                 "gli account con questo dominio restano «Più titolari possibili» e non vanno a nessuna delle due.",
+                 "Tienilo su una sola ditta (in «Modifica»).")
+        per_dominio = {d: 0 for d in domini}
+        for a in account:
+            for valore in (a.chiave, a.nome):
+                d = _dominio(valore)
+                if d in per_dominio:
+                    per_dominio[d] += 1
+                    break
+        vuoti = [d for d, n in per_dominio.items() if not n and d not in pubblici and d not in altri]
+        if vuoti:
+            voce("attenzione", "Domini senza account", f"Nessun account con {', '.join(vuoti)}: il dominio è scritto "
+                 "male, oppure la ditta entra con account locali o senza email.",
+                 "Controlla l'ortografia; gli account senza email si abbinano a mano nel Registro identità.")
+        conflitti = sum(1 for c in I.objects.filter(stato=I.STATO_CONFLITTO).only("candidati")
+                        if any(x.get("fornitore_id") == fornitore.pk for x in (c.candidati or [])))
+        if conflitti:
+            voce("attenzione", "Account con più titolari possibili", f"{conflitti} account potrebbero essere della "
+                 "ditta ma corrispondono anche ad altri.", "Sceglili nel Registro identità.")
+    proposti = sum(1 for a in account if a.stato == I.STATO_PROPOSTO)
+    if proposti:
+        voce("attenzione", "Account da confermare", f"{proposti} account sono stati proposti dal nome dell'azienda, "
+             "non dal dominio: finché non li confermi non contano per gli alert.", "Confermali nel Registro identità.")
+
+    # Contratto: gli account attivi senza un contratto valido aprono alert nel SOC.
+    contratto, attivi = dati["contratto"], dati["attivi"]
+    oggi = timezone.localdate()
+    if contratto["stato"] == "valido":
+        if contratto["scadenza"] and contratto["scadenza"] <= oggi + timedelta(days=GIORNI_CONTRATTO):
+            voce("attenzione", "Contratto in scadenza", f"Scade il {contratto['scadenza']:%d/%m/%Y}: dopo, ogni accesso "
+                 "degli account della ditta apre un alert.", "Carica il rinnovo in «Documenti» (tipo Contratto).")
+    elif attivi:
+        voce("problema", "Account attivi senza contratto valido",
+             f"{attivi} account attiv{'o' if attivi == 1 else 'i'} e il contratto è "
+             f"{'scaduto' if contratto['stato'] == 'scaduto' else 'assente'}: ogni accesso apre un alert nel SOC.",
+             "Carica il contratto in «Documenti» o disabilita gli account che non servono.")
+    if dati["segnalazioni"]:
+        voce("problema", "Alert aperti", f"{len(dati['segnalazioni'])} segnalazioni del Registro identità su questa "
+             "ditta (elencate qui sopra).", "Gestiscile nel SOC › Registro identità.")
+    # VPN abilitate e non usate: un accesso in più da tenere aperto senza motivo.
+    ferme = [a.chiave for a in account if a.tipo == I.TIPO_VPN and a.presente and a.abilitato is not False
+             and not getattr(a, "vpn_30", None)]
+    if ferme:
+        voce("attenzione", "VPN abilitate ma ferme", f"Nessun accesso negli ultimi 30 giorni: {', '.join(ferme[:8])}"
+             f"{' e altri' if len(ferme) > 8 else ''}.", "Se la ditta non lavora più da remoto, disabilitale.")
+    # La lettura notturna del Registro identità gira?
+    ultima = I.objects.aggregate(u=Max("visto_il"))["u"]
+    if ultima is None or ultima < timezone.now() - timedelta(days=GIORNI_LETTURA):
+        voce("attenzione", "Registro identità non aggiornato",
+             f"Ultima lettura degli account: {timezone.localtime(ultima):%d/%m/%Y %H:%M}." if ultima
+             else "Il Registro identità non ha ancora letto nessun account.",
+             "Controlla la pianificazione della lettura delle 05:50 nella Centrale di comando.")
+    livello = "problema" if any(v["livello"] == "problema" for v in voci) else (
+        "attenzione" if voci else "ok")
+    return {"livello": livello, "voci": voci, "ultima_lettura": ultima}
 
 
 SOFTWARE_MOSTRATI = 30

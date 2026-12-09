@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anagrafica › controllo prima di caricare gli attestati · Fornitori › controllo degli accessi IT
+- `anagrafica/services/attestati_cartella.py`, `views_attestati_cartella.py`, `pages/formazione_attestati_cartella_lotto.html`, `components/_attestati_cartella_stili.html`: riquadro «Controllo prima di caricare» (cosa farà «Carica» e righe con avviso: corso archiviato, data nel futuro, stesso file due volte, due file per lo stesso completamento, persona sotto i 15 anni, data dopo la cessazione, a meno di 180 giorni da un completamento già registrato). «Carica» carica solo le righe senza avvisi; le altre passano in «Da completare» con il motivo (n.69).
+- `fornitori/collegamenti.py`, `components/sezione_accessi_it.html`, `pages/fornitore_detail.html`: in cima alla scheda «Accessi IT» il «Controllo degli accessi IT» con semaforo e cosa fare (domini mancanti, pubblici, doppi o senza account; account da confermare o in conflitto; account attivi senza contratto o contratto in scadenza; alert; VPN ferme; Registro identità non aggiornato) (n.72).
+- Guida Formazione, `fornitori/guida.py`, Centro guide `anagrafica` e `fornitori`, `docs/moduli/anagrafica.md`, `docs/moduli/fornitori.md`; test `tests_attestati_cartella.py`, `fornitori/test_accessi_it_controllo.py`.
+
 ### Anagrafica › ricerca corsi e competenze più precisa
 - `anagrafica/ricerca_fonti.py`: in «Cerca o vai a…» (Ctrl+K) i corsi e le competenze escono per pertinenza (codice uguale, titolo/nome, poi descrizione, programma, piano): prima si prendevano 50 risultati a caso e si ordinavano per titolo, e «sicurezza» poteva mostrare solo corsi che la citano nel programma. Edizioni: le più recenti fra tutte quelle trovate. «Chiesta da N mansioni» conta tutte le mansioni della competenza. Il permesso della vista si calcola una volta per richiesta per tutte le fonti (n.63/n.73).
 - `anagrafica/services/formazione_catalogo.py`, `views/formazione.py`, `partials/_formazione_corsi_risultati.html`: elenco corsi ordinato per pertinenza quando si cerca (anche nell'export); se la frase non trova niente, le parole in qualsiasi ordine, con l'avviso sopra i risultati.

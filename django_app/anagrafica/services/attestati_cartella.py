@@ -771,6 +771,146 @@ def carica_blocco(lotto, user, tempo: float = TEMPO_BLOCCO) -> bool:
     return False
 
 
+# ── Controllo prima di caricare ──────────────────────────────────────────────
+
+#: Distanza sotto la quale un completamento nuovo accanto a uno già registrato nello stesso corso
+#: è probabilmente lo stesso corso con la data sbagliata (sopra è un rinnovo vero).
+VICINO_GIORNI = 180
+
+#: chiave → (titolo, cosa vuol dire, cosa fare, vale anche sulle righe confermate a mano)
+CONTROLLI_PRIMA = {
+    "corso_archiviato": (
+        "Corso archiviato o disattivato",
+        "Il completamento finirebbe in un corso che non si usa più (per esempio accorpato in Corsi doppi).",
+        "Scegli il corso giusto nella riga o correggi la regola della sottocartella.", True),
+    "data_futura": (
+        "Data nel futuro",
+        "Un corso non può essere fatto in una data che deve ancora venire: di solito è letta male dal file.",
+        "Correggi la data nella riga.", True),
+    "stesso_file": (
+        "Lo stesso file due volte",
+        "Lo stesso documento (stessa impronta) sta in più cartelle: si caricherebbe due volte.",
+        "Tieni una riga sola: escludi le altre («Tipo» diverso da Attestato).", True),
+    "stesso_completamento": (
+        "Due file per lo stesso completamento",
+        "Due righe danno la stessa persona, lo stesso corso e la stessa data: il secondo file non avrebbe dove andare.",
+        "Tieni il file giusto ed escludi l'altro, o correggi la data di uno dei due.", True),
+    "troppo_giovane": (
+        "Persona troppo giovane alla data del corso",
+        "Alla data del corso la persona aveva meno di 15 anni: il file è della persona sbagliata (omonimo) o la "
+        "data è sbagliata.",
+        "Correggi la persona o la data; se è giusto, salva la riga così per confermarla.", False),
+    "dopo_cessazione": (
+        "Data dopo la cessazione",
+        "La data del corso viene dopo la fine del rapporto: persona o data sbagliata.",
+        "Correggi la persona o la data; se è giusto, salva la riga così per confermarla.", False),
+    "vicino_a_esistente": (
+        "Accanto a un completamento già registrato",
+        f"Si creerebbe un secondo completamento dello stesso corso a meno di {VICINO_GIORNI} giorni da uno che c'è "
+        "già: di solito è lo stesso corso con la data letta male (un rinnovo vero è più lontano).",
+        "Metti la data del completamento che c'è già (la riga si collegherà a quello) o salva la riga così se sono "
+        "due corsi diversi.", False),
+}
+
+
+def controllo_prima_di_caricare(lotto) -> dict:
+    """Cosa farà «Carica» e quali righe pronte hanno un avviso, senza scrivere niente.
+
+    Le righe con avviso non si caricano: «Carica» le passa in «Da completare» con il motivo.
+    Gli avvisi «soft» (età, cessazione, vicino a un completamento) non valgono sulle righe già
+    confermate a mano; gli altri valgono sempre.
+    """
+    from collections import Counter, defaultdict
+
+    from anagrafica.models import (
+        AttestatiCartellaRiga as R,
+        DipendenteAnagraficaAziendale,
+        DipendenteAnagraficaCivile,
+    )
+    from anagrafica.models_formazione import TrainingEmployeeRecord
+
+    from .formazione_integrita import ETA_MINIMA_CORSO, _eta_al
+
+    oggi = timezone.localdate()
+    righe = list(lotto.righe.filter(esito__in=R.ESITI_DA_CARICARE).select_related("corso").order_by("pk"))
+    persone = {r.legacy_anagrafica_id for r in righe if r.legacy_anagrafica_id}
+    nascite = dict(DipendenteAnagraficaCivile.objects.filter(legacy_anagrafica_id__in=list(persone),
+                                                             data_nascita__isnull=False)
+                   .values_list("legacy_anagrafica_id", "data_nascita")) if persone else {}
+    cessazioni = dict(DipendenteAnagraficaAziendale.objects.filter(legacy_anagrafica_id__in=list(persone),
+                                                                   data_cessazione__isnull=False)
+                      .values_list("legacy_anagrafica_id", "data_cessazione")) if persone else {}
+    esistenti: dict[tuple, list] = defaultdict(list)
+    crea = [r for r in righe if r.esito == R.CREA]
+    if crea:
+        for lid, corso_id, d in (TrainingEmployeeRecord.objects
+                                 .filter(legacy_anagrafica_id__in={r.legacy_anagrafica_id for r in crea},
+                                         corso_id__in={r.corso_id for r in crea})
+                                 .values_list("legacy_anagrafica_id", "corso_id", "data_completamento")):
+            if d:
+                esistenti[(lid, corso_id)].append(d)
+    per_sha = Counter(r.sha256 for r in righe if r.sha256)
+    per_completamento = Counter((r.legacy_anagrafica_id, r.corso_id, r.data_completamento) for r in crea)
+
+    avvisi: dict[int, list[str]] = defaultdict(list)
+    for r in righe:
+        trovati = []
+        if r.corso_id and (r.corso.stato == "ARCHIVIATO" or not r.corso.is_active):
+            trovati.append("corso_archiviato")
+        if r.data_completamento and r.data_completamento > oggi:
+            trovati.append("data_futura")
+        if r.sha256 and per_sha[r.sha256] > 1:
+            trovati.append("stesso_file")
+        if r.esito == R.CREA and per_completamento[(r.legacy_anagrafica_id, r.corso_id, r.data_completamento)] > 1:
+            trovati.append("stesso_completamento")
+        if not r.modificata_a_mano and r.data_completamento:
+            nascita = nascite.get(r.legacy_anagrafica_id)
+            if nascita and _eta_al(nascita, r.data_completamento) < ETA_MINIMA_CORSO:
+                trovati.append("troppo_giovane")
+            fine = cessazioni.get(r.legacy_anagrafica_id)
+            if fine and r.data_completamento > fine:
+                trovati.append("dopo_cessazione")
+            if r.esito == R.CREA:
+                distanze = [abs((d - r.data_completamento).days) for d in esistenti.get((r.legacy_anagrafica_id,
+                                                                                         r.corso_id), [])]
+                if any(TOLLERANZA_GIORNI < x < VICINO_GIORNI for x in distanze):
+                    trovati.append("vicino_a_esistente")
+        if trovati:
+            avvisi[r.pk] = trovati
+
+    controlli = []
+    for chiave, (titolo, testo, cosa_fare, _sempre) in CONTROLLI_PRIMA.items():
+        suoi = [r for r in righe if chiave in avvisi.get(r.pk, [])]
+        if suoi:
+            controlli.append({"chiave": chiave, "titolo": titolo, "testo": testo, "cosa_fare": cosa_fare,
+                              "n": len(suoi), "righe": suoi[:30]})
+    pronte = [r for r in righe if r.pk not in avvisi]
+    return {
+        "totale": len(righe), "con_avviso": len(avvisi), "pronte": len(pronte),
+        "crea": sum(1 for r in pronte if r.esito == R.CREA),
+        "collega": sum(1 for r in pronte if r.esito == R.COLLEGA),
+        "persone": len({r.legacy_anagrafica_id for r in pronte}),
+        "corsi": len({r.corso_id for r in pronte}),
+        "controlli": controlli, "avvisi": dict(avvisi),
+    }
+
+
+def metti_da_parte_con_avviso(lotto) -> int:
+    """Passa in «Da completare» le righe pronte che hanno un avviso, con il motivo nella nota.
+    Lo chiama «Carica» prima di partire: così si caricano solo le righe controllate."""
+    from anagrafica.models import AttestatiCartellaRiga as R
+
+    esito = controllo_prima_di_caricare(lotto)
+    n = 0
+    for pk, chiavi in esito["avvisi"].items():
+        motivi = "; ".join(CONTROLLI_PRIMA[k][0].lower() for k in chiavi)
+        cosa = CONTROLLI_PRIMA[chiavi[0]][2]
+        R.objects.filter(pk=pk, esito__in=R.ESITI_DA_CARICARE).update(
+            esito=R.INCERTO, nota=f"Controllo prima di caricare: {motivi}. {cosa}"[:300])
+        n += 1
+    return n
+
+
 # ── Riepiloghi per la pagina ─────────────────────────────────────────────────
 
 def riepilogo(lotto) -> dict:
