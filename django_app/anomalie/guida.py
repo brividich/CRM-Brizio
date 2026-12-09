@@ -280,7 +280,8 @@ SEZIONI: list[dict] = [
         "titolo": "Gestione anomalie: trovare l'OP e l'anomalia",
         "blocchi": [
             ("p", "La pagina ha tre colonne: ordini di produzione, anomalie dell'OP scelto, dettaglio dell'anomalia. "
-                  "Da telefono le tre colonne diventano le schede Ordini, Anomalie e Dettaglio in basso."),
+                  "Da telefono e da tablet in verticale (schermo sotto i 1024 px) le tre colonne diventano le schede Ordini, Anomalie e Dettaglio in basso; "
+                  "le tabelle diventano schede (la Tabella degli OP si ordina con «Ordina per»), «Pezzi» mostra un riquadro per S/N e «Per fase» scorre di lato."),
             ("ul", [
                 "Ordini: i filtri «Con aperte» (quello di partenza: gli OP con anomalie ancora aperte), «In carico a me» "
                 "e «Tutti» (anche gli OP con sole anomalie chiuse), con i conteggi. «In carico a me» guarda ogni "
@@ -455,7 +456,8 @@ SEZIONI: list[dict] = [
                 "finestra «Nuova SMO» già compilata con P/N, OP e il testo dell'anomalia come motivazione: scegli cosa va "
                 "modificato, cosa cambiare, chi esegue, la priorità (con la scadenza proposta), il metodo di controllo e, "
                 "se vale per altre anomalie aperte dello stesso OP, spuntale in «Vale anche per» («Tutte le aperte dell'OP» le "
-                "prende tutte). Se sull'OP c'è già una SMO aperta per la stessa modifica, «SMO già aperte su questo OP» › "
+                "prende tutte; con più di 6 anomalie l'elenco si apre con «Scegli una per una», e accanto c'è sempre per "
+                "quante anomalie vale la SMO). Se sull'OP c'è già una SMO aperta per la stessa modifica, «SMO già aperte su questo OP» › "
                 "«Collega» aggiunge l'anomalia a quella invece di crearne un'altra. «Salva in bozza» la lascia "
                 "da firmare; «Crea e firma» apre la scheda SMO per la firma con il tuo timbro, che la manda all'esecutore. "
                 "Il pulsante è attivo solo per chi ricopre un ruolo della casella Redattore (Impostazioni SMO).",

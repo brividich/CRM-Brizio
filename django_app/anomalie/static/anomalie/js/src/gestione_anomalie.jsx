@@ -1281,13 +1281,15 @@
       const [confirmDelete, setConfirmDelete] = useState(null);
 
       // ── Mobile / tablet ──
-      const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
-      const [isTablet, setIsTablet] = useState(window.innerWidth >= 768 && window.innerWidth < 1180);
+      // Sotto i 1024 px (telefono e tablet in verticale) tre colonne lasciano il dettaglio troppo stretto: vista a schede.
+      const LARGH_SCHEDE = 1024, LARGH_TABLET = 1280;
+      const [isMobile, setIsMobile] = useState(window.innerWidth < LARGH_SCHEDE);
+      const [isTablet, setIsTablet] = useState(window.innerWidth >= LARGH_SCHEDE && window.innerWidth < LARGH_TABLET);
       const [mobilePanel, setMobilePanel] = useState("ordini"); // "ordini" | "serie" | "dettaglio"
       useEffect(() => {
         const onResize = () => {
-          setIsMobile(window.innerWidth < 768);
-          setIsTablet(window.innerWidth >= 768 && window.innerWidth < 1180);
+          setIsMobile(window.innerWidth < LARGH_SCHEDE);
+          setIsTablet(window.innerWidth >= LARGH_SCHEDE && window.innerWidth < LARGH_TABLET);
         };
         window.addEventListener("resize", onResize);
         return () => window.removeEventListener("resize", onResize);
@@ -2627,17 +2629,17 @@
         if (raggruppa === "tabella") {
           const righe = [...lista].sort((x, y) => (giorniDa(y.modified) ?? -1) - (giorniDa(x.modified) ?? -1));
           return (
-            <div className="ga-tabwrap"><table className="ga-tab ga-tab--compatta">
+            <div className="ga-tabwrap"><table className="ga-tab ga-tab--compatta ga-tab--anomalie">
               <thead><tr><th>Codice</th><th>S/N</th><th>Anomalia</th><th>Stato</th><th>In carico a</th><th className="r">Ferma da</th></tr></thead>
               <tbody>{righe.map((a) => {
                 const st = statoAnomalia(a);
                 return (
                   <tr key={a.item_id} className={a.item_id === sn.item_id ? "is-sel" : ""} onClick={() => selectSn(a)}>
-                    <td className="ga-kcard__cod">{codiceAnomalia(a.local_id)}</td><td>{a.sn}</td><td className="ga-tab__txt">{a.testo || a.desc || "—"}</td>
-                    <td><span className={`ga-pill ga-pill--${st.variant}`}>{st.text}</span>
+                    <td className="ga-kcard__cod">{codiceAnomalia(a.local_id)}</td><td data-l="S/N">{a.sn}</td><td className="ga-tab__txt ga-tab__lungo">{a.testo || a.desc || "—"}</td>
+                    <td className="ga-tab__stato"><span className={`ga-pill ga-pill--${st.variant}`}>{st.text}</span>
                       {a.avanzamento_qualita && !a.chiudere && <div className="ga-hint">Qualità · {a.avanzamento_qualita}</div>}</td>
-                    <td className="ga-tab__txt ga-tab__txt--stretto">{a.in_carico_a_me ? <b>Tu</b> : inCaricoTesto(a)}</td>
-                    <td className="r">{a.chiudere ? "—" : `${giorniDa(a.modified) ?? "—"} gg`}</td>
+                    <td className="ga-tab__txt ga-tab__txt--stretto" data-l="In carico a">{a.in_carico_a_me ? <b>Tu</b> : inCaricoTesto(a)}</td>
+                    <td className="r" data-l="Ferma da">{a.chiudere ? "—" : `${giorniDa(a.modified) ?? "—"} gg`}</td>
                   </tr>
                 );
               })}</tbody>
@@ -2648,6 +2650,27 @@
           const tipi = [...new Set(lista.map((a) => a.tipo_difetto || "Senza tipo"))];
           const seriali = [...new Set(lista.map((a) => a.sn || "—"))].sort();
           const classe = (a) => (a.chiudere ? "ok" : isDaDecidere(a) ? "dec" : "corso");
+          const pezzo = (a) => (
+            <button type="button" key={a.item_id} className={`ga-pezzo ga-pezzo--${classe(a)}${a.item_id === sn.item_id ? " is-sel" : ""}`}
+              title={a.testo || a.desc || ""} onClick={() => selectSn(a)}>{codiceAnomalia(a.local_id)}</button>
+          );
+          if (isMobile) {
+            // Da telefono: un riquadro per S/N, i tipi di difetto uno sotto l'altro, i codici vanno a capo.
+            return (
+              <div className="ga-pezzi-m">{seriali.map((s2) => (
+                <div key={s2} className="ga-pezzi-m__sn">
+                  <div className="ga-kcard__cod ga-pezzi__sn">{s2}</div>
+                  {tipi.map((t) => {
+                    const qui = lista.filter((a) => (a.sn || "—") === s2 && (a.tipo_difetto || "Senza tipo") === t);
+                    return qui.length ? (
+                      <div key={t} className="ga-pezzi-m__tipo"><span className="ga-pezzi__h">{t} · {qui.length}</span>
+                        <div className="ga-pezzi-m__codici">{qui.map(pezzo)}</div></div>
+                    ) : null;
+                  })}
+                </div>
+              ))}</div>
+            );
+          }
           return (
             <div className="ga-tabwrap"><div className="ga-pezzi" style={{ gridTemplateColumns: `120px repeat(${tipi.length}, minmax(110px, 1fr))` }}>
               <span className="ga-pezzi__h">S/N</span>{tipi.map((t) => <span key={t} className="ga-pezzi__h">{t}</span>)}
@@ -2658,10 +2681,7 @@
                     const qui = lista.filter((a) => (a.sn || "—") === s2 && (a.tipo_difetto || "Senza tipo") === t);
                     return (
                       <span key={t} className="ga-pezzi__cella">
-                        {qui.length ? qui.map((a) => (
-                          <button type="button" key={a.item_id} className={`ga-pezzo ga-pezzo--${classe(a)}${a.item_id === sn.item_id ? " is-sel" : ""}`}
-                            title={a.testo || a.desc || ""} onClick={() => selectSn(a)}>{codiceAnomalia(a.local_id)}</button>
-                        )) : <span className="ga-hint">—</span>}
+                        {qui.length ? qui.map(pezzo) : <span className="ga-hint">—</span>}
                       </span>
                     );
                   })}
@@ -2728,18 +2748,29 @@
             <th className={r ? "r" : ""}><button type="button" className="ga-tab__sort" onClick={() => setOrdineTab((p) => ({ k, desc: p.k === k ? !p.desc : true }))}>
               {l}{ordineTab.k === k ? (ordineTab.desc ? " ↓" : " ↑") : ""}</button></th>
           );
+          const ORDINA = [["ferma", "Ferma da"], ["dec", "Da decidere"], ["tue", "Tue"], ["corso", "In corso"], ["chiuse", "Chiuse"], ["op", "OP"], ["pn", "P/N"], ["capo", "Capocommessa"], ["car", "CAR"]];
           return (
-            <div className="ga-tabwrap"><table className="ga-tab">
+            <div className="ga-tabwrap">
+              {isMobile && (
+                <div className="ga-ordina">
+                  <label><span>Ordina per</span>
+                    <select className="ga-input" value={ordineTab.k} onChange={(e) => setOrdineTab((p) => ({ ...p, k: e.target.value }))}>
+                      {ORDINA.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                    </select></label>
+                  <button type="button" className="ga-chip-opt" onClick={() => setOrdineTab((p) => ({ ...p, desc: !p.desc }))}>{ordineTab.desc ? "↓ Decrescente" : "↑ Crescente"}</button>
+                </div>
+              )}
+              <table className="ga-tab ga-tab--op">
               <thead><tr>{th("op", "OP")}{th("pn", "P/N")}{th("capo", "Capocommessa")}{th("car", "CAR")}{th("dec", "Da decidere", 1)}{th("corso", "In corso", 1)}{th("chiuse", "Chiuse", 1)}{th("tue", "Tue", 1)}{th("ferma", "Ferma da", 1)}</tr></thead>
               <tbody>{lista.map((o) => {
                 const { sel, daDec, inCorso } = rigaOp(o);
                 return (
                   <tr key={opKey(o)} className={sel ? "is-sel" : ""} onClick={() => { selectOp(o); setVistaOp("elenco"); }} title="Apri l'OP">
-                    <td><b>{o.id}</b></td><td>{o.pn}</td><td>{o.capo}</td><td>{o.car}</td>
-                    <td className="r">{daDec ? <span className="ga-cnt ga-cnt--dec">{daDec}</span> : "—"}</td>
-                    <td className="r">{inCorso || "—"}</td><td className="r">{(Number(o.anomalie_count || 0) - apertiDi(o)) || "—"}</td>
-                    <td className="r">{o.anomalie_in_carico_count || "—"}</td>
-                    <td className="r">{o.anomalie_in_carico_count && o.ferma_da_giorni != null ? `${o.ferma_da_giorni} gg` : "—"}</td>
+                    <td className="ga-tab__op"><b>{o.id}</b></td><td className="ga-tab__pn">{o.pn}</td><td data-l="Capocommessa">{o.capo}</td><td data-l="CAR">{o.car}</td>
+                    <td className="r" data-l="Da decidere">{daDec ? <span className="ga-cnt ga-cnt--dec">{daDec}</span> : "—"}</td>
+                    <td className="r" data-l="In corso">{inCorso || "—"}</td><td className="r" data-l="Chiuse">{(Number(o.anomalie_count || 0) - apertiDi(o)) || "—"}</td>
+                    <td className="r" data-l="Tue">{o.anomalie_in_carico_count || "—"}</td>
+                    <td className="r" data-l="Ferma da">{o.anomalie_in_carico_count && o.ferma_da_giorni != null ? `${o.ferma_da_giorni} gg` : "—"}</td>
                   </tr>
                 );
               })}</tbody>
@@ -2897,7 +2928,7 @@
                         <b>Capocommessa</b> {op.capo || "—"}{op.capo_affidato ? ` · al posto di ${op.capo_di_serie}` : ""}
                         {anomalie.some((a) => a.puo_cambiare_capo_op) && (
                           <button type="button" className="ga-link" title="Cambia il capocommessa di tutto l'OP (o solo di alcune anomalie)"
-                            onClick={() => apriCambiaCapo(sn.local_id && !sn.chiudere ? [sn.local_id] : [])}> Cambia</button>
+                            onClick={() => apriCambiaCapo(sn.local_id && !sn.chiudere ? [sn.local_id] : [])} style={{ marginLeft: 8 }}>Cambia</button>
                         )}
                       </span>
                       <span><b>CAR</b> {op.car || "—"}</span>
@@ -3563,7 +3594,7 @@
           {/* Nuova SMO dall'anomalia */}
           {smoModal && (
             <div className="ga-modal" role="dialog" aria-modal="true" aria-labelledby="ga-smo-t">
-              <div className="ga-modal__box" style={{ maxWidth: 760 }}>
+              <div className="ga-modal__box ga-modal__box--smo">
                 {smoModal.loading || !smoModal.dati ? <div className="ga-hint">Caricamento…</div> : (() => {
                   const m = smoModal, d = m.dati, set = (campi) => setSmoModal({ ...m, ...campi, err: "" });
                   const tip = (k) => m.tipologie.includes(k);
@@ -3571,6 +3602,7 @@
                     <>
                       <div className="ga-modal__title" id="ga-smo-t">Nuova SMO da {d.anomalia.codice}{d.anomalia.seriale ? ` · S/N ${d.anomalia.seriale}` : ""}</div>
                       <div className="ga-hint">P/N <b>{d.pn}</b>{d.esponente ? ` · ESP ${d.esponente}` : ""}{d.denominazione ? ` · ${d.denominazione}` : ""} · OP <b>{d.op}</b>. Motivazione: il testo {m.anche.length ? "delle anomalie" : "dell'anomalia"}.</div>
+                      <div className="ga-smo-body">
                       {(d.smo_aperte_op || []).length > 0 && (
                         <div className="ga-att ga-att--dec">
                           <div className="ga-att__head"><span className="ga-card__sub">SMO già aperte su questo OP</span><span className="ga-hint">se la modifica è la stessa, collega l'anomalia invece di crearne un'altra</span></div>
@@ -3631,21 +3663,41 @@
                       </div>
                       <label className="ga-field"><span>Metodo di controllo</span>
                         <input className="ga-input" value={m.metodo_controllo} disabled={m.busy} placeholder="Es. CMM sulla quota sui primi 3 pezzi dopo la modifica" onChange={(e) => set({ metodo_controllo: e.target.value })} /></label>
-                      {d.altre.length > 0 && (
-                        <div>
-                          <FieldLabel>Vale anche per le altre anomalie aperte dell'OP</FieldLabel>
-                          <div className="ga-flags">
-                            <button type="button" className={`ga-chip-opt${m.anche.length === d.altre.length ? " is-on" : ""}`} disabled={m.busy}
-                              onClick={() => set({ anche: m.anche.length === d.altre.length ? [] : d.altre.map((a) => a.id) })}>
-                              {m.anche.length === d.altre.length ? "✓ " : ""}Tutte le aperte dell'OP ({d.altre.length + 1})</button>
-                            {d.altre.map((a) => (
-                              <FlagToggle key={a.id} label={`${a.codice}${a.seriale ? ` · S/N ${a.seriale}` : ""}`} hint={a.descrizione} disabled={m.busy}
-                                checked={m.anche.includes(a.id)} onChange={() => set({ anche: m.anche.includes(a.id) ? m.anche.filter((x) => x !== a.id) : [...m.anche, a.id] })} />
-                            ))}
+                      {d.altre.length > 0 && (() => {
+                        const tutte = m.anche.length === d.altre.length;
+                        const aperto = m.scegli || d.altre.length <= 6;
+                        const toggle = (id) => set({ anche: m.anche.includes(id) ? m.anche.filter((x) => x !== id) : [...m.anche, id] });
+                        return (
+                          <div>
+                            <FieldLabel>Vale anche per le altre anomalie aperte dell'OP</FieldLabel>
+                            <div className="ga-flags">
+                              <button type="button" className={`ga-chip-opt${tutte ? " is-on" : ""}`} disabled={m.busy}
+                                onClick={() => set({ anche: tutte ? [] : d.altre.map((a) => a.id) })}>
+                                {tutte ? "✓ " : ""}Tutte le aperte dell'OP ({d.altre.length + 1})</button>
+                              {d.altre.length > 6 && (
+                                <button type="button" className="ga-chip-opt" disabled={m.busy} onClick={() => set({ scegli: !m.scegli })}>
+                                  {m.scegli ? "Chiudi l'elenco" : "Scegli una per una"}</button>
+                              )}
+                              <span className="ga-hint ga-smo-conta">{m.anche.length
+                                ? `La SMO vale per ${m.anche.length + 1} anomalie: ${d.anomalia.codice} e altre ${m.anche.length}`
+                                : `La SMO vale solo per ${d.anomalia.codice}`}</span>
+                            </div>
+                            {aperto && (
+                              <div className="ga-smo-altre">
+                                {d.altre.map((a) => (
+                                  <label key={a.id} className={`ga-smo-altra${m.anche.includes(a.id) ? " is-on" : ""}`}>
+                                    <input type="checkbox" checked={m.anche.includes(a.id)} disabled={m.busy} onChange={() => toggle(a.id)} />
+                                    <b>{a.codice}</b>{a.seriale ? <span className="ga-hint">S/N {a.seriale}</span> : null}
+                                    <span className="ga-smo-altra__d" title={a.descrizione}>{a.descrizione}</span>
+                                  </label>
+                                ))}
+                              </div>
+                            )}
                           </div>
-                        </div>
-                      )}
+                        );
+                      })()}
                       <div className="ga-hint">La SMO nasce in bozza; «Crea e firma» apre la scheda SMO per la firma con il tuo timbro, che la manda all'esecutore. Quando il CQU la chiude conforme, ti arriva l'avviso per chiudere l'anomalia.</div>
+                      </div>
                       {m.err && <div className="ga-note ga-note--warn">{m.err}</div>}
                       <div className="ga-modal__acts">
                         <button type="button" className="ga-btn ga-btn--ghost-dark" disabled={m.busy} onClick={() => setSmoModal(null)}>Annulla</button>
