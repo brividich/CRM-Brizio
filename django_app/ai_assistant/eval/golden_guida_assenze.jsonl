@@ -1,0 +1,6 @@
+{"tipo": "pagina", "modulo": "assenze", "rotta": "assenze_gestione", "scenario": "richiesta_ferma", "pulsante": "Sollecita", "azione": "ancora"}
+{"tipo": "comando", "modulo": "assenze", "q": "come chiedo un giorno di ferie?", "pulsante": "Nuova richiesta", "url_name": "assenze_richiesta"}
+{"tipo": "comando", "modulo": "assenze", "q": "come modifico una richiesta di ferie già inviata?", "pulsante": "Modifica", "url_name": "assenze_gestione"}
+{"tipo": "comando", "modulo": "assenze", "q": "come approvo le ferie dei miei dipendenti?", "pulsante": "Approva", "url_name": "assenze_car_dashboard"}
+{"tipo": "spiega", "modulo": "assenze", "q": "cosa vuol dire In programma nelle mie richieste di assenza?", "termine": "In programma"}
+{"tipo": "spiega", "modulo": "assenze", "q": "a cosa serve Sollecita nelle assenze?", "termine": "Sollecita"}

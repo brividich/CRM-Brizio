@@ -75,7 +75,7 @@ th.num .sv-q>div{left:auto;right:-12px}
 </div>
 
 {% if da_fare or prossimo %}
-<section class="panel sv-fare">
+<section class="panel sv-fare" id="sv-fare">
   <div class="panel-head"><div><h2>Da fare adesso</h2></div><div class="spacer"></div>
     {% if passi and prossimo %}<div class="sv-avanz" title="Passi della messa a punto già fatti"><span>Messa a punto {{ passi_fatti }} di {{ passi|length }}</span><b><i style="width:{{ passi_pct }}%"></i></b></div>{% endif %}</div>
   <ul class="sv-lista">

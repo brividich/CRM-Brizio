@@ -442,6 +442,17 @@ def _moduli_senza_dati_rows(counter: dict[str, int]) -> list[dict]:
     return righe
 
 
+def _pagine_guida() -> list:
+    """Pagine su cui la guida «Cosa faccio qui?» non è bastata (solo conteggi dall'audit)."""
+    try:
+        from ai_assistant import faq_suggerite
+
+        return faq_suggerite.pagine_da_migliorare()
+    except Exception:
+        logger.warning("Gestione AI: pagine della guida da migliorare non calcolate", exc_info=True)
+        return []
+
+
 def _faq_gruppi() -> list:
     try:
         from ai_assistant.faq_suggerite import gruppi_da_rivedere
@@ -556,6 +567,20 @@ def ai_settings(request: HttpRequest):
                 numero = faq_suggerite.scarta(ids)
                 messages.success(request, f"Gruppo scartato ({numero} feedback chiusi).")
                 _helpers._audit_safe(request, "ai_faq_scartata", "ai_assistant", {"feedback": numero})
+            return redirect(redirect_url)
+        elif action == "faq_bozza_pagina":
+            # Dalla guida di pagina («Cosa faccio qui?») a una bozza di FAQ spenta, da completare a mano.
+            from ai_assistant import faq_suggerite
+            from ai_assistant.views import _can_manage_knowledge
+
+            redirect_url = f"{reverse('admin_portale:ai_settings')}?tab=suggerimenti"
+            if not _can_manage_knowledge(request):
+                messages.error(request, "Serve il permesso «Assistente AI - Gestione knowledge base».")
+                return redirect(redirect_url)
+            bozza, esito = faq_suggerite.bozza_da_pagina(request, request.POST.get("rotta") or "")
+            (messages.success if bozza else messages.warning)(request, esito)
+            _helpers._audit_safe(request, "ai_faq_bozza_pagina", "ai_assistant",
+                        {"rotta": (request.POST.get("rotta") or "")[:120], "bozza_id": getattr(bozza, "pk", None)})
             return redirect(redirect_url)
         elif action == "purge_ai_conversations":
             # Storico chat: l'admin non legge i contenuti, può solo svuotarlo per tutti.
@@ -721,6 +746,7 @@ def ai_settings(request: HttpRequest):
             "governance_doc_url": "../../docs/ai/13_AI_GOVERNANCE.md",
             "conversazioni_stats": _ai_conversazioni_stats(),
             "faq_gruppi": _faq_gruppi() if active_tab == "suggerimenti" else [],
+            "pagine_guida": _pagine_guida() if active_tab == "suggerimenti" else [],
             # Feedback tab
             "feedback_page_obj": feedback_page_obj,
             "feedback_filter": feedback_filter,

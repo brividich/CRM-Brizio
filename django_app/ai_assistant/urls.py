@@ -15,6 +15,8 @@ urlpatterns = [
     path("api/report/", views.api_genera_report, name="api_report"),
     path("api/knowledge/save/", views.api_save_knowledge, name="api_save_knowledge"),
     path("api/feedback/", views.api_feedback, name="api_feedback"),
+    path("api/guida-pagina/", views.api_guida_pagina, name="api_guida_pagina"),
+    path("api/guida-pagina/esito/", views.api_guida_pagina_esito, name="api_guida_pagina_esito"),
     path("api/conversazioni/", views.api_conversazioni, name="api_conversazioni"),
     path("api/conversazioni/elimina-tutte/", views.api_conversazioni_elimina_tutte,
          name="api_conversazioni_elimina_tutte"),

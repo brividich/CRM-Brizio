@@ -7,8 +7,9 @@ così che il RAG le possa citare con la fonte ``guida:<slug>``.
 
 Tre formati di partenza, tutti già presenti nel repo:
 
-- strutture Python ``SEZIONI`` con blocchi ``("p"|"ul"|"nota"|"def", ...)``
-  (timbri, anomalie, audit/OFI);
+- strutture Python ``SEZIONI`` con blocchi ``("p"|"ul"|"passi"|"nota"|"def", ...)``
+  (timbri, anomalie, audit/OFI, contatori, presenti, produzione, scadenzario, SMO,
+  diario preposto, fornitori, CN-SGI, guide rapide per ruolo);
 - template HTML delle pagine guida (assets, formazione, e-learning, persone e
   account, specifiche, glossario): si prende il blocco ``content`` e si tolgono
   tag e sintassi Django;
@@ -221,6 +222,17 @@ def _testo_assistente() -> str:
     return sezioni_in_markdown(guida.sezioni())
 
 
+_TEMPLATE_MIEI_REPORT = "core/pages/miei_report_guida.html"
+
+
+def _testo_miei_report() -> str:
+    # La testata della pagina (titolo, sottotitolo, «← Torna a…») non è un heading:
+    # si parte dal primo capitolo.
+    testo = html_in_markdown(_template_source(_TEMPLATE_MIEI_REPORT))
+    inizio = re.search(r"^#{2,4} ", testo, flags=re.M)
+    return testo[inizio.start():] if inizio else testo
+
+
 def _file_modulo(modulo: str) -> Callable[[], list[Path]]:
     def _file() -> list[Path]:
         import importlib
@@ -231,8 +243,32 @@ def _file_modulo(modulo: str) -> Callable[[], list[Path]]:
     return _file
 
 
-# Documenti della guida SOC rivolti a chi usa il Security Center (esclusi quelli
-# per sviluppatori e i dettagli degli add-on).
+def _da_sezioni(modulo: str, attributo: str = "SEZIONI") -> tuple[Callable[[], str], Callable[[], list[Path]]]:
+    """Guida scritta come lista ``SEZIONI`` in ``<app>/guida.py`` (blocchi ``img`` ignorati)."""
+
+    def _testo() -> str:
+        import importlib
+
+        return sezioni_in_markdown(getattr(importlib.import_module(modulo), attributo))
+
+    return _testo, _file_modulo(modulo)
+
+
+def _da_guida_ruolo(modulo: str, ruolo: str) -> tuple[Callable[[], str], Callable[[], list[Path]]]:
+    """Guida rapida per ruolo: ``GUIDE_RUOLI[<ruolo>]["sezioni"]`` di ``<app>/guida_ruoli.py``."""
+
+    def _testo() -> str:
+        import importlib
+
+        return sezioni_in_markdown(importlib.import_module(modulo).GUIDE_RUOLI[ruolo]["sezioni"])
+
+    return _testo, _file_modulo(modulo)
+
+
+# Documenti della guida SOC rivolti a chi usa il Security Center. Restano fuori i
+# documenti della prima stesura, tecnici e superati dai capitoli 12-20:
+# 01 (architettura del motore), 03-06 (add-on: parser, nomi interni delle metriche),
+# 10 (guida per sviluppatori) e MAILBOX_INGESTION (provider e comandi manage.py).
 _SOC_DOCS = (
     "00_START_HERE.md",
     "02_ADMIN_GUIDE.md",
@@ -247,7 +283,16 @@ _SOC_DOCS = (
     "16_IMPOSTAZIONI_E_AI.md",
     "17_MODULI_DIAGNOSTICA_DOCUMENTAZIONE.md",
     "18_REGISTRO_ACCESSI.md",
+    "19_CONFORMITA_ISO27001.md",
+    "20_PERSONE.md",
 )
+
+_SOC_PAROLE = "soc sicurezza informatica alert allarme allarmi vulnerabilita incidente incidenti"
+# Parole in più per i capitoli che gli utenti nominano senza dire «SOC».
+_SOC_PAROLE_DOC = {
+    "19_CONFORMITA_ISO27001.md": "27001 iso annex evidenze",
+    "20_PERSONE.md": "m365 entra mfa licenza licenze exchange",
+}
 
 
 def _guida_soc(nome_file: str) -> Guida:
@@ -267,11 +312,53 @@ def _guida_soc(nome_file: str) -> Guida:
         return reverse("security:doc_detail", kwargs={"slug": slug_for(nome_file)})
 
     slug = "soc-" + nome_file[:-3].lower().replace("_", "-")
+    parole = " ".join(filter(None, (_SOC_PAROLE, _SOC_PAROLE_DOC.get(nome_file, ""))))
     return Guida(slug=slug, modulo="Security Center (SOC)", url=_url, testo=_testo, file=lambda: [_percorso()],
-                 parole="soc sicurezza informatica alert allarme allarmi vulnerabilita incidente incidenti")
+                 parole=parole)
 
 
-def _registro() -> list[Guida]:
+# Guide ``<app>/guida.py`` in formato ``SEZIONI``: (slug, modulo, rotta, query, modulo Python, parole).
+# La rotta è la pagina della guida, protetta come il modulo: la guida si vede intera
+# (anche i capitoli «per chi gestisce») da chiunque la possa aprire, quindi nessun ``solo_admin``.
+_GUIDE_SEZIONI = (
+    ("contatori", "Contatori IT (MFC, SNMP, apparati di rete)", "contatori:guida", "", "contatori.guida",
+     "contatori contatore mfc multifunzione copie toner consumabili snmp ups switch nvr telecamere copylab firmware"),
+    ("presenti", "Presenti in azienda", "presenti:guida", "", "presenti.guida",
+     "presenti presente presenze timbratura timbrature evacuazione appello solari"),
+    ("produzione", "Controllo dimensionale (OP, P/N, FAI)", "produzione:guida", "", "produzione.guida",
+     "dimensionale op fai cmm cam cpk ppk quota quote"),
+    ("scadenzario", "Scadenzario", "scadenzario:guida", "", "scadenzario.guida",
+     "scadenzario scadenza scadenze rinnovo rinnovi promemoria"),
+    ("smo", "SMO - Schede modifica lavorazione (MOD.003)", "smo:guida", "", "smo.guida",
+     "smo mod003 mod.003 lavorazione cartacea cartacee"),
+    ("diario-preposto", "Diario preposto", "diario_preposto:guida", "", "diario_preposto.guida",
+     "diario preposto preposti segnalazione segnalazioni ispezione ispezioni"),
+    ("fornitori", "Fornitori", "fornitori:guida", "", "fornitori.guida",
+     "fornitore fornitori ditta ditte durc duvri chiosco reception appalto"),
+    # Refresh procedure (``procedure_refresh/guida_refresh.py``) non è qui: il Centro guide
+    # ne riusa gli stessi capitoli (``centro-refresh-procedure`` e ``…-admin``).
+    ("cn-sgi", "CN-SGI · Procedure", "procedure_refresh:libreria", "?guida=1", "procedure_refresh.guida",
+     "cn-sgi sgi libreria procedura procedure scaffale scaffali mt mtsi manuale"),
+)
+
+# Guide rapide per ruolo (``<app>/guida_ruoli.py``): passi per chi fa quel lavoro,
+# aperte dalla stessa pagina della guida completa.
+_GUIDE_RUOLO = (
+    ("anomalie-controllore", "Gestione anomalie · guida del controllore",
+     lambda: "/gestione-anomalie?guida=controllore", "anomalie.guida_ruoli", "controllore",
+     "anomalia anomalie controllore controllori clona"),
+    ("anomalie-capocommessa", "Gestione anomalie · guida del capocommessa e del CAR",
+     lambda: "/gestione-anomalie?guida=capocommessa", "anomalie.guida_ruoli", "capocommessa",
+     "anomalia anomalie capocommessa car decidere decisione"),
+    ("kickoff-gestione", "KICK-OFF · chi gestisce la commessa", _reverse("tasks:guida", "?per=gestione"),
+     "tasks.guida_ruoli", "gestione", "kickoff commessa vrf convocazione incontro incontri"),
+    ("kickoff-team", "KICK-OFF · chi partecipa", _reverse("tasks:guida", "?per=team"),
+     "tasks.guida_ruoli", "team", "kickoff attivita incontro incontri"),
+)
+
+
+def _guide_dettaglio() -> list[Guida]:
+    """Le guide di dettaglio dei moduli (tutto tranne il Centro guide)."""
     guide = [
         Guida("timbri", "Registro Timbri (MOD.130-RTF)", _reverse("timbri:index", "?guida=1"), _testo_timbri,
               _file_modulo("timbri.guida"), parole="timbro timbri firma firme sigla sigle"),
@@ -302,34 +389,95 @@ def _registro() -> list[Guida]:
     ):
         testo, file = _da_template(template)
         guide.append(Guida(slug, modulo, _reverse(url_name), testo, file, parole=parole))
+    for slug, modulo, url_name, query, modulo_py, parole in _GUIDE_SEZIONI:
+        testo, file = _da_sezioni(modulo_py)
+        guide.append(Guida(slug, modulo, _reverse(url_name, query), testo, file, parole=parole))
+    for slug, modulo, url, modulo_py, ruolo, parole in _GUIDE_RUOLO:
+        testo, file = _da_guida_ruolo(modulo_py, ruolo)
+        guide.append(Guida(slug, modulo, url, testo, file, parole=parole))
+    # «I miei report»: pagina personale condivisa, la guida è per tutti.
+    guide.append(Guida("miei-report", "I miei report", _reverse("miei_report", "?guida=1"), _testo_miei_report,
+                       lambda: _template_path(_TEMPLATE_MIEI_REPORT),
+                       parole="report scaricamenti scaricamento"))
     # Guide amministrative: il gate ACL sulla loro pagina le riserva a chi gestisce i permessi.
     for slug, modulo, url_name, query, template, parole in (
         ("ruoli-permessi", "Ruoli e permessi", "admin_portale:ruoli_portale", "?tab=guida",
          "admin_portale/components/ruoli_portale_guida.html", "ruolo ruoli permesso permessi matrice"),
         ("accessi", "Accessi (permessi di pagina)", "admin_portale:accessi", "?guida=1",
          "admin_portale/components/accessi_guida.html", "accessi accesso gruppo gruppi acl permesso permessi"),
+        ("report-centro", "Centro report (amministrazione)", "admin_portale:centro_report", "?tab=guida",
+         "admin_portale/components/centro_report_guida.html",
+         "report catalogo registro emissioni layout pianificazione pianificazioni"),
     ):
         testo, file = _da_template(template)
         guide.append(Guida(slug, modulo, _reverse(url_name, query), testo, file, parole=parole))
     guide.append(Guida("assistente-ai", "Assistente AI", _reverse("ai_assistant:guida"), _testo_assistente,
                        _file_modulo("ai_assistant.guida"), parole="assistente chatbot chat conversazione conversazioni"))
     guide.extend(_guida_soc(nome) for nome in _SOC_DOCS)
-    guide.extend(_guide_centro())
     return guide
+
+
+def _registro() -> list[Guida]:
+    return _guide_dettaglio() + _guide_centro()
+
+
+def _url_dettaglio(nome: str, query: str = "") -> str:
+    """Indirizzo di una voce ``dettaglio`` del Centro guide (come ``core.views_guide._url_sicuro``)."""
+    if nome.startswith("/"):
+        return nome + query
+    from django.urls import reverse
+
+    return reverse(nome) + query
+
+
+@lru_cache(maxsize=1)
+def _moduli_centro_coperti() -> frozenset[str]:
+    """Moduli del Centro guide con almeno una guida di dettaglio *davvero* registrata.
+
+    Avere ``dettaglio`` non basta: se la guida indicata non è in ``_guide_dettaglio``
+    (stesso indirizzo, non ``solo_admin``) l'assistente resterebbe senza alcun testo
+    d'uso del modulo. In quel caso, e a ogni errore, il modulo non è «coperto» e il
+    suo «Come si usa» viene indicizzato.
+    """
+    from core import guide_moduli
+
+    registrate: set[str] = set()
+    for guida in _guide_dettaglio():
+        if guida.solo_admin:
+            continue
+        try:
+            registrate.add(guida.url())
+        except Exception:
+            continue
+    coperti: set[str] = set()
+    for guida in guide_moduli.tutte():
+        for _etichetta, nome, *query in guida["dettaglio"]:
+            try:
+                if _url_dettaglio(nome, query[0] if query else "") in registrate:
+                    coperti.add(guida["slug"])
+                    break
+            except Exception:
+                continue
+    return frozenset(coperti)
 
 
 def _guide_centro() -> list[Guida]:
     """Centro guide (``core/guide_moduli``).
 
     - «Come si usa» (``centro-<modulo>``) per tutti, tranne i moduli con una guida di
-      dettaglio già registrata qui sopra (timbri, anomalie, asset…): la sintesi la
-      ripeterebbe in breve e toglierebbe posto nel top-k al testo completo.
+      dettaglio registrata qui sopra (timbri, anomalie, asset…, vedi
+      ``_moduli_centro_coperti``): la sintesi la ripeterebbe in breve e toglierebbe
+      posto nel top-k al testo completo.
     - «Amministratore e configurazione» + «Se qualcosa non va» (``centro-<modulo>-admin``)
       e il Manuale di emergenza (``centro-emergenza``): ``solo_admin``, quindi solo per
       chi vede le stesse parti nella pagina guida.
     """
     from core import guide_moduli
 
+    try:
+        coperti = _moduli_centro_coperti()
+    except Exception:
+        coperti = frozenset()
     elenco = []
     for guida in guide_moduli.tutte():
         base = "centro-" + guida["slug"].replace("_", "-")
@@ -342,7 +490,7 @@ def _guide_centro() -> list[Guida]:
             elenco.append(Guida(base, guida["titolo"], _reverse("guida_modulo", slug=guida["slug"]),
                                 _testo_tutto, file, parole=parole, solo_admin=True))
             continue
-        if not guida["dettaglio"]:
+        if guida["slug"] not in coperti:
             def _testo_uso(guida=guida) -> str:
                 return sezioni_in_markdown(guide_moduli.capitoli_uso(guida))
 

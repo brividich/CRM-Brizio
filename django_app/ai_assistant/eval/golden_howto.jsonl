@@ -1,0 +1,22 @@
+# Domande «come faccio a…» → guida d'uso attesa tra i chunk scelti (frammento della fonte).
+# Valutate come un utente senza le parti per amministratori: ai_eval --rag-guide
+{"q": "come apro un ticket di manutenzione?", "expect": ["guida:centro-tickets#"]}
+{"q": "come chiedo le ferie?", "expect": ["guida:centro-assenze#"]}
+{"q": "come compilo la checklist operativa?", "expect": ["guida:centro-checklist-operativa#"]}
+{"q": "come richiedo un DPI?", "expect": ["guida:centro-dpi#"]}
+{"q": "come registro un rifiuto nel RENTRI?", "expect": ["guida:centro-rentri#"]}
+{"q": "come carico una scheda di sicurezza?", "expect": ["guida:centro-schede-sicurezza#"]}
+{"q": "come creo una SMO da un'anomalia?", "expect": ["guida:anomalie#", "guida:smo#"]}
+{"q": "come registro un visitatore in reception?", "expect": ["guida:centro-fornitori#", "guida:fornitori#"]}
+{"q": "come faccio a registrare la lettura di un contatore?", "expect": ["guida:contatori#"]}
+{"q": "cosa devo fare adesso negli asset critici?", "expect": ["guida:contatori#"]}
+{"q": "cosa significa lo stato Da verificare negli asset critici?", "expect": ["guida:contatori#"]}
+{"q": "come aggiungo una scadenza nello scadenzario?", "expect": ["guida:scadenzario#"]}
+{"q": "come vedo chi è presente oggi in azienda?", "expect": ["guida:presenti#"]}
+{"q": "come compilo una SMO?", "expect": ["guida:smo#"]}
+{"q": "come cerco un articolo nella panoramica di produzione?", "expect": ["guida:produzione#"]}
+{"q": "come stampo l'etichetta QR di un asset?", "expect": ["guida:assets#"]}
+{"q": "come inserisco un nuovo timbro nel registro?", "expect": ["guida:timbri#"]}
+{"q": "come convoco un incontro di kick-off?", "expect": ["guida:kickoff#"]}
+{"q": "come iscrivo una persona a un corso di formazione?", "expect": ["guida:formazione#"]}
+{"q": "come apro una segnalazione nel diario del preposto?", "expect": ["guida:centro-diario-preposto#", "guida:diario-preposto#"]}

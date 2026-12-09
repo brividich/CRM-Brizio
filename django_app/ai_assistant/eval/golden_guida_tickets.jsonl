@@ -1,0 +1,7 @@
+{"tipo": "pagina", "modulo": "tickets", "rotta": "tickets:dashboard", "scenario": "risolto_da_confermare", "pulsante": "✓ Sì, funziona: chiudi", "azione": "ancora"}
+{"tipo": "pagina", "modulo": "tickets", "rotta": "tickets:dashboard", "scenario": "in_corso", "passi": 0, "pulsante": "", "azione": ""}
+{"tipo": "comando", "modulo": "tickets", "q": "come apro un ticket per il computer che non funziona?", "pulsante": "+ Ticket IT", "url_name": "tickets:nuovo"}
+{"tipo": "comando", "modulo": "tickets", "q": "la macchina è guasta, come apro un ticket di manutenzione?", "pulsante": "+ Ticket Manutenzione", "url_name": "tickets:nuovo"}
+{"tipo": "comando", "modulo": "tickets", "q": "come confermo che il ticket è stato risolto?", "pulsante": "✓ Sì, funziona: chiudi", "url_name": "tickets:dashboard"}
+{"tipo": "spiega", "modulo": "tickets", "q": "cosa significa lo stato Risolto di un ticket?", "termine": "Risolto"}
+{"tipo": "spiega", "modulo": "tickets", "q": "cosa vuol dire Tocca a te nei miei ticket?", "termine": "Tocca a te"}

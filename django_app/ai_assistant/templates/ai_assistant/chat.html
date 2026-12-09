@@ -4,7 +4,7 @@
 {% block title %}Assistente AI | NOVICROM HUB{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'ai_assistant/css/pagine/chat.css' %}?v=20261112">
+<link rel="stylesheet" href="{% static 'ai_assistant/css/pagine/chat.css' %}?v=20261209">
 {% endblock %}
 
 {% block content %}
@@ -386,6 +386,12 @@
     });
   }
 
+  var paginaContesto = "";
+  try {
+    var paginaParam = new URL(window.location.href).searchParams.get("pagina") || "";
+    if (paginaParam.charAt(0) === "/" && paginaParam.charAt(1) !== "/") paginaContesto = paginaParam.slice(0, 300);
+  } catch (_) { /* nessuna pagina di contesto */ }
+
   function renderMarkdown(src) {
     var text = String(src == null ? "" : src);
     /* Estrai i blocchi di codice ``` ``` prima dell'escape, reinseriti alla fine */
@@ -397,6 +403,12 @@
     text = escapeHtml(text);
     /* Inline: codice, grassetto, corsivo */
     text = text.replace(/`([^`\n]+)`/g, function (_m, c) { return "<code>" + c + "</code>"; });
+    /* Link: solo indirizzi interni del portale (iniziano con «/»), mai esterni. Il testo è già escapato. */
+    text = text.replace(/\[([^\]\n]+)\]\((\/(?!\/)[^\s)"<>]*)\)/g, function (_m, t, u) {
+      return '<a href="' + u + '" class="ai-link">' + t + "</a>";
+    });
+    text = text.replace(/((?:Apri nel portale|Guida completa nel portale|link|pagina):?\s+)(\/(?!\/)[A-Za-z0-9_\-\/?=&;#%.]*[A-Za-z0-9_\-\/])/g,
+      function (_m, pre, u) { return pre + '<a href="' + u + '" class="ai-link">' + u + "</a>"; });
     text = text.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
     text = text.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
     text = text.replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,!?:;]|$)/g, "$1<em>$2</em>");
@@ -447,16 +459,48 @@
   }
 
   /* ── Render sources ─────────────────────────────────────────── */
-  function renderSources(sources) {
+  /* Pulsanti d'azione sotto la risposta: pagina e pulsante veri, scelti dal server coi permessi di chi chiede. */
+  function renderActions(actions) {
+    if (!actions || !actions.length) return null;
+    var wrap = document.createElement("div");
+    wrap.className = "ai-actions";
+    actions.forEach(function (a) {
+      var riga = document.createElement("div");
+      riga.className = "ai-action" + (a.consentito ? "" : " negata");
+      var testo = document.createElement("span");
+      testo.className = "ai-action-dove";
+      testo.textContent = a.dove + " · pulsante «" + a.pulsante + "»";
+      riga.appendChild(testo);
+      if (a.consentito && a.url && a.url.charAt(0) === "/" && a.url.charAt(1) !== "/") {
+        var link = document.createElement("a");
+        link.className = "ai-action-btn";
+        link.href = a.url;
+        link.textContent = "Apri la pagina";
+        riga.appendChild(link);
+      } else {
+        var no = document.createElement("span");
+        no.className = "ai-action-no";
+        no.textContent = "Non hai il permesso: chiedilo a " + (a.chi || "un amministratore del portale");
+        riga.appendChild(no);
+      }
+      wrap.appendChild(riga);
+    });
+    return wrap;
+  }
+
+  function renderSources(sources, links) {
+    links = links || {};
     if (!sources || !sources.length) return null;
     var wrap = document.createElement("div");
     wrap.className = "ai-sources";
     sources.forEach(function (s) {
       // Procedure CN-SGI: la fonte apre la scheda nella libreria.
       var codiceProc = s.indexOf("proc:") === 0 ? s.slice(5).split("#")[0].split(">")[0].trim() : "";
-      var chip = document.createElement(codiceProc ? "a" : "span");
-      if (codiceProc) {
-        chip.href = "/procedure-refresh/documento/codice/?c=" + encodeURIComponent(codiceProc);
+      var urlFonte = links[s] || (codiceProc ? "/procedure-refresh/documento/codice/?c=" + encodeURIComponent(codiceProc) : "");
+      if (urlFonte.charAt(0) !== "/" || urlFonte.charAt(1) === "/") urlFonte = "";
+      var chip = document.createElement(urlFonte ? "a" : "span");
+      if (urlFonte) {
+        chip.href = urlFonte;
         chip.target = "_blank";
         chip.rel = "noopener";
       }
@@ -598,6 +642,8 @@
      per gli errori funzionali (mostrali subito, niente fallback). */
   function chatPayload(text, hist, regenerate) {
     var body = { message: text, history: hist, preferences: preferences };
+    /* Pagina da cui si è aperta la chat («Cosa faccio qui?»): il server ne rilegge lo stato coi permessi. */
+    if (paginaContesto) body.page = paginaContesto;
     if (conversationId) body.conversation_id = conversationId;
     if (regenerate) body.regenerate = true;
     return body;
@@ -718,6 +764,8 @@
         model: data.model || "",
         elapsed_ms: data.elapsed_ms || 0,
         sources: Array.isArray(data.sources) ? data.sources : [],
+        source_links: data.source_links || {},
+        actions: Array.isArray(data.actions) ? data.actions : [],
         suggested_questions: Array.isArray(data.suggested_questions) ? data.suggested_questions : [],
         conversation_id: data.conversation_id || null
       }
@@ -816,8 +864,10 @@
       }
       renderAnswer(bubble, answer);
 
+      var actEl = renderActions(Array.isArray(meta.actions) ? meta.actions : []);
+      if (actEl) bubble.appendChild(actEl);
       var sources = Array.isArray(meta.sources) ? meta.sources : [];
-      var srcEl = renderSources(sources);
+      var srcEl = renderSources(sources, meta.source_links);
       if (srcEl) bubble.appendChild(srcEl);
 
       log.appendChild(renderMeta("bot", meta.model || "", meta.elapsed_ms || 0));
@@ -1008,7 +1058,7 @@
   function renderStoredAnswer(message) {
     var parts = createRow("bot");
     renderAnswer(parts.bubble, message.content);
-    var srcEl = renderSources(Array.isArray(message.sources) ? message.sources : []);
+    var srcEl = renderSources(Array.isArray(message.sources) ? message.sources : [], message.source_links);
     if (srcEl) parts.bubble.appendChild(srcEl);
     log.appendChild(renderMeta("bot", message.model || "", 0));
   }
@@ -1091,6 +1141,7 @@
     var askedFromSearch = (pageUrl.searchParams.get("q") || "").trim();
     if (askedFromSearch && form && input && !input.disabled) {
       pageUrl.searchParams.delete("q");
+      pageUrl.searchParams.delete("pagina");
       window.history.replaceState(null, "", pageUrl.pathname + pageUrl.search + pageUrl.hash);
       input.value = askedFromSearch.slice(0, parseInt(input.getAttribute("maxlength") || "4000", 10));
       if (form.requestSubmit) form.requestSubmit();

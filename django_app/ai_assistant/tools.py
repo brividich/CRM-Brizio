@@ -50,6 +50,16 @@ RUNTIME_TOOL_CATALOG: tuple[RuntimeToolSpec, ...] = (
         privacy_note="Combina solo i tool live gia autorizzati per l'utente simulato.",
     ),
     RuntimeToolSpec(
+        key="spiega_stato",
+        label="Stati e soglie delle pagine",
+        domain="Guida dinamica",
+        audit_tool="spiega_stato",
+        source_prefix="tool:portale:spiegazioni",
+        status="enabled",
+        sample_prompt="cosa significa lo stato Da verificare negli asset critici?",
+        privacy_note="Significato di stati e soglie con i valori di configurazione; solo pagine che l'utente puo' aprire, nessun dato personale.",
+    ),
+    RuntimeToolSpec(
         key="module_catalog",
         label="Catalogo moduli",
         domain="Navigazione",
@@ -631,6 +641,7 @@ _RUNTIME_PRIORITY_BY_TOOL = {
     "skillmatrix": 86,
     "assenze_periodo": 90,
     "permessi_utente": 95,
+    "spiega_stato": 96,
     "module_catalog": 100,
     "runtime_unavailable": 110,
 }
@@ -1949,6 +1960,42 @@ def _permessi_context(request, prompt: str) -> RuntimeContext:
         ),
         sources=("tool:portale:permessi",),
         audit={"tool": "permessi_utente", "allowed": True, "moduli": audit_moduli},
+    )
+
+
+_SPIEGA_INTENT_RE = re.compile(
+    r"\b(che )?cosa (significa|vuol dire|vuole dire|indica|sono|e'|è)\b|\bcos['’]? ?(e'|è)\b|\bche (significa|vuol dire)\b|"
+    r"\bspiega\w*\b|\bsignificato\b|\bperch[eé'] .* (stato|soglia)\b",
+    re.IGNORECASE,
+)
+
+
+def _spiega_stato_context(request, prompt: str) -> RuntimeContext:
+    """«Cosa significa lo stato X?»: significato e valore reale dalla guida dinamica dei moduli."""
+    from core import guida_dinamica
+
+    raw_prompt = getattr(request, "ai_prompt_raw", None) or prompt
+    if not _SPIEGA_INTENT_RE.search(raw_prompt or ""):
+        return RuntimeContext()
+    try:
+        voci = guida_dinamica.spiegazioni_per(request, raw_prompt)
+    except Exception:
+        return RuntimeContext()
+    if not voci:
+        return RuntimeContext()
+    righe = []
+    for v in voci:
+        valore = f" Valore attuale nella configurazione: {v['valore']}." if v.get("valore") else ""
+        righe.append(f"- «{v['termine']}» ({v['modulo']} › {v['pagina']}): {v['significato']}{valore} Apri nel portale: {v['url']}")
+    return RuntimeContext(
+        text=(
+            "DATI LIVE PORTALE - STATI E SOGLIE (significato e valori attuali della configurazione)\n"
+            + "\n".join(righe)
+            + "\nISTRUZIONE RISPOSTA: spiega il termine con queste parole e riporta il valore attuale cosi' com'e'. "
+            "Se la domanda nomina un modulo usa la voce di quel modulo. Non aggiungere soglie o valori non in elenco."
+        ),
+        sources=("tool:portale:spiegazioni",),
+        audit={"tool": "spiega_stato", "allowed": True, "row_count": len(voci)},
     )
 
 
@@ -4979,6 +5026,7 @@ RUNTIME_TOOLS: tuple[RuntimeTool, ...] = (
     _absence_context,
     _module_catalog_context,
     _permessi_context,
+    _spiega_stato_context,
     _ticket_context,
     _tasks_context,
     _assets_context,
@@ -5025,7 +5073,9 @@ TOOL_MODULI: dict[RuntimeTool, tuple[str, ...]] = {
     _rischi_mansione_context: ("formazione",),
     _report_dati_context: ("anagrafica",),
 }
-TOOL_SENZA_DATI_DI_MODULO = (_module_catalog_context, _permessi_context, _unavailable_domain_context)
+TOOL_SENZA_DATI_DI_MODULO = (
+    _module_catalog_context, _permessi_context, _spiega_stato_context, _unavailable_domain_context,
+)
 
 
 def tool_consentito(request, tool: RuntimeTool) -> bool:
