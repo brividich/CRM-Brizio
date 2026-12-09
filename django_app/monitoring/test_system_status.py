@@ -57,6 +57,40 @@ class SystemStatusViewTests(TestCase):
         self.assertIn("Assistente AI", [v.nome for _s, v in resp.context["problemi"]])
 
 
+class VoceEmbeddingsTests(TestCase):
+    """«Ricerca per significato (AI)»: spenta, in funzione o sospesa dall'interruttore."""
+
+    def test_spenta(self):
+        from monitoring import quadro
+
+        with mock.patch("ai_assistant.services.embeddings_enabled", return_value=False):
+            voce = quadro._voce_embeddings()
+        self.assertEqual((voce.stato, voce.valore), (quadro.SKIP, "spenta"))
+
+    def test_in_funzione(self):
+        from monitoring import quadro
+
+        with mock.patch("ai_assistant.services.embeddings_enabled", return_value=True), \
+                mock.patch("ai_assistant.services.embeddings_sospesi_per", return_value=0):
+            voce = quadro._voce_embeddings()
+        self.assertEqual((voce.stato, voce.valore), (quadro.OK, "in funzione"))
+
+    def test_sospesa_dall_interruttore(self):
+        from monitoring import quadro
+
+        with mock.patch("ai_assistant.services.embeddings_enabled", return_value=True), \
+                mock.patch("ai_assistant.services.embeddings_sospesi_per", return_value=90):
+            voce = quadro._voce_embeddings()
+        self.assertEqual(voce.stato, quadro.WARN)
+        self.assertIn("90 s", voce.valore)
+
+    def test_nella_pagina(self):
+        User = get_user_model()
+        self.client.force_login(User.objects.create_superuser(username="admin_emb", email="e@example.test", password="x"))
+        resp = self.client.get(reverse("monitoring_admin:system_status"))
+        self.assertContains(resp, "Ricerca per significato (AI)")
+
+
 class SystemActionViewTests(TestCase):
     def setUp(self):
         User = get_user_model()
