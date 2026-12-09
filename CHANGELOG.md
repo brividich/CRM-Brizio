@@ -9,6 +9,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anagrafica › Skill Matrix di una macchina, prima dell'assunzione spiegata, qualifiche e corsi doppi riga per riga
+- `anagrafica/views/qualifiche.py`, `services/skillmatrix_vista.py`, `templates/anagrafica/pages/skill_matrix_macchina.html`: Skill Matrix di una sola macchina o processo (`?colonna=` dall'intestazione, `?macchina=` dalla scheda asset) con stato, livello richiesto e prossima rivalutazione; avviso se la macchina non è una colonna. Prima la singola macchina non si apriva (n.54).
+- `anagrafica/services/struttura_macchina.py`, `assets/views/asset_detail.py`, `assets/templates/assets/partials/asset_operatori_abilitati.html`: «Apri la Skill Matrix della macchina →» nel riquadro Operatori abilitati; il riquadro conta come la matrice (anche le righe sulla sola mansione, senza cessati); errore ora nel log.
+- `anagrafica/services/formazione_integrita.py`, `views_formazione_integrita.py`, `templates/anagrafica/pages/formazione_integrita.html`: «Completamenti prima dell'assunzione» usa anche il primo contratto dello storico contratti (per persona o codice fiscale) e spiega la causa, una per persona, con «Cosa fare» e filtro (n.68).
+- `anagrafica/services/qualifiche_doppie.py`: una sola regola per «Unisci» e per l'anteprima; tabella «cosa fa «Unisci», riga per riga» ed esempio in pagina (n.70). Il riquadro «Foto dei dati» compare anche senza completamenti con data futura.
+- `anagrafica/services/formazione_accorpa.py`, `views_formazione_corsi_doppi.py`, `components/_corsi_doppi_dopo.html`, `_corsi_doppi_stili.html`: Corsi doppi, «Effetti sugli iscritti, persona per persona» nella scheda laterale (completamenti oggi → dopo e cosa cambia per la persona, dalla prova vera) e foglio Excel «Persone prima → dopo» (n.65-66).
+- Guida Formazione, Centro guide `anagrafica`, `docs/moduli/anagrafica.md`; test in `tests_skillmatrix_gestione.py`, `tests_attestati_persone_qualifiche.py`, `tests_formazione_accorpa.py`.
+
 ### RENTRI › mail ai referenti a ogni nuovo carico
 - `automazioni/migrations/0045_rentri_mail_nuovo_carico.py` (nuovo): regola `rentri-carico-email-referenti` attiva (sorgente `rentri`, insert, condizione `tipo = C`) con mail «[RENTRI] Nuovo carico {id_registrazione} - {codice}»; non creata se c'è già una regola RENTRI di inserimento con mail. Prima nessuna mail partiva al carico: esisteva solo il preset nel designer.
 - `automazioni/services.py`: `_enrich_rentri_payload` aggiunge `{referenti_rentri_email}` (Referenti + Email responsabile di Impostazioni RENTRI, letti all'invio), `{unita}`, `{descrizione_eer}`; `{object_url}` → `/rentri/<id>/`. `automazioni/source_registry.py`: i tre campi virtuali nel designer.

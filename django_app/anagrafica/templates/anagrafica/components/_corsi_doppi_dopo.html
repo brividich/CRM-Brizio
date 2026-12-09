@@ -14,20 +14,21 @@
   {% for c in d.contenuti %}{% if c.spostati %}{{ c.spostati }} {{ c.cosa }}{% endif %}{% if c.restano %}{% if c.spostati %} ({% endif %}{{ c.restano }} {% if not c.spostati %}{{ c.cosa }} {% endif %}restano sul corso archiviato: {{ c.perche }}{% if c.spostati %}){% endif %}{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}
 </div>
 {% endif %}
-{% if r.annullati_righe %}
-<details class="cdp-det"{% if r.annullati_righe|length <= 12 %} open{% endif %}><summary>Persone a cui si annulla il completamento doppio ({{ r.annullati_righe|length }})</summary>
-<div class="fmd-tablewrap" data-fm-table-skip="1"><table class="fmd-table cdp-mini">
-  <thead><tr><th>Persona</th><th>Data</th><th>Si annulla in</th><th>Resta in</th></tr></thead>
-  <tbody>{% for x in r.annullati_righe %}<tr>
-    <td><a class="fmd-data-link" href="{% url 'anagrafica:dipendente_libretto_formativo' x.legacy_id %}" target="_blank" rel="noopener">{{ x.nome }}</a></td>
-    <td style="white-space:nowrap;">{{ x.data }}</td>
-    <td style="white-space:nowrap;">{{ x.edizione|default:"—" }}</td>
-    <td style="white-space:nowrap;">{{ x.resta_edizione|default:"—" }}</td>
+{% if d.persone %}
+<details class="cdp-det"{% if d.persone|length <= 12 %} open{% endif %}><summary>Effetti sugli iscritti, persona per persona ({{ d.persone|length }} person{{ d.persone|length|pluralize:"a,e" }}{% if d.annullati %} · {{ d.annullati }} doppi{{ d.annullati|pluralize:"one,oni" }} annullat{{ d.annullati|pluralize:"o,i" }}{% endif %})</summary>
+<p class="fmd-muted" style="margin:4px 0 6px;">Riga per riga i completamenti della persona nei due corsi: com'è oggi e come sarà. È la prova vera in una transazione annullata, la stessa regola che userà «Esegui le decisioni».</p>
+<div class="fmd-tablewrap" data-fm-table-skip="1"><table class="fmd-table cdp-mini cdp-persone">
+  <thead><tr><th>Persona</th><th>Oggi</th><th>Dopo</th><th>Cosa cambia per la persona</th></tr></thead>
+  <tbody>{% for p in d.persone %}<tr>
+    <td><a class="fmd-data-link" href="{% url 'anagrafica:dipendente_libretto_formativo' p.legacy_id %}" target="_blank" rel="noopener">{{ p.nome }}</a></td>
+    <td><ul class="cdp-righe">{% for x in p.righe %}<li>{{ x.prima }}</li>{% endfor %}</ul></td>
+    <td><ul class="cdp-righe">{% for x in p.righe %}<li class="cdp-es-{{ x.esito }}">{{ x.dopo }}</li>{% endfor %}</ul></td>
+    <td>{{ p.effetto|join:"; " }}.{% if p.a_mano %}<br><strong>Da sistemare a mano:</strong> {{ p.a_mano|join:" · " }}{% endif %}</td>
   </tr>{% endfor %}</tbody>
 </table></div>
 </details>
 {% else %}
-<p class="fmd-muted cdp-vuoto-mini">Nessun completamento annullato.</p>
+<p class="fmd-muted cdp-vuoto-mini">Nessun iscritto cambia.</p>
 {% endif %}
 {% if r.da_controllare %}
 <div class="cdp-casi"><strong>Da sistemare a mano ({{ r.da_controllare|length }})</strong> — non si toccano:

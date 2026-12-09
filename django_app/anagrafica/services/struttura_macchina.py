@@ -20,14 +20,57 @@ def puo_vedere_nomi(request) -> bool:
             or _check_skm_permission(request, PERM_SKM_VIEW))
 
 
-def operatori(asset, *, con_nomi: bool) -> dict | None:
-    """Abilitati sull'asset, mansioni della macchina e copertura. ``None`` se non c'è niente."""
+def puo_aprire_matrice(request) -> bool:
+    """Chi può aprire la pagina Skill Matrix (stesso permesso della vista)."""
+    from ..acl_bootstrap import PERM_SKM_VIEW
+    from ..views import _check_skm_permission
+    return _check_skm_permission(request, PERM_SKM_VIEW)
+
+
+def url_matrice(asset) -> str:
+    """La Skill Matrix della sola macchina (``?macchina=<id asset>``)."""
+    from django.urls import reverse
+    return f"{reverse('anagrafica:skill_matrix_macchina')}?macchina={asset.pk}#sm-matrice"
+
+
+def abilitazioni_in_lista(asset) -> list:
+    """Le abilitazioni in lista sulla macchina, una per persona, come le conta la Skill Matrix.
+
+    Vale sia la riga legata all'asset sia quella legata solo alla mansione della macchina
+    (le assegnazioni nate dal Mansionario o dalle qualifiche MOD.128 non riempiono ``asset``);
+    le persone cessate non contano.
+    """
+    from django.db.models import Q
+
+    from .skillmatrix_vista import _cessati
+
+    cessati = _cessati()
+    per_persona: dict[int, AbilitazioneMacchina] = {}
+    righe = (AbilitazioneMacchina.objects.filter(in_lista=True)
+             .filter(Q(asset=asset) | Q(asset__isnull=True, competenza__asset=asset))
+             .select_related("competenza").order_by("pk"))
+    for ab in righe:
+        if ab.legacy_anagrafica_id in cessati:
+            continue
+        gia = per_persona.get(ab.legacy_anagrafica_id)
+        # Due righe per la stessa persona (asset + mansione): vale quella legata all'asset.
+        if gia is None or (ab.asset_id and not gia.asset_id):
+            per_persona[ab.legacy_anagrafica_id] = ab
+    return list(per_persona.values())
+
+
+def operatori(asset, *, con_nomi: bool, apri_matrice: bool = False) -> dict | None:
+    """Abilitati sull'asset, mansioni della macchina e copertura. ``None`` se non c'è niente.
+
+    ``apri_matrice``: aggiunge ``url_matrice`` (il link alla Skill Matrix della sola macchina),
+    solo se la macchina è una colonna della matrice.
+    """
     from core import naming
     from core.legacy_anagrafica import fetch_anagrafica_rows
 
     from .skillmatrix_copertura import valuta_soglia
 
-    abil = list(AbilitazioneMacchina.objects.filter(asset=asset, in_lista=True).select_related("competenza"))
+    abil = abilitazioni_in_lista(asset)
     mansioni = list(CompetenzaSkm.objects.filter(asset=asset).order_by("display"))
     soglie = [valuta_soglia(s) for s in SogliaCopertura.objects.filter(asset=asset, attiva=True).order_by("ordine", "nome")]
     if not (abil or mansioni or soglie):
@@ -58,4 +101,6 @@ def operatori(asset, *, con_nomi: bool) -> dict | None:
         "scoperta": any(s["coperta"] is False for s in soglie),
         # Uomo solo: una sola persona operativa sulla macchina.
         "uomo_solo": conta["operativa"] == 1,
+        "url_matrice": url_matrice(asset) if apri_matrice and any(
+            m.attiva and m.tipo == CompetenzaSkm.TIPO_MACCHINA for m in mansioni) else "",
     }

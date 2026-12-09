@@ -11,6 +11,7 @@
       {% if op.n_addestramento %}<span class="af-pill" title="In lista ma sotto la soglia operativa">{{ op.n_addestramento }} in addestramento</span>{% endif %}
       {% if op.n_sospesi %}<span class="af-pill af-pill--warn">{{ op.n_sospesi }} sospes{{ op.n_sospesi|pluralize:"o,i" }}</span>{% endif %}
       {% if op.uomo_solo %}<span class="af-pill af-pill--danger" title="Una sola persona operativa: se manca, la macchina resta ferma">Uomo solo</span>{% endif %}
+      {% if op.url_matrice %}<a class="af-pill" href="{{ op.url_matrice }}" style="text-decoration:none;" title="La Skill Matrix di questa sola macchina: livelli, stato e rivalutazioni, con la scheda di ogni abilitazione">Apri la Skill Matrix della macchina →</a>{% endif %}
     </div>
   </div>
   <div class="af-card-body">
