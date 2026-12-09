@@ -192,7 +192,12 @@ class NegozioTests(TestCase):
         self.assertFalse(conferma.called)
         self.assertFalse(MovimentoMagazzinoDPI.objects.exists())
         self.addCleanup(a.fattura_negozio.file.delete, save=False)
-        self.assertEqual(self.client.get(reverse("dpi:fattura_download", args=[a.fattura_negozio.pk])).status_code, 200)
+        risposta = self.client.get(reverse("dpi:fattura_download", args=[a.fattura_negozio.pk]))
+        self.assertEqual(risposta.status_code, 200)
+        # FileResponse tiene aperto il PDF: senza chiuderlo Windows non lo lascia cancellare nel cleanup.
+        # Solo il file: risposta.close() invierebbe request_finished e chiuderebbe il DB del test.
+        for chiudi in risposta._resource_closers:
+            chiudi()
 
     def test_stessa_fattura_non_crea_doppioni(self):
         a, b = self._scarpe(FUORI), self._scarpe(FUORI)
