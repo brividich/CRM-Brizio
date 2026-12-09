@@ -687,7 +687,9 @@ GUIDA = {
                                                 "test · Misto: aula + test online."),
                     ("Elenco Corsi", "filtri «Come si fa» con i conteggi e «Tipo» (anche «Senza tipo»)."),
                     ("Cerca nei corsi", "guarda codice, titolo, ente, piano e, dalle edizioni, codice edizione, docente ed ente "
-                                        "docente; i risultati si aggiornano mentre scrivi. La ricerca cerca dentro i «Filtri "
+                                        "docente; i risultati si aggiornano mentre scrivi. In cima codice uguale, poi titolo, "
+                                        "poi gli altri campi; se la frase non trova niente cerca le parole in qualsiasi ordine "
+                                        "e lo dice. Stessa precedenza in Ctrl+K. La ricerca cerca dentro i «Filtri "
                                         "attivi»: la × toglie un filtro, ««testo» in tutti i corsi» cerca in tutto il catalogo. "
                                         "Con il codice esatto di un corso o di un'edizione, Invio o «Cerca» apre la scheda."),
                     ("Tipi di corso", "Formazione → Tipi di corso: tipi e colori, «Tipo per piano» per dare il tipo a tutti i corsi "

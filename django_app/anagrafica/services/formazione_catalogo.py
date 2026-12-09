@@ -133,7 +133,7 @@ def q_modo(modalita):
     return Q(pk__in=TrainingSession.objects.filter(modalita=modalita).exclude(stato="ANNULLATA").values("corso_id"))
 
 
-def q_ricerca(testo):
+def q_ricerca(testo, *, per_parole: bool = False):
     """``Q`` della casella «Cerca» dell'elenco corsi (pagina ed export).
 
     Guarda codice e titolo del corso, ente di riferimento, piano e, dalle edizioni, il codice
@@ -143,14 +143,59 @@ def q_ricerca(testo):
 
     from ..models_formazione import TrainingSession
 
-    t = testo.strip()
-    edizioni = TrainingSession.objects.filter(
-        Q(codice_sessione__icontains=t) | Q(docente_nome__icontains=t) | Q(docente__nome__icontains=t)
-        | Q(docente__ragione_sociale__icontains=t) | Q(docente__azienda__nome__icontains=t)
-        | Q(docente_ente__nome__icontains=t)
-    ).values("corso_id")
-    return (Q(codice__icontains=t) | Q(titolo__icontains=t) | Q(ente_formativo__nome__icontains=t)
-            | Q(piano__nome__icontains=t) | Q(pk__in=edizioni))
+    from core.ricerca_contenuti import parole
+
+    filtro = Q()
+    # ``per_parole``: ogni parola deve esserci, in un campo qualsiasi e in qualsiasi ordine
+    # («base sicurezza» trova «Sicurezza base»). Senza, cerca la frase intera come sempre.
+    for t in (parole(testo.strip()) if per_parole else [testo.strip()]):
+        edizioni = TrainingSession.objects.filter(
+            Q(codice_sessione__icontains=t) | Q(docente_nome__icontains=t) | Q(docente__nome__icontains=t)
+            | Q(docente__ragione_sociale__icontains=t) | Q(docente__azienda__nome__icontains=t)
+            | Q(docente_ente__nome__icontains=t)
+        ).values("corso_id")
+        filtro &= (Q(codice__icontains=t) | Q(titolo__icontains=t) | Q(ente_formativo__nome__icontains=t)
+                   | Q(piano__nome__icontains=t) | Q(pk__in=edizioni))
+    return filtro
+
+
+def filtra_ricerca(qs, testo):
+    """La casella «Cerca» dell'elenco corsi: prima la frase intera; se non trova niente e ci sono
+    più parole, le parole in qualsiasi ordine. Così «Docente Rossi 03» non si allarga a tutto
+    quello che contiene «03», ma «base sicurezza» trova «Sicurezza base». Ritorna ``(qs, per_parole)``."""
+    testo = (testo or "").strip()
+    if not testo:
+        return qs, False
+    frase = qs.filter(q_ricerca(testo))
+    if len(testo.split()) > 1 and not frase.exists():
+        return qs.filter(q_ricerca(testo, per_parole=True)), True
+    return frase, False
+
+
+def ordina_per_pertinenza(qs, testo):
+    """Con una ricerca, prima i corsi che rispondono meglio (stessa scala di
+    ``ricerca_fonti.pertinenza``): codice uguale, codice che inizia così, titolo che inizia con la
+    frase, titolo che la contiene, tutte le parole nel codice o nel titolo; poi chi è stato trovato
+    solo per piano, ente, edizione o docente. A parità, l'ordine di sempre (piano, titolo)."""
+    from django.db.models import Case, IntegerField, Q, Value, When
+
+    from core.ricerca_contenuti import parole
+
+    t = (testo or "").strip()
+    if not t:
+        return qs.order_by("piano__nome", "titolo")
+    tutte = Q()
+    for p in parole(t):
+        tutte &= (Q(codice__icontains=p) | Q(titolo__icontains=p))
+    rango = Case(
+        When(codice__iexact=t, then=Value(0)),
+        When(codice__istartswith=t, then=Value(1)),
+        When(titolo__istartswith=t, then=Value(2)),
+        When(titolo__icontains=t, then=Value(3)),
+        When(tutte, then=Value(4)),
+        default=Value(5), output_field=IntegerField(),
+    )
+    return qs.annotate(pertinenza=rango).order_by("pertinenza", "piano__nome", "titolo")
 
 
 def corso_per_codice(testo):
@@ -218,8 +263,7 @@ def corsi_filtrati(get, *, con_conteggi: bool = False):
     if f["attivi"]:
         qs = qs.filter(is_active=True)
     qs = filtra_obbligatorio(qs, f["obbligatorio"])
-    if f["q"]:
-        qs = qs.filter(q_ricerca(f["q"]))
+    qs, f["per_parole"] = filtra_ricerca(qs, f["q"])
     if f["tipo"] == "nessuno":
         qs = qs.filter(tipo__isnull=True)
     elif f["tipo"].isdigit():
@@ -230,7 +274,7 @@ def corsi_filtrati(get, *, con_conteggi: bool = False):
     for chiave, _etichetta, mod in MODI_CORSO:
         if f["modo"] == chiave:
             qs = qs.filter(q_modo(mod))
-    return qs.order_by("piano__nome", "titolo"), f, modi_conteggi
+    return ordina_per_pertinenza(qs, f["q"]), f, modi_conteggi
 
 
 def arricchisci_corso(corso) -> None:

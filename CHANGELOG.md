@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anagrafica › ricerca corsi e competenze più precisa
+- `anagrafica/ricerca_fonti.py`: in «Cerca o vai a…» (Ctrl+K) i corsi e le competenze escono per pertinenza (codice uguale, titolo/nome, poi descrizione, programma, piano): prima si prendevano 50 risultati a caso e si ordinavano per titolo, e «sicurezza» poteva mostrare solo corsi che la citano nel programma. Edizioni: le più recenti fra tutte quelle trovate. «Chiesta da N mansioni» conta tutte le mansioni della competenza. Il permesso della vista si calcola una volta per richiesta per tutte le fonti (n.63/n.73).
+- `anagrafica/services/formazione_catalogo.py`, `views/formazione.py`, `partials/_formazione_corsi_risultati.html`: elenco corsi ordinato per pertinenza quando si cerca (anche nell'export); se la frase non trova niente, le parole in qualsiasi ordine, con l'avviso sopra i risultati.
+- `anagrafica/tests_ricerca_velocita.py` (nuovo): generatore di catalogo sintetico e test di ordinamento, parole e permessi. Guida Formazione, Centro guide, `docs/moduli/anagrafica.md`.
+
 ### Anagrafica › Skill Matrix di una macchina, prima dell'assunzione spiegata, qualifiche e corsi doppi riga per riga
 - `anagrafica/views/qualifiche.py`, `services/skillmatrix_vista.py`, `templates/anagrafica/pages/skill_matrix_macchina.html`: Skill Matrix di una sola macchina o processo (`?colonna=` dall'intestazione, `?macchina=` dalla scheda asset) con stato, livello richiesto e prossima rivalutazione; avviso se la macchina non è una colonna. Prima la singola macchina non si apriva (n.54).
 - `anagrafica/services/struttura_macchina.py`, `assets/views/asset_detail.py`, `assets/templates/assets/partials/asset_operatori_abilitati.html`: «Apri la Skill Matrix della macchina →» nel riquadro Operatori abilitati; il riquadro conta come la matrice (anche le righe sulla sola mansione, senza cessati); errore ora nel log.
