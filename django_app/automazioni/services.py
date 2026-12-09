@@ -2753,6 +2753,24 @@ def _find_previous_approval(action: Any, run_log: AutomationRunLog | None) -> An
     )
 
 
+def _invio_smtp_esito_incerto(exc: BaseException) -> bool:
+    """True se l'errore e' arrivato a connessione gia' aperta senza un rifiuto del server.
+
+    Chiusura della connessione o timeout in lettura mentre si attende la risposta:
+    il server puo' aver gia' accettato la mail (09/12/2026 «The read operation
+    timed out» dopo il DATA, mail arrivata). Un rifiuto esplicito (codice 4xx/5xx,
+    destinatario rifiutato) o un errore prima dell'invio resta un fallimento certo.
+    """
+    import smtplib
+
+    if isinstance(exc, (smtplib.SMTPResponseException, smtplib.SMTPRecipientsRefused)):
+        return False
+    return isinstance(
+        exc,
+        (smtplib.SMTPServerDisconnected, TimeoutError, ConnectionResetError, ConnectionAbortedError, BrokenPipeError),
+    )
+
+
 def _send_approval_email(
     *,
     approver_emails: list[str],
@@ -4898,33 +4916,85 @@ def _execute_action(
                     for approver_email in pending_email_recipients:
                         approve_url, reject_url, raw_link = _personal_links(approver_email)
                         tpl_subject, html_override, text_override = _render_with_template(approve_url, reject_url)
+                        # L'invio parte sempre su una connessione gia' aperta: un errore di
+                        # collegamento e' un fallimento certo, uno durante l'invio no
+                        # (vedi _invio_smtp_esito_incerto).
+                        own_connection = None
+                        send_connection = mail_connection
+                        if send_connection is None:
+                            try:
+                                from django.core.mail import get_connection
+
+                                own_connection = get_connection(fail_silently=False)
+                                own_connection.open()
+                                send_connection = own_connection
+                            except Exception as open_exc:
+                                own_connection = None
+                                delete_link(raw_link)
+                                _registra_mail(action, run_log, payload_context, origine="approvazione",
+                                               to=[approver_email], subject=tpl_subject or subject,
+                                               errore=f"{type(open_exc).__name__}: {open_exc}")
+                                logger.warning("send_approval: connessione SMTP per %s non aperta: %s", approver_email, open_exc)
+                                delivery_failures.append(f"email a {approver_email} ({type(open_exc).__name__}: {open_exc})")
+                                continue
                         try:
-                            _send_approval_email(
-                                approver_emails=[approver_email],
-                                subject=tpl_subject or subject,
-                                message_body=message_body,
-                                approve_url=approve_url,
-                                reject_url=reject_url,
-                                approve_label=approve_label,
-                                reject_label=reject_label,
-                                expires_at=approval.expires_at,
-                                html_body_override=html_override,
-                                text_body_override=text_override,
-                                calendar_event=calendar_event,
-                                calendar_opt_in=calendar_opt_in,
-                                connection=mail_connection,
-                            )
-                        except Exception as send_exc:
-                            delete_link(raw_link)
+                            try:
+                                _send_approval_email(
+                                    approver_emails=[approver_email],
+                                    subject=tpl_subject or subject,
+                                    message_body=message_body,
+                                    approve_url=approve_url,
+                                    reject_url=reject_url,
+                                    approve_label=approve_label,
+                                    reject_label=reject_label,
+                                    expires_at=approval.expires_at,
+                                    html_body_override=html_override,
+                                    text_body_override=text_override,
+                                    calendar_event=calendar_event,
+                                    calendar_opt_in=calendar_opt_in,
+                                    connection=send_connection,
+                                )
+                            except Exception as send_exc:
+                                if _invio_smtp_esito_incerto(send_exc):
+                                    # Il server ha chiuso o non ha risposto DOPO aver ricevuto la
+                                    # mail: puo' essere arrivata. Il link resta valido e la
+                                    # richiesta non si cancella (09/12/2026: link arrivato e poi
+                                    # «Link non valido» perche' cancellato).
+                                    logger.warning("send_approval: esito incerto della mail a %s: %s", approver_email, send_exc)
+                                    _registra_mail(action, run_log, payload_context, origine="approvazione",
+                                                   to=[approver_email], subject=tpl_subject or subject,
+                                                   errore=(f"Esito incerto ({type(send_exc).__name__}: {send_exc}): "
+                                                           "la mail potrebbe essere arrivata, il link resta valido."))
+                                    result_message_parts.append(
+                                        f"Esito incerto della mail a {approver_email} ({type(send_exc).__name__}): "
+                                        "il server non ha confermato la consegna; il link resta valido. "
+                                        "Se non è arrivata, si decide dal portale."
+                                    )
+                                    delivered_now.append(approver_email)
+                                    # La connessione condivisa e' rotta: i destinatari successivi ne aprono una propria.
+                                    if mail_connection is not None and send_connection is mail_connection:
+                                        try:
+                                            mail_connection.close()
+                                        except Exception:
+                                            logger.debug("send_approval: chiusura connessione SMTP non riuscita", exc_info=True)
+                                        mail_connection = None
+                                    continue
+                                delete_link(raw_link)
+                                _registra_mail(action, run_log, payload_context, origine="approvazione",
+                                               to=[approver_email], subject=tpl_subject or subject,
+                                               errore=f"{type(send_exc).__name__}: {send_exc}")
+                                logger.warning("send_approval: email a %s non inviata: %s", approver_email, send_exc)
+                                delivery_failures.append(f"email a {approver_email} ({type(send_exc).__name__}: {send_exc})")
+                                continue
                             _registra_mail(action, run_log, payload_context, origine="approvazione",
-                                           to=[approver_email], subject=tpl_subject or subject,
-                                           errore=f"{type(send_exc).__name__}: {send_exc}")
-                            logger.warning("send_approval: email a %s non inviata: %s", approver_email, send_exc)
-                            delivery_failures.append(f"email a {approver_email} ({type(send_exc).__name__}: {send_exc})")
-                            continue
-                        _registra_mail(action, run_log, payload_context, origine="approvazione",
-                                       to=[approver_email], subject=tpl_subject or subject)
-                        delivered_now.append(approver_email)
+                                           to=[approver_email], subject=tpl_subject or subject)
+                            delivered_now.append(approver_email)
+                        finally:
+                            if own_connection is not None:
+                                try:
+                                    own_connection.close()
+                                except Exception:
+                                    logger.debug("send_approval: chiusura connessione SMTP non riuscita", exc_info=True)
                     if delivered_now:
                         result_message_parts.append(
                             f"Email approvazione inviata a {', '.join(delivered_now)}."
