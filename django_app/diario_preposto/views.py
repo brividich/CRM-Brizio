@@ -36,6 +36,7 @@ from .forms import EliminaSegnalazioneForm, SegnalazioneForm
 from .models import DiarioPrepostoImpostazioni, SegnalazioneAllegato, SegnalazionePreposto, impronta_file
 from core import naming
 from core.upload_limits import DOCUMENT_MAX_BYTES
+from core.upload_mime import VIDEO_MP4_MIMES
 
 logger = logging.getLogger(__name__)
 
@@ -61,8 +62,10 @@ DIARIO_ALLEGATO_EXTENSIONS = {
     ".xlsx",
     ".txt",
     ".csv",
+    ".mp4",
 }
 DIARIO_ALLEGATO_MIMES = {
+    *VIDEO_MP4_MIMES,
     "application/pdf",
     "image/png",
     "image/jpeg",

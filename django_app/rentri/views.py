@@ -49,6 +49,7 @@ from .servizi import (
 from .sharepoint import _graph_configured, pull as sharepoint_pull
 from .validazione import quantita_da_testo
 from core.upload_limits import DOCUMENT_MAX_BYTES
+from core.upload_mime import VIDEO_MP4_MIMES
 
 logger = logging.getLogger(__name__)
 
@@ -73,8 +74,9 @@ def _validate_rentri_csv(uploaded_file):
 
 
 _ALLEGATO_MAX_BYTES = DOCUMENT_MAX_BYTES
-_ALLEGATO_ALLOWED_EXTENSIONS = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".jpg", ".jpeg", ".png", ".webp"}
+_ALLEGATO_ALLOWED_EXTENSIONS = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".jpg", ".jpeg", ".png", ".webp", ".mp4"}
 _ALLEGATO_ALLOWED_MIMES = {
+    *VIDEO_MP4_MIMES,
     "application/pdf",
     "application/msword",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",

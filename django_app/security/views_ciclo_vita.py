@@ -339,7 +339,7 @@ def _carica_firmato(request, utente: str) -> None:
         messages.error(request, "Scegli la scansione del verbale firmato.")
         return
     try:
-        valida_per_estensione(file, svc.ALLEGATO_ESTENSIONI, max_bytes=svc.ALLEGATO_MAX_BYTES, label="Verbale firmato")
+        valida_per_estensione(file, svc.VERBALE_FIRMATO_ESTENSIONI, max_bytes=svc.ALLEGATO_MAX_BYTES, label="Verbale firmato")
         iso.carica_verbale_firmato(c, file, utente)
     except UploadMimeValidationError as exc:
         messages.error(request, f"{exc} Ammessi: PDF o foto PNG/JPG, fino a 15 MB.")

@@ -284,10 +284,11 @@ class RegistroOFIForm(forms.ModelForm):
 
 
 class RegistroOFIAllegatoForm(forms.Form):
-    """Evidenza di una voce del registro: PDF, immagini, Word o Excel, validati per MIME reale."""
+    """Evidenza di una voce del registro: PDF, immagini, Word, Excel o video MP4, validati per MIME reale."""
 
-    ESTENSIONI = {".pdf", ".png", ".jpg", ".jpeg", ".docx", ".xlsx"}
+    ESTENSIONI = {".pdf", ".png", ".jpg", ".jpeg", ".docx", ".xlsx", ".mp4"}
     MIME = {
+        "video/mp4", "video/x-m4v", "video/quicktime", "video/3gpp",
         "application/pdf", "image/png", "image/jpeg",
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

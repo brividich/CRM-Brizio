@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Allegati: video .mp4 ammessi in tutti i caricamenti di allegati
+
+- Si può caricare un video `.mp4` (es. il difetto ripreso col telefono) negli allegati di asset (documenti e macchine), anomalie e NC (anche dalle mail), ticket, task, DPI, fornitori, notizie, bacheca, diario preposto, RENTRI, SMO, documenti di dipendenti, enti e corsi, registro OFI, allegati SOC e ciclo di vita PC, allegati delle visite in reception. Il controllo verifica il contenuto vero (MIME video e firma `ftyp`): un file rinominato .mp4 viene rifiutato. Per i video vale almeno il limite unico degli allegati (`UPLOAD_MAX_FILE_MB`, 100 MB) anche dove i documenti hanno un tetto più basso; i video si aprono nel browser.
+- Restano esclusi: loghi e immagini, import Excel/CSV, scansioni lette da OCR/AI, referti medici, verbale di consegna firmato, schede di sicurezza, documenti SGI, upload pubblici dal QR.
+- File: `core/upload_mime.py` (`VIDEO_MP4_MIMES`, firma, limite), `core/download_security.py`, `assets/views/_helpers.py`, `anomalie/views.py`, `anomalie/nc_views.py`, `tickets/views.py`, `tasks/forms.py`, `dpi/views.py`, `fornitori/forms.py`, `notizie/forms.py`, `admin_portale/views_bacheca.py`, `diario_preposto/views.py`, `rentri/views.py`, `smo/views.py`, `anagrafica/views/_helpers.py` (+ `_ALLOWED_REFERTO_EXTENSIONS` per `visite.py`), `gestione_specifiche/forms.py`, `security/forms.py`, `security/services/ciclo_vita_pc.py` (+ `VERBALE_FIRMATO_ESTENSIONI`), `security/views_ciclo_vita.py`, `reception/importa.py`, `accept` dei campi file nei template; test `core/test_upload_mime.py` (`VideoMp4Tests`); `docs/moduli/core.md`.
+
 ### Assistente AI: guida dinamica «Cosa faccio qui?» in ogni pagina
 
 - **Nuovo pulsante in alto (Alt+G)** su tutte le pagine: dice cosa c'è da fare adesso a chi guarda, con i suoi permessi, e porta al pulsante giusto. Dialogo centrato con stato, passi in ordine di urgenza, stati e soglie con i valori impostati, capitoli della guida, «Ti è servito?». Non usa il modello di linguaggio. `core/guida_dinamica.py`, `core/static/core/js/guida-pagina.js`, `core/static/core/css/guida-pagina.css`, `core/templates/core/base.html`, `core/templates/core/components/topnav.html`.

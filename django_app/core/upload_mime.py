@@ -82,6 +82,8 @@ _MAGIC_SIGNATURES: dict[str, list[tuple[int, bytes]]] = {
     # Office legacy (OLE Compound Document)
     ".xls": [(0, b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1")],
     ".doc": [(0, b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1")],
+    # Video MP4 (ISO base media): box "ftyp" subito dopo i 4 byte della dimensione.
+    ".mp4": [(4, b"ftyp")],
 }
 
 
@@ -217,6 +219,10 @@ def validate_extension_and_mime(
 # .doc/.xls/.msg): sono accettate solo per l'estensione giusta **e** se la firma
 # binaria coincide (un HTML rinominato .docx non ha la firma ZIP).
 
+# Video .mp4: le etichette che libmagic usa a seconda della versione e del "brand"
+# (un MP4 girato col telefono può risultare video/quicktime o video/3gpp).
+VIDEO_MP4_MIMES = frozenset({"video/mp4", "video/x-m4v", "video/quicktime", "video/3gpp"})
+
 _OFFICE_ZIP = {"application/zip", "application/octet-stream"}
 _OLE = {"application/cdfv2", "application/x-ole-storage"}
 _FIRMA_OLE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
@@ -241,6 +247,7 @@ MIME_PER_ESTENSIONE: dict[str, set[str]] = {
     ".odt": {"application/vnd.oasis.opendocument.text"} | _OFFICE_ZIP,
     ".ods": {"application/vnd.oasis.opendocument.spreadsheet"} | _OFFICE_ZIP,
     ".ppt": {"application/vnd.ms-powerpoint"} | _OLE,
+    ".mp4": set(VIDEO_MP4_MIMES),
 }
 
 # Tipo da registrare quando libmagic dà un'etichetta generica.
@@ -272,6 +279,10 @@ def valida_per_estensione(uploaded_file, estensioni: set[str], *, max_bytes: int
     """
     raw_name = getattr(uploaded_file, "name", "") or ""
     ext = Path(safe_filename(raw_name)).suffix.lower()
+    if ext == ".mp4" and ext in estensioni:
+        # Un video pesa più di un documento: vale almeno il limite unico degli allegati.
+        from core.upload_limits import DOCUMENT_MAX_BYTES
+        max_bytes = max(max_bytes, DOCUMENT_MAX_BYTES)
     ammessi = MIME_PER_ESTENSIONE.get(ext, set()) if ext in estensioni else set()
     mime = validate_extension_and_mime(
         uploaded_file, allowed_extensions=estensioni, allowed_mimes=ammessi or {"-"},

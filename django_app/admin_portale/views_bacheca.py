@@ -30,7 +30,7 @@ from core.models import HubLink, HubLinkCategory, HubLinkRoleAccess
 from .decorators import legacy_admin_required
 from core.upload_limits import DOCUMENT_MAX_BYTES, DOCUMENT_MAX_MB
 
-ALLOWED_UPLOAD_EXT = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".png", ".jpg", ".jpeg"}
+ALLOWED_UPLOAD_EXT = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".png", ".jpg", ".jpeg", ".mp4"}
 MAX_UPLOAD_BYTES = DOCUMENT_MAX_BYTES
 
 

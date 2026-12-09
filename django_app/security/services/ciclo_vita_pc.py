@@ -562,7 +562,9 @@ def registra(d, azione: str, valori: dict, utente: str = "") -> str:
     return msg
 
 
-ALLEGATO_ESTENSIONI = {".pdf", ".png", ".jpg", ".jpeg"}
+ALLEGATO_ESTENSIONI = {".pdf", ".png", ".jpg", ".jpeg", ".mp4"}
+# Il verbale firmato è un documento: niente video.
+VERBALE_FIRMATO_ESTENSIONI = {".pdf", ".png", ".jpg", ".jpeg"}
 ALLEGATO_MAX_BYTES = 15 * 1024 * 1024
 
 

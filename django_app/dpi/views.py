@@ -52,6 +52,7 @@ from .models import (
 )
 from core import naming
 from core.upload_limits import DOCUMENT_MAX_BYTES
+from core.upload_mime import VIDEO_MP4_MIMES
 from core.permessi.impostazioni import impostazioni_o
 
 logger = logging.getLogger(__name__)
@@ -65,8 +66,9 @@ DPI_ALLOWED_IMAGE_MIMES = {
     "image/bmp",
     "image/x-ms-bmp",
 }
-DPI_DOCUMENT_ALLOWED_EXTENSIONS = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".jpg", ".jpeg", ".png"}
+DPI_DOCUMENT_ALLOWED_EXTENSIONS = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".jpg", ".jpeg", ".png", ".mp4"}
 DPI_DOCUMENT_ALLOWED_MIMES = {
+    *VIDEO_MP4_MIMES,
     "application/pdf",
     "application/msword",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",

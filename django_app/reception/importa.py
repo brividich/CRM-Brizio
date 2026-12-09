@@ -18,7 +18,7 @@ from .models import AllegatoVisita, PartecipanteGruppo, Visita
 
 MAX_RIGHE = 500
 MAX_ALLEGATO_MB = 10
-ESTENSIONI_ALLEGATO = {".pdf", ".xlsx", ".xls", ".csv", ".docx", ".doc", ".odt", ".ods", ".jpg", ".jpeg", ".png", ".txt"}
+ESTENSIONI_ALLEGATO = {".pdf", ".xlsx", ".xls", ".csv", ".docx", ".doc", ".odt", ".ods", ".jpg", ".jpeg", ".png", ".txt", ".mp4"}
 
 # Intestazioni del modello; in lettura bastano Cognome e Nome, le altre sono facoltative.
 COLONNE = ("Cognome", "Nome", "Azienda / scuola", "Email", "Telefono")
@@ -209,7 +209,7 @@ def controlla_allegato(file) -> str:
     estensione = PurePath(file.name or "").suffix.lower()
     if estensione not in ESTENSIONI_ALLEGATO:
         return f"Tipo di file non ammesso. Ammessi: {', '.join(sorted(e.lstrip('.') for e in ESTENSIONI_ALLEGATO))}."
-    if file.size > MAX_ALLEGATO_MB * 1024 * 1024:
+    if estensione != ".mp4" and file.size > MAX_ALLEGATO_MB * 1024 * 1024:  # i video hanno il limite unico
         return f"Il file supera {MAX_ALLEGATO_MB} MB."
     from core.upload_mime import UploadMimeValidationError, valida_per_estensione
 
