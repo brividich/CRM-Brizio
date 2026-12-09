@@ -56,11 +56,24 @@ def _acl(request, path: str) -> bool:
 
 
 def _sicuro(funzione, request) -> bool:
-    try:
-        return bool(funzione(request))
-    except Exception:
-        logger.warning("ricerca_fonti anagrafica: permesso non calcolato", exc_info=True)
-        return False
+    """``funzione(request)`` una volta sola per richiesta (più fonti usano lo stesso helper:
+    corsi, edizioni e mansioni di rischio ``_can_view_formazione``; Mansionario, struttura e
+    competenze ``_puo_vedere``). Errore = no."""
+    chiave = f"{getattr(funzione, '__module__', '')}.{getattr(funzione, '__qualname__', repr(funzione))}"
+    cache = getattr(request, "_ricerca_fonti_helper", None)
+    if cache is None:
+        cache = {}
+        try:
+            setattr(request, "_ricerca_fonti_helper", cache)
+        except Exception:
+            pass
+    if chiave not in cache:
+        try:
+            cache[chiave] = bool(funzione(request))
+        except Exception:
+            logger.warning("ricerca_fonti anagrafica: permesso non calcolato", exc_info=True)
+            cache[chiave] = False
+    return cache[chiave]
 
 
 def _vede_formazione(request) -> bool:
@@ -115,6 +128,34 @@ def _vede_fornitori(request) -> bool:
 
 
 # ── utilità ─────────────────────────────────────────────────────────────────
+
+def pertinenza(q: str, codice: str, titolo: str) -> int:
+    """Quanto un risultato risponde a ``q`` (0 = il più pertinente).
+
+    0 codice uguale · 1 codice che inizia così · 2 titolo che inizia con la frase · 3 titolo che
+    contiene la frase · 4 tutte le parole nel codice o nel titolo · 5 trovato solo negli altri campi
+    (descrizione, programma, tipo, piano…). Così chi scrive «sicurezza» vede prima i corsi che
+    lo hanno nel titolo, non quelli che lo citano nel programma.
+    """
+    from core.ricerca_contenuti import parole
+
+    t = (q or "").strip().lower()
+    cod, tit = (codice or "").lower(), (titolo or "").lower()
+    if not t:
+        return 5
+    if cod == t:
+        return 0
+    if cod.startswith(t):
+        return 1
+    if tit.startswith(t):
+        return 2
+    if t in tit:
+        return 3
+    testo = f"{cod} {tit}"
+    if all(p.lower() in testo for p in parole(t)):
+        return 4
+    return 5
+
 
 def _ore(valore) -> str:
     if valore is None or valore == "":
@@ -281,10 +322,20 @@ class FonteCorsi(Fonte):
     def cerca(self, request, q: str) -> list[dict]:
         campi = ("codice", "titolo", "descrizione", "programma__argomento", "tipo__nome", "categoria__nome",
                  "piano__nome", "riferimento_fonte", "qualifica__nome")
-        ids = list(corsi_indicizzati().filter(q_parole(q, campi)).values_list("pk", flat=True).distinct()[:50])
-        qs = corsi_indicizzati().filter(pk__in=ids).select_related("tipo", "piano").order_by("titolo")
+        # Prima chi ha le parole nel codice o nel titolo (la ricerca precisa), poi chi le ha solo
+        # negli altri campi; dentro, l'ordine di :func:`pertinenza` e il titolo.
+        forti = list(corsi_indicizzati().filter(q_parole(q, ("codice", "titolo")))
+                     .values_list("pk", "codice", "titolo")[:200])
+        candidati = {pk: (cod, tit) for pk, cod, tit in forti}
+        if len(candidati) < self.limite:
+            for pk, cod, tit in (corsi_indicizzati().filter(q_parole(q, campi)).exclude(pk__in=list(candidati))
+                                 .values_list("pk", "codice", "titolo").distinct().order_by("titolo")[:self.limite]):
+                candidati.setdefault(pk, (cod, tit))
+        scelti = sorted(candidati, key=lambda pk: (pertinenza(q, *candidati[pk]), (candidati[pk][1] or "").lower(),
+                                                   pk))[: self.limite]
+        per_pk = corsi_indicizzati().filter(pk__in=scelti).select_related("tipo", "piano").in_bulk()
         righe = []
-        for c in qs[: self.limite]:
+        for c in (per_pk[pk] for pk in scelti if pk in per_pk):
             righe.append({
                 "label": f"{c.codice} · {c.titolo}",
                 "sub": " · ".join(x for x in (
@@ -454,9 +505,17 @@ class FonteEdizioni(Fonte):
     def cerca(self, request, q: str) -> list[dict]:
         campi = ("codice_sessione", "edizione", "corso__titolo", "corso__codice", "sede",
                  "docente_nome", "docente__nome", "docente_ente__nome")
-        ids = list(edizioni_indicizzate().filter(q_parole(q, campi)).values_list("pk", flat=True).distinct()[:50])
+        # Le più recenti fra tutte quelle trovate (prima prendeva 50 a caso e ordinava solo quelle);
+        # il codice dell'edizione scritto per intero va comunque in cima.
+        trovate = list(edizioni_indicizzate().filter(q_parole(q, campi))
+                       .values_list("pk", "codice_sessione", "data_inizio").distinct()
+                       .order_by("-data_inizio", "-pk")[:200])
+        t = (q or "").strip().lower()
+        trovate.sort(key=lambda x: (0 if (x[1] or "").lower() == t else 1 if (x[1] or "").lower().startswith(t) else 2))
+        scelte = [pk for pk, _c, _d in trovate[: self.limite]]
+        per_pk = edizioni_indicizzate().filter(pk__in=scelte).select_related("corso").in_bulk()
         righe = []
-        for s in edizioni_indicizzate().filter(pk__in=ids).select_related("corso").order_by("-data_inizio")[: self.limite]:
+        for s in (per_pk[pk] for pk in scelte if pk in per_pk):
             righe.append({
                 "label": f"{s.codice_sessione} · {s.corso.titolo}",
                 "sub": " · ".join(x for x in (_periodo(s.data_inizio, s.data_fine), s.sede,
@@ -1271,15 +1330,33 @@ class FonteCompetenze(Fonte):
     def cerca(self, request, q: str) -> list[dict]:
         from .models import CompetenzaCatalogo
 
-        qs = (CompetenzaCatalogo.objects.filter(attiva=True)
-              .filter(q_parole(q, ("nome", "descrizione", "voci__nome", "voci__mansione__display")))
-              .annotate(n_mansioni=Count("voci__mansione", distinct=True)).order_by("nome"))
-        return [{
-            "label": c.nome,
-            "sub": f"chiesta da {c.n_mansioni} mansioni" if c.n_mansioni != 1 else "chiesta da 1 mansione",
-            "preview": (c.descrizione or "")[:160],
-            "url": reverse("anagrafica:mansionario_competenza", args=[c.pk]),
-        } for c in qs[: self.limite]]
+        from .models_skillmatrix import VoceMacchinaCatalogo
+
+        trovate = dict(CompetenzaCatalogo.objects.filter(attiva=True)
+                       .filter(q_parole(q, ("nome", "descrizione", "voci__nome", "voci__mansione__display")))
+                       .values_list("pk", "nome").distinct()[:200])
+        # Prima chi ha le parole nel nome, poi chi le ha nella descrizione o nelle mansioni.
+        scelte = sorted(trovate, key=lambda pk: (pertinenza(q, "", trovate[pk]), trovate[pk].lower(), pk))[: self.limite]
+        if not scelte:
+            return []
+        # «Chiesta da N mansioni» su tutte le voci della competenza, non solo su quelle che
+        # contengono le parole cercate (prima il conteggio usava la stessa unione del filtro).
+        n_mansioni = dict(VoceMacchinaCatalogo.objects.filter(catalogo_id__in=scelte).values("catalogo_id")
+                          .annotate(n=Count("mansione", distinct=True)).values_list("catalogo_id", "n").order_by())
+        per_pk = CompetenzaCatalogo.objects.filter(pk__in=scelte).in_bulk()
+        righe = []
+        for pk in scelte:
+            c = per_pk.get(pk)
+            if c is None:
+                continue
+            n = n_mansioni.get(pk, 0)
+            righe.append({
+                "label": c.nome,
+                "sub": f"chiesta da {n} mansioni" if n != 1 else "chiesta da 1 mansione",
+                "preview": (c.descrizione or "")[:160],
+                "url": reverse("anagrafica:mansionario_competenza", args=[c.pk]),
+            })
+        return righe
 
     def brani(self):
         from .models import CompetenzaCatalogo

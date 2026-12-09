@@ -161,6 +161,10 @@ SEZIONI = [
             ("p", "Scheda «Accessi IT» (solo per chi vede il Security Center): gli account della ditta in Active Directory, "
                   "Microsoft 365, VPN, portale e badge dal Registro identità del SOC, il contratto (valido, scaduto o nessuno), "
                   "gli accessi VPN degli ultimi 30 giorni e il software di cui la ditta applica gli aggiornamenti, con le CVE aperte."),
+            ("p", "In cima «Controllo degli accessi IT» con il semaforo (Tutto a posto, Da guardare, Da sistemare) e cosa fare: "
+                  "domini mancanti, di posta pubblica, doppi su un'altra ditta o senza account; account da confermare o con più "
+                  "titolari; account attivi senza contratto valido o contratto entro 30 giorni; alert aperti; VPN ferme da 30 "
+                  "giorni; Registro identità non letto da più di 2 giorni."),
             ("def", [
                 ("Domini email", "in «Modifica»: gli account con quel dominio diventano della ditta alla lettura delle 05:50."),
                 ("Alert", "account usato a contratto scaduto, senza contratto o con la ditta disattivata."),

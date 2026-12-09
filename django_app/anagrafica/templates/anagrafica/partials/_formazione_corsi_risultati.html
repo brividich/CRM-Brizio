@@ -10,6 +10,7 @@
         {% if n_da_rivedere %}<a class="cl-chip{% if filtro_rinnovo %} on{% endif %}" href="?{{ qs_senza_rinnovo }}{% if not filtro_rinnovo %}rinnovo=1{% endif %}" title="Corsi una tantum con parole che fanno pensare a un rinnovo (aggiornamento, antincendio, primo soccorso, carrelli, preposto, PLE, gru…)">Una tantum da rivedere ({{ n_da_rivedere }})</a>{% endif %}
       </div>
 {% if htmx %}<span class="fmd-count" id="cl-n-corsi" hx-swap-oob="true">{{ page_obj.paginator.count }}</span><span id="cl-export" hx-swap-oob="true">{% include "anagrafica/partials/_export_buttons.html" with export_key="formazione_corsi" %}</span>{% endif %}
+{% if ricerca_per_parole and page_obj.paginator.count %}<p class="fmd-muted" style="margin:4px 0;font-size:12.5px;">Nessun corso con «{{ q_search }}» scritto così: qui quelli che hanno tutte le parole, in qualsiasi ordine. In cima chi le ha nel codice o nel titolo.</p>{% endif %}
 {# Filtri attivi oltre alla ricerca: la ricerca cerca dentro questi; ognuno si toglie con la ×. #}
 {% if filtri_attivi %}
       <div class="cl-chips cl-attivi"><span class="cl-lbl">Filtri attivi</span>

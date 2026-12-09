@@ -9,6 +9,8 @@ Area **Operations** · URL `/fornitori/` · codice [`django_app/fornitori/`](../
 
 **Anagrafica Fornitori** (modulo e permessi ACL separati da Anagrafica HR): dashboard KPI spesa/ordini/asset, lista filtrabile, scheda fornitore con documenti / ordini / valutazioni qualità / asset assegnati. I modelli restano in `anagrafica.models` per compatibilità con le FK storiche di assets
 
+**Controllo degli accessi IT (09/12/2026, nessuna migrazione)**: `collegamenti.controllo_accessi_it` dai dati della scheda (nessuna scrittura): semaforo ok/attenzione/problema con cosa fare per domini mancanti, pubblici (`DOMINI_PUBBLICI`), doppi su un'altra ditta o senza account, account in conflitto o proposti, account attivi senza contratto valido, contratto entro `GIORNI_CONTRATTO` (30), alert aperti, VPN senza accessi da 30 giorni, Registro identità non letto da `GIORNI_LETTURA` (2) giorni. Test `fornitori/test_accessi_it_controllo.py`.
+
 **Accessi IT e collegamenti (03/12/2026)**: campo «Domini email»; scheda «Accessi IT» (chi vede il SOC) con account dal Registro identità, VPN 30 giorni, contratto e software di cui la ditta applica gli aggiornamenti (CVE aperte); scadenze asset con «Ditta che se ne occupa» (`AssetAdministrativeDeadline.fornitore`), eventi HSE con «Ditta esterna coinvolta» (`RilevazioneIncidente.fornitore`, rilevazione_incidenti 0010) nel riepilogo annuale; reception › Ditte mostra il fornitore abbinato (GuestPortal o stesso nome); ticket delegati anche dal Security Center.
 
 ## Dettaglio

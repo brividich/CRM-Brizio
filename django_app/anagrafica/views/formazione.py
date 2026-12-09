@@ -1342,7 +1342,7 @@ def formazione_corsi_list(request):
     ]
     n_in_tutto = None
     if q_search and filtri_attivi:
-        n_in_tutto = TrainingCourse.objects.filter(_cat.q_ricerca(q_search)).count()
+        n_in_tutto = _cat.filtra_ricerca(TrainingCourse.objects.all(), q_search)[0].count()
 
     template = ("anagrafica/partials/_formazione_corsi_risultati.html" if htmx
                 else "anagrafica/pages/formazione_corsi.html")
@@ -1350,6 +1350,7 @@ def formazione_corsi_list(request):
         "htmx": htmx,
         "filtri_attivi": filtri_attivi,
         "n_in_tutto": n_in_tutto,
+        "ricerca_per_parole": _f.get("per_parole", False),
         "qs_solo_ricerca": urlencode({"q": q_search}),
         "qs_senza_modo": _base_qs("modo"),
         "qs_senza_tipo": _base_qs("tipo"),
