@@ -786,15 +786,22 @@ GUIDA = {
                     "Corsi senza tipo: efficacia dopo 3 mesi (modificabile in Tipi di corso).",
                     "Qualifiche → «Allinea dai corsi fatti»: qualifiche dei completamenti precedenti al collegamento.",
                     "Integrità dati → completamenti con data futura: «Porta alla data reale» o «Annulla con motivo».",
-                    "Integrità dati → «Completamenti prima dell'assunzione»: corsi datati prima del primo ingresso in azienda, "
-                    "per persona, con avviso in cima; correggi la data di assunzione dalla scheda, poi «Va bene così» o "
-                    "«Annulla con motivo». Con 3+ edizioni interne prima dell'ingresso: «Controlla la data di assunzione».",
+                    "Integrità dati → «Completamenti prima dell'assunzione»: corsi datati prima dell'ingresso in azienda (la più "
+                    "vecchia tra prima assunzione, assunzione corrente e primo contratto dello storico contratti). «Perché "
+                    "succede» divide le persone per causa, una per persona: Persona o data sbagliata (meno di 15 anni alla data "
+                    "del corso), Manca la prima assunzione (compilala nella scheda: le righe spariscono), Edizioni interne prima "
+                    "dell'ingresso, Formazione fatta prima, altrove; ognuna con «Cosa fare» e filtro. Poi «Va bene così» o "
+                    "«Annulla con motivo».",
+                    "Integrità dati → «Qualifiche doppie»: stessa qualifica più volte con la stessa data = copie. La tabella "
+                    "«cosa fa «Unisci», riga per riga» mostra per gruppo le righe di oggi, quale resta e perché, cosa riceve "
+                    "e com'è dopo (stessa regola dell'esecuzione); «Un esempio» spiega il caso. Date diverse non si toccano.",
                     "Integrità dati → «Corsi doppi» apre la pagina Corsi doppi: per ogni corso ricreato col codice del "
                     "gestionale si decide riga per riga «Accorpa» (entra nel corso raggruppato, che lo archivia) o «Tieni "
                     "separato» (le copie tornano nel suo corso); i completamenti doppi si annullano con il motivo. «Accorpa» porta "
                     "le edizioni con lezioni, presenze, fogli firme e documenti, unisce le edizioni dello stesso giorno e sposta "
                     "i contenuti del corso (programma, quiz, regole, assegnazioni…); date a più di 180 giorni = rinnovi veri. Proposta "
-                    "dai titoli con il motivo, scheda laterale con prima e dopo per le due scelte, «Prova le N decise», "
+                    "dai titoli con il motivo, scheda laterale con prima e dopo per le due scelte e «Effetti sugli iscritti, persona "
+                    "per persona» (completamenti oggi → dopo e cosa cambia per la persona), «Prova le N decise», "
                     "«Esegui le N decisioni» con una foto per coppia: da «Foto dei dati» si ripristina qualsiasi coppia o giro "
                     "(con le foto successive che toccano le stesse righe). Le righe degli attestati da cartella "
                     "passano al corso giusto.",
@@ -853,6 +860,7 @@ GUIDA = {
                 ("ul", [
                     "Competenze → Abilitazioni → Abilitazioni macchina, oppure Organizzazione → Struttura → Skill Matrix (/anagrafica/skill-matrix/): colonne = macchine e processi, raggruppate per reparto con il capo reparto (CAR) sopra; persone raggruppate per reparto, il CAR per primo con il segno «CAR», l'orario (N, T1, T2) accanto al nome.",
                     "Filtri: reparto, «Cerca persona o colonna», «Solo da rivalutare», «Solo sospese», «Solo macchine», «Disponibili il» (assenze del giorno). Le tessere «Macchine scoperte», «Rischio uomo-solo» e «Da rivalutare» aprono la matrice filtrata.",
+                    "Skill Matrix di una sola macchina o processo: clic sul nome della colonna (oppure, dalla scheda della macchina in Asset, riquadro «Operatori abilitati», «Apri la Skill Matrix della macchina →»). Restano solo quella colonna e le persone in lista, con accanto al livello «Stato» (Operativo, In addestramento, Sospesa, Da sospendere con il requisito che manca), «Richiesto» e «Prossima rivalutazione»; in testa in lista, operativi, livelli, «scoperta» o «rischio uomo-solo» e i link alla scheda della mansione e della macchina. «mostra tutta la matrice» torna alla vista intera; Esporta esce con la sola colonna. Una macchina senza mansione attiva abbinata lo dice in cima, con il link «Abbina le macchine». Il riquadro «Operatori abilitati» della macchina conta come la matrice: anche chi è in lista sulla sola mansione della macchina, senza i cessati.",
                     "Clic su una cella: scheda a destra con livello, livello richiesto, stato, prossima rivalutazione e storico. Con il permesso «Skill Matrix - Gestisci»: «Cambia livello» (motivo obbligatorio), «Sospendi» / «Riattiva», «Togli dalla lista» (motivo obbligatorio), «Rivalutazione al», «Orario della persona». Su una cella vuota «Chiedi l'abilitazione» e, su chi è già in lista sotto O, «Chiedi il livello più alto»: aprono la richiesta RAM già compilata con persona e mansione, che segue il flusso di sempre (approvazione RDD, sessione formativa con valutazione P/A/C, livello registrato alla chiusura); dalla matrice non si abilita più direttamente. Se una richiesta è già aperta la scheda la mostra con il suo stato. Ogni modifica scrive uno scatto nello storico con il motivo. Se la mansione ha le competenze definite il livello si cambia solo da «Valuta» nel Mansionario.",
                     "Spunta più persone: «Prossima rivalutazione al … Sposta» per tutte le loro abilitazioni, oppure «Esporta solo loro» in Excel, PDF HUB o PDF MOD.187.",
                     "Requisiti formali (scheda della cella, «Requisiti formali»): corso qualificante della colonna (serve da L in su) e, per le competenze della mansione, corso, qualifica o patentino, qualifica MOD.128 (comprese le approvazioni CND), con stato «fino al», «scade il» (entro 90 giorni), «scaduto il» o «mancante» e il link alla pagina dove si rinnova. Una cella attiva da L in su con un requisito scaduto o mancante è rossa con «!» = «Da sospendere» (MT CN 06 §10.2-10.3; CND MT CN 65 §3.7): la tessera e il filtro «Da sospendere» le elencano, la sospensione la fa chi gestisce con «Sospendi» e il motivo. Pallino giallo = requisito in scadenza.",

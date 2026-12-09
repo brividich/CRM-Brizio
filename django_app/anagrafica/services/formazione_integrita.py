@@ -602,53 +602,182 @@ def porta_alla_data_reale(record, user) -> bool:
 
 # ── Completamenti prima dell'assunzione ──────────────────────────────────────
 
-def date_ingresso(ids=None) -> dict[int, date]:
-    """``legacy_anagrafica_id`` → primo ingresso in azienda (la più vecchia tra prima e ultima
-    assunzione: con una riassunzione vale il primo rapporto)."""
-    from ..models import DipendenteAnagraficaAziendale
+#: Sotto questa età un corso in azienda non può essere della persona: è registrato sulla
+#: persona sbagliata oppure ha la data sbagliata.
+ETA_MINIMA_CORSO = 15
+
+#: Perché un completamento risulta «prima dell'assunzione», dalla causa più certa alla meno.
+#: chiave → (titolo, spiegazione, cosa fare). Una sola causa per persona: la prima che vale.
+CAUSE_PRIMA_ASSUNZIONE = {
+    "eta": (
+        "Persona o data sbagliata",
+        f"Almeno un corso ha una data in cui la persona aveva meno di {ETA_MINIMA_CORSO} anni: non può "
+        "essere suo. È stato registrato sulla persona sbagliata (omonimo, numero di anagrafica scambiato "
+        "in un'importazione) oppure la data del corso è sbagliata.",
+        "Confronta con l'attestato o con l'estrazione del vecchio gestionale; poi «Annulla con motivo» "
+        "le righe che non sono sue.",
+    ),
+    "senza_prima": (
+        "Manca la prima assunzione",
+        "Nella scheda c'è solo l'assunzione corrente (rinnovo, trasformazione o riassunzione) e lo storico "
+        "contratti non ha niente di più vecchio: il confronto usa quella data, che non è il vero ingresso "
+        "in azienda. È la causa più frequente: i corsi sono giusti, manca un dato dell'anagrafica.",
+        "Apri la scheda della persona e compila «Prima assunzione» (o carica il contratto più vecchio "
+        "nello storico): le righe spariscono da sole da questo controllo.",
+    ),
+    "interne": (
+        "Edizioni interne prima dell'ingresso",
+        "La prima assunzione c'è, ma la persona risulta in edizioni fatte in azienda prima di quella data. "
+        "O in azienda c'era già (somministrazione, stage, altra società del gruppo non registrati nello "
+        "storico contratti), o la data di assunzione è sbagliata, o il corso è finito sulla persona sbagliata.",
+        "Controlla la data di assunzione nella scheda; se la persona non poteva esserci, «Annulla con motivo».",
+    ),
+    "altrove": (
+        "Formazione fatta prima, altrove",
+        "Corsi senza un'edizione interna, con data precedente all'ingresso: di solito attestati portati da "
+        "un lavoro precedente (formazione sicurezza, carrelli, primo soccorso).",
+        "Se l'attestato è valido «Va bene così»: le righe non tornano più in questo controllo.",
+    ),
+}
+
+
+def ingressi(ids=None) -> dict[int, dict]:
+    """``legacy_anagrafica_id`` → da quando la persona è in azienda e da dove lo sappiamo.
+
+    ``data`` è la più vecchia tra prima assunzione, assunzione corrente e primo contratto dello
+    storico contratti (somministrazione, stage e tempi determinati precedenti compresi).
+    ``certa`` è falso quando manca la prima assunzione e lo storico contratti non ha niente di più
+    vecchio dell'assunzione corrente: in quel caso ``data`` è solo «non dopo il», non il vero ingresso.
+    """
+    from django.db.models import Min
+
+    from ..models import DipendenteAnagraficaAziendale, DipendenteAnagraficaCivile, StoricoContratto
 
     qs = DipendenteAnagraficaAziendale.objects.exclude(legacy_anagrafica_id__isnull=True)
+    contratti = StoricoContratto.objects.all()
     if ids is not None:
-        qs = qs.filter(legacy_anagrafica_id__in=list(ids))
-    out: dict[int, date] = {}
-    for lid, prima, ultima in qs.values_list("legacy_anagrafica_id", "data_prima_assunzione", "data_assunzione_ultima"):
-        d = min([x for x in (prima, ultima) if x], default=None)
-        if d:
-            out[int(lid)] = d
+        ids = [int(x) for x in ids]
+        qs = qs.filter(legacy_anagrafica_id__in=ids)
+    righe = list(qs.values_list("legacy_anagrafica_id", "data_prima_assunzione", "data_assunzione_ultima"))
+    voluti = {int(r[0]) for r in righe}
+
+    # Primo contratto per persona: per numero di anagrafica e, dove manca, per codice fiscale.
+    primo_contratto: dict[int, date] = {}
+    per_lid = contratti.filter(legacy_anagrafica_id__isnull=False)
+    if ids is not None:
+        per_lid = per_lid.filter(legacy_anagrafica_id__in=ids)
+    for riga in per_lid.values("legacy_anagrafica_id").annotate(primo=Min("data_inizio")).order_by():
+        primo_contratto[int(riga["legacy_anagrafica_id"])] = riga["primo"]
+    per_cf = {r["tax_code"].strip().upper(): r["primo"]
+              for r in (contratti.filter(legacy_anagrafica_id__isnull=True).exclude(tax_code="")
+                        .values("tax_code").annotate(primo=Min("data_inizio")).order_by())}
+    if per_cf:
+        civili = DipendenteAnagraficaCivile.objects.exclude(codice_fiscale="")
+        if ids is not None:
+            civili = civili.filter(legacy_anagrafica_id__in=ids)
+        for lid, cf in civili.values_list("legacy_anagrafica_id", "codice_fiscale"):
+            d = per_cf.get((cf or "").strip().upper())
+            if d and int(lid) in voluti:
+                primo_contratto[int(lid)] = min(d, primo_contratto.get(int(lid), d))
+
+    out: dict[int, dict] = {}
+    for lid, prima, ultima in righe:
+        lid = int(lid)
+        contratto = primo_contratto.get(lid)
+        note = [x for x in (prima, ultima, contratto) if x]
+        if not note:
+            continue
+        d = min(note)
+        if prima and d == prima:
+            fonte = "prima assunzione"
+        elif contratto and d == contratto:
+            fonte = "primo contratto dello storico"
+        else:
+            fonte = "assunzione corrente"
+        certa = bool(prima) or bool(contratto and ultima and contratto < ultima)
+        out[lid] = {"data": d, "prima": prima, "ultima": ultima, "contratto": contratto,
+                    "fonte": fonte, "certa": certa}
     return out
+
+
+def date_ingresso(ids=None) -> dict[int, date]:
+    """``legacy_anagrafica_id`` → primo ingresso in azienda noto (vedi :func:`ingressi`)."""
+    return {lid: dati["data"] for lid, dati in ingressi(ids).items()}
+
+
+def _eta_al(nascita: date, giorno: date) -> int:
+    return giorno.year - nascita.year - ((giorno.month, giorno.day) < (nascita.month, nascita.day))
 
 
 def record_prima_assunzione() -> list[dict]:
     """Completamenti validi con la data prima dell'ingresso in azienda, raggruppati per persona
-    (le persone con più righe in cima). Esclusi quelli già confermati «va bene così»."""
+    (le persone con più righe in cima). Esclusi quelli già confermati «va bene così».
+
+    Ogni persona porta ``causa`` (chiave di :data:`CAUSE_PRIMA_ASSUNZIONE`) con titolo, spiegazione
+    e cosa fare, e ``ingresso_fonte`` (da quale dato viene la data di ingresso usata).
+    """
+    from ..models import DipendenteAnagraficaCivile
     from ..models_formazione import TrainingEmployeeRecord
 
-    ingresso = date_ingresso()
+    ingresso = ingressi()
     if not ingresso:
         return []
     persone: dict[int, dict] = {}
     for r in (TrainingEmployeeRecord.objects.filter(legacy_anagrafica_id__in=list(ingresso),
                                                     prima_assunzione_ok_il__isnull=True)
               .select_related("corso", "sessione").order_by("data_completamento", "pk")):
-        d = ingresso[r.legacy_anagrafica_id]
+        dati = ingresso[r.legacy_anagrafica_id]
+        d = dati["data"]
         if not r.data_completamento or r.data_completamento >= d:
             continue
         r.giorni_prima = gg = (d - r.data_completamento).days
         r.prima_testo = (f"{gg // 365} ann{'o' if gg // 365 == 1 else 'i'}" if gg >= 365 else
                          f"{gg // 30} mes{'e' if gg // 30 == 1 else 'i'}" if gg >= 60 else
                          f"{gg} giorn{'o' if gg == 1 else 'i'}")
-        g = persone.setdefault(r.legacy_anagrafica_id, {"legacy_id": r.legacy_anagrafica_id, "ingresso": d,
-                                                        "righe": [], "con_edizione": 0})
+        g = persone.setdefault(r.legacy_anagrafica_id, {
+            "legacy_id": r.legacy_anagrafica_id, "ingresso": d, "ingresso_fonte": dati["fonte"],
+            "ingresso_certo": dati["certa"], "righe": [], "con_edizione": 0})
         g["righe"].append(r)
         if r.sessione_id:
             g["con_edizione"] += 1
+    nascite = dict(DipendenteAnagraficaCivile.objects.filter(legacy_anagrafica_id__in=list(persone),
+                                                             data_nascita__isnull=False)
+                   .values_list("legacy_anagrafica_id", "data_nascita"))
     out = sorted(persone.values(), key=lambda g: (-len(g["righe"]), g["legacy_id"]))
     for g in out:
         g["n"] = len(g["righe"])
         g["prima_data"] = g["righe"][0].data_completamento
-        # Tutte le righe molto prima dell'ingresso, anche in edizioni interne: più probabile
-        # che sia sbagliata (o incompleta) la data di assunzione che quella dei corsi.
-        g["sospetta_assunzione"] = g["con_edizione"] >= 3
+        nascita = nascite.get(g["legacy_id"])
+        g["eta_minima"] = None
+        if nascita:
+            for r in g["righe"]:
+                r.eta = _eta_al(nascita, r.data_completamento)
+                r.troppo_giovane = r.eta < ETA_MINIMA_CORSO
+            g["eta_minima"] = min(r.eta for r in g["righe"])
+        if g["eta_minima"] is not None and g["eta_minima"] < ETA_MINIMA_CORSO:
+            causa = "eta"
+        elif not g["ingresso_certo"]:
+            causa = "senza_prima"
+        elif g["con_edizione"]:
+            causa = "interne"
+        else:
+            causa = "altrove"
+        g["causa"] = causa
+        g["causa_titolo"], g["causa_testo"], g["causa_cosa_fare"] = CAUSE_PRIMA_ASSUNZIONE[causa]
+        # Compatibilità con chi leggeva il vecchio indicatore.
+        g["sospetta_assunzione"] = causa in ("senza_prima", "interne")
+    return out
+
+
+def cause_prima_assunzione(gruppi: list[dict]) -> list[dict]:
+    """Riepilogo «perché succede»: per ogni causa presente, persone e completamenti (stesso ordine
+    di :data:`CAUSE_PRIMA_ASSUNZIONE`). La somma delle persone è il totale del controllo."""
+    out = []
+    for chiave, (titolo, testo, cosa_fare) in CAUSE_PRIMA_ASSUNZIONE.items():
+        suoi = [g for g in gruppi if g.get("causa") == chiave]
+        if suoi:
+            out.append({"chiave": chiave, "titolo": titolo, "testo": testo, "cosa_fare": cosa_fare,
+                        "persone": len(suoi), "righe": sum(g["n"] for g in suoi)})
     return out
 
 

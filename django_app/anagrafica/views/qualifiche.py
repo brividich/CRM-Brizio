@@ -1818,8 +1818,34 @@ def skill_matrix_macchina(request):
     else:
         filtro_macchine = ""
 
-    dati = vista.costruisci(reparto=filtro_reparto, solo=solo, solo_macchine=solo_macchine or bool(macchine_ids is not None),
-                            persone=persone_sel, macchine_ids=macchine_ids, oggi=oggi)
+    # La Skill Matrix di una sola macchina o di un solo processo: ``?colonna=<id colonna>``
+    # (clic sull'intestazione) oppure ``?macchina=<id asset>`` (dalla scheda della macchina).
+    colonna_sel = None
+    macchina_senza_colonna = None
+    _col_raw = (request.GET.get("colonna") or "").strip()
+    _mac_raw = (request.GET.get("macchina") or "").strip()
+    _colonne_matrice = (CompetenzaSkm.objects.filter(attiva=True, responsabilita_reparto__isnull=True,
+                                                     responsabilita_area__isnull=True)
+                        .filter(Q(tipo=CompetenzaSkm.TIPO_MACCHINA, asset__isnull=False)
+                                | Q(tipo=CompetenzaSkm.TIPO_PROCESSO))
+                        .select_related("asset", "reparto"))
+    if _col_raw.isdigit():
+        colonna_sel = _colonne_matrice.filter(pk=int(_col_raw)).first()
+    elif _mac_raw.isdigit():
+        colonna_sel = (_colonne_matrice.filter(asset_id=int(_mac_raw), tipo=CompetenzaSkm.TIPO_MACCHINA)
+                       .order_by("pk").first())
+        if colonna_sel is None:
+            from assets.models import Asset
+            macchina_senza_colonna = Asset.objects.filter(pk=int(_mac_raw)).only("pk", "name").first()
+
+    if colonna_sel is not None:
+        # Una colonna sola: gli altri filtri (reparto, «solo…», scoperte) non si sommano.
+        filtro_macchine, macchine_ids, solo, solo_macchine = "", None, "", False
+        dati = vista.costruisci(persone=persone_sel, colonne_ids={colonna_sel.pk}, oggi=oggi)
+    else:
+        dati = vista.costruisci(reparto=filtro_reparto, solo=solo,
+                                solo_macchine=solo_macchine or bool(macchine_ids is not None),
+                                persone=persone_sel, macchine_ids=macchine_ids, oggi=oggi)
     righe = dati["righe"]
 
     # Disponibilità per una data scelta (Skill Matrix × assenze), fail-safe.
@@ -1870,7 +1896,8 @@ def skill_matrix_macchina(request):
             _audit_skm(request, "skill_matrix_export", {"formato": "xlsx", "righe": len(righe)})
             return make_xlsx_response(filename="skill_matrix.xlsx", columns=intest, rows=corpo,
                                       sheet_title="Skill Matrix", title="Skill Matrix — abilitazioni",
-                                      filters_label=_filtri_testo(filtro_reparto, solo, solo_macchine, persone_sel))
+                                      filters_label=_filtri_testo(filtro_reparto, solo, solo_macchine, persone_sel,
+                                                                  colonna=colonna_sel.nome if colonna_sel else ""))
         resp = HttpResponse(content_type=CSV_CONTENT_TYPE)
         resp["Content-Disposition"] = 'attachment; filename="skill_matrix_macchina.csv"'
         resp.write(BOM)  # una volta sola: Excel riconosce l'UTF-8
@@ -1906,7 +1933,9 @@ def skill_matrix_macchina(request):
                 (kpi["scoperte"], "Macchine scoperte", "#16a34a"),
                 (kpi["uomo_solo"], f"Rischio uomo-solo (meno di {config.soglia_uomo_solo} operativi)", "#f59e0b"),
                 (kpi["rivalutare"], "Abilitazioni da rivalutare", "#dc2626"),
-            ], filtri=_filtri_testo(filtro_reparto, solo, solo_macchine, persone_sel) + f" · disponibilità al {data_sel:%d/%m/%Y}",
+            ], filtri=_filtri_testo(filtro_reparto, solo, solo_macchine, persone_sel,
+                                    colonna=colonna_sel.nome if colonna_sel else "")
+                + f" · disponibilità al {data_sel:%d/%m/%Y}",
                 generato_da=(request.user.get_full_name() or request.user.get_username()), quando=timezone.localtime())
             nome_file = "skill_matrix_report_hub.pdf"
         _audit_skm(request, "skill_matrix_export", {"formato": formato, "righe": len(righe)})
@@ -1917,11 +1946,30 @@ def skill_matrix_macchina(request):
     for r in righe:
         r["celle_ui"] = list(zip(r["celle"], [col["id"] for col in dati["colonne"]]))
 
+    # Una colonna sola: accanto al livello si leggono stato, livello richiesto e rivalutazione.
+    colonna_info = None
+    if colonna_sel is not None and dati["colonne"]:
+        _col = dati["colonne"][0]
+        for r in righe:
+            cella = r["celle"][0] if r["celle"] else None
+            r["cella_unica"] = cella
+            if cella:
+                cella["stato_testo"] = ("Sospesa" if cella["sospesa"] else "Da sospendere" if cella["da_sospendere"]
+                                        else "Operativo" if cella["operativa"] else "In addestramento")
+        colonna_info = {
+            "id": _col["id"], "nome": _col["nome"], "macchina": _col["macchina"], "asset_id": _col["asset_id"],
+            "reparto": _col["reparto"], "in_lista": _col["totale"], "operativi": _col["operativi"],
+            "conta": [(k, _col["conta"][k]) for k in vista.LIVELLI if _col["conta"][k]],
+            "uomo_solo": _col["macchina"] and _col["asset_id"] in uomo_solo_ids,
+            "scoperta": _col["macchina"] and _col["asset_id"] in _scoperte_tutte,
+        }
+
     # Emissioni MOD.187 e verifica semestrale per reparto (MT CN 06 §8.4-8.5): sulla
     # matrice completa, così l'impronta è quella che usa l'emissione.
     from ..services import skillmatrix_emissioni as em
     from ..views_skm import contesto_invio
-    filtrata = bool(filtro_reparto or solo or solo_macchine or persone_sel or macchine_ids is not None)
+    filtrata = bool(filtro_reparto or solo or solo_macchine or persone_sel or macchine_ids is not None
+                    or colonna_sel is not None)
     stato_reparti = em.stato_reparti(vista.costruisci(oggi=oggi) if filtrata else dati, oggi=oggi)
     for g in list(dati["gruppi_colonne"]) + list(dati.get("gruppi_righe") or []):
         g["stato"] = stato_reparti.get(g["reparto"])
@@ -1945,7 +1993,10 @@ def skill_matrix_macchina(request):
         "totale_persone": len(righe),
         "config": config,
         "kpi": kpi,
-        "matrice_vuota": len(righe) == 0 and not filtro_macchine and not solo and not filtro_reparto,
+        "matrice_vuota": (len(righe) == 0 and not filtro_macchine and not solo and not filtro_reparto
+                          and colonna_sel is None),
+        "colonna_sel": colonna_info,
+        "macchina_senza_colonna": macchina_senza_colonna,
         "n_macchine": len(dati["colonne"]),
         "filtro_macchine": filtro_macchine,
         "kpi_qs_reparto": f"reparto={_quote(filtro_reparto)}" if filtro_reparto else "",
@@ -1964,8 +2015,8 @@ def skill_matrix_macchina(request):
     })
 
 
-def _filtri_testo(reparto: str, solo: str, solo_macchine: bool, persone) -> str:
-    parti = [reparto or "Tutti i reparti"]
+def _filtri_testo(reparto: str, solo: str, solo_macchine: bool, persone, colonna: str = "") -> str:
+    parti = [f"solo {colonna}" if colonna else (reparto or "Tutti i reparti")]
     if solo == "rivalutare":
         parti.append("solo da rivalutare")
     elif solo == "sospese":

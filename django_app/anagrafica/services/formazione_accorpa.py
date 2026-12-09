@@ -28,6 +28,7 @@ from __future__ import annotations
 import logging
 import re
 from collections import defaultdict
+from datetime import date
 
 from django.db import transaction
 from django.db.models import Count
@@ -139,7 +140,11 @@ def _annulla(r, tenuto, motivo: str, user, report: dict, coppia=None) -> None:
     from anagrafica.models import DipendenteQualifica
 
     h, dest, altro = coppia if coppia else (None, None, None)
+    iscrizione_id = r.enrollment_id
     report["annullati_righe"].append({
+        "record_id": r.pk,
+        "iscrizione_passa": bool(iscrizione_id and tenuto.enrollment_id is None),
+        "qualifiche": DipendenteQualifica.objects.filter(record_formazione_id=r.pk).count(),
         "coppia": h.codice if h else "",
         "corso": dest.codice if dest else "", "era": altro.codice if altro else "",
         "legacy_id": r.legacy_anagrafica_id, "data": _data(r.data_completamento),
@@ -149,7 +154,6 @@ def _annulla(r, tenuto, motivo: str, user, report: dict, coppia=None) -> None:
         "resta_edizione_id": tenuto.sessione_id, "resta_data": _data(tenuto.data_completamento),
     })
 
-    iscrizione_id = r.enrollment_id
     r.annullato_il = timezone.now()
     r.annullato_da = user if getattr(user, "pk", None) else None
     r.annullato_da_nome = (user.get_full_name() or user.get_username()) if getattr(user, "pk", None) \
@@ -412,6 +416,86 @@ def _scegli_tenuto(records: list):
     ))[0]
 
 
+def _stato_righe(pks=None, corsi=None) -> dict[int, dict]:
+    """Completamenti (anche annullati) come sono adesso: corso, edizione, data, annullamento.
+
+    Si legge prima e dopo :func:`_sistema_coppia`, dentro la stessa transazione: il «prima → dopo»
+    per persona è la differenza vera fra i due stati, non una stima.
+    """
+    from anagrafica.models_formazione import TrainingEmployeeRecord
+
+    qs = TrainingEmployeeRecord.tutti.all()
+    if pks is not None:
+        qs = qs.filter(pk__in=list(pks))
+    else:
+        qs = qs.filter(corso_id__in=list(corsi), annullato_il__isnull=True)
+    return {r["pk"]: r for r in qs.values("pk", "legacy_anagrafica_id", "corso__codice", "sessione__codice_sessione",
+                                          "data_completamento", "annullato_il", "enrollment_id")}
+
+
+def _riga_testo(r: dict) -> str:
+    ed = r["sessione__codice_sessione"]
+    return (f"{r['corso__codice']} · {'ed. ' + ed if ed else 'senza edizione'}"
+            f"{' · ' + _data(r['data_completamento']) if r['data_completamento'] else ''}")
+
+
+def _effetti_persone(prima: dict[int, dict], annullati: list[dict], casi: list[dict]) -> list[dict]:
+    """Per ogni persona toccata dalla coppia: i suoi completamenti prima → dopo e cosa cambia per lei.
+
+    ``annullati`` e ``casi`` sono le righe di questa coppia (da :func:`_annulla` / ``da_controllare``).
+    Le persone senza nessun cambiamento non compaiono.
+    """
+    dopo = _stato_righe(pks=prima)
+    per_annullato = {a["record_id"]: a for a in annullati if a.get("record_id")}
+    casi_per: dict[int, list[str]] = defaultdict(list)
+    for c in casi:
+        casi_per[c["legacy_id"]].append(f"{' · '.join(c['date'])}: {c['cosa']}")
+    per_persona: dict[int, list] = defaultdict(list)
+    for pk, p in prima.items():
+        per_persona[p["legacy_anagrafica_id"]].append((p, dopo.get(pk) or p))
+    out = []
+    for lid, coppie in per_persona.items():
+        righe, cambia = [], False
+        n_annullati = iscrizioni = qualifiche = 0
+        for p, d in sorted(coppie, key=lambda x: (x[0]["data_completamento"] or date.min, x[0]["pk"])):
+            a = per_annullato.get(p["pk"])
+            if d["annullato_il"] and not p["annullato_il"]:
+                n_annullati += 1
+                testo_dopo = "annullato: è un doppione" + (
+                    f" — resta la copia dell'ed. {a['resta_edizione']}" if a and a.get("resta_edizione") else "")
+                if a and a.get("iscrizione_passa"):
+                    iscrizioni += 1
+                if a:
+                    qualifiche += a.get("qualifiche", 0)
+                esito = "annullato"
+            elif (d["corso__codice"], d["sessione__codice_sessione"]) != (p["corso__codice"], p["sessione__codice_sessione"]):
+                testo_dopo, esito = f"valido, passa in {_riga_testo(d)}", "spostato"
+            else:
+                testo_dopo, esito = "valido, resta com'è", "resta"
+            cambia = cambia or esito != "resta"
+            righe.append({"prima": _riga_testo(p), "dopo": testo_dopo, "esito": esito})
+        if not cambia and not casi_per.get(lid):
+            continue
+        validi_prima = sum(1 for p, _ in coppie if not p["annullato_il"])
+        effetto = []
+        if n_annullati:
+            effetto.append(f"da {validi_prima} a {validi_prima - n_annullati} completament"
+                           f"{'o' if validi_prima - n_annullati == 1 else 'i'} validi: si tolgono i doppioni, "
+                           "nello storico restano annullati con il motivo")
+        else:
+            effetto.append("nessun completamento perso: cambia solo il corso o l'edizione in cui si legge")
+        if iscrizioni:
+            effetto.append("l'iscrizione passa alla copia che resta")
+        if qualifiche:
+            effetto.append(f"{qualifiche} qualific{'a' if qualifiche == 1 else 'he'} resta{'' if qualifiche == 1 else 'no'} "
+                           "collegat" + ("a" if qualifiche == 1 else "e") + " alla copia che resta")
+        effetto.append("la scadenza si ricalcola dal completamento valido più recente")
+        out.append({"legacy_id": lid, "righe": righe, "annullati": n_annullati, "effetto": effetto,
+                    "a_mano": casi_per.get(lid, [])})
+    out.sort(key=lambda x: (-x["annullati"], -len(x["a_mano"]), x["legacy_id"]))
+    return out
+
+
 def _sistema_coppia(h, g, scelta: str, user, report: dict, persone: set) -> None:
     """Porta le edizioni di una coppia nel corso scelto e annulla i completamenti doppi.
 
@@ -433,6 +517,8 @@ def _sistema_coppia(h, g, scelta: str, user, report: dict, persone: set) -> None
         etichetta = f"Spostata nel corso {g.codice}"
     prima = report["record_annullati"]
     prima_casi = len(report["da_controllare"])
+    prima_righe_annullate = len(report["annullati_righe"])
+    stato_prima = _stato_righe(corsi=(h.pk, g.pk))
     spostati = 0
     edizioni: dict[int, dict] = {}
     for s in list(TrainingSession.objects.filter(corso=dest).order_by("data_inizio", "pk")):
@@ -551,6 +637,8 @@ def _sistema_coppia(h, g, scelta: str, user, report: dict, persone: set) -> None
         "spostati": spostati, "annullati": report["record_annullati"] - prima,
         "da_sistemare": len(report["da_controllare"]) - prima_casi,
         "attestati": attestati, "contenuti": contenuti,
+        "persone": _effetti_persone(stato_prima, report["annullati_righe"][prima_righe_annullate:],
+                                    report["da_controllare"][prima_casi:]),
         "edizioni": sorted(edizioni.values(), key=lambda e: (e["date"][6:10], e["date"][3:5], e["date"][:2], e["codice"])),
     })
 
@@ -858,6 +946,13 @@ def esito_xlsx(r: dict) -> bytes:
                                      "Resta la copia dell'edizione", "Data della copia che resta"],
                                     [[a["corso"], a["era"], a.get("nome", ""), a["data"], a["edizione"],
                                       a["resta_edizione"], a["resta_data"]] for a in r.get("annullati_righe", [])]),
+        "Persone prima → dopo": (["Coppia", "Scelta", "Persona", "Completamento prima", "Dopo",
+                                  "Cosa cambia per la persona", "Da sistemare a mano"],
+                                 [[f"{d['da']} ⇄ {d['a']}", _SCELTA.get(d.get("scelta", ACCORPA), ""),
+                                   p.get("nome", f"#{p['legacy_id']}"), riga["prima"], riga["dopo"],
+                                   "; ".join(p["effetto"]), " | ".join(p.get("a_mano", []))]
+                                  for d in r.get("dettaglio", []) for p in d.get("persone", [])
+                                  for riga in p["righe"]]),
         "Da sistemare a mano": (["Corso", "Titolo", "Era nel corso", "Persona", "Edizione", "Date", "Cosa fare"],
                                 [[c["corso"], c["titolo"], c["era"], c.get("nome", ""), c.get("edizione", ""),
                                   " · ".join(c.get("date", [])), c["cosa"]] for c in r.get("da_controllare", [])]),

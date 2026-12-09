@@ -105,6 +105,20 @@ body.theme-dark .sm-exp-m a{color:var(--text)}body.theme-dark .sm-exp-m a:hover{
 body.theme-dark .sm-tab.active{color:var(--text)}body.theme-dark .sm-tabs{border-color:var(--border)}
 body.theme-dark .sm-c.vu{border-color:#334155}
 #mx-stampa .sm-c.vu{border:0}
+/* Una colonna sola (?colonna= / ?macchina=): intestazione in piano e dati accanto al livello */
+.sm-t thead tr.v th a{color:inherit;text-decoration:none}
+.sm-t thead tr.v th a:hover{color:#1f5f99;text-decoration:underline}
+.sm-una{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:6px 10px;margin:0 0 8px}
+.sm-una-n{font-size:15px;color:#0c2545}
+.sm-una-l{margin-left:auto;display:flex;gap:12px;flex-wrap:wrap;font-size:12px;font-weight:600}
+.sm-una-l a{color:#1f5f99;text-decoration:none}
+.sm-t.una thead tr.v th{height:auto;vertical-align:middle;padding:5px 8px!important}
+.sm-t.una thead tr.v th>div{writing-mode:horizontal-tb;transform:none;max-height:none}
+.sm-t.una th.x,.sm-t.una td.x{text-align:left;padding:3px 10px!important;white-space:normal;max-width:340px}
+.sm-st{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:0 8px;background:#f1f5f9;color:#475569}
+.sm-st.ok{background:#dcfce7;color:#166534}.sm-st.ko{background:#fee2e2;color:#991b1b}
+@media (max-width:640px){.sm-t.una .nm{min-width:150px}.sm-una-l{margin-left:0}}
+body.theme-dark .sm-una{background:var(--surface);border-color:var(--border)}body.theme-dark .sm-una-n{color:var(--text)}
 </style>
 {% endblock %}
 
@@ -151,7 +165,11 @@ body.theme-dark .sm-c.vu{border-color:#334155}
     <a class="sm-k" href="{% url 'anagrafica:matrice_competenze' %}" style="margin-left:auto" title="Qualifiche richieste e possedute per persona">Matrice qualifiche →</a>
   </nav>
 
+  {% if macchina_senza_colonna %}
+  <div class="sm-emi" role="status">«{{ macchina_senza_colonna.name }}» non è una colonna della Skill Matrix: nessuna mansione attiva è abbinata a questa macchina. {% if can_manage %}<a href="{% url 'anagrafica:skm_match_validazione' %}">Abbina le macchine</a>{% else %}Chiedi a chi gestisce la Skill Matrix di abbinarla.{% endif %} Sotto vedi la matrice intera.</div>
+  {% endif %}
   <form method="get" class="sm-tool" id="sm-matrice" data-mx-filtri>
+    {% if colonna_sel %}<input type="hidden" name="colonna" value="{{ colonna_sel.id }}"><span class="sm-chip on">Solo {{ colonna_sel.nome }}</span><a class="sm-info" href="{% url 'anagrafica:skill_matrix_macchina' %}?data={{ data_sel|date:'Y-m-d' }}#sm-matrice">mostra tutta la matrice</a>{% endif %}
     {% if filtro_macchine %}<input type="hidden" name="macchine" value="{{ filtro_macchine }}"><span class="sm-chip on">Solo macchine {% if filtro_macchine == "scoperte" %}scoperte{% else %}a rischio uomo-solo{% endif %}</span><a class="sm-info" href="{% url 'anagrafica:skill_matrix_macchina' %}#sm-matrice">mostra tutte</a>{% endif %}
     {% if solo %}<input type="hidden" name="solo" value="{{ solo }}">{% endif %}
     {% if solo_macchine %}<input type="hidden" name="tipo" value="macchine">{% endif %}
@@ -178,6 +196,20 @@ body.theme-dark .sm-c.vu{border-color:#334155}
       <p>Nessuna persona è in lista su una macchina o un processo. Le persone si mettono in lista dal Mansionario o dalla <a href="{% url 'anagrafica:skm_match_validazione' %}">validazione abbinamento macchine</a>.</p>
     </div>
   {% else %}
+    {% if colonna_sel %}
+    <div class="sm-una" id="sm-una">
+      <b class="sm-una-n">{{ colonna_sel.nome }}</b>
+      <span class="sm-info">{% if colonna_sel.macchina %}macchina{% else %}processo{% endif %} · {{ colonna_sel.reparto }}</span>
+      <span class="sm-k"><b>{{ colonna_sel.in_lista }}</b> in lista</span>
+      <span class="sm-k{% if not colonna_sel.operativi %} ko{% elif colonna_sel.uomo_solo %} wa{% endif %}" title="In lista, attivi, da {{ config.soglia_operativa }} in su"><b>{{ colonna_sel.operativi }}</b> operativ{{ colonna_sel.operativi|pluralize:"o,i" }}</span>
+      {% for k, n in colonna_sel.conta %}<span class="sm-info"><span class="sm-c {{ k }}" style="cursor:default">{{ k }}</span> {{ n }}</span>{% endfor %}
+      {% if colonna_sel.scoperta %}<span class="sm-k ko">scoperta: nessuno in lista</span>{% elif colonna_sel.uomo_solo %}<span class="sm-k wa" title="Meno di {{ config.soglia_uomo_solo }} abilitati operativi">rischio uomo-solo</span>{% endif %}
+      <span class="sm-una-l">
+        <a href="{% url 'anagrafica:mansionario_mansione' colonna_sel.id %}" title="Competenze richieste, requisiti e persone della mansione">Scheda della mansione →</a>
+        {% if colonna_sel.asset_id %}<a href="{% url 'assets:asset_view' colonna_sel.asset_id %}">Scheda della macchina →</a>{% endif %}
+      </span>
+    </div>
+    {% endif %}
     <div class="sm-bar" id="sm-bar">
       <b id="sm-bar-n"></b>
       {% if can_manage %}
@@ -193,24 +225,30 @@ body.theme-dark .sm-c.vu{border-color:#334155}
     </div>
     <div class="sm-main">
       <div class="sm-wrap" data-table-enhanced="0" data-mx-wrap>
-        <table class="sm-t" id="sm-t" data-mx-tabella>
+        <table class="sm-t{% if colonna_sel %} una{% endif %}" id="sm-t" data-mx-tabella>
           <thead>
             <tr class="g">
               <th class="nm" rowspan="1"></th>
               {% for g in dati.gruppi_colonne %}<th colspan="{{ g.colonne|length }}" title="{{ g.reparto }}{% if g.car %} · CAR {{ g.car }}{% endif %}"><div class="gh">{{ g.reparto }}{% if g.car %} <small>· {{ g.car }}</small>{% endif %}</div></th>{% endfor %}
+              {% if colonna_sel %}<th colspan="3"></th>{% endif %}
             </tr>
             <tr class="v">
               <th class="nm" style="vertical-align:bottom;">Persona</th>
-              {% for c in macchine %}<th title="{{ c.nome }}{% if not c.macchina %} (processo){% endif %}" data-col="{{ c.nome|lower }}"><div>{{ c.nome }}</div></th>{% endfor %}
+              {% for c in macchine %}<th title="{{ c.nome }}{% if not c.macchina %} (processo){% endif %}" data-col="{{ c.nome|lower }}"><div>{% if colonna_sel %}Livello{% else %}<a href="?colonna={{ c.id }}&amp;data={{ data_sel|date:'Y-m-d' }}#sm-matrice" title="Apri solo {{ c.nome }}: chi è in lista, livello, stato e rivalutazione">{{ c.nome }}</a>{% endif %}</div></th>{% endfor %}
+              {% if colonna_sel %}<th class="x">Stato</th><th class="x" title="Livello atteso per la mansione">Richiesto</th><th class="x">Prossima rivalutazione</th>{% endif %}
             </tr>
             <tr class="o">
               <th class="nm" style="font-size:10px;font-weight:600;color:#64748b;"><label style="display:flex;gap:7px;align-items:center;"><input type="checkbox" id="sm-tutti" aria-label="Seleziona tutti"> Operativi ≥ {{ config.soglia_operativa }}</label></th>
               {% for c in macchine %}<th class="{% if not c.operativi %}zero{% endif %}" title="Operativi su {{ c.nome }}">{{ c.operativi }}</th>{% endfor %}
+              {% if colonna_sel %}<th colspan="3"></th>{% endif %}
             </tr>
           </thead>
           <tbody>
+            {% if colonna_sel and not righe %}
+            <tr><td class="nm" colspan="5" style="padding:14px 10px!important;color:#475569;">Nessuno è in lista su {{ colonna_sel.nome }}. Le persone si mettono in lista dalla <a href="{% url 'anagrafica:mansionario_mansione' colonna_sel.id %}">scheda della mansione</a>.</td></tr>
+            {% endif %}
             {% for g in dati.gruppi_righe %}
-            <tr class="rep"><td class="nm" colspan="1">{{ g.reparto }} · {{ g.righe|length }}</td><td colspan="{{ macchine|length }}" style="position:static;text-align:left;">{% with st=g.stato %}{% if st %}{% if st.verifica %}{% if st.verifica.stato == "scaduto" %}<a class="sm-rs ko" href="{% url 'anagrafica:skm_scadenzario' %}" title="Verifica semestrale (refresh del CAR) scaduta: {{ st.verifica.n_scadute }} rivalutazioni arretrate">verifica scaduta</a>{% else %}<a class="sm-rs {% if st.verifica.stato == 'in_arrivo' %}wa{% else %}ok{% endif %}" href="{% url 'anagrafica:skm_scadenzario' %}" title="Verifica semestrale (refresh del CAR)">verifica entro {{ st.verifica.prossima_revisione|date:"d/m" }}</a>{% endif %}{% endif %}{% if st.in_firma %}<a class="sm-rs in" href="{% url 'anagrafica:skm_emissione' st.in_firma.pk %}">in firma</a>{% elif st.modificata %}<a class="sm-rs ko" href="{% url 'anagrafica:skm_emissioni' %}" title="{% if st.ultima %}Cambiata dopo l'emissione n.{{ st.ultima.numero }} del {{ st.ultima.data_emissione|date:'d/m/Y' }}{% else %}Mai emessa{% endif %}">da emettere</a>{% else %}<a class="sm-rs ok" href="{% url 'anagrafica:skm_emissione' st.ultima.pk %}" title="Come l'emissione n.{{ st.ultima.numero }}">emessa {{ st.ultima.data_emissione|date:"d/m/y" }}</a>{% endif %}{% endif %}{% endwith %}</td></tr>
+            <tr class="rep"><td class="nm" colspan="1">{{ g.reparto }} · {{ g.righe|length }}</td><td colspan="{% if colonna_sel %}4{% else %}{{ macchine|length }}{% endif %}" style="position:static;text-align:left;">{% with st=g.stato %}{% if st %}{% if st.verifica %}{% if st.verifica.stato == "scaduto" %}<a class="sm-rs ko" href="{% url 'anagrafica:skm_scadenzario' %}" title="Verifica semestrale (refresh del CAR) scaduta: {{ st.verifica.n_scadute }} rivalutazioni arretrate">verifica scaduta</a>{% else %}<a class="sm-rs {% if st.verifica.stato == 'in_arrivo' %}wa{% else %}ok{% endif %}" href="{% url 'anagrafica:skm_scadenzario' %}" title="Verifica semestrale (refresh del CAR)">verifica entro {{ st.verifica.prossima_revisione|date:"d/m" }}</a>{% endif %}{% endif %}{% if st.in_firma %}<a class="sm-rs in" href="{% url 'anagrafica:skm_emissione' st.in_firma.pk %}">in firma</a>{% elif st.modificata %}<a class="sm-rs ko" href="{% url 'anagrafica:skm_emissioni' %}" title="{% if st.ultima %}Cambiata dopo l'emissione n.{{ st.ultima.numero }} del {{ st.ultima.data_emissione|date:'d/m/Y' }}{% else %}Mai emessa{% endif %}">da emettere</a>{% else %}<a class="sm-rs ok" href="{% url 'anagrafica:skm_emissione' st.ultima.pk %}" title="Come l'emissione n.{{ st.ultima.numero }}">emessa {{ st.ultima.data_emissione|date:"d/m/y" }}</a>{% endif %}{% endif %}{% endwith %}</td></tr>
             {% for r in g.righe %}
             <tr data-lid="{{ r.lid }}" data-nome="{{ r.nome|lower }}">
               <td class="nm"><label><input type="checkbox" class="sm-sel" value="{{ r.lid }}" aria-label="Seleziona {{ r.nome }}">
@@ -220,6 +258,11 @@ body.theme-dark .sm-c.vu{border-color:#334155}
               {% for cell, cid in r.celle_ui %}
               <td>{% if cell %}<button type="button" class="sm-c {{ cell.livello }}{% if cell.arretrata %} ar{% endif %}{% if cell.sospesa %} so{% endif %}{% if cell.sotto %} st{% endif %}{% if cell.da_sospendere %} ds{% elif cell.req_in_scadenza %} rq{% endif %}" data-k="{{ r.lid }}-{{ cid }}" title="{{ cell.livello }}{% if cell.da_sospendere %} · DA SOSPENDERE: {{ cell.req_ko|join:', ' }} scaduto o mancante{% elif cell.req_in_scadenza %} · requisito in scadenza{% endif %}{% if cell.sospesa %} · sospesa{% endif %}{% if cell.arretrata %} · da rivalutare{% endif %}{% if cell.sotto %} · sotto il richiesto ({{ cell.richiesto }}){% endif %}">{{ cell.livello }}</button>{% elif can_manage %}<button type="button" class="sm-c vu" data-k="{{ r.lid }}-{{ cid }}" title="Non in lista: clic per la scheda e la richiesta di abilitazione" aria-label="Chiedi l'abilitazione"></button>{% endif %}</td>
               {% endfor %}
+              {% if colonna_sel %}{% with cell=r.cella_unica %}
+              <td class="x">{% if cell %}<span class="sm-st{% if cell.sospesa or cell.da_sospendere %} ko{% elif cell.operativa %} ok{% endif %}">{{ cell.stato_testo }}</span>{% if cell.req_ko %} <span class="sm-info">manca o è scaduto: {{ cell.req_ko|join:", " }}</span>{% elif cell.req_in_scadenza %} <span class="sm-info">requisito in scadenza</span>{% endif %}{% endif %}</td>
+              <td class="x">{% if cell and cell.richiesto %}{{ cell.richiesto }}{% if cell.sotto %} <span class="sm-info">(sotto)</span>{% endif %}{% else %}—{% endif %}</td>
+              <td class="x">{% if cell and cell.revisione %}{{ cell.revisione|date:"d/m/Y" }}{% if cell.arretrata %} <span class="sm-st ko">da rivalutare</span>{% endif %}{% else %}—{% endif %}</td>
+              {% endwith %}{% endif %}
             </tr>
             {% endfor %}
             {% endfor %}

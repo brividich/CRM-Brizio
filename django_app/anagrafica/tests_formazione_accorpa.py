@@ -302,6 +302,26 @@ class PaginaCorsiDoppiTests(AccorpaCorsiDoppiTests):
         self.assertEqual(self.h.stato, "ATTIVO")  # la scheda non modifica niente
         self.assertEqual(TrainingEmployeeRecord.objects.count(), 2)
 
+    def test_scheda_effetti_sugli_iscritti_persona_per_persona(self):
+        """n.65-66: per ogni persona i completamenti oggi → dopo e cosa cambia, dalla prova vera."""
+        self._doppio()
+        self._iscritto(self.hs, 2)  # solo nel corso del gestionale: si sposta, non perde niente
+        r = accorpa_corsi_doppi(commit=False, scelte={self.h.pk: "ACCORPA"})
+        persone = {p["legacy_id"]: p for p in r["dettaglio"][0]["persone"]}
+        self.assertEqual(set(persone), {1, 2})
+        self.assertEqual(persone[1]["annullati"], 1)
+        self.assertIn("annullato", [x["esito"] for x in persone[1]["righe"]])
+        self.assertIn("da 2 a 1 completamento validi", persone[1]["effetto"][0])
+        self.assertEqual([x["esito"] for x in persone[2]["righe"]], ["spostato"])
+        self.assertIn("nessun completamento perso", persone[2]["effetto"][0])
+        self.assertIn("passa in 100 · ed. 900-20230526 · 26/05/2023", persone[2]["righe"][0]["dopo"])
+        with patch("anagrafica.exports_hr._nomi_legacy", return_value={1: "Rossi Mario", 2: "Bianchi Anna"}):
+            s = self.client.get(self._url(self.h.pk), HTTP_X_REQUESTED_WITH="fetch")
+        self.assertContains(s, "Effetti sugli iscritti, persona per persona")
+        self.assertContains(s, "Bianchi Anna")
+        self.assertContains(s, "annullato: è un doppione")
+        self.assertEqual(TrainingEmployeeRecord.objects.count(), 3)  # la scheda non scrive niente
+
     def test_decidi_prova_esegui_ripristina(self):
         self._doppio()
         from anagrafica.models_formazione import TrainingAccorpaDecisione, TrainingSnapshot

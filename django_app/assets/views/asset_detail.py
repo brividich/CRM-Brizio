@@ -1812,8 +1812,10 @@ def _operatori_abilitati(request, asset) -> dict | None:
     from anagrafica.services import struttura_macchina
 
     try:
-        return struttura_macchina.operatori(asset, con_nomi=struttura_macchina.puo_vedere_nomi(request))
+        return struttura_macchina.operatori(asset, con_nomi=struttura_macchina.puo_vedere_nomi(request),
+                                            apri_matrice=struttura_macchina.puo_aprire_matrice(request))
     except Exception:
+        logger.warning("Scheda asset: operatori abilitati non calcolabili", exc_info=True)
         return None
 
 

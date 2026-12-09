@@ -120,11 +120,22 @@ class QualificheDoppieTests(TestCase):
         DipendenteQualifica.objects.create(legacy_anagrafica_id=802, tipo=self.tipo, data_conseguimento=date(2023, 1, 1))
         s = qualifiche_doppie.situazione()
         self.assertEqual((s["copie"], [g["legacy_id"] for g in s["da_controllare"]]), (1, [802]))
+        # Anteprima riga per riga: dice prima cosa farà «Unisci» (stessa regola dell'esecuzione).
+        (g,) = s["gruppi_copie"]
+        self.assertEqual((g["legacy_id"], g["n_copie"], g["tolte"]), (801, 2, 1))
+        self.assertEqual(g["resta_perche"], "ha il numero")
+        self.assertEqual(g["riceve"], [])  # la copia tolta non ha dati in più
+        self.assertIn("n. N-12", g["dopo"])
+        self.assertEqual(sum(x["tolte"] for x in s["gruppi_copie"]), s["copie"])
 
         self.client.force_login(self.user)
         url = reverse("anagrafica:formazione_integrita")
         r = self.client.get(url)
         self.assertContains(r, "Qualifiche doppie")
+        self.assertContains(r, "Un esempio")
+        self.assertContains(r, "cosa fa «Unisci», riga per riga")
+        self.assertContains(r, "la riga 1: ha il numero")
+        self.assertNotContains(r, 'id="foto"')  # nessuna foto prima della prima unione
         self.assertContains(r, "Unisci 1 copia")
         self.client.post(url, {"azione": "unisci_qualifiche"})
         rimaste = list(DipendenteQualifica.objects.filter(legacy_anagrafica_id=801))
@@ -140,11 +151,29 @@ class QualificheDoppieTests(TestCase):
         # Ripristino di quel gruppo dalla pagina: la copia tolta torna com'era.
         foto = TrainingSnapshot.objects.get(tipo=qualifiche_doppie.TIPO_FOTO)
         r = self.client.get(url)
-        self.assertContains(r, "Foto dei dati")
+        # Il riquadro «Foto dei dati» c'è anche senza completamenti con data futura.
+        self.assertContains(r, 'id="foto"')
         self.client.post(url, {"azione": "foto_ripristina", "foto": foto.pk})
         self.assertTrue(DipendenteQualifica.objects.filter(pk=a.pk).exists())
         q.refresh_from_db()
         self.assertEqual(q.note, "seconda")
+
+    def test_anteprima_dice_cosa_passa_dalla_copia_e_coincide_con_l_esecuzione(self):
+        d = date(2024, 3, 12)
+        a = DipendenteQualifica.objects.create(legacy_anagrafica_id=803, tipo=self.tipo, data_conseguimento=d,
+                                               verificata=True)
+        DipendenteQualifica.objects.create(legacy_anagrafica_id=803, tipo=self.tipo, data_conseguimento=d,
+                                           numero="ATT-118", ente="Ente Esempio", data_scadenza=date(2029, 3, 12))
+        (g,) = qualifiche_doppie.situazione()["gruppi_copie"]
+        self.assertEqual(g["resta_perche"], "è già verificata")
+        self.assertEqual(g["riceve"], ["numero", "ente", "scadenza 12/03/2029"])
+        # L'anteprima non scrive niente.
+        a.refresh_from_db()
+        self.assertEqual((a.numero, a.ente, a.data_scadenza), ("", "", None))
+        qualifiche_doppie.unisci(user=self.user)
+        (q,) = DipendenteQualifica.objects.filter(legacy_anagrafica_id=803)
+        self.assertEqual((q.pk, q.numero, q.ente, q.data_scadenza, q.verificata),
+                         (a.pk, "ATT-118", "Ente Esempio", date(2029, 3, 12), True))
 
 
 class NuovoCorsoTitoloTests(TestCase):
@@ -199,3 +228,81 @@ class PrimaAssunzioneTests(TestCase):
         self.client.post(url, {"azione": "prima_annulla", "record_id": [sbagliato.pk], "motivo": "Data sbagliata"})
         self.assertIsNotNone(TrainingEmployeeRecord.tutti.get(pk=sbagliato.pk).annullato_il)
         self.assertEqual(fi.record_prima_assunzione(), [])
+
+    # ── Perché succede: una causa per persona, spiegata in pagina ─────────────
+    def _persona(self, lid, *, prima=None, ultima=None, nascita=None):
+        from anagrafica.models import DipendenteAnagraficaAziendale, DipendenteAnagraficaCivile
+
+        DipendenteAnagraficaAziendale.objects.create(legacy_anagrafica_id=lid, data_prima_assunzione=prima,
+                                                     data_assunzione_ultima=ultima)
+        if nascita:
+            DipendenteAnagraficaCivile.objects.create(legacy_anagrafica_id=lid, data_nascita=nascita)
+
+    def _rec_di(self, lid, d, sessione=None):
+        from anagrafica.models_formazione import TrainingEmployeeRecord
+
+        return TrainingEmployeeRecord.objects.create(corso=self.corso, sessione=sessione, legacy_anagrafica_id=lid,
+                                                     data_completamento=d, ore_frequentate=4, idoneo=True)
+
+    def test_lo_storico_contratti_sposta_indietro_l_ingresso(self):
+        """Somministrazione o tempo determinato prima dell'assunzione: il corso fatto allora non è un errore."""
+        from anagrafica.models import StoricoContratto
+        from anagrafica.services import formazione_integrita as fi
+
+        self._persona(902, ultima=date(2023, 6, 1))
+        self._rec_di(902, date(2022, 9, 15))
+        self.assertEqual([g["causa"] for g in fi.record_prima_assunzione()], ["senza_prima"])
+        StoricoContratto.objects.create(legacy_anagrafica_id=902, data_inizio=date(2022, 9, 1),
+                                        data_fine=date(2023, 5, 31), tipologia_contratto="SOMMINISTRAZIONE")
+        dati = fi.ingressi([902])[902]
+        self.assertEqual((dati["data"], dati["fonte"], dati["certa"]),
+                         (date(2022, 9, 1), "primo contratto dello storico", True))
+        self.assertEqual(fi.date_ingresso([902]), {902: date(2022, 9, 1)})
+        self.assertEqual(fi.record_prima_assunzione(), [])
+
+    def test_storico_contratti_per_codice_fiscale(self):
+        from anagrafica.models import DipendenteAnagraficaCivile, StoricoContratto
+        from anagrafica.services import formazione_integrita as fi
+
+        self._persona(903, ultima=date(2024, 2, 1))
+        DipendenteAnagraficaCivile.objects.create(legacy_anagrafica_id=903, codice_fiscale="tstcfx80a01h501x")
+        StoricoContratto.objects.create(tax_code="TSTCFX80A01H501X", data_inizio=date(2021, 4, 1))
+        self.assertEqual(fi.ingressi([903])[903]["data"], date(2021, 4, 1))
+
+    def test_una_causa_per_persona_e_riepilogo(self):
+        from anagrafica.models_formazione import TrainingSession
+        from anagrafica.services import formazione_integrita as fi
+
+        edizione = TrainingSession.objects.create(corso=self.corso, codice_sessione="PA1-ED1",
+                                                  data_inizio=date(2019, 5, 6), data_fine=date(2019, 5, 6))
+        # 901 (setUp): prima assunzione 2022, corso senza edizione → fatto altrove.
+        self._rec(date(2021, 5, 4))
+        # 904: solo l'assunzione corrente → manca la prima assunzione.
+        self._persona(904, ultima=date(2023, 1, 9))
+        self._rec_di(904, date(2019, 5, 6), edizione)
+        # 905: prima assunzione presente, edizione interna precedente.
+        self._persona(905, prima=date(2020, 3, 2), nascita=date(1985, 7, 1))
+        self._rec_di(905, date(2019, 5, 6), edizione)
+        # 906: alla data del corso aveva 9 anni → persona o data sbagliata (vince sulle altre cause).
+        self._persona(906, ultima=date(2024, 9, 2), nascita=date(2003, 2, 10))
+        self._rec_di(906, date(2012, 6, 1), edizione)
+        self._rec_di(906, date(2022, 6, 1))
+
+        gruppi = {g["legacy_id"]: g for g in fi.record_prima_assunzione()}
+        self.assertEqual({lid: g["causa"] for lid, g in gruppi.items()},
+                         {901: "altrove", 904: "senza_prima", 905: "interne", 906: "eta"})
+        self.assertEqual(gruppi[906]["eta_minima"], 9)
+        self.assertFalse(gruppi[904]["ingresso_certo"])
+        self.assertEqual(gruppi[904]["ingresso_fonte"], "assunzione corrente")
+        riepilogo = fi.cause_prima_assunzione(list(gruppi.values()))
+        self.assertEqual([(c["chiave"], c["persone"], c["righe"]) for c in riepilogo],
+                         [("eta", 1, 2), ("senza_prima", 1, 1), ("interne", 1, 1), ("altrove", 1, 1)])
+        self.assertEqual(sum(c["persone"] for c in riepilogo), len(gruppi))
+
+        self.client.force_login(self.user)
+        r = self.client.get(reverse("anagrafica:formazione_integrita"))
+        self.assertContains(r, "Perché succede")
+        self.assertContains(r, "Manca la prima assunzione")
+        self.assertContains(r, "Persona o data sbagliata")
+        self.assertContains(r, "aveva 9 anni")
+        self.assertContains(r, "assunzione corrente")

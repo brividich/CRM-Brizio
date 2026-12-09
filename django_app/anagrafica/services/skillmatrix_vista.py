@@ -54,7 +54,7 @@ def _cessati() -> set[int]:
 
 
 def costruisci(*, reparto: str = "", solo: str = "", solo_macchine: bool = False, persone=None,
-               macchine_ids=None, oggi: date | None = None) -> dict:
+               macchine_ids=None, colonne_ids=None, oggi: date | None = None) -> dict:
     """La matrice filtrata.
 
     - ``reparto``: solo le colonne di quel reparto (e chi vi è in lista);
@@ -62,7 +62,9 @@ def costruisci(*, reparto: str = "", solo: str = "", solo_macchine: bool = False
       formale scaduto o mancante su un'abilitazione attiva): solo le righe che ne hanno;
     - ``solo_macchine``: niente colonne dei processi;
     - ``persone``: solo questi ``legacy_anagrafica_id`` (selezione multipla);
-    - ``macchine_ids``: solo queste macchine (filtri «scoperte» / «uomo solo»).
+    - ``macchine_ids``: solo queste macchine (filtri «scoperte» / «uomo solo»);
+    - ``colonne_ids``: solo queste colonne, per ``CompetenzaSkm.pk`` (la Skill Matrix di una
+      sola macchina o di un solo processo: la colonna resta anche se non ha nessuno in lista).
     """
     oggi = oggi or timezone.localdate()
     config = SkillMatrixConfig.get_instance()
@@ -77,6 +79,11 @@ def costruisci(*, reparto: str = "", solo: str = "", solo_macchine: bool = False
     competenze = list(comp_qs)
     if macchine_ids is not None:
         competenze = [c for c in competenze if c.asset_id in set(macchine_ids)]
+    if colonne_ids is not None:
+        scelte = {int(x) for x in colonne_ids}
+        competenze = [c for c in competenze if c.pk in scelte]
+    else:
+        scelte = set()
     per_asset = {c.asset_id: c for c in competenze if c.asset_id}
     per_id = {c.pk: c for c in competenze}
 
@@ -93,7 +100,8 @@ def costruisci(*, reparto: str = "", solo: str = "", solo_macchine: bool = False
 
     # Processi senza nessuno in lista: fuori (rumore). Le macchine restano sempre (scoperte).
     usate = {cid for (_, cid) in celle}
-    competenze = [c for c in competenze if c.tipo == CompetenzaSkm.TIPO_MACCHINA or c.pk in usate]
+    competenze = [c for c in competenze
+                  if c.tipo == CompetenzaSkm.TIPO_MACCHINA or c.pk in usate or c.pk in scelte]
     for c in competenze:
         c.rep = c.reparto_effettivo or SENZA_REPARTO
     if reparto:
