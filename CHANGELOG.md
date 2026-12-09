@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Automazioni › Approvazioni: link non più cancellato se il server di posta non conferma
+- `automazioni/services.py`: `send_approval` non cancella più link e richiesta quando l'invio della mail finisce con connessione chiusa o timeout a connessione aperta (`_invio_smtp_esito_incerto`: `SMTPServerDisconnected`, `TimeoutError`, reset): la mail può essere arrivata (09/12/2026: link ricevuto e poi «Link non valido»). Il run log dice «Esito incerto della mail a …», il registro «Mail inviate» lo segna come esito incerto, la richiesta resta in attesa. Rifiuti espliciti del server (4xx/5xx, destinatario rifiutato) restano fallimenti certi con link tolto. Ogni mail parte su una connessione già aperta (se quella condivisa manca o si rompe se ne apre una per destinatario): un errore di collegamento resta un fallimento certo.
+- Test `automazioni/tests_affidabilita.py`; guida `core/guide_moduli/contenuti/automazioni.py` («Link non valido»); scheda `docs/moduli/automazioni.md`.
+
 ### Allegati: video .mp4 ammessi in tutti i caricamenti di allegati
 
 - Si può caricare un video `.mp4` (es. il difetto ripreso col telefono) negli allegati di asset (documenti e macchine), anomalie e NC (anche dalle mail), ticket, task, DPI, fornitori, notizie, bacheca, diario preposto, RENTRI, SMO, documenti di dipendenti, enti e corsi, registro OFI, allegati SOC e ciclo di vita PC, allegati delle visite in reception. Il controllo verifica il contenuto vero (MIME video e firma `ftyp`): un file rinominato .mp4 viene rifiutato. Per i video vale almeno il limite unico degli allegati (`UPLOAD_MAX_FILE_MB`, 100 MB) anche dove i documenti hanno un tetto più basso; i video si aprono nel browser.
