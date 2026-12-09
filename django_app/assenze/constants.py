@@ -34,17 +34,23 @@ SHORTCUT_CUSTOM = "custom"
 # Orari proposti in «Certifica presenza» (nuova richiesta e pagina admin). Ogni
 # orario ha le sue pause pranzo (inizio, fine): un clic compila le due righe
 # «Prima della pausa pranzo» / «Dopo la pausa pranzo», che restano modificabili.
+# «mezzi»: prima e seconda metà del turno (4 ore ciascuna), un blocco solo senza pausa.
 PRESENZA_PRESET = (
     {"nome": "Turno 8h mattina", "icona": "alba", "entrata": "06:00", "uscita": "14:00",
-     "pause": (("12:00", "12:30"), ("12:30", "13:00"))},
+     "pause": (("12:00", "12:30"), ("12:30", "13:00")),
+     "mezzi": (("06:00", "10:00"), ("10:00", "14:00"))},
     {"nome": "Turno 8h pomeriggio", "icona": "sera", "entrata": "14:00", "uscita": "22:00",
-     "pause": (("19:00", "19:30"), ("19:30", "20:00"))},
+     "pause": (("19:00", "19:30"), ("19:30", "20:00")),
+     "mezzi": (("14:00", "18:00"), ("18:00", "22:00"))},
     {"nome": "Turno normale", "icona": "giorno", "entrata": "08:00", "uscita": "17:00",
-     "pause": (("12:00", "13:00"), ("13:00", "14:00"))},
+     "pause": (("12:00", "13:00"), ("13:00", "14:00")),
+     "mezzi": (("08:00", "12:00"), ("13:00", "17:00"))},
     {"nome": "Turno normale 2", "icona": "giorno", "entrata": "09:00", "uscita": "18:00",
-     "pause": (("13:00", "14:00"),)},
+     "pause": (("13:00", "14:00"),),
+     "mezzi": (("09:00", "13:00"), ("14:00", "18:00"))},
     {"nome": "Giornata lunga", "icona": "giorno", "entrata": "08:00", "uscita": "18:00",
-     "pause": (("12:00", "14:00"),)},
+     "pause": (("12:00", "14:00"),),
+     "mezzi": (("08:00", "12:00"), ("14:00", "18:00"))},
 )
 
 # Limite Permesso (stesso giorno). "0.30h" = 30 minuti (vedi spec). Nessun tetto

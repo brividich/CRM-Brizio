@@ -78,3 +78,16 @@ class ErroriOrariPresenzaTests(SimpleTestCase):
 
     def test_orario_illeggibile(self):
         self.assertIn("entrata_mattina", _errori_orari_presenza(None, time(14)))
+
+
+class MezzoTurnoPresetTests(SimpleTestCase):
+    def test_ogni_orario_ha_prima_e_seconda_meta_dentro_il_turno(self):
+        from .views.richieste import _presenza_preset
+
+        for p in _presenza_preset():
+            self.assertEqual([m["etichetta"] for m in p["mezzi"]], ["Prima metà", "Seconda metà"], p["nome"])
+            prima, seconda = p["mezzi"]
+            self.assertEqual(prima["e1"], p["entrata"], p["nome"])
+            self.assertEqual(seconda["u1"], p["uscita"], p["nome"])
+            self.assertLessEqual(prima["u1"], seconda["e1"], p["nome"])
+            self.assertEqual((prima["durata"], seconda["durata"]), ("4 h", "4 h"), p["nome"])

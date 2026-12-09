@@ -1,4 +1,4 @@
-/* Certifica presenza: quattro orari proposti con le loro pause pranzo + due righe
+/* Certifica presenza: orari proposti con le loro pause pranzo e il mezzo turno + due righe
  * «Prima della pausa pranzo» / «Dopo la pausa pranzo» modificabili a mano.
  * Clic su un orario: compila le righe con la prima pausa e mostra le altre pause.
  * Modificando i campi si accende l'orario/la pausa che coincide, altrimenti
@@ -37,6 +37,11 @@
     if (!f.e1 || !f.u1 || !f.e2 || !f.u2) return;
     var card = box.querySelectorAll("[data-preset]");
     var pause = box.querySelectorAll("[data-pausa-di]");
+    var mezzi = box.querySelectorAll("[data-mezzo-di]");
+    var mezziBox = box.querySelector("[data-pres-mezzi]");
+    var titolo1 = box.querySelector("[data-pres-titolo1]");
+    var riga2 = box.querySelector("[data-pres-riga2]");
+    var titolo1Testo = titolo1 ? titolo1.textContent : "";
     var pauseBox = box.querySelector("[data-pres-pause]");
     var badge = box.querySelector("[data-pres-durata]");
     var nota = box.querySelector("[data-pres-nota]");
@@ -50,6 +55,13 @@
         if (mia) any = true;
       });
       if (pauseBox) pauseBox.hidden = !any;
+      var anyM = false;
+      mezzi.forEach(function (b) {
+        var mio = idx !== null && b.getAttribute("data-mezzo-di") === String(idx);
+        b.hidden = !mio;
+        if (mio) anyM = true;
+      });
+      if (mezziBox) mezziBox.hidden = !anyM;
     }
     function compila(b) {
       f.e1.value = b.getAttribute("data-e1"); f.u1.value = b.getAttribute("data-u1");
@@ -66,7 +78,17 @@
         b.setAttribute("aria-pressed", on ? "true" : "false");
         if (on) pausaOn = b;
       });
-      var attivo = pausaOn ? pausaOn.getAttribute("data-pausa-di") : null;
+      var mezzoOn = null;
+      mezzi.forEach(function (b) {
+        var on = b.getAttribute("data-e1") === v.e1 && b.getAttribute("data-u1") === v.u1 && !v.e2 && !v.u2;
+        b.classList.toggle("is-active", on);
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+        if (on && (scelto === null || b.getAttribute("data-mezzo-di") === String(scelto) || !mezzoOn)) mezzoOn = b;
+      });
+      /* Mezzo turno: un blocco solo, la riga «Dopo la pausa pranzo» non serve. */
+      if (titolo1) titolo1.textContent = mezzoOn ? "Mezzo turno" : titolo1Testo;
+      if (riga2) riga2.hidden = !!mezzoOn;
+      var attivo = pausaOn ? pausaOn.getAttribute("data-pausa-di") : (mezzoOn ? mezzoOn.getAttribute("data-mezzo-di") : null);
       card.forEach(function (c) {
         var on = c.getAttribute("data-preset") === attivo;
         c.classList.toggle("is-active", on);
@@ -87,7 +109,7 @@
         if (err && !(v.e1 && v.u1)) badge.textContent = "";
       }
       if (nota) {
-        nota.hidden = !!pausaOn || !!err;
+        nota.hidden = !!pausaOn || !!mezzoOn || !!err;
         nota.textContent = "Orario personalizzato";
       }
       box.dispatchEvent(new CustomEvent("presenza:orario", { bubbles: true }));
@@ -103,6 +125,9 @@
     });
     pause.forEach(function (b) {
       b.addEventListener("click", function () { compila(b); aggiorna(); });
+    });
+    mezzi.forEach(function (b) {
+      b.addEventListener("click", function () { scelto = b.getAttribute("data-mezzo-di"); compila(b); aggiorna(); });
     });
     ["e1", "u1", "e2", "u2"].forEach(function (k) {
       f[k].addEventListener("input", aggiorna);

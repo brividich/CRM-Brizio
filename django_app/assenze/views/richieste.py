@@ -2117,9 +2117,13 @@ def _presenza_preset() -> list[dict]:
                 "e1": p["entrata"], "u1": inizio, "e2": fine, "u2": p["uscita"],
                 "durata": _durata(lavorato),
             })
+        mezzi = [
+            {"etichetta": etichetta, "e1": inizio, "u1": fine, "durata": _durata(_min(fine) - _min(inizio))}
+            for etichetta, (inizio, fine) in zip(("Prima metà", "Seconda metà"), p.get("mezzi", ()))
+        ]
         out.append({
             "nome": p["nome"], "icona": p["icona"], "entrata": p["entrata"], "uscita": p["uscita"],
-            "varianti": varianti,
+            "varianti": varianti, "mezzi": mezzi,
         })
     return out
 

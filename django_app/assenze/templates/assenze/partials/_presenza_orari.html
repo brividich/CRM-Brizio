@@ -1,5 +1,5 @@
 {% comment %}
-Orario di «Certifica presenza»: cinque orari proposti con le loro pause pranzo, poi
+Orario di «Certifica presenza»: cinque orari proposti con le loro pause pranzo e il mezzo turno, poi
 due righe modificabili «Prima della pausa pranzo» / «Dopo la pausa pranzo».
 Parametri: pfx (prefisso degli id), con_nomi (True = i campi hanno name e si inviano),
 e1 u1 e2 u2 (valori iniziali), err_e1 err_u1 err_e2 err_u2.
@@ -36,9 +36,20 @@ Comportamento in assenze/js/presenza_orari.js.
     {% endfor %}
   </div>
 
+  <div class="pt-pause" data-pres-mezzi hidden>
+    <span class="pt-pause-label">Mezzo turno</span>
+    {% for p in presenza_preset %}
+      {% for m in p.mezzi %}
+        <button type="button" class="pt-pausa" data-mezzo-di="{{ forloop.parentloop.counter0 }}" data-e1="{{ m.e1 }}" data-u1="{{ m.u1 }}" data-e2="" data-u2="" aria-pressed="false" hidden>
+          {{ m.etichetta }} {{ m.e1 }}–{{ m.u1 }} <small>· {{ m.durata }}</small>
+        </button>
+      {% endfor %}
+    {% endfor %}
+  </div>
+
   <div class="pt-righe">
     <div class="pt-riga">
-      <span class="pt-riga-titolo">Prima della pausa pranzo</span>
+      <span class="pt-riga-titolo" data-pres-titolo1>Prima della pausa pranzo</span>
       <div class="pt-orari-campi">
         <div class="abs-field">
           <label class="abs-field-label" for="{{ pfx }}_e1">Entrata</label>
@@ -53,7 +64,7 @@ Comportamento in assenze/js/presenza_orari.js.
       {% if err_e1 %}<div class="abs-field-error">{{ err_e1 }}</div>{% endif %}
       {% if err_u1 %}<div class="abs-field-error">{{ err_u1 }}</div>{% endif %}
     </div>
-    <div class="pt-riga">
+    <div class="pt-riga" data-pres-riga2>
       <span class="pt-riga-titolo">Dopo la pausa pranzo</span>
       <div class="pt-orari-campi">
         <div class="abs-field">
@@ -71,7 +82,7 @@ Comportamento in assenze/js/presenza_orari.js.
     </div>
   </div>
 
-  <div class="abs-field-hint">Gli orari si possono cambiare al minuto e si può certificare anche solo una parte della giornata (per esempio dall'entrata fino a quando hai recuperato il badge): basta la prima riga.</div>
+  <div class="abs-field-hint">Gli orari si possono cambiare al minuto e si può certificare anche solo una parte della giornata (per esempio dall'entrata fino a quando hai recuperato il badge): basta la prima riga. Per mezzo turno scegli «Prima metà» o «Seconda metà» sotto l'orario.</div>
 
   <div class="pt-orari-esito">
     <span class="pt-orari-durata" data-pres-durata aria-live="polite"></span>

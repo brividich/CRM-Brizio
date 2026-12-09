@@ -721,6 +721,7 @@ body.theme-dark .pt-orari-durata.is-error { background: rgba(185,28,28,.22); col
 .pt-pausa.is-active { border-color: #14b8a6; background: #f0fdfa; box-shadow: 0 0 0 3px rgba(20,184,166,.15); }
 .pt-righe { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .pt-riga { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--border, #e2e8f0); border-radius: 12px; }
+.pt-riga[hidden] { display: none; }
 .pt-riga-titolo { font-size: 13px; font-weight: 800; color: var(--text, #0f172a); }
 .pt-orari-esito { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-height: 30px; }
 @media (max-width: 760px) { .pt-righe { grid-template-columns: 1fr; } }
