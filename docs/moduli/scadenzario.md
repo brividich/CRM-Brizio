@@ -93,3 +93,7 @@ Parametri `--host` (10.0.0.7) `--port` `--database` (scadenziario) `--user` (hub
 **Calendario unico (audit K1, 23/11/2026):** `scadenzario.calendario.festivi` usa `core.calendario_it` (festività, patrono, chiusure come «Chiusura: …»); `scadenzario_patrono` resta solo come ripiego quando il patrono di Assenze è vuoto.
 
 **Avvisi (audit P9, 23/11/2026):** il giro giornaliero e l'anteprima leggono l'ultimo avviso riuscito di ogni attività nella stessa query (`_con_ultimo_avviso`, `Subquery`), non una query per attività.
+
+## Guida dinamica «Cosa faccio qui?» (09/12/2026)
+
+`scadenzario/guida_dinamica.py`: stato della pagina (solo conteggi e numeri, mai nomi o testi liberi), passi con il pulsante vero della pagina, stati e soglie lette dal codice e dalle impostazioni; domande «come faccio a…» in chat con il pulsante esatto. Casi golden in `ai_assistant/eval/golden_guida_scadenzario.jsonl` (gate `ai_eval --guida` nel release guard). Vedi [ai_assistant.md](ai_assistant.md#guida-dinamica-cosa-faccio-qui-09122026).

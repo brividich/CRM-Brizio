@@ -58,3 +58,7 @@ Modulo dedicato all'anagrafica fornitori, scorporato da `anagrafica` per separar
 ## Avvisi a chi chiede e a chi gestisce (18/11/2026)
 
 - Reception: `mail.invia_scadenza` (richiesta in attesa tolta da `pulizia_richieste`), `mail.invia_annullamento` (invito cancellato prima della visita), `mail.avvisa_referente_decisione` (la reception decide al posto del referente: campanella `reception_decisa` + mail).
+
+## Guida dinamica «Cosa faccio qui?» (09/12/2026)
+
+`fornitori/guida_dinamica.py`: stato della pagina (solo conteggi e numeri, mai nomi o testi liberi), passi con il pulsante vero della pagina, stati e soglie lette dal codice e dalle impostazioni; domande «come faccio a…» in chat con il pulsante esatto. Casi golden in `ai_assistant/eval/golden_guida_fornitori.jsonl` (gate `ai_eval --guida` nel release guard). Vedi [ai_assistant.md](ai_assistant.md#guida-dinamica-cosa-faccio-qui-09122026).

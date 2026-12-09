@@ -346,6 +346,8 @@ _TICKET_KEYWORDS = {
     "segnalazioni",
     "richiesta assistenza",
     "richieste assistenza",
+    "richiesta di assistenza",
+    "richieste di assistenza",
     "guasto",
     "guasti",
 }
@@ -865,7 +867,7 @@ def _wants_ticket_context(prompt: str) -> bool:
         return False
     return bool(
         re.search(
-            r"\b(chi|quali|quanti|quante|elenco|lista|riepilogo|mostra|dimmi|vedere|sono|ho|miei|mie|personali|aperti|aperte|urgenti)\b",
+            r"\b(chi|quali|quanti|quante|elenco|lista|riepilogo|mostra|dimmi|vedere|sono|ho|miei|mie|personali|aperti|aperte|urgenti|sospes[oaie])\b",
             text,
         )
         or re.search(r"\b(chiusi|chiuse|risolti|risolte|storico)\b", text)
@@ -1108,6 +1110,10 @@ def _wants_dpi_context(prompt: str) -> bool:
 
 def _wants_anagrafica_context(prompt: str) -> bool:
     text = _norm_text(prompt)
+    # «quante ore di permessi ho ancora?»: i saldi si leggono nel tool anagrafica (ratei),
+    # che senza questo controllo non veniva raggiunto se mancava una parola di anagrafica.
+    if _wants_anagrafica_ratei_context(prompt):
+        return True
     if not any(keyword in text for keyword in _ANAGRAFICA_KEYWORDS):
         return False
     return bool(
@@ -1145,13 +1151,14 @@ def _wants_anomalie_context(prompt: str) -> bool:
     text = _norm_text(prompt)
     if not any(keyword in text for keyword in _ANOMALIE_KEYWORDS):
         return False
-    return bool(
-        re.search(
-            r"\b(chi|quali|elenco|lista|riepilogo|mostra|dimmi|vedere|sono|ho|mie|miei|aperte|aperti|chiuse|chiusi|stato|rdc|produzione)\b",
-            text,
-        )
-        or "anomali" in text
+    dati = re.search(
+        r"\b(chi|quali|elenco|lista|riepilogo|mostra|dimmi|vedere|sono|ho|mie|miei|aperte|aperti|chiuse|chiusi|stato|rdc|produzione)\b",
+        text,
     )
+    # «come segnalo un'anomalia?» chiede come si usa il portale: risponde la guida d'uso, non l'elenco.
+    if not dati and re.match(r"\s*(come|dove)\b", text):
+        return False
+    return bool(dati or "anomali" in text)
 
 
 def _wants_procedure_context(prompt: str) -> bool:

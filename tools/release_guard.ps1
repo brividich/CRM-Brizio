@@ -666,6 +666,20 @@ if (-not $pythonExe) {
     $howtoArtifact = Join-Path $ArtifactDir "rag_guide_eval.json"
     Invoke-RagRegressionGate -PythonExe $pythonExe -ManagePy $djangoManage -ArtifactPath $howtoArtifact -MinMrr 0.60 -Mode "--rag-guide" -MaxMiss 1
 
+    # Guida dinamica «Cosa faccio qui?»: ogni caso dei golden_guida*.jsonl deve portare al pulsante
+    # vero della pagina e ogni modulo del registro deve avere i suoi casi minimi. Gira sempre, anche
+    # senza -WithTests: usa il DB di test gia' migrato dal pacchetto, gli scenari creano righe di prova
+    # in una transazione sempre annullata. ai_eval esce con errore se un caso fallisce.
+    $guidaArtifact = Join-Path $ArtifactDir "guida_dinamica_eval.json"
+    [void](Invoke-GuardCommand `
+        -PythonExe $pythonExe `
+        -ManagePy $djangoManage `
+        -Arguments @("ai_eval", "--guida", "--json", "--settings=config.settings.test") `
+        -Label "ai_eval --guida (gate guida dinamica)" `
+        -ArtifactPath $guidaArtifact `
+        -FailOnOutputPattern @('"cases":\s*0,') `
+        -FailOnOutputMessage "ai_eval --guida: 0 casi valutati (golden_guida*.jsonl vuoti o non trovati).")
+
     if ($WithLive) {
         Write-GuardInfo "Eseguo contract test livello B (live integration). Richiedono credenziali reali."
         $env:RUN_LIVE_INTEGRATION_TESTS = "1"

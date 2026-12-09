@@ -1,0 +1,9 @@
+{"tipo": "pagina", "modulo": "fornitori", "rotta": "fornitori:fornitore_detail", "scenario": "in_sede_senza_documenti", "pulsante": "+ Carica documento", "azione": "url"}
+{"tipo": "pagina", "modulo": "fornitori", "rotta": "fornitori:fornitore_detail", "scenario": "non_in_sede", "passi": 0, "pulsante": "", "azione": ""}
+{"tipo": "pagina", "modulo": "fornitori", "rotta": "fornitori:fornitori_list", "scenario": "elenco_non_in_regola", "pulsante": "Filtra", "azione": "url"}
+{"tipo": "comando", "modulo": "fornitori", "q": "come aggiungo un fornitore all'anagrafica?", "pulsante": "+ Nuovo fornitore", "url_name": "fornitori:fornitore_create"}
+{"tipo": "comando", "modulo": "fornitori", "q": "come carico il DURC di una ditta?", "pulsante": "+ Carica documento", "url_name": "fornitori:fornitori_list"}
+{"tipo": "comando", "modulo": "fornitori", "q": "come registro un ordine a un fornitore?", "pulsante": "+ Nuovo ordine", "url_name": "fornitori:fornitori_list"}
+{"tipo": "comando", "modulo": "fornitori", "q": "come esporto l'elenco dei fornitori in excel?", "pulsante": "Esporta CSV", "url_name": "fornitori:fornitori_list"}
+{"tipo": "spiega", "modulo": "fornitori", "q": "cosa significa Documenti in scadenza per un fornitore?", "termine": "Documenti in scadenza"}
+{"tipo": "comando", "modulo": "fornitori", "q": "come creo un nuovo fornitore?", "pulsante": "+ Nuovo fornitore", "url_name": "fornitori:fornitore_create"}

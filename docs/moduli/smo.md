@@ -116,3 +116,7 @@ Nessuna dipendenza nuova. Dopo il deploy: migrazione `smo 0001`, «Sincronizza i
 Archivio cartaceo: migrazione `smo 0004_archivio_cartaceo`, «Sincronizza i permessi delle pagine» (nuove rotte), lettura della cartella dei disegni per l'utente del portale e di qcluster; poi Impostazioni SMO › «Leggi l'archivio».
 
 Lettura AI migliorata: migrazione `smo 0006_testo_ai_rilettura` (azzera le proposte non trascritte lette col metodo vecchio), poi «Leggi con l'AI». Trascrizione: migrazione `smo 0005_trascrizione_cartacee`, «Sincronizza i permessi delle pagine», modello `qwen3-vl:8b-instruct` presente sul server Ollama (`ollama pull`), poi Impostazioni SMO › «Leggi con l'AI».
+
+## Guida dinamica «Cosa faccio qui?» (09/12/2026)
+
+`smo/guida_dinamica.py`: stato della pagina (solo conteggi e numeri, mai nomi o testi liberi), passi con il pulsante vero della pagina, stati e soglie lette dal codice e dalle impostazioni; domande «come faccio a…» in chat con il pulsante esatto. Casi golden in `ai_assistant/eval/golden_guida_smo.jsonl` (gate `ai_eval --guida` nel release guard). Vedi [ai_assistant.md](ai_assistant.md#guida-dinamica-cosa-faccio-qui-09122026).

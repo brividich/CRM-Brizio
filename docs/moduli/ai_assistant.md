@@ -86,7 +86,7 @@ Dalle valutazioni negative in produzione (6 su 9): due erano elenchi parziali pr
 ## Guida dinamica «Cosa faccio qui?» (09/12/2026)
 
 - **Pulsante in ogni pagina** (icona segnaposto nella barra in alto, Alt+G): dialogo centrato con «Adesso» (stato), «Da fare adesso» (passi ordinati, ognuno con il pulsante vero della pagina), «Stati e soglie di questa pagina» (valori letti dalla configurazione), «Nella guida» (capitoli del Centro guide), «Ti è servito?» e un campo che apre la chat con il contesto della pagina. Non usa il modello: funziona anche con l'assistente spento.
-- **Registro**: `core/guida_dinamica.py` + un file `<app>/guida_dinamica.py` per modulo (`PAGINE`, `COMANDI`, `SCENARI`). Moduli coperti: `contatori` (Asset critici), `tickets`, `assenze`, `anomalie`, `assets`, `dpi`, `checklist_operativa`. Le altre pagine mostrano solo i capitoli della guida. `/timbri/`, `/presenti/`, `/presenze/` sono esclusi.
+- **Registro**: `core/guida_dinamica.py` + un file `<app>/guida_dinamica.py` per modulo (`PAGINE`, `COMANDI`, `SCENARI`). Moduli coperti: `contatori` (Asset critici), `tickets`, `assenze`, `anomalie`, `assets`, `dpi`, `checklist_operativa` e, dal secondo giro, `smo`, `tasks`, `scadenzario`, `fornitori`. Le altre pagine mostrano solo i capitoli della guida. `/timbri/`, `/presenti/`, `/presenze/` sono esclusi.
 - **Permessi**: il server rilegge la pagina con `acl_allows_path` e con il controllo proprio di ogni pagina (`puo_vedere`); ogni passo che l'utente non può fare non viene emesso. Stato = solo conteggi e nomi di oggetti; nelle Assenze solo le proprie richieste e, per chi approva, il numero in attesa.
 - **API** (JSON, 401/403/404 senza redirect): `POST /assistente-ai/api/guida-pagina/` `{path}` e `POST /assistente-ai/api/guida-pagina/esito/` `{path, utile}`. Audit solo metadati: `ai_guida_pagina` (rotta, registro sì/no, numero di passi), `ai_guida_esito` (rotta, utile).
 - **Chat**: il campo `page` porta lo stato della pagina nel contesto (fonte `tool:pagina:<rotta>`); alle domande «come faccio a…» il server aggiunge pagina e pulsante esatti (`tool:portale:azioni`) e la risposta mostra il riquadro «Apri la pagina», oppure «Non hai il permesso» con a chi chiederlo. Le fonti sono cliccabili (`source_links`). Tool nuovo `spiega_stato`: stati e soglie con i valori della configurazione.
@@ -94,7 +94,7 @@ Dalle valutazioni negative in produzione (6 su 9): due erano elenchi parziali pr
 - **Guide nell'indice**: 16 guide nuove e tutti i moduli del Centro guide (99 guide, 1.285 sezioni); l'intestazione di ogni brano porta la data di aggiornamento.
 - **Embeddings**: dopo `OLLAMA_EMBED_BREAKER_FAILURES` errori di fila (2) il server degli embeddings non viene richiamato per `OLLAMA_EMBED_BREAKER_SECONDS` (120): si lavora con BM25 e parole chiave invece di aspettare il timeout a ogni domanda.
 - **Miglioramento continuo**: Gestione AI → Suggerimenti → «Pagine dove «Cosa faccio qui?» non è bastato» (aperture, Sì, No degli ultimi 30 giorni); «Crea bozza» prepara una FAQ spenta (audit `ai_faq_bozza_pagina`).
-- **Misure**: `ai_eval --guida` (46 casi golden: pulsante atteso per pagina/domanda, almeno 3 per modulo, esce con errore se uno fallisce; gira nel test `core.tests_guida_dinamica`) e `ai_eval --rag-guide` (20 domande «come faccio a…», gate nel release guard).
+- **Misure**: `ai_eval --guida` (83 casi golden: pulsante atteso per pagina/domanda, almeno 3 per modulo, esce con errore se uno fallisce; gate del release guard e test `core.tests_guida_dinamica`) e `ai_eval --rag-guide` (20 domande «come faccio a…», gate nel release guard).
 
 | Misura (BM25, 09/12/2026) | Prima | Dopo |
 |---|---|---|
@@ -103,6 +103,8 @@ Dalle valutazioni negative in produzione (6 su 9): due erano elenchi parziali pr
 | `--rag-sgi` documenti SGI | 24/33, MRR 0,697 | 27/33, MRR 0,706 |
 | `--guida` pulsante giusto | non esisteva | 46/46 |
 | routing dei tool | 16/19 | 16/19 |
+
+Secondo giro (09/12/2026, BM25): `--guida` 83/83 su 11 moduli (gate del release guard, anche senza `-WithTests`); routing 39/40 su un golden allargato a 40 casi, di cui 6 «come faccio a…» che non devono attivare tool di dati (resta solo «quanto tempo libero mi resta», affidato al router semantico); `--rag` 26/26 MRR 0,981; `--rag-guide` 20/20 MRR 0,72. `--rag-sgi` si misura solo dove c'è il corpus SGI, con gli embeddings: `python manage.py ai_eval --rag-sgi` sul server. In «Stato sistema» la voce «Ricerca per significato (AI)» mostra se l'interruttore degli embeddings è scattato.
 
 Aggiungere un modulo: creare `<app>/guida_dinamica.py`, metterlo in `core.guida_dinamica.MODULI` e scrivere `ai_assistant/eval/golden_guida_<app>.jsonl` con almeno 3 casi.
 

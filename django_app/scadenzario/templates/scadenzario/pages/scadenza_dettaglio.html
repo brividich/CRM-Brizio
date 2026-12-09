@@ -28,7 +28,7 @@
     {% if gestisce %}
     <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
       {% if s.validita_mesi and not s.unita %}
-      <form method="post" action="{% url 'scadenzario:scadenza_rinnovo' s.pk %}" data-hub-confirm="Registrare il rinnovo di «{{ s.titolo }}» con data di oggi?">
+      <form id="sz-rinnova" method="post" action="{% url 'scadenzario:scadenza_rinnovo' s.pk %}" data-hub-confirm="Registrare il rinnovo di «{{ s.titolo }}» con data di oggi?">
         {% csrf_token %}<input type="hidden" name="eseguito_il" value="{{ oggi|date:'Y-m-d' }}">
         <button class="sz-btn sz-btn-primary" type="submit">✓ Rinnovato oggi</button>
       </form>
@@ -77,7 +77,7 @@
   </div>
 
   {% if gestisce and not s.unita %}
-  <details class="sz-card sz-altro"{% if not s.validita_mesi %} open{% endif %}>
+  <details id="sz-registra" class="sz-card sz-altro"{% if not s.validita_mesi %} open{% endif %}>
   <summary>{% if s.validita_mesi %}Rinnovo con altra data, note o allegato{% else %}Registra controllo / rinnovo{% endif %}</summary>
   <form method="post" action="{% url 'scadenzario:scadenza_rinnovo' s.pk %}" enctype="multipart/form-data" style="margin-top:10px">
     {% csrf_token %}

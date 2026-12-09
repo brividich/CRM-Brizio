@@ -276,7 +276,26 @@ def _integrazioni(live: dict | None) -> Sezione:
         s.voci.append(Voce("Assistente AI", WARN if ai else OK, "; ".join(ai) if ai else "operativo",
                            "Modello, ricerca nei documenti SGI. Controllato ogni 15 minuti.",
                            _url("monitoring_admin:issue_list") + "?open_only=1"))
+    s.voci.append(_voce_embeddings())
     return s
+
+
+def _voce_embeddings() -> Voce:
+    """Interruttore degli embeddings dell'assistente AI (stato in memoria di questo processo)."""
+    spieg = ("Ricerca per significato dell'assistente AI. Se il server degli embeddings non risponde "
+             "la chat passa da sola alle parole chiave e riprova dopo una pausa.")
+    from ai_assistant import services as ai_services
+
+    attivi = _sicuro(ai_services.embeddings_enabled, "embeddings")
+    if attivi is not True:
+        return Voce("Ricerca per significato (AI)", SKIP, "spenta" if attivi is False else "non leggibile", spieg,
+                    tecnico="OLLAMA_EMBED_ENABLED")
+    sospesi = _sicuro(ai_services.embeddings_sospesi_per, "embeddings")
+    if isinstance(sospesi, int) and sospesi > 0:
+        return Voce("Ricerca per significato (AI)", WARN,
+                    f"sospesa: il server non risponde, nuova prova tra {sospesi} s (intanto parole chiave)", spieg,
+                    tecnico="OLLAMA_EMBED_BREAKER")
+    return Voce("Ricerca per significato (AI)", OK, "in funzione", spieg, tecnico="OLLAMA_EMBED_BREAKER")
 
 
 def _server_windows() -> Sezione:
