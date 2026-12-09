@@ -2116,6 +2116,13 @@ def _presenza_preset() -> list[dict]:
                 "pausa": f"{inizio}–{fine}",
                 "e1": p["entrata"], "u1": inizio, "e2": fine, "u2": p["uscita"],
                 "durata": _durata(lavorato),
+                # Mezzo turno: il pezzo prima o dopo questa pausa, da solo.
+                "mezzi": [
+                    {"etichetta": "Prima metà", "e1": p["entrata"], "u1": inizio,
+                     "durata": _durata(_min(inizio) - _min(p["entrata"]))},
+                    {"etichetta": "Seconda metà", "e1": fine, "u1": p["uscita"],
+                     "durata": _durata(_min(p["uscita"]) - _min(fine))},
+                ],
             })
         out.append({
             "nome": p["nome"], "icona": p["icona"], "entrata": p["entrata"], "uscita": p["uscita"],
