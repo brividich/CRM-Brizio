@@ -1,0 +1,137 @@
+/* Regole grafiche comuni di NOVICROM HUB (09/12/2026) — spiegate in docs/ai/04_FRONTEND_DIRECTION.md.
+   Cinque componenti riusabili da ogni modulo, senza framework e senza colori fissi (solo token del tema,
+   quindi valgono anche in tema scuro):
+     1. .hub-testata        testata di pagina bassa: titolo + azioni su una riga, sottotitolo facoltativo
+     2. .hub-kpi-riga       riga di KPI compatti (numero + etichetta, cliccabili)
+     3. .hub-tabella-densa  tabella a righe basse, azioni sotto il nome o nel menu «⋯»
+     4. .hub-finestra       popup al centro dello schermo o pannello laterale, mai fuori dallo schermo
+     5. .hub-nota           spiegazione ripiegata al posto dei paragrafi introduttivi
+   Comportamento (apertura finestre, menu «⋯», dropdown tenuti dentro lo schermo): core/js/hub-regole.js. */
+
+/* ── 1. Testata bassa ─────────────────────────────────────────────────────────────────────────── */
+.hub-testata { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 14px; min-height: 34px; margin: 0 0 10px; }
+.hub-testata__titolo { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; min-width: 0; flex: 1 1 260px; }
+.hub-testata__titolo h1, .hub-testata h1 { margin: 0; font-size: 20px; font-weight: 800; line-height: 1.2; color: var(--text); letter-spacing: 0; }
+.hub-testata__sopra { flex-basis: 100%; margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-light); line-height: 1.2; }
+.hub-testata__sotto { margin: 0; font-size: 12.5px; line-height: 1.35; color: var(--text-mid); min-width: 0; }
+.hub-testata__azioni { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.hub-testata__azioni form { margin: 0; }
+.hub-testata--bordo { padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+
+/* Pulsante piccolo delle testate e delle righe: stessa altezza ovunque.
+   Classe ripetuta (.hub-btn.hub-btn) per vincere sugli stili «button» dei moduli (es. .soc-module button). */
+.hub-btn, .hub-btn.hub-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px; padding: 0 11px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; line-height: 1; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.hub-btn:hover { background: var(--hover-bg, rgba(15, 23, 42, .05)); text-decoration: none; color: var(--text); }
+.hub-btn:focus-visible { outline: none; box-shadow: var(--hub-shadow-focus, 0 0 0 3px rgba(249, 115, 22, .25)); }
+.hub-btn--primario { border-color: var(--primary); background: var(--primary); color: #fff; }
+.hub-btn--primario:hover { background: var(--primary); color: #fff; filter: brightness(1.12); }
+.hub-btn--pericolo { border-color: var(--danger); color: var(--danger); }
+.hub-btn--piatto { border-color: transparent; background: none; color: var(--text-mid); padding: 0 6px; }
+body.theme-dark .hub-btn--primario { border-color: #3b82f6; background: #2563eb; }
+
+/* ── 2. Riga KPI compatta ─────────────────────────────────────────────────────────────────────── */
+.hub-kpi-riga { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; }
+.hub-kpi { position: relative; display: flex; align-items: center; gap: 8px; flex: 1 1 132px; max-width: 240px; min-height: 40px; padding: 5px 10px 5px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); text-decoration: none; overflow: hidden; }
+.hub-kpi::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--hub-kpi-tono, var(--border)); }
+.hub-kpi__n { font-size: 19px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; }
+.hub-kpi__l { display: grid; min-width: 0; font-size: 12px; font-weight: 600; line-height: 1.2; color: var(--text-mid); }
+.hub-kpi__l small { font-size: 10.5px; font-weight: 500; color: var(--text-light); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hub-kpi--ok { --hub-kpi-tono: var(--success); }
+.hub-kpi--avviso { --hub-kpi-tono: var(--warning); }
+.hub-kpi--pericolo { --hub-kpi-tono: var(--danger); }
+.hub-kpi--info { --hub-kpi-tono: var(--hub-status-info, #1f87cd); }
+.hub-kpi--pericolo .hub-kpi__n { color: var(--danger); }
+.hub-kpi.is-zero { --hub-kpi-tono: var(--border); }
+.hub-kpi.is-zero .hub-kpi__n { color: var(--text-light); }
+a.hub-kpi:hover { border-color: var(--primary-mid); text-decoration: none; color: var(--text); }
+a.hub-kpi:focus-visible { outline: none; box-shadow: var(--hub-shadow-focus, 0 0 0 3px rgba(249, 115, 22, .25)); }
+.hub-kpi.is-active { border-color: var(--accent); background: var(--accent-light); }
+body.theme-dark .hub-kpi.is-active { background: rgba(249, 115, 22, .14); }
+
+/* ── 3. Tabella densa ─────────────────────────────────────────────────────────────────────────── */
+.hub-tabella-scorri { max-width: 100%; overflow-x: auto; }
+.hub-tabella-densa { width: 100%; border-collapse: collapse; font-size: 12.5px; line-height: 1.3; }
+.hub-tabella-densa th { padding: 5px 8px; border-bottom: 1px solid var(--border); background: var(--thead-bg, #f8fafc); color: var(--text-mid); font-size: 11px; font-weight: 700; letter-spacing: .03em; text-align: left; text-transform: uppercase; white-space: nowrap; }
+.hub-tabella-densa td { padding: 4px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.hub-tabella-densa tbody tr:last-child > td { border-bottom: 0; }
+.hub-tabella-densa tbody tr:hover > td { background: var(--tbody-hover, rgba(15, 23, 42, .03)); }
+.hub-tabella-densa .hub-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hub-tabella-densa td form { margin: 0; }
+.hub-tabella-densa td details > summary { display: inline; }
+/* Azioni della riga sotto il nome: link piccoli, niente colonna di pulsanti. */
+.hub-azioni-sotto { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-top: 2px; font-size: 11.5px; }
+.hub-azioni-sotto form { display: inline; margin: 0; }
+.hub-azioni-sotto a[href], .hub-azioni-sotto button[type] { display: inline; min-height: 0; height: auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--primary-mid); font: inherit; font-weight: 600; line-height: inherit; text-decoration: none; cursor: pointer; }
+.hub-azioni-sotto a[href]:hover, .hub-azioni-sotto button[type]:hover { background: none; text-decoration: underline; }
+.hub-azioni-sotto .is-pericolo { color: var(--danger); }
+body.theme-dark .hub-azioni-sotto a[href], body.theme-dark .hub-azioni-sotto button[type] { color: #93c5fd; }
+/* Azioni della riga nel menu «⋯»: il pulsante sta nell'ultima colonna, le voci si aprono al centro. */
+.hub-azioni-col { width: 36px; text-align: right; white-space: nowrap; }
+.hub-azioni { display: inline-block; }
+.hub-azioni .hub-azioni__btn { display: inline-flex; min-height: 0; align-items: center; justify-content: center; width: 28px; height: 24px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--text-mid); font: inherit; font-size: 18px; font-weight: 700; line-height: 1; cursor: pointer; }
+.hub-azioni .hub-azioni__btn:hover, .hub-azioni .hub-azioni__btn[aria-expanded="true"] { border-color: var(--border); background: var(--hover-bg, rgba(15, 23, 42, .05)); color: var(--text); }
+.hub-azioni__btn:focus-visible { outline: none; box-shadow: var(--hub-shadow-focus, 0 0 0 3px rgba(249, 115, 22, .25)); }
+.hub-azioni__voci[hidden] { display: none !important; }
+
+/* ── 4. Finestre: al centro o a lato, mai fuori dallo schermo ─────────────────────────────────── */
+dialog.hub-finestra { box-sizing: border-box; width: min(560px, calc(100vw - 24px)); max-width: calc(100vw - 24px); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); margin: auto; padding: 0; border: 1px solid var(--border, #d7e0ea); border-radius: 12px; background: var(--surface, #fff); color: var(--text, #1a202c); box-shadow: 0 24px 60px rgba(15, 23, 42, .28); overflow: hidden; }
+dialog.hub-finestra[open] { display: flex; flex-direction: column; animation: hubFinestraIn .14s ease-out; }
+dialog.hub-finestra::backdrop { background: rgba(15, 23, 42, .45); }
+dialog.hub-finestra--stretta { width: min(380px, calc(100vw - 24px)); }
+dialog.hub-finestra--larga { width: min(860px, calc(100vw - 24px)); }
+/* Pannello laterale: a destra, a tutta altezza; a tutta larghezza sullo smartphone. */
+dialog.hub-finestra--laterale { width: min(480px, 100vw); max-width: 100vw; height: 100vh; height: 100dvh; max-height: none; margin: 0 0 0 auto; border-width: 0 0 0 1px; border-radius: 0; }
+dialog.hub-finestra--laterale[open] { animation: hubFinestraLato .16s ease-out; }
+.hub-finestra__testa { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border, #d7e0ea); }
+.hub-finestra__testa h2 { margin: 0; font-size: 15px; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+.hub-finestra__testa .hub-finestra__chiudi { flex: 0 0 auto; min-height: 0; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--text-mid, #4a5568); font-size: 20px; line-height: 1; cursor: pointer; }
+.hub-finestra__testa .hub-finestra__chiudi:hover { background: var(--hover-bg, rgba(15, 23, 42, .06)); color: var(--text, #1a202c); }
+.hub-finestra__corpo { flex: 1 1 auto; min-height: 0; padding: 12px 14px; overflow: auto; overscroll-behavior: contain; }
+.hub-finestra__piede { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--border, #d7e0ea); }
+/* Voci del menu «⋯» dentro la finestra: una per riga, facili da toccare. */
+.hub-finestra__voci { display: grid; gap: 6px; }
+.hub-finestra__voci form { margin: 0; display: grid; gap: 6px; }
+.hub-finestra .hub-finestra__voci > a, .hub-finestra .hub-finestra__voci > button, .hub-finestra .hub-finestra__voci form > button, .hub-finestra .hub-finestra__voci form > a { display: flex; align-items: center; justify-content: flex-start; width: 100%; min-height: 38px; padding: 6px 12px; box-sizing: border-box; border: 1px solid var(--border, #d7e0ea); border-radius: 8px; background: var(--surface, #fff); color: var(--text, #1a202c); font: inherit; font-size: 13.5px; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; }
+.hub-finestra .hub-finestra__voci > a:hover, .hub-finestra .hub-finestra__voci > button:hover, .hub-finestra .hub-finestra__voci form > button:hover, .hub-finestra .hub-finestra__voci form > a:hover { border-color: var(--primary-mid, #2f5f89); background: var(--hover-bg, rgba(15, 23, 42, .04)); text-decoration: none; }
+.hub-finestra__voci .is-pericolo { color: var(--danger, #e53e3e); }
+.hub-finestra__voci select, .hub-finestra__voci input[type="text"], .hub-finestra__voci input[type="date"] { width: 100%; min-height: 36px; box-sizing: border-box; }
+.hub-finestra__voci label { display: grid; gap: 3px; font-size: 12px; font-weight: 600; color: var(--text-mid, #4a5568); }
+body.theme-dark dialog.hub-finestra { box-shadow: 0 24px 60px rgba(0, 0, 0, .55); }
+body.theme-dark dialog.hub-finestra::backdrop { background: rgba(0, 0, 0, .6); }
+@keyframes hubFinestraIn { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes hubFinestraLato { from { transform: translateX(24px); opacity: .4; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { dialog.hub-finestra[open] { animation: none; } }
+
+/* Dropdown esistenti (<details>, menu ancorati): hub-regole.js li sposta quel tanto che basta per restare
+   nello schermo e mette qui l'altezza massima. */
+[data-hub-dentro-attivo] { max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow: auto; }
+
+/* ── 5. Spiegazione ripiegata: niente paragrafi introduttivi sempre aperti ─────────────────────── */
+/* <details class="hub-nota"><summary>Cosa mostra questa pagina</summary><p>…</p></details> */
+.hub-nota { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-mid); }
+.hub-nota > summary { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; list-style: none; font-weight: 600; color: var(--text-mid); }
+.hub-nota > summary::-webkit-details-marker { display: none; }
+.hub-nota > summary::before { content: "i"; display: inline-grid; place-items: center; width: 15px; height: 15px; border: 1px solid currentColor; border-radius: 50%; font: italic 700 10px/1 Georgia, serif; }
+.hub-nota > summary:hover { color: var(--text); }
+.hub-nota[open] > summary { margin-bottom: 4px; }
+.hub-nota > p, .hub-nota > div { margin: 0; max-width: 110ch; }
+
+/* ── Smartphone ───────────────────────────────────────────────────────────────────────────────── */
+@media (max-width: 640px) {
+  .hub-testata { margin-bottom: 8px; }
+  .hub-testata__titolo h1, .hub-testata h1 { font-size: 18px; }
+  .hub-testata__azioni { width: 100%; margin-left: 0; }
+  .hub-kpi-riga { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hub-kpi { max-width: none; min-height: 38px; }
+  .hub-kpi__n { font-size: 17px; }
+  dialog.hub-finestra:not(.hub-finestra--laterale) { width: calc(100vw - 16px); max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
+  .hub-finestra__piede .hub-btn { flex: 1 1 auto; min-height: 38px; }
+}
+
+/* ── Stampa dal browser (Ctrl+P): stesse regole dei PDF ───────────────────────────────────────── */
+@media print {
+  thead { display: table-header-group; }            /* intestazione della tabella ripetuta a ogni pagina */
+  tr, .hub-kpi, .hub-testata { break-inside: avoid; page-break-inside: avoid; }  /* righe mai spezzate a metà */
+  h1, h2, h3 { break-after: avoid; page-break-after: avoid; }                    /* titolo mai solo in fondo */
+  dialog.hub-finestra, .hub-azioni, .hub-testata__azioni { display: none !important; }
+}

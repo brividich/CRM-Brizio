@@ -1,7 +1,17 @@
 {# Stile comune delle pagine di rete (Indirizzi IP, In rete adesso, Macchine e IoT, VLAN). #}
 <style>
-.ri-page{display:grid;gap:14px;color:var(--text,#16253c)}
-.ri-card{border:1px solid var(--border,#dbe3ef);border-radius:16px;background:var(--surface,#fff);padding:16px 18px}
+.ri-page{display:grid;gap:10px;color:var(--text,#16253c)}
+.ri-card{border:1px solid var(--border,#dbe3ef);border-radius:12px;background:var(--surface,#fff);padding:12px 14px}
+/* Regole grafiche comuni (core/css/hub-regole.css): stato su una riga, KPI compatti, tabella densa. */
+.ri-status--riga{padding:0 2px}
+.ri-kpis.hub-kpi-riga{display:flex;gap:6px;margin:0}
+.ri-table.hub-tabella-densa th{padding:5px 8px}
+.ri-table.hub-tabella-densa td{padding:4px 8px;font-size:12.5px;line-height:1.3}
+.ri-legend{margin-top:8px}
+.ri-table.hub-tabella-densa .ri-pills{flex-wrap:nowrap}
+.ri-cosa-motivo{display:block}
+.ri-table.hub-tabella-densa .ri-cosa-motivo{display:inline;margin-left:4px}
+.ri-table.hub-tabella-densa .ri-tipo{display:inline;margin-left:4px}
 .ri-note{margin:0;color:var(--text-mid,#66758b);font-size:var(--fs-sm,13px);line-height:1.5}
 .ri-warn{margin:6px 0 0;color:var(--danger,#b91c1c);font-size:var(--fs-sm,13px);line-height:1.5}
 .ri-status{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}

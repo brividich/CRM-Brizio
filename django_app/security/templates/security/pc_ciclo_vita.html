@@ -4,34 +4,27 @@
 {% block title %}Ciclo di vita dei dispositivi | Security Center AI{% endblock %}
 {% block page_marker %}Dispositivi{% endblock %}
 {% block page_title %}Ciclo di vita dei dispositivi{% endblock %}
-{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'security/pc-scheda.css' %}"><link rel="stylesheet" href="{% static 'security/ciclo-vita.css' %}">
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'security/pc-scheda.css' %}"><link rel="stylesheet" href="{% static 'security/ciclo-vita.css' %}?v=20261209">
 <script src="{% static 'security/ciclo-vita.js' %}" defer></script>{% endblock %}
 
 {% block soc_content %}
 <section class="sec-panel">
-  <div class="sec-chip-row" aria-label="Sezioni">
-    <a class="sec-chip{% if not riesame.scaduto %} is-empty{% endif %}" href="#riesame">Riesame {% if riesame.scaduto %}<strong>da fare</strong>{% else %}entro il {{ riesame.entro|date:"d/m" }}{% endif %}</a>
-    <a class="sec-chip{% if not restituzioni %} is-empty{% endif %}" href="#restituzioni">Restituzioni da fare <strong>{{ restituzioni|length }}</strong></a>
-    <a class="sec-chip{% if not consegne_mancanti %} is-empty{% endif %}" href="#consegne">Senza verbale di consegna <strong>{{ consegne_mancanti|length }}</strong></a>
-    <a class="sec-chip{% if not verbali_da_firmare %} is-empty{% endif %}" href="#da-firmare">Verbali da firmare <strong>{{ verbali_da_firmare|length }}</strong></a>
-    <a class="sec-chip{% if not persi %} is-empty{% endif %}" href="#persi">Smarriti o rubati <strong>{{ persi|length }}</strong></a>
-    <a class="sec-chip{% if not destini %} is-empty{% endif %}" href="#dismissioni">Dismissioni aperte <strong>{{ destini|length }}</strong></a>
-    <a class="sec-chip{% if not da_reinizializzare %} is-empty{% endif %}" href="#reinizializzare">Da reinizializzare <strong>{{ da_reinizializzare|length }}</strong></a>
-    <a class="sec-chip{% if not dotazione %} is-empty{% endif %}" href="#dotazione">Senza dotazione minima <strong>{{ dotazione|length }}</strong></a>
-    <a class="sec-chip{% if not non_conformi %} is-empty{% endif %}" href="#non-conformi">Non conformi in Intune <strong>{{ non_conformi|length }}</strong></a>
-    <a class="sec-chip{% if not admin_extra and not usb.violazione %} is-empty{% endif %}" href="#privilegi">Admin locali e chiavette <strong>{{ admin_extra|length }}</strong></a>
-    <a class="sec-chip{% if not assegna %} is-empty{% endif %}" href="#assegnatari">Senza assegnatario <strong>{{ assegna|length }}</strong></a>
-    <a class="sec-chip{% if not piu_pc %} is-empty{% endif %}" href="#piu-pc">Persone con più PC <strong>{{ piu_pc|length }}</strong></a>
-    <a class="sec-chip{% if not intune_fermi %} is-empty{% endif %}" href="#intune-fermi">Intune fermi <strong>{{ intune_fermi|length }}</strong></a>
-    <a class="sec-chip{% if not senza_asset.intune and not senza_asset.watchguard and not senza_asset.soc %} is-empty{% endif %}" href="#senza-asset">Senza asset <strong>{{ n_senza_asset }}</strong></a>
-    <a class="sec-chip{% if not fantasmi %} is-empty{% endif %}" href="#fantasmi">In uso ma invisibili <strong>{{ fantasmi|length }}</strong></a>
-    <a class="sec-chip{% if not pc_fermi %} is-empty{% endif %}" href="#fermi">Fermi da {{ pc_fermo_giorni }} giorni <strong>{{ pc_fermi|length }}</strong></a>
-    <a class="sec-chip{% if not ad_inattivi %} is-empty{% endif %}" href="#ad">Account computer inattivi <strong>{{ ad_inattivi|length }}</strong></a>
-    <a class="sec-chip{% if not entra_inattivi %} is-empty{% endif %}" href="#entra">Dispositivi Entra inattivi <strong>{{ entra_inattivi|length }}</strong></a>
-    <a class="sec-chip{% if not fine_vita %} is-empty{% endif %}" href="#fine-vita">Fine vita e garanzia <strong>{{ fine_vita|length }}</strong></a>
-    <a class="sec-chip{% if not date_mancanti %} is-empty{% endif %}" href="#date">Acquisto/garanzia da completare <strong>{{ date_mancanti|length }}</strong></a>
-  </div>
-  <form class="sec-filter-bar" method="get" aria-label="Registro sostituzioni e dismissioni">
+  {# Regole grafiche comuni: in vista solo le sezioni con qualcosa da fare, le altre ripiegate. #}
+  <nav class="hub-kpi-riga cv-indice" aria-label="Sezioni con qualcosa da fare">
+    <a class="hub-kpi {% if riesame.scaduto %}hub-kpi--pericolo{% else %}hub-kpi--ok{% endif %}" href="#riesame" title="Riesame dell'inventario (ISO 27001 A.5.9)">
+      <span class="hub-kpi__n">{% if riesame.scaduto %}!{% else %}✓{% endif %}</span>
+      <span class="hub-kpi__l">Riesame<small>{% if riesame.scaduto %}da fare{% else %}entro il {{ riesame.entro|date:"d/m" }}{% endif %}</small></span>
+    </a>
+    {% for ancora, etichetta, numero in indice.aperte %}
+      <a class="hub-kpi hub-kpi--avviso{% if not numero %} is-zero{% endif %}" href="#{{ ancora }}"><span class="hub-kpi__n">{{ numero }}</span><span class="hub-kpi__l">{{ etichetta }}</span></a>
+    {% endfor %}
+  </nav>
+  {% if indice.in_regola %}
+  <details class="hub-nota cv-in-regola"><summary>In regola: {{ indice.in_regola|length }} sezion{{ indice.in_regola|length|pluralize:"e,i" }}</summary>
+    <div class="sec-chip-row">{% for ancora, etichetta, numero in indice.in_regola %}<a class="sec-chip is-empty" href="#{{ ancora }}">{{ etichetta }} <strong>0</strong></a>{% endfor %}</div>
+  </details>
+  {% endif %}
+  <form class="sec-filter-bar cv-registro" method="get" aria-label="Registro sostituzioni e dismissioni">
     <strong class="sec-small">Registro sostituzioni, dismissioni, restituzioni e perdite</strong>
     <label>Dal <input type="date" name="dal"></label>
     <label>Al <input type="date" name="al"></label>

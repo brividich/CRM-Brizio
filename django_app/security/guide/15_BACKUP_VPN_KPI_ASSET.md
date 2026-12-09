@@ -146,7 +146,7 @@ Il riconoscimento usa anche l'**impronta hardware**: la prima volta che un asset
 
 ### Ciclo di vita dei PC
 
-**Dispositivi › Ciclo di vita** raccoglie ciò che serve per IDOR CN 02 «Dismissione e acquisizione nuovo Hardware». In cima i numeri di ogni sezione (il clic porta alla sezione) e il **Registro sostituzioni e dismissioni** da scaricare in Excel o PDF, con un periodo facoltativo: sostituzioni confermate (tipo, seriali, reinizializzazione) e dismissioni (destino, cancellazione, formulario RAEE). Integra il MOD.167 Asset Inventory.
+**Dispositivi › Ciclo di vita** raccoglie ciò che serve per IDOR CN 02 «Dismissione e acquisizione nuovo Hardware». In cima, come riquadri, solo le sezioni con qualcosa da fare (il clic porta alla sezione) e il **Riesame**; le sezioni a zero sono ripiegate in **In regola: N sezioni**. Sotto, il **Registro sostituzioni e dismissioni** da scaricare in Excel o PDF, con un periodo facoltativo: sostituzioni confermate (tipo, seriali, reinizializzazione) e dismissioni (destino, cancellazione, formulario RAEE). Integra il MOD.167 Asset Inventory.
 
 - **Dismissioni aperte**: per ogni PC o disco che esce dall'uso la checklist. **Ritirato da Intune**, **Dispositivo di Entra ID disabilitato o rimosso**, **Account computer di AD disabilitato** e **Licenza WatchGuard EPDR liberata** si spuntano da sole ogni ora quando le fonti non vedono più il PC (con il nome o il seriale dell'asset; non quello passato al PC nuovo); l'account AD si controlla solo dopo che la lettura «Account di Active Directory» ha letto gli account computer, prima si spunta a mano con **Fatto a mano**; la voce Entra non conta finché i dispositivi di Entra non sono stati letti (permesso Graph `Device.Read.All`). **Cancellazione** registra come (sovrascrittura, cancellazione crittografica, distruzione fisica, oppure reinstallazione completa: vale solo per il riuso interno) e quando; **Da riassegnare** segna il riuso; **Smaltito RAEE** chiede numero del formulario e data, ed è possibile solo dopo una cancellazione sicura o la distruzione. Quando tutto è a posto la dismissione si chiude da sola: smaltito o cancellato → asset dismesso; riuso → asset in magazzino. **Allega** aggiunge le prove (certificato di cancellazione, formulario RAEE, verbale, foto del supporto distrutto; PDF o PNG/JPG fino a 15 MB), anche a dismissione chiusa: il portale tiene l'impronta SHA-256 del file, la mostra accanto al nome e la scrive nel registro, così il file conservato si può confrontare con quello caricato. Lo stesso file due volte è rifiutato; ogni caricamento e download resta nel registro delle attività.
 - **PC riassegnati da reinizializzare**: si registra la data della reinstallazione.
@@ -206,7 +206,7 @@ Sotto il nome compare l'**indirizzo IP** letto dal DHCP o dal DNS di Windows Ser
 
 **Dispositivi › Rete e VPN › Indirizzi IP** è la stessa vista di **Asset › Indirizzi IP**: gli indirizzi della rete letti ogni ora dal DHCP e dal DNS di Windows Server, una riga per IP, incrociati con switch, WatchGuard e Intune. I server DHCP e DNS si configurano solo nella pagina Asset.
 
-I riquadri in testa sono anche filtri:
+La spiegazione della pagina è ripiegata in **Cosa mostra questa pagina**, la legenda delle colonne in **Legenda delle colonne** in fondo alla tabella. I riquadri in testa sono anche filtri (passandoci sopra si legge la spiegazione intera):
 
 - **Indirizzi attivi**: visti nell'ultima lettura.
 - **Non censiti**: nessun asset del registro ha quel MAC, IP o nome. Contano i lease DHCP e gli **IP fissi** presenti solo nel DNS; non contano i record DNS vecchi.
@@ -214,7 +214,7 @@ I riquadri in testa sono anche filtri:
 - **Senza antivirus**: WatchGuard vede il dispositivo **in rete senza agente**, oppure è un PC del registro (PC, portatile, server, macchina virtuale) che non compare né in WatchGuard né nell'inventario Defender. Senza nessun dato antivirus nel SOC la pagina non giudica.
 - **DNS da pulire**: record dinamici fermi da oltre 30 giorni senza lease DHCP.
 
-Ogni riga dice **switch, porta e VLAN** dove si vede il MAC (dalla tabella MAC degli switch letta via SNMP) e **Visto da**: DHCP, DNS, Switch, WatchGuard (rosso se senza agente), Intune. Le azioni sulla riga sono **Conferma** (collega all'asset proposto), **Scollega** e, sui non censiti, **Crea asset** (modulo del nuovo asset già compilato con nome, IP, MAC, switch e porta). Richiedono i permessi degli asset, non quelli del SOC, e restano nell'audit. **Excel** scarica le righe mostrate.
+Ogni riga dice **switch, porta e VLAN** dove si vede il MAC (dalla tabella MAC degli switch letta via SNMP) e **Visto da**: DHCP, DNS, Switch, WatchGuard (rosso se senza agente), Intune. Le azioni sulla riga stanno **sotto il nome del dispositivo** (righe più basse, nessuna colonna di pulsanti): **Conferma <asset>** (collega all'asset proposto), **Scollega da <asset>** e, sui non censiti, **Crea asset** (modulo del nuovo asset già compilato con nome, IP, MAC, switch e porta). Richiedono i permessi degli asset, non quelli del SOC, e restano nell'audit. **Excel** scarica le righe mostrate.
 
 Gli ambiti DHCP mostrano l'occupazione: **Quasi pieno** dal 90%, **Disattivato** se l'ambito non assegna indirizzi.
 

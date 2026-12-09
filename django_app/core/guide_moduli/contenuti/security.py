@@ -105,6 +105,8 @@ GUIDA = {
                     "seriale e assegnatario). La scelta proposta viene da dati certi quando ci sono: lo stesso dispositivo Intune che cambia seriale, "
                     "o l'ID del dispositivo in Entra (cambia solo reinstallando Windows) uguale a quello del PC vecchio o di un altro asset; "
                     "altrimenti è una stima (Intune registrato più di 14 giorni prima della macchina nuova).",
+                    "Dispositivi › Ciclo di vita: in cima solo le sezioni con qualcosa da fare (riquadri con il numero, il clic porta alla "
+                    "sezione) e il Riesame; le sezioni a zero sono ripiegate in «In regola: N sezioni».",
                     "Dispositivi › Ciclo di vita (ISO 27001): riesame dell'inventario ogni 92 giorni con esito scritto, impronta SHA-256 e "
                     "verbale PDF; restituzioni da fare (ex dipendenti con un PC assegnato o un dispositivo Intune attivo) con «Registra la "
                     "riconsegna» e verbale da firmare; smarriti o rubati (anche dal pulsante «Smarrito o rubato» della scheda PC) con incidente "
@@ -141,7 +143,7 @@ GUIDA = {
                 ("passi", [
                     "Riquadro «Non censiti»: nessun asset ha quel MAC, IP o nome. «Crea asset» lo censisce con i dati già compilati.",
                     "Riquadro «Senza antivirus»: WatchGuard lo vede senza agente, o è un PC del registro assente da WatchGuard e Defender.",
-                    "Riquadro «Da collegare»: premi «Conferma» per collegare l'indirizzo all'asset proposto (serve il permesso di modificare l'asset).",
+                    "Riquadro «Da collegare»: premi «Conferma …» sotto il nome del dispositivo per collegare l'indirizzo all'asset proposto (serve il permesso di modificare l'asset).",
                 ]),
                 ("p", "Un MAC mai visto prima, senza asset né proposta, apre l'evento «Dispositivo sconosciuto nuovo in rete» "
                       "(esclusi i MAC privati dei telefoni, al massimo 10 per lettura, uno per MAC). L'alert si accende o spegne in "
