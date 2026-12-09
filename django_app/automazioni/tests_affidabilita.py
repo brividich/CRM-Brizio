@@ -164,6 +164,77 @@ class SendApprovalRecapitoParzialeTests(TestCase):
         self.assertEqual(AutomationApproval.objects.count(), 0)
         self.assertIn("Nessun recapito approvazione riuscito", run_log.action_logs.get().result_message)
 
+    def test_timeout_dopo_invio_tiene_link_e_richiesta(self):
+        # 09/12/2026: mail arrivata, poi «The read operation timed out»: il link non va cancellato.
+        rule = _rule("approval-incerto")
+        _send_approval_action(rule, APPROVER_A)
+        err = smtplib.SMTPServerDisconnected("Connection unexpectedly closed: The read operation timed out")
+        with patch("automazioni.services._send_approval_email", side_effect=err):
+            run_log = services.run_rule(rule, {"id": 9}, queue_event_id=803)
+
+        self.assertEqual(run_log.status, AutomationRunLogStatus.WAITING_APPROVAL)
+        approval = AutomationApproval.objects.get()
+        self.assertEqual(approval.status, AutomationApproval.Status.PENDING)
+        self.assertEqual(list(approval.links.values_list("recipient_email", flat=True)), [APPROVER_A])
+        self.assertIn("Esito incerto", run_log.action_logs.get().result_message)
+
+    def test_esito_incerto_poi_connessione_nuova_per_i_successivi(self):
+        shared = MagicMock(name="condivisa")
+        own = MagicMock(name="propria")
+        usate = []
+
+        def _send(**kwargs):
+            usate.append(kwargs["connection"])
+            if kwargs["approver_emails"] == [APPROVER_A]:
+                raise TimeoutError("timed out")
+            return "ok"
+
+        with patch("django.core.mail.get_connection", side_effect=[shared, own]), patch(
+            "automazioni.services._send_approval_email", side_effect=_send
+        ):
+            run_log = services.run_rule(self.rule, {"id": 10}, queue_event_id=804)
+
+        self.assertEqual(run_log.status, AutomationRunLogStatus.WAITING_APPROVAL)
+        self.assertEqual(usate, [shared, own])
+        shared.close.assert_called_once()
+        own.open.assert_called_once()
+        own.close.assert_called_once()
+        self.assertEqual(
+            sorted(AutomationApproval.objects.get().links.values_list("recipient_email", flat=True)),
+            [APPROVER_A, APPROVER_B],
+        )
+
+    def test_connessione_non_aperta_resta_fallimento_certo(self):
+        rotta = MagicMock()
+        rotta.open.side_effect = TimeoutError("connect timed out")
+        with patch("django.core.mail.get_connection", return_value=rotta), patch(
+            "automazioni.services._send_approval_email"
+        ) as send:
+            run_log = services.run_rule(self.rule, {"id": 11}, queue_event_id=805)
+
+        send.assert_not_called()
+        self.assertEqual(run_log.status, AutomationRunLogStatus.ERROR)
+        self.assertEqual(AutomationApproval.objects.count(), 0)
+
+    def test_classificazione_errori_smtp(self):
+        incerti = [
+            smtplib.SMTPServerDisconnected("chiusa"),
+            TimeoutError("timed out"),
+            socket.timeout("timed out"),
+            ConnectionResetError("reset"),
+        ]
+        certi = [
+            smtplib.SMTPDataError(554, b"rifiutata"),
+            smtplib.SMTPRecipientsRefused({APPROVER_A: (550, b"no")}),
+            smtplib.SMTPSenderRefused(553, b"no", "noreply@example.com"),
+            smtplib.SMTPException("generico"),
+            ValueError("mittente mancante"),
+        ]
+        for exc in incerti:
+            self.assertTrue(services._invio_smtp_esito_incerto(exc), exc)
+        for exc in certi:
+            self.assertFalse(services._invio_smtp_esito_incerto(exc), exc)
+
     def test_richiesta_gia_decisa_prima_del_retry_non_si_rimanda(self):
         old_run = _run_log(self.rule, queue_event_id=802, status="error")
         AutomationApproval.objects.create(

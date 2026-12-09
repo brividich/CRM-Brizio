@@ -239,6 +239,18 @@ GUIDA = {
             ],
         },
         {
+            "sintomo": "Il link Approva/Rifiuta della mail dice «Link non valido»",
+            "perche": "il link non esiste più: la richiesta è stata cancellata perché la mail risultava non inviata, "
+            "oppure il link non è stato copiato per intero. Prima del 09/12/2026 succedeva anche se il server di "
+            "posta chiudeva la connessione dopo aver già consegnato la mail.",
+            "fare": [
+                "Ora, se il server di posta non conferma la consegna (connessione chiusa o timeout durante l'invio), "
+                "il link resta valido: nel run log c'è «Esito incerto della mail a …» e in «Mail inviate» la riga "
+                "«Esito incerto (…): la mail potrebbe essere arrivata, il link resta valido».",
+                "Se il link non vale più, l'approvatore decide dal portale (per le assenze: dashboard del capo).",
+            ],
+        },
+        {
             "sintomo": "Un'azione HTTP o Teams è in errore con «redirect verso … non seguito» o «non riesce a risolvere»",
             "fare": [
                 "«redirect verso <host> non seguito (HTTP 3xx)»: l'indirizzo configurato rimanda altrove; per sicurezza il "

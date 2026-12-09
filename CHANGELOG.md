@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Automazioni › Approvazioni: link non più cancellato se il server di posta non conferma
+- `automazioni/services.py`: `send_approval` non cancella più link e richiesta quando l'invio della mail finisce con connessione chiusa o timeout a connessione aperta (`_invio_smtp_esito_incerto`: `SMTPServerDisconnected`, `TimeoutError`, reset): la mail può essere arrivata (09/12/2026: link ricevuto e poi «Link non valido»). Il run log dice «Esito incerto della mail a …», il registro «Mail inviate» lo segna come esito incerto, la richiesta resta in attesa. Rifiuti espliciti del server (4xx/5xx, destinatario rifiutato) restano fallimenti certi con link tolto. Ogni mail parte su una connessione già aperta (se quella condivisa manca o si rompe se ne apre una per destinatario): un errore di collegamento resta un fallimento certo.
+- Test `automazioni/tests_affidabilita.py`; guida `core/guide_moduli/contenuti/automazioni.py` («Link non valido»); scheda `docs/moduli/automazioni.md`.
+
 ### Assenze › Certifica presenza: mezzo turno
 - `assenze/views/richieste.py`: `_presenza_preset` dà per ogni pausa pranzo «Prima metà» (entrata → inizio pausa) e «Seconda metà» (fine pausa → uscita); `assenze/templates/assenze/partials/_presenza_orari.html`: riga «Mezzo turno» con le due metà della pausa scelta; `assenze/static/assenze/js/presenza_orari.js`: un clic compila solo la prima riga (titolo «Mezzo turno») e nasconde «Dopo la pausa pranzo»; `assenze/static/assenze/css/assenze_shell.css` (`.pt-riga[hidden]`). Vale in nuova richiesta e nella pagina admin. Serve `collectstatic`.
 - Versione dei file statici (`base_shell.html`, `richiesta_assenze.html`, `certificazione_presenza.html`), guida `core/guide_moduli/contenuti/assenze.py`, scheda `docs/moduli/assenze.md`, test `assenze/tests_presenza_orari.py`.
