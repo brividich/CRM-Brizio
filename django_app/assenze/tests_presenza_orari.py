@@ -78,3 +78,30 @@ class ErroriOrariPresenzaTests(SimpleTestCase):
 
     def test_orario_illeggibile(self):
         self.assertIn("entrata_mattina", _errori_orari_presenza(None, time(14)))
+
+
+class MezzoTurnoPresetTests(SimpleTestCase):
+    """Le metà sono i pezzi prima e dopo ogni pausa pranzo (orari dati dall'ufficio il 09/12/2026)."""
+
+    def test_meta_attese(self):
+        attese = {
+            "Turno 8h mattina": [("06:00", "12:00", "12:30", "14:00"), ("06:00", "12:30", "13:00", "14:00")],
+            "Turno 8h pomeriggio": [("14:00", "19:00", "19:30", "22:00"), ("14:00", "19:30", "20:00", "22:00")],
+            "Turno normale": [("08:00", "12:00", "13:00", "17:00"), ("08:00", "13:00", "14:00", "17:00")],
+            "Turno normale 2": [("09:00", "13:00", "14:00", "18:00")],
+            "Giornata lunga": [("08:00", "12:00", "14:00", "18:00")],
+        }
+        trovate = {
+            p["nome"]: [(v["mezzi"][0]["e1"], v["mezzi"][0]["u1"], v["mezzi"][1]["e1"], v["mezzi"][1]["u1"]) for v in p["varianti"]]
+            for p in _presenza_preset()
+        }
+        self.assertEqual(trovate, attese)
+
+    def test_etichette_e_durata(self):
+        mattina = _presenza_preset()[0]["varianti"][0]["mezzi"]
+        self.assertEqual([(m["etichetta"], m["durata"]) for m in mattina], [("Prima metà", "6 h"), ("Seconda metà", "1 h 30 min")])
+
+    def test_partial_ha_le_meta_della_pausa(self):
+        html = render_to_string("assenze/partials/_presenza_orari.html", {"presenza_preset": _presenza_preset(), "pfx": "t"})
+        self.assertIn('data-mezzo-di="0" data-variante="1" data-e1="06:00" data-u1="12:30"', html)
+        self.assertIn('data-mezzo-di="0" data-variante="1" data-e1="13:00" data-u1="14:00"', html)

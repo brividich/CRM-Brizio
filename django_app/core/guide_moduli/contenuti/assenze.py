@@ -3,7 +3,7 @@ GUIDA = {
     "titolo": "Assenze",
     "area": "Persone e HR",
     "sintesi": "Ferie, permessi, malattia e flessibilità: si chiedono qui, il capo le approva, il calendario le mostra.",
-    "parole": "ferie richieste in attesa da decidere permesso permessi malattia flessibilita calendario approvare capo reparto saldo residuo rol "
+    "parole": "ferie mezzo turno mezza giornata richieste in attesa da decidere permesso permessi malattia flessibilita calendario approvare capo reparto saldo residuo rol "
               "festivita chiusura aziendale contatori assemblea 104 copertura solleciti storico hr",
     "url": "assenze_menu",
     "prefissi": ("/assenze/",),
@@ -212,6 +212,10 @@ GUIDA = {
                     "o «08:00 – 18:00» (Giornata lunga, pausa pranzo 12:00–14:00).",
                     "Sotto, in «Pausa pranzo», scegli la tua pausa (es. «12:00–12:30» o «12:30–13:00» per il turno di mattina): "
                     "si compilano le due righe «Prima della pausa pranzo» e «Dopo la pausa pranzo». In fondo vedi le ore lavorate (es. «Lavorate 7 h 30 min»).",
+                    "Per mezzo turno scegli prima la pausa pranzo, poi sotto «Mezzo turno» clicca «Prima metà» (dall'entrata "
+                    "all'inizio della pausa) o «Seconda metà» (dalla fine della pausa all'uscita): per esempio 06:00–12:00 o "
+                    "12:30–14:00 con la pausa 12:00–12:30. Resta una riga sola, «Mezzo turno», con le ore lavorate in fondo; "
+                    "gli orari restano modificabili.",
                     "Se il tuo orario è diverso correggi le ore a mano: la scelta si spegne e compare «Orario personalizzato». "
                     "Senza pausa pranzo lascia vuota la riga «Dopo la pausa pranzo». Gli orari si scrivono al minuto e "
                     "si può certificare anche solo una parte della giornata: per esempio dall'entrata fino a quando "

@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Assenze › Certifica presenza: mezzo turno
+- `assenze/views/richieste.py`: `_presenza_preset` dà per ogni pausa pranzo «Prima metà» (entrata → inizio pausa) e «Seconda metà» (fine pausa → uscita); `assenze/templates/assenze/partials/_presenza_orari.html`: riga «Mezzo turno» con le due metà della pausa scelta; `assenze/static/assenze/js/presenza_orari.js`: un clic compila solo la prima riga (titolo «Mezzo turno») e nasconde «Dopo la pausa pranzo»; `assenze/static/assenze/css/assenze_shell.css` (`.pt-riga[hidden]`). Vale in nuova richiesta e nella pagina admin. Serve `collectstatic`.
+- Versione dei file statici (`base_shell.html`, `richiesta_assenze.html`, `certificazione_presenza.html`), guida `core/guide_moduli/contenuti/assenze.py`, scheda `docs/moduli/assenze.md`, test `assenze/tests_presenza_orari.py`.
+
+- `contatori/management/commands/sorveglianza_guardia.py`: docstring raw, niente più `SyntaxWarning: invalid escape sequence '\m'` all'avvio del comando di guardia.
+
 ### Assistente AI: guida dinamica «Cosa faccio qui?» in ogni pagina
 
 - **Nuovo pulsante in alto (Alt+G)** su tutte le pagine: dice cosa c'è da fare adesso a chi guarda, con i suoi permessi, e porta al pulsante giusto. Dialogo centrato con stato, passi in ordine di urgenza, stati e soglie con i valori impostati, capitoli della guida, «Ti è servito?». Non usa il modello di linguaggio. `core/guida_dinamica.py`, `core/static/core/js/guida-pagina.js`, `core/static/core/css/guida-pagina.css`, `core/templates/core/base.html`, `core/templates/core/components/topnav.html`.

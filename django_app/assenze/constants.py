@@ -34,6 +34,7 @@ SHORTCUT_CUSTOM = "custom"
 # Orari proposti in «Certifica presenza» (nuova richiesta e pagina admin). Ogni
 # orario ha le sue pause pranzo (inizio, fine): un clic compila le due righe
 # «Prima della pausa pranzo» / «Dopo la pausa pranzo», che restano modificabili.
+# Mezzo turno: i due pezzi di ogni variante (prima e dopo la pausa), una riga sola.
 PRESENZA_PRESET = (
     {"nome": "Turno 8h mattina", "icona": "alba", "entrata": "06:00", "uscita": "14:00",
      "pause": (("12:00", "12:30"), ("12:30", "13:00"))},
