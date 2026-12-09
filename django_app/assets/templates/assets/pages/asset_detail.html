@@ -248,6 +248,8 @@
   </section>
   {% endif %}
 
+  {% if avvisi_asset %}{% include "assets/partials/avvisi_asset.html" %}{% endif %}
+
   {% if not it_presentation and it_monitoring %}
   {# Asset fuori dai profili IT (videosorveglianza, UPS, switch…): stesso riquadro e stessi permessi degli asset IT. #}
   <section class="af-sections" aria-label="Monitoraggio SNMP collegato" data-af-tab="Monitoraggio">

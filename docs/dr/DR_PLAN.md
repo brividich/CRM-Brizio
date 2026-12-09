@@ -82,6 +82,8 @@ Default della specifica [BUILD_SPEC_BACKUP_V2_20261129.md](BUILD_SPEC_BACKUP_V2_
 
 ## Decisioni aperte
 
+Stato dell'istanza e comandi in ordine: [CNHUB_AZIONI.md](CNHUB_AZIONI.md) (letto il 09/12/2026).
+
 - Attivazione del recovery model FULL (`hub_backup_set_recovery --full --confirm`) dopo la pulizia dell'audit con `audit_archive --modulo`: con recovery SIMPLE il task LOG registra un solo «Saltato» al giorno.
 - Data della prima prova di ripristino completo su VM isolata (si propone entro il trimestre).
 - Copia fuori sede: creazione dello storage e dell'app Entra, poi passaggio da `BACKUP_OFFSITE_LOCK_MODE=unlocked` a `locked` dopo il primo mese di prova; snapshot immutabili sul NAS (DSM 7.2+) sulla cartella dei backup come protezione in più della seconda copia.

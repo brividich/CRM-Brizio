@@ -1,0 +1,40 @@
+{# Scheda «Avvisi»: aperti sempre, chiusi negli ultimi N giorni (assets/services/avvisi_asset.py). #}
+<section class="af-card af-span-full" id="asset-avvisi-section" data-af-tab="Avvisi">
+  <div class="af-card-head"><div>
+    <div class="af-card-kicker">{{ avvisi_asset.fonti|join:" · "|upper }}</div>
+    <h2 class="af-card-title">Avvisi{% if avvisi_asset.aperti %} <span class="as-badge as-badge--danger">{{ avvisi_asset.aperti|length }} apert{{ avvisi_asset.aperti|length|pluralize:"o,i" }}</span>{% endif %}</h2>
+  </div></div>
+  {% if avvisi_asset.non_lette %}<p class="af-muted" style="margin:0 16px 8px;color:#b45309;">Non lette ora: {{ avvisi_asset.non_lette|join:", " }}.</p>{% endif %}
+  {% if avvisi_asset.totale %}
+  <div class="af-table-wrap">
+    <table class="af-table">
+      <thead><tr><th>Quando</th><th>Fonte</th><th>Avviso</th><th>Stato</th><th></th></tr></thead>
+      <tbody>
+        {% for v in avvisi_asset.aperti %}
+        <tr>
+          <td style="white-space:nowrap;">{{ v.quando|date:"d/m/Y H:i" }}</td>
+          <td>{{ v.fonte }}</td>
+          <td>{{ v.titolo }}</td>
+          <td><span class="as-badge as-badge--{% if v.gravita == 'alta' %}danger{% elif v.gravita == 'media' %}warn{% else %}info{% endif %}">{{ v.stato }}</span></td>
+          <td>{% if v.url %}<a class="as-link-subtle" href="{{ v.url }}">Apri</a>{% endif %}</td>
+        </tr>
+        {% endfor %}
+        {% if avvisi_asset.chiusi %}
+        <tr><th colspan="5" style="text-align:left;font-size:11px;color:#64748b;">Chiusi negli ultimi {{ avvisi_asset.giorni }} giorni</th></tr>
+        {% for v in avvisi_asset.chiusi %}
+        <tr style="color:#64748b;">
+          <td style="white-space:nowrap;">{{ v.quando|date:"d/m/Y H:i" }}</td>
+          <td>{{ v.fonte }}</td>
+          <td>{{ v.titolo }}</td>
+          <td><span class="as-badge as-badge--muted">{{ v.stato }}</span>{% if v.chiuso_il %}<span style="display:block;font-size:11px;">il {{ v.chiuso_il|date:"d/m H:i" }}</span>{% endif %}</td>
+          <td>{% if v.url %}<a class="as-link-subtle" href="{{ v.url }}">Apri</a>{% endif %}</td>
+        </tr>
+        {% endfor %}
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="af-muted" style="margin:0 16px 16px;">Nessun avviso aperto e nessuno chiuso negli ultimi {{ avvisi_asset.giorni }} giorni.</p>
+  {% endif %}
+</section>

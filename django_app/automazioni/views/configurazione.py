@@ -53,7 +53,9 @@ def _build_automation_settings_context(
     from ..scadenze_config import get_scadenze_config
     from ..runlog_retention import (
         get_retention_days,
+        get_flussi_retention_days,
         DEFAULT_RETENTION_DAYS,
+        DEFAULT_RETENTION_DAYS_FLUSSI,
         RETENTION_MIN,
         RETENTION_MAX,
     )
@@ -65,6 +67,8 @@ def _build_automation_settings_context(
         # ── Retention RunLog (GDPR) ────────────────────────────────────────
         "runlog_retention_days": get_retention_days(),
         "runlog_retention_default": DEFAULT_RETENTION_DAYS,
+        "runlog_flussi_days": get_flussi_retention_days(),
+        "runlog_flussi_default": DEFAULT_RETENTION_DAYS_FLUSSI,
         "runlog_retention_min": RETENTION_MIN,
         "runlog_retention_max": RETENTION_MAX,
         "runlog_total_count": _safe_runlog_count(),
@@ -159,13 +163,16 @@ def settings_page(request):
             return redirect("admin_portale:automazioni_settings")
 
         if action == "save_runlog_retention":
-            from ..runlog_retention import set_retention_days
+            from ..runlog_retention import get_flussi_retention_days, set_flussi_retention_days, set_retention_days
 
             try:
                 saved_days = set_retention_days(_helpers._string_value(request.POST.get("runlog_retention_days")))
+                if "runlog_flussi_days" in request.POST:
+                    set_flussi_retention_days(_helpers._string_value(request.POST.get("runlog_flussi_days")))
                 messages.success(
                     request,
-                    f"Retention RunLog impostata a {saved_days} giorni.",
+                    f"Retention RunLog impostata a {saved_days} giorni "
+                    f"({get_flussi_retention_days()} per i giri riusciti dei lavori pianificati).",
                 )
             except Exception:
                 messages.error(request, "Impossibile salvare la retention RunLog.")
