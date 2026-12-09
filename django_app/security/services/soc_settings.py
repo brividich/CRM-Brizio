@@ -454,10 +454,29 @@ SECTIONS = [
             Option("ciclo_vita.alert.usb_vietata", True, "Chiavette USB collegate dove sono bloccate",
                    "Solo con il criterio «bloccati»: un alert unico con il numero dei PC che hanno visto una chiavetta "
                    "negli ultimi 30 giorni, senza nomi (dati riservati del Registro accessi)."),
+            Option("ciclo_vita.alert.epdr_ko", True, "PC con l'antivirus non attivo o che non si collega",
+                   "Nella console WatchGuard la protezione del PC è disattivata, in errore, senza licenza o col motore vecchio, "
+                   "oppure il PC non si collega da più dei giorni qui sotto (ISO 27001 A.8.7)."),
+            Option("ciclo_vita.alert.configurazione", True, "PC con impostazioni di sicurezza di Intune in errore",
+                   "Un profilo di configurazione di Intune è in errore o in conflitto sul PC (ISO 27001 A.8.9). Serve il permesso "
+                   "Graph facoltativo DeviceManagementConfiguration.Read.All."),
+            Option("ciclo_vita.alert.pc_fermo", True, "PC assegnato che nessuna fonte vede da giorni",
+                   "PC in uso con un assegnatario che né Intune, né WatchGuard, né Entra, né AD vedono da più dei giorni qui sotto: "
+                   "quasi sempre perso, dimenticato in un cassetto o da restituire."),
+            Option("ciclo_vita.alert.verbale_da_firmare", False, "Consegna senza il verbale firmato",
+                   "Dopo 14 giorni dalla consegna la scansione del verbale firmato non è ancora caricata (ISO 27001 A.5.10). "
+                   "Spento di serie: il dato si vede comunque nella sezione Consegne."),
             Option("ciclo_vita.dismissione_giorni", 30, "Dismissione ferma dopo", "Giorni dalla dismissione.",
                    "int", min_value=7, max_value=365, unit="giorni"),
             Option("ciclo_vita.non_conforme_giorni", 7, "Non conforme in Intune dopo", "Giorni di non conformità prima dell'alert.",
                    "int", min_value=1, max_value=90, unit="giorni"),
+            Option("ciclo_vita.epdr_giorni", 7, "Antivirus che non si collega dopo",
+                   "Giorni senza contatto con la console WatchGuard.", "int", min_value=2, max_value=60, unit="giorni"),
+            Option("ciclo_vita.pc_fermo_giorni", 30, "PC fermo dopo",
+                   "Giorni senza contatti da nessuna fonte per un PC assegnato.", "int", min_value=7, max_value=180, unit="giorni"),
+            Option("ciclo_vita.vita_utile_anni", 5, "Vita utile di un PC",
+                   "Anni dalla data di acquisto dopo i quali il PC va pianificato per la sostituzione (sezione Fine vita e riesame).",
+                   "int", min_value=2, max_value=10, unit="anni"),
             Option("ciclo_vita.regolamento", "", "Regolamento sull'uso degli strumenti informatici",
                    "Titolo e revisione del documento che chi riceve un dispositivo dichiara di aver letto (scritto nel verbale "
                    "di consegna). Vuoto: «Regolamento per l'uso degli strumenti informatici aziendali».", "text"),

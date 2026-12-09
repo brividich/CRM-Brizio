@@ -127,6 +127,15 @@ CICLO_VITA_ETICHETTE = [
     ("pc_con_usb_30gg", "PC che hanno visto una chiavetta (30 giorni)"),
     ("pc_con_blocchi_usb_30gg", "PC con chiavette bloccate da Endpoint Security (30 giorni)"),
     ("conservazione_mesi", "Conservazione delle registrazioni chiuse (mesi)"),
+    ("verbali_firmati_da_caricare", "Consegne senza la scansione del verbale firmato"),
+    ("epdr_attivo_pct", "PC con l'antivirus attivo e collegato (%)"),
+    ("configurazione_ok_pct", "PC con i profili di configurazione Intune senza errori (%)"),
+    ("pc_configurazione_in_errore", "PC con profili di configurazione in errore"),
+    ("pc_fermi", "PC assegnati che nessuna fonte vede da giorni"),
+    ("vita_utile_anni", "Vita utile di un PC (anni)"),
+    ("pc_oltre_vita_utile", "PC oltre la vita utile"),
+    ("pc_fine_vita_12_mesi", "PC che arrivano a fine vita nei prossimi 12 mesi"),
+    ("pc_garanzia_scaduta", "PC con la garanzia scaduta"),
 ]
 
 

@@ -22,6 +22,15 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - `core/ricerca_contenuti.py`: tolto `fornitori` da `MODULI` (non aveva fonti: veniva saltato in silenzio); un test ora lo impedisce.
 - Guide e documenti: `ai_assistant/guida.py`, `core/guide_moduli/contenuti/ai_assistant.py`, `docs/moduli/ai_assistant.md`, `docs/ai/13_AI_GOVERNANCE.md`. Test: `core/tests_guida_dinamica.py`, `ai_assistant/tests_guida_pagina.py`, `ai_assistant/tests_guide_portale.py`. Nessuna migrazione.
 
+### SOC › Ciclo di vita dei dispositivi: terzo giro ISO 27001
+
+- Verbale di consegna firmato (A.5.10): scansione caricata con impronta SHA-256, «Verbali da firmare» nella sezione Consegne, colonna «Firmato», registro Excel/PDF, alert spento di serie dopo 14 giorni; il controllo 5.10 resta «attenzione» finché manca.
+- Fine vita e garanzia: PC oltre la vita utile (5 anni, impostabile), a fine vita entro 12 mesi, con garanzia scaduta e conteggio per anno; nel riesame e nell'Allegato D.
+- Antivirus attivo (A.8.7): la voce della dotazione legge protezione, motore e ultimo contatto dalla console WatchGuard (7 giorni); alert «PC con l'antivirus non attivo o che non si collega»; controllo 8.7 con i PC senza contatto.
+- Impostazioni di sicurezza di Intune (A.8.9): stato dei profili di configurazione per PC (modello `ConfigurazioneIntunePc`, permesso Graph facoltativo `DeviceManagementConfiguration.Read.All`), voce della dotazione, alert e nuovo controllo ISO 8.9.
+- PC assegnati fermi: nessun contatto da Intune, WatchGuard, Entra o AD da oltre 30 giorni (impostabile), sezione e alert.
+- File: `security/models.py`, `security/migrations/0059_pc_iso27001_verbali_configurazioni.py`, `security/services/ciclo_vita_iso.py`, `security/services/ciclo_vita_pc.py`, `security/services/entra_dispositivi.py`, `security/services/letture.py`, `security/services/iso27001.py`, `security/services/iso_pacchetto.py`, `security/services/soc_settings.py`, `security/views_ciclo_vita.py`, `security/templates/security/pc_ciclo_vita.html`, `security/static/security/ciclo-vita.css`, `core/audit_policy.py`, guida 15, Centro guide, `docs/moduli/security.md`, `hub_tools/schema_db.py`, test `security/tests/test_pc_iso27001_3.py` (e `test_pc_iso27001_2.py` aggiornato).
+
 ### Test: i quattro test rossi su main tornano verdi
 
 - `core/audit_policy_classe_a.py`: `contatori.sorveglianzaasset` e `contatori.impostazionisorveglianza` tolti dalla classe A, dove erano doppi (sono già in `IGNORED_FIELDS`: audit pieno meno i campi scritti a ogni giro). Nessun cambio a cosa viene registrato.
