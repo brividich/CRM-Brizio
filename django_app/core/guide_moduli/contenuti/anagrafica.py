@@ -652,7 +652,11 @@ GUIDA = {
                       "premi «Leggi la cartella». Il portale legge PDF e immagini, anche le scansioni, e per ogni file propone dipendente, "
                       "corso e data con l'esito: «Si collega a un completamento», «Crea il completamento», «Da completare», «Già nel portale», "
                       "«Escluso». Abbini ogni sottocartella a un corso («Salva i corsi»), correggi le righe da completare e premi "
-                      "«Carica N attestati». I file della cartella non vengono toccati."),
+                      "«Carica N attestati». Prima di caricare il riquadro «Controllo prima di caricare» dice cosa succederà e "
+                      "quali righe hanno un avviso (corso archiviato, data nel futuro, stesso file due volte, due file per lo "
+                      "stesso completamento, persona sotto i 15 anni, data dopo la cessazione, a meno di 180 giorni da un "
+                      "completamento già registrato): quelle non si caricano e passano in «Da completare» con il motivo. "
+                      "I file della cartella non vengono toccati."),
                 ("ul", [
                     "Collegamento: stessa persona e stesso corso entro 15 giorni; se il completamento ha già il file, la riga è «Già nel portale».",
                     "Se c'è solo l'anno nel nome del file, vale la data del completamento già registrato in quell'anno; altrimenti la data va indicata.",
@@ -687,7 +691,9 @@ GUIDA = {
                                                 "test · Misto: aula + test online."),
                     ("Elenco Corsi", "filtri «Come si fa» con i conteggi e «Tipo» (anche «Senza tipo»)."),
                     ("Cerca nei corsi", "guarda codice, titolo, ente, piano e, dalle edizioni, codice edizione, docente ed ente "
-                                        "docente; i risultati si aggiornano mentre scrivi. La ricerca cerca dentro i «Filtri "
+                                        "docente; i risultati si aggiornano mentre scrivi. In cima codice uguale, poi titolo, "
+                                        "poi gli altri campi; se la frase non trova niente cerca le parole in qualsiasi ordine "
+                                        "e lo dice. Stessa precedenza in Ctrl+K. La ricerca cerca dentro i «Filtri "
                                         "attivi»: la × toglie un filtro, ««testo» in tutti i corsi» cerca in tutto il catalogo. "
                                         "Con il codice esatto di un corso o di un'edizione, Invio o «Cerca» apre la scheda."),
                     ("Tipi di corso", "Formazione → Tipi di corso: tipi e colori, «Tipo per piano» per dare il tipo a tutti i corsi "

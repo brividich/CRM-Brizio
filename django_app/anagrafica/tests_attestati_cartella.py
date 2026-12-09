@@ -472,3 +472,58 @@ class SpostaNelCorsoDellaRegolaTests(_Base):
         self.assertIsNotNone(TrainingEmployeeRecord.tutti.get(pk=giusto.pk).annullato_il)
         self.assertTrue(TrainingCertificate.objects.filter(record=vecchio).exists())
         self.assertEqual(lotto.righe.get().corso_id, sbagliato.pk)
+
+
+class ControlloPrimaDiCaricareTests(_Base):
+    """n.69: prima di «Carica» il portale controlla le righe pronte; quelle con un avviso restano fuori."""
+
+    def _riga(self, lotto, lid, data, *, sha, corso=None, manuale=False, esito=R.CREA):
+        return R.objects.create(lotto=lotto, percorso=f"_Antincendio/{sha}.pdf", sha256=sha, tipo_documento=R.ATTESTATO,
+                                legacy_anagrafica_id=lid, persona_nome=f"Persona {lid}", corso=corso or self.antincendio,
+                                data_completamento=data, esito=esito, modificata_a_mano=manuale)
+
+    def test_avvisi_e_carica_solo_le_controllate(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from anagrafica.models import DipendenteAnagraficaCivile
+
+        archiviato = TrainingCourse.objects.create(piano=self.antincendio.piano, codice="OLD", titolo="Antincendio vecchio",
+                                                   durata_ore_teorica=8, stato="ARCHIVIATO")
+        lotto = AttestatiCartellaLotto.objects.create(cartella=str(self.root), creato_da=self.user,
+                                                      stato=AttestatiCartellaLotto.DA_VERIFICARE, totale_file=7)
+        ok = self._riga(lotto, 801, date(2024, 6, 6), sha="a1")
+        futura = self._riga(lotto, 802, timezone.localdate() + timedelta(days=30), sha="b1")
+        arch = self._riga(lotto, 803, date(2024, 6, 6), sha="c1", corso=archiviato)
+        TrainingEmployeeRecord.objects.create(corso=self.antincendio, legacy_anagrafica_id=804,
+                                              data_completamento=date(2024, 1, 1), ore_frequentate=8, idoneo=True)
+        vicino = self._riga(lotto, 804, date(2024, 3, 1), sha="d1")
+        TrainingEmployeeRecord.objects.create(corso=self.antincendio, legacy_anagrafica_id=805,
+                                              data_completamento=date(2024, 1, 1), ore_frequentate=8, idoneo=True)
+        confermata = self._riga(lotto, 805, date(2024, 3, 1), sha="e1", manuale=True)
+        DipendenteAnagraficaCivile.objects.create(legacy_anagrafica_id=806, data_nascita=date(2015, 1, 1))
+        giovane = self._riga(lotto, 806, date(2024, 6, 6), sha="f1")
+        doppio = self._riga(lotto, 807, date(2024, 6, 6), sha="a1")  # stesso file di «ok»
+
+        c = svc.controllo_prima_di_caricare(lotto)
+        self.assertEqual({k: sorted(v) for k, v in c["avvisi"].items()}, {
+            futura.pk: ["data_futura"], arch.pk: ["corso_archiviato"], vicino.pk: ["vicino_a_esistente"],
+            giovane.pk: ["troppo_giovane"], ok.pk: ["stesso_file"], doppio.pk: ["stesso_file"]})
+        self.assertEqual((c["totale"], c["con_avviso"], c["pronte"]), (7, 6, 1))
+        self.assertNotIn(confermata.pk, c["avvisi"])  # confermata a mano: l'avviso «soft» non vale
+
+        self.client.force_login(self.user)
+        url = reverse("anagrafica:formazione_attestati_cartella_lotto", args=[lotto.pk])
+        with _patch_anagrafica():
+            r = self.client.get(url)
+        self.assertContains(r, "Controllo prima di caricare")
+        self.assertContains(r, "Accanto a un completamento già registrato")
+        self.assertContains(r, "Carica 1 attestati")
+        with patch("anagrafica.tasks._accoda_attestati_cartella", return_value=True):
+            self.client.post(url, {"azione": "carica"})
+        esiti = dict(R.objects.filter(lotto=lotto).values_list("pk", "esito"))
+        self.assertEqual(esiti[confermata.pk], R.CREA)
+        for riga in (futura, arch, vicino, giovane, ok, doppio):
+            self.assertEqual(esiti[riga.pk], R.INCERTO)
+        self.assertIn("Controllo prima di caricare: data nel futuro", R.objects.get(pk=futura.pk).nota)

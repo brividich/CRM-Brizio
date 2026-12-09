@@ -103,6 +103,11 @@ GUIDA = {
                 ("p", "Scheda «Accessi IT» del fornitore, visibile a chi vede il Security Center. Elenca gli account della ditta "
                       "nei nostri sistemi (Active Directory, Microsoft 365, VPN, portale, badge) presi dal Registro identità del SOC, "
                       "con tecnico, stato, ultimo accesso e accessi VPN degli ultimi 30 giorni; il clic su una riga apre il dettaglio a lato."),
+                ("p", "In cima, «Controllo degli accessi IT»: Tutto a posto (verde), Da guardare (giallo) o Da sistemare (rosso), "
+                      "con cosa fare per ogni voce: nessun dominio, dominio di posta pubblica (gmail.com, outlook.com…), dominio "
+                      "scritto anche su un'altra ditta, domini senza account, account con più titolari o da confermare, account "
+                      "attivi senza contratto valido, contratto che scade entro 30 giorni, alert aperti, VPN abilitate senza accessi "
+                      "da 30 giorni, Registro identità non letto da più di 2 giorni."),
                 ("def", [
                     ("Domini email", "in «Modifica», separati da virgola (es. ditta.it): ogni account con un indirizzo di quel dominio "
                                      "viene attribuito alla ditta dalla lettura notturna delle 05:50. Anche l'email dei tecnici vale."),

@@ -49,13 +49,30 @@
           {% endif %}{% endfor %}
         </div>
         {% if puo_modificare %}
-        <form method="post" data-hub-confirm="Caricare {{ riep.da_caricare }} attestati? Ognuno si collega al suo completamento o ne crea uno storico. I file «Da completare» ed esclusi restano fuori.">
+        <form method="post" data-hub-confirm="Caricare {% if prima %}{{ prima.pronte }}{% else %}{{ riep.da_caricare }}{% endif %} attestati? Ognuno si collega al suo completamento o ne crea uno storico.{% if prima.con_avviso %} Le {{ prima.con_avviso }} righe con un avviso del controllo passano in «Da completare» con il motivo.{% endif %} I file «Da completare» ed esclusi restano fuori.">
           {% csrf_token %}
-          <button class="fmd-btn fmd-btn-primary" name="azione" value="carica" type="submit"{% if not riep.da_caricare %} disabled{% endif %}>
-            <svg class="fmd-ico"><use href="#i-award"/></svg>Carica {{ riep.da_caricare }} attestati</button>
+          <button class="fmd-btn fmd-btn-primary" name="azione" value="carica" type="submit"{% if not riep.da_caricare or prima and not prima.pronte and not prima.con_avviso %} disabled{% endif %}>
+            <svg class="fmd-ico"><use href="#i-award"/></svg>Carica {% if prima %}{{ prima.pronte }}{% else %}{{ riep.da_caricare }}{% endif %} attestati</button>
         </form>
         {% endif %}
       </div>
+    {% if prima %}
+      <div class="ac-prima" id="controllo-prima">
+        <div><strong>Controllo prima di caricare</strong>: {{ prima.totale }} righe pronte.
+          {% if prima.pronte %}«Carica» farà <strong>{{ prima.crea }}</strong> nuov{{ prima.crea|pluralize:"o,i" }} completament{{ prima.crea|pluralize:"o,i" }} storic{{ prima.crea|pluralize:"o,i" }} e <strong>{{ prima.collega }}</strong> collegament{{ prima.collega|pluralize:"o,i" }} a completamenti che ci sono già, per {{ prima.persone }} person{{ prima.persone|pluralize:"a,e" }} in {{ prima.corsi }} cors{{ prima.corsi|pluralize:"o,i" }}.{% endif %}
+          {% if prima.con_avviso %}<strong>{{ prima.con_avviso }}</strong> con un avviso: non si caricano, passano in «Da completare» con il motivo.{% else %}Nessun avviso.{% endif %}</div>
+        {% if prima.controlli %}
+        <div class="fmd-tablewrap" data-fm-table-skip="1" style="margin-top:6px;"><table class="fmd-table cdp-mini">
+          <thead><tr><th>Avviso</th><th class="fmd-r">Righe</th><th>Cosa vuol dire</th><th>Cosa fare</th><th>Quali</th></tr></thead>
+          <tbody>{% for c in prima.controlli %}<tr>
+            <td><strong>{{ c.titolo }}</strong></td><td class="fmd-r">{{ c.n }}</td>
+            <td>{{ c.testo }}</td><td>{{ c.cosa_fare }}</td>
+            <td><details><summary>{{ c.n }} file</summary><ul class="ac-prima-righe">{% for r in c.righe %}<li><a class="fmd-data-link" href="{% url 'anagrafica:formazione_attestati_cartella_file' r.pk %}" target="_blank" rel="noopener">{{ r.nome_file|truncatechars:50 }}</a> · {{ r.persona_nome|default:"?" }} · {% if r.data_completamento %}{{ r.data_completamento|date:"d/m/Y" }}{% endif %}{% if r.corso %} · {{ r.corso.codice }}{% endif %}</li>{% endfor %}{% if c.n > c.righe|length %}<li class="fmd-muted">qui i primi {{ c.righe|length }} di {{ c.n }}: gli altri con il filtro «Da completare» dopo «Carica»</li>{% endif %}</ul></details></td>
+          </tr>{% endfor %}</tbody>
+        </table></div>
+        {% endif %}
+      </div>
+    {% endif %}
     {% if gruppi_sposta %}
       <form method="post" class="ac-altro" id="sposta" style="display:block;" data-hub-confirm="Spostare gli attestati dei gruppi scelti nel corso della regola? Prima di ognuno il portale salva una foto: da «Foto dei dati» si ripristina.">
         {% csrf_token %}<input type="hidden" name="torna" value="{{ request.get_full_path }}">

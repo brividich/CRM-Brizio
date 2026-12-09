@@ -217,6 +217,8 @@ def attestati_cartella_lotto(request, lotto_id: int):
         "n_cartella": n_cartella,
         "n_ricontrolla": n_ricontrolla,
         "gruppi_sposta": svc.gruppi_da_spostare(lotto) if cartella_ids else [],
+        "prima": (svc.controllo_prima_di_caricare(lotto)
+                  if puo and riep["da_caricare"] and not lotto.in_lavorazione else None),
         **_foto_sposta(request),
         "page_title": "Attestati da cartella",
         "lotto": lotto,
@@ -439,6 +441,13 @@ def _azione(request, lotto):
         return redirect(torna)
 
     if azione == "carica":
+        from .services import attestati_cartella as svc
+
+        # Controllo prima di caricare: le righe con un avviso non partono, vanno in «Da completare».
+        messi_da_parte = svc.metti_da_parte_con_avviso(lotto)
+        if messi_da_parte:
+            messages.warning(request, f"{messi_da_parte} attestat{'o' if messi_da_parte == 1 else 'i'} con un avviso "
+                                      "del controllo prima di caricare: restano in «Da completare» con il motivo.")
         da_caricare = lotto.righe.filter(esito__in=R.ESITI_DA_CARICARE).count()
         if not da_caricare:
             messages.info(request, "Nessun attestato pronto da caricare.")
@@ -446,7 +455,8 @@ def _azione(request, lotto):
         lotto.stato, lotto.caricato_da = L.IN_CARICAMENTO, request.user
         lotto.save(update_fields=["stato", "caricato_da", "aggiornato_il"])
         accodata = _accoda("run_attestati_cartella_caricamento", lotto.pk, request.user.pk)
-        _audit(request, "attestati_cartella_carica", {"lotto_id": lotto.pk, "da_caricare": da_caricare, "accodata": accodata})
+        _audit(request, "attestati_cartella_carica", {"lotto_id": lotto.pk, "da_caricare": da_caricare,
+                                                      "messi_da_parte": messi_da_parte, "accodata": accodata})
         if not accodata:
             lotto.stato = L.DA_VERIFICARE
             lotto.save(update_fields=["stato", "aggiornato_il"])

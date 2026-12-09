@@ -3,6 +3,15 @@
   <a class="ana-btn ana-btn-ghost ana-btn-sm" href="{% url 'security:identita_account' %}?titolare=fornitore&amp;q={{ fornitore.ragione_sociale|urlencode }}">Nel Registro identità →</a>
 </div>
 
+{% with c=controllo %}{% if c %}
+<div class="fr-check" id="controllo-accessi-it">
+  <div class="fr-check-testa">{% if c.livello == "ok" %}<span class="ana-pill ana-pill-green">Tutto a posto</span>{% elif c.livello == "problema" %}<span class="ana-pill ana-pill-red">Da sistemare</span>{% else %}<span class="ana-pill ana-pill-amber">Da guardare</span>{% endif %}
+    Controllo degli accessi IT{% if c.ultima_lettura %} <small class="fr-cosa" style="font-weight:400;">· account letti il {{ c.ultima_lettura|date:"d-m-Y H:i" }}</small>{% endif %}</div>
+  {% if c.voci %}<ul>{% for v in c.voci %}<li><span class="ana-pill {% if v.livello == 'problema' %}ana-pill-red{% else %}ana-pill-amber{% endif %}">{{ v.titolo }}</span> {{ v.testo }}{% if v.cosa_fare %} <span class="fr-cosa">Cosa fare: {{ v.cosa_fare }}</span>{% endif %}</li>{% endfor %}</ul>
+  {% else %}<p class="fr-nota">Domini scritti e senza conflitti, account trovati, contratto valido, nessun alert, nessuna VPN ferma, Registro identità aggiornato.</p>{% endif %}
+</div>
+{% endif %}{% endwith %}
+
 {% for s in segnalazioni %}
 <div class="fr-errore">{{ s.riga.get_tipo_display }} <strong>{{ s.riga.chiave }}</strong>: {{ s.dettaglio }}.</div>
 {% endfor %}
