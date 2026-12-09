@@ -21,6 +21,31 @@ GUIDA = {
                 ("nota", "L'assistente può sbagliare: per le decisioni importanti controlla sempre la fonte. Non scrivere password o dati sanitari."),
             ],
         },
+            {
+            "id": "cosa-faccio-qui",
+            "titolo": "«Cosa faccio qui?» in ogni pagina",
+            "blocchi": [
+                ("passi", [
+                    "In qualunque pagina clicca l'icona con il segnaposto in alto a destra (oppure premi Alt+G).",
+                    "Leggi «Da fare adesso»: i passi sono in ordine di urgenza e ognuno ha il pulsante vero della pagina.",
+                    "Clicca il pulsante del passo: si apre il riquadro o il dialogo giusto.",
+                    "Per capire uno stato o una soglia apri «Stati e soglie di questa pagina»: c'è anche il valore impostato adesso.",
+                    "Se ti serve altro scrivi la domanda in fondo: l'assistente sa da quale pagina arrivi.",
+                ]),
+                ("nota", "Vedi solo i passi che puoi fare con i tuoi permessi. Nelle pagine senza guida dinamica trovi i capitoli della guida del modulo."),
+            ],
+        },
+        {
+            "id": "come-faccio",
+            "titolo": "Chiedere «come faccio a…»",
+            "blocchi": [
+                ("passi", [
+                    "Apri l'assistente (stella in alto o Alt+A) e scrivi cosa vuoi fare, per esempio «come registro la lettura di un contatore?».",
+                    "Sotto la risposta trovi la pagina e il nome esatto del pulsante: clicca «Apri la pagina».",
+                    "Se compare «Non hai il permesso», chiedilo a chi è indicato nel riquadro.",
+                ]),
+            ],
+        },
     ],
     "admin": [
         {
@@ -34,6 +59,11 @@ GUIDA = {
                     "i cataloghi e le dispense dei corsi entrano nell'indice: una risorsa nuova o modificata viene ripresa entro pochi minuti. "
                     "Ognuno vede nelle risposte solo le risorse aperte al suo ruolo. Si spegne con OLLAMA_RAG_RISORSE_ENABLED=False.",
                     "Le FAQ suggerite dai 👎 si approvano in Amministrazione → «FAQ & Knowledge AI».",
+                    "«Cosa faccio qui?»: stato e passi di una pagina li dichiara il modulo in <app>/guida_dinamica.py (registro in core/guida_dinamica.py); "
+                    "il server li rilegge con i permessi di chi chiede e nell'audit restano solo pagina e numero di passi. I moduli senza registro mostrano i capitoli del Centro guide.",
+                    "In Gestione AI → Suggerimenti, «Pagine dove Cosa faccio qui? non è bastato» elenca le pagine con più «No»: «Crea bozza» prepara una FAQ spenta da completare e attivare.",
+                    "Se il server degli embeddings non risponde, dopo 2 errori l'assistente lavora per 2 minuti solo con parole chiave e BM25 invece di aspettare a ogni domanda (OLLAMA_EMBED_BREAKER_FAILURES, OLLAMA_EMBED_BREAKER_SECONDS).",
+                    "Prima di un rilascio: ai_eval --guida (pulsante atteso per pagina), --rag-guide (guida attesa per «come faccio a…»), --rag e --rag-sgi.",
                     "Il Setup Wizard (Server Dashboard → Assistente AI) ha la verifica completa e la modifica della configurazione AI.",
                     "Chi lo usa: con il sistema «Ruoli e permessi» acceso servono il permesso «vedere» su Assistente AI, che hanno "
                     "le posizioni dell'organigramma, la Direzione e l'Amministratore; il ruolo base Operatore non lo ha. "

@@ -146,6 +146,8 @@ def elenco(request) -> list[dict[str, Any]]:
 
 
 def dettaglio(conversazione: AiConversation) -> dict[str, Any]:
+    from .services import link_fonti
+
     return {
         "id": conversazione.pk,
         "titolo": conversazione.titolo or "Conversazione",
@@ -154,6 +156,7 @@ def dettaglio(conversazione: AiConversation) -> dict[str, Any]:
                 "role": m.ruolo,
                 "content": m.contenuto,
                 "sources": list(m.fonti or []),
+                "source_links": link_fonti(m.fonti or []) if m.ruolo != "user" else {},
                 "model": m.modello,
                 "created_at": timezone.localtime(m.created_at).isoformat(),
             }

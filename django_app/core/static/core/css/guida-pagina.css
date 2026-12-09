@@ -1,0 +1,46 @@
+/* «Cosa faccio qui?»: popup centrato della guida dinamica di pagina (core/js/guida-pagina.js). */
+.gp-dlg{width:min(680px,94vw);max-height:86vh;padding:0;border:1px solid var(--hub-color-border,#dbe2ec);border-radius:16px;
+  background:var(--hub-color-surface,#fff);color:var(--hub-color-text,#0f1b33);box-shadow:0 30px 70px rgba(8,20,45,.4);overflow:hidden}
+.gp-dlg[open]{display:flex;flex-direction:column;position:fixed;inset:0;margin:auto}
+.gp-dlg::backdrop{background:rgba(8,20,45,.46)}
+.gp-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 22px;
+  border-bottom:1px solid var(--hub-color-border,#e6ebf2)}
+.gp-head strong{font-size:17px;font-weight:800;color:var(--hub-color-navy,#0f2a5c)}
+.gp-sopra{font-size:12px;color:var(--hub-color-text-muted,#64748b);min-height:16px}
+.gp-x{background:none;border:0;font-size:24px;line-height:1;cursor:pointer;color:var(--hub-color-text-muted,#64748b)}
+.gp-body{padding:16px 22px;overflow-y:auto;flex:1 1 auto}
+.gp-sez{margin:0 0 16px}
+.gp-h{margin:0 0 8px;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;
+  color:var(--hub-color-text-muted,#64748b)}
+.gp-stato{margin:0;padding-left:18px;font-size:14px;line-height:1.5}
+.gp-passi{list-style:none;margin:0;padding:0;counter-reset:gp;display:grid;gap:8px}
+.gp-passo{counter-increment:gp;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px 10px 14px;
+  border:1px solid var(--hub-color-border,#e6ebf2);border-left:4px solid #2563eb;border-radius:10px}
+.gp-passo-testo strong::before{content:counter(gp) ". "}
+.gp-passo .btn{flex:0 0 auto;white-space:nowrap}
+.gp-danger{border-left-color:#dc2626;background:rgba(220,38,38,.07)}
+.gp-warn{border-left-color:#f59e0b;background:rgba(245,158,11,.08)}
+.gp-ok{border-left-color:#16a34a}
+.gp-aiuto{margin-top:2px;font-size:13px;color:var(--hub-color-text-muted,#64748b)}
+.gp-vuoto{margin:0 0 8px;font-size:14px;color:var(--hub-color-text-muted,#64748b)}
+.gp-spieg summary{cursor:pointer}
+.gp-dl{margin:8px 0 0;display:grid;grid-template-columns:minmax(120px,auto) 1fr;gap:6px 14px;font-size:13.5px}
+.gp-dl dt{font-weight:700}
+.gp-dl dd{margin:0}
+.gp-valore{display:block;margin-top:2px;font-weight:700;color:var(--hub-color-navy,#0f2a5c)}
+.gp-capitoli{margin:0 0 6px;padding-left:18px;font-size:14px;line-height:1.6}
+.gp-tutta{font-size:13px;font-weight:700}
+.gp-esito{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13px;color:var(--hub-color-text-muted,#64748b)}
+.gp-voto{border:1px solid var(--hub-color-border,#dbe2ec);background:none;border-radius:999px;padding:2px 12px;cursor:pointer;
+  color:inherit;font:inherit}
+.gp-voto:hover{background:var(--hub-color-bg,#f1f5f9)}
+.gp-foot{display:flex;gap:8px;padding:12px 22px;border-top:1px solid var(--hub-color-border,#e6ebf2);
+  background:var(--hub-color-bg,#fafbfd)}
+.gp-input{flex:1 1 auto;min-width:0;padding:8px 12px;border:1px solid var(--hub-color-border,#cfd8e3);border-radius:10px;
+  background:var(--hub-color-surface,#fff);color:inherit;font:inherit}
+.gp-evidenzia{outline:3px solid #f59e0b;outline-offset:4px;transition:outline-color .4s}
+.nav-icon.nav-icon-cosa{border:0;background:none;cursor:pointer;font:inherit}
+@media (max-width:640px){
+  .gp-passo{flex-direction:column;align-items:stretch}
+  .gp-dl{grid-template-columns:1fr}
+}

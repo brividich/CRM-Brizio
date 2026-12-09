@@ -81,6 +81,12 @@ Decisione del 12/10/2026 (revisione privacy dedicata, scelte del responsabile de
 
 ---
 
+### 3.4 Guida dinamica di pagina (dal 2026-12-09)
+
+Lo stato di pagina («Cosa faccio qui?», `core/guida_dinamica.py`) non è un tool di dati personali: espone solo conteggi e nomi di oggetti (asset, numeri di ticket propri), calcolati con i permessi di chi chiede; per le Assenze solo le proprie richieste e il numero in attesa per chi approva. Timbri e Presenti sono esclusi dal registro. Un modulo che volesse mostrare nomi di persone deve prima avere una `AiToolPrivacyReview` approvata.
+
+Audit, solo metadati: `ai_guida_pagina` (rotta, registro, numero di passi, guida statica), `ai_guida_esito` (rotta, utile), `ai_faq_bozza_pagina` (rotta, id bozza); `ai_chat` aggiunge `pagina_rotta` e `azioni_proposte` (numero). Mai testo della domanda o contenuto dello stato. Retention: quella dell'audit AI (§ 3.1).
+
 ## 4. Prompt Di Sistema — Regole Operative
 
 Il prompt di sistema è configurato in `OLLAMA_CHAT_SYSTEM_PROMPT` (settings `base.py`, sovrascrivibile via `.env`). Le regole codificate nel default sono:

@@ -1,0 +1,6 @@
+{"tipo": "pagina", "modulo": "contatori", "rotta": "contatori:sorveglianza", "scenario": "asset_giu", "pulsante": "Cosa controllare", "azione": "dialogo"}
+{"tipo": "pagina", "modulo": "contatori", "rotta": "contatori:sorveglianza", "scenario": "sola_lettura", "pulsante": "", "azione": ""}
+{"tipo": "comando", "modulo": "contatori", "q": "come registro la lettura di un contatore?", "pulsante": "+ Nuova lettura", "url_name": "contatori:importa_lettura"}
+{"tipo": "comando", "modulo": "contatori", "q": "come metto una telecamera sotto sorveglianza?", "pulsante": "Metti sotto sorveglianza", "url_name": "contatori:sorveglianza"}
+{"tipo": "spiega", "modulo": "contatori", "q": "cosa significa lo stato Da verificare negli asset critici?", "termine": "Da verificare"}
+{"tipo": "spiega", "modulo": "contatori", "q": "cos'è la soglia della sorveglianza?", "termine": "Soglia"}

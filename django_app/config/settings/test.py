@@ -71,3 +71,4 @@ DEFAULT_TEST_LABELS = ("core", "tasks", "attrezzature")
 
 # Calendario unico (core.calendario_it): niente cache in memoria nei test, ogni test ha i suoi dati.
 CALENDARIO_CACHE_SECONDI = 0
+OLLAMA_EMBED_BREAKER_FAILURES = 0  # nei test ogni caso decide da sé se gli embeddings rispondono

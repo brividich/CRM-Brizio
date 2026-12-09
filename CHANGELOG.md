@@ -9,6 +9,19 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Assistente AI: guida dinamica «Cosa faccio qui?» in ogni pagina
+
+- **Nuovo pulsante in alto (Alt+G)** su tutte le pagine: dice cosa c'è da fare adesso a chi guarda, con i suoi permessi, e porta al pulsante giusto. Dialogo centrato con stato, passi in ordine di urgenza, stati e soglie con i valori impostati, capitoli della guida, «Ti è servito?». Non usa il modello di linguaggio. `core/guida_dinamica.py`, `core/static/core/js/guida-pagina.js`, `core/static/core/css/guida-pagina.css`, `core/templates/core/base.html`, `core/templates/core/components/topnav.html`.
+- **Sette moduli con guida dinamica**: `contatori/guida_dinamica.py` (Asset critici, riusa `sorveglianza.da_fare`), `tickets/`, `assenze/`, `anomalie/`, `assets/`, `dpi/`, `checklist_operativa/guida_dinamica.py`. Le altre pagine mostrano i capitoli del Centro guide. Timbri e Presenti esclusi. `contatori/templates/contatori/sorveglianza.html`: id `sv-fare` sul riquadro.
+- **Chat**: sa da quale pagina arrivi; a «come faccio a…» risponde con pagina e nome esatto del pulsante e il riquadro «Apri la pagina», o dice che manca il permesso e a chi chiederlo; fonti cliccabili; nuovo tool `spiega_stato` (stati e soglie con i valori reali). `ai_assistant/views.py`, `urls.py`, `tools.py`, `services.py`, `conversazioni.py`, `templates/ai_assistant/chat.html`, `static/ai_assistant/css/pagine/chat.css`.
+- **API nuove** (JSON 401/403/404): `/assistente-ai/api/guida-pagina/` e `/assistente-ai/api/guida-pagina/esito/`. Audit solo metadati: `ai_guida_pagina`, `ai_guida_esito`, `ai_faq_bozza_pagina`.
+- **Ricerca nelle guide**: 16 guide nuove e tutto il Centro guide nell'indice (`ai_assistant/guide_portale.py`); scelta dei brani senza doppioni, guide d'uso prima di quelle per amministratori, posti riservati a guide o documenti secondo la domanda (`services.scegli_chunk`; `OLLAMA_RAG_DEDUP_SEZIONI`, `OLLAMA_RAG_USO_PRIMA_ADMIN`, `OLLAMA_RAG_QUOTE_FONTI` in `config/settings/base.py`); data di aggiornamento nelle fonti.
+- **Embeddings**: dopo 2 errori di fila il server non viene richiamato per 2 minuti (`OLLAMA_EMBED_BREAKER_FAILURES`, `OLLAMA_EMBED_BREAKER_SECONDS`): niente più attesa del timeout a ogni domanda.
+- **Gestione AI → Suggerimenti**: «Pagine dove «Cosa faccio qui?» non è bastato» con «Crea bozza» di FAQ spenta. `ai_assistant/faq_suggerite.py`, `admin_portale/views/configurazione.py`, `admin_portale/templates/admin_portale/pages/ai_settings.html`.
+- **Misure**: `ai_eval --guida` (46 casi golden `ai_assistant/eval/golden_guida_*.jsonl`, 46/46) e `ai_eval --rag-guide` (`golden_howto.jsonl`); `--rag` e `--rag-sgi` ora misurano i brani scelti davvero. Prima → dopo (BM25): `--rag-guide` 13/20 → 19/20 (MRR 0,50 → 0,72); `--rag` 26/26 (MRR 0,962 invariato); `--rag-sgi` 24/33 → 27/33; routing 16/19 invariato. `tools/release_guard.ps1`: gate `--rag-guide`.
+- `core/ricerca_contenuti.py`: tolto `fornitori` da `MODULI` (non aveva fonti: veniva saltato in silenzio); un test ora lo impedisce.
+- Guide e documenti: `ai_assistant/guida.py`, `core/guide_moduli/contenuti/ai_assistant.py`, `docs/moduli/ai_assistant.md`, `docs/ai/13_AI_GOVERNANCE.md`. Test: `core/tests_guida_dinamica.py`, `ai_assistant/tests_guida_pagina.py`, `ai_assistant/tests_guide_portale.py`. Nessuna migrazione.
+
 ### SOC › Ciclo di vita dei dispositivi: terzo giro ISO 27001
 
 - Verbale di consegna firmato (A.5.10): scansione caricata con impronta SHA-256, «Verbali da firmare» nella sezione Consegne, colonna «Firmato», registro Excel/PDF, alert spento di serie dopo 14 giorni; il controllo 5.10 resta «attenzione» finché manca.

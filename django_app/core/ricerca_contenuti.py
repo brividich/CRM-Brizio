@@ -28,7 +28,6 @@ logger = logging.getLogger(__name__)
 MODULI = (
     "anagrafica",
     "reception",
-    "fornitori",
     "gestione_specifiche",
     "schede_sicurezza",
     "glossario_tecnico",
