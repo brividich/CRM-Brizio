@@ -968,7 +968,9 @@ def _salva_referto_visita(request, visita: VisitaMedica, referto_file, file_salv
     visita.referto_documento = doc
     visita.save(update_fields=["referto_documento", "updated_at"])
     return doc
-_ALLOWED_DOC_EXTENSIONS = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".jpg", ".jpeg", ".png", ".webp"}
+_ALLOWED_DOC_EXTENSIONS = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".jpg", ".jpeg", ".png", ".webp", ".mp4"}
+# Referti medici: niente video.
+_ALLOWED_REFERTO_EXTENSIONS = _ALLOWED_DOC_EXTENSIONS - {".mp4"}
 
 
 # ---------------------------------------------------------------------------

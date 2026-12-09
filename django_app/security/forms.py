@@ -506,7 +506,7 @@ class BackupRestoreTestForm(forms.ModelForm):
             "note": forms.Textarea(attrs={"rows": 2}),
         }
 
-    ALLEGATO_ESTENSIONI = {".pdf", ".png", ".jpg", ".jpeg", ".txt", ".log", ".csv", ".docx", ".xlsx"}
+    ALLEGATO_ESTENSIONI = {".pdf", ".png", ".jpg", ".jpeg", ".txt", ".log", ".csv", ".docx", ".xlsx", ".mp4"}
 
     def clean_allegato(self):
         from core.upload_mime import UploadMimeValidationError, valida_per_estensione

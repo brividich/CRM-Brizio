@@ -176,3 +176,46 @@ class ValidateExtensionAndMimeTests(SimpleTestCase):
                 allowed_extensions={".pdf"},
                 allowed_mimes={"application/pdf"},
             )
+
+
+class VideoMp4Tests(SimpleTestCase):
+    """.mp4 ammesso negli allegati: MIME video e firma «ftyp» obbligatori."""
+
+    MP4 = b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 64
+
+    def _valida(self, contenuto: bytes, mime: str, nome: str = "difetto.mp4", max_bytes: int = 1024):
+        from core.upload_mime import valida_per_estensione
+
+        f = SimpleUploadedFile(nome, contenuto)
+        with patch("core.upload_mime.sniff_upload_mime", return_value=mime):
+            return valida_per_estensione(f, {".pdf", ".mp4"}, max_bytes=max_bytes, label="Allegato")
+
+    def test_mp4_vero_accettato(self):
+        self.assertEqual(self._valida(self.MP4, "video/mp4"), "video/mp4")
+
+    def test_mp4_dal_telefono_quicktime_accettato(self):
+        self.assertEqual(self._valida(self.MP4, "video/quicktime"), "video/quicktime")
+
+    def test_html_rinominato_mp4_rifiutato(self):
+        with self.assertRaises(UploadMimeValidationError):
+            self._valida(b"<html><script>x</script></html>" + b" " * 40, "text/html")
+
+    def test_firma_assente_rifiutato(self):
+        with self.assertRaises(UploadMimeValidationError):
+            self._valida(b"\x00" * 80, "video/mp4")
+
+    def test_video_usa_almeno_il_limite_unico(self):
+        # max_bytes del chiamante più piccolo del file: per un .mp4 vale il limite unico degli allegati.
+        self.assertEqual(self._valida(self.MP4, "video/mp4", max_bytes=10), "video/mp4")
+
+    def test_pdf_resta_col_limite_del_chiamante(self):
+        with self.assertRaises(UploadMimeValidationError):
+            self._valida(b"%PDF-1.4" + b"\x00" * 80, "application/pdf", nome="a.pdf", max_bytes=10)
+
+    def test_mp4_fuori_elenco_rifiutato(self):
+        from core.upload_mime import valida_per_estensione
+
+        f = SimpleUploadedFile("a.mp4", self.MP4)
+        with patch("core.upload_mime.sniff_upload_mime", return_value="video/mp4"):
+            with self.assertRaises(UploadMimeValidationError):
+                valida_per_estensione(f, {".pdf"}, max_bytes=1024, label="Allegato")

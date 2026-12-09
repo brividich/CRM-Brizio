@@ -9,7 +9,7 @@
   {% if can_manage %}
   <form method="post" enctype="multipart/form-data" class="cv-inline">{% csrf_token %}<input type="hidden" name="azione" value="allega"><input type="hidden" name="id" value="{{ d.pk }}">
     <select name="tipo" aria-label="Che cos'è">{% for k, v in tipi_allegato %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
-    <input type="file" name="file" accept=".pdf,.png,.jpg,.jpeg" required aria-label="File da allegare">
+    <input type="file" name="file" accept=".pdf,.png,.jpg,.jpeg,.mp4" required aria-label="File da allegare">
     <button class="sec-button sec-small" type="submit">Allega</button></form>
   {% endif %}
 </div>

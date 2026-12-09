@@ -33,6 +33,7 @@ from .acl_bootstrap import PERM_ANOMALIE_NC
 from .quality_models import AnomaliaNC as NC
 from .quality_models import AnomaliaNCAllegato, AnomaliaNCAzione
 from core.upload_limits import DOCUMENT_MAX_BYTES
+from core.upload_mime import VIDEO_MP4_MIMES
 
 logger = logging.getLogger(__name__)
 
@@ -44,8 +45,9 @@ ISHIKAWA = {
     "misura": "Misura",
     "ambiente": "Ambiente",
 }
-ALLEGATI_EXT = {".pdf", ".jpg", ".jpeg", ".png", ".docx", ".xlsx"}
+ALLEGATI_EXT = {".pdf", ".jpg", ".jpeg", ".png", ".docx", ".xlsx", ".mp4"}
 ALLEGATI_MIME = {
+    *VIDEO_MP4_MIMES,
     "application/pdf", "image/jpeg", "image/png", "application/zip",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

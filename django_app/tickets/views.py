@@ -51,6 +51,7 @@ from .models import (
 )
 from core import naming
 from core.upload_limits import DOCUMENT_MAX_BYTES
+from core.upload_mime import VIDEO_MP4_MIMES
 
 from .registro_permessi import MODULO_PER_TIPO
 from .services import avvisi as avvisi_ticket
@@ -72,9 +73,10 @@ def _stato_chiusura(request, ticket: Ticket, richiesto: str = StatoTicket.CHIUSO
 TICKET_ALLOWED_UPLOAD_EXTENSIONS = {
     ".pdf", ".jpg", ".jpeg", ".png", ".gif", ".bmp",
     ".doc", ".docx", ".xls", ".xlsx", ".odt", ".ods",
-    ".txt", ".csv", ".msg", ".eml", ".zip", ".7z",
+    ".txt", ".csv", ".msg", ".eml", ".zip", ".7z", ".mp4",
 }
 TICKET_ALLOWED_UPLOAD_MIMES = {
+    *VIDEO_MP4_MIMES,
     "application/pdf",
     "image/jpeg",
     "image/png",

@@ -166,6 +166,8 @@ ALLEGATI_ALLOWED_EXTENSIONS = {
     # Mail salvate (Outlook .msg, .eml): si scaricano sempre, mai aperte nel browser.
     ".msg",
     ".eml",
+    # Video (es. il difetto ripreso col telefono).
+    ".mp4",
 }
 ALLEGATI_MAX_FILE_SIZE = DOCUMENT_MAX_BYTES
 # Allegati di «Risposta del cliente» e «Azione effettuata»: anche i testi.

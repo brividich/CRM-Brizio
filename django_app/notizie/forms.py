@@ -11,6 +11,7 @@ from core.upload_mime import (
 
 from .models import Notizia, NotiziaAllegato, NotiziaAudience
 from core.upload_limits import DOCUMENT_MAX_BYTES
+from core.upload_mime import VIDEO_MP4_MIMES
 
 
 # Allegati notizie: documenti, immagini, e file Office. Limite UPLOAD_MAX_FILE_MB.
@@ -32,8 +33,10 @@ NOTIZIE_ALLEGATO_EXTENSIONS = {
     ".txt",
     ".csv",
     ".zip",
+    ".mp4",
 }
 NOTIZIE_ALLEGATO_MIMES = {
+    *VIDEO_MP4_MIMES,
     "application/pdf",
     "image/png",
     "image/jpeg",

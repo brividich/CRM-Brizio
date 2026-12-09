@@ -75,7 +75,7 @@ _FIRME = (
 )
 
 # Allegati delle anomalie (audit [56]): foto e PDF si aprono nel browser solo se il contenuto è davvero quello.
-ALLEGATI_INLINE_MIME_TYPES = frozenset({"application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp"})
+ALLEGATI_INLINE_MIME_TYPES = frozenset({"application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp", "video/mp4"})
 
 
 def sniff_head(head: bytes) -> str:
