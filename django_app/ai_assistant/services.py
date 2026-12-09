@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
+import datetime as _dt
 import hashlib
 import json
 import logging
@@ -1490,17 +1491,62 @@ def embed_texts(texts: list[str], *, timeout: int | None = None) -> list[list[fl
     """
     if not texts:
         return []
+    if _interruttore_aperto():
+        return None
     batch_size = max(1, int(getattr(settings, "OLLAMA_EMBED_BATCH", 16) or 16))
     if len(texts) <= batch_size:
-        return _compute_embeddings(texts, timeout=timeout)
+        vectors = _compute_embeddings(texts, timeout=timeout)
+        _interruttore_esito(bool(vectors))
+        return vectors
     out: list[list[float]] = []
     for start in range(0, len(texts), batch_size):
         group = list(texts[start:start + batch_size])
         vectors = _compute_embeddings(group, timeout=timeout)
         if not vectors or len(vectors) != len(group):
+            _interruttore_esito(False)
             return None
         out.extend(vectors)
+    _interruttore_esito(True)
     return out
+
+
+# ── Interruttore degli embeddings ────────────────────────────────────────────
+# Se il server degli embeddings non risponde, ogni domanda pagava il timeout del
+# routing e quello del retrieval. Dopo OLLAMA_EMBED_BREAKER_FAILURES errori di fila
+# le chiamate di ``embed_texts`` (routing e domanda) si saltano per
+# OLLAMA_EMBED_BREAKER_SECONDS: la chat resta su parole chiave e BM25, poi riprova.
+# Non tocca l'indicizzazione notturna, che ha i suoi tentativi. 0 errori = spento.
+_EMBED_BREAKER: dict[str, float] = {"errori": 0, "fino_a": 0.0}
+_EMBED_BREAKER_LOCK = threading.Lock()
+
+
+def _interruttore_aperto() -> bool:
+    return time.monotonic() < _EMBED_BREAKER["fino_a"]
+
+
+def _interruttore_esito(riuscita: bool) -> None:
+    soglia = int(getattr(settings, "OLLAMA_EMBED_BREAKER_FAILURES", 2) or 0)
+    if soglia <= 0 or _embed_backend() == "fastembed":
+        return
+    with _EMBED_BREAKER_LOCK:
+        if riuscita:
+            _EMBED_BREAKER["errori"] = 0
+            return
+        _EMBED_BREAKER["errori"] += 1
+        if _EMBED_BREAKER["errori"] >= soglia:
+            pausa = int(getattr(settings, "OLLAMA_EMBED_BREAKER_SECONDS", 120) or 120)
+            _EMBED_BREAKER.update(errori=0, fino_a=time.monotonic() + pausa)
+            logger.warning("ai_assistant: embeddings non raggiungibili, sospesi per %s secondi (solo parole chiave e BM25)", pausa)
+
+
+def embeddings_sospesi_per() -> int:
+    """Secondi che mancano alla prossima prova degli embeddings (0 = in funzione). Per «Stato sistema»."""
+    return max(0, int(_EMBED_BREAKER["fino_a"] - time.monotonic()))
+
+
+def azzera_interruttore_embeddings() -> None:
+    with _EMBED_BREAKER_LOCK:
+        _EMBED_BREAKER.update(errori=0, fino_a=0.0)
 
 
 # ── Backend embeddings configurabile (RAG_EMBED_BACKEND) ────────────────────
@@ -2294,6 +2340,141 @@ def _promote_mentioned_guides(
     return promoted + [i for i in selected_indices if i not in promoted_set]
 
 
+# ── Selezione finale dei chunk ───────────────────────────────────────────────
+# Dalla classifica (già filtrata coi permessi) ai pochi chunk che vanno al modello.
+# Tre regole, ognuna con il suo interruttore e misurata con ``ai_eval``:
+# - un solo pezzo per sezione (le sezioni lunghe sono spezzate in più chunk uguali
+#   per fonte e titolo, che occupavano due posti);
+# - a parità di domanda la parte «Come si usa» di una guida precede quella per
+#   amministratori, se la domanda non è da amministratore;
+# - quote per famiglia di fonte secondo l'intento: «come faccio a…» dà la precedenza
+#   alle guide, «in che MT / dove è regolato» ai documenti SGI; in ogni caso restano
+#   due posti per l'altra famiglia, se ha qualcosa di pertinente.
+_INTENTO_DOCUMENTO_RE = re.compile(
+    r"\b(in (che|quale|quali) (mt|mod|procedur\w*|document\w*|manual\w*|istruzion\w*)|"
+    r"dov\w* (e'|è|sono|viene|vengono) (regolat|descritt|definit|previst)\w*|"
+    r"qual ?(e'|è) la procedura|secondo (la|il|l') ?(mt|procedura|norma|manuale)|"
+    r"cosa (dice|prevede|stabilisce)|norma|regolament\w*|mt ?cn|mtsi|idor|pdq|mod\.? ?\d)",
+    re.IGNORECASE,
+)
+_INTENTO_PORTALE_RE = re.compile(
+    r"\b(come (faccio|posso|si fa|devo)|dove (clicco|trovo il pulsante|si trova il pulsante)|"
+    r"quale pulsante|che pulsante|nel portale|nell'hub|in questa pagina|"
+    r"come (apro|creo|inserisco|registro|carico|aggiungo|richiedo|chiedo|compilo|vedo|modifico|"
+    r"esporto|stampo|scarico|approvo|chiudo|confermo|prenoto|assegno))\b",
+    re.IGNORECASE,
+)
+_FINESTRA_SELEZIONE = 40
+
+
+def _famiglia_fonte(source: str) -> str:
+    if source.startswith(guide_portale.SOURCE_PREFIX):
+        return "guida"
+    if source.startswith(("proc:", "spec:", "sds:")):
+        return "sgi"
+    return "altro"
+
+
+def intento_domanda(prompt: str) -> str:
+    """``documento`` (chiede dove una cosa è regolata), ``portale`` (chiede come si fa nel portale) o ``""``."""
+    if _INTENTO_DOCUMENTO_RE.search(prompt or ""):
+        return "documento"
+    if _INTENTO_PORTALE_RE.search(prompt or ""):
+        return "portale"
+    return ""
+
+
+def _quote_per_intento(intento: str, max_chunks: int) -> dict[str, int]:
+    riserva = min(2, max(1, max_chunks // 3))
+    resto = max(1, max_chunks - riserva)
+    if intento == "documento":
+        return {"sgi": max_chunks, "guida": riserva, "altro": riserva}
+    if intento == "portale":
+        return {"guida": resto, "sgi": riserva, "altro": riserva}
+    return {"guida": resto, "sgi": resto, "altro": resto}
+
+
+def scegli_chunk(prompt: str, ranked: list[int], index: KnowledgeIndex, max_chunks: int) -> list[int]:
+    """I chunk che vanno al modello, dalla classifica ``ranked`` (già filtrata coi permessi)."""
+    if max_chunks <= 0 or not ranked:
+        return []
+    finestra = list(ranked[:_FINESTRA_SELEZIONE])
+    if bool(getattr(settings, "OLLAMA_RAG_DEDUP_SEZIONI", True)):
+        viste: set[tuple[str, str]] = set()
+        senza_doppioni: list[int] = []
+        for i in finestra:
+            chiave = (index.chunks[i].source, index.chunks[i].title)
+            if chiave in viste:
+                continue
+            viste.add(chiave)
+            senza_doppioni.append(i)
+        finestra = senza_doppioni
+    if bool(getattr(settings, "OLLAMA_RAG_USO_PRIMA_ADMIN", True)) and not guide_portale._INTENTO_ADMIN_RE.search(prompt or ""):
+        admin = {g.slug for g in guide_portale.guide() if g.solo_admin}
+        posti = [n for n, i in enumerate(finestra) if _famiglia_fonte(index.chunks[i].source) == "guida"]
+        guide_ordinate = sorted(
+            (finestra[n] for n in posti),
+            key=lambda i: guide_portale.slug_da_source(index.chunks[i].source) in admin,
+        )
+        for n, i in zip(posti, guide_ordinate):
+            finestra[n] = i
+    if not bool(getattr(settings, "OLLAMA_RAG_QUOTE_FONTI", True)):
+        return finestra[:max_chunks]
+    quote = _quote_per_intento(intento_domanda(prompt), max_chunks)
+    usati = {"guida": 0, "sgi": 0, "altro": 0}
+    scelti: list[int] = []
+    for i in finestra:
+        famiglia = _famiglia_fonte(index.chunks[i].source)
+        if usati[famiglia] >= quote[famiglia]:
+            continue
+        usati[famiglia] += 1
+        scelti.append(i)
+        if len(scelti) >= max_chunks:
+            return scelti
+    # Posti rimasti liberi: si riempiono con quello che c'è, nell'ordine della classifica.
+    presi = set(scelti)
+    for i in finestra:
+        if i not in presi:
+            scelti.append(i)
+            if len(scelti) >= max_chunks:
+                break
+    return scelti
+
+
+_DATE_GUIDE_MEMO: dict[str, Any] = {"firma": None, "date": {}}
+
+
+def _date_guide() -> dict[str, str]:
+    """Slug della guida → data dell'ultimo aggiornamento dei file da cui è scritta."""
+    firma = guide_portale.firma()
+    if _DATE_GUIDE_MEMO["firma"] != firma:
+        date: dict[str, str] = {}
+        for guida in guide_portale.guide():
+            try:
+                tempi = [f.stat().st_mtime for f in guida.file() if f.is_file()]
+            except Exception:
+                tempi = []
+            if tempi:
+                date[guida.slug] = _dt.datetime.fromtimestamp(max(tempi)).strftime("%d/%m/%Y")
+        _DATE_GUIDE_MEMO["firma"], _DATE_GUIDE_MEMO["date"] = firma, date
+    return _DATE_GUIDE_MEMO["date"]
+
+
+def _data_fonte(source: str) -> str:
+    """Data di aggiornamento della fonte (gg/mm/aaaa) per la citazione; vuota se non si sa."""
+    try:
+        slug = guide_portale.slug_da_source(source)
+        if slug is not None:
+            return _date_guide().get(slug, "")
+        if not source.startswith(("proc:", "spec:", "sds:")) and ":" not in source.split("/")[0]:
+            percorso = _repo_root() / source
+            if percorso.is_file():
+                return _dt.datetime.fromtimestamp(percorso.stat().st_mtime).strftime("%d/%m/%Y")
+    except Exception:
+        return ""
+    return ""
+
+
 def build_knowledge_context(
     prompt: str,
     *,
@@ -2345,13 +2526,14 @@ def build_knowledge_context(
     if max_chunks is None:
         max_chunks = int(getattr(settings, "OLLAMA_RAG_MAX_CHUNKS", 4) or 4)
     max_context_chars = int(getattr(settings, "OLLAMA_RAG_MAX_CONTEXT_CHARS", 5000) or 5000)
-    selected = [index.chunks[i] for i in selected_indices[:max_chunks]]
+    selected = [index.chunks[i] for i in scegli_chunk(prompt, selected_indices, index, max_chunks)]
 
     blocks: list[str] = []
     sources: list[str] = []
     current_chars = 0
     for chunk in selected:
-        header = f"[fonte: {chunk.source} > {chunk.title}]"
+        data = _data_fonte(chunk.source)
+        header = f"[fonte: {chunk.source} > {chunk.title}" + (f" · aggiornata il {data}]" if data else "]")
         block = f"{header}\n{chunk.content}".strip()
         remaining = max_context_chars - current_chars
         if remaining <= 0:
@@ -2383,6 +2565,38 @@ _FONTE_ETICHETTE = (
     (risorse_rag.PREFISSO_REPORT, "Report"),
 )
 _URL_GUIDA_RE = re.compile(r"(?:Guida completa nel portale|Apri nel portale):\s*(/\S*)")
+
+
+_LINK_FONTI_MEMO: dict[str, Any] = {"indice": None, "link": {}}
+
+
+def link_fonti(sources) -> dict[str, str]:
+    """Indirizzo interno da aprire per ogni etichetta di fonte che ne ha uno (guide, schede, report, procedure).
+
+    Le etichette sono quelle già passate dal gate dei permessi: qui si aggiunge solo il link che il chunk porta
+    nel testo («Guida completa nel portale» / «Apri nel portale»).
+    """
+    try:
+        index = _load_knowledge_index()
+    except Exception:
+        return {}
+    if _LINK_FONTI_MEMO["indice"] is not index:
+        mappa: dict[str, str] = {}
+        for chunk in index.chunks:
+            if chunk.source in mappa:
+                continue
+            trovato = _URL_GUIDA_RE.search(chunk.content[:600])
+            if trovato:
+                mappa[chunk.source] = trovato.group(1).rstrip(".,;)")
+        _LINK_FONTI_MEMO["indice"], _LINK_FONTI_MEMO["link"] = index, mappa
+    mappa = _LINK_FONTI_MEMO["link"]
+    risultato: dict[str, str] = {}
+    for etichetta in sources or ():
+        fonte = str(etichetta).split(" > ")[0].strip()
+        url = mappa.get(fonte) or (url_scheda_procedura(fonte) if fonte.startswith("proc:") else "")
+        if url and url.startswith("/") and not url.startswith("//"):
+            risultato[str(etichetta)] = url
+    return risultato
 
 
 def url_scheda_procedura(source: str) -> str:
@@ -2494,7 +2708,7 @@ _HOWTO_INTENT_RE = re.compile(
 )
 
 # Tool live che descrivono la navigazione, non dati operativi: non tolgono il RAG.
-_NAVIGATIONAL_RUNTIME_SOURCES = ("tool:portale:moduli", "tool:portale:permessi")
+_NAVIGATIONAL_RUNTIME_SOURCES = ("tool:portale:moduli", "tool:portale:permessi", "tool:portale:azioni")
 
 
 # Riferimenti al turno precedente: «inserirlo», «aprirla», «questo», «lo stesso».
@@ -2552,6 +2766,7 @@ def _knowledge_for_chat(
     allowed_guides: frozenset[str] | None,
     allowed_risorse: frozenset[str] | None = None,
     history: Any = None,
+    page_hint: str = "",
 ) -> ChatKnowledge:
     """Sceglie quale conoscenza documentale affiancare alla domanda.
 
@@ -2575,8 +2790,12 @@ def _knowledge_for_chat(
             allowed_risorse=allowed_risorse,
         )
         return ChatKnowledge(knowledge_text=knowledge.text, sources=knowledge.sources)
-    if not allowed_guides or not _HOWTO_INTENT_RE.search(prompt or ""):
+    # Con la pagina aperta (guida dinamica) i capitoli della guida si cercano anche con
+    # il nome del modulo e della pagina: «cosa faccio qui?» da sola non dice dove.
+    if not allowed_guides or not (page_hint or _HOWTO_INTENT_RE.search(prompt or "")):
         return ChatKnowledge()
+    if page_hint:
+        query = f"{query}\n{page_hint}"
     guide = build_knowledge_context(
         query,
         allowed_guides=allowed_guides,
@@ -2895,6 +3114,7 @@ def chat_with_ollama(
     allowed_guides: frozenset[str] | None = None,
     allowed_risorse: frozenset[str] | None = None,
     runtime_sources: tuple[str, ...] | list[str] | None = None,
+    page_hint: str = "",
 ) -> OllamaChatResult:
     base_url = str(getattr(settings, "OLLAMA_BASE_URL", "") or "").strip().rstrip("/")
     provider = str(getattr(settings, "OLLAMA_API_PROVIDER", "ollama") or "ollama").strip().lower()
@@ -2917,6 +3137,7 @@ def chat_with_ollama(
         allowed_guides=allowed_guides,
         allowed_risorse=allowed_risorse,
         history=history,
+        page_hint=page_hint,
     )
     payload = {
         "model": model,
@@ -3121,6 +3342,7 @@ def open_ollama_stream(
     allowed_guides: frozenset[str] | None = None,
     allowed_risorse: frozenset[str] | None = None,
     runtime_sources: tuple[str, ...] | list[str] | None = None,
+    page_hint: str = "",
 ) -> tuple[Any, dict[str, Any]]:
     """Apre una richiesta streaming verso Ollama/Open WebUI.
 
@@ -3145,6 +3367,7 @@ def open_ollama_stream(
         allowed_guides=allowed_guides,
         allowed_risorse=allowed_risorse,
         history=history,
+        page_hint=page_hint,
     )
     payload: dict[str, Any] = {
         "model": model,

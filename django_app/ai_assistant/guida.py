@@ -65,6 +65,32 @@ def sezioni() -> list[dict]:
             ],
         },
         {
+            "id": "cosa-faccio-qui",
+            "titolo": "«Cosa faccio qui?»: la guida della pagina in cui sei",
+            "blocchi": [
+                ("p", "In ogni pagina del portale l'icona con il segnaposto in alto a destra (o i tasti Alt+G) apre "
+                      "«Cosa faccio qui?»: dice cosa c'è da fare adesso in quella pagina, a te, con i tuoi permessi."),
+                ("ul", [
+                    "«Adesso»: lo stato della pagina in poche righe (conteggi e nomi di oggetti, mai dati di persone).",
+                    "«Da fare adesso»: i passi dal più urgente, ognuno con il pulsante vero della pagina. Il pulsante "
+                    "apre il riquadro, il dialogo o l'indirizzo giusto. Se non hai il permesso per un'azione, il passo non compare.",
+                    "«Stati e soglie di questa pagina»: cosa significano gli stati e le soglie, con il valore impostato adesso.",
+                    "«Nella guida»: i capitoli della guida del modulo. Nelle pagine senza guida dinamica trovi solo questi.",
+                    "In fondo puoi scrivere una domanda: si apre l'assistente, che sa da quale pagina arrivi.",
+                    "«Ti è servito?» Sì/No: registra solo la pagina e la risposta, non quello che scrivi.",
+                ]),
+                ("nota", "Il riquadro non usa il modello di linguaggio: stato e passi li calcola il portale, quindi "
+                         "funziona anche quando l'assistente è spento. Pagine con guida dinamica oggi: Contatori IT › Asset "
+                         "critici, Ticket, Assenze, Gestione anomalie, Asset e manutenzione, DPI, Checklist operativa. "
+                         "Timbri e Presenti sono esclusi."),
+                ("p", "Quando chiedi «come faccio a…» nella chat, sotto la risposta compare il riquadro con la pagina e il "
+                      "nome esatto del pulsante e «Apri la pagina». Se non hai il permesso lo dice e indica a chi chiederlo. "
+                      "Le etichette blu delle fonti si aprono con un clic e i link nella risposta sono cliccabili."),
+                ("p", "«Cosa significa lo stato Da verificare negli asset critici?»: l'assistente spiega stati e soglie "
+                      "con i valori reali della configurazione."),
+            ],
+        },
+        {
             "id": "conversazioni",
             "titolo": "Le tue conversazioni",
             "blocchi": [

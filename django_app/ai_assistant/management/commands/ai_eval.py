@@ -33,9 +33,11 @@ import json
 from collections import Counter
 
 from django.conf import settings
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 
-from ai_assistant import services, tools
+from core.legacy_utils import legacy_table_columns
+
+from ai_assistant import guide_portale, services, tools
 
 
 # Mappa dominio -> gate keyword (funzione pura su prompt).
@@ -150,6 +152,23 @@ class Command(BaseCommand):
             ),
         )
         parser.add_argument(
+            "--rag-guide",
+            action="store_true",
+            help=(
+                "Valuta le domande «come faccio a…» sul golden golden_howto.jsonl: la guida d'uso attesa "
+                "(fonte guida:<slug>) deve essere tra i chunk scelti, per un utente senza le parti admin."
+            ),
+        )
+        parser.add_argument(
+            "--guida",
+            action="store_true",
+            help=(
+                "Valuta la guida dinamica di pagina sui golden golden_guida*.jsonl: pulsante atteso per "
+                "pagina/scenario, per «come faccio a…» e per «cosa significa…». Gli scenari creano righe "
+                "di prova in una transazione che viene sempre annullata. Esce con errore se un caso fallisce."
+            ),
+        )
+        parser.add_argument(
             "--top-k",
             type=int,
             default=0,
@@ -207,10 +226,17 @@ class Command(BaseCommand):
         as_json = bool(options.get("json"))
         custom = list(options.get("query") or [])
 
-        if options.get("rag") or options.get("rag_sgi") or options.get("rag_glossario"):
+        if options.get("guida"):
+            self._handle_guida(as_json=as_json)
+            return
+
+        rag_guide = bool(options.get("rag_guide"))
+        if options.get("rag") or options.get("rag_sgi") or options.get("rag_glossario") or rag_guide:
             sgi = bool(options.get("rag_sgi"))
             glossario = bool(options.get("rag_glossario")) and not sgi
-            if glossario:
+            if rag_guide:
+                golden = self._load_sgi_golden("golden_howto.jsonl")
+            elif glossario:
                 golden = self._load_sgi_golden("golden_glossario.jsonl")
             else:
                 golden = self._load_sgi_golden() if sgi else None
@@ -221,7 +247,8 @@ class Command(BaseCommand):
                 sources=str(options.get("sources") or "").strip(),
                 golden=golden,
                 sgi=sgi,
-                modo="rag-glossario" if glossario else "",
+                modo="rag-guide" if rag_guide else ("rag-glossario" if glossario else ""),
+                utente_base=rag_guide,
             )
             return
 
@@ -350,7 +377,9 @@ class Command(BaseCommand):
         golden: "list[tuple[str, frozenset[str]]] | None" = None,
         sgi: bool = False,
         modo: str = "",
+        utente_base: bool = False,
     ) -> None:
+        guide_admin = {g.slug for g in guide_portale.guide() if g.solo_admin} if utente_base else set()
         rag_enabled = bool(getattr(settings, "OLLAMA_RAG_ENABLED", True))
         embeddings_on = services.embeddings_enabled()
         stemming_on = bool(getattr(settings, "OLLAMA_RAG_STEMMING_ENABLED", False))
@@ -380,7 +409,14 @@ class Command(BaseCommand):
         for query, expected in cases:
             tokens = Counter(services._tokenize(query))
             ranked_full = services._select_chunk_indices(query, tokens, index)
-            selected = ranked_full[:k]
+            if utente_base:
+                # Come un utente senza la parte per amministratori delle guide.
+                ranked_full = [
+                    i for i in ranked_full
+                    if guide_portale.slug_da_source(index.chunks[i].source) not in guide_admin
+                ]
+            # La stessa selezione finale della chat (doppioni, uso prima di admin, quote per intento).
+            selected = services.scegli_chunk(query, ranked_full, index, k)
             retrieved = [
                 {"source": index.chunks[i].source, "title": index.chunks[i].title}
                 for i in selected
@@ -390,10 +426,16 @@ class Command(BaseCommand):
             # che scivola da rank 1 a rank 4 resta "hit" ma peggiora la risposta).
             rank = None
             if expected:
-                for position, i in enumerate(ranked_full, start=1):
+                for position, i in enumerate(selected, start=1):
                     if any(frag in index.chunks[i].source for frag in expected):
                         rank = position
                         break
+                if rank is None:
+                    # Fuori dai chunk scelti: posizione nella classifica intera, comunque oltre k.
+                    for position, i in enumerate(ranked_full, start=1):
+                        if any(frag in index.chunks[i].source for frag in expected):
+                            rank = max(position, k + 1)
+                            break
             recall_ok = None
             if expected:
                 recall_ok = rank is not None and rank <= k
@@ -513,6 +555,126 @@ class Command(BaseCommand):
             if not any(frag in stem or stem in frag for frag in expected_fragments):
                 uncovered.append(path.name)
         return uncovered
+
+    # ── Guida dinamica di pagina ────────────────────────────────────────────
+    MIN_CASI_PER_MODULO = 3
+
+    def _casi_guida(self) -> list[dict]:
+        from pathlib import Path
+
+        casi: list[dict] = []
+        cartella = Path(services.__file__).resolve().parent / "eval"
+        for path in sorted(cartella.glob("golden_guida*.jsonl")):
+            for riga in path.read_text(encoding="utf-8").splitlines():
+                riga = riga.strip()
+                if not riga or riga.startswith("#"):
+                    continue
+                try:
+                    caso = json.loads(riga)
+                except json.JSONDecodeError:
+                    caso = {"tipo": "?", "modulo": path.stem, "errore": "riga non valida"}
+                caso["file"] = path.name
+                casi.append(caso)
+        return casi
+
+    def _valuta_caso_guida(self, gd, request, caso: dict) -> dict:
+        import importlib
+
+        from django.urls import reverse
+
+        tipo = caso.get("tipo")
+        if tipo == "comando":
+            voci = gd.comandi_per(request, caso["q"])
+            prima = voci[0] if voci else {}
+            atteso_url = reverse(caso["url_name"])
+            ok = bool(prima) and prima["pulsante"] == caso["pulsante"] and prima["url"].startswith(atteso_url)
+            return {"ok": ok, "ottenuto": f"{prima.get('pulsante', '')} → {prima.get('url', '')}" if prima else "nessuna azione"}
+        if tipo == "spiega":
+            voci = gd.spiegazioni_per(request, caso["q"])
+            ok = bool(voci) and voci[0]["termine"] == caso["termine"]
+            return {"ok": ok, "ottenuto": voci[0]["termine"] if voci else "nessuna spiegazione"}
+        if tipo == "pagina":
+            scenari = getattr(importlib.import_module(f"{caso['modulo']}.guida_dinamica"), "SCENARI", {})
+            kwargs = scenari[caso["scenario"]](request) or {}
+            dati = gd.componi(request, reverse(caso["rotta"], kwargs=kwargs))
+            if dati.get("esito") != "ok" or not dati.get("registro"):
+                return {"ok": False, "ottenuto": f"esito={dati.get('esito')} registro={dati.get('registro')}"}
+            passi = dati["passi"]
+            if "passi" in caso and len(passi) != int(caso["passi"]):
+                return {"ok": False, "ottenuto": f"{len(passi)} passi"}
+            if not passi:
+                return {"ok": "passi" in caso, "ottenuto": "nessun passo"}
+            primo = passi[0]
+            ok = primo["pulsante"] == caso.get("pulsante", "") and primo["azione"] == caso.get("azione", "")
+            return {"ok": ok, "ottenuto": f"{primo['pulsante']} ({primo['azione'] or 'nessuna azione'})"}
+        return {"ok": False, "ottenuto": caso.get("errore") or f"tipo sconosciuto: {tipo}"}
+
+    def _handle_guida(self, *, as_json: bool) -> None:
+        from collections import defaultdict
+
+        from django.contrib.auth import get_user_model
+        from django.db import transaction
+        from django.test import RequestFactory
+
+        from core import guida_dinamica as gd
+
+        in_prod = str(getattr(settings, "SETTINGS_MODULE", "")).endswith(".prod")
+        risultati: list[dict] = []
+        for caso in self._casi_guida():
+            if caso.get("tipo") == "pagina" and in_prod:
+                # In produzione niente righe di prova, nemmeno in una transazione annullata.
+                risultati.append({**caso, "ok": None, "ottenuto": "saltato in produzione"})
+                continue
+            with transaction.atomic():
+                try:
+                    utente, _ = get_user_model().objects.get_or_create(
+                        username="guida.eval", defaults={"is_superuser": True, "is_staff": True}
+                    )
+                    utente.is_superuser = True
+                    request = RequestFactory().get("/")
+                    request.user = utente
+                    esito = self._valuta_caso_guida(gd, request, caso)
+                except Exception as exc:  # noqa: BLE001 — un caso rotto è un caso fallito, non un crash
+                    esito = {"ok": False, "ottenuto": f"errore: {exc.__class__.__name__}: {exc}"[:200]}
+                finally:
+                    transaction.set_rollback(True)
+            # Uno scenario può aver creato una tabella legacy di prova, annullata con la transazione.
+            legacy_table_columns.cache_clear()
+            risultati.append({**caso, **esito})
+
+        per_modulo: dict[str, list[dict]] = defaultdict(list)
+        for r in risultati:
+            per_modulo[str(r.get("modulo") or "?")].append(r)
+        scoperti = [m for m in gd.MODULI if len(per_modulo.get(m, [])) < self.MIN_CASI_PER_MODULO]
+        falliti = [r for r in risultati if r["ok"] is False]
+        summary = {
+            "mode": "guida",
+            "cases": len(risultati),
+            "ok": sum(1 for r in risultati if r["ok"]),
+            "falliti": len(falliti),
+            "saltati": sum(1 for r in risultati if r["ok"] is None),
+            "moduli": {m: {"casi": len(v), "ok": sum(1 for r in v if r["ok"])} for m, v in sorted(per_modulo.items())},
+            "moduli_sotto_minimo": scoperti,
+        }
+        if as_json:
+            self.stdout.write(self._safe(json.dumps({"summary": summary, "results": risultati}, ensure_ascii=False, indent=2)))
+        else:
+            self.stdout.write(f"GUIDA DINAMICA: {summary['ok']}/{summary['cases']} casi corretti")
+            self.stdout.write("-" * 78)
+            for r in risultati:
+                flag = "--" if r["ok"] is None else ("OK" if r["ok"] else "!!")
+                cosa = r.get("q") or f"{r.get('rotta')} · scenario {r.get('scenario')}"
+                atteso = r.get("pulsante", r.get("termine", ""))
+                self.stdout.write(self._safe(f"[{flag}] {r.get('modulo')} · {r.get('tipo')}: {cosa}"))
+                if not r["ok"]:
+                    self.stdout.write(self._safe(f"      atteso «{atteso}», ottenuto: {r.get('ottenuto')}"))
+            if scoperti:
+                self.stdout.write(self.style.WARNING(
+                    f"Moduli con meno di {self.MIN_CASI_PER_MODULO} casi: {', '.join(scoperti)}"))
+        if falliti or scoperti:
+            raise CommandError(
+                f"Guida dinamica: {len(falliti)} casi falliti, {len(scoperti)} moduli sotto il minimo di casi."
+            )
 
     def _load_sgi_golden(self, filename: str = "golden_sgi.jsonl") -> "list[tuple[str, frozenset[str]]]":
         """Golden set SGI da ai_assistant/eval/golden_sgi.jsonl (vuoto se assente).

@@ -901,6 +901,35 @@ body.theme-dark .ai-table th{color:var(--text-mid);background:var(--surface-alt,
           </div>
         </div>
         <div class="ai-faq-item">
+          <div class="ai-faq-title">Pagine dove «Cosa faccio qui?» non è bastato (ultimi 30 giorni)</div>
+          <div class="ai-faq-answer">
+            {% if pagine_guida %}
+              Pagine con risposte «No» a «Ti è servito?», o aperte spesso senza una guida dinamica. «Crea bozza» prepara una FAQ spenta con azioni e stati della pagina, da completare.
+              <table class="hub-table" style="margin-top:8px;width:100%;">
+                <thead><tr><th>Pagina</th><th>Aperture</th><th>Sì</th><th>No</th><th>Guida dinamica</th><th></th></tr></thead>
+                <tbody>
+                {% for p in pagine_guida %}
+                  <tr>
+                    <td><strong>{{ p.modulo }}</strong> › {{ p.titolo }}</td>
+                    <td>{{ p.aperture }}</td><td>{{ p.si }}</td><td>{{ p.no }}</td>
+                    <td>{% if p.registro %}sì{% else %}<span class="cell-muted">no, solo guida statica</span>{% endif %}</td>
+                    <td style="text-align:right;">
+                      <form method="post" style="margin:0;">{% csrf_token %}
+                        <input type="hidden" name="action" value="faq_bozza_pagina">
+                        <input type="hidden" name="rotta" value="{{ p.rotta }}">
+                        <button type="submit" class="btn btn-secondary btn-sm">Crea bozza</button>
+                      </form>
+                    </td>
+                  </tr>
+                {% endfor %}
+                </tbody>
+              </table>
+            {% else %}
+              Nessuna pagina segnalata negli ultimi 30 giorni.
+            {% endif %}
+          </div>
+        </div>
+        <div class="ai-faq-item">
           <div class="ai-faq-title">Distribuzione prompt per lunghezza (ultimi 30 giorni)</div>
           <div class="ai-faq-answer">
             <strong>Corti (&lt; 50 char):</strong> {{ prompt_short }} &mdash;

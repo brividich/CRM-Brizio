@@ -1,0 +1,5 @@
+{"tipo": "comando", "modulo": "anomalie", "q": "come segnalo un'anomalia su un pezzo?", "pulsante": "Nuova segnalazione", "url_name": "apertura_segnalazione"}
+{"tipo": "comando", "modulo": "anomalie", "q": "dove vedo le anomalie in carico a me?", "pulsante": "In carico a me", "url_name": "gestione_anomalie_page"}
+{"tipo": "comando", "modulo": "anomalie", "q": "come riapro un'anomalia chiusa?", "pulsante": "Riapri anomalia", "url_name": "gestione_anomalie_page"}
+{"tipo": "spiega", "modulo": "anomalie", "q": "cosa significa Da decidere nelle anomalie?", "termine": "Da decidere"}
+{"tipo": "spiega", "modulo": "anomalie", "q": "cos'è il tempo di Risposta del capocommessa?", "termine": "Risposta del capocommessa"}

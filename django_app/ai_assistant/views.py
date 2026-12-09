@@ -4,6 +4,7 @@ import functools
 import json
 import logging
 import time
+from .tools import RuntimeContext
 from urllib.parse import urlsplit
 
 from django.conf import settings
@@ -16,16 +17,19 @@ from django.views.decorators.http import require_GET, require_POST
 
 from core.acl_v2 import request_has_permission_code
 from core.legacy_utils import get_legacy_user, is_legacy_admin
+from core import guida_dinamica
 from core.audit import log_action
 
 from .acl_bootstrap import PERM_KNOWLEDGE_MANAGE
 
 from .models import AiChatFeedback, AiKnowledgeEntry
 from .services import (
+    _HOWTO_INTENT_RE,
     OllamaChatError,
     chat_with_ollama,
     clear_knowledge_cache,
     iter_ollama_stream,
+    link_fonti,
     open_ollama_stream,
     prewarm_async,
     query_embedding_scope,
@@ -275,6 +279,58 @@ def _build_suggested_questions(user_message: str, assistant_reply: str) -> list[
     return _FALLBACK_SUGGESTIONS
 
 
+def _contesto_guida(request, payload: dict, message: str, runtime_context):
+    """Aggiunge al contesto live la pagina da cui si chiede e le azioni del portale per la domanda.
+
+    - ``page`` nel payload: lo stato della pagina (guida dinamica), riletto dal server coi permessi
+      di chi chiede; un percorso non consentito non aggiunge niente.
+    - domanda «come faccio a…»: pagina e pulsante esatti dal registro dei comandi.
+
+    Ritorna (contesto, extra) con ``extra``: ``actions`` per la chat, ``page_hint`` per cercare i
+    capitoli di guida della pagina, ``rotta`` per l'audit.
+    """
+    extra = {"actions": [], "page_hint": "", "rotta": ""}
+    testi: list[str] = []
+    fonti: list[str] = []
+    try:
+        pagina = guida_dinamica.componi(request, payload.get("page")) if payload.get("page") else {}
+        if pagina.get("esito") == "ok":
+            extra["rotta"] = pagina["rotta"]
+            extra["page_hint"] = f"{pagina.get('modulo') or ''} {pagina.get('titolo') or ''}".strip()
+            testo = guida_dinamica.testo_per_ai(pagina)
+            if testo:
+                testi.append(
+                    testo + "\nISTRUZIONE: l'utente sta guardando questa pagina. Se chiede cosa fare, rispondi con "
+                    "passi numerati nell'ordine dato, col nome esatto del pulsante; non aggiungere passi o pulsanti."
+                )
+                fonti.append(f"tool:pagina:{pagina['rotta']}")
+            for passo in pagina.get("passi") or []:
+                if passo.get("azione") == "url" and passo.get("pulsante"):
+                    extra["actions"].append({
+                        "pulsante": passo["pulsante"], "dove": extra["page_hint"], "url": passo["bersaglio"],
+                        "consentito": True, "chi": "",
+                    })
+        if _HOWTO_INTENT_RE.search(message or ""):
+            comandi = guida_dinamica.comandi_per(request, message)
+            if comandi:
+                testi.append(guida_dinamica.testo_comandi_per_ai(comandi))
+                fonti.append("tool:portale:azioni")
+                noti = {a["url"] for a in extra["actions"]}
+                extra["actions"].extend(
+                    {k: c[k] for k in ("pulsante", "dove", "url", "consentito", "chi")}
+                    for c in comandi if not c["url"] or c["url"] not in noti
+                )
+    except Exception:  # la chat non si ferma per la guida dinamica
+        logger.warning("ai_assistant: contesto di pagina/azioni non calcolato", exc_info=True)
+        return runtime_context, extra
+    if not testi:
+        return runtime_context, extra
+    testo = "\n\n".join(t for t in (runtime_context.text, *testi) if t)
+    sorgenti = tuple(runtime_context.sources) + tuple(f for f in fonti if f not in runtime_context.sources)
+    audit = getattr(runtime_context, "audit", None)
+    return RuntimeContext(text=testo, sources=sorgenti, audit=audit if isinstance(audit, dict) else None), extra
+
+
 def _conversation_state(request, payload: dict) -> tuple[object, object, bool]:
     """(conversazione dell'utente o None, history da passare al modello, rigenera).
 
@@ -361,6 +417,7 @@ def api_chat(request):
 
     started = time.monotonic()
     runtime_context = build_runtime_context(request, message, history=history)
+    runtime_context, guida_extra = _contesto_guida(request, payload, message, runtime_context)
     allow_specifiche, allow_procedure = sgi_rag_access(request)
     try:
         result = chat_with_ollama(
@@ -373,6 +430,7 @@ def api_chat(request):
             allowed_guides=guide_consentite(request),
             allowed_risorse=risorse_consentite(request),
             runtime_sources=runtime_context.sources,
+            **({"page_hint": guida_extra["page_hint"]} if guida_extra["page_hint"] else {}),
         )
     except OllamaChatError as exc:
         elapsed_ms = int((time.monotonic() - started) * 1000)
@@ -409,6 +467,8 @@ def api_chat(request):
                 "ai_preferences": sorted(preferences.keys()),
                 "elapsed_ms": elapsed_ms,
                 "moduli_senza_dati": moduli_senza_dati(message, runtime_context.sources),
+                "pagina_rotta": guida_extra["rotta"],
+                "azioni_proposte": len(guida_extra["actions"]),
                 **runtime_audit,
             },
         )
@@ -430,6 +490,8 @@ def api_chat(request):
             "model": result.model,
             "elapsed_ms": elapsed_ms,
             "sources": sources,
+            "source_links": link_fonti(sources),
+            "actions": guida_extra["actions"],
             "suggested_questions": suggested_questions,
             "conversation_id": conversation_id,
         }
@@ -474,6 +536,7 @@ def api_chat_stream(request):
 
     started = time.monotonic()
     runtime_context = build_runtime_context(request, message, history=history)
+    runtime_context, guida_extra = _contesto_guida(request, payload, message, runtime_context)
     runtime_audit = _runtime_audit_summary(runtime_context.audit)
     model = str(getattr(settings, "OLLAMA_CHAT_MODEL", "") or "").strip()
     allow_specifiche, allow_procedure = sgi_rag_access(request)
@@ -489,6 +552,7 @@ def api_chat_stream(request):
             allowed_guides=guide_consentite(request),
             allowed_risorse=risorse_consentite(request),
             runtime_sources=runtime_context.sources,
+            **({"page_hint": guida_extra["page_hint"]} if guida_extra["page_hint"] else {}),
         )
     except OllamaChatError as exc:
         elapsed_ms = int((time.monotonic() - started) * 1000)
@@ -566,6 +630,8 @@ def api_chat_stream(request):
                 "streamed": True,
                 "stream_partial_error": bool(stream_error),
                 "moduli_senza_dati": moduli_senza_dati(message, runtime_context.sources),
+                "pagina_rotta": guida_extra["rotta"],
+                "azioni_proposte": len(guida_extra["actions"]),
                 **runtime_audit,
             },
         )
@@ -575,6 +641,8 @@ def api_chat_stream(request):
             "model": meta.get("model") or model,
             "elapsed_ms": elapsed_ms,
             "sources": sources,
+            "source_links": link_fonti(sources),
+            "actions": guida_extra["actions"],
             "suggested_questions": _build_suggested_questions(message, full_text),
             "conversation_id": _save_turn(
                 request, conversazione, message=message, answer=full_text,
@@ -909,6 +977,46 @@ def api_feedback(request):
             "feedback_id": feedback.id,
         }
     )
+
+
+def _json_non_autenticato() -> JsonResponse:
+    return JsonResponse({"ok": False, "error": "Accesso richiesto."}, status=401)
+
+
+@require_POST
+def api_guida_pagina(request):
+    """«Cosa faccio qui?»: stato e prossime azioni della pagina, riletti dal server coi permessi di chi chiede.
+
+    Il browser manda solo il percorso. Niente modello: la risposta è pronta subito e resta disponibile
+    anche con l'AI spenta. Audit con i soli metadati (rotta, numero di passi).
+    """
+    if not getattr(request.user, "is_authenticated", False):
+        return _json_non_autenticato()
+    dati = guida_dinamica.componi(request, _json_payload(request).get("path"))
+    if dati["esito"] == "negato":
+        return JsonResponse({"ok": False, "error": "Non hai accesso a questa pagina."}, status=403)
+    if dati["esito"] != "ok":
+        return JsonResponse({"ok": False, "error": "Pagina non riconosciuta."}, status=404)
+    log_action(
+        request, "ai_guida_pagina", "ai_assistant",
+        {"rotta": dati["rotta"], "registro": dati["registro"], "passi": len(dati["passi"]),
+         "guida_statica": bool(dati["guida"])},
+    )
+    return JsonResponse({"ok": True, **dati})
+
+
+@require_POST
+def api_guida_pagina_esito(request):
+    """«Ti è servito?» sul riquadro della guida di pagina: si registra solo rotta ed esito."""
+    if not getattr(request.user, "is_authenticated", False):
+        return _json_non_autenticato()
+    payload = _json_payload(request)
+    path = guida_dinamica.percorso_pulito(payload.get("path"))
+    rotta, _kwargs = guida_dinamica.risolvi(path) if path else ("", {})
+    if not rotta or not guida_dinamica.percorso_consentito(request, path):
+        return JsonResponse({"ok": False, "error": "Pagina non riconosciuta."}, status=404)
+    log_action(request, "ai_guida_esito", "ai_assistant", {"rotta": rotta, "utile": bool(payload.get("utile"))})
+    return JsonResponse({"ok": True})
 
 
 @login_required

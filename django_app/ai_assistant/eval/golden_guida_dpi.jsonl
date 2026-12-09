@@ -1,0 +1,7 @@
+{"tipo": "pagina", "modulo": "dpi", "rotta": "dpi:dashboard", "scenario": "richiesta_da_approvare", "pulsante": "In attesa di approvazione", "azione": "url"}
+{"tipo": "pagina", "modulo": "dpi", "rotta": "dpi:gestione_list", "scenario": "richiesta_da_approvare", "pulsante": "Gestisci →", "azione": "url"}
+{"tipo": "comando", "modulo": "dpi", "q": "come chiedo un paio di guanti nuovi?", "pulsante": "+ Nuova richiesta", "url_name": "dpi:nuova"}
+{"tipo": "comando", "modulo": "dpi", "q": "come approvo una richiesta di DPI?", "pulsante": "Gestisci →", "url_name": "dpi:gestione_list"}
+{"tipo": "comando", "modulo": "dpi", "q": "dove consegno i DPI al banco?", "pulsante": "Consegna con badge", "url_name": "dpi:banco"}
+{"tipo": "spiega", "modulo": "dpi", "q": "cosa significa pronta al ritiro?", "termine": "Pronta al ritiro"}
+{"tipo": "spiega", "modulo": "dpi", "q": "quando un DPI è da riordinare?", "termine": "Da riordinare"}
