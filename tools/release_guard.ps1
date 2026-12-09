@@ -147,10 +147,14 @@ function Invoke-RagRegressionGate {
         [string]$PythonExe,
         [string]$ManagePy,
         [string]$ArtifactPath = "",
-        [double]$MinMrr = 0.90
+        [double]$MinMrr = 0.90,
+        # "--rag" = KB curata; "--rag-guide" = domande «come faccio a…» -> guida d'uso attesa.
+        [string]$Mode = "--rag",
+        # Casi che possono mancare senza far fallire il gate (0 = recall totale).
+        [int]$MaxMiss = 0
     )
 
-    $Label = "ai_eval --rag (regression gate RAG/KB)"
+    $Label = "ai_eval $Mode (regression gate RAG)"
     Write-GuardInfo "Eseguo ${Label}: BM25 deterministico, no GPU"
     Push-Location $SourcePath
     $previousEAP = $ErrorActionPreference
@@ -163,7 +167,7 @@ function Invoke-RagRegressionGate {
     try {
         $ErrorActionPreference = "Continue"
         $env:OLLAMA_EMBED_ENABLED = "0"
-        & $PythonExe $ManagePy ai_eval --rag --json --settings=config.settings.test 1> $stdoutPath 2> $stderrPath
+        & $PythonExe $ManagePy ai_eval $Mode --json --settings=config.settings.test 1> $stdoutPath 2> $stderrPath
         $exitCode = $LASTEXITCODE
         $stdout = Get-Content -LiteralPath $stdoutPath -Raw -ErrorAction SilentlyContinue
     } finally {
@@ -198,8 +202,8 @@ function Invoke-RagRegressionGate {
     $recall = [int]$summary.recall_hits
     $mrr = [double]$summary.mrr
     if ($cases -le 0) { Add-Failure("${Label}: 0 casi golden KB valutati (golden vuota?)"); return }
-    if ($recall -lt $cases) {
-        Add-Failure(("${Label}: regressione recall KB {0}/{1} (atteso 100%); MRR={2}" -f $recall, $cases, $mrr))
+    if ($recall -lt ($cases - $MaxMiss)) {
+        Add-Failure(("${Label}: regressione recall {0}/{1} (minimo {2}); MRR={3}" -f $recall, $cases, ($cases - $MaxMiss), $mrr))
         return
     }
     if ($mrr -lt $MinMrr) {
@@ -656,6 +660,11 @@ if (-not $pythonExe) {
     # manifestino nella chat in prod. Il --rag-sgi resta verifica di prod (corpus SGI).
     $ragArtifact = Join-Path $ArtifactDir "rag_eval.json"
     Invoke-RagRegressionGate -PythonExe $pythonExe -ManagePy $djangoManage -ArtifactPath $ragArtifact -MinMrr 0.90
+
+    # Stesso gate sulle domande «come faccio a…»: la guida d'uso del modulo deve restare fra i brani scelti.
+    # Soglie dalla misura del 09/12/2026 (20/20, MRR 0,695): al massimo un caso mancato.
+    $howtoArtifact = Join-Path $ArtifactDir "rag_guide_eval.json"
+    Invoke-RagRegressionGate -PythonExe $pythonExe -ManagePy $djangoManage -ArtifactPath $howtoArtifact -MinMrr 0.60 -Mode "--rag-guide" -MaxMiss 1
 
     if ($WithLive) {
         Write-GuardInfo "Eseguo contract test livello B (live integration). Richiedono credenziali reali."

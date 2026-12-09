@@ -410,6 +410,12 @@ OLLAMA_RAG_CHUNK_OVERLAP_CHARS = int(env("OLLAMA_RAG_CHUNK_OVERLAP_CHARS", "150"
 # domande «come si fa».
 OLLAMA_RAG_GUIDE_ENABLED = env_bool("OLLAMA_RAG_GUIDE_ENABLED", True)
 OLLAMA_RAG_GUIDE_MAX_CHUNKS_WITH_LIVE = int(env("OLLAMA_RAG_GUIDE_MAX_CHUNKS_WITH_LIVE", "2") or "2")
+# Selezione finale dei chunk (ai_assistant/services.py::scegli_chunk), ogni regola misurata con ai_eval:
+# un solo pezzo per sezione; parte «Come si usa» prima di quella per amministratori; quote per
+# famiglia di fonte secondo l'intento («come faccio a…» → guide, «in che MT…» → documenti SGI).
+OLLAMA_RAG_DEDUP_SEZIONI = env_bool("OLLAMA_RAG_DEDUP_SEZIONI", True)
+OLLAMA_RAG_USO_PRIMA_ADMIN = env_bool("OLLAMA_RAG_USO_PRIMA_ADMIN", True)
+OLLAMA_RAG_QUOTE_FONTI = env_bool("OLLAMA_RAG_QUOTE_FONTI", True)
 # Corpus documentale SGI nel RAG: indicizza le Specifiche in vigore (stato S3) e
 # le revisioni procedura correnti, rendendole citabili in chat (handle spec:/proc:).
 # OPT-OUT con OLLAMA_RAG_SGI_ENABLED=False. Cap dedicati perche' il corpus SGI
@@ -532,6 +538,10 @@ AI_TOOL_ROUTING_TOP_K = int(env("AI_TOOL_ROUTING_TOP_K", "2") or "2")
 # fretta a keyword-only invece di sommare il timeout pieno (OLLAMA_EMBED_TIMEOUT_SECONDS)
 # alla latenza della chat. Override per i soli chiamanti latency-sensitive.
 AI_TOOL_ROUTING_EMBED_TIMEOUT_SECONDS = int(env("AI_TOOL_ROUTING_EMBED_TIMEOUT_SECONDS", "6") or "6")
+# Interruttore degli embeddings: dopo tanti errori di fila routing e domanda saltano gli embeddings
+# per ..._SECONDS (la chat resta su parole chiave e BM25) invece di pagare il timeout a ogni domanda.
+OLLAMA_EMBED_BREAKER_FAILURES = int(env("OLLAMA_EMBED_BREAKER_FAILURES", "2") or "0")
+OLLAMA_EMBED_BREAKER_SECONDS = int(env("OLLAMA_EMBED_BREAKER_SECONDS", "120") or "120")
 # Tetto del contesto live iniettato nel modello: meno caratteri = prefill piu'
 # rapido (riduce la latenza/timeout sulle domande che attivano molti tool).
 AI_RUNTIME_CONTEXT_MAX_CHARS = int(env("AI_RUNTIME_CONTEXT_MAX_CHARS", "12000") or "12000")

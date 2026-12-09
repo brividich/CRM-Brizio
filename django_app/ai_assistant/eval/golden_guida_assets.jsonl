@@ -1,0 +1,7 @@
+{"tipo": "pagina", "modulo": "assets", "rotta": "assets:maintenance_da_fare", "scenario": "manutenzione_scaduta", "pulsante": "Scadute", "azione": "url"}
+{"tipo": "pagina", "modulo": "assets", "rotta": "assets:wo_list", "scenario": "intervento_in_ritardo", "pulsante": "Apri", "azione": "url"}
+{"tipo": "comando", "modulo": "assets", "q": "come segnalo un guasto a una macchina?", "pulsante": "Segnala guasto", "url_name": "assets:asset_quick_report"}
+{"tipo": "comando", "modulo": "assets", "q": "come registro una manutenzione fatta?", "pulsante": "Registra", "url_name": "assets:maintenance_da_fare"}
+{"tipo": "comando", "modulo": "assets", "q": "dove apro un nuovo ordine di lavoro?", "pulsante": "+ Nuovo intervento", "url_name": "assets:wo_list"}
+{"tipo": "spiega", "modulo": "assets", "q": "cosa vuol dire salute asset?", "termine": "Salute asset"}
+{"tipo": "spiega", "modulo": "assets", "q": "quando un intervento risulta in ritardo?", "termine": "In ritardo"}

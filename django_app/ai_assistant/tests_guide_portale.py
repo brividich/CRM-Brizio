@@ -89,6 +89,112 @@ class GuideTestoTests(SimpleTestCase):
         self.assertTrue(any("pagine N/M" in s.testo for s in ruoli))
 
 
+# Guide di dettaglio registrate per l'assistente il 09/12: slug → indirizzo della guida.
+_GUIDE_NUOVE = {
+    "contatori": "/contatori/guida/",
+    "presenti": "/presenti/guida/",
+    "produzione": "/produzione/guida/",
+    "scadenzario": "/scadenze/generiche/guida/",
+    "smo": "/smo/guida/",
+    "diario-preposto": "/diario-preposto/guida/",
+    "fornitori": "/fornitori/guida/",
+    "cn-sgi": "/procedure-refresh/?guida=1",
+    "anomalie-controllore": "/gestione-anomalie?guida=controllore",
+    "anomalie-capocommessa": "/gestione-anomalie?guida=capocommessa",
+    "kickoff-gestione": "/tasks/guida/?per=gestione",
+    "kickoff-team": "/tasks/guida/?per=team",
+    "miei-report": "/report/?guida=1",
+    "report-centro": "/admin-portale/centro-report/?tab=guida",
+    "soc-19-conformita-iso27001": "/soc/docs/19-conformita-iso27001/",
+    "soc-20-persone": "/soc/docs/20-persone/",
+}
+
+# Moduli del Centro guide con ``dettaglio`` che possono restare senza guida d'uso
+# nell'assistente: slug → motivo. Oggi nessuno.
+_CENTRO_SENZA_GUIDA_USO: dict[str, str] = {}
+
+
+class RegistroGuideTests(SimpleTestCase):
+    def test_gli_slug_sono_unici(self):
+        slugs = [g.slug for g in guide_portale.guide()]
+        doppi = sorted({s for s in slugs if slugs.count(s) > 1})
+        self.assertEqual(doppi, [])
+
+    def test_le_guide_nuove_hanno_indirizzo_e_testo(self):
+        from django.urls import resolve
+
+        registro = {g.slug: g for g in guide_portale.guide()}
+        sezioni = guide_portale.sezioni()
+        for slug, atteso in _GUIDE_NUOVE.items():
+            with self.subTest(guida=slug):
+                self.assertIn(slug, registro)
+                guida = registro[slug]
+                self.assertFalse(guida.solo_admin)
+                self.assertTrue(guida.parole.strip())
+                self.assertEqual(guida.url(), atteso)
+                resolve(atteso.split("?", 1)[0])  # Resolver404 se la rotta non esiste
+                self.assertTrue(all(path.exists() for path in guida.file()) and guida.file())
+                della_guida = [s for s in sezioni if s.slug == slug]
+                self.assertTrue(della_guida, "nessuna sezione indicizzata")
+                for sezione in della_guida:
+                    self.assertEqual(sezione.url, atteso)
+                    self.assertTrue(sezione.titolo.strip())
+                    self.assertGreaterEqual(len(sezione.testo.strip()), 40)
+                    # Niente HTML o sintassi di template rimasti dalla conversione.
+                    self.assertNotRegex(sezione.testo, r"</[a-zA-Z]+>|{%|{{")
+
+    def test_i_miei_report_parte_dal_primo_capitolo(self):
+        sezioni = [s for s in guide_portale.sezioni() if s.slug == "miei-report"]
+        self.assertEqual(sezioni[0].titolo, "A cosa serve")
+        self.assertFalse(any("Torna a" in s.testo for s in sezioni))
+
+    def test_ogni_modulo_del_centro_guide_ha_una_guida_d_uso(self):
+        """Regressione: un modulo con ``dettaglio`` perdeva il «Come si usa» anche se la
+        guida di dettaglio non era nel registro (contatori, presenti, produzione,
+        scadenzario, smo): l'assistente non leggeva nessun testo d'uso."""
+        from core import guide_moduli
+
+        per_tutti = [g for g in guide_portale.guide() if not g.solo_admin]
+        indirizzi = {g.url() for g in per_tutti}
+        slugs = {g.slug for g in per_tutti}
+        con_dettaglio = [g for g in guide_moduli.tutte() if g["dettaglio"] and not g["solo_admin"]]
+        self.assertTrue(con_dettaglio)
+        scoperti = []
+        for guida in con_dettaglio:
+            dettaglio = set()
+            for _etichetta, nome, *query in guida["dettaglio"]:
+                try:
+                    dettaglio.add(guide_portale._url_dettaglio(nome, query[0] if query else ""))
+                except Exception:
+                    continue
+            centro = "centro-" + guida["slug"].replace("_", "-")
+            if not (dettaglio & indirizzi) and centro not in slugs:
+                scoperti.append(guida["slug"])
+        self.assertEqual(sorted(set(scoperti) - set(_CENTRO_SENZA_GUIDA_USO)), [])
+        # Un'eccezione che non serve più va tolta dall'elenco.
+        self.assertEqual(sorted(set(_CENTRO_SENZA_GUIDA_USO) - set(scoperti)), [])
+
+    def test_le_guide_d_uso_dei_moduli_scoperti_hanno_testo(self):
+        con_testo = {s.slug for s in guide_portale.sezioni()}
+        for slug in ("contatori", "presenti", "produzione", "scadenzario", "smo"):
+            self.assertIn(slug, con_testo)
+
+    def test_dettaglio_non_registrato_lascia_il_come_si_usa(self):
+        # Senza guide di dettaglio nel registro nessun modulo è «coperto»: il Centro
+        # guide dà il suo «Come si usa» invece di lasciare il modulo senza testo.
+        guide_portale._moduli_centro_coperti.cache_clear()
+        self.addCleanup(guide_portale._moduli_centro_coperti.cache_clear)
+        with patch.object(guide_portale, "_guide_dettaglio", return_value=[]):
+            slugs = {g.slug for g in guide_portale.guide()}
+        self.assertIn("centro-contatori", slugs)
+        self.assertIn("centro-timbri", slugs)
+        guide_portale._moduli_centro_coperti.cache_clear()
+        # Con il registro vero la guida completa sostituisce la sintesi.
+        slugs = {g.slug for g in guide_portale.guide()}
+        self.assertIn("contatori", slugs)
+        self.assertNotIn("centro-contatori", slugs)
+
+
 @override_settings(**_RAG_ONLY_GUIDES)
 class GuideRetrievalTests(TestCase):
     def setUp(self):

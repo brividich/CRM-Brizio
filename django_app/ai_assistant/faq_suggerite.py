@@ -219,3 +219,119 @@ def scarta(ids: list[int]) -> int:
         )
         _elimina_bozze_orfane(vecchie)
     return len(feedbacks)
+
+
+# ── Dalla guida di pagina alle proposte ──────────────────────────────────────
+# «Cosa faccio qui?» registra nell'audit solo la rotta e se il riquadro è servito
+# (Sì/No). Le pagine con più «No», o aperte spesso senza una guida dinamica, sono
+# i capitoli da scrivere: qui diventano una bozza di FAQ spenta, da completare e
+# approvare a mano come le altre. Nessun testo degli utenti viene letto o salvato.
+SOURCE_LABEL_PAGINA = "Bozza dalla guida di pagina"
+GIORNI_PAGINE = 30
+MAX_PAGINE = 15
+
+
+def _pagina_descritta(rotta: str) -> dict:
+    """Modulo, titolo, percorso e presenza del registro per una rotta (percorso vuoto se ha argomenti)."""
+    from django.urls import NoReverseMatch, reverse
+
+    from core import guida_dinamica, guide_moduli
+
+    pagina = guida_dinamica.per_rotta(rotta)
+    try:
+        percorso = reverse(rotta)
+    except NoReverseMatch:
+        percorso = ""
+    guida = guide_moduli.per_path(percorso) if percorso else None
+    return {
+        "rotta": rotta,
+        "registro": pagina is not None,
+        "app": pagina.app if pagina else rotta.split(":")[0],
+        "modulo": (pagina.modulo if pagina else "") or (guida["titolo"] if guida else rotta.split(":")[0]),
+        "titolo": (pagina.titolo if pagina else "") or rotta.split(":")[-1].replace("_", " "),
+        "percorso": percorso,
+    }
+
+
+def pagine_da_migliorare(giorni: int = GIORNI_PAGINE) -> list[dict]:
+    """Pagine su cui la guida è stata aperta, dalle più segnalate: aperture, «Sì», «No», registro presente."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from core.models import AuditLog
+
+    dal = timezone.now() - timedelta(days=giorni)
+    conteggi: dict[str, dict[str, int]] = {}
+    righe = AuditLog.objects.filter(
+        modulo="ai_assistant", azione__in=("ai_guida_pagina", "ai_guida_esito"), created_at__gte=dal
+    ).values_list("azione", "dettaglio")
+    for azione, dettaglio in righe.iterator():
+        dettaglio = dettaglio if isinstance(dettaglio, dict) else {}
+        rotta = str(dettaglio.get("rotta") or "")[:120]
+        if not rotta:
+            continue
+        voce = conteggi.setdefault(rotta, {"aperture": 0, "si": 0, "no": 0})
+        if azione == "ai_guida_pagina":
+            voce["aperture"] += 1
+        elif dettaglio.get("utile"):
+            voce["si"] += 1
+        else:
+            voce["no"] += 1
+    pagine = []
+    for rotta, voce in conteggi.items():
+        try:
+            descritta = _pagina_descritta(rotta)
+        except Exception:
+            continue
+        # Da migliorare: qualcuno ha detto «No», oppure è aperta spesso e non ha una guida dinamica.
+        if voce["no"] or (not descritta["registro"] and voce["aperture"] >= 3):
+            pagine.append({**descritta, **voce})
+    pagine.sort(key=lambda p: (-p["no"], p["registro"], -p["aperture"], p["rotta"]))
+    return pagine[:MAX_PAGINE]
+
+
+def bozza_da_pagina(request, rotta: str) -> tuple[AiKnowledgeEntry | None, str]:
+    """Bozza di FAQ spenta per una pagina, scritta dal registro (azioni, stati) e dalla guida del modulo."""
+    from django.urls import NoReverseMatch, reverse
+
+    from core import guida_dinamica, guide_moduli
+
+    rotta = str(rotta or "").strip()[:120]
+    if not rotta or ":" not in rotta and not rotta.replace("_", "").isalnum():
+        return None, "Pagina non riconosciuta."
+    try:
+        p = _pagina_descritta(rotta)
+    except Exception:
+        return None, "Pagina non riconosciuta."
+    domanda = f"Cosa devo fare nella pagina «{p['titolo']}» di {p['modulo']}?"[:500]
+    esistente = AiKnowledgeEntry.objects.filter(question=domanda, source_label=SOURCE_LABEL_PAGINA).first()
+    if esistente:
+        return esistente, "C'è già una bozza per questa pagina: completala dalla scheda FAQ."
+    righe = ["[BOZZA DA COMPLETARE: scrivi i passi con le parole della pagina, poi attivala.]", ""]
+    comandi = [c for c in guida_dinamica.comandi() if c.modulo == p["app"]]
+    if comandi:
+        righe.append("Azioni del modulo:")
+        righe.extend(f"- {c.dove}: pulsante «{c.pulsante}»." for c in comandi[:8])
+    pagina = guida_dinamica.per_rotta(rotta)
+    if pagina is not None:
+        try:
+            spiegazioni = pagina.spiegazioni(request, {})
+        except Exception:
+            spiegazioni = []
+        if spiegazioni:
+            righe.append("Stati e soglie:")
+            righe.extend(f"- {s.termine}: {s.significato}" for s in spiegazioni[:10])
+    guida = guide_moduli.per_path(p["percorso"]) if p["percorso"] else None
+    if guida and not guida["solo_admin"]:
+        try:
+            righe.append(f"Guida completa nel portale: {reverse('guida_modulo', args=[guida['slug']])}")
+        except NoReverseMatch:
+            pass
+    if p["percorso"]:
+        righe.append(f"Apri nel portale: {p['percorso']}")
+    bozza = AiKnowledgeEntry.objects.create(
+        question=domanda, answer=chr(10).join(righe)[:6000], source_label=SOURCE_LABEL_PAGINA,
+        is_active=False, created_by=request.user, updated_by=request.user,
+    )
+    return bozza, "Bozza creata e spenta: completala e attivala dalla scheda FAQ."

@@ -1,0 +1,8 @@
+{"tipo": "pagina", "modulo": "checklist_operativa", "rotta": "checklist_operativa:gestione", "scenario": "voce_da_confermare", "pulsante": "Confermo", "azione": "ancora"}
+{"tipo": "pagina", "modulo": "checklist_operativa", "rotta": "checklist_operativa:evento_detail", "scenario": "voce_senza_responsabile", "pulsante": "Modifica", "azione": ""}
+{"tipo": "comando", "modulo": "checklist_operativa", "q": "come confermo le mie voci della checklist?", "pulsante": "Confermo", "url_name": "checklist_operativa:gestione"}
+{"tipo": "comando", "modulo": "checklist_operativa", "q": "come propongo una voce che manca?", "pulsante": "+ Proponi una voce", "url_name": "checklist_operativa:gestione"}
+{"tipo": "comando", "modulo": "checklist_operativa", "q": "come sollecito chi è rimasto indietro?", "pulsante": "Sollecita tutti i mancanti", "url_name": "checklist_operativa:configurazione"}
+{"tipo": "comando", "modulo": "checklist_operativa", "q": "dove apro una nuova chiusura aziendale?", "pulsante": "+ Nuovo evento", "url_name": "checklist_operativa:configurazione"}
+{"tipo": "spiega", "modulo": "checklist_operativa", "q": "cosa vuol dire come vice?", "termine": "Come vice"}
+{"tipo": "spiega", "modulo": "checklist_operativa", "q": "cosa significa non serve questa volta?", "termine": "Non serve questa volta"}
