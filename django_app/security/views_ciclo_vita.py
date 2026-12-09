@@ -452,7 +452,7 @@ def pc_ciclo_vita(request):
     q = svc.quadro()
     conteggi = iso.fotografia(q)[0]
     giorni_nc = int(soc_settings.value("ciclo_vita.non_conforme_giorni") or 7)
-    return render(request, "security/pc_ciclo_vita.html", {
+    contesto = {
         **q, "can_manage": can_manage, "n_senza_asset": len(q["senza_asset"]["intune"]) + len(q["senza_asset"]["watchguard"]) + len(q["senza_asset"]["soc"]), "metodi": DestinoPc.METODI, "oggi": timezone.localdate(),
         "intune_fermo_giorni": 30, "intune_fermo_lungo": svc.INTUNE_FERMO_LUNGO_GIORNI, "ad_inattivo_giorni": svc.AD_INATTIVO_GIORNI, "entra_inattivo_giorni": svc.INATTIVO_ENTRA_GIORNI,
         "tipi_allegato": AllegatoDestino.TIPI, "poi_restituzione": RestituzionePc.POI, "tipi_perso": PcPerso.TIPI,
@@ -466,4 +466,44 @@ def pc_ciclo_vita(request):
         "non_conforme_giorni": giorni_nc, "soglia_non_conforme": timezone.now() - timedelta(days=giorni_nc), "now_dt": timezone.now(),
         "verbale_firmato_giorni": iso.VERBALE_FIRMATO_GIORNI,
         "stati_apertura": [(DestinoPc.IN_ATTESA, "In CED in attesa di cancellazione"), (DestinoPc.RIUSO, "Da riassegnare previa reinizializzazione")],
-    })
+    }
+    contesto["indice"] = _indice_sezioni(contesto)
+    return render(request, "security/pc_ciclo_vita.html", contesto)
+
+
+def _indice_sezioni(c: dict) -> dict:
+    """Indice in cima alla pagina (regole grafiche comuni): in vista solo le sezioni con qualcosa da fare.
+
+    Ritorna ``{"aperte": [...], "in_regola": [...]}``; ogni voce è ``(ancora, etichetta, numero)``.
+    Stessi conteggi delle sezioni della pagina, nello stesso ordine.
+    """
+    def n(chiave):
+        return len(c.get(chiave) or [])
+
+    usb_violazione = bool((c.get("usb") or {}).get("violazione"))
+    voci = [
+        ("restituzioni", "Restituzioni da fare", n("restituzioni")),
+        ("consegne", "Senza verbale di consegna", n("consegne_mancanti")),
+        ("da-firmare", "Verbali da firmare", n("verbali_da_firmare")),
+        ("persi", "Smarriti o rubati", n("persi")),
+        ("dismissioni", "Dismissioni aperte", n("destini")),
+        ("reinizializzare", "Da reinizializzare", n("da_reinizializzare")),
+        ("dotazione", "Senza dotazione minima", n("dotazione")),
+        ("non-conformi", "Non conformi in Intune", n("non_conformi")),
+        ("privilegi", "Admin locali e chiavette", n("admin_extra")),
+        ("assegnatari", "Senza assegnatario", n("assegna")),
+        ("piu-pc", "Persone con più PC", n("piu_pc")),
+        ("intune-fermi", "Intune fermi", n("intune_fermi")),
+        ("senza-asset", "Senza asset", c.get("n_senza_asset") or 0),
+        ("fantasmi", "In uso ma invisibili", n("fantasmi")),
+        ("fermi", f"Fermi da {c.get('pc_fermo_giorni') or 30} giorni", n("pc_fermi")),
+        ("ad", "Account computer inattivi", n("ad_inattivi")),
+        ("entra", "Dispositivi Entra inattivi", n("entra_inattivi")),
+        ("fine-vita", "Fine vita e garanzia", n("fine_vita")),
+        ("date", "Acquisto/garanzia da completare", n("date_mancanti")),
+    ]
+
+    def aperta(voce):
+        return bool(voce[2]) or (voce[0] == "privilegi" and usb_violazione)
+
+    return {"aperte": [v for v in voci if aperta(v)], "in_regola": [v for v in voci if not aperta(v)]}

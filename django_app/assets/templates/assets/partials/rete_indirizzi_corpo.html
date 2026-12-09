@@ -5,7 +5,7 @@ Contesto: assets.views_rete.contesto_pagina + guida_url. I moduli delle azioni d
 {% include "assets/partials/rete_stile.html" %}
 
 <section class="ri-page">
-  <div class="ri-card ri-status">
+  <div class="ri-status ri-status--riga">
     <p class="ri-note">
       {% if ultimo_giro_at %}<span class="ri-dot{% if ultimo_giro.errori %} is-ko{% endif %}" aria-hidden="true"></span>Ultima lettura <strong>{{ ultimo_giro_at|date:"d/m/Y H:i" }}</strong>: si aggiorna da sola ogni ora.
       {% elif configurato %}<span class="ri-dot is-off" aria-hidden="true"></span>In attesa della prima lettura (ogni ora).
@@ -16,18 +16,16 @@ Contesto: assets.views_rete.contesto_pagina + guida_url. I moduli delle azioni d
     {% for errore in ultimo_giro.errori %}<p class="ri-warn">{{ errore }}</p>{% endfor %}
   </div>
 
-  <nav class="ri-kpis" aria-label="Riepilogo degli indirizzi">
+  <nav class="hub-kpi-riga ri-kpis" aria-label="Riepilogo degli indirizzi">
     {% for k in kpi %}
-      <a class="ri-kpi{% if k.tono %} ri-kpi--{{ k.tono }}{% endif %}{% if not k.count %} is-zero{% endif %}{% if k.active %} is-active{% endif %}" href="?f={{ k.code }}{% if ambito_id %}&amp;ambito={{ ambito_id }}{% endif %}"{% if k.active %} aria-current="page"{% endif %}>
-        <span class="ri-kpi-n">{{ k.count }}</span>
-        <span class="ri-kpi-l">{{ k.label }}</span>
-        <small>{{ k.testo }}</small>
+      <a class="hub-kpi{% if k.tono == 'danger' %} hub-kpi--pericolo{% elif k.tono == 'warn' %} hub-kpi--avviso{% else %} hub-kpi--info{% endif %}{% if not k.count %} is-zero{% endif %}{% if k.active %} is-active{% endif %}" href="?f={{ k.code }}{% if ambito_id %}&amp;ambito={{ ambito_id }}{% endif %}" title="{{ k.label }}: {{ k.testo }}"{% if k.active %} aria-current="page"{% endif %}>
+        <span class="hub-kpi__n">{{ k.count }}</span>
+        <span class="hub-kpi__l">{{ k.label }}<small>{{ k.testo }}</small></span>
       </a>
     {% endfor %}
-    <a class="ri-kpi ri-kpi--warn{% if not da_riconoscere %} is-zero{% endif %}{% if tipo == 'sconosciuto' %} is-active{% endif %}" href="?tipo=sconosciuto{% if ambito_id %}&amp;ambito={{ ambito_id }}{% endif %}" title="Che cos'è: produttore del MAC non in elenco o senza un tipo noto, nessun asset, Intune o WatchGuard che lo spieghi">
-      <span class="ri-kpi-n">{{ da_riconoscere }}</span>
-      <span class="ri-kpi-l">Tipo da riconoscere</span>
-      <small>produttore del MAC sconosciuto e nessun asset che lo spieghi</small>
+    <a class="hub-kpi hub-kpi--avviso{% if not da_riconoscere %} is-zero{% endif %}{% if tipo == 'sconosciuto' %} is-active{% endif %}" href="?tipo=sconosciuto{% if ambito_id %}&amp;ambito={{ ambito_id }}{% endif %}" title="Che cos'è: produttore del MAC non in elenco o senza un tipo noto, nessun asset, Intune o WatchGuard che lo spieghi">
+      <span class="hub-kpi__n">{{ da_riconoscere }}</span>
+      <span class="hub-kpi__l">Tipo da riconoscere<small>produttore del MAC sconosciuto</small></span>
     </a>
   </nav>
 
@@ -75,7 +73,7 @@ Contesto: assets.views_rete.contesto_pagina + guida_url. I moduli delle azioni d
   </div>
 
   <div class="ri-card ri-table-wrap">
-    <table class="ri-table" data-table-id="rete-indirizzi" data-fm-hide-search="1">
+    <table class="ri-table hub-tabella-densa" data-table-id="rete-indirizzi" data-fm-hide-search="1">
       <thead><tr><th>IP</th><th>Dispositivo</th><th>MAC</th><th>Che cos'è</th><th>Switch</th><th>Visto da</th><th>Tipo</th><th>Ultima volta</th><th>Asset</th></tr></thead>
       <tbody>
       {% for r in righe %}
@@ -88,6 +86,17 @@ Contesto: assets.views_rete.contesto_pagina + guida_url. I moduli delle azioni d
             {% if r.nome_diverso %}<br><span class="ri-tag ri-tag--warn" title="Il DNS dà a questo IP un nome diverso: il record DNS è probabilmente rimasto da un altro dispositivo">nome diverso dal DNS</span>{% endif %}
             {% if r.nel_dns and r.dns_statico %}<br><span class="ri-tag ri-tag--muted" title="Record DNS scritto a mano: di solito un IP fisso">IP fisso</span>{% endif %}
             {% if r.dns_vecchio %}<br><span class="ri-tag ri-tag--warn" title="Record dinamico non aggiornato da oltre {{ giorni_dns_vecchio }} giorni e nessun lease DHCP: probabilmente da eliminare">DNS fermo dal {{ r.dns_aggiornato_il|date:"d/m/Y" }}</span>{% endif %}
+            {% if r.presente %}{% if r.asset and puo_collegare or r.asset_proposto and puo_collegare or r.non_censito and puo_creare_asset %}
+            <div class="hub-azioni-sotto">
+              {% if r.asset and puo_collegare %}
+                <form method="post">{% csrf_token %}<input type="hidden" name="azione" value="scollega"><input type="hidden" name="riga" value="{{ r.pk }}"><button type="submit" title="Stacca {{ r.ip }} da {{ r.asset.asset_tag }}">Scollega da {{ r.asset.asset_tag }}</button></form>
+              {% elif r.asset_proposto and puo_collegare %}
+                <form method="post">{% csrf_token %}<input type="hidden" name="azione" value="collega"><input type="hidden" name="riga" value="{{ r.pk }}"><input type="hidden" name="asset" value="{{ r.asset_proposto.pk }}"><button type="submit" title="Collega {{ r.ip }} all'asset proposto {{ r.asset_proposto.asset_tag }}">Conferma {{ r.asset_proposto.name }}</button></form>
+              {% elif r.non_censito and puo_creare_asset %}
+                <a href="{% url 'assets:asset_create' %}?da_rete={{ r.pk }}" title="Nuovo asset con nome, IP, MAC e porta dello switch già compilati">Crea asset</a>
+              {% endif %}
+            </div>
+            {% endif %}{% endif %}
           </td>
           <td class="ri-mono">{{ r.mac|default:"—" }}{% if r.mac_privato %}<br><span class="ri-meta" title="MAC «privato» generato dal dispositivo: di solito un telefono o un tablet. Cambia da solo, non si segnala al SOC.">privato</span>{% elif r.cosa.produttore %}<br><span class="ri-meta" title="Produttore della scheda di rete (elenco IEEE nel portale)">{{ r.cosa.produttore|truncatechars:34 }}</span>{% endif %}</td>
           <td>{% if r.mac %}{% include "assets/partials/rete_cosa.html" with c=r.cosa mac=r.mac %}{% else %}<span class="ri-meta">—</span>{% endif %}</td>
@@ -104,17 +113,6 @@ Contesto: assets.views_rete.contesto_pagina + guida_url. I moduli delle azioni d
               <span class="ri-tag ri-tag--danger" title="Nessun asset del registro ha questo MAC, IP o nome">non censito</span>{% if r.motivo_proposta and r.motivo_proposta != "nessuna corrispondenza" %}<br><span class="ri-meta">{{ r.motivo_proposta }}</span>{% endif %}
             {% else %}<span class="ri-meta">—</span>{% endif %}
             {% if r.senza_protezione %}<br><span class="ri-tag ri-tag--danger" title="{{ r.senza_protezione }}">senza antivirus</span>{% endif %}
-            {% if r.presente %}
-            <div class="ri-actions">
-              {% if r.asset and puo_collegare %}
-                <form method="post">{% csrf_token %}<input type="hidden" name="azione" value="scollega"><input type="hidden" name="riga" value="{{ r.pk }}"><button class="ri-btn" type="submit" title="Stacca {{ r.ip }} da {{ r.asset.asset_tag }}">Scollega</button></form>
-              {% elif r.asset_proposto and puo_collegare %}
-                <form method="post">{% csrf_token %}<input type="hidden" name="azione" value="collega"><input type="hidden" name="riga" value="{{ r.pk }}"><input type="hidden" name="asset" value="{{ r.asset_proposto.pk }}"><button class="ri-btn ri-btn--primary" type="submit">Conferma</button></form>
-              {% elif r.non_censito and puo_creare_asset %}
-                <a class="ri-btn ri-btn--primary" href="{% url 'assets:asset_create' %}?da_rete={{ r.pk }}" title="Nuovo asset con nome, IP, MAC e porta dello switch già compilati">Crea asset</a>
-              {% endif %}
-            </div>
-            {% endif %}
           </td>
         </tr>
       {% empty %}
@@ -122,6 +120,6 @@ Contesto: assets.views_rete.contesto_pagina + guida_url. I moduli delle azioni d
       {% endfor %}
       </tbody>
     </table>
-    <p class="ri-note ri-legend"><strong>Che cos'è</strong>: tipo probabile dalla categoria dell'asset, da Intune o WatchGuard (PC), dal produttore del MAC (elenco IEEE tenuto nel portale, senza internet) o dal MAC privato (telefono o tablet); «Da riconoscere» se nessuno lo dice. Si corregge a mano e la correzione vale per quel MAC in tutto il portale. <strong>Visto da</strong>: DHCP (lease o prenotazione), DNS (record A), Switch (la porta dove si vede il MAC, dalla tabella MAC degli switch), WatchGuard (verde con l'agente, rosso se lo trova in rete senza agente), Intune. <strong>Non censito</strong>: nessun asset ha questo MAC, IP o nome; vale anche per gli IP fissi presenti solo nel DNS. <strong>Senza antivirus</strong>: WatchGuard lo vede senza agente, oppure è un PC del registro che non compare né in WatchGuard né in Defender.</p>
+    <details class="hub-nota ri-legend"><summary>Legenda delle colonne</summary><p><strong>Che cos'è</strong>: tipo probabile dalla categoria dell'asset, da Intune o WatchGuard (PC), dal produttore del MAC (elenco IEEE tenuto nel portale, senza internet) o dal MAC privato (telefono o tablet); «Da riconoscere» se nessuno lo dice. Si corregge a mano e la correzione vale per quel MAC in tutto il portale. <strong>Visto da</strong>: DHCP (lease o prenotazione), DNS (record A), Switch (la porta dove si vede il MAC, dalla tabella MAC degli switch), WatchGuard (verde con l'agente, rosso se lo trova in rete senza agente), Intune. <strong>Non censito</strong>: nessun asset ha questo MAC, IP o nome; vale anche per gli IP fissi presenti solo nel DNS. <strong>Senza antivirus</strong>: WatchGuard lo vede senza agente, oppure è un PC del registro che non compare né in WatchGuard né in Defender.</p></details>
   </div>
 </section>

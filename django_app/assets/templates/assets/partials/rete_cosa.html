@@ -3,7 +3,7 @@
 la correzione a mano. Contesto: c (classifica), mac, puo_correggere_tipo, tipi_scelta.
 {% endcomment %}
 <span class="ri-tag {% if c.tipo == 'sconosciuto' %}ri-tag--danger{% elif c.tipo == 'mobile' %}ri-tag--warn{% else %}ri-tag--ok{% endif %}">{{ c.etichetta }}</span>
-<br><span class="ri-meta">{{ c.motivo }}</span>
+<span class="ri-meta ri-cosa-motivo">{{ c.motivo }}</span>
 {% if puo_correggere_tipo %}
 <details class="ri-tipo"><summary>Correggi</summary>
   <form method="post" class="ri-tipo-form">{% csrf_token %}

@@ -39,6 +39,8 @@
   <link rel="stylesheet" href="{% static 'core/css/hub-flash.css' %}">
   <link rel="stylesheet" href="{% static 'core/css/mobile-nav.css' %}?v=20261102">
   <link rel="stylesheet" href="{% static 'core/css/hub-confirm.css' %}?v=2">
+  {# Regole grafiche comuni (testata bassa, KPI compatti, tabelle dense, finestre dentro lo schermo): docs/ai/04_FRONTEND_DIRECTION.md. #}
+  <link rel="stylesheet" href="{% static 'core/css/hub-regole.css' %}?v=20261209">
   {# Prima di ogni richiesta asincrona: intercetta fetch/XHR per i messaggi flash. #}
   <script src="{% static 'core/js/hub-flash.js' %}"></script>
   {# Prima di ogni invio: data-hub-confirm apre la finestra di conferma del portale. #}
@@ -97,6 +99,8 @@
 <script src="{% static 'core/js/fm-table-enhanced.js' %}?v=20261111a" defer></script>
 {# Selezione multipla (form[data-bulk]) e pannello laterale di anteprima ([data-preview]) per tutto il portale. #}
 <script src="{% static 'core/js/hub-bulk-pannello.js' %}?v=20261124a" defer></script>
+{# Regole grafiche comuni: finestre (data-hub-apri), menu «⋯» di riga, dropdown tenuti dentro lo schermo. #}
+<script src="{% static 'core/js/hub-regole.js' %}?v=20261209" defer></script>
 {# Tom Select: tutte le tendine ricercabili mentre si digita (fallback nativo, esclusione con data-no-search). #}
 <script src="{% static 'core/vendor/tom-select/tom-select.complete.min.js' %}" defer></script>
 <script src="{% static 'core/js/tomselect-init.js' %}?v=12" defer></script>
