@@ -269,6 +269,15 @@ Le operazioni `RunPython` sono elencate come «da rivedere a mano» (sqlmigrate 
 - **Aggiornare la base** quando il delta torna lento, da un worktree su `origin/main` appena aggiornato: `$env:PN_TEST_DB_SALVA_BASE = "1"; python django_app\manage.py test schede_sicurezza.tests_kpi_link --keepdb --settings=config.settings.test` (serve un test che usi il DB). La base è condivisa anche con le anteprime (vedi uso con `migrate` in dev).
 - Rami creati prima di questa modifica: `git merge origin/main` (o copia temporanea di `config/test_runner.py`, poi `git checkout --`).
 
+## Misura di velocità e stabilità in produzione (`tools/misura_prestazioni.py`, 10/12/2026)
+
+La diagnosi in produzione la esegue l'utente. Lo script è in sola lettura: solo `SELECT` (barriera lato client che rifiuta ogni altra istruzione), connessione `readonly`/`ApplicationIntent=ReadOnly`, `READ UNCOMMITTED`, `LOCK_TIMEOUT` 5 s, `DEADLOCK_PRIORITY LOW`, timeout per ogni query (`--timeout`, default 30 s). Una sezione che fallisce (permesso, timeout) viene annotata e si passa alla successiva.
+
+- Database: profilo `.env.prod_readonly` (chiavi `PRODRO_DB_*`, utenza `hub_readonly`; per le viste di sistema serve `VIEW SERVER STATE`). Processi: CIM/PowerShell sull'host del database (o `--server`).
+- Uso: `python tools\misura_prestazioni.py --env-file "<repo>\.env.prod_readonly" --out-dir C:\Temp\hub-misura` (facoltativi `--iis-log-dir`, `--log-dir`, `--giorni`, `--solo processi,db,iis,log`).
+- Scrive solo `misura_<data>.json` e `misura_<data>.txt` in `--out-dir`. Nel risultato: rotte/viste, tempi, conteggi, testo delle query con valori sostituiti da `?`, classe dell'eccezione e punto del codice, memoria dei processi per ruolo. Mai utenti, IP, messaggi di errore o parametri degli URL; un'ultima passata maschera comunque mail e IP. Test: `core/test_misura_prestazioni_script.py`.
+- Memoria per richiesta: nelle GET/HEAD `core.acl_resolver.memo_attiva()` (aperta da `ACLMiddleware`) evita di rileggere dalla cache su tabella le stesse chiavi; per i calcoli ripetuti usare `core.memo_richiesta.per_richiesta`. Misura locale: `CaptureQueriesContext` con `CACHES` su `core.cache_db.DatabaseCacheLeggera` come in produzione, altrimenti le letture di cache non si vedono.
+
 ## Test su SQL Server (`config.settings.test_mssql`, 25/10/2026)
 
 `config.settings.test` usa sempre SQLite: i rami con SQL scritto a mano (`connection.vendor == "microsoft"`, `TOP`, `ISNULL`, `READPAST`…) e le migrazioni non girano mai nei test. Il profilo `test_mssql` è identico ma usa un SQL Server vero, letto solo da variabili `TEST_MSSQL_*` (mai `DB_*` del `.env`, che in sviluppo punta al DB locale condiviso tra le sessioni):

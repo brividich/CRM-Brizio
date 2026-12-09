@@ -59,14 +59,19 @@ def sistema_ruoli_attivo() -> bool:
     from django.core.cache import cache
 
     from core.models import SiteConfig
-    from core.permessi.cache import versione_permessi
+    from core.permessi.cache import memo_richiesta, versione_permessi
 
     chiave = f"permessi:attivo:v{versione_permessi()}"
+    memo = memo_richiesta()  # una lettura per richiesta GET: in produzione ogni cache.get è una query
+    if memo is not None and chiave in memo:
+        return memo[chiave]
     try:
         cached = cache.get(chiave)
     except Exception:
         cached = None
     if cached is not None:
+        if memo is not None:
+            memo[chiave] = bool(cached)
         return bool(cached)
     try:
         attivo = str(SiteConfig.get(SITECONFIG_SISTEMA_ATTIVO, "0") or "0").strip() == "1"
@@ -76,6 +81,8 @@ def sistema_ruoli_attivo() -> bool:
         cache.set(chiave, attivo, 60)
     except Exception:
         logger.debug("permessi: cache non scrivibile (sistema attivo)", exc_info=True)
+    if memo is not None:
+        memo[chiave] = attivo
     return attivo
 
 
@@ -84,14 +91,19 @@ def id_ruolo_base() -> int | None:
     from django.core.cache import cache
 
     from core.models import AccessGroup
-    from core.permessi.cache import versione_permessi
+    from core.permessi.cache import memo_richiesta, versione_permessi
 
     chiave = f"permessi:ruolo_base:v{versione_permessi()}"
+    memo = memo_richiesta()
+    if memo is not None and chiave in memo:
+        return memo[chiave]
     try:
         cached = cache.get(chiave)
     except Exception:
         cached = None
     if cached is not None:
+        if memo is not None:
+            memo[chiave] = int(cached) or None
         return int(cached) or None
     try:
         gruppo = AccessGroup.objects.filter(preset=PRESET_BASE, is_active=True).only("id").first()
@@ -102,6 +114,8 @@ def id_ruolo_base() -> int | None:
         cache.set(chiave, valore, 300)
     except Exception:
         logger.debug("permessi: cache non scrivibile (gruppo)", exc_info=True)
+    if memo is not None:
+        memo[chiave] = valore or None
     return valore or None
 
 
