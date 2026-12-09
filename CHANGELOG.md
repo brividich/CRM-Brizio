@@ -10,8 +10,7 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 ## [Unreleased]
 
 ### Assenze › Certifica presenza: mezzo turno
-- `assenze/constants.py`: `mezzi` (prima e seconda metà da 4 ore) per ognuno dei cinque orari di `PRESENZA_PRESET`.
-- `assenze/views/richieste.py`: `_presenza_preset` passa i mezzi turni; `assenze/templates/assenze/partials/_presenza_orari.html`: riga «Mezzo turno» con «Prima metà» / «Seconda metà» sotto le pause pranzo; `assenze/static/assenze/js/presenza_orari.js`: un clic compila solo la prima riga (titolo «Mezzo turno») e nasconde «Dopo la pausa pranzo»; `assenze/static/assenze/css/assenze_shell.css` (`.pt-riga[hidden]`). Vale in nuova richiesta e nella pagina admin. Serve `collectstatic`.
+- `assenze/views/richieste.py`: `_presenza_preset` dà per ogni pausa pranzo «Prima metà» (entrata → inizio pausa) e «Seconda metà» (fine pausa → uscita); `assenze/templates/assenze/partials/_presenza_orari.html`: riga «Mezzo turno» con le due metà della pausa scelta; `assenze/static/assenze/js/presenza_orari.js`: un clic compila solo la prima riga (titolo «Mezzo turno») e nasconde «Dopo la pausa pranzo»; `assenze/static/assenze/css/assenze_shell.css` (`.pt-riga[hidden]`). Vale in nuova richiesta e nella pagina admin. Serve `collectstatic`.
 - Versione dei file statici (`base_shell.html`, `richiesta_assenze.html`, `certificazione_presenza.html`), guida `core/guide_moduli/contenuti/assenze.py`, scheda `docs/moduli/assenze.md`, test `assenze/tests_presenza_orari.py`.
 
 - `contatori/management/commands/sorveglianza_guardia.py`: docstring raw, niente più `SyntaxWarning: invalid escape sequence '\m'` all'avvio del comando di guardia.

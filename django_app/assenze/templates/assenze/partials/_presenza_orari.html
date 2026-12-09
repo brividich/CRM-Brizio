@@ -29,7 +29,7 @@ Comportamento in assenze/js/presenza_orari.js.
     <span class="pt-pause-label">Pausa pranzo</span>
     {% for p in presenza_preset %}
       {% for v in p.varianti %}
-        <button type="button" class="pt-pausa" data-pausa-di="{{ forloop.parentloop.counter0 }}" data-e1="{{ v.e1 }}" data-u1="{{ v.u1 }}" data-e2="{{ v.e2 }}" data-u2="{{ v.u2 }}" aria-pressed="false" hidden>
+        <button type="button" class="pt-pausa" data-pausa-di="{{ forloop.parentloop.counter0 }}" data-variante="{{ forloop.counter0 }}" data-e1="{{ v.e1 }}" data-u1="{{ v.u1 }}" data-e2="{{ v.e2 }}" data-u2="{{ v.u2 }}" aria-pressed="false" hidden>
           {{ v.pausa }} <small>· {{ v.durata }}</small>
         </button>
       {% endfor %}
@@ -39,10 +39,12 @@ Comportamento in assenze/js/presenza_orari.js.
   <div class="pt-pause" data-pres-mezzi hidden>
     <span class="pt-pause-label">Mezzo turno</span>
     {% for p in presenza_preset %}
-      {% for m in p.mezzi %}
-        <button type="button" class="pt-pausa" data-mezzo-di="{{ forloop.parentloop.counter0 }}" data-e1="{{ m.e1 }}" data-u1="{{ m.u1 }}" data-e2="" data-u2="" aria-pressed="false" hidden>
+      {% for v in p.varianti %}
+        {% for m in v.mezzi %}
+        <button type="button" class="pt-pausa" data-mezzo-di="{{ forloop.parentloop.parentloop.counter0 }}" data-variante="{{ forloop.parentloop.counter0 }}" data-e1="{{ m.e1 }}" data-u1="{{ m.u1 }}" data-e2="" data-u2="" aria-pressed="false" hidden>
           {{ m.etichetta }} {{ m.e1 }}–{{ m.u1 }} <small>· {{ m.durata }}</small>
         </button>
+        {% endfor %}
       {% endfor %}
     {% endfor %}
   </div>
@@ -82,7 +84,7 @@ Comportamento in assenze/js/presenza_orari.js.
     </div>
   </div>
 
-  <div class="abs-field-hint">Gli orari si possono cambiare al minuto e si può certificare anche solo una parte della giornata (per esempio dall'entrata fino a quando hai recuperato il badge): basta la prima riga. Per mezzo turno scegli «Prima metà» o «Seconda metà» sotto l'orario.</div>
+  <div class="abs-field-hint">Gli orari si possono cambiare al minuto e si può certificare anche solo una parte della giornata (per esempio dall'entrata fino a quando hai recuperato il badge): basta la prima riga. Per mezzo turno scegli la pausa pranzo e poi «Prima metà» o «Seconda metà».</div>
 
   <div class="pt-orari-esito">
     <span class="pt-orari-durata" data-pres-durata aria-live="polite"></span>

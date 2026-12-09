@@ -46,6 +46,7 @@
     var badge = box.querySelector("[data-pres-durata]");
     var nota = box.querySelector("[data-pres-nota]");
     var scelto = null; // indice dell'orario cliccato, per tenere visibili le sue pause
+    var sceltaVar = "0"; // pausa pranzo scelta: il mezzo turno è il pezzo prima o dopo di lei
 
     function mostraPause(idx) {
       var any = false;
@@ -57,7 +58,8 @@
       if (pauseBox) pauseBox.hidden = !any;
       var anyM = false;
       mezzi.forEach(function (b) {
-        var mio = idx !== null && b.getAttribute("data-mezzo-di") === String(idx);
+        var mio = idx !== null && b.getAttribute("data-mezzo-di") === String(idx) &&
+                  b.getAttribute("data-variante") === sceltaVar;
         b.hidden = !mio;
         if (mio) anyM = true;
       });
@@ -83,7 +85,8 @@
         var on = b.getAttribute("data-e1") === v.e1 && b.getAttribute("data-u1") === v.u1 && !v.e2 && !v.u2;
         b.classList.toggle("is-active", on);
         b.setAttribute("aria-pressed", on ? "true" : "false");
-        if (on && (scelto === null || b.getAttribute("data-mezzo-di") === String(scelto) || !mezzoOn)) mezzoOn = b;
+        if (on && (!mezzoOn || (b.getAttribute("data-mezzo-di") === String(scelto) &&
+                               b.getAttribute("data-variante") === sceltaVar))) mezzoOn = b;
       });
       /* Mezzo turno: un blocco solo, la riga «Dopo la pausa pranzo» non serve. */
       if (titolo1) titolo1.textContent = mezzoOn ? "Mezzo turno" : titolo1Testo;
@@ -95,6 +98,8 @@
         c.setAttribute("aria-pressed", on ? "true" : "false");
       });
       if (attivo !== null) scelto = attivo;
+      var conVar = pausaOn || mezzoOn;
+      if (conVar) sceltaVar = conVar.getAttribute("data-variante") || "0";
       mostraPause(scelto);
 
       var err = errore(v.e1, v.u1, v.e2, v.u2);
@@ -118,6 +123,7 @@
     card.forEach(function (c) {
       c.addEventListener("click", function () {
         scelto = c.getAttribute("data-preset");
+        sceltaVar = "0";
         var prima = box.querySelector('[data-pausa-di="' + scelto + '"]');
         if (prima) compila(prima);
         aggiorna();
@@ -127,7 +133,10 @@
       b.addEventListener("click", function () { compila(b); aggiorna(); });
     });
     mezzi.forEach(function (b) {
-      b.addEventListener("click", function () { scelto = b.getAttribute("data-mezzo-di"); compila(b); aggiorna(); });
+      b.addEventListener("click", function () {
+        scelto = b.getAttribute("data-mezzo-di"); sceltaVar = b.getAttribute("data-variante") || "0";
+        compila(b); aggiorna();
+      });
     });
     ["e1", "u1", "e2", "u2"].forEach(function (k) {
       f[k].addEventListener("input", aggiorna);
