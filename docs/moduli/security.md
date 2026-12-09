@@ -14,6 +14,13 @@ Area **SOC IT - CN** · URL `/soc/` · codice [`django_app/security/`](../../dja
 
 - **Asset critici di Contatori IT (03/12/2026)**: eventi `asset_critico_giu` / `asset_critico_su` / `asset_critico_prova` dalla fonte «Contatori IT · asset critici» (`contatori/sorveglianza.py`), valutati subito con `evaluate_event`: un alert per asset (dedup per asset), chiuso da `resolve_alert` al ripristino; la prova dell'allarme apre e chiude un alert.
 
+## Regole grafiche comuni nel SOC (09/12/2026)
+
+- Testata di tutte le pagine più bassa (titolo e ricerca su una riga, menu e sottomenu più bassi) e barra di stato con i 4 indicatori compatti: `security/static/security/soc-regole.css`, ultimo CSS di `_base_soc.html`.
+- **Rete (IP)**: riquadri compatti, tabella densa con **Conferma / Scollega / Crea asset** sotto il nome del dispositivo, «Cosa mostra questa pagina» e «Legenda delle colonne» ripiegate (stesso corpo di Asset › Indirizzi IP).
+- **Ciclo di vita**: in cima solo le sezioni con qualcosa da fare, le altre in «In regola: N sezioni»; i campi delle azioni di riga in linea.
+- **Panoramica**: verdetto su una riga, «Da guardare adesso» a righe basse.
+
 ## Rete e VPN: In rete adesso, Che cos'è, Macchine e IoT, VLAN (03/12/2026)
 
 Spunti presi da un NAC commerciale, senza bloccare niente: il portale **vede e segnala**. Migrazione **`assets 0180`** (campi su `MacRete`), schedule cambiato (Sincronizza schedule al deploy), `collectstatic` non serve.

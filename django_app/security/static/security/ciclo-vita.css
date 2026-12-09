@@ -60,3 +60,18 @@
 .cv-numeri { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; margin: 4px 0 10px; font-size: 13px; }
 .cv-numeri strong { font-size: 16px; }
 .cv-anni strong { font-size: 13px; }
+
+/* Regole grafiche comuni (core/css/hub-regole.css): righe basse, i campi delle azioni di riga stanno in linea. */
+.soc-module .cv-indice { margin-bottom: 6px; }
+.soc-module .cv-in-regola { margin: 0 0 8px; }
+.soc-module .cv-in-regola .sec-chip-row { gap: 4px; margin: 4px 0 0; }
+.soc-module .cv-in-regola .sec-chip { padding: 2px 8px; font-size: 12px; }
+.soc-module .cv-registro { gap: 6px 10px; align-items: center; }
+.soc-module .cv-registro label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.soc-module .cv-registro input[type="date"] { width: 150px; height: 30px; }
+.soc-module .sec-table .cv-inline { flex-wrap: nowrap; gap: 4px; }
+.soc-module .sec-table .cv-inline input[type="text"] { width: 170px; min-width: 0; height: 28px; }
+.soc-module .sec-table .cv-inline input[type="date"] { width: 130px; min-width: 0; height: 28px; }
+.soc-module .sec-table .cv-inline select { min-width: 0; max-width: 210px; height: 28px; }
+.soc-module .sec-table .cv-inline .sec-button { white-space: nowrap; }
+@media (max-width: 720px) { .soc-module .sec-table .cv-inline { flex-wrap: wrap; } }
