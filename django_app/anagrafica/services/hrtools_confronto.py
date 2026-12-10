@@ -101,6 +101,7 @@ def analizza(file, *, user=None, nome_file: str = ""):
                                            nome_file=nome_file[:255], data_estrazione=estrazione, righe_totali=len(righe))
     esiti = Counter()
     nuove = []
+    presenti = set()  # persona|codice corso: serve a «Corsi copiati da un'altra persona» (Integrità dati)
     for r in righe:
         cod = str(r.get("Codice corso") or "").strip()
         tit = str(r.get("Corso") or "").strip()
@@ -109,6 +110,8 @@ def analizza(file, *, user=None, nome_file: str = ""):
         cf = str(r.get("Codice fiscale") or "").strip().upper()
         lid = by_cf.get(cf)
         corso, modo, _ = corsi[(cod, tit, ini)]
+        if lid is not None and cod:
+            presenti.add(f"{lid}|{cod}")
         gruppo, nota, record_id = R.DA_SISTEMARE, "", None
         per_nome = by_nome.get(_norm(r.get("Iscritto")).upper())
         if lid is None:
@@ -171,7 +174,7 @@ def analizza(file, *, user=None, nome_file: str = ""):
                        nota=nota[:300], record_id=record_id, dati={k: _json(v) for k, v in r.items()}))
     R.objects.bulk_create(nuove, batch_size=200)
     gruppi = Counter(n.gruppo for n in nuove)
-    conf.conteggi = {"esiti": dict(esiti.most_common()), "gruppi": dict(gruppi)}
+    conf.conteggi = {"esiti": dict(esiti.most_common()), "gruppi": dict(gruppi), "presenti": sorted(presenti)}
     conf.save(update_fields=["conteggi"])
     return conf
 
