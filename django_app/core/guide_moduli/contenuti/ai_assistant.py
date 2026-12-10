@@ -45,6 +45,8 @@ GUIDA = {
                     "Sotto la risposta trovi la pagina e il nome esatto del pulsante: clicca «Apri la pagina».",
                     "Se leggi «La guida non lo descrive», apri la guida indicata: l'assistente non inventa i passi che mancano.",
                     "Se compare «Non hai il permesso», chiedilo a chi è indicato nel riquadro.",
+                    "Se sotto la risposta compare «Controllo la risposta sulle fonti…», aspetta: l'assistente la sta riscrivendo senza i nomi, i numeri o i codici che non ha trovato nelle fonti.",
+                    "Se in fondo leggi «Controllo automatico», gli elementi elencati non sono nelle fonti del portale: verificali prima di usarli.",
                 ]),
             ],
         },
@@ -75,6 +77,8 @@ GUIDA = {
                     "Se una risposta inventa un pulsante, quasi sempre la guida del modulo non lo nomina: va scritto lì.",
                     "ai_eval --risposte --tipi dati,documenti,assente misura anche le risposte sui dati dei moduli, sui documenti SGI e sulle domande senza dati (casi sintetici in golden_risposte.jsonl). "
                     "Per confrontare un altro modello già scaricato su Ollama: variabile OLLAMA_CHAT_MODEL del processo prima del comando.",
+                    "Controllo sulle fonti (OLLAMA_VERIFICA_RISPOSTA, acceso): pulsanti, numeri e codici di documento della risposta che non sono nel contesto la fanno riscrivere una volta; il resto è segnalato all'utente. Nell'audit restano solo i conteggi (verifica_difetti, verifica_riscritta, verifica_residui).",
+                    "Ai copiloti dei moduli (triage ticket, anomalie, incidenti…) il testo dell'utente arriva intero fino a 12.000 caratteri (OLLAMA_COPILOTA_MAX_PROMPT_CHARS); ai_eval --risposte --tipi copiloti li prova con dati sintetici.",
                     "Il Setup Wizard (Server Dashboard → Assistente AI) ha la verifica completa e la modifica della configurazione AI.",
                     "Chi lo usa: con il sistema «Ruoli e permessi» acceso servono il permesso «vedere» su Assistente AI, che hanno "
                     "le posizioni dell'organigramma, la Direzione e l'Amministratore; il ruolo base Operatore non lo ha. "

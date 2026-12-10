@@ -29,8 +29,8 @@ _REPORT_PROMPT = (
     "e' il titolo come '# Titolo'; poi sezioni con '## Sezione' e testo discorsivo, con "
     "elenchi puntati dove utile. Riporta dati, numeri, nomi e codici SOLO se presenti nel "
     "contesto: NON inventare nulla. Se il contesto non contiene informazioni sufficienti, "
-    "scrivilo esplicitamente. Cita le fonti come compaiono nel contesto (es. per i "
-    "documenti SGI «MT CN 06 Rev.7 §4.2»). Scrivi in italiano.\n\n"
+    "scrivilo esplicitamente. Cita le fonti come compaiono nel contesto (per i "
+    "documenti SGI: codice, revisione e paragrafo). Scrivi in italiano.\n\n"
     "ARGOMENTO DEL REPORT: {topic}"
 )
 

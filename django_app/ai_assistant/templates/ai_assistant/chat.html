@@ -708,6 +708,12 @@
         }
         acc += evt.text || "";
         scheduleRender();
+      } else if (evt.type === "revisione") {
+        bubble.dataset.revisione = "1";
+      } else if (evt.type === "replace") {
+        delete bubble.dataset.revisione;
+        acc = evt.text || acc;
+        scheduleRender();
       } else if (evt.type === "error") {
         var streamErr = new Error(evt.error || "Errore durante la risposta dell'assistente.");
         streamErr.handled = true;

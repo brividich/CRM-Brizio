@@ -45,6 +45,8 @@ SECURITY_SETTINGS_CACHE_SECONDS = 0
 # Assistente AI: niente thread in background nei test (indice ricostruito in modo
 # sincrono, nessun preriscaldamento verso Ollama all'apertura della pagina).
 OLLAMA_RAG_BACKGROUND_REBUILD = False
+# Il controllo della risposta farebbe una seconda chiamata al modello finto: lo accende il test che lo prova.
+OLLAMA_VERIFICA_RISPOSTA = False
 OLLAMA_RAG_INDEX_FILE_ENABLED = False
 OLLAMA_RAG_FIRMA_CACHE_SECONDS = 0
 AI_PREWARM_ON_PAGE_OPEN = False

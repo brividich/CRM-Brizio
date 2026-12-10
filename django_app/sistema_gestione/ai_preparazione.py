@@ -119,7 +119,7 @@ def contesto(audit, storico: dict) -> str:
 
 ISTRUZIONI = (
     "Sei un auditor interno di un'azienda certificata EN 9100. Dal contesto scrivi la bozza della preparazione "
-    "dell'audit (MT CN 12). Rispondi SOLO con JSON con queste quattro chiavi; ogni valore è UN TESTO (una stringa "
+    "dell'audit. Rispondi SOLO con JSON con queste quattro chiavi; ogni valore è UN TESTO (una stringa "
     "in italiano, frasi brevi, niente liste né oggetti annidati): "
     "\"audit_precedenti\" (riferimenti degli audit precedenti e cosa è emerso; se non ce ne sono, dillo), "
     "\"car_cliente\" (CAR collegate e il loro stato, evidenziando quelle aperte o non efficaci; se non ce ne sono, dillo), "

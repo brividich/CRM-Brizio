@@ -137,6 +137,12 @@
           testo += ev.text || "";
           risposta.textContent = testo;
           risposta.classList.remove("gp-msg--attesa");
+        } else if (ev.type === "revisione") {
+          risposta.classList.add("gp-msg--revisione");
+        } else if (ev.type === "replace") {
+          testo = ev.text || testo;
+          risposta.textContent = testo;
+          risposta.classList.remove("gp-msg--revisione");
         } else if (ev.type === "error") {
           throw new Error(ev.error || "Errore durante la risposta dell'Assistente.");
         }

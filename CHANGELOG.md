@@ -9,6 +9,15 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Assistente AI: controllo della risposta sulle fonti, date già confrontate, copiloti con il testo intero
+
+- Misura sul modello vero (`qwen2.5:14b-instruct`, 10/12/2026 sera, una esecuzione per colonna): sui 44 casi di prima le risposte corrette passano da 37 a 43 e quelle con invenzioni da 4 a 0; con i 6 casi nuovi sui copiloti 48 su 50. Restano una riga già eseguita saltata in un elenco e una classificazione discutibile di un copilota.
+- **Controllo sulle fonti** (`ai_assistant/verifica_risposta.py`, `OLLAMA_VERIFICA_RISPOSTA`, acceso): dopo la risposta il codice confronta pulsanti tra «», numeri, date e codici di documento con il contesto dato al modello (dati live, guide, documenti, domanda, conversazione, nomi dei moduli). Se qualcosa non c'è il modello riscrive una volta con l'elenco di ciò che va tolto; quello che resta è segnalato in fondo («Controllo automatico»). Vale in `chat_with_ollama` (chat e copiloti, questi ultimi solo sui codici di documento e senza nota) e nello streaming: eventi `revisione` e `replace`, indicatore «Controllo la risposta sulle fonti…» in `chat.html`, `guida-pagina.js` e relativi CSS. Audit: solo i conteggi `verifica_difetti`, `verifica_riscritta`, `verifica_residui`.
+- **Date** (`annota_date`, `OLLAMA_CHAT_ANNOTA_DATE`): accanto a ogni data del contesto live il codice scrive la distanza da oggi e la fascia («tra 10 giorni, entro un mese», «tra 95 giorni, oltre un mese», «2 giorni fa»): il 14b sbagliava il confronto anche con il numero di giorni davanti.
+- **Copiloti** (`build_ollama_messages`, `OLLAMA_COPILOTA_MAX_PROMPT_CHARS`, 12.000): il prompt dei copiloti non è più tagliato a 2.000 caratteri; con istruzioni e cataloghi davanti, il testo dell'utente in fondo spariva (triage anomalia e analisi incidente proponevano senza averlo letto: 4 su 6 → 5 su 6). Tolti i codici d'esempio che il modello poteva copiare: «MT CN 06 Rev.7 §4.2» (`services.py`, `ai_report.py`), «MT CN 12» (`sistema_gestione/ai_preparazione.py`).
+- `ai_eval --risposte`: usa lo stesso controllo della chat, nuovo tipo `copiloti` (triage ticket, triage anomalia, analisi incidente con dati sintetici), colonne «riscritte dal controllo» e «con avviso»; corretto il caso DPI del golden (due scadenze entro un mese invece di una).
+- Test `ai_assistant/tests_verifica_risposta.py`; `config/settings/test.py` tiene il controllo spento negli altri test. Guide: `ai_assistant/guida.py`, `core/guide_moduli/contenuti/ai_assistant.py`, `docs/moduli/ai_assistant.md`. Nessuna migrazione; `collectstatic` al deploy.
+
 ### Assistente AI: istruzioni comuni riviste e misura delle risposte su dati, documenti e domande senza dati
 
 - Misura sul modello vero (`qwen2.5:14b-instruct`, 10/12/2026, 44 casi sintetici): risposte corrette da 29 a 39. Guide 15 → 18 su 20, dati dei moduli 7 → 7 su 10 (8 su 10 nel giro successivo), documenti SGI 5 → 8 su 8, domande senza dati 2 → 6 su 6; risposte con frasi di circostanza da 9 a 0 sui 24 casi nuovi. Una esecuzione per colonna.
