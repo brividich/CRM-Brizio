@@ -1641,7 +1641,23 @@ class TrainingEmployeeRecord(models.Model):
     def is_annullato(self) -> bool:
         return self.annullato_il is not None
 
+    def _blocca_data_futura(self) -> None:
+        """Mai un completamento nel futuro (analisi 10/12/2026: 23 in prod, da import). Un record
+        già salvato con una data futura si può ancora salvare se la data non cambia (firma,
+        protocollo, annullamento): lo si corregge da «Integrità dati»."""
+        from .services.formazione_completamento import _data_di
+
+        dc = _data_di(self.data_completamento)
+        if dc is None or isinstance(dc, str) or dc <= timezone.localdate():
+            return
+        if self.pk and not self._state.adding:
+            prima = type(self).tutti.filter(pk=self.pk).values_list("data_completamento", flat=True).first()
+            if prima == dc:
+                return
+        raise ValueError(f"Data di completamento {dc:%d-%m-%Y} nel futuro: un corso si completa al più oggi.")
+
     def save(self, *args, **kwargs):
+        self._blocca_data_futura()
         if self.codice_verifica:
             from .services.attestato_verifica import firma
             self.firma_verifica = firma(self)

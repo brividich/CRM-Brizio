@@ -552,6 +552,7 @@ def import_courses_person(
         "completamenti_senza_fine": 0,
         "completamenti_alla_data_estrazione": 0,
         "completamenti_futuri_corretti": 0,
+        "completamenti_ultima_presenza": 0,
         "righe_senza_data": 0,
         "righe_collisione_codice": 0,
         "contatore_codici": "",
@@ -588,6 +589,8 @@ def import_courses_person(
 
     risolutore = _RisolutoreCorsi(mappa_codici)
     oggi = timezone.localdate()
+    from .formazione_completamento import edizione_lunga as _edizione_lunga
+    from .formazione_completamento import ultima_presenza as _ultima_presenza
     # Codici con cui un corso è nato in questa run da una riga che ne portava un altro.
     creati_in_questa_run: set[str] = set()
     # Corsi già segnalati per completamento con data diversa (un avviso per corso).
@@ -798,10 +801,21 @@ def import_courses_person(
             # Un'edizione lunga (es. annuale 01/01-31/12) superata già alla data di
             # estrazione si completa a quella data, non a una fine ancora futura.
             d_compl = d_fine
+            if d_compl is not None and d_inizio is not None and d_compl < d_inizio:
+                # Fine prima dell'inizio (anno sbagliato): l'edizione nasce di un giorno
+                # (_get_sessione) e il completamento la segue, non resta il giorno prima.
+                d_compl = d_inizio
             if ha_superato is True:
                 if d_compl is None:
                     d_compl = d_inizio
                     report["completamenti_senza_fine"] += 1
+                if sessione is not None and legacy_id and _edizione_lunga(sessione):
+                    # Edizione lunga (es. annuale 01/01-31/12): vale l'ultima presenza
+                    # registrata nel portale, non la fine dell'edizione (analisi 10/12/2026).
+                    up = _ultima_presenza(sessione.pk, legacy_id, oggi=oggi)
+                    if up is not None and (d_compl is None or up < d_compl):
+                        d_compl = up
+                        report["completamenti_ultima_presenza"] += 1
                 if d_compl > d_estrazione and d_inizio <= d_estrazione:
                     d_compl = d_estrazione
                     report["completamenti_alla_data_estrazione"] += 1

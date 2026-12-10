@@ -163,7 +163,7 @@ body.theme-dark .fint-perche tr.fint-sel td{ background:rgba(254,243,199,.08); }
 
     <section class="fmd-panel" id="futuri" style="padding:16px 20px;margin-bottom:14px;">
       <h2 style="font-size:16px;margin:0 0 4px;">Completamenti con data futura <span class="fmd-count">{{ futuri|length }}</span></h2>
-      <p class="fmd-muted" style="margin:0 0 10px;font-size:13px;">Un completamento non può essere nel futuro: di solito arriva da un import. «Porta alla data reale» usa la fine dell'edizione, se è già passata, e ricalcola la scadenza; per gli altri (edizione ancora da fare o nessuna edizione) «Annulla con motivo».</p>
+      <p class="fmd-muted" style="margin:0 0 10px;font-size:13px;">Un completamento non può essere nel futuro: di solito arriva da un import. «Porta alla data reale» usa l'ultima presenza della persona nel registro; senza presenze, la fine dell'edizione se è già passata e dura al massimo 31 giorni. Ricalcola la scadenza. Un'edizione lunga (es. annuale) senza presenze resta «sconosciuta»: la data si decide a mano; per gli altri (edizione ancora da fare o nessuna edizione) «Annulla con motivo».</p>
       <form method="post">
         {% csrf_token %}
         <div class="fmd-tablewrap" data-fm-table-skip="1"><table class="fmd-table">

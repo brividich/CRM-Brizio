@@ -560,6 +560,12 @@ def registra_formazione_pregressa(
     for it in items:
         corso_id = int(it["corso_id"])
         data = it["data"]
+        if isinstance(data, str):
+            from django.utils.dateparse import parse_date
+            data = parse_date(data)
+        if data is None or data > timezone.localdate():
+            # Mai un completamento nel futuro (analisi 10/12/2026).
+            continue
         if TrainingEmployeeRecord.objects.filter(
             legacy_anagrafica_id=legacy_id, corso_id=corso_id
         ).exists():

@@ -25,6 +25,7 @@ from ..models_formazione import (
     TrainingLessonAttendance,
     TrainingSession,
 )
+from .formazione_completamento import ultima_presenza
 
 logger = logging.getLogger(__name__)
 
@@ -424,7 +425,11 @@ def chiudi(sessione, user, esiti: dict[int, str], carta: dict[int, str] | None =
                     out.bloccati.append(f"#{e.legacy_anagrafica_id}: " + "; ".join(motivi))
                     continue
                 e.stato, e.idoneo = "COMPLETATO", True
-                e.data_completamento = e.data_completamento or data_c
+                # L'ultima presenza della persona, non la fine dell'edizione: in un'edizione
+                # annuale la fine (31/12) non dice quando ha fatto il corso (analisi 10/12/2026).
+                e.data_completamento = (e.data_completamento
+                                        or ultima_presenza(sessione.pk, e.legacy_anagrafica_id, oggi=oggi)
+                                        or data_c)
                 e.save(update_fields=["stato", "idoneo", "data_completamento", "updated_at"])
                 _crea_employee_record(e, user)
                 out.completati += 1

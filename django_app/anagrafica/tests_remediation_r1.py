@@ -40,9 +40,14 @@ class _Base(TestCase):
         TrainingSlide.objects.create(corso=self.corso, ordine=1, titolo="Intro", contenuto="Ciao")
 
     def record(self, lid=PID, completato=OGGI, scadenza=None, idoneo=True, **kw):
-        return TrainingEmployeeRecord.objects.create(corso=self.corso, legacy_anagrafica_id=lid,
-                                                     data_completamento=completato, data_scadenza=scadenza,
-                                                     idoneo=idoneo, **kw)
+        r = TrainingEmployeeRecord.objects.create(corso=self.corso, legacy_anagrafica_id=lid,
+                                                  data_completamento=min(completato, OGGI), data_scadenza=scadenza,
+                                                  idoneo=idoneo, **kw)
+        if completato > OGGI:
+            # Un completamento futuro non si salva più: lo si simula come dato storico di un import.
+            TrainingEmployeeRecord.objects.filter(pk=r.pk).update(data_completamento=completato)
+            r.refresh_from_db()
+        return r
 
     def assegna(self, lid=PID, giorni_fa=0, ciclo=1, stato="ASSEGNATO"):
         a = TrainingAssignment.objects.create(corso=self.corso, legacy_anagrafica_id=lid, stato=stato, ciclo=ciclo)

@@ -232,7 +232,8 @@ class FormazioneTest(_Base):
                                               data_completamento=OGGI - timedelta(days=400),
                                               data_scadenza=OGGI - timedelta(days=35))
         futuro = TrainingEmployeeRecord.objects.create(corso=corso, legacy_anagrafica_id=902, idoneo=True,
-                                                       data_completamento=OGGI + timedelta(days=900))
+                                                       data_completamento=OGGI - timedelta(days=1))
+        TrainingEmployeeRecord.objects.filter(pk=futuro.pk).update(data_completamento=OGGI + timedelta(days=900))
         scadenze.ricalcola_formazione()
         riga = TrainingDeadline.objects.get()
         self.assertEqual(riga.stato_scadenza, "SCADUTO")

@@ -555,32 +555,39 @@ def correggi(oggi: date | None = None) -> dict[str, int]:
 # ── Completamenti con data futura (analisi 26/11/2026: 40, tutti da import) ──
 
 def record_futuri(oggi: date | None = None) -> list:
-    """Completamenti datati dopo oggi, con la data proposta: la fine dell'edizione se è già passata."""
+    """Completamenti datati dopo oggi, con la data proposta: l'ultima presenza della persona; senza
+    presenze la fine dell'edizione, se è già passata e l'edizione è breve (vedi
+    :func:`formazione_completamento.data_reale_edizione`)."""
     from ..models_formazione import TrainingEmployeeRecord
+    from .formazione_completamento import data_reale_edizione
 
     oggi = oggi or timezone.localdate()
     out = []
     for r in (TrainingEmployeeRecord.objects.filter(data_completamento__gt=oggi)
               .select_related("corso", "sessione").order_by("data_completamento", "pk")):
         s = r.sessione
-        r.data_proposta = s.data_fine if s is not None and s.data_fine and s.data_fine <= oggi else None
+        r.data_proposta = data_reale_edizione(s, r.legacy_anagrafica_id, oggi=oggi)
         r.edizione_futura = bool(s is not None and s.data_inizio and s.data_inizio > oggi)
         out.append(r)
     return out
 
 
 def porta_alla_data_reale(record, user) -> bool:
-    """Data del completamento = fine dell'edizione (se già passata); scadenza ricalcolata con la
-    validità registrata. False se la data reale non si conosce."""
+    """Data del completamento = ultima presenza della persona; senza presenze la fine dell'edizione,
+    se è già passata e l'edizione è breve. Scadenza ricalcolata con la validità registrata. False
+    se la data reale non si conosce (es. edizione annuale senza presenze): va decisa a mano."""
     from ..models_formazione import TrainingDeadline, TrainingEmployeeRecord, aggiungi_mesi
+    from .formazione_completamento import data_reale_edizione
 
     oggi = timezone.localdate()
     s = record.sessione
-    if record.data_completamento <= oggi or s is None or not s.data_fine or s.data_fine > oggi:
+    if record.data_completamento <= oggi or s is None:
+        return False
+    nuova = data_reale_edizione(s, record.legacy_anagrafica_id, oggi=oggi)
+    if nuova is None:
         return False
     if s.is_approvata:
         raise EdizioneChiusa(motivo_blocco_edizione(s))
-    nuova = s.data_fine
     mesi = record.validity_months_snapshot
     campi = {"data_completamento": nuova}
     if mesi:

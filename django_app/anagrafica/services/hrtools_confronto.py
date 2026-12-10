@@ -79,10 +79,23 @@ def analizza(file, *, user=None, nome_file: str = ""):
     for sid, lid in TrainingEnrollment.objects.filter(sessione__corso_id__in=corso_ids).values_list(
             "sessione_id", "legacy_anagrafica_id"):
         iscr[(sid, lid)] += 1
+    # Corsi gemelli (pagina «Corsi doppi»): lo stesso corso col codice del gestionale e quello
+    # raggruppato. Un completamento già registrato sul gemello non va ricreato (analisi 10/12/2026:
+    # 1.423 completamenti doppi su corsi gemelli).
+    gemelli, codice_di = _gemelli()
     comp = defaultdict(list)
-    for pk, cid, lid, d, sid in TrainingEmployeeRecord.objects.filter(corso_id__in=corso_ids).values_list(
+    ids_comp = set(corso_ids) | {g for c in corso_ids for g in gemelli.get(c, ())}
+    for pk, cid, lid, d, sid in TrainingEmployeeRecord.objects.filter(corso_id__in=ids_comp).values_list(
             "pk", "corso_id", "legacy_anagrafica_id", "data_completamento", "sessione_id"):
         comp[(cid, lid)].append((d, sid, pk))
+
+    def sul_gemello(corso_pk, lid, anno):
+        """Il primo completamento della persona sul corso gemello nello stesso anno: (data, codice)."""
+        for gid in sorted(gemelli.get(corso_pk, ())):
+            for d, _sid, _pk in comp.get((gid, lid), []):
+                if d and anno and d.year == anno:
+                    return d, codice_di.get(gid, str(gid))
+        return None
 
     conf = HrtoolsConfronto.objects.create(caricato_da=user if getattr(user, "pk", None) else None,
                                            nome_file=nome_file[:255], data_estrazione=estrazione, righe_totali=len(righe))
@@ -112,7 +125,11 @@ def analizza(file, *, user=None, nome_file: str = ""):
             cs = comp.get((corso.pk, lid), [])
             stessa = [c for c in cs if c[0] == (fine or ini)]
             n_iscr = sum(iscr.get((s, lid), 0) for s in sids)
-            if not sids:
+            gem = sul_gemello(corso.pk, lid, (fine or ini).year) if sup and not cs else None
+            if gem is not None:
+                esito = "completamento già nel corso gemello"
+                nota = f"completamento del {gem[0]:%d/%m/%Y} nel corso {gem[1]}: decidi in «Corsi doppi»"
+            elif not sids:
                 esito = "edizione non nel portale"
                 if sup and (fine is None or estrazione is None or fine <= estrazione):
                     gruppo = R.AUTO_EDIZIONE
@@ -157,6 +174,22 @@ def analizza(file, *, user=None, nome_file: str = ""):
     conf.conteggi = {"esiti": dict(esiti.most_common()), "gruppi": dict(gruppi)}
     conf.save(update_fields=["conteggi"])
     return conf
+
+
+def _gemelli() -> tuple[dict, dict]:
+    """``({corso_id: {id gemelli}}, {corso_id: codice})`` dalle coppie della pagina «Corsi doppi»."""
+    from collections import defaultdict
+
+    gemelli, codice_di = defaultdict(set), {}
+    try:
+        from .formazione_accorpa import trova_coppie
+        for h, g in trova_coppie()[0]:
+            gemelli[h.pk].add(g.pk)
+            gemelli[g.pk].add(h.pk)
+            codice_di[h.pk], codice_di[g.pk] = h.codice, g.codice
+    except Exception:  # noqa: BLE001
+        logger.exception("Coppie di corsi doppi non lette: il confronto non guarda i corsi gemelli")
+    return gemelli, codice_di
 
 
 def prova(conf) -> dict:
