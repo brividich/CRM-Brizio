@@ -62,6 +62,7 @@
       <a class="fmd-data-link" href="#ad">Ricerca in Active Directory</a>
       <a class="fmd-data-link" href="#collegamento-automatico">Collegamento al primo accesso</a>
       <a class="fmd-data-link" href="#avviso-it">Avviso IT ai nuovi ingressi</a>
+      <a class="fmd-data-link" href="#niente-mail">Una persona non vuole mail</a>
       <a class="fmd-data-link" href="#dopo-il-deploy">Dopo l'aggiornamento</a>
       {% endif %}
     </nav>
@@ -395,6 +396,17 @@
       </ol>
       <p>A ogni nuovo dipendente l'IT riceve nominativo, reparto, mansione, data di ingresso, email di notifica, l'esito dell'account portale (account AD collegato, utente locale creato oppure nessun accesso: account da creare) e i link alla scheda e alla pratica onboarding. Non contiene codice fiscale né dati sanitari.</p>
       <div class="gpa-nota">Un canale lasciato vuoto non viene usato; senza nessuna configurazione non parte niente. Se un invio fallisce il dipendente viene creato lo stesso: l'esito dell'avviso resta nel registro attività.</div>
+    </section>
+
+    <section class="fmd-panel gpa-sec" id="niente-mail">
+      <h2><svg class="fmd-ico"><use href="#i-alarm"/></svg>Una persona non vuole ricevere mail</h2>
+      <ol>
+        <li>Apri la scheda della persona e premi <strong>✏ Modifica</strong> nella card «Anagrafica aziendale».</li>
+        <li>Scheda <strong>Mail</strong>: spunta <strong>Non inviare mail del portale</strong> e scrivi il <strong>Motivo</strong> (es. la data della richiesta).</li>
+        <li><strong>Salva</strong>. Nella scheda la riga «Mail del portale» diventa «Non inviate».</li>
+      </ol>
+      <p>Da quel momento nessuna mail del portale, da qualunque modulo (assenze, formazione, DPI, avvisi…), parte verso gli indirizzi della persona: email di notifica, email account, email aziendale e login dell'account. La scheda «Mail» li elenca. Se la mail era anche per altri, gli altri la ricevono.</p>
+      <div class="gpa-nota">Campanella e notifiche nel portale restano; parte solo il codice di accesso 2FA. Una casella usata come email di notifica anche da altre persone non viene fermata. Le mail fermate sono in Automazioni › «Mail inviate» con esito «Non inviata». Per riattivarle togli la spunta.</div>
     </section>
 
     <section class="fmd-panel gpa-sec" id="dopo-il-deploy">
