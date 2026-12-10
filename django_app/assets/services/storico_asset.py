@@ -29,6 +29,9 @@ CHUNK = 1000
 #: Campi dell'asset tracciati, con etichetta per la timeline.
 CAMPI_ASSET = {
     "name": "Nome",
+    "serial_number": "Seriale",
+    "manufacturer": "Produttore",
+    "model": "Modello",
     "acronimo": "Acronimo",
     "asset_category__label": "Categoria",
     "status": "Stato",
@@ -40,6 +43,9 @@ CAMPI_ASSET = {
     "switch_prefisso_porte": "Prefisso porte switch",
     "rack__codice": "Rack",
     "switch_membro": "Membro dello stack",
+    "it_details__os": "Sistema operativo",
+    "it_details__ram": "RAM",
+    "it_details__disco": "Disco",
 }
 #: Campi del punto rete (AssetEndpoint); il nome del campo storico e' ``endpoint.<campo>``.
 CAMPI_ENDPOINT = {

@@ -411,7 +411,10 @@ SCHEDULES: list[dict] = [
         "cron": "25 0 * * *",       # ogni notte alle 00:25
         "cron_precedenti": ["30 3 * * *"],  # orario di prima: riallineato al deploy
         "repeats": -1,
-        "kwargs": {},
+        # Senza, valgono i 120 s del cluster: con i 30 giorni dei giri riusciti (centinaia di migliaia di righe
+        # arretrate al primo giro, a lotti di 2.000 con le azioni collegate) il lavoro può essere interrotto a metà
+        # e segnato fallito. Ogni lotto è già salvato: un'interruzione non perde nulla, il resto va la notte dopo.
+        "kwargs": {"q_options": {"timeout": 1800}},
     },
     {
         # Pulizia notturna delle cartelle allegati anomalie orfane (id non più in

@@ -234,17 +234,72 @@ def _esito_log(log):
     return _ESITO_AZIONE.get(log.action, "")
 
 
-def decisioni_passate(alert, *, limite=8):
-    """Come hanno deciso le persone sugli alert dello stesso tipo (prima lo stesso soggetto) e le proposte scartate."""
+MAX_LOG_DECISIONI = 80
+MAX_ERRORI_DECISIONI = 4
+# Nel giro pianificato l'elenco è letto una volta per tipo di alert e condiviso: si leggono alcune righe in più,
+# perché quelle dell'alert in esame si tolgono dopo, in memoria.
+_MARGINE_CONDIVISO = 40
+
+
+def _log_decisioni(alert, since, memo):
+    """Chiusure e riaperture degli alert dello stesso tipo (sorgente + tipo di evento), le più recenti prima.
+
+    ``memo`` (dizionario del giro pianificato): la lettura dipende solo dal tipo di alert, quindi si fa una volta
+    per tipo e non una per alert. In produzione era la query con più CPU del database (misura del 10/12/2026:
+    circa 270 esecuzioni l'ora da 53 ms, una per alert aperto a ogni giro di 15 minuti).
+    Vive quanto un giro: al giro dopo si rilegge tutto.
+    """
+    tipo = alert.event.event_type if alert.event_id and alert.event else None
+    chiave = ("log", alert.source_id, tipo)
+    if memo is not None and chiave in memo:
+        return memo[chiave]
+    stesso_tipo = SecurityAlert.objects.filter(source_id=alert.source_id)
+    if memo is None:
+        stesso_tipo = stesso_tipo.exclude(pk=alert.pk)
+    if tipo is not None:
+        stesso_tipo = stesso_tipo.filter(event__event_type=tipo)
+    quante = MAX_LOG_DECISIONI + (_MARGINE_CONDIVISO if memo is not None else 0)
+    logs = list(SecurityAlertActionLog.objects.filter(alert__in=stesso_tipo, action__in=("close", "false_positive", "reopen"),
+                                                      created_at__gte=since)
+                .select_related("alert", "alert__event").order_by("-created_at")[:quante])
+    if memo is not None:
+        memo[chiave] = logs
+    return logs
+
+
+def _errori_decisioni(alert, schema, since, memo):
+    """Proposte dell'AI scartate, corrette o annullate per lo stesso tipo di alert (stessa regola di ``_log_decisioni``)."""
+    chiave = ("errori", schema)
+    if memo is not None and chiave in memo:
+        return memo[chiave]
+    errori = SecurityAlertProposta.objects.filter(schema=schema, stato__in=NEGATIVI, decisa_il__gte=since)
+    if memo is None:
+        errori = errori.exclude(alert=alert)
+    quante = MAX_ERRORI_DECISIONI + (_MARGINE_CONDIVISO if memo is not None else 0)
+    errori = list(errori.select_related("alert").order_by("-decisa_il")[:quante])
+    if memo is not None:
+        memo[chiave] = errori
+    return errori
+
+
+def _impronta_di(alert, memo):
+    if memo is None:
+        return _impronta(alert)
+    chiave = ("impronta", alert.pk)
+    if chiave not in memo:
+        memo[chiave] = _impronta(alert)
+    return memo[chiave]
+
+
+def decisioni_passate(alert, *, limite=8, memo=None):
+    """Come hanno deciso le persone sugli alert dello stesso tipo (prima lo stesso soggetto) e le proposte scartate.
+
+    ``memo``: dizionario condiviso fra gli alert dello stesso giro (vedi ``_log_decisioni``); senza, legge ogni volta.
+    """
     schema, _label = schema_di(alert)
-    impronta = _impronta(alert)
+    impronta = _impronta_di(alert, memo)
     since = timezone.now() - timedelta(days=GIORNI_DECISIONI)
-    stesso_tipo = SecurityAlert.objects.filter(source_id=alert.source_id).exclude(pk=alert.pk)
-    if alert.event_id and alert.event:
-        stesso_tipo = stesso_tipo.filter(event__event_type=alert.event.event_type)
-    logs = (SecurityAlertActionLog.objects.filter(alert__in=stesso_tipo, action__in=("close", "false_positive", "reopen"),
-                                                  created_at__gte=since)
-            .select_related("alert", "alert__event").order_by("-created_at")[:80])
+    logs = [log for log in _log_decisioni(alert, since, memo) if log.alert_id != alert.pk][:MAX_LOG_DECISIONI]
     stessa_impronta, altre = [], []
     for log in logs:
         if not is_persona(log.actor):
@@ -255,10 +310,9 @@ def decisioni_passate(alert, *, limite=8):
         else:
             esito = CLOSE_OUTCOMES.get(_esito_log(log)) or "Falso positivo"
             riga = f"{_quando(log.created_at)} · «{log.alert.title[:90]}» · chiuso come {esito} da {log.actor}" + (f": {reason}" if reason else "")
-        same = bool(impronta) and _impronta(log.alert) == impronta
+        same = bool(impronta) and _impronta_di(log.alert, memo) == impronta
         (stessa_impronta if same else altre).append(("[stesso soggetto] " if same else "") + riga)
-    errori = (SecurityAlertProposta.objects.filter(schema=schema, stato__in=NEGATIVI, decisa_il__gte=since)
-              .exclude(alert=alert).select_related("alert").order_by("-decisa_il")[:4])
+    errori = [p for p in _errori_decisioni(alert, schema, since, memo) if p.alert_id != alert.pk][:MAX_ERRORI_DECISIONI]
     righe_errori = []
     for p in errori:
         cosa = {SecurityAlertProposta.SCARTATA: "proposta scartata", SecurityAlertProposta.CORRETTA: f"chiuso invece come {p.esito_deciso_label}",
@@ -269,14 +323,14 @@ def decisioni_passate(alert, *, limite=8):
 
 # --- Domanda all'AI ----------------------------------------------------------------------------------
 
-def prove_e_impronta(alert):
+def prove_e_impronta(alert, memo=None):
     """(prove numerate, decisioni passate, hash) senza la scheda completa dell'alert.
 
     L'hash cambia solo se cambiano prove, decisioni o stato: il giro pianificato lo confronta con
     l'ultima proposta prima di costruire ``alert_context`` (precedenti a 6 mesi, eventi scartati, fatti
     collegati), che era la parte più costosa e veniva rifatta ogni 15 minuti per ogni alert aperto.
     """
-    decisioni = decisioni_passate(alert)
+    decisioni = decisioni_passate(alert, memo=memo)
     numerate = [f"P{i}: {testo}" for i, testo in enumerate(prove_alert(alert), 1)]
     impronta = hashlib.sha256(json.dumps([alert.pk, alert.status, numerate, decisioni], ensure_ascii=False).encode()).hexdigest()
     return numerate, decisioni, impronta
@@ -489,6 +543,7 @@ def _giro(*, limit, time_budget_seconds):
         return {"ok": False, "errore": motivo, "superate": superate}
     esito = {"superate": superate, "esaminati": 0, "proposte": 0, "chiusi_da_soli": 0, "scartate": 0}
     tempi, fermo = [], ""
+    memo = {}  # decisioni passate lette una volta per tipo di alert; vale solo per questo giro
     ultimi = {}
     for p in SecurityAlertProposta.objects.filter(alert__status__in=APERTI).order_by("creata_il"):
         ultimi[p.alert_id] = p  # la più recente per alert
@@ -496,7 +551,7 @@ def _giro(*, limit, time_budget_seconds):
         if esito["esaminati"] >= limit or fermo or time.monotonic() - started > time_budget_seconds:
             break
         schema, label = schema_di(alert)
-        base = prove_e_impronta(alert)
+        base = prove_e_impronta(alert, memo)
         contesto_hash = base[2]
         precedente = ultimi.get(alert.pk)
         if precedente is not None and precedente.contesto_hash == contesto_hash:

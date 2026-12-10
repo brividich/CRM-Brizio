@@ -42,3 +42,12 @@ class RetentionFlussiTests(TestCase):
         SiteConfig.set(KEY_RETENTION_DAYS, "20", "")
         set_flussi_retention_days(60)
         self.assertEqual(get_flussi_retention_days(), 20)
+
+    def test_pulizia_notturna_con_tempo_dedicato(self):
+        """Il primo giro con la finestra a 30 giorni cancella un arretrato grande: non bastano i 120 s del cluster."""
+        from .schedules import _schedule_defaults, spec_by_name
+
+        spec = spec_by_name("cleanup_run_logs")
+        self.assertGreaterEqual(spec["kwargs"]["q_options"]["timeout"], 900)
+        self.assertIn("q_options", _schedule_defaults(spec)["kwargs"])
+

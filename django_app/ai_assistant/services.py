@@ -22,7 +22,7 @@ from urllib.parse import urlsplit
 from django.conf import settings
 from django.core.cache import cache
 
-from . import glossario_rag, guide_portale, http_client, risorse_rag
+from . import glossario_rag, guide_portale, http_client, risorse_rag, verifica_risposta
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +38,8 @@ class OllamaChatResult:
     done: bool
     sources: tuple[str, ...] = ()
     rag_context_chars: int = 0
+    # Esito del controllo della risposta sulle fonti (solo conteggi): vedi correggi_risposta.
+    verifica: dict = field(default_factory=dict, compare=False)
 
 
 @dataclass(frozen=True)
@@ -2407,7 +2409,9 @@ _INTENTO_PORTALE_RE = re.compile(
     r"\b(come (faccio|posso|si fa|devo)|dove (clicco|trovo il pulsante|si trova il pulsante)|"
     r"quale pulsante|che pulsante|nel portale|nell'hub|in questa pagina|"
     r"come (apro|creo|inserisco|registro|carico|aggiungo|richiedo|chiedo|compilo|vedo|modifico|"
-    r"esporto|stampo|scarico|approvo|chiudo|confermo|prenoto|assegno))\b",
+    r"esporto|stampo|scarico|approvo|chiudo|confermo|prenoto|assegno)|"
+    # «come convoco…», «come iscrivo…», «come cerco…»: qualunque verbo in prima persona.
+    r"come (?!sono|stanno|hanno|vanno|quando|tanto|molto|solito|primo)\w{3,}[^aeiou\W]o)\b",
     re.IGNORECASE,
 )
 _FINESTRA_SELEZIONE = 40
@@ -2485,6 +2489,92 @@ def scegli_chunk(prompt: str, ranked: list[int], index: KnowledgeIndex, max_chun
             if len(scelti) >= max_chunks:
                 break
     return scelti
+
+
+# Domande «come faccio a…»: al modello vanno poche sezioni di guida, ma intere. Un pezzo da 900
+# caratteri di una sezione lunga lascia fuori metà dei passi, e il modello li inventa
+# (misura: ai_eval --risposte, etichette citate che non esistono nel contesto).
+_SEZIONI_INTERE_MAX_GUIDE = 3
+_SEZIONI_INTERE_MAX_ALTRO = 1
+_SEZIONE_INTERA_MAX_CHARS = 3200
+
+
+def sezioni_intere_attive(prompt: str) -> bool:
+    return bool(getattr(settings, "OLLAMA_RAG_SEZIONE_INTERA", True)) and intento_domanda(prompt) == "portale"
+
+
+# «Come inserisco / aggiungo / creo / registro / apro…»: nella guida il capitolo giusto può usare
+# un altro verbo («Registrare o modificare un record»). Fra i capitoli della guida trovata si
+# portano in testa quelli il cui titolo parla della stessa azione sullo stesso oggetto.
+_AZIONE_CREA_RE = re.compile(r"^(inser|aggiun|cre[aoi]|registr|nuov|caric|apr[oi]|aprir|compil)", re.IGNORECASE)
+# Nei titoli «registro» è quasi sempre il nome (il Registro Timbri), non il verbo.
+_AZIONE_TITOLO_RE = re.compile(r"^(inser|aggiun|cre[ai]|registra|nuov|caric|aprir|compil)", re.IGNORECASE)
+_PROMOZIONE_AZIONE_MIN = 3
+_PROMOZIONE_AZIONE_MAX = 2
+
+
+def _punti_titolo(titolo: str, azione: bool, oggetti: set[str]) -> int:
+    parole = _tokenize(titolo.split(" — ", 1)[-1])
+    punti = 2 if azione and any(_AZIONE_TITOLO_RE.match(t) for t in parole) else 0
+    return punti + len({t[:5] for t in parole if len(t) >= 4 and not _AZIONE_TITOLO_RE.match(t)} & oggetti)
+
+
+def _promuovi_sezione_azione(
+    prompt: str, selected: list[KnowledgeChunk], index: KnowledgeIndex
+) -> list[KnowledgeChunk]:
+    guide = [c for c in selected if _famiglia_fonte(c.source) == "guida"]
+    if not guide:
+        return selected
+    slug = guide_portale.slug_da_source(guide[0].source)
+    parole = _tokenize(prompt or "")
+    azione = any(_AZIONE_CREA_RE.match(t) for t in parole)
+    oggetti = {t[:5] for t in parole if len(t) >= 4 and not _AZIONE_CREA_RE.match(t)}
+    if not azione or not oggetti:
+        return selected
+    candidati: list[tuple[int, int, KnowledgeChunk]] = []
+    solo_azione: list[KnowledgeChunk] = []
+    viste: set[str] = set()
+    for posizione, chunk in enumerate(index.chunks):
+        if chunk.source in viste or guide_portale.slug_da_source(chunk.source) != slug:
+            continue
+        viste.add(chunk.source)
+        punti = _punti_titolo(chunk.title, azione, oggetti)
+        if punti >= _PROMOZIONE_AZIONE_MIN:
+            candidati.append((-punti, posizione, chunk))
+        elif punti == 2:
+            solo_azione.append(chunk)
+    promossi = [c for _, _, c in sorted(candidati)[:_PROMOZIONE_AZIONE_MAX]]
+    if not promossi and len(solo_azione) == 1:
+        # Un solo capitolo della guida parla di inserire/registrare: è quello.
+        promossi = solo_azione
+    if not promossi:
+        return selected
+    fonti = {c.source for c in promossi}
+    return promossi + [c for c in selected if c.source not in fonti]
+
+
+def _solo_il_necessario(selected: list[KnowledgeChunk]) -> list[KnowledgeChunk]:
+    guide = [c for c in selected if _famiglia_fonte(c.source) == "guida"][:_SEZIONI_INTERE_MAX_GUIDE]
+    if not guide:
+        return selected
+    altro = [c for c in selected if _famiglia_fonte(c.source) != "guida"][:_SEZIONI_INTERE_MAX_ALTRO]
+    return guide + altro
+
+
+def _sezione_intera(chunk: KnowledgeChunk) -> str:
+    """Il testo completo della sezione di guida da cui viene il chunk (il chunk stesso se non è una guida)."""
+    if not chunk.source.startswith(guide_portale.SOURCE_PREFIX):
+        return chunk.content
+    try:
+        sezione = guide_portale.sezioni()[int(chunk.source.rsplit("#", 1)[1])]
+    except (IndexError, ValueError):
+        return chunk.content
+    if sezione.slug != guide_portale.slug_da_source(chunk.source):
+        return chunk.content
+    testo = (sezione.testo or "").strip()
+    if len(testo) > _SEZIONE_INTERA_MAX_CHARS:
+        testo = testo[:_SEZIONE_INTERA_MAX_CHARS].rsplit("\n", 1)[0].rstrip()
+    return f"{chunk.title}\nGuida completa nel portale: {sezione.url}\n{testo}"
 
 
 _DATE_GUIDE_MEMO: dict[str, Any] = {"firma": None, "date": {}}
@@ -2574,13 +2664,17 @@ def build_knowledge_context(
     max_context_chars = int(getattr(settings, "OLLAMA_RAG_MAX_CONTEXT_CHARS", 5000) or 5000)
     selected = [index.chunks[i] for i in scegli_chunk(prompt, selected_indices, index, max_chunks)]
 
+    intere = sezioni_intere_attive(prompt)
+    if intere:
+        selected = _solo_il_necessario(_promuovi_sezione_azione(prompt, selected, index))
+
     blocks: list[str] = []
     sources: list[str] = []
     current_chars = 0
     for chunk in selected:
         data = _data_fonte(chunk.source)
         header = f"[fonte: {chunk.source} > {chunk.title}" + (f" · aggiornata il {data}]" if data else "]")
-        block = f"{header}\n{chunk.content}".strip()
+        block = f"{header}\n{_sezione_intera(chunk) if intere else chunk.content}".strip()
         remaining = max_context_chars - current_chars
         if remaining <= 0:
             break
@@ -2864,8 +2958,94 @@ _GROUNDING_RULES = (
     "non rispondere mai che non puoi vedere i dati. Se il conteggio è zero, dillo come risultato. "
     "4) Per spiegare COME si fa una cosa nel portale preferisci le fonti 'guida:' (guide d'uso dei "
     "moduli): riporta i nomi esatti di pagine e pulsanti e indica il link della guida completa. "
-    "5) Non ripetere la stessa spiegazione due volte nella stessa risposta."
+    "5) Non ripetere la stessa spiegazione due volte nella stessa risposta. "
+    "6) Niente esempi inventati, consigli generici o frasi di chiusura («spero di esserti stato utile», "
+    "«non esitare a chiedere»): la risposta finisce quando hai risposto. "
+    "7) Non nominare guide, report, pagine, moduli, documenti o persone che non compaiono nel contesto. "
+    "8) Non scrivere i nomi tecnici delle fonti (tool:..., guida:..., proc:...): le fonti le mostra il portale."
 )
+
+# Senza la data il modello non sa dire cosa scade «entro un mese» o cosa è «in ritardo».
+_GIORNI = ("lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica")
+
+
+def _riga_oggi() -> str:
+    from django.utils import timezone
+
+    oggi = timezone.localdate()
+    return f"Oggi è {_GIORNI[oggi.weekday()]} {oggi:%d/%m/%Y}."
+
+
+# Il modello piccolo sbaglia i conti sulle date («entro un mese», «in ritardo»): la distanza da oggi
+# la calcola il codice e la scrive accanto a ogni data del contesto live.
+_DATA_CONTESTO_RE = re.compile(r"(?<![\d/])(\d{2})/(\d{2})/(\d{4})(?![\d/])(?! \()")
+_DATE_ANNOTATE_MAX = 200
+
+
+def annota_date(testo: str) -> str:
+    """Accanto a ogni data gg/mm/aaaa del contesto live: «(oggi)», «(tra 10 giorni, entro un mese)», «(3 giorni fa)»."""
+    if not testo or not bool(getattr(settings, "OLLAMA_CHAT_ANNOTA_DATE", True)):
+        return testo
+    from django.utils import timezone
+
+    oggi = timezone.localdate()
+
+    def _nota(match: "re.Match[str]") -> str:
+        try:
+            giorno = _dt.date(int(match.group(3)), int(match.group(2)), int(match.group(1)))
+        except ValueError:
+            return match.group(0)
+        distanza = (giorno - oggi).days
+        if abs(distanza) > 366:
+            return match.group(0)
+        if distanza == 0:
+            nota = "oggi"
+        elif distanza == 1:
+            nota = "domani"
+        elif distanza == -1:
+            nota = "ieri"
+        elif distanza > 0:
+            # Anche il confronto lo fa il codice: il modello piccolo scrive «entro un mese» accanto a 95 giorni.
+            fascia = "entro una settimana" if distanza <= 7 else "entro un mese" if distanza <= 31 else "oltre un mese"
+            nota = f"tra {distanza} giorni, {fascia}"
+        else:
+            nota = f"{-distanza} giorni fa"
+        return f"{match.group(0)} ({nota})"
+
+    return _DATA_CONTESTO_RE.sub(_nota, testo, count=_DATE_ANNOTATE_MAX)
+
+
+# Chat senza dati live e senza documenti: il modello non deve riempire il vuoto.
+_ISTRUZIONE_SENZA_DATI = (
+    "PER QUESTA DOMANDA IL PORTALE NON HA FORNITO DATI NE' DOCUMENTI. "
+    "Se la domanda riguarda dati, persone, numeri, documenti o procedure dell'azienda: rispondi in due o tre "
+    "frasi che non hai questo dato e, solo se e' evidente dalla domanda, in quale modulo del portale cercarlo. "
+    "Non citare codici di documenti, non fare nomi, non descrivere procedure, non proporre elenchi di risorse. "
+    "Se invece e' una domanda generale (una definizione, un concetto, un calcolo), rispondi in breve con la "
+    "conoscenza generale, senza attribuirla a documenti aziendali."
+)
+
+
+# Domande «come faccio a…» con una guida nel contesto: il modello deve riportare i passi
+# della guida, non scrivere la procedura «tipica» di un portale qualsiasi.
+_ISTRUZIONE_PASSI = (
+    "ISTRUZIONE: l'utente chiede COME si fa una cosa nel portale. Rispondi SOLO con i passi scritti "
+    "nelle fonti 'guida:' qui sopra, nello stesso ordine. "
+    "Copia i nomi di pagine, pulsanti, campi e stati esattamente come sono scritti nella guida, tra «». "
+    "NON aggiungere passi, scelte, priorità, campi, esempi o consigli che non sono nel testo della guida. "
+    "Se la guida non descrive quello che l'utente chiede, scrivi «La guida non lo descrive» e indica "
+    "solo la guida da aprire. "
+    "Formato: al massimo 8 passi numerati, una frase breve per passo; poi una riga "
+    "«Guida completa: <link della guida>». Niente introduzione, niente esempio, niente saluti finali."
+)
+
+
+def prompt_passi_attivo(prompt: str, knowledge_context: str) -> bool:
+    return (
+        bool(getattr(settings, "OLLAMA_CHAT_PROMPT_PASSI", True))
+        and "[fonte: guida:" in (knowledge_context or "")
+        and intento_domanda(prompt) == "portale"
+    )
 
 
 def _clean_history(raw_history: Any, *, max_messages: int, max_chars: int) -> list[dict[str, str]]:
@@ -2893,7 +3073,9 @@ def build_ollama_messages(
     runtime_context: str = "",
     guide_context: str = "",
     user_preferences: dict[str, Any] | None = None,
+    chat: bool = False,
 ) -> list[dict[str, str]]:
+    """``chat``: la domanda viene dalla chat dell'assistente (non da un copilota che mette i dati nel prompt)."""
     max_prompt_chars = int(getattr(settings, "OLLAMA_CHAT_MAX_PROMPT_CHARS", 2000) or 2000)
     max_history_messages = int(getattr(settings, "OLLAMA_CHAT_MAX_HISTORY_MESSAGES", 6) or 6)
     max_system_chars = int(getattr(settings, "OLLAMA_CHAT_MAX_SYSTEM_PROMPT_CHARS", 800) or 800)
@@ -2901,7 +3083,14 @@ def build_ollama_messages(
         getattr(settings, "OLLAMA_CHAT_SYSTEM_PROMPT", ""),
         limit=max_system_chars,
     )
-    user_prompt = _clean_text(prompt, limit=max_prompt_chars)
+    # I copiloti mettono nel prompt istruzioni, cataloghi e il testo dell'utente (in fondo): col limite
+    # della chat quel testo veniva tagliato e il modello scriveva la proposta senza averlo letto.
+    limite_prompt = max_prompt_chars
+    if not chat:
+        limite_prompt = max(
+            max_prompt_chars, int(getattr(settings, "OLLAMA_COPILOTA_MAX_PROMPT_CHARS", 12000) or 12000)
+        )
+    user_prompt = _clean_text(prompt, limit=limite_prompt)
     if not user_prompt:
         raise OllamaChatError("Scrivi un messaggio prima di inviare.")
 
@@ -2909,7 +3098,9 @@ def build_ollama_messages(
     # Le regole di affidabilità stanno nello stesso messaggio del system prompt: restano
     # attive anche quando il prompt è sovrascritto da .env o troncato.
     system_content = f"{system_prompt}\n\n{_GROUNDING_RULES}" if system_prompt else _GROUNDING_RULES
-    messages.append({"role": "system", "content": system_content})
+    messages.append({"role": "system", "content": f"{system_content}\n\n{_riga_oggi()}"})
+    if chat and not (runtime_context or guide_context or knowledge_context):
+        messages.append({"role": "system", "content": _ISTRUZIONE_SENZA_DATI})
     preferences_prompt = _build_preferences_prompt(user_preferences)
     if preferences_prompt:
         messages.append({"role": "system", "content": preferences_prompt})
@@ -2921,13 +3112,21 @@ def build_ollama_messages(
                 "role": "system",
                 "content": (
                     "CONTESTO LIVE AUTORIZZATO DAL PORTALE:\n"
-                    f"{runtime_context}\n\n"
+                    f"{annota_date(runtime_context)}\n\n"
                     "ISTRUZIONE: questo contesto contiene dati reali del portale filtrati con i permessi "
                     "dell'utente. Usalo come fonte principale e definitiva per rispondere. "
-                    "Cita le fonti tool:* quando usi questi dati. "
                     "Se il contesto contiene una sezione RISPOSTA DIRETTA, riportala come risposta principale. "
-                    "Non aggiungere nominativi o dettagli non presenti nel contesto. "
-                    "Se il dato non e' qui, dillo esplicitamente senza inventare procedure, comandi o sezioni. "
+                    "Rispondi solo a cio' che e' chiesto. Se la domanda mette una condizione (sotto o sopra una "
+                    "soglia, entro una data, senza assegnatario, di un certo tipo), controlla le righe una per "
+                    "una e riporta solo quelle che la rispettano: un valore uguale alla soglia non e' «sotto» "
+                    "e per le date usa la distanza da oggi scritta tra parentesi accanto a ogni data: «entro una settimana», "
+                    "«entro un mese» e «oltre un mese» sono gia' calcolati, non rifare il conto. Senza una condizione esplicita riporta tutte le righe, "
+                    "anche quelle gia' eseguite o passate, con il loro stato. "
+                    "Il periodo scritto nel contesto (settimana, mese, date) e' gia' quello chiesto: non ricalcolarlo. "
+                    "Non aggiungere nominativi o dettagli non presenti nel contesto e non dedurre chi ha fatto "
+                    "una cosa se non e' scritto: l'assegnatario non e' chi ha chiuso. "
+                    "Se il dato chiesto non e' qui, scrivi «Il dato non e' tra quelli disponibili» senza "
+                    "inventare procedure, comandi o sezioni. "
                     "Per richieste predittive separa fatti osservati, ipotesi e raccomandazioni."
                 ),
             }
@@ -2945,6 +3144,11 @@ def build_ollama_messages(
                 ),
             }
         )
+    if knowledge_context and prompt_passi_attivo(user_prompt, knowledge_context):
+        messages.append(
+            {"role": "system", "content": f"GUIDE D'USO DEL PORTALE:\n{knowledge_context}\n\n{_ISTRUZIONE_PASSI}"}
+        )
+        knowledge_context = ""
     if knowledge_context:
         messages.append(
             {
@@ -2958,9 +3162,11 @@ def build_ollama_messages(
                     "REGOLA DI CITAZIONE DOCUMENTI SGI: se una fonte inizia con 'spec:' o 'proc:' "
                     "(specifiche tecniche e procedure del Sistema di Gestione), la risposta DEVE riportare "
                     "codice documento, revisione e sezione come compaiono nel titolo della fonte "
-                    "(es. «MT CN 06 Rev.7 §4.2»), senza mostrare l'handle tecnico 'spec:'/'proc:'. "
+                    "(codice, revisione, paragrafo), senza mostrare l'handle tecnico 'spec:'/'proc:'. "
                     "Se il contesto SGI non basta a rispondere, dichiaralo con "
-                    "«Non disponibile nei documenti indicizzati» invece di inventare codici, revisioni o sezioni."
+                    "«Non disponibile nei documenti indicizzati» invece di inventare codici, revisioni o sezioni, "
+                    "e fermati li': non suggerire altri documenti o persone a cui chiedere. "
+                    "Riporta numeri, tempi e moduli esattamente come sono scritti nel testo."
                 ),
             }
         )
@@ -3148,55 +3354,11 @@ class _SlotReleasingResponse:
                 pass
 
 
-def chat_with_ollama(
-    prompt: str,
-    history: Any = None,
-    *,
-    runtime_context: str = "",
-    user_preferences: dict[str, Any] | None = None,
-    timeout: int | None = None,
-    allow_specifiche: bool = False,
-    allow_procedure: bool = False,
-    allowed_guides: frozenset[str] | None = None,
-    allowed_risorse: frozenset[str] | None = None,
-    runtime_sources: tuple[str, ...] | list[str] | None = None,
-    page_hint: str = "",
-) -> OllamaChatResult:
-    base_url = str(getattr(settings, "OLLAMA_BASE_URL", "") or "").strip().rstrip("/")
-    provider = str(getattr(settings, "OLLAMA_API_PROVIDER", "ollama") or "ollama").strip().lower()
-    model = str(getattr(settings, "OLLAMA_CHAT_MODEL", "") or "").strip()
-    timeout = int(timeout) if timeout else int(getattr(settings, "OLLAMA_REQUEST_TIMEOUT_SECONDS", 60) or 60)
-    if not base_url:
-        raise OllamaChatError("OLLAMA_BASE_URL non configurato.")
-    if not model:
-        raise OllamaChatError("OLLAMA_CHAT_MODEL non configurato.")
-
-    # Con un contesto live di dati operativi il RAG generale resta fuori dal payload
-    # (i modelli small confondono le due fonti): passano solo le guide d'uso, e solo
-    # per le domande «come si fa». Vedi _knowledge_for_chat.
-    knowledge = _knowledge_for_chat(
-        prompt,
-        runtime_context=runtime_context,
-        runtime_sources=runtime_sources,
-        allow_specifiche=allow_specifiche,
-        allow_procedure=allow_procedure,
-        allowed_guides=allowed_guides,
-        allowed_risorse=allowed_risorse,
-        history=history,
-        page_hint=page_hint,
-    )
-    payload = {
-        "model": model,
-        "messages": build_ollama_messages(
-            prompt,
-            history,
-            knowledge_context=knowledge.knowledge_text,
-            runtime_context=runtime_context,
-            guide_context=knowledge.guide_text,
-            user_preferences=user_preferences,
-        ),
-        "stream": False,
-    }
+def _invia_ollama(
+    messaggi: list[dict[str, str]], *, base_url: str, provider: str, model: str, timeout: int
+) -> tuple[str, dict]:
+    """Una richiesta non in streaming al modello: testo della risposta e JSON grezzo."""
+    payload: dict[str, Any] = {"model": model, "messages": messaggi, "stream": False}
     _apply_ollama_tuning(payload, provider)
 
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
@@ -3261,12 +3423,189 @@ def chat_with_ollama(
     if not content:
         raise OllamaChatError("Ollama non ha restituito contenuto.")
 
+    return content, (data if isinstance(data, dict) else {})
+
+
+def verifica_attiva() -> bool:
+    return bool(getattr(settings, "OLLAMA_VERIFICA_RISPOSTA", True))
+
+
+def fonte_verifica(prompt: str, history: Any, runtime_context: str, knowledge: "ChatKnowledge") -> str:
+    """Tutto il testo che il modello ha ricevuto come fonte: domanda, conversazione, dati, guide, documenti."""
+    storia = ""
+    if isinstance(history, list):
+        storia = "\n".join(str(m.get("content") or "") for m in history if isinstance(m, dict))
+    return "\n".join(
+        (
+            prompt or "",
+            storia,
+            annota_date(runtime_context or ""),
+            knowledge.knowledge_text,
+            knowledge.guide_text,
+            _riga_oggi(),
+            _nomi_moduli(),
+        )
+    )
+
+
+def _nomi_moduli() -> str:
+    """I nomi veri dei moduli: se la risposta manda l'utente in un modulo, deve essere uno di questi."""
+    try:
+        return "\n".join(sorted({g.modulo for g in guide_portale.guide()}))
+    except Exception:  # noqa: BLE001 — il controllo non deve fermare la risposta
+        return ""
+
+
+def controlli_verifica(prompt: str, *, chat: bool, runtime_context: str, knowledge: "ChatKnowledge") -> dict[str, Any]:
+    """Opzioni di ``verifica_risposta.controlla`` secondo il tipo di risposta.
+
+    - Copiloti (``chat=False``): solo i codici documento; rispondono spesso in JSON e i dati sono nel prompt.
+    - Chat senza dati né documenti: codici, e le etichette presentate come modulo o pagina del portale
+      (la conoscenza generale è ammessa, un modulo che non esiste no).
+    - Domande «come faccio a…» con la guida: etichette e codici (i numeri dei passi non contano).
+    - Tutto il resto: etichette, numeri e codici.
+    """
+    if not chat:
+        return {"controlli": ("codici",), "solo_caporali": True}
+    if not (runtime_context or knowledge.knowledge_text or knowledge.guide_text):
+        return {"controlli": ("etichette", "codici"), "etichette_solo_portale": True}
+    if not runtime_context and prompt_passi_attivo(prompt, knowledge.knowledge_text):
+        return {"controlli": ("etichette", "codici")}
+    return {"controlli": ("etichette", "numeri", "codici")}
+
+
+def correggi_risposta(
+    content: str,
+    *,
+    messages: list[dict[str, str]],
+    fonte: str,
+    opzioni: dict[str, Any],
+    chat: bool,
+    invia,
+) -> tuple[str, dict]:
+    """Controlla la risposta sulle fonti; se contiene elementi non scritti la fa riscrivere una volta.
+
+    Si tiene la riscrittura solo se ha meno elementi non verificati. In chat quello che resta
+    viene segnalato in fondo alla risposta; ai copiloti la nota non si aggiunge (rispondono in JSON).
+    Ritorna il testo e i conteggi per l'audit (nessun contenuto).
+    """
+    info = {"controllata": False, "difetti": 0, "riscritta": False, "residui": 0}
+    if not content or not verifica_attiva():
+        return content, info
+    esito = verifica_risposta.controlla(content, fonte, **opzioni)
+    info.update(controllata=True, difetti=len(esito.difetti), residui=len(esito.difetti))
+    if not esito.difetti:
+        return content, info
+    if not http_client.scadenza_vicina():
+        try:
+            nuova = invia(
+                [
+                    *messages,
+                    {"role": "assistant", "content": content},
+                    {"role": "user", "content": verifica_risposta.istruzione_correzione(esito)},
+                ]
+            )
+        except OllamaChatError:
+            nuova = ""
+        if nuova:
+            riesame = verifica_risposta.controlla(nuova, fonte, **opzioni)
+            if len(riesame.difetti) < len(esito.difetti):
+                content, esito = nuova, riesame
+                info.update(riscritta=True, residui=len(esito.difetti))
+    if esito.difetti and chat:
+        content += verifica_risposta.nota_residui(esito)
+    return content, info
+
+
+def difetti_risposta_stream(testo: str, meta: dict[str, Any]) -> int:
+    """Quanti elementi della risposta in streaming non sono nelle fonti (0 = niente da correggere)."""
+    if not testo or not verifica_attiva() or not meta.get("messages"):
+        return 0
+    opzioni = meta.get("controlli") or {"controlli": ("codici",)}
+    return len(verifica_risposta.controlla(testo, meta.get("fonte") or "", **opzioni).difetti)
+
+
+def correggi_risposta_stream(testo: str, meta: dict[str, Any]) -> tuple[str, dict]:
+    """La stessa correzione di ``chat_with_ollama`` per la risposta già trasmessa in streaming."""
+    base_url, provider, model, timeout = _resolve_ollama_target()
+    return correggi_risposta(
+        testo,
+        messages=list(meta.get("messages") or ()),
+        fonte=meta.get("fonte") or "",
+        opzioni=meta.get("controlli") or {"controlli": ("codici",)},
+        chat=True,
+        invia=lambda messaggi: _invia_ollama(
+            messaggi, base_url=base_url, provider=provider, model=meta.get("model") or model, timeout=timeout
+        )[0],
+    )
+
+
+def chat_with_ollama(
+    prompt: str,
+    history: Any = None,
+    *,
+    runtime_context: str = "",
+    user_preferences: dict[str, Any] | None = None,
+    timeout: int | None = None,
+    allow_specifiche: bool = False,
+    allow_procedure: bool = False,
+    allowed_guides: frozenset[str] | None = None,
+    allowed_risorse: frozenset[str] | None = None,
+    runtime_sources: tuple[str, ...] | list[str] | None = None,
+    page_hint: str = "",
+    chat: bool = False,
+) -> OllamaChatResult:
+    base_url = str(getattr(settings, "OLLAMA_BASE_URL", "") or "").strip().rstrip("/")
+    provider = str(getattr(settings, "OLLAMA_API_PROVIDER", "ollama") or "ollama").strip().lower()
+    model = str(getattr(settings, "OLLAMA_CHAT_MODEL", "") or "").strip()
+    timeout = int(timeout) if timeout else int(getattr(settings, "OLLAMA_REQUEST_TIMEOUT_SECONDS", 60) or 60)
+    if not base_url:
+        raise OllamaChatError("OLLAMA_BASE_URL non configurato.")
+    if not model:
+        raise OllamaChatError("OLLAMA_CHAT_MODEL non configurato.")
+
+    # Con un contesto live di dati operativi il RAG generale resta fuori dal payload
+    # (i modelli small confondono le due fonti): passano solo le guide d'uso, e solo
+    # per le domande «come si fa». Vedi _knowledge_for_chat.
+    knowledge = _knowledge_for_chat(
+        prompt,
+        runtime_context=runtime_context,
+        runtime_sources=runtime_sources,
+        allow_specifiche=allow_specifiche,
+        allow_procedure=allow_procedure,
+        allowed_guides=allowed_guides,
+        allowed_risorse=allowed_risorse,
+        history=history,
+        page_hint=page_hint,
+    )
+    messages = build_ollama_messages(
+        prompt,
+        history,
+        knowledge_context=knowledge.knowledge_text,
+        runtime_context=runtime_context,
+        guide_context=knowledge.guide_text,
+        user_preferences=user_preferences,
+        chat=chat,
+    )
+    content, data = _invia_ollama(messages, base_url=base_url, provider=provider, model=model, timeout=timeout)
+    content, verifica = correggi_risposta(
+        content,
+        messages=messages,
+        fonte=fonte_verifica(prompt, history, runtime_context, knowledge),
+        opzioni=controlli_verifica(prompt, chat=chat, runtime_context=runtime_context, knowledge=knowledge),
+        chat=chat,
+        invia=lambda messaggi: _invia_ollama(
+            messaggi, base_url=base_url, provider=provider, model=model, timeout=timeout
+        )[0],
+    )
+
     return OllamaChatResult(
         content=content,
         model=str(data.get("model") or model) if isinstance(data, dict) else model,
         done=bool(data.get("done", True)) if isinstance(data, dict) else True,
         sources=knowledge.sources,
         rag_context_chars=knowledge.chars,
+        verifica=verifica,
     )
 
 
@@ -3415,18 +3754,16 @@ def open_ollama_stream(
         history=history,
         page_hint=page_hint,
     )
-    payload: dict[str, Any] = {
-        "model": model,
-        "messages": build_ollama_messages(
-            prompt,
-            history,
-            knowledge_context=knowledge.knowledge_text,
-            runtime_context=runtime_context,
-            guide_context=knowledge.guide_text,
-            user_preferences=user_preferences,
-        ),
-        "stream": True,
-    }
+    messages = build_ollama_messages(
+        prompt,
+        history,
+        knowledge_context=knowledge.knowledge_text,
+        runtime_context=runtime_context,
+        guide_context=knowledge.guide_text,
+        user_preferences=user_preferences,
+        chat=True,
+    )
+    payload: dict[str, Any] = {"model": model, "messages": messages, "stream": True}
     _apply_ollama_tuning(payload, provider)
 
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
@@ -3475,6 +3812,10 @@ def open_ollama_stream(
         "provider": provider,
         "sources": knowledge.sources,
         "rag_context_chars": knowledge.chars,
+        # Per il controllo della risposta a fine stream (vedi correggi_risposta_stream).
+        "messages": messages,
+        "fonte": fonte_verifica(prompt, history, runtime_context, knowledge),
+        "controlli": controlli_verifica(prompt, chat=True, runtime_context=runtime_context, knowledge=knowledge),
     }
     return response, meta
 

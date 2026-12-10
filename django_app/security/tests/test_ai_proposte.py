@@ -241,6 +241,37 @@ class ScartiEBudgetTests(_Base):
         ask.assert_not_called()
         self.assertEqual(out["esaminati"], 0)
 
+    def test_decisioni_passate_lette_una_volta_per_tipo_nel_giro(self):
+        """Giro pianificato: le decisioni delle persone si leggono una volta per tipo di alert, non una per alert."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        close_alert(self.alert(job="JOB-A"), actor="soc_demo", reason="Rientrato dopo il riavvio del NAS", outcome="resolved")
+        riaperto = self.alert(job="JOB-B")
+        close_alert(riaperto, actor="soc_demo", reason="Chiuso per errore", outcome="resolved")
+        reopen_alert(riaperto, actor="soc_demo", reason="Si ripete ancora")
+        aperti = [riaperto] + [self.alert(job=f"JOB-{n}") for n in ("C", "D", "E")]
+
+        def letture_log(ctx):
+            return [q["sql"] for q in ctx.captured_queries
+                    if "security_securityalertactionlog" in q["sql"] and "reopen" in str(q.get("params") or q["sql"])
+                    or ("security_securityalertactionlog" in q["sql"] and "ORDER BY" in q["sql"] and "JOIN" in q["sql"])]
+
+        with CaptureQueriesContext(connection) as una_per_alert:
+            attese = [ai_proposte.decisioni_passate(a) for a in aperti]
+        memo = {}
+        with CaptureQueriesContext(connection) as condivise:
+            ottenute = [ai_proposte.decisioni_passate(a, memo=memo) for a in aperti]
+        # Stesso testo per l'AI (quindi stesso hash del contesto: nessuna proposta rifatta), meno letture.
+        self.assertEqual(ottenute, attese)
+        self.assertTrue(any("Rientrato dopo il riavvio del NAS" in riga for riga in ottenute[1]), ottenute[1])
+        # L'alert riaperto non vede le proprie decisioni, gli altri sì.
+        self.assertFalse(any("Si ripete ancora" in riga for riga in ottenute[0]), ottenute[0])
+        self.assertTrue(any("Si ripete ancora" in riga for riga in ottenute[2]), ottenute[2])
+        self.assertEqual(len(letture_log(una_per_alert)), len(aperti))
+        self.assertEqual(len(letture_log(condivise)), 1)
+        self.assertLess(len(condivise.captured_queries), len(una_per_alert.captured_queries))
+
     def test_errore_di_collegamento_non_salvato(self):
         self.alert()
         errore = {"ok": False, "data": None, "error": "Ollama non raggiungibile: rete giù", "model": "m", "ms": 1}

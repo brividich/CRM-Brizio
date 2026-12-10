@@ -30,6 +30,7 @@ body.theme-dark .ag-perm.si{color:#86efac;background:rgba(22,163,74,.18)}body.th
     <a href="#acronimo">Acronimo dell'asset</a>
     <a href="#famiglia-categoria">Famiglia tecnica della categoria</a>
     <a href="#da-sistemare">Da sistemare</a>
+    <a href="#dalle-fonti">Dalle fonti</a>
     <a href="#riordina-categorie">Riordina categorie</a>
     <a href="#uniforma-nomi">Uniforma nomi</a>
     <a href="#aggiorna-da-excel">Aggiorna da Excel</a>
@@ -119,6 +120,23 @@ body.theme-dark .ag-perm.si{color:#86efac;background:rgba(22,163,74,.18)}body.th
         <li><strong>Possibili doppioni</strong>: stesso nome (senza badare a maiuscole e spazi), stesso seriale o stesso acronimo. È un sospetto: decidi tu aprendo le schede.</li>
       </ul>
       <p>La tabella mostra le prime 200 righe.</p>
+    </section>
+
+    <section class="ag-sec" id="dalle-fonti">
+      <h2>Dalle fonti</h2>
+      <p>Menu <strong>Dalle fonti</strong> (anche la scheda <span class="ag-btn">Dalle fonti</span> accanto a «Da sistemare»; la vede chi può modificare gli asset). Intune, WatchGuard, Active Directory e il monitoraggio SNMP vedono i dispositivi di continuo: dopo ogni loro lettura il portale confronta quello che dicono con l'asset collegato e propone le differenze.</p>
+      <ul>
+        <li><strong>Nome</strong>: Intune o WatchGuard vedono il PC collegato all'asset con un altro nome. Un nome d'asset con note che contiene il nome del PC (es. «PC01 (magazzino)») va bene così.</li>
+        <li><strong>Seriale, Produttore, Modello</strong>: il dispositivo Intune collegato dice altro (o il dispositivo SNMP per stampanti e apparati). Un seriale diverso con una sostituzione da decidere si decide nella scheda del PC del SOC.</li>
+        <li><strong>Assegnatario</strong>: l'utente principale di Intune, abbinato a una persona dal Registro identità.</li>
+        <li><strong>Stato</strong>: «In uso» che nessuna fonte vede da 60 giorni → «In magazzino»; tolto da Intune e non visto da nessuno → «Dismesso»; «In magazzino» o «In riparazione» acceso negli ultimi 3 giorni → «In uso». Non vale per gli asset «fuori rete per scelta».</li>
+        <li><strong>Sistema operativo, RAM, Disco</strong> (dettagli IT dell'asset): Intune dice un'altra versione principale di Windows (10, 11, Server; senza Intune lo dice l'agente WatchGuard), o una RAM diversa di oltre il 10% o un disco di oltre il 15% (Intune conta in GiB: 476 GB è un disco da 512).</li>
+        <li><strong>IP</strong>: l'agente WatchGuard vede il PC, negli ultimi 3 giorni, con un IP di una sottorete dove ci sono già punti rete registrati (gli IP di casa restano fuori) e diverso da quello dell'unico punto rete con IP. Un asset senza IP lo riceve da solo.</li>
+        <li><strong>MAC</strong>: la scheda Ethernet di Intune sull'unico punto rete dell'asset; se il MAC è vuoto si scrive da solo.</li>
+        <li><strong>PC da registrare</strong>: attivo in Intune, o con l'agente WatchGuard, senza un asset (né collegato, né con lo stesso nome o seriale). La conferma crea l'asset già compilato e lo collega; la può dare solo l'amministratore degli asset.</li>
+      </ul>
+      <p>Il registro non cambia finché non premi <span class="ag-btn">Conferma selezionate</span> (o <span class="ag-btn">Conferma</span> nel riquadro <strong>Le fonti dicono</strong> della scheda asset). <span class="ag-btn">Scarta</span> non ripropone la stessa differenza; quando le fonti smettono di dirla la proposta esce da sola. I casi certi, cioè un valore che va in un campo vuoto (la persona di Intune su un asset senza assegnatario, un dato SNMP mancante), si applicano da soli: li trovi in <span class="ag-btn">Applicate da sole</span> e nello storico dell'asset. Il nome di un PC rinominato con lo stesso seriale lo cambia già il SOC da solo.</p>
+      <p><strong>Regole imparate</strong> (in fondo alla pagina): <span class="ag-btn">Scarta e non chiedere più</span> (o <span class="ag-btn">Non chiedere più</span> nella scheda asset) scarta e non propone più quel campo per quell'asset, da nessuna fonte. L'amministratore degli asset può dire <span class="ag-btn">Applica sempre</span> un campo da una fonte (es. RAM da Intune): le proposte aperte si applicano subito e le nuove da sole, con la riga nello storico. Dopo 5 conferme dello stesso campo dalla stessa fonte in 90 giorni, senza scarti, la pagina lo suggerisce. «PC da registrare» e «Stato» restano sempre da confermare. <span class="ag-btn">Togli</span> cancella la regola: le differenze tornano da decidere.</p>
     </section>
 
     <section class="ag-sec" id="riordina-categorie">

@@ -17,6 +17,8 @@ Tre responsabilità, tutte qui perché viste, comando e test leggano le stesse r
 from __future__ import annotations
 
 import logging
+import re
+from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -206,8 +208,11 @@ def registra_verifica_nc(sessione, user, esito: str, note: str = "") -> None:
 
 # ── 3. Annullamento motivato ────────────────────────────────────────────────
 
-def annulla_record(record, user, motivo: str) -> dict:
+def annulla_record(record, user, motivo: str, *, non_era_presente: bool = False) -> dict:
     """Annulla un completamento senza cancellarlo.
+
+    Con ``non_era_presente`` (corso finito sulla persona sbagliata) l'iscrizione diventa «Ritirato»
+    e l'edizione resta chiusa: per gli altri partecipanti non cambia niente.
 
     - il record esce da requisiti, scadenze, libretto ed export;
     - l'iscrizione collegata torna «In corso» e si stacca, così il corso si
@@ -253,11 +258,12 @@ def annulla_record(record, user, motivo: str) -> dict:
         record.save(update_fields=["annullato_il", "annullato_da", "annullato_da_nome",
                                    "annullato_motivo", "enrollment"])
         if enrollment is not None and enrollment.stato == "COMPLETATO":
-            enrollment.stato = "IN_CORSO"
+            enrollment.stato = "RITIRATO" if non_era_presente else "IN_CORSO"
             enrollment.save(update_fields=["stato", "updated_at"])
 
         sessione = record.sessione if record.sessione_id else None
-        if sessione is not None and sessione.stato == "COMPLETATA" and not sessione.is_approvata:
+        if (sessione is not None and sessione.stato == "COMPLETATA" and not sessione.is_approvata
+                and not non_era_presente):
             riapri_edizione(sessione, user, motivo)
             riepilogo["edizione_riaperta"] = sessione.codice_sessione
 
@@ -885,3 +891,469 @@ def conferma_prima_assunzione(ids, user, nota: str = "") -> int:
             note=((r.note + "\n") if r.note else "") + riga)
         n += 1
     return n
+
+
+# ── Completamenti fuori dal periodo di lavoro: dopo la cessazione, annullamento in blocco ────
+
+TIPO_FOTO_FUORI = "COMPLETAMENTI_FUORI_RAPPORTO"
+
+
+def cessazioni(ids=None) -> dict[int, date]:
+    """``legacy_anagrafica_id`` → data di cessazione, solo per chi è già cessato."""
+    from ..models import DipendenteAnagraficaAziendale
+
+    qs = DipendenteAnagraficaAziendale.objects.filter(data_cessazione__isnull=False,
+                                                      data_cessazione__lte=timezone.localdate())
+    if ids is not None:
+        qs = qs.filter(legacy_anagrafica_id__in=[int(x) for x in ids])
+    return {int(lid): d for lid, d in qs.values_list("legacy_anagrafica_id", "data_cessazione") if lid}
+
+
+def record_dopo_cessazione() -> list[dict]:
+    """Completamenti validi con la data dopo la cessazione della persona, raggruppati per persona
+    (le persone con più righe in cima). Esclusi quelli già confermati «va bene così»."""
+    from ..models_formazione import TrainingEmployeeRecord
+
+    fine = cessazioni()
+    if not fine:
+        return []
+    persone: dict[int, dict] = {}
+    for r in (TrainingEmployeeRecord.objects.filter(legacy_anagrafica_id__in=list(fine),
+                                                    prima_assunzione_ok_il__isnull=True)
+              .select_related("corso", "sessione").order_by("data_completamento", "pk")):
+        d = fine[r.legacy_anagrafica_id]
+        if not r.data_completamento or r.data_completamento <= d:
+            continue
+        gg = (r.data_completamento - d).days
+        r.dopo_testo = (f"{gg // 365} ann{'o' if gg // 365 == 1 else 'i'}" if gg >= 365 else
+                        f"{gg // 30} mes{'e' if gg // 30 == 1 else 'i'}" if gg >= 60 else
+                        f"{gg} giorn{'o' if gg == 1 else 'i'}")
+        g = persone.setdefault(r.legacy_anagrafica_id, {"legacy_id": r.legacy_anagrafica_id, "cessazione": d,
+                                                        "righe": []})
+        g["righe"].append(r)
+    out = sorted(persone.values(), key=lambda g: (-len(g["righe"]), g["legacy_id"]))
+    for g in out:
+        g["n"] = len(g["righe"])
+    return out
+
+
+def perche_fuori_rapporto(r, ingresso: dict, fine: dict) -> str:
+    """Perché il completamento è fuori dal periodo di lavoro della persona; vuoto se è dentro."""
+    lid, d = r.legacy_anagrafica_id, r.data_completamento
+    if not d:
+        return ""
+    if lid in ingresso and d < ingresso[lid]:
+        return f"prima dell'ingresso in azienda ({ingresso[lid]:%d/%m/%Y})"
+    if lid in fine and d > fine[lid]:
+        return f"dopo la cessazione ({fine[lid]:%d/%m/%Y})"
+    return ""
+
+
+def _blocco_annullamento(r) -> str:
+    if r.is_annullato:
+        return "già annullato"
+    if r.numero_protocollo:
+        return "attestato già emesso: annullalo dalla scheda del completamento"
+    if r.sessione_id and r.sessione.is_approvata:
+        return motivo_blocco_edizione(r.sessione)
+    return ""
+
+
+def _righe_per_la_foto(records) -> list:
+    """Tutto quello che l'annullamento può toccare: completamenti, iscrizioni, qualifiche che li
+    hanno come prova, assegnazioni del corso, e-learning e valutazioni di efficacia da compilare."""
+    from ..models import DipendenteQualifica
+    from ..models_formazione import (
+        TrainingAssignment,
+        TrainingEfficacia,
+        TrainingElearningEnrollment,
+        TrainingEnrollment,
+    )
+
+    ids = [r.pk for r in records]
+    righe = list(records)
+    righe += list(TrainingEnrollment.objects.filter(pk__in=[r.enrollment_id for r in records if r.enrollment_id]))
+    righe += list(DipendenteQualifica.objects.filter(record_formazione_id__in=ids))
+    righe += list(TrainingElearningEnrollment.objects.filter(record_completamento_id__in=ids))
+    righe += list(TrainingEfficacia.objects.filter(record_id__in=ids, valutata_il__isnull=True))
+    for lid, cid in sorted({(r.legacy_anagrafica_id, r.corso_id) for r in records if r.corso_id}):
+        ultima = (TrainingAssignment.objects.filter(corso_id=cid, legacy_anagrafica_id=lid)
+                  .order_by("-ciclo", "-pk").first())
+        if ultima is not None:
+            righe.append(ultima)
+    return righe
+
+
+def annulla_fuori_rapporto(records, user, motivo: str = "", *, commit: bool) -> dict:
+    """Annulla in blocco i completamenti datati prima dell'ingresso in azienda o dopo la cessazione:
+    la persona non poteva esserci. Prova a secco (``commit=False``) ed esecuzione con lo stesso
+    codice; prima di scrivere salva una foto ripristinabile (``TIPO_FOTO_FUORI``, un giro per lancio).
+
+    L'iscrizione diventa «Ritirato» e l'edizione resta chiusa. Non si toccano: chi è dentro il
+    periodo di lavoro, gli attestati già emessi, le edizioni approvate."""
+    records = list(records)
+    lids = {r.legacy_anagrafica_id for r in records}
+    ingresso, fine = date_ingresso(lids), cessazioni(lids)
+    da_fare, saltati = [], []
+    for r in records:
+        blocco = _blocco_annullamento(r)
+        perche = perche_fuori_rapporto(r, ingresso, fine)
+        if not blocco and not perche:
+            blocco = "la data è dentro il periodo di lavoro della persona"
+        if blocco:
+            saltati.append((r.pk, blocco))
+        else:
+            da_fare.append((r, perche))
+    esito = {"da_annullare": len(da_fare), "annullati": 0, "saltati": saltati, "foto": None,
+             "persone": len({r.legacy_anagrafica_id for r, _ in da_fare}),
+             "prima": sum(1 for _, m in da_fare if m.startswith("prima")),
+             "dopo": sum(1 for _, m in da_fare if m.startswith("dopo"))}
+    if not commit or not da_fare:
+        return esito
+    motivo = (motivo or "").strip()
+    if not motivo:
+        raise ValueError("Indica il motivo dell'annullamento.")
+    from . import formazione_foto as ff
+
+    with transaction.atomic():
+        soli = [r for r, _ in da_fare]
+        foto = ff.crea_foto(TIPO_FOTO_FUORI, _righe_per_la_foto(soli), user=user, giro=ff.nuovo_giro(),
+                            etichetta=f"Annullati fuori dal periodo di lavoro: {len(soli)} completamenti",
+                            persone=[r.legacy_anagrafica_id for r in soli])
+        for r, perche in da_fare:
+            annulla_record(r, user, f"{motivo} (data {perche})"[:300], non_era_presente=True)
+    esito["annullati"], esito["foto"] = len(da_fare), foto.pk
+    return esito
+
+
+# ── Corsi copiati da un'altra persona (import su una scheda doppia, poi passata a un'altra persona) ──
+
+TIPO_FOTO_COPIE = "COMPLETAMENTI_COPIA_PERSONA"
+# Quante copie devono essere fuori dal periodo di lavoro perché la persona entri nell'elenco:
+# sotto questa soglia sono normali compagni di corso (misura su produzione del 10/12/2026).
+SOGLIA_COPIE_FUORI = 5
+BLOCCO_ATTESTATO = "attestato già emesso: si annulla solo con la spunta «Anche con attestato già emesso»"
+
+
+def codice_edizione_hr(codice_sessione: str) -> str:
+    """«26043-20260807» → «26043»: il codice del corso in HR TOOLS."""
+    return re.sub(r"-\d{8}(-\d+)?$", "", (codice_sessione or "").strip())
+
+
+def hr_presenti():
+    """``(insieme di (persona, codice corso HR), confronto)`` dall'ultimo «Confronto HR TOOLS» che li
+    ha salvati; ``(None, None)`` se non ce n'è uno."""
+    from ..models_formazione import HrtoolsConfronto
+
+    for conf in HrtoolsConfronto.objects.order_by("-pk")[:5]:
+        righe = (conf.conteggi or {}).get("presenti")
+        if righe is None:
+            continue
+        coppie = set()
+        for x in righe:
+            lid, _, cod = str(x).partition("|")
+            if lid.isdigit():
+                coppie.add((int(lid), cod))
+        return coppie, conf
+    return None, None
+
+
+def record_copie_altra_persona(presenti=None, confronto=None) -> list[dict]:
+    """Completamenti che sono la copia di quelli di un'altra persona, un gruppo per coppia.
+
+    Una riga di X è «copia» di Y quando Y ha lo stesso corso, nella stessa edizione, con la stessa
+    data, registrato in un'importazione successiva, e nell'importazione di X Y in quell'edizione non
+    c'era. Tra tutte le persone che hanno copie di Y conta solo quella che ne ha di più, e solo se
+    almeno ``SOGLIA_COPIE_FUORI`` cadono fuori dal suo periodo di lavoro: così restano fuori i
+    compagni di corso.
+
+    Per le coppie trovate entrano anche le righe di X in un'edizione dove Y non c'è, quando Y ha
+    un completamento successivo con lo stesso codice di edizione HR e la stessa data (l'edizione
+    gemella creata dall'importazione dopo): queste non si annullano, passano a Y con iscrizione e
+    presenze (``copia_azione`` = ``"sposta"``), così non si perde il registro.
+
+    Ogni riga porta ``copia_azione``, ``copia_perche`` e ``copia_blocco`` (vuoto = certa):
+    - fuori dal periodo di lavoro: certa;
+    - dentro il periodo di lavoro: certa solo se l'ultimo «Confronto HR TOOLS» non ha la persona in
+      quel corso; senza confronto resta da verificare;
+    - se HR TOOLS ha la persona in quel corso la riga resta (la persona l'ha fatto davvero);
+    - con l'attestato già emesso serve la spunta esplicita (``copia_attestato``) e la riga si annulla,
+      non passa: un numero di protocollo non cambia intestatario."""
+    from ..models_formazione import TrainingEmployeeRecord, TrainingEnrollment
+
+    if presenti is None:
+        presenti, confronto = hr_presenti()
+    per_ed = defaultdict(list)
+    per_persona = defaultdict(list)
+    data_di = {}
+    for pk, lid, sid, cid, d, creato, codice in (
+            TrainingEmployeeRecord.objects.filter(sessione__isnull=False, data_completamento__isnull=False)
+            .values_list("pk", "legacy_anagrafica_id", "sessione_id", "corso_id", "data_completamento", "created_at",
+                         "sessione__codice_sessione")):
+        giorno = timezone.localtime(creato).date() if timezone.is_aware(creato) else creato.date()
+        per_ed[sid].append((pk, lid, cid, d, giorno))
+        per_persona[lid].append((pk, sid, d, giorno, codice_edizione_hr(codice)))
+        data_di[pk] = d
+    ingresso, fine = date_ingresso(set(per_persona)), cessazioni(set(per_persona))
+
+    def fuori(lid, d):
+        return (lid in ingresso and d < ingresso[lid]) or (lid in fine and d > fine[lid])
+
+    coppie = defaultdict(list)  # (X, Y) → pk dei completamenti di X copia di quelli di Y
+    for gruppo in per_ed.values():
+        if len(gruppo) < 2:
+            continue
+        for pk, x, cid, d, giorno in gruppo:
+            stesso_lotto = {o[1] for o in gruppo if o[4] == giorno}
+            dopo = {o[1] for o in gruppo if o[2] == cid and o[3] == d and o[4] > giorno}
+            for y in dopo - stesso_lotto:
+                coppie[(x, y)].append(pk)
+    migliore: dict[int, tuple] = {}  # Y → (quante copie, quante fuori periodo, -X)
+    for (x, y), pks in coppie.items():
+        cand = (len(pks), sum(1 for pk in pks if fuori(x, data_di[pk])), -x)
+        if cand > migliore.get(y, (0, 0, 0)):
+            migliore[y] = cand
+    scelte = sorted(((n, -mx, y) for y, (n, nf, mx) in migliore.items() if nf >= SOGLIA_COPIE_FUORI), reverse=True)
+    origine: dict[int, int] = {}  # pk → Y (se X ha copie di più persone, vince la coppia più grande)
+    azione: dict[int, str] = {}
+    for _n, x, y in scelte:
+        for pk in coppie[(x, y)]:
+            if origine.setdefault(pk, y) == y:
+                azione[pk] = "annulla"
+    for _n, x, y in scelte:
+        di_y = per_persona[y]
+        ed_y = {o[1] for o in di_y} | set(TrainingEnrollment.objects.filter(legacy_anagrafica_id=y)
+                                          .values_list("sessione_id", flat=True))
+        for pk, sid, d, giorno, cod in per_persona[x]:
+            if pk in origine or sid in ed_y or not cod:
+                continue
+            if any(o[4] == cod and o[2] == d and o[3] > giorno for o in di_y):
+                origine[pk] = y
+                azione[pk] = "sposta"
+    if not origine:
+        return []
+    gruppi: dict[tuple, dict] = {}
+    for r in (TrainingEmployeeRecord.objects.filter(pk__in=list(origine)).select_related("corso", "sessione")
+              .order_by("data_completamento", "pk")):
+        r.copia_di = origine[r.pk]
+        r.copia_azione = azione[r.pk]
+        perche = perche_fuori_rapporto(r, ingresso, fine)
+        in_hr = presenti is not None and (r.legacy_anagrafica_id, codice_edizione_hr(r.sessione.codice_sessione)) in presenti
+        blocco = _blocco_annullamento(r)
+        r.copia_attestato = blocco.startswith("attestato già emesso")
+        if r.copia_attestato:
+            blocco = motivo_blocco_edizione(r.sessione) if r.sessione.is_approvata else ""
+            r.copia_azione = "annulla"
+        if in_hr:
+            r.copia_perche = perche or "dentro il periodo di lavoro"
+            blocco = blocco or "HR TOOLS ha la persona in questo corso: resta"
+        elif perche:
+            r.copia_perche = perche
+        elif presenti is None:
+            r.copia_perche = "dentro il periodo di lavoro"
+            blocco = blocco or "da verificare: carica l'export in «Confronto HR TOOLS»"
+        else:
+            r.copia_perche = "HR TOOLS non ha la persona in questo corso"
+        r.copia_attestato = r.copia_attestato and not blocco
+        r.copia_blocco = blocco or (BLOCCO_ATTESTATO if r.copia_attestato else "")
+        g = gruppi.setdefault((r.legacy_anagrafica_id, r.copia_di),
+                              {"legacy_id": r.legacy_anagrafica_id, "origine_id": r.copia_di, "righe": []})
+        g["righe"].append(r)
+    out = sorted(gruppi.values(), key=lambda g: (-len(g["righe"]), g["legacy_id"]))
+    for g in out:
+        g["n"] = len(g["righe"])
+        g["n_certe"] = sum(1 for r in g["righe"] if not r.copia_blocco)
+        g["n_passano"] = sum(1 for r in g["righe"] if not r.copia_blocco and r.copia_azione == "sposta")
+        g["n_attestato"] = sum(1 for r in g["righe"] if r.copia_attestato)
+        g["confronto"] = confronto
+        g["n_iscrizioni"] = len(_iscrizioni_copiate(g["legacy_id"], g["origine_id"], g["righe"], presenti, ingresso, fine))
+    return out
+
+
+def _giorno(quando):
+    return timezone.localtime(quando).date() if timezone.is_aware(quando) else quando.date()
+
+
+def _iscrizioni_copiate(x: int, y: int, righe, presenti, ingresso: dict, fine: dict) -> list:
+    """Iscrizioni di X senza completamento valido, create negli stessi giorni delle copie, in
+    edizioni dove è iscritta anche Y: sono copie anche loro (di solito «Assente»). Certe con la
+    stessa regola dei completamenti: edizione fuori dal periodo di lavoro di X, oppure HR TOOLS
+    non ha X in quel corso."""
+    from ..models_formazione import TrainingEmployeeRecord, TrainingEnrollment
+
+    giorni = {_giorno(r.created_at) for r in righe}
+    con_record = set(TrainingEmployeeRecord.objects.filter(legacy_anagrafica_id=x, sessione__isnull=False)
+                     .values_list("sessione_id", flat=True))
+    di_y = set(TrainingEnrollment.objects.filter(legacy_anagrafica_id=y).values_list("sessione_id", flat=True))
+    out = []
+    for e in (TrainingEnrollment.objects.filter(legacy_anagrafica_id=x, sessione_id__in=list(di_y - con_record))
+              .exclude(stato="RITIRATO").select_related("sessione").order_by("pk")):
+        if _giorno(e.created_at) not in giorni or e.sessione.is_approvata:
+            continue
+        d = e.sessione.data_inizio
+        fuori = (x in ingresso and d < ingresso[x]) or (x in fine and d > fine[x])
+        in_hr = presenti is not None and (x, codice_edizione_hr(e.sessione.codice_sessione)) in presenti
+        if not in_hr and (fuori or presenti is not None):
+            out.append(e)
+    return out
+
+
+def _presenze_delle_copie(terne, via) -> list[tuple]:
+    """Presenze a registro di X sulle edizioni ``(X, edizione, Y)``: ``(presenza, iscrizione della
+    persona giusta oppure None)``. Con l'iscrizione la presenza passa alla persona giusta (se non ne
+    ha già una in quella lezione), altrimenti si toglie. Le edizioni dove alla persona resta un
+    altro completamento valido (non tra quelli in ``via``) non si toccano."""
+    from ..models_formazione import TrainingEmployeeRecord, TrainingEnrollment, TrainingLessonAttendance
+
+    out = []
+    for x, sid, y in sorted(set(terne)):
+        if TrainingEmployeeRecord.objects.filter(legacy_anagrafica_id=x, sessione_id=sid).exclude(pk__in=via).exists():
+            continue
+        iscr_y = TrainingEnrollment.objects.filter(sessione_id=sid, legacy_anagrafica_id=y).order_by("pk").first()
+        gia = set(TrainingLessonAttendance.objects.filter(lezione__sessione_id=sid, legacy_anagrafica_id=y)
+                  .values_list("lezione_id", flat=True))
+        for a in TrainingLessonAttendance.objects.filter(lezione__sessione_id=sid, legacy_anagrafica_id=x):
+            out.append((a, iscr_y if iscr_y is not None and a.lezione_id not in gia else None))
+    return out
+
+
+def _riporta_alla_persona_giusta(r, y: int, presenze, user, motivo: str) -> None:
+    """Il completamento ``r``, la sua iscrizione e le sue presenze passano alla persona ``y``, che in
+    quell'edizione non c'è. La qualifica che la persona sbagliata aveva con questo completamento
+    come prova torna sul suo completamento valido precedente, oppure resta da verificare."""
+    from ..models import DipendenteQualifica
+    from ..models_formazione import TrainingAssignment, TrainingEmployeeRecord
+    from .formazione_completamento import completamento_valido
+
+    x = r.legacy_anagrafica_id
+    for qual in DipendenteQualifica.objects.filter(record_formazione_id=r.pk, legacy_anagrafica_id=x):
+        precedente = (TrainingEmployeeRecord.objects
+                      .filter(corso_id=r.corso_id, legacy_anagrafica_id=x, idoneo=True).exclude(pk=r.pk)
+                      .order_by("-data_completamento", "-id").first())
+        if precedente is not None:
+            qual.record_formazione = precedente
+            qual.data_conseguimento = precedente.data_completamento
+            qual.data_scadenza = precedente.data_scadenza
+            qual.save(update_fields=["record_formazione", "data_conseguimento", "data_scadenza"])
+        else:
+            qual.record_formazione = None
+            campi = ["record_formazione"]
+            if hasattr(qual, "verificata"):
+                qual.verificata = False
+                campi.append("verificata")
+            qual.save(update_fields=campi)
+    enrollment = r.enrollment
+    if enrollment is not None and enrollment.legacy_anagrafica_id == x:
+        enrollment.legacy_anagrafica_id = y
+        enrollment.assignment = None
+        enrollment.save(update_fields=["legacy_anagrafica_id", "assignment", "updated_at"])
+    for a in presenze:
+        a.legacy_anagrafica_id = y
+        a.save(update_fields=["legacy_anagrafica_id", "updated_at"])
+    r.legacy_anagrafica_id = y
+    r.note = "\n".join(filter(None, [r.note, f"Riportato dalla scheda n. {x} il {timezone.localdate():%d/%m/%Y} "
+                                              f"da {nome_utente(user)}: {motivo}"]))
+    r.save(update_fields=["legacy_anagrafica_id", "note"])
+    if r.corso_id and completamento_valido(r.corso, x) is None:
+        ultima = (TrainingAssignment.objects.filter(corso_id=r.corso_id, legacy_anagrafica_id=x)
+                  .order_by("-ciclo", "-pk").first())
+        if ultima is not None and ultima.stato == "COMPLETATO":
+            TrainingAssignment.objects.filter(pk=ultima.pk).update(stato="ASSEGNATO")
+
+
+def sistema_copie(records, user, motivo: str = "", *, commit: bool, presenti=None, con_attestato: bool = False) -> dict:
+    """Sistema in blocco le copie certe dei corsi di un'altra persona (vedi
+    :func:`record_copie_altra_persona`). Prova a secco ed esecuzione con lo stesso codice; prima di
+    scrivere salva una foto ripristinabile (``TIPO_FOTO_COPIE``).
+
+    - Se la persona giusta ha già il completamento in quell'edizione, la copia si annulla:
+      l'iscrizione diventa «Ritirato», l'edizione resta chiusa, le presenze a registro passano alla
+      persona giusta se in quella lezione non ne ha, altrimenti si tolgono.
+    - Se in quell'edizione non c'è, il completamento passa a lei con iscrizione e presenze.
+    - Con ``con_attestato`` si annullano anche le copie con l'attestato già emesso.
+    - Le iscrizioni senza completamento delle stesse coppie (:func:`_iscrizioni_copiate`) diventano
+      «Ritirato»."""
+    from ..models_formazione import TrainingEfficacia, TrainingElearningEnrollment, TrainingLessonAttendance
+
+    stato = {r.pk: r for g in record_copie_altra_persona(presenti) for r in g["righe"]}
+    scelti = [stato[r.pk] for r in records if r.pk in stato]
+    collegati = set(TrainingElearningEnrollment.objects.filter(record_completamento_id__in=[c.pk for c in scelti])
+                    .values_list("record_completamento_id", flat=True))
+    collegati |= set(TrainingEfficacia.objects.filter(record_id__in=[c.pk for c in scelti])
+                     .values_list("record_id", flat=True))
+    da_annullare, da_spostare, saltati = [], [], []
+    for r in records:
+        c = stato.get(r.pk)
+        if c is None:
+            saltati.append((r.pk, "già annullato" if r.is_annullato else "non è la copia di un corso di un'altra persona"))
+        elif c.copia_blocco and not (c.copia_attestato and con_attestato):
+            saltati.append((r.pk, c.copia_blocco))
+        elif c.copia_azione == "sposta" and c.pk in collegati:
+            saltati.append((r.pk, "ha un e-learning o una valutazione di efficacia collegati: a mano dalla scheda"))
+        elif c.copia_azione == "sposta":
+            da_spostare.append((c, c.copia_di))
+        else:
+            da_annullare.append((c, c.copia_di))
+    via = {r.pk for r, _ in da_annullare + da_spostare}
+    iscrizioni = []
+    if da_annullare or da_spostare:
+        ids = {r.legacy_anagrafica_id for r, _ in da_annullare + da_spostare}
+        ingresso, fine = date_ingresso(ids), cessazioni(ids)
+        if presenti is None:
+            presenti = hr_presenti()[0]
+        for x, y in sorted({(r.legacy_anagrafica_id, y) for r, y in da_annullare + da_spostare}):
+            righe_xy = [c for c in stato.values() if c.legacy_anagrafica_id == x and c.copia_di == y]
+            iscrizioni += [(e, y) for e in _iscrizioni_copiate(x, y, righe_xy, presenti, ingresso, fine)]
+    presenze = _presenze_delle_copie([(r.legacy_anagrafica_id, r.sessione_id, y) for r, y in da_annullare]
+                                     + [(e.legacy_anagrafica_id, e.sessione_id, y) for e, y in iscrizioni], via)
+    seguono = {r.pk: list(TrainingLessonAttendance.objects.filter(lezione__sessione_id=r.sessione_id,
+                                                                 legacy_anagrafica_id=r.legacy_anagrafica_id))
+               for r, _ in da_spostare}
+    tutti = da_annullare + da_spostare
+    esito = {"da_annullare": len(da_annullare), "da_spostare": len(da_spostare), "annullati": 0, "spostati": 0,
+             "attestati": sum(1 for r, _ in da_annullare if r.copia_attestato), "iscrizioni": len(iscrizioni),
+             "saltati": saltati, "foto": None, "persone": len({r.legacy_anagrafica_id for r, _ in tutti}),
+             "presenze_spostate": sum(1 for _, i in presenze if i is not None) + sum(len(v) for v in seguono.values()),
+             "presenze_tolte": sum(1 for _, i in presenze if i is None)}
+    if not commit or not tutti:
+        return esito
+    motivo = (motivo or "").strip()
+    if not motivo:
+        raise ValueError("Indica il motivo.")
+    from . import formazione_foto as ff
+
+    with transaction.atomic():
+        soli = [r for r, _ in tutti]
+        righe_foto = {f"{o._meta.label_lower}:{o.pk}": o
+                      for o in (_righe_per_la_foto(soli) + [e for e, _ in iscrizioni] + [a for a, _ in presenze]
+                                + [a for v in seguono.values() for a in v])}
+        foto = ff.crea_foto(TIPO_FOTO_COPIE, list(righe_foto.values()), user=user, giro=ff.nuovo_giro(),
+                            etichetta=(f"Copie dei corsi di un'altra persona: {len(da_annullare)} annullate, "
+                                       f"{len(da_spostare)} passate alla persona giusta"),
+                            persone=[r.legacy_anagrafica_id for r in soli] + [y for _, y in tutti])
+        for r, _y in da_annullare:
+            annulla_record(r, user, f"{motivo} (copia dei corsi di un'altra persona: {r.copia_perche})"[:300],
+                           non_era_presente=True)
+        for e, _y in iscrizioni:
+            e.stato = "RITIRATO"
+            e.save(update_fields=["stato", "updated_at"])
+        for a, iscr_y in presenze:
+            if iscr_y is None:
+                a.delete()
+            else:
+                a.legacy_anagrafica_id = iscr_y.legacy_anagrafica_id
+                a.enrollment = iscr_y
+                a.save(update_fields=["legacy_anagrafica_id", "enrollment", "updated_at"])
+        ricalcola = set()
+        for r, y in da_spostare:
+            ricalcola |= {(r.legacy_anagrafica_id, r.corso_id), (y, r.corso_id)}
+            _riporta_alla_persona_giusta(r, y, seguono[r.pk], user, motivo)
+    esito["annullati"], esito["spostati"], esito["foto"] = len(da_annullare), len(da_spostare), foto.pk
+    try:
+        from .training_deadline_service import refresh_deadlines
+
+        for lid, cid in sorted(ricalcola):
+            refresh_deadlines(legacy_id=lid, corso_id=cid)
+    except Exception:
+        logger.exception("Ricalcolo scadenze dopo il passaggio dei completamenti fallito")
+    return esito

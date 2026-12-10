@@ -347,6 +347,8 @@ OLLAMA_REQUEST_TIMEOUT_SECONDS = int(env("OLLAMA_REQUEST_TIMEOUT_SECONDS", "180"
 OLLAMA_MAX_CONCURRENT_REQUESTS = int(env("OLLAMA_MAX_CONCURRENT_REQUESTS", "3") or "3")
 OLLAMA_CHAT_TEMPERATURE = env("OLLAMA_CHAT_TEMPERATURE", "0.3")
 OLLAMA_CHAT_MAX_PROMPT_CHARS = int(env("OLLAMA_CHAT_MAX_PROMPT_CHARS", "2000") or "2000")
+# Copiloti (triage ticket, anomalie, incidenti…): il prompt porta istruzioni, cataloghi e il testo dell'utente.
+OLLAMA_COPILOTA_MAX_PROMPT_CHARS = int(env("OLLAMA_COPILOTA_MAX_PROMPT_CHARS", "12000") or "12000")
 OLLAMA_CHAT_MAX_HISTORY_MESSAGES = int(env("OLLAMA_CHAT_MAX_HISTORY_MESSAGES", "16") or "16")
 OLLAMA_RAG_ENABLED = env_bool("OLLAMA_RAG_ENABLED", True)
 # Sorgenti RAG su file: README + KB curata in django_app/ai_assistant/knowledge,
@@ -393,8 +395,12 @@ HOME_BACHECA_CACHE_SECONDS = int(env("HOME_BACHECA_CACHE_SECONDS", "300") or "30
 ANAGRAFICA_CRUSCOTTO_CACHE_SECONDS = int(env("ANAGRAFICA_CRUSCOTTO_CACHE_SECONDS", "120") or "120")
 # Ricerca globale (Ctrl+K): secondi in memoria della decisione ACL per utente e modulo (0 = spenta).
 GLOBAL_SEARCH_ACL_CACHE_SECONDS = int(env("GLOBAL_SEARCH_ACL_CACHE_SECONDS", "120") or "120")
-# Binding rotta -> permesso riusati dal processo (si rileggono se cambia l'impronta, e comunque dopo N secondi).
-ACL_BINDINGS_CACHE_SECONDS = int(env("ACL_BINDINGS_CACHE_SECONDS", "60") or "60")
+# Binding rotta -> permesso riusati dal processo. A ogni pagina si rilegge l'impronta (numero, ultimo id, ultimo
+# salvataggio e somma delle priorità dei binding attivi; numero e ultimo salvataggio dei permessi): se cambia, la
+# lista si rilegge subito. N secondi è solo la rete di sicurezza per le modifiche che l'impronta non vede (SQL a
+# mano). Era 60: con 6 processi web e poche pagine al minuto per processo la lista risultava quasi sempre scaduta
+# e si rileggeva comunque a ogni pagina (1.700 righe, ~140 ms). 0 = sempre dal database.
+ACL_BINDINGS_CACHE_SECONDS = int(env("ACL_BINDINGS_CACHE_SECONDS", "600") or "600")
 # Ricerca «Cerca o vai a…»: fonti interrogate in parallelo (thread), attesa massima, risposta riusata
 # per la stessa domanda della stessa persona (0 = spento).
 GLOBAL_SEARCH_PARALLEL = env_bool("GLOBAL_SEARCH_PARALLEL", True)
@@ -432,6 +438,15 @@ OLLAMA_RAG_GUIDE_MAX_CHUNKS_WITH_LIVE = int(env("OLLAMA_RAG_GUIDE_MAX_CHUNKS_WIT
 OLLAMA_RAG_DEDUP_SEZIONI = env_bool("OLLAMA_RAG_DEDUP_SEZIONI", True)
 OLLAMA_RAG_USO_PRIMA_ADMIN = env_bool("OLLAMA_RAG_USO_PRIMA_ADMIN", True)
 OLLAMA_RAG_QUOTE_FONTI = env_bool("OLLAMA_RAG_QUOTE_FONTI", True)
+# Domande «come faccio a…»: poche sezioni di guida ma intere, e istruzione «solo i passi della guida».
+# Misurate con ai_eval --risposte (etichette inventate nella risposta).
+OLLAMA_RAG_SEZIONE_INTERA = env_bool("OLLAMA_RAG_SEZIONE_INTERA", True)
+OLLAMA_CHAT_PROMPT_PASSI = env_bool("OLLAMA_CHAT_PROMPT_PASSI", True)
+# Controllo della risposta sulle fonti: pulsanti, numeri e codici documento che non compaiono nel
+# contesto fanno riscrivere la risposta una volta; quello che resta viene segnalato all'utente.
+OLLAMA_VERIFICA_RISPOSTA = env_bool("OLLAMA_VERIFICA_RISPOSTA", True)
+# Accanto a ogni data del contesto live il codice scrive la distanza da oggi («tra 10 giorni»).
+OLLAMA_CHAT_ANNOTA_DATE = env_bool("OLLAMA_CHAT_ANNOTA_DATE", True)
 # Corpus documentale SGI nel RAG: indicizza le Specifiche in vigore (stato S3) e
 # le revisioni procedura correnti, rendendole citabili in chat (handle spec:/proc:).
 # OPT-OUT con OLLAMA_RAG_SGI_ENABLED=False. Cap dedicati perche' il corpus SGI
@@ -594,12 +609,11 @@ OLLAMA_CHAT_SYSTEM_PROMPT = env(
         "Sei l'assistente interno di NOVICROM HUB. "
         # Stile/argomentazione: separato dalle regole di grounding cosi' il rigore
         # sui fatti non si traduce in risposte laconiche (vedi design 2026-07-09).
-        "STILE E ARGOMENTAZIONE (quando hai dati/contesto sufficienti): rispondi in italiano in modo "
-        "chiaro e discorsivo, mai telegrafico. Spiega il perche', non solo il cosa: contestualizza, "
-        "quando pertinente valuta alternative o casi limite, e aggiungi un breve esempio pratico o i "
-        "passi concreti basato sui dati che hai davvero. Struttura le risposte piu' lunghe con paragrafi "
-        "o elenchi puntati quando aiuta la lettura. Il rigore sui fatti (sotto) non deve tradursi in "
-        "risposte piu' corte: puoi essere articolato restando comunque ancorato al contesto. "
+        # Misura ai_eval --risposte del 10/12/2026: «aggiungi un breve esempio pratico» e «mai
+        # telegrafico» portavano il modello a inventare esempi, date e nomi di guide.
+        "STILE E ARGOMENTAZIONE: rispondi in italiano, con frasi complete e chiare. Prima la risposta "
+        "alla domanda, poi il perche' e i dettagli che servono, presi dal contesto. Usa un elenco quando "
+        "ci sono piu' voci. Un esempio solo se e' gia' scritto nel contesto: non costruirne di nuovi. "
         # Gerarchia fonti — prima regola, non troncabile
         "PRIORITA' FONTI (obbligatoria): "
         "1) CONTESTO LIVE: se presente, e' la fonte principale. Rispondi usando quei dati, "
@@ -613,8 +627,9 @@ OLLAMA_CHAT_SYSTEM_PROMPT = env(
         "un CONTESTO LIVE, rispondi che non hai accesso diretto a quei dati e invita ad aprire il modulo nel "
         "portale; non descrivere il funzionamento come se stessi leggendo i dati reali. "
         # Citazione documenti SGI
+        # Nessun codice di esempio qui: il modello lo ripeteva come citazione vera.
         "Quando spieghi a partire da un documento SGI cita sempre codice, revisione e sezione "
-        "(es. «MT CN 04 Rev.0 §5.1»). "
+        "cosi' come sono scritti nella fonte; mai un codice che non compare nel contesto. "
         # Dati sensibili
         "Non ripetere password, token o credenziali. Per dati sanitari, disciplinari o riservati "
         "invita a usare il modulo dedicato. "

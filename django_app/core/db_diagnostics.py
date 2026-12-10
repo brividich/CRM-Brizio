@@ -115,11 +115,33 @@ def _auditlog_table_size() -> tuple[int, float | None]:
     return AuditLog.objects.count(), None
 
 
+def _audit_righe_per_mese(dal, al) -> list[tuple[str, int]]:
+    """Righe di ``core_auditlog`` per mese (ora locale) fra ``dal`` e ``al``: ``[("2026-11", n), ...]``, solo i mesi con righe.
+
+    Un conteggio per mese sull'indice della data, invece di un ``GROUP BY`` sul mese calcolato riga per riga:
+    in produzione (misura del 10/12/2026) quel raggruppamento costava 1,1 s e 4,7 s di CPU a ogni controllo
+    ``backup_audit_growth`` (circa 17 volte al giorno) su 2,8 milioni di righe.
+    """
+    from core.models import AuditLog
+
+    out = []
+    inizio = dal
+    while inizio < al:
+        locale = timezone.localtime(inizio) if settings.USE_TZ else inizio
+        # mezzanotte del primo del mese dopo, nell'ora locale (il cambio dell'ora non sposta il confine)
+        prossimo = (locale.replace(day=1, hour=0, minute=0, second=0, microsecond=0) + timedelta(days=32)).replace(day=1)
+        righe = AuditLog.objects.filter(created_at__gte=inizio)
+        if prossimo < al:            # l'ultimo mese resta aperto, come il vecchio ``created_at >= dal``
+            righe = righe.filter(created_at__lt=prossimo)
+        n = righe.count()
+        if n:
+            out.append((locale.strftime("%Y-%m"), n))
+        inizio = prossimo
+    return out
+
+
 def audit_growth(days: int = 7, months: int = 6, top: int = 10) -> dict:
     """Crescita di ``core_auditlog``: ultimi ``days`` giorni, mensile, top modelli."""
-    from django.db.models import Count
-    from django.db.models.functions import TruncMonth
-
     from core.models import AuditLog
 
     now = timezone.now()
@@ -130,13 +152,8 @@ def audit_growth(days: int = 7, months: int = 6, top: int = 10) -> dict:
     recent_mb = round(recent_rows * mb_per_row, 1) if mb_per_row else None
     month_start = (now - timedelta(days=31 * months)).replace(day=1)
     mensile = [
-        {"mese": r["mese"].strftime("%Y-%m") if r["mese"] else "", "righe": r["n"],
-         "mb_stimati": round(r["n"] * mb_per_row, 1) if mb_per_row else None}
-        for r in (
-            AuditLog.objects.filter(created_at__gte=month_start)
-            .annotate(mese=TruncMonth("created_at")).values("mese")
-            .annotate(n=Count("id")).order_by("mese")
-        )
+        {"mese": mese, "righe": n, "mb_stimati": round(n * mb_per_row, 1) if mb_per_row else None}
+        for mese, n in _audit_righe_per_mese(month_start, now)
     ]
     return {
         "policy_version": audit_policy.AUDIT_POLICY_VERSION,

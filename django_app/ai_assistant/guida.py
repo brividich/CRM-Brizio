@@ -89,6 +89,16 @@ def sezioni() -> list[dict]:
                 ("p", "Quando chiedi «come faccio a…» nella chat, sotto la risposta compare il riquadro con la pagina e il "
                       "nome esatto del pulsante e «Apri la pagina». Se non hai il permesso lo dice e indica a chi chiederlo. "
                       "Le etichette blu delle fonti si aprono con un clic e i link nella risposta sono cliccabili."),
+                ("p", "A queste domande l'assistente risponde con i passi della guida del modulo, al massimo 8, con i nomi "
+                      "dei pulsanti tra «» e in fondo «Guida completa» con il link. Se la guida non descrive quello che "
+                      "chiedi risponde «La guida non lo descrive» invece di inventare i passi."),
+                ("p", "Ogni risposta viene controllata sulle fonti: pulsanti, numeri, date e codici di documento devono "
+                      "essere scritti nella guida, nei dati o nei documenti letti. Se qualcosa non c'è compare "
+                      "«Controllo la risposta sulle fonti…» e la risposta viene riscritta; quello che resta non "
+                      "verificato è elencato in fondo, nel riquadro «Controllo automatico»: verificalo prima di usarlo."),
+                ("p", "Accanto alle date dei dati del portale trovi la distanza da oggi, per esempio «(tra 10 giorni)»."),
+                ("p", "Se per la tua domanda il portale non ha dati né documenti, l'assistente lo dice in due o tre frasi "
+                      "e indica il modulo in cui cercare: non propone esempi, nomi o documenti che non ha letto."),
                 ("p", "«Cosa significa lo stato Da verificare negli asset critici?»: l'assistente spiega stati e soglie "
                       "con i valori reali della configurazione."),
             ],
