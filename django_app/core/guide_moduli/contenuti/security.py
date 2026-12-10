@@ -30,7 +30,7 @@ GUIDA = {
                     "Apri un allarme: «Spiega con l'AI» lo spiega in parole semplici, «Cosa sappiamo» mostra lo storico.",
                     "«Proponi la soluzione» dà causa probabile, passi e verifica, e prepara il modulo di chiusura con esito e motivo: chiudi tu, dopo aver controllato.",
                     "Per correggere una CVE: Dispositivi › Esposizione › «Da correggere» (una riga per PC con patch e CVE) › scheda della CVE › «Apri il lavoro di correzione» crea un caso con un'attività per PC, che si spunta e si chiude da solo quando l'inventario vede la correzione.",
-                    "In Segnalazioni › «Da gestire» (chip rapidi Aperte, Urgenti, In scadenza, Alert, Ticket, Incidenti, Senza responsabile) seleziona più righe con le caselle (un tipo alla volta: alert, ticket o incidenti) e usa la barra in basso: «Azioni ▾» apre il pannello a tendina con prendi in carico, chiudi, falso positivo, apri un ticket (per i ticket assegna o cambia stato) e «Applica anche a» gli alert uguali (stesso titolo su altri PC o utenti) o simili (stesso tipo di evento), con il numero di alert che aggiunge. Dall'anteprima di un alert il riquadro «Alert simili» dice quanti altri alert aperti hanno la stessa CVE, lo stesso software o lo stesso PC, e come sono già stati chiusi gli altri (esito, chi, quando, motivo): con «Chiudi insieme» li chiudi tutti con un motivo solo.",
+                    "In Segnalazioni › «Da gestire» (chip rapidi Aperte, Urgenti, In scadenza, Alert, Ticket, Incidenti, Senza responsabile) seleziona più righe con le caselle (un tipo alla volta: alert, ticket o incidenti) e usa la barra in basso: «Azioni ▾» apre il pannello a tendina con prendi in carico, chiudi, falso positivo, accetta il rischio e chiudi (motivo di almeno 10 caratteri), rimanda fino a un giorno, apri un ticket (per i ticket assegna o cambia stato) e «Applica anche a» gli alert uguali (stesso titolo su altri PC o utenti) o simili (stesso tipo di evento), con il numero di alert che aggiunge. Dall'anteprima di un alert il riquadro «Alert simili» dice quanti altri alert aperti hanno la stessa CVE, lo stesso software o lo stesso PC, e come sono già stati chiusi gli altri (esito, chi, quando, motivo): con «Chiudi insieme» li chiudi tutti con un motivo solo.",
                     "Apri Segnalazioni › «Proposte AI»: gli alert aperti sono raggruppati per tipo e per PC, job o utente, e con «Chiudi i N alert» decidi una volta per tutto il gruppo, con il motivo. Ogni 15 minuti l'AI confronta gli alert aperti con i report arrivati dopo e con le vostre decisioni, "
                     "e propone come chiuderli. «Conferma e chiudi» o «Scarta» (scrivendo perché): ogni decisione le insegna, e i tipi di alert "
                     "con 5 conferme di fila li chiude da sola (mai critici, minacce o CVE sfruttate). Se ne chiude uno per sbaglio, «Riapri».",
@@ -338,8 +338,8 @@ GUIDA = {
                       "e come evidenza ISO 27001. Serve l'azione «Consultare il registro accessi»: senza, il menu non mostra la voce e le "
                       "pagine rispondono «accesso negato» (403)."),
                 ("passi", [
-                    "«Panoramica»: stato della raccolta, «Il registro è a norma?» con 8 controlli (i non valutabili contati a parte), "
-                    "sei riquadri delle ultime 24 ore e «Da guardare» (ultimi 7 giorni, primi 15 fatti, un fatto per riga: il numero apre "
+                    "«Panoramica»: stato della raccolta, i sei numeri delle ultime 24 ore in una riga, «Da guardare» e in fondo «Il registro è a norma?» "
+                    "con 8 controlli (i non valutabili contati a parte; si apre da solo se qualcosa è da sistemare). «Da guardare» (ultimi 7 giorni, primi 15 fatti, un fatto per riga: il numero apre "
                     "in Consulta esattamente le volte contate).",
                     "«Consulta»: una casella per persona, account, PC, IP o testo; se riconosce un account, un PC o un IP apre la giornata "
                     "(ex «Persona o PC»). Sezioni Accessi, Falliti ai dispositivi, Share negate, Amministratori di dominio, Account e gruppi, "
@@ -405,6 +405,15 @@ GUIDA = {
                     "condivise (con «Chi la usa», scelto a mano) e alias, imposta la cartella con il link e accendi l'aggiornamento "
                     "automatico: dopo la lettura del mattino il file si sovrascrive solo se qualcosa è cambiato. La revisione si cambia a mano "
                     "solo quando cambia il modello; «Anteprima PDF», «Pubblica ora» e lo storico delle pubblicazioni sono nella pagina.",
+                    "MOD.177, caselle e voci a mano: le caselle elencate sono quelle che non sono di una persona, con o senza licenza "
+                    "(«Mostra anche quelle delle persone» per le altre); in «Voci scritte a mano» indirizzo, tipo e «Comprende» (membri, "
+                    "uno per riga, o una frase come «TUTTI gli indirizzi aziendali»; per un alias l'indirizzo a cui arriva), per gli "
+                    "indirizzi che Microsoft 365 non mostra, es. sgi@….",
+                    "Rischio accettato: per MFA mancante, inoltri, nessun accesso, licenze, casella piena, password vecchia e account da "
+                    "classificare chi configura il SOC può accettare il rischio (scheda: «Accetta il rischio…»; elenco: seleziona e "
+                    "«Accetta il rischio…»), con motivo di almeno 10 caratteri e scadenza entro un anno. Il problema non conta più fino "
+                    "alla scadenza; chi, quando, motivo e scadenza restano nella scheda, nel filtro «Rischio accettato» e in Soppressioni; "
+                    "si revoca dalla scheda con motivo. Le sezioni «Accessi» e «Segnalazioni» della scheda si caricano dopo la pagina.",
                     "Alla scheda si arriva anche dal nome dell'utente nella scheda PC e in Dispositivi, dal pannello VPN, da Registro accessi › "
                     "Consulta (giornata di un account), dalla scheda del dipendente in Anagrafica e da «Cerca o vai a…» (Ctrl+K).",
                 ]),
@@ -417,6 +426,14 @@ GUIDA = {
                 ("p", "Persone e accessi › «Account e titolari». Ogni notte alle 05:50 la lettura «Registro identità» mette in una tabella "
                       "gli account di Active Directory, Microsoft 365, VPN (entrati almeno una volta nell'ultimo anno, esclusi «Firewall» e hotspot Wi-Fi), portale e badge "
                       "(timbrature negli ultimi 120 giorni) e ne trova il titolare: un dipendente, un fornitore, un servizio o nessuno."),
+                ("p", "La pagina si apre «Per persona»: una riga per persona con i suoi account sotto i sistemi (AD, Microsoft 365, VPN, "
+                      "Portale, Badge), che sono account diversi della stessa persona e non doppioni. Semaforo con le regole della scheda "
+                      "dipendente «Account e accessi»: rosso account usato o attivo dopo la cessazione o fornitore senza contratto; giallo "
+                      "da disattivare all'uscita, disabilitato con la persona in forza, senza MFA, fermo da più di 60 giorni, titolare da "
+                      "confermare, attivo senza titolare. Prima chi ha qualcosa da guardare; filtri Da guardare, Dipendenti, Fornitori, "
+                      "Servizi e caselle, Senza titolare. «Per account» è la vista di prima, con le azioni in blocco. Il pannello della "
+                      "persona mostra fase, account per sistema, cose da fare, «Conferma le proposte di questa persona» e gli accessi "
+                      "(VPN degli ultimi 90 giorni e, con il permesso, «Dove è entrato» dal Registro accessi)."),
                 ("def", [
                     ("Abbinato in automatico", "chiave certa: stesso indirizzo, login, email del tecnico, dominio della ditta, codice fiscale del badge."),
                     ("Proposta da confermare", "solo un indizio, con il motivo scritto: nome e cognome nel login, account «adm.», account di sistema, password che non scade, casella senza licenza, nome da ufficio, dominio simile a una ditta, nome del tecnico. Filtro «Proposte da confermare» e «Conferma il titolare proposto» in blocco."),
@@ -430,6 +447,8 @@ GUIDA = {
                 ("def", [
                     ("Alert chiuso a mano", "non si riapre finché il problema resta lo stesso; se sparisce e poi torna nasce un alert nuovo."),
                     ("Scelta a mano nel registro", "conferma, titolare, servizio, nessuno: gli alert che non valgono più si chiudono subito, con il motivo."),
+                    ("Dentro un controllo", "in testa «Cosa significa» e «Cosa fare»; sotto ogni account Conferma, Scegli il titolare, "
+                                            "È un servizio e «Non segnalare più…» per quella sola voce."),
                     ("Non segnalare più", "dentro un controllo, sulle righe scelte: motivo obbligatorio, data «Fino al» facoltativa. Toglie la voce dal "
                                           "controllo e chiude l'alert come «Rischio accettato»; per i fornitori vale per tutta la ditta. "
                                           "Le voci stanno in «Non segnalati» (e in Soppressioni) e tornano con «Segnala di nuovo», con motivo."),

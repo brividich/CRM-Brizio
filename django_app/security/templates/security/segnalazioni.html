@@ -8,11 +8,11 @@
 
 {% block soc_content %}
 <section class="sec-panel">
-  <div class="sec-chip-row" aria-label="Scorciatoie">
+  <nav class="hub-kpi-riga" aria-label="Scorciatoie">
     {% for chip in chips_rapidi %}
-      <a class="sec-chip{% if chip.tono %} sev-{{ chip.tono }}{% endif %}{% if chip.active %} is-active{% endif %}{% if not chip.count %} is-empty{% endif %}" href="{{ chip.url }}" title="{{ chip.title }}"{% if chip.active %} aria-current="true"{% endif %}>{{ chip.label }} <strong>{{ chip.count }}</strong></a>
+      <a class="hub-kpi{% if chip.tono == 'critical' or chip.tono == 'high' %} hub-kpi--pericolo{% elif chip.tono %} hub-kpi--avviso{% endif %}{% if chip.active %} is-active{% endif %}{% if not chip.count %} is-zero{% endif %}" href="{{ chip.url }}" title="{{ chip.title }}"{% if chip.active %} aria-current="true"{% endif %}><span class="hub-kpi__n">{{ chip.count }}</span><span class="hub-kpi__l">{{ chip.label }}</span></a>
     {% endfor %}
-  </div>
+  </nav>
   <form class="sec-filter-bar" method="get">
     <input type="hidden" name="tipo" value="{{ tipo }}">{% if urgenti %}<input type="hidden" name="urgenti" value="1">{% endif %}{% if scadenza %}<input type="hidden" name="scadenza" value="1">{% endif %}{% if senza %}<input type="hidden" name="senza" value="1">{% endif %}
     <label>Stato
@@ -44,7 +44,7 @@
   {% csrf_token %}
   <input type="hidden" name="next" value="{{ request.get_full_path }}">
   <div class="sec-table-wrap">
-    <table class="sec-table soc-pick-table">
+    <table class="sec-table hub-tabella-densa soc-pick-table" data-table-enhanced="0">
       <thead><tr><th class="soc-pick-col"><label class="soc-pick"><input type="checkbox" data-bulk-all aria-label="Seleziona tutte le righe visibili dello stesso tipo"><span></span></label></th><th>Tipo</th><th>Gravità</th><th>Cosa</th><th>Dove</th><th>Stato</th><th>Aperta da</th><th>Chi se ne occupa</th></tr></thead>
       <tbody>
       {% for r in page.object_list %}
@@ -76,14 +76,18 @@
             <option value="acknowledge" data-kind="alert">Prendi in carico</option>
             <option value="close" data-kind="alert">Chiudi</option>
             <option value="false_positive" data-kind="alert">Segna falso positivo</option>
+            <option value="accepted_risk" data-kind="alert">Accetta il rischio e chiudi</option>
+            <option value="snooze" data-kind="alert">Rimanda fino al…</option>
             <option value="open_case" data-kind="alert">Apri un ticket con i selezionati</option>
             <option value="assign_me" data-kind="ticket">Assegna a me</option>
             <option value="status" data-kind="ticket">Cambia stato</option>
             <option value="owner_me" data-kind="incident">Diventa responsabile</option>
             <option value="status" data-kind="incident">Cambia stato</option>
           </select></label>
-        <label class="soc-selmenu-campo" data-show-for="acknowledge close false_positive" data-kind="alert"><span>Motivo <em class="sec-muted">(obbligatorio per falso positivo)</em></span>
+        <label class="soc-selmenu-campo" data-show-for="acknowledge close false_positive accepted_risk snooze" data-kind="alert"><span>Motivo <em class="sec-muted">(obbligatorio per falso positivo e rischio accettato)</em></span>
           <input type="text" name="reason" placeholder="Es. software installato dall'IT"></label>
+        <label class="soc-selmenu-campo" data-show-for="snooze" data-kind="alert"><span>Tornano in coda il</span>
+          <input type="date" name="snooze_until"></label>
         <label class="soc-selmenu-campo" data-show-for="open_case" data-kind="alert"><span>Titolo del ticket <em class="sec-muted">(facoltativo)</em></span>
           <input type="text" name="title"></label>
         <label class="soc-selmenu-campo" data-show-for="status" data-kind="ticket"><span>Nuovo stato</span>
@@ -92,7 +96,7 @@
           <input type="text" name="reason"></label>
         <label class="soc-selmenu-campo" data-show-for="status" data-kind="incident"><span>Nuovo stato</span>
           <select name="status">{% for value, label in incident_stati %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
-        <fieldset class="soc-selmenu-estendi" data-show-for="acknowledge close false_positive open_case" data-kind="alert">
+        <fieldset class="soc-selmenu-estendi" data-show-for="acknowledge close false_positive accepted_risk open_case" data-kind="alert">
           <legend>Applica anche a</legend>
           <label><input type="radio" name="includi" value="" checked> Solo i selezionati <span class="soc-selmenu-n" data-estendi-n="sel"></span></label>
           <label><input type="radio" name="includi" value="uguali"> Anche gli alert uguali <span class="soc-selmenu-n" data-estendi-n="uguali">…</span></label>
@@ -112,6 +116,6 @@
   {% if page.has_other_pages %}
     <div class="sec-actions">{% if pagina_prec %}<a class="sec-button" href="{{ pagina_prec }}">‹ Precedenti</a>{% endif %}<span class="sec-small">pagina {{ page.number }} di {{ page.paginator.num_pages }}</span>{% if pagina_succ %}<a class="sec-button" href="{{ pagina_succ }}">Successive ›</a>{% endif %}</div>
   {% endif %}
-  <p class="sec-muted sec-small" style="margin-top:10px">Seleziona più righe dello stesso tipo con le caselle (Maiusc+clic per un intervallo) e agisci dalla barra in basso. Dall'anteprima di un alert puoi chiudere insieme i simili: stessa CVE, stesso software, stesso PC. Gli <a href="{% url 'security:events' %}">Eventi</a> letti dai report sono a parte.</p>
+  <details class="hub-nota" style="margin-top:8px"><summary>Come si usa</summary><p>Seleziona più righe dello stesso tipo con le caselle (Maiusc+clic per un intervallo) e agisci dalla barra in basso: prendi in carico, chiudi, falso positivo (crea la soppressione appresa), <strong>accetta il rischio e chiudi</strong> (motivo obbligatorio), <strong>rimanda fino al</strong> giorno scelto, apri un ticket; «Applica anche a» estende l'azione agli alert uguali o simili. Dall'anteprima di un alert puoi chiudere insieme i simili: stessa CVE, stesso software, stesso PC. Le regole «non segnalare più» sono in <a href="{% url 'security:suppressions' %}">Soppressioni</a>; gli <a href="{% url 'security:events' %}">Eventi</a> letti dai report sono a parte.</p></details>
 </section>
 {% endblock %}

@@ -1,0 +1,33 @@
+{# Frammento «Accessi» del Registro identità (security:identita_accessi): pannello SOC e scheda fornitore. #}
+<div class="idp-pv-accessi">
+  <h3 class="pv-h">VPN · ultimi {{ a.vpn.giorni }} giorni</h3>
+  {% if not a.vpn.letti %}<p class="pv-text sec-muted">Nessun utente VPN collegato.</p>
+  {% elif not a.vpn.totale %}<p class="pv-text sec-muted">Nessun accesso VPN.</p>
+  {% else %}
+  <p class="pv-text">{{ a.vpn.totale }} access{{ a.vpn.totale|pluralize:"o,i" }}{% if a.vpn.negati %}, <strong>{{ a.vpn.negati }} negat{{ a.vpn.negati|pluralize:"o,i" }}</strong>{% endif %}.</p>
+  <table class="idp-pv-tab"><thead><tr><th>Quando</th><th>Utente</th><th>Da</th><th>Esito</th></tr></thead><tbody>
+  {% for v in a.vpn.elenco %}<tr><td>{{ v.login_at|date:"d/m H:i" }}</td><td>{{ v.username }}</td><td>{{ v.source_ip|default:"—" }}</td><td>{% if v.action == 'denied' %}<span class="sec-badge high">negato</span>{% else %}ok{% if v.duration_seconds %} · {{ v.duration_seconds|floatformat:0 }} s{% endif %}{% endif %}</td></tr>{% endfor %}
+  </tbody></table>
+  <p class="pv-text"><a href="{% url 'security:vpn_history' %}?giorni=90&amp;q={{ a.vpn.elenco.0.username|urlencode }}">Tutti gli accessi VPN</a></p>
+  {% endif %}
+
+  <h3 class="pv-h">Dove è entrato · Registro accessi</h3>
+  {% if not a.vede_registro %}<p class="pv-text sec-muted">Serve il permesso «Consultare il registro accessi».</p>
+  {% elif not a.registro %}<p class="pv-text sec-muted">Nessun account da cercare nel registro.</p>
+  {% else %}
+  <p class="pv-text sec-muted">Ultimi {{ a.registro.giorni }} giorni, account: {{ a.nomi|join:", " }}.</p>
+  <div class="idp-pv-conti">
+    <a href="{{ a.registro.url.accessi }}">Accessi <strong>{{ a.registro.conti.accessi }}</strong></a>
+    <a href="{{ a.registro.url.privilegi }}">Con privilegi <strong>{{ a.registro.conti.privilegi }}</strong></a>
+    <a href="{{ a.registro.url.fuori }}">Fuori orario <strong>{{ a.registro.conti.fuori }}</strong></a>
+    <a href="{{ a.registro.url.falliti }}">Falliti <strong>{{ a.registro.conti.falliti }}</strong></a>
+  </div>
+  {% if a.registro.gruppi %}
+  <table class="idp-pv-tab"><thead><tr><th>Sistema</th><th>Eventi</th><th>Ultimo</th></tr></thead><tbody>
+  {% for g in a.registro.gruppi %}<tr><td><a href="{{ g.url }}">{{ g.nome }}</a></td><td>{{ g.n }}{% if g.falliti %} · {{ g.falliti }} falliti{% endif %}</td><td>{{ g.ultimo|date:"d/m H:i" }}</td></tr>{% endfor %}
+  </tbody></table>
+  {% if a.registro.gruppi_n > a.registro.righe %}<p class="pv-text sec-muted">Primi {{ a.registro.righe }} sistemi su {{ a.registro.gruppi_n }}.</p>{% endif %}
+  {% endif %}
+  <p class="pv-text"><a href="{{ a.registro.url.tutti }}">Apri nel Registro accessi</a> · la consultazione resta registrata.</p>
+  {% endif %}
+</div>

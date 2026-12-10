@@ -33,6 +33,7 @@ FILTRI = [
     ("licenze_sprecate", "Licenze sprecate"),
     ("casella_piena", f"Casella piena oltre il {CASELLA_PIENA_PERCENTO}%"),
     ("pc_problemi", "PC con problemi"),
+    ("rischio_accettato", "Rischio accettato"),
     ("non_presenti", "Non più in Microsoft 365"),
 ]
 
@@ -106,36 +107,117 @@ def _anagrafica(ids) -> dict[int, dict]:
     return out
 
 
-def problemi(u, pcs=()) -> list[tuple[str, str]]:
-    """(tono, testo) delle cose da controllare su un account, dal più grave."""
+# --- Rischio accettato (n.19) -----------------------------------------------------------------------
+# Un problema di un account (es. «Nessun metodo MFA registrato» su una casella di servizio) si può
+# togliere dai controlli con un'accettazione del rischio: motivo, chi, quando, scadenza. È una regola
+# tra le Soppressioni del SOC (``SecurityAlertSuppressionRule``, ``event_type`` qui sotto): stessa
+# scadenza con promemoria e stessa revoca con motivo; resta visibile nella scheda, nell'elenco
+# («Rischio accettato») e in SOC › Soppressioni. Gli ex dipendenti attivi e i problemi dei PC non si accettano qui.
+
+EVENT_RISCHIO = "persone_rischio_accettato"
+ACCETTABILI = {
+    "inoltri": "Posta inoltrata fuori",
+    "admin_senza_mfa": "Amministratore senza MFA registrata",
+    "senza_mfa": "Nessun metodo MFA registrato",
+    "inattivo": "Nessun accesso (licenza occupata)",
+    "senza_licenza": "Abilitato senza licenza",
+    "licenze_disabilitato": "Account disabilitato con licenze",
+    "casella_piena": "Casella di posta piena",
+    "password_vecchia": "Password non cambiata da tempo",
+    "da_classificare": "Account da classificare",
+}
+RISCHIO_GIORNI_MAX = 366
+MOTIVO_MIN = 10
+
+
+def rischi_accettati(utenti_ids=None) -> dict[tuple[int, str], object]:
+    """{(id UtenteM365, codice problema): regola} delle accettazioni attive (non revocate, non scadute)."""
+    from security.models import SecurityAlertSuppressionRule
+    from security.services import soppressioni_scadenza
+
+    qs = SecurityAlertSuppressionRule.objects.filter(soppressioni_scadenza.attive_q(), event_type=EVENT_RISCHIO).select_related("created_by")
+    out = {}
+    voluti = set(utenti_ids) if utenti_ids is not None else None
+    for regola in qs.order_by("created_at"):
+        m = regola.match_payload or {}
+        try:
+            uid = int(m.get("utente_id"))
+        except (TypeError, ValueError):
+            continue
+        if m.get("problema") in ACCETTABILI and (voluti is None or uid in voluti):
+            out[(uid, m["problema"])] = regola
+    return out
+
+
+def accetta_rischio(utenti, codice: str, *, motivo: str, scadenza, user) -> list:
+    """Crea l'accettazione del rischio di ``codice`` per ogni account (salta quelli già coperti). Ritorna le regole create."""
+    from security.models import SecurityAlertSuppressionRule
+
+    if codice not in ACCETTABILI:
+        raise ValueError("Questo problema non si può accettare.")
+    motivo = (motivo or "").strip()
+    if len(motivo) < MOTIVO_MIN:
+        raise ValueError(f"Scrivi il motivo (almeno {MOTIVO_MIN} caratteri): resta nella soppressione e nell'audit.")
+    oggi = _oggi()
+    if scadenza is None or scadenza <= oggi or scadenza > oggi + timedelta(days=RISCHIO_GIORNI_MAX):
+        raise ValueError("La scadenza è obbligatoria, dopo oggi ed entro un anno: alla scadenza il problema torna a contare.")
+    gia = rischi_accettati([u.pk for u in utenti])
+    actor = user.get_username() if getattr(user, "pk", None) else "ui"
+    fine = timezone.make_aware(datetime.combine(scadenza, time(23, 59)))
+    create = []
+    for u in utenti:
+        if (u.pk, codice) in gia:
+            continue
+        create.append(SecurityAlertSuppressionRule.objects.create(
+            name=f"Persone · rischio accettato · {ACCETTABILI[codice]}: {u.upn or u.nome}"[:160], event_type=EVENT_RISCHIO,
+            match_payload={"utente_id": u.pk, "problema": codice, "upn": u.upn}, scope_type="persone", reason=motivo[:1000],
+            owner=actor[:120], created_by=user if getattr(user, "pk", None) else None, expires_at=fine))
+    return create
+
+
+def problemi_codici(u, pcs=()) -> list[tuple[str, str, str]]:
+    """(codice, tono, testo) delle cose da controllare su un account, dal più grave. Codice «pc» per i PC."""
     out = []
     if cessato_attivo(u):
-        out.append(("critical", f"Ex dipendente (cessato il {u.cessato_il:%d/%m/%Y}) con l'account ancora attivo"))
+        out.append(("cessato_attivo", "critical", f"Ex dipendente (cessato il {u.cessato_il:%d/%m/%Y}) con l'account ancora attivo"))
     for inoltro in u.inoltri_esterni or []:
-        out.append(("critical", f"Posta inoltrata fuori: {', '.join(inoltro['a'])} ({inoltro['azione']}, regola «{inoltro['regola']}»)"))
+        out.append(("inoltri", "critical", f"Posta inoltrata fuori: {', '.join(inoltro['a'])} ({inoltro['azione']}, regola «{inoltro['regola']}»)"))
     if u.amministratore and senza_mfa(u):
-        out.append(("critical", "Amministratore senza MFA registrata"))
+        out.append(("admin_senza_mfa", "critical", "Amministratore senza MFA registrata"))
     elif senza_mfa(u):
-        out.append(("warning", "Nessun metodo MFA registrato"))
+        out.append(("senza_mfa", "warning", "Nessun metodo MFA registrato"))
     if inattivo(u):
         g = u.giorni_senza_accesso
-        out.append(("warning", "Mai entrato" if u.ultimo_accesso is None else f"Nessun accesso da {g} giorni (licenza occupata)"))
+        out.append(("inattivo", "warning", "Mai entrato" if u.ultimo_accesso is None else f"Nessun accesso da {g} giorni (licenza occupata)"))
     if u.abilitato and not u.licenze and not u.ospite and u.tipo == u.TIPO_PERSONA:
-        out.append(("info", "Abilitato senza licenza"))
+        out.append(("senza_licenza", "info", "Abilitato senza licenza"))
     if not u.abilitato and u.licenze and not u.ospite:
-        out.append(("info", f"Account disabilitato con {len(u.licenze)} licenz{'a' if len(u.licenze) == 1 else 'e'} da liberare"))
+        out.append(("licenze_disabilitato", "info", f"Account disabilitato con {len(u.licenze)} licenz{'a' if len(u.licenze) == 1 else 'e'} da liberare"))
     if casella_piena(u):
-        out.append(("warning", f"Casella di posta piena al {u.casella_percento}%"))
+        out.append(("casella_piena", "warning", f"Casella di posta piena al {u.casella_percento}%"))
     if u.abilitato and u.password_cambiata_il and not u.da_ad:
         giorni = (_oggi() - timezone.localtime(u.password_cambiata_il).date()).days
         if giorni > PASSWORD_VECCHIA_GIORNI:
-            out.append(("info", f"Password non cambiata da {giorni} giorni"))
+            out.append(("password_vecchia", "info", f"Password non cambiata da {giorni} giorni"))
     if u.tipo == u.TIPO_DA_CLASSIFICARE and u.abilitato:
-        out.append(("info", "Account da classificare (non collegato all'anagrafica)"))
+        out.append(("da_classificare", "info", "Account da classificare (non collegato all'anagrafica)"))
     for d in pcs:
         for p in d.problemi_label:
-            out.append(("warning", f"{d.nome}: {p}"))
+            out.append(("pc", "warning", f"{d.nome}: {p}"))
     return out
+
+
+def problemi(u, pcs=(), accettati=None) -> list[tuple[str, str]]:
+    """(tono, testo) delle cose da controllare su un account, dal più grave, senza quelle col rischio accettato.
+
+    ``accettati``: {(id utente, codice): regola} già letto (elenchi); None = lo legge per questo account."""
+    if accettati is None:
+        accettati = rischi_accettati([u.pk]) if u.pk else {}
+    return [(t, testo) for codice, t, testo in problemi_codici(u, pcs) if (u.pk, codice) not in accettati]
+
+
+def _accettato(r, *codici) -> bool:
+    return any(c in r.get("accettati", {}) for c in codici)
 
 
 def righe_utenti():
@@ -148,10 +230,11 @@ def righe_utenti():
                   .values("utente").annotate(n=Count("id")).values_list("utente", "n"))
     anag = _anagrafica(u.anagrafica_id for u in utenti)
     ditte = _ditte_m365()
+    accettati = rischi_accettati()
     righe = []
     for u in utenti:
         upc = pcs.get((u.upn or "").lower(), [])
-        pr = problemi(u, upc)
+        pr = problemi(u, upc, accettati)
         a = anag.get(u.anagrafica_id) or {}
         usc = uscita(u, upc, gruppi.get(u.pk, 0)) if (u.cessato_il and u.presente) else None
         righe.append({
@@ -159,6 +242,7 @@ def righe_utenti():
             "reparto": u.reparto or a.get("reparto") or "", "mansione": u.qualifica or a.get("mansione") or "",
             "gravi": sum(1 for t, _ in pr if t == "critical"), "avvisi": sum(1 for t, _ in pr if t == "warning"),
             "ditta": ditte.get((u.upn or u.entra_id or "").strip().lower()),
+            "accettati": {c: regola for (uid, c), regola in accettati.items() if uid == u.pk},
         })
     righe.sort(key=lambda r: (not r["u"].presente, -r["gravi"], -r["avvisi"], (r["u"].nome or "").casefold()))
     return righe
@@ -179,15 +263,16 @@ def _test_filtro(codice):
         "da_classificare": lambda r: r["u"].presente and r["u"].tipo == r["u"].TIPO_DA_CLASSIFICARE,
         "esterni": lambda r: r["u"].presente and (r["u"].ospite or r["u"].tipo == r["u"].TIPO_ESTERNO),
         "cessati_attivi": lambda r: r["u"].presente and cessato_attivo(r["u"]),
-        "inattivi": lambda r: r["u"].presente and inattivo(r["u"]),
-        "senza_mfa": lambda r: r["u"].presente and senza_mfa(r["u"]),
+        "inattivi": lambda r: r["u"].presente and inattivo(r["u"]) and not _accettato(r, "inattivo"),
+        "senza_mfa": lambda r: r["u"].presente and senza_mfa(r["u"]) and not _accettato(r, "senza_mfa", "admin_senza_mfa"),
         "amministratori": lambda r: r["u"].presente and bool(r["u"].amministratore),
         "disabilitati": lambda r: r["u"].presente and not r["u"].abilitato,
         "senza_licenza": lambda r: r["u"].presente and r["u"].abilitato and not r["u"].licenze and not r["u"].ospite,
         "uscite_aperte": lambda r: r["u"].presente and bool(r.get("uscita") and r["uscita"]["aperte"]),
-        "inoltri_esterni": lambda r: r["u"].presente and bool(r["u"].inoltri_esterni),
+        "inoltri_esterni": lambda r: r["u"].presente and bool(r["u"].inoltri_esterni) and not _accettato(r, "inoltri"),
         "licenze_sprecate": lambda r: r["u"].presente and licenza_sprecata(r["u"]),
-        "casella_piena": lambda r: r["u"].presente and casella_piena(r["u"]),
+        "casella_piena": lambda r: r["u"].presente and casella_piena(r["u"]) and not _accettato(r, "casella_piena"),
+        "rischio_accettato": lambda r: r["u"].presente and bool(r.get("accettati")),
         "pc_problemi": lambda r: r["u"].presente and any(d.problemi for d in r["pc"]),
         "non_presenti": lambda r: not r["u"].presente,
     }[codice]
@@ -395,7 +480,7 @@ def accessi_m365(u) -> dict:
             "letti": bool(soc_settings.value("entra.accessi.attivo"))}
 
 
-def scheda(u, *, vede_registro: bool = False) -> dict:
+def scheda(u, *, vede_registro: bool = False, leggera: bool = False) -> dict:
     """Tutto quello che il portale sa di un account: per la scheda e per il suo export.
 
     ``vede_registro`` (``can_view_registro_accessi``): l'elenco degli accessi a Microsoft 365 (ora, IP, città)
@@ -422,14 +507,19 @@ def scheda(u, *, vede_registro: bool = False) -> dict:
     from security.services import segnalazioni_collegate
 
     nomi_account = account_persona(u, account_ad)
+    accettati = rischi_accettati([u.pk])
     storico = list(AuditLog.objects.filter(oggetto_tipo="security.utentem365", oggetto_id=str(u.pk)).order_by("-created_at")[:30])
     out = {
-        "u": u, "pc": pcs, "anagrafica": anag, "gruppi": gruppi_utente(u), "problemi": problemi(u, pcs),
+        "u": u, "pc": pcs, "anagrafica": anag, "gruppi": gruppi_utente(u), "problemi": problemi(u, pcs, accettati),
+        "accettabili": [(c, testo) for c, _t, testo in problemi_codici(u, pcs) if c in ACCETTABILI and (u.pk, c) not in accettati],
+        "rischi": [{"codice": c, "problema": ACCETTABILI[c], "regola": regola} for (_uid, c), regola in accettati.items()],
         "account_ad": account_ad, "vpn": vpn_lista, "vpn_totale": vpn_tot, "vpn_negati": vpn_negati, "vpn_giorni": VPN_GIORNI,
         "vpn_utente": u.ad_sam or (u.upn or "").split("@")[0],
         "asset": asset, "licenze_sw": licenze_sw, "storico": storico,
-        "account_persona": nomi_account, "segnalazioni": segnalazioni_collegate.per_account(nomi_account, riservati=vede_registro),
-        "accessi_m365": accessi_m365(u) if vede_registro else None,
+        # ``leggera``: segnalazioni e accessi a Microsoft 365 (le parti più lente) si caricano dopo la pagina.
+        "account_persona": nomi_account,
+        "segnalazioni": None if leggera else segnalazioni_collegate.per_account(nomi_account, riservati=vede_registro),
+        "accessi_m365": accessi_m365(u) if vede_registro and not leggera else None,
         "modifiche_gruppi": list(ModificaGruppoM365.objects.filter(membro_id=u.entra_id).select_related("gruppo")[:50]),
         "inattivo_giorni": INATTIVO_GIORNI,
         "identita": _identita_account(u),

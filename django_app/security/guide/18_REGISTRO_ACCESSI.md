@@ -8,7 +8,7 @@ Menu del SOC › **Registro accessi**, quattro schede:
 
 | Scheda | A cosa serve |
 | --- | --- |
-| **Panoramica** | stato della raccolta, «Il registro è a norma?», riquadri delle ultime 24 ore, «Da guardare» |
+| **Panoramica** | stato della raccolta, riga dei sei numeri delle ultime 24 ore, «Da guardare», «Il registro è a norma?» (si apre da solo se qualcosa è da sistemare, altrimenti clic sul titolo) |
 | **Consulta** | ricerca di una persona, un PC o un IP, elenco degli eventi per sezione, filtri ed export; Indagini (solo chi configura) |
 | **Report** | nove report su un periodo, in PDF, Excel o zip, con i report già prodotti e l'invio programmato |
 | **Conformità** | terza riga: Requisiti, Amministratori di sistema, Archivio e sigilli, Verifica annuale, Conservazione e trattamento |
