@@ -157,7 +157,7 @@ def formazione_integrita(request):
         return redirect("anagrafica:formazione_dashboard")
     if request.method == "POST" and request.POST.get("azione") in ("futuri_data", "futuri_prova", "futuri_annulla"):
         return _futuri_azione(request)
-    if request.method == "POST" and request.POST.get("azione") in ("prima_ok", "prima_annulla"):
+    if request.method == "POST" and request.POST.get("azione") in ("prima_ok", "prima_prova", "prima_annulla"):
         return _prima_azione(request)
     if request.method == "POST" and request.POST.get("azione") in ("accorpa_prova", "accorpa", "ripristina_foto"):
         return redirect("anagrafica:formazione_corsi_doppi")  # i corsi doppi si decidono riga per riga
@@ -166,7 +166,7 @@ def formazione_integrita(request):
         from .views_formazione_foto import azione_ripristino
 
         risposta = azione_ripristino(request, reverse("anagrafica:formazione_integrita") + "#foto",
-                                     (TIPO_FOTO, fi.TIPO_FOTO_DATE))
+                                     (TIPO_FOTO, fi.TIPO_FOTO_DATE, fi.TIPO_FOTO_FUORI))
         if risposta is not None:
             return risposta
     if request.method == "POST" and request.POST.get("azione") == "unisci_qualifiche":
@@ -206,6 +206,7 @@ def formazione_integrita(request):
         "n_correggibili": sum(c.n for c in controlli if c.correggibile),
         "futuri": fi.record_date_da_correggere(),
         "prima_assunzione": [g for g in prima_tutti if not prima_causa or g["causa"] == prima_causa],
+        "dopo_cessazione": _con_nomi(fi.record_dopo_cessazione()),
         "n_corsi_doppi": conta_corsi_doppi(),
         "annullati": TrainingEmployeeRecord.tutti.filter(annullato_il__isnull=False)
                      .select_related("corso").order_by("-annullato_il")[:50],
@@ -216,7 +217,7 @@ def _foto_qualifiche(request) -> dict:
     from .services.qualifiche_doppie import TIPO_FOTO
     from .views_formazione_foto import contesto_foto
 
-    return contesto_foto(request, (TIPO_FOTO, fi.TIPO_FOTO_DATE))
+    return contesto_foto(request, (TIPO_FOTO, fi.TIPO_FOTO_DATE, fi.TIPO_FOTO_FUORI))
 
 
 def _qualifiche_doppie():
@@ -239,7 +240,10 @@ def _qualifiche_doppie():
 
 
 def _prima_assunzione() -> list[dict]:
-    gruppi = fi.record_prima_assunzione()
+    return _con_nomi(fi.record_prima_assunzione())
+
+
+def _con_nomi(gruppi: list[dict]) -> list[dict]:
     if gruppi:
         from .exports_hr import _nomi_legacy
 
@@ -254,7 +258,8 @@ def _prima_assunzione() -> list[dict]:
 
 
 def _prima_azione(request):
-    """Completamenti prima dell'assunzione selezionati: «va bene così» o annullamento con motivo."""
+    """Completamenti fuori dal periodo di lavoro selezionati (prima dell'ingresso o dopo la cessazione):
+    «va bene così», prova a secco o annullamento con motivo (foto prima)."""
     torna = reverse("anagrafica:formazione_integrita") + "#prima-assunzione"
     azione = request.POST.get("azione")
     ids = [int(x) for x in request.POST.getlist("record_id") if str(x).isdigit()]
@@ -268,21 +273,30 @@ def _prima_azione(request):
         messages.success(request, f"{n} completament{'o' if n == 1 else 'i'} confermat{'o' if n == 1 else 'i'}: "
                                   "non tornano più in questo controllo.")
         return redirect(torna)
-    if not motivo:
+    if azione == "prima_annulla" and not motivo:
         messages.error(request, "Scrivi il motivo dell'annullamento.")
         return redirect(torna)
-    fatti, saltati = 0, []
-    for r in TrainingEmployeeRecord.objects.filter(pk__in=ids).select_related("corso", "sessione"):
-        try:
-            fi.annulla_record(r, request.user, motivo)
-            fatti += 1
-        except (ValueError, fi.EdizioneChiusa) as exc:
-            saltati.append(f"{r.course_code_snapshot or r.pk}: {exc}")
-    _audit_formazione(request, "integrita_prima_assunzione_annulla", {"record": ids[:200], "fatti": fatti, "motivo": motivo})
-    if fatti:
-        messages.success(request, f"{fatti} completament{'o' if fatti == 1 else 'i'} annullat{'o' if fatti == 1 else 'i'}.")
-    if saltati:
-        messages.warning(request, "Non toccati: " + "; ".join(saltati[:8]))
+    record = list(TrainingEmployeeRecord.objects.filter(pk__in=ids).select_related("corso", "sessione"))
+    esito = fi.annulla_fuori_rapporto(record, request.user, motivo, commit=azione == "prima_annulla")
+    _audit_formazione(request, "integrita_prima_assunzione_annulla" if azione == "prima_annulla"
+                      else "integrita_fuori_rapporto_prova",
+                      {"record": ids[:200], "fatti": esito["annullati"], "da_annullare": esito["da_annullare"],
+                       "motivo": motivo, "foto": esito["foto"], "saltati": len(esito["saltati"])})
+    n = esito["annullati"] if azione == "prima_annulla" else esito["da_annullare"]
+    dettaglio = (f"{esito['prima']} prima dell'ingresso in azienda, {esito['dopo']} dopo la cessazione, "
+                 f"{esito['persone']} person{'a' if esito['persone'] == 1 else 'e'}")
+    if azione == "prima_annulla":
+        if n:
+            messages.success(request, f"{n} completament{'o' if n == 1 else 'i'} annullat{'o' if n == 1 else 'i'} "
+                                      f"({dettaglio}). La foto di prima è in «Foto dei dati»: si può ripristinare.")
+    else:
+        messages.info(request, f"Prova a secco, niente è stato modificato: verrebbero annullati {n} completament"
+                               f"{'o' if n == 1 else 'i'} ({dettaglio}).")
+    if esito["saltati"]:
+        motivi: dict[str, int] = {}
+        for _pk, m in esito["saltati"]:
+            motivi[m] = motivi.get(m, 0) + 1
+        messages.warning(request, "Non toccati: " + "; ".join(f"{k}: {v}" for k, v in motivi.items()))
     return redirect(torna)
 
 

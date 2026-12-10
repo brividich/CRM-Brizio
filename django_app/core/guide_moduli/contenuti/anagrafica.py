@@ -908,6 +908,11 @@ GUIDA = {
                     "prende la data dell'edizione corretta.",
                     "Una qualifica non torna indietro: un completamento più vecchio di quella già registrata (import "
                     "storico, attestato dalla cartella) non cambia la data di conseguimento.",
+                    "Integrità dati → «Dopo la cessazione» (dentro «Completamenti prima dell'assunzione»): corsi datati dopo la "
+                    "fine del rapporto. Per i corsi fuori dal periodo di lavoro: «Seleziona quelli in edizioni interne», "
+                    "«Prova a secco» (dice quanti verrebbero annullati, non scrive niente), «Annulla con motivo (foto prima)»: "
+                    "l'iscrizione diventa «Ritirato», l'edizione resta chiusa, la foto si ripristina da «Foto dei dati». "
+                    "Non si toccano gli attestati già emessi e le edizioni approvate.",
                     "Integrità dati → «Completamenti prima dell'assunzione»: corsi datati prima dell'ingresso in azienda (la più "
                     "vecchia tra prima assunzione, assunzione corrente e primo contratto dello storico contratti). «Perché "
                     "succede» divide le persone per causa, una per persona: Persona o data sbagliata (meno di 15 anni alla data "
