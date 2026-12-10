@@ -56,6 +56,8 @@ def iso27001_page(request):
     """Report › Conformità ISO 27001: un riquadro per controllo dell'Annex A, con esito, numeri, evidenze e cosa fare."""
     if not can_view_security_center(request.user):
         return _denied(request)
+    from urllib.parse import urlencode
+
     from django.shortcuts import redirect
     from django.urls import reverse
 
@@ -83,6 +85,8 @@ def iso27001_page(request):
     return render(request, "security/iso27001.html", {
         "valutazione": iso27001.valuta(dal, al), "periodi": iso27001.PERIODI, "preset": preset, "dal": dal, "al": al,
         "etichetta": etichetta, "can_edit": can_edit,
+        "esito": request.GET.get("esito", "") if request.GET.get("esito", "") in dict(iso27001.STATI) else "",
+        "qs_periodo": urlencode({"periodo": preset, "dal": f"{dal:%Y-%m-%d}", "al": f"{al:%Y-%m-%d}"}),
         "pacchetti": SecurityPacchettoIso.objects.select_related("generato_da").order_by("-periodo_dal", "-generato_il")[:36],
     })
 

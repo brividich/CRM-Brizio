@@ -8,7 +8,7 @@ Si apre dal menu del SOC: **Report › Conformità ISO 27001**.
 
 In alto il **periodo** (mese corrente, mese scorso, ultimi 3 mesi, ultimi 12 mesi, intervallo libero fino a un anno) e il riepilogo: quanti controlli sono **non conformi**, **da guardare**, **conformi**, con **dato non disponibile**.
 
-Sotto, **Da sistemare** elenca i controlli che non sono conformi, dal più grave. Poi un **riquadro per controllo**, raggruppati per area (Minacce e vulnerabilità, Incidenti, Continuità, Log e monitoraggio, Riesame):
+I numeri del riepilogo sono anche filtri: il clic mostra solo i controlli con quell'esito, «Tutti i controlli» li rimette tutti. Sotto, **una riga per controllo** (dal 10/12/2026), raggruppati per area (Minacce e vulnerabilità, Incidenti, Continuità, Log e monitoraggio, Asset e dispositivi, Riesame): esito, cosa risulta, la prima cosa da fare e le evidenze (il nome apre la pagina). Il clic sulla riga apre a destra il **dettaglio** del controllo:
 
 - **Cosa si aspetta l'audit**: la frase che un auditor chiederebbe di dimostrare.
 - **L'esito** calcolato e la frase che lo spiega.

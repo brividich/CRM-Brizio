@@ -42,6 +42,11 @@ Spunti presi da un NAC commerciale, senza bloccare niente: il portale **vede e s
 - **Tabella MAC** ogni 15 minuti dalle 6 alle 20, lunedì-sabato (`contatori_tabella_mac` cron `*/15 6-20 * * 1-6`, prima ogni notte alle 05:30): testi aggiornati in impostazioni SOC, Letture automatiche (dati → In rete adesso), guida Contatori e scheda switch.
 - Test: `assets/tests_rete_presenze.py`.
 
+## Ciclo di vita una riga per PC, ISO 27001 snella (10/12/2026)
+
+- **Ciclo di vita** (n.13-14, variante B): `services/ciclo_vita_checklist.py` (`righe(q)`, `filtra`, `conteggi`, `COLONNE`, `VISTE`) ricompone per dispositivo gli elenchi di `ciclo_vita_pc.quadro()` (che espone `righe_pc`); chiave = asset, altrimenti nome normalizzato (Intune, AD, Entra sulla stessa riga). Colonne Consegna, Dotazione, Intune, Visto, Garanzia, Uscita; tono colonna = peggiore delle voci, «spento» se non si applica (senza assegnatario, senza Intune, senza asset). Template `_cv_checklist.html` (tabella + un `dialog.hub-finestra--laterale` per riga); `?vista=tutti|uscita|fine_vita`, `?q=`. Le sezioni di prima sono in `<details id="sezioni">`; `ciclo-vita.js` apre i `<details>` sul percorso di un'ancora (`data-cv-vai` e `#hash` all'apertura).
+- **ISO 27001** (n.17): `iso27001.html` in tabella densa per area con pannello laterale per controllo; `?esito=ok|attenzione|non_conforme|non_disponibile` dai numeri in cima.
+
 ## Registro identità per persona, rischio accettato, MOD.177 a mano (10/12/2026)
 
 - **Per persona** (n.22): `/soc/persone/account/` si apre con una riga per titolare e gli account sotto i sistemi (`services/identita_persone.py`: `gruppi`, `filtra`, `conteggi`, `stato_controlli` in cache 120 s con `dimentica()` a ogni scelta e dopo `identita.aggiorna`; template `persone/identita_persone.html`, testa comune `persone/_identita_testa.html`, CSS `security/identita.css`). Semaforo da `anagrafica.services.account_accessi` (`fasi()` in blocco, `fase()` la richiama; `valuta()`) più i controlli del registro; raggruppamento per anagrafica, tecnico/ditta, nome senza dominio per servizi e senza titolare. `?vista=account` = vista per account di prima; `?f=guardare|persona|fornitore|servizio|senza`, `?q=`, `?p=` (100 per pagina), `?titolare=` dei vecchi link mappato sul filtro; export `?formato=` una riga per account. `identita_riga` porta alla vista per account.

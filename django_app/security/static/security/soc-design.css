@@ -454,3 +454,17 @@ body.theme-dark .soc-module .agr-sev-high, body.theme-dark .soc-module .agr-sev-
 .soc-module .prop-meter span { display: block; height: 100%; background: var(--success); }
 body.theme-dark .soc-module .prop-esito { color: #86efac; }
 body.theme-dark .soc-module .prop-esito-warn { color: #fcd34d; }
+
+/* Conformità ISO 27001 snella (n.17): una riga per controllo, dettaglio nel pannello laterale. */
+.soc-module .iso-tabella { width: 100%; }
+.soc-module .iso-tabella .iso-area th { padding-top: 12px; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-light); background: transparent; }
+.soc-module .iso-riga { cursor: pointer; }
+.soc-module .iso-riga:hover, .soc-module .iso-riga:focus-visible { background: var(--hover-bg, rgba(0, 43, 92, .05)); outline: none; }
+.soc-module .iso-riga.is-non_conforme td:first-child { box-shadow: inset 3px 0 0 var(--danger); }
+.soc-module .iso-riga.is-attenzione td:first-child { box-shadow: inset 3px 0 0 var(--warning); }
+.soc-module .iso-riga .iso-nome { min-width: 220px; }
+.soc-module .iso-riga .iso-frase-breve, .soc-module .iso-riga .iso-fare { font-size: 12.5px; }
+.soc-module .iso-riga.is-non_conforme .iso-frase-breve { color: var(--danger); }
+.soc-module .iso-riga .iso-ev { font-size: 12px; white-space: nowrap; }
+.soc-module .iso-pannello .lt-read-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.soc-module .iso-pannello .iso-frase { margin: 6px 0; }
