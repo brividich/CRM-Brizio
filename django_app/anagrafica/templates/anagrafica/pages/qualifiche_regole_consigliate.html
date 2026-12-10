@@ -1,0 +1,68 @@
+{% extends "core/base.html" %}
+
+{% block title %}Regole «Serve a» consigliate | Anagrafica HR{% endblock %}
+
+{% block extra_head %}{% include "anagrafica/components/_hr_restyle.html" %}{% endblock %}
+
+{% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
+
+{% block content %}
+{% include "anagrafica/components/_fm_icons.html" %}
+<div class="fmd"><div class="fmd-wrap">
+
+<header class="hub-testata">
+  <div class="hub-testata__titolo">
+    <h1>Regole «Serve a» consigliate</h1>
+    <p class="hub-testata__sotto">Anteprima: niente è ancora cambiato. Le regole valgono per i tipi di qualifica che oggi nessuna regola chiede.</p>
+  </div>
+  <div class="hub-testata__azioni">
+    <a class="hub-btn hub-btn--piatto" href="{% url 'guida_modulo' 'anagrafica' %}#conformita-quadro" title="Come funziona questa pagina">? Guida</a>
+    <a class="fmd-btn-template" href="{% url 'anagrafica:qualifiche_quadro' %}">Torna al quadro</a>
+  </div>
+</header>
+
+<div class="hub-kpi-riga">
+  <div class="hub-kpi"><span class="hub-kpi__valore">{{ applicabili|length }}</span><span class="hub-kpi__etichetta">regole da applicare</span></div>
+  <div class="hub-kpi"><span class="hub-kpi__valore">{{ nuove }}</span><span class="hub-kpi__etichetta">volte in cui una persona diventa «richiesta»</span></div>
+  <div class="hub-kpi"><span class="hub-kpi__valore">{{ nuove_da_sistemare }}</span><span class="hub-kpi__etichetta">di queste mancanti o scadute oggi</span></div>
+</div>
+
+<details class="hub-nota"><summary>Da dove vengono</summary>
+  <p>Obblighi di legge: formazione lavoratori (ASR) a tutti; BLS-D, primo soccorso e antincendio agli addetti nominati; preposti ai preposti; RLS e ASPP agli incarichi; carrelli alle mansioni di rischio con carrello. «A tutti» = ogni ruolo aziendale attivo; gli addetti e gli incarichi sono i ruoli con quel nome (organigramma della sicurezza). Si salvano come in «Serve a» della qualifica e si tolgono da lì.</p>
+</details>
+
+<table class="hub-tabella-densa">
+  <thead><tr><th>Qualifica</th><th>A chi</th><th>Cosa crea</th><th class="fmd-r">Richiesta oggi</th><th class="fmd-r">Dopo</th><th class="fmd-r">Mancanti o scadute</th></tr></thead>
+  <tbody>
+  {% for p in proposte %}
+    <tr>
+      <td><a href="{% url 'anagrafica:tipo_qualifica_detail' p.tipo.pk %}#tq-serve-a">{{ p.tipo.nome }}</a></td>
+      <td>{{ p.a_chi }}</td>
+      <td>
+        {% if p.applicabile %}
+          {% if p.ruoli %}Ruoli: {% for r in p.ruoli %}{{ r.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}
+          {% if p.mansioni %}Mansioni di rischio: {% for m in p.mansioni %}{{ m.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}
+          {% if p.senza_ruolo %}<br><small class="fmd-muted">{{ p.senza_ruolo }} person{{ p.senza_ruolo|pluralize:"a,e" }} in forza senza ruolo aziendale: per loro resta non richiesta finché non hanno un ruolo.</small>{% endif %}
+        {% else %}
+          <span class="fmd-badge fmd-b-amber">Da completare a mano</span> <small>{{ p.da_completare }}</small>
+        {% endif %}
+      </td>
+      <td class="fmd-r">{% if p.applicabile %}{{ p.richieste_prima }}{% else %}—{% endif %}</td>
+      <td class="fmd-r">{% if p.applicabile %}<strong>{{ p.richieste_dopo }}</strong>{% else %}—{% endif %}</td>
+      <td class="fmd-r">{% if p.applicabile %}{{ p.nuove_da_sistemare }}{% else %}—{% endif %}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="6" class="fmd-muted">Nessun tipo senza regola riconosciuto: niente da applicare.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+{% if applicabili %}
+<form method="post" class="hub-azioni-sotto">
+  {% csrf_token %}
+  <button class="fmd-btn fmd-btn-primary" type="submit" data-hub-confirm="Applicare {{ applicabili|length }} regole «Serve a»? Le scadenze di queste qualifiche cominceranno a dare allarmi.">Applica le regole consigliate</button>
+</form>
+{% endif %}
+
+</div></div>
+{% endblock %}

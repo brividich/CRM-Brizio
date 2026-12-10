@@ -455,6 +455,7 @@ from .qualifiche import (
     qualifiche_allinea,
     abilitazioni_persone,
     qualifiche_quadro,
+    qualifiche_regole_consigliate,
     qualifica_rinnova_pannello,
     qualifica_sessione_attestati,
     tipo_qualifica_serve_a,

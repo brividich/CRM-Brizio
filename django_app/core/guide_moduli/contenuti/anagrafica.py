@@ -380,6 +380,24 @@ GUIDA = {
             ],
         },
         {
+            "id": "organigramma-controllo",
+            "titolo": "Controllo organigramma: cosa non torna, com'era al…, registro delle modifiche",
+            "blocchi": [
+                ("p", "Organigramma › «Controllo organigramma» (amministratori dell'anagrafica, solo lettura). In alto cinque "
+                      "riquadri, ognuno porta alla sua tabella: «Persone senza capo» (con la regola di «Capo di ogni persona»), "
+                      "«Reparti e aree senza responsabile» (solo quelli con persone in forza), «Cicli nel «riporta a»» (ruoli "
+                      "che si riportano a vicenda, o capi in cerchio), «Responsabili cessati o in uscita» (pratica di uscita "
+                      "aperta o cessazione futura), «Responsabili in più reparti» (può andare bene: va confermato)."),
+                ("p", "«Com'era al…»: scegli un giorno (o un fine mese) e la pagina mostra l'ultima foto fino a quel giorno: "
+                      "reparti con responsabili e numero di persone, e per ogni persona reparto, area, capo e ruoli, con "
+                      "«Cambiato» se oggi è diverso. Le foto si salvano ogni notte alle 23:45, solo se qualcosa è cambiato: "
+                      "la prima la notte dopo l'aggiornamento."),
+                ("p", "«Registro delle modifiche»: da una foto alla successiva (e dall'ultima a oggi) chi è entrato o uscito, "
+                      "chi ha cambiato capo, reparto, area o ruoli, i responsabili di reparti e aree, le rinomine e i "
+                      "«riporta a» dei ruoli, con prima e dopo. Niente PDF."),
+            ],
+        },
+        {
             "id": "organigramma-ufficiale",
             "titolo": "Organigramma ufficiale: disegnarlo, pubblicarlo, stamparlo",
             "blocchi": [
@@ -608,6 +626,12 @@ GUIDA = {
                     "quando ci sono non richieste): elenca i tipi che qualcuno possiede ma che nessuna regola chiede, con il "
                     "numero di persone; il nome apre «Serve a» nella scheda della qualifica. Finché non è compilato, le loro "
                     "scadenze non danno allarmi.",
+                    "«Applica le regole consigliate…» (amministratori dell'anagrafica) apre un'anteprima: per ogni tipo "
+                    "riconosciuto dal nome dice a chi servirà (formazione lavoratori a tutti i ruoli aziendali; BLS-D, primo "
+                    "soccorso e antincendio ai ruoli degli addetti; preposti, RLS e ASPP ai ruoli con quel nome; carrelli alle "
+                    "mansioni di rischio con carrello), quante persone la devono avere oggi e dopo e quante di queste l'hanno "
+                    "mancante o scaduta. Se nel portale manca il ruolo o la mansione la riga è «Da completare a mano». "
+                    "Niente cambia finché non premi «Applica le regole consigliate»; le regole si tolgono da «Serve a».",
                 ]),
             ],
         },

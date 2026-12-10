@@ -4,7 +4,7 @@
 > Fonte unica: `django_app/automazioni/schedules.py`. **Non modificare a mano**:
 > si rigenera identico a ogni aggiunta di un'automazione (e a ogni deploy via `setup_q_schedules`).
 
-**Totale automazioni disponibili:** 133
+**Totale automazioni disponibili:** 134
 
 Ogni automazione è un task periodico gestito da django-q2 e può essere **disattivata** dalla Centrale di comando (Monitoring → ScheduleControl) senza toccare il codice.
 
@@ -17,6 +17,12 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Quando gira:** ogni giorno, alle 00:40
 - **Task eseguito:** `anagrafica.tasks.run_integrita_sicurezza`
 - **Cosa fa:** ANAGRAFICA HR — controllo di integrita' requisiti/adempimenti/visite: il report finisce in monitoring (vedi anagrafica.services.integrita_scadenze).
+
+### `anagrafica_organigramma_foto`
+
+- **Quando gira:** ogni giorno, alle 23:45
+- **Task eseguito:** `anagrafica.tasks.run_organigramma_foto`
+- **Cosa fa:** ANAGRAFICA — foto dell'organigramma (capi, reparti, aree, responsabili, «riporta a»): si salva solo se è cambiato dall'ultima. Serve a «com'era al…» e al registro delle modifiche.
 
 ### `anagrafica_report_retention`
 
