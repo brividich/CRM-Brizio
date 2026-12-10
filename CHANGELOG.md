@@ -9,6 +9,15 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Competenze › Attestati da cartella: regole da controllare e rilettura dei soli file nuovi o cambiati (n.55/62)
+- `anagrafica/services/attestati_cartella.py`: `regole_sospette()` (regole attive col corso che non torna con la sottocartella, o archiviato, con proposta da `suggerisci_corso`), `gia_letti()` ed `elenca()` che con `lotto.solo_nuovi` salta i file con stesso percorso, dimensione e data di letture precedenti della stessa cartella.
+- `anagrafica/models_attestati_cartella.py` + migrazione `0294_attestati_cartella_solo_nuovi` (`solo_nuovi`, `file_saltati` sul lotto).
+- `anagrafica/views_attestati_cartella.py` (casella «Solo file nuovi o cambiati», azione `correggi_regola` con audit e rivalutazione), template `formazione_attestati_cartella.html` e `formazione_attestati_cartella_lotto.html` (riquadro «Regole da controllare», «Già letti, saltati»).
+- Test `anagrafica/tests_attestati_cartella_regole.py`; guide `formazione_guida.html` e Centro guide.
+
+### Competenze › Qualifiche: avviso «N tipi di qualifica non hanno nessuna regola «Serve a»» (n.53)
+- `anagrafica/services/qualifiche_quadro.py` (`tipi_senza_regola`), `components/_tipi_senza_regola.html` (nuovo) nel quadro «Qualifiche e abilitazioni» e nello scadenzario, con link a «Serve a» della qualifica; `views/qualifiche.py`; test in `tests_qualifiche_quadro.py`; guide.
+
 ### Anagrafica › scheda dipendente: «Account e accessi» con semaforo e cose da fare (n.71)
 - `anagrafica/services/account_accessi.py` (nuovo): `fase` (ingresso / uscita / cessato / in forza), `valuta` (semaforo di un account), `quadro` (Portale HUB, Microsoft 365, Active Directory, VPN, Badge con i dati già letti: `UtenteLegacy` collegato, `security.UtenteM365`, `security.IdentitaAccount`) e cose da fare a ingresso e uscita (anche le attività IT aperte delle pratiche).
 - `anagrafica/views/dipendenti.py` (`_account_accessi` al posto di `_soc_identita`/`_soc_account_m365`), `pages/dipendente_detail.html` (riquadro rifatto); le pagine SOC › Persone e Registro identità non cambiano.

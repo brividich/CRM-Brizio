@@ -62,6 +62,10 @@ class AttestatiCartellaLotto(models.Model):
     totale_file = models.PositiveIntegerField(default=0)
     file_letti = models.PositiveIntegerField(default=0)
     file_caricati = models.PositiveIntegerField(default=0)
+    solo_nuovi = models.BooleanField(
+        default=False, help_text="Rilettura: si saltano i file già letti in una lettura precedente della stessa "
+                                 "cartella con lo stesso percorso, dimensione e data.")
+    file_saltati = models.PositiveIntegerField(default=0, help_text="File saltati perché già letti e non cambiati.")
     errore = models.TextField(blank=True)
     creato_il = models.DateTimeField(auto_now_add=True)
     aggiornato_il = models.DateTimeField(auto_now=True)

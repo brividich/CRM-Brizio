@@ -66,6 +66,8 @@
   {% if filtri.reparto or filtri.q or filtri.vedi or filtri.persona %}<a class="hub-btn hub-btn--piatto" href="{% url 'anagrafica:qualifiche_quadro' %}">Togli i filtri</a>{% endif %}
 </form>
 
+{% include "anagrafica/components/_tipi_senza_regola.html" with tipi=tipi_senza_regola %}
+
 <details class="hub-nota"><summary>Cosa mostra questa pagina</summary>
   <p><strong>Qualifiche</strong>: patentini, nomine e abilitazioni personali (catalogo Qualifiche), la registrazione più recente per tipo. <strong>Processi MOD.128</strong>: i processi qualificati a cui la persona è abilitata, con l'esito dei requisiti del processo; non sono qualifiche ma certificazioni di processo. <strong>Requisiti di oggi</strong>: le qualifiche che oggi chiedono alla persona il ruolo operativo, il Mansionario, i processi MOD.128 e la mansione di rischio («Serve a» nella scheda della qualifica).</p>
   <p>«Non richiesta oggi» è una qualifica scaduta o in scadenza che nessuna regola chiede: resta nello storico senza allarme. Il motivo: <strong>persona cessata</strong>; <strong>nessuna regola «Serve a»</strong> (il tipo non è collegato a niente: se serve, collegalo dalla scheda della qualifica); <strong>ruolo lasciato</strong> (la regola c'è ma la persona non ha più quel ruolo, mansione o processo).</p>

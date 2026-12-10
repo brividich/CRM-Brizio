@@ -710,7 +710,10 @@ def qualifiche_scadenzario(request):
         giorni_of=lambda v: v["giorni"] if v["giorni"] is not None else 99999,
     )
 
+    from ..services.qualifiche_quadro import tipi_senza_regola
+
     return render(request, "anagrafica/pages/qualifiche_scadenzario.html", {
+        "tipi_senza_regola": tipi_senza_regola() if counts.get("non_richiesta") else [],
         "filtro_centro": filtro_centro,
         "oggi": oggi,
         "voci": voci,
@@ -1065,10 +1068,12 @@ def qualifiche_quadro(request):
     (``services/qualifiche_quadro``). Ambito del ruolo di chi guarda, solo persone in forza
     (una persona cessata si apre con ``?persona=``).
     """
+    from ..services.qualifiche_quadro import tipi_senza_regola
+
     righe, conta, reparti, filtri = _quadro_righe(request)
     return render(request, "anagrafica/pages/qualifiche_quadro.html", {
         "righe": righe, "conta": conta, "reparti": reparti, "filtri": filtri, "vedi_scelte": VEDI_QUADRO,
-        "oggi": _oggi(),
+        "oggi": _oggi(), "tipi_senza_regola": tipi_senza_regola(),
     })
 
 
