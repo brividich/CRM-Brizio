@@ -46,6 +46,10 @@ SEZIONI: list[dict] = [
                   "valore da impostare."),
             ("nota", "In una fattura «Solo totali» il totale B/N va nella colonna «B/N totale» e il totale "
                      "colore in «Colore totale»; le colonne A3 non si usano."),
+            ("p", "Un PDF ristampato (es. con «Microsoft Print to PDF») o scansionato non contiene testo: "
+                  "viene letto con il riconoscimento del testo e compare l'avviso giallo «Il PDF non "
+                  "conteneva testo». Controlla numero, matricole e letture prima di salvare; se puoi, "
+                  "usa l'XML o il PDF originale."),
         ],
     },
     {

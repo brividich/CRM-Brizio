@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Contatori: fattura PDF ristampata o scansionata letta con l'OCR
+
+Una fattura Copylab ristampata con «Microsoft Print to PDF» non ha testo (le lettere sono disegni) e l'import rispondeva «formato non riconosciuto».
+- `django_app/contatori/fattura_import.py`: `_testo_pdf` usa il testo nativo e, sotto 40 caratteri, l'OCR comune di `core.lettura_documenti` (Tesseract, 200 dpi); avviso giallo «Il PDF non conteneva testo» da controllare; senza Tesseract messaggio che chiede l'XML o il PDF originale. Vale anche per «Importa più fatture».
+- `django_app/contatori/tests_fattura_import.py`: test con PDF senza testo (OCR simulato) e senza OCR.
+- Guide: `contatori/guida.py` («Caricare la fattura»), `core/guide_moduli/contenuti/contatori.py` (problemi), `docs/moduli/contatori.md`.
+
 ### Formazione: date dei completamenti reali (mai nel futuro, ultima presenza, qualifica che non torna indietro)
 
 Dall'analisi dei dati di produzione del 10/12/2026: 23 completamenti nel futuro, 198 al 31/12 delle edizioni annuali, 27 fuori dall'edizione, 1.423 doppi su corsi gemelli. Solo codice: i dati si correggono dopo, con un pulsante e la foto prima.
