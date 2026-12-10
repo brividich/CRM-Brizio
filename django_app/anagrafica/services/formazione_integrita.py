@@ -206,8 +206,11 @@ def registra_verifica_nc(sessione, user, esito: str, note: str = "") -> None:
 
 # ── 3. Annullamento motivato ────────────────────────────────────────────────
 
-def annulla_record(record, user, motivo: str) -> dict:
+def annulla_record(record, user, motivo: str, *, non_era_presente: bool = False) -> dict:
     """Annulla un completamento senza cancellarlo.
+
+    Con ``non_era_presente`` (corso finito sulla persona sbagliata) l'iscrizione diventa «Ritirato»
+    e l'edizione resta chiusa: per gli altri partecipanti non cambia niente.
 
     - il record esce da requisiti, scadenze, libretto ed export;
     - l'iscrizione collegata torna «In corso» e si stacca, così il corso si
@@ -253,11 +256,12 @@ def annulla_record(record, user, motivo: str) -> dict:
         record.save(update_fields=["annullato_il", "annullato_da", "annullato_da_nome",
                                    "annullato_motivo", "enrollment"])
         if enrollment is not None and enrollment.stato == "COMPLETATO":
-            enrollment.stato = "IN_CORSO"
+            enrollment.stato = "RITIRATO" if non_era_presente else "IN_CORSO"
             enrollment.save(update_fields=["stato", "updated_at"])
 
         sessione = record.sessione if record.sessione_id else None
-        if sessione is not None and sessione.stato == "COMPLETATA" and not sessione.is_approvata:
+        if (sessione is not None and sessione.stato == "COMPLETATA" and not sessione.is_approvata
+                and not non_era_presente):
             riapri_edizione(sessione, user, motivo)
             riepilogo["edizione_riaperta"] = sessione.codice_sessione
 
@@ -885,3 +889,136 @@ def conferma_prima_assunzione(ids, user, nota: str = "") -> int:
             note=((r.note + "\n") if r.note else "") + riga)
         n += 1
     return n
+
+
+# ── Completamenti fuori dal periodo di lavoro: dopo la cessazione, annullamento in blocco ────
+
+TIPO_FOTO_FUORI = "COMPLETAMENTI_FUORI_RAPPORTO"
+
+
+def cessazioni(ids=None) -> dict[int, date]:
+    """``legacy_anagrafica_id`` → data di cessazione, solo per chi è già cessato."""
+    from ..models import DipendenteAnagraficaAziendale
+
+    qs = DipendenteAnagraficaAziendale.objects.filter(data_cessazione__isnull=False,
+                                                      data_cessazione__lte=timezone.localdate())
+    if ids is not None:
+        qs = qs.filter(legacy_anagrafica_id__in=[int(x) for x in ids])
+    return {int(lid): d for lid, d in qs.values_list("legacy_anagrafica_id", "data_cessazione") if lid}
+
+
+def record_dopo_cessazione() -> list[dict]:
+    """Completamenti validi con la data dopo la cessazione della persona, raggruppati per persona
+    (le persone con più righe in cima). Esclusi quelli già confermati «va bene così»."""
+    from ..models_formazione import TrainingEmployeeRecord
+
+    fine = cessazioni()
+    if not fine:
+        return []
+    persone: dict[int, dict] = {}
+    for r in (TrainingEmployeeRecord.objects.filter(legacy_anagrafica_id__in=list(fine),
+                                                    prima_assunzione_ok_il__isnull=True)
+              .select_related("corso", "sessione").order_by("data_completamento", "pk")):
+        d = fine[r.legacy_anagrafica_id]
+        if not r.data_completamento or r.data_completamento <= d:
+            continue
+        gg = (r.data_completamento - d).days
+        r.dopo_testo = (f"{gg // 365} ann{'o' if gg // 365 == 1 else 'i'}" if gg >= 365 else
+                        f"{gg // 30} mes{'e' if gg // 30 == 1 else 'i'}" if gg >= 60 else
+                        f"{gg} giorn{'o' if gg == 1 else 'i'}")
+        g = persone.setdefault(r.legacy_anagrafica_id, {"legacy_id": r.legacy_anagrafica_id, "cessazione": d,
+                                                        "righe": []})
+        g["righe"].append(r)
+    out = sorted(persone.values(), key=lambda g: (-len(g["righe"]), g["legacy_id"]))
+    for g in out:
+        g["n"] = len(g["righe"])
+    return out
+
+
+def perche_fuori_rapporto(r, ingresso: dict, fine: dict) -> str:
+    """Perché il completamento è fuori dal periodo di lavoro della persona; vuoto se è dentro."""
+    lid, d = r.legacy_anagrafica_id, r.data_completamento
+    if not d:
+        return ""
+    if lid in ingresso and d < ingresso[lid]:
+        return f"prima dell'ingresso in azienda ({ingresso[lid]:%d/%m/%Y})"
+    if lid in fine and d > fine[lid]:
+        return f"dopo la cessazione ({fine[lid]:%d/%m/%Y})"
+    return ""
+
+
+def _blocco_annullamento(r) -> str:
+    if r.is_annullato:
+        return "già annullato"
+    if r.numero_protocollo:
+        return "attestato già emesso: annullalo dalla scheda del completamento"
+    if r.sessione_id and r.sessione.is_approvata:
+        return motivo_blocco_edizione(r.sessione)
+    return ""
+
+
+def _righe_per_la_foto(records) -> list:
+    """Tutto quello che l'annullamento può toccare: completamenti, iscrizioni, qualifiche che li
+    hanno come prova, assegnazioni del corso, e-learning e valutazioni di efficacia da compilare."""
+    from ..models import DipendenteQualifica
+    from ..models_formazione import (
+        TrainingAssignment,
+        TrainingEfficacia,
+        TrainingElearningEnrollment,
+        TrainingEnrollment,
+    )
+
+    ids = [r.pk for r in records]
+    righe = list(records)
+    righe += list(TrainingEnrollment.objects.filter(pk__in=[r.enrollment_id for r in records if r.enrollment_id]))
+    righe += list(DipendenteQualifica.objects.filter(record_formazione_id__in=ids))
+    righe += list(TrainingElearningEnrollment.objects.filter(record_completamento_id__in=ids))
+    righe += list(TrainingEfficacia.objects.filter(record_id__in=ids, valutata_il__isnull=True))
+    for lid, cid in sorted({(r.legacy_anagrafica_id, r.corso_id) for r in records if r.corso_id}):
+        ultima = (TrainingAssignment.objects.filter(corso_id=cid, legacy_anagrafica_id=lid)
+                  .order_by("-ciclo", "-pk").first())
+        if ultima is not None:
+            righe.append(ultima)
+    return righe
+
+
+def annulla_fuori_rapporto(records, user, motivo: str = "", *, commit: bool) -> dict:
+    """Annulla in blocco i completamenti datati prima dell'ingresso in azienda o dopo la cessazione:
+    la persona non poteva esserci. Prova a secco (``commit=False``) ed esecuzione con lo stesso
+    codice; prima di scrivere salva una foto ripristinabile (``TIPO_FOTO_FUORI``, un giro per lancio).
+
+    L'iscrizione diventa «Ritirato» e l'edizione resta chiusa. Non si toccano: chi è dentro il
+    periodo di lavoro, gli attestati già emessi, le edizioni approvate."""
+    records = list(records)
+    lids = {r.legacy_anagrafica_id for r in records}
+    ingresso, fine = date_ingresso(lids), cessazioni(lids)
+    da_fare, saltati = [], []
+    for r in records:
+        blocco = _blocco_annullamento(r)
+        perche = perche_fuori_rapporto(r, ingresso, fine)
+        if not blocco and not perche:
+            blocco = "la data è dentro il periodo di lavoro della persona"
+        if blocco:
+            saltati.append((r.pk, blocco))
+        else:
+            da_fare.append((r, perche))
+    esito = {"da_annullare": len(da_fare), "annullati": 0, "saltati": saltati, "foto": None,
+             "persone": len({r.legacy_anagrafica_id for r, _ in da_fare}),
+             "prima": sum(1 for _, m in da_fare if m.startswith("prima")),
+             "dopo": sum(1 for _, m in da_fare if m.startswith("dopo"))}
+    if not commit or not da_fare:
+        return esito
+    motivo = (motivo or "").strip()
+    if not motivo:
+        raise ValueError("Indica il motivo dell'annullamento.")
+    from . import formazione_foto as ff
+
+    with transaction.atomic():
+        soli = [r for r, _ in da_fare]
+        foto = ff.crea_foto(TIPO_FOTO_FUORI, _righe_per_la_foto(soli), user=user, giro=ff.nuovo_giro(),
+                            etichetta=f"Annullati fuori dal periodo di lavoro: {len(soli)} completamenti",
+                            persone=[r.legacy_anagrafica_id for r in soli])
+        for r, perche in da_fare:
+            annulla_record(r, user, f"{motivo} (data {perche})"[:300], non_era_presente=True)
+    esito["annullati"], esito["foto"] = len(da_fare), foto.pk
+    return esito
