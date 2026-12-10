@@ -155,7 +155,7 @@ GUIDA = {
         },
         {
             "id": "rete-adesso",
-            "titolo": "Rete e VPN › In rete adesso, Macchine e IoT, VLAN, Spostamenti",
+            "titolo": "Rete e VPN › In rete adesso, Avvisi, Macchine e IoT, VLAN, Spostamenti",
             "blocchi": [
                 ("p", "Tre viste dalla tabella MAC degli switch, letta ogni 15 minuti dalle 6 alle 20 (lunedì-sabato), solo sulle porte "
                       "d'accesso (al massimo 3 MAC). Il portale vede e segnala, non blocca: per isolare un dispositivo serve un NAC (802.1X/RADIUS)."),
@@ -188,7 +188,11 @@ GUIDA = {
                     "«VLAN»: cosa c'è in ogni VLAN e chi è fuori posto. In «Dove deve stare ogni tipo» chi configura il SOC scrive accanto "
                     "a ogni tipo il numero della VLAN in cui deve stare (casella «n. VLAN», più numeri separati da virgola; vuoto = nessun "
                     "controllo) e i nomi delle VLAN (24 = TVCC). Sopra ci sono le VLAN viste adesso sugli switch; dopo «Salva» il portale "
-                    "avvisa se una VLAN scritta non ha nessun dispositivo nell'ultima lettura (numero sbagliato o switch non letto).",
+                    "avvisa se una VLAN scritta non ha nessun dispositivo nell'ultima lettura (numero sbagliato o switch non letto). "
+                    "«Proposte dalla rete di adesso»: regole proposte dove almeno il 60% di un tipo è già in una VLAN e nomi letti dagli "
+                    "switch; si spuntano e «Applica le spuntate» le salva.",
+                    "«Avvisi»: gli alert di rete e degli asset critici in una lista, con numeri cliccabili (aperti, gravità alta, rete, "
+                    "asset critici) e azioni in blocco della Coda alert. Gli stessi sono nella Coda alert con Ambito › Asset e rete.",
                     "«Spostamenti»: registro leggibile dei cambi di porta confermati da due letture (tenuto 2 anni): quando, chi, da dove a "
                     "dove, VLAN (in rosso se cambiata). Numeri in alto cliccabili (cambi di porta, ricomparsi altrove, con cambio di VLAN), "
                     "periodo da 7 giorni a 2 anni, Cerca, «Solo questo» per un MAC, Excel e PDF (anche dal Centro report).",

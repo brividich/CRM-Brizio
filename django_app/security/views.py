@@ -125,10 +125,22 @@ def dashboard(request):
 
 @ensure_csrf_cookie
 def alerts_list(request):
+    return alerts_list_pagina(request)
+
+
+def alerts_list_pagina(request, *, pagina_rete: bool = False):
+    """Coda alert. Con ``pagina_rete`` è la pagina «Avvisi» di Rete e VPN: stessi alert, filtro «Asset e rete»
+    sempre acceso e, se non scelto altro, solo quelli da gestire (``services.avvisi_rete``)."""
+    from security.services import avvisi_rete
+
     alerts = SecurityAlert.objects.select_related("source", "event", "event__asset").annotate(evidence_count=Count("evidence_containers")).order_by("-updated_at")
+    ambito = avvisi_rete.AMBITO if pagina_rete else request.GET.get("ambito", "")
+    fonte = request.GET.get("fonte", "") if ambito == avvisi_rete.AMBITO else ""
+    if ambito == avvisi_rete.AMBITO:
+        alerts = avvisi_rete.filtra(alerts, fonte)
 
     # «active» è la vista di lavoro (tutto ciò che non è chiuso); gli altri valori sono Status.
-    status = request.GET.get("status", "")
+    status = request.GET.get("status", "active" if pagina_rete and "status" not in request.GET else "")
     if status == "active":
         alerts = alerts.filter(status__in=ACTIVE_ALERT_STATUSES)
     elif status == "inactive":
@@ -193,6 +205,12 @@ def alerts_list(request):
         "selected_severities": severities,
         "query_without_severity": _querystring_without(request, "severity"),
         "open_cases": _open_cases(),
+        "pagina_rete": pagina_rete,
+        "ambito": ambito,
+        "fonte": fonte,
+        "status_scelto": status,
+        "avvisi_rete": avvisi_rete.conta(),
+        "fonti_rete": [(k, v[0]) for k, v in avvisi_rete.FONTI.items()],
     }
     return render(request, "security/alerts_list.html", context)
 

@@ -3,7 +3,7 @@
 {% block title %}In rete adesso | Security Center AI{% endblock %}
 {% block page_marker %}Dispositivi{% endblock %}
 {% block page_title %}In rete adesso{% endblock %}
-{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261210a"><script src="{% static 'security/soc-rete-tech.js' %}?v=20261210a" defer></script>{% endblock %}
+{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261210b"><script src="{% static 'security/soc-rete-tech.js' %}?v=20261210b" defer></script>{% endblock %}
 
 {% block soc_content %}
 {% include "assets/partials/rete_stile.html" %}
@@ -69,7 +69,7 @@
     </section>
 
     <section class="g-card" aria-label="Switch">
-      <h2 class="g-titolo"><span class="g-titolo-pre" aria-hidden="true">//</span>Switch <small>{{ switch|length }}</small></h2>
+      <h2 class="g-titolo"><span class="g-titolo-pre" aria-hidden="true">//</span>Switch <small>{{ switch|length }}</small> <a class="g-titolo-link" href="{% url 'contatori:switch_rete_procedura' %}" title="Procedura a passi: dati, prova della lettura con OK/NO, salva (serve «Contatori - Gestione»)">+ Aggiungi uno switch</a></h2>
       <div class="g-switch">
         {% for s in switch %}
         <div class="g-sw{% if not s.letto %} is-spento{% endif %}">

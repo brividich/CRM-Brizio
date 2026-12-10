@@ -1,0 +1,27 @@
+{% extends "core/base.html" %}
+{% block title %}Fotogramma · {{ s.asset.name }}{% endblock %}
+{% block content %}
+<header class="hub-testata">
+  <div class="hub-testata__titolo"><h1>Fotogramma: {{ s.asset.name }}</h1>
+    <p class="hub-testata__sotto">Scaricato dalla telecamera nel momento in cui lo chiedi, non si salva. Chi lo guarda e quando resta nel registro qui sotto e nello storico dell'asset critico.</p></div>
+  <div class="hub-testata__azioni"><a class="hub-btn" href="{% url 'contatori:sorveglianza' %}">Torna ad Asset critici</a><a class="hub-btn" href="{% url 'contatori:guida' %}#asset-critici">? Guida</a></div>
+</header>
+{% if not s.snapshot_url %}
+  <p class="hub-nota">Questa telecamera non ha l'indirizzo del fotogramma: indicalo in «Modifica» (Asset critici).</p>
+{% elif mostra %}
+  <figure style="margin:0 0 16px">
+    <img src="{% url 'contatori:sorveglianza_fotogramma' s.pk %}?img=1" alt="Fotogramma di {{ s.asset.name }} scaricato adesso" style="max-width:100%;height:auto;border-radius:10px;border:1px solid var(--border,#dbe3ef)">
+    <figcaption class="muted">Scaricato alle {% now "H:i:s" %}. <a href="?mostra=1">Scarica di nuovo</a></figcaption>
+  </figure>
+{% else %}
+  <p><a class="btn" href="?mostra=1">Mostra il fotogramma</a> <span class="muted">la visione viene registrata con il tuo nome</span></p>
+{% endif %}
+<h2 style="font-size:16px;margin:18px 0 6px">Chi ha guardato</h2>
+{% if visioni %}
+<table class="hub-tabella-densa">
+  <thead><tr><th scope="col">Quando</th><th scope="col">Chi</th></tr></thead>
+  <tbody>{% for e in visioni %}<tr><td style="white-space:nowrap">{{ e.inizio|date:"d/m/Y H:i:s" }}</td><td>{{ e.utente }}</td></tr>{% endfor %}</tbody>
+</table>
+<p class="muted">Le ultime 30 visioni; le precedenti sono nello storico dell'asset critico e nell'audit.</p>
+{% else %}<p class="muted">Nessuno l'ha ancora guardato.</p>{% endif %}
+{% endblock %}

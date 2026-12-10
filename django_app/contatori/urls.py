@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, views_sorveglianza, views_tabelle, views_verifica_oid, views_wizard
+from . import views, views_sorveglianza, views_switch_rete, views_tabelle, views_verifica_oid, views_wizard
 
 app_name = "contatori"
 urlpatterns = [
@@ -54,6 +54,7 @@ urlpatterns = [
     path("asset-critici/<int:pk>/suggerimento/", views_sorveglianza.sorveglianza_suggerimento, name="sorveglianza_suggerimento"),
     path("asset-critici/suggerimenti/", views_sorveglianza.sorveglianza_suggerimenti, name="sorveglianza_suggerimenti"),
     path("asset-critici/<int:pk>/verifica/", views_sorveglianza.sorveglianza_verifica, name="sorveglianza_verifica"),
+    path("asset-critici/<int:pk>/fotogramma/", views_sorveglianza.sorveglianza_fotogramma, name="sorveglianza_fotogramma"),
     path("asset-critici/switch-nel-monitor/", views_sorveglianza.sorveglianza_switch_monitor, name="sorveglianza_switch_monitor"),
     path("asset-critici/rapporto/", views_sorveglianza.sorveglianza_rapporto, name="sorveglianza_rapporto"),
     path("asset-critici/semaforo/", views_sorveglianza.sorveglianza_semaforo, name="sorveglianza_semaforo"),
@@ -74,6 +75,7 @@ urlpatterns = [
          name="snmp_dispositivo_nuovo"),
     path("snmp/wizard/<slug:tipo>/", views_wizard.wizard_avvia, name="wizard_avvia"),
     path("snmp/wizard/<slug:tipo>/<uuid:wid>/", views_wizard.wizard, name="wizard"),
+    path("snmp/switch-rete/", views_switch_rete.switch_rete_procedura, name="switch_rete_procedura"),
     path("snmp/dispositivi/<int:pk>/", views.dispositivo_snmp_detail,
          name="snmp_dispositivo"),
     path("snmp/dispositivi/<int:pk>/porte/", views.dispositivo_porte, name="dispositivo_porte"),

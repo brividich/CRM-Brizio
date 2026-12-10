@@ -602,6 +602,28 @@ SEZIONI: list[dict] = [
         ],
     },
     {
+        "id": "switch-rete",
+        "titolo": "Aggiungere uno switch alla rete (SOC › Rete e VPN)",
+        "blocchi": [
+            ("p", "Uno switch letto via SNMP dice chi è collegato a ogni porta: alimenta SOC › Rete e VPN (In rete adesso, VLAN, "
+                  "Spostamenti, Avvisi) e la porta degli asset critici. Si aggiunge con una procedura a passi; serve il permesso "
+                  "«Contatori - Gestione»."),
+            ("ul", [
+                "Da dove: SOC › Rete e VPN › In rete adesso, riquadro «Switch» › «+ Aggiungi uno switch»; oppure, per un apparato "
+                "già nel Monitor SNMP, «Usa per la rete» nella sua scheda (apre la stessa procedura già compilata).",
+                "1 · Dati: nome, posizione, porte, asset collegato, IP, versione SNMP, porta, timeout e community (o una community "
+                "salvata, o le credenziali SNMPv3).",
+                "2 · «Prova la lettura»: legge adesso lo switch senza salvare niente e mostra OK/NO per «Risponde a SNMP», «Porte», "
+                "«Tabella MAC» (necessarie) e per «Numeri delle VLAN», «Nomi delle VLAN», «Tabella ARP» (facoltative: senza, "
+                "mancano solo i nomi delle VLAN o gli IP fissi). Se qualcosa è NO, correggi i dati e «Riprova la lettura».",
+                "3 · «Salva lo switch» (o «Salva lo stesso» se la prova non è andata): l'apparato diventa «Rete» e attivo, e il "
+                "giro della tabella MAC lo legge ogni 15 minuti in orario di lavoro. Prova e salvataggio restano nell'audit.",
+            ]),
+            ("nota", "Se il giro della tabella MAC è spento (Impostazioni SOC › Apparati di rete) la procedura lo dice: lo switch "
+                     "si salva ma non viene letto finché non lo riaccendi."),
+        ],
+    },
+    {
         "id": "asset-critici",
         "titolo": "Asset critici: avviso se spariscono dalla rete",
         "blocchi": [
@@ -676,7 +698,10 @@ SEZIONI: list[dict] = [
                 "pulsante la pagina mostra chi l'ha confermata; se non arriva conferma, nella messa a punto compare «Rifai la prova». "
                 "Usala dopo ogni cambio di destinatari. Le email degli avvisi hanno una fascia colorata (rosso non raggiungibile, giallo "
                 "attenzione, verde di nuovo raggiungibile, blu prova), i dati in tabella, i controlli con il bollino OK/NO e il "
-                "pulsante «Apri Asset critici».",
+                "pulsante «Apri Asset critici». «Avvisi anche su Telegram» (Impostazioni, spento di default) manda anche un "
+                "messaggio breve nel gruppo Telegram: solo codice asset, tipo e stato, mai IP o nomi; il bot non legge risposte. "
+                "Token e chat stanno nel .env del server (TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID); «Prova invio» manda un messaggio "
+                "di prova. Serve l'uscita del firewall verso api.telegram.org.",
                 "Prova automatica (Impostazioni, attiva): il primo giorno feriale del mese, dalle 9, parte da sola (dal mese dopo la "
                 "messa in funzione). Se nessuno conferma entro 24 ore (Impostazioni › «sollecito dopo») parte l'email «Prova "
                 "dell'allarme NON confermata» a destinatari e secondo livello: è la prova documentata che gli avvisi arrivano.",
@@ -699,8 +724,13 @@ SEZIONI: list[dict] = [
                 "dell'allarme da confermare («Ho ricevuto la prova»); avvisi spenti; asset senza IP né porta dello switch; escalation "
                 "senza secondo livello; switch non nel Monitor SNMP. Chi ha solo la consultazione vede le prime voci, senza pulsanti "
                 "di gestione. Sotto, «Prossimo passo» e la barra «Messa a punto N di 7»: asset sotto sorveglianza, destinatari, switch "
-                "e porta per tutti («Usa i suggerimenti» li prende in blocco da punto rete e tabella MAC), prova confermata, secondo "
+                "e porta per tutti (si compilano da soli quando due letture di fila della tabella MAC vedono l'asset sulla stessa "
+                "porta d'accesso, con una riga «compilati da soli» nello storico; «Usa i suggerimenti» li prende subito in blocco da "
+                "punto rete e tabella MAC; chi ha già switch e porta non si tocca), prova confermata, secondo "
                 "livello o Teams, fotogramma per le telecamere, guardia di Windows vista negli ultimi 30 minuti.",
+                "«Fotogramma» sulla riga (telecamere con l'indirizzo del fotogramma, serve «Contatori - Gestione»): «Mostra il "
+                "fotogramma» lo scarica adesso dalla telecamera e lo mostra, senza salvarlo; ogni visione resta nel registro «Chi ha "
+                "guardato» (nome e ora), nello storico dell'asset critico e nell'audit. Niente video dal vivo.",
                 "Pulsante della riga: «Cosa controllare» (non raggiungibile) o «Perché?» (attenzione) apre una lista di verifiche "
                 "presa dai controlli falliti (corrente e UPS, switch muto, porta senza collegamento o disattivata, servizio bloccato, "
                 "SNMP, controlli in più, immagine ferma o nera). Si spunta quello che si è controllato, si scrive cosa si è trovato e "

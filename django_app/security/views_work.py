@@ -1019,6 +1019,16 @@ def rete_vlan(request):
         if not can_manage_security_config(request.user):
             messages.error(request, "Solo chi configura il SOC può cambiare le VLAN previste.")
             return redirect("security:rete_vlan")
+        if request.POST.get("azione") == "proposte":
+            from core.audit import log_action
+
+            fatte = rete_presenze.applica_proposte_vlan(request.POST.getlist("proposta"), request.user)
+            if fatte:
+                log_action(request, "rete_vlan_proposte", "security", {"applicate": fatte})
+                messages.success(request, f"Applicate e salvate: {'; '.join(fatte)}. Puoi correggerle nelle caselle qui sotto.")
+            else:
+                messages.info(request, "Nessuna proposta spuntata: niente è cambiato.")
+            return redirect(reverse("security:rete_vlan") + "#regole")
         errori = rete_presenze.salva_regole_vlan(request.POST, request.user)
         if errori:
             messages.error(request, " ".join(errori))
@@ -1037,6 +1047,16 @@ def rete_vlan(request):
         return redirect(reverse("security:rete_vlan") + "#regole")
     return render(request, "security/rete_vlan.html", {
         **rete_presenze.pagina_vlan(), **_rete_contesto(request), "vista": _vista_rete_adesso(request)})
+
+
+def rete_avvisi(request):
+    """Avvisi: gli alert di rete e degli asset critici in una lista, con filtri e azioni in blocco della Coda alert.
+    Stessa fonte e stesso conteggio del filtro «Asset e rete» della Coda alert."""
+    if not can_view_security_center(request.user):
+        return _denied(request)
+    from security.views import alerts_list_pagina
+
+    return alerts_list_pagina(request, pagina_rete=True)
 
 
 def rete_spostamenti(request):

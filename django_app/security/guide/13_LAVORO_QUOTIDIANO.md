@@ -78,7 +78,7 @@ Ogni riga dice il tipo, la gravità, che cosa è, dove (il PC o la sorgente), lo
 
 ## Alert
 
-La **Coda alert** è l'elenco di ciò che il motore ha giudicato un problema. Filtra per stato (di default «Da gestire»), severità e sorgente. Il chip **Tutte** dice quanti alert trovano i filtri; l'elenco li mostra tutti, cento per pagina, con i numeri di pagina in fondo e il totale delle righe (lo stesso vale per **Ticket** e **Registro incidenti**).
+La **Coda alert** è l'elenco di ciò che il motore ha giudicato un problema. Filtra per stato (di default «Da gestire»), severità, sorgente e ambito: **Ambito › Asset e rete** tiene solo gli alert di rete e degli asset critici, gli stessi della pagina Dispositivi › Rete e VPN › Avvisi (il numero accanto dice quanti sono da gestire). Il chip **Tutte** dice quanti alert trovano i filtri; l'elenco li mostra tutti, cento per pagina, con i numeri di pagina in fondo e il totale delle righe (lo stesso vale per **Ticket** e **Registro incidenti**).
 
 ### Leggere un alert
 
