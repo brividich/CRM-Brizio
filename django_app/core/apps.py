@@ -59,6 +59,10 @@ class CoreConfig(AppConfig):
         from .mail_registro import installa as installa_registro_mail
 
         installa_registro_mail()
+        # Persone che hanno chiesto di non ricevere mail: cache svuotata a ogni modifica della scheda.
+        from .mail_esclusioni import collega_segnali as collega_segnali_mail_esclusioni
+
+        collega_segnali_mail_esclusioni()
 
 
 def _user_get_full_name(self) -> str:

@@ -1989,6 +1989,13 @@ def dipendente_detail(request, legacy_id: int):
          for chiave, (titolo, campi) in AZIENDALE_SCHEDE.items()]
         if form_aziendale else []
     )
+    # Scheda «Mail» del pannello e riga «Mail del portale»: a quali indirizzi si applica.
+    try:
+        from core.mail_esclusioni import indirizzi_della_persona
+
+        indirizzi_mail_persona = indirizzi_della_persona(legacy_id)
+    except Exception:
+        indirizzi_mail_persona = []
     formset_figli = FiglioACaricoFormSet(instance=civile, prefix="figli") if is_admin else None
     figli_list = list(civile.figli.all()) if civile else []
 
@@ -2744,6 +2751,7 @@ def dipendente_detail(request, legacy_id: int):
         "form_civile": form_civile,
         "form_aziendale": form_aziendale,
         "schede_az": schede_az,
+        "indirizzi_mail_persona": indirizzi_mail_persona,
         "formset_figli": formset_figli,
         "figli_list": figli_list,
         "reparti_catalog": reparti_catalog,

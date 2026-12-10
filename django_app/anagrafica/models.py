@@ -1515,6 +1515,18 @@ class DipendenteAnagraficaAziendale(models.Model):
         max_length=120, blank=True, default="", verbose_name="Motivo dell'esclusione",
         help_text="Es. amministratore, RSPP esterno, consulente.",
     )
+    # La persona ha chiesto di non ricevere mail dal portale: ``core.mail_esclusioni``
+    # le ferma all'invio, da qualunque modulo. Campanella e notifiche nel portale
+    # restano; ogni mail fermata resta in «Mail inviate» con esito «Non inviata».
+    no_mail_portale = models.BooleanField(
+        default=False,
+        verbose_name="Non inviare mail del portale",
+        help_text="Nessuna mail del portale parte verso gli indirizzi della persona. Le notifiche nel portale restano.",
+    )
+    motivo_no_mail = models.CharField(
+        max_length=120, blank=True, default="", verbose_name="Motivo",
+        help_text="Es. richiesta della persona del 10-12-2026.",
+    )
 
     taglia_scarpe = models.CharField(max_length=10, blank=True, default="")
     taglia_pantalone = models.CharField(max_length=20, blank=True, default="")

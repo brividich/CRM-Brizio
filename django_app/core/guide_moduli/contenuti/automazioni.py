@@ -81,6 +81,8 @@ GUIDA = {
                     "Apri Automazioni → «Mail inviate».",
                     "Cerca per «Destinatario o oggetto» (es. l'indirizzo della persona) o per «N. richiesta».",
                     "Restringi con «Flusso», «Tipo di mail», «Sorgente», «Esito» e le date «Dal» / «Al».",
+                    "Esito «Non inviata»: la persona ha chiesto di non ricevere mail dal portale (scheda dipendente › "
+                    "«✏ Modifica» › «Mail»); la mail non è partita verso di lei, gli altri destinatari l'hanno ricevuta.",
                     "Ogni riga mostra quando è partita, a chi (e chi era in copia), l'oggetto, il flusso e l'esito; "
                     "«Run log #…» apre l'esecuzione della regola.",
                     "Nella colonna «Flusso» il nome del flusso mostra tutte le sue mail; «Modifica flusso» apre a lato "

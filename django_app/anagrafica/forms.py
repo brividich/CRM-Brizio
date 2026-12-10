@@ -278,12 +278,17 @@ class AnagraficaAziendaleForm(forms.ModelForm):
             "motivo_esclusione_conteggi": forms.TextInput(
                 attrs={"class": "dp-input", "placeholder": "Es. amministratore, RSPP esterno"}
             ),
+            "motivo_no_mail": forms.TextInput(
+                attrs={"class": "dp-input", "placeholder": "Es. richiesta della persona del 10-12-2026"}
+            ),
         }
 
     def clean(self):
         cleaned = super().clean()
         if "escluso_dai_conteggi" in self.fields and not cleaned.get("escluso_dai_conteggi"):
             cleaned["motivo_esclusione_conteggi"] = ""
+        if "no_mail_portale" in self.fields and not cleaned.get("no_mail_portale"):
+            cleaned["motivo_no_mail"] = ""
         return cleaned
 
     def clean_badge(self):
@@ -304,6 +309,7 @@ AZIENDALE_SCHEDE = {
     "organico": ("Organico e privacy", [
         "escluso_dai_conteggi", "motivo_esclusione_conteggi", "consenso_privacy", "data_consenso_privacy",
     ]),
+    "mail": ("Mail", ["no_mail_portale", "motivo_no_mail"]),
     "taglie": ("Taglie", ["taglia_scarpe", "taglia_pantalone", "taglia_maglia"]),
 }
 

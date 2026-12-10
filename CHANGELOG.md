@@ -27,6 +27,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - `core/pdf.py`: il piè di pagina dei PDF torna com'era (niente logo né scritta BRIZWARE, su indicazione dell'utente); tolto `core/static/core/img/brizware/brizware-orizzontale-nero-512px.png`. Login, «Informazioni» e piè di pagina del portale restano.
 - `core/templatetags/brizware.py`, `core/tests_brizware.py` (test: nessun BRIZWARE nel piè dei PDF), `docs/moduli/core.md`, Centro guide `core/guide_moduli/contenuti/amministrazione.py`.
 
+### Anagrafica › «Non inviare mail del portale» per la persona che non vuole comunicazioni via email
+- `anagrafica/models.py` + migrazione `0298_mail_esclusa_persona`: `no_mail_portale`, `motivo_no_mail` su `DipendenteAnagraficaAziendale`; `anagrafica/forms.py` (scheda «Mail» del pannello, motivo svuotato senza spunta); `anagrafica/views/dipendenti.py` e `dipendente_detail.html` (indirizzi interessati, riga «Mail del portale»).
+- `core/mail_esclusioni.py` (nuovo): indirizzi della persona, caselle condivise lasciate aperte, cache 60 s svuotata dai segnali; `sempre()` per il codice 2FA (`twofa/utils.py`). `core/mail_registro.py`: filtro prima di ogni `EmailMessage.send`, riga «Non inviata»; `core/apps.py`.
+- `automazioni/models.py` + migrazione `0046_mail_esclusa_persona` (esito `esclusa`), `automazioni/mail_inviate.py` (`_crea_riga(esito=)`), `mail_inviate.html` (filtro ed etichetta «Non inviata»).
+- Guide: `guida_persone_account.html` «Una persona non vuole ricevere mail», Centro guide Anagrafica e Automazioni › Mail inviate; `docs/moduli/anagrafica.md`. Test `core/test_mail_esclusioni.py`.
+
 ### Controllo dopo il deploy › «Assistente di configurazione» (variante A)
 - `monitoring/controllo_deploy.py`: `passi_assistente` (passi in ordine), `stato_per_ai` (solo titolo, sì/no e nomi da lista chiusa `nomi_ammessi`), `chiedi_ai` (AI locale, senza guide né risorse).
 - `monitoring/views_controllo.py`, `monitoring/admin_urls.py`: `controllo-deploy/chiedi-ai/` (POST); «Controlla di nuovo» riapre il pannello (`?assistente=1`).

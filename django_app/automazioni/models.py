@@ -1067,7 +1067,9 @@ class EmailInviata(models.Model):
 
     ESITO_INVIATA = "inviata"
     ESITO_ERRORE = "errore"
-    ESITO_CHOICES = [(ESITO_INVIATA, "Inviata"), (ESITO_ERRORE, "Errore")]
+    # Fermata perché la persona ha chiesto di non ricevere mail (core.mail_esclusioni).
+    ESITO_ESCLUSA = "esclusa"
+    ESITO_CHOICES = [(ESITO_INVIATA, "Inviata"), (ESITO_ERRORE, "Errore"), (ESITO_ESCLUSA, "Non inviata")]
 
     inviata_il = models.DateTimeField(default=timezone.now, db_index=True)
     origine = models.CharField(max_length=40, db_index=True)
