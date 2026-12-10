@@ -197,6 +197,8 @@ IGNORED_FIELDS: dict[str, frozenset[str]] = {
     "security.watchguardtask": frozenset({"letto_il"}),
     "assets.indirizzorete": frozenset({"ultima_vista"}),
     "assets.macrete": frozenset({"ultima_vista"}),
+    # Proposte dalle fonti (assets.services.proposte_fonti): vista e prova riscritte a ogni lettura; la decisione resta in audit.
+    "assets.propostafonte": frozenset({"vista_il", "prova", "valore_attuale"}),
     "monitoring.issue": frozenset({"last_seen_at", "occurrences_count"}),
     "anagrafica.trainingscanintakeconfig": frozenset({"ultima_esecuzione"}),
     "anagrafica.refertointakeconfig": frozenset({"ultima_esecuzione"}),

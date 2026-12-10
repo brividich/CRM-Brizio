@@ -146,6 +146,7 @@ urlpatterns = [
     path("assets/edit/acronimi/", views_acronimi.acronimi_proponi, name="acronimi_proponi"),
     path("assets/edit/acronimi/controlla/", views_anagrafica.acronimo_controlla, name="acronimo_controlla"),
     path("assets/edit/da-sistemare/", views_anagrafica.da_sistemare, name="da_sistemare"),
+    path("assets/edit/dalle-fonti/", views_anagrafica.dalle_fonti, name="dalle_fonti"),
     path("assets/edit/categorie/", views_anagrafica.categorie_riordina, name="categorie_riordina"),
     path("assets/edit/nomi/", views_anagrafica.nomi_uniforma, name="nomi_uniforma"),
     path("assets/edit/excel/", views_anagrafica.excel_aggiorna, name="excel_aggiorna"),
