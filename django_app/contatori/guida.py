@@ -605,8 +605,12 @@ SEZIONI: list[dict] = [
         "id": "asset-critici-mappa",
         "titolo": "Mappa degli asset critici: scheda, coni di visuale, collegamenti agli switch",
         "blocchi": [
-            ("p", "Contatori IT › Asset critici › «Mappa». I punti si collocano a mano una volta, come gli altri asset, da Asset › "
-                  "Planimetrie; anche uno switch collocato sulla stessa pianta compare come capo delle linee."),
+            ("p", "Dove si apre: voce «Mappa telecamere» nel menu del modulo Contatori IT (accanto ad «Asset critici») e nel menu "
+                  "principale accanto al «Semaforo asset critici»; pulsante «Mappa telecamere» in Asset critici e «Mappa» nel "
+                  "Semaforo; oppure Ctrl+K scrivendo «mappa» o «telecamere». Serve lo stesso permesso del Semaforo "
+                  "(«Contatori - Semaforo asset critici»). Se nessun asset critico è ancora collocato, la pagina lo dice. I punti si "
+                  "collocano a mano una volta, come gli altri asset, da Asset › Planimetrie; anche uno switch collocato sulla stessa "
+                  "pianta compare come capo delle linee."),
             ("ul", [
                 "Clic su un punto: si apre la scheda a lato con stato e da quando, chi se ne occupa, switch, porta e cono. Chi ha "
                 "«Contatori - Gestione» vede anche «Me ne occupo», «Fotogramma (resta nel registro)» e «Apri la scheda dell'asset»; "

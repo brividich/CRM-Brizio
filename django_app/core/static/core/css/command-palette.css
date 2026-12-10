@@ -17,3 +17,16 @@
 .gs-limiti strong{color:var(--text);font-weight:600}
 .gs-limiti-ritardo{color:#b45309}
 body.theme-dark .gs-limiti-ritardo{color:#fcd34d}
+/* Riga corta + «Dettagli» a richiesta; fonti in arrivo con l'indicatore che gira. */
+.gs-limiti{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
+.gs-arrivo{display:inline-flex;align-items:center;gap:6px;color:var(--accent);font-weight:600}
+.gs-arrivo-giro{width:10px;height:10px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:gs-giro .8s linear infinite}
+@keyframes gs-giro{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.gs-arrivo-giro{animation:none;border-right-color:currentColor;opacity:.6}}
+.gs-limiti-dettagli{margin-left:auto}
+.gs-limiti-dettagli>summary{cursor:pointer;color:var(--text-mid);list-style:none;user-select:none}
+.gs-limiti-dettagli>summary::-webkit-details-marker{display:none}
+.gs-limiti-dettagli>summary::after{content:" ▸"}
+.gs-limiti-dettagli[open]>summary::after{content:" ▾"}
+.gs-limiti-dettagli[open]{flex-basis:100%;margin-left:0}
+.gs-limiti-dettagli p{margin:4px 0 0;color:var(--text-light)}

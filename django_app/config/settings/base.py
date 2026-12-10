@@ -400,6 +400,8 @@ ACL_BINDINGS_CACHE_SECONDS = int(env("ACL_BINDINGS_CACHE_SECONDS", "60") or "60"
 GLOBAL_SEARCH_PARALLEL = env_bool("GLOBAL_SEARCH_PARALLEL", True)
 GLOBAL_SEARCH_WORKERS = int(env("GLOBAL_SEARCH_WORKERS", "8") or "8")
 GLOBAL_SEARCH_TIMEOUT_SECONDS = float(env("GLOBAL_SEARCH_TIMEOUT_SECONDS", "3") or "3")
+# Fonti arrivate dopo la prima risposta: la palette le richiede (fino a due volte) e aspetta al massimo N secondi.
+GLOBAL_SEARCH_SEGUITO_SECONDS = float(env("GLOBAL_SEARCH_SEGUITO_SECONDS", "6") or "6")
 # Ricerca oltre questa soglia (o con fonti in ritardo): una riga nel log con le fonti più lente. 0 = mai.
 GLOBAL_SEARCH_SLOW_LOG_MS = int(env("GLOBAL_SEARCH_SLOW_LOG_MS", "1500") or "0")
 GLOBAL_SEARCH_RESULT_CACHE_SECONDS = int(env("GLOBAL_SEARCH_RESULT_CACHE_SECONDS", "30") or "30")
@@ -535,7 +537,8 @@ RAG_EMBED_OPENAI_API_KEY = env("RAG_EMBED_OPENAI_API_KEY", "")
 OLLAMA_EMBED_PERSIST = env_bool("OLLAMA_EMBED_PERSIST", True)
 # Dove stanno i vettori dei brani (ai_assistant/vettori_file.py): "file" = un file per modello nello
 # storage privato (default, fuori dalla cache su tabella: non scadono e non vengono potati), "cache" =
-# voci ai_embed:* della cache default come prima. OLLAMA_EMBED_STORE_DIR vuoto = media_private/rag.
+# voci ai_embed:* della cache default come prima. OLLAMA_EMBED_STORE_DIR vuoto = MEDIA_ROOT.parent/media_private/rag,
+# fuori dalla release come gli altri allegati privati (default calcolato più sotto, dopo MEDIA_ROOT).
 OLLAMA_EMBED_STORE = env("OLLAMA_EMBED_STORE", "file")
 OLLAMA_EMBED_STORE_DIR = env("OLLAMA_EMBED_STORE_DIR", "")
 OLLAMA_EMBED_CACHE_TTL = int(env("OLLAMA_EMBED_CACHE_TTL", "2592000") or "2592000")
@@ -978,6 +981,13 @@ HUB_BACHECA_PRIVATE_ROOT = Path(env("HUB_BACHECA_PRIVATE_ROOT", str(MEDIA_ROOT.p
 # Allegati di modulo un tempo serviti da /media/ (notizie, rentri, suggestion corner):
 # storage privato cifrato, download solo da view protette (core/private_attachments.py).
 PRIVATE_ATTACHMENTS_ROOT = Path(env("PRIVATE_ATTACHMENTS_ROOT", str(MEDIA_ROOT.parent / "media_private")))
+# Assistente AI: vettori dei brani (vettori_<modello>.npz) e indice RAG (indice_rag.bin) nella stessa area
+# persistente: con MEDIA_ROOT=C:\PortaleNovicrom\<env>\media -> C:\PortaleNovicrom\<env>\media_private\rag,
+# fuori da `current`, così un deploy non li cancella. Al primo avvio i file trovati in BASE_DIR\media_private\rag
+# (vecchio percorso dentro la release) si copiano qui (ai_assistant/vettori_file.recupera_vecchia_cartella).
+OLLAMA_RAG_STORE_DIR = MEDIA_ROOT.parent / "media_private" / "rag"
+OLLAMA_EMBED_STORE_DIR = OLLAMA_EMBED_STORE_DIR or str(OLLAMA_RAG_STORE_DIR)
+OLLAMA_RAG_INDEX_FILE = OLLAMA_RAG_INDEX_FILE or str(OLLAMA_RAG_STORE_DIR / "indice_rag.bin")
 # Allegati specifiche tecniche (gestione_specifiche): storage privato cifrato,
 # mai esposto da IIS; accessibile solo via view protetta con ACL.
 # Default derivato da MEDIA_ROOT (persistente, fuori da `current`) e NON da BASE_DIR: gli allegati

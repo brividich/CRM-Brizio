@@ -9,6 +9,29 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Ctrl+K: fonti lente in arrivo dopo, riga dei limiti corta, fonti più veloci
+
+- **Due tempi** (`django_app/core/views.py`): la prima risposta aspetta ancora al massimo `GLOBAL_SEARCH_TIMEOUT_SECONDS` (3 s), ma una fonte in ritardo non si ferma: resta in `_GS_IN_CORSO` (90 s) e la palette la richiede con `/api/search/?q=…&fonti=<nome>` (fino a due volte, attesa `GLOBAL_SEARCH_SEGUITO_SECONDS` 6 s, nuovo in `config/settings/base.py`). Nello stesso processo si riprende il lavoro già avviato, altrove si ricalcola; ogni fonte resta filtrata per permessi come prima. Le fonti arrivate completano anche la risposta in memoria (`_GS_RISULTATI`). Ogni riga porta `_fonte`.
+- **Domanda superata**: le fonti non ancora partite di una domanda che la persona ha già cambiato non partono più (`_GS_ULTIMA_DOMANDA`, esito `superata`), così non occupano i thread della ricerca successiva; una risposta con fonti saltate non va in memoria.
+- **Riga sotto i risultati** (`django_app/core/static/core/js/command-palette.js`, `django_app/core/static/core/css/command-palette.css`, versione in `core/templates/core/base.html`): «Cercato in N fonti · al massimo 5 per gruppo · 3 fonti in arrivo…» con un cerchio che gira (fermo con «riduci movimento»), poi eventualmente «1 fonte non ha risposto» in arancione; nomi delle fonti, tempi e più lente solo in «Dettagli» (resta aperto mentre arrivano i gruppi). Mai più l'elenco arancione di tutte le fonti escluse.
+- **Fonti più veloci**: lookup `__contiene` (`django_app/core/lookups.py`, registrato in `core/apps.py` su CharField e TextField): come `icontains`, ma su SQL Server `UPPER(col) COLLATE Latin1_General_BIN2 LIKE UPPER(%s)` invece del confronto con la collation del database. Usato in tutti i blocchi di `api_global_search` (dipendenti, asset, ticket, KICK-OFF, attività, DPI, report CMM, SMO, SOC) e nelle fonti del Mansionario. Permessi delle fonti del registro in memoria come quelli dei blocchi: `core.ricerca_contenuti.acl_consente` (120 s, chiave con la versione dei permessi) al posto di `acl_allows_path` in `anagrafica`, `attrezzature`, `gestione_specifiche`, `glossario_tecnico`, `produzione`, `reception`, `rentri`, `schede_sicurezza` (`ricerca_fonti.py`). `q_parole(q, campi, modello)`: con il modello, le tabelle collegate «a molti» si cercano con una query a parte e il filtro diventa `pk IN (…)` (niente JOIN che moltiplica le righe né DISTINCT); usato da Competenza e Mansione del Mansionario (`django_app/anagrafica/ricerca_fonti.py`; Competenza ora con una query in meno).
+- Misure su SQL Server locale, dati sintetici (150.000 report CMM, 500 competenze, 6.000 voci, 900 mansioni), mediana di 9 giri, domanda senza risultati / con risultati: Report CMM 482 → 98 ms / 497 → 105 ms; Competenza 218 → 14 ms / 112 → 38 ms; Mansione 51 → 19 ms / 52 → 29 ms. Ricerca di un utente non amministratore, seconda domanda: da 60 a 48 query, nessuna decisione ACL rifatta (prima 18).
+- Il log «ricerca globale lenta» dice anche quante fonti e se è la richiesta delle fonti in arrivo; mai il testo cercato.
+- Test: `core/tests_ricerca_parallela.py` (lavoro ripreso senza rifarlo, domanda superata, solo le fonti chieste, log senza testo, `contiene` = `icontains`, SQL per SQL Server, memoria dei permessi).
+- Documentazione: `docs/moduli/core.md`, `docs/moduli/ai_assistant.md`; Centro guide `core/guide_moduli/contenuti/home.py` (uso e «Se qualcosa non va»).
+
+### Assistente AI: indice e vettori fuori dalla release
+
+- `config/settings/base.py`: `OLLAMA_RAG_STORE_DIR` = `MEDIA_ROOT.parent/media_private/rag`, default esplicito di `OLLAMA_EMBED_STORE_DIR` (vettori) e `OLLAMA_RAG_INDEX_FILE` (indice), come gli altri allegati privati persistenti. Con l'installazione standard è `C:\PortaleNovicrom\<env>\media_private\rag`, fuori da `current`.
+- `django_app/ai_assistant/vettori_file.py` (`recupera_vecchia_cartella`, chiamato da `cartella()` e da `indice_file.percorso()`): al primo uso di ogni processo copia nella cartella di serie i file rimasti in `BASE_DIR/media_private/rag` (vettori, indice e impronta, segno della pulizia), solo quelli che mancano; una cartella scelta a mano nel `.env` non si tocca. Test `ai_assistant/tests_indice_file.py`.
+- Documentazione: `docs/moduli/ai_assistant.md`, Centro guide `core/guide_moduli/contenuti/ai_assistant.py`.
+
+### Contatori IT: la Mappa telecamere si trova
+
+- Voce «Mappa telecamere» nel sottomenu di Contatori IT accanto ad «Asset critici» (`django_app/contatori/templates/contatori/_modulo_nav.html`, quindi anche in Ctrl+K con «mappa» o «telecamere»); pulsante «Mappa telecamere» in Asset critici e «Mappa» nel Semaforo sempre visibili (prima solo con almeno un asset collocato sulle planimetrie; senza punti la mappa dice come collocarli). Contenuto della mappa invariato.
+- Migrazione `contatori 0062_menu_mappa_telecamere`: voce del menu principale «Mappa telecamere» accanto al «Semaforo asset critici» (categoria SOC IT - CN, permesso `contatori.sorveglianza.semaforo`), solo se manca; ricrea il binding ACL di `contatori:sorveglianza_mappa` se assente.
+- Test `contatori/tests_mappa.py` (`MappaRaggiungibileTests`). Documentazione: `docs/moduli/contatori.md`, guida in-app `contatori/guida.py`, Centro guide `core/guide_moduli/contenuti/contatori.py`.
+
 ### Schedule: riepiloghi del registro fuori dalla finestra dei backup, pulizia del server con il suo timeout
 
 - `registro_log_riepiloghi` da 03:20 (dentro la finestra dei backup 02:00-05:00) a **05:10**: fuori dalla finestra, lontano dalla manutenzione DB (00:30, fino a 95 minuti), prima della pulizia del server (05:40) e dell'invio dei report del registro (06:40). Il vecchio orario è in `cron_precedenti`, così il flusso gestito si riallinea al deploy (`django_app/automazioni/schedules.py`). Test `core/test_db_maintenance.py` (finestra dei backup di nuovo verde, riallineamento).

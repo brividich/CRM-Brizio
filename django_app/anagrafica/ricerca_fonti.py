@@ -44,11 +44,9 @@ def _acl(request, path: str) -> bool:
             cache = {}
             setattr(request, "_ricerca_fonti_acl", cache)
         if path not in cache:
-            from core.middleware import acl_allows_path
+            from core.ricerca_contenuti import acl_consente
 
-            cache[path] = bool(acl_allows_path(
-                path, django_user=request.user, legacy_user=getattr(request, "legacy_user", None), request=request,
-            ))
+            cache[path] = acl_consente(request, path)
         return cache[path]
     except Exception:
         logger.warning("ricerca_fonti anagrafica: ACL di %s non calcolata", path, exc_info=True)
@@ -713,10 +711,13 @@ class FonteMansioniLavorative(Fonte):
         )
 
     def cerca(self, request, q: str) -> list[dict]:
+        from .models_skillmatrix import CompetenzaSkm
+
         campi = ("display", "competenza_key", "alias_storici", "competenze__nome", "area__nome", "reparto__nome")
-        ids = list(mansioni_lavorative().filter(q_parole(q, campi)).values_list("pk", flat=True).distinct()[:50])
+        # Parole nelle voci con una query a parte (core.ricerca_contenuti.q_parole), poi una query sola.
         righe = []
-        for m in (mansioni_lavorative().filter(pk__in=ids).select_related("area", "reparto", "asset")
+        for m in (mansioni_lavorative().filter(q_parole(q, campi, CompetenzaSkm))
+                  .select_related("area", "reparto", "asset")
                   .order_by("display", "competenza_key")[: self.limite]):
             righe.append({
                 "label": m.nome,
@@ -1330,26 +1331,26 @@ class FonteCompetenze(Fonte):
     def cerca(self, request, q: str) -> list[dict]:
         from .models import CompetenzaCatalogo
 
-        from .models_skillmatrix import VoceMacchinaCatalogo
-
+        # Voci e mansioni con una query a parte: il LIKE sulla descrizione una volta per competenza, non per voce.
         trovate = dict(CompetenzaCatalogo.objects.filter(attiva=True)
-                       .filter(q_parole(q, ("nome", "descrizione", "voci__nome", "voci__mansione__display")))
-                       .values_list("pk", "nome").distinct()[:200])
+                       .filter(q_parole(q, ("nome", "descrizione", "voci__nome", "voci__mansione__display"),
+                                        CompetenzaCatalogo))
+                       .values_list("pk", "nome")[:200])
         # Prima chi ha le parole nel nome, poi chi le ha nella descrizione o nelle mansioni.
         scelte = sorted(trovate, key=lambda pk: (pertinenza(q, "", trovate[pk]), trovate[pk].lower(), pk))[: self.limite]
         if not scelte:
             return []
         # «Chiesta da N mansioni» su tutte le voci della competenza, non solo su quelle che
         # contengono le parole cercate (prima il conteggio usava la stessa unione del filtro).
-        n_mansioni = dict(VoceMacchinaCatalogo.objects.filter(catalogo_id__in=scelte).values("catalogo_id")
-                          .annotate(n=Count("mansione", distinct=True)).values_list("catalogo_id", "n").order_by())
-        per_pk = CompetenzaCatalogo.objects.filter(pk__in=scelte).in_bulk()
+        # Una query per le cinque scelte, conteggio compreso.
+        per_pk = (CompetenzaCatalogo.objects.filter(pk__in=scelte)
+                  .annotate(n_mansioni=Count("voci__mansione", distinct=True)).in_bulk())
         righe = []
         for pk in scelte:
             c = per_pk.get(pk)
             if c is None:
                 continue
-            n = n_mansioni.get(pk, 0)
+            n = c.n_mansioni or 0
             righe.append({
                 "label": c.nome,
                 "sub": f"chiesta da {n} mansioni" if n != 1 else "chiesta da 1 mansione",

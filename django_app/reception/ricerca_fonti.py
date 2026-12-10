@@ -20,10 +20,9 @@ def _vede_ditte(request) -> bool:
     try:
         if getattr(request.user, "is_superuser", False):
             return True
-        from core.middleware import acl_allows_path
+        from core.ricerca_contenuti import acl_consente
 
-        return bool(acl_allows_path(reverse("reception:ditte"), django_user=request.user,
-                                    legacy_user=getattr(request, "legacy_user", None), request=request))
+        return acl_consente(request, reverse("reception:ditte"))
     except Exception:
         logger.warning("ricerca_fonti reception: ACL delle ditte non calcolata", exc_info=True)
         return False

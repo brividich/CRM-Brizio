@@ -57,6 +57,47 @@ class Brano:
     contesto: str = ""                                 # seconda riga dell'intestazione (modulo · tipo)
 
 
+_ACL_MEMO: dict = {}
+
+
+def acl_consente(request, path: str) -> bool:
+    """La pagina ``path`` si apre per chi cerca? Stessa decisione dell'``ACLMiddleware``
+    (``core.middleware.acl_allows_path``), riusata per ``GLOBAL_SEARCH_ACL_CACHE_SECONDS``.
+
+    Le fonti la chiedono a ogni ricerca, cioè a ogni parola scritta in Ctrl+K: senza memoria ogni ricerca
+    rifaceva da capo decine di decisioni (binding, gruppi, permessi personali, fallback legacy con le sue
+    query). La chiave contiene la versione dei permessi: un permesso cambiato la invalida subito, come per
+    ``core.views._global_search_module_allowed``. Le eccezioni passano al chiamante, che nega (fail-closed).
+    """
+    import time
+
+    from django.conf import settings
+
+    user = getattr(request, "user", None)
+    if not getattr(user, "is_authenticated", False):
+        return False
+    if getattr(user, "is_superuser", False):
+        return True
+    chiave = None
+    durata = int(getattr(settings, "GLOBAL_SEARCH_ACL_CACHE_SECONDS", 120) or 0)
+    if durata > 0 and getattr(user, "pk", None):
+        from core.permessi.cache import versione_permessi
+
+        chiave = (user.pk, versione_permessi(), path)
+        memo = _ACL_MEMO.get(chiave)
+        if memo is not None and memo[1] > time.monotonic():
+            return memo[0]
+    from core.middleware import acl_allows_path
+
+    esito = bool(acl_allows_path(path, django_user=user, legacy_user=getattr(request, "legacy_user", None),
+                                 request=request))
+    if chiave is not None:
+        if len(_ACL_MEMO) > 5000:
+            _ACL_MEMO.clear()
+        _ACL_MEMO[chiave] = (esito, time.monotonic() + durata)
+    return esito
+
+
 def norm(testo) -> str:
     testo = unicodedata.normalize("NFKD", str(testo or ""))
     return "".join(c for c in testo if not unicodedata.combining(c)).casefold()
@@ -67,16 +108,79 @@ def parole(q: str) -> list[str]:
     return trovate or [(q or "").strip()]
 
 
-def q_parole(q: str, campi: Iterable[str]) -> Q:
-    """Tutte le parole cercate, ciascuna in almeno uno dei campi (ordine libero)."""
+def q_parole(q: str, campi: Iterable[str], modello=None) -> Q:
+    """Tutte le parole cercate, ciascuna in almeno uno dei campi (ordine libero).
+
+    Senza ``modello``: un filtro unico con ``icontains`` (come sempre).
+
+    Con ``modello`` (10/12, fonti lente di Ctrl+K): i campi di testo usano ``contiene`` (``core.lookups``, più
+    veloce su SQL Server) e i campi di tabelle collegate «a molti» (``voci__nome``: una competenza ha molte voci)
+    si cercano con una query a parte sulla tabella collegata. Prima erano un JOIN che moltiplicava le righe (il
+    LIKE sulla descrizione ripetuto per ogni voce) più un ``DISTINCT``; le sotto-query ``pk IN (…)`` unite da
+    OR sono peggio ancora su SQL Server (rilette per ogni riga). Ne esce ``pk IN (id trovati)``. Ogni parola
+    può stare in una riga collegata diversa. Se gli id sono troppi per i parametri di SQL Server, si torna al
+    filtro unico (stessi risultati).
+    """
     campi = tuple(campi)
+    if modello is not None:
+        ids = _pk_con_parole(modello, q, campi)
+        if ids is not None:
+            return Q(pk__in=sorted(ids))
     filtro = Q()
     for parola in parole(q):
         alternativa = Q()
         for campo in campi:
-            alternativa |= Q(**{f"{campo}__icontains": parola})
+            alternativa |= Q(**{f"{campo}__{_lookup_testo(modello, campo)}": parola})
         filtro &= alternativa
     return filtro
+
+
+_MAX_ID = 2000  # SQL Server accetta circa 2100 parametri per query
+
+
+def _pk_con_parole(modello, q: str, campi: tuple) -> set | None:
+    """Id di ``modello`` con tutte le parole (vedi ``q_parole``); ``None`` = troppi, usare il filtro unico."""
+    diretti, collegati = [], []
+    for campo in campi:
+        primo = modello._meta.get_field(campo.split("__", 1)[0])
+        (collegati if "__" in campo and (primo.one_to_many or primo.many_to_many) else diretti).append((campo, primo))
+    trovati = None
+    for parola in parole(q):
+        alternativa = Q()
+        for campo, _primo in diretti:
+            alternativa |= Q(**{f"{campo}__{_lookup_testo(modello, campo)}": parola})
+        ids = set(modello._base_manager.filter(alternativa).values_list("pk", flat=True)) if diretti else set()
+        for campo, primo in collegati:
+            resto = campo.split("__", 1)[1]
+            if primo.one_to_many:
+                figlio, fk = primo.related_model, primo.field.attname
+                ids |= {v for v in figlio._base_manager.filter(
+                    **{f"{resto}__{_lookup_testo(figlio, resto)}": parola}).values_list(fk, flat=True) if v is not None}
+            else:
+                ids |= set(modello._base_manager.filter(
+                    **{f"{campo}__{_lookup_testo(modello, campo)}": parola}).values_list("pk", flat=True))
+        trovati = ids if trovati is None else trovati & ids
+        if len(trovati) > _MAX_ID:
+            return None
+    return trovati or set()
+
+
+@lru_cache(maxsize=512)
+def _lookup_testo(modello, campo: str) -> str:
+    """``contiene`` (``core.lookups``, più veloce su SQL Server) se il campo è testo, altrimenti ``icontains``."""
+    if modello is None:
+        return "icontains"
+    from django.db.models import CharField, TextField
+
+    try:
+        corrente, finale = modello, None
+        for parte in campo.split("__"):
+            finale = corrente._meta.get_field(parte)
+            if finale.is_relation:
+                corrente = finale.related_model
+        return "contiene" if isinstance(finale, (CharField, TextField)) else "icontains"
+    except Exception:
+        return "icontains"
 
 
 def riga(etichetta: str, valore) -> str:

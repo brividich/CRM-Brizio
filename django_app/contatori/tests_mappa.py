@@ -85,3 +85,50 @@ class MappaTests(_AuthedClientMixin, TestCase):
     def test_me_ne_occupo_torna_alla_mappa(self):
         r = self.client.post(reverse("contatori:sorveglianza_presa", args=[self.cams[0].pk]), {"torna": "mappa"})
         self.assertRedirects(r, self.url, fetch_redirect_response=False)
+
+
+class MappaRaggiungibileTests(_AuthedClientMixin, TestCase):
+    """«Non vedo la mappa delle telecamere» (10/12): voce del sottomenu, pulsante sempre visibile, Ctrl+K, permesso."""
+
+    def test_pulsante_e_sottomenu_anche_senza_asset_sulle_planimetrie(self):
+        self.assertFalse(sv.ha_mappa())
+        url = reverse("contatori:sorveglianza_mappa")
+        pagina = self.client.get(reverse("contatori:sorveglianza")).content.decode()
+        self.assertGreaterEqual(pagina.count(f'href="{url}"'), 2)  # sottomenu + pulsante accanto al Semaforo
+        self.assertIn("Mappa telecamere", pagina)
+        semaforo = self.client.get(reverse("contatori:sorveglianza_semaforo")).content.decode()
+        self.assertIn(f'href="{url}"', semaforo)
+        mappa = self.client.get(url).content.decode()
+        self.assertIn("Si collocano da Asset", mappa)  # senza punti la pagina dice come collocarli
+
+    def test_cercabile_in_ctrl_k(self):
+        from core.ricerca_pagine import voci_dai_template
+
+        voci_dai_template.cache_clear()
+        url = reverse("contatori:sorveglianza_mappa")
+        voce = next((v for v in voci_dai_template() if v.url == url), None)
+        self.assertIsNotNone(voce)
+        self.assertIn("telecamere", voce.parole)
+        self.assertIn("mappa", voce.parole)
+
+    def test_binding_e_voce_di_menu_dalla_migrazione(self):
+        import importlib
+
+        from django.apps import apps as registro
+        from core.models import NavigationItem, PermissionDefinition, RoutePermissionBinding
+
+        PermissionDefinition.objects.get_or_create(code="contatori.sorveglianza.semaforo",
+                                                   defaults={"module": "contatori", "label": "Semaforo"})
+        RoutePermissionBinding.objects.filter(route_name="contatori:sorveglianza_mappa").delete()
+        NavigationItem.objects.filter(route_name="contatori:sorveglianza_mappa").delete()
+        migrazione = importlib.import_module("contatori.migrations.0062_menu_mappa_telecamere")
+        migrazione.avanti(registro, None)
+        b = RoutePermissionBinding.objects.filter(route_name="contatori:sorveglianza_mappa").first()
+        if not RoutePermissionBinding.objects.filter(is_active=True, match_strategy="prefix",
+                                                     path_pattern__in=["/contatori/", "/contatori"]).exists():
+            self.assertEqual(b.permission_id, "contatori.sorveglianza.semaforo")
+        nav = NavigationItem.objects.get(route_name="contatori:sorveglianza_mappa")
+        self.assertEqual((nav.label, nav.required_permission_code, nav.section),
+                         ("Mappa telecamere", "contatori.sorveglianza.semaforo", "topbar"))
+        migrazione.avanti(registro, None)  # idempotente
+        self.assertEqual(NavigationItem.objects.filter(route_name="contatori:sorveglianza_mappa").count(), 1)

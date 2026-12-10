@@ -11,7 +11,7 @@
 <div class="sem-head"><h1>Semaforo asset critici</h1>
   <span class="muted" data-sem-stato>Aggiornato alle {{ ora|date:"H:i" }}, si aggiorna da solo ogni minuto.</span>
   <span class="sem-spazio"></span>
-  {% if ha_mappa %}<a class="btn ghost small" href="{% url 'contatori:sorveglianza_mappa' %}{% if schermo %}?schermo=1{% endif %}">Mappa</a>{% endif %}
+  <a class="btn ghost small" href="{% url 'contatori:sorveglianza_mappa' %}{% if schermo %}?schermo=1{% endif %}"{% if not ha_mappa %} title="Nessun asset critico è ancora sulle planimetrie"{% endif %}>Mappa</a>
   {% if schermo %}<button type="button" class="btn ghost small" data-sem-suono>Attiva il suono</button><button type="button" class="btn ghost small" data-sem-intero>Schermo intero</button><a class="btn ghost small" href="?">Esci</a>
   {% else %}<a class="btn ghost small" href="?schermo=1" title="Per un monitor in reception o portineria: senza menu, con avviso sonoro quando qualcosa diventa rosso">Modalità monitor</a>{% endif %}
 </div>
