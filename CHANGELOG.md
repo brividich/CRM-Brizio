@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC › Ciclo di vita: una riga per PC con la checklist; Conformità ISO 27001 più snella (n.13, 14, 17)
+- Ciclo di vita dei dispositivi (variante B scelta): in cima Riesame trimestrale, PC con qualcosa da fare, PC in regola, Restituzioni da fare; una riga per PC con un pallino per Consegna, Dotazione, Intune, Visto, Garanzia, Uscita e il «Prossimo passo» (filtri Da fare, Tutti, In uscita, Fine vita, ricerca); clic sulla riga = pannello laterale `dialog.hub-finestra--laterale` con la checklist del PC aggiornata dai dati e le azioni Scheda PC · Sostituisci, Scheda asset, Restituzione, Smarrito o rubato, Dismetti. Nessuna regola nuova né migrazione: `security/services/ciclo_vita_checklist.py` (nuovo) rimette per PC gli elenchi di `ciclo_vita_pc.quadro()` (che ora espone anche `righe_pc`). Le sezioni di prima restano in fondo, apribili, in «Tutte le sezioni»; le finestre di riconsegna, consegna e smarrito sono fuori dalle sezioni. File: `security/views_ciclo_vita.py`, `security/templates/security/pc_ciclo_vita.html`, `security/templates/security/_cv_checklist.html` (nuovo), `security/static/security/ciclo-vita.css`, `security/static/security/ciclo-vita.js`.
+- Conformità ISO 27001: una riga per controllo raggruppata per area (esito, cosa risulta, cosa fare, evidenze), numeri in cima che filtrano per esito (`?esito=`), dettaglio completo nel pannello laterale; tolto l'elenco «Da sistemare» doppio. File: `security/templates/security/iso27001.html`, `security/views_report.py`, `security/static/security/soc-design.css` (versione nel link di `_base_soc.html`).
+- Guide: `security/guide/15_BACKUP_VPN_KPI_ASSET.md`, `security/guide/19_CONFORMITA_ISO27001.md`, Centro guide `core/guide_moduli/contenuti/security.py`; `docs/moduli/security.md`. Test: `security/tests/test_ciclo_vita_checklist.py` (nuovo).
+
 ### Anagrafica: migrazione di unione `0299_merge_nomine_mail_esclusa`
 - Unisce le due `0298` arrivate insieme (`attestati_cartella_nomine` e `mail_esclusa_persona`); nessuna operazione.
 

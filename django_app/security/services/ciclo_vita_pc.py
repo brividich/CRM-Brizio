@@ -878,6 +878,7 @@ def quadro(ora=None) -> dict:
                                 .filter(purchase_date__isnull=True) | Asset.objects.filter(
                                     status=Asset.STATUS_IN_USE, asset_type__in=tipi, warranty_end__isnull=True))
     out["date_mancanti"] = sorted({a.pk: a for a in out["date_mancanti"]}.values(), key=lambda a: a.name.lower())
+    out["righe_pc"] = righe  # per la vista «una riga per PC» (services/ciclo_vita_checklist.py)
     return out
 
 

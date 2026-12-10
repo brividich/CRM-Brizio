@@ -22,54 +22,62 @@
   <p class="sec-muted sec-small" style="margin:10px 0 0;">Controlli dell'Annex A della ISO/IEC 27001:2022 che il SOC copre, verificati dai suoi dati per il periodo <strong>{{ etichetta }}</strong> ({{ dal|date:"d/m/Y" }} – {{ al|date:"d/m/Y" }}), calcolati alle {{ v.generato_il|date:"H:i" }}. Un dato che manca non vale mai come conforme. Il giorno 1 di ogni mese alle 06:30 il SOC archivia da solo il pacchetto di evidenze del mese prima.</p>
 </section>
 
-<div class="lt-summary iso-summary">
-  <div class="lt-sum{% if c.non_conforme %} is-ko{% else %} is-ok{% endif %}"><strong>{{ c.non_conforme }}</strong><span>non conform{{ c.non_conforme|pluralize:"e,i" }}</span></div>
-  <div class="lt-sum{% if c.attenzione %} is-warn{% endif %}"><strong>{{ c.attenzione }}</strong><span>da guardare</span></div>
-  <div class="lt-sum is-ok"><strong>{{ c.ok }}</strong><span>conform{{ c.ok|pluralize:"e,i" }}</span></div>
-  <div class="lt-sum"><strong>{{ c.non_disponibile }}</strong><span>dato non disponibile</span></div>
-  <div class="lt-sum"><strong>{{ c.totale }}</strong><span>controlli verificati</span></div>
-</div>
+{# n.17 «più snella e fruibile»: una riga per controllo, il dettaglio completo nel pannello laterale. #}
+<nav class="hub-kpi-riga iso-kpi" aria-label="Esiti">
+  <a class="hub-kpi hub-kpi--pericolo{% if not c.non_conforme %} is-zero{% endif %}{% if esito == 'non_conforme' %} is-active{% endif %}" href="?{{ qs_periodo }}&amp;esito=non_conforme#iso-controlli"><span class="hub-kpi__n">{{ c.non_conforme }}</span><span class="hub-kpi__l">Non conform{{ c.non_conforme|pluralize:"e,i" }}</span></a>
+  <a class="hub-kpi hub-kpi--avviso{% if not c.attenzione %} is-zero{% endif %}{% if esito == 'attenzione' %} is-active{% endif %}" href="?{{ qs_periodo }}&amp;esito=attenzione#iso-controlli"><span class="hub-kpi__n">{{ c.attenzione }}</span><span class="hub-kpi__l">Da guardare</span></a>
+  <a class="hub-kpi hub-kpi--ok{% if esito == 'ok' %} is-active{% endif %}" href="?{{ qs_periodo }}&amp;esito=ok#iso-controlli"><span class="hub-kpi__n">{{ c.ok }}</span><span class="hub-kpi__l">Conform{{ c.ok|pluralize:"e,i" }}</span></a>
+  <a class="hub-kpi hub-kpi--info{% if not c.non_disponibile %} is-zero{% endif %}{% if esito == 'non_disponibile' %} is-active{% endif %}" href="?{{ qs_periodo }}&amp;esito=non_disponibile#iso-controlli"><span class="hub-kpi__n">{{ c.non_disponibile }}</span><span class="hub-kpi__l">Dato non disponibile</span></a>
+  <a class="hub-kpi{% if not esito %} is-active{% endif %}" href="?{{ qs_periodo }}#iso-controlli"><span class="hub-kpi__n">{{ c.totale }}</span><span class="hub-kpi__l">Tutti i controlli</span></a>
+</nav>
 
-{% if v.da_fare %}
-<section class="sec-panel bt-problemi iso-dafare">
-  <div class="sec-section-head"><h2>Da sistemare</h2></div>
-  <ul>{% for x in v.da_fare %}<li class="is-{{ x.stato }}"><a href="#iso-{{ x.codice|slugify }}"><strong>{{ x.codice }} {{ x.titolo }}</strong></a> <span class="iso-pill is-{{ x.stato }}">{{ x.stato_label }}</span>: {{ x.frase }}</li>{% endfor %}</ul>
-</section>
-{% endif %}
-
-{% for area in v.aree %}
-<div class="lt-group">
-  <h2 class="lt-group-title">{{ area.nome }}</h2>
-  <div class="lt-grid iso-grid">
-    {% for x in area.controlli %}
-    <article class="lt-card iso-card is-{{ x.stato }}" id="iso-{{ x.codice|slugify }}">
-      <div class="lt-head"><span class="lt-dot" aria-hidden="true"></span><h3>{{ x.codice }} · {{ x.titolo }}</h3><span class="iso-pill is-{{ x.stato }}">{{ x.stato_label }}</span></div>
-      <p class="lt-desc"><strong>Cosa si aspetta l'audit:</strong> {{ x.atteso }}</p>
-      <p class="iso-frase">{{ x.frase }}</p>
-      {% if x.numeri_semplici or x.numeri_tabelle %}
-      <div class="lt-read">
-        {% if x.numeri_semplici %}<div class="lt-read-row">{% for etichetta, val in x.numeri_semplici %}<span class="lt-chip"><strong>{{ val }}</strong> {{ etichetta }}</span>{% endfor %}</div>{% endif %}
-        {% for t in x.numeri_tabelle %}
-        <details class="iso-dett"><summary>{{ t.titolo }} ({{ t.righe|length }})</summary>
-          <div class="sec-table-wrap"><table class="sec-table sec-table-compact" data-table-enhanced="0">
-            <thead><tr>{% for h in t.colonne %}<th>{{ h }}</th>{% endfor %}</tr></thead>
-            <tbody>{% for riga in t.righe %}<tr>{% for cella in riga %}<td>{{ cella }}</td>{% endfor %}</tr>{% endfor %}</tbody>
-          </table></div>
-        </details>
-        {% endfor %}
-      </div>
-      {% endif %}
-      {% if x.azioni %}
-      <div class="iso-azioni"><span class="lt-read-title">Cosa fare</span><ul>{% for a in x.azioni %}<li>{{ a }}</li>{% endfor %}</ul></div>
-      {% endif %}
-      {% if x.evidenze %}
-      <div class="lt-foot iso-evidenze"><span class="lt-read-title">Evidenze</span>{% for e in x.evidenze %}<a class="sec-button" href="{{ e.url }}">{{ e.etichetta }}</a>{% endfor %}</div>
-      {% endif %}
-    </article>
+<section class="sec-panel" id="iso-controlli" style="margin-top:12px">
+  <div class="hub-tabella-scorri"><table class="hub-tabella-densa iso-tabella" data-table-enhanced="0">
+    <thead><tr><th>Controllo</th><th>Esito</th><th>Cosa risulta</th><th>Cosa fare</th><th>Evidenze</th></tr></thead>
+    {% for area in v.aree %}
+    <tbody>
+      <tr class="iso-area"><th colspan="5">{{ area.nome }}</th></tr>
+      {% for x in area.controlli %}{% if not esito or x.stato == esito %}
+      <tr class="iso-riga is-{{ x.stato }}" id="iso-{{ x.codice|slugify }}" data-hub-apri="isop-{{ x.codice|slugify }}" tabindex="0" title="Apri il dettaglio di {{ x.codice }}">
+        <td class="iso-nome"><strong>{{ x.codice }}</strong> {{ x.titolo }}</td>
+        <td><span class="iso-pill is-{{ x.stato }}">{{ x.stato_label }}</span></td>
+        <td class="iso-frase-breve">{{ x.frase }}</td>
+        <td class="iso-fare">{% if x.azioni %}{{ x.azioni.0|truncatechars:110 }}{% if x.azioni|length > 1 %} <small class="sec-muted">+{{ x.azioni|length|add:"-1" }}</small>{% endif %}{% else %}—{% endif %}</td>
+        <td class="iso-ev">{% for e in x.evidenze %}<a href="{{ e.url }}">{{ e.etichetta }}</a>{% if not forloop.last %} · {% endif %}{% empty %}—{% endfor %}</td>
+      </tr>
+      {% endif %}{% endfor %}
+    </tbody>
     {% endfor %}
+  </table></div>
+  <p class="hub-nota" style="margin-top:6px">Clic su una riga: cosa si aspetta l'audit, i numeri del periodo, le tabelle, cosa fare e le evidenze. Il nome dell'evidenza apre direttamente la pagina.</p>
+</section>
+
+{% for area in v.aree %}{% for x in area.controlli %}{% if not esito or x.stato == esito %}
+<dialog class="hub-finestra hub-finestra--laterale iso-pannello" id="isop-{{ x.codice|slugify }}" aria-labelledby="isop-{{ x.codice|slugify }}-t">
+  <div class="hub-finestra__testa"><h2 id="isop-{{ x.codice|slugify }}-t">{{ x.codice }} · {{ x.titolo }}</h2><button type="button" class="hub-finestra__chiudi" data-hub-chiudi aria-label="Chiudi">×</button></div>
+  <div class="hub-finestra__corpo iso-card is-{{ x.stato }}">
+    <p><span class="iso-pill is-{{ x.stato }}">{{ x.stato_label }}</span> <span class="sec-muted sec-small">{{ area.nome }}</span></p>
+    <p class="lt-desc"><strong>Cosa si aspetta l'audit:</strong> {{ x.atteso }}</p>
+    <p class="iso-frase">{{ x.frase }}</p>
+    {% if x.numeri_semplici %}<div class="lt-read-row">{% for etichetta, val in x.numeri_semplici %}<span class="lt-chip"><strong>{{ val }}</strong> {{ etichetta }}</span>{% endfor %}</div>{% endif %}
+    {% for t in x.numeri_tabelle %}
+    <details class="iso-dett"><summary>{{ t.titolo }} ({{ t.righe|length }})</summary>
+      <div class="sec-table-wrap"><table class="sec-table sec-table-compact" data-table-enhanced="0">
+        <thead><tr>{% for h in t.colonne %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+        <tbody>{% for riga in t.righe %}<tr>{% for cella in riga %}<td>{{ cella }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+      </table></div>
+    </details>
+    {% endfor %}
+    {% if x.azioni %}<div class="iso-azioni"><span class="lt-read-title">Cosa fare</span><ul>{% for a in x.azioni %}<li>{{ a }}</li>{% endfor %}</ul></div>{% endif %}
   </div>
-</div>
-{% endfor %}
+  {% if x.evidenze %}<div class="hub-finestra__piede">{% for e in x.evidenze %}<a class="sec-button" href="{{ e.url }}">{{ e.etichetta }}</a>{% endfor %}</div>{% endif %}
+</dialog>
+{% endif %}{% endfor %}{% endfor %}
+<script>
+/* Invio sulla riga apre il pannello; i link delle evidenze nella riga aprono la pagina senza aprire il pannello. */
+document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target.matches&&e.target.matches("tr.iso-riga[data-hub-apri]")){e.preventDefault();e.target.click();}});
+(function(){var t=document.querySelector(".iso-tabella");if(t)t.addEventListener("click",function(e){if(e.target.closest("a[href]"))e.stopPropagation();});})();
+</script>
 
 <section class="sec-panel" id="pacchetti">
   <div class="sec-section-head"><h2>Pacchetti di evidenze archiviati</h2></div>

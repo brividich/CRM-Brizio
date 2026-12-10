@@ -1,0 +1,59 @@
+{% comment %}Ciclo di vita, una riga per PC (n.13-14, variante B): pallini per colonna, prossimo passo e, al clic, il pannello
+laterale con la checklist del PC e le azioni. Voci da services/ciclo_vita_checklist.py, nessuna regola nuova.{% endcomment %}
+<section class="sec-panel cv-pc" id="pc" style="margin-top:12px">
+  <form class="sec-filter-bar cv-pc-filtri" method="get" action="#pc">
+    <input type="search" name="q" value="{{ cv_q }}" placeholder="Cerca PC, asset o persona" aria-label="Cerca PC, asset o persona" autocomplete="off">
+    {% for valore, etichetta, n in cv_viste %}
+      <a class="sec-chip{% if cv_vista == valore %} is-active{% endif %}{% if not n %} is-empty{% endif %}" href="?{% if valore %}vista={{ valore }}{% endif %}{% if cv_q %}{% if valore %}&amp;{% endif %}q={{ cv_q|urlencode }}{% endif %}#pc"{% if cv_vista == valore %} aria-current="true"{% endif %}>{{ etichetta }} <strong>{{ n }}</strong></a>
+    {% endfor %}
+    {% if cv_vista %}<input type="hidden" name="vista" value="{{ cv_vista }}">{% endif %}
+    <button class="sec-button" type="submit">Cerca</button>
+  </form>
+  {% if cv_righe %}
+  <div class="hub-tabella-scorri"><table class="hub-tabella-densa cv-pc-tabella" data-table-enhanced="0">
+    <thead><tr><th>PC</th><th>Assegnato a</th>{% for codice, etichetta, titolo in cv_colonne %}<th class="cv-col" title="{{ titolo }}">{{ etichetta }}</th>{% endfor %}<th>Prossimo passo</th></tr></thead>
+    <tbody>
+    {% for r in cv_righe %}
+      <tr class="cv-pc-riga cv-tono-{{ r.tono }}" data-hub-apri="cvp-{{ forloop.counter }}" tabindex="0" title="Apri la checklist di {{ r.nome }}">
+        <td><strong class="cv-pc-nome">{{ r.nome|default:"—" }}</strong>{% if r.asset %}<small class="sec-muted"> #{{ r.asset.asset_tag }}</small>{% else %}<small class="sec-muted"> senza asset</small>{% endif %}</td>
+        <td>{{ r.assegnato|default:"—" }}</td>
+        {% for codice, etichetta, tono in r.celle %}<td class="cv-col"><span class="cv-dot cv-dot--{{ tono }}" role="img" aria-label="{{ etichetta }}: {% if tono == 'pericolo' %}urgente{% elif tono == 'avviso' %}da fare{% elif tono == 'ok' %}a posto{% else %}non si applica{% endif %}"></span></td>{% endfor %}
+        <td class="cv-prossimo">{{ r.prossimo|default:"—" }}{% if r.voci|length > 1 %} <small class="sec-muted">+{{ r.voci|length|add:"-1" }}</small>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <p class="hub-nota cv-legenda"><span class="cv-dot cv-dot--ok"></span> a posto · <span class="cv-dot cv-dot--avviso"></span> da fare · <span class="cv-dot cv-dot--pericolo"></span> urgente · <span class="cv-dot cv-dot--spento"></span> non si applica. Clic su una riga: la checklist del PC con le azioni. Le sezioni con le azioni di gruppo sono in fondo, in «Tutte le sezioni».</p>
+  {% else %}
+  <p class="sec-empty">{% if cv_q %}Nessun PC corrisponde alla ricerca.{% elif cv_vista %}Nessun PC in questo elenco.{% else %}Nessun PC con qualcosa da fare: tutti i controlli sono a posto.{% endif %}</p>
+  {% endif %}
+</section>
+
+{% for r in cv_righe %}
+<dialog class="hub-finestra hub-finestra--laterale cv-pannello" id="cvp-{{ forloop.counter }}" aria-labelledby="cvp-{{ forloop.counter }}-t">
+  <div class="hub-finestra__testa"><h2 id="cvp-{{ forloop.counter }}-t">{{ r.nome|default:"Dispositivo" }}</h2><button type="button" class="hub-finestra__chiudi" data-hub-chiudi aria-label="Chiudi">×</button></div>
+  <div class="hub-finestra__corpo">
+    <p class="sec-muted sec-small">{% if r.asset %}#{{ r.asset.asset_tag }} · {{ r.asset.get_asset_type_display }}{% if r.asset.purchase_date %} · acquistato {{ r.asset.purchase_date|date:"m/Y" }}{% endif %}{% else %}Nessun asset nel registro{% endif %}{% if r.assegnato %} · {{ r.assegnato }}{% endif %}</p>
+    <ul class="cv-check">
+      {% for g in r.checklist %}{% for v in g.voci %}
+      <li class="cv-check__voce cv-check--{{ v.tono }}"><span class="cv-dot cv-dot--{{ v.tono }}" aria-hidden="true"></span>
+        <span><small class="cv-check__col">{{ g.etichetta }}</small>{{ v.testo }}</span>
+        {% if v.ancora %}<a class="cv-check__vai" href="#{{ v.ancora }}" data-cv-vai>Vai alla sezione</a>{% elif v.tono == "ok" %}<small class="cv-check__auto">automatico</small>{% endif %}</li>
+      {% endfor %}{% endfor %}
+    </ul>
+  </div>
+  <div class="hub-finestra__piede cv-pannello__azioni">
+    <a class="sec-button" href="{% url 'security:pc_detail' %}?nome={{ r.nome|urlencode }}">Scheda PC · Sostituisci</a>
+    {% if r.asset %}<a class="sec-button" href="{% url 'assets:asset_view' r.asset.pk %}">Scheda asset</a>{% endif %}
+    {% if can_manage and r.asset %}
+      {% if r.restituzione %}<button type="button" class="sec-button" data-cv-dialog="cv-rest-dialog" data-cv-asset_id="{{ r.asset.pk }}" data-cv-persona="{{ r.restituzione.persona }}" data-cv-cosa="#{{ r.asset.asset_tag }} {{ r.asset.name }}" data-cv-cessato="{{ r.restituzione.cessato_il|date:'d/m/Y' }}">Restituzione</button>{% endif %}
+      <button type="button" class="sec-button" data-cv-dialog="cv-perso-dialog" data-cv-asset_id="{{ r.asset.pk }}">Smarrito o rubato</button>
+      <details class="cv-dismetti"><summary class="sec-button">Dismetti</summary>
+        <form method="post" class="cv-inline">{% csrf_token %}<input type="hidden" name="azione" value="apri_destino"><input type="hidden" name="asset_id" value="{{ r.asset.pk }}"><input type="hidden" name="torna" value="{{ request.get_full_path }}">
+          <select name="stato" aria-label="Stato iniziale">{% for k, v in stati_apertura %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+          <button class="sec-button sec-button-primary" type="submit">Apri la dismissione</button></form>
+      </details>
+    {% endif %}
+  </div>
+</dialog>
+{% endfor %}

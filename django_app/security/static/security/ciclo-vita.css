@@ -75,3 +75,38 @@
 .soc-module .sec-table .cv-inline select { min-width: 0; max-width: 210px; height: 28px; }
 .soc-module .sec-table .cv-inline .sec-button { white-space: nowrap; }
 @media (max-width: 720px) { .soc-module .sec-table .cv-inline { flex-wrap: wrap; } }
+
+/* Una riga per PC con la checklist (n.13-14, variante B). Solo token del tema. */
+.soc-module .cv-pc-filtri { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+.soc-module .cv-pc-filtri input[type="search"] { min-width: 220px; height: 30px; }
+.soc-module .cv-pc-tabella { width: 100%; }
+.soc-module .cv-pc-tabella th.cv-col, .soc-module .cv-pc-tabella td.cv-col { text-align: center; width: 76px; }
+.soc-module .cv-pc-riga { cursor: pointer; }
+.soc-module .cv-pc-riga:hover, .soc-module .cv-pc-riga:focus-visible { background: var(--hover-bg, rgba(0, 43, 92, .05)); outline: none; }
+.soc-module .cv-pc-riga.cv-tono-pericolo td:first-child { box-shadow: inset 3px 0 0 var(--danger); }
+.soc-module .cv-pc-riga.cv-tono-avviso td:first-child { box-shadow: inset 3px 0 0 var(--warning); }
+.soc-module .cv-pc-nome { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+.soc-module .cv-prossimo { font-size: 12.5px; }
+.cv-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--border); vertical-align: middle; }
+.cv-dot--ok { background: var(--success); }
+.cv-dot--avviso { background: var(--warning); }
+.cv-dot--pericolo { background: var(--danger); }
+.cv-dot--spento { background: transparent; border: 1px solid var(--border); }
+.soc-module .cv-legenda { margin-top: 6px; }
+.soc-module details.cv-sezioni > summary { cursor: pointer; list-style: none; }
+.soc-module details.cv-sezioni > summary::-webkit-details-marker { display: none; }
+.soc-module details.cv-sezioni > summary h2::before { content: "\25B8"; display: inline-block; margin-right: 6px; transition: transform .15s; }
+.soc-module details.cv-sezioni[open] > summary h2::before { transform: rotate(90deg); }
+.soc-module details.cv-sezioni .cv-sezioni__indice { margin: 8px 0; }
+.cv-pannello .cv-check { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 5px; }
+.cv-pannello .cv-check__voce { display: grid; grid-template-columns: 12px 1fr auto; gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }
+.cv-pannello .cv-check--ok, .cv-pannello .cv-check--spento { color: var(--text-light); }
+.cv-pannello .cv-check--pericolo { border-color: var(--danger); }
+.cv-pannello .cv-check__col { display: block; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--text-light); }
+.cv-pannello .cv-check__vai { font-size: 12px; white-space: nowrap; }
+.cv-pannello .cv-check__auto { font-size: 11px; color: var(--text-light); }
+.cv-pannello__azioni { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
+.cv-pannello .cv-dismetti > summary { list-style: none; cursor: pointer; }
+.cv-pannello .cv-dismetti > summary::-webkit-details-marker { display: none; }
+.cv-pannello .cv-dismetti[open] { flex-basis: 100%; }
+.cv-pannello .cv-dismetti form { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
