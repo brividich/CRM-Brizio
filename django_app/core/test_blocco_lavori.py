@@ -122,5 +122,7 @@ class QuattroLavoriLunghiTest(SimpleTestCase):
         self.assertGreater(t_ai.TIMEOUT_BRIEF_NOTTURNO + bl.MARGINE_SECONDI, brief)
         self.assertGreater(t_core._secondi_db_maintenance(), max(db, db_maintenance.timeout_task()))
         self.assertGreater(t_core._secondi_db_maintenance(max_minutes=200), db_maintenance.timeout_task(200))
-        self.assertGreater(t_core.TIMEOUT_MANUTENZIONE_SERVER + bl.MARGINE_SECONDI, t_core.TIMEOUT_MANUTENZIONE_SERVER)
+        server = spec_by_name("manutenzione_server")["kwargs"]["q_options"]["timeout"]
+        self.assertEqual(server, t_core.TIMEOUT_MANUTENZIONE_SERVER)   # schedule e pulsante: stesso timeout
+        self.assertGreater(t_core.TIMEOUT_MANUTENZIONE_SERVER + bl.MARGINE_SECONDI, server)
         self.assertGreater(t_anag.TIMEOUT_COMPRESSIONE_VIDEO + bl.MARGINE_SECONDI, t_anag.TIMEOUT_COMPRESSIONE_VIDEO)
