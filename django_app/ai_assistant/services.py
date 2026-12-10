@@ -115,7 +115,7 @@ _SGI_TEXT_MEMO_MAX = 2000
 def clear_knowledge_cache() -> None:
     _KNOWLEDGE_CACHE.update({
         "loaded_at": 0.0, "signature": (), "index": None, "complete": True,
-        "file_mtime": None, "file_firma": "",
+        "file_mtime": None, "file_firma": "", "firma_web": None,
     })
     _SGI_TEXT_MEMO.clear()
 
@@ -1762,8 +1762,7 @@ def _load_knowledge_index() -> KnowledgeIndex:
     if not bool(getattr(settings, "OLLAMA_RAG_ENABLED", True)):
         return KnowledgeIndex(chunks=(), idf={}, avgdl=0.0)
 
-    files = _iter_knowledge_files()
-    signature = _knowledge_signature(files)
+    signature, files = _knowledge_signature_web()
     from . import indice_file
 
     if indice_file.attivo():
@@ -1872,6 +1871,25 @@ def build_and_save_knowledge_index(*, force: bool = False) -> dict[str, Any]:
         "bytes": destinazione.stat().st_size,
         "elapsed_ms": int((time.monotonic() - started) * 1000),
     }
+
+
+def _knowledge_signature_web() -> tuple[tuple, list[Path]]:
+    """Firma dei documenti per le richieste web, riusata per ``OLLAMA_RAG_FIRMA_CACHE_SECONDS``.
+
+    Calcolarla costa ~90 query (firma di tutte le fonti di ricerca, guide, SGI) e veniva
+    pagata a ogni domanda dell'assistente anche con l'indice già in memoria. Un documento
+    nuovo entra nell'indice al più dopo questi secondi. Cluster e comandi la calcolano sempre.
+    """
+    ttl = int(getattr(settings, "OLLAMA_RAG_FIRMA_CACHE_SECONDS", 0) or 0)
+    now = time.monotonic()
+    nota = _KNOWLEDGE_CACHE.get("firma_web")
+    if ttl > 0 and isinstance(nota, tuple) and now - nota[0] < ttl:
+        return nota[1], nota[2]
+    files = _iter_knowledge_files()
+    signature = _knowledge_signature(files)
+    if ttl > 0:
+        _KNOWLEDGE_CACHE["firma_web"] = (now, signature, files)
+    return signature, files
 
 
 def _knowledge_signature(files: list[Path]) -> tuple:

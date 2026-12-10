@@ -114,7 +114,10 @@ def _serialize_group_grant(grant: GroupPermissionGrant) -> dict:
 import contextvars as _contextvars
 from contextlib import contextmanager as _contextmanager
 
+import threading as _threading
+
 _MEMO_PERMESSI: _contextvars.ContextVar = _contextvars.ContextVar("hub_memo_permessi", default=None)
+_MEMO_LUCCHETTO = ("memo", "lucchetto")
 
 
 @_contextmanager
@@ -122,7 +125,9 @@ def memo_permessi():
     if _MEMO_PERMESSI.get() is not None:
         yield
         return
-    token = _MEMO_PERMESSI.set({})
+    # Il lucchetto serve ai blocchi della ricerca Ctrl+K che girano in parallelo con lo stesso
+    # contesto: senza, 8 thread trovavano la memoria vuota insieme e rileggevano tutti le stesse tabelle.
+    token = _MEMO_PERMESSI.set({_MEMO_LUCCHETTO: _threading.RLock()})
     try:
         yield
     finally:
@@ -131,6 +136,20 @@ def memo_permessi():
 
 def memo_attiva() -> dict | None:
     return _MEMO_PERMESSI.get()
+
+
+def memo_carica(memo: dict, chiave, carica):
+    """Valore di ``chiave`` nella memoria della richiesta; ``carica()`` una volta sola anche fra thread."""
+    if chiave in memo:
+        return memo[chiave]
+    lucchetto = memo.get(_MEMO_LUCCHETTO)
+    if lucchetto is None:
+        memo[chiave] = carica()
+        return memo[chiave]
+    with lucchetto:
+        if chiave not in memo:
+            memo[chiave] = carica()
+    return memo[chiave]
 
 
 def _sistema_ruoli_attivo() -> bool:
@@ -150,10 +169,7 @@ def user_group_ids(legacy_user_id: int | None) -> list[int]:
         return []
     memo = memo_attiva()
     if memo is not None:
-        chiave = ("gruppi", int(legacy_user_id))
-        if chiave not in memo:
-            memo[chiave] = _user_group_ids(legacy_user_id)
-        return list(memo[chiave])
+        return list(memo_carica(memo, ("gruppi", int(legacy_user_id)), lambda: _user_group_ids(legacy_user_id)))
     return _user_group_ids(legacy_user_id)
 
 
@@ -208,14 +224,14 @@ def resolve_group_grant(*, permission_code: str, legacy_user_id: int | None) -> 
     try:
         memo = memo_attiva()
         if memo is not None:
-            chiave = ("grant_gruppi", tuple(sorted(group_ids)))
-            if chiave not in memo:
+            def _carica_gruppi():
                 per_codice: dict = {}
                 for g in (GroupPermissionGrant.objects.filter(group_id__in=group_ids)
                           .select_related("group").only(*_CAMPI_GRANT_GRUPPO)):
                     per_codice.setdefault(g.permission_id, []).append(g)
-                memo[chiave] = per_codice
-            grants = list(memo[chiave].get(permission_code, []))
+                return per_codice
+
+            grants = list(memo_carica(memo, ("grant_gruppi", tuple(sorted(group_ids))), _carica_gruppi).get(permission_code, []))
         else:
             grants = list(
                 GroupPermissionGrant.objects.filter(
@@ -271,7 +287,12 @@ def resolve_permission_decision(
 
     if permission is None:
         try:
-            permission = PermissionDefinition.objects.filter(code=permission_code).first()
+            memo = memo_attiva()  # dentro una GET ogni codice si legge una volta (Ctrl+K ne controlla decine)
+            if memo is not None:
+                permission = memo_carica(memo, ("permesso", str(permission_code)),
+                                         lambda: PermissionDefinition.objects.filter(code=permission_code).first())
+            else:
+                permission = PermissionDefinition.objects.filter(code=permission_code).first()
         except DatabaseError as exc:
             decision.error = str(exc)
             decision.reason = "Errore di lettura del catalogo permessi."
@@ -300,13 +321,13 @@ def resolve_permission_decision(
         try:
             memo = memo_attiva()
             if memo is not None:
-                chiave = ("grant_utente", int(legacy_user_id))
-                if chiave not in memo:
+                def _carica_utente():
                     ultimi: dict = {}
                     for g in UserPermissionGrant.objects.filter(legacy_user_id=int(legacy_user_id)).order_by("-id"):
                         ultimi.setdefault(g.permission_id, g)  # il più recente per codice
-                    memo[chiave] = ultimi
-                user_grant = memo[chiave].get(permission.code)
+                    return ultimi
+
+                user_grant = memo_carica(memo, ("grant_utente", int(legacy_user_id)), _carica_utente).get(permission.code)
             else:
                 user_grant = (
                     UserPermissionGrant.objects.filter(
@@ -369,13 +390,13 @@ def resolve_permission_decision(
         try:
             memo = memo_attiva()
             if memo is not None:
-                chiave = ("grant_ruolo", int(legacy_role_id))
-                if chiave not in memo:
+                def _carica_ruolo():
                     ultimi_ruolo: dict = {}
                     for g in RolePermissionGrant.objects.filter(legacy_role_id=int(legacy_role_id)).order_by("-id"):
                         ultimi_ruolo.setdefault(g.permission_id, g)
-                    memo[chiave] = ultimi_ruolo
-                role_grant = memo[chiave].get(permission.code)
+                    return ultimi_ruolo
+
+                role_grant = memo_carica(memo, ("grant_ruolo", int(legacy_role_id)), _carica_ruolo).get(permission.code)
             else:
                 role_grant = (
                     RolePermissionGrant.objects.filter(

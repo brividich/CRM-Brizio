@@ -157,18 +157,24 @@ def profili_da_organigramma(legacy_user_id: int | None) -> list[int]:
     """Id degli AccessGroup che la persona riceve oggi dall'organigramma (in cache)."""
     if not legacy_user_id:
         return []
-    from core.permessi.cache import versione_permessi
+    from core.permessi.cache import memo_richiesta, versione_permessi
 
     chiave = f"permessi:organigramma:v{versione_permessi()}:{int(legacy_user_id)}"
+    memo = memo_richiesta()  # letto 2 volte per pagina (gate + menu): una sola lettura per GET
+    if memo is not None and chiave in memo:
+        return list(memo[chiave])
     try:
         cached = cache.get(chiave)
     except Exception:
         cached = None
     if cached is not None:
-        return list(cached)
-    ids = sorted(provenienze_per_utenti([legacy_user_id]).get(int(legacy_user_id), {}))
-    try:
-        cache.set(chiave, ids, _CACHE_TTL)
-    except Exception:
-        logger.debug("permessi: cache non scrivibile (organigramma)", exc_info=True)
-    return ids
+        ids = list(cached)
+    else:
+        ids = sorted(provenienze_per_utenti([legacy_user_id]).get(int(legacy_user_id), {}))
+        try:
+            cache.set(chiave, ids, _CACHE_TTL)
+        except Exception:
+            logger.debug("permessi: cache non scrivibile (organigramma)", exc_info=True)
+    if memo is not None:
+        memo[chiave] = tuple(ids)
+    return list(ids)
