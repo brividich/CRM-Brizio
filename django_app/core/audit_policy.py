@@ -118,6 +118,8 @@ METADATA_ONLY_MODELS: frozenset[str] = frozenset({
     "anagrafica.titolistudiofoto",  # 10/12/2026: foto dei titoli di studio prima di un abbinamento
     "anagrafica.organigrammafoto",  # 10/12/2026: foto notturna dell organigramma (capi, reparti, responsabili)
     "anagrafica.attestaticartellanomina",  # 10/12/2026: nomine lette dalla cartella attestati (persona, incarico, data)
+    "anagrafica.hrtoolsconfronto",  # 10/12/2026: confronto export HR TOOLS (conteggi)
+    "anagrafica.hrtoolsconfrontoriga",  # 10/12/2026: righe export HR TOOLS da sistemare (nome e codice fiscale)
     "anagrafica.figlioacarico",
     "anagrafica.importazioneretributiva",
     "anagrafica.voceretributiva",

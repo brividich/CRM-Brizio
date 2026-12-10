@@ -65,3 +65,11 @@ class ControlloAccessiItTests(_Dati):
         self.assertContains(resp, "Controllo degli accessi IT")
         self.assertContains(resp, "Da sistemare")
         self.assertContains(resp, "Cosa fare:")
+
+    def test_sezione_carica_gli_accessi_dal_soc(self):
+        user = get_user_model().objects.create(username="forn_soc", is_staff=True, is_superuser=True)
+        UserOnboarding.objects.create(user=user, completed=True)
+        self.client.force_login(user)
+        resp = self.client.get(reverse("fornitori:fornitore_sezione", args=[self.altra.pk, "accessi_it"]))
+        url = f'{reverse("security:identita_accessi")}?fornitore={self.altra.pk}'
+        self.assertContains(resp, f'data-soc-accessi="{url}"')
