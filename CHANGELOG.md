@@ -9,6 +9,20 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC › Account e titolari per persona, rischio accettato, MOD.177 a mano, verbali verticali (n.16, 19, 21-25)
+- Registro identità per persona (n.22): `security/services/identita_persone.py` (nuovo), `security/views_identita.py` (`_pagina_persone`, `identita_accessi`, cache dei controlli, `riallinea` con i controlli già calcolati), `security/services/identita.py` (`riallinea(motivo, dati)`, cache azzerata dopo la lettura), template `persone/identita_persone.html`, `persone/_identita_testa.html`, `persone/identita.html`, `persone/identita_silenziati.html`, CSS `security/static/security/identita.css` (nuovi o rifatti). Una riga per persona con gli account sotto i sistemi, semaforo con le regole della scheda dipendente, filtri, 100 per pagina; «Per account» resta.
+- `anagrafica/services/account_accessi.py`: `fasi()` in blocco, `fase()` la richiama (una sola regola).
+- Pannello persona e accessi (n.23): `security/services/identita_accessi.py` (nuovo), `persone/_identita_pannello.html`, `persone/_identita_accessi.html`, `persone/_accessi_carica.html` (riusabile anche nella scheda fornitore), URL `security:identita_accessi`.
+- Controlli guidati (n.24-25): «Cosa significa / Cosa fare» e azioni sotto ogni account, «Non segnalare più…» per la singola voce.
+- Scheda persona: «Accessi» e «Segnalazioni» caricati dopo la pagina (`security/views_persone.py` `_parte_scheda`, `persone/_utente_accessi.html`, `persone/_utente_segnalazioni.html`, `services/persone.scheda(leggera=)`).
+- Rischio accettato su SOC › Persone (n.19): `security/services/persone.py` (`ACCETTABILI`, `problemi_codici`, `rischi_accettati`, `accetta_rischio`, filtro «Rischio accettato»), `security/views_persone.py`, `persone/utente.html`, `persone/utenti.html` (tabella più snella), `persone/_rischio_finestra.html` (nuovo). Regole tra le Soppressioni (`event_type` `persone_rischio_accettato`), nessuna migrazione.
+- MOD.177 (n.21): `security/services/mod177.py` (voci scritte a mano, caselle con licenza non di persona, `?caselle=tutte`), `persone/mod177.html`.
+- Verbali di consegna, riconsegna e riesame sempre in A4 verticale (n.16): `security/services/ciclo_vita_iso.py`.
+- Velocità: `security/services/investigation.py` conteggio degli eventi scartati in cache un'ora (indice con `decision_trace` incluso valutato e non creato: vedi `docs/moduli/security.md`).
+- Segnalazioni (n.33): nella barra in basso «Accetta il rischio e chiudi» (motivo di almeno 10 caratteri, esito «Rischio accettato», anche sugli alert uguali o simili) e «Rimanda fino al…»; scorciatoie come riga KPI, tabella densa, istruzioni ripiegate in «Come si usa» con il link a Soppressioni (`security/views_cases.py` `alerts_bulk`, `security/templates/security/segnalazioni.html`, test `test_alert_estendi.py`).
+- Registro accessi › Panoramica (n.28): i sei riquadri delle ultime 24 ore in una riga KPI, «Da guardare» subito sotto, «Il registro è a norma?» apribile (aperto da solo se qualcosa è da sistemare) (`registro_log/templates/registro_log/panoramica.html`, `registro_log/static/registro_log/registro_log.css`).
+- Guide: `security/guide/20_PERSONE.md`, Centro guide `core/guide_moduli/contenuti/security.py`; `docs/moduli/security.md`. Test: `security/tests/test_identita_persone.py` (nuovo), `test_persone.py`, `test_mod177.py`, `test_pc_iso27001.py`, `test_indici_copertura.py`.
+
 ### BRIZWARE tolto dai PDF
 - `core/pdf.py`: il piè di pagina dei PDF torna com'era (niente logo né scritta BRIZWARE, su indicazione dell'utente); tolto `core/static/core/img/brizware/brizware-orizzontale-nero-512px.png`. Login, «Informazioni» e piè di pagina del portale restano.
 - `core/templatetags/brizware.py`, `core/tests_brizware.py` (test: nessun BRIZWARE nel piè dei PDF), `docs/moduli/core.md`, Centro guide `core/guide_moduli/contenuti/amministrazione.py`.

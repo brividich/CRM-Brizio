@@ -1,0 +1,74 @@
+/* SOC › Persone › Account e titolari (Registro identità): vista per persona (n.22). Solo token del tema. */
+.idp-kpi { margin-bottom: 8px; }
+.idp-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 4px 0 6px; }
+.idp-barra form { margin: 0; }
+.idp-viste { margin: 0; }
+.idp-filtri { align-items: center; gap: 6px 10px; }
+.idp-filtri .sec-chip-row { margin: 0; }
+.idp-esporta { position: relative; }
+.idp-esporta > summary { list-style: none; cursor: pointer; }
+.idp-esporta > summary::-webkit-details-marker { display: none; }
+.idp-esporta__voci { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; display: grid; min-width: 120px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.12); padding: 4px; }
+.idp-esporta__voci a { padding: 5px 10px; border-radius: 6px; color: var(--text); text-decoration: none; }
+.idp-esporta__voci a:hover { background: var(--hover-bg, rgba(0,0,0,.05)); }
+.idp-conto { margin: 0 0 6px; }
+
+.idp-tabella { table-layout: fixed; min-width: 860px; }
+.idp-tabella th:first-child { width: 24%; }
+.idp-tabella td { vertical-align: top; }
+.idp-tit strong { font-weight: 600; }
+.idp-tit small, .idp-acc small { display: block; color: var(--text-light); font-size: 11px; line-height: 1.3; }
+.idp-tit small b { color: var(--warning); font-weight: 600; }
+.idp-riga--pericolo .idp-tit small b { color: var(--danger); }
+.idp-riga--pericolo { box-shadow: inset 3px 0 0 var(--danger); }
+.idp-riga--avviso { box-shadow: inset 3px 0 0 var(--warning); }
+
+.idp-acc { display: block; color: var(--text); text-decoration: none; padding: 1px 0 3px; overflow: hidden; }
+.idp-acc + .idp-acc { border-top: 1px dashed var(--border); padding-top: 3px; }
+.idp-acc:hover .idp-acc__nome { text-decoration: underline; }
+.idp-acc__nome { font-size: 12px; overflow-wrap: anywhere; }
+.idp-vuoto { color: var(--text-light); }
+
+.idp-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 1px;
+  background: var(--border); flex: none; }
+.idp-dot--ok { background: var(--success); }
+.idp-dot--avviso { background: var(--warning); }
+.idp-dot--pericolo { background: var(--danger); }
+.idp-dot--spento { background: var(--border); }
+.idp-pagine { margin-top: 8px; align-items: center; gap: 8px; }
+
+/* Pannello persona: sistemi, cose da fare, accessi (n.23). */
+.idp-pv-sis { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.idp-pv-sis li { display: grid; grid-template-columns: 110px 1fr; gap: 6px; font-size: 12.5px; padding: 3px 0; border-bottom: 1px solid var(--border); }
+.idp-pv-sis li:last-child { border-bottom: 0; }
+.idp-pv-sis small { display: block; color: var(--text-light); font-size: 11px; }
+.idp-pv-dafare { margin: 0; padding-left: 18px; font-size: 12.5px; }
+.idp-pv-accessi .sec-muted { font-size: 12px; }
+.idp-pv-conti { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.idp-pv-conti a, .idp-pv-conti span { font-size: 12px; padding: 2px 8px; border: 1px solid var(--border); border-radius: 999px; color: var(--text); text-decoration: none; }
+.idp-pv-tab { width: 100%; border-collapse: collapse; font-size: 12px; }
+.idp-pv-tab td, .idp-pv-tab th { padding: 3px 4px; border-bottom: 1px solid var(--border); text-align: left; }
+
+@media (max-width: 720px) {
+  .idp-tabella { min-width: 720px; }
+  .idp-pv-sis li { grid-template-columns: 1fr; }
+}
+
+/* Rischio accettato (n.19): scheda persona ed elenco utenti. */
+.pu-rischi { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; font-size: 12.5px; }
+.pu-rischi small { display: block; color: var(--text-light); }
+.pu-rischi__revoca { display: inline-block; margin-left: 6px; }
+.pu-rischi__revoca summary { cursor: pointer; color: var(--text-mid); font-size: 12px; }
+.pu-rischi__revoca form { display: flex; gap: 6px; margin-top: 4px; }
+.pu-rischi__azione { margin: 8px 0 0; }
+.pu-rischio__corpo label { display: grid; gap: 4px; margin-bottom: 10px; font-size: 13px; }
+.pu-rischio__corpo select, .pu-rischio__corpo textarea, .pu-rischio__corpo input { width: 100%; box-sizing: border-box; }
+
+/* Controlli del registro: cosa significa e cosa fare (n.24-25). */
+.idp-guida { margin: 6px 0 8px; padding: 8px 12px; border-left: 3px solid var(--primary-mid, #2f5f89); background: var(--surface-alt, #f8fafc); border-radius: 6px; font-size: 13px; }
+.idp-guida p { margin: 2px 0; }
+.idp-filtri { display: flex; flex-wrap: wrap; }
+.idp-filtri input[type="search"] { min-width: 220px; height: 30px; }
+.idp-filtri .idp-check { display: inline-flex; flex-direction: row; align-items: center; gap: 5px; font-size: 12px; white-space: nowrap; }
+.idp-filtri .idp-check input { width: auto; height: auto; margin: 0; }

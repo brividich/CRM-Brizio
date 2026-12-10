@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}{{ u.nome|default:u.upn }} | Security Center AI{% endblock %}
-{% block extra_head %}{{ block.super }}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'security/identita.css' %}?v=20261210">
 <link rel="stylesheet" href="{% static 'security/pc-scheda.css' %}?v=20261202c">
 <script src="{% static 'security/pc-scheda.js' %}?v=20261112b" defer></script>
 <link rel="stylesheet" href="{% static 'security/persone.css' %}?v=20261202b">
@@ -89,7 +89,7 @@
   <button type="button" role="tab" data-pcs-tab="gruppi">Gruppi <em>{{ s.n_gruppi }}</em></button>
   <button type="button" role="tab" data-pcs-tab="dispositivi">Dispositivi e dotazioni <em>{{ s.n_dotazioni }}</em></button>
   <button type="button" role="tab" data-pcs-tab="accessi">Accessi</button>
-  <button type="button" role="tab" data-pcs-tab="segnalazioni">Segnalazioni <em>{{ s.segnalazioni.totale }}</em></button>
+  <button type="button" role="tab" data-pcs-tab="segnalazioni">Segnalazioni</button>
   <button type="button" role="tab" data-pcs-tab="storico">Storico</button>
   <button type="button" role="tab" data-pcs-tab="gestione">Gestione</button>
 </nav>
@@ -104,7 +104,15 @@
         {% for tono, testo in s.problemi %}<li><button type="button" data-pcs-go="{% if 'inoltrata' in testo or 'Casella' in testo %}panoramica" data-pcs-focus="pu-posta{% elif 'PC' in testo or ':' in testo %}dispositivi{% elif 'accesso' in testo or 'entrato' in testo %}accessi{% elif 'licenz' in testo %}panoramica" data-pcs-focus="pu-licenze{% else %}panoramica{% endif %}"><b class="is-{{ tono }}">{% if tono == 'critical' %}!{% elif tono == 'warning' %}•{% else %}i{% endif %}</b><span>{{ testo }}</span></button></li>
         {% empty %}<li class="pcs-empty">Nessun problema noto: account in regola per quello che il SOC vede.</li>{% endfor %}
       </ul>
-      <p class="pcs-note">Ex dipendenti attivi, inoltri della posta all'esterno, MFA, accessi (oltre {{ s.inattivo_giorni }} giorni senza accesso con licenza), licenze su account disabilitati, casella oltre il {{ s.casella_piena }}%, password solo cloud ferma da oltre un anno, account non classificato e problemi Intune dei suoi PC.</p>
+      {% if s.rischi %}
+      <ul class="pu-rischi" aria-label="Rischi accettati">
+        {% for r in s.rischi %}<li><span class="sec-badge info">Rischio accettato</span> <strong>{{ r.problema }}</strong> · {{ r.regola.owner|default:"—" }} il {{ r.regola.created_at|date:"d/m/Y" }} · fino al {{ r.regola.expires_at|date:"d/m/Y" }}<small>«{{ r.regola.reason }}»</small>
+          {% if can_manage %}<details class="pu-rischi__revoca"><summary>Revoca</summary><form method="post">{% csrf_token %}<input type="hidden" name="action" value="revoca_rischio"><input type="hidden" name="regola" value="{{ r.regola.pk }}"><input type="text" name="motivo" required maxlength="500" placeholder="motivo della revoca" aria-label="Motivo della revoca"> <button class="hub-btn hub-btn--piatto" type="submit">Revoca</button></form></details>{% endif %}</li>{% endfor %}
+      </ul>
+      {% endif %}
+      {% if can_manage and s.accettabili %}<p class="pu-rischi__azione"><button type="button" class="hub-btn hub-btn--piatto" data-hub-apri="pu-accetta">Accetta il rischio…</button></p>
+      {% include "security/persone/_rischio_finestra.html" with id="pu-accetta" problemi=s.accettabili form="" %}{% endif %}
+      <p class="pcs-note">Un problema accettato (motivo, chi, scadenza) non conta più fino alla scadenza. Controlli: ex dipendenti attivi, inoltri della posta all'esterno, MFA, accessi (oltre {{ s.inattivo_giorni }} giorni senza accesso con licenza), licenze su account disabilitati, casella oltre il {{ s.casella_piena }}%, password solo cloud ferma da oltre un anno, account non classificato e problemi Intune dei suoi PC.</p>
     </div>
     <div class="pcs-card">
       <div class="pcs-card-head"><div><span class="pcs-card-kicker">Microsoft Entra ID</span><h2>Dettagli dell'account</h2></div></div>
@@ -264,29 +272,7 @@
 
 {# ── Accessi ─────────────────────────────────────────────────────────────────────────────── #}
 <section class="pcs-pane" data-pcs-pane="accessi" role="tabpanel">
-  {% if registro %}{% include "security/schede/_registro.html" with r=registro titolo="Dove è entrato" colonna="Sistema" id_riquadro="pu-registro" %}{% endif %}
-  {% with m=s.accessi_m365 %}
-  <div class="pcs-card" id="pu-m365">
-    <div class="pcs-card-head"><div><span class="pcs-card-kicker">Microsoft Entra ID{% if m %} · ultimi {{ m.giorni }} giorni{% endif %}</span><h2>Accessi a Microsoft 365</h2></div></div>
-    <div class="pcs-checks">
-      <div class="is-{% if not u.abilitato %}muted{% elif u.giorni_senza_accesso is None or u.giorni_senza_accesso > s.inattivo_giorni %}warning{% else %}success{% endif %}"><span>Ultimo accesso</span><strong>{{ u.ultimo_accesso|date:"d/m/Y H:i"|default:"mai o non letto" }}</strong><small>letto il {{ u.visto_il|date:"d/m/Y H:i"|default:"—" }}</small></div>
-      {% if m %}<div class="is-{% if m.conti.totale %}success{% else %}muted{% endif %}"><span>Accessi</span><strong>{{ m.conti.totale }}</strong></div>
-      <div class="is-{% if m.conti.falliti %}critical{% else %}muted{% endif %}"><span>Non riusciti</span><strong>{{ m.conti.falliti }}</strong></div>
-      <div class="is-{% if m.conti.paesi > 1 %}warning{% elif m.conti.paesi %}success{% else %}muted{% endif %}"><span>Paesi</span><strong>{{ m.conti.paesi }}</strong><small>{% for p in m.paesi %}{{ p.paese }}{% if not forloop.last %} · {% endif %}{% endfor %}</small></div>{% endif %}
-    </div>
-    {% if not m %}<p class="pcs-note">L'elenco dei singoli accessi si vede con il permesso «Consultare il registro accessi».</p>
-    {% elif m.elenco %}
-    <div class="pcs-scroll">
-      <table class="pcs-table" data-table-enhanced="0">
-        <thead><tr><th>Quando</th><th>App</th><th>Da dove</th><th>IP</th><th>Esito</th></tr></thead>
-        <tbody>{% for x in m.elenco %}<tr><td class="pcs-nowrap pcs-mono">{{ x.quando|date:"d/m/Y H:i" }}</td><td>{{ x.app|default:"—" }}{% if x.client %}<small class="pcs-sub">{{ x.client }}</small>{% endif %}</td><td>{{ x.paese|default:"—" }}{% if x.citta %} · {{ x.citta }}{% endif %}</td><td class="pcs-mono">{{ x.ip|default:"—" }}</td><td>{% if x.riuscito %}<span class="pcs-chip is-success">Riuscito</span>{% else %}<span class="pcs-chip is-critical" title="{{ x.errore }}">Non riuscito</span>{% endif %}</td></tr>{% endfor %}</tbody>
-      </table>
-    </div>
-    {% if m.conti.totale > m.elenco|length %}<p class="pcs-note">I {{ m.elenco|length }} più recenti su {{ m.conti.totale }}.</p>{% endif %}
-    {% elif m.letti %}<p class="pcs-empty">Nessun accesso registrato negli ultimi {{ m.giorni }} giorni.</p>
-    {% else %}<p class="pcs-empty">Gli accessi non vengono letti: si accende da Impostazioni › «Segnala gli accessi sospetti a Microsoft 365» (serve AuditLog.Read.All).</p>{% endif %}
-  </div>
-  {% endwith %}
+  {% url 'security:persona_utente' u.pk as url_scheda %}{% with url=url_scheda|add:"?parte=accessi" %}{% include "security/persone/_accessi_carica.html" %}{% endwith %}
   <div class="pcs-grid-2">
     <div class="pcs-card" id="pu-ad">
       <div class="pcs-card-head"><div><span class="pcs-card-kicker">Dominio</span><h2>Active Directory</h2></div>{% if ad %}<a class="pcs-link" href="{% url 'security:registro_log_account' %}?q={{ ad.sam|urlencode }}">Account AD</a>{% endif %}</div>
@@ -322,7 +308,7 @@
 
 {# ── Segnalazioni ────────────────────────────────────────────────────────────────────────── #}
 <section class="pcs-pane" data-pcs-pane="segnalazioni" role="tabpanel">
-  {% include "security/schede/_segnalazioni.html" with g=s.segnalazioni titolo="Segnalazioni che lo riguardano" id_riquadro="pu-segnalazioni" %}
+  {% url 'security:persona_utente' u.pk as url_scheda %}{% with url=url_scheda|add:"?parte=segnalazioni" %}{% include "security/persone/_accessi_carica.html" %}{% endwith %}
 </section>
 
 {# ── Storico delle modifiche nel SOC ─────────────────────────────────────────────────────── #}

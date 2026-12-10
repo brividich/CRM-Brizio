@@ -208,6 +208,7 @@ urlpatterns = [
     path("persone/account/<int:pk>/", views_identita.identita_riga, name="identita_riga"),
     path("persone/identita/", views_identita.identita_pannello, name="identita_pannello"),
     path("persone/identita/salva/", views_identita.identita_pannello_salva, name="identita_pannello_salva"),
+    path("persone/identita/accessi/", views_identita.identita_accessi, name="identita_accessi"),
     path("persone/aggiorna/", views_persone.persone_aggiorna, name="persone_aggiorna"),
     path("persone/<int:pk>/", views_persone.persona_utente, name="persona_utente"),
     path("persone/<int:pk>/anteprima/", views_persone.persona_anteprima, name="persona_anteprima"),

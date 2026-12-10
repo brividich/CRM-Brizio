@@ -1,0 +1,17 @@
+{# Finestra «Accetta il rischio» (n.19). Parametri: id, problemi [(codice, testo)], form (id del form esterno, facoltativo), action. #}
+<dialog id="{{ id }}" class="hub-finestra hub-finestra--stretta" aria-labelledby="{{ id }}-t">
+  <form method="post"{% if form %} onsubmit="return false"{% endif %} class="pu-rischio">{% csrf_token %}
+    {% if not form %}<input type="hidden" name="action" value="accetta">{% endif %}
+    <div class="hub-finestra__testa"><h2 id="{{ id }}-t">Accetta il rischio</h2><button type="button" class="hub-finestra__chiudi" data-hub-chiudi aria-label="Chiudi">×</button></div>
+    <div class="hub-finestra__corpo pu-rischio__corpo">
+      <label>Problema
+        <select name="problema"{% if form %} form="{{ form }}"{% else %} required{% endif %}>{% for c, t in problemi %}<option value="{{ c }}">{{ t }}</option>{% endfor %}</select></label>
+      <label>Motivo e misure (almeno 10 caratteri)
+        <textarea name="motivo" rows="3" maxlength="1000"{% if form %} form="{{ form }}"{% else %} required minlength="10"{% endif %} placeholder="Es. casella di servizio senza accesso interattivo, protetta dall'accesso condizionale"></textarea></label>
+      <label>Fino al <input type="date" name="scadenza"{% if form %} form="{{ form }}"{% else %} required{% endif %}></label>
+      <p class="sec-small sec-muted">Il problema non conta più fino alla scadenza (entro un anno), poi torna. Chi, quando, motivo e scadenza restano nella soppressione (SOC › Soppressioni, con promemoria) e nell'audit; si revoca dalla scheda.</p>
+    </div>
+    <div class="hub-finestra__piede"><button type="button" class="hub-btn" data-hub-chiudi>Annulla</button>
+      <button class="hub-btn hub-btn--primario" type="submit"{% if form %} form="{{ form }}" name="action" value="accetta"{% endif %}>Accetta il rischio</button></div>
+  </form>
+</dialog>

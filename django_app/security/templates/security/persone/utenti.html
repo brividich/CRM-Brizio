@@ -1,8 +1,10 @@
 {% extends "security/_base_soc.html" %}
+{% load static %}
 
 {% block title %}Utenti | Security Center AI{% endblock %}
 {% block page_marker %}Persone{% endblock %}
 {% block page_title %}Utenti Microsoft 365{% endblock %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'security/identita.css' %}?v=20261210">{% endblock %}
 
 {% block soc_content %}
 <section class="sec-panel">
@@ -44,50 +46,58 @@
       <input type="text" name="title" placeholder="Titolo del ticket (facoltativo)" aria-label="Titolo del ticket">
       <button type="submit" name="action" value="ticket" class="sec-button sec-button-primary" data-bulk-go disabled>Apri un ticket</button>
       {% if can_manage %}
-        <select name="tipo" aria-label="Tipo di account"><option value="">Tipo…</option>{% for v, l in tipi %}<option value="{{ v }}">{{ l }}</option>{% endfor %}<option value="auto">Automatico</option></select>
-        <button type="submit" name="action" value="tipo" class="sec-button">Imposta il tipo</button>
-        <input type="text" name="responsabile" placeholder="Responsabile" aria-label="Responsabile">
-        <button type="submit" name="action" value="responsabile" class="sec-button">Imposta il responsabile</button>
-        <input type="text" name="etichetta" placeholder="Etichetta" aria-label="Etichetta" list="persone-etichette">
-        <datalist id="persone-etichette">{% for e in opzioni.etichette %}<option value="{{ e }}">{% endfor %}</datalist>
-        <button type="submit" name="action" value="etichetta_aggiungi" class="sec-button">Aggiungi etichetta</button>
-        <button type="submit" name="action" value="etichetta_togli" class="sec-button">Togli etichetta</button>
+        <button type="button" class="sec-button" data-bulk-go disabled data-hub-apri="pu-blocco">Modifica in blocco…</button>
+        <button type="button" class="sec-button" data-bulk-go disabled data-hub-apri="pu-accetta-blocco" title="Per «Nessun metodo MFA registrato» e simili: motivo, scadenza, visibile nel registro">Accetta il rischio…</button>
       {% endif %}
     </div>
   </form>
-  <div class="sec-table-wrap">
-    <table class="sec-table">
+  {% if can_manage %}
+  <dialog id="pu-blocco" class="hub-finestra hub-finestra--stretta" aria-labelledby="pu-blocco-t">
+    <div class="hub-finestra__testa"><h2 id="pu-blocco-t">Modifica gli account selezionati</h2><button type="button" class="hub-finestra__chiudi" data-hub-chiudi aria-label="Chiudi">×</button></div>
+    <div class="hub-finestra__corpo pu-rischio__corpo">
+      <label>Tipo di account <select name="tipo" form="persone-bulk"><option value="">Scegli…</option>{% for v, l in tipi %}<option value="{{ v }}">{{ l }}</option>{% endfor %}<option value="auto">Automatico</option></select></label>
+      <button type="submit" name="action" value="tipo" class="hub-btn" form="persone-bulk">Imposta il tipo</button>
+      <label>Responsabile <input type="text" name="responsabile" form="persone-bulk"></label>
+      <button type="submit" name="action" value="responsabile" class="hub-btn" form="persone-bulk">Imposta il responsabile</button>
+      <label>Etichetta <input type="text" name="etichetta" form="persone-bulk" list="persone-etichette"></label>
+      <datalist id="persone-etichette">{% for e in opzioni.etichette %}<option value="{{ e }}">{% endfor %}</datalist>
+      <span class="sec-actions"><button type="submit" name="action" value="etichetta_aggiungi" class="hub-btn" form="persone-bulk">Aggiungi etichetta</button> <button type="submit" name="action" value="etichetta_togli" class="hub-btn" form="persone-bulk">Togli etichetta</button></span>
+    </div>
+  </dialog>
+  {% include "security/persone/_rischio_finestra.html" with id="pu-accetta-blocco" problemi=accettabili.items form="persone-bulk" %}
+  {% endif %}
+  <div class="hub-tabella-scorri">
+    <table class="hub-tabella-densa pu-tabella">
       <thead>
         <tr>
           <th class="sec-check-col"><input type="checkbox" data-bulk-all form="persone-bulk" aria-label="Seleziona tutti"></th>
-          <th>Utente</th><th>Tipo</th><th>Reparto e qualifica</th><th>Licenze</th>
+          <th>Utente</th><th>Tipo e licenze</th>
           <th title="Ultimo accesso a Microsoft 365 (interattivo o no)">Ultimo accesso</th>
           <th title="Metodo di autenticazione a più fattori registrato">MFA</th>
-          <th>PC Intune</th><th title="Gruppi di cui è membro diretto">Gruppi</th><th>Da controllare</th>
+          <th>PC Intune</th><th>Da controllare</th>
         </tr>
       </thead>
       <tbody>
       {% for r in rows %}{% with u=r.u %}
         <tr data-preview="{% url 'security:persona_anteprima' u.pk %}" class="{% if r.gravi %}pcc-warn{% endif %}">
           <td class="sec-check-col"><input type="checkbox" name="utenti" value="{{ u.pk }}" form="persone-bulk" class="sec-bulk-item" aria-label="Seleziona {{ u.nome }}"></td>
-          <td class="sec-title-cell"><a href="{% url 'security:persona_utente' u.pk %}"><strong>{{ u.nome|default:u.upn }}</strong></a><small>{{ u.upn }}</small>
+          <td class="sec-title-cell"><a href="{% url 'security:persona_utente' u.pk %}"><strong>{{ u.nome|default:u.upn }}</strong></a><small>{{ u.upn }}{% if r.reparto %} · {{ r.reparto }}{% endif %}{% if r.mansione %} · {{ r.mansione }}{% endif %}</small>
             {% if u.anagrafica_nome and u.anagrafica_nome != u.nome %}<small class="sec-muted">in anagrafica: {{ u.anagrafica_nome }}</small>{% endif %}
             {% if u.etichette_lista %}<small>{% for e in u.etichette_lista %}<a class="sec-badge info" href="?etichetta={{ e|urlencode }}">{{ e }}</a> {% endfor %}</small>{% endif %}</td>
-          <td><span class="sec-small">{{ u.get_tipo_display }}</span>{% if r.ditta and r.ditta.fornitore_id %}<a class="sec-small" style="display:block" href="{% url 'fornitori:fornitore_detail' r.ditta.fornitore_id %}#tab-accessi-it" title="Fornitore (Registro identità)">{{ r.ditta.fornitore.ragione_sociale }}</a>{% elif u.azienda and u.ospite %}<small class="sec-muted" style="display:block" title="Azienda scritta in Microsoft 365, non abbinata a un fornitore">{{ u.azienda }}</small>{% endif %}{% if not u.presente %}<span class="sec-badge medium" style="display:table;margin-top:2px">non più in M365</span>{% elif not u.abilitato %}<span class="sec-badge medium" style="display:table;margin-top:2px">disabilitato</span>{% endif %}</td>
-          <td>{{ r.reparto|default:"—" }}{% if r.mansione %}<small class="sec-muted" style="display:block">{{ r.mansione }}</small>{% endif %}</td>
-          <td>{% for l in u.licenze %}<span class="sec-small" style="display:block">{{ l }}</span>{% empty %}<span class="sec-muted">—</span>{% endfor %}</td>
+          <td><span class="sec-small">{{ u.get_tipo_display }}</span>{% if r.ditta and r.ditta.fornitore_id %}<a class="sec-small" style="display:block" href="{% url 'fornitori:fornitore_detail' r.ditta.fornitore_id %}#tab-accessi-it" title="Fornitore (Registro identità)">{{ r.ditta.fornitore.ragione_sociale }}</a>{% elif u.azienda and u.ospite %}<small class="sec-muted" style="display:block" title="Azienda scritta in Microsoft 365, non abbinata a un fornitore">{{ u.azienda }}</small>{% endif %}
+            <small class="sec-muted" style="display:block" title="{{ u.licenze|join:', ' }}">{% if u.licenze %}{{ u.licenze|length }} licenz{{ u.licenze|length|pluralize:"a,e" }}{% else %}nessuna licenza{% endif %}{% if r.gruppi %} · <a href="{% url 'security:persona_utente' u.pk %}#gruppi">{{ r.gruppi }} grupp{{ r.gruppi|pluralize:"o,i" }}</a>{% endif %}</small>
+            {% if not u.presente %}<span class="sec-badge medium">non più in M365</span>{% elif not u.abilitato %}<span class="sec-badge medium">disabilitato</span>{% endif %}</td>
           <td class="sec-nowrap">{% if u.ultimo_accesso %}{{ u.ultimo_accesso|date:"d/m/Y" }}<small class="sec-muted" style="display:block">{{ u.giorni_senza_accesso }} g fa</small>{% else %}<span class="sec-muted">{% if u.abilitato %}mai / n.d.{% else %}—{% endif %}</span>{% endif %}</td>
           <td>{% if u.mfa_registrato %}<span class="pcc-yes" title="{{ u.mfa_metodi|join:', ' }}">✓</span>{% elif u.mfa_registrato is False %}<span class="pcc-no" title="Nessun metodo registrato">✕</span>{% else %}<span class="sec-muted" title="Dato non letto">—</span>{% endif %}{% if u.amministratore %} <span class="sec-badge warning" title="Ha un ruolo amministrativo in Entra ID">admin</span>{% endif %}</td>
           <td>{% for d in r.pc %}<a class="sec-small {% if d.problemi %}sec-badge high{% endif %}" style="display:block" href="{% url 'security:pc_detail' %}?nome={{ d.nome|urlencode }}" title="{{ d.problemi_label|join:', '|default:'Nessun problema' }}">{{ d.nome }}</a>{% empty %}<span class="sec-muted">—</span>{% endfor %}</td>
-          <td>{% if r.gruppi %}<a href="{% url 'security:persona_utente' u.pk %}#gruppi">{{ r.gruppi }}</a>{% else %}<span class="sec-muted">0</span>{% endif %}</td>
-          <td>{% if r.uscita %}<a class="sec-badge {% if r.uscita.aperte %}warning{% else %}success{% endif %}" style="display:inline-block;margin:1px 0" href="{% url 'security:persona_utente' u.pk %}#uscita">Uscita {{ r.uscita.fatte }}/{{ r.uscita.totale }}</a> {% endif %}{% for tono, testo in r.problemi|slice:":3" %}<span class="sec-badge {% if tono == 'critical' %}high{% elif tono == 'warning' %}warning{% else %}info{% endif %}" style="display:inline-block;margin:1px 0">{{ testo|truncatechars:60 }}</span> {% empty %}<span class="sec-badge success">In regola</span>{% endfor %}{% if r.problemi|length > 3 %}<small class="sec-muted"> +{{ r.problemi|length|add:"-3" }}</small>{% endif %}</td>
+          <td>{% if r.uscita %}<a class="sec-badge {% if r.uscita.aperte %}warning{% else %}success{% endif %}" href="{% url 'security:persona_utente' u.pk %}#uscita">Uscita {{ r.uscita.fatte }}/{{ r.uscita.totale }}</a> {% endif %}{% for tono, testo in r.problemi|slice:":2" %}<span class="sec-badge {% if tono == 'critical' %}high{% elif tono == 'warning' %}warning{% else %}info{% endif %}">{{ testo|truncatechars:48 }}</span> {% empty %}{% if not r.accettati %}<span class="sec-badge success">In regola</span>{% endif %}{% endfor %}{% if r.problemi|length > 2 %}<small class="sec-muted"> +{{ r.problemi|length|add:"-2" }}</small>{% endif %}{% if r.accettati %} <a class="sec-badge info" href="{% url 'security:persona_utente' u.pk %}#pu-controlli" title="{% for c, regola in r.accettati.items %}{{ regola.reason }} (fino al {{ regola.expires_at|date:'d/m/Y' }}){% if not forloop.last %}; {% endif %}{% endfor %}">rischio accettato{% if r.accettati|length > 1 %} ×{{ r.accettati|length }}{% endif %}</a>{% endif %}</td>
         </tr>
       {% endwith %}{% empty %}
-        <tr><td colspan="10" class="sec-empty">{% if totale %}Nessun account corrisponde ai filtri.{% else %}Nessun account: la lettura da Microsoft 365 non è ancora stata fatta o non ha i permessi (Impostazioni › Letture automatiche).{% endif %}</td></tr>
+        <tr><td colspan="7" class="sec-empty">{% if totale %}Nessun account corrisponde ai filtri.{% else %}Nessun account: la lettura da Microsoft 365 non è ancora stata fatta o non ha i permessi (Impostazioni › Letture automatiche).{% endif %}</td></tr>
       {% endfor %}
       </tbody>
     </table>
   </div>
-  <p class="sec-muted sec-small" style="margin-top:10px">«Licenze sprecate»: licenze su account disabilitati, di ex dipendenti o senza accessi da oltre {{ inattivo_giorni }} giorni. MFA «—»: dato non letto.</p>
+  <details class="hub-nota" style="margin-top:8px"><summary>Legenda</summary><p>«Licenze sprecate»: licenze su account disabilitati, di ex dipendenti o senza accessi da oltre {{ inattivo_giorni }} giorni. MFA «—»: dato non letto. «Rischio accettato»: problema tolto dai controlli con motivo e scadenza (filtro «Rischio accettato», SOC › Soppressioni). Clic su una riga: l'anteprima; sul nome: la scheda.</p></details>
 </section>
 {% endblock %}

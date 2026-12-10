@@ -1,3 +1,4 @@
+{% load static %}<link rel="stylesheet" href="{% static 'security/identita.css' %}?v=20261210">
 {% if persona %}
 <header class="pv-head">
   <h2>{{ persona.nome|title }} {{ persona.cognome|title }}</h2>
@@ -34,15 +35,39 @@
 </ul>
 {% endif %}
 
-{% if account %}
+{% if quadro %}
+<p class="pv-text"><span class="sec-badge {% if quadro.fase.codice == 'cessato' %}high{% elif quadro.fase.codice == 'uscita' or quadro.fase.codice == 'ingresso' %}warning{% else %}info{% endif %}">{{ quadro.fase.testo }}</span></p>
+<h3 class="pv-h">Account per sistema</h3>
+<ul class="idp-pv-sis">
+  {% for s in quadro.sistemi %}
+  <li><span><span class="idp-dot idp-dot--{{ s.tono }}" aria-hidden="true"></span>{{ s.nome }}</span>
+    <span>{% for a in s.account %}<a href="{{ a.url }}"{% if "identita" in a.url %} data-drawer-load{% endif %}>{{ a.nome }}</a><small><span class="idp-dot idp-dot--{{ a.tono }}" aria-hidden="true"></span>{{ a.testo }}</small>{% empty %}<small>{{ s.vuoto }}</small>{% endfor %}</span></li>
+  {% endfor %}
+</ul>
+{% if quadro.da_fare %}
+<h3 class="pv-h">Da fare</h3>
+<ul class="idp-pv-dafare">{% for d in quadro.da_fare %}<li>{% if d.url %}<a href="{{ d.url }}"{% if "identita" in d.url %} data-drawer-load{% endif %}>{{ d.testo }}</a>{% else %}{{ d.testo }}{% endif %}</li>{% endfor %}</ul>
+{% endif %}
+{% if can_manage and da_confermare %}
+<form method="post" action="{% url 'security:identita_account' %}" class="pv-actions">{% csrf_token %}<input type="hidden" name="azione" value="conferma"><input type="hidden" name="next" value="{{ request.META.HTTP_REFERER|default:'' }}">
+  {% for pk in da_confermare %}<input type="hidden" name="righe" value="{{ pk }}">{% endfor %}
+  <button type="submit" class="sec-button sec-button-primary">Conferma le {{ da_confermare|length }} proposte di questa persona</button></form>
+{% endif %}
+{% endif %}
+
+{% if account and not quadro %}
 <h3 class="pv-h">Tutti gli account{% if persona %} della persona{% elif fornitore %} della ditta{% endif %}</h3>
 <ul class="pv-list">
   {% for a in account %}
   <li><a href="{% url 'security:identita_pannello' %}?riga={{ a.pk }}" data-drawer-load>{{ a.get_tipo_display }}: {{ a.chiave }}</a><small>{% if a.tecnico_id %}{{ a.tecnico.nome }} · {% endif %}{% if not a.presente %}sparito{% elif a.abilitato is False %}disabilitato{% elif a.ultimo_accesso %}{{ a.ultimo_accesso|date:"d/m/Y" }}{% else %}—{% endif %}{% if a.stato == "proposto" %} · da confermare{% endif %}</small></li>
   {% endfor %}
 </ul>
-{% elif persona or fornitore %}
+{% elif persona or fornitore %}{% if not account %}
 <p class="pv-text sec-muted">Nessun account collegato nel Registro identità.</p>
+{% endif %}{% endif %}
+
+{% if persona_id and account %}{% url 'security:identita_accessi' as url_accessi %}{% with url=url_accessi|add:"?anagrafica="|add:persona_id_str %}{% include "security/persone/_accessi_carica.html" %}{% endwith %}
+{% elif fornitore and account %}{% url 'security:identita_accessi' as url_accessi %}{% with url=url_accessi|add:"?fornitore="|add:fornitore_id_str %}{% include "security/persone/_accessi_carica.html" %}{% endwith %}
 {% endif %}
 
 {% if can_manage and riga %}

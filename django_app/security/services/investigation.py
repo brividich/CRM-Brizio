@@ -344,10 +344,26 @@ def same_family(alert, candidates):
 
 
 def _discarded_events(alert, since):
-    """Eventi dello stesso tipo scartati dal motore (soppressi o tenuti solo per i KPI)."""
+    """Eventi dello stesso tipo scartati dal motore (soppressi o tenuti solo per i KPI).
+
+    In cache un'ora per tipo di evento e giorno: in produzione era chiamata ~45.000 volte a settimana
+    (precedenti dell'alert e contesto dell'AI) per un numero che cambia poco (misura del 10/12/2026).
+    """
     if not alert.event_id:
         return 0, 0
+    from django.core.cache import cache
+
     kind_type = _payload(alert).get("type")
+    chiave = f"soc:scartati:v1:{alert.event.event_type}:{kind_type or ''}:{since:%Y%m%d}"[:240]
+    trovato = cache.get(chiave)
+    if trovato is not None:
+        return tuple(trovato)
+    esito = _discarded_events_conta(alert, since, kind_type)
+    cache.set(chiave, list(esito), 3600)
+    return esito
+
+
+def _discarded_events_conta(alert, since, kind_type):
     # Solo le colonne che servono, senza costruire gli oggetti (fino a 3000 righe a chiamata); il payload,
     # la colonna più pesante, si legge solo se c'è un tipo del parser da confrontare.
     campi = ("suppressed", "decision_trace", "payload") if kind_type else ("suppressed", "decision_trace")
