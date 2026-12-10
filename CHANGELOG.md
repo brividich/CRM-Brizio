@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Schedule: riepiloghi del registro fuori dalla finestra dei backup, pulizia del server con il suo timeout
+
+- `registro_log_riepiloghi` da 03:20 (dentro la finestra dei backup 02:00-05:00) a **05:10**: fuori dalla finestra, lontano dalla manutenzione DB (00:30, fino a 95 minuti), prima della pulizia del server (05:40) e dell'invio dei report del registro (06:40). Il vecchio orario è in `cron_precedenti`, così il flusso gestito si riallinea al deploy (`django_app/automazioni/schedules.py`). Test `core/test_db_maintenance.py` (finestra dei backup di nuovo verde, riallineamento).
+- `manutenzione_server`: lo schedule ora ha `q_options` timeout 3600 s dalla stessa costante del task e del pulsante (`core.tasks.TIMEOUT_MANUTENZIONE_SERVER`); prima la pulizia pianificata aveva i 120 s del cluster. Il timeout passa allo Schedule a ogni `setup_q_schedules`, anche con il flusso gestito. Test in `core/test_blocco_lavori.py`.
+- Documentazione: `docs/AUTOMAZIONI.md` (rigenerato), `docs/moduli/registro_log.md`, `docs/moduli/monitoring.md`, Centro guide `core/guide_moduli/contenuti/security.py`.
+
 ### django-q: i lavori lunghi non partono due volte (blocco unico)
 
 - Nuovo `django_app/core/blocco_lavori.py` (decoratore `un_solo_alla_volta` e `blocco`): una voce di cache presa con `cache.add` (in produzione la tabella SQL, comune a tutti i processi) con scadenza oltre il timeout del lavoro (+300 s). La seconda partenza esce subito con `saltato` nell'esito; un blocco rimasto dopo un riavvio scade da solo; si libera solo se è ancora suo. Il `retry` di django-q resta 1000 s: questi lavori possono durare di più e django-q li ridava a un altro worker.

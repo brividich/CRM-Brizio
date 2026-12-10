@@ -613,7 +613,7 @@ GUIDA = {
                     "Invio programmato dei report (Report › «Invio programmato», spento di serie): ogni mattina alle 06:40 (schedule "
                     "registro_log_report) l'ultimo periodo chiuso, una volta sola, con la frequenza scelta. Per i report sugli "
                     "amministratori, privilegi, integrità, consultazioni, verifica e pacchetto gli indirizzi degli amministratori vengono rifiutati.",
-                    "Riepiloghi mensili per la verifica annuale: ogni notte alle 03:20 (schedule registro_log_riepiloghi, al massimo due mesi "
+                    "Riepiloghi mensili per la verifica annuale: ogni notte alle 05:10 (schedule registro_log_riepiloghi, al massimo due mesi "
                     "per notte); a mano manage.py registro_log_riepiloghi.",
                     "Accessi a Microsoft 365 nella scheda persona: tabella security_accessom365, 30 giorni, anche riusciti, con IP e città, "
                     "visibili solo con «Consultare il registro accessi». Va riportato nel registro dei trattamenti (scheda in Conformità).",

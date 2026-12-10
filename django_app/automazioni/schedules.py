@@ -6,6 +6,8 @@ Non avviare task qui: usare il management command setup_q_schedules.
 """
 from __future__ import annotations
 
+from core.tasks import TIMEOUT_MANUTENZIONE_SERVER
+
 SCHEDULES: list[dict] = [
     {
         # Riconcilia richieste ancora in attesa oltre la scadenza, senza applicare decisioni.
@@ -397,7 +399,8 @@ SCHEDULES: list[dict] = [
         "schedule_type": "C",       # Schedule.CRON
         "cron": "40 5 * * *",       # ogni notte alle 05:40 (dopo la finestra dei backup)
         "repeats": -1,
-        "kwargs": {},
+        # Senza, la pulizia pianificata aveva i 120 s del cluster (il pulsante già 3600): stessa costante del task.
+        "kwargs": {"q_options": {"timeout": TIMEOUT_MANUTENZIONE_SERVER}},
     },
     {
         # Retention RunLog automazioni (GDPR): elimina i log oltre la finestra
@@ -1141,7 +1144,10 @@ SCHEDULES: list[dict] = [
         "name": "registro_log_riepiloghi",
         "func": "registro_log.tasks.run_riepiloghi",
         "schedule_type": "C",
-        "cron": "20 3 * * *",       # ogni notte alle 03:20
+        # 05:10, fuori dalla finestra dei backup (02:00-05:00) e lontano dalla manutenzione DB (00:30, fino a
+        # 95 minuti); prima della pulizia del server (05:40) e dell'invio dei report del registro (06:40).
+        "cron": "10 5 * * *",       # ogni notte alle 05:10
+        "cron_precedenti": ["20 3 * * *"],  # orario di prima: riallineato al deploy
         "repeats": -1,
         "kwargs": {},
     },
