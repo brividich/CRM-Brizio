@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+## 1.32.0 - 2026-12-10
+
+### Release: versione 1.32.0
+- Bump di versione 1.31.0 → 1.32.0 con `tools/bump_version.py`. Il tag `prod-v1.32.0` va messo al deploy.
+
 ### Anagrafica › Organigramma: «Controllo organigramma» con com'era al… e registro delle modifiche (n.56)
 - `anagrafica/services/organigramma_controllo.py` (nuovo): `stato` (capi con la regola unica, reparti, aree, ruoli, responsabili, «riporta a»), `controlli` (senza capo, reparti/aree senza responsabile, cicli di ruoli e capi, responsabili cessati o in uscita, responsabili in più reparti), `fotografa` (solo se cambiato), `com_era`, `differenze`, `registro`.
 - Modello `OrganigrammaFoto` in `anagrafica/models_struttura.py` + migrazione `0296_organigramma_foto`; `0297_organigramma_controllo` (permesso copiato da «Capo di ogni persona», voce di menu accanto a «Organigramma»); `core/audit_policy.py` (solo metadati).
