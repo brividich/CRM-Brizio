@@ -481,3 +481,86 @@ def _versione() -> str:
         return str(get_app_version())
     except Exception:  # noqa: BLE001
         return ""
+
+
+# ── Assistente di configurazione (variante A: guidato nel portale) ─────────────────────────────
+# L'AI locale riceve SOLO nomi e sì/no: per ogni controllo il titolo (scritto nel codice), lo stato e i
+# nomi di chiavi, permessi e pianificazioni che compaiono nell'esito, presi da una lista chiusa
+# (``nomi_ammessi``). Valori, indirizzi, persone, messaggi d'errore e testi liberi non passano mai.
+
+STATO_PER_AI = {OK: "sì", AVVISO: "da guardare", KO: "no", SOSPESO: "da verificare a mano", NA: "non si applica"}
+NOMI_FISSI = ("qcluster", "sorveglianza_guardia", "registro_log", "collectstatic", "migrate", "IndexOptimize",
+              "CommandExecute", "CommandLog", "Registra schedule", "GPO")
+
+
+def nomi_ammessi() -> frozenset[str]:
+    """Lista chiusa dei nomi che l'AI può ricevere: chiavi .env, permessi, pianificazioni, componenti."""
+    nomi = set(NOMI_FISSI)
+    nomi.update(n for n, _o, _u in CHIAVI_ENV)
+    for permesso, _uso in (*PERMESSI_GRAPH, *PERMESSI_DEFENDER):
+        nomi.update(permesso if isinstance(permesso, tuple) else (permesso,))
+    try:
+        from automazioni.schedules import SCHEDULES
+
+        nomi.update(str(s.get("name") or "") for s in SCHEDULES if isinstance(s, dict))
+    except Exception:  # noqa: BLE001
+        nomi.update(n for n, _e in SCHEDULE_DA_CONTROLLARE)
+    nomi.discard("")
+    return frozenset(nomi)
+
+
+def _nomi_nel_testo(testo: str, ammessi: frozenset[str]) -> list[str]:
+    import re
+
+    trovati = []
+    for nome in sorted(ammessi, key=len, reverse=True):
+        if re.search(rf"(?<![\w.]){re.escape(nome)}(?![\w.])", testo) and not any(nome in t for t in trovati):
+            trovati.append(nome)
+    return sorted(trovati)
+
+
+def passi_assistente(esito: dict | None) -> list[dict]:
+    """I punti da fare, nell'ordine: prima da sistemare, poi da guardare, poi da verificare a mano."""
+    if not esito:
+        return []
+    voci = [v for v in esito.get("voci", []) if v.get("stato") in (KO, AVVISO, SOSPESO)]
+    voci.sort(key=lambda v: ORDINE.get(v.get("stato"), 9))
+    return [dict(v, numero=i) for i, v in enumerate(voci, start=1)]
+
+
+def stato_per_ai(esito: dict | None) -> str:
+    """Testo per l'AI locale: titolo del controllo, sì/no, nomi della lista chiusa. Niente altro."""
+    if not esito:
+        return ""
+    ammessi = nomi_ammessi()
+    righe = []
+    for v in sorted(esito.get("voci", []), key=lambda v: ORDINE.get(v.get("stato"), 9)):
+        titolo = v.get("titolo", "")
+        if v.get("codice", "").startswith("rotto") or titolo.startswith("Controllo «"):
+            titolo = "Controllo non eseguito"
+        riga = f"- {titolo}: {STATO_PER_AI.get(v.get('stato'), 'non so')}"
+        if v.get("stato") in (KO, AVVISO):
+            testo = " ".join([v.get("esito") or "", *(v.get("dettagli") or [])])
+            nomi = _nomi_nel_testo(testo, ammessi)
+            if nomi:
+                riga += " (nomi: " + ", ".join(nomi) + ")"
+        righe.append(riga)
+    return "Stato della configurazione di NOVICROM HUB (solo nomi e sì/no):\n" + "\n".join(righe)
+
+
+DOMANDA_AI = ("Sono l'amministratore del portale dopo un aggiornamento. Guardando lo stato qui sotto, in che ordine "
+              "sistemo i punti che non sono a «sì» e cosa faccio per ognuno? Passi brevi e numerati, in italiano. "
+              "Non chiedere e non inventare valori di chiavi o password.")
+
+
+def chiedi_ai(esito: dict | None) -> str:
+    """Domanda all'AI locale (Ollama del portale) con il solo :func:`stato_per_ai`."""
+    from ai_assistant.services import chat_with_ollama
+
+    contesto = stato_per_ai(esito)
+    if not contesto:
+        return "Prima premi «Controlla tutto»."
+    risposta = chat_with_ollama(DOMANDA_AI, runtime_context=contesto, allowed_guides=frozenset(),
+                                allowed_risorse=frozenset(), runtime_sources=("controllo_deploy",),
+                                page_hint="controllo_deploy")
+    return (risposta.content or "").strip() or "L'AI non ha risposto."
