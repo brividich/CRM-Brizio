@@ -81,7 +81,9 @@ GUIDA = {
                     "MAC degli switch), se vuoi indica la porta TCP 554 e premi «Metti sotto sorveglianza». Altri tipi: Impostazioni › "
                     "«Tipi di asset da proporre» o il codice asset.",
                     "Se compare «Switch non nel Monitor SNMP», premi «Aggiungi al Monitor»: senza, la porta dello switch non si controlla.",
-                    "In «Impostazioni» scrivi chi deve ricevere le email e premi «Prova l'allarme»: deve arrivare l'email «[PROVA]».",
+                    "In «Impostazioni» scrivi chi deve ricevere le email, salva e premi «Prova l'allarme» (sotto i destinatari, o in alto "
+                    "a destra): deve arrivare l'email «[PROVA]» con la fascia colorata, i dati in tabella e i controlli col bollino. "
+                    "Accanto al pulsante c'è l'esito dell'ultima prova. Il pulsante serve il permesso «Contatori - Gestione»: senza, è grigio.",
                     "Quando arriva un avviso: «Cosa controllare» (o «Perché?» per un asset in attenzione) sulla riga apre la lista "
                     "di verifiche presa dai controlli falliti; spunta quello che hai visto, scrivi cosa hai trovato e scegli «Salva e me ne "
                     "occupo», «Salva e apri il ticket» o «Salva e ricontrolla ora». Le spunte restano nello storico («Verifiche sul posto»).",
@@ -196,6 +198,15 @@ GUIDA = {
             "fare": [
                 "Sul server apri l'Utilità di pianificazione e controlla l'attività ogni 10 minuti con il comando python django_app\\manage.py sorveglianza_guardia: ultima esecuzione e risultato (0 = riuscita).",
                 "Dopo la prossima esecuzione riuscita la voce sparisce da sola.",
+            ],
+        },
+        {
+            "sintomo": "Non trovo il pulsante «Prova l'allarme»",
+            "perche": "è in alto a destra e in «Impostazioni» sotto i destinatari; è grigio se manca il permesso «Contatori - Gestione».",
+            "fare": [
+                "Apri Contatori IT › Asset critici: «Prova l'allarme» accanto a Semaforo, Mappa e Rapporto, oppure in «Impostazioni».",
+                "Se è grigio, chiedi il permesso «Contatori - Gestione» a chi gestisce gli accessi.",
+                "Una prova già inviata ma non confermata si può rifare: nella messa a punto il passo diventa «Rifai la prova».",
             ],
         },
         {

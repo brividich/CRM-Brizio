@@ -103,9 +103,15 @@ def _asset_label(asset) -> str:
     return f"{tag} · {asset.name}" if tag and asset.name else (tag or asset.name or "")
 
 
-def _asset_q(term: str, prefix: str = "asset__") -> Q:
-    # Elastica: «dixi 80» trova anche «DIXI80» e «80 dixi» (vedi ricerca_flessibile).
-    return testo_q(term, (f"{prefix}asset_tag", f"{prefix}name", f"{prefix}internal_number", f"{prefix}acronimo"))
+def _asset_q(term: str, prefix: str = "asset__", extra: tuple[str, ...] = ()) -> Q:
+    """Righe dell'asset che corrisponde al termine. Elastica: «dixi 80» trova anche «DIXI80» e «80 dixi».
+
+    Sottoquery sugli asset (``asset_id IN (SELECT id FROM asset WHERE …)``) invece del confronto sulla JOIN:
+    il confronto compatto (5 REPLACE annidati su 4 campi) si calcola una volta per asset e non per ogni riga
+    di scadenze, storico, interventi e documenti. In produzione la ricerca faceva circa 20 scansioni così e
+    impiegava 7,9 s in media (misura del 10/12/2026)."""
+    campi = ("asset_tag", "name", "internal_number", "acronimo", *extra)
+    return Q(**{f"{prefix}id__in": Asset.objects.filter(testo_q(term, campi, compatti=campi[:4])).values("id")})
 
 
 def _occurrence_state(occ: MaintenanceOccurrence, today: date) -> tuple[str, str]:
@@ -121,8 +127,11 @@ def _occurrence_state(occ: MaintenanceOccurrence, today: date) -> tuple[str, str
 
 
 def _group(key: str, label: str, queryset, build, *, limit: int, more_url: str = "") -> SearchGroup:
-    total = queryset.count()
-    hits = [build(obj) for obj in queryset[:limit]] if total else []
+    # Prima le righe (una in più del limite): il COUNT serve solo se ce ne sono di più. Prima erano sempre due
+    # scansioni per gruppo, anche per i gruppi vuoti (quasi tutti, mentre si scrive).
+    righe = list(queryset[:limit + 1])
+    total = len(righe) if len(righe) <= limit else queryset.count()
+    hits = [build(obj) for obj in righe[:limit]]
     return SearchGroup(key=key, label=label, hits=hits, total=total, more_url=more_url)
 
 
@@ -200,7 +209,7 @@ def search(request, term: str, *, limit: int = DEFAULT_LIMIT) -> list[SearchGrou
                 filtra_per_asset(request, MaintenanceOccurrence.objects.all(), MODULO_MANUTENZIONE)
                 .filter(status=MaintenanceOccurrence.STATUS_OPEN)
             )
-            .filter(testo_q(term, ("plan__label",)) | _asset_q(term) | Q(asset__reparto__icontains=term))
+            .filter(testo_q(term, ("plan__label",)) | _asset_q(term, extra=("reparto",)))
             .select_related("plan", "asset")
             .order_by("due_date", "id")
         )
@@ -238,10 +247,12 @@ def search(request, term: str, *, limit: int = DEFAULT_LIMIT) -> list[SearchGrou
             .select_related("asset")
             .order_by("due_date", "id")
         )
-        legacy_total = legacy.count()
+        posto = max(0, limit - len(admin_group.hits))
+        legacy_righe = list(legacy[:posto + 1])
+        legacy_total = len(legacy_righe) if len(legacy_righe) <= posto else legacy.count()
         if legacy_total:
             admin_group.total += legacy_total
-            for deadline in legacy[: max(0, limit - len(admin_group.hits))]:
+            for deadline in legacy_righe[:posto]:
                 late = deadline.due_date < today
                 admin_group.hits.append(SearchHit(
                     title=deadline.title,

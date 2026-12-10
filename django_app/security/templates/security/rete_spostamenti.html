@@ -1,0 +1,71 @@
+{% extends "security/_base_soc.html" %}
+
+{% block title %}Spostamenti | Security Center AI{% endblock %}
+{% block page_marker %}Dispositivi{% endblock %}
+{% block page_title %}Spostamenti{% endblock %}
+
+{% block soc_content %}
+{% include "assets/partials/rete_stile.html" %}
+<section class="ri-page">
+  <div class="hub-testata">
+    <div class="hub-testata__titolo">
+      <p class="hub-testata__sotto">Ogni cambio di porta confermato da due letture degli switch, dal più recente. Il registro resta {{ conservati }} giorni (2 anni); chi torna subito dov'era non lascia traccia.</p>
+    </div>
+    <div class="hub-testata__azioni">
+      <a class="hub-btn" href="?giorni={{ giorni }}&amp;tipo={{ tipo }}&amp;q={{ q|urlencode }}&amp;export=xlsx">Excel</a>
+      <a class="hub-btn" href="?giorni={{ giorni }}&amp;tipo={{ tipo }}&amp;q={{ q|urlencode }}&amp;export=pdf">PDF</a>
+    </div>
+  </div>
+
+  <ul class="hub-kpi-riga">
+    <li style="display:contents"><a class="hub-kpi hub-kpi--info{% if not tipo %} is-active{% endif %}{% if not tot_periodo %} is-zero{% endif %}" href="?giorni={{ giorni }}&amp;q={{ q|urlencode }}"><span class="hub-kpi__n">{{ tot_periodo }}</span><span class="hub-kpi__l">Spostamenti<small>ultimi {{ giorni }} giorni</small></span></a></li>
+    <li style="display:contents"><a class="hub-kpi{% if tipo == 'spostato' %} is-active{% endif %}{% if not conta.spostato %} is-zero{% endif %}" href="?giorni={{ giorni }}&amp;tipo=spostato&amp;q={{ q|urlencode }}"><span class="hub-kpi__n">{{ conta.spostato }}</span><span class="hub-kpi__l">Cambi di porta<small>da una porta all'altra</small></span></a></li>
+    <li style="display:contents"><a class="hub-kpi hub-kpi--avviso{% if tipo == 'ricomparso' %} is-active{% endif %}{% if not conta.ricomparso %} is-zero{% endif %}" href="?giorni={{ giorni }}&amp;tipo=ricomparso&amp;q={{ q|urlencode }}"><span class="hub-kpi__n">{{ conta.ricomparso }}</span><span class="hub-kpi__l">Ricomparsi altrove<small>dopo più di una settimana</small></span></a></li>
+    <li style="display:contents"><a class="hub-kpi hub-kpi--pericolo{% if tipo == 'vlan' %} is-active{% endif %}{% if not conta.vlan %} is-zero{% endif %}" href="?giorni={{ giorni }}&amp;tipo=vlan&amp;q={{ q|urlencode }}"><span class="hub-kpi__n">{{ conta.vlan }}</span><span class="hub-kpi__l">Con cambio di VLAN<small>da controllare</small></span></a></li>
+  </ul>
+
+  <form method="get" class="ri-filters ri-search" role="search">
+    <input type="hidden" name="tipo" value="{{ tipo }}">
+    {% for g in periodi %}<a href="?giorni={{ g }}&amp;tipo={{ tipo }}&amp;q={{ q|urlencode }}"{% if g == giorni %} class="active"{% endif %}>{% if g == 365 %}1 anno{% elif g == 730 %}2 anni{% else %}{{ g }} giorni{% endif %}</a>{% endfor %}
+    <input type="hidden" name="giorni" value="{{ giorni }}">
+    <input type="search" name="q" value="{{ q }}" placeholder="Nome, MAC, asset, switch o porta" aria-label="Cerca negli spostamenti">
+    <button type="submit" class="hub-btn">Cerca</button>
+    {% if q or tipo %}<a href="?giorni={{ giorni }}">Togli i filtri</a>{% endif %}
+  </form>
+
+  <div class="ri-card">
+    {% if righe %}
+    <div class="hub-tabella-scorri">
+      <table class="hub-tabella-densa" data-fm-table-skip="1">
+        <thead><tr><th scope="col">Quando</th><th scope="col">Cosa è successo</th><th scope="col">Da</th><th scope="col">A</th><th scope="col">VLAN</th></tr></thead>
+        <tbody>
+        {% for r in righe %}
+          <tr>
+            <td style="white-space:nowrap;font-variant-numeric:tabular-nums" title="Prima lettura nel posto nuovo {{ r.s.visto_il|date:'d/m/Y H:i' }}">{{ r.s.confermato_il|date:"d/m/Y H:i" }}</td>
+            <td><div>
+              <strong>{{ r.nome }}</strong> <span class="ri-meta">{{ r.s.get_tipo_display|lower }}</span>
+              <div class="hub-azioni-sotto">
+                {% if r.nome != r.s.mac %}<span class="ri-meta">{{ r.s.mac }}</span>{% endif %}
+                {% if r.s.asset_id %}<a href="{% url 'assets:asset_view' r.s.asset_id %}">Scheda asset {{ r.s.asset.asset_tag }}</a>{% else %}<span class="ri-meta">non censito</span>{% endif %}
+                <a href="{% url 'security:rete_indirizzi' %}?q={{ r.s.mac }}">Indirizzi IP</a>
+                <a href="?giorni={{ giorni }}&amp;q={{ r.s.mac }}">Solo questo</a>
+              </div>
+            </div></td>
+            <td>{{ r.s.da|default:"—" }}</td>
+            <td><strong>{{ r.s.a|default:"—" }}</strong></td>
+            <td class="hub-num">{% if r.vlan_cambiata %}<b style="color:var(--danger)">{{ r.s.vlan_da }} → {{ r.s.vlan_a }}</b>{% else %}{{ r.s.vlan_a|default:"—" }}{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if trovati > limite %}<p class="ri-note">Mostrati i {{ limite }} più recenti su {{ trovati }}: restringi periodo o ricerca (l'Excel ha le stesse righe).</p>{% endif %}
+    {% else %}
+    <p class="ri-note">{% if q or tipo %}Nessuno spostamento con questi filtri.{% else %}Nessuno spostamento negli ultimi {{ giorni }} giorni.{% endif %}</p>
+    {% endif %}
+  </div>
+  <details class="hub-nota"><summary>Come funziona</summary>
+    <p>Un dispositivo è «spostato» quando due letture di fila degli switch (ogni 15 minuti) lo vedono su una porta d'accesso diversa da quella di prima; «ricomparso altrove» quando torna in rete dopo più di una settimana su un'altra porta. Ogni spostamento resta qui 2 anni e, se il MAC è collegato a un asset, finisce anche nella scheda dell'asset (riquadro «In rete» e storico). Le porte verso altri switch (aggregati come Trk1) non contano. Il cambio di VLAN è in rosso: di solito vuol dire che il dispositivo è finito in una presa di un altro reparto.</p>
+  </details>
+</section>
+{% endblock %}

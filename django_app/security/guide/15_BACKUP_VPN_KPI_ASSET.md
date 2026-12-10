@@ -303,9 +303,22 @@ Lo **Stato** dice, in ordine di gravità: **Stesso MAC su due porte**, **VLAN sb
 
 **Dispositivi › Rete e VPN › VLAN** mostra ogni VLAN con i dispositivi collegati adesso, divisi per tipo, e quelli **fuori posto**: di un tipo che dovrebbe stare in un'altra VLAN, per esempio un PC nella rete delle macchine.
 
-In **Dove deve stare ogni tipo** chi configura il SOC scrive per ogni tipo le **VLAN previste** (più numeri separati da virgola; vuoto = nessun controllo) e i **nomi delle VLAN** (una riga per VLAN, `13 = Produzione`). Senza regole la pagina non giudica. Un dispositivo fuori posto diventa l'evento SOC **Dispositivo nella VLAN sbagliata** alla lettura degli switch, uno per dispositivo e VLAN e al massimo 10 per lettura.
+In **Dove deve stare ogni tipo** chi configura il SOC scrive, accanto a ogni tipo di dispositivo, il **numero della VLAN in cui deve stare** (casella «n. VLAN»; più numeri separati da virgola; vuoto = quel tipo non si controlla): per esempio Telecamera → `24`. Chi di quel tipo è collegato in un'altra VLAN diventa «fuori posto». Sotto ci sono i **nomi delle VLAN** (una riga per VLAN, `24 = TVCC`): il nome compare nelle schede delle VLAN, nella Vista tecnica e nell'armadio di rete. Sopra le caselle c'è l'elenco **VLAN viste adesso sugli switch** con i loro colori. Senza regole la pagina non giudica. Un dispositivo fuori posto diventa l'evento SOC **Dispositivo nella VLAN sbagliata** alla lettura degli switch, uno per dispositivo e VLAN e al massimo 10 per lettura.
+
+**Il nome non compare?** Dopo «Salva» il portale avvisa se una VLAN scritta (nel nome o nelle regole) non ha nessun dispositivo nell'ultima lettura degli switch: di solito il numero è sbagliato oppure lo switch di quella VLAN non viene letto (vedi «Dati parziali» in cima alla pagina). Il numero della VLAN arriva dagli switch: se uno switch numera internamente le tabelle MAC in modo diverso dal numero della VLAN, il portale lo traduce leggendo anche la tabella delle VLAN dello switch (Q-BRIDGE-MIB).
 
 Il portale **vede e segnala, non blocca**: per spostare o isolare un dispositivo in automatico serve un NAC con 802.1X/RADIUS sugli switch.
+
+## Spostamenti
+
+**Dispositivi › Rete e VPN › Spostamenti** è il registro leggibile di ogni cambio di porta confermato dagli switch: due letture di fila (ogni 15 minuti) vedono il dispositivo su una porta d'accesso diversa. Chi torna subito dov'era non lascia traccia; le porte verso altri switch (Trk1, Po1) non contano. Il registro resta **2 anni**.
+
+- In alto i numeri del periodo: **Spostamenti**, **Cambi di porta**, **Ricomparsi altrove** (tornato in rete dopo più di una settimana su un'altra porta) e **Con cambio di VLAN** (in rosso: di solito il dispositivo è finito in una presa di un altro reparto). Il clic su un numero filtra la tabella.
+- Periodo: 7 giorni, 30 giorni, 90 giorni, 1 anno, 2 anni; **Cerca** trova nome, MAC, codice asset, switch o porta.
+- Ogni riga dice quando, chi (nome dell'asset o del DHCP, altrimenti il MAC), da dove a dove e la VLAN. Sotto il nome: **Scheda asset**, **Indirizzi IP** e **Solo questo** (tutti gli spostamenti di quel MAC).
+- Sono mostrati i 1000 più recenti; **Excel** e **PDF** scaricano le righe con gli stessi filtri (anche dal Centro report).
+
+Gli spostamenti degli asset finiscono anche nella scheda dell'asset (riquadro «In rete» e storico).
 
 ## Stato elaborazione
 

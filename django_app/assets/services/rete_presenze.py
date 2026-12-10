@@ -824,13 +824,25 @@ CODICI_FLUSSO = {"Nuovo sconosciuto": ("NEW", "bad"), "Nuovo": ("NEW", "warn"), 
                  "Stesso MAC su due porte": ("DUP", "bad"), "Sparito": ("LOST", "mu")}
 
 
-def colori_vlan() -> dict:
-    """VLAN → indice colore (tx-v0…): stesso colore per la stessa VLAN in tutte le viste tecniche."""
+def vlan_viste() -> list[int]:
+    """Numeri delle VLAN viste adesso sulle porte d'accesso degli switch (tabella MAC dell'ultima lettura)."""
     from contatori.models import MacPortaSwitch
     from contatori.tabella_mac import PORTA_ACCESSO_MAX
 
-    vlan = set(MacPortaSwitch.objects.filter(mac_sulla_porta__lte=PORTA_ACCESSO_MAX, vlan__isnull=False)
-               .values_list("vlan", flat=True).distinct())
+    return sorted(set(MacPortaSwitch.objects.filter(mac_sulla_porta__lte=PORTA_ACCESSO_MAX, vlan__isnull=False)
+                      .values_list("vlan", flat=True).distinct()))
+
+
+def vlan_non_viste(regole: dict | None = None) -> list[int]:
+    """VLAN con un nome o una regola ma senza nessun dispositivo visto adesso: il nome «non si vede» da nessuna parte."""
+    regole = regole or regole_vlan()
+    scritte = set(regole["nomi"]) | {v for vl in regole["tipi"].values() for v in vl}
+    return sorted(scritte - set(vlan_viste()))
+
+
+def colori_vlan() -> dict:
+    """VLAN → indice colore (tx-v0…): stesso colore per la stessa VLAN in tutte le viste tecniche."""
+    vlan = set(vlan_viste())
     vlan.update(regole_vlan()["nomi"])
     return {v: i % COLORI_VLAN for i, v in enumerate(sorted(vlan))}
 
@@ -1040,7 +1052,65 @@ def pagina_vlan(ora=None) -> dict:
                for t in TIPI if t != "sconosciuto"]
     return {"matrice": matrice, "colonne": [{"vlan": v["numero"], "vc": v["vc"]} for v in vlan], "vlan": vlan, "tabella": tabella, "regole": regole, "ultima": ultima_lettura(), "cadenza": _cadenza(),
             "nomi_testo": "\n".join(f"{k} = {v}" for k, v in sorted(regole["nomi"].items())),
+            "viste": [{"numero": c, "nome": regole["nomi"].get(c, ""), "vc": colori.get(c)} for c in colonne if c is not None],
+            "non_viste": vlan_non_viste(regole),
             "fuori_tot": sum(fuori_per_tipo.values())}
+
+
+# --- Registro degli spostamenti (SOC › Rete e VPN › Spostamenti) ---------------------------------------
+
+PERIODI_SPOSTAMENTI = (7, 30, 90, 365, 730)
+MAX_RIGHE_SPOSTAMENTI = 1000
+
+
+def _frase_spostamento(s, nome: str) -> str:
+    """Una riga leggibile: «Telecamera X spostata da SW-A 1/3 a SW-B 1/7, VLAN 13 → 24»."""
+    vlan = ""
+    if s.vlan_da != s.vlan_a and (s.vlan_da or s.vlan_a):
+        vlan = f", VLAN {s.vlan_da or '?'} → {s.vlan_a or '?'}"
+    elif s.vlan_a:
+        vlan = f", stessa VLAN {s.vlan_a}"
+    if s.tipo == "ricomparso":
+        return f"{nome} ricomparso su {s.a or '?'} dopo più di una settimana (prima su {s.da or '?'}){vlan}"
+    return f"{nome} spostato da {s.da or '?'} a {s.a or '?'}{vlan}"
+
+
+def registro_spostamenti(giorni: int = 30, q: str = "", tipo: str = "", ora=None) -> dict:
+    """Gli spostamenti confermati dagli switch (``SpostamentoRete``, tenuti 2 anni), dal più recente, con il nome
+    del dispositivo e una frase leggibile. ``q`` cerca in nome, MAC, asset, switch e porte; ``tipo`` = spostato |
+    ricomparso | vlan (cambio di VLAN). Mostrati al massimo ``MAX_RIGHE_SPOSTAMENTI`` (detto in pagina)."""
+    from django.db.models import F, Q
+
+    from assets.models import MacRete, SpostamentoRete
+
+    ora = ora or timezone.now()
+    giorni = giorni if giorni in PERIODI_SPOSTAMENTI else 30
+    q = " ".join((q or "").split())[:80]
+    qs = SpostamentoRete.objects.filter(confermato_il__gte=ora - timedelta(days=giorni)).select_related("asset")
+    tot_periodo = qs.count()
+    conta = {"spostato": qs.filter(tipo="spostato").count(), "ricomparso": qs.filter(tipo="ricomparso").count(),
+             "vlan": qs.exclude(vlan_da=F("vlan_a")).exclude(vlan_da__isnull=True).exclude(vlan_a__isnull=True).count()}
+    if tipo in ("spostato", "ricomparso"):
+        qs = qs.filter(tipo=tipo)
+    elif tipo == "vlan":
+        qs = qs.exclude(vlan_da=F("vlan_a")).exclude(vlan_da__isnull=True).exclude(vlan_a__isnull=True)
+    else:
+        tipo = ""
+    for parola in q.split():
+        mac_nome = MacRete.objects.filter(ultimo_nome__icontains=parola).values_list("mac", flat=True)[:500]
+        qs = qs.filter(Q(mac__icontains=parola) | Q(da__icontains=parola) | Q(a__icontains=parola)
+                       | Q(asset__asset_tag__icontains=parola) | Q(asset__name__icontains=parola) | Q(mac__in=list(mac_nome)))
+    trovati = qs.count()
+    elenco = list(qs.order_by("-confermato_il")[:MAX_RIGHE_SPOSTAMENTI])
+    nomi = dict(MacRete.objects.filter(mac__in={x.mac for x in elenco}).values_list("mac", "ultimo_nome"))
+    righe = []
+    for x in elenco:
+        nome = (x.asset.name or x.asset.asset_tag) if x.asset_id else (nomi.get(x.mac) or x.mac)
+        righe.append({"s": x, "nome": nome, "frase": _frase_spostamento(x, nome),
+                      "vlan_cambiata": bool(x.vlan_da and x.vlan_a and x.vlan_da != x.vlan_a)})
+    return {"righe": righe, "giorni": giorni, "q": q, "tipo": tipo, "trovati": trovati, "tot_periodo": tot_periodo,
+            "conta": conta, "dispositivi": len({x.mac for x in elenco}), "limite": MAX_RIGHE_SPOSTAMENTI,
+            "periodi": PERIODI_SPOSTAMENTI, "conservati": GIORNI_SPOSTAMENTI}
 
 
 # --- Rete nella scheda asset -----------------------------------------------------------------------
