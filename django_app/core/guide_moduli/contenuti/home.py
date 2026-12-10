@@ -112,6 +112,8 @@ GUIDA = {
                     ("Chiedi all'Assistente", "apre l'Assistente AI con la tua frase già inviata: risponde con i dati del portale che puoi vedere. "
                                               "Compare in cima quando la frase sembra una domanda (comincia con chi, come, dove, quando… o finisce con «?»)."),
                 ]),
+                ("nota", "Sotto i risultati una riga dice in quante fonti hai cercato e in quanto tempo, che per ogni gruppo vedi al massimo 5 risultati "
+                         "(per vederli tutti apri il modulo) e quali fonti non hanno risposto entro 3 secondi e quindi non sono incluse: riprova tra poco."),
                 ("nota", "Subito dopo un riavvio del portale «Dalle guide e dai documenti» può non comparire: l'indice dei documenti si sta caricando, riprova tra poco."),
             ],
         },

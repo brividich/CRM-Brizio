@@ -150,6 +150,86 @@ def _indice(*voci):
     return SimpleNamespace(chunks=chunks)
 
 
+class ChatDalPopupCsrfTests(TestCase):
+    """n.83: dal popup «Cosa faccio qui?» la chat si apriva e rispondeva «errore 403».
+
+    La chat invia la domanda di ``?q=`` appena il suo script parte; il token CSRF stava in un meta in fondo
+    al body, quindi non c'era ancora: richiesta senza X-CSRFToken → pagina HTML 403 del CSRF.
+    """
+
+    def setUp(self):
+        from django.test import Client
+
+        self.user = get_user_model().objects.create_user("guida.popup", email="p@example.local", password="x")
+        from core.models import UserOnboarding
+
+        UserOnboarding.objects.create(user=self.user, completed=True)
+        self.client = Client(enforce_csrf_checks=True)
+        self.client.force_login(self.user)
+
+    def _apri_chat_dal_popup(self) -> str:
+        url = reverse("ai_assistant:chat") + "?q=Cosa+devo+fare%3F&pagina=/contatori/asset-critici/"
+        risposta = self.client.get(url)
+        self.assertEqual(risposta.status_code, 200)
+        return risposta.content.decode("utf-8")
+
+    def _invia(self, token: str):
+        with patch("ai_assistant.views.build_runtime_context", return_value=tools.RuntimeContext()), patch(
+            "ai_assistant.views.open_ollama_stream",
+            return_value=(object(), {"model": "m", "provider": "ollama", "sources": (), "rag_context_chars": 0}),
+        ), patch("ai_assistant.views.iter_ollama_stream", return_value=iter(["Ok"])), patch.object(
+            views.guida_dinamica, "componi", return_value=dict(PAGINA_OK)
+        ):
+            headers = {"HTTP_X_REQUESTED_WITH": "XMLHttpRequest", "HTTP_ACCEPT": "application/x-ndjson"}
+            if token:
+                headers["HTTP_X_CSRFTOKEN"] = token
+            risposta = self.client.post(
+                reverse("ai_assistant:api_chat_stream"),
+                data=json.dumps({"message": "Cosa devo fare?", "page": "/contatori/asset-critici/"}),
+                content_type="application/json", **headers,
+            )
+            if risposta.status_code == 200:
+                b"".join(risposta.streaming_content)
+        return risposta
+
+    def test_il_token_csrf_e_nella_testata_prima_dello_script_che_invia(self):
+        html = self._apri_chat_dal_popup()
+        meta = html.find('<meta name="csrf-token"')
+        self.assertNotEqual(meta, -1)
+        self.assertLess(meta, html.find("</head>"))
+        self.assertLess(meta, html.find("root.dataset.streamUrl"))
+        self.assertIn("inviaDomandaDaIndirizzo", html)
+        self.assertNotIn("Token CSRF in testata", html)  # commento del template mai a video
+
+    def test_senza_token_il_server_risponde_403_come_visto_dall_utente(self):
+        self._apri_chat_dal_popup()
+        self.assertEqual(self._invia("").status_code, 403)
+
+    def test_col_token_della_pagina_la_domanda_dal_popup_passa(self):
+        import re
+
+        html = self._apri_chat_dal_popup()
+        token = re.search(r'<meta name="csrf-token" content="([^"]+)"', html).group(1)
+        risposta = self._invia(token)
+        self.assertEqual(risposta.status_code, 200)
+        self.assertIn("application/x-ndjson", risposta["Content-Type"])
+
+    @override_settings(ACL_STRICT_CANONICAL=True, LEGACY_AUTH_ENABLED=True)
+    def test_utente_non_amministratore_raggiunge_la_guida_della_pagina(self):
+        """Il popup è per tutti: decide la view, coi permessi del percorso chiesto (non il middleware)."""
+        import re
+
+        html = self._apri_chat_dal_popup()
+        token = re.search(r'<meta name="csrf-token" content="([^"]+)"', html).group(1)
+        with patch.object(views.guida_dinamica, "componi", return_value=dict(PAGINA_OK)):
+            risposta = self.client.post(
+                reverse("ai_assistant:api_guida_pagina"), data=json.dumps({"path": "/contatori/asset-critici/"}),
+                content_type="application/json", HTTP_X_REQUESTED_WITH="XMLHttpRequest", HTTP_X_CSRFTOKEN=token,
+            )
+        self.assertEqual(risposta.status_code, 200)
+        self.assertTrue(risposta.json()["ok"])
+
+
 class SceltaChunkTests(SimpleTestCase):
     def _scegli(self, prompt, voci, k=4, admin=()):
         indice = _indice(*voci)

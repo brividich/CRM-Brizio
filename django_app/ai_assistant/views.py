@@ -3,6 +3,7 @@ from __future__ import annotations
 import functools
 import json
 import logging
+import threading
 import time
 from .tools import RuntimeContext
 from urllib.parse import urlsplit
@@ -687,15 +688,48 @@ def api_cerca_documenti(request):
     q = str(request.GET.get("q") or "").strip()[:200]
     if len(q) < 3:
         return JsonResponse({"ok": True, "stato": "pronto", "results": []})
-    allow_specifiche, allow_procedure = sgi_rag_access(request)
+    inizio = time.monotonic()
+    allow_specifiche, allow_procedure, guide, risorse = _permessi_documenti(request)
+    ms_permessi = int((time.monotonic() - inizio) * 1000)
     stato, risultati = cerca_documenti(
         q,
         allow_specifiche=allow_specifiche,
         allow_procedure=allow_procedure,
-        allowed_guides=guide_consentite(request),
-        allowed_risorse=risorse_consentite(request),
+        allowed_guides=guide,
+        allowed_risorse=risorse,
     )
-    return JsonResponse({"ok": True, "stato": stato, "results": risultati})
+    ms = int((time.monotonic() - inizio) * 1000)
+    if ms >= int(getattr(settings, "GLOBAL_SEARCH_SLOW_LOG_MS", 1500) or 10**9):
+        logger.warning("cerca documenti lenta: %d ms (permessi %d ms), stato %s", ms, ms_permessi, stato)
+    return JsonResponse({"ok": True, "stato": stato, "results": risultati, "ms": ms})
+
+
+_PERMESSI_DOCUMENTI: dict = {}
+
+
+def _permessi_documenti(request) -> tuple[bool, bool, frozenset, frozenset]:
+    """``(specifiche, procedure, guide, risorse)`` che la persona può vedere nella ricerca dei documenti.
+
+    La barra «Cerca o vai a…» la chiama a ogni tasto e ogni calcolo passa decine di decisioni ACL (una
+    per guida): il risultato resta in memoria per ``AI_PERMESSI_DOCUMENTI_CACHE_SECONDS`` per la stessa
+    persona e la stessa versione dei permessi (un permesso cambiato la invalida subito).
+    """
+    durata = int(getattr(settings, "AI_PERMESSI_DOCUMENTI_CACHE_SECONDS", 120) or 0)
+    chiave = None
+    if durata > 0 and getattr(request.user, "pk", None):
+        from core.permessi.cache import versione_permessi
+
+        chiave = (request.user.pk, versione_permessi())
+        pronta = _PERMESSI_DOCUMENTI.get(chiave)
+        if pronta is not None and pronta[1] > time.monotonic():
+            return pronta[0]
+    allow_specifiche, allow_procedure = sgi_rag_access(request)
+    valore = (allow_specifiche, allow_procedure, guide_consentite(request), risorse_consentite(request))
+    if chiave:
+        if len(_PERMESSI_DOCUMENTI) > 2000:
+            _PERMESSI_DOCUMENTI.clear()
+        _PERMESSI_DOCUMENTI[chiave] = (valore, time.monotonic() + durata)
+    return valore
 
 
 def _seconds_until_end_of_day() -> int:
@@ -733,9 +767,21 @@ def api_daily_brief(request):
         if not allowed:
             return _rate_limited_response(retry_after)
 
+    if bool(getattr(settings, "OLLAMA_DAILY_BRIEF_ASYNC", True)) and getattr(request.user, "pk", None):
+        # Il modello impiega 20-25 s (misura del 10/12: media 22,8 s): la richiesta non lo aspetta più,
+        # tenendo fermo un thread del server. Il brief si prepara in background e il riquadro lo richiede.
+        if force:
+            cache.delete(cache_key)
+        avviato = _avvia_brief_in_background(request.user)
+        if avviato:
+            log_action(request, "ai_daily_brief", "ai_assistant", {"forced": force, "in_background": True})
+        return JsonResponse(
+            {"ok": True, "pending": True, "message": "", "retry_ms": _BRIEF_RIPROVA_MS}, status=202
+        )
+
     data, info = genera_daily_brief(request)
     try:
-        cache.set(cache_key, data, timeout=_seconds_until_end_of_day())
+        cache.set(cache_key, data, timeout=_durata_brief(data, info))
     except Exception:
         pass
 
@@ -746,6 +792,61 @@ def api_daily_brief(request):
         {**info, "forced": force},
     )
     return JsonResponse({"ok": True, "cached": False, **data})
+
+
+_BRIEF_RIPROVA_MS = 4000
+
+
+def _chiave_brief_in_corso(user_id) -> str:
+    return f"ai_daily_brief:in_corso:{user_id}:{timezone.localdate().isoformat()}"
+
+
+def _durata_brief(data: dict, info: dict) -> int:
+    """Fino a fine giornata; se il modello non ha risposto (testo di riserva) solo 10 minuti, così il
+    brief vero arriva appena l'AI torna invece di restare il messaggio d'errore per tutto il giorno."""
+    if info.get("had_context") and not data.get("model"):
+        return 600
+    return _seconds_until_end_of_day()
+
+
+def _avvia_brief_in_background(user) -> bool:
+    """Prepara il brief della persona in un thread (uno alla volta per persona). False se già in corso."""
+    chiave_in_corso = _chiave_brief_in_corso(user.pk)
+    durata = int(getattr(settings, "OLLAMA_DAILY_BRIEF_TIMEOUT_SECONDS", 45) or 45) + 60
+    try:
+        if not cache.add(chiave_in_corso, 1, timeout=durata):
+            return False
+    except Exception:
+        return False
+    threading.Thread(target=prepara_brief, args=(user.pk,), name="ai-daily-brief", daemon=True).start()
+    return True
+
+
+def prepara_brief(user_id) -> None:
+    """Genera il brief di oggi per ``user_id`` (stessi dati e permessi della persona) e lo mette in cache."""
+    from django.contrib.auth import get_user_model
+    from django.db import connection
+
+    from core.acl_resolver import memo_permessi
+
+    from .daily_brief_notturno import _richiesta_per
+
+    try:
+        user = get_user_model().objects.filter(pk=user_id, is_active=True).first()
+        if user is None:
+            return
+        with memo_permessi():
+            data, info = genera_daily_brief(_richiesta_per(user))
+        cache.set(daily_brief_cache_key(user_id), data, timeout=_durata_brief(data, info))
+        logger.info("ai_assistant: brief preparato in background in %s ms", info.get("elapsed_ms"))
+    except Exception:
+        logger.exception("ai_assistant: brief in background non preparato")
+    finally:
+        try:
+            cache.delete(_chiave_brief_in_corso(user_id))
+        except Exception:
+            pass
+        connection.close()
 
 
 def daily_brief_cache_key(user_id, giorno: str | None = None) -> str:

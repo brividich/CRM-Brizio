@@ -84,9 +84,15 @@ body.theme-dark .ai-brief-error{color:#fcd34d}
     return html || "<p>" + esc + "</p>";
   }
 
+  /* Brief non ancora pronto: il server lo prepara in background (202 «pending») e qui si richiede
+     ogni pochi secondi, per al massimo circa due minuti. */
+  var tentativi = 0;
+  var MAX_TENTATIVI = 30;
+
   async function load(force) {
     if (refresh) refresh.disabled = true;
     if (force) body.innerHTML = '<div class="ai-brief-skeleton">Rigenero il riepilogo&hellip;</div>';
+    if (force) tentativi = 0;
     try {
       var resp = await fetch(url + (force ? "?refresh=1" : ""), {
         method: "GET",
@@ -96,6 +102,15 @@ body.theme-dark .ai-brief-error{color:#fcd34d}
       if (!resp.ok || !data.ok) {
         throw new Error((data && data.error) || ("Errore " + resp.status));
       }
+      if (data.pending) {
+        tentativi += 1;
+        if (tentativi > MAX_TENTATIVI) throw new Error("tempo scaduto");
+        body.innerHTML = '<div class="ai-brief-skeleton">Preparo il riepilogo del giorno&hellip; '
+          + 'la prima volta ci vuole circa mezzo minuto, intanto puoi usare la pagina.</div>';
+        setTimeout(function () { load(false); }, data.retry_ms || 4000);
+        return;
+      }
+      tentativi = 0;
       body.innerHTML = renderBrief(data.message || "");
       if (foot) {
         var bits = [];
@@ -107,6 +122,7 @@ body.theme-dark .ai-brief-error{color:#fcd34d}
       }
     } catch (err) {
       body.innerHTML = '<div class="ai-brief-error">Brief non disponibile al momento.</div>';
+      tentativi = 0;
       if (foot) foot.hidden = true;
     } finally {
       if (refresh) refresh.disabled = false;

@@ -1,6 +1,7 @@
 import json
 import logging
 import threading
+import time
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from zoneinfo import ZoneInfo
@@ -1898,50 +1899,107 @@ def _gs_esecutore():
 
 
 def _gs_in_thread(blocco):
-    """Un blocco della ricerca in un thread dell'esecutore, con le sue connessioni al database."""
+    """Un blocco della ricerca in un thread dell'esecutore, con le sue connessioni al database.
+
+    Ritorna ``(righe, millisecondi, errore)``: i tempi per fonte finiscono nella risposta e nel log.
+    """
     from django.db import close_old_connections
 
     close_old_connections()  # scadute (CONN_MAX_AGE) o rotte da un errore precedente
     out: list = []
+    inizio = time.perf_counter()
+    errore = False
     try:
         blocco(out)
     except Exception:
+        errore = True
         logging.getLogger(__name__).warning("ricerca globale: blocco fallito", exc_info=True)
-    return out
+    return out, int((time.perf_counter() - inizio) * 1000), errore
 
 
-def _esegui_blocchi_ricerca(blocchi) -> list:
+def _gs_nome_e_blocco(voce):
+    if isinstance(voce, tuple):
+        return str(voce[0]), voce[1]
+    return getattr(voce, "__name__", "blocco"), voce
+
+
+def _esegui_blocchi_ricerca(blocchi, tempi: list | None = None) -> list:
     """Esegue i blocchi della ricerca e unisce i risultati nell'ordine dei blocchi.
 
     Ogni blocco aspetta il database (decine di LIKE su SQL Server): in parallelo il tempo è quello del
     blocco più lento, non la somma. ``GLOBAL_SEARCH_PARALLEL = False`` (test) li esegue uno dopo l'altro.
     Un blocco che fallisce o supera ``GLOBAL_SEARCH_TIMEOUT_SECONDS`` non toglie i risultati degli altri.
+
+    ``blocchi``: funzioni o coppie ``(nome della fonte, funzione)``. ``tempi``: se è una lista, riceve
+    per ogni blocco ``{"nome", "ms", "n", "esito"}`` (esito ``ok`` / ``errore`` / ``in_ritardo``).
     """
-    if not getattr(settings, "GLOBAL_SEARCH_PARALLEL", True) or len(blocchi) < 2:
+    voci = [_gs_nome_e_blocco(b) for b in blocchi]
+
+    def _annota(nome, ms, n, esito):
+        if tempi is not None:
+            tempi.append({"nome": nome, "ms": ms, "n": n, "esito": esito})
+
+    if not getattr(settings, "GLOBAL_SEARCH_PARALLEL", True) or len(voci) < 2:
         risultati: list = []
-        for blocco in blocchi:
+        for nome, blocco in voci:
             parziale: list = []
+            inizio = time.perf_counter()
+            esito = "ok"
             try:
                 blocco(parziale)
             except Exception:
+                esito = "errore"
                 logging.getLogger(__name__).warning("ricerca globale: blocco fallito", exc_info=True)
+            _annota(nome, int((time.perf_counter() - inizio) * 1000), len(parziale), esito)
             risultati.extend(parziale)
         return risultati
     from concurrent.futures import wait
 
-    attesa = float(getattr(settings, "GLOBAL_SEARCH_TIMEOUT_SECONDS", 8) or 8)
+    attesa = float(getattr(settings, "GLOBAL_SEARCH_TIMEOUT_SECONDS", 3) or 3)
     import contextvars
 
     # Ogni attività porta con sé il contesto della richiesta (memoria dei permessi e simili).
-    futuri = [_gs_esecutore().submit(contextvars.copy_context().run, _gs_in_thread, b) for b in blocchi]
+    futuri = [_gs_esecutore().submit(contextvars.copy_context().run, _gs_in_thread, b) for _n, b in voci]
     wait(futuri, timeout=attesa)
     risultati = []
-    for f in futuri:
+    for (nome, _b), f in zip(voci, futuri):
         if f.done() and not f.cancelled() and f.exception() is None:
-            risultati.extend(f.result())
+            righe, ms, errore = f.result()
+            _annota(nome, ms, len(righe), "errore" if errore else "ok")
+            risultati.extend(righe)
         else:
             f.cancel()
+            _annota(nome, None, 0, "in_ritardo")
     return risultati
+
+
+def _gs_riepilogo_tempi(tempi: list, totale_ms: int, q: str) -> dict:
+    """Limiti e tempi della ricerca da mostrare sotto i risultati (regola «restrizioni visibili»).
+
+    Le fonti senza permesso o senza risultati restano nel conteggio ma non in elenco. Una ricerca oltre
+    ``GLOBAL_SEARCH_SLOW_LOG_MS`` finisce nel log con le fonti più lente (nessun testo cercato).
+    """
+    finite = [t for t in tempi if t["esito"] != "in_ritardo"]
+    lente = sorted((t for t in finite if t["ms"] is not None), key=lambda t: t["ms"], reverse=True)[:3]
+    in_ritardo = [t["nome"] for t in tempi if t["esito"] == "in_ritardo"]
+    riepilogo = {
+        "ms": totale_ms,
+        "cercate": len(tempi),
+        "lente": [{"nome": t["nome"], "ms": t["ms"]} for t in lente],
+        "in_ritardo": in_ritardo,
+        "errori": [t["nome"] for t in tempi if t["esito"] == "errore"],
+        "per_gruppo": 5,
+        "attesa_s": float(getattr(settings, "GLOBAL_SEARCH_TIMEOUT_SECONDS", 3) or 3),
+        "dalla_memoria": False,
+    }
+    soglia = int(getattr(settings, "GLOBAL_SEARCH_SLOW_LOG_MS", 1500) or 0)
+    if soglia and (totale_ms >= soglia or in_ritardo):
+        logging.getLogger(__name__).warning(
+            "ricerca globale lenta: %d ms, %d caratteri; più lente: %s; in ritardo: %s",
+            totale_ms, len(q), ", ".join(f"{t['nome']} {t['ms']} ms" for t in lente) or "-",
+            ", ".join(in_ritardo) or "-",
+        )
+    return riepilogo
 
 
 def _gs_chiave_cache(request, q: str):
@@ -1977,7 +2035,8 @@ def api_global_search(request):
         chiave_cache, durata_cache = None, 0
     pronta = _GS_RISULTATI.get(chiave_cache) if chiave_cache else None
     if pronta is not None and pronta[1] > _time.monotonic():
-        return JsonResponse({"results": pronta[0], "query": q})
+        fonti_pronte = dict(pronta[2] if len(pronta) > 2 else {}, dalla_memoria=True)
+        return JsonResponse({"results": pronta[0], "query": q, "fonti": fonti_pronte})
 
     # ── Pagine dei sottomenu dei moduli (es. «Recruiting» dentro Anagrafica) ──
     # La palette conosce solo il menu principale e il sottomenu della pagina corrente.
@@ -2362,7 +2421,8 @@ def api_global_search(request):
         try:
             from core import ricerca_contenuti
 
-            return [(lambda results, f=f: results.extend(ricerca_contenuti.cerca_fonte(request, q, f)))
+            return [(f.etichetta or f.chiave,
+                     lambda results, f=f: results.extend(ricerca_contenuti.cerca_fonte(request, q, f)))
                     for f in ricerca_contenuti.fonti()]
         except Exception:
             return []
@@ -2374,24 +2434,27 @@ def api_global_search(request):
         except Exception:
             pass
 
+    tempi: list = []
+    inizio_ricerca = _time.perf_counter()
     results = _esegui_blocchi_ricerca([
-        _blocco_01,
-        _blocco_02,
-        _blocco_03,
-        _blocco_04,
-        _blocco_05,
-        _blocco_06,
-        _blocco_07,
-        _blocco_08,
-        _blocco_09,
-        _blocco_10,
-        _blocco_11,
-        _blocco_12,
-        _blocco_13,
-        _blocco_14,
+        ("Pagine", _blocco_01),
+        ("Dipendenti", _blocco_02),
+        ("Asset", _blocco_03),
+        ("Ticket", _blocco_04),
+        ("KICK-OFF", _blocco_05),
+        ("Attività KICK-OFF", _blocco_06),
+        ("Procedure", _blocco_07),
+        ("Processi qualificati", _blocco_08),
+        ("Ordini di produzione", _blocco_09),
+        ("Report CMM", _blocco_10),
+        ("SMO", _blocco_11),
+        ("Registro FAI", _blocco_12),
+        ("SOC · Persone e gruppi", _blocco_13),
+        ("Sapere", _blocco_14),
         *_blocchi_registro(),
-        _blocco_16,
-    ])
+        ("Report", _blocco_16),
+    ], tempi=tempi)
+    fonti = _gs_riepilogo_tempi(tempi, int((_time.perf_counter() - inizio_ricerca) * 1000), q)
 
     module_labels = {
         "sapere": "Sapere",
@@ -2428,5 +2491,5 @@ def api_global_search(request):
                 _GS_RISULTATI.pop(k, None)
             if len(_GS_RISULTATI) > 2000:
                 _GS_RISULTATI.clear()
-        _GS_RISULTATI[chiave_cache] = (enriched, adesso + durata_cache)
-    return JsonResponse({"results": enriched, "query": q})
+        _GS_RISULTATI[chiave_cache] = (enriched, adesso + durata_cache, fonti)
+    return JsonResponse({"results": enriched, "query": q, "fonti": fonti})

@@ -214,3 +214,112 @@ class PreriscaldamentoTests(SimpleTestCase):
             self.assertTrue(services.prewarm_async())
             self.assertFalse(services.prewarm_async())
         thread.assert_called_once()
+
+
+class VettoriSuFileTests(SimpleTestCase):
+    """n.84: i vettori dei brani stanno in un file per modello, non nella cache su tabella."""
+
+    def setUp(self):
+        import tempfile
+
+        self._dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self._dir.cleanup)
+        self._override = override_settings(OLLAMA_EMBED_STORE="file", OLLAMA_EMBED_STORE_DIR=self._dir.name,
+                                           OLLAMA_EMBED_PERSIST=True)
+        self._override.enable()
+        self.addCleanup(self._override.disable)
+
+    def _calcola(self, testi):
+        return [[float(len(t)), 1.0] for t in testi]
+
+    def test_il_secondo_giro_legge_dal_file_senza_cache_ne_ricalcolo(self):
+        from django.core.cache import cache
+
+        from ai_assistant import vettori_file
+
+        chunks = list(_CORPUS[:3])
+        with patch.object(services, "_compute_embeddings", side_effect=self._calcola) as compute:
+            primi = services._embeddings_for_chunks(chunks, "m")
+        compute.assert_called()
+        self.assertTrue(vettori_file.percorso("m").exists())
+        with patch.object(services, "_compute_embeddings") as compute, patch.object(
+            cache, "get_many", wraps=cache.get_many
+        ) as get_many, patch.object(cache, "set_many") as set_many:
+            secondi = services._embeddings_for_chunks(chunks, "m")
+        compute.assert_not_called()
+        get_many.assert_not_called()
+        set_many.assert_not_called()
+        self.assertEqual([list(map(float, v)) for v in secondi], [list(map(float, v)) for v in primi])
+
+    def test_il_file_tiene_solo_i_brani_attuali(self):
+        from ai_assistant import vettori_file
+
+        with patch.object(services, "_compute_embeddings", side_effect=self._calcola):
+            services._embeddings_for_chunks(list(_CORPUS), "m")
+            self.assertEqual(vettori_file.stato("m")["voci"], 5)
+            services._embeddings_for_chunks(list(_CORPUS[:2]), "m")
+        self.assertEqual(vettori_file.stato("m")["voci"], 2)
+
+    def test_recupera_una_volta_i_vettori_dalla_vecchia_cache(self):
+        from django.core.cache import cache
+
+        from ai_assistant import vettori_file
+
+        chunks = list(_CORPUS[:2])
+        for c in chunks:
+            cache.set(services._embed_cache_key("m-vecchio", c), [0.5, 0.5])
+        try:
+            with patch.object(services, "_compute_embeddings") as compute:
+                vettori = services._embeddings_for_chunks(chunks, "m-vecchio")
+            compute.assert_not_called()
+            self.assertEqual([list(map(float, v)) for v in vettori], [[0.5, 0.5], [0.5, 0.5]])
+            self.assertEqual(vettori_file.stato("m-vecchio")["voci"], 2)
+        finally:
+            for c in chunks:
+                cache.delete(services._embed_cache_key("m-vecchio", c))
+
+    def test_file_alterato_non_blocca_si_ricalcola(self):
+        from ai_assistant import vettori_file
+
+        p = vettori_file.percorso("m")
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(b"non sono un npz")
+        with patch.object(services, "_compute_embeddings", side_effect=self._calcola) as compute:
+            vettori = services._embeddings_for_chunks(list(_CORPUS[:2]), "m")
+        compute.assert_called()
+        self.assertEqual(len(vettori), 2)
+
+
+class PuliziaVecchiVettoriInCacheTests(SimpleTestCase):
+    databases = {"default"}
+
+    def test_toglie_solo_le_voci_ai_embed_e_una_volta_sola(self):
+        import tempfile
+
+        from django.core.cache import caches
+        from django.core.management import call_command
+
+        from ai_assistant import vettori_file
+
+        cache_db = {"default": {"BACKEND": "django.core.cache.backends.db.DatabaseCache",
+                                "LOCATION": "test_cache_vettori"}}
+        with tempfile.TemporaryDirectory() as cartella, override_settings(
+            CACHES=cache_db, OLLAMA_EMBED_STORE_DIR=cartella
+        ):
+            call_command("createcachetable", "test_cache_vettori", verbosity=0)
+            c = caches.create_connection("default")
+            try:
+                c.set_many({f"ai_embed:{i}": [0.1] for i in range(7)})
+                c.set("altro:ai_embedx", 1)
+                c.set("brief", 2)
+                self.assertEqual(vettori_file.pulisci_cache_vecchia(lotto=3), 7)
+                self.assertIsNone(c.get("ai_embed:0"))
+                self.assertEqual(c.get("brief"), 2)
+                self.assertEqual(c.get("altro:ai_embedx"), 1)
+                c.set("ai_embed:nuovo", [0.2])
+                self.assertEqual(vettori_file.pulisci_cache_vecchia(), 0)  # segno su file: non ripete
+            finally:
+                from django.db import connection
+
+                with connection.cursor() as cur:
+                    cur.execute("DROP TABLE IF EXISTS test_cache_vettori")
