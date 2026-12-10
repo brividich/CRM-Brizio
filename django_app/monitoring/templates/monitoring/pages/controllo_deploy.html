@@ -1,0 +1,68 @@
+{% extends "core/base.html" %}
+
+{% block title %}Controllo dopo il deploy | Monitoring{% endblock %}
+
+{% block subnav %}
+  {% include "admin_portale/components/admin_subnav.html" %}
+{% endblock %}
+
+{% block content %}
+  {# Regole grafiche comuni (docs/ai/04_FRONTEND_DIRECTION.md): testata bassa, KPI compatti, tabella densa. #}
+  <header class="hub-testata">
+    <div class="hub-testata__titolo">
+      <h1>Controllo dopo il deploy</h1>
+      <p class="hub-testata__sotto">{% if esito %}Ultimo controllo {{ esito.eseguito_dt|date:"d/m/Y H:i" }}{% if esito.utente %} da {{ esito.utente }}{% endif %}{% if esito.versione %} · versione {{ esito.versione }}{% endif %}{% else %}Nessun controllo ancora: premi «Controlla tutto».{% endif %}</p>
+    </div>
+    <div class="hub-testata__azioni">
+      <a class="hub-btn hub-btn--piatto" href="{% url 'guida_modulo' 'amministrazione' %}#controllo-dopo-deploy" title="Come funziona questa pagina">? Guida</a>
+      <form method="post" action="{% url 'monitoring_admin:controllo_deploy_esegui' %}">{% csrf_token %}
+        <button type="submit" class="hub-btn hub-btn--primario" data-busy-label="Controllo in corso…">Controlla tutto</button>
+      </form>
+    </div>
+  </header>
+  {% include "monitoring/components/centrale_bar.html" with cc_attiva="controllo" %}
+
+  <style>
+    .cd-semaforo{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle;background:var(--text-light)}
+    .cd-semaforo.ok{background:var(--success)}.cd-semaforo.avviso{background:var(--warning)}.cd-semaforo.ko{background:var(--danger)}
+    .cd-semaforo.sospeso{background:transparent;border:2px solid var(--text-mid)}
+    .cd-stato{white-space:nowrap;font-weight:700;font-size:12px}
+    .cd-stato.ko{color:var(--danger)}.cd-stato.avviso{color:var(--warning)}.cd-stato.ok{color:var(--success)}.cd-stato.sospeso,.cd-stato.na{color:var(--text-mid)}
+    .cd-dettagli{margin:3px 0 0;padding-left:16px;color:var(--text-mid);font-size:11.5px}
+    .cd-cosa{color:var(--text-mid)}
+    .cd-avviso{margin:0 0 10px;padding:6px 10px;border:1px solid var(--warning);border-left-width:4px;border-radius:8px;background:var(--warning-bg);font-size:12.5px}
+    @media (max-width:640px){.cd-tabella thead{display:none}.cd-tabella tr{display:block;padding:6px 0;border-bottom:1px solid var(--border)}.cd-tabella td{display:block;border:0;padding:2px 8px}}
+  </style>
+
+  {% if esito %}
+    {% if esito.versione_cambiata %}<p class="cd-avviso">Il portale è stato aggiornato dopo questo controllo: premi «Controlla tutto».</p>
+    {% elif esito.vecchio %}<p class="cd-avviso">Controllo di oltre 24 ore fa: rifallo per avere lo stato di adesso.</p>{% endif %}
+
+    <nav class="hub-kpi-riga" aria-label="Riepilogo del controllo">
+      <span class="hub-kpi hub-kpi--pericolo{% if not esito.conteggi.ko %} is-zero{% endif %}"><span class="hub-kpi__n">{{ esito.conteggi.ko }}</span><span class="hub-kpi__l">Da sistemare</span></span>
+      <span class="hub-kpi hub-kpi--avviso{% if not esito.conteggi.avviso %} is-zero{% endif %}"><span class="hub-kpi__n">{{ esito.conteggi.avviso }}</span><span class="hub-kpi__l">Da guardare</span></span>
+      <span class="hub-kpi hub-kpi--info{% if not esito.conteggi.sospeso %} is-zero{% endif %}"><span class="hub-kpi__n">{{ esito.conteggi.sospeso }}</span><span class="hub-kpi__l">Da verificare a mano</span></span>
+      <span class="hub-kpi hub-kpi--ok{% if not esito.conteggi.ok %} is-zero{% endif %}"><span class="hub-kpi__n">{{ esito.conteggi.ok }}</span><span class="hub-kpi__l">In regola</span></span>
+    </nav>
+
+    <div class="hub-tabella-scorri">
+      <table class="hub-tabella-densa cd-tabella" data-fm-table-skip="1">
+        <thead><tr><th>Stato</th><th>Controllo</th><th>Esito</th><th>Cosa fare</th></tr></thead>
+        <tbody>
+          {% for v in esito.voci %}
+          <tr>
+            <td><span class="cd-stato {{ v.stato }}"><span class="cd-semaforo {{ v.stato }}" aria-hidden="true"></span>{{ v.etichetta }}</span></td>
+            <td><strong>{{ v.titolo }}</strong></td>
+            <td>{{ v.esito }}{% if v.dettagli %}{% if v.dettagli|length > 3 %}<details class="hub-nota"><summary>{{ v.dettagli|length }} dettagli</summary><ul class="cd-dettagli">{% for d in v.dettagli %}<li>{{ d }}</li>{% endfor %}</ul></details>{% else %}<ul class="cd-dettagli">{% for d in v.dettagli %}<li>{{ d }}</li>{% endfor %}</ul>{% endif %}{% endif %}</td>
+            <td class="cd-cosa">{{ v.cosa_fare|default:"—" }}{% if v.link %}<div class="hub-azioni-sotto"><a href="{{ v.link }}">Apri</a></div>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+
+  <details class="hub-nota" style="margin-top:10px"><summary>Cosa controlla</summary>
+    <p>Migrazioni applicate; file statici uguali al codice (collectstatic); pianificazioni registrate con l'orario giusto (Server Windows ogni 10 minuti, Manutenzione server 05:40, Persone M365 06:35, Formazione del giorno 08:00) e motore dei lavori acceso; permessi di Microsoft Graph e Defender concessi all'app del portale; chiavi del .env presenti (solo il nome, mai il valore); copia dei backup fuori sede; script di manutenzione di Ola Hallengren; attività di Windows «sorveglianza_guardia»; raccoglitore del Registro accessi; destinatari della mail «Formazione del giorno». In fondo i punti che si verificano a mano.</p>
+  </details>
+{% endblock %}
