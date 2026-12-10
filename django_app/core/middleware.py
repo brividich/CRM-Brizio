@@ -123,6 +123,12 @@ _ACL_SHARED_ROUTE_NAMES = _ACL_ONBOARDING_SHARED_ROUTE_NAMES + (
     "ai_assistant:api_conversazione_elimina",
     "ai_assistant:api_conversazioni_elimina_tutte",
     "ai_assistant:guida",
+    # «Cosa faccio qui?» (pulsante in testata per chi ha fatto l'accesso): la view rilegge
+    # l'ACL del percorso chiesto (guida_dinamica.percorso_consentito) e risponde 403 JSON
+    # se la pagina non è consentita. Senza questa voce, con ACL_STRICT_CANONICAL i
+    # non-amministratori prendevano 403 sul popup di qualsiasi pagina.
+    "ai_assistant:api_guida_pagina",
+    "ai_assistant:api_guida_pagina_esito",
     # Guida della home: aperta a chiunque vede la home, nessun dato personale.
     "home_portale:guida",
     # Blocco «Le mie attività» caricato dalla home dopo la pagina: stesso contenuto della

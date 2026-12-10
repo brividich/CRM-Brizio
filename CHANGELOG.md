@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Assistente AI: niente più «errore 403» scrivendo dal popup «Cosa faccio qui?» (n.83)
+- Causa: la chat aperta da «Cosa faccio qui?» (e da «Chiedi all'AI» di Ctrl+K, `?q=`) inviava la domanda appena partiva il suo script, quando il `<meta name="csrf-token">` (in fondo al body di `core/templates/core/base.html`) non c'era ancora: richiesta senza `X-CSRFToken`, pagina HTML 403 del CSRF, in chat «L'assistente ha risposto con errore 403».
+- `core/templates/core/base.html`: il meta del token CSRF passa nella testata. `ai_assistant/templates/ai_assistant/chat.html`: `csrf()` ripiega sul cookie e la domanda di `?q=` parte a pagina caricata.
+- `core/middleware.py`: `ai_assistant:api_guida_pagina` e `api_guida_pagina_esito` fra le rotte condivise (la view rilegge l'ACL del percorso chiesto); con `ACL_STRICT_CANONICAL` i non amministratori prendevano 403 sul popup.
+- Test che riproducono i due 403: `ai_assistant/tests_guida_pagina.py::ChatDalPopupCsrfTests`.
+
 ### Fornitori: accessi SOC nella scheda «Accessi IT» (n.23)
 - `fornitori/templates/fornitori/components/sezione_accessi_it.html` include `security/persone/_accessi_carica.html` con l'url di `security:identita_accessi?fornitore=<pk>` (il frammento controlla il permesso SOC lato server); test in `fornitori/test_accessi_it_controllo.py`; guida `core/guide_moduli/contenuti/fornitori.py`, `docs/moduli/fornitori.md`.
 
