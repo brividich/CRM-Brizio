@@ -499,7 +499,9 @@ GUIDA = {
                       "personali degli archivi tecnici oltre il loro termine. Il registro attività riporta quante righe per archivio."),
                 ("def", [
                     ("Monitoraggio", "occorrenze degli errori 90 giorni; segnalazioni degli utenti 12 mesi, solo con la segnalazione chiusa; "
-                                     "esecuzioni dei job 30 giorni, tenendo sempre l'ultima di ogni job."),
+                                     "esecuzioni dei job 30 giorni, tenendo sempre l'ultima di ogni job. "
+                                     "Le segnalazioni «accesso negato» e «pagina lenta» che non si ripetono da 14 giorni vengono chiuse "
+                                     "(non cancellate): solo quelle in stato «Nuova» e senza assegnatario; se il problema torna se ne apre una nuova."),
                     ("Assistente AI", "feedback della chat 90 giorni. Le conversazioni hanno già la loro pulizia a 90 giorni."),
                     ("Automazioni", "link e risposte di approvazione 6 mesi, solo per richieste già decise o scadute: chi ha deciso e quando resta."),
                     ("SOC", "dopo 12 mesi i messaggi della casella perdono mittente, corpo e originale (restano oggetto e collegamenti); "

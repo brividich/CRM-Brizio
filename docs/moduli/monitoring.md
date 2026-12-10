@@ -45,3 +45,8 @@ Pulsante «Assistente di configurazione (N)» nella testata del Controllo dopo i
 
 - Ogni tessera numerica è un link (`kpi-link`) all'elenco che conta lo stesso insieme; test in `tests_kpi_link*.py`.
 - Filtri `unassigned`, `new_24h`, `failed_today`, `missing`, `stato`; «Job falliti oggi» = job distinti dalla mezzanotte locale (`failed_today_job_ids`).
+
+## Meno rumore (10/12/2026)
+
+- **Segnalazioni ferme:** ogni notte alle 00:10 (`gdpr_retention`, regola `monitoring_segnalazioni_ferme`) le segnalazioni web «accesso negato» e «pagina lenta» che non si ripetono da 14 giorni passano a «Risolta» con il motivo «Chiusa da sola: non si ripete da 14 giorni». Solo quelle «Nuova» e senza assegnatario; nulla viene cancellato. Termine in SiteConfig `gdpr_ret_monitoring_segnalazioni_ferme_giorni` (7-3650).
+- **Controlli periodici:** un controllo che resta nello stesso stato (stesso messaggio, stessa gravità) scrive una riga al giorno; «visto l'ultima volta» segue comunque ogni giro. Il numero di occorrenze di un controllo conta quindi i giorni e i cambi di stato, non i giri.

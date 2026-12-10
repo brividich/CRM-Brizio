@@ -5,7 +5,8 @@ link di approvazione, posta e chat AI del SOC, tentativi di accesso, sessioni.
 Ogni regola ha un termine in giorni (SiteConfig ``gdpr_ret_<codice>_giorni``,
 default dalla checklist GDPR del 21/10/2026) e fa una sola cosa: cancella le
 righe oltre il termine o, dove la riga serve ancora (posta SOC: dedup e report),
-svuota i campi personali.
+svuota i campi personali. Una regola non cancella nulla: chiude le segnalazioni di
+accesso negato e di pagina lenta che non si ripetono più (``monitoring_segnalazioni_ferme``).
 
 I dati di dominio (dipendenti cessati, candidati) NON passano da qui: restano
 nella pagina «Conservazione dei dati» dell'anagrafica, con conferma di un
@@ -62,6 +63,30 @@ def _monitoring_segnalazioni(cutoff, apply):
         Q(issue__isnull=True) | Q(issue__status__in=chiuse, issue__updated_at__lt=cutoff)
     )
     return _conta_o_cancella(qs, apply)
+
+
+def _monitoring_segnalazioni_ferme(cutoff, apply):
+    """Accessi negati e pagine lente che non si ripetono dal termine: chiuse, non cancellate.
+
+    Ogni 403 e ogni richiesta oltre la soglia apre una segnalazione per pagina e nessuno le chiudeva:
+    il 10/12/2026 erano 655 aperte e nascondevano quelle vere. Si chiudono solo quelle «Nuova» e senza
+    assegnatario (in triage, in lavorazione o assegnate restano a chi le segue). Restano nello storico;
+    se il problema torna se ne apre una nuova, segnata come regressione.
+    """
+    from monitoring.models import Issue
+
+    qs = Issue.objects.filter(
+        status=Issue.Status.NEW, assigned_to__isnull=True, source=Issue.Source.WEB,
+        category__in=(Issue.Category.ACL, Issue.Category.PERFORMANCE), last_seen_at__lt=cutoff,
+    )
+    if not apply:
+        return qs.count()
+    adesso = timezone.now()
+    giorni_fermi = max(1, (adesso - cutoff).days)
+    return qs.update(
+        status=Issue.Status.RESOLVED, updated_at=adesso,
+        resolution_summary=f"Chiusa da sola: non si ripete da {giorni_fermi} giorni.",
+    )
 
 
 def _monitoring_esecuzioni(cutoff, apply):
@@ -145,6 +170,9 @@ REGOLE: tuple[Regola, ...] = (
     Regola("monitoring_segnalazioni", "Monitoring: segnalazioni degli utenti (issue chiusa)", 365,
            _monitoring_segnalazioni),
     Regola("monitoring_esecuzioni", "Monitoring: esecuzioni dei job (tranne l'ultima)", 30, _monitoring_esecuzioni),
+    Regola("monitoring_segnalazioni_ferme",
+           "Monitoring: accessi negati e pagine lente che non si ripetono (chiuse, non cancellate)", 14,
+           _monitoring_segnalazioni_ferme),
     Regola("ai_feedback", "Assistente AI: feedback della chat", 90, _ai_feedback),
     Regola("approval_link", "Automazioni: link di approvazione decisi o scaduti", 180, _approval_link),
     Regola("approval_posta", "Automazioni: risposte di approvazione lette dalla casella", 180, _approval_posta),
