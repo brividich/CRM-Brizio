@@ -196,6 +196,25 @@ def _stato_qualifica(q, oggi, soglia_30, soglia_60, serve):
     return codice, etichetta
 
 
+def _aggiungi_motivi_non_richiesta(voci: list[dict], oggi) -> None:
+    """``v["motivo"]`` per le voci «Non richiesta oggi»: cessato, tipo senza regola o ruolo lasciato."""
+    coppie = {(v["legacy_id"], v["tipo_id"]) for v in voci if v.get("stato") == NON_RICHIESTA[0]}
+    if not coppie:
+        return
+    from ..services.qualifiche_quadro import motivo_non_richiesta
+
+    motivi = motivo_non_richiesta(coppie, oggi=oggi)
+    for v in voci:
+        if v.get("stato") == NON_RICHIESTA[0]:
+            v["motivo"] = motivi.get((v["legacy_id"], v["tipo_id"]))
+
+
+def _testo_motivo(motivo) -> str:
+    if not motivo:
+        return ""
+    return motivo["etichetta"] + (f" · {motivo['dettaglio']}" if motivo.get("dettaglio") else "")
+
+
 def _stato_nel_filtro(codice, filtro_stato) -> bool:
     """Le «non richieste» escono da scadute/in scadenza e hanno un filtro loro."""
     if filtro_stato == "non_richiesta":
@@ -639,6 +658,8 @@ def qualifiche_scadenzario(request):
             "fonte": "qualifiche",
         })
 
+    _aggiungi_motivi_non_richiesta(voci, oggi)
+
     altre = _scadenze_certificati(
         request, oggi=oggi, soglia_30=soglia_30, soglia_60=soglia_60, filtro_stato=filtro_stato,
         fonti=({filtro_fonte} if filtro_fonte else {"mod128", "mod187"}) - {"qualifiche"},
@@ -662,7 +683,7 @@ def qualifiche_scadenzario(request):
         writer = safe_csv_writer(resp, delimiter=";")
         centri = centro_filtro.centro_per_persona()
         writer.writerow(["Dipendente", "Reparto", "Centro di costo", "Fonte", "Qualifica", "Categoria", "N°", "Livello",
-                         "Ente", "Conseguimento", "Scadenza", "Giorni", "Stato",
+                         "Ente", "Conseguimento", "Scadenza", "Giorni", "Stato", "Perché non richiesta",
                          "Evidenza", "Verificata"])
         for v in voci:
             writer.writerow([
@@ -673,6 +694,7 @@ def qualifiche_scadenzario(request):
                 v["data_scadenza"].strftime("%d/%m/%Y") if v["data_scadenza"] else "",
                 v["giorni"] if v["giorni"] is not None else "",
                 v["stato_label"],
+                _testo_motivo(v.get("motivo")),
                 "Sì" if v["ha_evidenza"] else "No",
                 "Sì" if v["verificata"] else "No",
             ])
@@ -752,9 +774,16 @@ def tipo_qualifica_detail(request, tipo_id: int):
         else:
             stato = "valida"
         holders.append({
-            "q": q, "stato": stato,
+            "q": q, "stato": stato, "motivo": None,
             "nome": nomi.get(q.legacy_anagrafica_id, f"#{q.legacy_anagrafica_id}"),
         })
+    _nr = {(h["q"].legacy_anagrafica_id, tipo.pk) for h in holders if h["stato"] == "non_richiesta"}
+    if _nr:
+        from ..services.qualifiche_quadro import motivo_non_richiesta
+
+        _motivi = motivo_non_richiesta(_nr, oggi=oggi)
+        for h in holders:
+            h["motivo"] = _motivi.get((h["q"].legacy_anagrafica_id, tipo.pk))
     _ord = {"scaduta": 0, "in_scadenza": 1, "valida": 2, "non_richiesta": 3}
     holders.sort(key=lambda h: (
         _ord.get(h["stato"], 9),
@@ -1018,6 +1047,91 @@ def _abilitazioni_righe(request, *, filtra: bool = True):
     righe = [r for r in righe if r["voci"]]
     righe.sort(key=lambda r: (r["reparto"].casefold(), r["ordine"]))
     return righe, conta, sorted(reparti, key=str.casefold)
+
+
+VEDI_QUADRO = {
+    "da_sistemare": "Da sistemare",
+    "in_scadenza": "In scadenza",
+    "non_richieste": "Non richieste oggi",
+    "mod128": "Processi MOD.128 non in regola",
+}
+
+
+@login_required
+def qualifiche_quadro(request):
+    """Qualifiche e abilitazioni: per persona, qualifiche possedute, processi MOD.128 e requisiti di oggi.
+
+    Una pagina sola per le tre fonti (n.53, 10/12/2026); «Non richiesta oggi» dice il motivo
+    (``services/qualifiche_quadro``). Ambito del ruolo di chi guarda, solo persone in forza
+    (una persona cessata si apre con ``?persona=``).
+    """
+    righe, conta, reparti, filtri = _quadro_righe(request)
+    return render(request, "anagrafica/pages/qualifiche_quadro.html", {
+        "righe": righe, "conta": conta, "reparti": reparti, "filtri": filtri, "vedi_scelte": VEDI_QUADRO,
+        "oggi": _oggi(),
+    })
+
+
+def _quadro_righe(request, *, filtra: bool = True):
+    """``(righe, conteggi, reparti, filtri)``; i conteggi sono senza il filtro ``vedi`` (le tessere filtrano)."""
+    from ..services import abilitazioni
+    from ..services import qualifiche_quadro as qq
+
+    g = request.GET if filtra else {}
+    filtri = {"reparto": (g.get("reparto") or "").strip(), "q": (g.get("q") or "").strip(),
+              "vedi": (g.get("vedi") or "").strip(), "persona": (g.get("persona") or "").strip()}
+    if filtri["vedi"] not in VEDI_QUADRO:
+        filtri["vedi"] = ""
+    visibili = None
+    if _helpers._ruoli_attivi():
+        from .dipendenti import _schede_visibili
+
+        visibili = _schede_visibili(request)
+    if filtri["persona"].isdigit():
+        ids = {int(filtri["persona"])}
+    else:
+        filtri["persona"] = ""
+        ids = abilitazioni.in_forza_ids()
+    if visibili is not None:
+        ids = {i for i in ids if i in visibili}
+    anagrafiche = {int(r["id"]): r for r in fetch_anagrafica_rows(ids=sorted(ids))} if ids else {}
+    reparti = sorted({str(r.get("reparto") or "").strip() or "Senza reparto" for r in anagrafiche.values()},
+                     key=str.casefold)
+    testo = filtri["q"].casefold()
+    scelti: dict[int, dict] = {}
+    for lid in ids:
+        r = anagrafiche.get(lid, {})
+        reparto = str(r.get("reparto") or "").strip() or "Senza reparto"
+        if filtri["reparto"] and reparto.casefold() != filtri["reparto"].casefold():
+            continue
+        nome = naming.nome_completo(r.get("nome"), r.get("cognome")) or f"#{lid}"
+        if testo and testo not in nome.casefold():
+            continue
+        scelti[lid] = {"id": lid, "nome": nome, "reparto": reparto,
+                       "mansione": str(r.get("mansione") or "").strip(),
+                       "ordine": f"{r.get('cognome') or ''} {r.get('nome') or ''}".casefold()}
+    dati = qq.quadro(scelti.keys())
+    conta = {"persone": len(scelti), "da_sistemare": 0, "in_scadenza": 0, "non_richieste": 0, "mod128": 0,
+             "motivi": {codice: 0 for codice in qq.MOTIVI}}
+    righe = []
+    for lid, persona in scelti.items():
+        d = dati.get(lid) or {"qualifiche": [], "processi": [], "requisiti": [], "conta": {}}
+        c = d.get("conta") or {}
+        conta["da_sistemare"] += 1 if c.get("da_sistemare") else 0
+        conta["in_scadenza"] += 1 if c.get("in_scadenza") else 0
+        conta["non_richieste"] += c.get("non_richieste", 0)
+        conta["mod128"] += 1 if c.get("processi_ko") else 0
+        for v in d["qualifiche"]:
+            if v["motivo"]:
+                conta["motivi"][v["motivo"]["codice"]] += 1
+        vedi = filtri["vedi"]
+        if (vedi == "da_sistemare" and not c.get("da_sistemare")) or (vedi == "in_scadenza" and not c.get("in_scadenza")) \
+                or (vedi == "non_richieste" and not c.get("non_richieste")) or (vedi == "mod128" and not c.get("processi_ko")):
+            continue
+        righe.append({**persona, **d})
+    righe.sort(key=lambda r: (r["reparto"].casefold(), r["ordine"]))
+    conta["motivi_lista"] = [(qq.MOTIVI[k][0], n) for k, n in conta["motivi"].items() if n]
+    return righe, conta, reparti, filtri
 
 
 @login_required

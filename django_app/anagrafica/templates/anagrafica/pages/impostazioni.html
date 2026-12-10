@@ -164,6 +164,10 @@
         </a>
         {% endif %}
         {% if is_admin %}
+        <a class="imp-tab" href="{% url 'anagrafica:titoli_studio' %}" data-kw="titoli di studio diploma laurea qualifica elenco catalogo istruzione">
+          <span class="imp-tab-icon"><svg class="imp-i" aria-hidden="true"><use href="#imp-i-cap"/></svg></span><span class="imp-tab-lbl">Titoli di studio</span>
+          <svg class="imp-i imp-tab-go" aria-hidden="true"><use href="#imp-i-go"/></svg>
+        </a>
         <a class="imp-tab" href="{% url 'anagrafica:retention' %}" data-kw="conservazione dati retention gdpr eliminazione">
           <span class="imp-tab-icon"><svg class="imp-i" aria-hidden="true"><use href="#imp-i-archive"/></svg></span><span class="imp-tab-lbl">Conservazione dei dati</span>
           <svg class="imp-i imp-tab-go" aria-hidden="true"><use href="#imp-i-go"/></svg>

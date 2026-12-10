@@ -104,7 +104,7 @@ def _dipendente_workflow_field_groups() -> list[dict]:
         ("Privacy", "aziendale", ["consenso_privacy", "data_consenso_privacy"]),
         ("Dati personali", "civile", [
             "foto", "data_nascita", "luogo_nascita", "provincia_nascita",
-            "nazionalita", "genere", "titolo_studio", "titolo_studio_dettaglio",
+            "nazionalita", "genere", "titolo_studio_voce",
         ]),
         ("Residenza", "civile", [
             "indirizzo_residenza", "citta_residenza", "provincia_residenza",

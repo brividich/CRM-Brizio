@@ -466,21 +466,43 @@
   </dialog>
   {% endif %}
 
-  {% if soc_account_m365 or soc_identita %}
-  <!-- ACCOUNT E ACCESSI nel SOC (solo chi vede il Security Center) -->
-  <div class="dp-card" data-tab="anagrafica">
-    <div class="dp-card-title">Account e accessi</div>
-    {% for acc in soc_account_m365 %}
-      <p style="margin:6px 0;font-size:13px"><a href="{% url 'security:persona_utente' acc.pk %}"><strong>{{ acc.upn }}</strong></a> · {% if not acc.presente %}non più in Microsoft 365{% elif acc.abilitato %}abilitato{% else %}disabilitato{% endif %}{% if acc.mfa_registrato is False %} · senza MFA{% endif %} · {{ acc.licenze|length }} licenz{{ acc.licenze|length|pluralize:"a,e" }}</p>
-    {% endfor %}
-    {% for r in soc_identita %}{% if r.tipo != "m365" %}
-      <p style="margin:6px 0;font-size:13px"><a href="{% url 'security:identita_pannello' %}?riga={{ r.pk }}" data-preview="{% url 'security:identita_pannello' %}?riga={{ r.pk }}">{{ r.get_tipo_display }}: <strong>{{ r.chiave }}</strong></a> · {% if not r.presente %}sparito{% elif r.abilitato is False %}disabilitato{% elif r.ultimo_accesso %}ultimo uso {{ r.ultimo_accesso|date:"d-m-Y" }}{% else %}attivo{% endif %}{% if r.stato == "proposto" %} · da confermare{% endif %}</p>
-    {% endif %}{% endfor %}
-    <p style="margin:6px 0 0;font-size:12px;color:#64748b">Gruppi, PC, accessi e sicurezza dell'account nella scheda utente del SOC; tutti gli account (Active Directory, VPN, portale, badge) dal Registro identità.
+  {% if account_accessi %}{% with aa=account_accessi %}
+  <!-- ACCOUNT E ACCESSI: semaforo per sistema e cose da fare a ingresso/uscita (services/account_accessi) -->
+  <style>
+  .aa-fase{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;border:1px solid var(--border);color:var(--text-mid);margin-left:6px;}
+  .aa-fase--uscita,.aa-fase--ingresso{border-color:var(--warning);}
+  .aa-fase--cessato{border-color:var(--danger);}
+  .aa-sis{display:grid;grid-template-columns:150px 1fr;gap:2px 10px;font-size:12.5px;margin:6px 0;}
+  .aa-sis dt{font-weight:700;display:flex;align-items:baseline;gap:6px;}
+  .aa-sis dd{margin:0;}
+  .aa-pt::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--border);}
+  .aa-ok::before{background:var(--success);} .aa-avviso::before{background:var(--warning);} .aa-pericolo::before{background:var(--danger);}
+  .aa-spento{color:var(--text-light);}
+  .aa-pericolo-t{color:var(--danger);}
+  .aa-fare{margin:8px 0 0;padding:8px 10px;border:1px dashed var(--border);border-radius:8px;font-size:12.5px;}
+  .aa-fare strong{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-mid);margin-bottom:4px;}
+  .aa-fare ul{margin:0;padding-left:18px;}
+  .aa-nota{margin:8px 0 0;font-size:12px;color:var(--text-light);}
+  </style>
+  <div class="dp-card" id="account-accessi" data-tab="anagrafica">
+    <div class="dp-card-title">Account e accessi <span class="aa-fase aa-fase--{{ aa.fase.codice }}">{{ aa.fase.testo }}</span></div>
+    <dl class="aa-sis">
+      {% for s in aa.sistemi %}
+        <dt class="aa-pt aa-{{ s.tono }}">{{ s.nome }}</dt>
+        <dd>{% for a in s.account %}<div>{% if a.url %}<a href="{{ a.url }}">{{ a.nome }}</a>{% else %}{{ a.nome }}{% endif %} · <span class="{% if a.tono == 'pericolo' %}aa-pericolo-t{% elif a.tono == 'spento' %}aa-spento{% endif %}">{{ a.testo }}</span></div>{% empty %}<span class="aa-spento">{{ s.vuoto }}</span>{% endfor %}</dd>
+      {% endfor %}
+    </dl>
+    {% if aa.da_fare %}
+    <div class="aa-fare">
+      <strong>{% if aa.fase.codice == "ingresso" %}Da fare all'ingresso{% elif aa.fase.codice == "uscita" or aa.fase.codice == "cessato" %}Da fare all'uscita{% else %}Da controllare{% endif %}</strong>
+      <ul>{% for t in aa.da_fare %}<li class="{% if t.tono == 'pericolo' %}aa-pericolo-t{% elif t.tono == 'spento' %}aa-spento{% endif %}">{% if t.url %}<a href="{{ t.url }}">{{ t.testo }}</a>{% else %}{{ t.testo }}{% endif %}</li>{% endfor %}</ul>
+    </div>
+    {% elif aa.fase.codice != "in_forza" %}<p class="aa-nota">Niente da fare sugli account in questa fase.</p>{% endif %}
+    <p class="aa-nota">Il semaforo usa i dati già letti dal portale (account del portale, SOC › Persone, Registro identità): non è un controllo in tempo reale.{% if aa.sistemi|length > 1 or aa.sistemi.0.codice != "portale" %}
       <a href="{% url 'security:identita_pannello' %}?anagrafica={{ legacy_id }}" data-preview="{% url 'security:identita_pannello' %}?anagrafica={{ legacy_id }}">Tutti gli account</a> ·
-      <a href="{% url 'security:registro_log_persona' %}?q={{ dip.aliasusername|default:''|urlencode }}">Registro accessi</a></p>
+      <a href="{% url 'security:registro_log_persona' %}?q={{ dip.aliasusername|default:''|urlencode }}">Registro accessi</a>{% endif %}</p>
   </div>
-  {% endif %}
+  {% endwith %}{% endif %}
 
   <!-- ACCOUNT PORTALE (collega / scollega, solo amministrazione anagrafica) -->
   {% include "anagrafica/partials/_account_portale_scheda.html" %}
@@ -1773,6 +1795,7 @@
   <div class="dp-card" id="qualifiche" data-tab="{% if posizione %}ruolo{% else %}formazione{% endif %}">
     <div class="dp-card-head">
       <div class="dp-card-title">📜 Abilitazioni e qualifiche</div>
+      <a class="dp-btn dp-btn-ghost dp-btn-sm" href="{% url 'anagrafica:qualifiche_quadro' %}?persona={{ legacy_id }}" title="Qualifiche, processi MOD.128 e requisiti di oggi affiancati, con il motivo delle «non richieste»">Quadro completo</a>
       {% if is_admin %}
         <a class="dp-btn dp-btn-ghost dp-btn-sm" href="{% url 'anagrafica:qualifiche_list' %}">Gestisci catalogo</a>
       {% endif %}
@@ -1811,7 +1834,7 @@
                 {% endif %}
                 {% if q.data_scadenza %}
                   {% if q.non_richiesta %}
-                    <span style="background:#f1f5f9;color:#475569;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;" title="Oggi nessun ruolo, mansione o processo la richiede: resta nello storico, senza allarme">{% if q.is_scaduta %}Scaduta{% else %}In scadenza{% endif %} · non richiesta oggi</span>
+                    <span style="background:#f1f5f9;color:#475569;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;" title="{% if q.motivo_nr %}{{ q.motivo_nr.spiegazione }}{% if q.motivo_nr.dettaglio %} {{ q.motivo_nr.dettaglio }}{% endif %}{% else %}Oggi nessun ruolo, mansione o processo la richiede: resta nello storico, senza allarme{% endif %}">{% if q.is_scaduta %}Scaduta{% else %}In scadenza{% endif %} · non richiesta oggi{% if q.motivo_nr %}: {{ q.motivo_nr.etichetta|lower }}{% endif %}</span>
                   {% elif q.is_scaduta %}
                     <span style="background:#fee2e2;color:#b91c1c;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;">🔴 Scaduta</span>
                   {% elif q.in_scadenza %}

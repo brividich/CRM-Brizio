@@ -115,6 +115,7 @@ METADATA_ONLY_MODELS: frozenset[str] = frozenset({
     "anagrafica.refertointakeriga",
     "anagrafica.requisitovisitadipendente",
     "anagrafica.dipendenteanagraficacivile",
+    "anagrafica.titolistudiofoto",  # 10/12/2026: foto dei titoli di studio prima di un abbinamento
     "anagrafica.figlioacarico",
     "anagrafica.importazioneretributiva",
     "anagrafica.voceretributiva",

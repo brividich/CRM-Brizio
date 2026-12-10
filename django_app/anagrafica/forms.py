@@ -179,6 +179,39 @@ class AnagraficaCivileForm(forms.ModelForm):
             "percentuale_disabilita": forms.NumberInput(attrs={"class": "dp-input", "step": "0.01", "min": "0", "max": "100", "placeholder": "es. 46.00"}),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Titolo di studio dall'elenco unico (10/12/2026): livello e indirizzo seguono la voce
+        # (``DipendenteAnagraficaCivile.save``), niente più testo libero né doppioni.
+        for nome in ("titolo_studio", "titolo_studio_dettaglio"):
+            self.fields.pop(nome, None)
+        campo = self.fields.get("titolo_studio_voce")
+        if campo is None:
+            return
+        from django.db.models import Q
+
+        from .models import TitoloStudio
+        from .services.titoli_studio_catalogo import testo_di, voci_raggruppate
+
+        attuale_id = self.instance.titolo_studio_voce_id if self.instance.pk else None
+        campo.queryset = TitoloStudio.objects.filter(Q(attivo=True) | Q(pk=attuale_id or 0))
+        scelte = [("", "— Non indicato —")]
+        for etichetta, voci in voci_raggruppate():
+            scelte.append((etichetta, [(v.pk, v.indirizzo or f"{etichetta} (indirizzo non indicato)") for v in voci]))
+        if attuale_id and not self.instance.titolo_studio_voce.attivo:
+            scelte.append(("Non più in elenco", [(attuale_id, str(self.instance.titolo_studio_voce))]))
+        campo.choices = scelte
+        campo.widget.attrs["class"] = "dp-input"
+        if self.instance.pk and not attuale_id and (self.instance.titolo_studio or self.instance.titolo_studio_dettaglio):
+            campo.label = f"Titolo di studio (oggi scritto: «{testo_di(self.instance)}», scegli la voce)"
+
+    def save(self, commit=True):
+        if "titolo_studio_voce" in self.changed_data and not self.cleaned_data.get("titolo_studio_voce"):
+            # Voce tolta di proposito: via anche livello e indirizzo, altrimenti si ricollegherebbe.
+            self.instance.titolo_studio = ""
+            self.instance.titolo_studio_dettaglio = ""
+        return super().save(commit=commit)
+
     def clean_codice_fiscale(self):
         return self.cleaned_data.get("codice_fiscale", "").upper().strip()
 

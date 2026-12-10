@@ -1269,6 +1269,13 @@ class DipendenteAnagraficaCivile(models.Model):
         max_length=150, blank=True, default="", verbose_name="Titolo di studio (indirizzo)",
         help_text="Indirizzo o corso di studi, es. Perito meccanico, Liceo scientifico, Ingegneria meccanica.",
     )
+    # Elenco unico dei titoli (10/12/2026): la voce scelta decide livello e indirizzo qui sopra,
+    # che restano per report, elenchi e import. Un titolo per persona: il più alto.
+    titolo_studio_voce = models.ForeignKey(
+        "TitoloStudio", on_delete=models.PROTECT, null=True, blank=True, related_name="persone",
+        verbose_name="Titolo di studio",
+        help_text="Scegli dall'elenco unico dei titoli (Impostazioni › Titoli di studio). Il titolo più alto.",
+    )
 
     email_privata = models.EmailField(blank=True, default="")
     telefono_privato = models.CharField(max_length=30, blank=True, default="")
@@ -1309,6 +1316,18 @@ class DipendenteAnagraficaCivile(models.Model):
     def __str__(self) -> str:
         return f"Anagrafica civile [{self.legacy_anagrafica_id}]"
 
+    def save(self, *args, **kwargs):
+        # Livello e indirizzo seguono la voce dell'elenco; senza voce, si collega quella con
+        # livello e indirizzo uguali (solo abbinamento esatto: i dubbi restano da sistemare).
+        if kwargs.get("update_fields") is None:
+            try:
+                from .services.titoli_studio_catalogo import allinea
+
+                allinea(self)
+            except Exception:  # pragma: no cover - tabella del catalogo non ancora migrata
+                pass
+        super().save(*args, **kwargs)
+
     @property
     def titolo_studio_completo(self) -> str:
         """Livello e indirizzo in una riga: «Diploma di scuola superiore (5 anni) · Perito meccanico»."""
@@ -1327,6 +1346,49 @@ class DipendenteAnagraficaCivile(models.Model):
     def numero_figli(self) -> int:
         """Quantità di figli a carico, derivata dai record registrati."""
         return self.figli.count()
+
+
+class TitoloStudio(models.Model):
+    """Voce dell'elenco unico dei titoli di studio: livello + indirizzo, senza doppioni.
+
+    Si sceglie per ogni persona (``DipendenteAnagraficaCivile.titolo_studio_voce``); i testi
+    liberi del passato si abbinano da Impostazioni › Titoli di studio (prova a secco, solo
+    abbinamenti esatti, i dubbi in una lista da sistemare a mano).
+    """
+    livello = models.CharField(max_length=20, choices=DipendenteAnagraficaCivile.TITOLO_CHOICES)
+    indirizzo = models.CharField(
+        max_length=150, blank=True, default="",
+        help_text="Vuoto = indirizzo non indicato (es. «Licenza media»).",
+    )
+    sinonimi = models.TextField(
+        blank=True, default="",
+        help_text="Altri modi di scriverlo, uno per riga: servono solo ad abbinare i testi del passato.",
+    )
+    attivo = models.BooleanField(default=True)
+    creato_il = models.DateTimeField(auto_now_add=True)
+    aggiornato_il = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Titolo di studio (elenco)"
+        verbose_name_plural = "Titoli di studio (elenco)"
+        constraints = [models.UniqueConstraint(fields=["livello", "indirizzo"], name="anag_titolostudio_unico")]
+
+    def __str__(self) -> str:
+        livello = self.get_livello_display()
+        return f"{self.indirizzo} — {livello}" if self.indirizzo else f"{livello} (indirizzo non indicato)"
+
+
+class TitoliStudioFoto(models.Model):
+    """Foto dei titoli prima di un abbinamento in blocco: si ripristina con un clic."""
+    creata_il = models.DateTimeField(auto_now_add=True)
+    creata_da = models.CharField(max_length=150, blank=True, default="")
+    descrizione = models.CharField(max_length=255, blank=True, default="")
+    # [{"id": civile_id, "voce": voce_id|None, "livello": "...", "dettaglio": "..."}]
+    righe = models.JSONField(default=list)
+    ripristinata_il = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-creata_il", "-id"]
 
 
 def _calcola_eta(data_nascita: date | None, riferimento: date | None = None) -> int | None:

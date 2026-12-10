@@ -145,7 +145,7 @@ IMPOSTAZIONI: dict[str, PagineImpostazioni] = {
             "anagrafica:impostazioni_acl_role_grants_save", "anagrafica:impostazioni_acl_user_override_save",
             "anagrafica:avviso_it_save", "anagrafica:workflow_campo_create",
             "anagrafica:workflow_campo_update", "anagrafica:workflow_campo_delete",
-            "anagrafica:retention",
+            "anagrafica:retention", "anagrafica:titoli_studio",
             "anagrafica:viste_elenco", "anagrafica:vista_elenco_nuova", "anagrafica:vista_elenco_modifica",
             "anagrafica:vista_elenco_azione", "anagrafica:vista_elenco_anteprima",
             # Altre pagine «Impostazioni» del modulo: Skill Matrix e permessi dei widget statistici.
