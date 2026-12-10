@@ -224,11 +224,10 @@ SEZIONI: list[dict] = [
 def render_guida_pdf(*, generato_da: str = "", generato_il: str = "") -> bytes:
     """PDF della guida con intestazione e piè di pagina del modulo MOD.130."""
     from reportlab.lib import colors
-    from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
     from reportlab.lib.units import mm
     from reportlab.platypus import (
-        KeepTogether, ListFlowable, ListItem, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle,
+        KeepTogether, ListFlowable, ListItem, Paragraph, Spacer, Table, TableStyle,
     )
 
     navy = colors.HexColor("#1f3a5f")
@@ -284,7 +283,7 @@ def render_guida_pdf(*, generato_da: str = "", generato_il: str = "") -> bytes:
 
     def _decor(canvas, doc):
         canvas.saveState()
-        w, h = A4
+        w, h = doc.pagesize
         canvas.setStrokeColor(navy)
         canvas.setLineWidth(0.6)
         canvas.line(18 * mm, h - 12 * mm, w - 18 * mm, h - 12 * mm)
@@ -299,9 +298,10 @@ def render_guida_pdf(*, generato_da: str = "", generato_il: str = "") -> bytes:
         canvas.restoreState()
 
     buf = BytesIO()
-    doc = SimpleDocTemplate(
-        buf, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=18 * mm, bottomMargin=17 * mm,
-        title=f"{DOC_NOME} - Guida d'uso", author="NOVICROM HUB", subject="Guida d'uso del Registro Timbri",
-    )
+    from core.pdf import make_document
+
+    doc = make_document(buf, title=f"{DOC_NOME} - Guida d'uso", landscape="auto", left_margin=18 * mm,
+                        right_margin=18 * mm, top_margin=18 * mm, bottom_margin=17 * mm)
+    doc.subject = "Guida d'uso del Registro Timbri"
     doc.build(story, onFirstPage=_decor, onLaterPages=_decor)
     return buf.getvalue()

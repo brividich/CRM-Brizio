@@ -154,7 +154,7 @@ def _export(request, filtri, qs, formato: str):
     if formato == "pdf":
         from security.services.soc_pdf import _Doc
 
-        d = _Doc("Registro accessi · Consulta", f"Scaricato il {adesso:%d/%m/%Y %H:%M} da {_utente(request)}", landscape=True)
+        d = _Doc("Registro accessi · Consulta", f"Scaricato il {adesso:%d/%m/%Y %H:%M} da {_utente(request)}", landscape="auto")
         d.facts([("Filtri", testo_filtri)], columns=1)
         d.table(consulta.COLONNE_EXPORT[:8], [r[:8] for r in righe], widths=[1.6, 3.6, 1, 1.6, 1.4, 1.3, 1.6, 1.3],
                 empty="Nessun evento con questi filtri.")

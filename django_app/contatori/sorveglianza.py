@@ -1683,7 +1683,7 @@ def rapporto_pdf(mese: str = "scorso") -> tuple[str, bytes]:
     st = build_styles(theme)
     P = Paragraph
     buf = BytesIO()
-    doc = make_document(buf, title=f"{titolo} - {sottotitolo}", landscape=True)
+    doc = make_document(buf, title=f"{titolo} - {sottotitolo}", landscape="auto")
     ore = lambda m: "—" if m is None else (f"{m} min" if m < 60 else f"{m // 60} h {m % 60} min")  # noqa: E731
     story = [P(titolo, st["title"]),
              P(f"{sottotitolo.capitalize()} · {len(dati['righe'])} asset · {dati['cadute']} cadute · disponibilità media "

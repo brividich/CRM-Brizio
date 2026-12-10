@@ -30,7 +30,7 @@ def _intestazione(cfg) -> str:
 
 
 def _costruisci(titolo: str, sottotitolo: str, cfg, storia) -> bytes:
-    """PDF A4 orizzontale; due passaggi per scrivere «Pagina N di M»."""
+    """PDF A4 (verticale se le colonne ci stanno); due passaggi per scrivere «Pagina N di M»."""
     from reportlab.lib.units import mm
 
     from core.pdf import FOOTER_HEIGHT, PdfTheme, draw_canvas_footer, draw_canvas_header, make_document
@@ -41,7 +41,7 @@ def _costruisci(titolo: str, sottotitolo: str, cfg, storia) -> bytes:
 
     def _pdf(totale: int | None) -> tuple[bytes, int]:
         buf = BytesIO()
-        doc = make_document(buf, title=titolo, landscape=True, top_margin=36 * mm,
+        doc = make_document(buf, title=titolo, landscape="auto", top_margin=36 * mm,
                             left_margin=12 * mm, right_margin=12 * mm)
 
         def _pagina(canv, d):
