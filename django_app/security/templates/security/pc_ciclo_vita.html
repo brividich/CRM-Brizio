@@ -4,35 +4,118 @@
 {% block title %}Ciclo di vita dei dispositivi | Security Center AI{% endblock %}
 {% block page_marker %}Dispositivi{% endblock %}
 {% block page_title %}Ciclo di vita dei dispositivi{% endblock %}
-{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'security/pc-scheda.css' %}"><link rel="stylesheet" href="{% static 'security/ciclo-vita.css' %}?v=20261209">
-<script src="{% static 'security/ciclo-vita.js' %}" defer></script>{% endblock %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'security/pc-scheda.css' %}"><link rel="stylesheet" href="{% static 'security/ciclo-vita.css' %}?v=20261210">
+<script src="{% static 'security/ciclo-vita.js' %}?v=20261210" defer></script>{% endblock %}
 
 {% block soc_content %}
-<section class="sec-panel">
-  {# Regole grafiche comuni: in vista solo le sezioni con qualcosa da fare, le altre ripiegate. #}
-  <nav class="hub-kpi-riga cv-indice" aria-label="Sezioni con qualcosa da fare">
-    <a class="hub-kpi {% if riesame.scaduto %}hub-kpi--pericolo{% else %}hub-kpi--ok{% endif %}" href="#riesame" title="Riesame dell'inventario (ISO 27001 A.5.9)">
-      <span class="hub-kpi__n">{% if riesame.scaduto %}!{% else %}✓{% endif %}</span>
-      <span class="hub-kpi__l">Riesame<small>{% if riesame.scaduto %}da fare{% else %}entro il {{ riesame.entro|date:"d/m" }}{% endif %}</small></span>
-    </a>
-    {% for ancora, etichetta, numero in indice.aperte %}
-      <a class="hub-kpi hub-kpi--avviso{% if not numero %} is-zero{% endif %}" href="#{{ ancora }}"><span class="hub-kpi__n">{{ numero }}</span><span class="hub-kpi__l">{{ etichetta }}</span></a>
-    {% endfor %}
-  </nav>
-  {% if indice.in_regola %}
-  <details class="hub-nota cv-in-regola"><summary>In regola: {{ indice.in_regola|length }} sezion{{ indice.in_regola|length|pluralize:"e,i" }}</summary>
-    <div class="sec-chip-row">{% for ancora, etichetta, numero in indice.in_regola %}<a class="sec-chip is-empty" href="#{{ ancora }}">{{ etichetta }} <strong>0</strong></a>{% endfor %}</div>
-  </details>
-  {% endif %}
-  <form class="sec-filter-bar cv-registro" method="get" aria-label="Registro sostituzioni e dismissioni">
+<nav class="hub-kpi-riga cv-indice" aria-label="Ciclo di vita">
+  <a class="hub-kpi {% if riesame.scaduto %}hub-kpi--pericolo{% else %}hub-kpi--ok{% endif %}" href="#riesame" data-cv-vai title="Riesame dell'inventario (ISO 27001 A.5.9)">
+    <span class="hub-kpi__n">{% if riesame.scaduto %}!{% else %}✓{% endif %}</span>
+    <span class="hub-kpi__l">Riesame trimestrale<small>{% if riesame.scaduto %}da fare{% else %}entro il {{ riesame.entro|date:"d/m" }}{% endif %}</small></span>
+  </a>
+  <a class="hub-kpi hub-kpi--avviso{% if not cv_conti.da_fare %} is-zero{% endif %}" href="?#pc"><span class="hub-kpi__n">{{ cv_conti.da_fare }}</span><span class="hub-kpi__l">PC con qualcosa da fare</span></a>
+  <a class="hub-kpi hub-kpi--ok" href="?vista=tutti#pc"><span class="hub-kpi__n">{{ cv_conti.in_regola }}</span><span class="hub-kpi__l">PC in regola</span></a>
+  <a class="hub-kpi hub-kpi--pericolo{% if not restituzioni %} is-zero{% endif %}" href="#restituzioni" data-cv-vai><span class="hub-kpi__n">{{ restituzioni|length }}</span><span class="hub-kpi__l">Restituzioni da fare</span></a>
+</nav>
+{% include "security/_cv_checklist.html" %}
+{% if can_manage %}
+  <dialog id="cv-rest-dialog" class="pcs pcs-dialog pcs-sd" aria-labelledby="cv-rest-dialog-t">
+    <form method="post">{% csrf_token %}<input type="hidden" name="azione" value="restituzione"><input type="hidden" name="asset_id" value="">
+      <div class="pcs-dialog-head pcs-sd-head">
+        <div><span class="pcs-sd-kicker">Riconsegna di un dispositivo · ISO 27001 A.5.11</span>
+          <h2 id="cv-rest-dialog-t"><span class="pcs-mono" data-cv-testo="cosa"></span></h2>
+          <span class="pcs-sd-swap"><span data-cv-testo="persona"></span> · cessato il <span data-cv-testo="cessato"></span></span></div>
+        <button type="button" class="pcs-dialog-x" data-pcs-dialog-chiudi aria-label="Chiudi">✕</button></div>
+      <div class="pcs-dialog-body pcs-sd-body">
+        <section class="pcs-sd-step"><h3><em>1</em>Riconsegna</h3>
+          <div class="pcs-sd-row">
+            <label class="pcs-sd-campo"><span>Riconsegnato il</span><input type="date" name="data" max="{{ oggi|date:'Y-m-d' }}" value="{{ oggi|date:'Y-m-d' }}" required></label>
+            <label class="pcs-sd-campo"><span>Ricevuto da</span><input type="text" name="ricevuto_da" maxlength="150" value="{{ request.user.get_full_name|default:request.user.get_username }}" required></label>
+          </div>
+          <label class="pcs-sd-campo"><span>Stato e accessori riconsegnati</span><input type="text" name="condizioni" maxlength="500" placeholder="es. integro, con alimentatore e borsa"></label>
+        </section>
+        <section class="pcs-sd-step"><h3><em>2</em>Poi il dispositivo va</h3>
+          <div class="pcs-sd-choices" role="radiogroup" aria-label="Dove va">
+            {% for k, v in poi_restituzione %}<div class="pcs-choice"><label><input type="radio" name="poi" value="{{ k }}"{% if forloop.first %} checked{% endif %}><span><b>{{ v|cut:": in CED in attesa di cancellazione dei dati"|cut:" previa reinizializzazione" }}</b><small>{% if k == "magazzino" %}Senza assegnatario, pronto da riassegnare dopo la reinstallazione{% elif k == "riuso" %}Si apre la dismissione «da riassegnare previa reinizializzazione»{% else %}Si apre la dismissione: cancellazione dei dati, poi riuso o RAEE{% endif %}</small></span></label></div>{% endfor %}
+          </div>
+        </section>
+        <p class="pcs-note">L'asset resta senza assegnatario. Dalle «Ultime riconsegne» si scarica il verbale PDF da far firmare a chi riconsegna e a chi riceve.</p>
+      </div>
+      <div class="pcs-dialog-foot pcs-sd-foot">
+        <button type="button" class="pcs-btn pcs-btn-ghost" data-pcs-dialog-chiudi>Annulla</button>
+        <button type="submit" class="pcs-btn pcs-btn-primary">Registra la riconsegna</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="cv-cons-dialog" class="pcs pcs-dialog pcs-sd" aria-labelledby="cv-cons-dialog-t">
+    <form method="post">{% csrf_token %}<input type="hidden" name="azione" value="consegna">
+      <div class="pcs-dialog-head pcs-sd-head">
+        <div><span class="pcs-sd-kicker">Consegna di un dispositivo · ISO 27001 A.5.10</span>
+          <h2 id="cv-cons-dialog-t"><span class="pcs-mono" data-cv-testo="cosa"></span></h2></div>
+        <button type="button" class="pcs-dialog-x" data-pcs-dialog-chiudi aria-label="Chiudi">✕</button></div>
+      <div class="pcs-dialog-body pcs-sd-body">
+        <section class="pcs-sd-step"><h3><em>1</em>Cosa e a chi</h3>
+          <label class="pcs-sd-campo"><span>Dispositivo</span><select name="asset_id" required><option value="">Scegli…</option>{% for a in asset_consegnabili %}<option value="{{ a.pk }}">#{{ a.asset_tag }} {{ a.name }}</option>{% endfor %}</select></label>
+          <label class="pcs-sd-campo"><span>Consegnato a</span><select name="persona_id" required><option value="">Scegli la persona…</option>{% for pid, nome in persone %}<option value="{{ pid }}">{{ nome }}</option>{% endfor %}</select></label>
+        </section>
+        <section class="pcs-sd-step"><h3><em>2</em>Consegna</h3>
+          <div class="pcs-sd-row">
+            <label class="pcs-sd-campo"><span>Consegnato il</span><input type="date" name="data" max="{{ oggi|date:'Y-m-d' }}" value="{{ oggi|date:'Y-m-d' }}" required></label>
+            <label class="pcs-sd-campo"><span>Consegnato da</span><input type="text" name="consegnato_da" maxlength="150" value="{{ request.user.get_full_name|default:request.user.get_username }}" required></label>
+          </div>
+          <label class="pcs-sd-campo"><span>Stato e accessori consegnati</span><input type="text" name="accessori" class="cv-largo" maxlength="500" placeholder="es. nuovo, con alimentatore, borsa e mouse"></label>
+        </section>
+        <section class="pcs-sd-step"><h3><em>3</em>Presa visione</h3>
+          <label class="cv-spunta"><input type="checkbox" name="presa_visione" value="1" required><span>La persona ha letto e accettato il <strong>{{ regolamento }}</strong> e firma il verbale con gli impegni d'uso.</span></label>
+        </section>
+        <p class="pcs-note">L'asset passa «in uso» con questa persona come assegnatario. Dalle «Ultime consegne» si scarica il verbale PDF da firmare.</p>
+      </div>
+      <div class="pcs-dialog-foot pcs-sd-foot">
+        <button type="button" class="pcs-btn pcs-btn-ghost" data-pcs-dialog-chiudi>Annulla</button>
+        <button type="submit" class="pcs-btn pcs-btn-primary">Registra la consegna</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="cv-perso-dialog" class="pcs pcs-dialog pcs-sd" aria-labelledby="cv-perso-dialog-t">
+    <form method="post">{% csrf_token %}<input type="hidden" name="azione" value="perso">
+      <div class="pcs-dialog-head pcs-sd-head">
+        <div><span class="pcs-sd-kicker">ISO 27001 A.8.1 · A.5.24-26</span><h2 id="cv-perso-dialog-t">Dispositivo smarrito o rubato</h2></div>
+        <button type="button" class="pcs-dialog-x" data-pcs-dialog-chiudi aria-label="Chiudi">✕</button></div>
+      <div class="pcs-dialog-body pcs-sd-body">
+        <section class="pcs-sd-step"><h3><em>1</em>Quale dispositivo</h3>
+          <label class="pcs-sd-campo"><span>Asset</span><select name="asset_id" required><option value="">scegli…</option>{% for a in asset_in_uso %}<option value="{{ a.pk }}">#{{ a.asset_tag }} {{ a.name }}</option>{% endfor %}</select></label>
+        </section>
+        <section class="pcs-sd-step"><h3><em>2</em>Cosa è successo</h3>
+          <div class="pcs-sd-choices" role="radiogroup" aria-label="Cosa è successo">
+            <div class="pcs-choice"><label><input type="radio" name="tipo" value="smarrito" checked><span><b>Smarrito</b><small>Perso, non si sa dove sia</small></span></label></div>
+            <div class="pcs-choice"><label><input type="radio" name="tipo" value="rubato"><span><b>Rubato</b><small>Furto: allega la denuncia all'incidente</small></span></label></div>
+          </div>
+          <div class="pcs-sd-row">
+            <label class="pcs-sd-campo"><span>Quando</span><input type="date" name="data" max="{{ oggi|date:'Y-m-d' }}" value="{{ oggi|date:'Y-m-d' }}" required></label>
+            <label class="pcs-sd-campo"><span>Dove</span><input type="text" name="dove" maxlength="255" placeholder="es. in treno, auto aziendale"></label>
+          </div>
+          <label class="pcs-sd-campo"><span>Note</span><input type="text" name="note" maxlength="500" placeholder="denuncia, testimoni, ultimo uso…"></label>
+        </section>
+        <p class="pcs-note">Si apre un incidente del SOC; se il disco non risulta cifrato nasce con gravità alta, da valutare come violazione di dati personali (GDPR art. 33, 72 ore).</p>
+      </div>
+      <div class="pcs-dialog-foot pcs-sd-foot">
+        <button type="button" class="pcs-btn pcs-btn-ghost" data-pcs-dialog-chiudi>Annulla</button>
+        <button type="submit" class="pcs-btn pcs-btn-danger">Apri l'incidente</button>
+      </div>
+    </form>
+  </dialog>
+{% endif %}
+
+<details class="sec-panel cv-sezioni" id="sezioni" style="margin-top:12px">
+  <summary class="sec-section-head"><h2>Tutte le sezioni</h2><span class="sec-small sec-muted">riesame, pratiche aperte (restituzioni, consegne, smarriti, dismissioni) e i controlli con le azioni di gruppo · {{ indice.aperte|length }} con qualcosa da fare</span></summary>
+  <div class="sec-chip-row cv-sezioni__indice">{% for ancora, etichetta, numero in indice.aperte %}<a class="sec-chip" href="#{{ ancora }}" data-cv-vai>{{ etichetta }} <strong>{{ numero }}</strong></a>{% endfor %}{% for ancora, etichetta, numero in indice.in_regola %}<a class="sec-chip is-empty" href="#{{ ancora }}" data-cv-vai>{{ etichetta }} <strong>0</strong></a>{% endfor %}</div>
+  <form class="sec-filter-bar cv-registro" style="margin:8px 0" method="get" aria-label="Registro sostituzioni e dismissioni">
     <strong class="sec-small">Registro sostituzioni, dismissioni, restituzioni e perdite</strong>
     <label>Dal <input type="date" name="dal"></label>
     <label>Al <input type="date" name="al"></label>
     <button class="sec-button" type="submit" name="formato" value="xlsx">Excel</button>
     <button class="sec-button" type="submit" name="formato" value="pdf">PDF</button>
   </form>
-</section>
-
 <section class="sec-panel cv-riesame{% if riesame.scaduto %} is-scaduto{% endif %}" id="riesame" style="margin-top:12px">
   <div class="sec-section-head"><h2>Riesame dell'inventario</h2><span class="sec-small sec-muted">ISO 27001 A.5.9: ogni {{ riesame.ogni_giorni }} giorni chi è responsabile dei dispositivi guarda le anomalie di questa pagina, scrive cosa ha verificato e firma il verbale. Resta la fotografia dei numeri con l'impronta SHA-256.</span></div>
   <p class="cv-riesame-stato">{% if riesame.ultimo %}Ultimo riesame il <strong>{{ riesame.ultimo.eseguito_il|date:"d/m/Y" }}</strong> da {{ riesame.ultimo.eseguito_da }} · {% if riesame.scaduto %}<span class="sec-badge high">scaduto il {{ riesame.entro|date:"d/m/Y" }}</span>{% else %}prossimo entro il <strong>{{ riesame.entro|date:"d/m/Y" }}</strong> ({{ riesame.giorni }} giorni){% endif %}{% else %}<span class="sec-badge high">Mai fatto</span>{% endif %}</p>
@@ -66,34 +149,7 @@
   </tbody></table></div>
   {% else %}<p class="sec-empty">Nessun dispositivo assegnato a chi ha lasciato l'azienda.</p>{% endif %}
   {% if can_manage %}
-  <dialog id="cv-rest-dialog" class="pcs pcs-dialog pcs-sd" aria-labelledby="cv-rest-dialog-t">
-    <form method="post">{% csrf_token %}<input type="hidden" name="azione" value="restituzione"><input type="hidden" name="asset_id" value="">
-      <div class="pcs-dialog-head pcs-sd-head">
-        <div><span class="pcs-sd-kicker">Riconsegna di un dispositivo · ISO 27001 A.5.11</span>
-          <h2 id="cv-rest-dialog-t"><span class="pcs-mono" data-cv-testo="cosa"></span></h2>
-          <span class="pcs-sd-swap"><span data-cv-testo="persona"></span> · cessato il <span data-cv-testo="cessato"></span></span></div>
-        <button type="button" class="pcs-dialog-x" data-pcs-dialog-chiudi aria-label="Chiudi">✕</button></div>
-      <div class="pcs-dialog-body pcs-sd-body">
-        <section class="pcs-sd-step"><h3><em>1</em>Riconsegna</h3>
-          <div class="pcs-sd-row">
-            <label class="pcs-sd-campo"><span>Riconsegnato il</span><input type="date" name="data" max="{{ oggi|date:'Y-m-d' }}" value="{{ oggi|date:'Y-m-d' }}" required></label>
-            <label class="pcs-sd-campo"><span>Ricevuto da</span><input type="text" name="ricevuto_da" maxlength="150" value="{{ request.user.get_full_name|default:request.user.get_username }}" required></label>
-          </div>
-          <label class="pcs-sd-campo"><span>Stato e accessori riconsegnati</span><input type="text" name="condizioni" maxlength="500" placeholder="es. integro, con alimentatore e borsa"></label>
-        </section>
-        <section class="pcs-sd-step"><h3><em>2</em>Poi il dispositivo va</h3>
-          <div class="pcs-sd-choices" role="radiogroup" aria-label="Dove va">
-            {% for k, v in poi_restituzione %}<div class="pcs-choice"><label><input type="radio" name="poi" value="{{ k }}"{% if forloop.first %} checked{% endif %}><span><b>{{ v|cut:": in CED in attesa di cancellazione dei dati"|cut:" previa reinizializzazione" }}</b><small>{% if k == "magazzino" %}Senza assegnatario, pronto da riassegnare dopo la reinstallazione{% elif k == "riuso" %}Si apre la dismissione «da riassegnare previa reinizializzazione»{% else %}Si apre la dismissione: cancellazione dei dati, poi riuso o RAEE{% endif %}</small></span></label></div>{% endfor %}
-          </div>
-        </section>
-        <p class="pcs-note">L'asset resta senza assegnatario. Dalle «Ultime riconsegne» si scarica il verbale PDF da far firmare a chi riconsegna e a chi riceve.</p>
-      </div>
-      <div class="pcs-dialog-foot pcs-sd-foot">
-        <button type="button" class="pcs-btn pcs-btn-ghost" data-pcs-dialog-chiudi>Annulla</button>
-        <button type="submit" class="pcs-btn pcs-btn-primary">Registra la riconsegna</button>
-      </div>
-    </form>
-  </dialog>
+  
   {% endif %}
   {% if restituzioni_fatte %}
     <details style="margin-top:8px"><summary class="sec-small">Ultime {{ restituzioni_fatte|length }} riconsegne</summary>
@@ -115,35 +171,7 @@
   {% else %}<p class="sec-empty">Ogni PC assegnato ha il verbale di consegna.</p>{% endif %}
   {% if can_manage %}
   <button type="button" class="sec-button sec-small" style="margin-top:8px" data-cv-dialog="cv-cons-dialog" data-cv-cosa="Nuova consegna" data-cv-asset_id="" data-cv-persona_id="">Consegna un dispositivo</button>
-  <dialog id="cv-cons-dialog" class="pcs pcs-dialog pcs-sd" aria-labelledby="cv-cons-dialog-t">
-    <form method="post">{% csrf_token %}<input type="hidden" name="azione" value="consegna">
-      <div class="pcs-dialog-head pcs-sd-head">
-        <div><span class="pcs-sd-kicker">Consegna di un dispositivo · ISO 27001 A.5.10</span>
-          <h2 id="cv-cons-dialog-t"><span class="pcs-mono" data-cv-testo="cosa"></span></h2></div>
-        <button type="button" class="pcs-dialog-x" data-pcs-dialog-chiudi aria-label="Chiudi">✕</button></div>
-      <div class="pcs-dialog-body pcs-sd-body">
-        <section class="pcs-sd-step"><h3><em>1</em>Cosa e a chi</h3>
-          <label class="pcs-sd-campo"><span>Dispositivo</span><select name="asset_id" required><option value="">Scegli…</option>{% for a in asset_consegnabili %}<option value="{{ a.pk }}">#{{ a.asset_tag }} {{ a.name }}</option>{% endfor %}</select></label>
-          <label class="pcs-sd-campo"><span>Consegnato a</span><select name="persona_id" required><option value="">Scegli la persona…</option>{% for pid, nome in persone %}<option value="{{ pid }}">{{ nome }}</option>{% endfor %}</select></label>
-        </section>
-        <section class="pcs-sd-step"><h3><em>2</em>Consegna</h3>
-          <div class="pcs-sd-row">
-            <label class="pcs-sd-campo"><span>Consegnato il</span><input type="date" name="data" max="{{ oggi|date:'Y-m-d' }}" value="{{ oggi|date:'Y-m-d' }}" required></label>
-            <label class="pcs-sd-campo"><span>Consegnato da</span><input type="text" name="consegnato_da" maxlength="150" value="{{ request.user.get_full_name|default:request.user.get_username }}" required></label>
-          </div>
-          <label class="pcs-sd-campo"><span>Stato e accessori consegnati</span><input type="text" name="accessori" class="cv-largo" maxlength="500" placeholder="es. nuovo, con alimentatore, borsa e mouse"></label>
-        </section>
-        <section class="pcs-sd-step"><h3><em>3</em>Presa visione</h3>
-          <label class="cv-spunta"><input type="checkbox" name="presa_visione" value="1" required><span>La persona ha letto e accettato il <strong>{{ regolamento }}</strong> e firma il verbale con gli impegni d'uso.</span></label>
-        </section>
-        <p class="pcs-note">L'asset passa «in uso» con questa persona come assegnatario. Dalle «Ultime consegne» si scarica il verbale PDF da firmare.</p>
-      </div>
-      <div class="pcs-dialog-foot pcs-sd-foot">
-        <button type="button" class="pcs-btn pcs-btn-ghost" data-pcs-dialog-chiudi>Annulla</button>
-        <button type="submit" class="pcs-btn pcs-btn-primary">Registra la consegna</button>
-      </div>
-    </form>
-  </dialog>
+  
   {% endif %}
   <div class="cv-sotto" id="da-firmare"><strong>Verbali da firmare</strong><span class="sec-small sec-muted">Consegne valide senza la scansione del verbale firmato: stampa il PDF, fallo firmare e carica la scansione (PDF o foto, resta l'impronta SHA-256).</span></div>
   {% if verbali_da_firmare %}
@@ -192,34 +220,7 @@
   {% endfor %}
   {% if can_manage %}
   <button type="button" class="sec-button sec-small" style="margin-top:8px" data-cv-dialog="cv-perso-dialog">Segnala un dispositivo smarrito o rubato</button>
-  <dialog id="cv-perso-dialog" class="pcs pcs-dialog pcs-sd" aria-labelledby="cv-perso-dialog-t">
-    <form method="post">{% csrf_token %}<input type="hidden" name="azione" value="perso">
-      <div class="pcs-dialog-head pcs-sd-head">
-        <div><span class="pcs-sd-kicker">ISO 27001 A.8.1 · A.5.24-26</span><h2 id="cv-perso-dialog-t">Dispositivo smarrito o rubato</h2></div>
-        <button type="button" class="pcs-dialog-x" data-pcs-dialog-chiudi aria-label="Chiudi">✕</button></div>
-      <div class="pcs-dialog-body pcs-sd-body">
-        <section class="pcs-sd-step"><h3><em>1</em>Quale dispositivo</h3>
-          <label class="pcs-sd-campo"><span>Asset</span><select name="asset_id" required><option value="">scegli…</option>{% for a in asset_in_uso %}<option value="{{ a.pk }}">#{{ a.asset_tag }} {{ a.name }}</option>{% endfor %}</select></label>
-        </section>
-        <section class="pcs-sd-step"><h3><em>2</em>Cosa è successo</h3>
-          <div class="pcs-sd-choices" role="radiogroup" aria-label="Cosa è successo">
-            <div class="pcs-choice"><label><input type="radio" name="tipo" value="smarrito" checked><span><b>Smarrito</b><small>Perso, non si sa dove sia</small></span></label></div>
-            <div class="pcs-choice"><label><input type="radio" name="tipo" value="rubato"><span><b>Rubato</b><small>Furto: allega la denuncia all'incidente</small></span></label></div>
-          </div>
-          <div class="pcs-sd-row">
-            <label class="pcs-sd-campo"><span>Quando</span><input type="date" name="data" max="{{ oggi|date:'Y-m-d' }}" value="{{ oggi|date:'Y-m-d' }}" required></label>
-            <label class="pcs-sd-campo"><span>Dove</span><input type="text" name="dove" maxlength="255" placeholder="es. in treno, auto aziendale"></label>
-          </div>
-          <label class="pcs-sd-campo"><span>Note</span><input type="text" name="note" maxlength="500" placeholder="denuncia, testimoni, ultimo uso…"></label>
-        </section>
-        <p class="pcs-note">Si apre un incidente del SOC; se il disco non risulta cifrato nasce con gravità alta, da valutare come violazione di dati personali (GDPR art. 33, 72 ore).</p>
-      </div>
-      <div class="pcs-dialog-foot pcs-sd-foot">
-        <button type="button" class="pcs-btn pcs-btn-ghost" data-pcs-dialog-chiudi>Annulla</button>
-        <button type="submit" class="pcs-btn pcs-btn-danger">Apri l'incidente</button>
-      </div>
-    </form>
-  </dialog>
+  
   {% endif %}
   {% if persi_chiusi %}
     <details style="margin-top:8px"><summary class="sec-small">Ultime {{ persi_chiusi|length }} chiuse</summary>
@@ -455,4 +456,5 @@
   </tbody></table></div>
   {% else %}<p class="sec-empty">Tutti i PC in uso hanno data di acquisto e fine garanzia.</p>{% endif %}
 </section>
+</details>
 {% endblock %}

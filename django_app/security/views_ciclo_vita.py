@@ -468,6 +468,18 @@ def pc_ciclo_vita(request):
         "stati_apertura": [(DestinoPc.IN_ATTESA, "In CED in attesa di cancellazione"), (DestinoPc.RIUSO, "Da riassegnare previa reinizializzazione")],
     }
     contesto["indice"] = _indice_sezioni(contesto)
+    # Una riga per PC con la checklist (n.13-14, variante B): stessi elenchi delle sezioni, rimessi per dispositivo.
+    from .services import ciclo_vita_checklist as cvc
+
+    elenco = cvc.righe(contesto)
+    vista = request.GET.get("vista", "")
+    vista = vista if vista in dict(cvc.VISTE) else ""
+    cv_q = request.GET.get("q", "").strip()[:80]
+    n = cvc.conteggi(elenco)
+    contesto.update({
+        "cv_righe": cvc.filtra(elenco, vista, cv_q), "cv_vista": vista, "cv_q": cv_q, "cv_conti": n, "cv_colonne": cvc.COLONNE,
+        "cv_viste": [(v, e, n["da_fare"] if v == "" else n[v]) for v, e in cvc.VISTE],
+    })
     return render(request, "security/pc_ciclo_vita.html", contesto)
 
 

@@ -107,8 +107,11 @@ GUIDA = {
                     "seriale e assegnatario). La scelta proposta viene da dati certi quando ci sono: lo stesso dispositivo Intune che cambia seriale, "
                     "o l'ID del dispositivo in Entra (cambia solo reinstallando Windows) uguale a quello del PC vecchio o di un altro asset; "
                     "altrimenti è una stima (Intune registrato più di 14 giorni prima della macchina nuova).",
-                    "Dispositivi › Ciclo di vita: in cima solo le sezioni con qualcosa da fare (riquadri con il numero, il clic porta alla "
-                    "sezione) e il Riesame; le sezioni a zero sono ripiegate in «In regola: N sezioni».",
+                    "Dispositivi › Ciclo di vita: in cima il Riesame trimestrale, PC con qualcosa da fare, PC in regola e Restituzioni da fare; "
+                    "sotto una riga per PC con un pallino per Consegna, Dotazione, Intune, Visto, Garanzia e Uscita e il «Prossimo passo» "
+                    "(filtri Da fare, Tutti, In uscita, Fine vita). Il clic sulla riga apre a destra la checklist del PC, aggiornata dai dati, "
+                    "con «Vai alla sezione» e le azioni Scheda PC · Sostituisci, Restituzione, Smarrito o rubato, Dismetti. Le sezioni di "
+                    "prima, con le azioni di gruppo, il riesame e il registro, sono in fondo in «Tutte le sezioni».",
                     "Dispositivi › Ciclo di vita (ISO 27001): riesame dell'inventario ogni 92 giorni con esito scritto, impronta SHA-256 e "
                     "verbale PDF; restituzioni da fare (ex dipendenti con un PC assegnato o un dispositivo Intune attivo) con «Registra la "
                     "riconsegna» e verbale da firmare; smarriti o rubati (anche dal pulsante «Smarrito o rubato» della scheda PC) con incidente "
@@ -471,7 +474,7 @@ GUIDA = {
             "id": "iso27001",
             "titolo": "Conformità ISO 27001: controlli verificati dai dati e pacchetto mensile",
             "blocchi": [
-                ("p", "Menu del SOC › Conformità e report › «ISO 27001». Un riquadro per ogni controllo dell'Annex A che il SOC copre "
+                ("p", "Menu del SOC › Conformità e report › «ISO 27001». Una riga per ogni controllo dell'Annex A che il SOC copre, raggruppati per area, con esito, cosa risulta, cosa fare ed evidenze; i numeri in cima filtrano per esito e il clic sulla riga apre a destra il dettaglio "
                       "(5.7, 8.8, 8.7, 6.8, 5.24-5.28, 8.13, 5.30, 8.15, 8.16, 8.17, 9.1): cosa si aspetta l'audit, l'esito calcolato "
                       "dai dati del SOC, i numeri, cosa fare e i collegamenti alle pagine che fanno da evidenza. Un dato che manca "
                       "non vale mai come conforme."),
