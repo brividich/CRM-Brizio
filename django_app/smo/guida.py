@@ -30,7 +30,8 @@ SEZIONI: list[dict] = [
                 ("Da eseguire", "«Firma ed emetti» è la firma del redattore. L'esecutore scelto (o, se nessuno, chi "
                  "ricopre i ruoli della casella Esecutore) riceve la notifica nel portale e l'email."),
                 ("Da verificare", "l'esecutore scrive cosa ha fatto e, se la modifica riguarda il programma, la nuova "
-                 "revisione; «Firma: eseguita» avvisa il controllo qualità e il redattore."),
+                 "revisione (con più programmi, la tabella «Nuova revisione di ogni programma»: una per riga, tutte "
+                 "obbligatorie); «Firma: eseguita» avvisa il controllo qualità e il redattore."),
                 ("Chiusa", "il CQU sceglie «Conforme: chiudi» e firma. Con «Non conforme: respingi» (note obbligatorie) la "
                  "SMO torna «Da eseguire» con l'etichetta «Respinta dal CQU» e l'esecutore viene avvisato."),
                 ("Annullata", "«Annulla SMO» con il motivo; resta nell'elenco e non si riapre."),
@@ -92,6 +93,11 @@ SEZIONI: list[dict] = [
             ("p", "Tipologia modifica: spunta Attrezzatura / Utensili, Programma e/o Ciclo; compaiono i campi di ciascuna. "
                   "Programma richiede il nome del programma; l'origine «Nuovo P/N da programma esistente» richiede il "
                   "programma di origine; Ciclo richiede le fasi."),
+            ("p", "Stessa modifica su più programmi: sotto il programma, «＋ Aggiungi programma» apre la tabella «Altri "
+                  "programmi con la stessa modifica» (programma, revisione attuale, nasce da; × toglie la riga). Ogni riga "
+                  "vuole il nome del programma e lo stesso programma non si scrive due volte. Le firme restano una per la "
+                  "SMO; nel MOD.003 fino a 3 programmi stanno nella riga «Programma», oltre c'è «vedi allegato» e l'elenco a "
+                  "pagina 2. La ricerca, Ctrl+K, la scheda P/N e i suggerimenti trovano ogni programma."),
             ("p", "Scadenza vuota = proposta dalle Impostazioni (giorni per priorità normale o urgente) al momento "
                   "dell'emissione."),
             ("p", "Allegati (scheda utensili, foglio operativo, disegno, foto): dalla scheda, PDF/immagini/Office/TXT/CSV/ZIP "

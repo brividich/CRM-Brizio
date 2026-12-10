@@ -19,7 +19,8 @@ def per_nc(nc) -> dict:
 
 
 def per_pn(pn: str, limite: int = 200) -> list:
-    return list(SMO.objects.filter(pn=pn).select_related("redattore", "esecutore").order_by("-anno", "-progressivo")[:limite])
+    return list(SMO.objects.filter(pn=pn).select_related("redattore", "esecutore").prefetch_related("programmi")
+                .order_by("-anno", "-progressivo")[:limite])
 
 
 def conta_aperte_pn(pn: str) -> int:

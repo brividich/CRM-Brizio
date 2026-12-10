@@ -321,7 +321,7 @@ def _chunks_smo(crea: Callable[..., list[Any]]) -> list[Any]:
         return []
     chunks: list[Any] = []
     try:
-        schede = list(SchedaModifica.objects.select_related("redattore", "eseguita_da", "verificata_da")
+        schede = list(SchedaModifica.objects.select_related("redattore", "eseguita_da", "verificata_da").prefetch_related("programmi")
                       .order_by("-anno", "-progressivo")[:3000])
     except Exception:
         schede = []
@@ -331,7 +331,8 @@ def _chunks_smo(crea: Callable[..., list[Any]]) -> list[Any]:
             testa = "\n".join([titolo, f"Stato: {s.get_stato_display()} · Tipologia: {', '.join(s.tipologie) or '—'}",
                                f"{_ETICHETTA_LINK} {reverse('smo:dettaglio', args=[s.pk])}"])
             righe = [f"P/N {s.pn}" + (f" ({s.denominazione})" if s.denominazione else ""),
-                     f"Programma: {s.programma}" if s.programma else "",
+                     f"Programmi: {s.programmi_testo}" if len(s.elenco_programmi) > 1
+                     else (f"Programma: {s.programma}" if s.programma else ""),
                      f"Ciclo / fasi: {s.ciclo_fasi}" if s.ciclo_fasi else "",
                      f"Motivazione: {s.motivazione}", f"Descrizione: {s.descrizione}",
                      f"Metodo di controllo: {s.metodo_controllo}" if s.metodo_controllo else "",

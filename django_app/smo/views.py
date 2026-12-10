@@ -22,6 +22,7 @@ from core.paginazione import pagina_elenco
 
 from .simboli import SIMBOLI
 from . import guida as guida_mod
+from . import programmi
 from . import report as rep
 from . import services as sv
 from .forms import ImpostazioniForm, SmoForm
@@ -70,7 +71,7 @@ def _filtra(request):
     from . import persone
 
     g = request.GET
-    qs = SMO.objects.select_related("redattore", "esecutore", "eseguita_da", "verificata_da", "nc")
+    qs = SMO.objects.select_related("redattore", "esecutore", "eseguita_da", "verificata_da", "nc").prefetch_related("programmi")
     f = {k: (g.get(k) or "").strip() for k in ("q", "stato", "origine", "tipo", "priorita", "esecutore", "da", "a",
                                                 "scadute", "pn", "nc", "persona")}
     if not f["stato"]:
@@ -83,7 +84,7 @@ def _filtra(request):
         import re
 
         q = f["q"]
-        cond = (Q(numero__icontains=q) | Q(pn__icontains=q) | Q(denominazione__icontains=q) | Q(programma__icontains=q)
+        cond = (Q(numero__icontains=q) | Q(pn__icontains=q) | Q(denominazione__icontains=q) | programmi.q_programma(q)
                 | Q(descrizione__icontains=q) | Q(motivazione__icontains=q) | Q(op_titolo__icontains=q)
                 | Q(macchina__icontains=q) | persone.q_persona(q))
         m = re.fullmatch(r"(?i)an-?0*(\d+)", q)
@@ -362,7 +363,9 @@ def nuova(request):
             dati.update(nc=smo_tmp.nc, nc_azione=smo_tmp.nc_azione)
             try:
                 # La firma del redattore si mette nella scheda, con il timbro: qui si salva sempre come bozza.
-                smo = sv.crea(dati, request.user, emetti=False, request=request)
+                with transaction.atomic():
+                    smo = sv.crea(dati, request.user, emetti=False, request=request)
+                    programmi.salva_altri(smo, form.altri if smo.mod_programma else [])
             except sv.ErroreFlusso as e:
                 messages.error(request, str(e))
             else:
@@ -374,7 +377,7 @@ def nuova(request):
         form = SmoForm(initial=ini, esecutori=esecutori)
         nc, az = _campi_collegati(form)
     return render(request, "smo/form.html", _ctx(request, "nuova", form=form, nc_id=nc, azione_id=az, da_dove=da_dove,
-                                                 smo=None, esecutori=esecutori))
+                                                 smo=None, esecutori=esecutori, altri_programmi=form.altri))
 
 
 def _testo_ruoli(casella: str) -> str:
@@ -422,6 +425,10 @@ def modifica(request, pk: int):
                 righe = [f"{form.fields[c].label or c}: {_valore(prima.get(c))} → {_valore(form.cleaned_data.get(c))}"
                          for c in form.changed_data if c in form.fields]
                 smo = form.save()
+                altri_prima = [p.testo for p in programmi.altri(smo)]
+                if programmi.salva_altri(smo, form.altri if smo.mod_programma else []):
+                    altri_dopo = [p.testo for p in programmi.altri(smo)]
+                    righe.append(f"Altri programmi: {', '.join(altri_prima) or '—'} → {', '.join(altri_dopo) or '—'}")
                 att_dopo = smo.attrezzatura_id if smo.mod_attrezzatura else None
                 if smo.stato in (S.DA_ESEGUIRE, S.DA_VERIFICARE) and att_prima != att_dopo:
                     # Attrezzatura cambiata dopo l'emissione: la vecchia torna com'era, la nuova va «Da modificare».
@@ -436,8 +443,11 @@ def modifica(request, pk: int):
                 return _dopo_salvataggio(request, smo)
     else:
         form = SmoForm(instance=smo, esecutori=esecutori)
+        form.altri = [{"programma": p.programma, "revisione_prima": p.revisione_prima,
+                       "programma_origine": p.programma_origine} for p in programmi.altri(smo)]
     return render(request, "smo/form.html", _ctx(request, "modifica", form=form, smo=smo, nc_id=smo.nc_id or "",
-                                                 azione_id=smo.nc_azione_id or "", da_dove="", esecutori=esecutori))
+                                                 azione_id=smo.nc_azione_id or "", da_dove="", esecutori=esecutori,
+                                                 altri_programmi=form.altri))
 
 
 # ── Scheda ──────────────────────────────────────────────────────────────────
@@ -583,7 +593,8 @@ def _esegui_azione(request, smo):
             with transaction.atomic():
                 _firma(request, smo, firme.C.ESECUTORE)
                 sv.esegui(smo, request.user, esito=request.POST.get("esito", ""),
-                          revisione_dopo=request.POST.get("revisione_dopo", ""), request=request)
+                          revisione_dopo=request.POST.get("revisione_dopo", ""), request=request,
+                          revisioni={p.pk: request.POST.get(f"revisione_dopo_{p.pk}", "") for p in programmi.altri(smo)})
             messages.success(request, f"{smo.numero} firmata ed eseguita: passa al controllo qualità.")
         elif tipo == "verifica":
             conforme = request.POST.get("esito") == "CONFORME"

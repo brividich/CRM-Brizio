@@ -182,7 +182,7 @@ def riga_export(s: SMO) -> list:
     t = tempi(s)
     es = entro_scadenza(s)
     return [s.numero, s.get_stato_display(), s.get_priorita_display(), s.get_origine_display(), s.pn, s.esponente,
-            s.denominazione, s.op_titolo, s.macchina, ", ".join(s.tipologie), s.programma, s.revisione_prima,
+            s.denominazione, s.op_titolo, s.macchina, ", ".join(s.tipologie), s.programmi_testo if len(s.elenco_programmi) > 1 else s.programma, s.revisione_prima,
             s.revisione_dopo, s.motivazione, s.descrizione, s.nome_redattore, _dt(s.emessa_il),
             s.scadenza.strftime("%d/%m/%Y") if s.scadenza else "", s.nome_esecutore, _dt(s.eseguita_il),
             s.nome_verificata_da, _dt(s.verificata_il), s.n_respinte,
