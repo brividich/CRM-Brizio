@@ -581,6 +581,32 @@ GUIDA = {
             ],
         },
         {
+            "id": "conformita-quadro",
+            "titolo": "Qualifiche e abilitazioni: le tre fonti di una persona affiancate",
+            "blocchi": [
+                ("p", "Menu Competenze › Qualifiche e certificati › «Qualifiche e abilitazioni» (anche «Quadro completo» "
+                      "nel riquadro «Abilitazioni e qualifiche» della scheda dipendente). Una riga per persona in forza, "
+                      "nell'ambito del tuo ruolo, con tre colonne."),
+                ("ul", [
+                    "«Qualifiche possedute»: la registrazione più recente per tipo (patentini, nomine, abilitazioni), "
+                    "con stato e scadenza. Il nome apre la scheda della qualifica.",
+                    "«Processi MOD.128»: i processi qualificati a cui la persona è abilitata, con l'esito dei requisiti "
+                    "del processo, i ruoli e la scadenza. Non è una qualifica: è una certificazione di processo.",
+                    "«Requisiti di oggi»: le qualifiche che oggi chiedono alla persona il ruolo operativo, il Mansionario, "
+                    "i processi MOD.128 e la mansione di rischio, con chi le chiede e se ci sono («Manca», «Scaduta»…).",
+                    "Riquadri in alto (si cliccano e filtrano): «Persone», «Da sistemare» (richiesta mancante o scaduta), "
+                    "«In scadenza» (entro 90 giorni), «MOD.128 non in regola», «Non richieste oggi» con i motivi.",
+                    "Filtri «Reparto» e «Persona» (nome o cognome); «Esporta» scarica Excel o PDF con una riga per voce e la colonna «Fonte».",
+                    "«Non richiesta oggi» = scaduta o in scadenza ma nessuna regola la chiede. Il motivo è scritto sotto: "
+                    "«Persona cessata»; «Nessuna regola «Serve a»» (il tipo non è collegato a nessun ruolo, mansione, "
+                    "processo o mansione di rischio: se serve, collegalo da «Serve a» nella scheda della qualifica); "
+                    "«Ruolo lasciato» (con il ruolo chiuso e la data, o il processo non più attivo). Lo stesso motivo "
+                    "compare nello scadenzario (anche nell'export, colonna «Perché non richiesta»), nella scheda della "
+                    "qualifica e nella scheda dipendente.",
+                ]),
+            ],
+        },
+        {
             "id": "conformita-qualifiche",
             "titolo": "Conformità, libretto, qualifiche e onboarding: dal numero all'azione",
             "blocchi": [
@@ -840,7 +866,7 @@ GUIDA = {
                 ("ul", [
                     "«↻ Rinnova» (Scadenzario), «Rinnova» / «Registra la qualifica» (scheda della cella nella Matrice) e le voci non valide di «Per reparto» aprono il pannello a destra: Conseguita il, Scade il (calcolata dalla validità del catalogo, si può cambiare), Ente o docente, Numero, Livello, attestato (PDF o immagine) e Note. «Salva e resta qui» registra il rinnovo con lo storico della scheda persona e torna alla stessa pagina. Serve il permesso di modifica dell'anagrafica; senza, il link apre la scheda della persona.",
                     "Chi deve avere una qualifica: una sola regola per Matrice, Per reparto e scheda della qualifica: ruolo operativo, mansione del Mansionario, processo MOD.128 e mansione di rischio. La scheda della cella mostra «Richiesta da».",
-                    "Qualifica scaduta di un ruolo lasciato: conta tra «scadute» e «in scadenza» (home, cruscotto HR e Qualifiche, scadenzario, export, report di conformità, scheda e libretto) solo se oggi la persona la deve avere: ruolo operativo in essere che la richiede, mansione del Mansionario, processo MOD.128 o mansione di rischio. Le altre restano nello storico in grigio, «Non richiesta oggi», senza «Rinnova»; lo scadenzario le mostra con il filtro «Non richieste oggi (ruolo lasciato)». Perché un ruolo conti, collegalo alla qualifica dalla scheda della qualifica («Serve a») o dalla card del ruolo.",
+                    "Qualifica scaduta di un ruolo lasciato: conta tra «scadute» e «in scadenza» (home, cruscotto HR e Qualifiche, scadenzario, export, report di conformità, scheda e libretto) solo se oggi la persona la deve avere: ruolo operativo in essere che la richiede, mansione del Mansionario, processo MOD.128 o mansione di rischio. Le altre restano nello storico in grigio, «Non richiesta oggi», senza «Rinnova»; lo scadenzario le mostra con il filtro «Non richieste oggi (cessati, senza regola, ruolo lasciato)», con il motivo sotto ogni riga. Perché un ruolo conti, collegalo alla qualifica dalla scheda della qualifica («Serve a») o dalla card del ruolo.",
                     "Scadenzario qualifiche e certificati: oltre alle qualifiche, le certificazioni individuali dei processi MOD.128 («Apri il processo →») e le rivalutazioni della Skill Matrix MOD.187 («Rivaluta →», apre la cella). Filtri «Tutto · Qualifica · Certificazione MOD.128 · Rivalutazione MOD.187»; filtrando per categoria o tipo restano solo le qualifiche. Il CSV ha la colonna Fonte.",
                     "Sessione di rinnovo: nella pagina della sessione «Trascina qui gli attestati, anche tutti insieme» abbina ogni file alla persona dal cognome nel nome del file (a parità di cognome anche dal nome); quelli che non si abbinano si caricano con «Carica» sulla riga. Accanto al titolo: quante persone sono ancora senza attestato. Ogni attestato resta «da verificare» dall'HR come quelli della scheda persona.",
                 ]),

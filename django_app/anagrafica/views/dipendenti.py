@@ -2116,6 +2116,17 @@ def dipendente_detail(request, legacy_id: int):
     for q in qualifiche_dip:
         q.non_richiesta = bool(_serve_q and (q.is_scaduta or q.in_scadenza)
                                and not _serve_q(q.legacy_anagrafica_id, q.tipo_id))
+        q.motivo_nr = None
+    # Perché non è richiesta: persona cessata, tipo senza regola «Serve a» o ruolo lasciato.
+    _nr = {(q.legacy_anagrafica_id, q.tipo_id) for q in qualifiche_dip if q.non_richiesta}
+    if _nr:
+        try:
+            from ..services.qualifiche_quadro import motivo_non_richiesta
+            _motivi_nr = motivo_non_richiesta(_nr, oggi=oggi)
+            for q in qualifiche_dip:
+                q.motivo_nr = _motivi_nr.get((q.legacy_anagrafica_id, q.tipo_id))
+        except Exception:
+            logger.warning("Scheda dipendente: motivo «non richiesta» non calcolabile", exc_info=True)
     tipi_qualifica = list(TipoQualifica.objects.filter(is_active=True).order_by("categoria", "nome"))
     # Abilitazioni: perché servono quelle che ha e quali le mancano (stesso calcolo di «Il mio team»).
     abilitazioni_mancanti: list = []

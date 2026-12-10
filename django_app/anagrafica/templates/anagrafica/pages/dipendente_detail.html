@@ -1773,6 +1773,7 @@
   <div class="dp-card" id="qualifiche" data-tab="{% if posizione %}ruolo{% else %}formazione{% endif %}">
     <div class="dp-card-head">
       <div class="dp-card-title">📜 Abilitazioni e qualifiche</div>
+      <a class="dp-btn dp-btn-ghost dp-btn-sm" href="{% url 'anagrafica:qualifiche_quadro' %}?persona={{ legacy_id }}" title="Qualifiche, processi MOD.128 e requisiti di oggi affiancati, con il motivo delle «non richieste»">Quadro completo</a>
       {% if is_admin %}
         <a class="dp-btn dp-btn-ghost dp-btn-sm" href="{% url 'anagrafica:qualifiche_list' %}">Gestisci catalogo</a>
       {% endif %}
@@ -1811,7 +1812,7 @@
                 {% endif %}
                 {% if q.data_scadenza %}
                   {% if q.non_richiesta %}
-                    <span style="background:#f1f5f9;color:#475569;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;" title="Oggi nessun ruolo, mansione o processo la richiede: resta nello storico, senza allarme">{% if q.is_scaduta %}Scaduta{% else %}In scadenza{% endif %} · non richiesta oggi</span>
+                    <span style="background:#f1f5f9;color:#475569;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;" title="{% if q.motivo_nr %}{{ q.motivo_nr.spiegazione }}{% if q.motivo_nr.dettaglio %} {{ q.motivo_nr.dettaglio }}{% endif %}{% else %}Oggi nessun ruolo, mansione o processo la richiede: resta nello storico, senza allarme{% endif %}">{% if q.is_scaduta %}Scaduta{% else %}In scadenza{% endif %} · non richiesta oggi{% if q.motivo_nr %}: {{ q.motivo_nr.etichetta|lower }}{% endif %}</span>
                   {% elif q.is_scaduta %}
                     <span style="background:#fee2e2;color:#b91c1c;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;">🔴 Scaduta</span>
                   {% elif q.in_scadenza %}

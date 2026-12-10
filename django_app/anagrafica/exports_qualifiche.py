@@ -198,9 +198,20 @@ def _scadenzario_rows(request: HttpRequest, scope: str) -> list[dict]:
             "scadenza": _fmt_date(q.data_scadenza),
             "giorni": (q.data_scadenza - oggi).days if q.data_scadenza else "",
             "stato": stato_label,
+            "motivo_nr": "",
+            "_nr": (q.legacy_anagrafica_id, q.tipo_id) if _stato_code == "non_richiesta" else None,
             "evidenza": _si_no(bool(q.documento)),
             "verificata": _si_no(q.verificata),
         })
+    coppie = {r["_nr"] for r in rows if r["_nr"]}
+    if coppie:
+        from anagrafica.services.qualifiche_quadro import motivo_non_richiesta
+        from anagrafica.views.qualifiche import _testo_motivo
+
+        motivi = motivo_non_richiesta(coppie, oggi=oggi)
+        for r in rows:
+            if r["_nr"]:
+                r["motivo_nr"] = _testo_motivo(motivi.get(r["_nr"]))
     return rows
 
 
@@ -213,7 +224,7 @@ def _scadenzario_filters(request: HttpRequest) -> str:
         "30": "In scadenza ≤30gg",
         "60": "In scadenza ≤90gg",
         "valide": "Solo valide",
-        "non_richiesta": "Non richieste oggi (ruolo lasciato)",
+        "non_richiesta": "Non richieste oggi (cessati, senza regola, ruolo lasciato)",
         "tutte": "Tutte",
     }
     parts: list[str] = []
@@ -259,6 +270,7 @@ register(ExportSpec(
         ("Scadenza", "scadenza"),
         ("Giorni", "giorni"),
         ("Stato", "stato"),
+        ("Perché non richiesta", "motivo_nr"),
         ("Evidenza", "evidenza"),
         ("Verificata", "verificata"),
     ],
@@ -559,4 +571,61 @@ register(ExportSpec(
     dataset=_abilitazioni_rows,
     filters_label=_abilitazioni_filters,
     permission=acl_gate("/anagrafica/qualifiche/persone/"),
+))
+
+
+# ── Qualifiche e abilitazioni (quadro per persona) ───────────────────────────
+# Rispecchia `views.qualifiche_quadro`: una riga per persona e voce, con la fonte
+# (qualifica posseduta, processo MOD.128, requisito di oggi); stessi filtri e ambito.
+
+def _quadro_rows(request: HttpRequest, scope: str) -> list[dict]:
+    from anagrafica.views.qualifiche import _quadro_righe, _testo_motivo
+
+    righe, _conta, _reparti, _filtri = _quadro_righe(request, filtra=scope == "filtered")
+    out: list[dict] = []
+    for r in righe:
+        base = {"reparto": r["reparto"], "persona": r["nome"], "mansione": r["mansione"]}
+        for v in r["qualifiche"]:
+            out.append({**base, "fonte": "Qualifica posseduta", "voce": v["nome"], "stato": v["etichetta"],
+                        "scadenza": _fmt_date(v["scadenza"]), "note": _testo_motivo(v["motivo"])})
+        for a in r["processi"]:
+            out.append({**base, "fonte": "Processo MOD.128", "voce": a["nome"], "stato": a["stato"],
+                        "scadenza": _fmt_date(a["scadenza"]), "note": ", ".join(a["ruoli"])})
+        for q in r["requisiti"]:
+            out.append({**base, "fonte": "Requisito di oggi", "voce": q["nome"], "stato": q["etichetta"],
+                        "scadenza": _fmt_date(q["scadenza"]), "note": "Chiesta da: " + ", ".join(q["origini"])})
+    return out
+
+
+def _quadro_filters(request: HttpRequest) -> str:
+    from anagrafica.views.qualifiche import VEDI_QUADRO
+
+    parts: list[str] = []
+    if (request.GET.get("reparto") or "").strip():
+        parts.append(f"Reparto: {request.GET['reparto'].strip()}")
+    if (request.GET.get("q") or "").strip():
+        parts.append(f"Persona: {request.GET['q'].strip()}")
+    vedi = (request.GET.get("vedi") or "").strip()
+    if vedi in VEDI_QUADRO:
+        parts.append(f"Solo: {VEDI_QUADRO[vedi]}")
+    return " · ".join(parts)
+
+
+register(ExportSpec(
+    key="qualifiche_quadro",
+    title="Qualifiche e abilitazioni",
+    sheet_title="Quadro",
+    columns=[
+        ("Reparto", "reparto"),
+        ("Persona", "persona"),
+        ("Mansione", "mansione"),
+        ("Fonte", "fonte"),
+        ("Voce", "voce"),
+        ("Stato", "stato"),
+        ("Scadenza", "scadenza"),
+        ("Note", "note"),
+    ],
+    dataset=_quadro_rows,
+    filters_label=_quadro_filters,
+    permission=acl_gate("/anagrafica/qualifiche/quadro/"),
 ))
