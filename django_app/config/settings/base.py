@@ -387,6 +387,8 @@ HOME_BACHECA_CACHE_SECONDS = int(env("HOME_BACHECA_CACHE_SECONDS", "300") or "30
 ANAGRAFICA_CRUSCOTTO_CACHE_SECONDS = int(env("ANAGRAFICA_CRUSCOTTO_CACHE_SECONDS", "120") or "120")
 # Ricerca globale (Ctrl+K): secondi in memoria della decisione ACL per utente e modulo (0 = spenta).
 GLOBAL_SEARCH_ACL_CACHE_SECONDS = int(env("GLOBAL_SEARCH_ACL_CACHE_SECONDS", "120") or "120")
+# Binding rotta -> permesso riusati dal processo (si rileggono se cambia l'impronta, e comunque dopo N secondi).
+ACL_BINDINGS_CACHE_SECONDS = int(env("ACL_BINDINGS_CACHE_SECONDS", "60") or "60")
 # Ricerca «Cerca o vai a…»: fonti interrogate in parallelo (thread), attesa massima, risposta riusata
 # per la stessa domanda della stessa persona (0 = spento).
 GLOBAL_SEARCH_PARALLEL = env_bool("GLOBAL_SEARCH_PARALLEL", True)

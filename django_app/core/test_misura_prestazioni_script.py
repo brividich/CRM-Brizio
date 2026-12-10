@@ -73,6 +73,8 @@ class PuliziaTests(SimpleTestCase):
         self.assertEqual(mp.pulisci_percorso("/x/mario.rossi@example.com/"), "/x/*/")
         self.assertEqual(mp.pulisci_percorso("/approval-actions/AbCdEf0123456789xyzQWERTY/"), "/approval-actions/T/")
         self.assertNotIn("4f1c", mp.pulisci_percorso("/doc/4f1c2a3b-1111-2222-3333-444455556666/"))
+        self.assertEqual(mp.pulisci_percorso("check:backup_offsite"), "check:backup_offsite")
+        self.assertEqual(mp.pulisci_percorso("check:Mario Rossi"), "*")
 
     def test_traccia_senza_messaggio(self):
         traccia = (

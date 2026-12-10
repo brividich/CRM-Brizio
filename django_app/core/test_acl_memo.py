@@ -163,3 +163,45 @@ class MemoVersioniTests(TestCase):
                 for _ in range(5):
                     decidi(permission_code="assets.inesistente.view", legacy_user_id=1, legacy_role_id=None)
             self.assertFalse([q for q in ctx.captured_queries if "core_permissiondefinition" in q["sql"]])
+
+
+@override_settings(ACL_BINDINGS_CACHE_SECONDS=60)
+class BindingsDiProcessoTests(TestCase):
+    """Binding rotta -> permesso: la lista si rilegge solo se cambia l'impronta (misura prod 10/12/2026)."""
+
+    def setUp(self):
+        from core import acl_v2
+
+        acl_v2._BINDINGS_PROCESSO.update({"impronta": None, "letti_il": 0.0, "lista": None})
+        self.addCleanup(acl_v2._BINDINGS_PROCESSO.update, {"impronta": None, "letti_il": 0.0, "lista": None})
+        self.permesso = PermissionDefinition.objects.create(code="assets.prova_bind.view", label="x", module="assets")
+
+    def _lista(self):
+        from core.acl_v2 import _bindings_attivi
+
+        return _bindings_attivi()
+
+    def test_lista_riusata_e_riletta_quando_cambia(self):
+        from core.models import RoutePermissionBinding
+
+        b = RoutePermissionBinding.objects.create(route_name="assets:prova_bind", permission=self.permesso)
+        prima = self._lista()
+        with CaptureQueriesContext(connection) as ctx:
+            self.assertIs(self._lista(), prima)
+        self.assertFalse([q for q in ctx.captured_queries if "JOIN" in q["sql"]])  # solo l'impronta
+        b.priority = 5
+        b.save()
+        dopo = self._lista()
+        self.assertIsNot(dopo, prima)
+        self.assertEqual([x.priority for x in dopo if x.pk == b.pk], [5])
+        b.delete()
+        self.assertNotIn(b.pk, [x.pk for x in self._lista()])
+
+    def test_permesso_disattivato_rilegge(self):
+        from core.models import RoutePermissionBinding
+
+        RoutePermissionBinding.objects.create(route_name="assets:prova_bind", permission=self.permesso)
+        prima = self._lista()
+        self.permesso.is_active = False
+        self.permesso.save()
+        self.assertIsNot(self._lista(), prima)
