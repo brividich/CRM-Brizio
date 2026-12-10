@@ -166,3 +166,61 @@ class ConfrontoCorsoGemelloTests(_Base):
         self.assertEqual(r.esito, "completamento già nel corso gemello")
         self.assertEqual(r.gruppo, r.DA_SISTEMARE)
         self.assertIn("NC-RAGGR", r.nota)
+
+
+class DateDaCorreggereTests(_Base):
+    """«Integrità dati» → «Date da correggere»: prova a secco fedele, foto prima, ripristino."""
+
+    def setUp(self):
+        super().setUp()
+        self.s = self._annuale(OGGI - timedelta(days=400), OGGI - timedelta(days=35))
+        self._presenza(self.s, OGGI - timedelta(days=150))
+        self.r = TrainingEmployeeRecord.objects.create(corso=self.corso, sessione=self.s, legacy_anagrafica_id=PID,
+                                                       data_completamento=self.s.data_fine)
+
+    def test_elenco_prova_a_secco_esegui_e_ripristina(self):
+        from anagrafica.models_formazione import TrainingSnapshot
+        from anagrafica.services import formazione_foto as ff
+
+        righe = fi.record_date_da_correggere()
+        self.assertEqual([(x.pk, x.perche, x.data_proposta, x.blocco) for x in righe],
+                         [(self.r.pk, fi.MOTIVO_FINE_LUNGA, OGGI - timedelta(days=150), "")])
+        prova = fi.porta_alle_date_reali(righe, self.user, commit=False)
+        self.assertEqual(prova["da_correggere"], 1)
+        self.r.refresh_from_db()
+        self.assertEqual(self.r.data_completamento, self.s.data_fine)
+        self.assertFalse(TrainingSnapshot.objects.filter(tipo=fi.TIPO_FOTO_DATE).exists())
+
+        esito = fi.porta_alle_date_reali(fi.record_date_da_correggere(), self.user, commit=True)
+        self.assertEqual((esito["corretti"], esito["da_correggere"]), (1, prova["da_correggere"]))
+        self.r.refresh_from_db()
+        self.assertEqual(self.r.data_completamento, OGGI - timedelta(days=150))
+        self.assertIn("era la fine dell'edizione", self.r.note)
+        self.assertEqual(fi.record_date_da_correggere(), [])
+
+        ff.ripristina([esito["foto"]], user=self.user)
+        self.r.refresh_from_db()
+        self.assertEqual(self.r.data_completamento, self.s.data_fine)
+
+    def test_attestato_emesso_non_si_tocca(self):
+        TrainingEmployeeRecord.objects.filter(pk=self.r.pk).update(numero_protocollo="ATT-2026-0001")
+        esito = fi.porta_alle_date_reali(fi.record_date_da_correggere(), self.user, commit=True)
+        self.assertEqual(esito["corretti"], 0)
+        self.assertIn("attestato già emesso", esito["saltati"][0][1])
+
+    def test_pagina_prova_e_applica(self):
+        from django.urls import reverse
+
+        self.client.force_login(self.user)
+        url = reverse("anagrafica:formazione_integrita")
+        r = self.client.get(url)
+        self.assertContains(r, "Date da correggere")
+        self.client.post(url, {"azione": "futuri_prova", "record_id": [self.r.pk]})
+        self.r.refresh_from_db()
+        self.assertEqual(self.r.data_completamento, self.s.data_fine)
+        self.client.post(url, {"azione": "futuri_data", "record_id": [self.r.pk]})
+        self.r.refresh_from_db()
+        self.assertEqual(self.r.data_completamento, OGGI - timedelta(days=150))
+        from anagrafica.models_formazione import TrainingSnapshot
+        self.assertTrue(TrainingSnapshot.objects.filter(tipo=fi.TIPO_FOTO_DATE).exists())
+        self.assertContains(self.client.get(url), "Date all&#x27;ultima presenza")

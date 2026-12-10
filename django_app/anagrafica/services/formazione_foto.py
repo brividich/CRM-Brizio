@@ -145,7 +145,8 @@ def giri(tipo: str, limite: int = 30) -> list[dict]:
     """Le ultime correzioni in blocco di un tipo, raggruppate per lancio, con le loro foto."""
     from anagrafica.models_formazione import TrainingSnapshot
 
-    foto = list(TrainingSnapshot.objects.filter(tipo=tipo).defer("dati")
+    tipi = [tipo] if isinstance(tipo, str) else list(tipo)
+    foto = list(TrainingSnapshot.objects.filter(tipo__in=tipi).defer("dati")
                 .select_related("creato_da", "ripristinato_da").order_by("-pk")[:2000])
     gruppi: dict[str, dict] = {}
     for f in foto:
