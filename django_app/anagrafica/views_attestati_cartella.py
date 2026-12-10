@@ -93,9 +93,12 @@ def attestati_cartella(request):
         if L.objects.filter(stato__in=(L.IN_CODA, L.IN_LETTURA, L.IN_CARICAMENTO), cartella__iexact=cartella).exists():
             messages.error(request, "Questa cartella è già in lettura: attendi che finisca.")
             return redirect("anagrafica:formazione_attestati_cartella")
-        lotto = L.objects.create(cartella=cartella, creato_da=request.user)
+        # Rilettura: con «solo file nuovi o cambiati» si saltano i file già letti (stesso percorso, dimensione, data).
+        solo_nuovi = request.POST.get("solo_nuovi") == "1" and L.objects.filter(cartella__iexact=cartella).exists()
+        lotto = L.objects.create(cartella=cartella, creato_da=request.user, solo_nuovi=solo_nuovi)
         accodata = _accoda("run_attestati_cartella_lettura", lotto.pk)
-        _audit(request, "attestati_cartella_lettura", {"lotto_id": lotto.pk, "cartella": cartella, "accodata": accodata})
+        _audit(request, "attestati_cartella_lettura", {"lotto_id": lotto.pk, "cartella": cartella, "accodata": accodata,
+                                                       "solo_nuovi": solo_nuovi})
         if not accodata:
             messages.error(request, "Lettura non avviata: il servizio di elaborazione in background non risponde.")
         return redirect("anagrafica:formazione_attestati_cartella_lotto", lotto_id=lotto.pk)
@@ -207,7 +210,9 @@ def attestati_cartella_lotto(request, lotto_id: int):
     # Pronte per «Carica» ma da guardare: valutate prima dei controlli di oggi.
     n_ricontrolla = (lotto.righe.filter(esito__in=(R.CREA, R.COLLEGA), modificata_a_mano=False)
                      .filter(Q(tipo_dal_testo=True) | Q(pk__in=cartella_ids)).count())
+    sospette = svc.regole_sospette() if lotto.stato != L.IN_LETTURA else []
     return render(request, "anagrafica/pages/formazione_attestati_cartella_lotto.html", {
+        "regole_sospette": sospette,
         "n_altro_da_leggere": n_altro_da_leggere,
         "gruppi_persone": gruppi_persone,
         "n_file_persone": sum(g["n"] for g in gruppi_persone),
@@ -354,6 +359,22 @@ def _azione(request, lotto):
         rivisti = svc.rivaluta(lotto)
         _audit(request, "attestati_cartella_regole", {"lotto_id": lotto.pk, "regole": n, "righe": rivisti})
         messages.success(request, f"Corsi delle sottocartelle salvati: {rivisti} file rivalutati.")
+        return redirect(torna)
+
+    if azione == "correggi_regola":
+        regola = get_object_or_404(AttestatiCartellaRegola, pk=request.POST.get("regola") or 0, is_active=True)
+        corso = TrainingCourse.objects.filter(pk=request.POST.get("corso") or 0, is_active=True).first()
+        if corso is None:
+            messages.error(request, "Scegli un corso attivo.")
+            return redirect(torna)
+        prima = regola.corso_id
+        regola.corso, regola.aggiornato_da = corso, request.user
+        regola.save(update_fields=["corso", "aggiornato_da", "aggiornato_il"])
+        rivisti = svc.rivaluta(lotto)
+        _audit(request, "attestati_cartella_regola_corretta",
+               {"lotto_id": lotto.pk, "regola": regola.pk, "corso_prima": prima, "corso": corso.pk, "righe": rivisti})
+        messages.success(request, f"Regola «{regola.testo}» ora su «{corso.titolo}»: {rivisti} file rivalutati. "
+                                  "Gli attestati già caricati sul corso di prima si spostano da «Sposta nel corso della regola».")
         return redirect(torna)
 
     if azione == "modifica_riga":
