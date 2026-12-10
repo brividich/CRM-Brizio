@@ -336,6 +336,14 @@
         <li><strong>Scheda con account</strong>: vedi login, tipo (AD o locale) e stato. <strong>Scollega</strong> toglie solo il collegamento (chiede conferma): l'utente portale non viene cancellato.</li>
       </ul>
       <p>Ogni collegamento e scollegamento resta nel registro attività.</p>
+      <h3 id="account-accessi">Account e accessi: semaforo e cose da fare</h3>
+      <p>Riquadro <strong>Account e accessi</strong> nella stessa tab: accanto al titolo la fase della persona (<strong>In ingresso</strong>: pratica di ingresso aperta o assunta da non più di 30 giorni; <strong>In uscita</strong>: pratica di uscita aperta o cessazione futura; <strong>Cessato il …</strong>; <strong>In forza</strong>). Una riga per sistema con il pallino: Portale HUB (chi amministra l'anagrafica), Microsoft 365, Active Directory, VPN e Badge presenze (chi vede il Security Center).</p>
+      <ul>
+        <li><strong>Rosso</strong>: account ancora attivo dopo la cessazione, da disattivare.</li>
+        <li><strong>Giallo</strong>: da disattivare all'uscita; disabilitato ma la persona è in forza; senza MFA; fermo da più di 60 giorni; titolare da confermare nel Registro identità.</li>
+        <li><strong>Verde</strong>: attivo (con l'ultimo accesso), o chiuso dopo l'uscita. <strong>Grigio</strong>: nessun account o non più nel sistema (non è un errore: non tutti hanno tutti gli account).</li>
+      </ul>
+      <p>Sotto, <strong>Da fare all'ingresso</strong> (creare o collegare l'account del portale, MFA da registrare, Microsoft 365 o badge non abbinati, attività IT della pratica di ingresso) o <strong>Da fare all'uscita</strong> (ogni account da disattivare, attività IT della pratica di uscita); per chi è in forza <strong>Da controllare</strong> elenca solo le anomalie. Ogni voce apre la pagina dove si sistema. Il semaforo usa i dati già letti dal portale (SOC › Persone, Registro identità): non è un controllo in tempo reale.</p>
     </section>
 
     <section class="fmd-panel gpa-sec" id="amministrazione">

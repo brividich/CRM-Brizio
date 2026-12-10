@@ -1,0 +1,154 @@
+{% extends "core/base.html" %}
+
+{% block title %}Titoli di studio | Impostazioni anagrafica{% endblock %}
+
+{% block extra_head %}
+{% include "anagrafica/components/_hr_restyle.html" %}
+<style>
+.ts-sez{margin:16px 0 6px;font-size:13px;font-weight:800;color:var(--text-mid);}
+.ts-form-riga{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:6px 0;}
+.ts-form-riga label,.hub-finestra label{display:flex;flex-direction:column;gap:2px;font-size:11.5px;font-weight:600;color:var(--text-light);}
+.ts-form-riga select,.ts-form-riga input,.hub-finestra select,.hub-finestra input,.hub-finestra textarea,.ts-tab select{padding:5px 8px;border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text);font-size:12.5px;}
+.ts-tab select{max-width:340px;}
+.ts-spento{color:var(--text-light);}
+.ts-livello td{font-weight:800;color:var(--text-mid);background:var(--surface-alt,#f8fafc);}
+</style>
+{% endblock %}
+
+{% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
+
+{% block content %}
+<div class="fmd"><div class="fmd-wrap">
+
+<header class="hub-testata">
+  <div class="hub-testata__titolo">
+    <h1>Titoli di studio</h1>
+    <p class="hub-testata__sotto">Elenco unico da cui si sceglie il titolo di ogni persona, e abbinamento dei testi scritti finora.</p>
+  </div>
+  <div class="hub-testata__azioni">
+    <a class="hub-btn hub-btn--piatto" href="{% url 'anagrafica:impostazioni' %}">Impostazioni</a>
+    <a class="hub-btn hub-btn--piatto" href="{% url 'guida_modulo' 'anagrafica' %}#titoli-studio">? Guida</a>
+    <a class="hub-btn" href="?format=xlsx" title="Prova a secco in Excel: da sistemare, certi, riepilogo">Excel della prova</a>
+  </div>
+</header>
+
+<nav class="hub-kpi-riga">
+  <span class="hub-kpi hub-kpi--ok{% if not analisi.certi %} is-zero{% endif %}" title="Livello e indirizzo uguali a una voce dell'elenco: si collegano senza dubbi"><span class="hub-kpi__n">{{ analisi.certi|length }}</span><span class="hub-kpi__l">Da collegare, certi<small>stesso livello e indirizzo</small></span></span>
+  <a class="hub-kpi hub-kpi--avviso{% if not analisi.dubbi %} is-zero{% endif %}" href="#da-sistemare" title="Non si abbinano con certezza: scegli la voce a mano"><span class="hub-kpi__n">{{ analisi.dubbi|length }}</span><span class="hub-kpi__l">Da sistemare a mano<small>con una proposta</small></span></a>
+  <span class="hub-kpi hub-kpi--info"><span class="hub-kpi__n">{{ analisi.gia_abbinati }}</span><span class="hub-kpi__l">Già dall'elenco<small>persone collegate</small></span></span>
+  <span class="hub-kpi{% if not analisi.senza_titolo %} is-zero{% endif %}"><span class="hub-kpi__n">{{ analisi.senza_titolo }}</span><span class="hub-kpi__l">Senza titolo<small>schede civili vuote</small></span></span>
+  <a class="hub-kpi hub-kpi--info" href="#elenco"><span class="hub-kpi__n">{{ n_voci }}</span><span class="hub-kpi__l">Voci in elenco<small>attive e disattivate</small></span></a>
+</nav>
+
+<details class="hub-nota"><summary>Come funziona</summary>
+  <p>Ogni persona ha un titolo (il più alto), scelto da questo elenco nella scheda › «Modifica dati civili». Il livello (licenza media, qualifica, diploma, laurea…) e l'indirizzo seguono la voce: report ed elenchi restano quelli di prima.</p>
+  <p>Questa pagina è una prova a secco: aprirla non cambia niente. «Certi» sono i titoli con livello e indirizzo uguali a una voce (maiuscole, accenti e punteggiatura a parte, o un sinonimo della voce). Tutto il resto va in «Da sistemare a mano» con una proposta che non si applica da sola. Prima di ogni salvataggio in blocco si salva una foto, ripristinabile da «Foto».</p>
+</details>
+
+{% if analisi.certi %}
+<form method="post" class="ts-form-riga" data-hub-confirm="Collegare {{ analisi.certi|length }} titoli certi all'elenco? Prima si salva una foto, ripristinabile.">
+  {% csrf_token %}<input type="hidden" name="azione" value="abbina_certi">
+  <button class="hub-btn hub-btn--primario" type="submit">Collega i {{ analisi.certi|length }} certi</button>
+  <details class="hub-nota" style="flex:1"><summary>Vedi i {{ analisi.certi|length }} abbinamenti certi</summary>
+    <div class="hub-tabella-scorri"><table class="hub-tabella-densa"><thead><tr><th>Persona</th><th>Scritto oggi</th><th>Voce dell'elenco</th></tr></thead><tbody>
+    {% for r in analisi.certi %}<tr><td>{{ r.nome }}</td><td>{{ r.testo }}</td><td>{{ r.voce }}</td></tr>{% endfor %}
+    </tbody></table></div>
+  </details>
+</form>
+{% endif %}
+
+<h2 class="ts-sez" id="da-sistemare">Da sistemare a mano ({{ analisi.dubbi|length }})</h2>
+{% if analisi.dubbi %}
+<form method="post">
+  {% csrf_token %}<input type="hidden" name="azione" value="assegna">
+  <div class="hub-tabella-scorri">
+  <table class="hub-tabella-densa ts-tab">
+    <thead><tr><th>Persona</th><th>Scritto oggi</th><th>Perché</th><th>Voce dell'elenco</th></tr></thead>
+    <tbody>
+    {% for r in analisi.dubbi %}
+      <tr>
+        <td><a href="{% url 'anagrafica:dipendente_detail' r.civile.legacy_anagrafica_id %}">{{ r.nome }}</a></td>
+        <td>{{ r.testo }}</td>
+        <td class="ts-spento">{{ r.motivo }}</td>
+        <td><select name="voce_{{ r.civile.pk }}" aria-label="Voce per {{ r.nome }}">
+          <option value="">— scegli —</option>
+          {% if r.proposta %}<option value="{{ r.proposta.pk }}">Proposta: {{ r.proposta }}</option>{% endif %}
+          {% for etichetta, voci in gruppi_attivi %}<optgroup label="{{ etichetta }}">{% for v in voci %}<option value="{{ v.pk }}">{{ v.indirizzo|default:"Indirizzo non indicato" }}</option>{% endfor %}</optgroup>{% endfor %}
+        </select></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <div class="ts-form-riga"><button class="hub-btn hub-btn--primario" type="submit">Salva le scelte</button><span class="ts-spento">Si salvano solo le righe con una voce scelta; le altre restano qui.</span></div>
+</form>
+{% else %}<p class="ts-spento">Niente da sistemare.</p>{% endif %}
+
+<h2 class="ts-sez" id="elenco">Elenco dei titoli</h2>
+<form method="post" class="ts-form-riga">
+  {% csrf_token %}<input type="hidden" name="azione" value="nuova">
+  <label>Livello<select name="livello" required><option value="">— scegli —</option>{% for c, et in livelli %}<option value="{{ c }}">{{ et }}</option>{% endfor %}</select></label>
+  <label>Indirizzo<input name="indirizzo" maxlength="150" placeholder="Es. Perito chimico (vuoto = non indicato)"></label>
+  <button class="hub-btn" type="submit">+ Aggiungi voce</button>
+</form>
+<div class="hub-tabella-scorri">
+<table class="hub-tabella-densa">
+  <thead><tr><th>Voce</th><th class="hub-num">Persone</th><th>Sinonimi</th><th>Stato</th></tr></thead>
+  <tbody>
+  {% for etichetta, voci in gruppi %}
+    <tr class="ts-livello"><td colspan="4">{{ etichetta }}</td></tr>
+    {% for v in voci %}
+    <tr{% if not v.attivo %} class="ts-spento"{% endif %}>
+      <td>{{ v.indirizzo|default:"Indirizzo non indicato" }}
+        <div class="hub-azioni-sotto"><button type="button" data-hub-apri="ts-modifica" data-hub-compila="{{ v.compila }}">Modifica</button> <button type="button" data-hub-apri="ts-unisci" data-hub-compila="{{ v.compila }}">Unisci a…</button></div></td>
+      <td class="hub-num">{{ v.n_persone }}</td>
+      <td class="ts-spento">{{ v.sinonimi|linebreaksbr }}</td>
+      <td>{% if v.attivo %}Attiva{% else %}Disattivata{% endif %}</td>
+    </tr>
+    {% endfor %}
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+{% if foto %}
+<h2 class="ts-sez">Foto</h2>
+<table class="hub-tabella-densa">
+  <thead><tr><th>Quando</th><th>Chi</th><th>Cosa</th><th class="hub-num">Righe</th><th></th></tr></thead>
+  <tbody>
+  {% for f in foto %}
+    <tr><td>{{ f.creata_il|date:"d/m/Y H:i" }}</td><td>{{ f.creata_da }}</td><td>{{ f.descrizione }}</td><td class="hub-num">{{ f.righe|length }}</td>
+      <td>{% if f.ripristinata_il %}<span class="ts-spento">Ripristinata il {{ f.ripristinata_il|date:"d/m/Y H:i" }}</span>{% else %}
+        <form method="post" data-hub-confirm="Rimettere i titoli com'erano il {{ f.creata_il|date:'d/m/Y H:i' }}?">{% csrf_token %}<input type="hidden" name="azione" value="ripristina"><input type="hidden" name="foto" value="{{ f.pk }}"><button class="hub-btn hub-btn--piatto" type="submit">Ripristina</button></form>{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+<dialog id="ts-modifica" class="hub-finestra hub-finestra--stretta">
+  <form method="post">
+    {% csrf_token %}<input type="hidden" name="azione" value="modifica"><input type="hidden" name="voce">
+    <div class="hub-finestra__testa"><strong>Modifica <span data-hub-testo="nome"></span></strong><button type="button" data-hub-chiudi aria-label="Chiudi">×</button></div>
+    <div class="hub-finestra__corpo">
+      <label>Indirizzo<input name="indirizzo" maxlength="150"></label>
+      <label>Sinonimi (uno per riga: servono ad abbinare i testi del passato)<textarea name="sinonimi" rows="4"></textarea></label>
+      <label>Stato<select name="attivo"><option value="1">Attiva</option><option value="0">Disattivata (non si sceglie più)</option></select></label>
+    </div>
+    <div class="hub-finestra__piede"><button type="button" class="hub-btn hub-btn--piatto" data-hub-chiudi>Annulla</button><button class="hub-btn hub-btn--primario" type="submit">Salva</button></div>
+  </form>
+</dialog>
+
+<dialog id="ts-unisci" class="hub-finestra hub-finestra--stretta">
+  <form method="post">
+    {% csrf_token %}<input type="hidden" name="azione" value="unisci"><input type="hidden" name="voce">
+    <div class="hub-finestra__testa"><strong>Unisci <span data-hub-testo="nome"></span></strong><button type="button" data-hub-chiudi aria-label="Chiudi">×</button></div>
+    <div class="hub-finestra__corpo">
+      <p class="ts-spento">Le persone passano alla voce scelta; questa voce si disattiva e il suo nome diventa un sinonimo.</p>
+      <label>Voce che resta<select name="resta" required><option value="">— scegli —</option>{% for etichetta, voci in gruppi_attivi %}<optgroup label="{{ etichetta }}">{% for v in voci %}<option value="{{ v.pk }}">{{ v.indirizzo|default:"Indirizzo non indicato" }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+    </div>
+    <div class="hub-finestra__piede"><button type="button" class="hub-btn hub-btn--piatto" data-hub-chiudi>Annulla</button><button class="hub-btn hub-btn--primario" type="submit">Unisci</button></div>
+  </form>
+</dialog>
+
+</div></div>
+{% endblock %}

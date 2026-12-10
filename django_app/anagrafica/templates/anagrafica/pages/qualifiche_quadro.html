@@ -1,0 +1,106 @@
+{% extends "core/base.html" %}
+
+{% block title %}Qualifiche e abilitazioni | Anagrafica HR{% endblock %}
+
+{% block extra_head %}
+{% include "anagrafica/components/_hr_restyle.html" %}
+<style>
+.qq-filtri{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:6px 0 10px;}
+.qq-filtri label{display:flex;flex-direction:column;gap:2px;font-size:11.5px;font-weight:600;color:var(--text-light);}
+.qq-filtri select,.qq-filtri input{padding:5px 8px;border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text);font-size:12.5px;min-width:170px;}
+.qq-tab td{vertical-align:top;}
+.qq-tab th:nth-child(1){width:19%;}
+.qq-persona a{font-weight:700;color:var(--text);text-decoration:none;}
+.qq-persona small{display:block;color:var(--text-light);font-size:11px;}
+.qq-voce{display:flex;gap:6px;align-items:baseline;font-size:12px;line-height:1.35;padding:1px 0;}
+.qq-voce::before{content:"";flex:0 0 7px;height:7px;border-radius:50%;background:var(--border);transform:translateY(-1px);}
+.qq-voce--ok::before{background:var(--success);}
+.qq-voce--avviso::before{background:var(--warning);}
+.qq-voce--pericolo::before{background:var(--danger);}
+.qq-voce--spento{color:var(--text-light);}
+.qq-voce small{color:var(--text-light);font-size:11px;}
+.qq-voce--pericolo small{color:var(--danger);}
+.qq-voce a{color:inherit;}
+.qq-motivo{display:block;font-size:11px;color:var(--text-light);margin:0 0 2px 13px;}
+.qq-vuoto{color:var(--text-light);font-size:11.5px;}
+</style>
+{% endblock %}
+
+{% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
+
+{% block content %}
+{% include "anagrafica/components/_fm_icons.html" %}
+<div class="fmd"><div class="fmd-wrap">
+
+<header class="hub-testata">
+  <div class="hub-testata__titolo">
+    <h1>Qualifiche e abilitazioni</h1>
+    <p class="hub-testata__sotto">Per ogni persona: cosa ha, a quali processi MOD.128 è abilitata, cosa le chiedono oggi le regole.</p>
+  </div>
+  <div class="hub-testata__azioni">
+    <a class="hub-btn hub-btn--piatto" href="{% url 'guida_modulo' 'anagrafica' %}#conformita-quadro" title="Come funziona questa pagina">? Guida</a>
+    {% include "anagrafica/components/_export_menu.html" with export_key="qualifiche_quadro" %}
+  </div>
+</header>
+
+{% with r=filtri.reparto q=filtri.q %}
+<nav class="hub-kpi-riga">
+  <a class="hub-kpi hub-kpi--info{% if not filtri.vedi %} is-active{% endif %}" href="?reparto={{ r|urlencode }}&amp;q={{ q|urlencode }}"><span class="hub-kpi__n">{{ conta.persone }}</span><span class="hub-kpi__l">Persone<small>in forza, nel tuo ambito</small></span></a>
+  <a class="hub-kpi hub-kpi--pericolo{% if not conta.da_sistemare %} is-zero{% endif %}{% if filtri.vedi == 'da_sistemare' %} is-active{% endif %}" href="?vedi=da_sistemare&amp;reparto={{ r|urlencode }}&amp;q={{ q|urlencode }}" title="Persone con almeno una qualifica richiesta oggi che manca o è scaduta"><span class="hub-kpi__n">{{ conta.da_sistemare }}</span><span class="hub-kpi__l">Da sistemare<small>richiesta mancante o scaduta</small></span></a>
+  <a class="hub-kpi hub-kpi--avviso{% if not conta.in_scadenza %} is-zero{% endif %}{% if filtri.vedi == 'in_scadenza' %} is-active{% endif %}" href="?vedi=in_scadenza&amp;reparto={{ r|urlencode }}&amp;q={{ q|urlencode }}" title="Persone con una qualifica richiesta che scade nei prossimi 90 giorni"><span class="hub-kpi__n">{{ conta.in_scadenza }}</span><span class="hub-kpi__l">In scadenza<small>entro 90 giorni</small></span></a>
+  <a class="hub-kpi hub-kpi--pericolo{% if not conta.mod128 %} is-zero{% endif %}{% if filtri.vedi == 'mod128' %} is-active{% endif %}" href="?vedi=mod128&amp;reparto={{ r|urlencode }}&amp;q={{ q|urlencode }}" title="Persone abilitate a un processo MOD.128 con requisiti mancanti o incompleti"><span class="hub-kpi__n">{{ conta.mod128 }}</span><span class="hub-kpi__l">MOD.128 non in regola<small>requisiti del processo</small></span></a>
+  <a class="hub-kpi{% if not conta.non_richieste %} is-zero{% endif %}{% if filtri.vedi == 'non_richieste' %} is-active{% endif %}" href="?vedi=non_richieste&amp;reparto={{ r|urlencode }}&amp;q={{ q|urlencode }}" title="Qualifiche scadute o in scadenza che oggi nessuna regola chiede: {% for et, n in conta.motivi_lista %}{{ et }} {{ n }}{% if not forloop.last %}, {% endif %}{% endfor %}"><span class="hub-kpi__n">{{ conta.non_richieste }}</span><span class="hub-kpi__l">Non richieste oggi<small>{% for et, n in conta.motivi_lista %}{{ et|lower }} {{ n }}{% if not forloop.last %} · {% endif %}{% empty %}nessuna{% endfor %}</small></span></a>
+</nav>
+{% endwith %}
+
+<form method="get" class="qq-filtri">
+  {% if filtri.vedi %}<input type="hidden" name="vedi" value="{{ filtri.vedi }}">{% endif %}
+  <label>Reparto
+    <select name="reparto" onchange="this.form.submit()">
+      <option value="">Tutti i reparti</option>
+      {% for rep in reparti %}<option value="{{ rep }}"{% if rep|lower == filtri.reparto|lower %} selected{% endif %}>{{ rep }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Persona<input type="search" name="q" value="{{ filtri.q }}" placeholder="Nome o cognome"></label>
+  <button class="hub-btn" type="submit">Filtra</button>
+  {% if filtri.reparto or filtri.q or filtri.vedi or filtri.persona %}<a class="hub-btn hub-btn--piatto" href="{% url 'anagrafica:qualifiche_quadro' %}">Togli i filtri</a>{% endif %}
+</form>
+
+<details class="hub-nota"><summary>Cosa mostra questa pagina</summary>
+  <p><strong>Qualifiche</strong>: patentini, nomine e abilitazioni personali (catalogo Qualifiche), la registrazione più recente per tipo. <strong>Processi MOD.128</strong>: i processi qualificati a cui la persona è abilitata, con l'esito dei requisiti del processo; non sono qualifiche ma certificazioni di processo. <strong>Requisiti di oggi</strong>: le qualifiche che oggi chiedono alla persona il ruolo operativo, il Mansionario, i processi MOD.128 e la mansione di rischio («Serve a» nella scheda della qualifica).</p>
+  <p>«Non richiesta oggi» è una qualifica scaduta o in scadenza che nessuna regola chiede: resta nello storico senza allarme. Il motivo: <strong>persona cessata</strong>; <strong>nessuna regola «Serve a»</strong> (il tipo non è collegato a niente: se serve, collegalo dalla scheda della qualifica); <strong>ruolo lasciato</strong> (la regola c'è ma la persona non ha più quel ruolo, mansione o processo).</p>
+</details>
+
+<div class="hub-tabella-scorri">
+<table class="hub-tabella-densa qq-tab">
+  <thead><tr><th>Persona</th><th>Qualifiche possedute</th><th>Processi MOD.128</th><th>Requisiti di oggi</th></tr></thead>
+  <tbody>
+  {% for p in righe %}
+    <tr>
+      <td class="qq-persona"><a href="{% url 'anagrafica:dipendente_detail' p.id %}">{{ p.nome }}</a><small>{{ p.reparto }}{% if p.mansione %} · {{ p.mansione }}{% endif %}</small></td>
+      <td>
+        {% for v in p.qualifiche %}
+          <div class="qq-voce qq-voce--{{ v.tono }}"><span><a href="{% url 'anagrafica:tipo_qualifica_detail' v.tipo.pk %}">{{ v.nome }}</a> <small>{{ v.etichetta }}{% if v.scadenza %} · {{ v.scadenza|date:"d/m/Y" }}{% endif %}</small></span></div>
+          {% if v.motivo %}<span class="qq-motivo" title="{{ v.motivo.spiegazione }}">{{ v.motivo.etichetta }}{% if v.motivo.dettaglio %} · {{ v.motivo.dettaglio }}{% endif %}</span>{% endif %}
+        {% empty %}<span class="qq-vuoto">Nessuna</span>{% endfor %}
+      </td>
+      <td>
+        {% for a in p.processi %}
+          <div class="qq-voce qq-voce--{{ a.tono }}"><span><a href="{% url 'anagrafica:mpq_processo_detail' a.processo.pk %}">{{ a.nome }}</a> <small>{{ a.stato }}{% if a.ruoli %} · {{ a.ruoli|join:", " }}{% endif %}{% if a.scadenza %} · scade {{ a.scadenza|date:"d/m/Y" }}{% endif %}</small></span></div>
+        {% empty %}<span class="qq-vuoto">Nessuno</span>{% endfor %}
+      </td>
+      <td>
+        {% for q in p.requisiti %}
+          <div class="qq-voce qq-voce--{{ q.tono }}" title="Chiesta da: {{ q.origini|join:', ' }}"><span>{{ q.nome }} <small>{{ q.etichetta }}{% if q.scadenza %} · {{ q.scadenza|date:"d/m/Y" }}{% endif %} · {{ q.origini|join:", " }}</small></span></div>
+        {% empty %}<span class="qq-vuoto">Nessuna regola le chiede qualifiche</span>{% endfor %}
+      </td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="4" class="qq-vuoto">Nessuna persona con questi filtri.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+</div></div>
+{% endblock %}

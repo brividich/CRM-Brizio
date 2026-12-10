@@ -30,6 +30,7 @@ from . import views_organizzazione
 from . import views_richieste
 from . import views_mia_scheda
 from . import views_retention
+from . import views_titoli_studio
 from . import views_elearning
 from . import views_sessione_online
 from . import views_aula
@@ -315,6 +316,7 @@ urlpatterns = [
     path("qualifiche/nuovo", views.tipo_qualifica_create, name="tipo_qualifica_create"),
     # Abilitazioni: elenco per reparto (stampa) e «Serve a» della singola abilitazione
     path("qualifiche/persone/", views.abilitazioni_persone, name="abilitazioni_persone"),
+    path("qualifiche/quadro/", views.qualifiche_quadro, name="qualifiche_quadro"),
     path("qualifiche/rinnova/", views.qualifica_rinnova_pannello, name="qualifica_rinnova_pannello"),
     path("qualifiche/<int:tipo_id>/serve-a", views.tipo_qualifica_serve_a, name="tipo_qualifica_serve_a"),
     # Sessioni di rinnovo (rilascio/rinnovo collettivo "a sessioni")
@@ -924,6 +926,7 @@ urlpatterns = [
     path("amministrazione/import/<str:tipo>/<int:pk>/scarti.xlsx", views_admin_hub.import_scarti_export, name="import_scarti_export"),
     path("impostazioni/", views.impostazioni, name="impostazioni"),
     path("impostazioni/retention/", views_retention.retention, name="retention"),
+    path("impostazioni/titoli-studio/", views_titoli_studio.titoli_studio, name="titoli_studio"),
     path("impostazioni/rettifiche/", views_retention.rettifiche, name="rettifiche"),
     path("impostazioni/viste-elenco/", views_elenco.viste_elenco, name="viste_elenco"),
     path("impostazioni/viste-elenco/nuova/", views_elenco.vista_elenco_modifica, name="vista_elenco_nuova"),

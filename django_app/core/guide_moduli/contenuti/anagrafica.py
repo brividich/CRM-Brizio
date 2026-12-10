@@ -96,14 +96,15 @@ GUIDA = {
                       "Taglie. «Salva» registra tutte le schede insieme; «Annulla», ✕ o Esc chiudono senza salvare. "
                       "Nome e cognome si salvano in maiuscolo e passano sull'account portale, lo username anche. Ogni "
                       "correzione resta nel registro attività."),
-                ("p", "Titolo di studio: nell'Anagrafica civile («✏ Modifica») si sceglie il livello — Licenza media, "
-                      "Qualifica professionale (3 anni), Diploma di scuola superiore (5 anni), Laurea (tipo da precisare), "
-                      "Laurea triennale, Laurea magistrale / specialistica, Laurea magistrale a ciclo unico — e si scrive "
-                      "l'«Indirizzo di studio» (es. Perito meccanico, Liceo scientifico, Ingegneria meccanica; il campo "
-                      "propone i nomi del catalogo). Il titolo compare anche in «In sintesi» del Riepilogo, nella stampa "
-                      "della scheda, nell'elenco (colonne «Titolo di studio» e «Indirizzo di studio») e nel report "
-                      "«Titoli di studio del personale». «Laurea (tipo da precisare)» = il file d'origine non diceva se "
-                      "triennale o magistrale: va corretto a mano."),
+                ("p", "Titolo di studio: nell'Anagrafica civile («✏ Modifica») si sceglie dall'elenco unico dei titoli "
+                      "(campo «Titolo di studio», raggruppato per livello: Licenza media, Qualifica professionale (3 anni), "
+                      "Diploma di scuola superiore (5 anni), Laurea (tipo da precisare), Laurea triennale, Laurea "
+                      "magistrale / specialistica, Laurea magistrale a ciclo unico). Niente più testo libero: livello e "
+                      "indirizzo seguono la voce scelta, un titolo per persona (il più alto). Se la scheda aveva un testo "
+                      "che non è in elenco, il campo dice «oggi scritto: …, scegli la voce». Il titolo compare anche in "
+                      "«In sintesi» del Riepilogo, nella stampa della scheda, nell'elenco (colonne «Titolo di studio» e "
+                      "«Indirizzo di studio») e nel report «Titoli di studio del personale». L'elenco si gestisce da "
+                      "Impostazioni › «Titoli di studio»."),
                 ("p", "Reparto, area, mansione di rischio e ruolo si cambiano da «Spostamenti organizzativi»; un capo "
                       "diverso da quello dell'organigramma si indica da «Coerenza capi». La data di cessazione non si "
                       "scrive a mano: la registra «Avvia uscita dipendente…». Contratto e livello si cambiano dallo "
@@ -581,6 +582,32 @@ GUIDA = {
             ],
         },
         {
+            "id": "conformita-quadro",
+            "titolo": "Qualifiche e abilitazioni: le tre fonti di una persona affiancate",
+            "blocchi": [
+                ("p", "Menu Competenze › Qualifiche e certificati › «Qualifiche e abilitazioni» (anche «Quadro completo» "
+                      "nel riquadro «Abilitazioni e qualifiche» della scheda dipendente). Una riga per persona in forza, "
+                      "nell'ambito del tuo ruolo, con tre colonne."),
+                ("ul", [
+                    "«Qualifiche possedute»: la registrazione più recente per tipo (patentini, nomine, abilitazioni), "
+                    "con stato e scadenza. Il nome apre la scheda della qualifica.",
+                    "«Processi MOD.128»: i processi qualificati a cui la persona è abilitata, con l'esito dei requisiti "
+                    "del processo, i ruoli e la scadenza. Non è una qualifica: è una certificazione di processo.",
+                    "«Requisiti di oggi»: le qualifiche che oggi chiedono alla persona il ruolo operativo, il Mansionario, "
+                    "i processi MOD.128 e la mansione di rischio, con chi le chiede e se ci sono («Manca», «Scaduta»…).",
+                    "Riquadri in alto (si cliccano e filtrano): «Persone», «Da sistemare» (richiesta mancante o scaduta), "
+                    "«In scadenza» (entro 90 giorni), «MOD.128 non in regola», «Non richieste oggi» con i motivi.",
+                    "Filtri «Reparto» e «Persona» (nome o cognome); «Esporta» scarica Excel o PDF con una riga per voce e la colonna «Fonte».",
+                    "«Non richiesta oggi» = scaduta o in scadenza ma nessuna regola la chiede. Il motivo è scritto sotto: "
+                    "«Persona cessata»; «Nessuna regola «Serve a»» (il tipo non è collegato a nessun ruolo, mansione, "
+                    "processo o mansione di rischio: se serve, collegalo da «Serve a» nella scheda della qualifica); "
+                    "«Ruolo lasciato» (con il ruolo chiuso e la data, o il processo non più attivo). Lo stesso motivo "
+                    "compare nello scadenzario (anche nell'export, colonna «Perché non richiesta»), nella scheda della "
+                    "qualifica e nella scheda dipendente.",
+                ]),
+            ],
+        },
+        {
             "id": "conformita-qualifiche",
             "titolo": "Conformità, libretto, qualifiche e onboarding: dal numero all'azione",
             "blocchi": [
@@ -840,7 +867,7 @@ GUIDA = {
                 ("ul", [
                     "«↻ Rinnova» (Scadenzario), «Rinnova» / «Registra la qualifica» (scheda della cella nella Matrice) e le voci non valide di «Per reparto» aprono il pannello a destra: Conseguita il, Scade il (calcolata dalla validità del catalogo, si può cambiare), Ente o docente, Numero, Livello, attestato (PDF o immagine) e Note. «Salva e resta qui» registra il rinnovo con lo storico della scheda persona e torna alla stessa pagina. Serve il permesso di modifica dell'anagrafica; senza, il link apre la scheda della persona.",
                     "Chi deve avere una qualifica: una sola regola per Matrice, Per reparto e scheda della qualifica: ruolo operativo, mansione del Mansionario, processo MOD.128 e mansione di rischio. La scheda della cella mostra «Richiesta da».",
-                    "Qualifica scaduta di un ruolo lasciato: conta tra «scadute» e «in scadenza» (home, cruscotto HR e Qualifiche, scadenzario, export, report di conformità, scheda e libretto) solo se oggi la persona la deve avere: ruolo operativo in essere che la richiede, mansione del Mansionario, processo MOD.128 o mansione di rischio. Le altre restano nello storico in grigio, «Non richiesta oggi», senza «Rinnova»; lo scadenzario le mostra con il filtro «Non richieste oggi (ruolo lasciato)». Perché un ruolo conti, collegalo alla qualifica dalla scheda della qualifica («Serve a») o dalla card del ruolo.",
+                    "Qualifica scaduta di un ruolo lasciato: conta tra «scadute» e «in scadenza» (home, cruscotto HR e Qualifiche, scadenzario, export, report di conformità, scheda e libretto) solo se oggi la persona la deve avere: ruolo operativo in essere che la richiede, mansione del Mansionario, processo MOD.128 o mansione di rischio. Le altre restano nello storico in grigio, «Non richiesta oggi», senza «Rinnova»; lo scadenzario le mostra con il filtro «Non richieste oggi (cessati, senza regola, ruolo lasciato)», con il motivo sotto ogni riga. Perché un ruolo conti, collegalo alla qualifica dalla scheda della qualifica («Serve a») o dalla card del ruolo.",
                     "Scadenzario qualifiche e certificati: oltre alle qualifiche, le certificazioni individuali dei processi MOD.128 («Apri il processo →») e le rivalutazioni della Skill Matrix MOD.187 («Rivaluta →», apre la cella). Filtri «Tutto · Qualifica · Certificazione MOD.128 · Rivalutazione MOD.187»; filtrando per categoria o tipo restano solo le qualifiche. Il CSV ha la colonna Fonte.",
                     "Sessione di rinnovo: nella pagina della sessione «Trascina qui gli attestati, anche tutti insieme» abbina ogni file alla persona dal cognome nel nome del file (a parità di cognome anche dal nome); quelli che non si abbinano si caricano con «Carica» sulla riga. Accanto al titolo: quante persone sono ancora senza attestato. Ogni attestato resta «da verificare» dall'HR come quelli della scheda persona.",
                 ]),
@@ -992,6 +1019,30 @@ GUIDA = {
         },
     ],
     "admin": [
+        {
+            "id": "titoli-studio",
+            "titolo": "Titoli di studio: elenco unico e abbinamento dei testi di prima (amministrazione)",
+            "blocchi": [
+                ("p", "Impostazioni dell'anagrafica › «Titoli di studio» (solo amministratori). Aprire la pagina non "
+                      "cambia niente: è la prova a secco."),
+                ("ul", [
+                    "Riquadri: «Da collegare, certi» (livello e indirizzo uguali a una voce dell'elenco, a parte "
+                    "maiuscole, accenti, punteggiatura o un sinonimo della voce), «Da sistemare a mano», «Già "
+                    "dall'elenco», «Senza titolo», «Voci in elenco». «Excel della prova» scarica i tre fogli.",
+                    "«Collega i N certi»: collega solo i certi, dopo aver salvato una foto. «Foto» › «Ripristina» "
+                    "rimette voce, livello e indirizzo com'erano.",
+                    "«Da sistemare a mano»: una riga per persona con il testo di oggi, il perché (manca il livello, "
+                    "indirizzo scritto in un altro modo, indirizzo non in elenco) e un menu con la «Proposta» e tutte "
+                    "le voci. La proposta non si applica da sola: «Salva le scelte» salva solo le righe con una voce "
+                    "scelta (anche qui con la foto).",
+                    "Elenco: «+ Aggiungi voce» (livello + indirizzo; un doppione non si crea), «Modifica» (indirizzo, "
+                    "sinonimi, attiva/disattivata: chi ha la voce prende il nuovo nome), «Unisci a…» (le persone "
+                    "passano alla voce che resta, il doppione si disattiva e diventa un sinonimo).",
+                    "Un salvataggio della scheda o un import con livello e indirizzo uguali a una voce la collega da "
+                    "solo; tutto il resto resta in «Da sistemare a mano».",
+                ]),
+            ],
+        },
         {
             "id": "formazione-del-giorno",
             "titolo": "Formazione del giorno: chi ha fatto un corso ieri (amministrazione)",
@@ -2201,6 +2252,11 @@ GUIDA = {
                     "Il dipendente è la scheda HR (anagrafica). L'account è l'utente con cui si entra nel portale.",
                     "I due vanno collegati: senza collegamento la persona non vede i propri dati (ferie, DPI, formazione).",
                     "L'email di notifica in anagrafica è quella a cui arrivano le mail del portale: può essere diversa dall'email di accesso.",
+                    "Scheda › tab Anagrafica › «Account e accessi»: fase della persona (In ingresso, In uscita, Cessato, In forza), "
+                    "un pallino per sistema (Portale HUB, Microsoft 365, Active Directory, VPN, Badge presenze) e «Da fare "
+                    "all'ingresso» / «Da fare all'uscita». Rosso = attivo dopo la cessazione; giallo = da disattivare all'uscita, "
+                    "disabilitato con la persona in forza, senza MFA, fermo da più di 60 giorni o titolare da confermare; "
+                    "grigio = nessun account. I sistemi del SOC li vede solo chi vede il Security Center.",
                 ]),
             ],
         },
