@@ -1,11 +1,10 @@
 """Firma BRIZWARE (voce n. 112): piè di pagina, finestra «Informazioni», riga sotto il login.
 
-Il marchio delle pagine operative resta NOVICROM HUB (anche il favicon). Loghi BRIZWARE in
-``core/static/core/img/brizware/`` (forniti il 10/12/2026, testo già in tracciati):
+Il marchio delle pagine operative resta NOVICROM HUB (anche il favicon). Nei PDF BRIZWARE non compare.
+Loghi BRIZWARE in ``core/static/core/img/brizware/`` (forniti il 10/12/2026, testo già in tracciati):
 
 * ``brizware-orizzontale-colore.svg`` — tema chiaro;
-* ``brizware-orizzontale-negativo.svg`` — tema scuro;
-* ``brizware-orizzontale-nero-512px.png`` — piè di pagina dei PDF (``core/pdf.py``).
+* ``brizware-orizzontale-negativo.svg`` — tema scuro.
 
 Se un file manca si vede la scritta «BRIZWARE».
 """
