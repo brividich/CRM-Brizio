@@ -115,6 +115,14 @@ GUIDA = {
                       "forza (home e cruscotto), «Attivi» e organico per reparto dell'elenco, report Organico e "
                       "turnover, Assunzioni e cessazioni, Parità di genere, indici infortuni. L'elenco mostra il riquadro "
                       "«Fuori conteggio»; la scheda dice «Escluso» o «Conteggiato»."),
+                ("p", "«Non inviare mail del portale» (pannello «✏ Modifica», scheda «Mail», con un motivo) serve per "
+                      "chi ha chiesto di non ricevere comunicazioni via email: nessuna mail del portale, da qualunque "
+                      "modulo (assenze, formazione, DPI, avvisi…), parte verso i suoi indirizzi (email di notifica, "
+                      "email account, email aziendale, login dell'account). La scheda «Mail» elenca gli indirizzi "
+                      "interessati. Campanella e notifiche nel portale restano; parte solo il codice di accesso 2FA. "
+                      "Se la mail era anche per altri, gli altri la ricevono. Una casella usata come email di notifica "
+                      "anche da altre persone non viene fermata. Le mail fermate sono in Automazioni › «Mail inviate» "
+                      "con esito «Non inviata». Nella scheda la riga «Mail del portale» dice «Non inviate» o «Inviate»."),
                 ("p", "«Dati incompleti» (riquadro dell'elenco dipendenti, solo con permesso HR) conta le schede in "
                       "elenco senza titolo di studio o senza patente indicata; un clic, o il menu «Dati incompleti» "
                       "accanto a «Filtra», filtra l'elenco e l'export, e sotto ogni nome compare cosa manca. La patente "

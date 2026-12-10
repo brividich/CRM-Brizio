@@ -48,8 +48,8 @@ def _elenco(indirizzi: Iterable[str] | str | None) -> str:
 
 
 def _crea_riga(*, origine, destinatari, oggetto="", copia=None, sorgente="", record_id=None,
-               errore="", regola=None, run_log=None, regola_id=None, run_log_id=None):
-    """Crea la riga (savepoint); None se la scrittura fallisce."""
+               errore="", regola=None, run_log=None, regola_id=None, run_log_id=None, esito=""):
+    """Crea la riga (savepoint); None se la scrittura fallisce. ``esito`` vince su quello dedotto da ``errore``."""
     try:
         from .models import EmailInviata
 
@@ -61,7 +61,7 @@ def _crea_riga(*, origine, destinatari, oggetto="", copia=None, sorgente="", rec
                 destinatari=_elenco(destinatari),
                 copia=_elenco(copia),
                 oggetto=str(oggetto or "")[:255],
-                esito=EmailInviata.ESITO_ERRORE if errore else EmailInviata.ESITO_INVIATA,
+                esito=esito or (EmailInviata.ESITO_ERRORE if errore else EmailInviata.ESITO_INVIATA),
                 errore=str(errore or "")[:2000],
                 regola_id=getattr(regola, "pk", None) or regola_id,
                 run_log_id=getattr(run_log, "pk", None) or run_log_id,

@@ -7,6 +7,11 @@ già da sé (azioni delle regole, assenze, anomalie, ``send_hub_mail``) chiamano
 ``automazioni.mail_inviate.registra`` subito dopo l'invio: quella chiamata completa
 la riga appena scritta (stesso oggetto e destinatari) invece di crearne una seconda.
 
+Prima dell'invio ``core.mail_esclusioni.togli_esclusi`` toglie gli indirizzi delle
+persone che hanno chiesto di non ricevere mail: per loro resta una riga con esito
+«Non inviata». Se non resta nessun destinatario la mail non parte e ``send`` ritorna 1
+(gestita: chi chiama non la ritenta e non la segna come errore).
+
 Best-effort: un errore del registro viene solo loggato, l'invio non ne risente.
 Del messaggio si salvano destinatari, oggetto ed esito, mai il testo.
 """
@@ -80,6 +85,32 @@ def _scrivi(msg, *, errore: str = "") -> None:
         logger.warning("mail_registro: riga non scritta", exc_info=True)
 
 
+def _scrivi_esclusa(msg, tolti: list[str], *, pendente: bool) -> None:
+    """Riga «Non inviata» per gli indirizzi tolti; ``pendente``: la completa ``registra``."""
+    try:
+        from automazioni.mail_inviate import _crea_riga
+        from automazioni.mail_inviate import flusso_della_mail
+        from automazioni.models import EmailInviata
+
+        from .mail_esclusioni import MOTIVO_REGISTRO
+
+        oggetto = str(getattr(msg, "subject", "") or "")
+        flusso = flusso_della_mail(oggetto)
+        riga = _crea_riga(
+            origine=ORIGINE_MODULO, destinatari=tolti, oggetto=oggetto,
+            sorgente=flusso.get("code") or _modulo_chiamante(), errore=MOTIVO_REGISTRO,
+            esito=EmailInviata.ESITO_ESCLUSA,
+            regola_id=flusso.get("rule_id"), run_log_id=flusso.get("run_log_id"),
+        )
+        if riga is None or not pendente:
+            return
+        elenco = [p for p in (_pendenti.get() or []) if time.monotonic() - p[3] < _SCADENZA_SECONDI]
+        elenco.append((riga.pk, oggetto.strip()[:255], set(tolti), time.monotonic()))
+        _pendenti.set(elenco[-_MAX_PENDENTI:])
+    except Exception:
+        logger.warning("mail_registro: riga «Non inviata» non scritta", exc_info=True)
+
+
 def prendi_pendente(oggetto: str, destinatari) -> int | None:
     """PK della riga scritta dall'aggancio per la stessa mail (e la toglie dalle pendenti)."""
     elenco = _pendenti.get()
@@ -109,6 +140,13 @@ def installa() -> None:
     originale = EmailMessage.send
 
     def send(self, fail_silently=False):
+        from .mail_esclusioni import togli_esclusi
+
+        tolti = togli_esclusi(self)
+        if tolti:
+            _scrivi_esclusa(self, tolti, pendente=not self.recipients())
+            if not self.recipients():
+                return 1
         if not self.recipients():
             return originale(self, fail_silently=fail_silently)
         try:
