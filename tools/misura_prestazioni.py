@@ -90,6 +90,8 @@ def pulisci_sql(testo: str | None, limite: int = 700) -> str:
 def pulisci_percorso(url: str | None) -> str:
     """Percorso di una pagina senza parametri né identificativi: ``/anagrafica/dipendenti/N/``."""
     percorso = str(url or "").split("?", 1)[0].split("#", 1)[0]
+    if re.fullmatch(r"check:[a-z0-9_.:-]{1,80}", percorso):
+        return percorso                # controllo periodico del monitoraggio (nome del check, non un dato personale)
     if "://" in percorso:
         percorso = "/" + percorso.split("://", 1)[1].split("/", 1)[-1] if "/" in percorso.split("://", 1)[1] else "/"
     parti = []

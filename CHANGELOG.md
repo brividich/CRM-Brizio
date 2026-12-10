@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Velocità dalla misura di produzione del 10/12: proposte AI del SOC e permessi delle rotte
+- `security/services/ai_proposte.py` (`prove_e_impronta`, `contesto`): il giro «security_ai_proposte» (ogni 15 minuti) confronta prima l'impronta di prove e decisioni con l'ultima proposta e costruisce la scheda completa dell'alert (precedenti a 6 mesi, eventi scartati, fatti collegati) solo se è cambiata. In produzione quelle query erano le più costose della settimana (alert 31.476 esecuzioni × 213 ms, eventi 45.332 × 49 ms, ~10.000 s di database in 7 giorni); per alert invariato da 14 a 7 query.
+- `core/acl_v2.py` (`_bindings_attivi`), `config/settings/base.py` (`ACL_BINDINGS_CACHE_SECONDS`, 60 s; 0 in `config/settings/test.py`): i binding rotta → permesso (lista intera con il permesso, 16.669 letture × 144 ms in 7 giorni, una per ogni pagina GET) restano in memoria del processo finché non cambia l'impronta (conteggi e ultime modifiche di binding e permessi, due righe) e comunque per al più 60 s.
+- `tools/misura_prestazioni.py`: nel risultato resta il nome dei controlli periodici del monitoraggio (`check:<nome>`), prima nascosto.
+- Test: `security/tests/test_ai_proposte.py`, `core/test_acl_memo.py` (`BindingsDiProcessoTests`), `core/test_misura_prestazioni_script.py`.
+
 ### PDF in A4 verticale quando le colonne ci stanno (giro dedicato)
 - `core/pdf.py`: `landscape="auto"` senza `colonne` decide alla costruzione guardando le tabelle (`tabella_serve_orizzontale`); `adatta_larghezze` porta le tabelle dentro la pagina (stringe le larghezze fisse senza tagliare il testo semplice, allarga quelle a tutta larghezza se il documento passa in orizzontale); `doc.hub_problemi` per la prova di stampa.
 - Da orizzontale forzato a `"auto"`: `assets/services/part145_dossier.py`, `assets/services/reporting_exports.py`, `assets/services/rete_report.py`, `contatori/sorveglianza.py`, `registro_log/report.py`, `registro_log/reportistica.py`, `registro_log/views.py`, `rentri/stampe.py`, `rentri/views.py`, `report_conformita/exports.py`, `security/services/soc_pdf.py`. Da `SimpleDocTemplate` a `make_document`: `presenti/pdf.py`, `produzione/pdf_capacita.py`, `produzione/pdf_pezzo.py`, `timbri/guida.py` (intestazione su `doc.pagesize`), `automazioni/management/commands/genera_doc_automazioni.py`. `assets/views/machines.py`: report manutenzioni macchine in A4 verticale.
