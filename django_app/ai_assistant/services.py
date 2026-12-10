@@ -2407,7 +2407,9 @@ _INTENTO_PORTALE_RE = re.compile(
     r"\b(come (faccio|posso|si fa|devo)|dove (clicco|trovo il pulsante|si trova il pulsante)|"
     r"quale pulsante|che pulsante|nel portale|nell'hub|in questa pagina|"
     r"come (apro|creo|inserisco|registro|carico|aggiungo|richiedo|chiedo|compilo|vedo|modifico|"
-    r"esporto|stampo|scarico|approvo|chiudo|confermo|prenoto|assegno))\b",
+    r"esporto|stampo|scarico|approvo|chiudo|confermo|prenoto|assegno)|"
+    # «come convoco…», «come iscrivo…», «come cerco…»: qualunque verbo in prima persona.
+    r"come (?!sono|stanno|hanno|vanno|quando|tanto|molto|solito|primo)\w{3,}[^aeiou\W]o)\b",
     re.IGNORECASE,
 )
 _FINESTRA_SELEZIONE = 40
@@ -2485,6 +2487,92 @@ def scegli_chunk(prompt: str, ranked: list[int], index: KnowledgeIndex, max_chun
             if len(scelti) >= max_chunks:
                 break
     return scelti
+
+
+# Domande «come faccio a…»: al modello vanno poche sezioni di guida, ma intere. Un pezzo da 900
+# caratteri di una sezione lunga lascia fuori metà dei passi, e il modello li inventa
+# (misura: ai_eval --risposte, etichette citate che non esistono nel contesto).
+_SEZIONI_INTERE_MAX_GUIDE = 3
+_SEZIONI_INTERE_MAX_ALTRO = 1
+_SEZIONE_INTERA_MAX_CHARS = 3200
+
+
+def sezioni_intere_attive(prompt: str) -> bool:
+    return bool(getattr(settings, "OLLAMA_RAG_SEZIONE_INTERA", True)) and intento_domanda(prompt) == "portale"
+
+
+# «Come inserisco / aggiungo / creo / registro / apro…»: nella guida il capitolo giusto può usare
+# un altro verbo («Registrare o modificare un record»). Fra i capitoli della guida trovata si
+# portano in testa quelli il cui titolo parla della stessa azione sullo stesso oggetto.
+_AZIONE_CREA_RE = re.compile(r"^(inser|aggiun|cre[aoi]|registr|nuov|caric|apr[oi]|aprir|compil)", re.IGNORECASE)
+# Nei titoli «registro» è quasi sempre il nome (il Registro Timbri), non il verbo.
+_AZIONE_TITOLO_RE = re.compile(r"^(inser|aggiun|cre[ai]|registra|nuov|caric|aprir|compil)", re.IGNORECASE)
+_PROMOZIONE_AZIONE_MIN = 3
+_PROMOZIONE_AZIONE_MAX = 2
+
+
+def _punti_titolo(titolo: str, azione: bool, oggetti: set[str]) -> int:
+    parole = _tokenize(titolo.split(" — ", 1)[-1])
+    punti = 2 if azione and any(_AZIONE_TITOLO_RE.match(t) for t in parole) else 0
+    return punti + len({t[:5] for t in parole if len(t) >= 4 and not _AZIONE_TITOLO_RE.match(t)} & oggetti)
+
+
+def _promuovi_sezione_azione(
+    prompt: str, selected: list[KnowledgeChunk], index: KnowledgeIndex
+) -> list[KnowledgeChunk]:
+    guide = [c for c in selected if _famiglia_fonte(c.source) == "guida"]
+    if not guide:
+        return selected
+    slug = guide_portale.slug_da_source(guide[0].source)
+    parole = _tokenize(prompt or "")
+    azione = any(_AZIONE_CREA_RE.match(t) for t in parole)
+    oggetti = {t[:5] for t in parole if len(t) >= 4 and not _AZIONE_CREA_RE.match(t)}
+    if not azione or not oggetti:
+        return selected
+    candidati: list[tuple[int, int, KnowledgeChunk]] = []
+    solo_azione: list[KnowledgeChunk] = []
+    viste: set[str] = set()
+    for posizione, chunk in enumerate(index.chunks):
+        if chunk.source in viste or guide_portale.slug_da_source(chunk.source) != slug:
+            continue
+        viste.add(chunk.source)
+        punti = _punti_titolo(chunk.title, azione, oggetti)
+        if punti >= _PROMOZIONE_AZIONE_MIN:
+            candidati.append((-punti, posizione, chunk))
+        elif punti == 2:
+            solo_azione.append(chunk)
+    promossi = [c for _, _, c in sorted(candidati)[:_PROMOZIONE_AZIONE_MAX]]
+    if not promossi and len(solo_azione) == 1:
+        # Un solo capitolo della guida parla di inserire/registrare: è quello.
+        promossi = solo_azione
+    if not promossi:
+        return selected
+    fonti = {c.source for c in promossi}
+    return promossi + [c for c in selected if c.source not in fonti]
+
+
+def _solo_il_necessario(selected: list[KnowledgeChunk]) -> list[KnowledgeChunk]:
+    guide = [c for c in selected if _famiglia_fonte(c.source) == "guida"][:_SEZIONI_INTERE_MAX_GUIDE]
+    if not guide:
+        return selected
+    altro = [c for c in selected if _famiglia_fonte(c.source) != "guida"][:_SEZIONI_INTERE_MAX_ALTRO]
+    return guide + altro
+
+
+def _sezione_intera(chunk: KnowledgeChunk) -> str:
+    """Il testo completo della sezione di guida da cui viene il chunk (il chunk stesso se non è una guida)."""
+    if not chunk.source.startswith(guide_portale.SOURCE_PREFIX):
+        return chunk.content
+    try:
+        sezione = guide_portale.sezioni()[int(chunk.source.rsplit("#", 1)[1])]
+    except (IndexError, ValueError):
+        return chunk.content
+    if sezione.slug != guide_portale.slug_da_source(chunk.source):
+        return chunk.content
+    testo = (sezione.testo or "").strip()
+    if len(testo) > _SEZIONE_INTERA_MAX_CHARS:
+        testo = testo[:_SEZIONE_INTERA_MAX_CHARS].rsplit("\n", 1)[0].rstrip()
+    return f"{chunk.title}\nGuida completa nel portale: {sezione.url}\n{testo}"
 
 
 _DATE_GUIDE_MEMO: dict[str, Any] = {"firma": None, "date": {}}
@@ -2574,13 +2662,17 @@ def build_knowledge_context(
     max_context_chars = int(getattr(settings, "OLLAMA_RAG_MAX_CONTEXT_CHARS", 5000) or 5000)
     selected = [index.chunks[i] for i in scegli_chunk(prompt, selected_indices, index, max_chunks)]
 
+    intere = sezioni_intere_attive(prompt)
+    if intere:
+        selected = _solo_il_necessario(_promuovi_sezione_azione(prompt, selected, index))
+
     blocks: list[str] = []
     sources: list[str] = []
     current_chars = 0
     for chunk in selected:
         data = _data_fonte(chunk.source)
         header = f"[fonte: {chunk.source} > {chunk.title}" + (f" · aggiornata il {data}]" if data else "]")
-        block = f"{header}\n{chunk.content}".strip()
+        block = f"{header}\n{_sezione_intera(chunk) if intere else chunk.content}".strip()
         remaining = max_context_chars - current_chars
         if remaining <= 0:
             break
@@ -2868,6 +2960,28 @@ _GROUNDING_RULES = (
 )
 
 
+# Domande «come faccio a…» con una guida nel contesto: il modello deve riportare i passi
+# della guida, non scrivere la procedura «tipica» di un portale qualsiasi.
+_ISTRUZIONE_PASSI = (
+    "ISTRUZIONE: l'utente chiede COME si fa una cosa nel portale. Rispondi SOLO con i passi scritti "
+    "nelle fonti 'guida:' qui sopra, nello stesso ordine. "
+    "Copia i nomi di pagine, pulsanti, campi e stati esattamente come sono scritti nella guida, tra «». "
+    "NON aggiungere passi, scelte, priorità, campi, esempi o consigli che non sono nel testo della guida. "
+    "Se la guida non descrive quello che l'utente chiede, scrivi «La guida non lo descrive» e indica "
+    "solo la guida da aprire. "
+    "Formato: al massimo 8 passi numerati, una frase breve per passo; poi una riga "
+    "«Guida completa: <link della guida>». Niente introduzione, niente esempio, niente saluti finali."
+)
+
+
+def prompt_passi_attivo(prompt: str, knowledge_context: str) -> bool:
+    return (
+        bool(getattr(settings, "OLLAMA_CHAT_PROMPT_PASSI", True))
+        and "[fonte: guida:" in (knowledge_context or "")
+        and intento_domanda(prompt) == "portale"
+    )
+
+
 def _clean_history(raw_history: Any, *, max_messages: int, max_chars: int) -> list[dict[str, str]]:
     if not isinstance(raw_history, list):
         return []
@@ -2945,6 +3059,11 @@ def build_ollama_messages(
                 ),
             }
         )
+    if knowledge_context and prompt_passi_attivo(user_prompt, knowledge_context):
+        messages.append(
+            {"role": "system", "content": f"GUIDE D'USO DEL PORTALE:\n{knowledge_context}\n\n{_ISTRUZIONE_PASSI}"}
+        )
+        knowledge_context = ""
     if knowledge_context:
         messages.append(
             {

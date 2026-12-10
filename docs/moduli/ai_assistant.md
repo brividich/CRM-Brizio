@@ -108,6 +108,25 @@ Dalle valutazioni negative in produzione (6 su 9): due erano elenchi parziali pr
 
 Secondo giro (09/12/2026, BM25): `--guida` 83/83 su 11 moduli (gate del release guard, anche senza `-WithTests`); routing 39/40 su un golden allargato a 40 casi, di cui 6 «come faccio a…» che non devono attivare tool di dati (resta solo «quanto tempo libero mi resta», affidato al router semantico); `--rag` 26/26 MRR 0,981; `--rag-guide` 20/20 MRR 0,72. `--rag-sgi` si misura solo dove c'è il corpus SGI, con gli embeddings: `python manage.py ai_eval --rag-sgi` sul server. In «Stato sistema» la voce «Ricerca per significato (AI)» mostra se l'interruttore degli embeddings è scattato.
 
+### Risposte «come faccio a…» fedeli alla guida (10/12/2026)
+
+Misura sul modello vero, non sulla ricerca: `python manage.py ai_eval --risposte` fa le 20 domande di `golden_howto.jsonl` al modello configurato e conta le etichette citate tra «» o virgolette che non esistono nei brani passati (pulsanti inventati), le frasi di circostanza, la lunghezza e il tempo. Opzioni: `--quante N`, `--salva file.md` (domande, fonti e risposte complete), `--query "..."` per domande proprie, `--json`. Usa solo guide e documenti, nessun dato di persone; occupa il modello una domanda alla volta. Per provare un altro modello: variabile `OLLAMA_CHAT_MODEL` del processo.
+
+| `qwen2.5:14b-instruct`, 20 domande | Prima | Dopo |
+|---|---|---|
+| Risposte con almeno un pulsante inventato | 5 | 1 |
+| Etichette inventate / citate | 6 / 67 | 1 / 110 |
+| Risposte con frasi di circostanza | 10 | 1 |
+| Lunghezza media | 1.598 caratteri | 662 |
+| Tempo medio | 45,8 s | 22,4 s |
+
+Ogni colonna è una sola esecuzione e il modello non è deterministico: i valori oscillano di una o due risposte fra un giro e l'altro.
+
+- **Sezioni intere** (`OLLAMA_RAG_SEZIONE_INTERA`): alle domande operative (`intento_domanda == "portale"`) vanno al massimo 3 sezioni di guida complete, fino a 3.200 caratteri l'una, e una sola fonte diversa. Prima arrivava un pezzo da 900 caratteri per sezione e il modello inventava i passi mancanti.
+- **Capitolo dell'azione in testa** (`_promuovi_sezione_azione`): fra i capitoli della guida trovata salgono quelli il cui titolo parla di inserire/aggiungere/creare/registrare/aprire lo stesso oggetto della domanda.
+- **Istruzione dei passi** (`OLLAMA_CHAT_PROMPT_PASSI`, `_ISTRUZIONE_PASSI`): solo i passi della guida, etichette esatte, massimo 8 passi, link della guida, «La guida non lo descrive» se il passo manca.
+- Limite noto: se la guida non nomina il pulsante da cui si parte (es. Registro Timbri), il modello ne propone uno. Si corregge scrivendo l'etichetta nella guida.
+
 Aggiungere un modulo: creare `<app>/guida_dinamica.py`, metterlo in `core.guida_dinamica.MODULI` e scrivere `ai_assistant/eval/golden_guida_<app>.jsonl` con almeno 3 casi.
 
 ## Velocità di Ctrl+K e dell'Assistente (10/12/2026, n.84/n.73)

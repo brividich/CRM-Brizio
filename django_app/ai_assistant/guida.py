@@ -89,6 +89,9 @@ def sezioni() -> list[dict]:
                 ("p", "Quando chiedi «come faccio a…» nella chat, sotto la risposta compare il riquadro con la pagina e il "
                       "nome esatto del pulsante e «Apri la pagina». Se non hai il permesso lo dice e indica a chi chiederlo. "
                       "Le etichette blu delle fonti si aprono con un clic e i link nella risposta sono cliccabili."),
+                ("p", "A queste domande l'assistente risponde con i passi della guida del modulo, al massimo 8, con i nomi "
+                      "dei pulsanti tra «» e in fondo «Guida completa» con il link. Se la guida non descrive quello che "
+                      "chiedi risponde «La guida non lo descrive» invece di inventare i passi."),
                 ("p", "«Cosa significa lo stato Da verificare negli asset critici?»: l'assistente spiega stati e soglie "
                       "con i valori reali della configurazione."),
             ],

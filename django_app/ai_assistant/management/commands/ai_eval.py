@@ -197,6 +197,18 @@ class Command(BaseCommand):
             ),
         )
         parser.add_argument(
+            "--risposte",
+            action="store_true",
+            help=(
+                "Fa le domande di golden_howto.jsonl al modello VERO e misura la risposta: etichette "
+                "citate tra «» o virgolette che non esistono nei brani passati (inventate), frasi di "
+                "circostanza, lunghezza e tempo. Solo guide e documenti, nessun dato di persone. "
+                "Opzioni: --quante N, --salva FILE (domande, fonti e risposte in Markdown)."
+            ),
+        )
+        parser.add_argument("--quante", type=int, default=0, help="In --risposte: solo le prime N domande.")
+        parser.add_argument("--salva", default="", help="In --risposte: file Markdown con le risposte complete.")
+        parser.add_argument(
             "--top-k",
             type=int,
             default=0,
@@ -256,6 +268,14 @@ class Command(BaseCommand):
 
         if options.get("guida"):
             self._handle_guida(as_json=as_json)
+            return
+        if options.get("risposte"):
+            self._handle_risposte(
+                as_json=as_json,
+                custom=custom,
+                quante=int(options.get("quante") or 0),
+                salva=str(options.get("salva") or ""),
+            )
             return
 
         rag_guide = bool(options.get("rag_guide"))
@@ -647,6 +667,146 @@ class Command(BaseCommand):
             ok = primo["pulsante"] == caso.get("pulsante", "") and primo["azione"] == caso.get("azione", "")
             return {"ok": ok, "ottenuto": f"{primo['pulsante']} ({primo['azione'] or 'nessuna azione'})"}
         return {"ok": False, "ottenuto": caso.get("errore") or f"tipo sconosciuto: {tipo}"}
+
+    # ── Risposte del modello vero ────────────────────────────────────────────
+    _ETICHETTA_RE = None
+    _CIRCOSTANZA = (
+        "esempio pratico", "non esitare", "fammi sapere", "se hai bisogno", "spero", "in sintesi",
+        "seguendo questi passaggi", "nota importante", "risorse utili", "buon lavoro",
+    )
+
+    @staticmethod
+    def _piatta(testo: str) -> str:
+        import re
+        import unicodedata
+
+        testo = unicodedata.normalize("NFKD", testo or "").casefold()
+        testo = "".join(c for c in testo if not unicodedata.combining(c))
+        return re.sub(r"[^a-z0-9+/]+", " ", testo).strip()
+
+    def _misura_risposta(self, risposta: str, contesto: str) -> dict:
+        import re
+
+        if Command._ETICHETTA_RE is None:
+            Command._ETICHETTA_RE = re.compile(r"«([^»\n]{2,60})»|\"([^\"\n]{2,60})\"|“([^”\n]{2,60})”")
+        piatto = self._piatta(contesto)
+        etichette: list[str] = []
+        for gruppi in Command._ETICHETTA_RE.findall(risposta or ""):
+            voce = next((g for g in gruppi if g), "").strip()
+            if voce and voce not in etichette:
+                etichette.append(voce)
+        inventate = [e for e in etichette if self._piatta(e) and self._piatta(e) not in piatto]
+        basso = (risposta or "").casefold()
+        return {
+            "etichette": len(etichette),
+            "inventate": inventate,
+            "circostanza": [f for f in self._CIRCOSTANZA if f in basso],
+            "caratteri": len(risposta or ""),
+        }
+
+    def _handle_risposte(self, *, as_json: bool, custom: list[str], quante: int, salva: str) -> None:
+        import time
+
+        if custom:
+            casi = [(q, frozenset()) for q in custom]
+        else:
+            casi = self._load_sgi_golden("golden_howto.jsonl")
+        if quante > 0:
+            casi = casi[:quante]
+        guide_utente = frozenset(g.slug for g in guide_portale.guide() if not g.solo_admin)
+        modello = str(getattr(settings, "OLLAMA_CHAT_MODEL", "") or "")
+        risultati: list[dict] = []
+        md: list[str] = []
+        for numero, (domanda, attese) in enumerate(casi, 1):
+            conoscenza = services._knowledge_for_chat(
+                domanda,
+                runtime_context="",
+                runtime_sources=(),
+                allow_specifiche=True,
+                allow_procedure=True,
+                allowed_guides=guide_utente,
+            )
+            contesto = conoscenza.knowledge_text + "\n" + conoscenza.guide_text
+            inizio = time.monotonic()
+            try:
+                esito = services.chat_with_ollama(
+                    domanda, allow_specifiche=True, allow_procedure=True, allowed_guides=guide_utente
+                )
+                risposta, errore = esito.content, ""
+            except Exception as exc:  # noqa: BLE001 — una domanda fallita non ferma le altre
+                risposta, errore = "", f"{exc.__class__.__name__}: {exc}"[:200]
+            secondi = round(time.monotonic() - inizio, 1)
+            misura = self._misura_risposta(risposta, contesto)
+            fonte_ok = (
+                any(a.lower() in f.lower() for a in attese for f in conoscenza.sources) if attese else None
+            )
+            risultati.append(
+                {
+                    "query": domanda,
+                    "secondi": secondi,
+                    "errore": errore,
+                    "fonte_attesa": fonte_ok,
+                    "contesto_caratteri": len(contesto),
+                    **misura,
+                }
+            )
+            if not as_json:
+                flag = "!!" if (errore or misura["inventate"]) else "OK"
+                self.stdout.write(self._safe(
+                    f"[{flag}] {numero}/{len(casi)} {domanda} — {secondi} s, {misura['caratteri']} car., "
+                    f"etichette {misura['etichette']}, inventate {len(misura['inventate'])}"
+                ))
+                for voce in misura["inventate"]:
+                    self.stdout.write(self._safe(f"      inventata: «{voce}»"))
+                if errore:
+                    self.stdout.write(self._safe(f"      errore: {errore}"))
+            md += [
+                f"## {numero}. {domanda}",
+                "",
+                f"_{secondi} s | contesto {len(contesto)} caratteri | inventate: "
+                f"{', '.join(misura['inventate']) or 'nessuna'}_",
+                "",
+                *[f"- {f}" for f in conoscenza.sources],
+                "",
+                risposta.strip() or f"ERRORE: {errore}",
+                "",
+                "---",
+                "",
+            ]
+
+        validi = [r for r in risultati if not r["errore"]]
+        n = max(1, len(validi))
+        summary = {
+            "mode": "risposte",
+            "model": modello,
+            "sezione_intera": bool(getattr(settings, "OLLAMA_RAG_SEZIONE_INTERA", True)),
+            "prompt_passi": bool(getattr(settings, "OLLAMA_CHAT_PROMPT_PASSI", True)),
+            "cases": len(risultati),
+            "errori": len(risultati) - len(validi),
+            "risposte_con_inventate": sum(1 for r in validi if r["inventate"]),
+            "etichette_citate": sum(r["etichette"] for r in validi),
+            "etichette_inventate": sum(len(r["inventate"]) for r in validi),
+            "risposte_con_circostanza": sum(1 for r in validi if r["circostanza"]),
+            "caratteri_medi": round(sum(r["caratteri"] for r in validi) / n),
+            "secondi_medi": round(sum(r["secondi"] for r in validi) / n, 1),
+            "secondi_max": max((r["secondi"] for r in validi), default=0),
+        }
+        if salva:
+            from pathlib import Path
+
+            testa = [f"# Risposte — modello `{modello}`", "", "```", json.dumps(summary, ensure_ascii=False, indent=1), "```", ""]
+            Path(salva).write_text("\n".join(testa + md), encoding="utf-8")
+        if as_json:
+            self.stdout.write(self._safe(json.dumps({"summary": summary, "results": risultati}, ensure_ascii=False, indent=2)))
+            return
+        self.stdout.write("-" * 78)
+        self.stdout.write(self._safe(
+            f"RISPOSTE ({modello}): {summary['cases']} domande, {summary['errori']} errori | "
+            f"risposte con etichette inventate: {summary['risposte_con_inventate']} | "
+            f"etichette inventate {summary['etichette_inventate']}/{summary['etichette_citate']} | "
+            f"con frasi di circostanza: {summary['risposte_con_circostanza']} | "
+            f"{summary['caratteri_medi']} car. medi | {summary['secondi_medi']} s medi (max {summary['secondi_max']})"
+        ))
 
     def _handle_guida(self, *, as_json: bool) -> None:
         from collections import defaultdict
