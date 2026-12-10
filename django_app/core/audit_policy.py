@@ -94,6 +94,8 @@ TECHNICAL_EXCLUDED_MODELS: frozenset[str] = frozenset({
     "assets.letturarete",                 # una riga per lettura degli switch (andamento dei collegati)
     # 07/12/2026: registro degli spostamenti visti dagli switch (2 anni); scritto dal giro, già nello storico dell'asset.
     "assets.spostamentorete", "assets.retegiorno",
+    # 10/12/2026: storico dei nomi dei PC, riscritto dopo ogni lettura di Intune, WatchGuard e AD; è già uno storico.
+    "security.nomepc",
 })
 
 EXCLUDED_MODELS: frozenset[str] = _LEGACY_EXCLUDED_MODELS | TECHNICAL_EXCLUDED_MODELS
@@ -184,6 +186,8 @@ IGNORED_FIELDS: dict[str, frozenset[str]] = {
     # Ciclo di vita dei PC (security.services.ciclo_vita_pc): account computer AD riletti ogni 6 ore.
     "security.computerad": frozenset({"visto_il", "ultimo_accesso"}),
     "security.improntapc": frozenset(),
+    # Rinomine riconosciute dall'hardware (security.services.identita_pc): la decisione resta in audit.
+    "security.rinominapc": frozenset(),
     "security.dispositivoentra": frozenset({"visto_il", "ultimo_accesso"}),
     "security.chiavebitlocker": frozenset({"visto_il"}),
     "security.credenzialelaps": frozenset({"visto_il", "ultimo_backup"}),

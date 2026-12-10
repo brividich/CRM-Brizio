@@ -28,6 +28,13 @@
         <span class="sec-small">{% for s in sostituzioni %}<a class="sec-badge warning" href="{% url 'security:pc_detail' %}?nome={{ s.host_display|default:s.host|urlencode }}#panoramica">{{ s.host_display|default:s.host }}{% if s.asset_vecchio %} · #{{ s.asset_vecchio.asset_tag }}{% endif %}</a> {% endfor %}</span></div>
     </div>
   {% endif %}
+  {% if rinomine_da_verificare %}
+    <div class="sec-strip" id="pc-rinomine">
+      <div class="sec-strip-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg></div>
+      <div class="sec-strip-body"><strong>{{ rinomine_da_verificare|length }} rinomin{{ rinomine_da_verificare|length|pluralize:"a,e" }} da verificare</strong><span class="sec-small sec-muted">Un nome non è più visto da nessuna fonte e una macchina con un altro nome ha uno dei suoi MAC, senza seriale che lo confermi. Si conferma dalla scheda del PC.</span>
+        <span class="sec-small">{% for r in rinomine_da_verificare %}<a class="sec-badge warning" href="{% url 'security:pc_detail' %}?nome={{ r.nuovo_display|default:r.nuovo|urlencode }}#pcs-rinomina">{{ r.vecchio_display|default:r.vecchio }} → {{ r.nuovo_display|default:r.nuovo }}</a> {% endfor %}</span></div>
+    </div>
+  {% endif %}
   {% if windows_lavoro %}
     <div class="sec-strip{% if windows_lavoro.fatti == windows_lavoro.totale %} is-done{% endif %}" id="piano-windows">
       <div class="sec-strip-ico"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 11 4.4v7.1H3zm9-1.3L21 3v8.5h-9zM3 12.5h8v7.1L3 18.5zm9 0h9V21l-9-1.3z"/></svg></div>

@@ -2888,6 +2888,69 @@ class ImprontaPc(models.Model):
         verbose_name_plural = "Impronte hardware dei PC"
 
 
+class NomePc(models.Model):
+    """Storico dei nomi di ogni dispositivo, per fonte: un nome per (fonte, ID della fonte), con prima e ultima lettura.
+
+    Scritto dopo ogni lettura di Intune, WatchGuard e AD (``identita_pc.registra_nomi``) con seriale e MAC visti in
+    quel momento: serve a riconoscere una rinomina dall'hardware anche quando la fonte ha già sovrascritto il nome.
+    """
+
+    fonte = models.CharField(max_length=30)
+    id_fonte = models.CharField(max_length=120, help_text="intune_id, device_id di WatchGuard, objectGUID (o nome) di AD.")
+    nome = models.CharField(max_length=255, db_index=True, help_text="Nome normalizzato (minuscolo, senza dominio).")
+    nome_display = models.CharField(max_length=255, blank=True, default="")
+    seriale = models.CharField(max_length=120, blank=True, default="")
+    macs = models.JSONField(default=list, blank=True)
+    entra_device_id = models.CharField(max_length=64, blank=True, default="")
+    primo_visto = models.DateTimeField(default=timezone.now)
+    ultimo_visto = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["fonte", "id_fonte", "nome"], name="sec_nomepc_fonte_id_nome")]
+        verbose_name = "Nome di un PC (storico)"
+        verbose_name_plural = "Nomi dei PC (storico)"
+
+    def __str__(self):
+        return f"{self.nome_display or self.nome} ({self.fonte})"
+
+
+class RinominaPc(models.Model):
+    """Rinomina riconosciuta dall'hardware: un nome sparito da tutte le fonti e la stessa macchina sotto un altro nome.
+
+    Prova forte (stesso seriale o stesso ID Entra) → ``automatica``: vale subito come le rinomine delle fonti.
+    Solo MAC in comune (può essere una docking o un adattatore) → ``da_verificare``: si conferma dalla scheda del PC.
+    """
+
+    AUTOMATICA = "automatica"
+    DA_VERIFICARE = "da_verificare"
+    CONFERMATA = "confermata"
+    SCARTATA = "scartata"
+    STATI = [(AUTOMATICA, "Riconosciuta (stesso seriale)"), (DA_VERIFICARE, "Da verificare"),
+             (CONFERMATA, "Confermata"), (SCARTATA, "È un altro PC")]
+    VALIDE = (AUTOMATICA, CONFERMATA)
+
+    vecchio = models.CharField(max_length=255, db_index=True)
+    vecchio_display = models.CharField(max_length=255, blank=True, default="")
+    nuovo = models.CharField(max_length=255, db_index=True)
+    nuovo_display = models.CharField(max_length=255, blank=True, default="")
+    prova = models.CharField(max_length=10, default="indizio", help_text="forte | indizio")
+    motivo = models.CharField(max_length=300, blank=True, default="")
+    dettaglio = models.JSONField(default=dict, blank=True)
+    stato = models.CharField(max_length=20, choices=STATI, default=DA_VERIFICARE, db_index=True)
+    rilevata_il = models.DateTimeField(default=timezone.now)
+    deciso_da = models.CharField(max_length=150, blank=True, default="")
+    deciso_il = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-rilevata_il"]
+        constraints = [models.UniqueConstraint(fields=["vecchio", "nuovo"], name="sec_rinominapc_vecchio_nuovo")]
+        verbose_name = "Rinomina di un PC (dall'hardware)"
+        verbose_name_plural = "Rinomine dei PC (dall'hardware)"
+
+    def __str__(self):
+        return f"{self.vecchio_display or self.vecchio} → {self.nuovo_display or self.nuovo}"
+
+
 class DispositivoEntra(models.Model):
     """Dispositivo registrato in Microsoft Entra ID (Graph ``/devices``, permesso ``Device.Read.All``).
 

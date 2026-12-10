@@ -83,6 +83,7 @@ GUIDA = {
                     "Usa i filtri «Backup ko», «Con CVE» e «Senza asset» per trovare cosa sistemare: il numero accanto è uguale alle righe.",
                     "«Nuovi (14 giorni)» mostra le macchine appena comparse: entrano anche i computer del dominio (colonna AD) e quelli che WatchGuard trova in rete «senza agente», quindi una VM appena installata si vede subito; dopo 24 ore senza WatchGuard, Defender né Intune il SOC riceve «Macchina nuova senza protezione».",
                     "Un PC rinominato resta una riga sola col nome nuovo e «era: nome vecchio»: Intune, WatchGuard e AD lo riconoscono dal loro codice, e asset collegato e dispositivo SOC prendono il nome nuovo da soli.",
+                    "Rinomina che le fonti non hanno visto (nome già sovrascritto): con lo stesso seriale vale da sola; con solo un MAC in comune compare «N rinomine da verificare» e nella scheda del PC «Era …?» con «Conferma rinomina» / «È un altro PC». La scheda mostra anche i «Nomi precedenti».",
                     "La colonna «Sistema» dice la release di Windows (verde supportata, rosso fuori supporto, giallo in scadenza); la striscia gialla sotto i filtri «N PC con Windows da aggiornare» ha il pulsante «Apri il piano» e, a caso aperto, la barra «N su M PC aggiornati».",
                     "Se nella colonna «Asset del registro» c'è «Proposto», controlla e premi «Conferma» (serve il permesso di configurazione del SOC).",
                     "I doppioni tra WatchGuard e Defender si uniscono da soli ogni ora (l'AI locale decide le coppie incerte); quelle che restano incerte si decidono in «Dispositivi › Software» › Doppioni tra le fonti, dove si può anche annullare un'unione.",
@@ -622,6 +623,16 @@ GUIDA = {
         },
     ],
     "problemi": [
+        {
+            "sintomo": "Ho rinominato un PC ma in Dispositivi compaiono due righe, o l'asset ha ancora il nome vecchio",
+            "perche": "la rinomina si riconosce dal codice della fonte o dall'hardware: con solo un MAC in comune (docking, adattatori) il portale chiede conferma.",
+            "fare": [
+                "Apri la scheda del PC col nome nuovo: se c'è «Era …?», premi «Conferma rinomina».",
+                "Se non c'è: il nome vecchio deve essere sparito da Intune, WatchGuard e AD (un PC vecchio rinominato «EX…» e uno nuovo col suo nome sono una sostituzione). "
+                "Le letture girano dopo Intune, WatchGuard e AD (Impostazioni › Letture automatiche › «Esegui ora»).",
+                "Dopo 7 giorni senza nessuna fonte arriva l'avviso «PC non più visto da nessuna fonte» con le macchine dallo stesso hardware.",
+            ],
+        },
         {
             "sintomo": "Un PC nuovo ha preso la scheda, le CVE o l'asset di quello vecchio",
             "perche": "il portale riconosce i PC dal nome: il PC nuovo con lo stesso nome e IP eredita tutto finché la sostituzione non è confermata.",
