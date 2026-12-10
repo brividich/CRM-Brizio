@@ -146,3 +146,61 @@ class FormatoEmailTests(TestCase):
         self.assertIn("Non raggiungibile: serve un controllo sul posto", h)
         self.assertNotIn(reverse("contatori:sorveglianza"), h)  # l'indirizzo è nel pulsante, non nel testo
         self.assertNotIn("<script", sv.corpo_email_html("<script>x</script>"))
+
+
+class AutoconfiguraTests(TestCase):
+    """Variante A (10/12): switch e porta compilati da soli quando due letture di fila concordano."""
+
+    def test_due_letture_uguali_compilano_switch_e_porta(self):
+        from assets.services import rete_presenze as rp
+        from contatori.models import MacPortaSwitch
+
+        _sw, disp = _switch("SW-AUTO-1", "192.0.2.12")
+        cam = _asset("CAM-AUTO-1", "Telecamera sintetica auto", "192.0.2.71", mac="00:40:8c:00:00:71")
+        s = SorveglianzaAsset.objects.create(asset=cam)
+        ora = timezone.now().replace(microsecond=0)
+        MacPortaSwitch.objects.create(dispositivo=disp, mac="00:40:8c:00:00:71", porta="1/9", vlan=24, mac_sulla_porta=1, letto_il=ora)
+        rp.aggiorna(ora)  # prima lettura: non basta
+        s.refresh_from_db()
+        self.assertIsNone(s.switch_id)
+        rp.aggiorna(ora + timedelta(minutes=15))  # seconda lettura sulla stessa porta
+        s.refresh_from_db()
+        self.assertEqual((s.switch_id, s.porta_switch), (disp.pk, "1/9"))
+        e = s.eventi.get(tipo=EventoSorveglianza.Tipo.MODIFICA)
+        self.assertEqual(e.utente, sv.UTENTE_AUTOMATICO)
+        self.assertIn("compilati da soli", e.testo)
+
+    def test_non_tocca_chi_ha_gia_switch_e_porta(self):
+        from contatori.models import MacPortaSwitch
+
+        _sw, disp = _switch("SW-AUTO-2", "192.0.2.13")
+        cam = _asset("CAM-AUTO-2", "Telecamera sintetica manuale", "192.0.2.72", mac="00:40:8c:00:00:72")
+        s = SorveglianzaAsset.objects.create(asset=cam, switch=disp, porta_switch="1/1")
+        riga = MacPortaSwitch.objects.create(dispositivo=disp, mac="00:40:8c:00:00:72", porta="1/5", vlan=24, mac_sulla_porta=1,
+                                             letto_il=timezone.now())
+        self.assertEqual(sv.autoconfigura({"00:40:8c:00:00:72": riga}), [])
+        s.refresh_from_db()
+        self.assertEqual(s.porta_switch, "1/1")
+
+
+class FotogrammaTests(_AuthedClientMixin, TestCase):
+    """Fotogramma a richiesta (10/12): si scarica solo con «Mostra», non si salva, ogni visione è nel registro."""
+
+    def test_mostra_e_registra(self):
+        s = SorveglianzaAsset.objects.create(asset=_asset("CAM-FOTO-1", "Telecamera sintetica foto", "192.0.2.81"),
+                                             snapshot_url="http://192.0.2.81/snapshot.jpg")
+        url = reverse("contatori:sorveglianza_fotogramma", args=[s.pk])
+        r = self.client.get(url)
+        self.assertContains(r, "Mostra il fotogramma")
+        self.assertNotContains(r, "?img=1")
+        with mock.patch.object(sv, "jpeg_fotogramma", return_value=b"\xff\xd8sintetico") as scarica:
+            r = self.client.get(url + "?img=1")
+        self.assertEqual(r["Content-Type"], "image/jpeg")
+        self.assertIn("no-store", r["Cache-Control"])
+        scarica.assert_called_once()
+        self.assertEqual(s.eventi.filter(tipo=EventoSorveglianza.Tipo.FOTOGRAMMA).count(), 1)
+        self.assertContains(self.client.get(url), "contatori_test_admin")
+        with mock.patch.object(sv, "jpeg_fotogramma", side_effect=OSError("muta")):
+            self.assertEqual(self.client.get(url + "?img=1").status_code, 502)
+        self.assertEqual(s.eventi.filter(tipo=EventoSorveglianza.Tipo.FOTOGRAMMA).count(), 1)
+        self.assertContains(self.client.get(reverse("contatori:sorveglianza")), url)

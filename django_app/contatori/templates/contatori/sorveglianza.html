@@ -117,6 +117,7 @@ th.num .sv-q>div{left:auto;right:-12px}
           {% elif s.azione.0 == 'ip' %}<button type="button" class="btn small" data-sv-apri="sv-mod-{{ s.pk }}" data-sv-campo="ip" title="Senza IP né porta dello switch l'asset non si controlla">{{ s.azione.1 }}</button>
           {% elif s.azione.0 == 'switch' %}<button type="button" class="btn ghost small" data-sv-apri="sv-mod-{{ s.pk }}" data-sv-campo="switch" title="Con la porta dello switch si capisce se è il cavo o l'apparato">{{ s.azione.1 }}</button>{% endif %}
           {% if s.azione.0 != 'cosa' %}<form method="post" action="{% url 'contatori:sorveglianza_controlla' s.pk %}">{% csrf_token %}<button class="btn ghost small" title="Esegue adesso i controlli e mostra l'esito">Controlla ora</button></form>{% endif %}
+          {% if s.snapshot_url %}<a class="btn ghost small" href="{% url 'contatori:sorveglianza_fotogramma' s.pk %}" title="Scarica adesso il fotogramma della telecamera e lo mostra; chi guarda e quando resta nel registro">Fotogramma</a>{% endif %}
           <button type="button" class="btn ghost small" data-sv-apri="sv-mod-{{ s.pk }}">Modifica</button>
         </div>
         {% if s.cosa %}<dialog class="sv-dlg" id="sv-cc-{{ s.pk }}">
@@ -274,11 +275,14 @@ th.num .sv-q>div{left:auto;right:-12px}
       <div class="form-field"><label for="sv-imgf">Immagine ferma dopo (minuti identica)</label><input id="sv-imgf" name="immagine_ferma_minuti" inputmode="numeric" value="{{ cfg.immagine_ferma_minuti }}"></div>
       <div class="form-field"><label for="sv-sol">Prova non confermata: sollecito dopo (ore)</label><input id="sv-sol" name="prova_sollecito_ore" inputmode="numeric" value="{{ cfg.prova_sollecito_ore }}"></div>
     </div>
+    <div id="sv-telegram" style="margin-top:10px"><label class="sv-check"><input type="checkbox" name="telegram_attivo" value="1"{% if cfg.telegram_attivo %} checked{% endif %}> Avvisi anche su Telegram</label>
+        <p class="muted sv-sub" style="margin:2px 0 0">Solo invio: il bot non legge risposte. Il messaggio ha codice asset, tipo e stato, mai IP o nomi. Token e chat dal .env del server (TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID){% if not telegram_configurato %}: <strong>non impostati</strong>{% endif %}. <button type="submit" form="sv-telegram-prova" class="btn ghost small">Prova invio</button></p></div>
     <div class="form-field" style="margin-top:10px"><label for="sv-istr">Frase per chi guarda il Semaforo (reception, sicurezza)<details class="sv-q"><summary aria-label="A cosa serve">?</summary><div>Compare in evidenza sul Semaforo: scrivi cosa deve fare chi vede un rosso, per esempio chi chiamare e a che numero.</div></details></label><input id="sv-istr" name="istruzioni_semaforo" maxlength="300" value="{{ cfg.istruzioni_semaforo }}" placeholder="es. Se vedi rosso chiama l'IT all'interno …"></div>
     <div class="form-field" style="margin-top:10px"><label>Tipi di asset da proporre</label>
       <div class="sv-tipi">{% for k, nome, scelto in tipi %}<label><input type="checkbox" name="tipi" value="{{ k }}"{% if scelto %} checked{% endif %}> {{ nome }}</label>{% endfor %}</div></div>
     <button class="btn">Salva</button>
   </form>
+  <form id="sv-telegram-prova" method="post" action="{% url 'contatori:sorveglianza_impostazioni' %}" hidden>{% csrf_token %}<input type="hidden" name="azione" value="prova_telegram"></form>
 </section>
 {% endif %}
 

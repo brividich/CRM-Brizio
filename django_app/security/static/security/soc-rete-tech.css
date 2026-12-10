@@ -518,4 +518,15 @@ body.theme-dark .soc-module .g-vlan-num { color: var(--g-neon); background: var(
    e la scheda non si allarga mai oltre lo schermo; il menu «Correggi Che cos'è» resta nella riga. */
 .soc-module .soc-drawer-panel { max-width: 100vw; }
 .soc-module .soc-drawer-body { overflow-x: hidden; overflow-wrap: anywhere; }
-.soc-module .soc-drawer-body .rh-tipo select { min-width: 0; max-width: 100%; flex: 1 1 140px; }
+.soc-module .soc-drawer-body .rh-tipo select { min-width: 10em; max-width: 100%; flex: 1 1 12em; padding-right: 30px; text-overflow: ellipsis; }
+.soc-module .soc-drawer-body .rh-tipo .ts-wrapper { flex: 1 1 12em; min-width: 11em; max-width: 100%; width: auto; }
+
+/* VLAN › Proposte dalla rete di adesso */
+.soc-module .g-proposte { border: 2px solid var(--primary, #1d4ed8); border-radius: 12px; padding: 14px 16px; margin: 0 0 16px; background: rgba(29, 78, 216, .05); }
+.soc-module .g-proposte h3 { margin: 0 0 6px; font-size: 16px; }
+.soc-module .g-proposta { display: flex; gap: 8px; align-items: baseline; margin: 6px 0; cursor: pointer; }
+.soc-module .g-proposta input { flex: none; }
+.soc-module .g-proposte-azioni { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+body.theme-dark .soc-module .g-proposte { background: rgba(59, 130, 246, .10); }
+.soc-module .g-titolo-link { margin-left: auto; font-size: 12.5px; font-weight: 600; text-decoration: none; }
+.soc-module .g-titolo-link:hover { text-decoration: underline; }

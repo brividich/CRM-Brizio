@@ -498,6 +498,18 @@ def _verifica_somma_oid(form, cleaned):
         form.add_error("oid", "Piu' OID uniti da + si possono sommare solo in modalità GET.")
 
 
+class SwitchReteForm(DispositivoSNMPForm):
+    """Procedura «Aggiungi uno switch alla rete»: solo i dati che servono alla lettura della tabella MAC."""
+    sezioni_def = (
+        ("Switch", "Nome e posizione come li riconosci nell'armadio di rete.", ("nome", "posizione", "porte_totali", "asset")),
+        ("Connessione SNMP", _DESCR_SNMP, ("host", "versione", "porta", "timeout", "community_salvata", "community", *CAMPI_V3)),
+    )
+
+    class Meta(DispositivoSNMPForm.Meta):
+        fields = ["nome", "host", "community_salvata", "community", "porta", "versione", "timeout", "posizione",
+                  "porte_totali", "asset"]
+
+
 class SondaSNMPForm(SezioniFormMixin, forms.ModelForm):
     campi_full = frozenset({"oid", "etichette"})
     sezioni_def = (

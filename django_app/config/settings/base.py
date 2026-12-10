@@ -178,6 +178,9 @@ EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", False)
 EMAIL_TIMEOUT = int(env("EMAIL_TIMEOUT", "10") or "10")
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "") or EMAIL_HOST_USER
 SITE_URL = env("SITE_URL", "")
+# Avvisi su Telegram (solo invio, core/telegram.py): token del bot e id della chat o del gruppo. Vuoti = canale spento.
+TELEGRAM_BOT_TOKEN = env("TELEGRAM_BOT_TOKEN", "").strip()
+TELEGRAM_CHAT_ID = env("TELEGRAM_CHAT_ID", "").strip()
 # Notifiche push sul telefono/PC (Web Push, core.push). Chiave privata VAPID P-256
 # in base64url (genera con `manage.py genera_chiavi_vapid`); la pubblica si ricava.
 # Vuota = push spente. VAPID_SUBJECT = contatto per i servizi push (mailto:...).
