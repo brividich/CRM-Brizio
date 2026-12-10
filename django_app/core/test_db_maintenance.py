@@ -596,6 +596,14 @@ class FinestraDeiBackupTests(SimpleTestCase):
                 dentro.append(f"{spec['name']} ({spec['cron']})")
         self.assertEqual(dentro, [], "Schedule dentro la finestra dei backup (02:00-05:00): spostarli")
 
+    def test_orari_spostati_si_riallineano_al_deploy(self):
+        """ManagedFlow congela il cron: chi esce dalla finestra tiene il vecchio orario in ``cron_precedenti``."""
+        from automazioni.schedules import spec_by_name
+
+        spec = spec_by_name("registro_log_riepiloghi")
+        self.assertEqual(spec["cron"], "10 5 * * *")
+        self.assertIn("20 3 * * *", spec["cron_precedenti"])
+
     def test_le_eccezioni_esistono_ancora(self):
         from automazioni.schedules import spec_by_name
 

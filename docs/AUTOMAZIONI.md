@@ -686,7 +686,7 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 
 ### `registro_log_riepiloghi`
 
-- **Quando gira:** ogni giorno, alle 03:20
+- **Quando gira:** ogni giorno, alle 05:10
 - **Task eseguito:** `registro_log.tasks.run_riepiloghi`
 - **Cosa fa:** Registro accessi — riepiloghi mensili calcolati dall'archivio sigillato (verifica annuale degli amministratori): i mesi chiusi mancanti, al massimo due per notte.
 
