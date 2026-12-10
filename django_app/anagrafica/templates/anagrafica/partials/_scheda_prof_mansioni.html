@@ -1,0 +1,11 @@
+<h2 class="es-s-h">Mansioni <span>{{ persona.mansioni|length }}</span></h2>
+{% if persona.mansioni %}
+<div class="es-tab-wrap" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
+  <thead><tr><th>Mansione</th><th>Livello</th><th>Stato</th></tr></thead>
+  <tbody>{% for m in persona.mansioni %}<tr>
+    <td><b>{{ m.nome }}</b></td>
+    <td>{% include "anagrafica/partials/_esplora_livello.html" with l=m.livello %}</td>
+    <td><span class="es-s-stato es-s-stato-{{ m.tono }}">{{ m.stato }}</span></td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<p class="es-s-vuoto">Nessuna mansione assegnata.</p>{% endif %}

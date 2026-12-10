@@ -1,0 +1,78 @@
+{% extends "core/base.html" %}
+
+{% block title %}Scheda professionale · {{ nome }} | Anagrafica{% endblock %}
+
+{% block extra_head %}
+{% include "anagrafica/components/_hr_restyle.html" %}
+{% include "anagrafica/components/_rc_stili.html" %}
+{% include "anagrafica/components/_semplice_stili.html" %}
+{% include "anagrafica/components/_richieste_stili.html" %}
+{% include "anagrafica/components/_flusso_dinamico.html" %}
+<style>
+.fx-blocco.fx-pieno { grid-column:1 / -1; }
+.sp-anno { margin-left:auto; height:32px !important; min-height:0 !important; width:160px; border:1px solid #e2e8f0; border-radius:10px; font-size:13px; padding:2px 8px; }
+</style>
+{% endblock %}
+
+{% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
+
+{% block content %}
+<div class="hr-shell">
+  {% include "anagrafica/components/flash_messages.html" %}
+  <div class="rq-testa">
+    <h1>Scheda professionale · {{ nome }}</h1>
+    <div class="rq-azioni">
+      <a class="rq-btn" href="#">Esporta PDF</a>
+      <a class="rq-btn" href="#">Esporta Excel</a>
+      <a class="rq-btn rq-btn-p" href="{% url 'anagrafica:richiesta_nuova' %}?persona={{ legacy_id }}">Nuova richiesta</a>
+      {% url 'guida_modulo' 'anagrafica' as guida_url %}<a class="rq-btn" href="{{ guida_url }}#sessioni-formative">? Guida</a>
+    </div>
+  </div>
+
+  {% url 'anagrafica:scheda_professionale' legacy_id as u %}
+  {% if vista == "b" %}
+  <section class="es-s-card" style="margin-bottom:14px"><div class="es-s-testa"><dl class="es-s-campi">
+    {% for c in persona.campi %}<div class="es-s-campo"><dt>{{ c.etichetta }}:</dt><dd>{{ c.valore }}</dd></div>{% endfor %}
+  </dl></div></section>
+  <nav class="rq-filtri" aria-label="Sezioni della scheda">
+    <a href="{{ u }}?vista=b&scheda=sessioni"{% if scheda_tab == "sessioni" %} class="is-scelto" aria-current="true"{% endif %}>Sessioni formative: {{ n_tutte }}</a>
+    <a href="{{ u }}?vista=b&scheda=mansioni"{% if scheda_tab == "mansioni" %} class="is-scelto" aria-current="true"{% endif %}>Mansioni: {{ persona.mansioni|length }}</a>
+    <a href="{{ u }}?vista=b&scheda=competenze"{% if scheda_tab == "competenze" %} class="is-scelto" aria-current="true"{% endif %}>Competenze: {{ persona.competenze|length }}</a>
+  </nav>
+  {% if scheda_tab == "mansioni" %}
+  <section class="es-s-card">{% include "anagrafica/partials/_scheda_prof_mansioni.html" %}</section>
+  {% elif scheda_tab == "competenze" %}
+  <section class="es-s-card">{% include "anagrafica/partials/_scheda_prof_competenze.html" %}</section>
+  {% else %}
+  <section class="es-s-card">
+    <h2 class="es-s-h">Sessioni formative per anno <span>{{ righe|length }}</span></h2>
+    {% include "anagrafica/partials/_scheda_prof_sessioni.html" with elenco=righe per_anno=1 %}
+  </section>
+  {% endif %}
+
+  {% else %}
+  <div class="fx-flusso">
+    <div class="fx-blocco fx-pieno"><section class="es-s-card"><div class="es-s-testa"><dl class="es-s-campi">
+      {% for c in persona.campi %}<div class="es-s-campo"><dt>{{ c.etichetta }}:</dt><dd>{{ c.valore }}</dd></div>{% endfor %}
+    </dl></div></section></div>
+
+    <div class="fx-blocco fx-pieno"><section class="es-s-card">
+      <h2 class="es-s-h">Sessioni formative <span>{{ righe|length }} di {{ n_tutte }}</span></h2>
+      <form method="get" style="margin:0"><nav class="rq-filtri" aria-label="Filtra le sessioni formative" style="padding:10px 16px 0">
+        <a href="{{ u }}{% if anno %}?anno={{ anno }}{% endif %}"{% if not filtro %} class="is-scelto" aria-current="true"{% endif %}>Tutte: {{ n_tutte }}</a>
+        {% for f in filtri %}<a href="{{ u }}?tipo={{ f.chiave }}{% if anno %}&anno={{ anno }}{% endif %}"{% if filtro == f.chiave %} class="is-scelto" aria-current="true"{% endif %}>{{ f.nome }}: {{ f.n }}</a>{% endfor %}
+        {% if filtro %}<input type="hidden" name="tipo" value="{{ filtro }}">{% endif %}
+        <select name="anno" class="sp-anno" aria-label="Anno" data-sp-anno><option value="">Tutti gli anni</option>{% for a in anni %}<option value="{{ a }}"{% if anno == a|stringformat:"s" %} selected{% endif %}>{{ a }}</option>{% endfor %}</select>
+      </nav></form>
+      {% include "anagrafica/partials/_scheda_prof_sessioni.html" with elenco=righe %}
+    </section></div>
+
+    <div class="fx-blocco"><section class="es-s-card">{% include "anagrafica/partials/_scheda_prof_mansioni.html" %}</section></div>
+    <div class="fx-blocco fx-largo"><section class="es-s-card">{% include "anagrafica/partials/_scheda_prof_competenze.html" %}</section></div>
+  </div>
+  {% endif %}
+</div>
+<script nonce="{{ csp_nonce }}">
+(function () { var s = document.querySelector('[data-sp-anno]'); if (s) s.addEventListener('change', function () { s.form.submit(); }); })();
+</script>
+{% endblock %}

@@ -7,6 +7,7 @@ from . import views_attestati_sicurezza
 from . import views_attestati_cartella
 from . import views_coefficienti
 from . import views_sessioni
+from . import views_scheda_professionale
 from . import views_sessione_prepara
 from . import views_skm
 from . import views_mpq
@@ -477,6 +478,7 @@ urlpatterns = [
     path("competenze/sessioni/<int:pk>/chiudi/", views_sessioni.chiudi, name="sessione_chiudi"),
     path("competenze/sessioni/<int:pk>/pdf/", views_sessioni.pdf, name="sessione_pdf"),
     path("competenze/storico/<int:legacy_id>/pdf/", views_sessioni.storico_pdf, name="storico_competenze_pdf"),
+    path("competenze/scheda-professionale/<int:legacy_id>/", views_scheda_professionale.scheda, name="scheda_professionale"),
     path("competenze/sessioni/matricole/", views_sessioni.matricole, name="sessioni_matricole"),
     path("competenze/sessioni/<int:pk>/file/<str:cosa>/", views_sessioni.scarica, name="sessione_file"),
     path("competenze/sessioni/<int:pk>/file/<str:cosa>/<int:riga_pk>/", views_sessioni.scarica, name="sessione_file_riga"),
