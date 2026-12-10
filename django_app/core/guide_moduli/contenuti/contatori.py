@@ -172,6 +172,9 @@ GUIDA = {
                     "tipi proposti, nuovi asset in automatico, rapporto mensile, secondo livello e minuti dell'escalation, flusso "
                     "Teams (da Automazioni), Telegram (spento di default; token e chat nel .env: TELEGRAM_BOT_TOKEN, "
                     "TELEGRAM_CHAT_ID; «Prova invio»), fotogrammi, prova mensile; poi «Prova l'allarme».",
+                    "Mappa degli asset critici: clic sul punto = scheda a lato; filtri Tutti / Non funzionano / Attenzione / "
+                    "Zone scoperte / piano; livelli «Coni di visuale» (acceso) e «Collegamenti agli switch» (acceso da solo se uno "
+                    "switch è la causa comune); «Disegna i coni» con «Contatori - Gestione». I punti si collocano da Asset › Planimetrie.",
                     "Switch per SOC › Rete e VPN: «+ Aggiungi uno switch» (In rete adesso) o «Usa per la rete» nella scheda di un "
                     "apparato del Monitor SNMP: dati, «Prova la lettura» con OK/NO per ogni tabella, poi «Salva lo switch».",
                     "Per l'immagine delle telecamere: in «Modifica» l'indirizzo del fotogramma JPEG (dal manuale della telecamera) con "

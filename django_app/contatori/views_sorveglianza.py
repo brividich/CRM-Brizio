@@ -413,7 +413,7 @@ def sorveglianza_presa(request, pk):
     sv.prendi_in_carico(s, nome)
     log_action(request, "sorveglianza_presa_in_carico", "contatori", {"stato": s.stato}, oggetto=s)
     messages.success(request, f"{s.asset.name}: te ne occupi tu. Gli avvisi ripetuti si fermano fino al ripristino.")
-    return redirect("contatori:sorveglianza")
+    return redirect("contatori:sorveglianza_mappa" if request.POST.get("torna") == "mappa" else "contatori:sorveglianza")
 
 
 @require_POST
@@ -586,9 +586,33 @@ def sorveglianza_conferma(request, pk):
 
 
 def sorveglianza_mappa(request):
-    """Asset critici sulle planimetrie, colorati come nel Semaforo. Si aggiorna da sola ogni minuto."""
-    piante = sv.mappa()
+    """Asset critici sulle planimetrie, colorati come nel Semaforo; clic sul punto = scheda a lato; livelli «Coni di
+    visuale» e «Collegamenti agli switch». Si aggiorna da sola ogni minuto (in pausa mentre si disegna un cono)."""
+    gestione = bool(puo_gestire(request))
+    piante = sv.mappa(gestione=gestione)
+    giu = {sw["id"]: sw for p in piante for sw in p["switch"] if sw["giu"]}
     return render(request, "contatori/sorveglianza_mappa.html", {
-        "piante": piante, "rossi": sum(p["rossi"] for p in piante), "ora": timezone.localtime(),
-        "schermo": request.GET.get("schermo") == "1",
+        "piante": piante, "rossi": sum(p["rossi"] for p in piante), "gialli": sum(p["gialli"] for p in piante),
+        "punti_tot": sum(len(p["punti"]) for p in piante), "switch_giu": list(giu.values()), "ora": timezone.localtime(),
+        "schermo": request.GET.get("schermo") == "1", "gestione": gestione,
+        "dati_mappa": {"piante": piante, "gestione": gestione},
     })
+
+
+@require_POST
+@richiede_gestione
+def sorveglianza_cono(request, pk):
+    """Salva il cono di visuale disegnato sulla Mappa (JSON). Direzione vuota = togli il cono."""
+    from django.http import JsonResponse
+
+    s = get_object_or_404(SorveglianzaAsset.objects.select_related("asset"), pk=pk)
+    prima = [s.cono_direzione, s.cono_apertura, s.cono_portata]
+    try:
+        sv.salva_cono(s, request.POST.get("direzione"), request.POST.get("apertura"), request.POST.get("portata"))
+    except (TypeError, ValueError):
+        return JsonResponse({"ok": False, "errore": "Valori del cono non validi."}, status=400)
+    dopo = [s.cono_direzione, s.cono_apertura, s.cono_portata]
+    if prima != dopo:
+        log_action(request, "sorveglianza_cono", "contatori", {"prima": prima, "dopo": dopo}, oggetto=s)
+    return JsonResponse({"ok": True, "cono": {"dir": s.cono_direzione, "ap": s.cono_apertura, "port": s.cono_portata}
+                         if s.cono_direzione is not None else None})

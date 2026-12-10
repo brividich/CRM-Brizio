@@ -940,7 +940,18 @@ def rete_adesso(request):
         return redirect(request.get_full_path())
     vista = _vista_rete_adesso(request)
     return render(request, "security/rete_adesso.html", {
-        **pagina_adesso(con_tecnica=vista == "tecnica"), **_rete_contesto(request), "vista": vista})
+        **pagina_adesso(con_tecnica=vista == "tecnica"), **_rete_contesto(request), "vista": vista,
+        "puo_aggiungere_switch": _puo_gestire_contatori(request)})
+
+
+def _puo_gestire_contatori(request) -> bool:
+    """«+ Aggiungi uno switch» solo a chi ha «Contatori - Gestione» (la procedura sta nel modulo Contatori)."""
+    try:
+        from contatori.permessi import puo_gestire
+
+        return bool(puo_gestire(request))
+    except Exception:  # noqa: BLE001 - modulo Contatori assente o permesso non leggibile: niente link
+        return False
 
 
 def _vista_rete_adesso(request) -> str:

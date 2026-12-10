@@ -996,6 +996,11 @@ class SorveglianzaAsset(models.Model):
     immagine_hash = models.CharField(max_length=64, blank=True, default="")
     immagine_hash_dal = models.DateTimeField(null=True, blank=True, help_text="Da quando il fotogramma è identico.")
     immagine_controllata_il = models.DateTimeField(null=True, blank=True)
+    # Cono di visuale sulla Mappa (disegnato una volta da chi gestisce): direzione in gradi (0 = verso destra, senso orario),
+    # apertura in gradi, portata in % della larghezza della pianta. Direzione vuota = nessun cono.
+    cono_direzione = models.PositiveSmallIntegerField(null=True, blank=True)
+    cono_apertura = models.PositiveSmallIntegerField(default=70)
+    cono_portata = models.PositiveSmallIntegerField(default=15)
     # UPS che alimenta l'asset (dal Monitor SNMP): se è a batteria, la causa probabile di una caduta è la corrente.
     ups = models.ForeignKey(DispositivoSNMP, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
                             help_text="UPS che alimenta l'asset (Monitor SNMP, UPS-MIB).")

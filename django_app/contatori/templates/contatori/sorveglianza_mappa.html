@@ -1,6 +1,5 @@
 {% extends "core/base.html" %}
 {% block title %}Mappa asset critici{% endblock %}
-{% block extra_head %}{% if not schermo %}<meta http-equiv="refresh" content="60">{% endif %}{% endblock %}
 {% block layout_sidebar %}{% if not schermo %}{{ block.super }}{% endif %}{% endblock %}
 {% block layout_header %}{% if not schermo %}{{ block.super }}{% endif %}{% endblock %}
 {% block subnav %}{% if not schermo %}{{ block.super }}{% endif %}{% endblock %}
@@ -13,19 +12,296 @@
   <span class="sem-spazio"></span>
   <a class="btn ghost small" href="{% url 'contatori:sorveglianza_semaforo' %}{% if schermo %}?schermo=1{% endif %}">Semaforo</a>
   {% if schermo %}<button type="button" class="btn ghost small" data-sem-suono>Attiva il suono</button><button type="button" class="btn ghost small" data-sem-intero>Schermo intero</button><a class="btn ghost small" href="?">Esci</a>
-  {% else %}<a class="btn ghost small" href="?schermo=1">Modalità monitor</a>{% endif %}
+  {% else %}<a class="btn ghost small" href="?schermo=1">Modalità monitor</a>{% if gestione %}<a class="btn ghost small" href="{% url 'contatori:guida' %}#asset-critici-mappa">? Guida</a>{% endif %}{% endif %}
 </div>
-<div id="sem-corpo" data-rossi="{{ rossi }}">
+{% if piante %}
+<div class="mp-barra" role="toolbar" aria-label="Filtri e livelli della mappa">
+  <div class="mp-gruppo" aria-label="Filtro">
+    <button type="button" class="mp-chip is-on" data-mp-filtro="tutti">Tutti <b data-mp-n="tutti">{{ punti_tot }}</b></button>
+    <button type="button" class="mp-chip" data-mp-filtro="rosso">Non funzionano <b data-mp-n="rosso">{{ rossi }}</b></button>
+    <button type="button" class="mp-chip" data-mp-filtro="giallo">Attenzione <b data-mp-n="giallo">{{ gialli }}</b></button>
+    <button type="button" class="mp-chip" data-mp-filtro="scoperte" title="Zone che vedeva una telecamera giù e che nessun'altra telecamera copre">Zone scoperte <b data-mp-n="scoperte">0</b></button>
+  </div>
+  {% if piante|length > 1 %}<div class="mp-gruppo" aria-label="Piano">
+    <button type="button" class="mp-chip is-on" data-mp-pianta="">Tutte le piante</button>
+    {% for p in piante %}<button type="button" class="mp-chip" data-mp-pianta="{{ p.id }}">{{ p.nome }}</button>{% endfor %}
+  </div>{% endif %}
+  <div class="mp-gruppo mp-livelli" aria-label="Livelli">
+    <button type="button" class="mp-chip mp-liv" data-mp-livello="coni" aria-pressed="false">Coni di visuale</button>
+    <button type="button" class="mp-chip mp-liv" data-mp-livello="linee" aria-pressed="false">Collegamenti agli switch</button>
+    {% if gestione and not schermo %}<button type="button" class="mp-chip" data-mp-disegna aria-pressed="false">Disegna i coni</button>{% endif %}
+  </div>
+</div>
+<p class="mp-aiuto" data-mp-aiuto hidden>Disegno dei coni: clic su una telecamera, poi sulla pianta nel punto verso cui guarda (la distanza è la portata). Apertura e «Togli il cono» nella scheda a lato. L'aggiornamento automatico resta in pausa finché disegni.</p>
+{% endif %}
+<div id="sem-corpo" data-rossi="{{ rossi }}" data-aggiorna="1">
+{% for sw in switch_giu %}<div class="sem-banner rosso" data-mp-switch-giu><strong>Switch {{ sw.nome }}: causa probabile comune</strong> ({{ sw.giu }}). Le linee rosse mostrano gli asset collegati.</div>{% endfor %}
 {% if rossi %}<div class="sem-banner rosso"><strong>{{ rossi }} non funzion{{ rossi|pluralize:"a,ano" }}</strong> (punti rossi). L'IT è già stato avvisato in automatico.</div>
 {% elif piante %}<div class="sem-banner verde">Funziona tutto.</div>{% endif %}
 {% for p in piante %}
-<div class="sem-pianta-box"><h2>{{ p.nome }}</h2>
-  <div class="sem-pianta"><img src="{{ p.immagine }}" alt="Planimetria {{ p.nome }}">
-    {% for m in p.punti %}<span class="sem-punto {{ m.colore }}" style="left:{{ m.x|stringformat:'.2f' }}%;top:{{ m.y|stringformat:'.2f' }}%" title="{{ m.nome }}: {{ m.testo }}{% if m.dove %} · {{ m.dove }}{% endif %}"></span>{% endfor %}
-  </div></div>
+<div class="sem-pianta-box" data-mp-box="{{ p.id }}"><h2>{{ p.nome }}</h2>
+  <div class="sem-pianta mp-pianta" data-mp-pianta-id="{{ p.id }}"><img src="{{ p.immagine }}" alt="Planimetria {{ p.nome }}">
+    <svg class="mp-svg" aria-hidden="true"></svg>
+    {% for m in p.punti %}<button type="button" class="sem-punto {{ m.colore }}" data-mp-punto="{{ m.id }}" style="left:{{ m.x|stringformat:'.2f' }}%;top:{{ m.y|stringformat:'.2f' }}%" title="{{ m.nome }}: {{ m.testo }}{% if m.dove %} · {{ m.dove }}{% endif %}" aria-label="{{ m.nome }}: {{ m.testo }}"></button>{% endfor %}
+  </div>
+  <p class="mp-nota" data-mp-non-collocati hidden></p>
+</div>
 {% empty %}
 <p class="empty">Nessun asset sorvegliato è collocato su una planimetria attiva. Si collocano da Asset › Planimetrie.</p>
 {% endfor %}
+{{ dati_mappa|json_script:"mp-dati" }}
 </div>
+<aside class="mp-scheda" id="mp-scheda" hidden aria-label="Scheda dell'asset">
+  <div class="mp-scheda-testa"><span class="sem-punto" data-mp-s-luce></span><strong data-mp-s-nome></strong>
+    <button type="button" class="mp-chiudi" data-mp-chiudi aria-label="Chiudi">✕</button></div>
+  <div class="muted" data-mp-s-sotto></div>
+  <div class="mp-stato" data-mp-s-stato></div>
+  <dl class="mp-fatti" data-mp-s-fatti></dl>
+  {% if gestione %}<div class="mp-azioni" data-mp-s-azioni>
+    <form method="post" data-mp-presa>{% csrf_token %}<input type="hidden" name="torna" value="mappa"><button class="btn">Me ne occupo</button></form>
+    <a class="hub-btn" data-mp-foto>Fotogramma (resta nel registro)</a>
+    <a class="hub-btn" data-mp-scheda-asset>Apri la scheda dell'asset</a>
+  </div>
+  <div class="mp-cono-edit" data-mp-cono-edit hidden>
+    <label>Apertura del cono <select data-mp-apertura><option value="30">30°</option><option value="45">45°</option><option value="60">60°</option><option value="70">70°</option><option value="90">90°</option><option value="120">120°</option><option value="180">180°</option></select></label>
+    <button type="button" class="hub-btn" data-mp-togli>Togli il cono</button>
+    <p class="muted" data-mp-cono-esito></p>
+  </div>{% endif %}
+</aside>
+<style>
+.mp-scheda[hidden],.mp-scheda [hidden],.mp-barra [hidden],[data-mp-box][hidden]{display:none!important}
+.mp-barra{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:0 0 12px}
+.mp-gruppo{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.mp-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;border:1px solid rgba(127,127,127,.35);background:var(--surface,#fff);color:inherit;font:inherit;font-size:.9em;font-weight:600;cursor:pointer}
+.mp-chip b{font-weight:800}.mp-chip.is-on,.mp-chip[aria-pressed="true"]{background:#0f172a;border-color:#0f172a;color:#fff}
+.mp-liv::before{content:"";width:12px;height:12px;border-radius:3px;border:2px solid currentColor;box-sizing:border-box}
+.mp-liv[aria-pressed="true"]{background:#1e3a8a;border-color:#1e3a8a}.mp-liv[aria-pressed="true"]::before{background:currentColor;box-shadow:inset 0 0 0 2px #1e3a8a}
+.mp-aiuto{padding:8px 12px;border-radius:10px;background:#eff6ff;border:1px solid #93c5fd;color:#1e3a8a;margin:0 0 12px}
+.mp-pianta{display:block;width:100%}.mp-pianta img{width:100%}
+.mp-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.mp-pianta .sem-punto{padding:0;cursor:pointer;z-index:2}
+.mp-pianta .sem-punto.is-scelto{outline:3px solid #0f172a;outline-offset:3px}
+.mp-pianta .sem-punto.mp-spento{opacity:.25;animation:none}
+.mp-pianta.is-disegno{cursor:crosshair}
+.mp-sw{position:absolute;transform:translate(-50%,-50%);z-index:3;padding:3px 8px;border-radius:6px;background:#1e3a8a;color:#fff;font-size:11px;font-weight:700;white-space:nowrap;pointer-events:none}
+.mp-sw.is-giu{background:#dc2626}
+.mp-nota{font-size:.85em;opacity:.8;margin:6px 0 0}
+.mp-scheda{position:fixed;top:84px;right:16px;bottom:16px;width:min(340px,calc(100vw - 32px));overflow:auto;z-index:50;background:var(--surface,#fff);border:1px solid rgba(127,127,127,.3);border-radius:14px;padding:16px;box-shadow:0 12px 32px rgba(15,23,42,.18)}
+.mp-scheda-testa{display:flex;align-items:center;gap:8px;font-size:1.05em}.mp-scheda-testa .sem-punto{position:static;margin:0;flex:0 0 18px}
+.mp-chiudi{margin-left:auto;border:0;background:none;font-size:18px;cursor:pointer;color:inherit}
+.mp-stato{margin:10px 0;padding:8px 10px;border-radius:8px;font-weight:600;background:#f1f5f9}
+.mp-stato.rosso{background:#fee2e2;color:#991b1b}.mp-stato.giallo{background:#fef3c7;color:#92400e}.mp-stato.verde{background:#dcfce7;color:#166534}
+.mp-fatti{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0 0 12px;font-size:.92em}.mp-fatti dt{opacity:.7}.mp-fatti dd{margin:0;overflow-wrap:anywhere}
+.mp-azioni{display:flex;flex-direction:column;gap:6px}.mp-azioni form{margin:0}.mp-azioni .btn,.mp-azioni .hub-btn{width:100%;text-align:center;justify-content:center;box-sizing:border-box}
+.mp-cono-edit{margin-top:12px;padding-top:12px;border-top:1px solid rgba(127,127,127,.25);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+@media (max-width:700px){.mp-scheda{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:60vh}}
+</style>
+<script>
+(function () {
+  var COLORI = {verde: "#16a34a", giallo: "#f59e0b", rosso: "#dc2626", grigio: "#9ca3af"};
+  var NS = "http://www.w3.org/2000/svg";
+  var URL_PRESA = "{% url 'contatori:sorveglianza_presa' 0 %}", URL_CONO = "{% url 'contatori:sorveglianza_cono' 0 %}",
+      URL_FOTO = "{% url 'contatori:sorveglianza_fotogramma' 0 %}";
+  var scheda = document.getElementById("mp-scheda");
+  var salvati = {};
+  try { salvati = JSON.parse(localStorage.getItem("hub-mappa-livelli") || "{}"); } catch (e) { salvati = {}; }
+  // Predefiniti: coni accesi (si vede cosa resta scoperto), collegamenti spenti (sulla pianta fanno confusione)
+  // ma accesi da soli quando uno switch è la causa comune di una caduta.
+  var stato = {filtro: "tutti", pianta: "", coni: salvati.coni !== false, linee: salvati.linee === true, disegno: false, scelto: null};
+  var dati = null, indice = {};
+
+  function el(tag, attrs, figli) {
+    var n = tag.indexOf("svg:") === 0 ? document.createElementNS(NS, tag.slice(4)) : document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, attrs[k]); });
+    (figli || []).forEach(function (f) { n.appendChild(typeof f === "string" ? document.createTextNode(f) : f); });
+    return n;
+  }
+  function leggi() {
+    var nodo = document.getElementById("mp-dati");
+    dati = nodo ? JSON.parse(nodo.textContent) : {piante: [], gestione: false};
+    indice = {};
+    dati.piante.forEach(function (p) { p.punti.forEach(function (m) { indice[m.id] = {m: m, p: p}; }); });
+  }
+  function cono(m, r) {
+    var c = m.cono, a1 = (c.dir - c.ap / 2) * Math.PI / 180, a2 = (c.dir + c.ap / 2) * Math.PI / 180, R = c.port;
+    var x1 = m.x + R * Math.cos(a1), y1 = m.y * r + R * Math.sin(a1), x2 = m.x + R * Math.cos(a2), y2 = m.y * r + R * Math.sin(a2);
+    return "M" + m.x + " " + (m.y * r) + " L" + x1 + " " + y1 + " A" + R + " " + R + " 0 " + (c.ap > 180 ? 1 : 0) + " 1 " + x2 + " " + y2 + " Z";
+  }
+  function passa(m) { return stato.filtro === "tutti" || stato.filtro === "scoperte" || m.colore === stato.filtro; }
+
+  function disegnaPianta(p) {
+    var box = document.querySelector('[data-mp-pianta-id="' + p.id + '"]'); if (!box) return 0;
+    var img = box.querySelector("img"), svg = box.querySelector(".mp-svg");
+    if (!img.naturalWidth) { img.addEventListener("load", function () { disegna(); }, {once: true}); return 0; }
+    var r = img.naturalHeight / img.naturalWidth, H = 100 * r;
+    svg.setAttribute("viewBox", "0 0 100 " + H); svg.setAttribute("preserveAspectRatio", "none");
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    box.querySelectorAll(".mp-sw").forEach(function (n) { n.remove(); });
+    var sw = {}; p.switch.forEach(function (s) { sw[s.id] = s; });
+    var scoperte = 0;
+    // Zone scoperte: coni delle telecamere giù meno i coni di quelle che funzionano (maschera SVG).
+    var giu = p.punti.filter(function (m) { return m.cono && m.colore === "rosso"; });
+    if (stato.filtro === "scoperte" && giu.length) {
+      var defs = el("svg:defs"), mask = el("svg:mask", {id: "mp-mask-" + p.id, maskUnits: "userSpaceOnUse", x: 0, y: 0, width: 100, height: H});
+      mask.appendChild(el("svg:rect", {x: 0, y: 0, width: 100, height: H, fill: "black"}));
+      giu.forEach(function (m) { mask.appendChild(el("svg:path", {d: cono(m, r), fill: "white"})); });
+      p.punti.forEach(function (m) { if (m.cono && m.colore !== "rosso" && m.colore !== "grigio") mask.appendChild(el("svg:path", {d: cono(m, r), fill: "black"})); });
+      var tratt = el("svg:pattern", {id: "mp-tratt-" + p.id, patternUnits: "userSpaceOnUse", width: 1.6, height: 1.6, patternTransform: "rotate(45)"});
+      tratt.appendChild(el("svg:rect", {width: 1.6, height: 1.6, fill: "rgba(220,38,38,.18)"}));
+      tratt.appendChild(el("svg:line", {x1: 0, y1: 0, x2: 0, y2: 1.6, stroke: "#dc2626", "stroke-width": .5}));
+      defs.appendChild(mask); defs.appendChild(tratt); svg.appendChild(defs);
+      svg.appendChild(el("svg:rect", {x: 0, y: 0, width: 100, height: H, fill: "url(#mp-tratt-" + p.id + ")", mask: "url(#mp-mask-" + p.id + ")"}));
+      scoperte = giu.length;
+    } else if (stato.coni) {
+      p.punti.forEach(function (m) {
+        if (!m.cono || !passa(m)) return;
+        var col = COLORI[m.colore] || COLORI.grigio;
+        svg.appendChild(el("svg:path", {d: cono(m, r), fill: col, "fill-opacity": m.colore === "rosso" ? .32 : .16, stroke: col, "stroke-opacity": .6, "stroke-width": .2}));
+      });
+    }
+    if (stato.filtro === "scoperte") scoperte = giu.length;
+    if (stato.linee) {
+      p.punti.forEach(function (m) {
+        var s = sw[m.switch]; if (!s || !s.collocato || !passa(m)) return;
+        svg.appendChild(el("svg:line", {x1: m.x, y1: m.y * r, x2: s.x, y2: s.y * r, stroke: s.giu ? "#dc2626" : "#2563eb",
+          "stroke-width": s.giu ? .45 : .28, "stroke-dasharray": s.giu ? "1.2 .8" : ""}));
+      });
+      p.switch.forEach(function (s) {
+        if (!s.collocato) return;
+        box.appendChild(el("span", {"class": "mp-sw" + (s.giu ? " is-giu" : ""), style: "left:" + s.x + "%;top:" + s.y + "%"}, ["⇄ " + s.nome]));
+      });
+    }
+    var fuori = p.switch.filter(function (s) { return !s.collocato; }).map(function (s) { return s.nome + (s.giu ? " (giù)" : ""); });
+    var nota = box.parentNode.querySelector("[data-mp-non-collocati]");
+    if (nota) {
+      nota.hidden = !(stato.linee && fuori.length);
+      nota.textContent = "Switch non collocati su questa pianta: " + fuori.join(", ") + ". Si collocano come gli asset, da Asset › Planimetrie.";
+    }
+    box.querySelectorAll("[data-mp-punto]").forEach(function (b) {
+      var v = indice[b.getAttribute("data-mp-punto")];
+      b.classList.toggle("mp-spento", !!v && !passa(v.m));
+      b.classList.toggle("is-scelto", String(stato.scelto) === b.getAttribute("data-mp-punto"));
+    });
+    box.classList.toggle("is-disegno", stato.disegno);
+    return scoperte;
+  }
+  function disegna() {
+    if (!dati) return;
+    var scoperte = 0;
+    dati.piante.forEach(function (p) {
+      var box = document.querySelector('[data-mp-box="' + p.id + '"]');
+      if (box) box.hidden = !!stato.pianta && String(p.id) !== stato.pianta;
+      scoperte += disegnaPianta(p) || 0;
+    });
+    if (stato.filtro !== "scoperte") {
+      scoperte = 0;
+      dati.piante.forEach(function (p) { p.punti.forEach(function (m) { if (m.cono && m.colore === "rosso") scoperte++; }); });
+    }
+    var n = document.querySelector('[data-mp-n="scoperte"]'); if (n) n.textContent = scoperte;
+    document.querySelectorAll("[data-mp-filtro]").forEach(function (b) { b.classList.toggle("is-on", b.getAttribute("data-mp-filtro") === stato.filtro); });
+    document.querySelectorAll("[data-mp-pianta]").forEach(function (b) { b.classList.toggle("is-on", b.getAttribute("data-mp-pianta") === stato.pianta); });
+    document.querySelectorAll("[data-mp-livello]").forEach(function (c) { c.setAttribute("aria-pressed", stato[c.getAttribute("data-mp-livello")] ? "true" : "false"); });
+  }
+  function pausa() { document.body.classList.toggle("sem-pausa", stato.disegno || (scheda && !scheda.hidden)); }
+
+  function apriScheda(id) {
+    var v = indice[id]; if (!v || !scheda) return;
+    var m = v.m; stato.scelto = id;
+    scheda.querySelector("[data-mp-s-luce]").className = "sem-punto " + m.colore;
+    scheda.querySelector("[data-mp-s-nome]").textContent = m.nome;
+    scheda.querySelector("[data-mp-s-sotto]").textContent = [m.tipo, m.dove, v.p.nome].filter(Boolean).join(" · ");
+    var st = scheda.querySelector("[data-mp-s-stato]");
+    st.className = "mp-stato " + m.colore; st.textContent = m.testo + (m.dal ? " dal " + m.dal : "");
+    var fatti = scheda.querySelector("[data-mp-s-fatti]"); fatti.innerHTML = "";
+    function riga(k, val) { if (val) { fatti.appendChild(el("dt", {}, [k])); fatti.appendChild(el("dd", {}, [val])); } }
+    riga("Se ne occupa", m.preso);
+    var s = (v.p.switch || []).filter(function (x) { return x.id === m.switch; })[0];
+    riga("Switch", m.switch_nome ? m.switch_nome + (m.porta ? " · porta " + m.porta : "") + (s && s.giu ? " (causa probabile: " + s.giu + ")" : "") : "");
+    riga("Cono di visuale", m.cono ? m.cono.ap + "°, verso " + m.cono.dir + "°" : (dati.gestione ? "non disegnato" : ""));
+    var az = scheda.querySelector("[data-mp-s-azioni]");
+    if (az) {
+      var presa = az.querySelector("[data-mp-presa]");
+      presa.action = URL_PRESA.replace("/0/", "/" + m.id + "/");
+      presa.hidden = !(m.colore === "rosso" || m.colore === "giallo") || !!m.preso;
+      var foto = az.querySelector("[data-mp-foto]"); foto.href = URL_FOTO.replace("/0/", "/" + m.id + "/"); foto.hidden = !m.foto;
+      var sa = az.querySelector("[data-mp-scheda-asset]"); sa.href = m.asset_url || "#"; sa.hidden = !m.asset_url;
+    }
+    var ed = scheda.querySelector("[data-mp-cono-edit]");
+    if (ed) {
+      ed.hidden = !stato.disegno;
+      ed.querySelector("[data-mp-apertura]").value = String(m.cono ? m.cono.ap : 70);
+      ed.querySelector("[data-mp-cono-esito]").textContent = m.cono ? "" : "Clic sulla pianta nel punto verso cui guarda.";
+    }
+    scheda.hidden = false; pausa(); disegna();
+  }
+  function chiudi() { if (scheda) scheda.hidden = true; stato.scelto = null; pausa(); disegna(); }
+
+  function salvaCono(id, valori) {
+    var v = indice[id]; if (!v) return;
+    var fd = new FormData(); var tok = document.querySelector("[name=csrfmiddlewaretoken]");
+    fd.append("csrfmiddlewaretoken", tok ? tok.value : "");
+    Object.keys(valori).forEach(function (k) { fd.append(k, valori[k]); });
+    var esito = scheda.querySelector("[data-mp-cono-esito]");
+    fetch(URL_CONO.replace("/0/", "/" + id + "/"), {method: "POST", body: fd, credentials: "same-origin", headers: {"X-Requested-With": "fetch"}})
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j.ok) throw new Error(j.errore || "errore");
+        v.m.cono = j.cono; apriScheda(id);
+        if (esito) esito.textContent = j.cono ? "Cono salvato." : "Cono tolto.";
+      })
+      .catch(function () { if (esito) esito.textContent = "Cono non salvato: riprova."; });
+  }
+
+  document.addEventListener("click", function (e) {
+    var t = e.target;
+    var liv = t.closest("[data-mp-livello]");
+    if (liv) {
+      var k = liv.getAttribute("data-mp-livello"); stato[k] = !stato[k];
+      try { localStorage.setItem("hub-mappa-livelli", JSON.stringify({coni: stato.coni, linee: stato.linee})); } catch (x) {}
+      disegna(); return;
+    }
+    var filtro = t.closest("[data-mp-filtro]"); if (filtro) { stato.filtro = filtro.getAttribute("data-mp-filtro"); disegna(); return; }
+    var pianta = t.closest("[data-mp-pianta]"); if (pianta) { stato.pianta = pianta.getAttribute("data-mp-pianta"); disegna(); return; }
+    var dis = t.closest("[data-mp-disegna]");
+    if (dis) {
+      stato.disegno = !stato.disegno; dis.setAttribute("aria-pressed", stato.disegno ? "true" : "false");
+      var aiuto = document.querySelector("[data-mp-aiuto]"); if (aiuto) aiuto.hidden = !stato.disegno;
+      if (stato.disegno) stato.coni = true;
+      if (stato.scelto) apriScheda(stato.scelto); else { pausa(); disegna(); }
+      return;
+    }
+    if (t.closest("[data-mp-chiudi]")) { chiudi(); return; }
+    if (t.closest("[data-mp-togli]")) { if (stato.scelto) salvaCono(stato.scelto, {direzione: ""}); return; }
+    var punto = t.closest("[data-mp-punto]"); if (punto) { apriScheda(punto.getAttribute("data-mp-punto")); return; }
+    var box = t.closest("[data-mp-pianta-id]");
+    if (box && stato.disegno && stato.scelto) {
+      var v = indice[stato.scelto]; if (!v || String(v.p.id) !== box.getAttribute("data-mp-pianta-id")) return;
+      var rc = box.getBoundingClientRect(), img = box.querySelector("img"), r = img.naturalHeight / img.naturalWidth;
+      var x = (e.clientX - rc.left) / rc.width * 100, y = (e.clientY - rc.top) / rc.height * 100 * r;
+      var dx = x - v.m.x, dy = y - v.m.y * r, dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < 1) return;
+      var dir = Math.round((Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360);
+      salvaCono(stato.scelto, {direzione: dir, apertura: scheda.querySelector("[data-mp-apertura]").value, portata: Math.round(dist)});
+    }
+  });
+  document.addEventListener("change", function (e) {
+    var ap = e.target.closest("[data-mp-apertura]");
+    if (ap && stato.scelto) {
+      var v = indice[stato.scelto];
+      if (v && v.m.cono) salvaCono(stato.scelto, {direzione: v.m.cono.dir, apertura: ap.value, portata: v.m.cono.port});
+    }
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && scheda && !scheda.hidden) chiudi(); });
+  function avvia() {
+    leggi();
+    if (document.querySelector("[data-mp-switch-giu]")) stato.linee = true;
+    if (stato.scelto && !indice[stato.scelto]) chiudi();
+    disegna();
+  }
+  document.addEventListener("sem:aggiornato", avvia);
+  window.addEventListener("resize", disegna);
+  avvia();
+})();
+</script>
 {% include "contatori/_sorveglianza_schermo.html" %}
 {% endblock %}
