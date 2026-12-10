@@ -14,7 +14,7 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - **Perché** (misure del 10/12/2026): da remoto la sezione finiva con «RuntimeError: #< CLIXML …», cioè l'avanzamento di PowerShell preso per errore, e la CPU e la memoria dei processi Waitress e qcluster non si vedevano.
 - `tools/misura_prestazioni.py`: avanzamento spento (`$ProgressPreference`), risposta ed errori in UTF-8 (le lettere accentate dei messaggi di Windows facevano fallire la lettura), sessione CIM via WinRM e, se non parte, via DCOM (nel risultato «letti da remoto via …»); `errore_powershell()` estrae dal CLIXML il messaggio vero, che finisce nella nota e nel JSON (`processi.messaggio`).
 - Prova su questo PC: lettura locale riuscita; con un server che non esiste la nota riporta i due errori (WinRM e DCOM) invece del CLIXML.
-- Test in `core/test_misura_prestazioni_script.py` (14 test); `docs/ai/06_TESTING_AND_QUALITY_GATES.md` aggiornato.
+- Test in `core/test_misura_prestazioni_script.py` (10 test); `docs/ai/06_TESTING_AND_QUALITY_GATES.md` aggiornato.
 
 ### Assistente AI: istruzioni comuni riviste e misura delle risposte su dati, documenti e domande senza dati
 
