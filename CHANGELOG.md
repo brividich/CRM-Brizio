@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Velocità, lato database: meno letture ripetute dal giro del SOC
+
+- **Perché** (misura di produzione in sola lettura del 10/12/2026): fra le query con più CPU di SQL Server c'era la lettura delle decisioni passate degli alert (`security_securityalertactionlog` con l'alert e il suo evento, circa 270 esecuzioni l'ora da 53 ms e 2.300 pagine): il giro «Proposte di chiusura dell'AI» la rifaceva ogni 15 minuti per ognuno degli alert aperti, anche se dipende solo dal tipo di alert (sorgente + tipo di evento).
+- `security/services/ai_proposte.py`: nel giro pianificato le decisioni delle persone e le proposte scartate si leggono una volta per tipo di alert (`_log_decisioni`, `_errori_decisioni`, memoria che vive quanto un giro: al giro dopo si rilegge tutto); le righe dell'alert in esame si tolgono in memoria. Il testo dato all'AI non cambia, quindi nessuna proposta viene rifatta. Fuori dal giro (`decisioni_passate(alert)` senza memoria) tutto come prima.
+- Test `security/tests/test_ai_proposte.py` (`test_decisioni_passate_lette_una_volta_per_tipo_nel_giro`: stesso testo, 1 lettura invece di 4 con quattro alert dello stesso tipo). Nessuna migrazione, nulla di visibile.
+
 ### Assistente AI: istruzioni comuni riviste e misura delle risposte su dati, documenti e domande senza dati
 
 - Misura sul modello vero (`qwen2.5:14b-instruct`, 10/12/2026, 44 casi sintetici): risposte corrette da 29 a 39. Guide 15 → 18 su 20, dati dei moduli 7 → 7 su 10 (8 su 10 nel giro successivo), documenti SGI 5 → 8 su 8, domande senza dati 2 → 6 su 6; risposte con frasi di circostanza da 9 a 0 sui 24 casi nuovi. Una esecuzione per colonna.
