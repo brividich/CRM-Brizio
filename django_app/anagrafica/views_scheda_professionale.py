@@ -19,6 +19,15 @@ def scheda(request, legacy_id: int):
     if not (a.gestione or legacy_id in a.team or (a.legacy_id and a.legacy_id == legacy_id)):
         raise Http404
     riga = _riga_persona(legacy_id)
+    if request.GET.get("vista") == "c":
+        tutte = sp.sessioni_formative(legacy_id)
+        mansioni = sp.mansioni_persona(legacy_id)
+        competenze = [c for m in mansioni for c in m["competenze"]]
+        return render(request, "anagrafica/pages/scheda_professionale_c.html", {
+            "nome": riga["nome"], "legacy_id": legacy_id, "p": next(iter(sp.elenco([legacy_id])), None), "mansioni": mansioni,
+            "n_competenze": len(competenze), "n_sotto": sum(1 for c in competenze if c["sotto"] or c["manca"]),
+            "n_sessioni": len(tutte), "n_in_corso": sum(1 for x in tutte if x["stato"] in ("in_corso", "ritardo")),
+            "n_ritardo": sum(1 for x in tutte if x["stato"] == "ritardo"), "puo_chiedere": bool(rq.tipi_ammessi(a, legacy_id))})
     persona = persona_semplice.costruisci(riga)
     capo = _capo(legacy_id)
     if capo:
@@ -70,7 +79,7 @@ def pannello(request, tipo: str, uno: int, due: int = 0):
     a = rq.attore(request)
     vede = sp.visibili(a)
     ctx: dict = {"tipo": tipo}
-    if tipo in ("persona", "mansione", "competenza"):
+    if tipo in ("persona", "mansione", "competenza", "competenze", "sessioni"):
         if uno not in vede:
             raise Http404
         riga = _riga_persona(uno)
@@ -82,6 +91,16 @@ def pannello(request, tipo: str, uno: int, due: int = 0):
             riga_elenco = next(iter(sp.elenco([uno])), None)
             sessioni = sp.sessioni_formative(uno)
             ctx.update({"p": riga_elenco, "centro": riga["centro"], "sessioni": sessioni[:8], "n_sessioni": len(sessioni)})
+        elif tipo == "competenze":
+            pass
+        elif tipo == "sessioni":
+            tutte = sp.sessioni_formative(uno)
+            filtro = request.GET.get("tipo") or ""
+            filtro = filtro if filtro in sp.FILTRI else ""
+            ctx.update({"sessioni": [x for x in tutte if sp.FILTRI[filtro][1](x)] if filtro else tutte, "filtro": filtro,
+                        "n_tutte": len(tutte),
+                        "filtri": [{"chiave": k, "nome": n, "n": sum(1 for x in tutte if regola(x))}
+                                   for k, (n, regola) in sp.FILTRI.items()]})
         else:
             m = next((x for x in mansioni if x["id"] == due), None) if tipo == "mansione" else next(
                 (x for x in mansioni if any(c["id"] == due for c in x["competenze"])), None)

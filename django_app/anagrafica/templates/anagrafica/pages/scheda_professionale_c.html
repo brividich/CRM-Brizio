@@ -1,0 +1,45 @@
+{% extends "core/base.html" %}
+
+{% block title %}Scheda professionale · {{ nome }} | Anagrafica{% endblock %}
+
+{% block extra_head %}
+{% include "anagrafica/components/_hr_restyle.html" %}
+{% include "anagrafica/components/_rc_stili.html" %}
+{% include "anagrafica/components/_semplice_stili.html" %}
+{% include "anagrafica/components/_richieste_stili.html" %}
+<style>
+.sp-una { max-width:980px; }
+.sp-una .es-s-tab th { width:190px; background:#fff; color:#64748b; font-size:13px; font-weight:600; border-bottom:1px solid #f1f5f9; vertical-align:top; padding-top:14px; }
+.sp-una .es-s-tab td { padding:12px 16px; font-size:14px; }
+.sp-una small { display:inline; margin-left:8px; color:#64748b; }
+</style>
+{% endblock %}
+
+{% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
+
+{% block content %}
+<div class="hr-shell">
+  {% include "anagrafica/components/flash_messages.html" %}
+  <div class="rq-testa">
+    <h1>Scheda professionale · {{ nome }}</h1>
+    <div class="rq-azioni">
+      <a class="rq-btn" href="#">Esporta PDF</a>
+      <a class="rq-btn" href="#">Esporta Excel</a>
+      {% if puo_chiedere %}<a class="rq-btn rq-btn-p" href="{% url 'anagrafica:richiesta_nuova' %}?persona={{ legacy_id }}">Nuova richiesta</a>{% endif %}
+      {% url 'guida_modulo' 'anagrafica' as guida_url %}<a class="rq-btn" href="{{ guida_url }}#sessioni-formative">? Guida</a>
+    </div>
+  </div>
+
+  <section class="es-s-card sp-una">
+    <div class="es-tab-wrap" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab"><tbody>
+      <tr><th scope="row">Ruolo</th><td>{% for x in p.ruoli %}<a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello' 'ruolo' x.id %}">{{ x.nome }}</a>{% if not forloop.last %}, {% endif %}{% empty %}Nessuno{% endfor %}</td></tr>
+      <tr><th scope="row">Reparto</th><td>{% if p.reparto %}<a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello' 'reparto' p.reparto.id %}">{{ p.reparto.nome }}</a>{% else %}Nessuno{% endif %}</td></tr>
+      <tr><th scope="row">Responsabile</th><td>{% if p.responsabile %}<a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello' 'team' p.responsabile.id %}">{{ p.responsabile.nome }}</a>{% else %}Nessuno{% endif %}</td></tr>
+      <tr><th scope="row">Mansioni</th><td>{% for m in mansioni %}<a class="sp-chip" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello2' 'mansione' legacy_id m.id %}" title="{{ m.nome }}{% if m.livello %}: {{ m.livello.parola }}{% endif %} · {{ m.stato }}">{{ m.nome }}{% if m.livello %}<b>{{ m.livello.codice }}</b>{% endif %}</a>{% empty %}Nessuna{% endfor %}</td></tr>
+      <tr><th scope="row">Competenze</th><td><a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello' 'competenze' legacy_id %}">{{ n_competenze }} competenz{{ n_competenze|pluralize:"a,e" }}</a>{% if n_sotto %}<small>{{ n_sotto }} sotto il livello richiesto</small>{% endif %}</td></tr>
+      <tr><th scope="row">Sessioni formative</th><td><a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello' 'sessioni' legacy_id %}">{{ n_sessioni }} session{{ n_sessioni|pluralize:"e,i" }}</a>{% if n_in_corso %}<small>{{ n_in_corso }} in corso{% if n_ritardo %}, {{ n_ritardo }} in ritardo{% endif %}</small>{% endif %}</td></tr>
+    </tbody></table></div>
+  </section>
+</div>
+{% include "anagrafica/components/_scheda_prof_laterale.html" %}
+{% endblock %}

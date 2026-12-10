@@ -18,7 +18,7 @@
   </section>
   <div class="sp-p-azioni">
     {% if puo_ram or puo_rac %}<a class="rq-btn rq-btn-p" href="{% url 'anagrafica:richiesta_nuova' %}?persona={{ legacy_id }}">Nuova richiesta</a>{% endif %}
-    <a class="rq-btn" href="{% url 'anagrafica:scheda_professionale' legacy_id %}">Tutte le sessioni formative</a>
+    <a class="rq-btn" href="{% url 'anagrafica:scheda_professionale' legacy_id %}?vista=c">Apri la scheda professionale</a>
     <a class="rq-btn" href="{% url 'anagrafica:storico_competenze_pdf' legacy_id %}" target="_blank" rel="noopener">Storico in PDF</a>
   </div>
 </div>
@@ -69,6 +69,39 @@
   <div class="sp-p-azioni">
     {% if puo_rac and c.catalogo_id %}<a class="rq-btn rq-btn-p" href="{% url 'anagrafica:richiesta_nuova' %}?tipo=competenza&persona={{ legacy_id }}&competenza={{ c.catalogo_id }}">Chiedi l'aggiornamento della competenza</a>{% endif %}
   </div>
+</div>
+
+{% elif tipo == "competenze" %}
+<div data-sp-titolo="Competenze">
+  <div class="sp-p-tipo">Competenze di {{ nome }}</div>
+  <h2 class="sp-p-titolo">Competenze</h2>
+  {% for m in mansioni %}
+  <section class="sp-p-sez">
+    <h3><a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello2' 'mansione' legacy_id m.id %}">{{ m.nome }}</a></h3>
+    {% if m.competenze %}
+    <div class="es-tab-wrap" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
+      <thead><tr><th>Competenza</th><th>Livello</th><th>Livello richiesto</th></tr></thead>
+      <tbody>{% for c in m.competenze %}<tr>
+        <td><a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello2' 'competenza' legacy_id c.id %}">{{ c.nome }}</a>{% if c.manca %}<small class="mt-sotto">Manca: {{ c.manca }}</small>{% endif %}</td>
+        <td>{% include "anagrafica/partials/_esplora_livello.html" with l=c.livello %}{% if c.sotto and not c.manca %}<small class="mt-sotto">Sotto il livello richiesto</small>{% endif %}</td>
+        <td>{% include "anagrafica/partials/_esplora_livello.html" with l=c.richiesto %}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="sp-p-vuoto">Nessuna competenza richiesta.</p>{% endif %}
+  </section>
+  {% empty %}<p class="sp-p-vuoto">Nessuna mansione assegnata.</p>{% endfor %}
+</div>
+
+{% elif tipo == "sessioni" %}
+<div data-sp-titolo="Sessioni formative">
+  <div class="sp-p-tipo">Sessioni formative di {{ nome }}</div>
+  <h2 class="sp-p-titolo">Sessioni formative</h2>
+  {% url 'anagrafica:scheda_professionale_pannello' 'sessioni' legacy_id as u %}
+  <nav class="rq-filtri" aria-label="Filtra le sessioni formative" style="margin-top:12px">
+    <a data-sp-apri data-sp-sostituisci href="{{ u }}"{% if not filtro %} class="is-scelto" aria-current="true"{% endif %}>Tutte: {{ n_tutte }}</a>
+    {% for f in filtri %}<a data-sp-apri data-sp-sostituisci href="{{ u }}?tipo={{ f.chiave }}"{% if filtro == f.chiave %} class="is-scelto" aria-current="true"{% endif %}>{{ f.nome }}: {{ f.n }}</a>{% endfor %}
+  </nav>
+  {% include "anagrafica/partials/_scheda_prof_pannello_sessioni.html" %}
 </div>
 
 {% else %}
