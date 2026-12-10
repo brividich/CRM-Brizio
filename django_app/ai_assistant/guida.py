@@ -92,6 +92,8 @@ def sezioni() -> list[dict]:
                 ("p", "A queste domande l'assistente risponde con i passi della guida del modulo, al massimo 8, con i nomi "
                       "dei pulsanti tra «» e in fondo «Guida completa» con il link. Se la guida non descrive quello che "
                       "chiedi risponde «La guida non lo descrive» invece di inventare i passi."),
+                ("p", "Se per la tua domanda il portale non ha dati né documenti, l'assistente lo dice in due o tre frasi "
+                      "e indica il modulo in cui cercare: non propone esempi, nomi o documenti che non ha letto."),
                 ("p", "«Cosa significa lo stato Da verificare negli asset critici?»: l'assistente spiega stati e soglie "
                       "con i valori reali della configurazione."),
             ],

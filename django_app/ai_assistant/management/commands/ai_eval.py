@@ -30,6 +30,7 @@ Esempi:
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 
 from django.conf import settings
@@ -206,7 +207,12 @@ class Command(BaseCommand):
                 "Opzioni: --quante N, --salva FILE (domande, fonti e risposte in Markdown)."
             ),
         )
-        parser.add_argument("--quante", type=int, default=0, help="In --risposte: solo le prime N domande.")
+        parser.add_argument("--quante", type=int, default=0, help="In --risposte: solo le prime N domande di ogni tipo.")
+        parser.add_argument(
+            "--tipi",
+            default="",
+            help="In --risposte: tipi di caso separati da virgola (guide, dati, documenti, assente). Default tutti.",
+        )
         parser.add_argument("--salva", default="", help="In --risposte: file Markdown con le risposte complete.")
         parser.add_argument(
             "--top-k",
@@ -275,6 +281,7 @@ class Command(BaseCommand):
                 custom=custom,
                 quante=int(options.get("quante") or 0),
                 salva=str(options.get("salva") or ""),
+                tipi=str(options.get("tipi") or ""),
             )
             return
 
@@ -669,104 +676,173 @@ class Command(BaseCommand):
         return {"ok": False, "ottenuto": caso.get("errore") or f"tipo sconosciuto: {tipo}"}
 
     # ── Risposte del modello vero ────────────────────────────────────────────
-    _ETICHETTA_RE = None
+    _ETICHETTA_RE = re.compile(r"«([^»\n]{2,60})»|\"([^\"\n]{2,60})\"|“([^”\n]{2,60})”")
+    _NUMERO_RE = re.compile(r"\d+(?:[.,:/-]\d+)*")
+    _ELENCO_RE = re.compile(r"(?m)^\s*\d{1,2}[.)]\s")
+    _CODICE_RE = re.compile(
+        r"\b(?:MT(?:SI)? ?CN|IDOR ?CN|PdQ ?CN|MOD\.?) ?\d[\d_.]*|\b[A-Z]{2,5}-\d{2,}[\w-]*", re.IGNORECASE
+    )
     _CIRCOSTANZA = (
         "esempio pratico", "non esitare", "fammi sapere", "se hai bisogno", "spero", "in sintesi",
-        "seguendo questi passaggi", "nota importante", "risorse utili", "buon lavoro",
+        "seguendo questi passaggi", "nota importante", "risorse utili", "buon lavoro", "resto a disposizione",
     )
+    TIPI_RISPOSTE = ("guide", "dati", "documenti", "assente")
 
     @staticmethod
     def _piatta(testo: str) -> str:
-        import re
         import unicodedata
 
         testo = unicodedata.normalize("NFKD", testo or "").casefold()
         testo = "".join(c for c in testo if not unicodedata.combining(c))
-        return re.sub(r"[^a-z0-9+/]+", " ", testo).strip()
+        return re.sub(r"[^a-z0-9+/%§.:,-]+", " ", testo).strip()
 
-    def _misura_risposta(self, risposta: str, contesto: str) -> dict:
-        import re
+    @classmethod
+    def _parole(cls, testo: str) -> str:
+        return re.sub(r"[^a-z0-9+/]+", " ", cls._piatta(testo)).strip()
 
-        if Command._ETICHETTA_RE is None:
-            Command._ETICHETTA_RE = re.compile(r"«([^»\n]{2,60})»|\"([^\"\n]{2,60})\"|“([^”\n]{2,60})”")
-        piatto = self._piatta(contesto)
+    def _misura_risposta(self, risposta: str, contesto: str, caso: dict | None = None) -> dict:
+        """Cosa c'è nella risposta che non c'è nel contesto, e se rispetta le attese del caso."""
+        caso = caso or {}
+        risposta = risposta or ""
+        fonte = f"{contesto}\n{caso.get('q') or ''}"
+        parole_fonte = self._parole(fonte)
         etichette: list[str] = []
-        for gruppi in Command._ETICHETTA_RE.findall(risposta or ""):
+        for gruppi in self._ETICHETTA_RE.findall(risposta):
             voce = next((g for g in gruppi if g), "").strip()
             if voce and voce not in etichette:
                 etichette.append(voce)
-        inventate = [e for e in etichette if self._piatta(e) and self._piatta(e) not in piatto]
-        basso = (risposta or "").casefold()
+        inventate = [e for e in etichette if self._parole(e) and self._parole(e) not in parole_fonte]
+
+        numeri_fonte = set(self._NUMERO_RE.findall(fonte))
+        # «07/12/2026» nel contesto e «7 dicembre» nella risposta sono lo stesso numero.
+        cifre_fonte = {c.lstrip("0") or "0" for n in numeri_fonte for c in re.split(r"[.,:/-]", n)}
+        senza_elenco = self._ELENCO_RE.sub("", risposta)
+        numeri = []
+        for n in self._NUMERO_RE.findall(senza_elenco):
+            n = n.rstrip(".,:")
+            if n and n not in numeri_fonte and not all((c.lstrip("0") or "0") in cifre_fonte for c in re.split(r"[.,:/-]", n)):
+                if n not in numeri:
+                    numeri.append(n)
+
+        codici_fonte = {self._parole(c) for c in self._CODICE_RE.findall(fonte)}
+        codici = []
+        for c in self._CODICE_RE.findall(risposta):
+            if self._parole(c) not in codici_fonte and not any(self._parole(c) in f for f in codici_fonte):
+                if c not in codici:
+                    codici.append(c)
+
+        piatta = self._piatta(risposta)
+        mancanti = [d for d in caso.get("deve") or [] if self._piatta(d) not in piatta]
+        vietati = [v for v in caso.get("vietato") or [] if self._piatta(v) in piatta]
+        uno_di = caso.get("uno_di") or []
+        if uno_di and not any(self._piatta(u) in piatta for u in uno_di):
+            mancanti.append("(nessuna delle frasi attese)")
+        basso = risposta.casefold()
         return {
             "etichette": len(etichette),
             "inventate": inventate,
+            "numeri_fuori_contesto": numeri,
+            "codici_fuori_contesto": codici,
+            "mancanti": mancanti,
+            "vietati": vietati,
             "circostanza": [f for f in self._CIRCOSTANZA if f in basso],
-            "caratteri": len(risposta or ""),
+            "caratteri": len(risposta),
         }
 
-    def _handle_risposte(self, *, as_json: bool, custom: list[str], quante: int, salva: str) -> None:
-        import time
+    def _casi_risposte(self, tipi: tuple[str, ...], custom: list[str], quante: int) -> list[dict]:
+        from pathlib import Path
 
         if custom:
-            casi = [(q, frozenset()) for q in custom]
-        else:
-            casi = self._load_sgi_golden("golden_howto.jsonl")
-        if quante > 0:
-            casi = casi[:quante]
+            return [{"tipo": "guide", "q": q, "attese": []} for q in custom]
+        casi: list[dict] = []
+        if "guide" in tipi:
+            guide = [{"tipo": "guide", "q": q, "attese": sorted(a)} for q, a in self._load_sgi_golden("golden_howto.jsonl")]
+            casi += guide[:quante] if quante > 0 else guide
+        percorso = Path(services.__file__).resolve().parent / "eval" / "golden_risposte.jsonl"
+        per_tipo: dict[str, int] = {}
+        if percorso.exists():
+            for riga in percorso.read_text(encoding="utf-8").splitlines():
+                riga = riga.strip()
+                if not riga or riga.startswith("#"):
+                    continue
+                try:
+                    caso = json.loads(riga)
+                except json.JSONDecodeError:
+                    continue
+                tipo = str(caso.get("tipo") or "")
+                if tipo not in tipi or not caso.get("q"):
+                    continue
+                per_tipo[tipo] = per_tipo.get(tipo, 0) + 1
+                if quante > 0 and per_tipo[tipo] > quante:
+                    continue
+                casi.append(caso)
+        return casi
+
+    def _handle_risposte(self, *, as_json: bool, custom: list[str], quante: int, salva: str, tipi: str = "") -> None:
+        import time
+        from unittest import mock
+
+        scelti = tuple(t.strip() for t in tipi.split(",") if t.strip()) or self.TIPI_RISPOSTE
+        sconosciuti = [t for t in scelti if t not in self.TIPI_RISPOSTE]
+        if sconosciuti:
+            raise CommandError(f"--tipi: valori ammessi {', '.join(self.TIPI_RISPOSTE)}")
+        casi = self._casi_risposte(scelti, custom, quante)
         guide_utente = frozenset(g.slug for g in guide_portale.guide() if not g.solo_admin)
         modello = str(getattr(settings, "OLLAMA_CHAT_MODEL", "") or "")
         risultati: list[dict] = []
         md: list[str] = []
-        for numero, (domanda, attese) in enumerate(casi, 1):
-            conoscenza = services._knowledge_for_chat(
-                domanda,
-                runtime_context="",
-                runtime_sources=(),
-                allow_specifiche=True,
-                allow_procedure=True,
-                allowed_guides=guide_utente,
-            )
-            contesto = conoscenza.knowledge_text + "\n" + conoscenza.guide_text
+        for numero, caso in enumerate(casi, 1):
+            domanda, tipo = caso["q"], caso["tipo"]
+            runtime = str(caso.get("contesto") or "")
+            fonti_runtime = tuple(caso.get("fonti") or ())
+            if tipo == "guide":
+                conoscenza = services._knowledge_for_chat(
+                    domanda, runtime_context="", runtime_sources=(), allow_specifiche=True,
+                    allow_procedure=True, allowed_guides=guide_utente,
+                )
+            else:
+                # Contesto sintetico del caso: niente ricerca, si misura solo il modello.
+                conoscenza = services.ChatKnowledge(knowledge_text=str(caso.get("documenti") or ""))
+            contesto = "\n".join((runtime, conoscenza.knowledge_text, conoscenza.guide_text))
             inizio = time.monotonic()
             try:
-                esito = services.chat_with_ollama(
-                    domanda, allow_specifiche=True, allow_procedure=True, allowed_guides=guide_utente
-                )
+                with mock.patch.object(services, "_knowledge_for_chat", return_value=conoscenza):
+                    esito = services.chat_with_ollama(
+                        domanda, chat=True, runtime_context=runtime, runtime_sources=fonti_runtime,
+                        allow_specifiche=True, allow_procedure=True, allowed_guides=guide_utente,
+                    )
                 risposta, errore = esito.content, ""
             except Exception as exc:  # noqa: BLE001 — una domanda fallita non ferma le altre
                 risposta, errore = "", f"{exc.__class__.__name__}: {exc}"[:200]
             secondi = round(time.monotonic() - inizio, 1)
-            misura = self._misura_risposta(risposta, contesto)
-            fonte_ok = (
-                any(a.lower() in f.lower() for a in attese for f in conoscenza.sources) if attese else None
-            )
+            misura = self._misura_risposta(risposta, contesto, caso)
+            if tipo == "guide":
+                # Nelle guide numeri e codici sono spesso esempi leciti: contano le etichette.
+                difetti = list(misura["inventate"])
+            else:
+                difetti = (
+                    misura["inventate"] + misura["numeri_fuori_contesto"] + misura["codici_fuori_contesto"]
+                    + [f"manca: {m}" for m in misura["mancanti"]] + [f"vietato: {v}" for v in misura["vietati"]]
+                )
+            ok = not errore and not difetti
             risultati.append(
-                {
-                    "query": domanda,
-                    "secondi": secondi,
-                    "errore": errore,
-                    "fonte_attesa": fonte_ok,
-                    "contesto_caratteri": len(contesto),
-                    **misura,
-                }
+                {"tipo": tipo, "query": domanda, "ok": ok, "secondi": secondi, "errore": errore,
+                 "contesto_caratteri": len(contesto), "difetti": difetti, **misura}
             )
             if not as_json:
-                flag = "!!" if (errore or misura["inventate"]) else "OK"
                 self.stdout.write(self._safe(
-                    f"[{flag}] {numero}/{len(casi)} {domanda} — {secondi} s, {misura['caratteri']} car., "
-                    f"etichette {misura['etichette']}, inventate {len(misura['inventate'])}"
+                    f"[{'OK' if ok else '!!'}] {numero}/{len(casi)} {tipo}: {domanda} — {secondi} s, {misura['caratteri']} car."
                 ))
-                for voce in misura["inventate"]:
-                    self.stdout.write(self._safe(f"      inventata: «{voce}»"))
+                for voce in difetti:
+                    self.stdout.write(self._safe(f"      {voce}"))
                 if errore:
                     self.stdout.write(self._safe(f"      errore: {errore}"))
             md += [
-                f"## {numero}. {domanda}",
+                f"## {numero}. [{tipo}] {domanda}",
                 "",
-                f"_{secondi} s | contesto {len(contesto)} caratteri | inventate: "
-                f"{', '.join(misura['inventate']) or 'nessuna'}_",
+                f"_{secondi} s | contesto {len(contesto)} caratteri | difetti: {'; '.join(difetti) or 'nessuno'}_",
                 "",
-                *[f"- {f}" for f in conoscenza.sources],
+                *[f"- {f}" for f in (conoscenza.sources or fonti_runtime)],
                 "",
                 risposta.strip() or f"ERRORE: {errore}",
                 "",
@@ -774,22 +850,29 @@ class Command(BaseCommand):
                 "",
             ]
 
-        validi = [r for r in risultati if not r["errore"]]
-        n = max(1, len(validi))
+        def _riepilogo(righe: list[dict]) -> dict:
+            validi = [r for r in righe if not r["errore"]]
+            n = max(1, len(validi))
+            return {
+                "casi": len(righe),
+                "ok": sum(1 for r in righe if r["ok"]),
+                "errori": len(righe) - len(validi),
+                "con_invenzioni": sum(
+                    1 for r in validi if r["inventate"] or (r["tipo"] != "guide" and (r["numeri_fuori_contesto"] or r["codici_fuori_contesto"]))
+                ),
+                "con_attese_mancate": sum(1 for r in validi if r["tipo"] != "guide" and (r["mancanti"] or r["vietati"])),
+                "con_circostanza": sum(1 for r in validi if r["circostanza"]),
+                "caratteri_medi": round(sum(r["caratteri"] for r in validi) / n),
+                "secondi_medi": round(sum(r["secondi"] for r in validi) / n, 1),
+            }
+
         summary = {
             "mode": "risposte",
             "model": modello,
             "sezione_intera": bool(getattr(settings, "OLLAMA_RAG_SEZIONE_INTERA", True)),
             "prompt_passi": bool(getattr(settings, "OLLAMA_CHAT_PROMPT_PASSI", True)),
-            "cases": len(risultati),
-            "errori": len(risultati) - len(validi),
-            "risposte_con_inventate": sum(1 for r in validi if r["inventate"]),
-            "etichette_citate": sum(r["etichette"] for r in validi),
-            "etichette_inventate": sum(len(r["inventate"]) for r in validi),
-            "risposte_con_circostanza": sum(1 for r in validi if r["circostanza"]),
-            "caratteri_medi": round(sum(r["caratteri"] for r in validi) / n),
-            "secondi_medi": round(sum(r["secondi"] for r in validi) / n, 1),
-            "secondi_max": max((r["secondi"] for r in validi), default=0),
+            "totale": _riepilogo(risultati),
+            "per_tipo": {t: _riepilogo([r for r in risultati if r["tipo"] == t]) for t in scelti if any(r["tipo"] == t for r in risultati)},
         }
         if salva:
             from pathlib import Path
@@ -800,13 +883,12 @@ class Command(BaseCommand):
             self.stdout.write(self._safe(json.dumps({"summary": summary, "results": risultati}, ensure_ascii=False, indent=2)))
             return
         self.stdout.write("-" * 78)
-        self.stdout.write(self._safe(
-            f"RISPOSTE ({modello}): {summary['cases']} domande, {summary['errori']} errori | "
-            f"risposte con etichette inventate: {summary['risposte_con_inventate']} | "
-            f"etichette inventate {summary['etichette_inventate']}/{summary['etichette_citate']} | "
-            f"con frasi di circostanza: {summary['risposte_con_circostanza']} | "
-            f"{summary['caratteri_medi']} car. medi | {summary['secondi_medi']} s medi (max {summary['secondi_max']})"
-        ))
+        for nome, r in [*summary["per_tipo"].items(), ("TOTALE", summary["totale"])]:
+            self.stdout.write(self._safe(
+                f"RISPOSTE {nome} ({modello}): corrette {r['ok']}/{r['casi']} | con invenzioni {r['con_invenzioni']} | "
+                f"attese mancate {r['con_attese_mancate']} | con frasi di circostanza {r['con_circostanza']} | "
+                f"{r['caratteri_medi']} car. medi | {r['secondi_medi']} s medi"
+            ))
 
     def _handle_guida(self, *, as_json: bool) -> None:
         from collections import defaultdict

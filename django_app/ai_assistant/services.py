@@ -2956,7 +2956,32 @@ _GROUNDING_RULES = (
     "non rispondere mai che non puoi vedere i dati. Se il conteggio è zero, dillo come risultato. "
     "4) Per spiegare COME si fa una cosa nel portale preferisci le fonti 'guida:' (guide d'uso dei "
     "moduli): riporta i nomi esatti di pagine e pulsanti e indica il link della guida completa. "
-    "5) Non ripetere la stessa spiegazione due volte nella stessa risposta."
+    "5) Non ripetere la stessa spiegazione due volte nella stessa risposta. "
+    "6) Niente esempi inventati, consigli generici o frasi di chiusura («spero di esserti stato utile», "
+    "«non esitare a chiedere»): la risposta finisce quando hai risposto. "
+    "7) Non nominare guide, report, pagine, moduli, documenti o persone che non compaiono nel contesto. "
+    "8) Non scrivere i nomi tecnici delle fonti (tool:..., guida:..., proc:...): le fonti le mostra il portale."
+)
+
+# Senza la data il modello non sa dire cosa scade «entro un mese» o cosa è «in ritardo».
+_GIORNI = ("lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica")
+
+
+def _riga_oggi() -> str:
+    from django.utils import timezone
+
+    oggi = timezone.localdate()
+    return f"Oggi è {_GIORNI[oggi.weekday()]} {oggi:%d/%m/%Y}."
+
+
+# Chat senza dati live e senza documenti: il modello non deve riempire il vuoto.
+_ISTRUZIONE_SENZA_DATI = (
+    "PER QUESTA DOMANDA IL PORTALE NON HA FORNITO DATI NE' DOCUMENTI. "
+    "Se la domanda riguarda dati, persone, numeri, documenti o procedure dell'azienda: rispondi in due o tre "
+    "frasi che non hai questo dato e, solo se e' evidente dalla domanda, in quale modulo del portale cercarlo. "
+    "Non citare codici di documenti, non fare nomi, non descrivere procedure, non proporre elenchi di risorse. "
+    "Se invece e' una domanda generale (una definizione, un concetto, un calcolo), rispondi in breve con la "
+    "conoscenza generale, senza attribuirla a documenti aziendali."
 )
 
 
@@ -3007,7 +3032,9 @@ def build_ollama_messages(
     runtime_context: str = "",
     guide_context: str = "",
     user_preferences: dict[str, Any] | None = None,
+    chat: bool = False,
 ) -> list[dict[str, str]]:
+    """``chat``: la domanda viene dalla chat dell'assistente (non da un copilota che mette i dati nel prompt)."""
     max_prompt_chars = int(getattr(settings, "OLLAMA_CHAT_MAX_PROMPT_CHARS", 2000) or 2000)
     max_history_messages = int(getattr(settings, "OLLAMA_CHAT_MAX_HISTORY_MESSAGES", 6) or 6)
     max_system_chars = int(getattr(settings, "OLLAMA_CHAT_MAX_SYSTEM_PROMPT_CHARS", 800) or 800)
@@ -3023,7 +3050,9 @@ def build_ollama_messages(
     # Le regole di affidabilità stanno nello stesso messaggio del system prompt: restano
     # attive anche quando il prompt è sovrascritto da .env o troncato.
     system_content = f"{system_prompt}\n\n{_GROUNDING_RULES}" if system_prompt else _GROUNDING_RULES
-    messages.append({"role": "system", "content": system_content})
+    messages.append({"role": "system", "content": f"{system_content}\n\n{_riga_oggi()}"})
+    if chat and not (runtime_context or guide_context or knowledge_context):
+        messages.append({"role": "system", "content": _ISTRUZIONE_SENZA_DATI})
     preferences_prompt = _build_preferences_prompt(user_preferences)
     if preferences_prompt:
         messages.append({"role": "system", "content": preferences_prompt})
@@ -3038,10 +3067,16 @@ def build_ollama_messages(
                     f"{runtime_context}\n\n"
                     "ISTRUZIONE: questo contesto contiene dati reali del portale filtrati con i permessi "
                     "dell'utente. Usalo come fonte principale e definitiva per rispondere. "
-                    "Cita le fonti tool:* quando usi questi dati. "
                     "Se il contesto contiene una sezione RISPOSTA DIRETTA, riportala come risposta principale. "
-                    "Non aggiungere nominativi o dettagli non presenti nel contesto. "
-                    "Se il dato non e' qui, dillo esplicitamente senza inventare procedure, comandi o sezioni. "
+                    "Rispondi solo a cio' che e' chiesto. Se la domanda mette una condizione (sotto o sopra una "
+                    "soglia, entro una data, senza assegnatario, di un certo tipo), controlla le righe una per "
+                    "una e riporta solo quelle che la rispettano: un valore uguale alla soglia non e' «sotto» "
+                    "e le date si confrontano con la data di oggi. Senza una condizione esplicita riporta tutte le righe. "
+                    "Il periodo scritto nel contesto (settimana, mese, date) e' gia' quello chiesto: non ricalcolarlo. "
+                    "Non aggiungere nominativi o dettagli non presenti nel contesto e non dedurre chi ha fatto "
+                    "una cosa se non e' scritto: l'assegnatario non e' chi ha chiuso. "
+                    "Se il dato chiesto non e' qui, scrivi «Il dato non e' tra quelli disponibili» senza "
+                    "inventare procedure, comandi o sezioni. "
                     "Per richieste predittive separa fatti osservati, ipotesi e raccomandazioni."
                 ),
             }
@@ -3079,7 +3114,9 @@ def build_ollama_messages(
                     "codice documento, revisione e sezione come compaiono nel titolo della fonte "
                     "(es. «MT CN 06 Rev.7 §4.2»), senza mostrare l'handle tecnico 'spec:'/'proc:'. "
                     "Se il contesto SGI non basta a rispondere, dichiaralo con "
-                    "«Non disponibile nei documenti indicizzati» invece di inventare codici, revisioni o sezioni."
+                    "«Non disponibile nei documenti indicizzati» invece di inventare codici, revisioni o sezioni, "
+                    "e fermati li': non suggerire altri documenti o persone a cui chiedere. "
+                    "Riporta numeri, tempi e moduli esattamente come sono scritti nel testo."
                 ),
             }
         )
@@ -3280,6 +3317,7 @@ def chat_with_ollama(
     allowed_risorse: frozenset[str] | None = None,
     runtime_sources: tuple[str, ...] | list[str] | None = None,
     page_hint: str = "",
+    chat: bool = False,
 ) -> OllamaChatResult:
     base_url = str(getattr(settings, "OLLAMA_BASE_URL", "") or "").strip().rstrip("/")
     provider = str(getattr(settings, "OLLAMA_API_PROVIDER", "ollama") or "ollama").strip().lower()
@@ -3313,6 +3351,7 @@ def chat_with_ollama(
             runtime_context=runtime_context,
             guide_context=knowledge.guide_text,
             user_preferences=user_preferences,
+            chat=chat,
         ),
         "stream": False,
     }
@@ -3543,6 +3582,7 @@ def open_ollama_stream(
             runtime_context=runtime_context,
             guide_context=knowledge.guide_text,
             user_preferences=user_preferences,
+            chat=True,
         ),
         "stream": True,
     }
