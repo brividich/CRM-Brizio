@@ -182,3 +182,50 @@ class AttestatiCartellaRiga(models.Model):
     def cartella_relativa(self) -> str:
         p = self.percorso.replace("\\", "/")
         return p.rsplit("/", 1)[0] if "/" in p else ""
+
+
+class AttestatiCartellaNomina(models.Model):
+    """Nomina letta da un file «Nomina» della cartella (n.55/62, 10/12/2026): persona, incarico, data.
+
+    Una riga per persona trovata nel file. «Pronta» solo con dati certi (persona dal nome del file o dal
+    codice fiscale, un solo incarico dalla cartella, data nel nome del file); il resto è «Da controllare»
+    finché qualcuno non conferma. «Registra» crea l'incarico (``DipendenteRuoloOperativo``) e ne tiene
+    l'id in ``assegnazione``: «Annulla le registrate» lo toglie (foto ripristinabile).
+    """
+
+    PRONTA = "PRONTA"
+    DA_CONTROLLARE = "DA_CONTROLLARE"
+    GIA_PRESENTE = "GIA_PRESENTE"
+    REGISTRATA = "REGISTRATA"
+    ESITI = [
+        (PRONTA, "Pronta"),
+        (DA_CONTROLLARE, "Da controllare"),
+        (GIA_PRESENTE, "Già nel portale"),
+        (REGISTRATA, "Registrata"),
+    ]
+
+    riga = models.ForeignKey(AttestatiCartellaRiga, on_delete=models.CASCADE, related_name="nomine")
+    legacy_anagrafica_id = models.IntegerField(null=True, blank=True, db_index=True)
+    persona_nome = models.CharField(max_length=200, blank=True)
+    motivo_persona = models.CharField(max_length=120, blank=True)
+    ruolo = models.ForeignKey(
+        "anagrafica.RuoloOperativo", null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+    )
+    motivo_ruolo = models.CharField(max_length=160, blank=True)
+    data_nomina = models.DateField(null=True, blank=True)
+    motivo_data = models.CharField(max_length=120, blank=True)
+    esito = models.CharField(max_length=16, choices=ESITI, default=DA_CONTROLLARE, db_index=True)
+    nota = models.CharField(max_length=300, blank=True)
+    confermata_a_mano = models.BooleanField(default=False)
+    assegnazione = models.ForeignKey(
+        "anagrafica.DipendenteRuoloOperativo", null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+    )
+    registrata_il = models.DateTimeField(null=True, blank=True)
+    registrata_da = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+    )
+
+    class Meta:
+        verbose_name = "Nomina da cartella"
+        verbose_name_plural = "Nomine da cartella"
+        ordering = ["riga_id", "pk"]

@@ -387,7 +387,7 @@ GUIDA = {
                       "riquadri, ognuno porta alla sua tabella: «Persone senza capo» (con la regola di «Capo di ogni persona»), "
                       "«Reparti e aree senza responsabile» (solo quelli con persone in forza), «Cicli nel «riporta a»» (ruoli "
                       "che si riportano a vicenda, o capi in cerchio), «Responsabili cessati o in uscita» (pratica di uscita "
-                      "aperta o cessazione futura), «Responsabili in più reparti» (può andare bene: va confermato)."),
+                      "aperta o cessazione futura), «Da confermare: responsabili in più reparti» (segnalazione, non errore: può andare bene, basta verificarlo)."),
                 ("p", "«Com'era al…»: scegli un giorno (o un fine mese) e la pagina mostra l'ultima foto fino a quel giorno: "
                       "reparti con responsabili e numero di persone, e per ogni persona reparto, area, capo e ruoli, con "
                       "«Cambiato» se oggi è diverso. Le foto si salvano ogni notte alle 23:45, solo se qualcosa è cambiato: "
@@ -730,6 +730,13 @@ GUIDA = {
                     "sottocartella (es. «_PES_PEI» su un corso ESRS) o su un corso archiviato, con il corso proposto; «Correggi» "
                     "cambia la regola (vale per tutte le letture) e rivaluta i file della lettura; i già caricati si spostano poi "
                     "con «Sposta nel corso della regola».",
+                    "«Nomine» (nella lettura, se ci sono file «Nomina»): «Leggi i file «Nomina»» propone per ogni file persona, "
+                    "incarico (ruolo dell'organigramma della sicurezza: Squadra antincendio, Preposto, RLS…) e data. «Pronta» solo "
+                    "con dati certi: persona dal nome del file o dal codice fiscale, un solo incarico dalla cartella, data nel nome "
+                    "del file; nome trovato solo nel testo (può essere chi firma), più persone, data letta nel documento o persona "
+                    "cessata = «Da controllare» con il motivo. «Conferma» (con persona, incarico o data corretti) la rende pronta. "
+                    "La tabella è la prova a secco: «Registra N nomine pronte» crea gli incarichi (dalla data della nomina), "
+                    "«Annulla le nomine registrate» toglie solo quelli creati da questa lettura. «Già nel portale» = l'incarico c'è già.",
                     "Rilettura di una cartella già letta: «Solo file nuovi o cambiati» (spuntato) salta i file con lo stesso "
                     "percorso, dimensione e data di una lettura precedente; nell'elenco delle letture «(N già letti)», nella "
                     "lettura il riquadro «Già letti, saltati». Togliendo la spunta si rilegge tutto.",

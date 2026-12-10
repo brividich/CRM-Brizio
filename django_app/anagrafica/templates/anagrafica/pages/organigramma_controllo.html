@@ -38,11 +38,11 @@
   <a class="hub-kpi" href="#senza-responsabile"><span class="hub-kpi__valore">{{ n_senza_resp }}</span><span class="hub-kpi__etichetta">reparti e aree senza responsabile</span></a>
   <a class="hub-kpi" href="#cicli"><span class="hub-kpi__valore">{{ n_cicli }}</span><span class="hub-kpi__etichetta">cicli nel «riporta a»</span></a>
   <a class="hub-kpi" href="#responsabili-fuori"><span class="hub-kpi__valore">{{ responsabili_fuori|length }}</span><span class="hub-kpi__etichetta">responsabili cessati o in uscita</span></a>
-  <a class="hub-kpi" href="#piu-reparti"><span class="hub-kpi__valore">{{ piu_reparti|length }}</span><span class="hub-kpi__etichetta">responsabili in più reparti</span></a>
+  <a class="hub-kpi" href="#piu-reparti" title="Segnalazione, non un errore"><span class="hub-kpi__valore">{{ piu_reparti|length }}</span><span class="hub-kpi__etichetta">da confermare: responsabili in più reparti</span></a>
 </div>
 
 <details class="hub-nota"><summary>Da dove vengono i controlli</summary>
-  <p>Il capo è quello della regola unica (eccezione sulla persona, responsabile dell'area, capo del reparto, ruolo a cui si riporta), come in «Capo di ogni persona». I responsabili di reparti e aree sono il caporeparto o il responsabile scelto, chi ha la mansione di responsabilità (se la regola è accesa) e i responsabili aggiuntivi. Contano solo i reparti e le aree con almeno una persona in forza. «In uscita» = pratica di uscita aperta o data di cessazione futura. «Più reparti» = responsabile di reparti o aree che stanno in reparti diversi: può andare bene, va solo confermato.</p>
+  <p>Il capo è quello della regola unica (eccezione sulla persona, responsabile dell'area, capo del reparto, ruolo a cui si riporta), come in «Capo di ogni persona». I responsabili di reparti e aree sono il caporeparto o il responsabile scelto, chi ha la mansione di responsabilità (se la regola è accesa) e i responsabili aggiuntivi. Contano solo i reparti e le aree con almeno una persona in forza. «In uscita» = pratica di uscita aperta o data di cessazione futura. «Da confermare: responsabili in più reparti» = responsabile di reparti o aree che stanno in reparti diversi: è una segnalazione, non un errore.</p>
   <p>Le foto si salvano ogni notte, solo se qualcosa è cambiato: «com'era al…» mostra l'ultima foto fino a quel giorno, il registro confronta le foto una dopo l'altra (e l'ultima con oggi).</p>
 </details>
 
@@ -80,7 +80,8 @@
 </tbody></table>
 {% else %}<p class="oc-vuoto">Nessun responsabile cessato o in uscita.</p>{% endif %}
 
-<h2 class="oc-sez" id="piu-reparti">Responsabili in più reparti · {{ piu_reparti|length }}</h2>
+<h2 class="oc-sez" id="piu-reparti">Da confermare: responsabili in più reparti · {{ piu_reparti|length }}</h2>
+<p class="oc-vuoto">Segnalazione, non un errore: può andare bene che una persona guidi reparti o aree diversi; basta verificarlo.</p>
 {% if piu_reparti %}
 <table class="hub-tabella-densa"><thead><tr><th>Persona</th><th>Responsabile di</th></tr></thead><tbody>
   {% for r in piu_reparti %}<tr><td><a href="{% url 'anagrafica:dipendente_detail' r.id %}">{{ r.nome }}</a></td>

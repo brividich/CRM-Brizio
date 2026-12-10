@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Competenze › Attestati da cartella: nomine con prova a secco, registra e annulla (n.55/62)
+- `anagrafica/services/nomine_cartella.py` (nuovo): lettura dei file «Nomina» (persona, incarico tra i ruoli che non alimentano la scheda, data), esito «Pronta» solo con dati certi, «Da controllare» col motivo, `conferma`, `registra` (crea `DipendenteRuoloOperativo` secondario dalla data della nomina) e `annulla` (toglie solo quelli creati).
+- Modello `AttestatiCartellaNomina` + migrazione `0298_attestati_cartella_nomine`, `core/audit_policy.py`; task `run_attestati_cartella_nomine`; `views_attestati_cartella.py` (azioni `leggi_nomine`, `conferma_nomina`, `registra_nomine`, `annulla_nomine` con audit), riquadro «Nomine» in `formazione_attestati_cartella_lotto.html`; test `tests_nomine_cartella.py`; guide.
+
+### Anagrafica › Controllo organigramma: «Responsabili in più reparti» è una segnalazione da confermare
+- `services/organigramma_controllo.py` (fuori dal totale, `da_confermare`), `pages/organigramma_controllo.html`, Centro guide, test.
+
 ## 1.32.0 - 2026-12-10
 
 ### Release: versione 1.32.0
