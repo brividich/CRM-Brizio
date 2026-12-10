@@ -181,7 +181,7 @@ class CompletamentiFuturiTests(_Base):
     def test_pagina_elenca_i_futuri(self):
         self._futuro(sessione=self.s)
         r = self.client.get(reverse("anagrafica:formazione_integrita"))
-        self.assertContains(r, "Completamenti con data futura")
+        self.assertContains(r, "Date da correggere")
         self.assertContains(r, "Porta alla data reale")
 
 

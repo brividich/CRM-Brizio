@@ -155,7 +155,7 @@ def formazione_integrita(request):
     if not _can_edit_formazione(request):
         messages.error(request, "La pagina «Integrità dati» è riservata a chi gestisce la formazione.")
         return redirect("anagrafica:formazione_dashboard")
-    if request.method == "POST" and request.POST.get("azione") in ("futuri_data", "futuri_annulla"):
+    if request.method == "POST" and request.POST.get("azione") in ("futuri_data", "futuri_prova", "futuri_annulla"):
         return _futuri_azione(request)
     if request.method == "POST" and request.POST.get("azione") in ("prima_ok", "prima_annulla"):
         return _prima_azione(request)
@@ -165,7 +165,8 @@ def formazione_integrita(request):
         from .services.qualifiche_doppie import TIPO_FOTO
         from .views_formazione_foto import azione_ripristino
 
-        risposta = azione_ripristino(request, reverse("anagrafica:formazione_integrita") + "#foto", TIPO_FOTO)
+        risposta = azione_ripristino(request, reverse("anagrafica:formazione_integrita") + "#foto",
+                                     (TIPO_FOTO, fi.TIPO_FOTO_DATE))
         if risposta is not None:
             return risposta
     if request.method == "POST" and request.POST.get("azione") == "unisci_qualifiche":
@@ -203,7 +204,7 @@ def formazione_integrita(request):
         "controlli": controlli,
         "n_anomalie": sum(c.n for c in controlli),
         "n_correggibili": sum(c.n for c in controlli if c.correggibile),
-        "futuri": fi.record_futuri(),
+        "futuri": fi.record_date_da_correggere(),
         "prima_assunzione": [g for g in prima_tutti if not prima_causa or g["causa"] == prima_causa],
         "n_corsi_doppi": conta_corsi_doppi(),
         "annullati": TrainingEmployeeRecord.tutti.filter(annullato_il__isnull=False)
@@ -215,7 +216,7 @@ def _foto_qualifiche(request) -> dict:
     from .services.qualifiche_doppie import TIPO_FOTO
     from .views_formazione_foto import contesto_foto
 
-    return contesto_foto(request, TIPO_FOTO)
+    return contesto_foto(request, (TIPO_FOTO, fi.TIPO_FOTO_DATE))
 
 
 def _qualifiche_doppie():
@@ -286,37 +287,52 @@ def _prima_azione(request):
 
 
 def _futuri_azione(request):
-    """Completamenti con data futura selezionati: data reale (fine dell'edizione) o annullamento."""
+    """Date da correggere selezionate: prova a secco, data reale (ultima presenza, foto prima) o annullamento."""
     azione = request.POST.get("azione")
+    torna = reverse("anagrafica:formazione_integrita") + "#futuri"
     ids = [int(x) for x in request.POST.getlist("record_id") if str(x).isdigit()]
     if not ids:
         messages.error(request, "Seleziona almeno un completamento.")
-        return redirect(reverse("anagrafica:formazione_integrita") + "#futuri")
-    fatti, saltati = 0, []
+        return redirect(torna)
     motivo = (request.POST.get("motivo") or "").strip()
     if azione == "futuri_annulla" and not motivo:
         messages.error(request, "Scrivi il motivo dell'annullamento.")
-        return redirect(reverse("anagrafica:formazione_integrita") + "#futuri")
-    for r in TrainingEmployeeRecord.objects.filter(pk__in=ids).select_related("corso", "sessione"):
+        return redirect(torna)
+    record = list(TrainingEmployeeRecord.objects.filter(pk__in=ids).select_related("corso", "sessione"))
+    if azione in ("futuri_prova", "futuri_data"):
+        esito = fi.porta_alle_date_reali(record, request.user, commit=azione == "futuri_data")
+        _audit_formazione(request, f"integrita_{azione}", {"record": ids[:200], "da_correggere": esito["da_correggere"],
+                                                            "corretti": esito["corretti"], "foto": esito["foto"],
+                                                            "saltati": len(esito["saltati"])})
+        n = esito["corretti"] if azione == "futuri_data" else esito["da_correggere"]
+        testo = (f"{n} completament{'o' if n == 1 else 'i'} di {esito['persone']} person"
+                 f"{'a' if esito['persone'] == 1 else 'e'}")
+        if azione == "futuri_data":
+            if n:
+                messages.success(request, f"{testo} portati alla data reale (ultima presenza); scadenze ricalcolate. "
+                                          "Foto salvata: si ripristina da «Foto dei dati».")
+        else:
+            messages.info(request, f"Prova a secco: {testo} verrebbero portati alla data reale. Niente è cambiato.")
+        if esito["saltati"]:
+            conta = {}
+            for _pk, m in esito["saltati"]:
+                conta[m.split(":")[0]] = conta.get(m.split(":")[0], 0) + 1
+            messages.warning(request, "Non toccati: " + "; ".join(f"{v} {k}" for k, v in conta.items()))
+        return redirect(torna)
+    fatti = 0
+    saltati = []
+    for r in record:
         try:
-            if azione == "futuri_data":
-                if fi.porta_alla_data_reale(r, request.user):
-                    fatti += 1
-                else:
-                    saltati.append(r.course_code_snapshot or str(r.pk))
-            else:
-                fi.annulla_record(r, request.user, motivo)
-                fatti += 1
+            fi.annulla_record(r, request.user, motivo)
+            fatti += 1
         except (ValueError, fi.EdizioneChiusa) as exc:
             saltati.append(f"{r.course_code_snapshot or r.pk}: {exc}")
     _audit_formazione(request, f"integrita_{azione}", {"record": ids[:200], "fatti": fatti, "motivo": motivo})
     if fatti:
-        messages.success(request, (f"{fatti} completament{'o' if fatti == 1 else 'i'} "
-                                   + ("riportat" if azione == "futuri_data" else "annullat")
-                                   + ("o" if fatti == 1 else "i") + (" alla data reale (ultima presenza)." if azione == "futuri_data" else ".")))
+        messages.success(request, f"{fatti} completament{'o' if fatti == 1 else 'i'} annullat{'o' if fatti == 1 else 'i'}.")
     if saltati:
-        messages.warning(request, "Non toccati (data reale sconosciuta o edizione approvata): " + "; ".join(saltati[:8]))
-    return redirect(reverse("anagrafica:formazione_integrita") + "#futuri")
+        messages.warning(request, "Non toccati: " + "; ".join(saltati[:8]))
+    return redirect(torna)
 
 
 @login_required
