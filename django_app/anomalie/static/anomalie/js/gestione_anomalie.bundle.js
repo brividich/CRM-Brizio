@@ -5866,18 +5866,13 @@ function GestioneAnomalie() {
       className: "ga-field"
     }, /*#__PURE__*/React.createElement("span", null, "Programma"), /*#__PURE__*/React.createElement("input", {
       className: "ga-input",
-      list: "ga-smo-prog",
+      autoComplete: "off",
       value: m.programma,
       disabled: m.busy,
       onChange: e => set({
         programma: e.target.value
       })
-    }), /*#__PURE__*/React.createElement("datalist", {
-      id: "ga-smo-prog"
-    }, d.programmi.map(p => /*#__PURE__*/React.createElement("option", {
-      key: p,
-      value: p
-    })))), /*#__PURE__*/React.createElement("label", {
+    })), /*#__PURE__*/React.createElement("label", {
       className: "ga-field"
     }, /*#__PURE__*/React.createElement("span", null, "Revisione attuale"), /*#__PURE__*/React.createElement("input", {
       className: "ga-input",
@@ -5886,7 +5881,25 @@ function GestioneAnomalie() {
       onChange: e => set({
         revisione_prima: e.target.value
       })
-    }))), tip("attrezzatura") && /*#__PURE__*/React.createElement("label", {
+    }))), tip("programma") && (() => {
+      // Programmi già usati sul P/N come scelte nella finestra: la tendina del browser (datalist)
+      // restava ferma mentre la finestra scorreva e usciva dallo schermo (n.41).
+      const q = m.programma.trim().toLowerCase();
+      const vis = d.programmi.filter(p => p !== m.programma && (!q || p.toLowerCase().includes(q))).slice(0, 8);
+      return vis.length > 0 && /*#__PURE__*/React.createElement("div", {
+        className: "ga-smo-sugg"
+      }, /*#__PURE__*/React.createElement("span", {
+        className: "ga-hint"
+      }, "Gi\xE0 usati su questo P/N:"), vis.map(p => /*#__PURE__*/React.createElement("button", {
+        key: p,
+        type: "button",
+        className: "ga-chip-opt",
+        disabled: m.busy,
+        onClick: () => set({
+          programma: p
+        })
+      }, p)));
+    })(), tip("attrezzatura") && /*#__PURE__*/React.createElement("label", {
       className: "ga-field"
     }, /*#__PURE__*/React.createElement("span", null, "Attrezzatura / utensili"), /*#__PURE__*/React.createElement("input", {
       className: "ga-input",
@@ -5917,22 +5930,53 @@ function GestioneAnomalie() {
         descrizione: e.target.value
       })
     })), /*#__PURE__*/React.createElement("div", {
-      className: "ga-grid2"
-    }, /*#__PURE__*/React.createElement("label", {
-      className: "ga-field"
-    }, /*#__PURE__*/React.createElement("span", null, "Chi esegue"), /*#__PURE__*/React.createElement("select", {
-      className: "ga-input",
-      value: m.esecutore,
-      disabled: m.busy,
-      onChange: e => set({
-        esecutore: e.target.value
-      })
-    }, /*#__PURE__*/React.createElement("option", {
-      value: ""
-    }, "Nessuno: la prende chi \xE8 libero"), d.esecutori.map(u => /*#__PURE__*/React.createElement("option", {
-      key: u.id,
-      value: String(u.id)
-    }, u.nome)))), /*#__PURE__*/React.createElement("div", {
+      className: "ga-grid2 ga-grid2--alto"
+    }, (() => {
+      // Elenco dentro la finestra (scorre con lei) invece della tendina del browser (n.41).
+      const q = (m.cercaEsec || "").trim().toLowerCase();
+      const vis = d.esecutori.filter(u => !q || u.nome.toLowerCase().includes(q) || String(u.id) === m.esecutore);
+      const ruoli = (d.ruoli_esecutore || []).join(", ");
+      return /*#__PURE__*/React.createElement("div", {
+        className: "ga-field"
+      }, /*#__PURE__*/React.createElement("span", null, "Chi esegue"), d.esecutori.length > 6 && /*#__PURE__*/React.createElement("input", {
+        className: "ga-input",
+        type: "search",
+        "aria-label": "Cerca chi esegue",
+        placeholder: "Cerca per nome\u2026",
+        value: m.cercaEsec || "",
+        disabled: m.busy,
+        onChange: e => set({
+          cercaEsec: e.target.value
+        })
+      }), /*#__PURE__*/React.createElement("div", {
+        className: "ga-smo-esec",
+        role: "radiogroup",
+        "aria-label": "Chi esegue"
+      }, [{
+        id: "",
+        nome: "Nessuno: la prende chi è libero"
+      }, ...vis].map(u => /*#__PURE__*/React.createElement("label", {
+        key: u.id || "nessuno",
+        className: `ga-smo-esec__v${m.esecutore === String(u.id) ? " is-on" : ""}`
+      }, /*#__PURE__*/React.createElement("input", {
+        type: "radio",
+        name: "ga-smo-esec",
+        checked: m.esecutore === String(u.id),
+        disabled: m.busy,
+        onChange: () => set({
+          esecutore: String(u.id)
+        })
+      }), /*#__PURE__*/React.createElement("span", null, u.nome))), q && vis.length === 0 && /*#__PURE__*/React.createElement("div", {
+        className: "ga-hint ga-smo-esec__vuoto"
+      }, "Nessun nome con \xAB", m.cercaEsec, "\xBB.")), /*#__PURE__*/React.createElement("span", {
+        className: "ga-hint"
+      }, d.esecutori.length ? `${d.esecutori.length} ${d.esecutori.length === 1 ? "persona" : "persone"} con un ruolo della casella Esecutore${ruoli ? ` (${ruoli})` : ""}. ` : "Nessuno ha oggi un ruolo della casella Esecutore. ", d.impostazioni_url ? /*#__PURE__*/React.createElement("a", {
+        className: "ga-link",
+        href: d.impostazioni_url,
+        target: "_blank",
+        rel: "noopener"
+      }, "Cambia in Impostazioni SMO") : "L'elenco lo cambia chi ha il permesso «SMO - Impostazioni»."));
+    })(), /*#__PURE__*/React.createElement("div", {
       className: "ga-field"
     }, /*#__PURE__*/React.createElement("span", null, "Priorit\xE0"), /*#__PURE__*/React.createElement("div", {
       className: "ga-passa"

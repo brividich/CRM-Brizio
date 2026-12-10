@@ -262,6 +262,14 @@ GUIDA = {
             ],
         },
         {
+            "sintomo": "In «Nuova SMO» manca una persona in «Chi esegue»",
+            "perche": "l'elenco sono le persone che ricoprono oggi un ruolo della casella Esecutore delle Impostazioni SMO.",
+            "fare": [
+                "Impostazioni SMO › «Chi firma le caselle del MOD.003» › Esecutore: «Chi compare oggi» mostra chi c'è.",
+                "Per aggiungere qualcuno spunta il suo ruolo e salva, oppure assegnagli il ruolo in Anagrafica › Ruoli.",
+            ],
+        },
+        {
             "sintomo": "Dal report CMM (PDF) una riga è nel gruppo sbagliato o ha «da verificare»",
             "fare": [
                 "Confronta la riga con il PDF: il portale usa i titoli del report, e un testo senza misure allineato ai "

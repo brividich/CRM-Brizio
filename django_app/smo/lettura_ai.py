@@ -31,6 +31,14 @@ TIMEOUT_RICHIESTA = 300        # secondi per scheda
 # Il contesto di default di Ollama (4096 token) non basta per una pagina a 200 dpi + la risposta: il testo si
 # troncava e le proposte uscivano sbagliate.
 CONTESTO = 16384
+# Tetto ai token della risposta: con ``format: json`` il modello a volte non chiude il JSON e continua a
+# scrivere spazi e a capo fino a riempire il contesto; la richiesta superava i 5 minuti e la scheda bloccava
+# la coda (vedi ``TempoScaduto``). La risposta più lunga possibile (tutti i campi pieni) sta sotto i 3000 token.
+RISPOSTA_MAX = 4096
+# Una scheda che supera il tempo si riprova una volta, in coda alle altre; la seconda volta resta «non riuscita».
+SEGNO_TEMPO = "Tempo scaduto"
+# Due schede di fila oltre il tempo = server AI troppo lento o bloccato: il giro si ferma e riprova dopo.
+TEMPO_DI_FILA = 2
 
 # Campi chiesti al modello: (chiave, tipo, lunghezza massima). Tipo: t testo, b sì/no, d data.
 CAMPI = (
@@ -88,6 +96,14 @@ class ServerNonRaggiungibile(Exception):
     """Il server AI non risponde: si ferma il giro senza segnare le schede."""
 
 
+class TempoScaduto(Exception):
+    """Il server ha accettato la richiesta ma il modello non ha risposto entro ``TIMEOUT_RICHIESTA``.
+
+    Prima finiva in ``ServerNonRaggiungibile``: la scheda restava la prima della coda e ogni ripresa automatica
+    (ogni 15 minuti) ripartiva da lei, aspettava 5 minuti e si fermava di nuovo, per sempre.
+    """
+
+
 def modello() -> str:
     return (getattr(settings, "SMO_AI_MODELLO_VISIONE", "") or "").strip()
 
@@ -114,7 +130,7 @@ def _immagini(percorso) -> list[str]:
 def _chiedi(immagini: list[str]) -> dict:
     corpo = {
         "model": modello(), "stream": False, "format": "json", "keep_alive": "10m",
-        "options": {"temperature": 0, "num_ctx": CONTESTO},
+        "options": {"temperature": 0, "num_ctx": CONTESTO, "num_predict": RISPOSTA_MAX},
         "messages": [{"role": "user", "content": PROMPT, "images": immagini}],
     }
     req = urllib.request.Request(f"{settings.OLLAMA_BASE_URL.rstrip('/')}/api/chat",
@@ -122,8 +138,12 @@ def _chiedi(immagini: list[str]) -> dict:
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT_RICHIESTA) as r:
             risposta = json.load(r)
-    except (urllib.error.URLError, ConnectionError, TimeoutError) as e:
+    except (urllib.error.URLError, ConnectionError) as e:
+        # Connessione rifiutata o non riuscita (anche per tempo, durante la connessione): server spento.
         raise ServerNonRaggiungibile(str(e)) from e
+    except TimeoutError as e:
+        # Connessi, ma nessuna risposta entro il tempo: è la scheda (o il modello) a non finire, non il server.
+        raise TempoScaduto(str(e) or "timed out") from e
     testo = (risposta.get("message") or {}).get("content") or ""
     return json.loads(testo)
 
@@ -209,6 +229,20 @@ def leggi_una(s: SmoCartacea) -> SmoCartacea:
         s.aperta_carta = aperta_sulla_carta(s.proposta)
     except ServerNonRaggiungibile:
         raise
+    except TempoScaduto:
+        if not s.proposta_errore.startswith(SEGNO_TEMPO):
+            # Prima volta: resta da leggere, ma in coda alle altre (``da_leggere``), e si riprova più tardi.
+            s.proposta_il = None
+            s.proposta_errore = (f"{SEGNO_TEMPO}: il modello non ha risposto entro {TIMEOUT_RICHIESTA // 60} minuti, "
+                                 "si riprova una volta dopo le altre schede.")
+            s.save(update_fields=["proposta_modello", "proposta_il", "proposta_errore"])
+            raise
+        s.proposta, s.testo_ai, s.aperta_carta = {}, "", False
+        s.proposta_errore = (f"{SEGNO_TEMPO} due volte: il modello non ha risposto entro {TIMEOUT_RICHIESTA // 60} "
+                             "minuti. Si trascrive leggendo il PDF.")
+        s.save(update_fields=["proposta", "proposta_modello", "proposta_il", "proposta_errore", "testo_ai",
+                              "aperta_carta"])
+        raise
     except Exception as e:  # file illeggibile, JSON non valido: si segna e si va avanti
         logger.warning("SMO cartacea %s: lettura AI non riuscita", s.pk, exc_info=True)
         s.proposta, s.proposta_errore, s.testo_ai = {}, f"{type(e).__name__}: {e}"[:500], ""
@@ -218,17 +252,23 @@ def leggi_una(s: SmoCartacea) -> SmoCartacea:
 
 
 def da_leggere():
+    """Schede senza proposta, dalle più recenti; quelle già andate oltre il tempo una volta in fondo."""
+    from django.db.models import Case, IntegerField, Value, When
+
     return (SmoCartacea.objects.filter(presente=True, scheda__isnull=True, scartata_motivo="", proposta_il__isnull=True)
-            .order_by("-data_file", "pk"))
+            .annotate(_riprova=Case(When(proposta_errore="", then=Value(0)), default=Value(1),
+                                    output_field=IntegerField()))
+            .order_by("_riprova", "-data_file", "pk"))
 
 
 def leggi(minuti: int = 13) -> dict:
     """Un giro: legge le schede senza proposta, dalle più recenti, finché c'è tempo. Esito nelle Impostazioni."""
-    n = {"lette": 0, "errori": 0, "rimaste": 0, "server": ""}
+    n = {"lette": 0, "errori": 0, "tempo": 0, "rimaste": 0, "server": ""}
     if not attiva():
         n["server"] = "lettura con l'AI spenta (modello o cartella non impostati)"
     else:
         fine = time.monotonic() + minuti * 60
+        di_fila = 0
         # Prima gli id, poi una scheda alla volta: niente query aperta per tutto il giro mentre si salva
         # (SQL Server: «connessione occupata» / HY010) e niente blocchi lunghi sulla tabella.
         for pk in list(da_leggere().values_list("pk", flat=True)[:500]):
@@ -242,6 +282,16 @@ def leggi(minuti: int = 13) -> dict:
             except ServerNonRaggiungibile as e:
                 n["server"] = f"server AI non raggiungibile ({e})"[:300]
                 break
+            except TempoScaduto:
+                n["tempo"] += 1
+                n["errori"] += bool(s.proposta_il)          # seconda volta: non riuscita
+                di_fila += 1
+                if di_fila >= TEMPO_DI_FILA:
+                    n["server"] = (f"il server AI non ha risposto in tempo su {di_fila} schede di fila "
+                                   f"(oltre {TIMEOUT_RICHIESTA // 60} minuti ciascuna)")
+                    break
+                continue
+            di_fila = 0
             n["lette"] += 1
             n["errori"] += bool(s.proposta_errore)
     n["rimaste"] = da_leggere().count()
@@ -250,6 +300,7 @@ def leggi(minuti: int = 13) -> dict:
     imp.ai_esito = (
         f"{n['lette']} schede lette con {modello() or 'nessun modello'}"
         + (f", {n['errori']} non riuscite" if n["errori"] else "")
+        + (f", {n['tempo']} oltre il tempo" if n["tempo"] else "")
         + (f"; ne restano {n['rimaste']}" if n["rimaste"] else "; nessuna in attesa")
         + (f". Fermata: {n['server']}." if n["server"] else ".")
     )

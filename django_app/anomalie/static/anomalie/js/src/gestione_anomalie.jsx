@@ -3631,12 +3631,23 @@
                       {tip("programma") && (
                         <div className="ga-grid2">
                           <label className="ga-field"><span>Programma</span>
-                            <input className="ga-input" list="ga-smo-prog" value={m.programma} disabled={m.busy} onChange={(e) => set({ programma: e.target.value })} />
-                            <datalist id="ga-smo-prog">{d.programmi.map((p) => <option key={p} value={p} />)}</datalist></label>
+                            <input className="ga-input" autoComplete="off" value={m.programma} disabled={m.busy} onChange={(e) => set({ programma: e.target.value })} /></label>
                           <label className="ga-field"><span>Revisione attuale</span>
                             <input className="ga-input" value={m.revisione_prima} disabled={m.busy} onChange={(e) => set({ revisione_prima: e.target.value })} /></label>
                         </div>
                       )}
+                      {tip("programma") && (() => {
+                        // Programmi già usati sul P/N come scelte nella finestra: la tendina del browser (datalist)
+                        // restava ferma mentre la finestra scorreva e usciva dallo schermo (n.41).
+                        const q = m.programma.trim().toLowerCase();
+                        const vis = d.programmi.filter((p) => p !== m.programma && (!q || p.toLowerCase().includes(q))).slice(0, 8);
+                        return vis.length > 0 && (
+                          <div className="ga-smo-sugg">
+                            <span className="ga-hint">Già usati su questo P/N:</span>
+                            {vis.map((p) => <button key={p} type="button" className="ga-chip-opt" disabled={m.busy} onClick={() => set({ programma: p })}>{p}</button>)}
+                          </div>
+                        );
+                      })()}
                       {tip("attrezzatura") && (
                         <label className="ga-field"><span>Attrezzatura / utensili</span>
                           <input className="ga-input" value={m.utensili} disabled={m.busy} placeholder="Es. AT-0123, alesatore T14" onChange={(e) => set({ utensili: e.target.value })} /></label>
@@ -3647,12 +3658,38 @@
                       )}
                       <label className="ga-field"><span>Cosa cambiare</span>
                         <textarea className="ga-input" rows={3} value={m.descrizione} disabled={m.busy} placeholder="Cosa modificare, nel dettaglio" onChange={(e) => set({ descrizione: e.target.value })} /></label>
-                      <div className="ga-grid2">
-                        <label className="ga-field"><span>Chi esegue</span>
-                          <select className="ga-input" value={m.esecutore} disabled={m.busy} onChange={(e) => set({ esecutore: e.target.value })}>
-                            <option value="">Nessuno: la prende chi è libero</option>
-                            {d.esecutori.map((u) => <option key={u.id} value={String(u.id)}>{u.nome}</option>)}
-                          </select></label>
+                      <div className="ga-grid2 ga-grid2--alto">
+                        {(() => {
+                          // Elenco dentro la finestra (scorre con lei) invece della tendina del browser (n.41).
+                          const q = (m.cercaEsec || "").trim().toLowerCase();
+                          const vis = d.esecutori.filter((u) => !q || u.nome.toLowerCase().includes(q) || String(u.id) === m.esecutore);
+                          const ruoli = (d.ruoli_esecutore || []).join(", ");
+                          return (
+                            <div className="ga-field"><span>Chi esegue</span>
+                              {d.esecutori.length > 6 && (
+                                <input className="ga-input" type="search" aria-label="Cerca chi esegue" placeholder="Cerca per nome…" value={m.cercaEsec || ""} disabled={m.busy}
+                                  onChange={(e) => set({ cercaEsec: e.target.value })} />
+                              )}
+                              <div className="ga-smo-esec" role="radiogroup" aria-label="Chi esegue">
+                                {[{ id: "", nome: "Nessuno: la prende chi è libero" }, ...vis].map((u) => (
+                                  <label key={u.id || "nessuno"} className={`ga-smo-esec__v${m.esecutore === String(u.id) ? " is-on" : ""}`}>
+                                    <input type="radio" name="ga-smo-esec" checked={m.esecutore === String(u.id)} disabled={m.busy} onChange={() => set({ esecutore: String(u.id) })} />
+                                    <span>{u.nome}</span>
+                                  </label>
+                                ))}
+                                {q && vis.length === 0 && <div className="ga-hint ga-smo-esec__vuoto">Nessun nome con «{m.cercaEsec}».</div>}
+                              </div>
+                              <span className="ga-hint">
+                                {d.esecutori.length
+                                  ? `${d.esecutori.length} ${d.esecutori.length === 1 ? "persona" : "persone"} con un ruolo della casella Esecutore${ruoli ? ` (${ruoli})` : ""}. `
+                                  : "Nessuno ha oggi un ruolo della casella Esecutore. "}
+                                {d.impostazioni_url
+                                  ? <a className="ga-link" href={d.impostazioni_url} target="_blank" rel="noopener">Cambia in Impostazioni SMO</a>
+                                  : "L'elenco lo cambia chi ha il permesso «SMO - Impostazioni»."}
+                              </span>
+                            </div>
+                          );
+                        })()}
                         <div className="ga-field"><span>Priorità</span>
                           <div className="ga-passa">
                             {[["NORMALE", "Normale"], ["URGENTE", "Urgente"]].map(([k, l]) => (

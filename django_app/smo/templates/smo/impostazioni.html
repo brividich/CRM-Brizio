@@ -17,15 +17,20 @@
       </div>
       <label class="smo-check" style="margin-top:12px;flex-direction:row;font-weight:600">{{ form.avvisi_email }} {{ form.avvisi_email.label }}</label>
     </section>
-    <section class="tk2-box">
+    <section class="tk2-box" id="chi-firma">
       <h2 class="tk2-box-t">Chi firma le caselle del MOD.003</h2>
-      <p class="tk2-note" style="margin:0 0 12px">Firma una casella chi ricopre oggi uno dei ruoli scelti (catalogo ruoli dell'anagrafica), con un timbro o una firma del proprio Registro timbri. Gli esecutori proposti, gli avvisi e la coda «Da gestire» seguono gli stessi ruoli.</p>
+      <p class="tk2-note" style="margin:0 0 12px">Firma una casella chi ricopre oggi uno dei ruoli scelti (catalogo ruoli dell'anagrafica), con un timbro o una firma del proprio Registro timbri. Gli esecutori proposti (anche l'elenco «Chi esegue» di «＋ Crea SMO» in Gestione anomalie), gli avvisi e la coda «Da gestire» seguono gli stessi ruoli.</p>
       <div class="smo-ruoli">
-        {% for campo in ruoli_campi %}
+        {% for campo, persone in ruoli_campi %}
         <div class="smo-scelte">
           <div class="smo-blocco-t">{{ campo.label }}</div>
           <p class="tk2-note" style="margin:2px 0 8px">{{ campo.help_text }}</p>
           {{ campo }}
+          <details class="smo-chi">
+            <summary>Chi compare oggi: {{ persone|length }} person{{ persone|length|pluralize:"a,e" }}</summary>
+            {% if persone %}<ul>{% for p in persone %}<li>{{ p }}</li>{% endfor %}</ul>{% else %}<p class="tk2-note">Nessuno: spunta un ruolo e salva, oppure assegna il ruolo alle persone in Anagrafica.</p>{% endif %}
+            <p class="tk2-note">Con i ruoli salvati. Per aggiungere o togliere una persona assegnale o toglile il ruolo in <a href="{% url 'anagrafica:ruoli_operativi_list' %}">Anagrafica › Ruoli</a>.</p>
+          </details>
         </div>
         {% endfor %}
       </div>
