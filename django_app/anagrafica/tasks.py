@@ -7,7 +7,12 @@ from __future__ import annotations
 
 import logging
 
+from core.blocco_lavori import MARGINE_SECONDI, un_solo_alla_volta
+
 logger = logging.getLogger(__name__)
+
+# Timeout django-q della compressione video (anagrafica/services/elearning_video.accoda_compressione).
+TIMEOUT_COMPRESSIONE_VIDEO = 3600
 
 
 def run_attiva_assegnazioni_programmate() -> dict:
@@ -169,6 +174,8 @@ def run_elearning_import(job_id: int) -> dict:
     return esegui_import(job_id)
 
 
+@un_solo_alla_volta(lambda slide_id, *a, **k: f"comprimi_video_slide:{slide_id}",
+                    TIMEOUT_COMPRESSIONE_VIDEO + MARGINE_SECONDI, "Compressione del video di questa slide")
 def run_comprimi_video_slide(slide_id: int) -> dict:
     """Compressione in background del video di una slide (ffmpeg, se presente sul server)."""
     from anagrafica.services.elearning_video import comprimi_slide, pulisci_vecchi
