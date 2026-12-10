@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anagrafica › scheda dipendente: «Account e accessi» con semaforo e cose da fare (n.71)
+- `anagrafica/services/account_accessi.py` (nuovo): `fase` (ingresso / uscita / cessato / in forza), `valuta` (semaforo di un account), `quadro` (Portale HUB, Microsoft 365, Active Directory, VPN, Badge con i dati già letti: `UtenteLegacy` collegato, `security.UtenteM365`, `security.IdentitaAccount`) e cose da fare a ingresso e uscita (anche le attività IT aperte delle pratiche).
+- `anagrafica/views/dipendenti.py` (`_account_accessi` al posto di `_soc_identita`/`_soc_account_m365`), `pages/dipendente_detail.html` (riquadro rifatto); le pagine SOC › Persone e Registro identità non cambiano.
+- Test `anagrafica/tests_account_accessi.py`; guida `pages/guida_persone_account.html`, Centro guide `core/guide_moduli/contenuti/anagrafica.py`, `docs/moduli/anagrafica.md`.
+
 ### Anagrafica › elenco unico dei titoli di studio (n.60)
 - `anagrafica/models.py`: `TitoloStudio` (livello + indirizzo, unico, sinonimi, attivo), `TitoliStudioFoto` (foto ripristinabile), `DipendenteAnagraficaCivile.titolo_studio_voce` (un titolo per persona; `save` allinea livello e indirizzo alla voce o collega la voce uguale); migrazioni `0292_titoli_studio_elenco.py`, `0293_titoli_studio_voci.py` (voci iniziali dal catalogo delle regole, permesso della pagina).
 - `anagrafica/services/titoli_studio_catalogo.py` (nuovo): abbinamento solo esatto, prova a secco (`analizza`: certi / da sistemare con proposta / già collegati / senza titolo), `esegui_certi`, `assegna`, `ripristina`, `unisci`, `voci_raggruppate`.

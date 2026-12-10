@@ -2727,15 +2727,15 @@ def dipendente_detail(request, legacy_id: int):
             else:
                 anzianita_label = "< 1 mese"
 
+    _acc_scheda = views_account.contesto_scheda(request, legacy_id) if is_admin else None
     return render(request, "anagrafica/pages/dipendente_detail.html", {
         "dip": dip,
         "asset_in_carico_url": link_kpi_scheda.get("asset", ""),
         "legacy_id": legacy_id,
         "can_stats": can_stats,
         "is_admin": is_admin,
-        "account_scheda": views_account.contesto_scheda(request, legacy_id) if is_admin else None,
-        "soc_account_m365": _soc_account_m365(request, legacy_id),
-        "soc_identita": _soc_identita(request, legacy_id),
+        "account_scheda": _acc_scheda,
+        "account_accessi": _account_accessi(request, legacy_id, _acc_scheda, is_admin),
         "can_hr": can_hr,
         "civile": civile,
         "civile_foto_url": civile_foto_url,
@@ -6682,27 +6682,27 @@ def onboarding_annulla(request, pratica_id: int):
     return redirect("anagrafica:onboarding_detail", pratica_id=pratica_id)
 
 
-def _soc_identita(request, legacy_id):
-    """Tutti gli account della persona nel Registro identità del SOC (AD, VPN, portale, badge), solo per chi vede il SOC."""
+def _account_accessi(request, legacy_id, account_scheda, is_admin):
+    """Riquadro «Account e accessi» (n.71): semaforo per sistema e cose da fare a ingresso/uscita.
+
+    Il portale lo vede chi amministra l'anagrafica, i sistemi del SOC chi vede il Security Center;
+    None se non vede né l'uno né gli altri.
+    """
     try:
         from security.permissions import can_view_security_center
-        from security.services import identita
 
-        if not can_view_security_center(request.user):
-            return None
-        return identita.account_di_persona(legacy_id)
-    except Exception:  # noqa: BLE001 - SOC non installato o tabella non migrata: la scheda si apre lo stesso
+        vede_soc = bool(can_view_security_center(request.user))
+    except Exception:  # noqa: BLE001 - SOC non installato
+        vede_soc = False
+    if not (is_admin or vede_soc):
+        return None
+    try:
+        from ..services import account_accessi
+
+        return account_accessi.quadro(legacy_id, portale=(account_scheda or {}).get("collegato"),
+                                      vede_portale=bool(account_scheda), vede_soc=vede_soc)
+    except Exception:  # noqa: BLE001 - la scheda si apre lo stesso
+        logger.warning("Scheda dipendente: account e accessi non calcolabili", exc_info=True)
         return None
 
 
-def _soc_account_m365(request, legacy_id):
-    """Account Microsoft 365 della persona nel SOC (SOC › Persone), solo per chi vede il Security Center."""
-    try:
-        from security.models import UtenteM365
-        from security.permissions import can_view_security_center
-
-        if not can_view_security_center(request.user):
-            return None
-        return list(UtenteM365.objects.filter(anagrafica_id=legacy_id).order_by("-presente", "-abilitato", "nome")[:3])
-    except Exception:  # noqa: BLE001 - SOC non installato o tabella non migrata: la scheda si apre lo stesso
-        return None

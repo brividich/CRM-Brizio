@@ -2252,6 +2252,11 @@ GUIDA = {
                     "Il dipendente è la scheda HR (anagrafica). L'account è l'utente con cui si entra nel portale.",
                     "I due vanno collegati: senza collegamento la persona non vede i propri dati (ferie, DPI, formazione).",
                     "L'email di notifica in anagrafica è quella a cui arrivano le mail del portale: può essere diversa dall'email di accesso.",
+                    "Scheda › tab Anagrafica › «Account e accessi»: fase della persona (In ingresso, In uscita, Cessato, In forza), "
+                    "un pallino per sistema (Portale HUB, Microsoft 365, Active Directory, VPN, Badge presenze) e «Da fare "
+                    "all'ingresso» / «Da fare all'uscita». Rosso = attivo dopo la cessazione; giallo = da disattivare all'uscita, "
+                    "disabilitato con la persona in forza, senza MFA, fermo da più di 60 giorni o titolare da confermare; "
+                    "grigio = nessun account. I sistemi del SOC li vede solo chi vede il Security Center.",
                 ]),
             ],
         },
