@@ -1,14 +1,9 @@
 /* «Cosa faccio qui?»: popup centrato della guida dinamica di pagina (core/js/guida-pagina.js). */
-.gp-dlg{width:min(680px,94vw);max-height:86vh;padding:0;border:1px solid var(--hub-color-border,#dbe2ec);border-radius:16px;
-  background:var(--hub-color-surface,#fff);color:var(--hub-color-text,#0f1b33);box-shadow:0 30px 70px rgba(8,20,45,.4);overflow:hidden}
-.gp-dlg[open]{display:flex;flex-direction:column;position:fixed;inset:0;margin:auto}
-.gp-dlg::backdrop{background:rgba(8,20,45,.46)}
-.gp-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 22px;
-  border-bottom:1px solid var(--hub-color-border,#e6ebf2)}
-.gp-head strong{font-size:17px;font-weight:800;color:var(--hub-color-navy,#0f2a5c)}
+/* Pannello a destra (dialog.hub-finestra--laterale di hub-regole.css): qui solo il contenuto. */
+.gp-dlg[open]{display:flex;flex-direction:column}
+.gp-head h2{margin:0;font-size:17px;font-weight:800;color:var(--hub-color-navy,#0f2a5c)}
 .gp-sopra{font-size:12px;color:var(--hub-color-text-muted,#64748b);min-height:16px}
-.gp-x{background:none;border:0;font-size:24px;line-height:1;cursor:pointer;color:var(--hub-color-text-muted,#64748b)}
-.gp-body{padding:16px 22px;overflow-y:auto;flex:1 1 auto}
+.gp-body{overflow-y:auto;flex:1 1 auto}
 .gp-sez{margin:0 0 16px}
 .gp-h{margin:0 0 8px;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;
   color:var(--hub-color-text-muted,#64748b)}
@@ -17,7 +12,7 @@
 .gp-passo{counter-increment:gp;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px 10px 14px;
   border:1px solid var(--hub-color-border,#e6ebf2);border-left:4px solid #2563eb;border-radius:10px}
 .gp-passo-testo strong::before{content:counter(gp) ". "}
-.gp-passo .btn{flex:0 0 auto;white-space:nowrap}
+.gp-passo .hub-btn{flex:0 0 auto;white-space:nowrap}
 .gp-danger{border-left-color:#dc2626;background:rgba(220,38,38,.07)}
 .gp-warn{border-left-color:#f59e0b;background:rgba(245,158,11,.08)}
 .gp-ok{border-left-color:#16a34a}
@@ -34,13 +29,26 @@
 .gp-voto{border:1px solid var(--hub-color-border,#dbe2ec);background:none;border-radius:999px;padding:2px 12px;cursor:pointer;
   color:inherit;font:inherit}
 .gp-voto:hover{background:var(--hub-color-bg,#f1f5f9)}
-.gp-foot{display:flex;gap:8px;padding:12px 22px;border-top:1px solid var(--hub-color-border,#e6ebf2);
-  background:var(--hub-color-bg,#fafbfd)}
+.gp-foot{display:flex;gap:8px;align-items:flex-end}
 .gp-input{flex:1 1 auto;min-width:0;padding:8px 12px;border:1px solid var(--hub-color-border,#cfd8e3);border-radius:10px;
-  background:var(--hub-color-surface,#fff);color:inherit;font:inherit}
+  background:var(--hub-color-surface,#fff);color:inherit;font:inherit;resize:vertical;min-height:40px;max-height:160px}
 .gp-evidenzia{outline:3px solid #f59e0b;outline-offset:4px;transition:outline-color .4s}
 .nav-icon.nav-icon-cosa{border:0;background:none;cursor:pointer;font:inherit}
 @media (max-width:640px){
   .gp-passo{flex-direction:column;align-items:stretch}
   .gp-dl{grid-template-columns:1fr}
 }
+/* Chat dell'Assistente dentro il pannello */
+.gp-chat{border-top:1px solid var(--hub-color-border,#e6ebf2);padding-top:12px}
+.gp-msgs{display:grid;gap:8px}
+.gp-msg{padding:9px 12px;border-radius:12px;font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.gp-msg--io{justify-self:end;max-width:88%;background:var(--hub-color-navy,#0f2a5c);color:#fff}
+.gp-msg--ai{background:var(--hub-color-bg,#f1f5f9);color:inherit}
+.gp-msg--attesa{color:var(--hub-color-text-muted,#64748b);font-style:italic}
+.gp-msg--errore{background:rgba(220,38,38,.08);color:var(--hub-color-danger,#b91c1c)}
+.gp-msg-azioni{font-size:12.5px}
+/* Pulsante in testata con la scritta (Alt+G resta come scorciatoia nel suggerimento) */
+.nav-icon.nav-icon-cosa.nav-cosa-testo{display:inline-flex;align-items:center;gap:6px;width:auto;padding:0 12px;border-radius:999px;
+  border:1px solid currentColor;font-size:13px;font-weight:700;white-space:nowrap}
+.nav-cosa-testo .nav-cosa-ico{font-weight:800}
+@media (max-width:900px){.nav-cosa-testo .nav-cosa-label{display:none}.nav-icon.nav-icon-cosa.nav-cosa-testo{padding:0 10px}}

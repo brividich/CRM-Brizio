@@ -1,9 +1,11 @@
 /* «Cosa faccio qui?»: guida dinamica della pagina aperta.
  *
  * Il pulsante in testata ([data-guida-pagina]) chiede al server lo stato e le prossime azioni della pagina
- * (solo il percorso parte dal browser: permessi e dati li rilegge il server) e li mostra in un popup centrato.
+ * (solo il percorso parte dal browser: permessi e dati li rilegge il server) e li mostra in un pannello a destra
+ * (dialog.hub-finestra--laterale): la pagina resta visibile accanto.
  * I pulsanti dei passi sono quelli veri della pagina: aprono un indirizzo, un riquadro o un dialogo che esiste già.
- * Niente modello linguistico qui: «Chiedi all'Assistente» apre la chat con la pagina come contesto.
+ * In fondo al pannello c'è la chat dell'Assistente: la risposta arriva lì (stream NDJSON di /assistente/api/chat/stream/,
+ * con la pagina come contesto); «Apri nella chat completa» porta la stessa domanda nella pagina dell'Assistente.
  */
 (function () {
   "use strict";
@@ -13,11 +15,16 @@
   var URL_ESITO = btn.getAttribute("data-esito-url") || "";
   var URL_CHAT = btn.getAttribute("data-chat-url") || "";
   var URL_GUIDA = btn.getAttribute("data-guida-url") || "";
+  var URL_STREAM = btn.getAttribute("data-stream-url") || "";
   var dlg = null;
+  var storia = [];          /* ultimi scambi della chat del pannello (si azzera ricaricando la pagina) */
+  var inCorso = null;       /* AbortController della risposta in arrivo */
 
   function csrf() {
     var m = document.querySelector('meta[name="csrf-token"]');
-    return m ? m.getAttribute("content") : "";
+    if (m && m.getAttribute("content")) return m.getAttribute("content");
+    var c = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    return c ? decodeURIComponent(c[1]) : "";
   }
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -39,23 +46,122 @@
   }
 
   function crea() {
-    dlg = el("dialog", "gp-dlg");
+    dlg = el("dialog", "hub-finestra hub-finestra--laterale gp-dlg");
+    dlg.id = "gp-pannello";
     dlg.setAttribute("aria-labelledby", "gp-titolo");
     dlg.innerHTML =
-      '<div class="gp-head"><div><div class="gp-sopra" id="gp-modulo"></div><strong id="gp-titolo">Cosa faccio qui?</strong></div>' +
-      '<button type="button" class="gp-x" aria-label="Chiudi" data-gp-chiudi>&times;</button></div>' +
-      '<div class="gp-body" id="gp-body"></div>' +
-      '<form class="gp-foot" id="gp-chiedi"><input type="text" class="gp-input" id="gp-domanda" maxlength="300" ' +
-      'placeholder="Chiedi all\'Assistente su questa pagina…" aria-label="Chiedi all\'Assistente su questa pagina">' +
-      '<button type="submit" class="btn small">Chiedi</button></form>';
+      '<div class="hub-finestra__testa gp-head"><div><div class="gp-sopra" id="gp-modulo"></div><h2 id="gp-titolo">Cosa faccio qui?</h2></div>' +
+      '<button type="button" class="hub-finestra__chiudi" aria-label="Chiudi" data-hub-chiudi>&times;</button></div>' +
+      '<div class="hub-finestra__corpo gp-body"><div id="gp-body"></div>' +
+      '<section class="gp-sez gp-chat" id="gp-chat" hidden><h3 class="gp-h">Assistente</h3><div class="gp-msgs" id="gp-msgs" aria-live="polite"></div></section></div>' +
+      '<form class="hub-finestra__piede gp-foot" id="gp-chiedi"><textarea class="gp-input" id="gp-domanda" rows="2" maxlength="1000" ' +
+      'placeholder="Chiedi all\'Assistente su questa pagina… (Invio per mandare)" aria-label="Chiedi all\'Assistente su questa pagina"></textarea>' +
+      '<button type="submit" class="hub-btn hub-btn--primario" id="gp-manda">Chiedi</button></form>';
     document.body.appendChild(dlg);
-    dlg.addEventListener("click", function (e) {
-      if (e.target === dlg || e.target.closest("[data-gp-chiudi]")) dlg.close();
+    dlg.addEventListener("close", function () { if (inCorso) inCorso.abort(); });
+    var campo = dlg.querySelector("#gp-domanda");
+    campo.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); dlg.querySelector("#gp-chiedi").requestSubmit(); }
     });
     dlg.querySelector("#gp-chiedi").addEventListener("submit", function (e) {
       e.preventDefault();
-      var q = dlg.querySelector("#gp-domanda").value.trim() || "Cosa devo fare in questa pagina?";
+      if (inCorso) { inCorso.abort(); return; }
+      var q = campo.value.trim() || "Cosa devo fare in questa pagina?";
+      campo.value = "";
+      chiedi(q);
+    });
+  }
+
+  /* ---------- Chat nel pannello ---------- */
+  function bolla(chi, testo) {
+    var b = el("div", "gp-msg gp-msg--" + chi, testo);
+    dlg.querySelector("#gp-msgs").appendChild(b);
+    b.scrollIntoView({ block: "end" });
+    return b;
+  }
+
+  function linkChatCompleta(dove, q) {
+    if (!URL_CHAT) return;
+    var a = el("a", "gp-tutta", "Apri nella chat completa");
+    a.href = urlChat(q); a.target = "_blank"; a.rel = "noopener";
+    dove.appendChild(a);
+  }
+
+  function chiedi(q) {
+    dlg.querySelector("#gp-chat").hidden = false;
+    bolla("io", q);
+    var risposta = bolla("ai", "Sto leggendo la pagina…");
+    risposta.classList.add("gp-msg--attesa");
+    if (!URL_STREAM || !window.fetch || !window.TextDecoder) {
+      risposta.textContent = "La chat qui non è disponibile: apro l'Assistente in una nuova scheda.";
       window.open(urlChat(q), "_blank", "noopener");
+      return;
+    }
+    var manda = dlg.querySelector("#gp-manda");
+    manda.textContent = "Ferma";
+    inCorso = new AbortController();
+    var testo = "";
+    function fine() {
+      inCorso = null;
+      manda.textContent = "Chiedi";
+      risposta.classList.remove("gp-msg--attesa");
+      if (testo) {
+        storia.push({ role: "user", content: q }, { role: "assistant", content: testo });
+        if (storia.length > 8) storia = storia.slice(storia.length - 8);
+      }
+      linkChatCompleta(risposta.parentNode.appendChild(el("div", "gp-msg-azioni")), q);
+    }
+    fetch(URL_STREAM, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/x-ndjson", "X-CSRFToken": csrf(), "X-Requested-With": "XMLHttpRequest" },
+      body: JSON.stringify({ message: q, history: storia.slice(), page: percorso(), preferences: { style: "operativo", show_limits: true } }),
+      credentials: "same-origin",
+      signal: inCorso.signal
+    }).then(function (r) {
+      if (!r.ok) {
+        return r.json().catch(function () { return {}; }).then(function (d) {
+          if (r.status === 401) throw new Error("La sessione è scaduta: ricarica la pagina e accedi di nuovo.");
+          if (r.status === 403) throw new Error((d && d.error) || "Non hai accesso all'Assistente.");
+          throw new Error((d && d.error) || ("L'Assistente ha risposto con errore " + r.status + "."));
+        });
+      }
+      var reader = r.body.getReader();
+      var dec = new TextDecoder("utf-8");
+      var buf = "";
+      function riga(s) {
+        s = s.trim();
+        if (!s) return;
+        var ev;
+        try { ev = JSON.parse(s); } catch (_) { return; }
+        if (ev.type === "delta") {
+          testo += ev.text || "";
+          risposta.textContent = testo;
+          risposta.classList.remove("gp-msg--attesa");
+        } else if (ev.type === "error") {
+          throw new Error(ev.error || "Errore durante la risposta dell'Assistente.");
+        }
+      }
+      function leggi() {
+        return reader.read().then(function (x) {
+          if (x.done) { if (buf.trim()) riga(buf); return; }
+          buf += dec.decode(x.value, { stream: true });
+          var i;
+          while ((i = buf.indexOf("\n")) >= 0) { riga(buf.slice(0, i)); buf = buf.slice(i + 1); }
+          return leggi();
+        });
+      }
+      return leggi();
+    }).then(function () {
+      if (!testo) risposta.textContent = "Nessuna risposta: riprova o apri la chat completa.";
+      fine();
+    }).catch(function (err) {
+      if (err && err.name === "AbortError") {
+        risposta.textContent = (testo || "") + (testo ? "\n\n" : "") + "(fermata)";
+      } else {
+        risposta.textContent = (err && err.message) || "L'Assistente non risponde. Riprova tra poco.";
+        risposta.classList.add("gp-msg--errore");
+      }
+      fine();
     });
   }
 
@@ -85,7 +191,7 @@
 
   function pulsantePasso(passo) {
     if (!passo.pulsante || !passo.azione) return null;
-    var cls = "btn small" + (passo.livello === "danger" ? "" : " ghost");
+    var cls = "hub-btn" + (passo.livello === "danger" ? " hub-btn--primario" : "");
     if (passo.azione === "url") {
       var a = el("a", cls, passo.pulsante);
       a.href = passo.bersaglio;
@@ -204,7 +310,9 @@
     if (!dlg) crea();
     dlg.querySelector("#gp-modulo").textContent = "";
     dlg.querySelector("#gp-body").innerHTML = '<p class="gp-vuoto">Leggo la pagina…</p>';
-    if (!dlg.open) dlg.showModal();
+    if (!dlg.open) {
+      if (window.HubRegole && window.HubRegole.apri) window.HubRegole.apri(dlg, btn); else dlg.showModal();
+    }
     post(URL_API, { path: percorso() })
       .then(function (r) {
         return r.json().catch(function () { return {}; }).then(function (d) { return { stato: r.status, d: d }; });

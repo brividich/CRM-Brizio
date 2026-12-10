@@ -1,4 +1,4 @@
-<li class="ma-row{% if voce.confermato %} co-row--done{% if voce.non_serve %} co-row--skip{% endif %}{% elif giorni is not None and giorni < 0 %} ma-row--scaduta{% elif giorni is not None and giorni <= 7 %} ma-row--presto{% endif %}">
+<li class="ma-row{% if voce.confermato %} co-row--done{% if voce.non_serve %} co-row--skip{% endif %}{% elif voce.stato_scadenza == 'ritardo' or voce.stato_scadenza == 'sollecito' or voce.stato_scadenza == 'allarme' %} ma-row--scaduta co-row--ritardo{% if voce.stato_scadenza == 'allarme' %} co-row--allarme{% endif %}{% elif voce.stato_scadenza == 'oggi' %} ma-row--presto{% elif giorni is not None and giorni < 0 %} ma-row--scaduta{% elif giorni is not None and giorni <= 7 %} ma-row--presto{% endif %}">
   <div class="ma-row-link">
     <span class="co-check" aria-hidden="true">{% if voce.non_serve %}–{% else %}✓{% endif %}</span>
     {% if voce.come_vice %}<span class="co-vice" title="Puoi confermarla tu se il titolare è assente">Come vice</span>{% endif %}
@@ -8,6 +8,7 @@
         {% if voce.come_vice %}Titolare: {{ voce.responsabile|default:"non assegnato" }}{% endif %}
         {% if voce.confermato %}{% if voce.come_vice %} · {% endif %}{{ voce.descrizione_esito }}{% if voce.note %} · {{ voce.note }}{% endif %}{% endif %}
       </span>
+      {% include "checklist_operativa/partials/_da_fare_il.html" with v=voce %}
     </span>
   </div>
   {% if not evento.is_chiusa %}

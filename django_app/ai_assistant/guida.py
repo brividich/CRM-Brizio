@@ -68,15 +68,17 @@ def sezioni() -> list[dict]:
             "id": "cosa-faccio-qui",
             "titolo": "«Cosa faccio qui?»: la guida della pagina in cui sei",
             "blocchi": [
-                ("p", "In ogni pagina del portale l'icona con il segnaposto in alto a destra (o i tasti Alt+G) apre "
-                      "«Cosa faccio qui?»: dice cosa c'è da fare adesso in quella pagina, a te, con i tuoi permessi."),
+                ("p", "In ogni pagina del portale il pulsante «Cosa faccio qui?» nella barra in alto (scorciatoia Alt+G) apre "
+                      "un pannello a destra: dice cosa c'è da fare adesso in quella pagina, a te, con i tuoi permessi, "
+                      "e la pagina resta visibile accanto."),
                 ("ul", [
                     "«Adesso»: lo stato della pagina in poche righe (conteggi e nomi di oggetti, mai dati di persone).",
                     "«Da fare adesso»: i passi dal più urgente, ognuno con il pulsante vero della pagina. Il pulsante "
                     "apre il riquadro, il dialogo o l'indirizzo giusto. Se non hai il permesso per un'azione, il passo non compare.",
                     "«Stati e soglie di questa pagina»: cosa significano gli stati e le soglie, con il valore impostato adesso.",
                     "«Nella guida»: i capitoli della guida del modulo. Nelle pagine senza guida dinamica trovi solo questi.",
-                    "In fondo puoi scrivere una domanda: si apre l'assistente, che sa da quale pagina arrivi.",
+                    "In fondo puoi scrivere una domanda: l'assistente risponde lì nel pannello e sa da quale pagina arrivi. "
+                    "«Ferma» interrompe la risposta, «Apri nella chat completa» porta la domanda nella pagina dell'Assistente.",
                     "«Ti è servito?» Sì/No: registra solo la pagina e la risposta, non quello che scrivi.",
                 ]),
                 ("nota", "Il riquadro non usa il modello di linguaggio: stato e passi li calcola il portale, quindi "

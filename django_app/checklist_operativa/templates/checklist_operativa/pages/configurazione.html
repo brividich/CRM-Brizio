@@ -68,6 +68,13 @@ body.theme-dark .co-btn-cancel{background:var(--surface-alt,#0f1b2d);color:var(-
 <div id="co-root">
   <div class="co-section">
     <h2>
+      Allarme delle voci con data
+      <a class="co-link-btn" href="{% url 'checklist_operativa:avvisi_scadenze' %}">Cambia le soglie</a>
+    </h2>
+    <p class="co-vice">{% if cfg_avvisi.scadenze_attive %}Voci con «Da fare il:»: promemoria alle {{ cfg_avvisi.ora_promemoria|time:"H:i" }}, sollecito {{ cfg_avvisi.sollecito_dopo_min }} minuti dopo l'orario, <b>ALLARME {{ cfg_avvisi.allarme_dopo_min }} minuti dopo</b> se non è confermata, ripetuto ogni {{ cfg_avvisi.allarme_ripeti_min }} minuti fino a {{ cfg_avvisi.allarme_max }} volte.{% else %}Avvisi delle voci con data spenti.{% endif %}</p>
+  </div>
+  <div class="co-section">
+    <h2>
       Mansioni template
       {# href resta valido: senza JS/HTMX il link porta alla pagina intera. #}
       <a class="co-link-btn" href="{% url 'checklist_operativa:task_nuovo' %}"

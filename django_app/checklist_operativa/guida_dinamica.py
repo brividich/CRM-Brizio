@@ -74,7 +74,21 @@ def _spiegazioni_comuni(evento=None) -> list[Spiegazione]:
                     promemoria),
         Spiegazione("In diretta", "Avanzamento della chiusura in sola lettura, con chi è indietro in cima: si "
                     "aggiorna da solo.", f"ogni {AGGIORNA_DIRETTA} secondi"),
+        Spiegazione("Da fare il / ALLARME", "Una voce con giorno e ora riceve il promemoria la mattina; se dopo "
+                    "l'orario non è confermata parte il sollecito e poi l'ALLARME (mail con la fascia rossa, notifica "
+                    "rossa, striscia rossa in cima a ogni pagina, Teams se impostato). Dall'orario passato la riga è rossa.",
+                    _testo_soglie()),
     ]
+
+
+def _testo_soglie() -> str:
+    from .models import ChecklistImpostazioni
+
+    cfg = ChecklistImpostazioni.carica()
+    if not cfg.scadenze_attive:
+        return "spenti nelle impostazioni"
+    return (f"promemoria alle {cfg.ora_promemoria:%H:%M}, sollecito {cfg.sollecito_dopo_min} min dopo l'orario, "
+            f"ALLARME {cfg.allarme_dopo_min} min dopo, ripetuto ogni {cfg.allarme_ripeti_min} min fino a {cfg.allarme_max} volte")
 
 
 class PaginaMieVoci(Pagina):
@@ -117,8 +131,17 @@ class PaginaMieVoci(Pagina):
         if evento is None or evento.is_chiusa:
             return []
         passi = []
+        in_allarme = [v for v in mie if getattr(v, "stato_scadenza", "") in ("ritardo", "sollecito", "allarme")]
+        if in_allarme:
+            passi.append(Passo(
+                f"{_voci(len(in_allarme))} oltre l'orario di «Da fare il» e ancora da confermare: è partito o sta per "
+                "partire l'ALLARME.",
+                "Controlla subito sul posto. Se è fatta premi «Confermo»; se per questa chiusura non va fatta premi "
+                "«Non serve» e scrivi il motivo: l'allarme si ferma.",
+                "danger", "Confermo", "ancora", "co-main",
+            ))
         da_fare = sum(1 for v in mie if not v.confermato)
-        if da_fare:
+        if da_fare and not in_allarme:
             # Stesse soglie dei colori delle righe: in ritardo a chiusura cominciata, vicina entro 7 giorni.
             livello = "danger" if giorni < 0 else "warn" if giorni <= 7 else "info"
             passi.append(Passo(
@@ -248,7 +271,13 @@ class PaginaEvento(Pagina):
             return None
         voci = list(evento.voci.values_list("confermato", "responsabile_id"))
         aperte = [resp for confermato, resp in voci if not confermato]
+        from .scadenze import annota
+
+        rosse = [v for v in annota(list(evento.voci.filter(confermato=False, da_fare_il__isnull=False)))
+                 if v.stato_scadenza in ("ritardo", "sollecito", "allarme")]
         return {
+            "rosse": len(rosse),
+            "allarmi": sum(1 for v in rosse if v.stato_scadenza == "allarme"),
             "evento": evento,
             "giorni": _giorni_mancanti(evento),
             "totale": len(voci),
@@ -287,6 +316,15 @@ class PaginaEvento(Pagina):
         if d is None or d["evento"].is_chiusa:
             return []
         passi = []
+        if d["rosse"]:
+            passi.append(Passo(
+                f"{_voci(d['rosse'])} oltre l'orario di «Da fare il» senza conferma"
+                + (f", {d['allarmi']} già in ALLARME." if d["allarmi"] else "."),
+                "Sono le righe rosse: chiama il responsabile, poi «Conferma per conto» se è fatta o «Non serve» se non "
+                "va fatta. L'allarme si ferma alla conferma.",
+                "danger", "Mostra le voci in ritardo", "url",
+                reverse("checklist_operativa:evento_detail", args=[d["evento"].pk]) + "?stato=ritardo",
+            ))
         if d["orfane"]:
             passi.append(Passo(
                 f"{_voci(d['orfane'])} senza responsabile: nessuno le riceve né le può confermare.",

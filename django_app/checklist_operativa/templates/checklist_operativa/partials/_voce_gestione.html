@@ -1,0 +1,41 @@
+{# Riga di una voce nella scheda evento di chi gestisce (vista «Per persona» e «Per giorno»). #}
+<li class="ma-row{% if v.confermato %} co-row--done{% if v.non_serve %} co-row--skip{% endif %}{% elif v.stato_scadenza == 'ritardo' or v.stato_scadenza == 'sollecito' or v.stato_scadenza == 'allarme' %} ma-row--scaduta co-row--ritardo{% if v.stato_scadenza == 'allarme' %} co-row--allarme{% endif %}{% elif giorni is not None and giorni < 0 %} ma-row--scaduta{% elif v.stato_scadenza == 'oggi' or giorni is not None and giorni <= 7 %} ma-row--presto{% endif %}">
+  <div class="ma-row-link">
+    <span class="co-check" aria-hidden="true">{% if v.non_serve %}–{% else %}✓{% endif %}</span>
+    <span class="ma-code">{{ v.ordine }}</span>
+    <span class="ma-body">
+      <span class="ma-title">{{ v.descrizione|linebreaksbr }}</span>
+      <span class="ma-meta">
+        Vice: {% for vice in v.vice_responsabili.all %}{{ vice }}{% if not forloop.last %}, {% endif %}{% empty %}nessuno{% endfor %}
+        {% if mostra_responsabile %} · Responsabile: {{ v.responsabile|default:"nessuno" }}{% endif %}
+        {% if v.confermato %} · {{ v.descrizione_esito }}{% if v.note %} · {{ v.note }}{% endif %}{% endif %}
+      </span>
+      {% include "checklist_operativa/partials/_da_fare_il.html" %}
+    </span>
+  </div>
+  {% if not evento.is_chiusa %}
+  <span class="ma-side co-side-ecc">
+    <form class="co-row-form" method="post" action="{% url 'checklist_operativa:voce_per_conto' evento.pk v.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="ritorno" value="{{ ritorno }}">
+      {% if v.confermato %}
+      <input type="hidden" name="azione" value="annulla">
+      <button type="submit" class="ma-btn" data-hub-confirm="Rimettere da fare questa voce?">{% if v.non_serve %}Rimetti da fare{% else %}Annulla conferma{% endif %}</button>
+      {% else %}
+      <button type="submit" class="ma-btn ma-btn--ok" title="Resta traccia che l'hai confermata tu, per conto del responsabile" data-hub-confirm="Confermare per conto di {{ v.responsabile|default:'nessun responsabile' }}? Resta traccia che l'hai fatto tu.">Conferma per conto</button>
+      {% endif %}
+    </form>
+    {% if not v.confermato %}
+    <button type="button" class="ma-btn" data-co-ecc data-url="{% url 'checklist_operativa:voce_per_conto' evento.pk v.pk %}" data-azione="non_serve"
+            data-titolo="Non serve questa volta" data-etichetta="Perché non serve per questa chiusura? (obbligatorio)"
+            data-voce="{{ v.descrizione|truncatechars:120 }}" data-info="La voce si chiude senza risultare fatta.">Non serve</button>
+    {% endif %}
+    {% if not v.confermato %}
+  <button type="button" class="ma-btn{% if not v.da_fare_il %} co-btn-data{% endif %}" data-co-scad data-url="{% url 'checklist_operativa:voce_da_fare' evento.pk v.pk %}"
+          data-giorno="{{ v.da_fare_il|date:'Y-m-d' }}" data-ora="{{ v.entro_le|time:'H:i' }}" data-voce="{{ v.descrizione|truncatechars:120 }}"
+          title="Giorno e ora entro cui va fatta: promemoria alle {{ cfg_avvisi.ora_promemoria|time:'H:i' }}, sollecito e ALLARME se non è confermata">{% if v.da_fare_il %}Da fare il: {{ v.da_fare_il|date:'d/m' }}{% else %}Da fare il:{% endif %}</button>
+  {% endif %}
+  <a class="ma-btn" href="{% url 'checklist_operativa:voce_modifica' evento.pk v.pk %}">Modifica</a>
+  </span>
+  {% endif %}
+</li>

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import datetime
+
 from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
@@ -208,6 +210,17 @@ class ChiusuraVoce(models.Model):
         "Esito", max_length=12, choices=ESITO_CHOICES, default=ESITO_FATTA,
         help_text="Fatta dal responsabile o dal vice, fatta da un collega al suo posto, oppure non necessaria per questa chiusura.",
     )
+    # «Da fare il:» (n.80-81, il cancello rimasto chiuso il sabato mattina): giorno e ora entro cui la voce va
+    # fatta. Promemoria la mattina, sollecito e ALLARME se non è confermata dopo l'orario (ChecklistImpostazioni).
+    da_fare_il = models.DateField("Da fare il", null=True, blank=True)
+    entro_le = models.TimeField(
+        "Entro le", null=True, blank=True,
+        help_text="Facoltativo: senza ora vale l'ora indicata nelle impostazioni della checklist.",
+    )
+    promemoria_il = models.DateTimeField(null=True, blank=True, editable=False)
+    sollecito_il = models.DateTimeField(null=True, blank=True, editable=False)
+    allarme_il = models.DateTimeField("Ultimo allarme", null=True, blank=True, editable=False)
+    allarmi_n = models.PositiveSmallIntegerField("Allarmi mandati", default=0, editable=False)
 
     class Meta:
         ordering = ["ordine", "id"]
@@ -270,6 +283,27 @@ class ChiusuraVoce(models.Model):
             self.note = note
         self.save(update_fields=["confermato", "confermato_da", "confermato_il", "note", "esito"])
 
+    def scadenza(self, cfg=None):
+        """Momento entro cui va fatta (data + ora, o l'ora di riserva delle impostazioni) oppure None."""
+        if not self.da_fare_il:
+            return None
+        import datetime as _dt
+
+        cfg = cfg or ChecklistImpostazioni.carica()
+        ora = self.entro_le or cfg.ora_se_manca
+        return timezone.make_aware(_dt.datetime.combine(self.da_fare_il, ora), timezone.get_current_timezone())
+
+    def in_ritardo(self, adesso=None, cfg=None) -> bool:
+        if self.confermato:
+            return False
+        limite = self.scadenza(cfg)
+        return bool(limite and (adesso or timezone.now()) > limite)
+
+    def azzera_avvisi_scadenza(self) -> None:
+        """Data o ora cambiate: promemoria, sollecito e allarme ripartono dalla nuova scadenza."""
+        self.promemoria_il = self.sollecito_il = self.allarme_il = None
+        self.allarmi_n = 0
+
     def annulla_conferma(self) -> None:
         self.confermato = False
         self.confermato_da = None
@@ -326,6 +360,66 @@ class ChiusuraProposta(models.Model):
         return f"Proposta #{self.pk} ({self.stato}): {self.descrizione[:60]}"
 
 
+class ChecklistImpostazioni(models.Model):
+    """Impostazioni della checklist (una sola riga): promemoria, sollecito e ALLARME delle voci con «Da fare il»."""
+
+    scadenze_attive = models.BooleanField(
+        "Avvisi delle voci con una data", default=True,
+        help_text="Promemoria la mattina, sollecito e allarme dopo l'orario per le voci con «Da fare il».",
+    )
+    ora_promemoria = models.TimeField("Promemoria del giorno alle", default=datetime.time(7, 0))
+    ora_se_manca = models.TimeField(
+        "Ora da usare se la voce ha solo il giorno", default=datetime.time(12, 0),
+        help_text="Sollecito e allarme si contano da quest'ora quando «Entro le» è vuoto.",
+    )
+    sollecito_dopo_min = models.PositiveIntegerField(
+        "Sollecito dopo (minuti dall'orario)", default=60,
+        help_text="Voce non confermata: sollecito a responsabile e vice.",
+    )
+    allarme_dopo_min = models.PositiveIntegerField(
+        "ALLARME dopo (minuti dall'orario)", default=240,
+        help_text="Voce ancora non confermata: ALLARME (mail con fascia rossa, notifica, avviso rosso in tutte le pagine, Teams).",
+    )
+    allarme_ripeti_min = models.PositiveIntegerField(
+        "Ripeti l'allarme ogni (minuti)", default=30, help_text="0 = una volta sola.",
+    )
+    allarme_max = models.PositiveSmallIntegerField(
+        "Allarmi al massimo per voce", default=8,
+        help_text="Poi l'allarme resta solo nell'avviso rosso del portale fino alla conferma.",
+    )
+    allarme_al_creatore = models.BooleanField("ALLARME anche a chi ha creato la chiusura", default=True)
+    allarme_altri = models.ManyToManyField(
+        "core.AnagraficaDipendente", blank=True, related_name="+",
+        verbose_name="ALLARME anche a queste persone",
+    )
+    allarme_indirizzi = models.TextField(
+        "ALLARME anche a questi indirizzi", blank=True, default="",
+        help_text="Caselle condivise o esterne, una per riga o separate da virgola.",
+    )
+    teams_endpoint = models.ForeignKey(
+        "automazioni.AutomationDeliveryEndpoint", on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+        verbose_name="Flusso Teams per l'allarme", help_text="Flusso di Automazioni: un messaggio a ogni destinatario dell'allarme.",
+    )
+    telegram_attivo = models.BooleanField(
+        "ALLARME anche su Telegram", default=False,
+        help_text="Solo invio, nel gruppo del .env (TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID). Il testo esce dall'azienda: "
+                  "solo la voce e l'orario, mai nomi di persone.",
+    )
+    aggiornato_il = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Impostazioni checklist"
+        verbose_name_plural = "Impostazioni checklist"
+
+    def __str__(self) -> str:
+        return "Impostazioni checklist"
+
+    @classmethod
+    def carica(cls) -> "ChecklistImpostazioni":
+        obj = cls.objects.order_by("pk").first()
+        return obj or cls.objects.create()
+
+
 class ChiusuraInvio(models.Model):
     """Registro delle mail partite per una chiusura: chi, quando, perché, com'è andata.
 
@@ -338,11 +432,17 @@ class ChiusuraInvio(models.Model):
     TIPO_SOLLECITO = "sollecito"
     TIPO_PROMEMORIA = "promemoria"
     TIPO_COMPLETAMENTO = "completamento"
+    TIPO_VOCE_PROMEMORIA = "voce_prom"
+    TIPO_VOCE_SOLLECITO = "voce_soll"
+    TIPO_ALLARME = "allarme"
     TIPO_CHOICES = [
         (TIPO_INVITO, "Invito con il link"),
         (TIPO_SOLLECITO, "Sollecito a mano"),
         (TIPO_PROMEMORIA, "Promemoria automatico"),
         (TIPO_COMPLETAMENTO, "Checklist completata"),
+        (TIPO_VOCE_PROMEMORIA, "Promemoria del giorno (voce con data)"),
+        (TIPO_VOCE_SOLLECITO, "Sollecito dopo l'orario"),
+        (TIPO_ALLARME, "ALLARME: voce non confermata"),
     ]
     ESITO_INVIATA = "inviata"
     ESITO_SENZA_INDIRIZZO = "senza_indirizzo"

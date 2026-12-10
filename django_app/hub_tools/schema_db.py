@@ -55,7 +55,7 @@ APP_INFO: dict[str, tuple[str, str, str]] = {
     "tickets": ("Operations", "#ec4899", "Ticket IT e manutenzione, sync SharePoint dei ticket MAN"),
     "anomalie": ("Operations", "#eab308", "Anomalie per OP e seriali"),
     "gestione_carichi_macchina": ("Operations", "#0891b2", "Pianificazione carichi macchina"),
-    "checklist_operativa": ("Operations", "#0d9488", "Checklist di chiusura aziendale"),
+    "checklist_operativa": ("Operations", "#0d9488", "Checklist di chiusura aziendale; «Da fare il» per voce con promemoria, sollecito e ALLARME (checklist_operativa_checklistimpostazioni: soglie e destinatari dell allarme, riga unica)"),
     "contatori": ("Operations", "#7c3aed", "Contatori IT: MFC e monitor SNMP; porte di firewall e switch descritte a mano per la topologia (contatori_portaapparato); sorveglianza degli asset critici con controlli incrociati, presa in carico, ticket della caduta, rapporto mensile e storico delle cadute (contatori_sorveglianzaasset, contatori_eventosorveglianza, contatori_impostazionisorveglianza, contatori_controllosnmp; collegamento a tickets_ticket e al flusso Teams di automazioni)"),
     "planimetria": ("Operations", "#a3a3a3", "Ponte verso le planimetrie di assets"),
     "diario_preposto": ("Sicurezza sul lavoro", "#ef4444", "Diario del preposto e ispezioni"),

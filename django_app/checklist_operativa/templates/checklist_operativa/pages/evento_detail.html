@@ -8,7 +8,7 @@ Contesto: configurazione_evento_detail() in checklist_operativa/views.py.
 {% block title %}{{ evento.nome }} · Checklist chiusura{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'core/css/mie_attivita.css' %}?v=20261208t">
-<link rel="stylesheet" href="{% static 'checklist_operativa/css/checklist.css' %}?v=20261203a">
+<link rel="stylesheet" href="{% static 'checklist_operativa/css/checklist.css' %}?v=20261210a">
 {% endblock %}
 {% block content %}
 <div class="ma co">
@@ -31,6 +31,7 @@ Contesto: configurazione_evento_detail() in checklist_operativa/views.py.
       <div class="ma-tile{% if n_da_fare %} ma-tile--warn{% endif %}"><span class="ma-tile-n">{{ n_da_fare }}</span><span class="ma-tile-l">Da confermare</span></div>
       <div class="ma-tile"><span class="ma-tile-n">{{ n_fatte }}</span><span class="ma-tile-l">Confermate</span></div>
       <div class="ma-tile"><span class="ma-tile-n">{{ persone_mancanti }}</span><span class="ma-tile-l">Persone indietro</span></div>
+      {% if n_ritardo %}<a class="ma-tile ma-tile--bad co-tile-rossa" href="?stato=ritardo"><span class="ma-tile-n">{{ n_ritardo }}</span><span class="ma-tile-l">{% if n_allarme == n_ritardo %}In ALLARME{% elif n_allarme %}In ritardo ({{ n_allarme }} in allarme){% else %}In ritardo{% endif %}</span></a>{% endif %}
     </div>
   </header>
 
@@ -94,6 +95,7 @@ Contesto: configurazione_evento_detail() in checklist_operativa/views.py.
         <span class="co-small">{% if evento.avvisa_creatore %}chi l'ha creata{% endif %}{% if evento.avvisa_coinvolti %}{% if evento.avvisa_creatore %} · {% endif %}responsabili e vice{% endif %}{% for p in altri_avvisati %} · {{ p }}{% endfor %}{% for i in evento.indirizzi_extra %} · {{ i }}{% endfor %}{% if not evento.avvisa_creatore and not evento.avvisa_coinvolti and not altri_avvisati and not evento.indirizzi_extra %}nessuno: non parte nessuna mail{% endif %}</span>
       </div>
     </div>
+    <p class="co-soglie"><b>Voci con «Da fare il»</b>: {% if cfg_avvisi.scadenze_attive %}promemoria alle {{ cfg_avvisi.ora_promemoria|time:"H:i" }} del giorno, sollecito {{ cfg_avvisi.sollecito_dopo_min }} minuti dopo l'orario, <b>ALLARME {{ cfg_avvisi.allarme_dopo_min }} minuti dopo</b> se non è confermata (ripetuto ogni {{ cfg_avvisi.allarme_ripeti_min }} minuti, al massimo {{ cfg_avvisi.allarme_max }} volte) a responsabile, vice{% if cfg_avvisi.allarme_al_creatore %}, chi ha creato la chiusura{% endif %}{% for p in cfg_avvisi.allarme_altri.all %}, {{ p }}{% endfor %}{% if cfg_avvisi.allarme_indirizzi %} e agli indirizzi delle impostazioni{% endif %}{% if cfg_avvisi.teams_endpoint_id %}, anche su Teams{% endif %}{% if cfg_avvisi.telegram_attivo %}, anche su Telegram{% endif %}.{% else %}spenti nelle impostazioni.{% endif %} <a href="{% url 'checklist_operativa:avvisi_scadenze' %}?ritorno={{ request.path|urlencode }}">Cambia le soglie</a></p>
     {% if senza_indirizzo %}<p class="co-mail-warn">Senza indirizzo email, ricevono solo la campanella del portale: {% for p in senza_indirizzo %}{{ p }}{% if not forloop.last %}, {% endif %}{% endfor %}. L'indirizzo si aggiunge nella scheda della persona in Anagrafica.</p>{% endif %}
   </section>
 
@@ -102,14 +104,38 @@ Contesto: configurazione_evento_detail() in checklist_operativa/views.py.
       <a class="ma-chip{% if not stato %} is-on{% endif %}" href="?{% if cerca %}q={{ cerca|urlencode }}{% endif %}">Tutte {{ n_tutte }}</a>
       <a class="ma-chip{% if stato == 'da_fare' %} is-on{% endif %}" href="?stato=da_fare{% if cerca %}&q={{ cerca|urlencode }}{% endif %}">Da confermare {{ n_da_fare }}</a>
       <a class="ma-chip{% if stato == 'fatte' %} is-on{% endif %}" href="?stato=fatte{% if cerca %}&q={{ cerca|urlencode }}{% endif %}">Confermate {{ n_fatte }}</a>
+      {% if n_ritardo %}<a class="ma-chip co-chip-rossa{% if stato == 'ritardo' %} is-on{% endif %}" href="?stato=ritardo{% if vista == 'giorno' %}&vista=giorno{% endif %}">In ritardo {{ n_ritardo }}</a>{% endif %}
+    </div>
+    <div class="ma-chips co-vista" role="group" aria-label="Raggruppa">
+      <a class="ma-chip{% if vista == 'persona' %} is-on{% endif %}" href="?{% if stato %}stato={{ stato }}{% endif %}">Per persona</a>
+      <a class="ma-chip{% if vista == 'giorno' %} is-on{% endif %}" href="?vista=giorno{% if stato %}&stato={{ stato }}{% endif %}">Per giorno{% if n_con_data %} ({{ n_con_data }} con data){% endif %}</a>
     </div>
     <form method="get">
       {% if stato %}<input type="hidden" name="stato" value="{{ stato }}">{% endif %}
+      {% if vista == 'giorno' %}<input type="hidden" name="vista" value="giorno">{% endif %}
       <input class="ma-search" type="search" name="q" value="{{ cerca }}" placeholder="Cerca voce, responsabile o vice…" aria-label="Cerca">
     </form>
   </div>
-  {% if cerca or stato %}<p class="ma-empty-mods">Mostro {{ n_filtrate }} voc{{ n_filtrate|pluralize:"e,i" }} su {{ n_tutte }}{% if stato == 'da_fare' %}, solo da confermare{% elif stato == 'fatte' %}, solo confermate{% endif %}{% if cerca %}, che contengono «{{ cerca }}»{% endif %}. <a href="?">Togli i filtri</a></p>{% endif %}
+  {% if cerca or stato %}<p class="ma-empty-mods">Mostro {{ n_filtrate }} voc{{ n_filtrate|pluralize:"e,i" }} su {{ n_tutte }}{% if stato == 'da_fare' %}, solo da confermare{% elif stato == 'fatte' %}, solo confermate{% elif stato == 'ritardo' %}, solo in ritardo (orario di «Da fare il» passato senza conferma){% endif %}{% if cerca %}, che contengono «{{ cerca }}»{% endif %}. <a href="?">Togli i filtri</a></p>{% endif %}
 
+  {% if vista == 'giorno' %}
+  {% for g in per_giorno %}
+  <section class="ma-group">
+    <header class="ma-group-h">
+      <div class="co-person">
+        <span class="ma-group-t co-giorno-h">{% if g.giorno %}Da fare il {{ g.giorno|date:"l d/m/Y" }}{% else %}Senza data{% endif %}</span>
+        {% if g.rosse %}<span class="ma-pill co-pill-rossa">{{ g.rosse }} in ritardo</span>{% endif %}
+        {% if g.mancanti %}<span class="ma-pill ma-pill--warn">{{ g.mancanti }} da confermare</span>{% else %}<span class="ma-pill">tutto confermato</span>{% endif %}
+      </div>
+    </header>
+    <ul class="ma-list">
+      {% for v in g.voci %}{% include "checklist_operativa/partials/_voce_gestione.html" with mostra_responsabile=True %}{% endfor %}
+    </ul>
+  </section>
+  {% empty %}
+  <div class="ma-none"><p>{% if cerca or stato %}Nessuna voce con questi filtri.{% else %}Nessuna voce in questa chiusura.{% endif %}</p></div>
+  {% endfor %}
+  {% else %}
   {% for g in gruppi %}
   <section class="ma-group">
     <header class="ma-group-h">
@@ -131,45 +157,14 @@ Contesto: configurazione_evento_detail() in checklist_operativa/views.py.
     </header>
     <ul class="ma-list">
       {% for v in g.voci %}
-      <li class="ma-row{% if v.confermato %} co-row--done{% if v.non_serve %} co-row--skip{% endif %}{% elif giorni is not None and giorni < 0 %} ma-row--scaduta{% elif giorni is not None and giorni <= 7 %} ma-row--presto{% endif %}">
-        <div class="ma-row-link">
-          <span class="co-check" aria-hidden="true">{% if v.non_serve %}–{% else %}✓{% endif %}</span>
-          <span class="ma-code">{{ v.ordine }}</span>
-          <span class="ma-body">
-            <span class="ma-title">{{ v.descrizione|linebreaksbr }}</span>
-            <span class="ma-meta">
-              Vice: {% for vice in v.vice_responsabili.all %}{{ vice }}{% if not forloop.last %}, {% endif %}{% empty %}nessuno{% endfor %}
-              {% if v.confermato %} · {{ v.descrizione_esito }}{% if v.note %} · {{ v.note }}{% endif %}{% endif %}
-            </span>
-          </span>
-        </div>
-        {% if not evento.is_chiusa %}
-        <span class="ma-side co-side-ecc">
-          <form class="co-row-form" method="post" action="{% url 'checklist_operativa:voce_per_conto' evento.pk v.pk %}">
-            {% csrf_token %}
-            <input type="hidden" name="ritorno" value="{{ ritorno }}">
-            {% if v.confermato %}
-            <input type="hidden" name="azione" value="annulla">
-            <button type="submit" class="ma-btn" data-hub-confirm="Rimettere da fare questa voce?">{% if v.non_serve %}Rimetti da fare{% else %}Annulla conferma{% endif %}</button>
-            {% else %}
-            <button type="submit" class="ma-btn ma-btn--ok" title="Resta traccia che l'hai confermata tu, per conto del responsabile" data-hub-confirm="Confermare per conto di {{ v.responsabile|default:'nessun responsabile' }}? Resta traccia che l'hai fatto tu.">Conferma per conto</button>
-            {% endif %}
-          </form>
-          {% if not v.confermato %}
-          <button type="button" class="ma-btn" data-co-ecc data-url="{% url 'checklist_operativa:voce_per_conto' evento.pk v.pk %}" data-azione="non_serve"
-                  data-titolo="Non serve questa volta" data-etichetta="Perché non serve per questa chiusura? (obbligatorio)"
-                  data-voce="{{ v.descrizione|truncatechars:120 }}" data-info="La voce si chiude senza risultare fatta.">Non serve</button>
-          {% endif %}
-          <a class="ma-btn" href="{% url 'checklist_operativa:voce_modifica' evento.pk v.pk %}">Modifica</a>
-        </span>
-        {% endif %}
-      </li>
+      {% include "checklist_operativa/partials/_voce_gestione.html" %}
       {% endfor %}
     </ul>
   </section>
   {% empty %}
   <div class="ma-none"><p>{% if cerca or stato %}Nessuna voce con questi filtri.{% else %}Nessuna voce in questa chiusura.{% endif %}</p>{% if cerca or stato %}<a class="ma-btn" href="?">Togli i filtri</a>{% endif %}</div>
   {% endfor %}
+  {% endif %}
 
   {% if proposte %}
   <section class="ma-group">
@@ -230,9 +225,42 @@ Contesto: configurazione_evento_detail() in checklist_operativa/views.py.
   </div>
 </div>
 {% endif %}
+{% if not evento.is_chiusa %}
+<dialog class="hub-finestra hub-finestra--stretta" id="co-scad-dlg" aria-labelledby="co-scad-t">
+  <form method="post" action="" class="co-scad-form" id="co-scad-form">
+    {% csrf_token %}
+    <input type="hidden" name="ritorno" value="{{ ritorno }}">
+    <div class="hub-finestra__testa"><strong id="co-scad-t">Da fare il:</strong><button type="button" class="hub-btn hub-btn--piatto" data-hub-chiudi aria-label="Chiudi">&times;</button></div>
+    <div class="hub-finestra__corpo co-scad-form">
+      <p class="co-small" id="co-scad-voce"></p>
+      <div class="co-scad-riga">
+        <label>Giorno<input type="date" name="da_fare_il" class="hub-input" required id="co-scad-giorno"></label>
+        <label>Entro le<input type="time" name="entro_le" class="hub-input" id="co-scad-ora"></label>
+      </div>
+      <p class="co-small">Senza ora vale le {{ cfg_avvisi.ora_se_manca|time:"H:i" }}. Promemoria alle {{ cfg_avvisi.ora_promemoria|time:"H:i" }} del giorno; se non è confermata, sollecito dopo {{ cfg_avvisi.sollecito_dopo_min }} minuti dall'orario e <b>ALLARME dopo {{ cfg_avvisi.allarme_dopo_min }} minuti</b>.</p>
+    </div>
+    <div class="hub-finestra__piede">
+      <button type="submit" name="azione" value="togli" class="hub-btn hub-btn--piatto" formnovalidate id="co-scad-togli">Togli la data</button>
+      <button type="button" class="hub-btn hub-btn--piatto" data-hub-chiudi>Annulla</button>
+      <button type="submit" class="hub-btn hub-btn--primario">Salva</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
 <script>
 (function () {
   document.addEventListener('click', function (e) {
+    var scad = e.target.closest('[data-co-scad]');
+    if (scad) {
+      var dlg = document.getElementById('co-scad-dlg');
+      document.getElementById('co-scad-form').action = scad.dataset.url;
+      document.getElementById('co-scad-giorno').value = scad.dataset.giorno || '';
+      document.getElementById('co-scad-ora').value = scad.dataset.ora || '';
+      document.getElementById('co-scad-voce').textContent = scad.dataset.voce || '';
+      document.getElementById('co-scad-togli').hidden = !scad.dataset.giorno;
+      if (window.HubRegole && HubRegole.apri) { HubRegole.apri('co-scad-dlg'); } else { dlg.showModal(); }
+      return;
+    }
     var apri = e.target.closest('[data-co-open]');
     if (apri) { document.getElementById(apri.dataset.coOpen).classList.add('is-open'); return; }
     var modale = e.target.closest('#co-mail, #co-registro');

@@ -1260,6 +1260,16 @@ SCHEDULES: list[dict] = [
         "kwargs": {},
     },
     {
+        # CHECKLIST OPERATIVA — voci con «Da fare il»: promemoria del giorno, sollecito
+        # e ALLARME se non confermate (soglie in Checklist › Configurazione › Allarme).
+        "name": "checklist_scadenze_voci",
+        "func": "checklist_operativa.tasks.run_checklist_scadenze_voci",
+        "schedule_type": "C",       # Schedule.CRON
+        "cron": "*/10 * * * *",     # ogni 10 minuti
+        "repeats": -1,
+        "kwargs": {},
+    },
+    {
         # RENTRI — alert registri non confermati/inviati oltre soglia, agli admin.
         # Da attivare dove il modulo RENTRI è operativo.
         "name": "rentri_scadenze_check",
@@ -1492,6 +1502,7 @@ DIGEST_E_PROMEMORIA: dict[str, str] = {
     "scadenzario_avvisi_attivita": "Email delle attività",
     "scadenzario_riepilogo_mensile": "Email delle categorie",
     "checklist_chiusura_reminders": "Responsabili della checklist",
+    "checklist_scadenze_voci": "Responsabili e vice della voce; l'ALLARME anche a chi ha creato la chiusura e alle persone delle impostazioni",
     "rentri_scadenze_check": "Amministratori",
     "rentri_promemoria_scarico_effettivo": "Utenti RENTRI (notifica in-app)",
     "assenze_solleciti": "Capi con richieste in attesa",
@@ -1551,6 +1562,11 @@ DIGEST_OGGETTO: dict[str, tuple[str, ...]] = {
     "scadenzario_avvisi_attivita": ("[SCADENZA] ‹attività› - gg/mm/aaaa",),
     "scadenzario_riepilogo_mensile": ("[RIEPILOGO SCADENZE] ‹categoria› - prossimi N giorni",),
     "checklist_chiusura_reminders": ("Checklist chiusura «‹chiusura›»: N da confermare",),
+    "checklist_scadenze_voci": (
+        "Oggi: ‹voce› (entro le hh:mm di ‹giorno›)",
+        "Non confermata: ‹voce› (entro le hh:mm di ‹giorno›)",
+        "[ALLARME] Checklist chiusura: «‹voce›» non confermata",
+    ),
     "rentri_scadenze_check": ("[RENTRI] N registrazioni in scadenza — soglia N giorni",),
     "rentri_promemoria_scarico_effettivo": (),
     "assenze_solleciti": ("N richieste di assenza da approvare", "Richiesta di assenza da approvare: ‹DIPENDENTE›"),
