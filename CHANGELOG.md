@@ -17,6 +17,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ### Competenze › Qualifiche: avviso «N tipi di qualifica non hanno nessuna regola «Serve a»» (n.53)
 - `anagrafica/services/qualifiche_quadro.py` (`tipi_senza_regola`), `components/_tipi_senza_regola.html` (nuovo) nel quadro «Qualifiche e abilitazioni» e nello scadenzario, con link a «Serve a» della qualifica; `views/qualifiche.py`; test in `tests_qualifiche_quadro.py`; guide.
+### Firma BRIZWARE (n. 112) e finestra «Informazioni»
+- `core/templatetags/brizware.py`, `core/templates/core/components/brizware_piede.html`, `brizware_informazioni.html`, `brizware_marchio.html` (nuovi), `core/static/core/img/brizware/` (loghi forniti: `brizware-orizzontale-colore.svg` per il tema chiaro, `-negativo.svg` per il tema scuro, `-nero-512px.png` per i PDF; favicon del portale invariato); senza file resta la scritta.
+- `core/templates/core/base.html`: piè di pagina «NOVICROM HUB <versione> · Informazioni · by BRIZWARE» dopo il contenuto (blocco `piede_brizware`) e finestra «Informazioni»; `core/components/topnav.html`, `sidebar.html`: voce «Informazioni» nel menu utente; `core/pages/login.html`, `login_mobile.html`: «realizzato da BRIZWARE», senza piè di pagina.
+- `core/static/core/css/hub-regole.css`: sezione 6 (piede basso, mai fisso, nascosto in stampa; logo chiaro/scuro secondo il tema).
+- `core/pdf.py`: «NOVICROM HUB · [logo BRIZWARE nero]» al centro del piè di pagina dei PDF (sotto, se il centro è occupato).
+- Guida: Centro guide › Amministrazione «Informazioni e firma BRIZWARE»; `docs/moduli/core.md`. Test: `core/tests_brizware.py`.
 
 ### Anagrafica › scheda dipendente: «Account e accessi» con semaforo e cose da fare (n.71)
 - `anagrafica/services/account_accessi.py` (nuovo): `fase` (ingresso / uscita / cessato / in forza), `valuta` (semaforo di un account), `quadro` (Portale HUB, Microsoft 365, Active Directory, VPN, Badge con i dati già letti: `UtenteLegacy` collegato, `security.UtenteM365`, `security.IdentitaAccount`) e cose da fare a ingresso e uscita (anche le attività IT aperte delle pratiche).
