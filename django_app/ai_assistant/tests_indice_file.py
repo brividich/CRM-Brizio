@@ -90,3 +90,60 @@ class IndiceFileTests(SimpleTestCase):
                 mock.patch("threading.Thread", side_effect=AssertionError("thread nel processo web")):
             self.assertTrue(services._start_background_rebuild())
         richiesta.assert_called_once()
+
+
+class CartellaPersistenteTests(SimpleTestCase):
+    """10/12: vettori e indice fuori dalla release (MEDIA_ROOT.parent/media_private/rag); al primo avvio si
+    recuperano i file del vecchio percorso dentro la release (BASE_DIR/media_private/rag)."""
+
+    def setUp(self):
+        from ai_assistant import vettori_file
+
+        self.vf = vettori_file
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base = os.path.join(self.tmp.name, "current", "django_app")
+        self.nuova = os.path.join(self.tmp.name, "media_private", "rag")
+        self.vecchia = os.path.join(self.base, "media_private", "rag")
+        os.makedirs(self.vecchia)
+        for nome, dati in (("vettori_abc.npz", b"v1"), ("indice_rag.bin", b"i1"), ("indice_rag.firma", b"f1"), ("altro.txt", b"x")):
+            with open(os.path.join(self.vecchia, nome), "wb") as fh:
+                fh.write(dati)
+        vettori_file._RECUPERO_FATTO.clear()
+        self.addCleanup(vettori_file._RECUPERO_FATTO.clear)
+
+    def _impostazioni(self, **extra):
+        valori = dict(BASE_DIR=self.base, MEDIA_ROOT=os.path.join(self.tmp.name, "media"), OLLAMA_RAG_STORE_DIR=self.nuova,
+                      OLLAMA_EMBED_STORE_DIR=self.nuova, OLLAMA_RAG_INDEX_FILE=os.path.join(self.nuova, "indice_rag.bin"))
+        valori.update(extra)
+        return override_settings(**valori)
+
+    def test_default_di_serie_fuori_dalla_release(self):
+        from django.conf import settings
+
+        self.assertEqual(str(settings.OLLAMA_RAG_STORE_DIR), str(settings.MEDIA_ROOT.parent / "media_private" / "rag"))
+
+    def test_recupero_una_volta_senza_sovrascrivere(self):
+        os.makedirs(self.nuova)
+        with open(os.path.join(self.nuova, "indice_rag.bin"), "wb") as fh:
+            fh.write(b"nuovo")
+        with self._impostazioni():
+            self.assertEqual(str(self.vf.cartella()), self.nuova)
+            self.assertEqual(str(indice_file.percorso()), os.path.join(self.nuova, "indice_rag.bin"))
+        presenti = sorted(os.listdir(self.nuova))
+        self.assertEqual(presenti, ["indice_rag.bin", "indice_rag.firma", "vettori_abc.npz"])  # «altro.txt» no
+        with open(os.path.join(self.nuova, "indice_rag.bin"), "rb") as fh:
+            self.assertEqual(fh.read(), b"nuovo")  # il file più nuovo resta
+        with open(os.path.join(self.nuova, "vettori_abc.npz"), "rb") as fh:
+            self.assertEqual(fh.read(), b"v1")
+        self.assertTrue(os.path.exists(os.path.join(self.vecchia, "vettori_abc.npz")))  # copia, non sposta
+        os.remove(os.path.join(self.nuova, "vettori_abc.npz"))
+        with self._impostazioni():
+            self.vf.cartella()
+        self.assertFalse(os.path.exists(os.path.join(self.nuova, "vettori_abc.npz")))  # una volta per processo
+
+    def test_cartella_scelta_a_mano_resta_com_e(self):
+        altrove = os.path.join(self.tmp.name, "altrove")
+        with self._impostazioni(OLLAMA_EMBED_STORE_DIR=altrove):
+            self.assertEqual(str(self.vf.cartella()), altrove)
+        self.assertFalse(os.path.exists(altrove))

@@ -58,6 +58,11 @@ GUIDA = {
                     "Anche le risorse della stanza Sapere (bacheca e self-help, compreso il testo di PDF, Word e file di testo fino a 25 MB) "
                     "i cataloghi e le dispense dei corsi entrano nell'indice: una risorsa nuova o modificata viene ripresa entro pochi minuti. "
                     "Ognuno vede nelle risposte solo le risorse aperte al suo ruolo. Si spegne con OLLAMA_RAG_RISORSE_ENABLED=False.",
+                    "Indice e vettori dei documenti stanno in una cartella fuori dalla release, che un aggiornamento non cancella: "
+                    "media_private\\rag accanto alla cartella media del portale (installazione standard: C:\\PortaleNovicrom\\prod\\media_private\\rag). "
+                    "Dentro: indice_rag.bin, indice_rag.firma e vettori_<modello>.npz. Si scrivono alla prima ricostruzione dell'indice "
+                    "(task «ai_indice_rag_file» del qcluster ogni 15 minuti, oppure «🧠 Re-index SGI» nella Centrale di comando). "
+                    "Una cartella diversa si sceglie nel .env con OLLAMA_EMBED_STORE_DIR e OLLAMA_RAG_INDEX_FILE.",
                     "Le FAQ suggerite dai 👎 si approvano in Amministrazione → «FAQ & Knowledge AI».",
                     "«Cosa faccio qui?»: stato e passi di una pagina li dichiara il modulo in <app>/guida_dinamica.py (registro in core/guida_dinamica.py); "
                     "il server li rilegge con i permessi di chi chiede e nell'audit restano solo pagina e numero di passi. I moduli senza registro mostrano i capitoli del Centro guide.",
@@ -85,7 +90,9 @@ GUIDA = {
         {
             "sintomo": "La prima risposta è lenta (decine di secondi)",
             "fare": [
-                "Subito dopo un aggiornamento o un riavvio il portale prepara l'indice dei documenti: le prime risposte possono essere più lente, poi tornano normali.",
+                "Subito dopo un aggiornamento o un riavvio il portale prepara l'indice dei documenti: le prime risposte possono essere più lente, poi tornano normali. "
+                "Dal 10/12/2026 indice e vettori restano fra un aggiornamento e l'altro (cartella media_private\\rag fuori dalla release): "
+                "se la cartella non c'è ancora, compare alla prima ricostruzione.",
                 "Dopo un aggiornamento che cambia l'indice lancia l'indicizzazione dal terminale del Setup Wizard (preset AI/RAG, index_sgi_documents).",
                 "Se resta lenta: Centrale di comando → controllo AI (server AI spento o modello da ricaricare) e verifica che il qcluster giri (tiene caldo il modello).",
             ],

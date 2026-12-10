@@ -21,10 +21,9 @@ def _puo_aprire(request, path: str) -> bool:
     if not getattr(user, "is_authenticated", False):
         return False
     try:
-        from core.middleware import acl_allows_path
+        from core.ricerca_contenuti import acl_consente
 
-        return bool(acl_allows_path(path, django_user=user, legacy_user=getattr(request, "legacy_user", None),
-                                    request=request))
+        return acl_consente(request, path)
     except Exception:
         logger.warning("ricerca_fonti glossario_tecnico: ACL di %s non valutata", path, exc_info=True)
         return False

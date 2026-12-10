@@ -1884,6 +1884,19 @@ def _cerca_report(request, q: str, limite: int = 8) -> list[dict]:
 _GS_ESECUTORE = None
 _GS_ESECUTORE_LOCK = threading.Lock()
 _GS_RISULTATI: dict = {}
+# Fonti partite e non ancora consegnate: (chiave della domanda, nome della fonte) -> (futuro, scadenza).
+# La seconda richiesta («fonti in arrivo») riprende il lavoro già avviato nello stesso processo invece
+# di rifarlo; in un altro processo la fonte si ricalcola.
+_GS_IN_CORSO: dict = {}
+_GS_IN_CORSO_LOCK = threading.Lock()
+_GS_IN_CORSO_SECONDI = 90
+# Ultima domanda di ogni persona in questo processo: le fonti di una domanda superata (si è scritto
+# altro) che non sono ancora partite non partono più, così non tengono occupati i thread.
+_GS_ULTIMA_DOMANDA: dict = {}
+
+
+class _GsSuperata(Exception):
+    """La persona ha già cercato altro: la fonte non serve più."""
 
 
 def _gs_esecutore():
@@ -1901,20 +1914,23 @@ def _gs_esecutore():
 def _gs_in_thread(blocco):
     """Un blocco della ricerca in un thread dell'esecutore, con le sue connessioni al database.
 
-    Ritorna ``(righe, millisecondi, errore)``: i tempi per fonte finiscono nella risposta e nel log.
+    Ritorna ``(righe, millisecondi, esito)`` con esito ``ok`` / ``errore`` / ``superata``: i tempi per
+    fonte finiscono nella risposta e nel log.
     """
     from django.db import close_old_connections
 
     close_old_connections()  # scadute (CONN_MAX_AGE) o rotte da un errore precedente
     out: list = []
     inizio = time.perf_counter()
-    errore = False
+    esito = "ok"
     try:
         blocco(out)
+    except _GsSuperata:
+        esito = "superata"
     except Exception:
-        errore = True
+        esito = "errore"
         logging.getLogger(__name__).warning("ricerca globale: blocco fallito", exc_info=True)
-    return out, int((time.perf_counter() - inizio) * 1000), errore
+    return out, int((time.perf_counter() - inizio) * 1000), esito
 
 
 def _gs_nome_e_blocco(voce):
@@ -1923,15 +1939,23 @@ def _gs_nome_e_blocco(voce):
     return getattr(voce, "__name__", "blocco"), voce
 
 
-def _esegui_blocchi_ricerca(blocchi, tempi: list | None = None) -> list:
+def _gs_pulisci_in_corso(adesso: float) -> None:
+    for k in [k for k, (_f, scade) in list(_GS_IN_CORSO.items()) if scade <= adesso]:
+        _GS_IN_CORSO.pop(k, None)
+
+
+def _esegui_blocchi_ricerca(blocchi, tempi: list | None = None, *, attesa: float | None = None,
+                            chiave: tuple | None = None) -> list:
     """Esegue i blocchi della ricerca e unisce i risultati nell'ordine dei blocchi.
 
     Ogni blocco aspetta il database (decine di LIKE su SQL Server): in parallelo il tempo è quello del
     blocco più lento, non la somma. ``GLOBAL_SEARCH_PARALLEL = False`` (test) li esegue uno dopo l'altro.
-    Un blocco che fallisce o supera ``GLOBAL_SEARCH_TIMEOUT_SECONDS`` non toglie i risultati degli altri.
+    Un blocco che fallisce o supera l'attesa (``attesa``, di serie ``GLOBAL_SEARCH_TIMEOUT_SECONDS``) non
+    toglie i risultati degli altri. Il blocco in ritardo **non viene fermato**: con ``chiave`` (la domanda)
+    resta in ``_GS_IN_CORSO`` e la richiesta successiva per le stesse fonti ne prende il risultato.
 
     ``blocchi``: funzioni o coppie ``(nome della fonte, funzione)``. ``tempi``: se è una lista, riceve
-    per ogni blocco ``{"nome", "ms", "n", "esito"}`` (esito ``ok`` / ``errore`` / ``in_ritardo``).
+    per ogni blocco ``{"nome", "ms", "n", "esito"}`` (esito ``ok`` / ``errore`` / ``in_ritardo`` / ``superata``).
     """
     voci = [_gs_nome_e_blocco(b) for b in blocchi]
 
@@ -1939,7 +1963,9 @@ def _esegui_blocchi_ricerca(blocchi, tempi: list | None = None) -> list:
         if tempi is not None:
             tempi.append({"nome": nome, "ms": ms, "n": n, "esito": esito})
 
-    if not getattr(settings, "GLOBAL_SEARCH_PARALLEL", True) or len(voci) < 2:
+    # Una sola fonte va in linea, salvo la richiesta delle fonti in arrivo (``chiave``): lì serve l'attesa
+    # massima e il lavoro già avviato da riprendere.
+    if not getattr(settings, "GLOBAL_SEARCH_PARALLEL", True) or (len(voci) < 2 and chiave is None):
         risultati: list = []
         for nome, blocco in voci:
             parziale: list = []
@@ -1947,6 +1973,8 @@ def _esegui_blocchi_ricerca(blocchi, tempi: list | None = None) -> list:
             esito = "ok"
             try:
                 blocco(parziale)
+            except _GsSuperata:
+                esito = "superata"
             except Exception:
                 esito = "errore"
                 logging.getLogger(__name__).warning("ricerca globale: blocco fallito", exc_info=True)
@@ -1955,31 +1983,48 @@ def _esegui_blocchi_ricerca(blocchi, tempi: list | None = None) -> list:
         return risultati
     from concurrent.futures import wait
 
-    attesa = float(getattr(settings, "GLOBAL_SEARCH_TIMEOUT_SECONDS", 3) or 3)
+    if attesa is None:
+        attesa = float(getattr(settings, "GLOBAL_SEARCH_TIMEOUT_SECONDS", 3) or 3)
     import contextvars
 
-    # Ogni attività porta con sé il contesto della richiesta (memoria dei permessi e simili).
-    futuri = [_gs_esecutore().submit(contextvars.copy_context().run, _gs_in_thread, b) for _n, b in voci]
+    adesso = time.monotonic()
+    futuri = []
+    with _GS_IN_CORSO_LOCK:
+        _gs_pulisci_in_corso(adesso)
+        for nome, blocco in voci:
+            gia = _GS_IN_CORSO.get((chiave, nome)) if chiave is not None else None
+            f = gia[0] if gia else None
+            # Un lavoro già avviato si riprende, a meno che sia stato saltato perché superato.
+            if f is None or f.cancelled() or (f.done() and (f.exception() is not None or f.result()[2] == "superata")):
+                # Ogni attività porta con sé il contesto della richiesta (memoria dei permessi e simili).
+                f = _gs_esecutore().submit(contextvars.copy_context().run, _gs_in_thread, blocco)
+                if chiave is not None:
+                    _GS_IN_CORSO[(chiave, nome)] = (f, adesso + _GS_IN_CORSO_SECONDI)
+            futuri.append(f)
     wait(futuri, timeout=attesa)
     risultati = []
     for (nome, _b), f in zip(voci, futuri):
         if f.done() and not f.cancelled() and f.exception() is None:
-            righe, ms, errore = f.result()
-            _annota(nome, ms, len(righe), "errore" if errore else "ok")
+            righe, ms, esito = f.result()
+            _annota(nome, ms, len(righe), esito)
             risultati.extend(righe)
+            if chiave is not None and esito != "superata":
+                with _GS_IN_CORSO_LOCK:
+                    _GS_IN_CORSO.pop((chiave, nome), None)  # consegnato: la prossima domanda ricalcola
         else:
-            f.cancel()
             _annota(nome, None, 0, "in_ritardo")
     return risultati
 
 
-def _gs_riepilogo_tempi(tempi: list, totale_ms: int, q: str) -> dict:
+def _gs_riepilogo_tempi(tempi: list, totale_ms: int, q: str, *, seguito: bool = False) -> dict:
     """Limiti e tempi della ricerca da mostrare sotto i risultati (regola «restrizioni visibili»).
 
-    Le fonti senza permesso o senza risultati restano nel conteggio ma non in elenco. Una ricerca oltre
-    ``GLOBAL_SEARCH_SLOW_LOG_MS`` finisce nel log con le fonti più lente (nessun testo cercato).
+    Le fonti senza permesso o senza risultati restano nel conteggio ma non in elenco. ``in_ritardo`` sono le
+    fonti non ancora arrivate: la palette le chiede di nuovo (``?fonti=``) e le aggiunge quando sono pronte.
+    Una ricerca oltre ``GLOBAL_SEARCH_SLOW_LOG_MS`` finisce nel log con le fonti più lente: solo nomi delle
+    fonti, tempi e lunghezza della domanda, **mai il testo cercato**.
     """
-    finite = [t for t in tempi if t["esito"] != "in_ritardo"]
+    finite = [t for t in tempi if t["esito"] in ("ok", "errore")]
     lente = sorted((t for t in finite if t["ms"] is not None), key=lambda t: t["ms"], reverse=True)[:3]
     in_ritardo = [t["nome"] for t in tempi if t["esito"] == "in_ritardo"]
     riepilogo = {
@@ -1990,13 +2035,15 @@ def _gs_riepilogo_tempi(tempi: list, totale_ms: int, q: str) -> dict:
         "errori": [t["nome"] for t in tempi if t["esito"] == "errore"],
         "per_gruppo": 5,
         "attesa_s": float(getattr(settings, "GLOBAL_SEARCH_TIMEOUT_SECONDS", 3) or 3),
+        "seguito": seguito,
         "dalla_memoria": False,
     }
     soglia = int(getattr(settings, "GLOBAL_SEARCH_SLOW_LOG_MS", 1500) or 0)
     if soglia and (totale_ms >= soglia or in_ritardo):
         logging.getLogger(__name__).warning(
-            "ricerca globale lenta: %d ms, %d caratteri; più lente: %s; in ritardo: %s",
-            totale_ms, len(q), ", ".join(f"{t['nome']} {t['ms']} ms" for t in lente) or "-",
+            "ricerca globale lenta%s: %d ms, %d caratteri, %d fonti; più lente: %s; in ritardo: %s",
+            " (fonti in arrivo)" if seguito else "", totale_ms, len(q), len(tempi),
+            ", ".join(f"{t['nome']} {t['ms']} ms" for t in lente) or "-",
             ", ".join(in_ritardo) or "-",
         )
     return riepilogo
@@ -2033,10 +2080,33 @@ def api_global_search(request):
         chiave_cache, durata_cache = _gs_chiave_cache(request, q)
     except Exception:
         chiave_cache, durata_cache = None, 0
+    # Seconda richiesta della palette: solo le fonti che non erano arrivate in tempo (``?fonti=``).
+    # Ogni fonte resta filtrata per permessi come nella prima: qui cambia solo quali si eseguono.
+    solo_fonti = {f.strip() for f in request.GET.getlist("fonti") if f.strip()}
     pronta = _GS_RISULTATI.get(chiave_cache) if chiave_cache else None
     if pronta is not None and pronta[1] > _time.monotonic():
         fonti_pronte = dict(pronta[2] if len(pronta) > 2 else {}, dalla_memoria=True)
-        return JsonResponse({"results": pronta[0], "query": q, "fonti": fonti_pronte})
+        if not solo_fonti:
+            return JsonResponse({"results": pronta[0], "query": q, "fonti": fonti_pronte})
+        # Arrivate nel frattempo in questo processo: si consegnano subito.
+        if not solo_fonti & set(fonti_pronte.get("in_ritardo") or ()):
+            arrivate = [r for r in pronta[0] if r.get("_fonte") in solo_fonti]
+            return JsonResponse({"results": arrivate, "query": q,
+                                 "fonti": dict(fonti_pronte, seguito=True, in_ritardo=[], cercate=len(solo_fonti))})
+    utente_pk = getattr(request.user, "pk", None)
+    domanda = q.casefold()
+    try:
+        from core.permessi.cache import versione_permessi
+
+        versione = versione_permessi()
+    except Exception:
+        versione = None
+    # Un lavoro avviato si riprende solo per la stessa persona, domanda e versione dei permessi.
+    chiave_domanda = (utente_pk, versione, domanda, (request.GET.get("module") or "").strip().lower())
+    if utente_pk is not None:
+        _GS_ULTIMA_DOMANDA[utente_pk] = domanda
+        if len(_GS_ULTIMA_DOMANDA) > 5000:
+            _GS_ULTIMA_DOMANDA.clear()
 
     # ── Pagine dei sottomenu dei moduli (es. «Recruiting» dentro Anagrafica) ──
     # La palette conosce solo il menu principale e il sottomenu della pagina corrente.
@@ -2058,13 +2128,13 @@ def api_global_search(request):
             if not _global_search_module_allowed(request, "/anagrafica/dipendenti/"):
                 raise _ModuleHidden
             dips = AnagraficaDipendente.objects.filter(
-                Q(nome__icontains=q)
-                | Q(cognome__icontains=q)
+                Q(nome__contiene=q)
+                | Q(cognome__contiene=q)
                 | naming.q_persona(q, "nome", "cognome")
-                | Q(aliasusername__icontains=q)
-                | Q(email__icontains=q)
-                | Q(mansione__icontains=q)
-                | Q(reparto__icontains=q)
+                | Q(aliasusername__contiene=q)
+                | Q(email__contiene=q)
+                | Q(mansione__contiene=q)
+                | Q(reparto__contiene=q)
             ).order_by("cognome", "nome")[:5]
             # Pallino «In azienda»: solo la fotografia già in cache, la ricerca non aspetta mai Solari.
             # None = Solari non configurato/non risponde o modulo non visibile: nessun pallino.
@@ -2098,12 +2168,12 @@ def api_global_search(request):
                 raise _ModuleHidden
             from assets.models import Asset as AssetModel
             assets_qs = AssetModel.objects.filter(
-                Q(name__icontains=q)
-                | Q(acronimo__icontains=q)
-                | Q(asset_tag__icontains=q)
-                | Q(serial_number__icontains=q)
-                | Q(manufacturer__icontains=q)
-                | Q(model__icontains=q)
+                Q(name__contiene=q)
+                | Q(acronimo__contiene=q)
+                | Q(asset_tag__contiene=q)
+                | Q(serial_number__contiene=q)
+                | Q(manufacturer__contiene=q)
+                | Q(model__contiene=q)
             ).order_by("name")[:5]
             for a in assets_qs:
                 try:
@@ -2130,10 +2200,10 @@ def api_global_search(request):
             # Stessa visibilita' della lista ticket: avere accesso al modulo non
             # vuol dire vedere i ticket degli altri.
             tickets_qs = ticket_visibili_queryset(request, Ticket.objects.all()).filter(
-                Q(numero_ticket__icontains=q)
-                | Q(titolo__icontains=q)
-                | Q(descrizione__icontains=q)
-                | Q(richiedente_nome__icontains=q)
+                Q(numero_ticket__contiene=q)
+                | Q(titolo__contiene=q)
+                | Q(descrizione__contiene=q)
+                | Q(richiedente_nome__contiene=q)
             ).order_by("-data_apertura")[:5]
             for t in tickets_qs:
                 try:
@@ -2156,11 +2226,11 @@ def api_global_search(request):
                 raise _ModuleHidden
             from tasks.models import Project
             projects_qs = Project.objects.filter(
-                Q(name__icontains=q)
-                | Q(part_number__icontains=q)
-                | Q(client_name__icontains=q)
-                | Q(description__icontains=q)
-                | Q(vrf_description__icontains=q)
+                Q(name__contiene=q)
+                | Q(part_number__contiene=q)
+                | Q(client_name__contiene=q)
+                | Q(description__contiene=q)
+                | Q(vrf_description__contiene=q)
             ).order_by("-id")[:5]
             for p in projects_qs:
                 url = reverse("tasks:project_overview", args=[p.id])
@@ -2180,9 +2250,9 @@ def api_global_search(request):
                 raise _ModuleHidden
             from tasks.models import Task
             tasks_qs = Task.objects.filter(
-                Q(title__icontains=q)
-                | Q(description__icontains=q)
-                | Q(tags__icontains=q)
+                Q(title__contiene=q)
+                | Q(description__contiene=q)
+                | Q(tags__contiene=q)
             ).select_related("project").order_by("-id")[:5]
             for t in tasks_qs:
                 try:
@@ -2245,11 +2315,11 @@ def api_global_search(request):
                 raise _ModuleHidden
             from dpi.models import RichiestaDPI
             dpi_qs = RichiestaDPI.objects.filter(
-                Q(numero__icontains=q)
-                | Q(richiedente_nome__icontains=q)
-                | Q(richiedente_reparto__icontains=q)
-                | Q(motivazione__icontains=q)
-                | Q(categoria__nome__icontains=q)
+                Q(numero__contiene=q)
+                | Q(richiedente_nome__contiene=q)
+                | Q(richiedente_reparto__contiene=q)
+                | Q(motivazione__contiene=q)
+                | Q(categoria__nome__contiene=q)
             ).select_related("categoria").order_by("-created_at")[:5]
             for r in dpi_qs:
                 try:
@@ -2295,7 +2365,7 @@ def api_global_search(request):
             from produzione.models import ReportCMM
 
             for r in (ReportCMM.objects.filter(righe__gt=0)
-                      .filter(Q(seriale__icontains=q) | Q(pn__icontains=q) | Q(op__icontains=q) | Q(file__icontains=q))
+                      .filter(Q(seriale__contiene=q) | Q(pn__contiene=q) | Q(op__contiene=q) | Q(file__contiene=q))
                       .order_by("-data", "-id")[:5]):
                 results.append({
                     "tipo": "cmm",
@@ -2320,8 +2390,8 @@ def api_global_search(request):
             for s in (SchedaModifica.objects
                       .select_related("redattore", "eseguita_da", "verificata_da", "esecutore")
                       .prefetch_related("programmi")
-                      .filter(Q(numero__icontains=q) | Q(pn__icontains=q) | smo_programmi.q_programma(q)
-                              | Q(descrizione__icontains=q) | smo_persone.q_persona(q))
+                      .filter(Q(numero__contiene=q) | Q(pn__contiene=q) | smo_programmi.q_programma(q)
+                              | Q(descrizione__contiene=q) | smo_persone.q_persona(q))
                       .order_by("-anno", "-progressivo")[:5]):
                 results.append({
                     "tipo": "smo",
@@ -2332,7 +2402,7 @@ def api_global_search(request):
                     "url": reverse("smo:dettaglio", args=[s.pk]),
                 })
             for c in (SmoCartacea.objects.filter(presente=True)
-                      .filter(Q(pn__icontains=q) | Q(programma__icontains=q) | Q(nome_file__icontains=q))
+                      .filter(Q(pn__contiene=q) | Q(programma__contiene=q) | Q(nome_file__contiene=q))
                       .order_by("pn", "programma", "nome_file")[:5]):
                 results.append({
                     "tipo": "smo",
@@ -2378,7 +2448,7 @@ def api_global_search(request):
             if not can_view_security_center(request.user):
                 raise _ModuleHidden
             for u in UtenteM365.objects.filter(
-                Q(nome__icontains=q) | Q(upn__icontains=q) | Q(email__icontains=q) | Q(anagrafica_nome__icontains=q)
+                Q(nome__contiene=q) | Q(upn__contiene=q) | Q(email__contiene=q) | Q(anagrafica_nome__contiene=q)
             ).order_by("-presente", "nome")[:5]:
                 results.append({
                     "tipo": "account_m365",
@@ -2389,7 +2459,7 @@ def api_global_search(request):
             # Registro identità: un account qualunque (login AD, utente VPN, badge, account del portale) porta al titolare.
             from security.models import IdentitaAccount
 
-            for r in IdentitaAccount.objects.filter(Q(chiave__icontains=q) | Q(nome__icontains=q), presente=True).exclude(
+            for r in IdentitaAccount.objects.filter(Q(chiave__contiene=q) | Q(nome__contiene=q), presente=True).exclude(
                 tipo=IdentitaAccount.TIPO_M365
             ).select_related("fornitore", "tecnico").order_by("tipo", "chiave")[:5]:
                 results.append({
@@ -2398,7 +2468,7 @@ def api_global_search(request):
                     "sub": r.titolare_testo or "senza titolare",
                     "url": reverse("security:identita_riga", args=[r.pk]),
                 })
-            for g in GruppoM365.objects.filter(Q(nome__icontains=q) | Q(email__icontains=q), presente=True).order_by("nome")[:5]:
+            for g in GruppoM365.objects.filter(Q(nome__contiene=q) | Q(email__contiene=q), presente=True).order_by("nome")[:5]:
                 results.append({
                     "tipo": "gruppo_m365",
                     "label": g.nome,
@@ -2436,9 +2506,22 @@ def api_global_search(request):
         except Exception:
             pass
 
+    def _se_attuale(nome, blocco):
+        """Il blocco parte solo se la persona non ha già cercato altro; ogni riga ricorda la sua fonte."""
+        def esegui(results):
+            if utente_pk is not None and _GS_ULTIMA_DOMANDA.get(utente_pk, domanda) != domanda:
+                raise _GsSuperata
+            parziale: list = []
+            blocco(parziale)
+            for riga in parziale:
+                if isinstance(riga, dict):
+                    riga["_fonte"] = nome
+            results.extend(parziale)
+        return nome, esegui
+
     tempi: list = []
     inizio_ricerca = _time.perf_counter()
-    results = _esegui_blocchi_ricerca([
+    tutte = [
         ("Pagine", _blocco_01),
         ("Dipendenti", _blocco_02),
         ("Asset", _blocco_03),
@@ -2455,8 +2538,23 @@ def api_global_search(request):
         ("Sapere", _blocco_14),
         *_blocchi_registro(),
         ("Report", _blocco_16),
-    ], tempi=tempi)
-    fonti = _gs_riepilogo_tempi(tempi, int((_time.perf_counter() - inizio_ricerca) * 1000), q)
+    ]
+    # Nomi unici: il nome è la chiave con cui la palette richiede una fonte arrivata in ritardo.
+    visti: dict = {}
+    for i, (nome, b) in enumerate(tutte):
+        visti[nome] = visti.get(nome, 0) + 1
+        if visti[nome] > 1:
+            tutte[i] = (f"{nome} ({visti[nome]})", b)
+    if solo_fonti:
+        tutte = [(nome, b) for nome, b in tutte if nome in solo_fonti]
+        attesa = float(getattr(settings, "GLOBAL_SEARCH_SEGUITO_SECONDS", 6) or 6)
+    else:
+        attesa = None
+    results = _esegui_blocchi_ricerca([_se_attuale(nome, b) for nome, b in tutte], tempi=tempi,
+                                      attesa=attesa, chiave=chiave_domanda)
+    fonti = _gs_riepilogo_tempi(tempi, int((_time.perf_counter() - inizio_ricerca) * 1000), q,
+                                seguito=bool(solo_fonti))
+    superata = any(t["esito"] == "superata" for t in tempi)
 
     module_labels = {
         "sapere": "Sapere",
@@ -2486,12 +2584,20 @@ def api_global_search(request):
         item.setdefault("preview", item.get("sub") or "")
         enriched.append(item)
 
-    if chiave_cache:
+    if chiave_cache and not superata:
         adesso = _time.monotonic()
         if len(_GS_RISULTATI) > 2000:
             for k in [k for k, v in list(_GS_RISULTATI.items()) if v[1] <= adesso]:
                 _GS_RISULTATI.pop(k, None)
             if len(_GS_RISULTATI) > 2000:
                 _GS_RISULTATI.clear()
-        _GS_RISULTATI[chiave_cache] = (enriched, adesso + durata_cache, fonti)
+        if solo_fonti:
+            # Le fonti arrivate dopo completano la risposta in memoria della prima richiesta.
+            prima = _GS_RISULTATI.get(chiave_cache)
+            if prima is not None and prima[1] > adesso and len(prima) > 2:
+                arrivate = {t["nome"] for t in tempi if t["esito"] in ("ok", "errore")}
+                fonti_prima = dict(prima[2], in_ritardo=[n for n in prima[2].get("in_ritardo", []) if n not in arrivate])
+                _GS_RISULTATI[chiave_cache] = (prima[0] + enriched, prima[1], fonti_prima)
+        else:
+            _GS_RISULTATI[chiave_cache] = (enriched, adesso + durata_cache, fonti)
     return JsonResponse({"results": enriched, "query": q, "fonti": fonti})

@@ -37,10 +37,15 @@ def attivo() -> bool:
 
 
 def percorso() -> Path:
+    """File dell'indice: ``OLLAMA_RAG_INDEX_FILE`` (di serie ``MEDIA_ROOT.parent/media_private/rag/indice_rag.bin``,
+    fuori dalla release). Al primo uso del processo recupera i file rimasti nel vecchio percorso dentro la release."""
     configurato = str(getattr(settings, "OLLAMA_RAG_INDEX_FILE", "") or "").strip()
-    if configurato:
-        return Path(configurato)
-    return Path(settings.MEDIA_ROOT).parent / "media_private" / "rag" / "indice_rag.bin"
+    destinazione = Path(configurato) if configurato else (
+        Path(settings.MEDIA_ROOT).parent / "media_private" / "rag" / "indice_rag.bin")
+    from .vettori_file import recupera_vecchia_cartella
+
+    recupera_vecchia_cartella(destinazione.parent)
+    return destinazione
 
 
 def impronta_firma(signature: Any) -> str:
