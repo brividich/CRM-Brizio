@@ -1,0 +1,79 @@
+/* SOC · regole grafiche comuni del portale (core/css/hub-regole.css, docs/ai/04_FRONTEND_DIRECTION.md) applicate
+   alla testata e alla barra di stato di tutte le pagine del Security Center. Caricato per ultimo da _base_soc.html.
+   Testata bassa (titolo e ricerca su una riga, menu più basso), indicatori compatti come .hub-kpi, liste e
+   tabelle a righe basse. La grafica «cyber» resta: cambiano solo altezze, spazi e corpi del testo. */
+
+/* ---------- Testata bassa ---------- */
+.soc-module .soc-head { margin: 0 0 10px; padding: 8px 14px 0; border-radius: 14px; box-shadow: 0 6px 18px rgba(0, 43, 92, .14); }
+.soc-module .soc-head-row { gap: 8px 14px; }
+.soc-module .soc-head-title { gap: 10px; }
+.soc-module .soc-head-title > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 10px; min-width: 0; }
+.soc-module .soc-head-mark { width: 30px; height: 30px; border-radius: 9px; }
+.soc-module .soc-head-mark .soc-ico { width: 18px; height: 18px; }
+.soc-module .soc-head h1 { order: 1; font-size: 19px; line-height: 1.2; }
+.soc-module .soc-head-kicker { order: 2; margin: 0; font-size: 10px; letter-spacing: .8px; }
+.soc-module .soc-head-search input { width: 220px; height: 30px; border-radius: 9px; font-size: 12.5px; }
+.soc-module .soc-head-help { width: 30px; height: 30px; border-radius: 9px; }
+.soc-module .soc-head-help .soc-ico { width: 16px; height: 16px; }
+.soc-module .soc-tabs { margin-top: 6px; gap: 2px; }
+.soc-module .soc-tab { gap: 6px; padding: 6px 12px 8px; border-radius: 9px 9px 0 0; font-size: 13.5px; }
+.soc-module .soc-tab .soc-ico { width: 16px; height: 16px; }
+.soc-module .soc-tab.is-active::after { height: 2px; }
+.soc-module .soc-count { min-width: 18px; height: 18px; font-size: 10.5px; }
+.soc-module .soc-head > .soc-head-row + .mnav-bar { margin-top: 6px; }
+
+/* Seconda e terza riga del menu (pagine della voce): più basse. */
+.soc-module .soc-subnav { margin: 0 0 8px; padding: 3px; gap: 2px; border-radius: 10px; }
+.soc-module .soc-subnav a { padding: 4px 11px; border-radius: 7px; font-size: 12.5px; }
+.soc-module .soc-head .soc-subnav { margin-bottom: 6px; }
+
+/* ---------- Barra di stato: KPI compatti (come .hub-kpi) ---------- */
+.soc-module .soc-live { margin: 0 0 10px; }
+.soc-module .soc-live-inner { grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: 6px; }
+.soc-module .soc-kpi { gap: 8px; min-height: 40px; padding: 4px 10px 4px 12px; border-radius: 8px; box-shadow: none; }
+.soc-module .soc-kpi::before { width: 3px; box-shadow: none; }
+.soc-module .soc-kpi-ico { width: 26px; height: 26px; border-radius: 7px; }
+.soc-module .soc-kpi-ico .soc-ico { width: 15px; height: 15px; }
+.soc-module .soc-kpi-body { display: flex; align-items: baseline; gap: 8px; }
+.soc-module .soc-kpi-body strong { font-size: 18px; line-height: 1; }
+.soc-module .soc-kpi-body > span { font-size: 10.5px; }
+.soc-module .soc-kpi.tone-critical { box-shadow: 0 0 0 2px var(--danger-bg); }
+.soc-module .soc-kpi.tone-critical .soc-kpi-ico::after { top: -2px; right: -2px; width: 7px; height: 7px; }
+.soc-module .soc-kpi:hover { transform: none; }
+
+/* ---------- Pannelli e titoli di sezione un po' più stretti ---------- */
+.soc-module .sec-panel { border-radius: 12px; }
+.soc-module .ov-section-head { margin-top: 14px; }
+
+/* ---------- Panoramica: verdetto su una riga, «Da guardare adesso» a righe basse ---------- */
+.soc-module .ov-hero { padding: 8px 14px; margin-bottom: 10px; border-radius: 12px; box-shadow: none; }
+.soc-module .ov-verdict { gap: 10px; }
+.soc-module .ov-verdict > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
+.soc-module .ov-icon { width: 30px; height: 30px; border-radius: 9px; font-size: 14px; box-shadow: none; }
+.soc-module .ov-verdict h2 { font-size: 16px; line-height: 1.25; }
+.soc-module .ov-summary { margin: 0; font-size: 13px; }
+.soc-module .ov-summary strong { font-size: 15px; }
+.soc-module .ov-list { gap: 4px; }
+.soc-module .ov-list li { padding: 5px 30px 5px 10px; border-radius: 8px; gap: 8px; grid-template-columns: 64px 92px 1fr; }
+.soc-module .ov-list li::after { right: 10px; font-size: 16px; }
+.soc-module .ov-list li:hover { transform: none; }
+.soc-module .ov-list .ov-text small { display: inline; margin-left: 8px; }
+
+/* ---------- Smartphone ---------- */
+@media (max-width: 1100px) {
+  .soc-module .soc-live-inner { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .soc-module .soc-head { padding: 8px 10px 0; border-radius: 12px; }
+  .soc-module .soc-head-search input { height: 30px; }
+  .soc-module .soc-head-kicker { display: none; }
+  .soc-module .soc-head h1 { font-size: 17px; }
+  .soc-module .soc-kpi { min-height: 36px; padding: 3px 8px 3px 10px; }
+  .soc-module .soc-kpi-ico { display: none; }
+  .soc-module .soc-kpi-body { gap: 6px; }
+  .soc-module .soc-kpi-body strong { font-size: 16px; }
+  .soc-module .soc-kpi-body > span { white-space: normal; line-height: 1.15; }
+  .soc-module .ov-list li { grid-template-columns: auto 1fr; padding-right: 26px; }
+  .soc-module .ov-list .ov-text { grid-column: 1 / -1; }
+  .soc-module .ov-list .ov-text small { display: block; margin: 0; }
+}

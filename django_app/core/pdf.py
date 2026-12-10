@@ -10,6 +10,16 @@ impostazioni senza toccare il codice. La struttura (font, margini, spaziature)
 è invece definita qui, in un unico posto, così che tutti i report del portale
 condividano la stessa veste.
 
+Regole comuni dei report (09/12/2026), valide per chiunque passi da
+:func:`make_document`:
+
+* **A4 verticale di default**; orizzontale solo se le colonne non ci stanno
+  (``landscape="auto"`` + ``colonne=N`` oppure :func:`serve_orizzontale`);
+* **intestazione della tabella ripetuta a ogni pagina** (anche per le tabelle
+  costruite a mano con ``Table(...)``, se la prima riga ha uno sfondo suo);
+* **righe mai spezzate a metà**, tabelle corte tenute intere, titolo di sezione
+  mai lasciato solo in fondo alla pagina (:func:`prepara_storia`).
+
 Esempio d'uso minimale::
 
     from io import BytesIO
@@ -38,7 +48,7 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape as _landscape
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
-from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate, Table, TableStyle
+from reportlab.platypus import CondPageBreak, HRFlowable, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from core.branding import _mix_hex_color, _normalize_bool, _normalize_hex_color, get_portal_branding
 from core.models import SiteConfig
@@ -285,11 +295,186 @@ HEADER_HEIGHT = 26 * mm
 FOOTER_HEIGHT = 14 * mm
 
 
+# Fino a questo numero di colonne una tabella sta in A4 verticale; oltre serve l'orizzontale.
+PDF_COLONNE_VERTICALE_MAX = 7
+# Una tabella fino a questo numero di righe non si divide tra due pagine.
+PDF_RIGHE_TABELLA_INTERA = 12
+
+
+def serve_orizzontale(colonne=0, righe=None, *, font_size: float = 7.5, larghezza_utile: float | None = None) -> bool:
+    """Dice se una tabella ha bisogno dell'A4 orizzontale.
+
+    La regola del portale è **A4 verticale quando possibile**. ``colonne`` è il
+    numero di colonne oppure l'elenco delle intestazioni; con ``righe`` (le righe
+    di dati, anche solo un campione) la scelta guarda il contenuto: colonne
+    corte (date, numeri, sigle) ne fanno stare di più in verticale, colonne di
+    testo lungo di meno. Senza righe vale la soglia
+    :data:`PDF_COLONNE_VERTICALE_MAX`.
+    """
+    intestazioni = list(colonne) if isinstance(colonne, (list, tuple)) else None
+    numero = len(intestazioni) if intestazioni is not None else int(colonne or 0)
+    if numero <= 0:
+        return False
+    if not righe or intestazioni is None:
+        return numero > PDF_COLONNE_VERTICALE_MAX
+    utile = larghezza_utile if larghezza_utile is not None else A4[0] - 36 * mm
+    comode, _minime = _misure_colonne(intestazioni, righe, font_size=font_size)
+    # In verticale si accetta che le celle vadano a capo, ma non che ogni colonna
+    # si riduca a una striscia: la larghezza comoda totale può superare la pagina
+    # al massimo del 25%.
+    return sum(comode) > utile * 1.25
+
+
+def larghezze_colonne(intestazioni, righe, larghezza_utile: float, *, font_size: float = 7.5) -> list[float]:
+    """Larghezze proporzionali al contenuto invece che tutte uguali.
+
+    Ogni colonna riceve spazio in base al testo che contiene (misurato su un
+    campione di righe), con un minimo che fa stare l'intestazione e le parole
+    corte su una riga. La somma è sempre ``larghezza_utile``.
+    """
+    intestazioni = list(intestazioni)
+    if not intestazioni:
+        return []
+    comode, minime = _misure_colonne(intestazioni, righe or [], font_size=font_size)
+    totale = sum(comode) or 1.0
+    larghezze = [larghezza_utile * c / totale for c in comode]
+    # Nessuna colonna sotto il suo minimo: lo spazio si toglie alle più larghe.
+    for _ in range(4):
+        mancante = sum(max(0.0, m - w) for w, m in zip(larghezze, minime))
+        if mancante <= 0.01:
+            break
+        ricche = sum(w - m for w, m in zip(larghezze, minime) if w > m) or 1.0
+        larghezze = [m if w < m else w - mancante * (w - m) / ricche for w, m in zip(larghezze, minime)]
+    scala = larghezza_utile / (sum(larghezze) or 1.0)
+    return [w * scala for w in larghezze]
+
+
+def _misure_colonne(intestazioni, righe, *, font_size: float, campione: int = 200) -> tuple[list[float], list[float]]:
+    """Per ogni colonna: larghezza comoda (testo tipico su una riga) e minima (parola più lunga)."""
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+
+    margine = 10  # padding sinistro + destro della cella
+    tetto_comoda = 62 * mm
+    tetto_parola = 30 * mm
+    righe = list(righe)[:campione]
+    comode, minime = [], []
+    for indice, intestazione in enumerate(intestazioni):
+        testa = "" if intestazione is None else str(intestazione)
+        parole_testa = [stringWidth(p, "Helvetica-Bold", font_size) for p in testa.split()] or [0.0]
+        larghezze_riga, parola_max = [], max(parole_testa)
+        for riga in righe:
+            valore = riga[indice] if indice < len(riga) else ""
+            testo = "" if valore is None else str(valore).strip()
+            if not testo:
+                larghezze_riga.append(0.0)
+                continue
+            linee = testo.splitlines() or [testo]
+            larghezze_riga.append(max(stringWidth(linea, "Helvetica", font_size) for linea in linee))
+            for parola in testo.split():
+                parola_max = max(parola_max, min(tetto_parola, stringWidth(parola, "Helvetica", font_size)))
+        larghezze_riga.sort()
+        tipica = larghezze_riga[int(len(larghezze_riga) * 0.8)] if larghezze_riga else 0.0
+        minima = max(min(tetto_parola, parola_max), 9 * mm) + margine
+        comode.append(max(minima, min(tetto_comoda, tipica + margine)))
+        minime.append(minima)
+    return comode, minime
+
+
+def _prima_riga_intestazione(tabella) -> bool:
+    """Vero se la prima riga ha uno sfondo tutto suo: è un'intestazione di colonne."""
+    colonne = getattr(tabella, "_ncols", 0)
+    for comando in getattr(tabella, "_bkgrndcmds", ()):
+        try:
+            nome, (c0, r0), (c1, r1) = comando[0], comando[1], comando[2]
+        except Exception:
+            continue
+        if nome == "BACKGROUND" and r0 == 0 and r1 == 0 and c0 == 0 and c1 in (-1, colonne - 1):
+            return True
+    return False
+
+
+def _e_titolo(elemento) -> bool:
+    """Titolo di sezione: creato da :func:`section_heading` oppure un paragrafo in grassetto."""
+    if getattr(elemento, "_hub_titolo", False):
+        return True
+    if not isinstance(elemento, Paragraph):
+        return False
+    stile = getattr(elemento, "style", None)
+    if stile is None or getattr(stile, "name", "") == "nhTableHeader":
+        return False
+    return str(getattr(stile, "fontName", "")).endswith("Bold")
+
+
+def prepara_storia(storia: list) -> list:
+    """Applica le regole comuni di impaginazione a un elenco di elementi Platypus.
+
+    * tabella con la prima riga colorata e senza ``repeatRows``: l'intestazione
+      viene ripetuta a ogni pagina;
+    * le righe non si spezzano mai a metà (``splitInRow`` resta spento);
+    * tabella corta (fino a :data:`PDF_RIGHE_TABELLA_INTERA` righe): resta intera,
+      insieme al suo titolo;
+    * tabella lunga: non comincia in fondo alla pagina con meno di tre righe, e
+      il titolo che la precede la segue nella pagina nuova;
+    * titolo di sezione seguito da altro: mai da solo in fondo alla pagina.
+
+    Ritorna un elenco nuovo; quello ricevuto non viene toccato. Guarda solo il
+    primo livello: quello che il chiamante ha già chiuso in un ``KeepTogether``
+    resta com'è.
+    """
+    uscita: list = []
+    for elemento in list(storia):
+        if not isinstance(elemento, Table):
+            uscita.append(elemento)
+            continue
+        righe = getattr(elemento, "_nrows", 0)
+        if not getattr(elemento, "repeatRows", 0) and righe > 2 and _prima_riga_intestazione(elemento):
+            elemento.repeatRows = 1
+        # Il blocco «titolo + linea + spazio» che precede la tabella la segue.
+        inizio = len(uscita)
+        while inizio > 0 and isinstance(uscita[inizio - 1], (Spacer, HRFlowable)):
+            inizio -= 1
+        if inizio > 0 and _e_titolo(uscita[inizio - 1]):
+            inizio -= 1
+        else:
+            inizio = len(uscita)
+        testa = uscita[inizio:]
+        del uscita[inizio:]
+        if uscita and isinstance(uscita[-1], CondPageBreak):
+            uscita.pop()  # quello messo dal chiamante: lo sostituisce la regola comune
+        if righe <= PDF_RIGHE_TABELLA_INTERA:
+            uscita.append(KeepTogether(testa + [elemento]))
+        else:
+            uscita.append(CondPageBreak((34 if testa else 24) * mm))
+            uscita.extend(testa)
+            uscita.append(elemento)
+    # Titoli non seguiti da una tabella: non restano soli in fondo alla pagina.
+    finale: list = []
+    for elemento in uscita:
+        if getattr(elemento, "_hub_titolo", False) and not (finale and isinstance(finale[-1], CondPageBreak)):
+            finale.append(CondPageBreak(22 * mm))
+        finale.append(elemento)
+    return finale
+
+
+class HubDocTemplate(SimpleDocTemplate):
+    """``SimpleDocTemplate`` che applica :func:`prepara_storia` prima di impaginare."""
+
+    def build(self, flowables, *args, **kwargs):
+        try:
+            preparata = prepara_storia(flowables)
+        except Exception:  # la regola grafica non deve mai impedire di produrre il PDF
+            logger.warning("Impaginazione comune dei PDF non applicata", exc_info=True)
+            preparata = list(flowables)
+        return super().build(preparata, *args, **kwargs)
+
+
 def make_document(
     buffer,
     *,
     title: str,
-    landscape: bool = False,
+    landscape: bool | str = False,
+    colonne=None,
+    righe=None,
     left_margin: float = 18 * mm,
     right_margin: float = 18 * mm,
     top_margin: float | None = None,
@@ -297,13 +482,24 @@ def make_document(
 ) -> SimpleDocTemplate:
     """Factory di ``SimpleDocTemplate`` con margini coerenti.
 
+    **A4 verticale di default.** ``landscape=True`` forza l'orizzontale (da usare
+    solo per i moduli a formato fisso); ``landscape="auto"`` lo sceglie da solo:
+    orizzontale solo se le ``colonne`` (numero o intestazioni, con le ``righe``
+    se si vuole guardare il contenuto) non stanno in verticale, vedi
+    :func:`serve_orizzontale`.
+
     I margini ``top``/``bottom`` predefiniti riservano spazio all'header e al
     footer disegnati da :func:`header_footer_callback`. Possono essere
     sovrascritti dai chiamanti che disegnano decorazioni aggiuntive (es. la
     legenda RENTRI).
+
+    Il documento ritornato applica da solo le regole comuni sulle tabelle
+    (:func:`prepara_storia`).
     """
+    if landscape == "auto":
+        landscape = serve_orizzontale(colonne, righe, larghezza_utile=A4[0] - left_margin - right_margin)
     pagesize = _landscape(A4) if landscape else A4
-    return SimpleDocTemplate(
+    return HubDocTemplate(
         buffer,
         pagesize=pagesize,
         leftMargin=left_margin,
@@ -489,8 +685,10 @@ def header_footer_callback(theme: PdfTheme, *, title: str, subtitle: str = ""):
 def section_heading(text: str, theme: PdfTheme, styles: dict | None = None) -> list:
     """Titolo di sezione + linea divisoria (pattern ripetuto nei report)."""
     styles = styles or build_styles(theme)
+    titolo = Paragraph(text, styles["section"])
+    titolo._hub_titolo = True  # prepara_storia: non lasciarlo solo in fondo alla pagina
     return [
-        Paragraph(text, styles["section"]),
+        titolo,
         HRFlowable(width="100%", thickness=1, color=theme.c_border(), spaceAfter=6),
     ]
 
@@ -511,7 +709,8 @@ def data_table(
     ``theme.primary``. ``extra_style`` permette override locali (es. colori di
     dominio RENTRI per le singole celle).
     """
-    table = Table(rows, colWidths=col_widths, repeatRows=repeat_rows or (1 if header else 0))
+    # Intestazione ripetuta a ogni pagina; splitInRow=0: una riga non si spezza mai a metà.
+    table = Table(rows, colWidths=col_widths, repeatRows=repeat_rows or (1 if header else 0), splitInRow=0)
     style = [
         ("FONTSIZE", (0, 0), (-1, -1), 9),
         ("GRID", (0, 0), (-1, -1), 0.4, theme.c_border()),

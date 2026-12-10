@@ -11,6 +11,34 @@ Important: Do not read all docs automatically. Open only the files relevant to t
 - **Layout shared:** `core/base.html` + `core/static/core/css/theme.css` fungono da shell viewport-aware; i root wrapper di modulo/dashboard devono riempire l'altezza disponibile ed evitare sidebar/grid con `align-self: start` o `align-items: start` se questo crea vuoti verticali visibili
 - **Integrazioni:** Microsoft Graph/SharePoint/Outlook Calendar (MSAL), LDAP/AD, SMTP
 
+## Regole grafiche comuni (dicembre 2026) — usarle in ogni pagina nuova o rifatta
+
+Richiesta ricorrente dell'utente: testate basse, KPI compatti, niente spazi vuoti, «compattare senza soffocare», popup mai fuori dallo schermo, PDF in A4 verticale con tabelle che non si spezzano male. Componenti in `core/static/core/css/hub-regole.css` + `core/static/core/js/hub-regole.js`, caricati da `core/base.html` per tutto il portale; solo token del tema (valgono anche in tema scuro). Test: `core.tests_regole_grafiche`, `core.tests_pdf_regole`.
+
+| Regola | Markup | Note |
+| --- | --- | --- |
+| Testata bassa | `<header class="hub-testata"><div class="hub-testata__titolo"><h1>…</h1><p class="hub-testata__sotto">…</p></div><div class="hub-testata__azioni">…</div></header>` | Titolo e azioni su una riga (~34 px). Sottotitolo facoltativo, una riga. Pulsanti `hub-btn` (`--primario`, `--pericolo`, `--piatto`), alti 30 px. |
+| KPI compatti | `<nav class="hub-kpi-riga"><a class="hub-kpi hub-kpi--avviso" href="?f=x"><span class="hub-kpi__n">4</span><span class="hub-kpi__l">Etichetta<small>spiegazione breve</small></span></a></nav>` | 40 px di altezza; toni `--ok/--avviso/--pericolo/--info`; `is-zero` (grigio), `is-active` (filtro attivo). La spiegazione lunga va nel `title`. Su telefono due per riga. |
+| Tabella densa | `<table class="hub-tabella-densa">` in `<div class="hub-tabella-scorri">` | Righe 4-5 px di padding, 12,5 px. **Niente colonna di pulsanti**: una o due azioni come link sotto il nome (`<div class="hub-azioni-sotto">`), tre o più nel menu «⋯» (`<span class="hub-azioni" data-titolo="PC-01"><button class="hub-azioni__btn" aria-label="Azioni di PC-01">⋯</button><span class="hub-azioni__voci" hidden>…form e link della riga…</span></span>`), che si apre come finestra al centro. Numeri: `td.hub-num`. |
+| Finestre | `<button data-hub-apri="id">` + `<dialog id="id" class="hub-finestra [hub-finestra--laterale|--stretta|--larga]">` con `hub-finestra__testa/__corpo/__piede` e `data-hub-chiudi` | Sempre al centro o a lato, mai ancorate a un pulsante: larghezza e altezza limitate allo schermo, il corpo scorre. Esc, × o clic fuori chiudono. `data-hub-compila='{"campo":"valore"}'` precompila una finestra unica per tutte le righe. Da JS: `HubRegole.apri(id)`. |
+| Dropdown esistenti | nessuno | Ogni `<details>` con contenuto `position:absolute/fixed` viene spostato dentro lo schermo all'apertura; per menu aperti da script `HubRegole.tieniDentro(el)`. Escludere con `data-hub-dentro-off`. |
+| Spiegazioni | `<details class="hub-nota"><summary>Cosa mostra questa pagina</summary><p>…</p></details>` | Al posto dei paragrafi introduttivi sempre aperti e delle legende lunghe (regola «pagine senza ripetizioni»). |
+| Indice delle sezioni | riquadri `hub-kpi` solo per le sezioni con qualcosa da fare + `<details class="hub-nota">In regola: N sezioni</details>` | Esempio: Ciclo di vita (`security/views_ciclo_vita._indice_sezioni`). |
+
+Specificità: i moduli con stili generici sui `button` (es. `.soc-module button`, min-height 36 px) vincono sulle classi singole; per questo `hub-regole.css` usa selettori a due livelli (`.hub-azioni-sotto button[type]`, `.hub-btn.hub-btn`). Un CSS di modulo che restringe le regole va caricato dopo (`security/soc-regole.css`, ultimo in `_base_soc.html`).
+
+Componenti precedenti: `.hub-page-header` / `.hub-kpi-card` (`components.css`) e `.page-header` restano per le pagine che li usano; nelle pagine nuove o rifatte si usano `hub-testata` / `hub-kpi`. I KPI di modulo (`.ri-kpi`, `.soc-kpi`, `.sec-chip` come indice) si allineano a `hub-kpi` quando la pagina viene toccata.
+
+Pagine pilota (09/12/2026): testata e barra di stato di **tutto il SOC** (`security/soc-regole.css`: titolo e ricerca su una riga, menu più basso, i 4 indicatori come KPI compatti), **Rete (IP)** (`/soc/dispositivi/rete/` = `assets/partials/rete_indirizzi_corpo.html`, anche in Asset › Indirizzi IP: KPI compatti, tabella densa con le azioni sotto il nome, spiegazione e legenda ripiegate), **Ciclo di vita** (indice con le sole sezioni aperte, campi delle azioni di riga in linea) e **Panoramica SOC** (verdetto su una riga, «Da guardare adesso» a righe basse).
+
+### PDF dei report (generatore comune `core/pdf.py`)
+
+- `make_document(...)` restituisce un `HubDocTemplate` che prima di impaginare applica `prepara_storia`: intestazione della tabella **ripetuta a ogni pagina** (anche per le `Table(...)` fatte a mano se la prima riga ha uno sfondo suo), **righe mai spezzate a metà** (`splitInRow=0`), tabelle fino a 12 righe tenute intere con il loro titolo, tabelle lunghe che non partono in fondo alla pagina, titoli di sezione mai soli in fondo. Se qualcosa va storto il PDF esce comunque, senza le regole (warning nel log).
+- **A4 verticale di default.** `landscape="auto"` + `colonne=` (numero o intestazioni) e `righe=` sceglie l'orizzontale solo se le colonne non ci stanno (`serve_orizzontale`: oltre 7 colonne senza righe, oppure larghezza «comoda» del contenuto oltre il 125% della pagina). `landscape=True` solo per moduli a formato fisso.
+- `render_table_pdf` (`core/table_pdf.py`, export PDF delle liste) usa `landscape="auto"` e colonne larghe in proporzione al contenuto (`larghezze_colonne`).
+- Restano in orizzontale forzato (da rivedere da chi tocca il modulo, passando a `"auto"`): `anagrafica/services/struttura_revisioni.py`, `assets/services/part145_dossier.py` (2), `assets/services/reporting_exports.py`, `assets/services/rete_report.py`, `contatori/sorveglianza.py`, `rentri/stampe.py` (legenda a formato fisso), `report_conformita/exports.py`. Non passano da `make_document` (niente regole automatiche): `core/guida_pdf.py`, `timbri/guida.py`, `presenti/pdf.py`, `produzione/pdf_capacita.py`, `produzione/pdf_pezzo.py`, `sistema_gestione/audit_exports.py`, `gestione_specifiche/mod133_render.py`.
+- Stampa dal browser (Ctrl+P): `hub-regole.css` ripete `thead`, non spezza le righe e nasconde finestre e pulsanti.
+
 ## Tema scuro (regole, ottobre 2026)
 
 Il tema scuro e' la classe `body.theme-dark` (preferenza utente) + i token di `theme.css`. Tre livelli di difesa, dal piu' pulito al piu' grezzo:
