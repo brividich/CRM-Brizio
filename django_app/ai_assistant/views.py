@@ -424,6 +424,7 @@ def api_chat(request):
         result = chat_with_ollama(
             message,
             history=history,
+            chat=True,
             runtime_context=runtime_context.text,
             user_preferences=preferences,
             allow_specifiche=allow_specifiche,

@@ -9,6 +9,15 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Assistente AI: istruzioni comuni riviste e misura delle risposte su dati, documenti e domande senza dati
+
+- Misura sul modello vero (`qwen2.5:14b-instruct`, 10/12/2026, 44 casi sintetici): risposte corrette da 29 a 39. Guide 15 → 18 su 20, dati dei moduli 7 → 7 su 10 (8 su 10 nel giro successivo), documenti SGI 5 → 8 su 8, domande senza dati 2 → 6 su 6; risposte con frasi di circostanza da 9 a 0 sui 24 casi nuovi. Una esecuzione per colonna.
+- `config/settings/base.py`, `OLLAMA_CHAT_SYSTEM_PROMPT`: tolti «mai telegrafico» e «aggiungi un breve esempio pratico» (il modello inventava esempi, date e nomi di guide) e il codice di esempio «MT CN 04 Rev.0 §5.1» (lo ripeteva come citazione vera).
+- `ai_assistant/services.py`: regole 6-8 in `_GROUNDING_RULES` (niente esempi inventati né frasi di chiusura, niente guide/report/persone fuori dal contesto, niente nomi tecnici delle fonti); data di oggi nel primo messaggio (`_riga_oggi`); in chat, senza dati né documenti, `_ISTRUZIONE_SENZA_DATI` (due o tre frasi: «non ho questo dato»); contesto live: condizioni controllate riga per riga, periodo del contesto non ricalcolato, «Il dato non e' tra quelli disponibili» se manca; documenti: numeri e moduli riportati come scritti. Parametro `chat` in `build_ollama_messages` e `chat_with_ollama` (i copiloti non ricevono l'istruzione «senza dati»).
+- `ai_eval --risposte`: nuovo golden `ai_assistant/eval/golden_risposte.jsonl` (24 casi sintetici: dati, documenti, assente) e `--tipi`; conta anche numeri e codici di documento che non sono nel contesto, le attese mancate (`deve`, `uno_di`) e i testi vietati.
+- Prova del modello `qwen3-vl:30b-a3b-instruct`, già installato su Ollama: 23 su 24 sui casi nuovi (dati 10 su 10) contro 21-22 del 14b, 4,9 secondi medi. I confronti su numeri e date (toner sotto soglia, scadenze entro un mese) il 14b li sbaglia, il 30b no.
+- Test in `ai_assistant/tests_risposte_passi.py`; `ai_assistant/tests.py` allineato. Guide: `ai_assistant/guida.py`, `core/guide_moduli/contenuti/ai_assistant.py`, `docs/moduli/ai_assistant.md`.
+
 ### Formazione › Integrità dati: corsi fuori dal periodo di lavoro, annullamento in blocco con prova a secco e foto
 - **Perché** (confronto prod ↔ HR TOOLS del 10/12/2026): l'import dal gestionale del 22/05 ha messo su poche persone corsi non loro, datati prima dell'assunzione o dopo la cessazione.
 - `anagrafica/services/formazione_integrita.py`: `record_dopo_cessazione()` e `cessazioni()` (completamenti con data dopo la fine del rapporto), `annulla_fuori_rapporto(records, user, motivo, commit=)` (stesso codice per prova a secco ed esecuzione; annulla solo le righe prima dell'ingresso o dopo la cessazione; salta attestati già emessi, edizioni approvate e righe dentro il periodo di lavoro; foto `COMPLETAMENTI_FUORI_RAPPORTO` di completamenti, iscrizioni, qualifiche, assegnazioni, e-learning ed efficacie prima di scrivere). `annulla_record(..., non_era_presente=True)`: l'iscrizione diventa «Ritirato» e l'edizione resta chiusa.

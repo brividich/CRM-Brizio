@@ -127,6 +127,22 @@ Ogni colonna è una sola esecuzione e il modello non è deterministico: i valori
 - **Istruzione dei passi** (`OLLAMA_CHAT_PROMPT_PASSI`, `_ISTRUZIONE_PASSI`): solo i passi della guida, etichette esatte, massimo 8 passi, link della guida, «La guida non lo descrive» se il passo manca.
 - Limite noto: se la guida non nomina il pulsante da cui si parte (es. Registro Timbri), il modello ne propone uno. Si corregge scrivendo l'etichetta nella guida.
 
+### Istruzioni comuni e misura su dati, documenti e domande senza dati (10/12/2026)
+
+`ai_eval --risposte` valuta quattro tipi di caso (`--tipi guide,dati,documenti,assente`): le 20 domande di `golden_howto.jsonl` e i 24 casi sintetici di `golden_risposte.jsonl`, che portano il contesto già scritto (righe dei tool o brani SGI inventati) e le attese (`deve`, `uno_di`, `vietato`). Per ogni risposta conta etichette, numeri e codici di documento che non sono nel contesto.
+
+| 44 casi, una esecuzione | 14b prima | 14b dopo | `qwen3-vl:30b-a3b-instruct` |
+|---|---|---|---|
+| Guide (20) | 15 | 18 | non misurato con le istruzioni nuove |
+| Dati dei moduli (10) | 7 | 7-8 | 10 |
+| Documenti SGI (8) | 5 | 8 | 8 |
+| Senza dati (6) | 2 | 6 | 5 |
+
+- **Istruzioni di base** (`OLLAMA_CHAT_SYSTEM_PROMPT`): prima la risposta, poi il perché preso dal contesto; un esempio solo se è nel contesto; nessun codice di documento di esempio. Se il `.env` del server definisce `OLLAMA_CHAT_SYSTEM_PROMPT`, vale quello: le regole in `_GROUNDING_RULES` e le istruzioni dei blocchi restano comunque attive.
+- **Data di oggi** in ogni richiesta, anche dei copiloti.
+- **Chat senza dati né documenti**: `_ISTRUZIONE_SENZA_DATI`. Vale solo con `chat=True` (viste della chat): i copiloti mettono i dati nel prompt.
+- **Limite del modello 14b**: sbaglia i confronti su numeri e date quando deve filtrare lui le righe. Il rimedio certo è che il tool filtri e scriva la «RISPOSTA DIRETTA»; il modello 30b già installato li risolve nei casi di prova. Per provarlo sul server: `OLLAMA_CHAT_MODEL=qwen3-vl:30b-a3b-instruct` nel `.env` e riavvio; occupa circa 21 GB, di cui 15 sulla scheda video.
+
 Aggiungere un modulo: creare `<app>/guida_dinamica.py`, metterlo in `core.guida_dinamica.MODULI` e scrivere `ai_assistant/eval/golden_guida_<app>.jsonl` con almeno 3 casi.
 
 ## Velocità di Ctrl+K e dell'Assistente (10/12/2026, n.84/n.73)
