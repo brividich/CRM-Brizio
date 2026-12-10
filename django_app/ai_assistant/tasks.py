@@ -77,13 +77,33 @@ def run_ricostruisci_indice_rag(force: bool = False) -> dict:
     if not cache.add(lock_key, "1", _INDEX_SGI_LOCK_SECONDS):
         return {"ok": True, "skipped": True, "message": "Ricostruzione gia' in corso."}
     try:
-        return build_and_save_knowledge_index(force=force)
+        esito = build_and_save_knowledge_index(force=force)
+        _pulisci_vecchi_vettori_in_cache(esito)
+        return esito
     except Exception:
         logger.exception("run_ricostruisci_indice_rag: errore inatteso")
         return {"ok": False, "skipped": False, "message": "errore inatteso"}
     finally:
         cache.delete(lock_key)
         cache.delete(indice_file._RICHIESTA_CHIAVE)
+
+
+def _pulisci_vecchi_vettori_in_cache(esito: dict) -> None:
+    """Dopo che i vettori sono passati su file (``vettori_file``), una volta sola libera la cache su
+    tabella dalle voci ``ai_embed:*`` del vecchio sistema (in produzione ~940 MB). Fail-safe."""
+    try:
+        from ai_assistant import vettori_file
+        from ai_assistant.services import _effective_embed_model, embeddings_enabled
+
+        if not vettori_file.attivo() or not embeddings_enabled():
+            return
+        modello = _effective_embed_model()
+        if modello and vettori_file.percorso(modello).exists():
+            tolte = vettori_file.pulisci_cache_vecchia()
+            if tolte and isinstance(esito, dict):
+                esito["vecchi_vettori_tolti_dalla_cache"] = tolte
+    except Exception:
+        logger.warning("Pulizia dei vecchi vettori in cache non eseguita", exc_info=True)
 
 
 def run_index_sgi_documents() -> dict:

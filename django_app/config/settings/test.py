@@ -48,6 +48,8 @@ OLLAMA_RAG_BACKGROUND_REBUILD = False
 OLLAMA_RAG_INDEX_FILE_ENABLED = False
 OLLAMA_RAG_FIRMA_CACHE_SECONDS = 0
 AI_PREWARM_ON_PAGE_OPEN = False
+# Vettori dell'assistente nella cache (in memoria) come prima: i test del file li attivano da sé.
+OLLAMA_EMBED_STORE = "cache"
 HOME_KPI_CACHE_SECONDS = 0
 SOC_STATISTICHE_CACHE_SECONDS = 0
 ASSETS_SOGLIA_RITARDO_CACHE_SECONDS = 0
@@ -55,6 +57,9 @@ HOME_MIE_ATTIVITA_DIFFERITA = False
 HOME_BACHECA_CACHE_SECONDS = 0
 ANAGRAFICA_CRUSCOTTO_CACHE_SECONDS = 0
 GLOBAL_SEARCH_ACL_CACHE_SECONDS = 0
+AI_PERMESSI_DOCUMENTI_CACHE_SECONDS = 0
+# Brief generato nella richiesta (niente thread nei test): i test del background lo attivano da sé.
+OLLAMA_DAILY_BRIEF_ASYNC = False
 ACL_BINDINGS_CACHE_SECONDS = 0
 # Ricerca: i thread non vedono i dati del TestCase (transazione aperta); niente risposte riusate fra test.
 GLOBAL_SEARCH_PARALLEL = False

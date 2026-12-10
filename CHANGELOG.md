@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Ctrl+K e Assistente più veloci, tempi per fonte visibili (n.84/n.73)
+- `core/views.py`: `_esegui_blocchi_ricerca` misura ogni fonte (`tempi`), `/api/search/` restituisce `fonti` (fonti cercate, ms, le più lente, in ritardo, massimo 5 per gruppo); attesa massima `GLOBAL_SEARCH_TIMEOUT_SECONDS` 8 → 3 s; riga di log oltre `GLOBAL_SEARCH_SLOW_LOG_MS` senza testo cercato. `core/static/core/js/command-palette.js` e `css/command-palette.css`: riga «Cercato in N fonti in X ms · al massimo 5 risultati per gruppo», fonti non incluse in arancio; versione dei file in `base.html`.
+- `ai_assistant/views.py`: `api_cerca_documenti` riusa per 120 s i permessi documenti della persona (`AI_PERMESSI_DOCUMENTI_CACHE_SECONDS`), risposta con `ms`; brief del giorno in background (`OLLAMA_DAILY_BRIEF_ASYNC`, `prepara_brief`, risposta `202 pending`), testo di riserva in cache 10 minuti; `partials/daily_brief_widget.html` richiede ogni 4 s.
+- `ai_assistant/vettori_file.py` (nuovo): vettori dei brani in `media_private/rag/vettori_<modello>.npz` invece delle voci `ai_embed:*` della cache su tabella (938 MB in produzione); `services._embeddings_for_chunks` legge/scrive il file, recupera una volta la vecchia cache; `tasks.run_ricostruisci_indice_rag` toglie una volta le vecchie voci (`pulisci_cache_vecchia`). Settings `OLLAMA_EMBED_STORE`, `OLLAMA_EMBED_STORE_DIR`.
+- Guide: `core/guide_moduli/contenuti/home.py` (limiti sotto i risultati), `ai_assistant.py` (brief in preparazione, 403 dal popup); scheda `docs/moduli/ai_assistant.md`. Test: `ai_assistant/tests_velocita.py`, `tests_prestazioni.py::VettoriSuFileTests`, `core/tests_ricerca_parallela.py::TempiPerFonteTests`.
+
 ### Assistente AI: niente più «errore 403» scrivendo dal popup «Cosa faccio qui?» (n.83)
 - Causa: la chat aperta da «Cosa faccio qui?» (e da «Chiedi all'AI» di Ctrl+K, `?q=`) inviava la domanda appena partiva il suo script, quando il `<meta name="csrf-token">` (in fondo al body di `core/templates/core/base.html`) non c'era ancora: richiesta senza `X-CSRFToken`, pagina HTML 403 del CSRF, in chat «L'assistente ha risposto con errore 403».
 - `core/templates/core/base.html`: il meta del token CSRF passa nella testata. `ai_assistant/templates/ai_assistant/chat.html`: `csrf()` ripiega sul cookie e la domanda di `?q=` parte a pagina caricata.
