@@ -166,7 +166,8 @@ def verbale_restituzione_pdf(rest) -> bytes:
         ["Firma di chi riceve", "\n\n______________________________"],
     ]
     return render_table_pdf(title="Verbale di riconsegna di un dispositivo aziendale", headers=["Voce", "Valore"], rows=righe,
-                            subtitle="ISO/IEC 27001:2022 A.5.11 · IDOR CN 02 · NOVICROM HUB")
+                            subtitle="ISO/IEC 27001:2022 A.5.11 · IDOR CN 02 · NOVICROM HUB",
+                            landscape=False)  # verbale da firmare: sempre A4 verticale (n.16)
 
 
 # --- Smarrito o rubato (A.8.1, A.5.24-26) ---------------------------------------------------------
@@ -406,7 +407,8 @@ def verbale_riesame_pdf(r) -> bytes:
     righe.append(["Impronta SHA-256 della fotografia", "", r.sha256])
     righe.append(["Firma", "", "\n\n______________________________"])
     return render_table_pdf(title="Riesame dell'inventario dei dispositivi", headers=["Sezione", "Numero", "Elementi"], rows=righe,
-                            subtitle=f"ISO/IEC 27001:2022 A.5.9 · {timezone.localtime(r.eseguito_il):%d/%m/%Y %H:%M} · {r.eseguito_da}")
+                            subtitle=f"ISO/IEC 27001:2022 A.5.9 · {timezone.localtime(r.eseguito_il):%d/%m/%Y %H:%M} · {r.eseguito_da}",
+                            landscape=False)  # verbale da firmare: sempre A4 verticale (n.16)
 
 
 # --- RENTRI e fornitori ---------------------------------------------------------------------------
@@ -580,7 +582,8 @@ def verbale_consegna_pdf(c) -> bytes:
         ["Firma di chi consegna", "\n\n______________________________"],
     ]
     return render_table_pdf(title="Verbale di consegna di un dispositivo aziendale", headers=["Voce", "Valore"], rows=righe,
-                            subtitle="ISO/IEC 27001:2022 A.5.10 · A.6.2 · IDOR CN 02 · NOVICROM HUB")
+                            subtitle="ISO/IEC 27001:2022 A.5.10 · A.6.2 · IDOR CN 02 · NOVICROM HUB",
+                            landscape=False)  # verbale da firmare: sempre A4 verticale (n.16)
 
 
 # --- Amministratori locali dei PC (A.8.2) ---------------------------------------------------------

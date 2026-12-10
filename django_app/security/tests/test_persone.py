@@ -260,3 +260,51 @@ class SecondoGiroTests(_DatiPersone):
         self.assertEqual(proactive_alerts.check_report_gruppi(primo), 1)
         self.assertEqual(proactive_alerts.check_report_gruppi(primo + timedelta(hours=3)), 0)  # una volta al mese
         self.assertTrue(SecurityNotificationLog.objects.filter(event_kind=proactive_alerts.EVENT_REPORT_GRUPPI).exists())
+
+
+class RischioAccettatoTests(_DatiPersone):
+    """n.19: accettazione del rischio di un problema (chi, quando, scadenza, motivo), visibile e revocabile."""
+
+    def test_accetta_dalla_scheda_toglie_il_problema_e_si_revoca(self):
+        from security.models import SecurityAlertSuppressionRule
+
+        url = reverse("security:persona_utente", args=[self.mario.pk])
+        scadenza = (timezone.localdate() + timedelta(days=30)).isoformat()
+        resp = self.client.post(url, {"action": "accetta", "problema": "admin_senza_mfa", "motivo": "corto", "scadenza": scadenza})
+        self.assertEqual(SecurityAlertSuppressionRule.objects.filter(event_type=persone.EVENT_RISCHIO).count(), 0)  # motivo troppo corto
+        self.client.post(url, {"action": "accetta", "problema": "admin_senza_mfa", "motivo": "Account di emergenza in cassaforte",
+                               "scadenza": ""})
+        self.assertEqual(SecurityAlertSuppressionRule.objects.filter(event_type=persone.EVENT_RISCHIO).count(), 0)  # senza scadenza
+        resp = self.client.post(url, {"action": "accetta", "problema": "admin_senza_mfa", "motivo": "Account di emergenza in cassaforte",
+                                      "scadenza": scadenza})
+        self.assertEqual(resp.status_code, 302)
+        regola = SecurityAlertSuppressionRule.objects.get(event_type=persone.EVENT_RISCHIO)
+        self.assertEqual((regola.match_payload["utente_id"], regola.match_payload["problema"], regola.owner),
+                         (self.mario.pk, "admin_senza_mfa", "persone_admin"))
+        righe = persone.righe_utenti()
+        conti = persone.conteggi(righe)
+        self.assertEqual((conti["senza_mfa"], conti["rischio_accettato"]), (0, 1))
+        resp = self.client.get(url)
+        self.assertNotContains(resp, "<span>Amministratore senza MFA registrata</span>")
+        self.assertContains(resp, "Rischio accettato")
+        self.assertContains(resp, "Account di emergenza in cassaforte")
+        self.assertContains(self.client.get(reverse("security:persone_utenti") + "?f=rischio_accettato"), "Mario Sintetico")
+        self.client.post(url, {"action": "revoca_rischio", "regola": regola.pk, "motivo": "MFA da registrare"})
+        regola.refresh_from_db()
+        self.assertFalse(regola.is_active)
+        self.assertEqual(persone.conteggi(persone.righe_utenti())["senza_mfa"], 1)
+
+    def test_accetta_in_blocco(self):
+        scadenza = (timezone.localdate() + timedelta(days=60)).isoformat()
+        self.client.post(reverse("security:persone_utenti"), {"action": "accetta", "utenti": [self.mario.pk, self.ex.pk],
+                                                              "problema": "inattivo", "motivo": "Caselle di servizio lette da script",
+                                                              "scadenza": scadenza})
+        self.assertEqual(set(k[0] for k in persone.rischi_accettati()), {self.mario.pk, self.ex.pk})
+
+    def test_scheda_veloce_e_parti_caricate_dopo(self):
+        url = reverse("security:persona_utente", args=[self.mario.pk])
+        resp = self.client.get(url)
+        self.assertContains(resp, "?parte=accessi")
+        self.assertContains(resp, "?parte=segnalazioni")
+        self.assertContains(self.client.get(url + "?parte=accessi"), "Accessi a Microsoft 365")
+        self.assertEqual(self.client.get(url + "?parte=segnalazioni").status_code, 200)

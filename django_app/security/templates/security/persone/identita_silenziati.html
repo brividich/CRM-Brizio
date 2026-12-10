@@ -1,18 +1,14 @@
 {% extends "security/_base_soc.html" %}
+{% load static %}
 
 {% block title %}Non segnalati | Account e titolari | Security Center AI{% endblock %}
 {% block page_marker %}Persone{% endblock %}
 {% block page_title %}Account e titolari{% endblock %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'security/identita.css' %}?v=20261210">{% endblock %}
 
 {% block soc_content %}
 <section class="sec-panel">
-  <div class="sec-chip-row" aria-label="Da sistemare">
-    <a class="sec-chip" href="{% url 'security:identita_account' %}">Tutti gli account</a>
-    {% for c in controlli %}
-      <a class="sec-chip{% if not c.count %} is-empty{% endif %}" href="{% url 'security:identita_account' %}?c={{ c.code }}">{{ c.label }} <strong{% if c.count and c.tono == 'critical' %} class="sec-badge high"{% elif c.count and c.tono == 'warning' %} class="sec-badge warning"{% endif %}>{{ c.count }}</strong></a>
-    {% endfor %}
-    <a class="sec-chip is-active" href="?c=silenziati" aria-current="true">Non segnalati <strong>{{ n_silenziati }}</strong></a>
-  </div>
+  {% include "security/persone/_identita_testa.html" %}
   <p class="sec-muted sec-small" style="margin:8px 0 0">Voci tolte dai controlli con «Non segnalare più»: non aprono alert e non contano. Scadute o riattivate, se il problema c'è ancora tornano alla prossima lettura. Sono anche in <a href="{% url 'security:suppressions' %}">Soppressioni</a>, con il promemoria prima della scadenza; ogni scelta resta nell'audit.</p>
 </section>
 

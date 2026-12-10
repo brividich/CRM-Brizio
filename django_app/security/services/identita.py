@@ -569,6 +569,9 @@ def aggiorna() -> dict:
     except Exception as exc:  # noqa: BLE001 - gli alert non fermano la lettura
         logger.exception("Registro identità: alert non creati")
         riepilogo["errori"] = [f"alert: {exc}"]
+    from security.services.identita_persone import dimentica
+
+    dimentica()  # i numeri dei controlli in cache ripartono dai dati nuovi
     return riepilogo
 
 
@@ -972,14 +975,16 @@ def segnala(ora=None) -> dict:
     return {"eventi": nuovi, "chiusi": chiusi, "aperti": len(attesi), "chiusi_a_mano": len(gia_chiusi)}
 
 
-def riallinea(motivo: str) -> int:
-    """Dopo una scelta a mano: chiude subito gli alert che non valgono più, senza aprirne di nuovi."""
+def riallinea(motivo: str, dati: dict | None = None) -> int:
+    """Dopo una scelta a mano: chiude subito gli alert che non valgono più, senza aprirne di nuovi.
+
+    ``dati``: i controlli già calcolati (:func:`controlli`), per non rifarli."""
     from security.models import SecuritySource
 
     source = SecuritySource.objects.filter(name=SOURCE_NAME).first()
     if source is None:
         return 0
-    return _chiudi_superati(source, set(_attesi(source, controlli(), _accesi())), motivo)
+    return _chiudi_superati(source, set(_attesi(source, controlli() if dati is None else dati, _accesi())), motivo)
 
 
 def alert_delle_righe(codice: str, righe) -> dict:

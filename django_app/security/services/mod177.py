@@ -49,6 +49,10 @@ K_DRIVE = "persone.mod177.drive_id"
 K_CARTELLA = "persone.mod177.cartella"
 K_CARTELLA_URL = "persone.mod177.cartella_url"
 K_NOME_FILE = "persone.mod177.nome_file"
+K_MANUALI = "persone.mod177.voci_manuali"
+MANUALI_MAX = 80
+TIPI_MANUALI = [("lista", "Lista di distribuzione"), ("condivisa", "Casella condivisa"), ("m365", "Gruppo Microsoft 365"),
+                ("sicurezza", "Gruppo di sicurezza con mail"), ("alias", "Alias (arriva a…)")]
 
 
 # --- Impostazioni -------------------------------------------------------------------------------
@@ -128,6 +132,14 @@ def dati() -> dict:
     for u in UtenteM365.objects.filter(presente=True).exclude(mod177_alias=[]).only("email", "upn", "alias_mail", "mod177_alias"):
         principale = (u.email or u.upn or "").lower()
         alias += [(a, principale) for a in u.mod177_alias or [] if a in (u.alias_mail or [])]
+    # Voci scritte a mano (n.21): indirizzi che Microsoft 365 non espone bene, es. «sgi@… comprende TUTTI gli indirizzi».
+    gia = {v["indirizzo"] for v in voci}
+    for m in voci_manuali():
+        if m["tipo"] == "alias":
+            alias.append((m["indirizzo"], m["testo"].strip().lower()))
+        elif m["indirizzo"] not in gia:
+            membri = [x.strip() for x in m["testo"].splitlines() if x.strip()]
+            voci.append({"indirizzo": m["indirizzo"], "nome": "", "tipo": m["tipo"], "membri": membri, "a_mano": True})
     voci.sort(key=lambda v: v["indirizzo"])
     return {"voci": voci, "alias": sorted(set(alias))}
 
@@ -338,19 +350,59 @@ def _motivo(ultima, contenuto) -> str:
     return f"Contenuto cambiato dall'ultima pubblicazione del {timezone.localtime(ultima.quando):%d/%m/%Y %H:%M}."
 
 
+# --- Voci scritte a mano -------------------------------------------------------------------------
+
+def voci_manuali() -> list[dict]:
+    """[{"indirizzo", "tipo", "testo"}]: per gli alias ``testo`` è l'indirizzo a cui arriva, per gli altri i membri (uno per riga)."""
+    from security.services.configuration import get_setting
+
+    out = []
+    for v in get_setting(K_MANUALI, []) or []:
+        if isinstance(v, dict) and str(v.get("indirizzo") or "").strip() and v.get("tipo") in dict(TIPI_MANUALI):
+            out.append({"indirizzo": str(v["indirizzo"]).strip().lower()[:255], "tipo": v["tipo"], "testo": str(v.get("testo") or "")[:1000]})
+    return out
+
+
+def salva_manuali(post, actor=None) -> tuple[int, list[str]]:
+    """Righe ``man_indirizzo``/``man_tipo``/``man_testo`` della pagina (vuote = tolte). Ritorna (quante, errori)."""
+    indirizzi, tipi, testi = post.getlist("man_indirizzo"), post.getlist("man_tipo"), post.getlist("man_testo")
+    voci, errori, visti = [], [], set()
+    for i, indirizzo in enumerate(indirizzi):
+        indirizzo = (indirizzo or "").strip().lower()
+        if not indirizzo:
+            continue
+        tipo = tipi[i] if i < len(tipi) and tipi[i] in dict(TIPI_MANUALI) else "lista"
+        testo = (testi[i] if i < len(testi) else "").strip()[:1000]
+        if "@" not in indirizzo or " " in indirizzo:
+            errori.append(f"«{indirizzo}» non è un indirizzo mail")
+            continue
+        if tipo == "alias" and "@" not in testo:
+            errori.append(f"Alias «{indirizzo}»: scrivi in «Comprende» l'indirizzo a cui arriva")
+            continue
+        if (indirizzo, tipo) in visti:
+            continue
+        visti.add((indirizzo, tipo))
+        voci.append({"indirizzo": indirizzo[:255], "tipo": tipo, "testo": testo})
+    salva_impostazione(K_MANUALI, voci[:MANUALI_MAX], actor)
+    return len(voci[:MANUALI_MAX]), errori
+
+
 # --- Scelte per la pagina -----------------------------------------------------------------------
 
 def _dominio_interno(indirizzo: str) -> bool:
     return bool(indirizzo) and "@" in indirizzo and not indirizzo.lower().endswith(".onmicrosoft.com")
 
 
-def candidati() -> dict:
-    """Gruppi con indirizzo, caselle senza licenza (di solito condivise) e alias, per le scelte della pagina."""
+def candidati(*, tutte_le_caselle: bool = False) -> dict:
+    """Gruppi con indirizzo, caselle che non sono di una persona (con o senza licenza) e alias, per le scelte della pagina.
+
+    ``tutte_le_caselle``: anche le caselle delle persone (es. una casella «sgi@» classificata come persona).
+    """
     from security.models import GruppoM365, UtenteM365
 
     gruppi = list(GruppoM365.objects.filter(presente=True).exclude(email="").order_by("email"))
     caselle = [u for u in UtenteM365.objects.filter(presente=True, ospite=False).exclude(email="").prefetch_related("mod177_usata_da").order_by("email")
-               if u.nel_mod177 or u.tipo == UtenteM365.TIPO_CONDIVISA or (not u.licenze and u.tipo != UtenteM365.TIPO_PERSONA)]
+               if tutte_le_caselle or u.nel_mod177 or u.tipo != UtenteM365.TIPO_PERSONA or u.mod177_alias]
     persone = list(UtenteM365.objects.filter(presente=True, ospite=False, tipo=UtenteM365.TIPO_PERSONA).order_by("nome").only("pk", "nome", "upn"))
     alias = []
     for g in gruppi:
