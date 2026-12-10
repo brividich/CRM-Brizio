@@ -92,3 +92,30 @@ class PuliziaTests(SimpleTestCase):
     def test_passata_finale(self):
         esito = mp.passata_finale({"a": ["scrivi a x.y@example.com da 10.0.0.12"], "b": 3})
         self.assertEqual(esito, {"a": ["scrivi a <mail> da <ip>"], "b": 3})
+
+
+class ErrorePowerShellTests(SimpleTestCase):
+    def test_dal_clixml_esce_il_messaggio_vero(self):
+        stderr = (
+            '#< CLIXML\r\n<Objs Version="1.1.0.1" xmlns="http://schemas.microsoft.com/powershell/2004/04">'
+            '<Obj S="progress" RefId="0"><TN RefId="0"><T>System.Management.Automation.PSCustomObject</T></TN></Obj>'
+            '<S S="Error">WinRM: Accesso negato. | DCOM: Il server RPC non e disponibile._x000D__x000A_</S>'
+            '<S S="Error">At line:12 char:9_x000D__x000A_</S>'
+            '<S S="Error">+     catch { throw ... }_x000D__x000A_</S>'
+            '<S S="Error">    + CategoryInfo          : OperationStopped_x000D__x000A_</S></Objs>'
+        )
+        messaggio = mp.errore_powershell(stderr)
+        self.assertEqual(messaggio, "WinRM: Accesso negato. | DCOM: Il server RPC non e disponibile.")
+
+    def test_solo_avanzamento(self):
+        messaggio = mp.errore_powershell('#< CLIXML <Objs><Obj S="progress" RefId="0"></Obj></Objs>')
+        self.assertIn("senza errore leggibile", messaggio)
+
+    def test_errore_in_chiaro_e_vuoto(self):
+        self.assertEqual(mp.errore_powershell("  Accesso   negato\n"), "Accesso negato")
+        self.assertEqual(mp.errore_powershell(""), "PowerShell senza risposta")
+
+    def test_lo_script_spegne_l_avanzamento_e_prova_dcom(self):
+        self.assertIn("$ProgressPreference = 'SilentlyContinue'", mp._PS_PROCESSI)
+        self.assertIn("-Protocol Dcom", mp._PS_PROCESSI)
+        self.assertIn("[Console]::OutputEncoding = [System.Text.Encoding]::UTF8", mp._PS_PROCESSI)

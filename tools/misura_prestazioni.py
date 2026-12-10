@@ -207,8 +207,24 @@ class Risultato:
 
 _PS_PROCESSI = r"""
 $ErrorActionPreference = 'Stop'
+# Senza questa riga PowerShell scrive l'avanzamento delle letture remote sul canale degli errori
+# (in formato CLIXML) e la sezione sembrava fallita anche quando il problema era un altro.
+$ProgressPreference = 'SilentlyContinue'
+# Risposta ed errori sempre in UTF-8: con la pagina di codici della console le lettere accentate
+# dei messaggi di Windows in italiano facevano fallire la lettura.
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $p = @{}
-if ('__SERVER__' -ne '') { $p.ComputerName = '__SERVER__' }
+$via = 'locale'
+if ('__SERVER__' -ne '') {
+  # Prima WinRM (WSMan); se sul server non è attivo si riprova con DCOM, quello di WMI classico.
+  try { $sessione = New-CimSession -ComputerName '__SERVER__' -OperationTimeoutSec 30; $via = 'WinRM' }
+  catch {
+    $primo = $_.Exception.Message
+    try { $sessione = New-CimSession -ComputerName '__SERVER__' -OperationTimeoutSec 30 -SessionOption (New-CimSessionOption -Protocol Dcom); $via = 'DCOM' }
+    catch { throw ("WinRM: " + $primo + " | DCOM: " + $_.Exception.Message) }
+  }
+  $p.CimSession = $sessione
+}
 function Foto {
   Get-CimInstance Win32_Process @p -Filter "Name='python.exe' OR Name='pythonw.exe' OR Name='w3wp.exe' OR Name='sqlservr.exe' OR Name='waitress-serve.exe'" | ForEach-Object {
     $proc = $_
@@ -238,13 +254,38 @@ $cs = Get-CimInstance Win32_ComputerSystem @p
 $cpu = @(Get-CimInstance Win32_Processor @p)
 $pf = @(Get-CimInstance Win32_PageFileUsage @p)
 [pscustomobject]@{
-  prima = $a; dopo = $b; secondi = __SECONDI__
+  prima = $a; dopo = $b; secondi = __SECONDI__; via = $via
   ram_totale_mb = [math]::Round($os.TotalVisibleMemorySize / 1KB); ram_libera_mb = [math]::Round($os.FreePhysicalMemory / 1KB)
   ultimo_avvio = $os.LastBootUpTime.ToString('s'); processori_logici = [int]$cs.NumberOfLogicalProcessors
   carico_cpu_pct = [math]::Round((($cpu | Measure-Object -Property LoadPercentage -Average).Average), 0)
   paging_usato_mb = [int](($pf | Measure-Object -Property CurrentUsage -Sum).Sum); paging_totale_mb = [int](($pf | Measure-Object -Property AllocatedBaseSize -Sum).Sum)
 } | ConvertTo-Json -Depth 5 -Compress
 """
+
+
+_RE_CLIXML_ERRORE = re.compile(r'<S S="Error">(.*?)</S>', re.DOTALL)
+_RE_CLIXML_CODICE = re.compile(r"_x([0-9A-Fa-f]{4})_")
+_RE_RIGA_POSIZIONE = re.compile(r"^(?:At line:|In riga:|\+|CategoryInfo|FullyQualifiedErrorId|\s*~)")
+
+
+def errore_powershell(stderr: str | None) -> str:
+    """Il messaggio vero dentro l'errore di PowerShell.
+
+    Con ``-EncodedCommand`` PowerShell scrive gli errori in CLIXML: le righe utili sono
+    quelle con ``S="Error"``; il resto è avanzamento e posizione nello script.
+    """
+    testo = str(stderr or "")
+    if "CLIXML" in testo:
+        righe = []
+        for pezzo in _RE_CLIXML_ERRORE.findall(testo):
+            pezzo = _RE_CLIXML_CODICE.sub(lambda m: chr(int(m.group(1), 16)), pezzo)
+            pezzo = pezzo.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", '"').replace("&amp;", "&")
+            for riga in pezzo.splitlines():
+                riga = riga.strip()
+                if riga and not _RE_RIGA_POSIZIONE.match(riga):
+                    righe.append(riga)
+        testo = " ".join(righe) or "PowerShell ha risposto solo con l'avanzamento, senza errore leggibile"
+    return _RE_SPAZI.sub(" ", testo).strip()[:400] or "PowerShell senza risposta"
 
 
 def misura_processi(out: Risultato, server: str, secondi: int) -> None:
@@ -256,16 +297,16 @@ def misura_processi(out: Risultato, server: str, secondi: int) -> None:
     codificato = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
     try:
         p = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", codificato],
-                           capture_output=True, text=True, timeout=secondi + 120,
+                           capture_output=True, encoding="utf-8", errors="replace", timeout=secondi + 120,
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         testo = (p.stdout or "").strip()
         if not testo:
-            raise RuntimeError(_RE_SPAZI.sub(" ", (p.stderr or "PowerShell senza risposta"))[:300])
+            raise RuntimeError(errore_powershell(p.stderr))
         dati = json.loads(testo)
     except Exception as exc:  # noqa: BLE001
-        out.nota(f"processi non letti ({type(exc).__name__}: {str(exc)[:200]}). Da remoto serve WinRM e un utente "
+        out.nota(f"processi non letti ({type(exc).__name__}: {str(exc)[:400]}). Da remoto serve WinRM oppure DCOM e un utente "
                  "amministratore del server; in alternativa lanciare sul server: --solo processi --server .")
-        out.salva("processi", {"errore": type(exc).__name__})
+        out.salva("processi", {"errore": type(exc).__name__, "messaggio": str(exc)[:400]})
         return
     for chiave in ("prima", "dopo"):
         if isinstance(dati.get(chiave), dict):
@@ -287,6 +328,8 @@ def misura_processi(out: Risultato, server: str, secondi: int) -> None:
             r[k] += x[k]
     macchina = {k: dati.get(k) for k in ("ram_totale_mb", "ram_libera_mb", "ultimo_avvio", "processori_logici",
                                          "carico_cpu_pct", "paging_usato_mb", "paging_totale_mb")}
+    if server:
+        out.riga(f"  letti da remoto via {dati.get('via') or '?'}")
     out.riga(f"  macchina: RAM {macchina['ram_totale_mb']} MB, libera {macchina['ram_libera_mb']} MB; "
              f"{macchina['processori_logici']} processori logici, carico {macchina['carico_cpu_pct']}%; "
              f"paging {macchina['paging_usato_mb']}/{macchina['paging_totale_mb']} MB; avviata il {macchina['ultimo_avvio']}")
