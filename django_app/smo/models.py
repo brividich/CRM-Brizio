@@ -13,6 +13,7 @@ from __future__ import annotations
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
+from django.utils.functional import cached_property
 
 from core.naming import nome_completo
 
@@ -180,6 +181,64 @@ class SchedaModifica(models.Model):
     @property
     def nome_verificata_da(self) -> str:
         return self.verificata_da_nome or nome_utente(self.verificata_da)
+
+    # ── Più programmi per una SMO (n.50): ``SmoProgramma``; la riga 0 è la copia dei campi qui sopra ──
+
+    _CAMPI_PROGRAMMA = ("programma", "programma_origine", "revisione_prima", "revisione_dopo")
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        campi = kwargs.get("update_fields")
+        if campi is None or set(campi) & set(self._CAMPI_PROGRAMMA):
+            self.allinea_primo_programma()
+
+    def allinea_primo_programma(self) -> None:
+        """La riga 0 di ``programmi`` segue i campi programma/revisione della SMO (chi legge solo quelli resta giusto)."""
+        valori = {c: getattr(self, c) or "" for c in self._CAMPI_PROGRAMMA}
+        if valori["programma"] or valori["revisione_prima"] or valori["revisione_dopo"] or valori["programma_origine"]:
+            SmoProgramma.objects.update_or_create(smo=self, ordine=0, defaults=valori)
+        else:
+            SmoProgramma.objects.filter(smo=self, ordine=0).delete()
+        self.__dict__.pop("elenco_programmi", None)
+
+    @cached_property
+    def elenco_programmi(self) -> list:
+        """Tutti i programmi della SMO, il primo per primo (usa il prefetch di ``programmi`` se c'è)."""
+        return sorted(self.programmi.all(), key=lambda p: p.ordine)
+
+    @property
+    def programmi_testo(self) -> str:
+        """«PRG-A R0 → R1 · PRG-B R2» per elenchi, export e ricerca AI."""
+        return " · ".join(p.testo for p in self.elenco_programmi) or self.programma
+
+
+class SmoProgramma(models.Model):
+    """Un programma modificato dalla SMO. Riga 0 = ``SchedaModifica.programma`` & c. (sincronizzata al salvataggio);
+    dalla 1 in poi gli altri programmi con la stessa modifica. Una revisione per riga, firme uniche della SMO."""
+
+    smo = models.ForeignKey(SchedaModifica, on_delete=models.CASCADE, related_name="programmi")
+    ordine = models.PositiveSmallIntegerField(default=0)
+    programma = models.CharField("Programma", max_length=120, blank=True, default="")
+    programma_origine = models.CharField("Programma di origine", max_length=120, blank=True, default="")
+    revisione_prima = models.CharField("Revisione prima", max_length=20, blank=True, default="")
+    revisione_dopo = models.CharField("Revisione dopo", max_length=20, blank=True, default="")
+
+    class Meta:
+        ordering = ("smo", "ordine")
+        verbose_name = "Programma della SMO"
+        verbose_name_plural = "Programmi della SMO"
+        constraints = [models.UniqueConstraint(fields=("smo", "ordine"), name="smo_programma_ordine_unico")]
+        indexes = [models.Index(fields=("programma",), name="smo_programma_nome_idx")]
+
+    def __str__(self) -> str:
+        return self.programma
+
+    @property
+    def testo(self) -> str:
+        rev = ""
+        if self.revisione_prima or self.revisione_dopo:
+            rev = f" {self.revisione_prima or '?'}" + (f" → {self.revisione_dopo}" if self.revisione_dopo else "")
+        return f"{self.programma}{rev}" + (f" (da {self.programma_origine})" if self.programma_origine else "")
 
 
 class SmoEvento(models.Model):

@@ -1011,6 +1011,11 @@ SMO_ARCHIVIO_CARTACEO_ROOT = env("SMO_ARCHIVIO_CARTACEO_ROOT", r"\\novisrv\Area 
 # Modello di visione (sul server Ollama interno OLLAMA_BASE_URL) che propone la trascrizione delle SMO
 # cartacee scritte a mano: le scansioni non escono dall'azienda. Vuoto = lettura con l'AI spenta.
 SMO_AI_MODELLO_VISIONE = env("SMO_AI_MODELLO_VISIONE", "qwen3-vl:8b-instruct")
+# Prova a confronto della lettura (n.45-47, comando ``confronto_lettura_smo``): al massimo 20 SMO già trascritte
+# lette anche da Claude Sonnet 5.5. Le scansioni ESCONO dall'azienda: spenta di default, si accende solo con l'ok
+# aziendale. La chiave sta solo nel .env del server, mai nel codice.
+SMO_CONFRONTO_AI_ATTIVO = env_bool("SMO_CONFRONTO_AI_ATTIVO", False)
+ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", "")
 # Radici UNC CONSENTITE per gli allegati "collegati" (modalità share = single source of
 # truth: il PDF resta sul master aziendale, il portale lo serve on-demand). La view di
 # download serve SOLO file dentro queste radici (allowlist + anti-traversal). Più radici
@@ -1080,7 +1085,12 @@ Q_CLUSTER = {
     # Audit S5: 2 worker con job Graph/SMTP/AI lunghi accodavano tutto il resto.
     "workers": max(1, int(env("Q_CLUSTER_WORKERS", "3") or 3)),
     "timeout": 120,
-    "retry": 180,
+    # «retry» vale per TUTTI i lavori: un lavoro preso da un worker e non ancora finito dopo tanti secondi viene
+    # ridato a un altro worker. Era 180: un lavoro più lungo (lettura AI delle SMO, 15 minuti) ripartiva due volte
+    # e la coda si fermava (n.48, 10/12/2026). 1000 s copre i lavori fino a ~16 minuti (SMO 900, SOC 600, …);
+    # quelli più lunghi (q_options timeout 3600-5700: brief AI notturno, manutenzione DB e server, video e-learning)
+    # oltre i 1000 s possono ancora essere ridati a un altro worker. Va tenuto maggiore della «timeout» qui sopra.
+    "retry": 1000,
     # Storico dei lavori riusciti per funzione (30 ciascuna). Con 250 in tutto, a ogni lavoro finito django-q
     # bloccava e rileggeva tutti i 250 risultati (111.881 volte in 7 giorni, misura prod 10/12/2026) e i lavori
     # frequenti cancellavano lo storico di quelli giornalieri. Ora blocca solo le righe della stessa funzione.

@@ -353,3 +353,17 @@ body.theme-dark .smo-scelte > div[id] label { color:var(--text); }
   .tk2.smo .smo-check, .tk2.smo .smo-scelte > div[id] label { min-height:36px; }
   .tk2.smo .ts-dropdown .option { padding-top:10px; padding-bottom:10px; font-size:15px; }
 }
+
+/* Più programmi per una SMO (n.50): «Altri programmi» nel modulo e revisioni all'esecuzione */
+.smo-altri-prog { display:grid; gap:8px; }
+.smo-altri-prog > [data-smo-aggiungi] { justify-self:start; }
+.smo-altri-t { font-size:13px; font-weight:700; color:#0f172a; display:flex; flex-wrap:wrap; gap:4px 10px; align-items:baseline; }
+.smo-prog-tab { width:100%; border-collapse:collapse; font-size:13px; }
+.smo-prog-tab th { text-align:left; font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:.04em; padding:4px 6px; }
+.smo-prog-tab td { padding:4px 6px; border-top:1px solid #e2e8f0; vertical-align:middle; }
+.smo-prog-tab .tk2-in { padding:7px 9px; }
+.smo-togli { border:0; background:none; color:#b91c1c; font-size:18px; line-height:1; cursor:pointer; padding:4px 8px; }
+body.theme-dark .smo-altri-t { color:var(--text); }
+body.theme-dark .smo-prog-tab td { border-color:var(--border); }
+@media (max-width:640px) { .smo-prog-tab thead { display:none; } .smo-prog-tab tr { display:grid; grid-template-columns:1fr 1fr auto; gap:4px; padding:6px 0; border-top:1px solid #e2e8f0; } .smo-prog-tab td { border:0; padding:0; } .smo-prog-tab td:first-child { grid-column:1/-1; } }
+.smo-prog-tab td:first-child b { white-space:nowrap; }

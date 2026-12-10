@@ -268,7 +268,7 @@
         <td><a class="prod-op" href="{% url 'smo:dettaglio' s.pk %}">{{ s.numero }}</a></td>
         <td><span class="prod-stato">{{ s.get_stato_display }}</span></td>
         <td>{{ s.tipologie|join:", " }}</td>
-        <td>{{ s.programma|default:"—" }}{% if s.revisione_dopo %} <span class="prod-sub" style="display:inline">→ {{ s.revisione_dopo }}</span>{% endif %}</td>
+        <td>{% with progs=s.elenco_programmi %}{% if progs|length > 1 %}{% for p in progs %}<div>{{ p.programma }}{% if p.revisione_dopo %} <span class="prod-sub" style="display:inline">→ {{ p.revisione_dopo }}</span>{% endif %}</div>{% endfor %}{% else %}{{ s.programma|default:"—" }}{% if s.revisione_dopo %} <span class="prod-sub" style="display:inline">→ {{ s.revisione_dopo }}</span>{% endif %}{% endif %}{% endwith %}</td>
         <td>{{ s.descrizione|truncatechars:80 }}</td>
         <td>{{ s.nome_esecutore|default:"—" }}</td>
         <td>{{ s.creata_il|date:"d/m/Y" }}</td>

@@ -55,7 +55,7 @@
         <dl class="smo-campi">
           <dt>Motivazione</dt><dd>{{ smo.motivazione }}</dd>
           {% if smo.mod_attrezzatura %}<dt>Attrezzatura / utensili</dt><dd>{% if smo.attrezzatura_id %}<b>{{ smo.attrezzatura.codice }}</b> {{ smo.attrezzatura.descrizione }}{% if smo.utensili %} · {% endif %}{% endif %}{{ smo.utensili }}</dd>{% endif %}
-          {% if smo.mod_programma or smo.programma %}<dt>Programma</dt><dd><b>{{ smo.programma|default:"—" }}</b>{% if smo.revisione_prima or smo.revisione_dopo %} · rev. {{ smo.revisione_prima|default:"?" }} → {{ smo.revisione_dopo|default:"da definire" }}{% endif %}{% if smo.programma_origine %}<br>Nasce dal programma {{ smo.programma_origine }} (MT CN 02 §6.1.5){% endif %}</dd>{% endif %}
+          {% if smo.mod_programma or smo.programma %}{% with progs=smo.elenco_programmi %}<dt>{% if progs|length > 1 %}Programmi ({{ progs|length }}){% else %}Programma{% endif %}</dt><dd>{% if progs|length > 1 %}{% for p in progs %}<div><b>{{ p.programma }}</b>{% if p.revisione_prima or p.revisione_dopo %} · rev. {{ p.revisione_prima|default:"?" }} → {{ p.revisione_dopo|default:"da definire" }}{% endif %}{% if p.programma_origine %} · nasce da {{ p.programma_origine }}{% endif %}</div>{% endfor %}{% else %}<b>{{ smo.programma|default:"—" }}</b>{% if smo.revisione_prima or smo.revisione_dopo %} · rev. {{ smo.revisione_prima|default:"?" }} → {{ smo.revisione_dopo|default:"da definire" }}{% endif %}{% if smo.programma_origine %}<br>Nasce dal programma {{ smo.programma_origine }} (MT CN 02 §6.1.5){% endif %}{% endif %}</dd>{% endwith %}{% endif %}
           {% if smo.mod_ciclo %}<dt>Ciclo – n° fasi</dt><dd>{{ smo.ciclo_fasi }}</dd>{% endif %}
           <dt>Descrizione</dt><dd>{{ smo.descrizione }}</dd>
           <dt>Metodo di controllo</dt><dd>{{ smo.metodo_controllo|default:"—" }}</dd>
@@ -128,7 +128,16 @@
           <h2 class="tk2-box-t">Tocca a te: esecuzione</h2>
           <form method="post" action="{% url 'smo:azione' smo.pk %}">{% csrf_token %}<input type="hidden" name="tipo" value="esegui">
             <div><label class="tk2-lab" for="smo-esito">Cosa è stato fatto *</label><textarea class="tk2-in" id="smo-esito" name="esito" rows="4" required placeholder="es. programma aggiornato: corretto percorso T12, nuovo offset; scheda utensili aggiornata"></textarea></div>
-            {% if smo.mod_programma %}<div><label class="tk2-lab" for="smo-rev">Nuova revisione del programma *</label><input class="tk2-in" id="smo-rev" type="text" name="revisione_dopo" maxlength="20" required placeholder="es. R1" value="{{ smo.revisione_dopo }}"></div>{% endif %}
+            {% if smo.mod_programma %}{% with progs=smo.elenco_programmi %}
+            {% if progs|length > 1 %}
+            <div><span class="tk2-lab">Nuova revisione di ogni programma *</span>
+              <table class="smo-prog-tab" data-fm-table-skip="1"><thead><tr><th>Programma</th><th>Rev. prima</th><th>Nuova rev.</th></tr></thead><tbody>
+              {% for p in progs %}<tr><td><b>{{ p.programma }}</b></td><td>{{ p.revisione_prima|default:"—" }}</td>
+                <td><input class="tk2-in" type="text" name="{% if p.ordine == 0 %}revisione_dopo{% else %}revisione_dopo_{{ p.pk }}{% endif %}" maxlength="20" required placeholder="es. R1" value="{{ p.revisione_dopo }}" aria-label="Nuova revisione di {{ p.programma }}"></td></tr>{% endfor %}
+              </tbody></table></div>
+            {% else %}
+            <div><label class="tk2-lab" for="smo-rev">Nuova revisione del programma *</label><input class="tk2-in" id="smo-rev" type="text" name="revisione_dopo" maxlength="20" required placeholder="es. R1" value="{{ smo.revisione_dopo }}"></div>
+            {% endif %}{% endwith %}{% endif %}
             {% include "smo/_firma.html" with casella="Esecutore" id="es" %}
             <button class="tk2-btn tk2-btn-ok" type="submit"{% if not opzioni_firma %} disabled{% endif %}>✓ Firma: eseguita</button>
             <p class="tk2-note">Passa al controllo qualità (CQU), che riceve l'avviso.</p>
