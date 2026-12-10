@@ -92,3 +92,44 @@ class PuliziaTests(SimpleTestCase):
     def test_passata_finale(self):
         esito = mp.passata_finale({"a": ["scrivi a x.y@example.com da 10.0.0.12"], "b": 3})
         self.assertEqual(esito, {"a": ["scrivi a <mail> da <ip>"], "b": 3})
+
+
+class LetturaDegliErroriTests(SimpleTestCase):
+    """Misura del 10/12/2026: 994 «errori» erano quasi tutti giri di controlli in avviso, e il flusso
+    in errore usciva «senza traccia» perché la traccia sta sulla riga dell'azione."""
+
+    def test_controlli_di_salute_separati_dagli_errori(self):
+        gruppi = [
+            {"pagina": "check:backup_db_maintenance", "volte": 336, "classe": "healthcheck"},
+            {"pagina": "GET assets:asset_qr_image", "volte": 6, "classe": "HTTP500Response"},
+            {"pagina": "check:ai_rag_quality", "volte": 6, "classe": "healthcheck"},
+        ]
+        errori, controlli = mp.separa_controlli(gruppi)
+        self.assertEqual([g["pagina"] for g in errori], ["GET assets:asset_qr_image"])
+        self.assertEqual([g["pagina"] for g in controlli], ["check:backup_db_maintenance", "check:ai_rag_quality"])
+
+    def test_causa_del_flusso_letta_dalle_azioni(self):
+        traccia_azione = (
+            'Traceback (most recent call last):\n'
+            '  File "C:\\PortaleNovicrom\\django_app\\automazioni\\services.py", line 10, in execute_action\n'
+            "TimeoutError: timed out scrivendo a mario.rossi@example.com\n"
+        )
+        giri = [
+            {"flusso": "flusso-a", "sorgente": "assenze", "giro": 1, "traccia": None},
+            {"flusso": "flusso-a", "sorgente": "assenze", "giro": 2, "traccia": ""},
+            {"flusso": "flusso-b", "sorgente": "tickets", "giro": 3,
+             "traccia": 'Traceback\n  File "C:\\x\\django_app\\automazioni\\services.py", line 99, in run_rule\nKeyError: 1\n'},
+            {"flusso": "flusso-c", "sorgente": "tickets", "giro": 4, "traccia": None},
+        ]
+        azioni = [
+            {"giro": 1, "azione": "send_email", "traccia": traccia_azione},
+            {"giro": 2, "azione": "update_record", "traccia": None},
+        ]
+        cause = mp.cause_dei_flussi(giri, azioni)
+        self.assertEqual(dict(cause["flusso-a"]), {
+            "azione send_email: TimeoutError @ automazioni/services.py:10 execute_action": 1,
+            "azione update_record: in errore senza eccezione @ ?": 1,
+        })
+        self.assertEqual(dict(cause["flusso-b"]), {"KeyError @ automazioni/services.py:99 run_rule": 1})
+        self.assertEqual(dict(cause["flusso-c"]), {"errore senza traccia @ ?": 1})
+        self.assertNotIn("rossi", str(dict(cause)).lower())

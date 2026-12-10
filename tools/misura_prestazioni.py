@@ -133,6 +133,37 @@ def punto_del_codice(traccia: str | None) -> dict:
     return {"classe": classe[:120], "codice": " <- ".join(reversed(frame[-3:]))[:300]}
 
 
+def separa_controlli(gruppi: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Divide i gruppi di occorrenze in (errori veri, controlli di salute in avviso)."""
+    controlli = [g for g in gruppi if str(g.get("pagina") or "").strip().startswith("check:")]
+    return [g for g in gruppi if g not in controlli], controlli
+
+
+def cause_dei_flussi(giri, azioni) -> dict:
+    """Per ogni flusso, le cause dei giri in errore: {flusso: Counter(causa)}.
+
+    Un giro va in errore in due modi: eccezione del motore (traccia sul giro) oppure una o più azioni in errore
+    (il giro dice solo «N action in errore» e la traccia sta sulla riga dell'azione). Senza guardare le azioni
+    il secondo caso usciva come «errore senza traccia». Mai i messaggi: solo classe, punto del codice, tipo di azione.
+    """
+    per_giro = defaultdict(list)
+    for a in azioni or []:
+        per_giro[a.get("giro")].append(a)
+    cause = defaultdict(Counter)
+    for r in giri or []:
+        nome = str(r.get("flusso") or r.get("sorgente") or "?")[:120]
+        punto = punto_del_codice(r.get("traccia"))
+        del_giro = per_giro.get(r.get("giro")) or []
+        if punto["classe"] or punto["codice"] or not del_giro:
+            cause[nome][f"{punto['classe'] or 'errore senza traccia'} @ {punto['codice'] or '?'}"] += 1
+            continue
+        for a in del_giro:
+            p = punto_del_codice(a.get("traccia"))
+            tipo = re.sub(r"[^A-Za-z0-9_]", "", str(a.get("azione") or "?"))[:40]
+            cause[nome][f"azione {tipo}: {p['classe'] or 'in errore senza eccezione'} @ {p['codice'] or '?'}"] += 1
+    return cause
+
+
 def passata_finale(valore):
     """Ultima rete: sostituisce qualunque cosa somigli a una mail o a un indirizzo IP."""
     if isinstance(valore, str):
@@ -645,13 +676,20 @@ def _db_portale(out: Risultato, db: Db, giorni: int) -> None:
                                            "stato": r["stato"], "volte": 0, "ultima": r["quando"], "prima": r["quando"]})
             g["volte"] += 1
             g["prima"] = min(g["prima"], r["quando"])
-        elenco = sorted(gruppi.values(), key=lambda g: -g["volte"])
-        out.riga(f"    {len(righe)} errori in {len(elenco)} gruppi. I primi 25:")
+        tutti = sorted(gruppi.values(), key=lambda g: -g["volte"])
+        # I controlli periodici (backup, integrità, qualità RAG…) scrivono una riga a ogni giro in cui restano in
+        # avviso: 336 righe in 7 giorni sono un avviso aperto da 7 giorni (un giro ogni 30 minuti), non 336 errori.
+        elenco, controlli = separa_controlli(tutti)
+        out.riga(f"    {sum(g['volte'] for g in elenco)} errori in {len(elenco)} gruppi. I primi 25:")
         for g in elenco[:25]:
             out.riga(f"    {g['volte']:>5}x {g['origine']:10} {g['pagina'][:60]:60} {g['classe']}")
             if g["codice"]:
                 out.riga(f"           {g['codice']}")
         out.salva("errori_web", elenco[:200])
+        out.riga(f"- controlli di salute rimasti in avviso o in errore ({len(controlli)}; un giro = una rilevazione, non un errore del codice)")
+        for g in controlli[:25]:
+            out.riga(f"    {g['pagina'][6:60]:44} {g['volte']:>5} giri, dal {str(g['prima'])[:16]} al {str(g['ultima'])[:16]}")
+        out.salva("controlli_in_avviso", controlli[:200])
 
     righe = _sezione(out, db, "accessi_negati_e_non_trovati", f"""
         SELECT TOP (40) o.exception_class AS classe, o.route_name AS rotta, COUNT(*) AS volte
@@ -753,15 +791,21 @@ def _db_lavori(out: Risultato, db: Db, giorni: int) -> None:
         for f in in_errore[:25]:
             out.riga(f"    {f['esiti']['error']:>5} errori su {sum(f['esiti'].values()):>6}  {f['flusso']}")
         tracce = _sezione(out, db, "automazioni_errori", f"""
-            SELECT TOP (500) r.code AS flusso, l.source_code AS sorgente, l.error_trace AS traccia
+            SELECT TOP (500) r.code AS flusso, l.source_code AS sorgente, l.id AS giro, l.error_trace AS traccia
             FROM automazioni_automationrunlog l LEFT JOIN automazioni_automationrule r ON r.id = l.rule_id
             WHERE l.status = 'error' AND l.is_test = 0 AND l.started_at >= DATEADD(day, -{int(giorni)}, SYSUTCDATETIME())
             ORDER BY l.started_at DESC
         """)
-        cause = defaultdict(Counter)
-        for r in tracce or []:
-            punto = punto_del_codice(r["traccia"])
-            cause[str(r["flusso"] or r["sorgente"] or "?")[:120]][f"{punto['classe'] or 'errore senza traccia'} @ {punto['codice'] or '?'}"] += 1
+        # Un giro con azioni in errore non ha traccia propria: sta sulla riga dell'azione.
+        azioni = _sezione(out, db, "automazioni_errori_azioni", f"""
+            SELECT TOP (1500) l.id AS giro, a.action_type AS azione, al.error_trace AS traccia
+            FROM automazioni_automationrunlog l
+            JOIN automazioni_automationactionlog al ON al.run_log_id = l.id AND al.status = 'error'
+            LEFT JOIN automazioni_automationaction a ON a.id = al.action_id
+            WHERE l.status = 'error' AND l.is_test = 0 AND l.started_at >= DATEADD(day, -{int(giorni)}, SYSUTCDATETIME())
+            ORDER BY l.started_at DESC
+        """)
+        cause = cause_dei_flussi(tracce, azioni)
         for f in in_errore:
             f["cause"] = [{"causa": c, "volte": n} for c, n in cause.get(f["flusso"], Counter()).most_common(3)]
             for c in f["cause"][:1]:

@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Misura di produzione: controlli in avviso separati dagli errori, causa dei flussi letta dalle azioni
+
+- **Perché** (misura del 10/12/2026): su 994 «errori» 987 erano giri di controlli di salute rimasti in avviso (un controllo in avviso scrive una riga ogni 30 minuti: 336 righe = 7 giorni), e il flusso `assenze-approvazione-unificata` usciva «errore senza traccia» perché quando sbaglia un'azione la traccia sta sulla riga dell'azione (`automazioni_automationactionlog`), non sul giro.
+- `tools/misura_prestazioni.py`: `separa_controlli` (sezione nuova «controlli di salute rimasti in avviso o in errore», con giri e periodo; chiave `controlli_in_avviso` nel JSON; «errori» conta solo 500 ed eccezioni) e `cause_dei_flussi` (classe e punto del codice dell'azione, tipo di azione; mai i messaggi). Sempre sola lettura.
+- Test in `django_app/core/test_misura_prestazioni_script.py`.
+
 ### Monitoring: gli errori 500 delle pagine arrivano in centrale con la traccia
 
 - **Perché** (misura di produzione del 10/12/2026): i 500 di `assets:asset_qr_image` e `report_conformita:index` comparivano come `HTTP500Response` senza punto del codice. Django trasforma l'eccezione di una view in risposta prima che torni al middleware, quindi il ramo che salvava la traccia non veniva mai eseguito.
