@@ -120,6 +120,14 @@ def _sessione_visibile(request, pk: int):
     return a, s
 
 
+def _edizione_completata(riga) -> bool:
+    """La persona ha completato l'edizione della riga (un'edizione appena creata o pianificata non basta)."""
+    from .models import TrainingEnrollment
+
+    return TrainingEnrollment.objects.filter(sessione_id=riga.edizione_id, legacy_anagrafica_id=riga.legacy_anagrafica_id,
+                                             stato="COMPLETATO").exclude(idoneo=False).exists()
+
+
 @login_required
 def dettaglio(request, pk: int):
     a, s = _sessione_visibile(request, pk)
@@ -140,7 +148,8 @@ def dettaglio(request, pk: int):
                       "motivo_non_valuta": svc.motivo_non_valuta(a, riga),
                       "corso_richiesto": corso, "requisito": requisiti.get(riga.pk),
                       "iscrizione": proposta,
-                      "pronta": bool(riga.edizione_id and not riga.fatta and riga.pk not in requisiti)})
+                      "pronta": bool(riga.edizione_id and not riga.fatta and riga.pk not in requisiti
+                                     and _edizione_completata(riga))})
     return render(request, "anagrafica/pages/sessione_dettaglio.html", {
         "s": s, "r": s.richiesta, "persona": persona["persona"], "tocca_a": persona["tocca_a"],
         "passi": svc.passi(s), "righe": righe, "in_attesa": persona["in_attesa"], "in_ritardo": persona["in_ritardo"],
