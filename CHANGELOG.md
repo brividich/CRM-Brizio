@@ -26,6 +26,24 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - **Controllo `backup_audit_growth`** (`core/db_diagnostics.py`, `audit_growth`): le righe d'audit per mese si contano con un conteggio per mese sull'indice della data (`_audit_righe_per_mese`), non più con un `GROUP BY` sul mese calcolato riga per riga (1,1 s e 4,7 s di CPU a controllo, circa 17 volte al giorno, su 2,8 milioni di righe). Stessi numeri, ora locale compresa. Test in `core/test_db_diagnostics.py`.
 - **Binding rotta → permesso in memoria di processo** (`config/settings/base.py`, `core/acl_v2.py`): `ACL_BINDINGS_CACHE_SECONDS` da 60 a 600. A ogni pagina si rilegge comunque l'impronta dei binding e dei permessi (numero, ultimo id, ultimo salvataggio, somma delle priorità): ogni modifica fatta dal portale o dai comandi fa rileggere la lista subito. I secondi sono solo la rete di sicurezza per le modifiche che l'impronta non vede (SQL a mano). Con 60 secondi e 6 processi web (meno di una pagina al minuto per processo) la lista da 1.700 righe risultava quasi sempre scaduta e si rileggeva lo stesso a ogni pagina (circa 140 ms). Test `core/test_acl_memo.py` (`test_modifiche_in_blocco_viste_dall_impronta`).
 
+
+### Automazioni: la pulizia notturna dei log dei flussi ha il suo tempo massimo
+
+- `django_app/automazioni/schedules.py`, lavoro `cleanup_run_logs` (00:25): tempo massimo dedicato di 30 minuti (`q_options.timeout` 1800) al posto dei 120 secondi del cluster. Con la conservazione a 30 giorni dei giri riusciti (in produzione dalla 1.32.0) il primo giro trova un arretrato grande (tabella a 541.000 righe e 606 MB il 10/12) e cancella a lotti di 2.000 con le azioni collegate: a 120 secondi rischia di essere interrotto e segnato fallito (stima dal codice, il primo giro con la regola nuova è la notte dell'11/12). Ogni lotto è già salvato, quindi un'interruzione non perde nulla.
+- Test in `django_app/automazioni/tests_retention_flussi.py`. Nessuna migrazione; al deploy basta la registrazione degli schedule già prevista.
+
+### Misura di produzione: controlli in avviso separati dagli errori, causa dei flussi letta dalle azioni
+
+- **Perché** (misura del 10/12/2026): su 994 «errori» 987 erano giri di controlli di salute rimasti in avviso (un controllo in avviso scrive una riga ogni 30 minuti: 336 righe = 7 giorni), e il flusso `assenze-approvazione-unificata` usciva «errore senza traccia» perché quando sbaglia un'azione la traccia sta sulla riga dell'azione (`automazioni_automationactionlog`), non sul giro.
+- `tools/misura_prestazioni.py`: `separa_controlli` (sezione nuova «controlli di salute rimasti in avviso o in errore», con giri e periodo; chiave `controlli_in_avviso` nel JSON; «errori» conta solo 500 ed eccezioni) e `cause_dei_flussi` (classe e punto del codice dell'azione, tipo di azione; mai i messaggi). Sempre sola lettura.
+- Test in `django_app/core/test_misura_prestazioni_script.py`.
+
+### Monitoring: gli errori 500 delle pagine arrivano in centrale con la traccia
+
+- **Perché** (misura di produzione del 10/12/2026): i 500 di `assets:asset_qr_image` e `report_conformita:index` comparivano come `HTTP500Response` senza punto del codice. Django trasforma l'eccezione di una view in risposta prima che torni al middleware, quindi il ramo che salvava la traccia non veniva mai eseguito.
+- `django_app/monitoring/middleware.py`: `IssueCaptureMiddleware.process_exception` registra classe, messaggio e traccia; la riga `HTTP500Response` non viene più scritta per la stessa richiesta e resta per le pagine che rispondono 500 senza eccezione. Gravità invariata (alta): nessuna mail in più. `Http404`, `PermissionDenied`, `SuspiciousOperation`, `BadRequest` esclusi.
+- Test `django_app/monitoring/test_middleware_eccezioni.py` (6 casi; senza la correzione il primo fallisce con `'HTTP500Response' != 'RuntimeError'`). Guide: `django_app/core/guide_moduli/contenuti/amministrazione.py`, `docs/moduli/monitoring.md`. Nessuna migrazione.
+
 ### Assistente AI: istruzioni comuni riviste e misura delle risposte su dati, documenti e domande senza dati
 
 - Misura sul modello vero (`qwen2.5:14b-instruct`, 10/12/2026, 44 casi sintetici): risposte corrette da 29 a 39. Guide 15 → 18 su 20, dati dei moduli 7 → 7 su 10 (8 su 10 nel giro successivo), documenti SGI 5 → 8 su 8, domande senza dati 2 → 6 su 6; risposte con frasi di circostanza da 9 a 0 sui 24 casi nuovi. Una esecuzione per colonna.
