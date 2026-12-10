@@ -170,9 +170,15 @@ GUIDA = {
                     "python django_app\\manage.py sorveglianza_guardia — avvisa se i giri si fermano anche quando il qcluster è spento.",
                     "In «Asset critici» → «Impostazioni»: destinatari, giri prima dell'avviso, ripetizione, ticket automatico, "
                     "tipi proposti, nuovi asset in automatico, rapporto mensile, secondo livello e minuti dell'escalation, flusso "
-                    "Teams (da Automazioni), fotogrammi, prova mensile; poi «Prova l'allarme».",
+                    "Teams (da Automazioni), Telegram (spento di default; token e chat nel .env: TELEGRAM_BOT_TOKEN, "
+                    "TELEGRAM_CHAT_ID; «Prova invio»), fotogrammi, prova mensile; poi «Prova l'allarme».",
+                    "Switch per SOC › Rete e VPN: «+ Aggiungi uno switch» (In rete adesso) o «Usa per la rete» nella scheda di un "
+                    "apparato del Monitor SNMP: dati, «Prova la lettura» con OK/NO per ogni tabella, poi «Salva lo switch».",
                     "Per l'immagine delle telecamere: in «Modifica» l'indirizzo del fotogramma JPEG (dal manuale della telecamera) con "
-                    "un utente di sola visione; il server del portale deve raggiungere la telecamera in HTTP.",
+                    "un utente di sola visione; il server del portale deve raggiungere la telecamera in HTTP. «Fotogramma» sulla riga "
+                    "lo mostra a richiesta (non si salva) e registra chi guarda e quando (registro nella pagina e storico).",
+                    "Switch e porta si compilano da soli quando due letture di fila della tabella MAC vedono l'asset sulla stessa porta "
+                    "d'accesso (riga «compilati da soli» nello storico, autore «portale (automatico)»); chi li ha già non si tocca.",
                     "Monitor in reception: apri «Semaforo» › «Modalità monitor», poi «Schermo intero» e «Attiva il suono». In "
                     "Impostazioni › «Frase per chi guarda il Semaforo» scrivi cosa deve fare chi vede un rosso (chi chiamare, a che numero).",
                     "Reception e sicurezza: assegna il permesso «Contatori - Semaforo asset critici» (voce di menu «Semaforo asset "

@@ -77,22 +77,26 @@ def _macchina(q: str) -> list[dict]:
 
 
 def _programma(q: str, pn: str) -> list[dict]:
-    qs = SMO.objects.exclude(programma="")
+    # Ogni programma di ogni SMO (anche gli «altri programmi», n.50): la riga 0 di SmoProgramma è il principale.
+    from .models import SmoProgramma
+
+    qs = SmoProgramma.objects.exclude(programma="").select_related("smo")
     if pn:
-        qs = qs.filter(pn__iexact=pn)
+        qs = qs.filter(smo__pn__iexact=pn)
     if q:
         qs = qs.filter(programma__icontains=q)
     elif not pn:
         return []
     voci, visti = [], set()
-    for s in qs.order_by("-creata_il").only("programma", "revisione_prima", "revisione_dopo", "stato", "pn", "numero")[:200]:
-        chiave = s.programma.upper()
+    for p in qs.order_by("-smo__creata_il", "ordine").only(
+            "programma", "revisione_prima", "revisione_dopo", "smo__stato", "smo__pn", "smo__numero", "smo__creata_il")[:200]:
+        chiave = p.programma.upper()
         if chiave in visti:
             continue
         visti.add(chiave)
-        fatta = s.stato in (SMO.Stato.DA_VERIFICARE, SMO.Stato.CHIUSA) and s.revisione_dopo
-        rev = s.revisione_dopo if fatta else s.revisione_prima
-        voci.append(_voce(s.programma, f"rev. {rev} · ultima SMO {s.numero}" if rev else f"ultima SMO {s.numero}",
+        fatta = p.smo.stato in (SMO.Stato.DA_VERIFICARE, SMO.Stato.CHIUSA) and p.revisione_dopo
+        rev = p.revisione_dopo if fatta else p.revisione_prima
+        voci.append(_voce(p.programma, f"rev. {rev} · ultima SMO {p.smo.numero}" if rev else f"ultima SMO {p.smo.numero}",
                           revisione=rev or ""))
         if len(voci) >= MAX:
             break

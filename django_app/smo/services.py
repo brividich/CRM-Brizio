@@ -248,7 +248,11 @@ def prendi(smo: SMO, user, *, request=None) -> None:
     _audit(request, "smo_presa", smo)
 
 
-def esegui(smo: SMO, user, *, esito: str, revisione_dopo: str = "", request=None) -> None:
+def esegui(smo: SMO, user, *, esito: str, revisione_dopo: str = "", request=None, revisioni=None) -> None:
+    """``revisione_dopo`` = nuova revisione del primo programma; ``revisioni`` = {pk SmoProgramma: revisione} degli
+    altri programmi della SMO (n.50): con la modifica al programma ogni programma vuole la sua."""
+    from .programmi import altri as altri_programmi
+
     if smo.stato != S.DA_ESEGUIRE:
         raise ErroreFlusso("Si esegue solo una SMO da eseguire.")
     esito = (esito or "").strip()
@@ -257,6 +261,14 @@ def esegui(smo: SMO, user, *, esito: str, revisione_dopo: str = "", request=None
     revisione_dopo = (revisione_dopo or "").strip()
     if smo.mod_programma and not revisione_dopo:
         raise ErroreFlusso("Modifica al programma: indica la nuova revisione (MTSI CN 08 §5.7).")
+    altri = altri_programmi(smo) if smo.mod_programma else []
+    revisioni = {int(k): (v or "").strip()[:20] for k, v in (revisioni or {}).items()}
+    mancano = [p.programma for p in altri if not revisioni.get(p.pk)]
+    if mancano:
+        raise ErroreFlusso(f"Modifica al programma: indica la nuova revisione anche di {', '.join(mancano)}.")
+    for p in altri:
+        p.revisione_dopo = revisioni[p.pk]
+        p.save(update_fields=["revisione_dopo"])
     smo.esito_esecuzione = esito
     smo.revisione_dopo = revisione_dopo[:20]
     smo.eseguita_da = user

@@ -309,9 +309,20 @@ Lo **Stato** dice, in ordine di gravità: **Stesso MAC su due porte**, **VLAN sb
 
 In **Dove deve stare ogni tipo** chi configura il SOC scrive, accanto a ogni tipo di dispositivo, il **numero della VLAN in cui deve stare** (casella «n. VLAN»; più numeri separati da virgola; vuoto = quel tipo non si controlla): per esempio Telecamera → `24`. Chi di quel tipo è collegato in un'altra VLAN diventa «fuori posto». Sotto ci sono i **nomi delle VLAN** (una riga per VLAN, `24 = TVCC`): il nome compare nelle schede delle VLAN, nella Vista tecnica e nell'armadio di rete. Sopra le caselle c'è l'elenco **VLAN viste adesso sugli switch** con i loro colori. Senza regole la pagina non giudica. Un dispositivo fuori posto diventa l'evento SOC **Dispositivo nella VLAN sbagliata** alla lettura degli switch, uno per dispositivo e VLAN e al massimo 10 per lettura.
 
+**Proposte dalla rete di adesso** (solo per chi configura il SOC, sopra le caselle): il portale guarda chi è collegato adesso e propone le regole che mancano. Un tipo si propone in una VLAN se almeno il 60% dei suoi dispositivi (e almeno 2) è già lì, per esempio «Telecamera → VLAN 24: 6 su 7 già lì · 1 resterebbe fuori posto». Propone anche i nomi delle VLAN scritti sugli switch (letti a ogni giro della tabella MAC). Sono già spuntate le regole dei tipi sempre accesi (macchine, telecamere, stampanti…) e i nomi veri; PC, telefoni e nomi messi dallo switch («VLAN0013») restano da spuntare a mano. **Applica le spuntate** le salva subito e le trovi nelle caselle, dove puoi correggerle; ogni applicazione resta nell'audit.
+
 **Il nome non compare?** Dopo «Salva» il portale avvisa se una VLAN scritta (nel nome o nelle regole) non ha nessun dispositivo nell'ultima lettura degli switch: di solito il numero è sbagliato oppure lo switch di quella VLAN non viene letto (vedi «Dati parziali» in cima alla pagina). Il numero della VLAN arriva dagli switch: se uno switch numera internamente le tabelle MAC in modo diverso dal numero della VLAN, il portale lo traduce leggendo anche la tabella delle VLAN dello switch (Q-BRIDGE-MIB).
 
 Il portale **vede e segnala, non blocca**: per spostare o isolare un dispositivo in automatico serve un NAC con 802.1X/RADIUS sugli switch.
+
+## Avvisi
+
+**Dispositivi › Rete e VPN › Avvisi** raccoglie in una lista gli alert del SOC nati dalla lettura degli switch (stesso MAC su due porte, VLAN sbagliata, asset critico spostato, dismesso di nuovo in rete, porta o VLAN diversa da quella dichiarata, sparito in orario) e dalla sorveglianza degli asset critici (non raggiungibile, di nuovo raggiungibile, prova).
+
+- In alto i numeri degli avvisi aperti: **Aperti**, **Gravità alta** (critica o alta), **Rete**, **Asset critici**. Il clic filtra la lista.
+- All'apertura si vedono solo quelli da gestire; **Stato**, **Fonte**, gravità e data come nella Coda alert.
+- Si selezionano più righe e si agisce su tutte insieme con le azioni della Coda alert: **Prendi in carico**, **Apri un ticket con i selezionati**, **Aggiungi a un ticket aperto**, **Chiudi**, **Segna falso positivo**, **Rimanda fino al…**.
+- Gli stessi alert sono nella **Coda alert** con **Ambito › Asset e rete**: stessa fonte e stesso conteggio.
 
 ## Spostamenti
 

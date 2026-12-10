@@ -1092,6 +1092,7 @@ class EventoSorveglianza(models.Model):
         ESCALATION = "ESCALATION", "Secondo livello"
         SOLLECITO = "SOLLECITO", "Prova non confermata"
         VERIFICA = "VERIFICA", "Verifiche sul posto"
+        FOTOGRAMMA = "FOTOGRAMMA", "Fotogramma guardato"
 
     sorveglianza = models.ForeignKey(SorveglianzaAsset, on_delete=models.CASCADE, null=True, blank=True, related_name="eventi")
     tipo = models.CharField(max_length=14, choices=Tipo.choices, db_index=True)
@@ -1133,6 +1134,7 @@ class ImpostazioniSorveglianza(models.Model):
     escalation_destinatari = models.TextField(blank=True, default="", help_text="Email del secondo livello, separate da virgola. Vuoto = nessuna escalation.")
     teams_endpoint = models.ForeignKey("automazioni.AutomationDeliveryEndpoint", on_delete=models.SET_NULL, null=True, blank=True,
                                        related_name="+", help_text="Flusso Teams (Automazioni) per i messaggi di caduta ed escalation.")
+    telegram_attivo = models.BooleanField(default=False, help_text="Avvisi anche su Telegram (token e chat dal .env: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID). Solo codici e stati, mai IP o nomi.")
     prova_mensile = models.BooleanField(default=True, help_text="Il primo giorno feriale del mese, dalle 9, prova dell'allarme automatica con conferma.")
     prova_sollecito_ore = models.PositiveSmallIntegerField(default=24, help_text="Prova non confermata dopo tante ore = sollecito.")
     istruzioni_semaforo = models.CharField(

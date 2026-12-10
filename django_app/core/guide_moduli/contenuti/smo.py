@@ -11,7 +11,7 @@ GUIDA = {
     "parole": "smo mod003 mod.003 scheda modifica lavorazione modifica programma cam specialist attrezzatura utensili ciclo "
               "fasi revisione programma cqu verifica da gestire esecutore redattore archivio cartaceo scansioni smo cartacee "
               "disegni trascrivi trascrizione scrittura a mano ai visione proposta chi ha fatto firmata da firme capocommessa "
-              "nome persona",
+              "nome persona più programmi altri programmi aggiungi programma allegato pagina 2",
     "url": "smo:da_gestire",
     "prefissi": ("/smo/",),
     "dettaglio": [
@@ -20,6 +20,16 @@ GUIDA = {
     "uso": [s for s in _SEZIONI if s["id"] != "admin"],
     "admin": [s for s in _SEZIONI if s["id"] == "admin"],
     "problemi": [
+        {
+            "sintomo": "Non riesco a firmare l'esecuzione di una SMO con più programmi",
+            "perche": "con la modifica al programma ogni programma della SMO vuole la sua nuova revisione: se una riga della "
+                      "tabella «Nuova revisione di ogni programma» è vuota la firma non passa.",
+            "fare": [
+                "Scrivi la nuova revisione in ogni riga (anche se è uguale per tutti) e firma di nuovo.",
+                "Un programma in più per errore: il redattore lo toglie con «Modifica» (× sulla riga) finché la SMO non è "
+                "eseguita.",
+            ],
+        },
         {
             "sintomo": "Cerco chi ha fatto una SMO trascritta e non trovo il suo nome tra le persone",
             "perche": "il nome resta come scritto sulla scheda e si collega alla persona del portale solo se è nome e "

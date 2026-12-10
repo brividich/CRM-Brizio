@@ -9,6 +9,7 @@ from datetime import datetime
 
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -19,6 +20,12 @@ from .models import ControlloSNMP, DispositivoSNMP, EventoSorveglianza, Sorvegli
 from .permessi import puo_gestire, richiede_gestione
 
 CATEGORIE_SWITCH = (DispositivoSNMP.Categoria.RETE, DispositivoSNMP.Categoria.FIREWALL)
+
+
+def _telegram_configurato() -> bool:
+    from core.telegram import configurato
+
+    return configurato()
 
 
 def _utente(request) -> str:
@@ -71,6 +78,7 @@ def sorveglianza(request):
         "mese_scorso": sv.mese_di("scorso")[0], "mese_corrente": sv.mese_di("corrente")[0],
         "ups": DispositivoSNMP.objects.filter(categoria=DispositivoSNMP.Categoria.UPS, attivo=True).order_by("nome"),
         "giorni_settimana": GIORNI, "confronti": ControlloSNMP.Confronto.choices, "teams": _endpoint_teams(),
+        "telegram_configurato": _telegram_configurato(),
         "prova": sv.ultima_prova(), "ha_mappa": sv.ha_mappa(),
     })
 
@@ -322,9 +330,22 @@ def sorveglianza_prova(request):
 @richiede_gestione
 def sorveglianza_impostazioni(request):
     cfg = sv.impostazioni()
+    if request.POST.get("azione") == "prova_telegram":
+        from core.telegram import configurato, invia
+
+        if not configurato():
+            messages.error(request, "Telegram non è configurato: servono TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID nel .env del server.")
+        else:
+            ok, motivo = invia("Prova di invio da NOVICROM HUB (Asset critici): se leggi questo messaggio il canale funziona.")
+            log_action(request, "sorveglianza_prova_telegram", "contatori", {"ok": ok, "motivo": motivo})
+            if ok:
+                messages.success(request, "Messaggio di prova inviato su Telegram: controlla il gruppo.")
+            else:
+                messages.error(request, f"Telegram non ha accettato il messaggio ({motivo}). Controlla token, chat e l'uscita del firewall verso api.telegram.org.")
+        return redirect(reverse("contatori:sorveglianza") + "#sv-telegram")
     campi = ("destinatari", "soglia", "avvisi_attivi", "ripeti_ore", "ticket_automatico", "tipi_proposti", "aggiungi_nuovi",
              "rapporto_mensile", "immagine_ogni_minuti", "immagine_ferma_minuti", "escalation_minuti", "escalation_destinatari",
-             "teams_endpoint_id", "prova_mensile", "prova_sollecito_ore", "istruzioni_semaforo")
+             "teams_endpoint_id", "telegram_attivo", "prova_mensile", "prova_sollecito_ore", "istruzioni_semaforo")
     prima = {k: getattr(cfg, k) for k in campi}
     voci = [x.strip() for x in (request.POST.get("destinatari") or "").replace(";", ",").replace("\n", ",").split(",") if x.strip()]
     sbagliate = [x for x in voci if "@" not in x or " " in x]
@@ -348,6 +369,7 @@ def sorveglianza_impostazioni(request):
     cfg.escalation_minuti = numero("escalation_minuti", 0, 1440, cfg.escalation_minuti)
     cfg.prova_sollecito_ore = numero("prova_sollecito_ore", 1, 168, cfg.prova_sollecito_ore)
     cfg.prova_mensile = request.POST.get("prova_mensile") == "1"
+    cfg.telegram_attivo = request.POST.get("telegram_attivo") == "1"
     if "istruzioni_semaforo" in request.POST:
         cfg.istruzioni_semaforo = " ".join((request.POST.get("istruzioni_semaforo") or "").split())[:300]
     teams = (request.POST.get("teams_endpoint") or "").strip()
@@ -440,6 +462,31 @@ def sorveglianza_suggerimenti(request):
     elenco = ", ".join(f"{s.asset.name} → {sug['switch'].nome} {sug['porta']}" for s, sug in fatti[:5])
     messages.success(request, f"Switch e porta indicati per {len(fatti)} asset: {elenco}{'…' if len(fatti) > 5 else ''}.")
     return redirect("contatori:sorveglianza")
+
+
+@richiede_gestione
+def sorveglianza_fotogramma(request, pk):
+    """Fotogramma di una telecamera, scaricato adesso e mostrato a richiesta (non si salva). Ogni visione finisce nel
+    registro: storico dell'asset critico (chi e quando) e audit. Solo con la gestione degli asset critici."""
+    from django.http import HttpResponse
+
+    s = get_object_or_404(SorveglianzaAsset.objects.select_related("asset"), pk=pk)
+    if request.GET.get("img") == "1":
+        if not s.snapshot_url:
+            return HttpResponse(status=404)
+        try:
+            dati = sv.jpeg_fotogramma(s.snapshot_url, s.snapshot_utente, s.snapshot_password or "")
+        except Exception as exc:  # noqa: BLE001 - telecamera muta o indirizzo sbagliato
+            return HttpResponse(f"Fotogramma non scaricato ({exc.__class__.__name__}).", status=502, content_type="text/plain; charset=utf-8")
+        utente = (request.user.get_full_name() or _utente(request)) if request.user.is_authenticated else _utente(request)
+        evento = sv.registra_visione_fotogramma(s, utente)
+        log_action(request, "sorveglianza_fotogramma_visto", "contatori", {"asset": s.asset_id}, oggetto=evento)
+        risposta = HttpResponse(dati, content_type="image/jpeg")
+        risposta["Cache-Control"] = "no-store, private"
+        return risposta
+    visioni = list(s.eventi.filter(tipo=EventoSorveglianza.Tipo.FOTOGRAMMA).order_by("-inizio")[:30])
+    return render(request, "contatori/sorveglianza_fotogramma.html", {"s": s, "visioni": visioni,
+                                                                       "mostra": request.GET.get("mostra") == "1"})
 
 
 @require_POST

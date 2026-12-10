@@ -33,6 +33,7 @@ IF_NAME = "1.3.6.1.2.1.31.1.1.1.1"
 # dot1qVlanFdbId (Q-BRIDGE-MIB): indice = TimeMark.VID, valore = FdbId. La tabella MAC Q-BRIDGE è indicizzata per
 # FdbId, che su molti switch coincide con il numero della VLAN ma non su tutti: serve per tradurlo.
 VLAN_FDB_ID = "1.3.6.1.2.1.17.7.1.4.2.1.3"
+VLAN_NOME = "1.3.6.1.2.1.17.7.1.4.3.1.1"  # dot1qVlanStaticName, indice = numero della VLAN
 ARP_MAC = "1.3.6.1.2.1.4.22.1.2"  # ipNetToMediaPhysAddress: IP → MAC visti dallo switch (tabella ARP)
 MAX_RIGHE = 20_000
 MAX_DURATA = 60.0
@@ -191,6 +192,90 @@ def arp_da_record(records) -> dict[str, str]:
     return out
 
 
+def nomi_vlan_da_record(records) -> dict[int, str]:
+    """{numero VLAN: nome} da dot1qVlanStaticName; nomi vuoti scartati."""
+    out = {}
+    for r in records:
+        idx = _indice(r.oid, VLAN_NOME)
+        nome = (_testo(r) or "").strip()
+        if len(idx) == 1 and 1 <= idx[0] <= 4094 and nome:
+            out[idx[0]] = nome[:60]
+    return out
+
+
+def leggi_nomi_vlan(dispositivo, cfg=None, scadenza=None) -> dict[int, str]:
+    """Nomi delle VLAN scritti sullo switch. Facoltativi come la tabella ARP: se non arrivano restano vuoti."""
+    from .services import _community_snmp, _parametri_snmp
+    from .snmp import costruisci_credenziali
+
+    cfg = cfg or ImpostazioniSNMP.get_solo()
+    porta, timeout, versione = _parametri_snmp(dispositivo, cfg)
+    cred = costruisci_credenziali(_community_snmp(dispositivo, cfg), versione)
+    try:
+        return nomi_vlan_da_record(_walk(dispositivo.host, cred, VLAN_NOME, port=porta, timeout=timeout,
+                                         versione=versione, scadenza=scadenza))
+    except Exception as exc:  # noqa: BLE001 - i nomi sono un di più
+        logger.info("Nomi VLAN %s non letti (%s)", dispositivo.host, type(exc).__name__)
+        return {}
+
+
+SYS_NAME = "1.3.6.1.2.1.1.5"
+PROVA_SECONDI = 75.0
+
+
+def prova_lettura(dispositivo, cfg=None, segreto: str | None = None) -> dict:
+    """«Prova la lettura» della procedura Aggiungi uno switch: OK/NO per ogni tabella che serve alla rete, senza
+    salvare niente. ``segreto`` = credenziali v3 scritte nel modulo e non ancora salvate.
+    Ritorna ``{"voci": [{voce, ok (True/False/None), testo, serve}], "ok": tutte le voci necessarie OK, "nome"}``."""
+    from .services import _community_snmp, _parametri_snmp
+    from .snmp import costruisci_credenziali
+
+    cfg = cfg or ImpostazioniSNMP.get_solo()
+    porta, timeout, versione = _parametri_snmp(dispositivo, cfg)
+    try:
+        cred = costruisci_credenziali(segreto or _community_snmp(dispositivo, cfg), versione)
+    except Exception as exc:  # noqa: BLE001 - credenziali mancanti o non decifrabili
+        return {"voci": [{"voce": "Credenziali SNMP", "ok": False, "serve": True, "testo": str(exc)[:200]}], "ok": False, "nome": ""}
+    kw = {"port": porta, "timeout": timeout, "versione": versione, "scadenza": monotonic() + PROVA_SECONDI}
+
+    def leggi(radice):
+        try:
+            return _walk(dispositivo.host, cred, radice, **kw), ""
+        except LetturaParziale as exc:
+            return [], str(exc)
+        except Exception as exc:  # noqa: BLE001 - host irraggiungibile, credenziali rifiutate…
+            return [], type(exc).__name__
+
+    voci = []
+    rec, err = leggi(SYS_NAME)
+    nome = (_testo(rec[0]) or "").strip() if rec else ""
+    voci.append({"voce": "Risponde a SNMP", "serve": True, "ok": bool(rec),
+                 "testo": (f"nome sullo switch: {nome}" if nome else "risponde") if rec else
+                 f"nessuna risposta ({err or 'vuoto'}): controlla IP, versione, community e che l'SNMP sia acceso sullo switch"})
+    if not rec:
+        return {"voci": voci, "ok": False, "nome": ""}
+    rec, err = leggi(IF_NAME)
+    voci.append({"voce": "Porte (nomi delle interfacce)", "serve": True, "ok": bool(rec),
+                 "testo": f"{len(rec)} interfacce" if rec else f"nessuna ({err or 'IF-MIB vuota'}): senza i nomi le porte restano numeri"})
+    fdb_q, err_q = leggi(Q_FDB_PORT)
+    if fdb_q:
+        voci.append({"voce": "Tabella MAC", "serve": True, "ok": True, "testo": f"{len(fdb_q)} MAC con la VLAN (Q-BRIDGE-MIB)"})
+    else:
+        fdb, err = leggi(FDB_PORT)
+        voci.append({"voce": "Tabella MAC", "serve": True, "ok": bool(fdb),
+                     "testo": f"{len(fdb)} MAC senza VLAN (BRIDGE-MIB)" if fdb else
+                     f"vuota ({err or err_q or 'nessuna riga'}): lo switch non dà la tabella MAC via SNMP"})
+    facoltative = [("Nomi delle VLAN", VLAN_NOME, "senza: i nomi si scrivono a mano nella pagina VLAN"),
+                   ("Tabella ARP (IP fissi)", ARP_MAC, "senza: gli IP arrivano solo da DHCP, DNS e agenti")]
+    if fdb_q:
+        facoltative.insert(0, ("Numeri delle VLAN", VLAN_FDB_ID, "senza: il numero interno della tabella MAC vale come VLAN"))
+    for voce, radice, senza in facoltative:
+        rec, err = leggi(radice)
+        voci.append({"voce": voce, "serve": False, "ok": True if rec else None,
+                     "testo": f"{len(rec)} righe" if rec else f"non la dà ({err or 'vuota'}); {senza}"})
+    return {"voci": voci, "ok": all(v["ok"] for v in voci if v["serve"]), "nome": nome}
+
+
 def leggi_arp(dispositivo, cfg=None, scadenza=None) -> dict[str, str]:
     """Tabella ARP dello switch (solo gli switch che instradano ne hanno una utile). Facoltativa: se non risponde
     o non arriva in fondo resta vuota e la lettura della tabella MAC vale comunque."""
@@ -222,6 +307,7 @@ def run() -> dict:
     cfg = ImpostazioniSNMP.get_solo()
     out = {"switch": 0, "mac": 0, "errori": [], "parziali": [], "rimandati": []}
     arp: dict[str, str] = {}
+    nomi_vlan: dict[int, str] = {}
     fine_giro = monotonic() + BUDGET_GIRO_SECONDI
     # Prima gli switch mai letti o letti da più tempo: chi resta fuori dal budget passa avanti al giro dopo.
     switch = (DispositivoSNMP.objects.filter(attivo=True, categoria=DispositivoSNMP.Categoria.RETE)
@@ -246,6 +332,16 @@ def run() -> dict:
         out["mac"] += n
         if n and fine_giro - monotonic() >= MINIMO_PER_SWITCH_SECONDI:
             arp.update(leggi_arp(disp, cfg, scadenza=fine_giro))
+        if n and fine_giro - monotonic() >= MINIMO_PER_SWITCH_SECONDI:
+            for vid, nome in leggi_nomi_vlan(disp, cfg, scadenza=fine_giro).items():
+                nomi_vlan.setdefault(vid, nome)
+    if nomi_vlan:
+        try:
+            from assets.services.rete_presenze import salva_nomi_vlan_switch
+
+            salva_nomi_vlan_switch(nomi_vlan)
+        except Exception as exc:  # noqa: BLE001 - i nomi servono solo alle proposte della pagina VLAN
+            logger.info("Nomi VLAN non salvati (%s)", type(exc).__name__)
     if out["switch"]:
         try:
             from assets.services.rete_presenze import aggiorna

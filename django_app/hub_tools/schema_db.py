@@ -40,7 +40,7 @@ APP_INFO: dict[str, tuple[str, str, str]] = {
     "smo": ("Operations", "#ea580c", "SMO - Schede modifica lavorazione (MOD.003): scheda con articolo, tipologia (attrezzatura, programma, ciclo), "
             "motivazione, descrizione, metodo di controllo, tre firme (redattore, esecutore, CQU) e collegamenti a NC/azioni correttive "
             "di Gestione anomalie e a quote CMM; eventi immutabili, allegati cifrati, firme con le immagini del Registro timbri "
-            "(SmoFirma), anomalie di Gestione anomalie da cui nasce la SMO (SmoAnomalia), impostazioni (ruoli dell'anagrafica che firmano ogni casella, scadenze); archivio delle SMO cartacee "
+            "(SmoFirma), anomalie di Gestione anomalie da cui nasce la SMO (SmoAnomalia), più programmi con la stessa modifica, una revisione per riga (SmoProgramma: riga 0 = programma della scheda), impostazioni (ruoli dell'anagrafica che firmano ogni casella, scadenze); archivio delle SMO cartacee "
             "scansionate letto dalla cartella dei disegni (SmoCartacea: P/N, programma dal nome del file, data e pagine del file, "
             "motivi da controllare)"),
     "presenti": ("Persone e HR", "#16a34a", "Presenti in azienda dalle timbrature Solari e esterni dal GuestPortal (letti, non copiati): "
@@ -127,6 +127,13 @@ CONNESSIONI_ESTERNE: list[dict] = [
         "chi": "SMO → Archivio cartaceo › Da trascrivere › Trascrivi; Impostazioni SMO › Lettura con l'AI.",
         "config": "OLLAMA_BASE_URL, SMO_AI_MODELLO_VISIONE (default qwen3-vl:8b-instruct; vuoto = spenta); lavoro django-q smo.tasks.run_leggi_ai dal pulsante «Leggi con l'AI» (giri di 9 minuti, si riaccoda finché ne restano; schedule smo_lettura_ai_ripresa ogni 15 minuti fa ripartire un giro interrotto).",
         "controllo": "Impostazioni SMO › Lettura con l'AI: esito dell'ultimo giro («server AI non raggiungibile» se Ollama non risponde).",
+    },
+    {
+        "nome": "Claude (Anthropic): prova a confronto della lettura delle SMO cartacee",
+        "cosa": "Solo per la prova n.45-47: al massimo 20 SMO cartacee già trascritte da una persona vengono lette anche da Claude Sonnet 5.5 (Messages API, api.anthropic.com) e dal modello interno, e il risultato campo per campo va in un Excel/CSV. Non scrive nel database. Le scansioni ESCONO dall'azienda: si lancia solo con l'ok aziendale.",
+        "chi": "Comando manage.py confronto_lettura_smo (prima --prova-a-secco, senza chiamate). Nessuna pagina del portale.",
+        "config": "SMO_CONFRONTO_AI_ATTIVO (default 0 = spenta), ANTHROPIC_API_KEY (solo nel .env del server), pacchetto Python «anthropic» nel venv di chi lancia la prova (non è nei requirements).",
+        "controllo": "Riepilogo a fine comando (% di campi giusti per modello, token e costo) e foglio «Errori» dell'Excel.",
     },
     {
         "nome": "Cartella di rete degli attestati (Formazione)",

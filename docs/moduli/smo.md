@@ -59,6 +59,7 @@ Redigere, eseguire e verificare **non sono permessi**: li decide il ruolo dell'a
 ## Modello dati
 
 - `SchedaModifica`: numero `SMO-AAAA-NNNN` (unico per anno/progressivo), stato, priorità, origine, articolo, tipologie, attrezzatura (FK `attrezzature.Attrezzatura`), programma/revisioni, ciclo, testi, collegamenti (`nc`, `nc_azione` FK verso `anomalie`; `cmm_programma`, `cmm_quota` come le note quota), firme e tempi, `n_respinte`.
+- `SmoProgramma` (mig. `0012_smo_programmi`, 10/12/2026, n.50): i programmi della SMO, uno per riga con revisione prima/dopo e programma di origine; unico per SMO+`ordine`. La riga 0 è sempre la copia di `SchedaModifica.programma`/`revisione_prima`/`revisione_dopo`/`programma_origine` (la riallinea `SchedaModifica.save`; la migrazione ha copiato lì i programmi già scritti), le righe 1…n sono gli «Altri programmi con la stessa modifica» del modulo (`smo/programmi.py`: `altri_da_post`, `salva_altri`, `q_programma`). All'esecuzione ogni programma vuole la sua nuova revisione (`services.esegui(..., revisioni={pk: rev})`); le firme di esecutore e CQU restano una per la SMO. MOD.003: fino a 3 programmi nella riga «Programma», oltre «vedi allegato» e l'elenco a pagina 2 (`pdf._allegato_programmi`, continua su altre pagine se serve). Ricerca dell'elenco, Ctrl+K, suggerimenti del campo Programma, assistente AI, export Excel e scheda P/N vedono tutti i programmi.
 - `SmoAnomalia`: anomalie (id della tabella legacy `anomalie`, OP e S/N fissati alla creazione) da cui nasce la SMO; unica per SMO+anomalia.
 - `SmoEvento` (immutabile), `SmoAllegato`, `SmoFirma` (PROTECT verso la scheda), `SmoImpostazioni` (riga unica: ruoli per casella, scadenze, email). Migrazione `0002_firme_timbri_ruoli`: toglie gli elenchi a mano «Chi esegue/Chi verifica», aggiunge i ruoli (con proposta IN1/Capocommessa, IN2/AIN/CAMM, Operatore Controllo Qualità) e `SmoFirma`.
 
@@ -111,6 +112,10 @@ Redigere, eseguire e verificare **non sono permessi**: li decide il ruolo dell'a
 Sezione «SMO da gestire» (`dashboard/mie_attivita_fonti.smo_da_gestire` → `smo.services.sezione_mie_attivita`): stesse voci di «Da gestire» senza «Emesse da te, in corso», una volta sola, con pillola urgenti/scadute. Calcolata in vista personale come il resto del blocco: le code di squadra (senza esecutore, da verificare) solo a chi ha davvero i permessi Eseguire/Verificare; le SMO assegnate a te sempre.
 
 ## Setup
+
+Più programmi per SMO (10/12/2026): migrazione `smo 0012_smo_programmi` (copia i programmi esistenti nella riga 0, nessuna perdita) e `collectstatic` (nuovo `smo/js/smo-programmi.js`, `smo.css`).
+
+Prova a confronto della lettura (n.45-47): comando `manage.py confronto_lettura_smo` (`smo/confronto_lettura.py`). Prende al massimo 20 SMO cartacee già trascritte (le più recenti o `--ids`), le fa leggere al modello interno e a Claude Sonnet 5.5 (`claude-sonnet-5-5`, Messages API, stesso prompt) e scrive un Excel (Riepilogo, Per campo, Campi, Errori) o un CSV con la trascrizione umana e la % di campi giusti per modello. Non scrive nel database. Spenta di default (`SMO_CONFRONTO_AI_ATTIVO=0`), chiave `ANTHROPIC_API_KEY` solo nel `.env`, pacchetto `anthropic` da installare nel venv di chi la lancia (non è nei requirements). `--prova-a-secco` mostra schede, campi e costo stimato senza chiamate né file aperti; la prova vera mostra il costo stimato e chiede «SI» (o `--si`). Le scansioni escono dall'azienda: solo con l'ok aziendale.
 
 Nessuna dipendenza nuova. Dopo il deploy: migrazione `smo 0001`, «Sincronizza i permessi delle pagine», assegnare i permessi Redigere/Eseguire/Verificare e compilare le Impostazioni SMO (chi esegue, chi verifica).
 

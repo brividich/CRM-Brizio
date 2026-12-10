@@ -221,10 +221,34 @@ class PagineTests(TestCase):
         self.assertEqual(rp.vlan_non_viste(), [99])
         self.assertEqual({v["numero"]: v["nome"] for v in resp.context["vlan"] if v["numero"]}.get(23), "TVCC")
 
+    def test_proposte_dalla_rete_di_adesso(self):
+        """Variante C (10/12): due telecamere su tre in VLAN 23 → «Telecamera → VLAN 23» spuntata; nome dallo switch."""
+        sw = DispositivoSNMP.objects.get(nome="SW-SINT-1")
+        _porta(sw, "00:40:8c:00:00:11", "Gi1/0/5", vlan=23)
+        _porta(sw, "00:40:8c:00:00:12", "Gi1/0/6", vlan=13)
+        rp.aggiorna(ORA + timedelta(minutes=15))
+        rp.salva_nomi_vlan_switch({23: "TVCC", 13: "VLAN0013"})
+        resp = self.client.get(reverse("security:rete_vlan"))
+        proposte = {p["chiave"]: p for p in resp.context["proposte"]}
+        cam = proposte["tipo:telecamera:23"]
+        self.assertEqual((cam["dentro"], cam["totale"], cam["fuori"], cam["spunta"]), (2, 3, 1, True))
+        self.assertTrue(proposte["nome:23"]["spunta"])
+        self.assertFalse(proposte["nome:13"]["spunta"])  # nome messo dallo switch: proposto ma non spuntato
+        self.assertContains(resp, "Proposte dalla rete di adesso")
+        resp = self.client.post(reverse("security:rete_vlan"), {"azione": "proposte", "proposta": ["tipo:telecamera:23", "nome:23", "tipo:finto:9"]}, follow=True)
+        self.assertContains(resp, "Applicate e salvate: Telecamera → VLAN 23; VLAN 23 = TVCC")
+        regole = rp.regole_vlan()
+        self.assertEqual(regole["tipi"], {"telecamera": [23]})
+        self.assertEqual(regole["nomi"], {23: "TVCC"})
+        self.assertNotIn("tipo:telecamera:23", {p["chiave"] for p in rp.proposte_vlan([], regole, [23])})
+        self.assertFalse(rp.salva_nomi_vlan_switch({23: "TVCC", 13: "VLAN0013"}))  # uguali: niente da salvare
+
     def test_regole_vlan_solo_per_chi_configura(self):
         base = _user("rete.base")
         self.client.force_login(base)
         self.client.post(reverse("security:rete_vlan"), {"vlan_pc": "5"})
+        self.assertEqual(rp.regole_vlan()["tipi"], {})
+        self.client.post(reverse("security:rete_vlan"), {"azione": "proposte", "proposta": ["tipo:telecamera:23"]})
         self.assertEqual(rp.regole_vlan()["tipi"], {})
 
     def test_indirizzi_ip_che_cos_e_e_correzione(self):

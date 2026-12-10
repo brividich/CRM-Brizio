@@ -31,7 +31,7 @@ Q_CLUSTER = {
     "name": "novicrom_hub_dev",
     "workers": 1,
     "timeout": 60,
-    "retry": 90,
+    "retry": 1000,   # come in base.py: vale per tutti i lavori, sopra i timeout per lavoro fino a ~16 minuti
     "save_limit": 30,
     "save_limit_per": "func",
     "max_attempts": 2,
