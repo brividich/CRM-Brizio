@@ -1,0 +1,92 @@
+"""``tools/misura_prestazioni.py``: sola lettura e nessun dato personale nel risultato."""
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+from types import SimpleNamespace
+
+from django.test import SimpleTestCase
+
+_PERCORSO = Path(__file__).resolve().parents[2] / "tools" / "misura_prestazioni.py"
+_spec = importlib.util.spec_from_file_location("misura_prestazioni", _PERCORSO)
+mp = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(mp)
+
+
+class _Cursore:
+    description = [("x",)]
+
+    def __init__(self, eseguite):
+        self.eseguite = eseguite
+
+    def execute(self, sql, *parametri):
+        self.eseguite.append(sql)
+
+    def fetchall(self):
+        return [(1,)]
+
+    def close(self):
+        pass
+
+
+class BarrieraSolaLetturaTests(SimpleTestCase):
+    def _db(self):
+        db = mp.Db.__new__(mp.Db)
+        db.eseguite = []
+        db.conn = SimpleNamespace(cursor=lambda: _Cursore(db.eseguite))
+        return db
+
+    def test_solo_select(self):
+        db = self._db()
+        self.assertEqual(db.leggi("SELECT 1 AS x"), [{"x": 1}])
+        self.assertEqual(db.leggi("WITH a AS (SELECT 1 AS x) SELECT x FROM a"), [{"x": 1}])
+        for sql in (
+            "UPDATE django_cache SET value = ''",
+            "DELETE FROM core_auditlog",
+            "SELECT 1; DROP TABLE x",
+            "SELECT * INTO copia FROM utenti",
+            "EXEC sp_who",
+            "WITH a AS (SELECT 1 AS x) DELETE FROM a",
+            "INSERT INTO x VALUES (1)",
+        ):
+            with self.assertRaises(RuntimeError, msg=sql):
+                db.leggi(sql)
+        self.assertEqual(len(db.eseguite), 2)
+
+    def test_le_parole_dentro_le_stringhe_e_i_nomi_non_bloccano(self):
+        db = self._db()
+        db.leggi("SELECT creation_time FROM sys.dm_exec_query_stats WHERE name = 'delete old'")
+        self.assertEqual(len(db.eseguite), 1)
+
+
+class PuliziaTests(SimpleTestCase):
+    def test_query_senza_valori(self):
+        sql = "SELECT * FROM utenti WHERE email = N'mario.rossi@example.com' AND id IN (12, 13, 14) AND x = 'O''Brien'"
+        pulita = mp.pulisci_sql(sql)
+        self.assertNotIn("mario", pulita)
+        self.assertNotIn("Brien", pulita)
+        self.assertNotIn("12", pulita)
+        self.assertIn("utenti", pulita)
+
+    def test_percorso_senza_identificativi(self):
+        self.assertEqual(mp.pulisci_percorso("/anagrafica/dipendenti/123/?q=Rossi"), "/anagrafica/dipendenti/N/")
+        self.assertEqual(mp.pulisci_percorso("/x/mario.rossi@example.com/"), "/x/*/")
+        self.assertEqual(mp.pulisci_percorso("/approval-actions/AbCdEf0123456789xyzQWERTY/"), "/approval-actions/T/")
+        self.assertNotIn("4f1c", mp.pulisci_percorso("/doc/4f1c2a3b-1111-2222-3333-444455556666/"))
+
+    def test_traccia_senza_messaggio(self):
+        traccia = (
+            'Traceback (most recent call last):\n'
+            '  File "C:\\PortaleNovicrom\\django_app\\anagrafica\\views.py", line 42, in scheda\n'
+            '  File "C:\\Python\\Lib\\site-packages\\django\\db\\x.py", line 9, in run\n'
+            "ValueError: dipendente Mario Rossi non trovato\n"
+        )
+        punto = mp.punto_del_codice(traccia)
+        self.assertEqual(punto["classe"], "ValueError")
+        self.assertIn("anagrafica/views.py:42 scheda", punto["codice"])
+        self.assertNotIn("Rossi", str(punto))
+        self.assertNotIn("site-packages", str(punto))
+
+    def test_passata_finale(self):
+        esito = mp.passata_finale({"a": ["scrivi a x.y@example.com da 10.0.0.12"], "b": 3})
+        self.assertEqual(esito, {"a": ["scrivi a <mail> da <ip>"], "b": 3})

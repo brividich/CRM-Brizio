@@ -62,7 +62,33 @@ def _safe_int(value, default: int) -> int:
         return default
 
 
+_MEMO_VERSIONE = ("nav_registry", "versione")
+
+
+def _memo_richiesta() -> dict | None:
+    """Memoria della richiesta GET/HEAD in corso: la versione del menu si legge una volta per pagina
+    (in produzione la cache è una tabella SQL e ogni lettura è una query)."""
+    try:
+        from core.acl_resolver import memo_attiva
+
+        return memo_attiva()
+    except Exception:
+        return None
+
+
 def get_navigation_registry_version() -> int:
+    memo = _memo_richiesta()
+    if memo is not None:
+        nota = memo.get(_MEMO_VERSIONE)
+        if nota is not None:
+            return nota
+    versione = _leggi_versione_registro()
+    if memo is not None:
+        memo[_MEMO_VERSIONE] = versione
+    return versione
+
+
+def _leggi_versione_registro() -> int:
     cached = cache.get(NAV_REGISTRY_VERSION_KEY)
     if isinstance(cached, int) and cached > 0:
         return cached
@@ -75,10 +101,13 @@ def get_navigation_registry_version() -> int:
 
 
 def bump_navigation_registry_version() -> int:
+    memo = _memo_richiesta()
+    if memo is not None:  # chi cambia il menu dentro una GET rilegge la versione vera
+        memo.pop(_MEMO_VERSIONE, None)
     try:
         return int(cache.incr(NAV_REGISTRY_VERSION_KEY))
     except Exception:
-        next_value = get_navigation_registry_version() + 1
+        next_value = _leggi_versione_registro() + 1
         cache.set(NAV_REGISTRY_VERSION_KEY, next_value, timeout=None)
         return next_value
 
