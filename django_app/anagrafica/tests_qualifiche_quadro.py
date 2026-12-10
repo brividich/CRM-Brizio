@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.db import connection
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
@@ -119,3 +120,14 @@ class QualificheQuadroTests(TestCase):
         motivi = {r["motivo_nr"].split(" (")[0].split(":")[0] for r in spec.dataset(req, "filtered")}
         self.assertTrue(any(m.startswith("Nessuna regola") for m in motivi), motivi)
         self.assertTrue(any(m.startswith("Ruolo lasciato") for m in motivi), motivi)
+
+
+class PagineConMenuEsportaTests(SimpleTestCase):
+    """Il menu «Esporta» (_export_menu.html) ha classi e icona in formazione_design.css: senza il foglio l'SVG
+    non ha misura e riempie la testata (Qualifiche e abilitazioni, 10/12/2026)."""
+
+    def test_ogni_pagina_col_menu_esporta_carica_formazione_design(self):
+        pagine = Path(__file__).resolve().parent / "templates" / "anagrafica" / "pages"
+        senza = [f.name for f in pagine.glob("*.html")
+                 if "_export_menu.html" in (t := f.read_text(encoding="utf-8")) and "formazione_design.css" not in t]
+        self.assertEqual(senza, [])

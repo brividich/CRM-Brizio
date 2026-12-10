@@ -2,7 +2,8 @@
 
 {% block title %}Regole «Serve a» consigliate | Anagrafica HR{% endblock %}
 
-{% block extra_head %}{% include "anagrafica/components/_hr_restyle.html" %}{% endblock %}
+{% block extra_head %}{% load static %}{% include "anagrafica/components/_hr_restyle.html" %}
+<link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">{% endblock %}
 
 {% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
 
@@ -17,22 +18,23 @@
   </div>
   <div class="hub-testata__azioni">
     <a class="hub-btn hub-btn--piatto" href="{% url 'guida_modulo' 'anagrafica' %}#conformita-quadro" title="Come funziona questa pagina">? Guida</a>
-    <a class="fmd-btn-template" href="{% url 'anagrafica:qualifiche_quadro' %}">Torna al quadro</a>
+    <a class="hub-btn" href="{% url 'anagrafica:qualifiche_quadro' %}">Torna al quadro</a>
   </div>
 </header>
 
 <div class="hub-kpi-riga">
-  <div class="hub-kpi"><span class="hub-kpi__valore">{{ applicabili|length }}</span><span class="hub-kpi__etichetta">regole da applicare</span></div>
-  <div class="hub-kpi"><span class="hub-kpi__valore">{{ nuove }}</span><span class="hub-kpi__etichetta">volte in cui una persona diventa «richiesta»</span></div>
-  <div class="hub-kpi"><span class="hub-kpi__valore">{{ nuove_da_sistemare }}</span><span class="hub-kpi__etichetta">di queste mancanti o scadute oggi</span></div>
+  <span class="hub-kpi hub-kpi--info{% if not applicabili %} is-zero{% endif %}"><span class="hub-kpi__n">{{ applicabili|length }}</span><span class="hub-kpi__l">Regole da applicare<small>tipi riconosciuti dal nome</small></span></span>
+  <span class="hub-kpi{% if not nuove %} is-zero{% endif %}" title="Volte in cui una persona diventa «richiesta»"><span class="hub-kpi__n">{{ nuove }}</span><span class="hub-kpi__l">Nuove richieste<small>persona per qualifica</small></span></span>
+  <span class="hub-kpi hub-kpi--avviso{% if not nuove_da_sistemare %} is-zero{% endif %}" title="Delle nuove richieste, quelle mancanti o scadute oggi"><span class="hub-kpi__n">{{ nuove_da_sistemare }}</span><span class="hub-kpi__l">Da sistemare subito<small>mancanti o scadute oggi</small></span></span>
 </div>
 
 <details class="hub-nota"><summary>Da dove vengono</summary>
   <p>Obblighi di legge: formazione lavoratori (ASR) a tutti; BLS-D, primo soccorso e antincendio agli addetti nominati; preposti ai preposti; RLS e ASPP agli incarichi; carrelli alle mansioni di rischio con carrello. «A tutti» = ogni ruolo aziendale attivo; gli addetti e gli incarichi sono i ruoli con quel nome (organigramma della sicurezza). Si salvano come in «Serve a» della qualifica e si tolgono da lì.</p>
 </details>
 
+<div class="hub-tabella-scorri">
 <table class="hub-tabella-densa">
-  <thead><tr><th>Qualifica</th><th>A chi</th><th>Cosa crea</th><th class="fmd-r">Richiesta oggi</th><th class="fmd-r">Dopo</th><th class="fmd-r">Mancanti o scadute</th></tr></thead>
+  <thead><tr><th>Qualifica</th><th>A chi</th><th>Cosa crea</th><th class="hub-num">Richiesta oggi</th><th class="hub-num">Dopo</th><th class="hub-num">Mancanti o scadute</th></tr></thead>
   <tbody>
   {% for p in proposte %}
     <tr>
@@ -47,20 +49,21 @@
           <span class="fmd-badge fmd-b-amber">Da completare a mano</span> <small>{{ p.da_completare }}</small>
         {% endif %}
       </td>
-      <td class="fmd-r">{% if p.applicabile %}{{ p.richieste_prima }}{% else %}—{% endif %}</td>
-      <td class="fmd-r">{% if p.applicabile %}<strong>{{ p.richieste_dopo }}</strong>{% else %}—{% endif %}</td>
-      <td class="fmd-r">{% if p.applicabile %}{{ p.nuove_da_sistemare }}{% else %}—{% endif %}</td>
+      <td class="hub-num">{% if p.applicabile %}{{ p.richieste_prima }}{% else %}—{% endif %}</td>
+      <td class="hub-num">{% if p.applicabile %}<strong>{{ p.richieste_dopo }}</strong>{% else %}—{% endif %}</td>
+      <td class="hub-num">{% if p.applicabile %}{{ p.nuove_da_sistemare }}{% else %}—{% endif %}</td>
     </tr>
   {% empty %}
     <tr><td colspan="6" class="fmd-muted">Nessun tipo senza regola riconosciuto: niente da applicare.</td></tr>
   {% endfor %}
   </tbody>
 </table>
+</div>
 
 {% if applicabili %}
-<form method="post" class="hub-azioni-sotto">
+<form method="post" class="hub-filtri">
   {% csrf_token %}
-  <button class="fmd-btn fmd-btn-primary" type="submit" data-hub-confirm="Applicare {{ applicabili|length }} regole «Serve a»? Le scadenze di queste qualifiche cominceranno a dare allarmi.">Applica le regole consigliate</button>
+  <button class="hub-btn hub-btn--primario" type="submit" data-hub-confirm="Applicare {{ applicabili|length }} regole «Serve a»? Le scadenze di queste qualifiche cominceranno a dare allarmi.">Applica le regole consigliate</button>
 </form>
 {% endif %}
 

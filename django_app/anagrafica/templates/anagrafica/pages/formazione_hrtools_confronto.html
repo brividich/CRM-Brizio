@@ -2,12 +2,13 @@
 
 {% block title %}Confronto HR TOOLS | Formazione{% endblock %}
 
-{% block extra_head %}{% include "anagrafica/components/_hr_restyle.html" %}
+{% block extra_head %}{% load static %}{% include "anagrafica/components/_hr_restyle.html" %}
+<link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">
 <style>
-.hc-filtri{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:6px 0 10px;}
-.hc-filtri label{display:flex;flex-direction:column;gap:2px;font-size:11.5px;font-weight:600;color:var(--text-light);}
-.hc-filtri select,.hc-filtri input{padding:5px 8px;border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text);font-size:12.5px;}
 .hc-sez{margin:18px 0 6px;font-size:15px;font-weight:700;}
+.hc-prova{max-width:760px;margin-bottom:6px;}
+.hc-prova td:last-child{width:9rem;}
+.hc-info{margin:0 0 6px;font-size:12.5px;}
 </style>
 {% endblock %}
 
@@ -24,60 +25,62 @@
   </div>
   <div class="hub-testata__azioni">
     <a class="hub-btn hub-btn--piatto" href="{% url 'guida_modulo' 'anagrafica' %}#formazione-hrtools" title="Come funziona questa pagina">? Guida</a>
-    <a class="fmd-btn-template" href="{% url 'anagrafica:formazione_integrita' %}">Integrità dati</a>
+    <a class="hub-btn" href="{% url 'anagrafica:formazione_integrita' %}">Integrità dati</a>
   </div>
 </header>
 
-<form method="post" enctype="multipart/form-data" class="hc-filtri">
+<form method="post" enctype="multipart/form-data" class="hub-filtri">
   {% csrf_token %}<input type="hidden" name="azione" value="carica">
   <label>File dell'export (courses-person.xlsx) <input type="file" name="file" accept=".xlsx" required></label>
-  <button class="fmd-btn" type="submit">Leggi e confronta</button>
+  <button class="hub-btn hub-btn--primario" type="submit">Leggi e confronta</button>
 </form>
 
 {% if not conf %}
   <p class="fmd-muted">Ancora nessun confronto: carica il file dell'export.</p>
 {% else %}
-<p class="fmd-muted">Confronto del {{ conf.caricato_il|date:"d/m/Y H:i" }} · {{ conf.nome_file }} · estrazione del {{ conf.data_estrazione|date:"d/m/Y"|default:"—" }} · {{ conf.righe_totali }} righe.</p>
-<div class="hub-kpi-riga">
-  <div class="hub-kpi"><span class="hub-kpi__valore">{{ ok }}</span><span class="hub-kpi__etichetta">righe già a posto</span></div>
-  <a class="hub-kpi" href="?gruppo=AUTO_EDIZIONE#elenco"><span class="hub-kpi__valore">{{ conta_gruppi.AUTO_EDIZIONE|default:0 }}</span><span class="hub-kpi__etichetta">in automatico: edizione mancante</span></a>
-  <a class="hub-kpi" href="?gruppo=AUTO_FINE#elenco"><span class="hub-kpi__valore">{{ conta_gruppi.AUTO_FINE|default:0 }}</span><span class="hub-kpi__etichetta">in automatico: fine dopo l'estrazione</span></a>
-  <a class="hub-kpi" href="?gruppo=DA_SISTEMARE#elenco"><span class="hub-kpi__valore">{{ conta_gruppi.DA_SISTEMARE|default:0 }}</span><span class="hub-kpi__etichetta">da sistemare a mano</span></a>
-</div>
+<p class="fmd-muted hc-info">Confronto del {{ conf.caricato_il|date:"d/m/Y H:i" }} · {{ conf.nome_file }} · estrazione del {{ conf.data_estrazione|date:"d/m/Y"|default:"—" }} · {{ conf.righe_totali }} righe.</p>
+<nav class="hub-kpi-riga">
+  <span class="hub-kpi hub-kpi--ok{% if not ok %} is-zero{% endif %}"><span class="hub-kpi__n">{{ ok }}</span><span class="hub-kpi__l">Già a posto<small>righe uguali al portale</small></span></span>
+  <a class="hub-kpi hub-kpi--info{% if not conta_gruppi.AUTO_EDIZIONE %} is-zero{% endif %}{% if filtri.gruppo == 'AUTO_EDIZIONE' %} is-active{% endif %}" href="?gruppo=AUTO_EDIZIONE#elenco"><span class="hub-kpi__n">{{ conta_gruppi.AUTO_EDIZIONE|default:0 }}</span><span class="hub-kpi__l">In automatico<small>edizione mancante</small></span></a>
+  <a class="hub-kpi hub-kpi--info{% if not conta_gruppi.AUTO_FINE %} is-zero{% endif %}{% if filtri.gruppo == 'AUTO_FINE' %} is-active{% endif %}" href="?gruppo=AUTO_FINE#elenco" title="In automatico: fine dopo l'estrazione"><span class="hub-kpi__n">{{ conta_gruppi.AUTO_FINE|default:0 }}</span><span class="hub-kpi__l">In automatico<small>fine dopo l'estrazione</small></span></a>
+  <a class="hub-kpi hub-kpi--avviso{% if not conta_gruppi.DA_SISTEMARE %} is-zero{% endif %}{% if filtri.gruppo == 'DA_SISTEMARE' %} is-active{% endif %}" href="?gruppo=DA_SISTEMARE#elenco"><span class="hub-kpi__n">{{ conta_gruppi.DA_SISTEMARE|default:0 }}</span><span class="hub-kpi__l">Da sistemare<small>a mano</small></span></a>
+</nav>
 
 <h2 class="hc-sez">Prova a secco</h2>
 {% if conf.applicato_il %}
   <p>Applicato il {{ conf.applicato_il|date:"d/m/Y H:i" }}{% if conf.applicato_da %} da {% firstof conf.applicato_da.get_full_name conf.applicato_da.username %}{% endif %}:
     {{ conf.esito_applica.edizioni }} edizioni, {{ conf.esito_applica.iscrizioni }} iscrizioni, {{ conf.esito_applica.completamenti }} completamenti creati; {{ conf.esito_applica.date }} date allineate.</p>
-  <form method="post" class="hub-azioni-sotto">{% csrf_token %}<input type="hidden" name="confronto" value="{{ conf.pk }}">
-    <button class="fmd-btn" name="azione" value="ripristina" type="submit" data-hub-confirm="Riportare tutto com'era prima di «Applica»? Le date tornano quelle di prima; edizioni, iscrizioni e completamenti creati vengono annullati (non cancellati).">Ripristina com'era</button>
+  <form method="post" class="hub-filtri">{% csrf_token %}<input type="hidden" name="confronto" value="{{ conf.pk }}">
+    <button class="hub-btn" name="azione" value="ripristina" type="submit" data-hub-confirm="Riportare tutto com'era prima di «Applica»? Le date tornano quelle di prima; edizioni, iscrizioni e completamenti creati vengono annullati (non cancellati).">Ripristina com'era</button>
   </form>
 {% else %}
-  <table class="hub-tabella-densa">
+  <table class="hub-tabella-densa hc-prova">
     <tbody>
-      <tr><td>Edizioni mancanti da creare (con le date di HR TOOLS)</td><td class="fmd-r"><strong>{{ prova.edizioni }}</strong> in {{ prova.corsi }} corsi</td></tr>
-      <tr><td>Iscrizioni e completamenti da creare</td><td class="fmd-r"><strong>{{ prova.iscrizioni }}</strong> e <strong>{{ prova.completamenti }}</strong></td></tr>
-      <tr><td>Completamenti da portare alla data di estrazione ({{ prova.estrazione|date:"d/m/Y" }})</td><td class="fmd-r"><strong>{{ prova.date }}</strong></td></tr>
-      <tr><td>Da sistemare a mano (niente cambia)</td><td class="fmd-r"><strong>{{ prova.da_sistemare }}</strong></td></tr>
+      <tr><td>Edizioni mancanti da creare (con le date di HR TOOLS)</td><td class="hub-num"><strong>{{ prova.edizioni }}</strong> in {{ prova.corsi }} corsi</td></tr>
+      <tr><td>Iscrizioni e completamenti da creare</td><td class="hub-num"><strong>{{ prova.iscrizioni }}</strong> e <strong>{{ prova.completamenti }}</strong></td></tr>
+      <tr><td>Completamenti da portare alla data di estrazione ({{ prova.estrazione|date:"d/m/Y" }})</td><td class="hub-num"><strong>{{ prova.date }}</strong></td></tr>
+      <tr><td>Da sistemare a mano (niente cambia)</td><td class="hub-num"><strong>{{ prova.da_sistemare }}</strong></td></tr>
     </tbody>
   </table>
   <details class="hub-nota"><summary>Cosa succede premendo «Applica»</summary>
     <p>Prima una foto ripristinabile da questa pagina: le date di prima dei completamenti e l'elenco di ciò che viene creato. Poi le edizioni mancanti con lo stesso import di dicembre, solo per le righe certe (persona per codice fiscale, corso trovato, superato), e i completamenti con fine dopo l'estrazione portati alla data di estrazione. Niente viene cancellato. «Ripristina com'era» rimette le date e annulla ciò che è stato creato.</p>
   </details>
   {% if prova.edizioni or prova.date %}
-  <form method="post" class="hub-azioni-sotto">{% csrf_token %}<input type="hidden" name="confronto" value="{{ conf.pk }}">
-    <button class="fmd-btn fmd-btn-primary" name="azione" value="applica" type="submit" data-hub-confirm="Applicare i casi certi ({{ prova.iscrizioni }} righe con edizione mancante, {{ prova.date }} date)? Prima si salva la foto.">Applica (foto prima)</button>
+  <form method="post" class="hub-filtri">{% csrf_token %}<input type="hidden" name="confronto" value="{{ conf.pk }}">
+    <button class="hub-btn hub-btn--primario" name="azione" value="applica" type="submit" data-hub-confirm="Applicare i casi certi ({{ prova.iscrizioni }} righe con edizione mancante, {{ prova.date }} date)? Prima si salva la foto.">Applica (foto prima)</button>
   </form>
   {% endif %}
 {% endif %}
 
 <h2 class="hc-sez" id="elenco">Elenco · {{ n_filtrate }}</h2>
-<form method="get" class="hc-filtri" action="#elenco">
+<form method="get" class="hub-filtri" action="#elenco">
   <label>Gruppo <select name="gruppo"><option value="">Tutti</option>{% for k, v in gruppi %}<option value="{{ k }}"{% if filtri.gruppo == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
   <label>Motivo <select name="esito"><option value="">Tutti</option>{% for e, n in motivi %}<option value="{{ e }}"{% if filtri.esito == e %} selected{% endif %}>{{ e }} ({{ n }})</option>{% endfor %}</select></label>
   <label>Cerca <input type="search" name="q" value="{{ filtri.q }}" placeholder="persona, codice, corso, codice fiscale"></label>
-  <button class="fmd-btn" type="submit">Filtra</button>
+  <button class="hub-btn" type="submit">Filtra</button>
+  {% if filtri.gruppo or filtri.esito or filtri.q %}<a class="hub-btn hub-btn--piatto" href="?#elenco">Togli i filtri</a>{% endif %}
 </form>
+<div class="hub-tabella-scorri">
 <table class="hub-tabella-densa">
   <thead><tr><th>ID</th><th>Codice</th><th>Corso</th><th>Inizio</th><th>Fine</th><th>Superato</th><th>Persona</th><th>Corso nel portale</th><th>Motivo</th><th>Gruppo</th><th>Note</th></tr></thead>
   <tbody>
@@ -94,6 +97,7 @@
   {% endfor %}
   </tbody>
 </table>
+</div>
 {% if pagina.has_other_pages %}<p class="hub-azioni-sotto">
   {% if pagina.has_previous %}<a href="?gruppo={{ filtri.gruppo|urlencode }}&esito={{ filtri.esito|urlencode }}&q={{ filtri.q|urlencode }}&p={{ pagina.previous_page_number }}#elenco">‹ Precedenti</a>{% endif %}
   Pagina {{ pagina.number }} di {{ pagina.paginator.num_pages }}

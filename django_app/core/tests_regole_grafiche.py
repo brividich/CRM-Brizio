@@ -27,6 +27,22 @@ class RegoleGraficheComuniTests(SimpleTestCase):
         # Stampa dal browser: intestazione ripetuta e righe intere.
         self.assertIn("thead { display: table-header-group; }", css)
 
+    def test_riga_filtri_da_la_larghezza_alla_tendina_tom_select(self):
+        # 10/12/2026: le tendine diventano Tom Select (select nascosto a 1 px); senza larghezza sul wrapper
+        # «Tutti i reparti» restava schiacciato sotto la freccia.
+        css = _leggi("core/static/core/css/hub-regole.css")
+        self.assertIn(".hub-filtri {", css)
+        self.assertIn(".hub-filtri .ts-wrapper { min-width: 12rem;", css)
+
+    def test_nessuna_pagina_usa_classi_kpi_inesistenti(self):
+        # hub-kpi__n / hub-kpi__l sono le classi vere: con altri nomi il riquadro esce senza stile.
+        trovate = []
+        for f in APP.glob("*/templates/**/*.html"):
+            testo = f.read_text(encoding="utf-8", errors="ignore")
+            if "hub-kpi__valore" in testo or "hub-kpi__etichetta" in testo:
+                trovate.append(str(f.relative_to(APP)))
+        self.assertEqual(trovate, [])
+
     def test_js_espone_api_e_tiene_dentro_i_dropdown(self):
         js = _leggi("core/static/core/js/hub-regole.js")
         self.assertIn("window.HubRegole", js)
