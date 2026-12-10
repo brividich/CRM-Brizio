@@ -4,7 +4,7 @@
 > Fonte unica: `django_app/automazioni/schedules.py`. **Non modificare a mano**:
 > si rigenera identico a ogni aggiunta di un'automazione (e a ogni deploy via `setup_q_schedules`).
 
-**Totale automazioni disponibili:** 134
+**Totale automazioni disponibili:** 135
 
 Ogni automazione è un task periodico gestito da django-q2 e può essere **disattivata** dalla Centrale di comando (Monitoring → ScheduleControl) senza toccare il codice.
 
@@ -545,6 +545,12 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Quando gira:** ogni giorno, alle 07:15
 - **Task eseguito:** `checklist_operativa.tasks.run_checklist_chiusura_reminders`
 - **Cosa fa:** CHECKLIST OPERATIVA — promemoria in-app ai responsabili con task non confermati per le chiusure aziendali in arrivo (soglie 7/3/1/0 giorni).
+
+### `checklist_scadenze_voci`
+
+- **Quando gira:** ogni giorno, ogni 10 minuti
+- **Task eseguito:** `checklist_operativa.tasks.run_checklist_scadenze_voci`
+- **Cosa fa:** CHECKLIST OPERATIVA — voci con «Da fare il»: promemoria del giorno, sollecito e ALLARME se non confermate (soglie in Checklist › Configurazione › Allarme).
 
 ### `contatori_consumabili`
 

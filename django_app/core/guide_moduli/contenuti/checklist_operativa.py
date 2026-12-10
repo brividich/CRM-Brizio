@@ -3,7 +3,7 @@ GUIDA = {
     "titolo": "Checklist operativa",
     "area": "Produzione e operations",
     "sintesi": "La checklist di chiusura aziendale (ferie, Natale): ognuno conferma i compiti che gli sono assegnati.",
-    "parole": "checklist chiusura ferie natale compiti conferma mansioni vice sollecito archiviazione automatica completata pdf invito mail link smartphone telefono avanzamento per conto le mie attività l'ho fatta io non serve questa volta non necessaria eccezione collega in diretta live tempo reale promemoria automatici giorni registro mail inviate destinatari senza indirizzo",
+    "parole": "checklist chiusura ferie natale compiti conferma mansioni vice sollecito archiviazione automatica completata pdf invito mail link smartphone telefono avanzamento per conto le mie attività l'ho fatta io non serve questa volta non necessaria eccezione collega in diretta live tempo reale promemoria automatici giorni registro mail inviate destinatari senza indirizzo da fare il data ora orario scadenza in ritardo rosso allarme sollecito cancello sabato teams per giorno soglie",
     "url": "checklist_operativa:gestione",
     "prefissi": ("/checklist-operativa/",),
     "uso": [
@@ -32,6 +32,10 @@ GUIDA = {
                 ("p", "Quando si apre una chiusura ricevi una mail «la tua checklist» con le tue voci e il pulsante "
                       "«Apri la mia checklist». Dai PC aziendali entri in automatico; dal telefono si apre il login e poi "
                       "arrivi direttamente alle tue voci. Sul telefono «Confermo» occupa tutta la riga: un tocco e la voce è fatta."),
+                ("p", "Una voce con «Da fare il» (giorno e ora) mostra sotto il titolo quando va fatta. La mattina di quel giorno, "
+                      "alle 7:00, ricevi un promemoria. Se un'ora dopo l'orario non è ancora confermata ricevi un sollecito, "
+                      "dopo 4 ore parte l'ALLARME. Dall'orario passato la riga diventa rossa. Con l'ALLARME compare anche una "
+                      "striscia rossa in cima a ogni pagina del portale: resta lì finché la voce non è confermata."),
                 ("nota", "Riceverai i promemoria nei giorni scelti da chi gestisce la chiusura (di solito 7, 3, 1 giorno prima e il giorno stesso) "
                          "finché ci sono compiti non confermati. Chi gestisce può mandarti un sollecito in qualsiasi momento."),
             ],
@@ -130,6 +134,38 @@ GUIDA = {
             ],
         },
         {
+            "id": "allarme",
+            "titolo": "«Da fare il:» e ALLARME delle voci",
+            "blocchi": [
+                ("p", "Per le voci che vanno fatte in un momento preciso (es. aprire il cancello sabato alle 8:00) il giorno "
+                      "e l'ora si indicano sulla voce. Se nessuno la conferma, il portale non si limita a una mail: dopo il "
+                      "sollecito parte un vero ALLARME, ripetuto."),
+                ("passi", [
+                    "Nella scheda dell'evento premi «Da fare il:» sulla riga della voce.",
+                    "Scegli il giorno e, se serve, l'ora in «Entro le». Senza ora vale l'ora indicata nelle impostazioni (di serie le 12:00).",
+                    "«Salva». Per togliere la data riapri la finestra e premi «Togli la data». "
+                    "Se cambi giorno o ora, promemoria, sollecito e allarme ripartono da capo.",
+                ]),
+                ("p", "Con «Per giorno» la scheda raggruppa le voci per data, in ordine di orario; «Per persona» torna ai gruppi per responsabile. "
+                      "Il filtro rosso «In ritardo N» mostra solo le voci con l'orario passato e senza conferma."),
+                ("p", "Cosa succede, con i valori di serie (si cambiano in Configurazione › «Allarme delle voci con data» › «Cambia le soglie»):"),
+                ("passi", [
+                    "Alle 7:00 del giorno: promemoria (notifica e mail) al responsabile, e ai vice se la chiusura manda i promemoria anche a loro.",
+                    "1 ora (60 minuti) dopo l'orario, se non è confermata: sollecito al responsabile e ai vice. Da questo momento la riga è rossa.",
+                    "4 ore (240 minuti) dopo l'orario, se non è ancora confermata: ALLARME a responsabile, vice, chi ha creato la chiusura "
+                    "e alle persone e agli indirizzi scelti nelle impostazioni. Si ripete ogni 30 minuti, al massimo 8 volte.",
+                ]),
+                ("p", "L'ALLARME arriva come mail «[ALLARME]» con la fascia rossa in cima (come l'allarme degli Asset critici), "
+                      "notifica rossa nel portale che compare a comparsa, striscia rossa lampeggiante in cima a tutte le pagine per "
+                      "chi deve agire, un messaggio Teams a ognuno se nelle impostazioni è scelto un flusso di Automazioni e, se "
+                      "«ALLARME anche su Telegram» è acceso, un messaggio nel gruppo Telegram del portale (solo la voce e "
+                      "l'orario, mai nomi di persone; spento di serie). "
+                      "Tutto si ferma appena la voce è confermata, anche con «Conferma per conto» o «Non serve»."),
+                ("p", "I controlli girano ogni 10 minuti: un avviso può arrivare fino a 10 minuti dopo il momento indicato. "
+                      "Ogni promemoria, sollecito e allarme resta in «Mail inviate» della chiusura."),
+            ],
+        },
+        {
             "id": "permessi",
             "titolo": "Permessi",
             "blocchi": [
@@ -155,6 +191,24 @@ GUIDA = {
                 "Apri «Mail inviate»: se la riga dice «Senza indirizzo» manca l'email di notifica, se dice «Non partita» c'è un problema del server di posta.",
                 "Amministrazione → Monitoring → «Salute degli schedule»: controlla il promemoria della checklist.",
                 "Controlla in Anagrafica l'email di notifica del responsabile.",
+            ],
+        },
+        {
+            "sintomo": "L'ALLARME di una voce con data non parte",
+            "fare": [
+                "In Configurazione controlla che «Avvisi delle voci con una data» sia acceso e guarda le soglie: di serie l'allarme parte 4 ore dopo l'orario.",
+                "Controlla che la voce abbia «Da fare il» e sia ancora da confermare, e che la chiusura sia aperta.",
+                "Amministrazione → Monitoring → «Salute degli schedule»: controlla «checklist_scadenze_voci» (gira ogni 10 minuti).",
+                "Per Teams: il flusso scelto nelle impostazioni deve essere attivo in Automazioni.",
+                "Per Telegram: la pagina delle impostazioni dice se nel .env del server mancano TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID.",
+            ],
+        },
+        {
+            "sintomo": "L'allarme continua ad arrivare",
+            "fare": [
+                "Conferma la voce (o «Conferma per conto», o «Non serve» con il motivo): l'allarme si ferma al giro successivo.",
+                "Se la data era sbagliata, premi «Da fare il:» e correggila o toglila: gli avvisi ripartono dalla nuova data.",
+                "Per ripeterlo meno spesso cambia «Ripeti l'allarme ogni» o «Allarmi al massimo per voce» nelle impostazioni.",
             ],
         },
     ],

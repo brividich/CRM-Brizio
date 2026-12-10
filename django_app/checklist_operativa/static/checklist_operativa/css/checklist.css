@@ -127,3 +127,26 @@
 .co-table td.co-esito-bad{color:var(--danger,#e53e3e)}
 .co-table td.co-esito-warn{color:var(--warning,#d69e2e)}
 .co-live{display:grid;gap:14px;min-width:0}
+/* «Da fare il:» (n.80-81): data e ora della voce; dall'orario passato in poi la riga è rossa, con l'allarme lampeggia il bordo */
+.co-scad{display:inline-block;margin:3px 0 0;padding:2px 8px;border-radius:99px;font-size:11.5px;font-weight:700;background:var(--surface-alt,#f1f5f9);color:var(--text-mid,#475569)}
+.co-scad--oggi{background:rgba(214,158,46,.16);color:var(--warning,#b7791f)}
+.co-scad--ritardo,.co-scad--sollecito,.co-scad--allarme{background:var(--danger,#c53030);color:#fff}
+.co-row--ritardo{border-left-color:var(--danger,#c53030)!important;background:rgba(229,62,62,.07)}
+.co-row--ritardo .ma-title{color:var(--danger,#c53030);font-weight:700}
+.co-row--allarme{border-left-width:6px!important;animation:co-allarme 1.2s ease-in-out infinite}
+@keyframes co-allarme{0%,100%{background:rgba(229,62,62,.07)}50%{background:rgba(229,62,62,.2)}}
+@media (prefers-reduced-motion:reduce){.co-row--allarme{animation:none}}
+body.theme-dark .co-row--ritardo{background:rgba(229,62,62,.14)}
+body.theme-dark .co-row--ritardo .ma-title{color:#fca5a5}
+.co-vista{display:inline-flex;gap:4px}
+.co-giorno-h{font-size:13px;font-weight:800}
+.co-soglie{margin:0;padding:8px 14px;border-top:1px solid var(--border);font-size:12px;color:var(--text-mid)}
+.co-scad-form{display:grid;gap:12px}
+.co-scad-form .co-scad-riga{display:flex;gap:10px;flex-wrap:wrap}
+.co-scad-form label{display:grid;gap:4px;font-size:12px;font-weight:700;color:var(--text-mid)}
+.co-tile-rossa{background:var(--danger,#c53030)!important;color:#fff!important;text-decoration:none}
+.co-tile-rossa .ma-tile-n,.co-tile-rossa .ma-tile-l{color:#fff!important}
+.ma-chip.co-chip-rossa{color:var(--danger,#c53030);border-color:var(--danger,#c53030);font-weight:700}
+.ma-chip.co-chip-rossa.is-on{background:var(--danger,#c53030);color:#fff}
+.ma-pill.co-pill-rossa{background:var(--danger,#c53030);color:#fff}
+.co-btn-data{border-style:dashed}

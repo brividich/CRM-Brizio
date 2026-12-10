@@ -26,11 +26,11 @@ GUIDA = {
             "titolo": "«Cosa faccio qui?» in ogni pagina",
             "blocchi": [
                 ("passi", [
-                    "In qualunque pagina clicca l'icona con il segnaposto in alto a destra (oppure premi Alt+G).",
+                    "In qualunque pagina clicca il pulsante «Cosa faccio qui?» nella barra in alto (scorciatoia Alt+G): si apre un pannello a destra e la pagina resta visibile accanto.",
                     "Leggi «Da fare adesso»: i passi sono in ordine di urgenza e ognuno ha il pulsante vero della pagina.",
                     "Clicca il pulsante del passo: si apre il riquadro o il dialogo giusto.",
                     "Per capire uno stato o una soglia apri «Stati e soglie di questa pagina»: c'è anche il valore impostato adesso.",
-                    "Se ti serve altro scrivi la domanda in fondo: si apre l'Assistente con la domanda già inviata e sa da quale pagina arrivi.",
+                    "Se ti serve altro scrivi la domanda in fondo al pannello (Invio per mandare, Maiusc+Invio per andare a capo): la risposta dell'Assistente arriva lì, nel pannello, e sa da quale pagina arrivi. «Ferma» interrompe la risposta; «Apri nella chat completa» porta la stessa domanda nella pagina dell'Assistente.",
                 ]),
                 ("nota", "Vedi solo i passi che puoi fare con i tuoi permessi. Nelle pagine senza guida dinamica trovi i capitoli della guida del modulo."),
             ],
@@ -102,6 +102,13 @@ GUIDA = {
             "sintomo": "Scrivendo dal riquadro «Cosa faccio qui?» la chat rispondeva «errore 403»",
             "fare": [
                 "Corretto: la domanda partiva prima che la pagina avesse il codice di sicurezza della sessione. Se ricapita ricarica la pagina (Ctrl+F5) e riprova.",
+            ],
+        },
+        {
+            "sintomo": "Nel pannello «Cosa faccio qui?» la chat dice «Non hai accesso all'Assistente»",
+            "fare": [
+                "Stato e passi della pagina li vedono tutti; la chat richiede l'accesso al modulo Assistente AI. Chiedilo a chi gestisce i permessi.",
+                "Se la risposta non arriva, premi «Apri nella chat completa»: si apre la pagina dell'Assistente con la stessa domanda.",
             ],
         },
         {
