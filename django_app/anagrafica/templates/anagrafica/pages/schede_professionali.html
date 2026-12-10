@@ -24,9 +24,9 @@
   <div class="rq-testa">
     <h1>Schede professionali</h1>
     <div class="rq-azioni">
-      <a class="rq-btn" href="#">Esporta PDF</a>
-      <a class="rq-btn" href="#">Esporta Excel</a>
-      {% url 'guida_modulo' 'anagrafica' as guida_url %}<a class="rq-btn" href="{{ guida_url }}#sessioni-formative">? Guida</a>
+      {% url 'anagrafica:export' 'schede_professionali' as u_exp %}<a class="rq-btn" href="{{ u_exp }}?format=pdf&amp;scope=filtered{% if request.GET.urlencode %}&amp;{{ request.GET.urlencode }}{% endif %}">Esporta PDF</a>
+      <a class="rq-btn" href="{{ u_exp }}?format=xlsx&amp;scope=filtered{% if request.GET.urlencode %}&amp;{{ request.GET.urlencode }}{% endif %}">Esporta Excel</a>
+      {% url 'guida_modulo' 'anagrafica' as guida_url %}<a class="rq-btn" href="{{ guida_url }}#scheda-professionale">? Guida</a>
     </div>
   </div>
 

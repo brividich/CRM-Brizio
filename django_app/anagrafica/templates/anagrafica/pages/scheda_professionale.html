@@ -7,10 +7,11 @@
 {% include "anagrafica/components/_rc_stili.html" %}
 {% include "anagrafica/components/_semplice_stili.html" %}
 {% include "anagrafica/components/_richieste_stili.html" %}
-{% include "anagrafica/components/_flusso_dinamico.html" %}
 <style>
-.fx-blocco.fx-pieno { grid-column:1 / -1; }
-.sp-anno { margin-left:auto; height:32px !important; min-height:0 !important; width:160px; border:1px solid #e2e8f0; border-radius:10px; font-size:13px; padding:2px 8px; }
+.sp-una { max-width:980px; }
+.sp-una .es-s-tab th { width:190px; background:#fff; color:#64748b; font-size:13px; font-weight:600; border-bottom:1px solid #f1f5f9; vertical-align:top; padding-top:14px; }
+.sp-una .es-s-tab td { padding:12px 16px; font-size:14px; }
+.sp-una small { display:inline; margin-left:8px; color:#64748b; }
 </style>
 {% endblock %}
 
@@ -22,57 +23,24 @@
   <div class="rq-testa">
     <h1>Scheda professionale · {{ nome }}</h1>
     <div class="rq-azioni">
-      <a class="rq-btn" href="#">Esporta PDF</a>
-      <a class="rq-btn" href="#">Esporta Excel</a>
-      <a class="rq-btn rq-btn-p" href="{% url 'anagrafica:richiesta_nuova' %}?persona={{ legacy_id }}">Nuova richiesta</a>
-      {% url 'guida_modulo' 'anagrafica' as guida_url %}<a class="rq-btn" href="{{ guida_url }}#sessioni-formative">? Guida</a>
+      {% if elenco %}<a class="rq-btn" href="{% url 'anagrafica:schede_professionali' %}">Tutte le schede</a>{% endif %}
+      {% url 'anagrafica:export' 'scheda_professionale_sessioni' as u_exp %}<a class="rq-btn" href="{{ u_exp }}?format=pdf&amp;scope=filtered&amp;persona={{ legacy_id }}">Esporta PDF</a>
+      <a class="rq-btn" href="{{ u_exp }}?format=xlsx&amp;scope=filtered&amp;persona={{ legacy_id }}">Esporta Excel</a>
+      {% if puo_chiedere %}<a class="rq-btn rq-btn-p" href="{% url 'anagrafica:richiesta_nuova' %}?persona={{ legacy_id }}">Nuova richiesta</a>{% endif %}
+      {% url 'guida_modulo' 'anagrafica' as guida_url %}<a class="rq-btn" href="{{ guida_url }}#scheda-professionale">? Guida</a>
     </div>
   </div>
 
-  {% url 'anagrafica:scheda_professionale' legacy_id as u %}
-  {% if vista == "b" %}
-  <section class="es-s-card" style="margin-bottom:14px"><div class="es-s-testa"><dl class="es-s-campi">
-    {% for c in persona.campi %}<div class="es-s-campo"><dt>{{ c.etichetta }}:</dt><dd>{{ c.valore }}</dd></div>{% endfor %}
-  </dl></div></section>
-  <nav class="rq-filtri" aria-label="Sezioni della scheda">
-    <a href="{{ u }}?vista=b&scheda=sessioni"{% if scheda_tab == "sessioni" %} class="is-scelto" aria-current="true"{% endif %}>Sessioni formative: {{ n_tutte }}</a>
-    <a href="{{ u }}?vista=b&scheda=mansioni"{% if scheda_tab == "mansioni" %} class="is-scelto" aria-current="true"{% endif %}>Mansioni: {{ persona.mansioni|length }}</a>
-    <a href="{{ u }}?vista=b&scheda=competenze"{% if scheda_tab == "competenze" %} class="is-scelto" aria-current="true"{% endif %}>Competenze: {{ persona.competenze|length }}</a>
-  </nav>
-  {% if scheda_tab == "mansioni" %}
-  <section class="es-s-card">{% include "anagrafica/partials/_scheda_prof_mansioni.html" %}</section>
-  {% elif scheda_tab == "competenze" %}
-  <section class="es-s-card">{% include "anagrafica/partials/_scheda_prof_competenze.html" %}</section>
-  {% else %}
-  <section class="es-s-card">
-    <h2 class="es-s-h">Sessioni formative per anno <span>{{ righe|length }}</span></h2>
-    {% include "anagrafica/partials/_scheda_prof_sessioni.html" with elenco=righe per_anno=1 %}
+  <section class="es-s-card sp-una">
+    <div class="es-tab-wrap" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab"><tbody>
+      <tr><th scope="row">Ruolo</th><td>{% for x in p.ruoli %}<a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello' 'ruolo' x.id %}">{{ x.nome }}</a>{% if not forloop.last %}, {% endif %}{% empty %}Nessuno{% endfor %}</td></tr>
+      <tr><th scope="row">Reparto</th><td>{% if p.reparto %}<a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello' 'reparto' p.reparto.id %}">{{ p.reparto.nome }}</a>{% else %}Nessuno{% endif %}</td></tr>
+      <tr><th scope="row">Responsabile</th><td>{% if p.responsabile %}<a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello' 'team' p.responsabile.id %}">{{ p.responsabile.nome }}</a>{% else %}Nessuno{% endif %}</td></tr>
+      <tr><th scope="row">Mansioni</th><td>{% for m in mansioni %}<a class="sp-chip" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello2' 'mansione' legacy_id m.id %}" title="{{ m.nome }}{% if m.livello %}: {{ m.livello.parola }}{% endif %} · {{ m.stato }}">{{ m.nome }}{% if m.livello %}<b>{{ m.livello.codice }}</b>{% endif %}</a>{% empty %}Nessuna{% endfor %}</td></tr>
+      <tr><th scope="row">Competenze</th><td><a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello' 'competenze' legacy_id %}">{{ n_competenze }} competenz{{ n_competenze|pluralize:"a,e" }}</a>{% if n_sotto %}<small>{{ n_sotto }} sotto il livello richiesto</small>{% endif %}</td></tr>
+      <tr><th scope="row">Sessioni formative</th><td><a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello' 'sessioni' legacy_id %}">{{ n_sessioni }} session{{ n_sessioni|pluralize:"e,i" }}</a>{% if n_in_corso %}<small>{{ n_in_corso }} in corso{% if n_ritardo %}, {{ n_ritardo }} in ritardo{% endif %}</small>{% endif %}</td></tr>
+    </tbody></table></div>
   </section>
-  {% endif %}
-
-  {% else %}
-  <div class="fx-flusso">
-    <div class="fx-blocco fx-pieno"><section class="es-s-card"><div class="es-s-testa"><dl class="es-s-campi">
-      {% for c in persona.campi %}<div class="es-s-campo"><dt>{{ c.etichetta }}:</dt><dd>{{ c.valore }}</dd></div>{% endfor %}
-    </dl></div></section></div>
-
-    <div class="fx-blocco fx-pieno"><section class="es-s-card">
-      <h2 class="es-s-h">Sessioni formative <span>{{ righe|length }} di {{ n_tutte }}</span></h2>
-      <form method="get" style="margin:0"><nav class="rq-filtri" aria-label="Filtra le sessioni formative" style="padding:10px 16px 0">
-        <a href="{{ u }}{% if anno %}?anno={{ anno }}{% endif %}"{% if not filtro %} class="is-scelto" aria-current="true"{% endif %}>Tutte: {{ n_tutte }}</a>
-        {% for f in filtri %}<a href="{{ u }}?tipo={{ f.chiave }}{% if anno %}&anno={{ anno }}{% endif %}"{% if filtro == f.chiave %} class="is-scelto" aria-current="true"{% endif %}>{{ f.nome }}: {{ f.n }}</a>{% endfor %}
-        {% if filtro %}<input type="hidden" name="tipo" value="{{ filtro }}">{% endif %}
-        <select name="anno" class="sp-anno" aria-label="Anno" data-sp-anno><option value="">Tutti gli anni</option>{% for a in anni %}<option value="{{ a }}"{% if anno == a|stringformat:"s" %} selected{% endif %}>{{ a }}</option>{% endfor %}</select>
-      </nav></form>
-      {% include "anagrafica/partials/_scheda_prof_sessioni.html" with elenco=righe %}
-    </section></div>
-
-    <div class="fx-blocco"><section class="es-s-card">{% include "anagrafica/partials/_scheda_prof_mansioni.html" %}</section></div>
-    <div class="fx-blocco fx-largo"><section class="es-s-card">{% include "anagrafica/partials/_scheda_prof_competenze.html" %}</section></div>
-  </div>
-  {% endif %}
 </div>
-<script nonce="{{ csp_nonce }}">
-(function () { var s = document.querySelector('[data-sp-anno]'); if (s) s.addEventListener('change', function () { s.form.submit(); }); })();
-</script>
+{% include "anagrafica/components/_scheda_prof_laterale.html" %}
 {% endblock %}

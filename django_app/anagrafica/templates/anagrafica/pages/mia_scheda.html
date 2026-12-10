@@ -100,7 +100,7 @@
         <div class="hr-card-head"><div>
           <div class="hr-card-title" id="ms-formazione">Formazione e attestati</div>
           <div class="hr-card-desc">Corsi completati: il nome apre il corso con le dispense, «Attestato» apre il PDF.</div>
-        </div></div>
+        </div>{% if legacy_id %}<a class="hr-btn hr-btn-outline hr-btn-sm" href="{% url 'anagrafica:scheda_professionale' legacy_id %}">La mia scheda professionale</a>{% endif %}</div>
         {% if formazione %}
         <div class="ms-table-wrap"><table class="hr-table">
           <thead><tr><th>Corso</th><th>Completato il</th><th>Valido fino al</th><th></th></tr></thead>

@@ -18,7 +18,7 @@
   </section>
   <div class="sp-p-azioni">
     {% if puo_ram or puo_rac %}<a class="rq-btn rq-btn-p" href="{% url 'anagrafica:richiesta_nuova' %}?persona={{ legacy_id }}">Nuova richiesta</a>{% endif %}
-    <a class="rq-btn" href="{% url 'anagrafica:scheda_professionale' legacy_id %}?vista=c">Apri la scheda professionale</a>
+    <a class="rq-btn" href="{% url 'anagrafica:scheda_professionale' legacy_id %}">Apri la scheda professionale</a>
     <a class="rq-btn" href="{% url 'anagrafica:storico_competenze_pdf' legacy_id %}" target="_blank" rel="noopener">Storico in PDF</a>
   </div>
 </div>
@@ -42,7 +42,7 @@
     {% else %}<p class="sp-p-vuoto">La mansione non ha competenze richieste.</p>{% endif %}
   </section>
   <div class="sp-p-azioni">
-    {% if puo_ram %}<a class="rq-btn rq-btn-p" href="{% url 'anagrafica:richiesta_nuova' %}?tipo=aggiunta&persona={{ legacy_id }}&mansione={{ m.mansione_id }}">Chiedi un livello più alto</a>{% endif %}
+    {% if puo_ram %}<a class="rq-btn rq-btn-p" href="{% url 'anagrafica:richiesta_nuova' %}?tipo=aggiunta&amp;persona={{ legacy_id }}&amp;mansione={{ m.mansione_id }}">Chiedi un livello più alto</a>{% endif %}
     <a class="rq-btn" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello' 'persona' legacy_id %}">Scheda di {{ nome }}</a>
   </div>
 </div>
@@ -67,7 +67,7 @@
     {% else %}<p class="sp-p-vuoto">Nessuna valutazione registrata.</p>{% endif %}
   </section>
   <div class="sp-p-azioni">
-    {% if puo_rac and c.catalogo_id %}<a class="rq-btn rq-btn-p" href="{% url 'anagrafica:richiesta_nuova' %}?tipo=competenza&persona={{ legacy_id }}&competenza={{ c.catalogo_id }}">Chiedi l'aggiornamento della competenza</a>{% endif %}
+    {% if puo_rac and c.catalogo_id %}<a class="rq-btn rq-btn-p" href="{% url 'anagrafica:richiesta_nuova' %}?tipo=competenza&amp;persona={{ legacy_id }}&amp;competenza={{ c.catalogo_id }}">Chiedi l'aggiornamento della competenza</a>{% endif %}
   </div>
 </div>
 
@@ -102,6 +102,10 @@
     {% for f in filtri %}<a data-sp-apri data-sp-sostituisci href="{{ u }}?tipo={{ f.chiave }}"{% if filtro == f.chiave %} class="is-scelto" aria-current="true"{% endif %}>{{ f.nome }}: {{ f.n }}</a>{% endfor %}
   </nav>
   {% include "anagrafica/partials/_scheda_prof_pannello_sessioni.html" %}
+  <div class="sp-p-azioni">{% url 'anagrafica:export' 'scheda_professionale_sessioni' as u_exp %}
+    <a class="rq-btn" href="{{ u_exp }}?format=pdf&amp;scope=filtered&amp;persona={{ legacy_id }}{% if filtro %}&amp;tipo={{ filtro }}{% endif %}">Esporta PDF</a>
+    <a class="rq-btn" href="{{ u_exp }}?format=xlsx&amp;scope=filtered&amp;persona={{ legacy_id }}{% if filtro %}&amp;tipo={{ filtro }}{% endif %}">Esporta Excel</a>
+  </div>
 </div>
 
 {% else %}

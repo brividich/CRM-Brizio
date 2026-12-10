@@ -203,6 +203,32 @@ GUIDA = {
             ],
         },
         {
+            "id": "scheda-professionale",
+            "titolo": "Scheda professionale del dipendente",
+            "blocchi": [
+                ("p", "Organizzazione → Richieste → «Schede professionali». L'elenco ha una riga per persona con "
+                      "ruolo, reparto, responsabile e mansioni (accanto alla mansione il livello). Qualità e HR "
+                      "vedono tutti, il responsabile il suo team, ognuno sé stesso. La scheda di una persona si "
+                      "apre anche da «Il mio team» («Scheda professionale») e da «La mia scheda»."),
+                ("def", [
+                    ("La scheda", "sei righe: Ruolo, Reparto, Responsabile, Mansioni, Competenze, Sessioni formative. "
+                                  "Ogni voce si clicca e apre a destra la sua scheda laterale."),
+                    ("Scheda laterale", "si naviga come una seconda pagina: dalla mansione alle sue competenze, dalla "
+                                        "competenza alle sessioni formative e allo «Storico dei livelli». In alto il "
+                                        "percorso e «← Indietro»; Esc o × la chiudono."),
+                    ("Sessioni formative", "tutti i fatti formativi della persona in un elenco solo: le righe delle "
+                                           "sessioni formative (Pregressa, Apprendimento, Corso), le edizioni dei corsi "
+                                           "frequentate senza una richiesta e i completamenti a libretto. Filtri: "
+                                           "«Corsi», «Apprendimento», «Pregresse», «In corso», «In ritardo»."),
+                    ("Intervenire", "«Chiedi un livello più alto» sulla mansione e «Chiedi l'aggiornamento della "
+                                    "competenza» aprono la richiesta già compilata; compaiono a chi può aprirla. Il "
+                                    "livello cambia solo attraverso la sessione formativa."),
+                    ("Esportare", "«Esporta PDF» ed «Esporta Excel»: nell'elenco le persone che vedi con i filtri "
+                                  "scelti, nella scheda le sessioni formative della persona."),
+                ]),
+            ],
+        },
+        {
             "id": "sessioni-formative",
             "titolo": "Sessioni formative: dalla richiesta approvata al nuovo livello",
             "blocchi": [

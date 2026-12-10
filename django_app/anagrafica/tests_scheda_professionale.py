@@ -1,0 +1,170 @@
+"""Scheda professionale del dipendente: elenco, scheda della persona, scheda laterale, export."""
+from __future__ import annotations
+
+from datetime import timedelta
+from unittest import mock
+
+from django.urls import reverse
+from django.utils import timezone
+
+from .models import AbilitazioneMacchina
+from .services import scheda_professionale as sp
+from .services import sessioni as svc
+from .tests_sessioni import _Scenario
+
+
+class _Base(_Scenario):
+    def setUp(self):
+        super().setUp()
+        oggi = timezone.localdate()
+        self.sessione = self._aperta()
+        svc.valuta(self.capo, self._riga(self.sessione, self.v_disegno), modalita="P", livello="L",
+                   descrizione="Disegni letti in prova pratica", data_verifica=oggi)
+        svc.valuta(self.capo, self._riga(self.sessione, self.v_misure), modalita="A", tutor_nome="Tutor di prova",
+                   dal=oggi - timedelta(days=20), al=oggi + timedelta(days=160))
+        self.ab_torno = AbilitazioneMacchina.objects.get(legacy_anagrafica_id=self.rossi, competenza=self.torno)
+
+    def come(self, attore):
+        self.client.force_login(attore.user)
+        return mock.patch("anagrafica.services.richieste.attore", return_value=attore)
+
+    def pannello(self, quale, uno, due=None, **params):
+        nome, args = ("scheda_professionale_pannello2", [quale, uno, due]) if due else ("scheda_professionale_pannello", [quale, uno])
+        return self.client.get(reverse(f"anagrafica:{nome}", args=args), params)
+
+
+class VisibilitaTests(_Base):
+    def test_chi_vede_chi(self):
+        self.assertIn(self.rossi, sp.visibili(self.hr))
+        self.assertIn(self.verdi, sp.visibili(self.hr))
+        self.assertEqual(sp.visibili(self.capo), {self.rossi, self.bianchi})
+        self.assertEqual(sp.visibili(self.persona), {self.rossi})
+        self.assertEqual(sp.visibili(self.estraneo), {self.gialli})
+
+    def test_scheda_e_pannelli_chiusi_a_chi_non_vede_la_persona(self):
+        with self.come(self.estraneo):
+            self.assertEqual(self.client.get(reverse("anagrafica:scheda_professionale", args=[self.rossi])).status_code, 404)
+            for tipo in ("persona", "competenze", "sessioni"):
+                self.assertEqual(self.pannello(tipo, self.rossi).status_code, 404, tipo)
+            self.assertEqual(self.pannello("mansione", self.rossi, self.ab_torno.pk).status_code, 404)
+            r = self.client.get(reverse("anagrafica:schede_professionali"))
+            self.assertEqual([x["id"] for x in r.context["righe"]], [self.gialli])
+
+    def test_il_responsabile_vede_il_team_nell_elenco(self):
+        with self.come(self.capo):
+            r = self.client.get(reverse("anagrafica:schede_professionali"))
+        self.assertEqual({x["id"] for x in r.context["righe"]}, {self.rossi, self.bianchi})
+        self.assertNotContains(r, "{#")
+        rossi = next(x for x in r.context["righe"] if x["id"] == self.rossi)
+        self.assertIn("Tornio T9", [m["nome"] for m in rossi["mansioni"]])
+        self.assertContains(r, reverse("anagrafica:scheda_professionale_pannello2", args=["mansione", self.rossi, self.ab_torno.pk]))
+
+
+class SchedaTests(_Base):
+    def test_sei_righe_con_i_conteggi(self):
+        with self.come(self.capo):
+            r = self.client.get(reverse("anagrafica:scheda_professionale", args=[self.rossi]))
+        self.assertEqual(r.status_code, 200)
+        self.assertNotContains(r, "{#")
+        self.assertEqual((r.context["n_sessioni"], r.context["n_in_corso"], r.context["n_ritardo"]), (2, 1, 0))
+        self.assertEqual(r.context["n_competenze"], 4)
+        for etichetta in ("Ruolo", "Reparto", "Responsabile", "Mansioni", "Competenze", "Sessioni formative"):
+            self.assertContains(r, f'<th scope="row">{etichetta}</th>', html=True)
+        self.assertContains(r, "Nuova richiesta")
+
+    def test_la_persona_apre_la_sua_e_non_chiede(self):
+        with self.come(self.persona):
+            r = self.client.get(reverse("anagrafica:scheda_professionale", args=[self.rossi]))
+            self.assertEqual(r.status_code, 200)
+            self.assertNotContains(r, "Nuova richiesta")
+            self.assertNotContains(r, "Tutte le schede")
+            self.assertEqual(self.client.get(reverse("anagrafica:scheda_professionale", args=[self.bianchi])).status_code, 404)
+
+    def test_filtri_dell_elenco(self):
+        with self.come(self.hr):
+            url = reverse("anagrafica:schede_professionali")
+            tutte = self.client.get(url).context["totale"]
+            r = self.client.get(url, {"q": "tornio"})
+            self.assertEqual([x["id"] for x in r.context["righe"]], [self.rossi])
+            self.assertEqual(r.context["totale"], tutte)
+            r = self.client.get(url, {"reparto": self.in1.pk})
+            self.assertTrue(all(x["reparto"]["id"] == self.in1.pk for x in r.context["righe"]))
+
+
+class PannelliTests(_Base):
+    def test_mansione_competenza_e_richiesta_precompilata(self):
+        with self.come(self.capo):
+            r = self.pannello("mansione", self.rossi, self.ab_torno.pk)
+            self.assertContains(r, 'data-sp-titolo="Tornio T9"')
+            self.assertContains(r, reverse("anagrafica:scheda_professionale_pannello2", args=["competenza", self.rossi, self.v_disegno.pk]))
+            self.assertContains(r, f"tipo=aggiunta&amp;persona={self.rossi}&amp;mansione={self.torno.pk}")
+            r = self.pannello("competenza", self.rossi, self.v_disegno.pk)
+            self.assertContains(r, self.sessione.codice)
+            self.assertEqual([x["cosa"] for x in r.context["sessioni"]], ["Lettura disegno"])
+            self.assertEqual(len(r.context["storico"]), 1)
+            self.assertContains(r, f"tipo=competenza&amp;persona={self.rossi}&amp;competenza={self.disegno.pk}")
+            self.assertEqual(self.pannello("mansione", self.rossi, 999999).status_code, 404)
+            self.assertEqual(self.pannello("altro", self.rossi).status_code, 404)
+
+    def test_la_persona_non_ha_i_pulsanti_di_richiesta(self):
+        with self.come(self.persona):
+            r = self.pannello("mansione", self.rossi, self.ab_torno.pk)
+        self.assertEqual(r.status_code, 200)
+        self.assertNotContains(r, "Chiedi un livello più alto")
+
+    def test_sessioni_con_filtro_e_competenze(self):
+        with self.come(self.capo):
+            r = self.pannello("sessioni", self.rossi)
+            self.assertEqual(len(r.context["sessioni"]), 2)
+            r = self.pannello("sessioni", self.rossi, tipo="apprendimento")
+            self.assertEqual([x["cosa"] for x in r.context["sessioni"]], ["Misure"])
+            self.assertContains(r, "tipo=apprendimento")
+            r = self.pannello("competenze", self.rossi)
+            self.assertContains(r, "Lettura disegno")
+            self.assertNotContains(r, "{#")
+
+    def test_ruolo_reparto_e_team_solo_con_persone_visibili(self):
+        with self.come(self.capo):
+            r = self.pannello("reparto", self.in1.pk)
+            self.assertEqual(r.status_code, 200)
+            self.assertTrue({x["id"] for x in r.context["persone"]} <= {self.rossi, self.bianchi})
+            r = self.pannello("ruolo", self.op.pk)
+            self.assertTrue({x["id"] for x in r.context["persone"]} <= {self.rossi, self.bianchi})
+        with self.come(self.estraneo):
+            self.assertEqual(self.pannello("reparto", self.in1.pk).status_code, 404)
+
+
+class ExportTests(_Base):
+    def _righe(self, chiave, **params):
+        from .exports import EXPORT_SPECS
+
+        richiesta = mock.Mock(GET=params)
+        return EXPORT_SPECS[chiave].dataset(richiesta, "filtered")
+
+    def test_elenco_solo_le_persone_visibili(self):
+        with mock.patch("anagrafica.services.richieste.attore", return_value=self.capo):
+            righe = self._righe("schede_professionali")
+            self.assertEqual(len(righe), 2)
+            self.assertEqual(len(self._righe("schede_professionali", q="tornio")), 1)
+            self.assertIn("Tornio T9 (I)", next(r for r in righe if "Tornio" in r["mansioni"])["mansioni"])
+
+    def test_sessioni_della_persona_e_rifiuto(self):
+        from django.http import Http404
+
+        with mock.patch("anagrafica.services.richieste.attore", return_value=self.capo):
+            righe = self._righe("scheda_professionale_sessioni", persona=str(self.rossi))
+            self.assertEqual({r["tipo"] for r in righe}, {"Pregressa", "Apprendimento"})
+            self.assertEqual(len(self._righe("scheda_professionale_sessioni", persona=str(self.rossi), tipo="pregressa")), 1)
+        with mock.patch("anagrafica.services.richieste.attore", return_value=self.estraneo):
+            with self.assertRaises(Http404):
+                self._righe("scheda_professionale_sessioni", persona=str(self.rossi))
+            with self.assertRaises(Http404):
+                self._righe("scheda_professionale_sessioni")
+
+    def test_file_scaricabili(self):
+        with self.come(self.hr):
+            for chiave, extra in (("schede_professionali", {}), ("scheda_professionale_sessioni", {"persona": self.rossi})):
+                for formato, tipo in (("pdf", "application/pdf"), ("xlsx", "spreadsheet")):
+                    r = self.client.get(reverse("anagrafica:export", args=[chiave]), {"format": formato, "scope": "filtered", **extra})
+                    self.assertEqual(r.status_code, 200, (chiave, formato))
+                    self.assertIn(tipo, r["Content-Type"])
