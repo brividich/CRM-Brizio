@@ -34,34 +34,61 @@ _PESO = {"pericolo": 3, "avviso": 2, "ok": 1, "spento": 0}
 
 def fase(legacy_id: int, oggi: date | None = None) -> dict:
     """``{"codice", "testo", "data", "pratica_url"}``."""
+    return fasi([legacy_id], oggi)[legacy_id]
+
+
+def fasi(legacy_ids, oggi: date | None = None) -> dict[int, dict]:
+    """:func:`fase` di più persone in poche query (elenchi del SOC: Registro identità per persona).
+
+    Unica regola: :func:`fase` chiama questa funzione con una sola persona.
+    """
     from django.urls import reverse
 
     from ..models import DipendenteAnagraficaAziendale, OffboardingPratica, OnboardingPratica
     from .in_forza import cessati_ids
 
     oggi = oggi or timezone.localdate()
-    az = DipendenteAnagraficaAziendale.objects.filter(legacy_anagrafica_id=legacy_id).first()
-    if legacy_id in cessati_ids(oggi):
-        data = az.data_cessazione if az else None
-        return {"codice": "cessato", "testo": "Cessato" + (f" il {data:%d/%m/%Y}" if data else ""), "data": data,
-                "pratica_url": ""}
-    uscita = (OffboardingPratica.objects.filter(legacy_anagrafica_id=legacy_id,
-                                                stato__in=OffboardingPratica.STATI_APERTI)
-              .order_by("-created_at").first())
-    data_uscita = uscita.data_cessazione_prevista if uscita else (
-        az.data_cessazione if az and az.data_cessazione and az.data_cessazione >= oggi else None)
-    if uscita or data_uscita:
-        return {"codice": "uscita", "testo": "In uscita" + (f" il {data_uscita:%d/%m/%Y}" if data_uscita else ""),
-                "data": data_uscita, "pratica_url": ""}
-    ingresso = (OnboardingPratica.objects.filter(legacy_anagrafica_id=legacy_id,
-                                                 stato__in=OnboardingPratica.STATI_APERTI)
-                .order_by("-created_at").first())
-    assunto = az.data_assunzione_ultima if az else None
-    if ingresso or (assunto and oggi - timedelta(days=GIORNI_INGRESSO) <= assunto <= oggi + timedelta(days=GIORNI_INGRESSO)):
-        data = (ingresso.data_assunzione if ingresso and ingresso.data_assunzione else assunto)
-        return {"codice": "ingresso", "testo": "In ingresso" + (f" dal {data:%d/%m/%Y}" if data else ""), "data": data,
-                "pratica_url": reverse("anagrafica:onboarding_detail", args=[ingresso.pk]) if ingresso else ""}
-    return {"codice": "in_forza", "testo": "In forza", "data": None, "pratica_url": ""}
+    ids = sorted({int(x) for x in legacy_ids if x is not None})
+    if not ids:
+        return {}
+    cessati = cessati_ids(oggi)
+    az_di: dict[int, object] = {}
+    uscite: dict[int, object] = {}
+    ingressi: dict[int, object] = {}
+    for i in range(0, len(ids), 1000):  # SQL Server: al massimo 2100 parametri per query
+        blocco = ids[i:i + 1000]
+        for az in DipendenteAnagraficaAziendale.objects.filter(legacy_anagrafica_id__in=blocco).order_by("pk"):
+            az_di.setdefault(az.legacy_anagrafica_id, az)
+        for p in (OffboardingPratica.objects.filter(legacy_anagrafica_id__in=blocco, stato__in=OffboardingPratica.STATI_APERTI)
+                  .order_by("created_at")):
+            uscite[p.legacy_anagrafica_id] = p  # in ordine di creazione: resta la più recente
+        for p in (OnboardingPratica.objects.filter(legacy_anagrafica_id__in=blocco, stato__in=OnboardingPratica.STATI_APERTI)
+                  .order_by("created_at")):
+            ingressi[p.legacy_anagrafica_id] = p
+    out: dict[int, dict] = {}
+    for lid in ids:
+        az = az_di.get(lid)
+        if lid in cessati:
+            data = az.data_cessazione if az else None
+            out[lid] = {"codice": "cessato", "testo": "Cessato" + (f" il {data:%d/%m/%Y}" if data else ""), "data": data,
+                        "pratica_url": ""}
+            continue
+        uscita = uscite.get(lid)
+        data_uscita = uscita.data_cessazione_prevista if uscita else (
+            az.data_cessazione if az and az.data_cessazione and az.data_cessazione >= oggi else None)
+        if uscita or data_uscita:
+            out[lid] = {"codice": "uscita", "testo": "In uscita" + (f" il {data_uscita:%d/%m/%Y}" if data_uscita else ""),
+                        "data": data_uscita, "pratica_url": ""}
+            continue
+        ingresso = ingressi.get(lid)
+        assunto = az.data_assunzione_ultima if az else None
+        if ingresso or (assunto and oggi - timedelta(days=GIORNI_INGRESSO) <= assunto <= oggi + timedelta(days=GIORNI_INGRESSO)):
+            data = (ingresso.data_assunzione if ingresso and ingresso.data_assunzione else assunto)
+            out[lid] = {"codice": "ingresso", "testo": "In ingresso" + (f" dal {data:%d/%m/%Y}" if data else ""), "data": data,
+                        "pratica_url": reverse("anagrafica:onboarding_detail", args=[ingresso.pk]) if ingresso else ""}
+            continue
+        out[lid] = {"codice": "in_forza", "testo": "In forza", "data": None, "pratica_url": ""}
+    return out
 
 
 def valuta(f: dict, *, presente: bool = True, abilitato=None, ultimo_accesso=None, mfa=None,

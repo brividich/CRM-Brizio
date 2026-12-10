@@ -82,7 +82,8 @@
   <div class="m177-testa">
     <h2 class="m177-h2">Caselle condivise</h2>
   </div>
-  <p class="sec-muted sec-small">Account senza licenza o classificati «Casella condivisa o sala». Chi può aprire una casella condivisa non è esposto da Microsoft Graph: scegli tu chi la usa, ed è quello che compare nel foglio.</p>
+  <p class="sec-muted sec-small">Caselle che non sono di una persona (condivise, sale, servizi, con o senza licenza){% if tutte_le_caselle %} e, adesso, anche quelle delle persone{% endif %}. Chi può aprire una casella condivisa non è esposto da Microsoft Graph: scegli tu chi la usa, ed è quello che compare nel foglio.
+    {% if tutte_le_caselle %}<a href="{% url 'security:persone_mod177' %}#m177-caselle">Solo le caselle che non sono di una persona</a>{% else %}<a href="?caselle=tutte#m177-caselle">Non trovi una casella? Mostra anche quelle delle persone</a>{% endif %}</p>
   <div class="sec-table-wrap">
     <table class="sec-table" id="m177-caselle">
       <thead><tr><th>Nel MOD.177</th><th>Indirizzo</th><th>Nome</th><th>Chi la usa</th></tr></thead>
@@ -128,6 +129,25 @@
       </tbody>
     </table>
   </div>
+</section>
+<section class="sec-panel" style="margin-top:12px" id="m177-a-mano">
+  <div class="m177-testa"><h2 class="m177-h2">Voci scritte a mano{% if n_manuali %} ({{ n_manuali }}){% endif %}</h2></div>
+  <p class="sec-muted sec-small">Per gli indirizzi che Microsoft 365 non mostra o mostra male: per esempio <em>sgi@…</em> che arriva a tutti. Scrivi l'indirizzo, il tipo e in «Comprende» i membri, uno per riga (anche una frase: «TUTTI gli indirizzi aziendali»). Per un alias, in «Comprende» va l'indirizzo a cui arriva. Riga vuota = voce tolta. Finiscono nel foglio come le altre.</p>
+  <div class="sec-table-wrap">
+    <table class="sec-table" id="m177-manuali">
+      <thead><tr><th>Indirizzo</th><th>Tipo</th><th>Comprende</th></tr></thead>
+      <tbody>
+      {% for m in manuali %}
+        <tr>
+          <td><input type="email" name="man_indirizzo" value="{{ m.indirizzo }}" maxlength="255" placeholder="es. sgi@azienda.it"{% if not can_manage %} disabled{% endif %} aria-label="Indirizzo"></td>
+          <td><select name="man_tipo"{% if not can_manage %} disabled{% endif %} aria-label="Tipo">{% for v, l in tipi_manuali %}<option value="{{ v }}"{% if m.tipo == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></td>
+          <td><textarea name="man_testo" rows="1" maxlength="1000" placeholder="un membro per riga, oppure l'indirizzo a cui arriva l'alias"{% if not can_manage %} disabled{% endif %} aria-label="Comprende" style="width:100%;min-width:260px">{{ m.testo }}</textarea></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="sec-muted sec-small">Servono più righe? Salva: dopo il salvataggio ne compaiono altre tre vuote.</p>
 </section>
 {% if can_manage %}
 <div class="m177-salva"><button class="sec-button-primary" type="submit">Salva la scelta</button> <span class="sec-muted sec-small">Il file non cambia subito: si aggiorna alla prossima lettura (con l'aggiornamento automatico acceso) o con «Pubblica ora».</span></div>

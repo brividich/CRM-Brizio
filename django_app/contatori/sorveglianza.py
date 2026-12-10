@@ -676,21 +676,88 @@ def _elenco(testo: str) -> list[str]:
     return [x.strip() for x in (testo or "").replace(";", ",").replace(chr(10), ",").split(",") if "@" in x]
 
 
-def _manda(oggetto: str, corpo: str, cfg, *, allegati=None, a=None, pulsante: tuple[str, str] | None = None,
-           teams: bool = False) -> int:
-    """Email (ai destinatari o ad ``a``) e notifica nel portale; con ``teams`` anche il flusso Teams impostato.
-    ``pulsante`` = (testo, percorso) aggiunge un pulsante. Ritorna quanti destinatari email."""
-    import html
+TONI_EMAIL = {"danger": ("#b91c1c", "#fef2f2"), "warn": ("#b45309", "#fffbeb"), "ok": ("#15803d", "#f0fdf4"),
+              "info": ("#1d4ed8", "#eff6ff")}
+TONO_STATO = {"GIU": "danger", "ATTENZIONE": "warn", "OK": "ok"}
+FASCIA_TONO = {"danger": "Non raggiungibile: serve un controllo sul posto", "warn": "In attenzione: risponde solo in parte",
+               "ok": "Di nuovo raggiungibile", "info": "Prova dell'allarme: nessun asset è caduto"}
 
+
+def _riga_chiave(r: str) -> tuple[str, str] | None:
+    chiave, sep, valore = r.partition(": ")
+    if sep and 0 < len(chiave) <= 24 and not chiave.startswith(("-", " ")) and valore:
+        return chiave, valore
+    return None
+
+
+def corpo_email_html(corpo: str, *, oggetto: str = "", tono: str = "") -> str:
+    """Il testo dell'avviso in HTML ordinato per le email: fascia colorata con l'oggetto, blocchi «Chiave: valore»
+    in tabella, elenchi «- …» puntati, controlli («  ping: OK · …») con il bollino verde/rosso, il percorso
+    del portale come link. Stesso testo della versione semplice (email senza HTML, Teams, notifica)."""
+    import html
+    import re
+
+    esc = html.escape
+    pagina = reverse("contatori:sorveglianza")
+    out = []
+    if tono in TONI_EMAIL:
+        colore, sfondo = TONI_EMAIL[tono]
+        out.append(f'<div style="margin:0 0 14px;padding:10px 14px;border-left:4px solid {colore};background:{sfondo};'
+                   f'border-radius:6px;font-weight:700;color:{colore};">{esc(FASCIA_TONO.get(tono, oggetto))}</div>')
+    blocchi = [b.split("\n") for b in re.split(r"\n\s*\n", corpo.strip()) if b.strip()]
+    for righe in blocchi:
+        if all(r.startswith("- ") for r in righe):
+            out.append('<ul style="margin:0 0 12px;padding-left:20px;line-height:1.55;">'
+                       + "".join(f"<li>{esc(r[2:])}</li>" for r in righe) + "</ul>")
+            continue
+        titolo = righe[0] if len(righe) > 1 and righe[0].endswith(":") and all(r.startswith("  ") for r in righe[1:]) else ""
+        controlli = righe[1:] if titolo else []
+        if controlli:
+            celle = []
+            for r in controlli:
+                nome, _, resto = r.strip().partition(": ")
+                esito, _, dettaglio = resto.partition(" · ")
+                colore = {"OK": "#15803d", "NO": "#b91c1c"}.get(esito, "#64748b")
+                celle.append(f'<tr><td style="padding:4px 10px 4px 0;white-space:nowrap;"><span style="display:inline-block;'
+                             f'min-width:26px;padding:1px 6px;border-radius:9px;background:{colore};color:#fff;font-size:11px;'
+                             f'font-weight:700;text-align:center;">{esc(esito)}</span> <b>{esc(nome)}</b></td>'
+                             f'<td style="padding:4px 0;color:#475569;">{esc(dettaglio)}</td></tr>')
+            out.append(f'<p style="margin:0 0 6px;font-weight:700;">{esc(titolo[:-1])}</p>'
+                       f'<table role="presentation" style="border-collapse:collapse;margin:0 0 12px;font-size:13px;">{"".join(celle)}</table>')
+            continue
+        coppie = [_riga_chiave(r) for r in righe]
+        if len(righe) > 1 and sum(1 for c in coppie if c) >= len(righe) - 1:
+            from core.email_utils import email_facts_table
+
+            titolo_blocco = next((r for r, c in zip(righe, coppie) if not c), "")
+            if titolo_blocco:
+                out.append(f'<p style="margin:0 0 6px;font-weight:700;font-size:15px;">{esc(titolo_blocco)}</p>')
+            out.append(f'<div style="margin:0 0 14px;">{email_facts_table([c for c in coppie if c])}</div>')
+            continue
+        for r in righe:
+            # «… (indirizzo della pagina)»: nell'HTML c'è il pulsante «Apri Asset critici», l'indirizzo resta nel testo semplice
+            testo = esc(re.sub(r"\s*\((?:https?://[^\s)]*)?" + re.escape(pagina) + r"\)", "", r))
+            out.append(f'<p style="margin:0 0 10px;line-height:1.55;">{testo}</p>')
+    return "".join(out)
+
+
+def _manda(oggetto: str, corpo: str, cfg, *, allegati=None, a=None, pulsante: tuple[str, str] | None = None,
+           teams: bool = False, tono: str = "") -> int:
+    """Email (ai destinatari o ad ``a``) e notifica nel portale; con ``teams`` anche il flusso Teams impostato.
+    ``pulsante`` = (testo, percorso) aggiunge un pulsante; ``tono`` (danger/warn/ok/info) la fascia colorata in cima.
+    Ritorna quanti destinatari email."""
     from core.email_utils import email_cta, send_hub_mail
     from core.notifiche import invia_notifica_email
 
     url = reverse("contatori:sorveglianza")
     elenco = list(a) if a is not None else destinatari(cfg)
-    corpo_html = "".join(f'<p style="margin:0 0 10px;line-height:1.6;">{html.escape(r) or "&nbsp;"}</p>' for r in corpo.split("\n"))
+    corpo = corpo.replace(f"({url})", f"({link(url)})") if link(url) != url else corpo
+    corpo_html = corpo_email_html(corpo, oggetto=oggetto, tono=tono)
     if pulsante:
         corpo_html += email_cta(pulsante[0], link(pulsante[1]))
         corpo += f"\n\n{pulsante[0]}: {link(pulsante[1])}"
+    else:
+        corpo_html += email_cta("Apri Asset critici", link(url))
     try:
         if elenco:
             send_hub_mail(oggetto, corpo, elenco, title=oggetto, email_type="Monitoraggio IT", attachments=allegati,
@@ -737,12 +804,12 @@ def _avvisa(s: SorveglianzaAsset, nuovo: str, testo: str, esiti: dict, cfg, *, p
     oggetto = f"{'[PROVA] ' if prova else ''}Asset critico {ETICHETTE_STATO.get(nuovo, nuovo)}: {s.asset.name}"
     corpo = "\n".join([
         f"{_descrizione(s)}", f"IP: {esiti.get('ip') or ip_di(s) or '—'}", f"Esito: {testo}",
-        f"Rilevato il {timezone.localtime(timezone.now()):%d/%m/%Y alle %H:%M}", "", "Controlli:", *_righe_controlli(esiti), "",
+        f"Rilevato: {timezone.localtime(timezone.now()):%d/%m/%Y alle %H:%M}", "", "Controlli:", *_righe_controlli(esiti), "",
         *([f"Ticket: {s.ticket.numero_ticket}", ""] if s.ticket_id and s.ticket else []),
         f"Dettaglio, «Me ne occupo» e storico: Contatori IT › Asset critici ({reverse('contatori:sorveglianza')}).",
         *(["", "Questa è una prova dell'allarme: nessun asset è caduto. Conferma di averla ricevuta con il pulsante."] if prova else []),
     ])
-    return _manda(oggetto, corpo, cfg, teams=True, pulsante=pulsante)
+    return _manda(oggetto, corpo, cfg, teams=True, pulsante=pulsante, tono="info" if prova else TONO_STATO.get(nuovo, ""))
 
 
 def _spedisci_uno(avviso: dict, cfg) -> None:
@@ -783,7 +850,7 @@ def spedisci(coda: list, cfg) -> None:
             s = a["s"]
             righe.append(f"- {_descrizione(s)} · porta {s.porta_switch or '—'} · {a['testo']}")
         righe += ["", f"Dettaglio, «Me ne occupo» e storico: Contatori IT › Asset critici ({reverse('contatori:sorveglianza')})."]
-        n = _manda(oggetto, "\n".join(righe), cfg, teams=True)
+        n = _manda(oggetto, "\n".join(righe), cfg, teams=True, tono=TONO_STATO.get(nuovo, ""))
         for a in avvisi:
             a["evento"].avvisati = n
             a["evento"].testo = (a["evento"].testo + f" · avviso unico per {comune or f'lo switch {sw.nome}'} ({len(avvisi)} asset)")[:500]
@@ -1147,8 +1214,8 @@ def messa_a_punto(cfg, sorvegliati, *, ora=None) -> list[dict]:
          "testo": "Prova l'allarme e fatti confermare che è arrivato" if not prova or prova.confermata_il else
                   f"Aspetta la conferma della prova del {timezone.localtime(prova.inizio):%d/%m}",
          "aiuto": "La prova passa da email, notifica, Teams e SOC: chi la riceve preme «Ho ricevuto la prova».",
-         "azione": "post" if not prova or prova.confermata_il else "", "bersaglio": "contatori:sorveglianza_prova",
-         "pulsante": "Prova l'allarme"},
+         "azione": "post", "bersaglio": "contatori:sorveglianza_prova",
+         "pulsante": "Prova l'allarme" if not prova or prova.confermata_il else "Rifai la prova"},
         {"chiave": "secondo", "fatto": bool((cfg.escalation_destinatari or "").strip() or cfg.teams_endpoint_id),
          "testo": "Indica il secondo livello o il canale Teams",
          "aiuto": f"Se nessuno preme «Me ne occupo» entro {cfg.escalation_minuti or 30} minuti, avvisa il responsabile.",

@@ -105,7 +105,12 @@ class RestituzioneTests(_Persone):
         self.assertEqual((self.pc.assignment_to, self.pc.status), ("", Asset.STATUS_IN_STOCK))
         self.assertEqual(r.destino.stato, DestinoPc.RIUSO)
         self.assertEqual(iso.da_restituire(), [])
-        self.assertTrue(iso.verbale_restituzione_pdf(r).startswith(b"%PDF"))
+        pdf = iso.verbale_restituzione_pdf(r)
+        self.assertTrue(pdf.startswith(b"%PDF"))
+        import fitz
+
+        pagina = fitz.open(stream=pdf, filetype="pdf")[0].rect
+        self.assertLess(pagina.width, pagina.height)  # n.16: verbale in A4 verticale
         self.assertTrue(any(riga[1] == "Restituzione" for riga in cv.registro()))
 
     def test_controllo_iso_5_11_non_conforme_oltre_7_giorni(self):

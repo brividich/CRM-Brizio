@@ -152,6 +152,22 @@ class QrImageAndPanelTests(TestCase):
         self.assertIn("attachment", response["Content-Disposition"])
         self.assertEqual(response["X-Content-Type-Options"], "nosniff")
 
+    def test_immagine_senza_500_codici_strani_e_cache_ko(self):
+        """Misura di produzione 10/12: 10 errori 500 su asset_qr_image il 3-4/12. Cause: codici asset con «/» o
+        vuoti (corretto il 07/12) e la cache su database che può fallire in scrittura: ora il QR esce comunque."""
+        from unittest import mock
+
+        self.client.force_login(self.user)
+        for tag in ("AST/QR/1", " AST-SPAZIO "):
+            a = Asset.objects.create(asset_tag=tag, name="QR strano")
+            r = self.client.get(reverse("assets:asset_qr_image", kwargs={"id": a.id}))
+            self.assertEqual(r.status_code, 200, tag)
+        with mock.patch("assets.services.asset_qr.cache.set", side_effect=RuntimeError("PRIMARY KEY")), \
+                mock.patch("assets.services.asset_qr.cache.get", side_effect=RuntimeError("timeout")):
+            r = self.client.get(reverse("assets:asset_qr_image", kwargs={"id": self.asset.id}) + "?size=s")
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.content.startswith(b"\x89PNG"))
+
     def test_cache_key_changes_with_tag_and_token(self):
         class _Req:
             def build_absolute_uri(self, path):

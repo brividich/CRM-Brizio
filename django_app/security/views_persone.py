@@ -128,6 +128,53 @@ def _ticket_account(request, utenti, titolo=""):
     return caso
 
 
+def _data_post(request, campo="scadenza"):
+    from datetime import datetime
+
+    try:
+        return datetime.strptime(request.POST.get(campo, "").strip(), "%Y-%m-%d").date()
+    except ValueError:
+        return None
+
+
+def _accetta_rischio(request, utenti) -> bool:
+    """Accettazione del rischio di un problema su uno o più account (n.19). Messaggi e audit qui."""
+    codice = request.POST.get("problema", "")
+    try:
+        create = svc.accetta_rischio(utenti, codice, motivo=request.POST.get("motivo", ""), scadenza=_data_post(request),
+                                     user=request.user)
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        return False
+    for regola in create:
+        _audit(request, "soc_persone_rischio_accettato", {"account": (regola.match_payload or {}).get("upn", ""),
+                                                          "problema": svc.ACCETTABILI.get(codice, codice), "motivo": regola.reason,
+                                                          "scadenza": f"{timezone.localtime(regola.expires_at):%d/%m/%Y}", "regola_id": regola.pk},
+               oggetto=regola)
+    n = len(create)
+    messages.success(request, f"Rischio accettato su {n} account: «{svc.ACCETTABILI[codice]}» non conta più fino alla scadenza. "
+                              "Lo trovi nel filtro «Rischio accettato» e in Soppressioni." if n else "Già accettato su tutti gli account scelti.")
+    return True
+
+
+def _revoca_rischio(request, u) -> None:
+    from .models import SecurityAlertSuppressionRule
+    from .services.learned_suppression import revoke_rule
+
+    motivo = request.POST.get("motivo", "").strip()[:500]
+    regola = SecurityAlertSuppressionRule.objects.filter(pk=request.POST.get("regola") or 0, event_type=svc.EVENT_RISCHIO).first() \
+        if str(request.POST.get("regola", "")).isdigit() else None
+    if regola is None or (regola.match_payload or {}).get("utente_id") != u.pk:
+        messages.error(request, "Accettazione non trovata.")
+        return
+    if not motivo:
+        messages.error(request, "Scrivi il motivo della revoca.")
+        return
+    if revoke_rule(regola, user=request.user, reason=f"Revocata da {request.user.get_username()} nella scheda persona: {motivo}"):
+        _audit(request, "soc_persone_rischio_revocato", {"account": u.upn, "regola_id": regola.pk, "motivo": motivo}, oggetto=regola)
+        messages.success(request, "Accettazione revocata: il problema, se c'è ancora, torna a contare.")
+
+
 def persone_utenti(request):
     if not can_view_security_center(request.user):
         return _denied(request)
@@ -144,6 +191,8 @@ def persone_utenti(request):
                 return redirect("security:case_detail", pk=caso.pk)
         elif not can_manage:
             messages.error(request, "Serve il permesso di configurazione del Security Center.")
+        elif azione == "accetta":
+            _accetta_rischio(request, scelti)
         else:
             dati = {}
             if azione == "tipo":
@@ -198,7 +247,7 @@ def persone_utenti(request):
         "reparto": reparto, "licenza": licenza, "tipo": tipo, "etichetta": etichetta, "gruppo": gruppo,
         "filtri": [{"code": c, "label": lab, "count": conti[c], "active": c == codice} for c, lab in svc.FILTRI],
         "opzioni": svc.opzioni(righe), "tipi": UtenteM365.TIPI, "inattivo_giorni": svc.INATTIVO_GIORNI,
-        "filtri_attivi": any((q, reparto, licenza, tipo, etichetta, gruppo)),
+        "filtri_attivi": any((q, reparto, licenza, tipo, etichetta, gruppo)), "accettabili": svc.ACCETTABILI,
         "querystring": request.GET.urlencode(),
     }
     ctx.update(_ultima(request))
@@ -230,6 +279,12 @@ def persona_utente(request, pk):
         if not can_manage:
             messages.error(request, "Serve il permesso di configurazione del Security Center.")
             return redirect("security:persona_utente", pk=u.pk)
+        if request.POST.get("action") in ("accetta", "revoca_rischio"):
+            if request.POST["action"] == "accetta":
+                _accetta_rischio(request, [u])
+            else:
+                _revoca_rischio(request, u)
+            return redirect(reverse("security:persona_utente", args=[u.pk]) + "#pu-controlli")
         if request.POST.get("action") == "uscita":
             codice, stato = request.POST.get("voce", ""), request.POST.get("stato", "")
             if codice in dict(svc.USCITA_VOCI):
@@ -275,8 +330,11 @@ def persona_utente(request, pk):
     from .permissions import can_view_registro_accessi
 
     vede_registro = can_view_registro_accessi(request)
-    dati = svc.scheda(u, vede_registro=vede_registro)
+    parte = request.GET.get("parte", "")
+    if parte in ("accessi", "segnalazioni"):
+        return _parte_scheda(request, u, parte, vede_registro)
     formato = _formato(request)
+    dati = svc.scheda(u, vede_registro=vede_registro, leggera=formato not in ("pdf", "xlsx"))
     if formato in ("pdf", "xlsx"):
         if vede_registro:
             from registro_log import schede
@@ -286,18 +344,30 @@ def persona_utente(request, pk):
                         intestazioni=["Sezione", "Voce", "Valore"], righe=_righe_scheda(dati), azione="soc_persona_export",
                         filtri={"account": u.upn})
     _audit(request, "soc_persona_vista", {"account": u.upn}, oggetto=u)
-    registro = None
-    if vede_registro:
-        from registro_log import schede
-
-        registro = schede.per_account(dati["account_persona"])
-        # Anche gli accessi a Microsoft 365 sono dati del registro: chi li vede finisce nelle consultazioni.
-        if registro is not None or dati["accessi_m365"] is not None:
-            schede.registra_consultazione(request, "persona", u.upn)
-    ctx = {"s": dati, "u": u, "can_manage": can_manage, "tipi": UtenteM365.TIPI, "registro": registro}
+    ctx = {"s": dati, "u": u, "can_manage": can_manage, "tipi": UtenteM365.TIPI}
     if can_manage:
         ctx["persone_anagrafica"] = _persone_anagrafica()
     return render(request, "security/persone/utente.html", ctx)
+
+
+def _parte_scheda(request, u, parte, vede_registro):
+    """Parti lente della scheda persona, caricate dopo la pagina: «Accessi» (Registro accessi e Microsoft 365) e «Segnalazioni»."""
+    if parte == "segnalazioni":
+        from .services import segnalazioni_collegate
+
+        nomi = svc.account_persona(u, svc._account_ad(u))
+        g = segnalazioni_collegate.per_account(nomi, riservati=vede_registro)
+        return render(request, "security/persone/_utente_segnalazioni.html", {"s": {"segnalazioni": g}, "u": u})
+    registro, m365 = None, None
+    if vede_registro:
+        from registro_log import schede
+
+        registro = schede.per_account(svc.account_persona(u, svc._account_ad(u)))
+        m365 = svc.accessi_m365(u)
+        # Anche gli accessi a Microsoft 365 sono dati del registro: chi li vede finisce nelle consultazioni.
+        schede.registra_consultazione(request, "persona", u.upn)
+    return render(request, "security/persone/_utente_accessi.html",
+                  {"s": {"accessi_m365": m365, "inattivo_giorni": svc.INATTIVO_GIORNI}, "u": u, "registro": registro})
 
 
 def _righe_scheda(s) -> list[list]:
@@ -508,6 +578,11 @@ def persone_mod177(request):
         if azione == "scelte":
             n = mod177.salva_scelte(request.POST)
             _audit(request, "soc_mod177_scelte", {"cambiati": n})
+            if "man_indirizzo" in request.POST:
+                quante, errori = mod177.salva_manuali(request.POST, request.user)
+                _audit(request, "soc_mod177_voci_a_mano", {"voci": quante, "scartate": errori})
+                for e in errori:
+                    messages.warning(request, f"Voce a mano non salvata: {e}.")
             messages.success(request, f"Scelta salvata ({n} voc{'e' if n == 1 else 'i'} cambiat{'a' if n == 1 else 'e'}). "
                                       "Il file si aggiorna alla prossima lettura o con «Pubblica ora».")
         elif azione == "destinazione":
@@ -559,7 +634,11 @@ def persone_mod177(request):
         "storico": list(PubblicazioneMod177.objects.all()[:20]), "ultima": mod177.ultima_pubblicazione(),
         "tipi_gruppo": {"distribuzione": "Lista di distribuzione", "m365": "Gruppo Microsoft 365"},
     }
-    ctx.update(mod177.candidati())
+    tutte = request.GET.get("caselle") == "tutte"
+    ctx.update(mod177.candidati(tutte_le_caselle=tutte))
+    manuali = mod177.voci_manuali()
+    ctx.update({"tutte_le_caselle": tutte, "manuali": manuali + [{"indirizzo": "", "tipo": "lista", "testo": ""}] * 3,
+                "tipi_manuali": mod177.TIPI_MANUALI, "n_manuali": len(manuali)})
     ctx["n_scelti"] = sum(1 for g in ctx["gruppi"] if g.nel_mod177) + sum(1 for u in ctx["caselle"] if u.nel_mod177)
     ctx["n_alias_scelti"] = sum(1 for a in ctx["alias"] if a["scelto"])
     ctx.update(_ultima(request))

@@ -25,6 +25,7 @@ PAGE_HELP = {
     "rete_adesso": ("15-backup-vpn-kpi-asset", "in-rete-adesso"),
     "rete_macchine": ("15-backup-vpn-kpi-asset", "macchine-e-iot"),
     "rete_vlan": ("15-backup-vpn-kpi-asset", "vlan"),
+    "rete_spostamenti": ("15-backup-vpn-kpi-asset", "spostamenti"),
     "software_soc": ("13-lavoro-quotidiano", "software"),
     "letture": ("16-impostazioni-e-ai", "letture-automatiche"),
     "battito": ("16-impostazioni-e-ai", "battito-del-soc"),

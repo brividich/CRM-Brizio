@@ -239,3 +239,32 @@ class Mod177NelMenuGruppiTests(TestCase):
             self.assertEqual(r.status_code, 200, nome)
             self.assertContains(r, "Elenco gruppi")
             self.assertContains(r, "MOD.177 su SharePoint")
+
+
+class VociAManoTests(_Dati):
+    """n.21: caselle con licenza che non sono di una persona e voci scritte a mano (es. «sgi@» che arriva a tutti)."""
+
+    def test_casella_con_licenza_non_di_persona_e_tutte_le_caselle(self):
+        sgi = UtenteM365.objects.create(entra_id="u9", nome="SGI", upn="sgi@esempio.invalid", email="sgi@esempio.invalid",
+                                        tipo=UtenteM365.TIPO_PERSONA, licenze=["BP"])
+        resp = self.client.get(reverse("security:persone_mod177"))
+        self.assertNotContains(resp, 'value="%d" aria-label="sgi@esempio.invalid nel MOD.177"' % sgi.pk)
+        self.assertContains(resp, "Mostra anche quelle delle persone")
+        resp = self.client.get(reverse("security:persone_mod177") + "?caselle=tutte")
+        self.assertContains(resp, "sgi@esempio.invalid")
+
+    def test_voci_a_mano_nel_foglio(self):
+        resp = self.client.post(reverse("security:persone_mod177"), {
+            "azione": "scelte", "man_indirizzo": ["SGI@esempio.invalid", "info@esempio.invalid", "non-valido", ""],
+            "man_tipo": ["lista", "alias", "lista", "lista"],
+            "man_testo": ["TUTTI gli indirizzi aziendali", "qualita@esempio.invalid", "x", ""]})
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual([v["indirizzo"] for v in mod177.voci_manuali()], ["sgi@esempio.invalid", "info@esempio.invalid"])
+        d = mod177.dati()
+        sgi = next(v for v in d["voci"] if v["indirizzo"] == "sgi@esempio.invalid")
+        self.assertEqual((sgi["tipo"], sgi["membri"]), ("lista", ["TUTTI gli indirizzi aziendali"]))
+        self.assertIn(("info@esempio.invalid", "qualita@esempio.invalid"), d["alias"])
+        pdf = mod177.genera_pdf(d, mod177.impostazioni())
+        self.assertTrue(pdf.startswith(b"%PDF"))
+        resp = self.client.get(reverse("security:persone_mod177"))
+        self.assertContains(resp, "TUTTI gli indirizzi aziendali")

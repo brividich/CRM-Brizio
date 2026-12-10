@@ -32,28 +32,12 @@
 </section>
 {% endif %}
 
-<section class="sec-panel" style="margin-top:12px" id="a-norma">
-  <div class="sec-section-head"><h2>Il registro è a norma?</h2>
-    <span><span class="sec-badge {% if semaforo.da_sistemare %}critical{% else %}info{% endif %}">{{ semaforo.a_posto }} su {{ semaforo.totale }} a posto</span>{% if semaforo.non_valutabili %} <span class="sec-badge">{{ semaforo.non_valutabili }} non valutabil{{ semaforo.non_valutabili|pluralize:"e,i" }}</span>{% endif %}</span></div>
-  <div class="rl-semaforo">
-    {% for c in semaforo.controlli %}
-    <div class="rl-controllo">
-      <span class="{% if c.ok is False %}rl-ko{% elif c.ok %}rl-ok{% else %}sec-muted{% endif %}" aria-label="{% if c.ok is False %}Da sistemare{% elif c.ok %}A posto{% else %}Non ancora valutabile{% endif %}">{% if c.ok is False %}!{% elif c.ok %}&#10003;{% else %}&ndash;{% endif %}</span>
-      <span><a href="{{ c.prova }}"><strong>{{ c.titolo }}</strong></a><span class="rl-sub">{{ c.nota }}</span></span>
-    </div>
-    {% endfor %}
-  </div>
-</section>
-
-<section class="sec-grid sec-kpi-grid rl-kpi-6" style="margin-top:12px" aria-label="Ultime 24 ore">
+<nav class="hub-kpi-riga" style="margin-top:12px" aria-label="Ultime 24 ore">
   {% for r in riquadri %}
-  <a class="sec-panel sec-kpi-card sec-card-link kpi-link" href="{{ r.url }}" title="Apri l'elenco in Consulta">
-    <span class="sec-kpi-label">{{ r.titolo }}</span>
-    <strong class="sec-kpi-value{% if r.tono %} {{ r.tono }}{% endif %}">{{ r.n }}</strong>
-    <span class="sec-kpi-delta">ultime 24 ore · {{ r.sotto }}</span>
-  </a>
+  <a class="hub-kpi{% if r.n and r.tono == 'critical' %} hub-kpi--pericolo{% elif r.n and r.tono %} hub-kpi--avviso{% endif %}{% if not r.n %} is-zero{% endif %}" href="{{ r.url }}" title="Ultime 24 ore · {{ r.sotto }} — apri l'elenco in Consulta"><span class="hub-kpi__n">{{ r.n }}</span><span class="hub-kpi__l">{{ r.titolo|capfirst }}</span></a>
   {% endfor %}
-</section>
+  <span class="sec-muted sec-small">ultime 24 ore</span>
+</nav>
 
 <section class="sec-panel" style="margin-top:12px">
   <div class="sec-section-head"><h2>Da guardare</h2>
@@ -73,4 +57,17 @@
   </table></div>
   {% else %}<p class="sec-empty">Niente da guardare negli ultimi {{ da_guardare.giorni }} giorni.</p>{% endif %}
 </section>
+<details class="sec-panel rl-norma" style="margin-top:12px" id="a-norma"{% if semaforo.da_sistemare %} open{% endif %}>
+  <summary class="sec-section-head"><h2>Il registro è a norma?</h2>
+    <span><span class="sec-badge {% if semaforo.da_sistemare %}critical{% else %}info{% endif %}">{{ semaforo.a_posto }} su {{ semaforo.totale }} a posto</span>{% if semaforo.non_valutabili %} <span class="sec-badge">{{ semaforo.non_valutabili }} non valutabil{{ semaforo.non_valutabili|pluralize:"e,i" }}</span>{% endif %}</span></summary>
+  <div class="rl-semaforo">
+    {% for c in semaforo.controlli %}
+    <div class="rl-controllo">
+      <span class="{% if c.ok is False %}rl-ko{% elif c.ok %}rl-ok{% else %}sec-muted{% endif %}" aria-label="{% if c.ok is False %}Da sistemare{% elif c.ok %}A posto{% else %}Non ancora valutabile{% endif %}">{% if c.ok is False %}!{% elif c.ok %}&#10003;{% else %}&ndash;{% endif %}</span>
+      <span><a href="{{ c.prova }}"><strong>{{ c.titolo }}</strong></a><span class="rl-sub">{{ c.nota }}</span></span>
+    </div>
+    {% endfor %}
+  </div>
+</details>
+
 {% endblock %}

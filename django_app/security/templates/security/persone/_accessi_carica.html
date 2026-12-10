@@ -1,0 +1,14 @@
+{# Carica dopo la pagina un frammento del SOC (accessi, segnalazioni): pannello identità, scheda persona, scheda fornitore. #}
+{# Uso: {% include "security/persone/_accessi_carica.html" with url=<url di security:identita_accessi con ?anagrafica= o ?fornitore=> %} #}
+<div class="soc-accessi-carica" data-soc-accessi="{{ url }}"><p class="pv-text sec-muted">Caricamento…</p></div>
+<script>
+(function () {
+  document.querySelectorAll("[data-soc-accessi]:not([data-caricato])").forEach(function (box) {
+    box.setAttribute("data-caricato", "1");
+    fetch(box.getAttribute("data-soc-accessi"), { headers: { "X-Requested-With": "XMLHttpRequest" }, credentials: "same-origin" })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+      .then(function (html) { box.innerHTML = html; })
+      .catch(function () { box.innerHTML = ""; });
+  });
+})();
+</script>

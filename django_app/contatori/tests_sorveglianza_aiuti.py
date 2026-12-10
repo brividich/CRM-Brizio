@@ -116,3 +116,33 @@ class PaginaAiutiTests(_AuthedClientMixin, TestCase):
         SorveglianzaAsset.objects.create(asset=_asset("CAM-AI-6", "Telecamera varco", "192.0.2.66"))
         r = self.client.get(reverse("contatori:sorveglianza_semaforo"))
         self.assertContains(r, "Chiama l&#x27;IT all&#x27;interno 999")
+
+    def test_prova_allarme_sempre_raggiungibile(self):
+        """n.34 del 09/12 «non trovo il pulsante»: in testata, in Impostazioni (#sv-prova) e, se la prova non è
+        confermata, «Rifai la prova» nella messa a punto invece del passo senza pulsante."""
+        SorveglianzaAsset.objects.create(asset=_asset("CAM-AI-7", "Telecamera sintetica", "192.0.2.67"))
+        r = self.client.get(reverse("contatori:sorveglianza"))
+        self.assertContains(r, 'id="sv-prova-form"')
+        self.assertContains(r, 'form="sv-prova-form"')
+        self.assertContains(r, "Nessuna prova fatta finora")
+        EventoSorveglianza.objects.create(tipo=EventoSorveglianza.Tipo.PROVA, inizio=timezone.now(), utente="sint")
+        passi = {p["chiave"]: p for p in sv.messa_a_punto(sv.impostazioni(), list(SorveglianzaAsset.objects.all()))}
+        self.assertEqual((passi["prova"]["azione"], passi["prova"]["pulsante"]), ("post", "Rifai la prova"))
+
+
+class FormatoEmailTests(TestCase):
+    def test_avviso_in_html_ordinato(self):
+        """«Sistemare il formato della mail» (09/12): fascia colorata, tabella dei dati, controlli con bollino, link."""
+        corpo = "\n".join(["Telecamera sintetica (SINT-1)", "IP: 192.0.2.9", "Esito: non risponde", "Rilevato: 10/12/2026 alle 08:00",
+                           "", "Controlli:", "  ping: NO · nessuna risposta", "  porta switch: OK · su", "",
+                           "- prima riga", "- seconda riga", "",
+                           f"Dettaglio: Contatori IT › Asset critici ({reverse('contatori:sorveglianza')})."])
+        h = sv.corpo_email_html(corpo, oggetto="Asset critico NON RAGGIUNGIBILE: Telecamera sintetica", tono="danger")
+        self.assertIn("border-left:4px solid #b91c1c", h)
+        self.assertIn(">IP</td>", h)
+        self.assertIn("background:#b91c1c;color:#fff", h)   # bollino NO
+        self.assertIn("background:#15803d;color:#fff", h)   # bollino OK
+        self.assertIn("<li>seconda riga</li>", h)
+        self.assertIn("Non raggiungibile: serve un controllo sul posto", h)
+        self.assertNotIn(reverse("contatori:sorveglianza"), h)  # l'indirizzo è nel pulsante, non nel testo
+        self.assertNotIn("<script", sv.corpo_email_html("<script>x</script>"))

@@ -30,6 +30,9 @@ Q_FDB_PORT = "1.3.6.1.2.1.17.7.1.2.2.1.2"
 FDB_PORT = "1.3.6.1.2.1.17.4.3.1.2"
 BASE_PORT_IFINDEX = "1.3.6.1.2.1.17.1.4.1.2"
 IF_NAME = "1.3.6.1.2.1.31.1.1.1.1"
+# dot1qVlanFdbId (Q-BRIDGE-MIB): indice = TimeMark.VID, valore = FdbId. La tabella MAC Q-BRIDGE è indicizzata per
+# FdbId, che su molti switch coincide con il numero della VLAN ma non su tutti: serve per tradurlo.
+VLAN_FDB_ID = "1.3.6.1.2.1.17.7.1.4.2.1.3"
 ARP_MAC = "1.3.6.1.2.1.4.22.1.2"  # ipNetToMediaPhysAddress: IP → MAC visti dallo switch (tabella ARP)
 MAX_RIGHE = 20_000
 MAX_DURATA = 60.0
@@ -65,7 +68,8 @@ def _testo(record):
 
 
 _NOMI_COLONNE = {Q_FDB_PORT: "tabella MAC (Q-BRIDGE)", FDB_PORT: "tabella MAC (BRIDGE)",
-                 BASE_PORT_IFINDEX: "porte del bridge", IF_NAME: "nomi delle porte", ARP_MAC: "tabella ARP"}
+                 BASE_PORT_IFINDEX: "porte del bridge", IF_NAME: "nomi delle porte", ARP_MAC: "tabella ARP",
+                 VLAN_FDB_ID: "numeri delle VLAN"}
 
 
 def _walk(host, credenziali, radice, *, port, timeout, versione, scadenza=None):
@@ -84,8 +88,23 @@ def _walk(host, credenziali, radice, *, port, timeout, versione, scadenza=None):
     return esito.records
 
 
-def righe_da_record(fdb_q, fdb, base_port, if_name) -> list[dict]:
-    """Dalle colonne lette alle righe {mac, porta, if_index, vlan}: una per MAC e VLAN."""
+def vid_da_fdb(records) -> dict[int, int]:
+    """``{FdbId: VID}`` da dot1qVlanFdbId; solo i FdbId usati da UNA VLAN (con più VLAN sulla stessa tabella
+    MAC, «shared learning», il numero non dice la VLAN e resta quello letto)."""
+    per_fdb: dict[int, set] = {}
+    for r in records or []:
+        idx, fdb_id = _indice(r.oid, VLAN_FDB_ID), _intero(r)
+        if len(idx) >= 2 and fdb_id:
+            per_fdb.setdefault(fdb_id, set()).add(idx[-1])
+    return {f: next(iter(v)) for f, v in per_fdb.items() if len(v) == 1}
+
+
+def righe_da_record(fdb_q, fdb, base_port, if_name, vlan_fdb=None) -> list[dict]:
+    """Dalle colonne lette alle righe {mac, porta, if_index, vlan}: una per MAC e VLAN.
+
+    ``vlan_fdb`` (dot1qVlanFdbId, facoltativo) traduce il FdbId della tabella Q-BRIDGE nel numero della VLAN:
+    senza, su uno switch con FdbId diversi dai VID la VLAN mostrata (e quindi nomi e regole) non tornava."""
+    vid = vid_da_fdb(vlan_fdb)
     porta_if = {}
     for r in base_port:
         idx, val = _indice(r.oid, BASE_PORT_IFINDEX), _intero(r)
@@ -109,7 +128,8 @@ def righe_da_record(fdb_q, fdb, base_port, if_name) -> list[dict]:
             if mac == "00:00:00:00:00:00" or ottetti[0] & 1:  # niente multicast
                 continue
             if_index = porta_if.get(bridge_port)
-            out.append({"mac": mac, "if_index": if_index, "vlan": idx[0] if radice == Q_FDB_PORT and len(idx) == 7 else None,
+            vlan = idx[0] if radice == Q_FDB_PORT and len(idx) == 7 else None
+            out.append({"mac": mac, "if_index": if_index, "vlan": vid.get(vlan, vlan) if vlan is not None else None,
                         "porta": nomi.get(if_index) or (f"porta {bridge_port}")})
         if out:
             break  # Q-BRIDGE letto: il BRIDGE-MIB classico ripeterebbe le stesse righe
@@ -144,8 +164,14 @@ def leggi_switch(dispositivo, cfg=None, scadenza=None) -> int:
     fdb = [] if fdb_q else _walk(dispositivo.host, cred, FDB_PORT, **kw)
     if not fdb_q and not fdb:
         return 0
+    vlan_fdb = []
+    if fdb_q:
+        try:  # facoltativa: se lo switch non la dà (o non finisce) il FdbId resta il numero della VLAN
+            vlan_fdb = _walk(dispositivo.host, cred, VLAN_FDB_ID, **kw)
+        except LetturaParziale:
+            vlan_fdb = []
     righe = righe_da_record(fdb_q, fdb, _walk(dispositivo.host, cred, BASE_PORT_IFINDEX, **kw),
-                            _walk(dispositivo.host, cred, IF_NAME, **kw))
+                            _walk(dispositivo.host, cred, IF_NAME, **kw), vlan_fdb)
     return salva(dispositivo, righe)
 
 
