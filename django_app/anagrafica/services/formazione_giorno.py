@@ -273,7 +273,9 @@ def _aperto(raccolta: _Raccolta, dal: date, al: date, inizio, fine) -> None:
         giorni = {g for g in (_giorno(p.registrato_il), _giorno(p.ultimo_accesso_il), _giorno(p.completata_il))
                   if g and dal <= g <= al}
         stesso_giorno = _giorno(p.registrato_il) == _giorno(p.ultimo_accesso_il or p.registrato_il)
-        pagina = reverse("anagrafica:elearning_link_aperto", args=[p.corso_id])
+        # Scheda «Link aperto» della gestione del corso, dove si abbinano le risposte.
+        # Non la rotta elearning_link_aperto: accetta solo POST (attiva/spegni) e in GET dava 405.
+        pagina = reverse("anagrafica:formazione_elearning_manage", args=[p.corso_id]) + "?scheda=link"
         for g in giorni:
             raccolta.aggiungi(Riga(
                 giorno=g, canale="aperto", corso_id=p.corso_id, legacy_id=p.legacy_anagrafica_id,

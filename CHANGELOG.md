@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione del giorno: «Abbina» del link pubblico non dava più errore
+
+- Il pulsante «Abbina» e il nome del corso delle righe dal link pubblico aprivano `/anagrafica/formazione/elearning/<id>/link-aperto`, rotta solo POST (attiva/spegni il link): in GET rispondeva 405. Ora portano alla gestione del corso, scheda «Link aperto» (`?scheda=link`), dove si abbinano le risposte (`django_app/anagrafica/services/formazione_giorno.py`). Test `anagrafica/tests_formazione_giorno.py`.
+
 ### Schedule: riepiloghi del registro fuori dalla finestra dei backup, pulizia del server con il suo timeout
 
 - `registro_log_riepiloghi` da 03:20 (dentro la finestra dei backup 02:00-05:00) a **05:10**: fuori dalla finestra, lontano dalla manutenzione DB (00:30, fino a 95 minuti), prima della pulizia del server (05:40) e dell'invio dei report del registro (06:40). Il vecchio orario è in `cron_precedenti`, così il flusso gestito si riallinea al deploy (`django_app/automazioni/schedules.py`). Test `core/test_db_maintenance.py` (finestra dei backup di nuovo verde, riallineamento).
