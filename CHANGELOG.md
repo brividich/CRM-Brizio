@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Automazioni: la pulizia notturna dei log dei flussi ha il suo tempo massimo
+
+- `django_app/automazioni/schedules.py`, lavoro `cleanup_run_logs` (00:25): tempo massimo dedicato di 30 minuti (`q_options.timeout` 1800) al posto dei 120 secondi del cluster. Con la conservazione a 30 giorni dei giri riusciti (in produzione dalla 1.32.0) il primo giro trova un arretrato grande (tabella a 541.000 righe e 606 MB il 10/12) e cancella a lotti di 2.000 con le azioni collegate: a 120 secondi rischia di essere interrotto e segnato fallito (stima dal codice, il primo giro con la regola nuova è la notte dell'11/12). Ogni lotto è già salvato, quindi un'interruzione non perde nulla.
+- Test in `django_app/automazioni/tests_retention_flussi.py`. Nessuna migrazione; al deploy basta la registrazione degli schedule già prevista.
+
 ### Misura di produzione: controlli in avviso separati dagli errori, causa dei flussi letta dalle azioni
 
 - **Perché** (misura del 10/12/2026): su 994 «errori» 987 erano giri di controlli di salute rimasti in avviso (un controllo in avviso scrive una riga ogni 30 minuti: 336 righe = 7 giorni), e il flusso `assenze-approvazione-unificata` usciva «errore senza traccia» perché quando sbaglia un'azione la traccia sta sulla riga dell'azione (`automazioni_automationactionlog`), non sul giro.
