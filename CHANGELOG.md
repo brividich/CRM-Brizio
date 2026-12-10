@@ -9,11 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
-### Velocità, lato database: meno letture ripetute dal giro del SOC
+### Velocità, lato database: giro del SOC, quote CMM da guardare
 
 - **Perché** (misura di produzione in sola lettura del 10/12/2026): fra le query con più CPU di SQL Server c'era la lettura delle decisioni passate degli alert (`security_securityalertactionlog` con l'alert e il suo evento, circa 270 esecuzioni l'ora da 53 ms e 2.300 pagine): il giro «Proposte di chiusura dell'AI» la rifaceva ogni 15 minuti per ognuno degli alert aperti, anche se dipende solo dal tipo di alert (sorgente + tipo di evento).
 - `security/services/ai_proposte.py`: nel giro pianificato le decisioni delle persone e le proposte scartate si leggono una volta per tipo di alert (`_log_decisioni`, `_errori_decisioni`, memoria che vive quanto un giro: al giro dopo si rilegge tutto); le righe dell'alert in esame si tolgono in memoria. Il testo dato all'AI non cambia, quindi nessuna proposta viene rifatta. Fuori dal giro (`decisioni_passate(alert)` senza memoria) tutto come prima.
-- Test `security/tests/test_ai_proposte.py` (`test_decisioni_passate_lette_una_volta_per_tipo_nel_giro`: stesso testo, 1 lettura invece di 4 con quattro alert dello stesso tipo). Nessuna migrazione, nulla di visibile.
+- Test `security/tests/test_ai_proposte.py` (`test_decisioni_passate_lette_una_volta_per_tipo_nel_giro`: stesso testo, 1 lettura invece di 4 con quattro alert dello stesso tipo). Nulla di visibile.
+- **Quote da guardare di tutti i P/N** (`produzione_quotacapacita`, 610.000 righe e 783 MB): l'indice dell'assistente (`produzione/ricerca_fonti.py`, `_dati_collegati`) leggeva circa 60.000 righe con 15 colonne scorrendo la tabella intera (173.000 pagine, in media 7 s, fino a 204 s) per tenerne 25 a P/N. Ora `report_cmm_indice.quote_da_guardare_per_pn` sceglie le quote leggendo solo chiave e P/N dal nuovo indice `prod_qcap_guardare` (migrazione `produzione/0016_quota_guardare_idx`) e legge per chiave solo quelle tenute. Stessa strada per il riquadro «Quote da guardare» del cruscotto Quote (`quote_da_guardare_tutte`: prima ordinava le righe intere, analisi compressa compresa, e le riscorreva per il totale; ora 2 query leggere). Risultati identici. Test in `produzione/tests_indici_copertura.py`.
 
 ### Assistente AI: istruzioni comuni riviste e misura delle risposte su dati, documenti e domande senza dati
 

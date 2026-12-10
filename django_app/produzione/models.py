@@ -327,6 +327,13 @@ class QuotaCapacita(models.Model):
         verbose_name = "Capacità di una quota"
         verbose_name_plural = "Capacità delle quote"
         constraints = [models.UniqueConstraint(fields=["pn", "prog", "quota_id"], name="prod_qcap_unica")]
+        indexes = [
+            # «Quote da guardare» di tutti i P/N (cruscotto Quote e indice dell'assistente): chiave, P/N e le colonne
+            # della regola stanno nell'indice, così non si scorrono le righe intere (analisi compressa compresa).
+            # Non filtrato su ``attiva``: le query passano il valore come parametro e un indice filtrato non verrebbe usato.
+            models.Index(fields=["attiva", "pn", "-fuori_ultimo", "indice"], include=["verdetto", "deriva", "rischio"],
+                         name="prod_qcap_guardare"),
+        ]
 
     def __str__(self) -> str:
         return f"{self.pn} {self.prog} {self.nome}"

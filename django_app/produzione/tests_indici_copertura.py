@@ -6,14 +6,14 @@ import time
 from datetime import timedelta
 
 from django.db import connection
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from anomalie.tests_report_cmm import _pdf_report_sintetico
 
 from . import report_cmm_indice as cmm
-from .models import ReportCMM
+from .models import QuotaCapacita, ReportCMM
 from .tests_report_cmm import ArchivioBase
 
 
@@ -28,6 +28,71 @@ class IndiceCoperturaTests(SimpleTestCase):
         self.assertFalse(ReportCMM._meta.get_field("cartella").db_index)
         for nome in indici:
             self.assertLessEqual(len(nome), 30)
+
+
+class QuoteDaGuardareTests(TestCase):
+    """Le quote da guardare di tutti i P/N: scelta dalle colonne dell'indice, righe complete lette per chiave."""
+
+    CAMPI = ("pn", "prog", "nome", "indice", "verdetto", "deriva", "fuori_ultimo")
+
+    def _quota(self, pn, k, **campi):
+        valori = {"prog": "PRG_SINT", "nome": f"Quota {k}", "caratteristica": "10", "nominale": 10.0, "indice": 1.0 + k / 100,
+                  "verdetto": "capace", **campi}
+        return QuotaCapacita.objects.create(pn=pn, quota_id=f"Q{k}|10.0000", **valori)
+
+    def setUp(self):
+        for k in range(6):
+            self._quota("PN-SINT-A", k, verdetto="non capace", rischio=0.1 * k)
+        self.fuori = self._quota("PN-SINT-A", 50, fuori_ultimo=True, indice=1.9, rischio=0.01)
+        self._quota("PN-SINT-A", 60)                                       # capace: non è da guardare
+        self._quota("PN-SINT-A", 70, verdetto="non capace", attiva=False)  # programma non più in uso
+        self.deriva = self._quota("PN-SINT-B", 0, deriva=True, indice=None)
+        self._quota("PN-SINT-B", 1, verdetto="non capace", rischio=0.9)
+
+    def test_indice_con_le_colonne_della_scelta(self):
+        indice = {i.name: i for i in QuotaCapacita._meta.indexes}["prod_qcap_guardare"]
+        self.assertEqual(indice.fields, ["attiva", "pn", "-fuori_ultimo", "indice"])
+        # Filtro, ordine e P/N delle due letture stanno nell'indice (la chiave primaria c'è sempre).
+        usate = {"attiva", "pn", "fuori_ultimo", "indice", "verdetto", "deriva", "rischio"}
+        self.assertEqual({f.lstrip("-") for f in indice.fields} | set(indice.include), usate)
+        self.assertLessEqual(len(indice.name), 30)
+
+    def test_per_pn_le_prime_e_solo_quelle_lette_per_intero(self):
+        with CaptureQueriesContext(connection) as letture:
+            out = cmm.quote_da_guardare_per_pn(3, self.CAMPI)
+        self.assertEqual(set(out), {"PN-SINT-A", "PN-SINT-B"})
+        # Prima la quota fuori nell'ultimo report, poi dall'indice più basso; non più di 3 a P/N.
+        self.assertEqual([r["nome"] for r in out["PN-SINT-A"]], ["Quota 50", "Quota 0", "Quota 1"])
+        self.assertEqual(len(out["PN-SINT-B"]), 2)
+        self.assertEqual(out["PN-SINT-A"][0]["pk"], self.fuori.pk)
+        sql = [q["sql"] for q in letture.captured_queries]
+        self.assertEqual(len(sql), 2, sql)
+        # La prima lettura (tutte le quote da guardare) porta solo chiave e P/N; la seconda è per chiave.
+        self.assertNotIn("nome", sql[0])
+        self.assertNotIn("dati", sql[0])
+        self.assertIn(" IN (", sql[1])
+
+    def test_per_pn_uguale_alla_lettura_intera_di_prima(self):
+        from django.db.models import Q
+
+        from . import spc
+
+        attese: dict = {}
+        for r in (QuotaCapacita.objects.filter(attiva=True)
+                  .filter(Q(verdetto__in=spc.SOTTO_OBIETTIVO) | Q(deriva=True) | Q(fuori_ultimo=True))
+                  .values("pk", *self.CAMPI).order_by("pn", "-fuori_ultimo", "indice", "pk")):
+            if len(attese.setdefault(r["pn"], [])) < 25:
+                attese[r["pn"]].append(r)
+        self.assertEqual(cmm.quote_da_guardare_per_pn(25, self.CAMPI), attese)
+
+    def test_cruscotto_prime_dal_rischio_e_totale_senza_righe_intere(self):
+        totale: dict = {}
+        with CaptureQueriesContext(connection) as letture:
+            out = cmm.quote_da_guardare_tutte(["PN-SINT-A"], quante=3, totale=totale)
+        self.assertEqual([q.nome for q in out], ["Quota 50", "Quota 5", "Quota 4"])
+        self.assertEqual(totale["n"], 7)
+        self.assertEqual(len(letture.captured_queries), 2)
+        self.assertNotIn("dati_z", letture.captured_queries[0]["sql"])
 
 
 class LetturaLeggeraTests(ArchivioBase):
