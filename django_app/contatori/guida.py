@@ -602,6 +602,29 @@ SEZIONI: list[dict] = [
         ],
     },
     {
+        "id": "asset-critici-mappa",
+        "titolo": "Mappa degli asset critici: scheda, coni di visuale, collegamenti agli switch",
+        "blocchi": [
+            ("p", "Contatori IT › Asset critici › «Mappa». I punti si collocano a mano una volta, come gli altri asset, da Asset › "
+                  "Planimetrie; anche uno switch collocato sulla stessa pianta compare come capo delle linee."),
+            ("ul", [
+                "Clic su un punto: si apre la scheda a lato con stato e da quando, chi se ne occupa, switch, porta e cono. Chi ha "
+                "«Contatori - Gestione» vede anche «Me ne occupo», «Fotogramma (resta nel registro)» e «Apri la scheda dell'asset»; "
+                "chi ha solo il Semaforo vede nome, luogo e stato, senza porte né IP.",
+                "Filtri: «Tutti», «Non funzionano», «Attenzione», «Zone scoperte» e, con più planimetrie, una per piano. «Zone "
+                "scoperte» mostra a righe rosse quello che vedeva una telecamera giù e che nessuna telecamera funzionante copre.",
+                "Livello «Coni di visuale» (acceso di default): il cono di ogni telecamera, del colore del suo stato; rosso se cade.",
+                "Livello «Collegamenti agli switch» (spento di default, si accende da solo quando uno switch è la causa comune): una "
+                "linea da ogni asset allo switch che lo legge; tutte rosse e tratteggiate se lo switch è giù, con l'avviso «Switch …: "
+                "causa probabile comune» in testa (switch sorvegliato e giù, oppure almeno due suoi asset critici e tutti giù).",
+                "«Disegna i coni» (solo gestione): clic su una telecamera, poi sulla pianta nel punto verso cui guarda; la distanza è "
+                "la portata. Apertura (30-180°) e «Togli il cono» nella scheda. Ogni modifica resta nell'audit; mentre disegni "
+                "l'aggiornamento automatico della pagina è in pausa.",
+                "La scelta dei livelli resta per quel browser.",
+            ]),
+        ],
+    },
+    {
         "id": "switch-rete",
         "titolo": "Aggiungere uno switch alla rete (SOC › Rete e VPN)",
         "blocchi": [
@@ -715,7 +738,8 @@ SEZIONI: list[dict] = [
                 "schermo in reception o portineria: «Schermo intero» e «Attiva il suono» (tre bip quando aumentano i rossi; il suono "
                 "si attiva con un clic, poi resta attivo perché la pagina si aggiorna senza ricaricarsi).",
                 "«Mappa»: gli asset sorvegliati collocati sulle planimetrie degli asset, come punti verdi, gialli, rossi (lampeggianti) "
-                "o grigi; stessa modalità monitor. Compare se almeno un asset sorvegliato è su una planimetria attiva.",
+                "o grigi; stessa modalità monitor. Compare se almeno un asset sorvegliato è su una planimetria attiva. Dettagli nella "
+                "sezione «Mappa degli asset critici».",
                 "Ricerca e Assistente: gli asset critici si trovano con «Cerca o vai a…» (Ctrl+K) e l'Assistente AI risponde a "
                 "domande come «quali telecamere sono giù?» o «quante cadute ha avuto la telecamera del cancello a novembre?» "
                 "(stato, motivo, chi se ne occupa, cadute degli ultimi tre mesi).",

@@ -240,6 +240,7 @@ def andamento(giorni=90, oggi=None):
     }
 
 
+@termini_fissati()  # una lettura dei termini per tutte le correzioni, non una per PC
 def serie_settimanale(settimane=8, oggi=None) -> list[dict]:
     """Una voce per settimana, la più vecchia prima: PC corretti, % nel termine e giorni mediani di quella settimana.
 

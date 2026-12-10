@@ -1,4 +1,5 @@
 {# Schermo intero per reception/portineria: aggiorna #sem-corpo ogni minuto senza ricaricare (il suono resta attivo) e suona quando aumentano i rossi. #}
+{# Anche fuori dal monitor se #sem-corpo ha data-aggiorna (Mappa); in pausa con body.sem-pausa (scheda aperta, disegno dei coni). Dopo l'aggiornamento: evento «sem:aggiornato». #}
 <script>
 (function(){
   var corpo=document.getElementById('sem-corpo'); if(!corpo) return;
@@ -17,14 +18,16 @@
   if(bSuono) bSuono.addEventListener('click',function(){ suono=!suono; localStorage.setItem('hub-sem-suono',suono?'1':'0'); etichetta(); if(suono){ bip(); } });
   if(bIntero) bIntero.addEventListener('click',function(){ var d=document.documentElement; if(document.fullscreenElement){ document.exitFullscreen(); } else if(d.requestFullscreen){ d.requestFullscreen(); } });
   var rossi=parseInt(corpo.getAttribute('data-rossi')||'0',10);
-  if(!schermo) return;
+  if(!schermo && !corpo.hasAttribute('data-aggiorna')) return;
   setInterval(function(){
+    if(document.body.classList.contains('sem-pausa')) return;
     fetch(location.href,{credentials:'same-origin',headers:{'X-Requested-With':'fetch'}}).then(function(r){ return r.text(); }).then(function(html){
       var nuovo=new DOMParser().parseFromString(html,'text/html').getElementById('sem-corpo');
       if(!nuovo){ location.reload(); return; }
       corpo.innerHTML=nuovo.innerHTML;
       var n=parseInt(nuovo.getAttribute('data-rossi')||'0',10); corpo.setAttribute('data-rossi',n);
       if(n>rossi) bip(); rossi=n;
+      document.dispatchEvent(new CustomEvent('sem:aggiornato'));
       if(stato) stato.textContent='Aggiornato alle '+new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
     }).catch(function(){ if(stato) stato.textContent='Connessione persa: riprovo tra un minuto'; });
   },60000);

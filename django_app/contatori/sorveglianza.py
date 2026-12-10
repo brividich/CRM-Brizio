@@ -1742,30 +1742,79 @@ def ha_mappa() -> bool:
                                             asset_id__in=SorveglianzaAsset.objects.filter(attivo=True).values("asset_id")).exists()
 
 
-def mappa() -> list[dict]:
-    """Planimetrie attive con gli asset sorvegliati collocati, colorati come nel Semaforo (per ``json_script``)."""
-    from assets.models import PlantLayout
+def switch_giu() -> dict[int, str]:
+    """Switch che, con ogni probabilità, sono la causa comune: sorvegliati e giù, oppure con almeno due asset critici e tutti giù.
+    ``{id dello switch: motivo}``. Stessa idea dell'avviso unico per switch (``spedisci``)."""
+    S = SorveglianzaAsset.Stato
+    stati: dict[int, list] = {}
+    for sw_id, stato in SorveglianzaAsset.objects.filter(attivo=True, switch__isnull=False).values_list("switch_id", "stato"):
+        stati.setdefault(sw_id, []).append(stato)
+    out = {sw: f"tutti i suoi {len(v)} asset critici sono giù" for sw, v in stati.items() if len(v) >= 2 and all(x == S.GIU for x in v)}
+    for sw_id in DispositivoSNMP.objects.filter(asset__sorveglianza__attivo=True, asset__sorveglianza__stato=S.GIU).values_list("pk", flat=True):
+        out[sw_id] = "lo switch non risponde"
+    return out
+
+
+def mappa(*, gestione: bool = False) -> list[dict]:
+    """Planimetrie attive con gli asset sorvegliati collocati, colorati come nel Semaforo, per la Mappa (``json_script``).
+
+    Ogni punto porta stato, cono di visuale e switch. Porta dello switch e azioni solo con ``gestione``: la Mappa
+    la guarda anche chi ha solo il Semaforo (reception), che non vede dettagli tecnici. Gli switch collocati sulla
+    stessa pianta (marker del loro asset) diventano i capi delle linee del livello «Collegamenti agli switch»."""
+    from assets.models import PlantLayout, PlantLayoutMarker
     from assets.services.plant_layout_image import marker_is_unplaced
 
     colori = {v["asset_id"]: v for v in semaforo()}
     if not colori:
         return []
+    sorv = {x.asset_id: x for x in SorveglianzaAsset.objects.filter(asset_id__in=list(colori)).select_related("asset", "switch")}
+    giu = switch_giu()
     out = []
     for layout in PlantLayout.objects.filter(is_active=True, markers__asset_id__in=list(colori)).distinct().order_by("category", "name"):
         if not layout.image:
             continue
-        punti = []
+        punti, switch_ids = [], set()
         for m in layout.markers.filter(asset_id__in=list(colori), is_visible=True).order_by("sort_order", "pk"):
             if marker_is_unplaced(m):
                 continue
-            v = colori[m.asset_id]
-            punti.append({"x": float(m.x_percent), "y": float(m.y_percent), "nome": v["nome"], "colore": v["colore"],
-                          "testo": v["testo"], "dove": v["dove"]})
-        if punti:
-            out.append({"id": layout.pk, "nome": layout.name, "immagine": layout.image.url, "punti": punti,
-                        "rossi": sum(1 for p in punti if p["colore"] == "rosso")})
+            v, x = colori[m.asset_id], sorv[m.asset_id]
+            punto = {"id": x.pk, "x": float(m.x_percent), "y": float(m.y_percent), "nome": v["nome"], "colore": v["colore"],
+                     "testo": v["testo"], "dove": v["dove"], "tipo": x.asset.get_asset_type_display(),
+                     "dal": timezone.localtime(v["dal"]).strftime("%d/%m %H:%M") if v["dal"] else "", "preso": v["preso"],
+                     "cono": ({"dir": x.cono_direzione, "ap": x.cono_apertura, "port": x.cono_portata}
+                              if x.cono_direzione is not None else None),
+                     "switch": x.switch_id, "switch_nome": x.switch.nome if x.switch_id else ""}
+            if gestione:
+                punto.update(porta=x.porta_switch, asset_url=reverse("assets:asset_view", args=[x.asset_id]),
+                             foto=bool(x.snapshot_url))
+            if x.switch_id:
+                switch_ids.add(x.switch_id)
+            punti.append(punto)
+        if not punti:
+            continue
+        sw_pos = {}
+        for sw in DispositivoSNMP.objects.filter(pk__in=switch_ids).exclude(asset_id=None):
+            mk = PlantLayoutMarker.objects.filter(layout=layout, asset_id=sw.asset_id, is_visible=True).first()
+            if mk and not marker_is_unplaced(mk):
+                sw_pos[sw.pk] = {"x": float(mk.x_percent), "y": float(mk.y_percent)}
+        switch = [{"id": sw.pk, "nome": sw.nome, "giu": giu.get(sw.pk, ""), **(sw_pos.get(sw.pk) or {}), "collocato": sw.pk in sw_pos}
+                  for sw in DispositivoSNMP.objects.filter(pk__in=switch_ids).order_by("nome")]
+        out.append({"id": layout.pk, "nome": layout.name, "immagine": layout.image.url, "punti": punti, "switch": switch,
+                    "rossi": sum(1 for p in punti if p["colore"] == "rosso"),
+                    "gialli": sum(1 for p in punti if p["colore"] == "giallo")})
     out.sort(key=lambda l: -l["rossi"])
     return out
+
+
+def salva_cono(s: SorveglianzaAsset, direzione, apertura, portata) -> None:
+    """Cono di visuale dalla Mappa. ``direzione`` vuota = nessun cono; apertura 10-180°, portata 3-60% della pianta."""
+    if direzione in (None, ""):
+        s.cono_direzione = None
+    else:
+        s.cono_direzione = int(float(direzione)) % 360
+        s.cono_apertura = min(180, max(10, int(float(apertura or s.cono_apertura))))
+        s.cono_portata = min(60, max(3, int(float(portata or s.cono_portata))))
+    s.save(update_fields=["cono_direzione", "cono_apertura", "cono_portata"])
 
 
 # --- Rapporto mensile -----------------------------------------------------------------------------
