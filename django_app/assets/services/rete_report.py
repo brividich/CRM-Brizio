@@ -171,6 +171,30 @@ def dati_report(pagina: str, *, q: str = "", stato: str = "", f: str = "tutte", 
     return out
 
 
+def dati_spostamenti(*, giorni: int = 30, q: str = "", tipo: str = "", ora=None) -> dict:
+    """Report del registro degli spostamenti (SOC › Rete e VPN › Spostamenti), con i filtri della pagina."""
+    ora = ora or timezone.now()
+    reg = rp.registro_spostamenti(giorni, q, tipo, ora)
+    tipi = {"spostato": "solo spostati", "ricomparso": "solo ricomparsi", "vlan": "solo cambi di VLAN"}
+    filtro = ", ".join(x for x in (f"ultimi {reg['giorni']} giorni", tipi.get(reg["tipo"], ""), f"cerca «{reg['q']}»" if reg["q"] else "") if x)
+    out = {"pagina": "spostamenti", "titolo": "Rete e VPN · Spostamenti", "generato": ora, "copertura": {"mancanti": []},
+           "ultima": rp.ultima_lettura(), "cadenza": rp._cadenza(), "grafici": {}, "filtrato": bool(reg["q"] or reg["tipo"]),
+           "filtro": filtro,
+           "riepilogo": [("Spostamenti nel periodo", reg["tot_periodo"]), ("Cambi di porta", reg["conta"]["spostato"]),
+                         ("Ricomparsi altrove", reg["conta"]["ricomparso"]), ("Con cambio di VLAN", reg["conta"]["vlan"])],
+           "sezioni": [{"titolo": "Spostamenti", "foglio": "Spostamenti",
+                        "colonne": ["Confermato", "Dispositivo", "MAC", "Asset", "Da", "A", "VLAN", "Cosa"],
+                        "righe": [[_data(r["s"].confermato_il), r["nome"], r["s"].mac, r["s"].asset.asset_tag if r["s"].asset_id else "non censito",
+                                   r["s"].da or "—", r["s"].a or "—",
+                                   (f"{_vlan(r['s'].vlan_da) or '?'} → {_vlan(r['s'].vlan_a) or '?'}" if r["vlan_cambiata"] else _vlan(r["s"].vlan_a)),
+                                   r["s"].get_tipo_display()] for r in reg["righe"]],
+                        "larghezze": [2, 3.2, 2.6, 1.8, 3.4, 3.4, 1.4, 1.8]}]}
+    if reg["trovati"] > reg["limite"]:
+        out["sezioni"][0]["nota"] = f"I {reg['limite']} più recenti su {reg['trovati']}: restringi periodo o ricerca."
+    out["sottotitolo"] = f"spostamenti confermati da due letture degli switch, tenuti {reg['conservati'] // 365} anni · generato {_data(ora)}"
+    return out
+
+
 def _sottotitolo(r: dict) -> str:
     lettura = f"ultima lettura degli switch {_data(r['ultima'])}" if r["ultima"] else "tabella MAC non ancora letta"
     return f"{lettura} · letture {r['cadenza']} · generato {_data(r['generato'])}"

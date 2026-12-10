@@ -81,12 +81,24 @@ def genera_png(url: str, size: str = "m") -> bytes:
 
 
 def png_asset(asset_id: int, dest: QrDestinazione, size: str = "m") -> bytes:
+    """PNG del QR, tenuto in cache. La cache è un aiuto, non un requisito: in produzione è su database e due
+    richieste insieme sulla stessa chiave (pagina etichette, anteprima + miniatura) possono far fallire la
+    scrittura; prima diventava un errore 500 sull'immagine, ora il QR si genera comunque."""
+    import logging
+
     size = size if size in QR_SIZES else "m"
     key = _cache_key(asset_id, dest, size)
-    data = cache.get(key)
+    try:
+        data = cache.get(key)
+    except Exception:  # noqa: BLE001
+        logging.getLogger(__name__).warning("Cache del QR non leggibile (%s)", key, exc_info=True)
+        data = None
     if data is None:
         data = genera_png(dest.url, size)
-        cache.set(key, data, QR_CACHE_SECONDS)
+        try:
+            cache.set(key, data, QR_CACHE_SECONDS)
+        except Exception:  # noqa: BLE001
+            logging.getLogger(__name__).warning("Cache del QR non scritta (%s)", key, exc_info=True)
     return data
 
 

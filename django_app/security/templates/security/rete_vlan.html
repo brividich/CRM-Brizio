@@ -3,7 +3,7 @@
 {% block title %}VLAN | Security Center AI{% endblock %}
 {% block page_marker %}Dispositivi{% endblock %}
 {% block page_title %}VLAN{% endblock %}
-{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261207c"><script src="{% static 'security/soc-rete-tech.js' %}?v=20261207c" defer></script>{% endblock %}
+{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261210a"><script src="{% static 'security/soc-rete-tech.js' %}?v=20261210a" defer></script>{% endblock %}
 
 {% block soc_content %}
 {% include "assets/partials/rete_stile.html" %}
@@ -51,12 +51,15 @@
 
   <div class="g-card" id="regole">
     <h2 class="g-titolo"><span class="g-titolo-pre" aria-hidden="true">//</span>Dove deve stare ogni tipo</h2>
+    <p class="ri-note">Per ogni tipo di dispositivo scrivi il <strong>numero della VLAN in cui deve stare</strong> (es. Telecamera → 24): chi di quel tipo è collegato in un'altra VLAN diventa «fuori posto». Vuoto = quel tipo non si controlla.</p>
+    {% if viste %}<p class="ri-meta g-vlan-viste">VLAN viste adesso sugli switch: {% for v in viste %}<span class="g-chip"><b class="tx-v{{ v.vc }}"></b>{{ v.numero }}{% if v.nome %} · {{ v.nome }}{% endif %}</span> {% endfor %}</p>{% endif %}
+    {% if non_viste %}<p class="ri-warn">VLAN {{ non_viste|join:", " }}: scritte qui ma senza nessun dispositivo nell'ultima lettura degli switch, quindi il loro nome non compare nelle schede. Controlla il numero o che lo switch di quella VLAN sia letto (Vista tecnica › armadio).</p>{% endif %}
     {% if puo_regole_vlan %}<form method="post" class="nx-regole">{% csrf_token %}{% endif %}
     <div class="g-regole">
       {% for t in tabella %}
         <div class="g-regola{% if t.fuori %} has-fuori{% endif %}">
           <span class="g-regola-tipo"><i class="g-dot {{ t.classe }}"></i>{{ t.etichetta }}</span>
-          {% if puo_regole_vlan %}<input type="text" name="vlan_{{ t.codice }}" value="{{ t.vlan|join:', ' }}" placeholder="nessuno" title="Vuoto = nessun controllo" inputmode="numeric" aria-label="VLAN prevista per {{ t.etichetta }}">{% elif t.vlan %}<span>{% for n in t.vlan %}<span class="g-chip">{{ n }}</span> {% endfor %}</span>{% else %}<span class="ri-meta">nessun controllo</span>{% endif %}
+          {% if puo_regole_vlan %}<input type="text" name="vlan_{{ t.codice }}" value="{{ t.vlan|join:', ' }}" placeholder="n. VLAN" title="Numero della VLAN in cui deve stare (più numeri separati da virgola). Vuoto = nessun controllo" inputmode="numeric" aria-label="VLAN prevista per {{ t.etichetta }}">{% elif t.vlan %}<span>{% for n in t.vlan %}<span class="g-chip">{{ n }}</span> {% endfor %}</span>{% else %}<span class="ri-meta">nessun controllo</span>{% endif %}
           <span class="g-regola-esito">{% if t.vlan %}{% if t.fuori %}<span class="g-chip g-chip--bad">{{ t.fuori }} fuori posto</span>{% else %}<span class="g-stato g-stato--ok"><i></i>ok</span>{% endif %}{% endif %}</span>
         </div>
       {% endfor %}

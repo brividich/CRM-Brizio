@@ -213,6 +213,14 @@ class PagineTests(TestCase):
         resp = self.client.get(reverse("security:rete_vlan"))
         self.assertContains(resp, "va in VLAN 1")
 
+    def test_nome_vlan_applicato_e_avviso_se_non_vista(self):
+        """n.1 del 09/12: «24 = TVCC» deve comparire; se la VLAN non è tra quelle lette lo si dice dopo «Salva»."""
+        resp = self.client.post(reverse("security:rete_vlan"), {"nomi_vlan": "23 = TVCC\n99 = Ospiti"}, follow=True)
+        self.assertContains(resp, "TVCC")  # scheda della VLAN 23 con il nome
+        self.assertContains(resp, "VLAN 99: salvate, ma nell")
+        self.assertEqual(rp.vlan_non_viste(), [99])
+        self.assertEqual({v["numero"]: v["nome"] for v in resp.context["vlan"] if v["numero"]}.get(23), "TVCC")
+
     def test_regole_vlan_solo_per_chi_configura(self):
         base = _user("rete.base")
         self.client.force_login(base)
@@ -563,6 +571,46 @@ class SpostamentiTests(TestCase):
         SpostamentoRete.objects.create(mac=DELL, da="x", a="y", visto_il=vecchio, confermato_il=vecchio)
         rp.aggiorna(ORA + timedelta(minutes=15))
         self.assertFalse(SpostamentoRete.objects.exists())
+
+
+class RegistroSpostamentiTests(TestCase):
+    """SOC › Rete e VPN › Spostamenti: il registro dei 2 anni leggibile, con filtri ed export (n.6 del 09/12)."""
+
+    def setUp(self):
+        from assets.models import SpostamentoRete
+
+        self.admin = _user("spost.admin", superuser=True)
+        self.client.force_login(self.admin)
+        asset = Asset.objects.create(name="Telecamera ingresso sintetica", asset_tag="SINT-CAM-9", asset_type="CCTV")
+        SpostamentoRete.objects.create(mac=AXIS, asset=asset, da="SW-A 1/3", a="SW-B 1/7", vlan_da=13, vlan_a=24,
+                                       visto_il=ORA - timedelta(days=2), confermato_il=ORA - timedelta(days=2))
+        SpostamentoRete.objects.create(mac=DELL, da="SW-A 1/1", a="SW-A 1/2", vlan_da=13, vlan_a=13,
+                                       visto_il=ORA - timedelta(days=40), confermato_il=ORA - timedelta(days=40))
+
+    def test_frase_leggibile_periodo_e_filtri(self):
+        reg = rp.registro_spostamenti(30, ora=ORA)
+        self.assertEqual(reg["tot_periodo"], 1)  # quello di 40 giorni fa è fuori dai 30
+        self.assertEqual(reg["righe"][0]["frase"], "Telecamera ingresso sintetica spostato da SW-A 1/3 a SW-B 1/7, VLAN 13 → 24")
+        self.assertEqual(rp.registro_spostamenti(90, ora=ORA)["tot_periodo"], 2)
+        self.assertEqual(rp.registro_spostamenti(90, tipo="vlan", ora=ORA)["trovati"], 1)
+        self.assertEqual(rp.registro_spostamenti(90, q="SINT-CAM", ora=ORA)["trovati"], 1)
+        self.assertEqual(rp.registro_spostamenti(12345, ora=ORA)["giorni"], 30)  # periodo non previsto: 30
+
+    def test_pagina_ed_export(self):
+        resp = self.client.get(reverse("security:rete_spostamenti") + "?giorni=90")
+        self.assertContains(resp, "Telecamera ingresso sintetica")
+        self.assertContains(resp, "13 → 24")
+        self.assertContains(resp, reverse("assets:asset_view", args=[Asset.objects.get(asset_tag="SINT-CAM-9").pk]))
+        resp = self.client.get(reverse("security:rete_spostamenti") + "?giorni=90&export=xlsx")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("spreadsheetml", resp["Content-Type"])
+        resp = self.client.get(reverse("security:rete_spostamenti") + "?export=pdf")
+        self.assertTrue(resp.content.startswith(b"%PDF"))
+
+    def test_solo_soc(self):
+        self.client.force_login(_user("spost.base"))
+        resp = self.client.get(reverse("security:rete_spostamenti"))
+        self.assertNotContains(resp, "Telecamera ingresso sintetica", status_code=resp.status_code)
 
 
 class ArpEProposteTests(TestCase):

@@ -420,7 +420,8 @@ def punti_sospesi() -> list[dict]:
               "sia presente, poi riapri questo punto.", _url("security:registro_log")),
         _voce("sospeso_prova_allarme", "«Prova l'allarme» degli asset critici", SOSPESO,
               "Prova manuale: manda l'allarme di prova di un asset critico e controlla che arrivi (mail/Teams).",
-              "Contatori › Sorveglianza asset critici › sezione 0 › «Prova l'allarme».", _url("contatori:sorveglianza")),
+              "Contatori IT › Asset critici: pulsante «Prova l'allarme» in alto a destra o in «Impostazioni» sotto i destinatari "
+              "(serve il permesso «Contatori - Gestione»).", _url("contatori:sorveglianza", frammento="sv-prova")),
     ]
 
 

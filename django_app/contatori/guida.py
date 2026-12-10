@@ -670,9 +670,13 @@ SEZIONI: list[dict] = [
                 "Storico: sotto la disponibilità un trattino per ognuno degli ultimi 30 giorni (verde sempre raggiungibile, giallo giù "
                 "meno di un'ora, rosso un'ora o più); in «Modifica» la griglia «Ultimi 30 giorni, ora per ora». Ogni modifica finisce nello storico («Mostra anche le modifiche») e nell'audit.",
                 "«Controlla ora» esegue i controlli subito e mostra l'esito; lo stato lo cambiano solo i giri automatici.",
-                "«Prova l'allarme» manda un avviso di prova per tutta la catena: email con «[PROVA]» e il pulsante «Ho ricevuto la "
-                "prova», notifica, Teams se impostato e alert SOC che si chiude da solo. Chi la riceve preme il pulsante: la pagina "
-                "mostra chi l'ha confermata. Usala dopo ogni cambio di destinatari.",
+                "«Prova l'allarme» (in alto a destra e in «Impostazioni» sotto i destinatari; serve il permesso «Contatori - Gestione», "
+                "senza è grigio) manda un avviso di prova per tutta la catena: email con «[PROVA]» e il pulsante «Ho ricevuto la "
+                "prova», notifica, Teams se impostato e alert SOC che si chiude da solo. Chi la riceve preme il pulsante: accanto al "
+                "pulsante la pagina mostra chi l'ha confermata; se non arriva conferma, nella messa a punto compare «Rifai la prova». "
+                "Usala dopo ogni cambio di destinatari. Le email degli avvisi hanno una fascia colorata (rosso non raggiungibile, giallo "
+                "attenzione, verde di nuovo raggiungibile, blu prova), i dati in tabella, i controlli con il bollino OK/NO e il "
+                "pulsante «Apri Asset critici».",
                 "Prova automatica (Impostazioni, attiva): il primo giorno feriale del mese, dalle 9, parte da sola (dal mese dopo la "
                 "messa in funzione). Se nessuno conferma entro 24 ore (Impostazioni › «sollecito dopo») parte l'email «Prova "
                 "dell'allarme NON confermata» a destinatari e secondo livello: è la prova documentata che gli avvisi arrivano.",

@@ -1025,11 +1025,47 @@ def rete_vlan(request):
         else:
             from core.audit import log_action
 
-            log_action(request, "rete_vlan_regole", "security", rete_presenze.regole_vlan())
+            regole = rete_presenze.regole_vlan()
+            log_action(request, "rete_vlan_regole", "security", regole)
             messages.success(request, "VLAN previste salvate: i fuori posto si ricalcolano subito, le segnalazioni alla prossima lettura degli switch.")
+            assenti = rete_presenze.vlan_non_viste(regole)
+            if assenti:  # il nome è salvato ma non compare: nessun dispositivo in quella VLAN nell'ultima lettura
+                viste = ", ".join(str(v) for v in rete_presenze.vlan_viste()) or "nessuna"
+                messages.warning(request, f"VLAN {', '.join(str(v) for v in assenti)}: salvate, ma nell'ultima lettura degli switch "
+                                          f"non c'è nessun dispositivo collegato lì (VLAN viste adesso: {viste}). Il nome comparirà quando "
+                                          "uno switch la riporterà.")
         return redirect(reverse("security:rete_vlan") + "#regole")
     return render(request, "security/rete_vlan.html", {
         **rete_presenze.pagina_vlan(), **_rete_contesto(request), "vista": _vista_rete_adesso(request)})
+
+
+def rete_spostamenti(request):
+    """Spostamenti: registro leggibile dei cambi di porta confermati dagli switch (2 anni), con filtri ed export."""
+    if not can_view_security_center(request.user):
+        return _denied(request)
+    from assets.services import rete_presenze
+
+    try:
+        giorni = int(request.GET.get("giorni") or 30)
+    except ValueError:
+        giorni = 30
+    q, tipo = request.GET.get("q", "")[:80], request.GET.get("tipo", "")[:12]
+    if request.GET.get("export") in ("pdf", "xlsx"):
+        from django.http import HttpResponse
+
+        from assets.services import rete_report
+        from core.audit import log_action
+
+        formato = request.GET["export"]
+        dati = rete_report.dati_spostamenti(giorni=giorni, q=q, tipo=tipo)
+        contenuto = rete_report.pdf(dati) if formato == "pdf" else rete_report.excel(dati)
+        resp = HttpResponse(contenuto, content_type="application/pdf" if formato == "pdf"
+                            else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        resp["Content-Disposition"] = f'attachment; filename="{rete_report.nome_file(dati, formato)}"'
+        resp["Cache-Control"] = "no-store"
+        log_action(request, "soc_rete_spostamenti_export", "security", {"formato": formato, "filtro": dati["filtro"]})
+        return resp
+    return render(request, "security/rete_spostamenti.html", {**rete_presenze.registro_spostamenti(giorni, q, tipo)})
 
 
 @require_POST

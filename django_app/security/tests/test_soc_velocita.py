@@ -36,6 +36,25 @@ class ImpostazioniInMemoriaTests(TestCase):
         self.assertEqual(configuration.get_setting("prova.elenco"), [1, 2])
 
 
+    @override_settings(SECURITY_SETTINGS_CACHE_SECONDS=30, SECURITY_SETTINGS_VERIFICA_SECONDS=0)
+    def test_salvataggio_da_un_altro_processo_si_vede_subito(self):
+        """Produzione: più processi Waitress. Salvo in uno, la pagina dopo il redirect la serve un altro:
+        prima del 10/12 restava la copia vecchia per 30 s («i nomi delle VLAN non si applicano»)."""
+        from datetime import timedelta as _td
+
+        from security.models import SecurityCenterSetting
+
+        configuration.set_setting("rete.vlan.regole", {"tipi": {}, "nomi": {}}, value_type="json")
+        self.assertEqual(configuration.get_setting("rete.vlan.regole")["nomi"], {})  # copia in memoria
+        # l'altro processo salva: nessun segnale arriva qui (update senza post_save)
+        SecurityCenterSetting.objects.filter(key="rete.vlan.regole").update(
+            value={"tipi": {}, "nomi": {"24": "TVCC"}}, updated_at=timezone.now() + _td(seconds=1))
+        self.assertEqual(configuration.get_setting("rete.vlan.regole")["nomi"], {"24": "TVCC"})
+        with CaptureQueriesContext(connection) as c:  # firma invariata: nessuna rilettura completa
+            configuration.get_setting("rete.vlan.regole")
+        self.assertEqual(len(c), 1)
+
+
 class KevTests(TestCase):
     def test_kev_tra_senza_in_e_con_maiuscole(self):
         SecurityCveRecord.objects.create(cve_id="CVE-2099-0001", kev=True)
