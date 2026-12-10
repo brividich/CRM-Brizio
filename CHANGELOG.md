@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Controllo dopo il deploy › «Assistente di configurazione» (variante A)
+- `monitoring/controllo_deploy.py`: `passi_assistente` (passi in ordine), `stato_per_ai` (solo titolo, sì/no e nomi da lista chiusa `nomi_ammessi`), `chiedi_ai` (AI locale, senza guide né risorse).
+- `monitoring/views_controllo.py`, `monitoring/admin_urls.py`: `controllo-deploy/chiedi-ai/` (POST); «Controlla di nuovo» riapre il pannello (`?assistente=1`).
+- `monitoring/templates/monitoring/pages/controllo_deploy.html`: pulsante e pannello laterale; `monitoring/templates/monitoring/partials/controllo_deploy_ai.html` (nuovo).
+- Guida: Centro guide › Amministrazione «Controllo dopo il deploy»; `docs/moduli/monitoring.md`. Test: `AssistenteTests` (l'AI non riceve valori, indirizzi, nomi di persone).
+
 ### Competenze › Attestati da cartella: regole da controllare e rilettura dei soli file nuovi o cambiati (n.55/62)
 - `anagrafica/services/attestati_cartella.py`: `regole_sospette()` (regole attive col corso che non torna con la sottocartella, o archiviato, con proposta da `suggerisci_corso`), `gia_letti()` ed `elenca()` che con `lotto.solo_nuovi` salta i file con stesso percorso, dimensione e data di letture precedenti della stessa cartella.
 - `anagrafica/models_attestati_cartella.py` + migrazione `0294_attestati_cartella_solo_nuovi` (`solo_nuovi`, `file_saltati` sul lotto).
