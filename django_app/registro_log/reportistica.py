@@ -440,7 +440,7 @@ def _piede(d, r: dict) -> None:
 def pdf(r: dict, utente: str = "") -> bytes:
     from security.services.soc_pdf import _Doc
 
-    d = _Doc(f"Registro accessi · {r['titolo']}", r["periodo"], landscape=True)
+    d = _Doc(f"Registro accessi · {r['titolo']}", r["periodo"], landscape="auto")
     _testa(d, r, utente)
     d.section(r["titolo"])
     d.table(r["colonne"], r["righe"], empty="Nessuna riga nel periodo.")

@@ -1958,7 +1958,7 @@ def export_pdf(request):
     doc = make_document(
         buffer,
         title="Registro RENTRI",
-        landscape=True,
+        landscape="auto",
         left_margin=MARGIN,
         right_margin=MARGIN,
         top_margin=HEADER_HEIGHT + LEGEND_BAND,

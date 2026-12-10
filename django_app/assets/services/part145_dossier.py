@@ -757,7 +757,7 @@ def esporta_pdf(dati: dict, utente=None) -> tuple[bytes, str]:
     theme = PdfTheme.from_branding()
     styles = build_styles(theme)
     buf = io.BytesIO()
-    doc = make_document(buf, title=dati.get("titolo_export") or "Dossier PART 145", landscape=True)
+    doc = make_document(buf, title=dati.get("titolo_export") or "Dossier PART 145", landscape="auto")
     larghezza = doc.pagesize[0] - doc.leftMargin - doc.rightMargin
     elementi: list = []
     riepilogo = [[Paragraph(escape(str(e)), styles["table_header"]) for e, _ in dati["riepilogo"]],
@@ -839,7 +839,7 @@ def esporta_controllo_semestrale_pdf(dati: dict, utente=None) -> tuple[bytes, st
     theme = PdfTheme.from_branding()
     styles = build_styles(theme)
     buf = io.BytesIO()
-    doc = make_document(buf, title="Controllo semestrale attrezzature PART 145", landscape=True)
+    doc = make_document(buf, title="Controllo semestrale attrezzature PART 145", landscape="auto")
     larghezza = doc.pagesize[0] - doc.leftMargin - doc.rightMargin
     per_reparto: dict = {}
     for a in dati["attrezzature"]:

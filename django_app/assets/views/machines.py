@@ -18,7 +18,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import slugify
 from reportlab.lib.colors import HexColor
-from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
 from reportlab.pdfgen import canvas
 
@@ -177,7 +177,7 @@ def _draw_work_machine_maintenance_month_pdf(
     dataset: dict[str, object],
     generated_at: datetime,
 ) -> None:
-    page_width, page_height = landscape(A4)
+    page_width, page_height = A4  # regola comune: A4 verticale, le colonne si stringono in proporzione
     margin_x = 14 * mm
     bottom_limit = 16 * mm
     row_height = 9 * mm
@@ -189,6 +189,8 @@ def _draw_work_machine_maintenance_month_pdf(
         ("Stato", 42 * mm),
         ("Manutenzione", 40 * mm),
     ]
+    scala = (page_width - 2 * margin_x) / sum(width for _, width in column_defs)
+    column_defs = [(label, width * scala) for label, width in column_defs]
     total_width = sum(width for _, width in column_defs)
     status_colors = {
         "overdue": HexColor("#b91c1c"),
@@ -790,7 +792,7 @@ def work_machine_maintenance_month_pdf(request: HttpRequest) -> HttpResponse:
 
     buffer = io.BytesIO()
     theme = PdfTheme.from_branding()
-    pdf = canvas.Canvas(buffer, pagesize=landscape(A4))
+    pdf = canvas.Canvas(buffer, pagesize=A4)
     pdf.setTitle(f'Report manutenzioni macchine {dataset["month_label"]}')
     pdf.setAuthor(theme.portal_name)
     pdf.setSubject(f'Macchine con manutenzione pianificata nel periodo {dataset["period_label"]}')

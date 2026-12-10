@@ -463,7 +463,7 @@ def pdf(r: dict) -> bytes:
     theme = PdfTheme.from_branding()
     styles = build_styles(theme)
     buf = BytesIO()
-    doc = make_document(buf, title=r["titolo"], landscape=True)
+    doc = make_document(buf, title=r["titolo"], landscape="auto")
     larghezza = doc.width
     storia = [_p(r["sottotitolo"], styles["body"])]
     parziale = avviso_parziale(r)
