@@ -81,6 +81,14 @@ CATALOGO: tuple[TipoEvento, ...] = (
     TipoEvento("rete_sparito_in_orario", "Dispositivo sempre acceso sparito in orario di lavoro", "warning", True,
                "Macchine, telecamere, stampanti e apparati visti oggi e poi non più negli switch da più di 2 ore. Non contano "
                "quelli spenti la sera prima. Uno per sparizione, al massimo 10 per lettura."),
+    TipoEvento("pc_nuovo_senza_protezione", "Macchina nuova senza protezione", "warning", True,
+               "Un computer comparso negli ultimi 14 giorni in Active Directory, o trovato in rete da WatchGuard senza "
+               "agente, dopo 24 ore non ha ancora né l'agente WatchGuard né Defender né Intune (es. una VM appena "
+               "installata). Uno per macchina."),
+    TipoEvento("pc_rinominato", "PC rinominato", "info", False,
+               "Intune, WatchGuard o Active Directory vedono lo stesso dispositivo con un nome nuovo: il portale porta il "
+               "nome nuovo su dispositivo SOC, impronta e asset collegato e unisce le righe in SOC › Dispositivi. "
+               "Uno per rinomina, solo nel registro eventi."),
 )
 TIPI: dict[str, TipoEvento] = {t.codice: t for t in CATALOGO}
 

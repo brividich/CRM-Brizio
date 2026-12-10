@@ -27,6 +27,19 @@ SIGNAL_LABELS = {
 }
 
 
+def _computer_ad(name):
+    """Account computer attivo di AD con questo nome: una macchina appena installata ha la scheda anche senza altre fonti."""
+    from security.models import ComputerAD
+
+    return ComputerAD.objects.filter(nome=_norm(name), sparito_il__isnull=True).first() if _norm(name) else None
+
+
+def _in_watchguard(name) -> bool:
+    from security.models import WatchGuardDispositivo
+
+    return bool(_norm(name)) and WatchGuardDispositivo.objects.filter(host=_norm(name), presente=True).exists()
+
+
 def pc_overview(name, days=90):
     from security.services.backup_center import device_detail
 
@@ -34,7 +47,8 @@ def pc_overview(name, days=90):
     assets = list(SecurityAsset.objects.filter(hostname__iexact=name).select_related("source", "hub_asset"))
     intune = _intune(name)
     cve_impacts = _cve_impacts(name)
-    if backup is None and not assets and intune is None and not cve_impacts and not _in_inventario(name):
+    ad = _computer_ad(name)
+    if backup is None and not assets and intune is None and not cve_impacts and not _in_inventario(name) and ad is None             and not _in_watchguard(name):
         return None
     hub_asset = (next((a.hub_asset for a in assets if a.hub_asset_id), None) or (backup or {}).get("asset")
                  or (intune.asset if intune else None))
@@ -53,7 +67,8 @@ def pc_overview(name, days=90):
         "name": (backup or {}).get("name") or (assets[0].hostname if assets else (intune.nome if intune else name)),
         "status": status,
         "hub_asset": hub_asset,
-        "sources": sorted({a.source.name for a in assets if a.source_id} | ({"Intune"} if intune else set())),
+        "sources": sorted({a.source.name for a in assets if a.source_id} | ({"Intune"} if intune else set())
+                          | ({"Active Directory"} if ad else set())),
         "ip": next((a.ip_address for a in assets if a.ip_address), ""),
         "asset_type": next((a.asset_type for a in assets if a.asset_type), ""),
         "backup": backup,

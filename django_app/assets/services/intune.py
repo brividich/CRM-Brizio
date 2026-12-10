@@ -192,7 +192,7 @@ def sincronizza(now=None, *, devices: list[dict] | None = None, dettaglio=None) 
         devices = leggi_dispositivi()
         dettaglio = dettaglio or ram_da_graph
     visti = set()
-    creati = aggiornati = completati = cambi_seriale = 0
+    creati = aggiornati = completati = cambi_seriale = rinominati = 0
     ram_lette = 0
     for raw in devices:
         intune_id = str(raw.get("id") or "")
@@ -214,6 +214,7 @@ def sincronizza(now=None, *, devices: list[dict] | None = None, dettaglio=None) 
         elif disp.non_conforme_dal is None:
             disp.non_conforme_dal = now
         cambi_seriale += int(nota_cambio_seriale(disp, dati["seriale"], now))
+        rinominati += int(_nota_rinomina(disp, disp.nome, dati.get("nome") or "", now))
         if not dati["entra_device_id"] and raw.get("azureADDeviceId") is None:
             dati.pop("entra_device_id")  # lettura senza il campo (Graph l'ha rifiutato): resta quello di prima
         for campo, valore in dati.items():
@@ -230,14 +231,32 @@ def sincronizza(now=None, *, devices: list[dict] | None = None, dettaglio=None) 
 
     esito = {"letti": len(devices), "creati": creati, "aggiornati": aggiornati,
              "usciti": 0, "asset_completati": completati, "ram_lette": ram_lette,
-             "seriali_cambiati": cambi_seriale}
+             "seriali_cambiati": cambi_seriale, "rinominati": rinominati}
     if m365_graph.troncata(devices):
         # Elenco parziale: i dispositivi non letti non sono «usciti» da Intune.
         logger.warning("Intune: lettura troncata (%s dispositivi), nessuno segnato come uscito", len(devices))
         esito["saltato"] = "lettura troncata: nessun dispositivo segnato come uscito da Intune"
         return esito
     esito["usciti"] = DispositivoIntune.objects.filter(presente=True).exclude(intune_id__in=visti).update(presente=False)
+    esito["identita"] = _aggiorna_identita()
     return esito
+
+
+def _nota_rinomina(disp, vecchio, nuovo, now) -> bool:
+    """Stesso dispositivo Intune con un nome nuovo (PC rinominato): ``security.services.identita_pc``."""
+    try:
+        from security.services.identita_pc import nota_rinomina
+    except ImportError:  # SOC non installato
+        return False
+    return nota_rinomina(disp, vecchio, nuovo, now)
+
+
+def _aggiorna_identita() -> dict:
+    try:
+        from security.services.identita_pc import aggiorna
+    except ImportError:
+        return {}
+    return aggiorna()
 
 
 def problemi_aperti(now=None) -> list[dict]:

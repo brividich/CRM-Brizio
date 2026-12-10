@@ -389,6 +389,23 @@ def sincronizza_dispositivi(now=None, *, dispositivi=None, protezione=None, non_
         raise WatchGuardError("WatchGuard ha restituito un elenco di PC vuoto: passo saltato, nessun PC segnato come sparito.")
     stato = {str(p.get("device_id")): p for p in protezione if p.get("device_id")}
     asset_di = _Asset()
+    from .identita_pc import nota_rinomina
+
+    prima = {d.device_id: d for d in WatchGuardDispositivo.objects.only(
+        "pk", "device_id", "host", "host_display", "nome_precedente", "rinominato_il", "primo_visto")}
+    rinominati = 0
+
+    def identita(device_id, host_display) -> dict:
+        """primo_visto per i nuovi; nome_precedente/rinominato_il se lo stesso device_id ha cambiato nome."""
+        nonlocal rinominati
+        d = prima.get(device_id)
+        if d is None:
+            return {"primo_visto": now}
+        extra = {}
+        if nota_rinomina(d, d.host_display or d.host, host_display, now):
+            rinominati += 1
+            extra.update(nome_precedente=d.nome_precedente, rinominato_il=d.rinominato_il)
+        return extra
     for d in dispositivi:
         device_id = str(d.get("device_id") or "")
         if not device_id:
@@ -398,6 +415,7 @@ def sincronizza_dispositivi(now=None, *, dispositivi=None, protezione=None, non_
         macs = [m for m in (normalizza_mac(x) for x in d.get("mac_addresses") or []) if m]
         motore = p.get("protection_engine_update_status")
         WatchGuardDispositivo.objects.update_or_create(device_id=device_id, defaults={
+            **identita(device_id, str(d.get("host_name") or "")),
             "gestito": True, "host": host, "host_display": str(d.get("host_name") or "")[:255],
             "hub_asset": asset_di(host), "ip": str(d.get("ip_address") or "")[:64], "mac": " ".join(macs)[:400],
             "sistema": str(d.get("operating_system") or "")[:200], "agente": str(d.get("agent_version") or "")[:60],
@@ -414,6 +432,7 @@ def sincronizza_dispositivi(now=None, *, dispositivi=None, protezione=None, non_
             continue
         host = _host(u.get("host_name"))
         WatchGuardDispositivo.objects.update_or_create(device_id=device_id[:120], defaults={
+            **identita(device_id[:120], str(u.get("host_name") or "")),
             "gestito": False, "host": host, "host_display": str(u.get("host_name") or "")[:255],
             "hub_asset": asset_di(host), "ip": str(u.get("ip_address") or "")[:64],
             "mac": normalizza_mac(u.get("mac_address")), "sonda": str(u.get("probe_name") or "")[:255],
@@ -422,7 +441,10 @@ def sincronizza_dispositivi(now=None, *, dispositivi=None, protezione=None, non_
         })
     # I PC visti in questo giro hanno letto_il = now: niente elenco di id nella query (limite di 2100 parametri).
     spariti = WatchGuardDispositivo.objects.filter(presente=True, letto_il__lt=now).update(presente=False)
-    return {"pc": len(dispositivi), "senza_agente": len(non_gestiti), "spariti": spariti}
+    from .identita_pc import aggiorna
+
+    return {"pc": len(dispositivi), "senza_agente": len(non_gestiti), "spariti": spariti, "rinominati": rinominati,
+            "identita": aggiorna(now)}
 
 
 # --- Software ----------------------------------------------------------------------------------

@@ -1736,6 +1736,10 @@ class WatchGuardDispositivo(models.Model):
     produttore_scheda = models.CharField(max_length=255, blank=True, default="")
     presente = models.BooleanField(default=True, db_index=True)
     letto_il = models.DateTimeField(default=timezone.now)
+    primo_visto = models.DateTimeField(null=True, blank=True, help_text="Prima lettura in cui WatchGuard l'ha visto.")
+    nome_precedente = models.CharField(max_length=255, blank=True, default="",
+                                       help_text="Nome che lo stesso dispositivo aveva prima (stesso device_id): rinominato.")
+    rinominato_il = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["host"]
@@ -2835,6 +2839,10 @@ class ComputerAD(models.Model):
     creato_ad_il = models.DateTimeField(null=True, blank=True)
     visto_il = models.DateTimeField(default=timezone.now)
     sparito_il = models.DateTimeField(null=True, blank=True)
+    object_guid = models.CharField(max_length=64, blank=True, default="", db_index=True,
+                                   help_text="objectGUID di AD: resta lo stesso quando il computer viene rinominato.")
+    nome_precedente = models.CharField(max_length=120, blank=True, default="")
+    rinominato_il = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["nome"]
