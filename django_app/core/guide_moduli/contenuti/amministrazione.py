@@ -176,6 +176,34 @@ GUIDA = {
             ],
         },
         {
+            "id": "controllo-dopo-deploy",
+            "titolo": "Controllo dopo il deploy",
+            "blocchi": [
+                ("p", "Monitoring → «Centrale di comando» → «✅ Controllo dopo il deploy». Dopo ogni aggiornamento premi «Controlla tutto»: "
+                      "in qualche secondo ogni punto ha il suo semaforo (Da sistemare, Da guardare, Da verificare a mano, In regola) e, "
+                      "se non è verde, cosa fare e il link alla pagina giusta. L'esito resta salvato: riaprendo la pagina si vede l'ultimo "
+                      "controllo, con un avviso se il portale è stato aggiornato dopo o se ha più di 24 ore."),
+                ("def", [
+                    ("Migrazioni applicate", "nessuna migrazione del codice ancora da applicare al database."),
+                    ("File statici (collectstatic)", "ogni file statico del codice è presente e uguale nella cartella pubblicata; altrimenti "
+                     "collectstatic --noinput (mai --clear)."),
+                    ("Pianificazioni", "Server Windows ogni 10 minuti, Manutenzione server alle 05:40, Persone M365 alle 06:35, Formazione del "
+                     "giorno alle 08:00 registrate con quell'orario; poi tutte le altre e il motore dei lavori (qcluster) acceso."),
+                    ("Consensi di Microsoft Graph", "i permessi applicativi concessi all'app del portale, letti dal token, confrontati con "
+                     "quelli che il portale usa (e quelli di Defender for Endpoint, se configurato)."),
+                    ("Chiavi del .env", "BACKUP_OFFSITE_*, REGISTRO_LOG_CHIAVE_SIGILLO, SMO_ARCHIVIO_CARTACEO_ROOT: si vede solo se la "
+                     "chiave c'è, mai il valore."),
+                    ("Backup fuori sede", "l'ultima copia su Azure riuscita da meno di 8 giorni."),
+                    ("Ola Hallengren", "le procedure IndexOptimize, CommandExecute e CommandLog nel database."),
+                    ("sorveglianza_guardia", "l'attività di Windows della sorveglianza è passata negli ultimi 30 minuti."),
+                    ("Raccoglitore RegistroLog", "segnale di vita negli ultimi 5 minuti e righe scritte oggi."),
+                    ("Formazione del giorno", "almeno un destinatario per la mail delle 08:00."),
+                    ("Da verificare a mano", "archivio RegistroLog a flussi con sigillo (da rivedere dopo la riattivazione delle GPO) e "
+                     "«Prova l'allarme» degli asset critici."),
+                ]),
+            ],
+        },
+        {
             "id": "database",
             "titolo": "Database",
             "blocchi": [

@@ -4,7 +4,7 @@
 > Fonte unica: `django_app/automazioni/schedules.py`. **Non modificare a mano**:
 > si rigenera identico a ogni aggiunta di un'automazione (e a ogni deploy via `setup_q_schedules`).
 
-**Totale automazioni disponibili:** 132
+**Totale automazioni disponibili:** 133
 
 Ogni automazione è un task periodico gestito da django-q2 e può essere **disattivata** dalla Centrale di comando (Monitoring → ScheduleControl) senza toccare il codice.
 
@@ -755,6 +755,12 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Quando gira:** ogni giorno, alle 06:50
 - **Task eseguito:** `security.tasks.dipendenze_portale_task`
 - **Cosa fa:** SOC — librerie Python del portale contro il database pubblico OSV (lo stesso di pip-audit): vulnerabilità nuove e risolte in Dispositivi › Librerie del portale, alert per libreria e versione. Spegnibile da /soc/impostazioni/; si vede in Letture automatiche e nel Battito del SOC.
+
+### `security_entra_dispositivi`
+
+- **Quando gira:** ogni giorno, (5 6,12,18)
+- **Task eseguito:** `security.tasks.entra_dispositivi_task`
+- **Cosa fa:** SOC — Dispositivi di Entra ID ed elenco delle chiavi BitLocker salvate (mai il contenuto): dismissioni dei PC, dispositivi vecchi, PC cifrati senza chiave in Entra. Lettura «entra_dispositivi». Permessi Graph Device.Read.All e BitlockerKey.ReadBasic.All (senza, la lettura dice quale manca).
 
 ### `security_identita`
 

@@ -80,6 +80,28 @@ class ManagedFlowsTests(TestCase):
         flusso.refresh_from_db()
         self.assertEqual(flusso.cron, "5 22 * * *")
 
+    def test_intervallo_di_prima_riallineato_intervallo_scelto_a_mano_resta(self):
+        spec = spec_by_name("intake_scansioni_formazione")
+        flusso = ManagedFlow.objects.get(code="intake_scansioni_formazione")
+        flusso.schedule_type, flusso.minutes = "I", spec["minuti_precedenti"][0]
+        flusso.save()
+        register_schedule(spec)
+        flusso.refresh_from_db()
+        self.assertEqual(flusso.minutes, spec["minutes"])
+        flusso.minutes = 9
+        flusso.save()
+        register_schedule(spec)
+        flusso.refresh_from_db()
+        self.assertEqual(flusso.minutes, 9)
+
+    def test_minuti_precedenti_solo_sugli_intervalli(self):
+        from .schedules import SCHEDULES
+
+        for spec in SCHEDULES:
+            for vecchio in spec.get("minuti_precedenti", ()):
+                self.assertEqual(spec["schedule_type"], "I", spec["name"])
+                self.assertNotEqual(vecchio, spec["minutes"], spec["name"])
+
     def test_cron_precedenti_validi_e_diversi_da_quello_attuale(self):
         from croniter import croniter
 
