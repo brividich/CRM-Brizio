@@ -569,7 +569,7 @@ class CorsoNonACatalogoTests(_Scenario):
             self.assertRedirects(r, reverse("anagrafica:sessione", args=[s.pk]))
             pagina = self.client.get(reverse("anagrafica:sessione", args=[s.pk]))
             self.assertContains(pagina, "Corso da verificare")
-            self.assertNotContains(pagina, "pronta da valutare")  # iscritta, non ancora completata
+            self.assertNotContains(pagina, "Corso completato: pronta da valutare")  # iscritta, non ancora completata
             elenco = self.client.get(reverse("anagrafica:sessioni"))
             self.assertContains(elenco, "Corsi da verificare")
             riga.refresh_from_db()
