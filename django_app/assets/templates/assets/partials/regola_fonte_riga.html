@@ -1,0 +1,9 @@
+{# Riga di «Regole imparate» (pages/dalle_fonti.html): r = RegolaFonte, puo = può toglierla. #}
+<tr>
+  <td>{% if r.azione == "sempre" %}<span class="cura-dopo">Applica sempre</span>{% else %}<span class="cura-sub" style="display:inline;font-weight:600">Non chiedere più</span>{% endif %}</td>
+  <td>{{ r.get_campo_display }}</td>
+  <td>{{ r.fonte|default:"Qualsiasi" }}</td>
+  <td>{% if r.asset %}<a href="{% url 'assets:asset_view' r.asset.pk %}">{{ r.asset.name }}</a><span class="cura-sub">#{{ r.asset.asset_tag }}</span>{% else %}Tutti{% endif %}</td>
+  <td>{{ r.creata_da|default:"—" }}<span class="cura-sub">{{ r.creata_il|date:"d/m/Y" }}</span></td>
+  <td>{% if puo %}<form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="regola" value="{{ r.pk }}"><button class="rk-btn" type="submit" name="azione" value="togli_regola">Togli</button></form>{% endif %}</td>
+</tr>
