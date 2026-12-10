@@ -317,6 +317,7 @@ urlpatterns = [
     # Abilitazioni: elenco per reparto (stampa) e «Serve a» della singola abilitazione
     path("qualifiche/persone/", views.abilitazioni_persone, name="abilitazioni_persone"),
     path("qualifiche/quadro/", views.qualifiche_quadro, name="qualifiche_quadro"),
+    path("qualifiche/regole-consigliate/", views.qualifiche_regole_consigliate, name="qualifiche_regole_consigliate"),
     path("qualifiche/rinnova/", views.qualifica_rinnova_pannello, name="qualifica_rinnova_pannello"),
     path("qualifiche/<int:tipo_id>/serve-a", views.tipo_qualifica_serve_a, name="tipo_qualifica_serve_a"),
     # Sessioni di rinnovo (rilascio/rinnovo collettivo "a sessioni")

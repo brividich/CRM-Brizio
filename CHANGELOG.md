@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Competenze › Qualifiche: «Applica le regole consigliate» con anteprima (n.53)
+- `anagrafica/services/serve_a_consigliate.py` (nuovo): proposte «Serve a» per i tipi senza regola riconosciuti dal nome (ASR a tutti i ruoli aziendali; BLS-D, primo soccorso, antincendio ai ruoli degli addetti; preposti, RLS, ASPP ai ruoli omonimi; carrelli alle mansioni di rischio), anteprima con le persone che diventano «richieste» (calcolata in una transazione annullata), `applica` idempotente; senza ruolo o mansione = «Da completare a mano».
+- `views/qualifiche.py` (`qualifiche_regole_consigliate`, solo amministratori, audit `abilitazioni_regole_consigliate`), `urls.py` (`qualifiche/regole-consigliate/`), migrazione `0295_qualifiche_regole_consigliate` (solo permesso della rotta), template `pages/qualifiche_regole_consigliate.html`, pulsante in `components/_tipi_senza_regola.html`; test `tests_serve_a_consigliate.py`; guide.
+
 ### Competenze › Attestati da cartella: regole da controllare e rilettura dei soli file nuovi o cambiati (n.55/62)
 - `anagrafica/services/attestati_cartella.py`: `regole_sospette()` (regole attive col corso che non torna con la sottocartella, o archiviato, con proposta da `suggerisci_corso`), `gia_letti()` ed `elenca()` che con `lotto.solo_nuovi` salta i file con stesso percorso, dimensione e data di letture precedenti della stessa cartella.
 - `anagrafica/models_attestati_cartella.py` + migrazione `0294_attestati_cartella_solo_nuovi` (`solo_nuovi`, `file_saltati` sul lotto).

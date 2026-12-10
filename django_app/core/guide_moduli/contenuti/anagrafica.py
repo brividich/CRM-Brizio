@@ -608,6 +608,12 @@ GUIDA = {
                     "quando ci sono non richieste): elenca i tipi che qualcuno possiede ma che nessuna regola chiede, con il "
                     "numero di persone; il nome apre «Serve a» nella scheda della qualifica. Finché non è compilato, le loro "
                     "scadenze non danno allarmi.",
+                    "«Applica le regole consigliate…» (amministratori dell'anagrafica) apre un'anteprima: per ogni tipo "
+                    "riconosciuto dal nome dice a chi servirà (formazione lavoratori a tutti i ruoli aziendali; BLS-D, primo "
+                    "soccorso e antincendio ai ruoli degli addetti; preposti, RLS e ASPP ai ruoli con quel nome; carrelli alle "
+                    "mansioni di rischio con carrello), quante persone la devono avere oggi e dopo e quante di queste l'hanno "
+                    "mancante o scaduta. Se nel portale manca il ruolo o la mansione la riga è «Da completare a mano». "
+                    "Niente cambia finché non premi «Applica le regole consigliate»; le regole si tolgono da «Serve a».",
                 ]),
             ],
         },
