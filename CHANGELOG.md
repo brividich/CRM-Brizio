@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC › Dispositivi: rinomine riconosciute dall'hardware, storico dei nomi, avviso dei nomi spariti
+- **Rinomine dall'hardware** (`security/services/identita_pc.py`, modello `RinominaPc`, migrazione security 0061): se una fonte ha già sovrascritto il nome (rinomina fatta prima del deploy o tra due letture), il nome vecchio sparisce da Intune, WatchGuard e AD e la stessa macchina compare sotto un altro nome. `riconosci_hardware()` confronta seriale, ID Entra e MAC del nome sparito (impronte `ImprontaPc` e storico `NomePc`) con le macchine vive: stesso seriale o ID Entra → rinomina `automatica` (vale come quelle delle fonti: alias, «era: …», `propaga()`); solo MAC in comune, o macchina già su un altro asset → `da_verificare`. Seriali diversi = altro PC; più candidati = niente. «era: …» resta sulla riga anche quando il nome vecchio è già sostituito ovunque (`pc_copertura`).
+- **Conferma nel portale**: striscia «N rinomine da verificare» in Dispositivi › Elenco, riquadro «Era …?» nella scheda PC con «Conferma rinomina» / «È un altro PC» (POST `pc/rinomina/`, `can_manage_security_config`, audit `soc_pc_rinomina_confermata` / `_scartata`; scartata = non riproposta per la coppia). Evento `pc_rinomina_da_verificare` (info).
+- **Storico dei nomi** (modello `NomePc`): dopo ogni lettura di Intune (solo dispositivi attivi), WatchGuard e AD una riga per fonte, ID e nome con prima/ultima lettura, seriale, MAC e ID Entra; riquadro «Nomi precedenti» nella scheda PC (`nomi_precedenti`, anche A→B→C).
+- **Avviso nomi orfani**: evento `pc_nome_orfano` (warning, alert) per un nome con asset «In uso» non visto da nessuna fonte da 7 giorni senza rinomina che lo spieghi, con le macchine dallo stesso hardware; esclusi gli asset fuori rete per scelta e quelli già visti sotto un altro nome; uno per nome, al massimo 10 per lettura.
+- File: `security/models.py`, `security/migrations/0061_pc_storico_nomi.py`, `security/services/identita_pc.py`, `security/services/pc_copertura.py`, `security/views_work.py`, `security/urls_hub.py`, `security/templates/security/pc_copertura.html`, `security/templates/security/pc_detail.html`, `security/templates/security/partials/pc_nomi.html`, `core/eventi_sicurezza.py`, `core/audit_policy.py`, `security/tests_identita_pc.py`, guide e schema_db.
+
 ### Formazione: date dei completamenti reali (mai nel futuro, ultima presenza, qualifica che non torna indietro)
 
 Dall'analisi dei dati di produzione del 10/12/2026: 23 completamenti nel futuro, 198 al 31/12 delle edizioni annuali, 27 fuori dall'edizione, 1.423 doppi su corsi gemelli. Solo codice: i dati si correggono dopo, con un pulsante e la foto prima.

@@ -89,6 +89,14 @@ CATALOGO: tuple[TipoEvento, ...] = (
                "Intune, WatchGuard o Active Directory vedono lo stesso dispositivo con un nome nuovo: il portale porta il "
                "nome nuovo su dispositivo SOC, impronta e asset collegato e unisce le righe in SOC › Dispositivi. "
                "Uno per rinomina, solo nel registro eventi."),
+    TipoEvento("pc_rinomina_da_verificare", "Rinomina di un PC da verificare", "info", False,
+               "Un nome è sparito da Intune, WatchGuard e Active Directory e una macchina con un altro nome ha uno dei suoi "
+               "MAC (senza seriale che lo confermi): si conferma o si scarta dalla scheda del PC. Con lo stesso seriale o "
+               "lo stesso ID Entra la rinomina vale da sola. Una per coppia di nomi."),
+    TipoEvento("pc_nome_orfano", "PC non più visto da nessuna fonte", "warning", True,
+               "Il nome di un PC con un asset «In uso» non è visto da Intune, WatchGuard né Active Directory da 7 giorni e "
+               "nessuna rinomina lo spiega: rinominato senza che il portale lo riconoscesse, spento da tempo o sparito. "
+               "Nel dettaglio le macchine con lo stesso hardware. Uno per nome, al massimo 10 per lettura."),
 )
 TIPI: dict[str, TipoEvento] = {t.codice: t for t in CATALOGO}
 

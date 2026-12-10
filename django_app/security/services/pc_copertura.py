@@ -133,6 +133,8 @@ def righe(proposte=True):
     for vecchio, rin in alias(ora).items():
         riga_vecchia = pcs.pop(vecchio, None)
         if riga_vecchia is None:
+            if rin["nuovo"] in pcs:  # nome vecchio già sostituito ovunque: la riga nuova dice lo stesso «era: …»
+                pcs[rin["nuovo"]]["era"] = rin
             continue
         nuova = pcs.get(rin["nuovo"])
         if nuova is None:

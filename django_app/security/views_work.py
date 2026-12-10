@@ -280,6 +280,7 @@ def pc_copertura(request):
 
     return render(request, "security/pc_copertura.html", {
         "sostituzioni": sostituzione_pc.da_decidere(),
+        "rinomine_da_verificare": _rinomine_da_verificare(),
         "bloccati": bloccati, "bloccati_totale": sum(b["blocchi"] for b in bloccati),
         "bloccati_aperto": request.GET.get("vista") == "bloccati",
         "rows": visibili, "totale": len(rows), "q": q, "codice": codice, "can_manage": can_manage,
@@ -291,6 +292,16 @@ def pc_copertura(request):
         "collegati": len(svc.filtra(rows, "collegati")),
         "n_proposte": sum(1 for r in rows if r["proposta"]),
     })
+
+
+def _rinomine_da_verificare() -> list:
+    from .services import identita_pc
+
+    try:
+        return identita_pc.da_verificare()
+    except Exception:  # noqa: BLE001
+        logger.exception("Rinomine da verificare non lette")
+        return []
 
 
 def _pc_csv(request, righe, codice, q):
@@ -470,7 +481,52 @@ def pc_detail(request):
         ticket_hub_pc = list(data["hub_asset"].tickets.select_related("delegato_fornitore").order_by("-created_at")[:8])
     return render(request, "security/pc_detail.html", {"pc": data, "registro": registro, "ticket_hub_pc": ticket_hub_pc,
                                                        "can_assegnare": _puo_assegnare_asset(request, data.get("hub_asset")),
-                                                       **_contesto_sostituzione(request, data["name"])})
+                                                       **_contesto_sostituzione(request, data["name"]),
+                                                       **_contesto_nomi(request, data["name"])})
+
+
+def _contesto_nomi(request, nome_pc: str) -> dict:
+    """Scheda PC: «Nomi precedenti» e rinomine dall'hardware da confermare."""
+    from .services import identita_pc
+
+    try:
+        return {"nomi_precedenti": identita_pc.nomi_precedenti(nome_pc),
+                "rinomine_da_verificare": identita_pc.da_verificare(nome_pc),
+                "rinomina_puo": can_manage_security_config(request.user)}
+    except Exception:  # noqa: BLE001 - un di più: la scheda si apre lo stesso
+        logger.exception("Nomi precedenti non letti per %s", nome_pc)
+        return {}
+
+
+@require_POST
+def pc_rinomina(request):
+    """«Conferma rinomina» / «È un altro PC» per una rinomina riconosciuta solo dai MAC, con audit."""
+    from .models import RinominaPc
+    from .services import identita_pc
+
+    if not can_manage_security_config(request.user):
+        return _denied(request)
+    r = RinominaPc.objects.filter(pk=request.POST.get("id") or 0).first() if str(request.POST.get("id", "")).isdigit() else None
+    if r is None:
+        raise Http404("Rinomina non trovata.")
+    torna = redirect(f"{reverse('security:pc_detail')}?nome={quote(r.nuovo_display or r.nuovo)}")
+    if r.stato != RinominaPc.DA_VERIFICARE:
+        messages.info(request, "Questa rinomina è già stata decisa.")
+        return torna
+    conferma = request.POST.get("azione") == "conferma"
+    identita_pc.decidi(r, conferma=conferma, utente=request.user.get_username())
+    from core.audit import log_action
+
+    try:
+        log_action(request, "soc_pc_rinomina_confermata" if conferma else "soc_pc_rinomina_scartata", "security",
+                   {"vecchio": r.vecchio_display, "nuovo": r.nuovo_display, "motivo": r.motivo}, oggetto=r)
+    except Exception:  # noqa: BLE001
+        pass
+    if conferma:
+        messages.success(request, f"«{r.vecchio_display}» ora è «{r.nuovo_display}»: nome passato a dispositivo SOC, impronta e asset collegato.")
+    else:
+        messages.success(request, f"«{r.vecchio_display}» e «{r.nuovo_display}» restano due PC diversi. Non verrà riproposto.")
+    return torna
 
 
 def _puo_assegnare_asset(request, asset) -> bool:

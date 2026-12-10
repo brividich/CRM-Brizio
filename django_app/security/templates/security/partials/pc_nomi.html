@@ -1,0 +1,30 @@
+{# Scheda PC: rinomine dall'hardware da confermare e nomi avuti in passato (security.services.identita_pc). #}
+{% for r in rinomine_da_verificare %}
+<section class="pcs-card pcs-sost is-warning" id="pcs-rinomina" style="margin-bottom:12px">
+  <div class="pcs-card-head">
+    <div><span class="pcs-card-kicker">Identità della macchina</span><h2>Era <span class="pcs-mono">{{ r.vecchio_display|default:r.vecchio }}</span>?</h2></div>
+    <span class="pcs-chip is-warning">Da verificare</span>
+  </div>
+  <p class="pcs-sost-lead">Il nome <strong class="pcs-mono">{{ r.vecchio_display|default:r.vecchio }}</strong> non è più visto da Intune, WatchGuard né Active Directory e questo PC ha {{ r.motivo }}. Un MAC da solo non basta (può essere una docking o un adattatore USB): finché non confermi restano due PC.</p>
+  <p class="pcs-note">Rilevato il {{ r.rilevata_il|date:"d/m/Y H:i" }}. Se confermi, il nome nuovo passa a dispositivo SOC, impronta e asset collegato e le righe in Dispositivi si uniscono.</p>
+  {% if rinomina_puo %}
+  <div class="pcs-sost-azioni">
+    <form method="post" action="{% url 'security:pc_rinomina' %}">{% csrf_token %}<input type="hidden" name="id" value="{{ r.pk }}"><input type="hidden" name="azione" value="conferma">
+      <button type="submit" class="pcs-btn pcs-btn-primary">Conferma rinomina</button></form>
+    <form method="post" action="{% url 'security:pc_rinomina' %}">{% csrf_token %}<input type="hidden" name="id" value="{{ r.pk }}"><input type="hidden" name="azione" value="scarta">
+      <button type="submit" class="pcs-btn" title="Non verrà riproposto per questi due nomi">È un altro PC</button></form>
+  </div>
+  {% endif %}
+</section>
+{% endfor %}
+{% if nomi_precedenti %}
+<section class="pcs-card" id="pcs-nomi" style="margin-bottom:12px">
+  <div class="pcs-card-head"><div><span class="pcs-card-kicker">Identità della macchina</span><h2>Nomi precedenti</h2></div></div>
+  <table class="pcs-table" data-table-enhanced="0">
+    <thead><tr><th>Nome</th><th>Visto da</th><th>Quando</th></tr></thead>
+    <tbody>
+      {% for n in nomi_precedenti %}<tr><td><a class="pcs-mono" href="{% url 'security:pc_detail' %}?nome={{ n.nome|urlencode }}">{{ n.nome }}</a></td><td>{{ n.fonti|join:", " }}</td><td>{% if n.dal %}dal {{ n.dal|date:"d/m/Y" }} al {{ n.al|date:"d/m/Y" }}{% elif n.al %}fino al {{ n.al|date:"d/m/Y" }}{% else %}—{% endif %}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
