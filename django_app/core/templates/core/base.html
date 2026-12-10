@@ -40,7 +40,7 @@
   <link rel="stylesheet" href="{% static 'core/css/mobile-nav.css' %}?v=20261102">
   <link rel="stylesheet" href="{% static 'core/css/hub-confirm.css' %}?v=2">
   {# Regole grafiche comuni (testata bassa, KPI compatti, tabelle dense, finestre dentro lo schermo): docs/ai/04_FRONTEND_DIRECTION.md. #}
-  <link rel="stylesheet" href="{% static 'core/css/hub-regole.css' %}?v=20261210">
+  <link rel="stylesheet" href="{% static 'core/css/hub-regole.css' %}?v=20261210b">
   {# Prima di ogni richiesta asincrona: intercetta fetch/XHR per i messaggi flash. #}
   <script src="{% static 'core/js/hub-flash.js' %}"></script>
   {# Prima di ogni invio: data-hub-confirm apre la finestra di conferma del portale. #}
@@ -76,10 +76,12 @@
   <div class="content">
     {% block cnsgi_etichette %}{% load cnsgi %}{% cnsgi_etichette %}{% endblock %}
     {% block content %}{% endblock %}
+    {% block piede_brizware %}{% include "core/components/brizware_piede.html" %}{% endblock %}
   </div>
 </div>
 
 {% include "monitoring/components/report_problem_modal.html" %}
+{% include "core/components/brizware_informazioni.html" %}
 {% block notify_shell %}{% if user.is_authenticated %}
 <div class="notify-center-shell" data-notification-shell>
   <div

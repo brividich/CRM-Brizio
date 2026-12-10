@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Firma BRIZWARE (n. 112) e finestra «Informazioni»
+- `core/templatetags/brizware.py`, `core/templates/core/components/brizware_piede.html`, `brizware_informazioni.html`, `brizware_marchio.html` (nuovi), `core/static/core/img/brizware/` (loghi forniti: `brizware-orizzontale-colore.svg` per il tema chiaro, `-negativo.svg` per il tema scuro, `-nero-512px.png` per i PDF; favicon del portale invariato); senza file resta la scritta.
+- `core/templates/core/base.html`: piè di pagina «NOVICROM HUB <versione> · Informazioni · by BRIZWARE» dopo il contenuto (blocco `piede_brizware`) e finestra «Informazioni»; `core/components/topnav.html`, `sidebar.html`: voce «Informazioni» nel menu utente; `core/pages/login.html`, `login_mobile.html`: «realizzato da BRIZWARE», senza piè di pagina.
+- `core/static/core/css/hub-regole.css`: sezione 6 (piede basso, mai fisso, nascosto in stampa; logo chiaro/scuro secondo il tema).
+- `core/pdf.py`: «NOVICROM HUB · [logo BRIZWARE nero]» al centro del piè di pagina dei PDF (sotto, se il centro è occupato).
+- Guida: Centro guide › Amministrazione «Informazioni e firma BRIZWARE»; `docs/moduli/core.md`. Test: `core/tests_brizware.py`.
+
 ### PDF in A4 verticale quando le colonne ci stanno (giro dedicato)
 - `core/pdf.py`: `landscape="auto"` senza `colonne` decide alla costruzione guardando le tabelle (`tabella_serve_orizzontale`); `adatta_larghezze` porta le tabelle dentro la pagina (stringe le larghezze fisse senza tagliare il testo semplice, allarga quelle a tutta larghezza se il documento passa in orizzontale); `doc.hub_problemi` per la prova di stampa.
 - Da orizzontale forzato a `"auto"`: `assets/services/part145_dossier.py`, `assets/services/reporting_exports.py`, `assets/services/rete_report.py`, `contatori/sorveglianza.py`, `registro_log/report.py`, `registro_log/reportistica.py`, `registro_log/views.py`, `rentri/stampe.py`, `rentri/views.py`, `report_conformita/exports.py`, `security/services/soc_pdf.py`. Da `SimpleDocTemplate` a `make_document`: `presenti/pdf.py`, `produzione/pdf_capacita.py`, `produzione/pdf_pezzo.py`, `timbri/guida.py` (intestazione su `doc.pagesize`), `automazioni/management/commands/genera_doc_automazioni.py`. `assets/views/machines.py`: report manutenzioni macchine in A4 verticale.
