@@ -251,7 +251,13 @@ class VistePermessiTest(SmoBase):
         self.client.force_login(self.redattore)
         self.assertIn(self.client.get(reverse("smo:impostazioni")).status_code, (302, 403))
         self.client.force_login(self.admin)
-        self.assertEqual(self.client.get(reverse("smo:impostazioni")).status_code, 200)
+        r = self.client.get(reverse("smo:impostazioni"))
+        self.assertEqual(r.status_code, 200)
+        # n.41: per ogni casella chi compare oggi (l'elenco «Chi esegue» di «+ Crea SMO»).
+        self.assertContains(r, "Chi compare oggi: 2 persone")
+        from .models import nome_utente
+
+        self.assertContains(r, nome_utente(self.cam))
 
 
 class CodaTest(SmoBase):
@@ -864,6 +870,96 @@ class TrascrizioneCartaceeTest(ArchivioCartaceoTest):
         self.assertEqual(n["lette"], 0)
         self.assertIn("non raggiungibile", n["server"])
         self.assertFalse(SmoCartacea.objects.filter(proposta_il__isnull=False).exists())
+
+    def _ai_finta(self, lente):
+        """Server AI finto: le schede in ``lente`` (nomi file, o ``"*"`` = tutte) non rispondono entro il tempo."""
+        import io
+        import json as _json
+        from pathlib import Path
+        from unittest import mock
+
+        from . import lettura_ai
+
+        corpi = []
+
+        def urlopen(req, timeout=None):
+            corpo = _json.loads(req.data)
+            corpi.append(corpo)
+            nome = corpo["messages"][0]["images"][0]
+            if lente == "*" or nome in lente:
+                raise TimeoutError("timed out")
+            r = mock.MagicMock()
+            r.__enter__.return_value = io.BytesIO(_json.dumps(
+                {"message": {"content": _json.dumps(self.RISPOSTA_AI)}}).encode())
+            return r
+
+        return corpi, (mock.patch.object(lettura_ai, "_immagini", side_effect=lambda p: [Path(p).name]),
+                       mock.patch.object(lettura_ai.urllib.request, "urlopen", side_effect=urlopen))
+
+    def test_scheda_oltre_il_tempo_non_blocca_la_ripresa(self):
+        """n.48: una scheda su cui il modello non finisce entro 5 minuti fermava ogni giro come «server non
+        raggiungibile» senza segnarla; restando la prima della coda, la ripresa ogni 15 minuti ripartiva da lei."""
+        from django.test import override_settings
+
+        from . import lettura_ai
+        from .models import SmoCartacea, SmoImpostazioni
+
+        self._leggi()
+        tot = lettura_ai.da_leggere().count()
+        lenta = lettura_ai.da_leggere().first()
+        corpi, (p1, p2) = self._ai_finta({lenta.nome_file})
+        with override_settings(SMO_AI_MODELLO_VISIONE="m", OLLAMA_BASE_URL="http://ai.invalid"), p1, p2:
+            n = lettura_ai.leggi(5)
+            self.assertEqual((n["lette"], n["server"]), (tot - 1, ""))     # prima: 0 e «non raggiungibile»
+            self.assertEqual(n["tempo"], 1)
+            lenta.refresh_from_db()
+            self.assertIsNone(lenta.proposta_il)                       # resta da leggere…
+            self.assertTrue(lenta.proposta_errore.startswith(lettura_ai.SEGNO_TEMPO))
+            self.assertEqual(list(lettura_ai.da_leggere()), [lenta])   # …ma dopo le altre
+            self.assertTrue(SmoImpostazioni.attuali().ai_continua)
+            n = lettura_ai.leggi(5)                                    # la ripresa la riprova una volta
+        self.assertEqual((n["lette"], n["tempo"], n["errori"], n["rimaste"]), (0, 1, 1, 0))
+        lenta.refresh_from_db()
+        self.assertIsNotNone(lenta.proposta_il)
+        self.assertIn("due volte", lenta.proposta_errore)
+        self.assertFalse(SmoImpostazioni.attuali().ai_continua)        # niente più giri a vuoto
+        self.assertIn("oltre il tempo", SmoImpostazioni.attuali().ai_esito)
+        self.assertEqual(SmoCartacea.objects.filter(proposta_il__isnull=True, presente=True,
+                                                    scheda__isnull=True, scartata_motivo="").count(), 0)
+        self.assertEqual(corpi[0]["options"]["num_predict"], lettura_ai.RISPOSTA_MAX)
+
+    def test_server_lento_ferma_il_giro_senza_bruciare_la_coda(self):
+        from django.test import override_settings
+
+        from . import lettura_ai
+        from .models import SmoImpostazioni
+
+        self._leggi()
+        tot = lettura_ai.da_leggere().count()
+        _, (p1, p2) = self._ai_finta("*")
+        with override_settings(SMO_AI_MODELLO_VISIONE="m", OLLAMA_BASE_URL="http://ai.invalid"), p1, p2:
+            n = lettura_ai.leggi(5)
+        self.assertEqual((n["lette"], n["tempo"], n["errori"]), (0, lettura_ai.TEMPO_DI_FILA, 0))
+        self.assertIn("non ha risposto in tempo", n["server"])
+        self.assertEqual(lettura_ai.da_leggere().count(), tot)         # nessuna scheda persa
+        self.assertTrue(SmoImpostazioni.attuali().ai_continua)         # la ripresa riprova più tardi
+
+    def test_connessione_rifiutata_resta_server_non_raggiungibile(self):
+        import urllib.error
+        from unittest import mock
+
+        from django.test import override_settings
+
+        from . import lettura_ai
+
+        with override_settings(SMO_AI_MODELLO_VISIONE="m", OLLAMA_BASE_URL="http://ai.invalid"), \
+                mock.patch.object(lettura_ai.urllib.request, "urlopen", side_effect=urllib.error.URLError("rifiutata")):
+            with self.assertRaises(lettura_ai.ServerNonRaggiungibile):
+                lettura_ai._chiedi(["x"])
+        with override_settings(SMO_AI_MODELLO_VISIONE="m", OLLAMA_BASE_URL="http://ai.invalid"), \
+                mock.patch.object(lettura_ai.urllib.request, "urlopen", side_effect=TimeoutError("timed out")):
+            with self.assertRaises(lettura_ai.TempoScaduto):
+                lettura_ai._chiedi(["x"])
 
     def _dati(self, **extra):
         d = {"pn": "PN-A1", "esponente": "2", "denominazione": "FLANGIA", "redattore_nome": "ROSSI",

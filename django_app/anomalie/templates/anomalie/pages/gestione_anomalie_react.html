@@ -480,6 +480,17 @@
     .ga-smo-altra:last-child { border-bottom: 0; }
     .ga-smo-altra.is-on { background: color-mix(in srgb, var(--accent, #f97316) 8%, transparent); }
     .ga-smo-altra__d { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-mid); }
+    /* «+ Crea SMO» (n.41): scelte dentro la finestra, niente tendine del browser che escono dallo schermo. */
+    .ga-smo-sugg { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: -4px; }
+    .ga-smo-esec { max-height: 176px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--border, #e2e8f0); border-radius: 10px; }
+    .ga-field > .ga-smo-esec, .ga-field > input[type=search] + .ga-smo-esec { margin-top: 2px; }
+    .ga-smo-esec__v { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--border, #e2e8f0); cursor: pointer; font-size: var(--fs-sm, 13px); font-weight: 500; color: var(--text); text-transform: none; letter-spacing: 0; }
+    .ga-smo-esec__v:last-child { border-bottom: 0; }
+    .ga-smo-esec__v > span { min-width: 0; overflow-wrap: anywhere; }
+    .ga-smo-esec__v.is-on { background: color-mix(in srgb, var(--accent, #f97316) 10%, transparent); font-weight: 700; }
+    .ga-smo-esec__vuoto { padding: 6px 10px; }
+    .ga-smo-esec__v > input { min-height: 0; margin: 0; flex: none; width: 16px; height: 16px; }
+    .ga-grid2--alto { align-items: start; }
     .ga-modal__title { font-size: var(--fs-lg); font-weight: 800; }
     @media (max-width: 480px) { .ga-modal { padding: 8px; } .ga-modal__box { padding: 16px; border-radius: 14px; max-height: calc(100dvh - 16px); } .ga-modal__acts > .ga-btn { flex: 1 1 auto; } }
     .ga-link + .ga-link { margin-left: 14px; }

@@ -713,11 +713,17 @@ def impostazioni(request):
     else:
         form = ImpostazioniForm(instance=imp)
     from . import archivio as arch
+    from . import firme
     from . import lettura_ai
     from . import tasks as smo_tasks
+    from .models import nome_utente
 
+    # Chi compare oggi in ogni casella (es. l'elenco «Chi esegue» di «+ Crea SMO»), con i ruoli salvati.
+    caselle = {"ruoli_redattore": firme.C.REDATTORE, "ruoli_esecutore": firme.C.ESECUTORE,
+               "ruoli_verificatore": firme.C.CQU}
+    ruoli_campi = [(form[c], [nome_utente(u) for u in firme.utenti(caselle[c])]) for c in form.RUOLI]
     return render(request, "smo/impostazioni.html", _ctx(request, "impostazioni", form=form,
-                                                         ruoli_campi=[form[c] for c in form.RUOLI], imp=imp,
+                                                         ruoli_campi=ruoli_campi, imp=imp,
                                                          archivio_radice=arch.radice(),
                                                          archivio_in_corso=smo_tasks.in_corso(),
                                                          ai_attiva=lettura_ai.attiva(), ai_modello=lettura_ai.modello(),

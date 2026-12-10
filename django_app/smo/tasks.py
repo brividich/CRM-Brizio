@@ -53,7 +53,8 @@ def run_leggi_ai():
         n = lettura_ai.leggi(MINUTI)
     finally:
         cache.delete(_BLOCCO_AI)
-    if n["rimaste"] and n["lette"] and not n["server"]:
+    # Anche un giro con sole schede oltre il tempo va avanti: quelle si riprovano in coda alle altre.
+    if n["rimaste"] and (n["lette"] or n.get("tempo")) and not n["server"]:
         accoda_ai()
     return n
 

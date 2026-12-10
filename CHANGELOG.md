@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SMO e Gestione anomalie: «+ Crea SMO» senza tendine che escono, chi compare in «Chi esegue»; lettura con l'AI che non si blocca su una scheda (n.41, n.48)
+- «Nuova SMO» dall'anomalia: «Programma» propone i programmi già usati come pulsanti sotto il campo (via la `datalist`), «Chi esegue» è un elenco dentro la finestra con la ricerca per nome (via il `select`), sotto c'è da dove arriva l'elenco (ruoli della casella Esecutore) con il link alle Impostazioni SMO per chi le gestisce. File: `anomalie/static/anomalie/js/src/gestione_anomalie.jsx` + bundle, `anomalie/templates/anomalie/pages/gestione_anomalie_react.html`, `smo/anomalie_link.py` (`ruoli_esecutore`, `impostazioni_url`).
+- Impostazioni SMO: per ogni casella (Redattore, Esecutore, CQU) «Chi compare oggi» con le persone dei ruoli salvati e il link ad Anagrafica › Ruoli. File: `smo/views.py`, `smo/templates/smo/impostazioni.html`, `smo/static/smo/css/smo.css`, `smo/templates/smo/_head.html`.
+- Lettura con l'AI: una scheda su cui il modello non risponde entro 5 minuti era trattata come «server AI non raggiungibile» e, restando la prima della coda, bloccava ogni ripresa automatica. Ora passa in fondo e si riprova una volta, poi resta «non riuscita»; due schede di fila oltre il tempo fermano il giro; la risposta del modello ha un tetto di token. File: `smo/lettura_ai.py`, `smo/tasks.py`; test `smo/tests.py` (3 nuovi). Nessuna migrazione.
+- Guide: `smo/guida.py`, `anomalie/guida.py`, `core/guide_moduli/contenuti/smo.py`, `core/guide_moduli/contenuti/anomalie.py`; `docs/moduli/smo.md`, `docs/moduli/anomalie.md`.
+
 ### Fornitori: accessi SOC nella scheda «Accessi IT» (n.23)
 - `fornitori/templates/fornitori/components/sezione_accessi_it.html` include `security/persone/_accessi_carica.html` con l'url di `security:identita_accessi?fornitore=<pk>` (il frammento controlla il permesso SOC lato server); test in `fornitori/test_accessi_it_controllo.py`; guida `core/guide_moduli/contenuti/fornitori.py`, `docs/moduli/fornitori.md`.
 

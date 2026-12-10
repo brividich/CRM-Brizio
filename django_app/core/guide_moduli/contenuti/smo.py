@@ -97,6 +97,8 @@ GUIDA = {
             "fare": [
                 "Aspetta 15 minuti: la ripresa automatica fa ripartire la lettura avviata finché restano schede.",
                 "Se l'esito in Impostazioni SMO dice «server AI non raggiungibile», controlla il server AI; poi riparte da sola.",
+                "Se dice «il server AI non ha risposto in tempo», il modello è lento o bloccato: la ripresa riprova dopo; "
+                "una scheda che va oltre i 5 minuti due volte resta «non riuscita» e si trascrive leggendo il PDF.",
                 "Se non riparte, controlla che lo schedule «smo_lettura_ai_ripresa» sia attivo (Sincronizza schedule).",
             ],
         },
