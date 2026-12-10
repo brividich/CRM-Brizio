@@ -509,7 +509,12 @@ def open_or_update_issue_from_health_check(
     """Apre/aggiorna una Issue (dedup per ``check_name``) da un health-check periodico
     — readiness AI, qualità RAG, … — così gli alert confluiscono nella centrale
     monitoring (dedup, severità, assegnazione, notifica). Idempotente: stesso check =
-    stessa Issue finché non viene risolta. ``Source=SYSTEM_WATCHDOG``."""
+    stessa Issue finché non viene risolta. ``Source=SYSTEM_WATCHDOG``.
+
+    Un controllo che resta nello stesso stato scrive una sola riga al giorno: finché messaggio e
+    gravità non cambiano si aggiorna solo «visto l'ultima volta». Prima scriveva una riga a ogni
+    giro (ogni 30 minuti: un avviso aperto da una settimana risultava «336 errori»). Ogni cambio
+    di messaggio o di gravità resta registrato subito."""
     occurred_at = occurred_at or timezone.now()
     release_version = get_default_release_version()
     environment = get_default_environment()
@@ -517,6 +522,7 @@ def open_or_update_issue_from_health_check(
     current_url = f"check:{check_name}"
     fingerprint = _health_check_fingerprint(check_name=check_name, category=category)
 
+    nuova_riga = True
     with transaction.atomic():
         issue = (
             Issue.objects.select_for_update()
@@ -531,24 +537,47 @@ def open_or_update_issue_from_health_check(
                 module_name=module_name, current_url=current_url, route_name="",
                 user=None, release_version=release_version, environment=environment,
             )
+        elif _stesso_stato_di_oggi(issue, occurred_at=occurred_at, message=message, severity=severity):
+            if issue.last_seen_at is None or occurred_at > issue.last_seen_at:
+                issue.last_seen_at = occurred_at
+                issue.save(update_fields=["last_seen_at", "updated_at"])
+            nuova_riga = False
         else:
             _update_issue_rollup(
                 issue, occurred_at=occurred_at, severity=severity,
                 module_name=module_name, current_url=current_url, route_name="",
                 release_version=release_version, environment=environment, user=None,
             )
-        register_issue_occurrence(
-            issue, occurred_at=occurred_at, source=source, category=category,
-            severity=severity, current_url=current_url, route_name="",
-            module_name=module_name, view_name="", user=None, legacy_user_id=None,
-            session_key="", request_id="", message=message, exception_class="health-check",
-            traceback_text="", user_agent="", remote_addr="", extra_json=extra_json or {},
-            release_version=release_version, environment=environment,
-        )
+        if nuova_riga:
+            register_issue_occurrence(
+                issue, occurred_at=occurred_at, source=source, category=category,
+                severity=severity, current_url=current_url, route_name="",
+                module_name=module_name, view_name="", user=None, legacy_user_id=None,
+                session_key="", request_id="", message=message, exception_class="health-check",
+                traceback_text="", user_agent="", remote_addr="", extra_json=extra_json or {},
+                release_version=release_version, environment=environment,
+            )
 
     if notify:
         notify_admins_for_critical_issue(issue)
     return issue
+
+
+def _stesso_stato_di_oggi(issue: Issue, *, occurred_at, message: str, severity: str) -> bool:
+    """L'ultima riga del controllo è di oggi e dice la stessa cosa (stesso messaggio, stessa gravità)."""
+    ultima = (
+        IssueOccurrence.objects.filter(issue=issue)
+        .order_by("-occurred_at", "-id")
+        .values("occurred_at", "message", "severity")
+        .first()
+    )
+    if ultima is None:
+        return False
+    return (
+        timezone.localdate(ultima["occurred_at"]) == timezone.localdate(occurred_at)
+        and ultima["message"] == _trim_text(message, 4000)
+        and ultima["severity"] == severity
+    )
 
 
 def resolve_health_check_issue(*, check_name: str, category: str = Issue.Category.SYSTEM,

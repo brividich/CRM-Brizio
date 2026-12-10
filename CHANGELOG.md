@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Monitoring: meno rumore — segnalazioni ferme chiuse da sole, controlli a una riga al giorno
+
+- **Perché** (misura del 10/12/2026, scelte dell'utente): 655 segnalazioni aperte di «accesso negato» (300) e «pagina lenta» (355) che nessuno chiudeva; i controlli di salute scrivevano una riga ogni 30 minuti, così un avviso aperto da una settimana risultava «336 errori».
+- `core/gdpr_retention.py`: nuova regola `monitoring_segnalazioni_ferme` (14 giorni, SiteConfig `gdpr_ret_monitoring_segnalazioni_ferme_giorni`). Nel lavoro notturno `gdpr_retention` delle 00:10 chiude, senza cancellare, le segnalazioni web di categoria accesso negato o prestazioni che non si ripetono dal termine; solo stato «Nuova» e senza assegnatario. Se il problema torna se ne apre una nuova (regressione). Prova a secco: `manage.py gdpr_retention --solo monitoring_segnalazioni_ferme`.
+- `monitoring/services.py`, `open_or_update_issue_from_health_check`: stesso messaggio e stessa gravità nello stesso giorno = nessuna riga nuova, si aggiorna solo «visto l'ultima volta» (`_stesso_stato_di_oggi`). Ogni cambio di messaggio o gravità, e il primo giro di ogni giorno, restano scritti subito.
+- Test `monitoring/test_segnalazioni_ferme_e_controlli.py` (9 test). Guida `core/guide_moduli/contenuti/amministrazione.py`, `docs/audit/RETENTION_DATI_PERSONALI.md`, `docs/moduli/monitoring.md`. Nessuna migrazione.
+
 ### Automazioni: la pulizia notturna dei log dei flussi ha il suo tempo massimo
 
 - `django_app/automazioni/schedules.py`, lavoro `cleanup_run_logs` (00:25): tempo massimo dedicato di 30 minuti (`q_options.timeout` 1800) al posto dei 120 secondi del cluster. Con la conservazione a 30 giorni dei giri riusciti (in produzione dalla 1.32.0) il primo giro trova un arretrato grande (tabella a 541.000 righe e 606 MB il 10/12) e cancella a lotti di 2.000 con le azioni collegate: a 120 secondi rischia di essere interrotto e segnato fallito (stima dal codice, il primo giro con la regola nuova è la notte dell'11/12). Ogni lotto è già salvato, quindi un'interruzione non perde nulla.

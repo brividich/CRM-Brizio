@@ -14,6 +14,7 @@ Collegati: [registro dei trattamenti](../gdpr/REGISTRO_TRATTAMENTI.md), [DPIA pr
 | Coda eventi automazioni | `automation_event_queue` | `payload_json` / `old_payload_json` | stessa finestra dei RunLog, solo eventi `done`; gli eventi `error` restano per l'analisi | Attivo |
 | Notifiche in-app | `core_notifica` | testo, destinatario | archiviazione automatica configurabile | Attivo |
 | Monitoring: occorrenze errori | `monitoring_issueoccurrence` | utente, URL senza query string, user agent, hash della sessione | `gdpr_retention` (`monitoring_occorrenze`): 90 giorni | Attivo (proposta) |
+| Monitoring: segnalazioni «accesso negato» e «pagina lenta» ferme | `monitoring_issue` | nessun dato cancellato: cambia solo lo stato | `gdpr_retention` (`monitoring_segnalazioni_ferme`): chiuse dopo 14 giorni senza ripetersi, solo «Nuova» e senza assegnatario | Attivo (scelta del 10/12/2026) |
 | Monitoring: segnalazioni utente | `monitoring_userproblemreport` | testo libero, utente, URL | `gdpr_retention` (`monitoring_segnalazioni`): 12 mesi, solo con la issue risolta o ignorata (o senza issue) | Attivo (proposta) |
 | Monitoring: esecuzioni job | `monitoring_automationexecution` | `payload_json` del job | `gdpr_retention` (`monitoring_esecuzioni`): 30 giorni, sempre tenuta l'ultima di ogni job | Attivo (proposta) |
 | Assistente AI: conversazioni | `ai_assistant_aiconversation*` | domande e risposte | `ai_pulisci_conversazioni`, `AI_CHAT_HISTORY_RETENTION_DAYS` (90) | Attivo |
