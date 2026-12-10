@@ -108,7 +108,8 @@ class ReportCMM(models.Model):
         # leggono, senza tornare alla tabella (SQL Server; altrove «include» è ignorato).
         indexes = [
             models.Index(fields=["pn", "programma_base"], include=["righe", "escluso", "data", "fuori", "seriale", "op", "letto_il", "escluso_il"], name="prod_rcmm_pn_prog_cop"),
-            models.Index(fields=["data"], include=["pn", "righe", "escluso", "fuori"], name="prod_rcmm_data"),
+            # Con S/N, OP e file: la ricerca «Cerca o vai a…» sui report sceglie i più recenti leggendo solo questo indice.
+            models.Index(fields=["data"], include=["pn", "righe", "escluso", "fuori", "seriale", "op", "file"], name="prod_rcmm_data"),
             # Giro dei report (leggi_cartella, una lettura per cartella a ogni giro): indice più usato della tabella
             # in produzione; con le colonne del confronto col disco la lettura non torna alla tabella.
             models.Index(fields=["cartella"], include=["percorso", "dimensione", "modificato", "righe", "lettore"], name="prod_rcmm_cart_cop"),

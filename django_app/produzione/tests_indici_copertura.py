@@ -30,6 +30,14 @@ class IndiceCoperturaTests(SimpleTestCase):
             self.assertLessEqual(len(nome), 30)
 
 
+class IndiceRicercaReportTests(SimpleTestCase):
+    def test_indice_per_data_copre_la_ricerca_globale(self):
+        """Filtro e ordine della ricerca «Cerca o vai a…» sui report stanno tutti nell'indice per data."""
+        indice = {i.name: i for i in ReportCMM._meta.indexes}["prod_rcmm_data"]
+        self.assertEqual(indice.fields, ["data"])
+        self.assertLessEqual({"righe", "seriale", "pn", "op", "file"}, set(indice.include))
+
+
 class QuoteDaGuardareTests(TestCase):
     """Le quote da guardare di tutti i P/N: scelta dalle colonne dell'indice, righe complete lette per chiave."""
 
