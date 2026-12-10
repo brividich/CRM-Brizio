@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### BRIZWARE tolto dai PDF
+- `core/pdf.py`: il piè di pagina dei PDF torna com'era (niente logo né scritta BRIZWARE, su indicazione dell'utente); tolto `core/static/core/img/brizware/brizware-orizzontale-nero-512px.png`. Login, «Informazioni» e piè di pagina del portale restano.
+- `core/templatetags/brizware.py`, `core/tests_brizware.py` (test: nessun BRIZWARE nel piè dei PDF), `docs/moduli/core.md`, Centro guide `core/guide_moduli/contenuti/amministrazione.py`.
+
 ### Controllo dopo il deploy › «Assistente di configurazione» (variante A)
 - `monitoring/controllo_deploy.py`: `passi_assistente` (passi in ordine), `stato_per_ai` (solo titolo, sì/no e nomi da lista chiusa `nomi_ammessi`), `chiedi_ai` (AI locale, senza guide né risorse).
 - `monitoring/views_controllo.py`, `monitoring/admin_urls.py`: `controllo-deploy/chiedi-ai/` (POST); «Controlla di nuovo» riapre il pannello (`?assistente=1`).
