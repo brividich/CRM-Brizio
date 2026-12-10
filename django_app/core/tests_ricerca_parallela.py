@@ -111,3 +111,144 @@ class RispostaConFontiTests(TestCase):
         self.assertIn("fonti", dati)
         self.assertGreater(dati["fonti"]["cercate"], 10)
         self.assertEqual(dati["fonti"]["per_gruppo"], 5)
+
+
+@override_settings(GLOBAL_SEARCH_PARALLEL=True, GLOBAL_SEARCH_TIMEOUT_SECONDS=0.2)
+class FontiInArrivoTests(SimpleTestCase):
+    """10/12: la fonte in ritardo non si ferma; la seconda richiesta ne prende il risultato senza rifarla."""
+
+    def setUp(self):
+        views._GS_IN_CORSO.clear()
+        self.addCleanup(views._GS_IN_CORSO.clear)
+
+    def test_seconda_richiesta_riprende_il_lavoro_gia_avviato(self):
+        chiamate = []
+
+        def lenta(results):
+            chiamate.append(1)
+            time.sleep(0.5)
+            results.append("tardi")
+
+        tempi: list = []
+        chiave = ("u", 1, "pompa", "")
+        out = views._esegui_blocchi_ricerca([("Svelta", _blocco("a")), ("Lenta", lenta)], tempi=tempi, chiave=chiave)
+        self.assertEqual(out, ["a"])
+        self.assertEqual(views._gs_riepilogo_tempi(tempi, 200, "pompa")["in_ritardo"], ["Lenta"])
+        tempi2: list = []
+        out2 = views._esegui_blocchi_ricerca([("Lenta", lenta)], tempi=tempi2, attesa=2, chiave=chiave)
+        self.assertEqual(out2, ["tardi"])
+        self.assertEqual(len(chiamate), 1)  # non rifatta
+        self.assertEqual(tempi2[0]["esito"], "ok")
+        self.assertNotIn((chiave, "Lenta"), views._GS_IN_CORSO)  # consegnata: la prossima domanda ricalcola
+
+    def test_fonte_superata_non_conta_come_in_ritardo(self):
+        def superata(results):
+            raise views._GsSuperata
+
+        tempi: list = []
+        self.assertEqual(views._esegui_blocchi_ricerca([("A", _blocco("a")), ("B", superata)], tempi=tempi), ["a"])
+        self.assertEqual({t["nome"]: t["esito"] for t in tempi}, {"A": "ok", "B": "superata"})
+        self.assertEqual(views._gs_riepilogo_tempi(tempi, 10, "x")["in_ritardo"], [])
+
+
+class FontiInArrivoApiTests(TestCase):
+    def setUp(self):
+        views._GS_RISULTATI.clear()
+        views._GS_ULTIMA_DOMANDA.clear()
+        self.addCleanup(views._GS_RISULTATI.clear)
+        self.user = get_user_model().objects.create_superuser("gs_seguito", "gss@example.invalid", "x")
+
+    def _cerca(self, **params):
+        req = RequestFactory().get("/api/search/", params)
+        req.user = self.user
+        req.session = {}
+        return __import__("json").loads(views.api_global_search(req).content)
+
+    def test_solo_le_fonti_chieste(self):
+        eseguite = []
+        vero = views._esegui_blocchi_ricerca
+
+        def spia(blocchi, tempi=None, **kw):
+            eseguite.extend(nome for nome, _b in blocchi)
+            return vero(blocchi, tempi=tempi, **kw)
+
+        with mock.patch.object(views, "_esegui_blocchi_ricerca", side_effect=spia):
+            dati = self._cerca(q="zzqqxx", fonti=["Report CMM", "Asset", "inesistente"])
+        self.assertEqual(sorted(eseguite), ["Asset", "Report CMM"])
+        self.assertTrue(dati["fonti"]["seguito"])
+        self.assertEqual(dati["fonti"]["cercate"], 2)
+
+    def test_domanda_superata_salta_le_fonti_non_partite(self):
+        # Un'altra domanda della stessa persona arrivata nel frattempo: i blocchi di questa non partono più.
+        vero = views._esegui_blocchi_ricerca
+
+        def cambia_domanda(blocchi, tempi=None, **kw):
+            views._GS_ULTIMA_DOMANDA[self.user.pk] = "altra domanda"
+            return vero(blocchi, tempi=tempi, **kw)
+
+        with mock.patch.object(views, "_esegui_blocchi_ricerca", side_effect=cambia_domanda):
+            dati = self._cerca(q="pompa")
+        self.assertEqual(dati["results"], [])
+        self.assertEqual(dati["fonti"]["in_ritardo"], [])
+        self.assertEqual(views._GS_RISULTATI, {})  # risposta incompleta: non va in memoria
+
+    def test_log_senza_testo_cercato(self):
+        tempi = [{"nome": "Report CMM", "ms": None, "n": 0, "esito": "in_ritardo"}]
+        with self.assertLogs("core.views", level="WARNING") as log:
+            views._gs_riepilogo_tempi(tempi, 3100, "cognomesegreto", seguito=True)
+        self.assertNotIn("cognomesegreto", "\n".join(log.output))
+        self.assertIn("in ritardo: Report CMM", log.output[0])
+
+
+class LookupContieneTests(TestCase):
+    """``__contiene`` = ``icontains`` fuori da SQL Server; su SQL Server confronto in maiuscolo con collation BIN2."""
+
+    def test_come_icontains(self):
+        from core.models import NavigationItem
+
+        NavigationItem.objects.create(code="gs-contiene", label="Mappa Telecamere", section="test-contiene")
+        qs = NavigationItem.objects.filter(section="test-contiene")
+        for q in ("mappa tele", "TELECAMERE", "ppa T"):
+            self.assertEqual(list(qs.filter(label__contiene=q)), list(qs.filter(label__icontains=q)))
+        self.assertFalse(qs.filter(label__contiene="100%").exists())
+
+    def test_sql_per_sql_server(self):
+        from django.db.models import F
+
+        from core.lookups import Contiene
+
+        class Conn:
+            vendor = "microsoft"
+
+            class ops:
+                @staticmethod
+                def prep_for_like_query(x):
+                    return str(x).replace("%", "[%]")
+
+        lookup = Contiene(F("label"), "Mappa 100%")
+        with mock.patch("django.db.models.lookups.Lookup.process_lhs", return_value=("[t].[label]", [])), \
+             mock.patch("django.db.models.lookups.Lookup.process_rhs", return_value=("%s", ["Mappa 100%"])):
+            sql, params = lookup.as_microsoft(None, Conn())
+        self.assertEqual(sql, "UPPER([t].[label]) COLLATE Latin1_General_BIN2 LIKE UPPER(%s) ESCAPE '\\'")
+        self.assertEqual(params, ["%Mappa 100[%]%"])
+
+
+class AclConsenteTests(TestCase):
+    def test_decisione_riusata_finche_i_permessi_non_cambiano(self):
+        from core import ricerca_contenuti
+
+        ricerca_contenuti._ACL_MEMO.clear()
+        utente = get_user_model().objects.create_user("gs_acl", "gsa@example.invalid", "x")
+        req = RequestFactory().get("/")
+        req.user = utente
+        with override_settings(GLOBAL_SEARCH_ACL_CACHE_SECONDS=60), \
+             mock.patch("core.middleware.acl_allows_path", return_value=True) as acl:
+            self.assertTrue(ricerca_contenuti.acl_consente(req, "/produzione/"))
+            self.assertTrue(ricerca_contenuti.acl_consente(req, "/produzione/"))
+            self.assertEqual(acl.call_count, 1)
+            with mock.patch("core.permessi.cache.versione_permessi", return_value=999):
+                ricerca_contenuti.acl_consente(req, "/produzione/")
+            self.assertEqual(acl.call_count, 2)
+        with mock.patch("core.middleware.acl_allows_path", return_value=False) as acl:  # memoria spenta nei test
+            self.assertFalse(ricerca_contenuti.acl_consente(req, "/produzione/"))
+            acl.assert_called_once()

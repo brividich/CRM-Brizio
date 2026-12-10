@@ -31,10 +31,60 @@ def attivo() -> bool:
 
 
 def cartella() -> Path:
+    """Cartella dei vettori: ``OLLAMA_EMBED_STORE_DIR`` (di serie ``MEDIA_ROOT.parent/media_private/rag``,
+    fuori dalla release: un deploy non la cancella)."""
     configurata = str(getattr(settings, "OLLAMA_EMBED_STORE_DIR", "") or "").strip()
-    if configurata:
-        return Path(configurata)
-    return Path(settings.MEDIA_ROOT).parent / "media_private" / "rag"
+    destinazione = Path(configurata) if configurata else Path(settings.MEDIA_ROOT).parent / "media_private" / "rag"
+    recupera_vecchia_cartella(destinazione)
+    return destinazione
+
+
+# File dell'Assistente che possono stare nella cartella rag (vettori, indice e sua impronta, segno della pulizia).
+_FILE_RECUPERABILI = ("vettori_*.npz", "indice_rag.bin", "indice_rag.firma", _SEGNO_PULIZIA)
+_RECUPERO_FATTO: set[str] = set()
+
+
+def vecchia_cartella() -> Path:
+    """Dove finivano i file con un default dentro la release (``BASE_DIR/media_private/rag``)."""
+    return Path(settings.BASE_DIR) / "media_private" / "rag"
+
+
+def recupera_vecchia_cartella(destinazione: Path) -> int:
+    """Una volta per processo: copia nella cartella persistente di serie i file rimasti nel vecchio percorso.
+
+    Solo i file che nella destinazione mancano (mai sovrascrivere un file più nuovo). Copia, non sposta: il
+    vecchio percorso sparisce da solo col deploy successivo. Ritorna quanti file ha copiato. Mai eccezioni.
+    """
+    chiave = str(destinazione)
+    if chiave in _RECUPERO_FATTO:
+        return 0
+    _RECUPERO_FATTO.add(chiave)
+    copiati = 0
+    try:
+        # Solo verso la cartella di serie (settings.OLLAMA_RAG_STORE_DIR): una cartella scelta a mano resta com'è.
+        predefinita = getattr(settings, "OLLAMA_RAG_STORE_DIR", None)
+        if not predefinita or Path(predefinita).resolve() != destinazione.resolve():
+            return 0
+        vecchia = vecchia_cartella()
+        if not vecchia.is_dir() or vecchia.resolve() == destinazione.resolve():
+            return 0
+        import shutil
+
+        for schema in _FILE_RECUPERABILI:
+            for origine in vecchia.glob(schema):
+                arrivo = destinazione / origine.name
+                if arrivo.exists() or not origine.is_file():
+                    continue
+                destinazione.mkdir(parents=True, exist_ok=True)
+                temporaneo = arrivo.with_name(f"{arrivo.name}.{os.getpid()}.recupero")
+                shutil.copy2(origine, temporaneo)
+                os.replace(temporaneo, arrivo)
+                copiati += 1
+        if copiati:
+            logger.warning("ai_assistant: %d file dell'indice recuperati da %s in %s", copiati, vecchia, destinazione)
+    except Exception:
+        logger.warning("ai_assistant: recupero dei file dell'indice dal vecchio percorso non riuscito", exc_info=True)
+    return copiati
 
 
 def percorso(modello: str) -> Path:

@@ -167,24 +167,39 @@
     return { kind: recent ? "recent" : "page", label: d.l, sub: d.g, url: d.u, group: d.g, recent: !!recent };
   }
 
-  /* Cosa si è cercato e con quali limiti (regola «restrizioni visibili»): fonti, massimo per gruppo,
-     fonti non arrivate in tempo, le più lente. Dati da /api/search/ (chiave «fonti»). */
+  /* Cosa si è cercato e con quali limiti (regola «restrizioni visibili»), in una riga corta: fonti cercate,
+     massimo per gruppo, fonti ancora in arrivo (con l'indicatore) o che non hanno risposto. Nomi delle fonti,
+     tempi e fonti più lente solo aprendo «Dettagli». Dati da /api/search/ (chiave «fonti»). */
+  var dettagliAperti = false;
+  function plurale(n, uno, molti) { return n + " " + (n === 1 ? uno : molti); }
   function limitiHtml(data) {
     var f = data && data.fonti;
     if (!f || !f.cercate) return "";
-    var testo = "Cercato in " + f.cercate + " fonti" + (f.dalla_memoria ? " (risposta di pochi secondi fa)" : " in " + f.ms + " ms") +
-      " · al massimo " + f.per_gruppo + " risultati per gruppo: per vederli tutti apri il modulo.";
-    if (f.in_ritardo && f.in_ritardo.length) {
-      testo += '<br><span class="gs-limiti-ritardo">Non arrivate entro ' + f.attesa_s + " s, quindi non incluse: <strong>" +
-        esc(f.in_ritardo.join(", ")) + "</strong>. Riprova tra poco o cerca nel modulo.</span>";
+    var arrivo = f.in_ritardo || [], mancanti = f.mancanti || [], errori = f.errori || [];
+    var riga = "Cercato in " + f.cercate + " fonti · al massimo " + f.per_gruppo + " per gruppo";
+    if (arrivo.length) {
+      riga += ' · <span class="gs-arrivo" role="status"><i class="gs-arrivo-giro" aria-hidden="true"></i>' +
+        plurale(arrivo.length, "fonte in arrivo…", "fonti in arrivo…") + "</span>";
+    } else if (mancanti.length) {
+      riga += ' · <span class="gs-limiti-ritardo">' +
+        plurale(mancanti.length, "fonte non ha risposto", "fonti non hanno risposto") + "</span>";
     }
-    if (f.errori && f.errori.length) {
-      testo += '<br><span class="gs-limiti-ritardo">Non disponibili adesso: ' + esc(f.errori.join(", ")) + ".</span>";
+    if (errori.length) {
+      riga += ' · <span class="gs-limiti-ritardo">' + plurale(errori.length, "fonte non disponibile", "fonti non disponibili") + "</span>";
     }
-    if (!f.dalla_memoria && f.lente && f.lente.length && f.ms >= 300) {
-      testo += "<br>Più lente: " + f.lente.map(function (l) { return esc(l.nome) + " " + l.ms + " ms"; }).join(", ") + ".";
+    var det = [];
+    det.push(f.dalla_memoria ? "Risposta di pochi secondi fa." : "Prima risposta in " + f.ms + " ms.");
+    if (arrivo.length) det.push("<strong>In arrivo</strong> (si aggiungono da sole): " + esc(arrivo.join(", ")) + ".");
+    if (mancanti.length) det.push("<strong>Non hanno risposto</strong>, quindi non incluse: " + esc(mancanti.join(", ")) +
+      ". Riprova tra poco o cerca nel modulo.");
+    if (errori.length) det.push("<strong>Non disponibili adesso</strong>: " + esc(errori.join(", ")) + ".");
+    if (f.lente && f.lente.length && !f.dalla_memoria) {
+      det.push("Più lente: " + f.lente.map(function (l) { return esc(l.nome) + " " + l.ms + " ms"; }).join(", ") + ".");
     }
-    return '<div class="gs-limiti" role="note">' + testo + "</div>";
+    det.push("Per vedere tutti i risultati di un gruppo apri il modulo.");
+    return '<div class="gs-limiti" role="note"><span>' + riga + "</span>" +
+      '<details class="gs-limiti-dettagli"' + (dettagliAperti ? " open" : "") + "><summary>Dettagli</summary><p>" +
+      det.join("<br>") + "</p></details></div>";
   }
 
   function render(q) {
@@ -282,7 +297,7 @@
     if (!API_URL || q.length < 2) { lastData = { results: [] }; render(q); return; }
     var my = ++seq;
     searchDocs(q, my);
-    if (apiCache[q]) { lastData = apiCache[q]; render(q); return; }
+    if (apiCache[q]) { lastData = apiCache[q]; render(q); seguito(q, 1); return; }
     if (apiCtrl) apiCtrl.abort();
     apiCtrl = abortable();
     fetch(API_URL + "?q=" + encodeURIComponent(q), { headers: { "X-Requested-With": "XMLHttpRequest" }, signal: apiCtrl ? apiCtrl.signal : undefined })
@@ -291,13 +306,61 @@
         apiCache[q] = data || { results: [] };
         if (my !== seq || input.value.trim() !== q) return;
         lastData = apiCache[q];
-        var keep = sel >= 0 && nodes[sel] ? nodes[sel].getAttribute("href") : null;
-        render(q);
-        if (keep) nodes.forEach(function (n, i) { if (n.getAttribute("href") === keep) setSelected(i); });
+        rerender(q);
+        seguito(q, 1);
       })
       .catch(function (err) {
         if (err && err.name === "AbortError") return;
         if (my === seq) { lastData = { results: [] }; render(q); }
+      });
+  }
+
+  function rerender(q) {
+    var keep = sel >= 0 && nodes[sel] ? nodes[sel].getAttribute("href") : null;
+    render(q);
+    if (keep) nodes.forEach(function (n, i) { if (n.getAttribute("href") === keep) setSelected(i); });
+  }
+
+  /* Fonti arrivate in ritardo: una seconda richiesta (al massimo SEGUITI) chiede solo quelle e aggiunge i loro
+     gruppi senza rifare la ricerca. Quelle che non arrivano nemmeno così restano scritte come «non hanno risposto». */
+  var SEGUITI = 2, seguitoCtrl = null;
+  function seguito(q, giro) {
+    var dati = apiCache[q], f = dati && dati.fonti;
+    if (!f || !f.in_ritardo || !f.in_ritardo.length || dati.seguitoInCorso) return;
+    if (giro > SEGUITI) {
+      f.mancanti = f.in_ritardo; f.in_ritardo = [];
+      if (input.value.trim() === q) rerender(q);
+      return;
+    }
+    dati.seguitoInCorso = true;
+    if (seguitoCtrl) seguitoCtrl.abort();
+    seguitoCtrl = abortable();
+    var url = API_URL + "?q=" + encodeURIComponent(q) + f.in_ritardo.map(function (n) { return "&fonti=" + encodeURIComponent(n); }).join("");
+    fetch(url, { headers: { "X-Requested-With": "XMLHttpRequest" }, signal: seguitoCtrl ? seguitoCtrl.signal : undefined })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (extra) {
+        dati.seguitoInCorso = false;
+        var fe = extra && extra.fonti;
+        if (!fe) { f.mancanti = f.in_ritardo; f.in_ritardo = []; }
+        else {
+          var visti = {};
+          (dati.results || []).forEach(function (r) { visti[r.tipo + "|" + r.url] = 1; });
+          dati.results = (dati.results || []).concat((extra.results || []).filter(function (r) { return !visti[r.tipo + "|" + r.url]; }));
+          f.in_ritardo = (fe.in_ritardo || []).filter(function (n) { return f.in_ritardo.indexOf(n) !== -1; });
+          f.errori = (f.errori || []).concat(fe.errori || []);
+          f.lente = (f.lente || []).concat(fe.lente || []).sort(function (a, b) { return b.ms - a.ms; }).slice(0, 3);
+        }
+        if (input.value.trim() === q && isOpen()) {
+          lastData = dati;
+          rerender(q);
+          if (f.in_ritardo.length) seguito(q, giro + 1);
+        }
+      })
+      .catch(function (err) {
+        dati.seguitoInCorso = false;
+        if (err && err.name === "AbortError") return;
+        f.mancanti = f.in_ritardo; f.in_ritardo = [];
+        if (input.value.trim() === q && isOpen()) rerender(q);
       });
   }
 
@@ -374,6 +437,10 @@
     }
     else if (e.key === "Escape") { e.preventDefault(); close(); }
   });
+
+  results.addEventListener("toggle", function (e) {
+    if (e.target && e.target.classList && e.target.classList.contains("gs-limiti-dettagli")) dettagliAperti = e.target.open;
+  }, true);
 
   results.addEventListener("click", function (e) {
     var n = e.target.closest(".gs-item");

@@ -3,7 +3,7 @@ GUIDA = {
     "titolo": "Contatori IT",
     "area": "IT e sicurezza informatica",
     "sintesi": "Contatori delle stampanti multifunzione, fatture del fornitore e monitoraggio di rete, UPS e apparati via SNMP.",
-    "parole": "contatori mfc stampante stampanti copie toner snmp ups switch fattura copylab canon",
+    "parole": "contatori mfc stampante stampanti copie toner snmp ups switch fattura copylab canon mappa telecamere planimetria",
     "url": "contatori:dashboard",
     "prefissi": ("/contatori/",),
     "dettaglio": [("Guida di Contatori IT", "contatori:guida")],
@@ -172,7 +172,9 @@ GUIDA = {
                     "tipi proposti, nuovi asset in automatico, rapporto mensile, secondo livello e minuti dell'escalation, flusso "
                     "Teams (da Automazioni), Telegram (spento di default; token e chat nel .env: TELEGRAM_BOT_TOKEN, "
                     "TELEGRAM_CHAT_ID; «Prova invio»), fotogrammi, prova mensile; poi «Prova l'allarme».",
-                    "Mappa degli asset critici: clic sul punto = scheda a lato; filtri Tutti / Non funzionano / Attenzione / "
+                    "Mappa degli asset critici («Mappa telecamere»: voce nel menu di Contatori IT accanto ad «Asset critici», voce del "
+                    "menu principale accanto al Semaforo, pulsante in Asset critici, Ctrl+K «mappa»; permesso del Semaforo): "
+                    "clic sul punto = scheda a lato; filtri Tutti / Non funzionano / Attenzione / "
                     "Zone scoperte / piano; livelli «Coni di visuale» (acceso) e «Collegamenti agli switch» (acceso da solo se uno "
                     "switch è la causa comune); «Disegna i coni» con «Contatori - Gestione». I punti si collocano da Asset › Planimetrie.",
                     "Switch per SOC › Rete e VPN: «+ Aggiungi uno switch» (In rete adesso) o «Usa per la rete» nella scheda di un "

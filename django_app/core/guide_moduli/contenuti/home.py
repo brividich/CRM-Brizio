@@ -65,6 +65,10 @@ GUIDA = {
                     "Sullo smartphone si vede solo la pagina precedente («‹ Corsi») e i «…» per le altre.",
                     "Il logo in alto a sinistra riporta sempre alla home.",
                     "«Cerca o vai a…» (oppure Ctrl+K) trova una pagina, una persona, un documento, un OP, un FAI, qualunque report del portale, un corso o un'edizione, una mansione, un reparto, un ruolo, una qualifica, un fornitore, una specifica, una scheda di sicurezza, un termine del glossario, un'attrezzatura, un P/N, un audit, una CAR, un riesame, una certificazione, una notizia, una scadenza, una segnalazione, un codice EER o un movimento del registro rifiuti, una competenza o una posizione aperta (solo quelli che puoi aprire) o un processo qualificato (anche per sigla, es. P11TF12) scrivendo il nome. In «Vai a…» compaiono anche le pagine interne dei moduli (es. «Recruiting» di Anagrafica, «Banco consegne» dei DPI) da qualunque pagina, solo quelle che puoi aprire.",
+                    "Sotto i risultati di Ctrl+K una riga dice in quante fonti hai cercato e che si vedono al massimo 5 risultati per gruppo "
+                    "(per tutti apri il modulo). Le fonti più lente arrivano dopo: «3 fonti in arrivo…» con il cerchio che gira, e i loro "
+                    "gruppi si aggiungono da soli, senza rifare la ricerca. Se una fonte non risponde nemmeno così, la riga dice "
+                    "«1 fonte non ha risposto». «Dettagli» mostra quali fonti, i tempi e le più lente.",
                 ]),
                 ("p", "Dal telefono:"),
                 ("ul", [
@@ -396,6 +400,17 @@ GUIDA = {
         },
     ],
     "problemi": [
+        {
+            "sintomo": "In Ctrl+K compare «N fonti in arrivo…» oppure «N fonti non hanno risposto»",
+            "perche": "la prima risposta aspetta al massimo 3 secondi; le fonti non ancora pronte si chiedono di nuovo da sole (fino a due volte, "
+                      "circa 6 secondi ciascuna) e i loro gruppi si aggiungono quando arrivano. «Non hanno risposto» vuol dire che anche dopo "
+                      "quell'attesa mancano: i loro risultati non sono nell'elenco.",
+            "fare": [
+                "Apri «Dettagli» sotto i risultati per vedere quali fonti mancano.",
+                "Riprova tra poco o cerca direttamente nel modulo (es. Report CMM in Produzione).",
+                "Se succede spesso con la stessa fonte, segnalalo: nel log del server c'è la riga «ricerca globale lenta» con i nomi delle fonti e i tempi (mai il testo cercato).",
+            ],
+        },
         {
             "sintomo": "«Il tuo brief di oggi» riporta dati di stamattina presto",
             "perche": "per chi lo usa abitualmente (aperto negli ultimi 14 giorni) il brief si prepara alle 6:10, così alla prima apertura non si aspetta l'assistente AI: riflette le attività e le scadenze di quell'ora.",

@@ -30,6 +30,12 @@ class CoreConfig(AppConfig):
 
     def ready(self):
         from . import signals  # noqa: F401
+        from django.db.models import CharField, TextField
+
+        from .lookups import Contiene
+
+        CharField.register_lookup(Contiene)
+        TextField.register_lookup(Contiene)
         from .dispositivi import collega_segnale
 
         collega_segnale()
