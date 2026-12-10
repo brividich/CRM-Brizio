@@ -1,6 +1,6 @@
 {% comment %}
 Barra della Centrale di comando, uguale in tutte le pagine di Monitoring.
-Parametro: cc_attiva = centrale | backup | schedule | server | manutenzione | errori (evidenzia la pagina corrente).
+Parametro: cc_attiva = centrale | controllo | backup | schedule | server | manutenzione | errori (evidenzia la pagina corrente).
 {% endcomment %}
 <style>
   .cc-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}
@@ -12,6 +12,7 @@ Parametro: cc_attiva = centrale | backup | schedule | server | manutenzione | er
 </style>
 <nav class="cc-bar" aria-label="Centrale di comando">
   <a class="cc-btn{% if cc_attiva == 'centrale' %} attiva{% endif %}" href="{% url 'monitoring_admin:system_status' %}"{% if cc_attiva == 'centrale' %} aria-current="page"{% endif %}>🧭 Centrale di comando</a>
+  <a class="cc-btn{% if cc_attiva == 'controllo' %} attiva{% endif %}" href="{% url 'monitoring_admin:controllo_deploy' %}"{% if cc_attiva == 'controllo' %} aria-current="page"{% endif %} title="Dopo un aggiornamento: migrazioni, file statici, pianificazioni, consensi, chiavi, backup, raccoglitori">✅ Controllo dopo il deploy</a>
   <a class="cc-btn primary" href="{% url 'monitoring_admin:system_status' %}?live=1" title="Prova adesso Microsoft 365, Active Directory, server di posta e certificato https (qualche secondo)">🔌 Verifica collegamenti ora</a>
   <a class="cc-btn{% if cc_attiva == 'backup' %} attiva{% endif %}" href="{% url 'monitoring_admin:backup_status' %}"{% if cc_attiva == 'backup' %} aria-current="page"{% endif %}>💾 Backup e ripristino</a>
   <a class="cc-btn{% if cc_attiva == 'schedule' %} attiva{% endif %}" href="{% url 'monitoring_admin:schedule_list' %}"{% if cc_attiva == 'schedule' %} aria-current="page"{% endif %}>📅 Attività pianificate</a>

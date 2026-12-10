@@ -103,6 +103,7 @@ SCHEDULES: list[dict] = [
         "func": "contatori.tasks.run_letture_mensili",
         "schedule_type": "C",
         "cron": "*/15 * 1-7 * *",
+        "cron_precedenti": ["0 8 1 * *"],  # orario di prima (fino al 10/2026): riallineato al deploy
         "repeats": -1,
         "kwargs": {},
     },
@@ -315,6 +316,7 @@ SCHEDULES: list[dict] = [
         "func": "anagrafica.tasks.run_intake_scansioni_formazione",
         "schedule_type": "I",   # Schedule.MINUTES (django-q2 non supporta SECONDS)
         "minutes": 2,           # abbastanza spesso da sembrare immediato
+        "minuti_precedenti": [5],  # intervallo di prima (fino al 08/2026): riallineato al deploy
         "repeats": -1,
         "kwargs": {},
     },
@@ -818,6 +820,7 @@ SCHEDULES: list[dict] = [
         "func": "core.tasks.run_pulizia_cache",
         "schedule_type": "C",       # Schedule.CRON
         "cron": "5 1 * * *",       # ogni notte alle 01:05, fuori dal giro dei report CMM (ai 40)
+        "cron_precedenti": ["20 3 * * *"],  # orario di prima: riallineato al deploy
         "repeats": -1,
         "kwargs": {"q_options": {"timeout": 900}},
     },
@@ -1018,6 +1021,7 @@ SCHEDULES: list[dict] = [
         "func": "contatori.tasks.run_tabella_mac",
         "schedule_type": "C",       # Schedule.CRON
         "cron": "*/15 6-20 * * 1-6",  # ogni 15 minuti dalle 6 alle 20, lunedì-sabato (SOC › Rete e VPN › In rete adesso)
+        "cron_precedenti": ["30 5 * * *"],  # orario di prima (fino al 03/12/2026): riallineato al deploy
         "repeats": -1,
         "kwargs": {},
     },
@@ -1783,18 +1787,29 @@ def _schedule_defaults(spec: dict) -> dict:
 
 
 def riallinea_orario_precedente(binding, spec: dict) -> bool:
-    """Porta il flusso gestito all'orario del codice se ha ancora un orario di prima (``cron_precedenti``).
+    """Porta il flusso gestito all'orario del codice se ha ancora un orario di prima (``cron_precedenti``,
+    ``minuti_precedenti`` per gli intervalli).
 
     Il flusso copia l'orario una volta sola, all'installazione, e da lì vince (si cambia dalla pagina):
     un orario cambiato nel codice non arrivava mai in produzione. Si aggiorna solo se il valore salvato
     è uno di quelli che il codice aveva prima, quindi un orario scelto a mano dall'utente resta com'è.
     """
+    import logging
+
+    if spec.get("schedule_type") == "I" and binding.schedule_type == "I":
+        # Stessa regola per gli intervalli in minuti (``minuti_precedenti``).
+        minuti = spec.get("minutes")
+        if not minuti or binding.minutes == minuti or binding.minutes not in (spec.get("minuti_precedenti") or ()):
+            return False
+        vecchio = binding.minutes
+        binding.minutes = minuti
+        binding.save(update_fields=["minutes"])
+        logging.getLogger(__name__).info("Flusso %s: intervallo riallineato al codice (%s -> %s minuti)", binding.code, vecchio, minuti)
+        return True
     precedenti = spec.get("cron_precedenti") or ()
     if (spec.get("schedule_type") != "C" or binding.schedule_type != "C" or binding.cron == spec.get("cron")
             or binding.cron not in precedenti):
         return False
-    import logging
-
     vecchio = binding.cron
     binding.cron = spec["cron"]
     binding.save(update_fields=["cron"])
