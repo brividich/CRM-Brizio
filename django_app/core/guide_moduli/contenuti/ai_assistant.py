@@ -73,6 +73,8 @@ GUIDA = {
                     "Prima di un rilascio: ai_eval --guida (pulsante atteso per pagina), --rag-guide (guida attesa per «come faccio a…»), --rag e --rag-sgi.",
                     "Qualità delle risposte: ai_eval --risposte interroga il modello vero sulle domande «come faccio a…» e conta i pulsanti citati che non esistono nella guida (--salva file.md per leggere le risposte). "
                     "Se una risposta inventa un pulsante, quasi sempre la guida del modulo non lo nomina: va scritto lì.",
+                    "ai_eval --risposte --tipi dati,documenti,assente misura anche le risposte sui dati dei moduli, sui documenti SGI e sulle domande senza dati (casi sintetici in golden_risposte.jsonl). "
+                    "Per confrontare un altro modello già scaricato su Ollama: variabile OLLAMA_CHAT_MODEL del processo prima del comando.",
                     "Il Setup Wizard (Server Dashboard → Assistente AI) ha la verifica completa e la modifica della configurazione AI.",
                     "Chi lo usa: con il sistema «Ruoli e permessi» acceso servono il permesso «vedere» su Assistente AI, che hanno "
                     "le posizioni dell'organigramma, la Direzione e l'Amministratore; il ruolo base Operatore non lo ha. "

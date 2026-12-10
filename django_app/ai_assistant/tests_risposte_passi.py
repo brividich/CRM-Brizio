@@ -112,3 +112,50 @@ class MisuraRispostaTests(SimpleTestCase):
     def test_maiuscole_accenti_e_punteggiatura_non_contano(self):
         misura = Command()._misura_risposta("Premi «Novità: Priorita'»", "pulsante «novita priorità»")
         self.assertEqual(misura["inventate"], [])
+
+
+class IstruzioniComuniTests(SimpleTestCase):
+    def test_la_data_di_oggi_e_nel_primo_messaggio(self):
+        from django.utils import timezone
+
+        primo = build_ollama_messages("ciao")[0]["content"]
+        self.assertIn(f"{timezone.localdate():%d/%m/%Y}", primo)
+
+    def test_senza_dati_avvisa_solo_la_chat(self):
+        from .services import _ISTRUZIONE_SENZA_DATI
+
+        chat = [m["content"] for m in build_ollama_messages("quante ferie ha Ada Prova?", chat=True)]
+        self.assertIn(_ISTRUZIONE_SENZA_DATI, chat)
+        # Un copilota mette i dati nel prompt: non gli si dice che i dati mancano.
+        copilota = [m["content"] for m in build_ollama_messages("Classifica questo ticket: stampante rotta")]
+        self.assertNotIn(_ISTRUZIONE_SENZA_DATI, copilota)
+        con_dati = [m["content"] for m in build_ollama_messages("quanti ticket?", runtime_context="Ticket: 3", chat=True)]
+        self.assertNotIn(_ISTRUZIONE_SENZA_DATI, con_dati)
+
+    def test_il_prompt_di_base_non_chiede_esempi_e_non_porta_codici_veri(self):
+        from django.conf import settings
+
+        prompt = settings.OLLAMA_CHAT_SYSTEM_PROMPT
+        self.assertNotIn("aggiungi un breve esempio", prompt)
+        self.assertNotRegex(prompt, r"MT CN \d")
+
+
+class MisuraDatiTests(SimpleTestCase):
+    CONTESTO = "Ticket trovati: 3.\n- TCK-9101 | aperto il 07/12/2026\nMT CN 91 Rev.2 — §4.2: ogni 12 mesi."
+
+    def test_numeri_e_codici_che_non_sono_nel_contesto(self):
+        misura = Command()._misura_risposta(
+            "1. Hai 3 ticket, il TCK-9101 del 7 dicembre 2026.\n2. Vedi MT CN 91 Rev.2 §4.2 (12 mesi) e MT CN 04, entro 45 giorni.",
+            self.CONTESTO,
+            {"q": "quanti ticket ho?"},
+        )
+        self.assertEqual(misura["numeri_fuori_contesto"], ["45"])
+        self.assertEqual(misura["codici_fuori_contesto"], ["MT CN 04"])
+
+    def test_attese_del_caso(self):
+        caso = {"q": "x", "deve": ["TCK-9101"], "vietato": ["TCK-9104"], "uno_di": ["non risulta", "nessun"]}
+        ok = Command()._misura_risposta("Nessun altro oltre a TCK-9101.", self.CONTESTO, caso)
+        self.assertEqual((ok["mancanti"], ok["vietati"]), ([], []))
+        ko = Command()._misura_risposta("Ci sono TCK-9104 e altri.", self.CONTESTO, caso)
+        self.assertEqual(ko["vietati"], ["TCK-9104"])
+        self.assertEqual(ko["mancanti"], ["TCK-9101", "(nessuna delle frasi attese)"])

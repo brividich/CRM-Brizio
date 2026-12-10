@@ -1003,7 +1003,8 @@ class AiAssistantTests(TestCase):
 
         self.assertIn("CONTESTO LIVE AUTORIZZATO", messages[1]["content"])
         self.assertIn("Mario Rossi", messages[1]["content"])
-        self.assertIn("Cita le fonti tool:*", messages[1]["content"])
+        self.assertNotIn("Cita le fonti tool:*", messages[1]["content"])
+        self.assertIn("Il dato non e' tra quelli disponibili", messages[1]["content"])
         self.assertIn("fatti osservati", messages[1]["content"])
 
     def test_build_messages_includes_sanitized_user_preferences(self):
@@ -2254,6 +2255,7 @@ class AiAssistantTests(TestCase):
         mocked_chat.assert_called_once_with(
             "chi e assente domani",
             history=None,
+            chat=True,
             runtime_context="Mario Rossi: Ferie",
             user_preferences={},
             allow_specifiche=True,
@@ -2293,6 +2295,7 @@ class AiAssistantTests(TestCase):
         mocked_chat.assert_called_once_with(
             "rispondi",
             history=None,
+            chat=True,
             runtime_context="",
             user_preferences={"style": "dettagliato", "show_limits": True},
             allow_specifiche=True,
