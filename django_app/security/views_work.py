@@ -318,14 +318,17 @@ def _pc_csv(request, righe, codice, q):
     return esporta_csv.risposta(
         request, "dispositivi",
         ["Dispositivo", "Utente", "Produttore e modello", "Indirizzo IP", "Sistema", "Fine aggiornamenti", "Intune", "WatchGuard",
-         "Defender", "Backup", "Ultimo backup", "CVE", "CVE gravi", "CVE sfruttate (KEV)", "Stato Intune", "Asset del registro"],
+         "Defender", "Backup", "Ultimo backup", "CVE", "CVE gravi", "CVE sfruttate (KEV)", "Stato Intune", "Asset del registro", "AD", "Nome precedente"],
         ([r["nome"], r["intune"].utente_nome if r["intune"] else "",
           f"{r['intune'].produttore} {r['intune'].modello}".strip() if r["intune"] else "",
           r["rete"].ip if r["rete"] else "", sistema(r), esporta_csv.data(r["sistema"]["fine"]) if r.get("sistema") else "",
-          esporta_csv.si_no(r["intune"]), esporta_csv.si_no(r["watchguard"]), esporta_csv.si_no(r["defender"]),
+          esporta_csv.si_no(r["intune"]),
+          esporta_csv.si_no(r["watchguard"]) if r["watchguard"] or not r.get("wg_senza_agente") else "senza agente",
+          esporta_csv.si_no(r["defender"]),
           r["backup"]["last_label"] if r["backup"] else "nessuno", esporta_csv.data_ora(r["backup"]["last_at"]) if r["backup"] else "",
           r["cve"]["cves"] if r["cve"] else 0, r["cve"]["gravi"] if r["cve"] else 0, r["cve"]["kev"] if r["cve"] else 0,
-          stato_intune(r), asset(r)] for r in righe),
+          stato_intune(r), asset(r), esporta_csv.si_no(r.get("ad")),
+          r["era"]["vecchio_display"] if r.get("era") else ""] for r in righe),
         azione="soc_dispositivi_export", filtri={"f": codice, "q": q},
     )
 

@@ -6,7 +6,10 @@ a cui è collegato (o quello proposto, da confermare). Backup e vulnerabilità s
 dispositivo: qui si vedono sulla sua riga, il dettaglio sta nella scheda del dispositivo.
 
 Sola lettura. Il dispositivo si riconosce dal nome host senza dominio e senza maiuscole
-(«PC-01.dominio.local» = «pc-01»): è lo stesso criterio con cui le fonti scrivono i nomi.
+(«PC-01.dominio.local» = «pc-01»): è lo stesso criterio con cui le fonti scrivono i nomi. Un PC rinominato
+(stesso ID in Intune, WatchGuard o AD: ``identita_pc``) resta una riga sola col nome nuovo e «era: …».
+Entrano anche i computer del dominio usati negli ultimi 60 giorni e i PC che WatchGuard trova in rete senza
+agente: una macchina appena installata (es. una VM) si vede subito, anche prima di agente e backup.
 """
 from __future__ import annotations
 
@@ -16,6 +19,7 @@ from core.memo_richiesta import per_richiesta
 
 FILTRI = [
     ("tutti", "Tutti"),
+    ("nuovi", "Nuovi (14 giorni)"),
     ("da_collegare", "Senza asset"),
     ("backup_ko", "Backup ko"),
     ("con_cve", "Con CVE"),
@@ -36,16 +40,33 @@ def norm(host):
 
 def _riga(nome):
     return {"nome": nome, "intune": None, "watchguard": False, "defender": False, "backup": None, "asset": None,
-            "soc": [], "cve": None, "proposta": None, "motivo": "", "sistema": None}
+            "soc": [], "cve": None, "proposta": None, "motivo": "", "sistema": None, "ad": None, "wg": None,
+            "wg_senza_agente": None, "era": None}
+
+
+def _unisci(nuova: dict, vecchia: dict) -> None:
+    """La riga rimasta col nome vecchio di un PC rinominato confluisce in quella del nome nuovo."""
+    for campo in ("intune", "backup", "asset", "cve", "sistema", "ad", "wg", "wg_senza_agente"):
+        if not nuova.get(campo) and vecchia.get(campo):
+            nuova[campo] = vecchia[campo]
+    nuova["watchguard"] = nuova["watchguard"] or vecchia["watchguard"]
+    nuova["defender"] = nuova["defender"] or vecchia["defender"]
+    nuova["soc"] = nuova["soc"] + [s for s in vecchia["soc"] if s not in nuova["soc"]]
 
 
 @per_richiesta  # ricalcolato più volte nella stessa pagina (core/memo_richiesta.py)
 def righe(proposte=True):
     """Una riga per dispositivo visto da almeno una fonte (Intune, inventario, backup, report SOC)."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
     from assets.models import DispositivoIntune
-    from security.models import SecurityAsset, SoftwareInstallation
+    from security.models import ComputerAD, SecurityAsset, SoftwareInstallation, WatchGuardDispositivo
+    from security.services.identita_pc import AD_ATTIVO_GIORNI, GIORNI_NUOVO, alias
     from security.services.metriche import backup_dispositivi, backup_ko, cve_per_pc
 
+    ora = timezone.now()
     pcs = {}
     for d in DispositivoIntune.objects.filter(presente=True).select_related("asset"):
         key = norm(d.nome) or norm(d.seriale)
@@ -60,6 +81,24 @@ def righe(proposte=True):
         r = pcs.setdefault(key, _riga(display or host))
         r["watchguard"] = r["watchguard"] or "watchguard" in fonti
         r["defender"] = r["defender"] or "defender" in fonti
+    # WatchGuard: i PC con l'agente anche prima del primo inventario; quelli trovati in rete senza agente.
+    for w in WatchGuardDispositivo.objects.filter(presente=True).order_by("-gestito", "host"):
+        key = norm(w.host)
+        if not key:
+            continue
+        r = pcs.setdefault(key, _riga(w.host_display or w.host))
+        if w.gestito:
+            r["watchguard"], r["wg"] = True, r["wg"] or w
+        elif not r["watchguard"]:
+            r["wg_senza_agente"] = w
+    # Computer del dominio: chi ha un accesso recente o è appena stato creato entra anche senza altre fonti.
+    limite_ad = ora - timedelta(days=AD_ATTIVO_GIORNI)
+    for c in ComputerAD.objects.filter(sparito_il__isnull=True, abilitato=True):
+        if c.nome in pcs:
+            pcs[c.nome]["ad"] = c
+        elif (c.ultimo_accesso and c.ultimo_accesso >= limite_ad) or (c.creato_ad_il and c.creato_ad_il >= limite_ad):
+            pcs[c.nome] = _riga(c.nome_display or c.nome)
+            pcs[c.nome]["ad"] = c
     from security.services.rischio_asset import sistemi_per_host
 
     for host, stato in sistemi_per_host().items():
@@ -90,9 +129,27 @@ def righe(proposte=True):
         rete_asset, rete_nome = rete_dei_dispositivi()
     except Exception:  # noqa: BLE001 - la rete è un dettaglio della riga, non ferma l'elenco
         rete_asset, rete_nome = {}, {}
+    # PC rinominati: quello che arriva ancora col nome vecchio va sulla riga del nome nuovo.
+    for vecchio, rin in alias(ora).items():
+        riga_vecchia = pcs.pop(vecchio, None)
+        if riga_vecchia is None:
+            continue
+        nuova = pcs.get(rin["nuovo"])
+        if nuova is None:
+            nuova = pcs[rin["nuovo"]] = riga_vecchia
+            nuova["nome"] = rin["nuovo_display"]
+        else:
+            _unisci(nuova, riga_vecchia)
+        nuova["era"] = rin
+    limite_nuovo = ora - timedelta(days=GIORNI_NUOVO)
     out = []
     for key, r in pcs.items():
         r["key"] = key
+        # Da quando una fonte lo vede: iscrizione a Intune, creazione in AD, prima lettura di WatchGuard.
+        date = [x for x in (r["intune"].registrato_il if r["intune"] else None, r["ad"].creato_ad_il if r["ad"] else None,
+                            (r["wg"] or r["wg_senza_agente"]).primo_visto if (r["wg"] or r["wg_senza_agente"]) else None) if x]
+        r["visto_dal"] = min(date) if date else None
+        r["nuovo"] = bool(r["visto_dal"] and r["visto_dal"] >= limite_nuovo)
         # Indirizzo dal DHCP/DNS: prima quello collegato all'asset, poi lo stesso nome host.
         rete = (rete_asset.get(r["asset"].pk) if r["asset"] else None) or rete_nome.get(key) or []
         r["rete"] = rete[0] if rete else None
@@ -115,6 +172,8 @@ def righe(proposte=True):
 
 
 def filtra(rows, codice):
+    if codice == "nuovi":
+        return [r for r in rows if r.get("nuovo")]
     if codice == "da_collegare":
         return [r for r in rows if not r["asset"]]
     if codice == "collegati":

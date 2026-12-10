@@ -83,10 +83,18 @@ def _valore(v):
 
 
 def data_ad(v) -> datetime | None:
-    """Date di AD: ldap3 le dà già come datetime, oppure come FILETIME (100 ns dal 1601)."""
+    """Date di AD: ldap3 le dà già come datetime, oppure come FILETIME (100 ns dal 1601), oppure come testo
+    «GeneralizedTime» (``whenCreated`` senza schema: «20261209133529.0Z»)."""
     v = _valore(v)
     if v in (None, "", 0, "0"):
         return None
+    if isinstance(v, bytes):
+        v = v.decode("ascii", "ignore")
+    if isinstance(v, str) and len(v) >= 14 and v[:14].isdigit() and not v.strip().isdigit():
+        try:
+            return datetime.strptime(v[:14], "%Y%m%d%H%M%S").replace(tzinfo=dt_timezone.utc)
+        except ValueError:
+            return None
     if isinstance(v, datetime):
         if v.year <= 1601:
             return None

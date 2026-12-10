@@ -81,6 +81,8 @@ GUIDA = {
                       "Lo stesso numero di CVE compare nella scheda e nel pannello del PC; «Backup ko» guarda gli ultimi 90 giorni come il numero sul menu."),
                 ("passi", [
                     "Usa i filtri «Backup ko», «Con CVE» e «Senza asset» per trovare cosa sistemare: il numero accanto è uguale alle righe.",
+                    "«Nuovi (14 giorni)» mostra le macchine appena comparse: entrano anche i computer del dominio (colonna AD) e quelli che WatchGuard trova in rete «senza agente», quindi una VM appena installata si vede subito; dopo 24 ore senza WatchGuard, Defender né Intune il SOC riceve «Macchina nuova senza protezione».",
+                    "Un PC rinominato resta una riga sola col nome nuovo e «era: nome vecchio»: Intune, WatchGuard e AD lo riconoscono dal loro codice, e asset collegato e dispositivo SOC prendono il nome nuovo da soli.",
                     "La colonna «Sistema» dice la release di Windows (verde supportata, rosso fuori supporto, giallo in scadenza); la striscia gialla sotto i filtri «N PC con Windows da aggiornare» ha il pulsante «Apri il piano» e, a caso aperto, la barra «N su M PC aggiornati».",
                     "Se nella colonna «Asset del registro» c'è «Proposto», controlla e premi «Conferma» (serve il permesso di configurazione del SOC).",
                     "I doppioni tra WatchGuard e Defender si uniscono da soli ogni ora (l'AI locale decide le coppie incerte); quelle che restano incerte si decidono in «Dispositivi › Software» › Doppioni tra le fonti, dove si può anche annullare un'unione.",
