@@ -172,6 +172,8 @@ GUIDA = {
                 ("ul", [
                     "Monitoring → «Salute degli schedule»: ogni lavoro pianificato con l'ultimo esito. Stati: In regola, In ritardo, Ultimo run fallito, Non registrato, Mai eseguito, Disabilitato. «▶ Esegui ora» lo lancia subito.",
                     "Monitoring → segnalazioni: i problemi inviati dagli utenti con «Segnala un problema».",
+                    "Monitoring → «Errori aperti»: l'errore 500 di una pagina riporta il tipo di errore e la traccia con il punto del codice. "
+                    "Resta «Risposta HTTP 500 restituita senza eccezione» solo quando la pagina risponde 500 di sua scelta.",
                 ]),
             ],
         },

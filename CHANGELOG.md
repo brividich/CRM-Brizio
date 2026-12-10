@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Monitoring: gli errori 500 delle pagine arrivano in centrale con la traccia
+
+- **Perché** (misura di produzione del 10/12/2026): i 500 di `assets:asset_qr_image` e `report_conformita:index` comparivano come `HTTP500Response` senza punto del codice. Django trasforma l'eccezione di una view in risposta prima che torni al middleware, quindi il ramo che salvava la traccia non veniva mai eseguito.
+- `django_app/monitoring/middleware.py`: `IssueCaptureMiddleware.process_exception` registra classe, messaggio e traccia; la riga `HTTP500Response` non viene più scritta per la stessa richiesta e resta per le pagine che rispondono 500 senza eccezione. Gravità invariata (alta): nessuna mail in più. `Http404`, `PermissionDenied`, `SuspiciousOperation`, `BadRequest` esclusi.
+- Test `django_app/monitoring/test_middleware_eccezioni.py` (6 casi; senza la correzione il primo fallisce con `'HTTP500Response' != 'RuntimeError'`). Guide: `django_app/core/guide_moduli/contenuti/amministrazione.py`, `docs/moduli/monitoring.md`. Nessuna migrazione.
+
 ### Assistente AI: istruzioni comuni riviste e misura delle risposte su dati, documenti e domande senza dati
 
 - Misura sul modello vero (`qwen2.5:14b-instruct`, 10/12/2026, 44 casi sintetici): risposte corrette da 29 a 39. Guide 15 → 18 su 20, dati dei moduli 7 → 7 su 10 (8 su 10 nel giro successivo), documenti SGI 5 → 8 su 8, domande senza dati 2 → 6 su 6; risposte con frasi di circostanza da 9 a 0 sui 24 casi nuovi. Una esecuzione per colonna.
