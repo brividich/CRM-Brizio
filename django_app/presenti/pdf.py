@@ -10,6 +10,8 @@ from __future__ import annotations
 from io import BytesIO
 from xml.sax.saxutils import escape
 
+from core.pdf import make_document
+
 TITOLO = "PERSONALE PRESENTE IN AZIENDA"
 
 
@@ -28,10 +30,9 @@ def genera_pdf(presenti: list[dict], aggiornato_il, *, titolo: str = TITOLO, sot
     """
     from reportlab.lib import colors
     from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
-    from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
     from reportlab.lib.units import mm
-    from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from reportlab.platypus import Image, Paragraph, Spacer, Table, TableStyle
 
     primario = colors.HexColor("#1a5276")
     testo = colors.HexColor("#2c3e50")
@@ -40,8 +41,8 @@ def genera_pdf(presenti: list[dict], aggiornato_il, *, titolo: str = TITOLO, sot
     sicurezza = colors.HexColor("#c0392b")
 
     buf = BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=A4, topMargin=15 * mm, bottomMargin=15 * mm,
-                            leftMargin=15 * mm, rightMargin=15 * mm, title=titolo)
+    doc = make_document(buf, title=titolo, landscape="auto", top_margin=15 * mm, bottom_margin=15 * mm,
+                        left_margin=15 * mm, right_margin=15 * mm)
     ss = getSampleStyleSheet()
     st_titolo = ParagraphStyle("t", parent=ss["Title"], fontSize=16, spaceAfter=2 * mm,
                                alignment=TA_CENTER, textColor=primario)
@@ -172,10 +173,9 @@ def genera_verbale(d: dict) -> bytes:
     """
     from reportlab.lib import colors
     from reportlab.lib.enums import TA_CENTER, TA_RIGHT
-    from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
     from reportlab.lib.units import mm
-    from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from reportlab.platypus import Image, Paragraph, Spacer, Table, TableStyle
 
     a = d["appello"]
     primario = colors.HexColor("#1a5276")
@@ -183,8 +183,8 @@ def genera_verbale(d: dict) -> bytes:
     chiaro = colors.HexColor("#eaf2f8")
     buf = BytesIO()
     titolo = "VERBALE DI " + ("ESERCITAZIONE DI EVACUAZIONE" if a.esercitazione else "EVACUAZIONE DI EMERGENZA")
-    doc = SimpleDocTemplate(buf, pagesize=A4, topMargin=15 * mm, bottomMargin=15 * mm,
-                            leftMargin=15 * mm, rightMargin=15 * mm, title=titolo)
+    doc = make_document(buf, title=titolo, landscape="auto", top_margin=15 * mm, bottom_margin=15 * mm,
+                        left_margin=15 * mm, right_margin=15 * mm)
     ss = getSampleStyleSheet()
     st_t = ParagraphStyle("t", parent=ss["Title"], fontSize=15, textColor=primario, alignment=TA_CENTER)
     st_h = ParagraphStyle("h", parent=ss["Normal"], fontSize=11.5, fontName="Helvetica-Bold", textColor=primario,

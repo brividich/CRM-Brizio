@@ -25,7 +25,7 @@ def export_pdf(snapshot):
     theme = PdfTheme.from_branding()
     styles = build_styles(theme)
     stream = BytesIO()
-    doc = make_document(stream, title=snapshot["name"], landscape=True)
+    doc = make_document(stream, title=snapshot["name"], landscape="auto")
     text = lambda value: Paragraph(escape(str(value if value is not None else "—")), styles["body"])
     header_style = ParagraphStyle("report_header_cell", parent=styles["body"], textColor=colors.white, fontSize=9)
     heading = lambda label: Paragraph(escape(label), header_style)

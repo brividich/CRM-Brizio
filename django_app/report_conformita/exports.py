@@ -119,7 +119,7 @@ def render_pdf(*, title: str, subtitle: str, sections: list[PdfSection], intro: 
     theme = PdfTheme.from_branding()
     styles = build_styles(theme)
     buf = io.BytesIO()
-    doc = make_document(buf, title=title, landscape=True)
+    doc = make_document(buf, title=title, landscape="auto")
     width = doc.pagesize[0] - doc.leftMargin - doc.rightMargin
     elements: list = []
     for line in intro or []:

@@ -15,14 +15,15 @@ def _fmt(v, d=4):
 
 def genera(dati: dict, utente: str) -> bytes:
     from reportlab.lib import colors
-    from reportlab.lib.pagesizes import A4, landscape
     from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
     from reportlab.lib.units import mm
-    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from reportlab.platypus import Paragraph, Spacer, Table, TableStyle
 
     buf = BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=landscape(A4), leftMargin=12 * mm, rightMargin=12 * mm, topMargin=12 * mm,
-                            bottomMargin=12 * mm, title=f"Scheda pezzo {dati['pn']} {dati['sn']}")
+    from core.pdf import make_document
+
+    doc = make_document(buf, title=f"Scheda pezzo {dati['pn']} {dati['sn']}", landscape="auto", left_margin=12 * mm,
+                        right_margin=12 * mm, top_margin=12 * mm, bottom_margin=12 * mm)
     st = getSampleStyleSheet()
     piccolo = ParagraphStyle("p", parent=st["Normal"], fontSize=8, textColor=colors.HexColor("#5b6476"))
     colonne = dati["colonne"][-MAX_COLONNE_PDF:]

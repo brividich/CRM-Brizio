@@ -170,10 +170,9 @@ def _build_markdown(schedules: list[dict], commenti: dict[str, str]) -> str:
 
 def _write_pdf(md_text: str, pdf_path: Path) -> None:
     from reportlab.lib.enums import TA_LEFT
-    from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
     from reportlab.lib.units import mm
-    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+    from reportlab.platypus import Paragraph, Spacer
 
     styles = getSampleStyleSheet()
     h1 = ParagraphStyle("h1", parent=styles["Heading1"], textColor="#002b5c", fontSize=18)
@@ -210,11 +209,10 @@ def _write_pdf(md_text: str, pdf_path: Path) -> None:
         else:
             flow.append(Paragraph(inline(esc(line)), body))
 
-    doc = SimpleDocTemplate(
-        str(pdf_path), pagesize=A4,
-        leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm, bottomMargin=16 * mm,
-        title="Automazioni NOVICROM HUB",
-    )
+    from core.pdf import make_document
+
+    doc = make_document(str(pdf_path), title="Automazioni NOVICROM HUB", landscape="auto",
+                        left_margin=18 * mm, right_margin=18 * mm, top_margin=16 * mm, bottom_margin=16 * mm)
     doc.build(flow)
 
 

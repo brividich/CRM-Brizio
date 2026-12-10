@@ -135,6 +135,21 @@ class IndiceInBackgroundTests(SimpleTestCase):
         avvia.assert_called_once()
         build.assert_not_called()
 
+    def test_firma_riusata_nelle_richieste_web_per_i_secondi_configurati(self):
+        with override_settings(OLLAMA_RAG_FIRMA_CACHE_SECONDS=30), self._firma("v1") as firma, \
+                patch.object(services, "_iter_knowledge_files", return_value=[]):
+            for _ in range(5):
+                self.assertEqual(services._knowledge_signature_web()[0], ("v1",))
+            self.assertEqual(firma.call_count, 1)
+            services._KNOWLEDGE_CACHE["firma_web"] = (-1e9,) + services._KNOWLEDGE_CACHE["firma_web"][1:]
+            services._knowledge_signature_web()  # scaduta: si ricalcola
+            self.assertEqual(firma.call_count, 2)
+        with override_settings(OLLAMA_RAG_FIRMA_CACHE_SECONDS=0), self._firma("v2") as firma, \
+                patch.object(services, "_iter_knowledge_files", return_value=[]):
+            services._knowledge_signature_web()
+            services._knowledge_signature_web()
+            self.assertEqual(firma.call_count, 2)
+
     def test_primo_build_sincrono_con_tetto_embeddings(self):
         indice = services._build_index(list(_CORPUS))
 
