@@ -41,8 +41,7 @@
   <link rel="stylesheet" href="{% static 'core/css/hub-confirm.css' %}?v=2">
   {# Regole grafiche comuni (testata bassa, KPI compatti, tabelle dense, finestre dentro lo schermo): docs/ai/04_FRONTEND_DIRECTION.md. #}
   <link rel="stylesheet" href="{% static 'core/css/hub-regole.css' %}?v=20261210b">
-  {# Token CSRF nella testata: gli script delle pagine (extra_scripts) che inviano subito una richiesta lo trovano già.
-     In fondo al body arrivava dopo: la chat aperta da «Cosa faccio qui?» o da Ctrl+K inviava senza token (403). #}
+  {# Token CSRF in testata: gli script di pagina che inviano subito (chat da «Cosa faccio qui?» o Ctrl+K) lo trovano già; in fondo al body arrivava dopo (403). #}
   <meta name="csrf-token" content="{{ csrf_token }}">
   {# Prima di ogni richiesta asincrona: intercetta fetch/XHR per i messaggi flash. #}
   <script src="{% static 'core/js/hub-flash.js' %}"></script>

@@ -199,6 +199,7 @@ class ChatDalPopupCsrfTests(TestCase):
         self.assertLess(meta, html.find("</head>"))
         self.assertLess(meta, html.find("root.dataset.streamUrl"))
         self.assertIn("inviaDomandaDaIndirizzo", html)
+        self.assertNotIn("Token CSRF in testata", html)  # commento del template mai a video
 
     def test_senza_token_il_server_risponde_403_come_visto_dall_utente(self):
         self._apri_chat_dal_popup()
