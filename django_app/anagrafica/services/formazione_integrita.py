@@ -552,59 +552,141 @@ def correggi(oggi: date | None = None) -> dict[str, int]:
 
 
 
-# ── Completamenti con data futura (analisi 26/11/2026: 40, tutti da import) ──
+# ── Date da correggere: nel futuro o alla fine di un'edizione lunga ─────────────
+# Analisi 26/11/2026: 40 futuri da import. Analisi 10/12/2026: 23 futuri e 198 al 31/12 delle
+# edizioni annuali (formazione NC): la data reale è l'ultima presenza della persona.
 
-def record_futuri(oggi: date | None = None) -> list:
-    """Completamenti datati dopo oggi, con la data proposta: l'ultima presenza della persona; senza
-    presenze la fine dell'edizione, se è già passata e l'edizione è breve (vedi
-    :func:`formazione_completamento.data_reale_edizione`)."""
-    from ..models_formazione import TrainingEmployeeRecord
+TIPO_FOTO_DATE = "DATE_REALI_COMPLETAMENTI"
+
+MOTIVO_FUTURO = "nel futuro"
+MOTIVO_FINE_LUNGA = "alla fine di un'edizione lunga"
+
+
+def _perche_data_sbagliata(r, oggi) -> str:
+    from .formazione_completamento import edizione_lunga
+
+    if r.data_completamento > oggi:
+        return MOTIVO_FUTURO
+    s = r.sessione
+    if s is not None and edizione_lunga(s) and r.data_completamento == s.data_fine:
+        return MOTIVO_FINE_LUNGA
+    return ""
+
+
+def proposta_data_reale(r, *, oggi=None) -> tuple:
+    """``(data proposta, motivo per cui non si tocca)``. Regola unica per l'elenco, la prova a
+    secco e l'esecuzione: la data è :func:`formazione_completamento.data_reale_edizione`; non si
+    tocca un completamento con l'attestato già emesso (il protocollo firma la data) o in
+    un'edizione approvata, né uno di cui non si conosce la data reale."""
     from .formazione_completamento import data_reale_edizione
 
     oggi = oggi or timezone.localdate()
+    s = r.sessione
+    if s is None:
+        return None, "nessuna edizione: annullare con motivo o correggere a mano"
+    if s.data_inizio and s.data_inizio > oggi:
+        return None, "edizione ancora da fare: annullare con motivo"
+    nuova = data_reale_edizione(s, r.legacy_anagrafica_id, oggi=oggi)
+    if nuova is None:
+        return None, "nessuna presenza nel registro: data da decidere a mano"
+    if nuova == r.data_completamento:
+        return None, "già alla data reale"
+    if r.numero_protocollo:
+        return nuova, f"attestato già emesso ({r.numero_protocollo}): correggere a mano"
+    if s.is_approvata:
+        return nuova, "edizione approvata: " + motivo_blocco_edizione(s)
+    return nuova, ""
+
+
+def record_date_da_correggere(oggi: date | None = None) -> list:
+    """Completamenti con una data che non è quella reale: nel futuro, o alla fine di un'edizione
+    lunga (es. 31/12 della formazione NC annuale). Ognuno con ``perche``, ``data_proposta`` e
+    ``blocco`` (vuoto = si corregge con «Porta alla data reale»)."""
+    from ..models_formazione import TrainingEmployeeRecord
+
+    oggi = oggi or timezone.localdate()
+    qs = (TrainingEmployeeRecord.objects
+          .filter(Q(data_completamento__gt=oggi)
+                  | Q(sessione__isnull=False, data_completamento=F("sessione__data_fine")))
+          .select_related("corso", "sessione").order_by("data_completamento", "pk"))
     out = []
-    for r in (TrainingEmployeeRecord.objects.filter(data_completamento__gt=oggi)
-              .select_related("corso", "sessione").order_by("data_completamento", "pk")):
-        s = r.sessione
-        r.data_proposta = data_reale_edizione(s, r.legacy_anagrafica_id, oggi=oggi)
-        r.edizione_futura = bool(s is not None and s.data_inizio and s.data_inizio > oggi)
+    for r in qs:
+        r.perche = _perche_data_sbagliata(r, oggi)
+        if not r.perche:
+            continue
+        r.data_proposta, r.blocco = proposta_data_reale(r, oggi=oggi)
+        if r.blocco == "già alla data reale":
+            continue
+        r.edizione_futura = bool(r.sessione is not None and r.sessione.data_inizio and r.sessione.data_inizio > oggi)
         out.append(r)
     return out
 
 
-def porta_alla_data_reale(record, user) -> bool:
-    """Data del completamento = ultima presenza della persona; senza presenze la fine dell'edizione,
-    se è già passata e l'edizione è breve. Scadenza ricalcolata con la validità registrata. False
-    se la data reale non si conosce (es. edizione annuale senza presenze): va decisa a mano."""
-    from ..models_formazione import TrainingDeadline, TrainingEmployeeRecord, aggiungi_mesi
-    from .formazione_completamento import data_reale_edizione
+def record_futuri(oggi: date | None = None) -> list:
+    """Solo i completamenti nel futuro (vedi :func:`record_date_da_correggere`)."""
+    return [r for r in record_date_da_correggere(oggi) if r.perche == MOTIVO_FUTURO]
 
-    oggi = timezone.localdate()
-    s = record.sessione
-    if record.data_completamento <= oggi or s is None:
-        return False
-    nuova = data_reale_edizione(s, record.legacy_anagrafica_id, oggi=oggi)
-    if nuova is None:
-        return False
-    if s.is_approvata:
-        raise EdizioneChiusa(motivo_blocco_edizione(s))
+
+def _scrivi_data_reale(record, nuova, user, oggi) -> None:
+    from ..models_formazione import TrainingDeadline, TrainingEmployeeRecord, aggiungi_mesi
+
     mesi = record.validity_months_snapshot
     campi = {"data_completamento": nuova}
     if mesi:
         campi["data_scadenza"] = aggiungi_mesi(nuova, mesi)
-    nota = (f"Data corretta dal {record.data_completamento:%d-%m-%Y} al {nuova:%d-%m-%Y} (era nel futuro) "
-            f"da {nome_utente(user)} il {oggi:%d-%m-%Y}.")
+    perche = "era nel futuro" if record.data_completamento > oggi else "era la fine dell'edizione"
+    nota = (f"Data corretta dal {record.data_completamento:%d-%m-%Y} al {nuova:%d-%m-%Y} ({perche}; "
+            f"ultima presenza) da {nome_utente(user)} il {oggi:%d-%m-%Y}.")
     campi["note"] = ((record.note + "\n") if record.note else "") + nota
+    TrainingEmployeeRecord.objects.filter(pk=record.pk).update(**campi)
+    TrainingDeadline.objects.filter(corso_id=record.corso_id, legacy_anagrafica_id=record.legacy_anagrafica_id
+                                    ).update(needs_refresh=True)
+
+
+def porta_alle_date_reali(records, user, *, commit: bool) -> dict:
+    """Prova a secco (``commit=False``) ed esecuzione con lo stesso codice. Prima di scrivere salva
+    una foto ripristinabile delle righe toccate (``TIPO_FOTO_DATE``, un giro per lancio)."""
+    oggi = timezone.localdate()
+    da_fare, saltati = [], []
+    for r in records:
+        if not _perche_data_sbagliata(r, oggi):
+            saltati.append((r, "la data non è nel futuro né alla fine di un'edizione lunga"))
+            continue
+        nuova, blocco = proposta_data_reale(r, oggi=oggi)
+        if blocco or nuova is None:
+            saltati.append((r, blocco))
+        else:
+            da_fare.append((r, nuova))
+    esito = {"da_correggere": len(da_fare), "corretti": 0, "saltati": [(r.pk, m) for r, m in saltati],
+             "persone": len({r.legacy_anagrafica_id for r, _ in da_fare}), "foto": None}
+    if not commit or not da_fare:
+        return esito
+    from . import formazione_foto as ff
+
     with transaction.atomic():
-        TrainingEmployeeRecord.objects.filter(pk=record.pk).update(**campi)
-        TrainingDeadline.objects.filter(corso_id=record.corso_id, legacy_anagrafica_id=record.legacy_anagrafica_id
-                                        ).update(needs_refresh=True)
-    try:
-        from .training_deadline_service import refresh_deadlines
-        refresh_deadlines(legacy_id=record.legacy_anagrafica_id, corso_id=record.corso_id)
-    except Exception:  # noqa: BLE001
-        logger.exception("Ricalcolo scadenze dopo la correzione della data non riuscito")
-    return True
+        foto = ff.crea_foto(TIPO_FOTO_DATE, [r for r, _ in da_fare], user=user, giro=ff.nuovo_giro(),
+                            etichetta=f"Date all'ultima presenza: {len(da_fare)} completamenti",
+                            persone=[r.legacy_anagrafica_id for r, _ in da_fare])
+        for r, nuova in da_fare:
+            _scrivi_data_reale(r, nuova, user, oggi)
+    esito["corretti"], esito["foto"] = len(da_fare), foto.pk
+    from .training_deadline_service import refresh_deadlines
+
+    for lid, cid in sorted({(r.legacy_anagrafica_id, r.corso_id) for r, _ in da_fare}):
+        try:
+            refresh_deadlines(legacy_id=lid, corso_id=cid)
+        except Exception:  # noqa: BLE001
+            logger.exception("Ricalcolo scadenze dopo la correzione della data non riuscito (%s, %s)", lid, cid)
+    return esito
+
+
+def porta_alla_data_reale(record, user) -> bool:
+    """Un solo completamento (vedi :func:`porta_alle_date_reali`). False se non si tocca; un'edizione
+    approvata alza :class:`EdizioneChiusa`."""
+    nuova, blocco = proposta_data_reale(record)
+    if nuova is not None and blocco.startswith("edizione approvata") and record.sessione is not None:
+        raise EdizioneChiusa(motivo_blocco_edizione(record.sessione))
+    return bool(porta_alle_date_reali([record], user, commit=True)["corretti"])
 
 
 # ── Completamenti prima dell'assunzione ──────────────────────────────────────

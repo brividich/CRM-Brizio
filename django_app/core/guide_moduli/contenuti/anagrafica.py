@@ -894,7 +894,11 @@ GUIDA = {
                     "Elenco Corsi: «Assegna tipo» e «Imposta validità» in blocco; filtro «Una tantum da rivedere».",
                     "Corsi senza tipo: efficacia dopo 3 mesi (modificabile in Tipi di corso).",
                     "Qualifiche → «Allinea dai corsi fatti»: qualifiche dei completamenti precedenti al collegamento.",
-                    "Integrità dati → completamenti con data futura: «Porta alla data reale» o «Annulla con motivo». "
+                    "Integrità dati → «Date da correggere»: completamenti nel futuro o alla fine di un'edizione lunga "
+                    "(es. 31/12 della formazione NC annuale). Seleziona, «Prova a secco» (dice cosa farebbe, non cambia "
+                    "niente), poi «Porta alla data reale (foto prima)» o «Annulla con motivo»; la foto si ripristina da "
+                    "«Foto dei dati». Non tocca le righe con l'attestato già emesso, in un'edizione approvata o senza "
+                    "presenze: la colonna «Data reale proposta» dice perché. "
                     "La data reale è l'ultima presenza della persona nel registro; senza presenze, la fine dell'edizione "
                     "se è già passata e l'edizione dura al massimo 31 giorni. Un'edizione lunga (es. formazione NC "
                     "annuale 01/01-31/12) senza presenze resta «sconosciuta»: la data si decide a mano.",

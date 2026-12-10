@@ -30,13 +30,14 @@ def azione_ripristino(request, ritorno: str, tipo: str):
     azione = request.POST.get("azione", "")
     if azione not in ("foto_ripristina", "foto_conferma"):
         return None
+    tipi = [tipo] if isinstance(tipo, str) else list(tipo)
     base = ritorno.split("#", 1)[0]
     sep = "&" if "?" in base else "?"
     ids = _interi(request.POST.getlist("foto"))
     if request.POST.get("tutto") and request.POST.get("giro"):
-        ids = list(TrainingSnapshot.objects.filter(tipo=tipo, giro=request.POST["giro"], ripristinato_il__isnull=True)
+        ids = list(TrainingSnapshot.objects.filter(tipo__in=tipi, giro=request.POST["giro"], ripristinato_il__isnull=True)
                    .values_list("pk", flat=True))
-    ids = list(TrainingSnapshot.objects.filter(tipo=tipo, pk__in=ids, ripristinato_il__isnull=True)
+    ids = list(TrainingSnapshot.objects.filter(tipo__in=tipi, pk__in=ids, ripristinato_il__isnull=True)
                .values_list("pk", flat=True))
     if not ids:
         messages.info(request, "Scegli almeno una foto non ancora ripristinata.")
@@ -45,7 +46,7 @@ def azione_ripristino(request, ritorno: str, tipo: str):
     if azione == "foto_ripristina" and {f.pk for f in catena} != set(ids):
         return redirect(f"{base}{sep}ripristino={','.join(str(f.pk) for f in catena)}#foto")
     esito = ff.ripristina([f.pk for f in catena], user=request.user)
-    _audit_formazione(request, "formazione_ripristina_foto", {"tipo": tipo, **esito})
+    _audit_formazione(request, "formazione_ripristina_foto", {"tipo": ",".join(tipi), **esito})
     messages.success(request, f"Ripristinate {esito['foto']} foto: {esito['righe']} righe riscritte com'erano, "
                               f"scadenze ricalcolate per {esito['persone']} persone.")
     return redirect(base + "#foto")
