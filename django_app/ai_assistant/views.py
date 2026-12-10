@@ -29,6 +29,8 @@ from .services import (
     OllamaChatError,
     chat_with_ollama,
     clear_knowledge_cache,
+    correggi_risposta_stream,
+    difetti_risposta_stream,
     iter_ollama_stream,
     link_fonti,
     open_ollama_stream,
@@ -466,6 +468,9 @@ def api_chat(request):
                 "rag_sources_count": len(result.sources),
                 "runtime_sources_count": len(runtime_context.sources),
                 "rag_context_chars": result.rag_context_chars,
+                "verifica_difetti": int(result.verifica.get("difetti") or 0),
+                "verifica_riscritta": bool(result.verifica.get("riscritta")),
+                "verifica_residui": int(result.verifica.get("residui") or 0),
                 "ai_preferences": sorted(preferences.keys()),
                 "elapsed_ms": elapsed_ms,
                 "moduli_senza_dati": moduli_senza_dati(message, runtime_context.sources),
@@ -512,6 +517,8 @@ def api_chat_stream(request):
 
     Eventi (uno per riga):
       {"type": "delta", "text": "..."}              token incrementale
+      {"type": "revisione"}                         controllo sulle fonti: la risposta viene riscritta
+      {"type": "replace", "text": "..."}            testo che sostituisce quello trasmesso
       {"type": "done",  "model", "elapsed_ms", ...} chiusura con metadati
       {"type": "error", "error": "..."}             errore prima di ogni token
 
@@ -597,6 +604,18 @@ def api_chat_stream(request):
             error_type = exc.__class__.__name__
 
         full_text = "".join(chunks).strip()
+        # Controllo sulle fonti: se la risposta nomina pulsanti, numeri o codici non scritti nel
+        # contesto il modello la riscrive e il testo corretto sostituisce quello trasmesso.
+        verifica = {}
+        if not stream_error and difetti_risposta_stream(full_text, meta):
+            yield _ndjson({"type": "revisione"})
+            try:
+                corretta, verifica = correggi_risposta_stream(full_text, meta)
+            except Exception:  # noqa: BLE001 — il controllo non deve far perdere la risposta
+                corretta = full_text
+            if corretta != full_text:
+                full_text = corretta
+                yield _ndjson({"type": "replace", "text": full_text})
         elapsed_ms = int((time.monotonic() - started) * 1000)
 
         if stream_error and not full_text:
@@ -627,6 +646,9 @@ def api_chat_stream(request):
                 "rag_sources_count": len(meta.get("sources") or ()),
                 "runtime_sources_count": len(runtime_context.sources),
                 "rag_context_chars": meta.get("rag_context_chars") or 0,
+                "verifica_difetti": int(verifica.get("difetti") or 0),
+                "verifica_riscritta": bool(verifica.get("riscritta")),
+                "verifica_residui": int(verifica.get("residui") or 0),
                 "ai_preferences": sorted(preferences.keys()),
                 "elapsed_ms": elapsed_ms,
                 "streamed": True,
