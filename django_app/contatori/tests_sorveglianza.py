@@ -224,7 +224,8 @@ class PaginaTests(_AuthedClientMixin, TestCase):
             self.assertEqual(r.status_code, 403)
             self.assertEqual(r["Content-Type"], "application/json")
             r = self.client.get(reverse("contatori:sorveglianza"))
-            self.assertNotContains(r, "Prova l'allarme")
+            self.assertNotContains(r, 'id="sv-prova-form"')  # senza gestione: pulsante spento con la spiegazione
+            self.assertContains(r, "Serve il permesso «Contatori - Gestione»")
         self.assertFalse(SorveglianzaAsset.objects.exists())
 
 

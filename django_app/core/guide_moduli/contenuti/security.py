@@ -155,7 +155,7 @@ GUIDA = {
         },
         {
             "id": "rete-adesso",
-            "titolo": "Rete e VPN › In rete adesso, Macchine e IoT, VLAN",
+            "titolo": "Rete e VPN › In rete adesso, Macchine e IoT, VLAN, Spostamenti",
             "blocchi": [
                 ("p", "Tre viste dalla tabella MAC degli switch, letta ogni 15 minuti dalle 6 alle 20 (lunedì-sabato), solo sulle porte "
                       "d'accesso (al massimo 3 MAC). Il portale vede e segnala, non blocca: per isolare un dispositivo serve un NAC (802.1X/RADIUS)."),
@@ -185,8 +185,13 @@ GUIDA = {
                     "e Correggi «Che cos'è». La pagina si aggiorna da sola a ogni lettura degli switch; «Dati parziali» se uno switch non risponde.",
                     "«Macchine e IoT»: macchine di produzione, CMM, telecamere e lettori badge visti negli ultimi 30 giorni o dichiarati negli asset, "
                     "con stato (in rete, non vista, VLAN sbagliata, stesso MAC su due porte) e asset; «Crea asset» sui non censiti.",
-                    "«VLAN»: cosa c'è in ogni VLAN e chi è fuori posto. In «Dove deve stare ogni tipo» chi configura il SOC scrive le VLAN previste "
-                    "per tipo (più numeri separati da virgola; vuoto = nessun controllo) e i nomi delle VLAN (13 = Produzione).",
+                    "«VLAN»: cosa c'è in ogni VLAN e chi è fuori posto. In «Dove deve stare ogni tipo» chi configura il SOC scrive accanto "
+                    "a ogni tipo il numero della VLAN in cui deve stare (casella «n. VLAN», più numeri separati da virgola; vuoto = nessun "
+                    "controllo) e i nomi delle VLAN (24 = TVCC). Sopra ci sono le VLAN viste adesso sugli switch; dopo «Salva» il portale "
+                    "avvisa se una VLAN scritta non ha nessun dispositivo nell'ultima lettura (numero sbagliato o switch non letto).",
+                    "«Spostamenti»: registro leggibile dei cambi di porta confermati da due letture (tenuto 2 anni): quando, chi, da dove a "
+                    "dove, VLAN (in rosso se cambiata). Numeri in alto cliccabili (cambi di porta, ricomparsi altrove, con cambio di VLAN), "
+                    "periodo da 7 giorni a 2 anni, Cerca, «Solo questo» per un MAC, Excel e PDF (anche dal Centro report).",
                 ]),
                 ("p", "Due eventi SOC, uno per situazione e al massimo 10 per lettura: «Stesso MAC su due porte degli switch» e "
                       "«Dispositivo nella VLAN sbagliata» (solo con le VLAN previste scritte). Interruttori in Impostazioni › Avvisi e automatismi."),

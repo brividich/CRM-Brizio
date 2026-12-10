@@ -158,6 +158,7 @@ urlpatterns = [
     path("dispositivi/rete/adesso/", views_work.rete_adesso, name="rete_adesso"),
     path("dispositivi/rete/macchine/", views_work.rete_macchine, name="rete_macchine"),
     path("dispositivi/rete/vlan/", views_work.rete_vlan, name="rete_vlan"),
+    path("dispositivi/rete/spostamenti/", views_work.rete_spostamenti, name="rete_spostamenti"),
     path("dispositivi/rete/anteprima/", views_work.rete_anteprima, name="rete_anteprima"),
     path("dispositivi/rete/api/versione/", views_work.rete_versione, name="rete_versione"),
     path("backup/", views_backup.backup_overview, name="backup"),

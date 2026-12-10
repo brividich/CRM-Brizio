@@ -202,3 +202,15 @@ class PrinterScadenzaTests(TestCase):
                                                 timeout=1, version="v2c", max_duration=0)
         self.assertTrue(dati["errori"])
         self.assertTrue(all("Tempo complessivo" in e for e in dati["errori"].values()))
+
+    def test_fdb_id_tradotto_nel_numero_della_vlan(self):
+        """Switch con FdbId diverso dal VID (dot1qVlanFdbId): la VLAN salvata è quella vera (24, non 3)."""
+        vlan_fdb = [Record(f"{tabella_mac.VLAN_FDB_ID}.0.24", "2", "3"),   # VLAN 24 → FdbId 3
+                    Record(f"{tabella_mac.VLAN_FDB_ID}.0.1", "2", "1"),
+                    Record(f"{tabella_mac.VLAN_FDB_ID}.0.5", "2", "7"),    # FdbId 7 condiviso da 5 e 6:
+                    Record(f"{tabella_mac.VLAN_FDB_ID}.0.6", "2", "7")]    # non si traduce
+        righe = tabella_mac.righe_da_record([_fdb([2, 0, 0, 0, 0, 9], vlan=3), _fdb([2, 0, 0, 0, 0, 8], vlan=7)], [],
+                                            [], [], vlan_fdb)
+        self.assertEqual(sorted((r["mac"], r["vlan"]) for r in righe), [("02:00:00:00:00:08", 7), ("02:00:00:00:00:09", 24)])
+        righe = tabella_mac.righe_da_record([_fdb([2, 0, 0, 0, 0, 9], vlan=3)], [], [], [])  # switch che non la dà
+        self.assertEqual(righe[0]["vlan"], 3)

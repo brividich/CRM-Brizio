@@ -65,7 +65,7 @@ th.num .sv-q>div{left:auto;right:-12px}
   <a class="btn ghost" href="{% url 'contatori:sorveglianza_semaforo' %}" title="Pagina di sola lettura per reception e sicurezza">Semaforo</a>
   {% if ha_mappa %}<a class="btn ghost" href="{% url 'contatori:sorveglianza_mappa' %}" title="Gli asset critici sulle planimetrie">Mappa</a>{% endif %}
   <a class="btn ghost" href="{% url 'contatori:sorveglianza_rapporto' %}?mese={{ mese_scorso }}" title="Disponibilità, cadute e tempi di ripristino del mese scorso">Rapporto {{ mese_scorso }}</a>
-  {% if g %}<form method="post" action="{% url 'contatori:sorveglianza_prova' %}" style="display:contents">{% csrf_token %}<button class="btn ghost" title="Avviso di prova lungo tutta la catena: email con «Ho ricevuto», notifica, Teams e alert SOC">Prova l'allarme</button></form>{% endif %}
+  {% if g %}<form method="post" action="{% url 'contatori:sorveglianza_prova' %}" id="sv-prova-form" style="display:contents">{% csrf_token %}<button class="btn ghost" title="Avviso di prova lungo tutta la catena: email con «Ho ricevuto», notifica, Teams e alert SOC">Prova l'allarme</button></form>{% else %}<button class="btn ghost" type="button" disabled title="Serve il permesso «Contatori - Gestione»: chiedilo a chi gestisce gli accessi">Prova l'allarme</button>{% endif %}
 </div></div>
 <div class="cards kpi-cards">
   <div class="card"><div class="k">Non raggiungibili</div><div class="v {% if riepilogo.giu %}health-error{% else %}health-ok{% endif %}">{{ riepilogo.giu }}</div><div class="meta">avviso già partito</div></div>
@@ -257,7 +257,9 @@ th.num .sv-q>div{left:auto;right:-12px}
       <div class="form-field"><label for="sv-soglia">Giri di fila prima dell'avviso (uno ogni {{ intervallo }} min)</label><input id="sv-soglia" name="soglia" inputmode="numeric" value="{{ cfg.soglia }}"></div>
       <div class="form-field"><label for="sv-ripeti">Ripeti l'avviso ogni (ore, 0 = mai)</label><input id="sv-ripeti" name="ripeti_ore" inputmode="numeric" value="{{ cfg.ripeti_ore }}"></div>
     </div>
-    <p class="muted" style="margin:0 0 10px">Ricevono oggi: {% if destinatari %}{{ destinatari|join:", " }}{% else %}<strong>nessuno</strong>: imposta almeno un indirizzo{% endif %}.</p>
+    <p class="muted sv-prova-riga" id="sv-prova" style="margin:0 0 10px">Ricevono oggi: {% if destinatari %}{{ destinatari|join:", " }}{% else %}<strong>nessuno</strong>: imposta almeno un indirizzo{% endif %}.
+      <button class="btn ghost small" type="submit" form="sv-prova-form" title="Avviso di prova ai destinatari salvati (salva prima le modifiche)">Prova l'allarme</button>
+      <span>{% if prova.confermata_il %}Ultima prova {{ prova.inizio|date:"d/m H:i" }}, ricevuta da {{ prova.confermata_da }}.{% elif prova %}Prova del {{ prova.inizio|date:"d/m H:i" }} non ancora confermata con «Ho ricevuto».{% else %}Nessuna prova fatta finora.{% endif %}</span></p>
     <label class="sv-check"><input type="checkbox" id="sv-avvisi" name="avvisi_attivi" value="1"{% if cfg.avvisi_attivi %} checked{% endif %}> Avvisi attivi</label>
     <label class="sv-check"><input type="checkbox" name="ticket_automatico" value="1"{% if cfg.ticket_automatico %} checked{% endif %}> Apri da solo un ticket IT quando un asset non è raggiungibile (altrimenti «Apri ticket» in «Modifica»)</label>
     <label class="sv-check"><input type="checkbox" name="aggiungi_nuovi" value="1"{% if cfg.aggiungi_nuovi %} checked{% endif %}> Nuovi asset in automatico: quelli dei tipi scelti, creati in inventario con un IP, entrano da soli (con email)</label>
