@@ -91,6 +91,10 @@ class CanaliTests(_Base):
         self.assertEqual(r.minuti, 10)
         self.assertIn("da abbinare", r.nota)
         self.assertEqual(fg.riepilogo(righe)["da_abbinare"], 1)
+        # «Abbina» porta alla scheda Link aperto della gestione del corso (pagina GET), non alla rotta POST.
+        atteso = reverse("anagrafica:formazione_elearning_manage", args=[self.online.pk]) + "?scheda=link"
+        self.assertEqual(r.abbina_url, atteso)
+        self.assertEqual(r.url, atteso)
 
     def test_lezione_online_tentativo_superato(self):
         sess = TrainingSession.objects.create(corso=self.online, codice_sessione="S-1", modalita="ONLINE",
