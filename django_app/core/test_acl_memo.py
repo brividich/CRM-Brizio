@@ -126,3 +126,40 @@ class MemoVersioniTests(TestCase):
             # il chiamante può modificare la lista senza toccare la memoria
             profili_da_organigramma(4242).append(1)
             self.assertEqual(profili_da_organigramma(4242), [])
+
+    def test_carico_una_volta_anche_da_thread_paralleli(self):
+        """Ctrl+K esegue i blocchi in parallelo con lo stesso contesto: la memoria si riempie una volta."""
+        import contextvars
+        import threading
+        import time
+        from concurrent.futures import ThreadPoolExecutor
+
+        from core.acl_resolver import memo_carica
+
+        chiamate = []
+        partenza = threading.Barrier(6)
+
+        def carica():
+            chiamate.append(1)
+            time.sleep(0.05)
+            return "valore"
+
+        def lavoro():
+            partenza.wait()
+            return memo_carica(memo_attiva(), ("prova",), carica)
+
+        with memo_permessi(), ThreadPoolExecutor(max_workers=6) as pool:
+            futuri = [pool.submit(contextvars.copy_context().run, lavoro) for _ in range(6)]
+            esiti = [f.result() for f in futuri]
+        self.assertEqual(esiti, ["valore"] * 6)
+        self.assertEqual(len(chiamate), 1)
+
+    def test_catalogo_permessi_letto_una_volta_nel_blocco(self):
+        from core.acl_resolver import resolve_permission_decision as decidi
+
+        with memo_permessi():
+            decidi(permission_code="assets.inesistente.view", legacy_user_id=1, legacy_role_id=None)
+            with CaptureQueriesContext(connection) as ctx:
+                for _ in range(5):
+                    decidi(permission_code="assets.inesistente.view", legacy_user_id=1, legacy_role_id=None)
+            self.assertFalse([q for q in ctx.captured_queries if "core_permissiondefinition" in q["sql"]])

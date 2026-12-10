@@ -458,15 +458,13 @@ def _find_canonical_binding(
     """
     if bindings is None:
         # Controlli in blocco (menu): tutti i binding letti una volta e ramo in memoria.
-        from core.acl_resolver import memo_attiva
+        from core.acl_resolver import memo_attiva, memo_carica
 
         memo = memo_attiva()
         if memo is not None:
-            if "bindings" not in memo:
-                memo["bindings"] = list(
-                    RoutePermissionBinding.objects.filter(is_active=True).select_related("permission")
-                )
-            bindings = memo["bindings"]
+            bindings = memo_carica(memo, "bindings", lambda: list(
+                RoutePermissionBinding.objects.filter(is_active=True).select_related("permission")
+            ))
     if bindings is None:
         by_route = None
 
