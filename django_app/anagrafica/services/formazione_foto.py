@@ -86,12 +86,21 @@ def _annulla_nuovi(foto, user) -> None:
 
     from .formazione_integrita import annulla_record
 
+    from anagrafica.models_formazione import TrainingEnrollment, TrainingSession
+
     for k in (foto.chiavi or "").split("\n"):
-        if not k.startswith("nuovo:anagrafica.trainingemployeerecord:"):
+        pk = k.rsplit(":", 1)[-1]
+        if not pk.isdigit():
             continue
-        r = TrainingEmployeeRecord.objects.filter(pk=int(k.rsplit(":", 1)[1])).first()
-        if r is not None:
-            annulla_record(r, user, "Ripristino della foto: completamento creato dallo spostamento, annullato.")
+        if k.startswith("nuovo:anagrafica.trainingemployeerecord:"):
+            r = TrainingEmployeeRecord.objects.filter(pk=int(pk)).first()
+            if r is not None:
+                annulla_record(r, user, "Ripristino della foto: completamento creato dall'operazione, annullato.")
+        elif k.startswith("nuovo:anagrafica.trainingenrollment:"):
+            # Iscrizioni ed edizioni nate dall'operazione (Fase 3 HR TOOLS): si ritirano/annullano, non si cancellano.
+            TrainingEnrollment.objects.filter(pk=int(pk)).update(stato="RITIRATO")
+        elif k.startswith("nuovo:anagrafica.trainingsession:"):
+            TrainingSession.objects.filter(pk=int(pk)).update(stato="ANNULLATA")
 
 
 def ripristina(ids, user=None) -> dict:

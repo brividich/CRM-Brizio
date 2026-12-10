@@ -388,6 +388,29 @@ GUIDA = {
             ],
         },
         {
+            "id": "formazione-hrtools",
+            "titolo": "Confronto HR TOOLS: prova a secco, foto, applica, ripristina, elenco «Da sistemare»",
+            "blocchi": [
+                ("p", "Formazione › Integrità dati › «Confronto HR TOOLS» (chi gestisce la formazione). Carica il file "
+                      "courses-person.xlsx dell'export e premi «Leggi e confronta»: ogni riga è confrontata con il portale "
+                      "(persona per codice fiscale, corso, edizione con la stessa data di inizio, iscrizione, completamento). "
+                      "Leggere non cambia niente."),
+                ("p", "Riquadri: «righe già a posto», «in automatico: edizione mancante» (persona e corso trovati, corso "
+                      "superato, fine entro la data di estrazione), «in automatico: fine dopo l'estrazione» (un solo "
+                      "completamento con un'altra data: va alla data di estrazione, come nell'import di dicembre), «da "
+                      "sistemare a mano» (tutto il resto: persona non trovata, nome e codice fiscale di due persone "
+                      "diverse, riga senza inizio, iscrizione doppia, completamento con altra data, non superato…)."),
+                ("p", "«Prova a secco» dice quante edizioni, iscrizioni e completamenti verranno creati e quante date "
+                      "allineate. «Applica (foto prima)» salva prima la foto (date di prima ed elenco di ciò che crea), "
+                      "poi corregge solo i due gruppi automatici; niente si cancella. «Ripristina com'era» "
+                      "rimette le date di prima e annulla edizioni, iscrizioni e completamenti creati. Ogni confronto si "
+                      "applica una volta sola; per riprovare dopo un ripristino ricarica il file."),
+                ("p", "L'elenco sotto si filtra per gruppo e motivo e si cerca per persona, codice, corso o codice fiscale; "
+                      "la persona e il corso nel portale sono link. Ordine consigliato: prova a secco, applica, poi "
+                      "controlla in Integrità dati e nella scheda del corso."),
+            ],
+        },
+        {
             "id": "organigramma-controllo",
             "titolo": "Controllo organigramma: cosa non torna, com'era al…, registro delle modifiche",
             "blocchi": [

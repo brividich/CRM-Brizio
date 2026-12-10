@@ -3,6 +3,11 @@
   <a class="ana-btn ana-btn-ghost ana-btn-sm" href="{% url 'security:identita_account' %}?titolare=fornitore&amp;q={{ fornitore.ragione_sociale|urlencode }}">Nel Registro identità →</a>
 </div>
 
+{# Accessi e segnalazioni dal SOC: il frammento controlla il permesso SOC lato server (senza permesso resta vuoto). #}
+{% url 'security:identita_accessi' as url_accessi %}{% with pk_testo=fornitore.pk|stringformat:"d" %}{% with url_soc=url_accessi|add:"?fornitore="|add:pk_testo %}
+{% include "security/persone/_accessi_carica.html" with url=url_soc %}
+{% endwith %}{% endwith %}
+
 {% with c=controllo %}{% if c %}
 <div class="fr-check" id="controllo-accessi-it">
   <div class="fr-check-testa">{% if c.livello == "ok" %}<span class="ana-pill ana-pill-green">Tutto a posto</span>{% elif c.livello == "problema" %}<span class="ana-pill ana-pill-red">Da sistemare</span>{% else %}<span class="ana-pill ana-pill-amber">Da guardare</span>{% endif %}

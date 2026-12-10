@@ -29,6 +29,8 @@ def _nuovo_token() -> str:
     return uuid.uuid4().hex
 
 __all__ = [
+    "HrtoolsConfronto",
+    "HrtoolsConfrontoRiga",
     "AnagraficaFormazionePermission",
     "TrainingSnapshot",
     "TrainingPlan",
@@ -2703,3 +2705,67 @@ def _elimina_file_slide(sender, instance, **kwargs):
             instance.immagine.delete(save=False)
         except Exception:
             pass
+
+
+class HrtoolsConfronto(models.Model):
+    """Confronto dell'export HR TOOLS (courses-person.xlsx) con il portale (n.57-58 Fase 3, 10/12/2026).
+
+    Il file si carica dalla pagina; le righe che non tornano restano in :class:`HrtoolsConfrontoRiga`
+    (elenco ricercabile «Da sistemare»). «Applica» corregge solo i casi certi, dopo una foto
+    (``TrainingSnapshot`` di tipo ``HRTOOLS_FASE3`` con lo stesso ``giro``) ripristinabile.
+    """
+
+    caricato_il = models.DateTimeField(auto_now_add=True)
+    caricato_da = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                    related_name="+")
+    nome_file = models.CharField(max_length=255, blank=True)
+    data_estrazione = models.DateField(null=True, blank=True)
+    righe_totali = models.PositiveIntegerField(default=0)
+    conteggi = models.JSONField(default=dict, blank=True)
+    applicato_il = models.DateTimeField(null=True, blank=True)
+    applicato_da = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                     related_name="+")
+    giro = models.CharField(max_length=40, blank=True, default="", db_index=True)
+    esito_applica = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        verbose_name = "Confronto HR TOOLS"
+        verbose_name_plural = "Confronti HR TOOLS"
+        ordering = ["-caricato_il"]
+
+
+class HrtoolsConfrontoRiga(models.Model):
+    """Una riga dell'export che non torna col portale, con il gruppo della Fase 3."""
+
+    AUTO_EDIZIONE = "AUTO_EDIZIONE"
+    AUTO_FINE = "AUTO_FINE"
+    DA_SISTEMARE = "DA_SISTEMARE"
+    GRUPPI = [
+        (AUTO_EDIZIONE, "In automatico: edizione mancante"),
+        (AUTO_FINE, "In automatico: fine dopo l'estrazione"),
+        (DA_SISTEMARE, "Da sistemare a mano"),
+    ]
+
+    confronto = models.ForeignKey(HrtoolsConfronto, on_delete=models.CASCADE, related_name="righe")
+    id_export = models.CharField(max_length=40, blank=True)
+    codice = models.CharField(max_length=40, blank=True, db_index=True)
+    corso_titolo = models.CharField(max_length=300, blank=True)
+    inizio = models.DateField(null=True, blank=True)
+    fine = models.DateField(null=True, blank=True)
+    superato = models.BooleanField(default=False)
+    persona_nome = models.CharField(max_length=200, blank=True)
+    codice_fiscale = models.CharField(max_length=20, blank=True)
+    legacy_anagrafica_id = models.IntegerField(null=True, blank=True, db_index=True)
+    corso_id_portale = models.IntegerField(null=True, blank=True)
+    corso_portale = models.CharField(max_length=60, blank=True)
+    esito = models.CharField(max_length=80, db_index=True)
+    gruppo = models.CharField(max_length=16, choices=GRUPPI, db_index=True)
+    nota = models.CharField(max_length=300, blank=True)
+    record_id = models.IntegerField(null=True, blank=True, help_text="Completamento da allineare (AUTO_FINE).")
+    dati = models.JSONField(default=dict, blank=True, help_text="La riga dell'export, per rifare l'import dei soli casi certi.")
+    applicata_il = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Riga confronto HR TOOLS"
+        verbose_name_plural = "Righe confronto HR TOOLS"
+        ordering = ["gruppo", "esito", "codice", "pk"]

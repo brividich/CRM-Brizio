@@ -102,7 +102,9 @@ GUIDA = {
             "blocchi": [
                 ("p", "Scheda «Accessi IT» del fornitore, visibile a chi vede il Security Center. Elenca gli account della ditta "
                       "nei nostri sistemi (Active Directory, Microsoft 365, VPN, portale, badge) presi dal Registro identità del SOC, "
-                      "con tecnico, stato, ultimo accesso e accessi VPN degli ultimi 30 giorni; il clic su una riga apre il dettaglio a lato."),
+                      "con tecnico, stato, ultimo accesso e accessi VPN degli ultimi 30 giorni; il clic su una riga apre il dettaglio a lato. "
+                      "Sotto i pulsanti, il riquadro «Accessi» del SOC (VPN e Registro accessi della ditta), lo stesso del pannello "
+                      "identità: si carica dopo la scheda e compare solo a chi ha il permesso del Security Center."),
                 ("p", "In cima, «Controllo degli accessi IT»: Tutto a posto (verde), Da guardare (giallo) o Da sistemare (rosso), "
                       "con cosa fare per ogni voce: nessun dominio, dominio di posta pubblica (gmail.com, outlook.com…), dominio "
                       "scritto anche su un'altra ditta, domini senza account, account con più titolari o da confermare, account "

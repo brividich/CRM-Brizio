@@ -54,6 +54,7 @@ body.theme-dark .fint-perche tr.fint-sel td{ background:rgba(254,243,199,.08); }
         <p class="fmd-ph-sub">Controlli di coerenza su edizioni, giornate, presenze e completamenti, con il riferimento SGI (MT CN 06, MT CN 08, MOD.040). La pagina legge soltanto: le correzioni automatiche partono solo dal pulsante.</p>
       </div>
       <div class="fmd-pagehead-actions">
+        <a class="fmd-btn-template" href="{% url 'anagrafica:formazione_hrtools_confronto' %}" title="Export HR TOOLS contro il portale: prova a secco, foto, applica, ripristina, elenco «Da sistemare»">Confronto HR TOOLS</a>
         {% include "anagrafica/partials/_formazione_guida_link.html" with ancora="integrita" %}
       </div>
     </div>
