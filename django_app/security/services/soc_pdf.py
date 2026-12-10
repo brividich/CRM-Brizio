@@ -288,7 +288,7 @@ def render_incident_pdf(incident) -> bytes:
 def render_incident_register_pdf(incidents, label) -> bytes:
     from security.services.incidents import deadlines
 
-    pdf = _Doc("Registro incidenti di sicurezza", f"Anno: {label}" if label != "completo" else "Registro completo", landscape=True)
+    pdf = _Doc("Registro incidenti di sicurezza", f"Anno: {label}" if label != "completo" else "Registro completo", landscape="auto")
     rows = []
     for incident in incidents:
         late = sum(1 for d in deadlines(incident) if d["state"] in {"late", "overdue"})

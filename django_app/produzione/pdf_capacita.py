@@ -57,14 +57,15 @@ def _grafico(r, larghezza, altezza):
 
 def genera(pn: str, dati: dict, righe: list[dict], filtri: str, utente: str) -> bytes:
     from reportlab.lib import colors
-    from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
     from reportlab.lib.units import mm
-    from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from reportlab.platypus import KeepTogether, Paragraph, Spacer, Table, TableStyle
 
     buf = BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=14 * mm, rightMargin=14 * mm, topMargin=14 * mm, bottomMargin=14 * mm,
-                            title=f"Studio di capacità {pn}")
+    from core.pdf import make_document
+
+    doc = make_document(buf, title=f"Studio di capacità {pn}", landscape="auto", left_margin=14 * mm, right_margin=14 * mm,
+                        top_margin=14 * mm, bottom_margin=14 * mm)
     st = getSampleStyleSheet()
     piccolo = ParagraphStyle("p", parent=st["Normal"], fontSize=8, textColor=colors.HexColor("#5b6476"))
     storia = [Paragraph(f"Studio di capacità · {escape(pn)}", st["Title"]),

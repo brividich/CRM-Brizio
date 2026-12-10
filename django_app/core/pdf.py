@@ -13,8 +13,12 @@ condividano la stessa veste.
 Regole comuni dei report (09/12/2026), valide per chiunque passi da
 :func:`make_document`:
 
-* **A4 verticale di default**; orizzontale solo se le colonne non ci stanno
-  (``landscape="auto"`` + ``colonne=N`` oppure :func:`serve_orizzontale`);
+* **A4 verticale di default**; orizzontale solo se le colonne non ci stanno:
+  ``landscape="auto"`` (con ``colonne=N`` decide subito, senza decide alla
+  costruzione guardando le tabelle, vedi :class:`HubDocTemplate`);
+* **tabelle mai più larghe della pagina**: le larghezze fisse che non ci stanno
+  vengono ridotte in proporzione; quelle calcolate sulla larghezza verticale si
+  allargano se il documento passa in orizzontale (:func:`adatta_larghezze`);
 * **intestazione della tabella ripetuta a ogni pagina** (anche per le tabelle
   costruite a mano con ``Table(...)``, se la prima riga ha uno sfondo suo);
 * **righe mai spezzate a metà**, tabelle corte tenute intere, titolo di sezione
@@ -456,15 +460,195 @@ def prepara_storia(storia: list) -> list:
     return finale
 
 
+def _testo_cella(valore) -> str:
+    """Testo semplice di una cella (stringa, paragrafo o elenco di paragrafi)."""
+    if valore is None:
+        return ""
+    if isinstance(valore, str):
+        return valore
+    if isinstance(valore, (list, tuple)):
+        return " ".join(_testo_cella(v) for v in valore)
+    testo = getattr(valore, "getPlainText", None)
+    if callable(testo):
+        try:
+            return testo()
+        except Exception:  # noqa: BLE001
+            return ""
+    return str(valore) if isinstance(valore, (int, float)) else ""
+
+
+def _tabelle(storia):
+    """Le tabelle del primo livello, anche dentro un ``KeepTogether``."""
+    for elemento in storia:
+        if isinstance(elemento, Table):
+            yield elemento
+        elif isinstance(elemento, KeepTogether):
+            yield from _tabelle(getattr(elemento, "_content", []) or [])
+
+
+def _e_griglia(tabella) -> bool:
+    """Tabella di impaginazione (riquadri, colonne affiancate): contiene altre tabelle."""
+    return any(isinstance(v, Table) for riga in getattr(tabella, "_cellvalues", []) for v in riga)
+
+
+def _minimi_rigidi(tabella) -> list[float]:
+    """Per colonna: la larghezza del testo semplice più lungo (le stringhe non vanno a capo)."""
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+
+    valori = getattr(tabella, "_cellvalues", None) or []
+    stili = getattr(tabella, "_cellStyles", None) or []
+    minimi = [0.0] * getattr(tabella, "_ncols", 0)
+    for i, riga in enumerate(valori):
+        for j, v in enumerate(riga[: len(minimi)]):
+            if not isinstance(v, (str, int, float)) or not str(v).strip():
+                continue
+            stile = stili[i][j] if i < len(stili) and j < len(stili[i]) else None
+            padding = (getattr(stile, "leftPadding", 5) or 0) + (getattr(stile, "rightPadding", 5) or 0)
+            font = getattr(stile, "fontname", "Helvetica") or "Helvetica"
+            corpo = getattr(stile, "fontsize", 7.5) or 7.5
+            minimi[j] = max(minimi[j], max(stringWidth(r, font, corpo) for r in str(v).splitlines() or [""]) + padding)
+    return minimi
+
+
+def _misure_tabella(tabella) -> tuple[float, float]:
+    """(larghezza comoda, larghezza minima) del contenuto di una tabella già costruita.
+
+    Le celle di solo testo non vanno a capo: contano per intero. Le celle con
+    paragrafi vanno a capo: contano la larghezza comoda e la parola più lunga.
+    """
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+
+    valori = getattr(tabella, "_cellvalues", None) or []
+    stili = getattr(tabella, "_cellStyles", None) or []
+    colonne = getattr(tabella, "_ncols", 0)
+    if not valori or not colonne:
+        return 0.0, 0.0
+    comoda_tot = minima_tot = 0.0
+    for j in range(colonne):
+        rigida, testi = 0.0, []
+        for i, riga in enumerate(valori):
+            v = riga[j] if j < len(riga) else ""
+            stile = stili[i][j] if i < len(stili) and j < len(stili[i]) else None
+            padding = (getattr(stile, "leftPadding", 5) or 0) + (getattr(stile, "rightPadding", 5) or 0)
+            if isinstance(v, (str, int, float)) and str(v).strip():
+                font = getattr(stile, "fontname", "Helvetica") or "Helvetica"
+                corpo = getattr(stile, "fontsize", 7.5) or 7.5
+                rigida = max(rigida, max(stringWidth(r, font, corpo) for r in str(v).splitlines() or [""]) + padding)
+            else:
+                testi.append(_testo_cella(v))
+        if any(t.strip() for t in testi):
+            comode, minime = _misure_colonne([testi[0] if testi else ""], [[t] for t in testi[1:]], font_size=7.5)
+            comoda_tot += max(rigida, comode[0])
+            minima_tot += max(rigida, minime[0])
+        else:
+            comoda_tot += rigida
+            minima_tot += rigida
+    return comoda_tot, minima_tot
+
+
+def tabella_serve_orizzontale(tabella, larghezza_verticale: float) -> bool:
+    """Una tabella già costruita sta in A4 verticale? Guarda il contenuto, non le larghezze dichiarate."""
+    if getattr(tabella, "_nrows", 0) < 1 or _e_griglia(tabella):
+        return False
+    comoda, minima = _misure_tabella(tabella)
+    return minima > larghezza_verticale or comoda > larghezza_verticale * 1.25
+
+
+def adatta_larghezze(storia, larghezza: float, *, larghezza_iniziale: float | None = None) -> None:
+    """Porta le tabelle dentro ``larghezza`` (la larghezza utile della pagina).
+
+    * larghezze fisse più larghe della pagina: ridotte in proporzione (le colonne
+      ``None`` tengono almeno 25 mm);
+    * tabella calcolata «a tutta larghezza» su ``larghezza_iniziale`` (il
+      documento è poi passato in orizzontale): allargata a tutta la pagina.
+
+    Le larghezze in percentuale o ``"*"`` le calcola già reportlab.
+    """
+    for tabella in _tabelle(storia):
+        argomenti = list(getattr(tabella, "_argW", None) or [])
+        if not argomenti or any(not (w is None or isinstance(w, (int, float))) for w in argomenti):
+            continue
+        fisse = sum(w for w in argomenti if w is not None)
+        libere = sum(1 for w in argomenti if w is None)
+        spazio = larghezza - libere * 25 * mm
+        if fisse <= 0 or spazio <= 0:
+            continue
+        if fisse > spazio + 1:
+            # Si stringe in proporzione, ma una colonna di testo semplice non scende
+            # sotto il suo testo: lo spazio si toglie alle colonne che vanno a capo.
+            minimi = _minimi_rigidi(tabella)
+            nuove = [None if w is None else w * spazio / fisse for w in argomenti]
+            for _ in range(4):
+                mancante = sum(max(0.0, minimi[j] - w) for j, w in enumerate(nuove) if w is not None and minimi[j] <= argomenti[j])
+                if mancante <= 0.5:
+                    break
+                ricche = sum(w - minimi[j] for j, w in enumerate(nuove) if w is not None and w > minimi[j]) or 1.0
+                nuove = [w if w is None else (minimi[j] if w < minimi[j] <= argomenti[j] else
+                                              (w - mancante * (w - minimi[j]) / ricche if w > minimi[j] else w))
+                         for j, w in enumerate(nuove)]
+            tabella._argW = tabella._colWidths = nuove
+        elif (not libere and larghezza_iniziale and larghezza > larghezza_iniziale + 1
+              and abs(fisse - larghezza_iniziale) <= 2):
+            nuove = [w * larghezza / fisse for w in argomenti]
+            tabella._argW = tabella._colWidths = nuove
+
+
+def celle_troppo_strette(storia, larghezza: float) -> list[str]:
+    """Per la prova di stampa: tabelle più larghe della pagina e testi semplici che escono dalla cella."""
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+
+    problemi = []
+    for n, tabella in enumerate(_tabelle(storia), start=1):
+        if _e_griglia(tabella):
+            continue
+        larghezze = list(getattr(tabella, "_colWidths", None) or [])
+        if larghezze and all(isinstance(w, (int, float)) for w in larghezze):
+            if sum(larghezze) > larghezza + 1:
+                problemi.append(f"tabella {n}: larga {sum(larghezze):.0f} su {larghezza:.0f}")
+            stili = getattr(tabella, "_cellStyles", None) or []
+            for i, riga in enumerate(getattr(tabella, "_cellvalues", [])):
+                for j, v in enumerate(riga):
+                    if not isinstance(v, str) or not v.strip() or j >= len(larghezze):
+                        continue
+                    if (j, i) in getattr(tabella, "_colSpanCells", ()):  # celle unite: misura non affidabile
+                        continue
+                    stile = stili[i][j] if i < len(stili) and j < len(stili[i]) else None
+                    padding = (getattr(stile, "leftPadding", 5) or 0) + (getattr(stile, "rightPadding", 5) or 0)
+                    testo = max(stringWidth(r, getattr(stile, "fontname", "Helvetica"), getattr(stile, "fontsize", 7.5))
+                                for r in v.splitlines() or [""])
+                    if testo + padding > larghezze[j] + 2:
+                        problemi.append(f"tabella {n} riga {i + 1} colonna {j + 1}: «{v[:30]}» esce dalla cella")
+    return problemi
+
+
 class HubDocTemplate(SimpleDocTemplate):
-    """``SimpleDocTemplate`` che applica :func:`prepara_storia` prima di impaginare."""
+    """``SimpleDocTemplate`` con le regole comuni dei PDF del portale.
+
+    Prima di impaginare: con ``hub_auto`` sceglie A4 verticale o orizzontale
+    guardando il contenuto delle tabelle (:func:`tabella_serve_orizzontale`),
+    porta le tabelle dentro la pagina (:func:`adatta_larghezze`) e applica
+    :func:`prepara_storia`. Dopo la costruzione ``hub_problemi`` elenca quello
+    che non sta (per la prova di stampa nei test).
+    """
+
+    hub_auto = False
 
     def build(self, flowables, *args, **kwargs):
+        storia = list(flowables)
+        self.hub_problemi = []
         try:
-            preparata = prepara_storia(flowables)
+            iniziale = self.width
+            if self.hub_auto:
+                verticale = A4[0] - self.leftMargin - self.rightMargin
+                orizzontale = any(tabella_serve_orizzontale(t, verticale) for t in _tabelle(storia))
+                self.pagesize = _landscape(A4) if orizzontale else A4
+                self._calc()
+            adatta_larghezze(storia, self.width, larghezza_iniziale=iniziale)
+            self.hub_problemi = celle_troppo_strette(storia, self.width)
+            preparata = prepara_storia(storia)
         except Exception:  # la regola grafica non deve mai impedire di produrre il PDF
             logger.warning("Impaginazione comune dei PDF non applicata", exc_info=True)
-            preparata = list(flowables)
+            preparata = storia
         return super().build(preparata, *args, **kwargs)
 
 
@@ -484,9 +668,11 @@ def make_document(
 
     **A4 verticale di default.** ``landscape=True`` forza l'orizzontale (da usare
     solo per i moduli a formato fisso); ``landscape="auto"`` lo sceglie da solo:
-    orizzontale solo se le ``colonne`` (numero o intestazioni, con le ``righe``
-    se si vuole guardare il contenuto) non stanno in verticale, vedi
-    :func:`serve_orizzontale`.
+    con le ``colonne`` (numero o intestazioni, con le ``righe`` se si vuole
+    guardare il contenuto) decide subito (:func:`serve_orizzontale`); senza,
+    il documento parte verticale e decide alla costruzione guardando le tabelle
+    (``doc.width`` vale quindi la larghezza verticale: le tabelle calcolate su
+    quella si allargano da sole se serve l'orizzontale).
 
     I margini ``top``/``bottom`` predefiniti riservano spazio all'header e al
     footer disegnati da :func:`header_footer_callback`. Possono essere
@@ -496,10 +682,11 @@ def make_document(
     Il documento ritornato applica da solo le regole comuni sulle tabelle
     (:func:`prepara_storia`).
     """
+    decidi_dopo = landscape == "auto" and not colonne
     if landscape == "auto":
-        landscape = serve_orizzontale(colonne, righe, larghezza_utile=A4[0] - left_margin - right_margin)
+        landscape = False if decidi_dopo else serve_orizzontale(colonne, righe, larghezza_utile=A4[0] - left_margin - right_margin)
     pagesize = _landscape(A4) if landscape else A4
-    return HubDocTemplate(
+    doc = HubDocTemplate(
         buffer,
         pagesize=pagesize,
         leftMargin=left_margin,
@@ -509,6 +696,8 @@ def make_document(
         title=title,
         author=getattr(settings, "INSTANCE_NAME", "NOVICROM HUB"),
     )
+    doc.hub_auto = decidi_dopo
+    return doc
 
 
 def draw_watermark(canv, *, theme: PdfTheme, page_width: float, page_height: float) -> None:

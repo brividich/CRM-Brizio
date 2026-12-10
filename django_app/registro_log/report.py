@@ -260,7 +260,7 @@ def impronta(c: dict) -> str:
 def pdf(c: dict, verifica=None) -> bytes:
     from security.services.soc_pdf import _Doc, _dt
 
-    d = _Doc("Verifica annuale degli amministratori di sistema", f"Anno {c['anno']}", landscape=True)
+    d = _Doc("Verifica annuale degli amministratori di sistema", f"Anno {c['anno']}", landscape="auto")
     d.para("Provvedimento del Garante per la protezione dei dati personali del 27/11/2008 (punto 4.4) e "
            "ISO/IEC 27001:2022 (controlli 5.18, 8.2, 8.15, 8.16). Dati dal Registro accessi di NOVICROM HUB.")
     d.space()
