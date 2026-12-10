@@ -1,0 +1,10 @@
+{% if mansioni %}
+<div class="es-tab-wrap" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
+  <thead><tr><th>Mansione</th><th>Livello</th><th>Stato</th></tr></thead>
+  <tbody>{% for m in mansioni %}<tr>
+    <td><a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello2' 'mansione' legacy_id m.id %}">{{ m.nome }}</a><small>{{ m.competenze|length }} competenz{{ m.competenze|length|pluralize:"a,e" }}</small></td>
+    <td>{% include "anagrafica/partials/_esplora_livello.html" with l=m.livello %}</td>
+    <td><span class="es-s-stato es-s-stato-{{ m.tono }}">{{ m.stato }}</span></td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<p class="sp-p-vuoto">Nessuna mansione assegnata.</p>{% endif %}

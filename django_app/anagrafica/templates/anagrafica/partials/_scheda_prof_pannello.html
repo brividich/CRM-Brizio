@@ -1,0 +1,97 @@
+{% if tipo == "persona" %}
+<div data-sp-titolo="{{ nome }}">
+  <div class="sp-p-tipo">Persona</div>
+  <h2 class="sp-p-titolo">{{ nome }}</h2>
+  <dl class="sp-p-dati">
+    <div><dt>Ruolo</dt><dd>{% for x in p.ruoli %}<a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello' 'ruolo' x.id %}">{{ x.nome }}</a>{% if not forloop.last %}, {% endif %}{% empty %}Nessuno{% endfor %}</dd></div>
+    <div><dt>Reparto</dt><dd>{% if p.reparto %}<a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello' 'reparto' p.reparto.id %}">{{ p.reparto.nome }}</a>{% else %}Nessuno{% endif %}</dd></div>
+    <div><dt>Responsabile</dt><dd>{% if p.responsabile %}<a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello' 'team' p.responsabile.id %}">{{ p.responsabile.nome }}</a>{% else %}Nessuno{% endif %}</dd></div>
+    <div><dt>Centro di costo</dt><dd>{{ centro|default:"Nessuno" }}</dd></div>
+  </dl>
+  <section class="sp-p-sez">
+    <h3>Mansioni: {{ mansioni|length }}</h3>
+    {% include "anagrafica/partials/_scheda_prof_pannello_mansioni.html" %}
+  </section>
+  <section class="sp-p-sez">
+    <h3>Sessioni formative: {{ n_sessioni }}{% if n_sessioni > sessioni|length %} (le ultime {{ sessioni|length }}){% endif %}</h3>
+    {% include "anagrafica/partials/_scheda_prof_pannello_sessioni.html" %}
+  </section>
+  <div class="sp-p-azioni">
+    {% if puo_ram or puo_rac %}<a class="rq-btn rq-btn-p" href="{% url 'anagrafica:richiesta_nuova' %}?persona={{ legacy_id }}">Nuova richiesta</a>{% endif %}
+    <a class="rq-btn" href="{% url 'anagrafica:scheda_professionale' legacy_id %}">Tutte le sessioni formative</a>
+    <a class="rq-btn" href="{% url 'anagrafica:storico_competenze_pdf' legacy_id %}" target="_blank" rel="noopener">Storico in PDF</a>
+  </div>
+</div>
+
+{% elif tipo == "mansione" %}
+<div data-sp-titolo="{{ m.nome }}">
+  <div class="sp-p-tipo">Mansione di {{ nome }}</div>
+  <h2 class="sp-p-titolo">{{ m.nome }}</h2>
+  <div class="sp-p-sotto">{% include "anagrafica/partials/_esplora_livello.html" with l=m.livello %} · <span class="es-s-stato es-s-stato-{{ m.tono }}">{{ m.stato }}</span></div>
+  <section class="sp-p-sez">
+    <h3>Competenze della mansione: {{ m.competenze|length }}</h3>
+    {% if m.competenze %}
+    <div class="es-tab-wrap" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
+      <thead><tr><th>Competenza</th><th>Livello</th><th>Livello richiesto</th></tr></thead>
+      <tbody>{% for c in m.competenze %}<tr>
+        <td><a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello2' 'competenza' legacy_id c.id %}">{{ c.nome }}</a>{% if c.manca %}<small class="mt-sotto">Manca: {{ c.manca }}</small>{% endif %}</td>
+        <td>{% include "anagrafica/partials/_esplora_livello.html" with l=c.livello %}{% if c.sotto and not c.manca %}<small class="mt-sotto">Sotto il livello richiesto</small>{% endif %}</td>
+        <td>{% include "anagrafica/partials/_esplora_livello.html" with l=c.richiesto %}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="sp-p-vuoto">La mansione non ha competenze richieste.</p>{% endif %}
+  </section>
+  <div class="sp-p-azioni">
+    {% if puo_ram %}<a class="rq-btn rq-btn-p" href="{% url 'anagrafica:richiesta_nuova' %}?tipo=aggiunta&persona={{ legacy_id }}&mansione={{ m.mansione_id }}">Chiedi un livello più alto</a>{% endif %}
+    <a class="rq-btn" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello' 'persona' legacy_id %}">Scheda di {{ nome }}</a>
+  </div>
+</div>
+
+{% elif tipo == "competenza" %}
+<div data-sp-titolo="{{ c.nome }}">
+  <div class="sp-p-tipo">Competenza di {{ nome }} · mansione {{ m.nome }}</div>
+  <h2 class="sp-p-titolo">{{ c.nome }}</h2>
+  <dl class="sp-p-dati">
+    <div><dt>Livello</dt><dd>{% include "anagrafica/partials/_esplora_livello.html" with l=c.livello %}</dd></div>
+    <div><dt>Livello richiesto</dt><dd>{% include "anagrafica/partials/_esplora_livello.html" with l=c.richiesto %}</dd></div>
+  </dl>
+  {% if c.manca %}<p class="mt-sotto">Manca: {{ c.manca }}</p>{% elif c.sotto %}<p class="mt-sotto">Sotto il livello richiesto</p>{% endif %}
+  <section class="sp-p-sez">
+    <h3>Sessioni formative su questa competenza: {{ sessioni|length }}</h3>
+    {% include "anagrafica/partials/_scheda_prof_pannello_sessioni.html" %}
+  </section>
+  <section class="sp-p-sez">
+    <h3>Storico dei livelli</h3>
+    {% if storico %}
+    <ul class="sp-p-lista">{% for s in storico %}<li><b>{{ s.livello_prima|default:"Nessuno" }} → {{ s.livello|default:"tolto" }}</b><small>{{ s.valutato_il|date:"d/m/Y" }}{% if s.valutato_da %} · {{ s.valutato_da }}{% endif %}</small></li>{% endfor %}</ul>
+    {% else %}<p class="sp-p-vuoto">Nessuna valutazione registrata.</p>{% endif %}
+  </section>
+  <div class="sp-p-azioni">
+    {% if puo_rac and c.catalogo_id %}<a class="rq-btn rq-btn-p" href="{% url 'anagrafica:richiesta_nuova' %}?tipo=competenza&persona={{ legacy_id }}&competenza={{ c.catalogo_id }}">Chiedi l'aggiornamento della competenza</a>{% endif %}
+  </div>
+</div>
+
+{% else %}
+<div data-sp-titolo="{{ titolo }}">
+  <div class="sp-p-tipo">{{ etichetta }}</div>
+  <h2 class="sp-p-titolo">{{ titolo }}</h2>
+  {% if tipo == "ruolo" and riporta %}<div class="sp-p-sotto">Riporta a: {{ riporta.nome }}</div>{% endif %}
+  {% if tipo == "team" and capo_id %}<div class="sp-p-sotto"><a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello' 'persona' capo_id %}">Apri la sua scheda</a></div>{% endif %}
+  {% if tipo == "ruolo" %}
+  <section class="sp-p-sez">
+    <h3>Mansioni del ruolo: {{ mansioni_ruolo|length }}</h3>
+    {% if mansioni_ruolo %}<ul class="sp-p-lista">{% for x in mansioni_ruolo %}<li>{{ x.nome }}</li>{% endfor %}</ul>{% else %}<p class="sp-p-vuoto">Nessuna mansione collegata al ruolo.</p>{% endif %}
+  </section>
+  {% endif %}
+  <section class="sp-p-sez">
+    <h3>{% if tipo == "team" %}Persone di cui è responsabile{% elif tipo == "ruolo" %}Persone con questo ruolo{% else %}Persone del reparto{% endif %}: {{ persone|length }}</h3>
+    <div class="es-tab-wrap" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
+      <thead><tr><th>Persona</th><th>Mansioni</th></tr></thead>
+      <tbody>{% for r in persone %}<tr>
+        <td><a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello' 'persona' r.id %}">{{ r.nome }}</a><small>{% for x in r.ruoli %}{{ x.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}</small></td>
+        <td>{% for m in r.mansioni %}<a class="sp-chip" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello2' 'mansione' r.id m.id %}">{{ m.nome }}{% if m.livello %}<b>{{ m.livello.codice }}</b>{% endif %}</a>{% empty %}—{% endfor %}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+</div>
+{% endif %}

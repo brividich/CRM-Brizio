@@ -37,3 +37,86 @@ def scheda(request, legacy_id: int):
         "filtri": [{"chiave": k, "nome": n, "n": sum(1 for x in tutte if regola(x))} for k, (n, regola) in sp.FILTRI.items()],
         "anni": sorted({x["anno"] for x in tutte if x["anno"]}, reverse=True),
     })
+
+
+# --- Variante C: tabella unica delle persone + scheda laterale navigabile --------------------------------------
+
+@login_required
+def elenco(request):
+    a = rq.attore(request)
+    righe = sp.elenco(sp.visibili(a))
+    reparti = sorted({(r["reparto"]["id"], r["reparto"]["nome"]) for r in righe if r["reparto"]}, key=lambda x: x[1].casefold())
+    capi = sorted({(r["responsabile"]["id"], r["responsabile"]["nome"]) for r in righe if r["responsabile"]},
+                  key=lambda x: x[1].casefold())
+    q = (request.GET.get("q") or "").strip()
+    reparto, capo = request.GET.get("reparto") or "", request.GET.get("responsabile") or ""
+    totale = len(righe)
+    if reparto.isdigit():
+        righe = [r for r in righe if r["reparto"] and r["reparto"]["id"] == int(reparto)]
+    if capo.isdigit():
+        righe = [r for r in righe if r["responsabile"] and r["responsabile"]["id"] == int(capo)]
+    if q:
+        ago = q.casefold()
+        righe = [r for r in righe if ago in " ".join(
+            [r["nome"], (r["reparto"] or {}).get("nome", ""), (r["responsabile"] or {}).get("nome", "")]
+            + [x["nome"] for x in r["ruoli"]] + [x["nome"] for x in r["mansioni"]]).casefold()]
+    return render(request, "anagrafica/pages/schede_professionali.html", {
+        "righe": righe, "totale": totale, "q": q, "reparto": reparto, "capo": capo, "reparti": reparti, "capi": capi})
+
+
+@login_required
+def pannello(request, tipo: str, uno: int, due: int = 0):
+    """Un pannello della scheda laterale. ``uno`` è la persona, tranne che per ruolo, reparto e team."""
+    a = rq.attore(request)
+    vede = sp.visibili(a)
+    ctx: dict = {"tipo": tipo}
+    if tipo in ("persona", "mansione", "competenza"):
+        if uno not in vede:
+            raise Http404
+        riga = _riga_persona(uno)
+        mansioni = sp.mansioni_persona(uno)
+        tipi = rq.tipi_ammessi(a, uno)
+        ctx.update({"legacy_id": uno, "nome": riga["nome"], "mansioni": mansioni,
+                    "puo_ram": "aggiunta" in tipi, "puo_rac": "competenza" in tipi})
+        if tipo == "persona":
+            riga_elenco = next(iter(sp.elenco([uno])), None)
+            sessioni = sp.sessioni_formative(uno)
+            ctx.update({"p": riga_elenco, "centro": riga["centro"], "sessioni": sessioni[:8], "n_sessioni": len(sessioni)})
+        else:
+            m = next((x for x in mansioni if x["id"] == due), None) if tipo == "mansione" else next(
+                (x for x in mansioni if any(c["id"] == due for c in x["competenze"])), None)
+            if m is None:
+                raise Http404
+            ctx["m"] = m
+            if tipo == "competenza":
+                c = next(x for x in m["competenze"] if x["id"] == due)
+                ctx.update({"c": c, "storico": sp.storico_competenza(uno, c["id"], c["catalogo_id"]),
+                            "sessioni": [x for x in sp.sessioni_formative(uno) if x.get("voce_id") == c["id"]
+                                         or (c["catalogo_id"] and x.get("catalogo_id") == c["catalogo_id"])]})
+    elif tipo in ("ruolo", "reparto", "team"):
+        righe = sp.elenco(vede)
+        if tipo == "ruolo":
+            from .models import CompetenzaSkm, RuoloOperativo
+            from .services.mansionario_struttura import TIPI_MANSIONE
+
+            ruolo = RuoloOperativo.objects.filter(pk=uno).first()
+            persone = [r for r in righe if any(x["id"] == uno for x in r["ruoli"])]
+            if ruolo is None or not persone:
+                raise Http404
+            ctx.update({"titolo": ruolo.nome, "etichetta": "Ruolo", "persone": persone, "riporta": ruolo.riporta_a,
+                        "mansioni_ruolo": list(CompetenzaSkm.objects.filter(ruoli=ruolo, tipo__in=TIPI_MANSIONE, attiva=True)
+                                               .order_by("display"))})
+        elif tipo == "reparto":
+            persone = [r for r in righe if r["reparto"] and r["reparto"]["id"] == uno]
+            if not persone:
+                raise Http404
+            ctx.update({"titolo": persone[0]["reparto"]["nome"], "etichetta": "Reparto", "persone": persone})
+        else:
+            persone = [r for r in righe if r["responsabile"] and r["responsabile"]["id"] == uno]
+            if not persone:
+                raise Http404
+            ctx.update({"titolo": persone[0]["responsabile"]["nome"], "etichetta": "Responsabile", "persone": persone,
+                        "capo_id": uno if uno in vede else None})
+    else:
+        raise Http404
+    return render(request, "anagrafica/partials/_scheda_prof_pannello.html", ctx)

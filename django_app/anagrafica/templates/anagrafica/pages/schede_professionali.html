@@ -1,0 +1,155 @@
+{% extends "core/base.html" %}
+
+{% block title %}Schede professionali | Anagrafica{% endblock %}
+
+{% block extra_head %}
+{% include "anagrafica/components/_hr_restyle.html" %}
+{% include "anagrafica/components/_rc_stili.html" %}
+{% include "anagrafica/components/_semplice_stili.html" %}
+{% include "anagrafica/components/_richieste_stili.html" %}
+<style>
+.sp-filtri { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:12px 16px; border-bottom:1px solid #f1f5f9; }
+.sp-filtri input, .sp-filtri select { height:34px; min-height:0; border:1px solid #e2e8f0; border-radius:10px; font-size:13px; padding:2px 10px; background:#fff; }
+.sp-filtri input { flex:1 1 220px; max-width:340px; }
+.sp-filtri select { width:230px; }
+.sp-filtri .ts-wrapper { width:230px; flex:none; }
+.sp-c { display:inline-block; border:0; background:none; padding:0; font:inherit; color:#0c5a8c; font-weight:600; text-decoration:none; cursor:pointer; text-align:left; }
+.sp-c:hover { text-decoration:underline; }
+.sp-nome { color:#0f172a; font-weight:700; }
+.sp-chip { display:inline-flex; align-items:center; gap:6px; margin:2px 4px 2px 0; padding:3px 9px; border:1px solid #cfe0ee; border-radius:999px; background:#f4f9fd; color:#0c2545; font-size:12.5px; font-weight:600; text-decoration:none; }
+.sp-chip:hover { background:#e8f3fb; border-color:#9cc6e6; }
+.es-s-tab .sp-chip b, .sp-chip b { display:inline-block; font-size:11px; line-height:16px; padding:0 5px; border-radius:6px; background:#0c2545; color:#fff !important; }
+.sp-chip.is-sospesa { opacity:.6; }
+.sp-velo { position:fixed; inset:0; z-index:1040; background:rgba(15,23,42,.35); }
+.sp-velo[hidden] { display:none; }
+.sp-drawer { position:fixed; top:0; right:0; bottom:0; z-index:1041; width:min(620px,100vw); display:flex; flex-direction:column; background:#fff; color:#1a202c; border-left:1px solid #d7e0ea; box-shadow:-12px 0 32px rgba(15,23,42,.18); transform:translateX(105%); transition:transform .18s ease; outline:none; }
+.sp-drawer.is-on { transform:none; }
+@media (prefers-reduced-motion:reduce) { .sp-drawer { transition:none; } }
+.sp-d-barra { display:flex; align-items:center; gap:10px; padding:10px 14px; border-bottom:1px solid #e2e8f0; background:#f8fafc; }
+.sp-d-indietro { border:1px solid #e2e8f0; background:#fff; border-radius:10px; padding:5px 11px; font-size:13px; font-weight:600; color:#0c2545; cursor:pointer; white-space:nowrap; }
+.sp-d-indietro[hidden] { display:none; }
+.sp-d-percorso { flex:1; min-width:0; font-size:12.5px; color:#64748b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sp-d-percorso button { border:0; background:none; padding:0; font:inherit; color:#0c5a8c; cursor:pointer; }
+.sp-d-percorso b { color:#0f172a; }
+.sp-d-x { border:0; background:transparent; color:#64748b; font-size:24px; line-height:1; cursor:pointer; padding:0 4px; }
+.sp-d-corpo { flex:1; overflow-y:auto; padding:16px 18px 28px; }
+.sp-p-tipo { font-size:11px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:#64748b; }
+.sp-p-titolo { margin:2px 0 4px; font-size:20px; line-height:1.25; color:#0c2545; }
+.sp-p-sotto { font-size:13px; color:#475569; }
+.sp-p-dati { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:14px 0 4px; }
+.sp-p-dati > div { padding:8px 10px; border:1px solid #e2e8f0; border-radius:10px; }
+.sp-p-dati dt { font-size:11.5px; color:#64748b; }
+.sp-p-dati dd { margin:2px 0 0; font-size:13.5px; font-weight:600; color:#0f172a; }
+.sp-p-sez { margin-top:18px; }
+.sp-p-sez h3 { margin:0 0 6px; font-size:12px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; color:#64748b; }
+.sp-p-sez .es-s-tab th, .sp-p-sez .es-s-tab td { padding:7px 8px; }
+.sp-p-sez .es-s-tab { border:1px solid #e2e8f0; border-radius:10px; overflow:hidden; }
+.sp-p-vuoto { margin:0; font-size:13px; color:#64748b; }
+.sp-p-azioni { display:flex; flex-wrap:wrap; gap:8px; margin-top:20px; padding-top:14px; border-top:1px dashed #d7e0ea; }
+.sp-p-lista { margin:0; padding:0; list-style:none; }
+.sp-p-lista li { padding:7px 0; border-bottom:1px solid #f1f5f9; font-size:13.5px; }
+.sp-p-lista small { display:block; color:#64748b; }
+body.theme-dark .sp-drawer, body.theme-dark .sp-d-barra, body.theme-dark .sp-d-indietro, body.theme-dark .sp-filtri input, body.theme-dark .sp-filtri select { background:var(--surface); color:var(--text); border-color:var(--border); }
+body.theme-dark .sp-p-titolo, body.theme-dark .sp-p-dati dd, body.theme-dark .sp-nome, body.theme-dark .sp-d-percorso b { color:var(--text); }
+body.theme-dark .sp-chip { background:var(--surface); color:var(--text); border-color:var(--border); }
+</style>
+{% endblock %}
+
+{% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
+
+{% block content %}
+<div class="hr-shell">
+  {% include "anagrafica/components/flash_messages.html" %}
+  <div class="rq-testa">
+    <h1>Schede professionali</h1>
+    <div class="rq-azioni">
+      <a class="rq-btn" href="#">Esporta PDF</a>
+      <a class="rq-btn" href="#">Esporta Excel</a>
+      {% url 'guida_modulo' 'anagrafica' as guida_url %}<a class="rq-btn" href="{{ guida_url }}#sessioni-formative">? Guida</a>
+    </div>
+  </div>
+
+  <section class="es-s-card">
+    <h2 class="es-s-h">Persone <span>{{ righe|length }}{% if righe|length != totale %} di {{ totale }}{% endif %}</span></h2>
+    <form method="get" class="sp-filtri" data-sp-filtri>
+      <input type="search" name="q" value="{{ q }}" placeholder="Cerca persona, ruolo, reparto, mansione" aria-label="Cerca">
+      <select name="reparto" aria-label="Reparto"><option value="">Tutti i reparti</option>{% for id, nome in reparti %}<option value="{{ id }}"{% if reparto == id|stringformat:"s" %} selected{% endif %}>{{ nome }}</option>{% endfor %}</select>
+      <select name="responsabile" aria-label="Responsabile"><option value="">Tutti i responsabili</option>{% for id, nome in capi %}<option value="{{ id }}"{% if capo == id|stringformat:"s" %} selected{% endif %}>{{ nome }}</option>{% endfor %}</select>
+      <button class="rq-btn" type="submit">Cerca</button>
+      {% if q or reparto or capo %}<a class="rq-btn" href="{% url 'anagrafica:schede_professionali' %}">Togli i filtri</a>{% endif %}
+    </form>
+    <div class="es-tab-wrap" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
+      <thead><tr><th>Persona</th><th>Ruolo</th><th>Reparto</th><th>Responsabile</th><th>Mansioni</th></tr></thead>
+      <tbody>{% for r in righe %}<tr>
+        <td><a class="sp-c sp-nome" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello' 'persona' r.id %}">{{ r.nome }}</a></td>
+        <td>{% for x in r.ruoli %}<a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello' 'ruolo' x.id %}">{{ x.nome }}</a>{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</td>
+        <td>{% if r.reparto %}<a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello' 'reparto' r.reparto.id %}">{{ r.reparto.nome }}</a>{% else %}—{% endif %}</td>
+        <td>{% if r.responsabile %}<a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello' 'team' r.responsabile.id %}">{{ r.responsabile.nome }}</a>{% else %}—{% endif %}</td>
+        <td>{% for m in r.mansioni %}<a class="sp-chip{% if m.sospesa %} is-sospesa{% endif %}" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello2' 'mansione' r.id m.id %}" title="{{ m.nome }}{% if m.livello %}: {{ m.livello.parola }}{% endif %}{% if m.sospesa %} (sospesa){% endif %}">{{ m.nome }}{% if m.livello %}<b>{{ m.livello.codice }}</b>{% endif %}</a>{% empty %}—{% endfor %}</td>
+      </tr>{% empty %}<tr><td colspan="5" class="es-s-vuoto">Nessuna persona con questi filtri.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+</div>
+
+<div class="sp-velo" data-sp-velo hidden></div>
+<aside class="sp-drawer" data-sp-drawer aria-label="Scheda" aria-hidden="true" tabindex="-1">
+  <div class="sp-d-barra">
+    <button type="button" class="sp-d-indietro" data-sp-indietro hidden>← Indietro</button>
+    <div class="sp-d-percorso" data-sp-percorso></div>
+    <button type="button" class="sp-d-x" data-sp-chiudi aria-label="Chiudi">×</button>
+  </div>
+  <div class="sp-d-corpo" data-sp-corpo></div>
+</aside>
+
+<script nonce="{{ csp_nonce }}">
+(function () {
+  // Scheda laterale navigabile: ogni clic su un collegamento [data-sp-apri] apre un pannello sopra il precedente.
+  var dr = document.querySelector('[data-sp-drawer]'), velo = document.querySelector('[data-sp-velo]');
+  if (!dr) return;
+  var corpo = dr.querySelector('[data-sp-corpo]'), percorso = dr.querySelector('[data-sp-percorso]');
+  var indietro = dr.querySelector('[data-sp-indietro]'), pila = [], ultimo = null;
+  function disegna() {
+    indietro.hidden = pila.length < 2;
+    percorso.textContent = '';
+    pila.forEach(function (p, i) {
+      if (i) percorso.appendChild(document.createTextNode(' › '));
+      var el = document.createElement(i === pila.length - 1 ? 'b' : 'button');
+      el.textContent = p.titolo || '…';
+      if (el.tagName === 'BUTTON') { el.type = 'button'; el.addEventListener('click', function () { pila.length = i + 1; carica(); }); }
+      percorso.appendChild(el);
+    });
+  }
+  function carica() {
+    var voce = pila[pila.length - 1];
+    corpo.innerHTML = '<p class="sp-p-vuoto">Caricamento…</p>';
+    disegna();
+    fetch(voce.url, { headers: { 'X-Requested-With': 'fetch' }, credentials: 'same-origin' })
+      .then(function (r) { if (!r.ok) throw r; return r.text(); })
+      .then(function (h) {
+        corpo.innerHTML = h; corpo.scrollTop = 0;
+        var t = corpo.querySelector('[data-sp-titolo]'); voce.titolo = t ? t.dataset.spTitolo : '';
+        disegna(); dr.focus();
+      })
+      .catch(function () { corpo.innerHTML = '<p class="sp-p-vuoto">Scheda non disponibile.</p>'; });
+  }
+  function chiudi() { dr.classList.remove('is-on'); dr.setAttribute('aria-hidden', 'true'); velo.hidden = true; pila = []; if (ultimo) ultimo.focus(); }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('[data-sp-apri]');
+    if (a) {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      if (!dr.contains(a)) { pila = []; ultimo = a; }
+      pila.push({ url: a.getAttribute('href'), titolo: '' });
+      dr.classList.add('is-on'); dr.setAttribute('aria-hidden', 'false'); velo.hidden = false;
+      carica();
+      return;
+    }
+    if (e.target.closest('[data-sp-indietro]')) { pila.pop(); carica(); return; }
+    if (e.target.closest('[data-sp-chiudi]') || e.target === velo) chiudi();
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && dr.classList.contains('is-on')) chiudi(); });
+  var f = document.querySelector('[data-sp-filtri]');
+  if (f) f.querySelectorAll('select').forEach(function (s) { s.addEventListener('change', function () { f.submit(); }); });
+})();
+</script>
+{% endblock %}

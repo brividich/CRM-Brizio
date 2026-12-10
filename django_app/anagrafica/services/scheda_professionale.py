@@ -59,6 +59,7 @@ def _da_righe(legacy_id: int) -> tuple[list[dict], set[int]]:
                     "cosa": r.competenza_nome, "evidenza": evidenza, "origine": s.codice,
                     "origine_sotto": s.richiesta.codice, "url": reverse("anagrafica:sessione", args=[s.pk]),
                     "livello": r.livello_raggiunto, "stato": stato, "scadenza": None,
+                    "voce_id": r.voce_id, "catalogo_id": r.catalogo_id,
                     "fine_prevista": r.fine_prevista if not r.fatta else None})
     return out, edizioni
 
@@ -122,3 +123,84 @@ FILTRI = {
     "in_corso": ("In corso", lambda x: x["stato"] in ("in_corso", "ritardo")),
     "ritardo": ("In ritardo", lambda x: x["stato"] == "ritardo"),
 }
+
+
+# --- Variante C: una tabella sola, una riga per persona, e i pannelli della scheda laterale ---------------------
+
+def visibili(a) -> set[int]:
+    """Le persone che l'attore può vedere: tutte per Qualità e HR, il team per il responsabile, sé stesso."""
+    from ..models import DipendenteAnagraficaAziendale
+
+    if a.gestione:
+        return set(DipendenteAnagraficaAziendale.objects.filter(data_cessazione__isnull=True)
+                   .values_list("legacy_anagrafica_id", flat=True))
+    return set(a.team) | ({a.legacy_id} if a.legacy_id else set())
+
+
+def elenco(ids) -> list[dict]:
+    """Una riga per persona: ruolo, reparto, responsabile, mansioni. Quattro letture in tutto."""
+    from django.db.models import Q
+
+    from ..models import AbilitazioneMacchina, DipendenteRuoloOperativo
+    from . import capo_team, esplora_semplice as es
+    from .reparto_canonico import build_area_canonica_map
+    from .struttura_vista import _nomi
+
+    ids = sorted(ids)
+    capi = capo_team.mappa_capi_in_cache()
+    nomi = _nomi(ids + [c for c in {capi.get(i) for i in ids} if c])
+    aree = build_area_canonica_map(ids)
+    oggi = timezone.localdate()
+    ruoli: dict[int, list] = {}
+    for r in (DipendenteRuoloOperativo.objects.filter(legacy_anagrafica_id__in=ids)
+              .filter(Q(data_fine__isnull=True) | Q(data_fine__gte=oggi)).select_related("ruolo")):
+        ruoli.setdefault(r.legacy_anagrafica_id, []).append({"id": r.ruolo_id, "nome": r.ruolo.nome})
+    mansioni: dict[int, list] = {}
+    for ab in (AbilitazioneMacchina.objects.filter(legacy_anagrafica_id__in=ids, in_lista=True, competenza__isnull=False)
+               .select_related("competenza")):
+        mansioni.setdefault(ab.legacy_anagrafica_id, []).append({
+            "id": ab.pk, "nome": ab.competenza.nome, "livello": es.livello(ab.livello),
+            "sospesa": ab.stato == AbilitazioneMacchina.STATO_SOSPESA})
+    out = []
+    for i in ids:
+        if i not in nomi:
+            continue
+        area, capo = aree.get(i), capi.get(i)
+        out.append({"id": i, "nome": nomi[i],
+                    "ruoli": sorted(ruoli.get(i, []), key=lambda x: x["nome"].casefold()),
+                    "reparto": {"id": area.pk, "nome": area.nome} if area else None,
+                    "responsabile": {"id": capo, "nome": nomi.get(capo) or f"#{capo}"} if capo else None,
+                    "mansioni": sorted(mansioni.get(i, []), key=lambda x: x["nome"].casefold())})
+    out.sort(key=lambda x: x["nome"].casefold())
+    return out
+
+
+def mansioni_persona(legacy_id: int) -> list[dict]:
+    """Le mansioni della persona con le competenze richieste: livello che ha accanto a quello che serve."""
+    from ..models import AbilitazioneMacchina
+    from . import esplora_semplice as es
+    from . import mansionario_competenze as mc
+
+    out = []
+    for r in mc.scheda_persona(legacy_id)["righe"]:
+        ab, val = r["abilitazione"], r["valutazione"]
+        if ab.stato == AbilitazioneMacchina.STATO_SOSPESA:
+            stato, tono = "Sospesa", "neutral"
+        else:
+            stato, tono = val.esito_label, es._TONI[val.esito]
+        out.append({"id": ab.pk, "mansione_id": r["mansione"].pk, "nome": r["mansione"].nome,
+                    "livello": es.livello(ab.livello), "stato": stato, "tono": tono,
+                    "competenze": [{"id": v["voce"].pk, "catalogo_id": v["voce"].catalogo_id, "nome": v["voce"].nome,
+                                    "livello": es.livello(v["livello"]), "richiesto": es.livello(v["minimo"]),
+                                    "sotto": v["sotto"], "manca": v["requisito"]} for v in val.voci]})
+    return out
+
+
+def storico_competenza(legacy_id: int, voce_id: int, catalogo_id) -> list:
+    from django.db.models import Q
+
+    from ..models import ValutazioneCompetenzaStorico
+
+    regola = Q(voce_id=voce_id) | (Q(catalogo_id=catalogo_id) if catalogo_id else Q(pk__in=[]))
+    return list(ValutazioneCompetenzaStorico.objects.filter(regola, legacy_anagrafica_id=legacy_id)
+                .order_by("-valutato_il")[:10])
