@@ -714,6 +714,7 @@ def qualifiche_scadenzario(request):
 
     return render(request, "anagrafica/pages/qualifiche_scadenzario.html", {
         "tipi_senza_regola": tipi_senza_regola() if counts.get("non_richiesta") else [],
+        "puo_regole": _helpers._is_anagrafica_admin(request),
         "filtro_centro": filtro_centro,
         "oggi": oggi,
         "voci": voci,
@@ -981,6 +982,39 @@ def tipo_qualifica_serve_a(request, tipo_id: int):
 
 
 @login_required
+def qualifiche_regole_consigliate(request):
+    """Anteprima e applicazione delle regole «Serve a» consigliate per i tipi senza regola (n.53).
+
+    GET: cosa verrebbe creato e quante persone diventano «richieste». POST: lo salva (amministratori).
+    """
+    from core.audit import log_action
+
+    from ..services import serve_a_consigliate as sac
+
+    if not _helpers._is_anagrafica_admin(request):
+        messages.error(request, "Le regole «Serve a» le applica l'amministrazione dell'anagrafica.")
+        return redirect("anagrafica:qualifiche_quadro")
+    if request.method == "POST":
+        esito = sac.applica()
+        log_action(request, "abilitazioni_regole_consigliate", "anagrafica",
+                   {"tipi": esito["tipi"], "ruoli": esito["ruoli"], "mansioni": esito["mansioni"],
+                    "da_completare": len(esito["da_completare"])})
+        testo = (f"Regole consigliate applicate a {esito['tipi']} tipi di qualifica: {esito['ruoli']} collegamenti a ruoli, "
+                 f"{esito['mansioni']} a mansioni di rischio.")
+        if esito["da_completare"]:
+            testo += " Da completare a mano: " + ", ".join(esito["da_completare"]) + "."
+        messages.success(request, testo)
+        return redirect("anagrafica:qualifiche_quadro")
+    lista = sac.anteprima()
+    return render(request, "anagrafica/pages/qualifiche_regole_consigliate.html", {
+        "proposte": lista,
+        "applicabili": [p for p in lista if p.applicabile],
+        "nuove": sum(p.nuove for p in lista),
+        "nuove_da_sistemare": sum(p.nuove_da_sistemare for p in lista),
+    })
+
+
+@login_required
 def abilitazioni_persone(request):
     """Abilitazioni per reparto: una riga per persona con quelle che ha e quelle che le servono.
 
@@ -1074,6 +1108,7 @@ def qualifiche_quadro(request):
     return render(request, "anagrafica/pages/qualifiche_quadro.html", {
         "righe": righe, "conta": conta, "reparti": reparti, "filtri": filtri, "vedi_scelte": VEDI_QUADRO,
         "oggi": _oggi(), "tipi_senza_regola": tipi_senza_regola(),
+        "puo_regole": _helpers._is_anagrafica_admin(request),
     })
 
 

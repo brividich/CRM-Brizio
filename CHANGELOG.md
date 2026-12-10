@@ -9,6 +9,15 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anagrafica › Organigramma: «Controllo organigramma» con com'era al… e registro delle modifiche (n.56)
+- `anagrafica/services/organigramma_controllo.py` (nuovo): `stato` (capi con la regola unica, reparti, aree, ruoli, responsabili, «riporta a»), `controlli` (senza capo, reparti/aree senza responsabile, cicli di ruoli e capi, responsabili cessati o in uscita, responsabili in più reparti), `fotografa` (solo se cambiato), `com_era`, `differenze`, `registro`.
+- Modello `OrganigrammaFoto` in `anagrafica/models_struttura.py` + migrazione `0296_organigramma_foto`; `0297_organigramma_controllo` (permesso copiato da «Capo di ogni persona», voce di menu accanto a «Organigramma»); `core/audit_policy.py` (solo metadati).
+- Task `anagrafica.tasks.run_organigramma_foto` + schedule `anagrafica_organigramma_foto` (ogni notte 23:45) in `automazioni/schedules.py`, `docs/AUTOMAZIONI.md` rigenerato.
+- `anagrafica/views_organigramma_controllo.py`, `urls.py` (`organigramma/controllo/`), template `pages/organigramma_controllo.html`; test `tests_organigramma_controllo.py`; guide (Centro guide `organigramma-controllo`, `guida_persone_account.html`), `hub_tools/schema_db.py`. Niente PDF.
+
+### Competenze › Qualifiche: «Applica le regole consigliate» con anteprima (n.53)
+- `anagrafica/services/serve_a_consigliate.py` (nuovo): proposte «Serve a» per i tipi senza regola riconosciuti dal nome (ASR a tutti i ruoli aziendali; BLS-D, primo soccorso, antincendio ai ruoli degli addetti; preposti, RLS, ASPP ai ruoli omonimi; carrelli alle mansioni di rischio), anteprima con le persone che diventano «richieste» (calcolata in una transazione annullata), `applica` idempotente; senza ruolo o mansione = «Da completare a mano».
+- `views/qualifiche.py` (`qualifiche_regole_consigliate`, solo amministratori, audit `abilitazioni_regole_consigliate`), `urls.py` (`qualifiche/regole-consigliate/`), migrazione `0295_qualifiche_regole_consigliate` (solo permesso della rotta), template `pages/qualifiche_regole_consigliate.html`, pulsante in `components/_tipi_senza_regola.html`; test `tests_serve_a_consigliate.py`; guide.
 ### BRIZWARE tolto dai PDF
 - `core/pdf.py`: il piè di pagina dei PDF torna com'era (niente logo né scritta BRIZWARE, su indicazione dell'utente); tolto `core/static/core/img/brizware/brizware-orizzontale-nero-512px.png`. Login, «Informazioni» e piè di pagina del portale restano.
 - `core/templatetags/brizware.py`, `core/tests_brizware.py` (test: nessun BRIZWARE nel piè dei PDF), `docs/moduli/core.md`, Centro guide `core/guide_moduli/contenuti/amministrazione.py`.
