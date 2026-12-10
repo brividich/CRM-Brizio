@@ -3,11 +3,10 @@
 {% block title %}Qualifiche e abilitazioni | Anagrafica HR{% endblock %}
 
 {% block extra_head %}
+{% load static %}
 {% include "anagrafica/components/_hr_restyle.html" %}
+<link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">
 <style>
-.qq-filtri{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:6px 0 10px;}
-.qq-filtri label{display:flex;flex-direction:column;gap:2px;font-size:11.5px;font-weight:600;color:var(--text-light);}
-.qq-filtri select,.qq-filtri input{padding:5px 8px;border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text);font-size:12.5px;min-width:170px;}
 .qq-tab td{vertical-align:top;}
 .qq-tab th:nth-child(1){width:19%;}
 .qq-persona a{font-weight:700;color:var(--text);text-decoration:none;}
@@ -53,7 +52,7 @@
 </nav>
 {% endwith %}
 
-<form method="get" class="qq-filtri">
+<form method="get" class="hub-filtri">
   {% if filtri.vedi %}<input type="hidden" name="vedi" value="{{ filtri.vedi }}">{% endif %}
   <label>Reparto
     <select name="reparto" onchange="this.form.submit()">

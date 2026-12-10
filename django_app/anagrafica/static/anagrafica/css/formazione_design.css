@@ -488,6 +488,10 @@ body.theme-dark .fmd .fmd-alert{
   font-size:12.5px; font-weight:600; color:var(--text, #2d3a55);
 }
 .fmd-export-menu a:hover{ background:var(--surface-alt, #f1f5f9); }
+/* Nella testata bassa (hub-testata, core/css/hub-regole.css) «Esporta» ha l'altezza dei pulsanti hub-btn (30 px),
+   allineato a «? Guida»; senza questo foglio l'icona SVG non ha misura e diventa enorme. */
+.hub-testata__azioni .fmd-btn{ min-height:30px; padding:0 11px; gap:6px; font-size:12.5px; font-weight:600; line-height:1; }
+.hub-testata__azioni .fmd-btn .fmd-ico{ font-size:14px; }
 
 /* ── Espansione in riga: corso → edizioni → giornate ──────────────────────────
    La riga di dettaglio è un <tr class="fm-detail-row">: resta fuori da filtro e

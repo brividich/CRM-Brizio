@@ -9,7 +9,7 @@
 .ts-form-riga{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:6px 0;}
 .ts-form-riga label,.hub-finestra label{display:flex;flex-direction:column;gap:2px;font-size:11.5px;font-weight:600;color:var(--text-light);}
 .ts-form-riga select,.ts-form-riga input,.hub-finestra select,.hub-finestra input,.hub-finestra textarea,.ts-tab select{padding:5px 8px;border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text);font-size:12.5px;}
-.ts-tab select{max-width:340px;}
+.ts-tab select,.ts-tab .ts-wrapper{min-width:14rem;max-width:340px;}
 .ts-spento{color:var(--text-light);}
 .ts-livello td{font-weight:800;color:var(--text-mid);background:var(--surface-alt,#f8fafc);}
 </style>
@@ -85,7 +85,7 @@
 {% else %}<p class="ts-spento">Niente da sistemare.</p>{% endif %}
 
 <h2 class="ts-sez" id="elenco">Elenco dei titoli</h2>
-<form method="post" class="ts-form-riga">
+<form method="post" class="hub-filtri">
   {% csrf_token %}<input type="hidden" name="azione" value="nuova">
   <label>Livello<select name="livello" required><option value="">— scegli —</option>{% for c, et in livelli %}<option value="{{ c }}">{{ et }}</option>{% endfor %}</select></label>
   <label>Indirizzo<input name="indirizzo" maxlength="150" placeholder="Es. Perito chimico (vuoto = non indicato)"></label>

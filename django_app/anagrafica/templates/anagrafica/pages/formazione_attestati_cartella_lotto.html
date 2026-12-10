@@ -120,7 +120,7 @@
       <div class="ac-label">Nomine · {{ nomine_riep.file }} file</div>
       <p class="ac-hint">Dai file «Nomina» il portale propone persona, incarico (ruolo dell'organigramma della sicurezza) e data. «Pronta» solo con dati certi: persona dal nome del file o dal codice fiscale, un solo incarico dalla cartella, data nel nome del file; il resto è «Da controllare» finché non confermi. Questa tabella è la prova a secco: niente è registrato finché non premi «Registra».</p>
       {% if nomine_riep.da_leggere %}
-        {% if puo_modificare %}<form method="post" class="hub-azioni-sotto">{% csrf_token %}<button class="fmd-btn" name="azione" value="leggi_nomine" type="submit">Leggi {{ nomine_riep.da_leggere }} file «Nomina»</button></form>{% else %}<p class="fmd-muted">{{ nomine_riep.da_leggere }} file da leggere.</p>{% endif %}
+        {% if puo_modificare %}<form method="post" class="hub-filtri">{% csrf_token %}<button class="fmd-btn fmd-btn-primary" name="azione" value="leggi_nomine" type="submit">Leggi {{ nomine_riep.da_leggere }} file «Nomina»</button></form>{% else %}<p class="fmd-muted">{{ nomine_riep.da_leggere }} file da leggere.</p>{% endif %}
       {% endif %}
       {% if nomine %}
       <div class="ac-chips" style="margin:6px 0;">
@@ -154,9 +154,9 @@
         </table>
       </div>
       {% if puo_modificare %}
-      <div class="hub-azioni-sotto">
+      <div class="hub-filtri">
         {% if nomine_riep.pronte %}<form method="post" style="display:inline">{% csrf_token %}<button class="fmd-btn fmd-btn-primary" name="azione" value="registra_nomine" type="submit" data-hub-confirm="Registrare {{ nomine_riep.pronte }} incarichi dalle nomine pronte? Si annullano con «Annulla le nomine registrate».">Registra {{ nomine_riep.pronte }} nomine pronte</button></form>{% endif %}
-        {% if nomine_riep.registrate %}<form method="post" style="display:inline">{% csrf_token %}<button class="fmd-btn" name="azione" value="annulla_nomine" type="submit" data-hub-confirm="Togliere i {{ nomine_riep.registrate }} incarichi registrati da questa lettura?">Annulla le nomine registrate ({{ nomine_riep.registrate }})</button></form>{% endif %}
+        {% if nomine_riep.registrate %}<form method="post" style="display:inline">{% csrf_token %}<button class="fmd-btn fmd-btn-ghost" name="azione" value="annulla_nomine" type="submit" data-hub-confirm="Togliere i {{ nomine_riep.registrate }} incarichi registrati da questa lettura?">Annulla le nomine registrate ({{ nomine_riep.registrate }})</button></form>{% endif %}
       </div>
       {% endif %}
       {% endif %}

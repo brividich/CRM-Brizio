@@ -3,13 +3,12 @@
 {% block title %}Controllo organigramma | Anagrafica HR{% endblock %}
 
 {% block extra_head %}
+{% load static %}
 {% include "anagrafica/components/_hr_restyle.html" %}
+<link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">
 <style>
 .oc-sez{margin:18px 0 6px;font-size:15px;font-weight:700;}
 .oc-vuoto{color:var(--text-light);font-size:12.5px;}
-.oc-filtri{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:6px 0 10px;}
-.oc-filtri label{display:flex;flex-direction:column;gap:2px;font-size:11.5px;font-weight:600;color:var(--text-light);}
-.oc-filtri select,.oc-filtri input{padding:5px 8px;border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text);font-size:12.5px;}
 .oc-mesi a{margin-right:8px;font-size:12.5px;}
 .oc-cambiato{color:var(--warning);font-size:11.5px;}
 </style>
@@ -28,18 +27,18 @@
   </div>
   <div class="hub-testata__azioni">
     <a class="hub-btn hub-btn--piatto" href="{% url 'guida_modulo' 'anagrafica' %}#organigramma-controllo" title="Come funziona questa pagina">? Guida</a>
-    <a class="fmd-btn-template" href="{% url 'anagrafica:coerenza_capi' %}">Capo di ogni persona</a>
-    <a class="fmd-btn-template" href="{% url 'anagrafica:organigramma' %}">Organigramma</a>
+    <a class="hub-btn" href="{% url 'anagrafica:coerenza_capi' %}">Capo di ogni persona</a>
+    <a class="hub-btn" href="{% url 'anagrafica:organigramma' %}">Organigramma</a>
   </div>
 </header>
 
-<div class="hub-kpi-riga">
-  <a class="hub-kpi" href="#senza-capo"><span class="hub-kpi__valore">{{ senza_capo|length }}</span><span class="hub-kpi__etichetta">persone senza capo</span></a>
-  <a class="hub-kpi" href="#senza-responsabile"><span class="hub-kpi__valore">{{ n_senza_resp }}</span><span class="hub-kpi__etichetta">reparti e aree senza responsabile</span></a>
-  <a class="hub-kpi" href="#cicli"><span class="hub-kpi__valore">{{ n_cicli }}</span><span class="hub-kpi__etichetta">cicli nel «riporta a»</span></a>
-  <a class="hub-kpi" href="#responsabili-fuori"><span class="hub-kpi__valore">{{ responsabili_fuori|length }}</span><span class="hub-kpi__etichetta">responsabili cessati o in uscita</span></a>
-  <a class="hub-kpi" href="#piu-reparti" title="Segnalazione, non un errore"><span class="hub-kpi__valore">{{ piu_reparti|length }}</span><span class="hub-kpi__etichetta">da confermare: responsabili in più reparti</span></a>
-</div>
+<nav class="hub-kpi-riga">
+  <a class="hub-kpi hub-kpi--pericolo{% if not senza_capo %} is-zero{% endif %}" href="#senza-capo"><span class="hub-kpi__n">{{ senza_capo|length }}</span><span class="hub-kpi__l">Senza capo<small>persone in forza</small></span></a>
+  <a class="hub-kpi hub-kpi--pericolo{% if not n_senza_resp %} is-zero{% endif %}" href="#senza-responsabile" title="Reparti e aree senza responsabile"><span class="hub-kpi__n">{{ n_senza_resp }}</span><span class="hub-kpi__l">Senza responsabile<small>reparti e aree</small></span></a>
+  <a class="hub-kpi hub-kpi--pericolo{% if not n_cicli %} is-zero{% endif %}" href="#cicli"><span class="hub-kpi__n">{{ n_cicli }}</span><span class="hub-kpi__l">Cicli<small>nel «riporta a»</small></span></a>
+  <a class="hub-kpi hub-kpi--avviso{% if not responsabili_fuori %} is-zero{% endif %}" href="#responsabili-fuori" title="Responsabili cessati o in uscita"><span class="hub-kpi__n">{{ responsabili_fuori|length }}</span><span class="hub-kpi__l">Responsabili fuori<small>cessati o in uscita</small></span></a>
+  <a class="hub-kpi hub-kpi--info{% if not piu_reparti %} is-zero{% endif %}" href="#piu-reparti" title="Responsabili in più reparti: segnalazione, non un errore"><span class="hub-kpi__n">{{ piu_reparti|length }}</span><span class="hub-kpi__l">Da confermare<small>responsabili in più reparti</small></span></a>
+</nav>
 
 <details class="hub-nota"><summary>Da dove vengono i controlli</summary>
   <p>Il capo è quello della regola unica (eccezione sulla persona, responsabile dell'area, capo del reparto, ruolo a cui si riporta), come in «Capo di ogni persona». I responsabili di reparti e aree sono il caporeparto o il responsabile scelto, chi ha la mansione di responsabilità (se la regola è accesa) e i responsabili aggiuntivi. Contano solo i reparti e le aree con almeno una persona in forza. «In uscita» = pratica di uscita aperta o data di cessazione futura. «Da confermare: responsabili in più reparti» = responsabile di reparti o aree che stanno in reparti diversi: è una segnalazione, non un errore.</p>
@@ -90,18 +89,18 @@
 {% else %}<p class="oc-vuoto">Nessuno guida reparti diversi.</p>{% endif %}
 
 <h2 class="oc-sez" id="com-era">Com'era al…</h2>
-<form method="get" class="oc-filtri" action="#com-era">
+<form method="get" class="hub-filtri" action="#com-era">
   <label>Giorno <input type="date" name="al" value="{% if al %}{{ al|date:'Y-m-d' }}{% endif %}" max="{{ oggi|date:'Y-m-d' }}"></label>
   {% if foto %}<label>Reparto <select name="reparto"><option value="">Tutti</option>{% for r in reparti_foto %}<option value="{{ r.id }}"{% if r.id == reparto_filtro %} selected{% endif %}>{{ r.nome }}</option>{% endfor %}</select></label>{% endif %}
-  <button class="fmd-btn" type="submit">Mostra</button>
+  <button class="hub-btn" type="submit">Mostra</button>
 </form>
 {% if mesi %}<p class="oc-mesi">Fine mese: {% for m in mesi %}<a href="?al={{ m|date:'Y-m-d' }}#com-era">{{ m|date:"F Y" }}</a>{% endfor %}</p>{% endif %}
 {% if al and not foto %}
   <p class="oc-vuoto">Nessuna foto fino al {{ al|date:"d/m/Y" }}: le foto si salvano dalla prima notte dopo l'aggiornamento.</p>
 {% elif foto %}
   <p class="oc-vuoto">Foto del {{ foto.giorno|date:"d/m/Y" }} (l'ultima fino al {{ al|date:"d/m/Y" }}). «Cambiato» = diverso da oggi.</p>
-  <table class="hub-tabella-densa"><thead><tr><th>Reparto</th><th>Responsabili</th><th class="fmd-r">Persone</th></tr></thead><tbody>
-    {% for r in reparti_foto %}<tr><td>{{ r.nome }}</td><td>{{ r.resp }}</td><td class="fmd-r">{{ r.n }}</td></tr>{% endfor %}
+  <table class="hub-tabella-densa"><thead><tr><th>Reparto</th><th>Responsabili</th><th class="hub-num">Persone</th></tr></thead><tbody>
+    {% for r in reparti_foto %}<tr><td>{{ r.nome }}</td><td>{{ r.resp }}</td><td class="hub-num">{{ r.n }}</td></tr>{% endfor %}
   </tbody></table>
   <table class="hub-tabella-densa" style="margin-top:10px;"><thead><tr><th>Persona</th><th>Reparto</th><th>Area</th><th>Capo</th><th>Ruoli</th><th>Cambiato</th></tr></thead><tbody>
     {% for p in com_era %}<tr><td>{{ p.nome }}</td><td>{{ p.reparto }}</td><td>{{ p.area }}</td><td>{{ p.capo }}</td><td>{{ p.ruoli }}</td><td class="oc-cambiato">{{ p.cambiato }}</td></tr>{% endfor %}
