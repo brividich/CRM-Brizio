@@ -230,6 +230,17 @@ class ScartiEBudgetTests(_Base):
         self.assertEqual(SecurityAlertProposta.objects.filter(alert=alert, stato=SecurityAlertProposta.NON_VALIDA).count(), 1)
         self.assertIsNotNone(ai_proposte.proposta_aperta(alert))
 
+    def test_contesto_invariato_non_ricostruisce_la_scheda_dell_alert(self):
+        """Ogni 15 minuti: con prove e decisioni uguali niente precedenti, eventi scartati e fatti collegati."""
+        from unittest import mock
+
+        self.alert()
+        self.giro()
+        with mock.patch("security.services.ai_explain.alert_context", side_effect=AssertionError("scheda ricostruita")):
+            out, ask = self.giro()
+        ask.assert_not_called()
+        self.assertEqual(out["esaminati"], 0)
+
     def test_errore_di_collegamento_non_salvato(self):
         self.alert()
         errore = {"ok": False, "data": None, "error": "Ollama non raggiungibile: rete giù", "model": "m", "ms": 1}

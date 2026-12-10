@@ -442,6 +442,46 @@ def _indice_bindings(bindings: list) -> tuple[dict, list]:
     return indice
 
 
+_BINDINGS_PROCESSO: dict = {"impronta": None, "letti_il": 0.0, "lista": None}
+
+
+def _impronta_bindings() -> tuple:
+    """Impronta di binding attivi e catalogo permessi: due conteggi/massimi, una riga ciascuno."""
+    from django.db.models import Count, Max, Sum
+
+    b = RoutePermissionBinding.objects.filter(is_active=True).aggregate(
+        n=Count("id"), i=Max("id"), m=Max("updated_at"), s=Sum("priority"))
+    p = PermissionDefinition.objects.aggregate(n=Count("id"), m=Max("updated_at"))
+    return (b["n"], b["i"], str(b["m"]), b["s"], p["n"], str(p["m"]))
+
+
+def _bindings_attivi() -> list:
+    """Binding attivi (con ``permission``) riusati dal processo finché l'impronta non cambia.
+
+    In produzione la lista intera (~1.500 righe con il permesso) si rileggeva a ogni pagina GET:
+    16.669 volte in 7 giorni, 144 ms di media (misura del 10/12/2026). Ora si legge solo l'impronta;
+    la lista si rilegge se cambia (binding o permessi aggiunti, tolti, salvati) e comunque dopo
+    ``ACL_BINDINGS_CACHE_SECONDS`` (copre gli ``update()`` in blocco che non toccano ``updated_at``).
+    """
+    import time
+
+    ttl = int(getattr(settings, "ACL_BINDINGS_CACHE_SECONDS", 60) or 0)
+
+    def leggi():
+        return list(RoutePermissionBinding.objects.filter(is_active=True).select_related("permission"))
+
+    if ttl <= 0:
+        return leggi()
+    impronta = _impronta_bindings()
+    nota = _BINDINGS_PROCESSO
+    adesso = time.monotonic()
+    if nota["lista"] is not None and nota["impronta"] == impronta and adesso - nota["letti_il"] < ttl:
+        return nota["lista"]
+    lista = leggi()
+    _BINDINGS_PROCESSO.update({"impronta": impronta, "letti_il": adesso, "lista": lista})
+    return lista
+
+
 def _find_canonical_binding(
     *,
     route_name: str,
@@ -462,9 +502,7 @@ def _find_canonical_binding(
 
         memo = memo_attiva()
         if memo is not None:
-            bindings = memo_carica(memo, "bindings", lambda: list(
-                RoutePermissionBinding.objects.filter(is_active=True).select_related("permission")
-            ))
+            bindings = memo_carica(memo, "bindings", _bindings_attivi)
     if bindings is None:
         by_route = None
 
