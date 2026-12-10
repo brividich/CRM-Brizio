@@ -23,6 +23,7 @@ from django.db import IntegrityError, transaction
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import timezone
 
 logger = logging.getLogger(__name__)
 
@@ -123,6 +124,9 @@ def _registra(request, v):
     data_completamento = _data(request.POST.get("data_completamento"))
     if corso is None or legacy_id <= 0 or data_completamento is None:
         messages.error(request, "Indica dipendente, corso e data di completamento.")
+        return redirect(torna)
+    if data_completamento > timezone.localdate():
+        messages.error(request, "La data di completamento è nel futuro: un corso si completa al più oggi.")
         return redirect(torna)
     if legacy_id not in {d["id"] for d in _dipendenti_attivi()}:
         messages.error(request, "Il dipendente scelto non è tra quelli in forza.")

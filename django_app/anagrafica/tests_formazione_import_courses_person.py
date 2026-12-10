@@ -458,11 +458,14 @@ class ImportFotografiaAllaDataDiEstrazioneTests(TestCase):
         fine = self.oggi + timedelta(days=30)
         self._run([self._riga(inizio, fine, self.oggi, "Si", "No")])  # crea edizione e iscrizione
         isc = self._iscrizione()
+        # Un completamento futuro non si salva più: lo si simula come dato di un import vecchio.
         rec = TrainingEmployeeRecord.objects.create(
             corso=isc.sessione.corso, sessione=isc.sessione, enrollment=isc,
-            legacy_anagrafica_id=LEGACY_ID_ROSSI, data_completamento=fine,
+            legacy_anagrafica_id=LEGACY_ID_ROSSI, data_completamento=self.oggi,
             numero_protocollo=protocollo,
         )
+        TrainingEmployeeRecord.objects.filter(pk=rec.pk).update(data_completamento=fine)
+        rec.refresh_from_db()
         return inizio, fine, rec
 
     def test_completamento_futuro_di_un_import_precedente_si_corregge(self):

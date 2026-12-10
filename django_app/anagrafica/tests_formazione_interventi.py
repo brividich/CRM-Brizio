@@ -151,10 +151,15 @@ class UnCorsoUnCompletamentoTests(_Base):
 
 class CompletamentiFuturiTests(_Base):
     def _futuro(self, sessione=None, giorni=40):
-        return TrainingEmployeeRecord.objects.create(
+        # Un record futuro non si salva più: lo si simula come dato storico arrivato da un import.
+        r = TrainingEmployeeRecord.objects.create(
             corso=self.corso, sessione=sessione, legacy_anagrafica_id=PID,
-            data_completamento=timezone.localdate() + timedelta(days=giorni), validity_months_snapshot=12,
+            data_completamento=timezone.localdate(), validity_months_snapshot=12,
             course_code_snapshot="AGG-1")
+        TrainingEmployeeRecord.objects.filter(pk=r.pk).update(
+            data_completamento=timezone.localdate() + timedelta(days=giorni))
+        r.refresh_from_db()
+        return r
 
     def test_porta_alla_data_reale(self):
         r = self._futuro(sessione=self.s)

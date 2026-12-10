@@ -313,7 +313,7 @@ def _futuri_azione(request):
     if fatti:
         messages.success(request, (f"{fatti} completament{'o' if fatti == 1 else 'i'} "
                                    + ("riportat" if azione == "futuri_data" else "annullat")
-                                   + ("o" if fatti == 1 else "i") + (" alla fine dell'edizione." if azione == "futuri_data" else ".")))
+                                   + ("o" if fatti == 1 else "i") + (" alla data reale (ultima presenza)." if azione == "futuri_data" else ".")))
     if saltati:
         messages.warning(request, "Non toccati (data reale sconosciuta o edizione approvata): " + "; ".join(saltati[:8]))
     return redirect(reverse("anagrafica:formazione_integrita") + "#futuri")

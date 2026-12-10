@@ -41,7 +41,8 @@ def dopo_completamento(record, user=None, *, storico: bool = False) -> None:
         logger.exception("Ricalcolo scadenze fallito per dip=%s corso=%s", legacy_id, corso.pk)
 
     try:
-        if corso.qualifica_id and record.idoneo:
+        if corso.qualifica_id and record.idoneo and not _qualifica_piu_recente(legacy_id, corso.qualifica_id,
+                                                                              record.data_completamento):
             from ..views._helpers import _upsert_dipendente_qualifica
             with transaction.atomic():
                 qual, _ = _upsert_dipendente_qualifica(legacy_id, corso.qualifica, record.data_completamento,
@@ -90,6 +91,18 @@ def dopo_completamento(record, user=None, *, storico: bool = False) -> None:
             logger.exception("Archiviazione automatica attestato fallita per record %s", record.pk)
 
     transaction.on_commit(_archivia)
+
+
+def _qualifica_piu_recente(legacy_id, tipo_id, data) -> bool:
+    """La persona ha già la qualifica conseguita dopo questa data: un completamento più vecchio
+    (import storico, attestato dalla cartella) non la riporta indietro."""
+    from ..models import DipendenteQualifica
+
+    data = _data_di(data)
+    if data is None:
+        return False
+    return DipendenteQualifica.objects.filter(legacy_anagrafica_id=legacy_id, tipo_id=tipo_id,
+                                              data_conseguimento__gt=data).exists()
 
 
 def record_valido(record, *, oggi=None) -> bool:
@@ -322,6 +335,54 @@ def _data_di(valore):
         from django.utils import timezone
         return timezone.localtime(valore).date() if timezone.is_aware(valore) else valore.date()
     return valore
+
+
+#: Oltre questi giorni fra inizio e fine un'edizione è «lunga» (es. la formazione NC annuale
+#: 01/01-31/12): la sua fine non dice quando la persona ha fatto il corso.
+GIORNI_EDIZIONE_BREVE = 31
+
+
+def edizione_lunga(sessione) -> bool:
+    if sessione is None or not sessione.data_inizio or not sessione.data_fine:
+        return False
+    return (sessione.data_fine - sessione.data_inizio).days > GIORNI_EDIZIONE_BREVE
+
+
+def ultima_presenza(sessione_id, legacy_id, *, oggi=None):
+    """Giorno dell'ultima lezione dell'edizione a cui la persona era presente (anche in parte),
+    mai dopo oggi. None se nel registro non c'è nessuna presenza."""
+    from django.utils import timezone
+
+    from ..models_formazione import TrainingLessonAttendance
+
+    if not sessione_id or not legacy_id:
+        return None
+    oggi = oggi or timezone.localdate()
+    return (TrainingLessonAttendance.objects
+            .filter(lezione__sessione_id=sessione_id, legacy_anagrafica_id=legacy_id,
+                    stato_presenza__in=("PRESENTE", "PARZIALE"), lezione__data__lte=oggi)
+            .order_by("-lezione__data").values_list("lezione__data", flat=True).first())
+
+
+def data_reale_edizione(sessione, legacy_id, *, oggi=None):
+    """Data reale di un completamento in un'edizione (analisi 10/12/2026: 198 completamenti al
+    31/12 delle edizioni annuali, 23 nel futuro).
+
+    - L'ultima presenza registrata, se c'è.
+    - Senza presenze, la fine dell'edizione solo se è già passata e l'edizione è breve.
+    - Altrimenti None: la data non si conosce e va decisa a mano.
+    """
+    from django.utils import timezone
+
+    if sessione is None:
+        return None
+    oggi = oggi or timezone.localdate()
+    up = ultima_presenza(sessione.pk, legacy_id, oggi=oggi)
+    if up is not None:
+        return up
+    if sessione.data_fine and sessione.data_fine <= oggi and not edizione_lunga(sessione):
+        return sessione.data_fine
+    return None
 
 
 def stati_persona_corso(corso, legacy_ids, *, iscrizioni=None, oggi=None) -> dict:

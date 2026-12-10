@@ -9,6 +9,17 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione: date dei completamenti reali (mai nel futuro, ultima presenza, qualifica che non torna indietro)
+
+Dall'analisi dei dati di produzione del 10/12/2026: 23 completamenti nel futuro, 198 al 31/12 delle edizioni annuali, 27 fuori dall'edizione, 1.423 doppi su corsi gemelli. Solo codice: i dati si correggono dopo, con un pulsante e la foto prima.
+- Mai un completamento nel futuro: `TrainingEmployeeRecord._blocca_data_futura` (`django_app/anagrafica/models_formazione.py`) rifiuta il salvataggio di una data futura nuova o cambiata; un record storico futuro si risalva se la data resta quella. Controllo anche in «Leggi un attestato» (`views_lettura_attestati.py`) e nella formazione pregressa del preinserimento (`services/onboarding.py`).
+- Data reale di un'edizione: nuove `ultima_presenza`, `edizione_lunga`, `data_reale_edizione` (`services/formazione_completamento.py`, `GIORNI_EDIZIONE_BREVE` = 31). Le usano «Chiudi l'edizione» (`services/formazione_aula.py`), la registrazione del completamento da iscrizione con data futura (`views/formazione.py` `_crea_employee_record`), «Porta alla data reale» e la data proposta in Integrità dati (`services/formazione_integrita.py`, testo in `formazione_integrita.html` e nel messaggio di `views_formazione_integrita.py`). Un'edizione lunga senza presenze resta «sconosciuta», da decidere a mano.
+- Import dal gestionale / HR TOOLS (`services/formazione_import.py`): fine prima dell'inizio → il completamento prende la data dell'edizione corretta (prima restava il giorno prima); edizione lunga superata → ultima presenza registrata nel portale (nuovo conteggio `completamenti_ultima_presenza`). L'idoneità resta quella di HR TOOLS dove il corso non ha una regola di soglia (scelta dell'utente).
+- Qualifica: `dopo_completamento` non la aggiorna se la persona ne ha già una conseguita dopo (`_qualifica_piu_recente`).
+- Confronto HR TOOLS (`services/hrtools_confronto.py`): nuovo esito «completamento già nel corso gemello» (coppie di «Corsi doppi», `_gemelli`), da sistemare a mano invece di creare un secondo completamento.
+- Guide: Centro guide `core/guide_moduli/contenuti/anagrafica.py`, guida in-app `formazione_guida.html`, scheda `docs/moduli/anagrafica.md`.
+- Test: nuovo `anagrafica/tests_formazione_date_reali.py`; adattati `tests_formazione_interventi.py`, `tests_remediation_r4.py`, `tests_scadenze_hr.py`, `tests_formazione_import_courses_person.py` (il record futuro si simula come dato storico).
+
 ### Formazione del giorno: «Abbina» del link pubblico non dava più errore
 
 - Il pulsante «Abbina» e il nome del corso delle righe dal link pubblico aprivano `/anagrafica/formazione/elearning/<id>/link-aperto`, rotta solo POST (attiva/spegni il link): in GET rispondeva 405. Ora portano alla gestione del corso, scheda «Link aperto» (`?scheda=link`), dove si abbinano le risposte (`django_app/anagrafica/services/formazione_giorno.py`). Test `anagrafica/tests_formazione_giorno.py`.
