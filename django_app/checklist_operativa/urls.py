@@ -27,6 +27,8 @@ urlpatterns = [
     path("configurazione/eventi/<int:pk>/avvisi/", views.configurazione_evento_avvisi, name="evento_avvisi"),
     path("configurazione/eventi/<int:pk>/invita/", views.configurazione_evento_invita, name="evento_invita"),
     path("configurazione/eventi/<int:evento_pk>/voce/<int:pk>/per-conto/", views.configurazione_voce_conferma_per_conto, name="voce_per_conto"),
+    path("configurazione/eventi/<int:evento_pk>/voce/<int:pk>/da-fare-il/", views.configurazione_voce_da_fare, name="voce_da_fare"),
+    path("configurazione/allarme/", views.configurazione_avvisi_scadenze, name="avvisi_scadenze"),
     path("configurazione/eventi/<int:evento_pk>/voce/nuova/", views.configurazione_voce_edit, name="voce_nuova"),
     path("configurazione/eventi/<int:evento_pk>/voce/<int:pk>/modifica/", views.configurazione_voce_edit, name="voce_modifica"),
 

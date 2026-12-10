@@ -25,8 +25,11 @@ from .forms import (
     ChiusuraPropostaDecisioneForm,
     ChiusuraPropostaForm,
     ChiusuraVoceForm,
+    ChecklistImpostazioniForm,
+    VoceDaFareForm,
 )
-from .models import ChecklistTaskTemplate, ChiusuraEvento, ChiusuraProposta, ChiusuraVoce
+from .models import ChecklistImpostazioni, ChecklistTaskTemplate, ChiusuraEvento, ChiusuraProposta, ChiusuraVoce
+from .scadenze import annota
 from .services import (
     ChecklistStatoError,
     annulla_conferma_voce,
@@ -126,7 +129,7 @@ def _mie_voci(evento, dipendente) -> list:
     )
     for voce in voci:
         voce.come_vice = voce.responsabile_id != dipendente.pk
-    return voci
+    return annota(voci)
 
 
 def _altre_voci(evento, mie: list) -> list:
@@ -385,6 +388,7 @@ def configurazione_home(request):
         "proposte_in_attesa": ChiusuraProposta.objects.filter(
             stato=ChiusuraProposta.STATO_IN_ATTESA
         ).count(),
+        "cfg_avvisi": ChecklistImpostazioni.carica(),
     }
     return render(request, "checklist_operativa/pages/configurazione.html", context)
 
@@ -472,15 +476,20 @@ def configurazione_evento_detail(request, pk: int):
         .prefetch_related("vice_responsabili")
         .order_by("ordine", "id")
     )
+    cfg = ChecklistImpostazioni.carica()
+    annota(tutte, cfg=cfg)
     stato = request.GET.get("stato", "")
-    if stato not in ("da_fare", "fatte"):
+    if stato not in ("da_fare", "fatte", "ritardo"):
         stato = ""
+    vista = "giorno" if request.GET.get("vista") == "giorno" else "persona"
     cerca = (request.GET.get("q") or "").strip()
     voci = tutte
     if stato == "da_fare":
         voci = [v for v in voci if not v.confermato]
     elif stato == "fatte":
         voci = [v for v in voci if v.confermato]
+    elif stato == "ritardo":
+        voci = [v for v in voci if v.stato_scadenza in ROSSI]
     if cerca:
         ago = cerca.lower()
         voci = [
@@ -492,6 +501,12 @@ def configurazione_evento_detail(request, pk: int):
     context = {
         "evento": evento,
         "gruppi": voci_evento_per_responsabile(evento, voci),
+        "vista": vista,
+        "per_giorno": _voci_per_giorno(voci) if vista == "giorno" else [],
+        "n_ritardo": sum(1 for v in tutte if v.stato_scadenza in ROSSI),
+        "n_allarme": sum(1 for v in tutte if v.stato_scadenza == "allarme"),
+        "n_con_data": sum(1 for v in tutte if v.da_fare_il),
+        "cfg_avvisi": cfg,
         "n_filtrate": len(voci),
         "n_tutte": len(tutte),
         "n_da_fare": sum(1 for v in tutte if not v.confermato),
@@ -507,6 +522,85 @@ def configurazione_evento_detail(request, pk: int):
         **_contesto_mail(evento, getattr(request, "_co_mail_form", None)),
     }
     return render(request, "checklist_operativa/pages/evento_detail.html", context)
+
+
+ROSSI = ("ritardo", "sollecito", "allarme")
+
+
+def _voci_per_giorno(voci) -> list[dict]:
+    """Vista «Per giorno»: voci raggruppate per «Da fare il», in ordine di orario; quelle senza data in fondo."""
+    gruppi: dict = {}
+    for v in sorted(voci, key=lambda v: (v.limite is None, v.limite or timezone.now(), v.ordine, v.pk)):
+        g = gruppi.setdefault(v.da_fare_il, {"giorno": v.da_fare_il, "voci": [], "mancanti": 0, "rosse": 0})
+        g["voci"].append(v)
+        g["mancanti"] += 0 if v.confermato else 1
+        g["rosse"] += 1 if v.stato_scadenza in ROSSI else 0
+    return list(gruppi.values())
+
+
+@impostazioni_required
+@require_POST
+def configurazione_voce_da_fare(request, evento_pk: int, pk: int):
+    """«Da fare il:» di una voce (giorno e ora) o «Togli la data». Promemoria, sollecito e allarme ripartono."""
+    voce = get_object_or_404(ChiusuraVoce, pk=pk, evento_id=evento_pk)
+    if voce.evento.is_chiusa:
+        messages.error(request, "La chiusura è archiviata: non è più modificabile.")
+        return redirect(_ritorno_per_conto(request, evento_pk))
+    prima = (voce.da_fare_il, voce.entro_le)
+    if request.POST.get("azione") == "togli":
+        voce.da_fare_il = voce.entro_le = None
+        voce.azzera_avvisi_scadenza()
+        voce.save()
+        messages.info(request, "Data tolta: la voce non manda più promemoria né allarmi.")
+    else:
+        form = VoceDaFareForm(request.POST, instance=voce)
+        if not form.is_valid():
+            messages.error(request, "Data non salvata: scegli almeno il giorno.")
+            return redirect(_ritorno_per_conto(request, evento_pk))
+        voce = form.save(commit=False)
+        if (voce.da_fare_il, voce.entro_le) != prima:
+            voce.azzera_avvisi_scadenza()
+        voce.save()
+        limite = timezone.localtime(voce.scadenza())
+        messages.success(request, f"Da fare il {limite:%d/%m} entro le {limite:%H:%M}.")
+    log_action(request, "checklist_voce_da_fare_il", "checklist_operativa",
+               {"evento_id": evento_pk, "voce_id": voce.pk, "prima": [str(x or "") for x in prima],
+                "dopo": [str(voce.da_fare_il or ""), str(voce.entro_le or "")]}, oggetto=voce)
+    return redirect(_ritorno_per_conto(request, evento_pk))
+
+
+@impostazioni_required
+def configurazione_avvisi_scadenze(request):
+    """Impostazioni della checklist: promemoria, sollecito e ALLARME delle voci con «Da fare il»."""
+    cfg = ChecklistImpostazioni.carica()
+    if request.method == "POST":
+        form = ChecklistImpostazioniForm(request.POST, instance=cfg)
+        if form.is_valid():
+            cfg = form.save()
+            log_action(request, "checklist_impostazioni_allarme", "checklist_operativa",
+                       {"attivi": cfg.scadenze_attive, "promemoria": str(cfg.ora_promemoria),
+                        "sollecito_min": cfg.sollecito_dopo_min, "allarme_min": cfg.allarme_dopo_min,
+                        "ripeti_min": cfg.allarme_ripeti_min, "max": cfg.allarme_max,
+                        "altri": [str(p) for p in cfg.allarme_altri.all()], "teams": str(cfg.teams_endpoint or ""),
+                        "telegram": cfg.telegram_attivo})
+            messages.success(request, "Impostazioni dell'allarme salvate.")
+            ritorno = request.POST.get("ritorno", "")
+            if ritorno.startswith("/checklist-operativa/") and "//" not in ritorno:
+                return redirect(ritorno)
+            return redirect("checklist_operativa:avvisi_scadenze")
+        messages.error(request, "Impostazioni non salvate: correggi i campi segnati.")
+    else:
+        form = ChecklistImpostazioniForm(instance=cfg)
+    return render(request, "checklist_operativa/pages/avvisi_scadenze.html",
+                  {"form": form, "cfg": cfg, "ritorno": request.GET.get("ritorno", ""), "telegram_pronto": _telegram_pronto()})
+
+
+def _telegram_pronto() -> bool:
+    try:
+        from core.telegram import configurato
+    except ImportError:
+        return False
+    return configurato()
 
 
 def _contesto_mail(evento, form=None) -> dict:

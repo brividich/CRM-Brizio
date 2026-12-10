@@ -105,6 +105,7 @@ TIPO_META: dict[str, dict[str, str]] = {
     "sc_assegnazione":       _t("Suggestion Corner", "💡", "info", "operativita", "kickoff"),
     "sc_esito":              _t("La tua segnalazione", "💡", "info", "operativita", "kickoff"),
     "checklist":             _t("Checklist operativa", "☑️", "warn", "operativita", "kickoff"),
+    "checklist_allarme":     _t("ALLARME checklist chiusura", "🚨", "danger", "operativita", "kickoff"),
     # Specifiche
     "specifica":             _t("Specifica", "📐", "info", "operativita", "specifiche"),
     # Scadenze, asset e formazione

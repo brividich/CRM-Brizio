@@ -6,7 +6,7 @@ from django.db.models import Q
 from anagrafica.models import Reparto
 from core.legacy_models import AnagraficaDipendente
 
-from .models import ChecklistTaskTemplate, ChiusuraEvento, ChiusuraProposta, ChiusuraVoce
+from .models import ChecklistImpostazioni, ChecklistTaskTemplate, ChiusuraEvento, ChiusuraProposta, ChiusuraVoce
 
 
 def _responsabili_queryset():
@@ -175,6 +175,85 @@ class ChiusuraVoceForm(forms.ModelForm):
         cd = super().clean()
         _valida_vice(self)
         return cd
+
+
+class VoceDaFareForm(forms.ModelForm):
+    """«Da fare il:» di una voce: giorno obbligatorio, ora facoltativa (vuota = ora delle impostazioni)."""
+
+    class Meta:
+        model = ChiusuraVoce
+        fields = ["da_fare_il", "entro_le"]
+        widgets = {
+            "da_fare_il": forms.DateInput(attrs={"type": "date", "class": "hub-input"}, format="%Y-%m-%d"),
+            "entro_le": forms.TimeInput(attrs={"type": "time", "class": "hub-input"}, format="%H:%M"),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["da_fare_il"].required = True
+
+
+class ChecklistImpostazioniForm(forms.ModelForm):
+    """Soglie di promemoria, sollecito e ALLARME delle voci con «Da fare il» (valgono per tutte le chiusure)."""
+
+    class Meta:
+        model = ChecklistImpostazioni
+        fields = [
+            "scadenze_attive", "ora_promemoria", "ora_se_manca", "sollecito_dopo_min", "allarme_dopo_min",
+            "allarme_ripeti_min", "allarme_max", "allarme_al_creatore", "allarme_altri", "allarme_indirizzi",
+            "teams_endpoint", "telegram_attivo",
+        ]
+        widgets = {
+            "ora_promemoria": forms.TimeInput(attrs={"type": "time", "class": "hub-input"}, format="%H:%M"),
+            "ora_se_manca": forms.TimeInput(attrs={"type": "time", "class": "hub-input"}, format="%H:%M"),
+            "sollecito_dopo_min": forms.NumberInput(attrs={"class": "hub-input", "min": 5, "max": 1440}),
+            "allarme_dopo_min": forms.NumberInput(attrs={"class": "hub-input", "min": 5, "max": 2880}),
+            "allarme_ripeti_min": forms.NumberInput(attrs={"class": "hub-input", "min": 0, "max": 1440}),
+            "allarme_max": forms.NumberInput(attrs={"class": "hub-input", "min": 1, "max": 50}),
+            "allarme_indirizzi": forms.Textarea(attrs={"rows": 2, "class": "hub-input", "placeholder": "es. portineria@esempio.it"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        campo = self.fields["allarme_altri"]
+        campo.queryset = _responsabili_queryset()
+        campo.required = False
+        campo.widget.attrs.update({"class": "hub-select co-multi", "size": "5"})
+        campo.help_text = "Es. direzione, portineria, HSE. Tieni premuto CTRL per sceglierne più di uno."
+        from automazioni.models import AutomationDeliveryEndpoint
+
+        ep = self.fields["teams_endpoint"]
+        ep.queryset = AutomationDeliveryEndpoint.objects.filter(is_active=True).order_by("name")
+        ep.required = False
+        ep.widget.attrs["class"] = "hub-select"
+        ep.empty_label = "Nessuno: solo mail e notifica nel portale"
+
+    def clean(self):
+        cd = super().clean()
+        soll, allarme = cd.get("sollecito_dopo_min"), cd.get("allarme_dopo_min")
+        if soll is not None and soll < 5:
+            self.add_error("sollecito_dopo_min", "Almeno 5 minuti: i controlli girano ogni 10 minuti.")
+        if soll is not None and allarme is not None and allarme <= soll:
+            self.add_error("allarme_dopo_min", "L'allarme deve partire dopo il sollecito.")
+        if cd.get("allarme_max") is not None and cd["allarme_max"] < 1:
+            self.add_error("allarme_max", "Almeno 1 allarme.")
+        return cd
+
+    def clean_allarme_indirizzi(self):
+        import re
+
+        from django.core.validators import validate_email
+
+        pezzi = [p for p in re.split(r"[\s,;]+", self.cleaned_data.get("allarme_indirizzi") or "") if p]
+        sbagliati = []
+        for p in pezzi:
+            try:
+                validate_email(p)
+            except forms.ValidationError:
+                sbagliati.append(p)
+        if sbagliati:
+            raise forms.ValidationError("Indirizzi non validi: " + ", ".join(sbagliati))
+        return "\n".join(dict.fromkeys(pezzi))
 
 
 class ChiusuraPropostaForm(forms.ModelForm):

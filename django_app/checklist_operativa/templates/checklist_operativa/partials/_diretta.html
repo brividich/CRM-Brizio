@@ -14,6 +14,7 @@
     <div class="ma-tile{% if n_da_fare %} ma-tile--warn{% endif %}"><span class="ma-tile-n">{{ n_da_fare }}</span><span class="ma-tile-l">Da fare</span></div>
     <div class="ma-tile"><span class="ma-tile-n">{{ n_chiuse }}</span><span class="ma-tile-l">Chiuse{% if n_non_serve %} ({{ n_non_serve }} non serv{{ n_non_serve|pluralize:"e,ono" }}){% endif %}</span></div>
     <div class="ma-tile"><span class="ma-tile-n">{{ n_persone_indietro }}</span><span class="ma-tile-l">Persone indietro</span></div>
+    {% if n_ritardo %}<div class="ma-tile co-tile-rossa"><span class="ma-tile-n">{{ n_ritardo }}</span><span class="ma-tile-l">{% if n_allarme == n_ritardo %}In ALLARME{% elif n_allarme %}In ritardo ({{ n_allarme }} in allarme){% else %}In ritardo{% endif %}</span></div>{% endif %}
   </div>
 </header>
 
@@ -35,12 +36,13 @@
       </header>
       <ul class="ma-list">
         {% for v in g.voci %}
-        <li class="ma-row{% if v.confermato %} co-row--done{% if v.non_serve %} co-row--skip{% endif %}{% endif %}">
+        <li class="ma-row{% if v.confermato %} co-row--done{% if v.non_serve %} co-row--skip{% endif %}{% elif v.stato_scadenza == 'ritardo' or v.stato_scadenza == 'sollecito' or v.stato_scadenza == 'allarme' %} ma-row--scaduta co-row--ritardo{% if v.stato_scadenza == 'allarme' %} co-row--allarme{% endif %}{% endif %}">
           <div class="ma-row-link">
             <span class="co-check" aria-hidden="true">{% if v.non_serve %}–{% else %}✓{% endif %}</span>
             <span class="ma-body">
               <span class="ma-title">{{ v.descrizione|linebreaksbr }}</span>
               <span class="ma-meta">{% if v.confermato %}{{ v.descrizione_esito }}{% else %}Da fare{% with vice=v.vice_responsabili.all %}{% if vice %} · vice: {% for p in vice %}{{ p }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}{% endwith %}{% endif %}</span>
+              {% include "checklist_operativa/partials/_da_fare_il.html" %}
             </span>
           </div>
         </li>

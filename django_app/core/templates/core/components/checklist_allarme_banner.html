@@ -1,0 +1,17 @@
+{% if checklist_allarmi %}
+{# ALLARME checklist chiusure: resta in cima a ogni pagina, per chi deve agire, finché la voce non è confermata. #}
+<div class="hub-allarme-striscia" role="alert">
+  <strong>ALLARME checklist chiusura</strong>
+  {% for v in checklist_allarmi %}
+  <span>«{{ v.descrizione|truncatechars:70 }}» ({{ v.evento.nome }}) non è confermata: andava fatta il {{ v.da_fare_il|date:"d/m" }}{% if v.entro_le %} entro le {{ v.entro_le|time:"H:i" }}{% endif %}.</span>
+  {% endfor %}
+  <a href="/checklist-operativa/?evento={{ checklist_allarmi.0.evento_id }}">Apri e conferma</a>
+</div>
+<style>
+.hub-allarme-striscia{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:8px 16px 0;padding:10px 16px;border-radius:10px;background:var(--danger,#c53030);color:#fff;font-size:13.5px;box-shadow:0 0 0 3px rgba(229,62,62,.25);animation:hub-allarme 1.4s ease-in-out infinite}
+.hub-allarme-striscia strong{font-size:14px;letter-spacing:.02em;text-transform:uppercase}
+.hub-allarme-striscia a{margin-left:auto;padding:5px 12px;border-radius:8px;background:#fff;color:var(--danger,#c53030);font-weight:800;text-decoration:none}
+@keyframes hub-allarme{0%,100%{box-shadow:0 0 0 3px rgba(229,62,62,.25)}50%{box-shadow:0 0 0 7px rgba(229,62,62,.45)}}
+@media (prefers-reduced-motion:reduce){.hub-allarme-striscia{animation:none}}
+</style>
+{% endif %}

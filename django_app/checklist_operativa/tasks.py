@@ -23,3 +23,14 @@ def run_checklist_chiusura_reminders() -> dict:
     except Exception:
         logger.exception("run_checklist_chiusura_reminders: eccezione inattesa")
         raise
+
+
+def run_checklist_scadenze_voci() -> dict:
+    """Ogni 10 minuti: promemoria, sollecito e ALLARME delle voci con «Da fare il» (checklist_operativa.scadenze)."""
+    from .scadenze import controlla
+
+    try:
+        return {"ok": True, **controlla()}
+    except Exception:
+        logger.exception("run_checklist_scadenze_voci: eccezione inattesa")
+        raise

@@ -898,6 +898,9 @@ def stato_diretta(evento: ChiusuraEvento) -> dict:
         evento.voci.select_related("responsabile", "confermato_da")
         .prefetch_related("vice_responsabili").order_by("ordine", "id")
     )
+    from .scadenze import annota
+
+    annota(voci)
     chiuse = [v for v in voci if v.confermato]
     ultime = sorted((v for v in chiuse if v.confermato_il), key=lambda v: v.confermato_il, reverse=True)
     totale = len(voci)
@@ -910,6 +913,8 @@ def stato_diretta(evento: ChiusuraEvento) -> dict:
         "n_da_fare": totale - len(chiuse),
         "n_non_serve": sum(1 for v in chiuse if v.non_serve),
         "n_persone_indietro": len({v.responsabile_id for v in voci if not v.confermato and v.responsabile_id}),
+        "n_allarme": sum(1 for v in voci if v.stato_scadenza == "allarme"),
+        "n_ritardo": sum(1 for v in voci if v.stato_scadenza in ("ritardo", "sollecito", "allarme")),
         "percentuale": round(len(chiuse) * 100 / totale) if totale else 0,
         "ultime": ultime[:ULTIME_DIRETTA],
         "ultime_limite": ULTIME_DIRETTA,

@@ -152,8 +152,8 @@
         <svg class="nav-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.4-2.7 4"/><path d="M12 17.3h.01"/></svg>
       </a>
 
-      <button type="button" class="nav-icon nav-icon-cosa" title="Cosa faccio qui? (Alt+G)" aria-label="Cosa faccio qui?" data-guida-pagina data-url="{% url 'ai_assistant:api_guida_pagina' %}" data-esito-url="{% url 'ai_assistant:api_guida_pagina_esito' %}" data-chat-url="{% url 'ai_assistant:chat' %}" data-guida-url="{{ guida_nav.url }}">
-        <svg class="nav-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.2-6.5-10.2a6.5 6.5 0 0 1 13 0C18.500 15.800 12 21 12 21z"/><path d="m9.300 10.800 1.900 1.900 3.500-3.600"/></svg>
+      <button type="button" class="nav-icon nav-icon-cosa nav-cosa-testo" title="Cosa faccio qui? La guida di questa pagina con l'Assistente, in un pannello a destra (scorciatoia Alt+G)" aria-label="Cosa faccio qui? (Alt+G)" aria-keyshortcuts="Alt+G" data-guida-pagina data-url="{% url 'ai_assistant:api_guida_pagina' %}" data-esito-url="{% url 'ai_assistant:api_guida_pagina_esito' %}" data-chat-url="{% url 'ai_assistant:chat' %}" data-stream-url="{% url 'ai_assistant:api_chat_stream' %}" data-guida-url="{{ guida_nav.url }}">
+        <span class="nav-cosa-ico" aria-hidden="true">?</span><span class="nav-cosa-label">Cosa faccio qui?</span>
       </button>
 
       <a href="{% url 'ai_assistant:chat' %}" class="nav-icon nav-icon-ai" title="Assistente AI (Alt+A)" aria-label="Assistente AI">

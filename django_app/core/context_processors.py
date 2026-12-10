@@ -842,6 +842,13 @@ def legacy_nav(request):
             )
         except Exception:
             pass
+        # ALLARME della checklist chiusure (voce con «Da fare il» non confermata): striscia rossa in tutte le pagine.
+        try:
+            from checklist_operativa.scadenze import allarmi_attivi_per
+
+            result["checklist_allarmi"] = allarmi_attivi_per(int(legacy_user_id))
+        except Exception:
+            logger.debug("allarmi checklist non calcolati", exc_info=True)
 
     if _navigation_registry_enabled():
         try:

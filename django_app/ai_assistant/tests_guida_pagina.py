@@ -356,3 +356,30 @@ class PagineDaMigliorareTests(TestCase):
         stessa, _msg = faq_suggerite.bozza_da_pagina(request, "contatori:sorveglianza")
         self.assertEqual(stessa.pk, bozza.pk)
         self.assertEqual(AiKnowledgeEntry.objects.filter(source_label=faq_suggerite.SOURCE_LABEL_PAGINA).count(), 1)
+
+
+class PannelloLateraleConChatTests(TestCase):
+    """«Cosa faccio qui?»: pulsante con la scritta in testata (Alt+G nel suggerimento), pannello laterale con la chat."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("guida.pannello", email="g@example.local", password="x")
+        from core.models import UserOnboarding
+
+        UserOnboarding.objects.create(user=self.user, completed=True)
+        self.client.force_login(self.user)
+
+    def test_pulsante_con_scritta_alt_g_e_indirizzo_dello_stream(self):
+        html = self.client.get(reverse("ai_assistant:chat")).content.decode("utf-8")
+        self.assertIn('class="nav-cosa-label">Cosa faccio qui?</span>', html)
+        self.assertIn('aria-keyshortcuts="Alt+G"', html)
+        self.assertIn(f'data-stream-url="{reverse("ai_assistant:api_chat_stream")}"', html)
+
+    def test_lo_script_apre_un_pannello_laterale_con_la_chat(self):
+        from pathlib import Path
+
+        from django.conf import settings
+
+        js = (Path(settings.BASE_DIR) / "core" / "static" / "core" / "js" / "guida-pagina.js").read_text(encoding="utf-8")
+        self.assertIn("hub-finestra hub-finestra--laterale", js)
+        self.assertIn("data-stream-url", js)
+        self.assertIn("page: percorso()", js)
