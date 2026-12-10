@@ -1,0 +1,9 @@
+{% load brizware %}
+{# Firma BRIZWARE (n. 112): una riga discreta in fondo alla pagina, dopo il contenuto (mai fissa, mai in stampa). #}
+<footer class="bw-piede" aria-label="Informazioni sul portale">
+  <span>NOVICROM HUB{% if app_version %} {{ app_version }}{% endif %}</span>
+  <span aria-hidden="true">·</span>
+  <button type="button" class="bw-piede__link" data-hub-apri="hub-informazioni">Informazioni</button>
+  <span aria-hidden="true">·</span>
+  <span>by {% brizware_marchio 20 %}</span>
+</footer>

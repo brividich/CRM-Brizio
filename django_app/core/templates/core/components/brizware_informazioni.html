@@ -1,0 +1,17 @@
+{% load brizware %}
+{% brizware_build as build %}
+<dialog class="hub-finestra hub-finestra--stretta" id="hub-informazioni" aria-labelledby="hub-informazioni-titolo">
+  <div class="hub-finestra__testa">
+    <h2 id="hub-informazioni-titolo">Informazioni</h2>
+    <button type="button" class="hub-finestra__chiudi" data-hub-chiudi aria-label="Chiudi">×</button>
+  </div>
+  <div class="hub-finestra__corpo bw-info">
+    <p class="bw-info__nome">NOVICROM HUB</p>
+    <dl class="bw-info__dati">
+      <dt>Versione</dt><dd>{{ app_version|default:"—" }}</dd>
+      {% if build.commit %}<dt>Pacchetto</dt><dd><code>{{ build.commit }}</code>{% if build.data %} · {{ build.data }}{% endif %}</dd>{% endif %}
+    </dl>
+    <p class="bw-info__testo">Portale interno per flussi di lavoro, operatività, sicurezza e conformità.</p>
+    <p class="bw-info__firma">Progettato e sviluppato da {% brizware_marchio 34 %}</p>
+  </div>
+</dialog>

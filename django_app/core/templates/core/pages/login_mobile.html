@@ -1,4 +1,7 @@
 {% extends "core/base.html" %}
+{% load brizware %}
+
+{% block piede_brizware %}{% endblock %}
 
 {% block title %}Login | {{ portal_branding.portal_name }}{% endblock %}
 {% block body_class %}login-page login-page-mobile fs-{{ ui_prefs.font_scale|default:'normal' }}{% endblock %}
@@ -426,6 +429,7 @@ body.theme-dark .mobile-login-sso-btn{background:var(--surface)}
       {% endif %}
 
       <div class="mobile-login-meta">{{ login_titolo }} &bull; Accesso riservato</div>
+      <div class="bw-login-firma">realizzato da {% brizware_marchio 24 %}</div>
     </div>
   </div>
 

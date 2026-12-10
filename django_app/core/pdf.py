@@ -827,6 +827,57 @@ def draw_canvas_footer(
     footer_right = f"Pagina {page_number}" if page_number is not None and theme.show_page_number else right_text
     if footer_right:
         canv.drawRightString(right, baseline_y, footer_right)
+    _firma_brizware(canv, left_margin=left_margin, right=right, baseline_y=baseline_y,
+                    occupato_sx=canv.stringWidth(theme.footer_text or "", "Helvetica", 7.5),
+                    occupato_dx=canv.stringWidth(footer_right or "", "Helvetica", 7.5))
+
+
+FIRMA_PDF = "NOVICROM HUB · BRIZWARE"
+LOGO_PDF_BRIZWARE = "core/img/brizware/brizware-orizzontale-nero-512px.png"
+_LOGO_PDF_CACHE: dict = {}
+
+
+def _logo_pdf_brizware():
+    """ImageReader del logo BRIZWARE nero (stampa) o None se il file manca."""
+    if "logo" not in _LOGO_PDF_CACHE:
+        lettore = None
+        try:
+            from django.contrib.staticfiles import finders
+            from reportlab.lib.utils import ImageReader
+
+            percorso = finders.find(LOGO_PDF_BRIZWARE)
+            lettore = ImageReader(percorso) if percorso else None
+        except Exception:  # noqa: BLE001
+            logger.warning("Logo BRIZWARE per i PDF non leggibile", exc_info=True)
+        _LOGO_PDF_CACHE["logo"] = lettore
+    return _LOGO_PDF_CACHE["logo"]
+
+
+def _firma_brizware(canv, *, left_margin: float, right: float, baseline_y: float, occupato_sx: float, occupato_dx: float) -> None:
+    """Piccola firma «NOVICROM HUB · [logo BRIZWARE]» (n. 112) al centro del piè di pagina; sotto, se il centro è occupato.
+
+    Senza il file del logo scrive :data:`FIRMA_PDF`.
+    """
+    corpo = 6.5
+    testo = "NOVICROM HUB · "
+    logo = _logo_pdf_brizware()
+    alto = 4.2 * mm  # il logo ha margini suoi: le lettere restano alte quanto il testo
+    largo_logo = 0.0
+    if logo is not None:
+        w, h = logo.getSize()
+        largo_logo = alto * w / (h or 1)
+    canv.setFont("Helvetica", corpo)
+    larghezza = canv.stringWidth(testo if logo is not None else FIRMA_PDF, "Helvetica", corpo) + largo_logo
+    centro = (left_margin + right) / 2
+    libero = centro - larghezza / 2 > left_margin + occupato_sx + 8 and centro + larghezza / 2 < right - occupato_dx - 8
+    y = baseline_y if libero else baseline_y - 3.4 * mm
+    x = centro - larghezza / 2
+    if logo is None:
+        canv.drawString(x, y, FIRMA_PDF)
+        return
+    canv.drawString(x, y, testo)
+    canv.drawImage(logo, x + canv.stringWidth(testo, "Helvetica", corpo), y - alto * 0.33, width=largo_logo, height=alto,
+                   mask="auto", preserveAspectRatio=True)
 
 
 def header_footer_callback(theme: PdfTheme, *, title: str, subtitle: str = ""):
