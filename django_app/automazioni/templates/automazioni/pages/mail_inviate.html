@@ -98,6 +98,7 @@
               <option value="">Tutti</option>
               <option value="inviata"{% if filtri.esito == 'inviata' %} selected{% endif %}>Inviata</option>
               <option value="errore"{% if filtri.esito == 'errore' %} selected{% endif %}>Errore</option>
+              <option value="esclusa"{% if filtri.esito == 'esclusa' %} selected{% endif %}>Non inviata (la persona non vuole mail)</option>
             </select>
           </div>
           <div class="auto-field">
@@ -184,6 +185,9 @@
                           {% endif %}
                         </span>
                       {% endif %}
+                    {% elif m.esito == 'esclusa' %}
+                      <span class="auto-status-pill" title="{{ m.errore }}">Non inviata</span>
+                      <span class="mail-cc mail-muted">La persona ha chiesto di non ricevere mail (scheda dipendente).</span>
                     {% else %}
                       <span class="auto-status-pill is-ok">Inviata</span>
                     {% endif %}

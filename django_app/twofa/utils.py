@@ -220,14 +220,18 @@ def send_otp_email(user, code: str) -> bool:
     )
     try:
         from core.email_utils import send_hub_mail
-        send_hub_mail(
-            subject, body, [recipient],
-            title="Codice di verifica",
-            email_type="Accesso",
-            body_html_fragment=otp_html,
-            footer_note="Messaggio automatico di sicurezza. Non condividere questo codice.",
-            fail_silently=False,
-        )
+        from core.mail_esclusioni import sempre
+
+        # Senza codice la persona non entra: parte anche se ha chiesto di non ricevere mail.
+        with sempre():
+            send_hub_mail(
+                subject, body, [recipient],
+                title="Codice di verifica",
+                email_type="Accesso",
+                body_html_fragment=otp_html,
+                footer_note="Messaggio automatico di sicurezza. Non condividere questo codice.",
+                fail_silently=False,
+            )
         return True
     except Exception as exc:
         logger.error("2FA OTP: errore invio email a %s: %s", recipient, exc)
