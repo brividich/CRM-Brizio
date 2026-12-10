@@ -1069,7 +1069,11 @@ Q_CLUSTER = {
     "workers": max(1, int(env("Q_CLUSTER_WORKERS", "3") or 3)),
     "timeout": 120,
     "retry": 180,
-    "save_limit": 250,
+    # Storico dei lavori riusciti per funzione (30 ciascuna). Con 250 in tutto, a ogni lavoro finito django-q
+    # bloccava e rileggeva tutti i 250 risultati (111.881 volte in 7 giorni, misura prod 10/12/2026) e i lavori
+    # frequenti cancellavano lo storico di quelli giornalieri. Ora blocca solo le righe della stessa funzione.
+    "save_limit": 30,
+    "save_limit_per": "func",
     "max_attempts": 3,
     "orm": "default",
     "broker_class": "automazioni.broker.FlowBroker",
