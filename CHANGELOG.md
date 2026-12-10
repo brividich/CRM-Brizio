@@ -9,6 +9,16 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Sessioni formative: tempi diversi nella stessa sessione, «Apprendimento», «In ritardo»
+
+Un corso di una settimana e un affiancamento di sei mesi nella stessa sessione: prima la competenza del corso restava fuori dalla skill matrix fino alla chiusura (scelte dell'utente del 10/12/2026).
+- `django_app/anagrafica/models_sessioni.py`, migrazione `0301_sessioni_righe_tempi`: su ogni riga «Fine prevista» (`fine_prevista`) e `in_matrice_il`; la modalità A si chiama «Apprendimento» (stesso valore salvato, stesse regole: tutor, periodo, ore, MOD.040).
+- `django_app/anagrafica/services/sessioni.py`: una riga valutata positiva scrive subito il livello della competenza nella skill matrix (evento «Skill matrix: competenza aggiornata»); una valutazione corretta al ribasso abbassa le voci che la riga aveva scritto; il livello della mansione cambia sempre e solo alla chiusura firmata. Chiusa negativa: le competenze già acquisite restano. Fine prevista: per l'apprendimento è «Al», per il corso la fine dell'edizione o la data scritta; lo spostamento resta nella storia. `fine_prevista`, `in_ritardo`, `in_attesa` per la sessione. Alla chiusura non nasce più una riga di storico doppia per una competenza già al livello.
+- `django_app/anagrafica/views_sessioni.py`, `templates/anagrafica/pages/sessione_dettaglio.html`, `sessioni_elenco.html`, `partials/_sessione_stato.html`: colonna «Fine prevista», filtro e segnale «In ritardo» (solo a video, nessuna mail), frase «In attesa: …» in testa alla sessione, «Nella skill matrix dal…» sulla riga.
+- `django_app/anagrafica/services/sessione_pdf.py`: testi del verbale allineati.
+- Guide: `core/guide_moduli/contenuti/anagrafica.py` (sezione «Sessioni formative»), `docs/moduli/anagrafica.md`. Test: `anagrafica/tests_sessioni.py` (`TempiDiversiTests`).
+- Deploy: migrazione `anagrafica 0301`; niente `collectstatic`.
+
 ## 1.33.0 - 2026-12-10
 
 ### Release: versione 1.33.0

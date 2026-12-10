@@ -60,13 +60,14 @@ body.theme-dark .sf-fare small { color:var(--text-light); }
       <h2 class="es-s-h">Elenco <span>{{ righe|length }} session{{ righe|length|pluralize:"e,i" }}</span></h2>
       {% if righe %}
       <div class="es-tab-wrap" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab sf-tab">
-        <thead><tr><th>Persona</th><th>Mansione o competenza</th><th>Sessione</th><th>Competenze</th><th>Stato</th><th>Tocca a</th></tr></thead>
+        <thead><tr><th>Persona</th><th>Mansione o competenza</th><th>Sessione</th><th>Competenze</th><th>Fine prevista</th><th>Stato</th><th>Tocca a</th></tr></thead>
         <tbody>{% for x in righe %}<tr data-sc-riga="{{ x.sessione.pk }}" tabindex="0"{% if scelta.sessione.pk == x.sessione.pk %} class="is-scelta"{% endif %} data-sc-testo="{{ x.persona }} {{ x.sessione.richiesta.oggetto }} {{ x.sessione.codice }} {{ x.sessione.richiesta.codice }}">
           <td><b>{{ x.persona }}</b></td>
           <td>{{ x.sessione.richiesta.oggetto }}</td>
           <td><a href="{% url 'anagrafica:sessione' x.sessione.pk %}">{{ x.sessione.codice }}</a></td>
           <td>{{ x.fatte }} di {{ x.totale }}</td>
-          <td>{% include "anagrafica/partials/_sessione_stato.html" with s=x.sessione %}</td>
+          <td>{% if x.fine_prevista %}{{ x.fine_prevista|date:"d/m/Y" }}{% else %}—{% endif %}</td>
+          <td>{% include "anagrafica/partials/_sessione_stato.html" with s=x.sessione ritardo=x.in_ritardo %}</td>
           <td>{{ x.tocca_a|default:"Nessuno" }}</td>
           <template data-sc-modello>{% include "anagrafica/partials/_scheda_scelta.html" with titolo="Sessione scelta" scheda=x.scheda %}</template>
         </tr>{% endfor %}</tbody>

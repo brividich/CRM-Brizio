@@ -32,6 +32,7 @@ ESTENSIONI_FILE = (".pdf", ".jpg", ".jpeg", ".png")
 MAX_FILE = 10 * 1024 * 1024
 FILTRI = {
     "aperte": ("Aperte", lambda s: s.aperta),
+    "ritardo": ("In ritardo", lambda s: svc.in_ritardo(s)),
     "positive": ("Chiuse positive", lambda s: s.stato == S.STATO_POSITIVA),
     "negative": ("Chiuse negative", lambda s: s.stato == S.STATO_NEGATIVA),
 }
@@ -66,6 +67,7 @@ def _scheda(s, riga: dict) -> dict:
         campi.append(("Competenza", r.competenza.nome))
     parola = esplora_semplice.PAROLE_LIVELLO.get(r.livello, "")
     campi += [("Livello da raggiungere", f"{r.livello} · {parola}" if r.livello else "—"), ("Competenze valutate", f"{riga['fatte']} di {riga['totale']}"),
+              ("Fine prevista", (f"{riga['fine_prevista']:%d/%m/%Y}" + (" · in ritardo" if riga["in_ritardo"] else "")) if riga["fine_prevista"] else "—"),
               ("Stato", s.get_stato_display()), ("Tocca a", riga["tocca_a"] or "Nessuno"),
               ("Aperta da", f"{s.aperta_da_nome} · {timezone.localtime(s.aperta_il):%d/%m/%Y}")]
     url = reverse("anagrafica:sessione", args=[s.pk])
@@ -139,7 +141,8 @@ def dettaglio(request, pk: int):
                       "pronta": bool(riga.edizione_id and not riga.fatta and riga.pk not in requisiti)})
     return render(request, "anagrafica/pages/sessione_dettaglio.html", {
         "s": s, "r": s.richiesta, "persona": persona["persona"], "tocca_a": persona["tocca_a"],
-        "passi": svc.passi(s), "righe": righe, "fatte": persona["fatte"], "totale": persona["totale"],
+        "passi": svc.passi(s), "righe": righe, "in_attesa": persona["in_attesa"], "in_ritardo": persona["in_ritardo"],
+        "fine_prevista": persona["fine_prevista"], "fatte": persona["fatte"], "totale": persona["totale"],
         "livello": esplora_semplice.livello(s.richiesta.livello), "legenda": esplora_semplice.LEGENDA,
         "sigla": svc.sigla_firma(s), "ha_affiancamento": svc.ha_affiancamento(s),
         "motivo_non_firma_approvatore": svc.motivo_non_firma_approvatore(a, s),
@@ -208,7 +211,7 @@ def valuta(request, riga_pk: int):
                    al=p.get("al"), ore=p.get("ore"), registro=_file(request, "registro_mod040"),
                    corso_id=_int(p.get("corso")), docente_ente=p.get("docente_ente") or "",
                    data_corso=p.get("data_corso"), verifica=p.get("verifica") or "",
-                   edizione_id=_int(p.get("edizione")))
+                   edizione_id=_int(p.get("edizione")), fine_prevista=p.get("fine_prevista"))
         dopo = S.objects.get(pk=s.pk)
         _avvisi_valutazione(a, dopo, mancanti_prima)
         return dopo

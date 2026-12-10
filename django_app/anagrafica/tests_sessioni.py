@@ -434,3 +434,76 @@ class RefreshEIngressoTests(_Scenario):
         # Una matricola presente non si cambia più.
         chiudi_ingresso(self._crea_mansione("Montaggio M8", self.in1, self.op))
         self.assertEqual(svc.matricola_di(self.rossi), "CNO0042")
+
+
+class TempiDiversiTests(_Scenario):
+    """Corso di una settimana + apprendimento di sei mesi nella stessa sessione (scelte del 10/12/2026)."""
+
+    def _livelli(self):
+        ab = rq.abilitazione(self.torno, self.rossi)
+        return ab.livello, {v.voce_id: v.livello for v in ab.voci.all()}
+
+    def test_la_competenza_valutata_entra_subito_la_mansione_alla_chiusura(self):
+        s = self._aperta()
+        oggi = timezone.localdate()
+        riga = svc.valuta(self.capo, self._riga(s, self.v_disegno), modalita="P", livello="L",
+                          descrizione="Disegni letti in prova pratica", data_verifica=oggi)
+        mansione, voci = self._livelli()
+        self.assertEqual(voci.get(self.v_disegno.pk), "L")
+        self.assertNotEqual(mansione, "U")  # la mansione resta in formazione
+        self.assertIsNotNone(riga.in_matrice_il)
+        self.assertTrue(SessioneEvento.objects.filter(sessione=s, azione="Skill matrix: competenza aggiornata").exists())
+        self.assertNotIn(self.v_misure.pk, voci)
+        s.refresh_from_db()
+        self.assertTrue(s.aperta)
+
+    def test_fine_prevista_ritardo_e_spostamento(self):
+        s = self._aperta()
+        oggi = timezone.localdate()
+        riga = svc.valuta(self.capo, self._riga(s, self.v_misure), modalita="A", tutor_nome="Tutor di prova",
+                          dal=oggi - timedelta(days=200), al=oggi - timedelta(days=3))
+        self.assertEqual(riga.fine_prevista, oggi - timedelta(days=3))
+        self.assertTrue(riga.in_ritardo)
+        s = S.objects.prefetch_related("righe", "partecipanti").select_related("richiesta").get(pk=s.pk)
+        self.assertTrue(svc.in_ritardo(s))
+        self.assertIn("Apprendimento Misure", svc.in_attesa(s))
+        self.assertIn("in ritardo", svc.in_attesa(s))
+        riga = svc.valuta(self.capo, riga, modalita="A", tutor_nome="Tutor di prova",
+                          dal=oggi - timedelta(days=200), al=oggi + timedelta(days=30))
+        self.assertFalse(riga.in_ritardo)
+        ev = SessioneEvento.objects.get(sessione=s, azione="Fine prevista spostata")
+        self.assertEqual(ev.dopo, f"{oggi + timedelta(days=30):%d/%m/%Y}")
+        s = S.objects.prefetch_related("righe").get(pk=s.pk)
+        self.assertEqual(svc.fine_prevista(s), oggi + timedelta(days=30))
+
+    def test_valutazione_corretta_al_ribasso_abbassa_la_skill_matrix(self):
+        s = self._aperta()
+        oggi = timezone.localdate()
+        dati = {"modalita": "P", "descrizione": "Prova pratica", "data_verifica": oggi}
+        riga = svc.valuta(self.capo, self._riga(s, self.v_disegno), livello="U", **dati)
+        self.assertEqual(self._livelli()[1][self.v_disegno.pk], "U")
+        svc.valuta(self.capo, riga, livello="L", **dati)
+        self.assertEqual(self._livelli()[1][self.v_disegno.pk], "L")
+
+    def test_chiusa_negativa_lascia_le_competenze_acquisite(self):
+        s = self._aperta()
+        svc.valuta(self.capo, self._riga(s, self.v_disegno), modalita="P", livello="L",
+                   descrizione="Prova pratica", data_verifica=timezone.localdate())
+        svc.chiudi_negativa(self.hr, s, motivo="Contratto non confermato")
+        mansione, voci = self._livelli()
+        self.assertEqual(voci.get(self.v_disegno.pk), "L")
+        self.assertNotEqual(mansione, "U")
+
+    def test_pagine_mostrano_fine_prevista_e_ritardo(self):
+        s = self._aperta()
+        oggi = timezone.localdate()
+        svc.valuta(self.capo, self._riga(s, self.v_misure), modalita="A", tutor_nome="Tutor di prova",
+                   dal=oggi - timedelta(days=200), al=oggi - timedelta(days=3))
+        self.client.force_login(self.hr.user)
+        with mock.patch("anagrafica.services.richieste.attore", return_value=self.hr):
+            pagina = self.client.get(reverse("anagrafica:sessione", args=[s.pk]))
+            self.assertContains(pagina, "In ritardo")
+            self.assertContains(pagina, "Apprendimento")
+            elenco = self.client.get(reverse("anagrafica:sessioni") + "?stato=ritardo")
+            self.assertContains(elenco, s.codice)
+            self.assertContains(elenco, "Fine prevista")

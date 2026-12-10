@@ -209,8 +209,8 @@ GUIDA = {
                 ("p", "Organizzazione → Richieste → «Sessioni formative» (la stessa pagina è anche in Competenze → "
                       "Formazione). Una richiesta approvata di assegnazione di mansione o di acquisizione di competenza "
                       "diventa una sessione formativa (SF-anno-numero): le competenze da acquisire, come, chi le "
-                      "valuta e le firme di chiusura. I livelli nella skill matrix cambiano solo quando la sessione si "
-                      "chiude. In alto «+ Nuova sessione formativa» (per chi gestisce la formazione) apre "
+                      "valuta e le firme di chiusura. Ogni competenza valutata positiva entra subito nella skill matrix; "
+                      "il livello della mansione cambia quando la sessione si chiude. In alto «+ Nuova sessione formativa» (per chi gestisce la formazione) apre "
                       "direttamente la creazione di un'edizione di corso."),
                 ("def", [
                     ("Aprire", "la Qualità o HR, con «Apri la sessione formativa» nella richiesta approvata (o "
@@ -220,19 +220,28 @@ GUIDA = {
                     ("Valutare", "il responsabile della persona, la Qualità o HR: «Valuta» sulla riga, scegli la "
                                  "modalità e il livello raggiunto. «Non ancora» lascia la riga «In acquisizione»."),
                     ("P · Pregressa", "esperienza già maturata: descrizione della verifica e data."),
-                    ("A · Affiancamento", "tutor, periodo, ore e il registro MOD.040 firmato (PDF o foto) caricato."),
+                    ("A · Apprendimento", "affiancamento sul lavoro: tutor, periodo, ore e il registro MOD.040 firmato (PDF o "
+                                         "foto) caricato. «Al (fine prevista)» è la data entro cui valutare."),
+                    ("Tempi diversi", "ogni riga ha la sua «Fine prevista»: per un corso la fine dell'edizione (o la "
+                                      "data che scrivi), per un apprendimento la fine del periodo. Un corso di una "
+                                      "settimana valutato positivo vale subito nella skill matrix («Nella skill matrix "
+                                      "dal…»), anche se nella stessa sessione c'è un apprendimento di sei mesi."),
+                    ("In ritardo", "passata la fine prevista senza valutazione, riga e sessione mostrano «In ritardo» "
+                                   "(filtro «In ritardo» nell'elenco). Nessuna mail: si valuta oppure si sposta la data, "
+                                   "e lo spostamento resta nella storia."),
                     ("C · Corso", "corso a catalogo oppure docente/ente, e una verifica: attestato, test o conferma "
                                   "del responsabile."),
                     ("Cambio di modalità", "una volta scelta, la modalità cambia solo verso «Corso», con la conferma: "
                                            "il cambio resta nella storia."),
                     ("Firme", "quando ogni riga è valutata firma chi ha il ruolo che ha approvato: RDD per le "
-                              "mansioni, MSO per le competenze. Con righe in affiancamento conferma di aver visto i "
+                              "mansioni, MSO per le competenze. Con righe in apprendimento conferma di aver visto i "
                               "registri MOD.040. Poi firma la persona dal portale («Firmo: ho ricevuto questa "
                               "formazione»); se ha firmato su carta, la Qualità o HR registrano data e foglio."),
-                    ("Chiudere", "la Qualità o HR. In un solo passo: livelli delle competenze, livello della mansione "
-                                 "(da I al livello chiesto), richiesta «Evasa», storia."),
-                    ("Chiusa negativa", "con il motivo obbligatorio (per esempio contratto non confermato). La skill "
-                                        "matrix non cambia: una mansione in formazione resta I finché una richiesta di "
+                    ("Chiudere", "la Qualità o HR. In un solo passo: livello della mansione (da I al livello chiesto), "
+                                 "competenze non ancora scritte, richiesta «Evasa», storia."),
+                    ("Chiusa negativa", "con il motivo obbligatorio (per esempio contratto non confermato). Le "
+                                        "competenze già valutate positive restano nella skill matrix; la mansione non "
+                                        "cambia: una mansione in formazione resta I finché una richiesta di "
                                         "rimozione non la toglie."),
                 ]),
                 ("def", [
