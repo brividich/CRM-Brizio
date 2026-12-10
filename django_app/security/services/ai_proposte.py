@@ -269,17 +269,27 @@ def decisioni_passate(alert, *, limite=8):
 
 # --- Domanda all'AI ----------------------------------------------------------------------------------
 
-def contesto(alert):
-    """(testo per l'AI, prove numerate, hash). L'hash cambia solo se cambiano prove, decisioni o stato."""
+def prove_e_impronta(alert):
+    """(prove numerate, decisioni passate, hash) senza la scheda completa dell'alert.
+
+    L'hash cambia solo se cambiano prove, decisioni o stato: il giro pianificato lo confronta con
+    l'ultima proposta prima di costruire ``alert_context`` (precedenti a 6 mesi, eventi scartati, fatti
+    collegati), che era la parte più costosa e veniva rifatta ogni 15 minuti per ogni alert aperto.
+    """
+    decisioni = decisioni_passate(alert)
+    numerate = [f"P{i}: {testo}" for i, testo in enumerate(prove_alert(alert), 1)]
+    impronta = hashlib.sha256(json.dumps([alert.pk, alert.status, numerate, decisioni], ensure_ascii=False).encode()).hexdigest()
+    return numerate, decisioni, impronta
+
+
+def contesto(alert, base=None):
+    """(testo per l'AI, prove numerate, hash). ``base`` = ``prove_e_impronta(alert)`` già calcolato."""
     from security.services.ai_explain import alert_context
 
-    prove = prove_alert(alert)
-    decisioni = decisioni_passate(alert)
-    numerate = [f"P{i}: {testo}" for i, testo in enumerate(prove, 1)]
+    numerate, decisioni, impronta = base or prove_e_impronta(alert)
     testo = (f"Oggi è il {timezone.localtime():%d/%m/%Y}.\n\nALERT\n{alert_context(alert)}\n\nPROVE\n"
              + ("\n".join(numerate) or "(nessuna prova dai report successivi)")
              + "\n\nDECISIONI PASSATE\n" + ("\n".join(f"- {d}" for d in decisioni) or "(nessuna)"))
-    impronta = hashlib.sha256(json.dumps([alert.pk, alert.status, numerate, decisioni], ensure_ascii=False).encode()).hexdigest()
     return testo, numerate, impronta
 
 
@@ -486,13 +496,13 @@ def _giro(*, limit, time_budget_seconds):
         if esito["esaminati"] >= limit or fermo or time.monotonic() - started > time_budget_seconds:
             break
         schema, label = schema_di(alert)
-        ctx = contesto(alert)
-        contesto_hash = ctx[2]
+        base = prove_e_impronta(alert)
+        contesto_hash = base[2]
         precedente = ultimi.get(alert.pk)
         if precedente is not None and precedente.contesto_hash == contesto_hash:
             continue  # niente di nuovo dall'ultima proposta (anche se scartata o non valida)
         esito["esaminati"] += 1
-        proposta, errore = proponi(alert, ctx)
+        proposta, errore = proponi(alert, contesto(alert, base))
         if proposta is None:
             esito["scartate"] += 1
             if _ai_ferma(errore):
