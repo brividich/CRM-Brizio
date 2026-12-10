@@ -135,3 +135,25 @@ body.theme-dark dialog.hub-finestra::backdrop { background: rgba(0, 0, 0, .6); }
   h1, h2, h3 { break-after: avoid; page-break-after: avoid; }                    /* titolo mai solo in fondo */
   dialog.hub-finestra, .hub-azioni, .hub-testata__azioni { display: none !important; }
 }
+
+/* ── 6. Firma BRIZWARE (n. 112) ────────────────────────────────────────────
+   Riga in fondo alla pagina, dopo il contenuto: non fissa, bassa (≈ 26px), mai in stampa.
+   Logo: .bw-logo--chiaro sul tema chiaro, .bw-logo--scuro sul tema scuro. */
+.bw-piede { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin: 18px 0 0; padding: 6px 0 8px; border-top: 1px solid var(--border); color: var(--text-light, #94a3b8); font-size: 11px; line-height: 1.2; }
+.bw-piede__link, .bw-piede__link.bw-piede__link { min-height: 0; height: auto; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.bw-piede__link:hover { color: var(--text); }
+.bw-scritta { font-weight: 700; letter-spacing: .08em; }
+.bw-logo { vertical-align: middle; width: auto !important; max-width: none; }
+.bw-logo.bw-h20 { height: 20px !important; } .bw-logo.bw-h24 { height: 24px !important; } .bw-logo.bw-h34 { height: 34px !important; }
+.bw-logo--scuro { display: none; }
+body.theme-dark .bw-logo--chiaro { display: none; }
+body.theme-dark .bw-logo--scuro { display: inline; }
+.bw-info__nome { margin: 0 0 6px; font-size: 16px; font-weight: 800; }
+.bw-info__dati { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0 0 8px; font-size: 13px; }
+.bw-info__dati dt { color: var(--text-mid); }
+.bw-info__dati dd { margin: 0; }
+.bw-info__testo { margin: 0 0 10px; color: var(--text-mid); font-size: 13px; }
+.bw-info__firma { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; padding-top: 10px; border-top: 1px solid var(--border); font-size: 13px; }
+button.sb-user-pref { width: 100%; border: 0; font: inherit; font-size: var(--fs-sm); font-weight: 600; text-align: left; cursor: pointer; }
+.bw-login-firma { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 6px; text-align: center; color: #6f7f98; font-size: 11.5px; }
+@media print { .bw-piede { display: none !important; } }
