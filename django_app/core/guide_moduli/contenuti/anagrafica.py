@@ -604,6 +604,10 @@ GUIDA = {
                     "«Ruolo lasciato» (con il ruolo chiuso e la data, o il processo non più attivo). Lo stesso motivo "
                     "compare nello scadenzario (anche nell'export, colonna «Perché non richiesta»), nella scheda della "
                     "qualifica e nella scheda dipendente.",
+                    "Riquadro giallo «N tipi di qualifica non hanno nessuna regola «Serve a»» (nel quadro e nello scadenzario, "
+                    "quando ci sono non richieste): elenca i tipi che qualcuno possiede ma che nessuna regola chiede, con il "
+                    "numero di persone; il nome apre «Serve a» nella scheda della qualifica. Finché non è compilato, le loro "
+                    "scadenze non danno allarmi.",
                 ]),
             ],
         },
@@ -698,6 +702,13 @@ GUIDA = {
                     "RSPP, carrelli, sicurezza lavoratori…) che non c'entra col corso; «Ricontrolla i file» manda in «Da completare» "
                     "quelli già pronti; i già caricati nel corso sbagliato si spostano con «Sposta nel corso della regola» (foto per attestato, ripristinabile da «Foto dei dati»). Per le letture "
                     "vecchie: «Leggi i file «Altro»» nel riquadro sopra i filtri.",
+                    "«Regole da controllare» (sopra le sottocartelle): regole salvate con un corso che non c'entra col nome della "
+                    "sottocartella (es. «_PES_PEI» su un corso ESRS) o su un corso archiviato, con il corso proposto; «Correggi» "
+                    "cambia la regola (vale per tutte le letture) e rivaluta i file della lettura; i già caricati si spostano poi "
+                    "con «Sposta nel corso della regola».",
+                    "Rilettura di una cartella già letta: «Solo file nuovi o cambiati» (spuntato) salta i file con lo stesso "
+                    "percorso, dimensione e data di una lettura precedente; nell'elenco delle letture «(N già letti)», nella "
+                    "lettura il riquadro «Già letti, saltati». Togliendo la spunta si rilegge tutto.",
                     "«Persone non riconosciute»: file raggruppati per nome letto nel file; per ogni gruppo «È un dipendente», "
                     "«Ex dipendente» (cognome, nome, data di cessazione: entra in anagrafica come cessato, senza account; serve "
                     "l'amministrazione dell'anagrafica) o «Non è un dipendente» (esclusi). Nelle righe, proposte da confermare: "

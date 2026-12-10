@@ -325,6 +325,27 @@ def righe_cartella_non_torna(lotto) -> list[int]:
             if cartella_non_torna(r.percorso, r.corso.titolo)]
 
 
+def regole_sospette() -> list[dict]:
+    """Regole attive col corso che non torna con la sottocartella (o col corso archiviato), con una proposta.
+
+    Esempi visti in produzione: «_PES_PEI» su un corso ESRS, «_Piattaforma Aerea_PLE» su
+    «Qualifica Fornitori». La proposta (``suggerisci_corso``) va confermata a mano: niente cambia da solo.
+    """
+    from anagrafica.models import AttestatiCartellaRegola
+
+    out = []
+    for r in AttestatiCartellaRegola.objects.filter(is_active=True).select_related("corso").order_by("testo"):
+        perche = cartella_non_torna(f"{r.testo}/x", r.corso.titolo)
+        if not perche and (not r.corso.is_active or r.corso.stato == "ARCHIVIATO"):
+            perche = f"il corso «{r.corso.titolo}» è archiviato"
+        if not perche:
+            continue
+        proposta = suggerisci_corso(r.testo)
+        out.append({"regola": r, "perche": perche,
+                    "proposta": proposta if proposta is not None and proposta.pk != r.corso_id else None})
+    return out
+
+
 def corso_da_regole(percorso: str, regole: list[tuple[str, int]]) -> int | None:
     p = percorso.casefold().replace("\\", "/")
     for testo, corso_id in regole:
@@ -576,12 +597,32 @@ def _scansiona(radice: str):
             yield os.path.relpath(v.path, radice), st.st_size, datetime.fromtimestamp(st.st_mtime).date()
 
 
+def gia_letti(lotto) -> set[tuple[str, int, date | None]]:
+    """(percorso, dimensione, data) dei file già letti in letture precedenti della stessa cartella.
+
+    Per la rilettura «solo file nuovi o cambiati» (n.55/62): un file con lo stesso percorso,
+    la stessa dimensione e la stessa data non si rilegge. Contano solo le righe lette davvero
+    (impronta presente, non «file non leggibile»).
+    """
+    from anagrafica.models import AttestatiCartellaRiga as R
+
+    qs = (R.objects.filter(lotto__cartella__iexact=lotto.cartella).exclude(lotto=lotto)
+          .exclude(sha256="").exclude(sha256="-" * 64)
+          .values_list("percorso", "dimensione", "data_file"))
+    return {(p.casefold().replace("\\", "/"), d, g) for p, d, g in qs}
+
+
 def elenca(lotto) -> int:
     from anagrafica.models import AttestatiCartellaRiga as R
 
     righe = []
+    visti = gia_letti(lotto) if lotto.solo_nuovi else set()
+    saltati = 0
     for rel, dim, giorno in _scansiona(lotto.cartella):
         if len(rel) > 500:
+            continue
+        if visti and (rel.casefold().replace("\\", "/"), min(dim, 2**31 - 1), giorno) in visti:
+            saltati += 1
             continue
         tipo = tipo_documento(rel)
         if escluso(rel):
@@ -591,6 +632,9 @@ def elenca(lotto) -> int:
             tipo_documento=tipo, storico=storico(rel), sottocartella=sottocartella(rel)[:200],
         ))
     R.objects.bulk_create(righe, batch_size=500)
+    if lotto.solo_nuovi:
+        lotto.file_saltati = saltati
+        lotto.save(update_fields=["file_saltati", "aggiornato_il"])
     return len(righe)
 
 

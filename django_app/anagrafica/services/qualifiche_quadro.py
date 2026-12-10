@@ -94,6 +94,24 @@ def regole_per_tipo(tipo_ids=None) -> dict[int, list[str]]:
     return out
 
 
+def tipi_senza_regola() -> list:
+    """Tipi di qualifica attivi che qualcuno possiede ma che nessuna regola «Serve a» chiede.
+
+    Ogni ``TipoQualifica`` ha ``n_persone`` (persone con almeno una registrazione), dal più diffuso.
+    Le loro scadute finiscono tutte in «Non richiesta oggi»: se sono obblighi (es. formazione
+    lavoratori, addetti al primo soccorso) va configurato «Serve a» nella scheda della qualifica.
+    """
+    from django.db.models import Count
+
+    from ..models import TipoQualifica
+
+    regolati = set(regole_per_tipo())
+    tipi = (TipoQualifica.objects.filter(is_active=True).exclude(pk__in=regolati)
+            .annotate(n_persone=Count("assegnazioni__legacy_anagrafica_id", distinct=True))
+            .filter(n_persone__gt=0).order_by("-n_persone", "nome"))
+    return list(tipi)
+
+
 def _tracce_passate(coppie, oggi: date) -> dict[tuple[int, int], list[str]]:
     """Per (persona, tipo): ruoli chiusi e abilitazioni MOD.128 non più attive che chiedevano la qualifica."""
     from ..models import DipendenteRuoloOperativo, RuoloQualifica

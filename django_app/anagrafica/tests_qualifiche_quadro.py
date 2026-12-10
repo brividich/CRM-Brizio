@@ -98,3 +98,24 @@ class QualificheQuadroTests(TestCase):
         fonti = {(r["persona"], r["fonte"]) for r in righe}
         self.assertIn(("SINTETICO UNO", "Requisito di oggi"), {(p.upper(), f) for p, f in fonti})
         self.assertTrue(any(r["note"].startswith("Ruolo lasciato") for r in righe))
+
+    def test_avviso_tipi_senza_regola(self):
+        tipi = qq.tipi_senza_regola()
+        self.assertEqual([(t.pk, t.n_persone) for t in tipi], [(self.libero.pk, 1)])
+        r = self.client.get(reverse("anagrafica:qualifiche_quadro"))
+        self.assertContains(r, "1 tipo di qualifica non ha nessuna regola «Serve a»")
+        self.assertContains(r, f"{self.libero.pk}/#tq-serve-a")
+        r = self.client.get(reverse("anagrafica:qualifiche_scadenzario"))
+        self.assertContains(r, "Patentino senza regola</a> · 1 persona")
+
+    def test_export_scadenzario_ha_il_motivo(self):
+        from django.test import RequestFactory
+
+        from .exports import EXPORT_SPECS
+
+        spec = EXPORT_SPECS["qualifiche_scadenzario"]
+        req = RequestFactory().get("/", {"stato": "non_richiesta"})
+        req.user = get_user_model().objects.get(username="qqd")
+        motivi = {r["motivo_nr"].split(" (")[0].split(":")[0] for r in spec.dataset(req, "filtered")}
+        self.assertTrue(any(m.startswith("Nessuna regola") for m in motivi), motivi)
+        self.assertTrue(any(m.startswith("Ruolo lasciato") for m in motivi), motivi)

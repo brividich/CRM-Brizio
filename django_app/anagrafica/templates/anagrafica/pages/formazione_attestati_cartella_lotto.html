@@ -41,6 +41,7 @@
       <div class="ac-toolbar" style="margin-bottom:0;">
         <div class="ac-chips">
           <a class="ac-chip{% if not esito %} on{% endif %}" href="?">Tutti <strong>{{ lotto.totale_file }}</strong></a>
+          {% if lotto.solo_nuovi %}<span class="ac-chip" title="Rilettura: file già letti e non cambiati (stesso percorso, dimensione e data) saltati">Già letti, saltati <strong>{{ lotto.file_saltati }}</strong></span>{% endif %}
           <a class="ac-chip{% if esito == 'attestati' %} on{% endif %}" href="?esito=attestati">Attestati <strong>{{ n_attestati }}</strong></a>
           {% if n_dal_testo %}<a class="ac-chip{% if esito == 'dal_testo' %} on{% endif %}" href="?esito=dal_testo" title="Erano «Altro» dal percorso: attestati per quello che c'è scritto">Riconosciuti dal testo <strong>{{ n_dal_testo }}</strong></a>{% endif %}
           {% if n_cartella %}<a class="ac-chip{% if esito == 'cartella' %} on{% endif %}" href="?esito=cartella" title="La cartella del file parla di un tema (antincendio, RSPP, carrelli…) che non c'entra col corso: anche quelli già caricati, da correggere nel libretto">Cartella ≠ corso <strong>{{ n_cartella }}</strong></a>{% endif %}
@@ -112,6 +113,41 @@
         {% endif %}{% endfor %}
       </div>
     </div>
+
+    {# ── Regole sospette: corso che non torna con la sottocartella (n.55/62) ── #}
+    {% if regole_sospette %}
+    <div class="fmd-panel ac-panel" id="regole-sospette" style="border-left:3px solid var(--warning);">
+      <div class="ac-label">Regole da controllare · {{ regole_sospette|length }}</div>
+      <p class="ac-hint">Regole salvate in passato con un corso che non c'entra col nome della sottocartella (valgono per tutte le letture). Scegli il corso giusto e premi «Correggi»: i file di questa lettura vengono rivalutati; gli attestati già caricati sul corso sbagliato si spostano poi da «Sposta nel corso della regola».</p>
+      <div class="fmd-tablewrap">
+        <table class="fmd-table">
+          <thead><tr><th>Sottocartella</th><th>Corso di adesso</th><th>Perché</th><th>Corso giusto</th></tr></thead>
+          <tbody>
+          {% for s in regole_sospette %}
+            <tr>
+              <td>{{ s.regola.testo }}</td>
+              <td>{{ s.regola.corso.codice }} · {{ s.regola.corso.titolo }}</td>
+              <td class="fmd-muted">{{ s.perche }}</td>
+              <td>
+                {% if puo_modificare %}
+                <form method="post" style="display:flex;gap:6px;align-items:center;">
+                  {% csrf_token %}<input type="hidden" name="azione" value="correggi_regola"><input type="hidden" name="regola" value="{{ s.regola.pk }}">
+                  <select name="corso" required>
+                    <option value="">— scegli —</option>
+                    {% for corso in corsi %}<option value="{{ corso.id }}"{% if s.proposta and corso.id == s.proposta.pk %} selected{% endif %}>{{ corso.codice }} · {{ corso.titolo }}</option>{% endfor %}
+                  </select>
+                  {% if s.proposta %}<span class="ac-proposto">proposto</span>{% endif %}
+                  <button class="fmd-btn" type="submit" data-hub-confirm="Correggere la regola «{{ s.regola.testo }}»?">Correggi</button>
+                </form>
+                {% elif s.proposta %}{{ s.proposta.codice }} · {{ s.proposta.titolo }}{% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
 
     {# ── Sottocartelle → corso ── #}
     <form method="post" class="fmd-panel ac-panel">

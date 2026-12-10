@@ -1,0 +1,8 @@
+{% comment %}Avviso: tipi di qualifica posseduti che nessuna regola «Serve a» chiede (services/qualifiche_quadro.tipi_senza_regola). Uso: include con tipi=<lista>.{% endcomment %}
+{% if tipi %}
+<details class="hub-nota" style="border-left:3px solid var(--warning);">
+  <summary>{{ tipi|length }} tip{{ tipi|length|pluralize:"o,i" }} di qualifica non {{ tipi|length|pluralize:"ha,hanno" }} nessuna regola «Serve a»: le loro scadenze non danno allarmi</summary>
+  <p>Nessun ruolo, mansione del Mansionario, processo MOD.128 o mansione di rischio li chiede, quindi le scadute e in scadenza restano «Non richiesta oggi». Se sono obblighi, apri la qualifica e compila «Serve a».</p>
+  <ul>{% for t in tipi %}<li><a href="{% url 'anagrafica:tipo_qualifica_detail' t.pk %}#tq-serve-a">{{ t.nome }}</a> · {{ t.n_persone }} person{{ t.n_persone|pluralize:"a,e" }}</li>{% endfor %}</ul>
+</details>
+{% endif %}

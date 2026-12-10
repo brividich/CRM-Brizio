@@ -40,6 +40,8 @@
         </label>
         <button class="fmd-btn fmd-btn-primary" type="submit"><svg class="fmd-ico"><use href="#i-search"/></svg>Leggi la cartella</button>
       </div>
+      {% if lotti %}<label class="ac-limite" style="display:flex;gap:6px;align-items:center;"><input type="checkbox" name="solo_nuovi" value="1" checked>
+        Solo file nuovi o cambiati: se la cartella è già stata letta, si saltano i file con lo stesso percorso, dimensione e data (i file letti restano nelle letture di prima).</label>{% endif %}
       <p class="ac-limite">Solo percorsi di rete (\\server\…), raggiungibili dall'utente con cui gira il portale. Si leggono PDF e immagini (JPG, PNG, WEBP, TIFF) fino a 15 MB;
         le cartelle di dispense, materiale didattico e prove di evacuazione vengono saltate.</p>
     </form>
@@ -57,7 +59,7 @@
               <td><a class="fmd-data-link" href="{% url 'anagrafica:formazione_attestati_cartella_lotto' l.pk %}">{{ l.creato_il|date:"d/m/Y H:i" }}</a></td>
               <td class="ac-dir">{{ l.cartella }}</td>
               <td><span class="fmd-badge {% if l.stato == 'CARICATO' %}fmd-b-green{% elif l.stato == 'ERRORE' %}fmd-b-red{% elif l.stato == 'DA_VERIFICARE' %}fmd-b-amber{% else %}fmd-b-cyan{% endif %}">{{ l.get_stato_display }}</span></td>
-              <td class="fmd-r">{{ l.totale_file }}</td>
+              <td class="fmd-r">{{ l.totale_file }}{% if l.solo_nuovi %} <span class="fmd-muted" title="Rilettura: solo file nuovi o cambiati">({{ l.file_saltati }} già letti)</span>{% endif %}</td>
               <td class="fmd-r">{{ l.file_caricati }}</td>
               <td>{% firstof l.creato_da.get_full_name l.creato_da.username "—" %}</td>
             </tr>
