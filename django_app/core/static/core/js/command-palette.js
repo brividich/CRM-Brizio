@@ -167,6 +167,26 @@
     return { kind: recent ? "recent" : "page", label: d.l, sub: d.g, url: d.u, group: d.g, recent: !!recent };
   }
 
+  /* Cosa si è cercato e con quali limiti (regola «restrizioni visibili»): fonti, massimo per gruppo,
+     fonti non arrivate in tempo, le più lente. Dati da /api/search/ (chiave «fonti»). */
+  function limitiHtml(data) {
+    var f = data && data.fonti;
+    if (!f || !f.cercate) return "";
+    var testo = "Cercato in " + f.cercate + " fonti" + (f.dalla_memoria ? " (risposta di pochi secondi fa)" : " in " + f.ms + " ms") +
+      " · al massimo " + f.per_gruppo + " risultati per gruppo: per vederli tutti apri il modulo.";
+    if (f.in_ritardo && f.in_ritardo.length) {
+      testo += '<br><span class="gs-limiti-ritardo">Non arrivate entro ' + f.attesa_s + " s, quindi non incluse: <strong>" +
+        esc(f.in_ritardo.join(", ")) + "</strong>. Riprova tra poco o cerca nel modulo.</span>";
+    }
+    if (f.errori && f.errori.length) {
+      testo += '<br><span class="gs-limiti-ritardo">Non disponibili adesso: ' + esc(f.errori.join(", ")) + ".</span>";
+    }
+    if (!f.dalla_memoria && f.lente && f.lente.length && f.ms >= 300) {
+      testo += "<br>Più lente: " + f.lente.map(function (l) { return esc(l.nome) + " " + l.ms + " ms"; }).join(", ") + ".";
+    }
+    return '<div class="gs-limiti" role="note">' + testo + "</div>";
+  }
+
   function render(q) {
     var html = "";
     var here = window.location.pathname;
@@ -240,6 +260,7 @@
             ? '<div class="gs-empty">Ricerca in corso…</div>'
             : '<div class="gs-empty">Nessun risultato per «' + esc(q) + '»</div>';
       }
+      html += limitiHtml(data);
     }
     results.innerHTML = html;
     nodes = Array.prototype.slice.call(results.querySelectorAll(".gs-item"));

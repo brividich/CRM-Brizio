@@ -108,6 +108,15 @@ Secondo giro (09/12/2026, BM25): `--guida` 83/83 su 11 moduli (gate del release 
 
 Aggiungere un modulo: creare `<app>/guida_dinamica.py`, metterlo in `core.guida_dinamica.MODULI` e scrivere `ai_assistant/eval/golden_guida_<app>.jsonl` con almeno 3 casi.
 
+## Velocità di Ctrl+K e dell'Assistente (10/12/2026, n.84/n.73)
+
+Misura di produzione del 10/12: brief del giorno 22,8 s di media, Ctrl+K 7,3 s sulle richieste lente, ricerca documenti 9 s, vettori `ai_embed:*` 938 MB su 1 GB della cache su tabella.
+
+- **Tempi per fonte in Ctrl+K** (`core/views.py`, `_esegui_blocchi_ricerca(..., tempi=)`, `_gs_riepilogo_tempi`): `/api/search/` restituisce `fonti` (fonti cercate, ms totali, le 3 più lente, fonti in ritardo o in errore, massimo per gruppo, attesa). La palette lo scrive sotto i risultati. Attesa massima `GLOBAL_SEARCH_TIMEOUT_SECONDS` da 8 a 3 s: le fonti oltre l'attesa sono dichiarate «non incluse». Ricerca oltre `GLOBAL_SEARCH_SLOW_LOG_MS` (1500) o con fonti in ritardo: una riga di log con le fonti più lente, senza il testo cercato.
+- **Ricerca documenti** (`api_cerca_documenti`): guide, risorse e accesso SGI della persona restano in memoria `AI_PERMESSI_DOCUMENTI_CACHE_SECONDS` (120) per la stessa versione dei permessi; risposta con `ms`, log oltre la soglia.
+- **Brief del giorno in background** (`OLLAMA_DAILY_BRIEF_ASYNC`, default on): senza brief in cache la richiesta risponde subito `202 pending` e un thread lo prepara (`prepara_brief`, uno alla volta per persona); il riquadro richiede ogni 4 s per circa 2 minuti. Il testo di riserva (AI che non risponde) resta in cache 10 minuti invece che tutto il giorno.
+- **Vettori su file** (`ai_assistant/vettori_file.py`, `OLLAMA_EMBED_STORE=file`, `OLLAMA_EMBED_STORE_DIR`): un file `vettori_<impronta modello>.npz` in `media_private/rag/` (float32, senza pickle, scrittura atomica) con i soli vettori dei brani attuali. Il primo giro recupera una volta i vettori dalla vecchia cache; dopo una ricostruzione riuscita il cluster toglie una volta le voci `ai_embed:*` dalla tabella della cache (`pulisci_cache_vecchia`, segno `vettori_cache_pulita.ok`). `OLLAMA_EMBED_STORE=cache` torna al comportamento precedente.
+
 ## Hardening ottobre 2026
 
 - Al massimo `OLLAMA_MAX_CONCURRENT_REQUESTS` (default 3) chiamate al modello contemporanee per processo: oltre il limite l'utente riceve subito «assistente occupato» invece di occupare un thread del server web.

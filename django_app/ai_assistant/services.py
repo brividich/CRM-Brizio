@@ -1332,13 +1332,24 @@ def _embeddings_for_chunks(
     """
     if not chunks:
         return []
+    from . import vettori_file
+
     persist = bool(getattr(settings, "OLLAMA_EMBED_PERSIST", True))
+    su_file = persist and vettori_file.attivo()
     cache_keys = [_embed_cache_key(model, c) for c in chunks]
     cached_map: dict[str, Any] = {}
     if reuse:
         cached_map.update({key: reuse[key] for key in cache_keys if key in reuse})
     to_read = [key for key in cache_keys if key not in cached_map]
-    if persist and to_read:
+    file_allineato = False
+    if su_file:
+        # Vettori su file (vettori_file.py): una lettura sola, niente cache su tabella.
+        dal_file, voci_file = vettori_file.leggi(model, cache_keys)
+        file_allineato = len(dal_file) == len(cache_keys) == voci_file
+        cached_map.update({key: vec for key, vec in dal_file.items() if key not in cached_map})
+        to_read = [key for key in to_read if key not in cached_map]
+    # Col file attivo la cache serve solo a recuperare, una volta, i vettori del vecchio sistema.
+    if persist and to_read and (not su_file or not vettori_file.percorso(model).exists()):
         # get_many A BATCH: una IN(...) con migliaia di chiavi sfonda il limite di
         # parametri del backend (SQL Server ~2100, SQLite 999) -> la lettura intera
         # fallirebbe e ricalcoleremmo TUTTI gli embedding ad ogni rebuild (~140s di
@@ -1360,6 +1371,13 @@ def _embeddings_for_chunks(
             embeddings[i] = vec
         else:
             missing.append(i)
+
+    def _salva_su_file() -> None:
+        # Solo i brani di adesso: i vettori dei documenti cambiati escono dal file da soli.
+        if su_file:
+            noti = {cache_keys[i]: vec for i, vec in enumerate(embeddings) if vec is not None}
+            if noti and (missing or not file_allineato):
+                vettori_file.scrivi(model, noti)
 
     if missing and max_compute is not None and len(missing) > max_compute:
         logger.info(
@@ -1395,7 +1413,7 @@ def _embeddings_for_chunks(
             for offset, i in enumerate(group):
                 embeddings[i] = vectors[offset]
                 batch_store[cache_keys[i]] = vectors[offset]
-            if persist and batch_store:
+            if persist and batch_store and not su_file:
                 try:
                     cache.set_many(batch_store, timeout=ttl)
                 except Exception:
@@ -1403,8 +1421,10 @@ def _embeddings_for_chunks(
             if pause_s:
                 time.sleep(pause_s)
         if failed:
+            _salva_su_file()  # il progresso resta: il prossimo giro calcola solo il resto
             return None  # questo build resta BM25-only; il progresso e' in cache
 
+    _salva_su_file()
     if any(vec is None for vec in embeddings):
         return None
     return [vec for vec in embeddings]  # type: ignore[misc]
@@ -1706,6 +1726,10 @@ def _embed_cache_max_entries() -> int | None:
 def _warn_if_embed_cache_too_small(n_chunks: int) -> None:
     """Avvisa se i chunk superano MAX_ENTRIES: gli embedding verrebbero cullati e
     ricalcolati a ogni rebuild (causa reale della latenza ~95s del 2026-06-29)."""
+    from . import vettori_file
+
+    if vettori_file.attivo():
+        return  # vettori su file: la cache non li pota
     max_entries = _embed_cache_max_entries()
     if max_entries is not None and n_chunks > max_entries:
         logger.warning(
@@ -1728,7 +1752,10 @@ def _record_rag_index_status(index: "KnowledgeIndex", chunks: list[KnowledgeChun
 
         total = len(chunks)
         sgi = sum(1 for c in chunks if c.source.startswith(("spec:", "proc:")))
-        max_entries = _embed_cache_max_entries()
+        from . import vettori_file
+
+        su_file = vettori_file.attivo()
+        max_entries = None if su_file else _embed_cache_max_entries()
         embed_on = bool(embeddings_enabled())
         cache.set(
             _RAG_STATUS_CACHE_KEY,
@@ -1741,6 +1768,7 @@ def _record_rag_index_status(index: "KnowledgeIndex", chunks: list[KnowledgeChun
                 "embeddings_ready": bool(getattr(index, "embeddings", None)),
                 "embed_model": getattr(index, "embed_model", "") or "",
                 "cache_max_entries": max_entries,
+                "vettori_su": "file" if su_file else "cache",
                 "oversized": bool(embed_on and max_entries is not None and total > max_entries),
             },
             timeout=7 * 24 * 3600,

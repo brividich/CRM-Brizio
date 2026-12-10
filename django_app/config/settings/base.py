@@ -324,6 +324,9 @@ OLLAMA_DAILY_BRIEF_ENABLED = env_bool("OLLAMA_DAILY_BRIEF_ENABLED", True)
 # Timeout dedicato (piu' corto) per il brief giornaliero: non e' critico e non
 # deve occupare un worker per l'intero OLLAMA_REQUEST_TIMEOUT_SECONDS; degrada a fallback.
 OLLAMA_DAILY_BRIEF_TIMEOUT_SECONDS = int(env("OLLAMA_DAILY_BRIEF_TIMEOUT_SECONDS", "45") or "45")
+# Brief non in cache: si prepara in background (la richiesta risponde subito «in preparazione» e il
+# riquadro richiede dopo pochi secondi) invece di tenere fermo un thread del server per 20-25 s.
+OLLAMA_DAILY_BRIEF_ASYNC = env_bool("OLLAMA_DAILY_BRIEF_ASYNC", True)
 # Brief preparato all'alba dal cluster per chi lo ha aperto negli ultimi N giorni (ai_assistant/daily_brief_notturno.py).
 OLLAMA_DAILY_BRIEF_NOTTURNO = env_bool("OLLAMA_DAILY_BRIEF_NOTTURNO", True)
 OLLAMA_DAILY_BRIEF_NOTTURNO_GIORNI = int(env("OLLAMA_DAILY_BRIEF_NOTTURNO_GIORNI", "14") or "14")
@@ -393,8 +396,12 @@ ACL_BINDINGS_CACHE_SECONDS = int(env("ACL_BINDINGS_CACHE_SECONDS", "60") or "60"
 # per la stessa domanda della stessa persona (0 = spento).
 GLOBAL_SEARCH_PARALLEL = env_bool("GLOBAL_SEARCH_PARALLEL", True)
 GLOBAL_SEARCH_WORKERS = int(env("GLOBAL_SEARCH_WORKERS", "8") or "8")
-GLOBAL_SEARCH_TIMEOUT_SECONDS = float(env("GLOBAL_SEARCH_TIMEOUT_SECONDS", "8") or "8")
+GLOBAL_SEARCH_TIMEOUT_SECONDS = float(env("GLOBAL_SEARCH_TIMEOUT_SECONDS", "3") or "3")
+# Ricerca oltre questa soglia (o con fonti in ritardo): una riga nel log con le fonti più lente. 0 = mai.
+GLOBAL_SEARCH_SLOW_LOG_MS = int(env("GLOBAL_SEARCH_SLOW_LOG_MS", "1500") or "0")
 GLOBAL_SEARCH_RESULT_CACHE_SECONDS = int(env("GLOBAL_SEARCH_RESULT_CACHE_SECONDS", "30") or "30")
+# Ricerca nei documenti dell'assistente (Ctrl+K): secondi in memoria di guide/risorse/SGI visibili alla persona (0 = spenta).
+AI_PERMESSI_DOCUMENTI_CACHE_SECONDS = int(env("AI_PERMESSI_DOCUMENTI_CACHE_SECONDS", "120") or "0")
 # Ricerca globale: secondi in memoria dell'elenco dei documenti SGI in vigore (0 = spento).
 GLOBAL_SEARCH_DOCUMENTI_CACHE_SECONDS = int(env("GLOBAL_SEARCH_DOCUMENTI_CACHE_SECONDS", "60") or "60")
 
@@ -523,6 +530,11 @@ RAG_EMBED_OPENAI_BASE_URL = env("RAG_EMBED_OPENAI_BASE_URL", "")
 RAG_EMBED_OPENAI_MODEL = env("RAG_EMBED_OPENAI_MODEL", "")
 RAG_EMBED_OPENAI_API_KEY = env("RAG_EMBED_OPENAI_API_KEY", "")
 OLLAMA_EMBED_PERSIST = env_bool("OLLAMA_EMBED_PERSIST", True)
+# Dove stanno i vettori dei brani (ai_assistant/vettori_file.py): "file" = un file per modello nello
+# storage privato (default, fuori dalla cache su tabella: non scadono e non vengono potati), "cache" =
+# voci ai_embed:* della cache default come prima. OLLAMA_EMBED_STORE_DIR vuoto = media_private/rag.
+OLLAMA_EMBED_STORE = env("OLLAMA_EMBED_STORE", "file")
+OLLAMA_EMBED_STORE_DIR = env("OLLAMA_EMBED_STORE_DIR", "")
 OLLAMA_EMBED_CACHE_TTL = int(env("OLLAMA_EMBED_CACHE_TTL", "2592000") or "2592000")
 # Lettura cache embeddings a batch: una get_many con migliaia di chiavi sfonda il
 # limite parametri del backend (SQL Server ~2100, SQLite 999) -> la lettura fallirebbe

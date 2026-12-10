@@ -30,7 +30,7 @@ GUIDA = {
                     "Leggi «Da fare adesso»: i passi sono in ordine di urgenza e ognuno ha il pulsante vero della pagina.",
                     "Clicca il pulsante del passo: si apre il riquadro o il dialogo giusto.",
                     "Per capire uno stato o una soglia apri «Stati e soglie di questa pagina»: c'è anche il valore impostato adesso.",
-                    "Se ti serve altro scrivi la domanda in fondo: l'assistente sa da quale pagina arrivi.",
+                    "Se ti serve altro scrivi la domanda in fondo: si apre l'Assistente con la domanda già inviata e sa da quale pagina arrivi.",
                 ]),
                 ("nota", "Vedi solo i passi che puoi fare con i tuoi permessi. Nelle pagine senza guida dinamica trovi i capitoli della guida del modulo."),
             ],
@@ -88,6 +88,20 @@ GUIDA = {
                 "Subito dopo un aggiornamento o un riavvio il portale prepara l'indice dei documenti: le prime risposte possono essere più lente, poi tornano normali.",
                 "Dopo un aggiornamento che cambia l'indice lancia l'indicizzazione dal terminale del Setup Wizard (preset AI/RAG, index_sgi_documents).",
                 "Se resta lenta: Centrale di comando → controllo AI (server AI spento o modello da ricaricare) e verifica che il qcluster giri (tiene caldo il modello).",
+            ],
+        },
+        {
+            "sintomo": "Il riquadro «Il tuo brief di oggi» resta su «Preparo il riepilogo del giorno…»",
+            "fare": [
+                "La prima volta del giorno il brief si prepara in background (circa mezzo minuto): intanto puoi usare la pagina, il riquadro si aggiorna da solo.",
+                "Dopo circa due minuti senza risposta compare «Brief non disponibile al momento»: il server AI è lento o spento, controlla la Centrale di comando.",
+                "Se l'AI non ha risposto il testo di riserva resta solo 10 minuti: poi il brief viene richiesto di nuovo.",
+            ],
+        },
+        {
+            "sintomo": "Scrivendo dal riquadro «Cosa faccio qui?» la chat rispondeva «errore 403»",
+            "fare": [
+                "Corretto: la domanda partiva prima che la pagina avesse il codice di sicurezza della sessione. Se ricapita ricarica la pagina (Ctrl+F5) e riprova.",
             ],
         },
         {

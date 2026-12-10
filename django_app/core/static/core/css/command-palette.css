@@ -12,3 +12,8 @@
   .gs-overlay{padding-top:12px}
   .gs-footer{display:none}
 }
+/* Limiti e tempi della ricerca sotto i risultati (fonti cercate, massimo per gruppo, fonti in ritardo). */
+.gs-limiti{padding:8px 18px 10px;border-top:1px dashed var(--border);font-size:var(--fs-xs);color:var(--text-light);line-height:1.45}
+.gs-limiti strong{color:var(--text);font-weight:600}
+.gs-limiti-ritardo{color:#b45309}
+body.theme-dark .gs-limiti-ritardo{color:#fcd34d}

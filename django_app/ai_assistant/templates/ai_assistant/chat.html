@@ -216,9 +216,12 @@
   var conversationId = null;
 
   /* ── CSRF ────────────────────────────────────────────────────── */
+  /* Meta in testata; se manca (pagina in cache vecchia) il cookie: senza token il server risponde 403. */
   function csrf() {
     var m = document.querySelector("meta[name='csrf-token']");
-    return m ? m.getAttribute("content") : "";
+    if (m && m.getAttribute("content")) return m.getAttribute("content");
+    var c = document.cookie.match(/(?:^|;)\s*csrftoken=([^;]+)/);
+    return c ? decodeURIComponent(c[1]) : "";
   }
 
   /* ── Auto-resize textarea ───────────────────────────────────── */
@@ -1134,20 +1137,25 @@
     } catch (_) { /* nessuna conversazione da riaprire */ }
   }
 
-  /* Domanda arrivata dalla barra «Cerca o vai a…» (?q=): si scrive e si invia una
-     volta sola, poi si toglie dall'indirizzo così un ricaricamento non la rimanda. */
-  try {
-    var pageUrl = new URL(window.location.href);
-    var askedFromSearch = (pageUrl.searchParams.get("q") || "").trim();
-    if (askedFromSearch && form && input && !input.disabled) {
-      pageUrl.searchParams.delete("q");
-      pageUrl.searchParams.delete("pagina");
-      window.history.replaceState(null, "", pageUrl.pathname + pageUrl.search + pageUrl.hash);
-      input.value = askedFromSearch.slice(0, parseInt(input.getAttribute("maxlength") || "4000", 10));
-      if (form.requestSubmit) form.requestSubmit();
-      else form.dispatchEvent(new Event("submit", { cancelable: true }));
-    }
-  } catch (_) { /* nessuna domanda da inviare */ }
+  /* Domanda arrivata dalla barra «Cerca o vai a…» o da «Cosa faccio qui?» (?q=): si scrive e si invia
+     una volta sola, poi si toglie dall'indirizzo così un ricaricamento non la rimanda. Si invia a pagina
+     caricata: prima il token CSRF poteva non esserci ancora e il server rispondeva 403. */
+  function inviaDomandaDaIndirizzo() {
+    try {
+      var pageUrl = new URL(window.location.href);
+      var askedFromSearch = (pageUrl.searchParams.get("q") || "").trim();
+      if (askedFromSearch && form && input && !input.disabled) {
+        pageUrl.searchParams.delete("q");
+        pageUrl.searchParams.delete("pagina");
+        window.history.replaceState(null, "", pageUrl.pathname + pageUrl.search + pageUrl.hash);
+        input.value = askedFromSearch.slice(0, parseInt(input.getAttribute("maxlength") || "4000", 10));
+        if (form.requestSubmit) form.requestSubmit();
+        else form.dispatchEvent(new Event("submit", { cancelable: true }));
+      }
+    } catch (_) { /* nessuna domanda da inviare */ }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", inviaDomandaDaIndirizzo);
+  else inviaDomandaDaIndirizzo();
 
   /* ── Save to FAQ ────────────────────────────────────────────── */
   learnBtn && learnBtn.addEventListener("click", async function () {

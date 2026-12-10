@@ -64,3 +64,50 @@ class RispostaRiusataTests(TestCase):
             self.assertEqual(esegui.call_count, 2)
             self._cerca("pompe")
             self.assertEqual(esegui.call_count, 3)
+
+
+@override_settings(GLOBAL_SEARCH_PARALLEL=True, GLOBAL_SEARCH_TIMEOUT_SECONDS=0.3)
+class TempiPerFonteTests(SimpleTestCase):
+    """n.84: tempi per fonte e fonti in ritardo, da mostrare sotto i risultati di Ctrl+K."""
+
+    def test_tempi_esiti_e_fonti_in_ritardo(self):
+        tempi: list = []
+        out = views._esegui_blocchi_ricerca(
+            [("Svelta", _blocco("a")), ("Rotta", _blocco("x", errore=True)), ("Lenta", _blocco("z", 0.8))],
+            tempi=tempi,
+        )
+        self.assertEqual(out, ["a"])
+        esiti = {t["nome"]: t["esito"] for t in tempi}
+        self.assertEqual(esiti, {"Svelta": "ok", "Rotta": "errore", "Lenta": "in_ritardo"})
+        self.assertEqual(next(t for t in tempi if t["nome"] == "Svelta")["n"], 1)
+
+    @override_settings(GLOBAL_SEARCH_PARALLEL=False)
+    def test_tempi_anche_in_fila(self):
+        tempi: list = []
+        views._esegui_blocchi_ricerca([("A", _blocco("a")), ("B", _blocco("b"))], tempi=tempi)
+        self.assertEqual([t["nome"] for t in tempi], ["A", "B"])
+        self.assertTrue(all(isinstance(t["ms"], int) for t in tempi))
+
+    def test_riepilogo_con_limiti_visibili_e_riga_di_log(self):
+        tempi = [{"nome": "Ticket", "ms": 900, "n": 2, "esito": "ok"},
+                 {"nome": "Corsi", "ms": None, "n": 0, "esito": "in_ritardo"},
+                 {"nome": "Asset", "ms": 20, "n": 0, "esito": "ok"}]
+        with self.assertLogs("core.views", level="WARNING") as log:
+            r = views._gs_riepilogo_tempi(tempi, 1000, "pompa")
+        self.assertEqual(r["cercate"], 3)
+        self.assertEqual(r["in_ritardo"], ["Corsi"])
+        self.assertEqual(r["lente"][0], {"nome": "Ticket", "ms": 900})
+        self.assertEqual(r["per_gruppo"], 5)
+        self.assertNotIn("pompa", log.output[0])  # niente testo cercato nel log
+
+
+class RispostaConFontiTests(TestCase):
+    def test_la_risposta_porta_tempi_e_limiti(self):
+        user = get_user_model().objects.create_superuser("gs_fonti", "gsf@example.invalid", "x")
+        req = RequestFactory().get("/api/search/", {"q": "zzqqxx"})
+        req.user = user
+        req.session = {}
+        dati = __import__("json").loads(views.api_global_search(req).content)
+        self.assertIn("fonti", dati)
+        self.assertGreater(dati["fonti"]["cercate"], 10)
+        self.assertEqual(dati["fonti"]["per_gruppo"], 5)
