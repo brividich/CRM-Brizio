@@ -12,7 +12,7 @@ from __future__ import annotations
 from django.conf import settings
 from django.db import models
 
-__all__ = ["ProspettoModifica", "ProspettoStruttura", "StrutturaRevisione"]
+__all__ = ["OrganigrammaFoto", "ProspettoModifica", "ProspettoStruttura", "StrutturaRevisione"]
 
 
 class StrutturaRevisione(models.Model):
@@ -103,3 +103,25 @@ class ProspettoModifica(models.Model):
 
     def __str__(self) -> str:
         return f"{self.get_tipo_display()} #{self.soggetto_id}"
+
+
+class OrganigrammaFoto(models.Model):
+    """Fotografia dell'organigramma vivo (n.56, 10/12/2026): capi, reparti, aree, ruoli e responsabili.
+
+    Una ogni notte, ma solo se qualcosa è cambiato dall'ultima: «com'era al…» prende l'ultima foto
+    fino a quel giorno, il registro delle modifiche confronta le foto una dopo l'altra. Dentro solo id
+    (persone) e nomi di reparti, aree e ruoli: i nomi delle persone si leggono dall'anagrafica.
+    """
+
+    giorno = models.DateField(unique=True)
+    dati = models.JSONField(default=dict)
+    impronta = models.CharField(max_length=64, db_index=True)
+    creata_il = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Foto dell'organigramma"
+        verbose_name_plural = "Foto dell'organigramma"
+        ordering = ["-giorno"]
+
+    def __str__(self) -> str:
+        return f"Organigramma al {self.giorno:%d/%m/%Y}"

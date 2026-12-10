@@ -44,6 +44,7 @@ from . import views_formazione_integrita
 from . import views_formazione_corsi_doppi
 from . import views_ricerca
 from . import views_organigramma_ufficiale as views_org_uff
+from . import views_organigramma_controllo
 from . import views_organigramma_firma as views_org_firma
 
 app_name = "anagrafica"
@@ -481,6 +482,7 @@ urlpatterns = [
     path("la-mia-scheda/miei-dati.zip", views_mia_scheda.miei_dati_zip, name="miei_dati_zip"),
     path("la-mia-scheda/rettifica/", views_mia_scheda.segnala_rettifica, name="segnala_rettifica"),
     path("organigramma/", views.organigramma, name="organigramma"),
+    path("organigramma/controllo/", views_organigramma_controllo.organigramma_controllo, name="organigramma_controllo"),
     path("organigramma/coerenza-capi/", views_coerenza_capi.coerenza_capi, name="coerenza_capi"),
     path("organigramma/coerenza-capi/<int:legacy_id>/eccezione", views_coerenza_capi.coerenza_capi_eccezione,
          name="coerenza_capi_eccezione"),
