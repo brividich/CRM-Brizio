@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anagrafica: «Confronto HR TOOLS» (n.57-58 Fase 3), migrazione 0300
+- Nuova pagina `/anagrafica/formazione/hrtools-confronto/` (link da Integrità dati, voce di menu e permesso copiati da Integrità dati): carica l'export `courses-person.xlsx`, confronta ogni riga con il portale, prova a secco, «Applica (foto prima)» solo per i casi certi (edizioni mancanti con persona per codice fiscale, corso trovato e superato; completamenti con fine dopo l'estrazione portati alla data di estrazione), «Ripristina com'era». Il resto va nell'elenco «Da sistemare», un gruppo per motivo, filtrabile e ricercabile. Niente cancellato.
+- File: `anagrafica/models_formazione.py` (`HrtoolsConfronto`, `HrtoolsConfrontoRiga`), `migrations/0300_hrtools_confronto.py`, `services/hrtools_confronto.py`, `services/formazione_foto.py` (il ripristino annulla anche iscrizioni ed edizioni create, chiavi `nuovo:`), `views_hrtools_confronto.py`, `urls.py`, `templates/anagrafica/pages/formazione_hrtools_confronto.html`, `formazione_integrita.html` (link), `core/audit_policy.py`, `core/guide_moduli/contenuti/anagrafica.py`, `docs/moduli/anagrafica.md`, `hub_tools/schema_db.py`, test `tests_hrtools_confronto.py`.
+
 ### Anagrafica: migrazione di unione `0299_merge_nomine_mail_esclusa`
 - Unisce le due `0298` arrivate insieme (`attestati_cartella_nomine` e `mail_esclusa_persona`); nessuna operazione.
 
