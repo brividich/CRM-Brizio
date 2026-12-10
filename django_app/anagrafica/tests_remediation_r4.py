@@ -234,8 +234,9 @@ class CompletamentiMultiTests(TestCase):
                                               data_scadenza=OGGI - timedelta(days=35))  # scaduto
         TrainingEmployeeRecord.objects.create(corso=c1, legacy_anagrafica_id=802, idoneo=False,
                                               data_completamento=OGGI - timedelta(days=10))  # non idoneo
-        TrainingEmployeeRecord.objects.create(corso=c2, legacy_anagrafica_id=802, idoneo=True,
-                                              data_completamento=OGGI + timedelta(days=10))  # futuro
+        fut = TrainingEmployeeRecord.objects.create(corso=c2, legacy_anagrafica_id=802, idoneo=True,
+                                                    data_completamento=OGGI)
+        TrainingEmployeeRecord.objects.filter(pk=fut.pk).update(data_completamento=OGGI + timedelta(days=10))  # futuro storico
         TrainingEmployeeRecord.objects.create(corso=c2, legacy_anagrafica_id=803, idoneo=True,
                                               data_completamento=OGGI - timedelta(days=10),
                                               data_scadenza=OGGI + timedelta(days=300))

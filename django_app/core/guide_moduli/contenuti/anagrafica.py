@@ -399,7 +399,10 @@ GUIDA = {
                       "superato, fine entro la data di estrazione), «in automatico: fine dopo l'estrazione» (un solo "
                       "completamento con un'altra data: va alla data di estrazione, come nell'import di dicembre), «da "
                       "sistemare a mano» (tutto il resto: persona non trovata, nome e codice fiscale di due persone "
-                      "diverse, riga senza inizio, iscrizione doppia, completamento con altra data, non superato…)."),
+                      "diverse, riga senza inizio, iscrizione doppia, completamento con altra data, non superato, "
+                      "completamento già nel corso gemello…). «Completamento già nel corso gemello»: la persona ha già "
+                      "il corso, nello stesso anno, sull'altro corso della coppia di «Corsi doppi»; non si crea un "
+                      "secondo completamento, si decide la coppia in «Corsi doppi»."),
                 ("p", "«Prova a secco» dice quante edizioni, iscrizioni e completamenti verranno creati e quante date "
                       "allineate. «Applica (foto prima)» salva prima la foto (date di prima ed elenco di ciò che crea), "
                       "poi corregge solo i due gruppi automatici; niente si cancella. «Ripristina com'era» "
@@ -891,7 +894,16 @@ GUIDA = {
                     "Elenco Corsi: «Assegna tipo» e «Imposta validità» in blocco; filtro «Una tantum da rivedere».",
                     "Corsi senza tipo: efficacia dopo 3 mesi (modificabile in Tipi di corso).",
                     "Qualifiche → «Allinea dai corsi fatti»: qualifiche dei completamenti precedenti al collegamento.",
-                    "Integrità dati → completamenti con data futura: «Porta alla data reale» o «Annulla con motivo».",
+                    "Integrità dati → completamenti con data futura: «Porta alla data reale» o «Annulla con motivo». "
+                    "La data reale è l'ultima presenza della persona nel registro; senza presenze, la fine dell'edizione "
+                    "se è già passata e l'edizione dura al massimo 31 giorni. Un'edizione lunga (es. formazione NC "
+                    "annuale 01/01-31/12) senza presenze resta «sconosciuta»: la data si decide a mano.",
+                    "Un completamento non si salva mai con una data futura, da nessuna strada (aula, «Leggi un "
+                    "attestato», preinserimento, import). «Chiudi l'edizione» e gli import usano l'ultima presenza della "
+                    "persona, non la fine dell'edizione; se nel gestionale la fine è prima dell'inizio, il completamento "
+                    "prende la data dell'edizione corretta.",
+                    "Una qualifica non torna indietro: un completamento più vecchio di quella già registrata (import "
+                    "storico, attestato dalla cartella) non cambia la data di conseguimento.",
                     "Integrità dati → «Completamenti prima dell'assunzione»: corsi datati prima dell'ingresso in azienda (la più "
                     "vecchia tra prima assunzione, assunzione corrente e primo contratto dello storico contratti). «Perché "
                     "succede» divide le persone per causa, una per persona: Persona o data sbagliata (meno di 15 anni alla data "
