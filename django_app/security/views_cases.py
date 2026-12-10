@@ -393,6 +393,9 @@ def alerts_bulk(request):
     if action == "false_positive" and not reason:
         messages.error(request, "Per marcare come falso positivo scrivi il motivo.")
         return redirect(back)
+    if action == "accepted_risk" and len(reason) < 10:
+        messages.error(request, "Per accettare il rischio scrivi il motivo (almeno 10 caratteri): resta nella chiusura dell'alert.")
+        return redirect(back)
     until = None
     if action == "snooze":
         from django.utils import timezone
@@ -408,6 +411,9 @@ def alerts_bulk(request):
     handlers = {
         "acknowledge": (lambda alert: acknowledge_alert(alert, actor=actor, reason=reason or "Presa in carico massiva"), {Status.NEW, Status.OPEN}),
         "close": (lambda alert: close_alert(alert, actor=actor, reason=reason or "Chiusura massiva"), set(ACTIVE_ALERT_STATUSES)),
+        # Chiusura con esito «Rischio accettato» (n.33): stesso motivo scritto su tutti gli alert scelti.
+        "accepted_risk": (lambda alert: close_alert(alert, actor=actor, reason=reason, outcome="accepted_risk", batch=batch, user=request.user),
+                          set(ACTIVE_ALERT_STATUSES)),
         "false_positive": (lambda alert: mark_false_positive(alert, actor=actor, reason=reason, batch=batch, user=request.user), set(ACTIVE_ALERT_STATUSES)),
         # Come «Posticipa» della scheda alert: solo alert attivi non già rimandati.
         "snooze": (lambda alert: snooze_alert(alert, until, actor=actor, reason=reason or "Rimando massivo"), set(ACTIVE_ALERT_STATUSES) - {Status.SNOOZED}),

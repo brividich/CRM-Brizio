@@ -1,0 +1,15 @@
+{# Testa comune del Registro identità: controlli come KPI compatti, scelta della vista, lettura. #}
+<nav class="hub-kpi-riga idp-kpi" aria-label="Controlli del registro">
+  {% for c in controlli %}
+  <a class="hub-kpi {% if c.tono == 'critical' %}hub-kpi--pericolo{% elif c.tono == 'warning' %}hub-kpi--avviso{% else %}hub-kpi--info{% endif %}{% if not c.count %} is-zero{% endif %}{% if c.active %} is-active{% endif %}" href="{% url 'security:identita_account' %}?c={{ c.code }}" title="{{ c.label }}"{% if c.active %} aria-current="true"{% endif %}><span class="hub-kpi__n">{{ c.count }}</span><span class="hub-kpi__l">{{ c.breve }}</span></a>
+  {% endfor %}
+  <a class="hub-kpi{% if not n_silenziati %} is-zero{% endif %}{% if controllo == 'silenziati' %} is-active{% endif %}" href="{% url 'security:identita_account' %}?c=silenziati" title="Voci con «Non segnalare più»: motivo, scadenza, riattiva"><span class="hub-kpi__n">{{ n_silenziati }}</span><span class="hub-kpi__l">Non segnalati</span></a>
+</nav>
+<div class="idp-barra">
+  <span class="sec-chip-row idp-viste" aria-label="Vista">
+    <a class="sec-chip{% if vista == 'persone' %} is-active{% endif %}" href="{% url 'security:identita_account' %}"{% if vista == 'persone' %} aria-current="page"{% endif %}>Per persona</a>
+    <a class="sec-chip{% if vista == 'account' and not controllo %} is-active{% endif %}" href="{% url 'security:identita_account' %}?vista=account"{% if vista == 'account' and not controllo %} aria-current="page"{% endif %}>Per account</a>
+  </span>
+  <span class="sec-small sec-muted">Lettura ogni notte alle 05:50{% if lettura %}: ultima il {{ lettura.finita_il|date:"d/m/Y H:i" }}{% endif %}{% if in_corso %} · <strong>lettura in corso</strong>{% endif %}</span>
+  {% if can_manage %}<form method="post" action="{% url 'security:identita_account' %}">{% csrf_token %}<input type="hidden" name="azione" value="aggiorna"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="hub-btn hub-btn--piatto" type="submit"{% if in_corso %} disabled{% endif %}>Aggiorna ora</button></form>{% endif %}
+</div>

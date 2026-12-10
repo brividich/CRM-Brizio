@@ -67,3 +67,18 @@ class EstendiTests(TestCase):
         self.assertContains(r, 'name="includi" value="uguali"')
         self.assertContains(r, reverse("security:alerts_bulk_estendi"))
         self.assertNotContains(r, "{# Barra")
+
+    def test_accetta_il_rischio_in_blocco_chiede_il_motivo(self):
+        a = self.servizio("Demo Agent", "PC-SINT-01")
+        b = self.servizio("Demo Agent", "PC-SINT-02")
+        url, back = reverse("security:alerts_bulk"), reverse("security:segnalazioni")
+        self.client.post(url, {"alert_ids": [a.pk, b.pk], "action": "accepted_risk", "reason": "corto", "next": back})
+        a.refresh_from_db()
+        self.assertEqual(a.status, Status.NEW)
+        self.client.post(url, {"alert_ids": [a.pk, b.pk], "action": "accepted_risk", "reason": "Servizio approvato dall'IT", "next": back})
+        for alert in (a, b):
+            alert.refresh_from_db()
+            self.assertEqual(alert.status, Status.CLOSED)
+        r = self.client.get(back)
+        self.assertContains(r, 'value="accepted_risk"')
+        self.assertContains(r, 'name="snooze_until"')

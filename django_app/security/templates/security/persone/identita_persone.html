@@ -1,0 +1,65 @@
+{% extends "security/_base_soc.html" %}
+{% load static %}
+
+{% block title %}Account e titolari | Security Center AI{% endblock %}
+{% block page_marker %}Persone{% endblock %}
+{% block page_title %}Account e titolari{% endblock %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'security/identita.css' %}?v=20261210">{% endblock %}
+
+{% block soc_content %}
+<section class="sec-panel">
+  {% include "security/persone/_identita_testa.html" %}
+  <form class="sec-filter-bar idp-filtri" method="get">
+    <span class="sec-chip-row" aria-label="Chi">
+      {% for f in filtri_gruppo %}<a class="sec-chip{% if f.active %} is-active{% endif %}{% if not f.count %} is-empty{% endif %}" href="?f={{ f.code }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if not presenti %}&amp;presenti=0{% endif %}"{% if f.active %} aria-current="true"{% endif %}>{{ f.label }} <strong>{{ f.count }}</strong></a>{% endfor %}
+    </span>
+    <input type="hidden" name="f" value="{{ filtro }}">
+    <input type="search" name="q" value="{{ q }}" placeholder="Cerca persona, account o ditta" autocomplete="off" aria-label="Cerca">
+    <label class="idp-check"><input type="checkbox" name="presenti" value="0"{% if not presenti %} checked{% endif %}> anche gli account spariti</label>
+    <button class="hub-btn hub-btn--primario" type="submit">Cerca</button>
+    {% if q or filtro or not presenti %}<a class="hub-btn hub-btn--piatto" href="{% url 'security:identita_account' %}">Reimposta</a>{% endif %}
+    <details class="idp-esporta"><summary class="hub-btn hub-btn--piatto">Esporta</summary>
+      <span class="idp-esporta__voci"><a href="?{% querystring formato='xlsx' p=None %}">Excel</a><a href="?{% querystring formato='pdf' p=None %}">PDF</a><a href="?{% querystring formato='csv' p=None %}">CSV</a></span>
+    </details>
+  </form>
+  <details class="hub-nota"><summary>Cosa mostra questa pagina</summary>
+    <p>Una riga per persona, con i suoi account sotto i sistemi: Active Directory, Microsoft 365, VPN, portale e badge sono account diversi della stessa persona, non doppioni. I fornitori sono raggruppati per tecnico (o per ditta), gli account senza titolare e di servizio per nome (lo stesso nome in AD, VPN e portale fa una riga sola).</p>
+    <p>Semaforo, con le regole della scheda dipendente «Account e accessi»: <strong>rosso</strong> account usato o attivo dopo la cessazione, fornitore senza contratto valido; <strong>giallo</strong> account da disattivare all'uscita, disabilitato con la persona in forza, Microsoft 365 senza MFA, fermo da più di 60 giorni, titolare da confermare, account attivo senza titolare; <strong>verde</strong> a posto; grigio non più nel sistema.</p>
+    <p>Clic su una riga: il pannello con tutti gli account, le cose da fare e gli accessi. Clic su un account: il suo titolare e, per chi configura il SOC, la scelta del titolare. Le azioni in blocco (conferma, servizio, nessun titolare) stanno nella vista «Per account» e dentro i controlli.</p>
+  </details>
+</section>
+
+<section class="sec-panel" style="margin-top:10px">
+  <p class="sec-small sec-muted idp-conto">{{ totale }} titolar{{ totale|pluralize:"e,i" }}{% if pagina.paginator.num_pages > 1 %}, {{ per_pagina }} per pagina{% endif %}: prima chi ha qualcosa da guardare, poi in ordine alfabetico.</p>
+  <div class="hub-tabella-scorri">
+    <table class="hub-tabella-densa idp-tabella" data-table-enhanced="0">
+      <thead><tr><th>Titolare</th>{% for c, n in sistemi %}<th>{{ n }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for g in gruppi %}
+        <tr class="idp-riga idp-riga--{{ g.tono }}" data-preview="{% url 'security:identita_pannello' %}?{% if g.anagrafica_id %}anagrafica={{ g.anagrafica_id }}{% elif g.fornitore_id %}fornitore={{ g.fornitore_id }}{% else %}riga={{ g.prima_riga }}{% endif %}">
+          <td class="idp-tit">
+            <span class="idp-dot idp-dot--{{ g.tono }}" aria-hidden="true"></span><strong>{{ g.nome }}</strong>
+            <small>{{ g.tipo_testo }}{% if g.fase %} · {{ g.fase.testo }}{% endif %}{% if g.da_guardare %} · <b>{{ g.da_guardare }} da guardare</b>{% endif %}</small>
+          </td>
+          {% for s in g.sistemi %}
+          <td class="idp-sis">
+            {% for a in s.account %}
+            <a class="idp-acc" href="{% url 'security:identita_riga' a.riga.pk %}" data-preview="{% url 'security:identita_pannello' %}?riga={{ a.riga.pk }}" title="{{ a.testo }}">
+              <span class="idp-dot idp-dot--{{ a.tono }}" aria-hidden="true"></span><span class="idp-acc__nome">{% if a.riga.tipo == 'portale' %}{{ a.riga.nome|default:a.riga.chiave }}{% else %}{{ a.riga.chiave }}{% endif %}</span>
+              <small>{{ a.testo }}</small>
+            </a>
+            {% empty %}<span class="idp-vuoto" aria-label="nessun account">—</span>{% endfor %}
+          </td>
+          {% endfor %}
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="sec-empty">{% if q or filtro %}Nessun titolare con questi filtri.{% else %}Nessun account: la lettura «Registro identità» non è ancora stata fatta.{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pagina.paginator.num_pages > 1 %}
+  <div class="sec-actions idp-pagine">{% if pagina.has_previous %}<a class="hub-btn hub-btn--piatto" href="?{% querystring p=pagina.previous_page_number %}">‹ Precedenti</a>{% endif %}<span class="sec-small">pagina {{ pagina.number }} di {{ pagina.paginator.num_pages }}</span>{% if pagina.has_next %}<a class="hub-btn hub-btn--piatto" href="?{% querystring p=pagina.next_page_number %}">Successive ›</a>{% endif %}</div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -21,6 +21,7 @@ from django.views.decorators.http import require_POST
 from .models import IdentitaAccount
 from .permissions import can_view_security_center
 from .services import identita as svc
+from .services import identita_persone as ip
 from .services.configuration import can_manage_security_config
 
 logger = logging.getLogger(__name__)
@@ -105,18 +106,25 @@ def identita_account(request):
             return _denied(request)
         return _azione(request)
     controllo = request.GET.get("c", "")
-    silenziati: list = []
-    dati = svc.controlli(silenziati=silenziati)
-    conti = svc.conteggi_controlli(dati)
-    if controllo == "silenziati":
-        return _pagina_silenziati(request, silenziati, conti, can_manage)
-    if controllo in dati:
+    if controllo != "silenziati" and controllo not in {c for c, _l, _t in svc.CONTROLLI}:
+        controllo = ""
+    if not controllo and request.GET.get("vista", "") != "account":
+        return _pagina_persone(request, can_manage)
+    if controllo:
+        # Dentro un controllo servono le voci: calcolo completo (e in cache per i numeri delle altre pagine).
+        silenziati: list = []
+        dati = svc.controlli(silenziati=silenziati)
+        conti = svc.conteggi_controlli(dati)
+        n_silenziati = None
+        if controllo == "silenziati":
+            return _pagina_silenziati(request, silenziati, conti, can_manage)
         voci = dati[controllo]
         righe = [v["riga"] for v in voci]
         dettagli = {v["riga"].pk: v["dettaglio"] for v in voci}
         filtri, totale = {}, len(righe)
     else:
-        controllo = ""
+        stato = ip.stato_controlli()
+        conti, n_silenziati = stato["conti"], stato["n_silenziati"]
         qs, filtri = _righe_filtrate(request)
         totale = qs.count()
         righe, dettagli = list(qs[:RIGHE_MAX]), {}
@@ -137,21 +145,66 @@ def identita_account(request):
     for r in righe:
         r.dettaglio_controllo = dettagli.get(r.pk, "")
         r.alert = alert_righe.get(r.pk)
-    ctx = _ctx_base(request, conti, controllo, can_manage)
+    ctx = _ctx_base(request, conti, controllo, can_manage, n_silenziati=n_silenziati)
     ctx.update({
-        "righe": righe, "dettagli": dettagli, "totale": totale, "righe_max": RIGHE_MAX, "filtri": filtri,
+        "vista": "account", "righe": righe, "dettagli": dettagli, "totale": totale, "righe_max": RIGHE_MAX, "filtri": filtri,
         "tipi": IdentitaAccount.TIPI, "titolari": IdentitaAccount.TITOLARI, "stati": STATI_FILTRO,
         "con_alert": controllo in svc.ALERT_CONTROLLI, "per_ditta": controllo in svc.CONTROLLI_PER_DITTA,
+        "guida": ip.GUIDA.get(controllo),
     })
     return render(request, "security/persone/identita.html", ctx)
 
 
-def _ctx_base(request, conti, controllo, can_manage) -> dict:
+def _pagina_persone(request, can_manage):
+    """Vista di partenza: una riga per persona (o ditta, o nome dell'account senza titolare), account sotto."""
+    from django.core.paginator import Paginator
+
+    stato = ip.stato_controlli()
+    presenti = request.GET.get("presenti", "1") != "0"
+    qs = IdentitaAccount.objects.select_related("fornitore", "tecnico")
+    if presenti:
+        qs = qs.filter(presente=True)
+    tutti = ip.gruppi(qs, stato, mfa=ip.mfa_m365())
+    filtro = request.GET.get("f", "")
+    if not filtro and request.GET.get("titolare", "-") != "-":  # vecchi link «?titolare=…» (es. scheda fornitore)
+        filtro = request.GET["titolare"] or "senza"
+    filtro = filtro if filtro in dict(ip.FILTRI) else ""
+    q = request.GET.get("q", "").strip()[:100]
+    visibili = ip.filtra(tutti, filtro=filtro, q=q)
+    formato = request.GET.get("formato", "")
+    if formato in ("csv", "xlsx", "pdf"):
+        from .views_persone import _esporta
+
+        return _esporta(
+            request, formato, nome="registro-identita-persone", titolo="Registro identità per persona",
+            azione="soc_identita_export", filtri={"filtro": dict(ip.FILTRI).get(filtro, ""), "cerca": q},
+            intestazioni=["Titolare", "Tipo", "Fase", "Sistema", "Account", "Semaforo", "Stato dell'account", "Ultimo accesso"],
+            righe=([g["nome"], g["tipo_testo"], (g["fase"] or {}).get("testo", ""), s["nome"], a["riga"].nome or a["riga"].chiave,
+                    {"pericolo": "rosso", "avviso": "giallo", "ok": "verde"}.get(a["tono"], "grigio"), a["testo"],
+                    a["riga"].ultimo_accesso.strftime("%d/%m/%Y") if a["riga"].ultimo_accesso else ""]
+                   for g in visibili for s in g["sistemi"] for a in s["account"]),
+        )
+    pagina = Paginator(visibili, ip.PER_PAGINA).get_page(request.GET.get("p"))
+    conti_gruppi = ip.conteggi(tutti)
+    resto = request.GET.copy()
+    resto.pop("p", None)
+    ctx = _ctx_base(request, stato["conti"], "", can_manage, n_silenziati=stato["n_silenziati"])
+    ctx.update({
+        "vista": "persone", "pagina": pagina, "gruppi": pagina.object_list, "totale": len(visibili), "sistemi": ip.SISTEMI,
+        "filtro": filtro, "q": q, "presenti": presenti, "per_pagina": ip.PER_PAGINA, "querystring": resto.urlencode(),
+        "filtri_gruppo": [{"code": c, "label": lab, "count": conti_gruppi.get(c, 0), "active": c == filtro} for c, lab in ip.FILTRI],
+    })
+    return render(request, "security/persone/identita_persone.html", ctx)
+
+
+def _ctx_base(request, conti, controllo, can_manage, n_silenziati=None) -> dict:
     from .services import letture
 
     return {
-        "controllo": controllo, "n_silenziati": len(svc.silenzi_attivi()), "can_manage": can_manage,
-        "controlli": [{"code": c, "label": lab, "tono": tono, "count": conti[c], "active": c == controllo} for c, lab, tono in svc.CONTROLLI],
+        "controllo": controllo, "can_manage": can_manage,
+        "n_silenziati": len(svc.silenzi_attivi()) if n_silenziati is None else n_silenziati,
+        "controlli": [{"code": c, "label": lab, "breve": ip.BREVI.get(c, lab), "tono": tono, "count": conti[c], "active": c == controllo}
+                      for c, lab, tono in svc.CONTROLLI],
         "giorni_recenti": svc._giorni_recenti(), "giorni_portale": svc._giorni_portale(),
         "lettura": letture.SecurityLetturaLog.objects.filter(codice="identita").exclude(finita_il=None).order_by("-finita_il").first(),
         "in_corso": letture.in_corso("identita"),
@@ -177,6 +230,7 @@ def _pagina_silenziati(request, silenziati, conti, can_manage):
 
 
 def _azione(request):
+    ip.dimentica()
     azione = request.POST.get("azione", "")
     torna = _next(request, reverse("security:identita_account"))
     utente = _nome_utente(request)
@@ -240,7 +294,9 @@ def _azione(request):
 def _riallinea(request, utente) -> None:
     """Chiude subito gli alert del registro che la scelta a mano ha reso superati (traccia e audit in ``resolve_alert``)."""
     try:
-        n = svc.riallinea(f"Sistemato a mano nel Registro identità da {utente or 'utente'}")
+        dati = svc.controlli()
+        n = svc.riallinea(f"Sistemato a mano nel Registro identità da {utente or 'utente'}", dati)
+        ip.stato_controlli(dati)  # la pagina che segue trova i numeri pronti
     except Exception:  # noqa: BLE001 - la scelta è salvata; gli alert si chiudono comunque alla prossima lettura
         logger.exception("Riallineamento degli alert del Registro identità non riuscito")
         return
@@ -371,15 +427,36 @@ def identita_pannello(request):
 
 
 def _pannello_persona(anagrafica_id: int) -> dict:
+    """Persona: fase e semaforo di ogni sistema con le regole della scheda dipendente («Account e accessi»)."""
     from anagrafica.models import DipendenteAnagraficaAziendale
+    from anagrafica.services import account_accessi
     from core.legacy_models import AnagraficaDipendente
 
     from .models import UtenteM365
 
     p = AnagraficaDipendente.objects.filter(pk=anagrafica_id).first()
     az = DipendenteAnagraficaAziendale.objects.filter(legacy_anagrafica_id=anagrafica_id).only("data_cessazione").first()
-    return {"persona": p, "persona_id": anagrafica_id, "cessato_il": getattr(az, "data_cessazione", None),
-            "account": svc.account_di_persona(anagrafica_id),
+    account = svc.account_di_persona(anagrafica_id)
+    portale = next((a for a in account if a.tipo == IdentitaAccount.TIPO_PORTALE), None)
+    quadro = None
+    try:
+        quadro = account_accessi.quadro(
+            anagrafica_id, vede_soc=True, vede_portale=True,
+            portale={"trovato": portale.presente, "attivo": bool(portale.abilitato), "login": portale.nome or portale.chiave,
+                     "id": portale.chiave} if portale else None)
+        url_portale = reverse("security:identita_pannello") + f"?riga={portale.pk}" if portale else ""
+        for s in quadro["sistemi"]:
+            for a in s["account"]:
+                if a["url"] == "#account-portale":
+                    a["url"] = url_portale
+        for d in quadro["da_fare"]:
+            if d["url"] == "#account-portale":
+                d["url"] = reverse("anagrafica:dipendente_detail", args=[anagrafica_id]) + "#account-portale"
+    except Exception:  # noqa: BLE001 - il pannello resta utile anche senza il quadro
+        logger.exception("Quadro account e accessi non calcolato per il pannello identità")
+    return {"persona": p, "persona_id": anagrafica_id, "persona_id_str": str(anagrafica_id), "cessato_il": getattr(az, "data_cessazione", None),
+            "account": account, "quadro": quadro,
+            "da_confermare": [a.pk for a in account if a.stato in (a.STATO_PROPOSTO,) and a.titolare and not a.manuale],
             "utente_m365": UtenteM365.objects.filter(anagrafica_id=anagrafica_id).order_by("-presente", "-abilitato").first()}
 
 
@@ -389,7 +466,33 @@ def _pannello_fornitore(fornitore_id: int) -> dict:
     f = Fornitore.objects.filter(pk=fornitore_id).first()
     if f is None:
         return {}
-    return {"fornitore": f, "account": svc.account_di_fornitore(f.pk), "contratto": svc.contratto_fornitore(f)}
+    return {"fornitore": f, "fornitore_id_str": str(f.pk), "account": svc.account_di_fornitore(f.pk),
+            "contratto": svc.contratto_fornitore(f)}
+
+
+def identita_accessi(request):
+    """Frammento «Accessi» (VPN e Registro accessi) di una persona (``?anagrafica=``) o di una ditta
+    (``?fornitore=``): lo caricano il pannello identità e la scheda fornitore. Senza permesso: 403."""
+    from .permissions import can_view_registro_accessi
+    from .services import identita_accessi
+
+    if not can_view_security_center(request.user):
+        return HttpResponse("Permesso negato", status=403)
+    anagrafica_id = int(request.GET["anagrafica"]) if str(request.GET.get("anagrafica", "")).isdigit() else None
+    fornitore_id = int(request.GET["fornitore"]) if str(request.GET.get("fornitore", "")).isdigit() else None
+    if anagrafica_id:
+        righe, chi, scheda = svc.account_di_persona(anagrafica_id), f"anagrafica {anagrafica_id}", "identita_persona"
+    elif fornitore_id:
+        righe, chi, scheda = svc.account_di_fornitore(fornitore_id), f"fornitore {fornitore_id}", "identita_fornitore"
+    else:
+        return HttpResponse("Indica la persona o il fornitore", status=400)
+    vede_registro = can_view_registro_accessi(request)
+    dati = identita_accessi.accessi(righe, vede_registro=vede_registro)
+    if dati["registro"] is not None:
+        from registro_log import schede
+
+        schede.registra_consultazione(request, scheda, chi)
+    return render(request, "security/persone/_identita_accessi.html", {"a": dati})
 
 
 def identita_riga(request, pk):
@@ -397,7 +500,7 @@ def identita_riga(request, pk):
     if not can_view_security_center(request.user):
         return _denied(request)
     r = get_object_or_404(IdentitaAccount, pk=pk)
-    return redirect(f"{reverse('security:identita_account')}?q={r.chiave}&tipo={r.tipo}&presenti=0")
+    return redirect(f"{reverse('security:identita_account')}?vista=account&q={r.chiave}&tipo={r.tipo}&presenti=0")
 
 
 @require_POST
@@ -412,6 +515,7 @@ def identita_pannello_salva(request):
     azione = request.POST.get("azione", "")
     utente = _nome_utente(request)
     errore = ""
+    ip.dimentica()
     if azione == "conferma":
         svc.conferma_proposta(r, utente)
         _audit(request, {"azione": "conferma", "sistema": r.tipo, "account": r.chiave, "titolare": r.titolare_testo}, oggetto=r)
@@ -422,7 +526,9 @@ def identita_pannello_salva(request):
         errore = _assegna(request, [r], utente)
     if not errore and azione in ("conferma", "riapri", "assegna"):
         try:
-            svc.riallinea(f"Sistemato a mano nel Registro identità da {utente or 'utente'}")
+            dati = svc.controlli()
+            svc.riallinea(f"Sistemato a mano nel Registro identità da {utente or 'utente'}", dati)
+            ip.stato_controlli(dati)
         except Exception:  # noqa: BLE001 - si riallinea alla prossima lettura
             logger.exception("Riallineamento degli alert del Registro identità non riuscito")
     request.GET = request.GET.copy()

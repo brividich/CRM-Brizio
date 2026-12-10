@@ -55,6 +55,9 @@ class IndiciCoperturaTests(SimpleTestCase):
 
 class LettureLeggereTests(TestCase):
     def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()  # i conteggi degli eventi scartati restano in cache un'ora
         self.source = SecuritySource.objects.create(name="Firebox", source_type="email", vendor="watchguard")
         self._n = 0
 

@@ -193,3 +193,9 @@ body.theme-dark .soc-module details.rl-aiuto.rl-fatto summary { color: var(--tex
 .soc-module tr.rl-riga-sensibile td { background: var(--warning-bg); }
 .soc-module .rl-tag-sensibile { border-color: var(--warning); color: var(--warning); }
 .soc-module .rl-check { display: inline-flex; align-items: center; gap: 6px; font-size: .85rem; cursor: pointer; }
+/* n.28: «Il registro è a norma?» apribile (aperto da solo se c'è qualcosa da sistemare). */
+.soc-module details.rl-norma > summary { cursor: pointer; list-style: none; }
+.soc-module details.rl-norma > summary::-webkit-details-marker { display: none; }
+.soc-module details.rl-norma > summary h2::before { content: "\25B8"; display: inline-block; margin-right: 6px; transition: transform .15s; }
+.soc-module details.rl-norma[open] > summary h2::before { transform: rotate(90deg); }
+.soc-module details.rl-norma:not([open]) > summary { margin-bottom: 0; border-bottom: 0; padding-bottom: 0; }
