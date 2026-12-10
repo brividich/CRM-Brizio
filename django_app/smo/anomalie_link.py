@@ -125,6 +125,7 @@ def _controlla(request, ids) -> tuple[str, dict[int, dict]]:
 # ── Finestra «Nuova SMO» ────────────────────────────────────────────────────
 
 def prepara(request, anomalia_id) -> dict:
+    from . import firme
     from . import services as sv
     from . import suggerimenti
     from .models import nome_utente as nome
@@ -143,6 +144,9 @@ def prepara(request, anomalia_id) -> dict:
         "esponente": (scheda.get("revisione") or "")[:20],
         "programmi": [p for p in programmi if p],
         "esecutori": [{"id": u.pk, "nome": nome(u)} for u in sv.esecutori_possibili()],
+        # Da dove arriva l'elenco «Chi esegue» (n.41): i ruoli della casella Esecutore delle Impostazioni SMO.
+        "ruoli_esecutore": [r.sigla or r.nome for r in firme.ruoli(firme.C.ESECUTORE)],
+        "impostazioni_url": reverse("smo:impostazioni") + "#chi-firma" if sv.permessi(request).impostazioni else "",
         "scadenze": {k: sv.scadenza_proposta(k).strftime("%d/%m") for k in SMO.Priorita.values},
         "altre": [a for a in aperte_dell_op(op) if a["id"] != riga["id"]],
         "smo_aperte_pn": scheda.get("smo_aperte", []),

@@ -66,6 +66,12 @@ class PreparaECreaTest(SmoDaAnomaliaBase):
         self.assertEqual((d["op"], d["pn"], d["anomalia"]["codice"]), ("OP-T-1", "PN-PROVA-9", "AN-00001"))
         self.assertEqual([a["id"] for a in d["altre"]], [2])            # la chiusa e l'altro OP no
         self.assertEqual({e["id"] for e in d["esecutori"]}, {self.cam.pk, self.cam2.pk})
+        # n.41: da dove arriva «Chi esegue»; il link alle Impostazioni solo a chi le può aprire.
+        self.assertEqual((d["ruoli_esecutore"], d["impostazioni_url"]), (["ESET"], ""))
+        self.client.force_login(self.admin)
+        with patch("smo.firme.caselle_di", return_value={"REDATTORE"}):
+            d = self.client.get(URL, {"anomalia": 1}).json()
+        self.assertEqual(d["impostazioni_url"], reverse("smo:impostazioni") + "#chi-firma")
 
     def test_crea_bozza_collegata_alle_anomalie(self):
         self.client.force_login(self.redattore)

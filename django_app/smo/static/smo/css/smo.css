@@ -248,6 +248,13 @@ body.theme-dark .smo-pn-info.is-ko { background:rgba(220,38,38,.12); border-colo
 .smo-casella-img { display:flex; gap:8px; align-items:center; margin:6px 0 4px; }
 .smo-casella-img img { height:42px; max-width:140px; object-fit:contain; background:#fff; border:1px solid #f1f5f9; border-radius:6px; padding:2px; }
 .smo-ruoli { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; }
+/* Impostazioni: chi compare oggi in ogni casella (n.41, elenco «Chi esegue» di «+ Crea SMO») */
+.smo-chi { margin-top:8px; font-size:13px; }
+.smo-chi summary { cursor:pointer; font-weight:600; color:#0369a1; }
+.smo-ruoli .smo-scelte .smo-chi ul { margin:6px 0; max-height:200px; }
+.smo-chi li { font-size:13px; }
+.smo-chi .tk2-note { margin:4px 0 0; }
+body.theme-dark .smo-chi summary { color:#7dd3fc; }
 .smo-ruoli .smo-scelte ul { max-height:260px; grid-template-columns:1fr; }
 body.theme-dark .smo-firma { background:var(--surface-alt); }
 body.theme-dark .smo-timbro { background:var(--surface); border-color:var(--border); }

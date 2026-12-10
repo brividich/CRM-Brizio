@@ -454,7 +454,9 @@ SEZIONI: list[dict] = [
                 "«Segnala a CAR» con l'anomalia, la decisione e il link, più una notifica nel portale.",
                 "Se serve una modifica ad attrezzatura/utensili, programma o ciclo, «＋ Crea SMO» (accanto ai flag) apre la "
                 "finestra «Nuova SMO» già compilata con P/N, OP e il testo dell'anomalia come motivazione: scegli cosa va "
-                "modificato, cosa cambiare, chi esegue, la priorità (con la scadenza proposta), il metodo di controllo e, "
+                "modificato (sotto «Programma» i programmi già usati sul P/N), cosa cambiare, chi esegue (elenco con la "
+                "ricerca per nome: sono le persone dei ruoli della casella Esecutore delle Impostazioni SMO, link «Cambia "
+                "in Impostazioni SMO» per chi le gestisce), la priorità (con la scadenza proposta), il metodo di controllo e, "
                 "se vale per altre anomalie aperte dello stesso OP, spuntale in «Vale anche per» («Tutte le aperte dell'OP» le "
                 "prende tutte; con più di 6 anomalie l'elenco si apre con «Scegli una per una», e accanto c'è sempre per "
                 "quante anomalie vale la SMO). Se sull'OP c'è già una SMO aperta per la stessa modifica, «SMO già aperte su questo OP» › "
