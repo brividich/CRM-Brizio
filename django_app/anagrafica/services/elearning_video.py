@@ -132,7 +132,10 @@ def accoda_compressione(slide_id: int) -> None:
     def _accoda():
         try:
             from django_q.tasks import async_task
-            async_task("anagrafica.tasks.run_comprimi_video_slide", slide_id, q_options={"timeout": 3600})
+
+            from anagrafica.tasks import TIMEOUT_COMPRESSIONE_VIDEO
+            async_task("anagrafica.tasks.run_comprimi_video_slide", slide_id,
+                       q_options={"timeout": TIMEOUT_COMPRESSIONE_VIDEO})
         except Exception:
             logger.exception("Compressione video della slide %s non accodata", slide_id)
 

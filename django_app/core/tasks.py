@@ -7,7 +7,18 @@ from __future__ import annotations
 
 import logging
 
+from core.blocco_lavori import MARGINE_SECONDI, un_solo_alla_volta
+
 logger = logging.getLogger(__name__)
+
+# Timeout django-q della pulizia del server (schedule e pulsante in monitoring/views_manutenzione.py).
+TIMEOUT_MANUTENZIONE_SERVER = 3600
+
+
+def _secondi_db_maintenance(origine: str = "pianificato", max_minutes: int | None = None) -> int:
+    from core import db_maintenance
+
+    return db_maintenance.timeout_task(max_minutes or db_maintenance.MAX_MINUTI) + MARGINE_SECONDI
 
 
 def run_caporeparto_morning_digest() -> dict:
@@ -102,6 +113,7 @@ def run_pulizia_cache() -> dict:
         raise
 
 
+@un_solo_alla_volta("db_maintenance", _secondi_db_maintenance, "Manutenzione del database")
 def run_db_maintenance(origine: str = "pianificato", max_minutes: int | None = None) -> dict:
     """Manutenzione di indici e statistiche di tutto il database (``core.db_maintenance``, solo SQL Server).
 
@@ -132,6 +144,7 @@ def run_db_maintenance(origine: str = "pianificato", max_minutes: int | None = N
         raise
 
 
+@un_solo_alla_volta("manutenzione_server", TIMEOUT_MANUTENZIONE_SERVER + MARGINE_SECONDI, "Pulizia del server")
 def run_manutenzione_server(origine: str = "pianificato") -> dict:
     """Pulizia notturna di log e release vecchie (``core.manutenzione_server``); le congelate restano."""
     from core import manutenzione_server

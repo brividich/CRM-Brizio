@@ -48,7 +48,10 @@ def manutenzione_server_pulisci(request):
     try:
         from django_q.tasks import async_task
 
-        async_task("core.tasks.run_manutenzione_server", origine="pulsante", q_options={"timeout": 3600})
+        from core.tasks import TIMEOUT_MANUTENZIONE_SERVER
+
+        async_task("core.tasks.run_manutenzione_server", origine="pulsante",
+                   q_options={"timeout": TIMEOUT_MANUTENZIONE_SERVER})
     except Exception as exc:  # noqa: BLE001
         messages.error(request, f"Pulizia non accodata (cluster django-q attivo?): {exc}")
         return redirect("monitoring_admin:manutenzione_server")
