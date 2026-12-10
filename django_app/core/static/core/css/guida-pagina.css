@@ -52,3 +52,4 @@
   border:1px solid currentColor;font-size:13px;font-weight:700;white-space:nowrap}
 .nav-cosa-testo .nav-cosa-ico{font-weight:800}
 @media (max-width:900px){.nav-cosa-testo .nav-cosa-label{display:none}.nav-icon.nav-icon-cosa.nav-cosa-testo{padding:0 10px}}
+.gp-msg--revisione::after{content:"Controllo la risposta sulle fonti…";display:block;margin-top:6px;font-size:.85em;font-style:italic;color:var(--hub-color-text-muted,#64748b)}

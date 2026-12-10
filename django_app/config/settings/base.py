@@ -347,6 +347,8 @@ OLLAMA_REQUEST_TIMEOUT_SECONDS = int(env("OLLAMA_REQUEST_TIMEOUT_SECONDS", "180"
 OLLAMA_MAX_CONCURRENT_REQUESTS = int(env("OLLAMA_MAX_CONCURRENT_REQUESTS", "3") or "3")
 OLLAMA_CHAT_TEMPERATURE = env("OLLAMA_CHAT_TEMPERATURE", "0.3")
 OLLAMA_CHAT_MAX_PROMPT_CHARS = int(env("OLLAMA_CHAT_MAX_PROMPT_CHARS", "2000") or "2000")
+# Copiloti (triage ticket, anomalie, incidenti…): il prompt porta istruzioni, cataloghi e il testo dell'utente.
+OLLAMA_COPILOTA_MAX_PROMPT_CHARS = int(env("OLLAMA_COPILOTA_MAX_PROMPT_CHARS", "12000") or "12000")
 OLLAMA_CHAT_MAX_HISTORY_MESSAGES = int(env("OLLAMA_CHAT_MAX_HISTORY_MESSAGES", "16") or "16")
 OLLAMA_RAG_ENABLED = env_bool("OLLAMA_RAG_ENABLED", True)
 # Sorgenti RAG su file: README + KB curata in django_app/ai_assistant/knowledge,
@@ -440,6 +442,11 @@ OLLAMA_RAG_QUOTE_FONTI = env_bool("OLLAMA_RAG_QUOTE_FONTI", True)
 # Misurate con ai_eval --risposte (etichette inventate nella risposta).
 OLLAMA_RAG_SEZIONE_INTERA = env_bool("OLLAMA_RAG_SEZIONE_INTERA", True)
 OLLAMA_CHAT_PROMPT_PASSI = env_bool("OLLAMA_CHAT_PROMPT_PASSI", True)
+# Controllo della risposta sulle fonti: pulsanti, numeri e codici documento che non compaiono nel
+# contesto fanno riscrivere la risposta una volta; quello che resta viene segnalato all'utente.
+OLLAMA_VERIFICA_RISPOSTA = env_bool("OLLAMA_VERIFICA_RISPOSTA", True)
+# Accanto a ogni data del contesto live il codice scrive la distanza da oggi («tra 10 giorni»).
+OLLAMA_CHAT_ANNOTA_DATE = env_bool("OLLAMA_CHAT_ANNOTA_DATE", True)
 # Corpus documentale SGI nel RAG: indicizza le Specifiche in vigore (stato S3) e
 # le revisioni procedura correnti, rendendole citabili in chat (handle spec:/proc:).
 # OPT-OUT con OLLAMA_RAG_SGI_ENABLED=False. Cap dedicati perche' il corpus SGI

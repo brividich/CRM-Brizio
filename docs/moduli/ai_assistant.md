@@ -127,6 +127,29 @@ Ogni colonna è una sola esecuzione e il modello non è deterministico: i valori
 - **Istruzione dei passi** (`OLLAMA_CHAT_PROMPT_PASSI`, `_ISTRUZIONE_PASSI`): solo i passi della guida, etichette esatte, massimo 8 passi, link della guida, «La guida non lo descrive» se il passo manca.
 - Limite noto: se la guida non nomina il pulsante da cui si parte (es. Registro Timbri), il modello ne propone uno. Si corregge scrivendo l'etichetta nella guida.
 
+### Controllo della risposta sulle fonti (10/12/2026)
+
+Le istruzioni al modello non bastano a impedire un pulsante o un numero inventato: lo verifica il codice (`ai_assistant/verifica_risposta.py`).
+
+- **Cosa controlla**: testi tra «» o virgolette, numeri e date, codici di documento (`MT CN…`, `MOD.…`, `ABC-123`). Ognuno deve comparire nel contesto dato al modello: dati live, guide, documenti, domanda, conversazione, nomi dei moduli.
+- **Cosa fa**: se trova qualcosa che non c'è, il modello riscrive la risposta una volta con l'elenco di ciò che va tolto; si tiene la riscrittura solo se ha meno elementi non verificati. Quello che resta compare in fondo nel riquadro «Controllo automatico». In streaming l'utente vede «Controllo la risposta sulle fonti…» e poi il testo corretto (eventi `revisione` e `replace`).
+- **Per tipo di risposta** (`controlli_verifica`): «come faccio a…» con la guida → etichette e codici; dati e documenti → etichette, numeri e codici; chat senza fonti → codici, e i nomi presentati come modulo o pagina del portale; copiloti → solo codici, senza nota (rispondono in JSON).
+- **Date**: `annota_date` scrive accanto a ogni data del contesto live la distanza da oggi e la fascia («entro una settimana», «entro un mese», «oltre un mese»).
+- **Copiloti**: il prompt arriva intero fino a `OLLAMA_COPILOTA_MAX_PROMPT_CHARS` (12.000); prima era tagliato a 2.000 e il testo dell'utente, in fondo, spariva.
+- Interruttori: `OLLAMA_VERIFICA_RISPOSTA`, `OLLAMA_CHAT_ANNOTA_DATE` (accesi). Audit: solo `verifica_difetti`, `verifica_riscritta`, `verifica_residui`.
+
+| `qwen2.5:14b-instruct`, una esecuzione | Prima | Dopo |
+|---|---|---|
+| Guide (20) | 17 | 20 |
+| Dati dei moduli (10) | 7 | 9 |
+| Documenti SGI (8) | 8 | 8 |
+| Senza dati (6) | 5 | 6 |
+| Copiloti (6, `--tipi copiloti`) | 4 | 5 |
+| Risposte con invenzioni | 4 | 0 |
+
+Costo: la riscrittura aggiunge una seconda chiamata al modello solo quando serve (1-2 risposte su 44 nei giri misurati, 15-35 secondi in più per quella risposta).
+Limiti noti: il controllo non vede le righe saltate (un elenco che omette una riga valida) né una classificazione sbagliata scelta fra valori ammessi.
+
 ### Istruzioni comuni e misura su dati, documenti e domande senza dati (10/12/2026)
 
 `ai_eval --risposte` valuta quattro tipi di caso (`--tipi guide,dati,documenti,assente`): le 20 domande di `golden_howto.jsonl` e i 24 casi sintetici di `golden_risposte.jsonl`, che portano il contesto già scritto (righe dei tool o brani SGI inventati) e le attese (`deve`, `uno_di`, `vietato`). Per ogni risposta conta etichette, numeri e codici di documento che non sono nel contesto.

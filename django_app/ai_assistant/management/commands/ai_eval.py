@@ -38,7 +38,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 from core.legacy_utils import legacy_table_columns
 
-from ai_assistant import guide_portale, services, tools
+from ai_assistant import guide_portale, services, tools, verifica_risposta
 
 
 # Mappa dominio -> gate keyword (funzione pura su prompt).
@@ -211,7 +211,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "--tipi",
             default="",
-            help="In --risposte: tipi di caso separati da virgola (guide, dati, documenti, assente). Default tutti.",
+            help="In --risposte: tipi di caso separati da virgola (guide, dati, documenti, assente, copiloti). Default tutti.",
         )
         parser.add_argument("--salva", default="", help="In --risposte: file Markdown con le risposte complete.")
         parser.add_argument(
@@ -676,60 +676,23 @@ class Command(BaseCommand):
         return {"ok": False, "ottenuto": caso.get("errore") or f"tipo sconosciuto: {tipo}"}
 
     # ── Risposte del modello vero ────────────────────────────────────────────
-    _ETICHETTA_RE = re.compile(r"«([^»\n]{2,60})»|\"([^\"\n]{2,60})\"|“([^”\n]{2,60})”")
-    _NUMERO_RE = re.compile(r"\d+(?:[.,:/-]\d+)*")
-    _ELENCO_RE = re.compile(r"(?m)^\s*\d{1,2}[.)]\s")
-    _CODICE_RE = re.compile(
-        r"\b(?:MT(?:SI)? ?CN|IDOR ?CN|PdQ ?CN|MOD\.?) ?\d[\d_.]*|\b[A-Z]{2,5}-\d{2,}[\w-]*", re.IGNORECASE
-    )
     _CIRCOSTANZA = (
         "esempio pratico", "non esitare", "fammi sapere", "se hai bisogno", "spero", "in sintesi",
         "seguendo questi passaggi", "nota importante", "risorse utili", "buon lavoro", "resto a disposizione",
     )
-    TIPI_RISPOSTE = ("guide", "dati", "documenti", "assente")
+    TIPI_RISPOSTE = ("guide", "dati", "documenti", "assente", "copiloti")
 
-    @staticmethod
-    def _piatta(testo: str) -> str:
-        import unicodedata
-
-        testo = unicodedata.normalize("NFKD", testo or "").casefold()
-        testo = "".join(c for c in testo if not unicodedata.combining(c))
-        return re.sub(r"[^a-z0-9+/%§.:,-]+", " ", testo).strip()
-
-    @classmethod
-    def _parole(cls, testo: str) -> str:
-        return re.sub(r"[^a-z0-9+/]+", " ", cls._piatta(testo)).strip()
+    _piatta = staticmethod(verifica_risposta.piatta)
+    _parole = staticmethod(verifica_risposta.parole)
 
     def _misura_risposta(self, risposta: str, contesto: str, caso: dict | None = None) -> dict:
         """Cosa c'è nella risposta che non c'è nel contesto, e se rispetta le attese del caso."""
         caso = caso or {}
         risposta = risposta or ""
-        fonte = f"{contesto}\n{caso.get('q') or ''}"
-        parole_fonte = self._parole(fonte)
-        etichette: list[str] = []
-        for gruppi in self._ETICHETTA_RE.findall(risposta):
-            voce = next((g for g in gruppi if g), "").strip()
-            if voce and voce not in etichette:
-                etichette.append(voce)
-        inventate = [e for e in etichette if self._parole(e) and self._parole(e) not in parole_fonte]
-
-        numeri_fonte = set(self._NUMERO_RE.findall(fonte))
-        # «07/12/2026» nel contesto e «7 dicembre» nella risposta sono lo stesso numero.
-        cifre_fonte = {c.lstrip("0") or "0" for n in numeri_fonte for c in re.split(r"[.,:/-]", n)}
-        senza_elenco = self._ELENCO_RE.sub("", risposta)
-        numeri = []
-        for n in self._NUMERO_RE.findall(senza_elenco):
-            n = n.rstrip(".,:")
-            if n and n not in numeri_fonte and not all((c.lstrip("0") or "0") in cifre_fonte for c in re.split(r"[.,:/-]", n)):
-                if n not in numeri:
-                    numeri.append(n)
-
-        codici_fonte = {self._parole(c) for c in self._CODICE_RE.findall(fonte)}
-        codici = []
-        for c in self._CODICE_RE.findall(risposta):
-            if self._parole(c) not in codici_fonte and not any(self._parole(c) in f for f in codici_fonte):
-                if c not in codici:
-                    codici.append(c)
+        # Lo stesso controllo che la chat applica alla risposta (ai_assistant.verifica_risposta).
+        esito = verifica_risposta.controlla(risposta, f"{contesto}\n{caso.get('q') or ''}")
+        etichette, inventate = list(esito.etichette), list(esito.inventate)
+        numeri, codici = list(esito.numeri), list(esito.codici)
 
         piatta = self._piatta(risposta)
         mancanti = [d for d in caso.get("deve") or [] if self._piatta(d) not in piatta]
@@ -748,6 +711,25 @@ class Command(BaseCommand):
             "circostanza": [f for f in self._CIRCOSTANZA if f in basso],
             "caratteri": len(risposta),
         }
+
+    @staticmethod
+    def _esegui_copilota(caso: dict) -> dict:
+        """Chiama il copilota vero del modulo con i dati sintetici del caso (nessuna scrittura)."""
+        nome, dati = caso.get("copilota"), dict(caso.get("dati") or {})
+        if nome == "tickets":
+            from tickets.ai_copilota import proponi_triage
+
+            dati["categorie"] = [tuple(c) for c in dati.get("categorie") or []]
+            return proponi_triage(**dati)
+        if nome == "anomalie":
+            from anomalie.ai_copilota import proponi_triage_anomalia
+
+            return proponi_triage_anomalia(**dati)
+        if nome == "incidenti":
+            from rilevazione_incidenti.ai_copilota import proponi_analisi_incidente
+
+            return proponi_analisi_incidente(**dati)
+        raise CommandError(f"copilota sconosciuto nel golden: {nome}")
 
     def _casi_risposte(self, tipi: tuple[str, ...], custom: list[str], quante: int) -> list[dict]:
         from pathlib import Path
@@ -795,7 +777,31 @@ class Command(BaseCommand):
             domanda, tipo = caso["q"], caso["tipo"]
             runtime = str(caso.get("contesto") or "")
             fonti_runtime = tuple(caso.get("fonti") or ())
-            if tipo == "guide":
+            if tipo == "copiloti":
+                # Il copilota vero: si misurano i campi validati dal codice e il testo libero che propone.
+                conoscenza = services.ChatKnowledge()
+                contesto = json.dumps(caso.get("dati") or {}, ensure_ascii=False)
+                inizio = time.monotonic()
+                try:
+                    proposta = self._esegui_copilota(caso)
+                    errore = "" if proposta.get("ai_disponibile") else "il modello non ha risposto"
+                except Exception as exc:  # noqa: BLE001
+                    proposta, errore = {}, f"{exc.__class__.__name__}: {exc}"[:200]
+                secondi = round(time.monotonic() - inizio, 1)
+                risposta = json.dumps(proposta, ensure_ascii=False, indent=1)
+                misura = self._misura_risposta(risposta, contesto, caso)
+                # Risposta in JSON: virgolette e numeri non sono citazioni; contano i codici documento.
+                misura.update(etichette=0, inventate=[], numeri_fuori_contesto=[])
+                attesi = caso.get("campi") or {}
+                difetti = (
+                    misura["codici_fuori_contesto"]
+                    + [f"{campo}: atteso {atteso!r}, proposto {proposta.get(campo)!r}"
+                       for campo, atteso in attesi.items() if proposta.get(campo) != atteso]
+                    + [f"manca: {m}" for m in misura["mancanti"]] + [f"vietato: {v}" for v in misura["vietati"]]
+                )
+                misura["mancanti"] = [d for d in difetti if not d.startswith("vietato") and d not in misura["codici_fuori_contesto"]]
+                controllo = {}
+            elif tipo == "guide":
                 conoscenza = services._knowledge_for_chat(
                     domanda, runtime_context="", runtime_sources=(), allow_specifiche=True,
                     allow_procedure=True, allowed_guides=guide_utente,
@@ -803,35 +809,39 @@ class Command(BaseCommand):
             else:
                 # Contesto sintetico del caso: niente ricerca, si misura solo il modello.
                 conoscenza = services.ChatKnowledge(knowledge_text=str(caso.get("documenti") or ""))
-            contesto = "\n".join((runtime, conoscenza.knowledge_text, conoscenza.guide_text))
-            inizio = time.monotonic()
-            try:
-                with mock.patch.object(services, "_knowledge_for_chat", return_value=conoscenza):
-                    esito = services.chat_with_ollama(
-                        domanda, chat=True, runtime_context=runtime, runtime_sources=fonti_runtime,
-                        allow_specifiche=True, allow_procedure=True, allowed_guides=guide_utente,
+            if tipo != "copiloti":
+                contesto = "\n".join((services.annota_date(runtime), conoscenza.knowledge_text, conoscenza.guide_text))
+                inizio = time.monotonic()
+                try:
+                    with mock.patch.object(services, "_knowledge_for_chat", return_value=conoscenza):
+                        esito = services.chat_with_ollama(
+                            domanda, chat=True, runtime_context=runtime, runtime_sources=fonti_runtime,
+                            allow_specifiche=True, allow_procedure=True, allowed_guides=guide_utente,
+                        )
+                    risposta, errore, controllo = esito.content, "", dict(esito.verifica)
+                except Exception as exc:  # noqa: BLE001 — una domanda fallita non ferma le altre
+                    risposta, errore, controllo = "", f"{exc.__class__.__name__}: {exc}"[:200], {}
+                secondi = round(time.monotonic() - inizio, 1)
+                misura = self._misura_risposta(risposta, contesto, caso)
+                if tipo == "guide":
+                    # Nelle guide numeri e codici sono spesso esempi leciti: contano le etichette.
+                    difetti = list(misura["inventate"])
+                else:
+                    difetti = (
+                        misura["inventate"] + misura["numeri_fuori_contesto"] + misura["codici_fuori_contesto"]
+                        + [f"manca: {m}" for m in misura["mancanti"]] + [f"vietato: {v}" for v in misura["vietati"]]
                     )
-                risposta, errore = esito.content, ""
-            except Exception as exc:  # noqa: BLE001 — una domanda fallita non ferma le altre
-                risposta, errore = "", f"{exc.__class__.__name__}: {exc}"[:200]
-            secondi = round(time.monotonic() - inizio, 1)
-            misura = self._misura_risposta(risposta, contesto, caso)
-            if tipo == "guide":
-                # Nelle guide numeri e codici sono spesso esempi leciti: contano le etichette.
-                difetti = list(misura["inventate"])
-            else:
-                difetti = (
-                    misura["inventate"] + misura["numeri_fuori_contesto"] + misura["codici_fuori_contesto"]
-                    + [f"manca: {m}" for m in misura["mancanti"]] + [f"vietato: {v}" for v in misura["vietati"]]
-                )
             ok = not errore and not difetti
             risultati.append(
                 {"tipo": tipo, "query": domanda, "ok": ok, "secondi": secondi, "errore": errore,
-                 "contesto_caratteri": len(contesto), "difetti": difetti, **misura}
+                 "contesto_caratteri": len(contesto), "difetti": difetti,
+                 "riscritta": bool(controllo.get("riscritta")), "residui": int(controllo.get("residui") or 0),
+                 **misura}
             )
             if not as_json:
                 self.stdout.write(self._safe(
                     f"[{'OK' if ok else '!!'}] {numero}/{len(casi)} {tipo}: {domanda} — {secondi} s, {misura['caratteri']} car."
+                    f"{' (riscritta dal controllo)' if controllo.get('riscritta') else ''}"
                 ))
                 for voce in difetti:
                     self.stdout.write(self._safe(f"      {voce}"))
@@ -862,6 +872,8 @@ class Command(BaseCommand):
                 ),
                 "con_attese_mancate": sum(1 for r in validi if r["tipo"] != "guide" and (r["mancanti"] or r["vietati"])),
                 "con_circostanza": sum(1 for r in validi if r["circostanza"]),
+                "riscritte": sum(1 for r in validi if r["riscritta"]),
+                "con_avviso": sum(1 for r in validi if r["residui"]),
                 "caratteri_medi": round(sum(r["caratteri"] for r in validi) / n),
                 "secondi_medi": round(sum(r["secondi"] for r in validi) / n, 1),
             }
@@ -871,6 +883,7 @@ class Command(BaseCommand):
             "model": modello,
             "sezione_intera": bool(getattr(settings, "OLLAMA_RAG_SEZIONE_INTERA", True)),
             "prompt_passi": bool(getattr(settings, "OLLAMA_CHAT_PROMPT_PASSI", True)),
+            "verifica_risposta": services.verifica_attiva(),
             "totale": _riepilogo(risultati),
             "per_tipo": {t: _riepilogo([r for r in risultati if r["tipo"] == t]) for t in scelti if any(r["tipo"] == t for r in risultati)},
         }
@@ -887,6 +900,7 @@ class Command(BaseCommand):
             self.stdout.write(self._safe(
                 f"RISPOSTE {nome} ({modello}): corrette {r['ok']}/{r['casi']} | con invenzioni {r['con_invenzioni']} | "
                 f"attese mancate {r['con_attese_mancate']} | con frasi di circostanza {r['con_circostanza']} | "
+                f"riscritte dal controllo {r['riscritte']} | con avviso {r['con_avviso']} | "
                 f"{r['caratteri_medi']} car. medi | {r['secondi_medi']} s medi"
             ))
 
