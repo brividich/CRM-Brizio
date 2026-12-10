@@ -432,6 +432,10 @@ OLLAMA_RAG_GUIDE_MAX_CHUNKS_WITH_LIVE = int(env("OLLAMA_RAG_GUIDE_MAX_CHUNKS_WIT
 OLLAMA_RAG_DEDUP_SEZIONI = env_bool("OLLAMA_RAG_DEDUP_SEZIONI", True)
 OLLAMA_RAG_USO_PRIMA_ADMIN = env_bool("OLLAMA_RAG_USO_PRIMA_ADMIN", True)
 OLLAMA_RAG_QUOTE_FONTI = env_bool("OLLAMA_RAG_QUOTE_FONTI", True)
+# Domande «come faccio a…»: poche sezioni di guida ma intere, e istruzione «solo i passi della guida».
+# Misurate con ai_eval --risposte (etichette inventate nella risposta).
+OLLAMA_RAG_SEZIONE_INTERA = env_bool("OLLAMA_RAG_SEZIONE_INTERA", True)
+OLLAMA_CHAT_PROMPT_PASSI = env_bool("OLLAMA_CHAT_PROMPT_PASSI", True)
 # Corpus documentale SGI nel RAG: indicizza le Specifiche in vigore (stato S3) e
 # le revisioni procedura correnti, rendendole citabili in chat (handle spec:/proc:).
 # OPT-OUT con OLLAMA_RAG_SGI_ENABLED=False. Cap dedicati perche' il corpus SGI
