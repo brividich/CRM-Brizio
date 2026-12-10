@@ -98,10 +98,10 @@ class RegistroSchedeTests(_Base):
         url_pc = reverse("security:pc_detail") + f"?nome={PC}"
         url_persona = reverse("security:persona_utente", args=[self.mario.pk])
         self.assertContains(self.client.get(url_pc), "Chi ha usato questo PC")
-        self.assertContains(self.client.get(url_persona), "Dove è entrato")
+        self.assertContains(self.client.get(url_persona + "?parte=accessi"), "Dove è entrato")
         with mock.patch("security.permissions.can_view_registro_accessi", return_value=False):
             pagina_pc = self.client.get(url_pc)
-            pagina_persona = self.client.get(url_persona)
+            pagina_persona = self.client.get(url_persona + "?parte=accessi")
         self.assertNotContains(pagina_pc, "Chi ha usato questo PC")
         self.assertNotContains(pagina_pc, "ospite.sint")
         self.assertContains(pagina_pc, "Segnalazioni su questo PC")
@@ -159,7 +159,7 @@ class SegnalazioniTests(_Base):
         dati = persone.scheda(self.mario)["segnalazioni"]
         self.assertEqual({a.pk for a in dati["alert"]}, {entra.pk, registro.pk})
         self.assertEqual([t.pk for t in dati["ticket"]], [caso.pk])
-        resp = self.client.get(reverse("security:persona_utente", args=[self.mario.pk]))
+        resp = self.client.get(reverse("security:persona_utente", args=[self.mario.pk]) + "?parte=segnalazioni")
         self.assertContains(resp, "Segnalazioni che lo riguardano")
         self.assertNotContains(resp, f"Cita {UPN}")
 
@@ -227,7 +227,7 @@ class AccessiM365Tests(_Base):
                                      self._riga("s4", ora, upn="altro@esempio.invalid")], ora)
         m = persone.accessi_m365(self.mario)
         self.assertEqual(m["conti"], {"totale": 3, "falliti": 1, "paesi": 2})
-        resp = self.client.get(reverse("security:persona_utente", args=[self.mario.pk]))
+        resp = self.client.get(reverse("security:persona_utente", args=[self.mario.pk]) + "?parte=accessi")
         self.assertContains(resp, "Accessi a Microsoft 365")
         self.assertContains(resp, "Outlook sint")
 

@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC: sette test security di nuovo verdi (fallivano anche su main)
+- `security/services/cve_sla.py`: `serie_settimanale` dentro `termini_fissati` (una lettura dei termini per tutte le correzioni invece di una per correzione; la pagina Vulnerabilità faceva una query in più per ogni PC corretto, emersa da quando nei test la cache delle statistiche è spenta, 69f6958b3).
+- `security/tests/test_schede_complete.py`, `security/tests/test_rilievi_registro.py`: leggono «Accessi» e «Segnalazioni» della scheda persona da `?parte=accessi` / `?parte=segnalazioni`, caricate dopo la pagina da 8ef3c51bd.
+- `security/tests/test_bulk_pannello_comune.py`: ammesso solo il clic sul documento che chiude la tendina «Azioni» (e6dddce40); restano vietati i doppioni di selezione e pannello.
+
 ### SMO e Gestione anomalie: «+ Crea SMO» senza tendine che escono, chi compare in «Chi esegue»; lettura con l'AI che non si blocca su una scheda (n.41, n.48)
 - «Nuova SMO» dall'anomalia: «Programma» propone i programmi già usati come pulsanti sotto il campo (via la `datalist`), «Chi esegue» è un elenco dentro la finestra con la ricerca per nome (via il `select`), sotto c'è da dove arriva l'elenco (ruoli della casella Esecutore) con il link alle Impostazioni SMO per chi le gestisce. File: `anomalie/static/anomalie/js/src/gestione_anomalie.jsx` + bundle, `anomalie/templates/anomalie/pages/gestione_anomalie_react.html`, `smo/anomalie_link.py` (`ruoli_esecutore`, `impostazioni_url`).
 - Impostazioni SMO: per ogni casella (Redattore, Esecutore, CQU) «Chi compare oggi» con le persone dei ruoli salvati e il link ad Anagrafica › Ruoli. File: `smo/views.py`, `smo/templates/smo/impostazioni.html`, `smo/static/smo/css/smo.css`, `smo/templates/smo/_head.html`.

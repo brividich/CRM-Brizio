@@ -42,18 +42,20 @@ class AccessiM365SoloColRegistroTests(_Base):
     def test_senza_permesso_del_registro_niente_elenco_ne_export(self):
         with mock.patch("security.permissions.can_view_registro_accessi", return_value=False):
             pagina = self.client.get(self.url)
+            accessi = self.client.get(self.url + "?parte=accessi")  # parte caricata dopo la pagina (8ef3c51bd)
             export = self.client.get(self.url + "?export=xlsx")
         self.assertEqual(pagina.status_code, 200)
-        self.assertContains(pagina, "Accessi a Microsoft 365")  # resta l'ultimo accesso dell'account
         self.assertNotContains(pagina, "198.51.100.77")
-        self.assertNotContains(pagina, "App sintetica")
-        self.assertContains(pagina, "Consultare il registro accessi")
         self.assertIsNone(pagina.context["s"]["accessi_m365"])
+        self.assertContains(accessi, "Accessi a Microsoft 365")  # resta l'ultimo accesso dell'account
+        self.assertNotContains(accessi, "198.51.100.77")
+        self.assertNotContains(accessi, "App sintetica")
+        self.assertContains(accessi, "Consultare il registro accessi")
         self.assertEqual(export.status_code, 200)
         self.assertFalse(ConsultazioneDaArchiviare.objects.exists())
 
     def test_con_permesso_elenco_e_consultazione_registrata(self):
-        pagina = self.client.get(self.url)
+        pagina = self.client.get(self.url + "?parte=accessi")
         self.assertContains(pagina, "198.51.100.77")
         self.assertTrue(ConsultazioneDaArchiviare.objects.exists())
 
