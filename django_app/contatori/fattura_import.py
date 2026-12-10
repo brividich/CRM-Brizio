@@ -80,13 +80,38 @@ def _normalizza(testo):
 
 # --- Estrazione del testo ---------------------------------------------------
 
+MIN_TESTO_PDF = 40  # sotto: il PDF non ha testo (ristampa «Microsoft Print to PDF», scansione)
+
+
 def testo_da_pdf(contenuto: bytes) -> str:
+    return _testo_pdf(contenuto)[0]
+
+
+def _testo_pdf(contenuto: bytes) -> tuple[str, bool]:
+    """(testo, letto con OCR). Le ristampe del PDF trasformano le lettere in disegni:
+    allora le pagine passano dall'OCR comune (Tesseract, ``core.lettura_documenti``)."""
     import fitz  # PyMuPDF, gia' tra le dipendenze del portale
     try:
         with fitz.open(stream=contenuto, filetype="pdf") as doc:
-            return "\n".join(pagina.get_text() for pagina in doc)
+            testo = "\n".join(pagina.get_text() for pagina in doc)
     except Exception as e:  # file corrotto o non PDF
         raise FatturaNonLeggibile("Il PDF non è leggibile.") from e
+    if len(testo.strip()) >= MIN_TESTO_PDF:
+        return testo, False
+    from core.lettura_documenti import DocumentoNonLeggibile, _ocr_disponibile, leggi
+    if not _ocr_disponibile():
+        raise FatturaNonLeggibile(
+            "Il PDF non contiene testo (è una ristampa o una scansione) e il riconoscimento del "
+            "testo non è installato su questo server: carica l'XML della fattura o il PDF originale.")
+    try:
+        lettura = leggi(contenuto)
+    except DocumentoNonLeggibile as e:
+        raise FatturaNonLeggibile(str(e)) from e
+    if not lettura.testo.strip():
+        raise FatturaNonLeggibile(
+            "Il PDF non contiene testo e il riconoscimento non ha letto nulla: "
+            "carica l'XML della fattura o il PDF originale.")
+    return lettura.testo, True
 
 
 def dati_da_xml(contenuto: bytes) -> tuple[str, str, date | None]:
@@ -241,7 +266,7 @@ def leggi_fattura(nome_file: str, contenuto: bytes) -> dict:
     if nome.endswith(".p7m"):
         raise FatturaNonLeggibile("File firmato (.p7m): carica l'XML o il PDF della fattura.")
     if contenuto[:5] == b"%PDF-":
-        testo = testo_da_pdf(contenuto)
+        testo, letto_ocr = _testo_pdf(contenuto)
         numero, data_doc = "", None
         testata = _TESTATA_PDF_RE.search(_normalizza(testo))
         if testata:
@@ -250,6 +275,7 @@ def leggi_fattura(nome_file: str, contenuto: bytes) -> dict:
             numero, data_doc = testata.group(1), _data(testata.group(2))
     elif contenuto.lstrip()[:1] == b"<":
         testo, numero, data_doc = dati_da_xml(contenuto)
+        letto_ocr = False
     else:
         raise FatturaNonLeggibile("Formato non supportato: carica l'XML o il PDF della fattura.")
 
@@ -258,6 +284,9 @@ def leggi_fattura(nome_file: str, contenuto: bytes) -> dict:
     etichette = _ETICHETTE_TOTALI if totali else _ETICHETTE
     attesi = ("a4_bn", "a4_col") if totali else tuple(_RAPPORTI)
     avvisi = []
+    if letto_ocr:
+        avvisi.append("Il PDF non conteneva testo (ristampa o scansione): letto con il riconoscimento "
+                      "del testo. Controlla numeri e letture prima di salvare; con l'XML è più sicuro.")
     fornitore = "COPYLAB" if totali or re.search(r"copy\s*lab", testo, re.I) else "BASE"
     contratti_noti = set(Macchina.objects.exclude(contratto="").values_list("contratto", flat=True))
     per_matricola = {m.upper(): c for m, c in Macchina.objects.values_list("matricola", "contratto")}

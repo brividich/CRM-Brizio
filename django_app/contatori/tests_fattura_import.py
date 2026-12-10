@@ -220,3 +220,40 @@ class CopylabTests(TestCase):
         testo, numero, _ = fi.dati_da_xml(_xml_copylab())
         self.assertEqual(numero, "77/SYN")
         self.assertIn("Lett. al 30/06/2026: 1.500", testo)
+
+
+def _pdf_senza_testo():
+    """PDF con soli disegni, come una ristampa «Microsoft Print to PDF»."""
+    import fitz
+    doc = fitz.open()
+    doc.new_page().draw_rect(fitz.Rect(50, 50, 200, 80))
+    dati = doc.tobytes()
+    doc.close()
+    return dati
+
+
+class PdfSenzaTestoTests(TestCase):
+    def test_letto_con_ocr_e_avviso(self):
+        from unittest import mock
+
+        from core.lettura_documenti import Lettura
+        Macchina.objects.create(reparto="UT", matricola="SYNCL01", contratto="K-UT")
+        testo = COPYLAB.replace(" Descr.agg.:", "\nDescr.agg.:")
+        with mock.patch("core.lettura_documenti._ocr_disponibile", return_value=True), \
+                mock.patch("core.lettura_documenti.leggi", return_value=Lettura(testo, pagine=1, ocr=True)):
+            letta = fi.leggi_fattura("ristampa.pdf", _pdf_senza_testo())
+        self.assertEqual(letta["testata"]["numero"], "77/SYN")
+        self.assertIn(("K-UT", 1500, 260), [(r["contratto"], r["a4_bn"], r["a4_col"]) for r in letta["righe"]])
+        self.assertTrue(any("non conteneva testo" in a for a in letta["avvisi"]))
+
+    def test_senza_ocr_chiede_xml(self):
+        from unittest import mock
+        with mock.patch("core.lettura_documenti._ocr_disponibile", return_value=False):
+            with self.assertRaisesMessage(fi.FatturaNonLeggibile, "carica l'XML"):
+                fi.leggi_fattura("ristampa.pdf", _pdf_senza_testo())
+
+    def test_pdf_con_testo_non_usa_ocr(self):
+        from unittest import mock
+        with mock.patch("core.lettura_documenti.leggi") as ocr:
+            fi.leggi_fattura("copylab.pdf", _pdf_copylab())
+        ocr.assert_not_called()

@@ -14,6 +14,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - La sezione «Completamenti con data futura» diventa «Date da correggere»: oltre ai futuri elenca i completamenti con la data uguale alla fine di un'edizione lunga (es. 31/12 della formazione NC annuale), con «Perché» e la data reale proposta (ultima presenza) o il motivo per cui non si tocca (attestato già emesso, edizione approvata, nessuna presenza, edizione da fare). Nuovi `record_date_da_correggere`, `proposta_data_reale`, `porta_alle_date_reali` (`django_app/anagrafica/services/formazione_integrita.py`): «Prova a secco» ed esecuzione con lo stesso codice; prima di scrivere una foto `DATE_REALI_COMPLETAMENTI` (`TrainingSnapshot`), ripristinabile da «Foto dei dati» (`services/formazione_foto.py` e `views_formazione_foto.py` accettano più tipi di foto). Vista `views_formazione_integrita.py`, template `formazione_integrita.html`.
 - Guide: Centro guide `core/guide_moduli/contenuti/anagrafica.py`, guida in-app `formazione_guida.html`, `docs/moduli/anagrafica.md`. Test in `anagrafica/tests_formazione_date_reali.py` (prova a secco senza scritture, esecuzione, ripristino, attestato emesso non toccato, pagina); `tests_formazione_interventi.py` aggiornato al nuovo titolo.
 
+### Contatori: fattura PDF ristampata o scansionata letta con l'OCR
+
+Una fattura Copylab ristampata con «Microsoft Print to PDF» non ha testo (le lettere sono disegni) e l'import rispondeva «formato non riconosciuto».
+- `django_app/contatori/fattura_import.py`: `_testo_pdf` usa il testo nativo e, sotto 40 caratteri, l'OCR comune di `core.lettura_documenti` (Tesseract, 200 dpi); avviso giallo «Il PDF non conteneva testo» da controllare; senza Tesseract messaggio che chiede l'XML o il PDF originale. Vale anche per «Importa più fatture».
+- `django_app/contatori/tests_fattura_import.py`: test con PDF senza testo (OCR simulato) e senza OCR.
+- Guide: `contatori/guida.py` («Caricare la fattura»), `core/guide_moduli/contenuti/contatori.py` (problemi), `docs/moduli/contatori.md`.
+
+
 ### Formazione: date dei completamenti reali (mai nel futuro, ultima presenza, qualifica che non torna indietro)
 
 Dall'analisi dei dati di produzione del 10/12/2026: 23 completamenti nel futuro, 198 al 31/12 delle edizioni annuali, 27 fuori dall'edizione, 1.423 doppi su corsi gemelli. Solo codice: i dati si correggono dopo, con un pulsante e la foto prima.
