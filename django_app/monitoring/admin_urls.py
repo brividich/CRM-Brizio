@@ -26,5 +26,6 @@ urlpatterns = [
     path("server-windows/aggiorna/", views_server.server_windows_aggiorna, name="server_windows_aggiorna"),
     path("controllo-deploy/", views_controllo.controllo_deploy, name="controllo_deploy"),
     path("controllo-deploy/esegui/", views_controllo.controllo_deploy_esegui, name="controllo_deploy_esegui"),
+    path("controllo-deploy/chiedi-ai/", views_controllo.controllo_deploy_ai, name="controllo_deploy_ai"),
 ]
 

@@ -181,8 +181,8 @@ GUIDA = {
             "blocchi": [
                 ("p", "In fondo a ogni pagina c'è una riga discreta «NOVICROM HUB <versione> · Informazioni · by BRIZWARE»; non si "
                       "stampa. «Informazioni» (anche dal menu utente) apre una finestra con versione, codice del pacchetto installato e "
-                      "«Progettato e sviluppato da BRIZWARE». La stessa firma è sotto il login e, piccola, nel piè di pagina dei PDF."),
-                ("p", "Il logo BRIZWARE è a colori sul tema chiaro, in negativo sul tema scuro e nero nei PDF. Il marchio e l'icona "
+                      "«Progettato e sviluppato da BRIZWARE». La stessa firma è sotto il login; nei PDF non compare."),
+                ("p", "Il logo BRIZWARE è a colori sul tema chiaro e in negativo sul tema scuro. Il marchio e l'icona "
                       "delle pagine restano quelli di NOVICROM HUB."),
             ],
         },
@@ -212,6 +212,10 @@ GUIDA = {
                     ("Da verificare a mano", "archivio RegistroLog a flussi con sigillo (da rivedere dopo la riattivazione delle GPO) e "
                      "«Prova l'allarme» degli asset critici."),
                 ]),
+                ("p", "«Assistente di configurazione» apre un pannello laterale con i punti da fare come passi in ordine, dal più "
+                      "urgente: per ognuno cosa fare e il pulsante per aprire la pagina giusta. Fatto un passo, «Controlla di nuovo». "
+                      "«Chiedi all'AI» usa l'AI locale del portale: riceve solo i nomi dei controlli e sì/no (mai valori delle chiavi, "
+                      "indirizzi o nomi di persone); «Cosa riceve l'AI» mostra il testo esatto."),
             ],
         },
         {

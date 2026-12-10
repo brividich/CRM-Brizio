@@ -15,6 +15,7 @@
     </div>
     <div class="hub-testata__azioni">
       <a class="hub-btn hub-btn--piatto" href="{% url 'guida_modulo' 'amministrazione' %}#controllo-dopo-deploy" title="Come funziona questa pagina">? Guida</a>
+      <button type="button" class="hub-btn" data-hub-apri="cd-assistente" title="I passi da fare, in ordine, con l'aiuto dell'AI locale">Assistente di configurazione{% if passi %} ({{ passi|length }}){% endif %}</button>
       <form method="post" action="{% url 'monitoring_admin:controllo_deploy_esegui' %}">{% csrf_token %}
         <button type="submit" class="hub-btn hub-btn--primario" data-busy-label="Controllo in corso…">Controlla tutto</button>
       </form>
@@ -31,6 +32,16 @@
     .cd-dettagli{margin:3px 0 0;padding-left:16px;color:var(--text-mid);font-size:11.5px}
     .cd-cosa{color:var(--text-mid)}
     .cd-avviso{margin:0 0 10px;padding:6px 10px;border:1px solid var(--warning);border-left-width:4px;border-radius:8px;background:var(--warning-bg);font-size:12.5px}
+    .cd-ass-intro,.cd-ass-nota{color:var(--text-mid);font-size:12.5px;margin:0 0 8px}
+    .cd-ass-passi{list-style:none;margin:0 0 12px;padding:0}
+    .cd-ass-passo details{border-bottom:1px solid var(--border);padding:7px 0}
+    .cd-ass-passo summary{cursor:pointer;display:block;line-height:1.45}
+    .cd-ass-esito,.cd-ass-cosa{margin:6px 0;font-size:12.5px}
+    .cd-ass-ai{margin-top:6px;padding-top:10px;border-top:1px solid var(--border)}
+    .cd-ass-ai h3{margin:0 0 4px;font-size:14px}
+    .cd-ass-pre{white-space:pre-wrap;font-size:11.5px;background:var(--surface-alt,#f8fafc);border:1px solid var(--border);border-radius:8px;padding:8px;margin:6px 0 0}
+    .cd-ai-risposta{margin-top:8px;font-size:13px}
+    .cd-ai-testo p{margin:0 0 6px}
     @media (max-width:640px){.cd-tabella thead{display:none}.cd-tabella tr{display:block;padding:6px 0;border-bottom:1px solid var(--border)}.cd-tabella td{display:block;border:0;padding:2px 8px}}
   </style>
 
@@ -61,6 +72,56 @@
       </table>
     </div>
   {% endif %}
+
+  {# Assistente di configurazione (variante A): pannello laterale con i passi in ordine. L'AI locale riceve solo nomi e sì/no. #}
+  <dialog class="hub-finestra hub-finestra--laterale" id="cd-assistente" aria-labelledby="cd-assistente-titolo">
+    <div class="hub-finestra__testa">
+      <h2 id="cd-assistente-titolo">Assistente di configurazione</h2>
+      <button type="button" class="hub-finestra__chiudi" data-hub-chiudi aria-label="Chiudi">×</button>
+    </div>
+    <div class="hub-finestra__corpo">
+      {% if not esito %}
+        <p>Premi prima «Controlla tutto»: l'assistente parte dall'esito del controllo.</p>
+      {% elif not passi %}
+        <p><span class="cd-semaforo ok" aria-hidden="true"></span>Niente da fare: tutti i controlli sono in regola.</p>
+      {% else %}
+        <p class="cd-ass-intro">{{ passi|length }} pass{{ passi|length|pluralize:"o,i" }}, dal più urgente. Fatto un passo, premi «Controlla di nuovo».</p>
+        <ol class="cd-ass-passi">
+          {% for p in passi %}
+          <li class="cd-ass-passo">
+            <details{% if forloop.first %} open{% endif %}>
+              <summary><span class="cd-semaforo {{ p.stato }}" aria-hidden="true"></span><strong>Passo {{ p.numero }} · {{ p.titolo }}</strong> <span class="cd-stato {{ p.stato }}">{{ p.etichetta }}</span></summary>
+              <p class="cd-ass-esito">{{ p.esito }}</p>
+              {% if p.cosa_fare %}<p class="cd-ass-cosa"><strong>Cosa fare:</strong> {{ p.cosa_fare }}</p>{% endif %}
+              {% if p.link %}<a class="hub-btn" href="{{ p.link }}">Apri la pagina</a>{% endif %}
+            </details>
+          </li>
+          {% endfor %}
+        </ol>
+      {% endif %}
+
+      {% if esito %}
+      <section class="cd-ass-ai" aria-labelledby="cd-ass-ai-titolo">
+        <h3 id="cd-ass-ai-titolo">Chiedi all'AI</h3>
+        <p class="cd-ass-nota">Usa l'AI locale del portale (Ollama): niente esce dall'azienda. Riceve solo i nomi dei controlli e sì/no, mai valori né dati personali.</p>
+        <details class="hub-nota"><summary>Cosa riceve l'AI</summary><pre class="cd-ass-pre">{{ stato_ai }}</pre></details>
+        <form method="post" action="{% url 'monitoring_admin:controllo_deploy_ai' %}" hx-post="{% url 'monitoring_admin:controllo_deploy_ai' %}" hx-target="#cd-ai-risposta" hx-swap="innerHTML" hx-indicator="#cd-ai-attesa">
+          {% csrf_token %}
+          <button type="submit" class="hub-btn hub-btn--primario">Chiedi all'AI</button>
+          <span id="cd-ai-attesa" class="htmx-indicator cd-ass-nota">L'AI sta scrivendo…</span>
+        </form>
+        <div id="cd-ai-risposta" class="cd-ai-risposta" aria-live="polite"></div>
+      </section>
+      {% endif %}
+    </div>
+    <div class="hub-finestra__piede">
+      <form method="post" action="{% url 'monitoring_admin:controllo_deploy_esegui' %}">{% csrf_token %}<input type="hidden" name="assistente" value="1">
+        <button type="submit" class="hub-btn">Controlla di nuovo</button>
+      </form>
+      <button type="button" class="hub-btn" data-hub-chiudi>Chiudi</button>
+    </div>
+  </dialog>
+  {% if apri_assistente %}<script nonce="{{ csp_nonce }}">document.addEventListener("DOMContentLoaded",function(){if(window.HubRegole){window.HubRegole.apri("cd-assistente");}});</script>{% endif %}
 
   <details class="hub-nota" style="margin-top:10px"><summary>Cosa controlla</summary>
     <p>Migrazioni applicate; file statici uguali al codice (collectstatic); pianificazioni registrate con l'orario giusto (Server Windows ogni 10 minuti, Manutenzione server 05:40, Persone M365 06:35, Formazione del giorno 08:00) e motore dei lavori acceso; permessi di Microsoft Graph e Defender concessi all'app del portale; chiavi del .env presenti (solo il nome, mai il valore); copia dei backup fuori sede; script di manutenzione di Ola Hallengren; attività di Windows «sorveglianza_guardia»; raccoglitore del Registro accessi; destinatari della mail «Formazione del giorno». In fondo i punti che si verificano a mano.</p>

@@ -18,6 +18,19 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 ### Competenze › Qualifiche: «Applica le regole consigliate» con anteprima (n.53)
 - `anagrafica/services/serve_a_consigliate.py` (nuovo): proposte «Serve a» per i tipi senza regola riconosciuti dal nome (ASR a tutti i ruoli aziendali; BLS-D, primo soccorso, antincendio ai ruoli degli addetti; preposti, RLS, ASPP ai ruoli omonimi; carrelli alle mansioni di rischio), anteprima con le persone che diventano «richieste» (calcolata in una transazione annullata), `applica` idempotente; senza ruolo o mansione = «Da completare a mano».
 - `views/qualifiche.py` (`qualifiche_regole_consigliate`, solo amministratori, audit `abilitazioni_regole_consigliate`), `urls.py` (`qualifiche/regole-consigliate/`), migrazione `0295_qualifiche_regole_consigliate` (solo permesso della rotta), template `pages/qualifiche_regole_consigliate.html`, pulsante in `components/_tipi_senza_regola.html`; test `tests_serve_a_consigliate.py`; guide.
+### BRIZWARE tolto dai PDF
+- `core/pdf.py`: il piè di pagina dei PDF torna com'era (niente logo né scritta BRIZWARE, su indicazione dell'utente); tolto `core/static/core/img/brizware/brizware-orizzontale-nero-512px.png`. Login, «Informazioni» e piè di pagina del portale restano.
+- `core/templatetags/brizware.py`, `core/tests_brizware.py` (test: nessun BRIZWARE nel piè dei PDF), `docs/moduli/core.md`, Centro guide `core/guide_moduli/contenuti/amministrazione.py`.
+
+### Controllo dopo il deploy › «Assistente di configurazione» (variante A)
+- `monitoring/controllo_deploy.py`: `passi_assistente` (passi in ordine), `stato_per_ai` (solo titolo, sì/no e nomi da lista chiusa `nomi_ammessi`), `chiedi_ai` (AI locale, senza guide né risorse).
+- `monitoring/views_controllo.py`, `monitoring/admin_urls.py`: `controllo-deploy/chiedi-ai/` (POST); «Controlla di nuovo» riapre il pannello (`?assistente=1`).
+- `monitoring/templates/monitoring/pages/controllo_deploy.html`: pulsante e pannello laterale; `monitoring/templates/monitoring/partials/controllo_deploy_ai.html` (nuovo).
+- Guida: Centro guide › Amministrazione «Controllo dopo il deploy»; `docs/moduli/monitoring.md`. Test: `AssistenteTests` (l'AI non riceve valori, indirizzi, nomi di persone).
+
+### Lavori pianificati: storico di django-q per funzione
+- `config/settings/base.py`, `config/settings/dev.py` (`Q_CLUSTER`): `save_limit` 30 con `save_limit_per: "func"` (supportato da django-q2 1.9.0 installato) invece di 250 risultati in tutto. In produzione, a ogni lavoro finito, django-q bloccava e rileggeva tutti i 250 risultati (111.881 volte in 7 giorni, 21 ms ciascuna, probabile causa di attese e deadlock tra i worker) e i lavori frequenti cancellavano lo storico di quelli giornalieri. Ora si bloccano solo le righe della stessa funzione e ogni funzione conserva i suoi ultimi 30 esiti.
+- Test: `automazioni/tests_djangoq_storico.py` (nuovo).
 
 ### Competenze › Attestati da cartella: regole da controllare e rilettura dei soli file nuovi o cambiati (n.55/62)
 - `anagrafica/services/attestati_cartella.py`: `regole_sospette()` (regole attive col corso che non torna con la sottocartella, o archiviato, con proposta da `suggerisci_corso`), `gia_letti()` ed `elenca()` che con `lotto.solo_nuovi` salta i file con stesso percorso, dimensione e data di letture precedenti della stessa cartella.
