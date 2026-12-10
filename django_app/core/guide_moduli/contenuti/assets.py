@@ -40,6 +40,11 @@ GUIDA = {
                       "fuori elenco, «Allinea N asset alla categoria» per il tipo, «Proponi acronimi», «Uniforma nomi» (propone "
                       "«Tipo Marca Modello», salva solo le righe spuntate) e «Aggiorna da Excel» (scarica l'anagrafica, correggi, "
                       "«Carica e confronta», poi «Salva N asset»: aggiorna solo asset esistenti riconosciuti dalla colonna Id)."),
+                ("p", "«Dalle fonti» (menu a sinistra, accanto a «Da sistemare»): Intune, WatchGuard, Active Directory e SNMP propongono "
+                      "i cambi degli asset collegati: nome, seriale, produttore, modello, assegnatario (utente principale di Intune), stato "
+                      "(«In uso» non visto da 60 giorni → «In magazzino», tolto da Intune → «Dismesso», in magazzino ma acceso → «In uso») e "
+                      "PC da registrare. «Conferma selezionate» o «Scarta selezionate»; nella scheda asset il riquadro «Le fonti dicono». "
+                      "Un valore che va in un campo vuoto si applica da solo ed è in «Applicate da sole» e nello storico."),
                 ("p", "Dal telefono basta inquadrare il QR sulla macchina: si apre la scheda con manutenzioni e documenti."),
                 ("nota", "Con il link pubblico attivo, chi non ha login vede solo le cartelle scelte nel pannello QR («Cosa si vede senza login», "
                          "di base solo «Manuali») e carica file sui ticket solo se lì è spuntato."),

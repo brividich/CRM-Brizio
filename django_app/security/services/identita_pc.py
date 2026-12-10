@@ -559,4 +559,11 @@ def aggiorna(ora=None) -> dict:
     except Exception as exc:  # noqa: BLE001
         logger.exception("Identità PC: nomi orfani non controllati")
         esito["nomi_orfani"] = {"errore": str(exc)[:300]}
+    try:
+        from assets.services import proposte_fonti
+
+        esito["proposte_asset"] = proposte_fonti.aggiorna(ora)
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("Identità PC: proposte dalle fonti per gli asset non aggiornate")
+        esito["proposte_asset"] = {"errore": str(exc)[:300]}
     return esito

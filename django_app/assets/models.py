@@ -6273,3 +6273,55 @@ class RepartoAssetCollegato(models.Model):
 
     def __str__(self) -> str:
         return f"{self.testo} → {self.area or self.reparto}"
+
+
+class PropostaFonte(models.Model):
+    """Cambio dell'asset suggerito dalle fonti che vedono i dispositivi (Intune, WatchGuard, Active Directory, SNMP).
+
+    Scritta da ``services/proposte_fonti.py`` dopo ogni lettura di Intune, WatchGuard e AD. I casi certi (campo
+    vuoto, persona di Intune su un asset senza assegnatario) si applicano da soli e restano qui come «Applicata»,
+    con la riga nello storico dell'asset; gli altri aspettano «Conferma» o «Scarta» (coda «Dalle fonti» e scheda
+    dell'asset). ``chiave`` = asset, campo, valore attuale e proposto: una proposta scartata non torna per la stessa differenza.
+    """
+
+    CAMPO_NOME = "name"
+    CAMPO_SERIALE = "serial_number"
+    CAMPO_PRODUTTORE = "manufacturer"
+    CAMPO_MODELLO = "model"
+    CAMPO_ASSEGNATARIO = "assignment_to"
+    CAMPO_STATO = "status"
+    CREA = "crea"
+    CAMPI = [(CAMPO_NOME, "Nome"), (CAMPO_SERIALE, "Seriale"), (CAMPO_PRODUTTORE, "Produttore"),
+             (CAMPO_MODELLO, "Modello"), (CAMPO_ASSEGNATARIO, "Assegnatario"), (CAMPO_STATO, "Stato"),
+             (CREA, "PC da registrare")]
+
+    APERTA = "aperta"
+    APPLICATA = "applicata"
+    CONFERMATA = "confermata"
+    SCARTATA = "scartata"
+    SUPERATA = "superata"
+    STATI = [(APERTA, "Da decidere"), (APPLICATA, "Applicata da sola"), (CONFERMATA, "Confermata"),
+             (SCARTATA, "Scartata"), (SUPERATA, "Non più valida")]
+
+    asset = models.ForeignKey(Asset, on_delete=models.CASCADE, null=True, blank=True, related_name="proposte_fonti")
+    campo = models.CharField(max_length=20, choices=CAMPI, db_index=True)
+    valore_attuale = models.CharField(max_length=255, blank=True, default="")
+    valore_proposto = models.CharField(max_length=255, blank=True, default="")
+    dati = models.JSONField(default=dict, blank=True, help_text="Valore da scrivere (codice stato, persona, dati del PC nuovo).")
+    fonte = models.CharField(max_length=60, db_index=True)
+    prova = models.CharField(max_length=300, blank=True, default="")
+    chiave = models.CharField(max_length=64, unique=True)
+    stato = models.CharField(max_length=12, choices=STATI, default=APERTA, db_index=True)
+    rilevata_il = models.DateTimeField(default=timezone.now)
+    vista_il = models.DateTimeField(default=timezone.now)
+    deciso_da = models.CharField(max_length=150, blank=True, default="")
+    deciso_il = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-rilevata_il"]
+        verbose_name = "Proposta dalle fonti"
+        verbose_name_plural = "Proposte dalle fonti"
+
+    def __str__(self):
+        return f"{self.get_campo_display()}: {self.valore_attuale or '—'} → {self.valore_proposto}"
+

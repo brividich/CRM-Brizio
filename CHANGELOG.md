@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Asset › Dalle fonti: Intune, WatchGuard, AD e SNMP propongono i cambi degli asset
+- **Proposte dalle fonti** (`assets/services/proposte_fonti.py`, modello `PropostaFonte`, migrazioni assets 0187 e 0188 con la voce di menu «Dalle fonti»): dopo ogni lettura di Intune, WatchGuard e AD (chiamata da `security/services/identita_pc.aggiorna`) ogni asset collegato a un dispositivo viene confrontato con le fonti. Nome (Intune/WatchGuard, esclusi i nomi d'asset con note che contengono il nome del PC), seriale/produttore/modello (Intune; seriale con sostituzione da decidere escluso), assegnatario (utente principale Intune abbinato dal Registro identità), stato (In uso non visto da 60 giorni → In magazzino; tolto da Intune e da tutti → Dismesso; In magazzino/In riparazione acceso da ≤3 giorni → In uso; esclusi gli asset fuori rete per scelta), PC da registrare (Intune attivo o agente WatchGuard senza asset per collegamento, nome o seriale), seriale/produttore/modello da SNMP.
+- **Regola**: un valore che va in un campo vuoto si applica da solo (riga in `AssetFieldHistory`, fonte «Integrazione»; vista «Applicate da sole»); il resto aspetta «Conferma»/«Scarta». Scartata non torna per la stessa differenza; quando le fonti non la dicono più diventa «Non più valida»; conferma rifiutata se l'asset è cambiato dopo la proposta.
+- **Dove**: pagina `/assets/edit/dalle-fonti/` (permesso «Modifica asset», solo asset visibili, conferma e scarto in blocco, filtri per campo e fonte; «Crea asset» solo amministratore degli asset; audit `asset_proposta_fonte_confermata`/`_scartata`), scheda «Dalle fonti» nella cura dell'anagrafica, riquadro «Le fonti dicono» nella scheda asset.
+- Lo storico per campo dell'asset traccia anche seriale, produttore e modello (`services/storico_asset.py`).
+- File: `assets/models.py`, `assets/migrations/0187_proposte_fonti.py`, `assets/migrations/0188_sidebar_dalle_fonti.py`, `assets/services/proposte_fonti.py`, `assets/services/storico_asset.py`, `assets/views_anagrafica.py`, `assets/views/asset_detail.py`, `assets/urls.py`, `assets/templates/assets/pages/dalle_fonti.html`, `assets/templates/assets/partials/proposte_fonti.html`, `assets/templates/assets/partials/anagrafica_cura_nav.html`, `assets/templates/assets/pages/asset_detail.html`, `assets/templates/assets/pages/guida.html`, `security/services/identita_pc.py`, `core/audit_policy.py`, `core/guide_moduli/contenuti/assets.py`, `hub_tools/schema_db.py`, `assets/tests_proposte_fonti.py`.
+
 ## 1.33.0 - 2026-12-10
 
 ### Release: versione 1.33.0
