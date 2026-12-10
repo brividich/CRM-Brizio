@@ -20,6 +20,7 @@ Una pagina per persona con ruolo, reparto, responsabile, mansioni, competenze e 
 - `pages/mio_team.html` («Scheda professionale»), `pages/mia_scheda.html` e `views_mia_scheda.py` («La mia scheda professionale», solo a chi la può aprire).
 - `django_app/core/guide_moduli/contenuti/anagrafica.py`, `docs/moduli/anagrafica.md`: sezione «Scheda professionale del dipendente».
 - `django_app/anagrafica/tests_scheda_professionale.py`: 13 test.
+- Deploy: migrazione `anagrafica 0304`; niente `collectstatic`.
 
 ### Sessioni formative: tempi diversi nella stessa sessione, «Apprendimento», «In ritardo»
 
@@ -39,6 +40,7 @@ Un corso di una settimana e un affiancamento di sei mesi nella stessa sessione: 
 - `templates/anagrafica/pages/sessione_dettaglio.html`: pulsante e finestra «Corso non a catalogo»; `sessioni_elenco.html`: riquadro «Corsi da verificare» con i simili a catalogo.
 - Guide: `core/guide_moduli/contenuti/anagrafica.py`, `docs/moduli/anagrafica.md`. Test: `anagrafica/tests_sessioni.py` (`CorsoNonACatalogoTests`).
 - Deploy: migrazioni `anagrafica 0302` e `0303`; niente `collectstatic`.
+
 ### Misura di velocità: la sezione «Processi» letta da remoto dice perché fallisce e prova anche DCOM
 
 - **Perché** (misure del 10/12/2026): da remoto la sezione finiva con «RuntimeError: #< CLIXML …», cioè l'avanzamento di PowerShell preso per errore, e la CPU e la memoria dei processi Waitress e qcluster non si vedevano.
