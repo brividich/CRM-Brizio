@@ -20,6 +20,15 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ### Release: versione 1.33.0
 - Bump di versione 1.32.0 → 1.33.0 con `tools/bump_version.py`. Il tag `prod-v1.33.0` va messo al deploy.
+### Assistente AI: risposte «come faccio a…» fedeli alla guida
+
+- Misura sul modello vero (`qwen2.5:14b-instruct`, 20 domande di `golden_howto.jsonl`, 10/12/2026): risposte con almeno un pulsante inventato da 5 a 1, etichette inventate da 6 su 67 a 1 su 110, risposte con frasi di circostanza da 10 a 1, lunghezza media da 1.598 a 662 caratteri, tempo medio da 45,8 a 22,4 secondi. La ricerca non cambia (`--rag-guide` 20/20, `--rag` 26/26).
+- Causa: le guide arrivavano al modello a pezzi da 900 caratteri, uno per sezione; i passi mancanti venivano inventati. Ora alle domande «come faccio a…» vanno al massimo 3 sezioni di guida intere (3.200 caratteri l'una) e una sola fonte diversa (`ai_assistant/services.py`: `sezioni_intere_attive`, `_sezione_intera`, `_solo_il_necessario`; `OLLAMA_RAG_SEZIONE_INTERA`).
+- Il capitolo che parla della stessa azione va in testa anche se usa un altro verbo («come inserisco un timbro» → «Registrare o modificare un record»): `_promuovi_sezione_azione`.
+- Istruzione dedicata al modello: solo i passi della guida, etichette copiate esatte tra «», al massimo 8 passi, niente esempi né saluti, «La guida non lo descrive» se manca (`_ISTRUZIONE_PASSI`, `prompt_passi_attivo`; `OLLAMA_CHAT_PROMPT_PASSI`).
+- «Come + verbo in prima persona» («come convoco…», «come iscrivo…») è riconosciuta come domanda operativa (`_INTENTO_PORTALE_RE`).
+- Misura nuova `ai_eval --risposte` (`--quante`, `--salva`, `--query`): interroga il modello vero e conta le etichette citate che non esistono nei brani passati, le frasi di circostanza, lunghezza e tempo. Solo guide e documenti, nessun dato di persone.
+- `config/settings/base.py`: `OLLAMA_RAG_SEZIONE_INTERA`, `OLLAMA_CHAT_PROMPT_PASSI` (accesi di serie). Test in `ai_assistant/tests_risposte_passi.py`. Guide: `ai_assistant/guida.py`, `core/guide_moduli/contenuti/ai_assistant.py`, `docs/moduli/ai_assistant.md`.
 
 ### Integrità dati: «Date da correggere» con prova a secco e foto prima
 
