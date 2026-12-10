@@ -19,6 +19,15 @@ Un corso di una settimana e un affiancamento di sei mesi nella stessa sessione: 
 - Guide: `core/guide_moduli/contenuti/anagrafica.py` (sezione «Sessioni formative»), `docs/moduli/anagrafica.md`. Test: `anagrafica/tests_sessioni.py` (`TempiDiversiTests`).
 - Deploy: migrazione `anagrafica 0301`; niente `collectstatic`.
 
+### Sessioni formative: corso non a catalogo creato dalla riga, «da verificare»
+
+- `django_app/anagrafica/services/sessioni_corso.py` (nuovo): chi valuta la riga crea corso ed edizione («Presso ente esterno») e la persona viene iscritta; prima il portale cerca i corsi simili a catalogo con le regole di «Corsi doppi» e, se ce ne sono, chiede la conferma «È un corso nuovo». Il corso nasce nel piano `DA-VERIFICARE` con `da_verificare`; la Qualità o HR lo confermano («Verificato») o lo accorpano.
+- `django_app/anagrafica/models_formazione.py`, migrazione `0302_corso_da_verificare`: `da_verificare`, `verificato_da_nome`, `verificato_il` sul corso. Migrazione `0303_sessioni_corso_acl`: permesso delle due rotte nuove copiato da `anagrafica:sessioni`.
+- `django_app/anagrafica/views_sessioni.py`, `urls.py`: `/anagrafica/competenze/sessioni/riga/<id>/crea-corso/`, `/anagrafica/competenze/sessioni/corso/<id>/verificato/`; avviso a MSO quando nasce un corso da verificare.
+- `templates/anagrafica/pages/sessione_dettaglio.html`: pulsante e finestra «Corso non a catalogo»; `sessioni_elenco.html`: riquadro «Corsi da verificare» con i simili a catalogo.
+- Guide: `core/guide_moduli/contenuti/anagrafica.py`, `docs/moduli/anagrafica.md`. Test: `anagrafica/tests_sessioni.py` (`CorsoNonACatalogoTests`).
+- Deploy: migrazioni `anagrafica 0302` e `0303`; niente `collectstatic`.
+
 ## 1.33.0 - 2026-12-10
 
 ### Release: versione 1.33.0

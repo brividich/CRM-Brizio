@@ -106,6 +106,26 @@ body.theme-dark .sf-fare small { color:var(--text-light); }
     </section></div>
     {% endif %}
 
+    {% if corsi_da_verificare %}
+    <div class="fx-blocco fx-pieno"><section class="es-s-card" id="corsi-da-verificare">
+      <h2 class="es-s-h">Corsi da verificare <span>{{ corsi_da_verificare|length }}</span></h2>
+      <p class="rq-nota" style="padding:10px 16px 0;margin:0">Corsi creati da una sessione formativa perché non erano a catalogo. «Verificato» lo conferma; se è il doppione di un corso esistente accorpalo da «Corsi doppi».</p>
+      <div class="es-tab-wrap" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
+        <thead><tr><th>Corso</th><th>Creato</th><th>Sessione</th><th>Corsi simili a catalogo</th><th></th></tr></thead>
+        <tbody>{% for x in corsi_da_verificare %}<tr>
+          <td><a href="{% url 'anagrafica:formazione_corso_detail' x.corso.pk %}"><b>{{ x.corso.codice }}</b> · {{ x.corso.titolo }}</a></td>
+          <td>{{ x.corso.created_at|date:"d/m/Y" }}</td>
+          <td>{% if x.riga %}<a href="{% url 'anagrafica:sessione' x.riga.sessione_id %}">{{ x.riga.sessione.codice }}</a> · {{ x.riga.competenza_nome }}{% else %}—{% endif %}</td>
+          <td>{% for y in x.simili %}<small style="display:block">{{ y.corso.codice }} · {{ y.corso.titolo }}</small>{% empty %}Nessuno{% endfor %}</td>
+          <td><div style="display:flex;gap:6px;flex-wrap:wrap">
+            <form method="post" action="{% url 'anagrafica:sessione_corso_verificato' x.corso.pk %}" style="margin:0">{% csrf_token %}<button type="submit" class="rq-btn rq-btn-p rq-btn-s">Verificato</button></form>
+            {% if x.simili %}<a class="rq-btn rq-btn-s" href="{% url 'anagrafica:formazione_corsi_doppi' %}?q={{ x.corso.codice }}">Corsi doppi</a>{% endif %}
+          </div></td>
+        </tr>{% endfor %}</tbody>
+      </table></div>
+    </section></div>
+    {% endif %}
+
     {% if da_aprire %}
     <div class="fx-blocco fx-pieno"><section class="es-s-card">
       <h2 class="es-s-h">Richieste approvate senza sessione <span>{{ da_aprire|length }}</span></h2>

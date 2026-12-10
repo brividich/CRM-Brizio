@@ -231,6 +231,14 @@ GUIDA = {
                                    "e lo spostamento resta nella storia."),
                     ("C · Corso", "corso a catalogo oppure docente/ente, e una verifica: attestato, test o conferma "
                                   "del responsabile."),
+                    ("Corso non a catalogo", "sulla riga, «Corso non a catalogo»: titolo, date, ore, docente o ente. "
+                                             "Se a catalogo ci sono corsi simili il portale li elenca: scegline uno "
+                                             "da «Modifica», oppure spunta «È un corso nuovo». Nascono il corso, «da "
+                                             "verificare», e la sua edizione (presso ente esterno) con la persona "
+                                             "iscritta: attestato ed esito si registrano nell'edizione."),
+                    ("Corsi da verificare", "per la Qualità o HR, in fondo all'elenco delle sessioni: «Verificato» "
+                                            "conferma il corso; se è il doppione di un corso esistente si accorpa da "
+                                            "«Corsi doppi». I corsi nascono nel piano «Corsi da verificare»."),
                     ("Cambio di modalità", "una volta scelta, la modalità cambia solo verso «Corso», con la conferma: "
                                            "il cambio resta nella storia."),
                     ("Firme", "quando ogni riga è valutata firma chi ha il ruolo che ha approvato: RDD per le "

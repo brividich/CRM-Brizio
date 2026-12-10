@@ -507,3 +507,70 @@ class TempiDiversiTests(_Scenario):
             elenco = self.client.get(reverse("anagrafica:sessioni") + "?stato=ritardo")
             self.assertContains(elenco, s.codice)
             self.assertContains(elenco, "Fine prevista")
+
+
+class CorsoNonACatalogoTests(_Scenario):
+    """Dalla riga si crea un corso «da verificare» con la sua edizione (scelta del 10/12/2026)."""
+
+    def _crea(self, s, **extra):
+        from .services import sessioni_corso
+
+        dati = {"titolo": "Metrologia di officina avanzata", "ore": "16", "ente": "Ente di prova",
+                "dal": timezone.localdate(), "al": timezone.localdate() + timedelta(days=4)}
+        dati.update(extra)
+        return sessioni_corso.crea_corso(self.capo, self._riga(s, self.v_misure), **dati)
+
+    def test_crea_corso_edizione_e_iscrizione(self):
+        from .models import TrainingEnrollment
+
+        s = self._aperta()
+        riga = self._crea(s)
+        self.assertTrue(riga.corso.da_verificare)
+        self.assertEqual((riga.modalita, riga.stato), ("C", Riga.STATO_IN_ACQUISIZIONE))
+        self.assertEqual(riga.fine_prevista, timezone.localdate() + timedelta(days=4))
+        self.assertEqual(riga.edizione.modalita, "ESTERNO")
+        self.assertTrue(TrainingEnrollment.objects.filter(sessione=riga.edizione, legacy_anagrafica_id=self.rossi).exists())
+        self.assertTrue(SessioneEvento.objects.filter(sessione=s, azione="Corso creato: da verificare").exists())
+
+    def test_corsi_simili_chiedono_la_conferma(self):
+        from .services import sessioni_corso
+
+        s = self._aperta()
+        self._crea(s)
+        self.assertTrue(sessioni_corso.corsi_simili("Metrologia di officina avanzata"))
+        riga = self._riga(s, self.v_disegno)
+        with self.assertRaisesMessage(svc.SessioneNonValida, "corsi simili"):
+            sessioni_corso.crea_corso(self.capo, riga, titolo="Metrologia di officina avanzata", ore="8", dal=timezone.localdate())
+        riga = sessioni_corso.crea_corso(self.capo, riga, titolo="Metrologia di officina avanzata", ore="8",
+                                         dal=timezone.localdate(), conferma_nuovo=True)
+        self.assertTrue(riga.corso.da_verificare)
+
+    def test_la_qualita_verifica_e_la_coda_si_svuota(self):
+        from .services import sessioni_corso
+
+        s = self._aperta()
+        riga = self._crea(s)
+        self.assertEqual([x["corso"].pk for x in sessioni_corso.da_verificare()], [riga.corso_id])
+        with self.assertRaisesMessage(svc.SessioneNonValida, "Qualità o HR"):
+            sessioni_corso.conferma(self.capo, riga.corso)
+        corso = sessioni_corso.conferma(self.hr, riga.corso)
+        self.assertFalse(corso.da_verificare)
+        self.assertEqual(sessioni_corso.da_verificare(), [])
+
+    def test_dalle_pagine(self):
+        s = self._aperta()
+        riga = self._riga(s, self.v_misure)
+        self.client.force_login(self.hr.user)
+        with mock.patch("anagrafica.services.richieste.attore", return_value=self.hr):
+            pagina = self.client.get(reverse("anagrafica:sessione", args=[s.pk]))
+            self.assertContains(pagina, "Corso non a catalogo")
+            r = self.client.post(reverse("anagrafica:sessione_crea_corso", args=[riga.pk]),
+                                 {"titolo": "Metrologia di officina avanzata", "ore": "16", "dal": f"{timezone.localdate():%Y-%m-%d}"})
+            self.assertRedirects(r, reverse("anagrafica:sessione", args=[s.pk]))
+            elenco = self.client.get(reverse("anagrafica:sessioni"))
+            self.assertContains(elenco, "Corsi da verificare")
+            riga.refresh_from_db()
+            r = self.client.post(reverse("anagrafica:sessione_corso_verificato", args=[riga.corso_id]))
+            self.assertEqual(r.status_code, 302)
+            riga.corso.refresh_from_db()
+            self.assertFalse(riga.corso.da_verificare)

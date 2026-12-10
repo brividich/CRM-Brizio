@@ -24,6 +24,7 @@ from .models_sessioni import SessioneFormativa as S, SessioneRiga as Riga
 from .services import esplora_semplice
 from .services import richieste as rq
 from .services import sessioni as svc
+from .services import sessioni_corso
 from .views_richieste import _int, _notifica
 
 logger = logging.getLogger(__name__)
@@ -106,6 +107,7 @@ def elenco(request):
         "filtri": [{"chiave": k, "nome": n, "n": conteggi[k]} for k, (n, _) in FILTRI.items()],
         "scelta": next((x for x in righe if x["sessione"].pk == chiesta), righe[0] if righe else None),
         "da_fare": da_fare, "da_aprire": dati["da_aprire"],
+        "corsi_da_verificare": sessioni_corso.da_verificare() if a.gestione else [],
         "puo_nuova": _helpers._can_edit_formazione(request),
     })
 
@@ -217,6 +219,40 @@ def valuta(request, riga_pk: int):
         return dopo
 
     return _esegui(request, s, fai, f"«{riga.competenza_nome}» salvata.", log="sessione_formativa_valutazione")
+
+
+@login_required
+@require_POST
+def crea_corso(request, riga_pk: int):
+    """Corso non a catalogo: nasce «da verificare» con la sua edizione e la persona iscritta."""
+    riga = get_object_or_404(Riga.objects.select_related("sessione"), pk=riga_pk)
+    a, s = _sessione_visibile(request, riga.sessione_id)
+    p = request.POST
+
+    def fai():
+        sessioni_corso.crea_corso(a, riga, titolo=p.get("titolo") or "", ore=p.get("ore"), ente=p.get("ente") or "",
+                                  dal=p.get("dal"), al=p.get("al"), conferma_nuovo=p.get("conferma_nuovo") == "1")
+        _notifica(rq.titolari("MSO") - {a.legacy_id}, f"{s.codice}: creato un corso da verificare.",
+                  reverse("anagrafica:sessioni") + "#corsi-da-verificare")
+        return S.objects.get(pk=s.pk)
+
+    return _esegui(request, s, fai, "Corso creato, da verificare: la persona è iscritta all'edizione.",
+                   log="sessione_formativa_corso_creato")
+
+
+@login_required
+@require_POST
+def conferma_corso(request, corso_pk: int):
+    a = rq.attore(request)
+    corso = get_object_or_404(TrainingCourse, pk=corso_pk)
+    try:
+        sessioni_corso.conferma(a, corso)
+    except svc.SessioneNonValida as exc:
+        messages.error(request, str(exc))
+    else:
+        log_action(request, "sessione_formativa_corso_verificato", MODULE, {"corso": corso.codice})
+        messages.success(request, f"Corso {corso.codice} verificato.")
+    return redirect(reverse("anagrafica:sessioni") + "#corsi-da-verificare")
 
 
 def _avvisi_valutazione(a, s, mancanti_prima: int) -> None:

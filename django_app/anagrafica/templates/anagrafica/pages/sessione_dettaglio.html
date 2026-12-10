@@ -94,7 +94,7 @@ body.theme-dark .sf-passo-firme input, body.theme-dark .sf-passo-firme textarea 
             {% if g.stato == "gia_presente" %}<span class="sf-evid">Già nel profilo della persona: non va rivalutata.</span>
             {% elif g.modalita == "P" %}<span class="sf-evid">{{ g.descrizione|default:"Verifica da descrivere" }}{% if g.data_verifica %} · verificata il {{ g.data_verifica|date:"d/m/Y" }}{% endif %}</span>
             {% elif g.modalita == "A" %}<span class="sf-evid">Tutor: {{ g.tutor_nome|default:"da indicare" }}{% if g.ore %} · {{ g.ore }} ore{% endif %}{% if g.dal %} · dal {{ g.dal|date:"d/m/Y" }}{% endif %}{% if g.al %} al {{ g.al|date:"d/m/Y" }}{% endif %}{% if g.registro_mod040 %} · <a href="{% url 'anagrafica:sessione_file_riga' s.pk 'mod040' g.pk %}">registro MOD.040</a>{% else %} · registro MOD.040 da caricare{% endif %}</span>
-            {% elif g.modalita == "C" %}<span class="sf-evid">{% if g.edizione %}Edizione {{ g.edizione.codice_sessione }} · {% endif %}{% if g.corso %}{{ g.corso.codice }} · {{ g.corso.titolo }}{% else %}{{ g.docente_ente|default:"Corso da indicare" }}{% endif %}{% if g.data_corso %} · {{ g.data_corso|date:"d/m/Y" }}{% endif %}{% if g.verifica %} · verifica: {{ g.get_verifica_display|lower }}{% endif %}</span>{% endif %}
+            {% elif g.modalita == "C" %}<span class="sf-evid">{% if g.corso.da_verificare %}<b>Corso da verificare</b> · {% endif %}{% if g.edizione %}Edizione {{ g.edizione.codice_sessione }} · {% endif %}{% if g.corso %}{{ g.corso.codice }} · {{ g.corso.titolo }}{% else %}{{ g.docente_ente|default:"Corso da indicare" }}{% endif %}{% if g.data_corso %} · {{ g.data_corso|date:"d/m/Y" }}{% endif %}{% if g.verifica %} · verifica: {{ g.get_verifica_display|lower }}{% endif %}</span>{% endif %}
             {% if x.corso_richiesto and not g.fatta %}<span class="sf-evid{% if x.requisito.corso %} sf-manca{% endif %}">Corso richiesto: «{{ x.corso_richiesto.titolo }}» · {% if x.requisito.corso %}mancante{% else %}valido{% endif %}{% if x.iscrizione and x.requisito.corso %} · edizione {{ x.iscrizione.sessione.codice_sessione }}: {{ x.iscrizione.get_stato_display|lower }}{% endif %}</span>{% endif %}
             {% if x.requisito and not x.requisito.corso or x.requisito and g.fatta %}<span class="sf-evid sf-manca">Requisito formale mancante: {{ x.requisito.testo }}{% if g.fatta %} · rivaluta a I o completa il requisito{% endif %}</span>{% endif %}
             {% if x.pronta %}<span class="sf-evid sf-ok">Corso completato: pronta da valutare</span>{% endif %}
@@ -115,7 +115,8 @@ body.theme-dark .sf-passo-firme input, body.theme-dark .sf-passo-firme textarea 
                 data-corso="{{ g.corso_id|default_if_none:'' }}" data-ente="{{ g.docente_ente }}" data-corso-il="{{ g.data_corso|date:'Y-m-d' }}"
                 data-verifica="{{ g.verifica }}" data-fine="{{ g.fine_prevista|date:'Y-m-d' }}" data-edizione="{{ g.edizione_id|default_if_none:'' }}"
                 data-corso-richiesto="{{ x.corso_richiesto.pk|default_if_none:'' }}" data-edizione-proposta="{{ x.iscrizione.sessione_id|default_if_none:'' }}"
-                data-requisito="{{ x.requisito.testo|default:'' }}">{% if g.modalita %}Modifica{% else %}Valuta{% endif %}</button>{% endif %}
+                data-requisito="{{ x.requisito.testo|default:'' }}">{% if g.modalita %}Modifica{% else %}Valuta{% endif %}</button>
+            {% if not g.fatta and not g.edizione_id and g.modalita != "P" and g.modalita != "A" %}<button type="button" class="rq-btn rq-btn-s" data-sf-nuovo-corso="{{ g.pk }}" data-nome="{{ g.competenza_nome }}" title="Il corso non è a catalogo: crealo qui con la sua edizione. Nasce «da verificare» per la Qualità.">Corso non a catalogo</button>{% endif %}{% endif %}
             {% if puo_iscrivere and x.requisito.corso and not g.fatta and x.iscrizione.stato != "ISCRITTO" and x.iscrizione.stato != "IN_CORSO" %}
             <form method="post" action="{% url 'anagrafica:formazione_rinnovo_da_scadenzario' %}">{% csrf_token %}
               <input type="hidden" name="corso_id" value="{{ x.requisito.corso.pk }}"><input type="hidden" name="dipendenti_selezionati" value="{{ g.legacy_anagrafica_id }}"><input type="hidden" name="back" value="{{ request.path }}">
@@ -254,7 +255,41 @@ body.theme-dark .sf-passo-firme input, body.theme-dark .sf-passo-firme textarea 
   </form>
 </div>
 
+<div class="sf-modal" id="sf-modal-corso" role="dialog" aria-modal="true" aria-labelledby="sf-corso-titolo">
+  <form class="sf-box" method="post" id="sf-form-corso" data-base="{% url 'anagrafica:sessione_crea_corso' 0 %}">
+    {% csrf_token %}
+    <h2 id="sf-corso-titolo">Corso non a catalogo<small id="sf-corso-sotto"></small></h2>
+    <div class="sf-campi">
+      <div><label class="sf-l" for="sf-nc-titolo">Titolo del corso</label><input type="text" id="sf-nc-titolo" name="titolo" maxlength="300" minlength="5" required>
+        <small class="sf-evid">Prima di crearlo il portale cerca i corsi simili già a catalogo: se ce ne sono te li elenca.</small></div>
+      <div class="sf-tre">
+        <div><label class="sf-l" for="sf-nc-dal">Dal</label><input type="date" id="sf-nc-dal" name="dal" required></div>
+        <div><label class="sf-l" for="sf-nc-al">Al</label><input type="date" id="sf-nc-al" name="al"></div>
+        <div><label class="sf-l" for="sf-nc-ore">Ore</label><input type="number" id="sf-nc-ore" name="ore" min="0.5" step="0.5" required></div>
+      </div>
+      <div><label class="sf-l" for="sf-nc-ente">Docente o ente</label><input type="text" id="sf-nc-ente" name="ente" maxlength="200"></div>
+      <div><label><input type="checkbox" name="conferma_nuovo" value="1"> È un corso nuovo: ho visto i corsi simili a catalogo e non è nessuno di quelli.</label></div>
+      <small class="sf-evid">Nascono il corso (da verificare per la Qualità) e la sua edizione, con la persona iscritta. Attestato ed esito si registrano nell'edizione; a corso completato la riga è pronta da valutare.</small>
+    </div>
+    <div class="sf-piede"><button type="button" class="rq-btn" data-sf-chiudi>Annulla</button><button type="submit" class="rq-btn rq-btn-p">Crea corso ed edizione</button></div>
+  </form>
+</div>
+
 <script nonce="{{ csp_nonce }}">
+(function () {
+  var mc = document.getElementById('sf-modal-corso'), fc = document.getElementById('sf-form-corso');
+  document.querySelectorAll('[data-sf-nuovo-corso]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      fc.reset();
+      fc.action = fc.dataset.base.replace('/0/', '/' + b.dataset.sfNuovoCorso + '/');
+      document.getElementById('sf-corso-sotto').textContent = b.dataset.nome;
+      mc.classList.add('is-aperta');
+      fc.elements.titolo.focus();
+    });
+  });
+  mc.addEventListener('click', function (e) { if (e.target === mc || e.target.hasAttribute('data-sf-chiudi')) mc.classList.remove('is-aperta'); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') mc.classList.remove('is-aperta'); });
+})();
 (function () {
   var modal = document.getElementById('sf-modal'), form = document.getElementById('sf-form');
   var modoAttuale = '';
