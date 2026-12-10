@@ -69,7 +69,7 @@
     </section>
 
     <section class="g-card" aria-label="Switch">
-      <h2 class="g-titolo"><span class="g-titolo-pre" aria-hidden="true">//</span>Switch <small>{{ switch|length }}</small> <a class="g-titolo-link" href="{% url 'contatori:switch_rete_procedura' %}" title="Procedura a passi: dati, prova della lettura con OK/NO, salva (serve «Contatori - Gestione»)">+ Aggiungi uno switch</a></h2>
+      <h2 class="g-titolo"><span class="g-titolo-pre" aria-hidden="true">//</span>Switch <small>{{ switch|length }}</small> {% if puo_aggiungere_switch %}<a class="g-titolo-link" href="{% url 'contatori:switch_rete_procedura' %}" title="Procedura a passi: dati, prova della lettura con OK/NO, salva">+ Aggiungi uno switch</a>{% endif %}</h2>
       <div class="g-switch">
         {% for s in switch %}
         <div class="g-sw{% if not s.letto %} is-spento{% endif %}">

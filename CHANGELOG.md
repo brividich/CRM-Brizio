@@ -9,6 +9,15 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Asset critici: Mappa interattiva (scheda a lato, coni di visuale, collegamenti agli switch, zone scoperte)
+- `contatori/sorveglianza.py`: `mappa(gestione=)` con stato, cono, switch e posizione dello switch; `switch_giu` (causa comune: switch sorvegliato e giù, oppure almeno due suoi asset critici e tutti giù); `salva_cono`.
+- `contatori/models.py` + migrazione `0061_coni_mappa` (`cono_direzione`, `cono_apertura`, `cono_portata`, binding ACL di `sorveglianza_cono`); `contatori/views_sorveglianza.py` `sorveglianza_cono` (POST JSON, gestione, audit) e «Me ne occupo» che torna alla mappa; `contatori/urls.py`.
+- `contatori/templates/contatori/sorveglianza_mappa.html`: clic sul punto = scheda a lato (porte e azioni solo con «Contatori - Gestione»), filtri Tutti / Non funzionano / Attenzione / Zone scoperte / piano, livelli «Coni di visuale» (acceso di default) e «Collegamenti agli switch» (spento, acceso da solo con una causa comune), «Disegna i coni»; `_sorveglianza_schermo.html` aggiorna anche fuori dal monitor con `data-aggiorna`, in pausa con `body.sem-pausa`, evento `sem:aggiornato`.
+- Guide: `contatori/guida.py` (sezione «Mappa degli asset critici»), Centro guide `core/guide_moduli/contenuti/contatori.py`, `docs/moduli/contatori.md`. Test: `contatori/tests_mappa.py`.
+
+### SOC › In rete adesso: «+ Aggiungi uno switch» solo a chi ha «Contatori - Gestione»
+- `security/views_work.py` (`puo_aggiungere_switch`), `security/templates/security/rete_adesso.html`, test in `security/tests/test_avvisi_rete.py`.
+
 ### SOC: sette test security di nuovo verdi (fallivano anche su main)
 - `security/services/cve_sla.py`: `serie_settimanale` dentro `termini_fissati` (una lettura dei termini per tutte le correzioni invece di una per correzione; la pagina Vulnerabilità faceva una query in più per ogni PC corretto, emersa da quando nei test la cache delle statistiche è spenta, 69f6958b3).
 - `security/tests/test_schede_complete.py`, `security/tests/test_rilievi_registro.py`: leggono «Accessi» e «Segnalazioni» della scheda persona da `?parte=accessi` / `?parte=segnalazioni`, caricate dopo la pagina da 8ef3c51bd.

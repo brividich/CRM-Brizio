@@ -53,3 +53,12 @@ class AvvisiReteTests(TestCase):
         self.assertContains(r, "Telecamera sintetica non raggiungibile")
         self.assertNotContains(r, "Accessi negati sintetici")
         self.assertEqual(r.context["total"], avvisi_rete.conta()["aperti"])
+
+    def test_aggiungi_switch_solo_con_la_gestione_dei_contatori(self):
+        from unittest import mock
+
+        url = reverse("security:rete_adesso") + "?vista=tabelle"
+        with mock.patch("contatori.permessi.puo_gestire", return_value=True):
+            self.assertContains(self.client.get(url), "+ Aggiungi uno switch")
+        with mock.patch("contatori.permessi.puo_gestire", return_value=False):
+            self.assertNotContains(self.client.get(url), "+ Aggiungi uno switch")

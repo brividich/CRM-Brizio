@@ -120,9 +120,10 @@ class MigrazioneAclTests(TestCase):
         mig58 = import_module("contatori.migrations.0058_acl_sorveglianza_v3")
         mig59 = import_module("contatori.migrations.0059_sorveglianza_aiuti")
         mig60 = import_module("contatori.migrations.0060_fotogramma_visto")
+        mig61 = import_module("contatori.migrations.0061_coni_mappa")
         self.assertEqual(modulo - set(MIG.ROUTE_VIEW) - set(MIG.ROUTE_GESTIONE) - set(mig27.ROUTE_GESTIONE)
                          - set(mig30.ROUTE_GESTIONE) - set(mig32.ROUTE_VIEW) - set(mig34.ROUTE_GESTIONE)
                          - set(mig39.ROUTE_VIEW) - set(mig39.ROUTE_GESTIONE) - set(mig40.ROUTE_GESTIONE)
                          - set(mig41.ROUTE_GESTIONE) - set(mig42.ROUTE_GESTIONE) - set(mig48.ROUTE)
-                         - set(mig49.ROUTE) - set(mig50.ROUTE) - set(mig52.ROUTE) - set(mig54.ROUTE) - set(mig56.ROUTE) - set(mig58.ROUTE) - set(mig59.ROUTE) - set(mig60.ROUTE), set(),
+                         - set(mig49.ROUTE) - set(mig50.ROUTE) - set(mig52.ROUTE) - set(mig54.ROUTE) - set(mig56.ROUTE) - set(mig58.ROUTE) - set(mig59.ROUTE) - set(mig60.ROUTE) - set(mig61.ROUTE), set(),
                          "Route nuova senza binding ACL: aggiungila a ROUTE_VIEW o ROUTE_GESTIONE")
