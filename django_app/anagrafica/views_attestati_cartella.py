@@ -67,6 +67,49 @@ def _audit(request, azione: str, dettaglio: dict) -> None:
     _helpers()._audit_safe(request, azione, "formazione", dettaglio)
 
 
+def _azione_nomine(request, lotto, azione: str, torna):
+    """Nomine dai file «Nomina» (n.55/62): lettura, conferma riga per riga, registrazione e annullamento."""
+    from .models import AttestatiCartellaNomina as N
+    from .models import RuoloOperativo
+    from .services import attestati_cartella as svc
+    from .services import nomine_cartella as nc
+
+    if azione == "leggi_nomine":
+        n = nc.da_leggere(lotto).count()
+        accodata = _accoda("run_attestati_cartella_nomine", lotto.pk) if n else False
+        _audit(request, "attestati_cartella_nomine_lettura", {"lotto_id": lotto.pk, "file": n, "accodata": accodata})
+        if n and not accodata:
+            messages.error(request, "Lettura non avviata: il servizio di elaborazione in background non risponde.")
+        else:
+            messages.success(request, f"Lettura di {n} file «Nomina» avviata: ricarica la pagina tra poco.")
+        return redirect(torna + "#nomine")
+    if azione == "conferma_nomina":
+        nomina = get_object_or_404(N, pk=request.POST.get("nomina") or 0, riga__lotto=lotto)
+        if nomina.esito == N.REGISTRATA:
+            messages.error(request, "Nomina già registrata: annullala prima di cambiarla.")
+            return redirect(torna + "#nomine")
+        ruolo = RuoloOperativo.objects.filter(pk=request.POST.get("ruolo") or 0, is_active=True).first()
+        try:
+            data = date.fromisoformat(request.POST.get("data") or "")
+        except ValueError:
+            data = None
+        persona = request.POST.get("persona") or None
+        an = svc.Anagrafica() if persona else None
+        nc.conferma(nomina, legacy_id=persona, ruolo=ruolo, data=data, anagrafica=an)
+        _audit(request, "attestati_cartella_nomina_confermata", {"lotto_id": lotto.pk, "nomina": nomina.pk,
+                                                                 "esito": nomina.esito})
+        return redirect(torna + "#nomine")
+    if azione == "registra_nomine":
+        fatte = nc.registra(lotto, request.user)
+        _audit(request, "attestati_cartella_nomine_registrate", {"lotto_id": lotto.pk, "incarichi": fatte})
+        messages.success(request, f"{fatte} incarichi registrati dalle nomine. «Annulla le nomine registrate» li toglie.")
+        return redirect(torna + "#nomine")
+    tolte = nc.annulla(lotto)
+    _audit(request, "attestati_cartella_nomine_annullate", {"lotto_id": lotto.pk, "incarichi": tolte})
+    messages.success(request, f"{tolte} incarichi tolti: le nomine tornano «Pronte».")
+    return redirect(torna + "#nomine")
+
+
 # ── Pagine ───────────────────────────────────────────────────────────────────
 
 @login_required
@@ -211,8 +254,16 @@ def attestati_cartella_lotto(request, lotto_id: int):
     n_ricontrolla = (lotto.righe.filter(esito__in=(R.CREA, R.COLLEGA), modificata_a_mano=False)
                      .filter(Q(tipo_dal_testo=True) | Q(pk__in=cartella_ids)).count())
     sospette = svc.regole_sospette() if lotto.stato != L.IN_LETTURA else []
+    from .models import AttestatiCartellaNomina
+    from .services import nomine_cartella
+
+    nomine_riep = nomine_cartella.riepilogo(lotto) if lotto.stato != L.IN_LETTURA else {"file": 0}
+    nomine = (list(AttestatiCartellaNomina.objects.filter(riga__lotto=lotto).select_related("riga", "ruolo")
+                   .order_by("esito", "riga__percorso", "pk")) if nomine_riep["file"] else [])
+    ruoli_incarico = nomine_cartella.ruoli_incarico() if nomine else []
     return render(request, "anagrafica/pages/formazione_attestati_cartella_lotto.html", {
         "regole_sospette": sospette,
+        "nomine_riep": nomine_riep, "nomine": nomine, "ruoli_incarico": ruoli_incarico,
         "n_altro_da_leggere": n_altro_da_leggere,
         "gruppi_persone": gruppi_persone,
         "n_file_persone": sum(g["n"] for g in gruppi_persone),
@@ -360,6 +411,9 @@ def _azione(request, lotto):
         _audit(request, "attestati_cartella_regole", {"lotto_id": lotto.pk, "regole": n, "righe": rivisti})
         messages.success(request, f"Corsi delle sottocartelle salvati: {rivisti} file rivalutati.")
         return redirect(torna)
+
+    if azione in ("leggi_nomine", "conferma_nomina", "registra_nomine", "annulla_nomine"):
+        return _azione_nomine(request, lotto, azione, torna)
 
     if azione == "correggi_regola":
         regola = get_object_or_404(AttestatiCartellaRegola, pk=request.POST.get("regola") or 0, is_active=True)

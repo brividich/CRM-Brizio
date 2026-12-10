@@ -151,8 +151,10 @@ def controlli(st: dict, oggi: date | None = None) -> dict:
         "senza_capo": senza_capo, "reparti_senza": reparti_senza, "aree_senza": aree_senza,
         "cicli_ruoli": cicli_ruoli, "cicli_capi": cicli_capi,
         "responsabili_fuori": responsabili_fuori, "piu_reparti": piu_reparti,
+        # «Più reparti» è una segnalazione da confermare, non un errore: fuori dal totale.
         "totale": (len(senza_capo) + len(reparti_senza) + len(aree_senza) + len(cicli_ruoli) + len(cicli_capi)
-                   + len(responsabili_fuori) + len(piu_reparti)),
+                   + len(responsabili_fuori)),
+        "da_confermare": len(piu_reparti),
     }
 
 
