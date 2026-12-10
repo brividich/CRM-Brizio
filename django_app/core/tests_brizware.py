@@ -58,17 +58,16 @@ class FirmaPortaleTests(TestCase):
         self.assertIn('<strong class="bw-scritta">BRIZWARE</strong>', html)
 
 
-class FirmaPdfTests(TestCase):
-    def test_riga_nel_pie_di_pagina(self):
+class NienteBrizwareNeiPdfTests(TestCase):
+    def test_piede_dei_pdf_senza_brizware(self):
         from reportlab.pdfgen import canvas
 
-        from core.pdf import FIRMA_PDF, PdfTheme, draw_canvas_footer
+        from core.pdf import PdfTheme, draw_canvas_footer
 
         c = canvas.Canvas(BytesIO())
         with mock.patch.object(c, "drawString", wraps=c.drawString) as scritte, \
                 mock.patch.object(c, "drawImage", wraps=c.drawImage) as immagini:
             draw_canvas_footer(c, theme=PdfTheme.from_branding(), page_width=595, left_margin=51, right_margin=51,
                                baseline_y=28, page_number=1)
-        self.assertEqual(FIRMA_PDF, "NOVICROM HUB · BRIZWARE")
-        self.assertTrue(any(call.args[2] == "NOVICROM HUB · " for call in scritte.call_args_list))
-        self.assertEqual(immagini.call_count, 1)  # logo BRIZWARE nero
+        self.assertFalse(any("BRIZWARE" in str(call.args).upper() for call in scritte.call_args_list))
+        self.assertEqual(immagini.call_count, 0)

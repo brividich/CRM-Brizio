@@ -9,8 +9,21 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anagrafica › Organigramma: «Controllo organigramma» con com'era al… e registro delle modifiche (n.56)
+- `anagrafica/services/organigramma_controllo.py` (nuovo): `stato` (capi con la regola unica, reparti, aree, ruoli, responsabili, «riporta a»), `controlli` (senza capo, reparti/aree senza responsabile, cicli di ruoli e capi, responsabili cessati o in uscita, responsabili in più reparti), `fotografa` (solo se cambiato), `com_era`, `differenze`, `registro`.
+- Modello `OrganigrammaFoto` in `anagrafica/models_struttura.py` + migrazione `0296_organigramma_foto`; `0297_organigramma_controllo` (permesso copiato da «Capo di ogni persona», voce di menu accanto a «Organigramma»); `core/audit_policy.py` (solo metadati).
+- Task `anagrafica.tasks.run_organigramma_foto` + schedule `anagrafica_organigramma_foto` (ogni notte 23:45) in `automazioni/schedules.py`, `docs/AUTOMAZIONI.md` rigenerato.
+- `anagrafica/views_organigramma_controllo.py`, `urls.py` (`organigramma/controllo/`), template `pages/organigramma_controllo.html`; test `tests_organigramma_controllo.py`; guide (Centro guide `organigramma-controllo`, `guida_persone_account.html`), `hub_tools/schema_db.py`. Niente PDF.
+
+### Competenze › Qualifiche: «Applica le regole consigliate» con anteprima (n.53)
+- `anagrafica/services/serve_a_consigliate.py` (nuovo): proposte «Serve a» per i tipi senza regola riconosciuti dal nome (ASR a tutti i ruoli aziendali; BLS-D, primo soccorso, antincendio ai ruoli degli addetti; preposti, RLS, ASPP ai ruoli omonimi; carrelli alle mansioni di rischio), anteprima con le persone che diventano «richieste» (calcolata in una transazione annullata), `applica` idempotente; senza ruolo o mansione = «Da completare a mano».
+- `views/qualifiche.py` (`qualifiche_regole_consigliate`, solo amministratori, audit `abilitazioni_regole_consigliate`), `urls.py` (`qualifiche/regole-consigliate/`), migrazione `0295_qualifiche_regole_consigliate` (solo permesso della rotta), template `pages/qualifiche_regole_consigliate.html`, pulsante in `components/_tipi_senza_regola.html`; test `tests_serve_a_consigliate.py`; guide.
+### BRIZWARE tolto dai PDF
+- `core/pdf.py`: il piè di pagina dei PDF torna com'era (niente logo né scritta BRIZWARE, su indicazione dell'utente); tolto `core/static/core/img/brizware/brizware-orizzontale-nero-512px.png`. Login, «Informazioni» e piè di pagina del portale restano.
+- `core/templatetags/brizware.py`, `core/tests_brizware.py` (test: nessun BRIZWARE nel piè dei PDF), `docs/moduli/core.md`, Centro guide `core/guide_moduli/contenuti/amministrazione.py`.
+
 ### Anagrafica › «Non inviare mail del portale» per la persona che non vuole comunicazioni via email
-- `anagrafica/models.py` + migrazione `0295_mail_esclusa_persona`: `no_mail_portale`, `motivo_no_mail` su `DipendenteAnagraficaAziendale`; `anagrafica/forms.py` (scheda «Mail» del pannello, motivo svuotato senza spunta); `anagrafica/views/dipendenti.py` e `dipendente_detail.html` (indirizzi interessati, riga «Mail del portale»).
+- `anagrafica/models.py` + migrazione `0298_mail_esclusa_persona`: `no_mail_portale`, `motivo_no_mail` su `DipendenteAnagraficaAziendale`; `anagrafica/forms.py` (scheda «Mail» del pannello, motivo svuotato senza spunta); `anagrafica/views/dipendenti.py` e `dipendente_detail.html` (indirizzi interessati, riga «Mail del portale»).
 - `core/mail_esclusioni.py` (nuovo): indirizzi della persona, caselle condivise lasciate aperte, cache 60 s svuotata dai segnali; `sempre()` per il codice 2FA (`twofa/utils.py`). `core/mail_registro.py`: filtro prima di ogni `EmailMessage.send`, riga «Non inviata»; `core/apps.py`.
 - `automazioni/models.py` + migrazione `0046_mail_esclusa_persona` (esito `esclusa`), `automazioni/mail_inviate.py` (`_crea_riga(esito=)`), `mail_inviate.html` (filtro ed etichetta «Non inviata»).
 - Guide: `guida_persone_account.html` «Una persona non vuole ricevere mail», Centro guide Anagrafica e Automazioni › Mail inviate; `docs/moduli/anagrafica.md`. Test `core/test_mail_esclusioni.py`.
@@ -20,6 +33,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - `monitoring/views_controllo.py`, `monitoring/admin_urls.py`: `controllo-deploy/chiedi-ai/` (POST); «Controlla di nuovo» riapre il pannello (`?assistente=1`).
 - `monitoring/templates/monitoring/pages/controllo_deploy.html`: pulsante e pannello laterale; `monitoring/templates/monitoring/partials/controllo_deploy_ai.html` (nuovo).
 - Guida: Centro guide › Amministrazione «Controllo dopo il deploy»; `docs/moduli/monitoring.md`. Test: `AssistenteTests` (l'AI non riceve valori, indirizzi, nomi di persone).
+
+### Lavori pianificati: storico di django-q per funzione
+- `config/settings/base.py`, `config/settings/dev.py` (`Q_CLUSTER`): `save_limit` 30 con `save_limit_per: "func"` (supportato da django-q2 1.9.0 installato) invece di 250 risultati in tutto. In produzione, a ogni lavoro finito, django-q bloccava e rileggeva tutti i 250 risultati (111.881 volte in 7 giorni, 21 ms ciascuna, probabile causa di attese e deadlock tra i worker) e i lavori frequenti cancellavano lo storico di quelli giornalieri. Ora si bloccano solo le righe della stessa funzione e ogni funzione conserva i suoi ultimi 30 esiti.
+- Test: `automazioni/tests_djangoq_storico.py` (nuovo).
 
 ### Competenze › Attestati da cartella: regole da controllare e rilettura dei soli file nuovi o cambiati (n.55/62)
 - `anagrafica/services/attestati_cartella.py`: `regole_sospette()` (regole attive col corso che non torna con la sottocartella, o archiviato, con proposta da `suggerisci_corso`), `gia_letti()` ed `elenca()` che con `lotto.solo_nuovi` salta i file con stesso percorso, dimensione e data di letture precedenti della stessa cartella.

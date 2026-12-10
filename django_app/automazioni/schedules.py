@@ -1433,6 +1433,13 @@ SCHEDULES: list[dict] = [
         "func": "fornitori.tasks.run_avvisi_ditte_attese",
         "schedule_type": "C", "cron": "10 7 * * 1-5", "repeats": -1, "kwargs": {},
     },
+    {
+        # ANAGRAFICA — foto dell'organigramma (capi, reparti, aree, responsabili, «riporta a»):
+        # si salva solo se è cambiato dall'ultima. Serve a «com'era al…» e al registro delle modifiche.
+        "name": "anagrafica_organigramma_foto",
+        "func": "anagrafica.tasks.run_organigramma_foto",
+        "schedule_type": "C", "cron": "45 23 * * *", "repeats": -1, "kwargs": {},
+    },
 ]
 
 

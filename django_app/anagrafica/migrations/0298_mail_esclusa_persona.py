@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('anagrafica', '0294_attestati_cartella_solo_nuovi'),
+        ('anagrafica', '0297_organigramma_controllo'),
     ]
 
     operations = [

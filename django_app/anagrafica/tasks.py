@@ -457,3 +457,16 @@ def run_attestati_cartella_caricamento(lotto_id: int, user_id: int | None = None
         logger.exception("Cartella attestati: caricamento del lotto %s fallito", lotto_id)
         L.objects.filter(pk=lotto_id).update(stato=L.ERRORE, errore=str(exc)[:1000])
         return {"ok": False, "motivo": str(exc)[:200]}
+
+
+def run_organigramma_foto() -> dict:
+    """Foto notturna dell'organigramma (n.56): salvata solo se è cambiato dall'ultima. Mai solleva."""
+    from anagrafica.services.organigramma_controllo import fotografa
+
+    try:
+        foto = fotografa()
+    except Exception as exc:  # noqa: BLE001 — una notte persa si recupera la notte dopo
+        logger.exception("Foto dell'organigramma non riuscita")
+        return {"ok": False, "motivo": str(exc)[:200]}
+    return {"ok": True, "salvata": foto is not None, "giorno": str(foto.giorno) if foto else ""}
+
