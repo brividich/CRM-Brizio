@@ -207,6 +207,20 @@ def asset_detail_layout_admin(request: HttpRequest) -> HttpResponse:
     )
 
 
+def _proposte_fonti(asset) -> dict:
+    """Riquadro «Le fonti dicono»: un di più, non deve mai rompere la scheda."""
+    try:
+        from ..services.proposte_fonti import per_asset
+
+        dati = per_asset(asset)
+        return dati if dati["aperte"] or dati["applicate"] else {}
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("Proposte dalle fonti non lette per l'asset %s", asset.pk)
+        return {}
+
+
 @login_required
 def asset_detail(request: HttpRequest, id: int | None = None) -> HttpResponse:
     if id is None:
@@ -1715,6 +1729,7 @@ def asset_detail(request: HttpRequest, id: int | None = None) -> HttpResponse:
             "detail_timeline_title": detail_timeline_title,
             "can_manage_asset_timeline": can_manage_asset_timeline,
             "can_edit_asset_image": _can_edit_asset(request, asset.id),
+            "proposte_fonti": _proposte_fonti(asset),
             "asset_timeline_manual_enabled": asset_timeline_manual_enabled,
             "asset_timeline_color_choices": _ui_choices(AssetTimelineEntry.COLOR_CHOICES),
             "maintenance_rows": maintenance_rows,

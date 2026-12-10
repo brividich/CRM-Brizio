@@ -1,10 +1,12 @@
-"""Cura dell'anagrafica asset: «Da sistemare», «Riordina categorie», «Uniforma nomi», «Aggiorna da Excel».
+"""Cura dell'anagrafica asset: «Da sistemare», «Dalle fonti», «Riordina categorie», «Uniforma nomi», «Aggiorna da Excel».
 
 Tutte le pagine stanno sotto ``/assets/edit/``: vale il permesso ACL «Modifica asset»,
 senza binding nuovi. Si lavora solo sugli asset visibili all'utente (``services/visibilita``).
 «Riordina categorie» cambia la struttura per tutti: in più richiede l'amministratore del modulo.
 """
 from __future__ import annotations
+
+from datetime import timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -41,6 +43,72 @@ def _visibili(request):
 
 def _plurale(n: int, uno: str, molti: str) -> str:
     return f"{n} {uno if n == 1 else molti}"
+
+
+# ── Dalle fonti ──────────────────────────────────────────────────────────────
+
+def _torna_sicuro(request, predefinito: str) -> str:
+    from django.utils.http import url_has_allowed_host_and_scheme
+
+    torna = request.POST.get("torna", "")
+    return torna if torna and url_has_allowed_host_and_scheme(torna, allowed_hosts={request.get_host()}) else predefinito
+
+
+@login_required
+def dalle_fonti(request: HttpRequest) -> HttpResponse:
+    """Coda delle proposte dalle fonti (Intune, WatchGuard, AD, SNMP): conferma o scarta, anche in blocco."""
+    from .models import PropostaFonte as P
+    from .services import proposte_fonti
+    from .views import _is_assets_admin
+
+    visibili = set(_visibili(request).values_list("id", flat=True))
+    puo_creare = _is_assets_admin(request)
+    if request.method == "POST":
+        azione = request.POST.get("azione")
+        ids = [int(x) for x in request.POST.getlist("id") if str(x).isdigit()][:500]
+        fatte, errori = 0, []
+        for p in P.objects.filter(pk__in=ids, stato=P.APERTA).select_related("asset"):
+            if (p.asset_id and p.asset_id not in visibili) or (p.campo == P.CREA and not puo_creare):
+                errori.append(f"{p.valore_proposto}: non hai il permesso")
+                continue
+            try:
+                if azione == "conferma":
+                    p = proposte_fonti.applica(p, utente=request.user)
+                elif azione == "scarta":
+                    proposte_fonti.scarta(p, utente=request.user)
+                else:
+                    continue
+            except ValueError as exc:
+                errori.append(f"{p.valore_proposto}: {exc}")
+                continue
+            fatte += 1
+            log_action(request, f"asset_proposta_fonte_{'confermata' if azione == 'conferma' else 'scartata'}", "assets",
+                       {"asset": getattr(p.asset, "asset_tag", ""), "campo": p.campo, "prima": p.valore_attuale,
+                        "dopo": p.valore_proposto, "fonte": p.fonte})
+        if fatte:
+            messages.success(request, f"{_plurale(fatte, 'proposta', 'proposte')} {'confermat' if azione == 'conferma' else 'scartat'}{'a' if fatte == 1 else 'e'}.")
+        for e in errori[:10]:
+            messages.warning(request, e)
+        return redirect(_torna_sicuro(request, reverse("assets:dalle_fonti")))
+
+    campo = request.GET.get("campo", "")
+    fonte = request.GET.get("fonte", "")
+    vista = request.GET.get("vista", "aperte")
+    qs = P.objects.select_related("asset")
+    if vista == "applicate":
+        qs = qs.filter(stato=P.APPLICATA, deciso_il__gte=timezone.now() - timedelta(days=30))
+    else:
+        qs = qs.filter(stato=P.APERTA)
+    tutte = [p for p in qs if (p.asset_id in visibili) or (p.campo == P.CREA and puo_creare)]
+    conteggi = {c: sum(1 for p in tutte if p.campo == c) for c, _l in P.CAMPI}
+    fonti = sorted({p.fonte for p in tutte})
+    righe = [p for p in tutte if (not campo or p.campo == campo) and (not fonte or p.fonte == fonte)]
+    return render(request, "assets/pages/dalle_fonti.html", {
+        **_shell(request, "Dalle fonti", "#dalle-fonti"),
+        "righe": righe[:PER_PAGINA], "oltre": max(0, len(righe) - PER_PAGINA), "totale": len(tutte),
+        "campi": [(c, label, conteggi[c]) for c, label in P.CAMPI], "campo": campo, "fonti": fonti, "fonte": fonte,
+        "vista": vista, "puo_creare": puo_creare,
+    })
 
 
 # ── Da sistemare ─────────────────────────────────────────────────────────────

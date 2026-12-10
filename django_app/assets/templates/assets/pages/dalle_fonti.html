@@ -1,0 +1,54 @@
+{% extends "assets/base_shell.html" %}
+
+{% block title %}Dalle fonti{% endblock %}
+
+{% block assets_shell_head %}{% include "assets/partials/rete_rack_stile.html" %}{% endblock %}
+
+{% block assets_shell_title %}Dalle fonti{% endblock %}
+
+{% block assets_shell_content %}
+<div class="rk-page">
+  {% include "assets/partials/anagrafica_cura_nav.html" with cura="fonti" %}
+
+  <div class="rk-kpi">
+    <a class="{% if totale %}rk-kpi-warn{% else %}rk-kpi-ok{% endif %}{% if not campo %} rk-kpi-on{% endif %}" href="?vista={{ vista }}{% if fonte %}&amp;fonte={{ fonte|urlencode }}{% endif %}"><span class="rk-kpi-n">{{ totale }}</span><span class="rk-kpi-l">{% if vista == "applicate" %}Applicate da sole (30 giorni){% else %}Da decidere{% endif %}</span></a>
+    {% for c, label, n in campi %}<a class="{% if n %}rk-kpi-warn{% else %}rk-kpi-ok{% endif %}{% if c == campo %} rk-kpi-on{% endif %}" href="?vista={{ vista }}&amp;campo={{ c }}{% if fonte %}&amp;fonte={{ fonte|urlencode }}{% endif %}"><span class="rk-kpi-n">{{ n }}</span><span class="rk-kpi-l">{{ label }}</span></a>{% endfor %}
+  </div>
+
+  <section class="rk-card">
+    <div class="rk-toolbar">
+      <strong class="rk-title">{% if vista == "applicate" %}Applicate da sole{% else %}Cosa dicono Intune, WatchGuard, Active Directory e SNMP{% endif %}</strong>
+      <span class="rk-note">{% if vista == "applicate" %}Casi certi scritti dal portale (campo vuoto): sono anche nello storico dell'asset.{% else %}Il registro non cambia finché non confermi. «Scarta» non la ripropone per lo stesso valore; se le fonti smettono di dirlo esce da sola.{% endif %}</span>
+      <span class="cura-tabs cura-dx">{% if fonti|length > 1 %}<a class="cura-tab{% if not fonte %} on{% endif %}" href="?vista={{ vista }}{% if campo %}&amp;campo={{ campo }}{% endif %}">Tutte le fonti</a>{% for f in fonti %}<a class="cura-tab{% if f == fonte %} on{% endif %}" href="?vista={{ vista }}&amp;fonte={{ f|urlencode }}{% if campo %}&amp;campo={{ campo }}{% endif %}">{{ f }}</a>{% endfor %}{% endif %}</span>
+      {% if vista == "applicate" %}<a class="rk-btn" href="?">Da decidere</a>{% else %}<a class="rk-btn" href="?vista=applicate">Applicate da sole</a>{% endif %}
+    </div>
+
+    {% if righe %}
+    <form method="post">{% csrf_token %}
+    <div class="rk-table-wrap rk-gap"><table class="rk-table">
+      <thead><tr>{% if vista != "applicate" %}<th class="cura-stretto"><input type="checkbox" aria-label="Seleziona tutte" onclick="document.querySelectorAll('[data-pf]').forEach(function(c){c.checked=this.checked}.bind(this))"></th>{% endif %}<th>Asset</th><th>Campo</th><th>Nel registro</th><th>Le fonti dicono</th><th>Fonte e prova</th>{% if vista == "applicate" %}<th>Quando</th>{% endif %}</tr></thead>
+      <tbody>{% for p in righe %}<tr>
+        {% if vista != "applicate" %}<td><input type="checkbox" name="id" value="{{ p.pk }}" data-pf aria-label="Seleziona {{ p.valore_proposto }}"></td>{% endif %}
+        <td>{% if p.asset %}<a href="{% url 'assets:asset_view' p.asset.pk %}">{{ p.asset.name }}</a><span class="cura-sub">#{{ p.asset.asset_tag }}</span>{% else %}<span class="cura-sub">non nel registro</span>{% endif %}</td>
+        <td>{{ p.get_campo_display }}</td>
+        <td>{% if p.valore_attuale %}<span class="cura-prima">{{ p.valore_attuale }}</span>{% else %}—{% endif %}</td>
+        <td><span class="cura-dopo">{% if p.campo == "crea" %}Crea asset «{{ p.valore_proposto }}»{% else %}{{ p.valore_proposto }}{% endif %}</span>{% if p.campo == "crea" and p.dati.persona %}<span class="cura-sub">assegnato a {{ p.dati.persona }}</span>{% endif %}</td>
+        <td>{{ p.fonte }}<span class="cura-sub">{{ p.prova }}</span></td>
+        {% if vista == "applicate" %}<td>{{ p.deciso_il|date:"d/m/Y H:i" }}</td>{% endif %}
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% if oltre %}<p class="rk-note">Altre {{ oltre }}: decidi queste o usa i filtri.</p>{% endif %}
+    {% if vista != "applicate" %}
+    <div class="cura-barra">
+      <button class="rk-btn rk-btn-primary" type="submit" name="azione" value="conferma">Conferma selezionate</button>
+      <button class="rk-btn" type="submit" name="azione" value="scarta">Scarta selezionate</button>
+      {% if not puo_creare %}<span class="rk-note">«Crea asset» lo conferma l'amministratore degli asset.</span>{% endif %}
+    </div>
+    {% endif %}
+    </form>
+    {% else %}
+    <p class="rk-note rk-gap">{% if vista == "applicate" %}Nessuna modifica applicata da sola negli ultimi 30 giorni.{% else %}Registro allineato a quello che vedono le fonti.{% endif %}</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

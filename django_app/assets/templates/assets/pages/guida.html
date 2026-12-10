@@ -30,6 +30,7 @@ body.theme-dark .ag-perm.si{color:#86efac;background:rgba(22,163,74,.18)}body.th
     <a href="#acronimo">Acronimo dell'asset</a>
     <a href="#famiglia-categoria">Famiglia tecnica della categoria</a>
     <a href="#da-sistemare">Da sistemare</a>
+    <a href="#dalle-fonti">Dalle fonti</a>
     <a href="#riordina-categorie">Riordina categorie</a>
     <a href="#uniforma-nomi">Uniforma nomi</a>
     <a href="#aggiorna-da-excel">Aggiorna da Excel</a>
@@ -119,6 +120,19 @@ body.theme-dark .ag-perm.si{color:#86efac;background:rgba(22,163,74,.18)}body.th
         <li><strong>Possibili doppioni</strong>: stesso nome (senza badare a maiuscole e spazi), stesso seriale o stesso acronimo. È un sospetto: decidi tu aprendo le schede.</li>
       </ul>
       <p>La tabella mostra le prime 200 righe.</p>
+    </section>
+
+    <section class="ag-sec" id="dalle-fonti">
+      <h2>Dalle fonti</h2>
+      <p>Menu <strong>Dalle fonti</strong> (anche la scheda <span class="ag-btn">Dalle fonti</span> accanto a «Da sistemare»; la vede chi può modificare gli asset). Intune, WatchGuard, Active Directory e il monitoraggio SNMP vedono i dispositivi di continuo: dopo ogni loro lettura il portale confronta quello che dicono con l'asset collegato e propone le differenze.</p>
+      <ul>
+        <li><strong>Nome</strong>: Intune o WatchGuard vedono il PC collegato all'asset con un altro nome. Un nome d'asset con note che contiene il nome del PC (es. «PC01 (magazzino)») va bene così.</li>
+        <li><strong>Seriale, Produttore, Modello</strong>: il dispositivo Intune collegato dice altro (o il dispositivo SNMP per stampanti e apparati). Un seriale diverso con una sostituzione da decidere si decide nella scheda del PC del SOC.</li>
+        <li><strong>Assegnatario</strong>: l'utente principale di Intune, abbinato a una persona dal Registro identità.</li>
+        <li><strong>Stato</strong>: «In uso» che nessuna fonte vede da 60 giorni → «In magazzino»; tolto da Intune e non visto da nessuno → «Dismesso»; «In magazzino» o «In riparazione» acceso negli ultimi 3 giorni → «In uso». Non vale per gli asset «fuori rete per scelta».</li>
+        <li><strong>PC da registrare</strong>: attivo in Intune, o con l'agente WatchGuard, senza un asset (né collegato, né con lo stesso nome o seriale). La conferma crea l'asset già compilato e lo collega; la può dare solo l'amministratore degli asset.</li>
+      </ul>
+      <p>Il registro non cambia finché non premi <span class="ag-btn">Conferma selezionate</span> (o <span class="ag-btn">Conferma</span> nel riquadro <strong>Le fonti dicono</strong> della scheda asset). <span class="ag-btn">Scarta</span> non ripropone la stessa differenza; quando le fonti smettono di dirla la proposta esce da sola. I casi certi, cioè un valore che va in un campo vuoto (la persona di Intune su un asset senza assegnatario, un dato SNMP mancante), si applicano da soli: li trovi in <span class="ag-btn">Applicate da sole</span> e nello storico dell'asset. Il nome di un PC rinominato con lo stesso seriale lo cambia già il SOC da solo.</p>
     </section>
 
     <section class="ag-sec" id="riordina-categorie">

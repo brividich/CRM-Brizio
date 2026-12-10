@@ -1,0 +1,35 @@
+{# Scheda asset: «Le fonti dicono» (assets/services/proposte_fonti.py). Conferma e scarto vanno alla coda «Dalle fonti». #}
+<section class="af-card af-span-full" id="asset-proposte-fonti">
+  <div class="af-card-head"><div>
+    <div class="af-card-kicker">INTUNE · WATCHGUARD · ACTIVE DIRECTORY · SNMP</div>
+    <h2 class="af-card-title">Le fonti dicono{% if proposte_fonti.aperte %} <span class="as-badge as-badge--warn">{{ proposte_fonti.aperte|length }} da decidere</span>{% endif %}</h2>
+  </div></div>
+  <div class="af-table-wrap">
+    <table class="af-table" data-table-enhanced="0">
+      <thead><tr><th>Campo</th><th>Nel registro</th><th>Le fonti dicono</th><th>Perché</th><th></th></tr></thead>
+      <tbody>
+        {% for p in proposte_fonti.aperte %}
+        <tr>
+          <td>{{ p.get_campo_display }}</td>
+          <td>{{ p.valore_attuale|default:"—" }}</td>
+          <td><strong>{{ p.valore_proposto }}</strong></td>
+          <td class="af-muted">{{ p.prova }}</td>
+          <td style="white-space:nowrap;">{% if can_edit_asset_image %}
+            <form method="post" action="{% url 'assets:dalle_fonti' %}" style="display:inline">{% csrf_token %}<input type="hidden" name="id" value="{{ p.pk }}"><input type="hidden" name="torna" value="{{ request.get_full_path }}"><button class="af-btn af-btn-primary" type="submit" name="azione" value="conferma">Conferma</button></form>
+            <form method="post" action="{% url 'assets:dalle_fonti' %}" style="display:inline">{% csrf_token %}<input type="hidden" name="id" value="{{ p.pk }}"><input type="hidden" name="torna" value="{{ request.get_full_path }}"><button class="af-btn af-btn-secondary" type="submit" name="azione" value="scarta" title="Non verrà riproposta per questo valore">Scarta</button></form>
+          {% endif %}</td>
+        </tr>
+        {% endfor %}
+        {% for p in proposte_fonti.applicate %}
+        <tr>
+          <td>{{ p.get_campo_display }}</td>
+          <td class="af-muted">{{ p.valore_attuale|default:"—" }}</td>
+          <td>{{ p.valore_proposto }}</td>
+          <td class="af-muted">{{ p.prova }}</td>
+          <td><span class="as-badge as-badge--info" title="Caso certo: applicata da sola il {{ p.deciso_il|date:'d/m/Y H:i' }}">Applicata da sola</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>

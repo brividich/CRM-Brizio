@@ -29,6 +29,9 @@ CHUNK = 1000
 #: Campi dell'asset tracciati, con etichetta per la timeline.
 CAMPI_ASSET = {
     "name": "Nome",
+    "serial_number": "Seriale",
+    "manufacturer": "Produttore",
+    "model": "Modello",
     "acronimo": "Acronimo",
     "asset_category__label": "Categoria",
     "status": "Stato",
