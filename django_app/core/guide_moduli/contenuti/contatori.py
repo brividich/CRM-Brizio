@@ -196,6 +196,14 @@ GUIDA = {
     ],
     "problemi": [
         {
+            "sintomo": "«Fattura non importata: … formato non riconosciuto» con un PDF che a video sembra giusto",
+            "perche": "il PDF è una ristampa («Microsoft Print to PDF») o una scansione: dentro ci sono disegni, non testo. Il portale lo legge con il riconoscimento del testo; se il server non lo ha installato, o la stampa è sbiadita, la lettura non riesce.",
+            "fare": [
+                "Carica l'XML della fattura elettronica (consigliato) o il PDF originale scaricato dal gestionale, non la sua ristampa.",
+                "Se il PDF letto con il riconoscimento passa, controlla numero, matricole e letture prima di «Salva fattura»: compare l'avviso giallo «Il PDF non conteneva testo».",
+            ],
+        },
+        {
             "sintomo": "Una telecamera è in «Attenzione» con «immagine ferma» ma sembra funzionare",
             "perche": "il fotogramma è identico da più del tempo impostato: telecamera bloccata, oppure inquadra una scena davvero immobile (es. di notte con poca luce).",
             "fare": [
