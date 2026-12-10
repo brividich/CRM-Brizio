@@ -44,7 +44,12 @@ GUIDA = {
                       "i cambi degli asset collegati: nome, seriale, produttore, modello, assegnatario (utente principale di Intune), stato "
                       "(«In uso» non visto da 60 giorni → «In magazzino», tolto da Intune → «Dismesso», in magazzino ma acceso → «In uso») e "
                       "PC da registrare. «Conferma selezionate» o «Scarta selezionate»; nella scheda asset il riquadro «Le fonti dicono». "
-                      "Un valore che va in un campo vuoto si applica da solo ed è in «Applicate da sole» e nello storico."),
+                      "Un valore che va in un campo vuoto si applica da solo ed è in «Applicate da sole» e nello storico. "
+                      "Anche i dati tecnici: sistema operativo (versione di Windows), RAM (oltre il 10%), disco (oltre il 15%), IP "
+                      "dall'agente WatchGuard (solo sottoreti aziendali) e MAC Ethernet di Intune. «Scarta e non chiedere più» toglie "
+                      "quel campo di quell'asset dalle proposte; l'amministratore degli asset può dire «Applica sempre» un campo da una "
+                      "fonte (suggerito dopo 5 conferme senza scarti; mai per «PC da registrare» e «Stato»). Le regole sono in fondo "
+                      "alla pagina, con «Togli»."),
                 ("p", "Dal telefono basta inquadrare il QR sulla macchina: si apre la scheda con manutenzioni e documenti."),
                 ("nota", "Con il link pubblico attivo, chi non ha login vede solo le cartelle scelte nel pannello QR («Cosa si vede senza login», "
                          "di base solo «Manuali») e carica file sui ticket solo se lì è spuntato."),

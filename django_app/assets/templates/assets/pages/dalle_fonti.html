@@ -15,6 +15,13 @@
     {% for c, label, n in campi %}<a class="{% if n %}rk-kpi-warn{% else %}rk-kpi-ok{% endif %}{% if c == campo %} rk-kpi-on{% endif %}" href="?vista={{ vista }}&amp;campo={{ c }}{% if fonte %}&amp;fonte={{ fonte|urlencode }}{% endif %}"><span class="rk-kpi-n">{{ n }}</span><span class="rk-kpi-l">{{ label }}</span></a>{% endfor %}
   </div>
 
+  {% for sug in suggerimenti %}
+  <form method="post" class="rk-card rk-sug">{% csrf_token %}<input type="hidden" name="campo" value="{{ sug.campo }}"><input type="hidden" name="fonte" value="{{ sug.fonte }}">
+    <span>Hai confermato <strong>{{ sug.conferme }}</strong> proposte di «{{ sug.etichetta }}» da {{ sug.fonte }} senza scartarne nessuna.</span>
+    <button class="rk-btn rk-btn-primary" type="submit" name="azione" value="regola_sempre">Applica sempre «{{ sug.etichetta }}» da {{ sug.fonte }}</button>
+  </form>
+  {% endfor %}
+
   <section class="rk-card">
     <div class="rk-toolbar">
       <strong class="rk-title">{% if vista == "applicate" %}Applicate da sole{% else %}Cosa dicono Intune, WatchGuard, Active Directory e SNMP{% endif %}</strong>
@@ -42,6 +49,7 @@
     <div class="cura-barra">
       <button class="rk-btn rk-btn-primary" type="submit" name="azione" value="conferma">Conferma selezionate</button>
       <button class="rk-btn" type="submit" name="azione" value="scarta">Scarta selezionate</button>
+      <button class="rk-btn" type="submit" name="azione" value="mai" title="Scarta e non propone più quel campo per quegli asset, da nessuna fonte">Scarta e non chiedere più</button>
       {% if not puo_creare %}<span class="rk-note">«Crea asset» lo conferma l'amministratore degli asset.</span>{% endif %}
     </div>
     {% endif %}
@@ -50,5 +58,27 @@
     <p class="rk-note rk-gap">{% if vista == "applicate" %}Nessuna modifica applicata da sola negli ultimi 30 giorni.{% else %}Registro allineato a quello che vedono le fonti.{% endif %}</p>
     {% endif %}
   </section>
+
+  <section class="rk-card" id="regole">
+    <div class="rk-toolbar">
+      <strong class="rk-title">Regole imparate</strong>
+      <span class="rk-note">«Applica sempre»: le proposte di quel campo da quella fonte si scrivono da sole, con la riga nello storico. «Non chiedere più»: quel campo di quell'asset non viene più proposto.</span>
+    </div>
+    {% if regole_sempre or regole_mai %}
+    <div class="rk-table-wrap rk-gap"><table class="rk-table" data-table-enhanced="0">
+      <thead><tr><th>Regola</th><th>Campo</th><th>Fonte</th><th>Asset</th><th>Da chi</th><th></th></tr></thead>
+      <tbody>{% for r in regole_sempre %}{% include "assets/partials/regola_fonte_riga.html" with puo=puo_creare %}{% endfor %}{% for r in regole_mai %}{% include "assets/partials/regola_fonte_riga.html" with puo=True %}{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="rk-note rk-gap">Nessuna regola: ogni proposta aspetta una conferma.</p>{% endif %}
+    {% if puo_creare %}
+    <form method="post" class="rk-regola-nuova">{% csrf_token %}
+      <label>Applica sempre <select name="campo" aria-label="Campo">{% for c, label in campi_regola %}<option value="{{ c }}">{{ label }}</option>{% endfor %}</select></label>
+      <label>da <select name="fonte" aria-label="Fonte">{% for f in fonti_regola %}<option>{{ f }}</option>{% endfor %}</select></label>
+      <button class="rk-btn" type="submit" name="azione" value="regola_sempre">Aggiungi regola</button>
+      <span class="rk-note">«PC da registrare» e «Stato» restano sempre da confermare.</span>
+    </form>
+    {% endif %}
+  </section>
 </div>
+<style>.rk-sug{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}.rk-regola-nuova{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}.rk-regola-nuova select{min-width:150px;margin-left:6px}.rk-regola-nuova button{cursor:pointer}</style>
 {% endblock %}
