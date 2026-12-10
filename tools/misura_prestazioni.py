@@ -133,6 +133,37 @@ def punto_del_codice(traccia: str | None) -> dict:
     return {"classe": classe[:120], "codice": " <- ".join(reversed(frame[-3:]))[:300]}
 
 
+def separa_controlli(gruppi: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Divide i gruppi di occorrenze in (errori veri, controlli di salute in avviso)."""
+    controlli = [g for g in gruppi if str(g.get("pagina") or "").strip().startswith("check:")]
+    return [g for g in gruppi if g not in controlli], controlli
+
+
+def cause_dei_flussi(giri, azioni) -> dict:
+    """Per ogni flusso, le cause dei giri in errore: {flusso: Counter(causa)}.
+
+    Un giro va in errore in due modi: eccezione del motore (traccia sul giro) oppure una o più azioni in errore
+    (il giro dice solo «N action in errore» e la traccia sta sulla riga dell'azione). Senza guardare le azioni
+    il secondo caso usciva come «errore senza traccia». Mai i messaggi: solo classe, punto del codice, tipo di azione.
+    """
+    per_giro = defaultdict(list)
+    for a in azioni or []:
+        per_giro[a.get("giro")].append(a)
+    cause = defaultdict(Counter)
+    for r in giri or []:
+        nome = str(r.get("flusso") or r.get("sorgente") or "?")[:120]
+        punto = punto_del_codice(r.get("traccia"))
+        del_giro = per_giro.get(r.get("giro")) or []
+        if punto["classe"] or punto["codice"] or not del_giro:
+            cause[nome][f"{punto['classe'] or 'errore senza traccia'} @ {punto['codice'] or '?'}"] += 1
+            continue
+        for a in del_giro:
+            p = punto_del_codice(a.get("traccia"))
+            tipo = re.sub(r"[^A-Za-z0-9_]", "", str(a.get("azione") or "?"))[:40]
+            cause[nome][f"azione {tipo}: {p['classe'] or 'in errore senza eccezione'} @ {p['codice'] or '?'}"] += 1
+    return cause
+
+
 def passata_finale(valore):
     """Ultima rete: sostituisce qualunque cosa somigli a una mail o a un indirizzo IP."""
     if isinstance(valore, str):
@@ -207,8 +238,24 @@ class Risultato:
 
 _PS_PROCESSI = r"""
 $ErrorActionPreference = 'Stop'
+# Senza questa riga PowerShell scrive l'avanzamento delle letture remote sul canale degli errori
+# (in formato CLIXML) e la sezione sembrava fallita anche quando il problema era un altro.
+$ProgressPreference = 'SilentlyContinue'
+# Risposta ed errori sempre in UTF-8: con la pagina di codici della console le lettere accentate
+# dei messaggi di Windows in italiano facevano fallire la lettura.
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $p = @{}
-if ('__SERVER__' -ne '') { $p.ComputerName = '__SERVER__' }
+$via = 'locale'
+if ('__SERVER__' -ne '') {
+  # Prima WinRM (WSMan); se sul server non è attivo si riprova con DCOM, quello di WMI classico.
+  try { $sessione = New-CimSession -ComputerName '__SERVER__' -OperationTimeoutSec 30; $via = 'WinRM' }
+  catch {
+    $primo = $_.Exception.Message
+    try { $sessione = New-CimSession -ComputerName '__SERVER__' -OperationTimeoutSec 30 -SessionOption (New-CimSessionOption -Protocol Dcom); $via = 'DCOM' }
+    catch { throw ("WinRM: " + $primo + " | DCOM: " + $_.Exception.Message) }
+  }
+  $p.CimSession = $sessione
+}
 function Foto {
   Get-CimInstance Win32_Process @p -Filter "Name='python.exe' OR Name='pythonw.exe' OR Name='w3wp.exe' OR Name='sqlservr.exe' OR Name='waitress-serve.exe'" | ForEach-Object {
     $proc = $_
@@ -238,13 +285,38 @@ $cs = Get-CimInstance Win32_ComputerSystem @p
 $cpu = @(Get-CimInstance Win32_Processor @p)
 $pf = @(Get-CimInstance Win32_PageFileUsage @p)
 [pscustomobject]@{
-  prima = $a; dopo = $b; secondi = __SECONDI__
+  prima = $a; dopo = $b; secondi = __SECONDI__; via = $via
   ram_totale_mb = [math]::Round($os.TotalVisibleMemorySize / 1KB); ram_libera_mb = [math]::Round($os.FreePhysicalMemory / 1KB)
   ultimo_avvio = $os.LastBootUpTime.ToString('s'); processori_logici = [int]$cs.NumberOfLogicalProcessors
   carico_cpu_pct = [math]::Round((($cpu | Measure-Object -Property LoadPercentage -Average).Average), 0)
   paging_usato_mb = [int](($pf | Measure-Object -Property CurrentUsage -Sum).Sum); paging_totale_mb = [int](($pf | Measure-Object -Property AllocatedBaseSize -Sum).Sum)
 } | ConvertTo-Json -Depth 5 -Compress
 """
+
+
+_RE_CLIXML_ERRORE = re.compile(r'<S S="Error">(.*?)</S>', re.DOTALL)
+_RE_CLIXML_CODICE = re.compile(r"_x([0-9A-Fa-f]{4})_")
+_RE_RIGA_POSIZIONE = re.compile(r"^(?:At line:|In riga:|\+|CategoryInfo|FullyQualifiedErrorId|\s*~)")
+
+
+def errore_powershell(stderr: str | None) -> str:
+    """Il messaggio vero dentro l'errore di PowerShell.
+
+    Con ``-EncodedCommand`` PowerShell scrive gli errori in CLIXML: le righe utili sono
+    quelle con ``S="Error"``; il resto è avanzamento e posizione nello script.
+    """
+    testo = str(stderr or "")
+    if "CLIXML" in testo:
+        righe = []
+        for pezzo in _RE_CLIXML_ERRORE.findall(testo):
+            pezzo = _RE_CLIXML_CODICE.sub(lambda m: chr(int(m.group(1), 16)), pezzo)
+            pezzo = pezzo.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", '"').replace("&amp;", "&")
+            for riga in pezzo.splitlines():
+                riga = riga.strip()
+                if riga and not _RE_RIGA_POSIZIONE.match(riga):
+                    righe.append(riga)
+        testo = " ".join(righe) or "PowerShell ha risposto solo con l'avanzamento, senza errore leggibile"
+    return _RE_SPAZI.sub(" ", testo).strip()[:400] or "PowerShell senza risposta"
 
 
 def misura_processi(out: Risultato, server: str, secondi: int) -> None:
@@ -256,16 +328,16 @@ def misura_processi(out: Risultato, server: str, secondi: int) -> None:
     codificato = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
     try:
         p = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", codificato],
-                           capture_output=True, text=True, timeout=secondi + 120,
+                           capture_output=True, encoding="utf-8", errors="replace", timeout=secondi + 120,
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         testo = (p.stdout or "").strip()
         if not testo:
-            raise RuntimeError(_RE_SPAZI.sub(" ", (p.stderr or "PowerShell senza risposta"))[:300])
+            raise RuntimeError(errore_powershell(p.stderr))
         dati = json.loads(testo)
     except Exception as exc:  # noqa: BLE001
-        out.nota(f"processi non letti ({type(exc).__name__}: {str(exc)[:200]}). Da remoto serve WinRM e un utente "
+        out.nota(f"processi non letti ({type(exc).__name__}: {str(exc)[:400]}). Da remoto serve WinRM oppure DCOM e un utente "
                  "amministratore del server; in alternativa lanciare sul server: --solo processi --server .")
-        out.salva("processi", {"errore": type(exc).__name__})
+        out.salva("processi", {"errore": type(exc).__name__, "messaggio": str(exc)[:400]})
         return
     for chiave in ("prima", "dopo"):
         if isinstance(dati.get(chiave), dict):
@@ -287,6 +359,8 @@ def misura_processi(out: Risultato, server: str, secondi: int) -> None:
             r[k] += x[k]
     macchina = {k: dati.get(k) for k in ("ram_totale_mb", "ram_libera_mb", "ultimo_avvio", "processori_logici",
                                          "carico_cpu_pct", "paging_usato_mb", "paging_totale_mb")}
+    if server:
+        out.riga(f"  letti da remoto via {dati.get('via') or '?'}")
     out.riga(f"  macchina: RAM {macchina['ram_totale_mb']} MB, libera {macchina['ram_libera_mb']} MB; "
              f"{macchina['processori_logici']} processori logici, carico {macchina['carico_cpu_pct']}%; "
              f"paging {macchina['paging_usato_mb']}/{macchina['paging_totale_mb']} MB; avviata il {macchina['ultimo_avvio']}")
@@ -645,13 +719,20 @@ def _db_portale(out: Risultato, db: Db, giorni: int) -> None:
                                            "stato": r["stato"], "volte": 0, "ultima": r["quando"], "prima": r["quando"]})
             g["volte"] += 1
             g["prima"] = min(g["prima"], r["quando"])
-        elenco = sorted(gruppi.values(), key=lambda g: -g["volte"])
-        out.riga(f"    {len(righe)} errori in {len(elenco)} gruppi. I primi 25:")
+        tutti = sorted(gruppi.values(), key=lambda g: -g["volte"])
+        # I controlli periodici (backup, integrità, qualità RAG…) scrivono una riga a ogni giro in cui restano in
+        # avviso: 336 righe in 7 giorni sono un avviso aperto da 7 giorni (un giro ogni 30 minuti), non 336 errori.
+        elenco, controlli = separa_controlli(tutti)
+        out.riga(f"    {sum(g['volte'] for g in elenco)} errori in {len(elenco)} gruppi. I primi 25:")
         for g in elenco[:25]:
             out.riga(f"    {g['volte']:>5}x {g['origine']:10} {g['pagina'][:60]:60} {g['classe']}")
             if g["codice"]:
                 out.riga(f"           {g['codice']}")
         out.salva("errori_web", elenco[:200])
+        out.riga(f"- controlli di salute rimasti in avviso o in errore ({len(controlli)}; un giro = una rilevazione, non un errore del codice)")
+        for g in controlli[:25]:
+            out.riga(f"    {g['pagina'][6:60]:44} {g['volte']:>5} giri, dal {str(g['prima'])[:16]} al {str(g['ultima'])[:16]}")
+        out.salva("controlli_in_avviso", controlli[:200])
 
     righe = _sezione(out, db, "accessi_negati_e_non_trovati", f"""
         SELECT TOP (40) o.exception_class AS classe, o.route_name AS rotta, COUNT(*) AS volte
@@ -753,15 +834,21 @@ def _db_lavori(out: Risultato, db: Db, giorni: int) -> None:
         for f in in_errore[:25]:
             out.riga(f"    {f['esiti']['error']:>5} errori su {sum(f['esiti'].values()):>6}  {f['flusso']}")
         tracce = _sezione(out, db, "automazioni_errori", f"""
-            SELECT TOP (500) r.code AS flusso, l.source_code AS sorgente, l.error_trace AS traccia
+            SELECT TOP (500) r.code AS flusso, l.source_code AS sorgente, l.id AS giro, l.error_trace AS traccia
             FROM automazioni_automationrunlog l LEFT JOIN automazioni_automationrule r ON r.id = l.rule_id
             WHERE l.status = 'error' AND l.is_test = 0 AND l.started_at >= DATEADD(day, -{int(giorni)}, SYSUTCDATETIME())
             ORDER BY l.started_at DESC
         """)
-        cause = defaultdict(Counter)
-        for r in tracce or []:
-            punto = punto_del_codice(r["traccia"])
-            cause[str(r["flusso"] or r["sorgente"] or "?")[:120]][f"{punto['classe'] or 'errore senza traccia'} @ {punto['codice'] or '?'}"] += 1
+        # Un giro con azioni in errore non ha traccia propria: sta sulla riga dell'azione.
+        azioni = _sezione(out, db, "automazioni_errori_azioni", f"""
+            SELECT TOP (1500) l.id AS giro, a.action_type AS azione, al.error_trace AS traccia
+            FROM automazioni_automationrunlog l
+            JOIN automazioni_automationactionlog al ON al.run_log_id = l.id AND al.status = 'error'
+            LEFT JOIN automazioni_automationaction a ON a.id = al.action_id
+            WHERE l.status = 'error' AND l.is_test = 0 AND l.started_at >= DATEADD(day, -{int(giorni)}, SYSUTCDATETIME())
+            ORDER BY l.started_at DESC
+        """)
+        cause = cause_dei_flussi(tracce, azioni)
         for f in in_errore:
             f["cause"] = [{"causa": c, "volte": n} for c, n in cause.get(f["flusso"], Counter()).most_common(3)]
             for c in f["cause"][:1]:

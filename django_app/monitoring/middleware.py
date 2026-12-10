@@ -4,6 +4,9 @@ import logging
 from time import perf_counter
 
 from django.conf import settings
+from django.core.exceptions import BadRequest, PermissionDenied, SuspiciousOperation
+from django.http import Http404
+from django.http.multipartparser import MultiPartParserError
 from django.utils import timezone
 
 from .models import Issue
@@ -14,6 +17,10 @@ from .services import (
 )
 
 logger = logging.getLogger(__name__)
+
+# Eccezioni che Django trasforma in 400/403/404: non sono errori del portale.
+_ECCEZIONI_NON_500 = (Http404, PermissionDenied, SuspiciousOperation, BadRequest, MultiPartParserError)
+_ATTR_ECCEZIONE_REGISTRATA = "_monitoring_eccezione_registrata"
 
 
 class IssueCaptureMiddleware:
@@ -48,18 +55,31 @@ class IssueCaptureMiddleware:
         self._safe_capture_response(request, response, elapsed_ms)
         return response
 
+    def process_exception(self, request, exception):
+        """Eccezione non gestita di una view: si registra qui, con classe e traccia.
+
+        Django la trasforma in risposta 500 prima che torni a ``__call__``: senza questo aggancio
+        in centrale restava solo «Risposta HTTP 500 restituita senza eccezione propagata», senza
+        il punto del codice. Stessa gravità (alta) di quella riga, che non viene più scritta due volte.
+        """
+        if not self.enabled or self._should_ignore(request) or isinstance(exception, _ECCEZIONI_NON_500):
+            return None
+        if self._safe_capture_exception(request, exception, severity=Issue.Severity.HIGH):
+            setattr(request, _ATTR_ECCEZIONE_REGISTRATA, True)
+        return None
+
     def _should_ignore(self, request) -> bool:
         path = str(getattr(request, "path", "") or "")
         if any(path.startswith(prefix) for prefix in self.ignore_prefixes):
             return True
         return path in {"/health", "/version"}
 
-    def _safe_capture_exception(self, request, exc: Exception) -> None:
+    def _safe_capture_exception(self, request, exc: Exception, *, severity: str = Issue.Severity.CRITICAL) -> bool:
         try:
             event = build_request_event_context(request)
             open_or_update_issue_from_web_error(
                 category=Issue.Category.SYSTEM,
-                severity=Issue.Severity.CRITICAL,
+                severity=severity,
                 source=Issue.Source.WEB,
                 status_code=500,
                 method=event["method"],
@@ -80,14 +100,18 @@ class IssueCaptureMiddleware:
                 release_version=event["release_version"],
                 environment=event["environment"],
             )
+            return True
         except Exception:
             logger.exception("IssueCaptureMiddleware: registrazione eccezione fallita")
+            return False
 
     def _safe_capture_response(self, request, response, elapsed_ms: int) -> None:
         try:
             status_code = int(getattr(response, "status_code", 200) or 200)
             event = build_request_event_context(request)
-            if status_code >= 500:
+            if status_code >= 500 and getattr(request, _ATTR_ECCEZIONE_REGISTRATA, False):
+                pass  # già registrata da process_exception, con la traccia
+            elif status_code >= 500:
                 open_or_update_issue_from_web_error(
                     category=Issue.Category.SYSTEM,
                     severity=Issue.Severity.HIGH,

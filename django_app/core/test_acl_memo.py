@@ -197,6 +197,22 @@ class BindingsDiProcessoTests(TestCase):
         b.delete()
         self.assertNotIn(b.pk, [x.pk for x in self._lista()])
 
+    def test_modifiche_in_blocco_viste_dall_impronta(self):
+        """``update()`` non tocca ``updated_at``: spegnere, riaccendere o cambiare priorità si vede lo stesso subito."""
+        from core.models import RoutePermissionBinding
+
+        b = RoutePermissionBinding.objects.create(route_name="assets:prova_bind", permission=self.permesso)
+        prima = self._lista()
+        RoutePermissionBinding.objects.filter(pk=b.pk).update(is_active=False)
+        spento = self._lista()
+        self.assertIsNot(spento, prima)
+        self.assertNotIn(b.pk, [x.pk for x in spento])
+        RoutePermissionBinding.objects.filter(pk=b.pk).update(is_active=True, priority=120)   # come acl_cleanup
+        acceso = self._lista()
+        self.assertEqual([x.priority for x in acceso if x.pk == b.pk], [120])
+        RoutePermissionBinding.objects.filter(pk=b.pk).update(priority=121)
+        self.assertEqual([x.priority for x in self._lista() if x.pk == b.pk], [121])
+
     def test_permesso_disattivato_rilegge(self):
         from core.models import RoutePermissionBinding
 

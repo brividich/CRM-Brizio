@@ -89,8 +89,7 @@ class FonteArticoli(Fonte):
         from core import ordini_produzione as op_db
         from tasks.identity import normalize_part_number
 
-        from . import spc
-        from .models import DocumentoOP, QuotaCapacita, ReportCMM
+        from .models import DocumentoOP, ReportCMM
 
         programmi = defaultdict(list)
         for r in (ReportCMM.objects.filter(righe__gt=0, escluso=False).values("pn", "programma_base")
@@ -98,14 +97,12 @@ class FonteArticoli(Fonte):
                   .order_by("pn", "-ultima")):
             programmi[r["pn"]].append(r)
 
-        quote = defaultdict(list)
-        for r in (QuotaCapacita.objects.filter(attiva=True)
-                  .filter(Q(verdetto__in=spc.SOTTO_OBIETTIVO) | Q(deriva=True) | Q(fuori_ultimo=True))
-                  .values("pn", "prog", "nome", "caratteristica", "nominale", "lsl", "usl", "n", "indice",
-                          "verdetto", "deriva", "deriva_verso", "fuori_ultimo", "n_fuori", "ultima_data")
-                  .order_by("pn", "-fuori_ultimo", "indice")):
-            if len(quote[r["pn"]]) < MAX_QUOTE:
-                quote[r["pn"]].append(r)
+        # Solo le prime MAX_QUOTE quote da guardare di ogni P/N, lette per chiave (non tutte le righe della tabella).
+        from .report_cmm_indice import quote_da_guardare_per_pn
+
+        quote = quote_da_guardare_per_pn(MAX_QUOTE, (
+            "pn", "prog", "nome", "caratteristica", "nominale", "lsl", "usl", "n", "indice",
+            "verdetto", "deriva", "deriva_verso", "fuori_ultimo", "n_fuori", "ultima_data"))
 
         ops = defaultdict(list)
         try:

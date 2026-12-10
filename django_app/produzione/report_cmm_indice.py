@@ -1048,24 +1048,61 @@ def settimane_mappa(settimane: int = 12) -> list[dict]:
     return [{"da": inizio + timedelta(days=7 * k), "n": (inizio + timedelta(days=7 * k)).isocalendar()[1]} for k in range(settimane)]
 
 
-def quote_da_guardare_tutte(pns: list[str], quante: int = 15, totale: dict | None = None) -> list:
-    """Le quote da guardare di questi P/N, dalla tabella precalcolata ``QuotaCapacita``: fuori nell'ultimo report,
-    in deriva o sotto obiettivo (stessa regola di ``spc.da_guardare``), dal rischio più alto."""
+def _quote_da_guardare_qs():
+    """Le quote da guardare (stessa regola di ``spc.da_guardare``) dei programmi in uso, di tutti i P/N.
+
+    Sono decine di migliaia su una tabella con righe grosse (l'analisi compressa sta nella riga): chi le scorre
+    legge prima solo le colonne dell'indice ``prod_qcap_guardare`` e poi, per chiave, le poche righe che servono.
+    """
     from django.db.models import Q
 
     from .models import QuotaCapacita
 
-    # niente «pn IN (centinaia di P/N)»: si scorrono le quote da guardare già ordinate e si tengono quelle dei P/N scelti
-    scelti, out = set(pns), []
-    qs = (QuotaCapacita.objects.filter(Q(fuori_ultimo=True) | Q(deriva=True) | Q(verdetto__in=spc.SOTTO_OBIETTIVO), attiva=True)
-          .order_by("-fuori_ultimo", "-rischio", "indice"))
-    for q in qs.iterator(chunk_size=200):
-        if q.pn in scelti:
-            out.append(q)
-            if len(out) >= quante:
-                break
+    return QuotaCapacita.objects.filter(Q(fuori_ultimo=True) | Q(deriva=True) | Q(verdetto__in=spc.SOTTO_OBIETTIVO), attiva=True)
+
+
+_LOTTO_QUOTE = 500     # righe lette per chiave a ogni query (sotto il limite di parametri di SQL Server)
+
+
+def quote_da_guardare_per_pn(per_pn: int, campi: tuple[str, ...]) -> dict[str, list[dict]]:
+    """Per ogni P/N le prime ``per_pn`` quote da guardare (prima quelle fuori nell'ultimo report, poi dall'indice
+    più basso), con le sole colonne ``campi``.
+
+    Per l'indice dell'assistente. Prima leggeva tutte le quote da guardare con 15 colonne (circa 60.000 righe e
+    173.000 pagine a giro, in media 7 s e fino a 204 s: misura di produzione del 10/12/2026) per tenerne 25 a P/N.
+    """
+    from .models import QuotaCapacita
+
+    scelte: dict[str, list[int]] = {}
+    for pk, pn in _quote_da_guardare_qs().order_by("pn", "-fuori_ultimo", "indice", "pk").values_list("pk", "pn"):
+        del_pn = scelte.setdefault(pn, [])
+        if len(del_pn) < per_pn:
+            del_pn.append(pk)
+    ids = [pk for del_pn in scelte.values() for pk in del_pn]
+    righe: dict[int, dict] = {}
+    for i in range(0, len(ids), _LOTTO_QUOTE):
+        for r in QuotaCapacita.objects.filter(pk__in=ids[i:i + _LOTTO_QUOTE]).values("pk", *campi):
+            righe[r["pk"]] = r
+    return {pn: [righe[pk] for pk in del_pn if pk in righe] for pn, del_pn in scelte.items()}
+
+
+def quote_da_guardare_tutte(pns: list[str], quante: int = 15, totale: dict | None = None) -> list:
+    """Le quote da guardare di questi P/N, dalla tabella precalcolata ``QuotaCapacita``: fuori nell'ultimo report,
+    in deriva o sotto obiettivo (stessa regola di ``spc.da_guardare``), dal rischio più alto."""
+    from .models import QuotaCapacita
+
+    # niente «pn IN (centinaia di P/N)»: si scorrono chiave e P/N delle quote da guardare già ordinate (colonne
+    # dell'indice, non le righe intere), si tengono quelle dei P/N scelti e si leggono per chiave solo le prime
+    scelti, ids, in_tutto = set(pns), [], 0
+    for pk, pn in _quote_da_guardare_qs().order_by("-fuori_ultimo", "-rischio", "indice", "pk").values_list("pk", "pn"):
+        if pn in scelti:
+            in_tutto += 1
+            if len(ids) < quante:
+                ids.append(pk)
+    per_chiave = QuotaCapacita.objects.in_bulk(ids)
+    out = [per_chiave[pk] for pk in ids if pk in per_chiave]
     if totale is not None:          # quante sono in tutto, per scriverlo in pagina
-        totale["n"] = len(out) if len(out) < quante else sum(1 for pn in qs.values_list("pn", flat=True) if pn in scelti)
+        totale["n"] = in_tutto
     return out
 
 

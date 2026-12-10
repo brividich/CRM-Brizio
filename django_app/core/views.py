@@ -2364,9 +2364,14 @@ def api_global_search(request):
                 raise _ModuleHidden
             from produzione.models import ReportCMM
 
-            for r in (ReportCMM.objects.filter(righe__gt=0)
-                      .filter(Q(seriale__contiene=q) | Q(pn__contiene=q) | Q(op__contiene=q) | Q(file__contiene=q))
-                      .order_by("-data", "-id")[:5]):
+            # In due tempi: prima le chiavi dei 5 più recenti (filtro e ordine stanno nell'indice ``prod_rcmm_data``),
+            # poi le 5 righe intere. In una query sola SQL Server tornava alla tabella per ogni report scorso
+            # (180.000-286.000 pagine a ricerca, misura di produzione del 10/12/2026).
+            ids = list(ReportCMM.objects.filter(righe__gt=0)
+                       .filter(Q(seriale__contiene=q) | Q(pn__contiene=q) | Q(op__contiene=q) | Q(file__contiene=q))
+                       .order_by("-data", "-id").values_list("pk", flat=True)[:5])
+            per_chiave = ReportCMM.objects.in_bulk(ids)
+            for r in (per_chiave[pk] for pk in ids if pk in per_chiave):
                 results.append({
                     "tipo": "cmm",
                     "label": r.seriale or r.file,
