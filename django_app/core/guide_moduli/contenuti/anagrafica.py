@@ -915,10 +915,13 @@ GUIDA = {
                     "Non si toccano gli attestati già emessi e le edizioni approvate.",
                     "Integrità dati → «Corsi copiati da un'altra persona»: stessi corsi, stesse edizioni e stesse date di "
                     "un'altra persona, che li ha ricevuti in un'importazione successiva, con almeno 5 fuori dal periodo di "
-                    "lavoro. Sono «Certe» le righe fuori dal periodo di lavoro e quelle per cui HR TOOLS non ha la persona "
-                    "nel corso (serve aver caricato l'export in «Confronto HR TOOLS»); se HR TOOLS ce l'ha, la riga resta. "
-                    "«Seleziona le certe», «Prova a secco», «Annulla con motivo (foto prima)»: iscrizione «Ritirato», "
-                    "presenze a registro alla persona giusta oppure tolte, foto ripristinabile da «Foto dei dati».",
+                    "lavoro. La colonna «Cosa succede» dice l'esito: «Si annulla» se la persona giusta ha già il corso in "
+                    "quell'edizione (iscrizione «Ritirato», presenze doppie tolte), «Passa a …» se in quell'edizione non c'è "
+                    "(completamento, iscrizione e presenze passano a lei). Sono certe le righe fuori dal periodo di lavoro e "
+                    "quelle per cui HR TOOLS non ha la persona nel corso (serve aver caricato l'export in «Confronto HR "
+                    "TOOLS»); se HR TOOLS ce l'ha, la riga resta. Con attestato già emesso serve la spunta «Anche con "
+                    "attestato già emesso». «Seleziona le certe», «Prova a secco», «Sistema con motivo (foto prima)»; la "
+                    "foto si ripristina da «Foto dei dati».",
                     "Integrità dati → «Completamenti prima dell'assunzione»: corsi datati prima dell'ingresso in azienda (la più "
                     "vecchia tra prima assunzione, assunzione corrente e primo contratto dello storico contratti). «Perché "
                     "succede» divide le persone per causa, una per persona: Persona o data sbagliata (meno di 15 anni alla data "
