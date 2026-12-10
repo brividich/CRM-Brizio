@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Misura di velocità: la sezione «Processi» letta da remoto dice perché fallisce e prova anche DCOM
+
+- **Perché** (misure del 10/12/2026): da remoto la sezione finiva con «RuntimeError: #< CLIXML …», cioè l'avanzamento di PowerShell preso per errore, e la CPU e la memoria dei processi Waitress e qcluster non si vedevano.
+- `tools/misura_prestazioni.py`: avanzamento spento (`$ProgressPreference`), risposta ed errori in UTF-8 (le lettere accentate dei messaggi di Windows facevano fallire la lettura), sessione CIM via WinRM e, se non parte, via DCOM (nel risultato «letti da remoto via …»); `errore_powershell()` estrae dal CLIXML il messaggio vero, che finisce nella nota e nel JSON (`processi.messaggio`).
+- Prova su questo PC: lettura locale riuscita; con un server che non esiste la nota riporta i due errori (WinRM e DCOM) invece del CLIXML.
+- Test in `core/test_misura_prestazioni_script.py` (14 test); `docs/ai/06_TESTING_AND_QUALITY_GATES.md` aggiornato.
+
 ### Assistente AI: istruzioni comuni riviste e misura delle risposte su dati, documenti e domande senza dati
 
 - Misura sul modello vero (`qwen2.5:14b-instruct`, 10/12/2026, 44 casi sintetici): risposte corrette da 29 a 39. Guide 15 → 18 su 20, dati dei moduli 7 → 7 su 10 (8 su 10 nel giro successivo), documenti SGI 5 → 8 su 8, domande senza dati 2 → 6 su 6; risposte con frasi di circostanza da 9 a 0 sui 24 casi nuovi. Una esecuzione per colonna.
