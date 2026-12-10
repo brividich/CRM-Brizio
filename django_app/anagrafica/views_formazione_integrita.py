@@ -159,7 +159,7 @@ def formazione_integrita(request):
         return _futuri_azione(request)
     if request.method == "POST" and request.POST.get("azione") in ("prima_ok", "prima_prova", "prima_annulla"):
         return _prima_azione(request)
-    if request.method == "POST" and request.POST.get("azione") in ("copie_prova", "copie_annulla"):
+    if request.method == "POST" and request.POST.get("azione") in ("copie_prova", "copie_sistema"):
         return _copie_azione(request)
     if request.method == "POST" and request.POST.get("azione") in ("accorpa_prova", "accorpa", "ripristina_foto"):
         return redirect("anagrafica:formazione_corsi_doppi")  # i corsi doppi si decidono riga per riga
@@ -213,6 +213,9 @@ def formazione_integrita(request):
         "copie_persona": copie,
         "copie_n_righe": sum(g["n"] for g in copie),
         "copie_n_certe": sum(g["n_certe"] for g in copie),
+        "copie_n_passano": sum(g["n_passano"] for g in copie),
+        "copie_n_attestato": sum(g["n_attestato"] for g in copie),
+        "copie_n_iscrizioni": sum(g["n_iscrizioni"] for g in copie),
         "copie_confronto": copie[0]["confronto"] if copie else None,
         "n_corsi_doppi": conta_corsi_doppi(),
         "annullati": TrainingEmployeeRecord.tutti.filter(annullato_il__isnull=False)
@@ -281,34 +284,42 @@ def _copie_persona() -> list[dict]:
 
 
 def _copie_azione(request):
-    """Corsi copiati da un'altra persona: prova a secco o annullamento con motivo (foto prima)."""
+    """Corsi copiati da un'altra persona: prova a secco o sistemazione con motivo (foto prima)."""
     torna = reverse("anagrafica:formazione_integrita") + "#copie-persona"
-    azione = request.POST.get("azione")
+    esegui = request.POST.get("azione") == "copie_sistema"
     ids = [int(x) for x in request.POST.getlist("record_id") if str(x).isdigit()]
     if not ids:
         messages.error(request, "Seleziona almeno un completamento.")
         return redirect(torna)
     motivo = (request.POST.get("motivo") or "").strip()
-    if azione == "copie_annulla" and not motivo:
-        messages.error(request, "Scrivi il motivo dell'annullamento.")
+    if esegui and not motivo:
+        messages.error(request, "Scrivi il motivo.")
         return redirect(torna)
     record = list(TrainingEmployeeRecord.tutti.filter(pk__in=ids).select_related("corso", "sessione"))
-    esito = fi.annulla_copie(record, request.user, motivo, commit=azione == "copie_annulla")
-    _audit_formazione(request, "integrita_copie_persona_annulla" if azione == "copie_annulla"
-                      else "integrita_copie_persona_prova",
-                      {"record": ids[:200], "fatti": esito["annullati"], "da_annullare": esito["da_annullare"],
-                       "motivo": motivo, "foto": esito["foto"], "saltati": len(esito["saltati"]),
-                       "presenze_spostate": esito["presenze_spostate"], "presenze_tolte": esito["presenze_tolte"]})
-    n = esito["annullati"] if azione == "copie_annulla" else esito["da_annullare"]
-    dettaglio = (f"{esito['persone']} person{'a' if esito['persone'] == 1 else 'e'}; presenze a registro: "
-                 f"{esito['presenze_spostate']} alla persona giusta, {esito['presenze_tolte']} tolte")
-    if azione == "copie_annulla":
-        if n:
-            messages.success(request, f"{n} completament{'o' if n == 1 else 'i'} annullat{'o' if n == 1 else 'i'} "
-                                      f"({dettaglio}). La foto di prima è in «Foto dei dati»: si può ripristinare.")
+    esito = fi.sistema_copie(record, request.user, motivo, commit=esegui,
+                             con_attestato=request.POST.get("con_attestato") == "1")
+    _audit_formazione(request, "integrita_copie_persona_sistema" if esegui else "integrita_copie_persona_prova",
+                      {"record": ids[:200], "annullati": esito["annullati"], "spostati": esito["spostati"],
+                       "da_annullare": esito["da_annullare"], "da_spostare": esito["da_spostare"],
+                       "attestati": esito["attestati"], "iscrizioni": esito["iscrizioni"], "motivo": motivo,
+                       "foto": esito["foto"],
+                       "saltati": len(esito["saltati"]), "presenze_spostate": esito["presenze_spostate"],
+                       "presenze_tolte": esito["presenze_tolte"]})
+    n_ann, n_sp = esito["da_annullare"], esito["da_spostare"]
+    dettaglio = (f"{esito['persone']} person{'a' if esito['persone'] == 1 else 'e'}"
+                 + (f"; {esito['attestati']} con attestato già emesso" if esito["attestati"] else "")
+                 + (f"; {esito['iscrizioni']} iscrizion{'e' if esito['iscrizioni'] == 1 else 'i'} senza completamento "
+                    "a «Ritirato»" if esito["iscrizioni"] else "")
+                 + f"; presenze a registro: {esito['presenze_spostate']} alla persona giusta, "
+                   f"{esito['presenze_tolte']} tolte perché la persona giusta le ha già")
+    if esegui:
+        if n_ann or n_sp:
+            messages.success(request, f"{n_ann} completament{'o' if n_ann == 1 else 'i'} annullat{'o' if n_ann == 1 else 'i'}, "
+                                      f"{n_sp} passat{'o' if n_sp == 1 else 'i'} alla persona giusta ({dettaglio}). "
+                                      "La foto di prima è in «Foto dei dati»: si può ripristinare.")
     else:
-        messages.info(request, f"Prova a secco, niente è stato modificato: verrebbero annullati {n} completament"
-                               f"{'o' if n == 1 else 'i'} ({dettaglio}).")
+        messages.info(request, f"Prova a secco, niente è stato modificato: {n_ann} completament{'o' if n_ann == 1 else 'i'} "
+                               f"verrebbero annullati, {n_sp} passerebbero alla persona giusta ({dettaglio}).")
     if esito["saltati"]:
         motivi: dict[str, int] = {}
         for _pk, m in esito["saltati"]:
