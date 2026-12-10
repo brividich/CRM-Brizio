@@ -207,14 +207,21 @@ def render(smo: SMO) -> bytes:
     y = _riga(c, L, y, "Motivazione Modifica", f"{smo.motivazione}\n(origine: {origine})", w, spunta=True, max_h=20 * mm)
     attr = ", ".join(p for p in [smo.attrezzatura.codice if smo.attrezzatura_id else "", smo.utensili] if p)
     y = _riga(c, L, y, "Attrezzatura / Utensili", attr, w, spunta=smo.mod_attrezzatura, max_h=9 * mm)
-    prog = smo.programma
-    if smo.revisione_prima or smo.revisione_dopo:
-        prog += f"  (rev. {smo.revisione_prima or '?'} → {smo.revisione_dopo or '?'})"
-    if smo.programma_origine:
-        prog += f"  · da programma {smo.programma_origine}"
+    from .programmi import MAX_NEL_MODULO
+
+    progs = smo.elenco_programmi
+    allegato = len(progs) > MAX_NEL_MODULO
+    if len(progs) > 1 and not allegato:
+        prog = "\n".join(_testo_programma(p.programma, p.revisione_prima, p.revisione_dopo, p.programma_origine)
+                         for p in progs)
+    elif allegato:
+        prog = f"{len(progs)} programmi: vedi allegato (pagina 2)"
+    else:
+        prog = _testo_programma(smo.programma, smo.revisione_prima, smo.revisione_dopo, smo.programma_origine)
     if smo.macchina:
         prog += f"  · macchina {smo.macchina}"
-    y = _riga(c, L, y, "Programma", prog, w, spunta=smo.mod_programma, max_h=9 * mm)
+    y = _riga(c, L, y, "Programma", prog, w, spunta=smo.mod_programma,
+              max_h=(5 * min(len(progs), MAX_NEL_MODULO) + 4) * mm if len(progs) > 1 and not allegato else 9 * mm)
     y = _riga(c, L, y, "Ciclo – n° Fasi", smo.ciclo_fasi, w, spunta=smo.mod_ciclo, max_h=9 * mm)
     nomi = ", ".join(a.nome for a in smo.allegati.all())
     y = _riga(c, L, y, "Allegati", nomi, w, spunta=bool(nomi), max_h=9 * mm)
@@ -252,5 +259,53 @@ def render(smo: SMO) -> bytes:
         c.drawCentredString(0, 0, "ANNULLATA")
         c.restoreState()
     c.showPage()
+    if allegato:
+        _allegato_programmi(c, smo, progs)
     c.save()
     return buf.getvalue()
+
+
+def _testo_programma(nome, rev_prima, rev_dopo, origine) -> str:
+    t = nome or ""
+    if rev_prima or rev_dopo:
+        t += f"  (rev. {rev_prima or '?'} → {rev_dopo or '?'})"
+    if origine:
+        t += f"  · da programma {origine}"
+    return t
+
+
+def _allegato_programmi(c, smo: SMO, progs) -> None:
+    """Pagina 2 (e seguenti) del MOD.003 quando i programmi non stanno nella riga «Programma»: un programma per
+    riga con le revisioni; intestazione ripetuta a ogni pagina, nessuna riga spezzata."""
+    W, H = A4
+    L, R = 18 * mm, W - 18 * mm
+    colonne = [(L, "N°"), (L + 10 * mm, "Programma"), (L + 92 * mm, "Rev. prima"), (L + 114 * mm, "Rev. dopo"),
+               (L + 136 * mm, "Nasce da")]
+    pagina, i = 2, 0
+    while i < len(progs):
+        y = H - 20 * mm
+        c.setFont("Helvetica-Bold", 13)
+        c.drawString(L, y, f"{smo.numero} · Programmi della modifica (allegato al MOD.003)")
+        c.setFont("Helvetica", 9)
+        c.drawString(L, y - 6 * mm, f"Articolo {smo.pn} · {len(progs)} programmi · pagina {pagina}")
+        y -= 16 * mm
+        c.setFont("Helvetica-Bold", 9)
+        for x, t in colonne:
+            c.drawString(x, y, t)
+        c.line(L, y - 2 * mm, R, y - 2 * mm)
+        y -= 7 * mm
+        c.setFont("Helvetica", 9)
+        while i < len(progs) and y > 22 * mm:
+            p = progs[i]
+            valori = [str(i + 1), p.programma, p.revisione_prima or "—", p.revisione_dopo or "—", p.programma_origine or ""]
+            for (x, _), v, lung in zip(colonne, valori, (4, 44, 10, 10, 28)):
+                _scrivi(c, x, y, v[:lung], "Helvetica", 9)
+            c.setStrokeColor(HexColor("#dddddd"))
+            c.line(L, y - 2 * mm, R, y - 2 * mm)
+            c.setStrokeColor(black)
+            y -= 6.5 * mm
+            i += 1
+        c.setFont("Helvetica", 7.5)
+        c.drawString(L, 12 * mm, "Costruzioni Novicrom srl MOD. 003 – SMO – Rev. 3 · allegato: programmi della modifica")
+        c.showPage()
+        pagina += 1

@@ -57,6 +57,23 @@
           {% include "smo/_campo.html" with campo=form.programma %}
           {% include "smo/_campo.html" with campo=form.revisione_prima %}
           {% include "smo/_campo.html" with campo=form.programma_origine %}
+          <div class="is-largo smo-altri-prog" data-smo-altri>
+            <div class="smo-altri-t">Altri programmi con la stessa modifica <span class="smo-aiuto">una riga per programma; all'esecuzione ognuno ha la sua nuova revisione, le firme restano una</span></div>
+            <table class="smo-prog-tab" data-fm-table-skip="1"{% if not altri_programmi %} hidden{% endif %}><thead><tr><th>Programma</th><th>Revisione attuale</th><th>Nasce da</th><th></th></tr></thead>
+              <tbody>{% for r in altri_programmi %}<tr>
+                <td><input class="tk2-in" name="altri_programma" maxlength="120" value="{{ r.programma }}" aria-label="Programma"></td>
+                <td><input class="tk2-in" name="altri_revisione_prima" maxlength="20" value="{{ r.revisione_prima }}" aria-label="Revisione attuale"></td>
+                <td><input class="tk2-in" name="altri_programma_origine" maxlength="120" value="{{ r.programma_origine }}" aria-label="Nasce da"></td>
+                <td><button type="button" class="smo-togli" data-smo-togli aria-label="Togli il programma">×</button></td>
+              </tr>{% endfor %}</tbody></table>
+            <template data-smo-riga><tr>
+                <td><input class="tk2-in" name="altri_programma" maxlength="120" aria-label="Programma"></td>
+                <td><input class="tk2-in" name="altri_revisione_prima" maxlength="20" aria-label="Revisione attuale"></td>
+                <td><input class="tk2-in" name="altri_programma_origine" maxlength="120" aria-label="Nasce da"></td>
+                <td><button type="button" class="smo-togli" data-smo-togli aria-label="Togli il programma">×</button></td>
+            </tr></template>
+            <button type="button" class="tk2-btn tk2-btn-sm" data-smo-aggiungi>＋ Aggiungi programma</button>
+          </div>
         </div>
         <div class="smo-blocco is-largo smo-griglia" data-per="mod_ciclo">
           <div class="smo-blocco-t">Ciclo</div>
@@ -97,6 +114,7 @@
   </form>
 </div>
 <script src="{% static 'smo/js/smo-suggerisci.js' %}?v=20261203p" defer></script>
+<script src="{% static 'smo/js/smo-programmi.js' %}?v=20261210a" defer></script>
 <script>
 (function () {
   function aggiorna() {

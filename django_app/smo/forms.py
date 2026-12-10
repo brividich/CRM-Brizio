@@ -46,6 +46,11 @@ class SmoForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         from attrezzature.models import Attrezzatura
 
+        from . import programmi
+
+        # «Altri programmi» (n.50): campi ripetuti fuori dal ModelForm, salvati da ``programmi.salva_altri``.
+        self.altri = programmi.altri_da_post(self.data) if self.is_bound else []
+
         from .attrezzatura import per_pn
 
         pn = (self.data.get("pn") if self.is_bound else None) or self.initial.get("pn") or self.instance.pn or ""
@@ -85,6 +90,11 @@ class SmoForm(forms.ModelForm):
             self.add_error("programma", "Modifica al programma: indica quale programma.")
         if d.get("origine") == SMO.Origine.NUOVO_PN and not (d.get("programma_origine") or "").strip():
             self.add_error("programma_origine", "Per un nuovo P/N indica il programma da cui si parte (MT CN 02 §6.1.5).")
+        from . import programmi
+
+        for e in programmi.errori_altri(self.altri, mod_programma=bool(d.get("mod_programma")),
+                                        primo=d.get("programma") or ""):
+            self.add_error(None, e)
         if d.get("mod_ciclo") and not (d.get("ciclo_fasi") or "").strip():
             self.add_error("ciclo_fasi", "Modifica al ciclo: indica le fasi.")
         if d.get("mod_attrezzatura") and not (d.get("attrezzatura") or (d.get("utensili") or "").strip()):
