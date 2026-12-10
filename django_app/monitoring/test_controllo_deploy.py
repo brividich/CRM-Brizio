@@ -127,3 +127,67 @@ class PaginaTests(TestCase):
         self.client.force_login(utente)
         r = self.client.get(reverse("monitoring_admin:controllo_deploy"))
         self.assertIn(r.status_code, (302, 403))
+
+
+class AssistenteTests(TestCase):
+    """Variante A: passi in ordine e «Chiedi all'AI» con solo nomi e sì/no (dati sintetici)."""
+
+    SEGRETO = "valore-segreto-sintetico-987"
+    MAIL = "persona.sintetica@esempio.invalid"
+    UTENTE = "utente_sintetico_42"
+
+    def _esito_con_dati_sensibili(self):
+        voci = [
+            cd._voce("env", "Chiavi del file .env (solo i nomi)", cd.KO, f"2 chiavi mancanti; valore letto {self.SEGRETO}",
+                     dettagli=["manca REGISTRO_LOG_CHIAVE_SIGILLO — sigillo", f"BACKUP_OFFSITE_URL=https://{self.SEGRETO}.esempio.invalid"]),
+            cd._voce("formazione_giorno", "Destinatari della mail «Formazione del giorno»", cd.KO,
+                     f"Nessun destinatario valido: {self.MAIL}", cosa_fare=f"scrivi a {self.MAIL}"),
+            cd._voce("graph", "Consensi di Microsoft Graph", cd.AVVISO, f"Token di {self.UTENTE} senza AuditLog.Read.All",
+                     dettagli=["AuditLog.Read.All — segnali di accesso"]),
+            cd._voce("migrazioni", "Migrazioni applicate", cd.OK, "Tutte applicate."),
+            *cd.punti_sospesi(),
+        ]
+        return {"voci": voci, "utente": self.UTENTE, "conteggi": {}, "versione": "9.9.9"}
+
+    def test_passi_in_ordine_dal_piu_grave(self):
+        passi = cd.passi_assistente(self._esito_con_dati_sensibili())
+        self.assertEqual([p["stato"] for p in passi], [cd.KO, cd.KO, cd.AVVISO, cd.SOSPESO, cd.SOSPESO])
+        self.assertEqual([p["numero"] for p in passi], [1, 2, 3, 4, 5])
+
+    def test_ai_riceve_solo_nomi_e_si_no(self):
+        testo = cd.stato_per_ai(self._esito_con_dati_sensibili())
+        for vietato in (self.SEGRETO, self.MAIL, self.UTENTE, "esempio.invalid", "https://", "@"):
+            self.assertNotIn(vietato, testo)
+        self.assertIn("REGISTRO_LOG_CHIAVE_SIGILLO", testo)
+        self.assertIn("BACKUP_OFFSITE_URL", testo)
+        self.assertIn("AuditLog.Read.All", testo)
+        self.assertIn("Migrazioni applicate: sì", testo)
+
+    def test_chiedi_ai_passa_solo_lo_stato(self):
+        from ai_assistant.services import OllamaChatResult
+
+        admin = get_user_model().objects.create_superuser("cd_ai", "cd_ai@esempio.invalid", "sintetica")
+        UserOnboarding.objects.update_or_create(user=admin, defaults={"completed": True})
+        self.client.force_login(admin)
+        cache.set(cd.CHIAVE_CACHE, dict(self._esito_con_dati_sensibili(), eseguito_il=timezone.now().isoformat()))
+        with mock.patch("ai_assistant.services.chat_with_ollama",
+                        return_value=OllamaChatResult(content="1. Aggiungi la chiave.", model="sintetico", done=True)) as chat:
+            r = self.client.post(reverse("monitoring_admin:controllo_deploy_ai"))
+        self.assertContains(r, "Aggiungi la chiave")
+        inviato = json.dumps([chat.call_args.args, {k: str(v) for k, v in chat.call_args.kwargs.items()}])
+        for vietato in (self.SEGRETO, self.MAIL, self.UTENTE, "cd_ai", "esempio.invalid"):
+            self.assertNotIn(vietato, inviato)
+        self.assertEqual(chat.call_args.kwargs["allowed_guides"], frozenset())
+
+    def test_ai_spenta_non_rompe_la_pagina(self):
+        admin = get_user_model().objects.create_superuser("cd_ai2", "cd_ai2@esempio.invalid", "sintetica")
+        UserOnboarding.objects.update_or_create(user=admin, defaults={"completed": True})
+        self.client.force_login(admin)
+        cache.set(cd.CHIAVE_CACHE, dict(self._esito_con_dati_sensibili(), eseguito_il=timezone.now().isoformat()))
+        with mock.patch("ai_assistant.services.chat_with_ollama", side_effect=RuntimeError("spenta")):
+            r = self.client.post(reverse("monitoring_admin:controllo_deploy_ai"))
+        self.assertContains(r, "non ha risposto")
+        r = self.client.get(reverse("monitoring_admin:controllo_deploy") + "?assistente=1")
+        self.assertContains(r, 'id="cd-assistente"')
+        self.assertContains(r, "Passo 1 ·")
+        self.assertContains(r, "Cosa riceve l'AI")

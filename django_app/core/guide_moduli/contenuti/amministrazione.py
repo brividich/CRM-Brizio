@@ -212,6 +212,10 @@ GUIDA = {
                     ("Da verificare a mano", "archivio RegistroLog a flussi con sigillo (da rivedere dopo la riattivazione delle GPO) e "
                      "«Prova l'allarme» degli asset critici."),
                 ]),
+                ("p", "«Assistente di configurazione» apre un pannello laterale con i punti da fare come passi in ordine, dal più "
+                      "urgente: per ognuno cosa fare e il pulsante per aprire la pagina giusta. Fatto un passo, «Controlla di nuovo». "
+                      "«Chiedi all'AI» usa l'AI locale del portale: riceve solo i nomi dei controlli e sì/no (mai valori delle chiavi, "
+                      "indirizzi o nomi di persone); «Cosa riceve l'AI» mostra il testo esatto."),
             ],
         },
         {

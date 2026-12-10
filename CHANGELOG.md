@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Controllo dopo il deploy › «Assistente di configurazione» (variante A)
+- `monitoring/controllo_deploy.py`: `passi_assistente` (passi in ordine), `stato_per_ai` (solo titolo, sì/no e nomi da lista chiusa `nomi_ammessi`), `chiedi_ai` (AI locale, senza guide né risorse).
+- `monitoring/views_controllo.py`, `monitoring/admin_urls.py`: `controllo-deploy/chiedi-ai/` (POST); «Controlla di nuovo» riapre il pannello (`?assistente=1`).
+- `monitoring/templates/monitoring/pages/controllo_deploy.html`: pulsante e pannello laterale; `monitoring/templates/monitoring/partials/controllo_deploy_ai.html` (nuovo).
+- Guida: Centro guide › Amministrazione «Controllo dopo il deploy»; `docs/moduli/monitoring.md`. Test: `AssistenteTests` (l'AI non riceve valori, indirizzi, nomi di persone).
+
 ### Firma BRIZWARE (n. 112) e finestra «Informazioni»
 - `core/templatetags/brizware.py`, `core/templates/core/components/brizware_piede.html`, `brizware_informazioni.html`, `brizware_marchio.html` (nuovi), `core/static/core/img/brizware/` (loghi forniti: `brizware-orizzontale-colore.svg` per il tema chiaro, `-negativo.svg` per il tema scuro, `-nero-512px.png` per i PDF; favicon del portale invariato); senza file resta la scritta.
 - `core/templates/core/base.html`: piè di pagina «NOVICROM HUB <versione> · Informazioni · by BRIZWARE» dopo il contenuto (blocco `piede_brizware`) e finestra «Informazioni»; `core/components/topnav.html`, `sidebar.html`: voce «Informazioni» nel menu utente; `core/pages/login.html`, `login_mobile.html`: «realizzato da BRIZWARE», senza piè di pagina.
