@@ -629,7 +629,8 @@ def leggi_computer_ad() -> list[dict]:
     conn = _connessione()
     try:
         return _cerca(conn, "(objectCategory=computer)",
-                      ["name", "distinguishedName", "userAccountControl", "operatingSystem", "lastLogonTimestamp", "whenCreated"])
+                      ["name", "distinguishedName", "userAccountControl", "operatingSystem", "lastLogonTimestamp", "whenCreated",
+                       "objectGUID"])
     finally:
         try:
             conn.unbind()
@@ -642,17 +643,33 @@ def applica_computer_ad(computer: list[dict], ora=None) -> dict:
     from registro_log.ad import UAC_DISABILITATO, _valore, data_ad
     from security.models import ComputerAD
 
+    from .identita_pc import nota_rinomina
+
     ora = ora or timezone.now()
     esistenti = {c.nome: c for c in ComputerAD.objects.all()}
-    visti, nuovi = set(), 0
+    per_guid = {c.object_guid: c for c in esistenti.values() if c.object_guid}
+    visti, nuovi, rinominati = set(), 0, 0
     for x in computer:
         display = str(_valore(x.get("name")) or "").strip()
         nome = norm(display)
         if not nome:
             continue
         visti.add(nome)
-        c = esistenti.get(nome) or ComputerAD(nome=nome[:120])
+        guid = guid_ad(x.get("objectGUID"))
+        c = per_guid.get(guid) if guid else None
+        if c is not None and c.nome != nome:
+            # Stesso account computer (stesso objectGUID) con un nome nuovo: rinominato in AD.
+            altro = esistenti.pop(nome, None)
+            if altro is not None and altro.pk != c.pk:
+                altro.delete()  # vecchio account rimasto col nome che ora usa questo: due righe con lo stesso nome no
+            esistenti.pop(c.nome, None)
+            rinominati += int(nota_rinomina(c, c.nome_display or c.nome, display, ora))
+            c.nome = nome[:120]
+            esistenti[nome] = c
+        c = c or esistenti.get(nome) or ComputerAD(nome=nome[:120])
         nuovi += int(c.pk is None)
+        if guid:
+            c.object_guid = guid
         c.nome_display = display[:120]
         c.dn = str(_valore(x.get("distinguishedName")) or "")[:500]
         c.abilitato = not (int(_valore(x.get("userAccountControl")) or 0) & UAC_DISABILITATO)
@@ -662,15 +679,40 @@ def applica_computer_ad(computer: list[dict], ora=None) -> dict:
         c.visto_il, c.sparito_il = ora, None
         c.save()
     spariti = ComputerAD.objects.filter(sparito_il__isnull=True).exclude(nome__in=visti).update(sparito_il=ora) if visti else 0
-    return {"computer": len(visti), "nuovi": nuovi, "spariti": spariti}
+    return {"computer": len(visti), "nuovi": nuovi, "spariti": spariti, "rinominati": rinominati}
+
+
+def guid_ad(v) -> str:
+    """objectGUID di AD come testo minuscolo senza graffe: ldap3 lo dà come «{...}» con lo schema, come byte senza."""
+    import uuid
+
+    from registro_log.ad import _valore
+
+    v = _valore(v)
+    if not v:
+        return ""
+    if isinstance(v, (bytes, bytearray)):
+        try:
+            return str(uuid.UUID(bytes_le=bytes(v)))
+        except ValueError:
+            return ""
+    testo = str(v).strip().strip("{}").lower()
+    try:
+        return str(uuid.UUID(testo))
+    except ValueError:
+        return ""
 
 
 def sincronizza_computer_ad() -> dict:
     from registro_log.ad import configurato
 
+    from .identita_pc import aggiorna
+
     if not configurato():
         return {"skipped": "LDAP non configurato"}
-    return applica_computer_ad(leggi_computer_ad())
+    esito = applica_computer_ad(leggi_computer_ad())
+    esito["identita"] = aggiorna()
+    return esito
 
 
 # --- Quadro delle anomalie ------------------------------------------------------------------------

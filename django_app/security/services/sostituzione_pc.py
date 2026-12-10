@@ -30,6 +30,7 @@ logger = logging.getLogger(__name__)
 
 FORTE = "forte"
 INDIZIO = "indizio"
+IMPRONTA_INTUNE_FERMO_GIORNI = 3  # niente prima impronta da un dispositivo Intune fermo da più giorni
 INTUNE_FERMO_GIORNI = 30  # un dispositivo Intune che non si sincronizza da più giorni è un record rimasto, non un PC in uso
 
 
@@ -198,6 +199,11 @@ def fotografa(dati: _Dati, ora=None, salta: set | None = None) -> int:
         if asset.pk in dati.impronte or asset.pk in (salta or set()):
             continue
         d = dati.intune_nome.get(host)
+        if d is not None and d.ultima_sync and dati.wg_host.get(host) and d.ultima_sync < (ora or timezone.now()) - timedelta(
+                days=IMPRONTA_INTUNE_FERMO_GIORNI):
+            # Intune fermo e WatchGuard vivo: forse la macchina è già un'altra (PC nuovo col nome del vecchio, non
+            # ancora in Intune). L'impronta mescolerebbe seriale del vecchio e MAC del nuovo: si aspetta.
+            continue
         macs = set(getattr(d, "macs", set()) or set())
         for w in dati.wg_host.get(host, []):
             macs |= w.macs

@@ -86,7 +86,8 @@ class WatchGuardSyncTests(TestCase):
             protezione=[{"device_id": "d1", "accumulated_protection_status": 1, "protection_engine_update_status": 2},
                         {"device_id": "d2", "accumulated_protection_status": 3}],
             non_gestiti=[{"device_id": "u1", "host_name": "", "ip_address": "10.0.0.50", "mac_address": "aa:bb:cc:00:00:99"}])
-        self.assertEqual(out, {"pc": 2, "senza_agente": 1, "spariti": 0})
+        self.assertEqual({k: out[k] for k in ("pc", "senza_agente", "spariti", "rinominati")},
+                         {"pc": 2, "senza_agente": 1, "spariti": 0, "rinominati": 0})
         d1 = WatchGuardDispositivo.objects.get(device_id="d1")
         self.assertEqual((d1.host, d1.hub_asset, d1.mac_lista, d1.protetto), ("pc-wg-01", self.pc, ["aa:bb:cc:00:00:01"], True))
         self.assertFalse(WatchGuardDispositivo.objects.get(device_id="d2").protetto)

@@ -5811,6 +5811,10 @@ class DispositivoIntune(models.Model):
         max_length=120, blank=True, default="",
         help_text="Seriale che lo stesso dispositivo Intune aveva prima: cambia se il disco passa su un'altra macchina.")
     seriale_cambiato_il = models.DateTimeField(null=True, blank=True)
+    nome_precedente = models.CharField(
+        max_length=200, blank=True, default="",
+        help_text="Nome che lo stesso dispositivo Intune aveva prima: il PC è stato rinominato.")
+    rinominato_il = models.DateTimeField(null=True, blank=True)
     presente = models.BooleanField(default=True, help_text="Ancora presente in Intune all'ultima lettura.")
     problemi = models.JSONField(default=list, blank=True)
     problemi_dal = models.DateTimeField(null=True, blank=True)
