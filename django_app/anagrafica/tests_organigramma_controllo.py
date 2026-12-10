@@ -27,6 +27,10 @@ class OrganigrammaControlloTests(_Scenario):
         self.assertEqual(set(ctrl["cicli_ruoli"][0]), {"Responsabile produzione", "Caporeparto", "Operatore"})
         self.assertEqual([(r["id"], r["stato"]) for r in ctrl["responsabili_fuori"]], [(987654, "cessato")])
         self.assertEqual([r["id"] for r in ctrl["piu_reparti"]], [self.bianchi])
+        self.assertEqual(ctrl["da_confermare"], 1)
+        senza_piu = sum(len(ctrl[k]) for k in ("senza_capo", "reparti_senza", "aree_senza", "cicli_ruoli", "cicli_capi",
+                                                "responsabili_fuori"))
+        self.assertEqual(ctrl["totale"], senza_piu)  # «più reparti» è da confermare: fuori dal totale
 
     def test_responsabile_in_uscita(self):
         Reparto.objects.filter(pk=self.fresatura.pk).update(caporeparto_legacy_id=self.bianchi)

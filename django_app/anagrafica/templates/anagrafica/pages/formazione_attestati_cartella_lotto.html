@@ -114,6 +114,55 @@
       </div>
     </div>
 
+    {# ── Nomine dai file «Nomina» (n.55/62): prova a secco, conferma, registra, annulla ── #}
+    {% if nomine_riep.file %}
+    <div class="fmd-panel ac-panel" id="nomine">
+      <div class="ac-label">Nomine · {{ nomine_riep.file }} file</div>
+      <p class="ac-hint">Dai file «Nomina» il portale propone persona, incarico (ruolo dell'organigramma della sicurezza) e data. «Pronta» solo con dati certi: persona dal nome del file o dal codice fiscale, un solo incarico dalla cartella, data nel nome del file; il resto è «Da controllare» finché non confermi. Questa tabella è la prova a secco: niente è registrato finché non premi «Registra».</p>
+      {% if nomine_riep.da_leggere %}
+        {% if puo_modificare %}<form method="post" class="hub-azioni-sotto">{% csrf_token %}<button class="fmd-btn" name="azione" value="leggi_nomine" type="submit">Leggi {{ nomine_riep.da_leggere }} file «Nomina»</button></form>{% else %}<p class="fmd-muted">{{ nomine_riep.da_leggere }} file da leggere.</p>{% endif %}
+      {% endif %}
+      {% if nomine %}
+      <div class="ac-chips" style="margin:6px 0;">
+        {% for etichetta, n in nomine_riep.chips %}<span class="ac-chip">{{ etichetta }} <strong>{{ n }}</strong></span>{% endfor %}
+      </div>
+      <div class="fmd-tablewrap">
+        <table class="fmd-table">
+          <thead><tr><th>File</th><th>Persona</th><th>Incarico</th><th>Data</th><th>Esito</th>{% if puo_modificare %}<th>Correggi e conferma</th>{% endif %}</tr></thead>
+          <tbody>
+          {% for n in nomine %}
+            <tr>
+              <td><a class="fmd-data-link" href="{% url 'anagrafica:formazione_attestati_cartella_file' n.riga_id %}" target="_blank" rel="noopener">{{ n.riga.nome_file }}</a><br><small class="fmd-muted">{{ n.riga.cartella_relativa }}</small></td>
+              <td>{% firstof n.persona_nome "—" %}<br><small class="fmd-muted">{{ n.motivo_persona }}</small></td>
+              <td>{% if n.ruolo %}{{ n.ruolo.nome }}{% else %}—{% endif %}<br><small class="fmd-muted">{{ n.motivo_ruolo }}</small></td>
+              <td>{% if n.data_nomina %}{{ n.data_nomina|date:"d/m/Y" }}{% else %}—{% endif %}<br><small class="fmd-muted">{{ n.motivo_data }}</small></td>
+              <td><span class="fmd-badge {% if n.esito == 'PRONTA' %}fmd-b-green{% elif n.esito == 'REGISTRATA' %}fmd-b-cyan{% elif n.esito == 'GIA_PRESENTE' %}fmd-b-gray{% else %}fmd-b-amber{% endif %}">{{ n.get_esito_display }}</span><br><small>{{ n.nota }}</small></td>
+              {% if puo_modificare %}<td>
+                {% if n.esito != 'REGISTRATA' and n.esito != 'GIA_PRESENTE' %}
+                <form method="post" style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;">
+                  {% csrf_token %}<input type="hidden" name="azione" value="conferma_nomina"><input type="hidden" name="nomina" value="{{ n.pk }}">
+                  <select name="persona"><option value="">{% if n.legacy_anagrafica_id %}(questa persona){% else %}— persona —{% endif %}</option>{% for p in persone %}<option value="{{ p.id }}">{{ p.nome }}</option>{% endfor %}</select>
+                  <select name="ruolo"><option value="">{% if n.ruolo %}(questo incarico){% else %}— incarico —{% endif %}</option>{% for r in ruoli_incarico %}<option value="{{ r.pk }}">{{ r.nome }}</option>{% endfor %}</select>
+                  <input type="date" name="data" value="{% if n.data_nomina %}{{ n.data_nomina|date:'Y-m-d' }}{% endif %}">
+                  <button class="fmd-btn" type="submit">Conferma</button>
+                </form>
+                {% endif %}
+              </td>{% endif %}
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if puo_modificare %}
+      <div class="hub-azioni-sotto">
+        {% if nomine_riep.pronte %}<form method="post" style="display:inline">{% csrf_token %}<button class="fmd-btn fmd-btn-primary" name="azione" value="registra_nomine" type="submit" data-hub-confirm="Registrare {{ nomine_riep.pronte }} incarichi dalle nomine pronte? Si annullano con «Annulla le nomine registrate».">Registra {{ nomine_riep.pronte }} nomine pronte</button></form>{% endif %}
+        {% if nomine_riep.registrate %}<form method="post" style="display:inline">{% csrf_token %}<button class="fmd-btn" name="azione" value="annulla_nomine" type="submit" data-hub-confirm="Togliere i {{ nomine_riep.registrate }} incarichi registrati da questa lettura?">Annulla le nomine registrate ({{ nomine_riep.registrate }})</button></form>{% endif %}
+      </div>
+      {% endif %}
+      {% endif %}
+    </div>
+    {% endif %}
+
     {# ── Regole sospette: corso che non torna con la sottocartella (n.55/62) ── #}
     {% if regole_sospette %}
     <div class="fmd-panel ac-panel" id="regole-sospette" style="border-left:3px solid var(--warning);">

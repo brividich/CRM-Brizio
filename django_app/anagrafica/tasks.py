@@ -470,3 +470,21 @@ def run_organigramma_foto() -> dict:
         return {"ok": False, "motivo": str(exc)[:200]}
     return {"ok": True, "salvata": foto is not None, "giorno": str(foto.giorno) if foto else ""}
 
+
+def run_attestati_cartella_nomine(lotto_id: int) -> dict:
+    """Legge i file «Nomina» del lotto a blocchi (n.55/62): propone persona, incarico e data. Non registra niente."""
+    from anagrafica.models import AttestatiCartellaLotto as L
+    from anagrafica.services import nomine_cartella
+
+    lotto = L.objects.filter(pk=lotto_id).first()
+    if lotto is None:
+        return {"ok": False, "motivo": "lotto assente"}
+    try:
+        if nomine_cartella.leggi_blocco(lotto):
+            _accoda_attestati_cartella("run_attestati_cartella_nomine", lotto_id)
+            return {"ok": True, "continua": True}
+        return {"ok": True}
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("Cartella attestati: lettura delle nomine del lotto %s fallita", lotto_id)
+        return {"ok": False, "motivo": str(exc)[:200]}
+
