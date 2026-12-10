@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+## 1.33.0 - 2026-12-10
+
+### Release: versione 1.33.0
+- Bump di versione 1.32.0 → 1.33.0 con `tools/bump_version.py`. Il tag `prod-v1.33.0` va messo al deploy.
+
 ### Integrità dati: «Date da correggere» con prova a secco e foto prima
 
 - La sezione «Completamenti con data futura» diventa «Date da correggere»: oltre ai futuri elenca i completamenti con la data uguale alla fine di un'edizione lunga (es. 31/12 della formazione NC annuale), con «Perché» e la data reale proposta (ultima presenza) o il motivo per cui non si tocca (attestato già emesso, edizione approvata, nessuna presenza, edizione da fare). Nuovi `record_date_da_correggere`, `proposta_data_reale`, `porta_alle_date_reali` (`django_app/anagrafica/services/formazione_integrita.py`): «Prova a secco» ed esecuzione con lo stesso codice; prima di scrivere una foto `DATE_REALI_COMPLETAMENTI` (`TrainingSnapshot`), ripristinabile da «Foto dei dati» (`services/formazione_foto.py` e `views_formazione_foto.py` accettano più tipi di foto). Vista `views_formazione_integrita.py`, template `formazione_integrita.html`.
