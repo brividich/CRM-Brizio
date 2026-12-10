@@ -49,6 +49,39 @@ class DiagnosticaTests(TestCase):
         self.assertEqual(modelli.get("SecuritySourceFile"), "metadata_only")
         self.assertEqual(modelli.get("AutomationRule"), "full")
 
+    def test_mensile_un_conteggio_per_mese_uguale_al_raggruppamento(self):
+        """Stessi numeri del vecchio GROUP BY sul mese, senza calcolare il mese riga per riga."""
+        from datetime import datetime, timedelta
+
+        from django.db import connection
+        from django.db.models import Count
+        from django.db.models.functions import TruncMonth
+        from django.test.utils import CaptureQueriesContext
+        from django.utils import timezone
+
+        tz = timezone.get_current_timezone()
+        adesso = timezone.now()
+        # Righe a cavallo della mezzanotte locale di fine mese e nei due mesi prima.
+        primo = timezone.localtime(adesso).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        momenti = [primo - timedelta(minutes=5), primo + timedelta(minutes=5), primo - timedelta(days=20),
+                   primo - timedelta(days=40), primo - timedelta(days=41)]
+        for k, quando in enumerate(momenti):
+            riga = AuditLog.objects.create(azione="auto_insert", modulo="core", dettaglio={"model": "Sintetico", "pk": str(k)})
+            AuditLog.objects.filter(pk=riga.pk).update(created_at=quando)
+        dal = (adesso - timedelta(days=31 * 3)).replace(day=1)
+        attese = [(r["mese"].strftime("%Y-%m"), r["n"]) for r in (
+            AuditLog.objects.filter(created_at__gte=dal).annotate(mese=TruncMonth("created_at", tzinfo=tz)).values("mese")
+            .annotate(n=Count("id")).order_by("mese"))]
+        with CaptureQueriesContext(connection) as letture:
+            ottenute = dd._audit_righe_per_mese(dal, adesso)
+        self.assertEqual(ottenute, attese)
+        self.assertGreaterEqual(len(ottenute), 3)
+        self.assertEqual(sum(n for _mese, n in ottenute), AuditLog.objects.filter(created_at__gte=dal).count())
+        for q in letture.captured_queries:
+            self.assertNotIn("GROUP BY", q["sql"].upper())
+        self.assertEqual(dd.audit_growth(days=7, months=3, top=0)["monthly"][-1]["mese"], timezone.localtime(adesso).strftime("%Y-%m"))
+        self.assertIsInstance(datetime.strptime(ottenute[0][0], "%Y-%m"), datetime)
+
     def test_doctor_testo_e_json(self):
         out = io.StringIO()
         call_command("hub_backup_doctor", "--offline", "--no-exit-code", stdout=out)

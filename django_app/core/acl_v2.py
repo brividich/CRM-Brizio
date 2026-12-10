@@ -460,12 +460,14 @@ def _bindings_attivi() -> list:
 
     In produzione la lista intera (~1.500 righe con il permesso) si rileggeva a ogni pagina GET:
     16.669 volte in 7 giorni, 144 ms di media (misura del 10/12/2026). Ora si legge solo l'impronta;
-    la lista si rilegge se cambia (binding o permessi aggiunti, tolti, salvati) e comunque dopo
-    ``ACL_BINDINGS_CACHE_SECONDS`` (copre gli ``update()`` in blocco che non toccano ``updated_at``).
+    la lista si rilegge se cambia (binding o permessi aggiunti, tolti, salvati, attivati, spenti o con
+    priorità diversa) e comunque dopo ``ACL_BINDINGS_CACHE_SECONDS`` (600: copre solo le modifiche che
+    l'impronta non vede, cioè SQL a mano che non tocca ``updated_at``). Con 60 secondi e 6 processi web
+    la lista risultava quasi sempre scaduta: meno di una pagina al minuto per processo.
     """
     import time
 
-    ttl = int(getattr(settings, "ACL_BINDINGS_CACHE_SECONDS", 60) or 0)
+    ttl = int(getattr(settings, "ACL_BINDINGS_CACHE_SECONDS", 600) or 0)
 
     def leggi():
         return list(RoutePermissionBinding.objects.filter(is_active=True).select_related("permission"))
