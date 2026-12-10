@@ -75,6 +75,8 @@ class HrtoolsConfrontoTests(TestCase):
         conf = self._analizza()
         self.assertEqual(conf.data_estrazione, ESTRAZIONE)
         self.assertEqual(conf.conteggi["esiti"]["ok"], 1)
+        self.assertTrue(conf.conteggi["presenti"])
+        self.assertTrue(all("|" in x for x in conf.conteggi["presenti"]))
         g = dict(conf.righe.values_list("id_export", "gruppo"))
         self.assertEqual(g, {"2": R.AUTO_EDIZIONE, "3": R.AUTO_FINE, "4": R.DA_SISTEMARE, "5": R.DA_SISTEMARE,
                              "6": R.DA_SISTEMARE})
