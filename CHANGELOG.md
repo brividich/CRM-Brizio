@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anagrafica › elenco unico dei titoli di studio (n.60)
+- `anagrafica/models.py`: `TitoloStudio` (livello + indirizzo, unico, sinonimi, attivo), `TitoliStudioFoto` (foto ripristinabile), `DipendenteAnagraficaCivile.titolo_studio_voce` (un titolo per persona; `save` allinea livello e indirizzo alla voce o collega la voce uguale); migrazioni `0292_titoli_studio_elenco.py`, `0293_titoli_studio_voci.py` (voci iniziali dal catalogo delle regole, permesso della pagina).
+- `anagrafica/services/titoli_studio_catalogo.py` (nuovo): abbinamento solo esatto, prova a secco (`analizza`: certi / da sistemare con proposta / già collegati / senza titolo), `esegui_certi`, `assegna`, `ripristina`, `unisci`, `voci_raggruppate`.
+- `anagrafica/views_titoli_studio.py`, `pages/titoli_studio.html` (nuovi, regole grafiche comuni), `urls.py` (`impostazioni/titoli-studio/`), `pages/impostazioni.html` (voce «Titoli di studio»), `core/permessi/impostazioni.py` (rotta fra le impostazioni dell'anagrafica).
+- `anagrafica/forms.py` (scelta dall'elenco al posto di livello + testo libero), `views/configurazione.py`, `pages/dipendente_create.html`; audit `core/audit_policy.py`, `core/audit_policy_classe_a.py`.
+- Test `anagrafica/tests_titoli_studio_elenco.py`; Centro guide `core/guide_moduli/contenuti/anagrafica.py` (sezione `titoli-studio`), `docs/moduli/anagrafica.md`, `hub_tools/schema_db.py`.
+
 ### Anagrafica › «Qualifiche e abilitazioni» e motivo delle qualifiche «non richieste oggi» (n.53)
 - `anagrafica/services/qualifiche_quadro.py` (nuovo): `regole_per_tipo` (regole «Serve a»: ruolo, Mansionario, MOD.128, mansione di rischio), `motivo_non_richiesta` (persona cessata / nessuna regola «Serve a» / ruolo lasciato, con il ruolo chiuso e la data o il processo non più attivo), `quadro` per persona (qualifiche possedute, processi MOD.128, requisiti di oggi).
 - `anagrafica/views/qualifiche.py` (`qualifiche_quadro`, `_quadro_righe`, `_aggiungi_motivi_non_richiesta`, `_testo_motivo`), `urls.py` (`qualifiche/quadro/`), `views/__init__.py`, `pages/qualifiche_quadro.html` (nuova, regole grafiche comuni), `exports_qualifiche.py` (export `qualifiche_quadro`; colonna «Perché non richiesta» nello scadenzario), migrazione `anagrafica/0291_qualifiche_quadro_menu.py` (permesso dalla rotta sorella «Per reparto» e voce di menu «Qualifiche e abilitazioni»).

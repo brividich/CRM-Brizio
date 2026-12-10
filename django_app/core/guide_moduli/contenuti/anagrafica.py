@@ -96,14 +96,15 @@ GUIDA = {
                       "Taglie. «Salva» registra tutte le schede insieme; «Annulla», ✕ o Esc chiudono senza salvare. "
                       "Nome e cognome si salvano in maiuscolo e passano sull'account portale, lo username anche. Ogni "
                       "correzione resta nel registro attività."),
-                ("p", "Titolo di studio: nell'Anagrafica civile («✏ Modifica») si sceglie il livello — Licenza media, "
-                      "Qualifica professionale (3 anni), Diploma di scuola superiore (5 anni), Laurea (tipo da precisare), "
-                      "Laurea triennale, Laurea magistrale / specialistica, Laurea magistrale a ciclo unico — e si scrive "
-                      "l'«Indirizzo di studio» (es. Perito meccanico, Liceo scientifico, Ingegneria meccanica; il campo "
-                      "propone i nomi del catalogo). Il titolo compare anche in «In sintesi» del Riepilogo, nella stampa "
-                      "della scheda, nell'elenco (colonne «Titolo di studio» e «Indirizzo di studio») e nel report "
-                      "«Titoli di studio del personale». «Laurea (tipo da precisare)» = il file d'origine non diceva se "
-                      "triennale o magistrale: va corretto a mano."),
+                ("p", "Titolo di studio: nell'Anagrafica civile («✏ Modifica») si sceglie dall'elenco unico dei titoli "
+                      "(campo «Titolo di studio», raggruppato per livello: Licenza media, Qualifica professionale (3 anni), "
+                      "Diploma di scuola superiore (5 anni), Laurea (tipo da precisare), Laurea triennale, Laurea "
+                      "magistrale / specialistica, Laurea magistrale a ciclo unico). Niente più testo libero: livello e "
+                      "indirizzo seguono la voce scelta, un titolo per persona (il più alto). Se la scheda aveva un testo "
+                      "che non è in elenco, il campo dice «oggi scritto: …, scegli la voce». Il titolo compare anche in "
+                      "«In sintesi» del Riepilogo, nella stampa della scheda, nell'elenco (colonne «Titolo di studio» e "
+                      "«Indirizzo di studio») e nel report «Titoli di studio del personale». L'elenco si gestisce da "
+                      "Impostazioni › «Titoli di studio»."),
                 ("p", "Reparto, area, mansione di rischio e ruolo si cambiano da «Spostamenti organizzativi»; un capo "
                       "diverso da quello dell'organigramma si indica da «Coerenza capi». La data di cessazione non si "
                       "scrive a mano: la registra «Avvia uscita dipendente…». Contratto e livello si cambiano dallo "
@@ -1018,6 +1019,30 @@ GUIDA = {
         },
     ],
     "admin": [
+        {
+            "id": "titoli-studio",
+            "titolo": "Titoli di studio: elenco unico e abbinamento dei testi di prima (amministrazione)",
+            "blocchi": [
+                ("p", "Impostazioni dell'anagrafica › «Titoli di studio» (solo amministratori). Aprire la pagina non "
+                      "cambia niente: è la prova a secco."),
+                ("ul", [
+                    "Riquadri: «Da collegare, certi» (livello e indirizzo uguali a una voce dell'elenco, a parte "
+                    "maiuscole, accenti, punteggiatura o un sinonimo della voce), «Da sistemare a mano», «Già "
+                    "dall'elenco», «Senza titolo», «Voci in elenco». «Excel della prova» scarica i tre fogli.",
+                    "«Collega i N certi»: collega solo i certi, dopo aver salvato una foto. «Foto» › «Ripristina» "
+                    "rimette voce, livello e indirizzo com'erano.",
+                    "«Da sistemare a mano»: una riga per persona con il testo di oggi, il perché (manca il livello, "
+                    "indirizzo scritto in un altro modo, indirizzo non in elenco) e un menu con la «Proposta» e tutte "
+                    "le voci. La proposta non si applica da sola: «Salva le scelte» salva solo le righe con una voce "
+                    "scelta (anche qui con la foto).",
+                    "Elenco: «+ Aggiungi voce» (livello + indirizzo; un doppione non si crea), «Modifica» (indirizzo, "
+                    "sinonimi, attiva/disattivata: chi ha la voce prende il nuovo nome), «Unisci a…» (le persone "
+                    "passano alla voce che resta, il doppione si disattiva e diventa un sinonimo).",
+                    "Un salvataggio della scheda o un import con livello e indirizzo uguali a una voce la collega da "
+                    "solo; tutto il resto resta in «Da sistemare a mano».",
+                ]),
+            ],
+        },
         {
             "id": "formazione-del-giorno",
             "titolo": "Formazione del giorno: chi ha fatto un corso ieri (amministrazione)",
