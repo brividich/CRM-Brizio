@@ -14,12 +14,20 @@ dispositivo con quello che le fonti dicono oggi:
   → «In uso». Esclusi gli asset «fuori rete per scelta»;
 - **PC da registrare**: dispositivo attivo in Intune, o con l'agente WatchGuard, senza asset (né per collegamento,
   né per nome, né per seriale) → «Crea asset» già compilato;
-- **SNMP**: seriale, produttore e modello letti da stampanti e apparati collegati all'asset.
+- **SNMP**: seriale, produttore e modello letti da stampanti e apparati collegati all'asset;
+- **dati tecnici** (:func:`_tecnici`): sistema operativo (solo la versione principale di Windows: 10, 11, Server),
+  RAM e disco (oltre ``TOLLERANZA_RAM`` / ``TOLLERANZA_DISCO``: GiB contro GB) da Intune, o WatchGuard per il
+  sistema; IP da WatchGuard solo nelle sottoreti dei punti rete già registrati (niente IP di casa) e visto negli
+  ultimi ``GIORNI_ATTIVO`` giorni; MAC Ethernet da Intune sull'unico punto rete dell'asset.
 
 Casi certi, applicati da soli (riga nello storico dell'asset, fonte «Integrazione»): un valore che va in un campo
 vuoto (assegnatario della persona di Intune, dato SNMP). Il nome con lo stesso seriale lo cambia già
 ``identita_pc`` (rinomina dall'hardware). Tutto il resto resta «Da decidere» finché qualcuno non conferma o scarta.
 Una proposta scartata non torna per lo stesso valore; una che le fonti non confermano più diventa «Non più valida».
+
+Regole imparate (``RegolaFonte``): «Applica sempre» un campo da una fonte (le nuove si applicano da sole, quelle
+aperte subito; suggerita dopo ``CONFERME_PER_SUGGERIRE`` conferme senza scarti) e «Non chiedere più» un campo di un
+asset («Scarta e non chiedere più»).
 """
 from __future__ import annotations
 
@@ -36,6 +44,10 @@ logger = logging.getLogger(__name__)
 GIORNI_SPENTO = 60
 GIORNI_ATTIVO = 3
 GIORNI_APPLICATE = 7  # le applicate da sole restano in vista nella scheda dell'asset
+TOLLERANZA_RAM = 0.10  # Intune conta la RAM in GiB: 7,8 GB è un banco da 8
+TOLLERANZA_DISCO = 0.15  # un disco da 512 GB Intune lo vede da 476
+CONFERME_PER_SUGGERIRE = 5
+GIORNI_SUGGERIMENTO = 90
 
 
 def _testo(v) -> str:
@@ -87,9 +99,106 @@ def _proposta(asset, campo, attuale, proposto, fonte, prova, *, dati=None, certa
             "chiave": chiave or _chiave(asset.pk if asset else "", campo, _testo(attuale), _testo(proposto))}
 
 
+def windows(testo) -> str:
+    """Versione principale di Windows scritta in un testo («Windows 11 Pro 23H2» → «windows 11»), o ""."""
+    m = re.search(r"windows\s*(server\s*\d{4}|1[01])\b", _testo(testo))
+    return re.sub(r"\s+", " ", m.group(0)) if m else ""
+
+
+def _windows_intune(d) -> tuple[str, str]:
+    """(versione principale, etichetta da proporre) dal sistema e dalla build di Intune; ("", "") se non è Windows."""
+    from .intune import RAMI_WINDOWS, build_windows
+
+    b = build_windows(d.versione_sistema) if _testo(d.sistema) == "windows" else None
+    if not b:
+        return "", ""
+    principale = "windows 11" if b[0] >= 22000 else "windows 10"
+    return principale, RAMI_WINDOWS.get(b[0], principale.title())
+
+
+def gb(testo) -> float | None:
+    """Gigabyte scritti in un testo libero («16GB DDR4», «2x8 GB», «1 TB», «7,8 GB»); un numero senza unità = GB."""
+    t = _testo(testo).replace(",", ".")
+    m = re.search(r"(\d+)\s*x\s*(\d+(?:\.\d+)?)\s*(tb|gb|mb|t|g)?\b", t)
+    if m:
+        n, unita = int(m.group(1)) * float(m.group(2)), m.group(3) or "gb"
+    else:
+        trovati = re.findall(r"(\d+(?:\.\d+)?)\s*(tb|gb|mb|t|g)\b", t)
+        if trovati:
+            n, unita = float(trovati[0][0]), trovati[0][1]
+        else:
+            numeri = re.findall(r"\d+(?:\.\d+)?", t)
+            if len(numeri) != 1:
+                return None
+            n, unita = float(numeri[0]), "gb"
+    return n * {"tb": 1024, "t": 1024, "mb": 1 / 1024}.get(unita, 1)
+
+
+def _lontani(a: float | None, b: float | None, tolleranza: float) -> bool:
+    return bool(a and b) and abs(a - b) / max(a, b) > tolleranza
+
+
+def _sottorete(ip: str) -> str:
+    parti = str(ip or "").strip().split(".")
+    return ".".join(parti[:3]) if len(parti) == 4 and all(p.isdigit() for p in parti) else ""
+
+
+def _tecnici(a, d, wg, dettagli, endpoint, sottoreti, ora) -> list[dict]:
+    """Sistema operativo, RAM, disco, IP e MAC: la stessa regola degli altri campi (vuoto = da solo)."""
+    from assets.models import PropostaFonte as P
+
+    from .mac import normalizza_mac
+
+    out = []
+    os_attuale = (dettagli.os if dettagli else "") or ""
+    if d is not None:
+        principale, etichetta = _windows_intune(d)
+        if principale and windows(os_attuale) and windows(os_attuale) != principale:
+            out.append(_proposta(a, P.CAMPO_OS, os_attuale, etichetta, "Intune",
+                                 f"Intune vede «{d.nome}» con Windows build {d.versione_sistema}"))
+        for campo, valore, tolleranza in ((P.CAMPO_RAM, d.ram_label, TOLLERANZA_RAM),
+                                          (P.CAMPO_DISCO, d.disco_label, TOLLERANZA_DISCO)):
+            cur = (getattr(dettagli, campo) if dettagli else "") or ""
+            if valore and _lontani(gb(cur), gb(valore), tolleranza):
+                out.append(_proposta(a, campo, cur, valore, "Intune", f"Intune legge {valore} su «{d.nome}»"))
+    elif wg:
+        w = wg[0]
+        if windows(w.sistema) and windows(os_attuale) and windows(os_attuale) != windows(w.sistema):
+            out.append(_proposta(a, P.CAMPO_OS, os_attuale, w.sistema[:120], "WatchGuard",
+                                 f"L'agente WatchGuard su «{w.host_display or w.host}» dice «{w.sistema}»"))
+
+    # IP: l'agente WatchGuard, solo nelle sottoreti aziendali e se visto da poco.
+    recenti = [w for w in wg if w.ip and _sottorete(w.ip) in sottoreti
+               and (w.ultima_connessione or w.letto_il) and (w.ultima_connessione or w.letto_il) >= ora - timedelta(days=GIORNI_ATTIVO)]
+    ips = {w.ip.strip() for w in recenti}
+    if len(ips) == 1 and not any((e.ip or "").strip() in ips for e in endpoint):
+        ip, w = next(iter(ips)), recenti[0]
+        prova = f"L'agente WatchGuard vede «{w.host_display or w.host}» su {ip}"
+        con_ip = [e for e in endpoint if (e.ip or "").strip()]
+        senza_ip = [e for e in endpoint if not (e.ip or "").strip()]
+        if len(con_ip) == 1:
+            out.append(_proposta(a, P.CAMPO_IP, con_ip[0].ip, ip, "WatchGuard", prova,
+                                 dati={"valore": ip, "endpoint_id": con_ip[0].pk}))
+        elif not con_ip and len(senza_ip) <= 1:
+            out.append(_proposta(a, P.CAMPO_IP, "", ip, "WatchGuard", prova, certa=True,
+                                 dati={"valore": ip, "endpoint_id": senza_ip[0].pk if senza_ip else None}))
+
+    # MAC: la scheda Ethernet di Intune sull'unico punto rete dell'asset.
+    mac = normalizza_mac(d.mac_ethernet) if d is not None else ""
+    if mac and len(endpoint) == 1:
+        e = endpoint[0]
+        noti = {normalizza_mac(x) for x in (d.mac_ethernet, d.mac_wifi)} | {normalizza_mac(x) for w in wg for x in w.mac.split()}
+        noti.discard("")
+        cur = normalizza_mac(e.mac)
+        if cur not in noti:
+            out.append(_proposta(a, P.CAMPO_MAC, e.mac, mac, "Intune", f"Scheda Ethernet di «{d.nome}» in Intune",
+                                 dati={"valore": mac, "endpoint_id": e.pk}, certa=not cur))
+    return out
+
+
 def calcola(ora=None) -> list[dict]:
     """Le differenze fra fonti e registro di oggi, una per asset e campo (nessuna scrittura)."""
-    from assets.models import Asset, DispositivoIntune, PropostaFonte as P
+    from assets.models import Asset, AssetEndpoint, AssetITDetails, DispositivoIntune, PropostaFonte as P
     from security.models import ComputerAD, PcFuoriRete, SostituzionePc, WatchGuardDispositivo
     from security.services.identita_pc import NOME_HOST, _nomi_in_uso, norm
     from security.services.sostituzione_pc import intune_attivo
@@ -110,6 +219,14 @@ def calcola(ora=None) -> list[dict]:
 
     out: list[dict] = []
     ids = set(intune_tutti) | set(wg_per_asset)
+    dettagli = {x.asset_id: x for x in AssetITDetails.objects.filter(asset_id__in=ids)}
+    endpoint: dict[int, list] = {}
+    sottoreti = set()
+    for e in AssetEndpoint.objects.only("id", "asset_id", "ip", "mac"):
+        if _sottorete(e.ip):
+            sottoreti.add(_sottorete(e.ip))
+        if e.asset_id in ids:
+            endpoint.setdefault(e.asset_id, []).append(e)
     for a in Asset.objects.filter(pk__in=ids).exclude(status=Asset.STATUS_RETIRED):
         d = (attivi.get(a.pk) or [None])[0]
         wg = wg_per_asset.get(a.pk, [])
@@ -148,6 +265,8 @@ def calcola(ora=None) -> list[dict]:
                 out.append(_proposta(a, P.CAMPO_ASSEGNATARIO, a.assignment_to, nome_persona(persona), "Intune",
                                      f"Utente principale in Intune di «{d.nome}»: {upn}", dati={"persona_id": persona.pk},
                                      certa=vuoto))
+
+        out += _tecnici(a, d, wg, dettagli.get(a.pk), endpoint.get(a.pk, []), sottoreti, ora)
 
         # Stato: quando una fonte l'ha visto l'ultima volta.
         if a.pk not in fuori:
@@ -242,22 +361,31 @@ def aggiorna(ora=None) -> dict:
     ora = ora or timezone.now()
     esito = {"nuove": 0, "applicate": 0, "superate": 0}
     viste = set()
+    sempre, mai = regole()
     for c in calcola(ora):
         if c["chiave"] in viste:
             continue
+        if c["asset"] is not None and ((c["asset"].pk, c["campo"], "") in mai or (c["asset"].pk, c["campo"], c["fonte"]) in mai):
+            continue
         viste.add(c["chiave"])
         p = P.objects.filter(chiave=c["chiave"]).first()
-        if p is not None:
+        if p is not None and p.stato == P.SUPERATA:
+            # Le fonti tornano a dirlo (o è stato tolto «Non chiedere più»): di nuovo da decidere.
+            p.stato, p.deciso_il, p.dati, p.rilevata_il, p.vista_il, p.prova = P.APERTA, None, c["dati"], ora, ora, c["prova"]
+            p.save(update_fields=["stato", "deciso_il", "dati", "rilevata_il", "vista_il", "prova"])
+        elif p is not None:
             if p.stato == P.APERTA:
                 p.vista_il, p.valore_attuale, p.prova = ora, c["attuale"], c["prova"]
                 p.save(update_fields=["vista_il", "valore_attuale", "prova"])
             continue
-        p = P.objects.create(asset=c["asset"], campo=c["campo"], valore_attuale=c["attuale"], valore_proposto=c["proposto"],
-                             dati=c["dati"], fonte=c["fonte"], prova=c["prova"], chiave=c["chiave"], rilevata_il=ora, vista_il=ora)
+        if p is None:
+            p = P.objects.create(asset=c["asset"], campo=c["campo"], valore_attuale=c["attuale"], valore_proposto=c["proposto"],
+                                 dati=c["dati"], fonte=c["fonte"], prova=c["prova"], chiave=c["chiave"], rilevata_il=ora, vista_il=ora)
         esito["nuove"] += 1
-        if c["certa"]:
+        per_regola = (c["campo"], c["fonte"]) in sempre
+        if c["certa"] or per_regola:
             try:
-                applica(p, auto=True)
+                applica(p, auto=True, regola=per_regola and not c["certa"])
                 esito["applicate"] += 1
             except ValueError:
                 logger.info("Proposta %s non applicata da sola: lasciata da decidere", p.pk)
@@ -268,15 +396,17 @@ def aggiorna(ora=None) -> dict:
     return esito
 
 
-def applica(p, *, utente=None, auto: bool = False):
-    """Scrive la proposta sull'asset (o crea l'asset), con la riga nello storico. ValueError se non si può più."""
-    from assets.models import Asset, AssetFieldHistory, DispositivoIntune, PropostaFonte as P
+def applica(p, *, utente=None, auto: bool = False, regola: bool = False):
+    """Scrive la proposta sull'asset (o crea l'asset), con la riga nello storico. ValueError se non si può più.
+
+    ``regola``: applicata da sola per una regola «Applica sempre» (resta fra le «Applicate da sole»)."""
+    from assets.models import Asset, AssetEndpoint, AssetFieldHistory, AssetITDetails, DispositivoIntune, PropostaFonte as P
     from core.legacy_models import AnagraficaDipendente
     from security.models import WatchGuardDispositivo
 
     from .storico_asset import traccia
 
-    dettaglio = f"Dalle fonti ({p.fonte})" + (": applicata da sola" if auto else "")
+    dettaglio = f"Dalle fonti ({p.fonte})" + (": regola «Applica sempre»" if regola else ": applicata da sola" if auto else "")
     with transaction.atomic():
         p = P.objects.select_for_update().get(pk=p.pk)
         if p.stato != P.APERTA:
@@ -308,6 +438,28 @@ def applica(p, *, utente=None, auto: bool = False):
                     from security.services.sostituzione_pc import assegna_a_persona
 
                     assegna_a_persona(asset, persona)
+                elif p.campo in P.CAMPI_IT:
+                    det, _ = AssetITDetails.objects.get_or_create(asset=asset)
+                    if _testo(getattr(det, p.campo)) != _testo(p.valore_attuale):
+                        raise ValueError("L'asset è cambiato dopo la proposta: ricarica la pagina.")
+                    setattr(det, p.campo, (p.dati.get("valore") or p.valore_proposto)[:120])
+                    det.save(update_fields=[p.campo])
+                elif p.campo in P.CAMPI_RETE:
+                    valore = p.dati.get("valore") or p.valore_proposto
+                    ep = None
+                    if p.dati.get("endpoint_id"):
+                        ep = AssetEndpoint.objects.filter(pk=p.dati["endpoint_id"], asset=asset).first()
+                        if ep is None:
+                            raise ValueError("Il punto rete non c'è più: ricarica la pagina.")
+                        if _testo(getattr(ep, p.campo)) != _testo(p.valore_attuale):
+                            raise ValueError("Il punto rete è cambiato dopo la proposta: ricarica la pagina.")
+                    elif p.campo == P.CAMPO_MAC or asset.endpoints.exists():
+                        raise ValueError("I punti rete dell'asset sono cambiati dopo la proposta: ricarica la pagina.")
+                    if ep is None:
+                        AssetEndpoint.objects.create(asset=asset, endpoint_name="Rilevato dalle fonti", ip=valore[:80])
+                    else:
+                        setattr(ep, p.campo, valore[:80] if p.campo == P.CAMPO_IP else valore[:17])
+                        ep.save(update_fields=[p.campo])
                 elif p.campo == P.CAMPO_STATO:
                     if asset.get_status_display() != p.valore_attuale:
                         raise ValueError("Lo stato dell'asset è cambiato dopo la proposta.")
@@ -341,3 +493,67 @@ def per_asset(asset) -> dict:
     qs = P.objects.filter(asset=asset)
     return {"aperte": list(qs.filter(stato=P.APERTA)),
             "applicate": list(qs.filter(stato=P.APPLICATA, deciso_il__gte=timezone.now() - timedelta(days=GIORNI_APPLICATE)))}
+
+
+# ── Regole imparate ─────────────────────────────────────────────────────────
+
+def regole() -> tuple[set, set]:
+    """(``{(campo, fonte)}`` da applicare sempre, ``{(asset_id, campo, fonte)}`` da non chiedere più; fonte "" = qualsiasi)."""
+    from assets.models import RegolaFonte as R
+
+    sempre, mai = set(), set()
+    for campo, fonte, asset_id, azione in R.objects.values_list("campo", "fonte", "asset_id", "azione"):
+        if azione == R.SEMPRE and asset_id is None:
+            sempre.add((campo, fonte))
+        elif azione == R.MAI and asset_id:
+            mai.add((asset_id, campo, fonte))
+    return sempre, mai
+
+
+def applica_sempre(campo: str, fonte: str, *, utente=None) -> tuple:
+    """Crea la regola «Applica sempre» e applica subito le proposte aperte che ci ricadono. (regola, applicate, errori)."""
+    from assets.models import PropostaFonte as P, RegolaFonte as R
+
+    if campo in P.SENZA_REGOLA or campo not in dict(P.CAMPI) or not fonte:
+        raise ValueError("Per questo campo la conferma resta a una persona.")
+    regola, _ = R.objects.get_or_create(campo=campo, fonte=fonte, asset=None,
+                                        defaults={"azione": R.SEMPRE, "creata_da": (getattr(utente, "username", "") or "")[:150]})
+    applicate, errori = 0, 0
+    for p in P.objects.filter(stato=P.APERTA, campo=campo, fonte=fonte):
+        try:
+            applica(p, auto=True, regola=True)
+            applicate += 1
+        except ValueError:
+            errori += 1
+    return regola, applicate, errori
+
+
+def non_chiedere_piu(p, *, utente=None):
+    """Scarta la proposta e non propone più quel campo per quell'asset, da nessuna fonte."""
+    from assets.models import PropostaFonte as P, RegolaFonte as R
+
+    if p.asset_id is None:
+        raise ValueError("Vale solo per gli asset già nel registro.")
+    scarta(p, utente=utente)
+    regola, _ = R.objects.get_or_create(campo=p.campo, fonte="", asset_id=p.asset_id,
+                                        defaults={"azione": R.MAI, "creata_da": (getattr(utente, "username", "") or "")[:150]})
+    P.objects.filter(stato=P.APERTA, asset_id=p.asset_id, campo=p.campo).update(
+        stato=P.SCARTATA, deciso_da=(getattr(utente, "username", "") or "")[:150], deciso_il=timezone.now())
+    return regola
+
+
+def suggerimenti() -> list[dict]:
+    """Campo e fonte confermati almeno ``CONFERME_PER_SUGGERIRE`` volte negli ultimi ``GIORNI_SUGGERIMENTO`` giorni,
+    senza scarti e senza regola: candidati a «Applica sempre»."""
+    from django.db.models import Count, Q
+
+    from assets.models import PropostaFonte as P, RegolaFonte as R
+
+    gia = set(R.objects.filter(azione=R.SEMPRE, asset__isnull=True).values_list("campo", "fonte"))
+    righe = (P.objects.filter(deciso_il__gte=timezone.now() - timedelta(days=GIORNI_SUGGERIMENTO),
+                              stato__in=[P.CONFERMATA, P.SCARTATA]).exclude(campo__in=P.SENZA_REGOLA)
+             .values("campo", "fonte").annotate(si=Count("id", filter=Q(stato=P.CONFERMATA)),
+                                                no=Count("id", filter=Q(stato=P.SCARTATA))))
+    etichette = dict(P.CAMPI)
+    return [{"campo": r["campo"], "etichetta": etichette.get(r["campo"], r["campo"]), "fonte": r["fonte"], "conferme": r["si"]}
+            for r in righe if r["si"] >= CONFERME_PER_SUGGERIRE and not r["no"] and (r["campo"], r["fonte"]) not in gia]

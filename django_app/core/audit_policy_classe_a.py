@@ -82,7 +82,7 @@ BUSINESS_FULL_MODELS: frozenset[str] = frozenset({
     "assets.periodicchecklayout", "assets.periodiccheckmeasurefield", "assets.periodiccheckpoint",
     "assets.periodiccheckresult", "assets.periodicchecksession", "assets.periodicchecksystem",
     "assets.periodicchecktype", "assets.periodicverification", "assets.plantlayout", "assets.plantlayoutarea",
-    "assets.plantlayoutmarker", "assets.rackrete", "assets.repartoassetcollegato", "assets.softwarecatalogentry",
+    "assets.plantlayoutmarker", "assets.rackrete", "assets.regolafonte", "assets.repartoassetcollegato", "assets.softwarecatalogentry",
     "assets.softwaredotazioneattesa", "assets.softwarelicense", "assets.softwarelicenserenewal",
     "assets.softwareproduttoreconsentito", "assets.sparepart", "assets.sparepartmovement", "assets.workmachine",
     "assets.workorder", "assets.workorderattachment", "assets.workorderchecklist", "assets.workorderexecutionday",

@@ -6290,10 +6290,21 @@ class PropostaFonte(models.Model):
     CAMPO_MODELLO = "model"
     CAMPO_ASSEGNATARIO = "assignment_to"
     CAMPO_STATO = "status"
+    CAMPO_OS = "os"
+    CAMPO_RAM = "ram"
+    CAMPO_DISCO = "disco"
+    CAMPO_IP = "ip"
+    CAMPO_MAC = "mac"
     CREA = "crea"
     CAMPI = [(CAMPO_NOME, "Nome"), (CAMPO_SERIALE, "Seriale"), (CAMPO_PRODUTTORE, "Produttore"),
              (CAMPO_MODELLO, "Modello"), (CAMPO_ASSEGNATARIO, "Assegnatario"), (CAMPO_STATO, "Stato"),
-             (CREA, "PC da registrare")]
+             (CAMPO_OS, "Sistema operativo"), (CAMPO_RAM, "RAM"), (CAMPO_DISCO, "Disco"), (CAMPO_IP, "IP"),
+             (CAMPO_MAC, "MAC"), (CREA, "PC da registrare")]
+    #: Campi dei dettagli IT (``AssetITDetails``) e del punto rete (``AssetEndpoint``).
+    CAMPI_IT = (CAMPO_OS, CAMPO_RAM, CAMPO_DISCO)
+    CAMPI_RETE = (CAMPO_IP, CAMPO_MAC)
+    #: Mai «applica sempre»: creare un asset e cambiarne lo stato restano decisioni di una persona.
+    SENZA_REGOLA = (CREA, CAMPO_STATO)
 
     APERTA = "aperta"
     APPLICATA = "applicata"
@@ -6324,4 +6335,35 @@ class PropostaFonte(models.Model):
 
     def __str__(self):
         return f"{self.get_campo_display()}: {self.valore_attuale or '—'} → {self.valore_proposto}"
+
+
+class RegolaFonte(models.Model):
+    """Quello che il portale ha imparato dalle scelte su «Dalle fonti» (``services/proposte_fonti.py``).
+
+    - «Applica sempre» (``asset`` vuoto): le proposte di quel campo da quella fonte si applicano da sole, con la riga
+      nello storico dell'asset. La crea l'amministratore degli asset; mai per «PC da registrare» e «Stato».
+    - «Non chiedere più» (``asset`` valorizzato, ``fonte`` vuota = qualsiasi): quel campo di quell'asset non viene più
+      proposto. Nasce da «Scarta e non chiedere più» nella coda o nella scheda dell'asset.
+    """
+
+    SEMPRE = "sempre"
+    MAI = "mai"
+    AZIONI = [(SEMPRE, "Applica sempre"), (MAI, "Non chiedere più")]
+
+    campo = models.CharField(max_length=20, choices=PropostaFonte.CAMPI)
+    fonte = models.CharField(max_length=60, blank=True, default="", help_text="Vuota = qualsiasi fonte.")
+    asset = models.ForeignKey(Asset, on_delete=models.CASCADE, null=True, blank=True, related_name="regole_fonti")
+    azione = models.CharField(max_length=10, choices=AZIONI)
+    creata_da = models.CharField(max_length=150, blank=True, default="")
+    creata_il = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["azione", "campo", "fonte"]
+        verbose_name = "Regola dalle fonti"
+        verbose_name_plural = "Regole dalle fonti"
+        constraints = [models.UniqueConstraint(fields=["campo", "fonte", "asset"], name="uniq_regola_fonte")]
+
+    def __str__(self):
+        dove = f" su {self.asset}" if self.asset_id else ""
+        return f"{self.get_azione_display()}: {self.get_campo_display()} da {self.fonte or 'qualsiasi fonte'}{dove}"
 

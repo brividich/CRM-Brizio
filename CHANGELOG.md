@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Asset › Dalle fonti: dati tecnici e regole imparate dalle scelte
+- **Dati tecnici** (`assets/services/proposte_fonti.py` `_tecnici`, `windows`, `gb`; migrazione assets 0189): sistema operativo (versione principale di Windows da Intune, o dall'agente WatchGuard), RAM (oltre il 10%) e disco (oltre il 15%, GiB contro GB) sui dettagli IT dell'asset; IP dall'agente WatchGuard visto negli ultimi 3 giorni, solo nelle sottoreti dei punti rete già registrati; MAC Ethernet di Intune sull'unico punto rete. Campo vuoto = applicato da solo, il resto da confermare. Stima in produzione al 10/12: 1 sistema, 3 RAM, 7 dischi, 2 IP da cambiare e 2 da scrivere, nessun MAC.
+- **Regole imparate** (modello `RegolaFonte`): «Scarta e non chiedere più» nella coda e «Non chiedere più» nella scheda asset; «Applica sempre» un campo da una fonte (amministratore degli asset, mai per «PC da registrare» e «Stato»), suggerito dopo 5 conferme senza scarti in 90 giorni; riquadro «Regole imparate» con «Togli» (`assets/views_anagrafica.py` `_regola_fonte`, `partials/regola_fonte_riga.html`). Audit `asset_regola_fonte_creata`/`_tolta`.
+- Lo storico per campo traccia anche sistema operativo, RAM e disco (`services/storico_asset.py`). Una proposta «Non più valida» che le fonti tornano a dire si riapre.
+- Guida in-app (`pages/guida.html` #dalle-fonti), Centro guide (`core/guide_moduli/contenuti/assets.py`), `docs/moduli/assets.md`, `hub_tools/schema_db.py`, `core/audit_policy_classe_a.py`, test `assets/tests_proposte_fonti.py`.
+
 ### Assistente AI: istruzioni comuni riviste e misura delle risposte su dati, documenti e domande senza dati
 
 - Misura sul modello vero (`qwen2.5:14b-instruct`, 10/12/2026, 44 casi sintetici): risposte corrette da 29 a 39. Guide 15 → 18 su 20, dati dei moduli 7 → 7 su 10 (8 su 10 nel giro successivo), documenti SGI 5 → 8 su 8, domande senza dati 2 → 6 su 6; risposte con frasi di circostanza da 9 a 0 sui 24 casi nuovi. Una esecuzione per colonna.

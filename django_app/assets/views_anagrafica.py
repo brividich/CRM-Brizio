@@ -63,6 +63,8 @@ def dalle_fonti(request: HttpRequest) -> HttpResponse:
 
     visibili = set(_visibili(request).values_list("id", flat=True))
     puo_creare = _is_assets_admin(request)
+    if request.method == "POST" and request.POST.get("azione") in ("regola_sempre", "togli_regola"):
+        return _regola_fonte(request, visibili, puo_creare)
     if request.method == "POST":
         azione = request.POST.get("azione")
         ids = [int(x) for x in request.POST.getlist("id") if str(x).isdigit()][:500]
@@ -76,6 +78,8 @@ def dalle_fonti(request: HttpRequest) -> HttpResponse:
                     p = proposte_fonti.applica(p, utente=request.user)
                 elif azione == "scarta":
                     proposte_fonti.scarta(p, utente=request.user)
+                elif azione == "mai" and p.asset_id:
+                    proposte_fonti.non_chiedere_piu(p, utente=request.user)
                 else:
                     continue
             except ValueError as exc:
@@ -84,9 +88,10 @@ def dalle_fonti(request: HttpRequest) -> HttpResponse:
             fatte += 1
             log_action(request, f"asset_proposta_fonte_{'confermata' if azione == 'conferma' else 'scartata'}", "assets",
                        {"asset": getattr(p.asset, "asset_tag", ""), "campo": p.campo, "prima": p.valore_attuale,
-                        "dopo": p.valore_proposto, "fonte": p.fonte})
+                        "dopo": p.valore_proposto, "fonte": p.fonte, "non_chiedere_piu": azione == "mai"})
         if fatte:
-            messages.success(request, f"{_plurale(fatte, 'proposta', 'proposte')} {'confermat' if azione == 'conferma' else 'scartat'}{'a' if fatte == 1 else 'e'}.")
+            messages.success(request, f"{_plurale(fatte, 'proposta', 'proposte')} {'confermat' if azione == 'conferma' else 'scartat'}{'a' if fatte == 1 else 'e'}"
+                                      + (": quel campo di quegli asset non verrà più proposto." if azione == "mai" else "."))
         for e in errori[:10]:
             messages.warning(request, e)
         return redirect(_torna_sicuro(request, reverse("assets:dalle_fonti")))
@@ -103,12 +108,55 @@ def dalle_fonti(request: HttpRequest) -> HttpResponse:
     conteggi = {c: sum(1 for p in tutte if p.campo == c) for c, _l in P.CAMPI}
     fonti = sorted({p.fonte for p in tutte})
     righe = [p for p in tutte if (not campo or p.campo == campo) and (not fonte or p.fonte == fonte)]
+    from .models import RegolaFonte as R
+
+    regole = list(R.objects.select_related("asset").order_by("azione", "campo", "fonte"))
     return render(request, "assets/pages/dalle_fonti.html", {
         **_shell(request, "Dalle fonti", "#dalle-fonti"),
         "righe": righe[:PER_PAGINA], "oltre": max(0, len(righe) - PER_PAGINA), "totale": len(tutte),
         "campi": [(c, label, conteggi[c]) for c, label in P.CAMPI], "campo": campo, "fonti": fonti, "fonte": fonte,
         "vista": vista, "puo_creare": puo_creare,
+        "regole_sempre": [r for r in regole if r.azione == R.SEMPRE],
+        "regole_mai": [r for r in regole if r.azione == R.MAI and r.asset_id in visibili],
+        "suggerimenti": proposte_fonti.suggerimenti() if puo_creare else [],
+        "campi_regola": [(c, label) for c, label in P.CAMPI if c not in P.SENZA_REGOLA],
+        "fonti_regola": ["Intune", "WatchGuard", "SNMP"],
     })
+
+
+def _regola_fonte(request: HttpRequest, visibili: set, puo_creare: bool) -> HttpResponse:
+    """«Applica sempre» un campo da una fonte (amministratore degli asset) o togli una regola imparata."""
+    from .models import PropostaFonte as P, RegolaFonte as R
+    from .services import proposte_fonti
+
+    torna = redirect(reverse("assets:dalle_fonti") + "#regole")
+    if request.POST.get("azione") == "regola_sempre":
+        if not puo_creare:
+            messages.error(request, "«Applica sempre» lo decide l'amministratore degli asset.")
+            return torna
+        campo, fonte = request.POST.get("campo", ""), request.POST.get("fonte", "")
+        try:
+            regola, applicate, errori = proposte_fonti.applica_sempre(campo, fonte, utente=request.user)
+        except ValueError as exc:
+            messages.error(request, str(exc))
+            return torna
+        log_action(request, "asset_regola_fonte_creata", "assets", {"campo": campo, "fonte": fonte, "applicate": applicate})
+        messages.success(request, f"«{regola.get_campo_display()}» da {fonte}: d'ora in poi si applica da sola"
+                                  + (f"; {_plurale(applicate, 'proposta aperta applicata', 'proposte aperte applicate')}" if applicate else "")
+                                  + (f"; {errori} rimaste da decidere perché l'asset è cambiato" if errori else "") + ".")
+        return torna
+    regola = R.objects.filter(pk=request.POST.get("regola") or 0).first()
+    if regola is None:
+        messages.error(request, "Regola non trovata.")
+    elif (regola.azione == R.SEMPRE and not puo_creare) or (regola.azione == R.MAI and regola.asset_id not in visibili):
+        messages.error(request, "Non hai il permesso di togliere questa regola.")
+    else:
+        log_action(request, "asset_regola_fonte_tolta", "assets", {"regola": str(regola)})
+        messages.success(request, f"Regola tolta: {regola}.")
+        regola.delete()
+        if regola.azione == R.MAI:
+            P.objects.filter(asset_id=regola.asset_id, campo=regola.campo, stato=P.SCARTATA).update(stato=P.SUPERATA)
+    return torna
 
 
 # ── Da sistemare ─────────────────────────────────────────────────────────────
