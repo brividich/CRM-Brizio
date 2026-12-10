@@ -42,7 +42,7 @@ MENU = [
                                           "cve_correzioni", "accettazioni_rischio", "watchguard_task"), False),
         ("Backup", "backup", ("backup", "backup_device", "backup_log", "backup_ripristini"), False),
         ("Software", "software_soc", ("software_soc",), False),
-        ("Rete e VPN", "rete_adesso", ("rete_adesso", "rete_indirizzi", "rete_macchine", "rete_vlan", "rete_spostamenti",
+        ("Rete e VPN", "rete_adesso", ("rete_adesso", "rete_avvisi", "rete_indirizzi", "rete_macchine", "rete_vlan", "rete_spostamenti",
                                               "vpn_history"), False),
     ]),
     ("Persone e accessi", "persone_utenti", [
@@ -111,6 +111,7 @@ GRUPPI = {
     ],
     "Rete e VPN": [
         ("In rete adesso", "rete_adesso", ("rete_adesso",)),
+        ("Avvisi", "rete_avvisi", ("rete_avvisi",)),
         ("Indirizzi IP", "rete_indirizzi", ("rete_indirizzi",)),
         ("Macchine e IoT", "rete_macchine", ("rete_macchine",)),
         ("VLAN", "rete_vlan", ("rete_vlan",)),

@@ -337,14 +337,9 @@ def controlla_ups(s: SorveglianzaAsset) -> dict | None:
     return {"ok": True, "testo": f"{nome}: {'da rete' if sorgente == 3 else f'uscita {sorgente}'}"}
 
 
-def scarica_fotogramma(url: str, utente: str = "", password: str = "") -> tuple[str, int]:
-    """(impronta SHA-256, luminosità media 0-255) del fotogramma JPEG. Solleva un'eccezione se non scaricato.
-    L'immagine resta in memoria il tempo del calcolo: non si salva."""
-    import hashlib
-    import io
+def jpeg_fotogramma(url: str, utente: str = "", password: str = "") -> bytes:
+    """I byte del fotogramma JPEG della telecamera, scaricati adesso. Solleva un'eccezione se non arriva."""
     import urllib.request
-
-    from PIL import Image
 
     handlers = []
     if utente:
@@ -356,6 +351,18 @@ def scarica_fotogramma(url: str, utente: str = "", password: str = "") -> tuple[
         dati = r.read(IMMAGINE_MAX_BYTE + 1)
     if len(dati) > IMMAGINE_MAX_BYTE:
         raise ValueError("fotogramma troppo grande")
+    return dati
+
+
+def scarica_fotogramma(url: str, utente: str = "", password: str = "") -> tuple[str, int]:
+    """(impronta SHA-256, luminosità media 0-255) del fotogramma JPEG. Solleva un'eccezione se non scaricato.
+    L'immagine resta in memoria il tempo del calcolo: non si salva."""
+    import hashlib
+    import io
+
+    from PIL import Image
+
+    dati = jpeg_fotogramma(url, utente, password)
     img = Image.open(io.BytesIO(dati)).convert("L")
     img.thumbnail((64, 64))
     pixel = list(img.getdata())
@@ -798,6 +805,29 @@ def manda_teams(oggetto: str, corpo: str, cfg, *, a=None) -> int:
     return inviati
 
 
+def testo_telegram(stato: str, sorvegliati: list, *, prova: bool = False, comune: str = "") -> str:
+    """Messaggio breve per Telegram: codici asset, tipo e stato. Mai IP, nomi degli asset o di persone (il testo
+    esce dall'azienda); il dettaglio è nel portale."""
+    righe = [f"{'[PROVA] ' if prova else ''}Asset critic{'o' if len(sorvegliati) == 1 else 'i'} {ETICHETTE_STATO.get(stato, stato)}"
+             + (f" ({len(sorvegliati)}, {comune})" if comune and len(sorvegliati) > 1 else "")]
+    for s in sorvegliati[:20]:
+        tipo = s.asset.get_asset_type_display() if hasattr(s.asset, "get_asset_type_display") else ""
+        righe.append(f"- {s.asset.asset_tag or f'asset {s.asset_id}'}{f' ({tipo})' if tipo else ''}")
+    righe.append(f"Ora: {timezone.localtime(timezone.now()):%d/%m %H:%M}. Dettagli nel portale: Contatori IT › Asset critici.")
+    if prova:
+        righe.append("Prova dell'allarme: nessun asset è caduto.")
+    return "\n".join(righe)
+
+
+def manda_telegram(testo: str, cfg) -> bool:
+    """Canale in più, spento di default (Impostazioni «Avvisi anche su Telegram»). Solo invio."""
+    if not getattr(cfg, "telegram_attivo", False):
+        return False
+    from core.telegram import invia
+
+    return invia(testo)[0]
+
+
 def _avvisa(s: SorveglianzaAsset, nuovo: str, testo: str, esiti: dict, cfg, *, prova: bool = False,
             pulsante: tuple[str, str] | None = None) -> int:
     """Avviso di un solo asset. Ritorna quanti destinatari email."""
@@ -809,6 +839,7 @@ def _avvisa(s: SorveglianzaAsset, nuovo: str, testo: str, esiti: dict, cfg, *, p
         f"Dettaglio, «Me ne occupo» e storico: Contatori IT › Asset critici ({reverse('contatori:sorveglianza')}).",
         *(["", "Questa è una prova dell'allarme: nessun asset è caduto. Conferma di averla ricevuta con il pulsante."] if prova else []),
     ])
+    manda_telegram(testo_telegram(nuovo, [s], prova=prova), cfg)
     return _manda(oggetto, corpo, cfg, teams=True, pulsante=pulsante, tono="info" if prova else TONO_STATO.get(nuovo, ""))
 
 
@@ -850,6 +881,7 @@ def spedisci(coda: list, cfg) -> None:
             s = a["s"]
             righe.append(f"- {_descrizione(s)} · porta {s.porta_switch or '—'} · {a['testo']}")
         righe += ["", f"Dettaglio, «Me ne occupo» e storico: Contatori IT › Asset critici ({reverse('contatori:sorveglianza')})."]
+        manda_telegram(testo_telegram(nuovo, [a["s"] for a in avvisi], comune="causa comune" if comune else "stesso switch"), cfg)
         n = _manda(oggetto, "\n".join(righe), cfg, teams=True, tono=TONO_STATO.get(nuovo, ""))
         for a in avvisi:
             a["evento"].avvisati = n
@@ -1386,6 +1418,45 @@ def usa_suggerimento(s: SorveglianzaAsset, utente: str) -> dict | None:
                                       testo=f"switch {sug['switch'].nome}, porta {sug['porta']} (da {sug['fonte']})"
                                             + (f"; {scritto}" if scritto else ""))
     return sug
+
+
+UTENTE_AUTOMATICO = "portale (automatico)"
+
+
+def autoconfigura(stabili: dict, ora=None) -> list[tuple[SorveglianzaAsset, str, str]]:
+    """Dal giro della tabella MAC: switch e porta compilati da soli per gli asset sorvegliati che non li hanno,
+    quando due letture di fila vedono l'asset sulla stessa porta d'accesso. ``stabili`` = {mac: riga della tabella
+    MAC} dei MAC rimasti fermi rispetto alla lettura prima. Ogni compilazione va nello storico dell'asset critico
+    e nel punto rete dell'asset. Chi ha già switch e porta non si tocca (un cambio è uno spostamento da guardare)."""
+    from .tabella_mac import mac_di_asset
+
+    if not stabili:
+        return []
+    fatti = []
+    ora = ora or timezone.now()
+    for s in SorveglianzaAsset.objects.filter(attivo=True).select_related("asset", "switch").order_by("pk"):
+        if s.switch_id and s.porta_switch:
+            continue
+        riga = next((stabili[m] for m in sorted(mac_di_asset(s.asset)) if m in stabili), None)
+        if riga is None or not riga.dispositivo.attivo or not riga.porta:
+            continue
+        if s.switch_id and s.switch_id != riga.dispositivo_id:
+            continue  # switch scritto a mano diverso da quello visto: decide una persona
+        s.switch, s.porta_switch, s.porta_if_index = riga.dispositivo, riga.porta[:120], riga.if_index
+        s.save(update_fields=["switch", "porta_switch", "porta_if_index", "aggiornato_il"])
+        scritto = scrivi_su_asset(s)
+        EventoSorveglianza.objects.create(
+            sorveglianza=s, tipo=EventoSorveglianza.Tipo.MODIFICA, inizio=ora, utente=UTENTE_AUTOMATICO,
+            testo=(f"switch {riga.dispositivo.nome}, porta {riga.porta} compilati da soli: due letture di fila della "
+                   f"tabella MAC lo vedono lì" + (f"; {scritto}" if scritto else ""))[:500])
+        fatti.append((s, riga.dispositivo.nome, riga.porta))
+    return fatti
+
+
+def registra_visione_fotogramma(s: SorveglianzaAsset, utente: str) -> EventoSorveglianza:
+    """Registro di chi guarda il fotogramma di una telecamera e quando (storico dell'asset critico)."""
+    return EventoSorveglianza.objects.create(sorveglianza=s, tipo=EventoSorveglianza.Tipo.FOTOGRAMMA, inizio=timezone.now(),
+                                             utente=utente[:150], testo="fotogramma guardato dal portale")
 
 
 def usa_tutti_i_suggerimenti(utente: str) -> list[tuple[SorveglianzaAsset, dict]]:

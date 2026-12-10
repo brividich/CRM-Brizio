@@ -214,3 +214,11 @@ class PrinterScadenzaTests(TestCase):
         self.assertEqual(sorted((r["mac"], r["vlan"]) for r in righe), [("02:00:00:00:00:08", 7), ("02:00:00:00:00:09", 24)])
         righe = tabella_mac.righe_da_record([_fdb([2, 0, 0, 0, 0, 9], vlan=3)], [], [], [])  # switch che non la dà
         self.assertEqual(righe[0]["vlan"], 3)
+
+
+class NomiVlanTests(TestCase):
+    def test_nomi_vlan_dallo_switch(self):
+        v = tabella_mac.VLAN_NOME
+        rec = [Record(f"{v}.24", "4", "TVCC"), Record(f"{v}.13", "4", ""), Record(f"{v}.5000", "4", "fuori"),
+               Record(f"{v}.30", "4", "PROD")]
+        self.assertEqual(tabella_mac.nomi_vlan_da_record(rec), {24: "TVCC", 30: "PROD"})

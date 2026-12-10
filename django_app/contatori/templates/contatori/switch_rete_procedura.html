@@ -1,0 +1,46 @@
+{% extends "contatori/_base_modulo.html" %}
+{% block title %}{% if dispositivo %}Usa per la rete: {{ dispositivo.nome }}{% else %}Aggiungi uno switch alla rete{% endif %}{% endblock %}
+{% block modulo %}
+<header class="hub-testata">
+  <div class="hub-testata__titolo"><h1>{% if dispositivo %}Usa per la rete: {{ dispositivo.nome }}{% else %}Aggiungi uno switch alla rete{% endif %}</h1>
+    <p class="hub-testata__sotto">Lo switch, letto ogni 15 minuti, alimenta SOC › Rete e VPN (chi è collegato, VLAN, spostamenti) e la porta degli asset critici.</p></div>
+  <div class="hub-testata__azioni"><a class="hub-btn" href="{% url 'contatori:guida' %}#switch-rete">? Guida</a></div>
+</header>
+<ol class="sw-passi" aria-label="Passi">
+  <li class="{% if passo == 1 %}is-ora{% else %}is-fatto{% endif %}">1 · Dati dello switch</li>
+  <li class="{% if passo == 2 %}is-ora{% endif %}">2 · Prova la lettura</li>
+  <li>3 · Salva</li>
+</ol>
+{% if not giro_attivo %}<p class="hub-nota">Il giro della tabella MAC è spento (Impostazioni SOC › Apparati di rete): lo switch si salva, ma non verrà letto finché non lo riaccendi.</p>{% endif %}
+<form method="post" class="form-sezioni">{% csrf_token %}
+  {% if dispositivo %}<input type="hidden" name="dispositivo" value="{{ dispositivo.pk }}">{% endif %}
+  {% if esito %}
+  <section class="sw-esito" aria-label="Esito della prova">
+    <h2>{% if esito.ok %}La lettura funziona{% else %}La lettura non funziona ancora{% endif %}</h2>
+    <table class="hub-tabella-densa">
+      <thead><tr><th scope="col">Cosa</th><th scope="col">Esito</th><th scope="col">Dettaglio</th></tr></thead>
+      <tbody>{% for v in esito.voci %}
+        <tr><td>{{ v.voce }}{% if not v.serve %} <span class="muted">(facoltativa)</span>{% endif %}</td>
+          <td>{% if v.ok %}<span class="pill ok">OK</span>{% elif v.ok is None %}<span class="pill">—</span>{% else %}<span class="pill danger">NO</span>{% endif %}</td>
+          <td>{{ v.testo }}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+    {% if not esito.ok %}<p class="muted">Correggi i dati qui sotto (IP, versione, community) e riprova. Le voci facoltative non bloccano: senza di loro mancano solo i nomi delle VLAN o gli IP fissi.</p>{% endif %}
+  </section>
+  {% endif %}
+  {% include "contatori/_form_sezioni.html" %}
+  <div class="form-actions">
+    <a class="btn ghost" href="{% if dispositivo %}{% url 'contatori:snmp_dispositivo' dispositivo.pk %}{% else %}{% url 'contatori:snmp_centrale' %}{% endif %}">Annulla</a>
+    <button class="btn{% if esito.ok %} ghost{% endif %}" type="submit" name="azione" value="prova">{% if esito %}Riprova la lettura{% else %}Prova la lettura{% endif %}</button>
+    {% if esito %}<button class="btn{% if not esito.ok %} ghost{% endif %}" type="submit" name="azione" value="salva">{% if esito.ok %}Salva lo switch{% else %}Salva lo stesso{% endif %}</button>{% endif %}
+  </div>
+</form>
+<style>
+.sw-passi { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0 0 12px; }
+.sw-passi li { padding: 4px 12px; border-radius: 999px; border: 1px solid var(--border); font-size: 12.5px; font-weight: 600; color: var(--text-mid); }
+.sw-passi li.is-ora { background: var(--primary, #1d4ed8); border-color: var(--primary, #1d4ed8); color: #fff; }
+.sw-passi li.is-fatto { color: var(--success, #15803d); border-color: var(--success, #15803d); }
+.sw-esito { margin: 0 0 16px; }
+.sw-esito h2 { font-size: 16px; margin: 0 0 6px; }
+</style>
+{% endblock %}

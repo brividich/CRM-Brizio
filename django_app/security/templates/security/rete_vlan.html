@@ -3,7 +3,7 @@
 {% block title %}VLAN | Security Center AI{% endblock %}
 {% block page_marker %}Dispositivi{% endblock %}
 {% block page_title %}VLAN{% endblock %}
-{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261210a"><script src="{% static 'security/soc-rete-tech.js' %}?v=20261210a" defer></script>{% endblock %}
+{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261210b"><script src="{% static 'security/soc-rete-tech.js' %}?v=20261210b" defer></script>{% endblock %}
 
 {% block soc_content %}
 {% include "assets/partials/rete_stile.html" %}
@@ -54,7 +54,21 @@
     <p class="ri-note">Per ogni tipo di dispositivo scrivi il <strong>numero della VLAN in cui deve stare</strong> (es. Telecamera → 24): chi di quel tipo è collegato in un'altra VLAN diventa «fuori posto». Vuoto = quel tipo non si controlla.</p>
     {% if viste %}<p class="ri-meta g-vlan-viste">VLAN viste adesso sugli switch: {% for v in viste %}<span class="g-chip"><b class="tx-v{{ v.vc }}"></b>{{ v.numero }}{% if v.nome %} · {{ v.nome }}{% endif %}</span> {% endfor %}</p>{% endif %}
     {% if non_viste %}<p class="ri-warn">VLAN {{ non_viste|join:", " }}: scritte qui ma senza nessun dispositivo nell'ultima lettura degli switch, quindi il loro nome non compare nelle schede. Controlla il numero o che lo switch di quella VLAN sia letto (Vista tecnica › armadio).</p>{% endif %}
-    {% if puo_regole_vlan %}<form method="post" class="nx-regole">{% csrf_token %}{% endif %}
+    {% if puo_regole_vlan and proposte %}
+    <form method="post" class="g-proposte" aria-label="Proposte dalla rete di adesso">{% csrf_token %}
+      <input type="hidden" name="azione" value="proposte">
+      <h3>Proposte dalla rete di adesso</h3>
+      <p class="ri-note">Il portale guarda chi è collegato adesso in ogni VLAN e propone le regole che mancano. Spunta quelle giuste e premi «Applica»: vengono salvate e le trovi nelle caselle qui sotto, dove puoi correggerle.</p>
+      {% for p in proposte %}
+        <label class="g-proposta"><input type="checkbox" name="proposta" value="{{ p.chiave }}"{% if p.spunta %} checked{% endif %}>
+          {% if p.tipo %}<span><b>{{ p.etichetta }} → VLAN {{ p.vlan }}</b> <span class="ri-meta">{{ p.dentro }} su {{ p.totale }} già lì{% if p.fuori %} · {{ p.fuori }} resterebbe{{ p.fuori|pluralize:"ro" }} fuori posto (VLAN {{ p.altrove|join:", " }}){% else %} · nessun fuori posto{% endif %}</span></span>
+          {% else %}<span><b>Nome VLAN {{ p.vlan }} = {{ p.nome }}</b> <span class="ri-meta">letto dallo switch</span></span>{% endif %}
+        </label>
+      {% endfor %}
+      <div class="g-proposte-azioni"><button type="submit" class="ri-btn ri-btn--primary">Applica le spuntate</button><a class="ri-btn" href="#regole-caselle">Faccio a mano</a></div>
+    </form>
+    {% endif %}
+    {% if puo_regole_vlan %}<form method="post" class="nx-regole" id="regole-caselle">{% csrf_token %}{% endif %}
     <div class="g-regole">
       {% for t in tabella %}
         <div class="g-regola{% if t.fuori %} has-fuori{% endif %}">

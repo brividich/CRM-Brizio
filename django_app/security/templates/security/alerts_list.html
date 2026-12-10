@@ -1,13 +1,22 @@
 {% extends "security/_base_soc.html" %}
 {% load security_i18n %}
 
-{% block title %}Coda alert | Security Center AI{% endblock %}
+{% block title %}{% if pagina_rete %}Avvisi di rete e asset{% else %}Coda alert{% endif %} | Security Center AI{% endblock %}
 {% block page_icon %}!{% endblock %}
-{% block page_marker %}Coda alert{% endblock %}
-{% block page_title %}Coda alert{% endblock %}
+{% block page_marker %}{% if pagina_rete %}Avvisi{% else %}Coda alert{% endif %}{% endblock %}
+{% block page_title %}{% if pagina_rete %}Avvisi di rete e asset{% else %}Coda alert{% endif %}{% endblock %}
 
 {% block soc_content %}
 {% include "security/partials/tip.html" with tip_id="alerts-v1" tip="<strong>Clic su una riga</strong> per l'anteprima con azioni e spiegazione dell'AI, <kbd>←</kbd> <kbd>→</kbd> per scorrere. Seleziona più alert (anche con <kbd>Maiusc</kbd>+clic) per agire su tutti insieme. Le gravità si combinano: clicca più chip." %}
+{% if pagina_rete %}
+<p class="sec-muted sec-small" style="margin:0 0 8px">Gli alert nati dalla lettura degli switch (stesso MAC su due porte, VLAN sbagliata, asset critico spostato, dismesso di nuovo in rete, porta o VLAN diversa da quella dichiarata, sparito in orario) e dalla sorveglianza degli asset critici. Seleziona più righe per agire su tutte insieme. Gli stessi alert sono nella Coda alert con il filtro «Asset e rete».</p>
+<ul class="hub-kpi-riga" aria-label="Avvisi aperti">
+  <li style="display:contents"><a class="hub-kpi hub-kpi--info{% if not fonte and not selected_severities and status_scelto == 'active' %} is-active{% endif %}{% if not avvisi_rete.aperti %} is-zero{% endif %}" href="?status=active"><span class="hub-kpi__n">{{ avvisi_rete.aperti }}</span><span class="hub-kpi__l">Aperti<small>da gestire</small></span></a></li>
+  <li style="display:contents"><a class="hub-kpi hub-kpi--pericolo{% if selected_severities %} is-active{% endif %}{% if not avvisi_rete.alta %} is-zero{% endif %}" href="?status=active&amp;severity=critical&amp;severity=high"><span class="hub-kpi__n">{{ avvisi_rete.alta }}</span><span class="hub-kpi__l">Gravità alta<small>critica o alta</small></span></a></li>
+  <li style="display:contents"><a class="hub-kpi{% if fonte == 'rete' %} is-active{% endif %}{% if not avvisi_rete.rete %} is-zero{% endif %}" href="?status=active&amp;fonte=rete"><span class="hub-kpi__n">{{ avvisi_rete.rete }}</span><span class="hub-kpi__l">Rete<small>dalla lettura degli switch</small></span></a></li>
+  <li style="display:contents"><a class="hub-kpi{% if fonte == 'critici' %} is-active{% endif %}{% if not avvisi_rete.critici %} is-zero{% endif %}" href="?status=active&amp;fonte=critici"><span class="hub-kpi__n">{{ avvisi_rete.critici }}</span><span class="hub-kpi__l">Asset critici<small>dalla sorveglianza</small></span></a></li>
+</ul>
+{% endif %}
 <section class="sec-panel">
   <div class="sec-chip-row" aria-label="Filtra per severità">
     <a class="sec-chip{% if not filters.severity %} is-active{% endif %}" href="?{{ query_without_severity }}">Tutte <strong>{{ all_count }}</strong></a>
@@ -36,13 +45,18 @@
       </select>
     </label>
     <label>Creato il <input type="date" name="date" value="{{ filters.date }}"></label>
+    {% if pagina_rete %}<label>Fonte
+      <select name="fonte"><option value="">Rete e asset critici</option>{% for k, nome in fonti_rete %}<option value="{{ k }}"{% if fonte == k %} selected{% endif %}>{{ nome }}</option>{% endfor %}</select>
+    </label>{% else %}<label>Ambito
+      <select name="ambito"><option value="">Tutti</option><option value="asset_rete"{% if ambito == "asset_rete" %} selected{% endif %}>Asset e rete ({{ avvisi_rete.aperti }} da gestire)</option></select>
+    </label>{% endif %}
     {% if filters.tipo == "cve" %}<input type="hidden" name="tipo" value="cve">{% endif %}
     {% if filters.dal %}<input type="hidden" name="dal" value="{{ filters.dal }}">{% endif %}
     {% if filters.al %}<input type="hidden" name="al" value="{{ filters.al }}">{% endif %}
     {% if filters.chiusi_dal %}<input type="hidden" name="chiusi_dal" value="{{ filters.chiusi_dal }}">{% endif %}
     {% if filters.chiusi_al %}<input type="hidden" name="chiusi_al" value="{{ filters.chiusi_al }}">{% endif %}
     <button class="sec-button-primary" type="submit">Filtra</button>
-    <a class="sec-button" href="{% url 'security:alerts_list' %}">Reimposta</a>
+    <a class="sec-button" href="{% if pagina_rete %}{% url 'security:rete_avvisi' %}{% else %}{% url 'security:alerts_list' %}{% endif %}">Reimposta</a>
     <a class="sec-button" href="{% querystring formato='csv' page=None %}">Scarica CSV</a>
   </form>
   {% if filters.dal or filters.al or filters.chiusi_dal or filters.chiusi_al or filters.tipo == "cve" %}

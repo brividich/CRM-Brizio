@@ -206,6 +206,96 @@ def salva_regole_vlan(post, utente) -> list[str]:
     return []
 
 
+# --- Proposte dalla rete di adesso («Dove deve stare ogni tipo» guidato) ----------------------------------
+
+CHIAVE_NOMI_SWITCH = "rete.vlan.nomi_switch"
+SOGLIA_PROPOSTA = 0.6  # un tipo si propone in una VLAN se almeno il 60% dei suoi dispositivi è già lì
+TIPI_SENZA_PROPOSTA = ("sconosciuto", "mobile")  # da riconoscere o che girano: nessuna regola sensata
+
+
+def nomi_vlan_switch() -> dict[int, str]:
+    """Nomi delle VLAN letti dagli switch (dot1qVlanStaticName) all'ultimo giro della tabella MAC."""
+    try:
+        from security.services.configuration import get_setting
+
+        raw = get_setting(CHIAVE_NOMI_SWITCH, {}) or {}
+    except Exception:  # noqa: BLE001 - SOC non installato
+        return {}
+    return {int(k): str(v).strip()[:60] for k, v in raw.items() if str(k).isdigit() and str(v).strip()}
+
+
+def salva_nomi_vlan_switch(nomi: dict) -> bool:
+    """Dal giro della tabella MAC: salva i nomi solo se cambiati (niente storico delle impostazioni a ogni giro)."""
+    from security.services.configuration import set_setting
+
+    pulito = {str(int(k)): str(v).strip()[:60] for k, v in (nomi or {}).items() if str(v).strip()}
+    if not pulito or {int(k): v for k, v in pulito.items()} == nomi_vlan_switch():
+        return False
+    set_setting(CHIAVE_NOMI_SWITCH, pulito, category="rete", description="Nomi delle VLAN letti dagli switch")
+    return True
+
+
+def _nome_generico(numero: int, nome: str) -> bool:
+    """«VLAN0013», «VLAN 13», «default»: nomi messi dallo switch, non da una persona."""
+    n = nome.strip().lower().replace(" ", "").replace("_", "")
+    return n in ("default", "defaultvlan", str(numero)) or n.lstrip("vlan").lstrip("0") == str(numero)
+
+
+def proposte_vlan(stato: list[dict], regole: dict, viste: list[int]) -> list[dict]:
+    """Regole proposte guardando chi è collegato adesso: «Telecamera → VLAN 24» se almeno il 60% delle telecamere
+    (e almeno 2) è già in 24 e per le telecamere non c'è ancora una regola; nomi delle VLAN senza nome letti
+    dagli switch. Spuntate in partenza solo per i tipi sempre accesi (macchine, telecamere…) e i nomi veri."""
+    per_tipo: dict[str, Counter] = defaultdict(Counter)
+    for d in stato:
+        if d.get("vlan") is not None and d["tipo"] not in TIPI_SENZA_PROPOSTA:
+            per_tipo[d["tipo"]][d["vlan"]] += 1
+    out = []
+    for tipo, conta in per_tipo.items():
+        if regole["tipi"].get(tipo):
+            continue
+        totale = sum(conta.values())
+        vlan, dentro = conta.most_common(1)[0]
+        if totale < 2 or dentro / totale < SOGLIA_PROPOSTA:
+            continue
+        altrove = sorted(v for v in conta if v != vlan)
+        out.append({"chiave": f"tipo:{tipo}:{vlan}", "tipo": tipo, "etichetta": TIPI[tipo][0], "vlan": vlan,
+                    "dentro": dentro, "totale": totale, "fuori": totale - dentro, "altrove": altrove,
+                    "spunta": TIPI[tipo][1]})
+    out.sort(key=lambda p: (not p["spunta"], -p["dentro"]))
+    nomi_sw = nomi_vlan_switch()
+    for v in viste:
+        nome = nomi_sw.get(v, "")
+        if nome and v not in regole["nomi"]:
+            out.append({"chiave": f"nome:{v}", "vlan": v, "nome": nome, "spunta": not _nome_generico(v, nome)})
+    return out
+
+
+def applica_proposte_vlan(chiavi, utente) -> list[str]:
+    """Applica le proposte spuntate (ricalcolate qui: dal modulo arrivano solo le chiavi) e salva le regole.
+    Ritorna le frasi di ciò che è stato applicato; le regole già scritte restano."""
+    from security.services.configuration import set_setting
+
+    scelte = {str(c) for c in chiavi}
+    regole = regole_vlan()
+    stato = stato_dispositivi(list(_per_mac(_righe_accesso())[0]), timezone.now())
+    tipi = {t: list(v) for t, v in regole["tipi"].items()}
+    nomi = {str(k): v for k, v in regole["nomi"].items()}
+    fatte = []
+    for p in proposte_vlan(stato, regole, vlan_viste()):
+        if p["chiave"] not in scelte:
+            continue
+        if "tipo" in p:
+            tipi[p["tipo"]] = [p["vlan"]]
+            fatte.append(f"{p['etichetta']} → VLAN {p['vlan']}")
+        else:
+            nomi[str(p["vlan"])] = p["nome"]
+            fatte.append(f"VLAN {p['vlan']} = {p['nome']}")
+    if fatte:
+        set_setting(CHIAVE_REGOLE, {"tipi": tipi, "nomi": nomi}, actor=utente, category="rete",
+                    description="Dove deve stare ogni tipo di dispositivo (VLAN)")
+    return fatte
+
+
 def _vlan_fuori_posto(tipo: str, vlan, regole: dict) -> bool:
     attese = regole["tipi"].get(tipo)
     return bool(attese) and vlan is not None and vlan not in attese
@@ -262,6 +352,7 @@ def aggiorna(ora=None, *, arp: dict | None = None) -> dict:
     for i in range(0, len(elenco), 500):  # SQL Server: massimo 2100 parametri per query
         noti.update({m.mac: m for m in MacRete.objects.filter(mac__in=elenco[i:i + 500])})
     da_creare, da_aggiornare, cambi, spostamenti = [], [], 0, []
+    stabili = {}  # MAC sulla stessa porta d'accesso della lettura prima (per gli asset critici)
     campi = ["visto_switch_il", "prima_vista_switch", "switch_nome", "porta", "vlan", "porta_precedente", "cambiato_porta_il",
              "cambio_da", "cambio_da_vlan", "cambio_il", "ip_arp", "ip_arp_il"]
     for mac, r in per_mac.items():
@@ -298,6 +389,8 @@ def aggiorna(ora=None, *, arp: dict | None = None) -> dict:
                 spostamenti.append(SpostamentoRete(mac=mac, da=voce.cambio_da, a=qui, vlan_da=voce.cambio_da_vlan,
                                                    vlan_a=r.vlan, visto_il=voce.cambio_il, confermato_il=ora))
             voce.cambio_da, voce.cambio_da_vlan, voce.cambio_il = "", None, None
+        if mac not in doppi and prima == qui and not voce.cambio_da:
+            stabili[mac] = r
         if arp.get(mac):
             voce.ip_arp, voce.ip_arp_il = arp[mac], ora
         voce.prima_vista_switch = voce.prima_vista_switch or ora
@@ -309,6 +402,12 @@ def aggiorna(ora=None, *, arp: dict | None = None) -> dict:
     _registra_spostamenti(spostamenti, ora)
     _scrivi_storico(per_mac, ora)
     segnalati = _segnala(per_mac, doppi, ora)
+    try:
+        from contatori.sorveglianza import autoconfigura
+
+        segnalati["asset_critici_compilati"] = len(autoconfigura(stabili, ora))
+    except Exception:  # noqa: BLE001 - la memoria dei MAC è salvata anche se la compilazione non riesce
+        logger.exception("Asset critici: switch e porta non compilati")
     try:
         from .rete_avvisi import valuta
 
@@ -1054,6 +1153,7 @@ def pagina_vlan(ora=None) -> dict:
             "nomi_testo": "\n".join(f"{k} = {v}" for k, v in sorted(regole["nomi"].items())),
             "viste": [{"numero": c, "nome": regole["nomi"].get(c, ""), "vc": colori.get(c)} for c in colonne if c is not None],
             "non_viste": vlan_non_viste(regole),
+            "proposte": proposte_vlan(stato, regole, [c for c in colonne if c is not None]),
             "fuori_tot": sum(fuori_per_tipo.values())}
 
 
