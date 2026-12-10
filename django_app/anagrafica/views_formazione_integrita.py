@@ -159,6 +159,8 @@ def formazione_integrita(request):
         return _futuri_azione(request)
     if request.method == "POST" and request.POST.get("azione") in ("prima_ok", "prima_prova", "prima_annulla"):
         return _prima_azione(request)
+    if request.method == "POST" and request.POST.get("azione") in ("copie_prova", "copie_annulla"):
+        return _copie_azione(request)
     if request.method == "POST" and request.POST.get("azione") in ("accorpa_prova", "accorpa", "ripristina_foto"):
         return redirect("anagrafica:formazione_corsi_doppi")  # i corsi doppi si decidono riga per riga
     if request.method == "POST":
@@ -166,7 +168,7 @@ def formazione_integrita(request):
         from .views_formazione_foto import azione_ripristino
 
         risposta = azione_ripristino(request, reverse("anagrafica:formazione_integrita") + "#foto",
-                                     (TIPO_FOTO, fi.TIPO_FOTO_DATE, fi.TIPO_FOTO_FUORI))
+                                     (TIPO_FOTO, fi.TIPO_FOTO_DATE, fi.TIPO_FOTO_FUORI, fi.TIPO_FOTO_COPIE))
         if risposta is not None:
             return risposta
     if request.method == "POST" and request.POST.get("azione") == "unisci_qualifiche":
@@ -189,6 +191,7 @@ def formazione_integrita(request):
         return redirect("anagrafica:formazione_integrita")
     controlli = fi.controlli_integrita()
     prima_tutti = _prima_assunzione()
+    copie = _copie_persona()
     prima_cause = fi.cause_prima_assunzione(prima_tutti)
     prima_causa = (request.GET.get("causa") or "").strip()
     if prima_causa not in {c["chiave"] for c in prima_cause}:
@@ -207,6 +210,10 @@ def formazione_integrita(request):
         "futuri": fi.record_date_da_correggere(),
         "prima_assunzione": [g for g in prima_tutti if not prima_causa or g["causa"] == prima_causa],
         "dopo_cessazione": _con_nomi(fi.record_dopo_cessazione()),
+        "copie_persona": copie,
+        "copie_n_righe": sum(g["n"] for g in copie),
+        "copie_n_certe": sum(g["n_certe"] for g in copie),
+        "copie_confronto": copie[0]["confronto"] if copie else None,
         "n_corsi_doppi": conta_corsi_doppi(),
         "annullati": TrainingEmployeeRecord.tutti.filter(annullato_il__isnull=False)
                      .select_related("corso").order_by("-annullato_il")[:50],
@@ -217,7 +224,7 @@ def _foto_qualifiche(request) -> dict:
     from .services.qualifiche_doppie import TIPO_FOTO
     from .views_formazione_foto import contesto_foto
 
-    return contesto_foto(request, (TIPO_FOTO, fi.TIPO_FOTO_DATE, fi.TIPO_FOTO_FUORI))
+    return contesto_foto(request, (TIPO_FOTO, fi.TIPO_FOTO_DATE, fi.TIPO_FOTO_FUORI, fi.TIPO_FOTO_COPIE))
 
 
 def _qualifiche_doppie():
@@ -255,6 +262,59 @@ def _con_nomi(gruppi: list[dict]) -> list[dict]:
         for g in gruppi:
             g["nome"] = nomi.get(g["legacy_id"]) or nomi.get(str(g["legacy_id"])) or f"#{g['legacy_id']}"
     return gruppi
+
+
+def _copie_persona() -> list[dict]:
+    gruppi = fi.record_copie_altra_persona()
+    if gruppi:
+        from .exports_hr import _nomi_legacy
+
+        try:
+            nomi = _nomi_legacy({g["legacy_id"] for g in gruppi} | {g["origine_id"] for g in gruppi})
+        except Exception:
+            logger.exception("Corsi copiati da un'altra persona: nominativi non risolti")
+            nomi = {}
+        for g in gruppi:
+            for chiave, lid in (("nome", g["legacy_id"]), ("origine_nome", g["origine_id"])):
+                g[chiave] = nomi.get(lid) or nomi.get(str(lid)) or f"#{lid}"
+    return gruppi
+
+
+def _copie_azione(request):
+    """Corsi copiati da un'altra persona: prova a secco o annullamento con motivo (foto prima)."""
+    torna = reverse("anagrafica:formazione_integrita") + "#copie-persona"
+    azione = request.POST.get("azione")
+    ids = [int(x) for x in request.POST.getlist("record_id") if str(x).isdigit()]
+    if not ids:
+        messages.error(request, "Seleziona almeno un completamento.")
+        return redirect(torna)
+    motivo = (request.POST.get("motivo") or "").strip()
+    if azione == "copie_annulla" and not motivo:
+        messages.error(request, "Scrivi il motivo dell'annullamento.")
+        return redirect(torna)
+    record = list(TrainingEmployeeRecord.tutti.filter(pk__in=ids).select_related("corso", "sessione"))
+    esito = fi.annulla_copie(record, request.user, motivo, commit=azione == "copie_annulla")
+    _audit_formazione(request, "integrita_copie_persona_annulla" if azione == "copie_annulla"
+                      else "integrita_copie_persona_prova",
+                      {"record": ids[:200], "fatti": esito["annullati"], "da_annullare": esito["da_annullare"],
+                       "motivo": motivo, "foto": esito["foto"], "saltati": len(esito["saltati"]),
+                       "presenze_spostate": esito["presenze_spostate"], "presenze_tolte": esito["presenze_tolte"]})
+    n = esito["annullati"] if azione == "copie_annulla" else esito["da_annullare"]
+    dettaglio = (f"{esito['persone']} person{'a' if esito['persone'] == 1 else 'e'}; presenze a registro: "
+                 f"{esito['presenze_spostate']} alla persona giusta, {esito['presenze_tolte']} tolte")
+    if azione == "copie_annulla":
+        if n:
+            messages.success(request, f"{n} completament{'o' if n == 1 else 'i'} annullat{'o' if n == 1 else 'i'} "
+                                      f"({dettaglio}). La foto di prima è in «Foto dei dati»: si può ripristinare.")
+    else:
+        messages.info(request, f"Prova a secco, niente è stato modificato: verrebbero annullati {n} completament"
+                               f"{'o' if n == 1 else 'i'} ({dettaglio}).")
+    if esito["saltati"]:
+        motivi: dict[str, int] = {}
+        for _pk, m in esito["saltati"]:
+            motivi[m] = motivi.get(m, 0) + 1
+        messages.warning(request, "Non toccati: " + "; ".join(f"{k}: {v}" for k, v in motivi.items()))
+    return redirect(torna)
 
 
 def _prima_azione(request):

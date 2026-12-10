@@ -17,6 +17,8 @@ Tre responsabilità, tutte qui perché viste, comando e test leggano le stesse r
 from __future__ import annotations
 
 import logging
+import re
+from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -1020,5 +1022,186 @@ def annulla_fuori_rapporto(records, user, motivo: str = "", *, commit: bool) -> 
                             persone=[r.legacy_anagrafica_id for r in soli])
         for r, perche in da_fare:
             annulla_record(r, user, f"{motivo} (data {perche})"[:300], non_era_presente=True)
+    esito["annullati"], esito["foto"] = len(da_fare), foto.pk
+    return esito
+
+
+# ── Corsi copiati da un'altra persona (import su una scheda doppia, poi passata a un'altra persona) ──
+
+TIPO_FOTO_COPIE = "COMPLETAMENTI_COPIA_PERSONA"
+# Quante copie devono essere fuori dal periodo di lavoro perché la persona entri nell'elenco:
+# sotto questa soglia sono normali compagni di corso (misura su produzione del 10/12/2026).
+SOGLIA_COPIE_FUORI = 5
+
+
+def codice_edizione_hr(codice_sessione: str) -> str:
+    """«26043-20260807» → «26043»: il codice del corso in HR TOOLS."""
+    return re.sub(r"-\d{8}(-\d+)?$", "", (codice_sessione or "").strip())
+
+
+def hr_presenti():
+    """``(insieme di (persona, codice corso HR), confronto)`` dall'ultimo «Confronto HR TOOLS» che li
+    ha salvati; ``(None, None)`` se non ce n'è uno."""
+    from ..models_formazione import HrtoolsConfronto
+
+    for conf in HrtoolsConfronto.objects.order_by("-pk")[:5]:
+        righe = (conf.conteggi or {}).get("presenti")
+        if righe is None:
+            continue
+        fuori = set()
+        for x in righe:
+            lid, _, cod = str(x).partition("|")
+            if lid.isdigit():
+                fuori.add((int(lid), cod))
+        return fuori, conf
+    return None, None
+
+
+def record_copie_altra_persona(presenti=None, confronto=None) -> list[dict]:
+    """Completamenti che sono la copia di quelli di un'altra persona, un gruppo per coppia.
+
+    Una riga di X è «copia» di Y quando Y ha lo stesso corso, nella stessa edizione, con la stessa
+    data, registrato in un'importazione successiva, e nell'importazione di X Y in quell'edizione non
+    c'era. Tra tutte le persone che hanno copie di Y conta solo quella che ne ha di più, e solo se
+    almeno ``SOGLIA_COPIE_FUORI`` cadono fuori dal suo periodo di lavoro: così restano fuori i
+    compagni di corso.
+
+    Ogni riga porta ``copia_perche`` e ``copia_blocco`` (vuoto = certa, si può annullare):
+    - fuori dal periodo di lavoro: certa;
+    - dentro il periodo di lavoro: certa solo se l'ultimo «Confronto HR TOOLS» non ha la persona in
+      quel corso; senza confronto resta da verificare;
+    - se HR TOOLS ha la persona in quel corso la riga resta (la persona l'ha fatto davvero)."""
+    from ..models_formazione import TrainingEmployeeRecord
+
+    if presenti is None:
+        presenti, confronto = hr_presenti()
+    righe = list(TrainingEmployeeRecord.objects.filter(sessione__isnull=False, data_completamento__isnull=False)
+                 .values_list("pk", "legacy_anagrafica_id", "sessione_id", "corso_id", "data_completamento",
+                              "created_at"))
+    per_ed = defaultdict(list)
+    for pk, lid, sid, cid, d, creato in righe:
+        giorno = timezone.localtime(creato).date() if timezone.is_aware(creato) else creato.date()
+        per_ed[sid].append((pk, lid, cid, d, giorno))
+    data_di = {r[0]: r[4] for r in righe}
+    lids = {r[1] for r in righe}
+    ingresso, fine = date_ingresso(lids), cessazioni(lids)
+
+    def fuori(lid, d):
+        return (lid in ingresso and d < ingresso[lid]) or (lid in fine and d > fine[lid])
+
+    coppie = defaultdict(list)  # (X, Y) → pk dei completamenti di X copia di quelli di Y
+    for gruppo in per_ed.values():
+        if len(gruppo) < 2:
+            continue
+        for pk, x, cid, d, giorno in gruppo:
+            stesso_lotto = {o[1] for o in gruppo if o[4] == giorno}
+            dopo = {o[1] for o in gruppo if o[2] == cid and o[3] == d and o[4] > giorno}
+            for y in dopo - stesso_lotto:
+                coppie[(x, y)].append(pk)
+    migliore: dict[int, tuple] = {}  # Y → (quante copie, quante fuori periodo, X)
+    for (x, y), pks in coppie.items():
+        cand = (len(pks), sum(1 for pk in pks if fuori(x, data_di[pk])), -x)
+        if cand > migliore.get(y, (0, 0, 0)):
+            migliore[y] = cand
+    scelte = sorted(((n, -mx, y) for y, (n, nf, mx) in migliore.items() if nf >= SOGLIA_COPIE_FUORI), reverse=True)
+    origine: dict[int, int] = {}  # pk → Y (se X ha copie di più persone, vince la coppia più grande)
+    for _n, x, y in scelte:
+        for pk in coppie[(x, y)]:
+            origine.setdefault(pk, y)
+    if not origine:
+        return []
+    gruppi: dict[tuple, dict] = {}
+    for r in (TrainingEmployeeRecord.objects.filter(pk__in=list(origine)).select_related("corso", "sessione")
+              .order_by("data_completamento", "pk")):
+        r.copia_di = origine[r.pk]
+        perche = perche_fuori_rapporto(r, ingresso, fine)
+        in_hr = presenti is not None and (r.legacy_anagrafica_id, codice_edizione_hr(r.sessione.codice_sessione)) in presenti
+        r.copia_blocco = _blocco_annullamento(r)
+        if in_hr:
+            r.copia_perche = perche or "dentro il periodo di lavoro"
+            r.copia_blocco = r.copia_blocco or "HR TOOLS ha la persona in questo corso: resta"
+        elif perche:
+            r.copia_perche = perche
+        elif presenti is None:
+            r.copia_perche = "dentro il periodo di lavoro"
+            r.copia_blocco = r.copia_blocco or "da verificare: carica l'export in «Confronto HR TOOLS»"
+        else:
+            r.copia_perche = "HR TOOLS non ha la persona in questo corso"
+        g = gruppi.setdefault((r.legacy_anagrafica_id, r.copia_di),
+                              {"legacy_id": r.legacy_anagrafica_id, "origine_id": r.copia_di, "righe": []})
+        g["righe"].append(r)
+    out = sorted(gruppi.values(), key=lambda g: (-len(g["righe"]), g["legacy_id"]))
+    for g in out:
+        g["n"] = len(g["righe"])
+        g["n_certe"] = sum(1 for r in g["righe"] if not r.copia_blocco)
+        g["confronto"] = confronto
+    return out
+
+
+def _presenze_delle_copie(da_fare) -> list[tuple]:
+    """Presenze a registro sulle edizioni delle copie: ``(presenza, iscrizione della persona giusta
+    oppure None)``. Con l'iscrizione la presenza passa alla persona giusta (se non ne ha già una in
+    quella lezione), altrimenti si toglie. Le edizioni dove alla persona resta un altro
+    completamento valido non si toccano."""
+    from ..models_formazione import TrainingEmployeeRecord, TrainingEnrollment, TrainingLessonAttendance
+
+    via = {r.pk for r, _ in da_fare}
+    out = []
+    for x, sid, y in sorted({(r.legacy_anagrafica_id, r.sessione_id, y) for r, y in da_fare}):
+        if TrainingEmployeeRecord.objects.filter(legacy_anagrafica_id=x, sessione_id=sid).exclude(pk__in=via).exists():
+            continue
+        iscr_y = TrainingEnrollment.objects.filter(sessione_id=sid, legacy_anagrafica_id=y).order_by("pk").first()
+        gia = set(TrainingLessonAttendance.objects.filter(lezione__sessione_id=sid, legacy_anagrafica_id=y)
+                  .values_list("lezione_id", flat=True))
+        for a in TrainingLessonAttendance.objects.filter(lezione__sessione_id=sid, legacy_anagrafica_id=x):
+            out.append((a, iscr_y if iscr_y is not None and a.lezione_id not in gia else None))
+    return out
+
+
+def annulla_copie(records, user, motivo: str = "", *, commit: bool, presenti=None) -> dict:
+    """Annulla in blocco i completamenti che sono la copia certa di quelli di un'altra persona
+    (vedi :func:`record_copie_altra_persona`). Prova a secco ed esecuzione con lo stesso codice;
+    prima di scrivere salva una foto ripristinabile (``TIPO_FOTO_COPIE``).
+
+    L'iscrizione diventa «Ritirato», l'edizione resta chiusa; le presenze a registro passano alla
+    persona giusta se in quella lezione non ne ha, altrimenti si tolgono."""
+    stato = {r.pk: r for g in record_copie_altra_persona(presenti) for r in g["righe"]}
+    da_fare, saltati = [], []
+    for r in records:
+        c = stato.get(r.pk)
+        if c is None:
+            saltati.append((r.pk, "già annullato" if r.is_annullato else "non è la copia di un corso di un'altra persona"))
+        elif c.copia_blocco:
+            saltati.append((r.pk, c.copia_blocco))
+        else:
+            da_fare.append((c, c.copia_di))
+    presenze = _presenze_delle_copie(da_fare)
+    esito = {"da_annullare": len(da_fare), "annullati": 0, "saltati": saltati, "foto": None,
+             "persone": len({r.legacy_anagrafica_id for r, _ in da_fare}),
+             "presenze_spostate": sum(1 for _, i in presenze if i is not None),
+             "presenze_tolte": sum(1 for _, i in presenze if i is None)}
+    if not commit or not da_fare:
+        return esito
+    motivo = (motivo or "").strip()
+    if not motivo:
+        raise ValueError("Indica il motivo dell'annullamento.")
+    from . import formazione_foto as ff
+
+    with transaction.atomic():
+        soli = [r for r, _ in da_fare]
+        foto = ff.crea_foto(TIPO_FOTO_COPIE, _righe_per_la_foto(soli) + [a for a, _ in presenze], user=user,
+                            giro=ff.nuovo_giro(),
+                            etichetta=f"Annullati perché copia dei corsi di un'altra persona: {len(soli)} completamenti",
+                            persone=[r.legacy_anagrafica_id for r in soli] + [y for _, y in da_fare])
+        for r, _y in da_fare:
+            annulla_record(r, user, f"{motivo} (copia dei corsi di un'altra persona: {r.copia_perche})"[:300],
+                           non_era_presente=True)
+        for a, iscr_y in presenze:
+            if iscr_y is None:
+                a.delete()
+            else:
+                a.legacy_anagrafica_id = iscr_y.legacy_anagrafica_id
+                a.enrollment = iscr_y
+                a.save(update_fields=["legacy_anagrafica_id", "enrollment", "updated_at"])
     esito["annullati"], esito["foto"] = len(da_fare), foto.pk
     return esito
