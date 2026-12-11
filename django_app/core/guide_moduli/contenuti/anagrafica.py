@@ -941,7 +941,9 @@ GUIDA = {
                     "(es. 31/12 della formazione NC annuale). Seleziona, «Prova a secco» (dice cosa farebbe, non cambia "
                     "niente), poi «Porta alla data reale (foto prima)» o «Annulla con motivo»; la foto si ripristina da "
                     "«Foto dei dati». Non tocca le righe con l'attestato già emesso, in un'edizione approvata o senza "
-                    "presenze: la colonna «Data reale proposta» dice perché. "
+                    "presenze: la colonna «Data reale proposta» dice perché. Se la fine del corso è l'unica data nota (nessuna "
+                    "presenza a registro, nemmeno in HR TOOLS): «Seleziona quelle senza data reale» e «Va bene così» tengono la "
+                    "data e tolgono la riga dall'elenco. "
                     "La data reale è l'ultima presenza della persona nel registro; senza presenze, la fine dell'edizione "
                     "se è già passata e l'edizione dura al massimo 31 giorni. Un'edizione lunga (es. formazione NC "
                     "annuale 01/01-31/12) senza presenze resta «sconosciuta»: la data si decide a mano.",
@@ -968,6 +970,11 @@ GUIDA = {
                     "TOOLS»); se HR TOOLS ce l'ha, la riga resta. Con attestato già emesso serve la spunta «Anche con "
                     "attestato già emesso». «Seleziona le certe», «Prova a secco», «Sistema con motivo (foto prima)»; la "
                     "foto si ripristina da «Foto dei dati».",
+                    "Integrità dati → «Completamenti prima dell'assunzione» e «Dopo la cessazione»: le righe con l'etichetta "
+                    "«HR TOOLS conferma» sono corsi veri (la persona è in quel corso nell'ultimo «Confronto HR TOOLS»), è la "
+                    "data di ingresso nella scheda a essere incompleta. Non si annullano: correggi la data nella scheda oppure "
+                    "«Seleziona i confermati da HR TOOLS» e «Va bene così». Per annullare: «Seleziona le interne che HR TOOLS "
+                    "non ha». Senza un confronto caricato, carica prima l'export in «Confronto HR TOOLS» (senza «Applica»).",
                     "Integrità dati → «Completamenti prima dell'assunzione»: corsi datati prima dell'ingresso in azienda (la più "
                     "vecchia tra prima assunzione, assunzione corrente e primo contratto dello storico contratti). «Perché "
                     "succede» divide le persone per causa, una per persona: Persona o data sbagliata (meno di 15 anni alla data "

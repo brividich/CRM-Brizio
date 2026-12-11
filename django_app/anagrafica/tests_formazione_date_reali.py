@@ -208,6 +208,33 @@ class DateDaCorreggereTests(_Base):
         self.assertEqual(esito["corretti"], 0)
         self.assertIn("attestato già emesso", esito["saltati"][0][1])
 
+    def test_va_bene_cosi_tiene_la_fine_corso_quando_la_data_reale_non_si_conosce(self):
+        from django.urls import reverse
+
+        # Con una presenza a registro la data reale si conosce: non si conferma, si porta alla data reale.
+        esito = fi.conferma_date_fine([self.r.pk], self.user)
+        self.assertEqual((esito["confermati"], esito["saltati"]),
+                         (0, [(self.r.pk, "la data reale si conosce: usa «Porta alla data reale»")]))
+        # Edizione lunga senza presenze: la fine del corso è l'unica data nota.
+        s2 = self._annuale(OGGI - timedelta(days=500), OGGI - timedelta(days=90), codice="S-SENZA")
+        r2 = TrainingEmployeeRecord.objects.create(corso=self.corso, sessione=s2, legacy_anagrafica_id=PID + 1,
+                                                   data_completamento=s2.data_fine)
+        elenco = {r.pk: r for r in fi.record_date_da_correggere()}
+        self.assertTrue(elenco[r2.pk].confermabile)
+        self.assertFalse(elenco[self.r.pk].confermabile)
+        self.client.force_login(self.user)
+        url = reverse("anagrafica:formazione_integrita")
+        self.assertContains(self.client.get(url), "Seleziona quelle senza data reale")
+        risposta = self.client.post(url, {"azione": "futuri_ok", "record_id": [r2.pk, self.r.pk], "motivo": "Registro perso"},
+                                    follow=True)
+        self.assertContains(risposta, "1 completamento di 1 persona: la data di fine corso resta")
+        r2.refresh_from_db()
+        self.assertEqual(r2.data_completamento, s2.data_fine)  # la data non cambia
+        self.assertIsNotNone(r2.data_fine_ok_il)
+        self.assertIn("Data di fine corso confermata da", r2.note)
+        self.assertIn("Registro perso", r2.note)
+        self.assertEqual([r.pk for r in fi.record_date_da_correggere()], [self.r.pk])  # non torna nell'elenco
+
     def test_pagina_prova_e_applica(self):
         from django.urls import reverse
 

@@ -156,7 +156,7 @@ def formazione_integrita(request):
     if not _can_edit_formazione(request):
         messages.error(request, "La pagina «Integrità dati» è riservata a chi gestisce la formazione.")
         return redirect("anagrafica:formazione_dashboard")
-    if request.method == "POST" and request.POST.get("azione") in ("futuri_data", "futuri_prova", "futuri_annulla"):
+    if request.method == "POST" and request.POST.get("azione") in ("futuri_data", "futuri_prova", "futuri_annulla", "futuri_ok"):
         return _futuri_azione(request)
     if request.method == "POST" and request.POST.get("azione") in ("prima_ok", "prima_prova", "prima_annulla"):
         return _prima_azione(request)
@@ -212,6 +212,8 @@ def formazione_integrita(request):
         "futuri": fi.record_date_da_correggere(),
         "prima_assunzione": [g for g in prima_tutti if not prima_causa or g["causa"] == prima_causa],
         "dopo_cessazione": _con_nomi(fi.record_dopo_cessazione()),
+        "prima_n_hr": sum(g["n_hr"] for g in prima_tutti),
+        "prima_confronto": fi.hr_presenti()[1],
         "copie_persona": copie,
         "copie_n_righe": sum(g["n"] for g in copie),
         "copie_n_certe": sum(g["n_certe"] for g in copie),
@@ -414,6 +416,21 @@ def _futuri_azione(request):
     motivo = (request.POST.get("motivo") or "").strip()
     if azione == "futuri_annulla" and not motivo:
         messages.error(request, "Scrivi il motivo dell'annullamento.")
+        return redirect(torna)
+    if azione == "futuri_ok":
+        esito = fi.conferma_date_fine(ids, request.user, motivo)
+        _audit_formazione(request, "integrita_futuri_ok", {"record": ids[:200], "confermati": esito["confermati"],
+                                                           "nota": motivo, "saltati": len(esito["saltati"])})
+        n = esito["confermati"]
+        if n:
+            messages.success(request, f"{n} completament{'o' if n == 1 else 'i'} di {esito['persone']} person"
+                                      f"{'a' if esito['persone'] == 1 else 'e'}: la data di fine corso resta e non "
+                                      "tornano più in questo controllo.")
+        if esito["saltati"]:
+            conta: dict[str, int] = {}
+            for _pk, m in esito["saltati"]:
+                conta[m] = conta.get(m, 0) + 1
+            messages.warning(request, "Non toccati: " + "; ".join(f"{v} · {k}" for k, v in conta.items()))
         return redirect(torna)
     record = list(TrainingEmployeeRecord.objects.filter(pk__in=ids).select_related("corso", "sessione"))
     if azione in ("futuri_prova", "futuri_data"):

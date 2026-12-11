@@ -13,6 +13,23 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 - `anagrafica/views_scheda_professionale.py`, `components/_scheda_prof_laterale.html`, `tests_scheda_professionale.py`: l'indirizzo di un pannello della scheda laterale, aperto direttamente (nuova scheda del browser, Ctrl+clic, indirizzo copiato), mostrava il solo frammento senza grafica. Ora rimanda alla pagina completa: la persona alla sua scheda professionale, gli altri pannelli alla pagina con la scheda laterale già aperta (`?apri=`).
 
+### Formazione › Integrità dati: «Va bene così» sulle date di fine corso
+
+Dopo «Porta alla data reale» restavano 288 righe senza presenze a registro: la data vera non c'è in nessun file (né HR TOOLS né gli inventari), la fine del corso è l'unica nota (scelta dell'utente l'11/12/2026: tenerla).
+
+- `anagrafica/models_formazione.py`, migrazione `0305_formazione_data_fine_ok`: `TrainingEmployeeRecord.data_fine_ok_il/_da`.
+- `anagrafica/services/formazione_integrita.py`: `conferma_date_fine()`; `record_date_da_correggere()` salta le righe confermate e segna `confermabile` (fine di un'edizione lunga senza data reale nota, o con la data firmata da attestato/edizione approvata). Non si confermano le date nel futuro né quelle che «Porta alla data reale» sa correggere.
+- `anagrafica/views_formazione_integrita.py`, `templates/anagrafica/pages/formazione_integrita.html`: in «Date da correggere» i pulsanti «Seleziona quelle senza data reale» e «Va bene così» (nota facoltativa); la data non cambia, la riga esce dall'elenco, la conferma resta nelle note del completamento.
+- Test: `anagrafica/tests_formazione_date_reali.py`. Deploy: migrazione anagrafica 0305.
+
+### Formazione › Integrità dati: i corsi che HR TOOLS conferma non si annullano
+
+In produzione l'11/12/2026 un annullamento in blocco di 87 completamenti «prima dell'assunzione» ha tolto 61 corsi che HR TOOLS conferma: erano veri, è la data di ingresso nella scheda a essere incompleta (ripristinabili dalla foto).
+
+- `anagrafica/services/formazione_integrita.py`: `confermato_da_hr()`; `record_prima_assunzione()` e `record_dopo_cessazione()` segnano ogni riga con `in_hr` (dall'ultimo «Confronto HR TOOLS»); `annulla_fuori_rapporto()` non annulla le righe confermate (`BLOCCO_HR_FUORI`). Testo «Cosa fare» della causa «Edizioni interne prima dell'ingresso» aggiornato.
+- `anagrafica/views_formazione_integrita.py`, `templates/anagrafica/pages/formazione_integrita.html`: avviso con il numero di corsi confermati, etichetta «HR TOOLS conferma» sulla riga, pulsanti «Seleziona i confermati da HR TOOLS» (per «Va bene così») e «Seleziona le interne che HR TOOLS non ha» (per l'annullamento); senza un confronto caricato la pagina chiede di caricare l'export prima di annullare.
+- Test: `anagrafica/tests_formazione_fuori_rapporto.py`. Nessuna migrazione.
+
 ### Formazione › Integrità dati: l'esito resta scritto nel riquadro
 
 Provato in produzione l'11/12/2026: «Prova a secco» sembrava non fare niente, perché l'esito usciva solo come avviso a comparsa che sparisce in pochi secondi; e dopo la prima passata sui «Corsi copiati da un'altra persona» le righe rimaste (con attestato già emesso) sparivano dall'elenco.
