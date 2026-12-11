@@ -16,7 +16,12 @@ class PulisciStaticOrfaniTests(SimpleTestCase):
             "staticfiles.json": json.dumps({"paths": {
                 "core/css/theme.css": "core/css/theme.111111111111.css",
                 "core/js/app.js": "core/js/app.222222222222.js",
+                # Su Windows il manifest scrive cosi' immagini e font.
+                "core/img/logo.png": "core\\img\\logo.333333333333.png",
             }, "version": "1.1"}),
+            "core/img/logo.png": "nuovo",
+            "core/img/logo.333333333333.png": "nuovo",
+            "core/img/logo.dddddddddddd.png": "vecchio",  # orfano
             "core/css/theme.css": "nuovo",
             "core/css/theme.111111111111.css": "nuovo",
             "core/css/theme.aaaaaaaaaaaa.css": "vecchio",  # orfano
@@ -42,12 +47,14 @@ class PulisciStaticOrfaniTests(SimpleTestCase):
 
     def test_elimina_solo_le_copie_con_hash_vecchio(self):
         out = self._run()
-        self.assertIn("eliminati: 2 di 2", out)
+        self.assertIn("eliminati: 3 di 3", out)
+        self.assertFalse((self.root / "core/img/logo.dddddddddddd.png").exists())
         self.assertFalse((self.root / "core/css/theme.aaaaaaaaaaaa.css").exists())
         self.assertFalse((self.root / "core/js/app.bbbbbbbbbbbb.js").exists())
         for rel in ("core/css/theme.css", "core/css/theme.111111111111.css",
                     "core/js/app.222222222222.js", "vendor/lib.cccccccccccc.js",
-                    "core/css/extra.css", "staticfiles.json"):
+                    "core/css/extra.css", "staticfiles.json",
+                    "core/img/logo.333333333333.png", "core/img/logo.png"):
             self.assertTrue((self.root / rel).exists(), rel)
 
     def test_dry_run_non_cancella(self):
