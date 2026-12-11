@@ -1065,7 +1065,9 @@ def record_copie_altra_persona(presenti=None, confronto=None) -> list[dict]:
     data, registrato in un'importazione successiva, e nell'importazione di X Y in quell'edizione non
     c'era. Tra tutte le persone che hanno copie di Y conta solo quella che ne ha di più, e solo se
     almeno ``SOGLIA_COPIE_FUORI`` cadono fuori dal suo periodo di lavoro: così restano fuori i
-    compagni di corso.
+    compagni di corso. La coppia si riconosce contando anche le copie già annullate: dopo una prima
+    passata le righe rimaste (con attestato, o da verificare) restano in elenco invece di sparire
+    perché sotto soglia.
 
     Per le coppie trovate entrano anche le righe di X in un'edizione dove Y non c'è, quando Y ha
     un completamento successivo con lo stesso codice di edizione HR e la stessa data (l'edizione
@@ -1086,14 +1088,17 @@ def record_copie_altra_persona(presenti=None, confronto=None) -> list[dict]:
     per_ed = defaultdict(list)
     per_persona = defaultdict(list)
     data_di = {}
-    for pk, lid, sid, cid, d, creato, codice in (
-            TrainingEmployeeRecord.objects.filter(sessione__isnull=False, data_completamento__isnull=False)
+    validi = set()
+    for pk, lid, sid, cid, d, creato, codice, annullato in (
+            TrainingEmployeeRecord.tutti.filter(sessione__isnull=False, data_completamento__isnull=False)
             .values_list("pk", "legacy_anagrafica_id", "sessione_id", "corso_id", "data_completamento", "created_at",
-                         "sessione__codice_sessione")):
+                         "sessione__codice_sessione", "annullato_il")):
         giorno = timezone.localtime(creato).date() if timezone.is_aware(creato) else creato.date()
-        per_ed[sid].append((pk, lid, cid, d, giorno))
-        per_persona[lid].append((pk, sid, d, giorno, codice_edizione_hr(codice)))
+        per_ed[sid].append((pk, lid, cid, d, giorno, annullato is None))
         data_di[pk] = d
+        if annullato is None:
+            validi.add(pk)
+            per_persona[lid].append((pk, sid, d, giorno, codice_edizione_hr(codice)))
     ingresso, fine = date_ingresso(set(per_persona)), cessazioni(set(per_persona))
 
     def fuori(lid, d):
@@ -1103,9 +1108,9 @@ def record_copie_altra_persona(presenti=None, confronto=None) -> list[dict]:
     for gruppo in per_ed.values():
         if len(gruppo) < 2:
             continue
-        for pk, x, cid, d, giorno in gruppo:
+        for pk, x, cid, d, giorno, _valido in gruppo:
             stesso_lotto = {o[1] for o in gruppo if o[4] == giorno}
-            dopo = {o[1] for o in gruppo if o[2] == cid and o[3] == d and o[4] > giorno}
+            dopo = {o[1] for o in gruppo if o[5] and o[2] == cid and o[3] == d and o[4] > giorno}
             for y in dopo - stesso_lotto:
                 coppie[(x, y)].append(pk)
     migliore: dict[int, tuple] = {}  # Y → (quante copie, quante fuori periodo, -X)
@@ -1118,7 +1123,7 @@ def record_copie_altra_persona(presenti=None, confronto=None) -> list[dict]:
     azione: dict[int, str] = {}
     for _n, x, y in scelte:
         for pk in coppie[(x, y)]:
-            if origine.setdefault(pk, y) == y:
+            if pk in validi and origine.setdefault(pk, y) == y:
                 azione[pk] = "annulla"
     for _n, x, y in scelte:
         di_y = per_persona[y]

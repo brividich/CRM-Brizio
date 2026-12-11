@@ -59,6 +59,14 @@ body.theme-dark .fint-perche tr.fint-sel td{ background:rgba(254,243,199,.08); }
       </div>
     </div>
 
+    {% if esito_sezione %}
+    <div id="fint-esito" class="fmd-panel" data-sezione="{{ esito_sezione.sezione }}" data-ids="{{ esito_sezione.ids|join:',' }}"{% if esito_sezione.con_attestato %} data-attestato="1"{% endif %} style="padding:12px 16px;margin:0 0 14px;border:2px solid #2563eb;">
+      <strong style="font-size:14px;">{% if esito_sezione.prova %}Esito della prova a secco{% else %}Esito dell'operazione{% endif %}</strong>
+      {% for livello, testo in esito_sezione.righe %}<p style="margin:6px 0 0;padding-left:10px;font-size:13px;border-left:4px solid {% if livello == 'error' %}#dc2626{% elif livello == 'warning' %}#d97706{% elif livello == 'success' %}#16a34a{% else %}#2563eb{% endif %};">{{ testo }}</p>{% endfor %}
+      {% if esito_sezione.ids %}<p class="fmd-muted" style="margin:8px 0 0;font-size:13px;">Le righe della prova sono di nuovo spuntate: se i numeri tornano, premi il pulsante per eseguire.</p>{% endif %}
+    </div>
+    {% endif %}
+
     <section class="fmd-panel" style="padding:16px 20px;margin-bottom:14px;">
       <p style="margin:0 0 8px;font-size:14px;">
         {% if n_anomalie %}<strong>{{ n_anomalie }}</strong> anomalie trovate, di cui <strong>{{ n_correggibili }}</strong> correggibili in automatico.
@@ -345,4 +353,22 @@ body.theme-dark .fint-perche tr.fint-sel td{ background:rgba(254,243,199,.08); }
     </section>
   </div>
 </div>
+{% if esito_sezione %}
+<script>
+(function () {
+  var box = document.getElementById("fint-esito");
+  if (!box) { return; }
+  var sez = document.getElementById(box.dataset.sezione);
+  if (sez) {
+    var h = sez.querySelector("h2");
+    if (h) { h.after(box); } else { sez.prepend(box); }
+    var ids = {};
+    (box.dataset.ids || "").split(",").forEach(function (x) { if (x) { ids[x] = true; } });
+    sez.querySelectorAll("input[name=record_id]:not([disabled])").forEach(function (c) { if (ids[c.value]) { c.checked = true; } });
+    if (box.dataset.attestato) { sez.querySelectorAll("input[name=con_attestato]").forEach(function (c) { c.checked = true; }); }
+  }
+  box.scrollIntoView({block: "center"});
+})();
+</script>
+{% endif %}
 {% endblock %}

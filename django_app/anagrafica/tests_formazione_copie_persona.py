@@ -178,9 +178,15 @@ class CopiePersonaTests(TestCase):
         saltati = dict(esito["saltati"])
         self.assertEqual(saltati[self.di_x[FUORI[0]].pk], fi.BLOCCO_ATTESTATO)
         self.assertEqual(saltati[self.di_x[DENTRO[0]].pk], "HR TOOLS ha la persona in questo corso: resta")
+        # Prima passata senza la spunta: le certe si annullano; le righe rimaste restano in elenco
+        # (la coppia si riconosce anche dalle copie già annullate), pronte per la seconda passata.
+        esito = fi.sistema_copie(self._di_x(), self.user, "Prova", commit=True, presenti=presenti)
+        self.assertEqual((esito["annullati"], esito["spostati"], esito["attestati"]), (6, 0, 0))
+        g = fi.record_copie_altra_persona(presenti)[0]
+        self.assertEqual((g["n"], g["n_certe"], g["n_attestato"]), (3, 0, 2))
         esito = fi.sistema_copie(self._di_x(), self.user, "Prova", commit=True, presenti=presenti, con_attestato=True)
         # con la spunta si annullano anche i due con attestato (quello dell'edizione gemella non passa a Y)
-        self.assertEqual((esito["annullati"], esito["spostati"], esito["attestati"]), (8, 0, 2))
+        self.assertEqual((esito["annullati"], esito["spostati"], esito["attestati"]), (2, 0, 2))
         self.assertEqual(list(TrainingEmployeeRecord.objects.filter(legacy_anagrafica_id=X)
                               .values_list("pk", flat=True)), [self.di_x[DENTRO[0]].pk])
 
@@ -196,11 +202,19 @@ class CopiePersonaTests(TestCase):
         risposta = self.client.post(url, {"azione": "copie_prova", "record_id": ids}, follow=True)
         self.assertContains(risposta, "6 completamenti verrebbero annullati, 1 passerebbero alla persona giusta")
         self.assertContains(risposta, "da verificare: carica l&#x27;export in «Confronto HR TOOLS»: 2")
+        # L'esito resta scritto nel riquadro (l'avviso a comparsa sparisce) con le spunte della prova.
+        self.assertContains(risposta, 'id="fint-esito"')
+        self.assertContains(risposta, 'data-sezione="copie-persona"')
+        self.assertContains(risposta, "Esito della prova a secco")
+        self.assertContains(risposta, 'data-ids="%s"' % ",".join(str(i) for i in ids))
+        self.assertNotContains(self.client.get(url), 'id="fint-esito"')  # una volta sola
         self.assertEqual(TrainingEmployeeRecord.objects.filter(legacy_anagrafica_id=X).count(), 9)
         risposta = self.client.post(url, {"azione": "copie_sistema", "record_id": ids}, follow=True)
         self.assertContains(risposta, "Scrivi il motivo")
         risposta = self.client.post(url, {"azione": "copie_sistema", "record_id": ids, "motivo": "Scheda doppia"},
                                     follow=True)
         self.assertContains(risposta, "6 completamenti annullati, 1 passato alla persona giusta")
+        self.assertContains(risposta, "Esito dell'operazione")
+        self.assertContains(risposta, 'data-ids=""')
         self.assertEqual(TrainingEmployeeRecord.objects.filter(legacy_anagrafica_id=X).count(), 2)
         self.assertTrue(TrainingSnapshot.objects.filter(tipo=fi.TIPO_FOTO_COPIE).exists())
