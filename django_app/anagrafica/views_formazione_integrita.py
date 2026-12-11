@@ -4,6 +4,7 @@ e guida in-app. Le regole stanno in ``services.formazione_integrita``."""
 from __future__ import annotations
 
 import logging
+from functools import wraps
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -207,6 +208,7 @@ def formazione_integrita(request):
         "controlli": controlli,
         "n_anomalie": sum(c.n for c in controlli),
         "n_correggibili": sum(c.n for c in controlli if c.correggibile),
+        "esito_sezione": request.session.pop(_ESITO_SESSIONE, None),
         "futuri": fi.record_date_da_correggere(),
         "prima_assunzione": [g for g in prima_tutti if not prima_causa or g["causa"] == prima_causa],
         "dopo_cessazione": _con_nomi(fi.record_dopo_cessazione()),
@@ -283,6 +285,34 @@ def _copie_persona() -> list[dict]:
     return gruppi
 
 
+_ESITO_SESSIONE = "fint_esito"
+
+
+def _esito_in_pagina(sezione: str):
+    """L'esito di un'azione resta scritto dentro il suo riquadro alla pagina successiva: l'avviso a
+    comparsa sparisce dopo pochi secondi e una prova a secco, che non cambia niente, sembrava non
+    aver fatto nulla. Dopo una prova la pagina rimette anche le spunte, pronte per l'esecuzione."""
+    def decora(fn):
+        @wraps(fn)
+        def interno(request):
+            risposta = fn(request)
+            coda = getattr(getattr(request, "_messages", None), "_queued_messages", None) or []
+            righe = [[m.level_tag or "info", str(m.message)] for m in coda]
+            if righe:
+                prova = (request.POST.get("azione") or "").endswith("_prova")
+                request.session[_ESITO_SESSIONE] = {
+                    "sezione": sezione,
+                    "righe": righe,
+                    "prova": prova,
+                    "ids": [int(x) for x in request.POST.getlist("record_id") if str(x).isdigit()] if prova else [],
+                    "con_attestato": prova and request.POST.get("con_attestato") == "1",
+                }
+            return risposta
+        return interno
+    return decora
+
+
+@_esito_in_pagina("copie-persona")
 def _copie_azione(request):
     """Corsi copiati da un'altra persona: prova a secco o sistemazione con motivo (foto prima)."""
     torna = reverse("anagrafica:formazione_integrita") + "#copie-persona"
@@ -328,6 +358,7 @@ def _copie_azione(request):
     return redirect(torna)
 
 
+@_esito_in_pagina("prima-assunzione")
 def _prima_azione(request):
     """Completamenti fuori dal periodo di lavoro selezionati (prima dell'ingresso o dopo la cessazione):
     «va bene così», prova a secco o annullamento con motivo (foto prima)."""
@@ -371,6 +402,7 @@ def _prima_azione(request):
     return redirect(torna)
 
 
+@_esito_in_pagina("futuri")
 def _futuri_azione(request):
     """Date da correggere selezionate: prova a secco, data reale (ultima presenza, foto prima) o annullamento."""
     azione = request.POST.get("azione")

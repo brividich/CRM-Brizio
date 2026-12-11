@@ -956,6 +956,9 @@ GUIDA = {
                     "«Prova a secco» (dice quanti verrebbero annullati, non scrive niente), «Annulla con motivo (foto prima)»: "
                     "l'iscrizione diventa «Ritirato», l'edizione resta chiusa, la foto si ripristina da «Foto dei dati». "
                     "Non si toccano gli attestati già emessi e le edizioni approvate.",
+                    "Integrità dati: l'esito di «Prova a secco» e delle esecuzioni resta scritto nel riquadro «Esito della "
+                    "prova a secco» / «Esito dell'operazione» dentro la sezione (l'avviso a comparsa sparisce in pochi "
+                    "secondi); dopo una prova le righe tornano spuntate, pronte per l'esecuzione.",
                     "Integrità dati → «Corsi copiati da un'altra persona»: stessi corsi, stesse edizioni e stesse date di "
                     "un'altra persona, che li ha ricevuti in un'importazione successiva, con almeno 5 fuori dal periodo di "
                     "lavoro. La colonna «Cosa succede» dice l'esito: «Si annulla» se la persona giusta ha già il corso in "
