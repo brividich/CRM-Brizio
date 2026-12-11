@@ -9,6 +9,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione › Integrità dati: l'esito resta scritto nel riquadro
+
+Provato in produzione l'11/12/2026: «Prova a secco» sembrava non fare niente, perché l'esito usciva solo come avviso a comparsa che sparisce in pochi secondi; e dopo la prima passata sui «Corsi copiati da un'altra persona» le righe rimaste (con attestato già emesso) sparivano dall'elenco.
+
+- `anagrafica/views_formazione_integrita.py`, `templates/anagrafica/pages/formazione_integrita.html`: dopo «Prova a secco» o un'esecuzione in «Date da correggere», «Completamenti prima dell'assunzione / dopo la cessazione» e «Corsi copiati da un'altra persona», l'esito compare in un riquadro «Esito della prova a secco» / «Esito dell'operazione» dentro la sezione (una volta sola); dopo una prova le righe tornano spuntate, pronte per l'esecuzione.
+- `anagrafica/services/formazione_integrita.py`: `record_copie_altra_persona()` riconosce la coppia contando anche le copie già annullate, così dopo la prima passata le righe rimaste restano in elenco (per la seconda passata con «Anche con attestato già emesso»).
+- Test: `anagrafica/tests_formazione_copie_persona.py`. Nessuna migrazione.
+
 ### Scheda professionale del dipendente
 
 Una pagina per persona con ruolo, reparto, responsabile, mansioni, competenze e sessioni formative, e l'elenco di tutte le persone (richiesta della Qualità, variante scelta dall'utente il 10/12/2026).
