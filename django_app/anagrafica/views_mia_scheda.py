@@ -92,6 +92,19 @@ def _dpi(lid: int, request) -> list:
         return []
 
 
+def _apre_scheda_professionale(request, lid: int) -> bool:
+    """Il collegamento compare solo a chi la pagina la può aprire (lo decide comunque il server)."""
+    from django.urls import reverse
+
+    from core.middleware import acl_allows_path
+
+    try:
+        return bool(acl_allows_path(reverse("anagrafica:scheda_professionale", args=[lid]), django_user=request.user,
+                                    legacy_user=getattr(request, "legacy_user", None), request=None))
+    except Exception:
+        return False
+
+
 @login_required
 def mia_scheda(request):
     lid = _io(request)
@@ -105,6 +118,7 @@ def mia_scheda(request):
     mesi, voci, competenza = _cedolino(lid, request.GET.get("cedolino", ""))
     return render(request, "anagrafica/pages/mia_scheda.html", {
         "collegato": True,
+        "legacy_id": lid if _apre_scheda_professionale(request, lid) else None,
         "nome": naming.nome_completo(row.get("nome"), row.get("cognome")),
         "reparto": row.get("reparto") or "",
         "mansione": row.get("mansione") or "",

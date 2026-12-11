@@ -9,6 +9,38 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Scheda professionale del dipendente
+
+Una pagina per persona con ruolo, reparto, responsabile, mansioni, competenze e sessioni formative, e l'elenco di tutte le persone (richiesta della Qualità, variante scelta dall'utente il 10/12/2026).
+- `django_app/anagrafica/services/scheda_professionale.py` (nuovo): `sessioni_formative` unisce righe delle sessioni formative, edizioni frequentate senza richiesta e completamenti a libretto (un'edizione collegata a una riga compare una volta sola); `visibili` (Qualità e HR tutti, il responsabile il team, ognuno sé stesso), `elenco`, `mansioni_persona`, `storico_competenza`.
+- `django_app/anagrafica/views_scheda_professionale.py` (nuovo), `urls.py`: `/anagrafica/competenze/scheda-professionale/` (elenco con ricerca, reparto, responsabile), `/anagrafica/competenze/scheda-professionale/<id>/` (scheda di sei righe), `…/pannello/<tipo>/…` (scheda laterale: persona, mansione, competenza, competenze, sessioni, ruolo, reparto, team).
+- Template `pages/schede_professionali.html`, `pages/scheda_professionale.html`, `components/_scheda_prof_laterale.html` (scheda laterale navigabile con percorso e «← Indietro»), `partials/_scheda_prof_pannello*.html`. Dalla mansione e dalla competenza si apre la richiesta RAM/RAC già compilata.
+- `django_app/anagrafica/exports_scheda_professionale.py` (nuovo), `exports.py`: export PDF ed Excel `schede_professionali` e `scheda_professionale_sessioni`, solo con le persone visibili all'utente.
+- Migrazione `0304_scheda_professionale_acl_menu`: permesso delle quattro rotte copiato da `anagrafica:sessioni`, voce «Schede professionali» in Organizzazione → Richieste.
+- `pages/mio_team.html` («Scheda professionale»), `pages/mia_scheda.html` e `views_mia_scheda.py` («La mia scheda professionale», solo a chi la può aprire).
+- `django_app/core/guide_moduli/contenuti/anagrafica.py`, `docs/moduli/anagrafica.md`: sezione «Scheda professionale del dipendente».
+- `django_app/anagrafica/tests_scheda_professionale.py`: 13 test.
+- Deploy: migrazione `anagrafica 0304`; niente `collectstatic`.
+
+### Sessioni formative: tempi diversi nella stessa sessione, «Apprendimento», «In ritardo»
+
+Un corso di una settimana e un affiancamento di sei mesi nella stessa sessione: prima la competenza del corso restava fuori dalla skill matrix fino alla chiusura (scelte dell'utente del 10/12/2026).
+- `django_app/anagrafica/models_sessioni.py`, migrazione `0301_sessioni_righe_tempi`: su ogni riga «Fine prevista» (`fine_prevista`) e `in_matrice_il`; la modalità A si chiama «Apprendimento» (stesso valore salvato, stesse regole: tutor, periodo, ore, MOD.040).
+- `django_app/anagrafica/services/sessioni.py`: una riga valutata positiva scrive subito il livello della competenza nella skill matrix (evento «Skill matrix: competenza aggiornata»); una valutazione corretta al ribasso abbassa le voci che la riga aveva scritto; il livello della mansione cambia sempre e solo alla chiusura firmata. Chiusa negativa: le competenze già acquisite restano. Fine prevista: per l'apprendimento è «Al», per il corso la fine dell'edizione o la data scritta; lo spostamento resta nella storia. `fine_prevista`, `in_ritardo`, `in_attesa` per la sessione. Alla chiusura non nasce più una riga di storico doppia per una competenza già al livello.
+- `django_app/anagrafica/views_sessioni.py`, `templates/anagrafica/pages/sessione_dettaglio.html`, `sessioni_elenco.html`, `partials/_sessione_stato.html`: colonna «Fine prevista», filtro e segnale «In ritardo» (solo a video, nessuna mail), frase «In attesa: …» in testa alla sessione, «Nella skill matrix dal…» sulla riga.
+- `django_app/anagrafica/services/sessione_pdf.py`: testi del verbale allineati.
+- Guide: `core/guide_moduli/contenuti/anagrafica.py` (sezione «Sessioni formative»), `docs/moduli/anagrafica.md`. Test: `anagrafica/tests_sessioni.py` (`TempiDiversiTests`).
+- Deploy: migrazione `anagrafica 0301`; niente `collectstatic`.
+
+### Sessioni formative: corso non a catalogo creato dalla riga, «da verificare»
+
+- `django_app/anagrafica/services/sessioni_corso.py` (nuovo): chi valuta la riga crea corso ed edizione («Presso ente esterno») e la persona viene iscritta; prima il portale cerca i corsi simili a catalogo con le regole di «Corsi doppi» e, se ce ne sono, chiede la conferma «È un corso nuovo». Il corso nasce nel piano `DA-VERIFICARE` con `da_verificare`; la Qualità o HR lo confermano («Verificato») o lo accorpano.
+- `django_app/anagrafica/models_formazione.py`, migrazione `0302_corso_da_verificare`: `da_verificare`, `verificato_da_nome`, `verificato_il` sul corso. Migrazione `0303_sessioni_corso_acl`: permesso delle due rotte nuove copiato da `anagrafica:sessioni`.
+- `django_app/anagrafica/views_sessioni.py`, `urls.py`: `/anagrafica/competenze/sessioni/riga/<id>/crea-corso/`, `/anagrafica/competenze/sessioni/corso/<id>/verificato/`; avviso a MSO quando nasce un corso da verificare.
+- `templates/anagrafica/pages/sessione_dettaglio.html`: pulsante e finestra «Corso non a catalogo»; `sessioni_elenco.html`: riquadro «Corsi da verificare» con i simili a catalogo.
+- Guide: `core/guide_moduli/contenuti/anagrafica.py`, `docs/moduli/anagrafica.md`. Test: `anagrafica/tests_sessioni.py` (`CorsoNonACatalogoTests`).
+- Deploy: migrazioni `anagrafica 0302` e `0303`; niente `collectstatic`.
+
 ### Misura di velocità: la sezione «Processi» letta da remoto dice perché fallisce e prova anche DCOM
 
 - **Perché** (misure del 10/12/2026): da remoto la sezione finiva con «RuntimeError: #< CLIXML …», cioè l'avanzamento di PowerShell preso per errore, e la CPU e la memoria dei processi Waitress e qcluster non si vedevano.

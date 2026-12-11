@@ -460,6 +460,11 @@ class TrainingCourse(models.Model):
     note           = models.TextField(blank=True)
     versione       = models.CharField(max_length=10, default="1.0")
     is_active      = models.BooleanField(default=True)
+    # Corso creato da una sessione formativa perché non era a catalogo: la Qualità lo
+    # conferma oppure lo accorpa a un corso esistente (Corsi doppi).
+    da_verificare  = models.BooleanField(default=False, db_index=True)
+    verificato_da_nome = models.CharField(max_length=160, blank=True, default="")
+    verificato_il  = models.DateTimeField(null=True, blank=True)
     created_at     = models.DateTimeField(auto_now_add=True)
     updated_at     = models.DateTimeField(auto_now=True)
     created_by     = models.ForeignKey(

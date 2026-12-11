@@ -10,11 +10,15 @@ Specifica della Qualità v1.0 (23/11/2026):
 - valuta il responsabile della persona, oppure la Qualità o HR;
 - la modalità di una riga, una volta scelta, cambia solo verso C (corso), e il cambio resta scritto;
 - si chiude quando ogni riga è fatta e ci sono le due firme: chi ha il ruolo che ha approvato (RDD
-  per le mansioni, MSO per le competenze; con righe in affiancamento conferma di aver visto i
+  per le mansioni, MSO per le competenze; con righe in apprendimento conferma di aver visto i
   MOD.040) e la persona, nel portale oppure su carta registrata da Qualità o HR;
-- alla chiusura, in una transazione: livelli delle competenze, livello della mansione (per le
-  assegnazioni), richiesta evasa, registro. Chiusa negativa: serve il motivo e la skill matrix
-  non cambia.
+- ogni riga ha la sua fine prevista: passata senza valutazione, riga e sessione sono «in ritardo»
+  (solo a video, nessuna mail);
+- una riga valutata positiva scrive subito il livello di quella competenza nella skill matrix
+  (scelta del 10/12/2026): un corso di una settimana non aspetta un apprendimento di sei mesi;
+- alla chiusura, in una transazione: livello della mansione (per le assegnazioni), competenze non
+  ancora scritte, richiesta evasa, registro. Chiusa negativa: serve il motivo; la mansione non
+  cambia, le competenze già acquisite restano.
 """
 from __future__ import annotations
 
@@ -209,6 +213,8 @@ def _da_edizione(riga: Riga, edizione_id) -> None:
         riga.docente_ente = (getattr(edizione, "erogatore_display", "") or "")[:200]
     if not riga.verifica and valido is not None:
         riga.verifica = Riga.VERIFICA_ATTESTATO
+    if not riga.fine_prevista:
+        riga.fine_prevista = edizione.data_fine
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -452,7 +458,7 @@ def _ore(valore) -> Decimal | None:
 def valuta(a, riga: Riga, *, modalita: str, livello: str = "", nota: str = "", conferma_cambio: bool = False,
            descrizione: str = "", data_verifica=None, tutor_nome: str = "", dal=None, al=None, ore=None,
            registro=None, corso_id=None, docente_ente: str = "", data_corso=None, verifica: str = "",
-           edizione_id=None) -> Riga:
+           edizione_id=None, fine_prevista=None) -> Riga:
     """Scrive modalità ed evidenza della riga. Con un livello è una valutazione; senza, la riga resta in acquisizione."""
     riga = Riga.objects.select_for_update().select_related("sessione").get(pk=riga.pk)
     motivo = motivo_non_valuta(a, riga)
@@ -461,7 +467,7 @@ def valuta(a, riga: Riga, *, modalita: str, livello: str = "", nota: str = "", c
     modalita = (modalita or "").strip().upper()
     livello = (livello or "").strip().upper()
     if modalita not in dict(Riga.MODO_CHOICES):
-        raise SessioneNonValida("Scegli la modalità: pregressa, affiancamento o corso.")
+        raise SessioneNonValida("Scegli la modalità: pregressa, apprendimento o corso.")
     if livello and livello not in LIVELLI:
         raise SessioneNonValida("Livello non valido.")
     prima_modo = riga.modalita
@@ -484,7 +490,7 @@ def valuta(a, riga: Riga, *, modalita: str, livello: str = "", nota: str = "", c
         if registro:
             riga.registro_mod040 = registro
         if livello and not (riga.tutor_nome and riga.dal and riga.ore and riga.registro_mod040):
-            raise SessioneNonValida("Per l'affiancamento servono tutor, inizio, ore e il registro MOD.040 caricato.")
+            raise SessioneNonValida("Per l'apprendimento servono tutor, inizio, ore e il registro MOD.040 caricato.")
     else:
         riga.corso = TrainingCourse.objects.filter(pk=corso_id).first() if corso_id else None
         riga.docente_ente = (docente_ente or "").strip()[:200]
@@ -502,6 +508,16 @@ def valuta(a, riga: Riga, *, modalita: str, livello: str = "", nota: str = "", c
             raise SessioneNonValida(_testo_tetto(riga.competenza_nome, manca["testo"]))
 
     stato_prima = riga.get_stato_display()
+    fine_prima = riga.fine_prevista
+    # Livello già scritto in skill matrix da questa riga: serve se la valutazione viene corretta al ribasso.
+    scritto = riga.livello_raggiunto if riga.in_matrice_il else ""
+    nuova_fine = _data(fine_prevista)
+    if modalita == Riga.MODO_AFFIANCAMENTO:
+        riga.fine_prevista = riga.al  # «Al» è la fine prevista del periodo: spostarla resta nella storia
+    elif modalita == Riga.MODO_PREGRESSA:
+        riga.fine_prevista = None
+    elif nuova_fine or not riga.edizione_id:
+        riga.fine_prevista = nuova_fine  # con un'edizione e nessuna data scritta resta la fine dell'edizione
     riga.modalita = modalita
     riga.nota = (nota or "").strip()
     if livello:
@@ -518,10 +534,27 @@ def valuta(a, riga: Riga, *, modalita: str, livello: str = "", nota: str = "", c
         s.save(update_fields=["stato"])
     if prima_modo and modalita != prima_modo:
         _evento(s, a, "Modalità cambiata", riga=riga, prima=prima_modo, dopo=modalita, nota=riga.nota)
+    if fine_prima and riga.fine_prevista != fine_prima:
+        _evento(s, a, "Fine prevista spostata", riga=riga, prima=f"{fine_prima:%d/%m/%Y}",
+                dopo=f"{riga.fine_prevista:%d/%m/%Y}" if riga.fine_prevista else "nessuna", nota=riga.competenza_nome)
     _evento(s, a, "Competenza valutata" if livello else "Modalità scelta", riga=riga, prima=stato_prima,
             dopo=f"{riga.get_stato_display()}{f' · livello {livello}' if livello else ''}",
             nota=f"{riga.competenza_nome} · {riga.get_modalita_display()}")
+    if livello and (riga.stato == Riga.STATO_POSITIVA or scritto):
+        _scrivi_in_matrice(a, riga, corregge=scritto)
     return riga
+
+
+def _scrivi_in_matrice(a, riga: Riga, *, corregge: str = "") -> None:
+    """Il livello della riga entra subito nella skill matrix, senza aspettare la chiusura della sessione."""
+    abilitazioni = list(AbilitazioneMacchina.objects.filter(legacy_anagrafica_id=riga.legacy_anagrafica_id, in_lista=True)
+                        .select_related("competenza").prefetch_related("competenza__competenze"))
+    note = _applica_competenza(a, riga, abilitazioni, corregge=corregge)
+    riga.in_matrice_il = timezone.now()
+    riga.save(update_fields=["in_matrice_il"])
+    if note:
+        _evento(riga.sessione, a, "Skill matrix: competenza aggiornata", riga=riga, dopo=riga.livello_raggiunto,
+                nota="\n".join(note) + "\nSessione ancora aperta: la mansione cambia alla chiusura.")
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -561,7 +594,7 @@ def firma_approvatore(a, sessione: S, *, visto_mod040: bool = False) -> S:
     if motivo:
         raise SessioneNonValida(motivo)
     if ha_affiancamento(sessione) and not visto_mod040:
-        raise SessioneNonValida("Ci sono righe in affiancamento: conferma di aver visto i registri MOD.040.")
+        raise SessioneNonValida("Ci sono righe in apprendimento: conferma di aver visto i registri MOD.040.")
     sessione.firma_approvatore_da, sessione.firma_approvatore_nome = a.user, (a.nome or "")[:160]
     sessione.firma_approvatore_il, sessione.benestare_mod040 = timezone.now(), bool(visto_mod040)
     sessione.save(update_fields=["firma_approvatore_da", "firma_approvatore_nome", "firma_approvatore_il",
@@ -641,31 +674,39 @@ def motivo_non_chiude(a, sessione: S) -> str:
     return ""
 
 
-def _applica_competenza(a, riga: Riga, abilitazioni) -> list[str]:
-    """Scrive il livello raggiunto sulle competenze della persona; restituisce le righe di storia."""
+def _applica_competenza(a, riga: Riga, abilitazioni, *, corregge: str = "") -> list[str]:
+    """Scrive il livello raggiunto sulle competenze della persona; restituisce le righe di storia.
+
+    Non abbassa mai un livello, tranne quando la riga stessa viene corretta: ``corregge`` è il livello
+    che questa riga aveva già scritto, e solo le voci rimaste a quel livello scendono al nuovo.
+    """
     note = []
-    if riga.stato != Riga.STATO_POSITIVA or not riga.livello_raggiunto:
+    nuovo = riga.livello_raggiunto
+    if not nuovo or (riga.stato != Riga.STATO_POSITIVA and not corregge):
         return note
+    ribasso = bool(corregge) and ordinale_livello(nuovo) < ordinale_livello(corregge)
+    trovate = 0
     for ab in abilitazioni:
         voci = [v for v in ab.competenza.competenze.all()
                 if (riga.voce_id and v.pk == riga.voce_id) or (riga.catalogo_id and v.catalogo_id == riga.catalogo_id)] \
             if ab.competenza_id else []
         for voce in voci:
+            trovate += 1
             esistente = AbilitazioneMacchinaVoce.objects.filter(abilitazione=ab, voce=voce).first()
             prima = esistente.livello if esistente else ""
-            if _basta(prima, riga.livello_raggiunto):
+            if _basta(prima, nuovo) and not (ribasso and prima == corregge):
                 continue
-            AbilitazioneMacchinaVoce.objects.update_or_create(abilitazione=ab, voce=voce,
-                                                              defaults={"livello": riga.livello_raggiunto})
-            competenze_catalogo.registra_storico(ab, voce, prima, riga.livello_raggiunto, user=a.user)
-            note.append(f"{voce.nome}: {prima or '—'} → {riga.livello_raggiunto}")
-    if not note and riga.catalogo_id:
+            AbilitazioneMacchinaVoce.objects.update_or_create(abilitazione=ab, voce=voce, defaults={"livello": nuovo})
+            competenze_catalogo.registra_storico(ab, voce, prima, nuovo, user=a.user)
+            note.append(f"{voce.nome}: {prima or '—'} → {nuovo}" + (" (valutazione corretta)" if ribasso else ""))
+    gia_a_storico = bool(riga.in_matrice_il) and not (corregge and corregge != nuovo)
+    if not trovate and riga.catalogo_id and not gia_a_storico:
         # La competenza non è ancora richiesta da nessuna mansione della persona: resta nello storico.
         ValutazioneCompetenzaStorico.objects.create(
             legacy_anagrafica_id=riga.legacy_anagrafica_id, catalogo_id=riga.catalogo_id,
-            competenza_nome=riga.competenza_nome, livello_prima=riga.livello_oggi, livello=riga.livello_raggiunto,
+            competenza_nome=riga.competenza_nome, livello_prima=corregge or riga.livello_oggi, livello=nuovo,
             valutato_da=(a.nome or "")[:200])
-        note.append(f"{riga.competenza_nome}: {riga.livello_oggi or '—'} → {riga.livello_raggiunto} (solo storico)")
+        note.append(f"{riga.competenza_nome}: {corregge or riga.livello_oggi or '—'} → {nuovo} (solo storico)")
     return note
 
 
@@ -781,6 +822,31 @@ def visibili(a):
             .filter(richiesta__in=richieste.values("pk")))
 
 
+def fine_prevista(sessione: S):
+    """La fine prevista più lontana fra le righe ancora da valutare; None se nessuna ne ha una."""
+    date_ = [r.fine_prevista for r in sessione.righe.all() if r.fine_prevista and not r.fatta]
+    return max(date_) if date_ and sessione.aperta else None
+
+
+def in_ritardo(sessione: S) -> bool:
+    return sessione.aperta and any(r.in_ritardo for r in sessione.righe.all())
+
+
+def in_attesa(sessione: S) -> str:
+    """Che cosa manca, in una frase: «Apprendimento Misure, fine prevista 15/06/2027»."""
+    if not sessione.aperta:
+        return ""
+    pezzi = []
+    for r in sessione.righe.all():
+        if r.fatta:
+            continue
+        testo = f"{r.get_modalita_display() or 'Da assegnare'} {r.competenza_nome}"
+        if r.fine_prevista:
+            testo += f", fine prevista {r.fine_prevista:%d/%m/%Y}" + (" (in ritardo)" if r.in_ritardo else "")
+        pezzi.append(testo)
+    return "; ".join(pezzi[:4]) + (f" e altre {len(pezzi) - 4}" if len(pezzi) > 4 else "")
+
+
 def tocca_a(sessione: S) -> str:
     if not sessione.aperta:
         return ""
@@ -809,7 +875,8 @@ def righe(sessioni) -> list[dict]:
         if altri > 0:
             persona += f" e altre {altri}" if altri > 1 else " e un'altra persona"
         out.append({"sessione": s, "persona": persona, "nomi": nomi,
-                    "fatte": sum(1 for r in tutte if r.fatta), "totale": len(tutte), "tocca_a": tocca_a(s)})
+                    "fatte": sum(1 for r in tutte if r.fatta), "totale": len(tutte), "tocca_a": tocca_a(s),
+                    "fine_prevista": fine_prevista(s), "in_ritardo": in_ritardo(s), "in_attesa": in_attesa(s)})
     return out
 
 
@@ -832,7 +899,7 @@ def passi(sessione: S) -> list[dict]:
         ("Competenze", f"{fatte} di {len(tutte)} valutate", fatte == len(tutte)),
         (f"Firma {sigla}", sessione.firma_approvatore_nome or "Da firmare", bool(sessione.firma_approvatore_il)),
         _passo_firme_persone(sessione),
-        ("Chiusa", sessione.get_stato_display() if not sessione.aperta else "Livelli nella skill matrix", not sessione.aperta),
+        ("Chiusa", sessione.get_stato_display() if not sessione.aperta else "Livello della mansione", not sessione.aperta),
     ]
     out, corrente = [], None
     for nome, sotto, fatto in voci:

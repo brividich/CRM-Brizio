@@ -203,14 +203,40 @@ GUIDA = {
             ],
         },
         {
+            "id": "scheda-professionale",
+            "titolo": "Scheda professionale del dipendente",
+            "blocchi": [
+                ("p", "Organizzazione → Richieste → «Schede professionali». L'elenco ha una riga per persona con "
+                      "ruolo, reparto, responsabile e mansioni (accanto alla mansione il livello). Qualità e HR "
+                      "vedono tutti, il responsabile il suo team, ognuno sé stesso. La scheda di una persona si "
+                      "apre anche da «Il mio team» («Scheda professionale») e da «La mia scheda»."),
+                ("def", [
+                    ("La scheda", "sei righe: Ruolo, Reparto, Responsabile, Mansioni, Competenze, Sessioni formative. "
+                                  "Ogni voce si clicca e apre a destra la sua scheda laterale."),
+                    ("Scheda laterale", "si naviga come una seconda pagina: dalla mansione alle sue competenze, dalla "
+                                        "competenza alle sessioni formative e allo «Storico dei livelli». In alto il "
+                                        "percorso e «← Indietro»; Esc o × la chiudono."),
+                    ("Sessioni formative", "tutti i fatti formativi della persona in un elenco solo: le righe delle "
+                                           "sessioni formative (Pregressa, Apprendimento, Corso), le edizioni dei corsi "
+                                           "frequentate senza una richiesta e i completamenti a libretto. Filtri: "
+                                           "«Corsi», «Apprendimento», «Pregresse», «In corso», «In ritardo»."),
+                    ("Intervenire", "«Chiedi un livello più alto» sulla mansione e «Chiedi l'aggiornamento della "
+                                    "competenza» aprono la richiesta già compilata; compaiono a chi può aprirla. Il "
+                                    "livello cambia solo attraverso la sessione formativa."),
+                    ("Esportare", "«Esporta PDF» ed «Esporta Excel»: nell'elenco le persone che vedi con i filtri "
+                                  "scelti, nella scheda le sessioni formative della persona."),
+                ]),
+            ],
+        },
+        {
             "id": "sessioni-formative",
             "titolo": "Sessioni formative: dalla richiesta approvata al nuovo livello",
             "blocchi": [
                 ("p", "Organizzazione → Richieste → «Sessioni formative» (la stessa pagina è anche in Competenze → "
                       "Formazione). Una richiesta approvata di assegnazione di mansione o di acquisizione di competenza "
                       "diventa una sessione formativa (SF-anno-numero): le competenze da acquisire, come, chi le "
-                      "valuta e le firme di chiusura. I livelli nella skill matrix cambiano solo quando la sessione si "
-                      "chiude. In alto «+ Nuova sessione formativa» (per chi gestisce la formazione) apre "
+                      "valuta e le firme di chiusura. Ogni competenza valutata positiva entra subito nella skill matrix; "
+                      "il livello della mansione cambia quando la sessione si chiude. In alto «+ Nuova sessione formativa» (per chi gestisce la formazione) apre "
                       "direttamente la creazione di un'edizione di corso."),
                 ("def", [
                     ("Aprire", "la Qualità o HR, con «Apri la sessione formativa» nella richiesta approvata (o "
@@ -220,19 +246,36 @@ GUIDA = {
                     ("Valutare", "il responsabile della persona, la Qualità o HR: «Valuta» sulla riga, scegli la "
                                  "modalità e il livello raggiunto. «Non ancora» lascia la riga «In acquisizione»."),
                     ("P · Pregressa", "esperienza già maturata: descrizione della verifica e data."),
-                    ("A · Affiancamento", "tutor, periodo, ore e il registro MOD.040 firmato (PDF o foto) caricato."),
+                    ("A · Apprendimento", "affiancamento sul lavoro: tutor, periodo, ore e il registro MOD.040 firmato (PDF o "
+                                         "foto) caricato. «Al (fine prevista)» è la data entro cui valutare."),
+                    ("Tempi diversi", "ogni riga ha la sua «Fine prevista»: per un corso la fine dell'edizione (o la "
+                                      "data che scrivi), per un apprendimento la fine del periodo. Un corso di una "
+                                      "settimana valutato positivo vale subito nella skill matrix («Nella skill matrix "
+                                      "dal…»), anche se nella stessa sessione c'è un apprendimento di sei mesi."),
+                    ("In ritardo", "passata la fine prevista senza valutazione, riga e sessione mostrano «In ritardo» "
+                                   "(filtro «In ritardo» nell'elenco). Nessuna mail: si valuta oppure si sposta la data, "
+                                   "e lo spostamento resta nella storia."),
                     ("C · Corso", "corso a catalogo oppure docente/ente, e una verifica: attestato, test o conferma "
                                   "del responsabile."),
+                    ("Corso non a catalogo", "sulla riga, «Corso non a catalogo»: titolo, date, ore, docente o ente. "
+                                             "Se a catalogo ci sono corsi simili il portale li elenca: scegline uno "
+                                             "da «Modifica», oppure spunta «È un corso nuovo». Nascono il corso, «da "
+                                             "verificare», e la sua edizione (presso ente esterno) con la persona "
+                                             "iscritta: attestato ed esito si registrano nell'edizione."),
+                    ("Corsi da verificare", "per la Qualità o HR, in fondo all'elenco delle sessioni: «Verificato» "
+                                            "conferma il corso; se è il doppione di un corso esistente si accorpa da "
+                                            "«Corsi doppi». I corsi nascono nel piano «Corsi da verificare»."),
                     ("Cambio di modalità", "una volta scelta, la modalità cambia solo verso «Corso», con la conferma: "
                                            "il cambio resta nella storia."),
                     ("Firme", "quando ogni riga è valutata firma chi ha il ruolo che ha approvato: RDD per le "
-                              "mansioni, MSO per le competenze. Con righe in affiancamento conferma di aver visto i "
+                              "mansioni, MSO per le competenze. Con righe in apprendimento conferma di aver visto i "
                               "registri MOD.040. Poi firma la persona dal portale («Firmo: ho ricevuto questa "
                               "formazione»); se ha firmato su carta, la Qualità o HR registrano data e foglio."),
-                    ("Chiudere", "la Qualità o HR. In un solo passo: livelli delle competenze, livello della mansione "
-                                 "(da I al livello chiesto), richiesta «Evasa», storia."),
-                    ("Chiusa negativa", "con il motivo obbligatorio (per esempio contratto non confermato). La skill "
-                                        "matrix non cambia: una mansione in formazione resta I finché una richiesta di "
+                    ("Chiudere", "la Qualità o HR. In un solo passo: livello della mansione (da I al livello chiesto), "
+                                 "competenze non ancora scritte, richiesta «Evasa», storia."),
+                    ("Chiusa negativa", "con il motivo obbligatorio (per esempio contratto non confermato). Le "
+                                        "competenze già valutate positive restano nella skill matrix; la mansione non "
+                                        "cambia: una mansione in formazione resta I finché una richiesta di "
                                         "rimozione non la toglie."),
                 ]),
                 ("def", [
