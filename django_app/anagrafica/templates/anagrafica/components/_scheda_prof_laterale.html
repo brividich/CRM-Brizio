@@ -40,7 +40,7 @@ body.theme-dark .sp-p-titolo, body.theme-dark .sp-p-dati dd, body.theme-dark .sp
 body.theme-dark .sp-chip { background:var(--surface); color:var(--text); border-color:var(--border); }
 </style>
 <div class="sp-velo" data-sp-velo hidden></div>
-<aside class="sp-drawer" data-sp-drawer aria-label="Scheda" aria-hidden="true" tabindex="-1">
+<aside class="sp-drawer" data-sp-drawer data-sp-base="{% url 'anagrafica:schede_professionali' %}pannello/" aria-label="Scheda" aria-hidden="true" tabindex="-1">
   <div class="sp-d-barra">
     <button type="button" class="sp-d-indietro" data-sp-indietro hidden>← Indietro</button>
     <div class="sp-d-percorso" data-sp-percorso></div>
@@ -80,6 +80,12 @@ body.theme-dark .sp-chip { background:var(--surface); color:var(--text); border-
       })
       .catch(function () { corpo.innerHTML = '<p class="sp-p-vuoto">Scheda non disponibile.</p>'; });
   }
+  function apri(url, sostituisci) {
+    if (sostituisci && pila.length) pila.pop();
+    pila.push({ url: url, titolo: '' });
+    dr.classList.add('is-on'); dr.setAttribute('aria-hidden', 'false'); velo.hidden = false;
+    carica();
+  }
   function chiudi() { dr.classList.remove('is-on'); dr.setAttribute('aria-hidden', 'true'); velo.hidden = true; pila = []; if (ultimo) ultimo.focus(); }
   document.addEventListener('click', function (e) {
     var a = e.target.closest('[data-sp-apri]');
@@ -87,15 +93,15 @@ body.theme-dark .sp-chip { background:var(--surface); color:var(--text); border-
       if (e.ctrlKey || e.metaKey || e.shiftKey) return;
       e.preventDefault();
       if (!dr.contains(a)) { pila = []; ultimo = a; }
-      if (a.hasAttribute('data-sp-sostituisci') && pila.length) pila.pop();
-      pila.push({ url: a.getAttribute('href'), titolo: '' });
-      dr.classList.add('is-on'); dr.setAttribute('aria-hidden', 'false'); velo.hidden = false;
-      carica();
+      apri(a.getAttribute('href'), a.hasAttribute('data-sp-sostituisci'));
       return;
     }
     if (e.target.closest('[data-sp-indietro]')) { pila.pop(); carica(); return; }
     if (e.target.closest('[data-sp-chiudi]') || e.target === velo) chiudi();
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && dr.classList.contains('is-on')) chiudi(); });
+  // Pannello aperto come pagina: il server rimanda qui con ?apri=<indirizzo del pannello>.
+  var chiesto = new URLSearchParams(location.search).get('apri');
+  if (chiesto && chiesto.indexOf(dr.dataset.spBase) === 0) apri(chiesto, false);
 })();
 </script>

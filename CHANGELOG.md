@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Scheda professionale: il pannello aperto come pagina non resta senza grafica
+
+- `anagrafica/views_scheda_professionale.py`, `components/_scheda_prof_laterale.html`, `tests_scheda_professionale.py`: l'indirizzo di un pannello della scheda laterale, aperto direttamente (nuova scheda del browser, Ctrl+clic, indirizzo copiato), mostrava il solo frammento senza grafica. Ora rimanda alla pagina completa: la persona alla sua scheda professionale, gli altri pannelli alla pagina con la scheda laterale già aperta (`?apri=`).
+
 ### Formazione › Integrità dati: l'esito resta scritto nel riquadro
 
 Provato in produzione l'11/12/2026: «Prova a secco» sembrava non fare niente, perché l'esito usciva solo come avviso a comparsa che sparisce in pochi secondi; e dopo la prima passata sui «Corsi copiati da un'altra persona» le righe rimaste (con attestato già emesso) sparivano dall'elenco.

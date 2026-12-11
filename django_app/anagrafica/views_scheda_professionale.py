@@ -5,8 +5,11 @@ La vedono la persona, il suo responsabile, la Qualità e HR: lo decide il server
 from __future__ import annotations
 
 from django.contrib.auth.decorators import login_required
+from urllib.parse import urlencode
+
 from django.http import Http404
-from django.shortcuts import render
+from django.shortcuts import redirect, render
+from django.urls import reverse
 
 from .services import scheda_professionale as sp
 from .services import richieste as rq
@@ -67,6 +70,11 @@ def elenco(request):
 @login_required
 def pannello(request, tipo: str, uno: int, due: int = 0):
     """Un pannello della scheda laterale. ``uno`` è la persona, tranne che per ruolo, reparto e team."""
+    if request.headers.get("X-Requested-With") != "fetch":
+        # Aperto come pagina (nuova scheda del browser, indirizzo copiato): il frammento da solo non ha grafica.
+        di_persona = tipo in ("persona", "mansione", "competenza", "competenze", "sessioni")
+        pagina = reverse("anagrafica:scheda_professionale", args=[uno]) if di_persona else reverse("anagrafica:schede_professionali")
+        return redirect(pagina if tipo == "persona" else f"{pagina}?{urlencode({'apri': request.get_full_path()})}")
     a = rq.attore(request)
     vede = sp.visibili(a)
     ctx: dict = {"tipo": tipo}
