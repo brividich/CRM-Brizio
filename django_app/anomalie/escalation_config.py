@@ -16,6 +16,8 @@ altre liste email (es. rdc_segnalazione).
 """
 from __future__ import annotations
 
+from core.memo_richiesta import per_richiesta
+
 # ── Chiavi SiteConfig ──────────────────────────────────────────────────────
 KEY_ATTIVO = "anomalie_escalation_attivo"
 KEY_SOGLIA_ORE = "anomalie_escalation_soglia_ore"
@@ -108,65 +110,94 @@ def _clamp_int(raw, default: int, lo: int, hi: int) -> int:
     return max(lo, min(v, hi))
 
 
+_CHIAVI_LETTE = (
+    KEY_SOGLIA_ORE,
+    KEY_ORA_INVIO,
+    KEY_ATTIVO,
+    KEY_RICORRENZA_ATTIVO,
+    KEY_RICORRENZA_N,
+    KEY_RICORRENZA_GIORNI,
+    KEY_RDC_ATTIVO,
+    KEY_RDC_GIORNI,
+    KEY_DIGEST_ATTIVO,
+    KEY_OP_COMPLETATO_ATTIVO,
+    KEY_DECISIONI_OPERATORE_ATTIVO,
+    KEY_SEGNALA_CAR_ATTIVO,
+    KEY_CTRL_PROMEMORIA_MIN,
+    KEY_CTRL_INVIO_AUTO_MIN,
+    KEY_RIEPILOGO_MINUTI,
+    KEY_TEMPI_RISPOSTA_GG,
+    KEY_TEMPI_RISOLUZIONE_GG,
+    KEY_TEMPI_ORA_INIZIO,
+    KEY_TEMPI_ORA_FINE,
+)
+
+
+@per_richiesta
 def get_escalation_config() -> dict:
     """Legge la configurazione corrente da SiteConfig con fallback ai default.
 
-    Degrada in sicurezza (SiteConfig.get assorbe DatabaseError ritornando il default).
+    Una sola query per tutte le chiavi e, dentro una pagina (GET), una sola lettura per
+    richiesta: i tempi la chiedono una volta per anomalia. Nessuna cache fra richieste:
+    un'impostazione salvata vale dalla richiesta dopo.
+    Degrada in sicurezza (SiteConfig.get_many assorbe DatabaseError ritornando i default).
     """
     from core.models import SiteConfig
 
+    valori = SiteConfig.get_many(dict.fromkeys(_CHIAVI_LETTE, ""))
+
     soglia = _clamp_int(
-        SiteConfig.get(KEY_SOGLIA_ORE, "") or DEFAULT_SOGLIA_ORE,
+        valori[KEY_SOGLIA_ORE] or DEFAULT_SOGLIA_ORE,
         DEFAULT_SOGLIA_ORE, SOGLIA_MIN, SOGLIA_MAX,
     )
     ora = _clamp_int(
-        SiteConfig.get(KEY_ORA_INVIO, "") or DEFAULT_ORA_INVIO,
+        valori[KEY_ORA_INVIO] or DEFAULT_ORA_INVIO,
         DEFAULT_ORA_INVIO, ORA_MIN, ORA_MAX,
     )
     return {
-        "attivo": _parse_bool(SiteConfig.get(KEY_ATTIVO, ""), default=False),
+        "attivo": _parse_bool(valori[KEY_ATTIVO], default=False),
         "soglia_ore": soglia,
         "ora_invio": ora,
         "cadenza_label": CADENZA_LABEL,
-        "ricorrenza_attivo": _parse_bool(SiteConfig.get(KEY_RICORRENZA_ATTIVO, ""), default=False),
+        "ricorrenza_attivo": _parse_bool(valori[KEY_RICORRENZA_ATTIVO], default=False),
         "ricorrenza_n": _clamp_int(
-            SiteConfig.get(KEY_RICORRENZA_N, "") or DEFAULT_RICORRENZA_N,
+            valori[KEY_RICORRENZA_N] or DEFAULT_RICORRENZA_N,
             DEFAULT_RICORRENZA_N, RICORRENZA_N_MIN, RICORRENZA_N_MAX,
         ),
         "ricorrenza_giorni": _clamp_int(
-            SiteConfig.get(KEY_RICORRENZA_GIORNI, "") or DEFAULT_RICORRENZA_GIORNI,
+            valori[KEY_RICORRENZA_GIORNI] or DEFAULT_RICORRENZA_GIORNI,
             DEFAULT_RICORRENZA_GIORNI, RICORRENZA_GIORNI_MIN, RICORRENZA_GIORNI_MAX,
         ),
-        "rdc_attivo": _parse_bool(SiteConfig.get(KEY_RDC_ATTIVO, ""), default=False),
+        "rdc_attivo": _parse_bool(valori[KEY_RDC_ATTIVO], default=False),
         "rdc_giorni": _clamp_int(
-            SiteConfig.get(KEY_RDC_GIORNI, "") or DEFAULT_RDC_GIORNI,
+            valori[KEY_RDC_GIORNI] or DEFAULT_RDC_GIORNI,
             DEFAULT_RDC_GIORNI, RDC_GIORNI_MIN, RDC_GIORNI_MAX,
         ),
-        "digest_attivo": _parse_bool(SiteConfig.get(KEY_DIGEST_ATTIVO, ""), default=False),
-        "op_completato_attivo": _parse_bool(SiteConfig.get(KEY_OP_COMPLETATO_ATTIVO, ""), default=False),
-        "decisioni_operatore_attivo": _parse_bool(SiteConfig.get(KEY_DECISIONI_OPERATORE_ATTIVO, ""), default=True),
-        "segnala_car_attivo": _parse_bool(SiteConfig.get(KEY_SEGNALA_CAR_ATTIVO, ""), default=True),
+        "digest_attivo": _parse_bool(valori[KEY_DIGEST_ATTIVO], default=False),
+        "op_completato_attivo": _parse_bool(valori[KEY_OP_COMPLETATO_ATTIVO], default=False),
+        "decisioni_operatore_attivo": _parse_bool(valori[KEY_DECISIONI_OPERATORE_ATTIVO], default=True),
+        "segnala_car_attivo": _parse_bool(valori[KEY_SEGNALA_CAR_ATTIVO], default=True),
         "controllo_promemoria_minuti": _clamp_int(
-            SiteConfig.get(KEY_CTRL_PROMEMORIA_MIN, "") or DEFAULT_CTRL_PROMEMORIA_MIN,
+            valori[KEY_CTRL_PROMEMORIA_MIN] or DEFAULT_CTRL_PROMEMORIA_MIN,
             DEFAULT_CTRL_PROMEMORIA_MIN, CTRL_PROMEMORIA_MIN, CTRL_PROMEMORIA_MAX,
         ),
         "controllo_invio_auto_minuti": _clamp_int(
-            SiteConfig.get(KEY_CTRL_INVIO_AUTO_MIN, "") or DEFAULT_CTRL_INVIO_AUTO_MIN,
+            valori[KEY_CTRL_INVIO_AUTO_MIN] or DEFAULT_CTRL_INVIO_AUTO_MIN,
             DEFAULT_CTRL_INVIO_AUTO_MIN, CTRL_INVIO_AUTO_MIN, CTRL_INVIO_AUTO_MAX,
         ),
         "riepilogo_decisioni_minuti": _clamp_int(
-            SiteConfig.get(KEY_RIEPILOGO_MINUTI, "") or DEFAULT_RIEPILOGO_MINUTI,
+            valori[KEY_RIEPILOGO_MINUTI] or DEFAULT_RIEPILOGO_MINUTI,
             DEFAULT_RIEPILOGO_MINUTI, RIEPILOGO_MINUTI_MIN, RIEPILOGO_MINUTI_MAX,
         ),
         "tempi_risposta_gg": _clamp_int(
-            SiteConfig.get(KEY_TEMPI_RISPOSTA_GG, "") or DEFAULT_TEMPI_RISPOSTA_GG,
+            valori[KEY_TEMPI_RISPOSTA_GG] or DEFAULT_TEMPI_RISPOSTA_GG,
             DEFAULT_TEMPI_RISPOSTA_GG, TEMPI_RISPOSTA_MIN, TEMPI_RISPOSTA_MAX,
         ),
         "tempi_risoluzione_gg": _clamp_int(
-            SiteConfig.get(KEY_TEMPI_RISOLUZIONE_GG, "") or DEFAULT_TEMPI_RISOLUZIONE_GG,
+            valori[KEY_TEMPI_RISOLUZIONE_GG] or DEFAULT_TEMPI_RISOLUZIONE_GG,
             DEFAULT_TEMPI_RISOLUZIONE_GG, TEMPI_RISOLUZIONE_MIN, TEMPI_RISOLUZIONE_MAX,
         ),
-        **orario_tempi(SiteConfig.get(KEY_TEMPI_ORA_INIZIO, ""), SiteConfig.get(KEY_TEMPI_ORA_FINE, "")),
+        **orario_tempi(valori[KEY_TEMPI_ORA_INIZIO], valori[KEY_TEMPI_ORA_FINE]),
     }
 
 
