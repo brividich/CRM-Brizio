@@ -3,7 +3,9 @@
 Una voce ha una chiave stabile:
 
 - ``a:<code>`` azione del catalogo ``_AZIONI_RAPIDE`` (es. «Segnala anomalia»);
-- ``m:<id>`` tessera del catalogo moduli ``_MODULE_CATALOG`` (apre il modulo).
+- ``m:<id>`` voce del menu in alto (apre il modulo): id del catalogo ``_MODULE_CATALOG``
+  se la voce porta a un suo modulo, altrimenti ``nav:<codice>``. I moduli del catalogo
+  che non sono nel menu non si propongono più, ma una scelta già fatta continua a valere.
 
 Da dove arriva la lista di una persona, in ordine di precedenza:
 
@@ -42,7 +44,15 @@ FONTI_LABEL = {
 
 
 def catalogo() -> list[dict]:
-    """Tutte le voci proponibili, senza filtro permessi (per la pagina admin)."""
+    """Tutte le voci proponibili, senza filtro permessi (per la pagina admin).
+
+    Moduli: le voci del menu in alto, poi quelli del catalogo che nel menu non ci sono
+    (``fuori_menu``), così le liste già salvate restano leggibili e modificabili.
+    """
+    from core.models import NavigationItem
+    from core.navigation_registry import _resolve_item_href
+    from core.module_registry import navigation_code_label_map
+    from core.topbar_extra import id_modulo
     from dashboard.views_home_portale import _AZIONI_RAPIDE, _MODULE_CATALOG
 
     out = [
@@ -50,16 +60,33 @@ def catalogo() -> list[dict]:
         for spec in _AZIONI_RAPIDE
     ]
     visti: set[str] = set()
+    etichette = navigation_code_label_map(surface="menu")
+    voci = NavigationItem.objects.filter(section="topbar", is_visible=True, is_enabled=True).select_related("category")
+    for item in sorted(voci, key=lambda i: (i.category.order if i.category_id else i.order, i.order, i.id)):
+        href, coming = _resolve_item_href(item)
+        if coming or item.code == "dashboard":
+            continue
+        chiave = id_modulo(href) or f"nav:{item.code}"[:40]
+        if chiave in visti:
+            continue
+        visti.add(chiave)
+        out.append({"key": f"m:{chiave}", "label": etichette.get(item.code.strip().lower(), item.label), "gruppo": "Moduli"})
     for spec in _MODULE_CATALOG:
         if spec.get("url_name") in (None, "", "#") or spec["id"] in visti:
             continue
         visti.add(spec["id"])
-        out.append({"key": f"m:{spec['id']}", "label": spec["label"], "gruppo": "Moduli"})
+        out.append({"key": f"m:{spec['id']}", "label": f"{spec['label']} (non nel menu)", "gruppo": "Moduli",
+                    "fuori_menu": True})
     return out
 
 
 def chiavi_valide() -> set[str]:
-    return {v["key"] for v in catalogo()}
+    """Chiavi fisse del codice; le voci di menu (``m:nav:…``) le riconosce ``pulisci`` senza query."""
+    from dashboard.views_home_portale import _AZIONI_RAPIDE, _MODULE_CATALOG
+
+    return {f"a:{s['code']}" for s in _AZIONI_RAPIDE} | {
+        f"m:{s['id']}" for s in _MODULE_CATALOG if s.get("url_name") not in (None, "", "#")
+    }
 
 
 def pulisci(raw, valide: set[str] | None = None) -> list[str]:
@@ -68,7 +95,7 @@ def pulisci(raw, valide: set[str] | None = None) -> list[str]:
     out: list[str] = []
     for x in raw or []:
         k = str(x).strip()[:60] if isinstance(x, (str, int)) else ""
-        if k in valide and k not in out:
+        if (k in valide or k.startswith("m:nav:")) and k not in out:
             out.append(k)
     return out[:AZIONI_MAX]
 
@@ -145,10 +172,13 @@ def lista_effettiva(prefs: dict, role_id) -> tuple[list[str], str, int | None]:
 def voci_consentite(request, is_admin: bool, groups: list[dict]) -> list[dict]:
     """Voci che QUESTA persona può aprire, con l'indirizzo già risolto.
 
-    ``groups`` sono i gruppi moduli della home, già filtrati per permessi.
+    ``groups`` sono i gruppi moduli della home (il menu in alto), già filtrati per permessi.
+    Le pagine di Sapere non sono moduli e restano fuori. I moduli fuori dal menu hanno
+    ``fuori_menu``: valgono per chi li aveva già scelti, non si propongono a nessuno.
     """
     from dashboard.views_home_portale import (
         _AZIONI_RAPIDE,
+        _MODULE_CATALOG,
         _azione_consentita,
         _safe_url,
         _sistema_ruoli_attivo,
@@ -156,7 +186,7 @@ def voci_consentite(request, is_admin: bool, groups: list[dict]) -> list[dict]:
     )
 
     da_ruoli = _sistema_ruoli_attivo()
-    visibili = None if (da_ruoli or is_admin) else moduli_visibili(request, is_admin)
+    visibili = moduli_visibili(request, is_admin)
     out: list[dict] = []
     for spec in _AZIONI_RAPIDE:
         href = _safe_url(spec["url_name"])
@@ -171,11 +201,18 @@ def voci_consentite(request, is_admin: bool, groups: list[dict]) -> list[dict]:
             out.append({"key": f"a:{spec['code']}", "label": spec["label"], "href": href, "gruppo": "Azioni"})
     visti: set[str] = set()
     for grp in groups:
+        if grp.get("key") == "sapere":
+            continue
         for mod in grp.get("modules", []):
-            if not mod.get("accessible") or not mod.get("url") or mod["url"] == "#" or mod["id"] in visti:
+            if mod["azione"] in visti:
                 continue
-            visti.add(mod["id"])
-            out.append({"key": f"m:{mod['id']}", "label": mod["label"], "href": mod["url"], "gruppo": "Moduli"})
+            visti.add(mod["azione"])
+            out.append({"key": mod["azione"], "label": mod["label"], "href": mod["url"], "gruppo": "Moduli"})
+    for spec in _MODULE_CATALOG:
+        key, href = f"m:{spec['id']}", _safe_url(spec["url_name"])
+        if key not in visti and href != "#" and spec["id"] in visibili:
+            visti.add(key)
+            out.append({"key": key, "label": spec["label"], "href": href, "gruppo": "Moduli", "fuori_menu": True})
     return out
 
 
@@ -193,7 +230,7 @@ def azioni_home(prefs: dict, role_id, consentite: list[dict]) -> dict:
     return {
         "azioni": azioni,
         "scelte": scelte,
-        "offerte": consentite,
+        "offerte": [v for v in consentite if not v.get("fuori_menu")],
         "fonte": fonte,
         "fonte_label": FONTI_LABEL.get(fonte, ""),
     }

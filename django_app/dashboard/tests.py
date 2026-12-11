@@ -401,45 +401,75 @@ class PriorityKpisTests(TestCase):
 
 @override_settings(STATIC_URL="/static/", MEDIA_URL="/media/")
 class HomePortaleModuleVisibilityTests(TestCase):
-    """La home mostra solo i moduli realmente visibili dal ruolo utente."""
+    """La stanza «Moduli» è il menu in alto: stesse aree, stesse voci, stesso ordine."""
 
-    def test_module_groups_include_only_accessible_modules(self):
+    def _gruppi(self, voci, *, visibili=frozenset(), kpi=None):
+        from core.context_processors import NavItem, _group_nav_items
         from dashboard import views_home_portale as hp
 
+        items = [
+            NavItem(label=label, legacy_url="", href=href, active=False, coming=False, modulo="", codice=codice,
+                    order_hint=i, category_key=area.lower(), category_label=area, category_order=i if area else 0)
+            for i, (label, codice, href, area) in enumerate(voci, 1)
+        ]
+        request = SimpleNamespace(user=SimpleNamespace(is_authenticated=True), path="/hub/home/")
         with (
-            patch("dashboard.views_home_portale._safe_url", return_value="#"),
-            patch("dashboard.views_home_portale._module_image_url_for", return_value=""),
+            patch("core.context_processors.gruppi_menu", return_value=_group_nav_items(items)),
+            patch("core.topbar_extra._area_sapere", return_value=None),
+            patch("core.topbar_extra._preferiti_salvati", return_value=[]),
+            patch("dashboard.views_home_portale.moduli_visibili", return_value=set(visibili)),
         ):
-            groups = hp._module_groups(
-                SimpleNamespace(),
-                accessible_set={"anomalie"},
-                is_admin=False,
-                image_lookup={},
-                kpi_counts={},
-            )
+            return hp._module_groups(request, False, {}, kpi)
 
-        module_ids = [mod["id"] for grp in groups for mod in grp["modules"]]
-        self.assertEqual(module_ids, ["anomalie"])
-        self.assertEqual(groups[0]["accessible_count"], 1)
-        self.assertEqual(groups[0]["total"], 1)
+    def test_stesse_aree_e_voci_del_menu(self):
+        groups = self._gruppi([
+            ("Asset e manutenzione", "assets", reverse("assets:asset_dashboard"), "Produzione"),
+            ("Carichi macchina", "carichi-macchina", "/carichi/", "Produzione"),
+            ("Tickets", "tickets", reverse("tickets:dashboard"), ""),
+        ])
+        self.assertEqual(
+            [(g["label"], [m["label"] for m in g["modules"]]) for g in groups],
+            [("Produzione", ["Asset e manutenzione", "Carichi macchina"]), ("Accesso diretto", ["Tickets"])],
+        )
+        self.assertEqual(groups[0]["modules"][0]["url"], reverse("assets:asset_dashboard"))
+        self.assertEqual([m["azione"] for m in groups[0]["modules"]], ["m:asset", "m:nav:carichi-macchina"])
 
-    def test_module_groups_con_sistema_ruoli_attivo_decidono_i_ruoli(self):
-        """Ruolo «Ingegneria»/«Operatore» senza Pulsanti legacy: le tessere arrivano dai ruoli."""
-        from dashboard import views_home_portale as hp
+    def test_numeri_agganciati_alla_voce_solo_se_il_modulo_e_visibile(self):
+        voci = [("Asset e manutenzione", "assets", reverse("assets:asset_dashboard"), "Produzione")]
+        kpi = {"asset": [{"value": 7, "unit": "in uso", "tone": "info"}]}
+        visto = self._gruppi(voci, visibili={"asset"}, kpi=kpi)[0]["modules"][0]
+        self.assertEqual((visto["kpi_value"], visto["diretto"]), (7, False))
+        nascosto = self._gruppi(voci, kpi=kpi)[0]["modules"][0]
+        self.assertEqual((nascosto["kpi_value"], nascosto["diretto"]), (None, True))
 
-        concessi = {"fornitori", "ticket_it", "assenze"}
-        with (
-            patch("dashboard.views_home_portale._safe_url", return_value="/x/"),
-            patch("dashboard.views_home_portale._module_image_url_for", return_value=""),
-            patch("dashboard.views_home_portale._sistema_ruoli_attivo", return_value=True),
-            patch("core.permessi.motore.puo_fare", side_effect=lambda _s, chiave, _a: chiave in concessi),
-        ):
-            groups = hp._module_groups(
-                SimpleNamespace(), accessible_set=set(), is_admin=False, image_lookup={}, kpi_counts={},
-            )
+    def test_anagrafica_contiene_i_numeri_di_formazione_e_visite(self):
+        voci = [("Anagrafica", "anagrafica", reverse("anagrafica:index"), "Persone")]
+        kpi = {k: [{"value": n, "unit": k, "tone": "info"}] for n, k in enumerate(("anagrafica", "formazione", "sicurezza"))}
+        tessera = self._gruppi(voci, visibili={"anagrafica", "formazione"}, kpi=kpi)[0]["modules"][0]
+        self.assertEqual([k["unit"] for k in tessera["kpis"]], ["anagrafica", "formazione"])
 
-        module_ids = sorted(mod["id"] for grp in groups for mod in grp["modules"])
-        self.assertEqual(module_ids, ["assenze", "fornitori", "ticket"])
+    def test_home_e_barra_mostrano_le_stesse_voci(self):
+        """Prova sulla pagina vera: tessere della home = voci del menu «Moduli»."""
+        from django.contrib.auth import get_user_model
+
+        from core.models import ModuleCategory, NavigationItem, UserOnboarding
+        from core.navigation_registry import bump_navigation_registry_version
+
+        user = get_user_model().objects.create_superuser("menu_home", "menu@example.invalid", "x")
+        UserOnboarding.objects.update_or_create(user=user, defaults={"completed": True})
+        area = ModuleCategory.objects.create(key="area-prova", label="Area di prova", order=5)
+        NavigationItem.objects.create(
+            code="voce-prova", section="topbar", label="Voce solo nel menu", url_path="/voce-prova/", category=area, order=1,
+        )
+        bump_navigation_registry_version()
+        self.client.force_login(user)
+        resp = self.client.get(reverse("home_portale:index"))
+        griglia = resp.context["topbar_griglia"]
+        menu = [v["href"] for a in griglia["aree"] for v in a["voci"]] + [v["href"] for v in griglia["dirette"]]
+        home = [m["url"] for g in resp.context["module_groups"] for m in g["modules"]]
+        self.assertEqual(home, menu)
+        self.assertIn("/voce-prova/", home)
+        self.assertEqual(resp.context["module_total"], len(menu))
 
     def test_kpi_senza_proprietario_nascosti_a_chi_non_vede_tutto(self):
         from dashboard import views_home_portale as hp
@@ -492,7 +522,8 @@ class HomePortaleModuleVisibilityTests(TestCase):
         with (
             patch("dashboard.views_home_portale.get_legacy_user", return_value=None),
             patch("dashboard.views_home_portale._module_card_image_lookup", return_value={}),
-            patch("dashboard.views_home_portale._build_accessible_set", return_value={"anomalie"}),
+            patch("core.topbar_extra.griglia_menu", return_value={"aree": [], "dirette": [], "preferiti": []}),
+            patch("dashboard.views_home_portale.moduli_visibili", return_value={"anomalie"}),
             patch("dashboard.views_home_portale._my_tasks", return_value=[]),
             patch("dashboard.views_home_portale._pending_approvals", return_value=[]),
             patch("dashboard.views_home_portale._tile_kpi_counts", return_value={}),

@@ -72,7 +72,7 @@ SEZIONI: list[dict] = [
                  "Emergenza e Priorità restano sempre visibili."),
                 ("Azioni rapide", f"in fondo al pannello vedi la tua lista e da dove arriva (Scelte da te, Impostate "
                  f"dall'amministratore, Predefinite del tuo ruolo, Predefinite del portale o Standard del portale). "
-                 f"«+ Aggiungi…» propone le azioni (es. Segnala anomalia) e i moduli («Apri un modulo») che puoi aprire; "
+                 f"«+ Aggiungi…» propone le azioni (es. Segnala anomalia) e i moduli del menu in alto («Apri un modulo») che puoi aprire; "
                  f"↑ e ↓ cambiano l'ordine, ✕ toglie la voce. Al massimo {AZIONI_MAX}. «Salva» la rende la tua lista; "
                  f"«Torna alle predefinite» la cancella e torni a quella del ruolo o del portale."),
                 ("Preferiti", "nella stanza «Moduli» tocca ☆ su una tessera: diventa ★ e il modulo compare in «I miei preferiti». "
@@ -161,17 +161,18 @@ SEZIONI: list[dict] = [
         "id": "moduli",
         "titolo": "Stanza «Moduli»",
         "blocchi": [
-            ("p", "Elenca i moduli del portale a cui hai accesso, divisi per area (Operations, Persone & sicurezza, "
-                  "Stabilimento, Compliance, Automazione & sistema, SOC IT - CN)."),
+            ("p", "È lo stesso elenco di «Moduli» nel menu in alto: stesse aree, stesse voci, stessi nomi e stesso ordine. "
+                  "Le voci che nella barra stanno fuori dalle aree (es. Tickets) sono in fondo, in «Accesso diretto»."),
             ("ul", [
                 "Il riquadro a destra della tessera mostra il numero principale del modulo, per esempio le anomalie aperte. "
                 "Conta solo i dati che puoi vedere: i tuoi (o del tuo team) se il tuo ruolo non vede tutto; "
                 "una tessera senza numero vuol dire che il totale è riservato a chi vede tutta l'azienda.",
-                "Un clic sulla tessera apre un pannello con tutti i numeri del modulo e «Vai al modulo →». "
-                "«Anomalie» invece apre subito la gestione anomalie, senza pannello.",
-                "Le tessere non si aggiungono a mano: con «Ruoli e permessi» attivo compare ogni modulo che uno dei "
-                "tuoi ruoli ti lascia «Vedere» (lo stesso elenco di «Cosa vede questa persona»). "
-                "«Nessun modulo disponibile» vuol dire che nessun tuo ruolo concede «Vedere» su un modulo della home.",
+                "Se la tessera ha dei numeri, un clic apre un pannello con tutti i numeri e «Vai al modulo →»; "
+                "senza numeri apre subito la pagina. Anche «Anomalie» si apre subito. "
+                "I numeri di formazione e visite mediche stanno nella tessera dell'anagrafica.",
+                "Comanda il menu: se una voce manca qui, manca anche nella barra in alto. "
+                "Le voci si aggiungono, si tolgono e si riordinano da Admin portale → «Menu del portale»; "
+                "ognuno vede solo quelle che i suoi permessi gli fanno aprire.",
             ]),
         ],
     },

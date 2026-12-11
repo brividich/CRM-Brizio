@@ -60,6 +60,11 @@ class ArricchisciTests(TestCase):
         ])
         self.assertEqual([v["label"] for v in res["topbar_griglia"]["preferiti"]], ["Scadenzario", "Pianificazione"])
 
+    def test_preferito_salvato_dalla_home_con_l_id_del_catalogo_resta_acceso(self):
+        UserUiPreference.objects.create(user=self.user, home_prefs={"preferiti": ["asset", "nav:assets"]})
+        res = self._risultato([voce("Asset", "assets", reverse("assets:asset_dashboard"), cat="produzione")])
+        self.assertEqual([v["label"] for v in res["topbar_griglia"]["preferiti"]], ["Asset"])
+
     def test_area_sapere_sempre_presente_con_i_cataloghi_visibili(self):
         from core.models import Catalogo, CatalogoRoleAccess
 
