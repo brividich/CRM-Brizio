@@ -47,6 +47,7 @@ GUIDA = {
                     "La barra in alto contiene i moduli divisi per area. Vedi solo quelli che puoi usare.",
                     "«Moduli» apre l'elenco completo. La stella accanto a un modulo lo aggiunge a «Preferiti», la tendina "
                     "subito a fianco; le stelle della home sono le stesse.",
+                    "La stanza «Moduli» della home mostra lo stesso elenco del menu: stesse aree, voci, nomi e ordine.",
                     "In «Moduli» c'è sempre anche la colonna «Sapere»: Home Sapere, Tutti i cataloghi, CN-SGI · Procedure, "
                     "Corsi e dispense, i cataloghi che puoi vedere e Documenti e collegamenti.",
                     "Se la barra non entra nello schermo si adatta da sola: testi un po' più piccoli, ricerca e strumenti "
@@ -534,8 +535,9 @@ GUIDA = {
             "sintomo": "Una persona non vede un modulo nel menu",
             "fare": [
                 "Controlla che il modulo sia acceso (Amministrazione → Hub → «Moduli»).",
-                "Stanza «Moduli» della home vuota o incompleta: con «Ruoli e permessi» attivo le tessere seguono "
-                "«Cosa vede questa persona» (azione «Vedere»); dai il ruolo giusto lì, non il ruolo storico della scheda utente.",
+                "La stanza «Moduli» della home segue il menu in alto: se una voce manca, manca in tutti e due. Controlla che sia "
+                "visibile in Admin portale → «Menu del portale» e che la persona abbia il permesso della pagina "
+                "(«Cosa vede questa persona»); dai il ruolo giusto lì, non il ruolo storico della scheda utente.",
                 "I numeri delle tessere e della Hub Preview contano solo i dati che la persona vede nel modulo "
                 "(es. «Anomalie aperte» con la stessa visibilità dell'elenco anomalie, «Approvazioni» come il badge in alto): "
                 "se due persone leggono numeri diversi è per l'ambito del loro ruolo, non un errore.",

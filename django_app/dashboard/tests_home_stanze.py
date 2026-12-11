@@ -220,11 +220,22 @@ class HomeStanzeRenderTests(TestCase):
         self.assertGreaterEqual(resp.content.decode().count("Collegarsi tramite VPN"), 2)
 
     def test_tessera_anomalie_apre_subito_il_modulo(self):
-        resp = self.client.get(reverse("home_portale:index"))
+        from core.models import NavigationItem
+        from core.navigation_registry import bump_navigation_registry_version
+
+        # Le tessere sono le voci del menu in alto.
+        NavigationItem.objects.filter(section="topbar").delete()
+        for code, label, route in (("anomalie-t", "Anomalie", "gestione_anomalie_page"),
+                                   ("tickets-t", "Tickets", "tickets:dashboard")):
+            NavigationItem.objects.create(code=code, section="topbar", label=label, route_name=route)
+        bump_navigation_registry_version()
+        numeri = {k: [{"value": 3, "unit": "aperti", "tone": "info"}] for k in ("anomalie", "ticket")}
+        with patch("dashboard.views_home_portale._tile_kpi_counts_cached", return_value=numeri):
+            resp = self.client.get(reverse("home_portale:index"))
         self.assertContains(resp, f'<a class="hp-tile" data-mod="anomalie" href="{reverse("gestione_anomalie_page")}">',
                             html=False)
         self.assertNotContains(resp, 'id="hp-panel-anomalie"')
-        # Le altre tessere restano con il pannello.
+        # Le altre tessere con dei numeri hanno il pannello.
         self.assertContains(resp, 'id="hp-panel-ticket"')
 
     def test_guida_mostra_tutte_le_sezioni(self):

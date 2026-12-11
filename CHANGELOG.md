@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Home › «Moduli»: stesso elenco del menu in alto
+- La stanza «Moduli» aveva un elenco scritto nel codice, con nomi, aree, pagine e permessi diversi dal menu in alto. Ora le tessere nascono dalla griglia «Moduli» del menu: stesse aree, voci, nomi, ordine e permessi; si gestisce tutto da «Menu del portale». Le voci fuori dalle aree stanno in «Accesso diretto». Il vecchio catalogo dà solo colore e numeri; formazione e visite mediche mostrano i numeri nella tessera dell'anagrafica. Una tessera senza numeri apre subito la pagina.
+- Preferiti: quelli già scelti restano, con un solo id tra home e barra; un modulo che non è nel menu non compare più tra i preferiti della home. Corretta la colonna «I miei preferiti», che dopo un clic sulla stella perdeva le tessere senza pannello.
+- Azioni rapide: «Apri un modulo» propone le voci del menu. Le scelte già fatte su moduli fuori dal menu continuano a valere; nella pagina admin sono segnate «(non nel menu)».
+- «Home Sapere» cliccata dalla home già aperta ora cambia stanza.
+- File: `core/context_processors.py` (`gruppi_menu`), `core/topbar_extra.py` (`griglia_menu`, `alias_preferiti`), `dashboard/views_home_portale.py`, `dashboard/azioni_rapide.py`, `dashboard/pages/home_portale.html`, `core/components/_home_module_tile.html`, guide `dashboard/guida.py` e `core/guide_moduli/contenuti/home.py`, test. Nessuna migrazione, nessuno statico.
+
 ### Deploy: la pulizia degli statici non toglie più immagini e font in uso
 - L'11/12, dopo l'attivazione della release, sono spariti 96 file statici con hash (logo, icone dei moduli, font, immagini delle guide): `pulisci_static_orfani` li prendeva per copie vecchie perché su Windows il manifest scrive i loro percorsi con `\` e il comando confrontava con `/`. Ora i percorsi del manifest vengono portati a `/` prima del confronto. Rimedio sul server: `collectstatic --noinput` (senza `--clear`).
 - File: `django_app/core/management/commands/pulisci_static_orfani.py`, `django_app/core/test_pulisci_static_orfani.py`.

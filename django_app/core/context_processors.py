@@ -772,6 +772,92 @@ def ruolo_da_mostrare(legacy_user) -> str:
         return legacy_ruolo
 
 
+def _load_legacy_nav_items(legacy_user, current_variants: set[str]) -> list[NavItem]:
+    """Voci del menu dal fallback legacy (``pulsanti``), quando il registro non ne ha."""
+    if not legacy_auth_enabled() or not legacy_user or not legacy_user.ruolo_id:
+        return []
+
+    try:
+        perm_map = get_cached_perm_map(int(legacy_user.ruolo_id))
+        order_map = get_cached_pulsanti_order_map()
+        ui_meta_map = get_cached_ui_meta_map()
+        items: list[NavItem] = []
+        is_admin = is_legacy_admin(legacy_user)
+        for puls in get_cached_pulsanti_catalog():
+            pulsante_id = int(puls["id"])
+            meta = ui_meta_map.get(pulsante_id, {})
+            if meta and not bool(meta.get("enabled", True)):
+                continue
+            if meta and not bool(meta.get("visible_topbar", True)):
+                continue
+            if meta and meta.get("ui_slot") and meta.get("ui_slot") not in {"topbar", "toolbar"}:
+                continue
+            key = ((puls.get("modulo_norm") or "").strip(), (puls.get("codice_norm") or "").strip())
+            if not is_admin and not perm_map.get(key, False):
+                continue
+            href, coming = _resolve_nav_href_from_pulsante(puls)
+            legacy_url = _normalize_path(puls.get("url") or "/")
+            href_path = _normalize_path(urlsplit(href).path or "/")
+            active = bool(current_variants.intersection({href_path, legacy_url}))
+            ui_order_hint = meta.get("ui_order") if isinstance(meta, dict) else None
+            modulo_key = str(puls.get("modulo") or "").strip().lower()
+            label_value = str(puls.get("label", "N/D") or "N/D")
+            if modulo_key:
+                label_value = resolve_module_label(modulo_key, fallback=label_value, surface="menu")
+            items.append(
+                NavItem(
+                    label=label_value,
+                    legacy_url=legacy_url,
+                    href=href,
+                    active=active,
+                    coming=coming,
+                    modulo=(puls.get("modulo") or ""),
+                    codice=(puls.get("codice") or ""),
+                    icon=(puls.get("icon") or ""),
+                    order_hint=(ui_order_hint if ui_order_hint is not None else order_map.get(pulsante_id)),
+                )
+            )
+
+        items.sort(key=lambda x: ((x.order_hint if x.order_hint is not None else 999999), x.label.lower()))
+        items = _dedupe_legacy_nav_items(items)
+        items = _ensure_dashboard_nav(items, current_variants)
+        items.sort(key=lambda x: ((x.order_hint if x.order_hint is not None else 999999), x.label.lower()))
+        return items
+    except DatabaseError:
+        return []
+
+
+def _voci_registro(request, legacy_user) -> list[NavItem]:
+    """Voci del registro, calcolate una volta sola per richiesta (barra e home usano le stesse)."""
+    voci = getattr(request, "_voci_registro_menu", None)
+    if voci is None:
+        voci = _load_registry_nav_items(request, legacy_user)
+        request._voci_registro_menu = voci
+    return list(voci)
+
+
+def gruppi_menu(request) -> list[dict]:
+    """Voci del menu in alto di questa persona, raggruppate come nella barra.
+
+    Serve a chi deve mostrare «i moduli» fuori dalla barra (stanza «Moduli» della
+    home): stesse voci, stesso ordine e stessi permessi di ``legacy_nav``.
+    """
+    legacy_user = getattr(request, "legacy_user", None) or get_legacy_user(request.user)
+    variants = _path_variants(request.path)
+    items: list[NavItem] = []
+    if _navigation_registry_enabled():
+        try:
+            items = _voci_registro(request, legacy_user)
+        except Exception:
+            logger.exception("Menu: voci del registro non leggibili")
+    if items:
+        items = _ensure_dashboard_nav(items, variants)
+        items.sort(key=lambda x: ((x.order_hint if x.order_hint is not None else 999999), x.label.lower()))
+    elif not _navigation_registry_enabled() or _navigation_legacy_fallback_enabled():
+        items = _load_legacy_nav_items(legacy_user, variants)
+    return _group_nav_items(items)
+
+
 def legacy_nav(request):
     result = {
         "nav_items": [],
@@ -852,7 +938,7 @@ def legacy_nav(request):
 
     if _navigation_registry_enabled():
         try:
-            registry_items = _load_registry_nav_items(request, legacy_user)
+            registry_items = _voci_registro(request, legacy_user)
         except Exception:
             registry_items = []
         has_registry_items = bool(registry_items)
@@ -890,57 +976,9 @@ def legacy_nav(request):
             ruolo_id=getattr(legacy_user, "ruolo_id", None),
         )
 
+    result["nav_items"] = _load_legacy_nav_items(legacy_user, current_variants)
     if not legacy_auth_enabled() or not legacy_user or not legacy_user.ruolo_id:
         return result
-
-    try:
-        perm_map = get_cached_perm_map(int(legacy_user.ruolo_id))
-        order_map = get_cached_pulsanti_order_map()
-        ui_meta_map = get_cached_ui_meta_map()
-        items: list[NavItem] = []
-        is_admin = is_legacy_admin(legacy_user)
-        for puls in get_cached_pulsanti_catalog():
-            pulsante_id = int(puls["id"])
-            meta = ui_meta_map.get(pulsante_id, {})
-            if meta and not bool(meta.get("enabled", True)):
-                continue
-            if meta and not bool(meta.get("visible_topbar", True)):
-                continue
-            if meta and meta.get("ui_slot") and meta.get("ui_slot") not in {"topbar", "toolbar"}:
-                continue
-            key = ((puls.get("modulo_norm") or "").strip(), (puls.get("codice_norm") or "").strip())
-            if not is_admin and not perm_map.get(key, False):
-                continue
-            href, coming = _resolve_nav_href_from_pulsante(puls)
-            legacy_url = _normalize_path(puls.get("url") or "/")
-            href_path = _normalize_path(urlsplit(href).path or "/")
-            active = bool(current_variants.intersection({href_path, legacy_url}))
-            ui_order_hint = meta.get("ui_order") if isinstance(meta, dict) else None
-            modulo_key = str(puls.get("modulo") or "").strip().lower()
-            label_value = str(puls.get("label", "N/D") or "N/D")
-            if modulo_key:
-                label_value = resolve_module_label(modulo_key, fallback=label_value, surface="menu")
-            items.append(
-                NavItem(
-                    label=label_value,
-                    legacy_url=legacy_url,
-                    href=href,
-                    active=active,
-                    coming=coming,
-                    modulo=(puls.get("modulo") or ""),
-                    codice=(puls.get("codice") or ""),
-                    icon=(puls.get("icon") or ""),
-                    order_hint=(ui_order_hint if ui_order_hint is not None else order_map.get(pulsante_id)),
-                )
-            )
-
-        items.sort(key=lambda x: ((x.order_hint if x.order_hint is not None else 999999), x.label.lower()))
-        items = _dedupe_legacy_nav_items(items)
-        items = _ensure_dashboard_nav(items, current_variants)
-        items.sort(key=lambda x: ((x.order_hint if x.order_hint is not None else 999999), x.label.lower()))
-        result["nav_items"] = items
-    except DatabaseError:
-        pass
 
     result["admin_subnav_items"] = _load_admin_subnav_items(request, legacy_user)
 

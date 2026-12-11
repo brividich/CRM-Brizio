@@ -24,6 +24,22 @@ class CatalogoTests(TestCase):
         self.assertIn("a:mie_attivita", keys)
         self.assertTrue(any(k.startswith("m:") for k in keys))
 
+    def test_catalogo_propone_le_voci_del_menu_e_segna_quelle_fuori(self):
+        from core.models import NavigationItem
+
+        NavigationItem.objects.filter(section="topbar").delete()
+        NavigationItem.objects.create(code="carichi-prova", section="topbar", label="Carichi", url_path="/carichi-prova/")
+        moduli = [v for v in ar.catalogo() if v["gruppo"] == "Moduli"]
+        self.assertEqual(moduli[0]["key"], "m:nav:carichi-prova")
+        self.assertTrue(all(v.get("fuori_menu") for v in moduli[1:]))
+        self.assertEqual(ar.pulisci(["m:nav:carichi-prova"]), ["m:nav:carichi-prova"])
+
+    def test_modulo_fuori_dal_menu_vale_per_chi_l_ha_scelto_ma_non_si_propone(self):
+        consentite = [_voce("a:mie_attivita"), {**_voce("m:planimetria", gruppo="Moduli"), "fuori_menu": True}]
+        dati = ar.azioni_home({"azioni": ["m:planimetria"]}, None, consentite)
+        self.assertEqual([a["label"] for a in dati["azioni"]], ["m:planimetria"])
+        self.assertEqual([v["key"] for v in dati["offerte"]], ["a:mie_attivita"])
+
     def test_pulisci_scarta_sconosciute_doppioni_e_oltre_il_massimo(self):
         validi = [v["key"] for v in ar.catalogo()]
         raw = ["a:mie_attivita", "a:mie_attivita", "x:boh", None, *validi]
