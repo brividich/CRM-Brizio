@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Deploy: la pulizia degli statici non toglie più immagini e font in uso
+- L'11/12, dopo l'attivazione della release, sono spariti 96 file statici con hash (logo, icone dei moduli, font, immagini delle guide): `pulisci_static_orfani` li prendeva per copie vecchie perché su Windows il manifest scrive i loro percorsi con `\` e il comando confrontava con `/`. Ora i percorsi del manifest vengono portati a `/` prima del confronto. Rimedio sul server: `collectstatic --noinput` (senza `--clear`).
+- File: `django_app/core/management/commands/pulisci_static_orfani.py`, `django_app/core/test_pulisci_static_orfani.py`.
+
 ### Scheda professionale: il pannello aperto come pagina non resta senza grafica
 
 - `anagrafica/views_scheda_professionale.py`, `components/_scheda_prof_laterale.html`, `tests_scheda_professionale.py`: l'indirizzo di un pannello della scheda laterale, aperto direttamente (nuova scheda del browser, Ctrl+clic, indirizzo copiato), mostrava il solo frammento senza grafica. Ora rimanda alla pagina completa: la persona alla sua scheda professionale, gli altri pannelli alla pagina con la scheda laterale già aperta (`?apri=`).
