@@ -30,7 +30,7 @@ class _Base(_Scenario):
 
     def pannello(self, quale, uno, due=None, **params):
         nome, args = ("scheda_professionale_pannello2", [quale, uno, due]) if due else ("scheda_professionale_pannello", [quale, uno])
-        return self.client.get(reverse(f"anagrafica:{nome}", args=args), params)
+        return self.client.get(reverse(f"anagrafica:{nome}", args=args), params, HTTP_X_REQUESTED_WITH="fetch")
 
 
 class VisibilitaTests(_Base):
@@ -105,6 +105,18 @@ class PannelliTests(_Base):
             self.assertContains(r, f"tipo=competenza&amp;persona={self.rossi}&amp;competenza={self.disegno.pk}")
             self.assertEqual(self.pannello("mansione", self.rossi, 999999).status_code, 404)
             self.assertEqual(self.pannello("altro", self.rossi).status_code, 404)
+
+    def test_pannello_aperto_come_pagina_rimanda_alla_pagina_completa(self):
+        scheda = reverse("anagrafica:scheda_professionale", args=[self.rossi])
+        with self.come(self.hr):
+            r = self.client.get(reverse("anagrafica:scheda_professionale_pannello", args=["persona", self.rossi]))
+            self.assertRedirects(r, scheda, fetch_redirect_response=False)
+            url = reverse("anagrafica:scheda_professionale_pannello2", args=["mansione", self.rossi, self.ab_torno.pk])
+            r = self.client.get(url)
+            self.assertEqual(r.status_code, 302)
+            self.assertTrue(r["Location"].startswith(scheda + "?apri="))
+            r = self.client.get(reverse("anagrafica:scheda_professionale_pannello", args=["reparto", self.in1.pk]))
+            self.assertTrue(r["Location"].startswith(reverse("anagrafica:schede_professionali") + "?apri="))
 
     def test_la_persona_non_ha_i_pulsanti_di_richiesta(self):
         with self.come(self.persona):
