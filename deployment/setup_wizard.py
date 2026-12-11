@@ -4,7 +4,7 @@ Eseguire come Amministratore: python setup_wizard.py [--env dev|test|prod]
 Requisiti: Python 3.11+ (tkinter incluso).
 """
 
-import ctypes, json, os, re, shlex, shutil, socket, subprocess, sys, threading
+import ctypes, json, os, re, shlex, shutil, socket, stat, subprocess, sys, threading
 import traceback, zipfile
 from datetime import datetime
 from pathlib import Path
@@ -782,37 +782,45 @@ def _riallinea_statici_release_attiva(page, venv_py, cur, settings, env_vars):
     except Exception as exc:
         page._log_line(f"  Riallineo statici non riuscito: {exc}", "warn")
 
+def _e_collegamento(path) -> bool:
+    """Symlink o junction. os.path.islink() NON riconosce le junction: serve il reparse tag."""
+    try:
+        st = os.lstat(str(path))
+    except OSError:
+        return False
+    return os.path.islink(str(path)) or getattr(st, "st_reparse_tag", 0) == stat.IO_REPARSE_TAG_MOUNT_POINT
+
+
 def _create_junction(link_path, target_path):
-    """Crea una junction NTFS. Rimuove junction preesistente.
-    Se il path è una directory reale (non junction) la rinomina come backup invece di bloccare."""
+    """Crea una junction NTFS al posto di quella preesistente.
+
+    Quello che c'era viene prima rinominato in ``<nome>_dir_backup_<data>`` e torna al suo posto se
+    la creazione fallisce. A creazione riuscita, se era un collegamento si toglie (la release a cui
+    puntava resta in releases\\); se era una directory reale resta come backup."""
     link = Path(link_path)
     target = Path(target_path)
-    if link.exists() or link.is_symlink():
-        # Verifica che sia una junction/symlink, NON una directory reale.
-        # os.path.islink() restituisce True per junction e symlink su Windows (Python 3.8+).
-        if link.is_dir() and not os.path.islink(str(link)):
-            # Directory reale: rinomina come backup invece di bloccare il promote
-            backup = link.parent / f"{link.name}_dir_backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
-            try:
-                link.rename(backup)
-            except Exception as e:
-                raise RuntimeError(
-                    f"{link} è una directory reale e non è stato possibile rinominarla: {e}"
-                )
-        # rmdir rimuove junction senza toccare il contenuto target
-        subprocess.run(f'cmd /c rmdir /Q "{link}"',
-                       capture_output=True, text=True,
-                       creationflags=subprocess.CREATE_NO_WINDOW)
-        # Se rmdir fallisce ed è ancora una junction broken, prova shutil come ultimo resort
-        if link.exists() and os.path.islink(str(link)):
-            try:
-                shutil.rmtree(str(link))
-            except Exception:
-                subprocess.run(f'cmd /c rd /s /q "{link}"',
-                               capture_output=True,
-                               creationflags=subprocess.CREATE_NO_WINDOW)
-    if link.exists():
-        raise RuntimeError(f"Impossibile rimuovere {link} — potrebbe essere in uso")
+    backup = None
+    era_collegamento = _e_collegamento(link)
+    if era_collegamento or link.exists():
+        backup = link.parent / f"{link.name}_dir_backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+        try:
+            link.rename(backup)
+        except Exception as e:
+            raise RuntimeError(f"{link} non si può rinominare, potrebbe essere in uso: {e}")
+    try:
+        _nuova_junction(link, target)
+    except Exception:
+        if backup is not None and not os.path.lexists(str(link)):
+            backup.rename(link)
+        raise
+    if era_collegamento:
+        try:
+            os.rmdir(str(backup))  # toglie solo il collegamento, mai il contenuto
+        except OSError:
+            pass  # lo toglie la pulizia delle release vecchie
+
+
+def _nuova_junction(link: Path, target: Path) -> None:
     # Usa _winapi.CreateJunction (API nativa Python, niente quoting cmd)
     try:
         import _winapi
@@ -824,6 +832,24 @@ def _create_junction(link_path, target_path):
                            creationflags=subprocess.CREATE_NO_WINDOW)
         if r.returncode != 0:
             raise RuntimeError(f"mklink /J fallito: {(r.stderr or r.stdout).strip()}")
+
+
+# ─────────────────────────────────────────────────────────────
+# OUTPUT DEI COMANDI
+# ─────────────────────────────────────────────────────────────
+_RIGA_LOG_NON_ERRORE = re.compile(r"\[(DEBUG|INFO|WARNING)\]")
+
+
+def _riga_di_errore(line: str) -> bool:
+    """True se la riga di un comando segnala un errore; le righe di log INFO/WARNING non contano."""
+    if _RIGA_LOG_NON_ERRORE.search(line):
+        return False
+    return any(x in line.lower() for x in ("error", "fatal", "traceback"))
+
+
+def _env_utf8(env=None) -> dict:
+    """Ambiente per i comandi: i Python figli scrivono in UTF-8, la codifica con cui li leggiamo."""
+    return {**(os.environ if env is None else env), "PYTHONIOENCODING": "utf-8"}
 
 
 # ─────────────────────────────────────────────────────────────
@@ -3312,19 +3338,19 @@ class InstallPage(Page):
         )
         return None
 
-    def _cmd(self, cmd, cwd=None, env=None):
+    def _cmd(self, cmd, cwd=None, env=None, bloccante=True):
+        """Con ``bloccante=False`` gli errori del comando restano avvisi e non vanno nel riepilogo finale."""
         self._log_line(f"  $ {' '.join(str(c) for c in cmd)}", "dim")
         try:
             proc = subprocess.Popen(
                 cmd, cwd=str(cwd) if cwd else None,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                text=True, encoding="utf-8", errors="replace", env=env,
+                text=True, encoding="utf-8", errors="replace", env=_env_utf8(env),
                 creationflags=subprocess.CREATE_NO_WINDOW)
             for line in proc.stdout:
                 line = line.rstrip()
                 if line:
-                    tag = "err" if any(x in line.lower()
-                                       for x in ("error","fatal","traceback")) else ""
+                    tag = ("err" if bloccante else "warn") if _riga_di_errore(line) else ""
                     self._log_line(f"    {line}", tag)
             proc.wait()
             return proc.returncode == 0
@@ -5610,19 +5636,19 @@ class ReleaseRunPage(Page):
         if entry and entry not in errors:
             errors.append(entry)
 
-    def _cmd(self, cmd, cwd=None, env=None):
+    def _cmd(self, cmd, cwd=None, env=None, bloccante=True):
+        """Con ``bloccante=False`` gli errori del comando restano avvisi e non vanno nel riepilogo finale."""
         self._log_line(f"  $ {' '.join(str(c) for c in cmd)}", "dim")
         try:
             proc = subprocess.Popen(
                 cmd, cwd=str(cwd) if cwd else None,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                text=True, encoding="utf-8", errors="replace", env=env,
+                text=True, encoding="utf-8", errors="replace", env=_env_utf8(env),
                 creationflags=subprocess.CREATE_NO_WINDOW)
             for line in proc.stdout:
                 line = line.rstrip()
                 if line:
-                    tag = "err" if any(x in line.lower()
-                                       for x in ("error","fatal","traceback")) else ""
+                    tag = ("err" if bloccante else "warn") if _riga_di_errore(line) else ""
                     self._log_line(f"    {line}", tag)
             proc.wait()
             return proc.returncode == 0
@@ -6170,7 +6196,7 @@ class ReleaseRunPage(Page):
             )
             # Solo ora che la nuova release e' attiva: via le copie con hash vecchio.
             if self._cmd([str(venv_py), "manage.py", "pulisci_static_orfani",
-                          f"--settings={settings}"], cwd=django_app, env=env_vars):
+                          f"--settings={settings}"], cwd=django_app, env=env_vars, bloccante=False):
                 self._log_line("  ✓ Statici vecchi ripuliti", "ok")
             else:
                 self._log_line("  Pulizia statici vecchi non riuscita (non bloccante)", "warn")
@@ -6178,7 +6204,7 @@ class ReleaseRunPage(Page):
             if not errors:
                 if self._cmd([str(venv_py), "manage.py", "manutenzione_server", "--solo", "release",
                               "--applica", "--origine", "deploy", f"--settings={settings}"],
-                             cwd=django_app, env=env_vars):
+                             cwd=django_app, env=env_vars, bloccante=False):
                     self._log_line("  ✓ Release vecchie ripulite (vedi Centrale di comando → Manutenzione server)", "ok")
                 else:
                     self._log_line("  Pulizia release vecchie non riuscita (non bloccante)", "warn")
