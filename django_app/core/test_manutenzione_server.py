@@ -3,14 +3,17 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import tempfile
 import time
+import unittest
 from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -87,6 +90,72 @@ class PianoReleaseTests(_Ambiente):
         self.assertTrue((self.env / "releases" / "20261109_000000").exists())
         self.assertFalse((self.env / "releases" / "20261101_000000").exists())
         self.assertEqual(ms.ultimo_esito(self.env)["cancellate"]["release"], 5)
+
+
+@unittest.skipUnless(sys.platform == "win32", "junction NTFS")
+class CollegamentiCurrentTests(_Ambiente):
+    """I current_dir_backup_* veri sono junction verso releases\\ (deploy dell'11/12/2026)."""
+
+    def _junction(self, nome: str, release: str) -> Path:
+        import _winapi
+
+        link = self.env / f"current_dir_backup_{nome}"
+        _winapi.CreateJunction(str(self.env / "releases" / release), str(link))
+        return link
+
+    def _rotta(self, nome: str) -> Path:
+        d = _release(self.env, f"via_{nome}", "eliminata")
+        link = self._junction(nome, d.name)
+        d.rename(self.env / f"altrove_{nome}")
+        return link
+
+    def test_toglie_solo_il_collegamento_e_mai_la_release(self):
+        link = [self._junction(f"2026110{g}_120000", f"2026110{g}_000000") for g in range(4, 9)]
+        with mock.patch.object(ms, "release_congelate", return_value=({"commit4": "x", "commit5": "x"}, [])), \
+                mock.patch.object(ms, "ORE_IN_USO", 0):
+            esito = ms.esegui(applica=True, env=self.env, log=False)
+        self.assertEqual(esito["errori"], [])
+        self.assertEqual([os.path.lexists(p) for p in link], [False, False, True, True, True])
+        for g in range(4, 9):
+            self.assertTrue((self.env / "releases" / f"2026110{g}_000000" / "django_app" / "x.py").exists())
+
+    def test_verso_release_eliminata_si_tolgono_tutti_anche_recenti(self):
+        rotti = [self._rotta(f"2026110{g}_130000") for g in range(1, 6)]
+        in_uscita = self._junction("20261101_120000", "20261101_000000")  # release cancellata nello stesso giro
+        buono = self._junction("20261108_120000", "20261108_000000")
+        with mock.patch.object(ms, "release_congelate", return_value=({}, [])):
+            p = ms.piano(self.env, log=False)
+            self.assertEqual(len(p.per_tipo("backup_current")), 6)
+            esito = ms.esegui(applica=True, env=self.env, log=False)
+        self.assertEqual(esito["errori"], [])
+        self.assertFalse(any(os.path.lexists(x) for x in (*rotti, in_uscita)))
+        self.assertTrue(buono.exists())
+        self.assertTrue((self.env / "altrove_20261101_130000" / "django_app" / "x.py").exists())
+
+    def test_release_collegamento_non_si_tocca(self):
+        import _winapi
+
+        fuori = Path(self._tmp.name) / "fuori"
+        fuori.mkdir()
+        link = self.env / "releases" / "20261001_000000"
+        _winapi.CreateJunction(str(fuori), str(link))
+        with mock.patch.object(ms, "release_congelate", return_value=({}, [])):
+            ms.esegui(applica=True, env=self.env, log=False)
+        self.assertTrue(link.exists())
+
+
+class ComandoTests(_Ambiente):
+    def test_errori_stampabili_con_la_codifica_di_windows(self):
+        import io
+
+        esito = {"cancellate": {}, "liberati_byte": 0, "ruotati": [], "errori": ["cartella in uso"]}
+        out = io.TextIOWrapper(io.BytesIO(), encoding="cp1252", errors="strict")
+        with mock.patch.object(ms, "cartella_ambiente", return_value=self.env), \
+                mock.patch.object(ms, "release_congelate", return_value=({}, [])), \
+                mock.patch.object(ms, "esegui", return_value=esito):
+            call_command("manutenzione_server", "--solo", "release", "--applica", stdout=out)
+        out.flush()
+        self.assertIn("non rimosso: cartella in uso", out.buffer.getvalue().decode("cp1252"))
 
 
 class PianoLogTests(_Ambiente):

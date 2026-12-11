@@ -17,6 +17,16 @@ Provato in produzione l'11/12/2026: «Prova a secco» sembrava non fare niente, 
 - `anagrafica/services/formazione_integrita.py`: `record_copie_altra_persona()` riconosce la coppia contando anche le copie già annullate, così dopo la prima passata le righe rimaste restano in elenco (per la seconda passata con «Anche con attestato già emesso»).
 - Test: `anagrafica/tests_formazione_copie_persona.py`. Nessuna migrazione.
 
+### Deploy: pulizia delle release vecchie senza falsi errori
+
+Il deploy della 1.33.0 (11/12/2026) è riuscito ma la finestra finale mostrava 5 errori: la pulizia trattava i `current_dir_backup_*` (junction verso `releases\`) come cartelle e si fermava stampando `✗`.
+- `django_app/core/manutenzione_server.py`: delle junction si toglie solo il collegamento, mai la release a cui puntano; i `current_dir_backup_*` verso una release eliminata (o eliminata nello stesso giro) si tolgono tutti.
+- `django_app/core/management/commands/manutenzione_server.py`: niente caratteri fuori dalla codifica di Windows nell'elenco degli errori.
+- `deployment/setup_wizard.py`: alla nuova attivazione il collegamento `current` precedente si toglie invece di restare come `current_dir_backup_*` (torna al suo posto se l'attivazione fallisce); i comandi scrivono in UTF-8; le righe di log INFO/WARNING e le pulizie finali non bloccanti non contano come errori.
+- `monitoring/pages/manutenzione_server.html`, guida `amministrazione.py`, `docs/moduli/monitoring.md`: regola aggiornata.
+- `django_app/core/test_manutenzione_server.py`, `test_wizard_junction.py` (nuovo): test con junction vere.
+- Deploy: `SetupWizard.exe` da rigenerare (lo fa `pacchetto.ps1`); niente migrazioni né `collectstatic`.
+
 ### Scheda professionale del dipendente
 
 Una pagina per persona con ruolo, reparto, responsabile, mansioni, competenze e sessioni formative, e l'elenco di tutte le persone (richiesta della Qualità, variante scelta dall'utente il 10/12/2026).

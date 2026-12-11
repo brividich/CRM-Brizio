@@ -56,7 +56,7 @@
 
   <section class="ms-card">
     <h2>Pulizia</h2>
-    <p class="ms-note">Gira da sola ogni notte alle 05:40 e dopo ogni deploy riuscito. Si tengono la release attiva, le {{ regole.release }} precedenti (rollback), le congelate e le cartelle toccate nelle ultime 24 ore; gli ultimi {{ regole.copie }} backup di «current» e {{ regole.hotfix }} degli hotfix. Log: quelli creati a ogni avvio dopo {{ regole.giorni_log }} giorni (gli ultimi {{ regole.tieni_log }} di ogni tipo restano), i log attivi oltre {{ regole.soglia_mb }} MB si ruotano tenendo {{ regole.ruotati }} copie.</p>
+    <p class="ms-note">Gira da sola ogni notte alle 05:40 e dopo ogni deploy riuscito. Si tengono la release attiva, le {{ regole.release }} precedenti (rollback), le congelate e le cartelle toccate nelle ultime 24 ore; gli ultimi {{ regole.copie }} backup di «current» e {{ regole.hotfix }} degli hotfix. I backup di «current» che puntano a una release eliminata si tolgono tutti. Log: quelli creati a ogni avvio dopo {{ regole.giorni_log }} giorni (gli ultimi {{ regole.tieni_log }} di ogni tipo restano), i log attivi oltre {{ regole.soglia_mb }} MB si ruotano tenendo {{ regole.ruotati }} copie.</p>
     <form method="post" action="{% url 'monitoring_admin:manutenzione_server_pulisci' %}" style="margin-top:10px" data-hub-confirm="Pulire ora log e release vecchie? Le release congelate e le {{ regole.release }} precedenti restano.">
       {% csrf_token %}
       <button class="ms-btn" type="submit">🧹 Pulisci ora</button>

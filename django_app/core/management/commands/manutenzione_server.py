@@ -42,4 +42,4 @@ class Command(BaseCommand):
             f"Fatto: cancellati {esito['cancellate']}, liberati {esito['liberati_byte'] // (1024 * 1024)} MB, "
             f"ruotati {len(esito['ruotati'])}."))
         for e in esito["errori"]:
-            self.stdout.write(self.style.ERROR(f"  ✗ {e}"))
+            self.stdout.write(self.style.ERROR(f"  - non rimosso: {e}"))
