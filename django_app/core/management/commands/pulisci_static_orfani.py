@@ -6,6 +6,10 @@ non si attiva la nuova. Dopo l'attivazione riuscita questo comando toglie le
 copie vecchie: cancella solo i file ``nome.<12 esadecimali>.ext`` il cui file
 originale (``nome.ext``) è nel manifest ma con un hash diverso. Tutto il resto
 (file non gestiti dal manifest, file senza hash) resta dov'è.
+
+Su Windows il manifest scrive con ``\\`` i percorsi dei file che non sono CSS
+o JS (immagini, font): il confronto va fatto dopo averli portati a ``/``,
+altrimenti le copie in uso sembrano orfane.
 """
 
 from __future__ import annotations
@@ -21,6 +25,10 @@ MANIFEST_NAME = "staticfiles.json"
 HASHED_RE = re.compile(r"^(?P<base>.+)\.(?P<hash>[0-9a-f]{12})(?P<ext>\.[^.]+)$")
 
 
+def _posix(percorso: str) -> str:
+    return str(percorso).replace("\\", "/")
+
+
 def trova_orfani(static_root: Path) -> list[Path]:
     manifest_path = static_root / MANIFEST_NAME
     if not manifest_path.is_file():
@@ -32,8 +40,8 @@ def trova_orfani(static_root: Path) -> list[Path]:
     if not paths:
         raise CommandError(f"Manifest vuoto: {manifest_path}")
 
-    originali = set(paths.keys())
-    in_uso = originali | set(paths.values())
+    originali = {_posix(k) for k in paths.keys()}
+    in_uso = originali | {_posix(v) for v in paths.values()}
     orfani: list[Path] = []
     for file in static_root.rglob("*"):
         if not file.is_file():
