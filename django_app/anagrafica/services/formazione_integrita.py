@@ -607,7 +607,9 @@ def proposta_data_reale(r, *, oggi=None) -> tuple:
 def record_date_da_correggere(oggi: date | None = None) -> list:
     """Completamenti con una data che non è quella reale: nel futuro, o alla fine di un'edizione
     lunga (es. 31/12 della formazione NC annuale). Ognuno con ``perche``, ``data_proposta`` e
-    ``blocco`` (vuoto = si corregge con «Porta alla data reale»)."""
+    ``blocco`` (vuoto = si corregge con «Porta alla data reale»). ``confermabile`` = la data di
+    fine corso si può tenere con «Va bene così» (:func:`conferma_date_fine`); quelle già
+    confermate non tornano nell'elenco."""
     from ..models_formazione import TrainingEmployeeRecord
 
     oggi = oggi or timezone.localdate()
@@ -620,12 +622,45 @@ def record_date_da_correggere(oggi: date | None = None) -> list:
         r.perche = _perche_data_sbagliata(r, oggi)
         if not r.perche:
             continue
+        if r.perche == MOTIVO_FINE_LUNGA and r.data_fine_ok_il:
+            continue
         r.data_proposta, r.blocco = proposta_data_reale(r, oggi=oggi)
         if r.blocco == "già alla data reale":
             continue
+        r.confermabile = r.perche == MOTIVO_FINE_LUNGA and bool(r.blocco)
         r.edizione_futura = bool(r.sessione is not None and r.sessione.data_inizio and r.sessione.data_inizio > oggi)
         out.append(r)
     return out
+
+
+def conferma_date_fine(ids, user, nota: str = "", oggi: date | None = None) -> dict:
+    """«Va bene così» su «Date da correggere»: la data alla fine dell'edizione resta, perché una data
+    reale non si conosce (nessuna presenza a registro) o è firmata da un attestato o da un'edizione
+    approvata. Il completamento non torna più nel controllo; la data non cambia.
+
+    Non si confermano le date nel futuro né quelle che «Porta alla data reale» sa correggere."""
+    from ..models_formazione import TrainingEmployeeRecord
+
+    ids = {int(x) for x in ids}
+    adesso, giorno, chi = timezone.now(), timezone.localdate(), nome_utente(user)
+    esito = {"confermati": 0, "persone": 0, "saltati": []}
+    persone = set()
+    for r in record_date_da_correggere(oggi):
+        if r.pk not in ids:
+            continue
+        if r.perche != MOTIVO_FINE_LUNGA:
+            esito["saltati"].append((r.pk, "data nel futuro: non si conferma, si corregge o si annulla"))
+            continue
+        if not r.blocco:
+            esito["saltati"].append((r.pk, "la data reale si conosce: usa «Porta alla data reale»"))
+            continue
+        riga = (f"Data di fine corso confermata da {chi} il {giorno:%d-%m-%Y}" + (f": {nota}" if nota else "") + ".")
+        TrainingEmployeeRecord.objects.filter(pk=r.pk).update(
+            data_fine_ok_il=adesso, data_fine_ok_da=chi[:200], note=((r.note + "\n") if r.note else "") + riga)
+        esito["confermati"] += 1
+        persone.add(r.legacy_anagrafica_id)
+    esito["persone"] = len(persone)
+    return esito
 
 
 def record_futuri(oggi: date | None = None) -> list:

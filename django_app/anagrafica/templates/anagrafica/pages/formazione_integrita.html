@@ -171,13 +171,13 @@ body.theme-dark .fint-perche tr.fint-sel td{ background:rgba(254,243,199,.08); }
 
     <section class="fmd-panel" id="futuri" style="padding:16px 20px;margin-bottom:14px;">
       <h2 style="font-size:16px;margin:0 0 4px;">Date da correggere <span class="fmd-count">{{ futuri|length }}</span></h2>
-      <p class="fmd-muted" style="margin:0 0 10px;font-size:13px;">Completamenti nel futuro o alla fine di un'edizione lunga (es. 31/12 della formazione NC annuale): di solito arrivano da un import. «Porta alla data reale» usa l'ultima presenza della persona nel registro (senza presenze, la fine dell'edizione solo se è già passata e dura al massimo 31 giorni) e ricalcola la scadenza; prima salva una foto, che si ripristina da «Foto dei dati». «Prova a secco» dice cosa farebbe senza cambiare niente. Non tocca le righe con l'attestato già emesso, quelle in un'edizione approvata e quelle senza presenze: si decidono a mano o si annullano con motivo.</p>
+      <p class="fmd-muted" style="margin:0 0 10px;font-size:13px;">Completamenti nel futuro o alla fine di un'edizione lunga (es. 31/12 della formazione NC annuale): di solito arrivano da un import. «Porta alla data reale» usa l'ultima presenza della persona nel registro (senza presenze, la fine dell'edizione solo se è già passata e dura al massimo 31 giorni) e ricalcola la scadenza; prima salva una foto, che si ripristina da «Foto dei dati». «Prova a secco» dice cosa farebbe senza cambiare niente. Non tocca le righe con l'attestato già emesso, quelle in un'edizione approvata e quelle senza presenze: se la fine del corso è l'unica data nota (non c'è nemmeno in HR TOOLS) «Seleziona quelle senza data reale» e «Va bene così» la tengono e tolgono la riga dall'elenco; altrimenti si annullano con motivo.</p>
       <form method="post">
         {% csrf_token %}
         <div class="fmd-tablewrap" data-fm-table-skip="1"><table class="fmd-table">
           <thead><tr><th style="width:28px;"><input type="checkbox" class="js-fut-tutti" aria-label="Seleziona tutti"></th><th>Corso</th><th>Persona</th><th>Data scritta</th><th>Perché</th><th>Edizione</th><th>Data reale proposta</th></tr></thead>
           <tbody>{% for r in futuri %}<tr>
-            <td><input type="checkbox" name="record_id" value="{{ r.pk }}" class="js-fut" aria-label="Seleziona"></td>
+            <td><input type="checkbox" name="record_id" value="{{ r.pk }}" class="js-fut" data-senza="{% if r.confermabile %}1{% endif %}" aria-label="Seleziona"></td>
             <td>{{ r.course_code_snapshot|default:r.corso.codice }} · {{ r.course_title_snapshot|default:r.corso.titolo|truncatechars:60 }}</td>
             <td>#{{ r.legacy_anagrafica_id }}</td>
             <td>{{ r.data_completamento|date:"d-m-Y" }}</td>
@@ -187,16 +187,20 @@ body.theme-dark .fint-perche tr.fint-sel td{ background:rgba(254,243,199,.08); }
           </tr>{% endfor %}</tbody>
         </table></div>
         <div class="fmd-toolbar" style="margin-top:10px;">
+          <button type="button" class="fmd-btn fmd-btn-ghost js-fut-senza" title="Seleziona le righe alla fine di un'edizione lunga di cui non si conosce la data reale (nessuna presenza a registro) o con la data firmata da un attestato">Seleziona quelle senza data reale</button>
+          <button type="submit" name="azione" value="futuri_ok" class="fmd-btn fmd-btn-ghost" title="La data di fine corso resta e la riga non torna più in questo controllo. La nota è facoltativa." data-hub-confirm="Tenere la data di fine corso per i completamenti selezionati? Le date non cambiano; le righe non tornano più in questo controllo.">Va bene così</button>
           <button type="submit" name="azione" value="futuri_prova" class="fmd-btn fmd-btn-ghost">Prova a secco</button>
           <button type="submit" name="azione" value="futuri_data" class="fmd-btn fmd-btn-primary" data-hub-confirm="Portare i completamenti selezionati alla data reale (ultima presenza)? Prima si salva una foto ripristinabile.">Porta alla data reale (foto prima)</button>
           <span class="fmd-spacer"></span>
-          <input name="motivo" maxlength="300" placeholder="Motivo (per annullare)" class="fmd-select" style="min-width:260px;">
+          <input name="motivo" maxlength="300" placeholder="Motivo (per annullare) o nota" class="fmd-select" style="min-width:260px;">
           <button type="submit" name="azione" value="futuri_annulla" class="fmd-btn fmd-btn-ghost" data-hub-confirm="Annullare i completamenti selezionati? Restano nello storico con il motivo.">Annulla con motivo</button>
         </div>
       </form>
       <script>
       (function () { var t = document.querySelector(".js-fut-tutti"); if (t) t.addEventListener("change", function () {
         document.querySelectorAll(".js-fut").forEach(function (c) { c.checked = t.checked; }); }); })();
+      document.querySelectorAll(".js-fut-senza").forEach(function (b) { b.addEventListener("click", function () {
+        document.querySelectorAll(".js-fut").forEach(function (c) { c.checked = c.dataset.senza === "1"; }); }); });
       </script>
     </section>
     {% endif %}

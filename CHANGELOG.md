@@ -9,6 +9,15 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione › Integrità dati: «Va bene così» sulle date di fine corso
+
+Dopo «Porta alla data reale» restavano 288 righe senza presenze a registro: la data vera non c'è in nessun file (né HR TOOLS né gli inventari), la fine del corso è l'unica nota (scelta dell'utente l'11/12/2026: tenerla).
+
+- `anagrafica/models_formazione.py`, migrazione `0305_formazione_data_fine_ok`: `TrainingEmployeeRecord.data_fine_ok_il/_da`.
+- `anagrafica/services/formazione_integrita.py`: `conferma_date_fine()`; `record_date_da_correggere()` salta le righe confermate e segna `confermabile` (fine di un'edizione lunga senza data reale nota, o con la data firmata da attestato/edizione approvata). Non si confermano le date nel futuro né quelle che «Porta alla data reale» sa correggere.
+- `anagrafica/views_formazione_integrita.py`, `templates/anagrafica/pages/formazione_integrita.html`: in «Date da correggere» i pulsanti «Seleziona quelle senza data reale» e «Va bene così» (nota facoltativa); la data non cambia, la riga esce dall'elenco, la conferma resta nelle note del completamento.
+- Test: `anagrafica/tests_formazione_date_reali.py`. Deploy: migrazione anagrafica 0305.
+
 ### Formazione › Integrità dati: i corsi che HR TOOLS conferma non si annullano
 
 In produzione l'11/12/2026 un annullamento in blocco di 87 completamenti «prima dell'assunzione» ha tolto 61 corsi che HR TOOLS conferma: erano veri, è la data di ingresso nella scheda a essere incompleta (ripristinabili dalla foto).
