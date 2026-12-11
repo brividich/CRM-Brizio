@@ -212,6 +212,8 @@ def formazione_integrita(request):
         "futuri": fi.record_date_da_correggere(),
         "prima_assunzione": [g for g in prima_tutti if not prima_causa or g["causa"] == prima_causa],
         "dopo_cessazione": _con_nomi(fi.record_dopo_cessazione()),
+        "prima_n_hr": sum(g["n_hr"] for g in prima_tutti),
+        "prima_confronto": fi.hr_presenti()[1],
         "copie_persona": copie,
         "copie_n_righe": sum(g["n"] for g in copie),
         "copie_n_certe": sum(g["n_certe"] for g in copie),

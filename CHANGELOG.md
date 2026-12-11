@@ -9,6 +9,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione › Integrità dati: i corsi che HR TOOLS conferma non si annullano
+
+In produzione l'11/12/2026 un annullamento in blocco di 87 completamenti «prima dell'assunzione» ha tolto 61 corsi che HR TOOLS conferma: erano veri, è la data di ingresso nella scheda a essere incompleta (ripristinabili dalla foto).
+
+- `anagrafica/services/formazione_integrita.py`: `confermato_da_hr()`; `record_prima_assunzione()` e `record_dopo_cessazione()` segnano ogni riga con `in_hr` (dall'ultimo «Confronto HR TOOLS»); `annulla_fuori_rapporto()` non annulla le righe confermate (`BLOCCO_HR_FUORI`). Testo «Cosa fare» della causa «Edizioni interne prima dell'ingresso» aggiornato.
+- `anagrafica/views_formazione_integrita.py`, `templates/anagrafica/pages/formazione_integrita.html`: avviso con il numero di corsi confermati, etichetta «HR TOOLS conferma» sulla riga, pulsanti «Seleziona i confermati da HR TOOLS» (per «Va bene così») e «Seleziona le interne che HR TOOLS non ha» (per l'annullamento); senza un confronto caricato la pagina chiede di caricare l'export prima di annullare.
+- Test: `anagrafica/tests_formazione_fuori_rapporto.py`. Nessuna migrazione.
+
 ### Formazione › Integrità dati: l'esito resta scritto nel riquadro
 
 Provato in produzione l'11/12/2026: «Prova a secco» sembrava non fare niente, perché l'esito usciva solo come avviso a comparsa che sparisce in pochi secondi; e dopo la prima passata sui «Corsi copiati da un'altra persona» le righe rimaste (con attestato già emesso) sparivano dall'elenco.

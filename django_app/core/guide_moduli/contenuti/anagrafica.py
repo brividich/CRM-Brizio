@@ -968,6 +968,11 @@ GUIDA = {
                     "TOOLS»); se HR TOOLS ce l'ha, la riga resta. Con attestato già emesso serve la spunta «Anche con "
                     "attestato già emesso». «Seleziona le certe», «Prova a secco», «Sistema con motivo (foto prima)»; la "
                     "foto si ripristina da «Foto dei dati».",
+                    "Integrità dati → «Completamenti prima dell'assunzione» e «Dopo la cessazione»: le righe con l'etichetta "
+                    "«HR TOOLS conferma» sono corsi veri (la persona è in quel corso nell'ultimo «Confronto HR TOOLS»), è la "
+                    "data di ingresso nella scheda a essere incompleta. Non si annullano: correggi la data nella scheda oppure "
+                    "«Seleziona i confermati da HR TOOLS» e «Va bene così». Per annullare: «Seleziona le interne che HR TOOLS "
+                    "non ha». Senza un confronto caricato, carica prima l'export in «Confronto HR TOOLS» (senza «Applica»).",
                     "Integrità dati → «Completamenti prima dell'assunzione»: corsi datati prima dell'ingresso in azienda (la più "
                     "vecchia tra prima assunzione, assunzione corrente e primo contratto dello storico contratti). «Perché "
                     "succede» divide le persone per causa, una per persona: Persona o data sbagliata (meno di 15 anni alla data "

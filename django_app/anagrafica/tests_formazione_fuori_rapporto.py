@@ -11,6 +11,7 @@ from django.urls import reverse
 
 from anagrafica.models import DipendenteAnagraficaAziendale
 from anagrafica.models_formazione import (
+    HrtoolsConfronto,
     TrainingCourse,
     TrainingEmployeeRecord,
     TrainingEnrollment,
@@ -85,6 +86,34 @@ class FuoriRapportoTests(TestCase):
         esito = fi.annulla_fuori_rapporto(self._tutti(), self.user, "Prova", commit=True)
         self.assertEqual(esito["annullati"], 1)
         self.assertIn("attestato già emesso", dict(esito["saltati"])[self.dopo.pk])
+
+    def test_riga_confermata_da_hr_tools_non_si_annulla(self):
+        # HR TOOLS ha la persona nell'edizione del 2019: il corso è vero, manca il vero ingresso nella scheda.
+        presenti = {(PID, "FR-2019")}
+        g = fi.record_prima_assunzione(presenti)[0]
+        self.assertEqual((g["n"], g["n_hr"], g["righe"][0].in_hr), (1, 1, True))
+        self.assertFalse(fi.record_dopo_cessazione(presenti)[0]["righe"][0].in_hr)
+        esito = fi.annulla_fuori_rapporto(self._tutti(), self.user, "Prova", commit=True, presenti=presenti)
+        self.assertEqual((esito["annullati"], esito["prima"], esito["dopo"]), (1, 0, 1))
+        self.assertIn((self.prima.pk, fi.BLOCCO_HR_FUORI), esito["saltati"])
+        self.assertFalse(TrainingEmployeeRecord.tutti.get(pk=self.prima.pk).is_annullato)
+        # senza confronto caricato non si sa: nessuna riga risulta confermata
+        self.assertEqual(fi.record_prima_assunzione()[0]["n_hr"], 0)
+
+    def test_pagina_con_confronto_hr_tools(self):
+        self.client.force_login(self.user)
+        url = reverse("anagrafica:formazione_integrita")
+        self.assertContains(self.client.get(url), "Prima di annullare carica l'export in «Confronto HR TOOLS»")
+        HrtoolsConfronto.objects.create(nome_file="prova.xlsx", conteggi={"presenti": [f"{PID}|FR-2019"]})
+        pagina = self.client.get(url)
+        self.assertContains(pagina, "HR TOOLS conferma")
+        self.assertContains(pagina, "Seleziona le interne che HR TOOLS non ha")
+        self.assertContains(pagina, "Seleziona i confermati da HR TOOLS")
+        risposta = self.client.post(url, {"azione": "prima_annulla", "record_id": [self.prima.pk, self.dopo.pk],
+                                          "motivo": "Persona sbagliata"}, follow=True)
+        self.assertContains(risposta, "1 completamento annullato")
+        self.assertContains(risposta, "HR TOOLS ha la persona in questo corso")
+        self.assertFalse(TrainingEmployeeRecord.tutti.get(pk=self.prima.pk).is_annullato)
 
     def test_pagina_prova_e_annulla(self):
         self.client.force_login(self.user)
