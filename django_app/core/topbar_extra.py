@@ -1,6 +1,7 @@
 """Topbar: griglia «Moduli», tendina «Preferiti», colonne «Dentro <voce>» delle tendine.
 
-Tutto nasce da ``topbar_groups``, già filtrato per permessi. Unica aggiunta: l'area «Sapere» della
+La stessa griglia disegna la stanza «Moduli» della home (``griglia_menu``): il menu comanda, la home
+non ha un elenco suo. Tutto nasce da ``topbar_groups``, già filtrato per permessi. Unica aggiunta: l'area «Sapere» della
 griglia (home Sapere, cataloghi, CN-SGI, dispense, documenti), sempre presente e filtrata con le
 stesse regole delle pagine di destinazione. I calcoli che fanno query sono pigri e partono solo se la topbar viene
 disegnata, non a ogni frammento HTMX.
@@ -59,6 +60,42 @@ def _id_modulo_per_percorso() -> dict[str, str]:
 def id_preferito(item) -> str:
     percorso = urlsplit(getattr(item, "href", "") or "").path
     return _id_modulo_per_percorso().get(percorso) or f"nav:{item.codice}"[:40]
+
+
+@lru_cache(maxsize=1)
+def _id_modulo_per_altra_rotta() -> dict[str, str]:
+    """Pagine d'ingresso dello stesso modulo diverse da quella del catalogo (``altre_rotte``)."""
+    from dashboard.views_home_portale import _MODULE_CATALOG
+
+    out: dict[str, str] = {}
+    for spec in _MODULE_CATALOG:
+        for rotta in spec.get("altre_rotte", ()):
+            try:
+                out.setdefault(reverse(rotta), spec["id"])
+            except NoReverseMatch:
+                continue
+    return out
+
+
+def id_modulo(href: str) -> str:
+    """Id del catalogo della home a cui porta l'indirizzo (numeri e icona della tessera), o vuoto."""
+    percorso = urlsplit(href or "").path
+    return _id_modulo_per_percorso().get(percorso) or _id_modulo_per_altra_rotta().get(percorso, "")
+
+
+def alias_preferiti(griglia: dict) -> dict[str, str]:
+    """Id salvati in passato → id attuale della voce di menu dello stesso modulo.
+
+    La home salvava l'id del catalogo («asset»), la barra ``nav:<codice>``: con un
+    solo elenco i preferiti già scelti devono restare accesi in tutti e due i posti.
+    """
+    voci = [v for area in griglia["aree"] for v in area["voci"]] + list(griglia["dirette"])
+    out = {v["star"]: v["star"] for v in voci}
+    for v in voci:
+        for vecchio in (v.get("modulo"), f"nav:{v.get('codice')}"[:40] if v.get("codice") else ""):
+            if vecchio:
+                out.setdefault(vecchio, v["star"])
+    return out
 
 
 def _preferiti_salvati(user) -> list[str]:
@@ -148,7 +185,7 @@ def _area_sapere(request) -> dict | None:
     aggiungi("sapere:documenti", "Documenti e collegamenti", "bacheca")
     if not voci:
         return None
-    return {"label": "Sapere", "icon": "book-open", "voci": [
+    return {"key": "sapere", "label": "Sapere", "icon": "book-open", "voci": [
         {"label": label, "href": url, "star": star, "new_tab": False,
          "active": url.split("#")[0] == request.path and "#" not in url and url != "/"}
         for star, label, url in voci
@@ -164,16 +201,14 @@ def _griglia(request, gruppi: list[dict]) -> dict:
     per_id: dict[str, dict] = {}
 
     def voce(item) -> dict:
-        v = {"label": item.label, "href": item.href, "active": item.active, "star": id_preferito(item),
-             "new_tab": bool(getattr(item, "new_tab", False))}
-        v["preferito"] = v["star"] in salvati
-        per_id.setdefault(v["star"], v)
-        return v
+        return {"label": item.label, "href": item.href, "active": item.active, "star": id_preferito(item),
+                "new_tab": bool(getattr(item, "new_tab", False)), "codice": item.codice, "modulo": id_modulo(item.href),
+                "icon": item.icon, "descrizione": item.descrizione}
 
     aree, dirette = [], []
     for grp in gruppi:
         if grp["type"] == "category":
-            aree.append({"label": grp["label"], "icon": grp.get("icon") or "", "voci": [voce(i) for i in grp["items"]]})
+            aree.append({"key": grp["key"], "label": grp["label"], "icon": grp.get("icon") or "", "voci": [voce(i) for i in grp["items"]]})
         elif not grp.get("is_home") and not getattr(grp["item"], "coming", False):
             dirette.append(voce(grp["item"]))
     try:
@@ -182,11 +217,26 @@ def _griglia(request, gruppi: list[dict]) -> dict:
         logger.warning("Topbar: area Sapere non disponibile", exc_info=True)
         area = None
     if area:
-        for v in area["voci"]:
-            v["preferito"] = v["star"] in salvati
-            per_id.setdefault(v["star"], v)
         aree.append(area)
-    return {"aree": aree, "dirette": dirette, "preferiti": [per_id[i] for i in salvati if i in per_id]}
+    griglia = {"aree": aree, "dirette": dirette}
+    alias = alias_preferiti(griglia)
+    scelti = list(dict.fromkeys(alias.get(i, i) for i in salvati))
+    for v in [v for a in aree for v in a["voci"]] + dirette:
+        v["preferito"] = v["star"] in scelti
+        per_id.setdefault(v["star"], v)
+    griglia["preferiti"] = [per_id[i] for i in scelti if i in per_id]
+    return griglia
+
+
+def griglia_menu(request) -> dict:
+    """La griglia «Moduli» del menu in alto, una volta sola per richiesta."""
+    griglia = getattr(request, "_griglia_menu", None)
+    if griglia is None:
+        from core.context_processors import gruppi_menu
+
+        griglia = _griglia(request, gruppi_menu(request))
+        request._griglia_menu = griglia
+    return griglia
 
 
 def arricchisci_topbar(request, result: dict) -> None:
@@ -202,7 +252,7 @@ def arricchisci_topbar(request, result: dict) -> None:
         elif grp["item"].codice == CODICE_ICONA:
             grp["in_icona"] = True
             result["topbar_icona_suggerimenti"] = grp["item"]
-    griglia = SimpleLazyObject(lambda: _griglia(request, gruppi))
+    griglia = SimpleLazyObject(lambda: getattr(request, "_griglia_menu", None) or _griglia(request, gruppi))
     result["topbar_griglia"] = griglia
     try:
         result["topbar_preferito_url"] = reverse("home_portale:index")

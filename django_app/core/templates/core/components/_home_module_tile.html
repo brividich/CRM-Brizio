@@ -1,7 +1,7 @@
-{% if mod.accessible %}
+{% load ui_icons %}{% if mod.accessible %}
 <div class="hp-tile-wrap hp-tone-{{ mod.tone }}" data-tile="{{ mod.id }}">
   {% if mod.diretto %}
-  <a class="hp-tile" data-mod="{{ mod.id }}" href="{{ mod.url }}">
+  <a class="hp-tile" data-mod="{{ mod.id }}" href="{{ mod.url }}"{% if mod.new_tab %} target="_blank" rel="noopener"{% endif %}>
   {% else %}
   <button type="button" class="hp-tile" data-mod="{{ mod.id }}"
           aria-expanded="false" aria-controls="hp-panel-{{ mod.id }}">
@@ -9,13 +9,15 @@
     <span class="hp-tile-ico hp-tone-{{ mod.tone }}">
       {% if mod.icon_image %}
         <img src="{{ mod.icon_image }}" alt="" loading="lazy">
+      {% elif mod.icon %}
+        {% render_icon mod.icon mod.label %}
       {% else %}
         <span class="hp-tile-letter">{{ mod.label|slice:":1"|upper }}</span>
       {% endif %}
     </span>
     <span class="hp-tile-body">
       <span class="hp-tile-lbl">{{ mod.label }}</span>
-      <span class="hp-tile-sub">{{ mod.sub }}</span>
+      {% if mod.sub %}<span class="hp-tile-sub">{{ mod.sub }}</span>{% endif %}
     </span>
     {% if mod.kpi_value is not None %}
     <span class="hp-tile-kpi hp-tone-{{ mod.tone }}">

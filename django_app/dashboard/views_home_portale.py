@@ -106,19 +106,13 @@ def _puo_gestire_procedure(request) -> bool:
 
 # ── Catalogo moduli ───────────────────────────────────────────────────────────
 
-_CATEGORIES = [
-    {"key": "ops",   "label": "Operations",            "hint": "Eventi e ciclo di lavoro"},
-    {"key": "hr",    "label": "Persone & sicurezza",   "hint": "Anagrafica, assenze, formazione, DPI"},
-    {"key": "plant", "label": "Stabilimento",          "hint": "Asset, planimetria, fornitori"},
-    {"key": "comp",  "label": "Compliance",            "hint": "Documenti, rifiuti, audit"},
-    {"key": "sys",   "label": "Automazione & sistema", "hint": "Workflow, AI, ACL, amministrazione"},
-    {"key": "secit", "label": "SOC IT - CN",           "hint": "Contatori, sicurezza IT"},
-]
-
+# NON è l'elenco dei moduli mostrati: quello è il menu in alto (``_module_groups``).
+# Qui ci sono colore, numeri e regole di visibilità dei numeri, agganciati alla voce di
+# menu tramite l'indirizzo (``url_name`` o una delle ``altre_rotte``).
 # url_name: nome URL Django (con namespace se presente), o "#" se non esiste ancora.
 _MODULE_CATALOG: list[dict] = [
     # OPS
-    {"id": "anomalie",    "cat": "ops",   "label": "Anomalie",              "sub": "Eventi e segnalazioni",      "tone": "danger",  "kpi_unit": "aperte",      "url_name": "gestione_anomalie_page",          "pulsante_aliases": ("anomalie", "gestione-anomalie"), "diretto": True},
+    {"id": "anomalie",    "cat": "ops",   "label": "Anomalie",              "sub": "Eventi e segnalazioni",      "tone": "danger",  "kpi_unit": "aperte",      "url_name": "gestione_anomalie_page",          "pulsante_aliases": ("anomalie", "gestione-anomalie"), "diretto": True, "altre_rotte": ("anomalie_menu",)},
     {"id": "ticket",      "cat": "ops",   "label": "Ticket",                "sub": "Interventi e richieste",     "tone": "warning", "kpi_unit": "attivi",      "url_name": "tickets:dashboard",               "pulsante_aliases": ("ticket", "tickets", "assistenza")},
     {"id": "task",        "cat": "ops",   "label": "Task / Kick-off",       "sub": "Attività di reparto",        "tone": "info",    "kpi_unit": "in corso",    "url_name": "tasks:list",                      "pulsante_aliases": ("task", "tasks", "vrf-kickoff", "kickoff")},
     {"id": "diario",      "cat": "ops",   "label": "Diario preposto",       "sub": "Giornale di sicurezza",      "tone": "warning", "kpi_unit": "da firmare",  "url_name": "diario_preposto:lista",           "pulsante_aliases": ("diario-preposto",)},
@@ -126,14 +120,14 @@ _MODULE_CATALOG: list[dict] = [
     {"id": "procedure",   "cat": "ops",   "label": "Refresh procedure",     "sub": "Letture da fare",       "tone": "info",    "kpi_unit": "da rivedere", "url_name": "procedure_refresh:my_assignments","pulsante_aliases": ("procedure-refresh", "refresh-procedure", "procedure")},
     # HR
     {"id": "anagrafica",  "cat": "hr",    "label": "Anagrafica HR",         "sub": "Dipendenti attivi",          "tone": "info",    "kpi_unit": "dipendenti",  "url_name": "anagrafica:index",                "pulsante_aliases": ("anagrafica", "dipendenti")},
-    {"id": "assenze",     "cat": "hr",    "label": "Assenze",               "sub": "Ferie, malattia, permessi",  "tone": "warning", "kpi_unit": "oggi assenti","url_name": "assenze_menu",                    "pulsante_aliases": ("assenze", "assenza")},
+    {"id": "assenze",     "cat": "hr",    "label": "Assenze",               "sub": "Ferie, malattia, permessi",  "tone": "warning", "kpi_unit": "oggi assenti","url_name": "assenze_menu",                    "pulsante_aliases": ("assenze", "assenza"), "altre_rotte": ("assenze_gestione",)},
     {"id": "timbri",      "cat": "hr",    "label": "Timbri",                "sub": "Timbri, firme e sigle",      "tone": "success", "kpi_unit": "attivi",    "url_name": "timbri:index",                    "pulsante_aliases": ("timbri",)},
     {"id": "formazione",  "cat": "hr",    "label": "Formazione",            "sub": "Corsi e aggiornamenti",      "tone": "warning", "kpi_unit": "scaduti",     "url_name": "anagrafica:index",                "pulsante_aliases": ("formazione",)},
     {"id": "dpi",         "cat": "hr",    "label": "DPI",                   "sub": "Consegne e firma",           "tone": "danger",  "kpi_unit": "da firmare",  "url_name": "dpi:dashboard",                   "pulsante_aliases": ("dpi", "dispositivi-protezione")},
     {"id": "sicurezza",   "cat": "hr",    "label": "Sorv. sanitaria",       "sub": "Visite mediche",             "tone": "danger",  "kpi_unit": "da pianific.","url_name": "anagrafica:index",                "pulsante_aliases": ("visite", "sicurezza", "sorveglianza-sanitaria")},
     {"id": "notizie",     "cat": "hr",    "label": "Notizie aziendali",     "sub": "Comunicazioni interne",      "tone": "info",    "kpi_unit": "nuove",       "url_name": "notizie_lista",                   "pulsante_aliases": ("notizie", "notizia", "news")},
     # PLANT
-    {"id": "asset",       "cat": "plant", "label": "Attrezzature",          "sub": "Asset register",             "tone": "info",    "kpi_unit": "asset",       "url_name": "assets:asset_list",               "pulsante_aliases": ("asset", "assets", "attrezzature", "inventario")},
+    {"id": "asset",       "cat": "plant", "label": "Attrezzature",          "sub": "Asset register",             "tone": "info",    "kpi_unit": "asset",       "url_name": "assets:asset_list",               "pulsante_aliases": ("asset", "assets", "attrezzature", "inventario"), "altre_rotte": ("assets:asset_dashboard",)},
     {"id": "planimetria", "cat": "plant", "label": "Planimetria",           "sub": "Layout stabilimenti",        "tone": "info",    "kpi_unit": "reparti",     "url_name": "planimetria:mappa",               "pulsante_aliases": ("planimetria",)},
     {"id": "fornitori",   "cat": "plant", "label": "Fornitori",             "sub": "Anagrafica fornitori",       "tone": "info",    "kpi_unit": "attivi",      "url_name": "fornitori:index",                 "pulsante_aliases": ("fornitori", "fornitore")},
     {"id": "monitoring",  "cat": "plant", "label": "Monitoring",            "sub": "Telemetria di linea",        "tone": "success", "kpi_unit": "allarmi",     "url_name": "monitoring:dashboard",            "pulsante_aliases": ("monitoring",)},
@@ -771,59 +765,61 @@ def _tile_kpi_counts(legacy_user, is_admin: bool, request_user=None, request=Non
     return out
 
 
-def _module_groups(request, accessible_set: set[str], is_admin: bool,
-                   image_lookup: dict, kpi_counts: dict | None = None) -> list[dict]:
-    kpi_counts = kpi_counts or {}
-    # Sistema dei ruoli attivo: decidono i ruoli (come nel resto del portale),
-    # non più i Pulsanti abilitati sul ruolo legacy.
-    da_ruoli = _sistema_ruoli_attivo()
-    groups = []
-    for cat in _CATEGORIES:
-        modules = []
-        accessible_count = 0
-        for spec in _MODULE_CATALOG:
-            if spec["cat"] != cat["key"]:
-                continue
-            if da_ruoli:
-                can = _mod_visibile_da_ruoli(request, spec, is_admin)
-            else:
-                can = _mod_is_accessible(spec, accessible_set, is_admin)
-            if not can:
-                continue
-            url = _safe_url(spec["url_name"]) if spec["url_name"] != "#" else "#"
-            icon_image = _module_image_url_for(image_lookup, *spec["pulsante_aliases"])
-            # kpis: list[{value, unit, tone}] — multi-KPI per tile
-            raw_kpis: list = kpi_counts.get(spec["id"]) or []
-            if not raw_kpis and spec.get("kpi_unit"):
-                raw_kpis = [{"value": None, "unit": spec["kpi_unit"], "tone": spec.get("tone", "info")}]
-            first = raw_kpis[0] if raw_kpis else {}
-            modules.append({
-                "id":         spec["id"],
-                "label":      spec["label"],
-                "sub":        spec["sub"],
-                "icon":       None,
-                "icon_image": icon_image,
-                "tone":       spec["tone"],
-                "url":        url,
-                # Tessera che apre subito il modulo, senza il pannello «Vai al modulo».
-                "diretto":    bool(spec.get("diretto")) and url != "#",
-                "accessible": can,
-                "kpis":       raw_kpis,
-                "kpi_value":  first.get("value"),
-                "kpi_unit":   first.get("unit"),
-            })
-            if can:
-                accessible_count += 1
-        if modules:
-            groups.append({
-                "key":             cat["key"],
-                "label":          cat["label"],
-                "hint":           cat["hint"],
-                "modules":        modules,
-                "total":          len(modules),
-                "accessible_count": accessible_count,
-            })
-    return groups
+# Numeri di moduli senza voce propria nel menu: stanno nella tessera che li contiene.
+_KPI_DENTRO = {"anagrafica": ("formazione", "sicurezza")}
+
+
+def _tessera(voce: dict, image_lookup: dict, kpi_counts: dict, visibili: set[str]) -> dict:
+    """Tessera della stanza «Moduli» da una voce del menu in alto.
+
+    Nome, indirizzo e permessi sono quelli del menu; il catalogo aggiunge solo
+    colore e numeri (questi ultimi se la persona vede davvero il modulo).
+    """
+    modulo = voce.get("modulo") or ""
+    spec = next((m for m in _MODULE_CATALOG if m["id"] == modulo), {})
+    kpis: list[dict] = []
+    for chiave in (modulo, *_KPI_DENTRO.get(modulo, ())):
+        if chiave in visibili:
+            kpis.extend(kpi_counts.get(chiave) or [])
+    first = kpis[0] if kpis else {}
+    return {
+        "id":         voce["star"],
+        "azione":     f"m:{modulo or voce['star']}",
+        "label":      voce["label"],
+        "sub":        voce.get("descrizione") or spec.get("sub", ""),
+        "icon":       voce.get("icon") or "",
+        "icon_image": _module_image_url_for(
+            image_lookup, *spec.get("pulsante_aliases", ()), voce.get("codice"), voce["label"],
+        ),
+        "tone":       spec.get("tone", "info"),
+        "url":        voce["href"],
+        "new_tab":    bool(voce.get("new_tab")),
+        # Il pannello serve solo a mostrare i numeri: senza numeri si apre subito il modulo.
+        "diretto":    bool(spec.get("diretto")) or not kpis,
+        "accessible": True,
+        "kpis":       kpis,
+        "kpi_value":  first.get("value"),
+        "kpi_unit":   first.get("unit"),
+    }
+
+
+def _module_groups(request, is_admin: bool, image_lookup: dict, kpi_counts: dict | None = None) -> list[dict]:
+    """Gruppi della stanza «Moduli»: la griglia «Moduli» del menu in alto, voce per voce.
+
+    Il menu comanda: aree, ordine, nomi e permessi si cambiano da «Menu del portale»
+    e valgono anche qui. Nessun elenco separato da tenere allineato.
+    """
+    from core.topbar_extra import griglia_menu
+
+    griglia = griglia_menu(request)
+    visibili = moduli_visibili(request, is_admin) if kpi_counts else set()
+    gruppi = [(a["key"], a["label"], a["voci"]) for a in griglia["aree"]]
+    gruppi.append(("dirette", "Accesso diretto", griglia["dirette"]))
+    return [
+        {"key": key, "label": label, "total": len(voci),
+         "modules": [_tessera(v, image_lookup, kpi_counts or {}, visibili) for v in voci]}
+        for key, label, voci in gruppi if voci
+    ]
 
 
 def _my_tasks(request) -> list[dict]:
@@ -1184,20 +1180,6 @@ def _sicurezza(legacy_user) -> dict:
         return {"ambito": None, "figure": [], "persone": [], "mie": [], "emergenza": [], "reparto": ""}
 
 
-def _module_launcher(groups: list[dict]) -> list[dict]:
-    """Appiattisce i module_groups in un'unica lista di card 'home modulo' (dedup)."""
-    seen: set[str] = set()
-    flat: list[dict] = []
-    for grp in groups:
-        for mod in grp.get("modules", []):
-            key = str(mod.get("id") or mod.get("label") or "").lower()
-            if not key or key in seen:
-                continue
-            seen.add(key)
-            flat.append(mod)
-    return flat
-
-
 # ── Home personalizzata ───────────────────────────────────────────────────────
 # Preferenze in UserUiPreference.home_prefs. I preferiti sono solo id di modulo:
 # i collegamenti nascono sempre da _module_groups, quindi un modulo non più
@@ -1286,7 +1268,11 @@ def _salva_home_prefs(request: HttpRequest) -> HttpResponse:
         modulo = (request.POST.get("modulo") or "").strip()[:40]
         if not modulo:
             return JsonResponse({"ok": False, "error": "Modulo mancante."}, status=400)
-        lista = [m for m in prefs["preferiti"] if m != modulo]
+        from core.topbar_extra import alias_preferiti, griglia_menu
+
+        alias = alias_preferiti(griglia_menu(request))
+        modulo = alias.get(modulo, modulo)
+        lista = [m for m in dict.fromkeys(alias.get(p, p) for p in prefs["preferiti"]) if m != modulo]
         if request.POST.get("on") == "1":
             if len(lista) >= PREFERITI_MAX:
                 return JsonResponse(
@@ -1330,7 +1316,7 @@ def _azioni_scelte_valide(request: HttpRequest, voci: list[str], prefs: dict) ->
 
     legacy_user = getattr(request, "legacy_user", None) or get_legacy_user(request.user)
     is_admin = request.user.is_superuser or (is_legacy_admin(legacy_user) if legacy_user else False)
-    groups = _module_groups(request, _build_accessible_set(request), is_admin, {}, {})
+    groups = _module_groups(request, is_admin, {})
     consentite = {v["key"] for v in azioni_rapide.voci_consentite(request, is_admin, groups)}
     scelte = [k for k in azioni_rapide.pulisci(voci) if k in consentite]
     for k in prefs.get("azioni") or []:
@@ -1363,7 +1349,6 @@ def home_portale(request: HttpRequest) -> HttpResponse:
                     or request.user.get_username())
 
     image_lookup = _module_card_image_lookup()
-    accessible_set = _build_accessible_set(request)
 
     my_tasks_list = _my_tasks(request)
     pending = _pending_approvals(request)
@@ -1376,7 +1361,7 @@ def home_portale(request: HttpRequest) -> HttpResponse:
     greeting_summary = " e ".join(parts) + "." if parts else "Benvenuto nel portale."
 
     tile_kpis = _tile_kpi_counts_cached(legacy_user, is_admin, request)
-    groups =_module_groups(request, accessible_set, is_admin, image_lookup, tile_kpis)
+    groups = _module_groups(request, is_admin, image_lookup, tile_kpis)
 
     # "Cose da gestire": aggregato cross-modulo delle azioni che spettano all'utente.
     from dashboard.views_mie_attivita import build_cose_da_gestire, contesto_mie_attivita
@@ -1457,13 +1442,18 @@ def home_portale(request: HttpRequest) -> HttpResponse:
         azioni_rapide.voci_consentite(request, is_admin, groups),
     )
 
+    from core.topbar_extra import alias_preferiti, griglia_menu
+
+    alias = alias_preferiti(griglia_menu(request))
+    preferiti_ids = list(dict.fromkeys(alias.get(i, i) for i in home_prefs["preferiti"]))
+
     context: dict[str, Any] = {
         "home_prefs":         home_prefs,
         "home_azioni":        azioni_home,
         "home_azioni_max":    azioni_rapide.AZIONI_MAX,
         "home_is_admin":      is_admin,
-        "home_preferiti":     _preferiti(groups, home_prefs["preferiti"]),
-        "home_preferiti_ids": home_prefs["preferiti"],
+        "home_preferiti":     _preferiti(groups, preferiti_ids),
+        "home_preferiti_ids": preferiti_ids,
         "home_nascosti":      home_prefs["nascosti"],
         "home_stanze":        HOME_STANZE,
         "home_riquadri":      riquadri,
@@ -1500,7 +1490,6 @@ def home_portale(request: HttpRequest) -> HttpResponse:
         "sapere_sgi":         sapere_sgi,
         "sapere_cataloghi_altri": max(0, len(sapere_cataloghi) - SAPERE_CATALOGHI_HOME),
         "sicurezza":          sicurezza,
-        "module_launcher":    _module_launcher(groups),
         "news_items":         _news_items(request),
         "activity_items":     _activity_items(request),
         "app_version":        str(getattr(settings, "APP_VERSION", "") or ""),

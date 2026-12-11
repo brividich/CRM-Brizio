@@ -437,7 +437,7 @@ Guida in-app: dashboard/guida.py (pulsante «? Guida»).
     <section class="hs-room" id="hs-room-moduli" role="tabpanel" aria-labelledby="hs-tab-moduli" hidden>
       {% for grp in module_groups %}
         <div class="hp-grp">
-          <div class="hp-grp-h"><span class="hp-grp-l">{{ grp.label }}</span><span class="hp-grp-c">{{ grp.total }}</span><span class="hp-grp-hint">{{ grp.hint }}</span><span class="hp-grp-rule"></span></div>
+          <div class="hp-grp-h"><span class="hp-grp-l">{{ grp.label }}</span><span class="hp-grp-c">{{ grp.total }}</span><span class="hp-grp-rule"></span></div>
           <div class="hp-grid">
             {% for mod in grp.modules %}
               {% include "core/components/_home_module_tile.html" with mod=mod %}
@@ -509,6 +509,11 @@ Guida in-app: dashboard/guida.py (pulsante «? Guida»).
       if (last) show(last, false);
     }
   }
+  /* «Home Sapere» dal menu o dalla stanza «Moduli» quando la home è già aperta. */
+  window.addEventListener('hashchange', function(){
+    var nome = location.hash.replace('#', '');
+    if (tabs.some(function(t){ return t.getAttribute('data-room') === nome; })) show(nome, false);
+  });
 })();
 
 /* Scaffale self-help: filtro per categoria. */
@@ -723,7 +728,7 @@ Guida in-app: dashboard/guida.py (pulsante «? Guida»).
     var n = 0;
     (ids || []).forEach(function(id){
       var w = root.querySelector('[data-tile="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
-      var go = w ? w.querySelector('.hp-tile-go') : null;
+      var go = w ? (w.querySelector('.hp-tile-go') || w.querySelector('a.hp-tile')) : null;
       var lbl = w ? w.querySelector('.hp-tile-lbl') : null;
       if (!go || !lbl) return;
       var a = document.createElement('a');
