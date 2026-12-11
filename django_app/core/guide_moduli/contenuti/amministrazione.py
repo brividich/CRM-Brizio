@@ -246,7 +246,7 @@ GUIDA = {
                                           "dell'ultima fotografia della macchina prima di quel backup e di tutti i backup successivi. Senza test "
                                           "riusciti contano tutti i backup. Per congelarne una a mano: un file vuoto CONGELATA nella sua cartella sotto releases. "
                                           "Se i backup non si leggono, nessuna release viene cancellata."),
-                    ("Copie di «current» e backup degli hotfix", "restano le ultime 3 copie e gli ultimi 5 backup."),
+                    ("Copie di «current» e backup degli hotfix", "restano le ultime 3 copie e gli ultimi 5 backup. Le copie di «current» che puntano a una release eliminata si tolgono tutte."),
                     ("Log", "quelli creati a ogni avvio (nome con numero del processo) si cancellano dopo 30 giorni, ma gli ultimi 10 di ogni tipo restano; "
                             "i log attivi oltre 50 MB si copiano con la data e si svuotano, tenendo 14 copie."),
                 ]),

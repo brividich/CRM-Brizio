@@ -11,7 +11,9 @@ Tre regole (02/12/2026), nell'ordine in cui proteggono:
    ``CONGELATA`` dentro la cartella della release la congela a mano.
 2. **Release vecchie.** Si tengono l'attiva, le ``TIENI_RELEASE`` precedenti (rollback), le
    congelate e le cartelle toccate nelle ultime 24 ore; più gli ultimi ``TIENI_BACKUP_CURRENT``
-   ``current_dir_backup_*`` e gli ultimi ``TIENI_HOTFIX`` ``hotfix_backups``.
+   ``current_dir_backup_*`` e gli ultimi ``TIENI_HOTFIX`` ``hotfix_backups``. I ``current_dir_backup_*``
+   sono di solito junction verso ``releases\\``: si toglie solo il collegamento, mai la release a cui
+   punta, e quelli verso una release eliminata si tolgono tutti.
 3. **Log.** I file di log attivi oltre ``SOGLIA_RUOTA_MB`` si ruotano (copia + svuotamento: su
    Windows il file aperto da più processi non si rinomina), si tengono ``TIENI_RUOTATI`` copie
    per file; i file creati a ogni avvio (``qcluster_<pid>_<data>...``) si cancellano dopo
@@ -101,9 +103,31 @@ def _commit(cartella: Path) -> str:
     return str(info.get("commit") or "")
 
 
+def _collegamento(p: Path) -> bool:
+    """Symlink o junction (``os.path.islink`` da solo non riconosce le junction)."""
+    return os.path.islink(p) or os.path.isjunction(p)
+
+
+def _destinazione(p: Path) -> Path | None:
+    """Cartella a cui punta un collegamento (anche rotto); None se non si legge."""
+    try:
+        dest = os.readlink(p)
+    except OSError:
+        return None
+    return Path(os.path.join(p.parent, dest.removeprefix("\\\\?\\")))
+
+
+def _togli_collegamento(p: Path) -> None:
+    """Toglie solo il collegamento: il contenuto della cartella a cui punta resta."""
+    if os.name == "nt":
+        os.rmdir(p)
+    else:
+        os.unlink(p)
+
+
 def _recente(p: Path, adesso: float) -> bool:
     try:
-        return adesso - p.stat().st_mtime < ORE_IN_USO * 3600
+        return adesso - p.lstat().st_mtime < ORE_IN_USO * 3600
     except OSError:
         return True  # nel dubbio non si tocca
 
@@ -177,7 +201,7 @@ def _piano_release(env: Path, piano: Piano, adesso: float) -> None:
     current = env / "current"
     attiva_nome = ""
     try:
-        if os.path.islink(current) or current.resolve() != current.absolute():
+        if _collegamento(current) or current.resolve() != current.absolute():
             attiva_nome = current.resolve().name
     except OSError:
         pass
@@ -191,7 +215,7 @@ def _piano_release(env: Path, piano: Piano, adesso: float) -> None:
         return
     piano.congelate = congelate
 
-    cartelle = sorted((d for d in (env / "releases").iterdir() if d.is_dir() and not os.path.islink(d)),
+    cartelle = sorted((d for d in (env / "releases").iterdir() if d.is_dir() and not _collegamento(d)),
                       key=lambda d: d.name, reverse=True)
     precedenti = 0
     for d in cartelle:
@@ -217,17 +241,30 @@ def _piano_release(env: Path, piano: Piano, adesso: float) -> None:
 
 
 def _piano_copie(env: Path, piano: Piano, adesso: float) -> None:
-    copie = sorted((d for d in env.glob("current_dir_backup_*") if d.is_dir() and not os.path.islink(d)),
-                   key=lambda d: d.name, reverse=True)
+    in_uscita = {Path(v.percorso).name for v in piano.per_tipo("release")}
+    copie = []
+    for d in sorted(env.glob("current_dir_backup_*"), key=lambda d: d.name, reverse=True):
+        if not _collegamento(d):
+            if d.is_dir():
+                copie.append(d)
+            continue
+        dest = _destinazione(d)
+        if dest is None:
+            continue  # nel dubbio non si tocca
+        if not dest.exists() or (dest.parent.name == "releases" and dest.name in in_uscita):
+            piano.cancellare.append(Voce(str(d), "backup_current", f"collegamento alla release eliminata {dest.name}",
+                                         data=_data(d.lstat().st_mtime)))
+        else:
+            copie.append(d)
     for i, d in enumerate(copie):
-        data = _data(d.stat().st_mtime)
+        data = _data(d.lstat().st_mtime)
         if i < TIENI_BACKUP_CURRENT or _recente(d, adesso):
             piano.tenere.append(Voce(str(d), "backup_current", "tra le più recenti", data=data))
         else:
             piano.cancellare.append(Voce(str(d), "backup_current", "copia di current di un deploy vecchio", data=data))
     hot = env / "hotfix_backups"
     if hot.is_dir():
-        dirs = sorted((d for d in hot.iterdir() if d.is_dir() and not os.path.islink(d)),
+        dirs = sorted((d for d in hot.iterdir() if d.is_dir() and not _collegamento(d)),
                       key=lambda d: d.stat().st_mtime, reverse=True)
         for i, d in enumerate(dirs):
             data = _data(d.stat().st_mtime)
@@ -353,11 +390,16 @@ def esegui(*, applica: bool = False, release: bool = True, log: bool = True, ori
     for v in p.cancellare:
         path = Path(v.percorso)
         radice = env / "logs" if v.tipo in ("log", "log_ruotato") else env
-        if not _dentro(path, radice) or os.path.islink(path):
+        link = _collegamento(path)
+        # Di un collegamento conta dove sta lui, non dove punta.
+        if not _dentro(path.parent if link else path, radice) or (link and v.tipo != "backup_current"):
             esito["errori"].append(f"{path.name}: fuori dall'ambiente o collegamento, non toccato")
             continue
         try:
-            if path.is_dir():
+            if link:
+                peso = 0
+                _togli_collegamento(path)
+            elif path.is_dir():
                 peso = _dimensione(path)
                 shutil.rmtree(path, onerror=_togli_sola_lettura)
                 if path.exists():
