@@ -1599,6 +1599,10 @@ class TrainingEmployeeRecord(models.Model):
     # (formazione pregressa portata da fuori, periodo da somministrato o stage).
     prima_assunzione_ok_il = models.DateTimeField(null=True, blank=True)
     prima_assunzione_ok_da = models.CharField(max_length=200, blank=True, default="")
+    # «Va bene così» su «Date da correggere»: la data alla fine di un'edizione lunga è l'unica nota
+    # (nessuna presenza a registro, nemmeno in HR TOOLS) e resta quella.
+    data_fine_ok_il = models.DateTimeField(null=True, blank=True)
+    data_fine_ok_da = models.CharField(max_length=200, blank=True, default="")
 
     # ── Snapshot storici ─────────────────────────────────────
     # Compilare alla creazione del record — non aggiornare mai.

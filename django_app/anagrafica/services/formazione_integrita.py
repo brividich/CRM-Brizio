@@ -607,7 +607,9 @@ def proposta_data_reale(r, *, oggi=None) -> tuple:
 def record_date_da_correggere(oggi: date | None = None) -> list:
     """Completamenti con una data che non è quella reale: nel futuro, o alla fine di un'edizione
     lunga (es. 31/12 della formazione NC annuale). Ognuno con ``perche``, ``data_proposta`` e
-    ``blocco`` (vuoto = si corregge con «Porta alla data reale»)."""
+    ``blocco`` (vuoto = si corregge con «Porta alla data reale»). ``confermabile`` = la data di
+    fine corso si può tenere con «Va bene così» (:func:`conferma_date_fine`); quelle già
+    confermate non tornano nell'elenco."""
     from ..models_formazione import TrainingEmployeeRecord
 
     oggi = oggi or timezone.localdate()
@@ -620,12 +622,45 @@ def record_date_da_correggere(oggi: date | None = None) -> list:
         r.perche = _perche_data_sbagliata(r, oggi)
         if not r.perche:
             continue
+        if r.perche == MOTIVO_FINE_LUNGA and r.data_fine_ok_il:
+            continue
         r.data_proposta, r.blocco = proposta_data_reale(r, oggi=oggi)
         if r.blocco == "già alla data reale":
             continue
+        r.confermabile = r.perche == MOTIVO_FINE_LUNGA and bool(r.blocco)
         r.edizione_futura = bool(r.sessione is not None and r.sessione.data_inizio and r.sessione.data_inizio > oggi)
         out.append(r)
     return out
+
+
+def conferma_date_fine(ids, user, nota: str = "", oggi: date | None = None) -> dict:
+    """«Va bene così» su «Date da correggere»: la data alla fine dell'edizione resta, perché una data
+    reale non si conosce (nessuna presenza a registro) o è firmata da un attestato o da un'edizione
+    approvata. Il completamento non torna più nel controllo; la data non cambia.
+
+    Non si confermano le date nel futuro né quelle che «Porta alla data reale» sa correggere."""
+    from ..models_formazione import TrainingEmployeeRecord
+
+    ids = {int(x) for x in ids}
+    adesso, giorno, chi = timezone.now(), timezone.localdate(), nome_utente(user)
+    esito = {"confermati": 0, "persone": 0, "saltati": []}
+    persone = set()
+    for r in record_date_da_correggere(oggi):
+        if r.pk not in ids:
+            continue
+        if r.perche != MOTIVO_FINE_LUNGA:
+            esito["saltati"].append((r.pk, "data nel futuro: non si conferma, si corregge o si annulla"))
+            continue
+        if not r.blocco:
+            esito["saltati"].append((r.pk, "la data reale si conosce: usa «Porta alla data reale»"))
+            continue
+        riga = (f"Data di fine corso confermata da {chi} il {giorno:%d-%m-%Y}" + (f": {nota}" if nota else "") + ".")
+        TrainingEmployeeRecord.objects.filter(pk=r.pk).update(
+            data_fine_ok_il=adesso, data_fine_ok_da=chi[:200], note=((r.note + "\n") if r.note else "") + riga)
+        esito["confermati"] += 1
+        persone.add(r.legacy_anagrafica_id)
+    esito["persone"] = len(persone)
+    return esito
 
 
 def record_futuri(oggi: date | None = None) -> list:
@@ -725,7 +760,8 @@ CAUSE_PRIMA_ASSUNZIONE = {
         "La prima assunzione c'è, ma la persona risulta in edizioni fatte in azienda prima di quella data. "
         "O in azienda c'era già (somministrazione, stage, altra società del gruppo non registrati nello "
         "storico contratti), o la data di assunzione è sbagliata, o il corso è finito sulla persona sbagliata.",
-        "Controlla la data di assunzione nella scheda; se la persona non poteva esserci, «Annulla con motivo».",
+        "Le righe «HR TOOLS conferma» sono corsi veri: correggi la data di ingresso nella scheda oppure "
+        "«Va bene così». Si annullano solo quelle che HR TOOLS non ha, se la persona non poteva esserci.",
     ),
     "altrove": (
         "Formazione fatta prima, altrove",
@@ -804,9 +840,28 @@ def _eta_al(nascita: date, giorno: date) -> int:
     return giorno.year - nascita.year - ((giorno.month, giorno.day) < (nascita.month, nascita.day))
 
 
-def record_prima_assunzione() -> list[dict]:
+#: Prima dell'ingresso o dopo la cessazione, ma HR TOOLS ha la persona in quel corso: il corso è vero,
+#: è la data nella scheda a essere incompleta. Non si annulla.
+BLOCCO_HR_FUORI = ("HR TOOLS ha la persona in questo corso: il corso resta, va corretta la data di ingresso "
+                   "o di cessazione nella scheda")
+
+
+def confermato_da_hr(r, presenti) -> bool:
+    """HR TOOLS ha la persona in questo corso (codice dell'edizione, o del corso se non c'è edizione)?
+    ``presenti`` viene da :func:`hr_presenti`; senza un confronto caricato non si sa: ``False``."""
+    if not presenti:
+        return False
+    codice = (codice_edizione_hr(r.sessione.codice_sessione) if r.sessione_id
+              else (r.course_code_snapshot or "").strip())
+    return bool(codice) and (r.legacy_anagrafica_id, codice) in presenti
+
+
+def record_prima_assunzione(presenti=None) -> list[dict]:
     """Completamenti validi con la data prima dell'ingresso in azienda, raggruppati per persona
     (le persone con più righe in cima). Esclusi quelli già confermati «va bene così».
+
+    Ogni riga porta ``in_hr``: HR TOOLS ha la persona in quel corso (dall'ultimo «Confronto HR TOOLS»,
+    o da ``presenti``); il gruppo porta ``n_hr``. Quelle righe non si annullano.
 
     Ogni persona porta ``causa`` (chiave di :data:`CAUSE_PRIMA_ASSUNZIONE`) con titolo, spiegazione
     e cosa fare, e ``ingresso_fonte`` (da quale dato viene la data di ingresso usata).
@@ -817,6 +872,8 @@ def record_prima_assunzione() -> list[dict]:
     ingresso = ingressi()
     if not ingresso:
         return []
+    if presenti is None:
+        presenti = hr_presenti()[0]
     persone: dict[int, dict] = {}
     for r in (TrainingEmployeeRecord.objects.filter(legacy_anagrafica_id__in=list(ingresso),
                                                     prima_assunzione_ok_il__isnull=True)
@@ -831,8 +888,10 @@ def record_prima_assunzione() -> list[dict]:
                          f"{gg} giorn{'o' if gg == 1 else 'i'}")
         g = persone.setdefault(r.legacy_anagrafica_id, {
             "legacy_id": r.legacy_anagrafica_id, "ingresso": d, "ingresso_fonte": dati["fonte"],
-            "ingresso_certo": dati["certa"], "righe": [], "con_edizione": 0})
+            "ingresso_certo": dati["certa"], "righe": [], "con_edizione": 0, "n_hr": 0})
         g["righe"].append(r)
+        r.in_hr = confermato_da_hr(r, presenti)
+        g["n_hr"] += r.in_hr
         if r.sessione_id:
             g["con_edizione"] += 1
     nascite = dict(DipendenteAnagraficaCivile.objects.filter(legacy_anagrafica_id__in=list(persone),
@@ -909,14 +968,17 @@ def cessazioni(ids=None) -> dict[int, date]:
     return {int(lid): d for lid, d in qs.values_list("legacy_anagrafica_id", "data_cessazione") if lid}
 
 
-def record_dopo_cessazione() -> list[dict]:
+def record_dopo_cessazione(presenti=None) -> list[dict]:
     """Completamenti validi con la data dopo la cessazione della persona, raggruppati per persona
-    (le persone con più righe in cima). Esclusi quelli già confermati «va bene così»."""
+    (le persone con più righe in cima). Esclusi quelli già confermati «va bene così».
+    Ogni riga porta ``in_hr`` come in :func:`record_prima_assunzione`."""
     from ..models_formazione import TrainingEmployeeRecord
 
     fine = cessazioni()
     if not fine:
         return []
+    if presenti is None:
+        presenti = hr_presenti()[0]
     persone: dict[int, dict] = {}
     for r in (TrainingEmployeeRecord.objects.filter(legacy_anagrafica_id__in=list(fine),
                                                     prima_assunzione_ok_il__isnull=True)
@@ -930,6 +992,7 @@ def record_dopo_cessazione() -> list[dict]:
                         f"{gg} giorn{'o' if gg == 1 else 'i'}")
         g = persone.setdefault(r.legacy_anagrafica_id, {"legacy_id": r.legacy_anagrafica_id, "cessazione": d,
                                                         "righe": []})
+        r.in_hr = confermato_da_hr(r, presenti)
         g["righe"].append(r)
     out = sorted(persone.values(), key=lambda g: (-len(g["righe"]), g["legacy_id"]))
     for g in out:
@@ -984,22 +1047,28 @@ def _righe_per_la_foto(records) -> list:
     return righe
 
 
-def annulla_fuori_rapporto(records, user, motivo: str = "", *, commit: bool) -> dict:
+def annulla_fuori_rapporto(records, user, motivo: str = "", *, commit: bool, presenti=None) -> dict:
     """Annulla in blocco i completamenti datati prima dell'ingresso in azienda o dopo la cessazione:
     la persona non poteva esserci. Prova a secco (``commit=False``) ed esecuzione con lo stesso
     codice; prima di scrivere salva una foto ripristinabile (``TIPO_FOTO_FUORI``, un giro per lancio).
 
     L'iscrizione diventa «Ritirato» e l'edizione resta chiusa. Non si toccano: chi è dentro il
-    periodo di lavoro, gli attestati già emessi, le edizioni approvate."""
+    periodo di lavoro, gli attestati già emessi, le edizioni approvate e le righe che HR TOOLS
+    conferma (la persona è in quel corso nell'ultimo «Confronto HR TOOLS», o in ``presenti``):
+    lì il corso è vero ed è la data nella scheda a essere incompleta."""
     records = list(records)
     lids = {r.legacy_anagrafica_id for r in records}
     ingresso, fine = date_ingresso(lids), cessazioni(lids)
+    if presenti is None:
+        presenti = hr_presenti()[0]
     da_fare, saltati = [], []
     for r in records:
         blocco = _blocco_annullamento(r)
         perche = perche_fuori_rapporto(r, ingresso, fine)
         if not blocco and not perche:
             blocco = "la data è dentro il periodo di lavoro della persona"
+        if not blocco and confermato_da_hr(r, presenti):
+            blocco = BLOCCO_HR_FUORI
         if blocco:
             saltati.append((r.pk, blocco))
         else:
