@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Velocità: scheda NC ed elenco dipendenti (misura in produzione dell'11/12/2026)
+
+La misura delle pagine rifatte sui dati veri ha mostrato due cause certe.
+- `django_app/anomalie/escalation_config.py`: `get_escalation_config` legge le 19 impostazioni con una sola query (`SiteConfig.get_many`) e, dentro una pagina, una volta per richiesta (`core.memo_richiesta.per_richiesta`). I tempi delle anomalie la chiedevano una volta per anomalia: la scheda di una NC grande faceva 2.300 query (117 letture × 19 chiavi, 7,6 s rifatta in sola lettura), una NC piccola 482. Nessuna cache fra richieste: un'impostazione salvata vale dalla pagina dopo. Fuori dalle pagine (invii, lavori pianificati) ogni lettura costa 1 query invece di 19.
+- `django_app/anagrafica/templates/anagrafica/pages/dipendenti_list.html`, `ex_dipendenti_list.html`: le foto dell'elenco si caricano solo quando la riga entra nello schermo (`loading="lazy"`). L'elenco arriva a 500 persone per pagina e chiedeva tutte le foto insieme: le 129 foto lente della settimana erano tutte in 5 raffiche (la più grande 38 foto nello stesso minuto, 3 persone), nessuna isolata.
+- `django_app/anomalie/tests_config_una_lettura.py` (nuovo, 6 test): una query per tutte le chiavi, valori salvati letti, una lettura sola dentro la pagina, valore nuovo dalla pagina dopo, dizionario non condiviso fra chiamanti.
+
 ### Scheda professionale del dipendente
 
 Una pagina per persona con ruolo, reparto, responsabile, mansioni, competenze e sessioni formative, e l'elenco di tutte le persone (richiesta della Qualità, variante scelta dall'utente il 10/12/2026).
