@@ -1,0 +1,11 @@
+{% if sessioni %}
+<div class="es-tab-wrap" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
+  <thead><tr><th>Periodo</th><th>Tipo</th><th>Competenza o corso</th><th>Stato</th></tr></thead>
+  <tbody>{% for x in sessioni %}<tr>
+    <td>{{ x.periodo }}{% if x.fine_prevista %}<small>Fine prevista: {{ x.fine_prevista|date:"d/m/Y" }}</small>{% endif %}</td>
+    <td><span class="es-s-stato es-s-stato-{% if x.tipo == 'C' %}info{% elif x.tipo == 'A' %}warning{% else %}neutral{% endif %}">{{ x.tipo_nome }}</span></td>
+    <td><b>{{ x.cosa }}</b><small>{% if x.url %}<a href="{{ x.url }}">{{ x.origine }}</a>{% else %}{{ x.origine }}{% endif %} · {{ x.evidenza }}</small></td>
+    <td><span class="es-s-stato es-s-stato-{{ x.tono }}">{{ x.stato_nome }}</span>{% if x.livello %}<small>Livello {{ x.livello }}</small>{% endif %}</td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<p class="sp-p-vuoto">Nessuna sessione formativa.</p>{% endif %}

@@ -1,0 +1,59 @@
+{% extends "core/base.html" %}
+
+{% block title %}Schede professionali | Anagrafica{% endblock %}
+
+{% block extra_head %}
+{% include "anagrafica/components/_hr_restyle.html" %}
+{% include "anagrafica/components/_rc_stili.html" %}
+{% include "anagrafica/components/_semplice_stili.html" %}
+{% include "anagrafica/components/_richieste_stili.html" %}
+<style>
+.sp-filtri { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:12px 16px; border-bottom:1px solid #f1f5f9; }
+.sp-filtri input, .sp-filtri select { height:34px; min-height:0; border:1px solid #e2e8f0; border-radius:10px; font-size:13px; padding:2px 10px; background:#fff; }
+.sp-filtri input { flex:1 1 220px; max-width:340px; }
+.sp-filtri select { width:230px; }
+.sp-filtri .ts-wrapper { width:230px; flex:none; }
+</style>
+{% endblock %}
+
+{% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
+
+{% block content %}
+<div class="hr-shell">
+  {% include "anagrafica/components/flash_messages.html" %}
+  <div class="rq-testa">
+    <h1>Schede professionali</h1>
+    <div class="rq-azioni">
+      {% url 'anagrafica:export' 'schede_professionali' as u_exp %}<a class="rq-btn" href="{{ u_exp }}?format=pdf&amp;scope=filtered{% if request.GET.urlencode %}&amp;{{ request.GET.urlencode }}{% endif %}">Esporta PDF</a>
+      <a class="rq-btn" href="{{ u_exp }}?format=xlsx&amp;scope=filtered{% if request.GET.urlencode %}&amp;{{ request.GET.urlencode }}{% endif %}">Esporta Excel</a>
+      {% url 'guida_modulo' 'anagrafica' as guida_url %}<a class="rq-btn" href="{{ guida_url }}#scheda-professionale">? Guida</a>
+    </div>
+  </div>
+
+  <section class="es-s-card">
+    <h2 class="es-s-h">Persone <span>{{ righe|length }}{% if righe|length != totale %} di {{ totale }}{% endif %}</span></h2>
+    <form method="get" class="sp-filtri" data-sp-filtri>
+      <input type="search" name="q" value="{{ q }}" placeholder="Cerca persona, ruolo, reparto, mansione" aria-label="Cerca">
+      <select name="reparto" aria-label="Reparto"><option value="">Tutti i reparti</option>{% for id, nome in reparti %}<option value="{{ id }}"{% if reparto == id|stringformat:"s" %} selected{% endif %}>{{ nome }}</option>{% endfor %}</select>
+      <select name="responsabile" aria-label="Responsabile"><option value="">Tutti i responsabili</option>{% for id, nome in capi %}<option value="{{ id }}"{% if capo == id|stringformat:"s" %} selected{% endif %}>{{ nome }}</option>{% endfor %}</select>
+      <button class="rq-btn" type="submit">Cerca</button>
+      {% if q or reparto or capo %}<a class="rq-btn" href="{% url 'anagrafica:schede_professionali' %}">Togli i filtri</a>{% endif %}
+    </form>
+    <div class="es-tab-wrap" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
+      <thead><tr><th>Persona</th><th>Ruolo</th><th>Reparto</th><th>Responsabile</th><th>Mansioni</th></tr></thead>
+      <tbody>{% for r in righe %}<tr>
+        <td><a class="sp-c sp-nome" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello' 'persona' r.id %}">{{ r.nome }}</a></td>
+        <td>{% for x in r.ruoli %}<a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello' 'ruolo' x.id %}">{{ x.nome }}</a>{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</td>
+        <td>{% if r.reparto %}<a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello' 'reparto' r.reparto.id %}">{{ r.reparto.nome }}</a>{% else %}—{% endif %}</td>
+        <td>{% if r.responsabile %}<a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello' 'team' r.responsabile.id %}">{{ r.responsabile.nome }}</a>{% else %}—{% endif %}</td>
+        <td>{% for m in r.mansioni %}<a class="sp-chip{% if m.sospesa %} is-sospesa{% endif %}" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello2' 'mansione' r.id m.id %}" title="{{ m.nome }}{% if m.livello %}: {{ m.livello.parola }}{% endif %}{% if m.sospesa %} (sospesa){% endif %}">{{ m.nome }}{% if m.livello %}<b>{{ m.livello.codice }}</b>{% endif %}</a>{% empty %}—{% endfor %}</td>
+      </tr>{% empty %}<tr><td colspan="5" class="es-s-vuoto">Nessuna persona con questi filtri.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+</div>
+
+{% include "anagrafica/components/_scheda_prof_laterale.html" %}
+<script nonce="{{ csp_nonce }}">
+(function () { var f = document.querySelector('[data-sp-filtri]'); if (f) f.querySelectorAll('select').forEach(function (s) { s.addEventListener('change', function () { f.submit(); }); }); })();
+</script>
+{% endblock %}

@@ -7,6 +7,7 @@ from . import views_attestati_sicurezza
 from . import views_attestati_cartella
 from . import views_coefficienti
 from . import views_sessioni
+from . import views_scheda_professionale
 from . import views_sessione_prepara
 from . import views_skm
 from . import views_mpq
@@ -470,11 +471,19 @@ urlpatterns = [
     path("competenze/sessioni/<int:pk>/", views_sessioni.dettaglio, name="sessione"),
     path("competenze/richieste/<int:richiesta_pk>/apri-sessione/", views_sessioni.apri, name="sessione_apri"),
     path("competenze/sessioni/riga/<int:riga_pk>/valuta/", views_sessioni.valuta, name="sessione_valuta"),
+    path("competenze/sessioni/riga/<int:riga_pk>/crea-corso/", views_sessioni.crea_corso, name="sessione_crea_corso"),
+    path("competenze/sessioni/corso/<int:corso_pk>/verificato/", views_sessioni.conferma_corso, name="sessione_corso_verificato"),
     path("competenze/sessioni/<int:pk>/firma/", views_sessioni.firma_approvatore, name="sessione_firma"),
     path("competenze/sessioni/<int:pk>/firma-persona/", views_sessioni.firma_persona, name="sessione_firma_persona"),
     path("competenze/sessioni/<int:pk>/chiudi/", views_sessioni.chiudi, name="sessione_chiudi"),
     path("competenze/sessioni/<int:pk>/pdf/", views_sessioni.pdf, name="sessione_pdf"),
     path("competenze/storico/<int:legacy_id>/pdf/", views_sessioni.storico_pdf, name="storico_competenze_pdf"),
+    path("competenze/scheda-professionale/<int:legacy_id>/", views_scheda_professionale.scheda, name="scheda_professionale"),
+    path("competenze/scheda-professionale/", views_scheda_professionale.elenco, name="schede_professionali"),
+    path("competenze/scheda-professionale/pannello/<str:tipo>/<int:uno>/", views_scheda_professionale.pannello,
+         name="scheda_professionale_pannello"),
+    path("competenze/scheda-professionale/pannello/<str:tipo>/<int:uno>/<int:due>/", views_scheda_professionale.pannello,
+         name="scheda_professionale_pannello2"),
     path("competenze/sessioni/matricole/", views_sessioni.matricole, name="sessioni_matricole"),
     path("competenze/sessioni/<int:pk>/file/<str:cosa>/", views_sessioni.scarica, name="sessione_file"),
     path("competenze/sessioni/<int:pk>/file/<str:cosa>/<int:riga_pk>/", views_sessioni.scarica, name="sessione_file_riga"),

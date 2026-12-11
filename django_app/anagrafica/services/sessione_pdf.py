@@ -91,7 +91,7 @@ def build_pdf(sessione, persona: str) -> bytes:
         testo = (f"{sigla}: firmata da {(sessione.firma_approvatore_nome or '').upper()} il "
                  f"{timezone.localtime(sessione.firma_approvatore_il):%d/%m/%Y} nel portale.")
         if sessione.benestare_mod040:
-            testo += " Visti i registri MOD.040 delle righe in affiancamento."
+            testo += " Visti i registri MOD.040 delle righe in apprendimento."
         story.append(P(testo, styles["body"]))
     else:
         story.append(P(f"{sigla}: Firma {RIGA_VUOTA}   Data ________", styles["body"]))
@@ -111,12 +111,12 @@ def build_pdf(sessione, persona: str) -> bytes:
     story += section_heading("Esito", theme, styles)
     if sessione.stato == "positiva":
         story.append(P(f"Chiusa positiva il {timezone.localtime(sessione.chiusa_il):%d/%m/%Y} da "
-                       f"{(sessione.chiusa_da_nome or '').upper()}: livelli aggiornati nella skill matrix.", styles["body"]))
+                       f"{(sessione.chiusa_da_nome or '').upper()}: livello della mansione aggiornato nella skill matrix.", styles["body"]))
     elif sessione.stato == "negativa":
         story.append(P(f"Chiusa negativa il {timezone.localtime(sessione.chiusa_il):%d/%m/%Y} da "
                        f"{(sessione.chiusa_da_nome or '').upper()}. Motivo: {sessione.motivo_negativo}", styles["body"]))
     else:
-        story.append(P("In corso: i livelli cambiano solo alla chiusura.", styles["body"]))
+        story.append(P("In corso: le competenze valutate positive sono già nella skill matrix; il livello della mansione cambia alla chiusura.", styles["body"]))
 
     draw = header_footer_callback(theme, title=DOC_TITOLO, subtitle=sessione.codice)
     doc.build(story, onFirstPage=draw, onLaterPages=draw)

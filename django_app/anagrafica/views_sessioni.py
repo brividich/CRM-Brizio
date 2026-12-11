@@ -24,6 +24,7 @@ from .models_sessioni import SessioneFormativa as S, SessioneRiga as Riga
 from .services import esplora_semplice
 from .services import richieste as rq
 from .services import sessioni as svc
+from .services import sessioni_corso
 from .views_richieste import _int, _notifica
 
 logger = logging.getLogger(__name__)
@@ -32,6 +33,7 @@ ESTENSIONI_FILE = (".pdf", ".jpg", ".jpeg", ".png")
 MAX_FILE = 10 * 1024 * 1024
 FILTRI = {
     "aperte": ("Aperte", lambda s: s.aperta),
+    "ritardo": ("In ritardo", lambda s: svc.in_ritardo(s)),
     "positive": ("Chiuse positive", lambda s: s.stato == S.STATO_POSITIVA),
     "negative": ("Chiuse negative", lambda s: s.stato == S.STATO_NEGATIVA),
 }
@@ -66,6 +68,7 @@ def _scheda(s, riga: dict) -> dict:
         campi.append(("Competenza", r.competenza.nome))
     parola = esplora_semplice.PAROLE_LIVELLO.get(r.livello, "")
     campi += [("Livello da raggiungere", f"{r.livello} · {parola}" if r.livello else "—"), ("Competenze valutate", f"{riga['fatte']} di {riga['totale']}"),
+              ("Fine prevista", (f"{riga['fine_prevista']:%d/%m/%Y}" + (" · in ritardo" if riga["in_ritardo"] else "")) if riga["fine_prevista"] else "—"),
               ("Stato", s.get_stato_display()), ("Tocca a", riga["tocca_a"] or "Nessuno"),
               ("Aperta da", f"{s.aperta_da_nome} · {timezone.localtime(s.aperta_il):%d/%m/%Y}")]
     url = reverse("anagrafica:sessione", args=[s.pk])
@@ -104,6 +107,7 @@ def elenco(request):
         "filtri": [{"chiave": k, "nome": n, "n": conteggi[k]} for k, (n, _) in FILTRI.items()],
         "scelta": next((x for x in righe if x["sessione"].pk == chiesta), righe[0] if righe else None),
         "da_fare": da_fare, "da_aprire": dati["da_aprire"],
+        "corsi_da_verificare": sessioni_corso.da_verificare() if a.gestione else [],
         "puo_nuova": _helpers._can_edit_formazione(request),
     })
 
@@ -114,6 +118,14 @@ def _sessione_visibile(request, pk: int):
     if not svc.puo_vedere(a, s):
         raise Http404
     return a, s
+
+
+def _edizione_completata(riga) -> bool:
+    """La persona ha completato l'edizione della riga (un'edizione appena creata o pianificata non basta)."""
+    from .models import TrainingEnrollment
+
+    return TrainingEnrollment.objects.filter(sessione_id=riga.edizione_id, legacy_anagrafica_id=riga.legacy_anagrafica_id,
+                                             stato="COMPLETATO").exclude(idoneo=False).exists()
 
 
 @login_required
@@ -136,10 +148,12 @@ def dettaglio(request, pk: int):
                       "motivo_non_valuta": svc.motivo_non_valuta(a, riga),
                       "corso_richiesto": corso, "requisito": requisiti.get(riga.pk),
                       "iscrizione": proposta,
-                      "pronta": bool(riga.edizione_id and not riga.fatta and riga.pk not in requisiti)})
+                      "pronta": bool(riga.edizione_id and not riga.fatta and riga.pk not in requisiti
+                                     and _edizione_completata(riga))})
     return render(request, "anagrafica/pages/sessione_dettaglio.html", {
         "s": s, "r": s.richiesta, "persona": persona["persona"], "tocca_a": persona["tocca_a"],
-        "passi": svc.passi(s), "righe": righe, "fatte": persona["fatte"], "totale": persona["totale"],
+        "passi": svc.passi(s), "righe": righe, "in_attesa": persona["in_attesa"], "in_ritardo": persona["in_ritardo"],
+        "fine_prevista": persona["fine_prevista"], "fatte": persona["fatte"], "totale": persona["totale"],
         "livello": esplora_semplice.livello(s.richiesta.livello), "legenda": esplora_semplice.LEGENDA,
         "sigla": svc.sigla_firma(s), "ha_affiancamento": svc.ha_affiancamento(s),
         "motivo_non_firma_approvatore": svc.motivo_non_firma_approvatore(a, s),
@@ -208,12 +222,46 @@ def valuta(request, riga_pk: int):
                    al=p.get("al"), ore=p.get("ore"), registro=_file(request, "registro_mod040"),
                    corso_id=_int(p.get("corso")), docente_ente=p.get("docente_ente") or "",
                    data_corso=p.get("data_corso"), verifica=p.get("verifica") or "",
-                   edizione_id=_int(p.get("edizione")))
+                   edizione_id=_int(p.get("edizione")), fine_prevista=p.get("fine_prevista"))
         dopo = S.objects.get(pk=s.pk)
         _avvisi_valutazione(a, dopo, mancanti_prima)
         return dopo
 
     return _esegui(request, s, fai, f"«{riga.competenza_nome}» salvata.", log="sessione_formativa_valutazione")
+
+
+@login_required
+@require_POST
+def crea_corso(request, riga_pk: int):
+    """Corso non a catalogo: nasce «da verificare» con la sua edizione e la persona iscritta."""
+    riga = get_object_or_404(Riga.objects.select_related("sessione"), pk=riga_pk)
+    a, s = _sessione_visibile(request, riga.sessione_id)
+    p = request.POST
+
+    def fai():
+        sessioni_corso.crea_corso(a, riga, titolo=p.get("titolo") or "", ore=p.get("ore"), ente=p.get("ente") or "",
+                                  dal=p.get("dal"), al=p.get("al"), conferma_nuovo=p.get("conferma_nuovo") == "1")
+        _notifica(rq.titolari("MSO") - {a.legacy_id}, f"{s.codice}: creato un corso da verificare.",
+                  reverse("anagrafica:sessioni") + "#corsi-da-verificare")
+        return S.objects.get(pk=s.pk)
+
+    return _esegui(request, s, fai, "Corso creato, da verificare: la persona è iscritta all'edizione.",
+                   log="sessione_formativa_corso_creato")
+
+
+@login_required
+@require_POST
+def conferma_corso(request, corso_pk: int):
+    a = rq.attore(request)
+    corso = get_object_or_404(TrainingCourse, pk=corso_pk)
+    try:
+        sessioni_corso.conferma(a, corso)
+    except svc.SessioneNonValida as exc:
+        messages.error(request, str(exc))
+    else:
+        log_action(request, "sessione_formativa_corso_verificato", MODULE, {"corso": corso.codice})
+        messages.success(request, f"Corso {corso.codice} verificato.")
+    return redirect(reverse("anagrafica:sessioni") + "#corsi-da-verificare")
 
 
 def _avvisi_valutazione(a, s, mancanti_prima: int) -> None:
