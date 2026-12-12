@@ -171,7 +171,7 @@ SEZIONI: list[dict] = [
                 "senza numeri apre subito la pagina. Anche «Anomalie» si apre subito. "
                 "I numeri di formazione e visite mediche stanno nella tessera dell'anagrafica.",
                 "Comanda il menu: se una voce manca qui, manca anche nella barra in alto. "
-                "Le voci si aggiungono, si tolgono e si riordinano da Admin portale → «Menu del portale»; "
+                "Le voci si aggiungono, si tolgono e si riordinano da Admin portale → «Menu del portale» (gli amministratori ci arrivano anche da «⚙ Gestisci menu e moduli», in cima alla stanza); "
                 "ognuno vede solo quelle che i suoi permessi gli fanno aprire.",
             ]),
         ],

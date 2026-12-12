@@ -65,6 +65,8 @@ GUIDA = {
                       "(es. «Da fare», «Richieste») e le sottovoci; a destra la scheda di quello che hai scelto. "
                       "Chi vede una voce non si sceglie qui: la vede chi può aprire la pagina a cui porta, e si cambia in «Ruoli e permessi». "
                       "Fanno eccezione i link esterni: vedi «Link esterni»."),
+                ("p", "Quello che cambi qui vale anche per la stanza «Moduli» della home, che mostra le stesse voci nello stesso ordine: "
+                      "non c'è un secondo elenco da aggiornare. Dalla home ci arrivi con «⚙ Gestisci menu e moduli»."),
                 ("def", [
                     ("Guarda il menu come", "«Tutti (amministratore)» mostra tutte le voci; il ruolo base (es. «Operatore (senza altri ruoli)») e «Un altro ruolo…» "
                                             "mostrano il menu di una persona con quel ruolo; «una persona…» mostra il menu vero di quella persona. "
