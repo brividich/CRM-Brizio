@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Velocità: la pagina lenta non aspetta più la propria segnalazione (misura in produzione dell'11/12/2026)
+- L'11/12 fra le 14 e le 15, con il server SQL fermo a tratti, 78 richieste già lente hanno aspettato in media altri 10 secondi (fino a 78) solo per scrivere la propria segnalazione in centrale: erano in fila sulla stessa riga di `monitoring_issue` (800 secondi in tutto in quell'ora, meno di un millesimo di secondo a scrittura nelle altre 35 ore).
+- Ora la richiesta lenta lascia i dati in una coda in memoria e risponde subito; un filo per processo li scrive uno alla volta, con l'ora della richiesta. Nessuna cache: la segnalazione compare appena scritta. Limiti: al massimo 200 in coda per processo (oltre si scartano, con una riga nel log) e quelle in coda al riavvio del processo si perdono. Errori e accessi negati restano registrati subito.
+- Si spegne con `MONITORING_SLOW_REQUEST_IN_BACKGROUND=False` (scrittura immediata, come prima).
+- File: `django_app/monitoring/coda_lente.py` (nuovo), `django_app/monitoring/middleware.py`, `django_app/config/settings/base.py`, `django_app/config/settings/test.py`, `django_app/monitoring/tests_coda_lente.py` (nuovo), `docs/moduli/monitoring.md`.
+
 ### Home › «Moduli»: stesso elenco del menu in alto
 - La stanza «Moduli» aveva un elenco scritto nel codice, con nomi, aree, pagine e permessi diversi dal menu in alto. Ora le tessere nascono dalla griglia «Moduli» del menu: stesse aree, voci, nomi, ordine e permessi; si gestisce tutto da «Menu del portale». Le voci fuori dalle aree stanno in «Accesso diretto». Il vecchio catalogo dà solo colore e numeri; formazione e visite mediche mostrano i numeri nella tessera dell'anagrafica. Una tessera senza numeri apre subito la pagina.
 - Preferiti: quelli già scelti restano, con un solo id tra home e barra; un modulo che non è nel menu non compare più tra i preferiti della home. Corretta la colonna «I miei preferiti», che dopo un clic sulla stella perdeva le tessere senza pannello.
