@@ -213,6 +213,15 @@ GUIDA = {
                 ("def", [
                     ("La scheda", "sei righe: Ruolo, Reparto, Responsabile, Mansioni, Competenze, Sessioni formative. "
                                   "Ogni voce si clicca e apre a destra la sua scheda laterale."),
+                    ("Le tabelle sotto", "«Mansionario» (livello, sessione formativa che ha dato la mansione, data di "
+                                         "chiusura, stato), «Competenze» (ogni competenza una volta sola: livello, "
+                                         "modalità di acquisizione, ultima valutazione, sessione formativa), «Sessioni "
+                                         "formative» (una riga per sessione) e «Richieste». Le righe con lo sfondo "
+                                         "giallo sono in formazione o in approvazione. Non si vedono subito le mansioni "
+                                         "sospese, le competenze da acquisire e le richieste respinte: le scopre il "
+                                         "pulsante «Mostra anche le…» nella testata. Ordinamento e filtro dalle "
+                                         "intestazioni di colonna. I corsi frequentati senza una sessione formativa "
+                                         "stanno nel collegamento «Corsi e completamenti senza sessione formativa»."),
                     ("Scheda laterale", "si naviga come una seconda pagina: dalla mansione alle sue competenze, dalla "
                                         "competenza alle sessioni formative e allo «Storico dei livelli». In alto il "
                                         "percorso e «← Indietro»; Esc o × la chiudono."),
