@@ -213,10 +213,14 @@ GUIDA = {
                 ("def", [
                     ("La scheda", "sei righe: Ruolo, Reparto, Responsabile, Mansioni, Competenze, Sessioni formative. "
                                   "Ogni voce si clicca e apre a destra la sua scheda laterale."),
-                    ("Le tabelle sotto", "«Mansionario» (livello, sessione formativa che ha dato la mansione, data di "
-                                         "chiusura, stato), «Competenze» (ogni competenza una volta sola: livello, "
-                                         "modalità di acquisizione, ultima valutazione, sessione formativa), «Sessioni "
-                                         "formative» (una riga per sessione) e «Richieste». Le righe con lo sfondo "
+                    ("Le tabelle sotto", "«Mansionario» (livello, quante competenze sono al livello richiesto, sessione "
+                                         "formativa che ha dato la mansione, data di chiusura, stato), «Competenze» "
+                                         "(ogni competenza una volta sola: livello, tacche rispetto al richiesto con il "
+                                         "bordo scuro sul livello richiesto, modalità di acquisizione, ultima "
+                                         "valutazione, sessione formativa), «Qualifiche» (durata, rilascio, scadenza, "
+                                         "stato: le scadute in rosso e per prime), «Sessioni formative» (una riga per "
+                                         "sessione) e «Richieste». «MOD.053 PDF» in alto stampa lo storico della "
+                                         "persona con le stesse sezioni. Le righe con lo sfondo "
                                          "giallo sono in formazione o in approvazione. Non si vedono subito le mansioni "
                                          "sospese, le competenze da acquisire e le richieste respinte: le scopre il "
                                          "pulsante «Mostra anche le…» nella testata. Ordinamento e filtro dalle "
