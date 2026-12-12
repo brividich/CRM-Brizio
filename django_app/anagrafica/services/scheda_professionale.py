@@ -234,16 +234,22 @@ def cartella_mansionario(legacy_id: int, mansioni: list[dict]) -> list[dict]:
     from ..models_richieste import RichiestaCompetenze as R
 
     per_mansione: dict[int, dict] = {}
+    linea = None
+    for r in _richieste_persona(legacy_id).filter(tipo=R.TIPO_LINEA).order_by("creata_il"):
+        s = _sessione_di(r)
+        if s is not None and not s["negativa"]:
+            linea = s
     for r in _richieste_persona(legacy_id).filter(tipo=R.TIPO_AGGIUNTA, mansione__isnull=False).order_by("creata_il"):
         s = _sessione_di(r)
         if s is not None and not s["negativa"]:
             per_mansione[r.mansione_id] = s
     out = []
     for m in mansioni:
-        s = per_mansione.get(m["mansione_id"])
+        sua = per_mansione.get(m["mansione_id"])
+        s = sua or linea
         sospesa = m["stato"] == "Sospesa"
         out.append({**m, "sessione": s, "stato_mansione": "Sospesa" if sospesa else "Attiva", "sospesa": sospesa,
-                    "in_formazione": bool(s and s["aperta"]) and not sospesa})
+                    "in_formazione": bool(sua and sua["aperta"]) and not sospesa})
     return out
 
 
@@ -313,7 +319,8 @@ def cartella_sessioni(legacy_id: int) -> list[dict]:
             "causale": s.richiesta.get_tipo_display(), "mansione": s.richiesta.mansione.nome if s.richiesta.mansione_id else "",
             "competenze": [], "modi": [], "corsi": [], "valutatori": [], "stato": s.get_stato_display(),
             "aperta": s.stato in s.STATI_APERTI, "negativa": s.stato == s.STATO_NEGATIVA,
-            "ram": s.richiesta.codice, "ram_url": reverse("anagrafica:richiesta", args=[s.richiesta_id])})
+            "ram": "" if s.richiesta.tipo == "linea" else s.richiesta.codice,
+            "ram_url": reverse("anagrafica:richiesta", args=[s.richiesta_id])})
         g["competenze"].append(r.competenza_nome)
         for lista, valore in ((g["modi"], r.modalita), (g["corsi"], r.corso.codice if r.corso_id else ""),
                               (g["valutatori"], r.valutato_da_nome)):
@@ -330,7 +337,7 @@ def cartella_richieste(legacy_id: int, a) -> list[dict]:
     from . import richieste as rq
 
     out = []
-    for r in _richieste_persona(legacy_id).order_by("-creata_il"):
+    for r in _richieste_persona(legacy_id).exclude(tipo="linea").order_by("-creata_il"):
         if not rq.puo_vedere(a, r):
             continue
         gap = sum(1 for x in rq.fabbisogno(r) if not x["presente"]) if r.tipo == r.TIPO_AGGIUNTA and r.aperta else None
@@ -341,4 +348,32 @@ def cartella_richieste(legacy_id: int, a) -> list[dict]:
                     "approvatore": r.deciso_da_nome or (rq.sigla_approva(r) if r.stato == r.STATO_IN_APPROVAZIONE else ""),
                     "decisa_il": timezone.localtime(r.decisa_il).date() if r.decisa_il else None,
                     "sessione": _sessione_di(r)})
+    return out
+
+
+def mansioni_attivabili(legacy_id: int, mansioni: list[dict]) -> list[dict]:
+    """Mansioni non assegnate di cui la persona ha già tutte le competenze al livello richiesto.
+
+    Solo una segnalazione: per assegnarla serve una richiesta approvata.
+    """
+    from ..models import VoceMacchinaCatalogo, ordinale_livello
+    from . import competenze_catalogo
+
+    noti = {k: v.get("livello", "") for k, v in competenze_catalogo.livelli_noti(legacy_id).items()}
+    if not noti:
+        return []
+    sue = {m["mansione_id"] for m in mansioni}
+    per_mansione: dict[int, list] = {}
+    from .mansionario_struttura import TIPI_MANSIONE
+
+    voci = (VoceMacchinaCatalogo.objects.filter(attiva=True, mansione__attiva=True, mansione__tipo__in=TIPI_MANSIONE)
+            .exclude(mansione_id__in=sue).select_related("mansione"))
+    for v in voci:
+        per_mansione.setdefault(v.mansione_id, []).append(v)
+    out = []
+    for voci_ in per_mansione.values():
+        if all(v.catalogo_id and ordinale_livello(noti.get(v.catalogo_id, "")) >= ordinale_livello(v.livello_minimo)
+               for v in voci_):
+            out.append({"mansione_id": voci_[0].mansione_id, "nome": voci_[0].mansione.nome, "competenze": len(voci_)})
+    out.sort(key=lambda x: x["nome"].casefold())
     return out

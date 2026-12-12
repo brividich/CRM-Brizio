@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}{{ report.seriale|default:report.file }} · Report CMM{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261202a">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261212b">{% endblock %}
 
 {% block content %}
 <div class="prod prod-largo">
@@ -40,14 +40,17 @@
   {% if report.errore %}<p class="prod-avviso">{{ report.errore }}</p>{% endif %}
   {% if report.op and not op %}<p class="prod-nota">L'OP {{ report.op }} non è nell'elenco degli OP: la segnalazione si apre da Gestione anomalie.</p>{% endif %}
 
-  <section class="prot" data-protocollo data-andamento="{% url 'produzione:pn_quote' %}?pn={{ report.pn|urlencode }}&amp;prog={{ report.programma_base|urlencode }}&amp;r={{ report.id }}" data-anomalia="{{ url_anomalia }}" data-quota="{% url 'produzione:quota' 0 %}">
+  <section class="prot" data-protocollo data-andamento="{% url 'produzione:pn_quote' %}?pn={{ report.pn|urlencode }}&amp;prog={{ report.programma_base|urlencode }}&amp;r={{ report.id }}" data-anomalia="{{ url_anomalia }}" data-quota="{% url 'produzione:quota' 0 %}" data-gestione="{{ url_gestione }}">
     <div class="prot-barra">
       <span class="prot-titolo">Protocollo</span>
       <a class="prot-filtro{% if not filtro %} is-on{% endif %}" href="?">Tutte <b>{{ conta.tutte }}</b></a>
       <a class="prot-filtro{% if filtro == 'fuori' %} is-on{% endif %}" href="?f=fuori">Fuori <b>{{ conta.fuori }}</b></a>
       <a class="prot-filtro{% if filtro == 'limite' %} is-on{% endif %}" href="?f=limite" title="Oltre l'80% della tolleranza">Al limite <b>{{ conta.limite }}</b></a>
       {% if prima %}<a class="prot-filtro{% if filtro == 'cambiate' %} is-on{% endif %}" href="?f=cambiate" title="Differenza dal pezzo prima oltre il 20% della tolleranza">Cambiate dal pezzo prima <b>{{ conta.cambiate }}</b></a>{% endif %}
+      {% if conta.da_segnalare or conta.segnalate %}<a class="prot-filtro{% if filtro == 'da_segnalare' %} is-on{% endif %}" href="?f=da_segnalare" title="Quote fuori o da verificare che nessuna anomalia segnala">Da segnalare <b>{{ conta.da_segnalare }}</b></a>
+      <a class="prot-filtro{% if filtro == 'segnalate' %} is-on{% endif %}" href="?f=segnalate" title="Quote già dentro una segnalazione di Gestione anomalie">Segnalate <b>{{ conta.segnalate }}</b></a>{% endif %}
       <span class="prot-spazio"></span>
+      {% if url_anomalia %}<a class="prod-btn prod-btn-piccolo prod-btn-primary" data-prot-segnala data-base="{{ url_anomalia }}" href="{{ url_anomalia }}" hidden>Apri segnalazione con <b>0</b> quote</a>{% endif %}
       {% if prima %}<a class="prot-filtro" href="{% url 'produzione:report_cmm' prima.id %}{% if filtro %}?f={{ filtro }}{% endif %}" title="Pezzo prima · {{ prima.data|date:'d/m/Y' }}">‹ {{ prima.seriale|default:prima.file|truncatechars:18 }}</a>{% endif %}
       {% if dopo %}<a class="prot-filtro" href="{% url 'produzione:report_cmm' dopo.id %}{% if filtro %}?f={{ filtro }}{% endif %}" title="Pezzo dopo · {{ dopo.data|date:'d/m/Y' }}">{{ dopo.seriale|default:dopo.file|truncatechars:18 }} ›</a>{% endif %}
       <button type="button" class="prot-filtro" data-prot-densita aria-pressed="false">Compatta</button>
@@ -63,19 +66,21 @@
       </nav>
       <div class="prot-tabella">
         <table class="prot-tab" data-fm-table-skip="1">
-          <thead><tr><th class="l">Quota</th><th>Nominale</th><th>Toll. sup</th><th>Toll. inf</th><th>Misurato</th><th>Deviazione</th><th class="l">Grafico</th><th>Fuori di</th><th>Usata</th></tr></thead>
+          <thead><tr>{% if url_anomalia %}<th class="prot-spunta"><input type="checkbox" data-prot-tutte title="Tutte le quote da segnalare" aria-label="Scegli tutte le quote da segnalare"></th>{% endif %}<th class="l">Quota</th><th class="prot-id" title="Il tipo di caratteristica scritto nella colonna ID del report">ID</th><th>Nominale</th><th>Toll. sup</th><th>Toll. inf</th><th>Misurato</th><th>Deviazione</th><th class="l">Grafico</th><th>Fuori di</th><th>Usata</th></tr></thead>
           {% for g in gruppi %}
           <tbody>
-            <tr class="prot-gruppo"><th colspan="9" scope="rowgroup">{{ g.nome }} <span>· {{ g.righe|length }}{% if g.fuori %} · {{ g.fuori }} fuori{% endif %}</span></th></tr>
+            <tr class="prot-gruppo"><th colspan="{% if url_anomalia %}11{% else %}10{% endif %}" scope="rowgroup">{{ g.nome }} <span>· {{ g.righe|length }}{% if g.fuori %} · {{ g.fuori }} fuori{% endif %}</span></th></tr>
             {% for r in g.righe %}{% with m=r.m %}
             <tr class="prot-riga is-{{ r.stato }}" id="q-{{ m.indice }}" data-i="{{ m.indice }}" tabindex="0">
-              <td class="l"><span class="prot-ic is-{{ r.stato }}" title="{% if r.stato == 'fuori' %}Fuori tolleranza{% elif r.stato == 'verifica' %}Da verificare: il calcolo e l'eccedenza del report non coincidono{% elif r.stato == 'limite' %}Al limite (oltre l'80%){% else %}In tolleranza{% endif %}"></span> <b>{{ m.nome }}</b>{% if r.deriva %} <span class="prot-deriva" title="In deriva verso il limite">deriva</span>{% endif %}{% if m.tipo %}<span class="prot-tipo">{{ m.tipo }}</span>{% endif %}</td>
+              {% if url_anomalia %}<td class="prot-spunta"><input type="checkbox" data-prot-quota value="{{ m.indice }}"{% if r.da_segnalare %} data-da-segnalare="1"{% endif %} aria-label="Scegli {{ m.nome }} per la segnalazione"></td>{% endif %}
+              <td class="l"><span class="prot-ic is-{{ r.stato }}" title="{% if r.stato == 'fuori' %}Fuori tolleranza{% elif r.stato == 'verifica' %}Da verificare: il calcolo e l'eccedenza del report non coincidono{% elif r.stato == 'limite' %}Al limite (oltre l'80%){% else %}In tolleranza{% endif %}"></span> <b>{{ m.nome }}</b>{% if r.deriva %} <span class="prot-deriva" title="In deriva verso il limite">deriva</span>{% endif %} <span class="prot-segn">{% for s in r.segn %}<a class="prod-stato {% if s.aperta %}is-allerta{% else %}is-attivo{% endif %}" href="{{ url_gestione }}&amp;anomalia={{ s.id }}" title="{% if s.aperta %}Anomalia aperta{% else %}Anomalia chiusa{% endif %}{% if not s.certo %} · collegata dal nome della caratteristica{% endif %}">Anomalia {{ s.id }}{% if not s.certo %} ~{% endif %}</a> {% empty %}{% if r.da_segnalare %}<span class="prod-stato is-warning">Da segnalare</span>{% endif %}{% endfor %}</span></td>
+              <td class="l prot-id">{% if r.idt %}<i title="{{ r.idt.nome }}" aria-label="{{ r.idt.nome }}"{% if not r.idt.simbolo %} class="is-sigla"{% endif %}>{% if r.idt.simbolo %}{{ r.idt.simbolo }}{% else %}{{ r.idt.nome|slice:":3" }}{% endif %}</i>{% else %}<span class="prod-nota">—</span>{% endif %}</td>
               <td>{{ m.nominale|floatformat:4 }}</td>
               <td>{% if m.tol_sup > 0 %}+{% endif %}{{ m.tol_sup|floatformat:4 }}</td>
               <td>{% if m.tol_inf > 0 %}+{% endif %}{{ m.tol_inf|floatformat:4 }}</td>
               <td class="prot-mis"><b>{{ m.misurato|floatformat:4 }}</b></td>
               <td class="prot-dev">{% if r.dev > 0 %}+{% endif %}{{ r.dev|floatformat:4 }}</td>
-              <td class="l">{% if r.g %}<svg class="prot-graf" viewBox="0 0 100 16" preserveAspectRatio="none" role="img" aria-label="Misura {{ m.misurato|floatformat:4 }} fra {{ r.lsl|floatformat:4 }} e {{ r.usl|floatformat:4 }}"><rect class="z" x="{{ r.g.zona_x|stringformat:'.2f' }}" y="4" width="{{ r.g.zona_w|stringformat:'.2f' }}" height="8"/><rect class="a" x="{{ r.g.avviso_x|stringformat:'.2f' }}" y="4" width="{{ r.g.avviso_w|stringformat:'.2f' }}" height="8"/><line class="lim" x1="{{ r.g.zona_x|stringformat:'.2f' }}" x2="{{ r.g.zona_x|stringformat:'.2f' }}" y1="1" y2="15"/><line class="lim" x1="{{ r.g.lim2|stringformat:'.2f' }}" x2="{{ r.g.lim2|stringformat:'.2f' }}" y1="1" y2="15"/>{% if r.g.nom_x is not None %}<line class="nom" x1="{{ r.g.nom_x|stringformat:'.2f' }}" x2="{{ r.g.nom_x|stringformat:'.2f' }}" y1="0" y2="16"/>{% endif %}<rect class="b" x="{{ r.g.barra_x|stringformat:'.2f' }}" y="6.5" width="{{ r.g.barra_w|stringformat:'.2f' }}" height="3"/><rect class="m" x="{{ r.g.x|stringformat:'.2f' }}" y="2" width="2" height="12" transform="translate(-1 0)"/></svg>{% endif %}</td>
+              <td class="l">{% if r.g %}{% include "produzione/_grafico_dev.html" %}{% endif %}</td>
               <td class="prot-ecc">{% if r.ecc is not None %}{% if r.ecc > 0 %}+{% endif %}{{ r.ecc|floatformat:4 }}{% endif %}</td>
               <td class="prot-usata">{% if r.u_pct is not None %}{{ r.u_pct }}%{% else %}—{% endif %}</td>
             </tr>
@@ -86,7 +91,7 @@
       </div>
       <aside class="prot-det" data-prot-det aria-live="polite"><p class="prod-nota">Scegli una quota per vederne il dettaglio.</p></aside>
     </div>
-    <div class="prot-legenda"><span><i class="z"></i>tolleranza</span><span><i class="a"></i>fino all'80%</span><span><i class="ok"></i>dentro</span><span><i class="li"></i>al limite (oltre l'80%)</span><span><i class="fu"></i>fuori</span><span class="prot-spazio"></span><span>Clic su una quota: il suo dettaglio · ↑ ↓ per scorrere</span></div>
+    <div class="prot-legenda"><span><i class="z"></i>tolleranza</span><span><i class="a"></i>fino all'80%</span><span><i class="ok"></i>dentro</span><span><i class="li"></i>al limite (oltre l'80%)</span><span><i class="fu"></i>fuori</span><span class="prot-spazio"></span><span>Clic su una quota: il suo dettaglio · ↑ ↓ per scorrere{% if url_anomalia %} · spunta le quote per aprire una segnalazione{% endif %}</span></div>
     {{ pannello|json_script:"prot-dati" }}
     {% else %}
     <p class="prod-vuoto">{% if filtro %}Nessuna quota con questo filtro.{% elif report.da_rileggere %}Report non ancora riletto con il lettore aggiornato: il giro dei report lo rilegge (oppure «Leggi i report» in Quote CMM).{% else %}Nessuna quota letta da questo report.{% endif %}</p>
@@ -116,5 +121,6 @@
 <script src="{% static 'produzione/js/dialoghi.js' %}?v=20261125a" defer></script>
 {% endif %}
 <script src="{% static 'produzione/js/confronta.js' %}?v=20261126a" defer></script>
-<script src="{% static 'produzione/js/protocollo.js' %}?v=20261129c" defer></script>
+<script src="{% static 'produzione/js/quota_pannello.js' %}?v=20261212b" defer></script>
+<script src="{% static 'produzione/js/protocollo.js' %}?v=20261212b" defer></script>
 {% endblock %}

@@ -14,6 +14,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Ora: le edizioni annullate e le iscrizioni ritirate si guardano solo se la persona non è iscritta in un'edizione valida; tra due edizioni dello stesso giorno nel corso accorpato vale quella col codice corso di HR TOOLS; il completamento della stessa edizione con la data tra inizio e fine corso è a posto. Le righe che prima erano a posto restano a posto: la regola toglie segnalazioni, non ne aggiunge.
 - File: `django_app/anagrafica/services/hrtools_confronto.py`, `django_app/anagrafica/tests_hrtools_confronto.py`, `django_app/core/guide_moduli/contenuti/anagrafica.py`, `docs/moduli/anagrafica.md`.
 
+### Sessioni formative: linea di partenza (esperienza pregressa) e mansioni «Attivabili»
+
+- Per chi è già in azienda Qualità o HR tracciano la linea reparto per reparto («Sessioni formative» → «Linea di partenza»): dopo un'anteprima nasce per ogni persona una sessione «Esperienza pregressa» senza richiesta, con le competenze delle mansioni attive e i livelli presenti nel portale. Il responsabile conferma i livelli in blocco o li scrive riga per riga, firma RDD, la persona non firma.
+- Scheda professionale: nel Mansionario le mansioni «Attivabili» (non assegnate, competenze già tutte al livello richiesto), scoperte dal pulsante insieme alle sospese.
+- Migrazione `anagrafica 0306` (tipo `linea` + permesso delle due rotte nuove, copiato dalle sessioni formative).
+- File: `anagrafica/models_richieste.py`, `services/richieste.py`, `services/sessioni.py`, `services/scheda_professionale.py`, `views_sessioni.py`, `views_scheda_professionale.py`, `urls.py`, `pages/sessioni_linea.html` (nuova), `pages/sessione_dettaglio.html`, `pages/sessioni_elenco.html`, `pages/scheda_professionale.html`, `tests_sessioni.py`, guida e `docs/moduli/anagrafica.md`.
+
 ### Sicurezza: Django 5.2.20
 - Django passa da 5.2.17 a 5.2.20: chiude le 9 vulnerabilità note segnalate da pip-audit nel release guard. Aggiornamento di correzione, senza cambi di funzioni né migrazioni.
 - Al deploy `deploy-release.ps1` lo installa da solo da `requirements.txt` (pip install).
@@ -33,6 +40,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 ### Scheda professionale: Mansionario, Competenze, Sessioni formative e Richieste in tabella
 
 - `anagrafica/services/scheda_professionale.py`, `views_scheda_professionale.py`, `pages/scheda_professionale.html`, `tests_scheda_professionale.py`, guida e `docs/moduli/anagrafica.md`: sotto le sei righe della scheda quattro tabelle dal layout della Qualità («PIATTAFORMA FORMATIVA»). «Mansionario» con la sessione formativa che ha dato la mansione; «Competenze» una riga per competenza con modalità, ultima valutazione e sessione (seconda riga «in formazione» se è aperto un aumento di livello); «Sessioni formative» una riga per sessione; «Richieste» con competenze mancanti, approvatore e sessione. Mansioni sospese, competenze da acquisire e richieste respinte si scoprono con un pulsante. Solo dati già presenti, nessuna migrazione.
+
+### Anomalie ↔ quote dei report CMM: quote segnalate, pannelli laterali, colonna «ID»
+- Gestione anomalie: accanto a ogni misura del controllore «Analisi quota» apre a lato l'analisi di quella quota (stesso riquadro del report CMM); «Quote del pezzo» e «Quote dell'OP» aprono tutte le quote dei report con l'anomalia che le segnala già, i filtri Tutte / Fuori / Da segnalare / Segnalate e «+ Aggiungi» (la misura entra nell'anomalia aperta, con riga nel registro attività).
+- Controllo dimensionale: nel report CMM e nella nuova sezione «Quote e segnalazioni» della scheda OP ogni quota dice se è già segnalata («Anomalia N») o «Da segnalare»; spunte e «Apri segnalazione con N quote» portano le quote scelte nell'apertura.
+- Colonna «ID» col simbolo della caratteristica (es. ⌓ profilo di superficie; nome nel suggerimento) in report CMM, quote dell'OP, Analisi quote, confronto report e pagina del pezzo.
+- Le misure inserite da un report della cartella Collaudo conservano il legame con la quota (`cmm`); le anomalie precedenti sono riconosciute dal nome della caratteristica e dal S/N («~»). Nessuna migrazione.
+- File: `produzione/segnalazioni.py` (nuovo), `produzione/report_cmm_pagine.py`, `produzione/views.py`, `produzione/urls.py`, template `report_cmm.html`, `scheda.html`, `_quadro_quote.html`, `_grafico_dev.html`, `report_confronta.html`, `pezzo.html`, `_analisi_app.html`, `static/produzione/js/quota_pannello.js` (nuovo), `protocollo.js`, `analisi_quote.js`, `produzione.css`, `analisi_quote.css`; `anomalie/views.py` (`api_misura_cmm_aggiungi`), `anomalie/controllo_views.py`, `anomalie/dettaglio_controllo.py`, `anomalie/registro_views.py`, `anomalie/urls.py`, `gestione_anomalie.jsx`, `apertura_segnalazione.jsx` e bundle, `gestione_anomalie_react.html`; test `anomalie/tests_misura_cmm.py`; guide `produzione/guida.py`, `anomalie/guida.py`, Centro guide; `docs/moduli/produzione.md`, `docs/moduli/anomalie.md`.
+- Deploy: `collectstatic`; dare il permesso di Controllo dimensionale ai capocommessa che devono aprire i pannelli.
 
 ### Home › «Moduli»: stesso elenco del menu in alto
 - La stanza «Moduli» aveva un elenco scritto nel codice, con nomi, aree, pagine e permessi diversi dal menu in alto. Ora le tessere nascono dalla griglia «Moduli» del menu: stesse aree, voci, nomi, ordine e permessi; si gestisce tutto da «Menu del portale». Le voci fuori dalle aree stanno in «Accesso diretto». Il vecchio catalogo dà solo colore e numeri; formazione e visite mediche mostrano i numeri nella tessera dell'anagrafica. Una tessera senza numeri apre subito la pagina.

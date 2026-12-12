@@ -1,0 +1,77 @@
+{% extends "core/base.html" %}
+
+{% block title %}Linea di partenza | Sessioni formative{% endblock %}
+
+{% block extra_head %}
+{% include "anagrafica/components/_hr_restyle.html" %}
+{% include "anagrafica/components/_rc_stili.html" %}
+{% include "anagrafica/components/_semplice_stili.html" %}
+{% include "anagrafica/components/_richieste_stili.html" %}
+<style>
+.lp-due { display:grid; grid-template-columns:minmax(260px,340px) minmax(0,1fr); gap:16px; align-items:start; }
+@media (max-width:900px) { .lp-due { grid-template-columns:1fr; } }
+.lp-rep { margin:0; padding:0; list-style:none; }
+.lp-rep a { display:flex; justify-content:space-between; gap:10px; padding:9px 16px; border-bottom:1px solid #f1f5f9; color:#0f172a; text-decoration:none; font-size:13.5px; }
+.lp-rep a:hover { background:#f8fafc; }
+.lp-rep a.is-scelto { background:#eef6fc; font-weight:700; box-shadow:inset 3px 0 0 #0c5a8c; }
+.lp-rep small { color:#64748b; white-space:nowrap; }
+.lp-fa { display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:12px 16px; border-top:1px solid #f1f5f9; font-size:13.5px; }
+.lp-fa form { margin:0 0 0 auto; }
+.lp-no td { color:#64748b; }
+body.theme-dark .lp-rep a { color:var(--text); border-color:var(--border); }
+body.theme-dark .lp-rep a.is-scelto, body.theme-dark .lp-rep a:hover { background:var(--surface); }
+</style>
+{% endblock %}
+
+{% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
+
+{% block content %}
+<div class="hr-shell">
+  {% include "anagrafica/components/flash_messages.html" %}
+  <div class="rq-testa">
+    <h1>Linea di partenza</h1>
+    <div class="rq-azioni">
+      <a class="rq-btn" href="{% url 'anagrafica:sessioni' %}">Sessioni formative</a>
+      {% url 'guida_modulo' 'anagrafica' as guida_url %}<a class="rq-btn" href="{{ guida_url }}#linea-di-partenza">? Guida</a>
+    </div>
+  </div>
+
+  <div class="lp-due">
+    <section class="es-s-card">
+      <h2 class="es-s-h">Reparti <span>{{ reparti|length }}</span></h2>
+      <ul class="lp-rep">{% for g in reparti %}
+        <li><a href="?reparto={{ g.id }}"{% if gruppo.id == g.id %} class="is-scelto" aria-current="true"{% endif %}>{{ g.nome }}<small>{{ g.gia }} di {{ g.n }} con la linea</small></a></li>{% endfor %}
+      </ul>
+    </section>
+
+    <section class="es-s-card">
+      {% if gruppo %}
+      <h2 class="es-s-h">{{ gruppo.nome }} <span>{{ anteprima|length }}</span></h2>
+      <div class="es-tab-wrap" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
+        <thead><tr><th>Persona</th><th>Mansioni</th><th>Competenze</th><th>Con un livello nel portale</th><th>Livello da scrivere</th><th>Che cosa succede</th></tr></thead>
+        <tbody>{% for x in anteprima %}<tr{% if not x.nasce %} class="lp-no"{% endif %}>
+          <td><a class="sp-c" href="{% url 'anagrafica:scheda_professionale' x.id %}">{{ x.nome }}</a></td>
+          <td>{% if x.nasce %}{{ x.mansioni }}{% else %}—{% endif %}</td>
+          <td>{% if x.nasce %}{{ x.competenze }}{% else %}—{% endif %}</td>
+          <td>{% if x.nasce %}{{ x.con_livello }}{% else %}—{% endif %}</td>
+          <td>{% if x.nasce %}{{ x.senza_livello }}{% else %}—{% endif %}</td>
+          <td>{% if x.gia %}Linea già tracciata{% elif x.nasce %}<span class="es-s-stato es-s-stato-info">Nasce la sessione</span>{% else %}Nessuna mansione con competenze: niente da riconoscere{% endif %}</td>
+        </tr>{% empty %}<tr><td colspan="6" class="es-s-vuoto">Nessuna persona in questo reparto.</td></tr>{% endfor %}</tbody>
+      </table></div>
+      <div class="lp-fa">
+        {% if n_nascono %}
+        <span>Nascono <b>{{ n_nascono }}</b> session{{ n_nascono|pluralize:"e,i" }} «Esperienza pregressa» con <b>{{ n_competenze }}</b> competenz{{ n_competenze|pluralize:"a,e" }}; <b>{{ n_senza_livello }}</b> senza livello nel portale, da scrivere a mano. Il responsabile conferma o corregge, poi firma RDD. La persona non firma.</span>
+        <form method="post" data-hub-confirm="Traccio la linea di partenza per {{ gruppo.nome }}? Nascono {{ n_nascono }} sessioni formative da far confermare al responsabile.">{% csrf_token %}
+          <input type="hidden" name="reparto" value="{{ gruppo.id }}">
+          <button type="submit" class="rq-btn rq-btn-p">Traccia la linea per {{ gruppo.nome }}</button>
+        </form>
+        {% else %}<span>Niente da tracciare in questo reparto.</span>{% endif %}
+      </div>
+      {% else %}
+      <h2 class="es-s-h">Che cosa fa</h2>
+      <p class="es-s-vuoto" style="text-align:left">Per chi è già in azienda si traccia una linea: quello che sa oggi viene riconosciuto come esperienza pregressa, in una sessione formativa senza richiesta. Scegli un reparto: vedi prima che cosa nascerebbe, persona per persona. I livelli sono quelli presenti nel portale in quel momento; il responsabile li conferma o li corregge, RDD firma.</p>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

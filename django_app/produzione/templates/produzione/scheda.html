@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}{{ op.op }} · Controllo dimensionale{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261202a">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261212b">{% endblock %}
 
 {% block content %}
 <div class="prod">
@@ -28,6 +28,7 @@
     <div class="prod-dato{% if matrice.conta.con_fuori %} is-allerta{% endif %}"><span>Con quote fuori</span><b>{{ matrice.conta.con_fuori }}</b></div>
     {% endif %}
     <div class="prod-dato{% if anomalie.aperte %} is-allerta{% endif %}"><span>Anomalie aperte</span><b>{{ anomalie.aperte }}{% if anomalie.totale %} <small>su {{ anomalie.totale }}</small>{% endif %}</b></div>
+    <div class="prod-dato{% if quote_da_segnalare %} is-allerta{% endif %}"><span title="Quote fuori o da verificare che nessuna anomalia segnala">Quote fuori da segnalare</span>{% if quote_da_segnalare %}<a href="?sez=quote"><b>{{ quote_da_segnalare }}</b></a>{% else %}<b>0</b>{% endif %}</div>
     <div class="prod-dato"><span>Report CMM</span><b>{{ report_cmm_tot }}</b></div>
   </div>
 
@@ -84,6 +85,9 @@
       {% endif %}
     </section>
   </div>
+
+  {% elif sezione == "quote" %}
+  {% include "produzione/_quadro_quote.html" %}
 
   {% elif sezione == "report" %}
   <section class="prod-card" id="report-cmm">
@@ -200,4 +204,5 @@
   {% endif %}
 </div>
 <script src="{% static 'produzione/js/confronta.js' %}?v=20261126a" defer></script>
+<script src="{% static 'produzione/js/quota_pannello.js' %}?v=20261212b" defer></script>
 {% endblock %}

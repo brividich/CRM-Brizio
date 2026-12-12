@@ -19,6 +19,9 @@
 .sp-cart .es-s-tab td small { display:block; color:#64748b; }
 .sp-cart tr.sp-form > td { background:#fff8e6; }
 .sp-cart tr.sp-form > td:first-child { box-shadow:inset 3px 0 0 #d99a00; }
+.sp-cart tr.sp-att > td { background:#f1f8fd; }
+.sp-cart tr.sp-att > td:first-child { box-shadow:inset 3px 0 0 #3b8fc7; }
+body.theme-dark .sp-cart tr.sp-att > td { background:rgba(59,143,199,.14); }
 .sp-cart tr[hidden] { display:none; }
 .sp-cart .sp-nota { margin:0; padding:10px 16px; font-size:12.5px; color:#64748b; border-top:1px solid #f1f5f9; }
 .sp-cart .sp-leg { display:inline-block; width:10px; height:10px; border-radius:2px; background:#fff8e6; border:1px solid #d99a00; margin-right:5px; vertical-align:-1px; }
@@ -56,7 +59,7 @@ body.theme-dark .sp-cart .es-s-h .sp-altre { background:var(--surface); border-c
 
   <section class="es-s-card sp-cart" data-sp-cart>
     <h2 class="es-s-h">Mansionario <span>{{ c_mansioni|length }}</span></h2>
-    {% if c_mansioni %}
+    {% if c_mansioni or c_attivabili %}
     <div class="es-tab-wrap" data-fm-hide-controls="1" data-ana-row-click="0" data-mcards-off><table class="es-s-tab" data-table-id="scheda-prof-mansionario">
       <thead><tr><th>Mansione</th><th>Livello</th><th>Sessione formativa</th><th>Data chiusura</th><th>Stato mansione</th></tr></thead>
       <tbody>{% for m in c_mansioni %}<tr{% if m.in_formazione %} class="sp-form"{% endif %}{% if m.sospesa %} data-sp-altra hidden{% endif %}>
@@ -65,9 +68,13 @@ body.theme-dark .sp-cart .es-s-h .sp-altre { background:var(--surface); border-c
         <td>{% if m.sessione %}<a href="{{ m.sessione.url }}">{{ m.sessione.codice }}</a>{% else %}—{% endif %}</td>
         <td>{% if not m.sessione %}—{% elif m.sessione.chiusa_il %}{{ m.sessione.chiusa_il|date:"d/m/Y" }}{% else %}In corso{% endif %}</td>
         <td><span class="es-s-stato es-s-stato-{% if m.sospesa %}neutral{% else %}ok{% endif %}">{{ m.stato_mansione }}</span>{% if not m.sospesa and m.stato != "Attiva" %}<small>{{ m.stato }}</small>{% endif %}</td>
+      </tr>{% endfor %}{% for m in c_attivabili %}<tr class="sp-att" data-sp-altra hidden>
+        <td>{{ m.nome }}<small>Non assegnata: ha già le {{ m.competenze }} competenz{{ m.competenze|pluralize:"a,e" }} richieste</small></td>
+        <td>—</td><td>—</td><td>—</td>
+        <td><span class="es-s-stato es-s-stato-info">Attivabile</span>{% if puo_ram %}<small><a href="{% url 'anagrafica:richiesta_nuova' %}?tipo=aggiunta&amp;persona={{ legacy_id }}&amp;mansione={{ m.mansione_id }}">Chiedi l'assegnazione</a></small>{% endif %}</td>
       </tr>{% endfor %}</tbody>
     </table></div>
-    <p class="sp-nota"><span class="sp-leg"></span>Mansione con la sessione formativa ancora aperta.</p>
+    <p class="sp-nota"><span class="sp-leg"></span>Mansione con la sessione formativa ancora aperta.{% if c_attivabili %} «Attivabile»: la persona ha già tutte le competenze, per assegnarla serve una richiesta approvata.{% endif %}</p>
     {% else %}<p class="sp-nota">Nessuna mansione assegnata.</p>{% endif %}
   </section>
 
@@ -96,14 +103,14 @@ body.theme-dark .sp-cart .es-s-h .sp-altre { background:var(--surface); border-c
       <tbody>{% for x in c_sessioni %}<tr{% if x.aperta %} class="sp-form"{% endif %}>
         <td><a class="sp-c" href="{{ x.url }}">{{ x.codice }}</a></td>
         <td>{% if x.chiusa_il %}{{ x.chiusa_il|date:"d/m/Y" }}{% else %}In corso{% endif %}</td>
-        <td>{{ x.causale }}</td>
+        <td>{{ x.causale }}{% if not x.ram %}<small>Linea di partenza</small>{% endif %}</td>
         <td>{{ x.mansione|default:"—" }}</td>
         <td>{{ x.competenze|slice:":3"|join:"; " }}{% if x.competenze|length > 3 %}<small>e altre {{ x.competenze|length|add:"-3" }}</small>{% endif %}</td>
         <td>{{ x.modi|default:"—" }}</td>
         <td>{{ x.corsi|join:", "|default:"—" }}</td>
         <td>{{ x.valutatori|join:", "|default:"—" }}</td>
         <td><span class="es-s-stato es-s-stato-{% if x.aperta %}warning{% elif x.negativa %}danger{% else %}ok{% endif %}">{{ x.stato }}</span></td>
-        <td><a href="{{ x.ram_url }}">{{ x.ram }}</a></td>
+        <td>{% if x.ram %}<a href="{{ x.ram_url }}">{{ x.ram }}</a>{% else %}—{% endif %}</td>
       </tr>{% endfor %}</tbody>
     </table></div>
     {% endif %}
@@ -136,7 +143,7 @@ body.theme-dark .sp-cart .es-s-h .sp-altre { background:var(--surface); border-c
 <script nonce="{{ csp_nonce }}">
 (function () {
   // Righe non mostrate di default (mansioni sospese, competenze da acquisire, richieste respinte): un pulsante le scopre.
-  var nomi = { 'scheda-prof-mansionario': 'sospese', 'scheda-prof-competenze': 'da acquisire', 'scheda-prof-richieste': 'respinte' };
+  var nomi = { 'scheda-prof-mansionario': 'sospese e le attivabili', 'scheda-prof-competenze': 'da acquisire', 'scheda-prof-richieste': 'respinte' };
   document.querySelectorAll('[data-sp-cart]').forEach(function (s) {
     var altre = s.querySelectorAll('tr[data-sp-altra]'), t = s.querySelector('table'), h = s.querySelector('.es-s-h');
     if (!altre.length || !t) return;

@@ -62,8 +62,21 @@
     const v = new URLSearchParams(window.location.search).get('report_cmm') || '';
     return /^\d+$/.test(v) ? { id: v, usato: false } : null;
   })();
+  /* Quote scelte in Controllo dimensionale: ?quote=<idReport>:<indice>,… (o solo <indice>,… con ?report_cmm=).
+     I report indicati si leggono da soli e arrivano con quelle righe già spuntate. */
+  const QUOTE_DA_URL = (() => {
+    const q = new URLSearchParams(window.location.search);
+    const base = /^\d+$/.test(q.get('report_cmm') || '') ? q.get('report_cmm') : '';
+    const per = {};
+    (q.get('quote') || '').split(',').forEach(v => {
+      const m = /^(?:(\d+):)?(\d+)$/.exec(v.trim());
+      const rid = m ? (m[1] || base) : '';
+      if (rid) (per[rid] = per[rid] || new Set()).add(Number(m[2]));
+    });
+    return Object.keys(per).length ? { per, usato: false } : null;
+  })();
   const ApriReportDaUrl = ({ onApri }) => {
-    useEffect(() => { if (REPORT_DA_URL && !REPORT_DA_URL.usato) onApri(); }, []);
+    useEffect(() => { if ((REPORT_DA_URL && !REPORT_DA_URL.usato) || (QUOTE_DA_URL && !QUOTE_DA_URL.usato)) onApri(); }, []);
     return null;
   };
   const contaClona = (c) => (c ? c.blocchi.reduce((n, b) => n + b.anomalie.length, 0) : 0);
@@ -881,7 +894,9 @@
       if (!(j.righe || []).length) throw new Error('nessuna riga di misura trovata: è il report CMM esportato in PDF?');
       const id = uid();
       setReport(prev => [...prev.filter(x => x.file !== (j.file || nome)), { id, file: j.file || nome, intestazione: j.intestazione || {}, righe: j.righe, pagine: j.pagine, metodo: j.metodo }]);
-      setScelte(prev => ({ ...prev, ...Object.fromEntries(j.righe.map(x => [`${id}:${x.indice}`, !!x.fuori])) }));
+      // Righe già scelte in Controllo dimensionale: valgono quelle; altrimenti si propongono le fuori tolleranza.
+      const volute = QUOTE_DA_URL && j.report_cmm ? QUOTE_DA_URL.per[String(j.report_cmm)] : null;
+      setScelte(prev => ({ ...prev, ...Object.fromEntries(j.righe.map(x => [`${id}:${x.indice}`, volute ? volute.has(x.indice) : !!x.fuori])) }));
     };
     const leggi = async (lista) => {
       const files = Array.from(lista || []).filter(f => /\.pdf$/i.test(f.name || '') || f.type === 'application/pdf');
@@ -916,6 +931,24 @@
     };
     // Report già letto dalla share (link da Ordini di produzione).
     useEffect(() => {
+      if (QUOTE_DA_URL && !QUOTE_DA_URL.usato) {
+        QUOTE_DA_URL.usato = true;
+        if (REPORT_DA_URL) REPORT_DA_URL.usato = true;
+        setSoloFuori(false);
+        (async () => {
+          const errori = [];
+          for (const rid of Object.keys(QUOTE_DA_URL.per)) {
+            setStato('Lettura dei report dalla cartella dei report CMM…');
+            try {
+              const form = new FormData();
+              form.append('report_cmm', rid);
+              await leggiUno(form, `report ${rid}`);
+            } catch (e) { errori.push(e.message); }
+          }
+          setStato(errori.length ? `Report dalla cartella: ${errori.join(' · ')}` : '');
+        })();
+        return;
+      }
       if (!REPORT_DA_URL || REPORT_DA_URL.usato) return;
       REPORT_DA_URL.usato = true;
       setStato('Lettura del report dalla cartella dei report CMM…');
@@ -2352,12 +2385,13 @@
           .map(a => (nuoviSn.length && tok.length && a.tutti && !a.gestita ? { ...a, tutti: false, sel: [...tok] } : a));
         const nuove = scelte.map(({ seriale, misura }) => {
           const sn = perChiave.get(String(seriale || '').trim().toLowerCase());
-          const { car, nome, modo, nom, a, b, ril, dove } = misura;
+          const { car, nome, modo, nom, a, b, ril, dove, cmm } = misura;
           return {
             ...newAnomalia(),
             tutti: !sn || totale <= 1,
             sel: sn && totale > 1 ? [sn] : [],
-            dett: { ...emptyDett(), tipo: 'misura', misure: [{ ...emptyMisura(), car, nome, modo, nom, a, b, ril, dove }] },
+            // «cmm»: legame con la quota del report (solo per i report letti dalla cartella dei report CMM)
+            dett: { ...emptyDett(), tipo: 'misura', misure: [{ ...emptyMisura(), car, nome, modo, nom, a, b, ril, dove, ...(cmm ? { cmm } : {}) }] },
           };
         });
         return { ...prev, voci: [...prev.voci, ...nuoviSn], anomalie: [...tenute, ...nuove], attiva: -1, confermaScoperti: '' };

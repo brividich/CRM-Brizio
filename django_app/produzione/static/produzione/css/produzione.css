@@ -543,3 +543,38 @@ a.prod-dato:hover{background:var(--tbody-hover)}
 .prod-legenda .prod-vc-val{margin:0 4px 0 10px}
 .prod-vc-cpk{display:block;font-size:11px;color:var(--text-mid);margin-top:2px}
 .prod-vc td:first-child{white-space:nowrap}
+
+/* Colonna ID (tipo di caratteristica del report), spunte e segnalazioni nel protocollo; quote fuori dell'OP */
+.prot-tab th.prot-spunta,.prot-tab td.prot-spunta{width:30px;padding-right:0;text-align:center}
+.prot-spunta input{width:15px;height:15px;accent-color:var(--accent);cursor:pointer}
+.prot-tab td.prot-id{font-size:13px;color:var(--text-mid);white-space:nowrap;text-align:center;width:1%}
+.prot-tab th.prot-id{text-align:center}
+.prot-errore{display:block;color:var(--danger,#b42318);font-size:12px;white-space:normal;max-width:220px}
+.prot-id i.is-sigla{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--text-mid)}
+.prot-id i,.prot-det-id i{font-style:normal;display:inline-block;min-width:16px;color:var(--text);font-weight:700}
+.prot-tab td.prot-segn{white-space:nowrap}
+.prot-segn .prod-btn{margin-left:4px}
+.prot-corpo .prot-tabella{overflow-x:auto}
+.prot-corpo .prot-tab td,.prot-corpo .prot-tab thead th{padding-left:7px;padding-right:7px}
+.prot-tab span.prot-segn .prod-stato{font-size:10.5px;padding:1px 7px}
+.prot-segn .prod-stato{text-decoration:none}
+.prot-riga.is-scelta td{background:color-mix(in srgb,var(--accent) 9%,transparent)}
+.prot-riga.is-mia td{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+.prot-riga[data-quota-pannello]{cursor:pointer}
+.prot-det-id{margin:-6px 0 0;font-size:12.5px;color:var(--text-mid)}
+.prot-det-segn{margin:0;display:flex;flex-wrap:wrap;gap:5px}
+.prot-quadro .prot-tabella{overflow-x:auto}
+/* Pannello laterale della quota: a destra, a tutta altezza, con il velo dietro (come le azioni rapide) */
+.prot-velo{position:fixed;inset:0;z-index:1199;background:rgba(15,23,42,.35)}
+.prot-lato{position:fixed;z-index:1200;top:0;right:0;bottom:0;width:min(420px,100%);display:flex;flex-direction:column;background:var(--surface);border-left:1px solid var(--border);box-shadow:-12px 0 32px rgba(15,23,42,.22)}
+.prot-lato.is-largo{width:min(1240px,100%)}
+.prot-lato-testa{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;background:var(--thead-bg);border-bottom:1px solid var(--border)}
+.prot-lato-corpo{overflow-y:auto;padding:12px;display:grid;gap:12px;align-content:start}
+.prot-lato .prot-det-lato{position:static;border-left:0;padding:0}
+.prot-lato .prot{margin:0}
+.prot-lato-corpo>*{min-width:0}
+.prot-lato-pezzo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;padding:9px 11px;border:1px solid var(--border);border-radius:10px;background:var(--thead-bg);font-size:12.5px}
+.prot-lato-pezzo small{display:block;font-size:10.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--text-mid)}
+
+.prot-id-i{font-style:normal;display:inline-block;min-width:16px;font-weight:700;color:var(--text)}
+.prot-id-i.is-sigla{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--text-mid)}

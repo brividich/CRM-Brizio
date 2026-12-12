@@ -101,6 +101,13 @@ def normalizza(raw) -> dict:
                 "ril": _txt(m.get("ril"), 20),
                 "dove": _txt(m.get("dove"), 120),
             }
+            # Legame con la quota del report CMM (Controllo dimensionale): id del report e id della quota.
+            legame = m.get("cmm") if isinstance(m.get("cmm"), dict) else {}
+            try:
+                if legame.get("q"):
+                    riga["cmm"] = {"r": int(legame["r"]) if legame.get("r") else None, "q": _txt(legame.get("q"), 260)}
+            except (TypeError, ValueError):
+                pass
             if any(riga[k] for k in ("nom", "a", "b", "ril", "dove", "nome")):
                 misure.append(riga)
         if misure:

@@ -34,7 +34,8 @@ def scheda(request, legacy_id: int):
         "elenco": a.gestione or bool(a.team),
         "c_mansioni": sp.cartella_mansionario(legacy_id, mansioni), "c_competenze": sp.cartella_competenze(legacy_id, mansioni),
         "c_sessioni": sp.cartella_sessioni(legacy_id), "c_richieste": sp.cartella_richieste(legacy_id, a),
-        "n_fuori_sessione": sum(1 for x in tutte if "voce_id" not in x)})
+        "n_fuori_sessione": sum(1 for x in tutte if "voce_id" not in x),
+        "c_attivabili": sp.mansioni_attivabili(legacy_id, mansioni), "puo_ram": "aggiunta" in rq.tipi_ammessi(a, legacy_id)})
 
 
 def filtra(righe: list[dict], request) -> list[dict]:

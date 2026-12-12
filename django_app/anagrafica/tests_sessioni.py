@@ -577,3 +577,76 @@ class CorsoNonACatalogoTests(_Scenario):
             self.assertEqual(r.status_code, 302)
             riga.corso.refresh_from_db()
             self.assertFalse(riga.corso.da_verificare)
+
+
+class LineaDiPartenzaTests(_Scenario):
+    """Chi è già in azienda: quello che sa oggi diventa esperienza pregressa, senza richiesta."""
+
+    def _linea(self):
+        (s,) = svc.traccia_linea(self.hr, [self.rossi])
+        return s
+
+    def test_traccia_solo_qualita_o_hr_e_una_volta_sola(self):
+        with self.assertRaisesMessage(svc.SessioneNonValida, "Qualità o HR"):
+            svc.traccia_linea(self.capo, [self.rossi])
+        (voce,) = svc.anteprima_linea([self.rossi])
+        self.assertTrue(voce["nasce"])
+        self.assertEqual(voce["con_livello"] + voce["senza_livello"], voce["competenze"])
+        s = self._linea()
+        self.assertEqual((s.richiesta.tipo, s.richiesta.stato), (R.TIPO_LINEA, R.STATO_APPROVATA))
+        self.assertRegex(s.richiesta.codice, r"^LP-\d{4}-0001$")
+        self.assertEqual(s.righe.count(), voce["competenze"])
+        self.assertFalse(s.righe.exclude(stato=Riga.STATO_DA_ASSEGNARE).exists())
+        self.assertEqual(svc.traccia_linea(self.hr, [self.rossi]), [])
+        self.assertTrue(svc.anteprima_linea([self.rossi])[0]["gia"])
+
+    def test_non_entra_fra_le_richieste_ma_la_sessione_si_vede(self):
+        s = self._linea()
+        self.assertNotIn(s.richiesta.pk, rq.visibili(self.hr).values_list("pk", flat=True))
+        self.assertFalse([x for x in rq.da_fare(self.hr)["in_attesa"] if x["richiesta"].pk == s.richiesta.pk])
+        self.assertIn(s.pk, svc.visibili(self.capo).values_list("pk", flat=True))
+
+    def test_il_responsabile_conferma_rdd_firma_la_persona_no(self):
+        s = self._linea()
+        con_livello = [r for r in s.righe.all() if r.livello_oggi]
+        self.assertEqual(len(svc.da_confermare_linea(self.capo, s)), len(con_livello))
+        self.assertEqual(svc.da_confermare_linea(self.estraneo, s), [])
+        fatte, errori = svc.conferma_linea(self.capo, s)
+        self.assertEqual((fatte, errori), (len(con_livello), []))
+        for r in s.righe.filter(stato=Riga.STATO_DA_ASSEGNARE):
+            # Livello sotto il minimo della mansione: alla linea si riconosce quello che c'è.
+            r = svc.valuta(self.capo, r, modalita="P", livello="I", descrizione="Osservato al lavoro",
+                           data_verifica=timezone.localdate())
+            self.assertEqual(r.stato, Riga.STATO_POSITIVA)
+        s.refresh_from_db()
+        self.assertEqual(svc.tocca_a(s), "RDD: firmare")
+        s = svc.firma_approvatore(self.rdd, s)
+        self.assertEqual(svc.da_firmare(s), [])
+        self.assertEqual(svc.tocca_a(s), "Qualità o HR: chiudere")
+        self.assertNotIn("Firma della persona", [p["nome"] for p in svc.passi(s)])
+        s = svc.chiudi(self.hr, s)
+        self.assertEqual(s.stato, S.STATO_POSITIVA)
+        s.richiesta.refresh_from_db()
+        self.assertEqual(s.richiesta.stato, R.STATO_EVASA)
+
+    def test_pagine(self):
+        self.client.force_login(self.capo.user)
+        with mock.patch("anagrafica.services.richieste.attore", return_value=self.capo):
+            self.assertEqual(self.client.get(reverse("anagrafica:sessioni_linea")).status_code, 404)
+        self.client.force_login(self.hr.user)
+        with mock.patch("anagrafica.services.richieste.attore", return_value=self.hr):
+            r = self.client.get(reverse("anagrafica:sessioni_linea"))
+            self.assertEqual(r.status_code, 200)
+            self.assertNotContains(r, "{#")
+            reparto = next(g for g in r.context["reparti"] if self.rossi in g["persone"])
+            r = self.client.get(reverse("anagrafica:sessioni_linea"), {"reparto": reparto["id"]})
+            self.assertContains(r, "Traccia la linea per")
+            r = self.client.post(reverse("anagrafica:sessioni_linea"), {"reparto": reparto["id"]})
+            self.assertEqual(r.status_code, 302)
+            s = S.objects.get(richiesta__tipo=R.TIPO_LINEA, richiesta__legacy_anagrafica_id=self.rossi)
+            r = self.client.get(reverse("anagrafica:sessione", args=[s.pk]))
+            self.assertContains(r, "Conferma i livelli di oggi")
+            self.assertContains(r, "senza richiesta")
+            r = self.client.post(reverse("anagrafica:sessione_conferma_linea", args=[s.pk]))
+            self.assertEqual(r.status_code, 302)
+            self.assertTrue(s.righe.filter(stato=Riga.STATO_POSITIVA, modalita="P").exists())

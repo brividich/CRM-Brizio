@@ -220,7 +220,10 @@ GUIDA = {
                                          "giallo sono in formazione o in approvazione. Non si vedono subito le mansioni "
                                          "sospese, le competenze da acquisire e le richieste respinte: le scopre il "
                                          "pulsante «Mostra anche le…» nella testata. Ordinamento e filtro dalle "
-                                         "intestazioni di colonna. I corsi frequentati senza una sessione formativa "
+                                         "intestazioni di colonna. Lo stesso pulsante del Mansionario scopre le "
+                                         "mansioni «Attivabili»: non assegnate, ma la persona ha già tutte le "
+                                         "competenze richieste; per assegnarle serve una richiesta approvata. "
+                                         "I corsi frequentati senza una sessione formativa "
                                          "stanno nel collegamento «Corsi e completamenti senza sessione formativa»."),
                     ("Scheda laterale", "si naviga come una seconda pagina: dalla mansione alle sue competenze, dalla "
                                         "competenza alle sessioni formative e allo «Storico dei livelli». In alto il "
@@ -234,6 +237,29 @@ GUIDA = {
                                     "livello cambia solo attraverso la sessione formativa."),
                     ("Esportare", "«Esporta PDF» ed «Esporta Excel»: nell'elenco le persone che vedi con i filtri "
                                   "scelti, nella scheda le sessioni formative della persona."),
+                ]),
+            ],
+        },
+        {
+            "id": "linea-di-partenza",
+            "titolo": "Linea di partenza (esperienza pregressa)",
+            "blocchi": [
+                ("p", "Per chi è già in azienda si traccia una linea: quello che sa oggi viene riconosciuto come "
+                      "esperienza pregressa, in una sessione formativa senza richiesta. Organizzazione → Richieste → "
+                      "«Sessioni formative» → «Linea di partenza» (Qualità e HR)."),
+                ("def", [
+                    ("Tracciare", "scegli un reparto: la tabella mostra, persona per persona, quante competenze "
+                                  "entrano, quante hanno già un livello nel portale e quante sono da scrivere. Niente "
+                                  "viene scritto finché non premi «Traccia la linea per…». Chi ha già la linea non "
+                                  "ne riceve un'altra; chi non ha mansioni con competenze resta fuori."),
+                    ("Confermare", "il responsabile apre la sessione: «Conferma i livelli di oggi» registra come "
+                                   "pregressa tutte le righe che hanno un livello nella colonna «Livello oggi». Dove "
+                                   "il livello manca o è sbagliato usa «Valuta» sulla riga. Qui un livello sotto "
+                                   "quello richiesto dalla mansione è accettato: si riconosce quello che c'è."),
+                    ("Firme", "firma RDD, poi Qualità o HR chiudono. La persona non firma: è un riconoscimento, "
+                              "non una formazione."),
+                    ("Dove si vede", "nella scheda professionale la sessione ha causale «Esperienza pregressa» e "
+                                     "la colonna «Richiesta» vuota; non compare nell'elenco delle richieste."),
                 ]),
             ],
         },
