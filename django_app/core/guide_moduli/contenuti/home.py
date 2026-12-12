@@ -69,7 +69,9 @@ GUIDA = {
                     "Sotto i risultati di Ctrl+K una riga dice in quante fonti hai cercato e che si vedono al massimo 5 risultati per gruppo "
                     "(per tutti apri il modulo). Le fonti più lente arrivano dopo: «3 fonti in arrivo…» con il cerchio che gira, e i loro "
                     "gruppi si aggiungono da soli, senza rifare la ricerca. Se una fonte non risponde nemmeno così, la riga dice "
-                    "«1 fonte non ha risposto». «Dettagli» mostra quali fonti, i tempi e le più lente.",
+                    "«1 fonte non ha risposto». «Dettagli» mostra quali fonti, i tempi e le più lente. Con una frase di più di 6 "
+                    "parole, nei dati (persone, asset, corsi, attrezzature…) si cercano le 6 parole più lunghe: la riga dice "
+                    "«frase lunga: cercate 6 parole su N» e «Dettagli» elenca quali. Guide e documenti usano tutta la frase.",
                 ]),
                 ("p", "Dal telefono:"),
                 ("ul", [

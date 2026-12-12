@@ -2038,6 +2038,12 @@ def _gs_riepilogo_tempi(tempi: list, totale_ms: int, q: str, *, seguito: bool = 
         "seguito": seguito,
         "dalla_memoria": False,
     }
+    # Frase lunga: nei dati si cercano solo le parole più lunghe (``ricerca_contenuti.MAX_PAROLE``), e si dice quali.
+    from .ricerca_contenuti import parole_lasciate
+
+    lasciate = parole_lasciate(q)
+    if lasciate:
+        riepilogo["parole"] = lasciate
     soglia = int(getattr(settings, "GLOBAL_SEARCH_SLOW_LOG_MS", 1500) or 0)
     if soglia and (totale_ms >= soglia or in_ritardo):
         logging.getLogger(__name__).warning(
