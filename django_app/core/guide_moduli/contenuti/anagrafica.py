@@ -306,6 +306,11 @@ GUIDA = {
                                             "«Corsi doppi». I corsi nascono nel piano «Corsi da verificare»."),
                     ("Cambio di modalità", "una volta scelta, la modalità cambia solo verso «Corso», con la conferma: "
                                            "il cambio resta nella storia."),
+                    ("Lezioni", "«+ Lezione» nella sezione «Lezioni»: una riga per data con ore, argomento, docente "
+                                "o tutor, competenza (o «Tutta la sessione») e, nelle sessioni di gruppo, chi era "
+                                "presente. La data non può essere futura. Le registrano il responsabile, la Qualità "
+                                "o HR finché la sessione non è firmata; «Togli» resta scritto nella storia. Le "
+                                "lezioni entrano nel PDF della sessione."),
                     ("Firme", "quando ogni riga è valutata firma chi ha il ruolo che ha approvato: RDD per le "
                               "mansioni, MSO per le competenze. Con righe in apprendimento conferma di aver visto i "
                               "registri MOD.040. Poi firma la persona dal portale («Firmo: ho ricevuto questa "

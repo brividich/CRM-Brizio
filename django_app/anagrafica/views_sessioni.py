@@ -170,6 +170,8 @@ def dettaglio(request, pk: int):
         "puo_iscrivere": s.aperta and _helpers._can_edit_formazione(request),
         "avviso_senza_competenze": svc.avviso_apertura(s.richiesta) if not tutte else "",
         "linea": svc.e_linea(s), "n_da_confermare": len(svc.da_confermare_linea(a, s)),
+        "lezioni": [{**x, "presenti": [nomi.get(i) or f"#{i}" for i in x["presenti"]]} for x in svc.lezioni(s)],
+        "ore_lezioni": svc.ore_lezioni(s), "motivo_non_lezione": svc.motivo_non_lezione(a, s),
     })
 
 
@@ -265,6 +267,39 @@ def conferma_corso(request, corso_pk: int):
         log_action(request, "sessione_formativa_corso_verificato", MODULE, {"corso": corso.codice})
         messages.success(request, f"Corso {corso.codice} verificato.")
     return redirect(reverse("anagrafica:sessioni") + "#corsi-da-verificare")
+
+
+@login_required
+@require_POST
+def lezione_aggiungi(request, pk: int):
+    a, s = _sessione_visibile(request, pk)
+    p = request.POST
+
+    def fai():
+        svc.aggiungi_lezione(a, s, data=p.get("data"), ore=p.get("ore"), argomento=p.get("argomento") or "",
+                             docente=p.get("docente") or "", riga_id=_int(p.get("riga")), presenti=p.getlist("presenti"))
+        return s
+
+    risposta = _esegui(request, s, fai, "Lezione registrata.", log="sessione_formativa_lezione")
+    risposta["Location"] += "#lezioni"
+    return risposta
+
+
+@login_required
+@require_POST
+def lezione_togli(request, lezione_pk: int):
+    from .models_sessioni import SessioneLezione
+
+    lezione = get_object_or_404(SessioneLezione.objects.select_related("sessione"), pk=lezione_pk)
+    a, s = _sessione_visibile(request, lezione.sessione_id)
+
+    def fai():
+        svc.togli_lezione(a, lezione)
+        return s
+
+    risposta = _esegui(request, s, fai, "Lezione tolta: resta scritto nella storia.", log="sessione_formativa_lezione_tolta")
+    risposta["Location"] += "#lezioni"
+    return risposta
 
 
 def _avvisi_valutazione(a, s, mancanti_prima: int) -> None:
