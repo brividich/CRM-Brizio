@@ -85,6 +85,41 @@ class HrtoolsConfrontoTests(TestCase):
         self.assertEqual((p["edizioni"], p["iscrizioni"], p["date"], p["da_sistemare"]), (1, 1, 1, 3))
         self.assertEqual(TrainingSession.objects.count(), n_sess)
 
+    def _edizione(self, codice, inizio, fine, *, stato="COMPLETATA", iscrizione="COMPLETATO", completato=None):
+        s = TrainingSession.objects.create(corso=self.corso, codice_sessione=codice, data_inizio=inizio,
+                                           data_fine=fine, stato=stato)
+        e = TrainingEnrollment.objects.create(sessione=s, legacy_anagrafica_id=LID, stato=iscrizione)
+        if completato:
+            TrainingEmployeeRecord.objects.create(corso=self.corso, legacy_anagrafica_id=LID, sessione=s,
+                                                  enrollment=e, data_completamento=completato, idoneo=True)
+        return s
+
+    def test_correzioni_di_integrita_dati_non_sono_differenze(self):
+        # Edizione doppia annullata da «Corsi doppi», con l'iscrizione ritirata, accanto a quella di marzo.
+        self._edizione("888-20260302", date(2026, 3, 2), date(2026, 3, 2), stato="ANNULLATA", iscrizione="RITIRATO")
+        # Due edizioni lo stesso giorno nel corso accorpato: quella di HR TOOLS ha il codice 888.
+        self._edizione("888-20260907", date(2026, 9, 7), date(2026, 9, 7), completato=date(2026, 9, 7))
+        self._edizione("777-20260907", date(2026, 9, 7), date(2026, 9, 7))
+        # Edizione lunga: il completamento è all'ultima presenza, non alla fine del corso.
+        self._edizione("888-20260202", date(2026, 2, 2), date(2026, 2, 27), completato=date(2026, 2, 20))
+        # Stessa edizione ma data fuori dal corso: resta da guardare.
+        self._edizione("888-20260406", date(2026, 4, 6), date(2026, 4, 10), completato=date(2026, 4, 20))
+        self.righe = [
+            _riga(1, date(2026, 3, 2), date(2026, 3, 2)),
+            _riga(7, date(2026, 9, 7), date(2026, 9, 7)),
+            _riga(8, date(2026, 2, 2), date(2026, 2, 27)),
+            _riga(9, date(2026, 4, 6), date(2026, 4, 10)),
+        ]
+        conf = self._analizza()
+        self.assertEqual(conf.conteggi["esiti"], {"ok": 3, "completamento con altra data": 1})
+        self.assertEqual(list(conf.righe.values_list("id_export", "gruppo")), [("9", R.DA_SISTEMARE)])
+
+    def test_due_iscrizioni_valide_restano_da_sistemare(self):
+        self._edizione("S-03-BIS", date(2026, 3, 2), date(2026, 3, 2))  # nessuna delle due col codice di HR TOOLS
+        self.righe = [_riga(1, date(2026, 3, 2), date(2026, 3, 2))]
+        conf = self._analizza()
+        self.assertEqual(conf.conteggi["esiti"], {"iscrizione doppia": 1})
+
     def test_applica_con_foto_e_ripristina(self):
         conf = self._analizza()
         with patch.object(fimp, "_build_lookup_indexes", side_effect=_indici):

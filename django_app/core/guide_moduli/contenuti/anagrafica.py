@@ -455,6 +455,12 @@ GUIDA = {
                       "completamento già nel corso gemello…). «Completamento già nel corso gemello»: la persona ha già "
                       "il corso, nello stesso anno, sull'altro corso della coppia di «Corsi doppi»; non si crea un "
                       "secondo completamento, si decide la coppia in «Corsi doppi»."),
+                ("p", "Non contano come differenze le correzioni fatte in «Integrità dati»: l'edizione doppia "
+                      "annullata da «Corsi doppi» con la sua iscrizione ritirata (non è una «iscrizione doppia»); due "
+                      "edizioni lo stesso giorno nel corso accorpato (vale quella col codice corso di HR TOOLS); il "
+                      "completamento della stessa edizione portato alla data reale, tra inizio e fine corso (non è un "
+                      "«completamento con altra data»). Dopo aver lavorato in «Corsi doppi» o «Date da correggere» "
+                      "ricarica il file: il confronto fotografa il portale al momento del caricamento."),
                 ("p", "«Prova a secco» dice quante edizioni, iscrizioni e completamenti verranno creati e quante date "
                       "allineate. «Applica (foto prima)» salva prima la foto (date di prima ed elenco di ciò che crea), "
                       "poi corregge solo i due gruppi automatici; niente si cancella. «Ripristina com'era» "

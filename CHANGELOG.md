@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Confronto HR TOOLS: le correzioni di «Integrità dati» non sono più «da sistemare a mano»
+- Il 12/12, dopo «Corsi doppi» e «Date da correggere», il confronto è passato da 305 a 849 righe «da sistemare»: 589 erano falsi allarmi. «Iscrizione doppia» contava anche l'edizione doppia annullata dall'accorpamento, con la sua iscrizione ritirata; «completamento con altra data» segnalava i completamenti portati all'ultima presenza, perché HR TOOLS ha solo la fine del corso.
+- Ora: le edizioni annullate e le iscrizioni ritirate si guardano solo se la persona non è iscritta in un'edizione valida; tra due edizioni dello stesso giorno nel corso accorpato vale quella col codice corso di HR TOOLS; il completamento della stessa edizione con la data tra inizio e fine corso è a posto. Le righe che prima erano a posto restano a posto: la regola toglie segnalazioni, non ne aggiunge.
+- File: `django_app/anagrafica/services/hrtools_confronto.py`, `django_app/anagrafica/tests_hrtools_confronto.py`, `django_app/core/guide_moduli/contenuti/anagrafica.py`, `docs/moduli/anagrafica.md`.
+
 ### Sicurezza: Django 5.2.20
 - Django passa da 5.2.17 a 5.2.20: chiude le 9 vulnerabilità note segnalate da pip-audit nel release guard. Aggiornamento di correzione, senza cambi di funzioni né migrazioni.
 - Al deploy `deploy-release.ps1` lo installa da solo da `requirements.txt` (pip install).
