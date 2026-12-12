@@ -23,27 +23,29 @@ def scheda(request, legacy_id: int):
     if legacy_id not in sp.visibili(a):
         raise Http404
     riga = _riga_persona(legacy_id)
-    tutte = sp.sessioni_formative(legacy_id)
+    dati = sp.Dati(legacy_id)
+    tutte = sp.sessioni_formative(legacy_id, dati)
     mansioni = sp.mansioni_persona(legacy_id)
     competenze = [c for m in mansioni for c in m["competenze"]]
-    c_mansioni = sp.cartella_mansionario(legacy_id, mansioni)
-    c_competenze = sp.cartella_competenze(legacy_id, mansioni)
-    c_sessioni = sp.cartella_sessioni(legacy_id)
-    c_richieste = sp.cartella_richieste(legacy_id, a)
-    c_qualifiche = sp.cartella_qualifiche(legacy_id)
-    c_revocate = sp.mansioni_revocate(legacy_id, mansioni, a)
+    c_mansioni = sp.cartella_mansionario(legacy_id, mansioni, dati)
+    c_competenze = sp.cartella_competenze(legacy_id, mansioni, dati)
+    c_sessioni = sp.cartella_sessioni(legacy_id, dati)
+    c_richieste = sp.cartella_richieste(legacy_id, a, dati)
+    c_qualifiche = sp.cartella_qualifiche(legacy_id, mansioni)
+    c_revocate = sp.mansioni_revocate(legacy_id, mansioni, a, dati)
     revocate = {m["mansione_id"] for m in c_revocate}
+    tipi = rq.tipi_ammessi(a, legacy_id)
     return render(request, "anagrafica/pages/scheda_professionale.html", {
         "nome": riga["nome"], "legacy_id": legacy_id, "p": next(iter(sp.elenco([legacy_id])), None), "mansioni": mansioni,
         "n_competenze": len(competenze), "n_sotto": sum(1 for c in competenze if c["sotto"] or c["manca"]),
         "n_sessioni": len(tutte), "n_in_corso": sum(1 for x in tutte if x["stato"] in ("in_corso", "ritardo")),
-        "n_ritardo": sum(1 for x in tutte if x["stato"] == "ritardo"), "puo_chiedere": bool(rq.tipi_ammessi(a, legacy_id)),
+        "n_ritardo": sum(1 for x in tutte if x["stato"] == "ritardo"), "puo_chiedere": bool(tipi),
         "elenco": a.gestione or bool(a.team),
         "c_mansioni": c_mansioni, "c_competenze": c_competenze, "c_sessioni": c_sessioni, "c_richieste": c_richieste,
-        "c_qualifiche": c_qualifiche, "n_qualifiche_scadute": sum(1 for q in c_qualifiche if q["scaduta"]),
+        "c_qualifiche": c_qualifiche, "n_qualifiche_scadute": sum(1 for q in c_qualifiche if q["scaduta"] or q["mancante"]),
         "n_fuori_sessione": sum(1 for x in tutte if "voce_id" not in x),
         "c_revocate": c_revocate,
-        "c_attivabili": [m for m in sp.mansioni_attivabili(legacy_id, mansioni) if m["mansione_id"] not in revocate], "puo_ram": "aggiunta" in rq.tipi_ammessi(a, legacy_id)})
+        "c_attivabili": [m for m in sp.mansioni_attivabili(legacy_id, mansioni) if m["mansione_id"] not in revocate], "puo_ram": "aggiunta" in tipi})
 
 
 def filtra(righe: list[dict], request) -> list[dict]:

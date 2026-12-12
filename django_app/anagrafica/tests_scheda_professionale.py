@@ -110,6 +110,41 @@ class SchedaTests(_Base):
         rq.decidi(self.rdd, self._ram(mansione_id=self.fresa.pk), approva=True)
         self.assertEqual(sp.mansioni_revocate(self.rossi, sp.mansioni_persona(self.rossi)), [])
 
+    def test_qualifica_richiesta_dalla_competenza(self):
+        from .models import DipendenteQualifica, TipoQualifica
+
+        tipo = TipoQualifica.objects.create(nome="Qualifica richiesta di prova", durata_mesi=12)
+        self.v_misure.qualifica = tipo
+        self.v_misure.save(update_fields=["qualifica"])
+        with self.come(self.capo):
+            r = self.client.get(reverse("anagrafica:scheda_professionale", args=[self.rossi]))
+        (q,) = [x for x in r.context["c_qualifiche"] if x["nome"] == tipo.nome]
+        self.assertEqual((q["stato"], q["mancante"], q["serve_per"]), ("Mancante", True, ["Misure"]))
+        misure = next(x for x in r.context["c_competenze"] if x["voce_id"] == self.v_misure.pk)
+        self.assertIn("qualifica", misure["manca"])
+        self.assertContains(r, "Manca il requisito")
+        DipendenteQualifica.objects.create(legacy_anagrafica_id=self.rossi, tipo=tipo,
+                                           data_scadenza=timezone.localdate() + timedelta(days=200))
+        (q,) = [x for x in sp.cartella_qualifiche(self.rossi, sp.mansioni_persona(self.rossi)) if x["nome"] == tipo.nome]
+        self.assertEqual((q["stato"], q["serve_per"]), ("Attiva", ["Misure"]))
+
+    def test_la_scheda_non_supera_il_tetto_di_letture(self):
+        """Guardia di velocità: le letture della scheda non crescono con sessioni e richieste."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        with self.come(self.hr):
+            url = reverse("anagrafica:scheda_professionale", args=[self.rossi])
+            self.client.get(url)
+            with CaptureQueriesContext(connection) as prima:
+                self.client.get(url)
+            svc.aggiungi_lezione(self.hr, self.sessione, data=timezone.localdate(), ore="2", argomento="Prova")
+            self._ram(tipo="competenza", mansione_id=None, competenza_id=self.disegno.pk, livello="U", motivazione="Polivalenza")
+            with CaptureQueriesContext(connection) as dopo:
+                self.client.get(url)
+        self.assertLessEqual(len(dopo), len(prima) + 3, "una richiesta in più non deve moltiplicare le letture")
+        self.assertLess(len(prima), 70)
+
     def test_qualifiche_con_stato_e_scadute_prima(self):
         from .models import DipendenteQualifica, TipoQualifica
 

@@ -132,7 +132,11 @@ def _edizione_completata(riga) -> bool:
 
 @login_required
 def dettaglio(request, pk: int):
+    from django.db.models import prefetch_related_objects
+
     a, s = _sessione_visibile(request, pk)
+    # Sola lettura: righe e partecipanti si leggono una volta, poi ogni controllo usa quelle.
+    prefetch_related_objects([s], "righe", "partecipanti")
     persona = svc.righe([s])[0]
     nomi = persona["nomi"]
     from .views import _helpers
@@ -152,6 +156,7 @@ def dettaglio(request, pk: int):
                       "iscrizione": proposta,
                       "pronta": bool(riga.edizione_id and not riga.fatta and riga.pk not in requisiti
                                      and _edizione_completata(riga))})
+    lezioni = svc.lezioni(s)
     return render(request, "anagrafica/pages/sessione_dettaglio.html", {
         "s": s, "r": s.richiesta, "persona": persona["persona"], "tocca_a": persona["tocca_a"],
         "passi": svc.passi(s), "righe": righe, "in_attesa": persona["in_attesa"], "in_ritardo": persona["in_ritardo"],
@@ -170,8 +175,8 @@ def dettaglio(request, pk: int):
         "puo_iscrivere": s.aperta and _helpers._can_edit_formazione(request),
         "avviso_senza_competenze": svc.avviso_apertura(s.richiesta) if not tutte else "",
         "linea": svc.e_linea(s), "n_da_confermare": len(svc.da_confermare_linea(a, s)),
-        "lezioni": [{**x, "presenti": [nomi.get(i) or f"#{i}" for i in x["presenti"]]} for x in svc.lezioni(s)],
-        "ore_lezioni": svc.ore_lezioni(s), "motivo_non_lezione": svc.motivo_non_lezione(a, s),
+        "lezioni": [{**x, "presenti": [nomi.get(i) or f"#{i}" for i in x["presenti"]]} for x in lezioni],
+        "ore_lezioni": svc.ore_lezioni(s, lezioni), "motivo_non_lezione": svc.motivo_non_lezione(a, s),
     })
 
 

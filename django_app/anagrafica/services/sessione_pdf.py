@@ -85,14 +85,14 @@ def build_pdf(sessione, persona: str) -> bytes:
     story.append(P("Livelli: I in formazione, L intermedio, U autonomo, O formatore/esperto.", styles["body"]))
     story.append(Spacer(1, 4 * mm))
 
-    lezioni = list(sessione.lezioni.select_related("riga").prefetch_related("presenti"))
+    lezioni = sessioni.lezioni(sessione)
     if lezioni:
         story += section_heading("Lezioni", theme, styles)
         righe_l = [[Paragraph(h, styles["table_header"]) for h in ["Data", "Ore", "Argomento", "Competenza", "Docente o tutor", "Presenti"]]]
-        righe_l += [[Paragraph(f"{x.data:%d/%m/%Y}", styles["cell"]), Paragraph(str(x.ore), styles["cell"]),
-                     Paragraph(x.argomento, styles["cell"]),
-                     Paragraph(x.riga.competenza_nome if x.riga_id else "Tutta la sessione", styles["cell"]),
-                     Paragraph(x.docente_nome or "-", styles["cell"]), Paragraph(str(x.presenti.count()), styles["cell"])]
+        righe_l += [[Paragraph(f"{x['data']:%d/%m/%Y}", styles["cell"]), Paragraph(str(x["ore"]), styles["cell"]),
+                     Paragraph(x["argomento"] + (f" (corso, edizione {x['fonte']})" if x["fonte"] else ""), styles["cell"]),
+                     Paragraph(x["competenza"] or "Tutta la sessione", styles["cell"]),
+                     Paragraph(x["docente"] or "-", styles["cell"]), Paragraph(str(len(x["presenti"])), styles["cell"])]
                     for x in lezioni]
         story.append(data_table(righe_l, theme, col_widths=[56, 34, None, 120, 100, 46], repeat_rows=1))
         story.append(Spacer(1, 3 * mm))

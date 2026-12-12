@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Scheda professionale e sessioni formative: velocità, robustezza, collegamenti con Formazione e Qualifiche
+
+- Velocità: i permessi delle pagine di Anagrafica (HR, formazione, visite, documenti riservati) si calcolano una volta per richiesta HTTP (`views/_helpers.py`, `_una_volta_per_richiesta`): circa 30 letture in meno per pagina in test. Scheda professionale da 89 a 53 letture (`scheda_professionale.Dati`), sessione formativa da 81 a 41 (righe e partecipanti letti una volta). Test di guardia sul numero di letture.
+- Scheda laterale: sessione scaduta = pagina ricaricata (non il login nel pannello), un clic nuovo annulla il caricamento precedente, errore di rete con «Riprova».
+- Collegamenti: nelle Competenze «Manca il requisito: corso/qualifica …» con link al corso; nelle Qualifiche «Serve per» e stato «Mancante» per le qualifiche richieste dalle mansioni; nelle Lezioni della sessione entrano, in sola lettura, le lezioni e le presenze dell'edizione del corso collegato. Una lezione identica non si registra due volte.
+- Nessuna migrazione. File: `anagrafica/services/scheda_professionale.py`, `services/sessioni.py`, `services/sessione_pdf.py`, `services/storico_persona_pdf.py`, `views/_helpers.py`, `views_scheda_professionale.py`, `views_sessioni.py`, `components/_scheda_prof_laterale.html`, `pages/scheda_professionale.html`, `pages/sessione_dettaglio.html`, test, guida e `docs/moduli/anagrafica.md`.
+
 ### Scheda professionale: mansioni «Revocate»
 
 - Nel Mansionario della scheda le mansioni tolte con una richiesta di rimozione approvata restano visibili come «Revocata» (richiesta, data, chi ha approvato), insieme a sospese e attivabili; una mansione riassegnata non è più revocata. Anche nel MOD.053 PDF («Mansioni revocate»).
