@@ -4,6 +4,7 @@ Le quote si identificano con ``id_quota`` (nome + nominale) e, nel confronto, si
 diversi con le unioni fatte in Analisi quote (``AliasQuotaCMM``)."""
 from __future__ import annotations
 
+import re
 from datetime import date
 
 from django.db.models import Q
@@ -98,7 +99,7 @@ def righe_report(report: ReportCMM, stato=False) -> dict:
         if m.fuori:
             ecc = m.misurato - usl if m.misurato > usl else m.misurato - lsl
         righe.append({
-            "m": m, "id": qid, "u": u, "u_pct": round(abs(u) * 100) if u is not None else None,
+            "m": m, "id": qid, "idt": etichetta_id(m.tipo), "segn": [], "u": u, "u_pct": round(abs(u) * 100) if u is not None else None,
             "pos": _posizione(u), "limite": limite,
             "stato": "fuori" if m.fuori else ("verifica" if m.da_verificare else ("limite" if limite else "ok")),
             "dev": m.misurato - m.nominale, "ecc": ecc, "lsl": lsl, "usl": usl,
@@ -146,7 +147,7 @@ def pannello(righe: list[dict], report: ReportCMM) -> list[dict]:
     for r in righe:
         m = r["m"]
         out.append({
-            "i": m.indice, "nome": m.nome, "tipo": m.tipo, "stato": r["stato"], "nom": m.nominale, "sup": m.tol_sup,
+            "i": m.indice, "nome": m.nome, "tipo": m.tipo, "idt": r["idt"], "segn": r["segn"], "stato": r["stato"], "nom": m.nominale, "sup": m.tol_sup,
             "inf": m.tol_inf, "x": m.misurato, "dev": r["dev"], "ecc": r["ecc"], "u": r["u_pct"], "prima": r["prima"],
             "cpk": r["cpk"], "cp": r["cp"], "deriva": r["deriva"], "media": r["media"], "sd": r["sd"],
             "ppk": r["ppk"], "indice": r["indice"], "cpk_basso": r["cpk_basso"], "cpk_alto": r["cpk_alto"], "verdetto": r["verdetto"],
@@ -155,6 +156,28 @@ def pannello(righe: list[dict], report: ReportCMM) -> list[dict]:
             "serie": r["serie"], "corrente": report.pk, "pk": r["pk"],
         })
     return out
+
+
+_ID_PROFILO = {"surfaceprofile": ("⌓", "Profilo di superficie"), "profileofasurface": ("⌓", "Profilo di superficie"),
+               "lineprofile": ("⌒", "Profilo di linea"), "profileofaline": ("⌒", "Profilo di linea")}
+
+
+def etichetta_id(tipo: str) -> dict | None:
+    """La colonna «ID» del report (il tipo di caratteristica scritto sopra il simbolo) con simbolo e nome in italiano:
+    «Profile of a surface» -> ⌓ Profilo di superficie. Tipo non riconosciuto: il testo del report così com'è."""
+    from anomalie.dettaglio_controllo import CARATTERISTICHE
+    from anomalie.report_cmm import TIPI_ZEISS
+
+    testo = (tipo or "").strip()
+    if not testo:
+        return None
+    chiave = re.sub(r"[^a-z]", "", testo.lower())
+    if chiave in _ID_PROFILO:
+        return {"simbolo": _ID_PROFILO[chiave][0], "nome": _ID_PROFILO[chiave][1], "codice": "profilo"}
+    car = TIPI_ZEISS.get(chiave)
+    if car:
+        return {"simbolo": CARATTERISTICHE[car][0], "nome": CARATTERISTICHE[car][1], "codice": car}
+    return {"simbolo": "", "nome": testo, "codice": ""}
 
 
 def _banda(m) -> float:

@@ -2618,6 +2618,7 @@ def _segna_dove_pezzi_terzista(rows: list[dict]) -> None:
                 pass
     if not per_id:
         return
+    dettagli: dict[int, dict] = {}
     try:
         schede = AnomaliaSchedaQualita.objects.filter(anomalia_id__in=list(per_id)).values_list(
             "anomalia_id", "dove_pezzi", "segnala_terzista", "segnala_car", "car_segnalati",
@@ -2636,8 +2637,16 @@ def _segna_dove_pezzi_terzista(rows: list[dict]) -> None:
             per_id[aid]["car_segnalati"] = separa_car_scelti(car_nomi) if car else []
             per_id[aid]["dettaglio_righe"] = frasi(dettaglio or {})
             per_id[aid]["tipo_difetto"] = difetto or ""
+            dettagli[aid] = dettaglio or {}
     except Exception:
         logger.warning("anomalie: dove sono i pezzi / terzista non letti", exc_info=True)
+    try:
+        # Legame con i report CMM (Controllo dimensionale): prospetto della quota e quote fuori del pezzo / dell'OP.
+        from produzione.segnalazioni import per_gestione
+
+        per_gestione(rows, dettagli)
+    except Exception:
+        logger.warning("anomalie: quote CMM non collegate", exc_info=True)
 
 
 def _in_carico_per_op(request) -> dict:

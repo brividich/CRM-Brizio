@@ -5170,14 +5170,34 @@ function GestioneAnomalie() {
     }))
   }), detail.risposta_da && /*#__PURE__*/React.createElement("div", {
     className: "ga-hint"
-  }, "Risposta di ", detail.risposta_da, detail.risposta_il ? ` · ${new Date(detail.risposta_il).toLocaleString("it-IT")}` : "")))), (sn.dove_pezzi || (sn.dettaglio_righe || []).length > 0 || sn.tipo_difetto) && /*#__PURE__*/React.createElement("div", {
+  }, "Risposta di ", detail.risposta_da, detail.risposta_il ? ` · ${new Date(detail.risposta_il).toLocaleString("it-IT")}` : "")))), (sn.dove_pezzi || (sn.dettaglio_righe || []).length > 0 || sn.tipo_difetto || sn.quadro_cmm) && /*#__PURE__*/React.createElement("div", {
     className: "ga-ctrl"
   }, sn.dove_pezzi && /*#__PURE__*/React.createElement("div", null, "\uD83D\uDCE6 Dove sono i pezzi: ", /*#__PURE__*/React.createElement("b", null, sn.dove_pezzi)), (sn.dettaglio_righe || []).map((r, ri) => /*#__PURE__*/React.createElement("div", {
     key: ri,
     className: "ga-ctrl__r"
-  }, r)), sn.tipo_difetto && /*#__PURE__*/React.createElement("div", {
+  }, r, (sn.quote_cmm || [])[ri] && /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "ga-btn ga-btn--outline ga-btn--xs ga-ctrl__quota",
+    "data-quota-pannello": sn.quote_cmm[ri],
+    "data-titolo": "Analisi della quota",
+    title: "Andamento, Cpk e storia della quota sugli ultimi pezzi del programma"
+  }, "Analisi quota"))), sn.tipo_difetto && /*#__PURE__*/React.createElement("div", {
     className: "ga-hint"
-  }, "Tipo di difetto: ", sn.tipo_difetto)), /*#__PURE__*/React.createElement("div", {
+  }, "Tipo di difetto: ", sn.tipo_difetto), sn.quadro_cmm && /*#__PURE__*/React.createElement("div", {
+    className: "ga-ctrl__cmm"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "ga-hint"
+  }, "Report CMM"), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "ga-btn ga-btn--outline ga-btn--xs",
+    "data-quadro-pannello": sn.quadro_cmm.pezzo,
+    "data-titolo": `Quote fuori del pezzo · anomalia ${codiceAnomalia(sn.local_id)}`
+  }, "Quote del pezzo", sn.quadro_cmm.pezzo_da_segnalare ? ` · ${sn.quadro_cmm.pezzo_da_segnalare} da segnalare` : ""), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "ga-btn ga-btn--outline ga-btn--xs",
+    "data-quadro-pannello": sn.quadro_cmm.op,
+    "data-titolo": `Quote fuori dell'OP ${sn.op_id || ""}`
+  }, "Quote dell'OP", sn.quadro_cmm.op_da_segnalare ? ` · ${sn.quadro_cmm.op_da_segnalare} da segnalare` : ""))), /*#__PURE__*/React.createElement("div", {
     className: `ga-att${dropOver ? " is-over" : ""}`,
     tabIndex: canEditCurrentOp ? 0 : -1,
     onDragOver: e => {
