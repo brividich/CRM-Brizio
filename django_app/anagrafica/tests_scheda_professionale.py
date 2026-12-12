@@ -70,6 +70,8 @@ class SchedaTests(_Base):
         self.assertEqual(r.context["n_competenze"], 4)
         for etichetta in ("Ruolo", "Reparto", "Responsabile", "Mansioni", "Competenze", "Sessioni formative"):
             self.assertContains(r, f'<th scope="row">{etichetta}</th>', html=True)
+        for sezione in ("mansionario", "competenze", "qualifiche", "sessioni", "richieste"):
+            self.assertContains(r, f'id="{sezione}"')
         self.assertContains(r, "Nuova richiesta")
 
     def test_tabelle_della_cartella(self):
@@ -90,6 +92,23 @@ class SchedaTests(_Base):
         self.assertIsNone(misure[0]["valutata_il"])
         (r,) = c["c_richieste"]
         self.assertEqual((r["codice"], r["sessione"]["codice"], r["respinta"]), (self.sessione.richiesta.codice, codice, False))
+
+    def test_qualifiche_con_stato_e_scadute_prima(self):
+        from .models import DipendenteQualifica, TipoQualifica
+
+        oggi = timezone.localdate()
+        tipo_a = TipoQualifica.objects.create(nome="Qualifica di prova A", durata_mesi=24)
+        tipo_b = TipoQualifica.objects.create(nome="Qualifica di prova B", durata_mesi=12)
+        DipendenteQualifica.objects.create(legacy_anagrafica_id=self.rossi, tipo=tipo_a,
+                                           data_conseguimento=oggi - timedelta(days=30), data_scadenza=oggi + timedelta(days=700))
+        DipendenteQualifica.objects.create(legacy_anagrafica_id=self.rossi, tipo=tipo_b,
+                                           data_conseguimento=oggi - timedelta(days=400), data_scadenza=oggi - timedelta(days=35))
+        with self.come(self.capo):
+            r = self.client.get(reverse("anagrafica:scheda_professionale", args=[self.rossi]))
+        self.assertEqual([(q["nome"], q["stato"]) for q in r.context["c_qualifiche"]],
+                         [("Qualifica di prova B", "Scaduta"), ("Qualifica di prova A", "Attiva")])
+        self.assertEqual(r.context["n_qualifiche_scadute"], 1)
+        self.assertContains(r, "MOD.053 PDF")
 
     def test_le_richieste_che_non_puo_vedere_non_entrano(self):
         from .services import scheda_professionale as sp

@@ -26,14 +26,19 @@ def scheda(request, legacy_id: int):
     tutte = sp.sessioni_formative(legacy_id)
     mansioni = sp.mansioni_persona(legacy_id)
     competenze = [c for m in mansioni for c in m["competenze"]]
+    c_mansioni = sp.cartella_mansionario(legacy_id, mansioni)
+    c_competenze = sp.cartella_competenze(legacy_id, mansioni)
+    c_sessioni = sp.cartella_sessioni(legacy_id)
+    c_richieste = sp.cartella_richieste(legacy_id, a)
+    c_qualifiche = sp.cartella_qualifiche(legacy_id)
     return render(request, "anagrafica/pages/scheda_professionale.html", {
         "nome": riga["nome"], "legacy_id": legacy_id, "p": next(iter(sp.elenco([legacy_id])), None), "mansioni": mansioni,
         "n_competenze": len(competenze), "n_sotto": sum(1 for c in competenze if c["sotto"] or c["manca"]),
         "n_sessioni": len(tutte), "n_in_corso": sum(1 for x in tutte if x["stato"] in ("in_corso", "ritardo")),
         "n_ritardo": sum(1 for x in tutte if x["stato"] == "ritardo"), "puo_chiedere": bool(rq.tipi_ammessi(a, legacy_id)),
         "elenco": a.gestione or bool(a.team),
-        "c_mansioni": sp.cartella_mansionario(legacy_id, mansioni), "c_competenze": sp.cartella_competenze(legacy_id, mansioni),
-        "c_sessioni": sp.cartella_sessioni(legacy_id), "c_richieste": sp.cartella_richieste(legacy_id, a),
+        "c_mansioni": c_mansioni, "c_competenze": c_competenze, "c_sessioni": c_sessioni, "c_richieste": c_richieste,
+        "c_qualifiche": c_qualifiche, "n_qualifiche_scadute": sum(1 for q in c_qualifiche if q["scaduta"]),
         "n_fuori_sessione": sum(1 for x in tutte if "voce_id" not in x),
         "c_attivabili": sp.mansioni_attivabili(legacy_id, mansioni), "puo_ram": "aggiunta" in rq.tipi_ammessi(a, legacy_id)})
 
