@@ -8,6 +8,11 @@ Decisione dell'utente (opzione c):
   persona nel corso va alla data di estrazione (come l'import di dicembre). Se ce n'è più di uno, a mano;
 - tutto il resto nell'elenco «Da sistemare» (un gruppo per motivo), ricercabile nella pagina. Nessuna cancellazione.
 
+Non sono differenze (12/12/2026, dopo le correzioni di «Integrità dati»):
+- l'edizione doppia annullata da «Corsi doppi», con la sua iscrizione ritirata: non è una seconda iscrizione;
+- due edizioni lo stesso giorno nel corso accorpato: vale quella col codice corso di HR TOOLS;
+- il completamento della stessa edizione con la data reale (ultima presenza) tra inizio e fine corso.
+
 Prima di applicare: foto (``TrainingSnapshot`` tipo ``HRTOOLS_FASE3``, stesso ``giro``) dei completamenti
 che cambiano e delle righe create (chiavi ``nuovo:``): «Ripristina» riporta tutto com'era.
 """
@@ -58,6 +63,7 @@ def analizza(file, *, user=None, nome_file: str = ""):
         TrainingSession,
     )
     from .formazione_import import _build_lookup_indexes, _norm, _read_rows, _RisolutoreCorsi
+    from .formazione_integrita import codice_edizione_hr
 
     righe = _read_rows(file)
     estrazione = Counter(_d(r.get("Data di estrazione")) for r in righe).most_common(1)[0][0] if righe else None
@@ -73,12 +79,20 @@ def analizza(file, *, user=None, nome_file: str = ""):
                 corsi[k] = (None, f"errore: {exc}"[:60], k[0])
     corso_ids = sorted({c.pk for c, _, _ in corsi.values() if c is not None})
     sessioni = defaultdict(list)
-    for pk, cid, ini in TrainingSession.objects.filter(corso_id__in=corso_ids).values_list("pk", "corso_id", "data_inizio"):
+    annullate, codice_ed = set(), {}
+    for pk, cid, ini, stato_s, cod_s in TrainingSession.objects.filter(corso_id__in=corso_ids).values_list(
+            "pk", "corso_id", "data_inizio", "stato", "codice_sessione"):
         sessioni[(cid, ini)].append(pk)
+        codice_ed[pk] = codice_edizione_hr(cod_s)
+        if stato_s == "ANNULLATA":
+            annullate.add(pk)
     iscr = defaultdict(int)
-    for sid, lid in TrainingEnrollment.objects.filter(sessione__corso_id__in=corso_ids).values_list(
-            "sessione_id", "legacy_anagrafica_id"):
+    iscr_attive = defaultdict(int)  # senza le ritirate (edizione doppia unita a un'altra in «Corsi doppi»)
+    for sid, lid, stato_i in TrainingEnrollment.objects.filter(sessione__corso_id__in=corso_ids).values_list(
+            "sessione_id", "legacy_anagrafica_id", "stato"):
         iscr[(sid, lid)] += 1
+        if stato_i != "RITIRATO":
+            iscr_attive[(sid, lid)] += 1
     # Corsi gemelli (pagina «Corsi doppi»): lo stesso corso col codice del gestionale e quello
     # raggruppato. Un completamento già registrato sul gemello non va ricreato (analisi 10/12/2026:
     # 1.423 completamenti doppi su corsi gemelli).
@@ -124,10 +138,21 @@ def analizza(file, *, user=None, nome_file: str = ""):
         elif ini is None:
             esito = "riga senza inizio corso"
         else:
-            sids = sessioni.get((corso.pk, ini), [])
+            tutte = sessioni.get((corso.pk, ini), [])
+            # Le edizioni annullate restano in archivio con l'iscrizione ritirata: si guardano solo
+            # se la persona non è iscritta in nessuna di quelle valide (allora vale il conto di prima).
+            sids = [s for s in tutte if s not in annullate] or tutte
+            n_iscr = sum(iscr_attive.get((s, lid), 0) for s in sids)
+            if n_iscr == 0:
+                sids, n_iscr = tutte, sum(iscr.get((s, lid), 0) for s in tutte)
+            elif n_iscr > 1 and len(sids) > 1:
+                # Due edizioni lo stesso giorno nel corso accorpato: vale quella col codice di HR TOOLS.
+                sue = [s for s in sids if codice_ed.get(s) == cod]
+                n_sue = sum(iscr_attive.get((s, lid), 0) for s in sue)
+                if n_sue:
+                    sids, n_iscr = sue, n_sue
             cs = comp.get((corso.pk, lid), [])
             stessa = [c for c in cs if c[0] == (fine or ini)]
-            n_iscr = sum(iscr.get((s, lid), 0) for s in sids)
             gem = sul_gemello(corso.pk, lid, (fine or ini).year) if sup and not cs else None
             if gem is not None:
                 esito = "completamento già nel corso gemello"
@@ -145,6 +170,9 @@ def analizza(file, *, user=None, nome_file: str = ""):
                 nota = f"{len(sids)} edizioni con la stessa data" if len(sids) > 1 else "due iscrizioni"
             elif sup and not cs:
                 esito = "completamento mancante"
+            elif (sup and not stessa and not (fine and estrazione and fine > estrazione)
+                  and any(c[1] in sids and c[0] and ini <= c[0] <= (fine or ini) for c in cs)):
+                esito = "ok"  # stessa edizione, data reale (ultima presenza) tra inizio e fine corso
             elif sup and not stessa:
                 esito = "completamento con altra data"
                 nota = "date nel portale: " + ", ".join(f"{c[0]:%d/%m/%Y}" if c[0] else "senza data" for c in cs)
