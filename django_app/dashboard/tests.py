@@ -470,6 +470,18 @@ class HomePortaleModuleVisibilityTests(TestCase):
         self.assertEqual(home, menu)
         self.assertIn("/voce-prova/", home)
         self.assertEqual(resp.context["module_total"], len(menu))
+        self.assertContains(resp, "Gestisci menu e moduli")
+        # Quello che l'amministratore cambia da «Menu del portale» arriva subito anche nella home.
+        voce = NavigationItem.objects.get(code="voce-prova")
+        self.client.post(
+            reverse("admin_portale:api_menu_voce_salva"), {"id": voce.id, "nome": "Nome cambiato"},
+            content_type="application/json",
+        )
+        bump_navigation_registry_version()
+        resp = self.client.get(reverse("home_portale:index"))
+        nomi = [m["label"] for g in resp.context["module_groups"] for m in g["modules"]]
+        self.assertIn("Nome cambiato", nomi)
+        self.assertNotIn("Voce solo nel menu", nomi)
 
     def test_kpi_senza_proprietario_nascosti_a_chi_non_vede_tutto(self):
         from dashboard import views_home_portale as hp
