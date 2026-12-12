@@ -44,11 +44,13 @@ class RichiestaCompetenze(models.Model):
     TIPO_SOSPENSIONE = "sospensione"
     TIPO_RIMOZIONE = "rimozione"
     TIPO_COMPETENZA = "competenza"
+    TIPO_LINEA = "linea"
     TIPO_CHOICES = [
         (TIPO_AGGIUNTA, "Assegnazione di mansione"),
         (TIPO_SOSPENSIONE, "Sospensione di mansione"),
         (TIPO_RIMOZIONE, "Rimozione di mansione"),
         (TIPO_COMPETENZA, "Acquisizione di competenza"),
+        (TIPO_LINEA, "Esperienza pregressa"),
     ]
     TIPI_MANSIONE = (TIPO_AGGIUNTA, TIPO_SOSPENSIONE, TIPO_RIMOZIONE)
     TIPI_SENZA_SESSIONE = (TIPO_SOSPENSIONE, TIPO_RIMOZIONE)
@@ -138,6 +140,8 @@ class RichiestaCompetenze(models.Model):
 
     @property
     def oggetto(self) -> str:
+        if self.tipo == self.TIPO_LINEA:
+            return "Linea di partenza"
         if self.mansione_id:
             return self.mansione.nome
         return self.competenza.nome if self.competenza_id else ""

@@ -69,7 +69,7 @@ body.theme-dark .sf-passo-firme input, body.theme-dark .sf-passo-firme textarea 
       {% url 'guida_modulo' 'anagrafica' as guida_url %}<a class="rq-btn" href="{{ guida_url }}#sessioni-formative">? Guida</a>
       <a class="rq-btn" href="{% url 'anagrafica:sessione_pdf' s.pk %}" target="_blank" rel="noopener">Verbale PDF</a>
       <a class="rq-btn" href="{% url 'anagrafica:sessioni' %}?sessione={{ s.pk }}">Tutte le sessioni</a>
-      <a class="rq-btn" href="{% url 'anagrafica:richiesta' r.pk %}">Richiesta {{ r.codice }}</a>
+      {% if not linea %}<a class="rq-btn" href="{% url 'anagrafica:richiesta' r.pk %}">Richiesta {{ r.codice }}</a>{% endif %}
     </div>
   </div>
 
@@ -86,6 +86,11 @@ body.theme-dark .sf-passo-firme input, body.theme-dark .sf-passo-firme textarea 
   <div class="fx-flusso">
     <div class="fx-blocco fx-largo"><section class="es-s-card">
       <h2 class="es-s-h">Competenze <span>{{ fatte }} di {{ totale }} valutate</span></h2>
+      {% if linea and s.aperta %}<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid #f1f5f9;font-size:13.5px">
+        <span>Linea di partenza: controlla la colonna «Livello oggi». Dove è giusto lo confermi in un colpo; dove manca o è sbagliato usa «Valuta» sulla riga.</span>
+        {% if n_da_confermare %}<form method="post" action="{% url 'anagrafica:sessione_conferma_linea' s.pk %}" style="margin:0 0 0 auto" data-hub-confirm="Confermo come esperienza pregressa {{ n_da_confermare }} livell{{ n_da_confermare|pluralize:'o,i' }} così come sono nella colonna «Livello oggi»?">{% csrf_token %}
+          <button type="submit" class="rq-btn rq-btn-p rq-btn-s">Conferma i livelli di oggi: {{ n_da_confermare }}</button></form>{% endif %}
+      </div>{% endif %}
       {% if righe %}
       <div class="es-tab-wrap" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab sf-tab">
         <thead><tr><th>Competenza</th><th>Richiesto</th><th>Oggi</th><th>Modalità</th><th>Raggiunto</th><th>Stato</th><th></th></tr></thead>
@@ -116,7 +121,7 @@ body.theme-dark .sf-passo-firme input, body.theme-dark .sf-passo-firme textarea 
                 data-verifica="{{ g.verifica }}" data-fine="{{ g.fine_prevista|date:'Y-m-d' }}" data-edizione="{{ g.edizione_id|default_if_none:'' }}"
                 data-corso-richiesto="{{ x.corso_richiesto.pk|default_if_none:'' }}" data-edizione-proposta="{{ x.iscrizione.sessione_id|default_if_none:'' }}"
                 data-requisito="{{ x.requisito.testo|default:'' }}">{% if g.modalita %}Modifica{% else %}Valuta{% endif %}</button>
-            {% if not g.fatta and not g.edizione_id and g.modalita != "P" and g.modalita != "A" %}<button type="button" class="rq-btn rq-btn-s" data-sf-nuovo-corso="{{ g.pk }}" data-nome="{{ g.competenza_nome }}" title="Il corso non è a catalogo: crealo qui con la sua edizione. Nasce «da verificare» per la Qualità.">Corso non a catalogo</button>{% endif %}{% endif %}
+            {% if not linea and not g.fatta and not g.edizione_id and g.modalita != "P" and g.modalita != "A" %}<button type="button" class="rq-btn rq-btn-s" data-sf-nuovo-corso="{{ g.pk }}" data-nome="{{ g.competenza_nome }}" title="Il corso non è a catalogo: crealo qui con la sua edizione. Nasce «da verificare» per la Qualità.">Corso non a catalogo</button>{% endif %}{% endif %}
             {% if puo_iscrivere and x.requisito.corso and not g.fatta and x.iscrizione.stato != "ISCRITTO" and x.iscrizione.stato != "IN_CORSO" %}
             <form method="post" action="{% url 'anagrafica:formazione_rinnovo_da_scadenzario' %}">{% csrf_token %}
               <input type="hidden" name="corso_id" value="{{ x.requisito.corso.pk }}"><input type="hidden" name="dipendenti_selezionati" value="{{ g.legacy_anagrafica_id }}"><input type="hidden" name="back" value="{{ request.path }}">
@@ -132,11 +137,12 @@ body.theme-dark .sf-passo-firme input, body.theme-dark .sf-passo-firme textarea 
       <h2 class="es-s-h">Che cosa si forma</h2>
       <div class="es-s-testa"><dl class="es-s-campi es-s-campi-1">
         <div class="es-s-campo"><dt>Persona:</dt><dd>{{ persona }}</dd></div>
-        <div class="es-s-campo"><dt>Richiesta:</dt><dd>{{ r.codice }} · {{ r.get_tipo_display }}</dd></div>
+        {% if linea %}<div class="es-s-campo"><dt>Causale:</dt><dd>Esperienza pregressa (linea di partenza), senza richiesta</dd></div>
+        {% else %}<div class="es-s-campo"><dt>Richiesta:</dt><dd>{{ r.codice }} · {{ r.get_tipo_display }}</dd></div>{% endif %}
         {% if r.mansione_id %}<div class="es-s-campo"><dt>Mansione:</dt><dd>{{ r.mansione.nome }}</dd></div>{% endif %}
         {% if r.competenza_id %}<div class="es-s-campo"><dt>Competenza:</dt><dd>{{ r.competenza.nome }}</dd></div>{% endif %}
         {% if livello %}<div class="es-s-campo"><dt>Livello da raggiungere:</dt><dd>{% include "anagrafica/partials/_esplora_livello.html" with l=livello %}</dd></div>{% endif %}
-        <div class="es-s-campo"><dt>Approvata da:</dt><dd>{{ r.deciso_da_nome }} · {{ r.decisa_il|date:"d/m/Y" }}</dd></div>
+        {% if not linea %}<div class="es-s-campo"><dt>Approvata da:</dt><dd>{{ r.deciso_da_nome }} · {{ r.decisa_il|date:"d/m/Y" }}</dd></div>{% endif %}
         <div class="es-s-campo"><dt>Aperta da:</dt><dd>{{ s.aperta_da_nome }} · {{ s.aperta_il|date:"d/m/Y" }}</dd></div>
         {% if s.chiusa_il %}<div class="es-s-campo"><dt>Chiusa da:</dt><dd>{{ s.chiusa_da_nome }} · {{ s.chiusa_il|date:"d/m/Y" }}</dd></div>{% endif %}
       </dl></div>
@@ -154,7 +160,8 @@ body.theme-dark .sf-passo-firme input, body.theme-dark .sf-passo-firme textarea 
           </form>
         {% else %}<span class="sf-attesa">{{ motivo_non_firma_approvatore }}</span>{% endif %}
       </div>
-      <div class="sf-passo-firme">
+      {% if linea %}<div class="sf-passo-firme"><strong>Firma della persona</strong><span class="sf-attesa">Non serve: è un riconoscimento dell'esperienza, non una formazione.</span></div>{% endif %}
+      <div class="sf-passo-firme"{% if linea %} hidden{% endif %}>
         <strong>{% if partecipanti|length > 1 %}Firme delle persone{% else %}Firma della persona{% endif %}</strong>
         {% for x in partecipanti %}
         <div class="sf-firma-persona">{% if partecipanti|length > 1 %}<b>{{ x.nome }}</b> · {% endif %}
