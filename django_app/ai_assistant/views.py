@@ -714,13 +714,16 @@ def api_cerca_documenti(request):
     inizio = time.monotonic()
     allow_specifiche, allow_procedure, guide, risorse = _permessi_documenti(request)
     ms_permessi = int((time.monotonic() - inizio) * 1000)
-    stato, risultati = cerca_documenti(
-        q,
-        allow_specifiche=allow_specifiche,
-        allow_procedure=allow_procedure,
-        allowed_guides=guide,
-        allowed_risorse=risorse,
-    )
+    from core.sql_testi_fissi import testi_a_lunghezza_fissa
+
+    with testi_a_lunghezza_fissa():  # parte a ogni pausa mentre si scrive: una lettera in più non ricompila
+        stato, risultati = cerca_documenti(
+            q,
+            allow_specifiche=allow_specifiche,
+            allow_procedure=allow_procedure,
+            allowed_guides=guide,
+            allowed_risorse=risorse,
+        )
     ms = int((time.monotonic() - inizio) * 1000)
     if ms >= int(getattr(settings, "GLOBAL_SEARCH_SLOW_LOG_MS", 1500) or 10**9):
         logger.warning("cerca documenti lenta: %d ms (permessi %d ms), stato %s", ms, ms_permessi, stato)
