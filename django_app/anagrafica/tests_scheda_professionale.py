@@ -72,6 +72,30 @@ class SchedaTests(_Base):
             self.assertContains(r, f'<th scope="row">{etichetta}</th>', html=True)
         self.assertContains(r, "Nuova richiesta")
 
+    def test_tabelle_della_cartella(self):
+        with self.come(self.capo):
+            c = self.client.get(reverse("anagrafica:scheda_professionale", args=[self.rossi])).context
+        codice = self.sessione.codice
+        (s,) = c["c_sessioni"]
+        self.assertEqual((s["codice"], s["aperta"], s["ram"]), (codice, True, self.sessione.richiesta.codice))
+        self.assertEqual(s["modi"], "P+A")
+        torno = next(m for m in c["c_mansioni"] if m["id"] == self.ab_torno.pk)
+        self.assertEqual((torno["sessione"]["codice"], torno["in_formazione"], torno["stato_mansione"]), (codice, True, "Attiva"))
+        nomi = [x["nome"] for x in c["c_competenze"] if not x["formazione"]]
+        self.assertEqual(len(nomi), len(set(nomi)), "una competenza, una riga")
+        disegno = next(x for x in c["c_competenze"] if x["voce_id"] == self.v_disegno.pk and not x["formazione"])
+        self.assertEqual((disegno["modo"], disegno["sessione"]["codice"]), ("P", codice))
+        misure = [x for x in c["c_competenze"] if x["voce_id"] == self.v_misure.pk and x["formazione"]]
+        self.assertEqual(len(misure), 1)
+        self.assertIsNone(misure[0]["valutata_il"])
+        (r,) = c["c_richieste"]
+        self.assertEqual((r["codice"], r["sessione"]["codice"], r["respinta"]), (self.sessione.richiesta.codice, codice, False))
+
+    def test_le_richieste_che_non_puo_vedere_non_entrano(self):
+        from .services import scheda_professionale as sp
+        with mock.patch("anagrafica.services.richieste.puo_vedere", return_value=False):
+            self.assertEqual(sp.cartella_richieste(self.rossi, self.capo), [])
+
     def test_la_persona_apre_la_sua_e_non_chiede(self):
         with self.come(self.persona):
             r = self.client.get(reverse("anagrafica:scheda_professionale", args=[self.rossi]))

@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Scheda professionale: Mansionario, Competenze, Sessioni formative e Richieste in tabella
+
+- `anagrafica/services/scheda_professionale.py`, `views_scheda_professionale.py`, `pages/scheda_professionale.html`, `tests_scheda_professionale.py`, guida e `docs/moduli/anagrafica.md`: sotto le sei righe della scheda quattro tabelle dal layout della Qualità («PIATTAFORMA FORMATIVA»). «Mansionario» con la sessione formativa che ha dato la mansione; «Competenze» una riga per competenza con modalità, ultima valutazione e sessione (seconda riga «in formazione» se è aperto un aumento di livello); «Sessioni formative» una riga per sessione; «Richieste» con competenze mancanti, approvatore e sessione. Mansioni sospese, competenze da acquisire e richieste respinte si scoprono con un pulsante. Solo dati già presenti, nessuna migrazione.
+
 ### Home › «Moduli»: stesso elenco del menu in alto
 - La stanza «Moduli» aveva un elenco scritto nel codice, con nomi, aree, pagine e permessi diversi dal menu in alto. Ora le tessere nascono dalla griglia «Moduli» del menu: stesse aree, voci, nomi, ordine e permessi; si gestisce tutto da «Menu del portale». Le voci fuori dalle aree stanno in «Accesso diretto». Il vecchio catalogo dà solo colore e numeri; formazione e visite mediche mostrano i numeri nella tessera dell'anagrafica. Una tessera senza numeri apre subito la pagina.
 - Preferiti: quelli già scelti restano, con un solo id tra home e barra; un modulo che non è nel menu non compare più tra i preferiti della home. Corretta la colonna «I miei preferiti», che dopo un clic sulla stella perdeva le tessere senza pannello.

@@ -12,6 +12,18 @@
 .sp-una .es-s-tab th { width:190px; background:#fff; color:#64748b; font-size:13px; font-weight:600; border-bottom:1px solid #f1f5f9; vertical-align:top; padding-top:14px; }
 .sp-una .es-s-tab td { padding:12px 16px; font-size:14px; }
 .sp-una small { display:inline; margin-left:8px; color:#64748b; }
+.sp-cart { margin-top:16px; }
+.sp-cart .es-s-h { display:flex; align-items:center; justify-content:flex-start; gap:10px; }
+.sp-cart .es-s-h .sp-altre { margin-left:auto; border:1px solid #e2e8f0; background:#fff; border-radius:10px; padding:4px 10px; font-size:12.5px; font-weight:600; color:#0c5a8c; cursor:pointer; }
+.sp-cart .es-s-tab td { font-size:13.5px; vertical-align:top; }
+.sp-cart .es-s-tab td small { display:block; color:#64748b; }
+.sp-cart tr.sp-form > td { background:#fff8e6; }
+.sp-cart tr.sp-form > td:first-child { box-shadow:inset 3px 0 0 #d99a00; }
+.sp-cart tr[hidden] { display:none; }
+.sp-cart .sp-nota { margin:0; padding:10px 16px; font-size:12.5px; color:#64748b; border-top:1px solid #f1f5f9; }
+.sp-cart .sp-leg { display:inline-block; width:10px; height:10px; border-radius:2px; background:#fff8e6; border:1px solid #d99a00; margin-right:5px; vertical-align:-1px; }
+body.theme-dark .sp-cart tr.sp-form > td { background:rgba(217,154,0,.14); }
+body.theme-dark .sp-cart .es-s-h .sp-altre { background:var(--surface); border-color:var(--border); color:var(--text); }
 </style>
 {% endblock %}
 
@@ -41,6 +53,99 @@
       <tr><th scope="row">Sessioni formative</th><td><a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello' 'sessioni' legacy_id %}">{{ n_sessioni }} session{{ n_sessioni|pluralize:"e,i" }}</a>{% if n_in_corso %}<small>{{ n_in_corso }} in corso{% if n_ritardo %}, {{ n_ritardo }} in ritardo{% endif %}</small>{% endif %}</td></tr>
     </tbody></table></div>
   </section>
+
+  <section class="es-s-card sp-cart" data-sp-cart>
+    <h2 class="es-s-h">Mansionario <span>{{ c_mansioni|length }}</span></h2>
+    {% if c_mansioni %}
+    <div class="es-tab-wrap" data-fm-hide-controls="1" data-ana-row-click="0" data-mcards-off><table class="es-s-tab" data-table-id="scheda-prof-mansionario">
+      <thead><tr><th>Mansione</th><th>Livello</th><th>Sessione formativa</th><th>Data chiusura</th><th>Stato mansione</th></tr></thead>
+      <tbody>{% for m in c_mansioni %}<tr{% if m.in_formazione %} class="sp-form"{% endif %}{% if m.sospesa %} data-sp-altra hidden{% endif %}>
+        <td><a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello2' 'mansione' legacy_id m.id %}">{{ m.nome }}</a></td>
+        <td>{% include "anagrafica/partials/_esplora_livello.html" with l=m.livello %}</td>
+        <td>{% if m.sessione %}<a href="{{ m.sessione.url }}">{{ m.sessione.codice }}</a>{% else %}—{% endif %}</td>
+        <td>{% if not m.sessione %}—{% elif m.sessione.chiusa_il %}{{ m.sessione.chiusa_il|date:"d/m/Y" }}{% else %}In corso{% endif %}</td>
+        <td><span class="es-s-stato es-s-stato-{% if m.sospesa %}neutral{% else %}ok{% endif %}">{{ m.stato_mansione }}</span>{% if not m.sospesa and m.stato != "Attiva" %}<small>{{ m.stato }}</small>{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="sp-nota"><span class="sp-leg"></span>Mansione con la sessione formativa ancora aperta.</p>
+    {% else %}<p class="sp-nota">Nessuna mansione assegnata.</p>{% endif %}
+  </section>
+
+  <section class="es-s-card sp-cart" data-sp-cart>
+    <h2 class="es-s-h">Competenze <span>{{ c_competenze|length }}</span></h2>
+    {% if c_competenze %}
+    <div class="es-tab-wrap" data-fm-hide-controls="1" data-ana-row-click="0" data-mcards-off><table class="es-s-tab" data-table-id="scheda-prof-competenze">
+      <thead><tr><th>Competenza</th><th>Livello</th><th>Modalità di acquisizione</th><th>Ultima valutazione</th><th>Sessione formativa</th></tr></thead>
+      <tbody>{% for c in c_competenze %}<tr{% if c.formazione %} class="sp-form"{% elif not c.acquisita %} data-sp-altra hidden{% endif %}>
+        <td>{% if c.voce_id and c.mansione_ab %}<a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello2' 'competenza' legacy_id c.voce_id %}">{{ c.nome }}</a>{% else %}{{ c.nome }}{% endif %}</td>
+        <td>{% if c.livello %}{% include "anagrafica/partials/_esplora_livello.html" with l=c.livello %}{% if c.formazione %}<small>Livello da raggiungere</small>{% endif %}{% else %}—{% endif %}</td>
+        <td>{% if c.modo %}<span title="{{ c.modo_nome }}">{{ c.modo }}</span> <small>{{ c.modo_nome }}</small>{% else %}—{% endif %}</td>
+        <td>{% if c.formazione %}In corso{% elif c.valutata_il %}{{ c.valutata_il|date:"d/m/Y" }}{% else %}—{% endif %}</td>
+        <td>{% if c.sessione %}<a href="{{ c.sessione.url }}">{{ c.sessione.codice }}</a>{% else %}—{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="sp-nota"><span class="sp-leg"></span>Competenza in formazione: sessione formativa aperta, non ancora valutata. «—» nella sessione: livello registrato senza sessione formativa.</p>
+    {% else %}<p class="sp-nota">Nessuna competenza.</p>{% endif %}
+  </section>
+
+  <section class="es-s-card sp-cart" data-sp-cart>
+    <h2 class="es-s-h">Sessioni formative <span>{{ c_sessioni|length }}</span></h2>
+    {% if c_sessioni %}
+    <div class="es-tab-wrap" data-fm-hide-controls="1" data-ana-row-click="0" data-mcards-off><table class="es-s-tab" data-table-id="scheda-prof-sessioni">
+      <thead><tr><th>Sessione</th><th>Data chiusura</th><th>Causale</th><th>Mansione</th><th>Competenze</th><th>Modalità</th><th>Corso</th><th>Valutatore</th><th>Stato</th><th>Richiesta</th></tr></thead>
+      <tbody>{% for x in c_sessioni %}<tr{% if x.aperta %} class="sp-form"{% endif %}>
+        <td><a class="sp-c" href="{{ x.url }}">{{ x.codice }}</a></td>
+        <td>{% if x.chiusa_il %}{{ x.chiusa_il|date:"d/m/Y" }}{% else %}In corso{% endif %}</td>
+        <td>{{ x.causale }}</td>
+        <td>{{ x.mansione|default:"—" }}</td>
+        <td>{{ x.competenze|slice:":3"|join:"; " }}{% if x.competenze|length > 3 %}<small>e altre {{ x.competenze|length|add:"-3" }}</small>{% endif %}</td>
+        <td>{{ x.modi|default:"—" }}</td>
+        <td>{{ x.corsi|join:", "|default:"—" }}</td>
+        <td>{{ x.valutatori|join:", "|default:"—" }}</td>
+        <td><span class="es-s-stato es-s-stato-{% if x.aperta %}warning{% elif x.negativa %}danger{% else %}ok{% endif %}">{{ x.stato }}</span></td>
+        <td><a href="{{ x.ram_url }}">{{ x.ram }}</a></td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+    <p class="sp-nota">{% if c_sessioni %}<span class="sp-leg"></span>Sessione aperta. Modalità: P pregressa, A apprendimento, C corso. {% else %}Nessuna sessione formativa. {% endif %}{% if n_fuori_sessione %}<a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello' 'sessioni' legacy_id %}?tipo=corso">Corsi e completamenti senza sessione formativa: {{ n_fuori_sessione }}</a>{% endif %}</p>
+  </section>
+
+  <section class="es-s-card sp-cart" data-sp-cart>
+    <h2 class="es-s-h">Richieste <span>{{ c_richieste|length }}</span></h2>
+    {% if c_richieste %}
+    <div class="es-tab-wrap" data-fm-hide-controls="1" data-ana-row-click="0" data-mcards-off><table class="es-s-tab" data-table-id="scheda-prof-richieste">
+      <thead><tr><th>Richiesta</th><th>Data</th><th>Oggetto</th><th>Richiedente</th><th>Motivo</th><th>Competenze mancanti</th><th>Stato</th><th>Approvatore</th><th>Data approvazione</th><th>Sessione formativa</th></tr></thead>
+      <tbody>{% for r in c_richieste %}<tr{% if r.in_attesa %} class="sp-form"{% endif %}{% if r.respinta %} data-sp-altra hidden{% endif %}>
+        <td><a class="sp-c" href="{{ r.url }}">{{ r.codice }}</a></td>
+        <td>{{ r.data|date:"d/m/Y" }}</td>
+        <td>{{ r.oggetto|default:"—" }}<small>{{ r.tipo }}</small></td>
+        <td>{{ r.richiedente|default:"—" }}</td>
+        <td>{{ r.motivo|truncatechars:80|default:"—" }}</td>
+        <td>{% if r.gap is None %}—{% else %}{{ r.gap }}{% endif %}</td>
+        <td><span class="es-s-stato es-s-stato-{% if r.respinta %}danger{% elif r.in_attesa %}warning{% else %}ok{% endif %}">{{ r.stato }}</span></td>
+        <td>{{ r.approvatore|default:"—" }}</td>
+        <td>{% if r.decisa_il %}{{ r.decisa_il|date:"d/m/Y" }}{% else %}—{% endif %}</td>
+        <td>{% if r.sessione %}<a href="{{ r.sessione.url }}">{{ r.sessione.codice }}</a><small>{{ r.sessione.stato }}</small>{% else %}—{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="sp-nota"><span class="sp-leg"></span>Richiesta in approvazione. «Competenze mancanti» si conta solo sulle assegnazioni di mansione ancora aperte.</p>
+    {% else %}<p class="sp-nota">Nessuna richiesta.</p>{% endif %}
+  </section>
 </div>
 {% include "anagrafica/components/_scheda_prof_laterale.html" %}
+<script nonce="{{ csp_nonce }}">
+(function () {
+  // Righe non mostrate di default (mansioni sospese, competenze da acquisire, richieste respinte): un pulsante le scopre.
+  var nomi = { 'scheda-prof-mansionario': 'sospese', 'scheda-prof-competenze': 'da acquisire', 'scheda-prof-richieste': 'respinte' };
+  document.querySelectorAll('[data-sp-cart]').forEach(function (s) {
+    var altre = s.querySelectorAll('tr[data-sp-altra]'), t = s.querySelector('table'), h = s.querySelector('.es-s-h');
+    if (!altre.length || !t) return;
+    var b = document.createElement('button'), su = false, nome = nomi[t.dataset.tableId] || 'altre';
+    b.type = 'button'; b.className = 'sp-altre';
+    function scrivi() { b.textContent = (su ? 'Nascondi le ' : 'Mostra anche le ') + nome + ': ' + altre.length; b.setAttribute('aria-pressed', su); }
+    b.addEventListener('click', function () { su = !su; altre.forEach(function (r) { r.hidden = !su; }); scrivi(); });
+    scrivi(); h.appendChild(b);
+  });
+})();
+</script>
 {% endblock %}

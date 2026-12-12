@@ -18,7 +18,7 @@ from .views_sessioni import _riga_persona
 
 @login_required
 def scheda(request, legacy_id: int):
-    """La scheda di una persona: sei righe, ognuna apre la sua scheda laterale."""
+    """La scheda di una persona: sei righe di riepilogo e, sotto, mansionario, competenze, sessioni e richieste."""
     a = rq.attore(request)
     if legacy_id not in sp.visibili(a):
         raise Http404
@@ -31,7 +31,10 @@ def scheda(request, legacy_id: int):
         "n_competenze": len(competenze), "n_sotto": sum(1 for c in competenze if c["sotto"] or c["manca"]),
         "n_sessioni": len(tutte), "n_in_corso": sum(1 for x in tutte if x["stato"] in ("in_corso", "ritardo")),
         "n_ritardo": sum(1 for x in tutte if x["stato"] == "ritardo"), "puo_chiedere": bool(rq.tipi_ammessi(a, legacy_id)),
-        "elenco": a.gestione or bool(a.team)})
+        "elenco": a.gestione or bool(a.team),
+        "c_mansioni": sp.cartella_mansionario(legacy_id, mansioni), "c_competenze": sp.cartella_competenze(legacy_id, mansioni),
+        "c_sessioni": sp.cartella_sessioni(legacy_id), "c_richieste": sp.cartella_richieste(legacy_id, a),
+        "n_fuori_sessione": sum(1 for x in tutte if "voce_id" not in x)})
 
 
 def filtra(righe: list[dict], request) -> list[dict]:
