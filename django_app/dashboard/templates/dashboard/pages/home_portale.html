@@ -435,6 +435,11 @@ Guida in-app: dashboard/guida.py (pulsante «? Guida»).
 
     {# ── MODULI ── #}
     <section class="hs-room" id="hs-room-moduli" role="tabpanel" aria-labelledby="hs-tab-moduli" hidden>
+      {% if home_is_admin %}
+        <div style="display:flex;justify-content:flex-end;margin-top:14px">
+          <a class="btn btn-secondary btn-sm" href="{% url 'admin_portale:navigation_builder' %}" title="Aree, voci, nomi, icone e ordine: valgono per la barra in alto e per questa stanza">⚙ Gestisci menu e moduli</a>
+        </div>
+      {% endif %}
       {% for grp in module_groups %}
         <div class="hp-grp">
           <div class="hp-grp-h"><span class="hp-grp-l">{{ grp.label }}</span><span class="hp-grp-c">{{ grp.total }}</span><span class="hp-grp-rule"></span></div>
