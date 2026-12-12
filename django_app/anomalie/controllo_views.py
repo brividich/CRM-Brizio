@@ -701,6 +701,14 @@ def _report_cmm_da_archivio(request, op_id: str, report_id: int):
         return _err(str(exc), 422)
     except OSError:
         return _err("Il PDF non si riesce a leggere dalla cartella dei report.", 422)
+    from produzione.report_cmm_indice import chiave_quota, id_quota
+
+    for riga in esito["righe"]:      # stesso lettore e stesso ordine dell'indice: la riga è la misura salvata
+        try:
+            riga["cmm"] = {"r": report.pk, "q": id_quota(chiave_quota(riga.get("caratteristica")) or "?", float(riga["nominale"]))}
+        except (KeyError, TypeError, ValueError):
+            pass
+    esito["report_cmm"] = report.pk
     log_action(request, "anomalie_report_cmm_pdf_letto", "anomalie", {
         "op_id": op_id, "file": report.file[:120], "report_cmm": report.pk, "pagine": esito["pagine"],
         "metodo": esito["metodo"], "righe": len(esito["righe"]), "fuori": sum(1 for r in esito["righe"] if r["fuori"]),

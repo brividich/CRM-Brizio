@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}Confronto report · {{ pn }}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261202a">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261212b">{% endblock %}
 
 {% block content %}
 <div class="prod">
@@ -44,7 +44,7 @@
         <tbody>
           {% for riga in righe %}
           <tr>
-            <td><b>{{ riga.nome }}</b><div class="prod-sub">{{ riga.lsl|floatformat:4 }} – {{ riga.usl|floatformat:4 }}</div></td>
+            <td>{% if riga.idt %}<i class="prot-id-i{% if not riga.idt.simbolo %} is-sigla{% endif %}" title="{{ riga.idt.nome }}" aria-label="{{ riga.idt.nome }}">{% if riga.idt.simbolo %}{{ riga.idt.simbolo }}{% else %}{{ riga.idt.nome|slice:":3" }}{% endif %}</i> {% endif %}<b>{{ riga.nome }}</b><div class="prod-sub">{{ riga.lsl|floatformat:4 }} – {{ riga.usl|floatformat:4 }}</div></td>
             {% for v, colore in riga.celle %}<td class="prod-num{% if v.fuori %} is-fuori{% endif %}">{% if v %}{% if v.fuori %}<b>{{ v.x|floatformat:4 }}</b>{% else %}{{ v.x|floatformat:4 }}{% endif %}{% else %}<span class="prod-zero">—</span>{% endif %}</td>{% endfor %}
             <td class="prod-num">{% if riga.delta is not None %}<span class="{% if riga.cambia and riga.delta > 0 %}prod-cmp-su{% elif riga.cambia %}prod-cmp-giu{% endif %}">{% if riga.delta >= 0 %}+{% endif %}{{ riga.delta|floatformat:4 }}</span><div class="prod-sub">{% if riga.delta_pct is not None %}{% if riga.delta_pct >= 0 %}+{% endif %}{{ riga.delta_pct }}% toll.{% endif %}</div>{% else %}—{% endif %}</td>
             <td><span class="prod-cmp-bar"><span class="prod-tolbar-zona"></span><span class="prod-tolbar-centro"></span>{% for v, colore in riga.celle %}{% if v and v.pos is not None %}<span class="prod-cmp-x" style="left:{{ v.pos|stringformat:'.0f' }}%;background:{{ colore }}"></span>{% endif %}{% endfor %}</span></td>

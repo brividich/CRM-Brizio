@@ -36,13 +36,14 @@ VERBI = {
     "allegato_tolto": "ha tolto un allegato da", "allegato_ripristinato": "ha ripristinato un allegato di",
     "elimina": "ha eliminato",
     "passo": "ha aggiunto un passo a",
+    "misura_cmm": "ha aggiunto una misura dal report CMM a",
 }
 # Filtro «Azione» della pagina → azioni registrate.
 GRUPPI = {
     "inserimento": {"crea"},
     "clona": {"crea"},
     "modifica": {"aggiorna", "qualita", "aggiorna_avanzamento", "approva", "respingi", "richiedi_modifica",
-                 "op_modificato", "prendi_in_carico"},
+                 "op_modificato", "prendi_in_carico", "misura_cmm"},
     "chiusura": {"chiudi", "riapri"},
     "segnalazioni": {"segnalato", "risposta_cliente", "risposta_terzista"},
     "informazioni": {"richiesta_info", "risposta_info"},

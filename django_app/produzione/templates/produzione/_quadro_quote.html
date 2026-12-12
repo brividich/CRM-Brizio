@@ -1,0 +1,43 @@
+{# Tutte le quote dell'OP, pezzo per pezzo, con la segnalazione che le copre: sezione «Quote e segnalazioni» della scheda OP e pannello laterale di Gestione anomalie (quadro, url_segnala, url_gestione; pannello, anomalia, solo_sn). #}
+<section class="prot prot-quadro" data-quadro data-segnala="{{ url_segnala }}"{% if anomalia %} data-anomalia="{{ anomalia }}" data-aggiungi="{% url 'api_anomalie_misura_cmm_aggiungi' %}"{% endif %}>
+  <div class="prot-barra">
+    <span class="prot-titolo">{% if solo_sn %}Quote di {{ solo_sn }}{% else %}Quote dell'OP{% endif %}</span>
+    <button type="button" class="prot-filtro is-on" data-quadro-filtro="">Tutte <b>{{ quadro.conta.tutte }}</b></button>
+    <button type="button" class="prot-filtro" data-quadro-filtro="fuori" title="Fuori tolleranza o da verificare">Fuori <b>{{ quadro.conta.fuori }}</b></button>
+    <button type="button" class="prot-filtro" data-quadro-filtro="da" title="Quote fuori o da verificare che nessuna anomalia segnala">Da segnalare <b>{{ quadro.conta.da_segnalare }}</b></button>
+    <button type="button" class="prot-filtro" data-quadro-filtro="si" title="Quote già dentro una segnalazione">Segnalate <b>{{ quadro.conta.segnalate }}</b></button>
+    <span class="prot-spazio"></span>
+    {% if pannello and url_scheda %}<a class="prot-filtro" href="{{ url_scheda }}" target="_blank" rel="noopener">Apri nella scheda OP</a>{% endif %}
+    <a class="prod-btn prod-btn-piccolo prod-btn-primary" data-quadro-segnala href="{{ url_segnala }}" hidden>Apri segnalazione con <b>0</b> quote</a>
+  </div>
+  {% if quadro.pezzi %}
+  <div class="prot-tabella">
+    <table class="prot-tab" data-fm-table-skip="1">
+      <thead><tr><th class="prot-spunta"><input type="checkbox" data-quadro-tutte title="Tutte le quote da segnalare" aria-label="Scegli tutte le quote fuori non ancora segnalate"></th><th class="l">Quota</th><th class="prot-id" title="Il tipo di caratteristica scritto nella colonna ID del report">ID</th><th>Nominale</th><th>Toll. sup</th><th>Toll. inf</th><th>Misurato</th><th class="l">Grafico</th><th>Fuori di</th><th class="l">Segnalazione</th></tr></thead>
+      {% for p in quadro.pezzi %}
+      <tbody>
+        <tr class="prot-gruppo"><th colspan="10" scope="rowgroup">S/N {{ p.sn }} <span>· {{ p.righe|length }} quote{% if p.fuori %} · {{ p.fuori }} fuori{% endif %}{% if p.da_segnalare %} · {{ p.da_segnalare }} da segnalare{% endif %}</span></th></tr>
+        {% for r in p.righe %}{% with m=r.m %}
+        <tr class="prot-riga is-{{ r.stato }}{% if r.mia %} is-mia{% endif %}" data-segnalata="{% if r.segnalazioni %}si{% elif r.da_segnalare %}da{% else %}no{% endif %}" data-fuori="{% if r.critica %}1{% else %}0{% endif %}" data-quota-pannello="{% url 'produzione:api_quota_pannello' %}?r={{ r.report.id }}&amp;i={{ m.indice }}" data-titolo="{{ m.nome }} · {{ p.sn }}" tabindex="0">
+          <td class="prot-spunta"><input type="checkbox" data-quadro-quota value="{{ r.report.id }}:{{ m.indice }}"{% if r.da_segnalare %} data-da-segnalare="1"{% endif %} aria-label="Scegli {{ m.nome }} di {{ p.sn }} per la segnalazione"></td>
+          <td class="l"><span class="prot-ic is-{{ r.stato }}" title="{% if r.stato == 'fuori' %}Fuori tolleranza{% elif r.stato == 'verifica' %}Da verificare: il calcolo e l'eccedenza del report non coincidono{% elif r.stato == 'limite' %}Al limite (oltre l'80%){% else %}In tolleranza{% endif %}"></span> <b>{{ m.nome }}</b><span class="prot-tipo">{{ r.report.programma_base }} · {{ r.report.data|date:"d/m/Y" }}</span></td>
+          <td class="l prot-id">{% if r.idt %}<i title="{{ r.idt.nome }}" aria-label="{{ r.idt.nome }}"{% if not r.idt.simbolo %} class="is-sigla"{% endif %}>{% if r.idt.simbolo %}{{ r.idt.simbolo }}{% else %}{{ r.idt.nome|slice:":3" }}{% endif %}</i>{% else %}<span class="prod-nota">—</span>{% endif %}</td>
+          <td>{{ m.nominale|floatformat:4 }}</td>
+          <td>{% if m.tol_sup > 0 %}+{% endif %}{{ m.tol_sup|floatformat:4 }}</td>
+          <td>{% if m.tol_inf > 0 %}+{% endif %}{{ m.tol_inf|floatformat:4 }}</td>
+          <td class="prot-mis"><b>{{ m.misurato|floatformat:4 }}</b></td>
+          <td class="l">{% if r.g %}{% include "produzione/_grafico_dev.html" %}{% endif %}</td>
+          <td class="prot-ecc">{% if r.ecc is not None %}{% if r.ecc > 0 %}+{% endif %}{{ r.ecc|floatformat:4 }}{% endif %}</td>
+          <td class="l prot-segn">{% for s in r.segnalazioni %}<a class="prod-stato {% if s.aperta %}is-allerta{% else %}is-attivo{% endif %}" href="{{ url_gestione }}&amp;anomalia={{ s.id }}" title="{% if s.aperta %}Anomalia aperta{% else %}Anomalia chiusa{% endif %}{% if not s.certo %} · collegata dal nome della caratteristica{% endif %}">{% if r.mia and s.id == anomalia %}Questa anomalia{% else %}Anomalia {{ s.id }}{% endif %}{% if not s.certo %} ~{% endif %}</a> {% empty %}{% if r.da_segnalare %}<span class="prod-stato is-warning">Da segnalare</span>{% endif %}{% if anomalia and solo_sn %} <button type="button" class="prod-btn prod-btn-piccolo" data-quadro-aggiungi="{{ r.report.id }}:{{ m.indice }}" title="Aggiunge la misura all'anomalia {{ anomalia }}">+ Aggiungi</button>{% endif %}{% endfor %}</td>
+        </tr>
+        {% endwith %}{% endfor %}
+      </tbody>
+      {% endfor %}
+    </table>
+  </div>
+  <div class="prot-legenda"><span><i class="z"></i>tolleranza</span><span><i class="ok"></i>dentro</span><span><i class="li"></i>al limite</span><span><i class="fu"></i>fuori</span><span class="prot-spazio"></span><span>Di ogni pezzo e fase conta l'ultimo report valido · clic su una quota: la sua analisi · «~» = collegata dal nome della caratteristica</span></div>
+  {% if quadro.troncato %}<p class="prot-limite">Le prime 3.000 quote dell'OP: le altre sono nei report dei singoli pezzi.</p>{% endif %}
+  {% else %}
+  <p class="prod-vuoto">Nessun report CMM letto {% if solo_sn %}per questo pezzo{% else %}per questo OP{% endif %}.</p>
+  {% endif %}
+</section>

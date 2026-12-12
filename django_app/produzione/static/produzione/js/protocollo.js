@@ -32,79 +32,14 @@
   var righe = Array.prototype.slice.call(sez.querySelectorAll(".prot-riga"));
   var foglie = sez.querySelectorAll(".prot-foglia");
 
-  function num(v, cifre, segno) {
-    if (v === null || v === undefined) return "—";
-    var s = Number(v).toFixed(cifre === undefined ? 4 : cifre).replace(".", ",");
-    return segno && v > 0 ? "+" + s : s;
-  }
-  function esc(s) {
-    return String(s || "").replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; });
-  }
-
-  /* Carta dei singoli valori: fascia di tolleranza, limiti, media; il pezzo di questo report cerchiato. */
-  function carta(q) {
-    var s = q.serie || [];
-    if (s.length < 2) return "<p class='prod-nota'>Andamento: servono almeno due pezzi validi dello stesso programma.</p>";
-    var w = 300, h = 130, sx = 28, dx = 6, top = 8, bot = 16;
-    var xs = s.map(function (p) { return p[0]; });
-    var lo = Math.min(q.lsl, Math.min.apply(null, xs)), hi = Math.max(q.usl, Math.max.apply(null, xs));
-    var pad = (hi - lo) * 0.12 || 0.001;
-    lo -= pad; hi += pad;
-    function y(v) { return top + (hi - v) / (hi - lo) * (h - top - bot); }
-    function x(i) { return sx + i * (w - sx - dx) / (s.length - 1); }
-    var media = xs.reduce(function (a, b) { return a + b; }, 0) / xs.length;
-    var pts = s.map(function (p, i) { return x(i).toFixed(1) + "," + y(p[0]).toFixed(1); }).join(" ");
-    var punti = s.map(function (p, i) {
-      return "<circle class='p" + (p[1] ? " is-fuori" : "") + (p[2] === q.corrente ? " is-qui" : "") + "' cx='" + x(i).toFixed(1) +
-        "' cy='" + y(p[0]).toFixed(1) + "' r='" + (p[2] === q.corrente ? 4 : 2.6) + "'><title>" + num(p[0]) + "</title></circle>";
-    }).join("");
-    function riga(v, cls, et) {
-      return "<line class='" + cls + "' x1='" + sx + "' x2='" + (w - dx) + "' y1='" + y(v).toFixed(1) + "' y2='" + y(v).toFixed(1) + "'/>" +
-        "<text x='" + (sx - 3) + "' y='" + (y(v) + 3).toFixed(1) + "' text-anchor='end'>" + et + "</text>";
-    }
-    return "<svg class='prot-carta' viewBox='0 0 " + w + " " + h + "' preserveAspectRatio='none' role='img' aria-label='Andamento sugli ultimi " + s.length + " pezzi'>" +
-      "<rect class='fascia' x='" + sx + "' y='" + y(q.usl).toFixed(1) + "' width='" + (w - sx - dx) + "' height='" + (y(q.lsl) - y(q.usl)).toFixed(1) + "'/>" +
-      riga(q.usl, "lim", "LS") + riga(q.lsl, "lim", "LI") +
-      riga(media, "med", Math.min(Math.abs(y(media) - y(q.usl)), Math.abs(y(media) - y(q.lsl))) < 10 ? "" : "x̄") +
-      "<polyline class='linea' points='" + pts + "'/>" + punti +
-      "<text x='" + (w - dx) + "' y='" + (h - 3) + "' text-anchor='end'>ultimi " + s.length + " pezzi →</text></svg>";
-  }
-
-  function indice(etichetta, valore, classe, sotto) {
-    return "<div class='" + (classe || "") + "'>" + etichetta + "<b>" + valore + "</b>" + (sotto ? "<small>" + sotto + "</small>" : "") + "</div>";
-  }
-
   function mostra(i, scorri) {
     var q = quote[i];
     if (!q) return;
     righe.forEach(function (r) { r.classList.toggle("is-sel", r.getAttribute("data-i") === String(i)); });
     Array.prototype.forEach.call(foglie, function (f) { f.classList.toggle("is-sel", f.getAttribute("data-i") === String(i)); });
-    var cpkCl = q.cpk === null || q.cpk === undefined ? "" : (q.cpk < 1 ? "is-ko" : (q.cpk < 1.33 ? "is-wa" : "is-ok"));
-    var vb = function (v) { return v === null || v === undefined ? "—" : num(v, 2); };
     var andamento = sez.getAttribute("data-andamento") + "&q=" + encodeURIComponent(q.chiave) + "&nom=" + Number(q.nom).toFixed(4);
     var anomalia = sez.getAttribute("data-anomalia");
-    det.innerHTML =
-      "<h3><span class='prot-ic is-" + q.stato + "' aria-hidden='true'></span>" + esc(q.nome) + "</h3>" +
-      "<div class='prot-kv'><span>Nominale</span><b>" + num(q.nom) + "</b>" +
-      "<span>Tolleranza sup / inf</span><b>" + num(q.sup, 4, true) + " / " + num(q.inf, 4, true) + "</b>" +
-      "<span>Misurato</span><b class='" + (q.stato === "fuori" ? "is-fuori" : "") + "'>" + num(q.x) + "</b>" +
-      "<span>Deviazione</span><b>" + num(q.dev, 4, true) + "</b>" +
-      (q.ecc !== null ? "<span>Fuori di</span><b class='is-fuori'>" + num(q.ecc, 4, true) + "</b>" : "") +
-      "<span>Tolleranza usata</span><b>" + (q.u === null ? "—" : q.u + "%") + "</b>" +
-      "<span>Pezzo prima</span><b>" + num(q.prima) + "</b></div>" +
-      "<div class='prot-det-sez'>Andamento sul programma</div>" + carta(q) +
-      "<div class='prot-indici'>" +
-      indice("Cpk", q.cpk === null || q.cpk === undefined ? "—" : num(q.cpk, 2), cpkCl) +
-      indice("Ppk", q.ppk === null || q.ppk === undefined ? "—" : num(q.ppk, 2), q.ppk === null || q.ppk === undefined ? "" : (q.ppk < 1 ? "is-ko" : (q.ppk < 1.33 ? "is-wa" : "is-ok"))) +
-      indice("Rischio", q.rischio === null || q.rischio === undefined ? "—" : Math.round(q.rischio * 100) + "%", q.rischio >= 0.1 ? "is-ko" : (q.rischio >= 0.01 ? "is-wa" : "")) +
-      indice("Deriva", q.deriva ? "sì" : "no", q.deriva ? "is-wa" : "") +
-      indice("Fuori", q.n ? q.n_fuori + " / " + q.n : "—", q.n_fuori ? "is-ko" : "") +
-      indice("Verdetto", q.verdetto || "—", q.verdetto === "non capace" ? "is-ko" : (q.verdetto === "al limite" ? "is-wa" : (q.verdetto === "capace" ? "is-ok" : "")),
-        q.cpk_basso !== null && q.cpk_basso !== undefined && q.cpk_alto !== null && q.cpk_alto !== undefined ? num(q.cpk_basso, 2) + "–" + num(q.cpk_alto, 2) + " (95%)" : "") +
-      "</div>" +
-      "<div class='prot-det-azioni'>" + (q.pk && sez.getAttribute("data-quota") ? "<a class='prod-btn prod-btn-piccolo' href='" + esc(sez.getAttribute("data-quota").replace(/0\/?$/, q.pk + "/")) + "'>Pagina della quota</a>" : "") +
-      "<a class='prod-btn prod-btn-piccolo' href='" + esc(andamento) + "'>Analisi quote</a>" +
-      (anomalia ? "<a class='prod-btn prod-btn-piccolo prod-btn-primary' href='" + esc(anomalia) + "'>Apri anomalia</a>" : "") + "</div>";
+    det.innerHTML = window.ProtQuota.html(q, { andamento: andamento, anomalia: anomalia, quota: sez.getAttribute("data-quota"), gestione: sez.getAttribute("data-gestione") });
     if (scorri) {
       var r = sez.querySelector(".prot-riga[data-i='" + i + "']");
       if (r) { r.focus({ preventScroll: true }); r.scrollIntoView({ block: "nearest" }); }
