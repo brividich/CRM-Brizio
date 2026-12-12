@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Scheda professionale: mansioni «Revocate»
+
+- Nel Mansionario della scheda le mansioni tolte con una richiesta di rimozione approvata restano visibili come «Revocata» (richiesta, data, chi ha approvato), insieme a sospese e attivabili; una mansione riassegnata non è più revocata. Anche nel MOD.053 PDF («Mansioni revocate»).
+- Nessuna migrazione: si legge dalle richieste. File: `anagrafica/services/scheda_professionale.py`, `services/storico_persona_pdf.py`, `views_scheda_professionale.py`, `pages/scheda_professionale.html`, `tests_scheda_professionale.py`, guida e `docs/moduli/anagrafica.md`.
+
 ### Sessioni formative: lezioni (una riga per data, con i presenti)
 
 - Nuova sezione «Lezioni» nella sessione formativa con «+ Lezione»: data, ore, argomento, docente o tutor, competenza (o tutta la sessione), presenti. Totale ore in testa, «Togli» tracciato nella storia, lezioni nel PDF della sessione. Le registrano responsabile, Qualità o HR finché la sessione non è firmata.

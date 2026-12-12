@@ -53,6 +53,16 @@ def build_pdf(legacy_id: int, persona: dict) -> bytes:
 
     from . import scheda_professionale as sp
 
+    revocate = sp.mansioni_revocate(legacy_id, sp.mansioni_persona(legacy_id))
+    if revocate:
+        story += section_heading("Mansioni revocate", theme, styles)
+        righe = [[P(h, styles["table_header"]) for h in ["Mansione", "Richiesta", "Revocata il", "Approvata da"]]]
+        righe += [[P(m["nome"], styles["cell"]), P(m["codice"], styles["cell"]),
+                   P(f"{m['revocata_il']:%d/%m/%Y}" if m["revocata_il"] else "-", styles["cell"]), P(m["da"] or "-", styles["cell"])]
+                  for m in revocate]
+        story.append(data_table(righe, theme, col_widths=[None, 100, 70, 140], repeat_rows=1))
+        story.append(Spacer(1, 3 * mm))
+
     def data(d):
         return f"{d:%d/%m/%Y}" if d else "-"
 
