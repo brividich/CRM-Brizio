@@ -209,6 +209,14 @@ def storico_competenza(legacy_id: int, voce_id: int, catalogo_id) -> list:
 # --- Cartella professionale: le tabelle sotto le sei righe (layout della Qualità) ---------------------------------
 
 MODI = {"P": "Pregressa", "A": "Apprendimento", "C": "Corso"}
+SCALA = "ILUO"
+
+
+def metro(livello: dict | None, richiesto: dict | None = None) -> list[dict]:
+    """La scala dei livelli a tacche: quelle raggiunte piene, quella richiesta segnata."""
+    ha = SCALA.find(livello["codice"]) if livello else -1
+    serve = SCALA.find(richiesto["codice"]) if richiesto else -1
+    return [{"codice": c, "pieno": i <= ha, "richiesto": i == serve} for i, c in enumerate(SCALA)]
 
 
 def _richieste_persona(legacy_id: int):
@@ -248,7 +256,10 @@ def cartella_mansionario(legacy_id: int, mansioni: list[dict]) -> list[dict]:
         sua = per_mansione.get(m["mansione_id"])
         s = sua or linea
         sospesa = m["stato"] == "Sospesa"
+        fatte = sum(1 for c in m["competenze"] if c["livello"] and not c["sotto"] and not c["manca"])
+        tot = len(m["competenze"])
         out.append({**m, "sessione": s, "stato_mansione": "Sospesa" if sospesa else "Attiva", "sospesa": sospesa,
+                    "metro": metro(m["livello"]), "fatte": fatte, "tot": tot, "pct": round(100 * fatte / tot) if tot else 0,
                     "in_formazione": bool(sua and sua["aperta"]) and not sospesa})
     return out
 
@@ -266,7 +277,7 @@ def cartella_competenze(legacy_id: int, mansioni: list[dict]) -> list[dict]:
             chiave = ("v", c["id"])
             if chiave not in voci:
                 voci[chiave] = {"nome": c["nome"], "livello": c["livello"], "voce_id": c["id"], "catalogo_id": c["catalogo_id"],
-                                "mansione_ab": m["id"]}
+                                "mansione_ab": m["id"], "richiesto": c["richiesto"], "sotto": bool(c["sotto"] or c["manca"])}
     righe = list(Riga.objects.filter(legacy_anagrafica_id=legacy_id).exclude(stato=Riga.STATO_GIA_PRESENTE)
                  .select_related("sessione").order_by("sessione__aperta_il", "pk"))
     per_catalogo = {v["catalogo_id"]: k for k, v in voci.items() if v["catalogo_id"]}
@@ -289,6 +300,8 @@ def cartella_competenze(legacy_id: int, mansioni: list[dict]) -> list[dict]:
                 "valutata_il": timezone.localtime(r.valutato_il).date() if r and r.valutato_il and not formazione else None,
                 "sessione": {"codice": r.sessione.codice, "url": reverse("anagrafica:sessione", args=[r.sessione_id])} if r else None,
                 "formazione": formazione, "voce_id": v["voce_id"], "mansione_ab": v["mansione_ab"],
+                "metro": metro(livello, v.get("richiesto")), "richiesto": v.get("richiesto"),
+                "sotto": bool(v.get("sotto")) and not formazione,
                 "acquisita": bool(v["livello"]) or bool(r and r.fatta)}
 
     out = []
@@ -376,4 +389,23 @@ def mansioni_attivabili(legacy_id: int, mansioni: list[dict]) -> list[dict]:
                for v in voci_):
             out.append({"mansione_id": voci_[0].mansione_id, "nome": voci_[0].mansione.nome, "competenze": len(voci_)})
     out.sort(key=lambda x: x["nome"].casefold())
+    return out
+
+
+def cartella_qualifiche(legacy_id: int) -> list[dict]:
+    """Le qualifiche della persona: durata, rilascio, scadenza, stato. Prima le scadute, poi per scadenza."""
+    from ..models import DipendenteQualifica
+
+    out = []
+    for q in DipendenteQualifica.objects.filter(legacy_anagrafica_id=legacy_id).select_related("tipo"):
+        if q.is_scaduta:
+            stato, tono = "Scaduta", "danger"
+        elif q.in_scadenza:
+            stato, tono = "In scadenza", "warning"
+        else:
+            stato, tono = "Attiva", "ok"
+        out.append({"nome": q.tipo.nome, "durata": q.tipo.durata_mesi, "rilascio": q.data_conseguimento,
+                    "scadenza": q.data_scadenza, "stato": stato, "tono": tono, "scaduta": q.is_scaduta,
+                    "ente": q.ente, "numero": q.numero, "verificata": q.verificata, "documento": bool(q.documento)})
+    out.sort(key=lambda x: (not x["scaduta"], x["scadenza"] is None, x["scadenza"] or 0, x["nome"].casefold()))
     return out

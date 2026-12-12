@@ -51,27 +51,48 @@ def build_pdf(legacy_id: int, persona: dict) -> bytes:
         story.append(P("Nessuna mansione assegnata.", styles["body"]))
     story.append(Spacer(1, 3 * mm))
 
+    from . import scheda_professionale as sp
+
+    def data(d):
+        return f"{d:%d/%m/%Y}" if d else "-"
+
+    mansioni = sp.mansioni_persona(legacy_id)
     story += section_heading("Competenze", theme, styles)
-    if persona["competenze"]:
-        righe = [[P(h, styles["table_header"]) for h in ["Competenza", "Mansione", "Livello", "Richiesto"]]]
-        righe += [[P(c["nome"], styles["cell"]), P(c["mansione"], styles["cell"]),
-                   P((c["livello"] or {}).get("codice", "-"), styles["cell"]),
-                   P((c["richiesto"] or {}).get("codice", "-"), styles["cell"])] for c in persona["competenze"]]
-        story.append(data_table(righe, theme, col_widths=[None, 140, 50, 56], repeat_rows=1))
+    competenze = [c for c in sp.cartella_competenze(legacy_id, mansioni) if c["acquisita"] or c["formazione"]]
+    if competenze:
+        righe = [[P(h, styles["table_header"]) for h in ["Competenza", "Livello", "Richiesto", "Modalità", "Ultima valutazione", "Sessione"]]]
+        for c in competenze:
+            livello = (c["livello"] or {}).get("codice", "-")
+            righe.append([P(c["nome"], styles["cell"]), P(f"{livello} (da raggiungere)" if c["formazione"] else livello, styles["cell"]),
+                          P((c["richiesto"] or {}).get("codice", "-"), styles["cell"]), P(c["modo_nome"] or "-", styles["cell"]),
+                          P("In corso" if c["formazione"] else data(c["valutata_il"]), styles["cell"]),
+                          P(c["sessione"]["codice"] if c["sessione"] else "-", styles["cell"])])
+        story.append(data_table(righe, theme, col_widths=[None, 70, 50, 80, 70, 80], repeat_rows=1))
     else:
-        story.append(P("Nessuna competenza richiesta dalle sue mansioni.", styles["body"]))
+        story.append(P("Nessuna competenza acquisita o in formazione.", styles["body"]))
+    story.append(Spacer(1, 3 * mm))
+
+    story += section_heading("Qualifiche", theme, styles)
+    qualifiche = sp.cartella_qualifiche(legacy_id)
+    if qualifiche:
+        righe = [[P(h, styles["table_header"]) for h in ["Qualifica", "Durata (mesi)", "Rilascio", "Scadenza", "Stato"]]]
+        righe += [[P(q["nome"], styles["cell"]), P(str(q["durata"] or "-"), styles["cell"]), P(data(q["rilascio"]), styles["cell"]),
+                   P(data(q["scadenza"]) if q["scadenza"] else "Senza scadenza", styles["cell"]), P(q["stato"], styles["cell"])]
+                  for q in qualifiche]
+        story.append(data_table(righe, theme, col_widths=[None, 70, 70, 80, 80], repeat_rows=1))
+    else:
+        story.append(P("Nessuna qualifica registrata.", styles["body"]))
     story.append(Spacer(1, 3 * mm))
 
     story += section_heading("Sessioni formative", theme, styles)
-    sessioni = sessioni_persona(legacy_id)
+    sessioni = sp.cartella_sessioni(legacy_id)
     if sessioni:
-        righe = [[P(h, styles["table_header"]) for h in ["Sessione", "Oggetto", "Modalità", "Esito", "Chiusa il"]]]
-        for s in sessioni:
-            modi = sorted({r.get_modalita_display() for r in s.righe.all() if r.modalita})
-            righe.append([P(s.codice, styles["cell"]), P(s.richiesta.oggetto, styles["cell"]),
-                          P(", ".join(modi) or "-", styles["cell"]), P(s.get_stato_display(), styles["cell"]),
-                          P(f"{timezone.localtime(s.chiusa_il):%d/%m/%Y}" if s.chiusa_il else "-", styles["cell"])])
-        story.append(data_table(righe, theme, col_widths=[80, None, 100, 80, 60], repeat_rows=1))
+        righe = [[P(h, styles["table_header"]) for h in ["Sessione", "Causale", "Mansione", "Competenze", "Modalità", "Stato", "Chiusa il"]]]
+        for x in sessioni:
+            righe.append([P(x["codice"], styles["cell"]), P(x["causale"], styles["cell"]), P(x["mansione"] or "-", styles["cell"]),
+                          P("; ".join(x["competenze"]), styles["cell"]), P(x["modi"] or "-", styles["cell"]),
+                          P(x["stato"], styles["cell"]), P(data(x["chiusa_il"]), styles["cell"])])
+        story.append(data_table(righe, theme, col_widths=[68, 80, 80, None, 46, 66, 54], repeat_rows=1))
     else:
         story.append(P("Nessuna sessione formativa.", styles["body"]))
     story.append(Spacer(1, 3 * mm))

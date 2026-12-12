@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Scheda professionale: Qualifiche, colore e rilievo, MOD.053 allineato
+
+- Nuova sezione «Qualifiche» (durata, rilascio, scadenza, stato, evidenza; scadute in rosso e per prime). Stessa struttura di prima (sei righe + tabelle), con bordo colorato per sezione, livelli a tacche rispetto al richiesto, barra «competenze al livello richiesto» per mansione, bollino della modalità P/A/C.
+- «MOD.053 PDF» dalla scheda: lo storico della persona ora ha le competenze una volta sola con modalità, ultima valutazione e sessione, le qualifiche e le sessioni con la causale (comprese quelle della linea di partenza).
+- Nessuna migrazione. File: `anagrafica/services/scheda_professionale.py`, `services/storico_persona_pdf.py`, `views_scheda_professionale.py`, `pages/scheda_professionale.html`, `tests_scheda_professionale.py`, guida e `docs/moduli/anagrafica.md`.
+
 ### Confronto HR TOOLS: le correzioni di «Integrità dati» non sono più «da sistemare a mano»
 - Il 12/12, dopo «Corsi doppi» e «Date da correggere», il confronto è passato da 305 a 849 righe «da sistemare»: 589 erano falsi allarmi. «Iscrizione doppia» contava anche l'edizione doppia annullata dall'accorpamento, con la sua iscrizione ritirata; «completamento con altra data» segnalava i completamenti portati all'ultima presenza, perché HR TOOLS ha solo la fine del corso.
 - Ora: le edizioni annullate e le iscrizioni ritirate si guardano solo se la persona non è iscritta in un'edizione valida; tra due edizioni dello stesso giorno nel corso accorpato vale quella col codice corso di HR TOOLS; il completamento della stessa edizione con la data tra inizio e fine corso è a posto. Le righe che prima erano a posto restano a posto: la regola toglie segnalazioni, non ne aggiunge.
