@@ -1055,3 +1055,80 @@ def da_fare(a) -> dict:
     for chiave in ("da_valutare", "da_firmare", "da_firmare_io", "da_chiudere"):
         out[chiave] = righe(out[chiave])
     return out
+
+
+# --- Lezioni: una riga per data, con chi c'era -------------------------------------------------
+
+def motivo_non_lezione(a, sessione: S) -> str:
+    if e_linea(sessione):
+        return "Un riconoscimento dell'esperienza pregressa non ha lezioni."
+    if not sessione.aperta:
+        return "La sessione è chiusa."
+    if sessione.firma_approvatore_il:
+        return "La sessione è già firmata: le lezioni non cambiano più."
+    if a.gestione or any(p.legacy_anagrafica_id in a.team for p in sessione.partecipanti.all()):
+        return ""
+    return "Le lezioni le registra il responsabile della persona, la Qualità o HR."
+
+
+def lezioni(sessione: S) -> list[dict]:
+    """Le lezioni della sessione in ordine di data, con la competenza e gli id delle persone presenti."""
+    out = []
+    for lez in sessione.lezioni.select_related("riga").prefetch_related("presenti"):
+        out.append({"l": lez, "competenza": lez.riga.competenza_nome if lez.riga_id else "",
+                    "presenti": [p.legacy_anagrafica_id for p in lez.presenti.all()]})
+    return out
+
+
+def ore_lezioni(sessione: S) -> Decimal:
+    return sum((lez.ore for lez in sessione.lezioni.all()), Decimal("0"))
+
+
+@transaction.atomic
+def aggiungi_lezione(a, sessione: S, *, data, ore, argomento: str, docente: str = "", riga_id=None, presenti=()):
+    from ..models_sessioni import SessioneLezione
+
+    motivo = motivo_non_lezione(a, sessione)
+    if motivo:
+        raise SessioneNonValida(motivo)
+    giorno = _data(data)
+    if giorno is None:
+        raise SessioneNonValida("Indica la data della lezione.")
+    if giorno > timezone.localdate():
+        raise SessioneNonValida("La lezione si registra quando è stata fatta: la data non può essere futura.")
+    durata = _ore(ore)
+    if durata is None:
+        raise SessioneNonValida("Indica le ore della lezione.")
+    if durata > 24:
+        raise SessioneNonValida("Una lezione non può durare più di 24 ore: registra una riga per data.")
+    argomento = (argomento or "").strip()
+    if len(argomento) < 3:
+        raise SessioneNonValida("Indica l'argomento della lezione.")
+    riga = None
+    if riga_id:
+        riga = sessione.righe.filter(pk=riga_id).first()
+        if riga is None:
+            raise SessioneNonValida("La competenza scelta non è di questa sessione.")
+    partecipanti = {p.legacy_anagrafica_id: p for p in sessione.partecipanti.all()}
+    scelti = [partecipanti[i] for i in dict.fromkeys(int(x) for x in presenti if str(x).isdigit()) if i in partecipanti]
+    if not scelti and len(partecipanti) == 1:
+        scelti = list(partecipanti.values())
+    if not scelti:
+        raise SessioneNonValida("Indica chi era presente alla lezione.")
+    lez = SessioneLezione.objects.create(sessione=sessione, data=giorno, ore=durata, argomento=argomento[:300],
+                                         docente_nome=(docente or "").strip()[:160], riga=riga,
+                                         registrata_da_nome=(a.nome or "")[:160])
+    lez.presenti.set(scelti)
+    _evento(sessione, a, "Lezione registrata", riga=riga, dopo=f"{giorno:%d/%m/%Y} · {durata} ore",
+            nota=f"{argomento} · presenti: {len(scelti)} di {len(partecipanti)}")
+    return lez
+
+
+@transaction.atomic
+def togli_lezione(a, lezione) -> None:
+    sessione = lezione.sessione
+    motivo = motivo_non_lezione(a, sessione)
+    if motivo:
+        raise SessioneNonValida(motivo)
+    _evento(sessione, a, "Lezione tolta", prima=f"{lezione.data:%d/%m/%Y} · {lezione.ore} ore", nota=lezione.argomento)
+    lezione.delete()

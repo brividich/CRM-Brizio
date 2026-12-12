@@ -31,6 +31,10 @@
 body.theme-dark .sf-tetto { background:rgba(245,158,11,.12); border-color:rgba(245,158,11,.35); color:#fbbf24; }
 body.theme-dark .sf-evid.sf-manca { color:#fbbf24; }
 .sf-tab td { vertical-align:top; }
+.sf-lez-testa { display:inline-flex; align-items:center; gap:12px; }
+.sf-lez-testa .rq-btn { text-transform:none; letter-spacing:0; }
+.sf-lez-riga { display:grid; grid-template-columns:160px 110px minmax(0,1fr); gap:12px; }
+@media (max-width:560px) { .sf-lez-riga { grid-template-columns:1fr 1fr; } .sf-lez-riga > div:last-child { grid-column:1 / -1; } }
 /* Finestra centrale di valutazione */
 .sf-modal { position:fixed; inset:0; z-index:1000; display:none; align-items:center; justify-content:center; background:rgba(15,23,42,.45); padding:16px; }
 .sf-modal.is-aperta { display:flex; }
@@ -132,6 +136,25 @@ body.theme-dark .sf-passo-firme input, body.theme-dark .sf-passo-firme textarea 
       <div class="es-s-legenda">{% for l in legenda %}<span><b>{{ l.codice }}</b> {{ l.parola }}</span>{% endfor %}</div>
       {% else %}<p class="es-s-vuoto">{% if avviso_senza_competenze %}{{ avviso_senza_competenze }} <a href="{% url 'anagrafica:mansionario_mansione' r.mansione_id %}#competenze">Apri le competenze richieste</a>{% else %}Nessuna competenza da valutare: la sessione serve solo per le firme.{% endif %}</p>{% endif %}
     </section></div>
+
+    {% if not linea %}<div class="fx-blocco fx-largo"><section class="es-s-card" id="lezioni">
+      <h2 class="es-s-h">Lezioni <span class="sf-lez-testa">{% if lezioni %}{{ lezioni|length }} lezion{{ lezioni|length|pluralize:"e,i" }} · {{ ore_lezioni }} ore{% else %}0{% endif %}
+        {% if not motivo_non_lezione %}<button type="button" class="rq-btn rq-btn-s" data-sf-lezione>+ Lezione</button>{% endif %}</span></h2>
+      {% if lezioni %}
+      <div class="es-tab-wrap" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab sf-tab">
+        <thead><tr><th>Data</th><th>Ore</th><th>Argomento</th><th>Competenza</th><th>Docente o tutor</th><th>Presenti</th><th></th></tr></thead>
+        <tbody>{% for x in lezioni %}<tr>
+          <td>{{ x.l.data|date:"d/m/Y" }}</td>
+          <td>{{ x.l.ore }}</td>
+          <td>{{ x.l.argomento }}</td>
+          <td>{{ x.competenza|default:"Tutta la sessione" }}</td>
+          <td>{{ x.l.docente_nome|default:"—" }}</td>
+          <td>{% if partecipanti|length > 1 %}{{ x.presenti|join:", " }}<span class="sf-evid">{{ x.presenti|length }} di {{ partecipanti|length }}</span>{% else %}{{ x.presenti|join:", " }}{% endif %}</td>
+          <td>{% if not motivo_non_lezione %}<form method="post" action="{% url 'anagrafica:sessione_lezione_togli' x.l.pk %}">{% csrf_token %}<button type="submit" class="rq-btn rq-btn-s" title="Toglie la lezione: resta scritto nella storia">Togli</button></form>{% endif %}</td>
+        </tr>{% endfor %}</tbody>
+      </table></div>
+      {% else %}<p class="es-s-vuoto">Nessuna lezione registrata.{% if motivo_non_lezione and s.aperta %} {{ motivo_non_lezione }}{% endif %}</p>{% endif %}
+    </section></div>{% endif %}
 
     <div class="fx-blocco"><section class="es-s-card">
       <h2 class="es-s-h">Che cosa si forma</h2>
@@ -261,6 +284,39 @@ body.theme-dark .sf-passo-firme input, body.theme-dark .sf-passo-firme textarea 
     <div class="sf-piede"><button type="button" class="rq-btn" data-sf-chiudi>Annulla</button><button type="submit" class="rq-btn rq-btn-p">Salva</button></div>
   </form>
 </div>
+
+{% if not linea and not motivo_non_lezione %}
+<div class="sf-modal" id="sf-modal-lezione" role="dialog" aria-modal="true" aria-labelledby="sf-lezione-titolo">
+  <form class="sf-box" method="post" id="sf-form-lezione" action="{% url 'anagrafica:sessione_lezione_aggiungi' s.pk %}">
+    {% csrf_token %}
+    <h2 id="sf-lezione-titolo">Nuova lezione<small>{{ s.codice }} · una riga per data</small></h2>
+    <div class="sf-campi">
+      <div class="sf-lez-riga">
+        <div><label class="sf-l" for="sf-lz-data">Data</label><input type="date" id="sf-lz-data" name="data" value="{{ oggi|date:'Y-m-d' }}" max="{{ oggi|date:'Y-m-d' }}" required></div>
+        <div><label class="sf-l" for="sf-lz-ore">Ore</label><input type="number" id="sf-lz-ore" name="ore" min="0.5" max="24" step="0.5" required></div>
+        <div><label class="sf-l" for="sf-lz-docente">Docente o tutor</label><input type="text" id="sf-lz-docente" name="docente" maxlength="160"></div>
+      </div>
+      <div><label class="sf-l" for="sf-lz-argomento">Argomento</label><input type="text" id="sf-lz-argomento" name="argomento" maxlength="300" minlength="3" required></div>
+      <div><label class="sf-l" for="sf-lz-riga">Competenza</label>
+        <select id="sf-lz-riga" name="riga"><option value="">Tutta la sessione</option>{% for x in righe %}<option value="{{ x.r.pk }}">{{ x.r.competenza_nome }}{% if partecipanti|length > 1 %} · {{ x.persona }}{% endif %}</option>{% endfor %}</select></div>
+      {% if partecipanti|length > 1 %}<div><label class="sf-l">Presenti</label>
+        <div class="rq-scelte">{% for x in partecipanti %}<label><input type="checkbox" name="presenti" value="{{ x.p.legacy_anagrafica_id }}" checked> {{ x.nome }}</label>{% endfor %}</div></div>
+      {% else %}{% for x in partecipanti %}<input type="hidden" name="presenti" value="{{ x.p.legacy_anagrafica_id }}">{% endfor %}{% endif %}
+    </div>
+    <div class="sf-piede"><button type="button" class="rq-btn" data-sf-chiudi>Annulla</button><button type="submit" class="rq-btn rq-btn-p">Registra la lezione</button></div>
+  </form>
+</div>
+<script nonce="{{ csp_nonce }}">
+(function () {
+  var ml = document.getElementById('sf-modal-lezione');
+  document.querySelectorAll('[data-sf-lezione]').forEach(function (b) {
+    b.addEventListener('click', function () { ml.classList.add('is-aperta'); document.getElementById('sf-lz-ore').focus(); });
+  });
+  ml.addEventListener('click', function (e) { if (e.target === ml || e.target.hasAttribute('data-sf-chiudi')) ml.classList.remove('is-aperta'); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') ml.classList.remove('is-aperta'); });
+})();
+</script>
+{% endif %}
 
 <div class="sf-modal" id="sf-modal-corso" role="dialog" aria-modal="true" aria-labelledby="sf-corso-titolo">
   <form class="sf-box" method="post" id="sf-form-corso" data-base="{% url 'anagrafica:sessione_crea_corso' 0 %}">

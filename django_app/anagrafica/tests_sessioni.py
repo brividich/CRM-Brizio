@@ -650,3 +650,56 @@ class LineaDiPartenzaTests(_Scenario):
             r = self.client.post(reverse("anagrafica:sessione_conferma_linea", args=[s.pk]))
             self.assertEqual(r.status_code, 302)
             self.assertTrue(s.righe.filter(stato=Riga.STATO_POSITIVA, modalita="P").exists())
+
+
+class LezioniTests(_Scenario):
+    def test_una_riga_per_data_con_i_presenti(self):
+        s = self._aperta()
+        oggi = timezone.localdate()
+        riga = self._riga(s, self.v_misure)
+        svc.aggiungi_lezione(self.capo, s, data=oggi.isoformat(), ore="2,5", argomento="Uso del calibro", docente="Tutor di prova",
+                             riga_id=riga.pk, presenti=[str(self.rossi)])
+        svc.aggiungi_lezione(self.hr, s, data=oggi - timedelta(days=2), ore="4", argomento="Sicurezza sul tornio")
+        lezioni = svc.lezioni(s)
+        self.assertEqual([(x["l"].argomento, x["competenza"], x["presenti"]) for x in lezioni],
+                         [("Sicurezza sul tornio", "", [self.rossi]), ("Uso del calibro", "Misure", [self.rossi])])
+        self.assertEqual(str(svc.ore_lezioni(s)), "6.5")
+        self.assertTrue(s.eventi.filter(azione="Lezione registrata").count() == 2)
+        svc.togli_lezione(self.capo, lezioni[0]["l"])
+        self.assertEqual(len(svc.lezioni(s)), 1)
+        self.assertTrue(s.eventi.filter(azione="Lezione tolta").exists())
+
+    def test_controlli(self):
+        s = self._aperta()
+        oggi = timezone.localdate()
+        for extra, atteso in (({"data": ""}, "data"), ({"data": oggi + timedelta(days=1)}, "futura"), ({"ore": ""}, "ore"),
+                              ({"ore": "30"}, "24 ore"), ({"argomento": " "}, "argomento"), ({"riga_id": 999999}, "non è di questa")):
+            campi = {"data": oggi, "ore": "2", "argomento": "Prova", **extra}
+            with self.assertRaises(svc.SessioneNonValida) as cm:
+                svc.aggiungi_lezione(self.capo, s, **campi)
+            self.assertIn(atteso, str(cm.exception))
+        self.assertIn("responsabile", svc.motivo_non_lezione(self.estraneo, s))
+        self._valuta_tutto(s)
+        s = svc.firma_approvatore(self.rdd, s, visto_mod040=True)
+        self.assertIn("già firmata", svc.motivo_non_lezione(self.hr, s))
+
+    def _come(self, attore):
+        self.client.force_login(attore.user)
+        return mock.patch("anagrafica.services.richieste.attore", return_value=attore)
+
+    def test_pagina_e_rotte(self):
+        s = self._aperta()
+        with self._come(self.capo):
+            r = self.client.post(reverse("anagrafica:sessione_lezione_aggiungi", args=[s.pk]),
+                                 {"data": timezone.localdate().isoformat(), "ore": "3", "argomento": "Lettura del disegno",
+                                  "presenti": [str(self.rossi)]})
+            self.assertRedirects(r, reverse("anagrafica:sessione", args=[s.pk]) + "#lezioni", fetch_redirect_response=False)
+            pagina = self.client.get(reverse("anagrafica:sessione", args=[s.pk]))
+            self.assertContains(pagina, "Lettura del disegno")
+            self.assertContains(pagina, "data-sf-lezione")
+            self.assertEqual(self.client.get(reverse("anagrafica:sessione_pdf", args=[s.pk])).status_code, 200)
+            lezione = s.lezioni.get()
+            self.client.post(reverse("anagrafica:sessione_lezione_togli", args=[lezione.pk]))
+        self.assertFalse(s.lezioni.exists())
+        with self._come(self.estraneo):
+            self.assertEqual(self.client.post(reverse("anagrafica:sessione_lezione_aggiungi", args=[s.pk]), {}).status_code, 404)
