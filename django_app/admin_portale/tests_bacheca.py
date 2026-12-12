@@ -64,7 +64,7 @@ class BachecaPaginaCaricamentoTests(TestCase):
         self.client.force_login(user)
         HubLinkCategory.objects.create(name="Guide", slug="guide")
         html = self.client.get(reverse("admin_portale:bacheca")).content.decode()
-        self.assertIn('accept=".doc,.docx,.jpeg,.jpg,.pdf,.png,.ppt,.pptx,.xls,.xlsx"', html)
+        self.assertIn('accept=".doc,.docx,.jpeg,.jpg,.mp4,.pdf,.png,.ppt,.pptx,.xls,.xlsx"', html)
         # Una sola finestra «Nuova risorsa»: il tipo predefinito è «Documento», i campi seguono il tipo.
         self.assertIn('onclick="apriRisorsa(null)"', html)
         self.assertIn("function mostraCampi()", html)
