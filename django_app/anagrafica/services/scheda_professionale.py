@@ -204,3 +204,141 @@ def storico_competenza(legacy_id: int, voce_id: int, catalogo_id) -> list:
     regola = Q(voce_id=voce_id) | (Q(catalogo_id=catalogo_id) if catalogo_id else Q(pk__in=[]))
     return list(ValutazioneCompetenzaStorico.objects.filter(regola, legacy_anagrafica_id=legacy_id)
                 .order_by("-valutato_il")[:10])
+
+
+# --- Cartella professionale: le tabelle sotto le sei righe (layout della Qualità) ---------------------------------
+
+MODI = {"P": "Pregressa", "A": "Apprendimento", "C": "Corso"}
+
+
+def _richieste_persona(legacy_id: int):
+    from django.db.models import Q
+
+    from ..models_richieste import RichiestaCompetenze as R
+
+    return (R.objects.filter(Q(legacy_anagrafica_id=legacy_id) | Q(partecipanti__legacy_anagrafica_id=legacy_id))
+            .select_related("mansione", "competenza", "sessione").prefetch_related("partecipanti").distinct())
+
+
+def _sessione_di(richiesta) -> dict | None:
+    s = getattr(richiesta, "sessione", None)
+    if s is None:
+        return None
+    return {"codice": s.codice, "url": reverse("anagrafica:sessione", args=[s.pk]), "stato": s.get_stato_display(),
+            "aperta": s.stato in s.STATI_APERTI, "negativa": s.stato == s.STATO_NEGATIVA,
+            "chiusa_il": timezone.localtime(s.chiusa_il).date() if s.chiusa_il else None}
+
+
+def cartella_mansionario(legacy_id: int, mansioni: list[dict]) -> list[dict]:
+    """Una riga per mansione con la sessione formativa che l'ha data (l'ultima richiesta di assegnazione)."""
+    from ..models_richieste import RichiestaCompetenze as R
+
+    per_mansione: dict[int, dict] = {}
+    for r in _richieste_persona(legacy_id).filter(tipo=R.TIPO_AGGIUNTA, mansione__isnull=False).order_by("creata_il"):
+        s = _sessione_di(r)
+        if s is not None and not s["negativa"]:
+            per_mansione[r.mansione_id] = s
+    out = []
+    for m in mansioni:
+        s = per_mansione.get(m["mansione_id"])
+        sospesa = m["stato"] == "Sospesa"
+        out.append({**m, "sessione": s, "stato_mansione": "Sospesa" if sospesa else "Attiva", "sospesa": sospesa,
+                    "in_formazione": bool(s and s["aperta"]) and not sospesa})
+    return out
+
+
+def cartella_competenze(legacy_id: int, mansioni: list[dict]) -> list[dict]:
+    """Le competenze della persona una volta sola, con l'ultima sessione formativa che le ha valutate.
+
+    Una competenza già acquisita con una formazione aperta per salire di livello ha una seconda riga «in formazione».
+    """
+    from . import esplora_semplice as es
+
+    voci: dict[tuple, dict] = {}
+    for m in mansioni:
+        for c in m["competenze"]:
+            chiave = ("v", c["id"])
+            if chiave not in voci:
+                voci[chiave] = {"nome": c["nome"], "livello": c["livello"], "voce_id": c["id"], "catalogo_id": c["catalogo_id"],
+                                "mansione_ab": m["id"]}
+    righe = list(Riga.objects.filter(legacy_anagrafica_id=legacy_id).exclude(stato=Riga.STATO_GIA_PRESENTE)
+                 .select_related("sessione").order_by("sessione__aperta_il", "pk"))
+    per_catalogo = {v["catalogo_id"]: k for k, v in voci.items() if v["catalogo_id"]}
+    chiuse: dict[tuple, Riga] = {}
+    aperte: dict[tuple, Riga] = {}
+    for r in righe:
+        chiave = ("v", r.voce_id) if ("v", r.voce_id) in voci else per_catalogo.get(r.catalogo_id)
+        if chiave is None:
+            chiave = ("r", r.voce_id or r.catalogo_id or r.competenza_nome)
+            voci.setdefault(chiave, {"nome": r.competenza_nome, "livello": None, "voce_id": None, "catalogo_id": None,
+                                     "mansione_ab": None})
+        if r.fatta:
+            chiuse[chiave] = r
+        elif r.sessione.stato in r.sessione.STATI_APERTI:
+            aperte[chiave] = r
+
+    def riga(v: dict, r: Riga | None, *, formazione: bool) -> dict:
+        livello = es.livello(r.livello_richiesto) if formazione and r else (v["livello"] or (es.livello(r.livello_raggiunto) if r else None))
+        return {"nome": v["nome"], "livello": livello, "modo": r.modalita if r else "", "modo_nome": MODI.get(r.modalita, "") if r else "",
+                "valutata_il": timezone.localtime(r.valutato_il).date() if r and r.valutato_il and not formazione else None,
+                "sessione": {"codice": r.sessione.codice, "url": reverse("anagrafica:sessione", args=[r.sessione_id])} if r else None,
+                "formazione": formazione, "voce_id": v["voce_id"], "mansione_ab": v["mansione_ab"],
+                "acquisita": bool(v["livello"]) or bool(r and r.fatta)}
+
+    out = []
+    for chiave, v in voci.items():
+        chiusa, aperta = chiuse.get(chiave), aperte.get(chiave)
+        if v["livello"] or chiusa:
+            out.append(riga(v, chiusa, formazione=False))
+            if aperta:
+                out.append(riga(v, aperta, formazione=True))
+        elif aperta:
+            out.append(riga(v, aperta, formazione=True))
+        else:
+            out.append(riga(v, None, formazione=False))
+    out.sort(key=lambda x: (x["nome"].casefold(), x["formazione"]))
+    return out
+
+
+def cartella_sessioni(legacy_id: int) -> list[dict]:
+    """Una riga per sessione formativa della persona, la più recente prima."""
+    gruppi: dict[int, dict] = {}
+    righe = (Riga.objects.filter(legacy_anagrafica_id=legacy_id).exclude(stato=Riga.STATO_GIA_PRESENTE)
+             .select_related("sessione__richiesta__mansione", "corso").order_by("ordine", "pk"))
+    for r in righe:
+        s = r.sessione
+        g = gruppi.setdefault(s.pk, {
+            "codice": s.codice, "url": reverse("anagrafica:sessione", args=[s.pk]), "aperta_il": s.aperta_il,
+            "chiusa_il": timezone.localtime(s.chiusa_il).date() if s.chiusa_il else None,
+            "causale": s.richiesta.get_tipo_display(), "mansione": s.richiesta.mansione.nome if s.richiesta.mansione_id else "",
+            "competenze": [], "modi": [], "corsi": [], "valutatori": [], "stato": s.get_stato_display(),
+            "aperta": s.stato in s.STATI_APERTI, "negativa": s.stato == s.STATO_NEGATIVA,
+            "ram": s.richiesta.codice, "ram_url": reverse("anagrafica:richiesta", args=[s.richiesta_id])})
+        g["competenze"].append(r.competenza_nome)
+        for lista, valore in ((g["modi"], r.modalita), (g["corsi"], r.corso.codice if r.corso_id else ""),
+                              (g["valutatori"], r.valutato_da_nome)):
+            if valore and valore not in lista:
+                lista.append(valore)
+    out = sorted(gruppi.values(), key=lambda g: g["aperta_il"], reverse=True)
+    for g in out:
+        g["modi"] = "+".join(m for m in "PAC" if m in g["modi"])
+    return out
+
+
+def cartella_richieste(legacy_id: int, a) -> list[dict]:
+    """Le richieste (RAM e RAC) sulla persona che l'attore può vedere, la più recente prima."""
+    from . import richieste as rq
+
+    out = []
+    for r in _richieste_persona(legacy_id).order_by("-creata_il"):
+        if not rq.puo_vedere(a, r):
+            continue
+        gap = sum(1 for x in rq.fabbisogno(r) if not x["presente"]) if r.tipo == r.TIPO_AGGIUNTA and r.aperta else None
+        out.append({"codice": r.codice, "url": reverse("anagrafica:richiesta", args=[r.pk]),
+                    "data": timezone.localtime(r.creata_il).date(), "tipo": r.get_tipo_display(), "oggetto": r.oggetto,
+                    "richiedente": r.richiedente_nome, "motivo": r.motivazione, "gap": gap, "stato": r.get_stato_display(),
+                    "respinta": r.stato == r.STATO_RESPINTA, "in_attesa": r.stato == r.STATO_IN_APPROVAZIONE,
+                    "approvatore": r.deciso_da_nome or (rq.sigla_approva(r) if r.stato == r.STATO_IN_APPROVAZIONE else ""),
+                    "decisa_il": timezone.localtime(r.decisa_il).date() if r.decisa_il else None,
+                    "sessione": _sessione_di(r)})
+    return out
