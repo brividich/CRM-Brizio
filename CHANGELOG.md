@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Sicurezza: Django 5.2.20
+- Django passa da 5.2.17 a 5.2.20: chiude le 9 vulnerabilità note segnalate da pip-audit nel release guard. Aggiornamento di correzione, senza cambi di funzioni né migrazioni.
+- Al deploy `deploy-release.ps1` lo installa da solo da `requirements.txt` (pip install).
+- File: `django_app/requirements.in`, `requirements.txt`, `requirements-dev.txt`; `admin_portale/tests_bacheca.py` (il test non contava ancora il `.mp4` accettato dal 09/12).
+
 ### Home › «Moduli»: stesso elenco del menu in alto
 - La stanza «Moduli» aveva un elenco scritto nel codice, con nomi, aree, pagine e permessi diversi dal menu in alto. Ora le tessere nascono dalla griglia «Moduli» del menu: stesse aree, voci, nomi, ordine e permessi; si gestisce tutto da «Menu del portale». Le voci fuori dalle aree stanno in «Accesso diretto». Il vecchio catalogo dà solo colore e numeri; formazione e visite mediche mostrano i numeri nella tessera dell'anagrafica. Una tessera senza numeri apre subito la pagina.
 - Preferiti: quelli già scelti restano, con un solo id tra home e barra; un modulo che non è nel menu non compare più tra i preferiti della home. Corretta la colonna «I miei preferiti», che dopo un clic sulla stella perdeva le tessere senza pannello.
