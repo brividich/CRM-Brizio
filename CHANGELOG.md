@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Sessioni formative: lezioni (una riga per data, con i presenti)
+
+- Nuova sezione «Lezioni» nella sessione formativa con «+ Lezione»: data, ore, argomento, docente o tutor, competenza (o tutta la sessione), presenti. Totale ore in testa, «Togli» tracciato nella storia, lezioni nel PDF della sessione. Le registrano responsabile, Qualità o HR finché la sessione non è firmata.
+- Migrazione `anagrafica 0307` (tabella `SessioneLezione` + permesso delle due rotte copiato dalle sessioni). File: `anagrafica/models_sessioni.py`, `services/sessioni.py`, `services/sessione_pdf.py`, `views_sessioni.py`, `urls.py`, `pages/sessione_dettaglio.html`, `tests_sessioni.py`, `core/audit_policy_classe_a.py`, `hub_tools/schema_db.py`, guida e `docs/moduli/anagrafica.md`.
+
 ### Scheda professionale: Qualifiche, colore e rilievo, MOD.053 allineato
 
 - Nuova sezione «Qualifiche» (durata, rilascio, scadenza, stato, evidenza; scadute in rosso e per prime). Stessa struttura di prima (sei righe + tabelle), con bordo colorato per sezione, livelli a tacche rispetto al richiesto, barra «competenze al livello richiesto» per mansione, bollino della modalità P/A/C.

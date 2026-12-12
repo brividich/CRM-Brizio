@@ -26,7 +26,7 @@ from django.db import models
 
 from .models_skillmatrix import LivelloSkm
 
-__all__ = ["SessioneFormativa", "SessionePartecipante", "SessioneRiga", "SessioneEvento", "ContatoreMatricola"]
+__all__ = ["SessioneFormativa", "SessionePartecipante", "SessioneRiga", "SessioneEvento", "SessioneLezione", "ContatoreMatricola"]
 
 
 def _cartella_firme(istanza, nome: str) -> str:
@@ -252,6 +252,32 @@ class SessioneEvento(models.Model):
 
     def delete(self, *args, **kwargs):
         raise ValueError("Il registro delle sessioni è di sola aggiunta: una riga non si cancella.")
+
+
+class SessioneLezione(models.Model):
+    """Una giornata di formazione della sessione: data, ore, argomento, chi l'ha tenuta e chi c'era.
+
+    Una riga per data (layout della Qualità «PIATTAFORMA FORMATIVA»). La competenza è facoltativa:
+    una lezione può riguardare tutta la sessione. Chi c'era è scelto tra i partecipanti della sessione.
+    """
+
+    sessione = models.ForeignKey(SessioneFormativa, on_delete=models.CASCADE, related_name="lezioni")
+    data = models.DateField()
+    ore = models.DecimalField(max_digits=5, decimal_places=1)
+    argomento = models.CharField(max_length=300)
+    docente_nome = models.CharField(max_length=160, blank=True, default="")
+    riga = models.ForeignKey(SessioneRiga, on_delete=models.SET_NULL, null=True, blank=True, related_name="lezioni")
+    presenti = models.ManyToManyField(SessionePartecipante, related_name="lezioni", blank=True)
+    registrata_da_nome = models.CharField(max_length=160, blank=True, default="")
+    registrata_il = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["data", "pk"]
+        verbose_name = "Lezione di una sessione formativa"
+        verbose_name_plural = "Lezioni delle sessioni formative"
+
+    def __str__(self) -> str:
+        return f"{self.sessione_id}: {self.data:%d/%m/%Y}"
 
 
 class ContatoreMatricola(models.Model):
