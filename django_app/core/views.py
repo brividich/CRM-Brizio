@@ -1911,6 +1911,9 @@ def _gs_esecutore():
     return _GS_ESECUTORE
 
 
+from .sql_testi_fissi import testi_a_lunghezza_fissa  # noqa: E402
+
+
 def _gs_in_thread(blocco):
     """Un blocco della ricerca in un thread dell'esecutore, con le sue connessioni al database.
 
@@ -1924,7 +1927,8 @@ def _gs_in_thread(blocco):
     inizio = time.perf_counter()
     esito = "ok"
     try:
-        blocco(out)
+        with testi_a_lunghezza_fissa():  # ogni lettera in più non deve far ricompilare la query
+            blocco(out)
     except _GsSuperata:
         esito = "superata"
     except Exception:
@@ -1972,7 +1976,8 @@ def _esegui_blocchi_ricerca(blocchi, tempi: list | None = None, *, attesa: float
             inizio = time.perf_counter()
             esito = "ok"
             try:
-                blocco(parziale)
+                with testi_a_lunghezza_fissa():
+                    blocco(parziale)
             except _GsSuperata:
                 esito = "superata"
             except Exception:

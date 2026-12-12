@@ -3198,7 +3198,10 @@ def module_search(request: HttpRequest) -> HttpResponse:
 
     term = _clean_string(request.GET.get("q"))
     wants_json = _clean_string(request.GET.get("format")).lower() == "json"
-    groups = search_service.search(request, term, limit=5 if wants_json else 25)
+    from core.sql_testi_fissi import testi_a_lunghezza_fissa
+
+    with testi_a_lunghezza_fissa():  # suggerimenti mentre si scrive: una lettera in più non ricompila
+        groups = search_service.search(request, term, limit=5 if wants_json else 25)
     if wants_json:
         return JsonResponse({
             "q": term,
