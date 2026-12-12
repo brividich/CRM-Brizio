@@ -14,6 +14,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Ora: le edizioni annullate e le iscrizioni ritirate si guardano solo se la persona non è iscritta in un'edizione valida; tra due edizioni dello stesso giorno nel corso accorpato vale quella col codice corso di HR TOOLS; il completamento della stessa edizione con la data tra inizio e fine corso è a posto. Le righe che prima erano a posto restano a posto: la regola toglie segnalazioni, non ne aggiunge.
 - File: `django_app/anagrafica/services/hrtools_confronto.py`, `django_app/anagrafica/tests_hrtools_confronto.py`, `django_app/core/guide_moduli/contenuti/anagrafica.py`, `docs/moduli/anagrafica.md`.
 
+### Sessioni formative: linea di partenza (esperienza pregressa) e mansioni «Attivabili»
+
+- Per chi è già in azienda Qualità o HR tracciano la linea reparto per reparto («Sessioni formative» → «Linea di partenza»): dopo un'anteprima nasce per ogni persona una sessione «Esperienza pregressa» senza richiesta, con le competenze delle mansioni attive e i livelli presenti nel portale. Il responsabile conferma i livelli in blocco o li scrive riga per riga, firma RDD, la persona non firma.
+- Scheda professionale: nel Mansionario le mansioni «Attivabili» (non assegnate, competenze già tutte al livello richiesto), scoperte dal pulsante insieme alle sospese.
+- Migrazione `anagrafica 0306` (tipo `linea` + permesso delle due rotte nuove, copiato dalle sessioni formative).
+- File: `anagrafica/models_richieste.py`, `services/richieste.py`, `services/sessioni.py`, `services/scheda_professionale.py`, `views_sessioni.py`, `views_scheda_professionale.py`, `urls.py`, `pages/sessioni_linea.html` (nuova), `pages/sessione_dettaglio.html`, `pages/sessioni_elenco.html`, `pages/scheda_professionale.html`, `tests_sessioni.py`, guida e `docs/moduli/anagrafica.md`.
+
 ### Sicurezza: Django 5.2.20
 - Django passa da 5.2.17 a 5.2.20: chiude le 9 vulnerabilità note segnalate da pip-audit nel release guard. Aggiornamento di correzione, senza cambi di funzioni né migrazioni.
 - Al deploy `deploy-release.ps1` lo installa da solo da `requirements.txt` (pip install).

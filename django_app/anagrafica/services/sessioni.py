@@ -168,6 +168,111 @@ def apri(a, richiesta: R) -> S:
 
 
 # ═══════════════════════════════════════════════════════════════════════════
+# Linea di partenza: l'esperienza di chi è già in azienda riconosciuta come pregressa
+# ═══════════════════════════════════════════════════════════════════════════
+DESCRIZIONE_LINEA = "Esperienza pregressa riconosciuta alla linea di partenza"
+
+
+def _righe_linea(persona: int) -> list[dict]:
+    """Le competenze delle mansioni attive della persona con il livello che ha oggi nel portale ('' se non c'è)."""
+    noti = competenze_catalogo.livelli_noti(persona)
+    out, viste = [], set()
+    abilitazioni = (AbilitazioneMacchina.objects
+                    .filter(legacy_anagrafica_id=persona, in_lista=True, competenza__isnull=False,
+                            stato=AbilitazioneMacchina.STATO_ATTIVA)
+                    .select_related("competenza").prefetch_related("voci").order_by("competenza__display"))
+    for ab in abilitazioni:
+        suoi = {v.voce_id: v.livello for v in ab.voci.all()}
+        for voce in mc.competenze(ab.competenza):
+            if voce.pk in viste:
+                continue
+            viste.add(voce.pk)
+            oggi = suoi.get(voce.pk) or ""
+            if not oggi and voce.catalogo_id:
+                oggi = (noti.get(voce.catalogo_id) or {}).get("livello", "")
+            out.append({"persona": persona, "voce": voce, "catalogo_id": voce.catalogo_id,
+                        "competenza_nome": voce.nome[:150], "livello_richiesto": voce.livello_minimo,
+                        "livello_oggi": oggi or "", "area_id": ab.competenza.area_id, "mansione": ab.competenza.nome})
+    return out
+
+
+def con_linea(persone) -> set[int]:
+    """Chi ha già la sua linea di partenza (aperta o chiusa positiva): non se ne traccia un'altra."""
+    return set(S.objects.filter(richiesta__tipo=R.TIPO_LINEA, richiesta__legacy_anagrafica_id__in=list(persone))
+               .exclude(stato=S.STATO_NEGATIVA).values_list("richiesta__legacy_anagrafica_id", flat=True))
+
+
+def anteprima_linea(persone) -> list[dict]:
+    """Che cosa nascerebbe tracciando la linea per queste persone: una voce per persona, niente viene scritto."""
+    persone = sorted(set(persone) & rq.in_forza())
+    gia = con_linea(persone)
+    nomi = struttura_vista._nomi(persone)
+    out = []
+    for pid in persone:
+        righe_ = [] if pid in gia else _righe_linea(pid)
+        out.append({"id": pid, "nome": nomi.get(pid) or f"#{pid}", "gia": pid in gia,
+                    "mansioni": len({r["mansione"] for r in righe_}), "competenze": len(righe_),
+                    "con_livello": sum(1 for r in righe_ if r["livello_oggi"]),
+                    "senza_livello": sum(1 for r in righe_ if not r["livello_oggi"]),
+                    "nasce": pid not in gia and bool(righe_)})
+    out.sort(key=lambda x: x["nome"].casefold())
+    return out
+
+
+@transaction.atomic
+def traccia_linea(a, persone) -> list[S]:
+    """Apre per ogni persona la sessione «Esperienza pregressa» con le competenze di oggi, da confermare."""
+    if not a.gestione:
+        raise SessioneNonValida("La linea di partenza la tracciano la Qualità o HR.")
+    oggi = timezone.localdate()
+    aperte = []
+    for voce in anteprima_linea(persone):
+        if not voce["nasce"]:
+            continue
+        pid = voce["id"]
+        richiesta = R.objects.create(
+            codice=rq._nuovo_codice(R.TIPO_LINEA), tipo=R.TIPO_LINEA, stato=R.STATO_APPROVATA, legacy_anagrafica_id=pid,
+            motivazione=f"Linea di partenza del {oggi:%d/%m/%Y}: l'esperienza maturata fin qui è riconosciuta come pregressa.",
+            richiedente=a.user, richiedente_legacy_id=a.legacy_id, richiedente_nome=(a.nome or "")[:160],
+            deciso_da=a.user, deciso_da_nome=(a.nome or "")[:160], decisa_il=timezone.now())
+        sessione = S.objects.create(codice=_nuovo_codice(), richiesta=richiesta, aperta_da=a.user,
+                                    aperta_da_nome=(a.nome or "")[:160])
+        for i, dati in enumerate(_righe_linea(pid)):
+            Riga.objects.create(
+                sessione=sessione, legacy_anagrafica_id=pid, ordine=i, voce=dati["voce"], catalogo_id=dati["catalogo_id"],
+                competenza_nome=dati["competenza_nome"], area_id=dati["area_id"],
+                livello_richiesto=dati["livello_richiesto"], livello_oggi=dati["livello_oggi"],
+                stato=Riga.STATO_DA_ASSEGNARE)
+        _evento(sessione, a, "Sessione aperta", dopo=sessione.get_stato_display(),
+                nota=f"Linea di partenza: {voce['competenze']} competenze, {voce['con_livello']} con un livello già nel portale.")
+        aperte.append(sessione)
+    return aperte
+
+
+def da_confermare_linea(a, sessione: S) -> list[Riga]:
+    """Le righe della linea che questo attore può confermare in un colpo: hanno già un livello nel portale."""
+    if not e_linea(sessione) or not sessione.aperta or sessione.firma_approvatore_il:
+        return []
+    return [r for r in sessione.righe.all()
+            if r.stato == Riga.STATO_DA_ASSEGNARE and r.livello_oggi and (a.gestione or r.legacy_anagrafica_id in a.team)]
+
+
+def conferma_linea(a, sessione: S) -> tuple[int, list[str]]:
+    """Conferma come pregressa, al livello di oggi, tutte le righe che ne hanno uno. Le altre le scrive il responsabile."""
+    oggi = timezone.localdate()
+    fatte, errori = 0, []
+    for riga in da_confermare_linea(a, sessione):
+        try:
+            with transaction.atomic():
+                valuta(a, riga, modalita=Riga.MODO_PREGRESSA, livello=riga.livello_oggi,
+                       descrizione=DESCRIZIONE_LINEA, data_verifica=oggi)
+            fatte += 1
+        except SessioneNonValida as exc:
+            errori.append(f"{riga.competenza_nome}: {exc}")
+    return fatte, errori
+
+
+# ═══════════════════════════════════════════════════════════════════════════
 # Valutare
 # ═══════════════════════════════════════════════════════════════════════════
 
@@ -460,7 +565,7 @@ def valuta(a, riga: Riga, *, modalita: str, livello: str = "", nota: str = "", c
            registro=None, corso_id=None, docente_ente: str = "", data_corso=None, verifica: str = "",
            edizione_id=None, fine_prevista=None) -> Riga:
     """Scrive modalità ed evidenza della riga. Con un livello è una valutazione; senza, la riga resta in acquisizione."""
-    riga = Riga.objects.select_for_update().select_related("sessione").get(pk=riga.pk)
+    riga = Riga.objects.select_for_update().select_related("sessione__richiesta").get(pk=riga.pk)
     motivo = motivo_non_valuta(a, riga)
     if motivo:
         raise SessioneNonValida(motivo)
@@ -523,7 +628,9 @@ def valuta(a, riga: Riga, *, modalita: str, livello: str = "", nota: str = "", c
     if livello:
         riga.livello_raggiunto = livello
         riga.valutato_da, riga.valutato_da_nome, riga.valutato_il = a.user, (a.nome or "")[:160], timezone.now()
-        riga.stato = Riga.STATO_POSITIVA if _basta(livello, riga.livello_richiesto) else Riga.STATO_IN_ACQUISIZIONE
+        # Linea di partenza: si riconosce il livello che c'è, anche sotto quello richiesto dalla mansione.
+        basta = _basta(livello, riga.livello_richiesto) or riga.sessione.richiesta.tipo == R.TIPO_LINEA
+        riga.stato = Riga.STATO_POSITIVA if basta else Riga.STATO_IN_ACQUISIZIONE
     else:
         riga.stato = Riga.STATO_IN_ACQUISIZIONE
     riga.save()
@@ -604,7 +711,14 @@ def firma_approvatore(a, sessione: S, *, visto_mod040: bool = False) -> S:
     return sessione
 
 
+def e_linea(sessione: S) -> bool:
+    return sessione.richiesta.tipo == R.TIPO_LINEA
+
+
 def da_firmare(sessione: S) -> list:
+    """Le persone che devono ancora firmare. La linea di partenza è un riconoscimento: la persona non firma."""
+    if e_linea(sessione):
+        return []
     return [p for p in sessione.partecipanti.all() if not p.firmato]
 
 
@@ -817,7 +931,7 @@ def puo_vedere(a, sessione: S) -> bool:
 
 
 def visibili(a):
-    richieste = rq.visibili(a)
+    richieste = rq.visibili(a, con_linea=True)
     return (S.objects.select_related("richiesta__mansione", "richiesta__competenza").prefetch_related("partecipanti")
             .filter(richiesta__in=richieste.values("pk")))
 
@@ -901,6 +1015,9 @@ def passi(sessione: S) -> list[dict]:
         _passo_firme_persone(sessione),
         ("Chiusa", sessione.get_stato_display() if not sessione.aperta else "Livello della mansione", not sessione.aperta),
     ]
+    if e_linea(sessione):
+        voci = voci[:3] + [("Chiusa", sessione.get_stato_display() if not sessione.aperta else "Livelli riconosciuti",
+                            not sessione.aperta)]
     out, corrente = [], None
     for nome, sotto, fatto in voci:
         stato = "fatto" if fatto else ""
@@ -926,7 +1043,7 @@ def da_fare(a) -> dict:
                   .prefetch_related("righe", "partecipanti").filter(stato__in=S.STATI_APERTI).order_by("aperta_il"))
     for s in aperte:
         mancanti = [r for r in s.righe.all() if not r.fatta]
-        senza_firma = {p.legacy_anagrafica_id for p in s.partecipanti.all() if not p.firmato}
+        senza_firma = {p.legacy_anagrafica_id for p in da_firmare(s)}
         if mancanti and (a.gestione or any(r.legacy_anagrafica_id in a.team for r in mancanti)):
             out["da_valutare"].append(s)
         elif not mancanti and not s.firma_approvatore_il and a.ha(sigla_firma(s)):

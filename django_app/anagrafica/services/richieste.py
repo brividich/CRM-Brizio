@@ -42,8 +42,10 @@ from . import mansionario_struttura as mstr
 R = RichiestaCompetenze
 SIGLA_MANSIONI, SIGLA_COMPETENZE = "RDD", "MSO"
 SIGLA_APPROVA = {R.TIPO_AGGIUNTA: SIGLA_MANSIONI, R.TIPO_SOSPENSIONE: SIGLA_MANSIONI, R.TIPO_RIMOZIONE: SIGLA_MANSIONI,
-                 R.TIPO_COMPETENZA: SIGLA_COMPETENZE}
-PREFISSO = {R.TIPO_AGGIUNTA: "RAM", R.TIPO_SOSPENSIONE: "RAM", R.TIPO_RIMOZIONE: "RAM", R.TIPO_COMPETENZA: "RAC"}
+                 R.TIPO_COMPETENZA: SIGLA_COMPETENZE, R.TIPO_LINEA: SIGLA_MANSIONI}
+# La linea di partenza non è una richiesta di qualcuno: il suo fascicolo (LP) regge la sessione e non entra negli elenchi.
+PREFISSO = {R.TIPO_AGGIUNTA: "RAM", R.TIPO_SOSPENSIONE: "RAM", R.TIPO_RIMOZIONE: "RAM", R.TIPO_COMPETENZA: "RAC",
+            R.TIPO_LINEA: "LP"}
 LIVELLI = [c for c, _ in LivelloSkm.choices]
 
 
@@ -379,8 +381,10 @@ def puo_vedere(a: Attore, richiesta: R) -> bool:
                 or persone & set(a.team) or (a.legacy_id and a.legacy_id in persone))
 
 
-def visibili(a: Attore):
+def visibili(a: Attore, *, con_linea: bool = False):
     qs = R.objects.select_related("mansione", "competenza")
+    if not con_linea:
+        qs = qs.exclude(tipo=R.TIPO_LINEA)
     if a.gestione:
         return qs
     filtro = Q(richiedente=a.user)
@@ -434,7 +438,7 @@ def da_fare(a: Attore) -> dict:
         qs = R.objects.select_related("mansione", "competenza").filter(stato=R.STATO_IN_APPROVAZIONE, tipo__in=tipi)
         da_approvare = [r for r in qs.order_by("creata_il") if not motivo_non_decide(a, r)]
     in_attesa = (R.objects.select_related("mansione", "competenza")
-                 .filter(richiedente=a.user, stato__in=R.STATI_APERTI).order_by("creata_il"))
+                 .filter(richiedente=a.user, stato__in=R.STATI_APERTI).exclude(tipo=R.TIPO_LINEA).order_by("creata_il"))
     return {"da_approvare": righe(da_approvare), "in_attesa": righe(in_attesa)}
 
 
