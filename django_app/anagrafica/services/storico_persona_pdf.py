@@ -53,7 +53,9 @@ def build_pdf(legacy_id: int, persona: dict) -> bytes:
 
     from . import scheda_professionale as sp
 
-    revocate = sp.mansioni_revocate(legacy_id, sp.mansioni_persona(legacy_id))
+    dati = sp.Dati(legacy_id)
+    mansioni = sp.mansioni_persona(legacy_id)
+    revocate = sp.mansioni_revocate(legacy_id, mansioni, dati=dati)
     if revocate:
         story += section_heading("Mansioni revocate", theme, styles)
         righe = [[P(h, styles["table_header"]) for h in ["Mansione", "Richiesta", "Revocata il", "Approvata da"]]]
@@ -66,9 +68,8 @@ def build_pdf(legacy_id: int, persona: dict) -> bytes:
     def data(d):
         return f"{d:%d/%m/%Y}" if d else "-"
 
-    mansioni = sp.mansioni_persona(legacy_id)
     story += section_heading("Competenze", theme, styles)
-    competenze = [c for c in sp.cartella_competenze(legacy_id, mansioni) if c["acquisita"] or c["formazione"]]
+    competenze = [c for c in sp.cartella_competenze(legacy_id, mansioni, dati) if c["acquisita"] or c["formazione"]]
     if competenze:
         righe = [[P(h, styles["table_header"]) for h in ["Competenza", "Livello", "Richiesto", "Modalità", "Ultima valutazione", "Sessione"]]]
         for c in competenze:
@@ -83,11 +84,11 @@ def build_pdf(legacy_id: int, persona: dict) -> bytes:
     story.append(Spacer(1, 3 * mm))
 
     story += section_heading("Qualifiche", theme, styles)
-    qualifiche = sp.cartella_qualifiche(legacy_id)
+    qualifiche = sp.cartella_qualifiche(legacy_id, mansioni)
     if qualifiche:
         righe = [[P(h, styles["table_header"]) for h in ["Qualifica", "Durata (mesi)", "Rilascio", "Scadenza", "Stato"]]]
         righe += [[P(q["nome"], styles["cell"]), P(str(q["durata"] or "-"), styles["cell"]), P(data(q["rilascio"]), styles["cell"]),
-                   P(data(q["scadenza"]) if q["scadenza"] else "Senza scadenza", styles["cell"]), P(q["stato"], styles["cell"])]
+                   P(data(q["scadenza"]) if q["scadenza"] else ("-" if q["mancante"] else "Senza scadenza"), styles["cell"]), P(q["stato"], styles["cell"])]
                   for q in qualifiche]
         story.append(data_table(righe, theme, col_widths=[None, 70, 70, 80, 80], repeat_rows=1))
     else:
@@ -95,7 +96,7 @@ def build_pdf(legacy_id: int, persona: dict) -> bytes:
     story.append(Spacer(1, 3 * mm))
 
     story += section_heading("Sessioni formative", theme, styles)
-    sessioni = sp.cartella_sessioni(legacy_id)
+    sessioni = sp.cartella_sessioni(legacy_id, dati)
     if sessioni:
         righe = [[P(h, styles["table_header"]) for h in ["Sessione", "Causale", "Mansione", "Competenze", "Modalità", "Stato", "Chiusa il"]]]
         for x in sessioni:

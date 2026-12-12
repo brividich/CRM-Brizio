@@ -1072,16 +1072,47 @@ def motivo_non_lezione(a, sessione: S) -> str:
 
 
 def lezioni(sessione: S) -> list[dict]:
-    """Le lezioni della sessione in ordine di data, con la competenza e gli id delle persone presenti."""
+    """Le lezioni della sessione in ordine di data: quelle registrate qui e quelle delle edizioni dei corsi collegati.
+
+    Le lezioni di un corso (riga in modalità «Corso» con la sua edizione) vengono dal registro della
+    Formazione, con le presenze segnate lì: qui sono di sola lettura e non si ricopiano a mano.
+    """
+    from decimal import ROUND_HALF_UP
+
+    from django.urls import reverse
+
+    from ..models import TrainingLesson
+
     out = []
     for lez in sessione.lezioni.select_related("riga").prefetch_related("presenti"):
-        out.append({"l": lez, "competenza": lez.riga.competenza_nome if lez.riga_id else "",
-                    "presenti": [p.legacy_anagrafica_id for p in lez.presenti.all()]})
+        out.append({"l": lez, "pk": lez.pk, "data": lez.data, "ore": lez.ore, "argomento": lez.argomento,
+                    "docente": lez.docente_nome, "competenza": lez.riga.competenza_nome if lez.riga_id else "",
+                    "presenti": [p.legacy_anagrafica_id for p in lez.presenti.all()], "fonte": "", "url": ""})
+    per_edizione: dict[int, list] = {}
+    for r in sessione.righe.all():
+        if r.edizione_id:
+            per_edizione.setdefault(r.edizione_id, []).append(r)
+    if per_edizione:
+        persone = {p.legacy_anagrafica_id for p in sessione.partecipanti.all()}
+        for lz in (TrainingLesson.objects.filter(sessione_id__in=per_edizione).select_related("sessione", "docente")
+                   .prefetch_related("presenze")):
+            righe_ = per_edizione[lz.sessione_id]
+            presenti = sorted({p.legacy_anagrafica_id for p in lz.presenze.all()
+                               if p.stato_presenza in ("PRESENTE", "PARZIALE") and p.legacy_anagrafica_id in persone})
+            docente = lz.docente_nome or (str(lz.docente) if lz.docente_id else "")
+            out.append({"l": None, "pk": None, "data": lz.data,
+                        "ore": Decimal(str(lz.durata_ore)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP),
+                        "argomento": lz.argomento, "docente": docente,
+                        "competenza": ", ".join(dict.fromkeys(r.competenza_nome for r in righe_)),
+                        "presenti": presenti, "fonte": lz.sessione.codice_sessione,
+                        "url": reverse("anagrafica:formazione_sessione_detail", args=[lz.sessione_id])})
+    out.sort(key=lambda x: (x["data"], x["pk"] is None, x["pk"] or 0))
     return out
 
 
-def ore_lezioni(sessione: S) -> Decimal:
-    return sum((lez.ore for lez in sessione.lezioni.all()), Decimal("0"))
+def ore_lezioni(sessione: S, elenco: list[dict] | None = None) -> Decimal:
+    """Ore di tutte le lezioni, comprese quelle dei corsi collegati."""
+    return sum((x["ore"] for x in (lezioni(sessione) if elenco is None else elenco)), Decimal("0"))
 
 
 @transaction.atomic
@@ -1115,6 +1146,9 @@ def aggiungi_lezione(a, sessione: S, *, data, ore, argomento: str, docente: str 
         scelti = list(partecipanti.values())
     if not scelti:
         raise SessioneNonValida("Indica chi era presente alla lezione.")
+    # Doppio invio dello stesso modulo: stessa data, stesso argomento, stessa competenza.
+    if sessione.lezioni.filter(data=giorno, argomento__iexact=argomento[:300], riga=riga).exists():
+        raise SessioneNonValida("Questa lezione è già registrata: stessa data, stesso argomento, stessa competenza.")
     lez = SessioneLezione.objects.create(sessione=sessione, data=giorno, ore=durata, argomento=argomento[:300],
                                          docente_nome=(docente or "").strip()[:160], riga=riga,
                                          registrata_da_nome=(a.nome or "")[:160])
