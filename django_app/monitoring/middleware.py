@@ -9,6 +9,7 @@ from django.http import Http404
 from django.http.multipartparser import MultiPartParserError
 from django.utils import timezone
 
+from . import coda_lente
 from .models import Issue
 from .services import (
     build_request_event_context,
@@ -185,7 +186,8 @@ class IssueCaptureMiddleware:
                 )
 
             if self.slow_request_threshold_ms > 0 and elapsed_ms >= self.slow_request_threshold_ms and status_code < 500:
-                open_or_update_issue_from_web_error(
+                # fuori dalla risposta: chi guarda la pagina non aspetta la scrittura (vedi coda_lente)
+                coda_lente.registra(dict(
                     category=Issue.Category.PERFORMANCE,
                     severity=Issue.Severity.MEDIUM,
                     source=Issue.Source.WEB,
@@ -215,6 +217,7 @@ class IssueCaptureMiddleware:
                     },
                     release_version=event["release_version"],
                     environment=event["environment"],
-                )
+                    occurred_at=timezone.now(),
+                ))
         except Exception:
             logger.exception("IssueCaptureMiddleware: registrazione response fallita")
