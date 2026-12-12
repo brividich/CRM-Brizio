@@ -29,7 +29,11 @@ def compatta(testo: str) -> str:
 
 
 def parole(testo: str) -> list[str]:
-    return [p for p in _SPLIT.split((testo or "").strip()) if p]
+    """Le parole del termine, al massimo ``core.ricerca_contenuti.MAX_PAROLE`` (le più lunghe): ogni parola in
+    più cambia la forma della query e SQL Server la deve ricompilare (misura di produzione dell'11/12/2026)."""
+    from core.ricerca_contenuti import limita_parole
+
+    return limita_parole([p for p in _SPLIT.split((testo or "").strip()) if p])
 
 
 class _Sostituisci(Func):

@@ -103,9 +103,45 @@ def norm(testo) -> str:
     return "".join(c for c in testo if not unicodedata.combining(c)).casefold()
 
 
+MAX_PAROLE = 6
+"""Quante parole di una frase si cercano nei dati, al massimo.
+
+Misura di produzione dell'11/12/2026: ogni parola in più cambia la forma della query di ogni fonte, e SQL Server
+deve compilare ogni forma nuova. Una frase lunga scritta in «Cerca o vai a…» ha prodotto 198 query nuove in un
+minuto, con secondi di processore l'una solo per la compilazione, e ha fermato il portale per tutti. Con un tetto
+le forme possibili sono poche e, compilate una volta, restano in memoria. In locale la compilazione cresce in
+proporzione alle parole (15 parole: circa 12 volte una parola sola).
+"""
+
+
+def limita_parole(trovate: list[str], massimo: int | None = None) -> list[str]:
+    """Senza ripetizioni e, oltre il tetto, solo le più lunghe (le corte sono quasi sempre articoli e
+    preposizioni), nell'ordine in cui sono state scritte."""
+    massimo = MAX_PAROLE if massimo is None else massimo
+    uniche, viste = [], set()
+    for p in trovate:
+        chiave = p.casefold()
+        if chiave not in viste:
+            viste.add(chiave)
+            uniche.append(p)
+    if len(uniche) <= massimo:
+        return uniche
+    tenute = set(sorted(range(len(uniche)), key=lambda i: (-len(uniche[i]), i))[:massimo])
+    return [p for i, p in enumerate(uniche) if i in tenute]
+
+
 def parole(q: str) -> list[str]:
-    trovate = [p for p in (q or "").split() if len(p) >= 2]
+    """Le parole da cercare (almeno 2 caratteri), al massimo ``MAX_PAROLE``: vedi ``limita_parole``."""
+    trovate = limita_parole([p for p in (q or "").split() if len(p) >= 2])
     return trovate or [(q or "").strip()]
+
+
+def parole_lasciate(q: str) -> dict | None:
+    """Se la frase supera il tetto: parole cercate e quante ne aveva (per dirlo sotto i risultati)."""
+    tutte = limita_parole([p for p in (q or "").split() if len(p) >= 2], massimo=10 ** 6)
+    if len(tutte) <= MAX_PAROLE:
+        return None
+    return {"cercate": parole(q), "in_tutto": len(tutte), "massimo": MAX_PAROLE}
 
 
 def q_parole(q: str, campi: Iterable[str], modello=None) -> Q:

@@ -187,7 +187,15 @@
     if (errori.length) {
       riga += ' · <span class="gs-limiti-ritardo">' + plurale(errori.length, "fonte non disponibile", "fonti non disponibili") + "</span>";
     }
+    var par = f.parole;
+    if (par && par.cercate && par.cercate.length) {
+      riga += " · frase lunga: cercate " + par.cercate.length + " parole su " + par.in_tutto;
+    }
     var det = [];
+    if (par && par.cercate && par.cercate.length) {
+      det.push("<strong>Frase lunga</strong>: nei dati ho cercato le " + par.cercate.length + " parole più lunghe (" +
+        esc(par.cercate.join(", ")) + "). Guide e documenti usano tutta la frase.");
+    }
     det.push(f.dalla_memoria ? "Risposta di pochi secondi fa." : "Prima risposta in " + f.ms + " ms.");
     if (arrivo.length) det.push("<strong>In arrivo</strong> (si aggiungono da sole): " + esc(arrivo.join(", ")) + ".");
     if (mancanti.length) det.push("<strong>Non hanno risposto</strong>, quindi non incluse: " + esc(mancanti.join(", ")) +
