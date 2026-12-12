@@ -11,6 +11,8 @@ SECRET_KEY = "test-key"
 
 DEBUG = False
 MONITORING_ENVIRONMENT = "test"
+# nei test la richiesta lenta si scrive subito (in produzione va in coda: monitoring/coda_lente.py)
+MONITORING_SLOW_REQUEST_IN_BACKGROUND = False
 ALLOWED_HOSTS = default_dev_allowed_hosts()
 SETUP_WIZARD_REQUIRED = False
 SECURE_SSL_REDIRECT = False
