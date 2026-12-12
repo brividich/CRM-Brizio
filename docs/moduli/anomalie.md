@@ -148,3 +148,8 @@ Con il sistema dei ruoli attivo ([PERMESSI_RUOLI.md](../ai/PERMESSI_RUOLI.md)) i
 **Robustezza (audit [43] e [56], 23/11/2026):** le 38 eccezioni che prima finivano in `pass` (quasi tutte scritture del registro attività) ora lasciano una riga `logger.exception` con il nome della funzione; nessun cambio di comportamento. `api_anomalie_allegati_file` serve inline solo PDF e immagini il cui contenuto coincide con l'estensione (`harden_sniffed_response`), il resto come allegato con `nosniff` e `CSP: sandbox`.
 
 - Prestazioni (11/12/2026): le impostazioni di escalation, automazioni e tempi (`escalation_config.get_escalation_config`) si leggono con una sola query e una volta per pagina; la scheda NC non le rilegge più per ogni anomalia. Nessuna cache fra richieste.
+
+### Misure collegate alle quote dei report CMM (12/12/2026)
+- La misura della scheda può portare `cmm = {"r": id report CMM, "q": id quota}` (`dettaglio_controllo.normalizza`): lo scrive l'apertura quando la riga viene da un report della cartella Collaudo (`api_report_cmm` aggiunge `cmm` e `report_cmm`) e `POST /api/anomalie/misura-cmm/aggiungi` (`{local_id, report, indice}`; chi può modificare l'OP; no su anomalia chiusa o di tipo difetto/documenti; azione `misura_cmm` nel registro attività).
+- Apertura: `?quote=<idReport>:<indice>,…` (o `?report_cmm=<id>&quote=<indice>,…`) legge i report indicati e spunta quelle righe.
+- Gestione: `quote_cmm` (per misura) e `quadro_cmm` (pezzo/OP) nel payload di `/api/anomalie/anomalie` (`produzione.segnalazioni.per_gestione`); pulsanti «Analisi quota», «Quote del pezzo», «Quote dell'OP».

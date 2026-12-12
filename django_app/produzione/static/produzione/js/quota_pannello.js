@@ -176,6 +176,8 @@
       if (e.target === tutte || (e.target.matches && e.target.matches(sel))) aggiorna();
     });
     radice.addEventListener("click", function (e) {
+      var piu = e.target.closest ? e.target.closest("[data-quadro-aggiungi]") : null;
+      if (piu) { e.stopPropagation(); e.preventDefault(); aggiungi(piu); return; }
       if (e.target.closest && e.target.closest(".prot-spunta, .prot-segn a, .prot-segn button")) e.stopPropagation();
       var f = e.target.closest ? e.target.closest("[data-quadro-filtro]") : null;
       if (!f) return;
@@ -187,6 +189,31 @@
         if (g) g.hidden = !tb.querySelector("tr[data-segnalata]:not([hidden])");
       });
     }, true);
+  }
+  /* «+ Aggiungi»: la misura del report entra nell'anomalia aperta (la pagina che ascolta «prot:misura-aggiunta» si ricarica). */
+  function aggiungi(b) {
+    var sez = b.closest("[data-quadro]"), v = (b.getAttribute("data-quadro-aggiungi") || "").split(":");
+    if (!sez || !sez.getAttribute("data-aggiungi") || b.disabled) return;
+    var csrf = ((document.cookie.split(";").filter(function (c) { return c.trim().indexOf("csrftoken=") === 0; })[0] || "").split("=")[1]) || "";
+    var cella = b.parentNode, anomalia = Number(sez.getAttribute("data-anomalia"));
+    b.disabled = true;
+    fetch(sez.getAttribute("data-aggiungi"), {
+      method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRFToken": csrf, Accept: "application/json" },
+      body: JSON.stringify({ local_id: anomalia, report: Number(v[0]), indice: Number(v[1]) })
+    }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || !d.success) throw new Error(d.error || "La misura non si riesce ad aggiungere."); return d; }); })
+      .then(function () {
+        var tr = b.closest("tr"), c = tr.querySelector("[data-quadro-quota]");
+        cella.innerHTML = "<span class='prod-stato is-allerta'>Questa anomalia</span>";
+        tr.classList.add("is-mia");
+        tr.setAttribute("data-segnalata", "si");
+        if (c) { c.checked = false; c.removeAttribute("data-da-segnalare"); }
+        document.dispatchEvent(new CustomEvent("prot:misura-aggiunta", { detail: { anomalia: anomalia } }));
+      })
+      .catch(function (err) {
+        b.disabled = false;
+        var m = cella.querySelector(".prot-errore") || cella.appendChild(document.createElement("small"));
+        m.className = "prot-errore"; m.textContent = " " + err.message;
+      });
   }
   prepara(document);
   document.addEventListener("prot:quadro", function (e) { prepara(e.detail); });

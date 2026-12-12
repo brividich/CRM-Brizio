@@ -3890,6 +3890,14 @@ function GestioneAnomalie() {
     setAnomalie(Array.isArray(list) ? list : []);
     return Array.isArray(list) ? list : [];
   };
+  // «+ Aggiungi» dei pannelli delle quote (quota_pannello.js): la misura è entrata nell'anomalia, si rilegge l'elenco.
+  useEffect(() => {
+    const dopo = () => {
+      ricaricaAnomalie().catch(() => {});
+    };
+    document.addEventListener("prot:misura-aggiunta", dopo);
+    return () => document.removeEventListener("prot:misura-aggiunta", dopo);
+  }, [op && op.item_id]);
   const postAzione = async (url, body, contesto) => {
     const r = await fetch(url, {
       method: "POST",

@@ -547,7 +547,10 @@ a.prod-dato:hover{background:var(--tbody-hover)}
 /* Colonna ID (tipo di caratteristica del report), spunte e segnalazioni nel protocollo; quote fuori dell'OP */
 .prot-tab th.prot-spunta,.prot-tab td.prot-spunta{width:30px;padding-right:0;text-align:center}
 .prot-spunta input{width:15px;height:15px;accent-color:var(--accent);cursor:pointer}
-.prot-tab td.prot-id{font-size:12.5px;color:var(--text-mid);white-space:nowrap}
+.prot-tab td.prot-id{font-size:13px;color:var(--text-mid);white-space:nowrap;text-align:center;width:1%}
+.prot-tab th.prot-id{text-align:center}
+.prot-errore{display:block;color:var(--danger,#b42318);font-size:12px;white-space:normal;max-width:220px}
+.prot-id i.is-sigla{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--text-mid)}
 .prot-id i,.prot-det-id i{font-style:normal;display:inline-block;min-width:16px;color:var(--text);font-weight:700}
 .prot-tab td.prot-segn{white-space:nowrap}
 .prot-segn .prod-btn{margin-left:4px}
@@ -572,3 +575,6 @@ a.prod-dato:hover{background:var(--tbody-hover)}
 .prot-lato-corpo>*{min-width:0}
 .prot-lato-pezzo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;padding:9px 11px;border:1px solid var(--border);border-radius:10px;background:var(--thead-bg);font-size:12.5px}
 .prot-lato-pezzo small{display:block;font-size:10.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--text-mid)}
+
+.prot-id-i{font-style:normal;display:inline-block;min-width:16px;font-weight:700;color:var(--text)}
+.prot-id-i.is-sigla{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--text-mid)}

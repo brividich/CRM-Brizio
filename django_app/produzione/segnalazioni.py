@@ -229,3 +229,15 @@ def per_gestione(righe: list[dict], dettagli: dict[int, dict]) -> None:
             "pezzo_da_segnalare": sum(1 for x in del_pezzo if not x["segnalazioni"]),
             "op_da_segnalare": quadro["conta"]["da_segnalare"],
         }
+
+
+def misura_per_scheda(m: MisuraCMM) -> dict:
+    """La misura CMM nei campi della scheda dell'anomalia (``dettaglio_controllo.misure``), con il legame alla quota."""
+    from anomalie.report_cmm import proposta_misura
+
+    p = proposta_misura({
+        "tipo": m.tipo, "nome": m.nome, "sezione": m.sezione, "nominale": m.nominale, "tol_sup": m.tol_sup,
+        "tol_inf": m.tol_inf, "misurato": m.misurato, "scostamento": m.misurato - m.nominale, "tol_con_segno": True,
+    })
+    return {**{k: p[k] for k in ("car", "nome", "modo", "nom", "a", "b", "ril", "dove")},
+            "cmm": {"r": m.report_id, "q": id_quota(m.chiave, m.nominale)}}

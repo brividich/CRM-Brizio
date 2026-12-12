@@ -8,6 +8,19 @@
 
   const SVG = 'http://www.w3.org/2000/svg';
   const iniziale = JSON.parse(document.getElementById('aq-stato').textContent || '{}');
+  // Colonna «ID» del report: tipo della caratteristica -> simbolo (stessa tabella del report CMM); il nome sta nel suggerimento.
+  const SIMBOLI_ID = JSON.parse((document.getElementById('aq-simboli') || {}).textContent || 'null') || {};
+  const iconaId = tipo => {
+    const t = String(tipo || '').trim();
+    if (!t) return null;
+    const v = SIMBOLI_ID[t.toLowerCase().replace(/[^a-z]/g, '')];
+    const i = document.createElement('i');
+    i.className = `aq-id${v && v[0] ? '' : ' is-sigla'}`;
+    i.title = v ? v[1] : t;
+    i.setAttribute('aria-label', i.title);
+    i.textContent = v && v[0] ? v[0] : (v ? v[1] : t).slice(0, 3);
+    return i;
+  };
   const $ = (sel, el) => (el || root).querySelector(sel);
   const $$ = (sel, el) => Array.from((el || root).querySelectorAll(sel));
   const tooltip = $('[data-tooltip]');
@@ -392,7 +405,7 @@
       const voce = el('div', { class: `aq-voce${x.q.id === S.q ? ' is-on' : ''}`, role: 'option', tabindex: 0, 'aria-selected': x.q.id === S.q ? 'true' : 'false',
         onclick: () => apriQuota(x.q.id), onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); apriQuota(x.q.id); } } },
         cb,
-        el('div', { class: 'aq-voce-nome' }, el('b', { text: x.q.nome }), el('small', {}, `${S.ord ? (x.q.sezione || '') + ' · ' : ''}nom. ${num(x.q.nominale)}`,
+        el('div', { class: 'aq-voce-nome' }, el('b', {}, iconaId(x.q.tipo), x.q.nome), el('small', {}, `${S.ord ? (x.q.sezione || '') + ' · ' : ''}nom. ${num(x.q.nominale)}`,
           x.deriva ? el('span', { class: 'aq-mini is-warn', text: 'deriva' }) : null, x.q.unite && x.q.unite.length ? el('span', { class: 'aq-mini', text: 'unita' }) : null)),
         sparkline(x), badge(x));
       box.append(voce);
@@ -704,7 +717,7 @@
       onclick: () => { S[chiave] = !S[chiave]; disegnaVista(); } }, et);
     const ultimoRep = x.pts.length ? D.report[x.pts[x.pts.length - 1].ri] : null;
     card.append(el('div', { class: 'aq-card-head' },
-      el('h2', {}, solo ? '' : x.q.nome, el('small', { text: [x.q.sezione, x.q.tipo, `nominale ${num(x.q.nominale)}`].filter(Boolean).join(' · ') })),
+      el('h2', {}, solo ? null : iconaId(x.q.tipo), solo ? '' : x.q.nome, el('small', { text: [x.q.sezione, (SIMBOLI_ID[String(x.q.tipo || '').toLowerCase().replace(/[^a-z]/g, '')] || [])[1] || x.q.tipo, `nominale ${num(x.q.nominale)}`].filter(Boolean).join(' · ') })),
       el('div', { class: 'aq-opzioni' },
         el('button', { type: 'button', class: 'aq-toggle', 'aria-pressed': S.scala === 'pct' ? 'true' : 'false', title: 'Mostra quanta tolleranza usa ogni misura: 0 = centro, ±100% = limite',
           onclick: () => { S.scala = S.scala === 'pct' ? 'valore' : 'pct'; disegnaVista(); } }, '% tolleranza'),

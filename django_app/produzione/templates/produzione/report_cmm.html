@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}{{ report.seriale|default:report.file }} · Report CMM{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261212a">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261212b">{% endblock %}
 
 {% block content %}
 <div class="prod prod-largo">
@@ -66,7 +66,7 @@
       </nav>
       <div class="prot-tabella">
         <table class="prot-tab" data-fm-table-skip="1">
-          <thead><tr>{% if url_anomalia %}<th class="prot-spunta"><input type="checkbox" data-prot-tutte title="Tutte le quote da segnalare" aria-label="Scegli tutte le quote da segnalare"></th>{% endif %}<th class="l">Quota</th><th class="l" title="Il tipo di caratteristica scritto nella colonna ID del report">ID</th><th>Nominale</th><th>Toll. sup</th><th>Toll. inf</th><th>Misurato</th><th>Deviazione</th><th class="l">Grafico</th><th>Fuori di</th><th>Usata</th></tr></thead>
+          <thead><tr>{% if url_anomalia %}<th class="prot-spunta"><input type="checkbox" data-prot-tutte title="Tutte le quote da segnalare" aria-label="Scegli tutte le quote da segnalare"></th>{% endif %}<th class="l">Quota</th><th class="prot-id" title="Il tipo di caratteristica scritto nella colonna ID del report">ID</th><th>Nominale</th><th>Toll. sup</th><th>Toll. inf</th><th>Misurato</th><th>Deviazione</th><th class="l">Grafico</th><th>Fuori di</th><th>Usata</th></tr></thead>
           {% for g in gruppi %}
           <tbody>
             <tr class="prot-gruppo"><th colspan="{% if url_anomalia %}11{% else %}10{% endif %}" scope="rowgroup">{{ g.nome }} <span>· {{ g.righe|length }}{% if g.fuori %} · {{ g.fuori }} fuori{% endif %}</span></th></tr>
@@ -74,7 +74,7 @@
             <tr class="prot-riga is-{{ r.stato }}" id="q-{{ m.indice }}" data-i="{{ m.indice }}" tabindex="0">
               {% if url_anomalia %}<td class="prot-spunta"><input type="checkbox" data-prot-quota value="{{ m.indice }}"{% if r.da_segnalare %} data-da-segnalare="1"{% endif %} aria-label="Scegli {{ m.nome }} per la segnalazione"></td>{% endif %}
               <td class="l"><span class="prot-ic is-{{ r.stato }}" title="{% if r.stato == 'fuori' %}Fuori tolleranza{% elif r.stato == 'verifica' %}Da verificare: il calcolo e l'eccedenza del report non coincidono{% elif r.stato == 'limite' %}Al limite (oltre l'80%){% else %}In tolleranza{% endif %}"></span> <b>{{ m.nome }}</b>{% if r.deriva %} <span class="prot-deriva" title="In deriva verso il limite">deriva</span>{% endif %} <span class="prot-segn">{% for s in r.segn %}<a class="prod-stato {% if s.aperta %}is-allerta{% else %}is-attivo{% endif %}" href="{{ url_gestione }}&amp;anomalia={{ s.id }}" title="{% if s.aperta %}Anomalia aperta{% else %}Anomalia chiusa{% endif %}{% if not s.certo %} · collegata dal nome della caratteristica{% endif %}">Anomalia {{ s.id }}{% if not s.certo %} ~{% endif %}</a> {% empty %}{% if r.da_segnalare %}<span class="prod-stato is-warning">Da segnalare</span>{% endif %}{% endfor %}</span></td>
-              <td class="l prot-id">{% if r.idt %}{% if r.idt.simbolo %}<i aria-hidden="true">{{ r.idt.simbolo }}</i> {% endif %}{{ r.idt.nome }}{% else %}<span class="prod-nota">—</span>{% endif %}</td>
+              <td class="l prot-id">{% if r.idt %}<i title="{{ r.idt.nome }}" aria-label="{{ r.idt.nome }}"{% if not r.idt.simbolo %} class="is-sigla"{% endif %}>{% if r.idt.simbolo %}{{ r.idt.simbolo }}{% else %}{{ r.idt.nome|slice:":3" }}{% endif %}</i>{% else %}<span class="prod-nota">—</span>{% endif %}</td>
               <td>{{ m.nominale|floatformat:4 }}</td>
               <td>{% if m.tol_sup > 0 %}+{% endif %}{{ m.tol_sup|floatformat:4 }}</td>
               <td>{% if m.tol_inf > 0 %}+{% endif %}{{ m.tol_inf|floatformat:4 }}</td>
@@ -121,6 +121,6 @@
 <script src="{% static 'produzione/js/dialoghi.js' %}?v=20261125a" defer></script>
 {% endif %}
 <script src="{% static 'produzione/js/confronta.js' %}?v=20261126a" defer></script>
-<script src="{% static 'produzione/js/quota_pannello.js' %}?v=20261212a" defer></script>
-<script src="{% static 'produzione/js/protocollo.js' %}?v=20261212a" defer></script>
+<script src="{% static 'produzione/js/quota_pannello.js' %}?v=20261212b" defer></script>
+<script src="{% static 'produzione/js/protocollo.js' %}?v=20261212b" defer></script>
 {% endblock %}

@@ -129,6 +129,9 @@ SEZIONI: list[dict] = [
                 "esclusi dall'analisi non contano. A destra «Cosa è successo» (report e documenti dal più recente) e gli "
                 "altri OP dello stesso P/N.",
                 "Sezione «Report CMM»: tutti i report dell'OP, da spuntare per il confronto.",
+                "Sezione «Quote e segnalazioni»: tutte le quote dei report dell'OP, pezzo per pezzo (di ogni pezzo e fase l'ultimo report valido), prima le fuori. Colonna «ID» = simbolo della caratteristica (il nome compare passando sopra); «Segnalazione» dice l'anomalia che la segnala già («~» = collegata dal nome della caratteristica) oppure «Da segnalare». Filtri «Tutte», «Fuori», «Da segnalare», «Segnalate»; un clic sulla riga apre a lato l'analisi della quota; spunta le quote e premi «Apri segnalazione con N quote» per aprire la segnalazione con quelle righe già scelte.",
+                "Nel report CMM le stesse cose riga per riga: colonna «ID», «Anomalia N» o «Da segnalare» accanto alla quota, "
+                "filtri «Da segnalare» e «Segnalate», spunte e «Apri segnalazione con N quote».",
                 "Sezione «Documenti»: premi «Aggiungi documento», scegli il tipo e indica titolo o numero, revisione, "
                 "data e cartella o file di rete (\\\\server\\cartella). «Modifica» e «Elimina» su ogni riga.",
                 "Sezione «FAI»: gli ultimi dieci FAI del P/N con l'OP su cui sono stati fatti; «+ Nuovo FAI del P/N» apre "

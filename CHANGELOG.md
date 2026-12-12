@@ -9,6 +9,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anomalie ↔ quote dei report CMM: quote segnalate, pannelli laterali, colonna «ID»
+- Gestione anomalie: accanto a ogni misura del controllore «Analisi quota» apre a lato l'analisi di quella quota (stesso riquadro del report CMM); «Quote del pezzo» e «Quote dell'OP» aprono tutte le quote dei report con l'anomalia che le segnala già, i filtri Tutte / Fuori / Da segnalare / Segnalate e «+ Aggiungi» (la misura entra nell'anomalia aperta, con riga nel registro attività).
+- Controllo dimensionale: nel report CMM e nella nuova sezione «Quote e segnalazioni» della scheda OP ogni quota dice se è già segnalata («Anomalia N») o «Da segnalare»; spunte e «Apri segnalazione con N quote» portano le quote scelte nell'apertura.
+- Colonna «ID» col simbolo della caratteristica (es. ⌓ profilo di superficie; nome nel suggerimento) in report CMM, quote dell'OP, Analisi quote, confronto report e pagina del pezzo.
+- Le misure inserite da un report della cartella Collaudo conservano il legame con la quota (`cmm`); le anomalie precedenti sono riconosciute dal nome della caratteristica e dal S/N («~»). Nessuna migrazione.
+- File: `produzione/segnalazioni.py` (nuovo), `produzione/report_cmm_pagine.py`, `produzione/views.py`, `produzione/urls.py`, template `report_cmm.html`, `scheda.html`, `_quadro_quote.html`, `_grafico_dev.html`, `report_confronta.html`, `pezzo.html`, `_analisi_app.html`, `static/produzione/js/quota_pannello.js` (nuovo), `protocollo.js`, `analisi_quote.js`, `produzione.css`, `analisi_quote.css`; `anomalie/views.py` (`api_misura_cmm_aggiungi`), `anomalie/controllo_views.py`, `anomalie/dettaglio_controllo.py`, `anomalie/registro_views.py`, `anomalie/urls.py`, `gestione_anomalie.jsx`, `apertura_segnalazione.jsx` e bundle, `gestione_anomalie_react.html`; test `anomalie/tests_misura_cmm.py`; guide `produzione/guida.py`, `anomalie/guida.py`, Centro guide; `docs/moduli/produzione.md`, `docs/moduli/anomalie.md`.
+- Deploy: `collectstatic`; dare il permesso di Controllo dimensionale ai capocommessa che devono aprire i pannelli.
+
 ### Home › «Moduli»: stesso elenco del menu in alto
 - La stanza «Moduli» aveva un elenco scritto nel codice, con nomi, aree, pagine e permessi diversi dal menu in alto. Ora le tessere nascono dalla griglia «Moduli» del menu: stesse aree, voci, nomi, ordine e permessi; si gestisce tutto da «Menu del portale». Le voci fuori dalle aree stanno in «Accesso diretto». Il vecchio catalogo dà solo colore e numeri; formazione e visite mediche mostrano i numeri nella tessera dell'anagrafica. Una tessera senza numeri apre subito la pagina.
 - Preferiti: quelli già scelti restano, con un solo id tra home e barra; un modulo che non è nel menu non compare più tra i preferiti della home. Corretta la colonna «I miei preferiti», che dopo un clic sulla stella perdeva le tessere senza pannello.

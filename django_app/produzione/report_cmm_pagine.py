@@ -162,6 +162,17 @@ _ID_PROFILO = {"surfaceprofile": ("⌓", "Profilo di superficie"), "profileofasu
                "lineprofile": ("⌒", "Profilo di linea"), "profileofaline": ("⌒", "Profilo di linea")}
 
 
+def simboli_id() -> dict:
+    """Tipo del report (minuscolo, solo lettere) -> [simbolo, nome]: la stessa tabella di ``etichetta_id`` per le pagine
+    che disegnano le quote nel browser (Analisi quote)."""
+    from anomalie.dettaglio_controllo import CARATTERISTICHE
+    from anomalie.report_cmm import TIPI_ZEISS
+
+    out = {k: [CARATTERISTICHE[c][0], CARATTERISTICHE[c][1]] for k, c in TIPI_ZEISS.items() if c in CARATTERISTICHE}
+    out.update({k: list(v) for k, v in _ID_PROFILO.items()})
+    return out
+
+
 def etichetta_id(tipo: str) -> dict | None:
     """La colonna «ID» del report (il tipo di caratteristica scritto sopra il simbolo) con simbolo e nome in italiano:
     «Profile of a surface» -> ⌓ Profilo di superficie. Tipo non riconosciuto: il testo del report così com'è."""
@@ -541,7 +552,7 @@ def confronta(reports: list[ReportCMM], solo_cambiate: bool = False) -> dict:
             if riga is None:
                 riga = righe[chiave] = {"id": chiave, "nome": m.nome, "nominale": m.nominale, "lsl": m.nominale + m.tol_inf,
                                         "usl": m.nominale + m.tol_sup, "ordine": (col, m.indice), "valori": [None] * len(reports),
-                                        "sezione": (m.sezione or "").strip()}
+                                        "sezione": (m.sezione or "").strip(), "idt": etichetta_id(m.tipo)}
             if riga["valori"][col] is None:
                 u = usata(m.misurato, m.nominale, m.nominale + m.tol_inf, m.nominale + m.tol_sup)
                 riga["valori"][col] = {"x": m.misurato, "fuori": m.fuori, "i": m.indice, "dev": m.misurato - m.nominale,

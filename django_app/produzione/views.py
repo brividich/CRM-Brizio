@@ -52,6 +52,7 @@ def _ctx(request, corrente: str, **extra) -> dict:
         "prod_puo_documenti": request_has_permission_code(request, PERM_DOCUMENTI),
         "prod_puo_impostazioni": request_has_permission_code(request, PERM_IMPOSTAZIONI),
         "prod_puo_quote": request_has_permission_code(request, PERM_QUOTE),
+        "prod_simboli_id": pagine_cmm.simboli_id(),
         **extra,
     }
 

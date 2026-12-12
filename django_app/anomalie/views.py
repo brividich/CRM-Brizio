@@ -2364,6 +2364,74 @@ def _extra_decisione_per_mail(local_id, data: dict) -> dict:
     return out
 
 
+@login_required
+def api_misura_cmm_aggiungi(request):
+    """«+ Aggiungi» dei pannelli delle quote: la misura di un report CMM dell'OP entra nelle misure dell'anomalia
+    aperta, con il legame alla quota. Vale per chi può modificare le anomalie dell'OP; resta nel registro attività."""
+    if request.method != "POST":
+        return _json_error("Metodo non consentito", status=405)
+    try:
+        data = json.loads(request.body.decode("utf-8") or "{}")
+        local_id, report_id, indice = int(data.get("local_id")), int(data.get("report")), int(data.get("indice"))
+    except Exception:
+        return _json_error("Dati non validi", status=400)
+    rows = _fetch_all_dict("SELECT * FROM anomalie WHERE id = %s", [local_id]) if _has_table("anomalie") else []
+    if not rows:
+        return _json_error("Anomalia non trovata", status=404)
+    op_id = str(rows[0].get("ex_op_nominativo") or "").strip()
+    if not _can_edit_anomalie_for_op(request, op_id):
+        return _json_error("Permesso negato", status=403)
+    if _as_bool_int(rows[0].get("chiudere")):
+        return _json_error("L'anomalia è chiusa: riaprila per aggiungere una misura", status=400)
+
+    from anomalie.dettaglio_controllo import MAX_MISURE, frase_misura, normalizza
+    from anomalie.qualita_service import sync_da_anomalia
+    from produzione.models import MisuraCMM
+    from produzione.segnalazioni import misura_per_scheda
+
+    misura = MisuraCMM.objects.filter(report_id=report_id, indice=indice).select_related("report").first()
+    stesso_op = lambda a, b: re.sub(r"[^A-Z0-9]", "", str(a).upper()) == re.sub(r"[^A-Z0-9]", "", str(b).upper())  # noqa: E731
+    if misura is None or not stesso_op(misura.report.op, op_id):
+        return _json_error("La quota non è in un report CMM di questo OP", status=400)
+    nuova = misura_per_scheda(misura)
+    with transaction.atomic():
+        scheda = sync_da_anomalia(local_id)
+        if scheda is None:
+            return _json_error("Scheda dell'anomalia non disponibile", status=500)
+        dettaglio = dict(scheda.dettaglio_controllo or {})
+        if dettaglio.get("tipo") not in (None, "", "misura"):
+            return _json_error("Questa anomalia descrive un difetto o dei documenti, non delle misure", status=400)
+        misure = list(dettaglio.get("misure") or [])
+        if any((m.get("cmm") or {}).get("q") == nuova["cmm"]["q"] and (m.get("cmm") or {}).get("r") == nuova["cmm"]["r"] for m in misure):
+            return _json_error("La quota è già in questa anomalia", status=400)
+        if len(misure) >= MAX_MISURE:
+            return _json_error(f"L'anomalia ha già {MAX_MISURE} misure: apri una segnalazione nuova", status=400)
+        dettaglio.update(tipo="misura", misure=misure + [nuova])
+        scheda.dettaglio_controllo = normalizza(dettaglio)
+        scheda.save(update_fields=["dettaglio_controllo", "updated_at"])
+    frase = frase_misura(nuova)
+    try:
+        log_action(request, "anomalia_misura_cmm_aggiunta", "anomalie",
+                   {"local_id": local_id, "op_id": op_id, "report_cmm": report_id, "quota": nuova["cmm"]["q"]})
+    except Exception:
+        logger.exception("api_misura_cmm_aggiungi: registro attività non scritto")
+    try:
+        from anomalie.mail_action_service import log_anomalia_portal_action
+
+        identity = _current_user_identity(request)
+        legacy_user = getattr(request, "legacy_user", None) or get_legacy_user(request.user)
+        log_anomalia_portal_action(
+            anomalia_id=local_id, op_id=op_id, action="misura_cmm", user=request.user,
+            legacy_user_id=int(legacy_user.id) if legacy_user else None,
+            user_display=_safe_text(identity.get("name") or request.user.get_full_name() or request.user.username, 200) or "",
+            note=f"Aggiunta dal report CMM ({misura.report.seriale or misura.report.file}): {frase}"[:500],
+            ip_address=_client_ip(request), user_agent=request.META.get("HTTP_USER_AGENT", ""),
+        )
+    except Exception:
+        logger.warning("api_misura_cmm_aggiungi: timeline log fallita id=%s", local_id, exc_info=True)
+    return JsonResponse({"success": True, "frase": frase, "misure": len(misure) + 1})
+
+
 def _segnalato_payload(il, da: str) -> dict | None:
     """«Segnalato» per la pagina: ``None`` se non spuntato, altrimenti quando e chi."""
     if not il:
