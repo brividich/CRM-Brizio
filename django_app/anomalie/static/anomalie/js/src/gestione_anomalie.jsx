@@ -2319,6 +2319,12 @@
         setAnomalie(Array.isArray(list) ? list : []);
         return Array.isArray(list) ? list : [];
       };
+      // «+ Aggiungi» dei pannelli delle quote (quota_pannello.js): la misura è entrata nell'anomalia, si rilegge l'elenco.
+      useEffect(() => {
+        const dopo = () => { ricaricaAnomalie().catch(() => {}); };
+        document.addEventListener("prot:misura-aggiunta", dopo);
+        return () => document.removeEventListener("prot:misura-aggiunta", dopo);
+      }, [op && op.item_id]);
       const postAzione = async (url, body, contesto) => {
         const r = await fetch(url, {
           method: "POST",
@@ -3120,11 +3126,30 @@
                         </div>
                       )}
 
-                      {(sn.dove_pezzi || (sn.dettaglio_righe || []).length > 0 || sn.tipo_difetto) && (
+                      {(sn.dove_pezzi || (sn.dettaglio_righe || []).length > 0 || sn.tipo_difetto || sn.quadro_cmm) && (
                         <div className="ga-ctrl">
                           {sn.dove_pezzi && <div>📦 Dove sono i pezzi: <b>{sn.dove_pezzi}</b></div>}
-                          {(sn.dettaglio_righe || []).map((r, ri) => <div key={ri} className="ga-ctrl__r">{r}</div>)}
+                          {/* Misure del controllore: se la quota è nei report CMM, «Analisi quota» apre il suo prospetto a lato. */}
+                          {(sn.dettaglio_righe || []).map((r, ri) => (
+                            <div key={ri} className="ga-ctrl__r">{r}
+                              {(sn.quote_cmm || [])[ri] && <button type="button" className="ga-btn ga-btn--outline ga-btn--xs ga-ctrl__quota"
+                                data-quota-pannello={sn.quote_cmm[ri]} data-titolo="Analisi della quota"
+                                title="Andamento, Cpk e storia della quota sugli ultimi pezzi del programma">Analisi quota</button>}
+                            </div>
+                          ))}
                           {sn.tipo_difetto && <div className="ga-hint">Tipo di difetto: {sn.tipo_difetto}</div>}
+                          {/* Report CMM del pezzo e dell'OP: tutte le quote, segnalate e no; il capocommessa sceglie che cosa aggiungere. */}
+                          {sn.quadro_cmm && (
+                            <div className="ga-ctrl__cmm">
+                              <span className="ga-hint">Report CMM</span>
+                              <button type="button" className="ga-btn ga-btn--outline ga-btn--xs" data-quadro-pannello={sn.quadro_cmm.pezzo}
+                                data-titolo={`Quote del pezzo · anomalia ${codiceAnomalia(sn.local_id)}`}>
+                                Quote del pezzo{sn.quadro_cmm.pezzo_da_segnalare ? ` · ${sn.quadro_cmm.pezzo_da_segnalare} da segnalare` : ""}</button>
+                              <button type="button" className="ga-btn ga-btn--outline ga-btn--xs" data-quadro-pannello={sn.quadro_cmm.op}
+                                data-titolo={`Quote dell'OP ${sn.op_id || ""}`}>
+                                Quote dell'OP{sn.quadro_cmm.op_da_segnalare ? ` · ${sn.quadro_cmm.op_da_segnalare} da segnalare` : ""}</button>
+                            </div>
+                          )}
                         </div>
                       )}
 

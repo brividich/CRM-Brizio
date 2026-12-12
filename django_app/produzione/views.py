@@ -26,10 +26,10 @@ from tasks.tech_paths import normalizza_percorso
 
 from . import articoli
 from . import guida as guida_mod
-from . import nuovo_op, services
+from . import nuovo_op, segnalazioni, services
 from . import report_cmm_indice as cmm
 from . import report_cmm_pagine as pagine_cmm
-from .acl_bootstrap import PERM_ARTICOLI, PERM_DOCUMENTI, PERM_IMPOSTAZIONI, PERM_QUOTE
+from .acl_bootstrap import PERM_ARTICOLI, PERM_DOCUMENTI, PERM_IMPOSTAZIONI, PERM_QUOTE, PERM_VIEW
 from .models import (
     ArticoloPN,
     AliasQuotaCMM, CartellaReportCMM, DocumentoOP, ImpostazioniQuoteCMM, NotaQuotaCMM, ReportCMM, TipoDocumento,
@@ -52,6 +52,7 @@ def _ctx(request, corrente: str, **extra) -> dict:
         "prod_puo_documenti": request_has_permission_code(request, PERM_DOCUMENTI),
         "prod_puo_impostazioni": request_has_permission_code(request, PERM_IMPOSTAZIONI),
         "prod_puo_quote": request_has_permission_code(request, PERM_QUOTE),
+        "prod_simboli_id": pagine_cmm.simboli_id(),
         **extra,
     }
 
@@ -618,10 +619,20 @@ def report_cmm(request, pk: int):
     dati = pagine_cmm.righe_report(report, stato=st)
     filtro = request.GET.get("f", "")
     righe = dati["righe"]
+    segnalate = segnalazioni.segnalate_del_report(report, [r["m"] for r in righe])
+    for r in righe:
+        r["segn"] = segnalate.get(r["m"].indice, [])
+        r["da_segnalare"] = bool((r["m"].fuori or r["m"].da_verificare) and not r["segn"])
+    dati["conta"]["segnalate"] = sum(1 for r in righe if r["segn"])
+    dati["conta"]["da_segnalare"] = sum(r["da_segnalare"] for r in righe)
     if filtro == "fuori":
         righe = [r for r in righe if r["m"].fuori or r["m"].da_verificare]
     elif filtro == "limite":
         righe = [r for r in righe if r["limite"] or r["m"].fuori]
+    elif filtro == "da_segnalare":
+        righe = [r for r in righe if r["da_segnalare"]]
+    elif filtro == "segnalate":
+        righe = [r for r in righe if r["segn"]]
     elif filtro == "cambiate":
         righe = [r for r in righe if r["delta"] is not None and r["m"].tol_sup != r["m"].tol_inf
                  and abs(r["delta"]) / (r["m"].tol_sup - r["m"].tol_inf) > pagine_cmm.SOGLIA_CAMBIO]
@@ -646,7 +657,7 @@ def report_cmm(request, pk: int):
         request, "pn", report=report, righe=righe, gruppi=pagine_cmm.gruppi(righe), esito=esito,
         pannello=pagine_cmm.pannello(righe, report), conta=conta, filtro=filtro, prima=dati["prima"],
         dopo=dati["dopo"], proposte=pagine_cmm.proposte(report), op=op, motivi=MOTIVI_ESCLUSIONE,
-        url_anomalia=url_anomalia, st=st,
+        url_anomalia=url_anomalia, st=st, url_gestione=services.url_anomalie(report.op) if report.op else "",
         altri=altri[:pagine_cmm.MAX_ALTRI_SN], altri_tot=len(altri),
     ))
 
@@ -733,7 +744,7 @@ def _op_o_404(pk: int) -> dict:
     return op
 
 
-SEZIONI_OP = (("", "Pezzi"), ("report", "Report CMM"), ("documenti", "Documenti"), ("fai", "FAI"), ("programmi", "Programmi"))
+SEZIONI_OP = (("", "Pezzi"), ("quote", "Quote e segnalazioni"), ("report", "Report CMM"), ("documenti", "Documenti"), ("fai", "FAI"), ("programmi", "Programmi"))
 
 
 def _render_scheda(request, op: dict, sezione: str, status: int = 200, **extra):
@@ -746,13 +757,70 @@ def _render_scheda(request, op: dict, sezione: str, status: int = 200, **extra):
     if not sezione:
         dati["matrice"] = pagine_cmm.matrice_op(op["op"], op_db.anomalie_aperte_per_seriale(op))
         dati["cronologia"] = pagine_cmm.cronologia_op(op["op"], dati["documenti"])
+    quadro = segnalazioni.quadro_op(op["op"], tutte=sezione == "quote")
+    if sezione == "quote":
+        dati.update(quadro=quadro, url_segnala=f"{reverse('apertura_segnalazione')}?{urlencode({'op_id': op['id']})}",
+                    url_gestione=dati["url_anomalie"])
+    dati["quote_da_segnalare"] = quadro["conta"]["da_segnalare"]
     conta = {"report": len(dati["report_cmm"]), "documenti": len(dati["documenti"]), "fai": len(dati["fai_pn"]),
-             "programmi": len(dati["programmi"])}
+             "programmi": len(dati["programmi"]), "quote": quadro["conta"]["da_segnalare"] or None}
     url = reverse("produzione:scheda", args=[op["id"]])
     tab = [{"chiave": k, "nome": v, "n": conta.get(k), "url": f"{url}?sez={k}" if k else url}
            for k, v in SEZIONI_OP if k not in ("fai", "programmi") or dati["vede_kickoff"]]
     return render(request, "produzione/scheda.html", _ctx(request, "scheda", sezione=sezione, sezioni=tab, **dati, **extra),
                   status=status)
+
+
+@require_GET
+def api_quota_pannello(request):
+    """Il riquadro di una quota per il pannello laterale (Gestione anomalie, scheda OP): gli stessi dati del dettaglio
+    del protocollo. La quota si indica con report + indice, oppure con OP, S/N e quota (o nome della caratteristica)."""
+    if not request.user.is_authenticated:
+        return JsonResponse({"success": False, "error": "Sessione scaduta."}, status=401)
+    if not request_has_permission_code(request, PERM_VIEW):
+        return JsonResponse({"success": False, "error": "Permesso negato."}, status=403)
+    g = request.GET
+    misura = None
+    if (g.get("r") or "").isdigit() and (g.get("i") or "").isdigit():
+        from .models import MisuraCMM
+        misura = MisuraCMM.objects.filter(report_id=int(g["r"]), indice=int(g["i"])).select_related("report").first()
+    else:
+        misura = segnalazioni.trova_misura((g.get("op") or "").strip()[:100], (g.get("sn") or "").strip()[:100],
+                                           int(g["r"]) if (g.get("r") or "").isdigit() else None,
+                                           (g.get("q") or "").strip()[:260], (g.get("nome") or "").strip()[:200])
+    if misura is None:
+        return JsonResponse({"success": False, "error": "Quota non trovata nei report CMM dell'OP."}, status=404)
+    report = misura.report
+    righe = [r for r in pagine_cmm.righe_report(report, stato=cmm.stato_analisi(report.pn))["righe"] if r["m"].pk == misura.pk]
+    segnalate = segnalazioni.segnalate_del_report(report, [misura])
+    for r in righe:
+        r["segn"] = segnalate.get(misura.indice, [])
+    quota = pagine_cmm.pannello(righe, report)[0]
+    op = op_db.per_titolo(report.op) if report.op and op_db.disponibile() else None
+    testa = {"pn": report.pn, "sn": report.seriale, "op": report.op, "programma": report.programma,
+             "data": report.data.strftime("%d/%m/%Y") if report.data else "", "report": reverse("produzione:report_cmm", args=[report.pk])}
+    return JsonResponse({"success": True, "quota": quota, "testa": testa, "opzioni": {
+        "quota": reverse("produzione:quota", args=[0]),
+        "andamento": f"{reverse('produzione:pn_quote')}?{urlencode({'pn': report.pn, 'prog': report.programma_base, 'r': report.pk, 'q': misura.chiave, 'nom': f'{misura.nominale:.4f}'})}",
+        "gestione": services.url_anomalie(report.op) if op else "",
+    }})
+
+
+@login_required
+@require_GET
+def op_quote(request):
+    """Frammento: le quote fuori dell'OP (o di un solo pezzo), segnalate e da segnalare. Per il pannello laterale di
+    Gestione anomalie; nella scheda dell'OP è la sezione «Quote fuori»."""
+    titolo = (request.GET.get("op") or "").strip()[:100]
+    op = op_db.per_titolo(titolo) if titolo and op_db.disponibile() else None
+    if op is None:
+        raise Http404
+    anomalia = int(request.GET["anomalia"]) if (request.GET.get("anomalia") or "").isdigit() else None
+    sn = (request.GET.get("sn") or "").strip()[:100]
+    return render(request, "produzione/_quadro_quote.html", _ctx(
+        request, "scheda", op=op, quadro=segnalazioni.quadro_op(op["op"], sn=sn, anomalia=anomalia), anomalia=anomalia, solo_sn=sn,
+        pannello=True, url_segnala=f"{reverse('apertura_segnalazione')}?{urlencode({'op_id': op['id']})}",
+        url_gestione=services.url_anomalie(op["op"]), url_scheda=f"{reverse('produzione:scheda', args=[op['id']])}?sez=quote"))
 
 
 @login_required

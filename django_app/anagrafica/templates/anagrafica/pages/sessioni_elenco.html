@@ -44,6 +44,7 @@ body.theme-dark .sf-fare small { color:var(--text-light); }
     <h1>Sessioni formative</h1>
     <div class="rq-azioni">
       {% if puo_nuova %}<a class="rq-btn rq-btn-p" href="{% url 'anagrafica:formazione_sessione_create' %}">+ Nuova sessione formativa</a>{% endif %}
+      {% if puo_linea %}<a class="rq-btn" href="{% url 'anagrafica:sessioni_linea' %}" title="Per chi è già in azienda: l'esperienza di oggi riconosciuta come pregressa, senza richiesta">Linea di partenza</a>{% endif %}
       {% url 'guida_modulo' 'anagrafica' as guida_url %}<a class="rq-btn" href="{{ guida_url }}#sessioni-formative">? Guida</a>
     </div>
   </div>

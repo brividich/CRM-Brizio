@@ -257,6 +257,13 @@ def dettaglio(request, pk: int):
     from .models_sessioni import SessioneFormativa
     from .services import sessioni
 
+    if richiesta.tipo == R.TIPO_LINEA:
+        # La linea di partenza non ha una richiesta da mostrare: si apre la sua sessione formativa.
+        s_linea = SessioneFormativa.objects.filter(richiesta=richiesta).first()
+        if s_linea is None:
+            raise Http404
+        return redirect("anagrafica:sessione", pk=s_linea.pk)
+
     riga = svc.righe([richiesta])[0]
     fabbisogno = svc.fabbisogno(richiesta)
     nomi_tutti = svc.struttura_vista._nomi(richiesta.persone_ids)

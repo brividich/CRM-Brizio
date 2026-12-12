@@ -62,6 +62,9 @@ GUIDA = {
                     "«Pezzi»: matrice pezzi × fasi (una riga per S/N, una colonna per programma CMM; OK, al limite, "
                     "fuori, non misurato, ↻ rimisurato; clic = report) e «Cosa è successo».",
                     "«Report CMM»: i report dell'OP, da spuntare per il confronto.",
+                    "«Quote e segnalazioni»: tutte le quote dei report dell'OP pezzo per pezzo, con l'anomalia che le segnala "
+                    "già o «Da segnalare»; colonna «ID» col simbolo della caratteristica; clic sulla riga = analisi della quota a "
+                    "lato; spunte + «Apri segnalazione con N quote». Le stesse spunte sono nel report CMM.",
                     "«Documenti»: cicli, disegni, DIP, piani di controllo, certificati, rapporti di collaudo e "
                     "gli altri tipi decisi in Impostazioni, con revisione, data e cartella di rete. «Aggiungi documento», "
                     "«Modifica», «Elimina».",

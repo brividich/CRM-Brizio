@@ -156,3 +156,10 @@ Nella matrice di Ruoli e permessi il modulo è «Controllo dimensionale» (area 
 ## Deploy
 
 `migrate produzione`, `collectstatic` (`produzione/css/produzione.css`, `produzione/js/protocollo.js`, `produzione/css/nuovo_op.css`, `produzione/js/nuovo_op.js`, `produzione/js/analisi_quote.js`, `produzione/css/analisi_quote.css`, bundle di Gestione anomalie), registrazione degli schedule (`produzione_report_cmm_giro`), riavvio di qcluster. L'utente del portale e quello di qcluster devono poter **leggere** `\\novisrv\Area Controllo\Collaudo`.
+
+### Quote e segnalazioni: collegamento con Gestione anomalie (12/12/2026)
+- `produzione/segnalazioni.py`: regola unica «quota segnalata». Una misura dell'anomalia (`AnomaliaSchedaQualita.dettaglio_controllo.misure[]`) vale per una quota se porta il legame `cmm = {"r": id report, "q": id quota}` (certo) oppure, per le anomalie precedenti, se «dove» cita la caratteristica («car. <nome>») sullo stesso S/N (dal nome, mostrato con «~»).
+- Report CMM: colonna «ID» (solo simbolo, nome nel suggerimento; `etichetta_id`, `simboli_id`), stato di segnalazione accanto alla quota, filtri `?f=da_segnalare|segnalate`, spunte e «Apri segnalazione con N quote» (`apertura-segnalazione?...&quote=<indice>,…`).
+- Scheda OP `?sez=quote` «Quote e segnalazioni»: tutte le quote dell'ultimo report valido per pezzo e fase (`quadro_op`, al massimo 3.000 righe).
+- `GET /produzione/api/quota-pannello/` (JSON, 401/403/404) e `GET /produzione/op/quote/` (frammento HTML): pannelli laterali di `static/produzione/js/quota_pannello.js`, usati anche da Gestione anomalie. Permesso: vista di Controllo dimensionale.
+- Icona «ID» anche in Analisi quote, confronto report e pagina del pezzo.

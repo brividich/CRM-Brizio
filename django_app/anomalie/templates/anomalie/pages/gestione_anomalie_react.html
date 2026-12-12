@@ -7,6 +7,7 @@
   <title>Gestione anomalie | NOVICROM HUB</title>
   <link rel="stylesheet" href="{% static 'core/css/theme.css' %}">
   <link rel="stylesheet" href="{% static 'core/css/hub-percorso.css' %}?v=20261121a">
+  <link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261212b">
   <script src="{% static 'anomalie/js/react.production.min.js' %}"></script>
   <script src="{% static 'anomalie/js/react-dom.production.min.js' %}"></script>
   <style>
@@ -211,6 +212,8 @@
     .ga-segnalato { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
     .ga-ctrl__t { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--text-mid); }
     .ga-ctrl__r { font-family: ui-monospace, Consolas, monospace; }
+    .ga-ctrl .ga-ctrl__quota { margin-left: 10px; font-family: inherit; vertical-align: baseline; }
+    .ga-ctrl__cmm { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; padding-top: 7px; border-top: 1px solid var(--border); }
     /* Percorso dell'anomalia (al posto del vecchio stepper a stati fissi) */
     .ga-percorso { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; }
     .ga-percorso__passo { position: relative; display: grid; justify-items: center; text-align: center; gap: 2px; padding: 0 4px; min-width: 0; }
@@ -642,6 +645,7 @@
   </script>
 
   <script src="{% static 'anomalie/js/gestione_anomalie.bundle.js' %}"></script>
+  <script src="{% static 'produzione/js/quota_pannello.js' %}?v=20261212b" defer></script>
 {% include "anomalie/partials/_guida_btn.html" with sezione="gestione" %}
 </body>
 </html>

@@ -61,7 +61,9 @@ def _capo(persona_id: int) -> int | None:
 
 def _scheda(s, riga: dict) -> dict:
     r = s.richiesta
-    campi = [("Sessione", s.codice), ("Persona", riga["persona"]), ("Richiesta", f"{r.codice} · {r.get_tipo_display()}")]
+    linea = r.tipo == R.TIPO_LINEA
+    campi = [("Sessione", s.codice), ("Persona", riga["persona"]),
+             ("Causale", "Esperienza pregressa (linea di partenza)") if linea else ("Richiesta", f"{r.codice} · {r.get_tipo_display()}")]
     if r.mansione_id:
         campi.append(("Mansione", r.mansione.nome))
     if r.competenza_id:
@@ -73,8 +75,8 @@ def _scheda(s, riga: dict) -> dict:
               ("Aperta da", f"{s.aperta_da_nome} · {timezone.localtime(s.aperta_il):%d/%m/%Y}")]
     url = reverse("anagrafica:sessione", args=[s.pk])
     return {"campi": campi, "azioni": [{"nome": "Apri la sessione", "url": url}],
-            "collegate": [{"nome": f"Richiesta {r.codice}", "spiega": "Chi l'ha chiesta e chi l'ha approvata",
-                           "url": reverse("anagrafica:richiesta", args=[r.pk])}]}
+            "collegate": [] if linea else [{"nome": f"Richiesta {r.codice}", "spiega": "Chi l'ha chiesta e chi l'ha approvata",
+                                            "url": reverse("anagrafica:richiesta", args=[r.pk])}]}
 
 
 @login_required
@@ -108,7 +110,7 @@ def elenco(request):
         "scelta": next((x for x in righe if x["sessione"].pk == chiesta), righe[0] if righe else None),
         "da_fare": da_fare, "da_aprire": dati["da_aprire"],
         "corsi_da_verificare": sessioni_corso.da_verificare() if a.gestione else [],
-        "puo_nuova": _helpers._can_edit_formazione(request),
+        "puo_nuova": _helpers._can_edit_formazione(request), "puo_linea": a.gestione,
     })
 
 
@@ -167,6 +169,7 @@ def dettaglio(request, pk: int):
         "oggi": timezone.localdate(), "edizioni": svc.edizioni_persona(s.richiesta.legacy_anagrafica_id),
         "puo_iscrivere": s.aperta and _helpers._can_edit_formazione(request),
         "avviso_senza_competenze": svc.avviso_apertura(s.richiesta) if not tutte else "",
+        "linea": svc.e_linea(s), "n_da_confermare": len(svc.da_confermare_linea(a, s)),
     })
 
 
@@ -306,6 +309,78 @@ def chiudi(request, pk: int):
                        notifica="sessione chiusa con esito negativo.")
     return _esegui(request, s, lambda: svc.chiudi(a, s), f"Sessione {s.codice} chiusa: livelli aggiornati.",
                    log="sessione_formativa_chiusa", notifica="sessione chiusa, livelli aggiornati.")
+
+
+def _reparti_linea() -> tuple[dict, list]:
+    """Persone in forza per reparto: {reparto_id: [persone]} e l'elenco (id, nome, persone, già tracciate)."""
+    from .services.reparto_canonico import build_area_canonica_map
+
+    persone = sorted(rq.in_forza())
+    aree = build_area_canonica_map(persone)
+    gia = svc.con_linea(persone)
+    gruppi: dict[int, dict] = {}
+    for pid in persone:
+        area = aree.get(pid)
+        g = gruppi.setdefault(area.pk if area else 0, {"id": area.pk if area else 0,
+                                                       "nome": area.nome if area else "Senza reparto", "persone": []})
+        g["persone"].append(pid)
+    elenco_ = sorted(gruppi.values(), key=lambda g: (g["id"] == 0, g["nome"].casefold()))
+    for g in elenco_:
+        g["n"], g["gia"] = len(g["persone"]), sum(1 for p in g["persone"] if p in gia)
+    return gruppi, elenco_
+
+
+@login_required
+def linea(request):
+    """Linea di partenza: Qualità o HR scelgono un reparto, vedono che cosa nascerebbe e aprono le sessioni."""
+    a = rq.attore(request)
+    if not a.gestione:
+        raise Http404
+    gruppi, reparti = _reparti_linea()
+    scelto = _int(request.POST.get("reparto") if request.method == "POST" else request.GET.get("reparto"))
+    gruppo = gruppi.get(scelto) if scelto is not None else None
+    if request.method == "POST":
+        if gruppo is None:
+            messages.error(request, "Scegli il reparto.")
+            return redirect("anagrafica:sessioni_linea")
+        try:
+            aperte = svc.traccia_linea(a, gruppo["persone"])
+        except svc.SessioneNonValida as exc:
+            messages.error(request, str(exc))
+            return redirect("anagrafica:sessioni_linea")
+        log_action(request, "linea_di_partenza_tracciata", MODULE,
+                   {"reparto": gruppo["nome"], "sessioni": [s.codice for s in aperte]})
+        for s in aperte:
+            persona = s.richiesta.legacy_anagrafica_id
+            _notifica({_capo(persona)} - {a.legacy_id, None}, f"{s.codice}: linea di partenza da confermare.",
+                      reverse("anagrafica:sessione", args=[s.pk]))
+        messages.success(request, f"Linea di partenza tracciata per {gruppo['nome']}: {len(aperte)} session"
+                                  f"{'e aperta' if len(aperte) == 1 else 'i aperte'}, ora le conferma il responsabile.")
+        return redirect(f"{reverse('anagrafica:sessioni_linea')}?reparto={gruppo['id']}")
+    anteprima = svc.anteprima_linea(gruppo["persone"]) if gruppo else []
+    return render(request, "anagrafica/pages/sessioni_linea.html", {
+        "reparti": reparti, "gruppo": gruppo, "anteprima": anteprima,
+        "n_nascono": sum(1 for x in anteprima if x["nasce"]),
+        "n_competenze": sum(x["competenze"] for x in anteprima if x["nasce"]),
+        "n_senza_livello": sum(x["senza_livello"] for x in anteprima if x["nasce"]),
+    })
+
+
+@login_required
+@require_POST
+def conferma_linea(request, pk: int):
+    a, s = _sessione_visibile(request, pk)
+    url = reverse("anagrafica:sessione", args=[s.pk])
+    if not svc.da_confermare_linea(a, s):
+        messages.error(request, "Nessun livello da confermare in questa sessione.")
+        return redirect(url)
+    fatte, errori = svc.conferma_linea(a, s)
+    log_action(request, "linea_di_partenza_confermata", MODULE, {"sessione": s.codice, "righe": fatte}, oggetto=s)
+    if fatte:
+        messages.success(request, f"{fatte} livell{'o confermato' if fatte == 1 else 'i confermati'} come esperienza pregressa.")
+    for e in errori[:5]:
+        messages.error(request, e)
+    return redirect(url)
 
 
 @login_required
