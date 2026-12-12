@@ -743,7 +743,7 @@ def _op_o_404(pk: int) -> dict:
     return op
 
 
-SEZIONI_OP = (("", "Pezzi"), ("quote", "Quote fuori"), ("report", "Report CMM"), ("documenti", "Documenti"), ("fai", "FAI"), ("programmi", "Programmi"))
+SEZIONI_OP = (("", "Pezzi"), ("quote", "Quote e segnalazioni"), ("report", "Report CMM"), ("documenti", "Documenti"), ("fai", "FAI"), ("programmi", "Programmi"))
 
 
 def _render_scheda(request, op: dict, sezione: str, status: int = 200, **extra):
@@ -756,13 +756,13 @@ def _render_scheda(request, op: dict, sezione: str, status: int = 200, **extra):
     if not sezione:
         dati["matrice"] = pagine_cmm.matrice_op(op["op"], op_db.anomalie_aperte_per_seriale(op))
         dati["cronologia"] = pagine_cmm.cronologia_op(op["op"], dati["documenti"])
-    quadro = segnalazioni.quadro_op(op["op"])
+    quadro = segnalazioni.quadro_op(op["op"], tutte=sezione == "quote")
     if sezione == "quote":
         dati.update(quadro=quadro, url_segnala=f"{reverse('apertura_segnalazione')}?{urlencode({'op_id': op['id']})}",
                     url_gestione=dati["url_anomalie"])
     dati["quote_da_segnalare"] = quadro["conta"]["da_segnalare"]
     conta = {"report": len(dati["report_cmm"]), "documenti": len(dati["documenti"]), "fai": len(dati["fai_pn"]),
-             "programmi": len(dati["programmi"]), "quote": quadro["conta"]["fuori"]}
+             "programmi": len(dati["programmi"]), "quote": quadro["conta"]["da_segnalare"] or None}
     url = reverse("produzione:scheda", args=[op["id"]])
     tab = [{"chiave": k, "nome": v, "n": conta.get(k), "url": f"{url}?sez={k}" if k else url}
            for k, v in SEZIONI_OP if k not in ("fai", "programmi") or dati["vede_kickoff"]]

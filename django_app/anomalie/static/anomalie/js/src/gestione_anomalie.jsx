@@ -3132,15 +3132,15 @@
                             </div>
                           ))}
                           {sn.tipo_difetto && <div className="ga-hint">Tipo di difetto: {sn.tipo_difetto}</div>}
-                          {/* Report CMM del pezzo e dell'OP: quote fuori già segnalate e da segnalare, con «Aggiungi». */}
+                          {/* Report CMM del pezzo e dell'OP: tutte le quote, segnalate e no; il capocommessa sceglie che cosa aggiungere. */}
                           {sn.quadro_cmm && (
                             <div className="ga-ctrl__cmm">
                               <span className="ga-hint">Report CMM</span>
                               <button type="button" className="ga-btn ga-btn--outline ga-btn--xs" data-quadro-pannello={sn.quadro_cmm.pezzo}
-                                data-titolo={`Quote fuori del pezzo · anomalia ${codiceAnomalia(sn.local_id)}`}>
+                                data-titolo={`Quote del pezzo · anomalia ${codiceAnomalia(sn.local_id)}`}>
                                 Quote del pezzo{sn.quadro_cmm.pezzo_da_segnalare ? ` · ${sn.quadro_cmm.pezzo_da_segnalare} da segnalare` : ""}</button>
                               <button type="button" className="ga-btn ga-btn--outline ga-btn--xs" data-quadro-pannello={sn.quadro_cmm.op}
-                                data-titolo={`Quote fuori dell'OP ${sn.op_id || ""}`}>
+                                data-titolo={`Quote dell'OP ${sn.op_id || ""}`}>
                                 Quote dell'OP{sn.quadro_cmm.op_da_segnalare ? ` · ${sn.quadro_cmm.op_da_segnalare} da segnalare` : ""}</button>
                             </div>
                           )}

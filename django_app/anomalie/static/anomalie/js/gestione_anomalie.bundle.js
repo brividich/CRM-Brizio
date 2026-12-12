@@ -5191,12 +5191,12 @@ function GestioneAnomalie() {
     type: "button",
     className: "ga-btn ga-btn--outline ga-btn--xs",
     "data-quadro-pannello": sn.quadro_cmm.pezzo,
-    "data-titolo": `Quote fuori del pezzo · anomalia ${codiceAnomalia(sn.local_id)}`
+    "data-titolo": `Quote del pezzo · anomalia ${codiceAnomalia(sn.local_id)}`
   }, "Quote del pezzo", sn.quadro_cmm.pezzo_da_segnalare ? ` · ${sn.quadro_cmm.pezzo_da_segnalare} da segnalare` : ""), /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "ga-btn ga-btn--outline ga-btn--xs",
     "data-quadro-pannello": sn.quadro_cmm.op,
-    "data-titolo": `Quote fuori dell'OP ${sn.op_id || ""}`
+    "data-titolo": `Quote dell'OP ${sn.op_id || ""}`
   }, "Quote dell'OP", sn.quadro_cmm.op_da_segnalare ? ` · ${sn.quadro_cmm.op_da_segnalare} da segnalare` : ""))), /*#__PURE__*/React.createElement("div", {
     className: `ga-att${dropOver ? " is-over" : ""}`,
     tabIndex: canEditCurrentOp ? 0 : -1,

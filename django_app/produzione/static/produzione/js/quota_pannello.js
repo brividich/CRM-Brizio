@@ -181,7 +181,7 @@
       if (!f) return;
       var v = f.getAttribute("data-quadro-filtro");
       Array.prototype.forEach.call(radice.querySelectorAll("[data-quadro-filtro]"), function (x) { x.classList.toggle("is-on", x === f); });
-      Array.prototype.forEach.call(radice.querySelectorAll("tr[data-segnalata]"), function (tr) { tr.hidden = !!v && tr.getAttribute("data-segnalata") !== v; });
+      Array.prototype.forEach.call(radice.querySelectorAll("tr[data-segnalata]"), function (tr) { tr.hidden = !!v && (v === "fuori" ? tr.getAttribute("data-fuori") !== "1" : tr.getAttribute("data-segnalata") !== v); });
       Array.prototype.forEach.call(radice.querySelectorAll("tbody"), function (tb) {
         var g = tb.querySelector(".prot-gruppo");
         if (g) g.hidden = !tb.querySelector("tr[data-segnalata]:not([hidden])");

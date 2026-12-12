@@ -18,7 +18,7 @@ from . import spc
 from .models import MisuraCMM, ReportCMM
 from .report_cmm_indice import chiave_quota, id_quota, usata
 
-MAX_QUOTE_OP = 400          # righe del quadro dell'OP (le fuori di tutti i pezzi)
+MAX_QUOTE_OP = 3000         # righe del quadro dell'OP (tutte le quote di tutti i pezzi)
 _CAR = re.compile(r"^\s*car\.\s*(.+?)(?:\s+·\s+.*)?$", re.IGNORECASE)
 
 
@@ -94,14 +94,15 @@ def segnalate_del_report(report: ReportCMM, misure=None) -> dict[int, list[dict]
     return out
 
 
-def quadro_op(titolo: str, sn: str = "", anomalia: int | None = None) -> dict:
-    """Le quote fuori tolleranza (o da verificare) dell'OP, pezzo per pezzo, con la segnalazione che le copre.
+def quadro_op(titolo: str, sn: str = "", anomalia: int | None = None, tutte: bool = True) -> dict:
+    """Le quote dell'OP, pezzo per pezzo, con la segnalazione che le copre: **tutte**, non solo le fuori (chi decide
+    che cosa segnalare è il capocommessa). ``tutte=False`` = solo fuori e da verificare (per i contatori).
 
     Di ogni pezzo e fase conta l'ultimo report valido. ``sn`` restringe a un pezzo; ``anomalia`` marca le quote
-    già dentro quell'anomalia (``mia``). Prima i pezzi con quote da segnalare."""
-    from .report_cmm_pagine import etichetta_id, grafico
+    già dentro quell'anomalia (``mia``). In ogni pezzo prima le fuori, poi l'ordine del report."""
+    from .report_cmm_pagine import AL_LIMITE, etichetta_id, grafico
 
-    vuoto = {"pezzi": [], "conta": {"fuori": 0, "segnalate": 0, "da_segnalare": 0, "pezzi": 0}, "troncato": False}
+    vuoto = {"pezzi": [], "conta": {"tutte": 0, "fuori": 0, "segnalate": 0, "da_segnalare": 0, "pezzi": 0}, "troncato": False}
     if not titolo:
         return vuoto
     ultimi: dict[tuple[str, str], ReportCMM] = {}
@@ -110,14 +111,15 @@ def quadro_op(titolo: str, sn: str = "", anomalia: int | None = None) -> dict:
         if sn and chiave != _sn(sn):
             continue
         ultimi[(chiave, r.programma_base)] = r
-    report = {r.pk: r for r in ultimi.values() if r.fuori or r.da_verificare}
+    report = {r.pk: r for r in ultimi.values() if tutte or r.fuori or r.da_verificare}
     if not report:
         return vuoto
     voci = segnalazioni_op(titolo)
     pezzi: dict[str, dict] = {}
     righe = 0
-    misure = (MisuraCMM.objects.filter(report_id__in=list(report)).filter(fuori=True)
-              | MisuraCMM.objects.filter(report_id__in=list(report)).filter(da_verificare=True))
+    misure = MisuraCMM.objects.filter(report_id__in=list(report))
+    if not tutte:
+        misure = misure.filter(fuori=True) | misure.filter(da_verificare=True)
     for m in misure.order_by("report_id", "indice")[:MAX_QUOTE_OP + 1]:
         righe += 1
         if righe > MAX_QUOTE_OP:
@@ -131,27 +133,34 @@ def quadro_op(titolo: str, sn: str = "", anomalia: int | None = None) -> dict:
             if _vale(v, r.pk, chiave_sn, qid, m.chiave) and not any(x["id"] == v["anomalia"] for x in chi):
                 chi.append({"id": v["anomalia"], "aperta": v["aperta"], "certo": v["certo"]})
         u = usata(m.misurato, m.nominale, lsl, usl)
-        p = pezzi.setdefault(chiave_sn or f"#{r.pk}", {"sn": r.seriale or "senza S/N", "righe": [], "da_segnalare": 0})
+        critica = m.fuori or m.da_verificare
+        limite = u is not None and abs(u) > AL_LIMITE and not m.fuori
+        p = pezzi.setdefault(chiave_sn or f"#{r.pk}", {"sn": r.seriale or "senza S/N", "righe": [], "da_segnalare": 0, "fuori": 0})
         p["righe"].append({
             "m": m, "report": r, "qid": qid, "idt": etichetta_id(m.tipo), "lsl": lsl, "usl": usl, "g": grafico(m.nominale, lsl, usl, m.misurato),
             "ecc": (m.misurato - usl if m.misurato > usl else m.misurato - lsl) if m.fuori else None,
             "u_pct": round(abs(u) * 100) if u is not None else None,
-            "stato": "fuori" if m.fuori else "verifica", "segnalazioni": chi,
+            "stato": "fuori" if m.fuori else ("verifica" if m.da_verificare else ("limite" if limite else "ok")),
+            "critica": critica, "segnalazioni": chi, "da_segnalare": bool(critica and not chi),
             "mia": bool(anomalia and any(x["id"] == anomalia for x in chi)),
         })
-        p["da_segnalare"] += not chi
-    elenco = sorted(pezzi.values(), key=lambda p: (-p["da_segnalare"], p["sn"]))
-    tutte = [x for p in elenco for x in p["righe"]]
+        p["da_segnalare"] += bool(critica and not chi)
+        p["fuori"] += bool(critica)
+    for p in pezzi.values():
+        p["righe"].sort(key=lambda x: (not x["critica"], x["report"].pk, x["m"].indice))
+    elenco = sorted(pezzi.values(), key=lambda p: (-p["da_segnalare"], -p["fuori"], p["sn"]))
+    tutte_le = [x for p in elenco for x in p["righe"]]
     return {
         "pezzi": elenco, "troncato": righe > MAX_QUOTE_OP,
-        "conta": {"fuori": len(tutte), "segnalate": sum(1 for x in tutte if x["segnalazioni"]),
-                  "da_segnalare": sum(1 for x in tutte if not x["segnalazioni"]), "pezzi": len(elenco)},
+        "conta": {"tutte": len(tutte_le), "fuori": sum(1 for x in tutte_le if x["critica"]),
+                  "segnalate": sum(1 for x in tutte_le if x["segnalazioni"]),
+                  "da_segnalare": sum(1 for x in tutte_le if x["da_segnalare"]), "pezzi": len(elenco)},
     }
 
 
 def conta_op(titolo: str) -> dict:
     """Solo i numeri del quadro (testata della scheda OP, pulsanti di Gestione anomalie)."""
-    return quadro_op(titolo)["conta"]
+    return quadro_op(titolo, tutte=False)["conta"]
 
 
 def trova_misura(op: str, sn: str = "", report_id: int | None = None, qid: str = "", nome: str = ""):
@@ -192,7 +201,7 @@ def per_gestione(righe: list[dict], dettagli: dict[int, dict]) -> None:
         if not op:
             continue
         if op not in quadri:
-            quadri[op] = quadro_op(op) if ReportCMM.objects.filter(op__iexact=op, righe__gt=0).exists() else None
+            quadri[op] = quadro_op(op, tutte=False) if ReportCMM.objects.filter(op__iexact=op, righe__gt=0).exists() else None
         quadro = quadri[op]
         if quadro is None:
             continue
