@@ -409,3 +409,28 @@ def cartella_qualifiche(legacy_id: int) -> list[dict]:
                     "ente": q.ente, "numero": q.numero, "verificata": q.verificata, "documento": bool(q.documento)})
     out.sort(key=lambda x: (not x["scaduta"], x["scadenza"] is None, x["scadenza"] or 0, x["nome"].casefold()))
     return out
+
+
+def mansioni_revocate(legacy_id: int, mansioni: list[dict], a=None) -> list[dict]:
+    """Mansioni tolte con una richiesta di rimozione approvata e non più riassegnate: lo stato «Revocata».
+
+    La rimozione cancella l'abilitazione dalla skill matrix: la traccia resta nella richiesta, e da lì si legge.
+    """
+    from ..models_richieste import RichiestaCompetenze as R
+    from . import richieste as rq
+
+    sue = {m["mansione_id"] for m in mansioni}
+    ultime: dict[int, R] = {}
+    for r in (_richieste_persona(legacy_id).filter(tipo=R.TIPO_RIMOZIONE, stato__in=(R.STATO_APPROVATA, R.STATO_EVASA),
+                                                   mansione__isnull=False).order_by("decisa_il", "pk")):
+        ultime[r.mansione_id] = r
+    out = []
+    for mansione_id, r in ultime.items():
+        if mansione_id in sue:
+            continue
+        out.append({"mansione_id": mansione_id, "nome": r.mansione.nome, "codice": r.codice, "motivo": r.motivazione,
+                    "url": reverse("anagrafica:richiesta", args=[r.pk]) if a is None or rq.puo_vedere(a, r) else "",
+                    "revocata_il": timezone.localtime(r.decisa_il).date() if r.decisa_il else None,
+                    "da": r.deciso_da_nome})
+    out.sort(key=lambda x: x["nome"].casefold())
+    return out

@@ -93,6 +93,23 @@ class SchedaTests(_Base):
         (r,) = c["c_richieste"]
         self.assertEqual((r["codice"], r["sessione"]["codice"], r["respinta"]), (self.sessione.richiesta.codice, codice, False))
 
+    def test_mansione_revocata_resta_in_scheda(self):
+        from .models_richieste import RichiestaCompetenze as R
+        from .services import richieste as rq
+
+        r = self._ram(tipo=R.TIPO_RIMOZIONE, mansione_id=self.fresa.pk, livello="", motivazione="Cambio di reparto")
+        rq.decidi(self.rdd, r, approva=True)
+        with self.come(self.capo):
+            risposta = self.client.get(reverse("anagrafica:scheda_professionale", args=[self.rossi]))
+        (rev,) = risposta.context["c_revocate"]
+        self.assertEqual((rev["nome"], rev["codice"], rev["da"]), (self.fresa.nome, r.codice, self.rdd.nome))
+        self.assertNotIn(self.fresa.pk, [m["mansione_id"] for m in risposta.context["c_mansioni"]])
+        self.assertNotIn(self.fresa.pk, [m["mansione_id"] for m in risposta.context["c_attivabili"]])
+        self.assertContains(risposta, "Revocata")
+        # Riassegnata: non è più revocata.
+        rq.decidi(self.rdd, self._ram(mansione_id=self.fresa.pk), approva=True)
+        self.assertEqual(sp.mansioni_revocate(self.rossi, sp.mansioni_persona(self.rossi)), [])
+
     def test_qualifiche_con_stato_e_scadute_prima(self):
         from .models import DipendenteQualifica, TipoQualifica
 

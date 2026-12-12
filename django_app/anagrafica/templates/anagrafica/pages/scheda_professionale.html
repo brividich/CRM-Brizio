@@ -28,6 +28,8 @@
 .sp-modo-P b { background:#7c5cc4; } .sp-modo-A b { background:#d97706; } .sp-modo-C b { background:#1b6aa8; }
 .sp-cart .es-s-tab tbody tr:hover > td { background:#f8fbfe; }
 .sp-cart-mansionario .es-s-h { box-shadow:inset 4px 0 0 #1b6aa8; } .sp-cart-competenze .es-s-h { box-shadow:inset 4px 0 0 #38a169; }
+.sp-cart tr.sp-rev > td { color:#64748b; } .sp-cart tr.sp-rev > td:first-child { box-shadow:inset 3px 0 0 #94a3b8; text-decoration:line-through; text-decoration-color:#cbd5e1; }
+.sp-cart tr.sp-rev > td:first-child small { display:inline-block; width:100%; margin-left:0; }
 .sp-cart-qualifiche .es-s-h { box-shadow:inset 4px 0 0 #7c5cc4; }
 .sp-cart tr.sp-scad > td { background:#fef2f2; } .sp-cart tr.sp-scad > td:first-child { box-shadow:inset 3px 0 0 #dc2626; }
 body.theme-dark .sp-cart tr.sp-scad > td { background:rgba(239,68,68,.12); }
@@ -84,7 +86,7 @@ body.theme-dark .sp-cart .es-s-h .sp-altre { background:var(--surface); border-c
 
   <section class="es-s-card sp-cart sp-cart-mansionario" id="mansionario" data-sp-cart>
     <h2 class="es-s-h">Mansionario <span>{{ c_mansioni|length }}</span></h2>
-    {% if c_mansioni or c_attivabili %}
+    {% if c_mansioni or c_attivabili or c_revocate %}
     <div class="es-tab-wrap" data-fm-hide-controls="1" data-ana-row-click="0" data-mcards-off><table class="es-s-tab" data-table-id="scheda-prof-mansionario">
       <thead><tr><th>Mansione</th><th>Livello</th><th>Competenze al livello richiesto</th><th>Sessione formativa</th><th>Data chiusura</th><th>Stato mansione</th></tr></thead>
       <tbody>{% for m in c_mansioni %}<tr{% if m.in_formazione %} class="sp-form"{% endif %}{% if m.sospesa %} data-sp-altra hidden{% endif %}>
@@ -98,9 +100,15 @@ body.theme-dark .sp-cart .es-s-h .sp-altre { background:var(--surface); border-c
         <td>{{ m.nome }}<small>Non assegnata: ha già le {{ m.competenze }} competenz{{ m.competenze|pluralize:"a,e" }} richieste</small></td>
         <td>—</td><td><span class="sp-avanz"><span class="sp-barra is-piena"><span style="width:100%"></span></span>{{ m.competenze }} di {{ m.competenze }}</span></td><td>—</td><td>—</td>
         <td><span class="es-s-stato es-s-stato-info">Attivabile</span>{% if puo_ram %}<small><a href="{% url 'anagrafica:richiesta_nuova' %}?tipo=aggiunta&amp;persona={{ legacy_id }}&amp;mansione={{ m.mansione_id }}">Chiedi l'assegnazione</a></small>{% endif %}</td>
+      </tr>{% endfor %}{% for m in c_revocate %}<tr class="sp-rev" data-sp-altra hidden>
+        <td>{{ m.nome }}{% if m.motivo %}<small>{{ m.motivo|truncatechars:120 }}</small>{% endif %}</td>
+        <td>—</td><td>—</td>
+        <td>{% if m.url %}<a href="{{ m.url }}">{{ m.codice }}</a>{% else %}{{ m.codice }}{% endif %}<small>Richiesta di rimozione</small></td>
+        <td>{% if m.revocata_il %}{{ m.revocata_il|date:"d/m/Y" }}{% else %}—{% endif %}</td>
+        <td><span class="es-s-stato es-s-stato-danger">Revocata</span>{% if m.da %}<small>da {{ m.da }}</small>{% endif %}</td>
       </tr>{% endfor %}</tbody>
     </table></div>
-    <p class="sp-nota"><span class="sp-leg"></span>Mansione con la sessione formativa ancora aperta.{% if c_attivabili %} «Attivabile»: la persona ha già tutte le competenze, per assegnarla serve una richiesta approvata.{% endif %}</p>
+    <p class="sp-nota"><span class="sp-leg"></span>Mansione con la sessione formativa ancora aperta.{% if c_revocate %} «Revocata»: tolta con una richiesta di rimozione approvata; la data è quella dell'approvazione.{% endif %}{% if c_attivabili %} «Attivabile»: la persona ha già tutte le competenze, per assegnarla serve una richiesta approvata.{% endif %}</p>
     {% else %}<p class="sp-nota">Nessuna mansione assegnata.</p>{% endif %}
   </section>
 
@@ -188,7 +196,7 @@ body.theme-dark .sp-cart .es-s-h .sp-altre { background:var(--surface); border-c
 <script nonce="{{ csp_nonce }}">
 (function () {
   // Righe non mostrate di default (mansioni sospese, competenze da acquisire, richieste respinte): un pulsante le scopre.
-  var nomi = { 'scheda-prof-mansionario': 'sospese e le attivabili', 'scheda-prof-competenze': 'da acquisire', 'scheda-prof-richieste': 'respinte' };
+  var nomi = { 'scheda-prof-mansionario': 'sospese, le revocate e le attivabili', 'scheda-prof-competenze': 'da acquisire', 'scheda-prof-richieste': 'respinte' };
   document.querySelectorAll('[data-sp-cart]').forEach(function (s) {
     var altre = s.querySelectorAll('tr[data-sp-altra]'), t = s.querySelector('table'), h = s.querySelector('.es-s-h');
     if (!altre.length || !t) return;
