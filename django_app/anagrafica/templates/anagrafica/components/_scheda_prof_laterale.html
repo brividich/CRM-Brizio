@@ -67,18 +67,41 @@ body.theme-dark .sp-chip { background:var(--surface); color:var(--text); border-
       percorso.appendChild(el);
     });
   }
+  var giro = 0, inCorso = null;
+  function avviso(testo, riprova) {
+    corpo.textContent = '';
+    var p = document.createElement('p'); p.className = 'sp-p-vuoto'; p.textContent = testo; corpo.appendChild(p);
+    if (riprova) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'sp-d-indietro'; b.style.marginTop = '10px';
+      b.textContent = 'Riprova'; b.addEventListener('click', carica); corpo.appendChild(b);
+    }
+  }
   function carica() {
-    var voce = pila[pila.length - 1];
-    corpo.innerHTML = '<p class="sp-p-vuoto">Caricamento…</p>';
+    var voce = pila[pila.length - 1], mio = ++giro;
+    if (!voce) return;
+    // Un clic nuovo annulla la lettura precedente: una risposta lenta non sovrascrive il pannello giusto.
+    if (inCorso) inCorso.abort();
+    inCorso = window.AbortController ? new AbortController() : null;
+    avviso('Caricamento…', false);
     disegna();
-    fetch(voce.url, { headers: { 'X-Requested-With': 'fetch' }, credentials: 'same-origin' })
-      .then(function (r) { if (!r.ok) throw r; return r.text(); })
+    fetch(voce.url, { headers: { 'X-Requested-With': 'fetch' }, credentials: 'same-origin', signal: inCorso ? inCorso.signal : undefined })
+      .then(function (r) {
+        // Sessione scaduta: il server rimanda al login. Si ricarica la pagina, non si mette il login nel pannello.
+        if (r.redirected || r.status === 401) { location.reload(); throw { fermo: true }; }
+        if (!r.ok) throw { stato: r.status };
+        return r.text();
+      })
       .then(function (h) {
+        if (mio !== giro) return;
         corpo.innerHTML = h; corpo.scrollTop = 0;
         var t = corpo.querySelector('[data-sp-titolo]'); voce.titolo = t ? t.dataset.spTitolo : '';
         disegna(); dr.focus();
       })
-      .catch(function () { corpo.innerHTML = '<p class="sp-p-vuoto">Scheda non disponibile.</p>'; });
+      .catch(function (e) {
+        if (mio !== giro || (e && (e.fermo || e.name === 'AbortError'))) return;
+        if (e && (e.stato === 403 || e.stato === 404)) avviso('Questa scheda non esiste più o non puoi vederla.', false);
+        else avviso('Scheda non caricata: controlla la connessione.', true);
+      });
   }
   function apri(url, sostituisci) {
     if (sostituisci && pila.length) pila.pop();
@@ -86,7 +109,7 @@ body.theme-dark .sp-chip { background:var(--surface); color:var(--text); border-
     dr.classList.add('is-on'); dr.setAttribute('aria-hidden', 'false'); velo.hidden = false;
     carica();
   }
-  function chiudi() { dr.classList.remove('is-on'); dr.setAttribute('aria-hidden', 'true'); velo.hidden = true; pila = []; if (ultimo) ultimo.focus(); }
+  function chiudi() { giro++; if (inCorso) inCorso.abort(); dr.classList.remove('is-on'); dr.setAttribute('aria-hidden', 'true'); velo.hidden = true; pila = []; if (ultimo) ultimo.focus(); }
   document.addEventListener('click', function (e) {
     var a = e.target.closest('[data-sp-apri]');
     if (a) {
@@ -96,7 +119,7 @@ body.theme-dark .sp-chip { background:var(--surface); color:var(--text); border-
       apri(a.getAttribute('href'), a.hasAttribute('data-sp-sostituisci'));
       return;
     }
-    if (e.target.closest('[data-sp-indietro]')) { pila.pop(); carica(); return; }
+    if (e.target.closest('[data-sp-indietro]')) { if (pila.length > 1) { pila.pop(); carica(); } return; }
     if (e.target.closest('[data-sp-chiudi]') || e.target === velo) chiudi();
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && dr.classList.contains('is-on')) chiudi(); });

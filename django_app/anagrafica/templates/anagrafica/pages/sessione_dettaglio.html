@@ -144,13 +144,13 @@ body.theme-dark .sf-passo-firme input, body.theme-dark .sf-passo-firme textarea 
       <div class="es-tab-wrap" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab sf-tab">
         <thead><tr><th>Data</th><th>Ore</th><th>Argomento</th><th>Competenza</th><th>Docente o tutor</th><th>Presenti</th><th></th></tr></thead>
         <tbody>{% for x in lezioni %}<tr>
-          <td>{{ x.l.data|date:"d/m/Y" }}</td>
-          <td>{{ x.l.ore }}</td>
-          <td>{{ x.l.argomento }}</td>
+          <td>{{ x.data|date:"d/m/Y" }}</td>
+          <td>{{ x.ore }}</td>
+          <td>{{ x.argomento }}{% if x.fonte %}<span class="sf-evid">Dal registro del corso: <a href="{{ x.url }}">edizione {{ x.fonte }}</a></span>{% endif %}</td>
           <td>{{ x.competenza|default:"Tutta la sessione" }}</td>
-          <td>{{ x.l.docente_nome|default:"—" }}</td>
-          <td>{% if partecipanti|length > 1 %}{{ x.presenti|join:", " }}<span class="sf-evid">{{ x.presenti|length }} di {{ partecipanti|length }}</span>{% else %}{{ x.presenti|join:", " }}{% endif %}</td>
-          <td>{% if not motivo_non_lezione %}<form method="post" action="{% url 'anagrafica:sessione_lezione_togli' x.l.pk %}">{% csrf_token %}<button type="submit" class="rq-btn rq-btn-s" title="Toglie la lezione: resta scritto nella storia">Togli</button></form>{% endif %}</td>
+          <td>{{ x.docente|default:"—" }}</td>
+          <td>{% if x.presenti %}{{ x.presenti|join:", " }}{% elif x.fonte %}<span class="sf-attesa">Presenza non segnata</span>{% endif %}{% if partecipanti|length > 1 %}<span class="sf-evid">{{ x.presenti|length }} di {{ partecipanti|length }}</span>{% endif %}</td>
+          <td>{% if x.pk and not motivo_non_lezione %}<form method="post" action="{% url 'anagrafica:sessione_lezione_togli' x.pk %}">{% csrf_token %}<button type="submit" class="rq-btn rq-btn-s" title="Toglie la lezione: resta scritto nella storia">Togli</button></form>{% endif %}</td>
         </tr>{% endfor %}</tbody>
       </table></div>
       {% else %}<p class="es-s-vuoto">Nessuna lezione registrata.{% if motivo_non_lezione and s.aperta %} {{ motivo_non_lezione }}{% endif %}</p>{% endif %}

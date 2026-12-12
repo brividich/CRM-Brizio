@@ -367,6 +367,17 @@ class GruppoEStampeTests(_Scenario):
         riga = svc.valuta(self.capo, self._riga(s, self.v_disegno), modalita="C", livello="L", edizione_id=edizione.pk)
         self.assertEqual((riga.corso, riga.edizione, riga.verifica, riga.stato),
                          (corso, edizione, Riga.VERIFICA_ATTESTATO, Riga.STATO_POSITIVA))
+        # Le lezioni dell'edizione entrano nelle lezioni della sessione, di sola lettura, con le presenze del registro.
+        from datetime import time
+
+        from .models import TrainingLesson, TrainingLessonAttendance
+        lz = TrainingLesson.objects.create(sessione=edizione, numero=1, data=date(2026, 10, 1), ora_inizio=time(8, 0),
+                                           ora_fine=time(12, 30), pausa_minuti=30, argomento="Quote e tolleranze")
+        TrainingLessonAttendance.objects.create(lezione=lz, legacy_anagrafica_id=self.rossi, stato_presenza="PRESENTE")
+        (dal_corso,) = svc.lezioni(s)
+        self.assertEqual((dal_corso["fonte"], dal_corso["pk"], str(dal_corso["ore"]), dal_corso["presenti"],
+                          dal_corso["competenza"]), ("ED-PROVA-1", None, "4.0", [self.rossi], "Lettura disegno"))
+        self.assertEqual(str(svc.ore_lezioni(s)), "4.0")
         altra = TrainingSession.objects.create(corso=corso, codice_sessione="ED-PROVA-2", data_inizio=date(2026, 11, 1),
                                                data_fine=date(2026, 11, 1))
         with self.assertRaisesMessage(svc.SessioneNonValida, "non è iscritta"):
@@ -661,7 +672,7 @@ class LezioniTests(_Scenario):
                              riga_id=riga.pk, presenti=[str(self.rossi)])
         svc.aggiungi_lezione(self.hr, s, data=oggi - timedelta(days=2), ore="4", argomento="Sicurezza sul tornio")
         lezioni = svc.lezioni(s)
-        self.assertEqual([(x["l"].argomento, x["competenza"], x["presenti"]) for x in lezioni],
+        self.assertEqual([(x["argomento"], x["competenza"], x["presenti"]) for x in lezioni],
                          [("Sicurezza sul tornio", "", [self.rossi]), ("Uso del calibro", "Misure", [self.rossi])])
         self.assertEqual(str(svc.ore_lezioni(s)), "6.5")
         self.assertTrue(s.eventi.filter(azione="Lezione registrata").count() == 2)
@@ -678,6 +689,10 @@ class LezioniTests(_Scenario):
             with self.assertRaises(svc.SessioneNonValida) as cm:
                 svc.aggiungi_lezione(self.capo, s, **campi)
             self.assertIn(atteso, str(cm.exception))
+        svc.aggiungi_lezione(self.capo, s, data=oggi, ore="2", argomento="Prova")
+        with self.assertRaises(svc.SessioneNonValida) as cm:
+            svc.aggiungi_lezione(self.capo, s, data=oggi, ore="2", argomento="prova")
+        self.assertIn("già registrata", str(cm.exception))
         self.assertIn("responsabile", svc.motivo_non_lezione(self.estraneo, s))
         self._valuta_tutto(s)
         s = svc.firma_approvatore(self.rdd, s, visto_mod040=True)

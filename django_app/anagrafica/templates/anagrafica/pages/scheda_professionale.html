@@ -120,7 +120,7 @@ body.theme-dark .sp-cart .es-s-h .sp-altre { background:var(--surface); border-c
       <tbody>{% for c in c_competenze %}<tr{% if c.formazione %} class="sp-form"{% elif not c.acquisita %} data-sp-altra hidden{% endif %}>
         <td>{% if c.voce_id and c.mansione_ab %}<a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello2' 'competenza' legacy_id c.voce_id %}">{{ c.nome }}</a>{% else %}{{ c.nome }}{% endif %}</td>
         <td>{% if c.livello %}{% include "anagrafica/partials/_esplora_livello.html" with l=c.livello %}{% if c.formazione %}<small>Livello da raggiungere</small>{% endif %}{% else %}—{% endif %}</td>
-        <td><span class="sp-metro{% if c.formazione %} is-form{% endif %}" role="img" aria-label="Livello {{ c.livello.parola|default:'nessuno' }}{% if c.richiesto %}, richiesto {{ c.richiesto.parola }}{% endif %}">{% for t in c.metro %}<i class="{% if t.pieno %}on on-{{ t.codice }}{% endif %}{% if t.richiesto %} req{% endif %}" title="{{ t.codice }}{% if t.richiesto %}: livello richiesto{% endif %}"></i>{% endfor %}</span>{% if c.sotto %}<small class="sp-sotto">Sotto il livello richiesto</small>{% endif %}</td>
+        <td><span class="sp-metro{% if c.formazione %} is-form{% endif %}" role="img" aria-label="Livello {{ c.livello.parola|default:'nessuno' }}{% if c.richiesto %}, richiesto {{ c.richiesto.parola }}{% endif %}">{% for t in c.metro %}<i class="{% if t.pieno %}on on-{{ t.codice }}{% endif %}{% if t.richiesto %} req{% endif %}" title="{{ t.codice }}{% if t.richiesto %}: livello richiesto{% endif %}"></i>{% endfor %}</span>{% if c.manca %}<small class="sp-sotto">Manca il requisito: {% if c.corso_id %}<a href="{% url 'anagrafica:formazione_corso_detail' c.corso_id %}">{{ c.manca }}</a>{% else %}{{ c.manca }}{% endif %}: senza, il livello resta I</small>{% elif c.sotto %}<small class="sp-sotto">Sotto il livello richiesto</small>{% endif %}</td>
         <td>{% if c.modo %}<span class="sp-modo sp-modo-{{ c.modo }}"><b>{{ c.modo }}</b>{{ c.modo_nome }}</span>{% else %}—{% endif %}</td>
         <td>{% if c.formazione %}In corso{% elif c.valutata_il %}{{ c.valutata_il|date:"d/m/Y" }}{% else %}—{% endif %}</td>
         <td>{% if c.sessione %}<a href="{{ c.sessione.url }}">{{ c.sessione.codice }}</a>{% else %}—{% endif %}</td>
@@ -135,13 +135,13 @@ body.theme-dark .sp-cart .es-s-h .sp-altre { background:var(--surface); border-c
     {% if c_qualifiche %}
     <div class="es-tab-wrap" data-fm-hide-controls="1" data-ana-row-click="0" data-mcards-off><table class="es-s-tab" data-table-id="scheda-prof-qualifiche">
       <thead><tr><th>Qualifica</th><th>Durata (mesi)</th><th>Data rilascio</th><th>Data scadenza</th><th>Stato qualifica</th><th>Evidenza</th></tr></thead>
-      <tbody>{% for q in c_qualifiche %}<tr{% if q.scaduta %} class="sp-scad"{% endif %}>
-        <td>{{ q.nome }}{% if q.ente or q.numero %}<small>{{ q.ente }}{% if q.ente and q.numero %} · {% endif %}{% if q.numero %}n. {{ q.numero }}{% endif %}</small>{% endif %}</td>
+      <tbody>{% for q in c_qualifiche %}<tr{% if q.scaduta or q.mancante %} class="sp-scad"{% endif %}>
+        <td>{{ q.nome }}{% if q.ente or q.numero %}<small>{{ q.ente }}{% if q.ente and q.numero %} · {% endif %}{% if q.numero %}n. {{ q.numero }}{% endif %}</small>{% endif %}{% if q.serve_per %}<small>Serve per: {{ q.serve_per|join:", " }}</small>{% endif %}</td>
         <td>{{ q.durata|default:"—" }}</td>
         <td>{% if q.rilascio %}{{ q.rilascio|date:"d/m/Y" }}{% else %}—{% endif %}</td>
-        <td>{% if q.scadenza %}{{ q.scadenza|date:"d/m/Y" }}{% else %}Senza scadenza{% endif %}</td>
-        <td><span class="es-s-stato es-s-stato-{{ q.tono }}">{{ q.stato }}</span>{% if q.scaduta %}<small>Da rinnovare</small>{% endif %}</td>
-        <td>{% if q.verificata %}Verificata da HR{% elif q.documento %}Documento caricato, da verificare{% else %}Nessun documento{% endif %}</td>
+        <td>{% if q.scadenza %}{{ q.scadenza|date:"d/m/Y" }}{% elif q.mancante %}—{% else %}Senza scadenza{% endif %}</td>
+        <td><span class="es-s-stato es-s-stato-{{ q.tono }}">{{ q.stato }}</span>{% if q.scaduta %}<small>Da rinnovare{% if q.serve_per %}: la competenza resta a I{% endif %}</small>{% elif q.mancante %}<small>Richiesta dalle sue mansioni</small>{% endif %}</td>
+        <td>{% if q.mancante %}—{% elif q.verificata %}Verificata da HR{% elif q.documento %}Documento caricato, da verificare{% else %}Nessun documento{% endif %}</td>
       </tr>{% endfor %}</tbody>
     </table></div>
     <p class="sp-nota">Le qualifiche non passano da una sessione formativa: contano rilascio, scadenza ed evidenza. Si gestiscono in <a class="sp-c" href="{% url 'anagrafica:qualifiche_list' %}">Competenze → Qualifiche</a>.</p>

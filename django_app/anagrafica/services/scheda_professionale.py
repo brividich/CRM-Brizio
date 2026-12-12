@@ -28,11 +28,9 @@ def _periodo(dal, al) -> str:
     return f"{(dal or al):%d/%m/%Y}" if (dal or al) else "—"
 
 
-def _da_righe(legacy_id: int) -> tuple[list[dict], set[int]]:
+def _da_righe(legacy_id: int, dati=None) -> tuple[list[dict], set[int]]:
     out, edizioni = [], set()
-    righe = (Riga.objects.filter(legacy_anagrafica_id=legacy_id).exclude(stato=Riga.STATO_GIA_PRESENTE)
-             .select_related("sessione__richiesta", "corso", "edizione"))
-    for r in righe:
+    for r in _dati(legacy_id, dati).righe:
         s = r.sessione
         if r.edizione_id:
             edizioni.add(r.edizione_id)
@@ -102,9 +100,9 @@ def _da_libretto(legacy_id: int, gia: set[int]) -> list[dict]:
     return out
 
 
-def sessioni_formative(legacy_id: int) -> list[dict]:
+def sessioni_formative(legacy_id: int, dati=None) -> list[dict]:
     """Tutti i fatti formativi della persona, i più recenti prima."""
-    righe, edizioni = _da_righe(legacy_id)
+    righe, edizioni = _da_righe(legacy_id, dati)
     iscrizioni, viste = _da_iscrizioni(legacy_id, edizioni)
     tutte = righe + iscrizioni + _da_libretto(legacy_id, edizioni | viste)
     oggi = timezone.localdate()
@@ -192,7 +190,10 @@ def mansioni_persona(legacy_id: int) -> list[dict]:
                     "livello": es.livello(ab.livello), "stato": stato, "tono": tono,
                     "competenze": [{"id": v["voce"].pk, "catalogo_id": v["voce"].catalogo_id, "nome": v["voce"].nome,
                                     "livello": es.livello(v["livello"]), "richiesto": es.livello(v["minimo"]),
-                                    "sotto": v["sotto"], "manca": v["requisito"]} for v in val.voci]})
+                                    "sotto": v["sotto"], "manca": v["requisito"],
+                                    "corso_id": v["voce"].corso_id, "qualifica_id": v["voce"].qualifica_id,
+                                    "qualifica_nome": v["voce"].qualifica.nome if v["voce"].qualifica_id else ""}
+                                   for v in val.voci]})
     return out
 
 
@@ -219,6 +220,38 @@ def metro(livello: dict | None, richiesto: dict | None = None) -> list[dict]:
     return [{"codice": c, "pieno": i <= ha, "richiesto": i == serve} for i, c in enumerate(SCALA)]
 
 
+class Dati:
+    """Le letture di una persona fatte una volta sola per pagina: richieste e righe delle sessioni formative.
+
+    Le funzioni della scheda le ricevono con ``dati=``; senza, le rileggono da sole (stesso risultato).
+    """
+
+    def __init__(self, legacy_id: int):
+        self.legacy_id = legacy_id
+        self._richieste = self._righe = None
+
+    @property
+    def richieste(self) -> list:
+        """Tutte le richieste sulla persona, dalla più vecchia."""
+        if self._richieste is None:
+            self._richieste = list(_richieste_persona(self.legacy_id).order_by("creata_il", "pk"))
+        return self._richieste
+
+    @property
+    def righe(self) -> list:
+        """Le righe di sessione della persona (escluse le «già presenti»), dalla sessione più vecchia."""
+        if self._righe is None:
+            self._righe = list(Riga.objects.filter(legacy_anagrafica_id=self.legacy_id)
+                               .exclude(stato=Riga.STATO_GIA_PRESENTE)
+                               .select_related("sessione__richiesta__mansione", "corso", "edizione")
+                               .order_by("sessione__aperta_il", "pk"))
+        return self._righe
+
+
+def _dati(legacy_id: int, dati) -> "Dati":
+    return dati if dati is not None and dati.legacy_id == legacy_id else Dati(legacy_id)
+
+
 def _richieste_persona(legacy_id: int):
     from django.db.models import Q
 
@@ -237,17 +270,18 @@ def _sessione_di(richiesta) -> dict | None:
             "chiusa_il": timezone.localtime(s.chiusa_il).date() if s.chiusa_il else None}
 
 
-def cartella_mansionario(legacy_id: int, mansioni: list[dict]) -> list[dict]:
+def cartella_mansionario(legacy_id: int, mansioni: list[dict], dati=None) -> list[dict]:
     """Una riga per mansione con la sessione formativa che l'ha data (l'ultima richiesta di assegnazione)."""
     from ..models_richieste import RichiestaCompetenze as R
 
     per_mansione: dict[int, dict] = {}
     linea = None
-    for r in _richieste_persona(legacy_id).filter(tipo=R.TIPO_LINEA).order_by("creata_il"):
+    richieste = _dati(legacy_id, dati).richieste
+    for r in (x for x in richieste if x.tipo == R.TIPO_LINEA):
         s = _sessione_di(r)
         if s is not None and not s["negativa"]:
             linea = s
-    for r in _richieste_persona(legacy_id).filter(tipo=R.TIPO_AGGIUNTA, mansione__isnull=False).order_by("creata_il"):
+    for r in (x for x in richieste if x.tipo == R.TIPO_AGGIUNTA and x.mansione_id):
         s = _sessione_di(r)
         if s is not None and not s["negativa"]:
             per_mansione[r.mansione_id] = s
@@ -264,7 +298,7 @@ def cartella_mansionario(legacy_id: int, mansioni: list[dict]) -> list[dict]:
     return out
 
 
-def cartella_competenze(legacy_id: int, mansioni: list[dict]) -> list[dict]:
+def cartella_competenze(legacy_id: int, mansioni: list[dict], dati=None) -> list[dict]:
     """Le competenze della persona una volta sola, con l'ultima sessione formativa che le ha valutate.
 
     Una competenza già acquisita con una formazione aperta per salire di livello ha una seconda riga «in formazione».
@@ -277,9 +311,9 @@ def cartella_competenze(legacy_id: int, mansioni: list[dict]) -> list[dict]:
             chiave = ("v", c["id"])
             if chiave not in voci:
                 voci[chiave] = {"nome": c["nome"], "livello": c["livello"], "voce_id": c["id"], "catalogo_id": c["catalogo_id"],
-                                "mansione_ab": m["id"], "richiesto": c["richiesto"], "sotto": bool(c["sotto"] or c["manca"])}
-    righe = list(Riga.objects.filter(legacy_anagrafica_id=legacy_id).exclude(stato=Riga.STATO_GIA_PRESENTE)
-                 .select_related("sessione").order_by("sessione__aperta_il", "pk"))
+                                "mansione_ab": m["id"], "richiesto": c["richiesto"], "sotto": bool(c["sotto"] or c["manca"]),
+                                "manca": c["manca"], "corso_id": c.get("corso_id")}
+    righe = _dati(legacy_id, dati).righe
     per_catalogo = {v["catalogo_id"]: k for k, v in voci.items() if v["catalogo_id"]}
     chiuse: dict[tuple, Riga] = {}
     aperte: dict[tuple, Riga] = {}
@@ -302,6 +336,7 @@ def cartella_competenze(legacy_id: int, mansioni: list[dict]) -> list[dict]:
                 "formazione": formazione, "voce_id": v["voce_id"], "mansione_ab": v["mansione_ab"],
                 "metro": metro(livello, v.get("richiesto")), "richiesto": v.get("richiesto"),
                 "sotto": bool(v.get("sotto")) and not formazione,
+                "manca": v.get("manca") or "", "corso_id": v.get("corso_id") if v.get("manca", "").startswith("corso") else None,
                 "acquisita": bool(v["livello"]) or bool(r and r.fatta)}
 
     out = []
@@ -319,12 +354,10 @@ def cartella_competenze(legacy_id: int, mansioni: list[dict]) -> list[dict]:
     return out
 
 
-def cartella_sessioni(legacy_id: int) -> list[dict]:
+def cartella_sessioni(legacy_id: int, dati=None) -> list[dict]:
     """Una riga per sessione formativa della persona, la più recente prima."""
     gruppi: dict[int, dict] = {}
-    righe = (Riga.objects.filter(legacy_anagrafica_id=legacy_id).exclude(stato=Riga.STATO_GIA_PRESENTE)
-             .select_related("sessione__richiesta__mansione", "corso").order_by("ordine", "pk"))
-    for r in righe:
+    for r in sorted(_dati(legacy_id, dati).righe, key=lambda x: (x.ordine, x.pk)):
         s = r.sessione
         g = gruppi.setdefault(s.pk, {
             "codice": s.codice, "url": reverse("anagrafica:sessione", args=[s.pk]), "aperta_il": s.aperta_il,
@@ -345,12 +378,12 @@ def cartella_sessioni(legacy_id: int) -> list[dict]:
     return out
 
 
-def cartella_richieste(legacy_id: int, a) -> list[dict]:
+def cartella_richieste(legacy_id: int, a, dati=None) -> list[dict]:
     """Le richieste (RAM e RAC) sulla persona che l'attore può vedere, la più recente prima."""
     from . import richieste as rq
 
     out = []
-    for r in _richieste_persona(legacy_id).exclude(tipo="linea").order_by("-creata_il"):
+    for r in reversed([x for x in _dati(legacy_id, dati).richieste if x.tipo != "linea"]):
         if not rq.puo_vedere(a, r):
             continue
         gap = sum(1 for x in rq.fabbisogno(r) if not x["presente"]) if r.tipo == r.TIPO_AGGIUNTA and r.aperta else None
@@ -392,12 +425,27 @@ def mansioni_attivabili(legacy_id: int, mansioni: list[dict]) -> list[dict]:
     return out
 
 
-def cartella_qualifiche(legacy_id: int) -> list[dict]:
-    """Le qualifiche della persona: durata, rilascio, scadenza, stato. Prima le scadute, poi per scadenza."""
+def cartella_qualifiche(legacy_id: int, mansioni: list[dict] | None = None) -> list[dict]:
+    """Le qualifiche della persona: durata, rilascio, scadenza, stato. Prima le mancanti e le scadute, poi per scadenza.
+
+    Con ``mansioni`` ogni qualifica dice a quali competenze delle sue mansioni serve, e le qualifiche
+    richieste che la persona non ha entrano come «Mancante»: è lo stesso requisito formale che tiene
+    la competenza a «I» nel Mansionario.
+    """
     from ..models import DipendenteQualifica
 
-    out = []
+    serve: dict[int, list[str]] = {}
+    nomi: dict[int, str] = {}
+    for m in mansioni or []:
+        for c in m["competenze"]:
+            if c.get("qualifica_id"):
+                nomi[c["qualifica_id"]] = c["qualifica_nome"]
+                lista = serve.setdefault(c["qualifica_id"], [])
+                if c["nome"] not in lista:
+                    lista.append(c["nome"])
+    out, ha = [], set()
     for q in DipendenteQualifica.objects.filter(legacy_anagrafica_id=legacy_id).select_related("tipo"):
+        ha.add(q.tipo_id)
         if q.is_scaduta:
             stato, tono = "Scaduta", "danger"
         elif q.in_scadenza:
@@ -405,13 +453,19 @@ def cartella_qualifiche(legacy_id: int) -> list[dict]:
         else:
             stato, tono = "Attiva", "ok"
         out.append({"nome": q.tipo.nome, "durata": q.tipo.durata_mesi, "rilascio": q.data_conseguimento,
-                    "scadenza": q.data_scadenza, "stato": stato, "tono": tono, "scaduta": q.is_scaduta,
-                    "ente": q.ente, "numero": q.numero, "verificata": q.verificata, "documento": bool(q.documento)})
-    out.sort(key=lambda x: (not x["scaduta"], x["scadenza"] is None, x["scadenza"] or 0, x["nome"].casefold()))
+                    "scadenza": q.data_scadenza, "stato": stato, "tono": tono, "scaduta": q.is_scaduta, "mancante": False,
+                    "ente": q.ente, "numero": q.numero, "verificata": q.verificata, "documento": bool(q.documento),
+                    "serve_per": serve.get(q.tipo_id, [])})
+    for tipo_id, competenze in serve.items():
+        if tipo_id not in ha:
+            out.append({"nome": nomi[tipo_id], "durata": None, "rilascio": None, "scadenza": None, "stato": "Mancante",
+                        "tono": "danger", "scaduta": False, "mancante": True, "ente": "", "numero": "", "verificata": False,
+                        "documento": False, "serve_per": competenze})
+    out.sort(key=lambda x: (not x["mancante"], not x["scaduta"], x["scadenza"] is None, x["scadenza"] or 0, x["nome"].casefold()))
     return out
 
 
-def mansioni_revocate(legacy_id: int, mansioni: list[dict], a=None) -> list[dict]:
+def mansioni_revocate(legacy_id: int, mansioni: list[dict], a=None, dati=None) -> list[dict]:
     """Mansioni tolte con una richiesta di rimozione approvata e non più riassegnate: lo stato «Revocata».
 
     La rimozione cancella l'abilitazione dalla skill matrix: la traccia resta nella richiesta, e da lì si legge.
@@ -421,8 +475,9 @@ def mansioni_revocate(legacy_id: int, mansioni: list[dict], a=None) -> list[dict
 
     sue = {m["mansione_id"] for m in mansioni}
     ultime: dict[int, R] = {}
-    for r in (_richieste_persona(legacy_id).filter(tipo=R.TIPO_RIMOZIONE, stato__in=(R.STATO_APPROVATA, R.STATO_EVASA),
-                                                   mansione__isnull=False).order_by("decisa_il", "pk")):
+    rimozioni = [x for x in _dati(legacy_id, dati).richieste
+                 if x.tipo == R.TIPO_RIMOZIONE and x.stato in (R.STATO_APPROVATA, R.STATO_EVASA) and x.mansione_id]
+    for r in sorted(rimozioni, key=lambda x: (x.decisa_il is not None, x.decisa_il, x.pk)):
         ultime[r.mansione_id] = r
     out = []
     for mansione_id, r in ultime.items():

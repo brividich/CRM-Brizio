@@ -190,6 +190,27 @@ def _user_in_utente_allowlist(legacy_user, perm) -> bool:
     return uid in [int(u) for u in (getattr(perm, "utente_ids", None) or [])]
 
 
+def _una_volta_per_richiesta(funzione):
+    """Il permesso si calcola una volta per richiesta HTTP: menu, sottomenu e vista lo chiedono decine di volte.
+
+    Il risultato resta sull'oggetto ``request`` e muore con lui: nessuna cache tra richieste diverse.
+    """
+    import functools
+
+    @functools.wraps(funzione)
+    def interna(request):
+        try:
+            memo = request.__dict__.setdefault("_ana_permessi_memo", {})
+        except AttributeError:
+            return funzione(request)
+        chiave = (funzione.__name__, getattr(request.user, "pk", None))
+        if chiave not in memo:
+            memo[chiave] = funzione(request)
+        return memo[chiave]
+
+    return interna
+
+
 def _ruoli_attivi() -> bool:
     from core.permessi import sistema_ruoli_attivo
 
@@ -209,6 +230,7 @@ def _puo_su_tutti(request, modulo: str, azione: str) -> bool:
     return bool(esito.consentito and esito.ambito == "tutti")
 
 
+@_una_volta_per_richiesta
 def _check_hr_permission(request) -> bool:
     """Verifica se l'utente può vedere i dati HR riservati (IBAN, CF, disabilità)."""
     if request.user.is_superuser:
@@ -273,6 +295,7 @@ def _is_anagrafica_admin(request) -> bool:
     return _has_canonical_grant(request, PERM_SCHEDA_MANAGE, legacy_user=legacy_user)
 
 
+@_una_volta_per_richiesta
 def _can_view_documenti_riservati(request) -> bool:
     """Chi vede i documenti delle cartelle riservate (``solo_admin``).
 
@@ -291,6 +314,7 @@ def _can_view_documenti_riservati(request) -> bool:
     return _has_canonical_grant(request, PERM_DOCUMENTI_RISERVATI, legacy_user=legacy_user)
 
 
+@_una_volta_per_richiesta
 def _can_view_visite_mediche(request) -> bool:
     """Verifica se l'utente può vedere/registrare le visite mediche.
 
@@ -324,6 +348,7 @@ def _can_view_visite_mediche(request) -> bool:
     return False
 
 
+@_una_volta_per_richiesta
 def _can_view_referti(request) -> bool:
     """Aprire il referto clinico (file, contenuto, coda referti).
 
@@ -341,6 +366,7 @@ def _can_view_referti(request) -> bool:
     return True
 
 
+@_una_volta_per_richiesta
 def _can_edit_visite_mediche(request) -> bool:
     """Registrare, modificare o superare visite (e giornate, referti in arrivo).
 
@@ -361,6 +387,7 @@ def _can_edit_visite_mediche(request) -> bool:
     return _has_canonical_grant(request, PERM_VISITE_EDIT)
 
 
+@_una_volta_per_richiesta
 def _can_view_formazione(request) -> bool:
     """Verifica se l'utente può visualizzare la sezione formazione HR.
     Usa AnagraficaFormazionePermission.accesso_visualizzazione (singleton).
@@ -1011,6 +1038,7 @@ def _build_ordine_map() -> dict[int, str]:
     return ordine
 
 
+@_una_volta_per_richiesta
 def _can_edit_formazione(request) -> bool:
     """Verifica permesso di modifica sezione formazione (modifica catalogo piani/corsi/istruttori)."""
     if request.user.is_superuser:

@@ -219,7 +219,10 @@ GUIDA = {
                                          "bordo scuro sul livello richiesto, modalità di acquisizione, ultima "
                                          "valutazione, sessione formativa), «Qualifiche» (durata, rilascio, scadenza, "
                                          "stato: le scadute in rosso e per prime), «Sessioni formative» (una riga per "
-                                         "sessione) e «Richieste». Nel Mansionario «Mostra anche le sospese, le "
+                                         "sessione) e «Richieste». Nelle Competenze «Manca il requisito» dice quale "
+                                         "corso o qualifica tiene il livello a I; nelle Qualifiche «Serve per» elenca "
+                                         "le competenze che la richiedono e «Mancante» segna una qualifica richiesta "
+                                         "dalle mansioni che la persona non ha. Nel Mansionario «Mostra anche le sospese, le "
                                          "revocate e le attivabili» scopre anche le mansioni «Revocate»: tolte con "
                                          "una richiesta di rimozione approvata, con la richiesta e la data. «MOD.053 PDF» in alto stampa lo storico della "
                                          "persona con le stesse sezioni. Le righe con lo sfondo "
@@ -312,7 +315,10 @@ GUIDA = {
                                 "o tutor, competenza (o «Tutta la sessione») e, nelle sessioni di gruppo, chi era "
                                 "presente. La data non può essere futura. Le registrano il responsabile, la Qualità "
                                 "o HR finché la sessione non è firmata; «Togli» resta scritto nella storia. Le "
-                                "lezioni entrano nel PDF della sessione."),
+                                "lezioni entrano nel PDF della sessione. Se una riga è in modalità «Corso» con la "
+                                "sua edizione, le lezioni e le presenze del registro del corso compaiono qui da "
+                                "sole («Dal registro del corso»), in sola lettura: non vanno ricopiate. La stessa "
+                                "lezione (data, argomento, competenza) non si registra due volte."),
                     ("Firme", "quando ogni riga è valutata firma chi ha il ruolo che ha approvato: RDD per le "
                               "mansioni, MSO per le competenze. Con righe in apprendimento conferma di aver visto i "
                               "registri MOD.040. Poi firma la persona dal portale («Firmo: ho ricevuto questa "
