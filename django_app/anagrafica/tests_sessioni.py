@@ -916,3 +916,61 @@ class PromemoriaTests(_Scenario):
             voci = fonti._competenze(req)
             self.assertEqual([(v["code"], v["status"]) for v in voci], [(s.codice, "Da valutare")])
             self.assertEqual(fonti.competenze_da_decidere(req), 0)  # valutare non è una decisione da approvare
+
+
+class EdizioniEIscrizioneTests(_Scenario):
+    """Edizioni proposte per ogni partecipante e «Iscrivi a un'edizione» già dalla nuova richiesta."""
+
+    def _come(self, attore):
+        self.client.force_login(attore.user)
+        return mock.patch("anagrafica.services.richieste.attore", return_value=attore)
+
+    def _corso(self):
+        from .models import TrainingCourse, TrainingPlan
+
+        piano = TrainingPlan.objects.create(codice="PSF2", nome="Piano di prova")
+        return TrainingCourse.objects.create(piano=piano, codice="CRS-MIS", titolo="Metrologia di prova",
+                                             durata_ore_teorica=4)
+
+    def _edizione(self, corso, codice, persona, stato="ISCRITTO"):
+        from .models import TrainingEnrollment, TrainingSession
+
+        oggi = timezone.localdate()
+        e = TrainingSession.objects.create(corso=corso, codice_sessione=codice, data_inizio=oggi, data_fine=oggi)
+        TrainingEnrollment.objects.create(sessione=e, legacy_anagrafica_id=persona, stato=stato)
+        return e
+
+    def test_nel_gruppo_ognuno_ha_le_sue_edizioni(self):
+        corso = self._corso()
+        di_rossi = self._edizione(corso, "ED-MIS-1", self.rossi)
+        di_bianchi = self._edizione(corso, "ED-MIS-2", self.bianchi)
+        elenco = svc.edizioni_partecipanti([self.rossi, self.bianchi, self.rossi])
+        self.assertEqual([(e["persona"], e["id"]) for e in elenco],
+                         [(self.rossi, di_rossi.pk), (self.bianchi, di_bianchi.pk)])
+        r = rq.crea(self.hr, tipo=R.TIPO_AGGIUNTA, persona_id=self.rossi, mansione_id=self.torno.pk, livello="U",
+                    altre_persone=[self.bianchi])
+        s = svc.apri(self.hr, rq.decidi(self.rdd, r, approva=True))
+        with self._come(self.hr):
+            html = self.client.get(reverse("anagrafica:sessione", args=[s.pk])).content.decode()
+        self.assertIn(f'<option value="{di_bianchi.pk}" data-persona="{self.bianchi}">', html)
+        self.assertIn(f'<option value="{di_rossi.pk}" data-persona="{self.rossi}">', html)
+
+    def test_iscrivi_dal_corso_mancante_nella_nuova_richiesta(self):
+        corso = self._corso()
+        VoceMacchinaCatalogo.objects.filter(pk=self.v_misure.pk).update(corso=corso)
+        misure = next(c for c in rq.situazione(self.hr, self.rossi, self.torno.pk)["scelta"]["competenze"]
+                      if c["nome"] == "Misure")
+        self.assertEqual((misure["corso_manca"], misure["iscrizione"], misure["da_iscrivere"]), (corso, None, True))
+        dati = {"tipo": R.TIPO_AGGIUNTA, "persona": self.rossi, "mansione": self.torno.pk}
+        with self._come(self.hr), mock.patch("anagrafica.views._helpers._can_edit_formazione", return_value=True):
+            html = self.client.get(reverse("anagrafica:richiesta_nuova"), dati).content.decode()
+        self.assertIn(">Iscrivi a un'edizione<", html)
+        self.assertIn(f'name="back" value="{reverse("anagrafica:richiesta_nuova")}?tipo={R.TIPO_AGGIUNTA}&amp;persona={self.rossi}', html)
+        with self._come(self.hr), mock.patch("anagrafica.views._helpers._can_edit_formazione", return_value=False):
+            self.assertNotContains(self.client.get(reverse("anagrafica:richiesta_nuova"), dati), "rq-sit-iscrivi")
+        # Già iscritta a un'edizione: il pannello lo dice e il pulsante sparisce.
+        self._edizione(corso, "ED-MIS-3", self.rossi)
+        with self._come(self.hr), mock.patch("anagrafica.views._helpers._can_edit_formazione", return_value=True):
+            html = self.client.get(reverse("anagrafica:richiesta_nuova"), dati).content.decode()
+        self.assertIn("Edizione ED-MIS-3: iscritto", html)
+        self.assertNotIn("rq-sit-iscrivi", html)

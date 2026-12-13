@@ -159,7 +159,7 @@ body.theme-dark .rq-sit-m { background:var(--surface-alt,#0f1b2d); border-color:
   function tipoScelto() { var s = form.querySelector('input[name="tipo"]:checked'); return s ? s.value : ''; }
   function ricarica() {
     if (!box) return;
-    var q = new URLSearchParams({ parziale: 'stato', persona: selP ? selP.value : '', mansione: selM ? selM.value : '' });
+    var q = new URLSearchParams({ parziale: 'stato', tipo: tipoScelto(), persona: selP ? selP.value : '', mansione: selM ? selM.value : '' });
     var mio = ++giro;
     fetch(urlBase + '?' + q.toString(), { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
       .then(function (r) { return r.ok ? r.text() : ''; })

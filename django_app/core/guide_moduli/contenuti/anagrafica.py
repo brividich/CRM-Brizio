@@ -354,7 +354,11 @@ GUIDA = {
                                         "cambiare). Se la persona l'ha già completato, all'apertura l'edizione entra "
                                         "nella riga; se lo completa dopo, entra da sola e la riga dice «Corso completato: "
                                         "pronta da valutare». Con il corso mancante, «Iscrivi a un'edizione» porta a "
-                                        "scegliere un'edizione del corso e poi torna alla sessione."),
+                                        "scegliere un'edizione del corso e poi torna alla sessione. Lo stesso pulsante c'è già in "
+                                        "«Nuova richiesta», nel pannello «Situazione», sotto la competenza con il corso "
+                                        "mancante (per chi gestisce la formazione): si iscrive la persona senza aspettare "
+                                        "la sessione. In una sessione di gruppo «Valuta» propone le edizioni della "
+                                        "persona della riga."),
                     ("Requisito formale", "come nella matrice del Mansionario: senza il corso, la qualifica o il "
                                           "processo qualificato MOD.128 richiesti dalla competenza il livello non va oltre "
                                           "«I – in formazione», con qualsiasi modalità. Se il requisito scade dopo la "
