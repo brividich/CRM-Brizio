@@ -282,6 +282,18 @@ GUIDA = {
                       "valuta e le firme di chiusura. Ogni competenza valutata positiva entra subito nella skill matrix; "
                       "il livello della mansione cambia quando la sessione si chiude. In alto «+ Nuova sessione formativa» (per chi gestisce la formazione) apre "
                       "direttamente la creazione di un'edizione di corso."),
+                ("p", "Il percorso di ogni competenza si definisce una volta in Mansionario → scheda della mansione → "
+                      "«Competenze richieste» → «Modifica»: modalità (P · Pregressa, A · Apprendimento, C · Corso), "
+                      "ore previste, «Da valutare entro (giorni)» e tutor proposto. «Nuova richiesta» lo mostra nel "
+                      "pannello «Situazione» con le ore totali e la fine prevista; la sessione lo propone in «Valuta» "
+                      "e scrive la fine prevista sulla riga. Il responsabile può sempre cambiarlo."),
+                ("p", "Più persone insieme: in «Nuova richiesta» il campo «Altre persone» vale per l'assegnazione di "
+                      "mansione e per la competenza. Nasce una sola richiesta e una sola sessione; righe, firme e "
+                      "livelli restano per persona. La formazione in ingresso si chiede per una persona alla volta."),
+                ("p", "Promemoria: ogni mattina chi deve valutare riceve una notifica per le competenze oltre la fine "
+                      "prevista (il giorno dopo, poi ogni 7 giorni) e chi deve fare la prossima mossa per le sessioni "
+                      "ferme da «Sessione formativa ferma (giorni)» (impostazioni Skill Matrix, 30 giorni; 0 spegne). "
+                      "Le stesse voci sono in «Le mie attività» → «Approvazioni e richieste»."),
                 ("def", [
                     ("Aprire", "la Qualità o HR, con «Apri la sessione formativa» nella richiesta approvata (o "
                                "dall'elenco «Richieste approvate senza sessione»). Nasce una riga per ogni competenza "

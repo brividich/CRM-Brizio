@@ -40,6 +40,7 @@ from ..models import (
     ordinale_livello,
 )
 from ..models_richieste import ContatoreRichieste, RichiestaCompetenze
+from ..models_skillmatrix import SkillMatrixConfig
 from ..models_sessioni import ContatoreMatricola, SessioneEvento, SessioneFormativa, SessionePartecipante, SessioneRiga
 from . import competenze_catalogo, struttura_vista
 from . import mansionario_competenze as mc
@@ -1185,3 +1186,55 @@ def togli_lezione(a, lezione) -> None:
         raise SessioneNonValida(motivo)
     _evento(sessione, a, "Lezione tolta", prima=f"{lezione.data:%d/%m/%Y} · {lezione.ore} ore", nota=lezione.argomento)
     lezione.delete()
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Promemoria giornaliero: righe oltre la fine prevista e sessioni ferme
+# ═══════════════════════════════════════════════════════════════════════════
+
+def chi_tocca(sessione: S) -> set[int]:
+    """Gli id anagrafica di chi deve fare la prossima mossa: stessi criteri di ``da_fare``."""
+    from . import capo_team
+
+    mancanti = [r for r in sessione.righe.all() if not r.fatta]
+    if mancanti:
+        capi = set()
+        for pid in {r.legacy_anagrafica_id for r in mancanti}:
+            capo = capo_team.capo_di(pid)
+            capi.add(getattr(capo, "legacy_id", None))
+        return capi - {None}
+    if not sessione.firma_approvatore_il:
+        return set(rq.titolari(sigla_firma(sessione)))
+    return {p.legacy_anagrafica_id for p in sessione.partecipanti.all() if not p.firmato}
+
+
+def promemoria(oggi=None) -> list[dict]:
+    """Che cosa ricordare oggi e a chi: una voce per sessione, niente viene inviato qui.
+
+    - righe oltre la fine prevista: il giorno dopo e poi ogni 7 giorni, a chi valuta;
+    - sessione senza movimenti da ``SkillMatrixConfig.sessione_ferma_giorni`` (0 = spento): quel giorno e
+      poi ogni 7, a chi tocca la prossima mossa.
+    """
+    from django.db.models import Max
+
+    from core.notifiche import giorno_di_promemoria
+
+    oggi = oggi or timezone.localdate()
+    soglia = int(SkillMatrixConfig.get_instance().sessione_ferma_giorni or 0)
+    aperte = list(S.objects.filter(stato__in=S.STATI_APERTI).select_related("richiesta__mansione", "richiesta__competenza")
+                  .prefetch_related("righe", "partecipanti").annotate(ultimo=Max("eventi__quando")))
+    out = []
+    for s in aperte:
+        tardi = [r for r in s.righe.all() if r.in_ritardo and giorno_di_promemoria((r.fine_prevista - oggi).days)]
+        if tardi:
+            nomi = ", ".join(r.competenza_nome for r in tardi[:3]) + (f" e altre {len(tardi) - 3}" if len(tardi) > 3 else "")
+            out.append({"sessione": s, "a": chi_tocca(s), "tipo": "ritardo",
+                        "testo": f"{s.codice}: {len(tardi)} competenz{'a' if len(tardi) == 1 else 'e'} oltre la fine "
+                                 f"prevista ({nomi}). Valuta o sposta la data."})
+            continue
+        ultimo = timezone.localtime(s.ultimo).date() if s.ultimo else timezone.localtime(s.aperta_il).date()
+        ferma = (oggi - ultimo).days
+        if soglia and ferma >= soglia and (ferma - soglia) % 7 == 0:
+            out.append({"sessione": s, "a": chi_tocca(s), "tipo": "ferma",
+                        "testo": f"{s.codice}: sessione formativa ferma da {ferma} giorni. {tocca_a(s)}."})
+    return out

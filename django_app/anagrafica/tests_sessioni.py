@@ -18,6 +18,7 @@ from .models import (
     VoceMacchinaCatalogo,
 )
 from .models_richieste import RichiestaCompetenze as R
+from .models_skillmatrix import SkillMatrixConfig
 from .models_sessioni import SessioneEvento, SessioneFormativa as S, SessioneRiga as Riga
 from .services import mansionario_competenze as mc
 from .services import richieste as rq
@@ -853,3 +854,65 @@ class GuidaERiepilogoTests(_Scenario):
         richiesta.refresh_from_db()
         self.assertEqual(richiesta.stato, R.STATO_APPROVATA)
         self.assertFalse(S.objects.filter(richiesta=richiesta).exists())
+
+
+class PromemoriaTests(_Scenario):
+    """Promemoria giornaliero e voci in «Le mie attività»."""
+
+    def test_riga_oltre_la_fine_prevista_al_responsabile(self):
+        s = self._aperta()
+        riga = self._riga(s, self.v_misure)
+        Riga.objects.filter(pk=riga.pk).update(fine_prevista=timezone.localdate() - timedelta(days=1))
+        voci = svc.promemoria()
+        self.assertEqual([(v["tipo"], v["a"]) for v in voci], [("ritardo", {self.bianchi})])
+        self.assertIn("1 competenza oltre la fine prevista (Misure)", voci[0]["testo"])
+        # Due giorni dopo la scadenza non si ripete: torna dopo una settimana.
+        self.assertEqual(svc.promemoria(timezone.localdate() + timedelta(days=1)), [])
+        self.assertEqual(len(svc.promemoria(timezone.localdate() + timedelta(days=7))), 1)
+
+    def test_sessione_ferma_da_soglia_e_spenta_a_zero(self):
+        s = self._aperta()
+        tra_30 = timezone.localdate() + timedelta(days=30)
+        self.assertEqual(svc.promemoria(), [])
+        voci = svc.promemoria(tra_30)
+        self.assertEqual([(v["tipo"], v["sessione"].pk) for v in voci], [("ferma", s.pk)])
+        self.assertIn("ferma da 30 giorni", voci[0]["testo"])
+        self.assertEqual(svc.promemoria(tra_30 + timedelta(days=1)), [])
+        cfg = SkillMatrixConfig.get_instance()
+        cfg.sessione_ferma_giorni = 0
+        cfg.save()
+        self.assertEqual(svc.promemoria(tra_30), [])
+
+    def test_comando_in_prova_non_invia(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        s = self._aperta()
+        Riga.objects.filter(pk=self._riga(s, self.v_misure).pk).update(fine_prevista=timezone.localdate() - timedelta(days=1))
+        fuori = StringIO()
+        with mock.patch("anagrafica.views_richieste._notifica") as invia:
+            call_command("sessioni_formative_promemoria", "--dry-run", stdout=fuori)
+            invia.assert_not_called()
+            call_command("sessioni_formative_promemoria", stdout=fuori)
+            invia.assert_called_once()
+        self.assertIn("[ritardo]", fuori.getvalue())
+
+    def test_le_mie_attivita_e_da_approvare(self):
+        from django.test import RequestFactory
+
+        from dashboard import mie_attivita_fonti as fonti
+
+        richiesta = self._ram()
+        req = RequestFactory().get("/")
+        req.user = self.rdd.user
+        with mock.patch("anagrafica.services.richieste.attore", return_value=self.rdd):
+            voci = fonti._competenze(req)
+            self.assertEqual([(v["code"], v["status"]) for v in voci], [(richiesta.codice, "Da approvare")])
+            self.assertEqual(fonti.competenze_da_decidere(req), 1)
+        s = svc.apri(self.hr, rq.decidi(self.rdd, richiesta, approva=True))
+        req.user = self.capo.user
+        with mock.patch("anagrafica.services.richieste.attore", return_value=self.capo):
+            voci = fonti._competenze(req)
+            self.assertEqual([(v["code"], v["status"]) for v in voci], [(s.codice, "Da valutare")])
+            self.assertEqual(fonti.competenze_da_decidere(req), 0)  # valutare non è una decisione da approvare

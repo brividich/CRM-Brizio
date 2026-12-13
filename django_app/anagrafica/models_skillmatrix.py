@@ -86,6 +86,10 @@ class SkillMatrixConfig(models.Model):
         help_text="Giorni prima di prossima_revisione entro cui un reparto è "
                   "«in arrivo» nello scadenzario abilitazioni.",
     )
+    sessione_ferma_giorni = models.PositiveSmallIntegerField(
+        default=30, db_default=30,
+        help_text="Sessione formativa aperta senza movimenti da questi giorni: promemoria a chi tocca. 0 = spento.",
+    )
     soglia_uomo_solo = models.PositiveSmallIntegerField(
         default=2, help_text="Numero minimo di persone U/O per non essere a rischio "
                              "uomo-solo (MT CN 06 §8.2.2).",
