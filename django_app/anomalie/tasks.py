@@ -106,9 +106,18 @@ def run_anomalie_escalation(*, force_email: bool = False) -> dict:
 
     cfg = get_escalation_config()
     soglia = int(cfg["soglia_ore"])
+    # Solleciti di richieste di informazioni, compiti e risposte attese (uno al giorno per voce).
+    solleciti_out = {}
+    try:
+        from anomalie.flusso import solleciti
+
+        solleciti_out = solleciti()
+    except Exception:
+        logger.exception("run_anomalie_escalation: solleciti falliti")
     out = {
         "reminders": 0, "email_sent": False, "op_da_controllare": 0, "op_over": 0,
         "rdc_op": 0, "rdc_reminders": 0, "ricorrenze": 0, "op_completati": 0, "digest_sent": False,
+        "solleciti": solleciti_out,
     }
 
     try:

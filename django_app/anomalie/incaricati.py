@@ -310,6 +310,15 @@ def op_incaricato(request, *, ruoli=None) -> set[str]:
         out |= _op_da_regole(me)
     except Exception:
         logger.warning("incaricati: OP dalla tabella «in carico» non letti", exc_info=True)
+    try:
+        from .flusso import op_della_persona
+
+        # Compiti affidati dopo la risposta del cliente/terzista: l'OP si deve poter
+        # aprire. Solo visibilità: mai quando si chiede un ruolo (lì decide chi modifica).
+        if not ruoli:
+            out |= op_della_persona(me)
+    except Exception:
+        logger.warning("incaricati: OP dei compiti non letti", exc_info=True)
     if me is not None:
         try:
             from .quality_models import AnomaliaOpIncaricato

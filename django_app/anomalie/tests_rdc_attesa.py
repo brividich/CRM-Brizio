@@ -107,10 +107,16 @@ class SalvaRdcTests(_TabellaAnomalieMixin, TestCase):
         riga = self._salva(aprire_rdc=True, numero_rdc="RDC-2026-014", avanzamento="Apertura ORE/RIPI", chiudere=True)
         self.assertEqual(riga["chiudere"], 1)
 
-    def test_segnalare_chiude_solo_dopo_segnalato(self):
+    def test_segnalare_chiude_solo_dopo_la_risposta(self):
+        from anomalie.quality_models import AnomaliaEsito
+
         riga = self._salva(segnalare=True, avanzamento="Accetto lo stato", chiudere=True)
         self.assertEqual(riga["chiudere"], 0)
         AnomaliaSchedaQualita.objects.create(anomalia_id=self.aid, op_titolo=OP, segnalato_cliente_il=timezone.now())
+        # Segnalato: si aspetta la risposta, anche con uno stato di chiusura.
+        riga = self._salva(segnalare=True, avanzamento="Accetto lo stato", chiudere=True)
+        self.assertEqual(riga["chiudere"], 0)
+        AnomaliaEsito.objects.create(anomalia_id=self.aid, tipo=AnomaliaEsito.Tipo.RISPOSTA_CLIENTE, testo="Ok")
         riga = self._salva(segnalare=True, avanzamento="Accetto lo stato", chiudere=True)
         self.assertEqual(riga["chiudere"], 1)
 
@@ -157,9 +163,9 @@ class SegnalatoRispostaChiudiTests(_TabellaAnomalieMixin, TestCase):
         self.assertEqual(riga["avanzamento"], "In attesa")
         self.assertEqual(riga["chiudere"], 0)
 
-    def test_segnalato_senza_rdc_chiude_e_registra(self):
+    def test_segnalato_senza_rdc_aspetta_la_risposta_e_registra(self):
         riga = self._salva(segnalare=True, segnalato_cliente=True, avanzamento="In attesa", note="Mandata foto")
-        self.assertEqual((riga["avanzamento"], riga["chiudere"]), ("In attesa", 1))
+        self.assertEqual((riga["avanzamento"], riga["chiudere"]), (av.AVANZAMENTO_RISPOSTA_CLIENTE, 0))
         self.scheda.refresh_from_db()
         self.assertIsNotNone(self.scheda.segnalato_cliente_il)
         self.assertEqual(self.scheda.segnalato_cliente_ruolo, "cc")
@@ -174,7 +180,7 @@ class SegnalatoRispostaChiudiTests(_TabellaAnomalieMixin, TestCase):
 
     def test_segnalato_terzista(self):
         riga = self._salva(segnala_terzista=True, segnalato_terzista=True, avanzamento="In attesa")
-        self.assertEqual(riga["chiudere"], 1)
+        self.assertEqual((riga["avanzamento"], riga["chiudere"]), (av.AVANZAMENTO_RISPOSTA_TERZISTA, 0))
         self.scheda.refresh_from_db()
         self.assertIsNotNone(self.scheda.segnalato_terzista_il)
 

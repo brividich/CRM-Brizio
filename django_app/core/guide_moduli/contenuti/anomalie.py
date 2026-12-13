@@ -77,9 +77,12 @@ GUIDA = {
                       "pezzi?»), «Capocommessa» (flag RDC, cliente, terzista, CAR, pezzi precedenti; «Segnalato» se la "
                       "segnalazione l'ha fatta lui, automatico per il CAR; avanzamento, note, allegati) e «Decisione "
                       "qualità» (numero RDC, «Avanzamento qualità» configurabile, note, allegati, «Segnalato» se il "
-                      "capocommessa non l'ha fatto, «Chiudi l'anomalia», «Richiedi info aggiuntive»). Senza RDC le "
-                      "segnalazioni fatte chiudono l'anomalia; con RDC la chiude il numero RDC, anche in attesa della risposta "
-                      "del cliente (non con richieste di informazioni aperte). «In carico a me» mostra "
+                      "capocommessa non l'ha fatto, «Chiudi l'anomalia», «Richiedi info aggiuntive»). Dopo "
+                      "«Segnalato» l'anomalia aspetta la risposta (anche con il numero RDC), in carico a chi ha segnalato: "
+                      "«Registra risposta…» chiede l'esito e poi chiude oppure affida il passo successivo a una persona "
+                      "con scadenza («Tocca a …», «Segna fatto…»). Le richieste di informazioni vanno nei due sensi "
+                      "(«Chiedi informazioni…»), con «Risposta entro il» e sollecito automatico; ogni finestra del giro ha "
+                      "il campo «Allegati» (mail, foto, report), che finiscono fra gli allegati dell'anomalia. «In carico a me» mostra "
                       "solo gli OP e le anomalie che toccano a te (capocommessa, qualità, CAR segnalato, controllore a "
                       "cui sono chieste informazioni). Il link della mail fa lo stesso, con le stesse scelte (avanzamenti di "
                       "Configurazione, «A quale CAR?», «Pezzi precedenti al benestare») e accetta allegati, anche .msg ed "
@@ -243,6 +246,8 @@ GUIDA = {
             "sintomo": "L'anomalia non si chiude da sola (o «Chiudi» dà errore)",
             "fare": [
                 "Con «Aprire RDC» serve il numero RDC e, se spuntati, «Segnalato al cliente/terzista».",
+                "Dopo «Segnalato» si aspetta la risposta: usa «Registra risposta…» (o «Chiudi l'anomalia» a mano). "
+                "Un compito ancora aperto («Tocca a …») la tiene aperta finché non è «Fatto».",
                 "Una richiesta di informazioni ancora aperta o lo stato «In attesa di ulteriori informazioni» tengono "
                 "aperta l'anomalia: prima si risponde.",
                 "Senza RDC, «In attesa risposta cliente/terzista» la tiene aperta finché non scegli lo stato definitivo.",

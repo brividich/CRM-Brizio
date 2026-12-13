@@ -206,6 +206,11 @@ class AnomaliaSchedaQualita(models.Model):
     segnalato_terzista_da = models.CharField(max_length=200, blank=True, default="")
     # Chi ha fatto la segnalazione: «cc» (capocommessa) o «qualita». In attesa della
     # risposta l'anomalia è in carico a lui, che ne registra la risposta.
+    # Entro quando ci si aspetta la risposta (la indica chi segnala); passata la data
+    # chi ha segnalato riceve un promemoria.
+    risposta_cliente_entro = models.DateField(null=True, blank=True)
+    risposta_terzista_entro = models.DateField(null=True, blank=True)
+    promemoria_risposta_il = models.DateTimeField(null=True, blank=True)
     segnalato_cliente_ruolo = models.CharField(max_length=16, blank=True, default="")
     segnalato_terzista_ruolo = models.CharField(max_length=16, blank=True, default="")
     # Decisione qualità (dopo quella del capocommessa): avanzamento dalla lista
@@ -547,7 +552,7 @@ class AnomaliaRichiestaInfo(models.Model):
     """«Richiedi info aggiuntive»: la qualità chiede chiarimenti sulla segnalazione al
     capocommessa e/o al controllore; finché non rispondono l'anomalia è in carico a loro."""
 
-    DESTINATARI = (("cc", "Capocommessa"), ("controllore", "Controllore"))
+    DESTINATARI = (("cc", "Capocommessa"), ("controllore", "Controllore"), ("qualita", "Qualità"))
 
     anomalia_id = models.IntegerField(db_index=True)
     destinatari = models.JSONField(default=list, blank=True)
@@ -561,6 +566,14 @@ class AnomaliaRichiestaInfo(models.Model):
     risposta_da_display = models.CharField(max_length=200, blank=True, default="")
     risposta_ruolo = models.CharField(max_length=16, blank=True, default="")
     risposta_il = models.DateTimeField(null=True, blank=True)
+    # Chi chiede: «qualita» (di serie), «cc» o «controllore». Le richieste vanno nei due sensi.
+    mittente_ruolo = models.CharField(max_length=16, blank=True, default="qualita", db_default="qualita")
+    # Entro quando serve la risposta; passata la data parte il sollecito (uno al giorno).
+    scadenza = models.DateField(null=True, blank=True)
+    sollecito_il = models.DateTimeField(null=True, blank=True)
+    solleciti = models.PositiveSmallIntegerField(default=0, db_default=0)
+    # Chi ha chiesto ha visto la risposta: fino ad allora l'anomalia torna in carico a lui.
+    vista_il = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["created_at", "id"]
@@ -573,6 +586,58 @@ class AnomaliaRichiestaInfo(models.Model):
 
     def __str__(self) -> str:
         return f"Richiesta info anomalia {self.anomalia_id}"
+
+
+class AnomaliaCompito(models.Model):
+    """«Chi fa cosa» dopo la risposta del cliente o del terzista.
+
+    Chi registra la risposta sceglie l'esito e affida il passo successivo a una
+    persona, con una scadenza: finché il compito è aperto l'anomalia è in carico a
+    lei; fatto il compito torna a chi l'ha affidato, che chiude o ne affida un altro.
+    """
+
+    class Origine(models.TextChoices):
+        CLIENTE = "cliente", "Risposta del cliente"
+        TERZISTA = "terzista", "Risposta del terzista"
+
+    class Esito(models.TextChoices):
+        ACCETTA = "accetta", "Accetta così com'è"
+        RILAVORA = "rilavora", "Chiede una rilavorazione"
+        SCARTO = "scarto", "Non accetta: scarto"
+        INFO = "info", "Chiede altre informazioni"
+        ALTRO = "altro", "Altro"
+
+    anomalia_id = models.IntegerField(db_index=True)
+    origine = models.CharField(max_length=10, choices=Origine.choices, default=Origine.CLIENTE)
+    esito = models.CharField(max_length=10, choices=Esito.choices, default=Esito.ALTRO)
+    cosa = models.TextField()
+    assegnato_legacy_id = models.IntegerField(db_index=True)
+    assegnato_nome = models.CharField(max_length=200, blank=True, default="")
+    scadenza = models.DateField(null=True, blank=True)
+    creato_da = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+    )
+    creato_da_display = models.CharField(max_length=200, blank=True, default="")
+    creato_da_legacy_id = models.IntegerField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    fatto_il = models.DateTimeField(null=True, blank=True)
+    fatto_da_display = models.CharField(max_length=200, blank=True, default="")
+    fatto_nota = models.TextField(blank=True, default="")
+    # Chi ha affidato il compito ha visto che è stato fatto (o ne ha affidato un altro).
+    verificato_il = models.DateTimeField(null=True, blank=True)
+    sollecito_il = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        verbose_name = "Compito dopo la risposta"
+        verbose_name_plural = "Compiti dopo la risposta"
+
+    @property
+    def aperto(self) -> bool:
+        return self.fatto_il is None
+
+    def __str__(self) -> str:
+        return f"Compito anomalia {self.anomalia_id}"
 
 
 class AnomaliaIncaricato(models.Model):
