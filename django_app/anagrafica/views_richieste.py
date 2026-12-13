@@ -178,7 +178,16 @@ def _situazione_ctx(request, a, persona_id, mansione_id) -> dict:
             sit["scelta"]["parola"] = parole.get(sit["scelta"]["livello"], "")
             sit["scelta"]["parola_proposto"] = parole.get(sit["scelta"]["livello_proposto"], "")
     # «Cambia il livello registrato» porta a «Ruoli e mansioni in blocco»: è dell'amministrazione dell'anagrafica.
+    from urllib.parse import urlencode
+
+    from .views import _helpers
+
+    # «Iscrivi a un'edizione» riporta qui, con persona e mansione già scelte.
+    torna = {k: v for k, v in (("tipo", request.GET.get("tipo") or request.POST.get("tipo") or ""),
+                               ("persona", persona_id or ""), ("mansione", mansione_id or "")) if v}
     return {"sit": sit, "puo_correggere": bool(sit) and _puo_gestire(request),
+            "puo_iscrivere": bool(sit) and _helpers._can_edit_formazione(request),
+            "torna_qui": f"{reverse('anagrafica:richiesta_nuova')}?{urlencode(torna)}",
             "tipi_ok": svc.tipi_ammessi(a, persona_id) if sit else []}
 
 

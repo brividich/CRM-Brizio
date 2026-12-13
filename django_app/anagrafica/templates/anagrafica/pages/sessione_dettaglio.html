@@ -123,7 +123,7 @@ body.theme-dark .sf-passo-firme input, body.theme-dark .sf-passo-firme textarea 
                 data-verifica-il="{{ g.data_verifica|date:'Y-m-d' }}" data-tutor="{{ g.tutor_nome }}" data-dal="{{ g.dal|date:'Y-m-d' }}"
                 data-al="{{ g.al|date:'Y-m-d' }}" data-ore="{{ g.ore|default_if_none:'' }}" data-registro="{% if g.registro_mod040 %}1{% endif %}"
                 data-corso="{{ g.corso_id|default_if_none:'' }}" data-ente="{{ g.docente_ente }}" data-corso-il="{{ g.data_corso|date:'Y-m-d' }}"
-                data-verifica="{{ g.verifica }}" data-fine="{{ g.fine_prevista|date:'Y-m-d' }}" data-edizione="{{ g.edizione_id|default_if_none:'' }}"
+                data-verifica="{{ g.verifica }}" data-fine="{{ g.fine_prevista|date:'Y-m-d' }}" data-edizione="{{ g.edizione_id|default_if_none:'' }}" data-persona="{{ g.legacy_anagrafica_id }}"
                 data-corso-richiesto="{{ x.corso_richiesto.pk|default_if_none:'' }}" data-edizione-proposta="{{ x.iscrizione.sessione_id|default_if_none:'' }}"
                 data-requisito="{{ x.requisito.testo|default:'' }}"{% if g.voce_id and not g.modalita %}
                 data-p-modo="{{ g.voce.modalita_prevista }}" data-p-tutor="{{ g.voce.tutor_proposto }}" data-p-ore="{% if g.voce.ore_previste %}{{ g.voce.ore_previste|unlocalize }}{% endif %}"{% endif %}>{% if g.modalita %}Modifica{% else %}Valuta{% endif %}</button>
@@ -267,7 +267,7 @@ body.theme-dark .sf-passo-firme input, body.theme-dark .sf-passo-firme textarea 
         <div><label class="sf-l" for="sf-registro">Registro MOD.040 firmato (PDF o foto) <span id="sf-registro-ok" class="sf-ok"></span></label><input type="file" id="sf-registro" name="registro_mod040" accept=".pdf,.jpg,.jpeg,.png"></div>
       </div>
       <div class="sf-gruppo" data-gruppo="C">
-        {% if edizioni %}<div><label class="sf-l" for="sf-edizione">Edizione a cui la persona è iscritta</label><select id="sf-edizione" name="edizione"><option value="">Nessuna: indico corso o docente</option>{% for e in edizioni %}<option value="{{ e.id }}">{{ e.testo }}</option>{% endfor %}</select>
+        {% if edizioni %}<div><label class="sf-l" for="sf-edizione">Edizione a cui la persona è iscritta</label><select id="sf-edizione" name="edizione"><option value="">Nessuna: indico corso o docente</option>{% for e in edizioni %}<option value="{{ e.id }}" data-persona="{{ e.persona }}">{{ e.testo }}</option>{% endfor %}</select>
           <small class="sf-evid">Corso, data, docente e, se l'ha completata da idoneo, la verifica «Attestato» vengono dall'edizione.</small></div>{% endif %}
         <div><label class="sf-l" for="sf-corso">Corso a catalogo</label><select id="sf-corso" name="corso"><option value="">Nessuno: indico docente o ente</option>{% for c in corsi %}<option value="{{ c.pk }}">{{ c.codice }} · {{ c.titolo }}</option>{% endfor %}</select></div>
         <div class="sf-due">
@@ -369,6 +369,13 @@ body.theme-dark .sf-passo-firme input, body.theme-dark .sf-passo-firme textarea 
     document.getElementById('sf-cambio').classList.toggle('is-visibile', !!modoAttuale && !!m && m !== modoAttuale);
   }
   form.addEventListener('change', function (e) { if (e.target.name === 'modalita') mostraGruppo(); });
+  // Sessione di gruppo: nel menu restano solo le edizioni della persona della riga.
+  var tutteEdizioni = campo('edizione') ? Array.prototype.slice.call(campo('edizione').querySelectorAll('option[data-persona]')) : [];
+  function mostraEdizioni(persona) {
+    var sel = campo('edizione');
+    tutteEdizioni.forEach(function (o) { if (o.parentNode) o.parentNode.removeChild(o); });
+    tutteEdizioni.forEach(function (o) { if (o.dataset.persona === String(persona)) sel.appendChild(o); });
+  }
   document.querySelectorAll('[data-sf-valuta]').forEach(function (b) {
     b.addEventListener('click', function () {
       var d = b.dataset;
@@ -381,7 +388,7 @@ body.theme-dark .sf-passo-firme input, body.theme-dark .sf-passo-firme textarea 
       campo('nota').value = d.nota || ''; campo('descrizione').value = d.descrizione || '';
       campo('data_verifica').value = d.verificaIl || ''; campo('tutor_nome').value = d.tutor || '';
       campo('dal').value = d.dal || ''; campo('al').value = d.al || ''; campo('ore').value = (d.ore || '').replace(',', '.');
-      if (campo('edizione')) campo('edizione').value = d.edizione || '';
+      if (campo('edizione')) { mostraEdizioni(d.persona); campo('edizione').value = d.edizione || ''; }
       campo('corso').value = d.corso || ''; campo('docente_ente').value = d.ente || ''; campo('data_corso').value = d.corsoIl || ''; campo('fine_prevista').value = d.fine || '';
       // Corso richiesto dalla competenza: «Corso» proposto con corso ed edizione già scelti (si può cambiare).
       if (d.corsoRichiesto && (!d.modo || d.modo === 'C')) {

@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Sessioni formative: edizioni per partecipante, «Iscrivi a un'edizione» dalla nuova richiesta
+
+- Sessione di gruppo: nel modale «Valuta» il menu «Edizione a cui la persona è iscritta» mostra le edizioni della persona della riga, non più solo quelle della prima (`sessioni.edizioni_partecipanti`, `views_sessioni.dettaglio`, `sessione_dettaglio.html`).
+- «Nuova richiesta», pannello «Situazione»: sotto la competenza il corso richiesto che manca e l'edizione a cui la persona è già iscritta; chi gestisce la formazione ha «Iscrivi a un'edizione» (stesso percorso della sessione formativa, `formazione_rinnovo_da_scadenzario`) e torna alla richiesta con tipo, persona e mansione già scelti (`richieste.situazione`, `views_richieste._situazione_ctx`, `_richiesta_situazione.html`, `richiesta_nuova.html`).
+- Test del menu Skill Matrix allineato al gruppo reale «Abilitazioni macchina» (`tests_skillmatrix_scadenzario.py`). Test: `tests_sessioni.EdizioniEIscrizioneTests`.
 ## 1.34.0 - 2026-12-13
 
 ### Release: versione 1.34.0

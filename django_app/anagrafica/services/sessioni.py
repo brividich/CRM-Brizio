@@ -309,6 +309,11 @@ def edizioni_persona(persona_id: int) -> list[dict]:
     return out
 
 
+def edizioni_partecipanti(persone_ids) -> list[dict]:
+    """Le edizioni di ogni persona della sessione: nel modale «Valuta» si vedono solo quelle della persona della riga."""
+    return [{**e, "persona": pid} for pid in dict.fromkeys(i for i in persone_ids if i) for e in edizioni_persona(pid)]
+
+
 def _da_edizione(riga: Riga, edizione_id) -> None:
     """Corso, data, docente ed esito presi dall'edizione a cui la persona è iscritta."""
     edizione = TrainingSession.objects.select_related("corso").filter(pk=edizione_id).first()
