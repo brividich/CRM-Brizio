@@ -506,7 +506,7 @@ SEZIONI: list[dict] = [
                 "chi, entro quando e cosa deve fare: quella persona riceve notifica e mail e l'anomalia è in carico a "
                 "lei («Tocca a …»). Senza una delle due scelte la risposta non si registra.",
                 "Nelle finestre «Registra risposta…», «Segna fatto…», «Chiedi informazioni…» e nella risposta a una "
-                "richiesta c'è il campo «Allegati» («Scegli file…»): la mail del cliente (.msg, .eml), foto, PDF, "
+                "richiesta c'è il campo «Allegati» (trascina i file nel riquadro, Ctrl+V oppure «Scegli file…»): la mail del cliente (.msg, .eml), foto, PDF, "
                 "report. I file finiscono fra gli allegati dell'anomalia; chi ha un compito può allegare anche se non "
                 "modifica l'OP.",
                 "Chi ha il compito, a lavoro finito, preme «Segna fatto…» e scrive cosa è stato fatto: l'anomalia "

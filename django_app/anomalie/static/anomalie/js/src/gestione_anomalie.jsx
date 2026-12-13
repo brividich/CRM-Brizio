@@ -1861,13 +1861,19 @@
       const esitoAllegati = (files, errore) => (!files || !files.length ? "" : errore ? ` · allegati non caricati: ${errore}` : ` · ${files.length} allegat${files.length === 1 ? "o" : "i"}`);
       // Campo «Allegati» delle finestre: elenco dei file scelti, con «togli».
       const campoAllegati = (files, onChange, etichetta = "Allegati") => (
-        <div className="ga-field ga-allega">
+        <div className="ga-field ga-allega" tabIndex={0}
+          onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add("is-over"); }}
+          onDragLeave={(e) => { e.currentTarget.classList.remove("is-over"); }}
+          onDrop={(e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.remove("is-over");
+            const nuovi = Array.from(e.dataTransfer.files || []); if (nuovi.length) onChange([...(files || []), ...nuovi]); }}
+          onPaste={(e) => { const nuovi = Array.from((e.clipboardData && e.clipboardData.files) || []);
+            if (nuovi.length) { e.preventDefault(); onChange([...(files || []), ...nuovi]); } }}>
           <FieldLabel>{etichetta}</FieldLabel>
           <label className="ga-allega__scegli">
             <input type="file" multiple hidden accept={ALLEGATI_ACCEPT}
               onChange={(e) => { const nuovi = Array.from(e.target.files || []); e.target.value = ""; onChange([...(files || []), ...nuovi]); }} />
             <span className="ga-btn ga-btn--ghost-dark ga-btn--xs">{Ico.clip} Scegli file…</span>
-            <span className="ga-hint">mail (.msg, .eml), foto, PDF, report: finiscono fra gli allegati dell'anomalia</span>
+            <span className="ga-hint">Trascina qui i file, oppure Ctrl+V: mail (.msg, .eml), foto, PDF, report. Finiscono fra gli allegati dell'anomalia</span>
           </label>
           {(files || []).length > 0 && (
             <div className="ga-allega__lista">

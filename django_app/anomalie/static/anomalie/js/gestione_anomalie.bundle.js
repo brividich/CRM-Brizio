@@ -2924,7 +2924,30 @@ function GestioneAnomalie() {
   const esitoAllegati = (files, errore) => !files || !files.length ? "" : errore ? ` · allegati non caricati: ${errore}` : ` · ${files.length} allegat${files.length === 1 ? "o" : "i"}`;
   // Campo «Allegati» delle finestre: elenco dei file scelti, con «togli».
   const campoAllegati = (files, onChange, etichetta = "Allegati") => /*#__PURE__*/React.createElement("div", {
-    className: "ga-field ga-allega"
+    className: "ga-field ga-allega",
+    tabIndex: 0,
+    onDragOver: e => {
+      e.preventDefault();
+      e.stopPropagation();
+      e.currentTarget.classList.add("is-over");
+    },
+    onDragLeave: e => {
+      e.currentTarget.classList.remove("is-over");
+    },
+    onDrop: e => {
+      e.preventDefault();
+      e.stopPropagation();
+      e.currentTarget.classList.remove("is-over");
+      const nuovi = Array.from(e.dataTransfer.files || []);
+      if (nuovi.length) onChange([...(files || []), ...nuovi]);
+    },
+    onPaste: e => {
+      const nuovi = Array.from(e.clipboardData && e.clipboardData.files || []);
+      if (nuovi.length) {
+        e.preventDefault();
+        onChange([...(files || []), ...nuovi]);
+      }
+    }
   }, /*#__PURE__*/React.createElement(FieldLabel, null, etichetta), /*#__PURE__*/React.createElement("label", {
     className: "ga-allega__scegli"
   }, /*#__PURE__*/React.createElement("input", {
@@ -2941,7 +2964,7 @@ function GestioneAnomalie() {
     className: "ga-btn ga-btn--ghost-dark ga-btn--xs"
   }, Ico.clip, " Scegli file\u2026"), /*#__PURE__*/React.createElement("span", {
     className: "ga-hint"
-  }, "mail (.msg, .eml), foto, PDF, report: finiscono fra gli allegati dell'anomalia")), (files || []).length > 0 && /*#__PURE__*/React.createElement("div", {
+  }, "Trascina qui i file, oppure Ctrl+V: mail (.msg, .eml), foto, PDF, report. Finiscono fra gli allegati dell'anomalia")), (files || []).length > 0 && /*#__PURE__*/React.createElement("div", {
     className: "ga-allega__lista"
   }, files.map((f, i) => /*#__PURE__*/React.createElement("span", {
     key: `${f.name}-${i}`,
