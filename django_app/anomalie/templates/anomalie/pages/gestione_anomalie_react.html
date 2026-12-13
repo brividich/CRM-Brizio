@@ -391,6 +391,30 @@
     .ga-richieste__corpo { display: grid; gap: 6px; }
     .ga-richieste__pieno { grid-column: 1 / -1; justify-items: stretch; }
     .ga-richiesta__azioni { display: flex; gap: 6px; justify-content: flex-end; }
+    .ga-richieste__btn { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+    .ga-chiedi { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; font-size: var(--fs-sm); }
+    .ga-ritardo { color: var(--danger, #dc2626); font-weight: 800; }
+    /* Giro della risposta di cliente / terzista: attesa, risposta registrata, compiti */
+    .ga-giro { display: grid; gap: 8px; font-size: var(--fs-sm); }
+    .ga-giro__voce { padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); display: grid; gap: 6px; }
+    .ga-giro__voce.is-attesa { border-left: 6px solid #0ea5e9; }
+    .ga-giro__voce.is-ritardo { border-left-color: var(--danger, #dc2626); }
+    .ga-compito.is-attesa { border-left-color: #7c3aed; }
+    .ga-compito.is-ritardo { border-left-color: var(--danger, #dc2626); }
+    .ga-giro__testa { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+    .ga-giro__testa .ga-btn { margin-left: auto; }
+    .ga-giro__t { font-weight: 800; }
+    .ga-giro__entro { display: inline-flex; align-items: center; gap: 6px; }
+    .ga-giro__dopo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .ga-input--data { width: auto; min-width: 140px; padding-block: 3px; }
+    .ga-compito__cosa { white-space: pre-wrap; font-weight: 600; }
+    .ga-scelte { display: flex; flex-wrap: wrap; gap: 6px; }
+    .ga-scelta { padding: 6px 11px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+    .ga-scelta:hover { border-color: var(--accent); }
+    .ga-scelta.is-on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+    .ga-compito-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); }
+    .ga-compito-form__cosa { grid-column: 1 / -1; }
+    .ga-field--riga { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .ga-mostra-tutte { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--text-mid); cursor: pointer; }
     .ga-pill--tocca { background: #ede9fe; color: #5b21b6; }
     body.theme-dark .ga-pill--tocca { background: #3b2a63; color: #ddd6fe; }

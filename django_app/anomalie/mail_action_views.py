@@ -554,12 +554,17 @@ def _apply_dispositive(request, token_obj, anomalie_live, action, note, nuovo_av
 
                 cc_chiude = cc_puo_chiudere()
                 numero_eff = riga_numero_rdc if riga_numero_rdc is not None else str(anomalia.get("numero_rdc") or "")
+                from . import flusso
+
+                info_q = info_per_anomalie([anomalia_id]).get(int(anomalia_id), {})
                 regola = chiusura_automatica(
                     riga_aprire_rdc, numero_eff, riga_segnalare, segnalati["cliente"],
                     riga_avanzamento or anomalia.get(_STATO_FIELD) or "", riga_terzista, segnalati["terzista"],
-                    cc_chiude=cc_chiude,
-                    chiarimenti=bool(info_per_anomalie([anomalia_id]).get(int(anomalia_id), {}).get("richiesta_aperta")),
-                )
+                    cc_chiude=cc_chiude, chiarimenti=bool(info_q.get("richiesta_aperta")),
+                    attesa_risposta=flusso.in_attesa_risposta(
+                        {"cliente": riga_segnalare, "terzista": riga_terzista}, segnalati, info_q),
+                    risposta_registrata=bool(info_q.get("risposta_cliente") or info_q.get("risposta_terzista")),
+                ) and not info_q.get("compiti_aperti")
                 if regola and not riga_aprire_rdc and serve_azione_per_chiudere(
                         int(anomalia_id), riga_avanzamento or anomalia.get(_STATO_FIELD) or ""):
                     regola = False

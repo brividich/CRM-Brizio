@@ -37,6 +37,8 @@ VERBI = {
     "elimina": "ha eliminato",
     "passo": "ha aggiunto un passo a",
     "misura_cmm": "ha aggiunto una misura dal report CMM a",
+    "compito": "ha affidato un compito su", "compito_fatto": "ha fatto il compito su",
+    "risposta_vista": "ha visto la risposta alla richiesta su",
 }
 # Filtro «Azione» della pagina → azioni registrate.
 GRUPPI = {
@@ -46,10 +48,10 @@ GRUPPI = {
                  "op_modificato", "prendi_in_carico", "misura_cmm"},
     "chiusura": {"chiudi", "riapri"},
     "segnalazioni": {"segnalato", "risposta_cliente", "risposta_terzista"},
-    "informazioni": {"richiesta_info", "risposta_info"},
+    "informazioni": {"richiesta_info", "risposta_info", "risposta_vista"},
     "spostamenti": {"spostata"},
     "azioni": {"azione"},
-    "incaricati": {"incaricato", "capo_op", "prendi_in_carico", "passa_a"},
+    "incaricati": {"incaricato", "capo_op", "prendi_in_carico", "passa_a", "compito", "compito_fatto"},
     "allegati": {"allegato", "allegato_tolto", "allegato_ripristinato"},
     "eliminazioni": {"elimina"},
     "passi": {"passo"},

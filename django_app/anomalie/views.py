@@ -2810,11 +2810,16 @@ def _segna_qualita_e_carico(request, rows: list[dict], raw_by_id: dict, op_title
         r.update({"avanzamento_qualita": "", "note_qualita": "", "qualita_da": "", "qualita_il": "",
                   "richieste_info": [], "in_carico_a_me": False, "ruoli_in_carico": [], "ruoli_risposta": [],
                   "segnalato_car": None, "incaricati": {}, "puo_cambiare_incaricato": False,
-                  "passa_a": "", "passa_a_nome": "", "passa_a_da": ""})
+                  "passa_a": "", "passa_a_nome": "", "passa_a_da": "",
+                  "compiti": [], "attesa": {}, "ruoli_richiesta": [], "puo_gestire_risposta": False})
     ids = [int(r["local_id"]) for r in rows if r.get("local_id")]
     if not ids:
         return
     try:
+        from anomalie import flusso
+
+        flusso.arricchisci_righe(rows, chiave_id="local_id")
+        oggi = dj_tz.localdate()
         schede = {s["anomalia_id"]: s for s in AnomaliaSchedaQualita.objects.filter(anomalia_id__in=ids).values(
             "anomalia_id", "avanzamento_qualita", "note_qualita", "qualita_da", "qualita_il", "segnala_car",
             "car_segnalati_il", "segnalato_cliente_ruolo", "segnalato_terzista_ruolo", "passa_a", "passa_a_nome",
@@ -2826,10 +2831,16 @@ def _segna_qualita_e_carico(request, rows: list[dict], raw_by_id: dict, op_title
                 "il": dj_tz.localtime(q.created_at).strftime("%d/%m/%Y %H:%M"), "aperta": q.aperta,
                 "risposta": q.risposta, "risposta_da": q.risposta_da_display,
                 "risposta_il": dj_tz.localtime(q.risposta_il).strftime("%d/%m/%Y %H:%M") if q.risposta_il else "",
+                "mittente_ruolo": q.mittente_ruolo or "qualita",
+                "scadenza": q.scadenza.strftime("%d/%m/%Y") if q.scadenza else "",
+                "in_ritardo": bool(q.aperta and q.scadenza and q.scadenza < oggi), "solleciti": q.solleciti or 0,
+                "da_vedere": bool(q.risposta_il and not q.vista_il
+                                  and q.risposta_ruolo != dq.RUOLO_RISPOSTA_CHIUSURA),
             })
         info = dq.info_per_anomalie(ids)
         capo, car = _capo_car_di_op(op_title)
         io = dq.chi_sono(request, capo, car)
+        modifica_op = bool(_can_edit_anomalie_for_op(request, op_title))
         from anomalie import incaricati as inc
 
         cambia_su_op = inc.puo_cambiare_su_op(request, capo, car, op_title)
@@ -2874,6 +2885,9 @@ def _segna_qualita_e_carico(request, rows: list[dict], raw_by_id: dict, op_title
             nomi = nomi_persone()
             if r["passa_a"].startswith("persona:"):
                 nomi = {**nomi, r["passa_a"][8:]: r["passa_a_nome"]}
+            # Compiti: chi lo deve fare e chi l'ha affidato hanno già il nome sul compito.
+            for c in r["compiti"]:
+                nomi = {**nomi, str(c["a_id"]): c["a"], **({str(c["da_id"]): c["da"]} if c.get("da_id") else {})}
             r["persone_in_carico"] = {p: nomi.get(p) or f"utente {p}" for p in persone}
         r["puo_cambiare_incaricato"] = not raw.get("chiudere") and (
             cambia_su_op or inc.puo_cambiare_su_anomalia(request, info.get(aid)))
@@ -2881,6 +2895,21 @@ def _segna_qualita_e_carico(request, rows: list[dict], raw_by_id: dict, op_title
         r["puo_cambiare_capo_op"] = cambia_su_op
         if any(q["aperta"] for q in r["richieste_info"]):
             r["ruoli_risposta"] = ruoli_risposta(request, riga)
+        # Con quali ruoli chi guarda può chiedere informazioni (qualità, capocommessa, controllore).
+        miei = []
+        if io.get("qualita") or r["qualita_mia"]:
+            miei.append("qualita")
+        if modifica_op:
+            miei.append("cc")
+        try:
+            if io.get("legacy_id") is not None and int(raw.get("created_by_user_id") or 0) == int(io["legacy_id"]):
+                miei.append("controllore")
+        except (TypeError, ValueError):
+            pass
+        r["ruoli_richiesta"] = miei
+        r["puo_gestire_risposta"] = bool(modifica_op or "qualita" in miei)
+        for c in r["compiti"]:
+            c["mio"] = bool(c["aperto"] and io.get("legacy_id") is not None and int(c["a_id"]) == int(io["legacy_id"]))
 
 
 def _segna_serve_azione(rows: list[dict]) -> None:
@@ -5210,15 +5239,17 @@ def stato_di_chiusura(avanzamento) -> bool:
 
 def chiusura_automatica(aprire_rdc, numero_rdc, segnalare, segnalato_fatto, avanzamento,
                         terzista: bool = False, segnalato_terzista: bool = False, *,
-                        cc_chiude: bool = True, chiarimenti: bool = False) -> bool:
+                        cc_chiude: bool = True, chiarimenti: bool = False, attesa_risposta: bool = False,
+                        risposta_registrata: bool = False) -> bool:
     """Regola unica della chiusura automatica (pagina, link mail, decisione qualità).
 
     - richiesta di chiarimenti aperta o «In attesa di ulteriori informazioni»: aperta;
     - «Segnalare al cliente» / «Segnala a terzista» non ancora «Segnalato»: aperta;
-    - con «Aprire RDC»: si chiude quando c'è il numero RDC (lo scrive la qualità),
-      anche se si aspetta la risposta del cliente: la risposta si segue nell'RDC;
-    - senza RDC, in attesa della risposta del cliente / terzista: aperta;
-    - senza RDC, segnalazioni fatte: si chiude;
+    - «Segnalato» e risposta non ancora registrata (``attesa_risposta``, anche con il
+      numero RDC): aperta. Si chiude da «Registra risposta» o con «Chiudi» (a mano);
+    - risposta registrata (``risposta_registrata``): tornano le regole di sempre, cioè
+      con «Aprire RDC» serve il numero RDC, altrimenti uno stato di chiusura;
+    - con «Aprire RDC» senza segnalazioni: si chiude quando c'è il numero RDC;
     - senza spunte: uno stato di chiusura («Accetto lo stato», «Apertura ORE/RIPI»,
       «Accettato con riserva…»), se in Configurazione il capocommessa può chiudere.
     Le varianti di Configurazione contano come lo stato che intendono
@@ -5233,11 +5264,11 @@ def chiusura_automatica(aprire_rdc, numero_rdc, segnalare, segnalato_fatto, avan
         return False
     if terzista and not segnalato_terzista:
         return False
+    if attesa_risposta or av in STATI_RISPOSTA:
+        return False
     if aprire_rdc:
         return bool(str(numero_rdc or "").strip())
-    if av in STATI_RISPOSTA:
-        return False
-    if segnalare or terzista:
+    if (segnalare or terzista) and not risposta_registrata:
         return True
     return cc_chiude and stato_di_chiusura(av)
 
@@ -5278,7 +5309,8 @@ def modifiche_registro(prima: dict, dopo: dict, *, nuova: bool = False) -> list:
     return out
 
 
-def _registra_segnalati_e_risposte(request, local_id, op_id, legacy_user, segnalati, gia_segnalati, risposte) -> None:
+def _registra_segnalati_e_risposte(request, local_id, op_id, legacy_user, segnalati, gia_segnalati, risposte,
+                                   entro: dict | None = None) -> None:
     """«Segnalato al cliente/terzista» e risposte del destinatario salvati con la decisione."""
     from anomalie import segnalato_service as segn
     from anomalie.mail_action_service import log_anomalia_portal_action
@@ -5300,6 +5332,11 @@ def _registra_segnalati_e_risposte(request, local_id, op_id, legacy_user, segnal
             if risposte.get(chi) and segn.registra_risposta(local_id, chi, risposte[chi], user=request.user,
                                                             utente_display=chi_utente):
                 log_anomalia_portal_action(action=f"risposta_{chi}", note=risposte[chi][:500], **comuni)
+            # Entro quando ci si aspetta la risposta (la indica chi segnala).
+            if entro is not None and f"risposta_{chi}_entro" in entro and segnalati[chi]:
+                from anomalie import flusso
+
+                flusso.imposta_attesa_entro(local_id, chi, flusso.data_da_testo(entro[f"risposta_{chi}_entro"]))
         except Exception:
             logger.warning("api_salva: segnalato/risposta %s non registrati id=%s", chi, local_id, exc_info=True)
 
@@ -5494,11 +5531,31 @@ def _salva_riga_anomalia(request, data: dict, *, notifica_debounce: bool = True,
         cc_chiude = cc_puo_chiudere()
         chiudi_manuale = chiudi_manuale and cc_chiude
         info_q = info_per_anomalie([local_pk_id]).get(local_pk_id, {}) if local_pk_id else {}
+        from anomalie import flusso
+
+        appena_risposto = [chi for chi in ("cliente", "terzista") if risposte.get(chi)]
         regola = chiusura_automatica(
             payload_map["aprire_rdc"], payload_map["numero_rdc"], segnalare_val, segnalati["cliente"],
             payload_map["avanzamento"], terzista_val, segnalati["terzista"],
             cc_chiude=cc_chiude, chiarimenti=bool(info_q.get("richiesta_aperta")),
+            attesa_risposta=flusso.in_attesa_risposta(richiesti, segnalati, info_q, appena_risposto=appena_risposto),
+            risposta_registrata=bool(appena_risposto or info_q.get("risposta_cliente")
+                                     or info_q.get("risposta_terzista")),
         )
+        # Un compito aperto tiene aperta l'anomalia: la chiude chi l'ha affidato.
+        if regola and info_q.get("compiti_aperti"):
+            regola = False
+        # Segnalato e stato ancora libero: l'anomalia dichiara che aspetta la risposta.
+        if (not chiudi_manuale and not regola
+                and str(payload_map["avanzamento"] or "").strip().lower() in ("", "in attesa")):
+            for chi in segn.DESTINATARI:
+                if (richiesti[chi] and segnalati[chi] and not info_q.get(f"risposta_{chi}")
+                        and chi not in appena_risposto):
+                    payload_map["avanzamento"] = segn.AVANZAMENTO_RISPOSTA[chi]
+                    for d in (writable, insert_writable, update_writable):
+                        if "avanzamento" in d:
+                            d["avanzamento"] = payload_map["avanzamento"]
+                    break
         if (regola and not payload_map["aprire_rdc"] and local_pk_id
                 and _serve_azione_per_chiudere(local_pk_id, payload_map["avanzamento"])):
             regola = False
@@ -5558,7 +5615,8 @@ def _salva_riga_anomalia(request, data: dict, *, notifica_debounce: bool = True,
     # «Segnalato» e risposte del destinatario (scheda qualità ed esiti): prima della
     # mail di riepilogo, che li legge dalla scheda. Mai bloccanti.
     if local_id is not None and puo_modificare:
-        _registra_segnalati_e_risposte(request, local_id, op_id, legacy_user, segnalati, gia_segnalati, risposte)
+        _registra_segnalati_e_risposte(request, local_id, op_id, legacy_user, segnalati, gia_segnalati, risposte,
+                                       entro=data if puo_modificare else None)
 
     # Audit log (fire-and-forget)
     try:

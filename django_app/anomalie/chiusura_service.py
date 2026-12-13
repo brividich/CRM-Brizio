@@ -20,7 +20,7 @@ from django.utils import timezone
 logger = logging.getLogger(__name__)
 
 NOTA_RICHIESTA_CHIUSA = "Chiusa con l'anomalia: nessuna risposta registrata."
-RUOLO_CHIUSURA = "chiusura"
+RUOLO_CHIUSURA = "chiusura"  # stesso valore di decisione_qualita.RUOLO_RISPOSTA_CHIUSURA
 # Azioni del registro il cui new_status è lo stato di avanzamento (non «azione», che
 # porta il tipo di intervento, né «qualita» / «richiesta_info»).
 AZIONI_CON_STATO = ("crea", "aggiorna", "aggiorna_avanzamento")
@@ -45,6 +45,12 @@ def dopo_chiusura(anomalia_id, *, chi: str = "") -> None:
         chiudi_richieste(int(anomalia_id), chi=chi)
     except Exception:
         logger.warning("chiusura: richieste di informazioni non chiuse id=%s", anomalia_id, exc_info=True)
+    try:
+        from .flusso import chiudi_compiti
+
+        chiudi_compiti(int(anomalia_id), chi=chi)
+    except Exception:
+        logger.warning("chiusura: compiti non chiusi id=%s", anomalia_id, exc_info=True)
 
 
 def _chiusa(anomalia_id: int) -> bool:
@@ -91,7 +97,11 @@ def chiudi_richieste(anomalia_id: int, *, chi: str = "") -> int:
     """Chiude le richieste di informazioni ancora aperte. Ritorna quante."""
     from .quality_models import AnomaliaRichiestaInfo
 
+    adesso = timezone.now()
+    # Le risposte non ancora viste non restano appese a un'anomalia chiusa.
+    AnomaliaRichiestaInfo.objects.filter(anomalia_id=int(anomalia_id), risposta_il__isnull=False,
+                                         vista_il__isnull=True).update(vista_il=adesso)
     return AnomaliaRichiestaInfo.objects.filter(anomalia_id=int(anomalia_id), risposta_il__isnull=True).update(
         risposta=NOTA_RICHIESTA_CHIUSA, risposta_da_display=(chi or "")[:200], risposta_ruolo=RUOLO_CHIUSURA,
-        risposta_il=timezone.now(),
+        risposta_il=adesso, vista_il=adesso,
     )

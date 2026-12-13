@@ -9,6 +9,15 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anomalie: «chi fa cosa» dopo la segnalazione (attesa, risposta con esito, compiti, richieste nei due sensi)
+
+- Dopo «Segnalato al cliente» / «Segnalato al terzista» l'anomalia resta aperta e aspetta la risposta, anche con il numero RDC (prima il numero RDC la chiudeva subito: in produzione 39 segnalazioni su 39 chiuse senza nessuna risposta registrata). Lo stato passa a «In attesa risposta cliente/terzista», in carico a chi ha segnalato, con «attesa entro» e promemoria se la data passa. «Chiudi l'anomalia» resta per chiudere sul momento.
+- «Registra risposta…»: testo della risposta, esito («Accetta così com'è», «Chiede una rilavorazione», «Non accetta: scarto», «Chiede altre informazioni», «Altro») e, obbligatorio, come prosegue: «Chiudi l'anomalia» oppure «Affida il passo successivo» a una persona, con scadenza e cosa fare. La persona riceve notifica e mail, l'anomalia è in carico a lei («Tocca a …») finché non preme «Segna fatto…»; poi torna a chi l'ha affidata («Affida un altro passo…» o chiusura).
+- Richieste di informazioni nei due sensi: anche capocommessa e controllore chiedono alla qualità (e fra loro) con «Chiedi informazioni…»; «Risposta entro il», sollecito automatico al giorno (dalla data, o dopo 3 giorni senza data, al massimo 5), «Hai ricevuto risposta: decidi» con «Ho letto» per chi ha chiesto.
+- Mail «chiede informazioni» riscritta: domanda nell'oggetto e nel titolo, chi chiede e con quale ruolo, entro quando, P/N, S/N, descrizione, misure fuori tolleranza, dove sono i pezzi. La mail della risposta porta domanda e risposta e dice che l'anomalia è tornata in carico.
+- File: `anomalie/flusso.py`, `anomalie/flusso_views.py`, `anomalie/tests_flusso.py` (nuovi), `anomalie/quality_models.py` (`AnomaliaCompito`, campi di `AnomaliaRichiestaInfo` e `AnomaliaSchedaQualita`), `anomalie/migrations/0037_flusso_risposte_compiti.py`, `anomalie/views.py`, `qualita_views.py`, `qualita_mail.py`, `decisione_qualita.py`, `regole_carico.py`, `chiusura_service.py`, `incaricati.py`, `mail_action_views.py`, `registro_views.py`, `tasks.py`, `urls.py`, `static/anomalie/js/src/gestione_anomalie.jsx` (+ bundle), `templates/anomalie/pages/gestione_anomalie_react.html`, `templates/anomalie/pages/mail_action_form.html`, guide (`anomalie/guida.py`, `core/guide_moduli/contenuti/anomalie.py`), `docs/moduli/anomalie.md`.
+- Deploy: `migrate anomalie` (0037) e `collectstatic`.
+
 ### Scheda professionale e sessioni formative: velocità, robustezza, collegamenti con Formazione e Qualifiche
 
 - Velocità: i permessi delle pagine di Anagrafica (HR, formazione, visite, documenti riservati) si calcolano una volta per richiesta HTTP (`views/_helpers.py`, `_una_volta_per_richiesta`): circa 30 letture in meno per pagina in test. Scheda professionale da 89 a 53 letture (`scheda_professionale.Dati`), sessione formativa da 81 a 41 (righe e partecipanti letti una volta). Test di guardia sul numero di letture.

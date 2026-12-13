@@ -178,11 +178,25 @@ def api_qualita_salva(request):
                         avanzamento = "In attesa"
                         legacy_valori["avanzamento"] = avanzamento
             info = dq.info_per_anomalie([local_id]).get(local_id, {})
+            from . import flusso
+
+            attesa = flusso.in_attesa_risposta(richiesti, stato, info)
             regola = chiusura_automatica(
                 bool(row.get("aprire_rdc")), numero, richiesti["cliente"], stato["cliente"], avanzamento,
                 richiesti["terzista"], stato["terzista"], cc_chiude=dq.cc_puo_chiudere(),
-                chiarimenti=bool(info.get("richiesta_aperta")),
-            )
+                chiarimenti=bool(info.get("richiesta_aperta")), attesa_risposta=attesa,
+                risposta_registrata=bool(info.get("risposta_cliente") or info.get("risposta_terzista")),
+            ) and not info.get("compiti_aperti")
+            # Segnalato e stato ancora libero: l'anomalia dichiara che aspetta la risposta.
+            if attesa and not chiudi and avanzamento.strip().lower() in ("", "in attesa"):
+                for d in segn.DESTINATARI:
+                    if richiesti[d] and stato[d] and not info.get(f"risposta_{d}"):
+                        avanzamento = segn.AVANZAMENTO_RISPOSTA[d]
+                        legacy_valori["avanzamento"] = avanzamento
+                        break
+            for d in segn.DESTINATARI:
+                if f"risposta_{d}_entro" in data and richiesti[d]:
+                    flusso.imposta_attesa_entro(local_id, d, flusso.data_da_testo(data.get(f"risposta_{d}_entro")))
             if regola and not row.get("aprire_rdc") and _serve_azione_per_chiudere(local_id):
                 regola = False
             chiusa = chiudi or regola
@@ -257,39 +271,54 @@ def api_qualita_richiedi_info(request):
     from .quality_models import AnomaliaRichiestaInfo, AnomaliaSchedaQualita
     from .views import _safe_text
 
-    if not puo_decisione_qualita(request):
-        return _err("Permesso negato: le informazioni le chiede la qualità", 403)
+    from . import flusso
+
     data = _json(request)
     try:
         local_id = int(str(data.get("local_id") or "").split(":")[-1])
     except ValueError:
         return _err("local_id non valido")
-    destinatari = [d for d in ("cc", "controllore") if d in (data.get("destinatari") or [])]
-    messaggio = _safe_text(data.get("messaggio"), 4000) or ""
-    if not destinatari:
-        return _err("Scegli a chi chiedere: capocommessa e/o controllore")
-    if not messaggio:
-        return _err("Scrivi cosa ti serve sapere")
     row = _riga(local_id)
     if row is None:
         return _err("Anomalia non trovata", 404)
+    # Le richieste vanno nei due sensi: chiede la qualità, il capocommessa o il controllore.
+    miei = ruoli_richiesta(request, row)
+    if not miei:
+        return _err("Permesso negato: le informazioni le chiedono la qualità, il capocommessa dell'OP "
+                    "o il controllore che ha inserito l'anomalia", 403)
+    mittente = str(data.get("come") or "")
+    if mittente not in miei:
+        mittente = miei[0]
+    destinatari = [d for d in ("cc", "controllore", "qualita") if d in (data.get("destinatari") or []) and d != mittente]
+    messaggio = _safe_text(data.get("messaggio"), 4000) or ""
+    if not destinatari:
+        return _err("Scegli a chi chiedere")
+    if not messaggio:
+        return _err("Scrivi cosa ti serve sapere")
+    scadenza = flusso.data_da_testo(data.get("scadenza"))
+    if data.get("scadenza") and scadenza is None:
+        return _err("Data «entro il» non valida")
+    if scadenza and scadenza < timezone.localdate():
+        return _err("La data «entro il» è già passata")
     if row.get("chiudere"):
         return _err("L'anomalia è chiusa")
     op_id = str(row.get("ex_op_nominativo") or "").strip()
     chi = _chi(request)
+    da_qualita = mittente == dq.RUOLO_QUALITA
     with transaction.atomic():
         richiesta = AnomaliaRichiestaInfo.objects.create(
             anomalia_id=local_id, destinatari=destinatari, messaggio=messaggio,
-            richiesta_da=request.user, richiesta_da_display=chi,
+            richiesta_da=request.user, richiesta_da_display=chi, mittente_ruolo=mittente, scadenza=scadenza,
         )
         scheda, _ = get_or_create_scheda(local_id, row=row)
-        if scheda is not None:
+        if scheda is not None and da_qualita:
             AnomaliaSchedaQualita.objects.filter(pk=scheda.pk).update(
                 avanzamento_qualita=dq.AVANZAMENTO_CHIARIMENTI, qualita_il=timezone.now(), qualita_da=chi,
                 updated_at=timezone.now())
-    a_chi = " e ".join("capocommessa" if d == "cc" else "controllore" for d in destinatari)
-    _timeline(request, local_id, op_id, "richiesta_info", note=f"A {a_chi}: {messaggio}",
-              new=dq.AVANZAMENTO_CHIARIMENTI)
+    a_chi = " e ".join(dq.NOMI_RUOLO_RICHIESTA[d] for d in destinatari)
+    entro = f" (entro il {scadenza.strftime('%d/%m/%Y')})" if scadenza else ""
+    _timeline(request, local_id, op_id, "richiesta_info", note=f"A {a_chi}{entro}: {messaggio}",
+              new=dq.AVANZAMENTO_CHIARIMENTI if da_qualita else f"In carico a {a_chi}")
     try:
         log_action(request, "anomalia_richiesta_info", "anomalie",
                    {"local_id": local_id, "op_id": op_id, "destinatari": destinatari})
@@ -302,14 +331,24 @@ def api_qualita_richiedi_info(request):
     except Exception:
         logger.warning("richiesta info: invio fallito id=%s", local_id, exc_info=True)
     return JsonResponse({"success": True, "richieste": dq.richieste_payload(local_id), "invio": esito,
-                         "avanzamento_qualita": dq.AVANZAMENTO_CHIARIMENTI})
+                         "avanzamento_qualita": dq.AVANZAMENTO_CHIARIMENTI if da_qualita else None})
+
+
+def ruoli_richiesta(request, row: dict) -> list[str]:
+    """Ruoli con cui chi guarda può chiedere informazioni (e vedere la risposta):
+    qualità, capocommessa dell'OP, controllore autore. La qualità per prima."""
+    return ruoli_risposta(request, row)
 
 
 def ruoli_risposta(request, row: dict) -> list[str]:
-    """Ruoli con cui chi guarda può rispondere: capocommessa (modifica l'OP) e/o controllore (autore)."""
+    """Ruoli con cui chi guarda può rispondere: qualità, capocommessa (modifica l'OP)
+    e/o controllore (autore)."""
+    from .incaricati import incaricato_qualita
     from .views import _can_edit_anomalie_for_op, _request_legacy_user_id
 
     ruoli = []
+    if puo_decisione_qualita(request) or (row.get("id") is not None and incaricato_qualita(request, row["id"])):
+        ruoli.append("qualita")
     op_id = str(row.get("ex_op_nominativo") or "").strip()
     if _can_edit_anomalie_for_op(request, op_id):
         ruoli.append("cc")
@@ -348,7 +387,7 @@ def api_qualita_rispondi_info(request):
         return _err("Anomalia non trovata", 404)
     ruoli = ruoli_risposta(request, row)
     if not ruoli:
-        return _err("Permesso negato: rispondono il capocommessa o il controllore", 403)
+        return _err("Permesso negato: risponde chi ha ricevuto la richiesta", 403)
     op_id = str(row.get("ex_op_nominativo") or "").strip()
     chi = _chi(request)
     chiuse = []
@@ -356,10 +395,39 @@ def api_qualita_rispondi_info(request):
         chiuse += dq.registra_risposta_info(local_id, testo, ruolo=ruolo, chi=chi)
     if not chiuse:
         return _err("Nessuna richiesta aperta per te su questa anomalia")
-    _timeline(request, local_id, op_id, "risposta_info", note=testo, new="Torna alla qualità")
+    torna = " e ".join(sorted({dq.NOMI_RUOLO_RICHIESTA.get(r.mittente_ruolo or "qualita", "qualità") for r in chiuse}))
+    _timeline(request, local_id, op_id, "risposta_info", note=testo,
+              new="Torna alla qualità" if torna == "qualità" else f"Torna al {torna}")
     for r in {r.pk: r for r in chiuse}.values():
         try:
             invia_risposta_info(richiesta=r, op_id=op_id, seriale=str(row.get("seriale") or ""))
         except Exception:
             logger.warning("risposta info: avviso fallito id=%s", local_id, exc_info=True)
     return JsonResponse({"success": True, "richieste": dq.richieste_payload(local_id)})
+
+
+@login_required
+@require_POST
+def api_qualita_risposta_vista(request):
+    """Chi ha chiesto le informazioni ha letto la risposta: l'anomalia non è più
+    «in carico» a lui per questo motivo (resta la regola di sempre)."""
+    from .quality_models import AnomaliaRichiestaInfo
+
+    data = _json(request)
+    try:
+        local_id = int(str(data.get("local_id") or "").split(":")[-1])
+    except ValueError:
+        return _err("local_id non valido")
+    row = _riga(local_id)
+    if row is None:
+        return _err("Anomalia non trovata", 404)
+    miei = ruoli_richiesta(request, row)
+    if not miei:
+        return _err("Permesso negato", 403)
+    n = AnomaliaRichiestaInfo.objects.filter(
+        anomalia_id=local_id, risposta_il__isnull=False, vista_il__isnull=True, mittente_ruolo__in=miei,
+    ).update(vista_il=timezone.now())
+    if n:
+        _timeline(request, local_id, str(row.get("ex_op_nominativo") or "").strip(), "risposta_vista",
+                  note=f"{n} rispost{'a' if n == 1 else 'e'} lett{'a' if n == 1 else 'e'}")
+    return JsonResponse({"success": True, "viste": n, "richieste": dq.richieste_payload(local_id)})
