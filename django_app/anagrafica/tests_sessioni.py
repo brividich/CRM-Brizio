@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from decimal import Decimal
 from unittest import mock
 
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -18,6 +19,7 @@ from .models import (
 )
 from .models_richieste import RichiestaCompetenze as R
 from .models_sessioni import SessioneEvento, SessioneFormativa as S, SessioneRiga as Riga
+from .services import mansionario_competenze as mc
 from .services import richieste as rq
 from .services import sessioni as svc
 from .tests_richieste import _Scenario as _ScenarioRichieste
@@ -718,3 +720,49 @@ class LezioniTests(_Scenario):
         self.assertFalse(s.lezioni.exists())
         with self._come(self.estraneo):
             self.assertEqual(self.client.post(reverse("anagrafica:sessione_lezione_aggiungi", args=[s.pk]), {}).status_code, 404)
+
+
+class PercorsoTests(_Scenario):
+    """Il percorso formativo della mansione (modalità, ore, giorni, tutor) proposto nella sessione."""
+
+    def test_salva_percorso_e_lo_riassume(self):
+        v = mc.salva_competenza(self.torno, voce=self.v_misure, nome="Misure", livello_minimo="U",
+                                percorso={"modalita": "a", "ore": "16", "giorni": "30", "tutor": " Tutor di prova "})
+        self.assertEqual((v.modalita_prevista, v.ore_previste, v.giorni_previsti, v.tutor_proposto),
+                         ("A", Decimal("16"), 30, "Tutor di prova"))
+        self.assertEqual(v.percorso, "Apprendimento · 16 ore · entro 30 giorni · tutor Tutor di prova")
+
+    def test_import_e_struttura_non_toccano_il_percorso(self):
+        mc.salva_competenza(self.torno, voce=self.v_misure, nome="Misure", percorso={"modalita": "A", "giorni": "30"})
+        v = mc.salva_competenza(self.torno, voce=self.v_misure, nome="Misure")  # come import e struttura: senza percorso
+        self.assertEqual((v.modalita_prevista, v.giorni_previsti), ("A", 30))
+
+    def test_percorso_non_valido(self):
+        for percorso, testo in (({"modalita": "X"}, "Modalità"), ({"ore": "tante"}, "ore previste"),
+                                ({"giorni": "0"}, "giorni previsti"), ({"modalita": "C"}, "corso richiesto")):
+            with self.assertRaisesMessage(ValueError, testo):
+                mc.salva_competenza(self.torno, voce=self.v_misure, nome="Misure", percorso=percorso)
+
+    def test_fine_prevista_nasce_con_la_sessione(self):
+        mc.salva_competenza(self.torno, voce=self.v_misure, nome="Misure", percorso={"modalita": "A", "giorni": "30"})
+        VoceMacchinaCatalogo.objects.filter(pk=self.v_setup.pk).update(giorni_previsti=10)
+        s = self._aperta()
+        self.assertEqual(self._riga(s, self.v_misure).fine_prevista, timezone.localdate() + timedelta(days=30))
+        self.assertIsNone(self._riga(s, self.v_setup).fine_prevista)  # già presente: niente da prevedere
+        self.assertIsNone(self._riga(s, self.v_disegno).fine_prevista)  # percorso non definito
+        self.assertEqual(svc.fine_prevista(s), timezone.localdate() + timedelta(days=30))
+        self.assertIn("Fine prevista dal percorso della mansione: 1.", s.eventi.get(azione="Sessione aperta").nota)
+
+    def test_il_modale_propone_il_percorso_finche_la_riga_non_e_assegnata(self):
+        mc.salva_competenza(self.torno, voce=self.v_misure, nome="Misure",
+                            percorso={"modalita": "A", "ore": "7,5", "tutor": "Tutor di prova"})
+        s = self._aperta()
+        with mock.patch("anagrafica.services.richieste.attore", return_value=self.capo):
+            self.client.force_login(self.capo.user)
+            html = self.client.get(reverse("anagrafica:sessione", args=[s.pk])).content.decode()
+        self.assertIn('data-p-modo="A" data-p-tutor="Tutor di prova" data-p-ore="7.5"', html)
+        svc.valuta(self.capo, self._riga(s, self.v_misure), modalita="P", livello="U",
+                   descrizione="Prova pratica", data_verifica=timezone.localdate())
+        with mock.patch("anagrafica.services.richieste.attore", return_value=self.capo):
+            html = self.client.get(reverse("anagrafica:sessione", args=[s.pk])).content.decode()
+        self.assertNotIn('data-p-modo="A"', html)

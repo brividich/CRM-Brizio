@@ -22,7 +22,7 @@ Specifica della Qualità v1.0 (23/11/2026):
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
@@ -146,7 +146,7 @@ def apri(a, richiesta: R) -> S:
                                 aperta_da_nome=(a.nome or "")[:160])
     for pid in richiesta.persone_ids:
         Part.objects.create(sessione=sessione, legacy_anagrafica_id=pid)
-    gia = 0
+    gia = col_percorso = 0
     for i, dati in enumerate(_righe_nuove(richiesta)):
         presente = _basta(dati["livello_oggi"], dati["livello_richiesto"])
         gia += presente
@@ -161,8 +161,14 @@ def apri(a, richiesta: R) -> S:
         if not presente and riga.voce_id and riga.voce.corso_id:
             # Corso richiesto già completato dalla persona: l'edizione entra subito nella riga.
             _collega_edizione(riga, attore_nome=a.nome or "")
+        if not presente and riga.voce_id and riga.voce.giorni_previsti and not riga.fatta and not riga.fine_prevista:
+            # Percorso della mansione: la fine prevista nasce con la sessione (l'edizione, se c'è, ha già deciso).
+            riga.fine_prevista = timezone.localdate() + timedelta(days=riga.voce.giorni_previsti)
+            riga.save(update_fields=["fine_prevista"])
+            col_percorso += 1
     _evento(sessione, a, "Sessione aperta", dopo=sessione.get_stato_display(),
-            nota=f"Dalla richiesta {richiesta.codice}. Competenze già presenti: {gia}.")
+            nota=f"Dalla richiesta {richiesta.codice}. Competenze già presenti: {gia}."
+                 + (f" Fine prevista dal percorso della mansione: {col_percorso}." if col_percorso else ""))
     rq._evento(richiesta, a, "Sessione formativa aperta", dopo=sessione.codice)
     return sessione
 

@@ -1,4 +1,5 @@
 {% extends "core/base.html" %}
+{% load l10n %}
 
 {% block title %}Sessione {{ s.codice }} | Anagrafica{% endblock %}
 
@@ -124,7 +125,8 @@ body.theme-dark .sf-passo-firme input, body.theme-dark .sf-passo-firme textarea 
                 data-corso="{{ g.corso_id|default_if_none:'' }}" data-ente="{{ g.docente_ente }}" data-corso-il="{{ g.data_corso|date:'Y-m-d' }}"
                 data-verifica="{{ g.verifica }}" data-fine="{{ g.fine_prevista|date:'Y-m-d' }}" data-edizione="{{ g.edizione_id|default_if_none:'' }}"
                 data-corso-richiesto="{{ x.corso_richiesto.pk|default_if_none:'' }}" data-edizione-proposta="{{ x.iscrizione.sessione_id|default_if_none:'' }}"
-                data-requisito="{{ x.requisito.testo|default:'' }}">{% if g.modalita %}Modifica{% else %}Valuta{% endif %}</button>
+                data-requisito="{{ x.requisito.testo|default:'' }}"{% if g.voce_id and not g.modalita %}
+                data-p-modo="{{ g.voce.modalita_prevista }}" data-p-tutor="{{ g.voce.tutor_proposto }}" data-p-ore="{% if g.voce.ore_previste %}{{ g.voce.ore_previste|unlocalize }}{% endif %}"{% endif %}>{% if g.modalita %}Modifica{% else %}Valuta{% endif %}</button>
             {% if not linea and not g.fatta and not g.edizione_id and g.modalita != "P" and g.modalita != "A" %}<button type="button" class="rq-btn rq-btn-s" data-sf-nuovo-corso="{{ g.pk }}" data-nome="{{ g.competenza_nome }}" title="Il corso non è a catalogo: crealo qui con la sua edizione. Nasce «da verificare» per la Qualità.">Corso non a catalogo</button>{% endif %}{% endif %}
             {% if puo_iscrivere and x.requisito.corso and not g.fatta and x.iscrizione.stato != "ISCRITTO" and x.iscrizione.stato != "IN_CORSO" %}
             <form method="post" action="{% url 'anagrafica:formazione_rinnovo_da_scadenzario' %}">{% csrf_token %}
@@ -249,6 +251,7 @@ body.theme-dark .sf-passo-firme input, body.theme-dark .sf-passo-firme textarea 
       <div><label class="sf-l">Modalità: come è stata acquisita</label>
         <div class="rq-scelte">{% for c, n in modi %}<label><input type="radio" name="modalita" value="{{ c }}" required> {{ c }} · {{ n }}</label>{% endfor %}</div>
       </div>
+      <div class="sf-cambio" id="sf-percorso">Proposto dal percorso della mansione: puoi cambiarlo.</div>
       <div class="sf-cambio" id="sf-cambio"><label><input type="checkbox" name="conferma_cambio" value="1"> Confermo il passaggio a «Corso»: resta scritto nella storia.</label></div>
       <div class="sf-gruppo" data-gruppo="P">
         <div><label class="sf-l" for="sf-descrizione">Esperienza e come è stata verificata</label><textarea id="sf-descrizione" name="descrizione" rows="3" placeholder="Es. prova pratica sul tornio, colloquio tecnico"></textarea></div>
@@ -386,6 +389,12 @@ body.theme-dark .sf-passo-firme input, body.theme-dark .sf-passo-firme textarea 
         if (!d.corso) campo('corso').value = d.corsoRichiesto;
         if (campo('edizione') && !d.edizione && d.edizioneProposta) campo('edizione').value = d.edizioneProposta;
       }
+      // Percorso della mansione: modalità, tutor e ore proposti finché la riga non è stata assegnata.
+      if (!d.modo && d.pModo) {
+        scegli('modalita', d.pModo);
+        if (d.pModo === 'A') { campo('tutor_nome').value = d.pTutor || ''; campo('ore').value = d.pOre || ''; }
+      }
+      document.getElementById('sf-percorso').classList.toggle('is-visibile', !d.modo && !!d.pModo);
       var tetto = document.getElementById('sf-tetto');
       tetto.textContent = d.requisito ? 'Manca il requisito formale (' + d.requisito + '): la competenza resta al massimo a «I – in formazione».' : '';
       tetto.classList.toggle('is-visibile', !!d.requisito);

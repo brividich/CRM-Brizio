@@ -171,7 +171,7 @@
         {% if competenze %}
         <div class="fmd-tablewrap">
           <table class="fmd-table">
-            <thead><tr><th>Competenza</th><th>Minimo</th><th>Bloccante</th><th>Requisito formale</th>{% if is_admin %}<th class="fmd-r">Azioni</th>{% endif %}</tr></thead>
+            <thead><tr><th>Competenza</th><th>Minimo</th><th>Bloccante</th><th>Requisito formale</th><th title="Come si acquisisce di solito: la sessione formativa lo propone riga per riga.">Percorso formativo</th>{% if is_admin %}<th class="fmd-r">Azioni</th>{% endif %}</tr></thead>
             <tbody>
               {% for v in competenze %}
               <tr>
@@ -179,6 +179,7 @@
                 <td><span class="mns-lv mns-lv-{{ v.livello_minimo }}"><b>{{ v.livello_minimo }}</b></span></td>
                 <td>{% if v.bloccante %}<span class="fmd-badge fmd-b-red">bloccante</span>{% else %}<span class="fmd-muted">no</span>{% endif %}</td>
                 <td>{% if v.corso %}Corso «{{ v.corso.titolo }}»{% endif %}{% if v.qualifica %}{% if v.corso %} · {% endif %}Qualifica «{{ v.qualifica.nome }}»{% endif %}{% if v.processo_mpq %}{% if v.corso or v.qualifica %} · {% endif %}Processo qualificato «{{ v.processo_mpq.nome }}»{% endif %}{% if not v.corso and not v.qualifica and not v.processo_mpq %}<span class="fmd-muted">solo esperienza</span>{% endif %}</td>
+                <td>{% if v.percorso %}{{ v.percorso }}{% else %}<span class="fmd-muted">da decidere in sessione</span>{% endif %}</td>
                 {% if is_admin %}
                 <td class="fmd-r fmd-nowrap">
                   <span class="mns-actions">
@@ -192,7 +193,7 @@
               </tr>
               {% if is_admin %}
               <tr class="mns-edit-row" id="edit-{{ v.pk }}" hidden>
-                <td colspan="5">
+                <td colspan="6">
                   {% include "anagrafica/components/_mansionario_competenza_form.html" with voce=v %}
                 </td>
               </tr>
